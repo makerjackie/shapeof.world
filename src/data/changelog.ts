@@ -24,6 +24,14 @@ export type ChangelogRelease = {
 
 export const changelogReleases: readonly ChangelogRelease[] = [
   {
+    id: '2026-12-08-film-sync',
+    date: '2026-12-08',
+    title: '中英文短片列表更新',
+    titleEn: 'New films in Chinese and English',
+    body: '中文版新增《物理公式之美》《蚕的一生》等 5 支 B 站短片。英文版新增从夸克到宇宙、后 AI 时代等 4 支 YouTube 短片。',
+    bodyEn: 'The Chinese catalogue adds five Bilibili films, including The Beauty of Physics Equations and The Life of a Silkworm. The English catalogue adds four YouTube films, including From Quarks to the Universe in One Shot.',
+  },
+  {
     id: '2026-11-24-starship-film',
     date: '2026-11-24',
     title: '短片新增星舰',
