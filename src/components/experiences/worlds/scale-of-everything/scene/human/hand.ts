@@ -208,7 +208,7 @@ void main() {
   float h = furrows(pM, fw);
   n = perturbNormalArb(vViewPos, n, vec2(dFdx(h * uInvU), dFdy(h * uInvU)));
   vec3 base = mix(SKIN, texA, blend);
-  vec3 albedo = base * (1.0 + mottle(pM, fw)) * (1.0 - 0.3 * clamp(-h / 0.000035, 0.0, 1.0)) * cellPattern(pM, fw);
+  vec3 albedo = base * (1.0 + mottle(pM, fw)) * (1.0 - 0.3 * skinLines(pM, fw)) * cellPattern(pM, fw);
   gl_FragColor = vec4(tissueShade(albedo, n), 1.0);
   ${FRAG_END}
 }

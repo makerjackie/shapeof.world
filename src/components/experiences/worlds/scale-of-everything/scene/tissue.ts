@@ -88,6 +88,20 @@ float furrows(vec2 pM, float fw) {
   return -0.000035 * exp(-pow(e1 / 0.000028, 2.0)) * detailWeight(0.00006, fw)
          - 0.00001 * exp(-pow(e2 / 0.000012, 2.0)) * detailWeight(0.000025, fw);
 }
+// How dark the skin lines make the albedo (0 … 1). A line narrower than a pixel is drawn
+// ~1 px wide at its true coverage (width / drawn width), so the network of lines stays visible
+// while its spacing is several pixels and its average darkness never changes with the zoom; the
+// network merges into the plain skin tone only once its spacing drops under ~1.5 px.
+float skinLines(vec2 pM, float fw) {
+  float e1 = voronoiEdge(pM / 0.00065) * 0.00065;
+  float e2 = voronoiEdge(pM / 0.00017 + 17.0) * 0.00017;
+  float w1 = max(0.000028, 0.6 * fw);
+  float w2 = max(0.000012, 0.6 * fw);
+  // merged: the network's mean, √π · width · (≈ 2 / spacing) for a Voronoi net
+  float l1 = mix(0.153, (0.000028 / w1) * exp(-pow(e1 / w1, 2.0)), detailWeight(0.00065, fw));
+  float l2 = 0.33 * mix(0.25, (0.000012 / w2) * exp(-pow(e2 / w2, 2.0)), detailWeight(0.00017, fw));
+  return clamp(l1 + l2, 0.0, 1.0);
+}
 // Dead-cell pattern on the skin (35 µm cells): albedo factor, merges below ~1.5 px.
 float cellPattern(vec2 pM, float fw) {
   float w = detailWeight(0.000035, fw);
@@ -128,7 +142,7 @@ void main() {
   vec3 n = normalize(vViewNormal);
   if (!gl_FrontFacing) n = -n;
   n = perturbNormalArb(vViewPos, n, vec2(dFdx(h * uInvU), dFdy(h * uInvU)));
-  vec3 albedo = SKIN * (1.0 + mottle(pM, fw)) * (1.0 - 0.3 * clamp(-h / 0.000035, 0.0, 1.0)) * cellPattern(pM, fw);
+  vec3 albedo = SKIN * (1.0 + mottle(pM, fw)) * (1.0 - 0.3 * skinLines(pM, fw)) * cellPattern(pM, fw);
   gl_FragColor = vec4(tissueShade(albedo, n), 1.0);
   ${FRAG_END}
 }
@@ -218,7 +232,7 @@ void main() {
   // Sub-pixel: exactly the skin plateau (normal up, skin albedo). Resolved: plate tint, edges, slight relief.
   // The skin lines run on across the plates (same field, same shading as the skin around).
   float h = furrows(pM, fw);
-  vec3 albedo = SKIN * (1.0 + mottle(pM, fw)) * mix(vec3(1.0), vTint, w) * (1.0 - 0.32 * rim) * (1.0 - 0.3 * clamp(-h / 0.000035, 0.0, 1.0));
+  vec3 albedo = SKIN * (1.0 + mottle(pM, fw)) * mix(vec3(1.0), vTint, w) * (1.0 - 0.32 * rim) * (1.0 - 0.3 * skinLines(pM, fw));
   n = normalize(mix(normalize(vNodeUp), n, w));
   n = perturbNormalArb(vViewPos, n, vec2(dFdx(h * uInvU), dFdy(h * uInvU)));
   gl_FragColor = vec4(tissueShade(albedo, n), 1.0);
