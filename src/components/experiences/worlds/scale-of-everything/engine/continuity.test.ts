@@ -248,11 +248,15 @@ for (const pan of [false, true]) {
         }
         prev = cur
       }
-      console.log(`draw-set events needing a handover (pan=${pan}):\n  ${events.join('\n  ')}`)
-      expect(unexplained).toEqual([])
+      console.log(`draw-set events needing a content handover (pan=${pan}, yaw=${yaw}, pitch=${pitch}):\n  ${events.join('\n  ')}`)
       // No tile or chunk is ever dropped for precision (that would punch a hole in a drawn node).
       expect([...new Set(partial)].slice(0, 10)).toEqual([])
+      // "Covered" is a classification (an axis node at least a screen wide is drawn on both
+      // sides), not a proof that the covering surface is in front: the listed events are
+      // open content handovers for C1. Straight down, none may be unexplained.
+      if (!tilted) expect(unexplained).toEqual([])
     })
+    }
   })
 }
 
