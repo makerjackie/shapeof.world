@@ -45,8 +45,13 @@ export const MERGE_REF: Readonly<Record<NodeId, NodeId>> = {
   andromeda: 'andromeda',
 }
 
-/** Inverse-square dimming for far point sets: full brightness within DIM_FULL_U of the eye. */
-export const DIM_FULL_U = 3
+/**
+ * Inverse-square dimming for far point sets: full brightness within DIM_FULL_U of the eye.
+ * 30 U keeps both band starts invisible (Andromeda at s = 19 is ~2400 U away: weight 3e-5;
+ * the web's nearest points at s = 21.5 are ~3200 U away: 2e-5) while the web is at full
+ * brightness from s ≈ 24 (3 U made s = 24–25.5 nearly black: its points there are 10–40 U away).
+ */
+export const DIM_FULL_U = 30
 export const DIMMED: readonly NodeId[] = ['andromeda', 'observable-universe']
 export function distanceDim(dU: number): number {
   return Math.min(1, (DIM_FULL_U / dU) ** 2)

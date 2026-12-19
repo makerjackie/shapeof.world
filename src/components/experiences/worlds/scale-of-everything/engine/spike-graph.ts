@@ -149,7 +149,7 @@ export function spikeNodeSpecs(opts: SpikeGraphOptions = {}): ScaleNodeSpec[] {
     {
       id: 'observable-universe', parent: null, unitM: 1e26, radiusM: R_OBSERVABLE_UNIVERSE_M,
       renderer: 'procedural', band: [21.5, 28], axisChild: 'laniakea', focusWindow: NONE,
-      // Its points dim with distance (scene/weights.ts): at the band start they are < 1e-6 of full brightness.
+      // Its points dim with distance (scene/weights.ts): at the band start they are < 1e-4 of full brightness.
       luminous: true,
       // The cosmic web leaves out the ~1e25 m around us (local structures are other nodes)
       // and is bucketed in an octree (8³ base grid) so web points near the eye keep small coordinates.
