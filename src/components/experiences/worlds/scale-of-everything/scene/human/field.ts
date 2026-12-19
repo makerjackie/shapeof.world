@@ -604,16 +604,38 @@ vec3 farField(vec2 pM, float fw) {
   vec3 dir = normalize(uHome * uEarthRadiusM + uHomeEast * g.x + uHomeNorth * g.y);
   return groundAlbedo(earthAlbedoEnu(dir, g), groundDetail(pM, fw));
 }
-// Built-up fraction from the 10 m imagery, read ~160 m coarse (a smooth mask): grey and bright
-// is town; green (vegetation), dark (water, shade) is not.
+// Built-up and wooded fractions from the 10 m imagery, read ~160 m coarse (smooth masks): grey
+// and bright is town; green is vegetation; dark (water, shade) is neither.
+float gVeg = 0.0;
 float urbanMask(vec2 g) {
+  gVeg = 0.0;
   if (uRegionalMix <= 0.0) return 0.0;
   vec2 uv = g / ${(2 * 10240).toFixed(1)} + 0.5;
   if (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0)))) return 0.0;
   vec3 c = textureLod(uS2a, uv, 4.0).rgb;
   float lum = dot(c, vec3(0.3, 0.6, 0.1));
   float veg = smoothstep(0.002, 0.012, c.g - 0.5 * (c.r + c.b));
+  gVeg = uRegionalMix * veg * smoothstep(0.012, 0.025, lum);
   return uRegionalMix * smoothstep(0.035, 0.08, lum) * (1.0 - veg);
+}
+// The far field with tree crowns where the imagery is wooded: crowns and the shaded gaps between
+// them are a pattern of relative brightness whose mean is 1, laid on the imagery's own colour,
+// so the woods are sharp up close and merge exactly into the satellite picture as the crowns
+// drop under ~1.5 px.
+vec3 farDetailed(vec2 pM, float fw) {
+  vec3 far = farField(pM, fw);
+  float dens = 0.9 * gVeg;
+  if (dens <= 0.01) return far;
+  vec4 t = canopy(pM, dens, fw);
+  float sh = canopyShadow(pM, dens, fw);
+  const vec3 LEAF = vec3(0.034, 0.066, 0.023);
+  float crown = dot(t.rgb, vec3(0.3, 0.6, 0.1)) / max(dot(LEAF, vec3(0.3, 0.6, 0.1)), 1e-6);
+  float gap = 0.62 * (1.0 - 0.6 * sh);
+  float m = t.a * crown + (1.0 - t.a) * gap;
+  // expected value of m for this density (canopy coverage at full detail ~ dens · 0.55)
+  float c = dens * 0.55;
+  float e = c + (1.0 - c) * 0.62 * (1.0 - 0.6 * 0.8 * c); // exact once merged (crown = 1, cover = c)
+  return far * m / e;
 }
 void main() {
   ${FRAG_START}
@@ -623,8 +645,8 @@ void main() {
   float vis;
   gUrban = urbanMask(pM + uPersonM);
   vec3 albedo = fieldAlbedo(pM, fw, vis);
-  if (albedo.r < 0.0) { albedo = farField(pM, fw); vis = 1.0; }
-  else if (gTownW < 1.0) { albedo = mix(farField(pM, fw), albedo, gTownW); vis = mix(1.0, vis, gTownW); }
+  if (albedo.r < 0.0) { albedo = farDetailed(pM, fw); vis = 1.0; }
+  else if (gTownW < 1.0) { albedo = mix(farDetailed(pM, fw), albedo, gTownW); vis = mix(1.0, vis, gTownW); }
   float ao = 1.0;
   if (uHasMaps > 0.5) {
     vec2 uv = (pM - uGroundRect.xz) / (uGroundRect.yw - uGroundRect.xz);
