@@ -1,0 +1,250 @@
+{
+ "upstream": {
+  "repository": "https://github.com/unitreerobotics/unitree_rl_gym",
+  "commit": "276801e46c5d433564f24658bac64f254b7d2d4b",
+  "license": "BSD-3-Clause",
+  "inputs": {
+   "resources/robots/g1_description/g1_12dof.xml": "747ede40aa726b7352bae8353e95d0d0f908cec2257a27cbd78bc6e5a2d5a314",
+   "resources/robots/g1_description/scene.xml": "482d49902ca2b9fdc49d84ef5d8779fa69d66bc53ef440b4bf50079d1bac9995",
+   "deploy/pre_train/g1/motion.pt": "cf668f75b90d1abf73d2b87612a6e76bccc61ff7e083b63582d3f6aaa3c1759d",
+   "deploy/deploy_mujoco/configs/g1.yaml": "73044e7d355c61915695c16d6e09eb3efef46eec1e3d708fd3eb9157dfe3bbbb",
+   "LICENSE": "aef6394ba1597725a68308167324e675f562e6606027404deb1b9da254c2b9c1",
+   "deploy/deploy_mujoco/deploy_mujoco.py": "48e9f7a6b8ba701e68dfa48f2e89944c9f2aac1ec39c0a9915d6fe14ec71a4da"
+  }
+ },
+ "tools": {
+  "python": "3.12.16",
+  "mujoco": "4.2.0",
+  "torch": "2.16.0",
+  "numpy": "2.5.5",
+  "trimesh": "5.2.5",
+  "fast_simplification": "0.2.0"
+ },
+ "visual": {
+  "ratio": 0.08,
+  "minTris": 1000,
+  "rawBytes": 600283,
+  "trisBefore": 498363,
+  "trisAfter": 65594,
+  "skipped": [
+   "logo_link"
+  ],
+  "meshes": [
+   {
+    "mesh": "pelvis",
+    "trisBefore": 21216,
+    "trisAfter": 1697
+   },
+   {
+    "mesh": "pelvis_contour_link",
+    "trisBefore": 36102,
+    "trisAfter": 8906
+   },
+   {
+    "mesh": "torso_link_23dof_rev_1_0",
+    "trisBefore": 156507,
+    "trisAfter": 21213
+   },
+   {
+    "mesh": "head_link",
+    "trisBefore": 18654,
+    "trisAfter": 1492
+   },
+   {
+    "mesh": "left_shoulder_pitch_link",
+    "trisBefore": 3534,
+    "trisAfter": 1000
+   },
+   {
+    "mesh": "left_shoulder_roll_link",
+    "trisBefore": 8004,
+    "trisAfter": 998
+   },
+   {
+    "mesh": "left_shoulder_yaw_link",
+    "trisBefore": 4982,
+    "trisAfter": 1000
+   },
+   {
+    "mesh": "left_elbow_link",
+    "trisBefore": 1774,
+    "trisAfter": 998
+   },
+   {
+    "mesh": "left_wrist_roll_rubber_hand",
+    "trisBefore": 69696,
+    "trisAfter": 5574
+   },
+   {
+    "mesh": "right_shoulder_pitch_link",
+    "trisBefore": 3534,
+    "trisAfter": 1000
+   },
+   {
+    "mesh": "right_shoulder_roll_link",
+    "trisBefore": 8036,
+    "trisAfter": 1000
+   },
+   {
+    "mesh": "right_shoulder_yaw_link",
+    "trisBefore": 4998,
+    "trisAfter": 998
+   },
+   {
+    "mesh": "right_elbow_link",
+    "trisBefore": 1774,
+    "trisAfter": 998
+   },
+   {
+    "mesh": "right_wrist_roll_rubber_hand",
+    "trisBefore": 69630,
+    "trisAfter": 5570
+   },
+   {
+    "mesh": "left_hip_pitch_link",
+    "trisBefore": 3632,
+    "trisAfter": 1000
+   },
+   {
+    "mesh": "left_hip_roll_link",
+    "trisBefore": 3842,
+    "trisAfter": 1000
+   },
+   {
+    "mesh": "left_hip_yaw_link",
+    "trisBefore": 5924,
+    "trisAfter": 1000
+   },
+   {
+    "mesh": "left_knee_link",
+    "trisBefore": 17096,
+    "trisAfter": 1520
+   },
+   {
+    "mesh": "left_ankle_pitch_link",
+    "trisBefore": 1422,
+    "trisAfter": 999
+   },
+   {
+    "mesh": "left_ankle_roll_link",
+    "trisBefore": 13066,
+    "trisAfter": 1044
+   },
+   {
+    "mesh": "right_hip_pitch_link",
+    "trisBefore": 3624,
+    "trisAfter": 1000
+   },
+   {
+    "mesh": "right_hip_roll_link",
+    "trisBefore": 3852,
+    "trisAfter": 1000
+   },
+   {
+    "mesh": "right_hip_yaw_link",
+    "trisBefore": 5924,
+    "trisAfter": 1000
+   },
+   {
+    "mesh": "right_knee_link",
+    "trisBefore": 17044,
+    "trisAfter": 1542
+   },
+   {
+    "mesh": "right_ankle_pitch_link",
+    "trisBefore": 1422,
+    "trisAfter": 999
+   },
+   {
+    "mesh": "right_ankle_roll_link",
+    "trisBefore": 13074,
+    "trisAfter": 1046
+   }
+  ]
+ },
+ "policy": {
+  "shapes": {
+   "memory.weight_ih_l0": [
+    256,
+    47
+   ],
+   "memory.weight_hh_l0": [
+    256,
+    64
+   ],
+   "memory.bias_ih_l0": [
+    256
+   ],
+   "memory.bias_hh_l0": [
+    256
+   ],
+   "actor.0.weight": [
+    32,
+    64
+   ],
+   "actor.0.bias": [
+    32
+   ],
+   "actor.2.weight": [
+    12,
+    32
+   ],
+   "actor.2.bias": [
+    12
+   ]
+  },
+  "gateOrder": "i,f,g,o",
+  "activation": "elu(alpha=1)"
+ },
+ "checks": {
+  "massOriginalKg": 32.106899999999996,
+  "massPhysicsKg": 32.106899999999996,
+  "nbody": 14,
+  "ngeomPhysics": 19,
+  "nmeshPhysics": 0,
+  "numpyLstmVsTorchscriptMaxAbs": 2.2720393348940604e-06,
+  "walk10sOriginalPelvis": [
+   4.586014628066745,
+   -0.38957912346395046,
+   0.7676692072626553
+  ],
+  "walk10sPhysicsPelvis": [
+   4.586014628066745,
+   -0.38957912346395046,
+   0.7676692072626553
+  ],
+  "walk10sMaxPelvisDiffM": 0.0
+ },
+ "outputs": [
+  {
+   "file": "g1_12dof.physics.xml",
+   "bytes": 8420,
+   "sha256": "1dfba47c4e32026adce3e0f24eadd7eb75b0188d93dde679e17609bcbdeb618d"
+  },
+  {
+   "file": "scene.physics.xml",
+   "bytes": 572,
+   "sha256": "5d0f8d710b3553dfd4d0e2a3a00dd69eb874e65f1425d0b212e48cc4b87e57ea"
+  },
+  {
+   "file": "g1-visual.bin",
+   "bytes": 433813,
+   "sha256": "4a6040bc7f6b86825bf3dbb3c284f83d3fd4e4cef7fb7a7f5b61bbe76472b6e7"
+  },
+  {
+   "file": "g1-policy.bin",
+   "bytes": 125616,
+   "sha256": "77056bd2f7f819cba00d5b6b76eb2ec66d42d8b4a4f5b258aeac8ea655c2875a"
+  },
+  {
+   "file": "policy-reference.json",
+   "bytes": 45264,
+   "sha256": "685aac48c70b1af4095e5484afa5b4f984528b7bc4cd1573f252ce43259d70ae"
+  },
+  {
+   "file": "sim-reference.json",
+   "bytes": 3724,
+   "sha256": "117c9c87b6a97ef371d923fba6b884b4fcbf414c81aff272dc6a35e46364075c"
+  }
+ ]
+}

@@ -1,0 +1,10 @@
+<mujoco model="g1 scene">
+<!-- Derived by Shape of the World from unitree_rl_gym commit 276801e46c5d433564f24658bac64f254b7d2d4b, resources/robots/g1_description/scene.xml.
+     BSD-3-Clause, Copyright (c) 2016-2023 HangZhou YuShu TECHNOLOGY CO.,LTD. ("Unitree Robotics").
+     Changes: reduced to the floor plane (textures, light and visual settings removed).
+     Rebuilt by tools/export_g1_assets.py. Not an official Unitree file. -->
+  <include file="g1_12dof.physics.xml"/>
+  <worldbody>
+    <geom name="floor" size="0 0 0.05" type="plane"/>
+  </worldbody>
+</mujoco>

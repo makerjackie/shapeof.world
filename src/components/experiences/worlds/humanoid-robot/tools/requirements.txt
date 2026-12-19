@@ -1,0 +1,7 @@
+# Build-time only (tools/export_g1_assets.py); nothing here ships to the browser.
+mujoco==4.2.0
+torch==2.16.0
+numpy==2.5.5
+trimesh==5.2.5
+fast-simplification==0.2.0
+pyyaml
