@@ -97,20 +97,46 @@ export function buildHandGeometry(s: SurfaceFrame, f: HandField, unitM: number):
   const nx = xs.length
   const ny = ys.length
   const sdf = new Float64Array(nx * ny)
+  const zs = new Float64Array(nx * ny).fill(Number.NaN)
+  for (let j = 0; j < ny; j++) {
+    for (let i = 0; i < nx; i++) {
+      const k = j * nx + i
+      const d = handOutline(f, xs[i], ys[j])
+      sdf[k] = d
+      if (d <= 0) zs[k] = Math.max(GROUND_Z, handTop(s, f, xs[i], ys[j]))
+    }
+  }
+  // Outside the outline the surface carries on almost level (a skirt 0.8 mm lower per ring) and
+  // the albedo's coverage alpha cuts the silhouette per pixel. A wall down to the grass here would
+  // be cut into saw teeth by the alpha wherever the view is not straight down.
+  for (let ring = 0; ring < 2; ring++) {
+    const next = zs.slice()
+    for (let j = 0; j < ny; j++) {
+      for (let i = 0; i < nx; i++) {
+        const k = j * nx + i
+        if (!Number.isNaN(zs[k])) continue
+        let best = Number.NaN
+        for (let dj = -1; dj <= 1; dj++) {
+          for (let di = -1; di <= 1; di++) {
+            const ii = i + di
+            const jj = j + dj
+            if (ii < 0 || jj < 0 || ii >= nx || jj >= ny) continue
+            const z = zs[jj * nx + ii]
+            if (!Number.isNaN(z) && !(z <= best)) best = z
+          }
+        }
+        if (!Number.isNaN(best)) next[k] = Math.max(GROUND_Z, best - 0.0008)
+      }
+    }
+    zs.set(next)
+  }
   const pos = new Float32Array(nx * ny * 3)
   for (let j = 0; j < ny; j++) {
     for (let i = 0; i < nx; i++) {
       const k = j * nx + i
-      const x = xs[i]
-      const y = ys[j]
-      const d = handOutline(f, x, y)
-      sdf[k] = d
-      // Outside the outline the mesh steps down to the grass; the silhouette itself is cut per
-      // pixel by the albedo's coverage alpha (0.05 mm), not by this 1 mm grid.
-      const z = d > 0 ? GROUND_Z : Math.max(GROUND_Z, handTop(s, f, x, y))
-      pos[k * 3] = x / unitM
-      pos[k * 3 + 1] = y / unitM
-      pos[k * 3 + 2] = z / unitM
+      pos[k * 3] = xs[i] / unitM
+      pos[k * 3 + 1] = ys[j] / unitM
+      pos[k * 3 + 2] = (Number.isNaN(zs[k]) ? GROUND_Z : zs[k]) / unitM
     }
   }
   const inHole = (x: number, y: number) => Math.abs(x - s.skin[0]) < s.skinHalf && Math.abs(y - s.skin[1]) < s.skinHalf
