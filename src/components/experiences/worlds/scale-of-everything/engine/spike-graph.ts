@@ -20,8 +20,10 @@
  * which cell) are illustrative and flagged as such in `note`.
  */
 import { DEG, mat3FromColumns, mat3Mul, mat3MulVec, mat3RotX, mat3RotZ, quatFromAxisAngle, quatFromMat3, type Mat3, type Vec3 } from './math'
+import { moonGeocentric } from './ephemeris'
 import { placementInAncestor } from './relative'
 import { buildScaleGraph, type ScaleGraph, type ScaleNodeSpec } from './scale-graph'
+import { EPOCH_JD, FIELD_LAT_DEG, FIELD_LON_DEG, SUBSOLAR_LAT_DEG, SUBSOLAR_LON_DEG } from './sun'
 
 export const PARSEC_M = 3.0856775814913673e16
 export const KPC_M = PARSEC_M * 1e3
@@ -84,7 +86,10 @@ export const R_M31_M = (46.56 / 2) * KPC_M
 export const R_MILKY_WAY_M = 5e20
 export const SUN_TO_GC_M = 8.178 * KPC_M // GRAVITY 2019
 export const SUN_ABOVE_PLANE_M = 20.8 * PARSEC_M // Bennett & Bovy 2019
-export const R_SOLAR_NEIGHBOURHOOD_M = 1e17
+/** The star field around the Sun (HYG catalogue stars out to ~300 pc, scene/cosmic/stars.ts). */
+export const R_SOLAR_NEIGHBOURHOOD_M = 1e19
+/** Proxima Centauri is 1.30 pc away: nothing is nearer to the Sun. */
+export const R_NEIGHBOURHOOD_HOLE_M = 3.9e16
 export const ALPHA_CEN_DISTANCE_M = 1.3319 * PARSEC_M // 4.344 ly (parallax 750.81 mas)
 export const ALPHA_CEN_DIR_GAL = galacticDirFromRaDec(219.9020, -60.8340) // 14h39m36.49s −60°50′02.4″
 export const R_ALPHA_CEN_A_M = 1.223 * 6.957e8
@@ -95,8 +100,9 @@ export const EARTH_SUN_M = 1.495978707e11 + 0.37 // 1 au (to 10 digits) plus a d
 export const R_EARTH_M = 6.371e6 // NASA Earth fact sheet, volumetric mean radius
 export const R_MOON_M = 1.7374e6
 export const EARTH_MOON_M = 3.844e8
-export const GROUND_LAT_DEG = 34.26
-export const GROUND_LON_DEG = 108.94
+/** The field west-southwest of West Lake, Hangzhou (sun.ts, hub decision 1). */
+export const GROUND_LAT_DEG = FIELD_LAT_DEG
+export const GROUND_LON_DEG = FIELD_LON_DEG
 /** Ground patch: 600 km square (half side 300 km) on the true sphere, so tilted views near the ground never meet the coarse sphere mesh. */
 export const R_GROUND_PATCH_M = 3e5 * Math.SQRT2
 export const PERSON_HEIGHT_M = 1.7
@@ -134,12 +140,41 @@ export interface SpikeGraphOptions {
   panToCentres?: boolean
 }
 
+/**
+ * The Earth's place on its orbit and its rotation at the epoch, solved from the hub's
+ * subsolar point (sun.ts) so that the graph's own Sun reproduces it exactly:
+ * - the Sun's ecliptic latitude is 0, so its declination fixes its ecliptic longitude λ
+ *   (sin δ = sin ε · sin λ; mid-October puts λ in (180°, 270°)); the Earth is at λ − 180°;
+ * - the Sun's right ascension α then fixes the Earth's rotation angle θ = α − subsolar longitude
+ *   (Earth-fixed → equatorial is a turn by θ about the pole).
+ * Cross-check: Standish's elements give the Earth–Moon barycentre at 21.3° on this date
+ * (ephemeris.ts), the solve gives 21.77°.
+ */
+export function earthAtEpoch(): { longitude: number; theta: number; rot: Mat3 } {
+  const lambda = Math.PI - Math.asin(Math.sin(SUBSOLAR_LAT_DEG * DEG) / Math.sin(OBLIQUITY_RAD))
+  const alpha = Math.atan2(Math.cos(OBLIQUITY_RAD) * Math.sin(lambda), Math.cos(lambda))
+  const theta = alpha - SUBSOLAR_LON_DEG * DEG
+  return { longitude: lambda - Math.PI, theta, rot: mat3Mul(mat3RotX(-OBLIQUITY_RAD), mat3RotZ(theta)) }
+}
+
+/** The Moon's offset from the Earth in Earth-fixed axes (m) at the epoch (ephemeris.ts). */
+export function moonInEarthFixed(): Vec3 {
+  const { rot } = earthAtEpoch()
+  const ecl = moonGeocentric(EPOCH_JD)
+  // Earth-fixed = rotᵀ · ecliptic.
+  return [rot[0] * ecl[0] + rot[3] * ecl[1] + rot[6] * ecl[2], rot[1] * ecl[0] + rot[4] * ecl[1] + rot[7] * ecl[2], rot[2] * ecl[0] + rot[5] * ecl[1] + rot[8] * ecl[2]]
+}
+
+/** The Milky Way's focus window: the frame glides from the Sun to the Galactic Centre and is centred by s = 21. */
+export const MILKY_WAY_FOCUS_WINDOW: [number, number] = [19.9, 21.0]
+
 export function spikeNodeSpecs(opts: SpikeGraphOptions = {}): ScaleNodeSpec[] {
-  const pan = opts.panToCentres ?? false
+  const pan = opts.panToCentres ?? true
   const eclToGal = quatFromMat3(ECL_TO_GAL)
-  const earthTheta = 2.345 // arbitrary sidereal angle (rad) — awkward on purpose
-  const earthRot = quatFromMat3(mat3Mul(mat3RotX(-OBLIQUITY_RAD), mat3RotZ(earthTheta)))
-  const earthL = 1.9 // heliocentric ecliptic longitude (rad), illustrative
+  const earthPose = earthAtEpoch()
+  const earthRot = quatFromMat3(earthPose.rot)
+  const earthL = earthPose.longitude
+  const moonOffset = moonInEarthFixed()
   const ground = enu(GROUND_LAT_DEG, GROUND_LON_DEG)
   const mwInLg = scaled(M31_DIR_GAL, -MW_TO_LG_BARYCENTRE_M / 1e22)
   const m31InLg = scaled(M31_DIR_GAL, (M31_DISTANCE_M - MW_TO_LG_BARYCENTRE_M) / 1e22)
@@ -177,21 +212,21 @@ export function spikeNodeSpecs(opts: SpikeGraphOptions = {}): ScaleNodeSpec[] {
     },
     {
       id: 'milky-way', parent: 'local-group', unitM: 1e20, radiusM: R_MILKY_WAY_M, offset: mwInLg,
-      renderer: 'points', luminous: true, band: [-6, 28], axisChild: 'solar-neighbourhood', farSky: true,
-      focusWindow: pan ? undefined : NONE,
-      // 200k spiral points bucketed in an octree over a 16×16 base grid, each cell with its
-      // own origin; the solar neighbourhood node supplies the stars within 1e17 m of the Sun.
-      chunks: { half: [5, 5, 0.3], grid: [16, 16, 1] },
-      hole: { centre: sunInMw, radiusM: R_SOLAR_NEIGHBOURHOOD_M },
+      // A volume (disc, bulge, bar, arms, dust) ray-marched per pixel from the eye's place in
+      // this frame (scene/cosmic/galaxy.ts): drawn as a sky pass, so it has no mesh and no k limit.
+      // It is the night sky from the Earth, the disc seen from above, and the galaxy from outside.
+      renderer: 'sky', luminous: true, band: [-6, 28], axisChild: 'solar-neighbourhood',
+      focusWindow: pan ? MILKY_WAY_FOCUS_WINDOW : NONE,
       sources: ['milky-way', 'sun-galactic-position'], label: { zh: '银河系', en: 'Milky Way' },
-      note: { zh: '旋臂点云为示意', en: 'Spiral point cloud is schematic' },
+      note: { zh: '旋臂、棒和尘埃带按观测模型绘制，细节为示意', en: 'Arms, bar and dust lanes follow published models; fine detail is schematic' },
     },
     {
       id: 'solar-neighbourhood', parent: 'milky-way', unitM: 1e17, radiusM: R_SOLAR_NEIGHBOURHOOD_M, offset: sunInMw,
       renderer: 'points', luminous: true, band: [-6, 28], axisChild: 'heliosphere', focusWindow: NONE, farSky: true,
-      hole: { centre: [0, 0, 0], radiusM: 4.0e16 },
-      sources: ['alpha-centauri'], label: { zh: '太阳邻域', en: 'Solar neighbourhood' },
-      note: { zh: '300 颗恒星的位置为示意（最近的除外）', en: '300 star positions are schematic (except the nearest)' },
+      hole: { centre: [0, 0, 0], radiusM: R_NEIGHBOURHOOD_HOLE_M },
+      // HYG v3 stars (Hipparcos, Yale BSC, Gliese) at their catalogue positions, bucketed in an octree.
+      chunks: { half: [100, 100, 100], grid: [4, 4, 4] },
+      sources: ['hyg', 'alpha-centauri'], label: { zh: '太阳邻域', en: 'Solar neighbourhood' },
     },
     {
       id: 'alpha-centauri-system', parent: 'solar-neighbourhood', unitM: 1e13, radiusM: 1e13,
@@ -214,7 +249,8 @@ export function spikeNodeSpecs(opts: SpikeGraphOptions = {}): ScaleNodeSpec[] {
     {
       id: 'sun', parent: 'heliosphere', unitM: 1e9, radiusM: R_SUN_M,
       renderer: 'mesh', luminous: true, band: [-6, 28], axisChild: 'earth',
-      focusWindow: pan ? undefined : NONE,
+      // The frame stays on the Earth (HOME) until the Milky Way's window.
+      focusWindow: NONE,
       sources: ['sun'], label: { zh: '太阳', en: 'Sun' },
     },
     {
@@ -229,7 +265,8 @@ export function spikeNodeSpecs(opts: SpikeGraphOptions = {}): ScaleNodeSpec[] {
     },
     {
       id: 'moon', parent: 'earth', unitM: 1e6, radiusM: R_MOON_M,
-      offset: scaled(normalised([0.3, -0.9, 0.1]), EARTH_MOON_M / 1e7),
+      // Its true place at the epoch (Meeus ch. 47, ephemeris.ts), in Earth-fixed axes.
+      offset: scaled(moonOffset, 1 / 1e7),
       // Half a degree wide from the ground at every scale, so it may be drawn from the start.
       renderer: 'mesh', band: [-6, 13],
       sources: ['moon'], label: { zh: '月球', en: 'Moon' },
@@ -241,7 +278,7 @@ export function spikeNodeSpecs(opts: SpikeGraphOptions = {}): ScaleNodeSpec[] {
       tileSphereM: R_EARTH_M,
       renderer: 'tiles', band: [-6, 10], axisChild: 'person', focusWindow: NONE,
       sources: ['earth'], label: { zh: '地面', en: 'Ground' },
-      note: { zh: '北纬 34.26° 附近的地面，纹理为示意', en: 'The ground near 34.26°N; texture is schematic' },
+      note: { zh: '杭州西湖以西：卫星影像；操场为示意', en: 'West of West Lake, Hangzhou: satellite imagery; the sports field is schematic' },
     },
     {
       id: 'person', parent: 'ground', unitM: 1, radiusM: PERSON_HEIGHT_M / 2, sizeM: PERSON_HEIGHT_M,

@@ -1,0 +1,53 @@
+/**
+ * ONE sun for the whole world (hub decision 1). Place and time are fixed:
+ *
+ * - The person lies on a (fictional, schematic) school sports field about 2 km west-southwest
+ *   of West Lake, Hangzhou, China: 30.25° N, 120.12° E.
+ * - Time: 2026-10-15 10:30 China Standard Time = 02:30 UTC.
+ * - Sun in the local East-North-Up frame at the field: (0.3190, −0.5990, 0.7345), i.e.
+ *   elevation 47.3°, azimuth 152.0° (south-south-east). Subsolar point 8.48° S, 138.97° E.
+ *
+ * The values are the hub's and are not recomputed here. The scale graph places the Earth on
+ * its orbit and turns it so that the graph's own Sun reproduces them (spike-graph.ts solves
+ * the Earth's orbital longitude from the subsolar latitude and its rotation angle from the
+ * subsolar longitude); `sun.test.ts` checks that the Sun direction read back through the graph
+ * equals SUN_ENU. Day side, terminator, shadows and every lit surface then agree by
+ * construction, because the renderer lights each object from the Sun node's position.
+ */
+import { DEG, type Vec3 } from './math'
+import { convertDirection } from './relative'
+import type { NodeId, ScaleGraph } from './scale-graph'
+
+export const FIELD_LAT_DEG = 30.25
+export const FIELD_LON_DEG = 120.12
+/** 2026-10-15 10:30 CST. */
+export const EPOCH_UTC_MS = Date.UTC(2026, 9, 15, 2, 30, 0)
+/** Julian date of the epoch (UT). */
+export const EPOCH_JD = EPOCH_UTC_MS / 86_400_000 + 2_440_587.5
+
+/** Unit vector toward the Sun in East-North-Up at the field. */
+export const SUN_ENU: Readonly<Vec3> = [0.319, -0.599, 0.7345]
+export const SUN_ELEVATION_DEG = 47.3
+export const SUN_AZIMUTH_DEG = 152.0
+export const SUBSOLAR_LAT_DEG = -8.48
+export const SUBSOLAR_LON_DEG = 138.97
+
+/** The frame SUN_ENU is expressed in: the ground patch (x east, y north, z up). */
+export const SUN_ENU_FRAME: NodeId = 'ground'
+
+/** Unit vector toward the Sun from the subsolar point's definition, in Earth-fixed axes (x: 0° E on the equator, z: north pole). */
+export function subsolarEarthFixed(): Vec3 {
+  const p = SUBSOLAR_LAT_DEG * DEG
+  const l = SUBSOLAR_LON_DEG * DEG
+  return [Math.cos(p) * Math.cos(l), Math.cos(p) * Math.sin(l), Math.sin(p)]
+}
+
+/**
+ * Direction toward the Sun, as a unit vector in the axes of any node of the graph
+ * (the same parallel direction everywhere near the Earth; the Sun is 1 au away).
+ */
+export function sunDirectionIn(graph: ScaleGraph, id: NodeId): Vec3 {
+  const d = convertDirection(graph, SUN_ENU, SUN_ENU_FRAME, id)
+  const n = Math.hypot(d[0], d[1], d[2]) || 1
+  return [d[0] / n, d[1] / n, d[2] / n]
+}
