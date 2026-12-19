@@ -121,7 +121,11 @@ test the engine, not measurements.
   released as CC0 in september 2020 … Copyright (C) 2020 Data Collection AB"*:
   base mesh and targets (incl. expression units), skin `young_asian_male`
   (texture `young_lightskinned_male_diffuse3`), clothes `male_casualsuit02` (recoloured to a
-  navy tracksuit) and `shoes05`, hair `short02`, `eyebrow001`, `eyelashes01`.
+  navy tracksuit) and `shoes05`, hair `short02`, eyes `high-poly`, `eyebrow001`,
+  `eyelashes01`, the default rig. The hand targets `jujube_knobby_knuckles` and
+  `mindfront_hand_fingers_correction` come from the *Hands 01* asset pack
+  (`hands01_cc0.zip`, MakeHuman community asset packs, released as CC0 at pack level; the
+  `.target` files themselves carry no header).
   Licence: **CC0 1.0** (the header in each `.mhclo`/`.mhmat`/`.obj` file of the asset packs
   installed with [MPFB](http://static.makehumancommunity.org/mpfb.html);
   [CC0 1.0 deed](https://creativecommons.org/publicdomain/zero/1.0/)). Credit (not required):

@@ -253,7 +253,7 @@ export function spikeNodeSpecs(opts: SpikeGraphOptions = {}): ScaleNodeSpec[] {
       tileSphereM: R_EARTH_M,
       renderer: 'tiles', band: [-6, 10], axisChild: 'person', focusWindow: NONE,
       sources: ['earth'], label: { zh: '地面', en: 'Ground' },
-      note: { zh: '杭州西湖以西约 2 公里，地面纹理为示意', en: 'About 2 km west of West Lake, Hangzhou; texture is schematic' },
+      note: { zh: '杭州西湖以西约 2 公里；校园、街道与楼群为示意，不是真实地图', en: 'About 2 km west of West Lake, Hangzhou; the campus, streets and blocks are schematic, not a map' },
     },
     {
       // Lying on the grass (origin on the ground, on the Earth's sphere under the tangent point's plane).
