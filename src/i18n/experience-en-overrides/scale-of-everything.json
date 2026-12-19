@@ -6,8 +6,9 @@
   "自动缩放": "Auto zoom",
   "回到人": "Back to the person",
   "复位视角": "Reset view",
-  "十进制刻度圈": "Rings at every power of ten",
-  "刻度圈": "Rings",
-  "早期技术测试 · 画面为示意": "Early technical test · schematic picture",
-  "正在读取人物与草地": "Loading the student and the grass"
+  "正在读取人物与草地": "Loading the student and the grass",
+  "制作中 · 标“示意”的部分为示意": "In progress · parts marked schematic are schematic",
+  "自动缩放的速度：每个数量级约 5 秒，或快三倍": "Auto-zoom pace: about 5 s per power of ten, or three times faster",
+  "快速 ×3": "Fast ×3",
+  "常速": "Normal pace"
 }
