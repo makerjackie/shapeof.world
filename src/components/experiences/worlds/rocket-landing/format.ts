@@ -22,5 +22,6 @@ export function fixed(value: number, digits: number): string {
 }
 
 export function thousands(value: number): string {
-  return Math.round(value).toLocaleString('en-US')
+  // `|| 0` turns a rounded -0 into 0, so a stopped stage never reads "-0".
+  return (Math.round(value) || 0).toLocaleString('en-US')
 }
