@@ -98,37 +98,29 @@ export function buildHandGeometry(s: SurfaceFrame, f: HandField, unitM: number):
   const ny = ys.length
   const sdf = new Float64Array(nx * ny)
   const zs = new Float64Array(nx * ny).fill(Number.NaN)
+  // Near and outside the outline the height is taken from a point pushed EDGE_IN_M inside along the
+  // outline's gradient: the surface carries on smoothly past the silhouette and the albedo's
+  // coverage alpha cuts it per pixel. (A wall down to the grass, or a stepped skirt, would be cut
+  // into saw teeth by the alpha wherever the view is not straight down.)
+  const EDGE_IN_M = 0.001
+  const g = f.step
   for (let j = 0; j < ny; j++) {
     for (let i = 0; i < nx; i++) {
       const k = j * nx + i
-      const d = handOutline(f, xs[i], ys[j])
+      const x = xs[i]
+      const y = ys[j]
+      const d = handOutline(f, x, y)
       sdf[k] = d
-      if (d <= 0) zs[k] = Math.max(GROUND_Z, handTop(s, f, xs[i], ys[j]))
-    }
-  }
-  // Outside the outline the surface carries on almost level (a skirt 0.8 mm lower per ring) and
-  // the albedo's coverage alpha cuts the silhouette per pixel. A wall down to the grass here would
-  // be cut into saw teeth by the alpha wherever the view is not straight down.
-  for (let ring = 0; ring < 2; ring++) {
-    const next = zs.slice()
-    for (let j = 0; j < ny; j++) {
-      for (let i = 0; i < nx; i++) {
-        const k = j * nx + i
-        if (!Number.isNaN(zs[k])) continue
-        let best = Number.NaN
-        for (let dj = -1; dj <= 1; dj++) {
-          for (let di = -1; di <= 1; di++) {
-            const ii = i + di
-            const jj = j + dj
-            if (ii < 0 || jj < 0 || ii >= nx || jj >= ny) continue
-            const z = zs[jj * nx + ii]
-            if (!Number.isNaN(z) && !(z <= best)) best = z
-          }
-        }
-        if (!Number.isNaN(best)) next[k] = Math.max(GROUND_Z, best - 0.0008)
+      if (d <= -EDGE_IN_M) {
+        zs[k] = Math.max(GROUND_Z, handTop(s, f, x, y))
+      } else if (d <= OUTLINE_KEEP_M + 2 * g) {
+        const gx = handOutline(f, x + g, y) - handOutline(f, x - g, y)
+        const gy = handOutline(f, x, y + g) - handOutline(f, x, y - g)
+        const n = Math.hypot(gx, gy) || 1
+        const t = d + EDGE_IN_M
+        zs[k] = Math.max(GROUND_Z, handTop(s, f, x - (gx / n) * t, y - (gy / n) * t))
       }
     }
-    zs.set(next)
   }
   const pos = new Float32Array(nx * ny * 3)
   for (let j = 0; j < ny; j++) {
