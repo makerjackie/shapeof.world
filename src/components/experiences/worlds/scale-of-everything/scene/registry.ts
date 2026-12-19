@@ -4,6 +4,7 @@ import { convertPoint } from '../engine/relative'
 import { cloudVisual } from './cosmos'
 import { galaxyVisual } from './cosmic/galaxy'
 import { starsVisual } from './cosmic/stars'
+import { universeVisual } from './cosmic/universe'
 import { groundVisualFactory, personVisualFactory, type RingsFlag } from './body'
 import { starVisual, sunVisual } from './solar'
 import { solarSystemVisual } from './cosmic/solar-system'
@@ -16,7 +17,7 @@ export function spikeRegistry(graph: ScaleGraph, shared: { invU: { value: number
   const wrist = convertPoint(graph, [-0.95, 0, 0], 'hand', 'person')
   const tissue = tissueVisuals(shared.invU)
   return {
-    'observable-universe': cloudVisual,
+    'observable-universe': universeVisual,
     'milky-way': galaxyVisual,
     andromeda: cloudVisual,
     'solar-neighbourhood': starsVisual,

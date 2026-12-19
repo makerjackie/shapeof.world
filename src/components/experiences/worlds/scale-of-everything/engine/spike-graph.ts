@@ -183,13 +183,10 @@ export function spikeNodeSpecs(opts: SpikeGraphOptions = {}): ScaleNodeSpec[] {
   return [
     {
       id: 'observable-universe', parent: null, unitM: 1e26, radiusM: R_OBSERVABLE_UNIVERSE_M,
-      renderer: 'procedural', band: [21.5, 28], axisChild: 'laniakea', focusWindow: NONE,
-      // Its points dim with distance (scene/weights.ts): at the band start they are < 1e-4 of full brightness.
+      // The cosmic web as a ray-marched volume and the CMB at the edge (scene/cosmic/universe.ts):
+      // a sky pass from the eye's place in this frame, so it has no mesh and no k limit.
+      renderer: 'sky', band: [21.5, 28], axisChild: 'laniakea', focusWindow: NONE,
       luminous: true,
-      // The cosmic web leaves out the ~1e25 m around us (local structures are other nodes)
-      // and is bucketed in an octree (8³ base grid) so web points near the eye keep small coordinates.
-      hole: { centre: [0, 0, 0], radiusM: 1e25 },
-      chunks: { half: [4.4, 4.4, 4.4], grid: [8, 8, 8] },
       sources: ['observable-universe'], label: { zh: '可观测宇宙', en: 'Observable universe' },
       note: { zh: '以观察者为中心', en: 'Centred on the observer' },
     },
