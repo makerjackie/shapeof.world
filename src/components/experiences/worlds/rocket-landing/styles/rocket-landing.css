@@ -1,0 +1,352 @@
+/* rocket-landing: full-bleed canvas with dark-glass instruments. Scaffold styling only;
+ * neutral values follow the site tokens (STYLE.md): night #07090b, paper #f4f0e8,
+ * secondary #b8b8b3 / #8a8a85. Warm amber marks the engines and the active phase. */
+.rl-world {
+	position: absolute;
+	inset: 0;
+	overflow: hidden;
+	isolation: isolate;
+	color-scheme: dark;
+	background: #07090b;
+	color: #f4f0e8;
+	font-variant-numeric: tabular-nums;
+	/* No backdrop blur: re-blurring the animated canvas every frame cost about 20 fps in the
+	 * M1 test browser. A denser tint reads the same over the dark sky. */
+	--rl-glass: rgba(9, 12, 15, 0.8);
+	--rl-line: rgba(244, 240, 232, 0.12);
+	--rl-line-strong: rgba(244, 240, 232, 0.26);
+	--rl-muted: #b8b8b3;
+	--rl-faint: #8a8a85;
+	--rl-accent: #f2a65a;
+	--rl-accent-ink: #ffd2a1;
+	--rl-accent-bg: rgba(242, 166, 90, 0.16);
+	--rl-mono: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace;
+	--rl-top: var(--experience-safe-top, 74px);
+	--rl-edge: 24px;
+	--world-accent: #f2a65a;
+}
+
+.rl-canvas {
+	position: absolute !important;
+	inset: 0;
+	touch-action: none;
+	cursor: grab;
+	background: #07090b;
+}
+.rl-canvas:active {
+	cursor: grabbing;
+}
+.rl-canvas canvas {
+	outline: none;
+}
+
+.rl-title,
+.rl-panel,
+.rl-timeline {
+	position: absolute;
+	z-index: 5;
+	background: var(--rl-glass);
+	border: 1px solid var(--rl-line);
+	border-radius: 12px;
+}
+
+.rl-world button:not(:where(.guide-tour *)) {
+	font: inherit;
+	color: inherit;
+	cursor: pointer;
+	border: 1px solid var(--rl-line);
+	background: rgba(255, 255, 255, 0.04);
+	border-radius: 8px;
+	padding: 6px 10px;
+	font-size: 12px;
+	line-height: 1.2;
+	transition:
+		background-color 0.12s,
+		border-color 0.12s,
+		color 0.12s;
+}
+.rl-world button:not(:where(.guide-tour *)):hover {
+	background: rgba(255, 255, 255, 0.09);
+	border-color: var(--rl-line-strong);
+}
+.rl-world button:not(:where(.guide-tour *))[aria-pressed='true'],
+.rl-world button:not(:where(.guide-tour *))[aria-current='step'] {
+	background: var(--rl-accent-bg);
+	border-color: rgba(242, 166, 90, 0.6);
+	color: var(--rl-accent-ink);
+}
+.rl-world button:focus-visible,
+.rl-world input:focus-visible {
+	outline: 2px solid var(--rl-accent);
+	outline-offset: 2px;
+}
+
+/* Phase heading, top left. */
+.rl-title {
+	top: var(--rl-top);
+	left: var(--rl-edge);
+	width: min(420px, calc(100% - 2 * var(--rl-edge) - 260px));
+	padding: 14px 16px 15px;
+}
+.rl-kicker {
+	display: block;
+	font-family: var(--rl-mono);
+	font-size: 11px;
+	letter-spacing: 0.04em;
+	color: var(--rl-faint);
+}
+.rl-title h2 {
+	margin: 6px 0 4px;
+	font-size: 26px;
+	font-weight: 650;
+	letter-spacing: 0.01em;
+	line-height: 1.15;
+}
+.rl-title p {
+	margin: 0;
+	font-size: 14px;
+	line-height: 1.5;
+	color: var(--rl-muted);
+}
+.rl-title .rl-callout {
+	margin-top: 8px;
+	font-size: 13px;
+	color: var(--rl-accent-ink);
+}
+.rl-callout strong {
+	font-family: var(--rl-mono);
+	font-weight: 600;
+}
+
+/* Instrument panel, top right. */
+.rl-panel {
+	top: var(--rl-top);
+	right: var(--rl-edge);
+	width: 236px;
+	padding: 10px 12px;
+}
+.rl-panel dl {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 8px 12px;
+	margin: 0;
+}
+.rl-panel dt {
+	font-size: 11px;
+	color: var(--rl-faint);
+}
+.rl-panel dd {
+	margin: 2px 0 0;
+	font-family: var(--rl-mono);
+	font-size: 16px;
+	white-space: nowrap;
+}
+.rl-panel dd small {
+	margin-left: 3px;
+	font-size: 11px;
+	color: var(--rl-faint);
+}
+
+/* Timeline, bottom. */
+.rl-timeline {
+	left: var(--rl-edge);
+	right: var(--rl-edge);
+	bottom: 18px;
+	padding: 10px 14px 9px;
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+.rl-transport {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-width: 0;
+	flex-wrap: wrap;
+}
+.rl-world .rl-play {
+	min-width: 64px;
+	font-weight: 600;
+}
+.rl-speeds {
+	display: flex;
+	gap: 4px;
+}
+.rl-clock {
+	font-family: var(--rl-mono);
+	font-size: 13px;
+	color: var(--rl-muted);
+	margin-right: auto;
+	padding-left: 4px;
+}
+.rl-phases {
+	display: flex;
+	gap: 6px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	overflow-x: auto;
+	scrollbar-width: none;
+}
+.rl-phases::-webkit-scrollbar {
+	display: none;
+}
+.rl-phases li {
+	flex: 1 0 auto;
+}
+.rl-world .rl-phases button {
+	width: 100%;
+	white-space: nowrap;
+}
+.rl-world .rl-phases button.is-past {
+	color: var(--rl-muted);
+}
+.rl-track {
+	position: relative;
+	height: 22px;
+}
+.rl-track input[type='range'] {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	margin: 0;
+	accent-color: var(--rl-accent);
+	cursor: ew-resize;
+	background: transparent;
+}
+.rl-ticks {
+	position: absolute;
+	left: 0;
+	right: 0;
+	top: 50%;
+	height: 0;
+	pointer-events: none;
+}
+.rl-ticks i {
+	position: absolute;
+	top: -8px;
+	width: 1px;
+	height: 16px;
+	background: rgba(244, 240, 232, 0.35);
+}
+.rl-meta {
+	display: flex;
+	justify-content: space-between;
+	gap: 12px;
+	margin: 0;
+	font-size: 11px;
+	color: var(--rl-faint);
+	min-width: 0;
+}
+.rl-meta span {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.rl-status {
+	position: absolute;
+	z-index: 6;
+	left: 50%;
+	top: 50%;
+	transform: translate(-50%, -50%);
+	padding: 8px 14px;
+	font-size: 12px;
+	color: var(--rl-muted);
+	background: var(--rl-glass);
+	border: 1px solid var(--rl-line);
+	border-radius: 999px;
+	pointer-events: none;
+}
+.rl-error {
+	position: absolute;
+	inset: 0;
+	display: grid;
+	place-items: center;
+	padding: 24px;
+	text-align: center;
+	color: var(--rl-muted);
+}
+
+/* Poster and frame capture: canvas only. */
+.rl-world.is-capture .rl-title,
+.rl-world.is-capture .rl-panel,
+.rl-world.is-capture .rl-timeline,
+.rl-world.is-capture .rl-status {
+	display: none;
+}
+
+@media (max-width: 900px) {
+	.rl-title {
+		width: auto;
+		right: var(--rl-edge);
+		max-width: none;
+	}
+	.rl-panel {
+		top: auto;
+		right: var(--rl-edge);
+		left: var(--rl-edge);
+		width: auto;
+		bottom: 168px;
+		padding: 8px 10px;
+	}
+	.rl-panel dl {
+		grid-template-columns: repeat(5, minmax(0, 1fr));
+		gap: 6px 8px;
+	}
+	.rl-panel dd {
+		font-size: 14px;
+	}
+}
+
+@media (max-width: 700px) {
+	.rl-world {
+		--rl-edge: 10px;
+	}
+	.rl-title {
+		padding: 10px 12px 11px;
+	}
+	.rl-title h2 {
+		font-size: 20px;
+		margin: 4px 0 2px;
+	}
+	.rl-title p {
+		font-size: 12.5px;
+	}
+	.rl-panel {
+		bottom: 176px;
+	}
+	.rl-panel dl {
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+	}
+	.rl-panel [data-readout='vs'],
+	.rl-panel [data-readout='q'],
+	.rl-panel [data-readout='range'],
+	.rl-panel [data-readout='mass'],
+	.rl-panel [data-readout='tw'],
+	.rl-panel [data-readout='mach'] {
+		display: none;
+	}
+	.rl-panel dt {
+		font-size: 10px;
+	}
+	.rl-panel dd {
+		font-size: 13px;
+	}
+	.rl-timeline {
+		bottom: 10px;
+		padding: 8px 10px;
+	}
+	/* Keep the "teaching model / illustrative" notice; drop the gesture hint. */
+	.rl-meta span:first-child {
+		display: none;
+	}
+	.rl-meta span:last-child {
+		white-space: normal;
+	}
+	.rl-world .rl-reset,
+	.rl-world .rl-guide {
+		padding: 6px 8px;
+	}
+}

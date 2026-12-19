@@ -1,0 +1,614 @@
+/**
+ * The reference flight behind the scrub timeline: one return-to-launch-site profile computed
+ * with the 2D planar model, sampled every 0.1 s.
+ *
+ * Guidance is scripted and simple (示意): vertical rise, small pitch kick, gravity turn; cutoff
+ * at a propellant reserve; a fixed-attitude boostback whose length is solved so the stage
+ * falls back near the launch site; an entry burn and a landing burn pointing against the
+ * velocity; the landing burn lights at the time solved so speed and height reach zero together.
+ * Attitude is not simulated; the model is pointed along the thrust (or against the airflow).
+ */
+
+import {
+  aeroAt,
+  altitudeOf,
+  downrangeOf,
+  engineThrust,
+  flightPathAngle,
+  gravityAt,
+  launchState,
+  lerpPlanar,
+  localVelocity,
+  MERLIN_PROPULSION,
+  stepPlanar,
+  surfaceAngleOf,
+  type Planar,
+  type Steering,
+  type Vehicle,
+} from './flight-model'
+import { ambientPressure } from './atmosphere'
+import { AERO, EARTH, MERLIN, MISSION, STAGE1, UPPER_STACK } from './vehicle-spec'
+
+export const PHASE_IDS = [
+  'liftoff',
+  'separation',
+  'flip',
+  'boostback',
+  'entry',
+  'gridfins',
+  'landingBurn',
+  'legs',
+  'touchdown',
+] as const
+export type PhaseId = (typeof PHASE_IDS)[number]
+
+const DEG = Math.PI / 180
+
+type Widen<T> = T extends number ? number : T extends string ? string : { [K in keyof T]: Widen<T[K]> }
+/** The scripted profile; defaults to MISSION in vehicle-spec.ts. */
+export type MissionProfile = Widen<typeof MISSION>
+
+const ASCENT: Vehicle = {
+  propulsion: MERLIN_PROPULSION,
+  referenceArea: AERO.referenceArea,
+  drag: AERO.cdAscent,
+  dryMass: STAGE1.dryMass + UPPER_STACK.mass,
+}
+
+const BOOSTER: Vehicle = {
+  propulsion: MERLIN_PROPULSION,
+  referenceArea: AERO.referenceArea,
+  drag: AERO.cdDescent,
+  dryMass: STAGE1.dryMass,
+}
+
+const CHANNELS = ['x', 'y', 'vx', 'vy', 'm', 'engines', 'throttle', 'attitude', 'gridFins', 'legs', 'stack'] as const
+type Channel = (typeof CHANNELS)[number]
+
+export type MissionEvents = Record<PhaseId, number>
+
+export type Mission = {
+  sampleInterval: number
+  /** Number of samples; the last one is at duration. */
+  length: number
+  duration: number
+  channels: Record<Channel, Float64Array>
+  events: MissionEvents
+  maxQ: { time: number; dynamicPressure: number }
+  meco: { time: number; altitude: number; speed: number; downrange: number; propellant: number }
+  separation: { time: number; state: Planar; attitude: number }
+  apogee: { time: number; altitude: number; downrange: number }
+  boostback: { start: number; end: number }
+  entryBurn: { start: number; end: number; startSpeed: number; endSpeed: number }
+  landing: {
+    ignition: number
+    ignitionAltitude: number
+    ignitionSpeed: number
+    touchdown: number
+    touchdownSpeed: number
+    downrange: number
+    mass: number
+    propellant: number
+  }
+}
+
+function smoothstep(x: number) {
+  const t = Math.min(1, Math.max(0, x))
+  return t * t * (3 - 2 * t)
+}
+
+/** Nose direction pointing against the velocity, from local vertical toward downrange. */
+export function retrogradeAngle(state: Planar): number {
+  const { up, east } = localVelocity(state)
+  const speed = Math.hypot(up, east)
+  const angle = Math.atan2(-east, -up)
+  // Near zero speed the direction is undefined; settle to vertical.
+  return angle * smoothstep(speed / 4)
+}
+
+type Extra = { engines: number; throttle: number; attitude: number; gridFins: number; legs: number; stack: number }
+
+/** Discrete channels hold the earlier value between samples instead of blending. */
+const STEPPED: ReadonlySet<Channel> = new Set<Channel>(['engines', 'throttle', 'stack'])
+
+/** Keeps every integrator state with its time, then resamples onto a uniform grid. */
+class Recorder {
+  readonly times: Array<number> = []
+  readonly values: Record<Channel, Array<number>> = Object.fromEntries(CHANNELS.map((c) => [c, [] as Array<number>])) as Record<
+    Channel,
+    Array<number>
+  >
+  push(time: number, state: Planar, extra: Extra) {
+    const last = this.times.length - 1
+    if (last >= 0 && time <= this.times[last] + 1e-9) {
+      // Same instant (an event boundary): the later record wins.
+      this.times.pop()
+      for (const channel of CHANNELS) this.values[channel].pop()
+    }
+    this.times.push(time)
+    this.values.x.push(state.x)
+    this.values.y.push(state.y)
+    this.values.vx.push(state.vx)
+    this.values.vy.push(state.vy)
+    this.values.m.push(state.m)
+    this.values.engines.push(extra.engines)
+    this.values.throttle.push(extra.throttle)
+    this.values.attitude.push(extra.attitude)
+    this.values.gridFins.push(extra.gridFins)
+    this.values.legs.push(extra.legs)
+    this.values.stack.push(extra.stack)
+  }
+  resample(interval: number): { length: number; channels: Record<Channel, Float64Array> } {
+    const end = this.times[this.times.length - 1]
+    const length = Math.floor(end / interval + 1e-9) + 1
+    const channels = Object.fromEntries(CHANNELS.map((c) => [c, new Float64Array(length)])) as Record<Channel, Float64Array>
+    let j = 0
+    for (let n = 0; n < length; n++) {
+      const time = n * interval
+      while (j < this.times.length - 2 && this.times[j + 1] <= time) j++
+      const t0 = this.times[j]
+      const t1 = this.times[j + 1] ?? t0
+      const k = t1 > t0 ? Math.min(1, Math.max(0, (time - t0) / (t1 - t0))) : 0
+      for (const channel of CHANNELS) {
+        const a = this.values[channel][j]
+        const b = this.values[channel][j + 1] ?? a
+        channels[channel][n] = STEPPED.has(channel) ? (k >= 1 ? b : a) : a + (b - a) * k
+      }
+    }
+    return { length, channels }
+  }
+}
+
+type DescentResult = {
+  entryStart: number
+  entryEnd: number
+  entryStartSpeed: number
+  entryEndSpeed: number
+  afterEntry: Planar
+  afterEntryTime: number
+  impact: Planar
+  impactTime: number
+}
+
+/** Coast, entry burn, then fall to the ground without a landing burn. */
+function descend(
+  start: Planar,
+  startTime: number,
+  dt: number,
+  p: MissionProfile,
+  onStep?: (t: number, s: Planar, firing: boolean) => void,
+): DescentResult {
+  let state = start
+  let t = startTime
+  let phase: 'coast' | 'entry' | 'fall' = 'coast'
+  let entryStart = NaN
+  let entryEnd = NaN
+  let entryStartSpeed = NaN
+  let entryEndSpeed = NaN
+  let afterEntry = start
+  let afterEntryTime = startTime
+  const entrySteer = (s: Planar): Steering => ({ engines: p.entryEngines, throttle: 1, angle: retrogradeAngle(s) })
+  const coast: Steering = { engines: 0, throttle: 0, angle: 0 }
+  for (let i = 0; i < 2_000_000; i++) {
+    if (phase === 'coast' && localVelocity(state).up < 0 && altitudeOf(state) <= p.entryStartAltitude) {
+      phase = 'entry'
+      entryStart = t
+      entryStartSpeed = Math.hypot(state.vx, state.vy)
+    }
+    if (phase === 'entry') {
+      const speed = Math.hypot(state.vx, state.vy)
+      if (speed <= p.entryEndSpeed || t - entryStart >= p.entryMaxDuration || state.m <= BOOSTER.dryMass + 1) {
+        phase = 'fall'
+        entryEnd = t
+        entryEndSpeed = speed
+        afterEntry = state
+        afterEntryTime = t
+      }
+    }
+    onStep?.(t, state, phase === 'entry')
+    const next = stepPlanar(state, dt, phase === 'entry' ? entrySteer : coast, BOOSTER)
+    if (altitudeOf(next) <= 0) {
+      const k = altitudeOf(state) / (altitudeOf(state) - altitudeOf(next))
+      if (phase !== 'fall') {
+        entryEnd = Number.isNaN(entryEnd) ? t : entryEnd
+        afterEntry = state
+        afterEntryTime = t
+      }
+      return {
+        entryStart,
+        entryEnd,
+        entryStartSpeed,
+        entryEndSpeed,
+        afterEntry,
+        afterEntryTime,
+        impact: lerpPlanar(state, next, k),
+        impactTime: t + dt * k,
+      }
+    }
+    state = next
+    t += dt
+  }
+  throw new Error('descend did not reach the ground')
+}
+
+/** Burn a fixed attitude for `duration` seconds, then return the state. */
+function boostbackFor(start: Planar, duration: number, dt: number, p: MissionProfile): Planar {
+  const steer: Steering = { engines: p.boostbackEngines, throttle: 1, angle: p.boostbackAttitudeDeg * DEG }
+  let state = start
+  const steps = Math.floor(duration / dt)
+  for (let i = 0; i < steps; i++) state = stepPlanar(state, dt, steer, BOOSTER)
+  const rest = duration - steps * dt
+  if (rest > 1e-9) state = stepPlanar(state, rest, steer, BOOSTER)
+  return state
+}
+
+/** Landing burn from `state`: returns the miss (stop altitude, or −v²/2g0 at the ground). */
+function landingAttempt(
+  start: Planar,
+  dt: number,
+  p: MissionProfile,
+  onStep?: (s: Planar) => void,
+): { end: Planar; time: number; miss: number; stopped: boolean } {
+  const steer = (s: Planar): Steering => ({ engines: p.landingEngines, throttle: p.landingThrottle, angle: retrogradeAngle(s) })
+  let state = start
+  let time = 0
+  for (let i = 0; i < 1_000_000; i++) {
+    onStep?.(state)
+    const next = stepPlanar(state, dt, steer, BOOSTER)
+    const up0 = localVelocity(state).up
+    const up1 = localVelocity(next).up
+    const h0 = altitudeOf(state)
+    const h1 = altitudeOf(next)
+    const groundK = h1 <= 0 ? h0 / (h0 - h1) : Infinity
+    const stopK = up1 >= 0 ? -up0 / (up1 - up0) : Infinity
+    if (groundK <= 1 || stopK <= 1) {
+      if (stopK <= groundK) {
+        const end = lerpPlanar(state, next, stopK)
+        return { end, time: time + dt * stopK, miss: altitudeOf(end), stopped: true }
+      }
+      const end = lerpPlanar(state, next, groundK)
+      const speed = Math.hypot(end.vx, end.vy)
+      return { end, time: time + dt * groundK, miss: -(speed * speed) / (2 * EARTH.g0), stopped: false }
+    }
+    state = next
+    time += dt
+  }
+  throw new Error('landing attempt did not finish')
+}
+
+/** Build the whole reference flight. Deterministic; takes a few tens of milliseconds. */
+export function buildReferenceMission(profile: MissionProfile = MISSION): Mission {
+  const p = profile
+  const dt = p.dt
+  const recorder = new Recorder()
+  const record = (time: number, state: Planar, extra: Extra) => recorder.push(time, state, extra)
+
+  // --- Ascent --------------------------------------------------------------------------
+  let state = launchState(STAGE1.dryMass + STAGE1.propellantMass + UPPER_STACK.mass)
+  let t = 0
+  const mecoMass = STAGE1.dryMass + UPPER_STACK.mass + STAGE1.propellantMass * p.mecoPropellantReserve
+  const kick = p.pitchKickDeg * DEG
+  const ascentAngle = (s: Planar, time: number) => {
+    if (time < p.pitchKickStart) return 0
+    if (time < p.pitchKickEnd) return kick * smoothstep((time - p.pitchKickStart) / (p.pitchKickEnd - p.pitchKickStart))
+    const w = smoothstep((time - p.pitchKickEnd) / 6)
+    return kick * (1 - w) + flightPathAngle(s) * w
+  }
+  let maxQ = { time: 0, dynamicPressure: 0 }
+  for (;;) {
+    const time = t
+    const steer = (s: Planar): Steering => ({ engines: MERLIN.count, throttle: 1, angle: ascentAngle(s, time) })
+    const attitude = ascentAngle(state, t)
+    const speed = Math.hypot(state.vx, state.vy)
+    const q = aeroAt(ASCENT, altitudeOf(state), speed).dynamicPressure
+    if (q > maxQ.dynamicPressure) maxQ = { time: t, dynamicPressure: q }
+    record(t, state, { engines: MERLIN.count, throttle: 1, attitude, gridFins: 0, legs: 0, stack: 1 })
+    const next = stepPlanar(state, dt, steer, ASCENT)
+    if (next.m <= mecoMass) {
+      const k = (state.m - mecoMass) / (state.m - next.m)
+      state = lerpPlanar(state, next, k)
+      t += dt * k
+      break
+    }
+    state = next
+    t += dt
+    if (t > 400) throw new Error('ascent did not reach MECO')
+  }
+  const meco = {
+    time: t,
+    altitude: altitudeOf(state),
+    speed: Math.hypot(state.vx, state.vy),
+    downrange: downrangeOf(state),
+    propellant: state.m - STAGE1.dryMass - UPPER_STACK.mass,
+  }
+
+  // --- MECO to separation: the stack coasts together -----------------------------------
+  const coast: Steering = { engines: 0, throttle: 0, angle: 0 }
+  const separationTime = meco.time + p.separationDelay
+  while (t < separationTime - 1e-9) {
+    record(t, state, { engines: 0, throttle: 0, attitude: flightPathAngle(state), gridFins: 0, legs: 0, stack: 1 })
+    const h = Math.min(dt, separationTime - t)
+    state = stepPlanar(state, h, coast, ASCENT)
+    t += h
+  }
+  const separationAttitude = flightPathAngle(state)
+  const separationState = state
+  state = { ...state, m: state.m - UPPER_STACK.mass }
+
+  // --- Flip on cold gas ------------------------------------------------------------------
+  const flipStart = separationTime + p.flipDelay
+  const flipEnd = flipStart + p.flipDuration
+  const boostbackAttitude = p.boostbackAttitudeDeg * DEG
+  while (t < flipEnd - 1e-9) {
+    const w = smoothstep((t - flipStart) / p.flipDuration)
+    record(t, state, { engines: 0, throttle: 0, attitude: separationAttitude + (boostbackAttitude - separationAttitude) * w, gridFins: 0, legs: 0, stack: 0 })
+    const h = Math.min(dt, flipEnd - t)
+    state = stepPlanar(state, h, coast, BOOSTER)
+    t += h
+  }
+
+  // --- Boostback: solve its length so the stage falls back to the target ------------------
+  const boostbackStart = t
+  const flow = p.boostbackEngines * (MERLIN_PROPULSION.thrustVacuum / (MERLIN_PROPULSION.ispVacuum * EARTH.g0))
+  const maxDuration = Math.max(0, (state.m - (STAGE1.dryMass + 9_000)) / flow)
+  const searchDt = 0.1
+  const impactFor = (duration: number) => descend(boostbackFor(state, duration, searchDt, p), boostbackStart + duration, searchDt, p).impact
+  let duration = maxDuration
+  if (downrangeOf(impactFor(maxDuration)) <= p.landingTargetDownrange) {
+    let low = 0
+    let high = maxDuration
+    for (let i = 0; i < 40 && high - low > 0.002; i++) {
+      const middle = (low + high) / 2
+      if (downrangeOf(impactFor(middle)) > p.landingTargetDownrange) low = middle
+      else high = middle
+    }
+    duration = (low + high) / 2
+  }
+  const boostbackEnd = boostbackStart + duration
+  {
+    const steer: Steering = { engines: p.boostbackEngines, throttle: 1, angle: boostbackAttitude }
+    while (t < boostbackEnd - 1e-9) {
+      record(t, state, { engines: p.boostbackEngines, throttle: 1, attitude: boostbackAttitude, gridFins: 0, legs: 0, stack: 0 })
+      const h = Math.min(dt, boostbackEnd - t)
+      state = stepPlanar(state, h, steer, BOOSTER)
+      t += h
+    }
+  }
+
+  // --- Descent: coast, entry burn, aero fall. Solve the landing ignition time. ------------
+  const gridFinStart = boostbackEnd + p.gridFinDeployDelay
+  const gridFins = (time: number) => smoothstep((time - gridFinStart) / p.gridFinDeployDuration)
+  const coastAttitude = (time: number, s: Planar) => {
+    const w = smoothstep((time - boostbackEnd) / 25)
+    return boostbackAttitude * (1 - w) + retrogradeAngle(s) * w
+  }
+  // Pre-run the descent at the fine step and keep every state so ignition can start anywhere.
+  const fall: Array<{ t: number; s: Planar; firing: boolean }> = []
+  const descent = descend(state, t, dt, p, (time, s, firing) => fall.push({ t: time, s, firing }))
+  const fallStart = fall.findIndex((point) => point.t >= descent.afterEntryTime - 1e-9)
+  const attemptFrom = (index: number) => landingAttempt(fall[index].s, dt, p)
+  // Find the latest moment at which lighting still stops the stage at or above the ground.
+  // Lighting much earlier is not "safer": the single engine can run the tank dry high up and
+  // the stage falls again. So walk back from the end in 1 s strides, then bisect.
+  let high = fall.length - 1
+  let low = high
+  const stride = Math.max(1, Math.round(1 / dt))
+  while (low > fallStart && attemptFrom(low).miss < 0) {
+    high = low
+    low = Math.max(fallStart, low - stride)
+  }
+  if (attemptFrom(low).miss < 0) {
+    const left = Math.round(descent.afterEntry.m - STAGE1.dryMass)
+    throw new Error(
+      `landing burn cannot stop the stage even at entry-burn cutoff (MECO ${meco.time.toFixed(1)} s, ` +
+        `boostback ${duration.toFixed(1)} s, entry ${(descent.entryEnd - descent.entryStart).toFixed(1)} s from ` +
+        `${descent.entryStartSpeed.toFixed(0)} m/s, ${left} kg left)`,
+    )
+  }
+  while (high - low > 1) {
+    const middle = (low + high) >> 1
+    if (attemptFrom(middle).miss >= 0) low = middle
+    else high = middle
+  }
+  // Refine within one step by lighting part-way through it.
+  const before = fall[low]
+  const after = fall[high]
+  let kLow = 0
+  let kHigh = 1
+  for (let i = 0; i < 24; i++) {
+    const k = (kLow + kHigh) / 2
+    if (landingAttempt(lerpPlanar(before.s, after.s, k), dt, p).miss >= 0) kLow = k
+    else kHigh = k
+  }
+  const ignitionK = (kLow + kHigh) / 2
+  const ignitionTime = before.t + (after.t - before.t) * ignitionK
+  const ignitionState = lerpPlanar(before.s, after.s, ignitionK)
+
+  // Record the descent up to ignition.
+  for (const point of fall) {
+    if (point.t >= ignitionTime) break
+    record(point.t, point.s, {
+      engines: point.firing ? p.entryEngines : 0,
+      throttle: point.firing ? 1 : 0,
+      attitude: point.t < descent.entryStart ? coastAttitude(point.t, point.s) : retrogradeAngle(point.s),
+      gridFins: gridFins(point.t),
+      legs: 0,
+      stack: 0,
+    })
+  }
+  t = ignitionTime
+  // The legs need the touchdown time, so fly the burn once to find it, then record it.
+  const burn = landingAttempt(ignitionState, dt, p)
+  const touchdownTime = ignitionTime + burn.time
+  const legsStart = touchdownTime - p.legsLead
+  const legs = (time: number) => smoothstep((time - legsStart) / p.legsDuration)
+  let burnTime = ignitionTime
+  const burnExtra = (s: Planar, time: number): Extra => ({
+    engines: p.landingEngines,
+    throttle: p.landingThrottle,
+    attitude: retrogradeAngle(s),
+    gridFins: gridFins(time),
+    legs: legs(time),
+    stack: 0,
+  })
+  landingAttempt(ignitionState, dt, p, (s) => {
+    record(burnTime, s, burnExtra(s, burnTime))
+    burnTime += dt
+  })
+  record(touchdownTime, burn.end, burnExtra(burn.end, touchdownTime))
+  // Touchdown: clamp to the surface, cut the engine and hold.
+  const angle = surfaceAngleOf(burn.end)
+  const rest: Planar = { x: EARTH.radius * Math.sin(angle), y: EARTH.radius * Math.cos(angle), vx: 0, vy: 0, m: burn.end.m }
+  const restExtra: Extra = { engines: 0, throttle: 0, attitude: 0, gridFins: 1, legs: 1, stack: 0 }
+  record(touchdownTime + 1e-6, rest, restExtra)
+  record(touchdownTime + p.afterTouchdown, rest, restExtra)
+
+  // --- Pack --------------------------------------------------------------------------------
+  const sampleInterval = p.sampleEvery
+  const { length, channels } = recorder.resample(sampleInterval)
+  let apogee = { time: 0, altitude: 0, downrange: 0 }
+  for (let i = 0; i < length; i++) {
+    const p = { x: channels.x[i], y: channels.y[i] }
+    const altitude = altitudeOf(p)
+    if (altitude > apogee.altitude) apogee = { time: i * sampleInterval, altitude, downrange: downrangeOf(p) }
+  }
+  const touchdownSpeed = Math.hypot(burn.end.vx, burn.end.vy)
+  return {
+    sampleInterval,
+    length,
+    duration: (length - 1) * sampleInterval,
+    channels,
+    events: {
+      liftoff: 0,
+      separation: meco.time,
+      flip: flipStart,
+      boostback: boostbackStart,
+      entry: descent.entryStart,
+      gridfins: descent.entryEnd,
+      landingBurn: ignitionTime,
+      legs: legsStart,
+      touchdown: touchdownTime,
+    },
+    maxQ,
+    meco,
+    separation: { time: separationTime, state: separationState, attitude: separationAttitude },
+    apogee,
+    boostback: { start: boostbackStart, end: boostbackEnd },
+    entryBurn: {
+      start: descent.entryStart,
+      end: descent.entryEnd,
+      startSpeed: descent.entryStartSpeed,
+      endSpeed: descent.entryEndSpeed,
+    },
+    landing: {
+      ignition: ignitionTime,
+      ignitionAltitude: altitudeOf(ignitionState),
+      ignitionSpeed: Math.hypot(ignitionState.vx, ignitionState.vy),
+      touchdown: touchdownTime,
+      touchdownSpeed,
+      downrange: downrangeOf(burn.end),
+      mass: burn.end.m,
+      propellant: burn.end.m - STAGE1.dryMass,
+    },
+  }
+}
+
+export type FlightSample = {
+  t: number
+  phase: PhaseId
+  x: number
+  y: number
+  vx: number
+  vy: number
+  /** Total mass of what is flying (stack before separation), kg. */
+  mass: number
+  /** Stage-1 propellant left, kg, and as a share of the full load. */
+  propellant: number
+  propellantShare: number
+  altitude: number
+  downrange: number
+  /** Polar angle from the launch site, radians (the local vertical tilts by this much). */
+  surfaceAngle: number
+  speed: number
+  verticalSpeed: number
+  horizontalSpeed: number
+  mach: number
+  dynamicPressure: number
+  /** Nose direction from local vertical toward downrange, radians. */
+  attitude: number
+  engines: number
+  throttle: number
+  /** Total thrust, N. */
+  thrust: number
+  thrustToWeight: number
+  gridFins: number
+  legs: number
+  stackAttached: boolean
+}
+
+export function phaseAt(mission: Mission, t: number): PhaseId {
+  let phase: PhaseId = 'liftoff'
+  for (const id of PHASE_IDS) if (t >= mission.events[id] - 1e-9) phase = id
+  return phase
+}
+
+/** Interpolated state at time t (clamped to the flight). */
+export function sampleMission(mission: Mission, time: number): FlightSample {
+  const t = Math.min(mission.duration, Math.max(0, time))
+  const position = t / mission.sampleInterval
+  const i = Math.min(mission.length - 2, Math.floor(position))
+  const k = position - i
+  const c = mission.channels
+  const lerp = (channel: Float64Array) => channel[i] + (channel[i + 1] - channel[i]) * k
+  const x = lerp(c.x)
+  const y = lerp(c.y)
+  const vx = lerp(c.vx)
+  const vy = lerp(c.vy)
+  const m = lerp(c.m)
+  const stackAttached = c.stack[i] > 0.5
+  const engines = c.engines[i]
+  const throttle = c.throttle[i]
+  const state: Planar = { x, y, vx, vy, m }
+  const altitude = altitudeOf(state)
+  const speed = Math.hypot(vx, vy)
+  const velocity = localVelocity(state)
+  const aero = aeroAt(BOOSTER, altitude, speed)
+  const thrust = engines * engineThrust(MERLIN_PROPULSION, throttle, ambientPressure(altitude))
+  const propellant = Math.max(0, m - STAGE1.dryMass - (stackAttached ? UPPER_STACK.mass : 0))
+  // Attitude crosses ±180° only in theory; interpolate the plain angle.
+  return {
+    t,
+    phase: phaseAt(mission, t),
+    x,
+    y,
+    vx,
+    vy,
+    mass: m,
+    propellant,
+    propellantShare: propellant / STAGE1.propellantMass,
+    altitude,
+    downrange: downrangeOf(state),
+    surfaceAngle: surfaceAngleOf(state),
+    speed,
+    verticalSpeed: velocity.up,
+    horizontalSpeed: velocity.east,
+    mach: aero.mach,
+    dynamicPressure: aero.dynamicPressure,
+    attitude: lerp(c.attitude),
+    engines,
+    throttle,
+    thrust,
+    thrustToWeight: thrust / (m * gravityAt(altitude)),
+    gridFins: lerp(c.gridFins),
+    legs: lerp(c.legs),
+    stackAttached,
+  }
+}
+
+let cached: Mission | null = null
+
+/** The reference mission, built once per page. */
+export function referenceMission(): Mission {
+  cached ??= buildReferenceMission()
+  return cached
+}
