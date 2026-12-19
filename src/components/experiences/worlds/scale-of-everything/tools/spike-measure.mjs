@@ -645,6 +645,8 @@ async function sweep() {
     maxMean: Math.max(...rows.map((r) => r.mean)),
     spikes,
     topRatios: [...rows].sort((a, b) => b.ratio - a.ratio).slice(0, 12),
+    topMeans: [...rows].sort((a, b) => b.mean - a.mean).slice(0, 8),
+    ...(process.env.SWEEP_ROWS ? { rows } : {}),
   }
   console.log(JSON.stringify({ ...results.sweep }, null, 1))
   await ctx.close()
