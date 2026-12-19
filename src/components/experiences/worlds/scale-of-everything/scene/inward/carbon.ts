@@ -157,7 +157,11 @@ void main() {
   float pxPer = uPxPerView / max(abs(b), 1e-30);
   // Hard sphere (identical to the nucleosome impostor).
   vec4 hard = vec4(0.0);
-  float depth = gl_FragCoord.z;
+  // Depth of the cloud's front along this ray (the same whether drawn as a quad or, with the
+  // eye inside, over the whole screen), so what it covers does not change at that switch.
+  float reF = mix(vRadius, vRadius * 1.6, uSoft);
+  vec4 clipF = projectionMatrix * vec4(dir * max(b - reF, projectionMatrix[3][2] / (projectionMatrix[2][2] - 1.0) * 1.001), 1.0);
+  float depth = clamp(0.5 * clipF.z / clipF.w + 0.5, 0.0, 1.0);
   float edge = (vRadius - perp) * pxPer;
   if (edge >= -0.5 && b > 0.0) {
     float tt = b - sqrt(max(vRadius * vRadius - perp * perp, 0.0));
