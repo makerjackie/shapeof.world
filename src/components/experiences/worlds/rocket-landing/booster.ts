@@ -627,10 +627,7 @@ export function buildBooster(renderer: T.WebGLRenderer, quality: BoosterQuality)
   )
   const boot = keep(new T.MeshStandardMaterial({ color: '#4a4846', roughness: 0.9, metalness: 0 }))
   const shield = keep(new T.MeshStandardMaterial({ map: shieldAlbedo, roughnessMap: shieldOrm, roughness: 1, metalness: 0.05, side: T.DoubleSide }))
-  const legDebug = typeof window !== 'undefined' && window.location.search.includes('legdebug')
-  const leg = keep(
-    new T.MeshStandardMaterial({ map: legDebug ? null : legAlbedo, color: legDebug ? '#151515' : '#ffffff', roughnessMap: legOrm, roughness: 1, metalness: 0 }),
-  )
+  const leg = keep(new T.MeshStandardMaterial({ map: legAlbedo, roughnessMap: legOrm, roughness: 1, metalness: 0 }))
   const steel = keep(new T.MeshStandardMaterial({ color: '#b9bcc0', metalness: 1, roughness: 0.22 }))
   const cylinderPaint = keep(new T.MeshStandardMaterial({ color: '#2a2b2d', metalness: 0.3, roughness: 0.5 }))
   const pod = keep(new T.MeshStandardMaterial({ color: '#d9d8d2', metalness: 0.1, roughness: 0.5 }))
