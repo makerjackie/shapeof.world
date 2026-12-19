@@ -566,7 +566,9 @@ vec3 fieldAlbedo(vec2 p, float fw, out float vis) {
     vec3 cy = cellOf(q.y, CY0, CY1, 7.0);
     bool onCampus = cx.x == 0.0 && cy.x == 0.0 && q.x > CX0 + streetHW(0.0) && q.x < CX1 - streetHW(1.0) && q.y > CY0 + streetHW(3.0) && q.y < CY1 - streetHW(4.0);
     // the campus is always there; the streets around it only where the imagery sees town
-    gTownW = onCampus ? detailWeight(25.0, fw) : townWeight(q, fw);
+    // the campus edge is a belt of planting that blends into the real ground over ~35 m
+    float de = min(min(q.x - CX0 - streetHW(0.0), CX1 - streetHW(1.0) - q.x), min(q.y - CY0 - streetHW(3.0), CY1 - streetHW(4.0) - q.y));
+    gTownW = onCampus ? detailWeight(25.0, fw) * smoothstep(0.0, 35.0, de) : townWeight(q, fw);
     if (gTownW <= 0.0) return vec3(-1.0);
     if (onCampus) {
       if (d < 13.0) {
@@ -615,7 +617,7 @@ float urbanMask(vec2 g) {
   vec3 c = textureLod(uS2a, uv, 4.0).rgb;
   float lum = dot(c, vec3(0.3, 0.6, 0.1));
   float veg = smoothstep(0.002, 0.012, c.g - 0.5 * (c.r + c.b));
-  gVeg = uRegionalMix * veg * smoothstep(0.012, 0.025, lum);
+  gVeg = uRegionalMix * smoothstep(0.0008, 0.005, c.g - 0.5 * (c.r + c.b)) * smoothstep(0.004, 0.011, lum);
   return uRegionalMix * smoothstep(0.035, 0.08, lum) * (1.0 - veg);
 }
 // The far field with tree crowns where the imagery is wooded: crowns and the shaded gaps between
