@@ -19,7 +19,7 @@
  * keys   with the intro panel open, ArrowDown and '-' must leave s and the view unchanged.
  * input  first visit (no guide flag): the first drag tilts and stops the tour; the first pinch on a
  *        phone (CDP touch) zooms.
- * perf   autopilot 0 → 21 → 0 → −5 → 0 at 0.8 decades/s: rAF frame times (p50/p95/p99, > 50 ms)
+ * perf   autopilot 0 → 21 → 0 → −5 → 0 at 0.8 decades/s (PERF_ROUTE=inward: −2 → −14 → −2 at 0.5): rAF frame times (p50/p95/p99, > 50 ms)
  *        and renderer.info calls / triangles.
  * shots  one 1440×900 screenshot per decade, plus three 390×844 @2x phone shots.
  * sink   contact sheet frames every 0.1 decade from −3.0 to −5.2 (the focus sink).
@@ -360,20 +360,32 @@ async function input() {
 
 async function perf() {
   const { ctx, page } = await open(DESK)
-  await setS(page, 0)
+  // PERF_ROUTE=inward: −2 → −14 → −2 at 0.5 decades/s (assets loaded first, as on a real visit
+  // after the nucleus has been on screen).
+  const inward = process.env.PERF_ROUTE === 'inward'
+  if (inward) {
+    await setS(page, -6)
+    await page.waitForFunction(() => window.__soeInwardReady === true, undefined, { timeout: 120_000 })
+    await setS(page, -2)
+  } else await setS(page, 0)
   await frames(page, 30)
-  await page.evaluate(() => {
+  await page.evaluate((inward) => {
     window.__scaleProbe.record(true)
     window.__scaleProbe.autopilot(
-      [
-        { s: 21, dwell: 0 },
-        { s: 0, dwell: 0 },
-        { s: -5, dwell: 0 },
-        { s: 0, dwell: 0 },
-      ],
-      0.8,
+      inward
+        ? [
+            { s: -14, dwell: 0 },
+            { s: -2, dwell: 0 },
+          ]
+        : [
+            { s: 21, dwell: 0 },
+            { s: 0, dwell: 0 },
+            { s: -5, dwell: 0 },
+            { s: 0, dwell: 0 },
+          ],
+      inward ? 0.5 : 0.8,
     )
-  })
+  }, inward)
   await page.waitForFunction(() => !window.__scaleProbe.playing(), undefined, { timeout: 300_000, polling: 500 })
   const fr = await page.evaluate(() => window.__scaleProbe.takeFrames())
   const dts = []
