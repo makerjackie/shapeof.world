@@ -192,12 +192,12 @@ void bake(vec2 uv, out vec4 c[1]) {
 const LEG_BAKE = /* glsl */ `
 void bake(vec2 uv, out vec4 c[2]) {
   vec2 m = uv * vec2(1.0, 8.5);
-  vec3 carbon = vec3(0.014, 0.014, 0.016);
+  vec3 carbon = vec3(0.01, 0.01, 0.011);
   float dust = smoothstep(0.4, 0.85, rlFbm2(vec2(m.x * 6.0, m.y * 0.5), 5)) * (0.35 + 0.65 * smoothstep(8.5, 1.0, m.y));
   float edge = smoothstep(0.42, 0.5, abs(uv.x - 0.5));
   vec3 albedo = mix(carbon, vec3(0.075, 0.07, 0.066), dust * 0.6 + edge * 0.3);
   c[0] = vec4(albedo, 1.0);
-  c[1] = vec4(1.0, 0.5 + dust * 0.3, 0.0, 1.0);
+  c[1] = vec4(1.0, 0.78 + dust * 0.15, 0.0, 1.0);
 }
 `
 
@@ -627,7 +627,10 @@ export function buildBooster(renderer: T.WebGLRenderer, quality: BoosterQuality)
   )
   const boot = keep(new T.MeshStandardMaterial({ color: '#4a4846', roughness: 0.9, metalness: 0 }))
   const shield = keep(new T.MeshStandardMaterial({ map: shieldAlbedo, roughnessMap: shieldOrm, roughness: 1, metalness: 0.05, side: T.DoubleSide }))
-  const leg = keep(new T.MeshStandardMaterial({ map: legAlbedo, roughnessMap: legOrm, roughness: 1, metalness: 0 }))
+  const legDebug = typeof window !== 'undefined' && window.location.search.includes('legdebug')
+  const leg = keep(
+    new T.MeshStandardMaterial({ map: legDebug ? null : legAlbedo, color: legDebug ? '#151515' : '#ffffff', roughnessMap: legOrm, roughness: 1, metalness: 0 }),
+  )
   const steel = keep(new T.MeshStandardMaterial({ color: '#b9bcc0', metalness: 1, roughness: 0.22 }))
   const cylinderPaint = keep(new T.MeshStandardMaterial({ color: '#2a2b2d', metalness: 0.3, roughness: 0.5 }))
   const pod = keep(new T.MeshStandardMaterial({ color: '#d9d8d2', metalness: 0.1, roughness: 0.5 }))

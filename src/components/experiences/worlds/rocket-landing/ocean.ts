@@ -7,8 +7,9 @@
  * FFT on the GPU every frame (Tessendorf, "Simulating Ocean Water", 2001). Two real fields are
  * packed into each complex transform, so one RGBA texture carries all four.
  *
- * Shading: a takram atmosphere material, so the reflection is the real sky radiance along the
- * reflected ray (Bruneton's precomputed scattering), with Schlick Fresnel, a GGX sun glint whose
+ * Shading: a takram atmosphere material. The reflection samples the physical sky captured at the
+ * droneship (Bruneton's precomputed scattering, rendered once into a cube map), and the sun and
+ * sky irradiance come from the same atmosphere, with Schlick Fresnel, a GGX sun glint whose
  * roughness widens with distance (the glitter path), a deep-water body colour, whitecaps where
  * the surface compresses, and the white water of the droneship's four thrusters. 示意: the
  * thruster wash and whitecap thresholds are art choices.
@@ -294,10 +295,10 @@ void main() {
   float d = length(xz - cameraLocal.xz);
   float w = displacement * (1.0 - smoothstep(250.0, 900.0, d));
   float h = textureLod(oceanTex, xz / patchSize, 0.0).z * w;
-  // Far away, lift the sea to the sky model's sea level (the deck height), so no strip of the
-  // sky's own ground shows between the two horizons.
+  // Far away, lift the sea well above the sky model's sea level (the deck height): its ground
+  // horizon carries a thin artifact line that otherwise shows wherever our horizon dips below it.
   float r = length(xz);
-  float lift = deckHeight * smoothstep(1500.0, 7000.0, r) + 7.0 * smoothstep(5000.0, 40000.0, r);
+  float lift = deckHeight * smoothstep(1000.0, 5000.0, r) + 25.0 * smoothstep(4000.0, 30000.0, r);
   vec3 p = vec3(xz.x, h + lift - dot(xz, xz) / (2.0 * earthRadius), xz.y);
   vec4 world = modelMatrix * vec4(p, 1.0);
   vWorld = world.xyz;
@@ -343,6 +344,7 @@ uniform vec3 deckLightColor;
 uniform vec4 thrusters[4];
 uniform vec2 hullHalf;
 uniform float foamAmount;
+uniform samplerCube skyCube;
 
 in vec3 vWorld;
 in vec2 vLocal;
@@ -389,8 +391,8 @@ void main() {
   mat2 rot = mat2(0.8, -0.6, 0.6, 0.8);
   vec4 s2 = texture(oceanTex, rot * vLocal / (patchSize * 0.27) + 0.37);
   // Large, slow variation (gusts and slicks) so the patch does not read as a tile from altitude.
-  float macro = rlFbm2(vLocal * 0.0018 + 3.1, 3);
-  float slick = 0.6 * smoothstep(0.64, 0.8, rlFbm2(vLocal * vec2(0.0016, 0.0032) + 7.0, 3));
+  float macro = rlNoise2(vLocal * 0.0018 + 3.1);
+  float slick = 0.6 * smoothstep(0.64, 0.8, rlFbm2(vLocal * vec2(0.0016, 0.0032) + 7.0, 2));
   // Far away the resolved bumps fade; what they did goes into the roughness instead.
   float far = smoothstep(120.0, 2600.0, dist);
   vec2 slope = (s1.xy * mix(0.75, 1.2, macro) + (transpose(rot) * s2.xy) * 0.5 * (1.0 - far)) * mix(1.0, 0.5, far) * (1.0 - 0.45 * slick);
@@ -402,25 +404,29 @@ void main() {
 
   mat3 toECEF = mat3(worldToECEFMatrix);
   vec3 pECEF = ((worldToECEFMatrix * vec4(vWorld, 1.0)).xyz + altitudeCorrection) * METER_TO_LENGTH_UNIT;
-  vec3 nECEF = normalize(toECEF * N);
-  vec3 vECEF = normalize(toECEF * V);
   vec3 sunWorld = normalize(transpose(toECEF) * sunDirection);
 
-  // Sky reflected along the mirror direction; nudged above the horizon.
-  vec3 R = reflect(-vECEF, nECEF);
-  vec3 upECEF = normalize(toECEF * up);
-  float below = dot(R, upECEF);
-  if (below < 0.01) R = normalize(R + upECEF * (0.01 - below));
-  vec3 skyTransmittance;
-  vec3 sky = GetSkyRadiance(pECEF, R, 0.0, sunDirection, skyTransmittance);
+  // Sky reflected along the mirror direction, from the sky captured at the droneship (no sun
+  // disc; the sun is the glint below). Kept at least 2° above the horizon: right at the
+  // horizon the capture blends in the dark ground below it, which drew dark dashes where calm
+  // patches lie flat on the horizon.
+  vec3 R = reflect(-V, N);
+  float below = dot(R, up);
+  if (below < 0.035) R = normalize(R + up * (0.035 - below));
+  float lodish = clamp(log2(max(dist, 1.0) / 12.0) / 9.0, 0.0, 1.0);
+  vec3 sky = textureLod(skyCube, R, lodish * 2.0).rgb;
 
   float NoV = clamp(dot(N, V), 1e-3, 1.0);
   float fresnel = 0.02 + 0.98 * pow(1.0 - NoV, 5.0);
 
-  vec3 skyIrradiance;
-  vec3 sunIrradiance = GetSunAndSkyIrradiance(pECEF, nECEF, sunDirection, skyIrradiance);
-  vec3 skyPerp;
-  vec3 sunPerp = GetSunAndSkyIrradiance(pECEF, sunDirection, sunDirection, skyPerp);
+  // One atmosphere lookup: sun irradiance on a surface facing the sun, and the sky irradiance;
+  // the normal-dependent parts are applied here.
+  vec3 skyAtSun;
+  vec3 sunPerp = GetSunAndSkyIrradiance(pECEF, sunDirection, sunDirection, skyAtSun);
+  float sunUp = dot(sunWorld, up);
+  vec3 skyBase = skyAtSun * 2.0 / (1.0 + sunUp);
+  vec3 sunIrradiance = sunPerp * max(dot(N, sunWorld), 0.0);
+  vec3 skyIrradiance = skyBase * (1.0 + dot(N, up)) * 0.5;
 
   // Deep water seen from above: a dark blue-green body colour, plus light scattered through
   // thin wave crests on the side away from the sun.
@@ -430,7 +436,6 @@ void main() {
   body += vec3(0.003, 0.022, 0.02) * crest * through * dot(sunPerp, vec3(0.3333)) / PI * 0.35 * (1.0 - far);
 
   // Sun glint. Roughness grows with distance: unresolved waves widen the glitter path.
-  float lodish = clamp(log2(max(dist, 1.0) / 12.0) / 9.0, 0.0, 1.0);
   float alpha = mix(0.07, 0.13, lodish) * (1.0 - 0.3 * slick);
   vec3 H = normalize(sunWorld + V);
   float NoL = max(dot(N, sunWorld), 0.0);
@@ -441,16 +446,23 @@ void main() {
 
   vec3 color = mix(body, sky, fresnel) + glint;
 
-  // Foam: compressed crests (whitecaps), the thrusters' wash and the hull's waterline.
+  // Foam: compressed crests (whitecaps), and near the ship the thrusters' wash and the hull's
+  // waterline (skipped further out, where it cannot show).
   float jacobian = 1.0 - 1.35 * (s1.w * mix(0.8, 1.15, macro) + s2.w * 0.5);
   float caps = smoothstep(0.34, 0.06, jacobian) * (0.55 + 0.45 * rlNoise2(vLocal * 0.35 + uTime * 0.15));
-  vec2 outside = max(abs(vLocal) - hullHalf, 0.0);
-  float hullDist = length(outside);
-  float wash = thrusterWash(vLocal) * foamAmount;
-  float churn = rlFbm2(vLocal * 0.18 + vec2(uTime * 0.4, -uTime * 0.25), 4);
-  float hullFoam = exp(-hullDist / 2.2) * smoothstep(0.35, 0.75, rlFbm2(vLocal * 0.5 + uTime * 0.3, 3));
-  float foam = clamp(caps * 0.8 + wash * smoothstep(0.3, 0.75, churn + wash * 0.25) + hullFoam * 0.7, 0.0, 1.0);
-  foam *= 1.0 - smoothstep(1500.0, 6000.0, dist) * 0.7;
+  // Far whitecaps are below a pixel; at grazing angles their diffuse white is darker than the
+  // sky the water mirrors, so left in they read as dark dashes on the horizon.
+  float foam = caps * 0.8 * (1.0 - smoothstep(700.0, 2500.0, dist));
+  float nearShip = length(vLocal) < 260.0 ? 1.0 : 0.0;
+  if (nearShip > 0.5) {
+    vec2 outside = max(abs(vLocal) - hullHalf, 0.0);
+    float hullDist = length(outside);
+    float wash = thrusterWash(vLocal) * foamAmount;
+    float churn = rlFbm2(vLocal * 0.18 + vec2(uTime * 0.4, -uTime * 0.25), 3);
+    float hullFoam = exp(-hullDist / 2.2) * smoothstep(0.35, 0.75, rlFbm2(vLocal * 0.5 + uTime * 0.3, 2));
+    foam += wash * smoothstep(0.3, 0.75, churn + wash * 0.25) + hullFoam * 0.7;
+  }
+  foam = clamp(foam, 0.0, 1.0) * (1.0 - smoothstep(1500.0, 6000.0, dist) * 0.7);
   vec3 foamColor = vec3(0.82, 0.86, 0.88) * (sunIrradiance + skyIrradiance) / PI;
   color = mix(color, foamColor, foam * 0.92);
 
@@ -460,8 +472,9 @@ void main() {
     vec3 lc = i == 0 ? plumeLightColor : deckLightColor;
     vec3 toLight = lp - vWorld;
     float d2 = max(dot(toLight, toLight), 4.0);
-    vec3 Lp = toLight * inversesqrt(d2);
     vec3 E = lc / d2;
+    if (dot(E, vec3(1.0)) < 1e-5) continue;
+    vec3 Lp = toLight * inversesqrt(d2);
     float nl = max(dot(N, Lp), 0.0);
     vec3 Hp = normalize(Lp + V);
     float a2 = 0.16;
@@ -490,6 +503,7 @@ export type OceanUniforms = {
   thrusters: T.IUniform<Array<T.Vector4>>
   hullHalf: T.IUniform<T.Vector2>
   foamAmount: T.IUniform<number>
+  skyCube: T.IUniform<T.Texture | null>
   logDepthBufFC: T.IUniform<number>
 }
 
@@ -532,6 +546,7 @@ export class OceanMaterial extends AtmosphereMaterialBase {
         thrusters: { value: thrusterLayout() },
         hullHalf: { value: new T.Vector2(DRONESHIP.hullWidth / 2, DRONESHIP.length / 2) },
         foamAmount: { value: 1 },
+        skyCube: { value: null },
         logDepthBufFC: { value: 0 },
       },
       depthWrite: true,

@@ -154,7 +154,7 @@ function rng(seed: number) {
 }
 
 export function buildParticles(renderer: T.WebGLRenderer, quality: 'high' | 'low') {
-  const capacity = quality === 'high' ? 1400 : 520
+  const capacity = quality === 'high' ? 1100 : 480
   const rateScale = quality === 'high' ? 1 : 0.42
   const [puff] = bakeTextures(renderer, { width: 512, height: 512, outputs: 1, shader: PUFF_BAKE })
   puff.wrapS = T.ClampToEdgeWrapping
@@ -330,7 +330,14 @@ export function buildParticles(renderer: T.WebGLRenderer, quality: 'high' | 'low
       reset()
       const start = time - 9
       const h = 1 / 30
-      for (let t = start; t < time - 1e-6; t += h) step(Math.min(h, time - t), stateAt(t), t)
+      let alive = false
+      for (let t = start; t < time - 1e-6; t += h) {
+        const state = stateAt(t)
+        // Nothing emitted and nothing alive yet: no work for this step.
+        if (!alive && (!state.firing || state.impinge <= 0)) continue
+        alive = true
+        step(Math.min(h, time - t), state, t)
+      }
     } else if (delta > 0) {
       const n = Math.max(1, Math.ceil(delta / (1 / 30)))
       for (let i = 0; i < n; i++) step(delta / n, stateAt(simTime + (delta * (i + 1)) / n), simTime + (delta * (i + 1)) / n)
