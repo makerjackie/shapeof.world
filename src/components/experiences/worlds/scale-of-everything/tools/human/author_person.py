@@ -167,15 +167,25 @@ for sgn in (-1, 1):
     sel = pants & (side == sgn) & (rz < hem + 0.02)
     if not sel.any():
         continue
+    # The leg's centre and half-width as smooth functions of height (robust per-2 cm extents, then
+    # a cubic fit), so the stripes run straight down the outer seam with no steps between bins.
+    zs, cs, rs = [], [], []
     for z in np.unique(zb[sel]):
-        cell = sel & (zb == z)
-        xs = rx[cell]
-        cx = 0.5 * (xs.min() + xs.max())
-        rad = 0.5 * (xs.max() - xs.min())
-        if rad < 0.02:
+        xs = rx[sel & (zb == z)]
+        if xs.size < 50:
             continue
-        o = (rx - cx) * sgn / rad
-        stripe |= cell & (((o > 0.80) & (o < 0.88)) | ((o > 0.92) & (o < 1.0)))
+        lo, hi = np.percentile(xs, 2), np.percentile(xs, 98)
+        if hi - lo < 0.04:
+            continue
+        zs.append((z + 0.5) * 0.02)
+        cs.append(0.5 * (lo + hi))
+        rs.append(0.5 * (hi - lo))
+    zs, cs, rs = map(np.array, (zs, cs, rs))
+    cfit = np.polyfit(zs, cs, 3)
+    rfit = np.polyfit(zs, rs, 3)
+    zz = np.clip(rz[sel], zs.min(), zs.max())
+    o = (rx[sel] - np.polyval(cfit, zz)) * sgn / np.polyval(rfit, zz)
+    stripe[sel] = ((o > 0.80) & (o < 0.88)) | ((o > 0.92) & (o < 1.02))
 col[stripe] = WHITE
 # Ribbed cuffs and collar: a fine darker band pattern at the garment openings.
 cuffs = shirt & (rz < hem + 0.04)
@@ -202,9 +212,24 @@ kk = resize(kind[..., None].astype(np.float32), sun.shape[1], sun.shape[0])[...,
 light = np.stack([np.clip(sun, 0, 1), np.clip(ao, 0, 1), kk / 8.0, np.ones_like(sun)], -1)
 sizes["person_light.webp"] = write("person_light", light, False, 90)
 meta = {}
-for tag in ("ground", "groundhand"):
-    s_ = load(f"{tag}_sun")[..., 0]
-    a_ = load(f"{tag}_ao")[..., 0]
+
+
+def box(a, r):
+    """Separable box blur of radius r px (edge-clamped): takes the path tracer's grain off the maps."""
+    if r <= 0:
+        return a
+    for ax in (0, 1):
+        p_ = np.pad(a, [(r, r) if i == ax else (0, 0) for i in range(a.ndim)], mode="edge")
+        c = np.cumsum(p_, axis=ax, dtype=np.float64)
+        c = np.concatenate([np.zeros_like(np.take(c, [0], axis=ax)), c], axis=ax)
+        n = a.shape[ax]
+        a = (np.take(c, np.arange(2 * r + 1, n + 2 * r + 1), axis=ax) - np.take(c, np.arange(0, n), axis=ax)) / (2 * r + 1)
+    return a.astype(np.float32)
+
+
+for tag, r in (("ground", 1), ("groundhand", 3)):
+    s_ = box(box(load(f"{tag}_sun")[..., 0], r), r)
+    a_ = box(box(load(f"{tag}_ao")[..., 0], r), r)
     g = np.stack([np.clip(s_, 0, 1), np.clip(a_, 0, 1), np.zeros_like(s_), np.ones_like(s_)], -1)
     sizes[f"{tag}_light.webp"] = write(f"{tag}_light", g, False, 92)
     meta[tag] = [s_.shape[1], s_.shape[0]]

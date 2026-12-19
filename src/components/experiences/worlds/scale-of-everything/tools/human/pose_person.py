@@ -1,5 +1,6 @@
-"""Pose the student: lying on the back on the grass, head to the east, the right forearm across the
-forehead, the left hand flat on the grass with the back of the hand up (the HOME point).
+"""Pose the student: lying on the back on the grass, head to the east, an open book on his chest,
+right knee up, right elbow out with the hand on the grass by his hip, head turned a little to his
+right, the left hand flat on the grass with the back of the hand up (the HOME point).
 
 World axes = the scale graph's person frame: x east, y north, z up, metres, ground at z = 0.
 Lying with the head to the east puts his left side to the south, so the left hand lies on the
@@ -168,7 +169,7 @@ ztop = max(p.z for p in spine)
 chest = [p for p in spine if p.z > ztop - 0.02]
 C = sum(chest, Vector()) / len(chest)
 print("CHEST TOP", tuple(round(x, 3) for x in C))
-BOOK_XY = (C.x - 0.06, C.y + 0.01)
+BOOK_XY = (C.x - 0.15, C.y + 0.01)  # on the sternum, below the collar
 bpy.ops.object.mode_set(mode="OBJECT")
 ARMS = ("upperarm", "lowerarm", "wrist", "metacarpal", "finger", "clavicle", "shoulder")
 def on_arm(o, v):
@@ -178,30 +179,33 @@ book = make_book(BOOK_XY, [o for o in meshes if o.name in ("body", "body.male_ca
 bpy.context.view_layer.objects.active = rig
 bpy.ops.object.mode_set(mode="POSE")
 
-# ---- right arm: relaxed on the grass on his right, elbow a little out, palm down ----
-aim("upperarm01.R", V(-1, 0.30, -0.22))
-aim("upperarm02.R", V(-1, 0.30, -0.22))
-aim("lowerarm01.R", V(-1, 0.02, -0.05))
-aim("lowerarm02.R", V(-1, 0.02, -0.05))
+# ---- right arm: elbow out on the grass, the hand back in beside his hip, palm down ----
+aim("upperarm01.R", V(-0.35, 0.90, -0.20))
+aim("upperarm02.R", V(-0.35, 0.90, -0.20))
+aim("lowerarm01.R", V(-0.85, -0.45, -0.08))
+aim("lowerarm02.R", V(-0.85, -0.45, -0.08))
 twist_to("lowerarm02.R", "R", Vector((0, 0, 1)))
-aim("wrist.R", V(-1, -0.12, -0.03))
+aim("wrist.R", V(-0.92, -0.30, -0.04))
 twist_to("lowerarm02.R", "R", Vector((0, 0, 1)))
-curl("R", (2, 3, 4, 5), math.radians(14))
+curl("R", (2, 3, 4, 5), math.radians(20))
 print("RIGHT ELBOW", tuple(round(x, 3) for x in head("lowerarm01.R")), "WRIST", tuple(round(x, 3) for x in head("wrist.R")))
 
-# ---- legs: straight, a little apart, feet falling outward ----
-aim("upperleg01.L", V(-1, -0.03, 0.0))
-aim("upperleg02.L", V(-1, -0.05, 0.0))
-aim("lowerleg01.L", V(-1, -0.04, -0.02))
-aim("lowerleg02.L", V(-1, -0.04, -0.02))
-aim("upperleg01.R", V(-1, 0.04, 0.0))
-aim("upperleg02.R", V(-1, 0.06, 0.0))
-aim("lowerleg01.R", V(-1, 0.03, 0.0))
-aim("lowerleg02.R", V(-1, 0.03, 0.0))
-rotate_world("foot.L", Vector((1, 0, 0)), math.radians(22))
-rotate_world("foot.R", Vector((1, 0, 0)), math.radians(-16))
-# Head: a little to his right (toward the raised arm), chin slightly up.
-rotate_world("neck02", Vector((1, 0, 0)), math.radians(-7))
+# ---- legs: the left one straight and rolled outward (toes out), the right knee up, foot flat ----
+aim("upperleg01.L", V(-1, -0.04, 0.0))
+aim("upperleg02.L", V(-1, -0.06, 0.0))
+aim("lowerleg01.L", V(-1, -0.05, -0.02))
+aim("lowerleg02.L", V(-1, -0.05, -0.02))
+rotate_world("upperleg01.L", Vector((1, 0, 0)), math.radians(32))  # + turns the toes south (out)
+rotate_world("foot.L", Vector((1, 0, 0)), math.radians(6))
+aim("upperleg01.R", V(-0.62, 0.10, 0.78))
+aim("upperleg02.R", V(-0.62, 0.10, 0.78))
+aim("lowerleg01.R", V(-0.60, 0.02, -0.80))
+aim("lowerleg02.R", V(-0.60, 0.02, -0.80))
+aim("foot.R", V(-1, 0.06, -0.04))
+SHOES = next(o for o in meshes if "shoe" in o.name.lower())
+FOOT_R = {n for n in BONES if n.endswith(".R") and (n.startswith("foot") or n.startswith("toe"))}
+# Head: turned a little to his right (north), chin slightly up.
+rotate_world("neck02", Vector((1, 0, 0)), math.radians(-14))
 rotate_world("head", Vector((0, 1, 0)), math.radians(5))
 
 # ---- settle: rest the left arm and hand on the grass ----
@@ -234,6 +238,8 @@ drop("upperarm01.L", LOWER, zg + 0.012)
 drop("upperarm01.R", LOWER_R, zg + 0.012)
 drop("lowerarm01.R", HAND_R, zg + 0.006)
 drop("lowerarm01.L", HAND, zg + 0.004)
+# Right sole flat on the grass: raise or lower the knee (the whole leg about the hip) until it touches.
+
 # Flatten the hand: the finger pads, the knuckle line, the heel of the palm and the thumb all on the
 # grass. Newton steps on each angle with a numerical derivative (no sign conventions to get wrong).
 def zmin_of(groups):
@@ -257,6 +263,8 @@ def zero(bone, axis, fn, step=0.08, iters=8, tol=0.0008):
     return fn()
 
 
+r0 = zero("upperleg01.R", Vector((0, 1, 0)), lambda: min(p.z for p in body_verts(FOOT_R, SHOES)) - (zg + 0.002))
+print("KNEE solve residual", round(r0, 4), "knee", tuple(round(x, 3) for x in head("lowerleg01.R")))
 TIPS = [f"finger{f}-3.L" for f in (2, 3, 4, 5)]
 PALM = ["metacarpal2.L", "metacarpal3.L", "metacarpal4.L"]
 for _ in range(3):

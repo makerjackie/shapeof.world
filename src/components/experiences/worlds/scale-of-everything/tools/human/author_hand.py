@@ -6,7 +6,8 @@ Writes:
   hand_field.bin       two Int16 tables on a 1 mm grid over the hand rectangle (row-major, y outer):
                        top-surface height and signed distance to the outline (outside > 0), both in
                        units of 1e-5 m, hand frame.
-  hand_albedo.webp     skin colour seen from above (sRGB), its mean normalised to the shared SKIN
+  hand_albedo.webp     skin colour seen from above (sRGB), its mean normalised to the shared SKIN;
+                       alpha = coverage (the silhouette)
                        albedo; tendons, veins, knuckle creases and nails authored here.
   hand_normal.webp     object-space normal in the hand frame (0..1), detail included.
   hand_layout.json     rectangle, table size, h0 and the frame (read by gen_layout.py).
@@ -248,7 +249,7 @@ col = dilate(col, solid)
 n = dilate(n, solid)
 
 
-def write(name, rgb, srgb, q):
+def write(name, rgb, srgb, q, alpha=None):
     # resample to TEX wide (box), flip so the first row is y1, write PNG then WebP
     h2 = int(round(TEX * H / W))
     yi = (np.arange(h2) + 0.5) * H / h2
@@ -257,19 +258,23 @@ def write(name, rgb, srgb, q):
     if srgb:
         img = np.where(img <= 0.0031308, 12.92 * img, 1.055 * np.power(np.clip(img, 0, None), 1 / 2.4) - 0.055)
     img = np.clip(img, 0, 1)
-    b_ = bpy.data.images.new(name, TEX, h2, alpha=False, float_buffer=False)
+    a_ = np.ones(img.shape[:2] + (1,)) if alpha is None else alpha[yi.astype(int)][:, xi.astype(int)][..., None]
+    b_ = bpy.data.images.new(name, TEX, h2, alpha=alpha is not None, float_buffer=False)
     b_.colorspace_settings.name = "Non-Color"
-    b_.pixels.foreach_set(np.concatenate([img, np.ones(img.shape[:2] + (1,))], -1).astype(np.float32).ravel())
+    b_.pixels.foreach_set(np.concatenate([img, a_], -1).astype(np.float32).ravel())
     png = os.path.join(IN, name + ".png")
     b_.filepath_raw = png
     b_.file_format = "PNG"
     b_.save()
     out = os.path.join(OUT, name + ".webp")
-    subprocess.run(["cwebp", "-quiet", "-q", str(q), "-m", "6", "-sharp_yuv", png, "-o", out], check=True)
+    extra = ["-exact", "-alpha_q", "100"] if alpha is not None else ["-noalpha"]
+    subprocess.run(["cwebp", "-quiet", "-q", str(q), "-m", "6", "-sharp_yuv"] + extra + [png, "-o", out], check=True)
     print("WROTE", out, os.path.getsize(out))
 
 
-write("hand_albedo", col, True, 88)
+# alpha = the hand's coverage seen from above: the shader cuts the silhouette at 0.5 (texel-sharp,
+# not the 1 mm mesh)
+write("hand_albedo", col, True, 88, alpha=np.clip(cov, 0, 1))
 write("hand_normal", n * 0.5 + 0.5, False, 92)
 json.dump({"rect": [x0, x1, y0, y1], "table": [nx, ny], "step": STEP, "h0": h0, "yaw": fr["yaw"], "corneo": fr["corneo"],
            "joints": {k: v for k, v in fr["joints"].items()}}, open(os.path.join(IN, "hand_layout.json"), "w"), indent=1)

@@ -383,8 +383,11 @@ void main() {
         vec2 e = min(uh, 1.0 - uh);
         L = mix(L, H, smoothstep(0.0, 0.1, min(e.x, e.y)));
       }
-      vis *= L.r;
-      ao = L.g;
+      // the map's own edge fades out (its content is sunlit, unoccluded grass there anyway)
+      vec2 eg = min(uv, 1.0 - uv) * (uGroundRect.yw - uGroundRect.xz);
+      float wg = smoothstep(0.0, 0.08, min(eg.x, eg.y));
+      vis *= mix(1.0, L.r, wg);
+      ao = mix(1.0, L.g, wg);
     }
   }
   // ambient: the hand's 0.16 near the field, the planet's 0.025 from a few km out (spatial, not by scale)

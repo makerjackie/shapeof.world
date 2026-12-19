@@ -25,6 +25,8 @@ import { humanAssets } from './assets'
 /** Within this distance (m) of the skin patch the hand is exactly the plateau; full hand from BLEND_OUT_M. */
 export const PATCH_CLEAR_M = 0.006
 export const BLEND_OUT_M = 0.03
+/** Quads whose corners are all farther than this outside the outline are dropped (m). */
+const OUTLINE_KEEP_M = 0.0015
 /** Height of the grass under the hand, in the hand frame (m). */
 const GROUND_Z = -HAND_LAYOUT.h0 + 0.002
 
@@ -91,26 +93,16 @@ export function buildHandGeometry(s: SurfaceFrame, f: HandField, unitM: number):
   const ny = ys.length
   const sdf = new Float64Array(nx * ny)
   const pos = new Float32Array(nx * ny * 3)
-  const e = 1e-4
   for (let j = 0; j < ny; j++) {
     for (let i = 0; i < nx; i++) {
       const k = j * nx + i
-      let x = xs[i]
-      let y = ys[j]
+      const x = xs[i]
+      const y = ys[j]
       const d = handOutline(f, x, y)
       sdf[k] = d
-      let z: number
-      if (d > 0) {
-        // Outside: slide onto the outline along the distance gradient, down at the grass.
-        const gx = (handOutline(f, x + e, y) - handOutline(f, x - e, y)) / (2 * e)
-        const gy = (handOutline(f, x, y + e) - handOutline(f, x, y - e)) / (2 * e)
-        const gl = Math.hypot(gx, gy) || 1
-        x -= (gx / gl) * d
-        y -= (gy / gl) * d
-        z = GROUND_Z
-      } else {
-        z = handTop(s, f, x, y)
-      }
+      // Outside the outline the mesh steps down to the grass; the silhouette itself is cut per
+      // pixel by the albedo's coverage alpha (0.05 mm), not by this 1 mm grid.
+      const z = d > 0 ? GROUND_Z : handTop(s, f, x, y)
       pos[k * 3] = x / unitM
       pos[k * 3 + 1] = y / unitM
       pos[k * 3 + 2] = z / unitM
@@ -124,7 +116,7 @@ export function buildHandGeometry(s: SurfaceFrame, f: HandField, unitM: number):
       const b = a + 1
       const c = a + nx
       const d = c + 1
-      if (sdf[a] > 0 && sdf[b] > 0 && sdf[c] > 0 && sdf[d] > 0) continue
+      if (Math.min(sdf[a], sdf[b], sdf[c], sdf[d]) > OUTLINE_KEEP_M) continue
       const cx = (xs[i] + xs[i + 1]) / 2
       const cy = (ys[j] + ys[j + 1]) / 2
       if (inHole(cx, cy)) continue
@@ -180,7 +172,9 @@ void main() {
   vec2 q = max(abs(hM - uSkinXY) - uSkinHalf, 0.0);
   float blend = smoothstep(${PATCH_CLEAR_M.toFixed(4)}, ${BLEND_OUT_M.toFixed(4)}, length(q));
   vec2 uv = vec2((hM.x - uRect.x) / (uRect.y - uRect.x), (uRect.w - hM.y) / (uRect.w - uRect.z));
-  vec3 texA = texture2D(tAlbedo, uv).rgb;
+  vec4 texC = texture2D(tAlbedo, uv);
+  if (texC.a < 0.5) discard;
+  vec3 texA = texC.rgb;
   vec3 texN = texture2D(tNormal, uv).xyz * 2.0 - 1.0;
   vec3 nGeo = normalize(vViewNormal);
   if (!gl_FrontFacing) nGeo = -nGeo;
