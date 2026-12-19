@@ -66,6 +66,7 @@ void main() {
   float r = mix(p.w, a.w, t) * iMorph.w;
   vColor = mix(pc.rgb, c.rgb, t);
   if (uDbg.a > 4.5) r = 0.5;
+  if (uDbg.a > 7.5) { vColor = vec3(iMorph.x, iMorph.w, r); gl_Position = projectionMatrix * modelViewMatrix * vec4(iPos + vec3(position.xy * 0.02, 0.0), 1.0); return; }
   if (uDbg.a > 6.5) { vColor = abs(a.xyz) * 0.2 + vec3(a.w, p.w, 0.0); gl_Position = projectionMatrix * modelViewMatrix * vec4(iPos + vec3(position.xy * 0.02, 0.0), 1.0); return; }
   if (uDbg.a > 5.5) { gl_Position = projectionMatrix * modelViewMatrix * vec4(iPos + vec3(position.xy * 0.02, 0.0), 1.0); return; }
   if ((c.w > 0.5 && iMorph.y > 0.5) || r <= 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
@@ -109,7 +110,8 @@ const vec3 OUTLINE = vec3(0.018, 0.012, 0.010);
 void main() {
   vec4 diffuseColor = vec4(1.0); // read by three's clipping chunk under alphaToCoverage
   ${FRAG_START}
-  if (uDbg.a > 6.5) { gl_FragDepth = 0.0; gl_FragColor = vec4(vColor, 1.0); return; }
+  if (uDbg.a > 6.5 && uDbg.a < 8.5) { gl_FragDepth = 0.0; gl_FragColor = vec4(vColor, 1.0); return; }
+  if (uDbg.a > 8.5) { gl_FragDepth = 0.0; gl_FragColor = vec4(fract(abs(vQuad) * 4.0), 1.0); return; }
   if (uDbg.a > 2.5) { gl_FragDepth = 0.0; gl_FragColor = vec4(1.0, 0.0, 0.0, 1.0); return; }
   vec3 dir = normalize(vQuad);
   float b = dot(dir, vCentre);
