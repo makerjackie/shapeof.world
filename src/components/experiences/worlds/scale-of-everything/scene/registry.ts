@@ -5,7 +5,8 @@ import { cloudVisual } from './cosmos'
 import { galaxyVisual } from './cosmic/galaxy'
 import { starsVisual } from './cosmic/stars'
 import { groundVisualFactory, personVisualFactory, type RingsFlag } from './body'
-import { heliosphereVisual, starVisual, sunVisual } from './solar'
+import { starVisual, sunVisual } from './solar'
+import { solarSystemVisual } from './cosmic/solar-system'
 import { earthVisual, moonVisual } from './cosmic/earth'
 import { tissueVisuals } from './tissue'
 import type { VisualFactory } from './visual-types'
@@ -20,7 +21,7 @@ export function spikeRegistry(graph: ScaleGraph, shared: { invU: { value: number
     andromeda: cloudVisual,
     'solar-neighbourhood': starsVisual,
     'alpha-centauri-a': starVisual,
-    heliosphere: heliosphereVisual,
+    heliosphere: solarSystemVisual,
     sun: sunVisual,
     earth: earthVisual(shared.bigmesh),
     moon: moonVisual,

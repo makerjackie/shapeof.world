@@ -18,6 +18,7 @@ import type { FrameDraw } from '../../engine/frame'
 import { getNode } from '../../engine/scale-graph'
 import { FRAG_END, FRAG_HEAD, FRAG_START, VERT_HEAD, VERT_TAIL, worldMaterial } from '../shaders'
 import type { FrameContext, VisualContext, VisualFactory } from '../visual-types'
+import { smoothstep } from '../weights'
 import { eyeInNode } from './galaxy'
 import starsUrl from '../../assets/cosmic/hyg-stars.bin?url'
 
@@ -117,8 +118,8 @@ void main() {
   float m = aMag + 5.0 * log(d) / log(10.0) - 5.0;
   float f = pow(10.0, -0.4 * (m - uMagRef));
   // Display response: a gentle power of the flux (the eye's and the photograph's compression).
-  float b = pow(f, 0.42);
-  float fade = smoothstep(0.018, 0.05, b);
+  float b = pow(f, 0.5);
+  float fade = smoothstep(0.02, 0.06, b);
   vColor = aColor * min(b, 1.0) * fade * uGain;
   float grow = clamp(log2(max(b, 1.0)), 0.0, 3.0);
   float sizeCss = 2.2 + 1.3 * grow;
@@ -143,7 +144,7 @@ void main() {
   vec2 c = gl_PointCoord - 0.5;
   // Radius in CSS px of the core: a fixed ~0.8 px Gaussian core plus a faint wing for big stars.
   float r = length(c) * vCore;
-  float a = exp(-r * r / (2.0 * 0.55 * 0.55)) + 0.08 * exp(-r * r / (2.0 * 1.4 * 1.4)) * step(2.5, vCore);
+  float a = exp(-r * r / (2.0 * 0.62 * 0.62)) + 0.08 * exp(-r * r / (2.0 * 1.4 * 1.4)) * step(2.5, vCore);
   if (a < 0.004) discard;
   gl_FragColor = vec4(vColor * a, 1.0);
   ${FRAG_END}
@@ -151,7 +152,7 @@ void main() {
 `
 
 /** Reference magnitude: a star this bright is drawn at full white. */
-export const STAR_MAG_REF = 0.5
+export const STAR_MAG_REF = 2.0
 
 export const starsVisual: VisualFactory = (draw: FrameDraw, ctx: VisualContext) => {
   const node = getNode(ctx.graph, draw.id)
@@ -183,11 +184,14 @@ export const starsVisual: VisualFactory = (draw: FrameDraw, ctx: VisualContext) 
   else void loadStars()
   return {
     object: pts,
-    update: (d: FrameDraw, _fc: FrameContext) => {
+    update: (d: FrameDraw, fc: FrameContext) => {
       if (!filled && data) fill(data)
       const { eye } = eyeInNode(d)
       ;(m.uniforms.uEye.value as Vector3).set(eye[0] * pcPerUnit, eye[1] * pcPerUnit, eye[2] * pcPerUnit)
-      m.uniforms.uGain.value = starsMix()
+      // The camera's exposure: a sunlit Earth filling the frame drowns the faint stars (as in
+      // every photograph of it); continuous in the Earth's projected size, nothing keyed to s.
+      const glare = 1 - 0.75 * smoothstep(30, 400, fc.pxOf('earth'))
+      m.uniforms.uGain.value = starsMix() * glare
     },
     dispose: () => (g.dispose(), m.dispose()),
   }
