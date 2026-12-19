@@ -447,6 +447,17 @@ try {
   if (mode === 'all' || mode === 'input') await input()
   if (mode === 'all' || mode === 'shots') await shots()
   if (mode === 'all' || mode === 'sink') await sink()
+  // state: the frame's draw list (key, representation, px) at each listed s, for debugging.
+  if (mode === 'state') {
+    const { ctx, page } = await open(DESK)
+    results.state = []
+    for (const s of process.argv[3].split(',').map(Number)) {
+      await setS(page, s)
+      results.state.push(await page.evaluate(() => window.__scaleProbe.state()))
+    }
+    console.log(JSON.stringify(results.state, null, 1))
+    await ctx.close()
+  }
   if (mode === 'list') await shotsAt(process.argv[3].split(',').map(Number), process.env.PREFIX ?? 'at_', DESK, false, process.env.EXTRA ?? '')
   // The control: absolute metres + logarithmic depth, same scenes.
   if (mode === 'naive') await shotsAt([7, 4, 0.25, -1, -2, -3, -4.4], 'naive_', undefined, false, ',dbg:naive')
