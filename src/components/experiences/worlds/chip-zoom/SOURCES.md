@@ -1,9 +1,100 @@
 # Inside a chip — data, rights and model boundaries
 
-Checked 2026-10-26. Third-party layouts retain their upstream licenses; they are
-not relicensed as original project content. No third-party photo is shipped.
+Checked 2026-10-26; opening scene added 2026-12-19. Third-party layouts retain
+their upstream licenses; they are not relicensed as original project content.
+No third-party photo is shipped.
 
-## Real layout
+## Opening scene: the wiring stack of a real chip (2026-12-19)
+
+### Which chip, which corner
+
+- **Chip:** Caravel, the harness die that Efabless taped out on every SKY130 open
+  MPW shuttle. [Repository](https://github.com/efabless/caravel), pinned commit
+  [`27cbe49c90ba5362ad52c9968dd98e035c30c74f`](https://github.com/efabless/caravel/tree/27cbe49c90ba5362ad52c9968dd98e035c30c74f),
+  file `gds/caravel.gds.gz` (gzip SHA-256 `5d129edf0d68aa4d67438a6638c9a63e964b6f4d390968275cd525bd90b5f0ad`).
+  [License at that commit](https://github.com/efabless/caravel/blob/27cbe49c90ba5362ad52c9968dd98e035c30c74f/LICENSE):
+  Apache License 2.0 (read 2026-12-19). The repository has no NOTICE file.
+  Attribution and the license text are in `stack/data/`.
+- **Die:** top cell `caravel`, 3588 × 5188 µm (`manifest.json`, read from the GDS).
+- **Window shown:** x 2948–3588 µm, y 0–640 µm, the bottom-right corner of the die.
+  It contains bond pads with their passivation openings (GDS 76/20), the pad-ring
+  buses and power rings in metal 5, the power straps, the text “Sailing The ICs”
+  (it is drawn in metal 5 in the GDS), and part of the `housekeeping` block.
+- **Housekeeping:** the block that configures Caravel's GPIO and the SPI link. It holds
+  32,987 standard-cell instances, of which 7,624 are logic cells (not fill, decap, tap
+  or antenna diode). Counted from the GDS hierarchy with KLayout; the screen says
+  “about 7,600 logic cells”.
+- **Close-up:** x 3214–3266 µm, y 500–534 µm inside housekeeping, with every front-end
+  layer. The labelled gates belong to a `sky130_fd_sc_hd__clkbuf_16`: where its poly
+  fingers cross active area they are 0.150 µm across in the GDS (layout x
+  3237.295–3237.445 µm and its neighbours), which is the “gate length 0.15 µm” on screen.
+
+### Layers and heights
+
+GDS layers (SkyWater [layer reference](https://skywater-pdk.readthedocs.io/en/main/rules/layers.html)):
+nwell 64/20, diff 65/20, tap 65/44, poly 66/20, licon 66/44, li1 67/20, mcon 67/44,
+met1 68/20, via1 68/44, met2 69/20, via2 69/44, met3 70/20, via3 70/44, met4 71/20,
+via4 71/44, met5 72/20, pad opening 76/20.
+
+Heights and thicknesses (µm): SkyWater [`metal_stack.svg`](https://skywater-pdk.readthedocs.io/en/main/_static/metal_stack.svg)
+(“Diagram not to scale!” but the values are labelled), cross-checked against open_pdks
+[`sky130/magic/sky130-extract.tech`](https://github.com/fossi-foundation/open-pdks/blob/fe6654e15839bce1723ceeb60d3c3506be85e9f8/sky130/magic/sky130-extract.tech)
+(`height` lines, non-ReRAM branch). Both agree:
+
+| Layer | Bottom | Thickness | | Layer | Bottom | Thickness |
+| --- | --- | --- | --- | --- | --- | --- |
+| poly | 0.3262 | 0.18 | | via2 | 2.3661 | 0.42 |
+| li1 | 0.9361 | 0.10 | | met3 | 2.7861 | 0.845 |
+| mcon | 1.0361 | 0.34 | | via3 | 3.6311 | 0.39 |
+| met1 | 1.3761 | 0.36 | | met4 | 4.0211 | 0.845 |
+| via1 | 1.7361 | 0.27 | | via4 | 4.8661 | 0.505 |
+| met2 | 2.0061 | 0.36 | | met5 | 5.3711 | 1.26 |
+
+Contacts on active area run 0.3262–0.9361 and contacts on poly 0.5062–0.9361
+(open_pdks `alldiffcont` and `pc`). Each via exactly fills the gap between the two
+conductors it joins; a unit test checks this.
+
+### What is simplified, and said so on screen
+
+- **Vertical exaggeration.** Heights are multiplied by ×5 in the corner view, ×3 in the
+  scan view and ×1 (true) in the close-up. The current factor is always on screen.
+- **Colours are illustrative** (on screen). The scene tints the levels from warm (low) to
+  cool (high) so they can be told apart, and dims deeper levels as if seen through the oxide.
+  Tim Edwards' 2021 PDK introduction (cited under “Aluminium” below) describes the five
+  routing levels as aluminium and li1 as titanium nitride; the colours do not depict either.
+- **Dielectric and passivation are not drawn** except as a faint glaze above metal 5 in the
+  corner view. Silicon surface: drawn at the field-poly height 0.3262 µm with active area
+  as a flush inlay (Magic's own 3D model raises diffusion by 0.12 µm instead).
+- **The scan** merges exposure, development, etching and deposition into one sweep
+  (on screen). In a real scanner the slit stays still and the wafer moves under it; SKY130
+  does not publish which lithography tools it uses. The slit's colour is not the colour of
+  any exposure wavelength. Vias rise just ahead of the metal they feed to show the order;
+  in the real process the via level is finished before the metal above is deposited.
+- **Cutaway.** In the close-up each level is cut back a little further than the one below
+  it, so all levels show at once. No geometry is added; the cut only removes.
+- **Front-end layers** exist only in the close-up window; they fade out with distance.
+
+### Data pipeline
+
+`tools/build-stack.py` (Python 3.12, KLayout's Python module 0.30.14, GPL-3.0, used only
+as an offline converter; none of its code ships to the browser) reads the GDS, checks its
+checksum, clips the two windows, merges each layer and splits it into horizontal or vertical
+trapezoids, and stores standard contact and via squares (licon/mcon 0.17 µm, via1 0.15 µm,
+via2/via3 0.20 µm, via4 0.80 µm) as single points. Coordinates are integers on the 5 nm
+SKY130 grid, delta and varint coded, then gzipped (`stack/data/*.czs`, 435 KB and 26 KB).
+`stack/data/manifest.json` records the source, checksums and per-layer counts, and a test
+decodes both files and checks them against it. The browser only undoes the delta coding
+and draws each layer as one instanced prism mesh; nothing is triangulated at run time.
+
+Rebuild:
+
+```sh
+uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python klayout==0.30.14
+curl -LO https://raw.githubusercontent.com/efabless/caravel/27cbe49c90ba5362ad52c9968dd98e035c30c74f/gds/caravel.gds.gz
+.venv/bin/python src/components/experiences/worlds/chip-zoom/tools/build-stack.py --gds caravel.gds.gz
+```
+
+## Real layout (seven-scale journey)
 
 - **Design:** Ryan Cornateanu, ALU, Tiny Tapeout 02.
   [Design repository](https://github.com/ryancor/tt02-submission-template),

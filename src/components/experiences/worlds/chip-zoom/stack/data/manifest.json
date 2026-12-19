@@ -1,0 +1,131 @@
+{
+  "schema": 1,
+  "source": {
+    "repository": "https://github.com/efabless/caravel",
+    "commit": "27cbe49c90ba5362ad52c9968dd98e035c30c74f",
+    "file": "gds/caravel.gds.gz",
+    "url": "https://raw.githubusercontent.com/efabless/caravel/27cbe49c90ba5362ad52c9968dd98e035c30c74f/gds/caravel.gds.gz",
+    "gzSha256": "5d129edf0d68aa4d67438a6638c9a63e964b6f4d390968275cd525bd90b5f0ad",
+    "license": "Apache-2.0",
+    "topCell": "caravel",
+    "dieUm": [
+      -0.035,
+      0.0,
+      3588.035,
+      5188.0
+    ]
+  },
+  "tool": "KLayout Python module 0.30.14 (offline only)",
+  "unitNm": 5,
+  "files": {
+    "corner": {
+      "windowUm": [
+        2948.0,
+        0.0,
+        3588.0,
+        640.0
+      ],
+      "layers": [
+        "met1",
+        "via1",
+        "met2",
+        "via2",
+        "met3",
+        "via3",
+        "met4",
+        "via4",
+        "met5",
+        "pad"
+      ],
+      "bytes": 434922,
+      "sha256": "98a6632e64d4861d9579e75f2709bb57475e48a21b7fc825ecef614ca6150292",
+      "stats": {
+        "met1": {
+          "trapezoids": 56415
+        },
+        "via1": {
+          "posts": 51570,
+          "trapezoids": 32
+        },
+        "met2": {
+          "trapezoids": 38191
+        },
+        "via2": {
+          "posts": 34760,
+          "trapezoids": 32
+        },
+        "met3": {
+          "trapezoids": 7855
+        },
+        "via3": {
+          "posts": 29648,
+          "trapezoids": 32
+        },
+        "met4": {
+          "trapezoids": 1962
+        },
+        "via4": {
+          "posts": 9731,
+          "trapezoids": 8
+        },
+        "met5": {
+          "trapezoids": 176
+        },
+        "pad": {
+          "trapezoids": 6
+        }
+      },
+      "rawBytes": 1201449
+    },
+    "cells": {
+      "windowUm": [
+        3214.0,
+        500.0,
+        3266.0,
+        534.0
+      ],
+      "layers": [
+        "nwell",
+        "diff",
+        "tap",
+        "poly",
+        "licon",
+        "li1",
+        "mcon"
+      ],
+      "bytes": 26418,
+      "sha256": "008e804a42044c372d6c1d3b8197a8fa617c718ce9607619c42997bce12084fe",
+      "stats": {
+        "nwell": {
+          "trapezoids": 7
+        },
+        "diff": {
+          "trapezoids": 653
+        },
+        "tap": {
+          "trapezoids": 50
+        },
+        "poly": {
+          "trapezoids": 1955
+        },
+        "licon": {
+          "posts": 2548,
+          "trapezoids": 9
+        },
+        "pcon": {
+          "posts": 729,
+          "trapezoids": 5
+        },
+        "li1": {
+          "trapezoids": 2918
+        },
+        "mcon": {
+          "posts": 1794,
+          "trapezoids": 0
+        }
+      },
+      "rawBytes": 59798
+    }
+  },
+  "roundedOffGridVertices": 0
+}
