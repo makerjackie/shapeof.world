@@ -226,7 +226,7 @@ async function pairs() {
     return page.screenshot({ clip })
   }
   const edges = [
-    ['control (no edge)', 11.0],
+    ['control (no edge)', 2.0],
     ['control (no edge)', 17.3],
     ['skin band end', 1.2],
     ['hand band end', 2.5],
@@ -242,10 +242,15 @@ async function pairs() {
   const rows = []
   for (const [yaw, pitch] of [[0, 0], [0.6, 0.9]]) {
     for (const [what, e] of edges) {
-      const a = await shot(e - 0.002, yaw, pitch)
-      const b = await shot(e + 0.002, yaw, pitch)
-      const d = await diffPng(blank, a, b)
-      const row = { what, edge: e, yaw, pitch, ...d }
+      // The straddling pair against the same-size pairs just below and just above the edge
+      // (what the zoom alone changes there): a hidden edge has ratio ≈ 1.
+      const sh = []
+      for (const ds of [-0.006, -0.002, 0.002, 0.006]) sh.push(await shot(e + ds, yaw, pitch))
+      const below = await diffPng(blank, sh[0], sh[1])
+      const d = await diffPng(blank, sh[1], sh[2])
+      const above = await diffPng(blank, sh[2], sh[3])
+      const ref = Math.max(below.mean, above.mean)
+      const row = { what, edge: e, yaw, pitch, mean: d.mean, over24: d.over24, belowMean: below.mean, aboveMean: above.mean, ratio: ref > 0 ? +(d.mean / ref).toFixed(2) : d.mean > 0 ? 'inf' : 1 }
       rows.push(row)
       console.log(JSON.stringify(row))
     }
