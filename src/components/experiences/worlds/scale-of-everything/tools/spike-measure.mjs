@@ -13,6 +13,9 @@
  * motion the same readback while the autopilot zooms 0 → 7 → −3 → 0 at 0.8 decades/s.
  * bigmesh positive control: the whole Earth sphere forced in at s = 0.25 and 1 (dbg:bigmesh);
  *        the readback must see it fail (> 20 px), or the hold numbers prove nothing.
+ * pairs  band-edge pairs: a screenshot 0.001 decade on each side of every band edge and of each
+ *        sky ↔ 3D switch, straight down and orbited; the pixel difference of each pair is compared
+ *        with a control pair 0.002 decade apart away from any edge (what the zoom alone changes).
  * keys   with the intro panel open, ArrowDown and '-' must leave s and the view unchanged.
  * input  first visit (no guide flag): the first drag tilts and stops the tour; the first pinch on a
  *        phone (CDP touch) zooms.
@@ -183,6 +186,73 @@ async function bigmesh() {
   console.log(JSON.stringify(results.bigmesh, null, 1))
 }
 
+/** Pixel difference of two PNG screenshots, decoded in the page (no image library on the host). */
+async function diffPng(page, a, b) {
+  return page.evaluate(
+    async ([a, b]) => {
+      const load = async (b64) => {
+        const img = await createImageBitmap(await (await fetch(`data:image/png;base64,${b64}`)).blob())
+        const c = new OffscreenCanvas(img.width, img.height)
+        const g = c.getContext('2d')
+        g.drawImage(img, 0, 0)
+        return g.getImageData(0, 0, img.width, img.height).data
+      }
+      const A = await load(a)
+      const B = await load(b)
+      let sum = 0
+      let max = 0
+      let over = 0
+      for (let i = 0; i < A.length; i += 4) {
+        const d = Math.max(Math.abs(A[i] - B[i]), Math.abs(A[i + 1] - B[i + 1]), Math.abs(A[i + 2] - B[i + 2]))
+        sum += d
+        max = Math.max(max, d)
+        if (d > 24) over++
+      }
+      return { mean: +(sum / (A.length / 4)).toFixed(3), max, over24: over }
+    },
+    [a.toString('base64'), b.toString('base64')],
+  )
+}
+
+async function pairs() {
+  const { ctx, page } = await open(DESK)
+  // Hide the HUD (its numbers change with s) so the pair compares the picture only.
+  await page.addStyleTag({ content: '.soe-readout,.soe-debug,.soe-tools,.experience-header,.soe-badge{visibility:hidden!important}' })
+  const clip = { x: 0, y: 0, width: DESK.width, height: DESK.height }
+  const shot = async (s, yaw, pitch) => {
+    await setS(page, s, yaw, pitch)
+    await frames(page, 8)
+    return page.screenshot({ clip })
+  }
+  const edges = [
+    ['control (no edge)', 11.0],
+    ['control (no edge)', 17.3],
+    ['skin band end', 1.2],
+    ['hand band end', 2.5],
+    ['person band end', 3.4],
+    ['ground band end', 10],
+    ['heliosphere band start', 8],
+    ['earth band end', 13],
+    ['solar-neighbourhood sky → 3D', 12.124],
+    ['milky-way sky → 3D', 12.522],
+    ['andromeda band start', 19],
+    ['observable-universe band start', 21.5],
+  ]
+  const rows = []
+  for (const [yaw, pitch] of [[0, 0], [0.6, 0.9]]) {
+    for (const [what, e] of edges) {
+      const a = await shot(e - 0.001, yaw, pitch)
+      const b = await shot(e + 0.001, yaw, pitch)
+      const d = await diffPng(page, a, b)
+      const row = { what, edge: e, yaw, pitch, ...d }
+      rows.push(row)
+      console.log(JSON.stringify(row))
+    }
+  }
+  results.pairs = rows
+  await ctx.close()
+}
+
 async function keys() {
   const { ctx, page } = await open({ width: 1440, height: 900 }, '', false, { query: '?s=z:0.25' })
   await sleep(1500)
@@ -271,8 +341,11 @@ async function input() {
     const c = await getS(page)
     await sleep(1200)
     const d = await getS(page)
-    // Spreading the fingers zooms in (s decreases by about log10(300/60) ≈ 0.7).
-    out.phoneFirstVisitFirstPinch = { tourMoving: Math.abs(b - a) > 0.05, sBefore: b, sAfter: c, sLater: d, zoomed: b - c > 0.4, tourStopped: Math.abs(d - c) < 0.02 }
+    await sleep(1500)
+    const e = await getS(page)
+    // Spreading the fingers zooms in (s decreases by about log10(300/60) ≈ 0.7), then the release
+    // velocity glides on (inertia, τ = 0.35 s) in the same direction; after that s must stay put.
+    out.phoneFirstVisitFirstPinch = { tourMoving: Math.abs(b - a) > 0.05, sBefore: b, sAfter: c, sGlide: d, sLater: e, zoomed: b - c > 0.4, glideSameWay: d <= c, tourStopped: Math.abs(e - d) < 0.02 }
     await ctx.close()
   }
   results.input = out
@@ -353,6 +426,7 @@ try {
   if (mode === 'all' || mode === 'motion') await motion()
   if (mode === 'all' || mode === 'bigmesh') await bigmesh()
   if (mode === 'all' || mode === 'perf') await perf()
+  if (mode === 'all' || mode === 'pairs') await pairs()
   if (mode === 'all' || mode === 'keys') await keys()
   if (mode === 'all' || mode === 'input') await input()
   if (mode === 'all' || mode === 'shots') await shots()
