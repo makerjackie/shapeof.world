@@ -1,11 +1,11 @@
 /**
  * The electron density of a carbon atom, from physics (no noise, no orbital lobes).
  *
- * Roothaan–Hartree–Fock ground state of C (1s² 2s² 2p², ³P) in a Slater-type basis,
- * E = −37.688618960 Eh (the Hartree–Fock limit). Exponents and coefficients as tabulated by
- * Koga, Tatewaki & Thakkar, Phys. Rev. A 47, 4510 (1993), in the format of the
- * theochem/BFit data file `data/neutral/c.slater` (same values as Bunge, Barrientos & Bunge,
- * At. Data Nucl. Data Tables 53, 113 (1993) to the digits used here).
+ * Hartree–Fock ground state of C (1s² 2s² 2p², ³P) in a Slater-type basis,
+ * E = −37.688618960 Eh (the Hartree–Fock limit), from Koga, Kanayama, Watanabe & Thakkar,
+ * Int. J. Quantum Chem. 71, 491 (1999), as transcribed in the
+ * theochem/BFit data file `bfit/data/neutral/c.slater` (the published exponents and coefficients, typed here).
+ *
  *
  * The density is spherically averaged (the 2p shell of a free atom averaged over its three
  * orientations), which is the standard "promolecule" picture: a molecule's density is drawn

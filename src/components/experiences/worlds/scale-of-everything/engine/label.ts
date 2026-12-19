@@ -16,7 +16,7 @@ import { projectedRadiusPx, type Viewport } from './visibility'
 export const LABEL_MIN_FRACTION = 0.1
 
 /** The focus-sink layer (scene/sink.ts) each inner node lives in; it is hidden while a layer above is opaque. */
-export const SINK_LAYER: Readonly<Record<NodeId, number>> = { 'living-layer': 1, 'living-cell': 1, nucleus: 2, chromatin: 3, carbon: 3, c12: 3 }
+export const SINK_LAYER: Readonly<Record<NodeId, number>> = { 'living-layer': 1, 'living-cell': 1, nucleus: 2, chromatin: 3, nucleosome: 3, atoms: 3, carbon: 3, c12: 3 }
 /** Nodes hidden under the dead-cell layer until the focus sink has thinned it. */
 export const BELOW_SINK: readonly NodeId[] = Object.keys(SINK_LAYER)
 

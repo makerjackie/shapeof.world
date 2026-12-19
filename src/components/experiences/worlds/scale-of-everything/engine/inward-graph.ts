@@ -31,14 +31,16 @@ export const KERATINOCYTE_HALF_HEIGHT_M = 5.5e-6
 /** Depth of the followed cell's centre below the skin surface (its top touches the dead layer). */
 export const LIVING_CELL_DEPTH_M = LIVING_LAYER_TOP_M + KERATINOCYTE_HALF_HEIGHT_M
 export const NUCLEUS_DIAMETER_M = 7e-6
-/** Nuclear pore complex: ~120 nm across the cytoplasmic ring; ~11 per µm² of envelope. */
+/** Nuclear pore complex: ~120 nm across the cytoplasmic ring; ~10 per µm² of envelope (HeLa). */
 export const NUCLEAR_PORE_DIAMETER_M = 120e-9
-export const NUCLEAR_PORE_DENSITY_PER_UM2 = 11
+export const NUCLEAR_PORE_DENSITY_PER_UM2 = 10
 /** HOME (the followed chromatin) sits this far below the top of the nuclear envelope. */
 export const HOME_BELOW_ENVELOPE_M = 1.2e-6
 
 /** Nucleosome core particle (147 bp): ~11 nm across, ~5.7 nm high. */
 export const NUCLEOSOME_DIAMETER_M = 11e-9
+/** HOME (a C5′ at the top of the followed nucleosome) is this far above the superhelix axis (tools/build-inward.mjs). */
+export const NUCLEOSOME_CENTRE_BELOW_HOME_M = 5.15e-9
 /** B-DNA: 2.0 nm wide, 0.34 nm rise, 10.5 bp per turn. */
 export const DNA_WIDTH_M = 2e-9
 export const DNA_RISE_M = 0.34e-9
@@ -84,7 +86,7 @@ export function inwardNodeSpecs(skinInHand: Vec3): ScaleNodeSpec[] {
       // The dead-cell disc is cut out of the skin mesh (whole 0.1 mm cells inside 0.47 mm).
       hole: { centre: CORNEO_IN_SKIN, radiusM: 3.2e-4 },
       renderer: 'mesh', band: [-4.7, 1.2], axisChild: 'corneocytes', focusWindow: NONE,
-      sources: ['skin', 'vellus-hair'], label: { zh: '皮肤', en: 'Skin' },
+      sources: ['skin'], label: { zh: '皮肤', en: 'Skin' },
       note: { zh: '在手背上的位置为示意', en: 'Position on the hand is schematic' },
     },
     {
@@ -126,17 +128,35 @@ export function inwardNodeSpecs(skinInHand: Vec3): ScaleNodeSpec[] {
       // each chunk with its own origin, so coordinates stay small near the eye.
       chunks: { half: [24, 24, 2], grid: [6, 6, 1] },
       bounds: { min: [-24, -24, -2], max: [24, 24, 0.13] },
-      renderer: 'instanced', band: [-10.4, -5.15], axisChild: 'carbon', focusWindow: NONE,
+      renderer: 'instanced', band: [-10.4, -5.15], axisChild: 'nucleosome', focusWindow: NONE,
       sources: ['chromatin', 'nucleosome-1kx5', 'b-dna'], label: { zh: '染色质', en: 'Chromatin' },
       note: { zh: '核小体链的走向为示意，结构来自 PDB 1KX5', en: 'Chain paths are schematic; structure from PDB 1KX5' },
     },
     {
-      id: 'carbon', parent: 'chromatin', unitM: 1e-10, radiusM: 2.2e-9, sizeM: 2 * CARBON_VDW_RADIUS_M,
-      // The atoms within 2 nm of HOME (carbon at the origin) with their physical electron
-      // density. Drawn only below s = −8; above that the nucleosome visual draws the same atoms.
-      renderer: 'procedural', band: [-14.2, -6.5], axisChild: 'c12', focusWindow: NONE,
-      sources: ['carbon-density', 'nucleosome-1kx5'], label: { zh: '碳原子', en: 'Carbon atom' },
-      note: { zh: '电子云：计算的电子密度（概率），不是表面', en: 'Electron cloud: computed electron density (a probability), not a surface' },
+      // The followed nucleosome (drawn by the chromatin visual; this node names it).
+      id: 'nucleosome', parent: 'chromatin', unitM: 1e-9, radiusM: NUCLEOSOME_DIAMETER_M / 2, sizeM: NUCLEOSOME_DIAMETER_M,
+      offset: [0, 0, -NUCLEOSOME_CENTRE_BELOW_HOME_M / 1e-7],
+      renderer: 'frame', band: [-10.4, -6.5], axisChild: 'atoms', focusWindow: NONE,
+      sources: ['nucleosome-1kx5', 'b-dna'], label: { zh: '核小体：DNA 缠绕组蛋白', en: 'Nucleosome: DNA wound on histones' },
+      note: { zh: '结构来自 PDB 1KX5；颜色是约定（分子没有颜色）', en: 'Structure from PDB 1KX5; colours are a convention (molecules have none)' },
+    },
+    {
+      id: 'atoms', parent: 'nucleosome', unitM: 1e-10, radiusM: 2.2e-9, sizeM: 2 * CARBON_VDW_RADIUS_M,
+      offset: [0, 0, NUCLEOSOME_CENTRE_BELOW_HOME_M / 1e-9],
+      // The atoms within 2 nm of HOME with their physical electron density, in an octree so
+      // coordinates stay small near the eye. The band starts where the chromatin visual stops
+      // drawing these atoms (s = −8): the same atoms, same shader, so the handover is exact.
+      chunks: { half: [22, 22, 22], grid: [1, 1, 1] },
+      renderer: 'instanced', band: [-14.2, -8], axisChild: 'carbon', focusWindow: NONE,
+      sources: ['carbon-density', 'nucleosome-1kx5'], label: { zh: '原子', en: 'Atoms' },
+      note: { zh: '电子云：计算的电子密度（概率），不是表面', en: 'Electron clouds: computed electron density (a probability), not a surface' },
+    },
+    {
+      // The followed carbon (C5′ of the DNA backbone), drawn by 'atoms'; this node names it.
+      id: 'carbon', parent: 'atoms', unitM: 1e-11, radiusM: CARBON_VDW_RADIUS_M, sizeM: 2 * CARBON_VDW_RADIUS_M,
+      renderer: 'frame', band: [-14.2, -8], axisChild: 'c12', focusWindow: NONE,
+      sources: ['carbon-density'], label: { zh: '一个碳原子', en: 'One carbon atom' },
+      note: { zh: '6 个电子的概率云，中间是原子核', en: 'A probability cloud of 6 electrons around the nucleus' },
     },
     {
       id: 'c12', parent: 'carbon', unitM: 1e-15, radiusM: 4e-15, sizeM: 2 * C12_CHARGE_RADIUS_M,
@@ -149,3 +169,15 @@ export function inwardNodeSpecs(skinInHand: Vec3): ScaleNodeSpec[] {
 
 /** HOME: the point the frame stays centred on (the axis leaf's origin). */
 export const INWARD_HOME = 'c12'
+
+/**
+ * Orbit pitch limit (radians) as a function of s. Inside the skin a tilted view would look
+ * along the tissue into a black void with a sharp horizon over the focus sink's blur, so the
+ * tilt allowed shrinks from 80° (s ≥ −2.4) to 26° (s ≤ −3.2). Zooming in while tilted rights
+ * the camera gently over that range (the only place the view turns during a zoom).
+ */
+export function pitchLimitAt(s: number): number {
+  const t = Math.min(1, Math.max(0, (-2.4 - s) / 0.8))
+  const e = t * t * (3 - 2 * t)
+  return (80 * Math.PI) / 180 + e * (0.45 - (80 * Math.PI) / 180)
+}

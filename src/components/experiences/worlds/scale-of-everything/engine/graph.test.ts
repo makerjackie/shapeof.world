@@ -5,7 +5,8 @@ import { cameraAt, reanchor, viewOf } from './camera'
 import { length3, mat3MaxDiff, mat3Mul, mat3Transpose, mat3Identity, sub3, type Vec3 } from './math'
 import { convertPoint, nodeTransform, placementInAncestor, relativePlacement } from './relative'
 import { ancestors, buildScaleGraph, descendants, getNode, lowestCommonAncestor, MAX_LINK_RATIO, validateScaleGraph } from './scale-graph'
-import { AU_M, createSpikeGraph, KPC_M, PARSEC_M, spikeNodeSpecs, SPIKE_VIEW_FRAME } from './spike-graph'
+import { AU_M, createSpikeGraph, KPC_M, PARSEC_M, spikeNodeSpecs, SPIKE_HOME, SPIKE_VIEW_FRAME } from './spike-graph'
+import { HEIGHT_ABOVE_HOME } from './inward-graph'
 
 const graph = createSpikeGraph()
 const sourcesMd = readFileSync(resolve('src/components/experiences/worlds/scale-of-everything/SOURCES.md'), 'utf8')
@@ -26,10 +27,11 @@ describe('spike scale graph', () => {
     expect(getNode(graph, 'alpha-centauri-system').renderer).toBe('frame')
   })
 
-  it('has the zoom axis from the observable universe to the nucleus', () => {
+  it('has the zoom axis from the observable universe to the carbon-12 nucleus', () => {
     expect(graph.axis).toEqual([
       'observable-universe', 'laniakea', 'local-group', 'milky-way', 'solar-neighbourhood', 'heliosphere',
       'sun', 'earth', 'ground', 'person', 'hand', 'skin', 'corneocytes', 'living-layer', 'living-cell', 'nucleus',
+      'chromatin', 'nucleosome', 'atoms', 'carbon', 'c12',
     ])
     // Bounding radii shrink down the axis.
     for (let i = 1; i < graph.axis.length; i++) {
@@ -67,8 +69,10 @@ describe('spike scale graph', () => {
     expect(Math.abs(length3(g.posM) - 6.371e6)).toBeLessThan(1e-8)
     const up: Vec3 = [g.rot[2], g.rot[5], g.rot[8]]
     expect(Math.asin(up[2]) * (180 / Math.PI)).toBeCloseTo(34.26, 9)
-    // Living cell 18 µm under the skin surface.
-    expect(relativePlacement(graph, 'corneocytes', 'living-cell').posM[2]).toBeCloseTo(-18e-6, 15)
+    // Living cell centre 15.5 µm under the skin surface (its top touches the dead layer).
+    expect(relativePlacement(graph, 'corneocytes', 'living-cell').posM[2]).toBeCloseTo(-15.5e-6, 15)
+    // HOME (the carbon-12 nucleus) sits on the chromatin, 12.9 µm under the skin surface.
+    expect(relativePlacement(graph, 'corneocytes', 'c12').posM[2]).toBeCloseTo(-HEIGHT_ABOVE_HOME.skinSurface, 15)
     // The observable universe is centred on the observer.
     expect(length3(placementInAncestor(graph, 'earth', 'observable-universe').posM)).toBeLessThan(1e10)
   })
@@ -126,9 +130,9 @@ describe('graph helpers', () => {
   })
 
   it('the focus is HOME at every scale when pinned, at distance 1 straight ahead', () => {
-    for (const s of [-5.2, -2, 0.23, 4, 9, 13, 17, 21, 24, 27]) {
+    for (const s of [-14, -12, -9.5, -8, -6.6, -5.2, -2, 0.23, 4, 9, 13, 17, 21, 24, 27]) {
       const cam = cameraAt(graph, s)
-      const tr = nodeTransform(graph, viewOf(graph, cam, SPIKE_VIEW_FRAME), 'nucleus')
+      const tr = nodeTransform(graph, viewOf(graph, cam, SPIKE_VIEW_FRAME), SPIKE_HOME)
       expect(Math.hypot(tr.t[0], tr.t[1])).toBeLessThan(1e-9)
       expect(tr.depth).toBeCloseTo(1, 9)
     }

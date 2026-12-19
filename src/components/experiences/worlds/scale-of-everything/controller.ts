@@ -25,8 +25,9 @@ import {
   type ZoomState,
 } from './engine/input'
 import { SPIKE_S_MAX, SPIKE_S_MIN } from './engine/spike-graph'
+import { pitchLimitAt } from './engine/inward-graph'
 
-/** The tour: person → observable universe → back → nucleus (dwells at landmarks). */
+/** The tour: person → observable universe → back → down to the carbon-12 nucleus (dwells at landmarks). */
 export const TOUR: AutopilotKey[] = [
   { s: 7.3, dwell: 2 },
   { s: 12.5, dwell: 2 },
@@ -35,7 +36,12 @@ export const TOUR: AutopilotKey[] = [
   { s: 0.25, dwell: 2 },
   { s: -2.3, dwell: 2 },
   { s: -4.6, dwell: 2 },
-  { s: -5.2, dwell: 4 },
+  { s: -5.2, dwell: 2 },
+  { s: -6.6, dwell: 2 },
+  { s: -7.9, dwell: 3 },
+  { s: -9.6, dwell: 2 },
+  { s: -11.5, dwell: 2 },
+  { s: -13.7, dwell: 4 },
   { s: 0.25, dwell: 2 },
 ]
 
@@ -168,6 +174,9 @@ export class Controller {
       this.pitch = o.pitch
       if (o.yaw === 0 && o.pitch === 0) this.resetting = false
     }
+    // Inside the skin the tilt is limited (inward-graph.ts pitchLimitAt).
+    const lim = pitchLimitAt(this.zoom.s)
+    this.pitch = Math.min(lim, Math.max(-lim, this.pitch))
     return { s: this.zoom.s, yaw: this.yaw, pitch: this.pitch }
   }
 }

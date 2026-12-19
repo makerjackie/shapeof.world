@@ -203,10 +203,29 @@ interface LocalAtom {
   c: V3
 }
 
+let localCache: LocalAtom[] | null = null
+/** The HOME nucleosome's atoms within LOCAL_RADIUS_NM of HOME, in the 'atoms' node (HOME at the origin). */
+function localAtoms(toUnits: number): LocalAtom[] | null {
+  if (localCache) return localCache
+  const s = chromatinShared()
+  if (!s?.done) return null
+  const t = s.tmpl
+  const q: Quat = [s.field.quat[0], s.field.quat[1], s.field.quat[2], s.field.quat[3]]
+  const c0: V3 = [s.field.centre[0], s.field.centre[1], s.field.centre[2]]
+  const out: LocalAtom[] = []
+  for (let i = 0; i < t.n.atoms; i++) {
+    const o = (t.base.atoms + i) * 16
+    if (t.data[o + 11] < 0.5) continue
+    const p = qrot(q, [t.data[o], t.data[o + 1], t.data[o + 2]])
+    // Chromatin frame (nm, HOME at the origin) → this node's units.
+    out.push({ p: [(p[0] + c0[0]) * toUnits, (p[1] + c0[1]) * toUnits, (p[2] + c0[2]) * toUnits], r: t.data[o + 3] * toUnits, c: [t.data[o + 8], t.data[o + 9], t.data[o + 10]] })
+  }
+  return (localCache = out)
+}
+
 export const carbonVisual: VisualFactory = (draw: FrameDraw, ctx: VisualContext) => {
   startInwardPreload()
   const node = getNode(ctx.graph, draw.id)
-  const chromatin = getNode(ctx.graph, 'chromatin')
   const toUnits = 1e-9 / node.unitM
   const geom = new InstancedBufferGeometry()
   geom.setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3))
@@ -240,20 +259,15 @@ export const carbonVisual: VisualFactory = (draw: FrameDraw, ctx: VisualContext)
   let radius: Float32Array | null = null
   let color: Float32Array | null = null
 
+  const cell = draw.chunk ?? { centre: [0, 0, 0] as V3, half: [22, 22, 22] as V3 }
   const setup = () => {
-    const s = chromatinShared()
-    if (!s?.done) return false
-    const t = s.tmpl
-    const q: Quat = [s.field.quat[0], s.field.quat[1], s.field.quat[2], s.field.quat[3]]
-    const c0: V3 = [s.field.centre[0], s.field.centre[1], s.field.centre[2]]
-    atoms = []
-    for (let i = 0; i < t.n.atoms; i++) {
-      const o = (t.base.atoms + i) * 16
-      if (t.data[o + 11] < 0.5) continue
-      const p = qrot(q, [t.data[o], t.data[o + 1], t.data[o + 2]])
-      // Chromatin frame (nm) → this node's units; the carbon node sits at the chromatin origin.
-      atoms.push({ p: [(p[0] + c0[0]) * toUnits, (p[1] + c0[1]) * toUnits, (p[2] + c0[2]) * toUnits], r: t.data[o + 3] * toUnits, c: [t.data[o + 8], t.data[o + 9], t.data[o + 10]] })
-    }
+    const all = localAtoms(toUnits)
+    if (!all) return false
+    // This chunk's atoms (centre inside its cell), relative to the chunk centre.
+    const c = cell.centre
+    atoms = all
+      .filter((a) => [0, 1, 2].every((k) => a.p[k] >= c[k] - cell.half[k] && a.p[k] < c[k] + cell.half[k]))
+      .map((a) => ({ ...a, p: [a.p[0] - c[0], a.p[1] - c[1], a.p[2] - c[2]] as V3 }))
     const n = atoms.length
     centre = new Float32Array(n * 3)
     radius = new Float32Array(n)
@@ -261,7 +275,6 @@ export const carbonVisual: VisualFactory = (draw: FrameDraw, ctx: VisualContext)
     geom.setAttribute('iCentre', new InstancedBufferAttribute(centre, 3))
     geom.setAttribute('iRadius', new InstancedBufferAttribute(radius, 1))
     geom.setAttribute('iColor', new InstancedBufferAttribute(color, 3))
-    void chromatin
     return true
   }
 

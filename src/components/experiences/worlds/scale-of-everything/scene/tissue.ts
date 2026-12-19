@@ -436,8 +436,8 @@ const CELL_INSTANCED_VERT = LIT_INSTANCED_VERT.replace('varying vec3 vNodeUp;', 
 )
 
 /**
- * The nucleus: a double membrane studded with nuclear pores (~120 nm rings, ~11 per µm²,
- * jittered on a 0.3 µm lattice: positions schematic), drawn only where they are resolved.
+ * The nucleus: a double membrane studded with nuclear pores (~120 nm rings, ~10 per µm²,
+ * jittered on a 0.316 µm lattice: positions schematic), drawn only where they are resolved.
  * Inside (seen through the cut of the last focus sink) is the nucleoplasm.
  */
 const NUCLEUS_FRAG = /* glsl */ `
@@ -452,9 +452,9 @@ vec3 hash33(vec3 p) {
   p += dot(p, p.yxz + 33.33);
   return fract((p.xxy + p.yxx) * p.zyx);
 }
-// Distance (µm) to the nearest pore centre on a jittered 0.3 µm lattice.
+// Distance (µm) to the nearest pore centre on a jittered 0.316 µm lattice (10 per µm²).
 float poreDist(vec3 p) {
-  vec3 q = p / 0.3;
+  vec3 q = p / 0.316;
   vec3 i = floor(q);
   float md = 1e9;
   for (int z = -1; z <= 1; z++) for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
@@ -462,7 +462,7 @@ float poreDist(vec3 p) {
     vec3 c = g + 0.15 + 0.7 * hash33(g);
     md = min(md, length(q - c));
   }
-  return md * 0.3;
+  return md * 0.316;
 }
 const vec3 PLASM = vec3(0.023, 0.011, 0.011);
 void main() {

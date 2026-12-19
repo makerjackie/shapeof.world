@@ -33,7 +33,7 @@ export function spikeRegistry(graph: ScaleGraph, shared: { invU: { value: number
     'living-cell': tissue.livingCell,
     nucleus: tissue.nucleus,
     chromatin: chromatinVisual,
-    carbon: carbonVisual,
+    atoms: carbonVisual,
     c12: c12Visual,
   }
 }
