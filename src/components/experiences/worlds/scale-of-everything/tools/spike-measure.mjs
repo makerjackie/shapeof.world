@@ -45,7 +45,7 @@ const browser = await chromium.launch({
 const errors = []
 
 const VIEW4K = process.env.VIEW === '4k'
-const DESK = VIEW4K ? { width: 2560, height: 1440 } : { width: 1440, height: 900 }
+const DESK = VIEW4K ? { width: 2560, height: 1440 } : process.env.VIEW === 'hero' ? { width: 1920, height: 1080 } : { width: 1440, height: 900 }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
 async function open(viewport, extra = '', mobile = false, { query, guideDone = true } = {}) {
@@ -407,6 +407,8 @@ async function shotsAt(list, prefix, viewport = { width: 1440, height: 900 }, mo
   const yaw = Number(process.env.YAW ?? 0)
   const pitch = Number(process.env.PITCH ?? 0)
   const tag = yaw || pitch ? `y${yaw}p${pitch}_` : ''
+  // CLEAN=1: hide the probe/debug readout (look stills); CLEAN=2: hide all page chrome too (canvas only).
+  if (process.env.CLEAN) await page.addStyleTag({ content: process.env.CLEAN === '2' ? '.soe-debug,body *:not(canvas):not(:has(canvas)){visibility:hidden!important}' : '.soe-debug{display:none!important}' })
   for (const s of list) {
     await setS(page, s, yaw, pitch)
     await frames(page, 20)
@@ -440,7 +442,7 @@ try {
   if (mode === 'all' || mode === 'input') await input()
   if (mode === 'all' || mode === 'shots') await shots()
   if (mode === 'all' || mode === 'sink') await sink()
-  if (mode === 'list') await shotsAt(process.argv[3].split(',').map(Number), 'at_', DESK)
+  if (mode === 'list') await shotsAt(process.argv[3].split(',').map(Number), process.env.PREFIX ?? 'at_', DESK, false, process.env.EXTRA ?? '')
   // The control: absolute metres + logarithmic depth, same scenes.
   if (mode === 'naive') await shotsAt([7, 4, 0.25, -1, -2, -3, -4.4], 'naive_', undefined, false, ',dbg:naive')
 } finally {
