@@ -263,7 +263,7 @@ export function StackAct({ controls, initialShot, initialLayer, initialProgress 
   const facts: string[] = shot === 'corner'
     ? [`${tx('竖直放大')} ×${exagLabel(exag)}`, narrow ? tx('铝、氮化钛用本色，深层偏青是示意') : tx('铝、氮化钛用本色；越深的层越暗、偏青，是隔着绝缘层看的示意')]
     : shot === 'cells'
-      ? [`${tx('竖直')} ×${exagLabel(exag)}${exag < 1.05 ? tx('（真实比例）') : ''}`, tx('上面几层被逐层切开'), narrow ? tx('多晶硅、有源区的颜色是示意') : tx('多晶硅、有源区、光刻胶的颜色是示意')]
+      ? [`${tx('竖直')} ×${exagLabel(exag)}${exag < 1.05 ? tx('（真实比例）') : ''}`, tx('上面几层被逐层切开'), narrow ? tx('多晶硅、有源区、接触孔的颜色是示意') : tx('多晶硅、有源区、接触孔和光刻胶的颜色是示意')]
       : narrow
         ? [`${tx('竖直放大')} ×${exagLabel(exag)}`, tx('几步合成一扫'), tx('光缝、掩模不按比例'), tx('层间绝缘没画')]
         : [`${tx('竖直放大')} ×${exagLabel(exag)}`, tx('几步合成一扫：真实工艺每一步都对整片晶圆做完，才做下一步'), tx('光缝和掩模的尺度是示意：真实光缝比整颗芯片还宽，是看不见的紫外光'), tx('层间绝缘没画')]
