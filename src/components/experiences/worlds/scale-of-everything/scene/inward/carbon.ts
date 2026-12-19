@@ -36,10 +36,14 @@ export const LOCAL_HANDOVER_S = -8
 export function edgeMorph(s: number): number {
   return smooth(-8.4, -9.4, s)
 }
-/** Exposure κ: 1 while the soft edge forms, then down ~2.6 decades per decade to a dim floor. */
+/**
+ * Exposure κ: 1 while the soft edge forms, then down ~2.4 decades per decade to a dim floor. It
+ * starts falling as the atom grows to fill the frame (s ≈ −9.2), so what fills it is the radial
+ * fall-off of the density (dense core, faint shell), never a flat wall.
+ */
 export function kappa(s: number): number {
-  const t = smooth(-9.2, -11.2, s)
-  return 10 ** (-5.2 * t)
+  const t = smooth(-8.8, -10.8, s)
+  return 10 ** (-4.8 * t)
 }
 
 /** log10 F(b, h) table on SLAB_TABLE's grid, 64×64 (computed once, ~50 ms). */
