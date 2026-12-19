@@ -443,16 +443,20 @@ float cellShadow(vec2 q, vec2 cell, vec2 lo, vec2 hi) {
   return s;
 }
 
+// How much of the town shows at q (0: only the far field). The built-up area thins out a few km
+// away, and once the streets are narrower than ~1.5 px the whole town merges into the far field
+// (the region's own look, which the regional imagery replaces): no per-block cut, no square seam.
+float gTownW;
+float townWeight(vec2 q, float fw) {
+  float urban = 1.0 - smoothstep(3500.0, 9000.0, length(q) + (vnoise(q / 2500.0) - 0.5) * 5000.0);
+  return urban * detailWeight(25.0, fw);
+}
+
 // The city around the campus. q: track-centred metres.
-// Returns vec3(-1) where the block is not built up (the caller shows the far field there).
 vec3 city(vec2 q, float fw, inout float vis) {
   vec3 cx = cellOf(q.x, CX0, CX1, 1.0);
   vec3 cy = cellOf(q.y, CY0, CY1, 7.0);
   vec2 cell = vec2(cx.x, cy.x);
-  // the built-up area thins out a few km away (whole blocks become the region's fields)
-  vec2 cc = vec2(cx.y + cx.z, cy.y + cy.z) * 0.5;
-  float urban = 1.0 - smoothstep(3500.0, 9000.0, length(cc) + (vnoise(cc / 2500.0) - 0.5) * 5000.0);
-  if (hash12(cell * 0.913 + 5.0) > urban) return vec3(-1.0);
   // distances to the four streets around this cell
   float hwW = streetHW(cx.x), hwE = streetHW(cx.x + 1.0), hwS = streetHW(cy.x + 3.0), hwN = streetHW(cy.x + 4.0);
   float dW = q.x - cx.y, dE = cx.z - q.x, dS = q.y - cy.y, dN = cy.z - q.y;
@@ -541,6 +545,7 @@ vec3 fieldAlbedo(vec2 p, float fw, out float vis) {
   float d = stadiumD(p);
   vec2 q = p - uTrackC;
   vec3 col;
+  gTownW = 1.0;
   if (d < 0.0) {
     float stripe = sign(sin(3.14159 * (q.x / 5.0))) * detailWeight(5.0, fw);
     col = turf(p, fw, stripe);
@@ -554,6 +559,8 @@ vec3 fieldAlbedo(vec2 p, float fw, out float vis) {
     lines = max(lines, paint(q.x - ${TRACK.halfStraight.toFixed(3)}, 0.025, fw) * step(q.y, 0.0));
     col = mix(col, vec3(0.72, 0.71, 0.68), lines);
   } else {
+    gTownW = townWeight(q, fw);
+    if (gTownW <= 0.0) return vec3(-1.0);
     vec3 cx = cellOf(q.x, CX0, CX1, 1.0);
     vec3 cy = cellOf(q.y, CY0, CY1, 7.0);
     if (cx.x == 0.0 && cy.x == 0.0 && q.x > CX0 + streetHW(0.0) && q.x < CX1 - streetHW(1.0) && q.y > CY0 + streetHW(3.0) && q.y < CY1 - streetHW(4.0)) {
@@ -564,7 +571,6 @@ vec3 fieldAlbedo(vec2 p, float fw, out float vis) {
       }
     } else {
       col = city(q, fw, vis);
-      if (col.r < 0.0) return col;
     }
   }
   vec4 t = ringTrees(q, fw);
@@ -599,6 +605,7 @@ void main() {
   float vis;
   vec3 albedo = fieldAlbedo(pM, fw, vis);
   if (albedo.r < 0.0) { albedo = farField(pM, fw); vis = 1.0; }
+  else if (gTownW < 1.0) { albedo = mix(farField(pM, fw), albedo, gTownW); vis = mix(1.0, vis, gTownW); }
   float ao = 1.0;
   if (uHasMaps > 0.5) {
     vec2 uv = (pM - uGroundRect.xz) / (uGroundRect.yw - uGroundRect.xz);
