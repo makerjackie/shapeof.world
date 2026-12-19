@@ -433,9 +433,18 @@
 	.rl-dock-sub {
 		flex-wrap: wrap;
 	}
+	/* The camera row scrolls sideways instead of running under the ignite button. */
 	.rl-cams {
+		flex: 1 1 auto;
+		min-width: 0;
 		overflow-x: auto;
 		scrollbar-width: none;
+	}
+	.rl-cams::-webkit-scrollbar {
+		display: none;
+	}
+	.rl-world .rl-cams button {
+		flex: 0 0 auto;
 	}
 	.rl-world .rl-cams button {
 		padding: 6px 8px;
