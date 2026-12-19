@@ -1,12 +1,14 @@
 /**
- * The reference flight behind the scrub timeline: one return-to-launch-site profile computed
- * with the 2D planar model, sampled every 0.1 s.
+ * The reference flight behind the scrub timeline: one droneship profile computed with the 2D
+ * planar model, sampled every 0.1 s.
  *
  * Guidance is scripted and simple (示意): vertical rise, small pitch kick, gravity turn; cutoff
- * at a propellant reserve; a fixed-attitude boostback whose length is solved so the stage
- * falls back near the launch site; an entry burn and a landing burn pointing against the
- * velocity; the landing burn lights at the time solved so speed and height reach zero together.
- * Attitude is not simulated; the model is pointed along the thrust (or against the airflow).
+ * at a propellant reserve; a fixed-attitude partial boostback whose length is solved so the
+ * stage falls onto the droneship downrange; an entry burn pointing against the velocity; then
+ * the landing burn lights when the stage falls through the altitude seen in the webcast
+ * telemetry ([TD] SAOCOM 1A: 5.0 km) and throttles to hold the deceleration that reaches the
+ * touchdown speed exactly at the deck. Attitude is not simulated; the model is pointed along
+ * the thrust (or against the airflow).
  */
 
 import {
@@ -60,6 +62,7 @@ const BOOSTER: Vehicle = {
   referenceArea: AERO.referenceArea,
   drag: AERO.cdDescent,
   dryMass: STAGE1.dryMass,
+  retroDragFactor: AERO.retroDragFactor,
 }
 
 const CHANNELS = ['x', 'y', 'vx', 'vy', 'm', 'engines', 'throttle', 'attitude', 'gridFins', 'legs', 'stack'] as const
@@ -86,6 +89,10 @@ export type Mission = {
     ignitionSpeed: number
     touchdown: number
     touchdownSpeed: number
+    /** Throttle (flow fraction κ) at touchdown. */
+    touchdownThrottle: number
+    /** Propellant burned in the landing burn, kg. */
+    burnPropellant: number
     downrange: number
     mass: number
     propellant: number
@@ -109,7 +116,7 @@ export function retrogradeAngle(state: Planar): number {
 type Extra = { engines: number; throttle: number; attitude: number; gridFins: number; legs: number; stack: number }
 
 /** Discrete channels hold the earlier value between samples instead of blending. */
-const STEPPED: ReadonlySet<Channel> = new Set<Channel>(['engines', 'throttle', 'stack'])
+const STEPPED: ReadonlySet<Channel> = new Set<Channel>(['engines', 'stack'])
 
 /** Keeps every integrator state with its time, then resamples onto a uniform grid. */
 class Recorder {
@@ -242,38 +249,78 @@ function boostbackFor(start: Planar, duration: number, dt: number, p: MissionPro
   return state
 }
 
-/** Landing burn from `state`: returns the miss (stop altitude, or −v²/2g0 at the ground). */
-function landingAttempt(
+/**
+ * Landing-burn guidance (示意, not the real flight software).
+ * - Vertical: the deceleration that takes the stage from its height and sink rate to
+ *   `touchdownSpeed` exactly at the deck, a = (v² − v_td²) / 2h.
+ * - Sideways: null the drift over about half the time still to go, tilting the thrust no more
+ *   than `landingMaxTiltDeg` from vertical.
+ * The throttle stays between the engine's lowest setting and full; the body points along the
+ * thrust.
+ */
+export function landingGuidance(p: MissionProfile, vehicle: Vehicle = BOOSTER) {
+  const maxTilt = (p.landingMaxTiltDeg * Math.PI) / 180
+  return (s: Planar): Steering => {
+    const h = altitudeOf(s)
+    const { up, east } = localVelocity(s)
+    const speed = Math.hypot(up, east)
+    const sink = Math.max(0, -up)
+    const need = Math.min(40, Math.max(0, (sink * sink - p.touchdownSpeed * p.touchdownSpeed) / (2 * Math.max(h, 0.02))))
+    const g = gravityAt(h)
+    const drag = speed > 0 ? aeroAt(vehicle, h, speed).dragForce * (vehicle.retroDragFactor ?? 1) : 0
+    const dragUp = speed > 0 ? (drag * sink) / speed : 0
+    const dragEast = speed > 0 ? (-drag * east) / speed : 0
+    // Vertical force needed, then the sideways force that nulls the drift within the cone.
+    const vertical = s.m * (need + g) - dragUp
+    const timeToGo = (2 * Math.max(h, 0.5)) / Math.max(1, sink + p.touchdownSpeed)
+    const wantEast = s.m * (-east / Math.max(1.5, 0.5 * timeToGo)) - dragEast
+    const limit = Math.abs(vertical) * Math.tan(maxTilt)
+    const sideways = Math.max(-limit, Math.min(limit, wantEast))
+    const angle = Math.atan2(sideways, vertical) * smoothstep(sink / 3)
+    const thrust = Math.hypot(vertical, sideways)
+    const pressure = ambientPressure(Math.max(0, h))
+    const kappa = (thrust / p.landingEngines + pressure * vehicle.propulsion.exitArea) / vehicle.propulsion.thrustVacuum
+    const throttle = Math.min(1, Math.max(vehicle.propulsion.minThrottle, kappa))
+    return { engines: p.landingEngines, throttle, angle }
+  }
+}
+
+/** Guided landing burn from `start` until the deck. Throws if the stage stops in the air. */
+function guidedLanding(
   start: Planar,
   dt: number,
   p: MissionProfile,
-  onStep?: (s: Planar) => void,
-): { end: Planar; time: number; miss: number; stopped: boolean } {
-  const steer = (s: Planar): Steering => ({ engines: p.landingEngines, throttle: p.landingThrottle, angle: retrogradeAngle(s) })
+  onStep?: (s: Planar, steering: Steering) => void,
+): { end: Planar; time: number; endThrottle: number } {
+  const guide = landingGuidance(p)
+  // Hold each command for the whole step (a flight computer updates at a fixed rate).
+  const steer = guide
   let state = start
   let time = 0
   for (let i = 0; i < 1_000_000; i++) {
-    onStep?.(state)
+    const command = steer(state)
+    onStep?.(state, command)
     const next = stepPlanar(state, dt, steer, BOOSTER)
-    const up0 = localVelocity(state).up
-    const up1 = localVelocity(next).up
     const h0 = altitudeOf(state)
     const h1 = altitudeOf(next)
-    const groundK = h1 <= 0 ? h0 / (h0 - h1) : Infinity
-    const stopK = up1 >= 0 ? -up0 / (up1 - up0) : Infinity
-    if (groundK <= 1 || stopK <= 1) {
-      if (stopK <= groundK) {
-        const end = lerpPlanar(state, next, stopK)
-        return { end, time: time + dt * stopK, miss: altitudeOf(end), stopped: true }
-      }
-      const end = lerpPlanar(state, next, groundK)
-      const speed = Math.hypot(end.vx, end.vy)
-      return { end, time: time + dt * groundK, miss: -(speed * speed) / (2 * EARTH.g0), stopped: false }
+    if (h1 <= 0) {
+      const k = h0 / (h0 - h1)
+      return { end: lerpPlanar(state, next, k), time: time + dt * k, endThrottle: command.throttle }
+    }
+    if (localVelocity(next).up >= 0) {
+      throw new Error(`landing burn stopped the stage ${h1.toFixed(1)} m above the deck`)
     }
     state = next
     time += dt
   }
-  throw new Error('landing attempt did not finish')
+  throw new Error('landing burn did not finish')
+}
+
+/** Leg deployment, 0 stowed to 1 locked. 示意 timing; eases out and stops hard at the lock. */
+export function legDeployment(time: number, start: number, duration: number): number {
+  const u = Math.min(1, Math.max(0, (time - start) / duration))
+  // Gas push: quick start, slowing as the leg swings out, then the latch.
+  return 1 - (1 - u) * (1 - u) * (1 - 0.35 * u)
 }
 
 /** Build the whole reference flight. Deterministic; takes a few tens of milliseconds. */
@@ -378,52 +425,29 @@ export function buildReferenceMission(profile: MissionProfile = MISSION): Missio
     }
   }
 
-  // --- Descent: coast, entry burn, aero fall. Solve the landing ignition time. ------------
+  // --- Descent: coast, entry burn, aero fall, then the guided landing burn. --------------
   const gridFinStart = boostbackEnd + p.gridFinDeployDelay
   const gridFins = (time: number) => smoothstep((time - gridFinStart) / p.gridFinDeployDuration)
   const coastAttitude = (time: number, s: Planar) => {
     const w = smoothstep((time - boostbackEnd) / 25)
     return boostbackAttitude * (1 - w) + retrogradeAngle(s) * w
   }
-  // Pre-run the descent at the fine step and keep every state so ignition can start anywhere.
+  // Pre-run the unpowered descent at the fine step and light where it crosses the ignition height.
   const fall: Array<{ t: number; s: Planar; firing: boolean }> = []
   const descent = descend(state, t, dt, p, (time, s, firing) => fall.push({ t: time, s, firing }))
   const fallStart = fall.findIndex((point) => point.t >= descent.afterEntryTime - 1e-9)
-  const attemptFrom = (index: number) => landingAttempt(fall[index].s, dt, p)
-  // Find the latest moment at which lighting still stops the stage at or above the ground.
-  // Lighting much earlier is not "safer": the single engine can run the tank dry high up and
-  // the stage falls again. So walk back from the end in 1 s strides, then bisect.
-  let high = fall.length - 1
-  let low = high
-  const stride = Math.max(1, Math.round(1 / dt))
-  while (low > fallStart && attemptFrom(low).miss < 0) {
-    high = low
-    low = Math.max(fallStart, low - stride)
+  let crossing = -1
+  for (let i = Math.max(1, fallStart); i < fall.length; i++) {
+    if (altitudeOf(fall[i].s) <= p.landingIgnitionAltitude) {
+      crossing = i
+      break
+    }
   }
-  if (attemptFrom(low).miss < 0) {
-    const left = Math.round(descent.afterEntry.m - STAGE1.dryMass)
-    throw new Error(
-      `landing burn cannot stop the stage even at entry-burn cutoff (MECO ${meco.time.toFixed(1)} s, ` +
-        `boostback ${duration.toFixed(1)} s, entry ${(descent.entryEnd - descent.entryStart).toFixed(1)} s from ` +
-        `${descent.entryStartSpeed.toFixed(0)} m/s, ${left} kg left)`,
-    )
-  }
-  while (high - low > 1) {
-    const middle = (low + high) >> 1
-    if (attemptFrom(middle).miss >= 0) low = middle
-    else high = middle
-  }
-  // Refine within one step by lighting part-way through it.
-  const before = fall[low]
-  const after = fall[high]
-  let kLow = 0
-  let kHigh = 1
-  for (let i = 0; i < 24; i++) {
-    const k = (kLow + kHigh) / 2
-    if (landingAttempt(lerpPlanar(before.s, after.s, k), dt, p).miss >= 0) kLow = k
-    else kHigh = k
-  }
-  const ignitionK = (kLow + kHigh) / 2
+  if (crossing < 1) throw new Error('the descent never reaches the landing-burn altitude after the entry burn')
+  const before = fall[crossing - 1]
+  const after = fall[crossing]
+  const hBefore = altitudeOf(before.s)
+  const ignitionK = (hBefore - p.landingIgnitionAltitude) / (hBefore - altitudeOf(after.s))
   const ignitionTime = before.t + (after.t - before.t) * ignitionK
   const ignitionState = lerpPlanar(before.s, after.s, ignitionK)
 
@@ -441,24 +465,26 @@ export function buildReferenceMission(profile: MissionProfile = MISSION): Missio
   }
   t = ignitionTime
   // The legs need the touchdown time, so fly the burn once to find it, then record it.
-  const burn = landingAttempt(ignitionState, dt, p)
+  const burn = guidedLanding(ignitionState, dt, p)
   const touchdownTime = ignitionTime + burn.time
   const legsStart = touchdownTime - p.legsLead
-  const legs = (time: number) => smoothstep((time - legsStart) / p.legsDuration)
+  const legs = (time: number) => legDeployment(time, legsStart, p.legsDuration)
   let burnTime = ignitionTime
-  const burnExtra = (s: Planar, time: number): Extra => ({
+  let burnPropellantStart = ignitionState.m
+  const burnExtra = (s: Planar, time: number, throttle: number, angle: number): Extra => ({
     engines: p.landingEngines,
-    throttle: p.landingThrottle,
-    attitude: retrogradeAngle(s),
+    throttle,
+    attitude: angle,
     gridFins: gridFins(time),
     legs: legs(time),
     stack: 0,
   })
-  landingAttempt(ignitionState, dt, p, (s) => {
-    record(burnTime, s, burnExtra(s, burnTime))
+  guidedLanding(ignitionState, dt, p, (s, command) => {
+    record(burnTime, s, burnExtra(s, burnTime, command.throttle, command.angle))
     burnTime += dt
   })
-  record(touchdownTime, burn.end, burnExtra(burn.end, touchdownTime))
+  record(touchdownTime, burn.end, burnExtra(burn.end, touchdownTime, burn.endThrottle, 0))
+  burnPropellantStart -= burn.end.m
   // Touchdown: clamp to the surface, cut the engine and hold.
   const angle = surfaceAngleOf(burn.end)
   const rest: Planar = { x: EARTH.radius * Math.sin(angle), y: EARTH.radius * Math.cos(angle), vx: 0, vy: 0, m: burn.end.m }
@@ -509,6 +535,8 @@ export function buildReferenceMission(profile: MissionProfile = MISSION): Missio
       ignitionSpeed: Math.hypot(ignitionState.vx, ignitionState.vy),
       touchdown: touchdownTime,
       touchdownSpeed,
+      touchdownThrottle: burn.endThrottle,
+      burnPropellant: burnPropellantStart,
       downrange: downrangeOf(burn.end),
       mass: burn.end.m,
       propellant: burn.end.m - STAGE1.dryMass,
