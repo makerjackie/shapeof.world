@@ -193,6 +193,11 @@ function tileKey(id: NodeId, level: number, ix: number, iy: number) {
   return `${id}#${level}/${ix}/${iy}`
 }
 
+/** Height (≤ 0) of a sphere of radius R tangent at the origin, at squared distance d2 from the axis (no cancellation). */
+export function sphereDrop(R: number, d2: number): number {
+  return -d2 / (R + Math.sqrt(Math.max(0, R * R - d2)))
+}
+
 /**
  * Quadtree tiles of a `tiles` node: the square |x|,|y| ≤ R/√2 (node units) on its z = 0
  * plane, R = radiusM / unitM. A tile is split while it is visible and kEff > kMax.
@@ -201,11 +206,15 @@ export function selectTiles(node: ScaleNode, base: NodeTransform, vp: Viewport, 
   const items: DrawItem[] = []
   let overLimit = 0
   const h0 = node.radiusM / node.unitM / Math.SQRT2
+  const Rn = node.tileSphereM ? node.tileSphereM / node.unitM : 0
   const visit = (level: number, ix: number, iy: number) => {
     const half = h0 / 2 ** level
     const cx = -h0 + (2 * ix + 1) * half
     const cy = -h0 + (2 * iy + 1) * half
-    const tr = subFrameTransform(base, [cx, cy, 0], half * Math.SQRT2 * base.scale)
+    // On a sphere: the tile origin sits on the surface; the bounding radius covers the sag.
+    const cz = Rn ? sphereDrop(Rn, cx * cx + cy * cy) : 0
+    const sag = Rn ? (2 * Math.hypot(cx, cy) * half + 2 * half * half) / (2 * Rn) : 0
+    const tr = subFrameTransform(base, [cx, cy, cz], Math.hypot(half * Math.SQRT2, sag) * base.scale)
     if (!inViewCone(tr.t, tr.radiusU, vp)) return
     const kEff = effectiveK(tr.radiusU, tr.dist - tr.radiusU)
     if (kEff > kMax) {
@@ -222,7 +231,7 @@ export function selectTiles(node: ScaleNode, base: NodeTransform, vp: Viewport, 
       transform: tr,
       px: projectedRadiusPx(tr.radiusU, tr.dist, vp),
       kEff,
-      tile: { level, ix, iy, centre: [cx, cy, 0], half },
+      tile: { level, ix, iy, centre: [cx, cy, cz], half },
     })
   }
   visit(0, 0, 0)

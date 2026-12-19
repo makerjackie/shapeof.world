@@ -8,11 +8,12 @@
  * is the Earth's own (earth-glsl.ts): same average colour, same octaves at the same place,
  * so the Earth → patch handover shows neither an outline nor a texture island.
  */
-import { BufferGeometry, CapsuleGeometry, Group, Mesh, PlaneGeometry, SphereGeometry, CylinderGeometry, Vector2, Vector3, Quaternion, Matrix4 } from 'three'
+import { BufferAttribute, BufferGeometry, CapsuleGeometry, Group, Mesh, PlaneGeometry, SphereGeometry, CylinderGeometry, Vector2, Vector3, Quaternion, Matrix4 } from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import type { FrameDraw } from '../engine/frame'
 import { getNode } from '../engine/scale-graph'
 import { R_EARTH_M } from '../engine/spike-graph'
+import { sphereDrop } from '../engine/visibility'
 import { EARTH_GLSL } from './earth-glsl'
 import { earthFrameUniforms } from './solar'
 import { FRAG_END, FRAG_HEAD, FRAG_START, LIT_VERT, worldMaterial } from './shaders'
@@ -51,10 +52,51 @@ void main() {
 }
 `
 
-const tileGeometry = new Map<number, PlaneGeometry>()
-function tileGeom(half: number): PlaneGeometry {
-  let g = tileGeometry.get(half)
-  if (!g) tileGeometry.set(half, (g = new PlaneGeometry(2 * half, 2 * half, 24, 24)))
+const TILE_SEGMENTS = 24
+
+/**
+ * One tile on the sphere of radius Rn (node units) tangent at the node origin: vertices on the
+ * exact sphere, computed in doubles and stored relative to the tile origin (its centre on the
+ * sphere), with radial normals.
+ */
+function sphereTileGeometry(cx: number, cy: number, cz: number, half: number, Rn: number): BufferGeometry {
+  const n = TILE_SEGMENTS + 1
+  const pos = new Float32Array(n * n * 3)
+  const nor = new Float32Array(n * n * 3)
+  for (let j = 0; j < n; j++) {
+    for (let i = 0; i < n; i++) {
+      const x = cx - half + (2 * half * i) / TILE_SEGMENTS
+      const y = cy - half + (2 * half * j) / TILE_SEGMENTS
+      const z = sphereDrop(Rn, x * x + y * y)
+      const k = (j * n + i) * 3
+      pos[k] = x - cx
+      pos[k + 1] = y - cy
+      pos[k + 2] = z - cz
+      const zc = z + Rn
+      const l = Math.hypot(x, y, zc)
+      nor[k] = x / l
+      nor[k + 1] = y / l
+      nor[k + 2] = zc / l
+    }
+  }
+  const idx: number[] = []
+  for (let j = 0; j < TILE_SEGMENTS; j++) {
+    for (let i = 0; i < TILE_SEGMENTS; i++) {
+      const a = j * n + i
+      idx.push(a, a + 1, a + n + 1, a, a + n + 1, a + n)
+    }
+  }
+  const g = new BufferGeometry()
+  g.setAttribute('position', new BufferAttribute(pos, 3))
+  g.setAttribute('normal', new BufferAttribute(nor, 3))
+  g.setIndex(idx)
+  return g
+}
+
+const flatTiles = new Map<number, PlaneGeometry>()
+function flatTile(half: number): PlaneGeometry {
+  let g = flatTiles.get(half)
+  if (!g) flatTiles.set(half, (g = new PlaneGeometry(2 * half, 2 * half, TILE_SEGMENTS, TILE_SEGMENTS)))
   return g
 }
 
@@ -80,8 +122,10 @@ export function groundVisualFactory(rings: RingsFlag): VisualFactory {
         uEarthRadiusM: { value: R_EARTH_M },
       },
     })
-    const mesh = new Mesh(tileGeom(half), m)
-    return { object: mesh, dispose: () => m.dispose() }
+    const Rn = node.tileSphereM ? node.tileSphereM / node.unitM : 0
+    const geom = Rn ? sphereTileGeometry(centre[0], centre[1], centre[2], half, Rn) : flatTile(half)
+    const mesh = new Mesh(geom, m)
+    return { object: mesh, dispose: () => (m.dispose(), Rn ? geom.dispose() : undefined) }
   }
 }
 

@@ -177,7 +177,7 @@ describe('handovers', () => {
   it('the HUD names what dominates the frame at the landmark stops', () => {
     const want: [number, NodeId[]][] = [
       [-5.2, ['nucleus']],
-      [-4.6, ['living-cell', 'living-layer']],
+      [-4.6, ['nucleus', 'living-cell', 'living-layer']],
       [-3.5, ['corneocytes']],
       [-2.3, ['corneocytes', 'skin']],
       [-1.5, ['skin']],

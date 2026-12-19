@@ -87,6 +87,8 @@ export interface ScaleNodeSpec {
    * so vertex coordinates stay small near the camera (same idea as tiles).
    */
   chunks?: { half: Vec3; grid: [number, number, number] }
+  /** `tiles` nodes: the tiles lie on a sphere of this radius (m) tangent to the node's z = 0 plane at its origin. */
+  tileSphereM?: number
   /**
    * Tighter content box (node units, node axes) than the bounding sphere, e.g. a skin
    * layer is a thin slab. Used to judge how near the eye the real content is.
@@ -100,8 +102,9 @@ export interface ScaleNodeSpec {
 }
 
 /** Resolved node: every default filled in, rotation pre-converted to a matrix. */
-export interface ScaleNode extends Required<Omit<ScaleNodeSpec, 'axisChild' | 'note' | 'luminous' | 'farSky' | 'lod' | 'focusWindow' | 'hole' | 'chunks' | 'bounds'>> {
+export interface ScaleNode extends Required<Omit<ScaleNodeSpec, 'axisChild' | 'note' | 'luminous' | 'farSky' | 'lod' | 'focusWindow' | 'hole' | 'chunks' | 'bounds' | 'tileSphereM'>> {
   farSky: boolean
+  tileSphereM?: number
   axisChild?: NodeId
   note?: Label
   luminous: boolean
@@ -166,6 +169,7 @@ export function buildScaleGraph(specs: readonly ScaleNodeSpec[]): ScaleGraph {
       hole: spec.hole,
       chunks: spec.chunks,
       bounds: spec.bounds,
+      tileSphereM: spec.tileSphereM,
       lod: { ...DEFAULT_LOD, ...spec.lod },
       sources: spec.sources,
       label: spec.label,

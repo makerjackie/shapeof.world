@@ -97,7 +97,8 @@ export const R_MOON_M = 1.7374e6
 export const EARTH_MOON_M = 3.844e8
 export const GROUND_LAT_DEG = 34.26
 export const GROUND_LON_DEG = 108.94
-export const R_GROUND_PATCH_M = 3e4
+/** Ground patch: 600 km square (half side 300 km) on the true sphere, so tilted views near the ground never meet the coarse sphere mesh. */
+export const R_GROUND_PATCH_M = 3e5 * Math.SQRT2
 export const PERSON_HEIGHT_M = 1.7
 export const HAND_LENGTH_M = 0.19
 export const HAND_BREADTH_M = 0.085
@@ -236,9 +237,11 @@ export function spikeNodeSpecs(opts: SpikeGraphOptions = {}): ScaleNodeSpec[] {
     {
       id: 'ground', parent: 'earth', unitM: 1e4, radiusM: R_GROUND_PATCH_M,
       offset: scaled(ground.up, R_EARTH_M / 1e7), rot: quatFromMat3(ground.rot),
-      renderer: 'tiles', band: [-6, 8], axisChild: 'person', focusWindow: NONE,
+      // Tiles lie on the Earth's sphere (exact, per tile, in doubles), so the patch is curved like the ground.
+      tileSphereM: R_EARTH_M,
+      renderer: 'tiles', band: [-6, 10], axisChild: 'person', focusWindow: NONE,
       sources: ['earth'], label: { zh: '地面', en: 'Ground' },
-      note: { zh: '北纬 34.26° 的一块 60 公里平地（示意）', en: 'A flat 60 km patch at 34.26°N (schematic)' },
+      note: { zh: '北纬 34.26° 附近的地面，纹理为示意', en: 'The ground near 34.26°N; texture is schematic' },
     },
     {
       id: 'person', parent: 'ground', unitM: 1, radiusM: PERSON_HEIGHT_M / 2, sizeM: PERSON_HEIGHT_M,

@@ -52,9 +52,9 @@ export function distanceDim(dU: number): number {
   return Math.min(1, (DIM_FULL_U / dU) ** 2)
 }
 
-/** A silhouette circle (heliopause, termination shock) merges below a few px radius. */
+/** A silhouette circle (heliopause, termination shock) merges below a few px radius; none from inside the sphere. */
 export function ringWeight(radiusPx: number): number {
-  return smoothstep(1.5, 6, radiusPx)
+  return Number.isFinite(radiusPx) ? smoothstep(1.5, 6, radiusPx) : 0
 }
 
 /**
