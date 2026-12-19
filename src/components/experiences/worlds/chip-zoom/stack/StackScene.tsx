@@ -504,7 +504,7 @@ export const StackScene = memo(function StackScene(props: StackSceneProps) {
   const mobile = props.quality === 'mobile'
   return <Canvas
     dpr={high || mobile ? [1, 2] : [1, 1.25]}
-    shadows
+    shadows="percentage"
     gl={{ antialias: false, alpha: false, powerPreference: 'high-performance', stencil: false }}
     camera={{ fov: pose.fov, near: 1, far: 5000, position: [900, 120, 200] }}
     onCreated={({ gl }) => { gl.toneMappingExposure = 1.0 }}
@@ -524,7 +524,8 @@ export const StackScene = memo(function StackScene(props: StackSceneProps) {
       <Bloom mipmapBlur intensity={0.45} luminanceThreshold={0.9} luminanceSmoothing={0.15} />
       <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
       <Vignette offset={0.32} darkness={0.62} />
-      <Noise opacity={0.035} premultiply />
+      {/* Film grain changes every frame: leave it out when motion is reduced. */}
+      <Noise opacity={props.reduced ? 0 : 0.035} premultiply />
     </EffectComposer>}
   </Canvas>
 })
