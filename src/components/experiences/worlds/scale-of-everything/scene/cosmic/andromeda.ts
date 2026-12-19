@@ -45,7 +45,8 @@ void main() {
   vec3 L = marchGalaxy(uEyeLocal, d, uPxAngle);
   // M31's light is a little redder than ours (older disc, larger bulge).
   L *= vec3(1.05, 0.98, 0.9);
-  gl_FragColor = vec4(galaxyTone(L, uExposure), 1.0) + vec4(0.25, 0.0, 0.0, 0.0);
+  vec3 tn = galaxyTone(L, uExposure);
+  gl_FragColor = vec4(any(isnan(tn)) ? vec3(0.0, 0.5, 0.0) : tn + vec3(0.25, 0.0, 0.0), 1.0);
   #include <colorspace_fragment>
 }
 `
