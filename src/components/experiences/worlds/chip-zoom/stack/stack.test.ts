@@ -180,10 +180,13 @@ describe('camera moments and the scan', () => {
     expect(scanState(SCAN_CYCLE - 0.1, 'li1').phase).toBe('rewind')
     expect(scanState(SCAN_CYCLE + 0.01, 'li1').layer).toBe('li1')
   })
-  it('sweeps the slit across the whole field, alternating direction, at about four seconds a level', () => {
-    expect(SCAN.sweep).toBe(4)
+  it('sweeps the slit across the whole field, left to right, in under four seconds a level', () => {
+    expect(SCAN.sweep).toBeLessThanOrEqual(4)
     expect(SCAN.card).toBe(1)
-    for (const [start, dir] of [['li1', 1], ['met1', -1]] as const) {
+    // Depositing and coating are quick, so the scan never sits on a blank film for long.
+    expect(SCAN.deposit).toBeLessThanOrEqual(0.8)
+    expect(SCAN.coat).toBeLessThanOrEqual(0.8)
+    for (const [start, dir] of [['li1', 1], ['met1', 1]] as const) {
       const [a, b] = slitRange(dir)
       let last = a
       for (let t = SCAN_PREP; t <= SCAN_PREP + SCAN.sweep; t += 0.1) {

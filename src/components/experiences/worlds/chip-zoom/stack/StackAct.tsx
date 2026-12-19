@@ -7,7 +7,7 @@ import { useI18n } from '~/i18n/index'
 import type { ShareState } from '~/lib/share-state'
 import { loadStack } from './czs'
 import { DIE_PADS, loadDieTextures, type DieTextures } from './die'
-import { exagLabel, FIELD, POSES, SCAN, SHOTS, zoomNeighbour, type ScanPhase, type Shot, type ShotPose } from './shots'
+import { exagLabel, MASK, POSES, SCAN, SHOTS, zoomNeighbour, type ScanPhase, type Shot, type ShotPose } from './shots'
 import { BUILD_ORDER, FEED_KIND, FEED_NAMES, STACK, thickness, type BuildLayer } from './sky130'
 import { StackScene, type FrameInfo, type LabelAnchor, type Overlay, type RigApi, type StackData } from './StackScene'
 import cornerUrl from './data/corner.czs?url'
@@ -46,26 +46,10 @@ type Label = {
   id: string; at: [number, number, number]; title: string; note?: string; side: 'left' | 'right'
   wide: [number, number]; narrow: [number, number]; delay: number
   dim?: { a: [number, number, number]; b: [number, number, number] }
-  /** Scan tags: distance behind the slit (µm). */
+  /** Scan tags: distance behind the slit (µm), and height above the level's top (µm). */
   zone?: number
+  lift?: number
 }
-/** The steps of one patterning cycle, in the order they happen. */
-const STEPS = ['hole', 'deposit', 'coat', 'expose', 'develop', 'etch', 'strip'] as const
-type Step = typeof STEPS[number]
-
-/** Which step is happening at the middle of the field right now. */
-function stepAt(phase: ScanPhase | null, behind: number): Step | null {
-  if (!phase || phase === 'pull' || phase === 'rewind') return null
-  if (phase === 'rise') return 'hole'
-  if (phase === 'deposit') return 'deposit'
-  if (phase === 'coat') return 'coat'
-  if (phase === 'card') return 'strip'
-  if (behind < SCAN.fronts.develop) return 'expose'
-  if (behind < SCAN.fronts.etch) return 'develop'
-  if (behind < SCAN.fronts.strip) return 'etch'
-  return 'strip'
-}
-
 export function StackAct({ controls, initialShot, initialLayer, initialProgress = 0, initialPaused = false, onJourney, onLogic, onPrefetch }: {
   controls: ExperienceControls
   initialShot: Shot
@@ -94,7 +78,6 @@ export function StackAct({ controls, initialShot, initialLayer, initialProgress 
   const [revision, setRevision] = useState(0)
   const [layer, setLayer] = useState<BuildLayer>(initialLayer)
   const [phase, setPhase] = useState<ScanPhase | null>(null)
-  const [step, setStep] = useState<Step | null>(null)
   const [exag, setExag] = useState(POSES[initialShot].exag)
   const reduced = useMemo(() => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches, [])
   const compact = useMemo(() => typeof window !== 'undefined' && window.matchMedia('(pointer: coarse) and (max-width: 820px)').matches, [])
@@ -134,9 +117,6 @@ export function StackAct({ controls, initialShot, initialLayer, initialProgress 
     progress.current = info.progress
     if (info.layer) setLayer((prev) => (prev === info.layer ? prev : info.layer!))
     setPhase((prev) => (prev === info.phase ? prev : info.phase))
-    // The step under the middle of the field, for the step strip.
-    const next = info.shot === 'scan' ? stepAt(info.phase, (info.x - (FIELD[0] + FIELD[2]) / 2) * info.dir) : null
-    setStep((prev) => (prev === next ? prev : next))
     const rounded = Math.round(info.exag * 10) / 10
     setExag((prev) => (Math.abs(prev - rounded) < 0.05 ? prev : rounded))
   }, [])
@@ -199,7 +179,7 @@ export function StackAct({ controls, initialShot, initialLayer, initialProgress 
     die: tx('一颗真芯片'),
     corner: tx('一颗真芯片的一角'),
     cells: tx('钻进标准单元'),
-    scan: tx('光扫过，一层被刻出来'),
+    scan: tx('光刻一层导线'),
   }
   const leads: Record<Shot, string> = {
     die: narrow
@@ -210,18 +190,24 @@ export function StackAct({ controls, initialShot, initialLayer, initialProgress 
     // Phones get the same order of steps in fewer words.
     scan: narrow
       ? (layer === 'li1'
-        ? tx('每层先铺满整层氮化钛、涂上光刻胶；光透过掩模在胶上留下潜像，再显影、刻蚀、去胶，剩下导线。')
-        : tx('每层先铺满整层铝、涂上光刻胶；光透过掩模在胶上留下潜像，再显影、刻蚀、去胶，剩下导线。'))
+        ? tx('光只改变胶，不碰金属。这层先铺满氮化钛、涂胶；光透过掩模在胶上留下潜像，再显影、刻蚀、去胶，剩下导线。')
+        : tx('光只改变胶，不碰金属。这层先铺满铝、涂胶；光透过掩模在胶上留下潜像，再显影、刻蚀、去胶，剩下导线。'))
       : layer === 'li1'
-        ? tx('每一层都先铺满一整层氮化钛，再涂光刻胶。光透过掩模照在胶上，留下潜像；显影洗掉曝光的胶，刻蚀去掉没有胶保护的氮化钛，最后去胶，剩下的就是导线。')
-        : tx('每一层都先铺满一整层铝，再涂光刻胶。光透过掩模照在胶上，留下潜像；显影洗掉曝光的胶，刻蚀去掉没有胶保护的铝，最后去胶，剩下的就是导线。'),
+        ? tx('光只改变光刻胶，不碰金属。这一层先铺满一整层氮化钛（上面五层是铝），再涂胶；光透过掩模照在胶上，留下潜像；显影洗掉曝光的胶（正性胶），刻蚀去掉没盖胶的氮化钛，最后去胶，剩下导线。')
+        : tx('光只改变光刻胶，不碰金属。这一层先铺满一整层铝，再涂胶；光透过掩模照在胶上，留下潜像；显影洗掉曝光的胶（正性胶），刻蚀去掉没盖胶的铝，最后去胶，剩下导线。'),
   }
   const layerNames: Record<BuildLayer, string> = {
     li1: tx('局部互连'), met1: tx('第一层金属'), met2: tx('第二层金属'), met3: tx('第三层金属'), met4: tx('第四层金属'), met5: tx('第五层金属'),
   }
-  const stepNames: Record<Step, string> = {
-    hole: FEED_KIND[layer] === 'contact' ? tx('接触孔') : tx('通孔'),
-    deposit: tx('沉积'), coat: tx('涂胶'), expose: tx('曝光'), develop: tx('显影'), etch: tx('刻蚀'), strip: tx('去胶'),
+  // What is happening to the whole field right now (the fronts carry their own tags while the slit sweeps).
+  const phaseNames: Partial<Record<ScanPhase, string>> = {
+    rise: FEED_KIND[layer] === 'contact' ? tx('接触孔已经做好') : tx('通孔已经做好'),
+    deposit: layer === 'li1' ? tx('沉积：整片铺上氮化钛') : tx('沉积：整片铺上铝'),
+    coat: tx('涂胶：旋转铺开一层光刻胶'),
+    sweep: tx('曝光、显影、刻蚀、去胶跟在光缝后面'),
+    card: tx('这一层做好了'),
+    pull: tx('六层都做好了'),
+    rewind: tx('从头再来一遍'),
   }
   const pad = DIE_PADS.find(([x0, y0]) => x0 > 500 && y0 > 480 && y0 < 600) ?? DIE_PADS[0]
   const allLabels: Label[] = shot === 'die' ? [
@@ -238,6 +224,7 @@ export function StackAct({ controls, initialShot, initialLayer, initialProgress 
     { id: 'post', at: [288.725, 513.05, STACK.licon.z1], title: tx('接触孔'), note: tx('把晶体管接到上面的局部互连'), side: 'right', wide: [112, -118], narrow: [30, 150], delay: 1.1 },
   ] : [
     // Tags that ride with the slit: what has happened to the resist and the film at each distance behind it.
+    { id: 'z-mask', zone: 0, lift: MASK.height + 0.6, at: [0, 0, 0], title: tx('掩模（示意）'), side: 'right', wide: [0, -18], narrow: [0, -18], delay: 0 },
     { id: 'z-expose', zone: 0, at: [0, 0, 0], title: tx('曝光'), side: 'right', wide: [0, -26], narrow: [0, -22], delay: 0 },
     { id: 'z-latent', zone: SCAN.fronts.develop / 2, at: [0, 0, 0], title: tx('潜像'), side: 'right', wide: [0, 0], narrow: [0, 0], delay: 0 },
     { id: 'z-develop', zone: (SCAN.fronts.develop + SCAN.fronts.etch) / 2, at: [0, 0, 0], title: tx('显影'), side: 'right', wide: [0, 0], narrow: [0, 0], delay: 0 },
@@ -248,7 +235,7 @@ export function StackAct({ controls, initialShot, initialLayer, initialProgress 
   // Keep anchor objects stable across renders so the scene can write to their DOM nodes.
   const anchorKey = labels.map((l) => `${l.id}:${l.offset.join(',')}`).join('|')
   if (anchors.current.map((a) => `${a.id}:${a.offset.join(',')}`).join('|') !== anchorKey) {
-    anchors.current = labels.map((l) => ({ id: l.id, at: l.at, offset: l.offset, side: l.side, delay: l.delay, el: null, line: null, dot: null, dim: l.dim, dimEl: null, zone: l.zone }))
+    anchors.current = labels.map((l) => ({ id: l.id, at: l.at, offset: l.offset, side: l.side, delay: l.delay, el: null, line: null, dot: null, dim: l.dim, dimEl: null, zone: l.zone, lift: l.lift }))
   }
 
   // Areas the labels must not cover: the shell's top bar, the title block, the readout, the bar, the steps.
@@ -291,8 +278,8 @@ export function StackAct({ controls, initialShot, initialLayer, initialProgress 
     : shot === 'cells'
       ? [`${tx('竖直')} ×${exagLabel(exag)}${exag < 1.05 ? tx('（真实比例）') : ''}`, tx('上面几层被逐层切开'), narrow ? tx('多晶硅、有源区、接触孔的颜色是示意') : tx('多晶硅、有源区、接触孔和光刻胶的颜色是示意')]
       : narrow
-        ? [`${tx('竖直放大')} ×${exagLabel(exag)}`, tx('几步合成一扫'), tx('光缝、掩模不按比例'), tx('层间绝缘没画')]
-        : [`${tx('竖直放大')} ×${exagLabel(exag)}`, tx('几步合成一扫：真实工艺每一步都对整片晶圆做完，才做下一步'), tx('光缝和掩模的尺度是示意：真实光缝比整颗芯片还宽，是看不见的紫外光'), tx('层间绝缘没画')]
+        ? [`${tx('竖直放大')} ×${exagLabel(exag)}`, tx('几步合成一扫'), tx('掩模、光缝不按比例'), tx('颜色是示意')]
+        : [`${tx('竖直放大')} ×${exagLabel(exag)}`, tx('几步合成一扫：真实工艺每一步都对整片晶圆做完，才做下一步'), tx('以扫描式光刻机为例：掩模上的图形其实大 4 倍，经镜头缩小投下来；掩模和光缝都不按比例，真实的光是看不见的紫外光'), tx('胶的颜色和潜像亮度是示意；层间绝缘没画')]
   return <div className="cz-stack" ref={root} data-shot={shot} data-ready={ready} data-layer={scanning ? layer : ''} data-card={card}>
     <div className="cz-stack-canvas" aria-label={tx('一颗真芯片的金属层立体堆叠，可拖动旋转、滚轮缩放、双击复位')}>
       <StackScene data={data} shot={shot} playing={playing} reduced={reduced} startLayer={startLayer} startProgress={initialProgress} revision={revision}
@@ -332,10 +319,9 @@ export function StackAct({ controls, initialShot, initialLayer, initialProgress 
     <div ref={readout} className="cz-stack-readout" data-experience-overlay="true">
       {scanning && <div className="cz-stack-layer" key={layer}>
         <span>{layerNames[layer]}</span><b>{LAYER_TAG[layer]}</b><em>{material} · {tx('厚度')} {thickness(layer).toFixed(layer === 'li1' ? 2 : 3).replace(/0$/, '')} µm</em>
+        <small>{FEED_KIND[layer] === 'contact' ? tx('下面的接触孔') : tx('下面的通孔')} {FEED_NAMES[layer]} {tx('已经做好：那是另一次光刻，刻孔再填满金属')}</small>
+        {phase && phaseNames[phase] && <i key={phase}>{phaseNames[phase]}</i>}
       </div>}
-      {scanning && <ol className="cz-stack-process" aria-label={tx('这一层的工序')}>
-        {STEPS.map((s) => <li key={s} data-on={step === s}>{stepNames[s]}{s === 'hole' ? <small>{FEED_NAMES[layer]}</small> : null}</li>)}
-      </ol>}
       <div className="cz-stack-facts">
         {shot !== 'scan' && <span className="cz-stack-scale"><i ref={(el) => { overlay.current.scaleBar = el }} /><b ref={(el) => { overlay.current.scaleText = el }}>100 µm</b></span>}
         {facts.map((f) => <span key={f}>{f}</span>)}

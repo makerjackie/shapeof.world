@@ -27,14 +27,16 @@ export type ShotPose = {
  * (the `cells` file, x 200–324, y 460–590), so every level has real geometry under the slit. */
 export const FIELD: [number, number, number, number] = [200, 460, 324, 590]
 
-/** Centre of the whole die in the window frame (Caravel bbox −0.035 … 3588.035 × 0 … 5188 µm). */
-export const DIE_TARGET: [number, number, number] = [-1154, 2594, 0]
+/** Look-at point for the whole die: its centre (−1154, 2594 in the window frame) moved a little
+ * toward the camera, so the die sits higher than the bar. */
+export const DIE_TARGET: [number, number, number] = [-950, 2400, 0]
 
 export const POSES: Record<Shot, ShotPose> = {
   die: { target: DIE_TARGET, distance: 9600, elevation: 25, azimuth: -48, fov: 26, exag: 10, swing: 7, period: 60 },
   corner: { target: [400, 245, 0], distance: 880, elevation: 31, azimuth: 12, fov: 24, exag: 5, swing: 5, period: 54 },
   cells: { target: [288.5, 512.75, 0.42], distance: 6.6, elevation: 38, azimuth: 0, fov: 34, exag: 1, swing: 3, period: 40 },
-  scan: { target: [262, 525, 2], distance: 135, elevation: 36, azimuth: -22, fov: 32, exag: 3, swing: 4, period: 44 },
+  // Aimed at the field's near edge: the finished wiring outside the field stays in the foreground.
+  scan: { target: [262, 474, 1.5], distance: 120, elevation: 34, azimuth: -22, fov: 32, exag: 3, swing: 4, period: 44 },
 }
 
 /** Phones held upright get their own framing, not a crop of the landscape one. */
@@ -42,7 +44,7 @@ export const PORTRAIT_POSES: Record<Shot, ShotPose> = {
   die: { target: [-1154, 2450, 0], distance: 17800, elevation: 40, azimuth: -18, fov: 40, exag: 10, swing: 6, period: 64 },
   corner: { target: [380, 105, 0], distance: 820, elevation: 34, azimuth: -78, fov: 40, exag: 5, swing: 4, period: 54 },
   cells: { target: [288.5, 512.9, 0.42], distance: 8.6, elevation: 45, azimuth: 0, fov: 44, exag: 1, swing: 2, period: 40 },
-  scan: { target: [262, 528, 2], distance: 200, elevation: 46, azimuth: -14, fov: 44, exag: 3, swing: 3, period: 44 },
+  scan: { target: [262, 480, 1.5], distance: 170, elevation: 44, azimuth: -14, fov: 44, exag: 3, swing: 3, period: 44 },
 }
 
 export function poseFor(shot: Shot, aspect: number): ShotPose {
@@ -75,17 +77,23 @@ export function windowOpen(distance: number) {
 }
 
 /** The scan: one subtractive patterning cycle per conductor, bottom-up.
- * Per level (seconds): the contacts or vias below it are finished (rise); the whole field is
- * covered with the conductor (deposit) and then with photoresist (coat); then the slit sweeps.
+ * Per level (seconds): the contacts or vias below it are already finished (made by an earlier,
+ * separate lithography step; they only light up briefly); the whole field is covered with the
+ * conductor (deposit) and then with photoresist (coat); then the slit sweeps, always left to right.
  * Behind the slit the steps that really happen one after another on the whole wafer follow it
  * as fronts, so one frame shows them in order: exposed (latent image), developed, etched,
  * stripped. Distances behind the slit in µm. */
 export const SCAN = {
-  rise: 0.3, deposit: 0.35, coat: 0.35, sweep: 4, card: 1,
-  /** After the top level: pull back to see the whole stack, then rewind to the bottom. */
-  pull: 2.6, rewind: 1.2,
+  rise: 0.25, deposit: 0.45, coat: 0.5, sweep: 3.6, card: 1,
+  /** After the top level: back off a little to see the whole stack, then rewind to the bottom. */
+  pull: 1.6, rewind: 1.0,
   fronts: { develop: 10, etch: 20, strip: 30 },
 }
+/** The camera follows the slit and comes closer for the fine levels, so the narrowest lines
+ * stay a few pixels wide (distance in µm; met1 lines are 0.14 µm). */
+export const SCAN_DISTANCE: Record<BuildLayer, number> = { li1: 92, met1: 96, met2: 102, met3: 112, met4: 124, met5: 136 }
+/** The mask strip above the slit: half width (µm) and height above the layer top (µm, true scale). */
+export const MASK = { half: 5, height: 3.5 }
 export const SCAN_PREP = SCAN.rise + SCAN.deposit + SCAN.coat
 export const SCAN_LAYER = SCAN_PREP + SCAN.sweep + SCAN.card
 export const SCAN_CYCLE = SCAN_LAYER * BUILD_ORDER.length + SCAN.pull + SCAN.rewind
@@ -112,7 +120,8 @@ export type ScanState = {
 const smooth = (t: number) => t * t * (3 - 2 * t)
 const clamp01 = (t: number) => Math.min(1, Math.max(0, t))
 
-/** Slit travel: from just before the field to where the last front has left it. */
+/** Slit travel: from just before the field to where the last front has left it.
+ * (The scan always runs left to right; `dir` stays for the fronts' arithmetic.) */
 export function slitRange(dir: 1 | -1): [number, number] {
   const [x0, , x1] = FIELD
   const tail = SCAN.fronts.strip + 2
@@ -128,14 +137,14 @@ export function scanState(elapsed: number, start: BuildLayer = 'li1'): ScanState
   if (t >= built) {
     const after = t - built
     // The camera backs off and stays back while the stack rewinds; it eases in again with li1.
-    const pull = smooth(clamp01(after / 1.2))
+    const pull = smooth(clamp01(after / 0.9))
     const rewind = after < SCAN.pull ? 0 : clamp01((after - SCAN.pull) / SCAN.rewind)
     return { layer: 'met5', phase: after < SCAN.pull ? 'pull' : 'rewind', progress: 1, rise: 1, deposit: 1, coat: 1, x: 1e9, dir: 1, power: 0, pull, rewind }
   }
   const index = Math.floor(t / SCAN_LAYER)
   const layer = BUILD_ORDER[index]
   const into = t - index * SCAN_LAYER
-  const dir: 1 | -1 = index % 2 === 0 ? 1 : -1
+  const dir: 1 | -1 = 1
   const rise = smooth(clamp01(into / SCAN.rise))
   const deposit = smooth(clamp01((into - SCAN.rise) / SCAN.deposit))
   const coat = clamp01((into - SCAN.rise - SCAN.deposit) / SCAN.coat)

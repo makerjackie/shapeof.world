@@ -10,7 +10,7 @@ import {
 import type { StackFile } from './czs'
 import { createStudio, dieGeometry, dieSideMaterial, dieTopMaterial, placeBox, type DieTextures, type Studio as StudioLights } from './die'
 import { createStackUniforms, prismGeometry, prismMaterials, rectTrap, sectionTraps, type GrowMode, type LayerLook, type StackUniforms } from './prism'
-import { FIELD, LIMITS, poseFor, POSES, scanState, SCAN, SCAN_LAYER, SCAN_STILL, windowOpen, ZOOM, type ScanPhase, type Shot, type ShotPose } from './shots'
+import { FIELD, LIMITS, MASK, poseFor, POSES, scanState, SCAN, SCAN_DISTANCE, SCAN_LAYER, SCAN_STILL, windowOpen, ZOOM, type ScanPhase, type Shot, type ShotPose } from './shots'
 import { BUILD_ORDER, LICON_ON_POLY_Z0, RESIST_THICKNESS, STACK, SURFACE, builtBelow, type BuildLayer, type LayerId } from './sky130'
 
 export type StackData = { corner: StackFile; cells: StackFile }
@@ -31,6 +31,8 @@ export type LabelAnchor = {
   dimEl?: SVGGElement | null
   /** Scan tags ride along the near edge of the field, this far (µm) behind the slit; no leader line. */
   zone?: number
+  /** …this high (µm, true scale) above the level's top (default 1.2). */
+  lift?: number
 }
 /** Screen areas labels must stay out of (px, canvas space), and the scale bar's nodes. */
 export type Overlay = {
@@ -56,8 +58,10 @@ const LOOKS: Record<string, LayerLook> = {
   via1: { ...PLUG, fades: false }, via2: { ...PLUG, fades: false }, via3: { ...PLUG, fades: false }, via4: { ...PLUG, fades: false },
   pad: { color: '#d9dce1', metalness: 1, roughness: 0.17 },
 }
-/** Positive photoresist under the yellow light of a lithography bay (illustrative colour). */
-const RESIST: LayerLook = { color: '#b9772a', metalness: 0, roughness: 0.34, edge: 0.14, film: true }
+/** Positive photoresist: a glossy amber film (illustrative colour). */
+const RESIST: LayerLook = { color: '#c77a2a', metalness: 0, roughness: 0.15, edge: 0.1, envMapIntensity: 1.6 }
+/** The mask's chrome lines (illustrative). */
+const CHROME: LayerLook = { color: '#9aa3ad', metalness: 1, roughness: 0.22, edge: 0.3 }
 /** Contacts and vias finished just before each conductor. */
 const FEEDS: Record<BuildLayer, string[]> = {
   li1: ['licon', 'pcon'], met1: ['mcon'], met2: ['via1'], met3: ['via2'], met4: ['via3'], met5: ['via4'],
@@ -75,6 +79,8 @@ type LayerMesh = {
   setMode: (m: GrowMode) => void
   /** Resist lines on this conductor during its scan (null for contacts and vias). */
   cap: { mesh: Mesh; own: ReturnType<typeof prismMaterials>['own']; setMode: (m: GrowMode) => void } | null
+  /** The same lines as chrome on the mask strip over the slit. */
+  mask: Mesh | null
 }
 
 /** Terraced cutaway for the close-up: each conductor is cut back a little further than the one
@@ -170,9 +176,16 @@ function buildLayers(data: StackData, uniforms: StackUniforms): LayerMesh[] {
         return mesh
       })
       let cap: LayerMesh['cap'] = null
+      let mask: Mesh | null = null
       if ((BUILD_ORDER as readonly string[]).includes(id)) {
-        const capMat = prismMaterials(uniforms, axis, layer.z1, layer.z1 + RESIST_THICKNESS + 0.004, RESIST)
-        const capMesh = new Mesh(prismGeometry(inField(traps, axis), axis), capMat.material)
+        // Flush with the blanket resist; the polygon offset lets the lines win where both meet,
+        // so behind the slit the latent image shows without anything poking out ahead of it.
+        const capMat = prismMaterials(uniforms, axis, layer.z1, layer.z1 + RESIST_THICKNESS, RESIST)
+        capMat.material.polygonOffset = true
+        capMat.material.polygonOffsetFactor = -1
+        capMat.material.polygonOffsetUnits = -2
+        const capGeometry = prismGeometry(inField(traps, axis), axis)
+        const capMesh = new Mesh(capGeometry, capMat.material)
         capMesh.customDepthMaterial = capMat.depth
         capMesh.frustumCulled = false
         capMesh.castShadow = false
@@ -182,8 +195,17 @@ function buildLayers(data: StackData, uniforms: StackUniforms): LayerMesh[] {
         capMesh.name = `${id}-resist`
         capMat.setMode(3)
         cap = { mesh: capMesh, own: capMat.own, setMode: capMat.setMode }
+        const maskMat = prismMaterials(uniforms, axis, 0, 1, CHROME)
+        maskMat.setMode(6)
+        mask = new Mesh(capGeometry, maskMat.material)
+        mask.frustumCulled = false
+        mask.castShadow = false
+        mask.receiveShadow = false
+        mask.visible = false
+        mask.renderOrder = 8
+        mask.name = `${id}-mask`
       }
-      out.push({ id, stackId, meshes, front: material, cut: cutMaterial, own, setMode, cap })
+      out.push({ id, stackId, meshes, front: material, cut: cutMaterial, own, setMode, cap, mask })
     }
   }
   return out
@@ -196,6 +218,8 @@ function buildFilms(uniforms: StackUniforms) {
   const film = prismMaterials(uniforms, 'h', STACK.met1.z0, STACK.met1.z1, ALUMINIUM)
   const resist = prismMaterials(uniforms, 'h', STACK.met1.z1, STACK.met1.z1 + RESIST_THICKNESS, RESIST, { coat: true })
   film.setMode(4); resist.setMode(5)
+  // Always in the blended pass (switching would recompile): opacity 1 once it is deposited.
+  ;(film.material as MeshStandardMaterial).transparent = true
   const filmMesh = new Mesh(geometry, film.material)
   const resistMesh = new Mesh(geometry, resist.material)
   // They change every frame: casting shadows would mean redrawing the shadow map every frame.
@@ -422,11 +446,49 @@ function Slit({ uniforms, active }: { uniforms: StackUniforms; active: MutableRe
     mesh.visible = on
     if (!on) return
     const [, y0, , y1] = FIELD
-    const length = y1 - y0 + 8, height = 13 * exag
+    // From the wafer up to the bottom of the mask strip.
+    const length = y1 - y0 + 8, height = Math.max(4, (uniforms.uMask.value.y - SURFACE) * exag)
     mesh.scale.set(1, height, length)
     mesh.position.set(uniforms.uSweep.value, SURFACE * exag + height / 2, -(y0 + y1) / 2)
     material.uniforms.uPower.value = uniforms.uSlitPower.value
     material.uniforms.uCam.value.copy(camera.position)
+  })
+  useEffect(() => () => { mesh.geometry.dispose(); (mesh.material as ShaderMaterial).dispose() }, [mesh])
+  return <primitive object={mesh} />
+}
+
+/** The glass of the mask strip over the slit (illustrative: a real mask is a 6-inch quartz plate,
+ * its pattern four times larger, imaged down through a lens). Chrome lines sit on top of it. */
+function MaskPlate({ uniforms, active }: { uniforms: StackUniforms; active: MutableRefObject<boolean> }) {
+  const mesh = useMemo(() => {
+    const material = new ShaderMaterial({
+      transparent: true, depthWrite: false, blending: AdditiveBlending, side: DoubleSide,
+      uniforms: { uPower: { value: 0 } },
+      vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+      fragmentShader: `uniform float uPower; varying vec3 vP;
+        void main(){
+          // Unit box: x across the strip, z along it. Faint quartz, bright along its long edges.
+          float across = abs(vP.x) * 2.0, along = abs(vP.z) * 2.0;
+          float edge = smoothstep(0.86, 1.0, across) + 0.6 * smoothstep(0.96, 1.0, along);
+          float core = exp(-across * across * 3.0);
+          vec3 col = vec3(0.30, 0.42, 0.62) * (0.04 + 0.08 * core) + vec3(0.7, 0.82, 1.0) * edge * 0.09;
+          gl_FragColor = vec4(col * uPower, 1.0);
+        }`,
+    })
+    const m = new Mesh(new BoxGeometry(1, 1, 1), material)
+    m.renderOrder = 9
+    return m
+  }, [])
+  useFrame(() => {
+    const on = active.current && uniforms.uSlitPower.value > 0.01
+    mesh.visible = on
+    if (!on) return
+    const exag = uniforms.uExag.value
+    const [, y0, , y1] = FIELD
+    const thick = 0.45
+    mesh.scale.set(uniforms.uMask.value.x * 2 + 2, thick * exag, y1 - y0 + 4)
+    mesh.position.set(uniforms.uSweep.value, (uniforms.uMask.value.y - thick / 2) * exag, -(y0 + y1) / 2)
+    ;(mesh.material as ShaderMaterial).uniforms.uPower.value = uniforms.uSlitPower.value
   })
   useEffect(() => () => { mesh.geometry.dispose(); (mesh.material as ShaderMaterial).dispose() }, [mesh])
   return <primitive object={mesh} />
@@ -443,7 +505,7 @@ type View = {
   lightAzimuth: number
   dragging: boolean
   baseDistance: number
-  slit: { x: number; dir: number; sweeping: boolean; top: number }
+  slit: { x: number; dir: number; sweeping: boolean; top: number; layer: BuildLayer | null }
 }
 
 type RigState = { azimuth: number; elevation: number; distance: number; target: Vector3; fov: number; exag: number }
@@ -569,16 +631,28 @@ function Rig({ shot, playing, reduced, uniforms, revision, onInteract, onZoomPas
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gl])
+  const scanGoal = useRef<RigState | null>(null)
   useFrame((_, dt) => {
     const step = Math.min(dt, 0.05)
-    const c = current.current, g = goal
+    const c = current.current
+    let g = goal
+    if (shot === 'scan' && !debugPose) {
+      // Follow the slit, a little behind it, and come closer for the fine levels.
+      const s = view.current.slit
+      const sg = scanGoal.current ?? (scanGoal.current = { ...goal, target: goal.target.clone() })
+      sg.azimuth = goal.azimuth; sg.elevation = goal.elevation; sg.fov = goal.fov; sg.exag = goal.exag
+      const x = s.x > 1e8 ? (FIELD[0] + FIELD[2]) / 2 : s.x - 14
+      sg.target.set(Math.min(FIELD[2] - 16, Math.max(FIELD[0] + 16, x)), goal.target.y, goal.target.z)
+      sg.distance = s.layer ? SCAN_DISTANCE[s.layer] * (goal.distance / POSES.scan.distance) : goal.distance
+      g = sg
+    }
     const k = first.current || reduced ? 1 : 1 - Math.exp(-step * 1.6)
     first.current = false
     // The short way round, however far the user has turned.
     c.azimuth += ((((g.azimuth - c.azimuth) % 360) + 540) % 360 - 180) * k
     c.elevation += (g.elevation - c.elevation) * k
     const pull = shot === 'scan' ? view.current.pull : 0
-    const goalDistance = g.distance * (1 + 0.55 * pull)
+    const goalDistance = g.distance * (1 + 0.3 * pull)
     c.distance = Math.exp(Math.log(c.distance) + (Math.log(goalDistance) - Math.log(c.distance)) * k)
     c.target.lerp(g.target, k)
     c.fov += (g.fov - c.fov) * k
@@ -621,7 +695,10 @@ function Rig({ shot, playing, reduced, uniforms, revision, onInteract, onZoomPas
     v.elevation = c.elevation
     v.fogFar = shot === 'die' ? 60 : shot === 'corner' ? 2.4 : shot === 'scan' ? 2.6 : 4
     v.windowOpen = windowOpen(c.distance)
-    const settled = Math.abs((((g.azimuth - c.azimuth) % 360) + 540) % 360 - 180) < 1.5 && Math.abs(Math.log(goalDistance / c.distance)) < 0.04 && c.target.distanceTo(g.target) < g.distance * 0.02 && Math.abs(Math.log(g.exag / c.exag)) < 0.05
+    // The scan camera keeps following the slit: there it counts as settled once it is near.
+    const tracking = shot === 'scan'
+    const settled = Math.abs((((g.azimuth - c.azimuth) % 360) + 540) % 360 - 180) < 1.5 && Math.abs(Math.log(goalDistance / c.distance)) < (tracking ? 0.2 : 0.04)
+      && c.target.distanceTo(g.target) < g.distance * (tracking ? 0.4 : 0.02) && Math.abs(Math.log(g.exag / c.exag)) < 0.05
     v.settled = settled
     settledRef.current = settled
     v.strayed = Math.abs(u.azimuth) > 28 || Math.abs(u.elevation) > 16 || Math.abs(u.zoom) > 0.45
@@ -827,7 +904,7 @@ function Layers({ data, uniforms, shot, playing, reduced, startLayer, startProgr
   // Compile every program once, up front (both sides of the cutaway, the scan's films and caps),
   // so that switching shots never stalls on a shader compile.
   useEffect(() => {
-    const all: Mesh[] = [...layers.flatMap((l) => l.meshes), ...layers.flatMap((l) => (l.cap ? [l.cap.mesh] : [])), films.filmMesh, films.resistMesh]
+    const all: Mesh[] = [...layers.flatMap((l) => l.meshes), ...layers.flatMap((l) => (l.cap ? [l.cap.mesh] : [])), ...layers.flatMap((l) => (l.mask ? [l.mask] : [])), films.filmMesh, films.resistMesh]
     const visible = all.map((m) => m.visible)
     const casts = all.map((m) => m.castShadow), culled = all.map((m) => m.frustumCulled)
     // Everything drawn once, whatever the camera sees yet, so every buffer is on the GPU before the first switch.
@@ -860,6 +937,7 @@ function Layers({ data, uniforms, shot, playing, reduced, startLayer, startProgr
       front.dispose(); cut.dispose(); meshes[0]?.customDepthMaterial?.dispose()
       if (cap) { cap.mesh.geometry.dispose(); (cap.mesh.material as Material).dispose(); cap.mesh.customDepthMaterial?.dispose() }
     })
+    layers.forEach(({ mask }) => { if (mask) (mask.material as Material).dispose() })
   }, [layers])
   useEffect(() => () => {
     films.geometry.dispose()
@@ -877,10 +955,14 @@ function Layers({ data, uniforms, shot, playing, reduced, startLayer, startProgr
     uniforms.uDeposit.value = scan?.deposit ?? 1
     uniforms.uCoat.value = scan?.coat ?? 1
     uniforms.uSlitPower.value = scan?.power ?? 0
+    if (building) {
+      const z = STACK[building].z1 + MASK.height
+      uniforms.uMask.value.set(MASK.half, z, z + 0.25)
+    }
     view.current.pull = scan?.pull ?? 0
     scanTop.current = building ? STACK[building].z1 + RESIST_THICKNESS : STACK.met5.z1
     const slit = view.current.slit
-    slit.x = scan?.x ?? 1e9; slit.dir = scan?.dir ?? 1; slit.sweeping = scan?.phase === 'sweep'; slit.top = building ? STACK[building].z1 : 0
+    slit.x = scan?.x ?? 1e9; slit.dir = scan?.dir ?? 1; slit.sweeping = scan?.phase === 'sweep'; slit.top = building ? STACK[building].z1 : 0; slit.layer = building
     const lod = QUALITY_OVERRIDE ? QUALITY_OVERRIDE.lod : true
     const rewind = scan?.rewind ?? 0
     const focus = shot === 'cells' ? focusGlow.current : 0
@@ -906,6 +988,7 @@ function Layers({ data, uniforms, shot, playing, reduced, startLayer, startProgr
       if (layer.cap) {
         layer.cap.mesh.visible = layer.id === building && scan !== null && scan.phase !== 'rise' && scan.phase !== 'deposit' && scan.phase !== 'coat'
       }
+      if (layer.mask) layer.mask.visible = layer.id === building && scan !== null && scan.phase === 'sweep'
       const cut = shot === 'cells' ? terraceBox(TERRACE[layer.id] ?? 0, cellsCenter) : null
       layer.own.uCutOn.value = cut ? 1 : 0
       if (cut) layer.own.uCutBox.value.set(cut[0], cut[1], cut[2], cut[3])
@@ -917,6 +1000,10 @@ function Layers({ data, uniforms, shot, playing, reduced, startLayer, startProgr
     const filmOn = building !== null && scan !== null && scan.phase !== 'rise'
     films.filmMesh.visible = filmOn
     films.resistMesh.visible = filmOn && scan !== null && scan.phase !== 'deposit'
+    // The film condenses: see-through at first, so the wiring below never vanishes at once.
+    const filmMaterial = films.film.material as MeshStandardMaterial
+    const opacity = scan?.phase === 'deposit' ? 0.2 + 0.8 * (scan.deposit ?? 1) : 1
+    filmMaterial.opacity = opacity
     if (building) {
       const layer = STACK[building]
       films.film.own.uZ0.value = layer.z0; films.film.own.uZ1.value = layer.z1
@@ -938,6 +1025,7 @@ function Layers({ data, uniforms, shot, playing, reduced, startLayer, startProgr
   return <>
     {layers.flatMap((l) => l.meshes.map((m) => <primitive key={m.uuid} object={m} />))}
     {layers.flatMap((l) => (l.cap ? [<primitive key={l.cap.mesh.uuid} object={l.cap.mesh} />] : []))}
+    {layers.flatMap((l) => (l.mask ? [<primitive key={l.mask.uuid} object={l.mask} />] : []))}
     <primitive object={films.filmMesh} />
     <primitive object={films.resistMesh} />
   </>
@@ -971,7 +1059,7 @@ function Labels({ anchors, overlay, uniforms, view }: { anchors: MutableRefObjec
         // Ride along the near edge of the field, a fixed distance behind the slit.
         const zx = slit.x - slit.dir * a.zone
         tracked = slit.sweeping && zx > FIELD[0] + 2 && zx < FIELD[2] - 2
-        a.at = [zx, FIELD[1] + (FIELD[3] - FIELD[1]) * 0.3, slit.top + 1.2]
+        a.at = [zx, FIELD[1] + (FIELD[3] - FIELD[1]) * 0.3, slit.top + (a.lift ?? 1.2)]
       }
       const [x, y, z] = project(a.at)
       let box = sizes.current.get(a.el)
@@ -1150,7 +1238,7 @@ export const StackScene = memo(function StackScene(props: StackSceneProps) {
   const glazed = useRef(true)
   glazed.current = props.shot === 'corner' || props.shot === 'die'
   const pose = POSES[props.shot]
-  const view = useRef<View>({ baseAzimuth: pose.azimuth, distance: pose.distance, fogFar: 2.3, settled: false, strayed: false, pull: 0, elevation: pose.elevation, tx: pose.target[0], ty: pose.target[1], goalExag: pose.exag, windowOpen: windowOpen(pose.distance), lightAzimuth: pose.azimuth, dragging: false, baseDistance: pose.distance, slit: { x: 1e9, dir: 1, sweeping: false, top: 0 } })
+  const view = useRef<View>({ baseAzimuth: pose.azimuth, distance: pose.distance, fogFar: 2.3, settled: false, strayed: false, pull: 0, elevation: pose.elevation, tx: pose.target[0], ty: pose.target[1], goalExag: pose.exag, windowOpen: windowOpen(pose.distance), lightAzimuth: pose.azimuth, dragging: false, baseDistance: pose.distance, slit: { x: 1e9, dir: 1, sweeping: false, top: 0, layer: null } })
   const scanTop = useRef(STACK.met5.z1)
   const mobile = props.quality === 'mobile'
   const pads = useMemo(() => padRects(props.data), [props.data])
@@ -1172,6 +1260,7 @@ export const StackScene = memo(function StackScene(props: StackSceneProps) {
     {props.dieTextures && <Die textures={props.dieTextures} uniforms={uniforms} view={view} />}
     {props.data && <Layers data={props.data} uniforms={uniforms} shot={props.shot} playing={props.playing} reduced={props.reduced} startLayer={props.startLayer} startProgress={props.startProgress} onFrame={props.onFrame} view={view} scanTop={scanTop} focusGlow={props.focusGlow} />}
     <Slit uniforms={uniforms} active={slitActive} />
+    <MaskPlate uniforms={uniforms} active={slitActive} />
     <Dielectric uniforms={uniforms} pads={pads} show={glazed} view={view} />
     <Rig shot={props.shot} playing={props.playing} reduced={props.reduced} uniforms={uniforms} revision={props.revision} onInteract={props.onInteract} onZoomPast={props.onZoomPast} debugPose={props.debugPose} view={view} api={props.rigApi} />
     <Labels anchors={props.anchors} overlay={props.overlay} uniforms={uniforms} view={view} />

@@ -1,6 +1,6 @@
 import {
   BufferAttribute, BufferGeometry, Color, DoubleSide, FrontSide, InstancedBufferGeometry, InstancedInterleavedBuffer,
-  InterleavedBufferAttribute, MeshDepthMaterial, MeshStandardMaterial, RGBADepthPacking, Vector4,
+  InterleavedBufferAttribute, MeshDepthMaterial, MeshStandardMaterial, RGBADepthPacking, Vector3, Vector4,
   type IUniform, type WebGLProgramParametersWithUniforms,
 } from 'three'
 import type { Section } from './czs'
@@ -34,6 +34,8 @@ export type StackUniforms = {
   uFocusDim: IUniform<number>
   /** A rectangle (x0, y0, x1, y1) picked out on layers with uGlow > 0: the labelled gate. */
   uMark: IUniform<Vector4>
+  /** The mask strip over the slit: half width (µm), bottom and top heights (µm, true scale). */
+  uMask: IUniform<Vector3>
 }
 
 export function createStackUniforms(): StackUniforms {
@@ -44,6 +46,7 @@ export function createStackUniforms(): StackUniforms {
     uFade: { value: [1e9, 2e9] }, uCamera: { value: [0, 0, 0] },
     uGlassK: { value: 0.28 }, uTopZ: { value: 6.63 }, uTint: { value: new Color(0.03, 0.05, 0.056) },
     uFocus: { value: new Vector4(0, 0, 1e9, 2e9) }, uFocusDim: { value: 0 }, uMark: { value: new Vector4(0, 0, -1, -1) },
+    uMask: { value: new Vector3(7, 20, 20.2) },
   }
 }
 
@@ -104,17 +107,19 @@ export function prismGeometry(data: Float32Array, axis: 'h' | 'v') {
 
 /**
  * 0 complete; 1 the conductor being patterned (exists only where the etch has passed);
- * 2 a contact or via finishing (rises with uRise); 3 a resist line left on the conductor
- * (until the strip front); 4 the blanket conductor film (ahead of the etch front);
- * 5 the blanket resist (ahead of the develop front, with the latent image behind the slit).
+ * 2 a contact or via of this level: already finished by an earlier lithography step, it only
+ * lights up as the level starts (uRise); 3 the resist over a future line: it exists only behind
+ * the slit (the latent image, then the developed resist line) until the strip front;
+ * 4 the blanket conductor film (ahead of the etch front); 5 the blanket resist (ahead of the
+ * develop front; bleached behind the slit); 6 a chrome line of the mask, in the strip over the slit.
  */
-export type GrowMode = 0 | 1 | 2 | 3 | 4 | 5
+export type GrowMode = 0 | 1 | 2 | 3 | 4 | 5 | 6
 
 const VERTEX_HEAD = /* glsl */`
 attribute vec2 aSpan;
 attribute vec4 aEdge;
 uniform float uExag, uZ0, uZ1, uSweep, uDir, uMode, uRise, uDeposit, uRetract;
-uniform vec3 uFronts;
+uniform vec3 uFronts, uMask;
 uniform vec4 uField;
 varying vec3 vLayout;
 varying vec4 vBox;
@@ -141,15 +146,21 @@ vec3 prismLayout(vec3 p, vec3 n0, out vec3 nLayout) {
   // keep: x0, y0, x1, y1 of the region where this layer exists right now.
   vec4 keep = vec4(-1e9, -1e9, 1e9, 1e9);
   if (uMode > 0.5 && uMode < 1.5) { keep.xz = czBehind(uFronts.y); }
-  else if (uMode > 1.5 && uMode < 2.5) { z1 = mix(z0, z1, uRise); }
+  else if (uMode > 5.5) {
+    // Mask chrome: only the strip over the slit, high above the wafer.
+    keep = vec4(max(uSweep - uMask.x, uField.x), uField.y, min(uSweep + uMask.x, uField.z), uField.w);
+    z0 = uMask.y; z1 = uMask.z;
+  }
   else if (uMode > 2.5) {
     vec2 r = uMode < 3.5 ? czAhead(uFronts.z) : uMode < 4.5 ? czAhead(uFronts.y) : czAhead(uFronts.x);
+    // Resist over a future line exists only where the light has already passed.
+    if (uMode < 3.5) { vec2 b = czBehind(0.0); r = vec2(max(r.x, b.x), min(r.y, b.y)); }
     keep = vec4(max(r.x, uField.x), uField.y, min(r.y, uField.z), uField.w);
     if (uMode > 3.5 && uMode < 4.5) z1 = mix(z0, z1, max(uDeposit, 0.004));
   }
   z1 = mix(z1, z0, uRetract);
   bool gone = keep.x >= keep.z || keep.y >= keep.w || box.y <= keep.x || box.x >= keep.z || box.w <= keep.y || box.z >= keep.w
-    || uRetract > 0.999 || (uMode > 1.5 && uMode < 2.5 && uRise < 0.002);
+    || uRetract > 0.999;
   if (gone) {
     // Every vertex of this instance on one point: nothing is drawn.
     nLayout = vec3(0.0, 0.0, 1.0);
@@ -182,7 +193,7 @@ function patchVertex(shader: WebGLProgramParametersWithUniforms, axis: 'h' | 'v'
 const FRAGMENT_HEAD = /* glsl */`
 uniform vec4 uCutBox, uField, uFocus, uMark;
 uniform vec2 uFade;
-uniform float uCutOn, uZ0, uZ1, uSweep, uDir, uMode, uSlitWidth, uSlitPower, uGlassK, uTopZ, uCoat, uFocusDim, uGlow, uEdge, uRetract;
+uniform float uCutOn, uZ0, uZ1, uSweep, uDir, uMode, uSlitWidth, uSlitPower, uGlassK, uTopZ, uCoat, uFocusDim, uGlow, uEdge, uRetract, uRise;
 uniform vec3 uSlit, uCamera, uTint, uFronts, uLatent;
 varying vec3 vLayout;
 varying vec4 vBox;
@@ -268,15 +279,32 @@ export function prismMaterials(uniforms: StackUniforms, axis: 'h' | 'v', z0: num
           #include <emissivemap_fragment>
           {
             float behind = (uSweep - vLayout.x) * uDir;
-#ifdef CZ_FILM
-            // Photoresist: a glossy amber with a faint, slow unevenness.
-            diffuseColor.rgb *= 0.92 + 0.12 * czNoise(vLayout.xy / 23.0);
-#endif
-            if (uMode > 4.5) {
-              // Exposed resist behind the slit: the latent image, warm just after exposure.
+            bool latentCap = uMode > 2.5 && uMode < 3.5 && behind < uFronts.x;
+            if (uMode > 4.5 && uMode < 5.5) {
+              // Positive resist where the light has passed is exposed: a latent image, only a
+              // little lighter (illustrative; the real one is barely visible). The lines that will
+              // stay (mode 3, under the mask's chrome) keep the unexposed colour.
               float exposed = step(0.0, behind);
-              diffuseColor.rgb = mix(diffuseColor.rgb, uLatent, exposed * 0.8);
-              totalEmissiveRadiance += vec3(1.0, 0.58, 0.26) * exp(-max(behind, 0.0) / 3.5) * exposed * 1.1 * uSlitPower;
+              vec3 bleached = mix(vec3(dot(diffuseColor.rgb, vec3(0.333))), diffuseColor.rgb, 0.85) * 1.2;
+              diffuseColor.rgb = mix(diffuseColor.rgb, bleached, exposed);
+              // Where the light is falling right now.
+              totalEmissiveRadiance += vec3(1.0, 0.62, 0.32) * exp(-abs(behind) / 1.2) * 0.9 * uSlitPower;
+#ifdef CZ_COAT
+              {
+                // The edge of the spreading resist catches the light.
+                vec2 c = 0.5 * (uField.xy + uField.zw);
+                float r = length((vLayout.xy - c) / (0.5 * (uField.zw - uField.xy))) / 1.4142;
+                totalEmissiveRadiance += vec3(1.0, 0.7, 0.4) * exp(-abs(r - uCoat) * 40.0) * step(uCoat, 0.995) * 0.8;
+              }
+#endif
+            }
+            if (uMode > 5.5) {
+              // Mask chrome: dark, lit from the light above along its edges.
+              diffuseColor.rgb = vec3(0.10, 0.11, 0.13);
+            }
+            if (uMode > 1.5 && uMode < 2.5) {
+              // A contact or via of this level lights up as the level starts: it was made before.
+              totalEmissiveRadiance += vec3(0.9, 0.8, 0.6) * (1.0 - uRise) * 0.9;
             }
             if (uMode > 3.5 && uMode < 4.5) {
               // The etch front: the plasma glows faintly where the film is being removed.
@@ -292,7 +320,8 @@ export function prismMaterials(uniforms: StackUniforms, axis: 'h' | 'v', z0: num
             float edge = 1.0 - smoothstep(0.0, 1.6, min(e2.x, e2.y));
             // The labelled gate: a warm edge and a lift, only inside the marked rectangle.
             float marked = uGlow * step(uMark.x, vLayout.x) * step(vLayout.x, uMark.z) * step(uMark.y, vLayout.y) * step(vLayout.y, uMark.w);
-            if (vRel > 0.999 && gl_FrontFacing) totalEmissiveRadiance += (diffuseColor.rgb * uEdge + vec3(1.0, 0.82, 0.55) * marked * 0.9) * edge;
+            // No outlines on the latent image: it is one smooth film until it is developed.
+            if (vRel > 0.999 && gl_FrontFacing && !latentCap) totalEmissiveRadiance += (diffuseColor.rgb * uEdge + vec3(1.0, 0.82, 0.55) * marked * 0.9) * edge;
             totalEmissiveRadiance += vec3(0.55, 0.42, 0.26) * marked * 0.22;
             // Back faces seen through a cutaway read as the cut section of the solid.
             if (!gl_FrontFacing) diffuseColor.rgb *= 0.55;
