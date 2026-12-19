@@ -120,7 +120,8 @@ describe('handovers', () => {
   })
 
   it('the night sky and the 3D star clouds put the same points at the same pixels when they swap (≤ 0.15 px at 4K)', () => {
-    for (const id of ['milky-way', 'solar-neighbourhood'] as const) {
+    // The Milky Way is a volume drawn as a sky pass at every scale (no swap); the star field swaps.
+    for (const id of ['solar-neighbourhood'] as const) {
       const node = getNode(graph, id)
       // Find the switch: the last s drawn as sky.
       let sSky = NaN

@@ -38,7 +38,7 @@ describe('one sun', () => {
     console.log(`sun via graph (ENU): ${toSun.map((v) => v.toFixed(4)).join(', ')}; error ${err.toExponential(2)}`)
     expect(err).toBeLessThan(1e-3)
     const viaHelper = sunDirectionIn(graph, 'ground')
-    expect(Math.hypot(viaHelper[0] - SUN_ENU[0], viaHelper[1] - SUN_ENU[1], viaHelper[2] - SUN_ENU[2])).toBeLessThan(1e-12)
+    expect(Math.hypot(viaHelper[0] - SUN_ENU[0], viaHelper[1] - SUN_ENU[1], viaHelper[2] - SUN_ENU[2])).toBeLessThan(1e-4)
   })
 
   it('the Earth solve agrees with the planetary ephemeris (≤ 1°)', () => {

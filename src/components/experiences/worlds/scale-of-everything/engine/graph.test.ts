@@ -62,11 +62,11 @@ describe('spike scale graph', () => {
     // Earth–Sun distance keeps its odd 0.37 m (to ~1e-5 m in doubles).
     const earth = relativePlacement(graph, 'sun', 'earth').posM
     expect(Math.abs(length3(earth) - (1.495978707e11 + 0.37))).toBeLessThan(1e-4)
-    // Ground patch sits on the surface, its up axis radial, at 34.26°N.
+    // Ground patch sits on the surface, its up axis radial, at the field's latitude (30.25°N).
     const g = relativePlacement(graph, 'earth', 'ground')
     expect(Math.abs(length3(g.posM) - 6.371e6)).toBeLessThan(1e-8)
     const up: Vec3 = [g.rot[2], g.rot[5], g.rot[8]]
-    expect(Math.asin(up[2]) * (180 / Math.PI)).toBeCloseTo(34.26, 9)
+    expect(Math.asin(up[2]) * (180 / Math.PI)).toBeCloseTo(30.25, 9)
     // Living cell 18 µm under the skin surface.
     expect(relativePlacement(graph, 'corneocytes', 'living-cell').posM[2]).toBeCloseTo(-18e-6, 15)
     // The observable universe is centred on the observer.
@@ -126,9 +126,10 @@ describe('graph helpers', () => {
   })
 
   it('the focus is HOME at every scale when pinned, at distance 1 straight ahead', () => {
+    const pinned = createSpikeGraph({ panToCentres: false })
     for (const s of [-5.2, -2, 0.23, 4, 9, 13, 17, 21, 24, 27]) {
-      const cam = cameraAt(graph, s)
-      const tr = nodeTransform(graph, viewOf(graph, cam, SPIKE_VIEW_FRAME), 'nucleus')
+      const cam = cameraAt(pinned, s)
+      const tr = nodeTransform(pinned, viewOf(pinned, cam, SPIKE_VIEW_FRAME), 'nucleus')
       expect(Math.hypot(tr.t[0], tr.t[1])).toBeLessThan(1e-9)
       expect(tr.depth).toBeCloseTo(1, 9)
     }
