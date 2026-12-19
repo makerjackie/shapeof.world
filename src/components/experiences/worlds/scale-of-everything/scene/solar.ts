@@ -7,17 +7,15 @@
  * vertex shader from the node origin and k = |column 0| of the model-view matrix: one-pixel
  * lines show jitter best.
  */
-import { BufferAttribute, BufferGeometry, Group, LineLoop, Mesh, Points, SphereGeometry, Vector2, Vector3, type ShaderMaterial } from 'three'
+import { BufferAttribute, BufferGeometry, Group, LineLoop, Mesh, SphereGeometry, Vector2, Vector3 } from 'three'
 import type { FrameDraw } from '../engine/frame'
 import { mat3MulVec } from '../engine/math'
-import { convertPoint, relativePlacement } from '../engine/relative'
+import { relativePlacement } from '../engine/relative'
 import { getNode, type ScaleGraph } from '../engine/scale-graph'
 import { pointSprite } from './cosmos'
-import { EARTH_GLSL } from './earth-glsl'
 import { earthImageryUniforms } from './cosmic/earth-imagery'
-import { FRAG_END, FRAG_HEAD, FRAG_START, LIT_VERT, pointMaterial, VERT_HEAD, VERT_TAIL, worldMaterial } from './shaders'
-import type { FrameContext, VisualContext, VisualFactory } from './visual-types'
-import { heliosphereWeights } from './weights'
+import { FRAG_END, FRAG_HEAD, FRAG_START, LIT_VERT, VERT_HEAD, VERT_TAIL, worldMaterial } from './shaders'
+import type { VisualContext, VisualFactory } from './visual-types'
 
 const sphereCache = new Map<string, SphereGeometry>()
 function zUpSphere(radius: number, w: number, h: number): SphereGeometry {
