@@ -65,10 +65,10 @@ void main() {
   vec3 pos = mix(p.xyz, a.xyz, t);
   float r = mix(p.w, a.w, t) * iMorph.w;
   vColor = mix(pc.rgb, c.rgb, t);
-  if (uDbg.a > 4.5) r = 0.5;
-  if (uDbg.a > 7.5) { vColor = vec3(iMorph.x, iMorph.w, r); gl_Position = projectionMatrix * modelViewMatrix * vec4(iPos + vec3(position.xy * 0.02, 0.0), 1.0); return; }
-  if (uDbg.a > 6.5) { vColor = abs(a.xyz) * 0.2 + vec3(a.w, p.w, 0.0); gl_Position = projectionMatrix * modelViewMatrix * vec4(iPos + vec3(position.xy * 0.02, 0.0), 1.0); return; }
-  if (uDbg.a > 5.5) { gl_Position = projectionMatrix * modelViewMatrix * vec4(iPos + vec3(position.xy * 0.02, 0.0), 1.0); return; }
+  if (uDbg.a > 4.5 && uDbg.a < 5.5) r = 0.5;
+  if (uDbg.a > 7.5 && uDbg.a < 8.5) { vColor = vec3(iMorph.x, iMorph.w, r); gl_Position = projectionMatrix * modelViewMatrix * vec4(iPos + vec3(position.xy * 0.02, 0.0), 1.0); return; }
+  if (uDbg.a > 6.5 && uDbg.a < 7.5) { vColor = abs(a.xyz) * 0.2 + vec3(a.w, p.w, 0.0); gl_Position = projectionMatrix * modelViewMatrix * vec4(iPos + vec3(position.xy * 0.02, 0.0), 1.0); return; }
+  if (uDbg.a > 5.5 && uDbg.a < 6.5) { gl_Position = projectionMatrix * modelViewMatrix * vec4(iPos + vec3(position.xy * 0.02, 0.0), 1.0); return; }
   if ((c.w > 0.5 && iMorph.y > 0.5) || r <= 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   float k = length(modelViewMatrix[0].xyz);
   vec4 cv = modelViewMatrix * vec4(iPos + qrot(iQuat, pos) * uUnitPerNm, 1.0);
@@ -88,7 +88,7 @@ void main() {
   vCentre = cv.xyz;
   vRadius = rv;
   gl_Position = projectionMatrix * mvPosition;
-  if (uDbg.a > 3.5) gl_Position = vec4(position.xy * 0.3, 0.0, 1.0);
+  if (uDbg.a > 3.5 && uDbg.a < 4.5) gl_Position = vec4(position.xy * 0.3, 0.0, 1.0);
   ${VERT_TAIL}
 }
 `
