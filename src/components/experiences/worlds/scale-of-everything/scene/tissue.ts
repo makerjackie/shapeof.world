@@ -144,60 +144,6 @@ function skinMaterial(unitM: number, originM: [number, number], invU: { value: n
 
 // ---- Hand: closed height-field shell (back + palm), hole where the skin patch takes over ----
 
-function buildHand(f: SurfaceFrame, unitM: number): BufferGeometry {
-  const xs = gridLines(-0.095, 0.095, f.skin[0], 0.001)
-  const ys = gridLines(-0.045, 0.045, f.skin[1], 0.001)
-  const nx = xs.length
-  const ny = ys.length
-  const pos: number[] = []
-  const idx: number[] = []
-  const sdf = new Float64Array(nx * ny)
-  const px = new Float64Array(nx * ny)
-  const py = new Float64Array(nx * ny)
-  for (let j = 0; j < ny; j++) {
-    for (let i = 0; i < nx; i++) {
-      const k = j * nx + i
-      const d = handSdf(xs[i], ys[j])
-      sdf[k] = d
-      if (d > 0) {
-        const [gx, gy] = handSdfGrad(xs[i], ys[j])
-        px[k] = xs[i] - gx * d
-        py[k] = ys[j] - gy * d
-      } else {
-        px[k] = xs[i]
-        py[k] = ys[j]
-      }
-    }
-  }
-  const inHole = (x: number, y: number) => Math.abs(x - f.skin[0]) < f.skinHalf && Math.abs(y - f.skin[1]) < f.skinHalf
-  for (const side of [0, 1]) {
-    const base = pos.length / 3
-    for (let k = 0; k < nx * ny; k++) {
-      const x = px[k]
-      const y = py[k]
-      const z = sdf[k] > 0 ? 0 : side === 0 ? dorsalHeight(f, x, y) : palmHeight(f, x, y)
-      pos.push(x / unitM, y / unitM, z / unitM)
-    }
-    for (let j = 0; j < ny - 1; j++) {
-      for (let i = 0; i < nx - 1; i++) {
-        const a = j * nx + i
-        const b = a + 1
-        const c = a + nx
-        const d = c + 1
-        if (sdf[a] > 0 && sdf[b] > 0 && sdf[c] > 0 && sdf[d] > 0) continue
-        if (side === 0 && inHole((xs[i] + xs[i + 1]) / 2, (ys[j] + ys[j + 1]) / 2)) continue
-        if (side === 0) idx.push(base + a, base + b, base + d, base + a, base + d, base + c)
-        else idx.push(base + a, base + d, base + b, base + a, base + c, base + d)
-      }
-    }
-  }
-  const g = new BufferGeometry()
-  g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3))
-  g.setIndex(idx)
-  g.computeVertexNormals()
-  return g
-}
-
 // ---- Skin patch (1 cm): the same plateau, hole where the dead-cell patch takes over ----
 
 function buildSkin(f: SurfaceFrame, unitM: number): BufferGeometry {
@@ -236,16 +182,7 @@ function buildSkin(f: SurfaceFrame, unitM: number): BufferGeometry {
 }
 
 export function tissueVisuals(invU: { value: number }) {
-  let handGeom: BufferGeometry | null = null
   let skinGeom: BufferGeometry | null = null
-
-  const hand: VisualFactory = (draw: FrameDraw, ctx: VisualContext) => {
-    const f = surfaceFrame(ctx.graph)
-    const node = getNode(ctx.graph, draw.id)
-    handGeom ??= buildHand(f, node.unitM)
-    const m = skinMaterial(node.unitM, [f.corneo[0], f.corneo[1]], invU)
-    return { object: new Mesh(handGeom, m), tissue: true, dispose: () => m.dispose() }
-  }
 
   const skin: VisualFactory = (draw: FrameDraw, ctx: VisualContext) => {
     const f = surfaceFrame(ctx.graph)
@@ -255,7 +192,7 @@ export function tissueVisuals(invU: { value: number }) {
     return { object: new Mesh(skinGeom, m), tissue: true, dispose: () => m.dispose() }
   }
 
-  return { hand, skin, corneocytes: corneocyteVisual(invU), livingLayer: livingLayerVisual, livingCell: livingCellVisual, nucleus: nucleusVisual }
+  return { skin, corneocytes: corneocyteVisual(invU), livingLayer: livingLayerVisual, livingCell: livingCellVisual, nucleus: nucleusVisual }
 }
 
 // ---- Dead cells ----

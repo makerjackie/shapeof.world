@@ -53,8 +53,7 @@ export function sunDirectionIn(graph: ScaleGraph, id: NodeId): Vec3 {
 }
 
 // ---------------------------------------------------------------------------------------------
-// The same API the human lane wrote for this module (lane-core/soe-human fc59f18), so code from
-// either lane compiles against this file when the lanes merge. Values are identical.
+// Site/subsolar records and helpers used by the human lane's tools and tests (same values).
 
 export const SUN_SITE = { latDeg: FIELD_LAT_DEG, lonDeg: FIELD_LON_DEG } as const
 export const SUN_TIME_UTC = '2026-10-15T02:30:00Z'
@@ -70,20 +69,6 @@ export function enuFromElevationAzimuth(elevationDeg: number, azimuthDeg: number
   const e = elevationDeg * DEG
   const a = azimuthDeg * DEG
   return [Math.cos(e) * Math.sin(a), Math.cos(e) * Math.cos(a), Math.sin(e)]
-}
-
-/**
- * The Earth's pose that puts the Sun overhead at the subsolar point: heliocentric ecliptic
- * longitude of the Earth and Greenwich sidereal angle θ (earth-fixed → ecliptic is
- * RotX(−ε)·RotZ(θ)). λ☉ from sin δ = sin λ · sin ε (the October root), α from λ, θ = α − lon.
- */
-export function earthPoseForSun(obliquityRad: number): { orbitAngleRad: number; siderealAngleRad: number } {
-  const sinLam = Math.sin(SUBSOLAR_LAT_DEG * DEG) / Math.sin(obliquityRad)
-  const lam = Math.PI - Math.asin(sinLam)
-  const ra = Math.atan2(Math.sin(lam) * Math.cos(obliquityRad), Math.cos(lam))
-  const theta = ra - SUBSOLAR_LON_DEG * DEG
-  const wrap = (a: number) => ((a % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)
-  return { orbitAngleRad: wrap(lam - Math.PI), siderealAngleRad: wrap(theta) }
 }
 
 /** Direction to the Sun in camera (view) axes for this frame: what a shader's light uniform wants. */

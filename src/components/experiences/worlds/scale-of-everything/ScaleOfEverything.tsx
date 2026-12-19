@@ -6,7 +6,7 @@ import { useIncomingShareState, useShareableState, useShareCapture } from '~/com
 import { useExperienceI18n } from '~/i18n/experience'
 import { useI18n } from '~/i18n'
 import { readBoolean, readNumber, readOption } from '~/lib/share-state'
-import { Controller, PERSON_S } from './controller'
+import { Controller, PERSON_S, TOUR_SPEED, TOUR_SPEED_FAST } from './controller'
 import { pinchToS, sampleVelocity, wheelToDecades } from './engine/input'
 import { createSpikeGraph, SPIKE_FOV_Y, SPIKE_S_MAX, SPIKE_S_MIN } from './engine/spike-graph'
 import { getNode } from './engine/scale-graph'
@@ -16,8 +16,8 @@ import { humanAssets, preloadHumanAssets } from './scene/human/assets'
 import { useWorldLoadProgress } from '~/components/experiences/WorldLoadProgress'
 
 const DEBUG_MODES: DebugMode[] = ['none', 'naive', 'bigmesh', 'k']
-/** Poster frame: living cells under the skin, the deepest stop of the spike. */
-const POSTER_S = -4.5
+/** Poster frame: HERO A, the student on the grass seen from straight above. */
+const POSTER_S = PERSON_S
 /** The site's poster capture marks its browser with this cookie: hold a still, real frame. */
 const isPosterCapture = () => typeof document !== 'undefined' && /(?:^|;\s*)oneworld-poster-capture=1/.test(document.cookie)
 const round = (v: number, d: number) => Math.round(v * 10 ** d) / 10 ** d
@@ -31,7 +31,14 @@ export function ScaleOfEverything({ controls }: { controls: ExperienceControls }
   const mobile = useMemo(() => typeof window !== 'undefined' && window.matchMedia('(max-width: 720px), (pointer: coarse)').matches, [])
   const [debug] = useState<DebugMode>(() => readOption(incoming, 'dbg', DEBUG_MODES, 'none'))
   const [probe] = useState(() => readBoolean(incoming, 'probe', false))
-  const [rings, setRings] = useState(() => readBoolean(incoming, 'rings', true))
+  // Decade rings are a measuring aid for scripts only (rings:1); visitors never see them.
+  const [rings] = useState(() => readBoolean(incoming, 'rings', false))
+  // hud:0 hides the world's own readout, buttons and in-world labels (clean stills).
+  const [showHud] = useState(() => readBoolean(incoming, 'hud', true))
+  // dpr:N raises the canvas pixel-ratio cap (stills at a higher resolution).
+  const [maxDpr] = useState(() => ('dpr' in incoming ? readNumber(incoming, 'dpr', 1.5, { min: 1, max: 3 }) : undefined))
+  const [fast, setFast] = useState(false)
+  const labelsRef = useRef<HTMLDivElement>(null)
   const [controller] = useState(() => {
     const shared = 'z' in incoming
     const poster = !shared && isPosterCapture()
@@ -100,7 +107,9 @@ export function ScaleOfEverything({ controls }: { controls: ExperienceControls }
   }
   if (debug !== 'none') shareState.dbg = debug
   if (probe) shareState.probe = true
-  if (!rings) shareState.rings = false
+  if (rings) shareState.rings = true
+  if (!showHud) shareState.hud = false
+  if (maxDpr !== undefined) shareState.dpr = maxDpr
   useShareableState({ state: shareState, summary: `${label} · ${humanLength(field, locale)}` })
 
   // Wheel, drag-to-orbit, pinch.
@@ -226,44 +235,72 @@ export function ScaleOfEverything({ controls }: { controls: ExperienceControls }
   return (
     <div className="soe-world" data-ready={hud ? 'true' : 'false'} data-s={s.toFixed(3)}>
       <div ref={stage} className="soe-stage" aria-label={tx('沿一条轴连续缩放的场景：滚轮或双指缩放，拖动旋转')}>
-        {assetsReady && <SpikeCanvas controller={controller} debug={debug} probe={probe} rings={rings} mobile={mobile} onHud={setHud} captureRef={captureRef} />}
+        {assetsReady && (
+          <SpikeCanvas
+            controller={controller}
+            debug={debug}
+            probe={probe}
+            rings={rings}
+            mobile={mobile}
+            maxDpr={maxDpr}
+            labels={showHud ? labelsRef : undefined}
+            locale={locale}
+            onHud={setHud}
+            captureRef={captureRef}
+          />
+        )}
       </div>
+      {showHud ? <div ref={labelsRef} className="soe-labels" aria-hidden="true" /> : null}
 
-      <div className="soe-readout" aria-live="off">
-        <div className="soe-readout-row">
-          <span className="soe-caption">{tx('视野')}</span>
-          <span className="soe-power">
-            {pow.mantissa}
-            <sup>{pow.exponent}</sup>
-            <small> m</small>
-          </span>
-          <span className="soe-human">{humanLength(field, locale)}</span>
-        </div>
-        <div className="soe-object">
-          <b>{label}</b>
-          {note ? <small>{tx('示意')} · {note}</small> : null}
-        </div>
-        <div className="soe-track" aria-hidden="true">
-          <i style={{ left: `${((s - SPIKE_S_MIN) / (SPIKE_S_MAX - SPIKE_S_MIN)) * 100}%` }} />
-        </div>
-      </div>
+      {showHud ? (
+        <>
+          <div className="soe-readout" aria-live="off">
+            <div className="soe-readout-row">
+              <span className="soe-caption">{tx('视野')}</span>
+              <span className="soe-power">
+                {pow.mantissa}
+                <sup>{pow.exponent}</sup>
+                <small> m</small>
+              </span>
+              <span className="soe-human">{humanLength(field, locale)}</span>
+            </div>
+            <div className="soe-object">
+              <b>{label}</b>
+              {note ? <small>{note}</small> : null}
+            </div>
+            <div className="soe-track" aria-hidden="true">
+              <i style={{ left: `${((s - SPIKE_S_MIN) / (SPIKE_S_MAX - SPIKE_S_MIN)) * 100}%` }} />
+            </div>
+          </div>
 
-      <div className="soe-tools">
-        <button type="button" aria-pressed={playing} onClick={() => (interact(), playing ? controller.stop() : controller.play())}>
-          {playing ? tx('暂停') : tx('自动缩放')}
-        </button>
-        <button type="button" onClick={() => (interact(), controller.flyTo(PERSON_S))}>
-          {tx('回到人')}
-        </button>
-        <button type="button" disabled={!tilted} onClick={() => (interact(), controller.resetView())}>
-          {tx('复位视角')}
-        </button>
-        <button type="button" aria-pressed={rings} onClick={() => (interact(), setRings((v) => !v))} title={tx('十进制刻度圈')}>
-          {tx('刻度圈')}
-        </button>
-      </div>
+          <div className="soe-tools">
+            <button type="button" aria-pressed={playing} onClick={() => (interact(), playing ? controller.stop() : controller.play())}>
+              {playing ? tx('暂停') : tx('自动缩放')}
+            </button>
+            <button type="button" onClick={() => (interact(), controller.flyTo(PERSON_S))}>
+              {tx('回到人')}
+            </button>
+            <button type="button" disabled={!tilted} onClick={() => (interact(), controller.resetView())}>
+              {tx('复位视角')}
+            </button>
+            <button
+              type="button"
+              aria-pressed={fast}
+              title={tx('自动缩放的速度：每个数量级约 5 秒，或快三倍')}
+              onClick={() => {
+                interact()
+                const next = !fast
+                setFast(next)
+                controller.setSpeed(next ? TOUR_SPEED_FAST : TOUR_SPEED)
+              }}
+            >
+              {fast ? tx('快速 ×3') : tx('常速')}
+            </button>
+          </div>
 
-      <p className="soe-badge">{tx('早期技术测试 · 画面为示意')}</p>
+          <p className="soe-badge">{tx('制作中 · 标“示意”的部分为示意')}</p>
+        </>
+      ) : null}
 
       {debug !== 'none' || probe ? (
         <pre className="soe-debug">

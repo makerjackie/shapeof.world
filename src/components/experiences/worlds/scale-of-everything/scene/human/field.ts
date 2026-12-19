@@ -447,9 +447,12 @@ float cellShadow(vec2 q, vec2 cell, vec2 lo, vec2 hi) {
 // away, and once the streets are narrower than ~1.5 px the whole town merges into the far field
 // (the region's own look, which the regional imagery replaces): no per-block cut, no square seam.
 float gTownW;
+// How built-up the real place is (0 … 1), from the Sentinel-2 imagery itself (set by main): the
+// schematic streets only go where the satellite sees town, never over the real hills and woods.
+float gUrban = 1.0;
 float townWeight(vec2 q, float fw) {
   float urban = 1.0 - smoothstep(3500.0, 9000.0, length(q) + (vnoise(q / 2500.0) - 0.5) * 5000.0);
-  return urban * detailWeight(25.0, fw);
+  return urban * gUrban * detailWeight(25.0, fw);
 }
 
 // The city around the campus. q: track-centred metres.
@@ -559,11 +562,13 @@ vec3 fieldAlbedo(vec2 p, float fw, out float vis) {
     lines = max(lines, paint(q.x - ${TRACK.halfStraight.toFixed(3)}, 0.025, fw) * step(q.y, 0.0));
     col = mix(col, vec3(0.72, 0.71, 0.68), lines);
   } else {
-    gTownW = townWeight(q, fw);
-    if (gTownW <= 0.0) return vec3(-1.0);
     vec3 cx = cellOf(q.x, CX0, CX1, 1.0);
     vec3 cy = cellOf(q.y, CY0, CY1, 7.0);
-    if (cx.x == 0.0 && cy.x == 0.0 && q.x > CX0 + streetHW(0.0) && q.x < CX1 - streetHW(1.0) && q.y > CY0 + streetHW(3.0) && q.y < CY1 - streetHW(4.0)) {
+    bool onCampus = cx.x == 0.0 && cy.x == 0.0 && q.x > CX0 + streetHW(0.0) && q.x < CX1 - streetHW(1.0) && q.y > CY0 + streetHW(3.0) && q.y < CY1 - streetHW(4.0);
+    // the campus is always there; the streets around it only where the imagery sees town
+    gTownW = onCampus ? detailWeight(25.0, fw) : townWeight(q, fw);
+    if (gTownW <= 0.0) return vec3(-1.0);
+    if (onCampus) {
       if (d < 13.0) {
         col = d < 10.6 ? vec3(0.16, 0.16, 0.17) : vec3(0.23, 0.225, 0.21);
       } else {
@@ -591,11 +596,24 @@ uniform vec2 uTileOffM;
 uniform float uUnitM;
 uniform float uRings;
 uniform float uEarthRadiusM;
-// The far field: the planet's average look plus its octaves (one call: the regional imagery can replace it).
+uniform float uInvU;
+// The far field: the same surface function as the Earth sphere (NASA imagery, Sentinel-2 at
+// 10–40 m around the field, procedural octaves on top), at the point's exact plane coordinates.
 vec3 farField(vec2 pM, float fw) {
   vec2 g = pM + uPersonM;
   vec3 dir = normalize(uHome * uEarthRadiusM + uHomeEast * g.x + uHomeNorth * g.y);
-  return groundAlbedo(earthAlbedo(dir), groundDetail(pM, fw));
+  return groundAlbedo(earthAlbedoEnu(dir, g), groundDetail(pM, fw));
+}
+// Built-up fraction from the 10 m imagery, read ~160 m coarse (a smooth mask): grey and bright
+// is town; green (vegetation), dark (water, shade) is not.
+float urbanMask(vec2 g) {
+  if (uRegionalMix <= 0.0) return 0.0;
+  vec2 uv = g / ${(2 * 10240).toFixed(1)} + 0.5;
+  if (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0)))) return 0.0;
+  vec3 c = textureLod(uS2a, uv, 4.0).rgb;
+  float lum = dot(c, vec3(0.3, 0.6, 0.1));
+  float veg = smoothstep(0.002, 0.012, c.g - 0.5 * (c.r + c.b));
+  return uRegionalMix * smoothstep(0.035, 0.08, lum) * (1.0 - veg);
 }
 void main() {
   ${FRAG_START}
@@ -603,6 +621,7 @@ void main() {
   float fw = max(length(fwidth(pM)), 1e-9);
   float r = length(pM);
   float vis;
+  gUrban = urbanMask(pM + uPersonM);
   vec3 albedo = fieldAlbedo(pM, fw, vis);
   if (albedo.r < 0.0) { albedo = farField(pM, fw); vis = 1.0; }
   else if (gTownW < 1.0) { albedo = mix(farField(pM, fw), albedo, gTownW); vis = mix(1.0, vis, gTownW); }
@@ -630,7 +649,12 @@ void main() {
   vec3 n = normalize(vViewNormal);
   float diff = max(0.0, (dot(n, uSunDir) + 0.02) / 1.02);
   vec3 col = albedo * (amb * ao + (1.0 - amb) * diff * vis);
-  // decade rings around the person: 1 m … 10 km (the spike's measuring aid; rings:0 hides them)
+  // One Sun, one exposure: near the student the field is lit like the student (gain 1); seen from
+  // a few km up the eye adapts to the Earth's exposure (eiSurfaceLight's EI_SUN_E), so the patch
+  // and the sphere agree at their handover. A uniform exposure over the frame, smooth in s.
+  float sNow = -log(max(uInvU, 1e-30)) / log(10.0);
+  col *= mix(1.0, EI_SUN_E, smoothstep(2.6, 4.2, sNow));
+  // decade rings around the person: 1 m … 10 km (the spike's measuring aid; off unless rings:1)
   float ring = 0.0;
   for (int i = 0; i < 5; i++) {
     float rr = pow(10.0, float(i));
@@ -638,12 +662,14 @@ void main() {
     ring = max(ring, a);
   }
   col = mix(col, vec3(0.92, 0.88, 0.8), 0.7 * ring * uRings);
+  // the air between the eye and the ground (same shell as the Earth sphere)
+  col = eiAerial(col, vViewPos, uSunDir, EI_SUN_E);
   gl_FragColor = vec4(col, 1.0);
   ${FRAG_END}
 }
 `
 
-export function humanGroundVisual(rings: RingsFlag): VisualFactory {
+export function humanGroundVisual(rings: RingsFlag, invU: { value: number }): VisualFactory {
   return (draw: FrameDraw, ctx: VisualContext) => {
     const node = getNode(ctx.graph, draw.id)
     const person = getNode(ctx.graph, 'person')
@@ -663,6 +689,7 @@ export function humanGroundVisual(rings: RingsFlag): VisualFactory {
         uTileOffM: { value: off },
         uUnitM: { value: node.unitM },
         uRings: rings,
+        uInvU: invU,
         uEarthRadiusM: { value: R_EARTH_M },
         uTrackC: { value: new Vector2(...TRACK_CENTRE) },
         uShadowV: { value: new Vector2(...SHADOW_PER_M) },

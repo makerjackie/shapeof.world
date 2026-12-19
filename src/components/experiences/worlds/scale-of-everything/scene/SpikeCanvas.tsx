@@ -16,6 +16,7 @@ import type { Controller } from '../controller'
 import { spikeRegistry } from './registry'
 import { ScaleRenderer, type ProbeReading, type SinkState } from './renderer'
 import { opaqueLayerOf } from './sink'
+import { LabelLayer, placeLabels } from './world-labels'
 
 export type DebugMode = 'none' | 'naive' | 'bigmesh' | 'k'
 
@@ -40,6 +41,11 @@ export interface SpikeCanvasProps {
   probe: boolean
   rings: boolean
   mobile: boolean
+  /** Upper bound of the canvas pixel ratio (default 1.5 desktop, 1.25 phone; captures may raise it). */
+  maxDpr?: number
+  /** In-world labels go into this layer (absent or null: no labels). */
+  labels?: { current: HTMLDivElement | null }
+  locale?: string
   onHud: (hud: Hud) => void
   captureRef: { current: (() => string | null) | null }
 }
@@ -83,6 +89,8 @@ function Driver(p: SpikeCanvasProps) {
   const live = useRef({ measure: false, record: false, samples: [] as { frame: number; s: number; probes: ProbeReading[] }[], frames: [] as FrameStat[], count: 0, last: null as Frame | null })
   const props = useRef(p)
   props.current = p
+  const labelLayer = useRef<LabelLayer | null>(null)
+  useEffect(() => () => labelLayer.current?.dispose(), [])
 
   const draw = (dt: number) => {
     const c = props.current.controller
@@ -101,6 +109,11 @@ function Driver(p: SpikeCanvasProps) {
       // Over-limit nodes are always drawn; dbg:k tints them (red over the limit).
       frame = buildFrame(graph, cam, vp, { viewFrame: SPIKE_VIEW_FRAME, force: debug === 'bigmesh' ? ['earth'] : undefined })
       renderer.render(frame, vp, { dbgK: debug === 'k' || debug === 'bigmesh', probes: props.current.probe && live.current.measure, measure: live.current.measure, dpr, cssHeight: size.y / dpr })
+    }
+    const layerEl = props.current.labels?.current ?? null
+    if (frame && layerEl) {
+      if (!labelLayer.current) labelLayer.current = new LabelLayer(graph, layerEl)
+      labelLayer.current.update(placeLabels(graph, frame, vp, dpr, opaqueLayerOf(renderer.sink)), props.current.locale ?? 'zh')
     }
     const L = live.current
     L.count++
@@ -209,7 +222,7 @@ export const SpikeCanvas = memo(function SpikeCanvas(p: SpikeCanvasProps) {
     <Canvas
       key={naive ? 'naive' : 'main'}
       flat
-      dpr={p.mobile ? [1, 1.25] : [1, 1.5]}
+      dpr={[1, p.maxDpr ?? (p.mobile ? 1.25 : 1.5)]}
       gl={{ antialias: true, alpha: false, powerPreference: 'high-performance', logarithmicDepthBuffer: naive }}
       style={{ position: 'absolute', inset: 0 }}
     >

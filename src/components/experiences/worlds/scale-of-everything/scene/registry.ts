@@ -29,7 +29,7 @@ export function spikeRegistry(_graph: ScaleGraph, shared: { invU: { value: numbe
     sun: sunVisual,
     earth: earthVisual(shared.bigmesh),
     moon: moonVisual,
-    ground: humanGroundVisual(shared.rings),
+    ground: humanGroundVisual(shared.rings, shared.invU),
     person: humanPersonVisual(),
     hand: humanHandVisual(shared.invU),
     skin: tissue.skin,

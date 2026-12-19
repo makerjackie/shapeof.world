@@ -65,39 +65,8 @@ export function ringWeight(radiusPx: number): number {
   return Number.isFinite(radiusPx) ? smoothstep(1.5, 6, radiusPx) : 0
 }
 
-/**
- * The Earth's orbit line: readable while its radius is between ~12 px and a few thousand px
- * (beyond that it is a straight line through the Earth, far larger than the screen).
- * Log-space smoothsteps so the fade is even per decade.
- */
-export function orbitLineWeight(orbitRadiusPx: number): number {
-  if (!(orbitRadiusPx > 0) || !Number.isFinite(orbitRadiusPx)) return 0
-  const l = Math.log10(orbitRadiusPx)
-  return smoothstep(Math.log10(3), Math.log10(12), l) * (1 - smoothstep(Math.log10(4e3), Math.log10(6e4), l))
-}
-
-/** The Earth marker (reflected light) stands in for the Earth once its disc is a few px, until the orbit merges. */
-export function earthMarkerWeight(earthRadiusPx: number, orbitRadiusPx: number): number {
-  const small = 1 - smoothstep(1.5, 6, earthRadiusPx)
-  const orbit = Number.isFinite(orbitRadiusPx) ? smoothstep(3, 12, orbitRadiusPx) : 1
-  return small * orbit
-}
-
 /** Brightness weight of a luminous node (or of a star inside a cloud) from projected sizes. */
 export function luminousGain(id: NodeId, c: SizeContext): number {
   const ref = MERGE_REF[id]
   return ref ? mergeWeight(c.pxOf(ref)) : 1
-}
-
-/** Weights of the heliosphere's schematic lines (outer/inner silhouette circles, the Earth's orbit, the Earth marker). */
-export function heliosphereWeights(c: SizeContext, radiusM: number, holeRadiusM: number) {
-  const sunDist = c.distOf('sun')
-  const circlePx = (rM: number) => projectedRadiusPx(rM / c.view.U, sunDist, c.vp)
-  const orbitPx = circlePx(AU_M)
-  return {
-    outer: ringWeight(circlePx(radiusM)),
-    inner: ringWeight(circlePx(holeRadiusM)),
-    line: orbitLineWeight(orbitPx),
-    marker: earthMarkerWeight(c.pxOf('earth'), orbitPx),
-  }
 }

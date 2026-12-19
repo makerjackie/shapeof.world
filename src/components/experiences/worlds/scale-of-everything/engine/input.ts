@@ -186,7 +186,12 @@ export interface AutopilotKey {
   s: number
   /** Seconds to hold there after arriving. */
   dwell: number
+  /** A quick return leg: cruise at max(speed, 0.8 decades/s) instead of the plan's speed. */
+  fast?: boolean
 }
+
+/** The quick legs' cruise speed (decades/s). */
+export const AUTOPILOT_FAST = 0.8
 
 export interface AutopilotPlan {
   start: number
@@ -209,9 +214,10 @@ export function buildAutopilot(start: number, keys: readonly AutopilotKey[], spe
   const segments: AutopilotPlan['segments'] = []
   for (const k of keys) {
     const dist = Math.abs(k.s - from)
+    const v = k.fast ? Math.max(speed, AUTOPILOT_FAST) : speed
     // Trapezoid: with ramps r, distance = v·(T − r). Moves shorter than one ramp use a
     // two-ramp profile (r = T/2) with the same peak speed: T = 2·dist/speed.
-    const moveT = dist / speed < ramp ? (2 * dist) / speed : dist / speed + ramp
+    const moveT = dist / v < ramp ? (2 * dist) / v : dist / v + ramp
     segments.push({ from, to: k.s, t0: t, moveT, dwell: k.dwell })
     t += moveT + k.dwell
     from = k.s

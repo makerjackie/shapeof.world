@@ -27,26 +27,35 @@ import {
 import { SPIKE_S_MAX, SPIKE_S_MIN } from './engine/spike-graph'
 import { pitchLimitAt } from './engine/inward-graph'
 
-/** The tour: person → observable universe → back → down to the carbon-12 nucleus (dwells at landmarks). */
+/**
+ * The tour (hub decision C1-7): person → observable universe at viewing pace (~5 s per decade),
+ * a quick return to the person, then in through the skin and the three focus sinks to the
+ * carbon-12 nucleus, and a quick return. Dwells at landmarks.
+ */
 export const TOUR: AutopilotKey[] = [
-  { s: 7.3, dwell: 2 },
+  { s: 2.3, dwell: 1 },
+  { s: 7.3, dwell: 2.5 },
   { s: 12.5, dwell: 2 },
-  { s: 21.5, dwell: 2 },
-  { s: 27, dwell: 3 },
-  { s: 0.25, dwell: 2 },
-  { s: -2.3, dwell: 2 },
+  { s: 21.3, dwell: 2.5 },
+  { s: 26.5, dwell: 2.5 },
+  { s: 0.35, dwell: 2, fast: true },
+  { s: -1.0, dwell: 1.5 },
+  { s: -3.0, dwell: 2 },
   { s: -4.6, dwell: 2 },
-  { s: -5.2, dwell: 2 },
+  { s: -5.3, dwell: 2 },
   { s: -6.6, dwell: 2 },
-  { s: -7.9, dwell: 3 },
-  { s: -9.6, dwell: 2 },
-  { s: -11.5, dwell: 2 },
-  { s: -13.7, dwell: 4 },
-  { s: 0.25, dwell: 2 },
+  { s: -7.9, dwell: 2.5 },
+  { s: -11, dwell: 1.5 },
+  { s: -13.7, dwell: 3 },
+  { s: 0.35, dwell: 2, fast: true },
 ]
 
-/** The person framed: 1.7 m person, U ≈ 1.8 m. */
-export const PERSON_S = 0.25
+/** Viewing pace: ~5 s per decade. The faster option is three times that. */
+export const TOUR_SPEED = 0.2
+export const TOUR_SPEED_FAST = 0.6
+
+/** The person framed (HERO A): the student on the grass, U ≈ 2.2 m. */
+export const PERSON_S = 0.35
 
 export class Controller {
   params: ZoomParams
@@ -56,6 +65,10 @@ export class Controller {
   resetting = false
   plan: AutopilotPlan | null = null
   planT = 0
+  /** Cruise speed of the tour (decades/s): TOUR_SPEED or TOUR_SPEED_FAST. */
+  speed = TOUR_SPEED
+  /** The keys the running plan was built from (to re-time it when the pace changes). */
+  private planKeys: readonly AutopilotKey[] = []
   keys = { zoomIn: false, zoomOut: false, left: false, right: false, up: false, down: false }
   /** Bumped on every user input (HUD uses it to stop the opening tour, etc.). */
   inputs = 0
@@ -80,9 +93,22 @@ export class Controller {
   }
 
   /** Start the tour (or a custom key list) from the current scale. */
-  play(keys: readonly AutopilotKey[] = TOUR, speed = 0.8) {
+  play(keys: readonly AutopilotKey[] = TOUR, speed = this.speed) {
     if (this.params.reducedMotion) return
     this.plan = buildAutopilot(this.zoom.s, keys, speed)
+    this.planKeys = keys
+    this.planT = 0
+  }
+
+  /** Change the tour's pace; a running tour continues from where it is at the new pace. */
+  setSpeed(speed: number) {
+    this.speed = speed
+    if (!this.plan) return
+    const a = autopilotAt(this.plan, this.planT)
+    const rest = this.planKeys.slice(Math.max(0, a.segment + (a.dwelling ? 1 : 0)))
+    if (!rest.length) return
+    this.plan = buildAutopilot(this.zoom.s, rest, speed)
+    this.planKeys = rest
     this.planT = 0
   }
 
