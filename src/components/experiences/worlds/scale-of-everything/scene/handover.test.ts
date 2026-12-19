@@ -12,7 +12,13 @@ import { nodeTransform } from '../engine/relative'
 import { getNode, type NodeId } from '../engine/scale-graph'
 import { createSpikeGraph, SPIKE_FOV_Y, SPIKE_S_MAX, SPIKE_S_MIN, SPIKE_VIEW_FRAME } from '../engine/spike-graph'
 import { K_MAX, nearestContentU, projectedRadiusPx, SKY_DEPTH_U, type Viewport } from '../engine/visibility'
-import { sinkFor } from './sink'
+import { opaqueLayerOf, SINK, sinkFor } from './sink'
+import { descendants } from '../engine/scale-graph'
+import { HEIGHT_ABOVE_HOME, pitchLimitAt } from '../engine/inward-graph'
+import { SINK_LAYER } from '../engine/label'
+import { edgeMorph, LOCAL_HANDOVER_S } from './inward/carbon'
+import { inwardLook } from './inward/chromatin'
+import { LOCAL_RADIUS_NM } from './inward/nucleosome'
 import { dorsalHeight, plateau, surfaceFrame } from './surface'
 import { DIMMED, distanceDim, heliosphereWeights, luminousGain, type SizeContext } from './weights'
 
@@ -41,10 +47,48 @@ function sizeContext(f: Frame): SizeContext {
   }
 }
 
+/** The inward chain: the skin and everything under it. */
+const INWARD = new Set<NodeId>(['skin', ...descendants(graph, 'skin')])
+/** Below this s the eye is under the skin surface: nothing outside the skin can be seen. */
+const S_UNDER_SKIN = Math.log10(HEIGHT_ABOVE_HOME.skinSurface)
+/** Focus-sink layer of each inward node (sink.ts); nodes inside the nucleus are covered by it. */
+const LAYER: Record<NodeId, number> = { skin: 0, corneocytes: 0, ...SINK_LAYER }
+const INSIDE_NUCLEUS = new Set<NodeId>(['chromatin', 'nucleosome', 'atoms', 'carbon', 'c12'])
+
+/**
+ * How much of a node the tissue lets through (1 = nothing in front). Outside the skin: nothing
+ * once the eye is under the skin surface. Inward: the opacity of its focus-sink layer times the
+ * transparency of every covering layer above it (the nucleus envelope covers its interior).
+ * Below the sink, the molecular visuals' own rules (identical handovers, the depth cue, the
+ * opaque HOME atom over its nucleus).
+ */
+function tissueVisibility(f: Frame, id: NodeId): number {
+  if (!INWARD.has(id)) return f.s < S_UNDER_SKIN ? 0 : 1
+  const st = sinkFor(f.U, VP.height / 2, SPIKE_FOV_Y)
+  const i = LAYER[id]
+  let v = st.layers[i].alpha
+  // The HOME cell covers its nucleus (L1 over L2…), the envelope covers the nucleus' interior.
+  const covers = (j: number) => SINK.covering[j] || (j === 1 && (id === 'nucleus' || INSIDE_NUCLEUS.has(id))) || (j === 2 && INSIDE_NUCLEUS.has(id))
+  for (let j = 0; j < i; j++) v *= 1 - st.layers[j].alpha * (covers(j) ? 1 : 0)
+  if (id === 'chromatin' && f.s < LOCAL_HANDOVER_S) {
+    // Everything the chromatin still draws is ≥ LOCAL_RADIUS_NM from HOME: the depth cue (in U).
+    const d = LOCAL_RADIUS_NM * 1e-9 / f.U
+    v *= Math.exp(-Math.max(0, d - 2) / inwardLook(f.s).fogLength)
+  }
+  if (id === 'c12') v *= edgeMorph(f.s) > 0 ? 1 : 0 // behind the opaque HOME atom until its edge softens
+  return v
+}
+
+/** Band edges where the same pixels are drawn by another node on both sides (exact handovers). */
+const IDENTICAL_HANDOVER: Record<NodeId, string> = {
+  atoms: 'the chromatin visual draws the same atoms with the same shader until s = −8 (LOCAL_HANDOVER_S)',
+}
+
 /** Brightest thing a node can put on screen in this frame (1 = full), from the weights the visuals use. */
 function visibleWeight(f: Frame, id: NodeId): number {
   const draws = [...f.draws.values(), ...f.sky].filter((d) => d.id === id)
   if (!draws.length) return 0
+  if (tissueVisibility(f, id) <= INVISIBLE) return 0
   const node = getNode(graph, id)
   // Solid geometry has no weight: it may only leave while it is below 1.5 px.
   if (!node.luminous && id !== 'heliosphere') return Math.max(...draws.map((d) => (d.px >= 1.5 ? 1 : 0)))
@@ -75,8 +119,10 @@ describe('handovers', () => {
     for (const node of graph.nodes.values()) {
       for (const edge of node.band) {
         if (edge <= SPIKE_S_MIN || edge >= SPIKE_S_MAX) continue
+        if (IDENTICAL_HANDOVER[node.id] && edge === node.band[1]) continue
         const inside = edge === node.band[0] ? edge + 1e-4 : edge - 1e-4
-        for (const [yaw, pitch] of VIEWS) {
+        for (const [yaw, pitch0] of VIEWS) {
+          const pitch = Math.sign(pitch0) * Math.min(Math.abs(pitch0), pitchLimitAt(inside))
           const f = frameAt(inside, yaw, pitch)
           const w = visibleWeight(f, node.id)
           checked++
@@ -94,7 +140,8 @@ describe('handovers', () => {
     let where = ''
     const ids: NodeId[] = ['sun', 'alpha-centauri-a', 'solar-neighbourhood', 'milky-way', 'andromeda', 'heliosphere', 'observable-universe']
     let prev = new Map<NodeId, number>()
-    for (let i = Math.ceil(SPIKE_S_MIN * 1000); i <= Math.floor(SPIKE_S_MAX * 1000); i += 1) {
+    // These are all outside the skin: below S_UNDER_SKIN the eye is inside the tissue and they cannot be seen.
+    for (let i = Math.ceil(Math.max(SPIKE_S_MIN, S_UNDER_SKIN) * 1000); i <= Math.floor(SPIKE_S_MAX * 1000); i += 1) {
       if (i % 7 !== 0) continue // a 0.007-decade comb keeps this fast; steps are scaled to 0.001
       const s = i / 1000
       const f = frameAt(s)
@@ -187,7 +234,13 @@ describe('handovers', () => {
 
   it('the HUD names what dominates the frame at the landmark stops', () => {
     const want: [number, NodeId[]][] = [
-      [-5.2, ['nucleus']],
+      [-13.5, ['c12']],
+      [-11, ['carbon']],
+      [-9.2, ['carbon']],
+      [-8.4, ['atoms']],
+      [-7.8, ['nucleosome']],
+      [-6.6, ['chromatin']],
+      [-5.0, ['nucleus']],
       [-4.6, ['nucleus', 'living-cell', 'living-layer']],
       [-3.5, ['corneocytes']],
       [-2.3, ['corneocytes', 'skin']],
@@ -207,7 +260,7 @@ describe('handovers', () => {
       const label = frameLabel(graph, VP, {
         view: f.view,
         drawn: new Set([...f.draws.values(), ...f.sky].map((d) => d.id)),
-        upperOpaque: sinkFor(10 ** s, 900, SPIKE_FOV_Y).alpha >= 0.5,
+        opaqueLayer: opaqueLayerOf(sinkFor(10 ** s, 900, SPIKE_FOV_Y)),
       })
       got.push(`${s}: ${label}`)
       expect(ok, `s=${s} named ${label}`).toContain(label)

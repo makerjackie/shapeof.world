@@ -15,6 +15,7 @@ import { createSpikeGraph, SPIKE_FOV_Y, SPIKE_VIEW_FRAME } from '../engine/spike
 import type { Controller } from '../controller'
 import { spikeRegistry } from './registry'
 import { ScaleRenderer, type ProbeReading, type SinkState } from './renderer'
+import { opaqueLayerOf } from './sink'
 
 export type DebugMode = 'none' | 'naive' | 'bigmesh' | 'k'
 
@@ -117,7 +118,7 @@ function Driver(p: SpikeCanvasProps) {
           ? frameLabel(graph, vp, {
               view: frame.view,
               drawn: new Set([...frame.draws.values(), ...frame.sky].map((d) => d.id)),
-              upperOpaque: renderer.sink.alpha >= 0.5,
+              opaqueLayer: opaqueLayerOf(renderer.sink),
             })
           : graph.root,
         anchor: cam.anchor,

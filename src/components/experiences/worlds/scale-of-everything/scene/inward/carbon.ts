@@ -1,0 +1,334 @@
+/**
+ * The atoms around HOME, below s = −8: the van der Waals spheres become electron density.
+ *
+ * Above s = −8 the nucleosome visual draws these atoms itself (hard spheres). From s = −8 the
+ * chromatin visual leaves out every atom within 2 nm of HOME and this visual draws them with
+ * the same shading, so the handover is pixel-identical. Then each atom's edge morphs from the
+ * hard sphere to its physical profile: the opacity of a column through the atom,
+ *   α = 1 − exp(−κ · F / F0),
+ * where F is the electron column density along the view ray from the eye onward (from the
+ * Hartree–Fock density of carbon, carbon-density.ts, scaled to each element's van der Waals
+ * radius) and F0 makes α = ½ at the van der Waals radius, so at κ = 1 the soft edge sits where
+ * the hard sphere was. Then κ falls (an exposure, not a change of the atom): the atom turns
+ * from a soft ball into a faint cloud and the nucleus shows through as one bright point.
+ * When the eye is inside an atom's cloud that atom is drawn over the whole screen.
+ */
+import { AdditiveBlending, CustomBlending, DataTexture, FloatType, InstancedBufferAttribute, InstancedBufferGeometry, BufferAttribute, Mesh, NearestFilter, OneFactor, OneMinusSrcAlphaFactor, RedFormat, Vector2, Vector3, type ShaderMaterial } from 'three'
+import type { FrameDraw } from '../../engine/frame'
+import { BOHR_M } from '../../engine/inward-graph'
+import { getNode } from '../../engine/scale-graph'
+import { FRAG_END, FRAG_HEAD, FRAG_START, VERT_HEAD, VERT_TAIL, worldMaterial } from '../shaders'
+import type { FrameContext, VisualContext, VisualFactory } from '../visual-types'
+import { F0, SLAB_TABLE, slabColumn } from './carbon-density'
+import { chromatinShared, inwardLook, startInwardPreload } from './chromatin'
+import { qrot, type Quat, type V3 } from './field'
+
+void AdditiveBlending
+
+const smooth = (a: number, b: number, x: number) => {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)))
+  return t * t * (3 - 2 * t)
+}
+
+/** s at which the carbon node takes the local atoms over from the nucleosome visual. */
+export const LOCAL_HANDOVER_S = -8
+/** Hard → physical edge. */
+export function edgeMorph(s: number): number {
+  return smooth(-8.4, -9.4, s)
+}
+/**
+ * Exposure κ: 1 while the soft edge forms, then down ~2.4 decades per decade to a dim floor. It
+ * starts falling as the atom grows to fill the frame (s ≈ −9.2), so what fills it is the radial
+ * fall-off of the density (dense core, faint shell), never a flat wall.
+ */
+export function kappa(s: number): number {
+  const t = smooth(-8.8, -10.8, s)
+  return 10 ** (-4.8 * t)
+}
+
+/** log10 F(b, h) table on SLAB_TABLE's grid, 64×64 (computed once, ~50 ms). */
+let slabTex: DataTexture | null = null
+const SLAB_N = 64
+function slabTexture(): DataTexture {
+  if (slabTex) return slabTex
+  const { bMin, bMax, hMin, hMax } = SLAB_TABLE
+  const data = new Float32Array(SLAB_N * SLAB_N)
+  for (let j = 0; j < SLAB_N; j++) {
+    const h = 10 ** (hMin + ((hMax - hMin) * j) / (SLAB_N - 1))
+    for (let i = 0; i < SLAB_N; i++) {
+      const b = 10 ** (bMin + ((bMax - bMin) * i) / (SLAB_N - 1))
+      data[j * SLAB_N + i] = Math.log10(Math.max(1e-30, slabColumn(b, h, 90)))
+    }
+  }
+  slabTex = new DataTexture(data, SLAB_N, SLAB_N, RedFormat, FloatType)
+  slabTex.minFilter = NearestFilter
+  slabTex.magFilter = NearestFilter
+  slabTex.needsUpdate = true
+  return slabTex
+}
+
+const CLOUD_VERT = /* glsl */ `
+${VERT_HEAD}
+attribute vec3 iCentre;
+attribute float iRadius;
+attribute vec3 iColor;
+uniform float uOutlineView;
+uniform float uSoft;
+varying vec3 vCentre;
+varying float vRadius;
+varying vec3 vColor;
+void main() {
+  float k = length(modelViewMatrix[0].xyz);
+  vec4 cv = modelViewMatrix * vec4(iCentre, 1.0);
+  float rv = iRadius * k;
+  float re = mix(rv, rv * 1.6, uSoft); // the density reaches ~1.6 van der Waals radii
+  float d = length(cv.xyz);
+  vCentre = cv.xyz;
+  vRadius = rv;
+  vColor = iColor;
+  vec4 mvPosition;
+  if (d < re * 1.3) {
+    // Eye inside the cloud: cover the screen just beyond the near plane.
+    gl_Position = vec4(position.xy, -0.9999, 1.0);
+    mvPosition = vec4(0.0, 0.0, -1.0, 1.0);
+  } else {
+    vec3 dir = cv.xyz / d;
+    // (ux, uy) counter-clockwise as seen from the eye, so the quad is front-facing.
+    vec3 ux = normalize(cross(dir, abs(dir.y) < 0.99 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0)));
+    vec3 uy = cross(ux, dir);
+    float h = re * d / sqrt(max(d * d - re * re, 1e-12 * d * d)) + uOutlineView * d;
+    float front = min(re, d * 0.5);
+    vec3 q = cv.xyz - dir * front;
+    float sc = (d - front) / d;
+    mvPosition = vec4(q + (ux * position.x + uy * position.y) * h * sc, 1.0);
+    gl_Position = projectionMatrix * mvPosition;
+  }
+  ${VERT_TAIL}
+}
+`
+
+const CLOUD_FRAG = /* glsl */ `
+${FRAG_HEAD}
+uniform mat4 projectionMatrix;
+uniform vec2 uRes;
+uniform float uOutlineView;
+uniform float uOutlineDepth;
+uniform float uPxPerView;
+uniform vec3 uFogColor;
+uniform float uFogLength;
+uniform float uSat;
+uniform float uSoft;
+uniform float uKappa;
+uniform float uF0;
+uniform float uBohrPerView;
+uniform sampler2D tSlab;
+uniform vec4 uSlab; // bMin, bMax, hMin, hMax (log10 bohr)
+varying vec3 vCentre;
+varying float vRadius;
+varying vec3 vColor;
+const vec3 OUTLINE = vec3(0.018, 0.012, 0.010);
+const float CARBON_VDW_BOHR = ${(1.7e-10 / BOHR_M).toFixed(6)};
+float slabAt(float lb, float lh) {
+  float x = clamp((lb - uSlab.x) / (uSlab.y - uSlab.x), 0.0, 1.0) * ${SLAB_N - 1}.0;
+  float y = clamp((lh - uSlab.z) / (uSlab.w - uSlab.z), 0.0, 1.0) * ${SLAB_N - 1}.0;
+  ivec2 i0 = ivec2(floor(vec2(x, y)));
+  ivec2 i1 = min(i0 + 1, ivec2(${SLAB_N - 1}));
+  vec2 f = vec2(x, y) - vec2(i0);
+  float a = texelFetch(tSlab, ivec2(i0.x, i0.y), 0).r;
+  float b = texelFetch(tSlab, ivec2(i1.x, i0.y), 0).r;
+  float c = texelFetch(tSlab, ivec2(i0.x, i1.y), 0).r;
+  float d = texelFetch(tSlab, ivec2(i1.x, i1.y), 0).r;
+  return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+// Column (e/bohr²) of a carbon-shaped density from the eye onward; b and z in carbon-bohr.
+float columnFromEye(float b, float z) {
+  float lb = log2(max(b, 1e-4)) * 0.30103;
+  float full = pow(10.0, slabAt(lb, uSlab.w));
+  float part = pow(10.0, slabAt(lb, log2(max(abs(z), 1e-6)) * 0.30103));
+  return 0.5 * (full + sign(z) * part);
+}
+void main() {
+  ${FRAG_START}
+  vec2 ndc = gl_FragCoord.xy / uRes * 2.0 - 1.0;
+  vec3 dir = normalize(vec3(ndc.x / projectionMatrix[0][0], ndc.y / projectionMatrix[1][1], -1.0));
+  float b = dot(dir, vCentre);
+  float c2 = dot(vCentre, vCentre);
+  float perp = sqrt(max(c2 - b * b, 0.0));
+  float pxPer = uPxPerView / max(abs(b), 1e-30);
+  // Hard sphere (identical to the nucleosome impostor).
+  vec4 hard = vec4(0.0);
+  // Depth of the cloud's front along this ray (the same whether drawn as a quad or, with the
+  // eye inside, over the whole screen), so what it covers does not change at that switch.
+  float reF = mix(vRadius, vRadius * 1.6, uSoft);
+  vec4 clipF = projectionMatrix * vec4(dir * max(b - reF, projectionMatrix[3][2] / (projectionMatrix[2][2] - 1.0) * 1.001), 1.0);
+  float depth = clamp(0.5 * clipF.z / clipF.w + 0.5, 0.0, 1.0);
+  float edge = (vRadius - perp) * pxPer;
+  float tt = b - sqrt(max(vRadius * vRadius - perp * perp, 0.0));
+  // tt ≤ 0: the eye is inside the hard sphere (it is fully soft by then); keep the cloud depth.
+  if (edge >= -0.5 && b > 0.0 && tt > 0.0) {
+    vec3 hit = dir * tt;
+    vec3 n = normalize(hit - vCentre);
+    float lit = 0.74 + 0.16 * max(0.0, dot(n, uSunDir)) + 0.10 * max(0.0, -dot(n, dir));
+    float a = clamp(edge + 0.5, 0.0, 1.0);
+    hard = vec4(mix(OUTLINE, vColor * lit, a), 1.0);
+    vec4 clip = projectionMatrix * vec4(hit, 1.0);
+    depth = 0.5 * clip.z / clip.w + 0.5;
+  } else if (b > 0.0) {
+    float oe = (vRadius - perp) * pxPer + uOutlineView * uPxPerView;
+    if (oe > -0.5) {
+      hard = vec4(OUTLINE, clamp(oe + 0.5, 0.0, 1.0));
+      vec4 clip = projectionMatrix * vec4(dir * (b + uOutlineDepth), 1.0);
+      depth = 0.5 * clip.z / clip.w + 0.5;
+    }
+  }
+  hard.rgb *= hard.a;
+  // Physical profile: column from the eye, in units of the element-scaled carbon density.
+  vec4 soft = vec4(0.0);
+  if (uSoft > 0.0) {
+    float scale = CARBON_VDW_BOHR / (vRadius * uBohrPerView);
+    float bb = perp * uBohrPerView * scale;
+    float zz = b * uBohrPerView * scale;
+    float F = columnFromEye(bb, zz) / scale;
+    float a = 1.0 - exp(-uKappa * F / uF0);
+    vec3 cloud = mix(vColor, vec3(0.62, 0.58, 0.54), 0.5 * uSoft);
+    soft = vec4(cloud * a, a);
+  }
+  vec4 o = mix(hard, soft, uSoft);
+  if (o.a < 0.002) discard;
+  vec3 col = o.rgb / o.a;
+  float fog = exp(-max(0.0, max(b, 0.0) - 1.0) / uFogLength);
+  col = mix(uFogColor, col, fog);
+  float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
+  col = mix(vec3(lum), col, uSat);
+  gl_FragDepth = depth;
+  gl_FragColor = vec4(col, 1.0);
+  ${FRAG_END}
+  gl_FragColor = vec4(gl_FragColor.rgb * o.a, o.a);
+}
+`
+
+interface LocalAtom {
+  p: V3
+  r: number
+  c: V3
+}
+
+let localCache: LocalAtom[] | null = null
+/** The HOME nucleosome's atoms within LOCAL_RADIUS_NM of HOME, in the 'atoms' node (HOME at the origin). */
+function localAtoms(toUnits: number): LocalAtom[] | null {
+  if (localCache) return localCache
+  const s = chromatinShared()
+  if (!s?.done) return null
+  const t = s.tmpl
+  const q: Quat = [s.field.quat[0], s.field.quat[1], s.field.quat[2], s.field.quat[3]]
+  const c0: V3 = [s.field.centre[0], s.field.centre[1], s.field.centre[2]]
+  const out: LocalAtom[] = []
+  for (let i = 0; i < t.n.atoms; i++) {
+    const o = (t.base.atoms + i) * 16
+    if (t.data[o + 11] < 0.5) continue
+    const p = qrot(q, [t.data[o], t.data[o + 1], t.data[o + 2]])
+    // Chromatin frame (nm, HOME at the origin) → this node's units.
+    out.push({ p: [(p[0] + c0[0]) * toUnits, (p[1] + c0[1]) * toUnits, (p[2] + c0[2]) * toUnits], r: t.data[o + 3] * toUnits, c: [t.data[o + 8], t.data[o + 9], t.data[o + 10]] })
+  }
+  return (localCache = out)
+}
+
+export const carbonVisual: VisualFactory = (draw: FrameDraw, ctx: VisualContext) => {
+  startInwardPreload()
+  const node = getNode(ctx.graph, draw.id)
+  const toUnits = 1e-9 / node.unitM
+  const geom = new InstancedBufferGeometry()
+  geom.setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3))
+  geom.setIndex([0, 1, 2, 0, 2, 3])
+  const u = {
+    uRes: { value: new Vector2(1, 1) },
+    uOutlineView: { value: 0 },
+    uOutlineDepth: { value: 0 },
+    uPxPerView: { value: 1 },
+    uFogColor: { value: new Vector3() },
+    uFogLength: { value: 6 },
+    uSat: { value: 1 },
+    uSoft: { value: 0 },
+    uKappa: { value: 1 },
+    uF0: { value: F0 },
+    uBohrPerView: { value: 1 },
+    tSlab: { value: slabTexture() },
+    uSlab: { value: [SLAB_TABLE.bMin, SLAB_TABLE.bMax, SLAB_TABLE.hMin, SLAB_TABLE.hMax] },
+  }
+  const mat: ShaderMaterial = worldMaterial({ vertexShader: CLOUD_VERT, fragmentShader: CLOUD_FRAG, uniforms: u, transparent: true })
+  mat.blending = CustomBlending
+  mat.blendSrc = OneFactor
+  mat.blendDst = OneMinusSrcAlphaFactor
+  mat.blendSrcAlpha = OneFactor
+  mat.blendDstAlpha = OneMinusSrcAlphaFactor
+  const mesh = new Mesh(geom, mat)
+  mesh.frustumCulled = false
+  mesh.renderOrder = 2
+  let atoms: LocalAtom[] | null = null
+  let centre: Float32Array | null = null
+  let radius: Float32Array | null = null
+  let color: Float32Array | null = null
+
+  const cell = draw.chunk ?? { centre: [0, 0, 0] as V3, half: [22, 22, 22] as V3 }
+  const setup = () => {
+    const all = localAtoms(toUnits)
+    if (!all) return false
+    // This chunk's atoms (centre inside its cell), relative to the chunk centre.
+    const c = cell.centre
+    atoms = all
+      .filter((a) => [0, 1, 2].every((k) => a.p[k] >= c[k] - cell.half[k] && a.p[k] < c[k] + cell.half[k]))
+      .map((a) => ({ ...a, p: [a.p[0] - c[0], a.p[1] - c[1], a.p[2] - c[2]] as V3 }))
+    const n = atoms.length
+    centre = new Float32Array(n * 3)
+    radius = new Float32Array(n)
+    color = new Float32Array(n * 3)
+    geom.setAttribute('iCentre', new InstancedBufferAttribute(centre, 3))
+    geom.setAttribute('iRadius', new InstancedBufferAttribute(radius, 1))
+    geom.setAttribute('iColor', new InstancedBufferAttribute(color, 3))
+    return true
+  }
+
+  const update = (d: FrameDraw, fc: FrameContext) => {
+    const s = fc.view.s
+    if (s > LOCAL_HANDOVER_S || (!atoms && !setup())) {
+      geom.instanceCount = 0
+      return
+    }
+    const look = inwardLook(s)
+    const dpr = ctx.pxScale.value
+    const focal = fc.vp.height / (2 * Math.tan(fc.vp.fovY / 2))
+    const g = edgeMorph(s)
+    u.uRes.value.set(fc.vp.width, fc.vp.height)
+    u.uPxPerView.value = focal
+    u.uOutlineView.value = ((1.6 * dpr) / focal) * (1 - g)
+    u.uOutlineDepth.value = 0.25e-9 / fc.view.U
+    u.uFogColor.value.copy(look.fogColor)
+    u.uFogLength.value = look.fogLength
+    u.uSat.value = look.sat
+    u.uSoft.value = g
+    u.uKappa.value = kappa(s)
+    const M = d.matrix
+    const k = Math.hypot(M[0], M[1], M[2])
+    // bohr per view unit: view units are U metres.
+    u.uBohrPerView.value = fc.view.U / BOHR_M
+    void k
+    mat.depthWrite = g < 0.01
+    // Back to front.
+    const order = atoms!
+      .map((a, i) => {
+        const vz = M[2] * a.p[0] + M[6] * a.p[1] + M[10] * a.p[2] + M[14]
+        return { i, vz }
+      })
+      .sort((x, y) => x.vz - y.vz)
+    order.forEach(({ i }, j) => {
+      const a = atoms![i]
+      centre!.set(a.p, j * 3)
+      radius![j] = a.r
+      color!.set(a.c, j * 3)
+    })
+    for (const n of ['iCentre', 'iRadius', 'iColor']) (geom.getAttribute(n) as InstancedBufferAttribute).needsUpdate = true
+    geom.instanceCount = atoms!.length
+  }
+
+  return { object: mesh, update, dispose: () => (geom.dispose(), mat.dispose()) }
+}

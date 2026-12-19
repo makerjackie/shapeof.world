@@ -267,7 +267,7 @@ export function ScaleOfEverything({ controls }: { controls: ExperienceControls }
 
       {debug !== 'none' || probe ? (
         <pre className="soe-debug">
-          {`dbg ${debug}${probe ? ' · probe' : ''}\ns ${s.toFixed(3)}  anchor ${hud?.anchor ?? ''}\nslices ${hud?.slices ?? 0}  draws ${hud?.draws ?? 0}  calls ${hud?.calls ?? 0}  tris ${hud?.triangles ?? 0}\nsink ${hud?.sink.active ? `upper ${hud.sink.upperBlurPx.toFixed(0)}px α ${hud.sink.alpha.toFixed(2)}  lower ${hud.sink.lowerBlurPx.toFixed(0)}px` : 'off'}\n${(hud?.overLimit ?? []).map((o) => `over k (drawn): ${o.id} ${Number.isFinite(o.kEff) ? Math.round(o.kEff) : 'tiles'}`).join('\n')}`}
+          {`dbg ${debug}${probe ? ' · probe' : ''}\ns ${s.toFixed(3)}  anchor ${hud?.anchor ?? ''}\nslices ${hud?.slices ?? 0}  draws ${hud?.draws ?? 0}  calls ${hud?.calls ?? 0}  tris ${hud?.triangles ?? 0}\nsink ${hud?.sink.active ? hud.sink.layers.map((l, i) => `L${i} ${l.blurPx.toFixed(0)}px α ${l.alpha.toFixed(2)}`).join("  ") : 'off'}\n${(hud?.overLimit ?? []).map((o) => `over k (drawn): ${o.id} ${Number.isFinite(o.kEff) ? Math.round(o.kEff) : 'tiles'}`).join('\n')}`}
         </pre>
       ) : null}
     </div>

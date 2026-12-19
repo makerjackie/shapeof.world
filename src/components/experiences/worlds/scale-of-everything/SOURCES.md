@@ -164,9 +164,82 @@ test the engine, not measurements.
   ([PNAS, PMC390574](https://pmc.ncbi.nlm.nih.gov/articles/PMC390574)): 11–12 µm
   size threshold in culture.
 - Depth: living cells start **10–20 µm** below the surface (below the stratum corneum);
-  the spike puts the followed cell at **18 µm**.
+  the followed cell's top touches the dead layer at **10 µm**, its centre at **15.5 µm** (half-height 5.5 µm).
 
 ### `nucleus`
 - Mammalian nucleus **5–10 µm** across; the spike uses **7 µm**.
   BioNumbers [BNID 109953](https://bionumbers.hms.harvard.edu/bionumber.aspx?id=109953)
   and [BNID 100440](https://bionumbers.hms.harvard.edu/bionumber.aspx?id=100440).
+
+## Inside the nucleus (inward lane, C1)
+
+Molecular structures are files from the PDB archive, which is in the public domain:
+"data files contained in the PDB archive are available under the CC0 1.0 Universal (CC0 1.0)
+Public Domain Dedication" ([RCSB PDB usage policy](https://www.rcsb.org/pages/usage-policy)).
+They are converted offline by `tools/build-inward.mjs` into `assets/inward/` (142 KB). The
+colours of molecules follow the Goodsell convention (one flat, warm colour per kind of
+molecule, as in [RCSB PDB-101 Molecule of the Month](https://pdb101.rcsb.org/motm/motm-about));
+molecules have no colour at this size, and the world says so.
+
+### `nuclear-pore`
+- Nuclear pore complexes ≈ **10 per µm²** of nuclear envelope in HeLa cells (10.1 per µm²
+  averaged over genome-edited lines; Otsuka et al. 2023, *Nature*,
+  [PDF](https://salilab.org/pdf/Otsuka_Nature_2023.pdf)); 7 per µm² in MDCK cells
+  ([BioNumbers BNID 110698](https://bionumbers.hms.harvard.edu/bionumber.aspx?id=110698)).
+  Cytoplasmic ring ≈ **120 nm** across (**not verified** in this session against a primary
+  source). **Schematic:** pore positions (a jittered 0.316 µm lattice).
+
+### `chromatin`
+- Interphase chromatin is a disordered 5–24 nm chain at varying density, not a regular 30 nm
+  fibre: Ou et al. 2017, "ChromEMT", *Science* 357, eaag0025
+  ([PubMed 28751582](https://pubmed.ncbi.nlm.nih.gov/28751582/)). Nucleosomes gather in
+  "clutches": Ricci et al. 2015, *Cell* 160, 1145 (**not verified** in this session).
+- Density used: **1.5 × 10⁵ nucleosomes per µm³** (≈ 3 × 10⁷ nucleosomes, a diploid human
+  genome at ~200 bp per nucleosome, in a nucleus of ~200 µm³); linkers **20–64 bp**.
+- **Schematic (示意):** every chain path, linker length and orientation, the clutches, the 45 nm
+  mound under HOME (so nothing lies between the eye and HOME), and which nucleosome is followed.
+
+### `nucleosome-1kx5`
+- PDB **1KX5**: nucleosome core particle, 147 bp DNA + histone octamer, 1.94 Å. Davey, Sargent,
+  Luger, Mäder & Richmond 2002, *J. Mol. Biol.* 319, 1097
+  ([rcsb.org/structure/1KX5](https://www.rcsb.org/structure/1KX5)). CC0 1.0.
+- All 13 607 heavy atoms of model 1 are used (hydrogens omitted, first alternate location).
+  Atoms are drawn at their **Bondi (1964) van der Waals radii**: C 1.70, N 1.55, O 1.52,
+  P 1.80, S 1.80 Å (Bondi, *J. Phys. Chem.* 68, 441).
+- The followed carbon (HOME) is C5′ of nucleotide 2 of chain I (next to the dyad), chosen by
+  the build script because no other atom of the particle reaches into a cone above it.
+
+### `b-dna`
+- PDB **1BNA**: B-DNA dodecamer CGCGAATTCGCG. Drew, Wing, Takano, Broka, Tanaka, Itakura &
+  Dickerson 1981, *PNAS* 78, 2179 ([rcsb.org/structure/1BNA](https://www.rcsb.org/structure/1BNA)).
+  CC0 1.0. Its central base pairs give the linker templates; rise and twist are measured from
+  the crystal steps (mean **0.315 nm**, **36.3°** per bp; textbook B-DNA 0.34 nm, 10.5 bp per
+  turn, 2.0 nm wide).
+
+### `carbon-density`
+- Electron density of the carbon atom from its Hartree–Fock wave function in a Slater-type
+  basis (E = −37.688618960 Eh): Koga, Kanayama, Watanabe & Thakkar 1999, *Int. J. Quantum
+  Chem.* 71, 491 (doi:10.1002/(SICI)1097-461X(1999)71:6<491::AID-QUA6>3.0.CO;2-T), exponents and
+  coefficients as transcribed in [theochem/BFit](https://github.com/theochem/BFit)
+  `bfit/data/neutral/c.slater`. Checked in `physics.test.ts`: it integrates to 6 electrons and
+  has two shells (radial maxima near 0.17 and 1.2 bohr).
+- Bohr radius **5.29177210544 × 10⁻¹¹ m** (CODATA 2022,
+  [NIST](https://physics.nist.gov/cgi-bin/cuu/Value?bohrrada0)).
+- The drawn opacity of an atom is 1 − exp(−κ F / F0), F the electron column along the view
+  ray, F0 set so that the opacity is ½ at the van der Waals radius; κ is an exposure (it falls
+  as the camera enters the atom). Other elements use carbon's profile scaled to their radius
+  (**schematic**).
+
+### `carbon-12`
+- Carbon-12 rms charge radius **2.4702 ± 0.0022 fm** and helium-4 **1.6755 fm**: Angeli &
+  Marinova 2013, *At. Data Nucl. Data Tables* 99, 69 (doi:10.1016/j.adt.2011.12.006),
+  [IAEA online table](https://www-nds.iaea.org/radii).
+- **Schematic (示意):** the arrangement of the 12 nucleons. Nucleons have no fixed positions;
+  the picture uses the alpha-cluster model of ¹²C (three ⁴He-like clusters, Brink 1966), with
+  the cluster size from the ⁴He radius and the triangle scaled so the charge radius comes out
+  at 2.4702 fm (`c12.ts`, checked in `physics.test.ts`).
+
+### `proton-radius`
+- Proton rms charge radius **0.84075(64) fm** (CODATA 2022,
+  [NIST](https://physics.nist.gov/cgi-bin/cuu/Value?rp)). Each nucleon is drawn as a Gaussian
+  density with this rms radius.

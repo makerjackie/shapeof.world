@@ -15,15 +15,17 @@ import { projectedRadiusPx, type Viewport } from './visibility'
 /** Projected radius ≥ 10% of the screen height (≈ the object spans a fifth of the frame). */
 export const LABEL_MIN_FRACTION = 0.1
 
+/** The focus-sink layer (scene/sink.ts) each inner node lives in; it is hidden while a layer above is opaque. */
+export const SINK_LAYER: Readonly<Record<NodeId, number>> = { 'living-layer': 1, 'living-cell': 1, nucleus: 2, chromatin: 3, nucleosome: 3, atoms: 3, carbon: 3, c12: 3 }
 /** Nodes hidden under the dead-cell layer until the focus sink has thinned it. */
-export const BELOW_SINK: readonly NodeId[] = ['living-layer', 'living-cell', 'nucleus']
+export const BELOW_SINK: readonly NodeId[] = Object.keys(SINK_LAYER)
 
 export interface LabelInput {
   view: View
   /** Ids drawn this frame (any representation, sky included). */
   drawn: ReadonlySet<NodeId>
-  /** True while the focus sink's upper layer still hides what is below (alpha ≥ 0.5). */
-  upperOpaque: boolean
+  /** Topmost focus-sink layer that still hides what is below (alpha ≥ 0.5); nodes in deeper layers are skipped. */
+  opaqueLayer: number
 }
 
 /** Does the ray from the eye along −z hit the sphere (centre t, radius r)? */
@@ -41,7 +43,7 @@ export function frameLabel(graph: ScaleGraph, vp: Viewport, input: LabelInput): 
   for (const node of graph.nodes.values()) {
     if (node.renderer === 'sky') continue
     if (node.renderer !== 'frame' && !input.drawn.has(node.id)) continue
-    if (input.upperOpaque && BELOW_SINK.includes(node.id)) continue
+    if ((SINK_LAYER[node.id] ?? -1) > input.opaqueLayer) continue
     const tr = nodeTransform(graph, input.view, node.id)
     if (!centreRayHits(tr.t, tr.radiusU)) continue
     const px = projectedRadiusPx(tr.radiusU, tr.dist, vp)
