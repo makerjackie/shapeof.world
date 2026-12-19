@@ -86,7 +86,7 @@ float gaussRay(vec3 e, vec3 d, vec3 c, vec3 ax, vec3 ay, vec3 az, vec3 sig) {
   vec3 q = vec3(dot(e - c, ax), dot(e - c, ay), dot(e - c, az)) / sig;
   vec3 dd = vec3(dot(d, ax), dot(d, ay), dot(d, az)) / sig;
   float dd2 = dot(dd, dd);
-  float tq = dot(q, dd) / dd2;
+  float tq = -dot(q, dd) / dd2; // the ray parameter of closest approach
   // Only what lies ahead of the eye.
   if (tq < 0.0 && dot(q, q) > 9.0) return 0.0;
   float b2 = dot(q, q) - dot(q, dd) * dot(q, dd) / dd2;
@@ -95,7 +95,7 @@ float gaussRay(vec3 e, vec3 d, vec3 c, vec3 ax, vec3 ay, vec3 az, vec3 sig) {
 vec3 satelliteLight(vec3 e, vec3 d) {
   vec3 L = vec3(0.0);
 ${terms}
-  return L * 100.0;
+  return L;
 }
 `
 })()
