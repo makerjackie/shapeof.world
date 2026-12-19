@@ -12,6 +12,8 @@ import { createSpikeGraph, SPIKE_FOV_Y, SPIKE_S_MAX, SPIKE_S_MIN } from './engin
 import { getNode } from './engine/scale-graph'
 import { fieldHeightM, humanLength, powerOfTen } from './format'
 import { SpikeCanvas, type DebugMode, type Hud } from './scene/SpikeCanvas'
+import { humanAssets, preloadHumanAssets } from './scene/human/assets'
+import { useWorldLoadProgress } from '~/components/experiences/WorldLoadProgress'
 
 const DEBUG_MODES: DebugMode[] = ['none', 'naive', 'bigmesh', 'k']
 /** Poster frame: living cells under the skin, the deepest stop of the spike. */
@@ -44,6 +46,26 @@ export function ScaleOfEverything({ controls }: { controls: ExperienceControls }
     return c
   })
   const [hud, setHud] = useState<Hud | null>(null)
+  // The student, his hand and the grass's light maps load before the first frame (nothing pops in).
+  const progress = useWorldLoadProgress()
+  const txRef = useRef(tx)
+  txRef.current = tx
+  const [assetsReady, setAssetsReady] = useState(() => humanAssets() !== null)
+  useEffect(() => {
+    if (assetsReady) return
+    const abort = new AbortController()
+    preloadHumanAssets((loaded, total) => progress.report({ loaded, total, label: txRef.current('正在读取人物与草地') }), abort.signal)
+      .catch(() => undefined)
+      .finally(() => {
+        if (abort.signal.aborted) return
+        progress.finish()
+        setAssetsReady(true)
+      })
+    return () => {
+      abort.abort()
+      progress.finish()
+    }
+  }, [assetsReady, progress])
   const stage = useRef<HTMLDivElement>(null)
   const captureRef = useRef<(() => string | null) | null>(null)
   const interacted = useRef(false)
@@ -201,7 +223,7 @@ export function ScaleOfEverything({ controls }: { controls: ExperienceControls }
   return (
     <div className="soe-world" data-ready={hud ? 'true' : 'false'} data-s={s.toFixed(3)}>
       <div ref={stage} className="soe-stage" aria-label={tx('沿一条轴连续缩放的场景：滚轮或双指缩放，拖动旋转')}>
-        <SpikeCanvas controller={controller} debug={debug} probe={probe} rings={rings} mobile={mobile} onHud={setHud} captureRef={captureRef} />
+        {assetsReady && <SpikeCanvas controller={controller} debug={debug} probe={probe} rings={rings} mobile={mobile} onHud={setHud} captureRef={captureRef} />}
       </div>
 
       <div className="soe-readout" aria-live="off">

@@ -22,7 +22,9 @@
 import { DEG, mat3FromColumns, mat3Mul, mat3MulVec, mat3RotX, mat3RotZ, quatFromAxisAngle, quatFromMat3, type Mat3, type Vec3 } from './math'
 import { placementInAncestor } from './relative'
 import { buildScaleGraph, type ScaleGraph, type ScaleNodeSpec } from './scale-graph'
+import { HAND_LAYOUT, PERSON_LAYOUT } from './human-layout'
 import { earthPoseForSun, SUN_SITE } from './sun'
+import { sphereDrop } from './visibility'
 
 export const PARSEC_M = 3.0856775814913673e16
 export const KPC_M = PARSEC_M * 1e3
@@ -123,7 +125,10 @@ export const SPIKE_FOV_Y = 40 * DEG
 
 const NONE = 'none' as const
 /** Where the hand sits on the person, the skin patch on the hand, the dead-cell patch in the skin (parent units). */
-const HAND_IN_PERSON: Vec3 = [0.3123, 0.1456, 0.0789]
+/** The hand origin sits over HOME's spot on the back of the left hand (human-layout.ts, from the posed student). */
+const HAND_IN_PERSON: Vec3 = [0, 0, HAND_LAYOUT.h0]
+/** The person's origin is on the grass under HOME; it lies 12.3 m east and 6.8 m south of the ground origin. */
+const PERSON_IN_GROUND_M: [number, number] = [12.345, -6.789]
 const SKIN_IN_HAND: Vec3 = [0.0123, -0.0456, 0.2]
 const CORNEO_IN_SKIN: Vec3 = [0.1234, 0.0567, 0]
 
@@ -249,18 +254,22 @@ export function spikeNodeSpecs(opts: SpikeGraphOptions = {}): ScaleNodeSpec[] {
       note: { zh: '杭州西湖以西约 2 公里，地面纹理为示意', en: 'About 2 km west of West Lake, Hangzhou; texture is schematic' },
     },
     {
-      id: 'person', parent: 'ground', unitM: 1, radiusM: PERSON_HEIGHT_M / 2, sizeM: PERSON_HEIGHT_M,
-      offset: [12.345e-4, -6.789e-4, (PERSON_HEIGHT_M / 2) * 1e-4],
-      // The hand is its own node; the arm stops at the wrist, ≥ 5.9 cm from the hand origin.
-      hole: { centre: HAND_IN_PERSON, radiusM: 0.055 },
+      // Lying on the grass (origin on the ground, on the Earth's sphere under the tangent point's plane).
+      id: 'person', parent: 'ground', unitM: 1, radiusM: PERSON_LAYOUT.radiusM, sizeM: PERSON_HEIGHT_M,
+      offset: [PERSON_IN_GROUND_M[0] / 1e4, PERSON_IN_GROUND_M[1] / 1e4, sphereDrop(R_EARTH_M, PERSON_IN_GROUND_M[0] ** 2 + PERSON_IN_GROUND_M[1] ** 2) / 1e4],
+      // The hand is its own node; the sleeve's cuff is the person's nearest content to the hand origin.
+      hole: { centre: HAND_IN_PERSON, radiusM: PERSON_LAYOUT.holeM - 0.001 },
       renderer: 'mesh', band: [-6, 3.4], axisChild: 'hand', focusWindow: NONE,
       sources: ['person'], label: { zh: '人', en: 'Person' },
     },
     {
-      id: 'hand', parent: 'person', unitM: 0.1, radiusM: HAND_LENGTH_M / 2 + 0.005, sizeM: HAND_BREADTH_M,
-      offset: HAND_IN_PERSON, rot: quatFromAxisAngle([0, 0, 1], 0.4),
-      // Content box: 19 cm × 9 cm × 4 cm, back of the hand at z = +2.05 cm.
-      bounds: { min: [-0.95, -0.45, -0.2], max: [0.95, 0.45, 0.205] },
+      id: 'hand', parent: 'person', unitM: 0.1, radiusM: HAND_LAYOUT.reachM + 0.006, sizeM: HAND_BREADTH_M,
+      offset: HAND_IN_PERSON, rot: quatFromAxisAngle([0, 0, 1], HAND_LAYOUT.yawRad),
+      // Content box: wrist (under the cuff) to fingertips, from the grass to the knuckles.
+      bounds: {
+        min: [Math.max(HAND_LAYOUT.rect[0], -(PERSON_LAYOUT.wristM + 0.007)) / 0.1, HAND_LAYOUT.rect[2] / 0.1, (-HAND_LAYOUT.h0 - 0.004) / 0.1],
+        max: [HAND_LAYOUT.rect[1] / 0.1, HAND_LAYOUT.rect[3] / 0.1, 0.34],
+      },
       // The skin patch (1 cm square) is cut out of the hand mesh: a 4 mm sphere holds no hand triangle.
       hole: { centre: SKIN_IN_HAND, radiusM: 0.004 },
       renderer: 'mesh', band: [-6, 2.5], axisChild: 'skin', focusWindow: NONE,

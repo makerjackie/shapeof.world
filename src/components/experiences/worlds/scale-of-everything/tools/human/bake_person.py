@@ -56,6 +56,14 @@ def dominant(o, v, names, bones):
 
 
 body = bpy.data.objects["body"]
+# Smooth the low-poly MakeHuman meshes once (silhouettes are seen at up to ~2000 px).
+for o in list(bpy.data.objects):
+    if o.type == "MESH" and o.name in ("body", "body.male_casualsuit02", "body.shoes05", "body.short02"):
+        bpy.context.view_layer.objects.active = o
+        m = o.modifiers.new("smooth", "SUBSURF")
+        m.levels = m.render_levels = 1
+        m.uv_smooth = "PRESERVE_BOUNDARIES"
+        bpy.ops.object.modifier_apply(modifier=m.name)
 ALL_BONES = {g.name for g in body.vertex_groups if "." in g.name or g.name.startswith(("spine", "neck", "head", "root", "jaw"))}
 
 # ---------------------------------------------------------------- split off the left hand
@@ -92,13 +100,33 @@ keep = {hand.name}
 hand_path = os.path.join(OUT, "hand_piece.blend")
 bpy.data.libraries.write(hand_path, {hand} | {m for m in hand.data.materials if m}, fake_user=True)
 print("SAVED", hand_path)
-bpy.data.objects.remove(hand, do_unlink=True)
+# The hand stays in the scene as a shadow caster and occluder (it is not joined into the person).
+
+# ---------------------------------------------------------------- the wrist: where the hand node takes over
+# The hand node (bake_hand.py) draws the skin within R of its origin O = (0, 0, h0); the person keeps
+# the sleeve whole and drops its own skin there. R sits under the cuff, so the 3 mm overlap is hidden.
+import json  # noqa: E402
+
+hf = json.load(open(os.path.expanduser(A.get("hand", "~/sow/tmp/soe-human/hand/hand_frame.json"))))
+O = Vector((0.0, 0.0, hf["h0"]))
+suit = bpy.data.objects["body.male_casualsuit02"]
+cuff = min((v.co - O).length for v in suit.data.vertices)
+R_WRIST = cuff + 0.008
+bpy.context.view_layer.objects.active = body
+bpy.ops.object.mode_set(mode="EDIT")
+bm = bmesh.from_edit_mesh(body.data)
+for f in bm.faces:
+    f.select_set(any((v.co - O).length < R_WRIST for v in f.verts))
+bmesh.update_edit_mesh(body.data)
+bpy.ops.mesh.delete(type="FACE")
+bpy.ops.object.mode_set(mode="OBJECT")
+print("CUFF", round(cuff, 4), "R_WRIST", round(R_WRIST, 4))
 
 # ---------------------------------------------------------------- the person: drop what is never seen
 for n in ("body.eyelashes01", "body.high-poly"):
     if n in bpy.data.objects:
         bpy.data.objects.remove(bpy.data.objects[n], do_unlink=True)
-meshes = [o for o in bpy.data.objects if o.type == "MESH"]
+meshes = [o for o in bpy.data.objects if o.type == "MESH" and o is not hand]
 
 
 def find_images(mat):
@@ -129,7 +157,7 @@ def find_images(mat):
 
 
 # Per-object source info before joining: material -> (diffuse, normal, object kind id).
-KINDS = {"body": 1, "body.male_casualsuit02": 2, "body.shoes05": 3, "body.short02": 4, "body.eyebrow001": 5}
+KINDS = {"body": 1, "body.male_casualsuit02": 2, "body.shoes05": 3, "body.short02": 4, "body.eyebrow001": 5, "book": 6}
 src = {}
 for o in meshes:
     o.data.uv_layers.active.name = "src"
@@ -159,6 +187,12 @@ bmesh.update_edit_mesh(person.data)
 bpy.ops.mesh.delete(type="FACE")
 bpy.ops.object.mode_set(mode="OBJECT")
 print("PERSON", len(person.data.vertices), "verts", len(person.data.polygons), "faces")
+HOLE = min((v.co - O).length for v in person.data.vertices)
+json.dump({"cuff": cuff, "rWrist": R_WRIST, "hole": HOLE, "h0": hf["h0"],
+           "bbox": [[min(v.co[i] for v in person.data.vertices) for i in range(3)], [max(v.co[i] for v in person.data.vertices) for i in range(3)]],
+           "radius": max(v.co.length for v in person.data.vertices)},
+          open(os.path.join(OUT, "person_layout.json"), "w"), indent=1)
+print("HOLE", round(HOLE, 4))
 
 # ---------------------------------------------------------------- atlas UVs
 uv = person.data.uv_layers.new(name="atlas")
@@ -269,17 +303,22 @@ slot_src = [src.get(m.name) if m else None for m in person.data.materials]
 def bake(kind, bake_type, target, obj=None, **kw):
     obj = obj or person
     mats = [bake_material(kind, target, slot_src[i] if obj is person else None) for i in range(max(1, len(obj.data.materials)))]
+    # Swap slot by slot: clearing the material list would clamp every face's material index to 0.
     old = list(obj.data.materials)
-    obj.data.materials.clear()
-    for m in mats:
-        obj.data.materials.append(m)
+    if not old:
+        obj.data.materials.append(mats[0])
+    else:
+        for i, m in enumerate(mats):
+            obj.data.materials[i] = m
     bpy.ops.object.select_all(action="DESELECT")
     obj.select_set(True)
     bpy.context.view_layer.objects.active = obj
     bpy.ops.object.bake(type=bake_type, use_clear=True, margin=8, **kw)
-    obj.data.materials.clear()
-    for m in old:
-        obj.data.materials.append(m)
+    if not old:
+        obj.data.materials.clear()
+    else:
+        for i, m in enumerate(old):
+            obj.data.materials[i] = m
     for m in mats:
         bpy.data.materials.remove(m)
 
@@ -312,7 +351,7 @@ gm.use_nodes = True
 gm.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0.2, 0.3, 0.1, 1)
 ground.data.materials.append(gm)
 sc.world.light_settings.distance = 0.35
-for kind, btype in (("ao", "AO"), ("sun", "DIFFUSE")):
+for kind, btype in (("ao", "AO"), ("sun", "SHADOW")):
     img = new_image(f"person_{kind}", RES // 2, RES // 2)
     if btype == "DIFFUSE":
         sc.render.bake.use_pass_direct = True
@@ -322,19 +361,28 @@ for kind, btype in (("ao", "AO"), ("sun", "DIFFUSE")):
     save(img, f"person_{kind}.exr")
 
 # ---------------------------------------------------------------- the grass: cast shadow and contact AO
-gw = int(A.get("gres", 2048))
-gh = int(round(gw * (GY1 - GY0) / (GX1 - GX0)))
-for kind, btype in (("ao", "AO"), ("sun", "DIFFUSE")):
-    img = new_image(f"ground_{kind}", gw, gh)
-    gmat = bake_material("white", img, None)
-    ground.data.materials.clear()
-    ground.data.materials.append(gmat)
-    bpy.ops.object.select_all(action="DESELECT")
-    ground.select_set(True)
-    bpy.context.view_layer.objects.active = ground
-    bpy.ops.object.bake(type=btype, use_clear=True, margin=0)
-    save(img, f"ground_{kind}.exr")
-print("GROUND RECT", GX0, GX1, GY0, GY1)
+def bake_ground(tag, x0, x1, y0, y1, w):
+    """Sun visibility and AO on the grass in the rectangle [x0,x1]x[y0,y1] (person metres)."""
+    ground.location = ((x0 + x1) / 2, (y0 + y1) / 2, 0)
+    ground.scale = (x1 - x0, y1 - y0, 1)
+    h = int(round(w * (y1 - y0) / (x1 - x0)))
+    for kind, btype in (("ao", "AO"), ("sun", "SHADOW")):
+        img = new_image(f"{tag}_{kind}", w, h)
+        ground.data.materials[0] = bake_material("white", img, None)
+        bpy.ops.object.select_all(action="DESELECT")
+        ground.select_set(True)
+        bpy.context.view_layer.objects.active = ground
+        bpy.ops.object.bake(type=btype, use_clear=True, margin=0)
+        save(img, f"{tag}_{kind}.exr")
+    print("GROUND RECT", tag, x0, x1, y0, y1, w, h)
+
+
+# the plane was built 1x1 at the origin-centred rect: reset it to a unit plane
+bpy.context.view_layer.objects.active = ground
+ground.scale = (1 / (GX1 - GX0), 1 / (GY1 - GY0), 1)
+bpy.ops.object.transform_apply(scale=True)
+bake_ground("ground", GX0, GX1, GY0, GY1, int(A.get("gres", 2048)))
+bake_ground("groundhand", -0.16, 0.16, -0.12, 0.12, int(A.get("hres", 2048)))
 
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, "person.blend"))
 print("DONE")

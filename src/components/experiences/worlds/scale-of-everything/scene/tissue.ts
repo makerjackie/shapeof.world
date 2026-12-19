@@ -44,9 +44,9 @@ import { FRAG_END, FRAG_HEAD, FRAG_START, LIT_INSTANCED_VERT, LIT_VERT, worldMat
 import type { VisualContext, VisualFactory } from './visual-types'
 
 /** Linear skin albedo shared by hand, skin and dead cells. */
-const SKIN = [0.4, 0.235, 0.17] as const
+export const SKIN = [0.4, 0.235, 0.17] as const
 
-const SKIN_GLSL = /* glsl */ `
+export const SKIN_GLSL = /* glsl */ `
 uniform float uUnitM;
 uniform vec2 uOriginM;
 uniform float uInvU;

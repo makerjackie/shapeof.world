@@ -78,4 +78,7 @@ def shot(name, ortho, loc, rot, w=None, res=(RES, int(RES * 9 / 16))):
 
 shot("top.png", True, (CX, CY, 5), (0, 0, 0), W)
 shot("oblique.png", False, (CX + 1.2, CY - 2.6, 1.4), (math.radians(64), 0, math.radians(25)))
+if A.get("side"):
+    # the left hand from the south, level with the grass (is it resting on the ground?)
+    shot("side.png", True, (0.0, -3.0, 0.04), (math.radians(90), 0, 0), 0.4)
 print("PREVIEW", OUT)
