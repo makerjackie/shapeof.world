@@ -217,70 +217,75 @@ const scratch = {
   p: new T.Vector3(),
   q: new T.Vector3(),
   points: Array.from({ length: 5 }, () => new T.Vector3()),
+  dirs: Array.from({ length: 5 }, () => new T.Vector3()),
+  centre: new T.Vector3(),
 }
 
+/**
+ * Framing from directions, not pitch and yaw: near the zenith pitch differences collapse, which
+ * once zoomed the low shot into a blurred close-up of the soot-black engine bay (a near-black
+ * frame). The stage's angular size is the cone around its points; the camera blends from its rest
+ * composition to that cone as the stage leaves the rest frame.
+ */
 function operatorFrame(op: Operator, ctx: FrameContext, out: CameraFrame) {
   const s = scratch
   const portrait = ctx.aspect < 1
   const camera = s.c.copy(op.position).applyMatrix4(ctx.ship)
   const up = s.u.set(0, 1, 0).transformDirection(ctx.ship)
-  // Rest yaw: horizontally toward the rest point.
-  const toward = s.p.copy(op.restToward).applyMatrix4(ctx.ship).sub(camera)
-  toward.addScaledVector(up, -toward.dot(up)).normalize()
-  const forward = s.f.copy(toward)
+  // Rest framing: horizontally toward the rest point, pitched so the horizon sits at horizonAt.
+  const forward = s.f.copy(op.restToward).applyMatrix4(ctx.ship).sub(camera)
+  forward.addScaledVector(up, -forward.dot(up)).normalize()
   const right = s.r.crossVectors(forward, up).normalize()
-  const angles = (point: T.Vector3) => {
-    const d = s.d.subVectors(point, camera).normalize()
-    return { pitch: Math.asin(Math.max(-1, Math.min(1, d.dot(up)))), yaw: Math.atan2(d.dot(right), d.dot(forward)) }
-  }
   const restVfov = (portrait ? op.restVfovPortrait : hfovToVfov(op.restHfov, ctx.aspect)) * DEG
   const restPitch = (0.5 - op.horizonAt) * restVfov
+  const restDir = s.p.copy(forward).multiplyScalar(Math.cos(restPitch)).addScaledVector(up, Math.sin(restPitch))
+  const restUp = s.q.crossVectors(right, restDir).normalize()
   // The stage as seen from here: nose, nozzle, feet and a stretch of the flame below.
   const flame = Math.max(0, Math.min(24, ctx.height - 0.5))
-  const [nose, nozzle, feet, plume] = s.points
+  const [nose, nozzle, feet, plume, deck] = s.points
   nose.copy(ctx.nozzle).addScaledVector(ctx.axis, BOOSTER_LENGTH)
   nozzle.copy(ctx.nozzle)
   feet.copy(ctx.nozzle).addScaledVector(ctx.axis, -ctx.footDrop)
   plume.copy(ctx.nozzle).addScaledVector(ctx.axis, -Math.max(ctx.footDrop, flame))
-  const stage = [nose, nozzle, feet, plume].map(angles)
-  let top = Math.max(...stage.map((a) => a.pitch))
-  let bottom = Math.min(...stage.map((a) => a.pitch))
-  let yawMin = Math.min(...stage.map((a) => a.yaw))
-  let yawMax = Math.max(...stage.map((a) => a.yaw))
-  const span = top - bottom
-  // Lens: the stage fills `fill` of the height while followed, never tighter than minVfov.
-  let vfov = Math.max(op.minVfov * DEG, span / op.fill)
-  if (op.includeDeck) {
-    const deck = angles(s.q.set(0, 0, 0).applyMatrix4(ctx.ship))
-    top = Math.max(top, deck.pitch)
-    bottom = Math.min(bottom, deck.pitch - 0.25 * DEG)
-    yawMin = Math.min(yawMin, deck.yaw)
-    yawMax = Math.max(yawMax, deck.yaw)
-    vfov = Math.max(vfov, (top - bottom) / 0.62)
+  deck.set(0, 0, 0).applyMatrix4(ctx.ship)
+  const stage = [nose, nozzle, feet, plume]
+  const framed = op.includeDeck ? [...stage, deck] : stage
+  const dirs = framed.map((p, i) => s.dirs[i].copy(p).sub(camera).normalize())
+  // Follow framing: the cone round the points.
+  const centre = s.centre.set(0, 0, 0)
+  dirs.forEach((d) => centre.add(d))
+  centre.normalize()
+  let half = 0
+  for (const d of dirs) half = Math.max(half, Math.acos(Math.min(1, Math.max(-1, d.dot(centre)))))
+  const fill = op.includeDeck ? 0.62 : op.fill
+  // Vertical field that holds the cone in the narrower of the two frame directions.
+  const needHalf = Math.min(1.45, half / fill)
+  let followVfov = ctx.aspect >= 1 ? 2 * needHalf : 2 * Math.atan(Math.tan(needHalf) / ctx.aspect)
+  followVfov = Math.min(op.maxVfov * DEG, Math.max(op.minVfov * DEG, followVfov))
+  // How far the stage pokes out of the rest frame (normalised device units, 0 = at the edge).
+  const tanV = Math.tan(restVfov / 2)
+  const tanH = tanV * ctx.aspect
+  let overflow = 0
+  for (let i = 0; i < stage.length; i++) {
+    const d = dirs[i]
+    const z = d.dot(restDir)
+    if (z <= 0.05) {
+      overflow = 10
+      break
+    }
+    const x = Math.abs(d.dot(right) / z / tanH)
+    const y = Math.abs(d.dot(restUp) / z / tanV)
+    overflow = Math.max(overflow, Math.max(x, y) - 0.9)
   }
-  const aspectH = (v: number) => 2 * Math.atan(Math.tan(v / 2) * ctx.aspect)
-  // Wide enough horizontally for the yaw spread.
-  while (aspectH(vfov) < (yawMax - yawMin) * 1.25 && vfov < op.maxVfov * DEG) vfov *= 1.08
-  const widest = op.restIsWidest ? restVfov : op.maxVfov * DEG
-  vfov = Math.min(widest, Math.max(op.minVfov * DEG, vfov))
-  // Pitch: as close to the rest framing as the stage allows.
-  const margin = vfov * (op.alwaysFollow ? 0.1 : 0.04)
-  const low = top + margin - vfov / 2
-  const high = bottom - margin + vfov / 2
-  let pitch = op.alwaysFollow ? (top + bottom) / 2 : Math.min(high, Math.max(low, restPitch))
-  if (low > high) pitch = (top + bottom) / 2
-  pitch = Math.min(88 * DEG, Math.max(-60 * DEG, pitch))
-  const yaw = (yawMin + yawMax) / 2
-  const dir = s.d
-    .copy(forward)
-    .multiplyScalar(Math.cos(yaw))
-    .addScaledVector(right, Math.sin(yaw))
-    .multiplyScalar(Math.cos(pitch))
-    .addScaledVector(up, Math.sin(pitch))
+  const w = op.alwaysFollow ? 1 : Math.min(1, Math.max(0, overflow / 0.5)) ** 0.8
+  const dir = s.d.copy(restDir).multiplyScalar(1 - w).addScaledVector(centre, w).normalize()
+  let vfov = restVfov * (1 - w) + followVfov * w
+  if (op.restIsWidest) vfov = Math.min(vfov, restVfov)
   out.position.copy(camera)
   out.target.copy(camera).addScaledVector(dir, 100)
   // Looking steeply up, the world up is nearly along the view: lean the frame's up back toward
   // the camera so the roll stays steady.
+  const pitch = Math.asin(Math.min(1, Math.max(-1, dir.dot(up))))
   const steep = Math.max(0, (pitch - 55 * DEG) / (35 * DEG))
   out.up.copy(up).addScaledVector(forward, -1.4 * steep).normalize()
   out.vfov = vfov / DEG

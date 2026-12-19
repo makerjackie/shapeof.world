@@ -33,8 +33,7 @@ function contextAt(t: number, aspect: number): FrameContext {
   }
 }
 
-/** Share of the stage (nozzle and middle) on screen for a shot at time t. */
-function stageOnScreen(shot: ShotId, t: number, aspect: number) {
+function project(shot: ShotId, t: number, aspect: number) {
   const ctx = contextAt(t, aspect)
   const frame = shotFrame(shot, ctx, newCameraFrame())
   const camera = new T.PerspectiveCamera(frame.vfov, aspect, frame.near, 1e7)
@@ -42,11 +41,16 @@ function stageOnScreen(shot: ShotId, t: number, aspect: number) {
   camera.up.copy(frame.up)
   camera.lookAt(frame.target)
   camera.updateMatrixWorld()
-  const points = [ctx.nozzle.clone(), ctx.nozzle.clone().addScaledVector(ctx.axis, 23)]
-  return points.filter((p) => {
-    const v = p.project(camera)
-    return Math.abs(v.x) <= 1 && Math.abs(v.y) <= 1 && v.z < 1
-  }).length / points.length
+  const nozzle = ctx.nozzle.clone().project(camera)
+  const middle = ctx.nozzle.clone().addScaledVector(ctx.axis, 23).project(camera)
+  const nose = ctx.nozzle.clone().addScaledVector(ctx.axis, 47).project(camera)
+  return { nozzle, middle, nose }
+}
+
+/** Share of the stage (nozzle and middle) on screen for a shot at time t. */
+function stageOnScreen(shot: ShotId, t: number, aspect: number) {
+  const { nozzle, middle } = project(shot, t, aspect)
+  return [nozzle, middle].filter((v) => Math.abs(v.x) <= 1 && Math.abs(v.y) <= 1 && v.z < 1).length / 2
 }
 
 describe('landing shots', () => {
@@ -60,6 +64,18 @@ describe('landing shots', () => {
           total++
         }
         expect(seen / total, `${shot} at aspect ${aspect.toFixed(2)}`).toBeGreaterThan(0.95)
+      }
+    }
+  })
+
+  it('never zooms the low tracking shot into a crop of the stage (the pass-2 black frames)', () => {
+    for (const aspect of [16 / 9, 390 / 844]) {
+      for (let t = touchdown - 20; t <= touchdown - 3; t += 0.1) {
+        const { nozzle, nose } = project('legs', t, aspect)
+        // Nose and nozzle both on screen (seen end-on from below the stage can be small; it must
+        // never be a magnified crop of the dark engine bay).
+        expect(Math.abs(nose.x) <= 1 && Math.abs(nose.y) <= 1, `nose t=${t.toFixed(1)}`).toBe(true)
+        expect(Math.abs(nozzle.x) <= 1 && Math.abs(nozzle.y) <= 1, `nozzle t=${t.toFixed(1)}`).toBe(true)
       }
     }
   })
