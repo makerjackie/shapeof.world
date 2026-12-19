@@ -265,6 +265,13 @@ export const MISSION = {
   /** Legs start to open this long before touchdown and take this long, s. 示意 (no primary timing found) */
   legsLead: 6.4,
   legsDuration: 2.6,
+  /**
+   * After the feet touch the deck, the shock absorbers in the legs stop the last sink over this
+   * long, s. 示意: there is no public figure. With the 1.4 m/s touchdown it means about 0.2 m of
+   * stroke and a leg force about 1.5 times the weight while it lasts. The picture keeps the legs
+   * rigid; only the velocity and the forces panel use the stroke.
+   */
+  legStrokeTime: 0.3,
   /** Timeline keeps running this long after touchdown, s. */
   afterTouchdown: 10,
   /** Integrator step and recorded sample spacing, s. */
