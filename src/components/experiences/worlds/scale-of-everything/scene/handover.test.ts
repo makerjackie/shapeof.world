@@ -7,11 +7,10 @@ import { describe, expect, it } from 'vitest'
 import { cameraAt } from '../engine/camera'
 import { buildFrame, type Frame } from '../engine/frame'
 import { frameLabel } from '../engine/label'
-import { mat3MulVec, type Vec3 } from '../engine/math'
 import { nodeTransform } from '../engine/relative'
 import { getNode, type NodeId } from '../engine/scale-graph'
 import { createSpikeGraph, SPIKE_FOV_Y, SPIKE_S_MAX, SPIKE_S_MIN, SPIKE_VIEW_FRAME } from '../engine/spike-graph'
-import { K_MAX, nearestContentU, projectedRadiusPx, SKY_DEPTH_U, type Viewport } from '../engine/visibility'
+import { K_MAX, nearestContentU, projectedRadiusPx, type Viewport } from '../engine/visibility'
 import { sinkFor } from './sink'
 import { dorsalHeight, plateau, surfaceFrame } from './surface'
 import { DIMMED, distanceDim, heliosphereWeights, luminousGain, type SizeContext } from './weights'
@@ -119,47 +118,15 @@ describe('handovers', () => {
     expect(worst).toBeLessThan(0.02)
   })
 
-  it('the night sky and the 3D star clouds put the same points at the same pixels when they swap (≤ 0.15 px at 4K)', () => {
-    // The Milky Way is a volume drawn as a sky pass at every scale (no swap); the star field swaps.
-    for (const id of ['solar-neighbourhood'] as const) {
-      const node = getNode(graph, id)
-      // Find the switch: the last s drawn as sky.
-      let sSky = NaN
-      for (let i = 0; i < 4000; i++) {
-        const s = 8 + i * 0.002
-        const f = frameAt(s)
-        if (!f.sky.some((d) => d.id === id)) break
-        sSky = s
+  it('the Milky Way and the star field are one sky pass at every scale (no sky ↔ 3D swap)', () => {
+    // Both are drawn per pixel / per star from the eye's true place (scene/cosmic/galaxy.ts,
+    // scene/cosmic/stars.ts), so there is no switch whose two sides could disagree.
+    for (let i = 0; i <= 190; i++) {
+      const s = 8 + i * 0.1
+      const f = frameAt(s)
+      for (const id of ['milky-way', 'solar-neighbourhood'] as const) {
+        expect(f.sky.some((d) => d.id === id), `${id} drawn as sky at s=${s.toFixed(1)}`).toBe(true)
       }
-      expect(Number.isFinite(sSky), `${id} is drawn as sky at small s`).toBe(true)
-      const f = frameAt(sSky)
-      const tr = nodeTransform(graph, f.view, id)
-      expect(nearestContentU(graph, f.view, node, tr)).toBeGreaterThan(SKY_DEPTH_U)
-      // A sample of real directions: points on a shell just outside the hole (the nearest ones,
-      // the worst parallax) seen from the Sun (sky) and from the eye (3D).
-      const origin = node.hole?.centre ?? ([0, 0, 0] as Vec3)
-      const r = (node.hole?.radiusM ?? node.radiusM) / node.unitM
-      const f0 = VP.height / (2 * Math.tan(VP.fovY / 2))
-      let worst = 0
-      let onScreen = 0
-      for (let k = 0; k < 4000; k++) {
-        const z = 1 - (2 * (k + 0.5)) / 4000
-        const a = k * 2.399963
-        const u: Vec3 = [Math.sqrt(1 - z * z) * Math.cos(a), Math.sqrt(1 - z * z) * Math.sin(a), z]
-        const p: Vec3 = [origin[0] + u[0] * r * 1.0001, origin[1] + u[1] * r * 1.0001, origin[2] + u[2] * r * 1.0001]
-        const sky = mat3MulVec(tr.R, u)
-        const w = mat3MulVec(tr.R, p)
-        const v3: Vec3 = [tr.t[0] + w[0] * tr.scale, tr.t[1] + w[1] * tr.scale, tr.t[2] + w[2] * tr.scale]
-        if (sky[2] >= -0.2 || v3[2] >= 0) continue
-        const ps = [(f0 * sky[0]) / -sky[2], (f0 * sky[1]) / -sky[2]]
-        const p3 = [(f0 * v3[0]) / -v3[2], (f0 * v3[1]) / -v3[2]]
-        if (Math.abs(ps[0]) > VP.width / 2 || Math.abs(ps[1]) > VP.height / 2) continue
-        onScreen++
-        worst = Math.max(worst, Math.hypot(ps[0] - p3[0], ps[1] - p3[1]))
-      }
-      console.log(`${id}: sky → 3D at s=${sSky.toFixed(3)}, ${onScreen} nearest-shell points on screen, max shift ${worst.toFixed(4)} px`)
-      expect(onScreen).toBeGreaterThan(50)
-      expect(worst).toBeLessThan(0.15)
     }
   })
 

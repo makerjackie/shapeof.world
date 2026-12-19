@@ -3,6 +3,7 @@ import type { ScaleGraph } from '../engine/scale-graph'
 import { convertPoint } from '../engine/relative'
 import { cloudVisual } from './cosmos'
 import { galaxyVisual } from './cosmic/galaxy'
+import { starsVisual } from './cosmic/stars'
 import { groundVisualFactory, personVisualFactory, type RingsFlag } from './body'
 import { heliosphereVisual, starVisual, sunVisual } from './solar'
 import { earthVisual, moonVisual } from './cosmic/earth'
@@ -17,7 +18,7 @@ export function spikeRegistry(graph: ScaleGraph, shared: { invU: { value: number
     'observable-universe': cloudVisual,
     'milky-way': galaxyVisual,
     andromeda: cloudVisual,
-    'solar-neighbourhood': cloudVisual,
+    'solar-neighbourhood': starsVisual,
     'alpha-centauri-a': starVisual,
     heliosphere: heliosphereVisual,
     sun: sunVisual,

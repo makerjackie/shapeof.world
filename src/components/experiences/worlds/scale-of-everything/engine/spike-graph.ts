@@ -222,10 +222,9 @@ export function spikeNodeSpecs(opts: SpikeGraphOptions = {}): ScaleNodeSpec[] {
     },
     {
       id: 'solar-neighbourhood', parent: 'milky-way', unitM: 1e17, radiusM: R_SOLAR_NEIGHBOURHOOD_M, offset: sunInMw,
-      renderer: 'points', luminous: true, band: [-6, 28], axisChild: 'heliosphere', focusWindow: NONE, farSky: true,
-      hole: { centre: [0, 0, 0], radiusM: R_NEIGHBOURHOOD_HOLE_M },
-      // HYG v3 stars (Hipparcos, Yale BSC, Gliese) at their catalogue positions, bucketed in an octree.
-      chunks: { half: [100, 100, 100], grid: [4, 4, 4] },
+      // HYG v4.1 stars (Hipparcos, Yale BSC, Gliese) at their catalogue positions, each drawn per
+      // frame at its apparent magnitude from the eye (scene/cosmic/stars.ts): one sky pass, no swap.
+      renderer: 'sky', luminous: true, band: [-6, 28], axisChild: 'heliosphere', focusWindow: NONE,
       sources: ['hyg', 'alpha-centauri'], label: { zh: '太阳邻域', en: 'Solar neighbourhood' },
     },
     {
