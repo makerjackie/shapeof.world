@@ -152,14 +152,16 @@ void main() {
 `
 
 /**
- * Exposure: flux × K = 1 is full white, K = GAL_K_REF · (D / 700 Mpc)^0.9 with D the eye's
- * distance from us. Slower than D² (which would keep a galaxy at the eye's own distance equally
- * bright): near us the few galaxies in view are lifted, far out the crowd that merges into each
- * pixel is held below white.
+ * Exposure: flux × K = 1 is full white; with x = D / 700 Mpc (D the eye's distance from us),
+ * K = GAL_K_REF · 2x^0.9 / (1 + x^2.9). Near us it grows slower than D² (which would keep a
+ * galaxy at the eye's own distance equally bright), so the few galaxies in view are lifted; far
+ * out it falls as D⁻², which holds the brightness of a pixel where the crowd merges (each pixel
+ * sums ∝ D² galaxies of √flux ∝ √K / D) constant instead of burning to white.
  */
 export const GAL_K_REF = 9800
 export function webExposure(eyeMpc: number): number {
-  return GAL_K_REF * Math.pow(Math.max(eyeMpc, 1) / 700, 0.9)
+  const x = Math.max(eyeMpc, 1) / 700
+  return (GAL_K_REF * 2 * Math.pow(x, 0.9)) / (1 + Math.pow(x, 2.9))
 }
 
 /**
