@@ -76,6 +76,8 @@ export class HumanoidSim {
   readonly dragForce = new Float64Array(3)
   readonly pushForce = new Float64Array(3)
   private push: Push | null = null
+  /** The most recent push, kept after it ends so the view can fade its arrow. */
+  lastPush: { fx: number; fy: number; startTime: number; endTime: number } | null = null
   private carry = 0
   private readonly rpy = new Float64Array(3)
   private readonly contactBuffer: InstanceType<Mujoco['DoubleBuffer']>
@@ -106,6 +108,7 @@ export class HumanoidSim {
     this.policySteps = 0
     this.fellAt = null
     this.push = null
+    this.lastPush = null
     this.drag = null
     this.carry = 0
     this.headingTarget = 0
@@ -133,6 +136,7 @@ export class HumanoidSim {
   pushWorld(fx: number, fy: number, seconds: number) {
     const steps = Math.max(1, Math.round(seconds / SIMULATION_DT))
     this.push = { start: this.stepCounter, end: this.stepCounter + steps, fx, fy }
+    this.lastPush = { fx, fy, startTime: this.time, endTime: this.time + steps * SIMULATION_DT }
   }
 
   /** Push relative to where the robot faces: `left` pushes it toward its own left. */
@@ -295,6 +299,7 @@ export class HumanoidSim {
       for (let k = 0; k < 3; k++) t.footForce[f][k] = ext[6 * b + 3 + k]
     }
     t.pushForce.set(this.pushForce)
+    t.lastPushEnd = this.lastPush ? this.lastPush.endTime : null
     t.dragForce.set(this.dragForce)
     t.fallen = this.fallen
     t.fellAt = this.fellAt

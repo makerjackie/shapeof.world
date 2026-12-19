@@ -29,10 +29,24 @@ export const STUDIO = {
 /** Camera target height above the floor, m, and the default view offset from it (three.js frame). */
 const LOOK_HEIGHT = 0.62
 const DEFAULT_OFFSET = new T.Vector3(2.15, 0.5, 2.85)
+
+/** Portrait screens: step back and aim lower so the whole robot sits above the control panel. */
+function framing(aspect: number) {
+  if (aspect >= 0.85) return { look: LOOK_HEIGHT, offset: DEFAULT_OFFSET }
+  return { look: 0.3, offset: DEFAULT_OFFSET.clone().multiplyScalar(1.75).setY(1.25) }
+}
 /** Real seconds the robot stays down before it is stood back up. */
 const AUTO_RESET_AFTER = 3
+/** Simulated seconds the push arrow stays after a push ends. */
+const PUSH_ARROW_LINGER = 0.8
 
-export type StageHandle = { resetCamera: () => void }
+export type StageHandle = {
+  resetCamera: () => void
+  /** Where the pelvis is on screen, client pixels (for guides and tests). */
+  pelvisOnScreen: () => [number, number]
+  /** Name of the robot mesh under a client point, or null (for tests). */
+  pick: (clientX: number, clientY: number) => string | null
+}
 
 export type FrameStats = { frames: number; totalMs: number; worstMs: number; simSeconds: number; wallSeconds: number }
 
@@ -49,7 +63,7 @@ export type StageProps = {
   onAutoReset: () => void
 }
 
-type Follow = { pelvis: T.Vector3 }
+type Follow = { pelvis: T.Vector3; pickables: Array<T.Mesh> }
 
 function gridTexture() {
   const size = 256
@@ -146,7 +160,13 @@ function StudioLights({ follow, mobile }: { follow: Follow; mobile: boolean }) {
 function Robot(props: StageProps & { follow: Follow }) {
   const { sim, meshes, follow, telemetry, frameStats, timeScaleRef, onAutoReset } = props
   const rig = useMemo(() => buildRobotRig(meshes, (name) => bodyId(sim.mujoco, sim.model, name)), [meshes, sim])
-  useEffect(() => () => rig.dispose(), [rig])
+  useEffect(() => {
+    follow.pickables = rig.pickables
+    return () => {
+      follow.pickables = []
+      rig.dispose()
+    }
+  }, [rig, follow])
   const pushArrow = useMemo(() => new T.ArrowHelper(new T.Vector3(1, 0, 0), new T.Vector3(), 0.5, 0xffc857, 0.12, 0.07), [])
   const dragArrow = useMemo(() => new T.ArrowHelper(new T.Vector3(1, 0, 0), new T.Vector3(), 0.5, 0x7fe0d0, 0.1, 0.06), [])
   useEffect(() => () => {
@@ -190,13 +210,16 @@ function Robot(props: StageProps & { follow: Follow }) {
     const pelvis = sim.ids.pelvis
     mujocoToThree(xpos[3 * pelvis], xpos[3 * pelvis + 1], xpos[3 * pelvis + 2], follow.pelvis)
     sim.readTelemetry(telemetry)
-    const push = telemetry.pushForce
-    const pushN = Math.hypot(push[0], push[1])
-    pushArrow.visible = pushN > 0
-    if (pushArrow.visible) {
+    // The push arrow stays for PUSH_ARROW_LINGER s after the 0.2 s push, shrinking, so it is seen.
+    const last = sim.lastPush
+    const since = last ? sim.time - last.endTime : Infinity
+    const pushN = last ? Math.hypot(last.fx, last.fy) : 0
+    pushArrow.visible = last !== null && pushN > 0 && since < PUSH_ARROW_LINGER
+    if (last && pushArrow.visible) {
       const com = sim.data.xipos
-      mujocoToThree(push[0], push[1], 0, scratch.d).normalize()
-      const length = 0.25 + pushN / 400
+      mujocoToThree(last.fx, last.fy, 0, scratch.d).normalize()
+      const fade = since <= 0 ? 1 : 1 - since / PUSH_ARROW_LINGER
+      const length = (0.25 + pushN / 400) * Math.max(0.15, fade)
       mujocoToThree(com[3 * pelvis], com[3 * pelvis + 1], com[3 * pelvis + 2], scratch.v).addScaledVector(scratch.d, -length)
       pushArrow.position.copy(scratch.v)
       pushArrow.setDirection(scratch.d)
@@ -234,6 +257,10 @@ function Robot(props: StageProps & { follow: Follow }) {
  */
 function DragInput({ sim, pickables, onInteract }: { sim: HumanoidSim; pickables: Array<T.Mesh>; onInteract: () => void }) {
   const { gl, camera, controls } = useThree()
+  // The shell hands out a new callback after the first interaction; re-binding the listeners
+  // then would cancel the drag that caused it. Keep the latest callback in a ref instead.
+  const interact = useRef(onInteract)
+  interact.current = onInteract
   useEffect(() => {
     const canvas = gl.domElement
     const host = canvas.parentElement ?? canvas
@@ -267,7 +294,7 @@ function DragInput({ sim, pickables, onInteract }: { sim: HumanoidSim; pickables
       if (control) control.enabled = false
       event.stopPropagation()
       event.preventDefault()
-      onInteract()
+      interact.current()
     }
     const move = (event: PointerEvent) => {
       if (event.pointerId !== pointer || !sim.drag) return
@@ -292,33 +319,47 @@ function DragInput({ sim, pickables, onInteract }: { sim: HumanoidSim; pickables
       window.removeEventListener('pointercancel', up)
       sim.drag = null
     }
-  }, [gl, camera, controls, pickables, sim, onInteract])
+  }, [gl, camera, controls, pickables, sim])
   return null
 }
 
 /** Orbit camera that keeps the robot in view: target and camera slide along with the pelvis. */
 function CameraRig({ follow, reducedMotion, handle }: { follow: Follow; reducedMotion: boolean; handle: RefObject<StageHandle | null> }) {
   const orbit = useRef<ComponentRef<typeof OrbitControls>>(null)
-  const { camera } = useThree()
+  const { camera, gl, size } = useThree()
+  const frame = framing(size.width / Math.max(1, size.height))
   const desired = useMemo(() => new T.Vector3(), [])
   const delta = useMemo(() => new T.Vector3(), [])
   useImperativeHandle(handle, () => ({
     resetCamera: () => {
-      const target = new T.Vector3(follow.pelvis.x, LOOK_HEIGHT, follow.pelvis.z)
-      camera.position.copy(target).add(DEFAULT_OFFSET)
+      const target = new T.Vector3(follow.pelvis.x, frame.look, follow.pelvis.z)
+      camera.position.copy(target).add(frame.offset)
       orbit.current?.target.copy(target)
       orbit.current?.update()
     },
-  }), [camera, follow])
+    pelvisOnScreen: () => {
+      const v = follow.pelvis.clone().project(camera)
+      const rect = gl.domElement.getBoundingClientRect()
+      return [rect.left + ((v.x + 1) / 2) * rect.width, rect.top + ((1 - v.y) / 2) * rect.height]
+    },
+    pick: (clientX, clientY) => {
+      const rect = gl.domElement.getBoundingClientRect()
+      const raycaster = new T.Raycaster()
+      raycaster.setFromCamera(new T.Vector2(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1), camera)
+      return raycaster.intersectObjects(follow.pickables, false)[0]?.object.name ?? null
+    },
+  }), [camera, follow, gl, frame])
+  const portrait = frame.look !== LOOK_HEIGHT
   useEffect(() => {
-    camera.position.set(DEFAULT_OFFSET.x, LOOK_HEIGHT + DEFAULT_OFFSET.y, DEFAULT_OFFSET.z)
-    orbit.current?.target.set(0, LOOK_HEIGHT, 0)
+    const { look, offset } = framing(portrait ? 0.5 : 1)
+    camera.position.set(follow.pelvis.x + offset.x, look + offset.y, follow.pelvis.z + offset.z)
+    orbit.current?.target.set(follow.pelvis.x, look, follow.pelvis.z)
     orbit.current?.update()
-  }, [camera])
+  }, [camera, portrait, follow])
   useFrame((_, dt) => {
     const controls = orbit.current
     if (!controls) return
-    desired.set(follow.pelvis.x, LOOK_HEIGHT, follow.pelvis.z)
+    desired.set(follow.pelvis.x, frame.look, follow.pelvis.z)
     delta.subVectors(desired, controls.target)
     if (!reducedMotion) delta.multiplyScalar(1 - Math.exp(-Math.min(dt, 0.1) * 5))
     controls.target.add(delta)
@@ -339,7 +380,7 @@ function CameraRig({ follow, reducedMotion, handle }: { follow: Follow; reducedM
 }
 
 export function RobotStage(props: StageProps) {
-  const follow = useMemo<Follow>(() => ({ pelvis: new T.Vector3(0, 0.79, 0) }), [])
+  const follow = useMemo<Follow>(() => ({ pelvis: new T.Vector3(0, 0.79, 0), pickables: [] }), [])
   return (
     <Canvas
       className="hr-canvas"

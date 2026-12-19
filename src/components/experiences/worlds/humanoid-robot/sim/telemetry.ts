@@ -57,6 +57,8 @@ export type Telemetry = {
   footForce: [Float64Array, Float64Array]
   /** Force currently pushed onto the pelvis by a push button, world, N. */
   pushForce: Float64Array
+  /** Simulated time the last push ended, or null. */
+  lastPushEnd: number | null
   /** Force currently applied by a mouse drag, world, N. */
   dragForce: Float64Array
   fallen: boolean
@@ -92,6 +94,7 @@ export function createTelemetry(): Telemetry {
     lstmC: new Float64Array(POLICY_SHAPE.lstm),
     footForce: [new Float64Array(3), new Float64Array(3)],
     pushForce: new Float64Array(3),
+    lastPushEnd: null,
     dragForce: new Float64Array(3),
     fallen: false,
     fellAt: null,

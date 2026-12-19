@@ -39,5 +39,7 @@
   "拖住机器人往外拽 · 拖空白处转视角 · 方向键改速度 · WASD 推 · R 扶起": "Drag the robot to pull it · drag empty space to orbit · arrow keys change speed · WASD push · R stands it up",
   "依据宇树 G1 的公开模型和预训练策略在浏览器里仿真。不是真机录像，也不是宇树出厂的运动控制程序；非宇树官方作品，未经宇树认可或背书。": "Simulated in your browser from Unitree's open G1 model and pre-trained policy. Not footage of the real robot and not the motion controller Unitree ships; not an official Unitree work, and not endorsed by Unitree.",
   "模型和策略": "Model and policy",
-  "许可原文": "Licence texts"
+  "许可原文": "Licence texts",
+  "来源与许可": "Sources and licences",
+  "收起": "Close"
 }

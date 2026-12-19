@@ -241,6 +241,9 @@
 .hr-credits a {
 	color: var(--hr-muted);
 }
+.hr-world .hr-credits-toggle {
+	display: none;
+}
 
 .hr-loading,
 .hr-error {
@@ -271,62 +274,110 @@
 		max-width: calc(100% - 2 * var(--hr-edge));
 	}
 	.hr-title h2 {
-		font-size: 18px;
+		font-size: 17px;
+		margin-bottom: 0;
 	}
 	.hr-title p {
 		display: none;
 	}
 	.hr-readouts {
-		top: auto;
-		right: auto;
+		top: calc(var(--hr-top) + 4.4rem);
 		left: var(--hr-edge);
-		bottom: calc(52px + 15.5rem);
+		right: var(--hr-edge);
 		width: auto;
-		padding: 6px 8px;
+		padding: 5px 8px;
+		display: flex;
+		gap: 10px;
+		align-items: center;
+	}
+	.hr-status {
+		margin: 0;
+		font-size: 12px;
+		white-space: nowrap;
 	}
 	.hr-readouts dl {
+		flex: 1;
 		grid-template-columns: repeat(3, auto);
-		column-gap: 12px;
+		column-gap: 10px;
+		row-gap: 2px;
 	}
 	.hr-readouts dl > div {
 		display: grid;
 		gap: 0;
 	}
 	.hr-readouts dt {
-		font-size: 10px;
+		font-size: 9.5px;
+	}
+	.hr-readouts dd {
+		font-size: 11px;
 	}
 	.hr-rates {
 		display: none;
 	}
 	.hr-controls {
-		bottom: 46px;
-		gap: 8px;
+		bottom: 40px;
+		gap: 6px;
 	}
 	.hr-group {
 		min-width: 0;
 		flex: 1 1 100%;
-		padding: 8px 10px;
-		gap: 4px;
+		padding: 6px 10px;
+		gap: 2px;
 	}
-	.hr-group h3 {
+	.hr-group h3,
+	.hr-slider[data-command='vy'] {
 		display: none;
+	}
+	.hr-slider {
+		font-size: 11px;
 	}
 	.hr-pushes {
 		grid-template-columns: repeat(4, 1fr);
+		margin-top: 2px;
 	}
 	.hr-pushes button {
+		padding: 6px 2px;
+	}
+	.hr-actions button {
+		flex: 1;
 		padding: 6px 4px;
 	}
 	.hr-hint {
 		display: none;
 	}
 	.hr-credits {
-		font-size: 9.5px;
-		bottom: 4px;
+		font-size: 9px;
+		bottom: 3px;
 	}
-	.hr-credits p + p {
+	.hr-credits p {
 		white-space: nowrap;
 		overflow: hidden;
 		text-overflow: ellipsis;
+		margin-right: 5.5rem;
+	}
+	.hr-world .hr-credits-toggle {
+		display: block;
+		position: absolute;
+		right: 0;
+		bottom: 0;
+		padding: 3px 6px;
+		font-size: 10px;
+	}
+	.hr-credits[data-open='true'] {
+		z-index: 4;
+		padding: 10px 12px 30px;
+		border: 1px solid var(--hr-line);
+		border-radius: 8px;
+		background: rgba(12, 14, 17, 0.94);
+		font-size: 11px;
+		color: var(--hr-muted);
+	}
+	.hr-credits[data-open='true'] p {
+		white-space: normal;
+		margin: 0 0 6px;
+	}
+	.hr-credits[data-open='true'] .hr-credits-toggle {
+		right: 8px;
+		bottom: 8px;
 	}
 }

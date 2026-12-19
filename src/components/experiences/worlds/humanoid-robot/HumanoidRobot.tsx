@@ -52,7 +52,8 @@ function Readouts({ telemetry, loaded }: { telemetry: Telemetry; loaded: LoadedH
     return () => window.clearInterval(id)
   }, [telemetry])
   const t = telemetry
-  const pushing = t.pushForce[0] !== 0 || t.pushForce[1] !== 0
+  // Show the push for a second after its 0.2 s so it can be read.
+  const pushing = t.lastPushEnd !== null && t.time < t.lastPushEnd + 1
   const dragging = t.dragForce[0] !== 0 || t.dragForce[1] !== 0
   const status = t.fallen ? tx('倒了') : pushing ? tx('被推中') : dragging ? tx('被拽着') : tx('站着')
   const rows: Array<{ key: string; label: string; value: string; unit: string }> = [
@@ -103,6 +104,7 @@ export function HumanoidRobot({ controls, label }: { controls: ExperienceControl
   const [mobile, setMobile] = useState(false)
   const [resets, setResets] = useState(0)
   const [capture, setCapture] = useState(false)
+  const [creditsOpen, setCreditsOpen] = useState(false)
   const timeScaleRef = useRef(1)
   const telemetry = useMemo(createTelemetry, [])
   const frameStats = useMemo<FrameStats>(() => ({ frames: 0, totalMs: 0, worstMs: 0, simSeconds: 0, wallSeconds: 0 }), [])
@@ -220,6 +222,9 @@ export function HumanoidRobot({ controls, label }: { controls: ExperienceControl
       push: (direction: PushDirection, newtons: number, seconds = PUSH_SECONDS) => loaded.sim.pushRelative(direction, newtons, seconds),
       setCommand: (vx: number, vy = 0, wz = 0) => setCommand({ vx, vy, wz }),
       reset: () => loaded.sim.reset(),
+      pelvisOnScreen: () => stage.current?.pelvisOnScreen() ?? null,
+      pick: (x: number, y: number) => stage.current?.pick(x, y) ?? null,
+      dragging: () => loaded.sim.drag !== null,
     }
     const host = window as unknown as { __humanoidRobot?: typeof probe }
     host.__humanoidRobot = probe
@@ -234,7 +239,7 @@ export function HumanoidRobot({ controls, label }: { controls: ExperienceControl
   })
 
   const slider = (key: keyof Command, text: string, unit: string, step: number) => (
-    <label className="hr-slider" key={key}>
+    <label className="hr-slider" key={key} data-command={key}>
       <span>
         {text}
         <output>
@@ -364,7 +369,10 @@ export function HumanoidRobot({ controls, label }: { controls: ExperienceControl
         <p className="hr-hint">{tx('拖住机器人往外拽 · 拖空白处转视角 · 方向键改速度 · WASD 推 · R 扶起')}</p>
       </section>
 
-      <footer className="hr-credits">
+      <footer className="hr-credits" data-open={creditsOpen}>
+        <button type="button" className="hr-credits-toggle" aria-expanded={creditsOpen} onClick={() => setCreditsOpen((open) => !open)}>
+          {creditsOpen ? tx('收起') : tx('来源与许可')}
+        </button>
         <p>
           {tx('依据宇树 G1 的公开模型和预训练策略在浏览器里仿真。不是真机录像，也不是宇树出厂的运动控制程序；非宇树官方作品，未经宇树认可或背书。')}
         </p>
