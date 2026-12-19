@@ -184,6 +184,16 @@ void main() {
 /** Brightness scale of the web (with the log stretch in the shader). */
 export const WEB_EXPOSURE = 0.06
 
+/**
+ * The camera's exposure for the web, from the eye's distance to us (Mpc): inside the Local
+ * Group it is adapted to the galaxies and the web's faint glow is black; it opens over a decade
+ * of distance (0.8 → 8 Mpc). Continuous in the eye's place, zero at the node's band start.
+ */
+export function webWeight(eyeMpc: number): number {
+  if (!(eyeMpc > 0)) return 0
+  return smoothstep(Math.log10(0.8), Math.log10(8), Math.log10(eyeMpc))
+}
+
 export const universeVisual: VisualFactory = (draw: FrameDraw, ctx: VisualContext): VisualInstance | null => {
   if (draw.rep !== 'sky') return null
   const node = getNode(ctx.graph, draw.id)
@@ -228,8 +238,8 @@ export const universeVisual: VisualFactory = (draw: FrameDraw, ctx: VisualContex
       u.uPxAngle.value = (2 * tanY) / fc.vp.height
       u.uWeb.value = webTex
       const t = webTex ? Math.min(1, (performance.now() - webAt) / 1000) : 0
-      u.uWebMix.value = t * t * (3 - 2 * t)
       const eyeMpc = Math.hypot(eye[0], eye[1], eye[2]) * mpcPerUnit
+      u.uWebMix.value = t * t * (3 - 2 * t) * webWeight(eyeMpc)
       // The edge comes in as the eye nears it (continuous in the eye's distance, not in s).
       u.uCmbMix.value = smoothstep(0.45, 1.0, eyeMpc / rMpc)
     },

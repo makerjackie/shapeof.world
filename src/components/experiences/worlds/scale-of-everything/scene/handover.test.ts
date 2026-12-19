@@ -5,17 +5,21 @@
  */
 import { describe, expect, it } from 'vitest'
 import { cameraAt } from '../engine/camera'
-import { buildFrame, type Frame } from '../engine/frame'
+import { buildFrame, type Frame, type FrameDraw } from '../engine/frame'
 import { frameLabel } from '../engine/label'
 import { nodeTransform } from '../engine/relative'
 import { getNode, type NodeId } from '../engine/scale-graph'
-import { createSpikeGraph, SPIKE_FOV_Y, SPIKE_S_MAX, SPIKE_S_MIN, SPIKE_VIEW_FRAME } from '../engine/spike-graph'
+import { createSpikeGraph, MPC_M, SPIKE_FOV_Y, SPIKE_S_MAX, SPIKE_S_MIN, SPIKE_VIEW_FRAME } from '../engine/spike-graph'
 import { K_MAX, nearestContentU, projectedRadiusPx, type Viewport } from '../engine/visibility'
 import { sinkFor } from './sink'
 import { dorsalHeight, plateau, surfaceFrame } from './surface'
-import { DIMMED, distanceDim, heliosphereWeights, luminousGain, type SizeContext } from './weights'
+import { DIMMED, distanceDim, luminousGain, type SizeContext } from './weights'
+import { eyeInNode } from './cosmic/galaxy'
+import { orbitRadii, solarSystemWeights } from './cosmic/solar-system'
+import { webWeight } from './cosmic/universe'
 
 const graph = createSpikeGraph()
+const ORBIT_RADII = orbitRadii(graph)
 const VP: Viewport = { width: 3840, height: 2160, fovY: SPIKE_FOV_Y }
 const VIEWS: [number, number][] = [
   [0, 0],
@@ -55,8 +59,17 @@ function weightOf(f: Frame, id: NodeId): number {
   const node = getNode(graph, id)
   const c = sizeContext(f)
   if (id === 'heliosphere') {
-    const w = heliosphereWeights(c, node.radiusM, node.hole?.radiusM ?? 0)
-    return Math.max(w.outer, w.inner, w.line, w.marker)
+    // scene/cosmic/solar-system.ts: orbits, the Earth's point, the heliosphere silhouettes.
+    const tr = nodeTransform(graph, f.view, id)
+    const { eye } = eyeInNode({ transform: tr } as unknown as FrameDraw)
+    const w = solarSystemWeights(c, eye.map((v) => v * node.unitM), ORBIT_RADII, node.radiusM, node.hole?.radiusM ?? 0)
+    return Math.max(w.outer, w.inner, w.earthDot, ...w.orbits)
+  }
+  if (id === 'observable-universe') {
+    // scene/cosmic/universe.ts: the web's exposure from the eye's distance to us.
+    const tr = nodeTransform(graph, f.view, id)
+    const { eye } = eyeInNode({ transform: tr } as unknown as FrameDraw)
+    return webWeight((Math.hypot(...eye) * node.unitM) / MPC_M)
   }
   if (node.luminous) {
     let w = luminousGain(id, c)

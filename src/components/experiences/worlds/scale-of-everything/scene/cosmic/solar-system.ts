@@ -18,13 +18,13 @@ import { AdditiveBlending, BufferAttribute, BufferGeometry, Group, LineLoop, Poi
 import type { FrameDraw } from '../../engine/frame'
 import { PLANETS, planetHeliocentric, planetOrbit } from '../../engine/ephemeris'
 import { convertPoint } from '../../engine/relative'
-import { getNode } from '../../engine/scale-graph'
+import { getNode, type ScaleGraph } from '../../engine/scale-graph'
 import { EPOCH_JD } from '../../engine/sun'
 import { focalLengthPx } from '../../engine/visibility'
 import { FRAG_END, FRAG_HEAD, FRAG_START, VERT_HEAD, VERT_TAIL, worldMaterial } from '../shaders'
 import { limbRing } from '../solar'
 import type { FrameContext, VisualContext, VisualFactory } from '../visual-types'
-import { ringWeight, smoothstep } from '../weights'
+import { ringWeight, smoothstep, type SizeContext } from '../weights'
 import { eyeInNode } from './galaxy'
 
 const LINE_VERT = /* glsl */ `
@@ -79,6 +79,40 @@ export function orbitWeight(extentPx: number, bendPx: number, insideRatio: numbe
   // edge, unrelated to what is centred: it waits until the eye has risen out toward it.
   const inside = smoothstep(Math.log10(3), Math.log10(10), Math.log10(Math.max(insideRatio, 1e-9)))
   return appear * (1 - straight) * (1 - inside)
+}
+
+/**
+ * Every weight of this visual from projected sizes and the eye's place (heliosphere frame,
+ * metres): one entry per orbit (radii as orbitRadii gives them, the Earth's first), the
+ * Earth's reflected-light point, and the two heliosphere silhouettes. The orbits wait for the
+ * Earth to shrink to a point (its radius from ~40 to ~6 px), so the globe never has lines
+ * across it and the node's band start (s = 8) is dark.
+ */
+export function solarSystemWeights(c: SizeContext, eyeM: readonly number[], radii: readonly number[], radiusM: number, holeRadiusM: number) {
+  const f = focalLengthPx(c.vp)
+  const dSunM = c.distOf('sun') * c.view.U
+  const earthPx = c.pxOf('earth')
+  const rho = Math.hypot(eyeM[0], eyeM[1])
+  const zE = eyeM[2]
+  const gate = Number.isFinite(earthPx) ? 1 - smoothstep(Math.log10(6), Math.log10(40), Math.log10(Math.max(earthPx, 1e-9))) : 0
+  const orbits = radii.map((a) => gate * orbitWeight((f * a) / Math.max(dSunM, a), (f * a) / Math.max(Math.hypot(rho - a, zE), 1e-9), a / dSunM))
+  const circle = (rM: number) => (dSunM > rM ? (f * rM) / Math.sqrt(dSunM * dSunM - rM * rM) : 0)
+  return {
+    orbits,
+    earthDot: orbits[0] * (1 - smoothstep(1.5, 6, earthPx)),
+    outer: 0.8 * ringWeight(circle(radiusM)),
+    inner: holeRadiusM > 0 ? 0.8 * ringWeight(circle(holeRadiusM)) : 0,
+  }
+}
+
+/** Orbit radii (m): the Earth's (through the Earth node) first, then PLANETS' mean radii. */
+export function orbitRadii(graph: ScaleGraph): number[] {
+  const node = getNode(graph, 'heliosphere')
+  const e = convertPoint(graph, [0, 0, 0], 'earth', 'heliosphere')
+  return [Math.hypot(e[0], e[1]) * node.unitM, ...PLANETS.map((p) => meanRadius(planetOrbit(p.id, EPOCH_JD, 256)))]
+}
+function meanRadius(pts: readonly (readonly number[])[]): number {
+  return pts.reduce((s, q) => s + Math.hypot(q[0], q[1], q[2]), 0) / pts.length
 }
 
 interface Orbit {
@@ -156,28 +190,19 @@ export const solarSystemVisual: VisualFactory = (draw: FrameDraw, ctx: VisualCon
   g.add(outer)
   if (inner) g.add(inner)
 
+  const radii = orbitRadii(ctx.graph)
   const update = (d: FrameDraw, fc: FrameContext) => {
-    const f = focalLengthPx(fc.vp)
-    const dSunM = fc.distOf('sun') * fc.view.U
-    const earthR = fc.pxOf('earth')
     const { eye } = eyeInNode(d)
-    const rho = Math.hypot(eye[0], eye[1]) * unit
-    const zE = eye[2] * unit
+    const w = solarSystemWeights(fc, [eye[0] * unit, eye[1] * unit, eye[2] * unit], radii, node.radiusM, node.hole?.radiusM ?? 0)
     for (let i = 0; i < orbits.length; i++) {
-      const o = orbits[i]
-      const w = orbitWeight((f * o.a) / Math.max(dSunM, o.a), (f * o.a) / Math.max(Math.hypot(rho - o.a, zE), 1e-9), o.a / dSunM)
-      ;(o.line.material as ShaderMaterial).uniforms.uGain.value = w
+      ;(orbits[i].line.material as ShaderMaterial).uniforms.uGain.value = w.orbits[i]
       // Orbit 0 is the Earth's; dots are [planets…, earth], orbits are [earth, planets…].
-      if (i > 0) dGain[i - 1] = w
-      else dGain[PLANETS.length] = w * (1 - smoothstep(1.5, 6, earthR))
+      if (i > 0) dGain[i - 1] = w.orbits[i]
     }
+    dGain[PLANETS.length] = w.earthDot
     gainAttr.needsUpdate = true
-    const circle = (rM: number) => {
-      const d = dSunM
-      return d > rM ? (f * rM) / Math.sqrt(d * d - rM * rM) : 0
-    }
-    ;(outer.material as ShaderMaterial).uniforms.uGain.value = 0.8 * ringWeight(circle(node.radiusM))
-    if (inner && node.hole) (inner.material as ShaderMaterial).uniforms.uGain.value = 0.8 * ringWeight(circle(node.hole.radiusM))
+    ;(outer.material as ShaderMaterial).uniforms.uGain.value = w.outer
+    if (inner) (inner.material as ShaderMaterial).uniforms.uGain.value = w.inner
   }
   return {
     object: g,
