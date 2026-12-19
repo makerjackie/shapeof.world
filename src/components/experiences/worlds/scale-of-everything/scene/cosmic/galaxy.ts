@@ -27,7 +27,7 @@
  * dust reddening); the exposure is fixed (surface brightness does not change with
  * distance), and a soft shoulder keeps the bulge from clipping.
  */
-import { BufferAttribute, BufferGeometry, LinearFilter, LinearMipmapLinearFilter, Matrix3, Mesh, NoColorSpace, ShaderMaterial, TextureLoader, Vector2, Vector3, type Texture } from 'three'
+import { BufferAttribute, BufferGeometry, LinearFilter, LinearMipmapLinearFilter, Matrix3, Mesh, NoColorSpace, OrthographicCamera, Scene, ShaderMaterial, SRGBColorSpace, TextureLoader, Vector2, Vector3, WebGLRenderTarget, type Texture, type WebGLRenderer } from 'three'
 import type { FrameDraw } from '../../engine/frame'
 import { getNode } from '../../engine/scale-graph'
 import { KPC_M } from '../../engine/spike-graph'
@@ -281,8 +281,51 @@ export const galaxyVisual: VisualFactory = (draw: FrameDraw, ctx: VisualContext)
     depthTest: false,
     depthWrite: false,
   })
-  const mesh = new Mesh(g, m)
+  // The march renders into an offscreen target, then one blit puts it on screen. From inside
+  // the disc the march is the costliest pass of the range (every pixel crosses the whole disc)
+  // while its content is smooth at pixel scale (the finest structure, ≥ 8 pc at ≥ 100 pc, is
+  // tens of pixels), so it runs at a pixel budget there; above the disc (2 → 8 kpc) it returns
+  // continuously to full resolution, where the face-on disc has pixel-scale detail and the march
+  // is cheap. The scale changes continuously (a sub-rectangle of a full-size target), and the
+  // march's pixel footprint follows it, so detail below a target pixel merges instead of aliasing.
+  const marchScene = new Scene()
+  const marchMesh = new Mesh(g, m)
+  marchMesh.frustumCulled = false
+  marchScene.add(marchMesh)
+  const marchCam = new OrthographicCamera(-1, 1, 1, -1, 0, 1)
+  const rt = new WebGLRenderTarget(1, 1, { depthBuffer: false, magFilter: LinearFilter, minFilter: LinearFilter })
+  rt.texture.colorSpace = SRGBColorSpace
+  const blit = new ShaderMaterial({
+    vertexShader: VERT,
+    fragmentShader: BLIT_FRAG,
+    uniforms: { uTex: { value: rt.texture }, uRect: { value: new Vector2(1, 1) }, uTexel: { value: new Vector2(1, 1) } },
+    depthTest: false,
+    depthWrite: false,
+  })
+  const mesh = new Mesh(g, blit)
   mesh.frustumCulled = false
+  const buf = new Vector2()
+  let heightKpc = 0
+  let pxAngleFull = 1e-3
+  let viewTan2 = 1e-3
+  mesh.onBeforeRender = (renderer: WebGLRenderer) => {
+    renderer.getDrawingBufferSize(buf)
+    const W = Math.max(1, Math.round(buf.x))
+    const H = Math.max(1, Math.round(buf.y))
+    if (rt.width !== W || rt.height !== H) rt.setSize(W, H)
+    const scale = marchScale(W * H, heightKpc)
+    const vw = Math.max(1, Math.round(W * scale))
+    const vh = Math.max(1, Math.round(H * scale))
+    rt.viewport.set(0, 0, vw, vh)
+    // The footprint of a CSS pixel (as before) or of a target pixel, whichever is coarser.
+    m.uniforms.uPxAngle.value = Math.max(pxAngleFull, viewTan2 / vh)
+    ;(blit.uniforms.uRect.value as Vector2).set(vw / W, vh / H)
+    ;(blit.uniforms.uTexel.value as Vector2).set(1 / W, 1 / H)
+    const prev = renderer.getRenderTarget()
+    renderer.setRenderTarget(rt)
+    renderer.render(marchScene, marchCam)
+    renderer.setRenderTarget(prev)
+  }
   return {
     object: mesh,
     update: (d: FrameDraw, fc: FrameContext) => {
@@ -294,16 +337,44 @@ export const galaxyVisual: VisualFactory = (draw: FrameDraw, ctx: VisualContext)
       ;(u.uViewToGal.value as Matrix3).set(r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8])
       const tanY = Math.tan(fc.vp.fovY / 2)
       ;(u.uTanHalf.value as Vector2).set(tanY * (fc.vp.width / fc.vp.height), tanY)
-      u.uPxAngle.value = (2 * tanY) / fc.vp.height
+      pxAngleFull = (2 * tanY) / fc.vp.height
+      viewTan2 = 2 * tanY
       u.uMapMix.value = galaxyMapMix()
       tickImagery(ctx.graph, fc.view)
+      heightKpc = Math.abs(eye[2] * kpcPerUnit)
       u.uExposure.value = galaxyExposure(eye[2] * kpcPerUnit)
     },
     dispose: () => {
       g.dispose()
       m.dispose()
+      blit.dispose()
+      rt.dispose()
     },
   }
 }
+
+/** Pixels the march may shade per frame while the eye is inside the disc. */
+export const MARCH_PIXEL_BUDGET = 0.45e6
+
+/** Linear scale of the march's target for a drawing buffer of `pixels` and the eye's height. */
+export function marchScale(pixels: number, heightKpc: number): number {
+  const inside = Math.min(1, Math.max(0.2, Math.sqrt(MARCH_PIXEL_BUDGET / Math.max(pixels, 1))))
+  const x = Math.min(1, Math.max(0, (heightKpc - 2) / 6))
+  const w = x * x * (3 - 2 * x)
+  return inside + (1 - inside) * w
+}
+
+const BLIT_FRAG = /* glsl */ `
+uniform sampler2D uTex;
+uniform vec2 uRect;
+uniform vec2 uTexel;
+varying vec2 vNdc;
+void main() {
+  // The target's sub-rectangle, clamped half a texel inside so its border never bleeds in.
+  vec2 uv = clamp((vNdc * 0.5 + 0.5) * uRect, 0.5 * uTexel, uRect - 0.5 * uTexel);
+  gl_FragColor = texture2D(uTex, uv);
+  #include <colorspace_fragment>
+}
+`
 
 
