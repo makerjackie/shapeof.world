@@ -358,6 +358,54 @@ async function input() {
   console.log(JSON.stringify(out, null, 1))
 }
 
+/**
+ * Continuity sweep (human lane): one screenshot every SWEEP_STEP (0.01) decade from SWEEP_FROM to
+ * SWEEP_TO, each reduced to 96×54 in the page; reports the mean and the largest per-cell change
+ * between neighbours (0…255). A pop shows as a spike over the zoom's own steady change.
+ */
+async function sweep() {
+  const from = Number(process.env.SWEEP_FROM ?? -1.5)
+  const to = Number(process.env.SWEEP_TO ?? 3.3)
+  const step = Number(process.env.SWEEP_STEP ?? 0.01)
+  const { ctx, page } = await open(DESK, process.env.EXTRA ?? '')
+  // the canvas only: HUD text would change with s
+  await page.addStyleTag({ content: '.soe-debug,body *:not(canvas):not(:has(canvas)){visibility:hidden!important}' })
+  let prev = null
+  const rows = []
+  for (let s = from; s <= to + 1e-9; s += step) {
+    await setS(page, +s.toFixed(4))
+    await frames(page, 3)
+    const buf = await page.screenshot({ type: 'jpeg', quality: 90 })
+    const small = await page.evaluate(async (b64) => {
+      const img = new Image()
+      img.src = `data:image/jpeg;base64,${b64}`
+      await img.decode()
+      const c = document.createElement('canvas')
+      c.width = 96
+      c.height = 54
+      const g = c.getContext('2d')
+      g.drawImage(img, 0, 0, 96, 54)
+      return Array.from(g.getImageData(0, 0, 96, 54).data)
+    }, buf.toString('base64'))
+    if (prev) {
+      let sum = 0
+      let mx = 0
+      for (let i = 0; i < small.length; i += 4) {
+        const d = (Math.abs(small[i] - prev[i]) + Math.abs(small[i + 1] - prev[i + 1]) + Math.abs(small[i + 2] - prev[i + 2])) / 3
+        sum += d
+        mx = Math.max(mx, d)
+      }
+      rows.push({ s: +s.toFixed(3), mean: +(sum / (small.length / 4)).toFixed(2), max: +mx.toFixed(1) })
+    }
+    prev = small
+  }
+  const byMean = [...rows].sort((a, b) => b.mean - a.mean)
+  const means = rows.map((r) => r.mean)
+  results.sweep = { from, to, step, steps: rows.length, p50: +pct(means, 50).toFixed(2), p95: +pct(means, 95).toFixed(2), worst: byMean.slice(0, 12), rows }
+  console.log(JSON.stringify({ ...results.sweep, rows: undefined }, null, 1))
+  await ctx.close()
+}
+
 /** Frame times held at fixed scales (human lane: hero, hand, field, streets): PERF_S=0.35,-0.6,2.2,3.3 */
 async function perfAt() {
   const list = (process.env.PERF_S ?? '0.35,-0.6,1.2,2.2,3.3').split(',').map(Number)
@@ -459,6 +507,7 @@ try {
   if (mode === 'all' || mode === 'bigmesh') await bigmesh()
   if (mode === 'all' || mode === 'perf') await perf()
   if (mode === 'perfat') await perfAt()
+  if (mode === 'sweep') await sweep()
   if (mode === 'all' || mode === 'pairs') await pairs()
   if (mode === 'all' || mode === 'keys') await keys()
   if (mode === 'all' || mode === 'input') await input()
