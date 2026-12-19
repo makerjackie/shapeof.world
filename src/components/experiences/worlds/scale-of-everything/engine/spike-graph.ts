@@ -223,7 +223,8 @@ export function spikeNodeSpecs(opts: SpikeGraphOptions = {}): ScaleNodeSpec[] {
     {
       id: 'moon', parent: 'earth', unitM: 1e6, radiusM: R_MOON_M,
       offset: scaled(normalised([0.3, -0.9, 0.1]), EARTH_MOON_M / 1e7),
-      renderer: 'mesh', band: [3, 13],
+      // Half a degree wide from the ground at every scale, so it may be drawn from the start.
+      renderer: 'mesh', band: [-6, 13],
       sources: ['moon'], label: { zh: '月球', en: 'Moon' },
     },
     {
