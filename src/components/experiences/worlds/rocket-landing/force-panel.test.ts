@@ -18,9 +18,15 @@ describe('forces panel on screen', () => {
       expect(table.net.along, `t=${t.toFixed(1)}`).toBe(along)
       expect(Math.abs(table.net.up - f.netUp / 1000)).toBeLessThanOrEqual(2)
       expect(Math.abs(table.net.along - f.netEast / 1000)).toBeLessThanOrEqual(2)
-      // The acceleration shown is the net shown over the mass: within 2 kN ÷ mass of the exact one.
-      expect(Math.abs(table.accel.up - f.accelUp)).toBeLessThanOrEqual(2000 / f.mass + 1e-9)
-      expect(Math.abs(table.accel.along - f.accelEast)).toBeLessThanOrEqual(2000 / f.mass + 1e-9)
+      // The acceleration shown is the net shown over the mass shown, so a student's division of
+      // the two numbers on screen gives it to the last digit...
+      expect(Number((table.net.up / table.massTonnes).toFixed(1))).toBe(Number(table.accel.up.toFixed(1)))
+      expect(table.massTonnes).toBe(Number((f.mass / 1000).toFixed(1)))
+      // ...and it stays within the rounding of the two (2 kN, 0.05 t) of the exact acceleration.
+      const slack = (a: number) => 2000 / f.mass + (Math.abs(a) * 50) / f.mass + 1e-9
+      expect(Math.abs(table.accel.up - f.accelUp)).toBeLessThanOrEqual(slack(f.accelUp))
+      expect(Math.abs(table.accel.along - f.accelEast)).toBeLessThanOrEqual(slack(f.accelEast))
+      expect(Math.abs(table.accel.up - f.accelUp)).toBeLessThan(0.15)
       for (const row of table.rows) {
         expect(Object.is(row.up, -0)).toBe(false)
         expect(Object.is(row.along, -0)).toBe(false)
@@ -46,6 +52,15 @@ describe('forces panel on screen', () => {
     expect(thrustLean(forcesAt(mission, 100)).toward).toBe('downrange')
   })
 
+  it('divides as the reviewer did at the boostback: −2,742 ÷ 44.3 shows −61.9', () => {
+    // r3 science review: −2,742 ÷ 44.3 = −61.90 but the panel showed −61.8 (unrounded mass).
+    for (let t = mission.boostback.start + 0.5; t < mission.boostback.end - 0.5; t += 0.5) {
+      const table = forceTable(forcesAt(mission, t))
+      const byHand = Number((table.net.along / table.massTonnes).toFixed(1))
+      expect(signed(table.accel.along, 1)).toBe(signed(byHand, 1))
+    }
+  })
+
   it('formats signs with a true minus and never shows −0', () => {
     expect(signed(-308)).toBe('−308')
     expect(signed(577)).toBe('+577')
@@ -59,7 +74,7 @@ describe('forces panel on screen', () => {
 describe('numbers written into the panel notes', () => {
   // ForcesPanel.tsx and phases.ts quote these as text; keep them in step with vehicle-spec.ts.
   it('match the engine and model figures they describe', async () => {
-    const { AERO, EARTH, MERLIN, MERLIN_DERIVED, MISSION } = await import('./vehicle-spec')
+    const { AERO, EARTH, MERLIN, MERLIN_DERIVED, MISSION, STAGE1, UPPER_STACK } = await import('./vehicle-spec')
     expect(Math.round(MERLIN_DERIVED.minThrottle * 100)).toBe(60)
     expect(Math.round(MERLIN.minThrustSeaLevel / 1000)).toBe(482)
     expect(Math.round(MERLIN.thrustSeaLevel / 1000)).toBe(845)
@@ -71,5 +86,24 @@ describe('numbers written into the panel notes', () => {
     expect(MISSION.legStrokeTime).toBe(0.3)
     expect(MISSION.touchdownSpeed).toBe(1.4)
     expect(Math.round(mission.landing.touchdownSink * 10) / 10).toBe(1.4)
+    // Marked 待核对 on screen: the vacuum thrust and the full propellant load.
+    expect(MERLIN.thrustVacuum).toBe(914_000)
+    expect(STAGE1.propellantMass).toBe(395_700)
+    expect(UPPER_STACK.mass).toBe(127_700)
+    // "Other sources say about 40 %: at touchdown lowest thrust ÷ weight would be about 1.3."
+    const touchdown = forcesAt(mission, mission.events.touchdown - 0.05)
+    expect(Math.round(((0.4 * MERLIN.thrustSeaLevel) / touchdown.weight) * 10) / 10).toBe(1.3)
+  })
+
+  it('note the turning of "up" only where it shows: fast sideways, high up', () => {
+    // r3 science review: T+125-126 s, 10.75 m/s² on the panel against 11.1 from the readout; the
+    // difference is v² ÷ r, about 0.4 m/s² at 1.6 km/s.
+    const f = forcesAt(mission, 125.5)
+    const curvature = (f.velocityEast * f.velocityEast) / (6_371_000 + f.altitude)
+    expect(Math.abs(f.velocityEast)).toBeGreaterThan(500)
+    expect(curvature).toBeGreaterThan(0.3)
+    expect(curvature).toBeLessThan(0.45)
+    const late = forcesAt(mission, mission.events.touchdown - 20)
+    expect(Math.abs(late.velocityEast)).toBeLessThan(500)
   })
 })
