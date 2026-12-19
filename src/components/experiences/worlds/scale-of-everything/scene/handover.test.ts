@@ -12,7 +12,7 @@ import { nodeTransform } from '../engine/relative'
 import { getNode, type NodeId } from '../engine/scale-graph'
 import { createSpikeGraph, SPIKE_FOV_Y, SPIKE_S_MAX, SPIKE_S_MIN, SPIKE_VIEW_FRAME } from '../engine/spike-graph'
 import { K_MAX, nearestContentU, projectedRadiusPx, SKY_DEPTH_U, type Viewport } from '../engine/visibility'
-import { sinkFor } from './sink'
+import { opaqueLayerOf, sinkFor } from './sink'
 import { dorsalHeight, plateau, surfaceFrame } from './surface'
 import { DIMMED, distanceDim, heliosphereWeights, luminousGain, type SizeContext } from './weights'
 
@@ -187,7 +187,12 @@ describe('handovers', () => {
 
   it('the HUD names what dominates the frame at the landmark stops', () => {
     const want: [number, NodeId[]][] = [
-      [-5.2, ['nucleus']],
+      [-13.5, ['c12']],
+      [-11, ['carbon']],
+      [-9.2, ['carbon']],
+      [-7.8, ['chromatin']],
+      [-6.6, ['chromatin']],
+      [-5.0, ['nucleus']],
       [-4.6, ['nucleus', 'living-cell', 'living-layer']],
       [-3.5, ['corneocytes']],
       [-2.3, ['corneocytes', 'skin']],
@@ -207,7 +212,7 @@ describe('handovers', () => {
       const label = frameLabel(graph, VP, {
         view: f.view,
         drawn: new Set([...f.draws.values(), ...f.sky].map((d) => d.id)),
-        upperOpaque: sinkFor(10 ** s, 900, SPIKE_FOV_Y).alpha >= 0.5,
+        opaqueLayer: opaqueLayerOf(sinkFor(10 ** s, 900, SPIKE_FOV_Y)),
       })
       got.push(`${s}: ${label}`)
       expect(ok, `s=${s} named ${label}`).toContain(label)

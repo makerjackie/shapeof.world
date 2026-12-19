@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { Controller, PERSON_S, TOUR } from './controller'
 import { SPIKE_FOV_Y } from './engine/spike-graph'
 import { fieldHeightM, humanLength, LIGHT_YEAR_M, powerOfTen } from './format'
-import { sinkFor } from './scene/sink'
+import { SINK, sinkFor } from './scene/sink'
 
 describe('readouts', () => {
   it('formats lengths in human units', () => {
@@ -80,32 +80,36 @@ describe('controller', () => {
 
 describe('focus sink', () => {
   const at = (s: number) => sinkFor(10 ** s, 900, SPIKE_FOV_Y)
-  it('is sharp and opaque above the skin; the surface blurs to a dead-cell width before it thins; the cells end sharp', () => {
+
+  it('is off and sharp above the skin; each pull ends with the next layer sharp', () => {
     expect(at(-3).active).toBe(false)
-    expect(at(-3).alpha).toBe(1)
-    expect(at(-3.5).upperBlurPx).toBeLessThan(0.3)
-    // While the upper layer is still visible through itself (alpha > 0.05 and < 0.95), it is blurred
-    // by more than a dead cell (~100 px at 900 CSS px tall): no sharp outline over the cells below.
-    for (let s = -3.6; s >= -5.3; s -= 0.005) {
-      const st = at(s)
-      if (st.alpha < 0.95 && st.alpha > 0.05) expect(st.upperBlurPx, `s=${s.toFixed(3)}`).toBeGreaterThan(85)
-    }
-    expect(at(-4.5).alpha).toBe(0)
-    expect(at(-4.5).lowerBlurPx).toBeLessThan(0.3)
-    expect(at(-5.2).lowerBlurPx).toBeLessThan(0.3)
+    expect(at(-3).layers[0].alpha).toBe(1)
+    expect(at(-3.5).layers[0].blurPx).toBeLessThan(0.3)
+    SINK.pulls.forEach(([from, to], i) => {
+      expect(at(from + 0.01).layers[i].blurPx, `pull ${i} start`).toBeLessThan(0.3)
+      expect(at(to - 0.01).layers[i + 1].blurPx, `pull ${i} end`).toBeLessThan(0.3)
+      expect(at(to - 0.3).layers[i].alpha, `pull ${i}: the upper layer has gone`).toBeLessThan(0.002)
+    })
   })
 
-  it('changes monotonically with s (no band, no reversal): opacity falls, the lower layer sharpens', () => {
-    let prevA = 1
-    let prevL = Infinity
-    for (let s = -3.6; s >= -5.3; s -= 0.01) {
+  it('always shows recognisable structure: a visible layer blurred by ≤ 12 px (haze ≤ 0.05 decade in all)', () => {
+    let haze = 0
+    for (let s = -3.5; s >= -7; s -= 0.005) {
       const st = at(s)
-      expect(st.alpha).toBeLessThanOrEqual(prevA + 1e-12)
-      prevA = st.alpha
-      if (st.alpha < 1) {
-        expect(st.lowerBlurPx).toBeLessThanOrEqual(prevL + 1e-9)
-        prevL = st.lowerBlurPx
-      }
+      const ok = st.layers.some((l, i) => i >= st.top && i <= st.bottom && l.alpha >= 0.3 && l.blurPx <= 12)
+      if (!ok) haze += 0.005
+    }
+    console.log(`featureless haze: ${haze.toFixed(3)} decade`)
+    expect(haze).toBeLessThanOrEqual(0.05)
+  })
+
+  it('changes monotonically with s: a layer that has started to dim never comes back', () => {
+    const prev = [1, 1, 1, 1]
+    for (let s = -3.5; s >= -7; s -= 0.005) {
+      at(s).layers.forEach((l, i) => {
+        expect(l.alpha, `layer ${i} at s=${s.toFixed(3)}`).toBeLessThanOrEqual(prev[i] + 1e-12)
+        prev[i] = l.alpha
+      })
     }
   })
 })
