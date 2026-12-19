@@ -34,7 +34,8 @@ export function ScaleOfEverything({ controls }: { controls: ExperienceControls }
   // Decade rings are a measuring aid for scripts only (rings:1); visitors never see them.
   const [rings] = useState(() => readBoolean(incoming, 'rings', false))
   // hud:0 hides the world's own readout, buttons and in-world labels (clean stills).
-  const [showHud] = useState(() => readBoolean(incoming, 'hud', true))
+  // The site's poster capture gets the clean frame too.
+  const [showHud] = useState(() => readBoolean(incoming, 'hud', !('z' in incoming) && isPosterCapture() ? false : true))
   // dpr:N raises the canvas pixel-ratio cap (stills at a higher resolution).
   const [maxDpr] = useState(() => ('dpr' in incoming ? readNumber(incoming, 'dpr', 1.5, { min: 1, max: 3 }) : undefined))
   const [fast, setFast] = useState(false)
