@@ -207,6 +207,13 @@ function buildFilms(uniforms: StackUniforms) {
   return { geometry, film, resist, filmMesh, resistMesh }
 }
 
+/** Developer aid: ?czenv=width,height,intensity,elevation for the key softbox. */
+const ENV_OVERRIDE = (() => {
+  if (typeof window === 'undefined') return null
+  const v = new URLSearchParams(window.location.search).get('czenv')?.split(',').map(Number)
+  return v && v.length === 4 && v.every(Number.isFinite) ? v : null
+})()
+
 /** A dim studio: a broad warm softbox ahead and above (what the flat metal tops mirror),
  * a cool strip behind the camera (what the walls facing it mirror), a faint top light. */
 function studioEnvironment(renderer: WebGLRenderer) {
@@ -230,7 +237,8 @@ function studioEnvironment(renderer: WebGLRenderer) {
     m.position.set(Math.sin(a) * Math.cos(e) * 8, Math.sin(e) * 8, -Math.cos(a) * Math.cos(e) * 8)
     m.lookAt(0, 0, 0); scene.add(m)
   }
-  panel(5.2, 1.5, '#ffe9d2', 2.2, -16, 30)   // key softbox, 5000 K
+  const box = ENV_OVERRIDE ?? [5.2, 1.2, 4, 29]
+  panel(box[0], box[1], '#ffe9d2', box[2], -16, box[3])   // key softbox, 5000 K
   panel(3.2, 0.9, '#ffe2c2', 0.9, 30, 22)    // a second, smaller warm box to the right
   panel(9, 0.7, '#c9daff', 2.6, 170, 9)      // cool strip behind the camera, 9000 K
   panel(5, 5, '#d8e2ef', 0.32, 0, 88)        // soft top
