@@ -3,12 +3,33 @@ import { describe, expect, it } from 'vitest'
 import { RETURNING_STAGE } from './flight-model'
 import { minimumThrustToWeight } from './landing-burn'
 import { forceRows } from './force-panel'
-import { buildReferenceMission, contactAt, forcesAt, PHASE_IDS, phaseAt, sampleMission, trajectoryAcceleration } from './mission'
+import { buildReferenceMission, contactAt, forcesAt, PHASE_IDS, phaseAt, sampleMission, trajectoryAcceleration, type PhaseId } from './mission'
 import { MERLIN_DERIVED, MISSION, STAGE1 } from './vehicle-spec'
 
 const mission = buildReferenceMission()
 
 describe('reference droneship flight', () => {
+  it('switches the engines at the same instant as the phase card', () => {
+    // r3 science review: at T+144.7, 183.1 and 415.9 the card and the engines disagreed for 0.1 s.
+    const switches: Array<[PhaseId, number, number]> = [
+      ['separation', 9, 0],
+      ['boostback', 0, 3],
+      ['coast', 3, 0],
+      ['entry', 0, 3],
+      ['gridfins', 3, 0],
+      ['landingBurn', 0, 1],
+    ]
+    for (const [id, before, after] of switches) {
+      const at = mission.events[id]
+      for (const step of [0.01, 0.04, 0.09]) {
+        expect(phaseAt(mission, at - step)).not.toBe(id)
+        expect(sampleMission(mission, at - step).engines, `${id} −${step}`).toBe(before)
+        expect(phaseAt(mission, at + step)).toBe(id)
+        expect(sampleMission(mission, at + step).engines, `${id} +${step}`).toBe(after)
+      }
+    }
+  })
+
   it('orders the ten phases in time', () => {
     const times = PHASE_IDS.map((id) => mission.events[id])
     for (let i = 1; i < times.length; i++) expect(times[i], PHASE_IDS[i]).toBeGreaterThan(times[i - 1])

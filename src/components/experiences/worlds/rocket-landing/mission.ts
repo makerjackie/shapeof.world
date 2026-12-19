@@ -598,6 +598,18 @@ export function phaseAt(mission: Mission, t: number): PhaseId {
   return phase
 }
 
+/** Phases that start with the engines starting or stopping (touchdown is handled on its own). */
+const ENGINE_EVENTS: ReadonlyArray<PhaseId> = ['separation', 'boostback', 'coast', 'entry', 'gridfins', 'landingBurn']
+
+/** The engine event inside the sample interval (from, to], if any, s. */
+function engineEventIn(mission: Mission, from: number, to: number): number | null {
+  for (const id of ENGINE_EVENTS) {
+    const at = mission.events[id]
+    if (at > from + 1e-9 && at <= to + 1e-9) return at
+  }
+  return null
+}
+
 /** Interpolated state at time t (clamped to the flight). */
 export function sampleMission(mission: Mission, time: number): FlightSample {
   const t = Math.min(mission.duration, Math.max(0, time))
@@ -657,8 +669,13 @@ export function sampleMission(mission: Mission, time: number): FlightSample {
   const stackAttached = c.stack[i] > 0.5
   // Mass jumps at separation; inside that one interval keep it consistent with the stack flag.
   const m = c.stack[i] === c.stack[i + 1] ? lerp(c.m) : c.m[i]
-  const engines = after ? c.engines[i + 1] : c.engines[i]
-  const throttle = after ? c.throttle[i + 1] : c.throttle[i]
+  // Engines and throttle hold between samples. When an engine event falls inside this interval
+  // they switch at the event itself, the same instant the phase changes (phaseAt), not at the
+  // next sample up to 0.1 s later.
+  const event = engineEventIn(mission, ti, ti + mission.sampleInterval)
+  const switched = after || (event !== null && t >= event - 1e-9)
+  const engines = switched ? c.engines[i + 1] : c.engines[i]
+  const throttle = switched ? c.throttle[i + 1] : c.throttle[i]
   const state: Planar = { x, y, vx, vy, m }
   const altitude = altitudeOf(state)
   const speed = Math.hypot(vx, vy)
@@ -708,6 +725,8 @@ export type ContactState = 'air' | 'stroke' | 'deck'
  */
 export type Forces = {
   contact: ContactState
+  /** Height above the sea, m. */
+  altitude: number
   mass: number
   /** Stage-1 dry mass, kg (待核对 in vehicle-spec.ts). */
   stageDryMass: number
@@ -797,6 +816,7 @@ export function forcesAt(mission: Mission, time: number): Forces {
   const minThrust = Math.max(0, MERLIN_PROPULSION.minThrottle * MERLIN_PROPULSION.thrustVacuum - pressure * MERLIN_PROPULSION.exitArea)
   return {
     contact,
+    altitude: s.altitude,
     mass: s.mass,
     stageDryMass: STAGE1.dryMass,
     upperMass: s.stackAttached ? UPPER_STACK.mass : 0,

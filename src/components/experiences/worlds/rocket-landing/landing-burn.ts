@@ -2,17 +2,23 @@
  * The last seconds: why the stage cannot hover, and when to light the engine.
  *
  * At minimum throttle one engine still pushes harder than the nearly empty stage weighs
- * (thrust-to-weight above 1), so the stage cannot hold still in the air. It has to light at the
- * one altitude from which a single burn brings speed and height to zero together. Light too
- * early and it stops above the deck and climbs again; too late and it reaches the ground still
- * falling.
+ * (thrust-to-weight above 1), so the stage cannot hold still in the air: it cannot stop above
+ * the deck and wait. One burn has to bring speed and height to zero together.
+ *
+ * With the throttle held still, that leaves one ignition altitude: light too early and it stops
+ * above the deck and climbs again; too late and it reaches the ground still falling
+ * (`solveIgnitionAltitude`). The throttle is not held still in flight, though: anywhere between
+ * its lowest setting and full, so there is a window of ignition moments that still land
+ * (`burnNeed`, `ignitionWindow`). The guidance has to work out the throttle for the moment it
+ * actually lit, and keep working it out while it burns (`guidedBurn`).
  *
  * Model: the 1D vertical point mass of flight-model.ts (thrust with ambient pressure, drag,
- * gravity, falling mass), fixed throttle during the burn. Thresholds for "landed" are 示意.
+ * gravity, falling mass). Thresholds for "landed" are 示意 (LANDING in vehicle-spec.ts).
  */
 
 import { ambientPressure } from './atmosphere'
 import {
+  aeroAt,
   COAST,
   engineThrust,
   gravityAt,
@@ -194,4 +200,232 @@ export function traceIgnition(
   }
   points.push({ t, h: Math.max(0, state.h), v: state.v, m: state.m, firing })
   return points
+}
+
+// ---------------------------------------------------------------------------------------
+// The ignition window.
+
+/** The same stage with propellant that never runs out: for asking what a burn would need. */
+function bottomless(vehicle: Vehicle): Vehicle {
+  return { ...vehicle, dryMass: 0 }
+}
+
+export type BurnNeed = {
+  /**
+   * The constant throttle (flow fraction) at which one burn lit now brings speed and height to
+   * zero together. It may lie outside what the engine can do (below its lowest setting, or
+   * above full).
+   */
+  throttle: number
+  /** Propellant that burn takes, kg. */
+  propellantNeeded: number
+  /** Propellant still on board when it lights, kg. */
+  propellantOnBoard: number
+  /** Length of that burn, s. */
+  burnDuration: number
+}
+
+/**
+ * What one burn lit now has to look like to land: the constant throttle that brings speed and
+ * height to zero together (searched with propellant that never runs out, so the answer exists
+ * even where the real stage would run dry) and the propellant it takes. Regula falsi (Illinois)
+ * on the signed miss of `simulateIgnition`, which grows with the throttle. `guess` (a nearby
+ * answer, for example the neighbouring moment's) narrows the first bracket.
+ */
+export function burnNeed(initial: Vertical, setup: LandingSetup = DEFAULT_LANDING, guess?: number): BurnNeed {
+  const vehicle = bottomless(setup.vehicle)
+  const run = (throttle: number) => simulateIgnition(initial, initial.h, { ...setup, vehicle, throttle })
+  const LOWEST = 0.05
+  const HIGHEST = 3
+  let low = guess === undefined ? 0.2 : Math.max(LOWEST, guess - 0.015)
+  let high = guess === undefined ? 2 : Math.min(HIGHEST, guess + 0.015)
+  let lowRun = run(low)
+  let highRun = run(high)
+  // Widen until the answer is bracketed: the miss is negative below it and positive above.
+  for (let step = 0.03; lowRun.miss >= 0 && low > LOWEST; step *= 2) {
+    high = low
+    highRun = lowRun
+    low = Math.max(LOWEST, low - step)
+    lowRun = run(low)
+  }
+  for (let step = 0.03; highRun.miss <= 0 && high < HIGHEST; step *= 2) {
+    low = high
+    lowRun = highRun
+    high = Math.min(HIGHEST, high + step)
+    highRun = run(high)
+  }
+  let best = Math.abs(lowRun.miss) <= Math.abs(highRun.miss) ? { throttle: low, run: lowRun } : { throttle: high, run: highRun }
+  if (lowRun.miss < 0 && highRun.miss > 0) {
+    let side = 0
+    for (let i = 0; i < 80; i++) {
+      const throttle = (low * highRun.miss - high * lowRun.miss) / (highRun.miss - lowRun.miss)
+      const result = run(throttle)
+      best = { throttle, run: result }
+      // A centimetre of miss is a millionth of the throttle here.
+      if (Math.abs(result.miss) < 0.01 || high - low < 1e-7) break
+      if (result.miss > 0) {
+        high = throttle
+        highRun = result
+        // Illinois: the same end kept twice in a row halves the other end's weight.
+        if (side === 1) lowRun = { ...lowRun, miss: lowRun.miss / 2 }
+        side = 1
+      } else {
+        low = throttle
+        lowRun = result
+        if (side === -1) highRun = { ...highRun, miss: highRun.miss / 2 }
+        side = -1
+      }
+    }
+  }
+  return {
+    throttle: best.throttle,
+    propellantNeeded: best.run.propellantUsed,
+    propellantOnBoard: Math.max(0, initial.m - setup.vehicle.dryMass),
+    burnDuration: best.run.burnDuration,
+  }
+}
+
+/**
+ * Can a burn lit at this moment land, with the throttle anywhere in the engine's range?
+ * - 'early': even the lowest setting stops it above the deck (and it cannot hover).
+ * - 'late': even full throttle reaches the deck still falling.
+ * - 'propellant': the burn that would land takes more propellant than is left.
+ */
+export type IgnitionVerdict = 'early' | 'ok' | 'late' | 'propellant'
+
+/**
+ * Margins for each limit, positive while it holds: throttle above the lowest setting, below
+ * full, and propellant left over (in tonnes, so the three are of similar size near zero).
+ */
+export function burnMargins(need: BurnNeed, vehicle: Vehicle): Record<Exclude<IgnitionVerdict, 'ok'>, number> {
+  return {
+    early: need.throttle - vehicle.propulsion.minThrottle,
+    late: 1 - need.throttle,
+    propellant: (need.propellantOnBoard - need.propellantNeeded) / 1000,
+  }
+}
+
+export function ignitionVerdict(need: BurnNeed, vehicle: Vehicle): IgnitionVerdict {
+  const margins = burnMargins(need, vehicle)
+  let worst: IgnitionVerdict = 'ok'
+  let lowest = 0
+  for (const key of ['late', 'early', 'propellant'] as const) {
+    if (margins[key] < lowest) {
+      lowest = margins[key]
+      worst = key
+    }
+  }
+  return worst
+}
+
+export type WindowPoint = BurnNeed & {
+  /** Ignition time relative to the reference moment, s (negative: earlier). */
+  offset: number
+  /** Height and downward speed at ignition, m and m/s. */
+  altitude: number
+  speed: number
+  verdict: IgnitionVerdict
+}
+
+export type IgnitionWindow = {
+  points: Array<WindowPoint>
+  /**
+   * Earliest and latest ignition offsets that still land, s, interpolated on the limiting margin
+   * between the last grid point that lands and the first that does not.
+   */
+  early: number
+  late: number
+  /** What closes each end ('range': the grid ran out first). */
+  earlyLimit: Exclude<IgnitionVerdict, 'ok'> | 'range'
+  lateLimit: Exclude<IgnitionVerdict, 'ok'> | 'range'
+}
+
+/**
+ * The ignition window around a reference moment: for each offset on the grid, the state the
+ * falling stage is in at that moment (`stateAt`), the burn it would need, and whether the engine
+ * can give it. Ends are interpolated between grid points on the margin that fails.
+ */
+export function ignitionWindow(
+  stateAt: (offset: number) => Vertical,
+  setup: LandingSetup = DEFAULT_LANDING,
+  grid: { from: number; to: number; step: number } = { from: -14, to: 14, step: 1 },
+): IgnitionWindow {
+  const points: Array<WindowPoint> = []
+  const count = Math.round((grid.to - grid.from) / grid.step)
+  for (let i = 0; i <= count; i++) {
+    const offset = grid.from + i * grid.step
+    const state = stateAt(offset)
+    const need = burnNeed(state, setup, points.at(-1)?.throttle)
+    points.push({ ...need, offset, altitude: state.h, speed: Math.max(0, -state.v), verdict: ignitionVerdict(need, setup.vehicle) })
+  }
+  // The run of landing points around the reference moment (or the one nearest to it).
+  let centre = points.reduce((best, p, i) => (Math.abs(p.offset) < Math.abs(points[best].offset) ? i : best), 0)
+  if (points[centre].verdict !== 'ok') {
+    const ok = points.map((p, i) => (p.verdict === 'ok' ? i : -1)).filter((i) => i >= 0)
+    if (ok.length === 0) return { points, early: NaN, late: NaN, earlyLimit: 'range', lateLimit: 'range' }
+    centre = ok.reduce((best, i) => (Math.abs(points[i].offset) < Math.abs(points[best].offset) ? i : best), ok[0])
+  }
+  let first = centre
+  while (first > 0 && points[first - 1].verdict === 'ok') first--
+  let last = centre
+  while (last < points.length - 1 && points[last + 1].verdict === 'ok') last++
+  const edge = (inside: WindowPoint, outside: WindowPoint | undefined) => {
+    if (!outside) return { offset: inside.offset, limit: 'range' as const }
+    const limit = outside.verdict as Exclude<IgnitionVerdict, 'ok'>
+    const a = burnMargins(inside, setup.vehicle)[limit]
+    const b = burnMargins(outside, setup.vehicle)[limit]
+    const k = a / (a - b)
+    return { offset: inside.offset + (outside.offset - inside.offset) * k, limit }
+  }
+  const start = edge(points[first], points[first - 1])
+  const end = edge(points[last], points[last + 1])
+  return { points, early: start.offset, late: end.offset, earlyLimit: start.limit, lateLimit: end.limit }
+}
+
+/**
+ * One landing burn flown by the guidance of the reference flight (mission.ts, vertical part):
+ * every step it asks for the deceleration that reaches `touchdownSpeed` exactly at the deck,
+ * a = (v² − v_td²) / 2h, and sets the throttle for it within the engine's range. The real
+ * stage, propellant included.
+ */
+export function guidedBurn(initial: Vertical, setup: LandingSetup = DEFAULT_LANDING, touchdownSpeed = MISSION.touchdownSpeed): LandingResult {
+  const vehicle = setup.vehicle
+  const { propulsion } = vehicle
+  let state = initial
+  let time = 0
+  const commanded = (s: Vertical): Burn => {
+    const sink = Math.max(0, -s.v)
+    const need = Math.min(40, Math.max(0, (sink * sink - touchdownSpeed * touchdownSpeed) / (2 * Math.max(s.h, 0.02))))
+    const drag = sink > 0 ? aeroAt(vehicle, s.h, sink).dragForce * (vehicle.retroDragFactor ?? 1) : 0
+    const thrust = s.m * (need + gravityAt(s.h)) - drag
+    const kappa = (thrust / setup.engines + ambientPressure(Math.max(0, s.h)) * propulsion.exitArea) / propulsion.thrustVacuum
+    return { engines: setup.engines, throttle: Math.min(1, Math.max(propulsion.minThrottle, kappa)) }
+  }
+  for (let i = 0; i < 1e6; i++) {
+    // Hold each command for the whole step, as the reference flight does.
+    const next = stepVertical(state, setup.dt, commanded(state), vehicle)
+    const groundK = next.h <= 0 ? state.h / (state.h - next.h) : Infinity
+    const stopK = next.v >= 0 ? -state.v / (next.v - state.v) : Infinity
+    if (groundK <= 1 || stopK <= 1) {
+      const stopped = stopK <= groundK
+      const end = stopped ? { ...lerpVertical(state, next, stopK), v: 0 } : { ...lerpVertical(state, next, groundK), h: 0 }
+      const stopAltitude = stopped ? end.h : 0
+      const impactSpeed = stopped ? 0 : Math.max(0, -end.v)
+      return {
+        outcome: classify(stopped, stopAltitude, impactSpeed),
+        ignitionAltitude: initial.h,
+        ignitionSpeed: Math.max(0, -initial.v),
+        ignitionTime: 0,
+        burnDuration: time + setup.dt * (stopped ? stopK : groundK),
+        stopAltitude,
+        impactSpeed,
+        propellantUsed: initial.m - end.m,
+        finalMass: end.m,
+        miss: stopped ? stopAltitude : -(impactSpeed * impactSpeed) / (2 * EARTH.g0),
+      }
+    }
+    state = next
+    time += setup.dt
+  }
+  throw new Error('guidedBurn did not finish')
 }

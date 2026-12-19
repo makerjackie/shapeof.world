@@ -39,3 +39,27 @@ export function signed(value: number, digits = 0): string {
   const body = Math.abs(rounded).toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits })
   return `${rounded > 0 ? '+' : MINUS}${body}`
 }
+
+/**
+ * Fill the {placeholders} of a (translated) sentence with numbers from the simulation. Whole
+ * sentences go through the dictionary with their placeholders, so each language keeps its own
+ * word order. A missing value stays visible instead of vanishing.
+ */
+export function fillTemplate(template: string, values: Record<string, string>): string {
+  return template.replace(/\{(\w+)\}/g, (match, key: string) => values[key] ?? match)
+}
+
+/** The same sentence in pieces, so the screen can set the numbers in bold. */
+export function templateParts(template: string, values: Record<string, string>): Array<{ text: string; value: boolean }> {
+  const parts: Array<{ text: string; value: boolean }> = []
+  let last = 0
+  for (const match of template.matchAll(/\{(\w+)\}/g)) {
+    const index = match.index ?? 0
+    if (index > last) parts.push({ text: template.slice(last, index), value: false })
+    const known = Object.prototype.hasOwnProperty.call(values, match[1])
+    parts.push({ text: known ? values[match[1]] : match[0], value: known })
+    last = index + match[0].length
+  }
+  if (last < template.length) parts.push({ text: template.slice(last), value: false })
+  return parts
+}

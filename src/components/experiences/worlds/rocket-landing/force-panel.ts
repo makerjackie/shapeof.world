@@ -34,17 +34,26 @@ export type ForceTable = {
   rows: Array<{ id: ForceRowId; up: number; along: number }>
   /** The sum of the rows as shown, kN, so each row adds up on screen. */
   net: { up: number; along: number }
+  /** The mass as shown, tonnes to one decimal. */
+  massTonnes: number
   /**
-   * The net force as shown over the mass, m/s², so a student's arithmetic from the screen gives
-   * the same number. Within 2 kN ÷ mass (under 0.1 m/s²) of the unrounded value.
+   * The net force as shown over the mass as shown (kN ÷ t = m/s²), so a student's arithmetic
+   * from the screen gives the same number to the last digit. Off the unrounded value by at most
+   * 2 kN ÷ mass plus the 0.05 t rounding of the mass (under 0.15 m/s² anywhere in the flight).
    */
   accel: { up: number; along: number }
+}
+
+/** Kilograms to tonnes with one decimal, as the panel shows the mass. */
+export function shownTonnes(kilograms: number): number {
+  return Number((kilograms / 1000).toFixed(1))
 }
 
 export function forceTable(f: Forces): ForceTable {
   const rows = forceRows(f).map((row) => ({ id: row.id, up: kiloNewtons(row.up), along: kiloNewtons(row.along) }))
   const net = rows.reduce((sum, row) => ({ up: sum.up + row.up, along: sum.along + row.along }), { up: 0, along: 0 })
-  return { rows, net, accel: { up: (net.up * 1000) / f.mass, along: (net.along * 1000) / f.mass } }
+  const massTonnes = shownTonnes(f.mass)
+  return { rows, net, massTonnes, accel: { up: net.up / massTonnes, along: net.along / massTonnes } }
 }
 
 /** Direction of the thrust for the caption: degrees from vertical and which way it leans. */
