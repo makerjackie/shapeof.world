@@ -27,8 +27,10 @@ def dome_near(zc, rc, s):
     return max(rc - ((eye - zc) ** 2 + 0.005 ** 2) ** 0.5, 0.05 * U)
 
 
-DOME = max(P["dome"], key=lambda d: min(dome_near(d[0], d[1], -2 + 0.01 * i) for i in range(151)))
-DOME_K = P["radius"] / min(dome_near(DOME[0], DOME[1], -2 + 0.01 * i) for i in range(151))
+# (s from the inward lane's deepest frame, -6.5, where the eye sits on the skin, to -0.5)
+DOME_S = [-6.5 + 0.01 * i for i in range(601)]
+DOME = max(P["dome"], key=lambda d: min(dome_near(d[0], d[1], s) for s in DOME_S))
+DOME_K = P["radius"] / min(dome_near(DOME[0], DOME[1], s) for s in DOME_S)
 
 J = H["joints"]
 tips = [J[f"finger{f}-3.L:tail"] for f in range(1, 6)]
@@ -53,7 +55,7 @@ export const PERSON_LAYOUT = {{
   bbox: {{ min: {r(P['bbox'][0], 4)}, max: {r(P['bbox'][1], 4)} }},
   /** No person vertex lies within this distance of the hand origin (m). */
   holeM: {r(P['hole'], 4)},
-  /** The largest empty sphere over the hand: centre (0, 0, zM), radius rM (m); worst k over s -2 … -0.5 is ~{round(DOME_K)}. */
+  /** The largest empty sphere over the hand: centre (0, 0, zM), radius rM (m); worst k over s -6.5 … -0.5 is ~{round(DOME_K)}. */
   dome: {{ zM: {r(DOME[0], 4)}, rM: {r(DOME[1], 4)} }},
   /** The person's skin stops at this distance from the hand origin; the hand node draws within it (+3 mm). */
   wristM: {r(P['rWrist'], 4)},
