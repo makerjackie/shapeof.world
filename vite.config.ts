@@ -46,6 +46,12 @@ export default defineConfig(({ command }) => ({
   resolve: {
     tsconfigPaths: true,
   },
+  optimizeDeps: {
+    // @mujoco/mujoco (humanoid-robot) is an Emscripten ES module that fetches its separate
+    // mujoco.wasm from next to itself. Pre-bundling would move the JS into .vite/deps without
+    // the wasm and re-optimise mid-session, so the dev server serves it unbundled.
+    exclude: ['@mujoco/mujoco'],
+  },
   environments: {
     client: { build: { manifest: true } },
     ssr: {
