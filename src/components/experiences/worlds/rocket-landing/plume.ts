@@ -1,18 +1,21 @@
 /**
- * The landing-burn exhaust, ray-marched inside simple bounding meshes.
+ * The landing-burn exhaust and the fire on the deck, ray-marched inside simple bounding meshes.
  *
- * - Main jet: a kerosene flame at sea level. A pale yellow core whose brightness rises and falls
- *   along the axis in the first six metres (shock diamonds, about 1.3 m apart), a yellow-orange
- *   body that stays about 1.3 m across for the first 10 m with a crisp edge, then widens to about
- *   3 m by 25 m and breaks up, with an orange-red, slightly sooty fringe. Clipped at the deck.
+ * - Main jet: a kerosene flame at sea level, the brightest thing in the picture. A near-white
+ *   core whose brightness rises and falls along the axis in the first five metres (shock
+ *   diamonds, about 1.3 m apart), a yellow-orange body about 1.3 m across for the first 10 m
+ *   with a crisp edge, then widening to about 3 m by 25 m and breaking up into an orange fringe
+ *   and, far down, orange-brown smoke. Clipped at the deck.
  * - Gas-generator exhaust: a thin, dull, smoky orange flame beside the lit nozzle.
- * - Deck fire: when the jet reaches the deck it turns and spreads as a thin glowing disc, about
- *   0.6 x (25 - height) + 3 m across in radius, yellow at the centre, orange at the rim, streaked
- *   outward, with a short splash where the jet lands; it fades within a fraction of a second when
- *   the engine stops.
- * Colours (#FFF1C8 core, #FFC566 to #FF8A2B body, #D9541A fringe; deck #FFC060 to #FF7A1A) and
- * every shape here are 示意, tuned by eye against landing photographs, not computed from a flow
- * solver.
+ * - Deck fire: when the jet reaches the deck it turns and spreads as a turbulent wall of flame,
+ *   reach R = 0.6 x (25 - nozzle height) + 3 m, about 1 + 4 x (1 - r/R) m tall, rolling outward
+ *   at 15-30 m/s and up at 3-6 m/s, white-yellow where the jet lands, orange at the rim, with
+ *   soot at its top; above it a billowing envelope of smoke and steam lit from below by the fire.
+ *   The stage body and the four legs are intersected analytically, so what burns behind a leg
+ *   is hidden by it (the volume cannot read the depth buffer).
+ * Turbulence comes from a tileable 3D noise volume (bake.ts) advected with the flow in two
+ * cross-faded phases. Colours (#FFF1D6 core, #FFB347 to #FF7A1A body, #7A4A2A far smoke) and
+ * every shape here are 示意, tuned by eye against landing photographs, not a flow solution.
  */
 
 import * as T from 'three'
@@ -40,33 +43,44 @@ uniform float uThrottle;
 uniform float uLength;
 uniform float uRadius;
 uniform float uExitRadius;
-uniform float uMode; // 0 main jet, 1 gas generator, 2 wall jet
+uniform float uMode; // 0 main jet, 1 gas generator, 2 deck fire
 uniform float uSteps;
 uniform vec4 uDeck; // plane in local coords: dot(n, p) + d = 0, n points up (away from the deck)
 uniform float uImpinge;
 uniform float uSoot;
 uniform float uSqueeze;
 uniform float uHeight;
+uniform float uReach;
+uniform float uRise;
+uniform float uSmoke;
+uniform float uGain;
+uniform vec3 uSunColor;
+uniform vec3 uAmbient;
+uniform vec3 uBodyA;   // stage axis: nozzle-exit centre (local)
+uniform vec3 uBodyB;   // stage axis: top (local)
+uniform vec3 uLegA[4]; // leg hinge points (local)
+uniform vec3 uLegB[4]; // leg feet (local)
+uniform float uOccluders;
+uniform sampler3D uNoise;
 varying vec3 vLocal;
 varying vec3 vCameraLocal;
 #include <common>
 #include <logdepthbuf_pars_fragment>
 ${NOISE_GLSL}
 
-// 0 = cool fringe .. 1 = hot core. Linear-light colours after the art colours (#D9541A fringe,
-// #FF8A2B to #FFC566 body, #FFF1C8 core), pushed a little toward yellow because the AgX curve
-// turns bright saturated orange salmon-pink on screen.
+// Kerosene flame colours in linear light, cool fringe (0) to hot core (1). Pushed a little toward
+// yellow: the AgX curve turns bright saturated orange salmon-pink on screen.
 vec3 flameRamp(float t) {
-  vec3 fringe = vec3(0.75, 0.16, 0.02);
-  vec3 orange = vec3(1.0, 0.36, 0.05);
-  vec3 yellow = vec3(1.0, 0.68, 0.2);
-  vec3 core = vec3(1.0, 0.92, 0.66);
-  vec3 c = mix(fringe, orange, smoothstep(0.0, 0.35, t));
-  c = mix(c, yellow, smoothstep(0.35, 0.72, t));
-  return mix(c, core, smoothstep(0.72, 1.0, t));
+  vec3 ember = vec3(0.55, 0.09, 0.012);
+  vec3 orange = vec3(1.0, 0.34, 0.045);
+  vec3 yellow = vec3(1.0, 0.64, 0.17);
+  vec3 core = vec3(1.0, 0.92, 0.72);
+  vec3 c = mix(ember, orange, smoothstep(0.0, 0.32, t));
+  c = mix(c, yellow, smoothstep(0.32, 0.7, t));
+  return mix(c, core, smoothstep(0.7, 1.0, t));
 }
 
-// Cylinder along -Y from y = 0 to y = -len (modes 0, 1); or a disc slab 0 < y < len (mode 2).
+// Cylinder along -Y from y = 0 to y = -len (modes 0, 1); or 0 < y < len (mode 2).
 vec2 bounds(vec3 ro, vec3 rd, float radius, float len, float mode) {
   float a = dot(rd.xz, rd.xz);
   float b = dot(ro.xz, rd.xz);
@@ -83,77 +97,172 @@ vec2 bounds(vec3 ro, vec3 rd, float radius, float len, float mode) {
   return vec2(max(t.x, tys.x), min(t.y, tys.y));
 }
 
+// First hit of a ray with a capsule (Inigo Quilez), or -1.
+float capsuleHit(vec3 ro, vec3 rd, vec3 pa, vec3 pb, float ra) {
+  vec3 ba = pb - pa;
+  vec3 oa = ro - pa;
+  float baba = dot(ba, ba);
+  float bard = dot(ba, rd);
+  float baoa = dot(ba, oa);
+  float rdoa = dot(rd, oa);
+  float oaoa = dot(oa, oa);
+  float a = baba - bard * bard;
+  float b = baba * rdoa - baoa * bard;
+  float c = baba * oaoa - baoa * baoa - ra * ra * baba;
+  float h = b * b - a * c;
+  if (h >= 0.0 && abs(a) > 1e-9) {
+    float t = (-b - sqrt(h)) / a;
+    float y = baoa + t * bard;
+    if (y > 0.0 && y < baba) return t;
+    vec3 oc = (y <= 0.0) ? oa : ro - pb;
+    b = dot(rd, oc);
+    c = dot(oc, oc) - ra * ra;
+    h = b * b - c;
+    if (h > 0.0) return -b - sqrt(h);
+  }
+  return -1.0;
+}
+
+// First hit of a ray with a flat-capped cylinder (Inigo Quilez), or -1.
+float cylinderHit(vec3 ro, vec3 rd, vec3 pa, vec3 pb, float ra) {
+  vec3 ca = pb - pa;
+  vec3 oc = ro - pa;
+  float caca = dot(ca, ca);
+  float card = dot(ca, rd);
+  float caoc = dot(ca, oc);
+  float a = caca - card * card;
+  float b = caca * dot(oc, rd) - caoc * card;
+  float c = caca * dot(oc, oc) - caoc * caoc - ra * ra * caca;
+  float h = b * b - a * c;
+  if (h < 0.0 || abs(a) < 1e-9) return -1.0;
+  h = sqrt(h);
+  float t = (-b - h) / a;
+  float y = caoc + t * card;
+  if (y > 0.0 && y < caca) return t;
+  t = (((y < 0.0) ? 0.0 : caca) - caoc) / card;
+  if (abs(b + a * t) < h) return t;
+  return -1.0;
+}
+
+// Two-phase flow noise: the 3D noise carried along a velocity field, cross-faded so the pattern
+// never stretches. Returns the four octaves.
+vec4 flowNoise(vec3 p, vec3 vel, float cycle, float scale) {
+  float s = uTime / cycle;
+  float ph0 = fract(s);
+  float ph1 = fract(s + 0.5);
+  float w0 = 1.0 - abs(2.0 * ph0 - 1.0);
+  vec3 off0 = vec3(rlHash11(floor(s)), rlHash11(floor(s) + 7.1), rlHash11(floor(s) + 3.3)) * 5.0;
+  vec3 off1 = vec3(rlHash11(floor(s + 0.5) + 1.7), rlHash11(floor(s + 0.5) + 9.4), rlHash11(floor(s + 0.5) + 5.2)) * 5.0;
+  vec4 n0 = texture(uNoise, (p - vel * ph0 * cycle) / scale + off0);
+  vec4 n1 = texture(uNoise, (p - vel * ph1 * cycle) / scale + off1);
+  return n0 * w0 + n1 * (1.0 - w0);
+}
+
 void sampleJet(vec3 p, out vec3 emit, out float absorb) {
   float z = -p.y;
   float len = uLength;
-  // Eddies carried downstream fast; small near the exit, growing past about 10 m.
-  vec3 q = vec3(p.x * 0.9, p.y * 0.18 + uTime * 11.0, p.z * 0.9);
-  vec3 warp = vec3(rlNoise3(q), rlNoise3(q + 17.1), rlNoise3(q + 31.7)) - 0.5;
-  float grow = smoothstep(9.0, 22.0, z);
-  vec3 pw = p + warp * (0.02 + 0.075 * max(z, 0.0)) * (0.06 + 0.94 * grow);
+  // Eddies carried downstream fast and stretched along the flow; growing past about 10 m.
+  vec3 q = vec3(p.x, p.y * 0.3 + uTime * 13.0, p.z) / 5.5;
+  vec4 n = texture(uNoise, q);
+  vec4 m = texture(uNoise, q * 2.3 + 0.37);
+  float grow = smoothstep(8.0, 22.0, z);
+  vec3 warp = vec3(n.a - 0.5, 0.0, m.a - 0.5) * (0.05 + 0.16 * max(z, 0.0)) * (0.08 + 0.92 * grow);
+  vec3 pw = p + warp;
   float r = length(pw.xz);
-  float edgeNoise = rlFbm3(vec3(q.x * 2.2, q.y * 1.3, q.z * 2.2) + 5.0, 3);
-  // About 1.3 m across for the first 10 m, then widening to about 3 m at 25 m.
-  float R = uExitRadius * 1.02 + 0.017 * min(max(z, 0.0), 10.0) + 0.055 * max(z - 10.0, 0.0);
-  R *= 1.0 + 0.2 * uSqueeze;
-  float soft = mix(0.12, 0.5, grow);
-  float shell = 1.0 - smoothstep(1.0 - soft - 0.3 * grow * edgeNoise, 1.0 + 0.05 * edgeNoise, r / R);
-  float cool = exp(-max(z, 0.0) / (0.42 * len));
-  // Pale core, its brightness rising and falling along the axis: shock diamonds about 1.3 m apart.
-  float coreR = R * mix(0.55, 0.34, smoothstep(0.0, 12.0, z));
-  float core = exp(-(r * r) / (coreR * coreR)) * exp(-max(z, 0.0) / 9.0);
-  core *= 1.0 + 0.25 * cos(6.2831853 * z / 1.3) * exp(-max(z, 0.0) / 3.2);
-  // Yellow-orange body (#FFC566), orange-red only at the fringe and far down, a pale core.
-  float rim = smoothstep(0.55, 1.0, r / R);
-  float t = clamp(0.4 * shell + 0.4 * shell * cool - 0.25 * rim * shell + 0.9 * core, 0.0, 1.0);
-  float density = shell * (0.35 + 0.65 * cool) * (0.8 + 0.4 * edgeNoise) + core * 1.7;
-  density *= smoothstep(-0.05, 0.3, z) * smoothstep(len, len * 0.5, z + 3.0 * (edgeNoise - 0.5));
+  float edge = n.r * 0.5 + n.g * 0.3 + m.b * 0.2;
+  // About 1.3 m across at the exit, near 2 m at 10 m, then widening to about 4 m at 25 m.
+  float R = uExitRadius * 1.1 + 0.035 * min(max(z, 0.0), 10.0) + 0.045 * max(z - 10.0, 0.0);
+  R *= 1.0 + 0.25 * uSqueeze;
+  float soft = mix(0.1, 0.55, grow);
+  float shell = 1.0 - smoothstep(1.0 - soft - 0.35 * grow * edge, 1.0 + 0.06 * edge, r / R);
+  float cool = exp(-max(z, 0.0) / (0.33 * len));
+  // Near-white core; shock diamonds in the first five metres.
+  float coreR = R * mix(0.55, 0.3, smoothstep(0.0, 12.0, z));
+  float core = exp(-(r * r) / (coreR * coreR)) * exp(-max(z, 0.0) / mix(10.0, 14.0, uSqueeze));
+  core *= 1.0 + 0.38 * cos(6.2831853 * z / 1.3) * exp(-max(z, 0.0) / 4.5);
+  float rim = smoothstep(0.5, 1.0, r / R);
+  float t = clamp(0.42 * shell + 0.42 * shell * cool - 0.3 * rim * shell + 1.0 * core, 0.0, 1.0);
+  float density = shell * (0.3 + 0.7 * cool) * (0.75 + 0.5 * edge) + core * 2.4;
+  density *= smoothstep(-0.05, 0.25, z) * smoothstep(len, len * 0.45, z + 4.0 * (edge - 0.5));
   // Near the deck the jet slows, piles up and brightens before turning.
   float deckDist = dot(uDeck.xyz, p) + uDeck.w;
-  density += uImpinge * 1.4 * exp(-max(deckDist, 0.0) / 1.4) * (1.0 - smoothstep(0.3, 1.6, r / R));
-  emit = flameRamp(t) * density * 0.24;
-  absorb = uSoot * shell * (1.0 - cool) * smoothstep(0.5, 0.8, edgeNoise) * 0.08;
+  density += uImpinge * 2.2 * exp(-max(deckDist, 0.0) / 1.6) * (1.0 - smoothstep(0.3, 1.8, r / R));
+  // A thin glowing sheath round the column (hot gas mixing into the air).
+  float sheath = exp(-pow(max(r / R - 0.85, 0.0) / 0.45, 2.0)) * (1.0 - shell) * smoothstep(0.2, 2.0, z) * (0.35 + 0.65 * cool);
+  emit = flameRamp(t) * density * (0.3 + 0.9 * t * t) * 1.6 + flameRamp(0.3) * sheath * 0.18;
+  // Far down the cooled exhaust is orange-brown smoke (#7A4A2A).
+  float smoke = shell * (1.0 - cool) * smoothstep(0.45, 0.75, edge);
+  absorb = uSoot * smoke * 0.22;
+  emit += vec3(0.12, 0.05, 0.02) * smoke * 0.08;
 }
 
 void sampleGG(vec3 p, out vec3 emit, out float absorb) {
   float z = max(-p.y, 0.0);
   float r = length(p.xz);
-  vec3 q = vec3(p.x, p.y + uTime * 18.0, p.z) * 1.2;
-  float turb = rlFbm3(q, 4);
+  vec4 n = texture(uNoise, vec3(p.x, p.y + uTime * 18.0, p.z) / 3.2);
+  float turb = n.r * 0.5 + n.g * 0.3 + n.b * 0.2;
   float width = 0.08 + 0.1 * z;
-  float rr = r / (width * (0.7 + 0.7 * turb));
+  float rr = r / (width * (0.6 + 0.9 * turb));
   float body = exp(-rr * rr * 1.6) / (1.0 + (z * z) / (0.09 * uLength * uLength));
   body *= smoothstep(0.0, 0.25, z);
-  // Fuel-rich turbine exhaust: a short, dull, smoky flame.
-  // Fade to nothing well inside the bounding cylinder, so its edge never shows.
+  // Fuel-rich turbine exhaust: a short, dull, smoky flame; it fades well inside its cylinder.
   float inside = 1.0 - smoothstep(uRadius * 0.45, uRadius * 0.9, r);
-  emit = flameRamp(0.12 + 0.3 * body) * body * 0.1 * exp(-z / 3.0) * inside;
-  absorb = uSoot * exp(-rr * rr * 1.2) * (0.5 + turb) * smoothstep(0.3, 2.0, z) * 0.18 * inside;
+  emit = flameRamp(0.1 + 0.3 * body) * body * 0.12 * exp(-z / 3.0) * inside;
+  absorb = uSoot * exp(-rr * rr * 1.2) * (0.5 + turb) * smoothstep(0.3, 2.0, z) * 0.2 * inside;
 }
 
-void sampleWall(vec3 p, out vec3 emit, out float absorb) {
+// Deck fire and the smoke and steam it lights. Writes in-scattered light directly.
+void sampleFire(vec3 p, float dt, inout vec3 color, inout float transmittance) {
   float r = length(p.xz);
   float y = max(p.y, 0.0);
-  float ang = atan(p.z, p.x);
-  float reach = 0.6 * max(25.0 - max(uHeight, 0.0), 0.0) + 3.0;
-  // Outflow: noise in polar coordinates moving outward.
-  vec3 q = vec3(ang * 4.0, y * 0.9, r * 0.5 - uTime * 9.0);
-  float turb = rlFbm3(q, 3);
-  float streak = rlNoise2(vec2(ang * 22.0, r * 0.08 - uTime * 2.0));
-  float thick = 0.45 + 0.05 * r;
-  float sheet = exp(-(y * y) / (thick * thick));
-  float radial = 1.0 - smoothstep(reach * 0.55, reach, r * (0.85 + 0.3 * turb));
-  float centre = exp(-(r * r) / 12.0);
-  // A short splash where the jet arrives.
-  float column = exp(-(r * r) / 2.6) * exp(-y / 2.2);
-  float t = clamp(0.32 + 0.5 * centre + 0.3 * column - 0.3 * smoothstep(0.3, 1.0, r / reach), 0.0, 1.0);
-  float dens = sheet * radial * (0.55 + 0.6 * turb) * (0.7 + 0.6 * streak) + column * 1.6 + centre * sheet;
-  vec3 rim = vec3(1.0, 0.3, 0.03);
-  vec3 hot = vec3(1.0, 0.66, 0.18);
-  vec3 col = mix(rim, hot, smoothstep(0.2, 0.75, t));
-  col = mix(col, vec3(1.0, 0.82, 0.5), smoothstep(0.85, 1.0, t));
-  emit = col * dens * 0.34 * uImpinge;
-  absorb = uSoot * sheet * smoothstep(0.4, 0.9, turb) * smoothstep(reach * 0.5, reach * 1.2, r) * 0.16 * uImpinge;
+  float R = max(uReach, 2.5);
+  vec2 dir = p.xz / max(r, 0.8);
+  // Wall jet: fast out along the deck, slower and rising further out. Tongues are drawn out
+  // upward (the noise is stretched vertically) and the finest octave only ruffles them, so a
+  // march of about a metre a step does not turn it into glitter.
+  float out1 = 27.0 * exp(-r / (1.3 * R)) + 3.0;
+  vec4 n = flowNoise(p * vec3(1.0, 0.62, 1.0), vec3(dir.x * out1, 3.2, dir.y * out1), 0.3, 12.0);
+  float turb = n.r * 0.6 + n.g * 0.3 + n.b * 0.1;
+  float fierce = uImpinge;
+  // Flame: tongues up to about 1 + 4 x (1 - r/R) m (more where the jet lands), ragged at the rim.
+  float hf = (1.2 + 5.5 * max(1.0 - r / R, 0.0)) * (0.45 + 0.55 * fierce);
+  // Tongues: the top rises and falls with a second, faster field.
+  float tongue = n.a;
+  float top = hf * (0.15 + 1.25 * turb + 0.9 * smoothstep(0.45, 0.75, tongue));
+  float body = smoothstep(top, top * 0.3, y);
+  float rim = R * (0.6 + 0.8 * turb);
+  float radial = smoothstep(rim, rim * 0.5, r);
+  float splash = exp(-(r * r) / 5.0) * exp(-y / 3.0) * fierce;
+  float flame = body * radial * smoothstep(0.3, 0.55, turb + 0.22 * (1.0 - r / R)) + splash;
+  float temp = clamp(1.1 - 0.75 * r / R - 0.3 * y / max(hf, 0.6) + 1.1 * (turb - 0.5) + 0.7 * splash, 0.0, 1.0);
+  // Emission and absorption together (an optically thick flame saturates at its own brightness
+  // instead of adding up along a long, low ray); the cool top of the flame is sooty and dark.
+  float sigmaF = flame * 1.1 * uIntensity;
+  vec3 hot = flameRamp(temp) * (0.12 + 3.4 * temp * temp) * uGain;
+  hot *= 1.0 - 0.85 * smoothstep(0.38, 0.12, temp);
+
+  // Smoke and steam above and around it, billowing out and up; lit from below by the fire.
+  vec4 s = flowNoise(p * vec3(1.0, 0.8, 1.0), vec3(dir.x * 0.45 * out1, 3.5 + 2.5 * uRise, dir.y * 0.45 * out1), 0.9, 22.0);
+  float billow = s.r * 0.5 + s.g * 0.3 + s.b * 0.2;
+  float sTop = (5.0 + 10.0 * uRise) * (1.15 - 0.55 * smoothstep(0.0, 1.6 * R, r));
+  float envelope = smoothstep(sTop, sTop * 0.25, y) * smoothstep(1.75 * R, 0.55 * R, r) * smoothstep(0.0, 1.5, y + 0.5);
+  float smoke = envelope * smoothstep(0.48, 0.66, billow + 0.1 * fierce) * uSmoke;
+  float steamy = smoothstep(0.5, 0.72, s.a);
+  float sigmaS = smoke * mix(0.14, 0.07, steamy);
+  // Light on the smoke: the fire below (falls off with distance and is shaded inside dense
+  // billows, so they have lit undersides and dark cores), the low sun on their tops, and the sky.
+  vec3 toFire = vec3(-p.x, 1.4 - p.y, -p.z);
+  float fireDist2 = dot(toFire, toFire);
+  float core = smoothstep(0.55, 0.8, billow);
+  float under = mix(1.0, 0.3, core) * (0.45 + 0.55 * smoothstep(sTop * 0.7, 0.0, y));
+  vec3 fireLight = vec3(1.0, 0.48, 0.15) * 0.3 * uGain * uIntensity * under / (1.0 + fireDist2 / (0.22 * R * R + 5.0));
+  vec3 albedo = mix(vec3(0.055, 0.042, 0.034), vec3(0.7, 0.68, 0.64), steamy);
+  vec3 lit = albedo * (fireLight + uSunColor * (0.12 + 0.55 * smoothstep(0.0, 12.0, y)) * mix(1.0, 0.55, core) + uAmbient * mix(1.0, 0.7, core));
+  float sigma = sigmaF + sigmaS;
+  if (sigma < 1e-5) return;
+  float a = 1.0 - exp(-sigma * dt);
+  color += transmittance * a * (sigmaF * hot + sigmaS * lit) / sigma;
+  transmittance *= 1.0 - a;
 }
 
 void main() {
@@ -161,39 +270,58 @@ void main() {
   vec3 ro = vCameraLocal;
   vec3 rd = normalize(vLocal - vCameraLocal);
   vec2 span = bounds(ro, rd, uRadius, uLength, uMode);
+  // Camera outside: front faces only. Inside: the back faces carry the whole march.
+  bool inside = span.x < 0.0;
+
+  if (gl_FrontFacing == inside) discard;
   span.x = max(span.x, 0.0);
   // Stop at the deck plane.
   float denom = dot(uDeck.xyz, rd);
   float tDeck = -(dot(uDeck.xyz, ro) + uDeck.w) / denom;
   if (denom < 0.0 && tDeck > 0.0) span.y = min(span.y, tDeck);
   if (denom > 0.0 && tDeck > 0.0) span.x = max(span.x, tDeck);
+  // Stop at the stage and its legs.
+  if (uOccluders > 0.5) {
+    float hit = cylinderHit(ro, rd, uBodyA, uBodyB, 1.86);
+    if (hit > 0.0) span.y = min(span.y, hit);
+    for (int i = 0; i < 4; i++) {
+      float h = capsuleHit(ro, rd, uLegA[i], uLegB[i], 0.36);
+      if (h > 0.0) span.y = min(span.y, h);
+    }
+  }
+
   if (span.y <= span.x) discard;
-  float steps = uSteps;
+  // Steps follow the length of the march: about one per metre, within the budget.
+  float steps = uMode > 1.5 ? clamp(floor((span.y - span.x) * 1.4), 10.0, uSteps) : uSteps;
   float dt = (span.y - span.x) / steps;
-  float jitter = rlHash12(gl_FragCoord.xy + fract(uTime * 7.13) * 91.0);
+  // Half-step jitter against banding; a full step reads as grain without temporal filtering.
+  float jitter = uMode > 1.5 ? 0.35 + 0.3 * rlHash12(gl_FragCoord.xy + fract(uTime * 7.13) * 91.0) : 0.25 + 0.5 * rlHash12(gl_FragCoord.xy + fract(uTime * 7.13) * 91.0);
   vec3 color = vec3(0.0);
   float transmittance = 1.0;
-  for (int i = 0; i < 64; i++) {
+  for (int i = 0; i < 48; i++) {
     if (float(i) >= steps) break;
     vec3 p = ro + rd * (span.x + (float(i) + jitter) * dt);
-    vec3 emit;
-    float absorb;
-    if (uMode < 0.5) sampleJet(p, emit, absorb);
-    else if (uMode < 1.5) sampleGG(p, emit, absorb);
-    else sampleWall(p, emit, absorb);
-    float a = 1.0 - exp(-absorb * dt);
-    color += transmittance * emit * dt;
-    transmittance *= 1.0 - a;
+    if (uMode > 1.5) {
+      sampleFire(p, dt, color, transmittance);
+    } else {
+      vec3 emit;
+      float absorb;
+      if (uMode < 0.5) sampleJet(p, emit, absorb);
+      else sampleGG(p, emit, absorb);
+      float a = 1.0 - exp(-absorb * dt);
+      color += transmittance * emit * dt;
+      transmittance *= 1.0 - a;
+    }
     if (transmittance < 0.02) break;
   }
-  color *= uIntensity * uThrottle;
+  if (uMode < 1.5) color *= uIntensity * uThrottle;
   gl_FragColor = vec4(color, 1.0 - transmittance);
 }
 `
 
 export type PlumeQuality = 'high' | 'low'
 
-function volumeMaterial(mode: number, steps: number) {
+function volumeMaterial(mode: number, steps: number, noise: T.Texture) {
   return new T.ShaderMaterial({
     vertexShader: VOLUME_VERT,
     fragmentShader: VOLUME_FRAG,
@@ -211,11 +339,26 @@ function volumeMaterial(mode: number, steps: number) {
       uSoot: { value: 1 },
       uSqueeze: { value: 0 },
       uHeight: { value: 30 },
+      uReach: { value: 10 },
+      uRise: { value: 0 },
+      uSmoke: { value: 0 },
+      uGain: { value: 1 },
+      uSunColor: { value: new T.Vector3(1, 0.8, 0.6) },
+      uAmbient: { value: new T.Vector3(0.1, 0.12, 0.16) },
+      uBodyA: { value: new T.Vector3(0, 1e5, 0) },
+      uBodyB: { value: new T.Vector3(0, 1e5 + 1, 0) },
+      uLegA: { value: [0, 1, 2, 3].map(() => new T.Vector3(0, 1e5, 0)) },
+      uLegB: { value: [0, 1, 2, 3].map(() => new T.Vector3(0, 1e5 + 1, 0)) },
+      uOccluders: { value: 0 },
+
+      uNoise: { value: noise },
     },
     transparent: true,
     depthWrite: false,
     depthTest: true,
-    side: T.FrontSide,
+    // Both faces: from outside the front faces march, from inside (a free camera in the smoke)
+    // the back faces do; the shader discards the other.
+    side: T.DoubleSide,
     blending: T.CustomBlending,
     blendEquation: T.AddEquation,
     blendSrc: T.OneFactor,
@@ -225,12 +368,20 @@ function volumeMaterial(mode: number, steps: number) {
   })
 }
 
+/** Reach of the deck fire for a nozzle height, m (the jet spreads further the closer it is). 示意 */
+export function deckFireReach(nozzleHeight: number): number {
+  return 0.6 * Math.max(0, 25 - Math.max(0, nozzleHeight)) + 3
+}
+
+/** Bounding sizes of the deck-fire volume, m. */
+export const FIRE_VOLUME = { radius: 30, height: 17 }
+
 /** Volumes for one lit engine. Attach `jet` and `gg` to the booster frame, `wall` to the ship frame. */
-export function buildPlume(quality: PlumeQuality) {
+export function buildPlume(quality: PlumeQuality, noise: T.Texture) {
   const high = quality === 'high'
   const jetLength = 54
   const jetRadius = 5.2
-  const jetMaterial = volumeMaterial(0, high ? 28 : 16)
+  const jetMaterial = volumeMaterial(0, high ? 30 : 16, noise)
   const jet = new T.Mesh(new T.CylinderGeometry(jetRadius, jetRadius, jetLength, 32, 1, false).translate(0, -jetLength / 2, 0), jetMaterial)
   // Drawn after the smoke: the flame shows through it, as it does on camera.
   jet.renderOrder = 7
@@ -238,20 +389,21 @@ export function buildPlume(quality: PlumeQuality) {
   jetMaterial.uniforms.uLength.value = jetLength
   jetMaterial.uniforms.uRadius.value = jetRadius
   const ggLength = 14
-  const ggMaterial = volumeMaterial(1, high ? 18 : 10)
+  const ggMaterial = volumeMaterial(1, high ? 16 : 10, noise)
   const gg = new T.Mesh(new T.CylinderGeometry(1.7, 1.7, ggLength, 20, 1, false).translate(0, -ggLength / 2, 0), ggMaterial)
   gg.renderOrder = 8
   gg.frustumCulled = false
   ggMaterial.uniforms.uLength.value = ggLength
   ggMaterial.uniforms.uRadius.value = 1.7
-  const wallRadius = 21
-  const wallHeight = 7
-  const wallMaterial = volumeMaterial(2, high ? 18 : 10)
-  const wall = new T.Mesh(new T.CylinderGeometry(wallRadius, wallRadius, wallHeight, 48, 1, false).translate(0, wallHeight / 2, 0), wallMaterial)
+  const wallMaterial = volumeMaterial(2, high ? 34 : 16, noise)
+  const wall = new T.Mesh(
+    new T.CylinderGeometry(FIRE_VOLUME.radius, FIRE_VOLUME.radius, FIRE_VOLUME.height, 48, 1, false).translate(0, FIRE_VOLUME.height / 2, 0),
+    wallMaterial,
+  )
   wall.renderOrder = 6
   wall.frustumCulled = false
-  wallMaterial.uniforms.uLength.value = wallHeight
-  wallMaterial.uniforms.uRadius.value = wallRadius
+  wallMaterial.uniforms.uLength.value = FIRE_VOLUME.height
+  wallMaterial.uniforms.uRadius.value = FIRE_VOLUME.radius
   const materials = [jetMaterial, ggMaterial, wallMaterial]
   return {
     jet,
@@ -259,6 +411,11 @@ export function buildPlume(quality: PlumeQuality) {
     wall,
     materials,
     jetLength,
+    /** March budget: the touchdown tier lowers it on slow devices. */
+    setSteps(jetSteps: number, fireSteps: number) {
+      jetMaterial.uniforms.uSteps.value = jetSteps
+      wallMaterial.uniforms.uSteps.value = fireSteps
+    },
     setTime(time: number) {
       for (const m of materials) m.uniforms.uTime.value = time
     },

@@ -117,6 +117,78 @@ void main() {
   return textures
 }
 
+/**
+ * A tileable 3D noise volume for the flame and smoke shaders (64³ RGBA8, about 1 MB), made once
+ * on the CPU: four independent octaves of smooth value noise (lattice periods 4, 8 and 16 across
+ * the tile, and a second period-4 field for warping), so a volume shader gets a whole fBm from one
+ * texture fetch. About 50 ms on a laptop; nothing is downloaded.
+ */
+export function bakeNoise3D(_renderer: T.WebGLRenderer, size = 64): { texture: T.Texture; dispose: () => void } {
+  const data = new Uint8Array(size * size * size * 4)
+  let seed = 0x9e3779b9
+  const random = () => {
+    seed = (seed + 0x6d2b79f5) >>> 0
+    let t = seed
+    t = Math.imul(t ^ (t >>> 15), t | 1)
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+  const periods = [4, 8, 16, 4]
+  const smooth = new Float32Array(size)
+  for (let channel = 0; channel < 4; channel++) {
+    const p = periods[channel]
+    const lattice = new Float32Array(p * p * p)
+    for (let i = 0; i < lattice.length; i++) lattice[i] = random()
+    const cell = size / p
+    // Per-axis lattice index and smoothed fraction for every voxel coordinate.
+    const index0 = new Int32Array(size)
+    const index1 = new Int32Array(size)
+    for (let i = 0; i < size; i++) {
+      const x = i / cell
+      const i0 = Math.floor(x)
+      const f = x - i0
+      index0[i] = i0 % p
+      index1[i] = (i0 + 1) % p
+      smooth[i] = f * f * f * (f * (f * 6 - 15) + 10)
+    }
+    const s = Array.from(smooth)
+    for (let z = 0; z < size; z++) {
+      const z0 = index0[z] * p * p
+      const z1 = index1[z] * p * p
+      const fz = s[z]
+      for (let y = 0; y < size; y++) {
+        const y0 = index0[y] * p
+        const y1 = index1[y] * p
+        const fy = s[y]
+        const row = ((z * size + y) * size) * 4 + channel
+        for (let x = 0; x < size; x++) {
+          const x0 = index0[x]
+          const x1 = index1[x]
+          const fx = s[x]
+          const a = lattice[z0 + y0 + x0] + (lattice[z0 + y0 + x1] - lattice[z0 + y0 + x0]) * fx
+          const b = lattice[z0 + y1 + x0] + (lattice[z0 + y1 + x1] - lattice[z0 + y1 + x0]) * fx
+          const c = lattice[z1 + y0 + x0] + (lattice[z1 + y0 + x1] - lattice[z1 + y0 + x0]) * fx
+          const d = lattice[z1 + y1 + x0] + (lattice[z1 + y1 + x1] - lattice[z1 + y1 + x0]) * fx
+          const ab = a + (b - a) * fy
+          const cd = c + (d - c) * fy
+          data[row + x * 4] = Math.round((ab + (cd - ab) * fz) * 255)
+        }
+      }
+    }
+  }
+  const texture = new T.Data3DTexture(data, size, size, size)
+  texture.format = T.RGBAFormat
+  texture.type = T.UnsignedByteType
+  texture.minFilter = T.LinearFilter
+  texture.magFilter = T.LinearFilter
+  texture.wrapS = T.RepeatWrapping
+  texture.wrapT = T.RepeatWrapping
+  texture.wrapR = T.RepeatWrapping
+  texture.unpackAlignment = 1
+  texture.needsUpdate = true
+  return { texture, dispose: () => texture.dispose() }
+}
+
 /** Draw text and simple marks on a canvas for decals. */
 export function canvasTexture(width: number, height: number, draw: (ctx: CanvasRenderingContext2D) => void): T.CanvasTexture {
   const canvas = document.createElement('canvas')

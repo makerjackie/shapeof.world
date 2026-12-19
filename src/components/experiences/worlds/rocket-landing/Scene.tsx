@@ -11,24 +11,26 @@ import * as T from 'three'
 import { isWorldPaused } from '~/lib/world-playback'
 
 import { ambientPressure, P0 } from './atmosphere'
-import { captureSkyEnvironment } from './bake'
+import { bakeNoise3D, captureSkyEnvironment } from './bake'
 import { buildBooster, ggExitLocal } from './booster'
 import { buildClouds } from './clouds'
 import { buildDroneship } from './droneship'
 import { OnboardLensEffect, SanitizeEffect, SunFlareEffect } from './effects'
 import { sampleMission, type Mission } from './mission'
 import { OceanMaterial, OceanWaves, oceanGeometry } from './ocean'
-import { buildParticles, type EmitterState } from './particles'
-import { buildPlume } from './plume'
-import { BOOSTER_LENGTH, CENTER_HEIGHT, ENGINE_POSITIONS, firingEngines, footDrop } from './rocket-geometry'
+import { buildParticles, newEmitterState, type EmitterState } from './particles'
+import { buildPlume, deckFireReach } from './plume'
+import { BODY_RADIUS, BOOSTER_LENGTH, CENTER_HEIGHT, ENGINE_POSITIONS, firingEngines, footDrop, LEG, legFoot, STATIONS } from './rocket-geometry'
 import { UpperStackModel } from './RocketModel'
 import {
   axisAngle,
+  keepOutDistance,
   launchFrameMatrix,
   ROCKET_YAW,
   maxPolarAngleAbove,
   nozzleHeight,
   rocketCenter,
+  SCENE_SUN,
   shipPlacement,
   skySeaLift,
   sunDirectionAtShip,
@@ -36,7 +38,7 @@ import {
   upperStackPose,
   type Vec3,
 } from './scene-frame'
-import { cutList, newCameraFrame, shotAt, shotFrame, type CameraMode, type FrameContext, type ShotId } from './shots'
+import { applyLensShift, cutList, newCameraFrame, shotAt, shotFrame, type CameraMode, type FrameContext, type ShotId } from './shots'
 import { DRONESHIP, EARTH, MISSION } from './vehicle-spec'
 
 export type SceneHandle = {
@@ -73,14 +75,20 @@ export type SceneProps = {
 /** Sea seen from altitude, linear albedo, for the sky's distant ground. 示意 */
 const OCEAN_ALBEDO = new T.Color(0.012, 0.03, 0.05)
 /** Exposure for the physical sky radiance (the takram stories use 10). */
-const EXPOSURE = 10
+const EXPOSURE = 13
 const FLIGHT_EYE: Vec3 = [-150, 26, -38]
-/** Free camera start near the droneship, relative to the stage centre. */
+/** Free camera start near the droneship, relative to the stage centre: the stage fills about a third of the frame height. */
 const LANDING_EYE: Vec3 = [-95, -4, 120]
 
-/** Flame light strengths relative to the sun's irradiance at 1 m. 示意, by eye. */
-const PLUME_LIGHT = 110
-const DECK_LIGHT = 1400
+/**
+ * Flame light strengths relative to the sun's irradiance at 1 m (candela per unit of sun). 示意,
+ * set so the engine section and the inside of the legs take about two to three times the light
+ * of the sunlit side while the engine runs (the reviewers' 1.5x and more), and the lower ten
+ * metres of the body about twice the sun once the jet spreads over the deck.
+ */
+const PLUME_LIGHT = 60
+const PLUME_LIGHT_LOW = 90
+const DECK_LIGHT = 420
 /*
  * The C1 "black screen" in the low shot: the flight model's Earth is a 6,371 km sphere; over the
  * 82 km to the droneship it curves about 1 m more than the WGS84 ellipsoid the sky uses, so the
@@ -95,13 +103,32 @@ const YAW_MATRIX = new T.Matrix4().makeRotationY(ROCKET_YAW)
 
 /**
  * Performance triage switches, e.g. `?rlq=nobloom,noshadow`: msaa2, msaa4, nosmaa, noshadow, noap
- * (no aerial perspective), nosky, noclouds, nobloom, noflare, noplume, nosea, nobarge, float
- * (full-float lookup tables), dpr1, low (mobile quality on desktop), fixdpr (no adaptive
- * resolution). Not part of the shared state.
+ * (no aerial perspective), nosky, noclouds, nobloom, noflare, noplume, nosea, nobarge, nosmoke,
+ * float (full-float lookup tables), dpr1, fulldpr, low (mobile quality on desktop), tier1 (start
+ * on the reduced touchdown tier), notier (never step down). Not part of the shared state.
  */
 const QUALITY_FLAGS: ReadonlySet<string> = new Set(
   typeof window === 'undefined' ? [] : (new URLSearchParams(window.location.search).get('rlq') ?? '').split(',').filter(Boolean),
 )
+
+/** Development gains `?rlfx=jet,fire,plumeLight,deckLight,exposure` (1 = as tuned). */
+const FX = (() => {
+  const base = { jet: 1, fire: 1, plumeLight: 1, deckLight: 1, exposure: 1 }
+  if (typeof window === 'undefined') return base
+  const v = (new URLSearchParams(window.location.search).get('rlfx') ?? '').split(',').map(Number)
+  const keys = Object.keys(base) as Array<keyof typeof base>
+  keys.forEach((key, i) => {
+    if (Number.isFinite(v[i]) && v[i] > 0) base[key] = v[i]
+  })
+  return base
+})()
+
+/** `?rlsun=azimuth,elevation` tries another sun (development). */
+const SUN = (() => {
+  if (typeof window === 'undefined') return SCENE_SUN
+  const v = (new URLSearchParams(window.location.search).get('rlsun') ?? '').split(',').map(Number)
+  return v.length === 2 && v.every(Number.isFinite) ? { azimuthDeg: v[0], elevationDeg: v[1] } : SCENE_SUN
+})()
 
 function isMobileViewport() {
   return typeof window !== 'undefined' && Math.min(window.innerWidth, window.innerHeight) < 700
@@ -109,14 +136,14 @@ function isMobileViewport() {
 
 /**
  * Canvas pixel ratio. Desktop up to 1.5 and phones up to 1.15 (as the car world does), and never
- * more than about 2.2 million canvas pixels: the flame, smoke and bloom cost per pixel, and at
+ * more than about 2 million canvas pixels: the flame, smoke and bloom cost per pixel, and at
  * dpr 2 on a 1920 x 1080 screen the touchdown fell to 28 fps.
  */
 export function pixelRatioFor(width: number, height: number, devicePixelRatio: number, mobile: boolean): number {
   // Fixed at start: changing the pixel ratio at run time left the post-processing buffers at the
   // old size (a magnified, blurred or black frame until the next resize).
   const cap = mobile ? 1.15 : 1.5
-  const budget = mobile ? 0.62e6 : 2.2e6
+  const budget = mobile ? 0.62e6 : 2.0e6
   const byBudget = Math.sqrt(budget / Math.max(1, width * height))
   return Math.max(mobile ? 0.8 : 1, Math.min(cap, devicePixelRatio, byBudget))
 }
@@ -207,7 +234,7 @@ function TrajectoryLine({ mission, visibleRef }: { mission: Mission; visibleRef:
   )
 }
 
-/** How hard the jet hits the deck (0..1) and where, from the simulation at time t. */
+/** How hard the jet hits the deck (0..1), where, and how far the fire reaches, at time t. */
 function emitterAt(mission: Mission, t: number, out: EmitterState): EmitterState {
   const sample = sampleMission(mission, t)
   const h = nozzleHeight(sample)
@@ -219,7 +246,16 @@ function emitterAt(mission: Mission, t: number, out: EmitterState): EmitterState
   const contact = surfacePoint(sample.downrange)
   out.center.set(0, 0, contact[2] - landing[2])
   out.cutoff = sample.engines > 0 ? 0 : Math.max(0, t - mission.events.touchdown)
+  out.reach = deckFireReach(h)
   return out
+}
+
+/** When the fire on the deck first becomes strong, s (the lit steam rises from then on). */
+function fireStartTime(mission: Mission): number {
+  const probe = newEmitterState()
+  const td = mission.events.touchdown
+  for (let t = td - 8; t < td; t += 0.05) if (emitterAt(mission, t, probe).impinge > 0.12) return t
+  return td - 2
 }
 
 type RigProps = SceneProps & {
@@ -254,20 +290,27 @@ function LandingRig(props: RigProps) {
   const framesReady = useRef(0)
   const lastShot = useRef<CameraMode | null>(null)
   const cuts = useMemo(() => cutList(MISSION.legsLead), [])
+  const fireStart = useMemo(() => fireStartTime(mission), [mission])
+  // The opening: the clock waits until the live picture has replaced the poster (no frozen
+  // picture with readouts counting down, no two stages cross-fading).
+  const opening = useRef({ liveAt: -1, released: false, poster: null as Element | null })
+  // Touchdown tier: a slow device drops to cheaper fire, flame and smoke once and stays there.
+  const tier = useRef({ level: mobile || QUALITY_FLAGS.has('tier1') ? 1 : 0, slow: 0, average: 1 / 60 })
 
   const placement = useMemo(() => shipPlacement(mission.landing.downrange), [mission])
   const shipUpLaunch = useMemo(() => new T.Vector3(0, Math.cos(placement.tilt), Math.sin(placement.tilt)), [placement])
   // Lift every scene point for the sky so our sea sits SKY_SEA_MARGIN above the sky's sea level.
   const skyLift = useMemo(() => skySeaLift(mission.landing.downrange, DRONESHIP.freeboard), [mission])
   const sunLaunch = useMemo(() => {
-    const [x, y, z] = sunDirectionAtShip(MISSION.sun.azimuthDeg, MISSION.sun.elevationDeg, placement.tilt)
+    const [x, y, z] = sunDirectionAtShip(SUN.azimuthDeg, SUN.elevationDeg, placement.tilt)
     return new T.Vector3(x, y, z).normalize()
   }, [placement])
   const sunECEF = useMemo(() => sunLaunch.clone().transformDirection(LAUNCH_FRAME), [sunLaunch])
 
+  const noise = useMemo(() => bakeNoise3D(gl), [gl])
   const booster = useMemo(() => buildBooster(gl, quality), [gl, quality])
   const droneship = useMemo(() => buildDroneship(gl, quality), [gl, quality])
-  const plumes = useMemo(() => [buildPlume(quality), buildPlume(quality), buildPlume(quality)], [quality])
+  const plumes = useMemo(() => [buildPlume(quality, noise.texture), buildPlume(quality, noise.texture), buildPlume(quality, noise.texture)], [quality, noise])
   const particles = useMemo(() => buildParticles(gl, quality), [gl, quality])
   const clouds = useMemo(() => buildClouds(quality), [quality])
   const waves = useMemo(() => new OceanWaves(gl, mobile ? 128 : 256, 250), [gl, mobile])
@@ -288,17 +331,26 @@ function LandingRig(props: RigProps) {
     light.shadow.normalBias = 0.03
     return light
   }, [mobile])
-  // Flame light near the engines (lights the engine section and the inside of the legs), and a
-  // second where the jet meets the deck: about 1,900 K, with the flicker of the flame.
-  const plumeLight = useMemo(() => new T.PointLight(new T.Color(1, 0.62, 0.3), 0, 32, 2), [])
-  const deckLight = useMemo(() => new T.PointLight(new T.Color(1, 0.55, 0.2), 0, 90, 2), [])
+  // Flame light near the engines and further down the jet (the engine section and the inside of
+  // the legs), and where the jet meets the deck: about 1,900 K, with the flicker of the flame.
+  const plumeLight = useMemo(() => new T.PointLight(new T.Color(1, 0.56, 0.25), 0, 70, 2), [])
+  const plumeLightLow = useMemo(() => new T.PointLight(new T.Color(1, 0.52, 0.22), 0, 70, 2), [])
+  const deckLight = useMemo(() => new T.PointLight(new T.Color(1, 0.53, 0.2), 0, 140, 2), [])
 
   useEffect(() => {
-    scene.environmentIntensity = 0.62
+    // Sky fill on the stage: enough that the side away from the low sun reads as dark grey paint
+    // and soot, not a black pole (0.62 in pass 2 lost it against the brighter exposure).
+    scene.environmentIntensity = 0.9
     return () => {
       scene.environmentIntensity = 1
     }
   }, [scene])
+
+  useEffect(() => {
+    // The tier's march budgets.
+    const level = tier.current.level
+    plumes.forEach((p) => p.setSteps(level ? 16 : 30, level ? 16 : 34))
+  }, [plumes])
 
   useEffect(
     () => () => {
@@ -311,8 +363,9 @@ function LandingRig(props: RigProps) {
       ocean.geometry.dispose()
       ;(ocean.material as T.Material).dispose()
       sun.dispose()
+      noise.dispose()
     },
-    [booster, droneship, plumes, particles, clouds, waves, ocean, sun],
+    [booster, droneship, plumes, particles, clouds, waves, ocean, sun, noise],
   )
 
   // Wire the precomputed atmosphere into the sun light and the sea.
@@ -351,15 +404,19 @@ function LandingRig(props: RigProps) {
       up: new T.Vector3(),
       deckNormal: new T.Vector3(),
       deckPoint: new T.Vector3(),
-      emitter: { impinge: 0, center: new T.Vector3(), firing: false, cutoff: 0 } as EmitterState,
-      probe: { impinge: 0, center: new T.Vector3(), firing: false, cutoff: 0 } as EmitterState,
+      emitter: newEmitterState(),
+      probe: newEmitterState(),
       heatCenter: new T.Vector3(),
       sunWorld: new T.Vector3(),
+      boosterFrame: new T.Matrix4(),
+      wallInverse: new T.Matrix4(),
       oceanClock: 0,
       frame: 0,
       throttle: 0,
       firing: false,
       deckGlow: 0,
+      smokeAtCutoff: 0,
+      wrappedAt: -1e9,
       rocketFrame: new T.Matrix4(),
       frameCtx: {
         aspect: 1,
@@ -397,11 +454,14 @@ function LandingRig(props: RigProps) {
 
   // --- Simulation time, poses and effects ------------------------------------------------------
   useFrame((state, delta) => {
-    const playing = playingRef.current && !isWorldPaused()
+    const playing = playingRef.current && !isWorldPaused() && opening.current.released
     if (playing) {
       let next = timeRef.current + Math.min(delta, 0.1) * speedRef.current
       const loop = loopRef.current
-      if (loop && next > loop.end) next = loop.start
+      if (loop && next > loop.end) {
+        next = loop.start
+        scratch.wrappedAt = state.clock.elapsedTime
+      }
       next = Math.min(mission.duration, next)
       timeRef.current = next
       if (next >= mission.duration && !endedRef.current) {
@@ -411,6 +471,8 @@ function LandingRig(props: RigProps) {
       scratch.oceanClock += Math.min(delta, 0.1)
     }
     if (timeRef.current < mission.duration) endedRef.current = false
+    // Effects time: frozen when the viewer asked for less motion (the frame holds still).
+    const fxTime = props.reducedMotion ? 3.7 : state.clock.elapsedTime
     const time = timeRef.current
     const sample = sampleMission(mission, time)
     scratch.throttle = sample.throttle
@@ -462,13 +524,13 @@ function LandingRig(props: RigProps) {
       finDeflection: [steer(0), steer(1), -steer(2), -steer(3)],
       firing,
       throttle: sample.throttle,
-      time: state.clock.elapsedTime,
+      time: fxTime,
     })
 
     // Plumes.
     const pressureRatio = ambientPressure(sample.altitude) / P0
     // The jet only balloons once the air thins (above about 8 km); low down it stays a column.
-    const spread = 1 + 2.6 * Math.max(0, 0.72 - pressureRatio) / 0.72
+    const spread = 1 + (2.6 * Math.max(0, 0.72 - pressureRatio)) / 0.72
     const lit = firing.length
     const shown = lit >= 9 ? [0] : lit >= 3 ? [0, 1, 5] : lit >= 1 ? [0] : []
     const h = nozzleHeight(sample)
@@ -484,26 +546,56 @@ function LandingRig(props: RigProps) {
       scratch.emitter.cutoff = 0
     }
     const impinge = nearShip && lit > 0 ? scratch.emitter.impinge : 0
-    // After the engine stops, the burning gas on the deck fades over a fraction of a second.
-    const afterglow = nearShip && lit === 0 && scratch.emitter.cutoff > 0 ? Math.exp(-scratch.emitter.cutoff / 0.22) : 0
-    const deckFire = Math.max(impinge * sample.throttle, afterglow * 0.68)
+    // After the engine stops, the burning gas on the deck fades over a fraction of a second; the
+    // smoke and steam it lit linger for a few seconds.
+    const cutoff = scratch.emitter.cutoff
+    const afterglow = nearShip && lit === 0 && cutoff > 0 ? Math.exp(-cutoff / 0.22) : 0
+    const deckFire = Math.max(impinge * Math.min(1, sample.throttle / 0.65), afterglow)
     scratch.deckGlow = deckFire
+    if (lit > 0) scratch.smokeAtCutoff = impinge
+    const smoke = nearShip ? (lit > 0 ? impinge : cutoff > 0 ? scratch.smokeAtCutoff * Math.exp(-cutoff / 2.2) : 0) : 0
     // Fast descent squeezes the flame: oncoming air shortens it and rolls it back (示意, S2).
     const descent = Math.max(0, -sample.verticalSpeed)
     const squeeze = Math.min(1, Math.max(0, (descent - 90) / 150)) * Math.min(1, pressureRatio * 2)
+    rocket.current?.updateMatrixWorld()
+    if (rocket.current) {
+      scratch.boosterFrame.copy(rocket.current.matrixWorld).multiply(scratch.m.makeTranslation(0, -CENTER_HEIGHT, 0)).multiply(YAW_MATRIX)
+    }
+    const sunE = (sun.color.r + sun.color.g + sun.color.b) / 3 || 1
     plumes.forEach((plume, i) => {
       const on = i < shown.length && !QUALITY_FLAGS.has('noplume')
       plume.jet.visible = on
-      plume.gg.visible = on && i === 0 && lit < 3
-      plume.wall.visible = i === 0 && !QUALITY_FLAGS.has('noplume') && deckFire > 0.002
+      plume.gg.visible = on && i === 0 && lit < 3 && tier.current.level === 0
+      plume.wall.visible = i === 0 && !QUALITY_FLAGS.has('noplume') && (deckFire > 0.002 || smoke > 0.01)
       if (plume.wall.visible) {
         plume.wall.position.set(scratch.emitter.center.x, 0.02, scratch.emitter.center.z)
+        plume.wall.updateMatrixWorld()
         const wallMat = plume.materials[2]
-        wallMat.uniforms.uThrottle.value = 1
-        wallMat.uniforms.uImpinge.value = Math.max(impinge, afterglow)
-        wallMat.uniforms.uIntensity.value = deckFire
-        wallMat.uniforms.uHeight.value = h
-        wallMat.uniforms.uDeck.value.set(0, 1, 0, 0)
+        const u = wallMat.uniforms
+        u.uThrottle.value = 1
+        u.uImpinge.value = Math.max(impinge, afterglow)
+        u.uIntensity.value = deckFire
+        u.uHeight.value = h
+        u.uReach.value = scratch.emitter.reach
+        u.uRise.value = Math.min(1, Math.max(0, (time - fireStart) / 3))
+        u.uSmoke.value = smoke
+        u.uGain.value = FX.fire
+        u.uDeck.value.set(0, 1, 0, 0)
+        u.uSunColor.value.set(sun.color.r, sun.color.g, sun.color.b)
+        u.uAmbient.value.set(0.13, 0.17, 0.25).multiplyScalar(sunE)
+        // The stage and its legs, in the fire's frame, to hide what burns behind them.
+        scratch.wallInverse.copy(plume.wall.matrixWorld).invert()
+        scratch.m.multiplyMatrices(scratch.wallInverse, scratch.boosterFrame)
+        u.uBodyA.value.set(0, -0.05, 0).applyMatrix4(scratch.m)
+        u.uBodyB.value.set(0, BOOSTER_LENGTH, 0).applyMatrix4(scratch.m)
+        const foot = legFoot(sample.legs)
+        STATIONS.forEach((angle, k) => {
+          const c = Math.cos(angle)
+          const s = Math.sin(angle)
+          u.uLegA.value[k].set(c * LEG.hingeRadius, LEG.hingeHeight, s * LEG.hingeRadius).applyMatrix4(scratch.m)
+          u.uLegB.value[k].set(c * foot.radial, foot.axial, s * foot.radial).applyMatrix4(scratch.m)
+        })
+        u.uOccluders.value = QUALITY_FLAGS.has('nooccl') ? 0 : 1
       }
       if (!on) return
       const engine = ENGINE_POSITIONS[shown[i]]
@@ -512,8 +604,8 @@ function LandingRig(props: RigProps) {
       const stretch = (0.45 + 0.75 * sample.throttle) * (lit >= 9 ? 1.6 : 1) * (1 + 0.6 * (spread - 1)) * (1 - 0.35 * squeeze)
       plume.jet.scale.set(spread * widen * (1 + 0.25 * squeeze), stretch, spread * widen * (1 + 0.25 * squeeze))
       const jetMat = plume.materials[0]
-      jetMat.uniforms.uThrottle.value = sample.throttle
-      jetMat.uniforms.uIntensity.value = 1
+      jetMat.uniforms.uThrottle.value = 0.55 + 0.45 * Math.min(1, sample.throttle / 0.7)
+      jetMat.uniforms.uIntensity.value = FX.jet
       jetMat.uniforms.uImpinge.value = impinge
       jetMat.uniforms.uSqueeze.value = squeeze
       plume.jet.updateMatrixWorld()
@@ -535,21 +627,27 @@ function LandingRig(props: RigProps) {
         ggMat.uniforms.uDeck.value.set(scratch.v.x, scratch.v.y, scratch.v.z, nearShip ? -scratch.v.dot(scratch.w) : 1e5)
       }
     })
-    plumes.forEach((plume) => plume.setTime(state.clock.elapsedTime))
+    plumes.forEach((plume) => plume.setTime(fxTime))
 
     // Lights from the flame.
-    const sunE = (sun.color.r + sun.color.g + sun.color.b) / 3 || 1
-    const t = state.clock.elapsedTime
-    const flicker = 0.9 + 0.06 * Math.sin(t * 2 * Math.PI * 11.3) + 0.04 * Math.sin(t * 2 * Math.PI * 8.7 + 1.3)
+    const flicker = props.reducedMotion
+      ? 0.95
+      : 0.9 + 0.06 * Math.sin(fxTime * 2 * Math.PI * 11.3) + 0.04 * Math.sin(fxTime * 2 * Math.PI * 8.7 + 1.3)
+    const glow = 0.55 + 0.45 * Math.min(1, sample.throttle / 0.7)
     if (lit > 0 && rocket.current) {
-      rocket.current.updateMatrixWorld()
-      scratch.v.set(0, -CENTER_HEIGHT - 3.5 - 3 * sample.throttle, 0)
-      plumeLight.position.copy(scratch.v.applyMatrix4(rocket.current.matrixWorld))
-      plumeLight.intensity = PLUME_LIGHT * sunE * sample.throttle * flicker * (lit >= 3 ? 2 : 1)
-    } else plumeLight.intensity = 0
+      plumeLight.position.copy(scratch.v.set(0, -2.6, 0).applyMatrix4(scratch.boosterFrame))
+      plumeLight.intensity = PLUME_LIGHT * FX.plumeLight * sunE * glow * flicker * (lit >= 3 ? 2 : 1)
+      // Lower down the jet, but never under the deck.
+      const down = Math.min(9, Math.max(2, h - 1.5))
+      plumeLightLow.position.copy(scratch.v.set(0, -down, 0).applyMatrix4(scratch.boosterFrame))
+      plumeLightLow.intensity = PLUME_LIGHT_LOW * FX.plumeLight * sunE * glow * flicker
+    } else {
+      plumeLight.intensity = 0
+      plumeLightLow.intensity = 0
+    }
     if (deckFire > 0 && ship.current) {
-      deckLight.position.copy(scratch.v.set(scratch.emitter.center.x, 2.0, scratch.emitter.center.z).applyMatrix4(ship.current.matrixWorld))
-      deckLight.intensity = DECK_LIGHT * sunE * deckFire * flicker
+      deckLight.position.copy(scratch.v.set(scratch.emitter.center.x, 1.5, scratch.emitter.center.z).applyMatrix4(ship.current.matrixWorld))
+      deckLight.intensity = DECK_LIGHT * FX.deckLight * sunE * deckFire * flicker
     } else deckLight.intensity = 0
 
     // Sea: waves and the flame's light on the water.
@@ -562,8 +660,10 @@ function LandingRig(props: RigProps) {
       scratch.frame++
       if (!mobile || scratch.frame % 2 === 0) waves.update(gl, scratch.oceanClock + 40)
       material.uniforms.uTime.value = scratch.oceanClock
-      material.uniforms.plumeLightPos.value.copy(plumeLight.position)
-      material.uniforms.plumeLightColor.value.set(plumeLight.color.r, plumeLight.color.g, plumeLight.color.b).multiplyScalar(plumeLight.intensity)
+      material.uniforms.plumeLightPos.value.copy(plumeLightLow.position)
+      material.uniforms.plumeLightColor.value
+        .set(plumeLight.color.r, plumeLight.color.g, plumeLight.color.b)
+        .multiplyScalar(plumeLight.intensity + plumeLightLow.intensity)
       material.uniforms.deckLightPos.value.copy(deckLight.position)
       material.uniforms.deckLightColor.value.set(deckLight.color.r, deckLight.color.g, deckLight.color.b).multiplyScalar(deckLight.intensity)
       material.uniforms.logDepthBufFC.value = 2.0 / (Math.log(state.camera.far + 1.0) / Math.LN2)
@@ -602,10 +702,30 @@ function LandingRig(props: RigProps) {
       shadow.updateProjectionMatrix()
     }
     sun.update()
+    // A warm white rather than a saturated orange on the paint (the physical colour at 5.5° turns
+    // white paint brassy on screen): a quarter of the way toward its own luminance. 示意
+    {
+      const c = sun.color
+      const l = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b
+      c.setRGB(c.r + (l - c.r) * 0.25, c.g + (l - c.g) * 0.25, c.b + (l - c.b) * 0.25)
+    }
+
+    // Touchdown tier: if the fire and smoke hold the frame rate under about 45 fps for most of a
+    // second, step down once (fewer march steps, fewer puffs, no gas-generator flame).
+    const t0 = tier.current
+    t0.average += (Math.min(delta, 0.25) - t0.average) * 0.12
+    const heavy = deckFire > 0.05 || smoke > 0.05
+    if (t0.level === 0 && heavy && playing && !QUALITY_FLAGS.has('notier')) {
+      t0.slow = t0.average > 1 / 44 ? t0.slow + delta : Math.max(0, t0.slow - delta * 0.5)
+      if (t0.slow > 0.8) {
+        t0.level = 1
+        plumes.forEach((p) => p.setSteps(18, 18))
+      }
+    }
   }, -2)
 
   // --- Camera: scripted shots, the cut list, or the free orbit ----------------------------------
-  useFrame((state, delta) => {
+  useFrame((state) => {
     const camera = state.camera as T.PerspectiveCamera
     const ctl = controls.current
     const time = timeRef.current
@@ -618,6 +738,11 @@ function LandingRig(props: RigProps) {
       props.onShotChange?.(mode)
       if (ctl && !fromOrbit && mode !== 'orbit') void ctl.setFocalOffset(0, 0, 0, false)
     }
+    // A short dip to black where the loop wraps, so the far shot does not jump-cut to itself.
+    const loop = loopRef.current
+    const running = playingRef.current && !isWorldPaused() && opening.current.released
+    let dip = Math.max(0, 1 - (state.clock.elapsedTime - scratch.wrappedAt) / 0.45)
+    if (loop && running && speedRef.current <= 1.01) dip = Math.max(dip, 1 - Math.min(1, Math.max(0, loop.end - time) / 0.3))
     if (mode !== 'orbit' && rocket.current && ship.current) {
       rocket.current.updateMatrixWorld()
       ship.current.updateMatrixWorld()
@@ -646,15 +771,16 @@ function LandingRig(props: RigProps) {
         camera.near = frame.near
         camera.updateProjectionMatrix()
       }
+      applyLensShift(camera, frame.shift)
       camera.updateMatrixWorld()
       props.lens.strength = frame.lens
-      props.flare.exposureScale = frame.exposure
+      props.flare.exposureScale = frame.exposure * FX.exposure * (1 - dip)
       if (props.aerialRef.current) props.aerialRef.current.blendMode.opacity.value = frame.haze
       // Keep the orbit controls where the shot is, so a drag starts from here without a jump.
       if (ctl) void ctl.setLookAt(camera.position.x, camera.position.y, camera.position.z, frame.target.x, frame.target.y, frame.target.z, false)
     } else {
       props.lens.strength = 0
-      props.flare.exposureScale = 1
+      props.flare.exposureScale = FX.exposure * (1 - dip)
       if (props.aerialRef.current) props.aerialRef.current.blendMode.opacity.value = 1
       const portrait = size.width < size.height
       const fov = portrait ? 55 : 38
@@ -663,18 +789,29 @@ function LandingRig(props: RigProps) {
         camera.near = 0.5
         camera.updateProjectionMatrix()
       }
+      applyLensShift(camera, 0)
       camera.up.set(0, 1, 0)
-      if (ctl) {
+      if (ctl && rocket.current) {
         // The orbit centre is the stage (the scene is re-based on it every frame). Keep the camera
-        // above the sea or the deck, and within reach of the stage.
+        // above the deck (and well above the sea), out of the stage, and within reach of it.
         const sample = sampleMission(mission, time)
         const landing = scratch.nearShip
         const maxDistance = landing ? 5_000 : 250_000
         if (ctl.maxDistance !== maxDistance) ctl.maxDistance = maxDistance
         const limit = landing
-          ? maxPolarAngleAbove(nozzleHeight(sample) + CENTER_HEIGHT, ctl.distance, -DRONESHIP.freeboard + 2)
+          ? maxPolarAngleAbove(nozzleHeight(sample) + CENTER_HEIGHT, ctl.distance, 2)
           : maxPolarAngleAbove(rocketCenter(sample)[1], ctl.distance)
         if (Math.abs(ctl.maxPolarAngle - limit) > 1e-3) ctl.maxPolarAngle = limit
+        if (ctl.polarAngle > limit + 1e-3) void ctl.rotatePolarTo(limit, true)
+        // Keep at least 3 m off the body: the shortest distance from the stage middle along this
+        // direction that leaves a capsule round the axis.
+        rocket.current.updateMatrixWorld()
+        const axis = scratch.w.set(0, 1, 0).transformDirection(rocket.current.matrixWorld)
+        const offset = scratch.v.copy(camera.position)
+        const distance = offset.length()
+        const need = keepOutDistance(distance > 1e-6 ? offset.dot(axis) / distance : 1, CENTER_HEIGHT + 1.5, BODY_RADIUS + 3)
+        ctl.minDistance = need
+        if (ctl.distance < need - 0.05) void ctl.dollyTo(need, true)
       }
     }
 
@@ -682,7 +819,7 @@ function LandingRig(props: RigProps) {
     if (ship.current) {
       scratch.sunWorld.copy(sunLaunch)
       clouds.mesh.visible = !QUALITY_FLAGS.has('noclouds') && scratch.nearShip
-      if (clouds.mesh.visible) clouds.update(camera, ship.current.matrixWorld, DRONESHIP.freeboard, scratch.sunWorld, sun.color, state.clock.elapsedTime)
+      if (clouds.mesh.visible) clouds.update(camera, ship.current.matrixWorld, DRONESHIP.freeboard, scratch.sunWorld, sun.color, props.reducedMotion ? 0 : state.clock.elapsedTime)
     }
 
     // Sun flare: where the sun is on screen, and whether it is in front of the camera.
@@ -695,27 +832,46 @@ function LandingRig(props: RigProps) {
       props.flare.flareColor.set(sun.color.r, sun.color.g * 0.92, sun.color.b * 0.8).multiplyScalar(0.06)
     }
 
-    // Particles sorted for this camera, lit by the sun and the flame.
+    // Particles sorted for this camera, lit by the sun, the sky and the fire.
     if (ship.current?.visible) {
       const mat = particles.material
       scratch.v.copy(sunLaunch).transformDirection(camera.matrixWorldInverse)
       mat.uniforms.sunViewDir.value.copy(scratch.v)
+      scratch.v.set(0, 1, 0).transformDirection(ship.current.matrixWorld).transformDirection(camera.matrixWorldInverse)
+      mat.uniforms.upView.value.copy(scratch.v)
       const sunE = (sun.color.r + sun.color.g + sun.color.b) / 3
       mat.uniforms.sunColor.value.set(sun.color.r, sun.color.g, sun.color.b)
       mat.uniforms.ambient.value.set(0.13, 0.17, 0.25).multiplyScalar(sunE)
       // Firelight on the smoke: #FFB070, strongest near the flame.
-      mat.uniforms.fireColor.value.set(1, 0.69, 0.44).multiplyScalar(sunE * 0.9 * scratch.deckGlow)
+      mat.uniforms.fireColor.value.set(1, 0.62, 0.32).multiplyScalar(sunE * 1.1 * FX.fire * scratch.deckGlow)
+      mat.uniforms.fireShip.value.set(scratch.emitter.center.x, 1.5, scratch.emitter.center.z)
       scratch.heatCenter.copy(scratch.emitter.center)
       const hc = scratch.heatCenter
-      particles.upload(camera, (x, y, z) => {
-        const d2 = (x - hc.x) ** 2 + (z - hc.z) ** 2 + y * y
-        return Math.exp(-d2 / 225)
-      })
+      const reach2 = (scratch.emitter.reach + 6) ** 2
+      particles.upload(
+        camera,
+        (x, y, z) => {
+          const d2 = (x - hc.x) ** 2 + (z - hc.z) ** 2 + y * y
+          return Math.exp(-d2 / reach2)
+        },
+        tier.current.level ? 340 : particles.capacity,
+      )
     }
 
     if (props.ready && framesReady.current < 4) {
       framesReady.current++
-      if (framesReady.current === 4) props.onFirstFrame?.()
+      if (framesReady.current === 4) {
+        props.onFirstFrame?.()
+        opening.current.liveAt = performance.now()
+        opening.current.poster = gl.domElement.closest('.rl-world')?.querySelector('.rl-poster') ?? null
+      }
+    }
+    // Start the clock once the poster has faded (or at once when there is none).
+    const o = opening.current
+    if (!o.released && o.liveAt > 0) {
+      const poster = o.poster
+      const faded = !poster || !poster.isConnected || Number(getComputedStyle(poster).opacity) < 0.03
+      if (faded || performance.now() - o.liveAt > 1800) o.released = true
     }
   }, 0)
 
@@ -723,12 +879,17 @@ function LandingRig(props: RigProps) {
     props.onInteract()
     if (cameraModeRef.current !== 'orbit' || lastShot.current !== 'orbit') {
       props.onTakeCamera()
-      // Orbit about the stage from where the shot was.
+      // Orbit about the stage from where the shot was; from far away or from on the stage itself,
+      // start from the overview instead (a drag there would lose the stage or sit inside it).
       const ctl = controls.current
       if (ctl) {
         const p = (ctl.camera as T.PerspectiveCamera).position
+        const d = p.length()
         void ctl.setFocalOffset(0, 0, 0, false)
-        void ctl.setLookAt(p.x, p.y, p.z, 0, 0, 0, true)
+        if (d > 400 || d < CENTER_HEIGHT + BODY_RADIUS + 4) {
+          const eye = scratch.nearShip ? LANDING_EYE : FLIGHT_EYE
+          void ctl.setLookAt(...eye, 0, 0, 0, true)
+        } else void ctl.setLookAt(p.x, p.y, p.z, 0, 0, 0, true)
       }
     }
   }
@@ -792,6 +953,7 @@ function LandingRig(props: RigProps) {
       <primitive object={sun} />
       <primitive object={sun.target} />
       <primitive object={plumeLight} />
+      <primitive object={plumeLightLow} />
       <primitive object={deckLight} />
     </>
   )
@@ -837,11 +999,11 @@ function Contents(props: SceneProps) {
         {QUALITY_FLAGS.has('nobloom') ? (
           <></>
         ) : (
-          <Bloom mipmapBlur intensity={mobile ? 0.45 : 0.55} luminanceThreshold={0.45} luminanceSmoothing={0.2} radius={0.62} levels={mobile ? 5 : 6} />
+          <Bloom mipmapBlur intensity={mobile ? 0.55 : 0.7} luminanceThreshold={0.55} luminanceSmoothing={0.25} radius={0.7} levels={mobile ? 6 : 7} />
         )}
         <ToneMapping mode={ToneMappingMode.AGX} />
         {/* AgX desaturates bright colours; give back some (deeper blue sky, orange rather than salmon flame). */}
-        <HueSaturation saturation={0.16} />
+        <HueSaturation saturation={0.1} />
         <primitive object={effects.lens} />
         <Vignette offset={0.3} darkness={0.36} />
         {QUALITY_FLAGS.has('nosmaa') ? <></> : <SMAA />}
@@ -875,4 +1037,3 @@ export function FlightScene(props: SceneProps) {
     </Canvas>
   )
 }
-

@@ -119,19 +119,21 @@ void bake(vec2 uv, out vec4 c[3]) {
   paint = mix(paint, vec3(0.022, 0.022, 0.024), mk.r);
   paint = mix(paint, vec3(0.55, 0.12, 0.08), mk.g);
 
-  // Re-entry soot laid down by the entry-burn plume wrapping the stage. Coverage by height
-  // above the nozzle exit: about 80 % below 20 m, about half from 20 to 35 m, 10-20 % above in
-  // thin runs. Streaked along the body (0.2-1.5 m wide), heavier on one side, gathering at the
-  // weld seams and beside the raceway. 示意: a pattern after photographs of flown stages.
+  // Re-entry soot laid down by the entry-burn plume wrapping the stage: near-black (albedo about
+  // 0.03-0.05) and hard-edged, in streaks drawn out along the body (about 40:1, some 30-80 across
+  // the circumference), with mottled thin patches. Coverage by height above the nozzle exit:
+  // about 85 % below 15 m, about half from 15 to 27 m, then thin runs over a patchy grey film up
+  // to the interstage. Brown only in a thin band at the soot edge. Heavier on one side, gathering
+  // at the weld seams and beside the raceway. 示意: a pattern after photographs of flown stages.
   float side = 0.5 + 0.5 * cos(6.2831853 * (uv.x - 0.30));
-  vec2 warp = vec2(rlFbm2(m * vec2(0.25, 0.05) + 3.0, 4), rlFbm2(m * vec2(0.25, 0.05) + 9.0, 4)) - 0.5;
-  float wide = rlFbm2(vec2(x * 1.25 + warp.x * 2.5, y * 0.045), 5);
-  float narrow = rlFbm2(vec2(x * 4.2 + warp.y * 3.0, y * 0.08) + 7.0, 4);
-  float blotch = rlFbm2(m * vec2(0.3, 0.16) + 3.0, 4);
-  float field = 0.5 * wide + 0.28 * narrow + 0.22 * blotch;
-  float threshold = mix(0.37, 0.485, smoothstep(17.0, 23.0, y));
-  threshold = mix(threshold, 0.6, smoothstep(31.0, 37.0, y));
-  threshold -= 0.04 * (side - 0.5);
+  vec2 warp = vec2(rlFbm2(m * vec2(0.3, 0.035) + 3.0, 4), rlFbm2(m * vec2(0.3, 0.035) + 9.0, 4)) - 0.5;
+  float narrow = rlFbm2(vec2(x * 4.6 + warp.x * 3.0, y * 0.11), 5);
+  float wide = rlFbm2(vec2(x * 1.1 + warp.y * 1.6, y * 0.045) + 7.0, 4);
+  float blotch = rlFbm2(m * vec2(0.55, 0.22) + 3.0, 4);
+  float field = 0.5 * narrow + 0.3 * wide + 0.2 * blotch;
+  float threshold = mix(0.36, 0.5, smoothstep(13.0, 17.0, y));
+  threshold = mix(threshold, 0.66, smoothstep(25.0, 30.0, y));
+  threshold -= 0.05 * (side - 0.5);
   float weld = 0.0;
   for (int i = 0; i < 7; i++) {
     float yk = float(i) == 0.0 ? 4.6 : (float(i) == 1.0 ? 10.9 : (float(i) == 2.0 ? 17.1 : (float(i) == 3.0 ? 23.3 : (float(i) == 4.0 ? 28.4 : (float(i) == 5.0 ? 34.6 : 39.9)))));
@@ -139,10 +141,12 @@ void bake(vec2 uv, out vec4 c[3]) {
   }
   float race = exp(-pow(wrapDist(x, raceX) / 0.45, 2.0));
   threshold -= 0.05 * weld + 0.04 * race;
-  float soot = smoothstep(threshold - 0.035, threshold + 0.035, field);
+  float soot = smoothstep(threshold - 0.012, threshold + 0.012, field);
   // Up high, only thin runs survive.
-  float runs = smoothstep(0.62, 0.7, rlFbm2(vec2(x * 7.0, y * 0.05) + 21.0, 4)) * smoothstep(30.0, 38.0, y);
-  soot = max(soot, runs * 0.85);
+  float runs = smoothstep(0.63, 0.66, rlFbm2(vec2(x * 8.0, y * 0.045) + 21.0, 4)) * smoothstep(25.0, 33.0, y);
+  soot = max(soot, runs);
+  // A thin brown fringe (1-5 cm) where the soot ends.
+  float fringe = smoothstep(threshold - 0.03, threshold - 0.012, field) * (1.0 - soot);
   // Leg shadows: the stowed legs covered the paint during entry, leaving four clean white
   // tapered stripes (the most recognisable mark of a flown stage).
   float legShade = 0.0;
@@ -155,14 +159,18 @@ void bake(vec2 uv, out vec4 c[3]) {
     legShade = max(legShade, inside);
   }
   soot *= 1.0 - legShade;
-  // Soot density varies: thin soot reads grey, thick soot near black (#3A3734 to #1C1B1A).
-  float thick = 0.55 + 0.45 * rlFbm2(vec2(x * 2.0, y * 0.12) + 41.0, 4);
-  vec3 sootColor = mix(vec3(0.042, 0.038, 0.034), vec3(0.0116, 0.011, 0.0103), smoothstep(0.45, 0.85, thick));
-  float film = smoothstep(0.35, 0.8, rlFbm2(vec2(x * 1.6, y * 0.07) + 31.0, 4)) * 0.25 * (1.0 - legShade);
-  vec3 albedo = mix(paint, vec3(0.42, 0.405, 0.385), film);
-  albedo = mix(albedo, sootColor, soot * mix(0.72, 0.98, thick));
+  fringe *= 1.0 - legShade;
+  // Thick soot near black, thin mottled patches a dark grey (albedo about 0.05 to 0.025).
+  float mottle = smoothstep(0.35, 0.75, rlFbm2(m * vec2(1.8, 0.6) + 41.0, 4));
+  vec3 sootColor = mix(vec3(0.052, 0.05, 0.047), vec3(0.024, 0.023, 0.022), mottle);
+  // Above the heavy soot, a patchy neutral grey film (flown boosters are grey up there, not white).
+  float film = smoothstep(20.0, 28.0, y) * smoothstep(0.42, 0.62, rlFbm2(vec2(x * 1.3, y * 0.06) + 31.0, 4)) * (1.0 - legShade);
+  vec3 albedo = mix(paint, vec3(0.36, 0.36, 0.355), film * 0.7);
+  albedo = mix(albedo, vec3(0.12, 0.085, 0.06), fringe * 0.7);
+  albedo = mix(albedo, sootColor, soot);
 
-  float rough = mix(0.32, 0.82, soot) + film * 0.08 - legShade * 0.05;
+  // Paint 0.62 (no long glossy streak), soot 0.9.
+  float rough = mix(0.62, 0.9, soot) + film * 0.05 - legShade * 0.04;
   float fine = rlFbm2(m * 3.0 + 13.0, 3);
 
   float h0 = heightAt(m);
@@ -220,17 +228,17 @@ void bake(vec2 uv, out vec4 c[1]) {
 
 const LEG_BAKE = /* glsl */ `
 void bake(vec2 uv, out vec4 c[2]) {
-  // Black carbon (#1D1E20) with soot and scuffs, heavier toward the foot (the end nearest the
-  // flame when deployed). 示意.
+  // Black carbon fibre (albedo about 0.05-0.06, #3E3F42 in light) with soot and scuffs, heavier
+  // toward the foot (the end nearest the flame when deployed). 示意.
   vec2 m = uv * vec2(1.0, 8.5);
-  vec3 carbon = vec3(0.0123, 0.0130, 0.0144);
+  vec3 carbon = vec3(0.036, 0.037, 0.04);
   float soot = smoothstep(0.42, 0.8, rlFbm2(vec2(m.x * 5.0, m.y * 0.6), 5)) * (0.3 + 0.7 * smoothstep(2.0, 8.5, m.y));
   float scuff = smoothstep(0.7, 0.9, rlFbm2(vec2(m.x * 14.0, m.y * 2.0) + 7.0, 4));
   float edge = smoothstep(0.44, 0.5, abs(uv.x - 0.5));
-  vec3 albedo = mix(carbon, vec3(0.006, 0.0055, 0.005), soot * 0.7);
-  albedo = mix(albedo, vec3(0.05, 0.05, 0.052), scuff * 0.4 + edge * 0.25);
+  vec3 albedo = mix(carbon, vec3(0.026, 0.024, 0.022), soot * 0.7);
+  albedo = mix(albedo, vec3(0.09, 0.09, 0.092), scuff * 0.35 + edge * 0.25);
   c[0] = vec4(albedo, 1.0);
-  c[1] = vec4(1.0, 0.62 + soot * 0.2 + scuff * 0.08, 0.0, 1.0);
+  c[1] = vec4(1.0, 0.45 + soot * 0.25 + scuff * 0.08, 0.0, 1.0);
 }
 `
 
@@ -241,7 +249,8 @@ void bake(vec2 uv, out vec4 c[2]) {
   float a = atan(p.y, p.x);
   float tiles = smoothstep(0.02, 0.0, abs(fract(a * 24.0 / 6.2831853) - 0.5) - 0.48) + smoothstep(0.015, 0.0, abs(fract(r * 9.0) - 0.5) - 0.485);
   float burn = rlFbm2(p * 4.0, 5);
-  vec3 base = mix(vec3(0.09, 0.085, 0.08), vec3(0.025, 0.022, 0.02), smoothstep(0.3, 0.7, burn));
+  // Heat shield: dark, sooty (albedo about 0.06-0.1).
+  vec3 base = mix(vec3(0.1, 0.095, 0.09), vec3(0.05, 0.045, 0.04), smoothstep(0.3, 0.7, burn));
   base = mix(base, vec3(0.2, 0.19, 0.18), smoothstep(0.7, 0.9, rlFbm2(p * 11.0 + 4.0, 3)) * 0.5);
   base *= 1.0 - tiles * 0.35;
   c[0] = vec4(base, 1.0);
@@ -350,20 +359,22 @@ function nozzleGeometries(radial: number) {
     colors[i * 3] = chamber ? 0.02 : 0.023 + (0.17 - 0.023) * nearThroat ** 1.5
     colors[i * 3 + 1] = chamber ? 0.017 : 0.019 + (0.065 - 0.019) * nearThroat ** 1.5
     colors[i * 3 + 2] = chamber ? 0.015 : 0.016 + (0.032 - 0.016) * nearThroat ** 1.5
-    glow[i] = chamber ? 1 : 0.08 + 0.92 * nearThroat ** 2
+    // A lit engine glows along the whole bell (the hot gas fills it), most near the throat.
+    glow[i] = chamber ? 1 : 0.28 + 0.72 * nearThroat ** 2
   }
   inner.setAttribute('color', new T.BufferAttribute(colors, 3))
   inner.setAttribute('glow', new T.BufferAttribute(glow, 1))
-  // Outer wall: dark, heat-tinted bands near the exit (bronze and a little blue). 示意
+  // Outer wall: dark grey-brown (albedo about 0.08), heat-tinted bands near the exit (bronze
+  // and a little blue). 示意
   const opos = outer.getAttribute('position')
   const ocolors = new Float32Array(opos.count * 3)
   for (let i = 0; i < opos.count; i++) {
     const y = opos.getY(i)
     const band = Math.exp(-(((y - 0.42) / 0.16) ** 2))
     const blue = Math.exp(-(((y - 0.7) / 0.12) ** 2))
-    ocolors[i * 3] = 0.03 + 0.05 * band + 0.005 * blue
-    ocolors[i * 3 + 1] = 0.028 + 0.03 * band + 0.012 * blue
-    ocolors[i * 3 + 2] = 0.027 + 0.012 * band + 0.03 * blue
+    ocolors[i * 3] = 0.085 + 0.05 * band + 0.005 * blue
+    ocolors[i * 3 + 1] = 0.072 + 0.03 * band + 0.012 * blue
+    ocolors[i * 3 + 2] = 0.062 + 0.012 * band + 0.03 * blue
   }
   outer.setAttribute('color', new T.BufferAttribute(ocolors, 3))
   const lip = new T.TorusGeometry(NOZZLE_EXIT_RADIUS - 0.004, 0.016, 8, radial).rotateX(Math.PI / 2)
@@ -451,9 +462,10 @@ function gridFinGeometry(quality: BoosterQuality) {
     chamfer.translate(x1 - 0.06, 0, sz * (width / 2 - 0.06))
     add(chamfer)
   }
-  // Diagonal lattice at ±45°, clipped to the frame. Webs about 1/13 of the cell pitch.
+  // Diagonal lattice at ±45°, clipped to the frame. Webs about 1/8.5 of the cell pitch (thinner
+  // ones alias into a blue sky-coloured mesh at 1080p).
   const pitch = quality === 'high' ? 0.115 : 0.16
-  const web = quality === 'high' ? 0.0064 : 0.012
+  const web = pitch / 8.5
   for (const dir of [1, -1]) {
     for (let c = -3; c <= 3; c += pitch / Math.SQRT2) {
       // Line: z = dir * (x - x0) + c * ... parametrised by offset c along the normal.
@@ -481,7 +493,7 @@ function gridFinGeometry(quality: BoosterQuality) {
       const length = tMax - tMin
       if (length < 0.04) continue
       const mid = (tMin + tMax) / 2
-      const bar = new T.BoxGeometry(length, webDepth, web)
+      const bar = new T.BoxGeometry(length, webDepth, web, 1, 2, 1)
       bar.rotateY(-Math.atan2(dz, dx))
       bar.translate(px + dx * mid, 0, pz + dz * mid)
       add(bar)
@@ -499,15 +511,20 @@ function gridFinGeometry(quality: BoosterQuality) {
     const x = pos.getX(i)
     const y = pos.getY(i)
     const z = pos.getZ(i)
-    // Burnt titanium: grey (#5A5752 to #34312E), darkest at the outboard edge and the face that
-    // met the flow, with a faint bronze or blue heat tint. 示意
+    // Burnt titanium: charcoal (albedo 0.10-0.15), darkest at the outboard edge and the face that
+    // met the flow; a bronze-purple heat tint only on the windward edge (about a quarter of the
+    // fin). Inside the cells the walls are shaded (ambient occlusion, 50-70 % darker at
+    // mid-depth). 示意
     const out = Math.min(1, Math.max(0, (x - x0) / span))
     const n = 0.5 + 0.5 * Math.sin(x * 9.1 + z * 7.3) * Math.cos(z * 5.7 - x * 3.1)
-    const burn = Math.min(1, 0.25 + 0.55 * out + 0.2 * n - 0.1 * Math.sign(y))
-    const tint = Math.sin(x * 3.1 + z * 2.3)
-    colors[i * 3] = 0.102 - 0.07 * burn + 0.008 * Math.max(0, tint)
-    colors[i * 3 + 1] = 0.0953 - 0.066 * burn + 0.002 * tint
-    colors[i * 3 + 2] = 0.0844 - 0.058 * burn + 0.01 * Math.max(0, -tint)
+    const burn = Math.min(1, 0.2 + 0.5 * out + 0.2 * n - 0.1 * Math.sign(y))
+    const windward = y < -depth * 0.25 && out > 0.55 ? 1 : 0
+    const inCell = x > x0 + frame * 1.2 && x < x1 - frame * 1.3 && Math.abs(z) < width / 2 - frame * 1.2
+    const ao = inCell ? 0.32 + 0.68 * Math.min(1, Math.abs(y) / (webDepth / 2)) ** 1.5 : 1
+    const grey = (0.145 - 0.06 * burn) * ao
+    colors[i * 3] = grey + 0.025 * windward
+    colors[i * 3 + 1] = grey * 0.97 + 0.004 * windward
+    colors[i * 3 + 2] = grey * 0.94 + 0.018 * windward
   }
   merged.setAttribute('color', new T.BufferAttribute(colors, 3))
   return merged
@@ -673,14 +690,19 @@ export function buildBooster(renderer: T.WebGLRenderer, quality: BoosterQuality)
   }).map(keep)
 
   // --- Materials
+  // More sky on the paint than the scene default: the side away from the low sun reads as grey
+  // paint and soot under the sky, not a black pole.
   const skin = keep(
-    new T.MeshStandardMaterial({
+    new T.MeshPhysicalMaterial({
       map: skinAlbedo,
       roughnessMap: skinOrm,
       metalnessMap: skinOrm,
       normalMap: skinNormal,
       roughness: 1,
       metalness: 1,
+      // Matte paint: a weak specular, so the body does not mirror the sky like chrome.
+      specularIntensity: 0.45,
+      envMapIntensity: 1.25,
     }),
   )
   const interstage = keep(
@@ -694,13 +716,16 @@ export function buildBooster(renderer: T.WebGLRenderer, quality: BoosterQuality)
       metalness: 1,
       clearcoat: 0.35,
       clearcoatRoughness: 0.35,
+      envMapIntensity: 1.4,
     }),
   )
   const interstageInside = keep(new T.MeshStandardMaterial({ color: '#0c0c0d', roughness: 0.8, side: T.BackSide }))
   const tankDome = keep(new T.MeshStandardMaterial({ color: '#8d8c88', roughness: 0.5, metalness: 0.6 }))
-  const titanium = keep(new T.MeshStandardMaterial({ vertexColors: true, metalness: 1, roughness: 0.66 }))
+  // Dark burnt titanium: part metal, rough, little of the sky in it (the blue of C1 was the sky
+  // reflected in thin webs).
+  const titanium = keep(new T.MeshStandardMaterial({ vertexColors: true, metalness: 0.55, roughness: 0.55, envMapIntensity: 0.55 }))
   const darkMetal = keep(new T.MeshStandardMaterial({ color: '#2c2d2f', metalness: 0.8, roughness: 0.5 }))
-  const nozzleOuter = keep(new T.MeshStandardMaterial({ vertexColors: true, metalness: 0.9, roughness: 0.46 }))
+  const nozzleOuter = keep(new T.MeshStandardMaterial({ vertexColors: true, metalness: 0.55, roughness: 0.55 }))
   const nozzleInner = keep(new T.MeshStandardMaterial({ vertexColors: true, metalness: 1, roughness: 0.5, side: T.BackSide }))
   const nozzleInnerLit = keep(
     new T.MeshStandardMaterial({
@@ -728,17 +753,20 @@ export function buildBooster(renderer: T.WebGLRenderer, quality: BoosterQuality)
   legWeave.wrapS = T.RepeatWrapping
   legWeave.wrapT = T.RepeatWrapping
   legWeave.repeat.set(12, 90)
-  // Matte black carbon: a weak specular, so the flame and the low sun do not turn it bronze at
-  // grazing angles.
+  // Black carbon fibre under a clear coat: dark, but it catches the sky and the flame in a neutral
+  // sheen (the coat's highlight is white, so the low sun does not turn it bronze).
   const leg = keep(
     new T.MeshPhysicalMaterial({
       map: legAlbedo,
       roughnessMap: legOrm,
       normalMap: legWeave,
       normalScale: new T.Vector2(0.12, 0.12),
-      roughness: 1.15,
+      roughness: 1,
       metalness: 0,
-      specularIntensity: 0.3,
+      specularIntensity: 0.35,
+      clearcoat: 0.45,
+      clearcoatRoughness: 0.4,
+      envMapIntensity: 1.3,
     }),
   )
   // Pusher: a dark grey cylinder over most of its length, a short, dull steel rod out of it.
