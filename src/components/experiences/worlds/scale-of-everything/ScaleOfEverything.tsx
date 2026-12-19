@@ -53,16 +53,19 @@ export function ScaleOfEverything({ controls }: { controls: ExperienceControls }
   const [assetsReady, setAssetsReady] = useState(() => humanAssets() !== null)
   useEffect(() => {
     if (assetsReady) return
-    const abort = new AbortController()
-    preloadHumanAssets((loaded, total) => progress.report({ loaded, total, label: txRef.current('正在读取人物与草地') }), abort.signal)
-      .catch(() => undefined)
+    // The download is shared and kept (a remount, e.g. React's dev double effect, reuses it).
+    let live = true
+    preloadHumanAssets((loaded, total) => {
+      if (live) progress.report({ loaded, total, label: txRef.current('正在读取人物与草地') })
+    })
+      .catch((e) => console.error('[scale-of-everything] human assets', e))
       .finally(() => {
-        if (abort.signal.aborted) return
+        if (!live) return
         progress.finish()
         setAssetsReady(true)
       })
     return () => {
-      abort.abort()
+      live = false
       progress.finish()
     }
   }, [assetsReady, progress])

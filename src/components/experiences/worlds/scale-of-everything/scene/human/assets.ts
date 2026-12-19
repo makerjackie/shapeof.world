@@ -31,8 +31,8 @@ export function humanAssets(): HumanAssets | null {
 
 const COLOUR = /_albedo\./
 
-async function fetchBytes(url: string, onBytes: (n: number) => void, signal?: AbortSignal): Promise<ArrayBuffer> {
-  const res = await fetch(url, { signal })
+async function fetchBytes(url: string, onBytes: (n: number) => void): Promise<ArrayBuffer> {
+  const res = await fetch(url)
   if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`)
   const reader = res.body?.getReader()
   if (!reader) {
@@ -87,32 +87,37 @@ async function toGeometry(bytes: ArrayBuffer): Promise<BufferGeometry> {
   }
 }
 
-/** Load every human-lane file once. `onProgress(loaded, total)` in bytes. */
-export function preloadHumanAssets(onProgress?: (loaded: number, total: number) => void, signal?: AbortSignal): Promise<HumanAssets> {
+const listeners = new Set<(loaded: number, total: number) => void>()
+
+/** Load every human-lane file once (shared by every caller). `onProgress(loaded, total)` in bytes. */
+export function preloadHumanAssets(onProgress?: (loaded: number, total: number) => void): Promise<HumanAssets> {
   if (loaded) return Promise.resolve(loaded)
+  if (onProgress) listeners.add(onProgress)
   if (pending) return pending
   const files = Object.keys(HUMAN_ASSET_FILES) as HumanFile[]
   const total = files.reduce((a, f) => a + HUMAN_ASSET_FILES[f], 0)
   let got = 0
   const tick = (n: number) => {
     got += n
-    onProgress?.(got, total)
+    for (const l of listeners) l(got, total)
   }
   pending = (async () => {
     const out: HumanAssets = { geometry: {}, texture: {}, binary: {} }
     await Promise.all(
       files.map(async (f) => {
-        const bytes = await fetchBytes(`${HUMAN_ASSET_BASE}/${f}`, tick, signal)
+        const bytes = await fetchBytes(`${HUMAN_ASSET_BASE}/${f}`, tick)
         if (f.endsWith('.glb')) out.geometry[f] = await toGeometry(bytes)
         else if (f.endsWith('.bin')) out.binary[f] = bytes
         else out.texture[f] = await toTexture(f, bytes)
       }),
     )
     loaded = out
+    listeners.clear()
     return out
   })()
   pending.catch(() => {
     pending = null
+    listeners.clear()
   })
   return pending
 }
