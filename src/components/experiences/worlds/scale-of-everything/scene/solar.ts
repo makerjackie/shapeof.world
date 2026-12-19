@@ -6,13 +6,13 @@
  * vertex shader from the node origin and k = |column 0| of the model-view matrix: one-pixel
  * lines show jitter best.
  */
-import { BufferAttribute, BufferGeometry, Group, LineLoop, Mesh, SphereGeometry, Vector3 } from 'three'
+import { BufferAttribute, BufferGeometry, Group, LineLoop, Mesh, Points, SphereGeometry, Vector3 } from 'three'
 import type { FrameDraw } from '../engine/frame'
 import { mat3MulVec } from '../engine/math'
-import { relativePlacement } from '../engine/relative'
+import { convertPoint, relativePlacement } from '../engine/relative'
 import { getNode } from '../engine/scale-graph'
 import { pointSprite } from './cosmos'
-import { FRAG_END, FRAG_HEAD, FRAG_START, LIT_VERT, VERT_HEAD, VERT_TAIL, worldMaterial } from './shaders'
+import { FRAG_END, FRAG_HEAD, FRAG_START, LIT_VERT, pointMaterial, VERT_HEAD, VERT_TAIL, worldMaterial } from './shaders'
 import type { VisualContext, VisualFactory } from './visual-types'
 
 const sphereCache = new Map<string, SphereGeometry>()
@@ -103,7 +103,7 @@ void main() {
 `
 
 export const sunVisual: VisualFactory = (draw: FrameDraw, ctx: VisualContext) => {
-  if (draw.rep === 'point') return pointSprite(ctx, [1.6, 1.4, 1.1], 3.2)
+  if (draw.rep === 'point') return pointSprite(ctx, [2.2, 1.7, 1.1], 7)
   const node = getNode(ctx.graph, draw.id)
   const r = node.radiusM / node.unitM
   const g = new Group()
@@ -224,10 +224,59 @@ export const moonVisual: VisualFactory = (draw: FrameDraw, ctx: VisualContext) =
 }
 
 /** Heliosphere hint: two faint silhouette circles (heliopause, termination shock). No shell, no glow. */
+const ORBIT_VERT = /* glsl */ `
+${VERT_HEAD}
+void main() {
+  vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+  gl_Position = projectionMatrix * mvPosition;
+  ${VERT_TAIL}
+}
+`
+
+/**
+ * The Earth's orbit (a circle in the ecliptic, the heliosphere frame's xy plane, through the
+ * Earth's actual position) and a reflected-light marker at the Earth, so the decades between
+ * the Earth and the Sun are not empty. The marker sits inside the Earth's sphere, so once the
+ * Earth is drawn as a mesh the depth test hides it.
+ */
+function earthOrbit(ctx: VisualContext, frameId: string): Group {
+  const sun = convertPoint(ctx.graph, [0, 0, 0], 'sun', frameId)
+  const earth = convertPoint(ctx.graph, [0, 0, 0], 'earth', frameId)
+  const r = Math.hypot(earth[0] - sun[0], earth[1] - sun[1])
+  const a0 = Math.atan2(earth[1] - sun[1], earth[0] - sun[0])
+  const n = 1024
+  const pos = new Float32Array(n * 3)
+  for (let i = 0; i < n; i++) {
+    const a = a0 + (i / n) * Math.PI * 2
+    pos.set([sun[0] + r * Math.cos(a), sun[1] + r * Math.sin(a), earth[2]], i * 3)
+  }
+  const lg = new BufferGeometry()
+  lg.setAttribute('position', new BufferAttribute(pos, 3))
+  const lm = worldMaterial({ vertexShader: ORBIT_VERT, fragmentShader: RING_FRAG, uniforms: { uColor: { value: new Vector3(0.3, 0.36, 0.42) } }, transparent: true, depthWrite: false })
+  const pg = new BufferGeometry()
+  pg.setAttribute('position', new BufferAttribute(new Float32Array(earth), 3))
+  pg.setAttribute('aColor', new BufferAttribute(new Float32Array([0.45, 0.62, 0.85]), 3))
+  pg.setAttribute('aSize', new BufferAttribute(new Float32Array([4]), 1))
+  const g = new Group()
+  g.add(new LineLoop(lg, lm), new Points(pg, pointMaterial(ctx.pxScale)))
+  return g
+}
+
 export const heliosphereVisual: VisualFactory = (draw: FrameDraw, ctx: VisualContext) => {
   const node = getNode(ctx.graph, draw.id)
   const g = new Group()
   g.add(limbRing(node.radiusM / node.unitM, [0.42, 0.5, 0.6]))
   if (node.hole) g.add(limbRing(node.hole.radiusM / node.unitM, [0.22, 0.27, 0.32]))
-  return { object: g }
+  const orbit = earthOrbit(ctx, draw.id)
+  g.add(orbit)
+  return {
+    object: g,
+    dispose: () =>
+      orbit.traverse((o) => {
+        if (o instanceof LineLoop || o instanceof Points) {
+          o.geometry.dispose()
+          ;(o.material as { dispose(): void }).dispose()
+        }
+      }),
+  }
 }

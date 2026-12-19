@@ -177,7 +177,7 @@ export function personVisualFactory(p: PersonParams): VisualFactory {
         ellipsoid([0.06, 0.1, z(0.04)], [0.13, 0.05, 0.04]),
         ellipsoid([0.06, -0.1, z(0.04)], [0.13, 0.05, 0.04]),
       ])
-      const brim = new CylinderGeometry(0.23, 0.24, 0.012, 64, 1)
+      const brim = new CylinderGeometry(0.17, 0.18, 0.012, 64, 1)
       brim.rotateX(Math.PI / 2)
       brim.translate(0.01, 0, z(1.67))
       const crown = ellipsoid([0.01, 0, z(1.7)], [0.105, 0.1, 0.075])

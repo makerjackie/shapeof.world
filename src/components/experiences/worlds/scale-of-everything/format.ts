@@ -19,7 +19,8 @@ export function humanLength(m: number, locale: 'zh' | 'en' = 'en'): string {
   if (abs < 1e-2) return `${sig(m * 1e3)} mm`
   if (abs < 1) return `${sig(m * 1e2)} cm`
   if (abs < 1e3) return `${sig(m)} m`
-  if (abs < 1e9) return `${sig(m / 1e3)} km`
+  if (abs < 1e7) return `${sig(m / 1e3)} km`
+  if (abs < 0.1 * AU_M) return locale === 'zh' ? sig(m / 1e7) + ' 万公里' : `${sig(m / 1e9)} million km`
   if (abs < 0.05 * LIGHT_YEAR_M) return sig(m / AU_M) + (locale === 'zh' ? ' 天文单位' : ' au')
   const ly = m / LIGHT_YEAR_M
   if (locale === 'zh') {
@@ -36,7 +37,8 @@ export function humanLength(m: number, locale: 'zh' | 'en' = 'en'): string {
 function sig(v: number): string {
   if (v >= 100) return Math.round(v).toLocaleString('en-US')
   if (v >= 10) return v.toFixed(0)
-  return v.toFixed(1).replace(/\.0$/, '')
+  if (v >= 1) return v.toFixed(1).replace(/\.0$/, '')
+  return String(Number(v.toPrecision(2)))
 }
 
 /** "10^n" with one decimal of the exponent, as parts for <sup>. */
