@@ -28,8 +28,12 @@ export const PATCH_CLEAR_M = 0.006
 export const BLEND_OUT_M = 0.03
 /** Quads whose corners are all farther than this outside the outline are dropped (m). */
 const OUTLINE_KEEP_M = 0.0015
-/** Height of the grass under the hand, in the hand frame (m). */
-const GROUND_Z = -HAND_LAYOUT.h0 + 0.002
+/**
+ * Lowest the hand mesh goes, in the hand frame (m): 1.5 mm above the grass plane. The real palm
+ * sinks 3 mm into the turf; if the mesh followed it, the flat ground would cut the finger edges
+ * along the 1 mm grid (saw teeth). From above nothing below the outline is seen anyway.
+ */
+const GROUND_Z = -HAND_LAYOUT.h0 + 0.0015
 
 export interface HandField {
   h: Int16Array
@@ -103,7 +107,7 @@ export function buildHandGeometry(s: SurfaceFrame, f: HandField, unitM: number):
       sdf[k] = d
       // Outside the outline the mesh steps down to the grass; the silhouette itself is cut per
       // pixel by the albedo's coverage alpha (0.05 mm), not by this 1 mm grid.
-      const z = d > 0 ? GROUND_Z : handTop(s, f, x, y)
+      const z = d > 0 ? GROUND_Z : Math.max(GROUND_Z, handTop(s, f, x, y))
       pos[k * 3] = x / unitM
       pos[k * 3 + 1] = y / unitM
       pos[k * 3 + 2] = z / unitM

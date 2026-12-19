@@ -251,6 +251,13 @@ vec3 roof(vec2 p, vec2 c, vec2 h, float seed, float fw) {
     col *= (1.0 + 0.10 * hb * detailWeight(4.0, fw)) * (1.0 - 0.5 * hs * detailWeight(3.0, fw));
   }
   col *= 1.0 + (vnoise(p / 3.0 + seed * 40.0) - 0.5) * 0.12 * detailWeight(3.0, fw);
+  // big roofs carry plant: rows of units and skylights on a 9 m grid
+  if (min(h.x, h.y) > 30.0) {
+    vec2 g = fract((p - c) / 9.0) - 0.5;
+    vec2 r = hash22b(floor((p - c) / 9.0) + seed * 13.0);
+    float unit = fill(sdBox(g * 9.0, vec2(0.0), vec2(1.5 + 2.0 * r.x, 1.0 + 1.5 * r.y)), fw) * step(0.45, r.x);
+    col = mix(col, r.y > 0.6 ? vec3(0.30, 0.33, 0.36) : col * 0.7, unit * detailWeight(3.0, fw));
+  }
   return col;
 }
 
@@ -313,7 +320,7 @@ bool blockBuilding(int i, float type, vec2 lo, vec2 hi, vec2 cell, out vec4 b, o
     return true;
   }
   if (type == 2.0) {
-    if (i == 0) { b = vec4((lo + hi) * 0.5, size * 0.5 - 12.0); z = 16.0; return true; }
+    if (i == 0) { b = vec4((lo + hi) * 0.5, size * 0.5 - 26.0); z = 16.0; return true; }
     if (i <= 2) {
       vec2 j = hash22b(cell * 7.7 + float(i));
       b = vec4(lo + size * vec2(i == 1 ? 0.3 : 0.7, 0.35 + 0.3 * j.x), 18.0 + 8.0 * j.y, 18.0 + 6.0 * j.x);
@@ -395,7 +402,8 @@ vec3 campus(vec2 q, vec2 lo, vec2 hi, float fw, inout float vis) {
   col = mix(col, vec3(0.50, 0.51, 0.51), st);
   vis = min(vis, 1.0 - boxShadow(q, vec2(0.0, 48.0), vec2(28.0, 3.5), 8.0) * (1.0 - st));
   // trees in the lawns and along the wall
-  float dens = lawn * 0.55;
+  vec2 bq = q - vec2(118.0, -44.0);
+  float dens = lawn * 0.38 * (1.0 - fill(sdBox(bq, vec2(0.0), vec2(52.0, 38.0)), fw));
   vec4 t = canopy(q + uTrackC, dens, fw);
   vis = min(vis, 1.0 - canopyShadow(q + uTrackC, dens, fw) * (1.0 - t.a));
   col = mix(col, t.rgb, t.a);
