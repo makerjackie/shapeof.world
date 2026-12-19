@@ -20,11 +20,11 @@ import { focalLengthPx, projectedRadiusPx, type Viewport } from '../engine/visib
  * decades after they shrink to a dot, so the viewer can follow where they are.
  */
 export const WORLD_LABELS: Readonly<Record<NodeId, readonly [number, number]>> = {
-  person: [-2.2, -0.35],
-  earth: [-4.4, -0.5],
+  person: [-2.2, -0.1],
+  earth: [-4.4, -0.2],
   moon: [-3.0, -0.6],
   sun: [-7.2, -0.6],
-  'milky-way': [-1.6, -0.45],
+  'milky-way': [-2.6, -0.2],
   andromeda: [-2.8, -0.6],
   'living-cell': [-1.4, -0.35],
   nucleus: [-1.4, -0.35],

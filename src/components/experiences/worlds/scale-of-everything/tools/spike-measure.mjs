@@ -629,6 +629,29 @@ try {
   if (mode === 'sweep') await sweep()
   if (mode === 'sweepk') await sweepK()
   if (mode === 'transfer') await transfer()
+  // labels: the readout's name and the in-world labels every LABEL_STEP (0.02) decade over SWEEP;
+  // prints each change of the readout name (a flash shows as a short run).
+  if (mode === 'labels') {
+    const [s0, s1] = (process.env.SWEEP ?? '-14,27').split(',').map(Number)
+    const step = Number(process.env.LABEL_STEP ?? 0.02)
+    const { ctx, page } = await open(DESK)
+    const runs = []
+    for (let i = 0; i <= Math.round((s1 - s0) / step); i++) {
+      const s = +(s0 + i * step).toFixed(3)
+      await setS(page, s)
+      await sleep(260)
+      const r = await page.evaluate(() => ({
+        name: document.querySelector('.soe-object b')?.textContent ?? '',
+        world: [...document.querySelectorAll('.soe-label')].filter((e) => e.style.visibility !== 'hidden' && Number(e.style.opacity) > 0.05).map((e) => e.textContent).join(' | '),
+      }))
+      const last = runs[runs.length - 1]
+      if (last && last.name === r.name && last.world === r.world) last.to = s
+      else runs.push({ from: s, to: s, ...r })
+    }
+    results.labels = runs
+    console.log(JSON.stringify(runs))
+    await ctx.close()
+  }
   if (mode === 'cold') await cold(process.argv[3].split(',').map(Number))
   // state: the frame's draw list (key, representation, px) at each listed s, for debugging.
   if (mode === 'state') {
