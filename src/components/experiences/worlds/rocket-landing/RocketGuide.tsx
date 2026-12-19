@@ -50,7 +50,7 @@ export const GUIDE_STOPS: ReadonlyArray<GuideStop> = [
   {
     phase: 'boostback',
     title: '返航点火',
-    body: '三台发动机水平往回推：受力面板里推力全在“水平”一列，竖直方向是零。水平速度从正变成负，就是掉头往回飞了一点。这里的平台只在下游 82 千米；真实的海上回收多半只减速、不掉头。（这一幕按 5 倍速播放。）',
+    body: '三台发动机水平往回推：受力面板里，推力全在“向下游”那一行（是负的），“向上”那一行是零。水平速度从正变成负，就是掉头往回飞了一点。这里的平台只在下游 82 千米；真实的海上回收多半只减速、不掉头。（这一幕按 5 倍速播放。）',
     durationMs: 10000,
     camera: 'orbit',
     at: { event: 'boostback', offset: 0.25 },
@@ -80,7 +80,7 @@ export const GUIDE_STOPS: ReadonlyArray<GuideStop> = [
   {
     phase: 'landingBurn',
     title: '悬停不了',
-    body: '这里只点一台发动机（真实任务点一到三台）。开到最低档，推力也大于快空的箭体受到的重力，所以它停不在半空，只能算准时刻点一次火。看受力面板：最小推力 ÷ 重力始终大于 1。',
+    body: '这里只点一台发动机（真实任务点一到三台）。开到最低档，推力也大于快空的箭体受到的重力，所以它停不在半空，只能算准时刻点一次火。看金色那一行和受力面板：最小推力 ÷ 重力始终大于 1。',
     durationMs: 10000,
     camera: 'legs',
     at: { event: 'touchdown', offset: -12 },
