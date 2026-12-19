@@ -113,6 +113,8 @@ function isMobileViewport() {
  * dpr 2 on a 1920 x 1080 screen the touchdown fell to 28 fps.
  */
 export function pixelRatioFor(width: number, height: number, devicePixelRatio: number, mobile: boolean): number {
+  // Fixed at start: changing the pixel ratio at run time left the post-processing buffers at the
+  // old size (a magnified, blurred or black frame until the next resize).
   const cap = mobile ? 1.15 : 1.5
   const budget = mobile ? 0.62e6 : 2.2e6
   const byBudget = Math.sqrt(budget / Math.max(1, width * height))
@@ -235,7 +237,7 @@ function LandingRig(props: RigProps) {
   const gl = useThree((state) => state.gl)
   const scene = useThree((state) => state.scene)
   const size = useThree((state) => state.size)
-  const setDpr = useThree((state) => state.setDpr)
+
   const mobile = isMobileViewport() || QUALITY_FLAGS.has('low')
   const quality = mobile ? 'low' : 'high'
 
@@ -370,11 +372,6 @@ function LandingRig(props: RigProps) {
       } as FrameContext,
       shot: newCameraFrame(),
       nearShip: false,
-      // Adaptive resolution.
-      perfWindow: 0,
-      perfFrames: 0,
-      perfCooldown: 0,
-      dpr: 0,
     }),
     [],
   )
@@ -421,7 +418,15 @@ function LandingRig(props: RigProps) {
     const center = rocketCenter(sample)
     if (rocket.current) rocket.current.rotation.x = axisAngle(sample)
     if (upperAttached.current) upperAttached.current.visible = sample.stackAttached
-    if (sites.current) sites.current.position.set(-center[0], -center[1], -center[2])
+    if (sites.current) {
+      sites.current.position.set(-center[0], -center[1], -center[2])
+      // Refresh now: the shot cameras are placed from the droneship's world matrix later in this
+      // frame. Left to the renderer, it lagged a frame behind the re-based origin, so while the
+      // stage fell at 200 m/s the cameras sat metres (tens of metres on a long frame) away from
+      // where the sky rendered them. That lag, with the 1 m Earth-shape mismatch, put the low
+      // camera under the sky's ground: the C1 black frames.
+      sites.current.updateMatrixWorld(true)
+    }
     const free = sample.stackAttached ? null : upperStackPose(mission, time)
     if (upperFree.current) {
       upperFree.current.visible = Boolean(free)
@@ -706,28 +711,6 @@ function LandingRig(props: RigProps) {
         const d2 = (x - hc.x) ** 2 + (z - hc.z) ** 2 + y * y
         return Math.exp(-d2 / 225)
       })
-    }
-
-    // Adaptive resolution: step the pixel ratio down when frames run long, back up when there is room.
-    if (!QUALITY_FLAGS.has('fixdpr') && !QUALITY_FLAGS.has('dpr1') && !QUALITY_FLAGS.has('fulldpr')) {
-      scratch.perfWindow += delta
-      scratch.perfFrames++
-      scratch.perfCooldown = Math.max(0, scratch.perfCooldown - delta)
-      if (scratch.perfWindow >= 1.5) {
-        const fps = scratch.perfFrames / scratch.perfWindow
-        const base = pixelRatioFor(size.width, size.height, window.devicePixelRatio || 1, isMobileViewport())
-        const current = scratch.dpr || state.viewport.dpr
-        let next = current
-        if (scratch.perfCooldown <= 0 && fps < (isMobileViewport() ? 34 : 50) && current > base * 0.7) next = Math.max(base * 0.7, current * 0.85)
-        else if (scratch.perfCooldown <= 0 && fps > 58 && current < base) next = Math.min(base, current * 1.1)
-        if (Math.abs(next - current) > 0.01) {
-          scratch.dpr = next
-          setDpr(next)
-          scratch.perfCooldown = 3
-        }
-        scratch.perfWindow = 0
-        scratch.perfFrames = 0
-      }
     }
 
     if (props.ready && framesReady.current < 4) {
