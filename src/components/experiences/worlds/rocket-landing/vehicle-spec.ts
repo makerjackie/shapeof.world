@@ -11,6 +11,22 @@
  *         https://www.spacex.com/assets/media/falcon-users-guide-2025-05-09.pdf
  * [SA]    U.S. Standard Atmosphere, 1976 (NOAA-S/T 76-1562, NASA-TM-X-74335).
  *         https://ntrs.nasa.gov/citations/19770009539
+ * [TD]    shahar603/Telemetry-Data (Unlicense): altitude and speed read off SpaceX webcast
+ *         frames. SAOCOM 1A (2018-10-08) landing burn T+436-467 s, from 5.0 km at 314 m/s;
+ *         Iridium NEXT 8 (2019-01-11, droneship): separation T+150 s at 1,896 m/s and 68.5 km,
+ *         boostback 33 s, entry burn 45.6 -> 31.2 km and 1,268 -> 846 m/s.
+ *         https://github.com/shahar603/Telemetry-Data
+ * [FAA]   FAA, Final Environmental Assessment for the SpaceX Falcon Program (2020), §2.1.2.3:
+ *         "a final burn of one to three engines slows the booster to a velocity of zero"; the
+ *         droneship holds position with four thrusters; a robot secures the booster.
+ *         https://www.faa.gov/sites/faa.gov/files/space/environmental/nepa_docs/SpaceX_Falcon_Program_Final_EA_and_FONSI.pdf
+ * [SRP]   NASA, Advancing Supersonic Retropropulsion Using Mars-Relevant Flight Data (NTRS
+ *         20170008725): a retro plume reshapes the flow ahead of the vehicle and changes its
+ *         aerodynamic forces. https://ntrs.nasa.gov/api/citations/20170008725/downloads/20170008725.pdf
+ * [ASDS]  Elon Musk, 2014-11-22, quoted by TechCrunch: droneship base 300 x 100 ft, wings
+ *         extend the width to 170 ft. https://techcrunch.com/2014/11/22/space-x-x-wing-rocket-drone-landing-pads/
+ * [F9S]   xeroxzen/falcon-9-simulator (MIT): descent drag coefficients fitted to two flights.
+ *         https://github.com/xeroxzen/falcon-9-simulator
  * [BRIEF] Placeholder public figures given to the scaffold task on 2026-12-19. Their
  *         primary sources are still being traced; every one of them is 待核对.
  *
@@ -42,8 +58,11 @@ export const STAGE1 = {
   diameter: 3.66,
   /** First stage plus interstage, m. [BRIEF] 约 47 m. 待核对 */
   lengthWithInterstage: 47,
-  /** Interstage share of that length, m. 示意 split, 待核对 */
-  interstageLength: 6,
+  /**
+   * Interstage share of that length, m. A forum photo measurement gives 6.7 ± 0.5 m (C0 report
+   * [S65]); 示意 split, 待核对.
+   */
+  interstageLength: 6.6,
   /** Nozzle exit plane to the engine-bay heat shield, m. 示意 */
   engineBayLength: 1.3,
 } as const
@@ -120,82 +139,127 @@ export const AERO = {
     [3, 0.29],
     [5, 0.25],
   ] as ReadonlyArray<readonly [number, number]>,
-  /** Empty stage falling engines first, grid fins out. 示意 */
+  /**
+   * Empty stage falling engines first, grid fins out. 示意 shape; the values follow the
+   * third-party fit [F9S] (1.15-1.30 below Mach 0.85; 1.42 at 1.05;
+   * 1.65 above Mach 1.5; 1.5 at Mach 8).
+   */
   cdDescent: [
-    [0, 0.8],
-    [0.8, 0.9],
-    [1.1, 1.25],
-    [1.5, 1.2],
-    [3, 1.05],
-    [5, 1.0],
+    [0, 1.2],
+    [0.85, 1.3],
+    [1.05, 1.42],
+    [1.5, 1.65],
+    [3, 1.66],
+    [8, 1.5],
   ] as ReadonlyArray<readonly [number, number]>,
+  /**
+   * Share of the drag left while the engines fire against the airflow. 示意: [SRP] shows that a
+   * retro plume pushes the shock away from the vehicle and changes the aerodynamic forces; the
+   * value is tuned so the landing burn lasts about as long as [TD] SAOCOM 1A (31 s from 5.0 km).
+   */
+  retroDragFactor: 0.25,
 } as const
 
-/** Placeholder geometry for the procedural model. Shapes are for teaching, not drawings. */
+/** Geometry of the procedural model. Shapes are for teaching, not drawings. */
 export const GEOMETRY = {
   /** Outer-ring engine radius from the axis, m. 示意 (fits eight 0.93 m nozzles). */
   outerEngineRadius: 1.25,
   /** Nozzle length below the heat shield, m. 示意 */
   nozzleLength: 1.3,
   gridFin: {
-    /** [UG] §2.3: four grid fins near the top of the first stage. Sizes 示意, 待核对 */
+    /**
+     * [UG] §2.3: four grid fins near the top of the first stage. Sizes 示意: a secondary
+     * figure of about 1.5 x 1.2 m (C0 report [S64]) that may describe the older fins. 待核对
+     */
     count: 4,
     span: 1.5,
     height: 1.2,
-    depth: 0.25,
+    depth: 0.3,
     /** Distance of the fin hinge below the top of the interstage, m. 示意 */
-    belowTop: 1.2,
+    belowTop: 0.9,
   },
   leg: {
-    /** [UG] §2.3: four deployable legs at the base. Sizes 示意, 待核对 */
+    /**
+     * [UG] §2.3: four deployable legs at the base. Sizes 示意: a secondary figure gives a span
+     * of about 18 m (C0 report [S24]); this geometry opens to about 18.6 m. 待核对
+     */
     count: 4,
     length: 8.5,
     /** Hinge height above the nozzle exit plane, m. 示意 */
     hingeHeight: 2.5,
     /** Rotation from stowed (along the body) to deployed, degrees. 示意; gives about an 18 m span. */
     deployAngle: 120,
+    /** Telescoping pusher: body pivot above the hinge, and attach point along the leg. 示意 */
+    strutBodyAbove: 3,
+    strutLegShare: 0.7,
   },
 } as const
 
-/** Reference return-to-launch-site profile used for the scrub timeline. 示意 unless noted. */
+/**
+ * Reference droneship flight behind the timeline. 示意 unless noted: a partial boostback toward
+ * a droneship downrange, shaped after [TD] Iridium NEXT 8 above the clouds and [TD] SAOCOM 1A
+ * for the landing burn.
+ */
 export const MISSION = {
-  /** Launch site for the sky and sun only. 示意: near Cape Canaveral, no specific pad. */
+  /** Launch site for the sky only. 示意: near Cape Canaveral, no specific pad. */
   site: { latitude: 28.5, longitude: -80.6 },
-  /** Sun direction at the site. 示意 */
-  sun: { azimuthDeg: 235, elevationDeg: 24 },
+  /**
+   * Sun at the droneship: low in the west-southwest, 7° up, about 35 minutes before sunset. 示意
+   * (an art choice inside the 6-8° the storyboard asks for).
+   */
+  sun: { azimuthDeg: 242, elevationDeg: 7 },
   /** Vertical rise, then a small pitch kick, then a gravity turn. 示意 */
   pitchKickStart: 8,
   pitchKickEnd: 18,
   pitchKickDeg: 4.25,
   /**
-   * Main engine cutoff when this share of stage-1 propellant is left. 示意, tuned so the
-   * return-to-launch-site flight closes with about 2 t to spare.
+   * Main engine cutoff when this share of stage-1 propellant is left. 示意, tuned together with
+   * the entry-burn end speed so the stage falls through 23.3 km at about 650 m/s ([TD] SAOCOM 1A:
+   * 666 m/s), reaches 5.0 km at about 336 m/s ([TD]: 314 m/s) and lands with about 1.5 t left.
    */
-  mecoPropellantReserve: 0.14,
+  mecoPropellantReserve: 0.13,
   /** MECO to stage separation, s. [UG] Tables 10-3/10-4 show 3-4 s. */
   separationDelay: 3,
   /** Separation to boostback ignition: the flip on cold-gas thrusters, s. 示意 */
   flipDelay: 2,
   flipDuration: 12,
+  /** [FAA]: three engines for the boostback. */
   boostbackEngines: 3,
   /** Boostback thrust direction from local vertical toward downrange, degrees. 示意 */
   boostbackAttitudeDeg: -90,
-  /** Target touchdown downrange distance for the boostback solver, m. 示意 */
-  landingTargetDownrange: 1_500,
+  /**
+   * Target touchdown downrange distance for the boostback solver: the droneship, m. 示意, chosen
+   * so the stage still drifts a little (about 2° of tilt 20 s before touchdown).
+   */
+  landingTargetDownrange: 82_000,
   gridFinDeployDelay: 3,
   gridFinDeployDuration: 2,
+  /** [FAA]: three engines for the entry burn. */
   entryEngines: 3,
-  /** Entry burn starts when falling through this altitude, m. 示意 */
-  entryStartAltitude: 55_000,
-  /** Entry burn ends at this speed, or after entryMaxDuration, whichever first. 示意 */
-  entryEndSpeed: 600,
+  /** Entry burn starts when falling through this altitude, m. [TD] Iridium NEXT 8: 45.6 km. */
+  entryStartAltitude: 45_600,
+  /** Entry burn ends at this speed, or after entryMaxDuration, whichever first. 示意, tuned. */
+  entryEndSpeed: 450,
   entryMaxDuration: 22,
+  /** [FAA]: one to three engines for the landing burn; this flight uses one. */
   landingEngines: 1,
-  /** Landing-burn throttle as a flow fraction κ. 示意 */
+  /**
+   * The landing burn lights when falling through this altitude, m. [TD] SAOCOM 1A: 5.0 km
+   * (at 314 m/s, burn T+436-467 s).
+   */
+  landingIgnitionAltitude: 5_000,
+  /**
+   * Guidance during the landing burn (示意, not the real flight software): hold the vertical
+   * deceleration that brings the stage to this touchdown speed exactly at the deck, m/s.
+   */
+  touchdownSpeed: 1.4,
+  /** Largest tilt of the thrust from vertical the landing guidance uses to null the drift, degrees. 示意 */
+  landingMaxTiltDeg: 12,
+  /** Fixed landing-burn throttle for the 1D ignition game, as a flow fraction κ. 示意 */
   landingThrottle: 0.85,
-  /** Legs start to open this long before touchdown and take this long, s. 示意 */
-  legsLead: 8,
-  legsDuration: 3,
+  /** Legs start to open this long before touchdown and take this long, s. 示意 (no primary timing found) */
+  legsLead: 6.4,
+  legsDuration: 2.6,
   /** Timeline keeps running this long after touchdown, s. */
   afterTouchdown: 10,
   /** Integrator step and recorded sample spacing, s. */
@@ -209,4 +273,36 @@ export const LANDING = {
   safeTouchdownSpeed: 3,
   /** Stopping this close above the deck counts as landed, m. 示意 */
   stopTolerance: 1,
+} as const
+
+/** The droneship and the sea around it. */
+export const DRONESHIP = {
+  /** Deck length along the hull, m. [ASDS] 300 ft. */
+  length: 91,
+  /** Hull width, m. [ASDS] 100 ft. */
+  hullWidth: 30,
+  /** Deck width with both wings out, m. [ASDS] 170 ft. */
+  deckWidth: 52,
+  /** Deck height above the waterline, m. 示意 */
+  freeboard: 3.2,
+  /** [FAA]: four thrusters hold the position. */
+  thrusters: 4,
+  /** Blast wall at the stern: height and its distance aft of the deck centre, m. 示意 */
+  blastWallHeight: 7.5,
+  blastWallAft: 34,
+  /** Target ring radius painted on the deck, m. 示意 (neutral ring and cross, no logo) */
+  targetRadius: 13,
+} as const
+
+/**
+ * Sea state 3 for the ocean spectrum. 示意 values inside the WMO sea state 3 band
+ * (significant wave height 0.5-1.25 m).
+ */
+export const SEA = {
+  /** Wind speed 10 m above the sea, m/s. 示意 */
+  windSpeed: 7.5,
+  /** Direction the wind blows toward, degrees from north toward east. 示意 */
+  windTowardDeg: 60,
+  /** Target significant wave height, m. 示意 */
+  significantWaveHeight: 0.9,
 } as const

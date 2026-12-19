@@ -36,6 +36,12 @@ export type Vehicle = {
   drag: DragCurve
   /** Mass with no stage-1 propellant left (includes anything still attached), kg. */
   dryMass: number
+  /**
+   * Share of the aerodynamic drag left while the engines fire against the airflow (retro
+   * burns). The plume pushes the shock away from the base and takes most of the drag with it.
+   * 1 (or absent) keeps the full drag, as on the way up. 示意, see AERO.retroDragFactor.
+   */
+  retroDragFactor?: number
 }
 
 export const MERLIN_PROPULSION: Propulsion = {
@@ -51,6 +57,7 @@ export const RETURNING_STAGE: Vehicle = {
   referenceArea: AERO.referenceArea,
   drag: AERO.cdDescent,
   dryMass: STAGE1.dryMass,
+  retroDragFactor: AERO.retroDragFactor,
 }
 
 /** Thrust of one engine, N. Zero when off; never negative. */
@@ -131,7 +138,9 @@ export function verticalDerivative(state: Vertical, burn: Burn, vehicle: Vehicle
   const thrust = firing ? burn.engines * engineThrust(vehicle.propulsion, burn.throttle, pressure) : 0
   const flow = firing ? burn.engines * engineMassFlow(vehicle.propulsion, burn.throttle) : 0
   const speed = Math.abs(state.v)
-  const drag = speed > 0 ? aeroAt(vehicle, state.h, speed).dragForce : 0
+  // Thrust points up; when it opposes a falling stage the plume takes part of the drag away.
+  const retro = firing && state.v < 0 ? (vehicle.retroDragFactor ?? 1) : 1
+  const drag = speed > 0 ? aeroAt(vehicle, state.h, speed).dragForce * retro : 0
   const acceleration = (thrust - Math.sign(state.v) * drag) / state.m - gravityAt(state.h)
   return { h: state.v, v: acceleration, m: -flow }
 }
@@ -215,7 +224,9 @@ export function planarDerivative(state: Planar, steering: Steering, vehicle: Veh
   let dragX = 0
   let dragY = 0
   if (speed > 0) {
-    const drag = aeroAt(vehicle, altitude, speed).dragForce
+    // A burn that pushes against the velocity (thrust · velocity < 0) is a retro burn.
+    const retro = firing && thrustX * state.vx + thrustY * state.vy < 0 ? (vehicle.retroDragFactor ?? 1) : 1
+    const drag = aeroAt(vehicle, altitude, speed).dragForce * retro
     dragX = (-drag * state.vx) / speed
     dragY = (-drag * state.vy) / speed
   }
