@@ -244,7 +244,8 @@ for (const pan of [false, true]) {
 describe('anchor choice', () => {
   const graph = createSpikeGraph()
   it('is the deepest axis node with U ≤ 1e3 units, and the root at the top', () => {
-    expect(anchorFor(graph, -5.2)).toBe('nucleus')
+    expect(anchorFor(graph, -5.2)).toBe('chromatin')
+    expect(anchorFor(graph, -12.5)).toBe('c12')
     expect(anchorFor(graph, 0.23)).toBe('skin')
     expect(anchorFor(graph, 27)).toBe('laniakea')
     expect(anchorFor(graph, 27.05)).toBe('observable-universe')
