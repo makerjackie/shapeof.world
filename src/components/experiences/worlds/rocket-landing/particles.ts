@@ -33,10 +33,11 @@ void bake(vec2 uv, out vec4 c[1]) {
   float r = length(p);
   float n = rlFbm2(p * 2.2 + seed * 7.3, 5);
   float n2 = rlFbm2(p * 5.0 - seed * 3.1, 4);
-  float shape = smoothstep(1.0, 0.25, r + 0.55 * (n - 0.5) + 0.15 * (n2 - 0.5));
-  float density = shape * (0.55 + 0.6 * n2);
-  // Lit-from-above hint: brighter toward the top edge of each billow.
-  float top = clamp(0.5 + 0.5 * p.y + 0.4 * (n - 0.5), 0.0, 1.0);
+  // Billowed edge: lumps of several sizes eat into a round puff.
+  float shape = smoothstep(1.0, 0.5, r + 0.7 * (n - 0.5) + 0.3 * (n2 - 0.5));
+  float density = shape * (0.6 + 0.55 * n2);
+  // Lit-from-above hint: brighter toward the top edge of each billow, with lumpy self-shadow.
+  float top = clamp(0.45 + 0.6 * p.y + 0.55 * (n - 0.5) + 0.25 * (n2 - 0.5), 0.0, 1.0);
   c[0] = vec4(top, n2, 0.0, clamp(density, 0.0, 1.0));
 }
 `
@@ -103,13 +104,13 @@ void main() {
   vec3 color;
   if (kind < 0.5) {
     // Kerosene soot: dark brown, its underside lit orange by the fire.
-    vec3 albedo = vec3(0.034, 0.027, 0.022) * (0.75 + 0.5 * t.g);
-    color = albedo * (sunColor * (0.15 + 0.85 * lambert * t.r) + ambient);
-    color += fireColor * vHeat * pow(1.0 - t.r, 2.0) * 0.35;
+    vec3 albedo = vec3(0.036, 0.029, 0.024) * (0.75 + 0.5 * t.g);
+    color = albedo * (sunColor * (0.08 + 0.92 * lambert * t.r * t.r) + ambient * (0.45 + 0.55 * t.r));
+    color += fireColor * vHeat * pow(1.0 - t.r, 2.0) * 0.6 * smoothstep(10.0, 0.0, vShipY);
   } else if (kind < 1.5) {
-    vec3 albedo = vec3(0.74, 0.75, 0.76);
-    color = albedo * (sunColor * (0.2 + 0.8 * lambert * t.r + forward * 1.2) + ambient * 1.1);
-    color += fireColor * vHeat * pow(1.0 - t.r, 2.0) * 0.25;
+    vec3 albedo = vec3(0.72, 0.73, 0.74);
+    color = albedo * (sunColor * (0.12 + 0.88 * lambert * t.r + forward * 1.2) + ambient * (0.6 + 0.5 * t.r));
+    color += fireColor * vHeat * pow(1.0 - t.r, 2.0) * 0.4 * smoothstep(10.0, 0.0, vShipY);
   } else {
     float core = smoothstep(0.2, 0.9, t.a);
     color = fireColor * (0.6 + 1.6 * core) * vData.z * 2.2;
@@ -220,7 +221,7 @@ export function buildParticles(renderer: T.WebGLRenderer, quality: 'high' | 'low
   let cursor = 0
   const carry = [0, 0, 0]
   let simTime = -1e9
-  const wind = new T.Vector3(1.6, 0, 2.4)
+  const wind = new T.Vector3(2.6, 0, 4.2)
 
   function spawn(kind: number, state: EmitterState, random: () => number) {
     const p = pool[cursor]
@@ -256,13 +257,13 @@ export function buildParticles(renderer: T.WebGLRenderer, quality: 'high' | 'low
       p.y = 1.2 + random() * 2
       p.vx = Math.cos(a) * speed
       p.vz = Math.sin(a) * speed
-      p.vy = 0.8 + random() * 3
+      p.vy = 0.3 + random() * 1.8
       p.life = 5 + random() * 6
-      p.size0 = 3 + random() * 2.5
-      p.size1 = 10 + random() * 10
-      p.drag = 0.6
-      p.buoyancy = 2.4
-      p.opacity = 0.8
+      p.size0 = 2.5 + random() * 2.5
+      p.size1 = 9 + random() * 9
+      p.drag = 0.5
+      p.buoyancy = 1.3
+      p.opacity = 0.82
     } else {
       const r = 5 + random() * 12
       const speed = 3 + random() * 9
@@ -284,7 +285,7 @@ export function buildParticles(renderer: T.WebGLRenderer, quality: 'high' | 'low
   function step(dt: number, state: EmitterState, time: number) {
     const random = rng(Math.floor(time * 240) * 2654435761)
     const s = state.firing ? state.impinge : 0
-    const rates = [48 * s * rateScale, 20 * s * rateScale, 95 * s * rateScale]
+    const rates = [46 * s * rateScale, 11 * s * rateScale, 95 * s * rateScale]
     for (let kind = 0; kind < 3; kind++) {
       carry[kind] += rates[kind] * dt
       while (carry[kind] >= 1) {

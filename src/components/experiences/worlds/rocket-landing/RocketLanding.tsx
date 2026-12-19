@@ -88,6 +88,8 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
   const [guideActive, setGuideActive] = useState(false)
   // Measured on this device after mount (rendering it during hydration would mismatch the server).
   const [missionMs, setMissionMs] = useState<number | null>(null)
+  // Time from navigation to the first rendered frame of the scene, for load checks.
+  const [firstFrameMs, setFirstFrameMs] = useState<number | null>(null)
   const sceneHandle = useRef<SceneHandle | null>(null)
   const rootRef = useRef<HTMLDivElement>(null)
 
@@ -280,6 +282,7 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
       data-ready={atmosphereMs !== null}
       data-atmosphere-ms={atmosphereMs === null ? '' : Math.round(atmosphereMs)}
       data-mission-ms={missionMs === null ? '' : Math.round(missionMs)}
+      data-first-frame-ms={firstFrameMs === null ? '' : Math.round(firstFrameMs)}
       onPointerDown={interact}
       onWheel={interact}
     >
@@ -297,6 +300,7 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
           onTakeCamera={() => setCameraMode('orbit')}
           onEnded={() => setPlay(false)}
           onAtmosphereReady={setAtmosphereMs}
+          onFirstFrame={() => setFirstFrameMs(performance.now())}
         />
       </SceneBoundary>
       <RocketGuide onStep={onGuideStep} />

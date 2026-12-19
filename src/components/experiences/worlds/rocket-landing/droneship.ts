@@ -95,13 +95,13 @@ void bake(vec2 uv, out vec4 c[3]) {
 const HULL_BAKE = /* glsl */ `
 void bake(vec2 uv, out vec4 c[2]) {
   vec2 p = uv * vec2(91.0, 11.0);
-  vec3 paint = vec3(0.07, 0.072, 0.078);
-  float streak = smoothstep(0.45, 0.8, rlFbm2(vec2(p.x * 1.8, p.y * 0.18), 5));
+  // Linear albedo: a near-black hull with dull rust runs and a green-grey waterline band.
+  vec3 paint = vec3(0.022, 0.023, 0.026);
+  float streak = smoothstep(0.5, 0.82, rlFbm2(vec2(p.x * 1.8, p.y * 0.18), 5));
   float rust = streak * smoothstep(0.0, 6.0, p.y);
-  vec3 albedo = mix(paint, vec3(0.16, 0.08, 0.04), rust * 0.75);
-  // Waterline staining (lower band) and weed.
+  vec3 albedo = mix(paint, vec3(0.055, 0.03, 0.017), rust * 0.6);
   float waterline = smoothstep(3.8, 2.6, p.y);
-  albedo = mix(albedo, vec3(0.05, 0.06, 0.045), waterline * 0.7);
+  albedo = mix(albedo, vec3(0.02, 0.026, 0.02), waterline * 0.7);
   float panel = smoothstep(0.04, 0.0, abs(fract(p.x / 6.0) - 0.5) - 0.495);
   albedo *= 1.0 - panel * 0.25;
   c[0] = vec4(albedo, 1.0);
@@ -112,7 +112,7 @@ void bake(vec2 uv, out vec4 c[2]) {
 const WALL_BAKE = /* glsl */ `
 void bake(vec2 uv, out vec4 c[2]) {
   vec2 p = uv * vec2(34.0, 5.6);
-  vec3 paint = vec3(0.3, 0.31, 0.315);
+  vec3 paint = vec3(0.09, 0.093, 0.097);
   float soot = smoothstep(0.3, 0.75, rlFbm2(vec2(p.x * 0.4, p.y * 0.9), 5)) * smoothstep(5.6, 0.0, p.y);
   float streak = smoothstep(0.6, 0.85, rlFbm2(vec2(p.x * 3.0, p.y * 0.25) + 4.0, 4));
   vec3 albedo = mix(paint, vec3(0.03, 0.028, 0.026), clamp(soot * 0.9 + streak * 0.3, 0.0, 1.0));
@@ -167,13 +167,14 @@ export function buildDroneship(renderer: T.WebGLRenderer, quality: 'high' | 'low
   const deck = keep(
     new T.MeshStandardMaterial({ map: deckAlbedo, roughnessMap: deckOrm, metalnessMap: deckOrm, normalMap: deckNormal, roughness: 1, metalness: 1 }),
   )
-  const hull = keep(new T.MeshStandardMaterial({ map: hullAlbedo, roughnessMap: hullOrm, roughness: 1, metalness: 0.2 }))
-  const wall = keep(new T.MeshStandardMaterial({ map: wallAlbedo, roughnessMap: wallOrm, roughness: 1, metalness: 0.3 }))
-  const steelGrey = keep(new T.MeshStandardMaterial({ color: '#3d4043', roughness: 0.6, metalness: 0.5 }))
-  const darkSteel = keep(new T.MeshStandardMaterial({ color: '#1d1f21', roughness: 0.55, metalness: 0.6 }))
-  const container = keep(new T.MeshStandardMaterial({ color: '#59636b', roughness: 0.7, metalness: 0.3 }))
-  const containerWhite = keep(new T.MeshStandardMaterial({ color: '#a9aba7', roughness: 0.6, metalness: 0.2 }))
-  const safety = keep(new T.MeshStandardMaterial({ color: '#b88a1d', roughness: 0.55, metalness: 0.2 }))
+  const hull = keep(new T.MeshStandardMaterial({ map: hullAlbedo, roughnessMap: hullOrm, roughness: 1, metalness: 0 }))
+  const wall = keep(new T.MeshStandardMaterial({ map: wallAlbedo, roughnessMap: wallOrm, roughness: 1, metalness: 0 }))
+  const steelGrey = keep(new T.MeshStandardMaterial({ color: '#2f3134', roughness: 0.7, metalness: 0.05 }))
+  const edgePlate = keep(new T.MeshStandardMaterial({ color: '#1e2023', roughness: 0.75, metalness: 0.05 }))
+  const darkSteel = keep(new T.MeshStandardMaterial({ color: '#17181a', roughness: 0.65, metalness: 0.15 }))
+  const container = keep(new T.MeshStandardMaterial({ color: '#4b545b', roughness: 0.75, metalness: 0.05 }))
+  const containerWhite = keep(new T.MeshStandardMaterial({ color: '#8f918d', roughness: 0.7, metalness: 0.05 }))
+  const safety = keep(new T.MeshStandardMaterial({ color: '#a37a1c', roughness: 0.6, metalness: 0.05 }))
   const lamp = keep(new T.MeshStandardMaterial({ color: '#f2efe6', emissive: new T.Color(1, 0.95, 0.85), emissiveIntensity: 0.6, roughness: 0.3 }))
 
   const group = new T.Group()
@@ -197,7 +198,17 @@ export function buildDroneship(renderer: T.WebGLRenderer, quality: 'high' | 'low
   }
   add(deckGeom, deck, 0, 0, 0, false)
   // Deck edge plate thickness, hull and wings.
-  add(boxUV(new T.BoxGeometry(W, 0.6, L), 1, 1), steelGrey, 0, -0.31, 0)
+  add(boxUV(new T.BoxGeometry(W, 0.6, L), 1, 1), edgePlate, 0, -0.31, 0)
+  // Hull side frames: vertical stiffeners and a rubbing strake, so the side does not read as a slab.
+  const frames: Array<T.BufferGeometry> = []
+  for (const side of [-1, 1]) {
+    for (let z = -L / 2 + 3; z <= L / 2 - 3; z += 3.2) frames.push(new T.BoxGeometry(0.18, 7.6, 0.22).translate(side * (HW / 2 + 0.09), -4.6, z))
+    frames.push(new T.BoxGeometry(0.35, 0.4, L - 1).translate(side * (HW / 2 + 0.17), -2.2, 0))
+    // Wing edge face: a row of brackets under the deck edge.
+    for (let z = -L / 2 + 2; z <= L / 2 - 2; z += 2.4) frames.push(new T.BoxGeometry(0.12, 0.9, 0.12).translate(side * (W / 2 - 0.3), -1.0, z))
+  }
+  add(mergeGeometries(frames.map((g) => g.toNonIndexed())), darkSteel, 0, 0, 0)
+  frames.forEach((g) => g.dispose())
   const hullBox = boxUV(new T.BoxGeometry(HW, 9.5, L - 0.4), 1, 1)
   // Map the long faces to the hull texture (u along the hull, v up).
   {

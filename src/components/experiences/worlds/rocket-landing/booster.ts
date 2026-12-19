@@ -103,7 +103,7 @@ void bake(vec2 uv, out vec4 c[3]) {
   float x = m.x;
   vec4 mk = texture(marks, uv);
 
-  vec3 paint = vec3(0.80, 0.805, 0.79) * (0.975 + 0.035 * rlNoise2(m * 2.3));
+  vec3 paint = vec3(0.74, 0.745, 0.735) * (0.975 + 0.035 * rlNoise2(m * 2.3));
   paint = mix(paint, vec3(0.022, 0.022, 0.024), mk.r);
   paint = mix(paint, vec3(0.55, 0.12, 0.08), mk.g);
 
@@ -164,8 +164,8 @@ void bake(vec2 uv, out vec4 c[2]) {
   vec3 albedo = mix(carbon, vec3(0.06, 0.052, 0.046), clamp(haze, 0.0, 1.0) * 0.6);
   albedo = mix(albedo, vec3(0.010), seam * 0.8);
   albedo = mix(albedo, vec3(0.32, 0.32, 0.33), bolts);
-  float scuff = smoothstep(0.72, 0.9, rlFbm2(m * vec2(6.0, 2.0) + 9.0, 4));
-  albedo = mix(albedo, vec3(0.12, 0.115, 0.11), scuff * 0.5);
+  float scuff = smoothstep(0.8, 0.95, rlFbm2(m * vec2(6.0, 2.0) + 9.0, 4));
+  albedo = mix(albedo, vec3(0.05, 0.048, 0.046), scuff * 0.5);
   float rough = mix(0.32, 0.62, haze) + scuff * 0.2 - bolts * 0.1;
   c[0] = vec4(albedo, 1.0);
   c[1] = vec4(1.0, clamp(rough, 0.1, 1.0), bolts * 0.9, 1.0);
@@ -192,12 +192,12 @@ void bake(vec2 uv, out vec4 c[1]) {
 const LEG_BAKE = /* glsl */ `
 void bake(vec2 uv, out vec4 c[2]) {
   vec2 m = uv * vec2(1.0, 8.5);
-  vec3 carbon = vec3(0.02, 0.02, 0.022);
-  float dust = smoothstep(0.35, 0.8, rlFbm2(vec2(m.x * 6.0, m.y * 0.5), 5)) * (0.4 + 0.6 * smoothstep(8.5, 1.0, m.y));
+  vec3 carbon = vec3(0.014, 0.014, 0.016);
+  float dust = smoothstep(0.4, 0.85, rlFbm2(vec2(m.x * 6.0, m.y * 0.5), 5)) * (0.35 + 0.65 * smoothstep(8.5, 1.0, m.y));
   float edge = smoothstep(0.42, 0.5, abs(uv.x - 0.5));
-  vec3 albedo = mix(carbon, vec3(0.16, 0.15, 0.14), dust * 0.55 + edge * 0.25);
+  vec3 albedo = mix(carbon, vec3(0.075, 0.07, 0.066), dust * 0.6 + edge * 0.3);
   c[0] = vec4(albedo, 1.0);
-  c[1] = vec4(1.0, 0.4 + dust * 0.35, 0.0, 1.0);
+  c[1] = vec4(1.0, 0.5 + dust * 0.3, 0.0, 1.0);
 }
 `
 
@@ -227,7 +227,7 @@ function drawMarks(ctx: CanvasRenderingContext2D, width: number, height: number)
   const black = 'rgb(255,0,0)'
   const red = 'rgb(0,255,0)'
   // Roll-alignment ladder: alternating black squares low on the barrel, beside the serial.
-  const rollX = stationU(Math.PI * 1.5) * CIRCUMFERENCE + 1.35
+  const rollX = stationU((200 * Math.PI) / 180) * CIRCUMFERENCE + 1.35
   for (let i = 0; i < 6; i++) {
     ctx.fillStyle = black
     ctx.fillRect(rollX + (i % 2) * 0.42, topY(14.2 - i * 0.42), 0.42, 0.42)
@@ -236,7 +236,7 @@ function drawMarks(ctx: CanvasRenderingContext2D, width: number, height: number)
   ctx.fillStyle = black
   ctx.fillRect(stationU(Math.PI) * CIRCUMFERENCE - 0.02, topY(33.5), 0.04, 27)
   // Serial: TM-1, reading up the body (where a logo might be on a real vehicle).
-  const serialX = stationU(Math.PI * 1.5) * CIRCUMFERENCE - 0.9
+  const serialX = stationU((200 * Math.PI) / 180) * CIRCUMFERENCE - 0.9
   ctx.save()
   ctx.translate(serialX, topY(22.5))
   ctx.rotate(-Math.PI / 2)
@@ -337,7 +337,7 @@ function ggPipeGeometry(radialSegments: number) {
 
 /** Where each gas-generator pipe sits beside its nozzle: (x, z, yaw). */
 export const GG_PIPES: ReadonlyArray<{ x: number; z: number; yaw: number }> = ENGINE_POSITIONS.map(([x, z], index) => {
-  if (index === 0) return { x: 0.36, z: 0.36, yaw: Math.PI / 4 }
+  if (index === 0) return { x: -0.36, z: -0.36, yaw: (-3 * Math.PI) / 4 }
   const a = Math.atan2(z, x)
   // Tucked in the gap between neighbouring bells, slightly inboard.
   const b = a + Math.PI / 8
@@ -375,7 +375,7 @@ function gridFinGeometry(quality: BoosterQuality) {
   }
   // Diagonal lattice at ±45°, clipped to the frame.
   const pitch = quality === 'high' ? 0.115 : 0.16
-  const web = quality === 'high' ? 0.014 : 0.02
+  const web = quality === 'high' ? 0.009 : 0.016
   for (const dir of [1, -1]) {
     for (let c = -3; c <= 3; c += pitch / Math.SQRT2) {
       // Line: z = dir * (x - x0) + c * ... parametrised by offset c along the normal.
@@ -424,9 +424,9 @@ function gridFinGeometry(quality: BoosterQuality) {
     const out = Math.min(1, Math.max(0, (x - x0) / span))
     const n = 0.5 + 0.5 * Math.sin(x * 9.1 + z * 7.3) * Math.cos(z * 5.7 - x * 3.1)
     const burn = 0.35 + 0.45 * out + 0.15 * n - 0.12 * Math.sign(y)
-    colors[i * 3] = 0.62 - 0.36 * burn
-    colors[i * 3 + 1] = 0.6 - 0.37 * burn
-    colors[i * 3 + 2] = 0.58 - 0.34 * burn + 0.04 * n
+    colors[i * 3] = 0.34 - 0.2 * burn
+    colors[i * 3 + 1] = 0.335 - 0.2 * burn
+    colors[i * 3 + 2] = 0.34 - 0.18 * burn + 0.025 * n
   }
   merged.setAttribute('color', new T.BufferAttribute(colors, 3))
   return merged
@@ -609,7 +609,7 @@ export function buildBooster(renderer: T.WebGLRenderer, quality: BoosterQuality)
   )
   const interstageInside = keep(new T.MeshStandardMaterial({ color: '#0c0c0d', roughness: 0.8, side: T.BackSide }))
   const tankDome = keep(new T.MeshStandardMaterial({ color: '#8d8c88', roughness: 0.5, metalness: 0.6 }))
-  const titanium = keep(new T.MeshStandardMaterial({ vertexColors: true, metalness: 1, roughness: 0.4 }))
+  const titanium = keep(new T.MeshStandardMaterial({ vertexColors: true, metalness: 1, roughness: 0.52 }))
   const darkMetal = keep(new T.MeshStandardMaterial({ color: '#3a3b3d', metalness: 0.8, roughness: 0.45 }))
   const nozzleOuter = keep(new T.MeshStandardMaterial({ color: '#232325', metalness: 0.85, roughness: 0.48 }))
   const nozzleInner = keep(
@@ -627,7 +627,7 @@ export function buildBooster(renderer: T.WebGLRenderer, quality: BoosterQuality)
   )
   const boot = keep(new T.MeshStandardMaterial({ color: '#4a4846', roughness: 0.9, metalness: 0 }))
   const shield = keep(new T.MeshStandardMaterial({ map: shieldAlbedo, roughnessMap: shieldOrm, roughness: 1, metalness: 0.05, side: T.DoubleSide }))
-  const leg = keep(new T.MeshPhysicalMaterial({ map: legAlbedo, roughnessMap: legOrm, roughness: 1, metalness: 0, clearcoat: 0.25, clearcoatRoughness: 0.4 }))
+  const leg = keep(new T.MeshStandardMaterial({ map: legAlbedo, roughnessMap: legOrm, roughness: 1, metalness: 0 }))
   const steel = keep(new T.MeshStandardMaterial({ color: '#b9bcc0', metalness: 1, roughness: 0.22 }))
   const cylinderPaint = keep(new T.MeshStandardMaterial({ color: '#2a2b2d', metalness: 0.3, roughness: 0.5 }))
   const pod = keep(new T.MeshStandardMaterial({ color: '#d9d8d2', metalness: 0.1, roughness: 0.5 }))

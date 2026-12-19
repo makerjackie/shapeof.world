@@ -253,8 +253,8 @@ function boostbackFor(start: Planar, duration: number, dt: number, p: MissionPro
  * Landing-burn guidance (示意, not the real flight software).
  * - Vertical: the deceleration that takes the stage from its height and sink rate to
  *   `touchdownSpeed` exactly at the deck, a = (v² − v_td²) / 2h.
- * - Sideways: null the drift over about half the time still to go, tilting the thrust no more
- *   than `landingMaxTiltDeg` from vertical.
+ * - Sideways: null the drift over a share (`landingDriftShare`) of the time still to go, tilting
+ *   the thrust no more than `landingMaxTiltDeg` from vertical.
  * The throttle stays between the engine's lowest setting and full; the body points along the
  * thrust.
  */
@@ -273,7 +273,7 @@ export function landingGuidance(p: MissionProfile, vehicle: Vehicle = BOOSTER) {
     // Vertical force needed, then the sideways force that nulls the drift within the cone.
     const vertical = s.m * (need + g) - dragUp
     const timeToGo = (2 * Math.max(h, 0.5)) / Math.max(1, sink + p.touchdownSpeed)
-    const wantEast = s.m * (-east / Math.max(1.5, 0.5 * timeToGo)) - dragEast
+    const wantEast = s.m * (-east / Math.max(1.5, p.landingDriftShare * timeToGo)) - dragEast
     const limit = Math.abs(vertical) * Math.tan(maxTilt)
     const sideways = Math.max(-limit, Math.min(limit, wantEast))
     const angle = Math.atan2(sideways, vertical) * smoothstep(sink / 3)
