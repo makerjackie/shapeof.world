@@ -103,7 +103,7 @@ void galaxyAt(vec3 p, float fw, out vec3 emit, out vec3 ext) {
   float rs = pow(pow(abs(a) / 1.55, 3.0) + pow(abs(b) / 0.62, 3.0), 1.0 / 3.0);
   float boxy = 2.2 * exp(-pow(rs * rs + (z / hz) * (z / hz), 0.8) * 1.6);
   float rl = pow(pow(abs(a) / 4.7, 4.0) + pow(abs(b) / 0.55, 4.0), 0.25);
-  float longBar = 0.45 * exp(-pow(rl, 6.0)) * sech2(z / 0.2);
+  float longBar = 0.3 * exp(-pow(rl, 2.5)) * sech2(z / 0.2);
   float r3 = length(vec3(p.xy, z * 1.6));
   float nuclear = 6.0 * exp(-pow(r3 / 0.12, 0.8) * 2.0);
   float old = thin + thick + longBar;
@@ -127,7 +127,9 @@ void galaxyAt(vec3 p, float fw, out vec3 emit, out vec3 ext) {
     float n2 = gnoise3(p * 140.0 + 1.7) * 0.6 + gnoise3(p * 310.0) * 0.4;
     dust *= mix(1.0, 0.3 + 1.4 * n2, w2);
   }
-  emit = old * vec3(1.0, 0.80, 0.60) + bulge * vec3(1.0, 0.74, 0.50) + young * vec3(0.55, 0.70, 1.0) * 1.6 + hii * vec3(1.0, 0.30, 0.42) * 2.2;
+  // Inside ~3 kpc the gas is mostly gone (bar lanes and the CMZ excepted): soften the lanes there.
+  dust *= mix(0.5, 1.0, smoothstep(2.0, 4.0, R)) + 0.5 * exp(-R / 0.25);
+  emit = old * vec3(1.0, 0.76, 0.50) + bulge * vec3(1.0, 0.70, 0.42) + young * vec3(0.45, 0.62, 1.0) * 1.8 + hii * vec3(1.0, 0.30, 0.42) * 2.2;
   ext = dust * 26.0 * vec3(0.78, 1.0, 1.32);
 }
 // Integrate along a ray from e (kpc) in direction d (unit), layer by layer in z.
@@ -179,7 +181,9 @@ vec3 marchGalaxy(vec3 e, vec3 d, float pxAngle) {
 const float GAL_WHITE = 120.0;
 vec3 galaxyTone(vec3 L, float exposure) {
   vec3 x = L * exposure;
-  return min(log(1.0 + x) / log(1.0 + GAL_WHITE), vec3(1.0));
+  vec3 y = min(log(1.0 + x) / log(1.0 + GAL_WHITE), vec3(1.0));
+  // A gentle toe: the faint outer disc and the inter-arm regions go darker, as in a print.
+  return pow(y, vec3(1.3));
 }
 `
 

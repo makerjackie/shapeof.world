@@ -127,7 +127,7 @@ def main():
         # Young-star light: a core ribbon, a broad glow (OB associations spread ~1 kpc around
         # the gas arm) and the branch.
         core = np.exp(-0.5 * (d / (1.4 * sig_y)) ** 2)
-        broad = 0.4 * np.exp(-0.5 * ((d - 0.6 * sig) / (4.0 * sig)) ** 2)
+        broad = 0.22 * np.exp(-0.5 * ((d - 0.6 * sig) / (4.0 * sig)) ** 2)
         young = np.maximum(young, (core + broad + strand) * env * mod)
         # Arm "dirt": clusters and associations, unresolved at the map scale but grainy.
         cnt = 9000 if major else 6000
@@ -144,7 +144,7 @@ def main():
             amp = 0.25 + 0.75 * rng.uniform(0, 1, len(ix)) ** 3
             np.add.at(grain, (iy[ok], ix[ok]), amp[ok])
         dmod = np.clip(1.0 + 0.5 * feat + 0.45 * fine, 0.2, 1.7)
-        lane = np.exp(-0.5 * ((d + 0.55 * sig) / (0.38 * sig)) ** 2)
+        lane = np.exp(-0.5 * ((d + 0.7 * sig) / (0.6 * sig)) ** 2)
         # Feathers: dust spurs leave the inner lane and cross the arm at a steep angle.
         side = np.clip((d + 0.6 * sig) / (2.5 * sig), 0, 1) * np.exp(-0.5 * (np.maximum(d, 0) / (3.2 * sig)) ** 2)
         # Feather lines are φ − 4·ln R = const (pitch ~45°, steeper than the arm); the
@@ -186,7 +186,7 @@ def main():
     seg = np.clip(1 - np.maximum(np.maximum(b_lo - bd, bd - b_hi), 0) / 25, 0, 1) ** 1.5
     sig = 0.31 / 2
     young = np.maximum(young, 0.7 * np.exp(-0.5 * (d / sig) ** 2) * seg)
-    dust = np.maximum(dust, 0.7 * np.exp(-0.5 * ((d + 0.55 * sig) / (0.38 * sig)) ** 2) * seg)
+    dust = np.maximum(dust, 0.7 * np.exp(-0.5 * ((d + 0.7 * sig) / (0.6 * sig)) ** 2) * seg)
 
     # Inter-arm: a low smooth level plus thin dust filaments that follow the spiral
     # (ridged noise in the major arms' phase coordinates).
@@ -198,7 +198,7 @@ def main():
     fil = ridges(ridge2_grid, phi_m * (256 / (2 * np.pi)), 280 * lnR, 9.0)
     fil *= np.clip(0.4 + 0.8 * sample(feat_grid, beta * (1024 / (2 * np.pi)), 30 * lnR + 11), 0, 1)
     dust = np.maximum(dust, 0.07 * (1 + 0.5 * inter) + 0.2 * fil * np.clip((R - 3.0) / 1.5, 0, 1))
-    young = young + 0.05 * (1 + 0.5 * inter)
+    young = young + 0.03 * (1 + 0.5 * inter)
 
     # Bar dust lanes on the leading sides (clockwise rotation), slightly curved, thin.
     ub = np.array([-np.cos(BAR_ANGLE), np.sin(BAR_ANGLE)])
