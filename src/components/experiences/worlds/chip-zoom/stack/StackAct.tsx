@@ -237,7 +237,7 @@ export function StackAct({ controls, initialShot, initialLayer, initialProgress 
     scan: tx('光刻一层导线'),
   }
   const leads: Record<Shot, string> = {
-    die: tx('Caravel 芯片，3.6 × 5.2 毫米，图案全来自真实版图：四周是焊盘，中间留给用户的空区只有电源网格，下边是管理处理器和存储。滚轮推近右下角。'),
+    die: tx('Caravel 芯片，3.6 × 5.2 毫米，图案全来自真实版图：四周是焊盘，中间留给用户的空区只有电源网格，下边是管理处理器和存储。推近看右下角。'),
     corner: tx('Caravel 芯片的右下角：焊盘、电源环和一块内务管理逻辑（housekeeping）。六层导线按 SKY130 的真实厚度比例画，竖直放大 5 倍。'),
     cells: tx('最底下是晶体管：红褐的多晶硅栅压在绿色的有源区上，压住的那段就是一个晶体管。钢灰的柱子是接触孔，金色是氮化钛，银白是铝。上面几层逐层切开。'),
     // Phones get the same order of steps in fewer words.

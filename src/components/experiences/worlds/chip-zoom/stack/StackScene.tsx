@@ -960,17 +960,16 @@ function Layers({ data, uniforms, shot, playing, reduced, startLayer, startProgr
     gl.setRenderTarget(previous)
     // 2. Then, when the page is idle, draw everything once with the shadow map in both material
     //    states, so every buffer is on the GPU and the shadow programs exist before the first switch.
-    const draw = () => {
+    // One material state per idle slot, so neither pass holds a frame for long.
+    const draw = (cut: boolean) => {
       if (cancelled) return
       const visible = all.map((m) => m.visible)
       const casts = all.map((m) => m.castShadow), culled = all.map((m) => m.frustumCulled)
       all.forEach((m) => { m.visible = true; m.castShadow = true; m.frustumCulled = false })
+      if (cut) layers.forEach((l) => l.meshes.forEach((m) => { m.material = l.cut }))
       const before = gl.getRenderTarget()
       try {
         gl.setRenderTarget(target)
-        gl.shadowMap.needsUpdate = true
-        gl.render(scene, camera)
-        layers.forEach((l) => l.meshes.forEach((m) => { m.material = l.cut }))
         gl.shadowMap.needsUpdate = true
         gl.render(scene, camera)
       } finally {
@@ -981,11 +980,14 @@ function Layers({ data, uniforms, shot, playing, reduced, startLayer, startProgr
         gl.shadowMap.needsUpdate = true
       }
     }
+    const idle = (cb: () => void) => {
+      const ric = (window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback
+      if (ric) ric(cb, { timeout: 800 })
+      else window.setTimeout(cb, 50)
+    }
     compiled.then(() => {
       if (cancelled) return
-      const idle = (window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback
-      if (idle) idle(draw, { timeout: 600 })
-      else window.setTimeout(draw, 50)
+      idle(() => { draw(false); idle(() => draw(true)) })
     })
     return () => { cancelled = true; target.dispose() }
   }, [layers, films, gl, scene, camera])
