@@ -38,10 +38,12 @@ import {
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import type { FrameDraw } from '../engine/frame'
 import { rng } from '../engine/probes'
+import { CORNEOCYTE_THICKNESS_M, SC_LAYERS, SC_LAYER_STEP_M } from '../engine/inward-graph'
 import { getNode } from '../engine/scale-graph'
 import { dorsalHeight, gridLines, handSdf, handSdfGrad, palmHeight, plateau, surfaceFrame, type SurfaceFrame } from './surface'
 import { FRAG_END, FRAG_HEAD, FRAG_START, LIT_INSTANCED_VERT, LIT_VERT, worldMaterial } from './shaders'
 import type { VisualContext, VisualFactory } from './visual-types'
+import { startInwardPreload } from './inward/chromatin'
 
 /** Linear skin albedo shared by hand, skin and dead cells. */
 const SKIN = [0.4, 0.235, 0.17] as const
@@ -318,8 +320,13 @@ function corneocyteVisual(invU: { value: number }): VisualFactory {
       const a = 0.3 // lattice, node units (30 µm)
       const m4 = new Matrix4()
       const q = new Quaternion()
-      for (let L = 0; L < 4; L++) {
-        const zTop = 0.004 - L * 0.025
+      // SC_LAYERS layers, SC_LAYER_STEP apart, each plate CORNEOCYTE_THICKNESS thick (inward-graph.ts).
+      // Neighbouring plates of one layer overlap like shingles: each sits a little higher than
+      // the one before it in a fixed order, so overlaps never share a depth (no z-fighting moiré).
+      const step = SC_LAYER_STEP_M / node.unitM
+      const thick = CORNEOCYTE_THICKNESS_M / node.unitM
+      for (let L = 0; L < SC_LAYERS; L++) {
+        const zTop = 0.003 - L * step
         const sx = L * 0.37 * a
         const sy = L * 0.21 * a
         for (let j = -20; j <= 20; j++) {
@@ -330,8 +337,9 @@ function corneocyteVisual(invU: { value: number }): VisualFactory {
             const rad = 0.175 * (0.9 + r() * 0.22)
             const asp = 0.85 + r() * 0.3
             const sag = (plateau(f, f.corneo[0] + x * node.unitM, f.corneo[1] + y * node.unitM) - f.corneo[2]) / node.unitM
+            const shingle = ((((i * 3 + j * 5) % 7) + 7) % 7) * (0.35 * thick / 7)
             q.setFromAxisAngle(new Vector3(0, 0, 1), r() * Math.PI * 2)
-            m4.compose(new Vector3(x, y, zTop - 0.004 + sag), q, new Vector3(rad * asp, rad / asp, 0.008))
+            m4.compose(new Vector3(x, y, zTop - thick / 2 + sag + shingle), q, new Vector3(rad * asp, rad / asp, thick))
             mats.push(...m4.elements)
             const t = 0.9 + r() * 0.22
             tints.push(t * 1.04, t, t * 0.94 + r() * 0.06)
@@ -356,20 +364,57 @@ function corneocyteVisual(invU: { value: number }): VisualFactory {
 
 // ---- Living cells ----
 
+/** Section of a cut cell: where the view ray meets the cut plane (three's first clipping plane), in the cell's own units. */
+const SECTION_GLSL = /* glsl */ `
+varying vec3 vSec;
+varying vec3 vEyeL;
+vec3 sectionPoint(vec3 viewPos, out vec3 nCut) {
+  vec3 dir = normalize(viewPos);
+  nCut = -dir;
+#if NUM_CLIPPING_PLANES > 0
+  vec4 pl = clippingPlanes[0];
+  float dn = dot(dir, pl.xyz);
+  float tQ = length(viewPos);
+  float tP = abs(dn) > 1e-6 ? clamp(-pl.w / dn, 0.0, tQ) : tQ;
+  nCut = -sign(dn) * pl.xyz;
+  return vEyeL + (vSec - vEyeL) * (tP / tQ);
+#else
+  return vSec;
+#endif
+}
+`
+
 const CELL_FRAG = /* glsl */ `
 ${FRAG_HEAD}
+${SECTION_GLSL}
 varying vec3 vViewPos;
 varying vec3 vViewNormal;
 varying vec3 vObjPos;
 uniform vec3 uAlbedo;
 uniform vec3 uCut;
+uniform vec3 uNucAlbedo;
+uniform vec3 uNucC;
+uniform float uNucR;
 void main() {
   ${FRAG_START}
   vec3 n = normalize(vViewNormal);
   if (!gl_FrontFacing) {
-    // Inside a cut cell: the section face. Shaded as the cut plane (facing the eye, lit like the
-    // front faces at normal incidence) so it reads as cytoplasm in section, not a hollow cup.
-    gl_FragColor = vec4(sunShade(uCut, normalize(-vViewPos), 0.6, 0.2), 1.0);
+    // A cut cell, seen through the cut: shade the section itself (cytoplasm with its granules,
+    // the membrane as a darker rim, the nucleus as a disc), not the inside of a hollow shell.
+    vec3 nCut;
+    vec3 P = sectionPoint(vViewPos, nCut);
+    float fw = max(length(fwidth(P)), 1e-9);
+    float rr = length(P);
+    vec3 alb = uCut * (0.92 + 0.16 * (vnoise(P.xy * 13.0 + P.z * 7.0) - 0.5) * 2.0 * detailWeight(0.08, fw));
+    alb *= 1.0 - 0.4 * smoothstep(0.86, 1.0, rr);
+    if (uNucR > 0.0) {
+      float dN = length(P - uNucC);
+      float inN = 1.0 - smoothstep(uNucR - 0.015, uNucR, dN);
+      vec3 nalb = uNucAlbedo * (0.9 + 0.2 * (vnoise(P.xy * 38.0 + P.z * 21.0) - 0.5) * 2.0 * detailWeight(0.03, fw));
+      alb = mix(alb, nalb, inN);
+      alb *= 1.0 - 0.35 * (smoothstep(uNucR - 0.05, uNucR - 0.01, dN) - smoothstep(uNucR, uNucR + 0.02, dN));
+    }
+    gl_FragColor = vec4(sunShade(alb, nCut, 0.6, 0.2), 1.0);
   } else {
     float ndv = clamp(dot(n, normalize(-vViewPos)), 0.0, 1.0);
     vec3 albedo = uAlbedo * (0.72 + 0.28 * sqrt(ndv));
@@ -381,21 +426,68 @@ void main() {
 
 const CELL_INSTANCED_FRAG = CELL_FRAG.replace('varying vec3 vObjPos;', 'varying vec3 vObjPos;\nvarying vec3 vTint;\nvarying vec3 vLocal;').replace('uAlbedo * (', 'uAlbedo * vTint * (')
 
+const CELL_VERT = LIT_VERT.replace('varying vec3 vObjPos;', 'varying vec3 vObjPos;\nvarying vec3 vSec;\nvarying vec3 vEyeL;').replace(
+  'vObjPos = position;',
+  'vObjPos = position;\n  vSec = position;\n  vEyeL = (inverse(modelViewMatrix) * vec4(0.0, 0.0, 0.0, 1.0)).xyz;',
+)
+const CELL_INSTANCED_VERT = LIT_INSTANCED_VERT.replace('varying vec3 vNodeUp;', 'varying vec3 vNodeUp;\nvarying vec3 vSec;\nvarying vec3 vEyeL;').replace(
+  'vLocal = position;',
+  'vLocal = position;\n  vSec = position;\n  vEyeL = (inverse(modelViewMatrix * instanceMatrix) * vec4(0.0, 0.0, 0.0, 1.0)).xyz;',
+)
+
+/**
+ * The nucleus: a double membrane studded with nuclear pores (~120 nm rings, ~11 per µm²,
+ * jittered on a 0.3 µm lattice: positions schematic), drawn only where they are resolved.
+ * Inside (seen through the cut of the last focus sink) is the nucleoplasm.
+ */
 const NUCLEUS_FRAG = /* glsl */ `
 ${FRAG_HEAD}
 varying vec3 vViewPos;
 varying vec3 vViewNormal;
 varying vec3 vObjPos;
 uniform float uGrain;
+uniform float uPores;
+vec3 hash33(vec3 p) {
+  p = fract(p * vec3(0.1031, 0.1030, 0.0973));
+  p += dot(p, p.yxz + 33.33);
+  return fract((p.xxy + p.yxx) * p.zyx);
+}
+// Distance (µm) to the nearest pore centre on a jittered 0.3 µm lattice.
+float poreDist(vec3 p) {
+  vec3 q = p / 0.3;
+  vec3 i = floor(q);
+  float md = 1e9;
+  for (int z = -1; z <= 1; z++) for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+    vec3 g = i + vec3(float(x), float(y), float(z));
+    vec3 c = g + 0.15 + 0.7 * hash33(g);
+    md = min(md, length(q - c));
+  }
+  return md * 0.3;
+}
+const vec3 PLASM = vec3(0.023, 0.011, 0.011);
 void main() {
   ${FRAG_START}
   vec3 n = normalize(vViewNormal);
   vec3 p = vObjPos * uGrain;
   float fw = max(length(fwidth(p)), 1e-9);
-  float c = (vnoise(p.xy * 2.1 + p.z * 1.3) - 0.5) * detailWeight(0.5, fw) + (vnoise(p.yz * 5.3 + p.x) - 0.5) * 0.6 * detailWeight(0.2, fw);
-  float ndv = clamp(dot(n, normalize(-vViewPos)), 0.0, 1.0);
-  vec3 albedo = vec3(0.27, 0.13, 0.15) * (1.0 + 0.45 * c) * (0.75 + 0.25 * ndv);
-  gl_FragColor = vec4(sunShade(albedo, n, 0.6, 0.22), 1.0);
+  if (!gl_FrontFacing) {
+    // Nucleoplasm (the inside, seen past the cut).
+    float g = (vnoise(p.xy * 6.0 + p.z * 3.0) - 0.5) * detailWeight(0.15, fw);
+    gl_FragColor = vec4(PLASM * (1.0 + 0.5 * g) * 1.3, 1.0);
+  } else {
+    float c = (vnoise(p.xy * 2.1 + p.z * 1.3) - 0.5) * detailWeight(0.5, fw) + (vnoise(p.yz * 5.3 + p.x) - 0.5) * 0.6 * detailWeight(0.2, fw);
+    float ndv = clamp(dot(n, normalize(-vViewPos)), 0.0, 1.0);
+    vec3 albedo = vec3(0.27, 0.13, 0.15) * (1.0 + 0.45 * c) * (0.75 + 0.25 * ndv);
+    if (uPores > 0.0) {
+      // Pore complexes: a raised ring (~120 nm across) around a darker channel.
+      float w = detailWeight(0.12, fw) * uPores;
+      float d = poreDist(vObjPos);
+      float ring = smoothstep(0.035, 0.05, d) * (1.0 - smoothstep(0.05, 0.068, d));
+      float hole = 1.0 - smoothstep(0.018, 0.03, d);
+      albedo *= 1.0 + w * (0.55 * ring - 0.45 * hole);
+    }
+    gl_FragColor = vec4(sunShade(albedo, n, 0.6, 0.22), 1.0);
+  }
   ${FRAG_END}
 }
 `
@@ -420,7 +512,9 @@ function cellGeometry(detail: number): BufferGeometry {
 
 const CELL_ALBEDO = new Vector3(0.48, 0.27, 0.22)
 const CELL_CUT = new Vector3(0.36, 0.2, 0.165)
+const NUC_ALBEDO = new Vector3(0.2, 0.095, 0.11)
 
+/** Keratinocytes around the followed one: two staggered layers under the dead layer, ~700 cells. */
 const livingLayerVisual: VisualFactory = (draw: FrameDraw, ctx: VisualContext) => {
   const cell = getNode(ctx.graph, 'living-cell')
   const r = rng(555)
@@ -432,7 +526,8 @@ const livingLayerVisual: VisualFactory = (draw: FrameDraw, ctx: VisualContext) =
   const tints: number[] = []
   const m4 = new Matrix4()
   const q = new Quaternion()
-  for (let L = 0; L < 3; L++) {
+  const NUC_LOCAL = 0.56
+  for (let L = 0; L < 2; L++) {
     const z = cell.offset[2] - L * 0.105
     const sx = L * 0.5 * a
     const sy = L * 0.29 * a
@@ -446,7 +541,7 @@ const livingLayerVisual: VisualFactory = (draw: FrameDraw, ctx: VisualContext) =
         const s = 0.06 * (0.93 + r() * 0.14)
         m4.compose(new Vector3(x, y, z + (r() - 0.5) * 0.01), q, new Vector3(s, s * (0.92 + r() * 0.16), s * 0.92))
         cells.push(...m4.elements)
-        m4.compose(new Vector3(x + (r() - 0.5) * 0.008, y + (r() - 0.5) * 0.008, z), q, new Vector3(0.034, 0.033, 0.031))
+        m4.compose(new Vector3(x, y, z), q, new Vector3(s * NUC_LOCAL, s * NUC_LOCAL * 0.97, s * NUC_LOCAL * 0.92 * 0.95))
         nuclei.push(...m4.elements)
         const t = 0.92 + r() * 0.16
         tints.push(t, t * (0.96 + r() * 0.06), t)
@@ -456,18 +551,27 @@ const livingLayerVisual: VisualFactory = (draw: FrameDraw, ctx: VisualContext) =
   const count = tints.length / 3
   const cg = cellGeometry(3).clone()
   cg.setAttribute('aTint', new InstancedBufferAttribute(new Float32Array(tints), 3))
-  const ng = new SphereGeometry(1, 40, 28)
+  const ng = new IcosahedronGeometry(1, 3)
   ng.setAttribute('aTint', new InstancedBufferAttribute(new Float32Array(tints), 3))
-  const cm = worldMaterial({ vertexShader: LIT_INSTANCED_VERT, fragmentShader: CELL_INSTANCED_FRAG, uniforms: { uAlbedo: { value: CELL_ALBEDO }, uCut: { value: CELL_CUT } }, doubleSided: true })
-  const nm = worldMaterial({ vertexShader: LIT_INSTANCED_VERT.replace('vObjPos = p.xyz;', 'vObjPos = position * 3.3;'), fragmentShader: NUCLEUS_FRAG.replace('varying vec3 vObjPos;', 'varying vec3 vObjPos;\nvarying vec3 vTint;\nvarying vec3 vLocal;'), uniforms: { uGrain: { value: 1 } } })
+  const cm = worldMaterial({
+    vertexShader: CELL_INSTANCED_VERT,
+    fragmentShader: CELL_INSTANCED_FRAG,
+    uniforms: { uAlbedo: { value: CELL_ALBEDO }, uCut: { value: CELL_CUT }, uNucAlbedo: { value: NUC_ALBEDO }, uNucC: { value: new Vector3() }, uNucR: { value: NUC_LOCAL } },
+    doubleSided: true,
+  })
+  const nm = worldMaterial({
+    vertexShader: LIT_INSTANCED_VERT.replace('vObjPos = p.xyz;', 'vObjPos = position * 3.3;'),
+    fragmentShader: NUCLEUS_FRAG.replace('varying vec3 vObjPos;', 'varying vec3 vObjPos;\nvarying vec3 vTint;\nvarying vec3 vLocal;'),
+    uniforms: { uGrain: { value: 1 }, uPores: { value: 0 } },
+  })
   const cmesh = new InstancedMesh(cg, cm, count)
   cmesh.instanceMatrix.array.set(cells)
   const nmesh = new InstancedMesh(ng, nm, count)
   nmesh.instanceMatrix.array.set(nuclei)
-  // Deeper tissue under the three modelled layers, so the gaps between cells never show the sky.
+  // Deeper tissue under the modelled layers, so the gaps between cells never show the sky.
   const fg = new CircleGeometry(1.3, 96)
-  fg.translate(hx, hy, cell.offset[2] - 2 * 0.105 - 0.05)
-  const fm = worldMaterial({ vertexShader: LIT_VERT, fragmentShader: CELL_FRAG, uniforms: { uAlbedo: { value: CELL_CUT.clone().multiplyScalar(0.7) }, uCut: { value: CELL_CUT } } })
+  fg.translate(hx, hy, cell.offset[2] - 0.105 - 0.065)
+  const fm = worldMaterial({ vertexShader: CELL_VERT, fragmentShader: CELL_FRAG, uniforms: { uAlbedo: { value: CELL_CUT.clone().multiplyScalar(0.7) }, uCut: { value: CELL_CUT }, uNucAlbedo: { value: NUC_ALBEDO }, uNucC: { value: new Vector3() }, uNucR: { value: 0 } } })
   const g = new Group()
   g.add(new Mesh(fg, fm), cmesh, nmesh)
   return { object: g, tissue: true, dispose: () => (cg.dispose(), ng.dispose(), fg.dispose(), cm.dispose(), nm.dispose(), fm.dispose()) }
@@ -475,7 +579,12 @@ const livingLayerVisual: VisualFactory = (draw: FrameDraw, ctx: VisualContext) =
 
 const livingCellVisual: VisualFactory = () => {
   const geom = cellGeometry(5)
-  const m = worldMaterial({ vertexShader: LIT_VERT, fragmentShader: CELL_FRAG, uniforms: { uAlbedo: { value: CELL_ALBEDO }, uCut: { value: CELL_CUT } }, doubleSided: true })
+  const m = worldMaterial({
+    vertexShader: CELL_VERT,
+    fragmentShader: CELL_FRAG,
+    uniforms: { uAlbedo: { value: CELL_ALBEDO }, uCut: { value: CELL_CUT }, uNucAlbedo: { value: NUC_ALBEDO }, uNucC: { value: new Vector3() }, uNucR: { value: 0 } },
+    doubleSided: true,
+  })
   const mesh = new Mesh(geom, m)
   mesh.scale.set(0.6, 0.6, 0.552)
   mesh.updateMatrix()
@@ -485,9 +594,11 @@ const livingCellVisual: VisualFactory = () => {
 }
 
 const nucleusVisual: VisualFactory = (draw: FrameDraw, ctx: VisualContext) => {
+  // The molecular assets are needed about three decades from here: start loading now.
+  startInwardPreload()
   const node = getNode(ctx.graph, draw.id)
   const r = node.radiusM / node.unitM
-  const geom = new SphereGeometry(r, 128, 96)
-  const m = worldMaterial({ vertexShader: LIT_VERT, fragmentShader: NUCLEUS_FRAG, uniforms: { uGrain: { value: 1 } } })
+  const geom = new SphereGeometry(r, 192, 128)
+  const m = worldMaterial({ vertexShader: LIT_VERT, fragmentShader: NUCLEUS_FRAG, uniforms: { uGrain: { value: 1 }, uPores: { value: 1 } }, doubleSided: true })
   return { object: new Mesh(geom, m), tissue: true, dispose: () => (geom.dispose(), m.dispose()) }
 }

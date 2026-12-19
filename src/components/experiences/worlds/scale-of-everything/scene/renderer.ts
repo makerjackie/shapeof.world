@@ -5,7 +5,7 @@
  *   (matrixAutoUpdate off). The camera stays at the identity, so three's modelViewMatrix
  *   equals the engine's matrix exactly; only the projection changes per slice.
  * - Sky first (no depth), then each slice far → near with its own near/far after a depth clear.
- * - Focus sink (the only way "inside" the skin, sink.ts): the tissue in a slice is split by a
+ * - Focus sink (the only way "inside", sink.ts): the tissue in a slice is split by planes
  *   clip plane parallel to the skin, just above the nucleus. Each layer is drawn into its own
  *   multisampled target, blurred by its own circle of confusion (a downsampled pyramid plus a
  *   separable Gaussian at the coarsest useful level, so blurs of hundreds of px stay smooth)
@@ -49,6 +49,7 @@ import { nodeTransform, type View } from '../engine/relative'
 import { getNode, type NodeId, type ScaleGraph } from '../engine/scale-graph'
 import { selectVisible, focalLengthPx, K_MAX, projectedRadiusPx, type Viewport } from '../engine/visibility'
 import { SINK, sinkFor, type SinkState } from './sink'
+import { SUN_DIR_ENU, ENU_NODE } from '../engine/sun'
 import type { FrameContext, ObjectState, VisualContext, VisualFactory, VisualInstance } from './visual-types'
 
 export type { SinkState }
@@ -156,7 +157,6 @@ export class ScaleRenderer {
   private readonly pool = new Map<string, Entry>()
   private frameNo = 0
   private rtUpper: WebGLRenderTarget | null = null
-  private rtLower: WebGLRenderTarget | null = null
   /** Per pyramid level l (size w>>l × h>>l): downsampled copy, and two blur ping-pong targets. */
   private pyramid: { down: WebGLRenderTarget; a: WebGLRenderTarget; b: WebGLRenderTarget }[] = []
   private readonly quad: Mesh
@@ -164,10 +164,12 @@ export class ScaleRenderer {
   private readonly blurMat: ShaderMaterial
   private readonly compMat: ShaderMaterial
   private readonly probeMeshes: Mesh[] = []
-  private readonly lowerPlane = new Plane()
-  private readonly upperPlane = new Plane()
   readonly ctx: VisualContext
-  sink: SinkState = { active: false, upperBlurPx: 0, lowerBlurPx: 0, alpha: 1, focalHeightM: 0 }
+  sink: SinkState = { active: false, layers: [], top: 0, bottom: 0, focalHeightM: 0 }
+  /** Cut planes, top to bottom: keepBelow[i] keeps what is under split i, keepAbove[i] what is over it. */
+  private readonly keepBelow = SINK.splitHeightM.map(() => new Plane())
+  private readonly keepAbove = SINK.splitHeightM.map(() => new Plane())
+  private underGround: Set<NodeId> | null = null
   probeReadings: ProbeReading[] = []
   stats = { calls: 0, triangles: 0 }
 
@@ -249,7 +251,6 @@ export class ScaleRenderer {
 
   private disposeTargets() {
     this.rtUpper?.dispose()
-    this.rtLower?.dispose()
     for (const l of this.pyramid) {
       l.down.dispose()
       l.a.dispose()
@@ -319,7 +320,6 @@ export class ScaleRenderer {
     if (this.rtUpper && this.rtUpper.width === w && this.rtUpper.height === h) return
     this.disposeTargets()
     this.rtUpper = new WebGLRenderTarget(w, h, { type: HalfFloatType, samples: 4 })
-    this.rtLower = new WebGLRenderTarget(w, h, { type: HalfFloatType, samples: 4 })
     for (let l = 0; l < 9; l++) {
       const lw = Math.max(1, w >> l)
       const lh = Math.max(1, h >> l)
@@ -387,7 +387,22 @@ export class ScaleRenderer {
   /** Sun direction (view axes) from each draw's origin, in doubles. */
   private sunDirs(graph: ScaleGraph, view: View, draws: Iterable<{ e: Entry; t: Vec3 }>) {
     const sun = nodeTransform(graph, view, 'sun').t
+    // Everything at the field (the ground and below) is lit by the one hub sun (engine/sun.ts).
+    if (!this.underGround) {
+      this.underGround = new Set()
+      for (const n of graph.nodes.values()) {
+        let p: NodeId | null = n.id
+        while (p && p !== ENU_NODE) p = getNode(graph, p).parent
+        if (p) this.underGround.add(n.id)
+      }
+    }
+    const enu = mat3MulVec(nodeTransform(graph, view, ENU_NODE).R, SUN_DIR_ENU)
+    const en = Math.hypot(enu[0], enu[1], enu[2]) || 1
     for (const { e, t } of draws) {
+      if (this.underGround.has(e.draw.id)) {
+        e.state.sunDir = [enu[0] / en, enu[1] / en, enu[2] / en]
+        continue
+      }
       const d: Vec3 = [sun[0] - t[0], sun[1] - t[1], sun[2] - t[2]]
       const n = Math.hypot(d[0], d[1], d[2]) || 1
       e.state.sunDir = [d[0] / n, d[1] / n, d[2] / n]
@@ -434,6 +449,8 @@ export class ScaleRenderer {
     this.sink = sinkFor(frame.U, opts.cssHeight, vp.fovY)
     const sinkOn = this.sink.active
     if (sinkOn) this.updateSplitPlanes(frame.view)
+    // Allocate the sink's targets (and compile its clipped shaders) well before the first pull.
+    if (frame.U < 3e-3 && frame.U > SINK.minU) this.ensureTargets(gl.domElement.width, gl.domElement.height)
 
     for (const slice of frame.slices) {
       this.setProjection(slice.projection)
@@ -447,27 +464,7 @@ export class ScaleRenderer {
       }
       this.show(plain)
       gl.render(this.scene, this.camera)
-      if (tissue.length) {
-        const sk = this.sink
-        // CoC radius → Gaussian sigma (a disc of radius r has σ ≈ r/2), in device px.
-        const sigmaUpper = (sk.upperBlurPx * opts.dpr) / 2
-        // The lower layer only shows where the upper one is see-through.
-        const sigmaLower = sk.alpha < 0.999 ? (sk.lowerBlurPx * opts.dpr) / 2 : 0
-        this.show(tissue)
-        gl.clippingPlanes = [this.lowerPlane]
-        if (sigmaLower < 0.3) gl.render(this.scene, this.camera)
-        else {
-          this.ensureTargets(gl.domElement.width, gl.domElement.height)
-          this.layer(this.rtLower!, sigmaLower, 1)
-          this.show(tissue)
-        }
-        if (sk.alpha > 0.002) {
-          this.ensureTargets(gl.domElement.width, gl.domElement.height)
-          gl.clippingPlanes = [this.upperPlane]
-          this.layer(this.rtUpper!, sigmaUpper, sk.alpha)
-        }
-        gl.clippingPlanes = []
-      }
+      if (tissue.length) this.drawSink(tissue, opts.dpr)
       this.hide(plain)
       this.hide(tissue)
     }
@@ -500,17 +497,46 @@ export class ScaleRenderer {
     return { view, vp, pxOf: (id) => get(id).px, distOf: (id) => get(id).dist }
   }
 
-  /** Clip planes parallel to the skin, SINK.splitAboveM above the nucleus centre (view axes, U). */
+  /**
+   * The sink's layers, bottom first: each drawn between its two cut planes, blurred by its own
+   * circle of confusion (CoC radius → Gaussian sigma ≈ r/2, device px) and composited with its
+   * opacity. A sharp, opaque layer is drawn straight to the screen.
+   */
+  private drawSink(tissue: Entry[], dpr: number) {
+    const gl = this.gl
+    const sk = this.sink
+    const last = sk.layers.length - 1
+    for (let i = sk.bottom; i >= sk.top; i--) {
+      const l = sk.layers[i]
+      if (l.alpha <= 0.002) continue
+      const planes: Plane[] = []
+      if (i > 0) planes.push(this.keepBelow[i - 1])
+      if (i < last) planes.push(this.keepAbove[i])
+      const sigma = (l.blurPx * dpr) / 2
+      this.show(tissue)
+      gl.clippingPlanes = planes
+      if (sigma < 0.3 && l.alpha >= 0.999) gl.render(this.scene, this.camera)
+      else {
+        this.ensureTargets(gl.domElement.width, gl.domElement.height)
+        this.layer(this.rtUpper!, sigma, l.alpha)
+      }
+      gl.clippingPlanes = []
+    }
+  }
+
+  /** Cut planes parallel to the skin at SINK.splitHeightM above HOME (view axes, U). */
   private updateSplitPlanes(view: View) {
-    const nuc = nodeTransform(this.graph, view, 'nucleus')
+    const home = nodeTransform(this.graph, view, 'chromatin')
     const skin = nodeTransform(this.graph, view, 'corneocytes')
     const n = mat3MulVec(skin.R, [0, 0, 1])
-    const h = SINK.splitAboveM / view.U
-    const p0: Vec3 = [nuc.t[0] + n[0] * h, nuc.t[1] + n[1] * h, nuc.t[2] + n[2] * h]
-    const d = n[0] * p0[0] + n[1] * p0[1] + n[2] * p0[2]
-    // three keeps points with signed distance ≥ 0.
-    this.lowerPlane.set(new Vector3(-n[0], -n[1], -n[2]), d)
-    this.upperPlane.set(new Vector3(n[0], n[1], n[2]), -d)
+    SINK.splitHeightM.forEach((hM, i) => {
+      const h = hM / view.U
+      const p0: Vec3 = [home.t[0] + n[0] * h, home.t[1] + n[1] * h, home.t[2] + n[2] * h]
+      const d = n[0] * p0[0] + n[1] * p0[1] + n[2] * p0[2]
+      // three keeps points with signed distance ≥ 0.
+      this.keepBelow[i].set(new Vector3(-n[0], -n[1], -n[2]), d)
+      this.keepAbove[i].set(new Vector3(n[0], n[1], n[2]), -d)
+    })
   }
 
   // ---- Probes ----

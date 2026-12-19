@@ -7,7 +7,7 @@
  * Zoom axis (root → leaf):
  *   observable-universe → laniakea → local-group → milky-way → solar-neighbourhood →
  *   heliosphere → sun → earth → ground → person → hand → skin → corneocytes →
- *   living-layer → living-cell → nucleus
+ *   living-layer → living-cell → nucleus → chromatin → carbon → c12 (inward-graph.ts)
  * Off-axis nodes (exercise the LCA path where neither node is the other's ancestor):
  *   andromeda, alpha-centauri-system → alpha-centauri-a (a 'frame' node fills the
  *   1e17 → 1e9 m gap), moon.
@@ -22,6 +22,7 @@
 import { DEG, mat3FromColumns, mat3Mul, mat3MulVec, mat3RotX, mat3RotZ, quatFromAxisAngle, quatFromMat3, type Mat3, type Vec3 } from './math'
 import { placementInAncestor } from './relative'
 import { buildScaleGraph, type ScaleGraph, type ScaleNodeSpec } from './scale-graph'
+import { INWARD_HOME, INWARD_S_MIN, inwardNodeSpecs } from './inward-graph'
 
 export const PARSEC_M = 3.0856775814913673e16
 export const KPC_M = PARSEC_M * 1e3
@@ -102,17 +103,10 @@ export const R_GROUND_PATCH_M = 3e5 * Math.SQRT2
 export const PERSON_HEIGHT_M = 1.7
 export const HAND_LENGTH_M = 0.19
 export const HAND_BREADTH_M = 0.085
-export const SKIN_PATCH_M = 1e-2
-export const STRATUM_CORNEUM_PATCH_M = 1e-3
-export const LIVING_LAYER_PATCH_M = 4e-4
-export const LIVING_LAYER_TOP_M = 10e-6
-export const CORNEOCYTE_DIAMETER_M = 35e-6 // 25–50 µm reported; ~1 µm thick
-export const LIVING_CELL_DEPTH_M = 18e-6 // living cells 10–20 µm below the surface; stratum corneum 10–40 µm
-export const KERATINOCYTE_DIAMETER_M = 12e-6
-export const NUCLEUS_DIAMETER_M = 7e-6
+export { SKIN_PATCH_M, STRATUM_CORNEUM_PATCH_M, LIVING_LAYER_PATCH_M, LIVING_LAYER_TOP_M, CORNEOCYTE_DIAMETER_M, LIVING_CELL_DEPTH_M, KERATINOCYTE_DIAMETER_M, NUCLEUS_DIAMETER_M } from './inward-graph'
 
 /** Spike zoom range (log10 m). s = −5.2 frames the nucleus; 27.1 shows the whole observable universe at 40° fov. */
-export const SPIKE_S_MIN = -5.3
+export const SPIKE_S_MIN = INWARD_S_MIN
 export const SPIKE_S_MAX = 27.1
 /** Canonical orientation frame for yaw/pitch (look straight down at the ground, north up). */
 export const SPIKE_VIEW_FRAME = 'ground'
@@ -123,7 +117,6 @@ const NONE = 'none' as const
 /** Where the hand sits on the person, the skin patch on the hand, the dead-cell patch in the skin (parent units). */
 const HAND_IN_PERSON: Vec3 = [0.3123, 0.1456, 0.0789]
 const SKIN_IN_HAND: Vec3 = [0.0123, -0.0456, 0.2]
-const CORNEO_IN_SKIN: Vec3 = [0.1234, 0.0567, 0]
 
 export interface SpikeGraphOptions {
   /**
@@ -261,47 +254,8 @@ export function spikeNodeSpecs(opts: SpikeGraphOptions = {}): ScaleNodeSpec[] {
       renderer: 'mesh', band: [-6, 2.5], axisChild: 'skin', focusWindow: NONE,
       sources: ['hand'], label: { zh: '手背', en: 'Back of the hand' },
     },
-    {
-      id: 'skin', parent: 'hand', unitM: 1e-2, radiusM: SKIN_PATCH_M / 2, sizeM: SKIN_PATCH_M,
-      offset: SKIN_IN_HAND,
-      // A slab: 100 µm of epidermis/dermis below the surface, 50 µm of relief above.
-      bounds: { min: [-0.5, -0.5, -0.01], max: [0.5, 0.5, 0.005] },
-      // The dead-cell disc is cut out of the skin mesh (whole 0.1 mm cells inside 0.47 mm).
-      hole: { centre: CORNEO_IN_SKIN, radiusM: 3.2e-4 },
-      renderer: 'mesh', band: [-6, 1.2], axisChild: 'corneocytes', focusWindow: NONE,
-      sources: ['skin'], label: { zh: '皮肤', en: 'Skin' },
-      note: { zh: '在手背上的位置为示意', en: 'Position on the hand is schematic' },
-    },
-    {
-      id: 'corneocytes', parent: 'skin', unitM: 1e-4, radiusM: STRATUM_CORNEUM_PATCH_M / 2, sizeM: CORNEOCYTE_DIAMETER_M,
-      offset: CORNEO_IN_SKIN,
-      // The dead layer: four shingled plates, 0.4 µm above to 7.5 µm below the surface, 1 mm across.
-      bounds: { min: [-5, -5, -0.08], max: [5, 5, 0.01] },
-      renderer: 'instanced', band: [-5.6, 0.2], axisChild: 'living-layer', focusWindow: NONE,
-      sources: ['corneocyte', 'skin'], label: { zh: '角质细胞（死细胞）', en: 'Corneocytes (dead cells)' },
-    },
-    {
-      id: 'living-layer', parent: 'corneocytes', unitM: 1e-4, radiusM: LIVING_LAYER_PATCH_M / 2, sizeM: KERATINOCYTE_DIAMETER_M,
-      offset: [0, 0, -LIVING_LAYER_TOP_M / 1e-4],
-      // Living keratinocytes from 10 µm to 70 µm below the surface (the focus-sink lower layer).
-      bounds: { min: [-2, -2, -0.6], max: [2, 2, 0] },
-      renderer: 'instanced', band: [-5.6, -0.2], axisChild: 'living-cell', focusWindow: NONE,
-      sources: ['keratinocyte', 'skin'], label: { zh: '活细胞层', en: 'Living cell layer' },
-      note: { zh: '细胞排列为示意', en: 'Cell arrangement is schematic' },
-    },
-    {
-      id: 'living-cell', parent: 'living-layer', unitM: 1e-5, radiusM: KERATINOCYTE_DIAMETER_M / 2, sizeM: KERATINOCYTE_DIAMETER_M,
-      offset: [0.0789, -0.0321, -(LIVING_CELL_DEPTH_M - LIVING_LAYER_TOP_M) / 1e-4], // parent (living-layer) units
-      renderer: 'mesh', band: [-5.6, -1.7], axisChild: 'nucleus', focusWindow: NONE,
-      sources: ['keratinocyte', 'skin'], label: { zh: '活细胞', en: 'Living cell' },
-      note: { zh: '选哪一个细胞为示意', en: 'Which cell is schematic' },
-    },
-    {
-      id: 'nucleus', parent: 'living-cell', unitM: 1e-6, radiusM: NUCLEUS_DIAMETER_M / 2, sizeM: NUCLEUS_DIAMETER_M,
-      offset: [0.05, -0.08, 0.03],
-      renderer: 'mesh', band: [-5.6, -2],
-      sources: ['nucleus'], label: { zh: '细胞核', en: 'Nucleus' },
-    },
+    // Below the hand: the inward lane (inward-graph.ts).
+    ...inwardNodeSpecs(SKIN_IN_HAND),
   ]
 }
 
@@ -319,4 +273,4 @@ export function createSpikeGraph(opts: SpikeGraphOptions = {}): ScaleGraph {
 }
 
 /** HOME: the point the frame stays centred on (the leaf's origin). */
-export const SPIKE_HOME = 'nucleus'
+export const SPIKE_HOME = INWARD_HOME
