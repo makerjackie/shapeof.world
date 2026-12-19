@@ -412,6 +412,28 @@ async function perf() {
   await ctx.close()
 }
 
+// transfer: bytes fetched by a first open (default start), media files listed by size. On the dev
+// server the scripts are unminified, so only the media numbers carry over to production.
+async function transfer() {
+  const ctx = await browser.newContext({ viewport: DESK })
+  const page = await ctx.newPage()
+  const sizes = new Map()
+  page.on('requestfinished', async (r) => {
+    const s = await r.sizes().catch(() => null)
+    if (s) sizes.set(r.url(), s.responseBodySize + s.responseHeadersSize)
+  })
+  await page.route('https://music-cdn.shapeof.world/**', (r) => r.abort())
+  await page.goto(`${BASE}/scale-of-everything`, { waitUntil: 'load', timeout: 180_000 })
+  await page.waitForLoadState('networkidle').catch(() => {})
+  await sleep(Number(process.env.WAIT_MS ?? 8000))
+  const all = [...sizes.entries()]
+  const media = all.filter(([u]) => /.(webp|bin|jpg|png|ktx2|mp3|ogg|woff2?)(?|$)/.test(u)).sort((a, b) => b[1] - a[1])
+  const mb = (n) => +(n / 1e6).toFixed(2)
+  results.transfer = { totalMb: mb(all.reduce((t, [, n]) => t + n, 0)), mediaMb: mb(media.reduce((t, [, n]) => t + n, 0)), media: media.map(([u, n]) => `${mb(n)} ${u.replace(BASE, '')}`) }
+  console.log(JSON.stringify(results.transfer, null, 1))
+  await ctx.close()
+}
+
 async function shotsAt(list, prefix, viewport = { width: 1440, height: 900 }, mobile = false, extra = '') {
   const { ctx, page } = await open(viewport, extra, mobile)
   const yaw = Number(process.env.YAW ?? 0)
@@ -504,6 +526,7 @@ try {
   if (mode === 'all' || mode === 'shots') await shots()
   if (mode === 'all' || mode === 'sink') await sink()
   if (mode === 'sweep') await sweep()
+  if (mode === 'transfer') await transfer()
   // state: the frame's draw list (key, representation, px) at each listed s, for debugging.
   if (mode === 'state') {
     const { ctx, page } = await open(DESK)
