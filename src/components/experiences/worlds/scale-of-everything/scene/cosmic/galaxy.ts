@@ -27,7 +27,7 @@
  * dust reddening); the exposure is fixed (surface brightness does not change with
  * distance), and a soft shoulder keeps the bulge from clipping.
  */
-import { BufferAttribute, BufferGeometry, LinearFilter, LinearMipmapLinearFilter, Matrix3, Mesh, NoColorSpace, OrthographicCamera, Scene, ShaderMaterial, SRGBColorSpace, TextureLoader, Vector2, Vector3, WebGLRenderTarget, type Texture, type WebGLRenderer } from 'three'
+import { BufferAttribute, BufferGeometry, LinearFilter, LinearMipmapLinearFilter, Group, Matrix3, Mesh, MeshBasicMaterial, NoColorSpace, OrthographicCamera, Scene, ShaderMaterial, SRGBColorSpace, TextureLoader, Vector2, Vector3, WebGLRenderTarget, type Texture, type WebGLRenderer } from 'three'
 import type { FrameDraw } from '../../engine/frame'
 import { getNode } from '../../engine/scale-graph'
 import { KPC_M } from '../../engine/spike-graph'
@@ -304,11 +304,18 @@ export const galaxyVisual: VisualFactory = (draw: FrameDraw, ctx: VisualContext)
   })
   const mesh = new Mesh(g, blit)
   mesh.frustumCulled = false
+  // The renderer replaces onBeforeRender on every ShaderMaterial object (uniform upkeep), so the
+  // offscreen march hangs on a colourless helper drawn just before the blit.
+  const hook = new Mesh(g, new MeshBasicMaterial({ colorWrite: false, depthTest: false, depthWrite: false }))
+  hook.frustumCulled = false
+  hook.renderOrder = -1
+  const root = new Group()
+  root.add(hook, mesh)
   const buf = new Vector2()
   let heightKpc = 0
   let pxAngleFull = 1e-3
   let viewTan2 = 1e-3
-  mesh.onBeforeRender = (renderer: WebGLRenderer) => {
+  hook.onBeforeRender = (renderer: WebGLRenderer) => {
     renderer.getDrawingBufferSize(buf)
     const W = Math.max(1, Math.round(buf.x))
     const H = Math.max(1, Math.round(buf.y))
@@ -327,7 +334,7 @@ export const galaxyVisual: VisualFactory = (draw: FrameDraw, ctx: VisualContext)
     renderer.setRenderTarget(prev)
   }
   return {
-    object: mesh,
+    object: root,
     update: (d: FrameDraw, fc: FrameContext) => {
       const { eye, viewToNode } = eyeInNode(d)
       const u = m.uniforms
@@ -348,6 +355,7 @@ export const galaxyVisual: VisualFactory = (draw: FrameDraw, ctx: VisualContext)
       g.dispose()
       m.dispose()
       blit.dispose()
+      ;(hook.material as MeshBasicMaterial).dispose()
       rt.dispose()
     },
   }
