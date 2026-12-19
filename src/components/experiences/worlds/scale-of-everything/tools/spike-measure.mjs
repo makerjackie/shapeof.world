@@ -13,9 +13,9 @@
  * motion the same readback while the autopilot zooms 0 → 7 → −3 → 0 at 0.8 decades/s.
  * bigmesh positive control: the whole Earth sphere forced in at s = 0.25 and 1 (dbg:bigmesh);
  *        the readback must see it fail (> 20 px), or the hold numbers prove nothing.
- * pairs  band-edge pairs: a screenshot 0.001 decade on each side of every band edge and of each
+ * pairs  band-edge pairs: a screenshot 0.002 decade on each side of every band edge and of each
  *        sky ↔ 3D switch, straight down and orbited; the pixel difference of each pair is compared
- *        with a control pair 0.002 decade apart away from any edge (what the zoom alone changes).
+ *        with a control pair 0.004 decade apart away from any edge (what the zoom alone changes).
  * keys   with the intro panel open, ArrowDown and '-' must leave s and the view unchanged.
  * input  first visit (no guide flag): the first drag tilts and stops the tour; the first pinch on a
  *        phone (CDP touch) zooms.
@@ -186,7 +186,7 @@ async function bigmesh() {
   console.log(JSON.stringify(results.bigmesh, null, 1))
 }
 
-/** Pixel difference of two PNG screenshots, decoded in the page (no image library on the host). */
+/** Pixel difference of two PNG screenshots, decoded in a blank page (no image library on the host, no CSP). */
 async function diffPng(page, a, b) {
   return page.evaluate(
     async ([a, b]) => {
@@ -216,6 +216,7 @@ async function diffPng(page, a, b) {
 
 async function pairs() {
   const { ctx, page } = await open(DESK)
+  const blank = await ctx.newPage()
   // Hide the HUD (its numbers change with s) so the pair compares the picture only.
   await page.addStyleTag({ content: '.soe-readout,.soe-debug,.soe-tools,.experience-header,.soe-badge{visibility:hidden!important}' })
   const clip = { x: 0, y: 0, width: DESK.width, height: DESK.height }
@@ -241,9 +242,9 @@ async function pairs() {
   const rows = []
   for (const [yaw, pitch] of [[0, 0], [0.6, 0.9]]) {
     for (const [what, e] of edges) {
-      const a = await shot(e - 0.001, yaw, pitch)
-      const b = await shot(e + 0.001, yaw, pitch)
-      const d = await diffPng(page, a, b)
+      const a = await shot(e - 0.002, yaw, pitch)
+      const b = await shot(e + 0.002, yaw, pitch)
+      const d = await diffPng(blank, a, b)
       const row = { what, edge: e, yaw, pitch, ...d }
       rows.push(row)
       console.log(JSON.stringify(row))
