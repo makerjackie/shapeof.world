@@ -29,14 +29,15 @@ function probeSet(graph: ScaleGraph): { id: string; v: Vec3 }[] {
 /**
  * Screen positions (doubles) of the probe set for a camera state; null if the node is out
  * of its band (never drawn there, so no precision is promised), off-screen, or nearer than
- * the clip. Bands are taken at `bandS` so both ends of one step use the same probe set.
+ * the clip. Bands are taken at `bandS` so both ends of one step use the same probe set
+ * (NaN: ignore bands).
  */
 function screens(graph: ScaleGraph, cam: CameraState, probes: { id: string; v: Vec3 }[], bandS = cam.s): ([number, number] | null)[] {
   const view = viewOf(graph, cam, SPIKE_VIEW_FRAME)
   const cache = new Map<string, number[]>()
   return probes.map((p) => {
     const band = getNode(graph, p.id).band
-    if (bandS < band[0] || bandS > band[1]) return null
+    if (Number.isFinite(bandS) && (bandS < band[0] || bandS > band[1])) return null
     let m = cache.get(p.id)
     if (!m) {
       m = modelViewElements(nodeTransform(graph, view, p.id))
@@ -140,7 +141,7 @@ for (const pan of [false, true]) {
       const home = [{ id: SPIKE_HOME, v: [0, 0, 0] as Vec3 }]
       for (let i = Math.ceil(SPIKE_S_MIN * 100); i <= Math.floor(SPIKE_S_MAX * 100); i++) {
         const s = i / 100
-        const p = screens(graph, cameraAt(graph, s), home)[0]
+        const p = screens(graph, cameraAt(graph, s), home, NaN)[0]
         if (p) maxOffset = Math.max(maxOffset, Math.hypot(p[0] - VP.width / 2, p[1] - VP.height / 2))
         if (p && prev) {
           const rate = Math.hypot(p[0] - prev[0], p[1] - prev[1]) / 0.01
