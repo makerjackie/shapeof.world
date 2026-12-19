@@ -160,13 +160,14 @@ void bake(vec2 uv, out vec4 c[3]) {
   }
   soot *= 1.0 - legShade;
   fringe *= 1.0 - legShade;
-  // Thick soot near black, thin mottled patches a dark grey (albedo about 0.05 to 0.025).
+  // Thick soot near black, thin mottled patches a dark grey: linear albedo about 0.025 to 0.05.
+  // (This texture is sRGB-encoded: the values below are the encodings of those albedos.)
   float mottle = smoothstep(0.35, 0.75, rlFbm2(m * vec2(1.8, 0.6) + 41.0, 4));
-  vec3 sootColor = mix(vec3(0.052, 0.05, 0.047), vec3(0.024, 0.023, 0.022), mottle);
+  vec3 sootColor = mix(vec3(0.25, 0.24, 0.23), vec3(0.17, 0.165, 0.16), mottle);
   // Above the heavy soot, a patchy neutral grey film (flown boosters are grey up there, not white).
   float film = smoothstep(20.0, 28.0, y) * smoothstep(0.42, 0.62, rlFbm2(vec2(x * 1.3, y * 0.06) + 31.0, 4)) * (1.0 - legShade);
-  vec3 albedo = mix(paint, vec3(0.36, 0.36, 0.355), film * 0.7);
-  albedo = mix(albedo, vec3(0.12, 0.085, 0.06), fringe * 0.7);
+  vec3 albedo = mix(paint, vec3(0.58, 0.58, 0.57), film * 0.7);
+  albedo = mix(albedo, vec3(0.31, 0.25, 0.19), fringe * 0.7);
   albedo = mix(albedo, sootColor, soot);
 
   // Paint 0.62 (no long glossy streak), soot 0.9.
@@ -188,7 +189,8 @@ uniform vec2 sizeM;
 void bake(vec2 uv, out vec4 c[2]) {
   vec2 m = uv * sizeM;
   float panel = floor(m.x / (sizeM.x / 8.0));
-  vec3 carbon = vec3(0.016, 0.016, 0.018) * (0.85 + 0.3 * rlHash12(vec2(panel, 3.0)));
+  // sRGB-encoded: black composite, linear albedo about 0.02.
+  vec3 carbon = vec3(0.15, 0.15, 0.16) * (0.9 + 0.2 * rlHash12(vec2(panel, 3.0)));
   float seam = exp(-pow((fract(m.x / (sizeM.x / 8.0)) - 0.0) / 0.004, 2.0)) + exp(-pow((fract(m.x / (sizeM.x / 8.0)) - 1.0) / 0.004, 2.0));
   float bolts = 0.0;
   for (int i = 0; i < 2; i++) {
@@ -198,11 +200,11 @@ void bake(vec2 uv, out vec4 c[2]) {
   }
   // Heat haze and soot: browner low down, scuffs.
   float haze = smoothstep(2.5, 0.0, m.y) * 0.5 + 0.18 * rlFbm2(m * vec2(1.2, 0.6), 5);
-  vec3 albedo = mix(carbon, vec3(0.06, 0.052, 0.046), clamp(haze, 0.0, 1.0) * 0.6);
-  albedo = mix(albedo, vec3(0.010), seam * 0.8);
-  albedo = mix(albedo, vec3(0.32, 0.32, 0.33), bolts);
+  vec3 albedo = mix(carbon, vec3(0.24, 0.21, 0.19), clamp(haze, 0.0, 1.0) * 0.6);
+  albedo = mix(albedo, vec3(0.08), seam * 0.8);
+  albedo = mix(albedo, vec3(0.6, 0.6, 0.61), bolts);
   float scuff = smoothstep(0.8, 0.95, rlFbm2(m * vec2(6.0, 2.0) + 9.0, 4));
-  albedo = mix(albedo, vec3(0.05, 0.048, 0.046), scuff * 0.5);
+  albedo = mix(albedo, vec3(0.24, 0.235, 0.23), scuff * 0.5);
   float rough = mix(0.32, 0.62, haze) + scuff * 0.2 - bolts * 0.1;
   c[0] = vec4(albedo, 1.0);
   c[1] = vec4(1.0, clamp(rough, 0.1, 1.0), bolts * 0.9, 1.0);
@@ -231,12 +233,13 @@ void bake(vec2 uv, out vec4 c[2]) {
   // Black carbon fibre (albedo about 0.05-0.06, #3E3F42 in light) with soot and scuffs, heavier
   // toward the foot (the end nearest the flame when deployed). 示意.
   vec2 m = uv * vec2(1.0, 8.5);
-  vec3 carbon = vec3(0.036, 0.037, 0.04);
+  // sRGB-encoded: linear albedo about 0.05 (soot about 0.02, scuffs about 0.09).
+  vec3 carbon = vec3(0.25, 0.255, 0.265);
   float soot = smoothstep(0.42, 0.8, rlFbm2(vec2(m.x * 5.0, m.y * 0.6), 5)) * (0.3 + 0.7 * smoothstep(2.0, 8.5, m.y));
   float scuff = smoothstep(0.7, 0.9, rlFbm2(vec2(m.x * 14.0, m.y * 2.0) + 7.0, 4));
   float edge = smoothstep(0.44, 0.5, abs(uv.x - 0.5));
-  vec3 albedo = mix(carbon, vec3(0.026, 0.024, 0.022), soot * 0.7);
-  albedo = mix(albedo, vec3(0.09, 0.09, 0.092), scuff * 0.35 + edge * 0.25);
+  vec3 albedo = mix(carbon, vec3(0.15, 0.145, 0.14), soot * 0.7);
+  albedo = mix(albedo, vec3(0.33, 0.33, 0.335), scuff * 0.35 + edge * 0.25);
   c[0] = vec4(albedo, 1.0);
   c[1] = vec4(1.0, 0.45 + soot * 0.25 + scuff * 0.08, 0.0, 1.0);
 }
@@ -249,9 +252,9 @@ void bake(vec2 uv, out vec4 c[2]) {
   float a = atan(p.y, p.x);
   float tiles = smoothstep(0.02, 0.0, abs(fract(a * 24.0 / 6.2831853) - 0.5) - 0.48) + smoothstep(0.015, 0.0, abs(fract(r * 9.0) - 0.5) - 0.485);
   float burn = rlFbm2(p * 4.0, 5);
-  // Heat shield: dark, sooty (albedo about 0.06-0.1).
-  vec3 base = mix(vec3(0.1, 0.095, 0.09), vec3(0.05, 0.045, 0.04), smoothstep(0.3, 0.7, burn));
-  base = mix(base, vec3(0.2, 0.19, 0.18), smoothstep(0.7, 0.9, rlFbm2(p * 11.0 + 4.0, 3)) * 0.5);
+  // Heat shield: dark, sooty (linear albedo about 0.05-0.09; sRGB-encoded values).
+  vec3 base = mix(vec3(0.33, 0.32, 0.31), vec3(0.25, 0.24, 0.23), smoothstep(0.3, 0.7, burn));
+  base = mix(base, vec3(0.45, 0.44, 0.43), smoothstep(0.7, 0.9, rlFbm2(p * 11.0 + 4.0, 3)) * 0.5);
   base *= 1.0 - tiles * 0.35;
   c[0] = vec4(base, 1.0);
   c[1] = vec4(1.0, 0.82, 0.05, 1.0);
