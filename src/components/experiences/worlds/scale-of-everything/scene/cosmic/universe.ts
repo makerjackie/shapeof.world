@@ -117,7 +117,9 @@ void main() {
     b = sqrt(aLum * uK / (d * d)) * survey * smoothstep(1.5, 3.0, r);
   } else {
     // Each far point stands for ~10^5 galaxies; its brightness keeps a merged pixel steady.
-    b = uFarB * sqrt(aLum / 0.3) * min(uEyeD / d, 4.0) * (1.0 - survey) * (1.0 - smoothstep(0.93 * uR, uR, r));
+    // Dimmed as (0.35 R / D)² once the sphere shrinks on screen, so a pixel stays as bright.
+    float q = min(1.0, 0.35 * uR / max(uEyeD, 1.0));
+    b = uFarB * q * q * sqrt(aLum / 0.3) * min(uEyeD / d, 4.0) * (1.0 - survey) * (1.0 - smoothstep(0.93 * uR, uR, r));
   }
   float fade = smoothstep(0.004, 0.02, b);
   // Ellipticals (redder) and spirals (bluer), by a fixed per-galaxy draw.
@@ -218,8 +220,8 @@ export function farWeight(eyeMpc: number): number {
 }
 
 /** Points standing for the galaxies beyond the survey, out to the edge, and their brightness. */
-export const FAR_POINTS = 600000
-export const FAR_B = 0.35
+export const FAR_POINTS = 1200000
+export const FAR_B = 0.22
 
 /** The CMB sphere's weight from the eye's distance in radii of the observable universe. */
 export function cmbWeight(eyeOverR: number): number {
