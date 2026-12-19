@@ -207,6 +207,9 @@ void main() {
 }
 `
 
+/** The Earth's projected size (px) below which the cosmic catalogues start to load (s ≈ 5.9). */
+export const LOAD_BELOW_EARTH_PX = 2e4
+
 let mapTexture: Texture | null = null
 let mapLoadedAt = -1
 export const MAP_LEVELS = Math.log2(2048)
@@ -269,7 +272,7 @@ export const galaxyVisual: VisualFactory = (draw: FrameDraw, ctx: VisualContext)
     vertexShader: VERT,
     fragmentShader: FRAG,
     uniforms: {
-      uMap: { value: galaxyMap() },
+      uMap: { value: null },
       uMapMix: { value: 0 },
       uMapLevels: { value: MAP_LEVELS },
       uViewToGal: { value: new Matrix3() },
@@ -346,7 +349,9 @@ export const galaxyVisual: VisualFactory = (draw: FrameDraw, ctx: VisualContext)
       ;(u.uTanHalf.value as Vector2).set(tanY * (fc.vp.width / fc.vp.height), tanY)
       pxAngleFull = (2 * tanY) / fc.vp.height
       viewTan2 = 2 * tanY
-      u.uMapMix.value = galaxyMapMix()
+      // The face-on map (0.75 MB) loads once the eye is leaving the Earth (see stars.ts).
+      if (!u.uMap.value && !(fc.pxOf('earth') > LOAD_BELOW_EARTH_PX)) u.uMap.value = galaxyMap()
+      u.uMapMix.value = u.uMap.value ? galaxyMapMix() : 0
       tickImagery(ctx.graph, fc.view)
       heightKpc = Math.abs(eye[2] * kpcPerUnit)
       u.uExposure.value = galaxyExposure(eye[2] * kpcPerUnit)

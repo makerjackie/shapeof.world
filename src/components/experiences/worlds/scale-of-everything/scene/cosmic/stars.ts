@@ -19,7 +19,7 @@ import { getNode } from '../../engine/scale-graph'
 import { FRAG_END, FRAG_HEAD, FRAG_START, VERT_HEAD, VERT_TAIL, worldMaterial } from '../shaders'
 import type { FrameContext, VisualContext, VisualFactory } from '../visual-types'
 import { smoothstep } from '../weights'
-import { eyeInNode } from './galaxy'
+import { eyeInNode, LOAD_BELOW_EARTH_PX } from './galaxy'
 import starsUrl from '../../assets/cosmic/hyg-stars.bin?url'
 
 const PC_M = 3.0856775814913673e16
@@ -181,10 +181,12 @@ export const starsVisual: VisualFactory = (draw: FrameDraw, ctx: VisualContext) 
     filled = true
   }
   if (data) fill(data)
-  else void loadStars()
   return {
     object: pts,
     update: (d: FrameDraw, fc: FrameContext) => {
+      // Fetched once the eye is leaving the Earth (its disc under ~20,000 px, s ≈ 5.9), well before
+      // the stars clear its glare (s ≈ 8): the 1.75 MB stays out of the first open.
+      if (!data && !(fc.pxOf('earth') > LOAD_BELOW_EARTH_PX)) void loadStars()
       if (!filled && data) fill(data)
       const { eye } = eyeInNode(d)
       ;(m.uniforms.uEye.value as Vector3).set(eye[0] * pcPerUnit, eye[1] * pcPerUnit, eye[2] * pcPerUnit)
