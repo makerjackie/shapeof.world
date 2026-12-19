@@ -86,6 +86,25 @@ export function sunDirectionLocal(azimuthDeg: number, elevationDeg: number): Vec
   return [Math.cos(el) * Math.cos(az), Math.sin(el), Math.cos(el) * Math.sin(az)]
 }
 
+/** The droneship in the launch frame: deck-centre point and its tilt about the north axis. */
+export function shipPlacement(downrange: number): { point: Vec3; tilt: number } {
+  return { point: surfacePoint(downrange), tilt: downrange / EARTH.radius }
+}
+
+/**
+ * Sun direction in the launch frame from an azimuth and elevation measured at the droneship
+ * (its local frame is the launch frame turned by `tilt` about X).
+ */
+export function sunDirectionAtShip(azimuthDeg: number, elevationDeg: number, tilt: number): Vec3 {
+  const [x, y, z] = sunDirectionLocal(azimuthDeg, elevationDeg)
+  return [x, y * Math.cos(tilt) - z * Math.sin(tilt), y * Math.sin(tilt) + z * Math.cos(tilt)]
+}
+
+/** Height of the nozzle exit plane above the ground for a sample (the feet hang below it). */
+export function nozzleHeight(sample: Pick<FlightSample, 'altitude' | 'legs'>): number {
+  return sample.altitude + footDrop(sample.legs)
+}
+
 /** Highest polar angle (from straight up) that keeps the camera above `floor` metres. */
 export function maxPolarAngleAbove(targetHeight: number, distance: number, floor = 3): number {
   if (distance <= 0) return Math.PI

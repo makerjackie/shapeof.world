@@ -1,6 +1,8 @@
-/* rocket-landing: full-bleed canvas with dark-glass instruments. Scaffold styling only;
- * neutral values follow the site tokens (STYLE.md): night #07090b, paper #f4f0e8,
- * secondary #b8b8b3 / #8a8a85. Warm amber marks the engines and the active phase. */
+/* rocket-landing: a full-bleed film frame with a broadcast-style telemetry strip.
+ * Site tokens (STYLE.md): night #07090b, paper #f4f0e8, secondary #b8b8b3 / #8a8a85,
+ * brand gold #ffd166 only for the one finding (it cannot hover). Warm amber marks the engine.
+ * No panels with backdrop blur (re-blurring the animated canvas costs about 20 fps on M1);
+ * legibility comes from a cheap gradient scrim and text shadow. */
 .rl-world {
 	position: absolute;
 	inset: 0;
@@ -10,20 +12,38 @@
 	background: #07090b;
 	color: #f4f0e8;
 	font-variant-numeric: tabular-nums;
-	/* No backdrop blur: re-blurring the animated canvas every frame cost about 20 fps in the
-	 * M1 test browser. A denser tint reads the same over the dark sky. */
-	--rl-glass: rgba(9, 12, 15, 0.8);
-	--rl-line: rgba(244, 240, 232, 0.12);
-	--rl-line-strong: rgba(244, 240, 232, 0.26);
 	--rl-muted: #b8b8b3;
 	--rl-faint: #8a8a85;
 	--rl-accent: #f2a65a;
 	--rl-accent-ink: #ffd2a1;
-	--rl-accent-bg: rgba(242, 166, 90, 0.16);
-	--rl-mono: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace;
+	--rl-gold: #ffd166;
+	--rl-line: rgba(244, 240, 232, 0.16);
+	--rl-line-strong: rgba(244, 240, 232, 0.34);
+	--rl-num: 'Inter', 'Manrope', ui-sans-serif, system-ui, sans-serif;
 	--rl-top: var(--experience-safe-top, 74px);
-	--rl-edge: 24px;
+	--rl-edge: 28px;
+	--rl-shadow: 0 1px 2px rgba(0, 0, 0, 0.55), 0 0 14px rgba(0, 0, 0, 0.35);
 	--world-accent: #f2a65a;
+}
+
+/* Bottom scrim for the instruments; also a faint top scrim under the site header. */
+.rl-world::after {
+	content: '';
+	position: absolute;
+	inset: auto 0 0 0;
+	height: 34%;
+	z-index: 1;
+	pointer-events: none;
+	background: linear-gradient(to top, rgba(5, 7, 9, 0.62), rgba(5, 7, 9, 0.28) 45%, rgba(5, 7, 9, 0));
+}
+.rl-world::before {
+	content: '';
+	position: absolute;
+	inset: 0 0 auto 0;
+	height: 24%;
+	z-index: 1;
+	pointer-events: none;
+	background: linear-gradient(to bottom, rgba(5, 7, 9, 0.38), rgba(5, 7, 9, 0));
 }
 
 .rl-canvas {
@@ -40,37 +60,30 @@
 	outline: none;
 }
 
-.rl-title,
-.rl-panel,
-.rl-timeline {
-	background: var(--rl-glass);
-	border: 1px solid var(--rl-line);
-	border-radius: 12px;
-}
-
 .rl-world button:not(:where(.guide-tour *)) {
 	font: inherit;
 	color: inherit;
 	cursor: pointer;
 	border: 1px solid var(--rl-line);
-	background: rgba(255, 255, 255, 0.04);
-	border-radius: 8px;
-	padding: 6px 10px;
+	background: rgba(7, 9, 11, 0.32);
+	border-radius: 6px;
+	padding: 5px 10px;
 	font-size: 12px;
 	line-height: 1.2;
+	text-shadow: var(--rl-shadow);
 	transition:
-		background-color 0.12s,
-		border-color 0.12s,
-		color 0.12s;
+		background-color 0.1s,
+		border-color 0.1s,
+		color 0.1s;
 }
 .rl-world button:not(:where(.guide-tour *)):hover {
-	background: rgba(255, 255, 255, 0.09);
+	background: rgba(244, 240, 232, 0.1);
 	border-color: var(--rl-line-strong);
 }
 .rl-world button:not(:where(.guide-tour *))[aria-pressed='true'],
 .rl-world button:not(:where(.guide-tour *))[aria-current='step'] {
-	background: var(--rl-accent-bg);
-	border-color: rgba(242, 166, 90, 0.6);
+	background: rgba(242, 166, 90, 0.18);
+	border-color: rgba(242, 166, 90, 0.7);
 	color: var(--rl-accent-ink);
 }
 .rl-world button:focus-visible,
@@ -79,200 +92,262 @@
 	outline-offset: 2px;
 }
 
-/* Top stack: phase heading on the left, instruments on the right. Flow layout, so the two
- * never overlap; the gap between them stays draggable for the camera. */
-.rl-top {
+/* Heading, top left: no panel. */
+.rl-heading {
 	position: absolute;
 	z-index: 5;
 	top: var(--rl-top);
 	left: var(--rl-edge);
-	right: var(--rl-edge);
-	display: flex;
-	align-items: flex-start;
-	justify-content: space-between;
-	gap: 12px;
+	max-width: min(420px, 42vw);
+	text-shadow: var(--rl-shadow);
 	pointer-events: none;
-}
-.rl-top > * {
-	pointer-events: auto;
-}
-
-.rl-title {
-	flex: 0 1 420px;
-	min-width: 0;
-	padding: 14px 16px 15px;
 }
 .rl-kicker {
 	display: block;
-	font-family: var(--rl-mono);
-	font-size: 11px;
-	letter-spacing: 0.04em;
-	color: var(--rl-faint);
+	font-family: var(--rl-num);
+	font-size: 11.5px;
+	letter-spacing: 0.06em;
+	color: var(--rl-muted);
+	text-transform: uppercase;
 }
-.rl-title h2 {
+.rl-heading h2 {
 	margin: 6px 0 4px;
-	font-size: 26px;
-	font-weight: 650;
+	font-size: 25px;
+	font-weight: 600;
 	letter-spacing: 0.01em;
 	line-height: 1.15;
 }
-.rl-title p {
+.rl-heading p {
 	margin: 0;
-	font-size: 14px;
-	line-height: 1.5;
-	color: var(--rl-muted);
-}
-.rl-title .rl-callout {
-	margin-top: 8px;
-	font-size: 13px;
-	color: var(--rl-accent-ink);
-}
-.rl-callout strong {
-	font-family: var(--rl-mono);
-	font-weight: 600;
+	font-size: 13.5px;
+	line-height: 1.55;
+	color: #dcd8cf;
 }
 
-.rl-panel {
-	flex: 0 0 236px;
-	padding: 10px 12px;
-}
-.rl-panel dl {
-	display: grid;
-	grid-template-columns: 1fr 1fr;
-	gap: 8px 12px;
-	margin: 0;
-}
-.rl-panel dt {
-	font-size: 11px;
-	color: var(--rl-faint);
-	white-space: nowrap;
-	overflow: hidden;
-	text-overflow: ellipsis;
-}
-.rl-panel dd {
-	margin: 2px 0 0;
-	font-family: var(--rl-mono);
-	font-size: 16px;
-	white-space: nowrap;
-}
-.rl-panel dd small {
-	margin-left: 3px;
-	font-size: 11px;
-	color: var(--rl-faint);
-}
-
-/* Timeline, bottom. */
-.rl-timeline {
+/* Telemetry, bottom left above the dock. */
+.rl-readouts {
 	position: absolute;
 	z-index: 5;
 	left: var(--rl-edge);
-	right: var(--rl-edge);
-	bottom: 18px;
-	padding: 10px 14px 9px;
+	bottom: 128px;
+	text-shadow: var(--rl-shadow);
+	pointer-events: none;
+}
+.rl-readouts dl {
 	display: flex;
-	flex-direction: column;
-	gap: 8px;
-}
-.rl-transport {
-	display: flex;
-	align-items: center;
-	gap: 8px;
-	min-width: 0;
-	flex-wrap: wrap;
-}
-.rl-world .rl-play {
-	min-width: 64px;
-	font-weight: 600;
-}
-.rl-speeds {
-	display: flex;
-	gap: 4px;
-}
-.rl-clock {
-	font-family: var(--rl-mono);
-	font-size: 13px;
-	color: var(--rl-muted);
-	padding-left: 4px;
-}
-.rl-world .rl-reset {
-	margin-left: auto;
-}
-.rl-phases {
-	display: flex;
-	gap: 6px;
+	gap: 30px;
 	margin: 0;
-	padding: 0;
-	list-style: none;
-	overflow-x: auto;
-	scrollbar-width: none;
 }
-.rl-phases::-webkit-scrollbar {
-	display: none;
-}
-.rl-phases li {
-	flex: 1 0 auto;
-}
-.rl-world .rl-phases button {
-	width: 100%;
+.rl-readouts dt {
+	font-size: 11px;
+	letter-spacing: 0.08em;
+	color: var(--rl-muted);
 	white-space: nowrap;
 }
-.rl-world .rl-phases button.is-past {
+.rl-readouts dd {
+	margin: 2px 0 0;
+	font-family: var(--rl-num);
+	font-size: 34px;
+	font-weight: 300;
+	letter-spacing: -0.01em;
+	line-height: 1;
+	white-space: nowrap;
+}
+.rl-readouts dd small {
+	margin-left: 4px;
+	font-size: 13px;
+	font-weight: 400;
 	color: var(--rl-muted);
+	letter-spacing: 0;
+}
+.rl-readouts [data-readout='throttle'] dd {
+	color: var(--rl-accent-ink);
+}
+.rl-world.is-landing .rl-extra {
+	display: none;
+}
+.rl-world.is-flight .rl-readouts dd {
+	font-size: 26px;
+}
+.rl-callout {
+	margin: 12px 0 0;
+	font-size: 14px;
+	color: var(--rl-gold);
+}
+.rl-callout strong {
+	font-family: var(--rl-num);
+	font-weight: 600;
+}
+
+/* Dock: transport, timeline, cameras. */
+.rl-dock {
+	position: absolute;
+	z-index: 6;
+	left: var(--rl-edge);
+	right: var(--rl-edge);
+	bottom: 30px;
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+}
+.rl-dock-row {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	min-width: 0;
+}
+.rl-dock-sub {
+	gap: 8px;
+}
+.rl-world .rl-play {
+	width: 38px;
+	height: 38px;
+	padding: 0;
+	border-radius: 50%;
+	font-size: 12px;
+	display: grid;
+	place-items: center;
+	flex: 0 0 auto;
+}
+.rl-clock {
+	font-family: var(--rl-num);
+	font-size: 13px;
+	color: var(--rl-muted);
+	min-width: 52px;
+	text-shadow: var(--rl-shadow);
 }
 .rl-track {
 	position: relative;
-	height: 22px;
+	flex: 1 1 auto;
+	min-width: 120px;
+	height: 38px;
 }
-.rl-track input[type='range'] {
-	position: absolute;
-	inset: 0;
-	width: 100%;
-	margin: 0;
-	accent-color: var(--rl-accent);
-	cursor: ew-resize;
-	background: transparent;
-}
-.rl-ticks {
+.rl-track-rail {
 	position: absolute;
 	left: 0;
 	right: 0;
-	top: 50%;
-	height: 0;
+	top: 24px;
+	height: 2px;
+	background: rgba(244, 240, 232, 0.22);
+	border-radius: 2px;
 	pointer-events: none;
 }
-.rl-ticks i {
+.rl-progress {
 	position: absolute;
-	top: -8px;
-	width: 1px;
-	height: 16px;
-	background: rgba(244, 240, 232, 0.35);
+	left: 0;
+	top: 0;
+	bottom: 0;
+	background: var(--rl-accent);
+	border-radius: 2px;
 }
-.rl-meta {
-	display: flex;
-	justify-content: space-between;
-	gap: 12px;
+.rl-loop-span {
+	position: absolute;
+	top: -3px;
+	height: 8px;
+	background: rgba(242, 166, 90, 0.28);
+	border-radius: 3px;
+}
+.rl-track input[type='range'] {
+	position: absolute;
+	left: 0;
+	right: 0;
+	top: 14px;
+	width: 100%;
+	height: 22px;
 	margin: 0;
+	opacity: 0;
+	cursor: ew-resize;
+}
+.rl-marks {
+	position: absolute;
+	inset: 0;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	pointer-events: none;
+}
+.rl-marks li {
+	position: absolute;
+	top: 0;
+	transform: translateX(-50%);
+}
+.rl-world .rl-marks button {
+	pointer-events: auto;
+	position: relative;
+	border: 0;
+	background: transparent;
+	padding: 0 3px 12px;
 	font-size: 11px;
 	color: var(--rl-faint);
-	min-width: 0;
-}
-.rl-meta span {
-	min-width: 0;
-	overflow: hidden;
-	text-overflow: ellipsis;
 	white-space: nowrap;
+}
+.rl-world .rl-marks button::after {
+	content: '';
+	position: absolute;
+	left: 50%;
+	bottom: -4px;
+	width: 1px;
+	height: 12px;
+	background: rgba(244, 240, 232, 0.55);
+}
+.rl-world .rl-marks button[aria-current='step'] {
+	background: transparent;
+	color: var(--rl-accent-ink);
+}
+.rl-world.is-flight .rl-marks button span {
+	visibility: hidden;
+}
+.rl-world.is-flight .rl-marks button[aria-current='step'] span,
+.rl-world.is-flight .rl-marks button:hover span,
+.rl-world.is-flight .rl-marks button:focus-visible span {
+	visibility: visible;
+}
+.rl-speeds,
+.rl-cams {
+	display: flex;
+	gap: 4px;
+	flex: 0 0 auto;
+}
+.rl-world .rl-scope {
+	margin-left: auto;
+}
+
+/* Mobile ignite button: desktop keeps it out of the way. */
+.rl-world .rl-ignite {
+	display: none;
+}
+
+/* Always on screen, also in captures. */
+.rl-disclaimer,
+.rl-note {
+	position: absolute;
+	z-index: 6;
+	bottom: 8px;
+	margin: 0;
+	font-size: 11px;
+	line-height: 1.3;
+	color: rgba(244, 240, 232, 0.66);
+	text-shadow: var(--rl-shadow);
+	pointer-events: none;
+}
+.rl-disclaimer {
+	left: var(--rl-edge);
+}
+.rl-note {
+	right: var(--rl-edge);
+	color: rgba(244, 240, 232, 0.5);
 }
 
 .rl-status {
 	position: absolute;
-	z-index: 6;
+	z-index: 7;
 	left: 50%;
 	top: 50%;
 	transform: translate(-50%, -50%);
 	padding: 8px 14px;
 	font-size: 12px;
 	color: var(--rl-muted);
-	background: var(--rl-glass);
+	background: rgba(7, 9, 11, 0.7);
 	border: 1px solid var(--rl-line);
 	border-radius: 999px;
 	pointer-events: none;
@@ -288,89 +363,132 @@
 }
 
 /* The tour caption sits where the heading is. */
-.rl-world.is-guided .rl-title {
+.rl-world.is-guided .rl-heading {
 	visibility: hidden;
 }
 
-/* Poster and frame capture: canvas only. */
-.rl-world.is-capture .rl-top,
-.rl-world.is-capture .rl-timeline,
-.rl-world.is-capture .rl-status {
+/* Poster and frame capture: the picture and the one-line notice only. */
+.rl-world.is-capture .rl-heading,
+.rl-world.is-capture .rl-readouts,
+.rl-world.is-capture .rl-dock,
+.rl-world.is-capture .rl-ignite,
+.rl-world.is-capture .rl-status,
+.rl-world.is-capture::before {
 	display: none;
 }
+.rl-world.is-capture::after {
+	height: 10%;
+	background: linear-gradient(to top, rgba(5, 7, 9, 0.35), rgba(5, 7, 9, 0));
+}
 
-@media (max-width: 900px) {
-	.rl-top {
-		flex-direction: column;
-		align-items: stretch;
-		gap: 8px;
-	}
-	.rl-title,
-	.rl-panel {
-		flex: 0 0 auto;
-	}
-	.rl-panel {
-		padding: 8px 10px;
-	}
-	.rl-panel dl {
-		grid-template-columns: repeat(5, minmax(0, 1fr));
-		gap: 6px 8px;
-	}
-	.rl-panel dd {
-		font-size: 14px;
+@media (max-width: 1100px) {
+	.rl-speeds button:first-child {
+		display: none;
 	}
 }
 
 @media (max-width: 700px) {
 	.rl-world {
-		--rl-edge: 10px;
+		--rl-edge: 14px;
 	}
-	.rl-title {
-		padding: 10px 12px 11px;
-	}
-	.rl-title h2 {
-		font-size: 20px;
-		margin: 4px 0 2px;
-	}
-	.rl-title p {
-		font-size: 12.5px;
-	}
-	.rl-panel dl {
-		grid-template-columns: repeat(4, minmax(0, 1fr));
-	}
-	.rl-panel [data-readout='vs'],
-	.rl-panel [data-readout='q'],
-	.rl-panel [data-readout='range'],
-	.rl-panel [data-readout='mass'],
-	.rl-panel [data-readout='tw'],
-	.rl-panel [data-readout='mach'] {
+	.rl-heading {
 		display: none;
 	}
-	.rl-panel dt {
-		font-size: 10px;
+	/* Two big numbers at the top. */
+	.rl-readouts {
+		left: 0;
+		right: 0;
+		top: calc(var(--rl-top) + 6px);
+		bottom: auto;
+		text-align: center;
 	}
-	.rl-panel dd {
-		font-size: 13px;
+	.rl-readouts dl {
+		justify-content: center;
+		gap: 34px;
 	}
-	.rl-timeline {
-		bottom: 10px;
-		padding: 8px 10px;
+	.rl-readouts dd {
+		font-size: 40px;
 	}
-	/* The clock is already in the heading. */
+	.rl-readouts [data-readout='throttle'],
+	.rl-world.is-flight .rl-extra {
+		display: none;
+	}
+	.rl-world.is-flight .rl-readouts dd {
+		font-size: 30px;
+	}
+	.rl-callout {
+		font-size: 12.5px;
+		margin-top: 8px;
+		padding: 0 16px;
+	}
+	.rl-dock {
+		bottom: 34px;
+		gap: 8px;
+		right: 112px;
+	}
+	.rl-speeds,
 	.rl-clock {
 		display: none;
 	}
-	.rl-transport {
-		gap: 6px;
+	.rl-dock-sub {
+		flex-wrap: wrap;
 	}
-	.rl-world .rl-transport button {
+	.rl-cams {
+		overflow-x: auto;
+		scrollbar-width: none;
+	}
+	.rl-world .rl-cams button {
 		padding: 6px 8px;
 	}
-	/* Keep the "teaching model / illustrative" notice; drop the gesture hint. */
-	.rl-meta span:first-child {
+	.rl-world .rl-guide {
 		display: none;
 	}
-	.rl-meta span:last-child {
-		white-space: normal;
+	.rl-world .rl-scope {
+		margin-left: 0;
+	}
+	/* Thumb zone: the ignite button. */
+	.rl-world .rl-ignite {
+		position: absolute;
+		z-index: 7;
+		right: 16px;
+		bottom: 38px;
+		width: 84px;
+		height: 84px;
+		border-radius: 50%;
+		display: grid;
+		place-content: center;
+		gap: 2px;
+		padding: 0;
+		border: 1.5px solid rgba(242, 166, 90, 0.75);
+		background: rgba(26, 14, 6, 0.42);
+		color: var(--rl-accent-ink);
+		text-align: center;
+	}
+	.rl-world .rl-ignite.is-lit {
+		background: radial-gradient(circle at 50% 60%, rgba(255, 170, 80, 0.55), rgba(120, 50, 10, 0.4) 70%);
+		border-color: #ffc27a;
+		color: #fff4e0;
+	}
+	.rl-ignite strong {
+		font-family: var(--rl-num);
+		font-size: 21px;
+		font-weight: 600;
+		line-height: 1;
+	}
+	.rl-ignite small {
+		font-size: 10.5px;
+		color: inherit;
+		opacity: 0.85;
+	}
+	.rl-disclaimer {
+		right: 14px;
+		bottom: 8px;
+		font-size: 10px;
+	}
+	.rl-note {
+		display: none;
+	}
+	.rl-world .rl-marks button {
+		font-size: 10px;
 	}
 }

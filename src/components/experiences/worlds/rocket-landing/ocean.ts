@@ -1,0 +1,563 @@
+/**
+ * The sea around the droneship.
+ *
+ * Waves: a Phillips spectrum (wind speed and direction from SEA in vehicle-spec.ts, scaled to
+ * the sea-state-3 significant wave height) evolved with the deep-water dispersion relation and
+ * turned into height, slopes and the divergence of the horizontal displacement by an inverse
+ * FFT on the GPU every frame (Tessendorf, "Simulating Ocean Water", 2001). Two real fields are
+ * packed into each complex transform, so one RGBA texture carries all four.
+ *
+ * Shading: a takram atmosphere material, so the reflection is the real sky radiance along the
+ * reflected ray (Bruneton's precomputed scattering), with Schlick Fresnel, a GGX sun glint whose
+ * roughness widens with distance (the glitter path), a deep-water body colour, whitecaps where
+ * the surface compresses, and the white water of the droneship's four thrusters. 示意: the
+ * thruster wash and whitecap thresholds are art choices.
+ */
+
+import { AtmosphereMaterialBase } from '@takram/three-atmosphere'
+import { common, definitions, runtime } from '@takram/three-atmosphere/shaders/bruneton'
+import { resolveIncludes } from '@takram/three-geospatial'
+import { raySphereIntersection } from '@takram/three-geospatial/shaders'
+import * as T from 'three'
+
+import { NOISE_GLSL } from './glsl'
+import { DRONESHIP, EARTH, SEA } from './vehicle-spec'
+
+const FULLSCREEN = new T.BufferGeometry()
+FULLSCREEN.setAttribute('position', new T.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3))
+
+const PASS_VERT = /* glsl */ `
+in vec3 position;
+void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }
+`
+
+const CMUL = /* glsl */ `
+vec2 cmul(vec2 a, vec2 b) { return vec2(a.x * b.x - a.y * b.y, a.x * b.y + a.y * b.x); }
+`
+
+const SPECTRUM_FRAG = /* glsl */ `
+precision highp float;
+uniform sampler2D h0Tex;
+uniform float uTime;
+uniform float uN;
+uniform float uL;
+out vec4 outColor;
+${CMUL}
+void main() {
+  vec2 coord = floor(gl_FragCoord.xy);
+  vec2 n = vec2(coord.x < uN * 0.5 ? coord.x : coord.x - uN, coord.y < uN * 0.5 ? coord.y : coord.y - uN);
+  vec2 k = 6.283185307 * n / uL;
+  float kl = max(length(k), 1e-6);
+  vec4 h0 = texelFetch(h0Tex, ivec2(coord), 0);
+  float w = sqrt(9.81 * kl);
+  float c = cos(w * uTime);
+  float s = sin(w * uTime);
+  vec2 hk = cmul(h0.xy, vec2(c, s)) + cmul(h0.zw, vec2(c, -s));
+  vec2 ikx = vec2(-k.x * hk.y, k.x * hk.x);
+  vec2 ikz = vec2(-k.y * hk.y, k.y * hk.x);
+  vec2 dv = kl * hk;
+  // Two real fields per complex transform: A + iB.
+  vec2 c1 = hk + vec2(-ikx.y, ikx.x);
+  vec2 c2 = ikz + vec2(-dv.y, dv.x);
+  if (n.x == 0.0 && n.y == 0.0) { c1 = vec2(0.0); c2 = vec2(0.0); }
+  outColor = vec4(c1, c2);
+}
+`
+
+const BUTTERFLY_FRAG = /* glsl */ `
+precision highp float;
+uniform sampler2D uInput;
+uniform float uN;
+uniform float uSub;
+out vec4 outColor;
+${CMUL}
+void main() {
+  #ifdef HORIZONTAL
+  float index = floor(gl_FragCoord.x);
+  #else
+  float index = floor(gl_FragCoord.y);
+  #endif
+  float halfSub = uSub * 0.5;
+  float evenIndex = floor(index / uSub) * halfSub + mod(index, halfSub);
+  #ifdef HORIZONTAL
+  vec4 even = texelFetch(uInput, ivec2(int(evenIndex), int(gl_FragCoord.y)), 0);
+  vec4 odd = texelFetch(uInput, ivec2(int(evenIndex + uN * 0.5), int(gl_FragCoord.y)), 0);
+  #else
+  vec4 even = texelFetch(uInput, ivec2(int(gl_FragCoord.x), int(evenIndex)), 0);
+  vec4 odd = texelFetch(uInput, ivec2(int(gl_FragCoord.x), int(evenIndex + uN * 0.5)), 0);
+  #endif
+  // Inverse transform: positive exponent.
+  float arg = 6.283185307 * index / uSub;
+  vec2 tw = vec2(cos(arg), sin(arg));
+  outColor = vec4(even.xy + cmul(tw, odd.xy), even.zw + cmul(tw, odd.zw));
+}
+`
+
+const FINAL_FRAG = /* glsl */ `
+precision highp float;
+uniform sampler2D uInput;
+out vec4 outColor;
+void main() {
+  vec4 r = texelFetch(uInput, ivec2(gl_FragCoord.xy), 0);
+  // (dh/dx, dh/dz, h, divergence of the horizontal displacement)
+  outColor = vec4(r.y, r.z, r.x, r.w);
+}
+`
+
+function mulberry32(seed: number) {
+  let a = seed >>> 0
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0
+    let t = a
+    t = Math.imul(t ^ (t >>> 15), t | 1)
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+/** Initial spectrum h0(k) and conj(h0(−k)), scaled to the significant wave height. */
+export function buildSpectrum(size: number, patch: number) {
+  const random = mulberry32(20261219)
+  const gauss = () => {
+    const u = Math.max(1e-9, random())
+    const v = random()
+    return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v)
+  }
+  const g = 9.81
+  const windLength = (SEA.windSpeed * SEA.windSpeed) / g
+  const toward = (SEA.windTowardDeg * Math.PI) / 180
+  // Ship frame: X north, Z east. Texture u follows X, v follows Z.
+  const wx = Math.cos(toward)
+  const wz = Math.sin(toward)
+  const small = 0.4 // m, suppress capillary-scale waves
+  const h0re = new Float32Array(size * size)
+  const h0im = new Float32Array(size * size)
+  let variance = 0
+  for (let m = 0; m < size; m++) {
+    for (let n = 0; n < size; n++) {
+      const kx = (2 * Math.PI * (n < size / 2 ? n : n - size)) / patch
+      const kz = (2 * Math.PI * (m < size / 2 ? m : m - size)) / patch
+      const k = Math.hypot(kx, kz)
+      let p = 0
+      if (k > 1e-6) {
+        const cos = (kx * wx + kz * wz) / k
+        p = (Math.exp(-1 / ((k * windLength) ** 2)) / k ** 4) * cos * cos * Math.exp(-((k * small) ** 2))
+        if (cos < 0) p *= 0.2
+      }
+      const amp = Math.sqrt(p / 2)
+      const i = m * size + n
+      h0re[i] = gauss() * amp
+      h0im[i] = gauss() * amp
+      variance += 2 * (h0re[i] ** 2 + h0im[i] ** 2)
+    }
+  }
+  const scale = SEA.significantWaveHeight / 4 / Math.sqrt(Math.max(variance, 1e-12))
+  const data = new Float32Array(size * size * 4)
+  for (let m = 0; m < size; m++) {
+    for (let n = 0; n < size; n++) {
+      const i = m * size + n
+      const j = ((size - m) % size) * size + ((size - n) % size)
+      data[i * 4] = h0re[i] * scale
+      data[i * 4 + 1] = h0im[i] * scale
+      data[i * 4 + 2] = h0re[j] * scale
+      data[i * 4 + 3] = -h0im[j] * scale
+    }
+  }
+  return data
+}
+
+/** GPU inverse FFT of the evolving spectrum. */
+export class OceanWaves {
+  readonly size: number
+  readonly patch: number
+  readonly texture: T.Texture
+  private readonly h0: T.DataTexture
+  private readonly ping: T.WebGLRenderTarget
+  private readonly pong: T.WebGLRenderTarget
+  private readonly output: T.WebGLRenderTarget
+  private readonly scene = new T.Scene()
+  private readonly camera = new T.Camera()
+  private readonly quad: T.Mesh
+  private readonly spectrum: T.RawShaderMaterial
+  private readonly horizontal: T.RawShaderMaterial
+  private readonly vertical: T.RawShaderMaterial
+  private readonly finalize: T.RawShaderMaterial
+
+  constructor(renderer: T.WebGLRenderer, size = 256, patch = 250) {
+    this.size = size
+    this.patch = patch
+    const floatOk = renderer.extensions.has('EXT_color_buffer_float')
+    const type = floatOk ? T.FloatType : T.HalfFloatType
+    this.h0 = new T.DataTexture(buildSpectrum(size, patch), size, size, T.RGBAFormat, T.FloatType)
+    this.h0.minFilter = T.NearestFilter
+    this.h0.magFilter = T.NearestFilter
+    this.h0.needsUpdate = true
+    const target = () =>
+      new T.WebGLRenderTarget(size, size, {
+        type,
+        format: T.RGBAFormat,
+        minFilter: T.NearestFilter,
+        magFilter: T.NearestFilter,
+        depthBuffer: false,
+        generateMipmaps: false,
+      })
+    this.ping = target()
+    this.pong = target()
+    this.output = new T.WebGLRenderTarget(size, size, {
+      type: T.HalfFloatType,
+      format: T.RGBAFormat,
+      minFilter: T.LinearMipmapLinearFilter,
+      magFilter: T.LinearFilter,
+      wrapS: T.RepeatWrapping,
+      wrapT: T.RepeatWrapping,
+      depthBuffer: false,
+      generateMipmaps: true,
+      anisotropy: Math.min(8, renderer.capabilities.getMaxAnisotropy()),
+    })
+    this.texture = this.output.texture
+    const raw = (fragmentShader: string, uniforms: Record<string, T.IUniform>, defines: Record<string, string> = {}) =>
+      new T.RawShaderMaterial({ glslVersion: T.GLSL3, vertexShader: PASS_VERT, fragmentShader, uniforms, defines, depthTest: false, depthWrite: false })
+    this.spectrum = raw(SPECTRUM_FRAG, {
+      h0Tex: { value: this.h0 },
+      uTime: { value: 0 },
+      uN: { value: size },
+      uL: { value: patch },
+    })
+    this.horizontal = raw(BUTTERFLY_FRAG, { uInput: { value: null }, uN: { value: size }, uSub: { value: 2 } }, { HORIZONTAL: '1' })
+    this.vertical = raw(BUTTERFLY_FRAG, { uInput: { value: null }, uN: { value: size }, uSub: { value: 2 } })
+    this.finalize = raw(FINAL_FRAG, { uInput: { value: null } })
+    this.quad = new T.Mesh(FULLSCREEN, this.spectrum)
+    this.quad.frustumCulled = false
+    this.scene.add(this.quad)
+  }
+
+  update(renderer: T.WebGLRenderer, time: number) {
+    const previous = renderer.getRenderTarget()
+    const autoClear = renderer.autoClear
+    renderer.autoClear = false
+    let read = this.ping
+    let write = this.pong
+    this.spectrum.uniforms.uTime.value = time
+    this.quad.material = this.spectrum
+    renderer.setRenderTarget(read)
+    renderer.render(this.scene, this.camera)
+    const passes = Math.round(Math.log2(this.size))
+    for (const material of [this.horizontal, this.vertical]) {
+      this.quad.material = material
+      for (let i = 0; i < passes; i++) {
+        material.uniforms.uInput.value = read.texture
+        material.uniforms.uSub.value = 2 ** (i + 1)
+        renderer.setRenderTarget(write)
+        renderer.render(this.scene, this.camera)
+        const swap = read
+        read = write
+        write = swap
+      }
+    }
+    this.quad.material = this.finalize
+    this.finalize.uniforms.uInput.value = read.texture
+    renderer.setRenderTarget(this.output)
+    renderer.render(this.scene, this.camera)
+    renderer.setRenderTarget(previous)
+    renderer.autoClear = autoClear
+  }
+
+  dispose() {
+    this.h0.dispose()
+    this.ping.dispose()
+    this.pong.dispose()
+    this.output.dispose()
+    this.spectrum.dispose()
+    this.horizontal.dispose()
+    this.vertical.dispose()
+    this.finalize.dispose()
+  }
+}
+
+const OCEAN_VERT = /* glsl */ `
+precision highp float;
+uniform mat4 modelMatrix;
+uniform mat4 viewMatrix;
+uniform mat4 projectionMatrix;
+uniform sampler2D oceanTex;
+uniform float patchSize;
+uniform float earthRadius;
+uniform float displacement;
+uniform vec3 cameraLocal;
+in vec3 position;
+out vec3 vWorld;
+out vec2 vLocal;
+out float vFragDepth;
+void main() {
+  vec2 xz = position.xz;
+  float d = length(xz - cameraLocal.xz);
+  float w = displacement * (1.0 - smoothstep(250.0, 900.0, d));
+  float h = textureLod(oceanTex, xz / patchSize, 0.0).z * w;
+  vec3 p = vec3(xz.x, h - dot(xz, xz) / (2.0 * earthRadius), xz.y);
+  vec4 world = modelMatrix * vec4(p, 1.0);
+  vWorld = world.xyz;
+  vLocal = xz;
+  gl_Position = projectionMatrix * viewMatrix * world;
+  vFragDepth = 1.0 + gl_Position.w;
+}
+`
+
+const OCEAN_FRAG = /* glsl */ `
+precision highp float;
+precision highp sampler3D;
+
+#include "core/raySphereIntersection"
+#include "bruneton/definitions"
+
+uniform AtmosphereParameters ATMOSPHERE;
+uniform vec3 SUN_SPECTRAL_RADIANCE_TO_LUMINANCE;
+uniform vec3 SKY_SPECTRAL_RADIANCE_TO_LUMINANCE;
+uniform sampler2D transmittance_texture;
+uniform sampler3D scattering_texture;
+uniform sampler2D irradiance_texture;
+uniform sampler3D single_mie_scattering_texture;
+uniform sampler3D higher_order_scattering_texture;
+
+#include "bruneton/common"
+#include "bruneton/runtime"
+
+uniform mat4 modelMatrix;
+uniform vec3 cameraPosition;
+uniform mat4 worldToECEFMatrix;
+uniform vec3 altitudeCorrection;
+uniform vec3 sunDirection;
+uniform float logDepthBufFC;
+uniform sampler2D oceanTex;
+uniform float patchSize;
+uniform float earthRadius;
+uniform float uTime;
+uniform vec3 plumeLightPos;
+uniform vec3 plumeLightColor;
+uniform vec3 deckLightPos;
+uniform vec3 deckLightColor;
+uniform vec4 thrusters[4];
+uniform vec2 hullHalf;
+uniform float foamAmount;
+
+in vec3 vWorld;
+in vec2 vLocal;
+in float vFragDepth;
+
+layout(location = 0) out vec4 outColor;
+#include <mrt_layout>
+
+${NOISE_GLSL}
+
+float ggx(float NoH, float a) {
+  float a2 = a * a;
+  float d = NoH * NoH * (a2 - 1.0) + 1.0;
+  return a2 / (PI * d * d);
+}
+float smithG(float NoV, float NoL, float a) {
+  float k = a * 0.5;
+  return NoL / (NoL * (1.0 - k) + k) * NoV / (NoV * (1.0 - k) + k);
+}
+
+float thrusterWash(vec2 p) {
+  float total = 0.0;
+  for (int i = 0; i < 4; i++) {
+    vec2 origin = thrusters[i].xy;
+    vec2 dir = vec2(cos(thrusters[i].z), sin(thrusters[i].z));
+    vec2 d = p - origin;
+    float along = dot(d, dir);
+    float across = dot(d, vec2(-dir.y, dir.x));
+    float width = 2.2 + 0.22 * max(along, 0.0);
+    float jet = exp(-across * across / (2.0 * width * width)) * exp(-max(along, 0.0) / (28.0 * thrusters[i].w)) * smoothstep(-6.0, 3.0, along);
+    float boil = exp(-dot(d, d) / 30.0);
+    total += max(jet, boil) * thrusters[i].w;
+  }
+  return total;
+}
+
+void main() {
+  vec3 toCamera = cameraPosition - vWorld;
+  float dist = length(toCamera);
+  vec3 V = toCamera / dist;
+
+  // Slopes from two scales of the same FFT patch (the second rotated) to hide the tiling.
+  vec4 s1 = texture(oceanTex, vLocal / patchSize);
+  mat2 rot = mat2(0.8, -0.6, 0.6, 0.8);
+  vec4 s2 = texture(oceanTex, rot * vLocal / (patchSize * 0.27) + 0.37);
+  // Large, slow variation (gusts and slicks) so the patch does not read as a tile from altitude.
+  float macro = rlFbm2(vLocal * 0.0018 + 3.1, 3);
+  float slick = smoothstep(0.62, 0.78, rlFbm2(vLocal * vec2(0.0011, 0.004) + 7.0, 3));
+  // Far away the resolved bumps fade; what they did goes into the roughness instead.
+  float far = smoothstep(120.0, 2600.0, dist);
+  vec2 slope = (s1.xy * mix(0.75, 1.2, macro) + (transpose(rot) * s2.xy) * 0.5 * (1.0 - far)) * mix(1.0, 0.5, far) * (1.0 - 0.45 * slick);
+  slope += vLocal / earthRadius;
+  vec3 nLocal = normalize(vec3(-slope.x, 1.0, -slope.y));
+  vec3 N = normalize(mat3(modelMatrix) * nLocal);
+  vec3 up = normalize(mat3(modelMatrix) * vec3(0.0, 1.0, 0.0));
+  if (dot(N, V) < 0.02) N = normalize(N + V * (0.02 - dot(N, V)));
+
+  mat3 toECEF = mat3(worldToECEFMatrix);
+  vec3 pECEF = ((worldToECEFMatrix * vec4(vWorld, 1.0)).xyz + altitudeCorrection) * METER_TO_LENGTH_UNIT;
+  vec3 nECEF = normalize(toECEF * N);
+  vec3 vECEF = normalize(toECEF * V);
+  vec3 sunWorld = normalize(transpose(toECEF) * sunDirection);
+
+  // Sky reflected along the mirror direction; nudged above the horizon.
+  vec3 R = reflect(-vECEF, nECEF);
+  vec3 upECEF = normalize(toECEF * up);
+  float below = dot(R, upECEF);
+  if (below < 0.01) R = normalize(R + upECEF * (0.01 - below));
+  vec3 skyTransmittance;
+  vec3 sky = GetSkyRadiance(pECEF, R, 0.0, sunDirection, skyTransmittance);
+
+  float NoV = clamp(dot(N, V), 1e-3, 1.0);
+  float fresnel = 0.02 + 0.98 * pow(1.0 - NoV, 5.0);
+
+  vec3 skyIrradiance;
+  vec3 sunIrradiance = GetSunAndSkyIrradiance(pECEF, nECEF, sunDirection, skyIrradiance);
+  vec3 skyPerp;
+  vec3 sunPerp = GetSunAndSkyIrradiance(pECEF, sunDirection, sunDirection, skyPerp);
+
+  // Deep water seen from above: a dark blue-green body colour, plus light scattered through
+  // thin wave crests on the side away from the sun.
+  vec3 body = vec3(0.0035, 0.012, 0.018) * (sunIrradiance + skyIrradiance) / PI;
+  float crest = clamp(s1.z * 0.9 + 0.2, 0.0, 1.0);
+  float through = pow(clamp(dot(V, -sunWorld) * 0.5 + 0.5, 0.0, 1.0), 4.0);
+  body += vec3(0.003, 0.022, 0.02) * crest * through * dot(sunPerp, vec3(0.3333)) / PI * 0.35 * (1.0 - far);
+
+  // Sun glint. Roughness grows with distance: unresolved waves widen the glitter path.
+  float lodish = clamp(log2(max(dist, 1.0) / 12.0) / 9.0, 0.0, 1.0);
+  float alpha = mix(0.07, 0.17, lodish) * (1.0 - 0.35 * slick);
+  vec3 H = normalize(sunWorld + V);
+  float NoL = max(dot(N, sunWorld), 0.0);
+  float NoH = max(dot(N, H), 0.0);
+  float VoH = max(dot(V, H), 0.0);
+  float fSun = 0.02 + 0.98 * pow(1.0 - VoH, 5.0);
+  vec3 glint = ggx(NoH, alpha) * smithG(NoV, NoL, alpha) * fSun / (4.0 * NoV) * sunPerp;
+
+  vec3 color = mix(body, sky, fresnel) + glint;
+
+  // Foam: compressed crests (whitecaps), the thrusters' wash and the hull's waterline.
+  float jacobian = 1.0 - 1.35 * (s1.w * mix(0.8, 1.15, macro) + s2.w * 0.5);
+  float caps = smoothstep(0.34, 0.06, jacobian) * (0.55 + 0.45 * rlNoise2(vLocal * 0.35 + uTime * 0.15));
+  vec2 outside = max(abs(vLocal) - hullHalf, 0.0);
+  float hullDist = length(outside);
+  float wash = thrusterWash(vLocal) * foamAmount;
+  float churn = rlFbm2(vLocal * 0.18 + vec2(uTime * 0.4, -uTime * 0.25), 4);
+  float hullFoam = exp(-hullDist / 2.2) * smoothstep(0.35, 0.75, rlFbm2(vLocal * 0.5 + uTime * 0.3, 3));
+  float foam = clamp(caps * 0.8 + wash * smoothstep(0.3, 0.75, churn + wash * 0.25) + hullFoam * 0.7, 0.0, 1.0);
+  foam *= 1.0 - smoothstep(1500.0, 6000.0, dist) * 0.7;
+  vec3 foamColor = vec3(0.82, 0.86, 0.88) * (sunIrradiance + skyIrradiance) / PI;
+  color = mix(color, foamColor, foam * 0.92);
+
+  // The landing plume lights the water: diffuse on foam and body, and an orange glitter path.
+  for (int i = 0; i < 2; i++) {
+    vec3 lp = i == 0 ? plumeLightPos : deckLightPos;
+    vec3 lc = i == 0 ? plumeLightColor : deckLightColor;
+    vec3 toLight = lp - vWorld;
+    float d2 = max(dot(toLight, toLight), 4.0);
+    vec3 Lp = toLight * inversesqrt(d2);
+    vec3 E = lc / d2;
+    float nl = max(dot(N, Lp), 0.0);
+    vec3 Hp = normalize(Lp + V);
+    float a2 = 0.16;
+    vec3 spec = ggx(max(dot(N, Hp), 0.0), a2) * smithG(NoV, nl, a2) * (0.02 + 0.98 * pow(1.0 - max(dot(V, Hp), 0.0), 5.0)) / (4.0 * NoV) * E * nl;
+    color += spec + E * nl * (mix(vec3(0.004, 0.012, 0.016), vec3(0.8), foam)) / PI;
+  }
+
+  outColor = vec4(color, 1.0);
+  gl_FragDepth = log2(vFragDepth) * logDepthBufFC * 0.5;
+  #include <mrt_output>
+}
+`
+
+export type OceanUniforms = {
+  oceanTex: T.IUniform<T.Texture | null>
+  patchSize: T.IUniform<number>
+  earthRadius: T.IUniform<number>
+  displacement: T.IUniform<number>
+  cameraLocal: T.IUniform<T.Vector3>
+  uTime: T.IUniform<number>
+  plumeLightPos: T.IUniform<T.Vector3>
+  plumeLightColor: T.IUniform<T.Vector3>
+  deckLightPos: T.IUniform<T.Vector3>
+  deckLightColor: T.IUniform<T.Vector3>
+  thrusters: T.IUniform<Array<T.Vector4>>
+  hullHalf: T.IUniform<T.Vector2>
+  foamAmount: T.IUniform<number>
+  logDepthBufFC: T.IUniform<number>
+}
+
+/** Four thrusters at the hull corners: (x, z, push direction in the xz plane, strength). 示意 */
+function thrusterLayout(): Array<T.Vector4> {
+  const x = DRONESHIP.hullWidth * 0.36
+  const z = DRONESHIP.length * 0.43
+  return [
+    new T.Vector4(x, z, 0.35, 1.0),
+    new T.Vector4(-x, z, Math.PI - 0.5, 0.8),
+    new T.Vector4(x, -z, -0.6, 0.9),
+    new T.Vector4(-x, -z, Math.PI + 0.45, 1.1),
+  ]
+}
+
+export class OceanMaterial extends AtmosphereMaterialBase {
+  declare uniforms: AtmosphereMaterialBase['uniforms'] & OceanUniforms
+
+  constructor() {
+    super({
+      name: 'RocketLandingOcean',
+      glslVersion: T.GLSL3,
+      vertexShader: OCEAN_VERT,
+      fragmentShader: resolveIncludes(OCEAN_FRAG, {
+        core: { raySphereIntersection },
+        bruneton: { common, definitions, runtime },
+      }),
+      uniforms: {
+        oceanTex: { value: null },
+        patchSize: { value: 250 },
+        earthRadius: { value: EARTH.radius },
+        displacement: { value: 1 },
+        cameraLocal: { value: new T.Vector3() },
+        uTime: { value: 0 },
+        plumeLightPos: { value: new T.Vector3(0, 1e6, 0) },
+        plumeLightColor: { value: new T.Vector3() },
+        deckLightPos: { value: new T.Vector3(0, 1e6, 0) },
+        deckLightColor: { value: new T.Vector3() },
+        thrusters: { value: thrusterLayout() },
+        hullHalf: { value: new T.Vector2(DRONESHIP.hullWidth / 2, DRONESHIP.length / 2) },
+        foamAmount: { value: 1 },
+        logDepthBufFC: { value: 0 },
+      },
+      depthWrite: true,
+      depthTest: true,
+    })
+  }
+}
+
+/** A polar grid around the ship, dense near the hull and reaching past the horizon. */
+export function oceanGeometry(rings = 220, segments = 192, growth = 0.045, scale = 10.87) {
+  const positions: Array<number> = [0, 0, 0]
+  const indices: Array<number> = []
+  for (let ring = 1; ring <= rings; ring++) {
+    const r = scale * (Math.exp(growth * ring) - 1)
+    for (let s = 0; s < segments; s++) {
+      const a = ((s + (ring % 2) * 0.5) / segments) * Math.PI * 2
+      positions.push(r * Math.cos(a), 0, r * Math.sin(a))
+    }
+  }
+  const at = (ring: number, s: number) => (ring === 0 ? 0 : 1 + (ring - 1) * segments + (((s % segments) + segments) % segments))
+  for (let s = 0; s < segments; s++) indices.push(0, at(1, s + 1), at(1, s))
+  for (let ring = 1; ring < rings; ring++) {
+    for (let s = 0; s < segments; s++) {
+      const a = at(ring, s)
+      const b = at(ring, s + 1)
+      const c = at(ring + 1, s)
+      const d = at(ring + 1, s + 1)
+      indices.push(a, b, c, b, d, c)
+    }
+  }
+  const geometry = new T.BufferGeometry()
+  geometry.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
+  geometry.setIndex(indices)
+  geometry.boundingSphere = new T.Sphere(new T.Vector3(), scale * (Math.exp(growth * rings) - 1))
+  return geometry
+}
