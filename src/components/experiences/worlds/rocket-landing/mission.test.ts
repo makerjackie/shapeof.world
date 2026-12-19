@@ -61,6 +61,20 @@ describe('reference return-to-launch-site flight', () => {
     expect(sampleMission(mission, mission.events.legs - 1).legs).toBe(0)
   })
 
+  it('drops the upper stack at separation without blending the two masses', () => {
+    const before = sampleMission(mission, mission.separation.time - 0.5)
+    const after = sampleMission(mission, mission.separation.time + 0.5)
+    expect(before.stackAttached).toBe(true)
+    expect(after.stackAttached).toBe(false)
+    for (let t = mission.separation.time - 0.3; t <= mission.separation.time + 0.3; t += 0.01) {
+      const sample = sampleMission(mission, t)
+      const nearBefore = Math.abs(sample.mass - before.mass) < 500
+      const nearAfter = Math.abs(sample.mass - after.mass) < 500
+      expect(nearBefore || nearAfter, `t=${t.toFixed(2)} mass=${sample.mass.toFixed(0)}`).toBe(true)
+      expect(sample.propellant).toBeGreaterThan(0.1 * STAGE1.propellantMass)
+    }
+  })
+
   it('keeps stage-1 propellant within the load', () => {
     for (let t = 0; t <= mission.duration; t += 1) {
       const sample = sampleMission(mission, t)
