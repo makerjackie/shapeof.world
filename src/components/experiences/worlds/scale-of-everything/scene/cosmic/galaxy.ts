@@ -34,6 +34,7 @@ import { KPC_M } from '../../engine/spike-graph'
 import type { FrameContext, VisualContext, VisualFactory, VisualInstance } from '../visual-types'
 import mapUrl from '../../assets/cosmic/milkyway-faceon.webp?url'
 import { tickImagery } from './earth-imagery'
+import { SATELLITES_GLSL } from './satellites'
 
 /** Half-size of the face-on map (kpc); must match tools/cosmic/make_galaxy_map.py EXTENT. */
 const MAP_EXTENT_KPC = 18
@@ -196,10 +197,11 @@ uniform float uPxAngle;
 uniform float uExposure;
 varying vec2 vNdc;
 ${GALAXY_GLSL}
+${SATELLITES_GLSL}
 void main() {
   vec3 dv = normalize(vec3(vNdc.x * uTanHalf.x, vNdc.y * uTanHalf.y, -1.0));
   vec3 d = normalize(uViewToGal * dv);
-  vec3 L = marchGalaxy(uEye, d, uPxAngle);
+  vec3 L = marchGalaxy(uEye, d, uPxAngle) + satelliteLight(uEye, d);
   gl_FragColor = vec4(galaxyTone(L, uExposure), 1.0);
   #include <colorspace_fragment>
 }
@@ -207,7 +209,7 @@ void main() {
 
 let mapTexture: Texture | null = null
 let mapLoadedAt = -1
-const MAP_LEVELS = Math.log2(2048)
+export const MAP_LEVELS = Math.log2(2048)
 
 /** The face-on map, loaded once on first use (lazy: ~0.75 MB). */
 export function galaxyMap(): Texture {

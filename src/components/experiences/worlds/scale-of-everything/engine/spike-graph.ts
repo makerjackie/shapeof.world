@@ -49,6 +49,11 @@ const ECL_TO_EQ: Mat3 = mat3RotX(OBLIQUITY_RAD)
 /** Ecliptic → galactic. */
 const ECL_TO_GAL: Mat3 = mat3Mul(EQ_TO_GAL, ECL_TO_EQ)
 
+/** Galactic axes of an ICRS (equatorial) vector. */
+export function galacticFromEquatorial(v: Vec3): Vec3 {
+  return mat3MulVec(EQ_TO_GAL, v)
+}
+
 /** Galactic unit vector of an ICRS direction (RA/Dec in degrees). */
 function galacticDirFromRaDec(raDeg: number, decDeg: number): Vec3 {
   const a = raDeg * DEG
@@ -204,7 +209,8 @@ export function spikeNodeSpecs(opts: SpikeGraphOptions = {}): ScaleNodeSpec[] {
     },
     {
       id: 'andromeda', parent: 'local-group', unitM: 1e20, radiusM: R_M31_M, offset: m31InLg,
-      renderer: 'points', luminous: true, band: [19, 28],
+      // Ray-marched with the Milky Way's model at M31's place and tilt (scene/cosmic/andromeda.ts).
+      renderer: 'mesh', luminous: true, band: [19, 28],
       sources: ['andromeda'], label: { zh: '仙女座星系', en: 'Andromeda Galaxy' },
     },
     {

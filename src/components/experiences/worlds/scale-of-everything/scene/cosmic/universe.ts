@@ -108,7 +108,7 @@ varying vec2 vNdc;
 const float BOX = ${WEB_BOX_MPC.toFixed(1)};
 const float CELL = ${(WEB_BOX_MPC / WEB_N).toFixed(3)};
 const float R0 = 400.0;
-const float RW = 2400.0;
+const float RW = 6000.0;
 vec2 hitSphere(vec3 o, vec3 d, float r) {
   float b = dot(o, d);
   float c = dot(o, o) - r * r;
@@ -124,7 +124,7 @@ float webAt(vec3 p, float lod) {
   float big = textureLod(uWeb, vec3(q.y, q.z, q.x) / (BOX * 8.0) + 0.37, max(lod - 3.0, 0.0)).r;
   float rho = pow(10.0, 3.0 * v - 1.0);
   float sc = pow(10.0, 3.0 * big - 1.0);
-  return rho * clamp(0.35 + 0.65 * sc, 0.2, 3.0);
+  return rho * clamp(0.6 + 0.4 * sc, 0.4, 2.0);
 }
 void main() {
   vec3 dv = normalize(vec3(vNdc.x * uTanHalf.x, vNdc.y * uTanHalf.y, -1.0));
@@ -136,7 +136,7 @@ void main() {
       float ta = max(tw.x, 0.3);
       float tb = tw.y;
       if (tb > ta) {
-        const int N = 96;
+        const int N = 128;
         float lr = log(tb / ta);
         float S = 0.0;
         float tPrev = ta;
@@ -150,7 +150,12 @@ void main() {
           // Footprint: the pixel's width and half the step, in cells.
           float lod = log2(max(max(tm * uPxAngle, 0.5 * dt) / CELL, 1.0));
           float rho = webAt(p, lod);
-          float j = pow(rho, 1.4) / (1.0 + (r / R0) * (r / R0)) * smoothstep(1.5, 4.0, r) * (1.0 - smoothstep(0.8 * RW, RW, r));
+          // Only the overdense web glows (filaments, walls, knots; voids stay black). Cells nearer
+          // than their data can resolve (a 2 Mpc cell wider than ~40–160 px) fade instead of
+          // swelling into fog.
+          float cellPx = CELL / max(tm * uPxAngle, 1e-9);
+          float near = 1.0 - smoothstep(40.0, 160.0, cellPx);
+          float j = pow(max(rho - 1.5, 0.0), 1.5) / (1.0 + (r / R0) * (r / R0)) * smoothstep(1.5, 4.0, r) * (1.0 - smoothstep(0.5 * RW, RW, r)) * near;
           S += j * dt;
         }
         float x = S * uExposure;
@@ -178,11 +183,12 @@ void main() {
     }
   }
   gl_FragColor = vec4(col, 1.0);
+  #include <colorspace_fragment>
 }
 `
 
 /** Brightness scale of the web (with the log stretch in the shader). */
-export const WEB_EXPOSURE = 0.06
+export const WEB_EXPOSURE = 0.03
 
 /**
  * The camera's exposure for the web, from the eye's distance to us (Mpc): inside the Local
@@ -191,7 +197,9 @@ export const WEB_EXPOSURE = 0.06
  */
 export function webWeight(eyeMpc: number): number {
   if (!(eyeMpc > 0)) return 0
-  return smoothstep(Math.log10(0.8), Math.log10(8), Math.log10(eyeMpc))
+  const l = Math.log10(eyeMpc)
+  // … and closes again as the eye leaves for the edge (1.5 → 6 Gpc), where the CMB takes over.
+  return smoothstep(Math.log10(0.8), Math.log10(8), l) * (1 - smoothstep(Math.log10(1500), Math.log10(6000), l))
 }
 
 export const universeVisual: VisualFactory = (draw: FrameDraw, ctx: VisualContext): VisualInstance | null => {
