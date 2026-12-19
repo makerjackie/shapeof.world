@@ -14,6 +14,8 @@ export function fieldHeightM(s: number, fovY: number): number {
 /** A length in the unit a person would use (Chinese counts light years in 万 / 亿). */
 export function humanLength(m: number, locale: 'zh' | 'en' = 'en'): string {
   const abs = Math.abs(m)
+  if (abs < 1e-12) return `${sig(m * 1e15)} fm`
+  if (abs < 1e-10) return `${sig(m * 1e12)} pm`
   if (abs < 1e-6) return `${sig(m * 1e9)} nm`
   if (abs < 1e-3) return `${sig(m * 1e6)} µm`
   if (abs < 1e-2) return `${sig(m * 1e3)} mm`
