@@ -1,14 +1,15 @@
-import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type MutableRefObject } from 'react'
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MutableRefObject } from 'react'
 import { advance, Canvas, useFrame, useThree } from '@react-three/fiber'
 import { Bloom, EffectComposer, Noise, SMAA, ToneMapping, Vignette } from '@react-three/postprocessing'
 import { ToneMappingMode } from 'postprocessing'
 import {
   AdditiveBlending, BackSide, BoxGeometry, CanvasTexture, Color, CustomBlending, DirectionalLight, DoubleSide, Fog, Mesh, MeshBasicMaterial, OneFactor, OneMinusSrcAlphaFactor,
-  MeshPhysicalMaterial, MeshStandardMaterial, PerspectiveCamera, PlaneGeometry, PMREMGenerator, Scene, ShaderMaterial,
+  MeshPhysicalMaterial, MeshStandardMaterial, PerspectiveCamera, PlaneGeometry, PMREMGenerator, Raycaster, Scene, ShaderMaterial,
   HalfFloatType, Sphere, SphereGeometry, SRGBColorSpace, Vector2, Vector3, Vector4, WebGLRenderTarget, type Material, type WebGLRenderer,
 } from 'three'
 import type { StackFile } from './czs'
-import { createStudio, dieGeometry, dieSideMaterial, dieTopMaterial, placeBox, type DieTextures, type Studio as StudioLights } from './die'
+import { createStudio, DIE_PADS, dieGeometry, dieSideMaterial, dieTopMaterial, GLASS_TOP, placeBox, type DieTextures, type Studio as StudioLights } from './die'
+import { builtLayers, pickDie, pickStack, topOf, type PickHit } from './pick'
 import { createStackUniforms, prismGeometry, prismMaterials, rectTrap, sectionTraps, type GrowMode, type LayerLook, type StackUniforms } from './prism'
 import { FIELD, LIMITS, MASK, poseFor, POSES, scanState, SCAN, SCAN_DISTANCE, SCAN_LAYER, SCAN_STILL, windowOpen, ZOOM, type ScanPhase, type Shot, type ShotPose } from './shots'
 import { BUILD_ORDER, LICON_ON_POLY_Z0, RESIST_THICKNESS, STACK, SURFACE, builtBelow, type BuildLayer, type LayerId } from './sky130'
@@ -105,6 +106,8 @@ function trapBox(t: Float32Array, i: number, axis: 'h' | 'v') {
   return axis === 'h' ? [a0, a1, t[i], t[i + 1]] : [t[i], t[i + 1], a0, a1]
 }
 const TILES = 3, TILE = 640 / TILES, TALL = STACK.pad.z1 * 5
+/** The labelled gate finger of a clkbuf_16 in the housekeeping block (window frame, µm). */
+const GATE_CENTER: [number, number] = [288.5, 512.75]
 
 /** Split a layer into a 3 × 3 grid by each shape's centre; each tile knows its real bounds. */
 function tiles(traps: Float32Array, axis: 'h' | 'v') {
@@ -524,10 +527,12 @@ function poseToState(pose: ShotPose): RigState {
 
 /** Camera: eases between shots, drifts slowly, and yields to drag, wheel, pinch and keys.
  * Elevation and zoom are clamped, so the camera can always be seen back to the shot. */
-function Rig({ shot, playing, reduced, uniforms, revision, onInteract, onZoomPast, debugPose, view, api }: {
+function Rig({ shot, playing, reduced, uniforms, revision, onInteract, onZoomPast, onTap, debugPose, view, api }: {
   shot: Shot; playing: boolean; reduced: boolean; uniforms: StackUniforms; revision: number; onInteract: () => void
   /** Zooming on past the end of this shot's range: +1 in, −1 out. */
   onZoomPast: (direction: 1 | -1) => void
+  /** A tap or click without a drag, in canvas pixels. */
+  onTap: (x: number, y: number) => void
   debugPose: ShotPose | null
   view: MutableRefObject<View>; api: MutableRefObject<RigApi | null>
 }) {
@@ -542,6 +547,8 @@ function Rig({ shot, playing, reduced, uniforms, revision, onInteract, onZoomPas
   interactRef.current = onInteract
   const zoomPastRef = useRef(onZoomPast)
   zoomPastRef.current = onZoomPast
+  const tapRef = useRef(onTap)
+  tapRef.current = onTap
   const shotRef = useRef(shot)
   shotRef.current = shot
   const settledRef = useRef(false)
@@ -597,6 +604,7 @@ function Rig({ shot, playing, reduced, uniforms, revision, onInteract, onZoomPas
     const pointers = new Map<number, { x: number; y: number }>()
     let pinch = 0
     const down = (e: PointerEvent) => {
+      press = pointers.size === 0 ? { x: e.clientX, y: e.clientY, t: performance.now() } : null
       pointers.set(e.pointerId, { x: e.clientX, y: e.clientY })
       if (pointers.size === 1) drag = { x: e.clientX, y: e.clientY, id: e.pointerId }
       if (pointers.size === 2) { const [a, b] = [...pointers.values()]; pinch = Math.hypot(a.x - b.x, a.y - b.y); drag = null }
@@ -620,7 +628,16 @@ function Rig({ shot, playing, reduced, uniforms, revision, onInteract, onZoomPas
       }
       user.current.lastInput = performance.now()
     }
-    const up = (e: PointerEvent) => { pointers.delete(e.pointerId); if (pointers.size < 2) pinch = 0; if (!pointers.size) { drag = null; user.current.active = false } }
+    let press: { x: number; y: number; t: number } | null = null
+    const up = (e: PointerEvent) => {
+      pointers.delete(e.pointerId); if (pointers.size < 2) pinch = 0; if (!pointers.size) { drag = null; user.current.active = false }
+      // A tap (no drag): ask what is under the pointer.
+      if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) < 7 && performance.now() - press.t < 450) {
+        const rect = el.getBoundingClientRect()
+        tapRef.current?.(e.clientX - rect.left, e.clientY - rect.top)
+      }
+      press = null
+    }
     const wheel = (e: WheelEvent) => {
       e.preventDefault()
       const step = Math.max(-120, Math.min(120, e.deltaY))
@@ -917,31 +934,52 @@ function Layers({ data, uniforms, shot, playing, reduced, startLayer, startProgr
   // so that switching shots never stalls on a shader compile.
   useEffect(() => {
     const all: Mesh[] = [...layers.flatMap((l) => l.meshes), ...layers.flatMap((l) => (l.cap ? [l.cap.mesh] : [])), ...layers.flatMap((l) => (l.mask ? [l.mask] : [])), films.filmMesh, films.resistMesh]
-    const visible = all.map((m) => m.visible)
-    const casts = all.map((m) => m.castShadow), culled = all.map((m) => m.frustumCulled)
-    // Everything drawn once, whatever the camera sees yet, so every buffer is on the GPU before the first switch.
-    all.forEach((m) => { m.visible = true; m.castShadow = true; m.frustumCulled = false })
+    let cancelled = false
     // Into an offscreen half-float target, like the effect composer's: programs drawn into a target
     // differ from those drawn to the screen (no tone mapping, linear output).
     const target = new WebGLRenderTarget(64, 64, { type: HalfFloatType })
-    const previous = gl.getRenderTarget()
-    try {
-      // A real render with the shadow map, in both material states: the shadow pass has its own
-      // programs (one per side) that compile() does not reach.
-      gl.setRenderTarget(target)
-      gl.shadowMap.needsUpdate = true
-      gl.render(scene, camera)
-      layers.forEach((l) => l.meshes.forEach((m) => { m.material = l.cut }))
-      gl.shadowMap.needsUpdate = true
-      gl.render(scene, camera)
-    } finally {
-      gl.setRenderTarget(previous)
-      target.dispose()
-      all.forEach((m, i) => { m.castShadow = casts[i]; m.frustumCulled = culled[i] })
-      layers.forEach((l) => l.meshes.forEach((m) => { m.material = l.front }))
-      all.forEach((m, i) => { m.visible = visible[i] })
+    // 1. Compile every material without blocking (parallel compile where the GPU driver offers it):
+    //    stand-ins that share geometry and material, so nothing on screen changes meanwhile.
+    const proxies = new Scene()
+    for (const m of all) {
+      proxies.add(new Mesh(m.geometry, m.material))
     }
-    gl.shadowMap.needsUpdate = true
+    for (const l of layers) for (const m of l.meshes) proxies.add(new Mesh(m.geometry, l.cut))
+    proxies.traverse((o) => { o.frustumCulled = false })
+    const previous = gl.getRenderTarget()
+    gl.setRenderTarget(target)
+    const compiled = gl.compileAsync(proxies, camera, scene).catch(() => undefined)
+    gl.setRenderTarget(previous)
+    // 2. Then, when the page is idle, draw everything once with the shadow map in both material
+    //    states, so every buffer is on the GPU and the shadow programs exist before the first switch.
+    const draw = () => {
+      if (cancelled) return
+      const visible = all.map((m) => m.visible)
+      const casts = all.map((m) => m.castShadow), culled = all.map((m) => m.frustumCulled)
+      all.forEach((m) => { m.visible = true; m.castShadow = true; m.frustumCulled = false })
+      const before = gl.getRenderTarget()
+      try {
+        gl.setRenderTarget(target)
+        gl.shadowMap.needsUpdate = true
+        gl.render(scene, camera)
+        layers.forEach((l) => l.meshes.forEach((m) => { m.material = l.cut }))
+        gl.shadowMap.needsUpdate = true
+        gl.render(scene, camera)
+      } finally {
+        gl.setRenderTarget(before)
+        all.forEach((m, i) => { m.castShadow = casts[i]; m.frustumCulled = culled[i] })
+        layers.forEach((l) => l.meshes.forEach((m) => { m.material = l.front }))
+        all.forEach((m, i) => { m.visible = visible[i] })
+        gl.shadowMap.needsUpdate = true
+      }
+    }
+    compiled.then(() => {
+      if (cancelled) return
+      const idle = (window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback
+      if (idle) idle(draw, { timeout: 600 })
+      else window.setTimeout(draw, 50)
+    })
+    return () => { cancelled = true; target.dispose() }
   }, [layers, films, gl, scene, camera])
   useEffect(() => () => {
     layers.forEach(({ meshes, front, cut, cap }) => {
@@ -955,7 +993,8 @@ function Layers({ data, uniforms, shot, playing, reduced, startLayer, startProgr
     films.geometry.dispose()
     for (const m of [films.film, films.resist]) { m.material.dispose(); m.cutMaterial.dispose(); m.depth.dispose() }
   }, [films])
-  const cellsCenter = useMemo((): [number, number] => [POSES.cells.target[0], POSES.cells.target[1]], [])
+  // The cutaway is centred on the labelled gate, wherever the camera looks from.
+  const cellsCenter = useMemo((): [number, number] => [GATE_CENTER[0], GATE_CENTER[1]], [])
   useFrame((_, dt) => {
     const scanning = shot === 'scan'
     if (playing && !(reduced && scanning)) time.current += Math.min(dt, 0.05)
@@ -1141,6 +1180,52 @@ function Labels({ anchors, overlay, uniforms, view }: { anchors: MutableRefObjec
   return null
 }
 
+/** Taps: what is under the pointer. Out at the whole die, which block of the die; in the real 3D
+ * window, the top-most layer the eye sees there (cut terraces and unbuilt levels skipped). */
+function Picker({ data, shot, uniforms, view, onPicked, tap }: {
+  data: StackData | null; shot: Shot; uniforms: StackUniforms; view: MutableRefObject<View>
+  onPicked: (hit: (PickHit & { x: number; y: number }) | null) => void
+  tap: MutableRefObject<((x: number, y: number) => void) | null>
+}) {
+  const { camera, size } = useThree()
+  useEffect(() => {
+    const raycaster = new Raycaster()
+    tap.current = (px, py) => {
+      raycaster.setFromCamera(new Vector2((px / size.width) * 2 - 1, -(py / size.height) * 2 + 1), camera)
+      const { origin, direction } = raycaster.ray
+      const exag = uniforms.uExag.value
+      const at = (z: number): [number, number] | null => {
+        if (Math.abs(direction.y) < 1e-6) return null
+        const t = (z * exag - origin.y) / direction.y
+        return t > 0 ? [origin.x + direction.x * t, -(origin.z + direction.z * t)] : null
+      }
+      const v = view.current
+      let hit: PickHit | null = null
+      let point: [number, number] | null = null
+      if (v.windowOpen < 0.5 || !data) {
+        point = at(GLASS_TOP)
+        if (point) hit = pickDie(point[0], point[1], DIE_PADS)
+      } else {
+        const built = shot === 'scan' ? builtLayers(v.slit.layer) : null
+        hit = pickStack(data, (id) => (point = at(topOf(id))), (id, x, y) => {
+          if (shot === 'corner' && (FRONT_END.has(id) || WIDE_SKIP.has(id))) return false
+          if (built && !built(id)) return false
+          if (shot === 'cells') {
+            const cut = terraceBox(TERRACE[id] ?? 0, GATE_CENTER)
+            if (cut && x > cut[0] && x < cut[2] && y > cut[1] && y < cut[3]) return false
+          }
+          return true
+        })
+        if (!hit) { point = at(SURFACE); hit = point ? { id: 'si', title: '硅表面', note: '层间绝缘没画' } : null }
+      }
+      if (import.meta.env.DEV) (window as unknown as { __czLastPick?: unknown }).__czLastPick = { hit, point, exag, open: v.windowOpen, shot }
+      onPicked(hit ? { ...hit, x: px, y: py } : null)
+    }
+    return () => { tap.current = null }
+  })
+  return null
+}
+
 function Ready({ onReady }: { onReady: () => void }) {
   const frames = useRef(0)
   useFrame(() => {
@@ -1167,21 +1252,24 @@ function Capture({ target }: { target: MutableRefObject<(() => string | null) | 
 /** Hold the frame rate: drop the render scale when frames run long, raise it again when there is room.
  * The scale lives in the parent's state, so a re-render of the canvas keeps it. */
 function AdaptiveResolution({ max, min, dpr, onChange }: { max: number; min: number; dpr: number; onChange: (dpr: number) => void }) {
-  const state = useRef({ time: 0, frames: 0, good: 0 })
+  const state = useRef({ time: 0, frames: 0, good: 0, bad: 0, age: 0 })
   const current = useRef(dpr)
   current.current = dpr
   useFrame((_, dt) => {
     const s = state.current
-    // Ignore stalls (tab hidden, a shader compile): they say nothing about steady cost.
-    if (dt > 0.25) return
+    s.age += Math.min(dt, 0.1)
+    // Ignore stalls (tab hidden, a shader compile) and the first seconds, while the 3D window is
+    // built in the background: one-off work says nothing about the steady cost of a frame.
+    if (dt > 0.25 || s.age < 5) return
     s.time += dt; s.frames++
     if (s.time < 1.2) return
     const fps = s.frames / s.time
     s.time = 0; s.frames = 0
     const d = current.current
-    if (fps < 54 && d > min) { s.good = 0; onChange(Math.max(min, +(d - 0.15).toFixed(2))) }
-    else if (fps > 59 && d < max) { if (++s.good >= 5) { s.good = 0; onChange(Math.min(max, +(d + 0.1).toFixed(2))) } }
-    else s.good = 0
+    // Down only after two slow windows in a row; back up after three good ones.
+    if (fps < 52 && d > min) { s.good = 0; if (++s.bad >= 2) { s.bad = 0; onChange(Math.max(min, +(d - 0.15).toFixed(2))) } }
+    else if (fps > 58 && d < max) { s.bad = 0; if (++s.good >= 3) { s.good = 0; onChange(Math.min(max, +(d + 0.1).toFixed(2))) } }
+    else { s.good = 0; s.bad = 0 }
   })
   return null
 }
@@ -1217,6 +1305,8 @@ export type StackSceneProps = {
   onReady: () => void
   onInteract: () => void
   onZoomPast: (direction: 1 | -1) => void
+  /** A tap found something (canvas px), or nothing. */
+  onPicked: (hit: (PickHit & { x: number; y: number }) | null) => void
 }
 
 function padRects(data: StackData | null) {
@@ -1240,7 +1330,7 @@ export const StackScene = memo(function StackScene(props: StackSceneProps) {
   const uniforms = useMemo(() => createStackUniforms(), [])
   useMemo(() => { uniforms.uField.value.set(FIELD[0], FIELD[1], FIELD[2], FIELD[3]); uniforms.uFronts.value = [SCAN.fronts.develop, SCAN.fronts.etch, SCAN.fronts.strip] }, [uniforms])
   useMemo(() => {
-    const [x, y] = POSES.cells.target
+    const [x, y] = GATE_CENTER
     uniforms.uFocus.value.set(x, y, 1.4, 3.6)
     // The labelled gate: one poly finger where it crosses active area (0.150 µm across).
     uniforms.uMark.value.set(288.435, 512.255, 288.585, 513.255)
@@ -1252,11 +1342,14 @@ export const StackScene = memo(function StackScene(props: StackSceneProps) {
   const pose = POSES[props.shot]
   const view = useRef<View>({ baseAzimuth: pose.azimuth, distance: pose.distance, fogFar: 2.3, settled: false, strayed: false, pull: 0, elevation: pose.elevation, tx: pose.target[0], ty: pose.target[1], goalExag: pose.exag, windowOpen: windowOpen(pose.distance), lightAzimuth: pose.azimuth, dragging: false, baseDistance: pose.distance, slit: { x: 1e9, dir: 1, sweeping: false, top: 0, layer: null } })
   const scanTop = useRef(STACK.met5.z1)
+  const tapApi = useRef<((x: number, y: number) => void) | null>(null)
+  const onTap = useCallback((x: number, y: number) => tapApi.current?.(x, y), [])
   const mobile = props.quality === 'mobile'
   const pads = useMemo(() => padRects(props.data), [props.data])
   const deviceRatio = typeof window === 'undefined' ? 1 : window.devicePixelRatio || 1
-  // Desktop renders at most 1.5× and phones 1.2× (then adapts down): Retina at 2× halved the frame rate.
-  const maxDpr = DPR_OVERRIDE ?? Math.min(deviceRatio, mobile ? 1.2 : 1.5)
+  // At most 1.5× on desktops and 1.6× on phones held either way (then adapts down if frames run
+  // long): Retina at a full 2× halved the frame rate.
+  const maxDpr = DPR_OVERRIDE ?? Math.min(deviceRatio, mobile ? 1.6 : 1.5)
   const [dpr, setDpr] = useState(maxDpr)
   const post = QUALITY_OVERRIDE?.post ?? true
   return <Canvas
@@ -1274,10 +1367,11 @@ export const StackScene = memo(function StackScene(props: StackSceneProps) {
     <Slit uniforms={uniforms} active={slitActive} />
     <MaskPlate uniforms={uniforms} active={slitActive} />
     <Dielectric uniforms={uniforms} pads={pads} show={glazed} view={view} />
-    <Rig shot={props.shot} playing={props.playing} reduced={props.reduced} uniforms={uniforms} revision={props.revision} onInteract={props.onInteract} onZoomPast={props.onZoomPast} debugPose={props.debugPose} view={view} api={props.rigApi} />
+    <Rig shot={props.shot} playing={props.playing} reduced={props.reduced} uniforms={uniforms} revision={props.revision} onInteract={props.onInteract} onZoomPast={props.onZoomPast} onTap={onTap} debugPose={props.debugPose} view={view} api={props.rigApi} />
+    <Picker data={props.data} shot={props.shot} uniforms={uniforms} view={view} onPicked={props.onPicked} tap={tapApi} />
     <Labels anchors={props.anchors} overlay={props.overlay} uniforms={uniforms} view={view} />
     <Capture target={props.capture} />
-    {!DPR_OVERRIDE && <AdaptiveResolution max={maxDpr} min={mobile ? 0.9 : 1} dpr={dpr} onChange={setDpr} />}
+    {!DPR_OVERRIDE && <AdaptiveResolution max={maxDpr} min={mobile ? 1.1 : 1} dpr={dpr} onChange={setDpr} />}
     {props.dieTextures && (props.shot === 'die' || props.data) && <Ready onReady={props.onReady} />}
     {post ? <EffectComposer multisampling={0} enableNormalPass={false}>
       {AA ? <SMAA /> : <></>}

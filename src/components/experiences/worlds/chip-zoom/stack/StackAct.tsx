@@ -5,23 +5,47 @@ import { useShareCapture, useShareableState } from '~/components/experiences/use
 import { useExperienceI18n } from '~/i18n/experience'
 import { useI18n } from '~/i18n/index'
 import type { ShareState } from '~/lib/share-state'
-import { loadStack } from './czs'
+import { loadStack, type StackFile } from './czs'
 import { DIE_PADS, loadDieTextures, type DieTextures } from './die'
 import { exagLabel, MASK, POSES, SCAN, SHOTS, zoomNeighbour, type ScanPhase, type Shot, type ShotPose } from './shots'
 import { BUILD_ORDER, FEED_KIND, FEED_NAMES, STACK, SURFACE, thickness, type BuildLayer } from './sky130'
 import { StackScene, type FrameInfo, type LabelAnchor, type Overlay, type RigApi, type StackData } from './StackScene'
+import type { PickHit } from './pick'
+import { GhostHint } from '~/components/experiences/GhostHint'
 import cornerUrl from './data/corner.czs?url'
 import cellsUrl from './data/cells.czs?url'
 
+/** Narrow screens, and phones on their side (little height), get the shorter texts. */
+const NARROW = '(max-width: 720px), (max-height: 520px)'
 const LAYER_TAG: Record<BuildLayer, string> = { li1: 'li1', met1: 'met1', met2: 'met2', met3: 'met3', met4: 'met4', met5: 'met5' }
 const POSTER = { mobile: '/assets/posters/mobile/chip-zoom.webp', desktop: '/assets/posters/desktop/chip-zoom.webp', master: '/assets/posters/chip-zoom.webp' }
 
 /** One download per page, shared by every mount (StrictMode mounts twice; returning from the
  * journey mounts again). Started as soon as this module is evaluated, before the first render. */
 let stackData: Promise<StackData> | null = null
+/** Decode in a worker (the varint streams are a few megabytes once inflated); fall back to the page. */
+function loadInWorker(url: string): Promise<StackFile> {
+  if (typeof Worker === 'undefined') return loadStack(url)
+  return new Promise((resolve, reject) => {
+    let worker: Worker
+    try {
+      worker = new Worker(new URL('./czs.worker.ts', import.meta.url), { type: 'module' })
+    } catch {
+      loadStack(url).then(resolve, reject)
+      return
+    }
+    worker.onmessage = (event: MessageEvent<{ file?: StackFile; error?: string }>) => {
+      worker.terminate()
+      if (event.data.file) resolve(event.data.file)
+      else reject(new Error(event.data.error ?? 'Layout worker failed'))
+    }
+    worker.onerror = () => { worker.terminate(); loadStack(url).then(resolve, reject) }
+    worker.postMessage({ id: 0, url: new URL(url, window.location.href).href })
+  })
+}
 function loadStackData() {
   if (!stackData) {
-    stackData = Promise.all([loadStack(cornerUrl), loadStack(cellsUrl)]).then(([corner, cells]) => ({ corner, cells }))
+    stackData = Promise.all([loadInWorker(cornerUrl), loadInWorker(cellsUrl)]).then(([corner, cells]) => ({ corner, cells }))
     stackData.catch(() => { stackData = null })
   }
   return stackData
@@ -71,6 +95,26 @@ export function StackAct({ controls, initialShot, initialLayer, initialProgress 
   const [failed, setFailed] = useState(false)
   const [retry, setRetry] = useState(0)
   const [ready, setReady] = useState(false)
+  // The opening only needs the die pictures: the real 3D window is built after it is on screen.
+  const [holdLayers, setHoldLayers] = useState(initialShot === 'die')
+  const [pick, setPick] = useState<(PickHit & { x: number; y: number; n: number }) | null>(null)
+  const onPicked = useCallback((hit: (PickHit & { x: number; y: number }) | null) => {
+    controls.registerInteraction()
+    setPick(hit ? { ...hit, n: Date.now() } : null)
+  }, [controls])
+  useEffect(() => {
+    if (!pick) return
+    const timer = window.setTimeout(() => setPick(null), 3800)
+    return () => window.clearTimeout(timer)
+  }, [pick])
+  useEffect(() => { setPick(null) }, [shot])
+  // After a while on the opening without moving on, the next shot button glows once.
+  const [nudge, setNudge] = useState(false)
+  useEffect(() => {
+    if (shot !== 'die' || !ready) { setNudge(false); return }
+    const timer = window.setTimeout(() => setNudge(true), 9000)
+    return () => window.clearTimeout(timer)
+  }, [shot, ready])
   const [loadingGone, setLoadingGone] = useState(false)
   const [playing, setPlaying] = useState(!initialPaused)
   const progress = useRef(initialProgress)
@@ -81,7 +125,7 @@ export function StackAct({ controls, initialShot, initialLayer, initialProgress 
   const [exag, setExag] = useState(POSES[initialShot].exag)
   const reduced = useMemo(() => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches, [])
   const compact = useMemo(() => typeof window !== 'undefined' && window.matchMedia('(pointer: coarse) and (max-width: 820px)').matches, [])
-  const [narrow, setNarrow] = useState(() => typeof window !== 'undefined' && window.matchMedia('(max-width: 720px)').matches)
+  const [narrow, setNarrow] = useState(() => typeof window !== 'undefined' && window.matchMedia(NARROW).matches)
   const pose = useMemo(debugPose, [])
   const anchors = useRef<LabelAnchor[]>([])
   const overlay = useRef<Overlay>({ zones: [], scaleBar: null, scaleText: null })
@@ -107,7 +151,18 @@ export function StackAct({ controls, initialShot, initialLayer, initialProgress 
     return () => window.clearTimeout(timer)
   }, [ready])
   useEffect(() => {
-    const query = window.matchMedia('(max-width: 720px)')
+    if (!holdLayers || !ready) return
+    const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number; cancelIdleCallback?: (id: number) => void }
+    let idle = 0
+    const timer = window.setTimeout(() => {
+      if (w.requestIdleCallback) idle = w.requestIdleCallback(() => setHoldLayers(false), { timeout: 2500 })
+      else setHoldLayers(false)
+    }, 1600)
+    return () => { window.clearTimeout(timer); if (idle && w.cancelIdleCallback) w.cancelIdleCallback(idle) }
+  }, [holdLayers, ready])
+  useEffect(() => { if (shot !== 'die') setHoldLayers(false) }, [shot])
+  useEffect(() => {
+    const query = window.matchMedia(NARROW)
     const change = () => setNarrow(query.matches)
     query.addEventListener('change', change)
     return () => query.removeEventListener('change', change)
@@ -286,11 +341,15 @@ export function StackAct({ controls, initialShot, initialLayer, initialProgress 
         : [`${tx('竖直放大')} ×${exagLabel(exag)}`, tx('几步合成一扫：真实工艺每一步都对整片晶圆做完，才做下一步'), tx('以扫描式光刻机为例：掩模上的图形其实大 4 倍，经镜头缩小投下来；掩模和光缝都不按比例，真实的光是看不见的紫外光'), tx('胶的颜色和潜像亮度是示意；层间绝缘没画')]
   return <div className="cz-stack" ref={root} data-shot={shot} data-ready={ready} data-layer={scanning ? layer : ''} data-card={card}>
     <div className="cz-stack-canvas" aria-label={tx('一颗真芯片的金属层立体堆叠，可拖动旋转、滚轮缩放、双击复位')}>
-      <StackScene data={data} shot={shot} playing={playing} reduced={reduced} startLayer={startLayer} startProgress={initialProgress} revision={revision}
+      <StackScene data={holdLayers ? null : data} shot={shot} playing={playing} reduced={reduced} startLayer={startLayer} startProgress={initialProgress} revision={revision}
         quality={compact ? 'mobile' : 'high'} anchors={anchors} overlay={overlay} rigApi={rigApi} capture={capture} focusGlow={focusGlow}
-        debugPose={pose} dieTextures={dieTextures} onFrame={onFrame} onReady={onReady} onInteract={interact} onZoomPast={onZoomPast} />
+        debugPose={pose} dieTextures={dieTextures} onFrame={onFrame} onReady={onReady} onInteract={interact} onZoomPast={onZoomPast} onPicked={onPicked} />
     </div>
     <div className="cz-stack-vignette" aria-hidden="true" />
+    {pick && <div key={pick.n} className="cz-stack-pick" data-experience-overlay="true" role="status" style={{ '--px': `${pick.x}px`, '--py': `${pick.y}px` } as CSSProperties}>
+      <i aria-hidden="true" /><strong>{tx(pick.title)}</strong>{pick.note && <small>{tx(pick.note)}</small>}
+    </div>}
+    {ready && <GhostHint worldId="chip-zoom" gesture={{ type: 'drag', target: '.cz-stack-canvas', dx: 150, dy: -24, label: '拖动转一转，滚轮推近，点一下看是什么' }} delay={3200} />}
     {!loadingGone && <div className="cz-stack-loading" role="status" data-poster={initialShot === 'die'}>
       {initialShot === 'die' && <picture>
         <source media="(max-width: 720px)" srcSet={POSTER.mobile} type="image/webp" />
@@ -334,7 +393,7 @@ export function StackAct({ controls, initialShot, initialLayer, initialProgress 
 
     <nav ref={bar} className="cz-stack-bar" data-experience-overlay="true" aria-label={tx('镜头')}>
       <div className="cz-stack-shots" role="group">
-        {SHOTS.map((s) => <button key={s} type="button" aria-pressed={shot === s} onClick={() => choose(s)}>
+        {SHOTS.map((s) => <button key={s} type="button" aria-pressed={shot === s} data-next={nudge && s === 'corner'} onClick={() => choose(s)}>
           {/* “标准单元” is “Standard cell” in the journey; the bar needs a word that fits a phone. */}
           {s === 'die' ? tx('整颗芯片') : s === 'corner' ? tx('芯片一角') : s === 'cells' ? (locale === 'en' ? 'Cells' : tx('标准单元')) : tx('扫描曝光')}
         </button>)}
