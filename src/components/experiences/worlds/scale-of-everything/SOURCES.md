@@ -66,8 +66,8 @@ test the engine, not measurements.
   nearer than Proxima Centauri (1.30 pc).
 
 ### `hyg`
-- Star positions, absolute magnitudes and B−V colours: the HYG database v3 (see
-  `scene/cosmic/README.md` and the asset table below for the exact file, licence and credit).
+- Star positions, absolute magnitudes and B−V colours: the HYG database v4.1 (CC BY-SA 4.0,
+  astronexus; see `scene/cosmic/README.md` for the exact file, licence and credit).
 
 ## Solar system
 
