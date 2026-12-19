@@ -61,6 +61,7 @@ uniform vec3 uBodyB;   // stage axis: top (local)
 uniform vec3 uLegA[4]; // leg hinge points (local)
 uniform vec3 uLegB[4]; // leg feet (local)
 uniform float uOccluders;
+uniform vec2 uMesh; // radius and height of the deck-fire mesh (the march cylinder may be smaller)
 uniform sampler3D uNoise;
 varying vec3 vLocal;
 varying vec3 vCameraLocal;
@@ -216,6 +217,8 @@ void sampleFire(vec3 p, float dt, inout vec3 color, inout float transmittance) {
   float r = length(p.xz);
   float y = max(p.y, 0.0);
   float R = max(uReach, 2.5);
+  // Outside both the flame and the smoke envelope: nothing to fetch.
+  if (r > 1.8 * R || y > 4.0 + 13.0 * uRise + 6.0 * uImpinge) return;
   vec2 dir = p.xz / max(r, 0.8);
   // Wall jet: fast out along the deck, slower and rising further out. Tongues are drawn out
   // upward (the noise is stretched vertically) and the finest octave only ruffles them, so a
@@ -270,8 +273,8 @@ void main() {
   vec3 ro = vCameraLocal;
   vec3 rd = normalize(vLocal - vCameraLocal);
   vec2 span = bounds(ro, rd, uRadius, uLength, uMode);
-  // Camera outside: front faces only. Inside: the back faces carry the whole march.
-  bool inside = span.x < 0.0;
+  // Camera outside the mesh: front faces only. Inside it: the back faces carry the whole march.
+  bool inside = uMode > 1.5 ? (length(ro.xz) < uMesh.x && ro.y > 0.0 && ro.y < uMesh.y) : span.x < 0.0;
 
   if (gl_FrontFacing == inside) discard;
   span.x = max(span.x, 0.0);
@@ -352,6 +355,7 @@ function volumeMaterial(mode: number, steps: number, noise: T.Texture) {
       uLegA: { value: [0, 1, 2, 3].map(() => new T.Vector3(0, 1e5, 0)) },
       uLegB: { value: [0, 1, 2, 3].map(() => new T.Vector3(0, 1e5 + 1, 0)) },
       uOccluders: { value: 0 },
+      uMesh: { value: new T.Vector2(FIRE_VOLUME.radius, FIRE_VOLUME.height) },
 
       uNoise: { value: noise },
     },
@@ -383,7 +387,7 @@ export function buildPlume(quality: PlumeQuality, noise: T.Texture) {
   const high = quality === 'high'
   const jetLength = 54
   const jetRadius = 5.2
-  const jetMaterial = volumeMaterial(0, high ? 30 : 16, noise)
+  const jetMaterial = volumeMaterial(0, high ? 22 : 14, noise)
   const jet = new T.Mesh(new T.CylinderGeometry(jetRadius, jetRadius, jetLength, 32, 1, false).translate(0, -jetLength / 2, 0), jetMaterial)
   // Drawn after the smoke: the flame shows through it, as it does on camera.
   jet.renderOrder = 7
@@ -397,7 +401,7 @@ export function buildPlume(quality: PlumeQuality, noise: T.Texture) {
   gg.frustumCulled = false
   ggMaterial.uniforms.uLength.value = ggLength
   ggMaterial.uniforms.uRadius.value = 1.7
-  const wallMaterial = volumeMaterial(2, high ? 34 : 16, noise)
+  const wallMaterial = volumeMaterial(2, high ? 24 : 14, noise)
   const wall = new T.Mesh(
     new T.CylinderGeometry(FIRE_VOLUME.radius, FIRE_VOLUME.radius, FIRE_VOLUME.height, 48, 1, false).translate(0, FIRE_VOLUME.height / 2, 0),
     wallMaterial,
@@ -417,6 +421,17 @@ export function buildPlume(quality: PlumeQuality, noise: T.Texture) {
     setSteps(jetSteps: number, fireSteps: number) {
       jetMaterial.uniforms.uSteps.value = jetSteps
       wallMaterial.uniforms.uSteps.value = fireSteps
+    },
+    /**
+     * Fit the fire's bounding cylinder to its reach and how high the smoke has risen, so the march
+     * covers no more screen and no more empty air than it needs.
+     */
+    fitFire(reach: number, rise: number) {
+      const radius = Math.min(FIRE_VOLUME.radius, 1.8 * Math.max(reach, 2.5) + 1)
+      const height = Math.min(FIRE_VOLUME.height, 5 + 13 * rise + 6)
+      // The mesh keeps its full size; rays that miss the fitted cylinder leave at once.
+      wallMaterial.uniforms.uRadius.value = radius
+      wallMaterial.uniforms.uLength.value = height
     },
     setTime(time: number) {
       for (const m of materials) m.uniforms.uTime.value = time
