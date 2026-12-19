@@ -63,6 +63,7 @@ for (const pan of [false, true]) {
   describe(`continuity (${pan ? 'focus pans to Sun and galactic centre' : 'focus pinned to HOME'})`, () => {
     it('re-anchoring changes nothing: the same view from neighbouring anchors agrees to < 1e-3 px', () => {
       let worst = 0
+      let where = ''
       for (const e of anchorEdges(graph)) {
         for (const ds of [-0.2, -0.01, 0.01, 0.2]) {
           const s = e + ds
@@ -75,12 +76,17 @@ for (const pan of [false, true]) {
             const b = screens(graph, forced, probes)
             a.forEach((p, k) => {
               const q = b[k]
-              if (p && q) worst = Math.max(worst, Math.hypot(p[0] - q[0], p[1] - q[1]))
+              if (!p || !q) return
+              const d = Math.hypot(p[0] - q[0], p[1] - q[1])
+              if (d > worst) {
+                worst = d
+                where = `${probes[k].id} v=${probes[k].v.map((x) => x.toPrecision(3))} s=${s.toFixed(3)} ${auto.anchor}→${graph.axis[j]} p=${p.map((x) => x.toFixed(2))} q=${q.map((x) => x.toFixed(2))}`
+              }
             })
           }
         }
       }
-      console.log(`anchor independence (pan=${pan}): max ${worst.toExponential(2)} px`)
+      console.log(`anchor independence (pan=${pan}): max ${worst.toExponential(2)} px ${where}`)
       expect(worst).toBeLessThan(1e-3)
     })
 
@@ -108,7 +114,7 @@ for (const pan of [false, true]) {
             const jump = moved - expected
             if (jump > worstJump) {
               worstJump = jump
-              where = `${probes[k].id} at s=${s.toFixed(3)}`
+              where = `${probes[k].id} v=${probes[k].v.map((x) => x.toPrecision(3))} at s=${s.toFixed(3)} moved ${moved.toFixed(3)} expected ${expected.toFixed(3)} anchors ${cameraAt(graph, s - DS).anchor}→${cam.anchor}`
             }
           })
           prev = cur
