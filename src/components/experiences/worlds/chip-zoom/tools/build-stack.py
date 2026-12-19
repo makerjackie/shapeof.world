@@ -56,8 +56,10 @@ POST_SIZE = {'licon': 170, 'mcon': 170, 'via1': 150, 'via2': 200, 'via3': 200, '
 # the power straps and part of the housekeeping block. Coordinates in um.
 CORNER = (2948.0, 0.0, 3588.0, 640.0)
 CORNER_LAYERS = ['met1', 'via1', 'met2', 'via2', 'met3', 'via3', 'met4', 'via4', 'met5', 'pad']
-# A patch of housekeeping standard cells, with every front-end layer for the close-up.
-CELLS = (3214.0, 500.0, 3266.0, 534.0)
+# A patch of housekeeping standard cells, with every front-end layer, for the close-up and
+# the scan (each scanned level has real geometry under the camera, down to li1).
+# Its right edge is the edge of the housekeeping block (x 3271.73 um).
+CELLS = (3148.0, 460.0, 3272.0, 590.0)
 CELL_LAYERS = ['nwell', 'diff', 'tap', 'poly', 'licon', 'li1', 'mcon']
 # met1 runs better as vertical slabs, the rest horizontal (fewer pieces after decomposition).
 AXIS = {'met1': 'v', 'met3': 'v', 'poly': 'v'}

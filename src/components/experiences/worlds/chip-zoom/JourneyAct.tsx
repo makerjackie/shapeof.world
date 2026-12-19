@@ -9,13 +9,12 @@ import { LogicLab } from './LogicLab'
 import { PALETTE, PEEL_LAYERS, transistorState, type Layout } from './model'
 import { STAGES, SCALES, SCALE_MIN, SCALE_MAX, stageIndex, ruler, formatLength, fittedFieldScale, type Stage, type TransistorKind } from './scale-model'
 import { useJourney } from './use-journey'
-import layoutUrl from './data/alu-layout.json.gz?url'
-import { decodeLayout } from './load-layout'
+import { loadJourneyLayout } from './journey-preload'
 const query=(name:string)=>typeof window==='undefined'?null:new URLSearchParams(window.location.search).get(name)
 const initialStage=():Stage=>{const value=query('stage')??query('view');return STAGES.some(s=>s.id===value)?value as Stage:'phone'}
 /** The original seven-scale journey and the adder lab (C0 version). Kept reachable behind the
  * opening scene until the continuous zoom journey is rebuilt; see the C1 report. */
-export function JourneyAct({controls,initialLogic=false,onOpening}:{controls:ExperienceControls;initialLogic?:boolean;onOpening:()=>void}) {
+export function JourneyAct({controls,initialLogic=false,onOpening,backdrop=null}:{controls:ExperienceControls;initialLogic?:boolean;onOpening:()=>void;backdrop?:string|null}) {
  const tx=useExperienceI18n(),opening=useRef(0),sceneElement=useRef<HTMLDivElement>(null),frameElement=useRef<HTMLDivElement>(null),panelElement=useRef<HTMLElement>(null)
  const [layout,setLayout]=useState<Layout|null>(null),[failed,setFailed]=useState(false),[retry,setRetry]=useState(0),[ready,setReady]=useState(false)
  const [peeled,setPeeled]=useState(()=>initialStage()==='cell'?5:0),[spacing,setSpacing]=useState(.1),[tilt,setTilt]=useState(0)
@@ -34,9 +33,10 @@ export function JourneyAct({controls,initialLogic=false,onOpening}:{controls:Exp
   const observer=new ResizeObserver(measure);observer.observe(el);observer.observe(scene);measure();return()=>observer.disconnect()
  },[])
  useEffect(()=>{
-  const abort=new AbortController();setFailed(false)
-  fetch(layoutUrl,{signal:abort.signal}).then(r=>{if(!r.ok)throw new Error(`Layout HTTP ${r.status}`);return r.arrayBuffer()}).then(buffer=>{if(!abort.signal.aborted)setLayout(decodeLayout(buffer))}).catch(()=>{if(!abort.signal.aborted)setFailed(true)})
-  return()=>abort.abort()
+  // Shared with the opening's prefetch: one download per page, nothing to abort.
+  let live=true;setFailed(false)
+  loadJourneyLayout().then(next=>{if(live)setLayout(next)}).catch(()=>{if(live)setFailed(true)})
+  return()=>{live=false}
  },[retry])
  useEffect(()=>{const el=panelElement.current;if(!el)return;const observer=new ResizeObserver(entries=>setPanelHeight(entries[0].borderBoxSize?.[0]?.blockSize??el.getBoundingClientRect().height));observer.observe(el);return()=>observer.disconnect()},[])
  useEffect(()=>{
@@ -65,7 +65,7 @@ export function JourneyAct({controls,initialLogic=false,onOpening}:{controls:Exp
   <div className="cz-frame" ref={frameElement} aria-hidden="true"/>
   <div className="cz-scene" ref={sceneElement} style={{'--fl':`${frame.left}px`,'--ft':`${frame.top}px`,'--fr':`${frame.right}px`,'--fb':`${frame.bottom}px`} as CSSProperties} aria-label={tx('可旋转和连续缩放的芯片旅程')}>
    {layout&&<ChipScene layout={layout} scale={scale} fieldScale={fieldScale} peeled={peeled} spacing={spacing} frame={frame} gate={gate} drain={drain} playing={playing} speed={speed} tilt={tilt} revision={revision} kind={kind} cutaway={cutaway} phoneOpen={phoneOpen} packageOpen={packageOpen} region={region} onRegion={id=>{interact();setRegion(id)}} onInteract={interact} onReady={onReady} onNext={next}/>}
-   {!ready&&<div className="cz-loading" role="status">{failed?<>{tx('版图加载失败')}<button onClick={()=>setRetry(v=>v+1)}>{tx('重新加载')}</button></>:tx('正在展开真实版图')}</div>}
+   {!ready&&<div className="cz-loading" role="status" style={backdrop?{backgroundImage:`url(${backdrop})`,backgroundSize:'cover',backgroundPosition:'center'}:undefined}>{failed?<>{tx('版图加载失败')}<button onClick={()=>setRetry(v=>v+1)}>{tx('重新加载')}</button></>:tx('正在展开真实版图')}</div>}
   </div>
   <div className="cz-heading"><p>{stage==='layers'||stage==='cell'?tx('真实开放版图'):stage==='atoms'?tx('硅晶格模型'):tx('结构示意')}</p><h1>{titles[index]}</h1><span>{subtitles[index]}</span></div>
   <nav className="cz-ladder" aria-label={tx('探索尺度')}>

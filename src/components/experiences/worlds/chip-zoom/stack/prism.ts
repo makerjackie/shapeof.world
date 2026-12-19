@@ -8,25 +8,42 @@ import type { Section } from './czs'
 /** Uniforms shared by every layer material (one object, so one update per frame). */
 export type StackUniforms = {
   uExag: IUniform<number>
-  /** Scan: slit centre along layout x (µm); conductor lag behind it; via rise length. */
+  /** Scan: slit position along layout x (µm) and its direction of travel (+1 / -1). */
   uSweep: IUniform<number>
-  uLag: IUniform<number>
+  uDir: IUniform<number>
+  /** Distances behind the slit (µm) where the resist is developed, the film etched, the resist stripped. */
+  uFronts: IUniform<[number, number, number]>
+  /** The scanned field (x0, y0, x1, y1, µm). */
+  uField: IUniform<Vector4>
+  /** Contacts or vias finished (0–1), conductor film deposited (0–1), resist coated (0–1). */
   uRise: IUniform<number>
+  uDeposit: IUniform<number>
+  uCoat: IUniform<number>
   uSlit: IUniform<Color>
   uSlitWidth: IUniform<number>
   uSlitPower: IUniform<number>
   /** Front-end layers dissolve between these camera distances (µm). */
   uFade: IUniform<[number, number]>
   uCamera: IUniform<[number, number, number]>
-  /** How strongly the oxide above dims deeper layers (per µm); zero in the close-up. */
+  /** Oxide haze: deeper metal is seen through more dielectric (per µm below uTopZ). */
   uGlassK: IUniform<number>
+  uTopZ: IUniform<number>
+  uTint: IUniform<Color>
+  /** Close-up: everything away from the focus (x, y, r0, r1) is dimmed by uFocusDim. */
+  uFocus: IUniform<Vector4>
+  uFocusDim: IUniform<number>
+  /** A rectangle (x0, y0, x1, y1) picked out on layers with uGlow > 0: the labelled gate. */
+  uMark: IUniform<Vector4>
 }
 
 export function createStackUniforms(): StackUniforms {
   return {
-    uExag: { value: 6 }, uSweep: { value: 1e9 }, uLag: { value: 2.5 }, uRise: { value: 2 },
+    uExag: { value: 5 }, uSweep: { value: 1e9 }, uDir: { value: 1 }, uFronts: { value: [13, 27, 41] },
+    uField: { value: new Vector4(0, 0, 640, 640) }, uRise: { value: 1 }, uDeposit: { value: 1 }, uCoat: { value: 1 },
     uSlit: { value: new Color('#a9c1ff') }, uSlitWidth: { value: 1.2 }, uSlitPower: { value: 0 },
-    uFade: { value: [1e9, 2e9] }, uCamera: { value: [0, 0, 0] }, uGlassK: { value: 0.075 },
+    uFade: { value: [1e9, 2e9] }, uCamera: { value: [0, 0, 0] },
+    uGlassK: { value: 0.28 }, uTopZ: { value: 6.63 }, uTint: { value: new Color(0.03, 0.05, 0.056) },
+    uFocus: { value: new Vector4(0, 0, 1e9, 2e9) }, uFocusDim: { value: 0 }, uMark: { value: new Vector4(0, 0, -1, -1) },
   }
 }
 
@@ -66,6 +83,11 @@ export function sectionTraps(section: Section): { data: Float32Array; axis: 'h' 
   return { data, axis: 'h' }
 }
 
+/** One rectangle as a trapezoid record (axis 'h'). */
+export function rectTrap(x0: number, y0: number, x1: number, y1: number) {
+  return new Float32Array([y0, y1, x0, x1, x0, x1])
+}
+
 export function prismGeometry(data: Float32Array, axis: 'h' | 'v') {
   prisms ??= { h: unitPrism(false), v: unitPrism(true) }
   const base = prisms[axis]
@@ -80,17 +102,25 @@ export function prismGeometry(data: Float32Array, axis: 'h' | 'v') {
   return geometry
 }
 
-/** 0 static, 1 conductor drawn behind the slit, 2 contact or via rising just ahead of it. */
-export type GrowMode = 0 | 1 | 2
+/**
+ * 0 complete; 1 the conductor being patterned (exists only where the etch has passed);
+ * 2 a contact or via finishing (rises with uRise); 3 a resist line left on the conductor
+ * (until the strip front); 4 the blanket conductor film (ahead of the etch front);
+ * 5 the blanket resist (ahead of the develop front, with the latent image behind the slit).
+ */
+export type GrowMode = 0 | 1 | 2 | 3 | 4 | 5
 
 const VERTEX_HEAD = /* glsl */`
 attribute vec2 aSpan;
 attribute vec4 aEdge;
-uniform float uExag, uZ0, uZ1, uSweep, uLag, uRise, uMode;
+uniform float uExag, uZ0, uZ1, uSweep, uDir, uMode, uRise, uDeposit, uRetract;
+uniform vec3 uFronts;
+uniform vec4 uField;
 varying vec3 vLayout;
 varying vec4 vBox;
-varying float vHot;
 varying float vRel;
+vec2 czBehind(float a) { return uDir > 0.0 ? vec2(-1e9, uSweep - a) : vec2(uSweep + a, 1e9); }
+vec2 czAhead(float a) { return uDir > 0.0 ? vec2(uSweep - a, 1e9) : vec2(-1e9, uSweep + a); }
 vec3 prismLayout(vec3 p, vec3 n0, out vec3 nLayout) {
   float s = mix(aSpan.x, aSpan.y, p.y);
   float lo = mix(aEdge.x, aEdge.z, p.y), hi = mix(aEdge.y, aEdge.w, p.y);
@@ -100,30 +130,37 @@ vec3 prismLayout(vec3 p, vec3 n0, out vec3 nLayout) {
   if (n0.x < -0.5) nAS = normalize(vec2(-ds, aEdge.z - aEdge.x));
   else if (n0.x > 0.5) nAS = normalize(vec2(ds, -(aEdge.w - aEdge.y)));
   else if (abs(n0.y) > 0.5) nAS = vec2(0.0, n0.y);
+  // box: x0, x1, y0, y1 of this instance in layout space.
   vec4 box = vec4(min(aEdge.x, aEdge.z), max(aEdge.y, aEdge.w), aSpan.x, aSpan.y);
 #ifdef AXIS_V
   vec2 xy = vec2(s, a); vec2 nxy = nAS.yx; box = box.zwxy;
 #else
   vec2 xy = vec2(a, s); vec2 nxy = nAS;
 #endif
-  float z1 = uZ1;
-  vHot = 0.0;
-  if (uMode > 1.5) {
-    // A via rises from the layer below as the slit passes over its centre.
-    float cx = 0.5 * (box.x + box.y);
-    float grown = clamp((uSweep - cx) / max(uRise, 1e-4), 0.0, 1.0);
-    z1 = mix(uZ0, uZ1, grown * grown * (3.0 - 2.0 * grown));
-    if (grown <= 0.0) xy = vec2(cx, 0.5 * (box.z + box.w));
-    vHot = 1.0 - grown;
-  } else if (uMode > 0.5) {
-    // The conductor exists only where the slit has already passed, a little behind it.
-    xy.x = min(xy.x, uSweep - uLag);
-    box.y = min(box.y, uSweep - uLag);
+  float z0 = uZ0, z1 = uZ1;
+  // keep: x0, y0, x1, y1 of the region where this layer exists right now.
+  vec4 keep = vec4(-1e9, -1e9, 1e9, 1e9);
+  if (uMode > 0.5 && uMode < 1.5) { keep.xz = czBehind(uFronts.y); }
+  else if (uMode > 1.5 && uMode < 2.5) { z1 = mix(z0, z1, uRise); }
+  else if (uMode > 2.5) {
+    vec2 r = uMode < 3.5 ? czAhead(uFronts.z) : uMode < 4.5 ? czAhead(uFronts.y) : czAhead(uFronts.x);
+    keep = vec4(max(r.x, uField.x), uField.y, min(r.y, uField.z), uField.w);
+    if (uMode > 3.5 && uMode < 4.5) z1 = mix(z0, z1, max(uDeposit, 0.004));
   }
-  vBox = box;
+  z1 = mix(z1, z0, uRetract);
+  bool gone = keep.x >= keep.z || keep.y >= keep.w || box.y <= keep.x || box.x >= keep.z || box.w <= keep.y || box.z >= keep.w
+    || uRetract > 0.999 || (uMode > 1.5 && uMode < 2.5 && uRise < 0.002);
+  if (gone) {
+    // Every vertex of this instance on one point: nothing is drawn.
+    nLayout = vec3(0.0, 0.0, 1.0);
+    vBox = box; vRel = 0.0;
+    return vec3(box.x, box.z, -50.0);
+  }
+  xy = clamp(xy, keep.xy, keep.zw);
+  vBox = vec4(max(box.x, keep.x), min(box.y, keep.z), max(box.z, keep.y), min(box.w, keep.w));
   vRel = p.z;
   nLayout = vec3(nxy, n0.z);
-  return vec3(xy, mix(uZ0, z1, p.z));
+  return vec3(xy, mix(z0, z1, p.z));
 }
 `
 
@@ -143,13 +180,12 @@ function patchVertex(shader: WebGLProgramParametersWithUniforms, axis: 'h' | 'v'
 }
 
 const FRAGMENT_HEAD = /* glsl */`
-uniform vec4 uCutBox;
+uniform vec4 uCutBox, uField, uFocus, uMark;
 uniform vec2 uFade;
-uniform float uCutOn, uZ0, uZ1, uSweep, uLag, uMode, uSlitWidth, uSlitPower, uDepthShade, uGlassK;
-uniform vec3 uSlit, uCamera;
+uniform float uCutOn, uZ0, uZ1, uSweep, uDir, uMode, uSlitWidth, uSlitPower, uGlassK, uTopZ, uCoat, uFocusDim, uGlow, uEdge, uRetract;
+uniform vec3 uSlit, uCamera, uTint, uFronts, uLatent;
 varying vec3 vLayout;
 varying vec4 vBox;
-varying float vHot;
 varying float vRel;
 float czHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float czNoise(vec2 p) {
@@ -164,6 +200,12 @@ bool czDiscard() {
   float n = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
   if (keep < n) return true;
 #endif
+  if (uMode > 4.5) {
+    // Spin coating: the resist spreads out from the middle of the field.
+    vec2 c = 0.5 * (uField.xy + uField.zw);
+    float r = length((vLayout.xy - c) / (0.5 * (uField.zw - uField.xy))) / 1.4142;
+    if (r > uCoat) return true;
+  }
   return false;
 }
 `
@@ -175,62 +217,97 @@ export type LayerLook = {
   envMapIntensity?: number
   /** Fine front-end layers dissolve with camera distance. */
   fades?: boolean
+  /** Strength of the thin catch-light along top edges. */
+  edge?: number
+  /** Photoresist: thin-film colours from its slightly uneven spin-coated thickness. */
+  film?: boolean
 }
+
+/** Exposed photoresist bleaches: the latent image is lighter than the unexposed resist. */
+const LATENT = new Color('#f3dfae')
 
 export function prismMaterials(uniforms: StackUniforms, axis: 'h' | 'v', z0: number, z1: number, look: LayerLook) {
   const own = {
-    uZ0: { value: z0 }, uZ1: { value: z1 }, uMode: { value: 0 },
-    uCutBox: { value: new Vector4() }, uCutOn: { value: 0 },
-    // Lower layers sit under more of the stack and catch less light.
-    uDepthShade: { value: 0.72 + 0.28 * Math.min(1, z1 / 6.6) },
+    uZ0: { value: z0 }, uZ1: { value: z1 }, uMode: { value: 0 }, uRetract: { value: 0 },
+    uCutBox: { value: new Vector4() }, uCutOn: { value: 0 }, uGlow: { value: 0 }, uEdge: { value: look.edge ?? 0.22 },
+    uLatent: { value: LATENT },
   }
-  const define = (s: string) => (axis === 'v' ? '#define AXIS_V\n' : '') + (look.fades ? '#define CZ_FADES\n' : '') + s
-  const material = new MeshStandardMaterial({
-    color: new Color(look.color), metalness: look.metalness, roughness: look.roughness,
-    envMapIntensity: look.envMapIntensity ?? 1, side: FrontSide,
-  })
-  material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, uniforms, own)
-    patchVertex(shader, axis, true)
-    shader.fragmentShader = define(FRAGMENT_HEAD) + shader.fragmentShader
-      .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n  if (czDiscard()) discard;')
-      .replace('#include <roughnessmap_fragment>', /* glsl */`
-        #include <roughnessmap_fragment>
-        {
-          // Sputtered aluminium is not a mirror: a faint grain breaks up broad faces.
-          vec2 q = vLayout.xy;
-          float grain = czNoise(q * 3.1) * 0.6 + czNoise(q * 11.0) * 0.4;
-          roughnessFactor = clamp(roughnessFactor + (grain - 0.5) * 0.16, 0.05, 1.0);
-          diffuseColor.rgb *= 0.93 + 0.12 * grain;
-        }
-      `)
-      .replace('#include <emissivemap_fragment>', /* glsl */`
-        #include <emissivemap_fragment>
-        {
-          // Ambient occlusion stand-ins: darker toward each wall's foot and deeper in the stack.
-          diffuseColor.rgb *= uDepthShade * mix(0.62, 1.0, smoothstep(0.0, 0.9, vRel));
-          // Seen through the oxide above it, deeper metal turns dimmer and cooler (illustrative).
-          float glass = max(0.0, 6.9 - vLayout.z);
-          diffuseColor.rgb = mix(vec3(0.05, 0.09, 0.13), diffuseColor.rgb, exp(-glass * uGlassK));
-          // A thin catch-light along the top edges, about one pixel wide at any zoom.
-          vec2 px = max(fwidth(vLayout.xy), vec2(1e-4));
-          vec2 e2 = min(vLayout.xy - vBox.xz, vBox.yw - vLayout.xy) / px;
-          float edge = 1.0 - smoothstep(0.0, 1.6, min(e2.x, e2.y));
-          if (vRel > 0.999 && gl_FrontFacing) totalEmissiveRadiance += diffuseColor.rgb * edge * 0.22;
-          // Back faces seen through a cutaway read as the cut section of the solid.
-          if (!gl_FrontFacing) diffuseColor.rgb *= 0.55;
-          float sx = (vLayout.x - uSweep) / max(uSlitWidth, 1e-3);
-          float slit = (exp(-sx * sx) * 2.4 + exp(-sx * sx * 0.04) * 0.25) * uSlitPower;
-          totalEmissiveRadiance += uSlit * slit * (0.35 + 0.65 * diffuseColor.rgb);
-          if (uMode > 0.5) {
-            float behind = max(uSweep - vLayout.x, 0.0);
-            float hot = uMode > 1.5 ? vHot : exp(-behind / max(uLag * 3.0, 1e-3));
-            totalEmissiveRadiance += vec3(1.0, 0.6, 0.3) * hot * 1.3 * uSlitPower;
+  const define = (s: string) => (axis === 'v' ? '#define AXIS_V\n' : '') + (look.fades ? '#define CZ_FADES\n' : '') + (look.film ? '#define CZ_FILM\n' : '') + s
+  const make = (side: typeof FrontSide | typeof DoubleSide) => {
+    const material = new MeshStandardMaterial({
+      color: new Color(look.color), metalness: look.metalness, roughness: look.roughness,
+      envMapIntensity: look.envMapIntensity ?? 1, side,
+    })
+    material.onBeforeCompile = (shader) => {
+      Object.assign(shader.uniforms, uniforms, own)
+      patchVertex(shader, axis, true)
+      shader.fragmentShader = define(FRAGMENT_HEAD) + shader.fragmentShader
+        .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n  if (czDiscard()) discard;')
+        .replace('#include <roughnessmap_fragment>', /* glsl */`
+          #include <roughnessmap_fragment>
+          {
+            // Broad, slow variation only (tens of µm): a real film is not a hammered sheet.
+            float slow = czNoise(vLayout.xy / 47.0) * 0.7 + czNoise(vLayout.xy / 21.0) * 0.3;
+            roughnessFactor = clamp(roughnessFactor + (slow - 0.5) * 0.07, 0.04, 1.0);
           }
-        }
-      `)
+        `)
+        .replace('#include <emissivemap_fragment>', /* glsl */`
+          #include <emissivemap_fragment>
+          {
+            float behind = (uSweep - vLayout.x) * uDir;
+#ifdef CZ_FILM
+            // Photoresist: a glossy amber with a faint, slow unevenness.
+            diffuseColor.rgb *= 0.92 + 0.12 * czNoise(vLayout.xy / 23.0);
+#endif
+            if (uMode > 4.5) {
+              // Exposed resist behind the slit: the latent image, warm just after exposure.
+              float exposed = step(0.0, behind);
+              diffuseColor.rgb = mix(diffuseColor.rgb, uLatent, exposed * 0.8);
+              totalEmissiveRadiance += vec3(1.0, 0.58, 0.26) * exp(-max(behind, 0.0) / 3.5) * exposed * 1.1 * uSlitPower;
+            }
+            if (uMode > 3.5 && uMode < 4.5) {
+              // The etch front: the plasma glows faintly where the film is being removed.
+              float front = uSweep - uDir * uFronts.y;
+              float g = exp(-abs(vLayout.x - front) / 0.45);
+              totalEmissiveRadiance += vec3(0.62, 0.45, 1.0) * g * 0.55 * step(0.01, uSlitPower);
+            }
+            // Contact shadow stand-in at the foot of each wall.
+            diffuseColor.rgb *= mix(0.72, 1.0, smoothstep(0.0, 0.9, vRel));
+            // A thin catch-light along the top edges, about one pixel wide at any zoom.
+            vec2 px = max(fwidth(vLayout.xy), vec2(1e-4));
+            vec2 e2 = min(vLayout.xy - vBox.xz, vBox.yw - vLayout.xy) / px;
+            float edge = 1.0 - smoothstep(0.0, 1.6, min(e2.x, e2.y));
+            // The labelled gate: a warm edge and a lift, only inside the marked rectangle.
+            float marked = uGlow * step(uMark.x, vLayout.x) * step(vLayout.x, uMark.z) * step(uMark.y, vLayout.y) * step(vLayout.y, uMark.w);
+            if (vRel > 0.999 && gl_FrontFacing) totalEmissiveRadiance += (diffuseColor.rgb * uEdge + vec3(1.0, 0.82, 0.55) * marked * 0.9) * edge;
+            totalEmissiveRadiance += vec3(0.55, 0.42, 0.26) * marked * 0.22;
+            // Back faces seen through a cutaway read as the cut section of the solid.
+            if (!gl_FrontFacing) diffuseColor.rgb *= 0.55;
+            // The slit lights what it passes over (only inside the scanned field).
+            float sx = (vLayout.x - uSweep) / max(uSlitWidth, 1e-3);
+            float inField = smoothstep(uField.y - 2.0, uField.y + 6.0, vLayout.y) * (1.0 - smoothstep(uField.w - 6.0, uField.w + 2.0, vLayout.y));
+            float slit = (exp(-sx * sx) * 2.2 + exp(-sx * sx * 0.05) * 0.18) * uSlitPower * inField;
+            totalEmissiveRadiance += uSlit * slit * (0.35 + 0.65 * diffuseColor.rgb);
+          }
+        `)
+        .replace('#include <opaque_fragment>', /* glsl */`
+          {
+            // Seen through the dielectric above it, deeper metal turns dimmer and cooler (illustrative).
+            float haze = 1.0 - exp(-max(0.0, uTopZ - vLayout.z) * uGlassK);
+            outgoingLight = mix(outgoingLight, uTint, haze);
+            // Close-up: the cell in focus stays bright, the rest steps back.
+            float away = smoothstep(uFocus.z, uFocus.w, distance(vLayout.xy, uFocus.xy));
+            outgoingLight *= 1.0 - 0.55 * away * uFocusDim;
+          }
+          #include <opaque_fragment>
+        `)
+    }
+    material.customProgramCacheKey = () => `cz-prism2-${axis}-${look.fades ? 1 : 0}-${look.film ? 1 : 0}`
+    return material
   }
-  material.customProgramCacheKey = () => `cz-prism-${axis}-${look.fades ? 1 : 0}`
+  const material = make(FrontSide)
+  // The cutaway shows the inside of cut solids; a second material avoids recompiling on the switch.
+  const cutMaterial = make(DoubleSide)
   const depth = new MeshDepthMaterial({ depthPacking: RGBADepthPacking })
   depth.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms, own)
@@ -238,14 +315,7 @@ export function prismMaterials(uniforms: StackUniforms, axis: 'h' | 'v', z0: num
     shader.fragmentShader = define(FRAGMENT_HEAD) + shader.fragmentShader
       .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n  if (czDiscard()) discard;')
   }
-  depth.customProgramCacheKey = () => `cz-prism-depth-${axis}-${look.fades ? 1 : 0}`
+  depth.customProgramCacheKey = () => `cz-prism2-depth-${axis}-${look.fades ? 1 : 0}-${look.film ? 1 : 0}`
   const setMode = (mode: GrowMode) => { own.uMode.value = mode }
-  /** Remove this layer inside a box (layout µm), or pass null to restore it. */
-  const setCut = (box: [number, number, number, number] | null) => {
-    own.uCutOn.value = box ? 1 : 0
-    if (box) own.uCutBox.value.set(box[0], box[1], box[2], box[3])
-    const side = box ? DoubleSide : FrontSide
-    if (material.side !== side) { material.side = side; material.needsUpdate = true }
-  }
-  return { material, depth, own, setMode, setCut }
+  return { material, cutMaterial, depth, own, setMode }
 }
