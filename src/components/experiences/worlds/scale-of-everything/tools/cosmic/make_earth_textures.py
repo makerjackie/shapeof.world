@@ -8,7 +8,8 @@ Earth textures for scene/cosmic/earth.ts, from NASA public-domain sources (run o
 Inputs in SRC_DIR (downloaded from the NASA Earth Observatory asset server):
 - world.200410.3x21600x10800.jpg     Blue Marble Next Generation, October 2004, no bathymetry
   https://assets.science.nasa.gov/content/dam/science/esd/eo/images/bmng/bmng-base/october/
-- world.200410.3x21600x21600.C1.jpg  the same month, 500 m tile C1 (0–90° N, 90–180° E)
+- world.200410.3x21600x21600.D1.jpg  the same month, 500 m tile D1 (0–90° N, 90°–180° E;
+                                     tiles A–D run 180° W → 180° E, row 1 is the north)
 - BlackMarble_2016_3km.jpg           Black Marble 2016 night lights (3 km)
   https://assets.science.nasa.gov/content/dam/science/esd/eo/images/imagerecords/144000/144898/
 
@@ -41,14 +42,14 @@ def main():
     day.crop((4096, 0, 8192, 4096)).save(out / 'earth-day-e.png')
     print('day halves', day.size)
 
-    c1 = Image.open(src / 'world.200410.3x21600x21600.C1.jpg').convert('RGB')
-    # C1: 90° x 90° at 240 px per degree, top-left = 90° N, 90° E.
-    ppd = c1.size[0] / 90.0
+    d1 = Image.open(src / 'world.200410.3x21600x21600.D1.jpg').convert('RGB')
+    # D1: 90° x 90° at 240 px per degree, top-left = 90° N, 90° E.
+    ppd = d1.size[0] / 90.0
     x0 = int(round((110 - 90) * ppd))
     x1 = int(round((130 - 90) * ppd))
     y0 = int(round((90 - 40) * ppd))
     y1 = int(round((90 - 20) * ppd))
-    inset = c1.crop((x0, y0, x1, y1)).resize((4096, 4096), Image.LANCZOS)
+    inset = d1.crop((x0, y0, x1, y1)).resize((4096, 4096), Image.LANCZOS)
     inset.save(out / 'earth-inset.png')
     print('inset', (x0, y0, x1, y1))
 
