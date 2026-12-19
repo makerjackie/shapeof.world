@@ -358,6 +358,27 @@ async function input() {
   console.log(JSON.stringify(out, null, 1))
 }
 
+/** Frame times held at fixed scales (human lane: hero, hand, field, streets): PERF_S=0.35,-0.6,2.2,3.3 */
+async function perfAt() {
+  const list = (process.env.PERF_S ?? '0.35,-0.6,1.2,2.2,3.3').split(',').map(Number)
+  const { ctx, page } = await open(DESK)
+  const out = []
+  for (const s of list) {
+    await setS(page, s)
+    await frames(page, 30)
+    await page.evaluate(() => window.__scaleProbe.record(true))
+    await frames(page, 120)
+    const fr = await page.evaluate(() => window.__scaleProbe.takeFrames())
+    const dts = []
+    for (let i = 1; i < fr.length; i++) dts.push(fr[i].t - fr[i - 1].t)
+    out.push({ s, frames: fr.length, p50: +pct(dts, 50).toFixed(2), p95: +pct(dts, 95).toFixed(2), max: +Math.max(...dts).toFixed(1) })
+  }
+  const st = await page.evaluate(() => window.__scaleProbe.state())
+  results.perfAt = { viewport: `${DESK.width}x${DESK.height}`, dpr: st.dpr, canvas: `${st.width}x${st.height}`, at: out }
+  console.log(JSON.stringify(results.perfAt, null, 1))
+  await ctx.close()
+}
+
 async function perf() {
   const { ctx, page } = await open(DESK)
   await setS(page, 0)
@@ -437,6 +458,7 @@ try {
   if (mode === 'all' || mode === 'motion') await motion()
   if (mode === 'all' || mode === 'bigmesh') await bigmesh()
   if (mode === 'all' || mode === 'perf') await perf()
+  if (mode === 'perfat') await perfAt()
   if (mode === 'all' || mode === 'pairs') await pairs()
   if (mode === 'all' || mode === 'keys') await keys()
   if (mode === 'all' || mode === 'input') await input()
