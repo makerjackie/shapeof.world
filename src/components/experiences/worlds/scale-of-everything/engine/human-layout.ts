@@ -9,34 +9,34 @@ export const HUMAN_ASSET_VERSION = 'v1'
 
 /** Shipped files and their sizes in bytes (first-open transfer). */
 export const HUMAN_ASSET_FILES = {
-  'ground_light.webp': 96490,
-  'groundhand_light.webp': 1225926,
-  'hand_albedo.webp': 63504,
+  'ground_light.webp': 22426,
+  'groundhand_light.webp': 61648,
+  'hand_albedo.webp': 84034,
   'hand_field.bin': 147840,
-  'hand_normal.webp': 207148,
-  'person.glb': 215036,
-  'person_albedo.webp': 1017370,
-  'person_light.webp': 681954,
-  'person_normal.webp': 293276,
+  'hand_normal.webp': 206758,
+  'person.glb': 206988,
+  'person_albedo.webp': 897240,
+  'person_light.webp': 542568,
+  'person_normal.webp': 273108,
 } as const
 
 export const PERSON_LAYOUT = {
   /** Bounding radius of the person mesh about its origin (m). */
-  radiusM: 0.9834,
-  bbox: { min: [-0.8155, -0.0073, -0.0051], max: [0.9215, 0.58, 0.3036] },
+  radiusM: 0.984,
+  bbox: { min: [-0.818, -0.0073, -0.0052], max: [0.9187, 0.6928, 0.4692] },
   /** No person vertex lies within this distance of the hand origin (m). */
   holeM: 0.0561,
   /** The person's skin stops at this distance from the hand origin; the hand node draws within it (+3 mm). */
-  wristM: 0.0641,
+  wristM: 0.105,
   /** Grass light maps: [x0, x1, y0, y1] in the person frame (m). */
   groundRect: [-1.35, 1.35, -0.55, 1.25],
   groundHandRect: [-0.16, 0.16, -0.12, 0.12],
 } as const
 
 export const HAND_LAYOUT = {
-  yawRad: -3.02146,
+  yawRad: -3.021524,
   /** Height of the hand origin above the grass (m). */
-  h0: 0.02118,
+  h0: 0.02117,
   /** Field table and texture rectangle [x0, x1, y0, y1] in the hand frame (m). */
   rect: [-0.11, 0.113, -0.11, 0.054],
   /** Table size (columns, rows) at `step` metres; Int16 height then Int16 outline distance, 1e-5 m units. */

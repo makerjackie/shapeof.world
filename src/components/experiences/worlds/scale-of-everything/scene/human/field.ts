@@ -46,15 +46,19 @@ uniform float uHasMaps;
 float sdBox(vec2 p, vec2 c, vec2 h) { vec2 q = abs(p - c) - h; return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0); }
 float fill(float sd, float fw) { return 1.0 - smoothstep(-0.5 * fw, 0.5 * fw, sd); }
 float lineMask(float d, float halfW, float fw) { return 1.0 - smoothstep(halfW - 0.5 * fw, halfW + 0.5 * fw, abs(d)); }
-// Coverage of a line of half-width w: drawn at its true width while resolved, its area fraction once it is thinner than a pixel.
-float paint(float d, float w, float fw) { float cov = clamp(2.0 * w / max(fw, 1e-9), 0.0, 1.0); return mix(cov * step(abs(d), fw), lineMask(d, w, fw), smoothstep(1.0, 3.0, 2.0 * w / fw)); }
+// A line of half-width w: drawn at its true width while resolved, as its area fraction once thinner than a pixel.
+float paint(float d, float w, float fw) {
+  float cov = clamp(2.0 * w / max(fw, 1e-9), 0.0, 1.0);
+  float thin = cov * (1.0 - smoothstep(0.5 * fw, 1.0 * fw, abs(d)));
+  return mix(thin, lineMask(d, w, fw), smoothstep(1.0, 3.0, 2.0 * w / fw));
+}
 vec2 hash22b(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * vec3(0.1031, 0.103, 0.0973)); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.xx + p3.yz) * p3.zy); }
-// Is p in the shadow of an axis-aligned box (centre c, half size h, height z)? Swept along the Sun.
+float hash11(float k) { return fract(sin(k * 12.9898 + 4.1414) * 43758.5453); }
+// Is p in the shadow of a box (centre c, half size h, height z)? The box swept along the Sun.
 float boxShadow(vec2 p, vec2 c, vec2 h, float z) {
   vec2 v = uShadowV * z;
-  // p - t v inside the box for some t in [0, 1]
-  vec2 lo = (p - c - h);
-  vec2 hi = (p - c + h);
+  vec2 lo = p - c - h;
+  vec2 hi = p - c + h;
   float t0 = 0.0, t1 = 1.0;
   for (int k = 0; k < 2; k++) {
     float vk = k == 0 ? v.x : v.y;
@@ -67,62 +71,53 @@ float boxShadow(vec2 p, vec2 c, vec2 h, float z) {
   }
   return t1 >= t0 ? 1.0 : 0.0;
 }
+// The Sun's direction (east, north, up) from the shadow vector.
+vec3 sunENU() { return normalize(vec3(-uShadowV, 1.0)); }
 
-// ---- artificial turf: rows of tufts, blades, black rubber infill ----
+// ---- artificial turf: clumps and tufts (octaves), then blades and black rubber crumb ----
 vec3 turf(vec2 p, float fw, float stripe) {
-  vec3 base = vec3(0.050, 0.120, 0.026) * (1.0 + 0.06 * stripe);
-  // tuft rows every 19 mm (stitching), tufts every ~9 mm along the row
-  float rowW = detailWeight(0.019, fw);
-  float rows = (smoothstep(0.25, 0.5, abs(fract(p.y / 0.019) - 0.5)) - 0.5) * 0.10 * rowW;
-  // blades: a few per 6 mm cell, thin strokes leaning every way
-  float bw = detailWeight(0.0012, fw);
-  float blade = 0.0;
-  float infill = 0.0;
+  vec3 base = vec3(0.050, 0.124, 0.027) * (1.0 + 0.08 * stripe);
+  float v = octave(p, 0.9, 0.10, fw) + octave(p, 0.27, 0.13, fw) + octave(p, 0.08, 0.15, fw)
+          + octave(p, 0.024, 0.18, fw) + octave(p, 0.0075, 0.22, fw);
+  float y = octave(p + 3.3, 0.55, 0.6, fw) + octave(p - 7.1, 0.06, 0.5, fw);
+  vec3 col = base * (1.0 + v) * vec3(1.0 + 0.30 * y, 1.0 + 0.10 * y, 1.0 - 0.35 * y);
+  float bw = detailWeight(0.0011, fw);
   if (bw > 0.0) {
-    vec2 g = floor(p / 0.006);
-    float best = 0.0;
+    // blades: three per 4 mm cell, centred on their point, brushed roughly one way
+    vec2 g = floor(p / 0.004);
+    float flow = 0.7 + 1.2 * (vnoise(p / 0.07) - 0.5);
+    float cov = 0.0, tone = 0.0, top = -1.0;
     for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
       vec2 c = g + vec2(float(i), float(j));
-      for (int k = 0; k < 2; k++) {
-        vec2 h = hash22b(c * 1.37 + float(k) * 7.1);
-        vec2 o = (c + h) * 0.006;
-        float ang = h.x * 6.2831 + h.y;
+      for (int k = 0; k < 3; k++) {
+        vec2 h = hash22b(c * 1.37 + float(k) * 7.31);
+        vec2 h2 = hash22b(c * 2.11 - float(k) * 3.7);
+        vec2 o = (c + h) * 0.004;
+        float ang = flow + (h2.x - 0.5) * 1.8;
         vec2 dir = vec2(cos(ang), sin(ang));
+        float L = 0.0025 + 0.0016 * h2.y;
         vec2 q = p - o;
-        float t = clamp(dot(q, dir), 0.0, 0.011 * (0.6 + 0.4 * h.y));
-        float dd = length(q - dir * t);
-        float w = 0.00065 * (1.0 - 0.6 * t / 0.011);
-        float m = 1.0 - smoothstep(w * 0.6, w, dd);
-        // the blade is lighter toward its tip and on its upper face
-        best = max(best, m * (0.75 + 0.5 * t / 0.011));
+        float t = clamp(dot(q, dir), -L, L);
+        float w = 0.00062 * (1.0 - 0.55 * (t + L) / (2.0 * L));
+        float m = 1.0 - smoothstep(w * 0.55, w, length(q - dir * t));
+        if (m > 0.0 && h.x + h2.y > top) { top = h.x + h2.y; cov = max(cov, m); tone = (t + L) / (2.0 * L) + 0.3 * (h.y - 0.5); }
       }
     }
-    blade = best;
-    // rubber crumb between blades (≈1.5 mm granules), dark
-    vec2 h2 = hash22b(floor(p / 0.0016));
-    infill = (1.0 - blade) * step(0.35, h2.x);
+    float crumb = smoothstep(0.42, 0.58, vnoise(p / 0.0011 + 9.0));
+    vec3 gapCol = mix(base * 0.42, vec3(0.018, 0.018, 0.018), crumb);
+    vec3 det = mix(gapCol, col * (0.95 + 0.4 * tone), cov);
+    col = mix(col, det / 0.88, bw);
   }
-  // mean-preserving: the average of (blades, crumb, gaps) is the base colour
-  vec3 bladeCol = base * (1.25 + 0.3 * (blade - 0.75));
-  vec3 crumb = vec3(0.025, 0.025, 0.024);
-  vec3 gap = base * 0.75;
-  vec3 detail = blade > 0.0 ? bladeCol : (infill > 0.5 ? crumb : gap);
-  float mixW = bw * 0.9;
-  vec3 col = mix(base, detail, mixW);
-  // keep the mean: re-centre by the expected average of the detail mix (empirical ~0.96 of base)
-  col *= mix(1.0, 1.0 / 0.96, mixW);
-  return col * (1.0 + rows);
+  return col;
 }
 
-// ---- polyurethane track: red with EPDM granules ----
-vec3 trackSurface(vec2 p, float fw) {
-  vec3 base = vec3(0.36, 0.055, 0.032);
-  float gw = detailWeight(0.0025, fw);
-  vec2 h = hash22b(floor(p / 0.0022));
-  float sp = (h.x - 0.5) * 0.35 + (step(0.93, h.y) * -0.6) + (step(0.97, h.x) * 0.5);
-  float mw = detailWeight(0.3, fw);
-  float wear = (vnoise(p / 0.3) - 0.5) * 0.10 * mw + (vnoise(p / 4.0) - 0.5) * 0.08 * detailWeight(4.0, fw);
-  return base * (1.0 + sp * gw * 0.8 + wear);
+// ---- polyurethane track: red with EPDM granules, the inner lane worn lighter ----
+vec3 trackSurface(vec2 p, float fw, float d) {
+  vec3 base = vec3(0.34, 0.052, 0.030);
+  float v = octave(p, 3.0, 0.06, fw) + octave(p, 0.6, 0.06, fw) + octave(p, 0.08, 0.08, fw)
+          + octave(p, 0.006, 0.22, fw) + octave(p, 0.0022, 0.30, fw);
+  float worn = (1.0 - smoothstep(0.2, 0.9, d)) * (0.6 + 0.8 * vnoise(p / 2.0)) * detailWeight(1.2, fw);
+  return base * (1.0 + v) * (1.0 + 0.10 * worn) + vec3(0.01, 0.006, 0.004) * worn;
 }
 
 float stadiumD(vec2 p) {
@@ -148,47 +143,229 @@ float pitchLines(vec2 p, float fw) {
   return m;
 }
 
-// ---- the campus and the city around it ----
+// ---- trees ----
+// A leafy crown seen from above: lumpy outline, lit on its Sun side (the dome's N·L relative to the
+// flat ground's), leaf clusters merging by size. rgb = colour, a = coverage.
+vec4 crown(vec2 q, float r, float seed, float fw) {
+  vec2 l = q / r;
+  float lump = (vnoise(l * 2.3 + seed * 17.0) - 0.5) * 0.35 + (vnoise(l * 5.1 - seed * 9.0) - 0.5) * 0.18 * detailWeight(r * 0.2, fw);
+  float d = (length(l) - 1.0 - lump) * r;
+  float cov = fill(d, fw);
+  if (cov <= 0.0) return vec4(0.0);
+  float z = sqrt(max(0.0, 1.0 - min(dot(l, l), 1.0)));
+  vec3 n = normalize(vec3(l * 0.85, z + 0.15));
+  vec3 s = sunENU();
+  float lit = (0.30 + 0.70 * max(0.0, dot(n, s))) / (0.30 + 0.70 * s.z);
+  float leaves = 1.0 + (vnoise(q / 0.5 + seed * 31.0) - 0.5) * 0.5 * detailWeight(0.5, fw) + (vnoise(q / 1.6 + seed) - 0.5) * 0.3 * detailWeight(1.6, fw);
+  vec3 leaf = mix(vec3(0.030, 0.062, 0.022), vec3(0.045, 0.075, 0.020), fract(seed * 7.7));
+  return vec4(leaf * lit * leaves, cov);
+}
 
-vec3 roof(vec2 p, vec2 c, vec2 h, float tone, float fw) {
-  float rim = smoothstep(-0.9, -0.6, sdBox(p, c, h));
-  vec3 col = vec3(0.30, 0.30, 0.29) * tone * (1.0 - 0.25 * rim);
-  // rooftop plant and skylights, merging by size
-  vec2 g = floor((p - c) / 6.0);
-  vec2 r = hash22b(g + c);
-  float box = fill(sdBox(fract((p - c) / 6.0) * 6.0, vec2(3.0), vec2(1.0 + r.x, 0.8 + r.y)), fw) * step(0.6, r.x);
-  col *= 1.0 - 0.25 * box * detailWeight(2.0, fw);
+// The plane trees ringing the track, 16 m outside the kerb (55 around the loop).
+const float RING_R = ${(TRACK.radius + 16).toFixed(2)};
+const float HS = ${TRACK.halfStraight.toFixed(3)};
+const float PI = 3.14159265;
+float ringPerim() { return 4.0 * HS + 2.0 * PI * RING_R; }
+float ringS(vec2 q) {
+  if (abs(q.x) <= HS) return q.y < 0.0 ? q.x + HS : 2.0 * HS + PI * RING_R + (HS - q.x);
+  if (q.x > HS) return 2.0 * HS + (atan(q.y, q.x - HS) + 0.5 * PI) * RING_R;
+  float a = atan(q.y, q.x + HS);
+  a = a < 0.0 ? a + 2.0 * PI : a;
+  return 4.0 * HS + PI * RING_R + (a - 0.5 * PI) * RING_R;
+}
+vec2 ringPt(float s) {
+  float P = ringPerim();
+  s = mod(s, P);
+  if (s < 2.0 * HS) return vec2(s - HS, -RING_R);
+  s -= 2.0 * HS;
+  if (s < PI * RING_R) { float a = s / RING_R - 0.5 * PI; return vec2(HS, 0.0) + RING_R * vec2(cos(a), sin(a)); }
+  s -= PI * RING_R;
+  if (s < 2.0 * HS) return vec2(HS - s, RING_R);
+  s -= 2.0 * HS;
+  float a = s / RING_R + 0.5 * PI;
+  return vec2(-HS, 0.0) + RING_R * vec2(cos(a), sin(a));
+}
+// rgb/a: the ring's crowns at q (track-centred); shadow: their shadow's density at q.
+vec4 ringTrees(vec2 q, float fw) {
+  float d = length(vec2(max(abs(q.x) - HS, 0.0), q.y)) - RING_R;
+  if (abs(d) > 7.0) return vec4(0.0);
+  float P = ringPerim();
+  float N = 55.0;
+  float sp = P / N;
+  float k0 = floor(ringS(q) / sp + 0.5);
+  vec4 o = vec4(0.0);
+  for (int dk = -1; dk <= 1; dk++) {
+    float k = mod(k0 + float(dk), N);
+    float h = hash11(k + 0.5);
+    vec2 c = ringPt(k * sp + (h - 0.5) * 2.0);
+    float r = 3.3 + 1.7 * fract(h * 7.3);
+    vec4 t = crown(q - c, r, h, fw);
+    if (t.a > o.a) o = t;
+  }
+  return o;
+}
+float ringShadow(vec2 q, float fw) {
+  vec4 t = ringTrees(q - uShadowV * 8.0, fw);
+  return t.a * (0.72 + 0.25 * vnoise(q / 0.9));
+}
+
+// Free-standing canopy (lawns, parks, courtyards): crowns from a noise field, density in [0, 1].
+float canopyF(vec2 p) { return vnoise(p / 8.0) * 0.6 + vnoise(p / 3.1 + 5.0) * 0.28 + vnoise(p / 1.1 + 2.0) * 0.12; }
+vec4 canopy(vec2 p, float density, float fw) {
+  if (density <= 0.0) return vec4(0.0);
+  float thr = 0.78 - 0.36 * density;
+  float f = canopyF(p);
+  float w = detailWeight(5.0, fw);
+  float cov = mix(density * 0.55, smoothstep(thr - fw / 12.0 - 0.01, thr + fw / 12.0 + 0.01, f), w);
+  if (cov <= 0.0) return vec4(0.0);
+  vec2 sxy = normalize(-uShadowV) * 1.2;
+  float lit = clamp(0.72 + 6.0 * (canopyF(p + sxy) - f) + 2.5 * (f - thr), 0.35, 1.35);
+  vec3 leaf = vec3(0.034, 0.066, 0.023) * mix(1.0, lit, w) * (1.0 + (vnoise(p / 0.6) - 0.5) * 0.4 * detailWeight(0.6, fw));
+  return vec4(leaf, cov);
+}
+float canopyShadow(vec2 p, float density, float fw) {
+  vec4 t = canopy(p - uShadowV * 7.0, density, fw);
+  return t.a * 0.8;
+}
+
+// ---- roofs ----
+vec3 roofCol(float h) {
+  if (h < 0.30) return vec3(0.26, 0.26, 0.25);   // concrete
+  if (h < 0.48) return vec3(0.15, 0.16, 0.17);   // dark membrane
+  if (h < 0.62) return vec3(0.16, 0.20, 0.25);   // blue-grey steel
+  if (h < 0.74) return vec3(0.27, 0.13, 0.085);  // terracotta tiles
+  if (h < 0.88) return vec3(0.42, 0.42, 0.40);   // white coating
+  return vec3(0.11, 0.15, 0.08);                 // green roof
+}
+vec3 roof(vec2 p, vec2 c, vec2 h, float seed, float fw) {
+  vec3 col = roofCol(fract(seed * 3.17));
+  float rim = smoothstep(-0.9, -0.5, sdBox(p, c, h)) * detailWeight(0.8, fw);
+  col *= 1.0 - 0.3 * rim;
+  // stair and lift housings: a box or two, with their short shadows
+  vec2 hc = c + vec2((fract(seed * 5.3) - 0.5) * h.x, 0.0);
+  float hb = fill(sdBox(p, hc, vec2(min(4.0, h.x * 0.3), min(3.0, h.y * 0.5))), fw);
+  float hs = boxShadow(p, hc, vec2(min(4.0, h.x * 0.3), min(3.0, h.y * 0.5)), 3.0) * (1.0 - hb);
+  col *= (1.0 + 0.15 * hb * detailWeight(4.0, fw)) * (1.0 - 0.55 * hs * detailWeight(3.0, fw));
+  col *= 1.0 + (vnoise(p / 3.0 + seed * 40.0) - 0.5) * 0.12 * detailWeight(3.0, fw);
   return col;
 }
 
-// Campus buildings: centre, half size, height (m), relative to the track centre.
-const int NB = 9;
-vec4 building(int i, out float z) {
-  // xy centre, zw half size
-  if (i == 0) { z = 18.0; return vec4(0.0, 78.0, 70.0, 9.0); }
-  if (i == 1) { z = 18.0; return vec4(0.0, 112.0, 70.0, 9.0); }
-  if (i == 2) { z = 15.0; return vec4(0.0, 146.0, 60.0, 8.0); }
-  if (i == 3) { z = 15.0; return vec4(-74.0, 112.0, 4.0, 40.0); }
-  if (i == 4) { z = 15.0; return vec4(74.0, 112.0, 4.0, 40.0); }
-  if (i == 5) { z = 14.0; return vec4(-118.0, 5.0, 26.0, 20.0); }
-  if (i == 6) { z = 9.0; return vec4(0.0, 52.0, 32.0, 5.0); }
-  if (i == 7) { z = 22.0; return vec4(140.0, 120.0, 14.0, 40.0); }
-  z = 12.0; return vec4(-130.0, 95.0, 20.0, 30.0);
+// ---- the street grid (track-centred metres): the campus is cell (0, 0) ----
+const float CX0 = -160.0; const float CX1 = 190.0; const float CY0 = -120.0; const float CY1 = 190.0;
+float bnd(float k, float a0, float a1, float seed) {
+  if (k == 0.0) return a0;
+  if (k == 1.0) return a1;
+  float b = k < 0.0 ? a0 + 235.0 * k : a1 + 235.0 * (k - 1.0);
+  return b + (hash11(k * 3.1 + seed) - 0.5) * 80.0;
+}
+// cell index and its bounds along one axis
+vec3 cellOf(float u, float a0, float a1, float seed) {
+  float k = u < a0 ? floor((u - a0) / 235.0) : (u < a1 ? 0.0 : 1.0 + floor((u - a1) / 235.0));
+  if (u < bnd(k, a0, a1, seed)) k -= 1.0;
+  else if (u >= bnd(k + 1.0, a0, a1, seed)) k += 1.0;
+  return vec3(k, bnd(k, a0, a1, seed), bnd(k + 1.0, a0, a1, seed));
+}
+// half-width of the street on boundary k: an avenue every third line
+float streetHW(float k) { return mod(k, 3.0) == 0.0 ? 17.0 : 9.0; }
+
+// One building of a block: index i of its layout; returns centre/half size, z = height.
+// type: 0 towers, 1 mid-rise slabs, 2 podium + towers, 3 old low-rise, 4 park
+float blockType(vec2 cell) {
+  if (cell == vec2(0.0)) return -1.0;
+  float h = hash12(cell * 1.31 + 0.7);
+  return h < 0.36 ? 0.0 : h < 0.66 ? 1.0 : h < 0.78 ? 2.0 : h < 0.90 ? 3.0 : 4.0;
+}
+bool blockBuilding(int i, float type, vec2 lo, vec2 hi, vec2 cell, out vec4 b, out float z) {
+  vec2 size = hi - lo;
+  vec2 hh = hash22b(cell * 1.7 + 2.3);
+  z = 0.0;
+  b = vec4(0.0);
+  if (type == 0.0) {
+    // residential towers in rows facing south; row spacing from the Sun-access rule
+    float H = 55.0 + 45.0 * hh.x;
+    float rowSp = max(42.0, 0.9 * H);
+    int rows = int(clamp(floor((size.y - 10.0) / rowSp), 1.0, 5.0));
+    float L = 26.0 + 22.0 * hh.y;
+    int cols = int(clamp(floor(size.x / (L + 18.0)), 1.0, 5.0));
+    int r = i / 5; int c = i - r * 5;
+    if (r >= rows || c >= cols) return false;
+    vec2 j = hash22b(cell * 3.3 + float(i));
+    float gx = size.x / float(cols);
+    b = vec4(lo.x + gx * (float(c) + 0.5) + (j.x - 0.5) * 6.0, lo.y + 12.0 + rowSp * float(r) + (j.y - 0.5) * 4.0, L * 0.5, 8.0);
+    z = H * (0.85 + 0.3 * j.y);
+    return true;
+  }
+  if (type == 1.0) {
+    float rowSp = 26.0 + 6.0 * hh.x;
+    int rows = int(clamp(floor((size.y - 8.0) / rowSp), 1.0, 7.0));
+    float L = 44.0 + 22.0 * hh.y;
+    int cols = int(clamp(floor(size.x / (L + 12.0)), 1.0, 3.0));
+    int r = i / 3; int c = i - r * 3;
+    if (r >= rows || c >= cols) return false;
+    vec2 j = hash22b(cell * 5.1 + float(i));
+    float gx = size.x / float(cols);
+    b = vec4(lo.x + gx * (float(c) + 0.5), lo.y + 10.0 + rowSp * float(r), L * 0.5 - j.x * 6.0, 6.5);
+    z = 17.0 + 6.0 * j.y;
+    return true;
+  }
+  if (type == 2.0) {
+    if (i == 0) { b = vec4((lo + hi) * 0.5, size * 0.5 - 12.0); z = 16.0; return true; }
+    if (i <= 2) {
+      vec2 j = hash22b(cell * 7.7 + float(i));
+      b = vec4(lo + size * vec2(i == 1 ? 0.3 : 0.7, 0.35 + 0.3 * j.x), 18.0 + 8.0 * j.y, 18.0 + 6.0 * j.x);
+      z = 80.0 + 70.0 * j.y;
+      return true;
+    }
+    return false;
+  }
+  if (type == 3.0) {
+    // old low-rise: small houses on a tight grid (up to 5 × 5 here; finer than that merges anyway)
+    int r = i / 5; int c = i - r * 5;
+    vec2 g = size / 5.0;
+    vec2 j = hash22b(cell * 9.1 + float(i));
+    if (j.x < 0.12) return false;
+    b = vec4(lo + g * (vec2(float(c), float(r)) + 0.5), g * vec2(0.36 + 0.08 * j.y, 0.32));
+    z = 7.0 + 8.0 * j.y;
+    return true;
+  }
+  return false;
+}
+// Average roof/ground mix of a block type (what its buildings merge into below ~1.5 px).
+vec3 blockMean(float type) {
+  if (type == 0.0) return vec3(0.075, 0.095, 0.055);
+  if (type == 1.0) return vec3(0.10, 0.11, 0.075);
+  if (type == 2.0) return vec3(0.16, 0.16, 0.15);
+  if (type == 3.0) return vec3(0.14, 0.12, 0.10);
+  return vec3(0.05, 0.09, 0.035);
 }
 
-vec3 campus(vec2 p, float fw, out float shade) {
-  vec2 q = p - uTrackC;
-  shade = 1.0;
+// The campus (cell 0, 0): buildings relative to the track centre.
+const int NB = 9;
+vec4 campusBuilding(int i, out float z) {
+  if (i == 0) { z = 18.0; return vec4(0.0, 82.0, 66.0, 9.0); }
+  if (i == 1) { z = 18.0; return vec4(0.0, 116.0, 66.0, 9.0); }
+  if (i == 2) { z = 15.0; return vec4(0.0, 150.0, 56.0, 8.0); }
+  if (i == 3) { z = 15.0; return vec4(-72.0, 116.0, 4.5, 38.0); }
+  if (i == 4) { z = 15.0; return vec4(72.0, 116.0, 4.5, 38.0); }
+  if (i == 5) { z = 14.0; return vec4(-118.0, 10.0, 22.0, 18.0); }
+  if (i == 6) { z = 9.0; return vec4(0.0, 56.0, 30.0, 5.0); }
+  if (i == 7) { z = 22.0; return vec4(140.0, 125.0, 14.0, 36.0); }
+  z = 12.0; return vec4(-125.0, 100.0, 18.0, 28.0);
+}
+vec3 campus(vec2 q, vec2 lo, vec2 hi, float fw, inout float vis) {
   // paving with 0.6 m joints
-  vec3 col = vec3(0.24, 0.235, 0.22) * (1.0 + (vnoise(q / 7.0) - 0.5) * 0.12 * detailWeight(7.0, fw));
+  vec3 col = vec3(0.23, 0.225, 0.21) * (1.0 + octave(q, 7.0, 0.14, fw) + octave(q, 1.3, 0.08, fw));
   float joint = max(lineMask(fract(q.x / 0.6) - 0.5, 0.48, fw / 0.6), lineMask(fract(q.y / 0.6) - 0.5, 0.48, fw / 0.6));
-  col *= 1.0 - 0.18 * (1.0 - joint) * detailWeight(0.6, fw);
-  // lawns
-  float lawn = fill(sdBox(q, vec2(0.0, 95.0), vec2(66.0, 8.0)), fw) + fill(sdBox(q, vec2(0.0, 129.0), vec2(66.0, 8.0)), fw)
-             + fill(sdBox(q, vec2(-118.0, 60.0), vec2(26.0, 25.0)), fw);
-  col = mix(col, vec3(0.06, 0.11, 0.035) * (1.0 + (vnoise(q / 2.0) - 0.5) * 0.2 * detailWeight(2.0, fw)), clamp(lawn, 0.0, 1.0));
+  col *= 1.0 - 0.15 * (1.0 - joint) * detailWeight(0.6, fw);
+  // lawns: between the teaching blocks, west of the gym, and a green belt inside the wall
+  float wall = -sdBox(q, (lo + hi) * 0.5, (hi - lo) * 0.5);
+  float lawn = fill(sdBox(q, vec2(0.0, 99.0), vec2(62.0, 7.5)), fw) + fill(sdBox(q, vec2(0.0, 133.0), vec2(62.0, 7.5)), fw)
+             + fill(sdBox(q, vec2(-118.0, 58.0), vec2(22.0, 26.0)), fw) + fill(10.0 - wall, fw) * (1.0 - fill(4.0 - wall, fw));
+  lawn = clamp(lawn, 0.0, 1.0);
+  vec3 grass = vec3(0.060, 0.105, 0.035) * (1.0 + octave(q, 2.0, 0.2, fw) + octave(q, 0.3, 0.15, fw));
+  col = mix(col, grass, lawn);
   // basketball courts: 3 × 2, blue with white lines, green surround
-  vec2 bc = q - vec2(115.0, -40.0);
+  vec2 bc = q - vec2(118.0, -44.0);
   if (abs(bc.x) < 50.0 && abs(bc.y) < 36.0) {
     col = vec3(0.04, 0.10, 0.06);
     vec2 cell = vec2(floor((bc.x + 48.0) / 32.0), floor((bc.y + 34.0) / 34.0));
@@ -203,109 +380,124 @@ vec3 campus(vec2 p, float fw, out float shade) {
       col = mix(col, vec3(0.7), ln);
     }
   }
-  // buildings (roofs) and their shadows
+  // stand roof on the north straight
+  float st = fill(sdBox(q, vec2(0.0, 48.0), vec2(28.0, 3.5)), fw);
+  col = mix(col, vec3(0.50, 0.51, 0.51), st);
+  vis = min(vis, 1.0 - boxShadow(q, vec2(0.0, 48.0), vec2(28.0, 3.5), 8.0) * (1.0 - st));
+  // trees in the lawns and along the wall
+  float dens = lawn * 0.75;
+  vec4 t = canopy(q + uTrackC, dens, fw);
+  vis = min(vis, 1.0 - canopyShadow(q + uTrackC, dens, fw) * (1.0 - t.a));
+  col = mix(col, t.rgb, t.a);
   for (int i = 0; i < NB; i++) {
     float z;
-    vec4 b = building(i, z);
+    vec4 b = campusBuilding(i, z);
     float r = fill(sdBox(q, b.xy, b.zw), fw);
-    if (r > 0.0) col = mix(col, roof(q, b.xy, b.zw, 0.9 + 0.2 * fract(float(i) * 0.37), fw), r);
-    else if (boxShadow(q, b.xy, b.zw, z) > 0.5) shade = min(shade, 0.0);
+    if (r > 0.0) { col = mix(col, roof(q, b.xy, b.zw, 0.13 + float(i) * 0.71, fw), r); vis = mix(vis, 1.0, r); }
+    vis = min(vis, 1.0 - boxShadow(q, b.xy, b.zw, z) * (1.0 - r));
   }
-  // stand roof on the north straight
-  float st = fill(sdBox(q, vec2(0.0, 46.0), vec2(28.0, 3.5)), fw);
-  col = mix(col, vec3(0.55, 0.56, 0.56), st);
   return col;
 }
 
-// trees: canopies on rings and rows, with their shadows (canopy ~9 m up)
-float canopy(vec2 p, vec2 c, float r) { return length(p - c) - r; }
-vec4 trees(vec2 p, float fw) {
-  // returns rgb (canopy colour) and a = coverage; shadow handled by the caller via treeShadow
-  vec2 q = p - uTrackC;
-  float d = stadiumD(p);
-  vec4 o = vec4(0.0);
-  // a ring of plane trees 16 m outside the kerb, every 9 m
-  if (abs(d - 16.0) < 6.0) {
-    vec2 qq = q; qq.x = max(abs(qq.x) - ${TRACK.halfStraight.toFixed(3)}, 0.0) * sign(qq.x);
-    float ang = atan(qq.y, qq.x);
-    float per = 2.0 * 3.14159 * 52.5;
-    float s = abs(q.x) <= ${TRACK.halfStraight.toFixed(3)} ? q.x : (sign(q.x) * ${TRACK.halfStraight.toFixed(3)} + ang * 52.5);
-    float k = floor(s / 9.0 + 0.5) * 9.0;
-    vec2 h = hash22b(vec2(k, sign(q.y)));
-    float r = 3.6 + 1.2 * h.x;
-    float rd = abs(d - 16.0);
-    float dist = length(vec2(s - k, rd));
-    float cov = fill(dist - r, fw);
-    vec3 leaf = vec3(0.035, 0.07, 0.025) * (0.85 + 0.3 * h.y);
-    // leafy texture and a lit side toward the Sun
-    leaf *= 1.0 + (vnoise(p / 0.6) - 0.5) * 0.35 * detailWeight(0.6, fw);
-    o = vec4(leaf, cov);
+// Shadow cast into q by the buildings of a neighbouring cell.
+float cellShadow(vec2 q, vec2 cell, vec2 lo, vec2 hi) {
+  float type = blockType(cell);
+  if (type < 0.0 || type == 4.0) return 0.0;
+  float s = 0.0;
+  for (int i = 0; i < 25; i++) {
+    vec4 b; float z;
+    if (!blockBuilding(i, type, lo, hi, cell, b, z)) continue;
+    s = max(s, boxShadow(q, b.xy, b.zw, z));
+    if (s > 0.0) break;
   }
-  return o;
-}
-float treeShadow(vec2 p) {
-  // the same ring, its canopies shifted by the shadow of a 9 m crown
-  vec2 ps = p - uShadowV * 9.0;
-  vec2 q = ps - uTrackC;
-  float d = stadiumD(ps);
-  if (abs(d - 16.0) > 6.0) return 0.0;
-  vec2 qq = q; qq.x = max(abs(qq.x) - ${TRACK.halfStraight.toFixed(3)}, 0.0) * sign(qq.x);
-  float ang = atan(qq.y, qq.x);
-  float s = abs(q.x) <= ${TRACK.halfStraight.toFixed(3)} ? q.x : (sign(q.x) * ${TRACK.halfStraight.toFixed(3)} + ang * 52.5);
-  float k = floor(s / 9.0 + 0.5) * 9.0;
-  vec2 h = hash22b(vec2(k, sign(q.y)));
-  float r = 3.6 + 1.2 * h.x;
-  return step(length(vec2(s - k, abs(d - 16.0))), r * 0.92);
+  return s;
 }
 
-// streets and the housing beyond the campus
-vec3 city(vec2 p, float fw, out float shade) {
-  shade = 1.0;
-  vec2 q = p - uTrackC;
-  // street grid: ~240 m blocks, 24 m streets (asphalt), 4 m pavements
-  vec2 cell = floor((q + vec2(185.0, 135.0)) / 240.0);
-  vec2 l = (q + vec2(185.0, 135.0)) - cell * 240.0; // 0..240 within the cell
-  float ed = min(min(l.x, 240.0 - l.x), min(l.y, 240.0 - l.y));
-  vec3 asphalt = vec3(0.055, 0.056, 0.06) * (1.0 + (vnoise(p / 1.5) - 0.5) * 0.15 * detailWeight(1.5, fw));
-  if (ed < 12.0) {
-    vec3 col = asphalt;
-    // lane markings: dashed white lanes, a double yellow centre line
-    float along = (min(l.x, 240.0 - l.x) < min(l.y, 240.0 - l.y)) ? l.y : l.x;
-    float across = (min(l.x, 240.0 - l.x) < min(l.y, 240.0 - l.y)) ? (l.x < 120.0 ? l.x : l.x - 240.0) : (l.y < 120.0 ? l.y : l.y - 240.0);
+// The city around the campus. q: track-centred metres.
+vec3 city(vec2 q, float fw, inout float vis, vec3 far) {
+  vec3 cx = cellOf(q.x, CX0, CX1, 1.0);
+  vec3 cy = cellOf(q.y, CY0, CY1, 7.0);
+  vec2 cell = vec2(cx.x, cy.x);
+  // the built-up area thins out a few km away (whole blocks become the region's fields)
+  vec2 cc = vec2(cx.y + cx.z, cy.y + cy.z) * 0.5;
+  float urban = 1.0 - smoothstep(3500.0, 9000.0, length(cc) + (vnoise(cc / 2500.0) - 0.5) * 5000.0);
+  if (hash12(cell * 0.913 + 5.0) > urban) return far;
+  // distances to the four streets around this cell
+  float hwW = streetHW(cx.x), hwE = streetHW(cx.x + 1.0), hwS = streetHW(cy.x + 3.0), hwN = streetHW(cy.x + 4.0);
+  float dW = q.x - cx.y, dE = cx.z - q.x, dS = q.y - cy.y, dN = cy.z - q.y;
+  float dx = min(dW - hwW, dE - hwE), dy = min(dS - hwS, dN - hwN);
+  // ---- streets: asphalt, lane dashes, a double yellow line, kerbside trees ----
+  if (min(dx, dy) < 0.0) {
+    bool alongY = dx < dy;  // the street runs north-south
+    float across = alongY ? (dW - hwW < dE - hwE ? dW : -dE) : (dS - hwS < dN - hwN ? dS : -dN);
+    float hw = alongY ? (dW - hwW < dE - hwE ? hwW : hwE) : (dS - hwS < dN - hwN ? hwS : hwN);
+    float along = alongY ? q.y : q.x;
+    vec3 col = vec3(0.050, 0.051, 0.055) * (1.0 + octave(q, 4.0, 0.12, fw) + octave(q, 0.7, 0.1, fw));
+    float lanes = floor((hw - 3.5) / 3.5);
     float dash = step(fract(along / 9.0), 0.5);
-    col = mix(col, vec3(0.6), paint(abs(across) - 4.0, 0.075, fw) * dash);
-    col = mix(col, vec3(0.55, 0.42, 0.05), max(paint(across - 0.15, 0.06, fw), paint(across + 0.15, 0.06, fw)));
-    return col;
-  }
-  if (ed < 16.0) {
-    // pavement with street trees
-    vec3 col = vec3(0.21, 0.20, 0.19);
-    float along = (min(l.x, 240.0 - l.x) < min(l.y, 240.0 - l.y)) ? l.y : l.x;
-    float k = floor(along / 8.0 + 0.5) * 8.0;
-    float rd = ed - 14.0;
-    float cov = fill(length(vec2(along - k, rd)) - 3.2, fw);
-    col = mix(col, vec3(0.03, 0.065, 0.025) * (1.0 + (vnoise(p / 0.7) - 0.5) * 0.3 * detailWeight(0.7, fw)), cov);
-    return col;
-  }
-  // a block: rows of slab towers (residential), lawns and trees between
-  vec2 hb = hash22b(cell + 3.7);
-  vec3 col = vec3(0.07, 0.10, 0.045) * (1.0 + (vnoise(p / 3.0) - 0.5) * 0.3 * detailWeight(3.0, fw));
-  float tall = hb.x > 0.5 ? 75.0 : 30.0;
-  for (int r = 0; r < 3; r++) {
-    for (int c = 0; c < 2; c++) {
-      vec2 bc = vec2(70.0 + 100.0 * float(c), 50.0 + 70.0 * float(r));
-      vec2 hh = vec2(30.0, 8.0);
-      float z = tall * (0.8 + 0.4 * fract(hb.y * 13.0 + float(r * 2 + c) * 0.31));
-      float rf = fill(sdBox(l, bc, hh), fw);
-      if (rf > 0.0) col = mix(col, roof(l, bc, hh, hb.y > 0.5 ? 1.0 : 0.75, fw), rf);
-      else if (boxShadow(l, bc, hh, z) > 0.5) shade = 0.0;
+    for (int k = 1; k <= 3; k++) {
+      if (float(k) >= lanes) break;
+      col = mix(col, vec3(0.55), paint(abs(across) - 3.5 * float(k), 0.075, fw) * dash);
     }
+    col = mix(col, vec3(0.50, 0.38, 0.05), max(paint(across - 0.15, 0.06, fw), paint(across + 0.15, 0.06, fw)));
+    // pavements (the outer 3.5 m) and a row of camphor trees on them
+    float pave = smoothstep(hw - 3.6, hw - 3.4, abs(across));
+    col = mix(col, vec3(0.20, 0.19, 0.18) * (1.0 + octave(q, 1.0, 0.1, fw)), pave);
+    float k = floor(along / 8.0 + 0.5) * 8.0;
+    float side = sign(across);
+    vec2 tc = vec2(along - k, abs(across) - (hw - 1.6));
+    vec4 t = crown(tc, 3.2 + 0.8 * hash11(k + side), hash11(k * 1.7 + side), fw);
+    vec4 ts = crown(tc - (alongY ? uShadowV.yx * vec2(1.0, side) : uShadowV * vec2(1.0, side)) * 7.0, 3.2 + 0.8 * hash11(k + side), hash11(k * 1.7 + side), fw);
+    vis = min(vis, 1.0 - 0.7 * ts.a * (1.0 - t.a));
+    col = mix(col, t.rgb, t.a);
+    return col;
   }
-  return col;
+  vec2 lo = vec2(cx.y + hwW, cy.y + hwS);
+  vec2 hi = vec2(cx.z - hwE, cy.z - hwN);
+  float type = blockType(cell);
+  // ---- the block's ground: lawns and paths of a residential compound, or a park ----
+  vec3 col = vec3(0.065, 0.10, 0.040) * (1.0 + octave(q, 6.0, 0.25, fw) + octave(q, 1.5, 0.18, fw));
+  float path = fill(-min(dx, dy) + 7.0, fw);
+  col = mix(col, vec3(0.20, 0.195, 0.18), path * (type == 2.0 ? 1.0 : 0.85));
+  if (type == 2.0) col = vec3(0.20, 0.195, 0.18) * (1.0 + octave(q, 3.0, 0.1, fw));
+  if (type == 4.0) {
+    // a park: a pond with a stone edge
+    vec2 pc = (lo + hi) * 0.5 + (hash22b(cell) - 0.5) * 40.0;
+    float pd = length((q - pc) / vec2(1.6, 1.0)) - 32.0 + (vnoise(q / 14.0) - 0.5) * 16.0;
+    col = mix(col, vec3(0.02, 0.04, 0.045), fill(pd, fw));
+    col = mix(col, vec3(0.22, 0.21, 0.19), paint(pd, 1.0, fw));
+  }
+  // trees between the buildings
+  float dens = type == 4.0 ? 0.85 : type == 2.0 ? 0.1 : type == 3.0 ? 0.25 : 0.6;
+  vec4 t = canopy(q + uTrackC, dens * (1.0 - path), fw);
+  col = mix(col, t.rgb, t.a);
+  vis = min(vis, 1.0 - canopyShadow(q + uTrackC, dens * (1.0 - path), fw) * (1.0 - t.a));
+  // buildings and their shadows (this block, and the blocks to the east and south whose long
+  // shadows reach across the street)
+  vec3 built = col;
+  float bvis = vis;
+  for (int i = 0; i < 25; i++) {
+    vec4 b; float z;
+    if (!blockBuilding(i, type, lo, hi, cell, b, z)) continue;
+    float r = fill(sdBox(q, b.xy, b.zw), fw);
+    if (r > 0.0) { built = mix(built, roof(q, b.xy, b.zw, hash12(cell + float(i) * 0.37), fw), r); bvis = mix(bvis, 1.0, r); }
+    bvis = min(bvis, 1.0 - boxShadow(q, b.xy, b.zw, z) * (1.0 - r));
+  }
+  vec3 ex = cellOf(cx.z + 1.0, CX0, CX1, 1.0);
+  vec3 sy = cellOf(cy.y - 1.0, CY0, CY1, 7.0);
+  vec2 eCell = vec2(ex.x, cy.x), sCell = vec2(cx.x, sy.x);
+  float nb = max(
+    cellShadow(q, eCell, vec2(ex.y + streetHW(ex.x), lo.y), vec2(ex.z - streetHW(ex.x + 1.0), hi.y)),
+    cellShadow(q, sCell, vec2(lo.x, sy.y + streetHW(sy.x + 3.0)), vec2(hi.x, sy.z - streetHW(sy.x + 4.0))));
+  bvis = min(bvis, 1.0 - nb);
+  // below ~1.5 px per building the block merges into its average look
+  float w = detailWeight(type == 3.0 ? 12.0 : 30.0, fw);
+  vis = mix(mix(1.0, 0.75, step(0.5, type) * step(type, 2.5)), bvis, w);
+  return mix(blockMean(type), built, w);
 }
 
 // The ground's albedo and sun visibility at p (metres from the person).
-vec3 fieldAlbedo(vec2 p, float fw, out float vis) {
+vec3 fieldAlbedo(vec2 p, float fw, out float vis, vec3 far) {
   vis = 1.0;
   float d = stadiumD(p);
   vec2 q = p - uTrackC;
@@ -315,26 +507,29 @@ vec3 fieldAlbedo(vec2 p, float fw, out float vis) {
     col = turf(p, fw, stripe);
     col = mix(col, vec3(0.72, 0.72, 0.70), pitchLines(p, fw));
   } else if (d < ${(TRACK.lanes * TRACK.lane + 0.6).toFixed(2)}) {
-    col = trackSurface(p, fw);
+    col = trackSurface(p, fw, d);
     float lane = d / ${TRACK.lane.toFixed(2)};
     float ld = (fract(lane + 0.5) - 0.5) * ${TRACK.lane.toFixed(2)};
     float lines = paint(ld, 0.025, fw) * step(d, ${(TRACK.lanes * TRACK.lane + 0.05).toFixed(2)});
     // finish line across the lanes at the east end of the south straight
     lines = max(lines, paint(q.x - ${TRACK.halfStraight.toFixed(3)}, 0.025, fw) * step(q.y, 0.0));
     col = mix(col, vec3(0.72, 0.71, 0.68), lines);
-  } else if (d < 13.0) {
-    col = d < 10.6 ? vec3(0.16, 0.16, 0.17) : vec3(0.24, 0.235, 0.22);
   } else {
-    float campusIn = fill(sdBox(q, vec2(15.0, 35.0), vec2(170.0, 150.0)), fw);
-    float sh1 = 1.0, sh2 = 1.0;
-    vec3 a = campusIn > 0.0 ? campus(p, fw, sh1) : vec3(0.0);
-    vec3 b = campusIn < 1.0 ? city(p, fw, sh2) : vec3(0.0);
-    col = mix(b, a, campusIn);
-    vis = mix(sh2, sh1, campusIn);
+    vec3 cx = cellOf(q.x, CX0, CX1, 1.0);
+    vec3 cy = cellOf(q.y, CY0, CY1, 7.0);
+    if (cx.x == 0.0 && cy.x == 0.0 && q.x > CX0 + streetHW(0.0) && q.x < CX1 - streetHW(1.0) && q.y > CY0 + streetHW(3.0) && q.y < CY1 - streetHW(4.0)) {
+      if (d < 13.0) {
+        col = d < 10.6 ? vec3(0.16, 0.16, 0.17) : vec3(0.23, 0.225, 0.21);
+      } else {
+        col = campus(q, vec2(CX0 + streetHW(0.0), CY0 + streetHW(3.0)), vec2(CX1 - streetHW(1.0), CY1 - streetHW(4.0)), fw, vis);
+      }
+    } else {
+      col = city(q, fw, vis, far);
+    }
   }
-  vec4 t = trees(p, fw);
+  vec4 t = ringTrees(q, fw);
   col = mix(col, t.rgb, t.a);
-  if (t.a < 0.5) vis = min(vis, 1.0 - treeShadow(p));
+  vis = mix(min(vis, 1.0 - ringShadow(q, fw)), 1.0, t.a);
   return col;
 }
 `
@@ -361,16 +556,8 @@ void main() {
   vec2 pM = uTileOffM + vObjPos.xy * uUnitM;
   float fw = max(length(fwidth(pM)), 1e-9);
   float r = length(pM);
-  // the near world (campus, streets) ends between 1.0 and 1.5 km from HOME; beyond, the far field
-  float near = 1.0 - smoothstep(1000.0, 1500.0, r);
-  float vis = 1.0;
-  vec3 albedo = farField(pM, fw);
-  if (near > 0.0) {
-    float v2;
-    vec3 a = fieldAlbedo(pM, fw, v2);
-    albedo = mix(albedo, a, near);
-    vis = mix(1.0, v2, near);
-  }
+  float vis;
+  vec3 albedo = fieldAlbedo(pM, fw, vis, farField(pM, fw));
   float ao = 1.0;
   if (uHasMaps > 0.5) {
     vec2 uv = (pM - uGroundRect.xz) / (uGroundRect.yw - uGroundRect.xz);
