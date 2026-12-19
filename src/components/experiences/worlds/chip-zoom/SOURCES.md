@@ -4,7 +4,7 @@ Checked 2026-10-26; opening scene added 2026-12-19. Third-party layouts retain
 their upstream licenses; they are not relicensed as original project content.
 No third-party photo is shipped.
 
-## Opening scene: the wiring stack of a real chip (2026-12-19, second pass the same night)
+## Opening scene: a real chip, from the whole die down to its wiring (2026-12-19; third pass 2026-12-20)
 
 ### Which chip, which corner
 
@@ -25,7 +25,8 @@ No third-party photo is shipped.
 - **Housekeeping:** the block that configures Caravel's GPIO and the SPI link
   (absolute bounds 2861.5–3271.7 × 400.5–951.5 µm). It holds 32,987 standard-cell
   instances in the GDS, of which 7,624 are logic cells (not fill, decap, tap or antenna
-  diode). The screen calls it “内务管理逻辑（housekeeping）” and gives no count.
+  diode). The corner text calls it “内务管理逻辑（housekeeping）”; a tap on it on the whole die
+  says “约 7,600 个逻辑单元” (about 7,600 logic cells).
 - **Front-end window (close-up and scan):** x 3148–3272 µm, y 460–590 µm
   (124 × 130 µm) inside housekeeping, with every front-end layer, li1 and mcon. The scan
   sweeps exactly this patch, so every level it patterns has real geometry under the slit.
@@ -35,6 +36,64 @@ No third-party photo is shipped.
   licon square at 3236.640–3236.810 × 512.965–513.135 µm next to it. The cell's
   [SPICE netlist](https://github.com/google/skywater-pdk-libs-sky130_fd_sc_hd/blob/main/cells/clkbuf/sky130_fd_sc_hd__clkbuf_16.spice)
   gives every device `l=150000u` (0.15 µm).
+
+### The whole die (the opening shot)
+
+The opening shows the entire Caravel die, 3588 × 5188 µm, as one slab. Its top is six
+greyscale images rendered offline from the same pinned GDS by `tools/build-die.py`: for each
+texel (1.752 µm on desktops, 3.504 µm on phones) the exact area fraction where each class is
+the top-most conductor, seen from above: met5; met4 not under met5; met3 not under met4 or
+met5; met2; met1; and the front end (li1, poly, diffusion, tap) under no metal. The fractions
+come from KLayout's `Region.rasterize` (exact polygon area per pixel), not from a screen
+renderer, so dense routing keeps its true density. Files: `stack/data/die/*.webp` (lossy WebP,
+quality 82: 1.76 MB for the desktop set, 0.57 MB for phones) and `die.json` (source,
+checksums, texel size, mean coverage of each class, and the 63 merged pad openings of
+GDS 76/20). A test checks the files against `die.json`. The browser only blends the six
+images in a shader; it draws no polygons for the whole die.
+
+Blocks named on screen (labels and tap-to-identify), from the GDS hierarchy and the Caravel
+[README at the pinned commit](https://github.com/efabless/caravel/blob/27cbe49c90ba5362ad52c9968dd98e035c30c74f/README.rst):
+
+- **User project area:** `user_project_wrapper`, 289.6–3296.5 × 1209.2–4805.5 µm. It has no
+  child instances in this GDS; its shapes are power straps and pins on met2–met5. README:
+  “This is the user space. It has a limited silicon area ``2.92mm x 3.52mm``”. The screen:
+  2.92 × 3.52 mm, empty in this version, only the power grid (metals 4 and 5).
+- **Management area:** README: “The management area is a drop-in module … It typically
+  includes a RISC-V based SoC” and “implements SRAM for the management SoC”. In the GDS the
+  strip below the user area (inside `caravel_core`, y < 1209 µm) holds three `RAM128`
+  instances (301.6–707.8 × 385.5–823.4, 793.5–1199.7 × 385.5–823.4,
+  2011.5–2417.7 × 335.5–773.4 µm) and `housekeeping`; its logic is flattened into
+  `caravel_core`. The screen: “a RISC-V management processor and its memory”; a tap on a
+  RAM128 block names it by its layout name.
+- **I/O ring:** the rest of `chip_io` around the core: bond pads, I/O cells, the outer power
+  rings.
+
+What is illustrative on the whole die (said on screen: colours and die thickness):
+
+- **Colours.** Each class is a reflector at its own depth under the glass and gets a
+  thin-film tint, `1 + s·cos(4π·n·d·cosθ/λ)` with n = 1.6, at illustrative thicknesses of
+  300–900 nm (the real oxide stack is several µm thick and not uniform). The thickness also
+  follows the local wiring density sampled about 100 µm wide (polishing leaves the glass
+  thinner over dense wiring) plus a slow sweep across the die, so the colours follow the
+  layout and shift with the viewing angle, as real die photographs do. Aluminium is near
+  white, the front end a dark brown, empty oxide over silicon a dark teal.
+- **Relief.** The top glass is drawn with faint ridges over met5 that catch the light; their
+  height is not measured.
+- **Thickness.** The silicon under the wiring is drawn 150 µm thick; the real die thickness
+  is not published with the layout. The cut faces show the six wiring levels as lines at
+  their SKY130 heights, stretched ×10 (on screen: “vertical exaggeration ×10, on the wiring
+  levels at the cut edge only”).
+- **Light.** A studio of a few soft boxes, evaluated in the shader; nothing about it is
+  physical beyond reflection and the thin-film tint.
+
+The poster and the opening frame line up: the posters are this scene rendered at its first
+frame (`?czstill=1`), and while the opening is on screen its camera narrows the vertical
+field of view to exactly the part of the 16:10 (or phone) poster that `object-fit: cover`
+shows, so the cross-fade has no double image.
+
+Zooming in (wheel, pinch, keys) runs along die → corner → standard cell: past the end of a
+shot's range the camera flies to the next one. In the corner the die image dissolves over a
+640 × 640 µm window where the real geometry below is drawn in 3D.
 
 ### Layers, heights and materials
 
@@ -72,9 +131,15 @@ conductors it joins; a unit test checks this.
   etched holes filled with metal. None of the SkyWater pages read (assumptions, layers,
   periphery, rcx, glossary, metal_stack.svg) names the fill metal, so the screen does not
   name it either; the steel grey of the plugs is illustrative.
-- **Photoresist:** 1.14 µm thick in the scan — SkyWater criteria, Physical Criteria table,
-  “Photoresist thickness 1.14 (PRTHICKN)”. Its amber colour is illustrative (resist is
-  handled under yellow light; the colour is not a measurement).
+- **Photoresist:** drawn 1.14 µm thick in the scan, an illustrative thickness. SkyWater's
+  criteria, Physical Criteria table, list “Photoresist thickness 1.14 (PRTHICKN)” among the
+  implant rules (next to “Photoresist thickness for HV Tip Implants 0.3”, NTM shadowing and
+  tilted-implant penetration), so it is a generic resist thickness in an implant context;
+  the resist used for each metal level is not published. The screen gives no resist
+  thickness. Positive resist is assumed and said on screen (the exposed resist is developed
+  away); Wikipedia, Stepper: exposure makes the resist “either harden or soften, depending
+  on the process”. The amber colour and the brightness of the latent image are illustrative
+  (on screen).
 - **Dielectric:** in the corner view the dielectric is drawn as tinted glass from the silicon
   surface to about 1 µm above metal 5, with horizontal lines at each metal level on the cut
   faces. metal_stack.svg names these layers (FOX, PSG, LINT, NILD2–NILD6, TOPOX, TOPNIT,
@@ -91,42 +156,69 @@ an etch step / remove the resist”. Exposure changes only the resist: [Wikipedi
 “bright light, normally ultraviolet, is shone through the mask. Exposure to the light causes
 sections of the resist to either harden or soften”.
 
-Each level in the scan, in this order: the contacts or vias under it are finished (they rise
-into place); the whole field is covered with the conductor (aluminium, or titanium nitride
-for li1); then with photoresist; then the slit sweeps. Where it has passed, the exposed resist
-shows a latent image (lighter; the unexposed resist, which stays where the wires will be,
-keeps its colour). Behind the slit follow, as fronts, the steps that really come one after
-another: the developer removes the exposed resist (10 µm behind the slit), the etch removes
-the film the resist no longer covers (20 µm), and the resist is stripped (30 µm), leaving the
-wires. Travelling tags (曝光, 潜像, 显影, 刻蚀, 去胶) and a step strip name each zone.
+Each level in the scan, in this order: the contacts or vias under it are already there — a
+separate lithography step made them (insulator deposited, holes patterned and etched, filled
+with metal, polished), which the screen says in one line under the level's name; they only
+light up as the level starts, they do not grow. The whole field is covered with the conductor
+(aluminium, or titanium nitride for li1; the li1 text says the five levels above are
+aluminium); then with photoresist; then the slit sweeps, always left to right. Ahead of the
+slit the resist is one uniform film: nothing of the pattern shows before the light arrives.
+Where the slit has passed, the resist over the future wires (unexposed, under the mask's
+chrome) keeps its colour and the exposed resist is a little lighter: the latent image.
+Behind the slit follow, as fronts, the steps that really come one after another: the
+developer removes the exposed resist (10 µm behind the slit), the etch removes the film the
+resist no longer covers (20 µm), and the resist is stripped (30 µm), leaving the wires.
+Travelling tags (掩模, 曝光, 潜像, 显影, 刻蚀, 去胶) name each zone; a line under the level's
+name says what the whole field is going through (沉积, 涂胶, …). The lead text begins
+“光只改变光刻胶，不碰金属”: light changes only the resist; the wires appear only after
+developing and etching.
 
 What is simplified, and said so on screen:
 
 - **Several steps in one sweep** (on screen): in a fab each step is done on the whole wafer
   before the next; here develop, etch and strip follow the slit so that one frame shows them
   in order.
-- **Slit and mask not to scale** (on screen): a scanner's exposure slit is as wide as the
-  exposure field, millimetres across (Wikipedia, Stepper: “an ‘exposure slit’ that is as wide
-  as the exposure field … such as a 9x25 mm slit for a 35x25 mm field”), larger than the
-  whole Caravel die, and the light is invisible ultraviolet. The slit here is narrow and
-  blue-white so the direction of the scan can be seen. In a real scanner the slit stays
-  still while the mask and wafer move in opposite directions; the mask is not drawn.
-  SKY130 does not publish which lithography tools it uses.
-- **Dielectric between levels not drawn** (on screen) in the scan; its deposition, the via
-  etch and fill are compressed into the contacts or vias rising before each level.
-- The scan alternates direction from one level to the next; after metal 5 the camera backs
-  off and the levels sink back, top first, before li1 starts again.
+- **The mask** (on screen: “掩模（示意）”): a strip of mask rides above the slit, chrome
+  lines on quartz. The chrome is the level's own pattern, over the future wires: with
+  positive resist and subtractive etching the resist must stay there, so the light must not
+  reach it. On screen: “shown as in a scanner: the pattern on a real mask is four times
+  larger and a lens shrinks it onto the wafer” (Wikipedia, Stepper: “such as 4x reduction
+  on a scanner”); mask and slit are not to scale; the real light is invisible ultraviolet.
+  Here the mask sits 3.5 µm (×3) above the level, unreduced, so its pattern lines up with
+  the latent image below it. SKY130 does not publish which lithography tools it uses.
+- **Slit not to scale** (on screen): a scanner's exposure slit is as wide as the exposure
+  field, millimetres across (Wikipedia, Stepper: “an ‘exposure slit’ that is as wide as the
+  exposure field … such as a 9x25 mm slit for a 35x25 mm field”), larger than the whole
+  Caravel die. The slit here is narrow and blue-white so the direction of the scan can be
+  seen. In a real scanner the slit stays still while the mask and wafer move in opposite
+  directions.
+- **Dielectric between levels not drawn** (on screen) in the scan; its deposition and the
+  via etch and fill are not shown.
+- **Timing and camera:** per level, deposit 0.45 s, coat 0.5 s, sweep 3.6 s, then 1 s on the
+  finished level. The deposited film fades in from see-through so the wiring below never
+  vanishes at once (illustrative). The camera follows the slit from the near edge of the
+  field, closer for the fine levels (92 µm from the target for li1 up to 136 µm for met5),
+  so the narrowest lines stay a few pixels wide. After metal 5 the camera backs off a little
+  and the levels sink back, top first, before li1 starts again.
 
 ### Other simplifications on screen
 
-- **Vertical exaggeration** ×5 (corner), ×3 (scan), ×1 = true scale (close-up); always on
-  screen. Lead text: thicknesses keep their SKY130 ratios, stretched five times vertically.
+- **Vertical exaggeration** ×10 (whole die, cut faces only), ×5 (corner), ×3 (scan), ×1 =
+  true scale (close-up); always on screen. Lead text: thicknesses keep their SKY130 ratios, stretched five times vertically.
 - **Colours:** aluminium and titanium nitride in their own colours (on screen); deeper
   levels in the corner view are tinted darker and cooler as if seen through the dielectric
-  (on screen, illustrative); polysilicon, active area, resist and plug colours are
-  illustrative (on screen in the close-up).
+  (on screen, illustrative); in the close-up polysilicon is red-brown, active area green and
+  the contacts steel grey, after the usual textbook layout colours (on screen, illustrative).
 - **Cutaway** (on screen): in the close-up each level is cut back a little further than the
-  one below it, so all levels show at once. No geometry is added; the cut only removes.
+  one below it on the far side and the flanks, and everything between the camera and the
+  labelled gate is cut away, so all levels show at once. No geometry is added; the cut only
+  removes. The labels name the gate (0.15 µm gate length between the ticks; the long side,
+  1.0 µm, is the gate width), the active area beside it (diff 287.3–289.7 × 512.255–513.255
+  µm in window coordinates, between two fingers), a contact, and the met1 power rail at the
+  top of the cell row (y 514.50–514.98 µm).
+- **Tap to identify:** on the whole die the block under the pointer (from the GDS hierarchy
+  above); in the 3D window the top-most layer the eye sees there, found by walking down the
+  layers' top planes and testing the decoded shapes (side walls are not tested).
 - **Scale bar:** µm per pixel at the look-at point, recomputed every frame.
 - The silicon surface is drawn at the field-poly height 0.3262 µm with active area as a
   flush inlay (Magic's own 3D model raises diffusion by 0.12 µm instead).
@@ -144,18 +236,25 @@ per-layer counts, and a test decodes both files and checks them against it. The 
 undoes the delta coding and draws each layer as one instanced prism mesh; nothing is
 triangulated at run time.
 
+`tools/build-die.py` (same Python and KLayout, plus numpy and `cwebp` from libwebp) makes the
+whole-die images described above. The CZS files are decoded in a Web Worker; the 3D window
+is built after the opening is on screen.
+
 Rebuild:
 
 ```sh
-uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python klayout==0.30.14
+uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python klayout==0.30.14 numpy
 curl -LO https://raw.githubusercontent.com/efabless/caravel/27cbe49c90ba5362ad52c9968dd98e035c30c74f/gds/caravel.gds.gz
 .venv/bin/python src/components/experiences/worlds/chip-zoom/tools/build-stack.py --gds caravel.gds.gz
+.venv/bin/python src/components/experiences/worlds/chip-zoom/tools/build-die.py --gds caravel.gds.gz \
+  --out src/components/experiences/worlds/chip-zoom/stack/data/die
 ```
 
 ### Posters
 
-The posters and the social card (`public/assets/posters/**/chip-zoom.*`) are frames of this
-scene rendered in a browser; no third-party image is used.
+The posters and the social card (`public/assets/posters/**/chip-zoom.*`) are the opening
+frame of this scene rendered in a browser (`?czstill=1`, interface hidden); no third-party
+image is used.
 
 ## Real layout (seven-scale journey)
 

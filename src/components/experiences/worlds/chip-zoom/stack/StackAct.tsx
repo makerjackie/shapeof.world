@@ -237,19 +237,13 @@ export function StackAct({ controls, initialShot, initialLayer, initialProgress 
     scan: tx('光刻一层导线'),
   }
   const leads: Record<Shot, string> = {
-    die: narrow
-      ? tx('Caravel 芯片，3.6 × 5.2 毫米，图案全来自它的真实版图。四周是焊盘，中间的空区留给用户，下边是管理处理器。')
-      : tx('Caravel 芯片，3.6 × 5.2 毫米，图案全来自它的真实版图。四周一圈焊盘；中间的空区留给用户放自己的电路，现在只有电源网格；下边一条是管理用的处理器和存储。滚轮推近，进到右下角。'),
-    corner: tx('Caravel 芯片的右下角：焊盘、电源环，和一块内务管理逻辑（housekeeping）。六层导线的厚度按 SKY130 的真实比例画，竖直方向放大了 5 倍。'),
-    cells: tx('最底下是晶体管：红褐色的多晶硅栅横跨绿色的有源区，栅压在有源区上的那一段就是一个晶体管。钢灰的柱子是接触孔，金色的是氮化钛局部互连，银白的是铝。上面几层被逐层切开，好看到下层。'),
+    die: tx('Caravel 芯片，3.6 × 5.2 毫米，图案全来自真实版图：四周是焊盘，中间留给用户的空区只有电源网格，下边是管理处理器和存储。滚轮推近右下角。'),
+    corner: tx('Caravel 芯片的右下角：焊盘、电源环和一块内务管理逻辑（housekeeping）。六层导线按 SKY130 的真实厚度比例画，竖直放大 5 倍。'),
+    cells: tx('最底下是晶体管：红褐的多晶硅栅压在绿色的有源区上，压住的那段就是一个晶体管。钢灰的柱子是接触孔，金色是氮化钛，银白是铝。上面几层逐层切开。'),
     // Phones get the same order of steps in fewer words.
-    scan: narrow
-      ? (layer === 'li1'
-        ? tx('光只改变胶，不碰金属。这层先铺满氮化钛、涂胶；光透过掩模在胶上留下潜像，再显影、刻蚀、去胶，剩下导线。')
-        : tx('光只改变胶，不碰金属。这层先铺满铝、涂胶；光透过掩模在胶上留下潜像，再显影、刻蚀、去胶，剩下导线。'))
-      : layer === 'li1'
-        ? tx('光只改变光刻胶，不碰金属。这一层先铺满一整层氮化钛（上面五层是铝），再涂胶；光透过掩模照在胶上，留下潜像；显影洗掉曝光的胶（正性胶），刻蚀去掉没盖胶的氮化钛，最后去胶，剩下导线。')
-        : tx('光只改变光刻胶，不碰金属。这一层先铺满一整层铝，再涂胶；光透过掩模照在胶上，留下潜像；显影洗掉曝光的胶（正性胶），刻蚀去掉没盖胶的铝，最后去胶，剩下导线。'),
+    scan: layer === 'li1'
+      ? tx('光只改变胶，不碰金属。这层先铺满氮化钛（上面五层是铝）、涂胶；光透过掩模在胶上留下潜像；显影洗掉曝光的胶（正性胶），刻蚀去掉露出的氮化钛，再去胶，剩下导线。')
+      : tx('光只改变胶，不碰金属。这层先铺满铝、涂胶；光透过掩模在胶上留下潜像；显影洗掉曝光的胶（正性胶），刻蚀去掉露出的铝，再去胶，剩下导线。'),
   }
   const layerNames: Record<BuildLayer, string> = {
     li1: tx('局部互连'), met1: tx('第一层金属'), met2: tx('第二层金属'), met3: tx('第三层金属'), met4: tx('第四层金属'), met5: tx('第五层金属'),
@@ -266,8 +260,8 @@ export function StackAct({ controls, initialShot, initialLayer, initialProgress 
   }
   const pad = DIE_PADS.find(([x0, y0]) => x0 > 500 && y0 > 480 && y0 < 600) ?? DIE_PADS[0]
   const allLabels: Label[] = shot === 'die' ? [
-    { id: 'die-pad', at: [(pad[0] + pad[2]) / 2, (pad[1] + pad[3]) / 2, STACK.pad.z1], title: tx('焊盘'), note: tx('铝从玻璃开窗里露出来，引线焊在这里'), side: 'right', wide: [60, 46], narrow: [-120, 70], delay: 0.5 },
-    { id: 'die-user', at: [-1155, 3300, STACK.met5.z1], title: tx('用户项目区 · 2.92 × 3.52 mm'), note: tx('留给用户的电路；这一版是空的，只有电源网格'), side: 'left', wide: [-90, -70], narrow: [-20, -90], delay: 1.2 },
+    { id: 'die-pad', at: [(pad[0] + pad[2]) / 2, (pad[1] + pad[3]) / 2, STACK.pad.z1], title: tx('焊盘'), note: tx('钝化层开窗，露出铝；引线焊在这里'), side: 'right', wide: [60, 46], narrow: [-120, 70], delay: 0.5 },
+    { id: 'die-user', at: [-1155, 3300, STACK.met5.z1], title: tx('用户项目区 · 2.92 × 3.52 mm'), note: tx('留给用户的电路；这一版只有电源网格（第四、五层金属）'), side: 'left', wide: [-90, -70], narrow: [-20, -90], delay: 1.2 },
     { id: 'die-mgmt', at: [-2100, 640, STACK.met5.z1], title: tx('管理区'), note: tx('一颗 RISC-V 管理处理器和它的存储'), side: 'left', wide: [-70, 60], narrow: [-30, 70], delay: 2.0 },
   ] : shot === 'corner' ? [
     { id: 'ring', at: [500, 140, STACK.met5.z1], title: tx('电源环 · 第五层金属'), note: tx('铝，厚 1.26 µm，最厚的一层'), side: 'right', wide: [64, -84], narrow: [-30, -84], delay: 0.4 },
@@ -331,14 +325,14 @@ export function StackAct({ controls, initialShot, initialLayer, initialProgress 
   const showLabels = ready && labels.length > 0
   // Phones get the same statements, shorter.
   const facts: string[] = shot === 'die'
-    ? [`${tx('竖直放大')} ×${exagLabel(exag)}${tx('（只用在切面的导线层）')}`, narrow ? tx('颜色、芯片厚度是示意') : tx('颜色是示意：玻璃下深浅不同的导线，在显微镜下会显出不同的颜色；芯片厚度也是示意')]
+    ? [`${tx('竖直放大')} ×${exagLabel(exag)}${tx('（只放大切面）')}`, tx('颜色、芯片厚度是示意')]
     : shot === 'corner'
-    ? [`${tx('竖直放大')} ×${exagLabel(exag)}`, narrow ? tx('铝、氮化钛用本色，深层偏青是示意') : tx('铝、氮化钛用本色；越深的层越暗、偏青，是隔着绝缘层看的示意')]
+    ? [`${tx('竖直放大')} ×${exagLabel(exag)}`, tx('铝、氮化钛用本色，深层偏青是示意')]
     : shot === 'cells'
-      ? [`${tx('竖直')} ×${exagLabel(exag)}${exag < 1.05 ? tx('（真实比例）') : ''}`, tx('上面几层被逐层切开'), narrow ? tx('颜色是示意') : tx('多晶硅红褐、有源区绿、接触孔钢灰：颜色是示意，按教科书版图的习惯')]
+      ? [`${tx('竖直')} ×${exagLabel(exag)}${exag < 1.05 ? tx('（真实比例）') : ''}`, tx('上面几层被逐层切开'), tx('颜色是示意，按教科书版图的习惯')]
       : narrow
         ? [`${tx('竖直放大')} ×${exagLabel(exag)}`, tx('几步合成一扫'), tx('掩模、光缝不按比例'), tx('颜色是示意')]
-        : [`${tx('竖直放大')} ×${exagLabel(exag)}`, tx('几步合成一扫：真实工艺每一步都对整片晶圆做完，才做下一步'), tx('以扫描式光刻机为例：掩模上的图形其实大 4 倍，经镜头缩小投下来；掩模和光缝都不按比例，真实的光是看不见的紫外光'), tx('胶的颜色和潜像亮度是示意；层间绝缘没画')]
+        : [`${tx('竖直放大')} ×${exagLabel(exag)}`, tx('几步合成一扫：真实工艺每一步都对整片晶圆做完，才做下一步'), tx('以扫描式光刻机为例：真掩模的图形大 4 倍，经镜头缩小；掩模、光缝不按比例，真光是紫外光'), tx('胶的颜色和潜像亮度是示意；层间绝缘没画')]
   return <div className="cz-stack" ref={root} data-shot={shot} data-ready={ready} data-layer={scanning ? layer : ''} data-card={card}>
     <div className="cz-stack-canvas" aria-label={tx('一颗真芯片的金属层立体堆叠，可拖动旋转、滚轮缩放、双击复位')}>
       <StackScene data={holdLayers ? null : data} shot={shot} playing={playing} reduced={reduced} startLayer={startLayer} startProgress={initialProgress} revision={revision}
@@ -382,7 +376,7 @@ export function StackAct({ controls, initialShot, initialLayer, initialProgress 
     <div ref={readout} className="cz-stack-readout" data-experience-overlay="true">
       {scanning && <div className="cz-stack-layer" key={layer}>
         <span>{layerNames[layer]}</span><b>{LAYER_TAG[layer]}</b><em>{material} · {tx('厚度')} {thickness(layer).toFixed(layer === 'li1' ? 2 : 3).replace(/0$/, '')} µm</em>
-        <small>{FEED_KIND[layer] === 'contact' ? tx('下面的接触孔') : tx('下面的通孔')} {FEED_NAMES[layer]} {tx('已经做好：那是另一次光刻，刻孔再填满金属')}</small>
+        <small>{FEED_KIND[layer] === 'contact' ? tx('下面的接触孔') : tx('下面的通孔')} {FEED_NAMES[layer]} {tx('已做好：另一次光刻刻孔、填满金属')}</small>
         {phase && phaseNames[phase] && <i key={phase}>{phaseNames[phase]}</i>}
       </div>}
       <div className="cz-stack-facts">

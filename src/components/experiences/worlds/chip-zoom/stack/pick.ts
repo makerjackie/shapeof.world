@@ -22,18 +22,18 @@ export function pickDie(x: number, y: number, pads: [number, number, number, num
   if (pads.some((p) => inside(x, y, p))) return { id: 'pad', title: '焊盘', note: '钝化层开窗，露出铝；引线焊在这里' }
   if (inside(x, y, DIE_BLOCKS.user)) return { id: 'user', title: '用户项目区', note: '留给用户的电路；这一版只有电源网格（第四、五层金属）' }
   if (inside(x, y, DIE_BLOCKS.housekeeping)) return { id: 'hk', title: '内务管理逻辑 housekeeping', note: '约 7,600 个逻辑单元' }
-  if (DIE_BLOCKS.ram.some((r) => inside(x, y, r))) return { id: 'ram', title: 'RAM128 存储块', note: '管理处理器的存储（版图里的名字）' }
+  if (DIE_BLOCKS.ram.some((r) => inside(x, y, r))) return { id: 'ram', title: 'RAM128 存储块', note: '管理处理器的存储' }
   if (inside(x, y, DIE_BLOCKS.core) && y < 1209.2) return { id: 'mgmt', title: '管理区', note: '一颗 RISC-V 管理处理器和它的存储' }
   return { id: 'io', title: '输入输出环', note: '焊盘、输入输出电路和外圈电源环' }
 }
 
 const NAMES: Partial<Record<string, [string, string]>> = {
-  pad: ['焊盘', '铝，钝化层在这里开窗'],
+  pad: ['焊盘', '钝化层开窗，露出铝；引线焊在这里'],
   met5: ['第五层金属 met5', '铝 · 厚 1.26 µm'], met4: ['第四层金属 met4', '铝 · 厚 0.845 µm'], met3: ['第三层金属 met3', '铝 · 厚 0.845 µm'],
   met2: ['第二层金属 met2', '铝 · 厚 0.36 µm'], met1: ['第一层金属 met1', '铝 · 厚 0.36 µm'], li1: ['局部互连 li1', '氮化钛 · 厚 0.1 µm'],
-  via4: ['通孔 via4', '连接第四、五层金属'], via3: ['通孔 via3', '连接第三、四层金属'], via2: ['通孔 via2', '连接第二、三层金属'], via1: ['通孔 via1', '连接第一、二层金属'],
-  mcon: ['接触孔 mcon', '连接局部互连和第一层金属'], licon: ['接触孔 licon', '连接晶体管和局部互连'], pcon: ['接触孔 licon', '落在多晶硅栅上'],
-  poly: ['多晶硅', '压在有源区上的一段就是栅'], diff: ['有源区', '晶体管的源和漏在这里'], tap: ['衬底接触', '把阱和衬底接到电源'], nwell: ['N 阱', 'P 型晶体管坐在里面'],
+  via4: ['通孔 via4', ''], via3: ['通孔 via3', ''], via2: ['通孔 via2', ''], via1: ['通孔 via1', ''],
+  mcon: ['接触孔 mcon', ''], licon: ['接触孔 licon', ''], pcon: ['接触孔 licon', ''],
+  poly: ['多晶硅', ''], diff: ['有源区', ''], tap: ['衬底接触', ''], nwell: ['N 阱', ''],
 }
 /** Top to bottom: what a camera above sees first. */
 const ORDER = ['pad', 'met5', 'via4', 'met4', 'via3', 'met3', 'via2', 'met2', 'via1', 'met1', 'mcon', 'li1', 'licon', 'pcon', 'poly', 'diff', 'tap', 'nwell']
@@ -74,7 +74,7 @@ export function pickStack(files: { corner: StackFile; cells: StackFile }, pointA
         if (section.layer !== id) continue
         if (hitSection(section, fx, fy)) {
           const [title, note] = NAMES[id] ?? [id, '']
-          return { id, title, note }
+          return { id, title, note: note || undefined }
         }
       }
     }
