@@ -175,8 +175,8 @@ export const GEOMETRY = {
     span: 1.5,
     height: 1.2,
     depth: 0.3,
-    /** Distance of the fin hinge below the top of the interstage, m. 示意 */
-    belowTop: 0.9,
+    /** Distance of the fin hinge below the top of the interstage, m. 示意 (folded fins stay below the top) */
+    belowTop: 1.95,
   },
   leg: {
     /**

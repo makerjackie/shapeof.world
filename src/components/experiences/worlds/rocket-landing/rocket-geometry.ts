@@ -43,14 +43,24 @@ export const LEG = {
   hingeHeight: GEOMETRY.leg.hingeHeight,
   length: GEOMETRY.leg.length,
   deployAngle: GEOMETRY.leg.deployAngle * DEG,
+  /** Telescoping pusher: pivot on the body (height above the nozzle exit) and share along the leg. */
+  strutBodyHeight: GEOMETRY.leg.hingeHeight + GEOMETRY.leg.strutBodyAbove,
+  strutLegShare: GEOMETRY.leg.strutLegShare,
 }
 
 export const GRID_FIN = {
-  hingeRadius: BODY_RADIUS + 0.14,
-  hingeHeight: BOOSTER_LENGTH - GEOMETRY.gridFin.belowTop - GEOMETRY.gridFin.span,
+  hingeRadius: BODY_RADIUS + 0.05,
+  /** Height of the fin's hinge line (the middle of its depth when deployed). */
+  hingeHeight: BOOSTER_LENGTH - GEOMETRY.gridFin.belowTop,
   span: GEOMETRY.gridFin.span,
   width: GEOMETRY.gridFin.height,
   depth: GEOMETRY.gridFin.depth,
+}
+
+/** Cold-gas thruster pods near the top of the interstage, between the fins. 示意 placement */
+export const COLD_GAS = {
+  stations: [0, Math.PI],
+  height: BOOSTER_LENGTH - 0.55,
 }
 
 /** Foot position of a leg at a deploy fraction, in (radial, axial) metres. */
