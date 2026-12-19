@@ -13,7 +13,10 @@
  * lookups use an explicit level of detail from the pixel footprint, so the longitude seam
  * never picks a wrong mip level.
  */
-import { LinearFilter, LinearMipmapLinearFilter, NoColorSpace, RepeatWrapping, SRGBColorSpace, TextureLoader, type Texture } from 'three'
+import { LinearFilter, LinearMipmapLinearFilter, NoColorSpace, RepeatWrapping, SRGBColorSpace, TextureLoader, Vector3, type Texture } from 'three'
+import { nodeTransform, type View } from '../../engine/relative'
+import type { ScaleGraph } from '../../engine/scale-graph'
+import { R_EARTH_M } from '../../engine/spike-graph'
 import dayWUrl from '../../assets/cosmic/earth-day-w.webp?url'
 import dayEUrl from '../../assets/cosmic/earth-day-e.webp?url'
 import insetUrl from '../../assets/cosmic/earth-inset.webp?url'
@@ -23,6 +26,8 @@ import nightUrl from '../../assets/cosmic/earth-night.webp?url'
 const CLOUDS_URL = '/assets/earth-spin-orbit/clouds-nasa-2k.jpg'
 
 export const EARTH_INSET_BOX = { lat0: 20, lat1: 40, lon0: 110, lon1: 130 }
+/** Sunlight's scale in linear display units (one exposure for the Earth, the Moon and the ground). */
+export const SUN_E = 1.55
 
 export const EARTH_IMAGERY_GLSL = /* glsl */ `
 uniform sampler2D uDayW;
@@ -59,6 +64,54 @@ float eiNight(vec3 d, float fwRad) {
   vec2 ll = eiLatLon(d);
   vec2 uv = vec2((ll.y + EI_PI) / (2.0 * EI_PI), (ll.x + 0.5 * EI_PI) / EI_PI);
   return textureLod(uNight, uv, eiLod(fwRad, 2.0 * EI_PI / 4096.0)).r;
+}
+// ---- Aerial perspective: the light the atmosphere adds between the eye and a surface point,
+// and how much of the surface's own light gets through. A uniform shell (top uAtmoTop × R)
+// with vertical optical depth uTau; positions in view space (eye at the origin), units of U.
+uniform vec3 uEarthC;
+uniform float uEarthR;
+uniform float uAtmoTop;
+uniform vec3 uTau;
+vec2 eiHitSphere(vec3 c, float r, vec3 d) {
+  float b = dot(c, d);
+  float q = dot(c, c) - b * b;
+  float h = r * r - q;
+  if (h < 0.0) return vec2(1.0, -1.0);
+  h = sqrt(h);
+  return vec2(b - h, b + h);
+}
+// Path through the shell along d up to distance tEnd (or to the planet); returns (t0, t1).
+vec2 eiShellPath(vec3 d, float tEnd) {
+  vec2 ta = eiHitSphere(uEarthC, uEarthR * uAtmoTop, d);
+  if (ta.y <= 0.0 || ta.x > ta.y) return vec2(0.0);
+  return vec2(max(ta.x, 0.0), min(ta.y, tEnd));
+}
+vec3 eiScatter(vec3 d, vec2 path, vec3 sunDir, float sunE, out vec3 trans) {
+  float len = max(path.y - path.x, 0.0);
+  vec3 tau = uTau * len / (uEarthR * (uAtmoTop - 1.0));
+  trans = exp(-tau);
+  vec3 pm = d * (0.5 * (path.x + path.y)) - uEarthC;
+  float mu = dot(normalize(pm), sunDir);
+  float sun = smoothstep(-0.18, 0.12, mu);
+  float cosT = dot(d, sunDir);
+  float phase = 0.75 * (1.0 + cosT * cosT);
+  return (1.0 - trans) * phase * sun * sunE * 0.16;
+}
+// Sunlight on the ground (shared by the sphere and the patch): Lambert with a soft terminator.
+const float EI_SUN_E = ${SUN_E.toFixed(3)};
+vec3 eiSurfaceLight(vec3 albedo, vec3 n, vec3 sunDir) {
+  float mu = dot(n, sunDir);
+  float lit = smoothstep(-0.02, 0.06, mu) * max(mu, 0.0) + 0.012 * smoothstep(-0.12, 0.02, mu);
+  return albedo * lit * EI_SUN_E;
+}
+// Surface colour seen through the air between it and the eye.
+vec3 eiAerial(vec3 col, vec3 viewPos, vec3 sunDir, float sunE) {
+  if (uEarthR <= 0.0) return col;
+  float t = length(viewPos);
+  vec3 d = viewPos / t;
+  vec3 trans;
+  vec3 add = eiScatter(d, eiShellPath(d, t), sunDir, sunE, trans);
+  return col * trans + add;
 }
 float eiClouds(vec3 d, float fwRad) {
   vec2 ll = eiLatLon(d);
@@ -117,12 +170,30 @@ export function earthImageryUniforms() {
       uNight: { value: t.night },
       uClouds: { value: t.clouds },
       uImageryMix: { value: 0 },
+      uEarthC: { value: new Vector3() },
+      uEarthR: { value: 0 },
+      uAtmoTop: { value: 1 + ATMOSPHERE_TOP_M / R_EARTH_M },
+      uTau: { value: new Vector3(...TAU_VERTICAL) },
     }
   }
   return shared
 }
 
-/** Call once per frame from any visual that uses the imagery. */
-export function tickImagery() {
-  if (shared) shared.uImageryMix.value = imageryMix()
+/** Atmosphere: the scale height folded into a uniform shell of this thickness (m). */
+export const ATMOSPHERE_TOP_M = 60e3
+/** Vertical optical depth of the whole shell per channel (Rayleigh-like: blue strongest). */
+export const TAU_VERTICAL = [0.05, 0.11, 0.26] as const
+
+/**
+ * Call once per frame (any visual drawn every frame near the Earth): the load fade, and the
+ * Earth's centre and radius in view space (doubles → float, units of U) for aerial perspective.
+ */
+export function tickImagery(graph?: ScaleGraph, view?: View) {
+  if (!shared) return
+  shared.uImageryMix.value = imageryMix()
+  if (graph && view) {
+    const tr = nodeTransform(graph, view, 'earth')
+    ;(shared.uEarthC.value as Vector3).set(tr.t[0], tr.t[1], tr.t[2])
+    shared.uEarthR.value = tr.radiusU
+  }
 }

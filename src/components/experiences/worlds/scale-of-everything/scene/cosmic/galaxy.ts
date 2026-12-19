@@ -294,7 +294,7 @@ export const galaxyVisual: VisualFactory = (draw: FrameDraw, ctx: VisualContext)
       ;(u.uTanHalf.value as Vector2).set(tanY * (fc.vp.width / fc.vp.height), tanY)
       u.uPxAngle.value = (2 * tanY) / fc.vp.height
       u.uMapMix.value = galaxyMapMix()
-      tickImagery()
+      tickImagery(ctx.graph, fc.view)
       u.uExposure.value = galaxyExposure(eye[2] * kpcPerUnit)
     },
     dispose: () => {

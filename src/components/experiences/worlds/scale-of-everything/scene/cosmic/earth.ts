@@ -14,7 +14,7 @@
  * pair while both are small; its weight follows its projected length (weights.ts rule:
  * size-driven, never an s band).
  */
-import { BackSide, BufferAttribute, BufferGeometry, Group, Line, Mesh, SphereGeometry, TextureLoader, Vector3, AdditiveBlending, SRGBColorSpace, LinearMipmapLinearFilter, type ShaderMaterial, type Texture } from 'three'
+import { AdditiveBlending, BufferAttribute, BufferGeometry, Group, Line, LinearMipmapLinearFilter, Mesh, SphereGeometry, SRGBColorSpace, TextureLoader, Vector3, type ShaderMaterial, type Texture } from 'three'
 import type { FrameDraw } from '../../engine/frame'
 import { getNode } from '../../engine/scale-graph'
 import { pointSprite } from '../cosmos'
@@ -23,7 +23,7 @@ import { FRAG_END, FRAG_HEAD, FRAG_START, LIT_VERT, VERT_HEAD, VERT_TAIL, worldM
 import { earthFrameUniforms } from '../solar'
 import type { FrameContext, VisualContext, VisualFactory } from '../visual-types'
 import { smoothstep } from '../weights'
-import { tickImagery } from './earth-imagery'
+import { ATMOSPHERE_TOP_M, EARTH_IMAGERY_GLSL, earthImageryUniforms, SUN_E, tickImagery } from './earth-imagery'
 
 const sphereCache = new Map<string, SphereGeometry>()
 function zUpSphere(radius: number, w: number, h: number): SphereGeometry {
@@ -37,11 +37,6 @@ function zUpSphere(radius: number, w: number, h: number): SphereGeometry {
   return g
 }
 
-/** Atmosphere: scale height folded into a uniform shell of this thickness (m). */
-export const ATMOSPHERE_TOP_M = 60e3
-/** Vertical optical depth of the whole shell, per channel (Rayleigh-like, blue strongest). */
-const TAU_VERTICAL = [0.05, 0.11, 0.26] as const
-
 // ---- Earth surface ----
 const EARTH_FRAG = /* glsl */ `
 ${FRAG_HEAD}
@@ -53,7 +48,6 @@ uniform float uPatchHalf;
 uniform float uBigmesh;
 uniform float uUnitM;
 uniform float uRadius;
-uniform float uSunE;
 void main() {
   ${FRAG_START}
   vec3 rel = vObjPos - uHome * uRadius;
@@ -68,93 +62,56 @@ void main() {
   vec3 n = normalize(vViewNormal);
   vec3 v = normalize(-vViewPos);
   float mu = dot(n, uSunDir);
-  // Soft terminator: the Sun's disc (0.27°) and the atmosphere's refraction widen it a little.
-  float lit = smoothstep(-0.02, 0.06, mu) * max(mu, 0.0) + 0.012 * smoothstep(-0.12, 0.02, mu);
-  vec3 col = albedo * lit * uSunE;
+  vec3 col = eiSurfaceLight(albedo, n, uSunDir);
   // Ocean glint (water from the imagery's own land mask).
   float water = (1.0 - clamp(base.a / 0.3, 0.0, 1.0)) * uImageryMix;
   vec3 h = normalize(uSunDir + v);
-  float spec = pow(max(dot(n, h), 0.0), 180.0) * 2.5 + pow(max(dot(n, h), 0.0), 18.0) * 0.06;
-  col += vec3(1.0, 0.95, 0.85) * spec * water * smoothstep(0.0, 0.1, mu) * uSunE;
-  // Clouds: thinned over East China (a clear day at the field); lit like a bright diffuse layer.
+  float nh = max(dot(n, h), 0.0);
+  float spec = pow(nh, 220.0) * 1.6 + pow(nh, 22.0) * 0.04;
+  col += vec3(1.0, 0.95, 0.85) * spec * water * smoothstep(0.0, 0.1, mu) * EI_SUN_E;
+  // Clouds: thinned over East China (a clear day at the field); a bright diffuse layer.
   float cl = eiClouds(dir, fwRad) * uImageryMix;
   float clear = 1.0 - 0.92 * exp(-pow(length(dir - uHome) / 0.17, 2.0) * (0.8 + 0.4 * vnoise3(dir * 9.0)));
-  cl = smoothstep(0.08, 0.85, cl) * clear;
-  vec3 cloudCol = vec3(0.92, 0.93, 0.95) * (smoothstep(-0.05, 0.1, mu) * max(mu, 0.0) * 0.95 + 0.004) * uSunE;
+  cl = smoothstep(0.12, 1.0, cl) * 0.92 * clear;
+  vec3 cloudCol = vec3(0.80, 0.81, 0.83) * (smoothstep(-0.05, 0.1, mu) * max(mu, 0.0) + 0.004) * EI_SUN_E;
   col = mix(col, cloudCol, cl);
   // City lights on the night side (Black Marble), dimmed under clouds.
   float night = eiNight(dir, fwRad) * uImageryMix;
   col += vec3(1.0, 0.72, 0.38) * pow(night, 2.2) * 0.06 * (1.0 - smoothstep(-0.08, 0.02, mu)) * (1.0 - cl);
+  col = eiAerial(col, vViewPos, uSunDir, EI_SUN_E);
   gl_FragColor = vec4(col, 1.0);
   ${FRAG_END}
 }
 `
 
-// ---- Atmosphere shell (back faces, no depth test, additive) ----
+// ---- Atmosphere beyond the disc: the limb (front faces of the shell; rays that hit the
+// planet are the surface shader's, which adds the same air in front of the ground) ----
 const ATMO_VERT = /* glsl */ `
 ${VERT_HEAD}
 varying vec3 vViewPos;
-varying vec3 vCentre;
-varying float vK;
-uniform float uTop;
+uniform float uTopScale;
 void main() {
-  vec4 mvPosition = modelViewMatrix * vec4(position * uTop, 1.0);
+  vec4 mvPosition = modelViewMatrix * vec4(position * uTopScale, 1.0);
   vViewPos = mvPosition.xyz;
-  vCentre = (modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
-  vK = length(modelViewMatrix[0].xyz);
   gl_Position = projectionMatrix * mvPosition;
   ${VERT_TAIL}
 }
 `
 const ATMO_FRAG = /* glsl */ `
 ${FRAG_HEAD}
+${EARTH_IMAGERY_GLSL}
 varying vec3 vViewPos;
-varying vec3 vCentre;
-varying float vK;
-uniform float uRadius;
-uniform float uTop;
-uniform vec3 uTau;
-uniform float uSunE;
-// Ray from the eye (origin) along d against a sphere (centre c, radius r): entry/exit t.
-vec2 hitSphere(vec3 c, float r, vec3 d) {
-  float b = dot(c, d);
-  float q = dot(c, c) - b * b;
-  float h = r * r - q;
-  if (h < 0.0) return vec2(1.0, -1.0);
-  h = sqrt(h);
-  return vec2(b - h, b + h);
-}
 void main() {
   ${FRAG_START}
-  vec3 c = vCentre;
-  float k = vK;
-  float Rp = uRadius * k;
-  float Ra = uRadius * uTop * k;
   vec3 d = normalize(vViewPos);
-  vec2 ta = hitSphere(c, Ra, d);
-  if (ta.y <= 0.0) discard;
-  float t0 = max(ta.x, 0.0);
-  float t1 = ta.y;
-  vec2 tp = hitSphere(c, Rp, d);
-  if (tp.x < tp.y && tp.y > 0.0) t1 = min(t1, max(tp.x, 0.0));
-  float len = max(t1 - t0, 0.0);
-  if (len <= 0.0) discard;
-  // Optical depth along the path, relative to the vertical depth of the shell.
-  vec3 tau = uTau * len / (Ra - Rp);
-  // Sunlight at the middle of the path (twilight fades it across the terminator).
-  vec3 pm = d * (0.5 * (t0 + t1)) - c;
-  float mu = dot(normalize(pm), uSunDir);
-  float sun = smoothstep(-0.18, 0.12, mu);
-  // Rayleigh phase (unnormalised): brighter forward and backward.
-  float cosT = dot(d, uSunDir);
-  float phase = 0.75 * (1.0 + cosT * cosT);
-  vec3 scat = (1.0 - exp(-tau)) * phase * sun * uSunE * 0.55;
-  gl_FragColor = vec4(scat, 1.0);
+  vec2 tp = eiHitSphere(uEarthC, uEarthR, d);
+  if (tp.x < tp.y && tp.y > 0.0) discard;
+  vec3 trans;
+  vec3 add = eiScatter(d, eiShellPath(d, 1e30), uSunDir, EI_SUN_E, trans);
+  gl_FragColor = vec4(add, 1.0);
   ${FRAG_END}
 }
 `
-
-export const SUN_E = 1.55
 
 export const earthVisual = (bigmesh: { value: number }): VisualFactory => (draw: FrameDraw, ctx: VisualContext) => {
   const node = getNode(ctx.graph, draw.id)
@@ -171,21 +128,12 @@ export const earthVisual = (bigmesh: { value: number }): VisualFactory => (draw:
       uBigmesh: bigmesh,
       uUnitM: { value: node.unitM },
       uRadius: { value: r },
-      uSunE: { value: SUN_E },
     },
   })
-  const top = 1 + ATMOSPHERE_TOP_M / node.radiusM
   const am = worldMaterial({
     vertexShader: ATMO_VERT,
     fragmentShader: ATMO_FRAG,
-    uniforms: {
-      uRadius: { value: r },
-      uTop: { value: top },
-      uTau: { value: new Vector3(...TAU_VERTICAL) },
-      uSunE: { value: SUN_E },
-    },
-    side: BackSide,
-    depthTest: false,
+    uniforms: { ...earthImageryUniforms(), uTopScale: { value: 1 + ATMOSPHERE_TOP_M / node.radiusM } },
     depthWrite: false,
     blending: AdditiveBlending,
     transparent: true,
@@ -199,7 +147,7 @@ export const earthVisual = (bigmesh: { value: number }): VisualFactory => (draw:
   g.add(line.line)
   return {
     object: g,
-    update: (_d: FrameDraw, fc: FrameContext) => (tickImagery(), line.update(fc)),
+    update: (_d: FrameDraw, fc: FrameContext) => (tickImagery(ctx.graph, fc.view), line.update(fc)),
     dispose: () => (m.dispose(), am.dispose(), line.dispose()),
   }
 }

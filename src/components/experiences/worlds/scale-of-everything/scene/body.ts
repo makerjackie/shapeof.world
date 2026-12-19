@@ -37,7 +37,8 @@ void main() {
   vec2 g = pM + uPersonM;
   vec3 dir = normalize(uHome * uEarthRadiusM + uHomeEast * g.x + uHomeNorth * g.y);
   vec3 albedo = groundAlbedo(earthAlbedo(dir), groundDetail(pM, fw));
-  vec3 col = sunShade(albedo, normalize(vViewNormal), 0.02, 0.025);
+  // Same light and air as the Earth sphere (scene/cosmic/earth-imagery.ts).
+  vec3 col = eiSurfaceLight(albedo, normalize(vViewNormal), uSunDir);
   // Decade rings around the person: 1 m … 10 km. Thin (≈1 px) and high contrast.
   float d = length(pM);
   float ring = 0.0;
@@ -47,6 +48,7 @@ void main() {
     ring = max(ring, a);
   }
   col = mix(col, vec3(0.92, 0.88, 0.8), 0.7 * ring * uRings);
+  col = eiAerial(col, vViewPos, uSunDir, EI_SUN_E);
   gl_FragColor = vec4(col, 1.0);
   ${FRAG_END}
 }
