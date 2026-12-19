@@ -25,6 +25,9 @@
  * sink   contact sheet frames every 0.1 decade from −3.0 to −5.2 (the focus sink).
  * list   screenshots at the given s values (YAW, PITCH env: orbited view).
  * naive  the same views through the dbg:naive control (absolute metres, logarithmic depth).
+ * state  the draw list (key, representation, kEff, px) at the given s values.
+ * sweep  the image-diff gate over SWEEP="s0,s1" every STEP decades (see sweep() below).
+ * VIEW=hero: 1920×1080, VIEW=4k: 2560×1440 @1.5, VIEW=small: 960×540, else 1440×900.
  * Writes results.json and PNGs into OUT.
  */
 import { mkdirSync, writeFileSync } from 'node:fs'
@@ -45,7 +48,7 @@ const browser = await chromium.launch({
 const errors = []
 
 const VIEW4K = process.env.VIEW === '4k'
-const DESK = VIEW4K ? { width: 2560, height: 1440 } : process.env.VIEW === 'hero' ? { width: 1920, height: 1080 } : { width: 1440, height: 900 }
+const DESK = VIEW4K ? { width: 2560, height: 1440 } : process.env.VIEW === 'hero' ? { width: 1920, height: 1080 } : process.env.VIEW === 'small' ? { width: 960, height: 540 } : { width: 1440, height: 900 }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
 async function open(viewport, extra = '', mobile = false, { query, guideDone = true } = {}) {
@@ -430,6 +433,52 @@ async function shots() {
   await shotsAt([0.25, -4.4, 21.5], 'phone_', { width: 390, height: 844 }, true)
 }
 
+/**
+ * sweep  the image-diff gate: one frame every STEP decades (default 0.01) over SWEEP="s0,s1",
+ * each compared with the one before. Zooming alone changes the picture smoothly, so a pop shows
+ * as a spike: a step whose mean difference is > 3× the median of the ten steps around it
+ * (and > 0.4 grey levels). Reports every spike and the largest ratios.
+ */
+async function sweep() {
+  const [s0, s1] = (process.env.SWEEP ?? '3.3,27').split(',').map(Number)
+  const step = Number(process.env.STEP ?? 0.01)
+  const { ctx, page } = await open(DESK)
+  const blank = await ctx.newPage()
+  await page.addStyleTag({ content: '.soe-debug,body *:not(canvas):not(:has(canvas)){visibility:hidden!important}' })
+  await setS(page, s0)
+  await page.waitForLoadState('networkidle').catch(() => {})
+  await sleep(Number(process.env.WAIT_MS ?? 2500))
+  const clip = { x: 0, y: 0, width: DESK.width, height: DESK.height }
+  const rows = []
+  let prev = null
+  const n = Math.round((s1 - s0) / step)
+  for (let i = 0; i <= n; i++) {
+    const s = +(s0 + i * step).toFixed(4)
+    await setS(page, s)
+    const png = await page.screenshot({ clip })
+    if (prev) rows.push({ s, ...(await diffPng(blank, prev, png)) })
+    prev = png
+  }
+  const spikes = []
+  for (let i = 0; i < rows.length; i++) {
+    const around = rows.slice(Math.max(0, i - 5), i).concat(rows.slice(i + 1, i + 6)).map((r) => r.mean)
+    const med = pct(around, 50) ?? 0
+    const ratio = rows[i].mean / Math.max(med, 0.05)
+    rows[i].ratio = +ratio.toFixed(2)
+    if (ratio > 3 && rows[i].mean > 0.4) spikes.push(rows[i])
+  }
+  results.sweep = {
+    range: [s0, s1],
+    step,
+    steps: rows.length,
+    maxMean: Math.max(...rows.map((r) => r.mean)),
+    spikes,
+    topRatios: [...rows].sort((a, b) => b.ratio - a.ratio).slice(0, 12),
+  }
+  console.log(JSON.stringify({ ...results.sweep }, null, 1))
+  await ctx.close()
+}
+
 async function sink() {
   const list = []
   const step = Number(process.env.SINK_STEP ?? 0.1)
@@ -447,6 +496,7 @@ try {
   if (mode === 'all' || mode === 'input') await input()
   if (mode === 'all' || mode === 'shots') await shots()
   if (mode === 'all' || mode === 'sink') await sink()
+  if (mode === 'sweep') await sweep()
   // state: the frame's draw list (key, representation, px) at each listed s, for debugging.
   if (mode === 'state') {
     const { ctx, page } = await open(DESK)

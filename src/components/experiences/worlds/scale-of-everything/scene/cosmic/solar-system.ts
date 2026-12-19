@@ -71,11 +71,14 @@ void main() {
 `
 
 /** Orbit-line weight from its on-screen extent and the curvature radius (px) of its nearest part. */
-export function orbitWeight(extentPx: number, bendPx: number): number {
+export function orbitWeight(extentPx: number, bendPx: number, insideRatio: number): number {
   if (!(extentPx > 0)) return 0
   const appear = smoothstep(Math.log10(6), Math.log10(24), Math.log10(extentPx))
   const straight = smoothstep(Math.log10(4e3), Math.log10(6e4), Math.log10(Math.max(bendPx, 1e-9)))
-  return appear * (1 - straight)
+  // Deep inside an orbit (a / d_sun from 3 to 10) its line is a far arc low along the frame's
+  // edge, unrelated to what is centred: it waits until the eye has risen out toward it.
+  const inside = smoothstep(Math.log10(3), Math.log10(10), Math.log10(Math.max(insideRatio, 1e-9)))
+  return appear * (1 - straight) * (1 - inside)
 }
 
 interface Orbit {
@@ -162,7 +165,7 @@ export const solarSystemVisual: VisualFactory = (draw: FrameDraw, ctx: VisualCon
     const zE = eye[2] * unit
     for (let i = 0; i < orbits.length; i++) {
       const o = orbits[i]
-      const w = orbitWeight((f * o.a) / Math.max(dSunM, o.a), (f * o.a) / Math.max(Math.hypot(rho - o.a, zE), 1e-9))
+      const w = orbitWeight((f * o.a) / Math.max(dSunM, o.a), (f * o.a) / Math.max(Math.hypot(rho - o.a, zE), 1e-9), o.a / dSunM)
       ;(o.line.material as ShaderMaterial).uniforms.uGain.value = w
       // Orbit 0 is the Earth's; dots are [planets…, earth], orbits are [earth, planets…].
       if (i > 0) dGain[i - 1] = w
