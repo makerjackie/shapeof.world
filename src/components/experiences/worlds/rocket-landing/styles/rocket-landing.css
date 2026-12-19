@@ -1048,8 +1048,15 @@
 	.rl-status {
 		bottom: 40px;
 	}
+	/* The tour's bar is two rows tall on phones. */
 	.rl-world.is-guided .rl-hud {
-		padding-bottom: 84px;
+		padding-bottom: 116px;
+	}
+	/* During the tour the caption carries the words: the panel keeps its table and key line. */
+	.rl-world.is-guided .rl-forces-notes li:not(.rl-forces-key),
+	.rl-world.is-guided .rl-compare-axes,
+	.rl-world.is-guided .rl-more-toggle {
+		display: none;
 	}
 }
 
