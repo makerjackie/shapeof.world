@@ -259,8 +259,10 @@ export function spikeNodeSpecs(opts: SpikeGraphOptions = {}): ScaleNodeSpec[] {
       // Lying on the grass (origin on the ground, on the Earth's sphere under the tangent point's plane).
       id: 'person', parent: 'ground', unitM: 1, radiusM: PERSON_LAYOUT.radiusM, sizeM: PERSON_HEIGHT_M,
       offset: [PERSON_IN_GROUND_M[0] / 1e4, PERSON_IN_GROUND_M[1] / 1e4, sphereDrop(R_EARTH_M, PERSON_IN_GROUND_M[0] ** 2 + PERSON_IN_GROUND_M[1] ** 2) / 1e4],
-      // The hand is its own node; the sleeve's cuff is the person's nearest content to the hand origin.
-      hole: { centre: HAND_IN_PERSON, radiusM: PERSON_LAYOUT.holeM - 0.001 },
+      // The hand is its own node; the sleeve's cuff is the person's nearest content to the eye over
+      // the hand. The hole is the largest empty sphere on the hand's vertical (tools/human/dome.py),
+      // so the eye stays inside it from the skin up to ~20 cm and k stays far below K_MAX.
+      hole: { centre: [0, 0, PERSON_LAYOUT.dome.zM], radiusM: PERSON_LAYOUT.dome.rM },
       renderer: 'mesh', band: [-6, 3.4], axisChild: 'hand', focusWindow: NONE,
       sources: ['person'], label: { zh: '人', en: 'Person' },
     },

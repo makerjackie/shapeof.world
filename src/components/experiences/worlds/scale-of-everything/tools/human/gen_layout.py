@@ -18,6 +18,18 @@ def r(v, d=5):
     return repr(round(float(v), d))
 
 
+# The person's empty dome over the hand (tools/human/dome.py): the centre height whose sphere keeps
+# the eye's nearest-content distance largest over the hand's scales, with the eye 1 U above HOME
+# (2 cm over the hand origin, 5 mm off its vertical) and the engine's near floor of 0.05 U.
+def dome_near(zc, rc, s):
+    U = 10 ** s
+    eye = H["h0"] + 0.02 + U
+    return max(rc - ((eye - zc) ** 2 + 0.005 ** 2) ** 0.5, 0.05 * U)
+
+
+DOME = max(P["dome"], key=lambda d: min(dome_near(d[0], d[1], -2 + 0.01 * i) for i in range(151)))
+DOME_K = P["radius"] / min(dome_near(DOME[0], DOME[1], -2 + 0.01 * i) for i in range(151))
+
 J = H["joints"]
 tips = [J[f"finger{f}-3.L:tail"] for f in range(1, 6)]
 hand_reach = max((t[0] ** 2 + t[1] ** 2 + t[2] ** 2) ** 0.5 for t in tips)
@@ -41,6 +53,8 @@ export const PERSON_LAYOUT = {{
   bbox: {{ min: {r(P['bbox'][0], 4)}, max: {r(P['bbox'][1], 4)} }},
   /** No person vertex lies within this distance of the hand origin (m). */
   holeM: {r(P['hole'], 4)},
+  /** The largest empty sphere over the hand: centre (0, 0, zM), radius rM (m); worst k over s -2 … -0.5 is ~{round(DOME_K)}. */
+  dome: {{ zM: {r(DOME[0], 4)}, rM: {r(DOME[1], 4)} }},
   /** The person's skin stops at this distance from the hand origin; the hand node draws within it (+3 mm). */
   wristM: {r(P['rWrist'], 4)},
   /** Grass light maps: [x0, x1, y0, y1] in the person frame (m). */

@@ -21,7 +21,8 @@ for s in $steps; do
     pose) "$B" --background "$WORK/blend/person_rest.blend" --python pose_person.py -- 2>&1 | quiet ;;
     bake)
       "$B" --background "$WORK/blend/person_posed.blend" --python bake_hand.py -- out="$WORK/hand" 2>&1 | quiet
-      "$B" --background "$WORK/blend/person_posed.blend" --python bake_person.py -- out="$WORK/bake" res="$RES" samples="$SAMPLES" 2>&1 | quiet ;;
+      "$B" --background "$WORK/blend/person_posed.blend" --python bake_person.py -- out="$WORK/bake" res="$RES" samples="$SAMPLES" 2>&1 | quiet
+      "$B" --background "$WORK/bake/person.blend" --python dome.py -- out="$WORK/bake" 2>&1 | quiet ;;
     author)
       "$B" --background --python author_hand.py -- in="$WORK/hand" out="$OUT" 2>&1 | quiet
       "$B" --background "$WORK/bake/person.blend" --python author_person.py -- out="$OUT" 2>&1 | quiet
