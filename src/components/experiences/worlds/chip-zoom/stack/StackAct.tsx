@@ -23,10 +23,13 @@ function debugPose(): ShotPose | null {
 
 type Label = { id: string; at: [number, number, number]; title: string; note?: string; side: 'left' | 'right'; dx: number; dy: number }
 
-export function StackAct({ controls, initialShot, initialLayer, onJourney, onLogic }: {
+export function StackAct({ controls, initialShot, initialLayer, initialProgress = 0, initialPaused = false, onJourney, onLogic }: {
   controls: ExperienceControls
   initialShot: Shot
   initialLayer: BuildLayer
+  /** Scan progress 0–1 to start from (from a shared link). */
+  initialProgress?: number
+  initialPaused?: boolean
   onJourney: () => void
   onLogic: () => void
 }) {
@@ -37,7 +40,9 @@ export function StackAct({ controls, initialShot, initialLayer, onJourney, onLog
   const [failed, setFailed] = useState(false)
   const [retry, setRetry] = useState(0)
   const [ready, setReady] = useState(false)
-  const [playing, setPlaying] = useState(true)
+  const [playing, setPlaying] = useState(!initialPaused)
+  const progress = useRef(initialProgress)
+  const [frozenAt, setFrozenAt] = useState(initialPaused ? initialProgress : 0)
   const [revision, setRevision] = useState(0)
   const [layer, setLayer] = useState<BuildLayer | null>(initialShot === 'scan' ? initialLayer : null)
   const [exag, setExag] = useState(POSES[initialShot].exag)
@@ -56,6 +61,7 @@ export function StackAct({ controls, initialShot, initialLayer, onJourney, onLog
   }, [retry])
 
   const onFrame = useCallback((info: FrameInfo) => {
+    progress.current = info.sweep
     setLayer((prev) => (prev === info.layer ? prev : info.layer))
     const rounded = Math.round(info.exag * 10) / 10
     setExag((prev) => (Math.abs(prev - rounded) < 0.05 ? prev : rounded))
@@ -80,7 +86,7 @@ export function StackAct({ controls, initialShot, initialLayer, onJourney, onLog
   const layerNames: Record<BuildLayer, string> = {
     li1: tx('局部互连'), met1: tx('第一层金属'), met2: tx('第二层金属'), met3: tx('第三层金属'), met4: tx('第四层金属'), met5: tx('第五层金属'),
   }
-  const labels: Label[] = shot === 'corner' ? [
+  const allLabels: Label[] = shot === 'corner' ? [
     { id: 'pad', at: [212, 64, STACK.pad.z1], title: tx('焊盘'), note: tx('引线焊在这里，信号进出芯片'), side: 'right', dx: 60, dy: -78 },
     { id: 'ring', at: [500, 150, STACK.met5.z1], title: tx('第五层金属 · 电源环'), note: tx('厚 1.26 µm，最厚的一层'), side: 'right', dx: 70, dy: -92 },
     // housekeeping: 32,987 standard-cell instances, 7,624 of them logic (not fill, decap, tap or diode).
@@ -90,6 +96,10 @@ export function StackAct({ controls, initialShot, initialLayer, onJourney, onLog
     { id: 'poly', at: [290.23, 514.3, STACK.poly.z1], title: tx('多晶硅栅'), note: tx('栅长 0.15 µm'), side: 'left', dx: -110, dy: 90 },
     { id: 'post', at: [289.555, 515.21, STACK.licon.z1], title: tx('接触孔像柱子'), note: tx('把晶体管接到上面的导线'), side: 'right', dx: 120, dy: -110 },
   ] : []
+  // Phones: fewer labels, pointing down and away from the title.
+  const labels = compact
+    ? allLabels.filter((l) => l.id !== 'logic').map((l) => ({ ...l, dx: l.side === 'left' ? -14 : 14, dy: 60, side: l.id === 'ring' ? 'left' as const : l.side, ...(l.id === 'ring' ? { dx: -14 } : {}) }))
+    : allLabels
   // Keep anchor objects stable across renders so the scene can write to their DOM nodes.
   if (anchors.current.map((a) => a.id).join() !== labels.map((l) => l.id).join()) {
     anchors.current = labels.map((l) => ({ id: l.id, at: l.at, offset: [l.dx, l.dy], el: null, line: null, dot: null }))
@@ -99,13 +109,15 @@ export function StackAct({ controls, initialShot, initialLayer, onJourney, onLog
   const summary = shot === 'scan' && scanLayer
     ? `${tx('正在长出：')}${layerNames[scanLayer]}`
     : titles[shot]
-  useShareableState({ state: { a: 'stack', v: shot, l: shot === 'scan' ? (scanLayer ?? startLayer) : startLayer }, summary })
+  // A paused scan shares the exact moment; a running one shares the layer.
+  const moment = shot === 'scan' && !playing ? { t: Math.round(frozenAt * 100) / 100, p: true } : {}
+  useShareableState({ state: { a: 'stack', v: shot, l: shot === 'scan' ? (scanLayer ?? startLayer) : startLayer, ...moment }, summary })
 
   const showLabels = ready && labels.length > 0
   return <div className="cz-stack" data-shot={shot} data-ready={ready} data-layer={scanLayer ?? ''}>
     <div className="cz-stack-canvas" aria-label={tx('一颗真芯片的金属层立体堆叠，可拖动旋转、滚轮缩放')}>
-      <StackScene data={data} shot={shot} playing={playing} reduced={reduced} startLayer={startLayer} revision={revision}
-        quality={compact ? 'low' : 'high'} anchors={anchors} debugPose={pose} onFrame={onFrame} onReady={() => setReady(true)} onInteract={interact} />
+      <StackScene data={data} shot={shot} playing={playing} reduced={reduced} startLayer={startLayer} startProgress={initialProgress} revision={revision}
+        quality={compact ? 'mobile' : 'high'} anchors={anchors} debugPose={pose} onFrame={onFrame} onReady={() => setReady(true)} onInteract={interact} />
     </div>
     <div className="cz-stack-vignette" aria-hidden="true" />
     {!ready && <div className="cz-stack-loading" role="status">{failed
@@ -146,7 +158,7 @@ export function StackAct({ controls, initialShot, initialLayer, onJourney, onLog
           {s === 'corner' ? tx('芯片一角') : s === 'cells' ? tx('标准单元') : tx('扫描曝光')}
         </button>)}
       </div>
-      <button type="button" className="cz-stack-icon" aria-label={playing ? tx('暂停动画') : tx('播放动画')} onClick={() => { interact(); setPlaying((v) => !v) }}>
+      <button type="button" className="cz-stack-icon" aria-label={playing ? tx('暂停动画') : tx('播放动画')} onClick={() => { interact(); if (playing) setFrozenAt(progress.current); setPlaying((v) => !v) }}>
         {playing ? <Pause size={16} weight="fill" /> : <Play size={16} weight="fill" />}
       </button>
       <span className="cz-stack-sep" aria-hidden="true" />

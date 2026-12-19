@@ -9,7 +9,7 @@ import {
 } from 'three'
 import type { StackFile } from './czs'
 import { createStackUniforms, prismGeometry, prismMaterials, sectionTraps, type GrowMode, type LayerLook, type StackUniforms } from './prism'
-import { fitPose, POSES, scanState, type Shot, type ShotPose } from './shots'
+import { fitPose, POSES, SCAN, scanState, type Shot, type ShotPose } from './shots'
 import { BUILD_ORDER, LICON_ON_POLY_Z0, STACK, SURFACE, builtBelow, type BuildLayer, type LayerId } from './sky130'
 
 export type StackData = { corner: StackFile; cells: StackFile }
@@ -22,12 +22,12 @@ const LOOKS: Record<string, LayerLook> = {
   nwell: { color: '#1a2130', metalness: 0.15, roughness: 0.62, fades: true },
   diff: { color: '#2f5a55', metalness: 0.2, roughness: 0.42, fades: true },
   tap: { color: '#34506a', metalness: 0.2, roughness: 0.42, fades: true },
-  poly: { color: '#a2402f', metalness: 0.2, roughness: 0.4, fades: true },
-  licon: { color: '#7d7a76', metalness: 0.75, roughness: 0.42, fades: true },
-  pcon: { color: '#7d7a76', metalness: 0.75, roughness: 0.42, fades: true },
-  li1: { color: '#d6a24e', metalness: 0.7, roughness: 0.36, fades: true },
-  mcon: { color: '#7d7a76', metalness: 0.75, roughness: 0.42, fades: true },
-  met1: { color: '#c98f5f', metalness: 0.68, roughness: 0.4 },
+  poly: { color: '#8e3a2e', metalness: 0.2, roughness: 0.42, fades: true },
+  licon: { color: '#8a8782', metalness: 0.75, roughness: 0.4, fades: true },
+  pcon: { color: '#8a8782', metalness: 0.75, roughness: 0.4, fades: true },
+  li1: { color: '#c49a5a', metalness: 0.7, roughness: 0.38, fades: true },
+  mcon: { color: '#8a8782', metalness: 0.75, roughness: 0.4, fades: true },
+  met1: { color: '#bf9472', metalness: 0.68, roughness: 0.4 },
   via1: { color: '#7d7a76', metalness: 0.75, roughness: 0.42 },
   met2: { color: '#d8b98a', metalness: 0.66, roughness: 0.38 },
   via2: { color: '#7d7a76', metalness: 0.75, roughness: 0.42 },
@@ -303,7 +303,7 @@ function Rig({ shot, playing, reduced, uniforms, revision, onInteract, debugPose
     // The studio turns with the camera so the warm glow always sits behind the subject.
     scene.environmentRotation.set(0, -azimuth, 0)
     focus.current.point.set(tx, tz, -ty)
-    focus.current.range = distance * (shot === 'cells' ? 0.9 : shot === 'corner' ? 1.4 : 1.1)
+    focus.current.range = distance * (shot === 'cells' ? 0.42 : shot === 'corner' ? 0.95 : 0.9)
   }, -2)
   return null
 }
@@ -314,12 +314,21 @@ const LIGHT_OVERRIDE = (() => {
   const v = new URLSearchParams(window.location.search).get('czlight')?.split(',').map(Number)
   return v && v.length === 5 && v.every(Number.isFinite) ? v : null
 })()
+/** Developer aid: ?czq=post,msaa,lod (post 0|1, MSAA samples, lod 0|1) for measuring cost. */
+const QUALITY_OVERRIDE = (() => {
+  if (typeof window === 'undefined') return null
+  const v = new URLSearchParams(window.location.search).get('czq')?.split(',').map(Number)
+  return v && v.length === 3 && v.every(Number.isFinite) ? { post: v[0] > 0, msaa: v[1], lod: v[2] > 0 } : null
+})()
+/** In the wide corner view the smallest posts are far below a pixel: skip them there. */
+const WIDE_SKIP = new Set(['via1', 'via2'])
+
 /** Key light relative to the view: degrees clockwise from straight ahead, and elevation.
  * The close-up needs a high light to reach the floor of the cutaway. */
 const KEY: Record<Shot, { azimuth: number; elevation: number }> = {
   corner: { azimuth: 132, elevation: 24 }, scan: { azimuth: 120, elevation: 32 }, cells: { azimuth: 105, elevation: 58 },
 }
-const GLASS: Record<Shot, number> = { corner: 0.075, scan: 0.05, cells: 0 }
+const GLASS: Record<Shot, number> = { corner: 0.075, scan: 0.05, cells: 0.03 }
 
 function Lights({ shot, uniforms }: { shot: Shot; uniforms: StackUniforms }) {
   const key = useRef<DirectionalLight>(null!)
@@ -349,7 +358,8 @@ function Lights({ shot, uniforms }: { shot: Shot; uniforms: StackUniforms }) {
     const r = rim.current
     r.target.position.set(tx, 0, -ty)
     r.target.updateMatrixWorld()
-    r.position.set(tx + (look[0] - right[0] * 0.4) * reach, reach * 0.3, -(ty + (look[1] - right[1] * 0.4) * reach))
+    r.position.set(tx + (look[0] - right[0] * 0.55) * reach, reach * 0.28, -(ty + (look[1] - right[1] * 0.55) * reach))
+    r.intensity = shot === 'corner' ? 1.15 : 1.3
     const cam = light.shadow.camera
     const half = Math.min(340, reach * 1.25)
     if (cam.right !== half) {
@@ -361,10 +371,7 @@ function Lights({ shot, uniforms }: { shot: Shot; uniforms: StackUniforms }) {
     if (Math.abs(exag - lastExag.current) > 0.01 || uniforms.uSlitPower.value > 0.01) { gl.shadowMap.needsUpdate = true; lastExag.current = exag }
     const fog = scene.fog as FogExp2 | null
     if (fog) fog.density = 0.55 / Math.max(40, pose.distance * 2.2)
-    if (LIGHT_OVERRIDE) {
-      light.intensity = LIGHT_OVERRIDE[0]; scene.environmentIntensity = LIGHT_OVERRIDE[1]; r.intensity = LIGHT_OVERRIDE[2]
-      ;(window as unknown as Record<string, unknown>).__czShadow = { enabled: gl.shadowMap.enabled, type: gl.shadowMap.type, auto: gl.shadowMap.autoUpdate, map: !!light.shadow.map, cast: light.castShadow, pos: light.position.toArray().map(Math.round) }
-    }
+    if (LIGHT_OVERRIDE) { light.intensity = LIGHT_OVERRIDE[0]; scene.environmentIntensity = LIGHT_OVERRIDE[1]; r.intensity = LIGHT_OVERRIDE[2] }
   })
   return <>
     <hemisphereLight args={['#9fb4cc', '#07080a', 0.22]} />
@@ -373,15 +380,22 @@ function Lights({ shot, uniforms }: { shot: Shot; uniforms: StackUniforms }) {
   </>
 }
 
-function Layers({ data, uniforms, shot, playing, reduced, startLayer, onFrame }: {
+function Layers({ data, uniforms, shot, playing, reduced, startLayer, startProgress, onFrame }: {
   data: StackData; uniforms: StackUniforms; shot: Shot; playing: boolean; reduced: boolean; startLayer: BuildLayer
-  onFrame: (info: FrameInfo) => void
+  startProgress: number; onFrame: (info: FrameInfo) => void
 }) {
   const layers = useMemo(() => buildLayers(data, uniforms), [data, uniforms])
   const { gl } = useThree()
-  const time = useRef(0)
+  // A shared link may start partway through the first sweep; later changes start from zero.
+  const time = useRef(startProgress * SCAN.seconds)
+  const previous = useRef({ shot, startLayer })
   const lastLayer = useRef<BuildLayer | null>(null)
-  useEffect(() => { time.current = 0; gl.shadowMap.needsUpdate = true }, [shot, startLayer, gl])
+  useEffect(() => {
+    // Compare with the last values (effects run twice in development, so no first-run flag).
+    if (previous.current.shot !== shot || previous.current.startLayer !== startLayer) time.current = 0
+    previous.current = { shot, startLayer }
+    gl.shadowMap.needsUpdate = true
+  }, [shot, startLayer, gl])
   // The shadow map is static between changes: render it again once the layers exist.
   useEffect(() => { gl.shadowMap.needsUpdate = true }, [layers, gl])
   useEffect(() => () => layers.forEach(({ mesh }) => { mesh.geometry.dispose(); (mesh.material as MeshStandardMaterial).dispose(); mesh.customDepthMaterial?.dispose() }), [layers])
@@ -396,8 +410,9 @@ function Layers({ data, uniforms, shot, playing, reduced, startLayer, onFrame }:
     const building = scan?.layer ?? null
     uniforms.uSweep.value = scan ? scan.x : 1e9
     uniforms.uSlitPower.value = scan ? scan.power : 0
+    const lod = QUALITY_OVERRIDE ? QUALITY_OVERRIDE.lod : true
     for (const layer of layers) {
-      layer.mesh.visible = builtBelow(layer.stackId, building)
+      layer.mesh.visible = builtBelow(layer.stackId, building) && !(lod && shot === 'corner' && WIDE_SKIP.has(layer.id))
       let mode: GrowMode = 0
       if (building && scan && !scan.done) {
         if (layer.id === building) mode = 1
@@ -440,7 +455,12 @@ function Labels({ anchors, uniforms }: { anchors: MutableRefObject<LabelAnchor[]
 
 function Ready({ onReady }: { onReady: () => void }) {
   const frames = useRef(0)
-  useFrame(() => { if (++frames.current === 4) onReady() })
+  useFrame(() => {
+    if (++frames.current !== 4) return
+    // First frames with the real layout on screen: measurable from tests and audits.
+    performance.mark('chip-zoom:stack-ready')
+    onReady()
+  })
   return null
 }
 
@@ -450,8 +470,9 @@ export type StackSceneProps = {
   playing: boolean
   reduced: boolean
   startLayer: BuildLayer
+  startProgress: number
   revision: number
-  quality: 'high' | 'low'
+  quality: 'high' | 'mobile' | 'low'
   anchors: MutableRefObject<LabelAnchor[]>
   debugPose: ShotPose | null
   onFrame: (info: FrameInfo) => void
@@ -480,8 +501,9 @@ export const StackScene = memo(function StackScene(props: StackSceneProps) {
   const focus = useRef({ point: new Vector3(), range: 100 })
   const dof = useRef<DepthOfFieldEffect | null>(null)
   const high = props.quality === 'high'
+  const mobile = props.quality === 'mobile'
   return <Canvas
-    dpr={high ? [1, 2] : [1, 1.25]}
+    dpr={high || mobile ? [1, 2] : [1, 1.25]}
     shadows
     gl={{ antialias: false, alpha: false, powerPreference: 'high-performance', stencil: false }}
     camera={{ fov: pose.fov, near: 1, far: 5000, position: [900, 120, 200] }}
@@ -490,19 +512,19 @@ export const StackScene = memo(function StackScene(props: StackSceneProps) {
     <Studio />
     <Lights shot={props.shot} uniforms={uniforms} />
     <Substrate uniforms={uniforms} />
-    {props.data && <Layers data={props.data} uniforms={uniforms} shot={props.shot} playing={props.playing} reduced={props.reduced} startLayer={props.startLayer} onFrame={props.onFrame} />}
+    {props.data && <Layers data={props.data} uniforms={uniforms} shot={props.shot} playing={props.playing} reduced={props.reduced} startLayer={props.startLayer} startProgress={props.startProgress} onFrame={props.onFrame} />}
     <Slit uniforms={uniforms} active={slitActive} />
     <Glaze uniforms={uniforms} show={glazed} />
     <Rig shot={props.shot} playing={props.playing} reduced={props.reduced} uniforms={uniforms} revision={props.revision} onInteract={props.onInteract} debugPose={props.debugPose} focus={focus} />
     <Focus effect={dof} focus={focus} />
     <Labels anchors={props.anchors} uniforms={uniforms} />
     {props.data && <Ready onReady={props.onReady} />}
-    <EffectComposer multisampling={high ? 4 : 0} enableNormalPass={false}>
-      <DepthOfField ref={dof} focusDistance={pose.distance} focusRange={pose.distance} bokehScale={high ? 2.2 : 1.5} resolutionScale={0.5} />
+    {(QUALITY_OVERRIDE?.post ?? true) && <EffectComposer multisampling={QUALITY_OVERRIDE?.msaa ?? (high ? 4 : mobile ? 2 : 0)} enableNormalPass={false}>
+      <DepthOfField ref={dof} focusDistance={pose.distance} focusRange={pose.distance} bokehScale={high ? 2.2 : mobile ? 2.6 : 1.5} resolutionScale={0.5} />
       <Bloom mipmapBlur intensity={0.45} luminanceThreshold={0.9} luminanceSmoothing={0.15} />
       <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
       <Vignette offset={0.32} darkness={0.62} />
       <Noise opacity={0.035} premultiply />
-    </EffectComposer>
+    </EffectComposer>}
   </Canvas>
 })

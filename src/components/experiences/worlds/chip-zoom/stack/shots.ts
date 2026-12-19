@@ -24,7 +24,7 @@ export type ShotPose = {
 
 export const POSES: Record<Shot, ShotPose> = {
   corner: { target: [360, 250, 0], distance: 600, elevation: 29, azimuth: -16, fov: 30, exag: 5, swing: 6, period: 48 },
-  cells: { target: [290.6, 514.6, 0.5], distance: 17, elevation: 37, azimuth: -32, fov: 34, exag: 1, swing: 9, period: 40 },
+  cells: { target: [290.2, 514.8, 0.45], distance: 13, elevation: 33, azimuth: -24, fov: 36, exag: 1, swing: 9, period: 40 },
   scan: { target: [300, 545, 1.5], distance: 115, elevation: 34, azimuth: -20, fov: 32, exag: 3, swing: 5, period: 44 },
 }
 
@@ -37,7 +37,7 @@ export function fitPose(pose: ShotPose, aspect: number): ShotPose {
 
 /** Where the slit is (layout x, µm) at time t into a sweep, and which layer is growing.
  * The scan builds the wiring bottom-up: li1, met1 … met5, one sweep each. */
-export const SCAN = { x0: 236, x1: 428, seconds: 7, hold: 2.2 }
+export const SCAN = { x0: 232, x1: 372, seconds: 6.5, hold: 2.2 }
 
 export function scanState(elapsed: number, start: BuildLayer = 'met3', reduced = false) {
   const per = SCAN.seconds + SCAN.hold
