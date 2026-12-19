@@ -95,7 +95,7 @@ float gaussRay(vec3 e, vec3 d, vec3 c, vec3 ax, vec3 ay, vec3 az, vec3 sig) {
 vec3 satelliteLight(vec3 e, vec3 d) {
   vec3 L = vec3(0.0);
 ${terms}
-  return L;
+  return L * 100.0;
 }
 `
 })()
