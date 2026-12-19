@@ -34,6 +34,8 @@ export type ShotSpec = {
   targetFrame: 'rocket' | 'ship'
   /** Up vector in the camera frame; world up if absent. */
   up?: T.Vector3
+  /** Portrait screens: a different aim and roll (frame coordinates). */
+  portrait?: { target: T.Vector3; up: T.Vector3 }
   /** Horizontal field of view for landscape (36 mm width), degrees. */
   hfov: number
   /** Vertical field of view for portrait screens, degrees. */
@@ -64,12 +66,16 @@ function topShot(): ShotSpec {
   // (radial, up, tangent) is right-handed, so a positive turn about the tangent tips -Y outboard.
   const forward = new T.Vector3(0, -1, 0).applyAxisAngle(tangent, 20 * DEG)
   const target = position.clone().addScaledVector(forward, 40)
+  // On a portrait screen, roll so the stage runs down from the top edge with the flame near the
+  // middle (a landscape roll would push the stage off the narrow frame).
+  const forwardPortrait = new T.Vector3(0, -1, 0).applyAxisAngle(tangent, 9 * DEG)
   return {
     frame: 'rocket',
     position,
     target,
     targetFrame: 'rocket',
     up: tangent,
+    portrait: { target: position.clone().addScaledVector(forwardPortrait, 40), up: radial.clone().negate() },
     // 22 mm rather than the storyboard's 24 mm: the fin, the stage and the sea below all fit.
     hfov: focalToHfov(22),
     vfovPortrait: 80,
