@@ -28,6 +28,8 @@ export type LabelAnchor = {
   /** Optional dimension line between two points (layout µm, true heights). */
   dim?: { a: [number, number, number]; b: [number, number, number] }
   dimEl?: SVGGElement | null
+  /** Scan tags ride along the near edge of the field, this far (µm) behind the slit; no leader line. */
+  zone?: number
 }
 /** Screen areas labels must stay out of (px, canvas space), and the scale bar's nodes. */
 export type Overlay = {
@@ -54,7 +56,7 @@ const LOOKS: Record<string, LayerLook> = {
   pad: { color: '#d9dce1', metalness: 1, roughness: 0.17 },
 }
 /** Positive photoresist under the yellow light of a lithography bay (illustrative colour). */
-const RESIST: LayerLook = { color: '#c98a2e', metalness: 0, roughness: 0.45, edge: 0.12, film: true }
+const RESIST: LayerLook = { color: '#b9772a', metalness: 0, roughness: 0.34, edge: 0.14, film: true }
 /** Contacts and vias finished just before each conductor. */
 const FEEDS: Record<BuildLayer, string[]> = {
   li1: ['licon', 'pcon'], met1: ['mcon'], met2: ['via1'], met3: ['via2'], met4: ['via3'], met5: ['via4'],
@@ -240,9 +242,9 @@ function Substrate({ uniforms }: { uniforms: StackUniforms }) {
   return <primitive object={mesh} />
 }
 
-/** Top of the passivation: met5 top plus the top oxide (0.43 µm) and top nitride (0.54 µm)
- * labelled in SkyWater's metal_stack.svg (rounded). */
-const DIELECTRIC_TOP = STACK.met5.z1 + 0.43 + 0.54
+/** Top of the passivation, drawn about 1 µm above metal 5. Illustrative: metal_stack.svg names
+ * the layers there (TOPOX, TOPNIT) but its thickness labels are not unambiguous enough to cite. */
+const DIELECTRIC_TOP = STACK.met5.z1 + 1.0
 
 /** The dielectric the wiring is buried in, drawn as glass: a faintly tinted top with thin-film
  * colours at grazing angles and the pad openings ("glass cut") left bare, and cut faces at the
@@ -350,8 +352,11 @@ function Slit({ uniforms, active }: { uniforms: StackUniforms; active: MutableRe
   return <primitive object={mesh} />
 }
 
-/** What the camera is doing, shared with the lights, the studio and the labels. */
-type View = { baseAzimuth: number; distance: number; fogFar: number; settled: boolean; strayed: boolean; pull: number; elevation: number; tx: number; ty: number }
+/** What the camera is doing, shared with the lights, the studio and the labels; and where the slit is. */
+type View = {
+  baseAzimuth: number; distance: number; fogFar: number; settled: boolean; strayed: boolean; pull: number; elevation: number; tx: number; ty: number
+  slit: { x: number; dir: number; sweeping: boolean; top: number }
+}
 
 type RigState = { azimuth: number; elevation: number; distance: number; target: Vector3; fov: number; exag: number }
 function poseToState(pose: ShotPose): RigState {
@@ -519,7 +524,7 @@ const WIDE_SKIP = new Set(['via1', 'via2'])
  * Ahead-left and moderately high, so the flat aluminium tops catch its reflection. */
 const KEY: Record<Shot, { azimuth: number; elevation: number; intensity: number; rim: number }> = {
   corner: { azimuth: -24, elevation: 33, intensity: 2.1, rim: 1.3 },
-  scan: { azimuth: -30, elevation: 38, intensity: 1.6, rim: 1.25 },
+  scan: { azimuth: -30, elevation: 38, intensity: 1.3, rim: 1.3 },
   cells: { azimuth: -40, elevation: 55, intensity: 2.6, rim: 1.0 },
 }
 const GLASS: Record<Shot, number> = { corner: 0.28, scan: 0.12, cells: 0 }
@@ -640,6 +645,8 @@ function Layers({ data, uniforms, shot, playing, reduced, startLayer, startProgr
     uniforms.uSlitPower.value = scan?.power ?? 0
     view.current.pull = scan?.pull ?? 0
     scanTop.current = building ? STACK[building].z1 + RESIST_THICKNESS : STACK.met5.z1
+    const slit = view.current.slit
+    slit.x = scan?.x ?? 1e9; slit.dir = scan?.dir ?? 1; slit.sweeping = scan?.phase === 'sweep'; slit.top = building ? STACK[building].z1 : 0
     const lod = QUALITY_OVERRIDE ? QUALITY_OVERRIDE.lod : true
     const rewind = scan?.rewind ?? 0
     const focus = shot === 'cells' ? focusGlow.current : 0
@@ -680,7 +687,7 @@ function Layers({ data, uniforms, shot, playing, reduced, startLayer, startProgr
       const colour = (films.film.material as MeshStandardMaterial).color
       if (colour.getHexString() !== look.color.slice(1)) {
         // An unpatterned film is one big flat mirror: a satin finish keeps it from glaring white.
-        for (const m of [films.film.material, films.film.cutMaterial] as MeshStandardMaterial[]) { m.color.set(look.color); m.roughness = Math.max(look.roughness, 0.44) }
+        for (const m of [films.film.material, films.film.cutMaterial] as MeshStandardMaterial[]) { m.color.set(look.color); m.roughness = Math.max(look.roughness, 0.5); m.metalness = 0.75 }
       }
     }
     const fadeAt = shot === 'cells' ? 400 : 260
@@ -718,19 +725,35 @@ function Labels({ anchors, overlay, uniforms, view }: { anchors: MutableRefObjec
     const ok = view.current.settled && !view.current.strayed
     settledFor.current = ok ? settledFor.current + Math.min(dt, 0.1) : 0
     const placed: { x0: number; y0: number; x1: number; y1: number }[] = []
+    const slit = view.current.slit
     for (const a of anchors.current) {
       if (!a.el) continue
+      let tracked = true
+      if (a.zone !== undefined) {
+        // Ride along the near edge of the field, a fixed distance behind the slit.
+        const zx = slit.x - slit.dir * a.zone
+        tracked = slit.sweeping && zx > FIELD[0] + 2 && zx < FIELD[2] - 2
+        a.at = [zx, FIELD[1] + (FIELD[3] - FIELD[1]) * 0.3, slit.top + 1.2]
+      }
       const [x, y, z] = project(a.at)
-      const lx = x + a.offset[0], ly = y + a.offset[1]
       let box = sizes.current.get(a.el)
       if (!box || box[0] === 0) { box = [a.el.offsetWidth, a.el.offsetHeight]; sizes.current.set(a.el, box) }
       const [bw, bh] = box
-      const rect = a.side === 'right' ? { x0: lx, y0: ly - bh / 2, x1: lx + bw, y1: ly + bh / 2 } : { x0: lx - bw, y0: ly - bh / 2, x1: lx, y1: ly + bh / 2 }
-      const inView = z < 1 && rect.x0 > 4 && rect.x1 < size.width - 4 && rect.y0 > 4 && rect.y1 < size.height - 4
+      let lx = x + a.offset[0], ly = y + a.offset[1]
+      const tag = a.zone !== undefined
+      let rect = tag ? { x0: lx - bw / 2, y0: ly - bh / 2, x1: lx + bw / 2, y1: ly + bh / 2 }
+        : a.side === 'right' ? { x0: lx, y0: ly - bh / 2, x1: lx + bw, y1: ly + bh / 2 } : { x0: lx - bw, y0: ly - bh / 2, x1: lx, y1: ly + bh / 2 }
+      // Slide a label back inside the screen (the leader still points at its anchor).
+      const sx = rect.x0 < 8 ? 8 - rect.x0 : rect.x1 > size.width - 8 ? size.width - 8 - rect.x1 : 0
+      const sy = rect.y0 < 8 ? 8 - rect.y0 : rect.y1 > size.height - 8 ? size.height - 8 - rect.y1 : 0
+      if (sx || sy) { lx += sx; ly += sy; rect = { x0: rect.x0 + sx, y0: rect.y0 + sy, x1: rect.x1 + sx, y1: rect.y1 + sy } }
+      a.el.style.setProperty('--sx', `${sx.toFixed(1)}px`)
+      a.el.style.setProperty('--sy', `${sy.toFixed(1)}px`)
+      const inView = tracked && z < 1 && x > 0 && x < size.width && y > 0 && y < size.height
       const hit = (r: { x0: number; y0: number; x1: number; y1: number }) => r.x0 < rect.x1 + 6 && r.x1 > rect.x0 - 6 && r.y0 < rect.y1 + 6 && r.y1 > rect.y0 - 6
       const dotHit = (r: { x0: number; y0: number; x1: number; y1: number }) => x > r.x0 - 4 && x < r.x1 + 4 && y > r.y0 - 4 && y < r.y1 + 4
       const clear = !overlay.current.zones.some((r) => hit(r) || dotHit(r)) && !placed.some(hit)
-      const show = ok && inView && clear && settledFor.current > a.delay
+      const show = ok && inView && clear && (tag || settledFor.current > a.delay)
       if (show) placed.push(rect)
       const opacity = show ? '1' : '0'
       if (a.el.style.opacity !== opacity) a.el.style.opacity = opacity
@@ -888,7 +911,7 @@ export const StackScene = memo(function StackScene(props: StackSceneProps) {
   glazed.current = props.shot === 'corner'
   const pose = POSES[props.shot]
   const focus = useRef({ point: new Vector3(), range: 100 })
-  const view = useRef<View>({ baseAzimuth: pose.azimuth, distance: pose.distance, fogFar: 2.3, settled: false, strayed: false, pull: 0, elevation: pose.elevation, tx: pose.target[0], ty: pose.target[1] })
+  const view = useRef<View>({ baseAzimuth: pose.azimuth, distance: pose.distance, fogFar: 2.3, settled: false, strayed: false, pull: 0, elevation: pose.elevation, tx: pose.target[0], ty: pose.target[1], slit: { x: 1e9, dir: 1, sweeping: false, top: 0 } })
   const scanTop = useRef(STACK.met5.z1)
   const dof = useRef<DepthOfFieldEffect | null>(null)
   const mobile = props.quality === 'mobile'

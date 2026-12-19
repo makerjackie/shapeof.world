@@ -40,6 +40,8 @@ type Label = {
   id: string; at: [number, number, number]; title: string; note?: string; side: 'left' | 'right'
   wide: [number, number]; narrow: [number, number]; delay: number
   dim?: { a: [number, number, number]; b: [number, number, number] }
+  /** Scan tags: distance behind the slit (µm). */
+  zone?: number
 }
 /** The steps of one patterning cycle, in the order they happen. */
 const STEPS = ['hole', 'deposit', 'coat', 'expose', 'develop', 'etch', 'strip'] as const
@@ -196,19 +198,26 @@ export function StackAct({ controls, initialShot, initialLayer, initialProgress 
     deposit: tx('沉积'), coat: tx('涂胶'), expose: tx('曝光'), develop: tx('显影'), etch: tx('刻蚀'), strip: tx('去胶'),
   }
   const allLabels: Label[] = shot === 'corner' ? [
-    { id: 'ring', at: [500, 140, STACK.met5.z1], title: tx('电源环 · 第五层金属'), note: tx('铝，厚 1.26 µm，最厚的一层'), side: 'right', wide: [64, -84], narrow: [26, -70], delay: 0.4 },
+    { id: 'ring', at: [500, 140, STACK.met5.z1], title: tx('电源环 · 第五层金属'), note: tx('铝，厚 1.26 µm，最厚的一层'), side: 'right', wide: [64, -84], narrow: [-30, -84], delay: 0.4 },
     { id: 'pad', at: [203.5, 64.6, STACK.pad.z1], title: tx('焊盘 · 裸露的铝'), note: tx('钝化层在这里开窗，引线焊在这里'), side: 'right', wide: [70, 64], narrow: [24, 60], delay: 1.2 },
   ] : shot === 'cells' ? [
     // A clkbuf_16 in the housekeeping block; this finger is 0.150 µm across where it crosses active area.
     { id: 'gate', at: [288.51, 512.86, STACK.poly.z1], title: tx('多晶硅栅'), note: tx('栅长 0.15 µm（两条短线之间）'), side: 'left', wide: [-118, -92], narrow: [-26, 92], delay: 0.3,
       dim: { a: [288.435, 512.4, STACK.poly.z1], b: [288.585, 512.4, STACK.poly.z1] } },
     { id: 'post', at: [288.725, 513.05, STACK.licon.z1], title: tx('接触孔'), note: tx('把晶体管接到上面的局部互连'), side: 'right', wide: [112, -118], narrow: [30, 150], delay: 1.1 },
-  ] : []
+  ] : [
+    // Tags that ride with the slit: what has happened to the resist and the film at each distance behind it.
+    { id: 'z-expose', zone: 0, at: [0, 0, 0], title: tx('曝光'), side: 'right', wide: [0, -26], narrow: [0, -22], delay: 0 },
+    { id: 'z-latent', zone: SCAN.fronts.develop / 2, at: [0, 0, 0], title: tx('潜像'), side: 'right', wide: [0, 0], narrow: [0, 0], delay: 0 },
+    { id: 'z-develop', zone: (SCAN.fronts.develop + SCAN.fronts.etch) / 2, at: [0, 0, 0], title: tx('显影'), side: 'right', wide: [0, 0], narrow: [0, 0], delay: 0 },
+    { id: 'z-etch', zone: (SCAN.fronts.etch + SCAN.fronts.strip) / 2, at: [0, 0, 0], title: tx('刻蚀'), side: 'right', wide: [0, 0], narrow: [0, 0], delay: 0 },
+    { id: 'z-strip', zone: SCAN.fronts.strip + 7, at: [0, 0, 0], title: tx('去胶'), side: 'right', wide: [0, 0], narrow: [0, 0], delay: 0 },
+  ]
   const labels = allLabels.map((l) => ({ ...l, offset: narrow ? l.narrow : l.wide }))
   // Keep anchor objects stable across renders so the scene can write to their DOM nodes.
   const anchorKey = labels.map((l) => `${l.id}:${l.offset.join(',')}`).join('|')
   if (anchors.current.map((a) => `${a.id}:${a.offset.join(',')}`).join('|') !== anchorKey) {
-    anchors.current = labels.map((l) => ({ id: l.id, at: l.at, offset: l.offset, side: l.side, delay: l.delay, el: null, line: null, dot: null, dim: l.dim, dimEl: null }))
+    anchors.current = labels.map((l) => ({ id: l.id, at: l.at, offset: l.offset, side: l.side, delay: l.delay, el: null, line: null, dot: null, dim: l.dim, dimEl: null, zone: l.zone }))
   }
 
   // Areas the labels must not cover: the shell's top bar, the title block, the readout, the bar, the steps.
@@ -276,12 +285,12 @@ export function StackAct({ controls, initialShot, initialLayer, initialProgress 
     </header>
 
     {showLabels && <div className="cz-stack-labels" data-experience-overlay="true" aria-hidden="true">
-      <svg>{labels.map((l, i) => <g key={l.id}>
+      <svg>{labels.map((l, i) => l.zone === undefined && <g key={l.id}>
         <line ref={(el) => { if (anchors.current[i]) anchors.current[i].line = el }} x1="0" y1="0" x2="0" y2="0" />
         <circle ref={(el) => { if (anchors.current[i]) anchors.current[i].dot = el }} r="3" cx="0" cy="0" />
         {l.dim && <g className="cz-stack-dim" ref={(el) => { if (anchors.current[i]) anchors.current[i].dimEl = el }}><line /><line /><line /></g>}
       </g>)}</svg>
-      {labels.map((l, i) => <div key={l.id} className={`cz-stack-label is-${l.side}`} style={{ '--dx': `${l.offset[0]}px`, '--dy': `${l.offset[1]}px` } as CSSProperties}
+      {labels.map((l, i) => <div key={l.id} className={`cz-stack-label is-${l.zone === undefined ? l.side : 'tag'}`} style={{ '--dx': `${l.offset[0]}px`, '--dy': `${l.offset[1]}px` } as CSSProperties}
         ref={(el) => { if (anchors.current[i]) anchors.current[i].el = el }}>
         <strong>{l.title}</strong>{l.note && <small>{l.note}</small>}
       </div>)}

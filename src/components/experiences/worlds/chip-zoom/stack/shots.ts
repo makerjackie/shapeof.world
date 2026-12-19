@@ -28,14 +28,14 @@ export const FIELD: [number, number, number, number] = [200, 460, 324, 590]
 
 export const POSES: Record<Shot, ShotPose> = {
   corner: { target: [400, 245, 0], distance: 880, elevation: 31, azimuth: 12, fov: 24, exag: 5, swing: 5, period: 54 },
-  cells: { target: [288.5, 512.75, 0.42], distance: 8.2, elevation: 41, azimuth: 0, fov: 34, exag: 1, swing: 3, period: 40 },
+  cells: { target: [288.5, 512.75, 0.42], distance: 6.6, elevation: 38, azimuth: 0, fov: 34, exag: 1, swing: 3, period: 40 },
   scan: { target: [262, 525, 2], distance: 135, elevation: 36, azimuth: -22, fov: 32, exag: 3, swing: 4, period: 44 },
 }
 
 /** Phones held upright get their own framing, not a crop of the landscape one. */
 export const PORTRAIT_POSES: Record<Shot, ShotPose> = {
-  corner: { target: [500, 236, 0], distance: 900, elevation: 38, azimuth: -4, fov: 38, exag: 5, swing: 4, period: 54 },
-  cells: { target: [288.5, 512.9, 0.42], distance: 10.5, elevation: 47, azimuth: 0, fov: 44, exag: 1, swing: 2, period: 40 },
+  corner: { target: [380, 105, 0], distance: 820, elevation: 34, azimuth: -78, fov: 40, exag: 5, swing: 4, period: 54 },
+  cells: { target: [288.5, 512.9, 0.42], distance: 8.6, elevation: 45, azimuth: 0, fov: 44, exag: 1, swing: 2, period: 40 },
   scan: { target: [262, 528, 2], distance: 200, elevation: 46, azimuth: -14, fov: 44, exag: 3, swing: 3, period: 44 },
 }
 

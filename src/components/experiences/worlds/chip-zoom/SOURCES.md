@@ -4,7 +4,7 @@ Checked 2026-10-26; opening scene added 2026-12-19. Third-party layouts retain
 their upstream licenses; they are not relicensed as original project content.
 No third-party photo is shipped.
 
-## Opening scene: the wiring stack of a real chip (2026-12-19)
+## Opening scene: the wiring stack of a real chip (2026-12-19, second pass the same night)
 
 ### Which chip, which corner
 
@@ -16,20 +16,27 @@ No third-party photo is shipped.
   Apache License 2.0 (read 2026-12-19). The repository has no NOTICE file.
   Attribution and the license text are in `stack/data/`.
 - **Die:** top cell `caravel`, 3588 × 5188 µm (`manifest.json`, read from the GDS).
-- **Window shown:** x 2948–3588 µm, y 0–640 µm, the bottom-right corner of the die.
-  It contains bond pads with their passivation openings (GDS 76/20), the pad-ring
-  buses and power rings in metal 5, the power straps, the text “Sailing The ICs”
-  (it is drawn in metal 5 in the GDS), and part of the `housekeeping` block.
-- **Housekeeping:** the block that configures Caravel's GPIO and the SPI link. It holds
-  32,987 standard-cell instances, of which 7,624 are logic cells (not fill, decap, tap
-  or antenna diode). Counted from the GDS hierarchy with KLayout; the screen says
-  “about 7,600 logic cells”.
-- **Close-up:** x 3214–3266 µm, y 500–534 µm inside housekeeping, with every front-end
-  layer. The labelled gates belong to a `sky130_fd_sc_hd__clkbuf_16`: where its poly
-  fingers cross active area they are 0.150 µm across in the GDS (layout x
-  3237.295–3237.445 µm and its neighbours), which is the “gate length 0.15 µm” on screen.
+- **Corner window:** x 2948–3588 µm, y 0–640 µm, the bottom-right corner of the die
+  (metal 1 to metal 5 and the pad openings). It contains bond pads with their passivation
+  openings (GDS 76/20; the openings are 173.5–233.5 × 29.6–99.6 µm and
+  540.8–610.8 × 507.5–567.5 µm in window coordinates), the pad-ring buses and power rings
+  in metal 5 with 45° corners, the power straps, the text “Sailing The ICs” (drawn in
+  metal 5 in the GDS), and part of the `housekeeping` block.
+- **Housekeeping:** the block that configures Caravel's GPIO and the SPI link
+  (absolute bounds 2861.5–3271.7 × 400.5–951.5 µm). It holds 32,987 standard-cell
+  instances in the GDS, of which 7,624 are logic cells (not fill, decap, tap or antenna
+  diode). The screen calls it “内务管理逻辑（housekeeping）” and gives no count.
+- **Front-end window (close-up and scan):** x 3148–3272 µm, y 460–590 µm
+  (124 × 130 µm) inside housekeeping, with every front-end layer, li1 and mcon. The scan
+  sweeps exactly this patch, so every level it patterns has real geometry under the slit.
+- **The labelled gate:** a `sky130_fd_sc_hd__clkbuf_16`. One poly finger crosses active area
+  at x 3236.435–3236.585 µm, y 512.255–513.255 µm (0.150 µm across, 1.0 µm wide); the two
+  ticks of the dimension line on screen are its two edges. The labelled contact is the
+  licon square at 3236.640–3236.810 × 512.965–513.135 µm next to it. The cell's
+  [SPICE netlist](https://github.com/google/skywater-pdk-libs-sky130_fd_sc_hd/blob/main/cells/clkbuf/sky130_fd_sc_hd__clkbuf_16.spice)
+  gives every device `l=150000u` (0.15 µm).
 
-### Layers and heights
+### Layers, heights and materials
 
 GDS layers (SkyWater [layer reference](https://skywater-pdk.readthedocs.io/en/main/rules/layers.html)):
 nwell 64/20, diff 65/20, tap 65/44, poly 66/20, licon 66/44, li1 67/20, mcon 67/44,
@@ -54,25 +61,75 @@ Contacts on active area run 0.3262–0.9361 and contacts on poly 0.5062–0.9361
 (open_pdks `alldiffcont` and `pc`). Each via exactly fills the gap between the two
 conductors it joins; a unit test checks this.
 
-### What is simplified, and said so on screen
+- **Aluminium and titanium nitride.** [Tim Edwards, Introduction to the SkyWater PDK (2021)](https://isn.ucsd.edu/courses/beng207/lectures/Tim_Edwards_2021_slides.pdf),
+  slide 46: “5 layers of aluminum metal”; slide 47: “Titanium Nitride (TiN) aka
+  ‘Local interconnect’”. The five metals are drawn as silver-white aluminium and li1 as
+  gold titanium nitride: these two are their own colours.
+- **Contacts and vias.** SkyWater's [criteria table](https://skywater-pdk.readthedocs.io/en/main/rules/assumptions.html)
+  lists licon as “Local Intr Cont.1”, mcon as “Contact” and via1–via4 as “Via”; the screen
+  says 接触孔 (contact) for licon and mcon and 通孔 (via) for via1–via4. The same page's
+  physical criteria give a “min. etch and fill capability” for licon, mcon and via: they are
+  etched holes filled with metal. None of the SkyWater pages read (assumptions, layers,
+  periphery, rcx, glossary, metal_stack.svg) names the fill metal, so the screen does not
+  name it either; the steel grey of the plugs is illustrative.
+- **Photoresist:** 1.14 µm thick in the scan — SkyWater criteria, Physical Criteria table,
+  “Photoresist thickness 1.14 (PRTHICKN)”. Its amber colour is illustrative (resist is
+  handled under yellow light; the colour is not a measurement).
+- **Dielectric:** in the corner view the dielectric is drawn as tinted glass from the silicon
+  surface to about 1 µm above metal 5, with horizontal lines at each metal level on the cut
+  faces. metal_stack.svg names these layers (FOX, PSG, LINT, NILD2–NILD6, TOPOX, TOPNIT,
+  PI1); their exact thicknesses are not drawn, the faint thin-film colours on the glass and
+  the silicon are illustrative, and the pad openings are left bare (“glass cut”).
 
-- **Vertical exaggeration.** Heights are multiplied by ×5 in the corner view, ×3 in the
-  scan view and ×1 (true) in the close-up. The current factor is always on screen.
-- **Colours are illustrative** (on screen). The scene tints the levels from warm (low) to
-  cool (high) so they can be told apart, and dims deeper levels as if seen through the oxide.
-  Tim Edwards' 2021 PDK introduction (cited under “Aluminium” below) describes the five
-  routing levels as aluminium and li1 as titanium nitride; the colours do not depict either.
-- **Dielectric and passivation are not drawn** except as a faint glaze above metal 5 in the
-  corner view. Silicon surface: drawn at the field-poly height 0.3262 µm with active area
-  as a flush inlay (Magic's own 3D model raises diffusion by 0.12 µm instead).
-- **The scan** merges exposure, development, etching and deposition into one sweep
-  (on screen). In a real scanner the slit stays still and the wafer moves under it; SKY130
-  does not publish which lithography tools it uses. The slit's colour is not the colour of
-  any exposure wavelength. Vias rise just ahead of the metal they feed to show the order;
-  in the real process the via level is finished before the metal above is deposited.
-- **Cutaway.** In the close-up each level is cut back a little further than the one below
-  it, so all levels show at once. No geometry is added; the cut only removes.
-- **Front-end layers** exist only in the close-up window; they fade out with distance.
+### The scan: how one level is patterned
+
+SKY130's metals are aluminium, patterned subtractively. [Halbleiter.org, Copper technology](https://www.halbleiter.org/en/metallization/copper-technology/):
+“The ‘ordinary,’ subtractive process for patterning a layer, as is also used for aluminum,
+essentially proceeds through the following steps: deposit the layer to be patterned / apply
+photoresist, expose, and develop it / transfer the resist mask into the underlying layer in
+an etch step / remove the resist”. Exposure changes only the resist: [Wikipedia, Stepper](https://en.wikipedia.org/wiki/Stepper):
+“bright light, normally ultraviolet, is shone through the mask. Exposure to the light causes
+sections of the resist to either harden or soften”.
+
+Each level in the scan, in this order: the contacts or vias under it are finished (they rise
+into place); the whole field is covered with the conductor (aluminium, or titanium nitride
+for li1); then with photoresist; then the slit sweeps. Where it has passed, the exposed resist
+shows a latent image (lighter; the unexposed resist, which stays where the wires will be,
+keeps its colour). Behind the slit follow, as fronts, the steps that really come one after
+another: the developer removes the exposed resist (10 µm behind the slit), the etch removes
+the film the resist no longer covers (20 µm), and the resist is stripped (30 µm), leaving the
+wires. Travelling tags (曝光, 潜像, 显影, 刻蚀, 去胶) and a step strip name each zone.
+
+What is simplified, and said so on screen:
+
+- **Several steps in one sweep** (on screen): in a fab each step is done on the whole wafer
+  before the next; here develop, etch and strip follow the slit so that one frame shows them
+  in order.
+- **Slit and mask not to scale** (on screen): a scanner's exposure slit is as wide as the
+  exposure field, millimetres across (Wikipedia, Stepper: “an ‘exposure slit’ that is as wide
+  as the exposure field … such as a 9x25 mm slit for a 35x25 mm field”), larger than the
+  whole Caravel die, and the light is invisible ultraviolet. The slit here is narrow and
+  blue-white so the direction of the scan can be seen. In a real scanner the slit stays
+  still while the mask and wafer move in opposite directions; the mask is not drawn.
+  SKY130 does not publish which lithography tools it uses.
+- **Dielectric between levels not drawn** (on screen) in the scan; its deposition, the via
+  etch and fill are compressed into the contacts or vias rising before each level.
+- The scan alternates direction from one level to the next; after metal 5 the camera backs
+  off and the levels sink back, top first, before li1 starts again.
+
+### Other simplifications on screen
+
+- **Vertical exaggeration** ×5 (corner), ×3 (scan), ×1 = true scale (close-up); always on
+  screen. Lead text: thicknesses keep their SKY130 ratios, stretched five times vertically.
+- **Colours:** aluminium and titanium nitride in their own colours (on screen); deeper
+  levels in the corner view are tinted darker and cooler as if seen through the dielectric
+  (on screen, illustrative); polysilicon, active area, resist and plug colours are
+  illustrative (on screen in the close-up).
+- **Cutaway** (on screen): in the close-up each level is cut back a little further than the
+  one below it, so all levels show at once. No geometry is added; the cut only removes.
+- **Scale bar:** µm per pixel at the look-at point, recomputed every frame.
+- The silicon surface is drawn at the field-poly height 0.3262 µm with active area as a
+  flush inlay (Magic's own 3D model raises diffusion by 0.12 µm instead).
 
 ### Data pipeline
 
@@ -81,10 +138,11 @@ as an offline converter; none of its code ships to the browser) reads the GDS, c
 checksum, clips the two windows, merges each layer and splits it into horizontal or vertical
 trapezoids, and stores standard contact and via squares (licon/mcon 0.17 µm, via1 0.15 µm,
 via2/via3 0.20 µm, via4 0.80 µm) as single points. Coordinates are integers on the 5 nm
-SKY130 grid, delta and varint coded, then gzipped (`stack/data/*.czs`, 435 KB and 26 KB).
-`stack/data/manifest.json` records the source, checksums and per-layer counts, and a test
-decodes both files and checks them against it. The browser only undoes the delta coding
-and draws each layer as one instanced prism mesh; nothing is triangulated at run time.
+SKY130 grid, delta and varint coded, then gzipped (`stack/data/*.czs`: corner 435 KB,
+front-end window 187 KB). `stack/data/manifest.json` records the source, checksums and
+per-layer counts, and a test decodes both files and checks them against it. The browser only
+undoes the delta coding and draws each layer as one instanced prism mesh; nothing is
+triangulated at run time.
 
 Rebuild:
 
@@ -93,6 +151,11 @@ uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python klayout=
 curl -LO https://raw.githubusercontent.com/efabless/caravel/27cbe49c90ba5362ad52c9968dd98e035c30c74f/gds/caravel.gds.gz
 .venv/bin/python src/components/experiences/worlds/chip-zoom/tools/build-stack.py --gds caravel.gds.gz
 ```
+
+### Posters
+
+The posters and the social card (`public/assets/posters/**/chip-zoom.*`) are frames of this
+scene rendered in a browser; no third-party image is used.
 
 ## Real layout (seven-scale journey)
 
