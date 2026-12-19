@@ -70,10 +70,10 @@ void bake(vec2 uv, out vec4 c[3]) {
   float rays = rlFbm2(vec2(ang * 7.0, r * 0.08), 4);
   float burn = smoothstep(13.5, 3.0, r * (0.78 + 0.45 * rays)) * smoothstep(0.25, 0.6, rlFbm2(p * 0.12 + 1.0, 4) * 0.6 + 0.4);
   albedo = mix(albedo, vec3(0.009, 0.008, 0.0075), burn * 0.9);
-  // Wet patches: darker and glossy, pooled in the plate dips and toward the edges.
+  // Wet patches: darker and a little glossy, pooled in the plate dips and toward the edges.
   float wet = smoothstep(0.5, 0.66, rlFbm2(p * 0.07 + 7.0, 5) + 0.15 * edge - 0.1 * burn);
   albedo *= 1.0 - 0.4 * wet;
-  float rough = mix(0.86, 0.7, paint) - 0.76 * wet + 0.06 * rust;
+  float rough = mix(0.88, 0.72, paint) - 0.5 * wet + 0.06 * rust;
   // Tie-down points every 6 m.
   vec2 td = abs(fract(p / 6.0) - 0.5) * 6.0;
   float tie = smoothstep(0.14, 0.1, length(td - 3.0));
@@ -285,7 +285,7 @@ export function buildDroneship(renderer: T.WebGLRenderer, quality: 'high' | 'low
     add(new T.BoxGeometry(1.2, 0.5, 1.2), darkSteel, sx * HW * 0.36 + 1.0, 1.55, sz * L * 0.43)
   }
   // Thin camera and antenna masts at the stern corners and the bow (no lamp heads).
-  for (const [x, z, h] of [[-15.5, WALL_Z - 1.5, 12], [15.5, WALL_Z - 1.5, 9], [24.5, 38, 6], [-24.5, 38, 6]]) {
+  for (const [x, z, h] of [[-15.5, WALL_Z - 1.5, 12], [15.5, WALL_Z - 1.5, 9], [19, 44.6, 6], [-17, 44.6, 6]]) {
     add(new T.CylinderGeometry(0.06, 0.09, h, 8), darkSteel, x, h / 2, z)
     add(new T.BoxGeometry(0.22, 0.2, 0.36), steelGrey, x, h - 0.4, z + 0.18)
     add(new T.CylinderGeometry(0.06, 0.06, 0.05, 10).rotateX(Math.PI / 2), lens, x, h - 0.4, z + 0.37, false)

@@ -20,6 +20,13 @@ export type Vec3 = [number, number, number]
 /** Turn of the stage about its own axis, to set the markings against the sun. 示意 */
 export const ROCKET_YAW = -0.96
 
+/**
+ * The sun at the droneship for the landing scene: low in the west-southwest, 5.5° up, about 25
+ * minutes before sunset (the golden hour: warmer light, longer shadows than the 7° of the first
+ * passes). An art choice for the picture, 示意; the flight model does not use it.
+ */
+export const SCENE_SUN = { azimuthDeg: 242, elevationDeg: 5.5 } as const
+
 /** A point of the 2D Earth-centred model in the launch frame. */
 export function launchFramePoint(x: number, y: number): Vec3 {
   return [0, y - EARTH.radius, x]
@@ -142,6 +149,18 @@ export function skyHeightOfShipPoint(downrange: number, local: T.Vector3, lift: 
 /** Height of the nozzle exit plane above the ground for a sample (the feet hang below it). */
 export function nozzleHeight(sample: Pick<FlightSample, 'altitude' | 'legs'>): number {
   return sample.altitude + footDrop(sample.legs)
+}
+
+/**
+ * How far from the middle of the stage a camera must stay, along a direction at `cosAxis` to the
+ * stage axis, to stay out of a capsule of radius `radius` round the axis segment of half-length
+ * `halfLength` (the free camera keeps 3 m off the body this way).
+ */
+export function keepOutDistance(cosAxis: number, halfLength: number, radius: number): number {
+  const c = Math.min(1, Math.abs(cosAxis))
+  const s = Math.sqrt(Math.max(0, 1 - c * c))
+  if (radius * c <= halfLength * s) return radius / Math.max(s, 1e-6)
+  return halfLength * c + Math.sqrt(Math.max(0, radius * radius - halfLength * halfLength * s * s))
 }
 
 /** Highest polar angle (from straight up) that keeps the camera above `floor` metres. */

@@ -36,14 +36,24 @@ uniform vec2 sunUv;
 uniform float sunOn;
 uniform vec3 flareColor;
 uniform float exposureScale;
+uniform vec2 skyGrade; // sky only (depth at the far plane): exposure, saturation
 
 float hexDist(vec2 p) {
   p = abs(p);
   return max(p.x * 0.8660254 + p.y * 0.5, p.y);
 }
 
+vec3 rlSkyGrade(vec3 c, float depth) {
+  // Deeper, bluer golden-hour sky (about -0.3 EV and x1.15 saturation) behind everything that
+  // writes depth; the stage, the flame and the sea keep their exposure.
+  if (depth < 0.99999) return c;
+  float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+  return max(mix(vec3(l), c, skyGrade.y), 0.0) * skyGrade.x;
+}
+
 void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth, out vec4 outputColor) {
-  if (sunOn < 0.001) { outputColor = vec4(inputColor.rgb * exposureScale, inputColor.a); return; }
+  vec3 base = rlSkyGrade(inputColor.rgb, depth);
+  if (sunOn < 0.001) { outputColor = vec4(base * exposureScale, inputColor.a); return; }
   // How much of the sun the scene hides: depth taps on a small ring around it.
   float seen = 0.0;
   for (int i = 0; i < 8; i++) {
@@ -76,7 +86,7 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth,
     float disc = smoothstep(size[i], size[i] * 0.82, h);
     c += flareColor * tints[i] * 0.012 * disc * (0.6 + 0.4 * smoothstep(0.0, size[i], h));
   }
-  outputColor = vec4((inputColor.rgb + c * vis) * exposureScale, inputColor.a);
+  outputColor = vec4((base + c * vis) * exposureScale, inputColor.a);
 }
 `
 
@@ -91,8 +101,13 @@ export class SunFlareEffect extends Effect {
         ['sunOn', new T.Uniform(0)],
         ['flareColor', new T.Uniform(new T.Vector3(1, 0.8, 0.6))],
         ['exposureScale', new T.Uniform(1)],
+        ['skyGrade', new T.Uniform(new T.Vector2(0.62, 1.22))],
       ]),
     })
+  }
+  /** Sky-only exposure and saturation. */
+  get skyGrade(): T.Vector2 {
+    return (this.uniforms.get('skyGrade') as T.Uniform<T.Vector2>).value
   }
   set exposureScale(value: number) {
     ;(this.uniforms.get('exposureScale') as T.Uniform<number>).value = value

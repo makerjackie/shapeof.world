@@ -1,14 +1,17 @@
 /**
- * Smoke, steam and fire thrown up when the landing plume reaches the deck.
+ * Smoke and steam thrown out across the deck when the landing plume reaches it, beyond the fire
+ * volume (plume.ts draws the fire itself and the lit cloud right over it).
  *
  * Particles live in the ship frame and are driven by simulation time only: pausing freezes
  * them, scrubbing or looping re-simulates the last few seconds from the same seeds, so a given
- * moment always looks the same. Emission strength follows the throttle and how close the
- * nozzle is to the deck. Nothing is born within 2.5 m of the jet axis, so the flame is never
- * buried. A low ring of brown soot and white steam rushes out across the deck at 20-40 m/s,
- * slows within a second or two, hugs the first few metres above the deck, and drifts off with
- * the wind once the engine stops; its underside takes the firelight. Rates, sizes and colours
- * are 示意 (soot #5E5048, steam #D8D5CF, firelight #FFB070), tuned by eye against photographs.
+ * moment always looks the same. Emission strength follows how hard the jet hits the deck.
+ * Puffs are born near the rim of the fire and rush out along a handful of slowly wandering lobes
+ * (clumps along radial streamlines, not an even ring) at 15-35 m/s, slow within a second or two,
+ * and drift off with the wind; steam born near the fire rises 5-15 m. Sizes are log-normal
+ * (about 1.5 to 9 m at birth, growing two to three times). Each puff is a billowed, normal-mapped
+ * sprite lit by the low sun, the sky and the fire below; young, fast puffs stretch along their
+ * motion; the bottom of each fades softly into the deck. Rates, sizes and colours are 示意
+ * (soot #3B2E26, steam #E6E3DE, firelight #FFB070), tuned by eye against photographs.
  */
 
 import * as T from 'three'
@@ -24,40 +27,64 @@ export type EmitterState = {
   firing: boolean
   /** Seconds since the engine stopped at touchdown (0 while it runs). */
   cutoff: number
+  /** Reach of the deck fire, m. */
+  reach: number
+}
+
+export function newEmitterState(): EmitterState {
+  return { impinge: 0, center: new T.Vector3(), firing: false, cutoff: 0, reach: 3 }
 }
 
 const KIND_SMOKE = 0
 const KIND_STEAM = 1
 const KIND_FIRE = 2
 
+// Four billows in a 2 x 2 atlas: rgb = normal (tangent space), a = density. Soft overlapping
+// blobs eroded by noise: a lumpy, feathered cloud of smoke, not a set of balls.
 const PUFF_BAKE = /* glsl */ `
+float billows(vec2 p, float seed) {
+  float h = 0.0;
+  for (int i = 0; i < 14; i++) {
+    float fi = float(i);
+    vec2 c = (vec2(rlHash11(seed * 13.1 + fi * 3.7), rlHash11(seed * 7.9 + fi * 5.3)) - 0.5) * 1.05;
+    float rr = 0.14 + 0.2 * rlHash11(seed * 3.3 + fi * 11.9);
+    h += exp(-dot(p - c, p - c) / (rr * rr)) * rr;
+  }
+  return h + 0.06 * (rlFbm2(p * 6.0 + seed * 5.1, 5) - 0.5);
+}
 void bake(vec2 uv, out vec4 c[1]) {
   vec2 cell = floor(uv * 2.0);
   vec2 p = fract(uv * 2.0) * 2.0 - 1.0;
-  float seed = cell.x + cell.y * 2.0;
-  float r = length(p);
-  float n = rlFbm2(p * 2.2 + seed * 7.3, 5);
-  float n2 = rlFbm2(p * 5.0 - seed * 3.1, 4);
-  float n3 = rlFbm2(p * 11.0 + seed * 1.7, 4);
-  // Billowed, torn edge: lumps of several sizes eat into a puff, and fine noise erodes it.
-  float shape = smoothstep(1.0, 0.3, r + 0.9 * (n - 0.5) + 0.4 * (n2 - 0.5));
-  float density = shape * (0.35 + 0.75 * n2) * smoothstep(0.25, 0.7, n3 + 0.5 * shape - 0.2);
-  // Lit-from-above hint: brighter toward the top edge of each billow, with lumpy self-shadow.
-  float top = clamp(0.45 + 0.6 * p.y + 0.55 * (n - 0.5) + 0.25 * (n2 - 0.5), 0.0, 1.0);
-  c[0] = vec4(top, n2, 0.0, clamp(density, 0.0, 1.0));
+  float seed = 1.0 + cell.x + cell.y * 2.0;
+  float e = 2.0 / 128.0;
+  float h0 = billows(p, seed);
+  float hx = billows(p + vec2(e, 0.0), seed);
+  float hy = billows(p + vec2(0.0, e), seed);
+  vec3 n = normalize(vec3(-(hx - h0) / e * 0.9, -(hy - h0) / e * 0.9, 1.0));
+  float erode = rlFbm2(p * 3.2 + seed * 2.3, 5);
+  float wisp = rlFbm2(p * 7.0 - seed * 1.7, 4);
+  // Torn, uneven edges and holes: not a ball.
+  vec2 q = p * vec2(1.0, 1.25) + 0.25 * (vec2(rlFbm2(p * 2.0 + seed, 3), rlFbm2(p * 2.0 - seed, 3)) - 0.5);
+  float density = smoothstep(0.08, 0.42, h0 * (0.3 + 1.4 * erode)) * (0.55 + 0.45 * wisp);
+  density *= smoothstep(1.0, 0.55, length(q));
+  c[0] = vec4(n * 0.5 + 0.5, clamp(density, 0.0, 1.0));
 }
 `
 
 const VERT = /* glsl */ `
 attribute vec3 iPos;
 attribute vec4 iData; // size, rotation, alpha, kind
-attribute vec2 iHeat; // heat (fire proximity), variant
+attribute vec2 iHeat; // fire light, variant
+attribute vec3 iVel;  // ship-frame velocity, m/s
+uniform vec3 fireShip;
 varying vec2 vUv;
 varying vec4 vData;
 varying float vHeat;
 varying float vVariant;
 varying float vShipY;
 varying float vViewZ;
+varying vec3 vFireDir;
+varying vec2 vRot;
 #include <common>
 #include <logdepthbuf_pars_vertex>
 void main() {
@@ -66,13 +93,28 @@ void main() {
   vHeat = iHeat.x;
   vVariant = iHeat.y;
   vec4 mv = modelViewMatrix * vec4(iPos, 1.0);
+  mat3 toView = mat3(modelViewMatrix);
   float c = cos(iData.y);
   float s = sin(iData.y);
+  vRot = vec2(c, s);
   vec2 corner = (uv - 0.5) * iData.x;
-  mv.xy += vec2(c * corner.x - s * corner.y, s * corner.x + c * corner.y);
+  vec2 cr = vec2(c * corner.x - s * corner.y, s * corner.x + c * corner.y);
+  // Fast young puffs stretch along their motion on screen.
+  vec3 vv = toView * iVel;
+  float vl = length(vv.xy);
+  float speed = length(iVel);
+  if (vl > 0.5) {
+    vec2 axis = vv.xy / vl;
+    float along = dot(cr, axis);
+    cr += axis * along * clamp((speed - 6.0) / 22.0, 0.0, 1.0) * 0.9 * (vl / max(speed, 1e-3));
+  }
+  mv.xy += cr;
   vViewZ = -mv.z;
-  // Approximate ship-frame height of this corner for the deck fade.
-  vShipY = iPos.y + (uv.y - 0.5) * iData.x * 0.7;
+  // Ship-frame height of this corner (the model-view rotation is orthonormal: its inverse is
+  // its transpose), for the soft fade into the deck.
+  vShipY = iPos.y + (transpose(toView) * vec3(cr, 0.0)).y;
+  vec3 fireView = (modelViewMatrix * vec4(fireShip, 1.0)).xyz;
+  vFireDir = normalize(fireView - mv.xyz);
   gl_Position = projectionMatrix * mv;
   #include <logdepthbuf_vertex>
 }
@@ -81,6 +123,7 @@ void main() {
 const FRAG = /* glsl */ `
 uniform sampler2D puff;
 uniform vec3 sunViewDir;
+uniform vec3 upView;
 uniform vec3 sunColor;
 uniform vec3 ambient;
 uniform vec3 fireColor;
@@ -91,6 +134,8 @@ varying float vHeat;
 varying float vVariant;
 varying float vShipY;
 varying float vViewZ;
+varying vec3 vFireDir;
+varying vec2 vRot;
 #include <common>
 #include <logdepthbuf_pars_fragment>
 void main() {
@@ -98,30 +143,33 @@ void main() {
   vec2 cell = vec2(mod(vVariant, 2.0), floor(vVariant / 2.0));
   vec4 t = texture2D(puff, (cell + vUv) * 0.5);
   float kind = vData.w;
+  float size = vData.x;
   float alpha = t.a * vData.z;
-  alpha *= smoothstep(-0.2, 1.2, vShipY);
+  alpha *= smoothstep(0.0, 0.5 + 0.22 * size, vShipY);
   alpha *= smoothstep(near, near * 3.0, vViewZ);
   if (alpha < 0.004) discard;
-  // Sphere-ish normal from the sprite for a soft lit side.
-  vec2 p = vUv * 2.0 - 1.0;
-  vec3 n = normalize(vec3(p, sqrt(max(0.0, 1.0 - dot(p, p))) + 0.3));
-  float lambert = clamp(dot(n, sunViewDir) * 0.5 + 0.5, 0.0, 1.0);
-  float forward = pow(clamp(-sunViewDir.z, 0.0, 1.0), 3.0);
+  vec2 nt = t.rg * 2.0 - 1.0;
+  vec3 n = normalize(vec3(vRot.x * nt.x - vRot.y * nt.y, vRot.y * nt.x + vRot.x * nt.y, max(t.b * 2.0 - 1.0, 0.05)));
+  float sunWrap = clamp((dot(n, sunViewDir) + 0.3) / 1.3, 0.0, 1.0);
+  float fireWrap = clamp((dot(n, vFireDir) + 0.55) / 1.55, 0.0, 1.0);
+  float sky = 0.55 + 0.45 * clamp(dot(n, upView), -1.0, 1.0);
+  // Thin parts let the light through: bright rims toward the sun, dark dense cores.
+  float thin = 1.0 - t.a;
+  float toward = pow(clamp(-sunViewDir.z, 0.0, 1.0), 4.0) * thin;
   vec3 color;
-  // Firelight from the deck below: on the underside of each puff, strongest near the flame.
-  float under = (0.35 + 0.65 * pow(1.0 - t.r, 2.0)) * smoothstep(10.0, 0.0, vShipY);
   if (kind < 0.5) {
-    // Kerosene soot (#5E5048).
-    vec3 albedo = vec3(0.11, 0.08, 0.062) * (0.8 + 0.4 * t.g);
-    color = albedo * (sunColor * (0.12 + 0.88 * lambert * t.r) + ambient * (0.5 + 0.5 * t.r) + fireColor * vHeat * under * 3.0);
+    // Kerosene soot (#3B2E26).
+    vec3 albedo = vec3(0.052, 0.04, 0.032);
+    color = albedo * (sunColor * (0.15 + 0.95 * sunWrap) + ambient * sky + fireColor * vHeat * fireWrap * 4.5);
   } else if (kind < 1.5) {
-    // Steam (#D8D5CF), bright toward the sun.
-    vec3 albedo = vec3(0.69, 0.66, 0.62);
-    color = albedo * (sunColor * (0.1 + 0.8 * lambert * t.r + forward * 0.9) + ambient * (0.55 + 0.45 * t.r) + fireColor * vHeat * under * 1.6);
+    // Steam (#E6E3DE): white, bright toward the sun, orange where the fire lights it.
+    vec3 albedo = vec3(0.78, 0.76, 0.72);
+    color = albedo * (sunColor * (0.08 + 0.9 * sunWrap + 0.8 * toward) + ambient * sky + fireColor * vHeat * fireWrap * 2.2);
   } else {
-    float core = smoothstep(0.2, 0.9, t.a);
-    color = fireColor * (0.5 + 1.2 * core) * vData.z * 1.6;
-    gl_FragColor = vec4(color * alpha, alpha * 0.2);
+    // Burning gas: light of its own.
+    float core = smoothstep(0.25, 0.95, t.a);
+    color = fireColor * (0.6 + 1.6 * core) * vData.z * 2.2;
+    gl_FragColor = vec4(color * alpha, alpha * 0.25);
     return;
   }
   gl_FragColor = vec4(color * alpha, alpha);
@@ -160,10 +208,13 @@ function rng(seed: number) {
   }
 }
 
+/** Outflow lobes: the smoke leaves in a few clumps whose directions wander slowly. 示意 */
+const LOBES = 7
+
 export function buildParticles(renderer: T.WebGLRenderer, quality: 'high' | 'low') {
-  const capacity = quality === 'high' ? 1400 : 560
-  const rateScale = quality === 'high' ? 1 : 0.4
-  const [puff] = bakeTextures(renderer, { width: 512, height: 512, outputs: 1, shader: PUFF_BAKE })
+  const capacity = quality === 'high' ? 900 : 380
+  const rateScale = quality === 'high' ? 1 : 0.42
+  const [puff] = bakeTextures(renderer, { width: quality === 'high' ? 1024 : 512, height: quality === 'high' ? 1024 : 512, outputs: 1, shader: PUFF_BAKE })
   puff.wrapS = T.ClampToEdgeWrapping
   const geometry = new T.InstancedBufferGeometry()
   const quad = new T.PlaneGeometry(1, 1)
@@ -173,12 +224,15 @@ export function buildParticles(renderer: T.WebGLRenderer, quality: 'high' | 'low
   const posArray = new Float32Array(capacity * 3)
   const dataArray = new Float32Array(capacity * 4)
   const heatArray = new Float32Array(capacity * 2)
+  const velArray = new Float32Array(capacity * 3)
   const iPos = new T.InstancedBufferAttribute(posArray, 3).setUsage(T.DynamicDrawUsage)
   const iData = new T.InstancedBufferAttribute(dataArray, 4).setUsage(T.DynamicDrawUsage)
   const iHeat = new T.InstancedBufferAttribute(heatArray, 2).setUsage(T.DynamicDrawUsage)
+  const iVel = new T.InstancedBufferAttribute(velArray, 3).setUsage(T.DynamicDrawUsage)
   geometry.setAttribute('iPos', iPos)
   geometry.setAttribute('iData', iData)
   geometry.setAttribute('iHeat', iHeat)
+  geometry.setAttribute('iVel', iVel)
   geometry.instanceCount = 0
   const material = new T.ShaderMaterial({
     vertexShader: VERT,
@@ -186,9 +240,11 @@ export function buildParticles(renderer: T.WebGLRenderer, quality: 'high' | 'low
     uniforms: {
       puff: { value: puff },
       sunViewDir: { value: new T.Vector3(0, 0, 1) },
+      upView: { value: new T.Vector3(0, 1, 0) },
       sunColor: { value: new T.Vector3(1, 1, 1) },
       ambient: { value: new T.Vector3(0.1, 0.1, 0.1) },
       fireColor: { value: new T.Vector3(1, 0.5, 0.2) },
+      fireShip: { value: new T.Vector3(0, 1.5, 0) },
       near: { value: 1.5 },
     },
     transparent: true,
@@ -230,75 +286,88 @@ export function buildParticles(renderer: T.WebGLRenderer, quality: 'high' | 'low
   let simTime = -1e9
   const wind = new T.Vector3(2.6, 0, 4.2)
 
-  function spawn(kind: number, state: EmitterState, random: () => number) {
+  function gauss(random: () => number) {
+    return (random() + random() + random() + random() - 2) * 1.73
+  }
+
+  function spawn(kind: number, state: EmitterState, random: () => number, time: number) {
     const p = pool[cursor]
     cursor = (cursor + 1) % capacity
-    const a = random() * Math.PI * 2
+    // Direction: mostly along one of the wandering lobes, some anywhere.
+    let a: number
+    if (random() < 0.78) {
+      const k = Math.floor(random() * LOBES)
+      a = (k * 2 * Math.PI) / LOBES + 0.4 * Math.sin(time * 0.55 + k * 1.93) + 0.2 * gauss(random)
+    } else a = random() * Math.PI * 2
     const c = state.center
+    const reach = Math.max(3, state.reach)
     p.alive = true
     p.kind = kind
     p.age = 0
     p.variant = Math.floor(random() * 4)
     p.rot = random() * Math.PI * 2
-    p.spin = (random() - 0.5) * 0.6
+    p.spin = (random() - 0.5) * 0.5
+    const logNormal = (median: number, sigma: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, median * Math.exp(sigma * gauss(random))))
     if (kind === KIND_FIRE) {
-      // Burning gas thrown out along the deck with the wall jet.
-      const r = 2.5 + random() * 3
-      const speed = 22 + random() * 20
+      // Burning gas thrown out past the rim of the fire.
+      const r = reach * (0.55 + 0.35 * random())
+      const speed = 16 + random() * 16
       p.x = c.x + Math.cos(a) * r
       p.z = c.z + Math.sin(a) * r
-      p.y = 0.4 + random() * 1.0
+      p.y = 0.5 + random() * 1.2
+      p.vx = Math.cos(a) * speed
+      p.vz = Math.sin(a) * speed
+      p.vy = 0.5 + random() * 1.5
+      p.life = 0.3 + random() * 0.4
+      p.size0 = logNormal(2.2, 0.35, 1.2, 4)
+      p.size1 = p.size0 * (1.8 + random())
+      p.drag = 2.2
+      p.buoyancy = 1.5
+      p.opacity = 0.6
+    } else if (kind === KIND_SMOKE) {
+      const r = reach * (0.5 + 0.4 * random())
+      const speed = 15 + random() * 20
+      p.x = c.x + Math.cos(a) * r
+      p.z = c.z + Math.sin(a) * r
+      p.y = 0.6 + random() * 1.8
       p.vx = Math.cos(a) * speed
       p.vz = Math.sin(a) * speed
       p.vy = 0.3 + random() * 1.2
-      p.life = 0.35 + random() * 0.5
-      p.size0 = 1.6 + random() * 1.4
-      p.size1 = 4 + random() * 3
-      p.drag = 1.8
-      p.buoyancy = 1
-      p.opacity = 0.75
-    } else if (kind === KIND_SMOKE) {
-      const r = 3 + random() * 5
-      const speed = 20 + random() * 20
-      p.x = c.x + Math.cos(a) * r
-      p.z = c.z + Math.sin(a) * r
-      p.y = 0.5 + random() * 1.6
-      p.vx = Math.cos(a) * speed
-      p.vz = Math.sin(a) * speed
-      p.vy = 0.2 + random() * 1.0
-      p.life = 4 + random() * 4
-      p.size0 = 2 + random() * 2.5
-      p.size1 = 7 + random() * 7
-      p.drag = 1.3
-      p.buoyancy = 0.7
-      p.opacity = 0.24
+      p.life = 5 + random() * 4
+      p.size0 = logNormal(3.0, 0.42, 1.4, 8)
+      p.size1 = p.size0 * (2.0 + 1.0 * random())
+      p.drag = 1.25
+      p.buoyancy = 0.6
+      p.opacity = 0.32 + 0.2 * random()
     } else {
-      const r = 3 + random() * 7
-      const speed = 16 + random() * 20
+      const r = reach * (0.35 + 0.5 * random())
+      const speed = 12 + random() * 18
       p.x = c.x + Math.cos(a) * r
       p.z = c.z + Math.sin(a) * r
-      p.y = 0.4 + random() * 1.4
+      p.y = 0.5 + random() * 1.5
       p.vx = Math.cos(a) * speed
       p.vz = Math.sin(a) * speed
-      p.vy = 0.4 + random() * 1.4
-      p.life = 3 + random() * 3.5
-      p.size0 = 2.5 + random() * 3
-      p.size1 = 8 + random() * 7
-      p.drag = 1.1
-      p.buoyancy = 1.0
-      p.opacity = 0.12
+      // Steam born close to the fire is hot and climbs: 5-15 m in the last seconds.
+      const hot = 1 - r / (reach * 0.9)
+      p.vy = 1.0 + random() * 2.0 + 3.0 * Math.max(0, hot)
+      p.life = 4 + random() * 3
+      p.size0 = logNormal(3.6, 0.45, 1.6, 9)
+      p.size1 = p.size0 * (2.2 + 1.0 * random())
+      p.drag = 1.05
+      p.buoyancy = 1.6 + 2.2 * Math.max(0, hot)
+      p.opacity = 0.14 + 0.12 * random()
     }
   }
 
   function step(dt: number, state: EmitterState, time: number) {
     const random = rng(Math.floor(time * 240) * 2654435761)
     const s = state.firing ? state.impinge : 0
-    const rates = [60 * s * rateScale, 34 * s * rateScale, 70 * s * rateScale]
+    const rates = [22 * s * rateScale, 18 * s * rateScale, 24 * s * rateScale]
     for (let kind = 0; kind < 3; kind++) {
       carry[kind] += rates[kind] * dt
       while (carry[kind] >= 1) {
         carry[kind] -= 1
-        spawn(kind, state, random)
+        spawn(kind, state, random, time)
       }
     }
     for (const p of pool) {
@@ -327,6 +396,7 @@ export function buildParticles(renderer: T.WebGLRenderer, quality: 'high' | 'low
   const order: Array<number> = []
   const view = new T.Vector3()
   const depth = new Float32Array(capacity)
+  const mv = new T.Matrix4()
 
   /**
    * Advance to `time`. `stateAt(t)` gives the emitter at any time, so a jump can re-simulate the
@@ -353,11 +423,14 @@ export function buildParticles(renderer: T.WebGLRenderer, quality: 'high' | 'low
     simTime = time
   }
 
-  /** Sort and upload for this camera. `heatAt` gives the fire glow on a particle. */
-  function upload(camera: T.Camera, heatAt: (x: number, y: number, z: number) => number) {
+  /**
+   * Sort and upload for this camera. `heatAt` gives the fire light on a particle. `budget` caps
+   * how many are drawn (the touchdown tier lowers it on slow devices): the nearest go first.
+   */
+  function upload(camera: T.Camera, heatAt: (x: number, y: number, z: number) => number, budget = capacity) {
     order.length = 0
     mesh.updateMatrixWorld()
-    const mv = new T.Matrix4().multiplyMatrices(camera.matrixWorldInverse, mesh.matrixWorld)
+    mv.multiplyMatrices(camera.matrixWorldInverse, mesh.matrixWorld)
     for (let i = 0; i < capacity; i++) {
       const p = pool[i]
       if (!p.alive) continue
@@ -370,14 +443,17 @@ export function buildParticles(renderer: T.WebGLRenderer, quality: 'high' | 'low
       depth[i] = view.z
       order.push(i)
     }
+    // Far to near for blending; over budget, drop the farthest.
     order.sort((a, b) => depth[a] - depth[b])
+    const skip = Math.max(0, order.length - budget)
     let n = 0
-    for (const i of order) {
+    for (let j = skip; j < order.length; j++) {
+      const i = order[j]
       const p = pool[i]
       const u = p.age / p.life
       const size = p.size0 + (p.size1 - p.size0) * Math.sqrt(u)
-      const fadeIn = Math.min(1, p.age / (p.kind === KIND_FIRE ? 0.05 : 0.2))
-      const fadeOut = p.kind === KIND_FIRE ? 1 - u : Math.pow(1 - u, 1.4)
+      const fadeIn = Math.min(1, p.age / (p.kind === KIND_FIRE ? 0.05 : 0.25))
+      const fadeOut = p.kind === KIND_FIRE ? 1 - u : Math.pow(1 - u, 1.3)
       posArray[n * 3] = p.x
       posArray[n * 3 + 1] = p.y
       posArray[n * 3 + 2] = p.z
@@ -387,24 +463,29 @@ export function buildParticles(renderer: T.WebGLRenderer, quality: 'high' | 'low
       dataArray[n * 4 + 3] = p.kind
       heatArray[n * 2] = p.kind === KIND_FIRE ? 1 : heatAt(p.x, p.y, p.z)
       heatArray[n * 2 + 1] = p.variant
+      velArray[n * 3] = p.vx
+      velArray[n * 3 + 1] = p.vy
+      velArray[n * 3 + 2] = p.vz
       n++
     }
     geometry.instanceCount = n
-    iPos.needsUpdate = true
-    iData.needsUpdate = true
-    iHeat.needsUpdate = true
-    iPos.clearUpdateRanges()
-    iPos.addUpdateRange(0, n * 3)
-    iData.clearUpdateRanges()
-    iData.addUpdateRange(0, n * 4)
-    iHeat.clearUpdateRanges()
-    iHeat.addUpdateRange(0, n * 2)
+    for (const [attribute, width] of [
+      [iPos, 3],
+      [iData, 4],
+      [iHeat, 2],
+      [iVel, 3],
+    ] as const) {
+      attribute.needsUpdate = true
+      attribute.clearUpdateRanges()
+      attribute.addUpdateRange(0, n * width)
+    }
     return n
   }
 
   return {
     mesh,
     material,
+    capacity,
     advance,
     upload,
     reset,
