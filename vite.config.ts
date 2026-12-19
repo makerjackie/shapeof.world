@@ -1,5 +1,7 @@
 import { execFileSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { worldLoadManifest } from './scripts/lib/world-load-manifest.mjs'
 import release from './src/data/web-release.json'
 import { paraglideVitePlugin } from '@inlang/paraglide-js'
@@ -13,6 +15,12 @@ import tailwindcss from '@tailwindcss/vite'
 // Keep the client define and the emitting plugin on one build identifier.
 const worldLoadBuildId = process.env.SHAPE_WORLD_LOAD_BUILD_ID ??= randomUUID()
 const worldLoadDirectory = `generated/world-loads/${worldLoadBuildId}`
+
+const ownClaudeDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '.claude')
+function isOwnClaudeDir(file: string) {
+  const resolved = path.resolve(file)
+  return resolved === ownClaudeDir || resolved.startsWith(ownClaudeDir + path.sep)
+}
 
 export default defineConfig(({ command }) => ({
   define: {
@@ -30,8 +38,10 @@ export default defineConfig(({ command }) => ({
     // Local release copies contain their own tsconfig and HTML. Watching them
     // restarts the live site while unrelated packaging jobs are running.
     // Agent worktrees under .claude/ are whole copies of the repo; watching them
-    // restarts this server every time another session edits a file.
-    watch: { ignored: ['**/.local/**', '**/.scratch/**', '**/private/**', '**/films/**', '**/.claude/**'] },
+    // restarts this server every time another session edits a file. Only this
+    // checkout's own .claude/ is ignored: a server started inside a worktree
+    // (whose path itself contains .claude/) must still watch its own files.
+    watch: { ignored: ['**/.local/**', '**/.scratch/**', '**/private/**', '**/films/**', isOwnClaudeDir] },
   },
   resolve: {
     tsconfigPaths: true,
