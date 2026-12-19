@@ -23,7 +23,7 @@
  *        and renderer.info calls / triangles.
  * shots  one 1440×900 screenshot per decade, plus three 390×844 @2x phone shots.
  * sink   contact sheet frames every 0.1 decade from −3.0 to −5.2 (the focus sink).
- * list   screenshots at the given s values.
+ * list   screenshots at the given s values (YAW, PITCH env: orbited view).
  * naive  the same views through the dbg:naive control (absolute metres, logarithmic depth).
  * Writes results.json and PNGs into OUT.
  */
@@ -404,10 +404,13 @@ async function perf() {
 
 async function shotsAt(list, prefix, viewport = { width: 1440, height: 900 }, mobile = false, extra = '') {
   const { ctx, page } = await open(viewport, extra, mobile)
+  const yaw = Number(process.env.YAW ?? 0)
+  const pitch = Number(process.env.PITCH ?? 0)
+  const tag = yaw || pitch ? `y${yaw}p${pitch}_` : ''
   for (const s of list) {
-    await setS(page, s)
+    await setS(page, s, yaw, pitch)
     await frames(page, 20)
-    const name = `${prefix}${s < 0 ? 'm' : ''}${Math.abs(s).toFixed(3)}.png`
+    const name = `${prefix}${tag}${s < 0 ? 'm' : ''}${Math.abs(s).toFixed(3)}.png`
     await page.screenshot({ path: resolve(OUT, name) })
   }
   await ctx.close()
