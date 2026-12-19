@@ -4,7 +4,8 @@ import { convertPoint } from '../engine/relative'
 import { cloudVisual } from './cosmos'
 import { galaxyVisual } from './cosmic/galaxy'
 import { groundVisualFactory, personVisualFactory, type RingsFlag } from './body'
-import { earthVisualFactory, heliosphereVisual, moonVisual, starVisual, sunVisual } from './solar'
+import { heliosphereVisual, starVisual, sunVisual } from './solar'
+import { earthVisual, moonVisual } from './cosmic/earth'
 import { tissueVisuals } from './tissue'
 import type { VisualFactory } from './visual-types'
 
@@ -20,7 +21,7 @@ export function spikeRegistry(graph: ScaleGraph, shared: { invU: { value: number
     'alpha-centauri-a': starVisual,
     heliosphere: heliosphereVisual,
     sun: sunVisual,
-    earth: earthVisualFactory(shared.bigmesh),
+    earth: earthVisual(shared.bigmesh),
     moon: moonVisual,
     ground: groundVisualFactory(shared.rings),
     person: personVisualFactory({ wrist: [wrist[0], wrist[1], wrist[2]] }),

@@ -33,6 +33,7 @@ import { getNode } from '../../engine/scale-graph'
 import { KPC_M } from '../../engine/spike-graph'
 import type { FrameContext, VisualContext, VisualFactory, VisualInstance } from '../visual-types'
 import mapUrl from '../../assets/cosmic/milkyway-faceon.webp?url'
+import { tickImagery } from './earth-imagery'
 
 /** Half-size of the face-on map (kpc); must match tools/cosmic/make_galaxy_map.py EXTENT. */
 const MAP_EXTENT_KPC = 18
@@ -293,6 +294,7 @@ export const galaxyVisual: VisualFactory = (draw: FrameDraw, ctx: VisualContext)
       ;(u.uTanHalf.value as Vector2).set(tanY * (fc.vp.width / fc.vp.height), tanY)
       u.uPxAngle.value = (2 * tanY) / fc.vp.height
       u.uMapMix.value = galaxyMapMix()
+      tickImagery()
       u.uExposure.value = galaxyExposure(eye[2] * kpcPerUnit)
     },
     dispose: () => {

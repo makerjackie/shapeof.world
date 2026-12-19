@@ -13,6 +13,7 @@ import { convertPoint, relativePlacement } from '../engine/relative'
 import { getNode, type ScaleGraph } from '../engine/scale-graph'
 import { pointSprite } from './cosmos'
 import { EARTH_GLSL } from './earth-glsl'
+import { earthImageryUniforms } from './cosmic/earth-imagery'
 import { FRAG_END, FRAG_HEAD, FRAG_START, LIT_VERT, pointMaterial, VERT_HEAD, VERT_TAIL, worldMaterial } from './shaders'
 import type { FrameContext, VisualContext, VisualFactory } from './visual-types'
 import { heliosphereWeights } from './weights'
@@ -159,6 +160,8 @@ export function earthFrameUniforms(graph: ScaleGraph) {
   const person = getNode(graph, 'person')
   const ground = getNode(graph, 'ground')
   return {
+    // NASA imagery shared by the sphere and the ground patch (scene/cosmic/earth-imagery.ts).
+    ...earthImageryUniforms(),
     uHome: { value: new Vector3(...mat3MulVec(pl.rot, [0, 0, 1])) },
     uHomeEast: { value: new Vector3(...mat3MulVec(pl.rot, [1, 0, 0])) },
     uHomeNorth: { value: new Vector3(...mat3MulVec(pl.rot, [0, 1, 0])) },

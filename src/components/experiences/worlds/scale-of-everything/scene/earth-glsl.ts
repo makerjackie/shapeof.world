@@ -10,7 +10,10 @@
  *   average. The sphere evaluates the same octaves around HOME, so there is no texture
  *   island and no patch outline: the handover between the two meshes is invisible.
  */
+import { EARTH_IMAGERY_GLSL } from './cosmic/earth-imagery'
+
 export const EARTH_GLSL = /* glsl */ `
+${EARTH_IMAGERY_GLSL}
 uniform vec3 uHome;
 uniform vec3 uHomeEast;
 uniform vec3 uHomeNorth;
@@ -28,8 +31,9 @@ float vnoise3(vec3 p) {
   float b = mix(mix(hash13(i + vec3(0, 0, 1)), hash13(i + vec3(1, 0, 1)), u.x), mix(hash13(i + vec3(0, 1, 1)), hash13(i + vec3(1, 1, 1)), u.x), u.y);
   return mix(a, b, u.z);
 }
-// rgb: average albedo; a: land fraction (detail lives on land).
-vec4 earthAlbedo(vec3 dir) {
+// rgb: average albedo; a: land fraction (detail lives on land). Procedural stand-in, used
+// until the NASA imagery has loaded (earthAlbedo below fades from this to the imagery).
+vec4 earthAlbedoProcedural(vec3 dir) {
   vec3 q = dir * 2.3 + vec3(11.7, 3.1, 7.9);
   float n = 0.55 * vnoise3(q) + 0.27 * vnoise3(q * 2.03 + 5.1) + 0.13 * vnoise3(q * 4.1 + 1.7) + 0.05 * vnoise3(q * 8.3);
   // Land around HOME (a continent, not an island: wide and soft).
@@ -39,6 +43,19 @@ vec4 earthAlbedo(vec3 dir) {
   float dry = vnoise3(q * 1.7 + 9.0);
   vec3 ground = mix(vec3(0.07, 0.085, 0.04), vec3(0.15, 0.125, 0.075), dry);
   return vec4(mix(ocean, ground, land), land);
+}
+// The Earth's look at a direction: NASA imagery (scene/cosmic/earth-imagery.ts), with a land
+// mask from the imagery itself (open water is dark and blue). The procedural octaves of
+// groundDetail are kept only weakly on top of real imagery.
+vec4 earthAlbedo(vec3 dir) {
+  float fwRad = length(fwidth(dir));
+  vec4 proc = earthAlbedoProcedural(dir);
+  if (uImageryMix <= 0.0) return proc;
+  vec3 img = eiDay(dir, fwRad);
+  float lum = dot(img, vec3(0.3, 0.6, 0.1));
+  float water = smoothstep(0.0, 0.015, img.b - img.g * 1.02) * (1.0 - smoothstep(0.05, 0.12, lum));
+  vec4 real = vec4(img, (1.0 - water) * 0.3);
+  return mix(proc, real, uImageryMix);
 }
 float octave(vec2 p, float size, float amp, float fw) {
   // Each octave turned and shifted by its own amount so the value-noise grids never line up.
