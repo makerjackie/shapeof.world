@@ -1,0 +1,224 @@
+import './styles/ScaleOfEverything.css'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import type { ExperienceControls } from '~/components/ExperienceShell'
+import { useIncomingShareState, useShareableState, useShareCapture } from '~/components/experiences/useShareableState'
+import { useExperienceI18n } from '~/i18n/experience'
+import { useI18n } from '~/i18n'
+import { readBoolean, readNumber, readOption } from '~/lib/share-state'
+import { Controller, PERSON_S } from './controller'
+import { pinchToS, sampleVelocity, wheelToDecades } from './engine/input'
+import { createSpikeGraph, SPIKE_FOV_Y, SPIKE_S_MAX, SPIKE_S_MIN } from './engine/spike-graph'
+import { getNode } from './engine/scale-graph'
+import { fieldHeightM, humanLength, powerOfTen } from './format'
+import { SpikeCanvas, type DebugMode, type Hud } from './scene/SpikeCanvas'
+
+const DEBUG_MODES: DebugMode[] = ['none', 'naive', 'bigmesh', 'k']
+const round = (v: number, d: number) => Math.round(v * 10 ** d) / 10 ** d
+
+export function ScaleOfEverything({ controls }: { controls: ExperienceControls }) {
+  const tx = useExperienceI18n()
+  const { locale } = useI18n()
+  const incoming = useIncomingShareState()
+  const graph = useMemo(() => createSpikeGraph(), [])
+  const reduced = useMemo(() => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches, [])
+  const mobile = useMemo(() => typeof window !== 'undefined' && window.matchMedia('(max-width: 720px), (pointer: coarse)').matches, [])
+  const [debug] = useState<DebugMode>(() => readOption(incoming, 'dbg', DEBUG_MODES, 'none'))
+  const [probe] = useState(() => readBoolean(incoming, 'probe', false))
+  const [rings, setRings] = useState(() => readBoolean(incoming, 'rings', true))
+  const [controller] = useState(() => {
+    const shared = 'z' in incoming
+    const c = new Controller(
+      readNumber(incoming, 'z', PERSON_S, { min: SPIKE_S_MIN, max: SPIKE_S_MAX }),
+      reduced,
+      readNumber(incoming, 'y', 0, { min: -Math.PI * 4, max: Math.PI * 4 }),
+      readNumber(incoming, 'p', 0, { min: -1.39, max: 1.39 }),
+    )
+    // Opening: already moving (the tour), unless the link pins a view or motion is reduced.
+    if (!shared && !probe && !reduced) c.play()
+    return c
+  })
+  const [hud, setHud] = useState<Hud | null>(null)
+  const stage = useRef<HTMLDivElement>(null)
+  const captureRef = useRef<(() => string | null) | null>(null)
+  const interacted = useRef(false)
+
+  const interact = useCallback(() => {
+    if (interacted.current) return
+    interacted.current = true
+    controls.registerInteraction()
+  }, [controls])
+
+  useShareCapture(useCallback(() => captureRef.current?.() ?? null, []))
+
+  const s = hud?.s ?? controller.s
+  const level = hud ? getNode(graph, hud.level) : null
+  const label = level ? (locale === 'zh' ? level.label.zh : level.label.en) : ''
+  const note = level?.note ? (locale === 'zh' ? level.note.zh : level.note.en) : ''
+  const field = fieldHeightM(s, SPIKE_FOV_Y)
+  const pow = powerOfTen(field)
+
+  const shareState: Record<string, number | string | boolean> = { z: round(s, 3) }
+  if (hud && (Math.abs(hud.yaw) > 1e-3 || Math.abs(hud.pitch) > 1e-3)) {
+    shareState.y = round(hud.yaw, 3)
+    shareState.p = round(hud.pitch, 3)
+  }
+  if (debug !== 'none') shareState.dbg = debug
+  if (probe) shareState.probe = true
+  if (!rings) shareState.rings = false
+  useShareableState({ state: shareState, summary: `${label} · ${humanLength(field, locale)}` })
+
+  // Wheel, drag-to-orbit, pinch.
+  useEffect(() => {
+    const el = stage.current
+    if (!el) return
+    const pointers = new Map<number, { x: number; y: number }>()
+    let pinch: { d0: number; s0: number; samples: { t: number; s: number }[] } | null = null
+    const dist = () => {
+      const [a, b] = [...pointers.values()]
+      return Math.hypot(a.x - b.x, a.y - b.y)
+    }
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault()
+      interact()
+      controller.wheel(wheelToDecades(e.deltaY, e.deltaMode, e.ctrlKey, el.clientHeight))
+    }
+    const onDown = (e: PointerEvent) => {
+      if ((e.target as HTMLElement).closest('button, input, a')) return
+      interact()
+      el.setPointerCapture(e.pointerId)
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY })
+      if (pointers.size === 2) pinch = { d0: dist(), s0: controller.s, samples: [] }
+    }
+    const onMove = (e: PointerEvent) => {
+      const prev = pointers.get(e.pointerId)
+      if (!prev) return
+      const next = { x: e.clientX, y: e.clientY }
+      pointers.set(e.pointerId, next)
+      if (pointers.size === 2 && pinch) {
+        const sNow = pinchToS(pinch.s0, pinch.d0, Math.max(1, dist()))
+        controller.pinch(sNow)
+        pinch.samples.push({ t: performance.now(), s: sNow })
+        if (pinch.samples.length > 12) pinch.samples.shift()
+      } else if (pointers.size === 1) {
+        controller.drag(next.x - prev.x, next.y - prev.y, el.clientHeight)
+      }
+    }
+    const onUp = (e: PointerEvent) => {
+      if (!pointers.delete(e.pointerId)) return
+      if (pinch && pointers.size < 2) {
+        controller.pinchEnd(sampleVelocity(pinch.samples))
+        pinch = null
+      }
+    }
+    el.addEventListener('wheel', onWheel, { passive: false })
+    el.addEventListener('pointerdown', onDown)
+    el.addEventListener('pointermove', onMove)
+    el.addEventListener('pointerup', onUp)
+    el.addEventListener('pointercancel', onUp)
+    return () => {
+      el.removeEventListener('wheel', onWheel)
+      el.removeEventListener('pointerdown', onDown)
+      el.removeEventListener('pointermove', onMove)
+      el.removeEventListener('pointerup', onUp)
+      el.removeEventListener('pointercancel', onUp)
+    }
+  }, [controller, interact])
+
+  // Keyboard: +/− zoom, arrows orbit, Home back to the person. Capture phase so the
+  // shell's ArrowDown "next world" never sees an arrow we used.
+  useEffect(() => {
+    const map: Record<string, keyof Controller['keys']> = {
+      '+': 'zoomIn',
+      '=': 'zoomIn',
+      '-': 'zoomOut',
+      _: 'zoomOut',
+      ArrowLeft: 'left',
+      ArrowRight: 'right',
+      ArrowUp: 'up',
+      ArrowDown: 'down',
+    }
+    const editable = (t: EventTarget | null) => t instanceof HTMLElement && !!t.closest('input, textarea, select, [contenteditable=true]')
+    const down = (e: KeyboardEvent) => {
+      if (editable(e.target) || e.metaKey || e.ctrlKey || e.altKey) return
+      const k = map[e.key]
+      if (k) {
+        e.preventDefault()
+        interact()
+        controller.inputs++
+        controller.keys[k] = true
+      } else if (e.key === 'Home') {
+        e.preventDefault()
+        interact()
+        controller.flyTo(PERSON_S)
+      }
+    }
+    const up = (e: KeyboardEvent) => {
+      const k = map[e.key]
+      if (k) controller.keys[k] = false
+    }
+    const blur = () => {
+      for (const k of Object.keys(controller.keys) as (keyof Controller['keys'])[]) controller.keys[k] = false
+    }
+    window.addEventListener('keydown', down, { capture: true })
+    window.addEventListener('keyup', up, { capture: true })
+    window.addEventListener('blur', blur)
+    return () => {
+      window.removeEventListener('keydown', down, { capture: true })
+      window.removeEventListener('keyup', up, { capture: true })
+      window.removeEventListener('blur', blur)
+    }
+  }, [controller, interact])
+
+  const playing = hud?.playing ?? controller.playing
+  const tilted = !!hud && (Math.abs(hud.yaw) > 1e-3 || Math.abs(hud.pitch) > 1e-3)
+
+  return (
+    <div className="soe-world" data-ready={hud ? 'true' : 'false'} data-s={s.toFixed(3)}>
+      <div ref={stage} className="soe-stage" aria-label={tx('沿一条轴连续缩放的场景：滚轮或双指缩放，拖动旋转')}>
+        <SpikeCanvas controller={controller} debug={debug} probe={probe} rings={rings} mobile={mobile} onHud={setHud} captureRef={captureRef} />
+      </div>
+
+      <div className="soe-readout" aria-live="off">
+        <div className="soe-readout-row">
+          <span className="soe-caption">{tx('视野')}</span>
+          <span className="soe-power">
+            {pow.mantissa}
+            <sup>{pow.exponent}</sup>
+            <small> m</small>
+          </span>
+          <span className="soe-human">{humanLength(field, locale)}</span>
+        </div>
+        <div className="soe-object">
+          <b>{label}</b>
+          {note ? <small>{tx('示意')} · {note}</small> : null}
+        </div>
+        <div className="soe-track" aria-hidden="true">
+          <i style={{ left: `${((s - SPIKE_S_MIN) / (SPIKE_S_MAX - SPIKE_S_MIN)) * 100}%` }} />
+        </div>
+      </div>
+
+      <div className="soe-tools">
+        <button type="button" aria-pressed={playing} onClick={() => (interact(), playing ? controller.stop() : controller.play())}>
+          {playing ? tx('暂停') : tx('自动缩放')}
+        </button>
+        <button type="button" onClick={() => (interact(), controller.flyTo(PERSON_S))}>
+          {tx('回到人')}
+        </button>
+        <button type="button" disabled={!tilted} onClick={() => (interact(), controller.resetView())}>
+          {tx('复位视角')}
+        </button>
+        <button type="button" aria-pressed={rings} onClick={() => (interact(), setRings((v) => !v))} title={tx('十进制刻度圈')}>
+          {tx('刻度圈')}
+        </button>
+      </div>
+
+      <p className="soe-badge">{tx('早期技术测试 · 画面为示意')}</p>
+
+      {debug !== 'none' || probe ? (
+        <pre className="soe-debug">
+          {`dbg ${debug}${probe ? ' · probe' : ''}\ns ${s.toFixed(3)}  anchor ${hud?.anchor ?? ''}\nslices ${hud?.slices ?? 0}  draws ${hud?.draws ?? 0}  calls ${hud?.calls ?? 0}  tris ${hud?.triangles ?? 0}\nsink ${hud?.sink.active ? `blur ${hud.sink.blurPx.toFixed(1)}px  alpha ${hud.sink.alpha.toFixed(2)}` : 'off'}\n${(hud?.overLimit ?? []).map((o) => `over k: ${o.id} ${Number.isFinite(o.kEff) ? Math.round(o.kEff) : 'tiles'}`).join('\n')}`}
+        </pre>
+      ) : null}
+    </div>
+  )
+}

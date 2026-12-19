@@ -1,0 +1,190 @@
+.soe-world {
+  color-scheme: dark;
+  --soe-bg: #07090b;
+  --soe-ink: #f4f0e8;
+  --soe-muted: #b8b8b3;
+  --soe-faint: #8a8a85;
+  --soe-line: rgba(244, 240, 232, 0.14);
+  --soe-panel: rgba(7, 9, 11, 0.62);
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  isolation: isolate;
+  background: var(--soe-bg);
+  color: var(--soe-ink);
+  font-family: Inter, Manrope, system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+.soe-stage {
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+  cursor: grab;
+}
+
+.soe-stage:active {
+  cursor: grabbing;
+}
+
+/* Instrument readout, bottom left. */
+.soe-readout {
+  position: absolute;
+  left: max(16px, env(safe-area-inset-left));
+  bottom: max(18px, env(safe-area-inset-bottom));
+  min-width: 228px;
+  max-width: min(360px, calc(100vw - 32px));
+  padding: 10px 12px 12px;
+  border: 1px solid var(--soe-line);
+  background: var(--soe-panel);
+  backdrop-filter: blur(6px);
+  pointer-events: none;
+}
+
+.soe-readout-row {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.soe-caption {
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: var(--soe-faint);
+}
+
+.soe-power {
+  font-size: 26px;
+  font-weight: 500;
+  line-height: 1;
+}
+
+.soe-power sup {
+  font-size: 14px;
+  margin-left: 1px;
+}
+
+.soe-power small {
+  font-size: 13px;
+  color: var(--soe-muted);
+}
+
+.soe-human {
+  margin-left: auto;
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 12px;
+  color: var(--soe-muted);
+}
+
+.soe-object {
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.soe-object b {
+  font-weight: 500;
+  font-size: 14px;
+}
+
+.soe-object small {
+  font-size: 11px;
+  color: var(--soe-faint);
+}
+
+.soe-track {
+  position: relative;
+  margin-top: 10px;
+  height: 1px;
+  background: var(--soe-line);
+}
+
+.soe-track i {
+  position: absolute;
+  top: -3px;
+  width: 1px;
+  height: 7px;
+  background: #ffd166;
+}
+
+/* Controls, bottom right: small, square, quiet. */
+.soe-tools {
+  position: absolute;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: max(18px, env(safe-area-inset-bottom));
+  display: flex;
+  gap: 1px;
+  border: 1px solid var(--soe-line);
+  background: var(--soe-line);
+}
+
+.soe-tools button {
+  font: inherit;
+  font-size: 12px;
+  padding: 8px 11px;
+  border: 0;
+  border-radius: 0;
+  background: rgba(7, 9, 11, 0.78);
+  color: var(--soe-ink);
+  cursor: pointer;
+}
+
+.soe-tools button[aria-pressed='true'] {
+  color: #ffd166;
+}
+
+.soe-tools button:disabled {
+  color: var(--soe-faint);
+  cursor: default;
+}
+
+.soe-tools button:focus-visible {
+  outline: 1px solid #ffd166;
+  outline-offset: -2px;
+}
+
+.soe-badge {
+  position: absolute;
+  top: 12px;
+  right: 16px;
+  margin: 0;
+  font-size: 11px;
+  color: var(--soe-faint);
+  pointer-events: none;
+}
+
+.soe-debug {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  margin: 0;
+  padding: 8px 10px;
+  font: 11px/1.45 'JetBrains Mono', ui-monospace, monospace;
+  color: var(--soe-muted);
+  background: rgba(7, 9, 11, 0.7);
+  border: 1px solid var(--soe-line);
+  pointer-events: none;
+  white-space: pre;
+}
+
+@media (max-width: 720px) {
+  .soe-readout {
+    left: 10px;
+    right: 10px;
+    bottom: calc(max(10px, env(safe-area-inset-bottom)) + 44px);
+    min-width: 0;
+    max-width: none;
+  }
+
+  .soe-tools {
+    left: 10px;
+    right: 10px;
+    bottom: max(10px, env(safe-area-inset-bottom));
+  }
+
+  .soe-tools button {
+    flex: 1;
+    padding: 9px 4px;
+  }
+}

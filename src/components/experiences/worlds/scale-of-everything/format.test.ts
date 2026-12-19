@@ -1,0 +1,83 @@
+import { describe, expect, it } from 'vitest'
+import { Controller, PERSON_S, TOUR } from './controller'
+import { SPIKE_FOV_Y } from './engine/spike-graph'
+import { fieldHeightM, humanLength, LIGHT_YEAR_M, powerOfTen } from './format'
+import { sinkFor } from './scene/sink'
+
+describe('readouts', () => {
+  it('formats lengths in human units', () => {
+    expect(humanLength(1.3)).toBe('1.3 m')
+    expect(humanLength(0.0123)).toBe('1.2 cm')
+    expect(humanLength(4.6e-6)).toBe('4.6 µm')
+    expect(humanLength(2.5e4)).toBe('25 km')
+    expect(humanLength(3e11)).toBe('2 au')
+    expect(humanLength(4.24 * LIGHT_YEAR_M)).toBe('4.2 light years')
+    expect(humanLength(2.5e6 * LIGHT_YEAR_M, 'zh')).toBe('250 万光年')
+    expect(humanLength(9.3e10 * LIGHT_YEAR_M, 'zh')).toBe('930 亿光年')
+  })
+
+  it('gives the field height as a power of ten', () => {
+    const h = fieldHeightM(0, SPIKE_FOV_Y)
+    expect(h).toBeCloseTo(0.728, 3)
+    expect(powerOfTen(h)).toEqual({ mantissa: '10', exponent: '−0.1' })
+    expect(powerOfTen(1e21).exponent).toBe('21.0')
+  })
+})
+
+describe('controller', () => {
+  it('never orbits while zooming, and resets the view', () => {
+    const c = new Controller(PERSON_S, false)
+    c.wheel(1)
+    c.drag(100, 50, 900)
+    expect(c.yaw).toBe(0)
+    for (let i = 0; i < 200; i++) c.step(1 / 60)
+    c.drag(100, 50, 900)
+    expect(c.yaw).not.toBe(0)
+    c.resetView()
+    for (let i = 0; i < 300; i++) c.step(1 / 60)
+    expect(c.yaw).toBe(0)
+    expect(c.pitch).toBe(0)
+  })
+
+  it('plays the tour at ≤ 0.8 decades/s and ends back at the person', () => {
+    const c = new Controller(PERSON_S, false)
+    c.play(TOUR)
+    let prev = c.s
+    let t = 0
+    while (c.playing && t < 400) {
+      c.step(1 / 60)
+      expect(Math.abs(c.s - prev) * 60).toBeLessThanOrEqual(0.8 + 1e-6)
+      prev = c.s
+      t += 1 / 60
+    }
+    expect(c.playing).toBe(false)
+    expect(c.s).toBeCloseTo(PERSON_S, 6)
+  })
+
+  it('snaps under reduced motion and does not autoplay', () => {
+    const c = new Controller(PERSON_S, true)
+    c.play()
+    expect(c.playing).toBe(false)
+    c.flyTo(10)
+    c.step(1 / 60)
+    expect(c.s).toBe(10)
+  })
+})
+
+describe('focus sink', () => {
+  it('is sharp and opaque above the skin, blurred and gone before the eye reaches the surface', () => {
+    const at = (s: number) => sinkFor(10 ** s, 900, SPIKE_FOV_Y)
+    expect(at(-3).active).toBe(false)
+    expect(at(-3).alpha).toBe(1)
+    expect(at(-4).alpha).toBeGreaterThan(0.8)
+    // The eye reaches the skin surface at s ≈ −4.74; the dead layer is dropped (k) at −4.69.
+    expect(at(-4.62).alpha).toBe(0)
+    // Monotonic in s: no scale band, just defocus.
+    let prev = 1
+    for (let s = -3; s >= -5.3; s -= 0.01) {
+      const a = at(s).alpha
+      expect(a).toBeLessThanOrEqual(prev + 1e-12)
+      prev = a
+    }
+  })
+})
