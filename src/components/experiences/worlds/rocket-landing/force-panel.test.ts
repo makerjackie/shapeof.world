@@ -52,3 +52,21 @@ describe('forces panel on screen', () => {
     expect(Object.is(kiloNewtons(-400), -0)).toBe(false)
   })
 })
+
+describe('numbers written into the panel notes', () => {
+  // ForcesPanel.tsx and phases.ts quote these as text; keep them in step with vehicle-spec.ts.
+  it('match the engine and model figures they describe', async () => {
+    const { AERO, EARTH, MERLIN, MERLIN_DERIVED, MISSION } = await import('./vehicle-spec')
+    expect(Math.round(MERLIN_DERIVED.minThrottle * 100)).toBe(60)
+    expect(Math.round(MERLIN.minThrustSeaLevel / 1000)).toBe(482)
+    expect(Math.round(MERLIN.thrustSeaLevel / 1000)).toBe(845)
+    expect(Math.round((MERLIN.minThrustSeaLevel / MERLIN.thrustSeaLevel) * 100)).toBe(57)
+    // The flow fraction at the lowest setting gives that sea-level thrust: κ·F_vac − p0·A_e.
+    const atSeaLevel = MERLIN_DERIVED.minThrottle * MERLIN.thrustVacuum - EARTH.seaLevelPressure * MERLIN_DERIVED.exitArea
+    expect(atSeaLevel).toBeCloseTo(MERLIN.minThrustSeaLevel, 3)
+    expect(AERO.retroDragFactor).toBe(0.25)
+    expect(MISSION.legStrokeTime).toBe(0.3)
+    expect(MISSION.touchdownSpeed).toBe(1.4)
+    expect(Math.round(mission.landing.touchdownSink * 10) / 10).toBe(1.4)
+  })
+})

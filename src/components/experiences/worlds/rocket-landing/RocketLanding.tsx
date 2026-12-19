@@ -1,16 +1,29 @@
-import { Component, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
+import {
+  Component,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type ReactNode,
+} from 'react'
 
 import type { ExperienceControls } from '~/components/ExperienceShell'
 import { GUIDE_AUTOPLAY_STATE_EVENT, replayGuide } from '~/components/experiences/GuideTour'
 import { ownsExperienceStageInput } from '~/components/experiences/experience-input'
 import { useIncomingShareState, useShareableState, useShareCapture } from '~/components/experiences/useShareableState'
+import { useI18n } from '~/i18n/index'
 import { useExperienceI18n } from '~/i18n/experience'
-import { readBoolean, readNumber } from '~/lib/share-state'
+import { readBoolean, readNumber, type ShareState } from '~/lib/share-state'
 
-import { fixed, missionClock, thousands } from './format'
+import { fixed, missionClock, signed, thousands } from './format'
+import { ForcesPanel } from './ForcesPanel'
+import { COMPARE_OFFSETS, type CompareOffset } from './ignition-compare'
+import { IgnitionCompare } from './IgnitionCompare'
 import { forcesAt, PHASE_IDS, phaseAt, referenceMission, referenceMissionBuildMs, sampleMission, type PhaseId } from './mission'
 import { PHASE_COPY } from './phases'
-import { RocketGuide } from './RocketGuide'
+import { RocketGuide, type GuidePanel, type GuideStop } from './RocketGuide'
 import { FlightScene, type LoopWindow, type SceneHandle } from './Scene'
 import { SHOT_IDS, type CameraMode } from './shots'
 import './styles/rocket-landing.css'
@@ -29,7 +42,13 @@ const LOOP_AFTER = 4
  */
 const OPENING_LANDSCAPE = -5
 const OPENING_PORTRAIT = -2.2
+/** The opening shows the picture and the title alone this long after the first live frame, ms. */
+const INTRO_MS = 3000
+/** If the scene never reports a finished frame (slow device, no WebGL), show the controls anyway, ms. */
+const INTRO_FALLBACK_MS = 12000
 const CAMERA_MODES: ReadonlyArray<CameraMode> = [...SHOT_IDS, 'orbit']
+/** The three cameras on and near the droneship frame the last seconds only. */
+const SHIP_SHOTS: ReadonlySet<CameraMode> = new Set<CameraMode>(['legs', 'deck', 'phone'])
 const SHOT_LABELS: Record<CameraMode, string> = {
   top: '箭上',
   legs: '仰拍',
@@ -52,6 +71,14 @@ const CAMERA_ALIASES: Record<string, CameraMode | 'auto'> = {
   free: 'orbit',
 }
 
+/**
+ * Free-camera state the share link can carry (`va`, `ve`, `vd`: azimuth and elevation in
+ * degrees, distance in metres). The scene handle may provide it; until it does, links keep the
+ * free camera but not its exact view.
+ */
+type FreeView = { azimuth: number; elevation: number; distance: number }
+type ViewHandle = SceneHandle & { getFreeView?: () => FreeView | null; setFreeView?: (view: FreeView) => void }
+
 class SceneBoundary extends Component<{ children: ReactNode; message: string }, { failed: boolean }> {
   state = { failed: false }
   static getDerivedStateFromError() {
@@ -73,16 +100,54 @@ function speedText(value: number) {
   return value < 100 ? value.toFixed(1) : thousands(value)
 }
 
-function kiloNewtons(value: number) {
-  return thousands(value / 1000)
-}
-
 function isPortrait() {
   return typeof window !== 'undefined' && window.innerWidth < window.innerHeight
 }
 
+/** Phones (portrait, or held sideways): panels sit with the instruments instead of at the side. */
+const COMPACT_QUERY = '(max-width: 700px), (orientation: landscape) and (max-height: 500px)'
+
+function useCompactLayout() {
+  const [compact, setCompact] = useState(false)
+  useEffect(() => {
+    const media = window.matchMedia(COMPACT_QUERY)
+    const sync = () => setCompact(media.matches)
+    sync()
+    media.addEventListener('change', sync)
+    return () => media.removeEventListener('change', sync)
+  }, [])
+  return compact
+}
+
+/** Marks a sideways-scrolling row whose end is out of view, for the fade and arrow hint. */
+function useScrollHint<T extends HTMLElement>(...deps: Array<unknown>) {
+  const ref = useRef<T>(null)
+  useEffect(() => {
+    const element = ref.current
+    if (!element) return
+    const update = () => {
+      const more = element.scrollWidth - element.clientWidth - element.scrollLeft > 4
+      const holder = element.parentElement
+      if (holder) holder.dataset.more = more ? 'true' : 'false'
+    }
+    update()
+    element.addEventListener('scroll', update, { passive: true })
+    const observer = new ResizeObserver(update)
+    observer.observe(element)
+    for (const child of Array.from(element.children)) observer.observe(child)
+    return () => {
+      element.removeEventListener('scroll', update)
+      observer.disconnect()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, deps)
+  return ref
+}
+
 export function RocketLanding({ controls, label }: { controls: ExperienceControls; label?: string }) {
   const tx = useExperienceI18n()
+  const { locale } = useI18n()
+  const english = locale === 'en'
   const mission = useMemo(referenceMission, [])
   const touchdown = mission.events.touchdown
   const loopWindow = useMemo<LoopWindow>(() => ({ start: touchdown - LOOP_BEFORE, end: touchdown + LOOP_AFTER }), [touchdown])
@@ -94,7 +159,11 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
   const camIn = incoming.cam ? CAMERA_ALIASES[incoming.cam] : undefined
   const inLanding = initialTime >= loopWindow.start - 1e-6
   const initialAuto = camIn === 'auto' || (!camIn && !shared)
-  const initialCamera: CameraMode = camIn && camIn !== 'auto' ? camIn : inLanding ? 'legs' : 'orbit'
+  // A ship camera asked for outside the landing seconds falls back to the free camera.
+  const initialCamera: CameraMode =
+    camIn && camIn !== 'auto' && (inLanding || !SHIP_SHOTS.has(camIn)) ? camIn : inLanding ? 'legs' : 'orbit'
+  const initialPanel: GuidePanel = readBoolean(incoming, 'f', false) ? 'forces' : incoming.cmp !== undefined ? 'compare' : 'none'
+  const initialOffset: CompareOffset = COMPARE_OFFSETS.find((value) => value === Number(incoming.cmp)) ?? 1
 
   const timeRef = useRef(initialTime)
   const [time, setTime] = useState(initialTime)
@@ -113,14 +182,23 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
   const [reducedMotion, setReducedMotion] = useState(false)
   const [atmosphereMs, setAtmosphereMs] = useState<number | null>(null)
   const [guideActive, setGuideActive] = useState(false)
-  const [forcesOpen, setForcesOpen] = useState(false)
+  const [panel, setPanel] = useState<GuidePanel>(initialPanel)
+  const [compareOffset, setCompareOffset] = useState<CompareOffset>(initialOffset)
   const [detailsOpen, setDetailsOpen] = useState(false)
+  /** The opening: only the picture and the title until the first seconds have played. */
+  const [intro, setIntro] = useState(!shared)
+  /** A ship camera asked for outside the landing seconds: offer the jump instead of making it. */
+  const [cameraPrompt, setCameraPrompt] = useState<CameraMode | 'auto' | null>(null)
   // Measured on this device after mount (rendering it during hydration would mismatch the server).
   const [missionMs, setMissionMs] = useState<number | null>(null)
   // Time from navigation to the first finished frame of the scene, for load checks.
   const [firstFrameMs, setFirstFrameMs] = useState<number | null>(null)
   const sceneHandle = useRef<SceneHandle | null>(null)
   const rootRef = useRef<HTMLDivElement>(null)
+  const hudRef = useRef<HTMLDivElement>(null)
+  const compact = useCompactLayout()
+  const autoplayRef = useRef(false)
+  const tookControlRef = useRef(false)
 
   const setPlay = useCallback((value: boolean) => {
     playingRef.current = value
@@ -150,11 +228,14 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
       const next = Math.min(mission.duration, Math.max(0, value))
       timeRef.current = next
       setTime(next)
-      // Leaving the last seconds for the earlier flight frees the camera and stops the loop.
-      if (next < loopWindow.start - 0.05 && loopRef.current) {
-        setLoop(false)
-        setAutoCut(false)
-        if (cameraModeRef.current !== 'orbit') {
+      // Leaving the last seconds for the earlier flight stops the loop; a ship camera has
+      // nothing to film there, so the camera goes free (the onboard camera rides along).
+      if (next < loopWindow.start - 0.05) {
+        if (loopRef.current) {
+          setLoop(false)
+          setAutoCut(false)
+        }
+        if (SHIP_SHOTS.has(cameraModeRef.current)) {
           setCameraMode('orbit')
           sceneHandle.current?.resetCamera(false)
         }
@@ -162,7 +243,11 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
     },
     [mission.duration, loopWindow.start, setLoop, setAutoCut, setCameraMode],
   )
-  const interact = useCallback(() => controls.registerInteraction(), [controls])
+  const interact = useCallback(() => {
+    controls.registerInteraction()
+    tookControlRef.current = true
+    setIntro(false)
+  }, [controls])
 
   useEffect(() => {
     const query = new URLSearchParams(window.location.search)
@@ -171,15 +256,45 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
     setMissionMs(referenceMissionBuildMs())
     const media = window.matchMedia('(prefers-reduced-motion: reduce)')
     setReducedMotion(media.matches)
-    // The opening loop plays at once; a shared moment, a capture and reduced motion hold still.
-    if (!capture && !media.matches && !shared) setPlay(true)
+    // The opening plays from the first finished frame (the clock waits for the picture); a
+    // shared moment, a capture and reduced motion hold still and show the controls at once.
+    autoplayRef.current = !capture && !media.matches && !shared
+    if (!autoplayRef.current) setIntro(false)
+    const fallback = window.setTimeout(() => setIntro(false), INTRO_FALLBACK_MS)
     const sync = () => {
       setReducedMotion(media.matches)
       if (media.matches) setPlay(false)
     }
     media.addEventListener('change', sync)
-    return () => media.removeEventListener('change', sync)
+    return () => {
+      media.removeEventListener('change', sync)
+      window.clearTimeout(fallback)
+    }
   }, [setPlay, shared])
+
+  const onFirstFrame = useCallback(() => {
+    setFirstFrameMs(performance.now())
+    if (autoplayRef.current && !tookControlRef.current) setPlay(true)
+  }, [setPlay])
+
+  // Title alone for the first seconds of the live picture, then the controls fade in.
+  useEffect(() => {
+    if (firstFrameMs === null || !intro) return
+    const id = window.setTimeout(() => setIntro(false), INTRO_MS)
+    return () => window.clearTimeout(id)
+  }, [firstFrameMs, intro])
+
+  // A shared free view, once the scene can take it.
+  useEffect(() => {
+    if (firstFrameMs === null || initialCamera !== 'orbit') return
+    const azimuth = Number(incoming.va)
+    const elevation = Number(incoming.ve)
+    const distance = Number(incoming.vd)
+    if (![azimuth, elevation, distance].every(Number.isFinite)) return
+    ;(sceneHandle.current as ViewHandle | null)?.setFreeView?.({ azimuth, elevation, distance })
+    // Only once, when the first frame is up.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [firstFrameMs])
 
   // The tour caption takes the heading's place while it runs.
   useEffect(() => {
@@ -189,6 +304,16 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
     }
     window.addEventListener(GUIDE_AUTOPLAY_STATE_EVENT, onState)
     return () => window.removeEventListener(GUIDE_AUTOPLAY_STATE_EVENT, onState)
+  }, [])
+
+  // The side panel stops above the instruments, whatever their height.
+  useEffect(() => {
+    const hud = hudRef.current
+    const root = rootRef.current
+    if (!hud || !root) return
+    const observer = new ResizeObserver(() => root.style.setProperty('--rl-hud-h', `${Math.ceil(hud.getBoundingClientRect().height)}px`))
+    observer.observe(hud)
+    return () => observer.disconnect()
   }, [])
 
   // The canvas loop owns time; the panel reads it ten times a second.
@@ -221,6 +346,7 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
   )
   const startLanding = useCallback(
     (mode: CameraMode | 'auto' = 'auto') => {
+      setCameraPrompt(null)
       setLoop(true)
       timeRef.current = mode === 'auto' ? openingTime : loopWindow.start
       setTime(timeRef.current)
@@ -234,41 +360,67 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
     },
     [loopWindow.start, openingTime, setLoop, setAutoCut, setCameraMode, setPlaybackSpeed, setPlay],
   )
-  const chooseCamera = useCallback(
+  const applyCamera = useCallback(
     (mode: CameraMode) => {
-      if (mode !== 'orbit' && timeRef.current < loopWindow.start - 0.05) {
-        // A landing shot needs the landing: go to the last seconds.
-        setLoop(true)
-        timeRef.current = loopWindow.start
-        setTime(loopWindow.start)
-      }
       setAutoCut(false)
       if (mode === 'orbit' && cameraModeRef.current === 'orbit') sceneHandle.current?.resetCamera(true)
       setCameraMode(mode)
     },
-    [loopWindow.start, setLoop, setAutoCut, setCameraMode],
+    [setAutoCut, setCameraMode],
+  )
+  const outsideLanding = () => timeRef.current < loopWindow.start - 0.05
+  const chooseCamera = useCallback(
+    (mode: CameraMode) => {
+      setCameraPrompt(null)
+      // The ship cameras only film the last seconds: offer the jump, do not make it.
+      if (SHIP_SHOTS.has(mode) && outsideLanding()) {
+        setCameraPrompt(mode)
+        return
+      }
+      applyCamera(mode)
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [applyCamera, loopWindow.start],
   )
   const chooseAuto = useCallback(() => {
-    if (!loopRef.current) startLanding('auto')
-    else setAutoCut(true)
-    if (cameraModeRef.current === 'orbit') setCameraMode('legs')
-  }, [startLanding, setAutoCut, setCameraMode])
+    setCameraPrompt(null)
+    if (outsideLanding()) {
+      setCameraPrompt('auto')
+      return
+    }
+    // Inside the landing seconds: cut from here, without moving the time.
+    setLoop(true)
+    setAutoCut(true)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [setLoop, setAutoCut, loopWindow.start])
+  const acceptCameraPrompt = useCallback(() => {
+    const mode = cameraPrompt
+    setCameraPrompt(null)
+    if (!mode) return
+    setLoop(true)
+    timeRef.current = loopWindow.start
+    setTime(loopWindow.start)
+    if (mode === 'auto') setAutoCut(true)
+    else applyCamera(mode)
+  }, [cameraPrompt, loopWindow.start, setLoop, setAutoCut, applyCamera])
   const onGuideStep = useCallback(
-    (id: PhaseId) => {
+    (stop: GuideStop) => {
+      setIntro(false)
+      setCameraPrompt(null)
       setAutoCut(false)
-      if (id === 'landingBurn' || id === 'legs' || id === 'touchdown') {
-        setLoop(true)
-        setCameraMode(id === 'touchdown' ? 'deck' : id === 'legs' ? 'legs' : 'phone')
-        seek(id === 'landingBurn' ? loopWindow.start : mission.events[id] - (id === 'legs' ? 2 : 4))
-      } else {
-        jumpTo(id)
-        setCameraMode('orbit')
-        sceneHandle.current?.resetCamera(false)
-      }
-      setPlaybackSpeed(id === 'liftoff' ? 5 : 1)
+      const target = Math.min(mission.duration, Math.max(0, mission.events[stop.at.event] + stop.at.offset))
+      const inWindow = target >= loopWindow.start - 1e-6
+      setLoop(inWindow)
+      timeRef.current = target
+      setTime(target)
+      const camera: CameraMode = SHIP_SHOTS.has(stop.camera) && !inWindow ? 'orbit' : stop.camera
+      setCameraMode(camera)
+      if (camera === 'orbit') sceneHandle.current?.resetCamera(false)
+      setPanel(stop.panel)
+      setPlaybackSpeed(stop.speed)
       setPlay(true)
     },
-    [jumpTo, seek, setLoop, setAutoCut, setCameraMode, setPlay, setPlaybackSpeed, loopWindow.start, mission],
+    [mission, loopWindow.start, setLoop, setAutoCut, setCameraMode, setPlay, setPlaybackSpeed],
   )
 
   useEffect(() => {
@@ -283,7 +435,7 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
         event.preventDefault()
         interact()
         const dir = event.key === 'ArrowRight' ? 1 : -1
-        if (loopRef.current) seek(Math.min(loopWindow.end, Math.max(loopWindow.start, timeRef.current + dir * (event.shiftKey ? 5 : 1))))
+        if (loopRef.current) seek(Math.min(loopWindow.end, Math.max(loopWindow.start, timeRef.current + dir)))
         else jumpBy(dir)
       } else if (event.key >= '1' && event.key <= '5') {
         event.preventDefault()
@@ -293,6 +445,10 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
         event.preventDefault()
         interact()
         chooseAuto()
+      } else if (event.key === 'f' || event.key === 'F') {
+        event.preventDefault()
+        interact()
+        setPanel((open) => (open === 'forces' ? 'none' : 'forces'))
       } else if (event.key === 'r' || event.key === 'R' || event.key === 'Home') {
         event.preventDefault()
         interact()
@@ -303,22 +459,67 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
     return () => window.removeEventListener('keydown', onKey)
   }, [interact, jumpBy, seek, setPlay, chooseCamera, chooseAuto, startLanding, loopWindow])
 
-  const phaseLabel = tx(PHASE_COPY[phase].label)
-  useShareableState({
-    state: { t: Math.round(time * 10) / 10, ph: phase, cam: autoCut ? 'auto' : cameraMode, loop: looping ? 1 : 0 },
-    summary: `${tx('火箭回收')} · ${phaseLabel} · ${missionClock(time)}`,
-  })
+  // Esc closes the world's own layers first (prompt, then panel), as the tour does: capture
+  // phase, and preventDefault so the shell leaves this Esc alone.
+  useEffect(() => {
+    if (!cameraPrompt && panel === 'none') return
+    const onEscape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return
+      const stage = rootRef.current?.closest('.experience-stage') ?? rootRef.current
+      if (!stage || stage.closest('[inert]')) return
+      event.preventDefault()
+      if (cameraPrompt) setCameraPrompt(null)
+      else setPanel('none')
+    }
+    window.addEventListener('keydown', onEscape, true)
+    return () => window.removeEventListener('keydown', onEscape, true)
+  }, [cameraPrompt, panel])
+
+  const toTouchdown = touchdown - time
+  // The last twentieth of a second reads as touchdown, not "0.0 s to touchdown · legs".
+  const shownPhase: PhaseId = phase === 'legs' && toTouchdown < 0.05 ? 'touchdown' : phase
+  const phaseLabel = tx(PHASE_COPY[shownPhase].label)
+  const view = cameraMode === 'orbit' && !autoCut ? ((sceneHandle.current as ViewHandle | null)?.getFreeView?.() ?? null) : null
+  const shareState: ShareState = { t: Math.round(time * 10) / 10, ph: phase, cam: autoCut ? 'auto' : cameraMode, loop: looping ? 1 : 0 }
+  if (panel === 'forces') shareState.f = 1
+  if (panel === 'compare') shareState.cmp = compareOffset
+  if (view) {
+    shareState.va = Math.round(view.azimuth * 10) / 10
+    shareState.ve = Math.round(view.elevation * 10) / 10
+    shareState.vd = Math.round(view.distance)
+  }
+  useShareableState({ state: shareState, summary: `${tx('火箭回收')} · ${phaseLabel} · ${missionClock(time)}` })
+
+  const extrasRef = useScrollHint<HTMLDivElement>(looping, english)
+  const camsRef = useScrollHint<HTMLDivElement>(looping, english, cameraMode, autoCut)
+  const phasesRef = useScrollHint<HTMLDivElement>(looping, english)
 
   const height = heightReadout(sample.altitude)
   const touchedDown = time >= touchdown
-  const rising = !touchedDown && sample.verticalSpeed > 0.05
-  const toTouchdown = touchdown - time
+  const vertical = sample.verticalSpeed
   const landingPhase = phase === 'landingBurn' || phase === 'legs' || phase === 'touchdown'
   const scope = looping ? loopWindow : { start: 0, end: mission.duration }
   const span = scope.end - scope.start
   const at = (t: number) => `${(((t - scope.start) / span) * 100).toFixed(3)}%`
   const shownShot = autoCut && looping ? activeShot : cameraMode
   const throttlePercent = sample.engines > 0 ? Math.round(sample.throttle * 100) : null
+  const horizontal = sample.horizontalSpeed
+  const colon = english ? ': ' : '：'
+
+  const panelView =
+    panel === 'forces' ? (
+      <ForcesPanel forces={forces} landing={landingPhase} onClose={() => setPanel('none')} />
+    ) : panel === 'compare' ? (
+      <IgnitionCompare
+        mission={mission}
+        offset={compareOffset}
+        onOffset={(value) => {
+          interact()
+          setCompareOffset(value)
+        }}
+        onClose={() => setPanel('none')}
+      />
+    ) : null
 
   const onRangeKey = (event: ReactKeyboardEvent<HTMLInputElement>) => {
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
@@ -332,7 +533,17 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
   return (
     <div
       ref={rootRef}
-      className={`rl-world ${captureMode ? 'is-capture' : ''} ${guideActive ? 'is-guided' : ''} ${looping ? 'is-landing' : 'is-flight'} ${firstFrameMs === null ? 'is-loading' : 'is-live'}`}
+      className={[
+        'rl-world',
+        captureMode ? 'is-capture' : '',
+        guideActive ? 'is-guided' : '',
+        looping ? 'is-landing' : 'is-flight',
+        firstFrameMs === null ? 'is-loading' : 'is-live',
+        intro ? 'is-intro' : '',
+        panel !== 'none' ? 'has-panel' : '',
+      ]
+        .filter(Boolean)
+        .join(' ')}
       role="region"
       aria-label={label}
       data-phase={phase}
@@ -340,12 +551,14 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
       data-camera={cameraMode}
       data-shot={shownShot}
       data-auto={autoCut ? '1' : '0'}
+      data-panel={panel}
       data-ready={atmosphereMs !== null}
       data-atmosphere-ms={atmosphereMs === null ? '' : Math.round(atmosphereMs)}
       data-mission-ms={missionMs === null ? '' : Math.round(missionMs)}
       data-first-frame-ms={firstFrameMs === null ? '' : Math.round(firstFrameMs)}
       onPointerDown={interact}
       onWheel={interact}
+      onKeyDown={() => setIntro(false)}
     >
       <SceneBoundary message={tx('三维画面未能启动，请重新载入或开启浏览器硬件加速。')}>
         <FlightScene
@@ -366,7 +579,7 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
           onShotChange={setActiveShot}
           onEnded={() => setPlay(false)}
           onAtmosphereReady={setAtmosphereMs}
-          onFirstFrame={() => setFirstFrameMs(performance.now())}
+          onFirstFrame={onFirstFrame}
         />
       </SceneBoundary>
       {captureMode ? null : (
@@ -380,315 +593,344 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
       <header className="rl-heading" aria-live="polite">
         <span className="rl-kicker">
           {tx('火箭回收')} · {missionClock(time)}
-          {landingPhase && toTouchdown > 0 ? ` · ${tx('距触地')} ${toTouchdown.toFixed(1)} s` : ''}
+          {landingPhase && toTouchdown >= 0.05 ? ` · ${tx('距触地')} ${toTouchdown.toFixed(1)} s` : ''}
         </span>
         <h2>
           <button type="button" className="rl-title" aria-expanded={detailsOpen} onClick={() => setDetailsOpen(!detailsOpen)}>
             {phaseLabel}
           </button>
         </h2>
-        <p className={detailsOpen ? 'is-open' : ''}>{tx(PHASE_COPY[phase].line)}</p>
+        <p className={detailsOpen ? 'is-open' : ''}>{tx(PHASE_COPY[shownPhase].line)}</p>
+        <p className="rl-note rl-note-top">{tx('示意：飞行剖面、落腿时刻、火焰和烟、平台外形、海况、积碳')}</p>
       </header>
 
-      <section className="rl-readouts" aria-label={tx('飞行读数')}>
-        <dl>
-          <div data-readout="alt">
-            <dt>{tx('高度')}</dt>
-            <dd>
-              {height.value}
-              <small>{height.unit}</small>
-            </dd>
-          </div>
-          <div data-readout="descent">
-            <dt>{touchedDown ? tx('触地速度') : rising ? tx('上升') : tx('下降')}</dt>
-            <dd>
-              {touchedDown ? fixed(mission.landing.touchdownSink, 1) : speedText(Math.abs(sample.verticalSpeed))}
-              <small>m/s</small>
-            </dd>
-          </div>
-          <div data-readout="throttle">
-            <dt>{tx('油门')}</dt>
-            <dd>
-              {throttlePercent === null ? '—' : throttlePercent}
-              <small>{throttlePercent === null ? '' : '%'}</small>
-            </dd>
-          </div>
-          <div data-readout="prop">
-            <dt>{tx('一级推进剂')}</dt>
-            <dd>
-              {fixed(sample.propellant / 1000, 1)}
-              <small>t</small>
-            </dd>
-          </div>
-          <div data-readout="speed" className="rl-extra">
-            <dt>{tx('水平速度')}</dt>
-            <dd>
-              {speedText(Math.abs(sample.horizontalSpeed))}
-              <small>m/s</small>
-            </dd>
-          </div>
-          <div data-readout="engines" className="rl-extra">
-            <dt>{tx('发动机')}</dt>
-            <dd>{`${sample.engines}/9`}</dd>
-          </div>
-        </dl>
-        {landingPhase && !touchedDown ? (
-          <p className="rl-callout">
-            {tx('最小推力 ÷ 重力')} = <strong>{fixed(forces.minThrustToWeight, 2)}</strong> &gt; 1{tx('：它悬停不了')}
-          </p>
-        ) : null}
-        {forcesOpen ? (
-          <table className="rl-forces" aria-label={tx('受力（竖直方向）')}>
-            <caption>{tx('受力（竖直方向，向上为正）')}</caption>
-            <tbody>
-              <tr>
-                <th scope="row">{tx('质量')}</th>
-                <td>
-                  {fixed(forces.mass / 1000, 1)} t
-                  <small>
-                    {' '}
-                    = {fixed(forces.dryMass / 1000, 1)} + {fixed(forces.propellant / 1000, 1)}
-                  </small>
-                </td>
-              </tr>
-              <tr>
-                <th scope="row">{tx('推力')}</th>
-                <td>{kiloNewtons(forces.thrustUp)} kN</td>
-              </tr>
-              <tr>
-                <th scope="row">{tx('重力')}</th>
-                <td>−{kiloNewtons(forces.weight)} kN</td>
-              </tr>
-              <tr>
-                <th scope="row">{forces.retro ? tx('阻力（反推时只算 25%，示意）') : tx('阻力')}</th>
-                <td>{kiloNewtons(forces.dragUp)} kN</td>
-              </tr>
-              <tr className="rl-forces-sum">
-                <th scope="row">{tx('合力')}</th>
-                <td>{kiloNewtons(forces.netUp)} kN</td>
-              </tr>
-              <tr className="rl-forces-sum">
-                <th scope="row">{tx('加速度 = 合力 ÷ 质量')}</th>
-                <td>{fixed(forces.accelUp, 1)} m/s²</td>
-              </tr>
-              <tr>
-                <th scope="row">{tx('推力 ÷ 重力')}</th>
-                <td>{fixed(forces.thrustToWeight, 2)}</td>
-              </tr>
-            </tbody>
-          </table>
-        ) : null}
-      </section>
+      {compact || panel === 'none' ? null : <aside className="rl-side">{panelView}</aside>}
 
-      <section className="rl-dock" aria-label={tx('飞行时间轴')}>
-        <div className="rl-dock-row">
+      <div className="rl-hud" ref={hudRef}>
+        <div className="rl-hud-row">
+          <section className="rl-readouts" aria-label={tx('飞行读数')}>
+            <dl>
+              <div data-readout="alt">
+                <dt>{tx('高度')}</dt>
+                <dd>
+                  {height.value}
+                  <small>{height.unit}</small>
+                </dd>
+              </div>
+              <div data-readout="descent">
+                <dt>{touchedDown ? tx('触地速度') : vertical > 0.05 ? tx('上升') : vertical < -0.05 ? tx('下降') : tx('竖直速度')}</dt>
+                <dd>
+                  {touchedDown ? fixed(mission.landing.touchdownSink, 1) : speedText(Math.abs(vertical))}
+                  <small>m/s</small>
+                </dd>
+              </div>
+              <div data-readout="throttle">
+                <dt>{tx('油门（按流量）')}</dt>
+                <dd>
+                  {throttlePercent === null ? '—' : throttlePercent}
+                  <small>{throttlePercent === null ? '' : '%'}</small>
+                </dd>
+              </div>
+              <div data-readout="prop">
+                <dt>{tx('一级推进剂')}</dt>
+                <dd>
+                  {fixed(sample.propellant / 1000, 1)}
+                  <small>t</small>
+                </dd>
+              </div>
+              <div data-readout="speed" className="rl-extra">
+                <dt>{tx('水平速度')}</dt>
+                <dd>
+                  {Math.abs(horizontal) < 100 ? signed(horizontal, 1) : signed(horizontal)}
+                  <small>
+                    m/s{Math.abs(horizontal) >= 0.05 ? ` ${horizontal > 0 ? tx('向前') : tx('往回')}` : ''}
+                  </small>
+                </dd>
+              </div>
+              <div data-readout="engines" className="rl-extra">
+                <dt>{tx('发动机')}</dt>
+                <dd>{`${sample.engines}/9`}</dd>
+              </div>
+            </dl>
+            {touchedDown ? (
+              <p className="rl-callout is-quiet">{tx('触地速度 1.4 m/s 是制导设定的目标（示意）。')}</p>
+            ) : landingPhase ? (
+              <p className="rl-callout">
+                {tx('最小推力')}
+                <span className="rl-kn"> {thousands(forces.minThrust / 1000)} kN</span> ÷ {tx('重力')}
+                <span className="rl-kn"> {thousands(forces.weight / 1000)} kN</span> = <strong>{fixed(forces.minThrustToWeight, 2)}</strong> &gt; 1
+                {tx('：它悬停不了')}
+              </p>
+            ) : null}
+          </section>
           <button
             type="button"
-            className="rl-play"
-            aria-pressed={playing}
-            aria-label={playing ? tx('暂停') : tx('播放')}
+            className={`rl-ignite ${sample.engines > 0 ? 'is-lit' : ''}`}
+            aria-label={tx('从点火开始看着陆')}
             onClick={() => {
               interact()
-              if (!playing && !looping && timeRef.current >= mission.duration - 0.05) seek(0)
-              setPlay(!playing)
+              setCameraPrompt(null)
+              setLoop(true)
+              setAutoCut(false)
+              setCameraMode(cameraMode === 'orbit' ? 'phone' : cameraMode)
+              seek(mission.events.landingBurn + 0.05)
+              setPlaybackSpeed(1)
+              setPlay(true)
             }}
           >
-            <span aria-hidden="true">{playing ? '❚❚' : '▶'}</span>
+            <strong>{throttlePercent === null ? tx('点火') : `${throttlePercent}%`}</strong>
+            <small>{throttlePercent === null ? tx('着陆点火') : tx('油门')}</small>
           </button>
-          <span className="rl-clock">{missionClock(time)}</span>
-          <div className="rl-track">
-            <div className="rl-track-rail" aria-hidden="true">
-              {looping ? null : (
-                <i className="rl-loop-span" style={{ left: at(loopWindow.start), width: `${((loopWindow.end - loopWindow.start) / span) * 100}%` }} />
-              )}
-              <i className="rl-progress" style={{ width: at(Math.min(scope.end, Math.max(scope.start, time))) }} />
-              <i className="rl-thumb" style={{ left: at(Math.min(scope.end, Math.max(scope.start, time))) }} />
-              {looping
-                ? null
-                : PHASE_IDS.map((id) => <i key={id} className={`rl-tick ${id === phase ? 'is-current' : ''}`} style={{ left: at(mission.events[id]) }} />)}
-            </div>
-            <input
-              type="range"
-              min={scope.start}
-              max={scope.end}
-              step={0.1}
-              value={Math.min(scope.end, Math.max(scope.start, time))}
-              aria-label={tx('飞行时间')}
-              aria-valuetext={`${missionClock(time)} · ${phaseLabel}`}
-              onKeyDown={onRangeKey}
-              onChange={(event) => {
-                interact()
-                seek(Number(event.target.value))
-              }}
-            />
-            {looping ? (
-              <ol className="rl-marks">
-                {[
-                  { id: 'legs', time: mission.events.legs, label: tx('落腿') },
-                  { id: 'touchdown', time: touchdown, label: tx('着陆') },
-                ].map((mark) => (
-                  <li key={mark.id} style={{ left: at(mark.time) }}>
-                    <button
-                      type="button"
-                      data-phase={mark.id}
-                      aria-label={`${mark.label} · ${missionClock(mark.time)}`}
-                      aria-current={mark.id === phase ? 'step' : undefined}
-                      onClick={() => {
-                        interact()
-                        seek(mark.time - (mark.id === 'touchdown' ? 0.05 : 0))
-                      }}
-                    >
-                      {mark.label}
-                    </button>
-                  </li>
-                ))}
-              </ol>
-            ) : null}
-          </div>
-          <div className="rl-speeds" role="group" aria-label={tx('倍速')}>
-            {SPEEDS.map((value) => (
-              <button
-                key={value}
-                type="button"
-                aria-pressed={speed === value}
-                onClick={() => {
-                  interact()
-                  setPlaybackSpeed(value)
-                }}
-              >
-                {value === 0.25 ? '¼×' : `${value}×`}
-              </button>
-            ))}
-          </div>
+          {compact ? panelView : null}
         </div>
-        {looping ? null : (
-          <div className="rl-dock-row rl-phases" role="group" aria-label={tx('阶段')}>
-            {PHASE_IDS.map((id) => (
-              <button
-                key={id}
-                type="button"
-                aria-current={id === phase ? 'step' : undefined}
-                onClick={() => {
-                  interact()
-                  jumpTo(id)
-                }}
-              >
-                {tx(PHASE_COPY[id].label)}
-              </button>
-            ))}
-          </div>
-        )}
-        <div className="rl-dock-row rl-dock-sub">
-          <div className="rl-cams" role="group" aria-label={tx('机位')}>
+
+        {cameraPrompt ? (
+          <div className="rl-prompt" role="alertdialog" aria-label={tx('机位')}>
+            <p>
+              {cameraPrompt === 'auto'
+                ? tx('自动剪辑用的是船上的机位，只拍着陆前 20 秒。')
+                : `${tx(SHOT_LABELS[cameraPrompt])}${colon}${tx('船上的机位只拍着陆前 20 秒。')}`}
+            </p>
             <button
               type="button"
-              className="rl-auto"
-              aria-pressed={autoCut && looping}
-              title={tx('自动剪辑：远观、箭上、仰拍、船尾轮流（按 0）')}
+              className="rl-prompt-go"
               onClick={() => {
                 interact()
-                chooseAuto()
+                acceptCameraPrompt()
               }}
             >
-              {tx('自动')}
+              {tx('跳到着陆前 20 秒')}
             </button>
-            {CAMERA_MODES.map((mode, index) => (
-              <button
-                key={mode}
-                type="button"
-                aria-pressed={!(autoCut && looping) && cameraMode === mode}
-                data-showing={shownShot === mode ? 'true' : undefined}
-                title={`${index + 1}`}
-                onClick={() => {
-                  interact()
-                  chooseCamera(mode)
-                }}
-              >
-                {tx(SHOT_LABELS[mode])}
-              </button>
-            ))}
-            {cameraMode === 'orbit' && !autoCut ? (
-              <button
-                type="button"
-                className="rl-reset"
-                onClick={() => {
-                  interact()
-                  sceneHandle.current?.resetCamera(true)
-                }}
-              >
-                {tx('复位')}
-              </button>
-            ) : null}
+            <button
+              type="button"
+              onClick={() => {
+                interact()
+                setCameraPrompt(null)
+              }}
+            >
+              {tx('留在')} {missionClock(time)}
+            </button>
           </div>
-          <button
-            type="button"
-            className="rl-mobile-speed"
-            aria-label={tx('倍速')}
-            onClick={() => {
-              interact()
-              const index = SPEEDS.indexOf(speed as (typeof SPEEDS)[number])
-              setPlaybackSpeed(SPEEDS[(index + 1) % SPEEDS.length])
-            }}
-          >
-            {speed === 0.25 ? '¼×' : `${speed}×`}
-          </button>
-          <button
-            type="button"
-            className="rl-forces-toggle"
-            aria-pressed={forcesOpen}
-            onClick={() => {
-              interact()
-              setForcesOpen(!forcesOpen)
-            }}
-          >
-            {tx('受力')}
-          </button>
-          <button
-            type="button"
-            className="rl-scope"
-            onClick={() => {
-              interact()
-              if (looping) {
-                setLoop(false)
-                setAutoCut(false)
-              } else startLanding('auto')
-            }}
-          >
-            {looping ? tx('看整个飞行') : tx('回到着陆')}
-          </button>
-          <button
-            type="button"
-            className="rl-guide"
-            onClick={() => {
-              interact()
-              replayGuide(WORLD_ID)
-            }}
-          >
-            {tx('导览')}
-          </button>
-        </div>
-      </section>
+        ) : null}
 
-      <button
-        type="button"
-        className={`rl-ignite ${sample.engines > 0 ? 'is-lit' : ''}`}
-        aria-label={tx('从点火开始看着陆')}
-        onClick={() => {
-          interact()
-          setLoop(true)
-          setAutoCut(false)
-          setCameraMode(cameraMode === 'orbit' ? 'phone' : cameraMode)
-          seek(mission.events.landingBurn + 0.05)
-          setPlaybackSpeed(1)
-          setPlay(true)
-        }}
-      >
-        <strong>{throttlePercent === null ? tx('点火') : `${throttlePercent}%`}</strong>
-        <small>{throttlePercent === null ? tx('着陆点火') : tx('油门')}</small>
-      </button>
+        <section className="rl-dock" aria-label={tx('飞行时间轴')}>
+          <div className="rl-dock-row rl-timeline">
+            <button
+              type="button"
+              className="rl-play"
+              aria-pressed={playing}
+              aria-label={playing ? tx('暂停') : tx('播放')}
+              onClick={() => {
+                interact()
+                if (!playing && !looping && timeRef.current >= mission.duration - 0.05) seek(0)
+                setPlay(!playing)
+              }}
+            >
+              <span aria-hidden="true">{playing ? '❚❚' : '▶'}</span>
+            </button>
+            <span className="rl-clock">{missionClock(time)}</span>
+            <div className="rl-track">
+              {looping ? (
+                <ol className="rl-marks">
+                  {[
+                    { id: 'legs', time: mission.events.legs, label: tx('落腿') },
+                    { id: 'touchdown', time: touchdown, label: tx('着陆') },
+                  ].map((mark) => (
+                    <li key={mark.id} style={{ left: at(mark.time) }}>
+                      <button
+                        type="button"
+                        data-phase={mark.id}
+                        aria-label={`${mark.label} · ${missionClock(mark.time)}`}
+                        aria-current={mark.id === shownPhase ? 'step' : undefined}
+                        onClick={() => {
+                          interact()
+                          seek(mark.time - (mark.id === 'touchdown' ? 0.05 : 0))
+                        }}
+                      >
+                        {mark.label}
+                      </button>
+                    </li>
+                  ))}
+                </ol>
+              ) : null}
+              <div className="rl-track-rail" aria-hidden="true">
+                {looping ? null : (
+                  <i className="rl-loop-span" style={{ left: at(loopWindow.start), width: `${((loopWindow.end - loopWindow.start) / span) * 100}%` }} />
+                )}
+                <i className="rl-progress" style={{ width: at(Math.min(scope.end, Math.max(scope.start, time))) }} />
+                <i className="rl-thumb" style={{ left: at(Math.min(scope.end, Math.max(scope.start, time))) }} />
+                {looping
+                  ? null
+                  : PHASE_IDS.map((id) => <i key={id} className={`rl-tick ${id === phase ? 'is-current' : ''}`} style={{ left: at(mission.events[id]) }} />)}
+              </div>
+              <input
+                type="range"
+                min={scope.start}
+                max={scope.end}
+                step={0.1}
+                value={Math.min(scope.end, Math.max(scope.start, time))}
+                aria-label={tx('飞行时间')}
+                aria-valuetext={`${missionClock(time)} · ${phaseLabel}`}
+                onKeyDown={onRangeKey}
+                onChange={(event) => {
+                  interact()
+                  seek(Number(event.target.value))
+                }}
+              />
+            </div>
+            <div className="rl-speeds" role="group" aria-label={tx('倍速')}>
+              {SPEEDS.map((value) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={speed === value}
+                  onClick={() => {
+                    interact()
+                    setPlaybackSpeed(value)
+                  }}
+                >
+                  {value === 0.25 ? '¼×' : `${value}×`}
+                </button>
+              ))}
+            </div>
+          </div>
+          {looping ? null : (
+            <div className="rl-scroll rl-scroll-phases">
+              <div className="rl-dock-row rl-phases" role="group" aria-label={tx('阶段')} ref={phasesRef}>
+                {PHASE_IDS.map((id) => (
+                  <button
+                    key={id}
+                    type="button"
+                    aria-current={id === phase ? 'step' : undefined}
+                    onClick={() => {
+                      interact()
+                      setCameraPrompt(null)
+                      jumpTo(id)
+                    }}
+                  >
+                    {tx(PHASE_COPY[id].label)}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          <div className="rl-dock-row rl-dock-sub">
+            <div className="rl-scroll rl-scroll-cams">
+              <div className="rl-cams" role="group" aria-label={tx('机位')} ref={camsRef}>
+                <button
+                  type="button"
+                  className="rl-auto"
+                  aria-pressed={autoCut && looping}
+                  title={tx('自动剪辑：远观、箭上、仰拍、船尾轮流（按 0）')}
+                  onClick={() => {
+                    interact()
+                    chooseAuto()
+                  }}
+                >
+                  {tx('自动')}
+                </button>
+                {CAMERA_MODES.map((mode, index) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    aria-pressed={!(autoCut && looping) && cameraMode === mode}
+                    data-showing={shownShot === mode ? 'true' : undefined}
+                    data-ship={SHIP_SHOTS.has(mode) ? 'true' : undefined}
+                    title={`${index + 1}`}
+                    onClick={() => {
+                      interact()
+                      chooseCamera(mode)
+                    }}
+                  >
+                    {tx(SHOT_LABELS[mode])}
+                  </button>
+                ))}
+                {cameraMode === 'orbit' && !autoCut ? (
+                  <button
+                    type="button"
+                    className="rl-reset"
+                    onClick={() => {
+                      interact()
+                      sceneHandle.current?.resetCamera(true)
+                    }}
+                  >
+                    {tx('复位')}
+                  </button>
+                ) : null}
+              </div>
+            </div>
+            <div className="rl-scroll rl-scroll-extras">
+              <div className="rl-extras" ref={extrasRef}>
+                <button
+                  type="button"
+                  className="rl-guide"
+                  onClick={() => {
+                    interact()
+                    setCameraPrompt(null)
+                    replayGuide(WORLD_ID)
+                  }}
+                >
+                  {tx('导览')}
+                </button>
+                <button
+                  type="button"
+                  className="rl-forces-toggle"
+                  aria-pressed={panel === 'forces'}
+                  title={tx('受力（按 F）')}
+                  onClick={() => {
+                    interact()
+                    setPanel(panel === 'forces' ? 'none' : 'forces')
+                  }}
+                >
+                  {tx('受力')}
+                </button>
+                <button
+                  type="button"
+                  className="rl-compare-toggle"
+                  aria-pressed={panel === 'compare'}
+                  onClick={() => {
+                    interact()
+                    setPanel(panel === 'compare' ? 'none' : 'compare')
+                  }}
+                >
+                  {tx('早点火 / 晚点火')}
+                </button>
+                <button
+                  type="button"
+                  className="rl-scope"
+                  onClick={() => {
+                    interact()
+                    setCameraPrompt(null)
+                    if (looping) {
+                      setLoop(false)
+                      setAutoCut(false)
+                    } else startLanding('auto')
+                  }}
+                >
+                  {looping ? tx('看整个飞行') : tx('回到着陆')}
+                </button>
+                <button
+                  type="button"
+                  className="rl-mobile-speed"
+                  aria-label={tx('倍速')}
+                  onClick={() => {
+                    interact()
+                    const index = SPEEDS.indexOf(speed as (typeof SPEEDS)[number])
+                    setPlaybackSpeed(SPEEDS[(index + 1) % SPEEDS.length])
+                  }}
+                >
+                  {speed === 0.25 ? '¼×' : `${speed}×`}
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
 
-      <p className="rl-disclaimer">{tx('教学模型 · 按公开尺寸自建 · 不是厂商图纸 · 无厂商标志')}</p>
-      <p className="rl-note">{tx('示意：飞行剖面、腿展开时刻、羽流和烟的形状')}</p>
+        <footer className="rl-footer">
+          <p className="rl-disclaimer">{tx('教学模型 · 按公开尺寸自建 · 不是厂商图纸 · 无厂商标志')}</p>
+          <p className="rl-note rl-note-foot">{tx('示意：飞行剖面、落腿时刻、火焰和烟、平台外形、海况、积碳')}</p>
+        </footer>
+      </div>
 
       {atmosphereMs === null ? (
         <div className="rl-status" role="status">
