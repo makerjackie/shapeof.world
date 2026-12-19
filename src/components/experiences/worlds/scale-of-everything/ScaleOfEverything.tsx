@@ -6,7 +6,7 @@ import { useIncomingShareState, useShareableState, useShareCapture } from '~/com
 import { useExperienceI18n } from '~/i18n/experience'
 import { useI18n } from '~/i18n'
 import { readBoolean, readNumber, readOption } from '~/lib/share-state'
-import { Controller, PERSON_S, TOUR_SPEED, TOUR_SPEED_FAST } from './controller'
+import { Controller, PERSON_S, personSFor, TOUR_SPEED, TOUR_SPEED_FAST } from './controller'
 import { pinchToS, sampleVelocity, wheelToDecades } from './engine/input'
 import { createSpikeGraph, SPIKE_FOV_Y, SPIKE_S_MAX, SPIKE_S_MIN } from './engine/spike-graph'
 import { getNode } from './engine/scale-graph'
@@ -42,13 +42,15 @@ export function ScaleOfEverything({ controls }: { controls: ExperienceControls }
   const [controller] = useState(() => {
     const shared = 'z' in incoming
     const poster = !shared && isPosterCapture()
+    const personS = typeof window === 'undefined' ? PERSON_S : personSFor(window.innerWidth, window.innerHeight)
     const c = new Controller(
-      readNumber(incoming, 'z', poster ? POSTER_S : PERSON_S, { min: SPIKE_S_MIN, max: SPIKE_S_MAX }),
+      readNumber(incoming, 'z', poster ? Math.max(POSTER_S, personS) : personS, { min: SPIKE_S_MIN, max: SPIKE_S_MAX }),
       reduced,
       readNumber(incoming, 'y', 0, { min: -Math.PI * 4, max: Math.PI * 4 }),
       readNumber(incoming, 'p', 0, { min: -1.39, max: 1.39 }),
     )
     // Opening: already moving (the tour), unless the link pins a view or motion is reduced.
+    c.personS = personS
     if (!shared && !poster && !probe && !reduced) c.play()
     return c
   })
@@ -209,7 +211,7 @@ export function ScaleOfEverything({ controls }: { controls: ExperienceControls }
       } else if (e.key === 'Home') {
         e.preventDefault()
         interact()
-        controller.flyTo(PERSON_S)
+        controller.flyTo(controller.personS)
       }
     }
     const up = (e: KeyboardEvent) => {
@@ -277,7 +279,7 @@ export function ScaleOfEverything({ controls }: { controls: ExperienceControls }
             <button type="button" aria-pressed={playing} onClick={() => (interact(), playing ? controller.stop() : controller.play())}>
               {playing ? tx('暂停') : tx('自动缩放')}
             </button>
-            <button type="button" onClick={() => (interact(), controller.flyTo(PERSON_S))}>
+            <button type="button" onClick={() => (interact(), controller.flyTo(controller.personS))}>
               {tx('回到人')}
             </button>
             <button type="button" disabled={!tilted} onClick={() => (interact(), controller.resetView())}>

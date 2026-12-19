@@ -57,6 +57,15 @@ export const TOUR_SPEED_FAST = 0.6
 /** The person framed (HERO A): the student on the grass, U ≈ 2.2 m. */
 export const PERSON_S = 0.35
 
+/**
+ * The person's framing for a viewport: s sizes the view's height, so on a portrait screen the
+ * lying student (≈ 1.8 m along the screen's width) would be cut off; widen until he fits.
+ */
+export function personSFor(width: number, height: number): number {
+  if (!(width > 0 && height > width)) return PERSON_S
+  return PERSON_S + Math.min(0.5, Math.log10(height / width) + 0.1)
+}
+
 export class Controller {
   params: ZoomParams
   zoom: ZoomState
@@ -72,6 +81,9 @@ export class Controller {
   keys = { zoomIn: false, zoomOut: false, left: false, right: false, up: false, down: false }
   /** Bumped on every user input (HUD uses it to stop the opening tour, etc.). */
   inputs = 0
+
+  /** The person's framing on this screen (personSFor); the tour's PERSON_S keys land here. */
+  personS = PERSON_S
 
   constructor(s: number, reducedMotion: boolean, yaw = 0, pitch = 0) {
     this.params = { ...DEFAULT_ZOOM, sMin: SPIKE_S_MIN, sMax: SPIKE_S_MAX, reducedMotion }
@@ -95,6 +107,7 @@ export class Controller {
   /** Start the tour (or a custom key list) from the current scale. */
   play(keys: readonly AutopilotKey[] = TOUR, speed = this.speed) {
     if (this.params.reducedMotion) return
+    keys = keys.map((k) => (k.s === PERSON_S && this.personS !== PERSON_S ? { ...k, s: this.personS } : k))
     this.plan = buildAutopilot(this.zoom.s, keys, speed)
     this.planKeys = keys
     this.planT = 0
