@@ -129,7 +129,7 @@ void galaxyAt(vec3 p, float fw, out vec3 emit, out vec3 ext) {
   }
   // Inside ~3 kpc the gas is mostly gone (bar lanes and the CMZ excepted): soften the lanes there.
   dust *= mix(0.5, 1.0, smoothstep(2.0, 4.0, R)) + 0.5 * exp(-R / 0.25);
-  emit = old * vec3(1.0, 0.76, 0.50) + bulge * vec3(1.0, 0.70, 0.42) + young * vec3(0.45, 0.62, 1.0) * 1.8 + hii * vec3(1.0, 0.30, 0.42) * 2.2;
+  emit = old * vec3(1.0, 0.82, 0.62) + bulge * vec3(1.0, 0.70, 0.42) + young * vec3(0.45, 0.62, 1.0) * 1.8 + hii * vec3(1.0, 0.30, 0.42) * 2.2;
   ext = dust * 26.0 * vec3(0.78, 1.0, 1.32);
 }
 // Integrate along a ray from e (kpc) in direction d (unit), layer by layer in z.

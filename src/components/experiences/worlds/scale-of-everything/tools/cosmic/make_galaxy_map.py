@@ -151,7 +151,7 @@ def main():
         # coordinate runs one grid width per turn so the map stays seamless.
         fu = (phi - 4.0 * lnR) * (2048 / (2 * np.pi))
         feathers = ridges(ridge_grid, fu, 40 * lnR + 64 * arm_id, 6.0) * side
-        dust = np.maximum(dust, (lane * dmod + 0.4 * feathers) * env)
+        dust = np.maximum(dust, (lane * dmod + 0.22 * feathers) * env)
         if major:
             old = np.maximum(old, np.exp(-0.5 * (d / (2.6 * sig)) ** 2) * env)
         else:
@@ -207,10 +207,10 @@ def main():
     across = X * nb[0] + Y * nb[1]
     sgn = np.sign(along + 1e-9)
     offset = -sgn * (0.35 + 0.2 * np.abs(along) ** 1.2)
-    lane = np.exp(-0.5 * ((across - offset) / 0.14) ** 2)
+    lane = np.exp(-0.5 * ((across - offset) / 0.2) ** 2)
     lane *= np.clip((np.abs(along) - 0.3) / 0.4, 0, 1) * np.clip((BAR_HALF - 0.6 - np.abs(along)) / 0.8, 0, 1)
     lane *= np.clip(0.8 + 0.5 * sample(fine_grid, along * 120, across * 40), 0.3, 1.3)
-    dust = np.maximum(dust, 0.55 * lane)
+    dust = np.maximum(dust, 0.3 * lane)
     # Central molecular zone: a small dusty, star-forming blob (~200 pc).
     cmz = np.exp(-0.5 * (R / 0.16) ** 2)
     dust = np.maximum(dust, 0.5 * cmz)
