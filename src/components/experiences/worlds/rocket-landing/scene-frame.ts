@@ -1,0 +1,96 @@
+/**
+ * Map the 2D flight onto the 3D scene.
+ *
+ * Launch frame: origin on the surface at the launch site; X north, Y up, Z downrange (east).
+ * The scene is re-based every frame on the middle of the booster (the orbit target), so the
+ * camera works near the origin while the rocket flies 100 km away. The atmosphere receives
+ * the same shift through its world-to-ECEF matrix.
+ */
+
+import { altitudeOf, gravityAt } from './flight-model'
+import type { FlightSample, Mission } from './mission'
+import { BOOSTER_LENGTH, CENTER_HEIGHT, footDrop } from './rocket-geometry'
+import { EARTH } from './vehicle-spec'
+
+export type Vec3 = [number, number, number]
+
+/** A point of the 2D Earth-centred model in the launch frame. */
+export function launchFramePoint(x: number, y: number): Vec3 {
+  return [0, y - EARTH.radius, x]
+}
+
+/** A point on (or above) the surface at a downrange distance, in the launch frame. */
+export function surfacePoint(downrange: number, height = 0): Vec3 {
+  const angle = downrange / EARTH.radius
+  const radius = EARTH.radius + height
+  return [0, radius * Math.cos(angle) - EARTH.radius, radius * Math.sin(angle)]
+}
+
+/** Tilt of the body axis about the north axis: the curvature of the Earth plus the attitude. */
+export function axisAngle(sample: Pick<FlightSample, 'surfaceAngle' | 'attitude'>): number {
+  return sample.surfaceAngle + sample.attitude
+}
+
+export function axisVector(angle: number): Vec3 {
+  return [0, Math.cos(angle), Math.sin(angle)]
+}
+
+/** Middle of the booster in the launch frame. The flight point is the ground-contact point. */
+export function rocketCenter(sample: Pick<FlightSample, 'x' | 'y' | 'surfaceAngle' | 'attitude' | 'legs'>): Vec3 {
+  const contact = launchFramePoint(sample.x, sample.y)
+  const axis = axisVector(axisAngle(sample))
+  const lift = footDrop(sample.legs) + CENTER_HEIGHT
+  return [contact[0] + axis[0] * lift, contact[1] + axis[1] * lift, contact[2] + axis[2] * lift]
+}
+
+/** Second engine start after separation, s. [UG] Tables 10-3/10-4: 7-8 s. */
+export const SECOND_ENGINE_START = 7.5
+
+/**
+ * Where the second stage and fairing are after separation (示意): the same ballistic arc as
+ * the booster at separation, plus a gentle push-off and then the second-stage burn along the
+ * separation attitude. Only for the first 40 s; after that it is out of sight.
+ */
+export function upperStackPose(mission: Mission, time: number): { base: Vec3; angle: number; firing: boolean } | null {
+  const tau = time - mission.separation.time
+  if (tau > 40) return null
+  const s = mission.separation.state
+  const angleNow = Math.atan2(s.x, s.y) + mission.separation.attitude
+  const axisAt = (x: number, y: number, angle: number): Vec3 => {
+    const point = launchFramePoint(x, y)
+    const axis = axisVector(angle)
+    return [point[0] + axis[0] * BOOSTER_LENGTH, point[1] + axis[1] * BOOSTER_LENGTH, point[2] + axis[2] * BOOSTER_LENGTH]
+  }
+  if (tau <= 0) return null
+  const r = Math.hypot(s.x, s.y)
+  const g = gravityAt(altitudeOf(s))
+  const push = 0.4 // m/s², pusher separation (示意)
+  const burn = 9 // m/s², second stage relative to the coasting booster (示意)
+  const coastEnd = Math.min(tau, SECOND_ENGINE_START)
+  let distance = 0.5 * push * coastEnd * coastEnd
+  if (tau > SECOND_ENGINE_START) {
+    const after = tau - SECOND_ENGINE_START
+    distance += push * SECOND_ENGINE_START * after + 0.5 * burn * after * after
+  }
+  const dx = Math.sin(angleNow) * distance
+  const dy = Math.cos(angleNow) * distance
+  const x = s.x + s.vx * tau - 0.5 * g * (s.x / r) * tau * tau + dx
+  const y = s.y + s.vy * tau - 0.5 * g * (s.y / r) * tau * tau + dy
+  return { base: axisAt(x, y, angleNow), angle: angleNow, firing: tau > SECOND_ENGINE_START }
+}
+
+/** Sun direction in the launch frame from azimuth (from north toward east) and elevation. */
+export function sunDirectionLocal(azimuthDeg: number, elevationDeg: number): Vec3 {
+  const az = (azimuthDeg * Math.PI) / 180
+  const el = (elevationDeg * Math.PI) / 180
+  return [Math.cos(el) * Math.cos(az), Math.sin(el), Math.cos(el) * Math.sin(az)]
+}
+
+/** Highest polar angle (from straight up) that keeps the camera above `floor` metres. */
+export function maxPolarAngleAbove(targetHeight: number, distance: number, floor = 3): number {
+  if (distance <= 0) return Math.PI
+  const c = (floor - targetHeight) / distance
+  if (c <= -1) return Math.PI
+  if (c >= 1) return 0
+  return Math.acos(c)
+}

@@ -178,32 +178,32 @@
       "posterPosition": "50% 50%"
     },
     {
-      "id": "periodic-table",
-      "index": "03",
-      "poster": "/assets/posters/periodic-table.webp",
-      "posterMobile": "/assets/posters/mobile/periodic-table.webp",
-      "posterDesktop": "/assets/posters/desktop/periodic-table.webp",
-      "title": "元素周期表",
-      "posterTitle": "元素周期表",
-      "posterHook": "取出一件展品，发现一种变化。",
-      "question": "元素符号背后，物质是什么模样？",
-      "topicLabel": "元素与物态",
+      "id": "mandelbrot-zoom",
+      "index": "14",
+      "poster": "/assets/posters/mandelbrot-zoom.webp",
+      "posterMobile": "/assets/posters/mobile/mandelbrot-zoom.webp",
+      "posterDesktop": "/assets/posters/desktop/mandelbrot-zoom.webp",
+      "title": "曼德勃罗集边界的无限细节",
+      "posterTitle": "分形里，还有分形",
+      "posterHook": "沿着黑色与彩色的交界靠近，细小的卷须会展开成另一片山谷。",
+      "question": "为什么一个公式的边界，越放大越看不完？",
+      "topicLabel": "分形",
       "translations": {
         "en": {
-          "title": "Periodic table",
-          "posterTitle": "Periodic table",
-          "posterHook": "Lift an exhibit. Discover a transformation.",
-          "question": "What does matter look like behind an element symbol?",
-          "topicLabel": "Elements and physical states"
+          "title": "Infinite detail along the Mandelbrot set boundary",
+          "posterTitle": "Fractals within fractals",
+          "posterHook": "Follow the edge between black and color. Tiny tendrils unfold into whole new valleys.",
+          "question": "Why does one formula’s boundary never run out as you zoom?",
+          "topicLabel": "Fractals"
         }
       },
-      "primaryCategoryId": "materials-lab",
-      "renderer": "periodic-table",
+      "primaryCategoryId": "fractals-chaos",
+      "renderer": "mandelbrot-zoom",
       "runtime": "diagram-2d",
-      "difficulty": "intro",
-      "duration": 300,
-      "evidence": "verified",
-      "accent": "#9a7947",
+      "difficulty": "standard",
+      "duration": 420,
+      "evidence": "modeled",
+      "accent": "#a9d6cd",
       "posterPosition": "50% 50%"
     }
   ]
