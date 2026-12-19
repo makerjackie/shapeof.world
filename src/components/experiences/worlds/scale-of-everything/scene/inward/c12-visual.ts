@@ -55,9 +55,9 @@ void main() {
     float s = sqrt(uSigma * uSigma + pow(uPsfPerDepth * b, 2.0));
     float g = exp(-dot(off, off) / (2.0 * s * s));
     float a = 1.0 - exp(-uKappa * g);
-    vec3 n = vec3(off / (2.0 * s), 0.0);
-    n.z = sqrt(max(0.0, 1.0 - dot(n.xy, n.xy)));
-    float lit = 0.82 + 0.18 * max(0.0, dot(normalize(off / (2.0 * s) - dir * n.z), uSunDir));
+    vec3 o2 = off / (2.0 * s);
+    float nz = sqrt(max(0.0, 1.0 - dot(o2, o2)));
+    float lit = 0.82 + 0.18 * max(0.0, dot(normalize(o2 - dir * nz + 1e-6), uSunDir));
     vec3 col = mix(NEUTRON, PROTON, uProton[i]) * lit;
     acc += T * a * col;
     T *= 1.0 - a;

@@ -102,6 +102,7 @@ varying float vRadius;
 varying vec3 vColor;
 const vec3 OUTLINE = vec3(0.018, 0.012, 0.010);
 void main() {
+  vec4 diffuseColor = vec4(1.0); // read by three's clipping chunk under alphaToCoverage
   ${FRAG_START}
   vec3 dir = normalize(vQuad);
   float b = dot(dir, vCentre);
