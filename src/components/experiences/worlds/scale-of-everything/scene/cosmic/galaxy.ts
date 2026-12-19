@@ -284,7 +284,7 @@ export const galaxyVisual: VisualFactory = (draw: FrameDraw, ctx: VisualContext)
   // The march renders into an offscreen target, then one blit puts it on screen. From inside
   // the disc the march is the costliest pass of the range (every pixel crosses the whole disc)
   // while its content is smooth at pixel scale (the finest structure, ≥ 8 pc at ≥ 100 pc, is
-  // tens of pixels), so it runs at a pixel budget there; above the disc (2 → ~37 kpc) the
+  // tens of pixels), so it runs at a pixel budget there; above the disc (6 → ~42 kpc) the
   // budget grows continuously to full resolution, where the face-on disc has pixel-scale detail
   // and covers less of the screen. The scale changes continuously (a sub-rectangle of a full-size target), and the
   // march's pixel footprint follows it, so detail below a target pixel merges instead of aliasing.
@@ -366,11 +366,12 @@ export const MARCH_PIXEL_BUDGET = 0.45e6
 
 /**
  * Linear scale of the march's target for a drawing buffer of `pixels` and the eye's height above
- * the mid-plane: the pixel budget grows as h / 2 kpc above 2 kpc (the disc covers less of
- * the screen and its detail grows finer in pixels), reaching a full 4K buffer at ~37 kpc.
+ * the mid-plane: the pixel budget holds while the disc fills the view from just above (rays through the whole
+ * disc cost more than the extinguished rays from inside) and grows as (h / 6 kpc)^1.5 beyond (the disc covers less of
+ * the screen and its detail grows finer in pixels), reaching a full 4K buffer at ~42 kpc.
  */
 export function marchScale(pixels: number, heightKpc: number): number {
-  const budget = MARCH_PIXEL_BUDGET * Math.max(1, heightKpc / 2)
+  const budget = MARCH_PIXEL_BUDGET * Math.pow(Math.max(1, heightKpc / 6), 1.5)
   return Math.min(1, Math.max(0.2, Math.sqrt(budget / Math.max(pixels, 1))))
 }
 
