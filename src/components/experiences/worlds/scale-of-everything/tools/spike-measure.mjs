@@ -48,11 +48,12 @@ const browser = await chromium.launch({
 const errors = []
 
 const VIEW4K = process.env.VIEW === '4k'
-const DESK = VIEW4K ? { width: 2560, height: 1440 } : process.env.VIEW === 'uhd' ? { width: 3840, height: 2160 } : process.env.VIEW === 'hero' ? { width: 1920, height: 1080 } : process.env.VIEW === 'small' ? { width: 960, height: 540 } : { width: 1440, height: 900 }
+const DESK = VIEW4K ? { width: 2560, height: 1440 } : process.env.VIEW === 'phone' ? { width: 390, height: 844 } : process.env.VIEW === 'uhd' ? { width: 3840, height: 2160 } : process.env.VIEW === 'hero' ? { width: 1920, height: 1080 } : process.env.VIEW === 'small' ? { width: 960, height: 540 } : { width: 1440, height: 900 }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
 async function open(viewport, extra = '', mobile = false, { query, guideDone = true } = {}) {
-  const dsf = mobile ? 2 : viewport.width === 2560 ? 1.5 : 1
+  // DSF overrides the device scale factor (e.g. DSF=3 with VIEW=phone MOBILE=1 for a 390×844 phone at 3×).
+  const dsf = process.env.DSF ? Number(process.env.DSF) : mobile ? 2 : viewport.width === 2560 ? 1.5 : 1
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: dsf, isMobile: mobile, hasTouch: mobile })
   await ctx.addInitScript((gd) => {
     try {
@@ -514,7 +515,7 @@ try {
     console.log(JSON.stringify(results.state, null, 1))
     await ctx.close()
   }
-  if (mode === 'list') await shotsAt(process.argv[3].split(',').map(Number), process.env.PREFIX ?? 'at_', DESK, false, process.env.EXTRA ?? '')
+  if (mode === 'list') await shotsAt(process.argv[3].split(',').map(Number), process.env.PREFIX ?? 'at_', DESK, process.env.MOBILE === '1', process.env.EXTRA ?? '')
   // The control: absolute metres + logarithmic depth, same scenes.
   if (mode === 'naive') await shotsAt([7, 4, 0.25, -1, -2, -3, -4.4], 'naive_', undefined, false, ',dbg:naive')
 } finally {
