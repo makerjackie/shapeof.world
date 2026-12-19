@@ -15,7 +15,7 @@
  * construction, because the renderer lights each object from the Sun node's position.
  */
 import { DEG, type Vec3 } from './math'
-import { convertDirection } from './relative'
+import { convertDirection, nodeTransform, type View } from './relative'
 import type { NodeId, ScaleGraph } from './scale-graph'
 
 export const FIELD_LAT_DEG = 30.25
@@ -50,4 +50,45 @@ export function sunDirectionIn(graph: ScaleGraph, id: NodeId): Vec3 {
   const d = convertDirection(graph, SUN_ENU, SUN_ENU_FRAME, id)
   const n = Math.hypot(d[0], d[1], d[2]) || 1
   return [d[0] / n, d[1] / n, d[2] / n]
+}
+
+// ---------------------------------------------------------------------------------------------
+// The same API the human lane wrote for this module (lane-core/soe-human fc59f18), so code from
+// either lane compiles against this file when the lanes merge. Values are identical.
+
+export const SUN_SITE = { latDeg: FIELD_LAT_DEG, lonDeg: FIELD_LON_DEG } as const
+export const SUN_TIME_UTC = '2026-10-15T02:30:00Z'
+export const SUBSOLAR = { latDeg: SUBSOLAR_LAT_DEG, lonDeg: SUBSOLAR_LON_DEG } as const
+
+function unit(v: Vec3): Vec3 {
+  const n = Math.hypot(v[0], v[1], v[2]) || 1
+  return [v[0] / n, v[1] / n, v[2] / n]
+}
+
+/** Elevation/azimuth (degrees, azimuth clockwise from north) → ENU unit vector. */
+export function enuFromElevationAzimuth(elevationDeg: number, azimuthDeg: number): Vec3 {
+  const e = elevationDeg * DEG
+  const a = azimuthDeg * DEG
+  return [Math.cos(e) * Math.sin(a), Math.cos(e) * Math.cos(a), Math.sin(e)]
+}
+
+/**
+ * The Earth's pose that puts the Sun overhead at the subsolar point: heliocentric ecliptic
+ * longitude of the Earth and Greenwich sidereal angle θ (earth-fixed → ecliptic is
+ * RotX(−ε)·RotZ(θ)). λ☉ from sin δ = sin λ · sin ε (the October root), α from λ, θ = α − lon.
+ */
+export function earthPoseForSun(obliquityRad: number): { orbitAngleRad: number; siderealAngleRad: number } {
+  const sinLam = Math.sin(SUBSOLAR_LAT_DEG * DEG) / Math.sin(obliquityRad)
+  const lam = Math.PI - Math.asin(sinLam)
+  const ra = Math.atan2(Math.sin(lam) * Math.cos(obliquityRad), Math.cos(lam))
+  const theta = ra - SUBSOLAR_LON_DEG * DEG
+  const wrap = (a: number) => ((a % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)
+  return { orbitAngleRad: wrap(lam - Math.PI), siderealAngleRad: wrap(theta) }
+}
+
+/** Direction to the Sun in camera (view) axes for this frame: what a shader's light uniform wants. */
+export function sunDirectionInView(graph: ScaleGraph, view: View): Vec3 {
+  const R = nodeTransform(graph, view, SUN_ENU_FRAME).R
+  const d = SUN_ENU
+  return unit([R[0] * d[0] + R[1] * d[1] + R[2] * d[2], R[3] * d[0] + R[4] * d[1] + R[5] * d[2], R[6] * d[0] + R[7] * d[1] + R[8] * d[2]])
 }

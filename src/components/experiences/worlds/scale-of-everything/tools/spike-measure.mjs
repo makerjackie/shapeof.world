@@ -411,6 +411,11 @@ async function shotsAt(list, prefix, viewport = { width: 1440, height: 900 }, mo
   if (process.env.CLEAN) await page.addStyleTag({ content: process.env.CLEAN === '2' ? '.soe-debug,body *:not(canvas):not(:has(canvas)){visibility:hidden!important}' : '.soe-debug{display:none!important}' })
   for (const s of list) {
     await setS(page, s, yaw, pitch)
+    // WAIT_MS: let lazily loaded textures arrive and their load fades finish before the still.
+    if (process.env.WAIT_MS) {
+      await page.waitForLoadState('networkidle').catch(() => {})
+      await sleep(Number(process.env.WAIT_MS))
+    }
     await frames(page, 20)
     const name = `${prefix}${tag}${s < 0 ? 'm' : ''}${Math.abs(s).toFixed(3)}.png`
     await page.screenshot({ path: resolve(OUT, name) })

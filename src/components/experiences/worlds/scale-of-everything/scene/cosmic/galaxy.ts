@@ -1,0 +1,270 @@
+/**
+ * The Milky Way as one emitting and absorbing volume, ray-marched per pixel in the sky pass.
+ *
+ * Why a volume and not points: from outside (s ≈ 20–23) the Galaxy is a continuous surface
+ * brightness with dust lanes in front of its own light, and from inside (s < 19) the same
+ * volume is the night sky. One density model serves both; nothing switches with s.
+ *
+ * Geometry (kpc, the scale graph's 'milky-way' frame: galactic axes, origin at the centre,
+ * x toward the Sun→centre direction, z to the north galactic pole):
+ * - thin disc: exponential, scale length 2.6 kpc, sech² height 0.3 kpc (Bland-Hawthorn &
+ *   Gerhard 2016 review values: R_d 2.6 ± 0.5, z_thin 0.3);
+ * - thick disc: scale length 2.0 kpc, height 0.9 kpc, ~12 % of the thin disc's density;
+ * - bar: boxy/peanut bulge (half-length ~1.5 kpc) plus the long bar (half-length 5 kpc),
+ *   27° from the Sun–centre line, near end at positive longitude (Wegg, Gerhard & Portail 2015);
+ * - nuclear bulge/disc: compact, a few hundred parsecs;
+ * - spiral structure, dust lanes and HII regions from the face-on map (tools/cosmic/
+ *   make_galaxy_map.py: Reid et al. 2019 arms, the far side schematic);
+ * - dust: the gas disc, sech² height ~0.1 kpc flaring outward, reddening the light behind it.
+ *
+ * The sky pass draws at infinity with a rotation-only matrix; the eye's place in the
+ * Galaxy is computed here in doubles from the draw's transform (eye = −Rᵀt / scale) and
+ * passed in kpc. The march runs in z (layers), dense near the mid-plane, so the thin dust
+ * layer is resolved for any steep ray: the camera looks along galactic latitude −79°, so
+ * every ray in the frame is steeper than ~40°.
+ *
+ * Colours are linear and art-directed (old stars warm, young stars blue-white, HII pink,
+ * dust reddening); the exposure is fixed (surface brightness does not change with
+ * distance), and a soft shoulder keeps the bulge from clipping.
+ */
+import { BufferAttribute, BufferGeometry, LinearFilter, LinearMipmapLinearFilter, Matrix3, Mesh, NoColorSpace, ShaderMaterial, TextureLoader, Vector2, Vector3, type Texture } from 'three'
+import type { FrameDraw } from '../../engine/frame'
+import { getNode } from '../../engine/scale-graph'
+import { KPC_M } from '../../engine/spike-graph'
+import type { FrameContext, VisualContext, VisualFactory, VisualInstance } from '../visual-types'
+import mapUrl from '../../assets/cosmic/milkyway-faceon.webp?url'
+
+/** Half-size of the face-on map (kpc); must match tools/cosmic/make_galaxy_map.py EXTENT. */
+const MAP_EXTENT_KPC = 18
+
+const VERT = /* glsl */ `
+varying vec2 vNdc;
+void main() {
+  vNdc = position.xy;
+  gl_Position = vec4(position.xy, 0.0, 1.0);
+}
+`
+
+export const GALAXY_GLSL = /* glsl */ `
+uniform sampler2D uMap;
+uniform float uMapMix;
+uniform float uMapLevels;
+float sech2(float x) { float e = exp(-2.0 * abs(x)); return 4.0 * e / ((1.0 + e) * (1.0 + e)); }
+float ghash(vec2 p) {
+  vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+  p3 += dot(p3, p3.yzx + 33.33);
+  return fract((p3.x + p3.y) * p3.z);
+}
+float gnoise(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  return mix(mix(ghash(i), ghash(i + vec2(1.0, 0.0)), u.x), mix(ghash(i + vec2(0.0, 1.0)), ghash(i + vec2(1.0, 1.0)), u.x), u.y);
+}
+// Map channels (sqrt-encoded): r young, g dust, b HII, a old-star arm contrast.
+vec4 galMap(vec2 xy, float fw) {
+  vec2 uv = xy / (2.0 * ${MAP_EXTENT_KPC.toFixed(1)}) + 0.5;
+  if (uv.x <= 0.0 || uv.y <= 0.0 || uv.x >= 1.0 || uv.y >= 1.0) return vec4(0.0);
+  float texel = 2.0 * ${MAP_EXTENT_KPC.toFixed(1)} / exp2(uMapLevels);
+  float lod = clamp(log2(max(fw, 1e-6) / texel), 0.0, uMapLevels);
+  vec4 m = textureLod(uMap, uv, lod);
+  return m * m * vec4(1.3, 1.2, 1.0, 1.0);
+}
+// Emission (rgb) and extinction (rgb) per kpc at p (kpc); fw = pixel footprint (kpc).
+void galaxyAt(vec3 p, float fw, out vec3 emit, out vec3 ext) {
+  float R = length(p.xy);
+  float z = p.z;
+  vec4 m = galMap(p.xy, fw) * uMapMix;
+  // Before the map has loaded: a featureless young disc of the same mean brightness.
+  float youngAvg = 0.22 * (1.0 - uMapMix);
+  // Bar frame (near end at +longitude, 27° from the Sun–centre line).
+  vec2 ub = vec2(-0.8910065, 0.4539905);
+  float a = dot(p.xy, ub);
+  float b = dot(p.xy, vec2(-ub.y, ub.x));
+  float edge = smoothstep(19.0, 15.0, R);
+  float hole = 1.0 - 0.55 * exp(-pow(R / 3.2, 3.0));
+  float thin = exp(-R / 2.6) * sech2(z / 0.3) * (1.0 + 0.6 * m.a) * edge * hole;
+  float thick = 0.12 * exp(-R / 2.0) * sech2(z / 0.9) * edge;
+  // Boxy/peanut bulge: a superellipse in the plane, thicker toward its ends (the X shape).
+  float hz = 0.38 + 0.22 * smoothstep(0.2, 1.3, abs(a));
+  float rs = pow(pow(abs(a) / 1.55, 3.0) + pow(abs(b) / 0.62, 3.0), 1.0 / 3.0);
+  float boxy = 2.2 * exp(-pow(rs * rs + (z / hz) * (z / hz), 0.8) * 1.6);
+  float rl = pow(pow(abs(a) / 4.7, 4.0) + pow(abs(b) / 0.55, 4.0), 0.25);
+  float longBar = 0.45 * exp(-pow(rl, 6.0)) * sech2(z / 0.2);
+  float r3 = length(vec3(p.xy, z * 1.6));
+  float nuclear = 6.0 * exp(-pow(r3 / 0.12, 0.8) * 2.0);
+  float old = thin + thick + longBar;
+  float bulge = boxy + nuclear;
+  float zy = sech2(z / 0.09);
+  float young = (m.r + youngAvg) * exp(-R / 9.0) * zy * edge;
+  float hii = m.b * sech2(z / 0.07) * edge;
+  // Dust: the gas disc flares outward; inside ~3 kpc only the bar lanes and the CMZ hold dust.
+  float hd = 0.085 * (1.0 + R / 12.0);
+  float dust = (m.g + 0.1 * (1.0 - uMapMix)) * sech2(z / hd) * exp(-R / 9.0) * edge;
+  // Sub-texel detail: filaments and clumps below the map's 17 pc, only where they are > 1.5 px.
+  float w1 = smoothstep(1.5, 4.0, 0.03 / max(fw, 1e-9));
+  float w2 = smoothstep(1.5, 4.0, 0.008 / max(fw, 1e-9));
+  if (w1 > 0.0) {
+    float n1 = gnoise(p.xy * 33.0) * 0.65 + gnoise(p.xy * 71.0 + 7.1) * 0.35;
+    dust *= mix(1.0, 0.25 + 1.5 * n1 * n1, w1);
+    young *= mix(1.0, 0.5 + 1.0 * gnoise(p.xy * 47.0 + 3.3), w1);
+  }
+  if (w2 > 0.0) {
+    float n2 = gnoise(p.xy * 140.0 + 1.7) * 0.6 + gnoise(p.xy * 310.0) * 0.4;
+    dust *= mix(1.0, 0.3 + 1.4 * n2, w2);
+  }
+  emit = old * vec3(1.0, 0.80, 0.60) + bulge * vec3(1.0, 0.74, 0.50) + young * vec3(0.55, 0.70, 1.0) * 1.6 + hii * vec3(1.0, 0.30, 0.42) * 2.2;
+  ext = dust * 26.0 * vec3(0.78, 1.0, 1.32);
+}
+// Integrate along a ray from e (kpc) in direction d (unit), layer by layer in z.
+// pxAngle: radians per pixel.  Returns linear radiance (arbitrary units).
+vec3 marchGalaxy(vec3 e, vec3 d, float pxAngle) {
+  const float ZMAX = 3.0;
+  const int N = 80;
+  if (abs(d.z) < 0.03) return vec3(0.0);
+  float zs = clamp(e.z, -ZMAX, ZMAX);
+  float ze = d.z < 0.0 ? -ZMAX : ZMAX;
+  if ((e.z > ZMAX && d.z > 0.0) || (e.z < -ZMAX && d.z < 0.0)) return vec3(0.0);
+  // Skip rays that never come near the disc (they cross z = 0 far outside it).
+  float t0 = (0.0 - e.z) / d.z;
+  vec2 mid = e.xy + d.xy * max(t0, 0.0);
+  float tEnter = (zs - e.z) / d.z;
+  vec2 enter = e.xy + d.xy * max(tEnter, 0.0);
+  float tExit = (ze - e.z) / d.z;
+  vec2 exitP = e.xy + d.xy * tExit;
+  if (min(length(mid), min(length(enter), length(exitP))) > 24.0) return vec3(0.0);
+  // u maps to z = ZMAX·sign(u)·u², so the samples crowd the mid-plane.
+  float ua = sign(zs) * sqrt(abs(zs) / ZMAX);
+  float ub = sign(ze) * sqrt(abs(ze) / ZMAX);
+  float du = (ub - ua) / float(N);
+  vec3 L = vec3(0.0);
+  vec3 T = vec3(1.0);
+  for (int i = 0; i < N; i++) {
+    float u = ua + (float(i) + 0.5) * du;
+    float z = ZMAX * sign(u) * u * u;
+    float dz = abs(2.0 * ZMAX * u * du);
+    float t = (z - e.z) / d.z;
+    if (t <= 0.0) continue;
+    vec3 p = e + d * t;
+    float dl = dz / abs(d.z);
+    vec3 em;
+    vec3 ex;
+    galaxyAt(p, t * pxAngle, em, ex);
+    vec3 tau = ex * dl;
+    vec3 att = exp(-tau);
+    // Emission mixed with the dust in this step: ∫ e^{−τ s} ds = (1 − e^{−τ})/τ.
+    vec3 f = mix(vec3(1.0), (1.0 - att) / max(tau, vec3(1e-6)), step(vec3(1e-4), tau));
+    L += T * em * dl * f;
+    T *= att;
+    if (max(T.r, max(T.g, T.b)) < 0.003) break;
+  }
+  return L;
+}
+// Display: fixed exposure and a soft shoulder (no clipping of the bulge).
+vec3 galaxyTone(vec3 L, float exposure) {
+  vec3 x = L * exposure;
+  return 1.0 - exp(-x);
+}
+`
+
+const FRAG = /* glsl */ `
+uniform mat3 uViewToGal;
+uniform vec3 uEye;
+uniform vec2 uTanHalf;
+uniform float uPxAngle;
+uniform float uExposure;
+varying vec2 vNdc;
+${GALAXY_GLSL}
+void main() {
+  vec3 dv = normalize(vec3(vNdc.x * uTanHalf.x, vNdc.y * uTanHalf.y, -1.0));
+  vec3 d = normalize(uViewToGal * dv);
+  vec3 L = marchGalaxy(uEye, d, uPxAngle);
+  gl_FragColor = vec4(galaxyTone(L, uExposure), 1.0);
+  #include <colorspace_fragment>
+}
+`
+
+let mapTexture: Texture | null = null
+let mapLoadedAt = -1
+const MAP_LEVELS = Math.log2(2048)
+
+/** The face-on map, loaded once on first use (lazy: ~0.75 MB). */
+export function galaxyMap(): Texture {
+  if (mapTexture) return mapTexture
+  const tex = new TextureLoader().load(mapUrl, () => {
+    mapLoadedAt = performance.now()
+  })
+  tex.colorSpace = NoColorSpace
+  tex.generateMipmaps = true
+  tex.minFilter = LinearMipmapLinearFilter
+  tex.magFilter = LinearFilter
+  tex.anisotropy = 4
+  mapTexture = tex
+  return tex
+}
+
+/** 0 → 1 over 0.8 s after the map arrives (a load fade, independent of s). */
+export function galaxyMapMix(): number {
+  if (mapLoadedAt < 0) return 0
+  const t = Math.min(1, (performance.now() - mapLoadedAt) / 800)
+  return t * t * (3 - 2 * t)
+}
+
+/** Eye position (node units) and the view→node rotation from a draw's transform, in doubles. */
+export function eyeInNode(draw: FrameDraw): { eye: [number, number, number]; viewToNode: number[] } {
+  const { R, t, scale } = draw.transform
+  // node = Rᵀ (view − t) / scale, at view = 0.
+  const ex = -(R[0] * t[0] + R[3] * t[1] + R[6] * t[2]) / scale
+  const ey = -(R[1] * t[0] + R[4] * t[1] + R[7] * t[2]) / scale
+  const ez = -(R[2] * t[0] + R[5] * t[1] + R[8] * t[2]) / scale
+  return { eye: [ex, ey, ez], viewToNode: [R[0], R[3], R[6], R[1], R[4], R[7], R[2], R[5], R[8]] }
+}
+
+export const GALAXY_EXPOSURE = 9.0
+
+export const galaxyVisual: VisualFactory = (draw: FrameDraw, ctx: VisualContext): VisualInstance | null => {
+  if (draw.rep !== 'sky') return null
+  const node = getNode(ctx.graph, draw.id)
+  const kpcPerUnit = node.unitM / KPC_M
+  const g = new BufferGeometry()
+  g.setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3))
+  const m = new ShaderMaterial({
+    vertexShader: VERT,
+    fragmentShader: FRAG,
+    uniforms: {
+      uMap: { value: galaxyMap() },
+      uMapMix: { value: 0 },
+      uMapLevels: { value: MAP_LEVELS },
+      uViewToGal: { value: new Matrix3() },
+      uEye: { value: new Vector3() },
+      uTanHalf: { value: new Vector2(1, 1) },
+      uPxAngle: { value: 1e-3 },
+      uExposure: { value: GALAXY_EXPOSURE },
+    },
+    depthTest: false,
+    depthWrite: false,
+  })
+  const mesh = new Mesh(g, m)
+  mesh.frustumCulled = false
+  return {
+    object: mesh,
+    update: (d: FrameDraw, fc: FrameContext) => {
+      const { eye, viewToNode } = eyeInNode(d)
+      const u = m.uniforms
+      ;(u.uEye.value as Vector3).set(eye[0] * kpcPerUnit, eye[1] * kpcPerUnit, eye[2] * kpcPerUnit)
+      // Matrix3.set takes row-major arguments; viewToNode is Rᵀ written row-major.
+      const r = viewToNode
+      ;(u.uViewToGal.value as Matrix3).set(r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8])
+      const tanY = Math.tan(fc.vp.fovY / 2)
+      ;(u.uTanHalf.value as Vector2).set(tanY * (fc.vp.width / fc.vp.height), tanY)
+      u.uPxAngle.value = (2 * tanY) / fc.vp.height
+      u.uMapMix.value = galaxyMapMix()
+    },
+    dispose: () => {
+      g.dispose()
+      m.dispose()
+    },
+  }
+}
+
+
