@@ -539,7 +539,8 @@ const livingLayerVisual: VisualFactory = (draw: FrameDraw, ctx: VisualContext) =
         if (Math.hypot(x - hx, y - hy) > 1.2) continue
         q.setFromAxisAngle(new Vector3(0, 0, 1), r() * Math.PI * 2)
         const s = 0.06 * (0.93 + r() * 0.14)
-        m4.compose(new Vector3(x, y, z + (r() - 0.5) * 0.01), q, new Vector3(s, s * (0.92 + r() * 0.16), s * 0.92))
+        // Heights vary little (±0.15 µm), so no neighbour reaches the sink's cut above the cell tops.
+        m4.compose(new Vector3(x, y, z + (r() - 0.5) * 0.003), q, new Vector3(s, s * (0.92 + r() * 0.16), 0.06 * 0.92))
         cells.push(...m4.elements)
         m4.compose(new Vector3(x, y, z), q, new Vector3(s * NUC_LOCAL, s * NUC_LOCAL * 0.97, s * NUC_LOCAL * 0.92 * 0.95))
         nuclei.push(...m4.elements)

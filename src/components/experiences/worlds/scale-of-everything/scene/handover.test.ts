@@ -67,7 +67,9 @@ function tissueVisibility(f: Frame, id: NodeId): number {
   const st = sinkFor(f.U, VP.height / 2, SPIKE_FOV_Y)
   const i = LAYER[id]
   let v = st.layers[i].alpha
-  for (let j = 0; j < i; j++) v *= 1 - st.layers[j].alpha * (SINK.covering[j] || (j === 2 && INSIDE_NUCLEUS.has(id)) ? 1 : 0)
+  // The HOME cell covers its nucleus (L1 over L2…), the envelope covers the nucleus' interior.
+  const covers = (j: number) => SINK.covering[j] || (j === 1 && (id === 'nucleus' || INSIDE_NUCLEUS.has(id))) || (j === 2 && INSIDE_NUCLEUS.has(id))
+  for (let j = 0; j < i; j++) v *= 1 - st.layers[j].alpha * (covers(j) ? 1 : 0)
   if (id === 'chromatin' && f.s < LOCAL_HANDOVER_S) {
     // Everything the chromatin still draws is ≥ LOCAL_RADIUS_NM from HOME: the depth cue (in U).
     const d = LOCAL_RADIUS_NM * 1e-9 / f.U

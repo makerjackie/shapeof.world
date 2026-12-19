@@ -27,8 +27,11 @@ export const SINK = {
   layerHeightM: [H.skinSurface, H.cellTops, H.envelope, H.chromatinTop],
   /** Cut planes between layers (m above HOME): below the dead layer, above the nucleus, above the chromatin. */
   splitHeightM: [H.cellTops + 0.4e-6, H.envelope + 0.4e-6, 0.15e-6],
-  /** Layers that cover the whole view when opaque (whatever is below them is hidden). */
-  covering: [true, true, false, true],
+  /**
+   * Layers that cover the whole view when opaque (whatever is below them is hidden). The living
+   * cells do not: the deeper tissue (L3) shows between them.
+   */
+  covering: [true, false, false, true],
   /** Focus pulls: s range over which the focal plane moves from layer i to layer i + 1. */
   pulls: [
     [-3.75, -4.25],
