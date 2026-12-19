@@ -1,6 +1,6 @@
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { CameraControls, CameraControlsImpl, Line } from '@react-three/drei'
-import { Bloom, EffectComposer, SMAA, ToneMapping, Vignette } from '@react-three/postprocessing'
+import { Bloom, EffectComposer, HueSaturation, SMAA, ToneMapping, Vignette } from '@react-three/postprocessing'
 import { ToneMappingMode, type EffectComposer as ComposerImpl } from 'postprocessing'
 import { PrecomputedTexturesGenerator, SunDirectionalLight } from '@takram/three-atmosphere'
 import { AerialPerspective, Atmosphere, Sky, type AtmosphereApi } from '@takram/three-atmosphere/r3f'
@@ -857,6 +857,8 @@ function Contents(props: SceneProps) {
           <Bloom mipmapBlur intensity={mobile ? 0.45 : 0.55} luminanceThreshold={0.45} luminanceSmoothing={0.2} radius={0.62} levels={mobile ? 5 : 6} />
         )}
         <ToneMapping mode={ToneMappingMode.AGX} />
+        {/* AgX desaturates bright colours; give back some (deeper blue sky, orange rather than salmon flame). */}
+        <HueSaturation saturation={0.16} />
         <primitive object={effects.lens} />
         <Vignette offset={0.3} darkness={0.36} />
         {QUALITY_FLAGS.has('nosmaa') ? <></> : <SMAA />}

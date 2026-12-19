@@ -8,7 +8,7 @@ export default {
 	posterMobile: '/assets/posters/mobile/rocket-landing.webp',
 	posterDesktop: '/assets/posters/desktop/rocket-landing.webp',
 	posterTitle: '一枚火箭，自己飞回来站住',
-	posterHook: '在太空边缘掉头，落向海上平台，最后三十秒只点一次火，让速度和高度一起到零。',
+	posterHook: '在 60 千米高处掉头，落向海上平台，最后三十秒只点一次火，让速度和高度一起到零。',
 	posterSource: '按公开尺寸的教学模型 · 自写飞行模拟 · 1976 年美国标准大气',
 	posterPosition: '50% 50%',
 	question: '一枚四十多米高的火箭，怎么自己飞回来站住？',
@@ -19,7 +19,7 @@ export default {
 		en: {
 			title: 'Rocket landing',
 			posterTitle: 'A rocket that flies itself home and stands up',
-			posterHook: 'It turns around at the edge of space, falls toward a platform at sea and lands on one burn that brings speed and height to zero together.',
+			posterHook: 'It turns around 60 km up, falls toward a platform at sea and lands on one burn that brings speed and height to zero together.',
 			posterSource: 'Teaching model from public dimensions · Own flight simulation · U.S. Standard Atmosphere 1976',
 			question: 'How does a rocket more than 40 metres tall fly itself back and stand up?',
 			hook: 'Start with the last twenty seconds over the droneship: one engine holds up a nearly empty stage, the legs swing out and the flame spreads across the deck. Drag the timeline back to see the whole flight: liftoff, separation, the flip, boostback, entry burn, grid fins, landing burn and legs.',
@@ -57,8 +57,22 @@ export default {
 			label: 'shahar603 · 猎鹰九号直播遥测数据（公有领域）',
 			labelEn: 'shahar603 · Falcon 9 webcast telemetry (public domain)',
 			url: 'https://github.com/shahar603/Telemetry-Data',
-			note: '从直播画面读出的高度和速度。SAOCOM 1A 的着陆点火从 5.0 千米、每秒 314 米开始，烧了 31 秒；模拟里的点火高度就取这个数。',
-			noteEn: 'Altitude and speed read off the webcasts. On SAOCOM 1A the landing burn started at 5.0 km and 314 m/s and lasted 31 s; the simulation lights at that altitude.',
+			note: '从直播画面读出的高度和速度。SAOCOM 1A（2018 年，那次落在陆上的 LZ-4）的着陆点火从 5.0 千米、每秒 314 米开始，烧了 31 秒；这里借用它来定海上平台剖面的点火高度。海上回收 Iridium NEXT 8 的返航点火只减速、没有掉头。',
+			noteEn: 'Altitude and speed read off the webcasts. On SAOCOM 1A (2018, a landing on land at LZ-4) the landing burn started at 5.0 km and 314 m/s and lasted 31 s; the droneship profile here borrows that ignition height. On the droneship flight Iridium NEXT 8 the boostback only slowed the stage, without turning it back.',
+		},
+		{
+			label: 'TechCrunch · 马斯克谈海上回收平台的尺寸（2014）',
+			labelEn: 'TechCrunch · Musk on the size of the landing platform (2014)',
+			url: 'https://techcrunch.com/2014/11/22/space-x-x-wing-rocket-drone-landing-pads/',
+			note: '平台底座 300 × 100 英尺，两翼展开宽 170 英尺：甲板 91 × 52 米、船体宽 30 米。',
+			noteEn: 'Base 300 x 100 ft, wings extending the width to 170 ft: a 91 x 52 m deck on a 30 m hull.',
+		},
+		{
+			label: 'NASA · 超声速反推综述（NTRS 20170008725）',
+			labelEn: 'NASA · Advancing supersonic retropropulsion (NTRS 20170008725)',
+			url: 'https://ntrs.nasa.gov/api/citations/20170008725/downloads/20170008725.pdf',
+			note: '逆着气流点火时，羽流把激波推离箭体、改变气动力。模型据此在反推时只保留一部分阻力（比例是示意）。',
+			noteEn: 'Firing into the airflow pushes the shock away from the vehicle and changes the aerodynamic forces. The model keeps only part of the drag during retro burns (the share is illustrative).',
 		},
 		{
 			label: 'FAA · 猎鹰项目最终环境评估（2020）',
@@ -79,16 +93,16 @@ export default {
 		{
 			label: '这是什么',
 			labelEn: 'What this is',
-			body: '一枚按公开尺寸自建的一级火箭教学模型，直径 3.66 米，九台发动机，四片栅格舵，四条着陆腿，只有中性的工程标记，没有任何厂商标志。飞行是自己写的质点模拟：推力随节流和气压变化，质量随燃料减少，重力随高度变化，空气用 1976 年美国标准大气。画面里的高度、速度、油门和腿的位置都由模拟算出。',
+			body: '一枚按公开尺寸自建的一级火箭教学模型，直径 3.66 米，九台发动机，四片栅格舵，四条着陆腿，只有中性的工程标记，没有任何厂商标志。飞行是自己写的质点模拟：推力随节流和气压变化，质量随燃料减少，重力随高度变化，空气用 1976 年美国标准大气。画面里的高度、速度、油门、推力和各个力都由模拟算出（“受力”面板能对上 F = ma）；着陆腿按设定的时刻展开（示意）。',
 			bodyEn:
-				'A teaching model of a first stage built from public dimensions: 3.66 m across, nine engines, four grid fins and four landing legs, with neutral engineering markings and no manufacturer marks. The flight is our own point-mass simulation: thrust changes with throttle and air pressure, mass falls as propellant burns, gravity weakens with height, and the air is the U.S. Standard Atmosphere, 1976. Altitude, speed, throttle and leg positions on screen all come from the simulation.',
+				'A teaching model of a first stage built from public dimensions: 3.66 m across, nine engines, four grid fins and four landing legs, with neutral engineering markings and no manufacturer marks. The flight is our own point-mass simulation: thrust changes with throttle and air pressure, mass falls as propellant burns, gravity weakens with height, and the air is the U.S. Standard Atmosphere, 1976. Altitude, speed, throttle, thrust and the forces on screen all come from the simulation (the Forces panel adds up to F = ma); the legs open at a set time (illustrative).',
 		},
 		{
 			label: '模型边界',
 			labelEn: 'Model limits',
-			body: '这是一条示意的海上平台回收剖面，不是某一次真实飞行：着陆点火按直播遥测从 5 千米开始，油门由一条简单的制导律给出，不是实际的飞行软件。地球不转、没有风，箭体当成一个质点，姿态按推力方向摆，阻力系数和反推时的阻力折减是示意。腿展开的时刻、羽流和烟的形状也是示意。部分质量和推力数字还在核对，见来源页。',
+			body: '这是一条示意的海上平台回收剖面，不是某一次真实飞行：着陆点火的高度和时长借用一次陆上回收（SAOCOM 1A，落在 LZ-4）的直播遥测，油门由一条简单的制导律给出，不是实际的飞行软件。平台只放在下游 82 千米，所以返航点火会掉头往回飞一点；真实的海上回收平台多在几百千米外，只减速、不掉头。地球不转、没有风，箭体当成一个质点，姿态按推力方向摆，阻力系数和反推时的阻力折减是示意；这里只点一台着陆发动机（真实任务点一到三台）。腿展开的时刻、羽流、烟和云的形状也是示意。部分质量和推力数字还在核对，见来源页。',
 			bodyEn:
-				'This is an illustrative droneship recovery profile, not a recording of a real flight. The landing burn starts at 5 km as in the webcast telemetry, and a simple guidance law (not the real flight software) sets the throttle. The Earth does not rotate, there is no wind, the stage is a point mass whose attitude follows the thrust, and the drag curve and the drag lost during retro burns are illustrative. Leg timing and the shapes of the plume and smoke are illustrative too. Some mass and thrust figures are still being verified; see the sources.',
+				'This is an illustrative droneship recovery profile, not a recording of a real flight. The height and length of the landing burn are borrowed from the webcast telemetry of a landing on land (SAOCOM 1A at LZ-4), and a simple guidance law (not the real flight software) sets the throttle. The platform sits only 82 km downrange, so the boostback turns the stage a little way back; on real droneship recoveries the platform is usually hundreds of kilometres out and the stage only slows down. The Earth does not rotate, there is no wind, the stage is a point mass whose attitude follows the thrust, and the drag curve and the drag lost during retro burns are illustrative; one engine lights for the landing here (real flights use one to three). Leg timing and the shapes of the plume, smoke and clouds are illustrative too. Some mass and thrust figures are still being verified; see the sources.',
 		},
 	],
 	provenance: {origin: 'human-led'},

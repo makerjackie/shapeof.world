@@ -728,8 +728,18 @@ export function buildBooster(renderer: T.WebGLRenderer, quality: BoosterQuality)
   legWeave.wrapS = T.RepeatWrapping
   legWeave.wrapT = T.RepeatWrapping
   legWeave.repeat.set(12, 90)
+  // Matte black carbon: a weak specular, so the flame and the low sun do not turn it bronze at
+  // grazing angles.
   const leg = keep(
-    new T.MeshStandardMaterial({ map: legAlbedo, roughnessMap: legOrm, normalMap: legWeave, normalScale: new T.Vector2(0.12, 0.12), roughness: 1, metalness: 0 }),
+    new T.MeshPhysicalMaterial({
+      map: legAlbedo,
+      roughnessMap: legOrm,
+      normalMap: legWeave,
+      normalScale: new T.Vector2(0.12, 0.12),
+      roughness: 1.15,
+      metalness: 0,
+      specularIntensity: 0.3,
+    }),
   )
   // Pusher: a dark grey cylinder over most of its length, a short, dull steel rod out of it.
   const steel = keep(new T.MeshStandardMaterial({ color: '#6f7275', metalness: 1, roughness: 0.42 }))
