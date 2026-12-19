@@ -35,11 +35,15 @@ export const SINK = {
     [-4.45, -4.85],
     [-5.3, -5.75],
   ] as [number, number][],
-  /** Circle-of-confusion radius per unit relative defocus, as a fraction of the focal length. */
-  aperture: 0.15,
-  /** A layer above the focal plane dims from this blur radius (CSS px) to this one. */
-  fadeFromPx: 10,
-  fadeToPx: 60,
+  /**
+   * Per pull: circle-of-confusion radius per unit relative defocus (a fraction of the focal
+   * length), and the blur radii (CSS px) over which a layer above the focal plane dims. The
+   * deeper pulls cross a larger share of the eye's height, so they use a smaller aperture
+   * (more depth of field) to keep both layers recognisable while the focus moves.
+   */
+  aperture: [0.15, 0.1, 0.035],
+  fadeFromPx: [10, 8, 5],
+  fadeToPx: [60, 45, 26],
   /** The sink works only between these eye heights. */
   maxU: 1e-3,
   minU: 1e-7,
@@ -78,22 +82,36 @@ export function focalHeightM(s: number): number {
   return h
 }
 
+/** A pull's optical parameter at s: its own value during the pull, eased between pulls. */
+export function stageParam(values: readonly number[], s: number): number {
+  const P = SINK.pulls
+  if (s >= P[0][1]) return values[0]
+  for (let i = 0; i < P.length - 1; i++) {
+    if (s >= P[i + 1][0]) return values[i] + (values[i + 1] - values[i]) * smooth01((s - P[i][1]) / (P[i + 1][0] - P[i][1]))
+    if (s >= P[i + 1][1]) return values[i + 1]
+  }
+  return values[P.length - 1]
+}
+
 /** CoC radius (CSS px) of a layer at height z above HOME, eye at height U, focal plane at zf. */
-export function cocPx(z: number, zf: number, U: number, focalPx: number): number {
+export function cocPx(z: number, zf: number, U: number, focalPx: number, aperture = stageParam(SINK.aperture, Math.log10(U))): number {
   const d = Math.max(U - z, U * 0.05)
   const df = Math.max(U - zf, U * 0.05)
-  return (SINK.aperture * focalPx * Math.abs(d - df)) / d
+  return (aperture * focalPx * Math.abs(d - df)) / d
 }
 
 export function sinkFor(U: number, cssHeight: number, fovY: number): SinkState {
   const s = Math.log10(U)
   const f = cssHeight / (2 * Math.tan(fovY / 2))
   const zf = focalHeightM(s)
+  const ap = stageParam(SINK.aperture, s)
+  const fadeFrom = stageParam(SINK.fadeFromPx, s)
+  const fadeTo = stageParam(SINK.fadeToPx, s)
   const layers = SINK.layerHeightM.map((z) => {
-    const blurPx = cocPx(z, zf, U, f)
+    const blurPx = cocPx(z, zf, U, f, ap)
     // Above the focal plane (or above the eye): dims with its blur.
     const above = z > zf + 1e-12
-    const alpha = above ? 1 - smooth01((blurPx - SINK.fadeFromPx) / (SINK.fadeToPx - SINK.fadeFromPx)) : 1
+    const alpha = above ? 1 - smooth01((blurPx - fadeFrom) / (fadeTo - fadeFrom)) : 1
     return { blurPx, alpha: z >= U ? 0 : alpha }
   })
   let top = layers.findIndex((l) => l.alpha > 0.002)
