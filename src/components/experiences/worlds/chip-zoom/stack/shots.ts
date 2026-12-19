@@ -34,7 +34,7 @@ export const DIE_TARGET: [number, number, number] = [-950, 2400, 0]
 export const POSES: Record<Shot, ShotPose> = {
   die: { target: DIE_TARGET, distance: 10200, elevation: 25, azimuth: -48, fov: 26, exag: 10, swing: 4, period: 80 },
   // The die's corner toward the right third, black beyond it; the chamfered ring is the subject.
-  corner: { target: [430, 170, 0], distance: 920, elevation: 24, azimuth: -8, fov: 28, exag: 5, swing: 5, period: 54 },
+  corner: { target: [390, 185, 0], distance: 560, elevation: 35, azimuth: -21, fov: 30, exag: 5, swing: 4, period: 54 },
   // Low and close along the labelled gate finger: about 3 × 2 µm in view, the cut steps above it.
   cells: { target: [288.5, 513.55, 0.4], distance: 4.4, elevation: 30, azimuth: 0, fov: 37, exag: 1, swing: 3, period: 40 },
   // Aimed at the field's near edge: the finished wiring outside the field stays in the foreground.
@@ -90,6 +90,64 @@ export function zoomNeighbour(shot: Shot, direction: 1 | -1): Shot | null {
 export function windowOpen(distance: number) {
   const t = Math.min(1, Math.max(0, (3400 - distance) / 1700))
   return t * t * (3 - 2 * t)
+}
+
+/** A camera path from one pose to another. The view width changes at an even rate in log scale
+ * (a push in never backs off first), and the look-at point slides toward the destination as if
+ * zooming toward it: the next subject is on screen from the start and drifts to the middle as it
+ * grows. Elevation, azimuth, field of view and exaggeration follow the zoom. `lift` raises the
+ * elevation in the middle (degrees): a descent into the stack comes from above, never through the
+ * upper levels. A path out is the exact reverse of the path in. `length` sets the flight time. */
+export type CameraPath = { length: number; at: (s: number) => ShotPose }
+/** How quickly the destination drifts to the middle of the view while zooming toward it (> 1). */
+const TOWARD = 1.6
+export function cameraPath(a: ShotPose, b: ShotPose, lift = 0): CameraPath {
+  const half = (fov: number) => Math.tan((fov * Math.PI) / 360)
+  const w0 = a.distance * half(a.fov), w1 = b.distance * half(b.fov)
+  const dx = b.target[0] - a.target[0], dy = b.target[1] - a.target[1]
+  const logW = Math.log(w1 / w0)
+  const zooming = Math.abs(logW) > 0.05
+  const length = Math.abs(logW) + Math.hypot(dx, dy) / Math.max(w0, w1)
+  const zoom = (s: number): [number, number] => {
+    if (!zooming) { const e = s * s * (3 - 2 * s); return [e, w0 * Math.exp(logW * s)] }
+    const w = w0 * Math.exp(logW * s)
+    // In: the remaining offset shrinks faster than the view. Out: the same path, run backwards.
+    const f = (x: number) => Math.min(1, Math.max(0, x)) ** TOWARD
+    const u = w1 < w0 ? 1 - f((w - w1) / (w0 - w1)) : f((w - w0) / (w1 - w0))
+    return [Math.min(1, Math.max(0, u)), w]
+  }
+  const turn = ((((b.azimuth - a.azimuth) % 360) + 540) % 360) - 180
+  return {
+    length,
+    at: (s) => {
+      const t = Math.min(1, Math.max(0, s))
+      const [u, w] = zoom(t)
+      // How far the zoom has gone (0–1); the angles follow it, eased at both ends.
+      const z = zooming ? t : u
+      const e = z * z * (3 - 2 * z)
+      const fov = a.fov + (b.fov - a.fov) * e
+      return {
+        target: [a.target[0] + dx * u, a.target[1] + dy * u, a.target[2] + (b.target[2] - a.target[2]) * e],
+        distance: w / half(fov),
+        elevation: a.elevation + (b.elevation - a.elevation) * e + lift * Math.sin(Math.PI * z),
+        azimuth: a.azimuth + turn * e,
+        fov,
+        exag: Math.exp(Math.log(a.exag) + (Math.log(b.exag) - Math.log(a.exag)) * z),
+        swing: a.swing + (b.swing - a.swing) * e,
+        period: b.period,
+      }
+    },
+  }
+}
+/** Seconds for a flight along a path of this length (a long descent takes longer, never a jump). */
+export function flightSeconds(length: number) {
+  return Math.min(3.2, Math.max(1.3, 0.9 + 0.32 * length))
+}
+/** Elevation added in the middle of a path into or out of the standard cells (see cameraPath). */
+export function pathLift(from: Shot, to: Shot) {
+  if (from === 'cells' || to === 'cells') return from === 'cells' && to === 'cells' ? 0 : 30
+  if (from === 'scan' || to === 'scan') return 12
+  return 0
 }
 
 /** The scan: one subtractive patterning cycle per conductor, bottom-up.

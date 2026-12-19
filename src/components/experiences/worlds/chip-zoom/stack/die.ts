@@ -389,7 +389,8 @@ export function dieSideMaterial(studio: Studio, shared: { uExag: IUniform<number
       void main() {
         vec2 xy = vec2(vWorld.x, -vWorld.z);
         // Where the real geometry is shown (corner shots) the window's own cut faces take over.
-        if (uWindowOpen > 0.5 && xy.x > uWindow.x - 0.5 && xy.x < uWindow.z + 0.5 && xy.y > uWindow.y - 0.5 && xy.y < uWindow.w + 0.5 && vZ > -60.0) discard;
+        // Only the oxide part: the sawn silicon below stays, so there is no gap under the window.
+        if (uWindowOpen > 0.5 && xy.x > uWindow.x - 0.5 && xy.x < uWindow.z + 0.5 && xy.y > uWindow.y - 0.5 && xy.y < uWindow.w + 0.5 && vZ > uSurface * uExag) discard;
         vec3 N = normalize(vN);
         vec3 V = normalize(cameraPosition - vWorld);
         float z = vZ / uExag;

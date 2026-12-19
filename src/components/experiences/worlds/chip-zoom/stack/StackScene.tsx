@@ -11,7 +11,7 @@ import type { StackFile } from './czs'
 import { createStudio, DIE_PADS, dieGeometry, dieSideMaterial, dieTopMaterial, GLASS_TOP, placeBox, type DieTextures, type Studio as StudioLights } from './die'
 import { builtLayers, pickDie, pickStack, topOf, type PickHit } from './pick'
 import { createStackUniforms, prismGeometry, prismMaterials, rectTrap, sectionTraps, type GrowMode, type LayerLook, type StackUniforms } from './prism'
-import { coverFov, FIELD, LIMITS, MASK, poseFor, POSES, scanState, SCAN, SCAN_DISTANCE, SCAN_LAYER, SCAN_STILL, windowOpen, ZOOM, type ScanPhase, type Shot, type ShotPose } from './shots'
+import { cameraPath, coverFov, FIELD, flightSeconds, LIMITS, MASK, pathLift, poseFor, POSES, scanState, SCAN, SCAN_DISTANCE, SCAN_LAYER, SCAN_STILL, windowOpen, ZOOM, zoomNeighbour, type CameraPath, type ScanPhase, type Shot, type ShotPose } from './shots'
 import { BUILD_ORDER, LICON_ON_POLY_Z0, RESIST_THICKNESS, STACK, SURFACE, builtBelow, type BuildLayer, type LayerId } from './sky130'
 
 export type StackData = { corner: StackFile; cells: StackFile }
@@ -528,9 +528,21 @@ type RigState = { azimuth: number; elevation: number; distance: number; target: 
 function poseToState(pose: ShotPose): RigState {
   return { azimuth: pose.azimuth, elevation: pose.elevation, distance: pose.distance, target: new Vector3(...pose.target), fov: pose.fov, exag: pose.exag }
 }
+function stateToPose(state: RigState, swing = 0, period = 60): ShotPose {
+  return { target: [state.target.x, state.target.y, state.target.z], distance: state.distance, elevation: state.elevation, azimuth: state.azimuth, fov: state.fov, exag: state.exag, swing, period }
+}
+function setState(out: RigState, pose: ShotPose) {
+  out.azimuth = pose.azimuth; out.elevation = pose.elevation; out.distance = pose.distance
+  out.target.set(pose.target[0], pose.target[1], pose.target[2]); out.fov = pose.fov; out.exag = pose.exag
+}
+const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2)
+/** Extra push needed at the end of a stop on the chain before the camera moves on (log units). */
+const DETENT = 0.22
 
-/** Camera: eases between shots, drifts slowly, and yields to drag, wheel, pinch and keys.
- * Elevation and zoom are clamped, so the camera can always be seen back to the shot. */
+/** Camera: flies between shots along smooth zoom-and-pan paths, drifts slowly, and yields to drag,
+ * wheel, pinch and keys. Zooming in from the whole die rides one continuous rail into the corner
+ * (and from the corner down into a standard cell), so the push never aims at the empty middle,
+ * stalls or cuts. Elevation and zoom are clamped, so the camera can always be seen back to the shot. */
 function Rig({ shot, playing, reduced, uniforms, revision, onInteract, onZoomPast, onTap, debugPose, view, api }: {
   shot: Shot; playing: boolean; reduced: boolean; uniforms: StackUniforms; revision: number; onInteract: () => void
   /** Zooming on past the end of this shot's range: +1 in, −1 out. */
@@ -542,11 +554,14 @@ function Rig({ shot, playing, reduced, uniforms, revision, onInteract, onZoomPas
 }) {
   const { camera, gl, size } = useThree()
   const aspect = size.width / Math.max(1, size.height)
-  const goal = useMemo(() => {
-    const state = poseToState(debugPose ?? poseFor(shot, aspect))
-    if (shot === 'die' && !debugPose) state.fov = coverFov(state.fov, aspect)
+  const aspectRef = useRef(aspect)
+  aspectRef.current = aspect
+  const goalFor = useCallback((s: Shot, a: number) => {
+    const state = poseToState(debugPose && s === shot ? debugPose : poseFor(s, a))
+    if (s === 'die' && !(debugPose && s === shot)) state.fov = coverFov(state.fov, a)
     return state
-  }, [shot, aspect, debugPose])
+  }, [debugPose, shot])
+  const goal = useMemo(() => goalFor(shot, aspect), [goalFor, shot, aspect])
   const current = useRef<RigState>({ ...goal, target: goal.target.clone() })
   const user = useRef({ azimuth: 0, elevation: 0, zoom: 0, active: false, lastInput: -1e9, push: 0 })
   const clock = useRef({ drift: 0, intro: 0 })
@@ -560,14 +575,38 @@ function Rig({ shot, playing, reduced, uniforms, revision, onInteract, onZoomPas
   const shotRef = useRef(shot)
   shotRef.current = shot
   const settledRef = useRef(false)
-  // Resetting folds the user's turn and zoom into the eased camera first, so it flies back
-  // (and a new shot starts its flight from what was on screen) instead of jumping.
-  const reset = () => {
+  /** A timed flight between shots (buttons, links). */
+  const flight = useRef<{ path: CameraPath; t: number; T: number } | null>(null)
+  /** The zoom rail along the chain: progress p eases toward goal (both 0–1); `sign` −1 when
+   * zooming in moves along it, +1 when zooming out does; `span` is its length in log distance. */
+  const rail = useRef<{ path: CameraPath; p: number; goal: number; to: Shot; sign: 1 | -1; span: number; direction: 1 | -1 } | null>(null)
+  /** The shot a rail just delivered the camera to: no flight needed when the shot changes. */
+  const arrived = useRef<Shot | null>(null)
+  const previousShot = useRef(shot)
+  const swayNow = useRef(0)
+  // Folds the user's turn and zoom (and the drift) into the eased camera, so a reset flies back and
+  // a new shot starts its flight from exactly what was on screen.
+  const fold = () => {
     const c = current.current, u = user.current
-    c.azimuth += u.azimuth
+    c.azimuth += u.azimuth + swayNow.current
     c.elevation = Math.max(LIMITS.minElevation, Math.min(LIMITS.maxElevation, c.elevation + u.elevation))
     c.distance *= Math.exp(u.zoom)
     u.azimuth = 0; u.elevation = 0; u.zoom = 0; u.push = 0; u.lastInput = -1e9
+    clock.current.drift = 0; swayNow.current = 0
+  }
+  const startFlight = (to: RigState, lift: number) => {
+    const from = stateToPose(current.current)
+    const path = cameraPath(from, stateToPose(to), lift)
+    flight.current = reduced ? null : { path, t: 0, T: flightSeconds(path.length) }
+    if (reduced) { const c = current.current; c.azimuth = to.azimuth; c.elevation = to.elevation; c.distance = to.distance; c.target.copy(to.target); c.fov = to.fov; c.exag = to.exag }
+  }
+  const reset = () => {
+    fold()
+    rail.current = null
+    const same = previousShot.current === shotRef.current
+    if (!first.current && arrived.current !== shotRef.current && !(same && shotRef.current === 'scan')) startFlight(goalFor(shotRef.current, aspectRef.current), pathLift(previousShot.current, shotRef.current))
+    arrived.current = null
+    previousShot.current = shotRef.current
   }
   useEffect(reset, [shot, revision])
   useEffect(() => {
@@ -588,21 +627,44 @@ function Rig({ shot, playing, reduced, uniforms, revision, onInteract, onZoomPas
     const [lo, hi] = ZOOM[shotRef.current]
     return Math.max(Math.log(lo), Math.min(Math.log(hi), zoom))
   }
-  /** Zoom by `step` (log distance); pushing on against either end of the range for a moment
-   * moves to the next shot of the chain, once the camera has arrived. */
+  /** Start riding the chain from this shot toward its neighbour (+1 in, −1 out). */
+  const startRail = (direction: 1 | -1) => {
+    const from = shotRef.current
+    const to = zoomNeighbour(from, direction)
+    if (!to) return false
+    fold()
+    flight.current = null
+    const end = goalFor(to, aspectRef.current)
+    const path = cameraPath(stateToPose(current.current), stateToPose(end), pathLift(from, to))
+    rail.current = { path, p: 0, goal: 0, to, sign: direction > 0 ? -1 : 1, span: Math.abs(Math.log(end.distance / current.current.distance)) || 1, direction }
+    return true
+  }
+  /** Zoom by `step` (log distance, negative = in). Along the chain (die, corner, cell) the camera
+   * rides a rail to the neighbouring shot; elsewhere it zooms within the shot's range. */
   const zoomBy = (step: number) => {
     const u = user.current
+    const r = rail.current
+    if (r) {
+      r.goal = Math.min(1, Math.max(-0.02, r.goal + (r.sign * step) / r.span))
+      return
+    }
+    const s = shotRef.current
+    const inward = step < 0
+    // Zoomed out (or in) within the shot first comes back to the shot's own distance.
+    if ((inward && u.zoom > 0) || (!inward && u.zoom < 0)) {
+      u.zoom = inward ? Math.max(0, u.zoom + step) : Math.min(0, u.zoom + step)
+      return
+    }
+    const neighbour = zoomNeighbour(s, inward ? 1 : -1)
+    if (neighbour && !flight.current) {
+      // Leaving the opening needs no extra push; elsewhere a short detent holds the framing.
+      u.push += Math.abs(step)
+      if (s === 'die' || u.push > DETENT) { u.push = 0; startRail(inward ? 1 : -1); zoomBy(step) }
+      return
+    }
+    if (neighbour) return
     const next = u.zoom + step
-    const clamped = clampZoom(next)
-    if (Math.abs(next - clamped) > 1e-6 && settledRef.current) {
-      u.push += next - clamped
-      if (Math.abs(u.push) > 0.35) {
-        const direction = u.push < 0 ? 1 : -1
-        u.push = 0
-        zoomPastRef.current(direction)
-      }
-    } else u.push *= 0.5
-    u.zoom = clamped
+    u.zoom = clampZoom(next)
   }
   useEffect(() => {
     // Listeners are attached once; callbacks are read through refs, so a re-render of the page
@@ -665,42 +727,82 @@ function Rig({ shot, playing, reduced, uniforms, revision, onInteract, onZoomPas
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gl])
-  const scanGoal = useRef<RigState | null>(null)
+  const scanFollow = useRef({ x: (FIELD[0] + FIELD[2]) / 2 })
+  const scanGoal = useRef<RigState>({ ...goal, target: goal.target.clone() })
   useFrame((_, dt) => {
     const step = Math.min(dt, 0.05)
     const c = current.current
     let g = goal
-    if (shot === 'scan' && !debugPose) {
-      // Follow the slit, a little behind it, and come closer for the fine levels.
-      const s = view.current.slit
-      const sg = scanGoal.current ?? (scanGoal.current = { ...goal, target: goal.target.clone() })
-      sg.azimuth = goal.azimuth; sg.elevation = goal.elevation; sg.fov = goal.fov; sg.exag = goal.exag
-      const x = s.x > 1e8 ? (FIELD[0] + FIELD[2]) / 2 : s.x - 14
-      sg.target.set(Math.min(FIELD[2] - 16, Math.max(FIELD[0] + 16, x)), goal.target.y, goal.target.z)
-      sg.distance = s.layer ? SCAN_DISTANCE[s.layer] * (goal.distance / POSES.scan.distance) : goal.distance
-      g = sg
+    let tracking = false
+    const r = rail.current
+    const f = flight.current
+    if (r) {
+      // Ride the rail: the camera eases toward where the wheel has pushed it.
+      r.p = reduced ? r.goal : r.p + (r.goal - r.p) * (1 - Math.exp(-step * 5))
+      if (r.goal < 0 && r.p < 0.004) {
+        // Backed off all the way: stay in this shot.
+        setState(c, r.path.at(0)); rail.current = null
+      } else {
+        const p = Math.min(1, Math.max(0, r.p))
+        setState(c, r.path.at(p))
+        if (r.goal >= 1 && r.p > 0.996) {
+          // Arrived: the next shot takes over from exactly this frame.
+          setState(c, r.path.at(1))
+          rail.current = null
+          arrived.current = r.to
+          zoomPastRef.current(r.direction)
+        }
+      }
+    } else if (arrived.current && arrived.current !== shot) {
+      // The rail has arrived and the next shot is about to take over: hold this frame.
+    } else if (f) {
+      f.t += step
+      const t = Math.min(1, f.t / f.T)
+      setState(c, f.path.at(ease(t)))
+      if (t >= 1) flight.current = null
+    } else {
+      if (shot === 'scan' && !debugPose) {
+        // The slit stays put on screen and the wafer slides under it: during a sweep the camera
+        // rides exactly with the slit; between levels it glides back to where the next sweep starts.
+        const s = view.current.slit
+        const sf = scanFollow.current
+        const want = s.layer && s.x < 1e8 ? s.x : (FIELD[0] + FIELD[2]) / 2
+        // Only the error decays: a moving slit is followed with no lag, a jump between levels glides.
+        sf.x = want + (sf.x - want) * (reduced ? 0 : Math.exp(-step * 2.4))
+        const sg = scanGoal.current
+        sg.azimuth = goal.azimuth; sg.elevation = goal.elevation; sg.fov = goal.fov; sg.exag = goal.exag
+        sg.target.set(sf.x, goal.target.y, goal.target.z)
+        sg.distance = s.layer ? SCAN_DISTANCE[s.layer] * (goal.distance / POSES.scan.distance) : goal.distance
+        g = sg
+        tracking = true
+      }
+      const k = first.current || reduced ? 1 : 1 - Math.exp(-step * 1.6)
+      // The short way round, however far the user has turned.
+      c.azimuth += ((((g.azimuth - c.azimuth) % 360) + 540) % 360 - 180) * k
+      c.elevation += (g.elevation - c.elevation) * k
+      const pull = shot === 'scan' ? view.current.pull : 0
+      const goalDistance = g.distance * (1 + 0.3 * pull)
+      c.distance = Math.exp(Math.log(c.distance) + (Math.log(goalDistance) - Math.log(c.distance)) * k)
+      // Tracking the slit is exact in x: easing it would let the slit run off the frame.
+      if (tracking) { c.target.y += (g.target.y - c.target.y) * k; c.target.z += (g.target.z - c.target.z) * k; c.target.x = g.target.x }
+      else c.target.lerp(g.target, k)
+      c.fov += (g.fov - c.fov) * k
+      c.exag = Math.exp(Math.log(c.exag) + (Math.log(g.exag) - Math.log(c.exag)) * k)
     }
-    const k = first.current || reduced ? 1 : 1 - Math.exp(-step * 1.6)
     first.current = false
-    // The short way round, however far the user has turned.
-    c.azimuth += ((((g.azimuth - c.azimuth) % 360) + 540) % 360 - 180) * k
-    c.elevation += (g.elevation - c.elevation) * k
-    const pull = shot === 'scan' ? view.current.pull : 0
-    const goalDistance = g.distance * (1 + 0.3 * pull)
-    c.distance = Math.exp(Math.log(c.distance) + (Math.log(goalDistance) - Math.log(c.distance)) * k)
-    c.target.lerp(g.target, k)
-    c.fov += (g.fov - c.fov) * k
-    c.exag = Math.exp(Math.log(c.exag) + (Math.log(g.exag) - Math.log(c.exag)) * k)
     const u = user.current
+    u.push *= Math.exp(-step * 1.5)
     const idle = performance.now() - u.lastInput > 4000 && !u.active
-    if (playing && !reduced && idle && !STILL) clock.current.drift += step
-    if (playing && !reduced && !STILL) clock.current.intro += step
+    const moving = playing && !reduced && !STILL
+    if (moving && idle && !r && !f) clock.current.drift += step
+    if (moving) clock.current.intro += step
     const pose = POSES[shot]
     const sway = reduced ? 0 : Math.sin((clock.current.drift / pose.period) * Math.PI * 2) * pose.swing
+    swayNow.current = sway
     const azimuth = (c.azimuth + sway + u.azimuth) * Math.PI / 180
     const elevation = Math.max(LIMITS.minElevation, Math.min(LIMITS.maxElevation, c.elevation + u.elevation)) * Math.PI / 180
     // The opening slowly pushes in over its first ten seconds (4 %), so the highlights travel.
-    const intro = shot === 'die' && !reduced ? 1 + 0.045 * (1 - Math.min(1, clock.current.intro / 10)) ** 2 : 1
+    const intro = shot === 'die' && !reduced && !r ? 1 + 0.045 * (1 - Math.min(1, clock.current.intro / 10)) ** 2 : 1
     const distance = c.distance * Math.exp(u.zoom) * intro
     const exag = c.exag
     uniforms.uExag.value = exag
@@ -727,11 +829,12 @@ function Rig({ shot, playing, reduced, uniforms, revision, onInteract, onZoomPas
     v.distance = distance
     v.baseDistance = c.distance
     v.elevation = c.elevation
-    v.fogFar = shot === 'die' ? 60 : shot === 'corner' ? 2.4 : shot === 'scan' ? 2.6 : 4
+    // Fog reach follows the distance smoothly: far for the whole die, near for the close shots.
+    const near = shot === 'cells' ? 4 : shot === 'scan' ? 2.6 : 2.4
+    v.fogFar = near + (60 - near) * (1 - windowOpen(c.distance))
     v.windowOpen = windowOpen(c.distance)
     // The scan camera keeps following the slit: there it counts as settled once it is near.
-    const tracking = shot === 'scan'
-    const settled = Math.abs((((g.azimuth - c.azimuth) % 360) + 540) % 360 - 180) < 1.5 && Math.abs(Math.log(goalDistance / c.distance)) < (tracking ? 0.2 : 0.04)
+    const settled = !r && !f && Math.abs((((g.azimuth - c.azimuth) % 360) + 540) % 360 - 180) < 1.5 && Math.abs(Math.log(g.distance * (1 + 0.3 * (shot === 'scan' ? view.current.pull : 0)) / c.distance)) < (tracking ? 0.2 : 0.04)
       && c.target.distanceTo(g.target) < g.distance * (tracking ? 0.4 : 0.02) && Math.abs(Math.log(g.exag / c.exag)) < 0.05
     v.settled = settled
     settledRef.current = settled
@@ -1093,7 +1196,10 @@ function Layers({ data, uniforms, shot, playing, reduced, startLayer, startProgr
     }
     const fadeAt = shot === 'cells' ? 400 : 260
     uniforms.uFade.value = [fadeAt, fadeAt * 1.6]
-    uniforms.uFocusDim.value += ((shot === 'cells' ? 1 : 0) - uniforms.uFocusDim.value) * 0.1
+    // The close-up dims everything but the labelled cell only once the camera is down there:
+    // on the way in, the whole block stays lit.
+    const focusGoal = shot === 'cells' ? 1 - Math.min(1, Math.max(0, (view.current.distance - 7) / 30)) : 0
+    uniforms.uFocusDim.value += (focusGoal - uniforms.uFocusDim.value) * 0.1
     const key = `${shot}:${building ?? ''}:${scan?.phase === 'pull' ? 'pull' : scan?.phase === 'rewind' ? 'rewind' : ''}`
     if (key !== lastKey.current) { lastKey.current = key; gl.shadowMap.needsUpdate = true }
     onFrame({ exag: uniforms.uExag.value, layer: scan ? scan.layer : null, progress: scan?.progress ?? 0, phase: scan?.phase ?? null, shot, x: scan?.x ?? 0, dir: scan?.dir ?? 1 })
