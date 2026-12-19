@@ -26,6 +26,8 @@ export const PERSON_LAYOUT = {
   bbox: { min: [-0.818, -0.0073, -0.0052], max: [0.9187, 0.6928, 0.4692] },
   /** No person vertex lies within this distance of the hand origin (m). */
   holeM: 0.0561,
+  /** The largest empty sphere over the hand: centre (0, 0, zM), radius rM (m); worst k over s -2 … -0.5 is ~113. */
+  dome: { zM: 0.1312, rM: 0.0893 },
   /** The person's skin stops at this distance from the hand origin; the hand node draws within it (+3 mm). */
   wristM: 0.105,
   /** Grass light maps: [x0, x1, y0, y1] in the person frame (m). */
