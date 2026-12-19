@@ -251,10 +251,23 @@ function operatorFrame(op: Operator, ctx: FrameContext, out: CameraFrame) {
   const stage = [nose, nozzle, feet, plume]
   const framed = op.includeDeck ? [...stage, deck] : stage
   const dirs = framed.map((p, i) => s.dirs[i].copy(p).sub(camera).normalize())
-  // Follow framing: the cone round the points.
+  // Follow framing: the smallest cone round the points (Badoiu-Clarkson iterations: step toward
+  // the farthest direction), so one far point (the deck) is not outvoted by four close ones.
   const centre = s.centre.set(0, 0, 0)
   dirs.forEach((d) => centre.add(d))
   centre.normalize()
+  for (let k = 1; k <= 24; k++) {
+    let far = dirs[0]
+    let farDot = 2
+    for (const d of dirs) {
+      const dot = d.dot(centre)
+      if (dot < farDot) {
+        farDot = dot
+        far = d
+      }
+    }
+    centre.lerp(far, 1 / (k + 1)).normalize()
+  }
   let half = 0
   for (const d of dirs) half = Math.max(half, Math.acos(Math.min(1, Math.max(-1, d.dot(centre)))))
   const fill = op.includeDeck ? 0.62 : op.fill
@@ -299,7 +312,30 @@ function operatorFrame(op: Operator, ctx: FrameContext, out: CameraFrame) {
   return out
 }
 
+/**
+ * A development override for close-ups: `?rlcam=x,y,z,tx,ty,tz,vfov` places the camera in the
+ * rocket frame (nozzle exit at the origin, +Y up the body) in place of the onboard shot.
+ */
+const RLCAM = (() => {
+  if (typeof window === 'undefined') return null
+  const raw = new URLSearchParams(window.location.search).get('rlcam')
+  const v = raw?.split(',').map(Number) ?? []
+  return v.length === 7 && v.every(Number.isFinite) ? v : null
+})()
+
 export function shotFrame(mode: ShotId, ctx: FrameContext, out: CameraFrame): CameraFrame {
+  if (mode === 'top' && RLCAM) {
+    out.position.set(RLCAM[0], RLCAM[1], RLCAM[2]).applyMatrix4(ctx.rocket)
+    out.target.set(RLCAM[3], RLCAM[4], RLCAM[5]).applyMatrix4(ctx.rocket)
+    out.up.set(0, 0, 1).transformDirection(ctx.rocket)
+    out.vfov = RLCAM[6]
+    out.near = 0.05
+    out.lens = 0
+    out.shake = 0
+    out.exposure = 1
+    out.haze = 1
+    return out
+  }
   if (mode === 'top') return topFrame(ctx, out)
   return operatorFrame(OPERATORS[mode], ctx, out)
 }

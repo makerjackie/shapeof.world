@@ -80,6 +80,22 @@ describe('landing shots', () => {
     }
   })
 
+  it('keeps the droneship in the far shot while the stage is still high', () => {
+    for (const aspect of [16 / 9, 390 / 844]) {
+      for (let t = touchdown - 20; t <= touchdown - 1; t += 0.5) {
+        const ctx = contextAt(t, aspect)
+        const frame = shotFrame('phone', ctx, newCameraFrame())
+        const camera = new T.PerspectiveCamera(frame.vfov, aspect, frame.near, 1e7)
+        camera.position.copy(frame.position)
+        camera.up.copy(frame.up)
+        camera.lookAt(frame.target)
+        camera.updateMatrixWorld()
+        const deck = new T.Vector3().applyMatrix4(ctx.ship).project(camera)
+        expect(Math.abs(deck.x) <= 1 && Math.abs(deck.y) <= 1, `deck t=${t.toFixed(1)} aspect=${aspect.toFixed(2)}`).toBe(true)
+      }
+    }
+  })
+
   it('cuts the opening loop on the legs mark and keeps each cut short', () => {
     const cuts = cutList(MISSION.legsLead)
     expect(shotAt(cuts, -MISSION.legsLead + 0.01)).toBe('legs')

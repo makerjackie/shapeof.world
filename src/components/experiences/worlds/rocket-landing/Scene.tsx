@@ -269,7 +269,7 @@ function LandingRig(props: RigProps) {
   const droneship = useMemo(() => buildDroneship(gl, quality), [gl, quality])
   const plumes = useMemo(() => [buildPlume(quality), buildPlume(quality), buildPlume(quality)], [quality])
   const particles = useMemo(() => buildParticles(gl, quality), [gl, quality])
-  const clouds = useMemo(() => buildClouds(), [])
+  const clouds = useMemo(() => buildClouds(quality), [quality])
   const waves = useMemo(() => new OceanWaves(gl, mobile ? 128 : 256, 250), [gl, mobile])
   const ocean = useMemo(() => {
     const material = new OceanMaterial()
