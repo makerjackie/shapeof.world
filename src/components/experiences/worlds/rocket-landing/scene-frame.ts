@@ -7,12 +7,18 @@
  * the same shift through its world-to-ECEF matrix.
  */
 
+import { Ellipsoid, Geodetic, radians } from '@takram/three-geospatial'
+import * as T from 'three'
+
 import { altitudeOf, gravityAt } from './flight-model'
 import type { FlightSample, Mission } from './mission'
 import { BOOSTER_LENGTH, CENTER_HEIGHT, footDrop } from './rocket-geometry'
-import { EARTH } from './vehicle-spec'
+import { EARTH, MISSION } from './vehicle-spec'
 
 export type Vec3 = [number, number, number]
+
+/** Turn of the stage about its own axis, to set the markings against the sun. 示意 */
+export const ROCKET_YAW = -0.96
 
 /** A point of the 2D Earth-centred model in the launch frame. */
 export function launchFramePoint(x: number, y: number): Vec3 {
@@ -98,6 +104,39 @@ export function shipPlacement(downrange: number): { point: Vec3; tilt: number } 
 export function sunDirectionAtShip(azimuthDeg: number, elevationDeg: number, tilt: number): Vec3 {
   const [x, y, z] = sunDirectionLocal(azimuthDeg, elevationDeg)
   return [x, y * Math.cos(tilt) - z * Math.sin(tilt), y * Math.sin(tilt) + z * Math.cos(tilt)]
+}
+
+/** The sky's frame at the launch site: WGS84 north-up-east, the launch frame of this scene. */
+export function launchFrameMatrix(target = new T.Matrix4()): T.Matrix4 {
+  const site = new Geodetic(radians(MISSION.site.longitude), radians(MISSION.site.latitude), 0)
+  return Ellipsoid.WGS84.getNorthUpEastFrame(site.toECEF(), target)
+}
+
+/**
+ * How far our sea sits above the sky model's sea level, m. The sky ends at the WGS84 ellipsoid;
+ * the flight model's Earth is a 6,371 km sphere that curves about 1 m more over the 82 km to the
+ * droneship, so without a correction the deck sat under the sky's ground.
+ */
+export const SKY_SEA_MARGIN = 2.5
+
+/**
+ * Lift to add (along the droneship's up) to every scene point handed to the sky, so our sea
+ * surface (`freeboard` below the deck) sits SKY_SEA_MARGIN above the sky's sea level.
+ */
+export function skySeaLift(downrange: number, freeboard: number, margin = SKY_SEA_MARGIN): number {
+  const { point, tilt } = shipPlacement(downrange)
+  const up = new T.Vector3(0, Math.cos(tilt), Math.sin(tilt))
+  const sea = new T.Vector3(...point).addScaledVector(up, -freeboard).applyMatrix4(launchFrameMatrix())
+  return margin - new Geodetic().setFromECEF(sea).height
+}
+
+/** Height above the sky model's sea level of a point in the droneship frame, with a lift, m. */
+export function skyHeightOfShipPoint(downrange: number, local: T.Vector3, lift: number): number {
+  const { point, tilt } = shipPlacement(downrange)
+  const up = new T.Vector3(0, Math.cos(tilt), Math.sin(tilt))
+  const ship = new T.Matrix4().makeRotationX(tilt).setPosition(...point)
+  const p = local.clone().applyMatrix4(ship).addScaledVector(up, lift).applyMatrix4(launchFrameMatrix())
+  return new Geodetic().setFromECEF(p).height
 }
 
 /** Height of the nozzle exit plane above the ground for a sample (the feet hang below it). */

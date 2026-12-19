@@ -36,6 +36,7 @@ export const PHASE_IDS = [
   'separation',
   'flip',
   'boostback',
+  'coast',
   'entry',
   'gridfins',
   'landingBurn',
@@ -96,6 +97,10 @@ export type Mission = {
     downrange: number
     mass: number
     propellant: number
+    /** Exact state at touchdown (between two samples; see sampleMission). */
+    state: Planar
+    /** Vertical speed at touchdown, m/s (downward positive). */
+    touchdownSink: number
   }
 }
 
@@ -512,6 +517,7 @@ export function buildReferenceMission(profile: MissionProfile = MISSION): Missio
       separation: meco.time,
       flip: flipStart,
       boostback: boostbackStart,
+      coast: boostbackEnd,
       entry: descent.entryStart,
       gridfins: descent.entryEnd,
       landingBurn: ignitionTime,
@@ -540,6 +546,8 @@ export function buildReferenceMission(profile: MissionProfile = MISSION): Missio
       downrange: downrangeOf(burn.end),
       mass: burn.end.m,
       propellant: burn.end.m - STAGE1.dryMass,
+      state: burn.end,
+      touchdownSink: Math.max(0, -localVelocity(burn.end).up),
     },
   }
 }
@@ -588,18 +596,49 @@ export function sampleMission(mission: Mission, time: number): FlightSample {
   const t = Math.min(mission.duration, Math.max(0, time))
   const position = t / mission.sampleInterval
   const i = Math.min(mission.length - 2, Math.floor(position))
-  const k = position - i
+  let k = position - i
   const c = mission.channels
-  const lerp = (channel: Float64Array) => channel[i] + (channel[i + 1] - channel[i]) * k
-  const x = lerp(c.x)
-  const y = lerp(c.y)
-  const vx = lerp(c.vx)
-  const vy = lerp(c.vy)
+  let lerp = (channel: Float64Array) => channel[i] + (channel[i + 1] - channel[i]) * k
+  // The sample interval that contains touchdown: before it, move toward the exact touchdown
+  // state (so the last tenth of a second keeps the real sink rate, about 1.4 m/s); after it,
+  // the stage stands on the deck.
+  const td = mission.landing.touchdown
+  const ti = i * mission.sampleInterval
+  let x: number
+  let y: number
+  let vx: number
+  let vy: number
+  let after = false
+  if (td > ti && td < ti + mission.sampleInterval) {
+    if (t >= td) {
+      after = true
+      k = 1
+      lerp = (channel: Float64Array) => channel[i + 1]
+      x = c.x[i + 1]
+      y = c.y[i + 1]
+      vx = c.vx[i + 1]
+      vy = c.vy[i + 1]
+    } else {
+      const s = mission.landing.state
+      const u = (t - ti) / (td - ti)
+      x = c.x[i] + (s.x - c.x[i]) * u
+      y = c.y[i] + (s.y - c.y[i]) * u
+      vx = c.vx[i] + (s.vx - c.vx[i]) * u
+      vy = c.vy[i] + (s.vy - c.vy[i]) * u
+      k = 0
+      lerp = (channel: Float64Array) => channel[i]
+    }
+  } else {
+    x = lerp(c.x)
+    y = lerp(c.y)
+    vx = lerp(c.vx)
+    vy = lerp(c.vy)
+  }
   const stackAttached = c.stack[i] > 0.5
   // Mass jumps at separation; inside that one interval keep it consistent with the stack flag.
   const m = c.stack[i] === c.stack[i + 1] ? lerp(c.m) : c.m[i]
-  const engines = c.engines[i]
-  const throttle = c.throttle[i]
+  const engines = after ? c.engines[i + 1] : c.engines[i]
+  const throttle = after ? c.throttle[i + 1] : c.throttle[i]
   const state: Planar = { x, y, vx, vy, m }
   const altitude = altitudeOf(state)
   const speed = Math.hypot(vx, vy)
@@ -634,6 +673,73 @@ export function sampleMission(mission: Mission, time: number): FlightSample {
     gridFins: lerp(c.gridFins),
     legs: lerp(c.legs),
     stackAttached,
+  }
+}
+
+/** Forces on what is flying at time t, from the same model the flight was integrated with. */
+export type Forces = {
+  mass: number
+  /** Stage dry mass (plus the upper stack while attached), kg. */
+  dryMass: number
+  propellant: number
+  thrust: number
+  weight: number
+  drag: number
+  /** True while the engines push against the airflow: the model keeps only part of the drag. */
+  retro: boolean
+  /** Components along local up and downrange, N. */
+  thrustUp: number
+  thrustEast: number
+  dragUp: number
+  dragEast: number
+  netUp: number
+  netEast: number
+  /** Acceleration from the forces, m/s² (up and downrange). */
+  accelUp: number
+  accelEast: number
+  /** Lowest thrust one engine can give here, over the weight. */
+  minThrustToWeight: number
+  thrustToWeight: number
+}
+
+export function forcesAt(mission: Mission, time: number): Forces {
+  const s = sampleMission(mission, time)
+  const vehicle = s.stackAttached ? ASCENT : BOOSTER
+  const g = gravityAt(s.altitude)
+  const weight = s.mass * g
+  const thrust = s.thrust
+  const thrustUp = thrust * Math.cos(s.attitude)
+  const thrustEast = thrust * Math.sin(s.attitude)
+  const up = s.verticalSpeed
+  const east = s.horizontalSpeed
+  const speed = Math.hypot(up, east)
+  const retro = thrust > 0 && thrustUp * up + thrustEast * east < 0
+  const drag = speed > 0 ? aeroAt(vehicle, s.altitude, speed).dragForce * (retro ? (vehicle.retroDragFactor ?? 1) : 1) : 0
+  const dragUp = speed > 0 ? (-drag * up) / speed : 0
+  const dragEast = speed > 0 ? (-drag * east) / speed : 0
+  const onDeck = time >= mission.landing.touchdown
+  const netUp = onDeck ? 0 : thrustUp + dragUp - weight
+  const netEast = onDeck ? 0 : thrustEast + dragEast
+  const pressure = ambientPressure(Math.max(0, s.altitude))
+  const minThrust = Math.max(0, MERLIN_PROPULSION.minThrottle * MERLIN_PROPULSION.thrustVacuum - pressure * MERLIN_PROPULSION.exitArea)
+  return {
+    mass: s.mass,
+    dryMass: vehicle.dryMass,
+    propellant: s.propellant,
+    thrust,
+    weight,
+    drag,
+    retro,
+    thrustUp,
+    thrustEast,
+    dragUp,
+    dragEast,
+    netUp,
+    netEast,
+    accelUp: netUp / s.mass,
+    accelEast: netEast / s.mass,
+    minThrustToWeight: minThrust / weight,
+    thrustToWeight: thrust / weight,
   }
 }
 

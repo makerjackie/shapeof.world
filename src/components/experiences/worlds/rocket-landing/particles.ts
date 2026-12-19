@@ -4,8 +4,11 @@
  * Particles live in the ship frame and are driven by simulation time only: pausing freezes
  * them, scrubbing or looping re-simulates the last few seconds from the same seeds, so a given
  * moment always looks the same. Emission strength follows the throttle and how close the
- * nozzle is to the deck. Rates, sizes and colours are 示意 (the C0 storyboard's #2A2420 smoke,
- * white steam, orange fire), tuned by eye.
+ * nozzle is to the deck. Nothing is born within 2.5 m of the jet axis, so the flame is never
+ * buried. A low ring of brown soot and white steam rushes out across the deck at 20-40 m/s,
+ * slows within a second or two, hugs the first few metres above the deck, and drifts off with
+ * the wind once the engine stops; its underside takes the firelight. Rates, sizes and colours
+ * are 示意 (soot #5E5048, steam #D8D5CF, firelight #FFB070), tuned by eye against photographs.
  */
 
 import * as T from 'three'
@@ -19,6 +22,8 @@ export type EmitterState = {
   center: T.Vector3
   /** Engine lit. */
   firing: boolean
+  /** Seconds since the engine stopped at touchdown (0 while it runs). */
+  cutoff: number
 }
 
 const KIND_SMOKE = 0
@@ -33,9 +38,10 @@ void bake(vec2 uv, out vec4 c[1]) {
   float r = length(p);
   float n = rlFbm2(p * 2.2 + seed * 7.3, 5);
   float n2 = rlFbm2(p * 5.0 - seed * 3.1, 4);
-  // Billowed edge: lumps of several sizes eat into a round puff.
-  float shape = smoothstep(1.0, 0.5, r + 0.7 * (n - 0.5) + 0.3 * (n2 - 0.5));
-  float density = shape * (0.6 + 0.55 * n2);
+  float n3 = rlFbm2(p * 11.0 + seed * 1.7, 4);
+  // Billowed, torn edge: lumps of several sizes eat into a puff, and fine noise erodes it.
+  float shape = smoothstep(1.0, 0.35, r + 0.8 * (n - 0.5) + 0.35 * (n2 - 0.5));
+  float density = shape * (0.45 + 0.7 * n2) * smoothstep(0.18, 0.6, n3 + 0.55 * shape - 0.2);
   // Lit-from-above hint: brighter toward the top edge of each billow, with lumpy self-shadow.
   float top = clamp(0.45 + 0.6 * p.y + 0.55 * (n - 0.5) + 0.25 * (n2 - 0.5), 0.0, 1.0);
   c[0] = vec4(top, n2, 0.0, clamp(density, 0.0, 1.0));
@@ -102,19 +108,20 @@ void main() {
   float lambert = clamp(dot(n, sunViewDir) * 0.5 + 0.5, 0.0, 1.0);
   float forward = pow(clamp(-sunViewDir.z, 0.0, 1.0), 3.0);
   vec3 color;
+  // Firelight from the deck below: on the underside of each puff, strongest near the flame.
+  float under = (0.35 + 0.65 * pow(1.0 - t.r, 2.0)) * smoothstep(10.0, 0.0, vShipY);
   if (kind < 0.5) {
-    // Kerosene soot: dark brown, its underside lit orange by the fire.
-    vec3 albedo = vec3(0.036, 0.029, 0.024) * (0.75 + 0.5 * t.g);
-    color = albedo * (sunColor * (0.08 + 0.92 * lambert * t.r * t.r) + ambient * (0.45 + 0.55 * t.r));
-    color += fireColor * vHeat * pow(1.0 - t.r, 2.0) * 0.6 * smoothstep(10.0, 0.0, vShipY);
+    // Kerosene soot (#5E5048).
+    vec3 albedo = vec3(0.11, 0.08, 0.062) * (0.8 + 0.4 * t.g);
+    color = albedo * (sunColor * (0.12 + 0.88 * lambert * t.r) + ambient * (0.5 + 0.5 * t.r) + fireColor * vHeat * under * 3.0);
   } else if (kind < 1.5) {
-    vec3 albedo = vec3(0.72, 0.73, 0.74);
-    color = albedo * (sunColor * (0.12 + 0.88 * lambert * t.r + forward * 1.2) + ambient * (0.6 + 0.5 * t.r));
-    color += fireColor * vHeat * pow(1.0 - t.r, 2.0) * 0.4 * smoothstep(10.0, 0.0, vShipY);
+    // Steam (#D8D5CF), bright toward the sun.
+    vec3 albedo = vec3(0.69, 0.66, 0.62);
+    color = albedo * (sunColor * (0.1 + 0.8 * lambert * t.r + forward * 0.9) + ambient * (0.55 + 0.45 * t.r) + fireColor * vHeat * under * 1.6);
   } else {
     float core = smoothstep(0.2, 0.9, t.a);
-    color = fireColor * (0.6 + 1.6 * core) * vData.z * 2.2;
-    gl_FragColor = vec4(color * alpha, alpha * 0.25);
+    color = fireColor * (0.5 + 1.2 * core) * vData.z * 1.6;
+    gl_FragColor = vec4(color * alpha, alpha * 0.2);
     return;
   }
   gl_FragColor = vec4(color * alpha, alpha);
@@ -154,8 +161,8 @@ function rng(seed: number) {
 }
 
 export function buildParticles(renderer: T.WebGLRenderer, quality: 'high' | 'low') {
-  const capacity = quality === 'high' ? 1100 : 480
-  const rateScale = quality === 'high' ? 1 : 0.42
+  const capacity = quality === 'high' ? 1400 : 560
+  const rateScale = quality === 'high' ? 1 : 0.4
   const [puff] = bakeTextures(renderer, { width: 512, height: 512, outputs: 1, shader: PUFF_BAKE })
   puff.wrapS = T.ClampToEdgeWrapping
   const geometry = new T.InstancedBufferGeometry()
@@ -235,57 +242,58 @@ export function buildParticles(renderer: T.WebGLRenderer, quality: 'high' | 'low
     p.rot = random() * Math.PI * 2
     p.spin = (random() - 0.5) * 0.6
     if (kind === KIND_FIRE) {
-      const r = 0.8 + random() * 3
-      const speed = 16 + random() * 22
+      // Burning gas thrown out along the deck with the wall jet.
+      const r = 2.5 + random() * 3
+      const speed = 22 + random() * 20
       p.x = c.x + Math.cos(a) * r
       p.z = c.z + Math.sin(a) * r
-      p.y = 0.8 + random() * 1.5
+      p.y = 0.4 + random() * 1.0
       p.vx = Math.cos(a) * speed
       p.vz = Math.sin(a) * speed
-      p.vy = 0.5 + random() * 2.5
-      p.life = 0.45 + random() * 0.7
-      p.size0 = 2.2 + random() * 1.5
-      p.size1 = 6 + random() * 4
-      p.drag = 1.6
-      p.buoyancy = 2
-      p.opacity = 0.85
+      p.vy = 0.3 + random() * 1.2
+      p.life = 0.35 + random() * 0.5
+      p.size0 = 1.6 + random() * 1.4
+      p.size1 = 4 + random() * 3
+      p.drag = 1.8
+      p.buoyancy = 1
+      p.opacity = 0.75
     } else if (kind === KIND_SMOKE) {
-      const r = 2 + random() * 5
-      const speed = 8 + random() * 16
+      const r = 3 + random() * 5
+      const speed = 20 + random() * 20
       p.x = c.x + Math.cos(a) * r
       p.z = c.z + Math.sin(a) * r
-      p.y = 1.2 + random() * 2
+      p.y = 0.5 + random() * 1.6
       p.vx = Math.cos(a) * speed
       p.vz = Math.sin(a) * speed
-      p.vy = 0.3 + random() * 1.8
-      p.life = 5 + random() * 6
-      p.size0 = 2.5 + random() * 2.5
-      p.size1 = 9 + random() * 9
-      p.drag = 0.5
-      p.buoyancy = 1.3
-      p.opacity = 0.82
+      p.vy = 0.2 + random() * 1.0
+      p.life = 4 + random() * 4
+      p.size0 = 2 + random() * 2.5
+      p.size1 = 7 + random() * 7
+      p.drag = 1.3
+      p.buoyancy = 0.7
+      p.opacity = 0.26
     } else {
-      const r = 5 + random() * 12
-      const speed = 3 + random() * 9
+      const r = 3 + random() * 7
+      const speed = 16 + random() * 20
       p.x = c.x + Math.cos(a) * r
       p.z = c.z + Math.sin(a) * r
-      p.y = 0.8 + random() * 1.5
+      p.y = 0.4 + random() * 1.4
       p.vx = Math.cos(a) * speed
       p.vz = Math.sin(a) * speed
-      p.vy = 1.5 + random() * 3
-      p.life = 3.5 + random() * 4
-      p.size0 = 3.5 + random() * 2.5
-      p.size1 = 9 + random() * 7
-      p.drag = 0.7
-      p.buoyancy = 1.2
-      p.opacity = 0.5
+      p.vy = 0.4 + random() * 1.4
+      p.life = 3 + random() * 3.5
+      p.size0 = 2.5 + random() * 3
+      p.size1 = 8 + random() * 7
+      p.drag = 1.1
+      p.buoyancy = 1.0
+      p.opacity = 0.15
     }
   }
 
   function step(dt: number, state: EmitterState, time: number) {
     const random = rng(Math.floor(time * 240) * 2654435761)
     const s = state.firing ? state.impinge : 0
-    const rates = [46 * s * rateScale, 11 * s * rateScale, 95 * s * rateScale]
+    const rates = [60 * s * rateScale, 34 * s * rateScale, 70 * s * rateScale]
     for (let kind = 0; kind < 3; kind++) {
       carry[kind] += rates[kind] * dt
       while (carry[kind] >= 1) {
@@ -363,7 +371,7 @@ export function buildParticles(renderer: T.WebGLRenderer, quality: 'high' | 'low
       const p = pool[i]
       const u = p.age / p.life
       const size = p.size0 + (p.size1 - p.size0) * Math.sqrt(u)
-      const fadeIn = Math.min(1, p.age / (p.kind === KIND_FIRE ? 0.06 : 0.35))
+      const fadeIn = Math.min(1, p.age / (p.kind === KIND_FIRE ? 0.05 : 0.2))
       const fadeOut = p.kind === KIND_FIRE ? 1 - u : Math.pow(1 - u, 1.4)
       posArray[n * 3] = p.x
       posArray[n * 3 + 1] = p.y

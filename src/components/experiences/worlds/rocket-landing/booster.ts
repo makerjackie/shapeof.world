@@ -33,11 +33,14 @@ import {
 
 const R = BODY_RADIUS
 const TAU = Math.PI * 2
+const DEG = Math.PI / 180
 const TANK_LENGTH = INTERSTAGE_BOTTOM - ENGINE_BAY
 const CIRCUMFERENCE = TAU * R
-/** Top of the nozzle bell (where it meets the boot), m above the exit plane. */
-const BELL_TOP = ENGINE_BAY - 0.22
-const THROAT_RADIUS = 0.28
+/** Throat height above the exit plane and throat radius, m (示意). */
+const THROAT_HEIGHT = 1.25
+const THROAT_RADIUS = 0.13
+/** Top of the combustion chamber (the injector face), m above the exit plane. */
+const CHAMBER_TOP = 1.95
 
 export type BoosterPose = {
   /** 0 stowed .. 1 locked. */
@@ -73,6 +76,9 @@ uniform sampler2D marks;
 uniform vec2 sizeM;
 uniform float baseY;
 uniform vec2 texel;
+uniform vec4 legX;
+uniform vec3 legSpan; // hinge height, tip height, root width
+uniform float raceX;
 
 float heightAt(vec2 m) {
   float y = baseY + m.y;
@@ -97,44 +103,67 @@ float heightAt(vec2 m) {
   return h;
 }
 
+float wrapDist(float x, float centre) {
+  float d = abs(x - centre);
+  return min(d, sizeM.x - d);
+}
+
 void bake(vec2 uv, out vec4 c[3]) {
   vec2 m = uv * sizeM;
   float y = baseY + m.y;
   float x = m.x;
   vec4 mk = texture(marks, uv);
 
-  vec3 paint = vec3(0.74, 0.745, 0.735) * (0.975 + 0.035 * rlNoise2(m * 2.3));
+  // White paint (#EDEDEA); warmth comes from the light, not the material.
+  vec3 paint = vec3(0.846, 0.846, 0.823) * (0.97 + 0.04 * rlNoise2(m * 2.3));
   paint = mix(paint, vec3(0.022, 0.022, 0.024), mk.r);
   paint = mix(paint, vec3(0.55, 0.12, 0.08), mk.g);
 
-  // Re-entry soot: the entry-burn plume wraps the stage. Heavier low down, on one side, and in a
-  // band under the interstage; streaked along the flow. Older flights leave a grey film.
+  // Re-entry soot laid down by the entry-burn plume wrapping the stage. Coverage by height
+  // above the nozzle exit: about 80 % below 20 m, about half from 20 to 35 m, 10-20 % above in
+  // thin runs. Streaked along the body (0.2-1.5 m wide), heavier on one side, gathering at the
+  // weld seams and beside the raceway. 示意: a pattern after photographs of flown stages.
   float side = 0.5 + 0.5 * cos(6.2831853 * (uv.x - 0.30));
-  float low = smoothstep(34.0, 2.5, y);
-  float band = smoothstep(35.0, 40.2, y) * 0.45;
-  // Mottled film rather than stripes: warped, mostly isotropic blotches, slightly drawn out
-  // along the flow, plus sparse thin runs.
-  vec2 warp = vec2(rlFbm2(m * 0.3 + 3.0, 4), rlFbm2(m * 0.3 + 9.0, 4)) - 0.5;
-  float mottled = rlFbm2(m * vec2(0.62, 0.3) + warp * 3.0, 5);
-  float streaks = rlFbm2(vec2(x * 6.5 + warp.x * 7.0, y * 0.14), 4);
-  float fine = rlFbm2(vec2(x * 16.0 + warp.y * 9.0, y * 0.5) + 13.0, 4);
-  float blotch = rlFbm2(vec2(x, y) * 0.28 + 5.0, 5);
-  float cover = (0.1 + 0.72 * low + band) * (0.5 + 0.5 * side);
-  float soot = smoothstep(0.22, 0.78, cover + 0.62 * (mottled - 0.5) + 0.3 * (blotch - 0.5) + 0.18 * (streaks - 0.5));
-  soot = max(soot, smoothstep(0.68, 0.9, fine) * cover * 0.6);
-  // Paint under the raceway and in weld grooves holds more soot.
-  float film = smoothstep(0.28, 0.72, rlFbm2(vec2(x * 1.6, y * 0.07) + 31.0, 4)) * (0.2 + 0.55 * low);
-  vec3 grime = vec3(0.34, 0.32, 0.295);
-  vec3 sootDark = vec3(0.026, 0.024, 0.022);
-  vec3 sootBrown = vec3(0.085, 0.064, 0.048);
-  vec3 albedo = mix(paint, grime, film * 0.6);
-  vec3 sootColor = mix(sootBrown, sootDark, smoothstep(0.3, 0.85, soot + 0.22 * fine));
-  albedo = mix(albedo, sootColor, soot * 0.96);
-  // Thin clean runs where the flow scrubbed the soot off.
-  float runs = smoothstep(0.78, 0.95, rlNoise2(vec2(x * 7.0, y * 0.05 + 3.0))) * soot * 0.35;
-  albedo = mix(albedo, grime * 1.2, runs);
+  vec2 warp = vec2(rlFbm2(m * vec2(0.25, 0.05) + 3.0, 4), rlFbm2(m * vec2(0.25, 0.05) + 9.0, 4)) - 0.5;
+  float wide = rlFbm2(vec2(x * 1.25 + warp.x * 2.5, y * 0.045), 5);
+  float narrow = rlFbm2(vec2(x * 4.2 + warp.y * 3.0, y * 0.08) + 7.0, 4);
+  float blotch = rlFbm2(m * vec2(0.3, 0.16) + 3.0, 4);
+  float field = 0.5 * wide + 0.28 * narrow + 0.22 * blotch;
+  float threshold = mix(0.37, 0.485, smoothstep(17.0, 23.0, y));
+  threshold = mix(threshold, 0.6, smoothstep(31.0, 37.0, y));
+  threshold -= 0.04 * (side - 0.5);
+  float weld = 0.0;
+  for (int i = 0; i < 7; i++) {
+    float yk = float(i) == 0.0 ? 4.6 : (float(i) == 1.0 ? 10.9 : (float(i) == 2.0 ? 17.1 : (float(i) == 3.0 ? 23.3 : (float(i) == 4.0 ? 28.4 : (float(i) == 5.0 ? 34.6 : 39.9)))));
+    weld = max(weld, exp(-pow((y - yk) / 0.09, 2.0)));
+  }
+  float race = exp(-pow(wrapDist(x, raceX) / 0.45, 2.0));
+  threshold -= 0.05 * weld + 0.04 * race;
+  float soot = smoothstep(threshold - 0.035, threshold + 0.035, field);
+  // Up high, only thin runs survive.
+  float runs = smoothstep(0.62, 0.7, rlFbm2(vec2(x * 7.0, y * 0.05) + 21.0, 4)) * smoothstep(30.0, 38.0, y);
+  soot = max(soot, runs * 0.85);
+  // Leg shadows: the stowed legs covered the paint during entry, leaving four clean white
+  // tapered stripes (the most recognisable mark of a flown stage).
+  float legShade = 0.0;
+  for (int i = 0; i < 4; i++) {
+    float lx = legX[i];
+    float tt = clamp((y - legSpan.x) / (legSpan.y - legSpan.x), 0.0, 1.0);
+    float halfW = 0.5 * legSpan.z * (1.0 - 0.55 * tt) + 0.06;
+    float inside = smoothstep(halfW + 0.05, halfW - 0.05, wrapDist(x, lx));
+    inside *= smoothstep(legSpan.x - 1.2, legSpan.x - 0.6, y) * smoothstep(legSpan.y + 0.15, legSpan.y - 0.6, y);
+    legShade = max(legShade, inside);
+  }
+  soot *= 1.0 - legShade;
+  // Soot density varies: thin soot reads grey, thick soot near black (#3A3734 to #1C1B1A).
+  float thick = 0.55 + 0.45 * rlFbm2(vec2(x * 2.0, y * 0.12) + 41.0, 4);
+  vec3 sootColor = mix(vec3(0.042, 0.038, 0.034), vec3(0.0116, 0.011, 0.0103), smoothstep(0.45, 0.85, thick));
+  float film = smoothstep(0.35, 0.8, rlFbm2(vec2(x * 1.6, y * 0.07) + 31.0, 4)) * 0.25 * (1.0 - legShade);
+  vec3 albedo = mix(paint, vec3(0.42, 0.405, 0.385), film);
+  albedo = mix(albedo, sootColor, soot * mix(0.72, 0.98, thick));
 
-  float rough = mix(0.38, 0.84, soot) + 0.06 * (fine - 0.5) + film * 0.08;
+  float rough = mix(0.32, 0.82, soot) + film * 0.08 - legShade * 0.05;
+  float fine = rlFbm2(m * 3.0 + 13.0, 3);
 
   float h0 = heightAt(m);
   float hx = heightAt(m + vec2(texel.x, 0.0));
@@ -191,13 +220,17 @@ void bake(vec2 uv, out vec4 c[1]) {
 
 const LEG_BAKE = /* glsl */ `
 void bake(vec2 uv, out vec4 c[2]) {
+  // Black carbon (#1D1E20) with soot and scuffs, heavier toward the foot (the end nearest the
+  // flame when deployed). 示意.
   vec2 m = uv * vec2(1.0, 8.5);
-  vec3 carbon = vec3(0.01, 0.01, 0.011);
-  float dust = smoothstep(0.4, 0.85, rlFbm2(vec2(m.x * 6.0, m.y * 0.5), 5)) * (0.35 + 0.65 * smoothstep(8.5, 1.0, m.y));
-  float edge = smoothstep(0.42, 0.5, abs(uv.x - 0.5));
-  vec3 albedo = mix(carbon, vec3(0.075, 0.07, 0.066), dust * 0.6 + edge * 0.3);
+  vec3 carbon = vec3(0.0123, 0.0130, 0.0144);
+  float soot = smoothstep(0.42, 0.8, rlFbm2(vec2(m.x * 5.0, m.y * 0.6), 5)) * (0.3 + 0.7 * smoothstep(2.0, 8.5, m.y));
+  float scuff = smoothstep(0.7, 0.9, rlFbm2(vec2(m.x * 14.0, m.y * 2.0) + 7.0, 4));
+  float edge = smoothstep(0.44, 0.5, abs(uv.x - 0.5));
+  vec3 albedo = mix(carbon, vec3(0.006, 0.0055, 0.005), soot * 0.7);
+  albedo = mix(albedo, vec3(0.05, 0.05, 0.052), scuff * 0.4 + edge * 0.25);
   c[0] = vec4(albedo, 1.0);
-  c[1] = vec4(1.0, 0.78 + dust * 0.15, 0.0, 1.0);
+  c[1] = vec4(1.0, 0.62 + soot * 0.2 + scuff * 0.08, 0.0, 1.0);
 }
 `
 
@@ -230,15 +263,16 @@ function drawMarks(ctx: CanvasRenderingContext2D, width: number, height: number)
   const rollX = stationU((200 * Math.PI) / 180) * CIRCUMFERENCE + 1.35
   for (let i = 0; i < 6; i++) {
     ctx.fillStyle = black
-    ctx.fillRect(rollX + (i % 2) * 0.42, topY(14.2 - i * 0.42), 0.42, 0.42)
+    ctx.fillRect(rollX + (i % 2) * 0.42, topY(7.2 - i * 0.42), 0.42, 0.42)
   }
   // A thin roll line down the barrel opposite the raceway.
   ctx.fillStyle = black
   ctx.fillRect(stationU(Math.PI) * CIRCUMFERENCE - 0.02, topY(33.5), 0.04, 27)
-  // Serial: TM-1, reading up the body (where a logo might be on a real vehicle).
+  // Serial: TM-1, reading up the body (where a logo might be on a real vehicle); high enough that
+  // the soot only takes part of it.
   const serialX = stationU((200 * Math.PI) / 180) * CIRCUMFERENCE - 0.9
   ctx.save()
-  ctx.translate(serialX, topY(22.5))
+  ctx.translate(serialX, topY(12.5))
   ctx.rotate(-Math.PI / 2)
   ctx.fillStyle = black
   ctx.font = '700 1.75px "Inter", "Helvetica Neue", Arial, sans-serif'
@@ -264,30 +298,79 @@ function drawMarks(ctx: CanvasRenderingContext2D, width: number, height: number)
 // ---------------------------------------------------------------------------------------------
 // Geometry
 
-function bellProfile(segments = 22): Array<T.Vector2> {
+/**
+ * Bell contour from the throat to the exit: a Rao-style thrust-optimised bell approximated by a
+ * quadratic Bézier, 30° just past the throat and about 8° at the exit, about 1.25 m long.
+ * Above the throat a short converging section and the combustion chamber, closed by the
+ * injector face, so the inside of the engine is never see-through. Dimensions 示意 (exit from
+ * the derived 0.93 m; throat about 0.26 m across).
+ */
+function bellProfile(segments = 26): Array<T.Vector2> {
+  const rt = THROAT_RADIUS
+  const re = NOZZLE_EXIT_RADIUS
+  const L = THROAT_HEIGHT
+  const tn = Math.tan(30 * DEG)
+  const te = Math.tan(8 * DEG)
+  const x1 = (re - rt - te * L) / (tn - te)
+  const r1 = rt + tn * x1
   const points: Array<T.Vector2> = []
+  // Chamber and converging section above the throat (top first).
+  points.push(new T.Vector2(0.0, CHAMBER_TOP + 0.02))
+  points.push(new T.Vector2(0.17, CHAMBER_TOP))
+  points.push(new T.Vector2(0.22, CHAMBER_TOP - 0.06))
+  points.push(new T.Vector2(0.22, L + 0.2))
+  points.push(new T.Vector2(0.17, L + 0.08))
   for (let i = 0; i <= segments; i++) {
     const s = i / segments
-    const y = BELL_TOP * (1 - s)
-    const r = THROAT_RADIUS + (NOZZLE_EXIT_RADIUS - THROAT_RADIUS) * (1 - (1 - s) ** 2.2)
-    points.push(new T.Vector2(r, y))
+    // Quadratic Bézier: axial distance below the throat and radius.
+    const ax = 2 * (1 - s) * s * x1 + s * s * L
+    const r = (1 - s) * (1 - s) * rt + 2 * (1 - s) * s * r1 + s * s * re
+    points.push(new T.Vector2(r, L - ax))
   }
-  // Bottom to top, so the lathe's front faces point outward.
+  // Top to bottom: reverse so the lathe's front faces point outward.
   return points.reverse()
 }
 
 function nozzleGeometries(radial: number) {
-  const outer = new T.LatheGeometry(bellProfile(), radial)
+  const profile = bellProfile()
+  const outer = new T.LatheGeometry(profile, radial)
   const inner = new T.LatheGeometry(
-    bellProfile().map((p) => new T.Vector2(p.x - 0.012, p.y)),
+    profile.map((p) => new T.Vector2(Math.max(0, p.x - 0.01), p.y)),
     radial,
   )
-  const lip = new T.TorusGeometry(NOZZLE_EXIT_RADIUS - 0.004, 0.018, 8, radial).rotateX(Math.PI / 2)
-  const stiffener = new T.TorusGeometry(NOZZLE_EXIT_RADIUS - 0.03, 0.022, 8, radial).rotateX(Math.PI / 2).translate(0, 0.32, 0)
-  const ring2 = new T.TorusGeometry(THROAT_RADIUS + 0.09, 0.03, 8, radial).rotateX(Math.PI / 2).translate(0, BELL_TOP * 0.72, 0)
-  const outerAll = mergeGeometries([outer, lip, stiffener, ring2])
-  ;[outer, lip, stiffener, ring2].forEach((g) => g.dispose())
-  // A disc just inside the exit for the glow of a lit engine.
+  // Inner wall colour and glow along the bell: copper and hot near the throat, sooty toward the exit.
+  const pos = inner.getAttribute('position')
+  const colors = new Float32Array(pos.count * 3)
+  const glow = new Float32Array(pos.count)
+  for (let i = 0; i < pos.count; i++) {
+    const y = pos.getY(i)
+    const nearThroat = Math.min(1, Math.max(0, (y - THROAT_HEIGHT * 0.45) / (THROAT_HEIGHT * 0.55)))
+    // #2A2622 sooty wall, toward copper (#7a4a33) near the throat; the chamber is dark.
+    const chamber = y > THROAT_HEIGHT + 0.05 ? 1 : 0
+    colors[i * 3] = chamber ? 0.02 : 0.023 + (0.17 - 0.023) * nearThroat ** 1.5
+    colors[i * 3 + 1] = chamber ? 0.017 : 0.019 + (0.065 - 0.019) * nearThroat ** 1.5
+    colors[i * 3 + 2] = chamber ? 0.015 : 0.016 + (0.032 - 0.016) * nearThroat ** 1.5
+    glow[i] = chamber ? 1 : 0.08 + 0.92 * nearThroat ** 2
+  }
+  inner.setAttribute('color', new T.BufferAttribute(colors, 3))
+  inner.setAttribute('glow', new T.BufferAttribute(glow, 1))
+  // Outer wall: dark, heat-tinted bands near the exit (bronze and a little blue). 示意
+  const opos = outer.getAttribute('position')
+  const ocolors = new Float32Array(opos.count * 3)
+  for (let i = 0; i < opos.count; i++) {
+    const y = opos.getY(i)
+    const band = Math.exp(-(((y - 0.42) / 0.16) ** 2))
+    const blue = Math.exp(-(((y - 0.7) / 0.12) ** 2))
+    ocolors[i * 3] = 0.03 + 0.05 * band + 0.005 * blue
+    ocolors[i * 3 + 1] = 0.028 + 0.03 * band + 0.012 * blue
+    ocolors[i * 3 + 2] = 0.027 + 0.012 * band + 0.03 * blue
+  }
+  outer.setAttribute('color', new T.BufferAttribute(ocolors, 3))
+  const lip = new T.TorusGeometry(NOZZLE_EXIT_RADIUS - 0.004, 0.016, 8, radial).rotateX(Math.PI / 2)
+  const lipColors = new Float32Array(lip.getAttribute('position').count * 3).fill(0.035)
+  lip.setAttribute('color', new T.BufferAttribute(lipColors, 3))
+  const outerAll = mergeGeometries([outer.toNonIndexed(), lip.toNonIndexed()])
+  ;[outer, lip].forEach((g) => g.dispose())
   return { outer: outerAll, inner }
 }
 
@@ -327,12 +410,7 @@ function ggPipeGeometry(radialSegments: number) {
     new T.Vector3(0, 0.55, 0.07),
     new T.Vector3(0, 0.3, 0.12),
   ])
-  const tube = new T.TubeGeometry(curve, 16, 0.075, radialSegments, false)
-  const flange = new T.TorusGeometry(0.078, 0.014, 6, radialSegments).rotateX(Math.PI / 2).translate(0, 0.3, 0.12)
-  const merged = mergeGeometries([tube, flange])
-  tube.dispose()
-  flange.dispose()
-  return merged
+  return new T.TubeGeometry(curve, 16, 0.075, radialSegments, false)
 }
 
 /** Where each gas-generator pipe sits beside its nozzle: (x, z, yaw). */
@@ -373,9 +451,9 @@ function gridFinGeometry(quality: BoosterQuality) {
     chamfer.translate(x1 - 0.06, 0, sz * (width / 2 - 0.06))
     add(chamfer)
   }
-  // Diagonal lattice at ±45°, clipped to the frame.
+  // Diagonal lattice at ±45°, clipped to the frame. Webs about 1/13 of the cell pitch.
   const pitch = quality === 'high' ? 0.115 : 0.16
-  const web = quality === 'high' ? 0.009 : 0.016
+  const web = quality === 'high' ? 0.0064 : 0.012
   for (const dir of [1, -1]) {
     for (let c = -3; c <= 3; c += pitch / Math.SQRT2) {
       // Line: z = dir * (x - x0) + c * ... parametrised by offset c along the normal.
@@ -421,12 +499,15 @@ function gridFinGeometry(quality: BoosterQuality) {
     const x = pos.getX(i)
     const y = pos.getY(i)
     const z = pos.getZ(i)
+    // Burnt titanium: grey (#5A5752 to #34312E), darkest at the outboard edge and the face that
+    // met the flow, with a faint bronze or blue heat tint. 示意
     const out = Math.min(1, Math.max(0, (x - x0) / span))
     const n = 0.5 + 0.5 * Math.sin(x * 9.1 + z * 7.3) * Math.cos(z * 5.7 - x * 3.1)
-    const burn = 0.35 + 0.45 * out + 0.15 * n - 0.12 * Math.sign(y)
-    colors[i * 3] = 0.34 - 0.2 * burn
-    colors[i * 3 + 1] = 0.335 - 0.2 * burn
-    colors[i * 3 + 2] = 0.34 - 0.18 * burn + 0.025 * n
+    const burn = Math.min(1, 0.25 + 0.55 * out + 0.2 * n - 0.1 * Math.sign(y))
+    const tint = Math.sin(x * 3.1 + z * 2.3)
+    colors[i * 3] = 0.102 - 0.07 * burn + 0.008 * Math.max(0, tint)
+    colors[i * 3 + 1] = 0.0953 - 0.066 * burn + 0.002 * tint
+    colors[i * 3 + 2] = 0.0844 - 0.058 * burn + 0.01 * Math.max(0, -tint)
   }
   merged.setAttribute('color', new T.BufferAttribute(colors, 3))
   return merged
@@ -461,25 +542,30 @@ function coldGasPodGeometry() {
   return merged
 }
 
-/** A tapered leg beam: local +Y along the leg from the hinge, +Z outward when stowed. */
+/**
+ * A tapered leg beam: local +Y along the leg from the hinge, +Z outward when stowed. Wide and
+ * deep at the root (about 1.1 m) and narrow at the foot (about 0.5 m), with a ridged inner
+ * face so it reads as a truss member rather than a plank. 示意 shape.
+ */
 function legGeometry() {
   const L = LEG.length
-  const geometry = new T.BoxGeometry(1, L, 1, 2, 24, 2).translate(0, L / 2, 0)
+  const geometry = new T.BoxGeometry(1, L, 1, 4, 24, 2).translate(0, L / 2, 0)
   const pos = geometry.getAttribute('position')
   const uv = geometry.getAttribute('uv')
   for (let i = 0; i < pos.count; i++) {
     const t = pos.getY(i) / L
-    const width = 0.86 - 0.36 * t
-    const thick = 0.44 - 0.2 * t
+    const width = 1.1 - 0.6 * t
+    const thick = 0.5 - 0.24 * t
     const x = pos.getX(i)
     const z = pos.getZ(i)
-    // Outer face (z > 0) rounded like the body it lies against.
-    const bulge = z > 0 ? 0.06 * (1 - (2 * x) ** 2) : 0
-    pos.setXYZ(i, x * width, pos.getY(i), z * thick + bulge + 0.02)
+    // Outer face (z > 0) rounded like the body it lies against; inner face pinched to a ridge.
+    const bulge = z > 0 ? 0.07 * (1 - (2 * x) ** 2) : 0
+    const pinch = z < 0 ? 1 - 0.55 * Math.abs(2 * x) : 1
+    pos.setXYZ(i, x * width * (z < 0 ? 0.92 : 1), pos.getY(i), z * thick * pinch + bulge + 0.02)
     uv.setXY(i, x + 0.5, t)
   }
   geometry.computeVertexNormals()
-  const foot = new T.BoxGeometry(0.5, 0.5, 0.32).translate(0, L - 0.1, 0.0)
+  const foot = new T.BoxGeometry(0.42, 0.42, 0.28).translate(0, L - 0.1, 0.0)
   const merged = mergeGeometries([geometry.toNonIndexed(), foot.toNonIndexed()])
   geometry.dispose()
   foot.dispose()
@@ -487,8 +573,8 @@ function legGeometry() {
 }
 
 function footPadGeometry() {
-  // Disc whose rest normal is +Z (flat against the body when stowed).
-  const pad = new T.CylinderGeometry(0.5, 0.56, 0.12, 28).rotateX(Math.PI / 2)
+  // A flat dark pad whose rest normal is +Z (flat against the body when stowed).
+  const pad = new T.CylinderGeometry(0.52, 0.55, 0.09, 28).rotateX(Math.PI / 2)
   const ball = new T.SphereGeometry(0.16, 16, 12).translate(0, 0, -0.12)
   const merged = mergeGeometries([pad.toNonIndexed(), ball.toNonIndexed()])
   pad.dispose()
@@ -550,6 +636,9 @@ export function buildBooster(renderer: T.WebGLRenderer, quality: BoosterQuality)
       sizeM: { value: new T.Vector2(CIRCUMFERENCE, TANK_LENGTH) },
       baseY: { value: ENGINE_BAY },
       texel: { value: new T.Vector2(CIRCUMFERENCE / skinW, TANK_LENGTH / skinH) },
+      legX: { value: new T.Vector4(...STATIONS.map((a) => stationU(a) * CIRCUMFERENCE)) },
+      legSpan: { value: new T.Vector3(LEG.hingeHeight, LEG.hingeHeight + LEG.length, 1.1) },
+      raceX: { value: stationU(0) * CIRCUMFERENCE },
     },
     anisotropy,
     colorSpaceSRGB: [true, false, false],
@@ -609,27 +698,43 @@ export function buildBooster(renderer: T.WebGLRenderer, quality: BoosterQuality)
   )
   const interstageInside = keep(new T.MeshStandardMaterial({ color: '#0c0c0d', roughness: 0.8, side: T.BackSide }))
   const tankDome = keep(new T.MeshStandardMaterial({ color: '#8d8c88', roughness: 0.5, metalness: 0.6 }))
-  const titanium = keep(new T.MeshStandardMaterial({ vertexColors: true, metalness: 1, roughness: 0.52 }))
-  const darkMetal = keep(new T.MeshStandardMaterial({ color: '#3a3b3d', metalness: 0.8, roughness: 0.45 }))
-  const nozzleOuter = keep(new T.MeshStandardMaterial({ color: '#232325', metalness: 0.85, roughness: 0.48 }))
-  const nozzleInner = keep(
-    new T.MeshStandardMaterial({ color: '#7a4a33', metalness: 1, roughness: 0.42, side: T.BackSide }),
-  )
+  const titanium = keep(new T.MeshStandardMaterial({ vertexColors: true, metalness: 1, roughness: 0.66 }))
+  const darkMetal = keep(new T.MeshStandardMaterial({ color: '#2c2d2f', metalness: 0.8, roughness: 0.5 }))
+  const nozzleOuter = keep(new T.MeshStandardMaterial({ vertexColors: true, metalness: 0.9, roughness: 0.46 }))
+  const nozzleInner = keep(new T.MeshStandardMaterial({ vertexColors: true, metalness: 1, roughness: 0.5, side: T.BackSide }))
   const nozzleInnerLit = keep(
     new T.MeshStandardMaterial({
-      color: '#7a4a33',
+      vertexColors: true,
       metalness: 1,
-      roughness: 0.42,
+      roughness: 0.5,
       side: T.BackSide,
-      emissive: new T.Color(1, 0.62, 0.32),
+      emissive: new T.Color(1, 0.6, 0.3),
       emissiveIntensity: 0,
     }),
   )
-  const boot = keep(new T.MeshStandardMaterial({ color: '#4a4846', roughness: 0.9, metalness: 0 }))
+  // The lit wall glows most near the throat (attribute `glow`).
+  nozzleInnerLit.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute float glow;\nvarying float vGlow;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGlow = glow;')
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vGlow;')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= vGlow;')
+  }
+  nozzleInnerLit.customProgramCacheKey = () => 'rl-nozzle-glow'
+  const boot = keep(new T.MeshStandardMaterial({ color: '#3a3836', roughness: 0.9, metalness: 0 }))
   const shield = keep(new T.MeshStandardMaterial({ map: shieldAlbedo, roughnessMap: shieldOrm, roughness: 1, metalness: 0.05, side: T.DoubleSide }))
-  const leg = keep(new T.MeshStandardMaterial({ map: legAlbedo, roughnessMap: legOrm, roughness: 1, metalness: 0 }))
-  const steel = keep(new T.MeshStandardMaterial({ color: '#b9bcc0', metalness: 1, roughness: 0.22 }))
-  const cylinderPaint = keep(new T.MeshStandardMaterial({ color: '#2a2b2d', metalness: 0.3, roughness: 0.5 }))
+  const [legWeave] = bakeTextures(renderer, { width: 128, height: 128, outputs: 1, shader: TWILL_BAKE, anisotropy }).map(keep)
+  legWeave.wrapS = T.RepeatWrapping
+  legWeave.wrapT = T.RepeatWrapping
+  legWeave.repeat.set(12, 90)
+  const leg = keep(
+    new T.MeshStandardMaterial({ map: legAlbedo, roughnessMap: legOrm, normalMap: legWeave, normalScale: new T.Vector2(0.12, 0.12), roughness: 1, metalness: 0 }),
+  )
+  // Pusher: a dark grey cylinder over most of its length, a short, dull steel rod out of it.
+  const steel = keep(new T.MeshStandardMaterial({ color: '#6f7275', metalness: 1, roughness: 0.42 }))
+  const cylinderPaint = keep(new T.MeshStandardMaterial({ color: '#3a3c3f', metalness: 0.3, roughness: 0.55 }))
+  const padPaint = keep(new T.MeshStandardMaterial({ color: '#2b2c2e', metalness: 0.4, roughness: 0.6 }))
   const pod = keep(new T.MeshStandardMaterial({ color: '#d9d8d2', metalness: 0.1, roughness: 0.5 }))
 
   // --- Geometry
@@ -740,8 +845,8 @@ export function buildBooster(renderer: T.WebGLRenderer, quality: BoosterQuality)
   const legGeom = keep(legGeometry())
   const padGeom = keep(footPadGeometry())
   const hingeGeom = keep(hingeGeometry())
-  const tubeGeom = keep(new T.CylinderGeometry(0.11, 0.11, 1, high ? 16 : 10).translate(0, 0.5, 0))
-  const rodGeom = keep(new T.CylinderGeometry(0.07, 0.07, 1, high ? 14 : 8).translate(0, 0.5, 0))
+  const tubeGeom = keep(new T.CylinderGeometry(0.13, 0.13, 1, high ? 16 : 10).translate(0, 0.5, 0))
+  const rodGeom = keep(new T.CylinderGeometry(0.08, 0.08, 1, high ? 14 : 8).translate(0, 0.5, 0))
   const pivots: Array<T.Group> = []
   const pads: Array<T.Mesh> = []
   const struts: Array<{ tube: T.Mesh; rod: T.Mesh; body: T.Vector3; station: T.Group }> = []
@@ -760,7 +865,7 @@ export function buildBooster(renderer: T.WebGLRenderer, quality: BoosterQuality)
     beam.castShadow = true
     beam.receiveShadow = true
     pivot.add(beam)
-    const pad = new T.Mesh(padGeom, darkMetal)
+    const pad = new T.Mesh(padGeom, padPaint)
     pad.position.set(0, LEG.length + 0.05, 0.05)
     pad.castShadow = true
     pivot.add(pad)
@@ -808,7 +913,7 @@ export function buildBooster(renderer: T.WebGLRenderer, quality: BoosterQuality)
       const length = scratch.d.length()
       scratch.d.normalize()
       scratch.q.setFromUnitVectors(scratch.up, scratch.d)
-      const tubeLength = Math.min(length * 0.62, 3.1)
+      const tubeLength = length * 0.78
       s.tube.position.copy(scratch.b)
       s.tube.quaternion.copy(scratch.q)
       s.tube.scale.set(1, tubeLength, 1)
