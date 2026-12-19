@@ -10,7 +10,7 @@ import { readNumber } from '~/lib/share-state'
 import { altitudeReadout, fixed, missionClock, thousands } from './format'
 import { minimumThrustToWeight } from './landing-burn'
 import { RETURNING_STAGE } from './flight-model'
-import { PHASE_IDS, phaseAt, referenceMission, sampleMission, type PhaseId } from './mission'
+import { PHASE_IDS, phaseAt, referenceMission, referenceMissionBuildMs, sampleMission, type PhaseId } from './mission'
 import { PHASE_COPY } from './phases'
 import { RocketGuide } from './RocketGuide'
 import { FlightScene, type SceneHandle } from './Scene'
@@ -180,6 +180,7 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
       data-time={time.toFixed(1)}
       data-ready={atmosphereMs !== null}
       data-atmosphere-ms={atmosphereMs === null ? '' : Math.round(atmosphereMs)}
+      data-mission-ms={Math.round(referenceMissionBuildMs())}
       onPointerDown={interact}
       onWheel={interact}
     >

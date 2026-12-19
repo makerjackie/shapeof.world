@@ -333,6 +333,9 @@ export function buildReferenceMission(profile: MissionProfile = MISSION): Missio
   }
   const separationAttitude = flightPathAngle(state)
   const separationState = state
+  // Close the attached segment right at the separation instant, so resampling never blends the
+  // stack mass with the booster mass.
+  record(separationTime - 1e-6, state, { engines: 0, throttle: 0, attitude: separationAttitude, gridFins: 0, legs: 0, stack: 1 })
   state = { ...state, m: state.m - UPPER_STACK.mass }
 
   // --- Flip on cold gas ------------------------------------------------------------------
@@ -564,8 +567,9 @@ export function sampleMission(mission: Mission, time: number): FlightSample {
   const y = lerp(c.y)
   const vx = lerp(c.vx)
   const vy = lerp(c.vy)
-  const m = lerp(c.m)
   const stackAttached = c.stack[i] > 0.5
+  // Mass jumps at separation; inside that one interval keep it consistent with the stack flag.
+  const m = c.stack[i] === c.stack[i + 1] ? lerp(c.m) : c.m[i]
   const engines = c.engines[i]
   const throttle = c.throttle[i]
   const state: Planar = { x, y, vx, vy, m }
@@ -606,9 +610,19 @@ export function sampleMission(mission: Mission, time: number): FlightSample {
 }
 
 let cached: Mission | null = null
+let buildMilliseconds = 0
 
-/** The reference mission, built once per page. */
+/** The reference mission, built once per page (a few tens of milliseconds of main thread). */
 export function referenceMission(): Mission {
-  cached ??= buildReferenceMission()
+  if (!cached) {
+    const started = performance.now()
+    cached = buildReferenceMission()
+    buildMilliseconds = performance.now() - started
+  }
   return cached
+}
+
+/** How long the one-time build took on this device, for performance checks. */
+export function referenceMissionBuildMs(): number {
+  return buildMilliseconds
 }
