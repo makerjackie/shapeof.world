@@ -94,12 +94,16 @@ describe('focus sink', () => {
 
   it('always shows recognisable structure: a visible layer blurred by ≤ 12 px (haze ≤ 0.05 decade in all)', () => {
     let haze = 0
+    const hazeAt: string[] = []
     for (let s = -3.5; s >= -7; s -= 0.005) {
       const st = at(s)
       const ok = st.layers.some((l, i) => i >= st.top && i <= st.bottom && l.alpha >= 0.3 && l.blurPx <= 12)
-      if (!ok) haze += 0.005
+      if (!ok) {
+        haze += 0.005
+        hazeAt.push(`${s.toFixed(3)} [${st.layers.map((l) => `${l.blurPx.toFixed(0)}px/${l.alpha.toFixed(2)}`).join(' ')}]`)
+      }
     }
-    console.log(`featureless haze: ${haze.toFixed(3)} decade`)
+    console.log(`featureless haze: ${haze.toFixed(3)} decade${hazeAt.length ? ' at ' + hazeAt.join(', ') : ''}`)
     expect(haze).toBeLessThanOrEqual(0.05)
   })
 

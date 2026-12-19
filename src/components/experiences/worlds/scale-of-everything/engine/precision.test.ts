@@ -4,7 +4,7 @@ import { buildFrame, type Frame } from './frame'
 import { gpuScreen, referenceScreen, toF32 } from './gpu-emulation'
 import { probesForDraw } from './probes'
 import { placementInAncestor, relativePlacement } from './relative'
-import { createSpikeGraph, SPIKE_FOV_Y, SPIKE_VIEW_FRAME } from './spike-graph'
+import { createSpikeGraph, SPIKE_FOV_Y, SPIKE_S_MIN, SPIKE_VIEW_FRAME } from './spike-graph'
 import { K_MAX, type Viewport } from './visibility'
 
 const VP: Viewport = { width: 3840, height: 2160, fovY: SPIKE_FOV_Y }
@@ -58,7 +58,7 @@ describe('float32 precision of the full pipeline at 3840×2160', () => {
     const empty: number[] = []
     const failures: string[] = []
     const sweep: number[] = []
-    for (let i = -520; i <= 2100; i++) sweep.push(i / 100)
+    for (let i = Math.round(SPIKE_S_MIN * 100); i <= 2100; i++) sweep.push(i / 100)
     for (let i = 2105; i <= 2710; i += 5) sweep.push(i / 100)
     for (const s of sweep) {
       const m = measure(frameAt(s))

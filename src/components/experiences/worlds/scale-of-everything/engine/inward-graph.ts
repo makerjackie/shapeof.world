@@ -103,14 +103,14 @@ export function inwardNodeSpecs(skinInHand: Vec3): ScaleNodeSpec[] {
       offset: [0, 0, -LIVING_LAYER_TOP_M / 1e-4],
       // Living keratinocytes from 10 µm to 40 µm below the surface (the focus-sink lower layer).
       bounds: { min: [-2, -2, -0.3], max: [2, 2, 0] },
-      renderer: 'instanced', band: [-6.2, -0.2], axisChild: 'living-cell', focusWindow: NONE,
+      renderer: 'instanced', band: [-5.8, -0.2], axisChild: 'living-cell', focusWindow: NONE,
       sources: ['keratinocyte', 'skin'], label: { zh: '活细胞层', en: 'Living cell layer' },
       note: { zh: '细胞排列为示意', en: 'Cell arrangement is schematic' },
     },
     {
       id: 'living-cell', parent: 'living-layer', unitM: 1e-5, radiusM: KERATINOCYTE_DIAMETER_M / 2, sizeM: KERATINOCYTE_DIAMETER_M,
       offset: CELL_IN_LAYER,
-      renderer: 'mesh', band: [-6.2, -1.7], axisChild: 'nucleus', focusWindow: NONE,
+      renderer: 'mesh', band: [-5.8, -1.7], axisChild: 'nucleus', focusWindow: NONE,
       sources: ['keratinocyte', 'skin'], label: { zh: '活细胞（角质形成细胞）', en: 'Living cell (keratinocyte)' },
       note: { zh: '选哪一个细胞为示意', en: 'Which cell is schematic' },
     },
