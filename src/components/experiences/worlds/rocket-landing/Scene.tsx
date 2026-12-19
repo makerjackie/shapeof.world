@@ -268,13 +268,16 @@ function LandingRig(props: RigProps) {
   useEffect(() => {
     if (!props.ready) return
     const shipECEF = LAUNCH_FRAME.clone().multiply(new T.Matrix4().makeTranslation(...placement.point))
-    const env = captureSkyEnvironment(gl, props.generator.textures, shipECEF, sunECEF, new T.Vector3(0, 30, 0), OCEAN_ALBEDO, mobile ? 64 : 128)
+    const env = captureSkyEnvironment(gl, props.generator.textures, shipECEF, sunECEF, new T.Vector3(0, 30, 0), OCEAN_ALBEDO, mobile ? 128 : 256)
     scene.environment = env.environment
+    const material = ocean.material as OceanMaterial
+    material.uniforms.skyCube.value = env.cube.texture
     return () => {
       if (scene.environment === env.environment) scene.environment = null
+      if (material.uniforms.skyCube.value === env.cube.texture) material.uniforms.skyCube.value = null
       env.dispose()
     }
-  }, [props.ready, props.generator, gl, scene, placement, sunECEF, mobile])
+  }, [props.ready, props.generator, gl, scene, placement, sunECEF, mobile, ocean])
 
   useImperativeHandle(props.handle, () => ({
     resetCamera(animate: boolean) {
@@ -624,8 +627,8 @@ function LandingRig(props: RigProps) {
         <LaunchSite />
         <TrajectoryLine mission={mission} visibleRef={trajectoryVisible} />
         <group ref={ship} position={placement.point} rotation-x={placement.tilt}>
-          <primitive object={droneship.group} />
-          <group position-y={-DRONESHIP.freeboard}>
+          <primitive object={droneship.group} visible={!QUALITY_FLAGS.has('nobarge')} />
+          <group position-y={-DRONESHIP.freeboard} visible={!QUALITY_FLAGS.has('nosea')}>
             <primitive object={ocean} />
           </group>
           {plumes.map((plume, i) => (

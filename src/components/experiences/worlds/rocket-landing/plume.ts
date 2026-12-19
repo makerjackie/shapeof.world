@@ -208,7 +208,7 @@ export function buildPlume(quality: PlumeQuality) {
   const high = quality === 'high'
   const jetLength = 54
   const jetRadius = 5.2
-  const jetMaterial = volumeMaterial(0, high ? 30 : 16)
+  const jetMaterial = volumeMaterial(0, high ? 26 : 16)
   const jet = new T.Mesh(new T.CylinderGeometry(jetRadius, jetRadius, jetLength, 32, 1, false).translate(0, -jetLength / 2, 0), jetMaterial)
   jet.renderOrder = 3
   jet.frustumCulled = false
@@ -222,8 +222,8 @@ export function buildPlume(quality: PlumeQuality) {
   ggMaterial.uniforms.uLength.value = ggLength
   ggMaterial.uniforms.uRadius.value = 1.7
   const wallRadius = 26
-  const wallHeight = 9
-  const wallMaterial = volumeMaterial(2, high ? 26 : 14)
+  const wallHeight = 7
+  const wallMaterial = volumeMaterial(2, high ? 18 : 10)
   const wall = new T.Mesh(new T.CylinderGeometry(wallRadius, wallRadius, wallHeight, 48, 1, false).translate(0, wallHeight / 2, 0), wallMaterial)
   wall.renderOrder = 2
   wall.frustumCulled = false
