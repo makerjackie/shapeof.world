@@ -65,6 +65,8 @@ void main() {
   vec3 pos = mix(p.xyz, a.xyz, t);
   float r = mix(p.w, a.w, t) * iMorph.w;
   vColor = mix(pc.rgb, c.rgb, t);
+  if (uDbg.a > 4.5) r = 0.5;
+  if (uDbg.a > 5.5) { gl_Position = projectionMatrix * modelViewMatrix * vec4(iPos + vec3(position.xy * 0.02, 0.0), 1.0); return; }
   if ((c.w > 0.5 && iMorph.y > 0.5) || r <= 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   float k = length(modelViewMatrix[0].xyz);
   vec4 cv = modelViewMatrix * vec4(iPos + qrot(iQuat, pos) * uUnitPerNm, 1.0);
