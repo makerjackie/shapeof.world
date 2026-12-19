@@ -503,9 +503,11 @@ function LandingRig(props: RigProps) {
         }
         return out.applyMatrix4(frameOf(frame).matrixWorld)
       }
+      const portrait = size.width < size.height && spec.portrait ? spec.portrait : null
       toWorld(spec.position, spec.frame, camera.position)
-      toWorld(spec.target, spec.targetFrame, scratch.target)
-      if (spec.up) scratch.up.copy(spec.up).applyAxisAngle(Y_AXIS, ROCKET_YAW).transformDirection(frameOf(spec.frame).matrixWorld)
+      toWorld(portrait ? portrait.target : spec.target, spec.targetFrame, scratch.target)
+      const upLocal = portrait ? portrait.up : spec.up
+      if (upLocal) scratch.up.copy(upLocal).applyAxisAngle(Y_AXIS, ROCKET_YAW).transformDirection(frameOf(spec.frame).matrixWorld)
       else scratch.up.set(0, 1, 0).transformDirection(ship.current.matrixWorld)
       camera.up.copy(scratch.up)
       const aspect = size.width / Math.max(1, size.height)
