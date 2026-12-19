@@ -14,6 +14,14 @@ import { projectedRadiusPx, type Viewport } from './visibility'
 
 /** Projected radius ≥ 10% of the screen height (≈ the object spans a fifth of the frame). */
 export const LABEL_MIN_FRACTION = 0.1
+/**
+ * Per-node overrides of LABEL_MIN_FRACTION:
+ * - the Earth stays named until the heliosphere is drawn around it (no 'solar neighbourhood'
+ *   flash at s 7.92–8.0 while the Earth still spans a fifth of the frame);
+ * - one living cell is named only once it fills most of the frame: before that the frame is a
+ *   field of cells, the living cell layer.
+ */
+export const LABEL_MIN_FRACTION_OF: Readonly<Record<NodeId, number>> = { earth: 0.05, 'living-cell': 0.3 }
 
 /** The focus-sink layer (scene/sink.ts) each inner node lives in; it is hidden while a layer above is opaque. */
 export const SINK_LAYER: Readonly<Record<NodeId, number>> = { 'living-layer': 1, 'living-cell': 1, nucleus: 2, chromatin: 3, nucleosome: 3, atoms: 3, carbon: 3, c12: 3 }
@@ -48,7 +56,7 @@ export function frameLabel(graph: ScaleGraph, vp: Viewport, input: LabelInput): 
     const tr = nodeTransform(graph, input.view, node.id)
     if (!centreRayHits(tr.t, tr.radiusU)) continue
     const px = projectedRadiusPx(tr.radiusU, tr.dist, vp)
-    if (px < LABEL_MIN_FRACTION * vp.height) continue
+    if (px < (LABEL_MIN_FRACTION_OF[node.id] ?? LABEL_MIN_FRACTION) * vp.height) continue
     if (!best || node.depth > best.depth) best = { id: node.id, depth: node.depth }
   }
   return best?.id ?? graph.root

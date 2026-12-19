@@ -30,6 +30,7 @@
  * VIEW=hero: 1920×1080, VIEW=4k: 2560×1440 @1.5, VIEW=small: 960×540, else 1440×900.
  * Writes results.json and PNGs into OUT.
  */
+import { spawn } from 'node:child_process'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { chromium } from 'playwright'
@@ -571,10 +572,16 @@ async function shots() {
 async function sweep() {
   const [s0, s1] = (process.env.SWEEP ?? '3.3,27').split(',').map(Number)
   const step = Number(process.env.STEP ?? 0.01)
+  const yaw = Number(process.env.YAW ?? 0)
+  const pitch = Number(process.env.PITCH ?? 0)
   const { ctx, page } = await open(DESK)
   const blank = await ctx.newPage()
   await page.addStyleTag({ content: '.soe-debug,body *:not(canvas):not(:has(canvas)){visibility:hidden!important}' })
-  await setS(page, s0)
+  if (s0 < -5 || s1 < -5) {
+    await setS(page, -6)
+    await page.waitForFunction(() => window.__soeInwardReady === true, undefined, { timeout: 120_000 })
+  }
+  await setS(page, s0, yaw, pitch)
   await page.waitForLoadState('networkidle').catch(() => {})
   await sleep(Number(process.env.WAIT_MS ?? 2500))
   const clip = { x: 0, y: 0, width: DESK.width, height: DESK.height }
@@ -583,7 +590,7 @@ async function sweep() {
   const n = Math.round((s1 - s0) / step)
   for (let i = 0; i <= n; i++) {
     const s = +(s0 + i * step).toFixed(4)
-    await setS(page, s)
+    await setS(page, s, yaw, pitch)
     const png = await page.screenshot({ clip })
     if (prev) rows.push({ s, ...(await diffPng(blank, prev, png)) })
     prev = png
@@ -596,8 +603,19 @@ async function sweep() {
     rows[i].ratio = +ratio.toFixed(2)
     if (ratio > 3 && rows[i].mean > 0.4) spikes.push(rows[i])
   }
+  // re-render every spike and the step before it, so each can be looked at (SWEEP_SAVE=0 skips)
+  if (process.env.SWEEP_SAVE !== '0') {
+    for (const sp of [...spikes].sort((a, b) => b.ratio - a.ratio).slice(0, 16)) {
+      for (const [tag, v] of [['a', +(sp.s - step).toFixed(4)], ['b', sp.s]]) {
+        await setS(page, v, yaw, pitch)
+        await page.screenshot({ path: resolve(OUT, `spike_${sp.s < 0 ? 'm' : ''}${Math.abs(sp.s).toFixed(3)}_${tag}.png`), clip })
+      }
+    }
+  }
   results.sweep = {
     range: [s0, s1],
+    yaw,
+    pitch,
     step,
     steps: rows.length,
     maxMean: Math.max(...rows.map((r) => r.mean)),
@@ -605,6 +623,56 @@ async function sweep() {
     topRatios: [...rows].sort((a, b) => b.ratio - a.ratio).slice(0, 12),
   }
   console.log(JSON.stringify({ ...results.sweep }, null, 1))
+  await ctx.close()
+}
+
+/**
+ * clip  the tour as a video, by deterministic stepping (no screencast, no dropped frames): for
+ * frame i the world's own autopilot plan gives s(i / FPS); the harness sets it, lets two frames
+ * render and screenshots the page (canvas + in-world labels; CLIP_UI=1 keeps the whole UI).
+ * Frames are piped to ffmpeg (H.264). CLIP_FROM / CLIP_TO (seconds of the tour) limit the range;
+ * the default runs from the person out to the edge, back, and in to the carbon-12 nucleus (the
+ * end of the dwell there). Lazily loaded assets are fetched first so no fade starts mid-clip.
+ */
+async function clip() {
+  const fps = Number(process.env.FPS ?? 30)
+  const vp = { width: Number(process.env.CLIP_W ?? 1280), height: Number(process.env.CLIP_H ?? 720) }
+  const { ctx, page } = await open(vp, process.env.EXTRA ?? '')
+  const hide = process.env.CLIP_UI
+    ? '.soe-debug{display:none!important}'
+    : '.soe-debug,body *:not(canvas):not(:has(canvas)):not(.soe-labels):not(.soe-label){visibility:hidden!important}'
+  await page.addStyleTag({ content: hide })
+  for (const s of [-6, -13.7, 3.3, 7.3, 21.3, 25, 26.5, 0.35]) {
+    await setS(page, s)
+    if (s < -5) await page.waitForFunction(() => window.__soeInwardReady === true, undefined, { timeout: 120_000 })
+    await page.waitForLoadState('networkidle').catch(() => {})
+    await sleep(Number(process.env.WAIT_MS ?? 3000))
+  }
+  const tour = await page.evaluate(() => window.__scaleProbe.tour())
+  // end of the dwell at the deepest key (the last segment returns to the person)
+  const deep = tour.segments.reduce((a, g) => (g.to < a.to ? g : a))
+  const t0 = Number(process.env.CLIP_FROM ?? 0)
+  const t1 = Number(process.env.CLIP_TO ?? deep.t0 + deep.moveT + deep.dwell)
+  const n = Math.round((t1 - t0) * fps)
+  const out = resolve(OUT, process.env.CLIP_NAME ?? 'clip.mp4')
+  const ff = spawn('/opt/homebrew/bin/ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(fps), '-c:v', 'mjpeg', '-i', '-', '-c:v', 'libx264', '-preset', 'slow', '-crf', process.env.CRF ?? '25', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', out], { stdio: ['pipe', 'inherit', 'inherit'] })
+  const log = []
+  const started = Date.now()
+  for (let i = 0; i <= n; i++) {
+    const t = t0 + i / fps
+    const s = await page.evaluate((t) => window.__scaleProbe.tourAt(t), t)
+    await page.evaluate((s) => window.__scaleProbe.setS(s, 0, 0), s)
+    await frames(page, 2)
+    const jpg = await page.screenshot({ type: 'jpeg', quality: 93 })
+    if (!ff.stdin.write(jpg)) await new Promise((r) => ff.stdin.once('drain', r))
+    log.push(+s.toFixed(5))
+    if (i % 300 === 0) console.error(`clip ${i}/${n} t=${t.toFixed(1)} s=${s.toFixed(3)} ${((Date.now() - started) / 1000).toFixed(0)}s`)
+  }
+  ff.stdin.end()
+  await new Promise((r) => ff.on('close', r))
+  results.clip = { out, fps, frames: n + 1, from: t0, to: t1, tourDuration: tour.duration, viewport: vp, s: log }
+  writeFileSync(resolve(OUT, 'clip-s.json'), JSON.stringify(results.clip))
+  console.log(JSON.stringify({ ...results.clip, s: undefined }, null, 1))
   await ctx.close()
 }
 
@@ -628,6 +696,7 @@ try {
   if (mode === 'all' || mode === 'sink') await sink()
   if (mode === 'sweep') await sweep()
   if (mode === 'sweepk') await sweepK()
+  if (mode === 'clip') await clip()
   if (mode === 'transfer') await transfer()
   // labels: the readout's name and the in-world labels every LABEL_STEP (0.02) decade over SWEEP;
   // prints each change of the readout name (a flash shows as a short run).

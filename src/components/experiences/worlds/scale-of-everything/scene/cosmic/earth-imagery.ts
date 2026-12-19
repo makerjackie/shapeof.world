@@ -52,12 +52,13 @@ vec3 eiDay(vec3 d, float fwRad) {
   float v = (ll.x + 0.5 * EI_PI) / EI_PI;
   float lod = eiLod(fwRad, 2.0 * EI_PI / 8192.0);
   vec3 c = u < 0.5 ? textureLod(uDayW, vec2(u * 2.0, v), lod).rgb : textureLod(uDayE, vec2(u * 2.0 - 1.0, v), lod).rgb;
-  // The East China inset (same mosaic at 500 m), feathered over half a degree.
+  // The East China inset (same mosaic at 500 m), feathered over three degrees (a narrow
+  // feather showed the inset's edge as blocks in the sea at s ≈ 6).
   float lat = degrees(ll.x);
   float lon = degrees(ll.y);
   vec2 iu = vec2((lon - ${EARTH_INSET_BOX.lon0.toFixed(1)}) / ${(EARTH_INSET_BOX.lon1 - EARTH_INSET_BOX.lon0).toFixed(1)}, (lat - ${EARTH_INSET_BOX.lat0.toFixed(1)}) / ${(EARTH_INSET_BOX.lat1 - EARTH_INSET_BOX.lat0).toFixed(1)});
-  vec2 e = min(iu, 1.0 - iu) * 20.0 / 0.5;
-  float w = clamp(min(e.x, e.y), 0.0, 1.0);
+  vec2 e = min(iu, 1.0 - iu) * 20.0 / 3.0;
+  float w = smoothstep(0.0, 1.0, clamp(min(e.x, e.y), 0.0, 1.0));
   if (w > 0.0) {
     float li = eiLod(fwRad, radians(20.0) / 4096.0);
     c = mix(c, textureLod(uInset, iu, li).rgb, w);
@@ -125,7 +126,9 @@ uniform sampler2D uS2b;
 uniform float uRegionalMix;
 vec4 eiS2(sampler2D t, vec2 enu, float halfM) {
   vec2 uv = enu / (2.0 * halfM) + 0.5;
-  float edge = 1.0 - smoothstep(0.9, 0.99, 2.0 * max(abs(uv.x - 0.5), abs(uv.y - 0.5)));
+  // feathered over the outer third with round corners, so neither level's edge reads as a line
+  vec2 dq = abs(uv - 0.5) * 2.0;
+  float edge = 1.0 - smoothstep(0.66, 0.99, 0.66 + length(max(dq - 0.66, 0.0)));
   vec4 c = texture2D(t, clamp(uv, 0.0, 1.0));
   return vec4(c.rgb, smoothstep(0.6, 1.0, c.a) * edge);
 }

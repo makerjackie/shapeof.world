@@ -9,10 +9,10 @@ import { Vector2 } from 'three'
 import { isWorldPaused } from '~/lib/world-playback'
 import { cameraAt } from '../engine/camera'
 import { buildFrame, type Frame } from '../engine/frame'
-import type { AutopilotKey } from '../engine/input'
+import { autopilotAt, buildAutopilot, type AutopilotKey } from '../engine/input'
 import { frameLabel } from '../engine/label'
 import { createSpikeGraph, SPIKE_FOV_Y, SPIKE_VIEW_FRAME } from '../engine/spike-graph'
-import type { Controller } from '../controller'
+import { PERSON_S, TOUR, TOUR_SPEED, type Controller } from '../controller'
 import { spikeRegistry } from './registry'
 import { ScaleRenderer, type ProbeReading, type SinkState } from './renderer'
 import { opaqueLayerOf } from './sink'
@@ -70,6 +70,9 @@ interface ProbeApi {
   takeSamples(): { frame: number; s: number; probes: ProbeReading[] }[]
   record(on: boolean): void
   takeFrames(): FrameStat[]
+  /** The default tour from the person, as the controller plays it: segment ends (s) and s at time t. */
+  tour(speed?: number): { duration: number; segments: { from: number; to: number; t0: number; moveT: number; dwell: number }[] }
+  tourAt(t: number, speed?: number): number
 }
 
 declare global {
@@ -207,6 +210,11 @@ function Driver(p: SpikeCanvasProps) {
         L.frames = []
         return out
       },
+      tour: (speed = TOUR_SPEED) => {
+        const plan = buildAutopilot(PERSON_S, TOUR, speed)
+        return { duration: plan.duration, segments: plan.segments }
+      },
+      tourAt: (t, speed = TOUR_SPEED) => autopilotAt(buildAutopilot(PERSON_S, TOUR, speed), t).s,
     }
     window.__scaleProbe = api
     return () => {
