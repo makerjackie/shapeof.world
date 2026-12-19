@@ -339,7 +339,7 @@
 .cz-stack-labels circle { fill:#ffe6bd;stroke:rgba(0,0,0,.6);stroke-width:1; }
 .cz-stack-dim { transition:opacity .45s ease; }
 .cz-stack-dim line { stroke:#ffe6bd;stroke-width:2;filter:drop-shadow(0 0 2px rgba(0,0,0,.8)); }
-.cz-stack-label { position:absolute;left:0;top:0;display:grid;gap:3px;max-width:230px;padding:6px 10px;border-radius:7px;background:rgba(8,10,12,.6);color:#fff8ee;white-space:nowrap;opacity:0;
+.cz-stack-label { position:absolute;left:0;top:0;display:grid;gap:3px;max-width:230px;padding:6px 10px;border-radius:7px;background:rgba(8,10,12,.84);color:#fff8ee;white-space:nowrap;opacity:0;
  transform:translate(calc(var(--ax,0px) + var(--dx,0px) + var(--sx,0px)),calc(var(--ay,0px) + var(--dy,0px) + var(--sy,0px))) translateY(-50%);
  text-shadow:0 1px 3px rgba(0,0,0,.6);transition:opacity .45s ease; }
 .cz-stack-label.is-left { text-align:right;translate:-100% 0; }
@@ -347,7 +347,7 @@
 .cz-stack-label.is-tag { translate:-50% 0;padding:3px 9px;border-radius:999px;background:rgba(8,10,12,.66);transition:opacity .25s ease; }
 .cz-stack-label.is-tag strong { font-size:14px;font-weight:600;color:#ffe9c4; }
 .cz-stack-label strong { font-size:14px;font-weight:600;line-height:1.3; }
-.cz-stack-label small { font-size:13px;line-height:1.35;color:rgba(255,240,218,.94); }
+.cz-stack-label small { font-size:14px;line-height:1.35;color:rgba(255,240,218,.94); }
 
 .cz-stack-readout { position:absolute;z-index:6;left:max(28px,env(safe-area-inset-left));bottom:max(28px,env(safe-area-inset-bottom));display:grid;gap:10px;justify-items:start;pointer-events:none;text-shadow:0 1px 8px rgba(0,0,0,.9);max-width:min(620px,56vw); }
 .cz-stack-layer { display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 10px;animation:cz-rise .4s ease both; }
@@ -469,7 +469,7 @@
  transform:translate(calc(var(--px) + 14px),calc(var(--py) - 50%));animation:cz-pick 3.8s ease both; }
 .cz-stack-pick i { position:absolute;left:-14px;top:50%;width:8px;height:8px;margin-top:-4px;border-radius:50%;background:#ffe6bd;box-shadow:0 0 0 3px rgba(255,230,189,.28); }
 .cz-stack-pick strong { font-size:14px;font-weight:600; }
-.cz-stack-pick small { font-size:13px;line-height:1.35;color:rgba(255,240,218,.94); }
+.cz-stack-pick small { font-size:14px;line-height:1.35;color:rgba(255,240,218,.94); }
 @keyframes cz-pick { 0% { opacity:0; } 6%,86% { opacity:1; } 100% { opacity:0; } }
 /* The next shot along, after a while on the opening. */
 .cz-stack-shots button[data-next=true]:not([aria-pressed=true]) { animation:cz-nudge 2.4s ease-in-out 3; }
