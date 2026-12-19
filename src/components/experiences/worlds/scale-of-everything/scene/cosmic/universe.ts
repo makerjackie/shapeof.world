@@ -12,7 +12,7 @@
  *   own 1.5 Mpc is left to its nodes.
  * - Edge: the WMAP 9-year ILC map (NASA, public domain) on the sphere of the observable universe
  *   (radius 14.3 Gpc comoving), in galactic axes, seen as the far wall: faint from inside once the
- *   survey has shrunk (3 → 8 Gpc), full as the eye leaves the sphere (0.8 → 1.6 R).
+ *   survey has shrunk (1.5 → 8 Gpc), full as the eye leaves the sphere (0.8 → 1.6 R).
  *
  * One sky pass from the eye's true place in this frame (doubles → Mpc floats): no swap.
  */
@@ -179,7 +179,8 @@ export function webWeight(eyeMpc: number): number {
 /** The CMB wall's weight from the eye's distance (Mpc) and the sphere's radius (Mpc). */
 export function cmbWeight(eyeMpc: number, rMpc: number): number {
   if (!(eyeMpc > 0)) return 0
-  const inside = 0.3 * smoothstep(Math.log10(3000), Math.log10(8000), Math.log10(eyeMpc))
+  const ramp = smoothstep(Math.log10(1500), Math.log10(8000), Math.log10(eyeMpc))
+  const inside = 0.18 * ramp * ramp
   return inside + (1 - inside) * smoothstep(0.8, 1.6, eyeMpc / rMpc)
 }
 

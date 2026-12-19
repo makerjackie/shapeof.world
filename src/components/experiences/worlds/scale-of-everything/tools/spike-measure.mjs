@@ -48,7 +48,7 @@ const browser = await chromium.launch({
 const errors = []
 
 const VIEW4K = process.env.VIEW === '4k'
-const DESK = VIEW4K ? { width: 2560, height: 1440 } : process.env.VIEW === 'hero' ? { width: 1920, height: 1080 } : process.env.VIEW === 'small' ? { width: 960, height: 540 } : { width: 1440, height: 900 }
+const DESK = VIEW4K ? { width: 2560, height: 1440 } : process.env.VIEW === 'uhd' ? { width: 3840, height: 2160 } : process.env.VIEW === 'hero' ? { width: 1920, height: 1080 } : process.env.VIEW === 'small' ? { width: 960, height: 540 } : { width: 1440, height: 900 }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
 async function open(viewport, extra = '', mobile = false, { query, guideDone = true } = {}) {
@@ -363,20 +363,17 @@ async function input() {
 
 async function perf() {
   const { ctx, page } = await open(DESK)
-  await setS(page, 0)
+  // PERF_PATH="a,b,c": the scales to fly through (default 0 → 21 → 0 → −5 → 0).
+  const path = (process.env.PERF_PATH ?? "0,21,0,-5,0").split(",").map(Number)
+  await setS(page, path[0])
   await frames(page, 30)
-  await page.evaluate(() => {
+  await page.evaluate((p) => {
     window.__scaleProbe.record(true)
     window.__scaleProbe.autopilot(
-      [
-        { s: 21, dwell: 0 },
-        { s: 0, dwell: 0 },
-        { s: -5, dwell: 0 },
-        { s: 0, dwell: 0 },
-      ],
+      p.slice(1).map((s) => ({ s, dwell: 0 })),
       0.8,
     )
-  })
+  }, path)
   await page.waitForFunction(() => !window.__scaleProbe.playing(), undefined, { timeout: 300_000, polling: 500 })
   const fr = await page.evaluate(() => window.__scaleProbe.takeFrames())
   const dts = []
