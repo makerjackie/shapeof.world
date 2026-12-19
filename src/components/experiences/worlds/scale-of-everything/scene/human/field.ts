@@ -164,7 +164,6 @@ vec4 crown(vec2 q, float r, float seed, float fw) {
 // The plane trees ringing the track, 16 m outside the kerb (55 around the loop).
 const float RING_R = ${(TRACK.radius + 16).toFixed(2)};
 const float HS = ${TRACK.halfStraight.toFixed(3)};
-const float PI = 3.14159265;
 float ringPerim() { return 4.0 * HS + 2.0 * PI * RING_R; }
 float ringS(vec2 q) {
   if (abs(q.x) <= HS) return q.y < 0.0 ? q.x + HS : 2.0 * HS + PI * RING_R + (HS - q.x);
