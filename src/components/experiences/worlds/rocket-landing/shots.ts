@@ -261,7 +261,9 @@ function operatorFrame(op: Operator, ctx: FrameContext, out: CameraFrame) {
   // Vertical field that holds the cone in the narrower of the two frame directions.
   const needHalf = Math.min(1.45, half / fill)
   let followVfov = ctx.aspect >= 1 ? 2 * needHalf : 2 * Math.atan(Math.tan(needHalf) / ctx.aspect)
-  followVfov = Math.min(op.maxVfov * DEG, Math.max(op.minVfov * DEG, followVfov))
+  // Tall frames need a taller field to hold the same cone across their narrow width.
+  const maxVfov = (portrait ? Math.max(op.maxVfov, 84) : op.maxVfov) * DEG
+  followVfov = Math.min(maxVfov, Math.max(op.minVfov * DEG, followVfov))
   // How far the stage pokes out of the rest frame (normalised device units, 0 = at the edge).
   const tanV = Math.tan(restVfov / 2)
   const tanH = tanV * ctx.aspect
