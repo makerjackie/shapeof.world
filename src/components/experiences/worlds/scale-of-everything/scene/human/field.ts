@@ -83,19 +83,19 @@ vec3 turf(vec2 p, float fw, float stripe) {
   vec3 col = base * (1.0 + v) * vec3(1.0 + 0.30 * y, 1.0 + 0.10 * y, 1.0 - 0.35 * y);
   float bw = detailWeight(0.0011, fw);
   if (bw > 0.0) {
-    // blades: three per 4 mm cell, centred on their point, brushed roughly one way
-    vec2 g = floor(p / 0.004);
+    // blades: two per 3.4 mm cell, centred on their point, brushed roughly one way
+    vec2 g = floor(p / 0.0034);
     float flow = 0.7 + 1.2 * (vnoise(p / 0.07) - 0.5);
     float cov = 0.0, tone = 0.0, top = -1.0;
     for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
       vec2 c = g + vec2(float(i), float(j));
-      for (int k = 0; k < 3; k++) {
+      for (int k = 0; k < 2; k++) {
         vec2 h = hash22b(c * 1.37 + float(k) * 7.31);
         vec2 h2 = hash22b(c * 2.11 - float(k) * 3.7);
-        vec2 o = (c + h) * 0.004;
+        vec2 o = (c + h) * 0.0034;
         float ang = flow + (h2.x - 0.5) * 1.8;
         vec2 dir = vec2(cos(ang), sin(ang));
-        float L = 0.0025 + 0.0016 * h2.y;
+        float L = 0.0021 + 0.0012 * h2.y;
         vec2 q = p - o;
         float t = clamp(dot(q, dir), -L, L);
         float w = 0.00062 * (1.0 - 0.55 * (t + L) / (2.0 * L));
@@ -342,6 +342,16 @@ bool blockBuilding(int i, float type, vec2 lo, vec2 hi, vec2 cell, out vec4 b, o
   }
   return false;
 }
+// How many layout slots a block has (the loops stop there).
+int blockSlots(float type, vec2 lo, vec2 hi, vec2 cell) {
+  vec2 size = hi - lo;
+  vec2 hh = hash22b(cell * 1.7 + 2.3);
+  if (type == 0.0) { float H = 55.0 + 45.0 * hh.x; return 5 * int(clamp(floor((size.y - 10.0) / max(42.0, 0.9 * H)), 1.0, 5.0)); }
+  if (type == 1.0) return 3 * int(clamp(floor((size.y - 8.0) / (26.0 + 6.0 * hh.x)), 1.0, 7.0));
+  if (type == 2.0) return 3;
+  if (type == 3.0) return 25;
+  return 0;
+}
 // Average roof/ground mix of a block type (what its buildings merge into below ~1.5 px).
 vec3 blockMean(float type) {
   if (type == 0.0) return vec3(0.075, 0.095, 0.055);
@@ -422,7 +432,9 @@ float cellShadow(vec2 q, vec2 cell, vec2 lo, vec2 hi) {
   float type = blockType(cell);
   if (type < 0.0 || type == 4.0) return 0.0;
   float s = 0.0;
+  int n = blockSlots(type, lo, hi, cell);
   for (int i = 0; i < 25; i++) {
+    if (i >= n) break;
     vec4 b; float z;
     if (!blockBuilding(i, type, lo, hi, cell, b, z)) continue;
     s = max(s, boxShadow(q, b.xy, b.zw, z));
@@ -432,14 +444,15 @@ float cellShadow(vec2 q, vec2 cell, vec2 lo, vec2 hi) {
 }
 
 // The city around the campus. q: track-centred metres.
-vec3 city(vec2 q, float fw, inout float vis, vec3 far) {
+// Returns vec3(-1) where the block is not built up (the caller shows the far field there).
+vec3 city(vec2 q, float fw, inout float vis) {
   vec3 cx = cellOf(q.x, CX0, CX1, 1.0);
   vec3 cy = cellOf(q.y, CY0, CY1, 7.0);
   vec2 cell = vec2(cx.x, cy.x);
   // the built-up area thins out a few km away (whole blocks become the region's fields)
   vec2 cc = vec2(cx.y + cx.z, cy.y + cy.z) * 0.5;
   float urban = 1.0 - smoothstep(3500.0, 9000.0, length(cc) + (vnoise(cc / 2500.0) - 0.5) * 5000.0);
-  if (hash12(cell * 0.913 + 5.0) > urban) return far;
+  if (hash12(cell * 0.913 + 5.0) > urban) return vec3(-1.0);
   // distances to the four streets around this cell
   float hwW = streetHW(cx.x), hwE = streetHW(cx.x + 1.0), hwS = streetHW(cy.x + 3.0), hwN = streetHW(cy.x + 4.0);
   float dW = q.x - cx.y, dE = cx.z - q.x, dS = q.y - cy.y, dN = cy.z - q.y;
@@ -495,7 +508,9 @@ vec3 city(vec2 q, float fw, inout float vis, vec3 far) {
   // shadows reach across the street)
   vec3 built = col;
   float bvis = vis;
+  int nSlots = blockSlots(type, lo, hi, cell);
   for (int i = 0; i < 25; i++) {
+    if (i >= nSlots) break;
     vec4 b; float z;
     if (!blockBuilding(i, type, lo, hi, cell, b, z)) continue;
     float r = fill(sdBox(q, b.xy, b.zw), fw);
@@ -509,9 +524,10 @@ vec3 city(vec2 q, float fw, inout float vis, vec3 far) {
   vec3 ex = cellOf(cx.z + 1.0, CX0, CX1, 1.0);
   vec3 sy = cellOf(cy.y - 1.0, CY0, CY1, 7.0);
   vec2 eCell = vec2(ex.x, cy.x), sCell = vec2(cx.x, sy.x);
-  float nb = max(
-    cellShadow(q, eCell, vec2(ex.y + streetHW(ex.x), lo.y), vec2(ex.z - streetHW(ex.x + 1.0), hi.y)),
-    cellShadow(q, sCell, vec2(lo.x, sy.y + streetHW(sy.x + 3.0)), vec2(hi.x, sy.z - streetHW(sy.x + 4.0))));
+  // (the tallest towers are 150 m: their shadows reach 65 m west and 122 m north)
+  float nb = 0.0;
+  if (dE < 65.0 + 2.0 * hwE) nb = cellShadow(q, eCell, vec2(ex.y + streetHW(ex.x), lo.y), vec2(ex.z - streetHW(ex.x + 1.0), hi.y));
+  if (nb < 1.0 && dS < 125.0 + 2.0 * hwS) nb = max(nb, cellShadow(q, sCell, vec2(lo.x, sy.y + streetHW(sy.x + 3.0)), vec2(hi.x, sy.z - streetHW(sy.x + 4.0))));
   bvis = min(bvis, 1.0 - nb);
   // below ~1.5 px per building the block merges into its average look
   float w = detailWeight(type == 3.0 ? 12.0 : 30.0, fw);
@@ -520,7 +536,7 @@ vec3 city(vec2 q, float fw, inout float vis, vec3 far) {
 }
 
 // The ground's albedo and sun visibility at p (metres from the person).
-vec3 fieldAlbedo(vec2 p, float fw, out float vis, vec3 far) {
+vec3 fieldAlbedo(vec2 p, float fw, out float vis) {
   vis = 1.0;
   float d = stadiumD(p);
   vec2 q = p - uTrackC;
@@ -547,7 +563,8 @@ vec3 fieldAlbedo(vec2 p, float fw, out float vis, vec3 far) {
         col = campus(q, vec2(CX0 + streetHW(0.0), CY0 + streetHW(3.0)), vec2(CX1 - streetHW(1.0), CY1 - streetHW(4.0)), fw, vis);
       }
     } else {
-      col = city(q, fw, vis, far);
+      col = city(q, fw, vis);
+      if (col.r < 0.0) return col;
     }
   }
   vec4 t = ringTrees(q, fw);
@@ -580,7 +597,8 @@ void main() {
   float fw = max(length(fwidth(pM)), 1e-9);
   float r = length(pM);
   float vis;
-  vec3 albedo = fieldAlbedo(pM, fw, vis, farField(pM, fw));
+  vec3 albedo = fieldAlbedo(pM, fw, vis);
+  if (albedo.r < 0.0) { albedo = farField(pM, fw); vis = 1.0; }
   float ao = 1.0;
   if (uHasMaps > 0.5) {
     vec2 uv = (pM - uGroundRect.xz) / (uGroundRect.yw - uGroundRect.xz);
