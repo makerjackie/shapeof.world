@@ -50,7 +50,6 @@ attribute vec4 iQuat;
 attribute vec4 iMorph; // t, exclude-local flag, template index, radius gain
 uniform float uUnitPerNm;
 uniform float uOutlineView; // outline width in view units per unit depth (px → view)
-uniform vec4 uDbg;
 varying vec3 vQuad;
 varying vec3 vCentre;
 varying float vRadius;
@@ -65,18 +64,15 @@ void main() {
   vec3 pos = mix(p.xyz, a.xyz, t);
   float r = mix(p.w, a.w, t) * iMorph.w;
   vColor = mix(pc.rgb, c.rgb, t);
-  if (uDbg.a > 4.5 && uDbg.a < 5.5) r = 0.5;
-  if (uDbg.a > 7.5 && uDbg.a < 8.5) { vColor = vec3(iMorph.x, iMorph.w, r); gl_Position = projectionMatrix * modelViewMatrix * vec4(iPos + vec3(position.xy * 0.02, 0.0), 1.0); return; }
-  if (uDbg.a > 6.5 && uDbg.a < 7.5) { vColor = abs(a.xyz) * 0.2 + vec3(a.w, p.w, 0.0); gl_Position = projectionMatrix * modelViewMatrix * vec4(iPos + vec3(position.xy * 0.02, 0.0), 1.0); return; }
-  if (uDbg.a > 5.5 && uDbg.a < 6.5) { gl_Position = projectionMatrix * modelViewMatrix * vec4(iPos + vec3(position.xy * 0.02, 0.0), 1.0); return; }
   if ((c.w > 0.5 && iMorph.y > 0.5) || r <= 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   float k = length(modelViewMatrix[0].xyz);
   vec4 cv = modelViewMatrix * vec4(iPos + qrot(iQuat, pos) * uUnitPerNm, 1.0);
   float rv = r * uUnitPerNm * k;
   float d = length(cv.xyz);
   vec3 dir = cv.xyz / d;
-  vec3 ux = normalize(cross(abs(dir.y) < 0.99 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0), dir));
-  vec3 uy = cross(dir, ux);
+  // (ux, uy) counter-clockwise as seen from the eye, so the quad is front-facing.
+  vec3 ux = normalize(cross(dir, abs(dir.y) < 0.99 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0)));
+  vec3 uy = cross(ux, dir);
   // Tangent-cone half size at the centre's distance, plus the outline.
   float h = rv * d / sqrt(max(d * d - rv * rv, 1e-12 * d * d)) + uOutlineView * d;
   // The quad sits in front of the sphere (toward the eye) so it is never clipped by its own depth.
@@ -88,7 +84,6 @@ void main() {
   vCentre = cv.xyz;
   vRadius = rv;
   gl_Position = projectionMatrix * mvPosition;
-  if (uDbg.a > 3.5 && uDbg.a < 4.5) gl_Position = vec4(position.xy * 0.3, 0.0, 1.0);
   ${VERT_TAIL}
 }
 `
@@ -110,9 +105,6 @@ const vec3 OUTLINE = vec3(0.018, 0.012, 0.010);
 void main() {
   vec4 diffuseColor = vec4(1.0); // read by three's clipping chunk under alphaToCoverage
   ${FRAG_START}
-  if (uDbg.a > 6.5 && uDbg.a < 8.5) { gl_FragDepth = 0.0; gl_FragColor = vec4(vColor, 1.0); return; }
-  if (uDbg.a > 8.5) { gl_FragDepth = 0.0; gl_FragColor = vec4(fract(abs(vQuad) * 4.0), 1.0); return; }
-  if (uDbg.a > 2.5) { gl_FragDepth = 0.0; gl_FragColor = vec4(1.0, 0.0, 0.0, 1.0); return; }
   vec3 dir = normalize(vQuad);
   float b = dot(dir, vCentre);
   float c2 = dot(vCentre, vCentre);

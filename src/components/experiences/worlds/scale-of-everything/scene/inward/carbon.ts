@@ -89,8 +89,9 @@ void main() {
     mvPosition = vec4(0.0, 0.0, -1.0, 1.0);
   } else {
     vec3 dir = cv.xyz / d;
-    vec3 ux = normalize(cross(abs(dir.y) < 0.99 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0), dir));
-    vec3 uy = cross(dir, ux);
+    // (ux, uy) counter-clockwise as seen from the eye, so the quad is front-facing.
+    vec3 ux = normalize(cross(dir, abs(dir.y) < 0.99 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0)));
+    vec3 uy = cross(ux, dir);
     float h = re * d / sqrt(max(d * d - re * re, 1e-12 * d * d)) + uOutlineView * d;
     float front = min(re, d * 0.5);
     vec3 q = cv.xyz - dir * front;

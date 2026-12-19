@@ -12,7 +12,7 @@
  * Colours are the Goodsell convention (flat and warm); they fade toward plainer below ~0.2 µm,
  * and a depth cue mixes far things toward the nucleoplasm (aerial perspective in U units).
  */
-import { BufferAttribute, Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, PlaneGeometry, Vector3, Vector4, type DataTexture, type ShaderMaterial } from 'three'
+import { BufferAttribute, Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, PlaneGeometry, Vector3, type DataTexture, type ShaderMaterial } from 'three'
 import type { FrameDraw } from '../../engine/frame'
 import { getNode } from '../../engine/scale-graph'
 import { FRAG_END, FRAG_HEAD, FRAG_START, LIT_VERT, VERT_HEAD, VERT_TAIL, worldMaterial } from '../shaders'
@@ -116,8 +116,9 @@ void main() {
   float rv = a.w * iInfo.y * uUnitPerNm * k;
   float d = length(cv.xyz);
   vec3 dir = cv.xyz / d;
-  vec3 ux = normalize(cross(abs(dir.y) < 0.99 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0), dir));
-  vec3 uy = cross(dir, ux);
+  // (ux, uy) counter-clockwise as seen from the eye, so the quad is front-facing.
+  vec3 ux = normalize(cross(dir, abs(dir.y) < 0.99 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0)));
+  vec3 uy = cross(ux, dir);
   float h = rv * d / sqrt(max(d * d - rv * rv, 1e-12 * d * d)) + uOutlineView * d;
   float front = min(rv, d * 0.5);
   vec3 q = cv.xyz - dir * front;
@@ -332,9 +333,6 @@ export const chromatinVisual: VisualFactory = (draw: FrameDraw, ctx: VisualConte
     floorU.uRpx.value = (NUC_RADIUS_NM * unitPerNm * k * focal) / dpr
     if (!s || !s.done) return
     if (!levels) setup(s)
-    const dbgMode = (globalThis as { __soeInwardDbg?: number }).__soeInwardDbg ?? 0
-    floor.visible = dbgMode !== 2
-    for (const l of levels!) (l.mat.uniforms.uDbg.value as Vector4).set(1, 0, 0, dbgMode === 1 ? 1 : dbgMode >= 3 ? dbgMode : 0)
     const key = M.join(',') + fc.vp.width + 'x' + fc.vp.height
     if (key === lastKey) return
     lastKey = key
@@ -395,7 +393,6 @@ export const chromatinVisual: VisualFactory = (draw: FrameDraw, ctx: VisualConte
     }
     for (const l of L) l.stream.commit()
     const dbg = ((globalThis as { __soeInwardStats?: Record<string, number> }).__soeInwardStats ??= {})
-    if (L[2].stream.n > 0) (globalThis as { __soeInwardLevels?: unknown }).__soeInwardLevels = { L, s, M: [...M] }
     dbg.field = f.count
     dbg[`chunk ${d.key}`] = members!.length
     L.forEach((l, li) => (dbg[`L${li} ${d.key}`] = l.stream.n))
