@@ -2,13 +2,13 @@ import { describe, expect, it } from 'vitest'
 
 import { RETURNING_STAGE } from './flight-model'
 import { minimumThrustToWeight } from './landing-burn'
-import { buildReferenceMission, PHASE_IDS, phaseAt, sampleMission } from './mission'
+import { buildReferenceMission, forcesAt, PHASE_IDS, phaseAt, sampleMission } from './mission'
 import { MERLIN_DERIVED, MISSION, STAGE1 } from './vehicle-spec'
 
 const mission = buildReferenceMission()
 
 describe('reference droneship flight', () => {
-  it('orders the nine phases in time', () => {
+  it('orders the ten phases in time', () => {
     const times = PHASE_IDS.map((id) => mission.events[id])
     for (let i = 1; i < times.length; i++) expect(times[i], PHASE_IDS[i]).toBeGreaterThan(times[i - 1])
     expect(mission.duration).toBeGreaterThan(mission.events.touchdown)
@@ -93,6 +93,39 @@ describe('reference droneship flight', () => {
     expect(sampleMission(mission, mission.events.landingBurn + 1).engines).toBe(1)
     expect(sampleMission(mission, mission.separation.time + 1).stackAttached).toBe(false)
     expect(sampleMission(mission, mission.events.legs - 1).legs).toBe(0)
+  })
+
+  it('keeps the real sink rate through the last tenth of a second and stops at touchdown', () => {
+    const td = mission.events.touchdown
+    const before = sampleMission(mission, td - 0.01)
+    expect(-before.verticalSpeed).toBeGreaterThan(0.8)
+    expect(-before.verticalSpeed).toBeLessThan(2.5)
+    expect(before.engines).toBe(1)
+    expect(mission.landing.touchdownSink).toBeCloseTo(-before.verticalSpeed, 0)
+    const after = sampleMission(mission, td + 0.01)
+    expect(after.speed).toBe(0)
+    expect(after.engines).toBe(0)
+  })
+
+  it('reports forces that add up to the motion on screen (F = ma)', () => {
+    for (let t = mission.events.landingBurn + 1; t < mission.events.touchdown - 0.5; t += 1.5) {
+      const f = forcesAt(mission, t)
+      const dv = sampleMission(mission, t + 0.1).verticalSpeed - sampleMission(mission, t - 0.1).verticalSpeed
+      expect(Math.abs(f.accelUp - dv / 0.2), `t=${t.toFixed(1)}`).toBeLessThan(0.4)
+      // Thrust over weight grows as the propellant burns; the lowest setting is always above 1.
+      expect(f.minThrustToWeight).toBeGreaterThan(1)
+    }
+    const early = forcesAt(mission, mission.events.landingBurn + 1)
+    const late = forcesAt(mission, mission.events.touchdown - 0.5)
+    expect(late.minThrustToWeight).toBeGreaterThan(early.minThrustToWeight)
+  })
+
+  it('names the engine-off climb and fall between boostback and entry burn', () => {
+    const mid = (mission.events.coast + mission.events.entry) / 2
+    expect(phaseAt(mission, mid)).toBe('coast')
+    expect(sampleMission(mission, mid).engines).toBe(0)
+    expect(mission.apogee.time).toBeGreaterThan(mission.events.coast)
+    expect(mission.apogee.time).toBeLessThan(mission.events.entry)
   })
 
   it('drops the upper stack at separation without blending the two masses', () => {

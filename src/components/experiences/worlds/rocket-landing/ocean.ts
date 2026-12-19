@@ -286,6 +286,7 @@ uniform float earthRadius;
 uniform float displacement;
 uniform float deckHeight;
 uniform vec3 cameraLocal;
+uniform float uTime;
 in vec3 position;
 out vec3 vWorld;
 out vec2 vLocal;
@@ -295,6 +296,10 @@ void main() {
   float d = length(xz - cameraLocal.xz);
   float w = displacement * (1.0 - smoothstep(250.0, 900.0, d));
   float h = textureLod(oceanTex, xz / patchSize, 0.0).z * w;
+  // Long swell under the wind sea (示意: 80 m and 115 m, 0.3 m and 0.18 m amplitude).
+  vec2 k1 = vec2(cos(1.48), sin(1.48)) * 0.0785;
+  vec2 k2 = vec2(cos(1.15), sin(1.15)) * 0.0546;
+  h += (0.3 * sin(dot(k1, xz) - 0.878 * uTime) + 0.18 * sin(dot(k2, xz) - 0.732 * uTime + 1.7)) * (1.0 - smoothstep(1500.0, 6000.0, d));
   // Far away, lift the sea well above the sky model's sea level (the deck height): its ground
   // horizon carries a thin artifact line that otherwise shows wherever our horizon dips below it.
   float r = length(xz);
@@ -373,9 +378,10 @@ float thrusterWash(vec2 p) {
     vec2 d = p - origin;
     float along = dot(d, dir);
     float across = dot(d, vec2(-dir.y, dir.x));
-    float width = 2.2 + 0.22 * max(along, 0.0);
-    float jet = exp(-across * across / (2.0 * width * width)) * exp(-max(along, 0.0) / (28.0 * thrusters[i].w)) * smoothstep(-6.0, 3.0, along);
-    float boil = exp(-dot(d, d) / 30.0);
+    // A long wake streaming away from the thruster with fairly sharp edges, and a small boil.
+    float width = 1.6 + 0.1 * max(along, 0.0);
+    float jet = smoothstep(1.0, 0.55, abs(across) / width) * exp(-max(along, 0.0) / (70.0 * thrusters[i].w)) * smoothstep(-4.0, 2.0, along);
+    float boil = exp(-dot(d, d) / 12.0);
     total += max(jet, boil) * thrusters[i].w;
   }
   return total;
@@ -395,7 +401,11 @@ void main() {
   float slick = 0.6 * smoothstep(0.64, 0.8, rlFbm2(vLocal * vec2(0.0016, 0.0032) + 7.0, 2));
   // Far away the resolved bumps fade; what they did goes into the roughness instead.
   float far = smoothstep(120.0, 2600.0, dist);
-  vec2 slope = (s1.xy * mix(0.75, 1.2, macro) + (transpose(rot) * s2.xy) * 0.5 * (1.0 - far)) * mix(1.0, 0.5, far) * (1.0 - 0.45 * slick);
+  vec2 slope = (s1.xy * mix(0.75, 1.2, macro) + (transpose(rot) * s2.xy) * 0.5 * (1.0 - far)) * mix(1.0, 0.42, far) * (1.0 - 0.45 * slick);
+  // The swell's slope (same waves as the vertex shader).
+  vec2 k1 = vec2(cos(1.48), sin(1.48)) * 0.0785;
+  vec2 k2 = vec2(cos(1.15), sin(1.15)) * 0.0546;
+  slope += k1 * (0.3 * cos(dot(k1, vLocal) - 0.878 * uTime)) + k2 * (0.18 * cos(dot(k2, vLocal) - 0.732 * uTime + 1.7));
   slope += vLocal / earthRadius;
   vec3 nLocal = normalize(vec3(-slope.x, 1.0, -slope.y));
   vec3 N = normalize(mat3(modelMatrix) * nLocal);
@@ -436,7 +446,8 @@ void main() {
   body += vec3(0.003, 0.022, 0.02) * crest * through * dot(sunPerp, vec3(0.3333)) / PI * 0.35 * (1.0 - far);
 
   // Sun glint. Roughness grows with distance: unresolved waves widen the glitter path.
-  float alpha = mix(0.07, 0.13, lodish) * (1.0 - 0.3 * slick);
+  // Unresolved waves become roughness rather than a pressed-paper pattern.
+  float alpha = mix(0.065, 0.12, lodish) * (1.0 - 0.3 * slick);
   vec3 H = normalize(sunWorld + V);
   float NoL = max(dot(N, sunWorld), 0.0);
   float NoH = max(dot(N, H), 0.0);
@@ -449,7 +460,7 @@ void main() {
   // Foam: compressed crests (whitecaps), and near the ship the thrusters' wash and the hull's
   // waterline (skipped further out, where it cannot show).
   float jacobian = 1.0 - 1.35 * (s1.w * mix(0.8, 1.15, macro) + s2.w * 0.5);
-  float caps = smoothstep(0.34, 0.06, jacobian) * (0.55 + 0.45 * rlNoise2(vLocal * 0.35 + uTime * 0.15));
+  float caps = smoothstep(0.42, 0.1, jacobian) * (0.55 + 0.45 * rlNoise2(vLocal * 0.35 + uTime * 0.15));
   // Far whitecaps are below a pixel; at grazing angles their diffuse white is darker than the
   // sky the water mirrors, so left in they read as dark dashes on the horizon.
   float foam = caps * 0.8 * (1.0 - smoothstep(700.0, 2500.0, dist));

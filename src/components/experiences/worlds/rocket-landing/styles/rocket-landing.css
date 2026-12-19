@@ -105,10 +105,9 @@
 .rl-kicker {
 	display: block;
 	font-family: var(--rl-num);
-	font-size: 11.5px;
-	letter-spacing: 0.06em;
+	font-size: 12.5px;
+	letter-spacing: 0.04em;
 	color: var(--rl-muted);
-	text-transform: uppercase;
 }
 .rl-heading h2 {
 	margin: 6px 0 4px;
@@ -117,11 +116,22 @@
 	letter-spacing: 0.01em;
 	line-height: 1.15;
 }
+.rl-world .rl-heading .rl-title {
+	pointer-events: none;
+	border: 0;
+	background: none;
+	padding: 0;
+	font-size: inherit;
+	font-weight: inherit;
+	line-height: inherit;
+	text-align: left;
+	cursor: default;
+}
 .rl-heading p {
 	margin: 0;
-	font-size: 13.5px;
+	font-size: 14.5px;
 	line-height: 1.55;
-	color: #dcd8cf;
+	color: #e4e0d7;
 }
 
 /* Telemetry, bottom left above the dock. */
@@ -139,8 +149,8 @@
 	margin: 0;
 }
 .rl-readouts dt {
-	font-size: 11px;
-	letter-spacing: 0.08em;
+	font-size: 12.5px;
+	letter-spacing: 0.06em;
 	color: var(--rl-muted);
 	white-space: nowrap;
 }
@@ -169,14 +179,54 @@
 .rl-world.is-flight .rl-readouts dd {
 	font-size: 26px;
 }
+.rl-readouts [data-readout='prop'] dd {
+	font-size: 26px;
+}
 .rl-callout {
 	margin: 12px 0 0;
-	font-size: 14px;
+	font-size: 14.5px;
 	color: var(--rl-gold);
 }
 .rl-callout strong {
 	font-family: var(--rl-num);
 	font-weight: 600;
+}
+/* Forces, for checking F = ma against the readouts. Opaque enough to read over the sky, no blur. */
+.rl-forces {
+	margin-top: 12px;
+	border-collapse: collapse;
+	font-size: 13.5px;
+	background: rgba(7, 9, 11, 0.62);
+	border: 1px solid var(--rl-line);
+	border-radius: 6px;
+	min-width: 300px;
+	pointer-events: auto;
+}
+.rl-forces caption {
+	text-align: left;
+	font-size: 12.5px;
+	color: var(--rl-muted);
+	padding: 0 0 6px;
+}
+.rl-forces th,
+.rl-forces td {
+	padding: 4px 10px;
+	text-align: left;
+	font-weight: 400;
+	white-space: nowrap;
+}
+.rl-forces td {
+	font-family: var(--rl-num);
+	text-align: right;
+}
+.rl-forces td small {
+	color: var(--rl-muted);
+	font-size: 12px;
+}
+.rl-forces .rl-forces-sum th,
+.rl-forces .rl-forces-sum td {
+	border-top: 1px solid var(--rl-line);
+	color: var(--rl-accent-ink);
 }
 
 /* Dock: transport, timeline, cameras. */
@@ -240,6 +290,32 @@
 	background: var(--rl-accent);
 	border-radius: 2px;
 }
+.rl-thumb {
+	position: absolute;
+	top: -5px;
+	width: 12px;
+	height: 12px;
+	margin-left: -6px;
+	border-radius: 50%;
+	background: #f4f0e8;
+	box-shadow: 0 0 0 2px rgba(242, 166, 90, 0.9);
+}
+.rl-tick {
+	position: absolute;
+	top: -4px;
+	width: 1px;
+	height: 10px;
+	background: rgba(244, 240, 232, 0.5);
+}
+.rl-tick.is-current {
+	background: var(--rl-accent);
+}
+.rl-track input[type='range']:focus-visible ~ .rl-marks,
+.rl-track:focus-within .rl-track-rail {
+	outline: 2px solid var(--rl-accent);
+	outline-offset: 6px;
+	border-radius: 2px;
+}
 .rl-loop-span {
 	position: absolute;
 	top: -3px;
@@ -258,9 +334,13 @@
 	opacity: 0;
 	cursor: ew-resize;
 }
+/* Event labels sit above the rail; their click area stops short of it so the slider stays draggable. */
 .rl-marks {
 	position: absolute;
-	inset: 0;
+	left: 0;
+	right: 0;
+	top: 0;
+	height: 13px;
 	margin: 0;
 	padding: 0;
 	list-style: none;
@@ -268,7 +348,7 @@
 }
 .rl-marks li {
 	position: absolute;
-	top: 0;
+	top: -3px;
 	transform: translateX(-50%);
 }
 .rl-world .rl-marks button {
@@ -276,31 +356,38 @@
 	position: relative;
 	border: 0;
 	background: transparent;
-	padding: 0 3px 12px;
-	font-size: 11px;
-	color: var(--rl-faint);
+	padding: 0 4px;
+	font-size: 12px;
+	line-height: 1.2;
+	color: var(--rl-muted);
 	white-space: nowrap;
 }
 .rl-world .rl-marks button::after {
 	content: '';
 	position: absolute;
 	left: 50%;
-	bottom: -4px;
+	top: 16px;
 	width: 1px;
-	height: 12px;
+	height: 10px;
 	background: rgba(244, 240, 232, 0.55);
+	pointer-events: none;
 }
 .rl-world .rl-marks button[aria-current='step'] {
 	background: transparent;
 	color: var(--rl-accent-ink);
 }
-.rl-world.is-flight .rl-marks button span {
-	visibility: hidden;
+.rl-phases {
+	gap: 4px;
+	overflow-x: auto;
+	scrollbar-width: none;
 }
-.rl-world.is-flight .rl-marks button[aria-current='step'] span,
-.rl-world.is-flight .rl-marks button:hover span,
-.rl-world.is-flight .rl-marks button:focus-visible span {
-	visibility: visible;
+.rl-phases::-webkit-scrollbar {
+	display: none;
+}
+.rl-world .rl-phases button {
+	flex: 0 0 auto;
+	font-size: 12px;
+	padding: 4px 9px;
 }
 .rl-speeds,
 .rl-cams {
@@ -308,8 +395,14 @@
 	gap: 4px;
 	flex: 0 0 auto;
 }
+.rl-world .rl-cams button[data-showing='true']:not([aria-pressed='true']) {
+	box-shadow: inset 0 -2px 0 rgba(242, 166, 90, 0.85);
+}
 .rl-world .rl-scope {
 	margin-left: auto;
+}
+.rl-world .rl-mobile-speed {
+	display: none;
 }
 
 /* Mobile ignite button: desktop keeps it out of the way. */
@@ -322,11 +415,11 @@
 .rl-note {
 	position: absolute;
 	z-index: 6;
-	bottom: 8px;
+	bottom: 7px;
 	margin: 0;
-	font-size: 11px;
+	font-size: 13px;
 	line-height: 1.3;
-	color: rgba(244, 240, 232, 0.66);
+	color: rgba(244, 240, 232, 0.84);
 	text-shadow: var(--rl-shadow);
 	pointer-events: none;
 }
@@ -335,7 +428,26 @@
 }
 .rl-note {
 	right: var(--rl-edge);
-	color: rgba(244, 240, 232, 0.5);
+}
+
+/* The poster covers the canvas until the first finished frame, then fades: no black or half-lit
+ * frames between the loading picture and the scene (the poster is that same frame). */
+.rl-poster {
+	position: absolute;
+	inset: 0;
+	z-index: 1;
+	pointer-events: none;
+	opacity: 1;
+	transition: opacity 0.6s ease 0.1s;
+}
+.rl-poster img {
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+	display: block;
+}
+.rl-world.is-live .rl-poster {
+	opacity: 0;
 }
 
 .rl-status {
@@ -373,6 +485,7 @@
 .rl-world.is-capture .rl-dock,
 .rl-world.is-capture .rl-ignite,
 .rl-world.is-capture .rl-status,
+.rl-world.is-capture .rl-note,
 .rl-world.is-capture::before {
 	display: none;
 }
@@ -391,44 +504,75 @@
 	.rl-world {
 		--rl-edge: 14px;
 	}
+	/* Phase title at the top (tap for the one-line explanation); numbers low, over the sea, so
+	 * the stage in the middle of the frame stays clear. */
 	.rl-heading {
-		display: none;
+		max-width: calc(100vw - 2 * var(--rl-edge));
+		top: calc(var(--rl-top) - 2px);
 	}
-	/* Two big numbers at the top. */
+	.rl-heading h2 {
+		font-size: 19px;
+		margin: 3px 0 2px;
+	}
+	.rl-world .rl-heading .rl-title {
+		pointer-events: auto;
+		cursor: pointer;
+	}
+	.rl-world .rl-heading .rl-title::after {
+		content: ' ⓘ';
+		font-size: 13px;
+		color: var(--rl-muted);
+	}
+	.rl-heading p {
+		display: none;
+		font-size: 13.5px;
+		max-width: 92%;
+	}
+	.rl-heading p.is-open {
+		display: block;
+	}
+	.rl-kicker {
+		font-size: 11.5px;
+	}
 	.rl-readouts {
-		left: 0;
-		right: 0;
-		top: calc(var(--rl-top) + 6px);
-		bottom: auto;
-		text-align: center;
+		left: var(--rl-edge);
+		right: 112px;
+		top: auto;
+		bottom: 172px;
 	}
 	.rl-readouts dl {
-		justify-content: center;
-		gap: 34px;
+		gap: 18px;
 	}
 	.rl-readouts dd {
-		font-size: 40px;
+		font-size: 29px;
 	}
 	.rl-readouts [data-readout='throttle'],
+	.rl-readouts [data-readout='prop'],
 	.rl-world.is-flight .rl-extra {
 		display: none;
 	}
 	.rl-world.is-flight .rl-readouts dd {
-		font-size: 30px;
+		font-size: 24px;
 	}
 	.rl-callout {
+		font-size: 13px;
+		margin-top: 6px;
+	}
+	.rl-forces {
+		min-width: 0;
 		font-size: 12.5px;
-		margin-top: 8px;
-		padding: 0 16px;
 	}
 	.rl-dock {
-		bottom: 34px;
+		bottom: 40px;
 		gap: 8px;
-		right: 112px;
+		right: 108px;
 	}
 	.rl-speeds,
 	.rl-clock {
 		display: none;
+	}
+	.rl-world .rl-mobile-speed {
+		display: inline-block;
 	}
 	.rl-dock-sub {
 		flex-wrap: wrap;
@@ -449,11 +593,11 @@
 	.rl-world .rl-cams button {
 		padding: 6px 8px;
 	}
-	.rl-world .rl-guide {
-		display: none;
-	}
 	.rl-world .rl-scope {
 		margin-left: 0;
+	}
+	.rl-world .rl-dock button {
+		min-height: 34px;
 	}
 	/* Thumb zone: the ignite button. */
 	.rl-world .rl-ignite {
@@ -491,13 +635,16 @@
 	}
 	.rl-disclaimer {
 		right: 14px;
-		bottom: 8px;
-		font-size: 10px;
+		bottom: 6px;
+		font-size: 10.5px;
 	}
 	.rl-note {
-		display: none;
+		left: var(--rl-edge);
+		right: 108px;
+		bottom: 21px;
+		font-size: 13px;
 	}
 	.rl-world .rl-marks button {
-		font-size: 10px;
+		font-size: 11px;
 	}
 }

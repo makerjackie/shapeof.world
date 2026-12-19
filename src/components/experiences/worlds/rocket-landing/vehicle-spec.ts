@@ -189,9 +189,12 @@ export const GEOMETRY = {
     hingeHeight: 2.5,
     /** Rotation from stowed (along the body) to deployed, degrees. 示意; gives about an 18 m span. */
     deployAngle: 120,
-    /** Telescoping pusher: body pivot above the hinge, and attach point along the leg. 示意 */
+    /**
+     * Telescoping pusher: body pivot above the hinge, and attach point along the leg. 示意 (near
+     * the foot, so leg and pusher read as an A-frame as in photographs of deployed legs).
+     */
     strutBodyAbove: 3,
-    strutLegShare: 0.7,
+    strutLegShare: 0.86,
   },
 } as const
 

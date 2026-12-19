@@ -36,47 +36,44 @@ float plateHeight(vec2 p) {
 void bake(vec2 uv, out vec4 c[3]) {
   vec2 p = (uv - 0.5) * sizeM; // x across, y along the hull (toward the bow)
   float r = length(p);
-  vec3 steel = vec3(0.105, 0.108, 0.112) * (0.92 + 0.16 * rlFbm2(p * 0.08, 4));
+  // Weathered dark steel (#2B2E31, albedo about 0.07).
+  vec3 steel = vec3(0.0242, 0.0273, 0.0307) * (0.88 + 0.24 * rlFbm2(p * 0.08, 4));
   // Plate-to-plate tone and weld beads.
   vec2 plate = floor(vec2(p.x / 2.5, p.y / 10.0));
-  steel *= 0.94 + 0.12 * rlHash12(plate + 17.0);
+  steel *= 0.9 + 0.2 * rlHash12(plate + 17.0);
   vec2 g = vec2(abs(fract(p.x / 2.5) - 0.5) * 2.5, abs(fract(p.y / 10.0) - 0.5) * 10.0);
   float bead = smoothstep(0.035, 0.0, 1.25 - g.x) + smoothstep(0.035, 0.0, 5.0 - g.y);
-  steel = mix(steel, vec3(0.16, 0.15, 0.14), bead * 0.6);
-  // Rust blooms near the edges and seams.
+  steel = mix(steel, vec3(0.045, 0.043, 0.04), bead * 0.6);
+  // Rust blooms near the edges and seams, and runs from the tie-downs.
   float edge = smoothstep(sizeM.x * 0.5 - 4.0, sizeM.x * 0.5, abs(p.x)) + smoothstep(sizeM.y * 0.5 - 4.0, sizeM.y * 0.5, abs(p.y));
-  float rust = smoothstep(0.58, 0.82, rlFbm2(p * 0.35 + 3.0, 5)) * (0.25 + 0.75 * clamp(edge + bead * 0.5, 0.0, 1.0));
-  steel = mix(steel, vec3(0.17, 0.085, 0.045), rust * 0.7);
-  // Target: a neutral ring and a cross, worn paint. No logo.
-  float paint = 0.0;
-  float ringLine = smoothstep(0.32, 0.26, abs(r - ring));
-  float ringInner = smoothstep(0.16, 0.11, abs(r - ring * 0.32));
-  float cross = (smoothstep(0.2, 0.15, abs(p.x)) * step(abs(p.y), ring * 1.35) + smoothstep(0.2, 0.15, abs(p.y)) * step(abs(p.x), ring * 1.35));
-  cross *= step(1.6, r);
-  float ticks = 0.0;
-  for (int i = 0; i < 4; i++) {
-    float rr = ring * (0.55 + 0.25 * float(i));
-    ticks += smoothstep(0.12, 0.08, abs(r - rr)) * step(abs(abs(p.x) - abs(p.y)), 0.0) * 0.0;
-  }
-  paint = max(max(ringLine, ringInner), cross);
-  float wear = smoothstep(0.35, 0.7, rlFbm2(p * 1.3 + 9.0, 5));
-  paint *= 0.35 + 0.65 * wear;
-  // Edge safety stripes and a keep-clear band in front of the blast wall.
-  float stripe = smoothstep(0.1, 0.06, abs(abs(p.x) - (sizeM.x * 0.5 - 0.9))) * step(abs(p.y), sizeM.y * 0.5 - 1.0);
-  float band = step(abs(p.y - (wallZ + 3.0)), 0.18) * step(abs(p.x), 15.0);
-  vec3 white = vec3(0.62, 0.62, 0.6);
-  vec3 yellow = vec3(0.55, 0.42, 0.08);
-  vec3 albedo = mix(steel, white, paint);
-  albedo = mix(albedo, yellow, max(stripe, band) * (0.4 + 0.6 * wear));
-  // Soot from earlier landings: dark, radial streaks around the target.
+  float rust = smoothstep(0.56, 0.8, rlFbm2(p * 0.35 + 3.0, 5)) * (0.25 + 0.75 * clamp(edge + bead * 0.5, 0.0, 1.0));
+  steel = mix(steel, vec3(0.075, 0.035, 0.016), rust * 0.75);
+  // Target: a large white ring with a thin cross, and a dashed yellow inner ring. No logo.
+  float ringLine = smoothstep(0.42, 0.34, abs(r - ring));
+  float cross = (smoothstep(0.17, 0.12, abs(p.x)) * step(abs(p.y), ring * 0.9) + smoothstep(0.17, 0.12, abs(p.y)) * step(abs(p.x), ring * 0.9));
+  cross *= step(2.0, r);
+  float paint = max(ringLine, cross);
   float ang = atan(p.y, p.x);
+  float dash = step(0.35, fract(ang * 24.0 / 6.2831853));
+  float inner = smoothstep(0.24, 0.18, abs(r - ring * 0.64)) * dash;
+  float wear = smoothstep(0.32, 0.7, rlFbm2(p * 1.3 + 9.0, 5));
+  paint *= 0.4 + 0.6 * wear;
+  // Yellow edge band 0.5 m wide round the deck, and a keep-clear line in front of the blast wall.
+  vec2 fromEdge = sizeM * 0.5 - abs(p);
+  float stripe = smoothstep(0.62, 0.55, min(fromEdge.x, fromEdge.y)) * smoothstep(0.08, 0.14, min(fromEdge.x, fromEdge.y));
+  float band = step(abs(p.y - (wallZ + 3.0)), 0.18) * step(abs(p.x), 15.0);
+  vec3 white = vec3(0.6, 0.6, 0.58);
+  vec3 yellow = vec3(0.6, 0.4, 0.045);
+  vec3 albedo = mix(steel, white, paint);
+  albedo = mix(albedo, yellow, max(max(stripe, band), inner) * (0.45 + 0.55 * wear));
+  // Old burn round the target (radius about 12 m): black, streaked outward.
   float rays = rlFbm2(vec2(ang * 7.0, r * 0.08), 4);
-  float burn = smoothstep(17.0, 2.0, r * (0.75 + 0.5 * rays)) * smoothstep(0.25, 0.6, rlFbm2(p * 0.12 + 1.0, 4) * 0.6 + 0.4);
-  albedo = mix(albedo, vec3(0.018, 0.016, 0.015), burn * 0.85);
+  float burn = smoothstep(13.5, 3.0, r * (0.78 + 0.45 * rays)) * smoothstep(0.25, 0.6, rlFbm2(p * 0.12 + 1.0, 4) * 0.6 + 0.4);
+  albedo = mix(albedo, vec3(0.009, 0.008, 0.0075), burn * 0.9);
   // Wet patches: darker and glossy, pooled in the plate dips and toward the edges.
-  float wet = smoothstep(0.5, 0.68, rlFbm2(p * 0.07 + 7.0, 5) + 0.15 * edge - 0.1 * burn);
-  albedo *= 1.0 - 0.38 * wet;
-  float rough = mix(0.72, 0.62, paint) - 0.6 * wet + 0.12 * rust;
+  float wet = smoothstep(0.5, 0.66, rlFbm2(p * 0.07 + 7.0, 5) + 0.15 * edge - 0.1 * burn);
+  albedo *= 1.0 - 0.4 * wet;
+  float rough = mix(0.86, 0.7, paint) - 0.76 * wet + 0.06 * rust;
   // Tie-down points every 6 m.
   vec2 td = abs(fract(p / 6.0) - 0.5) * 6.0;
   float tie = smoothstep(0.14, 0.1, length(td - 3.0));
@@ -169,13 +166,15 @@ export function buildDroneship(renderer: T.WebGLRenderer, quality: 'high' | 'low
   )
   const hull = keep(new T.MeshStandardMaterial({ map: hullAlbedo, roughnessMap: hullOrm, roughness: 1, metalness: 0 }))
   const wall = keep(new T.MeshStandardMaterial({ map: wallAlbedo, roughnessMap: wallOrm, roughness: 1, metalness: 0 }))
-  const steelGrey = keep(new T.MeshStandardMaterial({ color: '#2f3134', roughness: 0.7, metalness: 0.05 }))
-  const edgePlate = keep(new T.MeshStandardMaterial({ color: '#1e2023', roughness: 0.75, metalness: 0.05 }))
-  const darkSteel = keep(new T.MeshStandardMaterial({ color: '#17181a', roughness: 0.65, metalness: 0.15 }))
-  const container = keep(new T.MeshStandardMaterial({ color: '#4b545b', roughness: 0.75, metalness: 0.05 }))
-  const containerWhite = keep(new T.MeshStandardMaterial({ color: '#8f918d', roughness: 0.7, metalness: 0.05 }))
-  const safety = keep(new T.MeshStandardMaterial({ color: '#a37a1c', roughness: 0.6, metalness: 0.05 }))
-  const lamp = keep(new T.MeshStandardMaterial({ color: '#f2efe6', emissive: new T.Color(1, 0.95, 0.85), emissiveIntensity: 0.6, roughness: 0.3 }))
+  const steelGrey = keep(new T.MeshStandardMaterial({ color: '#26282b', roughness: 0.82, metalness: 0.05 }))
+  const edgePlate = keep(new T.MeshStandardMaterial({ color: '#16181a', roughness: 0.88, metalness: 0.05 }))
+  const darkSteel = keep(new T.MeshStandardMaterial({ color: '#141516', roughness: 0.85, metalness: 0.1 }))
+  const container = keep(new T.MeshStandardMaterial({ color: '#2f5873', roughness: 0.78, metalness: 0.05 }))
+  const containerWhite = keep(new T.MeshStandardMaterial({ color: '#b9b7ae', roughness: 0.75, metalness: 0.05 }))
+  const containerRed = keep(new T.MeshStandardMaterial({ color: '#7d3425', roughness: 0.8, metalness: 0.05 }))
+  const containerGreen = keep(new T.MeshStandardMaterial({ color: '#3f5a3b', roughness: 0.8, metalness: 0.05 }))
+  const safety = keep(new T.MeshStandardMaterial({ color: '#b98a1a', roughness: 0.65, metalness: 0.05 }))
+  const lens = keep(new T.MeshStandardMaterial({ color: '#0b0c0d', roughness: 0.15, metalness: 0.3 }))
 
   const group = new T.Group()
   group.name = 'droneship'
@@ -217,17 +216,10 @@ export function buildDroneship(renderer: T.WebGLRenderer, quality: 'high' | 'low
     for (let i = 0; i < pos.count; i++) uv.setXY(i, pos.getZ(i) / L + 0.5, (pos.getY(i) + 4.75) / 11)
   }
   add(hullBox, hull, 0, -0.6 - 4.75, 0)
-  // Wing undersides: cantilevered trusses from the hull.
+  // Wing undersides: a deep box girder on each side, flush with the hull side below it.
   const trussParts: Array<T.BufferGeometry> = []
   for (const side of [-1, 1]) {
-    trussParts.push(new T.BoxGeometry((W - HW) / 2, 1.0, L - 2).translate(side * (HW / 2 + (W - HW) / 4), -1.1, 0))
-    for (let z = -L / 2 + 4; z <= L / 2 - 4; z += 7.5) {
-      const brace = new T.BoxGeometry(0.35, 0.35, Math.hypot((W - HW) / 2 - 1, 2.6))
-      brace.rotateY(Math.PI / 2)
-      brace.rotateZ(side * Math.atan2(2.6, (W - HW) / 2 - 1))
-      brace.translate(side * (HW / 2 + (W - HW) / 4 - 0.5), -2.3, z)
-      trussParts.push(brace)
-    }
+    trussParts.push(new T.BoxGeometry((W - HW) / 2, 1.4, L - 2).translate(side * (HW / 2 + (W - HW) / 4), -1.3, 0))
   }
   add(mergeGeometries(trussParts), darkSteel, 0, 0, 0)
   trussParts.forEach((g) => g.dispose())
@@ -259,7 +251,9 @@ export function buildDroneship(renderer: T.WebGLRenderer, quality: 'high' | 'low
   // Behind the wall: equipment containers, a generator, and the securing robot.
   add(new T.BoxGeometry(2.45, 2.6, 6.1), container, -11, 1.3, WALL_Z - 5.5)
   add(new T.BoxGeometry(2.45, 2.6, 6.1), containerWhite, -8.2, 1.3, WALL_Z - 5.5)
-  add(new T.BoxGeometry(6.1, 2.6, 2.45), container, 10.5, 1.3, WALL_Z - 3.2)
+  add(new T.BoxGeometry(2.45, 2.6, 6.1), containerRed, -11, 3.9, WALL_Z - 5.5)
+  add(new T.BoxGeometry(6.1, 2.6, 2.45), containerGreen, 10.5, 1.3, WALL_Z - 3.2)
+  add(new T.BoxGeometry(6.1, 2.6, 2.45), containerWhite, 10.5, 3.9, WALL_Z - 3.2)
   add(new T.BoxGeometry(3.2, 2.2, 2.2), steelGrey, 10.2, 1.1, WALL_Z - 7.2)
   add(new T.CylinderGeometry(0.9, 0.9, 4.2, 20).rotateZ(Math.PI / 2), containerWhite, 5.2, 1.0, WALL_Z - 8.5)
   {
@@ -290,11 +284,12 @@ export function buildDroneship(renderer: T.WebGLRenderer, quality: 'high' | 'low
     add(new T.BoxGeometry(4.2, 1.3, 4.2), steelGrey, sx * HW * 0.36, 0.65, sz * L * 0.43)
     add(new T.BoxGeometry(1.2, 0.5, 1.2), darkSteel, sx * HW * 0.36 + 1.0, 1.55, sz * L * 0.43)
   }
-  // Masts with lamps and cameras at the stern corners and one at the bow.
-  for (const [x, z, h] of [[-15.5, WALL_Z - 1.5, 11], [15.5, WALL_Z - 1.5, 11], [24.5, 38, 7], [-24.5, 38, 7]]) {
-    add(new T.CylinderGeometry(0.13, 0.17, h, 10), darkSteel, x, h / 2, z)
-    add(new T.BoxGeometry(0.7, 0.45, 0.4), steelGrey, x, h + 0.1, z + 0.25)
-    add(new T.BoxGeometry(0.5, 0.35, 0.12), lamp, x, h - 0.6, z + 0.3, false)
+  // Thin camera and antenna masts at the stern corners and the bow (no lamp heads).
+  for (const [x, z, h] of [[-15.5, WALL_Z - 1.5, 12], [15.5, WALL_Z - 1.5, 9], [24.5, 38, 6], [-24.5, 38, 6]]) {
+    add(new T.CylinderGeometry(0.06, 0.09, h, 8), darkSteel, x, h / 2, z)
+    add(new T.BoxGeometry(0.22, 0.2, 0.36), steelGrey, x, h - 0.4, z + 0.18)
+    add(new T.CylinderGeometry(0.06, 0.06, 0.05, 10).rotateX(Math.PI / 2), lens, x, h - 0.4, z + 0.37, false)
+    add(new T.CylinderGeometry(0.015, 0.015, 1.6, 4), darkSteel, x + 0.15, h + 0.8, z, false)
   }
   // Bollards along the edges.
   const bollards: Array<T.BufferGeometry> = []
