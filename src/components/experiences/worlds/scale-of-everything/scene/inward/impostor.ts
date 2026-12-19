@@ -50,6 +50,7 @@ attribute vec4 iQuat;
 attribute vec4 iMorph; // t, exclude-local flag, template index, radius gain
 uniform float uUnitPerNm;
 uniform float uOutlineView; // outline width in view units per unit depth (px → view)
+uniform vec4 uDbg;
 varying vec3 vQuad;
 varying vec3 vCentre;
 varying float vRadius;
@@ -83,6 +84,7 @@ void main() {
   vCentre = cv.xyz;
   vRadius = rv;
   gl_Position = projectionMatrix * mvPosition;
+  if (uDbg.a > 3.5) gl_Position = vec4(position.xy * 0.3, 0.0, 1.0);
   ${VERT_TAIL}
 }
 `
@@ -104,6 +106,7 @@ const vec3 OUTLINE = vec3(0.018, 0.012, 0.010);
 void main() {
   vec4 diffuseColor = vec4(1.0); // read by three's clipping chunk under alphaToCoverage
   ${FRAG_START}
+  if (uDbg.a > 2.5) { gl_FragDepth = 0.0; gl_FragColor = vec4(1.0, 0.0, 0.0, 1.0); return; }
   vec3 dir = normalize(vQuad);
   float b = dot(dir, vCentre);
   float c2 = dot(vCentre, vCentre);

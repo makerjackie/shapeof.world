@@ -334,7 +334,7 @@ export const chromatinVisual: VisualFactory = (draw: FrameDraw, ctx: VisualConte
     if (!levels) setup(s)
     const dbgMode = (globalThis as { __soeInwardDbg?: number }).__soeInwardDbg ?? 0
     floor.visible = dbgMode !== 2
-    for (const l of levels!) (l.mat.uniforms.uDbg.value as Vector4).set(1, 0, 0, dbgMode === 1 ? 1 : 0)
+    for (const l of levels!) (l.mat.uniforms.uDbg.value as Vector4).set(1, 0, 0, dbgMode === 1 ? 1 : dbgMode >= 3 ? dbgMode : 0)
     const key = M.join(',') + fc.vp.width + 'x' + fc.vp.height
     if (key === lastKey) return
     lastKey = key
