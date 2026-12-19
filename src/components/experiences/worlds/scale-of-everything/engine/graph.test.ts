@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { fileURLToPath } from 'node:url'
+import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { cameraAt, reanchor, viewOf } from './camera'
 import { length3, mat3MaxDiff, mat3Mul, mat3Transpose, mat3Identity, sub3, type Vec3 } from './math'
@@ -8,7 +8,7 @@ import { ancestors, buildScaleGraph, descendants, getNode, lowestCommonAncestor,
 import { AU_M, createSpikeGraph, KPC_M, PARSEC_M, spikeNodeSpecs, SPIKE_VIEW_FRAME } from './spike-graph'
 
 const graph = createSpikeGraph()
-const sourcesMd = readFileSync(fileURLToPath(new URL('../SOURCES.md', import.meta.url)), 'utf8')
+const sourcesMd = readFileSync(resolve('src/components/experiences/worlds/scale-of-everything/SOURCES.md'), 'utf8')
 
 describe('spike scale graph', () => {
   it('passes validation: link ratios ≤ 1e6, sane units, labels, sources, ordered focus windows', () => {
@@ -29,7 +29,7 @@ describe('spike scale graph', () => {
   it('has the zoom axis from the observable universe to the nucleus', () => {
     expect(graph.axis).toEqual([
       'observable-universe', 'laniakea', 'local-group', 'milky-way', 'solar-neighbourhood', 'heliosphere',
-      'sun', 'earth', 'ground', 'person', 'hand', 'skin', 'corneocytes', 'living-cell', 'nucleus',
+      'sun', 'earth', 'ground', 'person', 'hand', 'skin', 'corneocytes', 'living-layer', 'living-cell', 'nucleus',
     ])
     // Bounding radii shrink down the axis.
     for (let i = 1; i < graph.axis.length; i++) {

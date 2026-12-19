@@ -4,6 +4,7 @@ import { buildFrame } from './frame'
 import { referenceScreen } from './gpu-emulation'
 import type { Vec3 } from './math'
 import { modelViewElements, nodeTransform } from './relative'
+import { boundsDistanceU } from './visibility'
 import { getNode, isAncestorOrSelf, type ScaleGraph } from './scale-graph'
 import { createSpikeGraph, SPIKE_FOV_Y, SPIKE_HOME, SPIKE_S_MAX, SPIKE_S_MIN, SPIKE_VIEW_FRAME } from './spike-graph'
 import { NEAR_FLOOR_U, type Viewport } from './visibility'
@@ -25,11 +26,17 @@ function probeSet(graph: ScaleGraph): { id: string; v: Vec3 }[] {
   return out
 }
 
-/** Screen positions (doubles) of the probe set for a camera state; null if off-screen or nearer than the clip. */
-function screens(graph: ScaleGraph, cam: CameraState, probes: { id: string; v: Vec3 }[]): ([number, number] | null)[] {
+/**
+ * Screen positions (doubles) of the probe set for a camera state; null if the node is out
+ * of its band (never drawn there, so no precision is promised), off-screen, or nearer than
+ * the clip. Bands are taken at `bandS` so both ends of one step use the same probe set.
+ */
+function screens(graph: ScaleGraph, cam: CameraState, probes: { id: string; v: Vec3 }[], bandS = cam.s): ([number, number] | null)[] {
   const view = viewOf(graph, cam, SPIKE_VIEW_FRAME)
   const cache = new Map<string, number[]>()
   return probes.map((p) => {
+    const band = getNode(graph, p.id).band
+    if (bandS < band[0] || bandS > band[1]) return null
     let m = cache.get(p.id)
     if (!m) {
       m = modelViewElements(nodeTransform(graph, view, p.id))
@@ -95,14 +102,15 @@ for (const pan of [false, true]) {
       let where = ''
       let checked = 0
       for (const e of edges(graph)) {
-        let prev = screens(graph, cameraAt(graph, e - 0.03), probes)
+        let prev: ([number, number] | null)[] = []
         for (let i = -29; i <= 30; i++) {
           const s = e + i * DS
           const cam = cameraAt(graph, s)
           const cur = screens(graph, cam, probes)
+          prev = screens(graph, cameraAt(graph, s - DS), probes, s)
           // Expected motion: same step with the anchor held fixed (no re-anchor inside the step).
           const held = screens(graph, cameraAt(graph, s, 0, 0, cameraAt(graph, s - DS).anchor), probes)
-          const before = screens(graph, cameraAt(graph, s - DS, 0, 0, cameraAt(graph, s - DS).anchor), probes)
+          const before = screens(graph, cameraAt(graph, s - DS, 0, 0, cameraAt(graph, s - DS).anchor), probes, s)
           cur.forEach((p, k) => {
             const q = prev[k]
             const h = held[k]
@@ -117,7 +125,6 @@ for (const pan of [false, true]) {
               where = `${probes[k].id} v=${probes[k].v.map((x) => x.toPrecision(3))} at s=${s.toFixed(3)} moved ${moved.toFixed(3)} expected ${expected.toFixed(3)} anchors ${cameraAt(graph, s - DS).anchor}→${cam.anchor}`
             }
           })
-          prev = cur
         }
       }
       console.log(`edge continuity (pan=${pan}): ${checked} probe-steps, worst excess motion ${worstJump.toExponential(2)} px ${where}`)
@@ -168,11 +175,13 @@ for (const pan of [false, true]) {
       }
       const isDrawn = (x?: Status) => !!x && x !== 'merged' && x !== 'culled' && x !== 'over'
       const unexplained: string[] = []
+      const partial: string[] = []
       const events: string[] = []
       let prev = statusOf(SPIKE_S_MIN)
       for (let i = Math.ceil(SPIKE_S_MIN * 500) + 1; i <= Math.floor(SPIKE_S_MAX * 500); i++) {
         const s = i / 500
         const cur = statusOf(s)
+        if (cur.f.overLimit.some((o) => o.kEff === Infinity)) partial.push(`s=${s.toFixed(3)} ${cur.f.overLimit.map((o) => o.id).join(',')}`)
         for (const id of graph.nodes.keys()) {
           const a = prev.st.get(id)
           const b = cur.st.get(id)
@@ -182,8 +191,12 @@ for (const pan of [false, true]) {
           const other = isDrawn(a) ? b : a
           const node = getNode(graph, id)
           let why = ''
+          const drawnFrame = drawnSide.f
+          const tr = nodeTransform(graph, drawnFrame.view, id)
           if (other === 'merged' || px < 1.5) why = 'size'
           else if (other === 'culled') why = 'off-screen'
+          else if (node.bounds && boundsDistanceU(node, tr) < 0.25) why = 'upper layer at the eye (focus sink)'
+          else if ((node.renderer === 'points' || node.renderer === 'procedural' || node.renderer === 'sky') && tr.dist < tr.radiusU) why = 'backdrop around the eye'
           else {
             // Covered: an axis relative (ancestor or descendant) drawn on both sides whose
             // bounding sphere reaches past the screen edge around the focus.
@@ -194,7 +207,7 @@ for (const pan of [false, true]) {
                 graph.axisIndex.has(d.id) &&
                 (isAncestorOrSelf(graph, d.id, id) || isAncestorOrSelf(graph, id, d.id)) &&
                 isDrawn(prev.st.get(d.id)) &&
-                getNode(graph, d.id).radiusM > U,
+                getNode(graph, d.id).radiusM >= 0.74 * U, // screen half-diagonal at the focus (fov 40°, 16:9)
             )
             if (cover) why = `covered by ${cover.id}`
           }
@@ -206,6 +219,8 @@ for (const pan of [false, true]) {
       }
       console.log(`draw-set events needing a handover (pan=${pan}):\n  ${events.join('\n  ')}`)
       expect(unexplained).toEqual([])
+      // No tile or chunk is ever dropped for precision (that would punch a hole in a drawn node).
+      expect([...new Set(partial)].slice(0, 10)).toEqual([])
     })
   })
 }
@@ -215,7 +230,8 @@ describe('anchor choice', () => {
   it('is the deepest axis node with U ≤ 1e3 units, and the root at the top', () => {
     expect(anchorFor(graph, -5.2)).toBe('nucleus')
     expect(anchorFor(graph, 0.23)).toBe('skin')
-    expect(anchorFor(graph, 27)).toBe('observable-universe')
+    expect(anchorFor(graph, 27)).toBe('laniakea')
+    expect(anchorFor(graph, 27.05)).toBe('observable-universe')
     for (let s = SPIKE_S_MIN; s <= SPIKE_S_MAX; s += 0.05) {
       const a = getNode(graph, anchorFor(graph, s))
       if (a.parent !== null) expect(10 ** s / a.unitM).toBeLessThanOrEqual(1e3 * (1 + 1e-12))

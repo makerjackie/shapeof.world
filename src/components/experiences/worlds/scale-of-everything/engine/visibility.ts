@@ -19,7 +19,7 @@
  * 4. `tiles` nodes (a ground patch) are split into a quadtree of sub-frames, each with its
  *    own origin, until every visible tile meets the invariant.
  */
-import { add3, length3, mat3MulVec, scale3, type Vec3 } from './math'
+import { add3, length3, mat3MulVec, mat3TMulVec, scale3, type Vec3 } from './math'
 import { nodeTransform, subFrameTransform, relativePlacement, type NodeTransform, type View } from './relative'
 import type { NodeId, ScaleGraph, ScaleNode } from './scale-graph'
 
@@ -148,12 +148,28 @@ export function chooseRepresentation(node: ScaleNode, px: number): Representatio
  */
 export function nearestContentU(graph: ScaleGraph, view: View, node: ScaleNode, tr: NodeTransform): number {
   let z = tr.dist - tr.radiusU
+  if (node.bounds) z = Math.max(z, boundsDistanceU(node, tr))
   if (node.hole) {
     const c = add3(tr.t, scale3(mat3MulVec(tr.R, node.hole.centre), tr.scale))
     const clear = node.hole.radiusM / view.U - length3(c)
     z = Math.max(z, clear)
   }
   return z
+}
+
+/** Distance (U) from the eye to the node's content box (0 when the eye is inside it). */
+export function boundsDistanceU(node: ScaleNode, tr: NodeTransform): number {
+  if (!node.bounds) return 0
+  // Eye in node units: v = Rᵀ·(0 − t)/scale.
+  const e = mat3TMulVec(tr.R, [-tr.t[0], -tr.t[1], -tr.t[2]])
+  const { min, max } = node.bounds
+  let d2 = 0
+  for (let i = 0; i < 3; i++) {
+    const v = e[i] / tr.scale
+    const d = v < min[i] ? min[i] - v : v > max[i] ? v - max[i] : 0
+    d2 += d * d
+  }
+  return Math.sqrt(d2) * tr.scale
 }
 
 function tileKey(id: NodeId, level: number, ix: number, iy: number) {

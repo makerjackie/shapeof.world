@@ -7,7 +7,7 @@
  * Zoom axis (root → leaf):
  *   observable-universe → laniakea → local-group → milky-way → solar-neighbourhood →
  *   heliosphere → sun → earth → ground → person → hand → skin → corneocytes →
- *   living-cell → nucleus
+ *   living-layer → living-cell → nucleus
  * Off-axis nodes (exercise the LCA path where neither node is the other's ancestor):
  *   andromeda, alpha-centauri-system → alpha-centauri-a (a 'frame' node fills the
  *   1e17 → 1e9 m gap), moon, night-sky.
@@ -94,12 +94,14 @@ export const R_MOON_M = 1.7374e6
 export const EARTH_MOON_M = 3.844e8
 export const GROUND_LAT_DEG = 34.26
 export const GROUND_LON_DEG = 108.94
-export const R_GROUND_PATCH_M = 1e4
+export const R_GROUND_PATCH_M = 3e4
 export const PERSON_HEIGHT_M = 1.7
 export const HAND_LENGTH_M = 0.19
 export const HAND_BREADTH_M = 0.085
 export const SKIN_PATCH_M = 1e-2
-export const STRATUM_CORNEUM_PATCH_M = 2e-4
+export const STRATUM_CORNEUM_PATCH_M = 1e-3
+export const LIVING_LAYER_PATCH_M = 4e-4
+export const LIVING_LAYER_TOP_M = 10e-6
 export const CORNEOCYTE_DIAMETER_M = 35e-6 // 25–50 µm reported; ~1 µm thick
 export const LIVING_CELL_DEPTH_M = 18e-6 // living layer 10–20 µm below the surface (BRIEF table); stratum corneum 10–40 µm
 export const KERATINOCYTE_DIAMETER_M = 12e-6
@@ -139,8 +141,10 @@ export function spikeNodeSpecs(opts: SpikeGraphOptions = {}): ScaleNodeSpec[] {
     {
       id: 'observable-universe', parent: null, unitM: 1e26, radiusM: R_OBSERVABLE_UNIVERSE_M,
       renderer: 'procedural', band: [23.5, 28], axisChild: 'laniakea', focusWindow: NONE,
-      // The cosmic web leaves out the region the Laniakea/local nodes cover.
-      hole: { centre: [0, 0, 0], radiusM: 2e24 },
+      // The cosmic web leaves out the ~1e25 m around us (local structures are other nodes)
+      // and is split into 8³ chunks so web points near the eye keep small coordinates.
+      hole: { centre: [0, 0, 0], radiusM: 1e25 },
+      chunks: { half: [4.4, 4.4, 4.4], grid: [8, 8, 8] },
       sources: ['observable-universe'], label: { zh: '可观测宇宙', en: 'Observable universe' },
       note: { zh: '以观察者为中心', en: 'Centred on the observer' },
     },
@@ -225,46 +229,61 @@ export function spikeNodeSpecs(opts: SpikeGraphOptions = {}): ScaleNodeSpec[] {
     {
       id: 'ground', parent: 'earth', unitM: 1e4, radiusM: R_GROUND_PATCH_M,
       offset: scaled(ground.up, R_EARTH_M / 1e7), rot: quatFromMat3(ground.rot),
-      renderer: 'tiles', band: [-1.5, 6], axisChild: 'person', focusWindow: NONE,
+      renderer: 'tiles', band: [-1.5, 8], axisChild: 'person', focusWindow: NONE,
       sources: ['earth'], label: { zh: '地面', en: 'Ground' },
-      note: { zh: '北纬 34.26° 的一块平地（示意）', en: 'A flat patch at 34.26°N (schematic)' },
+      note: { zh: '北纬 34.26° 的一块 60 公里平地（示意）', en: 'A flat 60 km patch at 34.26°N (schematic)' },
     },
     {
       id: 'person', parent: 'ground', unitM: 1, radiusM: PERSON_HEIGHT_M / 2, sizeM: PERSON_HEIGHT_M,
       offset: [12.345e-4, -6.789e-4, (PERSON_HEIGHT_M / 2) * 1e-4],
-      renderer: 'mesh', band: [-2.5, 4.5], axisChild: 'hand', focusWindow: NONE,
+      renderer: 'mesh', band: [-2.5, 3.4], axisChild: 'hand', focusWindow: NONE,
       sources: ['person'], label: { zh: '人', en: 'Person' },
     },
     {
       id: 'hand', parent: 'person', unitM: 0.1, radiusM: HAND_LENGTH_M / 2 + 0.005, sizeM: HAND_BREADTH_M,
       offset: [0.3123, 0.1456, 0.0789], rot: quatFromAxisAngle([0, 0, 1], 0.4),
-      renderer: 'mesh', band: [-4, 1.5], axisChild: 'skin', focusWindow: NONE,
+      // Content box: 19 cm × 9 cm × 4 cm, back of the hand at z = +2.05 cm.
+      bounds: { min: [-0.95, -0.45, -0.2], max: [0.95, 0.45, 0.205] },
+      renderer: 'mesh', band: [-4.5, 2.5], axisChild: 'skin', focusWindow: NONE,
       sources: ['hand'], label: { zh: '手背', en: 'Back of the hand' },
     },
     {
       id: 'skin', parent: 'hand', unitM: 1e-2, radiusM: SKIN_PATCH_M / 2, sizeM: SKIN_PATCH_M,
       offset: [0.0123, -0.0456, 0.2],
-      renderer: 'mesh', band: [-4.6, 0.5], axisChild: 'corneocytes', focusWindow: NONE,
+      // A slab: 100 µm of epidermis/dermis below the surface, 50 µm of relief above.
+      bounds: { min: [-0.5, -0.5, -0.01], max: [0.5, 0.5, 0.005] },
+      renderer: 'mesh', band: [-5, 1.2], axisChild: 'corneocytes', focusWindow: NONE,
       sources: ['skin'], label: { zh: '皮肤', en: 'Skin' },
       note: { zh: '在手背上的位置为示意', en: 'Position on the hand is schematic' },
     },
     {
       id: 'corneocytes', parent: 'skin', unitM: 1e-4, radiusM: STRATUM_CORNEUM_PATCH_M / 2, sizeM: CORNEOCYTE_DIAMETER_M,
       offset: [0.1234, 0.0567, 0],
-      renderer: 'instanced', band: [-5.6, -2], axisChild: 'living-cell', focusWindow: NONE,
+      // The dead layer: 20 µm thick (15–20 flat cells), 1 mm across.
+      bounds: { min: [-5, -5, -0.2], max: [5, 5, 0.01] },
+      renderer: 'instanced', band: [-5.6, 0.2], axisChild: 'living-layer', focusWindow: NONE,
       sources: ['corneocyte', 'skin'], label: { zh: '角质细胞（死细胞）', en: 'Corneocytes (dead cells)' },
     },
     {
-      id: 'living-cell', parent: 'corneocytes', unitM: 1e-5, radiusM: KERATINOCYTE_DIAMETER_M / 2, sizeM: KERATINOCYTE_DIAMETER_M,
-      offset: [0.0789, -0.0321, -LIVING_CELL_DEPTH_M / 1e-4],
-      renderer: 'mesh', band: [-5.6, -3.2], axisChild: 'nucleus', focusWindow: NONE,
+      id: 'living-layer', parent: 'corneocytes', unitM: 1e-4, radiusM: LIVING_LAYER_PATCH_M / 2, sizeM: KERATINOCYTE_DIAMETER_M,
+      offset: [0, 0, -LIVING_LAYER_TOP_M / 1e-4],
+      // Living keratinocytes from 10 µm to 70 µm below the surface (the focus-sink lower layer).
+      bounds: { min: [-2, -2, -0.6], max: [2, 2, 0] },
+      renderer: 'instanced', band: [-5.6, -0.2], axisChild: 'living-cell', focusWindow: NONE,
+      sources: ['keratinocyte', 'skin'], label: { zh: '活细胞层', en: 'Living cell layer' },
+      note: { zh: '细胞排列为示意', en: 'Cell arrangement is schematic' },
+    },
+    {
+      id: 'living-cell', parent: 'living-layer', unitM: 1e-5, radiusM: KERATINOCYTE_DIAMETER_M / 2, sizeM: KERATINOCYTE_DIAMETER_M,
+      offset: [0.789, -0.321, -(LIVING_CELL_DEPTH_M - LIVING_LAYER_TOP_M) / 1e-5],
+      renderer: 'mesh', band: [-5.6, -1.7], axisChild: 'nucleus', focusWindow: NONE,
       sources: ['keratinocyte', 'skin'], label: { zh: '活细胞', en: 'Living cell' },
       note: { zh: '选哪一个细胞为示意', en: 'Which cell is schematic' },
     },
     {
       id: 'nucleus', parent: 'living-cell', unitM: 1e-6, radiusM: NUCLEUS_DIAMETER_M / 2, sizeM: NUCLEUS_DIAMETER_M,
       offset: [0.05, -0.08, 0.03],
-      renderer: 'mesh', band: [-5.6, -3.6],
+      renderer: 'mesh', band: [-5.6, -2],
       sources: ['nucleus'], label: { zh: '细胞核', en: 'Nucleus' },
     },
   ]

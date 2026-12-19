@@ -49,7 +49,11 @@ export interface ScaleNodeSpec {
   offset?: Vec3
   /** Orientation of this frame relative to the parent (child→parent), quaternion [x,y,z,w]. Default identity. */
   rot?: Quat
-  /** s-range (log10 metres from camera to focus) in which the node may be drawn. Default [log10 r − 4, log10 r + 4]. */
+  /**
+   * s-range (log10 metres from camera to focus) in which the node may be drawn.
+   * Default [log10 r − 4, log10 r + 3.5]: at the upper edge the node is < 1.5 px at 4K/40°,
+   * so leaving the band is never visible (the size rule has already merged it).
+   */
   band?: [number, number]
   /** Next node on the zoom axis (the Powers-of-Ten pivot). */
   axisChild?: NodeId
@@ -77,6 +81,11 @@ export interface ScaleNodeSpec {
    * so vertex coordinates stay small near the camera (same idea as tiles).
    */
   chunks?: { half: Vec3; grid: [number, number, number] }
+  /**
+   * Tighter content box (node units, node axes) than the bounding sphere, e.g. a skin
+   * layer is a thin slab. Used to judge how near the eye the real content is.
+   */
+  bounds?: { min: Vec3; max: Vec3 }
   lod?: Partial<LodSpec>
   sources: string[]
   label: Label
@@ -85,12 +94,13 @@ export interface ScaleNodeSpec {
 }
 
 /** Resolved node: every default filled in, rotation pre-converted to a matrix. */
-export interface ScaleNode extends Required<Omit<ScaleNodeSpec, 'axisChild' | 'note' | 'luminous' | 'lod' | 'focusWindow' | 'hole' | 'chunks'>> {
+export interface ScaleNode extends Required<Omit<ScaleNodeSpec, 'axisChild' | 'note' | 'luminous' | 'lod' | 'focusWindow' | 'hole' | 'chunks' | 'bounds'>> {
   axisChild?: NodeId
   note?: Label
   luminous: boolean
   hole?: { centre: Vec3; radiusM: number }
   chunks?: { half: Vec3; grid: [number, number, number] }
+  bounds?: { min: Vec3; max: Vec3 }
   lod: LodSpec
   /** null = 'none' (never pan to this node). */
   focusWindow: [number, number] | null
@@ -139,7 +149,7 @@ export function buildScaleGraph(specs: readonly ScaleNodeSpec[]): ScaleGraph {
       offset: spec.offset ?? [0, 0, 0],
       rot,
       rotM: mat3FromQuat(rot),
-      band: spec.band ?? [logR - 4, logR + 4],
+      band: spec.band ?? [logR - 4, logR + 3.5],
       axisChild: spec.axisChild,
       focusPoint: spec.focusPoint ?? [0, 0, 0],
       focusWindow: spec.focusWindow === 'none' ? null : spec.focusWindow ?? null,
@@ -147,6 +157,7 @@ export function buildScaleGraph(specs: readonly ScaleNodeSpec[]): ScaleGraph {
       luminous: spec.luminous ?? false,
       hole: spec.hole,
       chunks: spec.chunks,
+      bounds: spec.bounds,
       lod: { ...DEFAULT_LOD, ...spec.lod },
       sources: spec.sources,
       label: spec.label,
