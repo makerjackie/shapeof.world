@@ -100,7 +100,8 @@ export default {
 		adaptationModel: 'claude-opus-5-5',
 	},
 	presentation: 'full-bleed',
-	// Measured first visit, production build, gzip: see the scaffold report. Code, MuJoCo wasm, meshes, weights.
-	transferBudgetMb: 4,
+	// Measured 2026-12-20, production build, first visit of /humanoid-robot: 77 files, 2.995 MB gzip
+	// (2.485 MB brotli), of which the MuJoCo wasm is 1.76 MB, meshes 0.43 MB, network weights 0.13 MB.
+	transferBudgetMb: 3,
 	fallback: 'poster',
 } satisfies WorldExperience
