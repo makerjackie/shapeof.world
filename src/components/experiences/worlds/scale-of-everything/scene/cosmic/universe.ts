@@ -167,13 +167,13 @@ export function webExposure(eyeMpc: number): number {
 
 /**
  * Brightness of the web from the eye's distance to us (Mpc): it opens over a decade of
- * distance as the eye leaves the Local Group (0.8 → 8 Mpc) and closes as the eye leaves for the
+ * distance as the eye leaves the Galaxy (0.2 → 3 Mpc; the Local Group itself is left to its nodes) and closes as the eye leaves for the
  * edge (3 → 12 Gpc), where the CMB takes over. Continuous in the eye's place; 0 at the band start.
  */
 export function webWeight(eyeMpc: number): number {
   if (!(eyeMpc > 0)) return 0
   const l = Math.log10(eyeMpc)
-  return smoothstep(Math.log10(0.8), Math.log10(8), l) * (1 - smoothstep(Math.log10(3000), Math.log10(12000), l))
+  return smoothstep(Math.log10(0.2), Math.log10(3), l) * (1 - smoothstep(Math.log10(3000), Math.log10(12000), l))
 }
 
 /** The CMB wall's weight from the eye's distance (Mpc) and the sphere's radius (Mpc). */
