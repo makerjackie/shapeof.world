@@ -76,7 +76,7 @@ const OCEAN_ALBEDO = new T.Color(0.012, 0.03, 0.05)
 const EXPOSURE = 10
 const FLIGHT_EYE: Vec3 = [-150, 26, -38]
 /** Free camera start near the droneship, relative to the stage centre. */
-const LANDING_EYE: Vec3 = [-70, -6, 82]
+const LANDING_EYE: Vec3 = [-95, -4, 120]
 
 /** Flame light strengths relative to the sun's irradiance at 1 m. 示意, by eye. */
 const PLUME_LIGHT = 110

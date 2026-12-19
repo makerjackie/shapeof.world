@@ -503,9 +503,12 @@
 @media (max-width: 700px) {
 	.rl-world {
 		--rl-edge: 14px;
+		/* Height of the dock: timeline, cameras, and the row of extras. */
+		--rl-dock-h: 86px;
+		--rl-dock-bottom: 30px;
 	}
-	/* Phase title at the top (tap for the one-line explanation); numbers low, over the sea, so
-	 * the stage in the middle of the frame stays clear. */
+	/* Phase title at the top (tap for the one-line explanation) with the illustrative note under
+	 * it; numbers low, over the sea, so the stage in the middle of the frame stays clear. */
 	.rl-heading {
 		max-width: calc(100vw - 2 * var(--rl-edge));
 		top: calc(var(--rl-top) - 2px);
@@ -534,11 +537,24 @@
 	.rl-kicker {
 		font-size: 11.5px;
 	}
+	.rl-note {
+		left: var(--rl-edge);
+		right: var(--rl-edge);
+		top: calc(var(--rl-top) + 44px);
+		bottom: auto;
+		font-size: 13px;
+	}
+	.rl-world:has(.rl-heading p.is-open) .rl-note {
+		display: none;
+	}
 	.rl-readouts {
 		left: var(--rl-edge);
-		right: 112px;
+		right: 104px;
 		top: auto;
-		bottom: 172px;
+		bottom: calc(var(--rl-dock-bottom) + var(--rl-dock-h) + 10px);
+	}
+	.rl-world.is-flight .rl-readouts {
+		bottom: calc(var(--rl-dock-bottom) + var(--rl-dock-h) + 52px);
 	}
 	.rl-readouts dl {
 		gap: 18px;
@@ -562,10 +578,11 @@
 		min-width: 0;
 		font-size: 12.5px;
 	}
+	/* The dock uses the full width; every row is one line and scrolls sideways if it must. */
 	.rl-dock {
-		bottom: 40px;
+		bottom: var(--rl-dock-bottom);
 		gap: 8px;
-		right: 108px;
+		right: var(--rl-edge);
 	}
 	.rl-speeds,
 	.rl-clock {
@@ -575,38 +592,32 @@
 		display: inline-block;
 	}
 	.rl-dock-sub {
-		flex-wrap: wrap;
-	}
-	/* The camera row scrolls sideways instead of running under the ignite button. */
-	.rl-cams {
-		flex: 1 1 auto;
-		min-width: 0;
+		flex-wrap: nowrap;
 		overflow-x: auto;
 		scrollbar-width: none;
 	}
-	.rl-cams::-webkit-scrollbar {
+	.rl-dock-sub::-webkit-scrollbar {
 		display: none;
 	}
-	.rl-world .rl-cams button {
+	.rl-cams {
 		flex: 0 0 auto;
 	}
-	.rl-world .rl-cams button {
-		padding: 6px 8px;
+	.rl-world .rl-dock button {
+		flex: 0 0 auto;
+		min-height: 34px;
+		padding: 6px 7px;
 	}
 	.rl-world .rl-scope {
 		margin-left: 0;
 	}
-	.rl-world .rl-dock button {
-		min-height: 34px;
-	}
-	/* Thumb zone: the ignite button. */
+	/* Thumb zone: the ignite button sits above the dock, right of the numbers. */
 	.rl-world .rl-ignite {
 		position: absolute;
 		z-index: 7;
-		right: 16px;
-		bottom: 38px;
-		width: 84px;
-		height: 84px;
+		right: 14px;
+		bottom: calc(var(--rl-dock-bottom) + var(--rl-dock-h) + 10px);
+		width: 78px;
+		height: 78px;
 		border-radius: 50%;
 		display: grid;
 		place-content: center;
@@ -617,6 +628,9 @@
 		color: var(--rl-accent-ink);
 		text-align: center;
 	}
+	.rl-world.is-flight .rl-ignite {
+		bottom: calc(var(--rl-dock-bottom) + var(--rl-dock-h) + 52px);
+	}
 	.rl-world .rl-ignite.is-lit {
 		background: radial-gradient(circle at 50% 60%, rgba(255, 170, 80, 0.55), rgba(120, 50, 10, 0.4) 70%);
 		border-color: #ffc27a;
@@ -624,7 +638,7 @@
 	}
 	.rl-ignite strong {
 		font-family: var(--rl-num);
-		font-size: 21px;
+		font-size: 20px;
 		font-weight: 600;
 		line-height: 1;
 	}
@@ -637,12 +651,6 @@
 		right: 14px;
 		bottom: 6px;
 		font-size: 10.5px;
-	}
-	.rl-note {
-		left: var(--rl-edge);
-		right: 108px;
-		bottom: 21px;
-		font-size: 13px;
 	}
 	.rl-world .rl-marks button {
 		font-size: 11px;
