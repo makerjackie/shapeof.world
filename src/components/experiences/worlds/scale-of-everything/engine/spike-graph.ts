@@ -142,7 +142,7 @@ export function spikeNodeSpecs(opts: SpikeGraphOptions = {}): ScaleNodeSpec[] {
       id: 'observable-universe', parent: null, unitM: 1e26, radiusM: R_OBSERVABLE_UNIVERSE_M,
       renderer: 'procedural', band: [23.5, 28], axisChild: 'laniakea', focusWindow: NONE,
       // The cosmic web leaves out the ~1e25 m around us (local structures are other nodes)
-      // and is split into 8³ chunks so web points near the eye keep small coordinates.
+      // and is bucketed in an octree (8³ base grid) so web points near the eye keep small coordinates.
       hole: { centre: [0, 0, 0], radiusM: 1e25 },
       chunks: { half: [4.4, 4.4, 4.4], grid: [8, 8, 8] },
       sources: ['observable-universe'], label: { zh: '可观测宇宙', en: 'Observable universe' },
@@ -169,8 +169,8 @@ export function spikeNodeSpecs(opts: SpikeGraphOptions = {}): ScaleNodeSpec[] {
       id: 'milky-way', parent: 'local-group', unitM: 1e20, radiusM: R_MILKY_WAY_M, offset: mwInLg,
       renderer: 'points', luminous: true, band: [16.5, 26], axisChild: 'solar-neighbourhood',
       focusWindow: pan ? undefined : NONE,
-      // 200k spiral points in a 16×16 grid of chunks, each with its own origin; the
-      // solar neighbourhood node supplies the stars within 1e17 m of the Sun.
+      // 200k spiral points bucketed in an octree over a 16×16 base grid, each cell with its
+      // own origin; the solar neighbourhood node supplies the stars within 1e17 m of the Sun.
       chunks: { half: [5, 5, 0.3], grid: [16, 16, 1] },
       hole: { centre: sunInMw, radiusM: R_SOLAR_NEIGHBOURHOOD_M },
       sources: ['milky-way', 'sun-galactic-position'], label: { zh: '银河系', en: 'Milky Way' },
@@ -275,7 +275,7 @@ export function spikeNodeSpecs(opts: SpikeGraphOptions = {}): ScaleNodeSpec[] {
     },
     {
       id: 'living-cell', parent: 'living-layer', unitM: 1e-5, radiusM: KERATINOCYTE_DIAMETER_M / 2, sizeM: KERATINOCYTE_DIAMETER_M,
-      offset: [0.789, -0.321, -(LIVING_CELL_DEPTH_M - LIVING_LAYER_TOP_M) / 1e-5],
+      offset: [0.0789, -0.0321, -(LIVING_CELL_DEPTH_M - LIVING_LAYER_TOP_M) / 1e-4], // parent (living-layer) units
       renderer: 'mesh', band: [-5.6, -1.7], axisChild: 'nucleus', focusWindow: NONE,
       sources: ['keratinocyte', 'skin'], label: { zh: '活细胞', en: 'Living cell' },
       note: { zh: '选哪一个细胞为示意', en: 'Which cell is schematic' },

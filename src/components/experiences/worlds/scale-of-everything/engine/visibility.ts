@@ -60,6 +60,8 @@ export interface TileRef {
 }
 
 export interface ChunkRef {
+  /** Octree level below the base grid (0 = base cell). */
+  level: number
   ix: number
   iy: number
   iz: number
@@ -212,52 +214,55 @@ export function selectTiles(node: ScaleNode, base: NodeTransform, vp: Viewport, 
 }
 
 /**
- * Fixed-grid chunks of a point cloud (`node.chunks`). Each visible chunk is its own draw
- * with its own origin; chunks wholly inside the node's hole are skipped, chunks that still
- * break the invariant are reported, not drawn.
+ * Octree chunks of a point cloud (`node.chunks`): a base grid of cells, each refined into
+ * 8 children while it is visible and still breaks the invariant. The content is meant to be
+ * bucketed once into a static octree (every cell holds all points inside it, Potree-style),
+ * so drawing a parent cell or its 8 children shows exactly the same points — refinement
+ * never pops. Each drawn cell has its own origin at its centre. Cells wholly inside the
+ * node's hole are skipped; cells still over the limit at `maxDepth` are reported.
  */
-export function selectChunks(node: ScaleNode, base: NodeTransform, view: View, vp: Viewport, kMax = K_MAX): { items: DrawItem[]; overLimit: number } {
+export function selectChunks(node: ScaleNode, base: NodeTransform, view: View, vp: Viewport, kMax = K_MAX, maxDepth = 16): { items: DrawItem[]; overLimit: number } {
   const items: DrawItem[] = []
   let overLimit = 0
   const spec = node.chunks!
   const [nx, ny, nz] = spec.grid
-  const half: Vec3 = [spec.half[0] / nx, spec.half[1] / ny, spec.half[2] / nz]
-  const rNode = Math.hypot(half[0], half[1], half[2])
   const holeC = node.hole ? add3(base.t, scale3(mat3MulVec(base.R, node.hole.centre), base.scale)) : null
   const holeR = node.hole ? node.hole.radiusM / view.U : 0
-  for (let ix = 0; ix < nx; ix++) {
-    for (let iy = 0; iy < ny; iy++) {
-      for (let iz = 0; iz < nz; iz++) {
-        const centre: Vec3 = [
-          -spec.half[0] + (2 * ix + 1) * half[0],
-          -spec.half[1] + (2 * iy + 1) * half[1],
-          -spec.half[2] + (2 * iz + 1) * half[2],
-        ]
-        const tr = subFrameTransform(base, centre, rNode * base.scale)
-        if (!inViewCone(tr.t, tr.radiusU, vp)) continue
-        let zNear = tr.dist - tr.radiusU
-        if (holeC) {
-          const dHole = length3([tr.t[0] - holeC[0], tr.t[1] - holeC[1], tr.t[2] - holeC[2]])
-          if (dHole + tr.radiusU <= holeR) continue // wholly inside the hole: no content
-          zNear = Math.max(zNear, holeR - length3(holeC))
-        }
-        const kEff = effectiveK(tr.radiusU, zNear)
-        if (kEff > kMax) {
-          overLimit++
-          continue
-        }
-        items.push({
-          key: `${node.id}@${ix}/${iy}/${iz}`,
-          id: node.id,
-          rep: 'chunk',
-          transform: tr,
-          px: projectedRadiusPx(tr.radiusU, tr.dist, vp),
-          kEff,
-          chunk: { ix, iy, iz, centre, half },
-        })
-      }
+  const holeClear = holeC ? holeR - length3(holeC) : -Infinity
+  const visit = (level: number, ix: number, iy: number, iz: number) => {
+    const n = 2 ** level
+    const half: Vec3 = [spec.half[0] / (nx * n), spec.half[1] / (ny * n), spec.half[2] / (nz * n)]
+    const centre: Vec3 = [
+      -spec.half[0] + (2 * ix + 1) * half[0],
+      -spec.half[1] + (2 * iy + 1) * half[1],
+      -spec.half[2] + (2 * iz + 1) * half[2],
+    ]
+    const tr = subFrameTransform(base, centre, Math.hypot(half[0], half[1], half[2]) * base.scale)
+    if (!inViewCone(tr.t, tr.radiusU, vp)) return
+    let zNear = tr.dist - tr.radiusU
+    if (holeC) {
+      const dHole = length3([tr.t[0] - holeC[0], tr.t[1] - holeC[1], tr.t[2] - holeC[2]])
+      if (dHole + tr.radiusU <= holeR) return // wholly inside the hole: no content
+      zNear = Math.max(zNear, holeClear)
     }
+    const kEff = effectiveK(tr.radiusU, zNear)
+    if (kEff > kMax) {
+      if (level < maxDepth) {
+        for (let c = 0; c < 8; c++) visit(level + 1, ix * 2 + (c & 1), iy * 2 + ((c >> 1) & 1), iz * 2 + ((c >> 2) & 1))
+      } else overLimit++
+      return
+    }
+    items.push({
+      key: `${node.id}@${level}/${ix}/${iy}/${iz}`,
+      id: node.id,
+      rep: 'chunk',
+      transform: tr,
+      px: projectedRadiusPx(tr.radiusU, tr.dist, vp),
+      kEff,
+      chunk: { level, ix, iy, iz, centre, half },
+    })
   }
+  for (let ix = 0; ix < nx; ix++) for (let iy = 0; iy < ny; iy++) for (let iz = 0; iz < nz; iz++) visit(0, ix, iy, iz)
   return { items, overLimit }
 }
 

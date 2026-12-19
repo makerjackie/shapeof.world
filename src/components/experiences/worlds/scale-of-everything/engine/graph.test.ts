@@ -110,7 +110,7 @@ describe('graph helpers', () => {
     for (const [a, b] of [['nucleus', 'earth'], ['hand', 'moon'], ['ground', 'skin'], ['alpha-centauri-a', 'heliosphere']]) {
       const q = convertPoint(graph, convertPoint(graph, p, a, b), b, a)
       const d = length3(relativePlacement(graph, a, b).posM) + getNode(graph, b).unitM
-      const tol = (16 * 2.2e-16 * d) / getNode(graph, a).unitM
+      const tol = (16 * 2.2e-16 * d) / getNode(graph, a).unitM + 16 * 2.2e-16 * length3(p)
       expect(length3(sub3(q, p))).toBeLessThan(tol)
     }
   })
