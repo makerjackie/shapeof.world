@@ -2,8 +2,10 @@
  * instrument lives in one column anchored to the bottom (.rl-hud), so nothing can overlap.
  * Site tokens (STYLE.md): night #07090b, paper #f4f0e8, secondary #b8b8b3 / #8a8a85,
  * brand gold #ffd166 only for the one finding (it cannot hover). Warm amber marks the engine.
- * Text is at least 15 px; text that sits over the sky sits on a dark plate. No backdrop blur
- * (re-blurring the animated canvas costs about 20 fps on M1). */
+ * Text is at least 16 px (tables, readouts, notes, buttons; the two legal lines on phones are
+ * 14 px); text that sits over the sky sits on a dark plate. No backdrop blur (re-blurring the
+ * animated canvas costs about 20 fps on M1). Panels grow with their content; where the screen
+ * is short (a laptop at 150 % zoom) the secondary notes fold behind "更多说明" instead. */
 .rl-world {
 	position: absolute;
 	inset: 0;
@@ -73,8 +75,8 @@
 	background: rgba(7, 9, 11, 0.55);
 	border-radius: 7px;
 	padding: 6px 12px;
-	min-height: 34px;
-	font-size: 15px;
+	min-height: 36px;
+	font-size: 16px;
 	line-height: 1.2;
 	white-space: nowrap;
 	transition:
@@ -113,7 +115,7 @@
 .rl-kicker {
 	display: block;
 	font-family: var(--rl-num);
-	font-size: 15px;
+	font-size: 16px;
 	letter-spacing: 0.02em;
 	color: var(--rl-muted);
 }
@@ -183,10 +185,18 @@
 	margin: 0;
 }
 .rl-readouts dt {
-	font-size: 15px;
+	font-size: 16px;
 	letter-spacing: 0.02em;
 	color: var(--rl-muted);
 	white-space: nowrap;
+}
+/* Figures still being verified say so where they appear. */
+.rl-tbd {
+	color: var(--rl-faint);
+	font-weight: 400;
+}
+.rl-readouts dt .rl-tbd {
+	margin-left: 2px;
 }
 .rl-readouts dd {
 	margin: 2px 0 0;
@@ -199,7 +209,7 @@
 }
 .rl-readouts dd small {
 	margin-left: 4px;
-	font-size: 15px;
+	font-size: 16px;
 	font-weight: 400;
 	color: var(--rl-muted);
 	letter-spacing: 0;
@@ -249,7 +259,7 @@
 	background: var(--rl-plate);
 }
 .rl-world .guide-tour .guide-stage-kicker {
-	font-size: 15px;
+	font-size: 16px;
 }
 .rl-world .guide-tour .guide-stage-body {
 	font-size: 16px;
@@ -263,7 +273,7 @@
 	z-index: 6;
 	top: var(--rl-top);
 	right: var(--rl-edge);
-	width: min(400px, 36vw);
+	width: min(430px, 40vw);
 	max-height: calc(100% - var(--rl-top) - var(--rl-hud-h, 270px) - 10px);
 	display: flex;
 	flex-direction: column;
@@ -282,8 +292,8 @@
 	border-radius: 10px;
 	border: 1px solid var(--rl-line);
 	background: var(--rl-plate-strong);
-	font-size: 15px;
-	line-height: 1.4;
+	font-size: 16px;
+	line-height: 1.45;
 }
 .rl-panel-head {
 	display: flex;
@@ -294,7 +304,7 @@
 }
 .rl-panel-head h3 {
 	margin: 0;
-	font-size: 16px;
+	font-size: 17px;
 	font-weight: 600;
 }
 .rl-world .rl-panel-close {
@@ -307,7 +317,7 @@
 /* Forces: one row per direction, one column per force, then = net and the acceleration. */
 .rl-panel-head h3 small {
 	margin-left: 4px;
-	font-size: 15px;
+	font-size: 16px;
 	font-weight: 400;
 	color: var(--rl-muted);
 }
@@ -317,7 +327,7 @@
 }
 .rl-forces table {
 	border-collapse: collapse;
-	font-size: 15px;
+	font-size: 16px;
 	width: 100%;
 }
 .rl-forces th,
@@ -333,7 +343,7 @@
 }
 .rl-forces thead th small {
 	display: block;
-	font-size: 15px;
+	font-size: 16px;
 	line-height: 1.1;
 }
 .rl-forces tbody th[scope='row'] {
@@ -382,7 +392,7 @@
 	display: none;
 }
 
-/* Early / late ignition. */
+/* The ignition window, and the held-throttle special case. */
 .rl-compare .rl-panel-head {
 	flex-wrap: wrap;
 }
@@ -392,18 +402,86 @@
 .rl-compare svg {
 	display: block;
 	width: 100%;
-	max-width: 360px;
+	max-width: 380px;
 	height: auto;
 	overflow: visible;
 }
+.rl-compare-views,
 .rl-compare-offsets {
 	display: flex;
 	align-items: center;
 	gap: 4px;
 }
+.rl-compare-offsets {
+	margin-bottom: 2px;
+}
+.rl-world .rl-compare-views button,
 .rl-world .rl-compare-offsets button {
-	min-height: 30px;
-	padding: 2px 8px;
+	min-height: 32px;
+	padding: 2px 9px;
+}
+.rl-window-band {
+	fill: rgba(185, 240, 194, 0.12);
+	stroke: rgba(185, 240, 194, 0.45);
+	stroke-dasharray: 3 3;
+}
+.rl-chart-limit {
+	stroke: rgba(244, 240, 232, 0.42);
+	stroke-dasharray: 4 4;
+}
+.rl-chart-window {
+	fill: #b9f0c2;
+}
+.rl-chart-early.is-out,
+.rl-chart-late.is-out {
+	stroke-dasharray: 5 4;
+}
+.rl-chart-quoted {
+	fill: #07090b;
+	stroke: #f4f0e8;
+	stroke-width: 1.5;
+}
+.rl-compare-key {
+	margin: 2px 0 0;
+	color: var(--rl-gold);
+}
+.rl-compare-lead {
+	margin: 4px 0 0;
+}
+.rl-compare-key b,
+.rl-compare-lead b,
+.rl-compare-axes b,
+.rl-compare-why b {
+	font-family: var(--rl-num);
+	font-weight: 600;
+}
+.rl-compare-why {
+	list-style: none;
+	margin: 6px 0 0;
+	padding: 0;
+}
+.rl-compare-why li,
+.rl-compare-cases li {
+	position: relative;
+	padding-left: 18px;
+}
+.rl-compare-why li + li {
+	margin-top: 3px;
+}
+.rl-compare-why li::before {
+	content: '';
+	position: absolute;
+	left: 0;
+	top: 0.65em;
+	width: 11px;
+	height: 3px;
+	border-radius: 2px;
+}
+.rl-compare-why .is-early::before {
+	background: var(--rl-early);
+}
+.rl-compare-why .is-late::before {
+	background: var(--rl-late);
 }
 .rl-chart-grid {
 	stroke: rgba(244, 240, 232, 0.16);
@@ -415,7 +493,7 @@
 .rl-chart-label {
 	fill: var(--rl-muted);
 	font-family: var(--rl-num);
-	font-size: 15px;
+	font-size: 16px;
 }
 .rl-chart-on,
 .rl-chart-early,
@@ -451,10 +529,6 @@
 	list-style: none;
 	margin: 0;
 	padding: 0;
-}
-.rl-compare-cases li {
-	position: relative;
-	padding-left: 18px;
 }
 .rl-compare-cases li + li {
 	margin-top: 3px;
@@ -505,7 +579,7 @@
 }
 .rl-prompt p {
 	margin: 0;
-	font-size: 15px;
+	font-size: 16px;
 }
 .rl-world .rl-prompt .rl-prompt-go {
 	background: rgba(64, 40, 16, 0.85);
@@ -539,7 +613,7 @@
 }
 .rl-clock {
 	font-family: var(--rl-num);
-	font-size: 15px;
+	font-size: 16px;
 	color: var(--rl-muted);
 	min-width: 56px;
 	text-shadow: var(--rl-shadow);
@@ -636,7 +710,7 @@
 	border: 0;
 	border-radius: 5px;
 	background: rgba(7, 9, 11, 0.5);
-	font-size: 15px;
+	font-size: 16px;
 	line-height: 22px;
 	color: var(--rl-muted);
 }
@@ -713,7 +787,19 @@
 	gap: 4px;
 	flex: 0 0 auto;
 }
-/* Desktop: the tour button last; the cycling speed button is for phones. */
+/* Desktop: forces, window, classroom, scope, then the tour last; the cycling speed button is for phones. */
+.rl-extras .rl-forces-toggle {
+	order: 1;
+}
+.rl-extras .rl-compare-toggle {
+	order: 2;
+}
+.rl-extras .rl-class-toggle {
+	order: 3;
+}
+.rl-extras .rl-scope {
+	order: 4;
+}
 .rl-extras .rl-guide {
 	order: 9;
 }
@@ -736,7 +822,7 @@
 .rl-disclaimer,
 .rl-note {
 	margin: 0;
-	font-size: 15px;
+	font-size: 16px;
 	line-height: 1.3;
 	color: rgba(244, 240, 232, 0.88);
 	text-shadow: var(--rl-shadow);
@@ -769,7 +855,7 @@
 	bottom: 56px;
 	transform: translateX(-50%);
 	padding: 7px 14px;
-	font-size: 15px;
+	font-size: 16px;
 	color: var(--rl-muted);
 	background: var(--rl-plate-strong);
 	border: 1px solid var(--rl-line);
@@ -787,21 +873,124 @@
 	color: var(--rl-muted);
 }
 
-/* The opening: picture and title only, then the instruments fade in. */
+/* One line of hint while the fewest controls are up: what the picture and the timeline do. */
+.rl-hint {
+	pointer-events: none;
+	align-self: flex-start;
+	max-width: 100%;
+	margin: 0;
+	padding: 7px 14px;
+	border-radius: 999px;
+	border: 1px solid var(--rl-line);
+	background: var(--rl-plate-strong);
+	font-size: 16px;
+	line-height: 1.35;
+	color: #ece8df;
+	animation: rl-fade-in 0.6s ease;
+}
+@keyframes rl-fade-in {
+	from {
+		opacity: 0;
+	}
+	to {
+		opacity: 1;
+	}
+}
+
+/* The classroom card: the heading's place, like the tour caption. */
+.rl-class {
+	position: absolute;
+	z-index: 6;
+	top: var(--rl-top);
+	left: var(--rl-edge);
+	width: min(540px, 46vw);
+	max-height: calc(100% - var(--rl-top) - var(--rl-hud-h, 270px) - 10px);
+	overflow-y: auto;
+	padding: 10px 14px 12px;
+	border-radius: 10px;
+	border: 1px solid rgba(255, 209, 102, 0.45);
+	background: var(--rl-plate-strong);
+	font-size: 16px;
+	line-height: 1.55;
+}
+.rl-class-head {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+}
+.rl-class-head h3 {
+	margin: 0 auto 0 0;
+	font-size: 17px;
+	font-weight: 600;
+	color: var(--rl-gold);
+}
+.rl-class-tabs {
+	display: flex;
+	gap: 4px;
+}
+.rl-world .rl-class-tabs button {
+	min-width: 36px;
+	min-height: 32px;
+	padding: 2px 8px;
+	font-family: var(--rl-num);
+}
+.rl-world .rl-class .rl-panel-close {
+	min-height: 32px;
+}
+.rl-class-title {
+	margin: 6px 0 2px;
+	font-weight: 600;
+}
+.rl-class-text {
+	margin: 0;
+	color: #ece8df;
+}
+.rl-class-text b {
+	font-family: var(--rl-num);
+	font-weight: 600;
+	color: #fff;
+}
+.rl-class-moments {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	margin-top: 8px;
+}
+.rl-world .rl-class-moments button small {
+	margin-left: 4px;
+	font-family: var(--rl-num);
+	font-size: 16px;
+	color: var(--rl-muted);
+}
+.rl-world .rl-class-moments button[aria-pressed='true'] small {
+	color: inherit;
+}
+.rl-class-note {
+	margin: 8px 0 0;
+	color: var(--rl-muted);
+}
+.rl-world.has-question .rl-heading {
+	visibility: hidden;
+}
+
+/* The opening: picture and title only; then the fewest controls and the hint; then the rest. */
 .rl-hud-row,
 .rl-prompt,
 .rl-dock,
+.rl-scroll-cams,
 .rl-note,
 .rl-heading p {
 	transition:
 		opacity 0.6s ease,
 		visibility 0s;
 }
-.rl-world.is-intro .rl-hud-row,
-.rl-world.is-intro .rl-prompt,
-.rl-world.is-intro .rl-dock,
+.rl-world.is-intro-title .rl-hud-row,
+.rl-world.is-intro-title .rl-prompt,
+.rl-world.is-intro-title .rl-dock,
 .rl-world.is-intro .rl-note,
-.rl-world.is-intro .rl-side {
+.rl-world.is-intro .rl-side,
+.rl-world.is-intro-minimal .rl-hud-row,
+.rl-world.is-intro-minimal .rl-scroll-cams {
 	opacity: 0;
 	visibility: hidden;
 	transition:
@@ -847,8 +1036,43 @@
 .experience-page[data-overlays-hidden='true'] .rl-world .rl-dock,
 .experience-page[data-overlays-hidden='true'] .rl-world .rl-side,
 .experience-page[data-overlays-hidden='true'] .rl-world .rl-status,
-.experience-page[data-overlays-hidden='true'] .rl-world .rl-note {
+.experience-page[data-overlays-hidden='true'] .rl-world .rl-note,
+.experience-page[data-overlays-hidden='true'] .rl-world .rl-hint,
+.experience-page[data-overlays-hidden='true'] .rl-world .rl-class {
 	display: none;
+}
+.rl-world.is-capture .rl-hint,
+.rl-world.is-capture .rl-class {
+	display: none;
+}
+.rl-world.is-guided .rl-hint {
+	display: none;
+}
+
+/* Short screens (a laptop at 150 % zoom is 960 x 600): the panels keep their table, the
+ * finding and the result in view, and fold the secondary notes behind "更多说明". */
+@media (min-width: 701px) and (max-height: 760px) {
+	.rl-panel:not(.is-more) .rl-more {
+		display: none;
+	}
+	.rl-world .rl-more-toggle {
+		display: inline-block;
+		margin-top: 4px;
+		min-height: 32px;
+		padding: 3px 10px;
+	}
+	.rl-compare svg {
+		max-height: 118px;
+	}
+	.rl-world.has-panel .rl-readouts .rl-callout {
+		display: none;
+	}
+	.rl-panel {
+		padding: 6px 12px 8px;
+	}
+	.rl-class-note {
+		display: none;
+	}
 }
 
 
@@ -901,6 +1125,9 @@
 		line-height: 1.35;
 		color: var(--rl-muted);
 	}
+	.rl-readouts dt .rl-tbd {
+		display: none;
+	}
 	.rl-world:has(.rl-heading p.is-open) .rl-heading .rl-note-top {
 		display: none;
 	}
@@ -936,8 +1163,36 @@
 		font-size: 22px;
 	}
 	.rl-callout {
-		font-size: 15px;
+		font-size: 16px;
 		margin-top: 4px;
+	}
+	/* The last seconds on a phone: the fire and the deck are where the instruments sit, so the
+	 * instruments shrink to one line and the throttle dial steps out. */
+	.rl-world.is-clear .rl-readouts {
+		padding: 4px 10px 5px;
+	}
+	.rl-world.is-clear .rl-readouts dl > div {
+		display: flex;
+		align-items: baseline;
+		gap: 5px;
+	}
+	.rl-world.is-clear .rl-readouts dl {
+		gap: 14px;
+	}
+	.rl-world.is-clear .rl-readouts dd {
+		margin: 0;
+		font-size: 21px;
+	}
+	.rl-world.is-clear .rl-readouts [data-readout='throttle'] {
+		display: flex;
+	}
+	.rl-world.is-clear .rl-readouts [data-readout='throttle'] dt {
+		display: none;
+	}
+	.rl-world.is-clear .rl-callout,
+	.rl-world.is-clear .rl-ignite,
+	.rl-world.is-clear .rl-heading .rl-note-top {
+		display: none;
 	}
 	/* A panel takes the readouts' place (the forces panel carries the speeds itself). */
 	.rl-world.has-panel .rl-readouts,
@@ -979,13 +1234,13 @@
 	.rl-world.is-flight .rl-ignite {
 		display: none;
 	}
-	/* Thumb zone: the ignite button sits right of the numbers. */
+	/* Thumb zone: the ignite button sits right of the numbers (smaller than before: it sat on the deck). */
 	.rl-world .rl-ignite {
 		position: relative;
 		margin-left: auto;
 		flex: 0 0 auto;
-		width: 72px;
-		height: 72px;
+		width: 60px;
+		height: 60px;
 		border-radius: 50%;
 		display: grid;
 		place-content: center;
@@ -1003,12 +1258,12 @@
 	}
 	.rl-ignite strong {
 		font-family: var(--rl-num);
-		font-size: 19px;
+		font-size: 17px;
 		font-weight: 600;
 		line-height: 1;
 	}
 	.rl-ignite small {
-		font-size: 13px;
+		font-size: 12px;
 		color: inherit;
 		opacity: 0.9;
 	}
@@ -1036,6 +1291,36 @@
 	.rl-extras .rl-guide {
 		order: 0;
 	}
+	.rl-extras .rl-class-toggle {
+		order: 1;
+	}
+	.rl-extras .rl-forces-toggle {
+		order: 2;
+	}
+	.rl-extras .rl-compare-toggle {
+		order: 3;
+	}
+	.rl-extras .rl-scope {
+		order: 4;
+	}
+	.rl-extras .rl-mobile-speed {
+		order: 5;
+	}
+	/* The classroom card across the top; it scrolls rather than reach the instruments. */
+	.rl-class {
+		width: auto;
+		right: var(--rl-edge);
+		top: calc(var(--rl-top) - 4px);
+		max-height: 40vh;
+		padding: 8px 11px 10px;
+		line-height: 1.5;
+	}
+	.rl-class-note {
+		display: none;
+	}
+	.rl-hint {
+		border-radius: 10px;
+	}
 	.rl-world .rl-mobile-speed {
 		display: inline-block;
 	}
@@ -1043,7 +1328,7 @@
 		justify-content: flex-start;
 	}
 	.rl-disclaimer {
-		font-size: 13px;
+		font-size: 14px;
 	}
 	.rl-status {
 		bottom: 40px;
@@ -1180,9 +1465,22 @@
 	}
 	.rl-disclaimer,
 	.rl-note-foot {
-		font-size: 12px;
+		font-size: 13px;
 	}
 	.rl-world.is-guided .rl-hud {
 		padding-bottom: 64px;
+	}
+	/* Sideways the classroom card sits at the top left and scrolls. */
+	.rl-class {
+		width: min(460px, 52vw);
+		max-height: calc(100vh - var(--rl-top) - var(--rl-hud-h, 150px) - 10px);
+		padding: 6px 10px 8px;
+		line-height: 1.4;
+	}
+	.rl-class-note {
+		display: none;
+	}
+	.rl-hint {
+		padding: 4px 12px;
 	}
 }
