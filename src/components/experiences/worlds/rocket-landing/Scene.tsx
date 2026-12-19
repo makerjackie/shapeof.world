@@ -38,7 +38,7 @@ import {
   upperStackPose,
   type Vec3,
 } from './scene-frame'
-import { applyLensShift, cutList, newCameraFrame, shotAt, shotFrame, type CameraMode, type FrameContext, type ShotId } from './shots'
+import { applyLensShift, cutList, newCameraFrame, OPENING, shotAt, shotFrame, type CameraMode, type FrameContext, type ShotId } from './shots'
 import { DRONESHIP, EARTH, MISSION } from './vehicle-spec'
 
 export type SceneHandle = {
@@ -105,7 +105,9 @@ const YAW_MATRIX = new T.Matrix4().makeRotationY(ROCKET_YAW)
  * Performance triage switches, e.g. `?rlq=nobloom,noshadow`: msaa2, msaa4, nosmaa, noshadow, noap
  * (no aerial perspective), nosky, noclouds, nobloom, noflare, noplume, nosea, nobarge, nosmoke,
  * float (full-float lookup tables), dpr1, fulldpr, low (mobile quality on desktop), tier1 (start
- * on the reduced touchdown tier), notier (never step down). Not part of the shared state.
+ * on the reduced touchdown tier), notier (never step down), open (start at OPENING in shots.ts, as
+ * the page will once RocketLanding.tsx takes its opening time from there; for testing the
+ * poster hand-off). Not part of the shared state.
  */
 const QUALITY_FLAGS: ReadonlySet<string> = new Set(
   typeof window === 'undefined' ? [] : (new URLSearchParams(window.location.search).get('rlq') ?? '').split(',').filter(Boolean),
@@ -452,8 +454,14 @@ function LandingRig(props: RigProps) {
     },
   }))
 
+  const openOverride = useRef(QUALITY_FLAGS.has('open'))
+
   // --- Simulation time, poses and effects ------------------------------------------------------
   useFrame((state, delta) => {
+    if (openOverride.current) {
+      openOverride.current = false
+      timeRef.current = mission.events.touchdown + OPENING.beforeTouchdown
+    }
     const playing = playingRef.current && !isWorldPaused() && opening.current.released
     if (playing) {
       let next = timeRef.current + Math.min(delta, 0.1) * speedRef.current

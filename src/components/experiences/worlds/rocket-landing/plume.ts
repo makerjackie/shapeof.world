@@ -166,7 +166,7 @@ void sampleJet(vec3 p, out vec3 emit, out float absorb) {
   vec4 n = texture(uNoise, q);
   vec4 m = texture(uNoise, q * 2.3 + 0.37);
   float grow = smoothstep(8.0, 22.0, z);
-  vec3 warp = vec3(n.a - 0.5, 0.0, m.a - 0.5) * (0.05 + 0.16 * max(z, 0.0)) * (0.08 + 0.92 * grow);
+  vec3 warp = vec3(n.a - 0.5, 0.0, m.a - 0.5) * (0.05 + 0.075 * max(z, 0.0)) * (0.08 + 0.92 * grow);
   vec3 pw = p + warp;
   float r = length(pw.xz);
   float edge = n.r * 0.5 + n.g * 0.3 + m.b * 0.2;
@@ -175,7 +175,7 @@ void sampleJet(vec3 p, out vec3 emit, out float absorb) {
   R *= 1.0 + 0.25 * uSqueeze;
   float soft = mix(0.1, 0.55, grow);
   float shell = 1.0 - smoothstep(1.0 - soft - 0.35 * grow * edge, 1.0 + 0.06 * edge, r / R);
-  float cool = exp(-max(z, 0.0) / (0.33 * len));
+  float cool = exp(-max(z, 0.0) / (0.29 * len));
   // Near-white core; shock diamonds in the first five metres.
   float coreR = R * mix(0.55, 0.3, smoothstep(0.0, 12.0, z));
   float core = exp(-(r * r) / (coreR * coreR)) * exp(-max(z, 0.0) / mix(10.0, 14.0, uSqueeze));
@@ -294,8 +294,10 @@ void main() {
   // Steps follow the length of the march: about one per metre, within the budget.
   float steps = uMode > 1.5 ? clamp(floor((span.y - span.x) * 1.4), 10.0, uSteps) : uSteps;
   float dt = (span.y - span.x) / steps;
-  // Half-step jitter against banding; a full step reads as grain without temporal filtering.
-  float jitter = uMode > 1.5 ? 0.35 + 0.3 * rlHash12(gl_FragCoord.xy + fract(uTime * 7.13) * 91.0) : 0.25 + 0.5 * rlHash12(gl_FragCoord.xy + fract(uTime * 7.13) * 91.0);
+  // Partial jitter against banding; a full step reads as grain without temporal filtering (and
+  // more so on the reduced march budget).
+  float jitterAmount = (uMode > 1.5 ? 0.3 : 0.5) * (uSteps < 20.0 ? 0.6 : 1.0);
+  float jitter = 0.5 - 0.5 * jitterAmount + jitterAmount * rlHash12(gl_FragCoord.xy + fract(uTime * 7.13) * 91.0);
   vec3 color = vec3(0.0);
   float transmittance = 1.0;
   for (int i = 0; i < 48; i++) {
