@@ -22,6 +22,7 @@
 import { DEG, mat3FromColumns, mat3Mul, mat3MulVec, mat3RotX, mat3RotZ, quatFromAxisAngle, quatFromMat3, type Mat3, type Vec3 } from './math'
 import { placementInAncestor } from './relative'
 import { buildScaleGraph, type ScaleGraph, type ScaleNodeSpec } from './scale-graph'
+import { earthPoseForSun, SUN_SITE } from './sun'
 
 export const PARSEC_M = 3.0856775814913673e16
 export const KPC_M = PARSEC_M * 1e3
@@ -95,8 +96,9 @@ export const EARTH_SUN_M = 1.495978707e11 + 0.37 // 1 au (to 10 digits) plus a d
 export const R_EARTH_M = 6.371e6 // NASA Earth fact sheet, volumetric mean radius
 export const R_MOON_M = 1.7374e6
 export const EARTH_MOON_M = 3.844e8
-export const GROUND_LAT_DEG = 34.26
-export const GROUND_LON_DEG = 108.94
+/** The school field (hub decision C1-1): ~2 km WSW of West Lake, Hangzhou. */
+export const GROUND_LAT_DEG = SUN_SITE.latDeg
+export const GROUND_LON_DEG = SUN_SITE.lonDeg
 /** Ground patch: 600 km square (half side 300 km) on the true sphere, so tilted views near the ground never meet the coarse sphere mesh. */
 export const R_GROUND_PATCH_M = 3e5 * Math.SQRT2
 export const PERSON_HEIGHT_M = 1.7
@@ -137,9 +139,12 @@ export interface SpikeGraphOptions {
 export function spikeNodeSpecs(opts: SpikeGraphOptions = {}): ScaleNodeSpec[] {
   const pan = opts.panToCentres ?? false
   const eclToGal = quatFromMat3(ECL_TO_GAL)
-  const earthTheta = 2.345 // arbitrary sidereal angle (rad) — awkward on purpose
+  // The Earth's spin and orbit angles that put the one Sun (engine/sun.ts) where the hub set it:
+  // 2026-10-15 02:30 UTC, subsolar point 8.48° S, 138.97° E.
+  const earthPose = earthPoseForSun(OBLIQUITY_RAD)
+  const earthTheta = earthPose.siderealAngleRad
   const earthRot = quatFromMat3(mat3Mul(mat3RotX(-OBLIQUITY_RAD), mat3RotZ(earthTheta)))
-  const earthL = 1.9 // heliocentric ecliptic longitude (rad), illustrative
+  const earthL = earthPose.orbitAngleRad
   const ground = enu(GROUND_LAT_DEG, GROUND_LON_DEG)
   const mwInLg = scaled(M31_DIR_GAL, -MW_TO_LG_BARYCENTRE_M / 1e22)
   const m31InLg = scaled(M31_DIR_GAL, (M31_DISTANCE_M - MW_TO_LG_BARYCENTRE_M) / 1e22)
@@ -241,7 +246,7 @@ export function spikeNodeSpecs(opts: SpikeGraphOptions = {}): ScaleNodeSpec[] {
       tileSphereM: R_EARTH_M,
       renderer: 'tiles', band: [-6, 10], axisChild: 'person', focusWindow: NONE,
       sources: ['earth'], label: { zh: '地面', en: 'Ground' },
-      note: { zh: '北纬 34.26° 附近的地面，纹理为示意', en: 'The ground near 34.26°N; texture is schematic' },
+      note: { zh: '杭州西湖以西约 2 公里，地面纹理为示意', en: 'About 2 km west of West Lake, Hangzhou; texture is schematic' },
     },
     {
       id: 'person', parent: 'ground', unitM: 1, radiusM: PERSON_HEIGHT_M / 2, sizeM: PERSON_HEIGHT_M,
