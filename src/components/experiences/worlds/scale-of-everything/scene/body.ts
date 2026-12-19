@@ -36,7 +36,7 @@ void main() {
   // The Earth's average colour at this point's direction (low frequency: float precision is ample).
   vec2 g = pM + uPersonM;
   vec3 dir = normalize(uHome * uEarthRadiusM + uHomeEast * g.x + uHomeNorth * g.y);
-  vec3 albedo = groundAlbedo(earthAlbedo(dir), groundDetail(pM, fw));
+  vec3 albedo = groundAlbedo(earthAlbedoEnu(dir, g), groundDetail(pM, fw));
   // Same light and air as the Earth sphere (scene/cosmic/earth-imagery.ts).
   vec3 col = eiSurfaceLight(albedo, normalize(vViewNormal), uSunDir);
   // Decade rings around the person: 1 m … 10 km. Thin (≈1 px) and high contrast.

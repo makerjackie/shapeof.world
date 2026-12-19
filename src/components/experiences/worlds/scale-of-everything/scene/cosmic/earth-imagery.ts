@@ -21,6 +21,8 @@ import dayWUrl from '../../assets/cosmic/earth-day-w.webp?url'
 import dayEUrl from '../../assets/cosmic/earth-day-e.webp?url'
 import insetUrl from '../../assets/cosmic/earth-inset.webp?url'
 import nightUrl from '../../assets/cosmic/earth-night.webp?url'
+import s2aUrl from '../../assets/cosmic/regional-s2-a.webp?url'
+import s2bUrl from '../../assets/cosmic/regional-s2-b.webp?url'
 
 /** NASA Blue Marble clouds, 2048 × 1024 (public/assets/earth-spin-orbit/SOURCES.md). */
 const CLOUDS_URL = '/assets/earth-spin-orbit/clouds-nasa-2k.jpg'
@@ -28,6 +30,8 @@ const CLOUDS_URL = '/assets/earth-spin-orbit/clouds-nasa-2k.jpg'
 export const EARTH_INSET_BOX = { lat0: 20, lat1: 40, lon0: 110, lon1: 130 }
 /** Sunlight's scale in linear display units (one exposure for the Earth, the Moon and the ground). */
 export const SUN_E = 1.55
+/** Sentinel-2 levels on the field's tangent plane (tools/cosmic/make_regional.py). */
+export const S2_LEVELS = [{ halfM: 10240 }, { halfM: 40960 }] as const
 
 export const EARTH_IMAGERY_GLSL = /* glsl */ `
 uniform sampler2D uDayW;
@@ -113,6 +117,26 @@ vec3 eiAerial(vec3 col, vec3 viewPos, vec3 sunDir, float sunE) {
   vec3 add = eiScatter(d, eiShellPath(d, t), sunDir, sunE, trans);
   return col * trans + add;
 }
+// ---- Regional imagery around the field: Sentinel-2 (2025-09-16) on the ground's tangent plane
+// (east, north metres from HOME), two levels: ±10.24 km at 10 m and ±40.96 km at 40 m. Each is
+// feathered at its edge and where it has no data; the 10 m level wins where both exist.
+uniform sampler2D uS2a;
+uniform sampler2D uS2b;
+uniform float uRegionalMix;
+vec4 eiS2(sampler2D t, vec2 enu, float halfM) {
+  vec2 uv = enu / (2.0 * halfM) + 0.5;
+  float edge = 1.0 - smoothstep(0.9, 0.99, 2.0 * max(abs(uv.x - 0.5), abs(uv.y - 0.5)));
+  vec4 c = texture2D(t, clamp(uv, 0.0, 1.0));
+  return vec4(c.rgb, smoothstep(0.6, 1.0, c.a) * edge);
+}
+// rgb and coverage (0 … 1) of the regional imagery at a tangent-plane point (metres).
+vec4 eiRegional(vec2 enu) {
+  if (uRegionalMix <= 0.0) return vec4(0.0);
+  vec4 b = eiS2(uS2b, enu, ${S2_LEVELS[1].halfM.toFixed(1)});
+  vec4 a = eiS2(uS2a, enu, ${S2_LEVELS[0].halfM.toFixed(1)});
+  vec3 c = mix(b.rgb, a.rgb, a.a);
+  return vec4(c, max(a.a, b.a) * uRegionalMix);
+}
 float eiClouds(vec3 d, float fwRad) {
   vec2 ll = eiLatLon(d);
   vec2 uv = vec2((ll.y + EI_PI) / (2.0 * EI_PI), (ll.x + 0.5 * EI_PI) / EI_PI);
@@ -120,14 +144,17 @@ float eiClouds(vec3 d, float fwRad) {
 }
 `
 
-let tex: { dayW: Texture; dayE: Texture; inset: Texture; night: Texture; clouds: Texture } | null = null
+let tex: { dayW: Texture; dayE: Texture; inset: Texture; night: Texture; clouds: Texture; s2a: Texture; s2b: Texture } | null = null
 let loaded = 0
 let loadedAt = -1
+let regionalLoaded = 0
+let regionalAt = -1
 
-function load(url: string, srgb: boolean): Texture {
+function load(url: string, srgb: boolean, regional = false): Texture {
   const t = new TextureLoader().load(url, () => {
-    loaded++
-    if (loaded === 5) loadedAt = performance.now()
+    if (regional) {
+      if (++regionalLoaded === 2) regionalAt = performance.now()
+    } else if (++loaded === 5) loadedAt = performance.now()
   })
   t.colorSpace = srgb ? SRGBColorSpace : NoColorSpace
   t.generateMipmaps = true
@@ -145,6 +172,8 @@ export function earthTextures() {
       inset: load(insetUrl, true),
       night: load(nightUrl, false),
       clouds: load(CLOUDS_URL, false),
+      s2a: load(s2aUrl, true, true),
+      s2b: load(s2bUrl, true, true),
     }
     tex.clouds.wrapS = RepeatWrapping
   }
@@ -155,6 +184,13 @@ export function earthTextures() {
 export function imageryMix(): number {
   if (loadedAt < 0) return 0
   const t = Math.min(1, (performance.now() - loadedAt) / 800)
+  return t * t * (3 - 2 * t)
+}
+
+/** 0 → 1 over 0.8 s once both Sentinel-2 levels have arrived. */
+export function regionalMix(): number {
+  if (regionalAt < 0) return 0
+  const t = Math.min(1, (performance.now() - regionalAt) / 800)
   return t * t * (3 - 2 * t)
 }
 
@@ -170,6 +206,9 @@ export function earthImageryUniforms() {
       uNight: { value: t.night },
       uClouds: { value: t.clouds },
       uImageryMix: { value: 0 },
+      uS2a: { value: t.s2a },
+      uS2b: { value: t.s2b },
+      uRegionalMix: { value: 0 },
       uEarthC: { value: new Vector3() },
       uEarthR: { value: 0 },
       uAtmoTop: { value: 1 + ATMOSPHERE_TOP_M / R_EARTH_M },
@@ -191,6 +230,7 @@ export const TAU_VERTICAL = [0.05, 0.11, 0.26] as const
 export function tickImagery(graph?: ScaleGraph, view?: View) {
   if (!shared) return
   shared.uImageryMix.value = imageryMix()
+  shared.uRegionalMix.value = regionalMix()
   if (graph && view) {
     const tr = nodeTransform(graph, view, 'earth')
     ;(shared.uEarthC.value as Vector3).set(tr.t[0], tr.t[1], tr.t[2])
