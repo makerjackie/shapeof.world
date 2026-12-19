@@ -12,7 +12,7 @@
  * Colours are the Goodsell convention (flat and warm); they fade toward plainer below ~0.2 µm,
  * and a depth cue mixes far things toward the nucleoplasm (aerial perspective in U units).
  */
-import { BufferAttribute, Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, PlaneGeometry, Vector3, type DataTexture, type ShaderMaterial } from 'three'
+import { BufferAttribute, Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, PlaneGeometry, Vector3, Vector4, type DataTexture, type ShaderMaterial } from 'three'
 import type { FrameDraw } from '../../engine/frame'
 import { getNode } from '../../engine/scale-graph'
 import { FRAG_END, FRAG_HEAD, FRAG_START, LIT_VERT, VERT_HEAD, VERT_TAIL, worldMaterial } from '../shaders'
@@ -332,6 +332,9 @@ export const chromatinVisual: VisualFactory = (draw: FrameDraw, ctx: VisualConte
     floorU.uRpx.value = (NUC_RADIUS_NM * unitPerNm * k * focal) / dpr
     if (!s || !s.done) return
     if (!levels) setup(s)
+    const dbgMode = (globalThis as { __soeInwardDbg?: number }).__soeInwardDbg ?? 0
+    floor.visible = dbgMode !== 2
+    for (const l of levels!) (l.mat.uniforms.uDbg.value as Vector4).set(1, 0, 0, dbgMode === 1 ? 1 : 0)
     const key = M.join(',') + fc.vp.width + 'x' + fc.vp.height
     if (key === lastKey) return
     lastKey = key
