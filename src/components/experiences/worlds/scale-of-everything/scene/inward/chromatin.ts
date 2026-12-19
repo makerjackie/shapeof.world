@@ -395,7 +395,7 @@ export const chromatinVisual: VisualFactory = (draw: FrameDraw, ctx: VisualConte
     }
     for (const l of L) l.stream.commit()
     const dbg = ((globalThis as { __soeInwardStats?: Record<string, number> }).__soeInwardStats ??= {})
-    ;(globalThis as { __soeInwardLevels?: unknown }).__soeInwardLevels = { L, s, M: [...M] }
+    if (L[2].stream.n > 0) (globalThis as { __soeInwardLevels?: unknown }).__soeInwardLevels = { L, s, M: [...M] }
     dbg.field = f.count
     dbg[`chunk ${d.key}`] = members!.length
     L.forEach((l, li) => (dbg[`L${li} ${d.key}`] = l.stream.n))
