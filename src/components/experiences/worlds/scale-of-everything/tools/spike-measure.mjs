@@ -372,9 +372,16 @@ async function sweep() {
   await page.addStyleTag({ content: '.soe-debug,body *:not(canvas):not(:has(canvas)){visibility:hidden!important}' })
   let prev = null
   const rows = []
+  const kMax = {}
   for (let s = from; s <= to + 1e-9; s += step) {
     await setS(page, +s.toFixed(4))
     await frames(page, 3)
+    // the largest drawn k per node over the sweep (keys are node ids, tiles carry a suffix)
+    const draws = await page.evaluate(() => window.__scaleProbe.state().draws)
+    for (const d of draws) {
+      const id = String(d.key).split(/[:/#@]/)[0]
+      if (Number.isFinite(d.kEff) && !(kMax[id]?.kEff >= d.kEff)) kMax[id] = { kEff: d.kEff, s: +s.toFixed(3) }
+    }
     const buf = await page.screenshot({ type: 'jpeg', quality: 90 })
     const small = await page.evaluate(async (b64) => {
       const img = new Image()
@@ -401,7 +408,7 @@ async function sweep() {
   }
   const byMean = [...rows].sort((a, b) => b.mean - a.mean)
   const means = rows.map((r) => r.mean)
-  results.sweep = { from, to, step, steps: rows.length, p50: +pct(means, 50).toFixed(2), p95: +pct(means, 95).toFixed(2), worst: byMean.slice(0, 12), rows }
+  results.sweep = { from, to, step, steps: rows.length, kMax, p50: +pct(means, 50).toFixed(2), p95: +pct(means, 95).toFixed(2), worst: byMean.slice(0, 12), rows }
   console.log(JSON.stringify({ ...results.sweep, rows: undefined }, null, 1))
   await ctx.close()
 }
