@@ -4,8 +4,7 @@ import { buildFrame } from './frame'
 import { referenceScreen } from './gpu-emulation'
 import type { Vec3 } from './math'
 import { modelViewElements, nodeTransform } from './relative'
-import { boundsDistanceU } from './visibility'
-import { getNode, isAncestorOrSelf, type ScaleGraph } from './scale-graph'
+import { getNode, type ScaleGraph } from './scale-graph'
 import { createSpikeGraph, SPIKE_FOV_Y, SPIKE_HOME, SPIKE_S_MAX, SPIKE_S_MIN, SPIKE_VIEW_FRAME } from './spike-graph'
 import { NEAR_FLOOR_U, type Viewport } from './visibility'
 import { perspectiveElements } from './frame'
@@ -186,9 +185,8 @@ for (const pan of [false, true]) {
       else expect(maxRate).toBeLessThan(VP.height * 2) // well under two screen heights per decade
     })
 
-    for (const [yaw, pitch] of [[0, 0], [0.6, 0.9]] as const) {
-    const tilted = pitch !== 0
-    it(`classifies every draw-set event (size, off-screen, focus-sink upper layer, backdrop, or an axis node filling the screen) — yaw ${yaw}, pitch ${pitch}${tilted ? ' (report only)' : ''}`, () => {
+    for (const [yaw, pitch] of [[0, 0], [0.6, 0.9], [1, 1.39]] as const) {
+    it(`explains every draw-set event (size, off-screen, an invisible band edge) — yaw ${yaw}, pitch ${pitch}`, () => {
       type Status = string
       const statusOf = (s: number) => {
         const f = buildFrame(graph, cameraAt(graph, s, yaw, pitch), VP, { viewFrame: SPIKE_VIEW_FRAME })
@@ -204,7 +202,7 @@ for (const pan of [false, true]) {
         for (const o of f.overLimit) if (!st.has(o.id)) st.set(o.id, 'over')
         return { st, px, f }
       }
-      const isDrawn = (x?: Status) => !!x && x !== 'merged' && x !== 'culled' && x !== 'over'
+      const isDrawn = (x?: Status) => !!x && x !== 'merged' && x !== 'culled'
       const unexplained: string[] = []
       const partial: string[] = []
       const events: string[] = []
@@ -222,26 +220,11 @@ for (const pan of [false, true]) {
           const other = isDrawn(a) ? b : a
           const node = getNode(graph, id)
           let why = ''
-          const drawnFrame = drawnSide.f
-          const tr = nodeTransform(graph, drawnFrame.view, id)
+          const atBandEdge = node.band.some((e) => Math.abs(e - s) < 0.0021)
           if (other === 'merged' || px < 1.5) why = 'size'
           else if (other === 'culled') why = 'off-screen'
-          else if (node.bounds && boundsDistanceU(node, tr) < 0.25) why = 'upper layer at the eye (focus sink)'
-          else if ((node.renderer === 'points' || node.renderer === 'procedural' || node.renderer === 'sky') && tr.dist < tr.radiusU) why = 'backdrop around the eye'
-          else {
-            // Covered: an axis relative (ancestor or descendant) drawn on both sides whose
-            // bounding sphere reaches past the screen edge around the focus.
-            const U = 10 ** s
-            const cover = [...cur.f.draws.values()].find(
-              (d) =>
-                d.id !== id &&
-                graph.axisIndex.has(d.id) &&
-                (isAncestorOrSelf(graph, d.id, id) || isAncestorOrSelf(graph, id, d.id)) &&
-                isDrawn(prev.st.get(d.id)) &&
-                getNode(graph, d.id).radiusM >= 0.74 * U, // screen half-diagonal at the focus (fov 40°, 16:9)
-            )
-            if (cover) why = `covered by ${cover.id}`
-          }
+          // A band edge is allowed only where the node's weight there is 0 (scene/handover.test.ts proves it).
+          else if (atBandEdge) why = 'band edge (weight 0, see handover.test.ts)'
           const line = `s=${s.toFixed(3)} ${id}: ${a ?? 'out-of-band'} → ${b ?? 'out-of-band'} (px ${px === Infinity ? '∞' : px.toFixed(1)}) ${why || 'UNEXPLAINED'}${node.renderer === 'frame' ? ' [frame]' : ''}`
           if (why !== 'size' && why !== 'off-screen') events.push(line)
           if (!why) unexplained.push(line)
@@ -251,10 +234,8 @@ for (const pan of [false, true]) {
       console.log(`draw-set events needing a content handover (pan=${pan}, yaw=${yaw}, pitch=${pitch}):\n  ${events.join('\n  ')}`)
       // No tile or chunk is ever dropped for precision (that would punch a hole in a drawn node).
       expect([...new Set(partial)].slice(0, 10)).toEqual([])
-      // "Covered" is a classification (an axis node at least a screen wide is drawn on both
-      // sides), not a proof that the covering surface is in front: the listed events are
-      // open content handovers for C1. Straight down, none may be unexplained.
-      if (!tilted) expect(unexplained).toEqual([])
+      // Over-limit nodes are drawn, so the k limit causes no event; nothing may be unexplained.
+      expect(unexplained).toEqual([])
     })
     }
   })

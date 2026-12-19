@@ -84,16 +84,18 @@ describe('float32 precision of the full pipeline at 3840×2160', () => {
     expect(failures.slice(0, 20)).toEqual([])
   })
 
-  it('bigmesh control: the whole Earth sphere drawn at person scale (k ≈ 4e6) FAILS the same check', () => {
+  it('bigmesh control: the whole Earth sphere drawn at person scale (k ≈ 4e6) FAILS the same check; the real draw (patch cut out) passes', () => {
     const rows: string[] = []
     for (const s of [0, 0.23, 0.5, 1]) {
+      // The real pipeline draws the sphere only outside the ground patch (its hole), where the
+      // nearest sphere content is ≥ 20 km away: that passes…
       const normal = frameAt(s)
-      // The real pipeline refuses to draw it…
-      expect([...normal.draws.values()].some((d) => d.id === 'earth')).toBe(false)
-      // …and forcing it in shows why.
+      const real = measure(normal, (key) => key === 'earth')
+      expect(real.maxErr).toBeLessThan(THRESHOLD_PX)
+      // …while the whole sphere, right under the eye, does not.
       const forced = frameAt(s, ['earth'])
       const m = measure(forced, (key) => key === 'earth')
-      rows.push(`  s=${s}: earth k=${(6.371e6 / 10 ** s).toExponential(2)}  max ${m.maxErr.toFixed(1)} px over ${m.probes} probes`)
+      rows.push(`  s=${s}: earth k=${(6.371e6 / 10 ** s).toExponential(2)}  forced max ${m.maxErr.toFixed(1)} px over ${m.probes} probes; real (hole) max ${real.maxErr.toFixed(3)} px over ${real.probes} probes`)
       expect(m.probes).toBeGreaterThan(0)
       expect(m.maxErr).toBeGreaterThan(THRESHOLD_PX)
     }
