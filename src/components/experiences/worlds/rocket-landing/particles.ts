@@ -362,6 +362,11 @@ export function buildParticles(renderer: T.WebGLRenderer, quality: 'high' | 'low
       const p = pool[i]
       if (!p.alive) continue
       view.set(p.x, p.y, p.z).applyMatrix4(mv)
+      // Behind the camera, or so close that one puff would cover the screen: skip it (the
+      // overdraw dropped the low camera to about 33 fps when the smoke rolled over it).
+      const u = p.age / p.life
+      const size = p.size0 + (p.size1 - p.size0) * Math.sqrt(u)
+      if (-view.z < size * 0.75) continue
       depth[i] = view.z
       order.push(i)
     }

@@ -56,9 +56,9 @@ float shellDistance(vec3 d, float h) {
 
 float cumulus(vec2 p) {
   vec2 q = p / 1300.0 + vec2(uTime * 0.0008, 0.0);
-  vec2 warp = vec2(rlFbm2(q * 0.6 + 3.1, 3), rlFbm2(q * 0.6 + 8.7, 3)) - 0.5;
-  float n = rlFbm2(q + warp * 0.8, 6);
-  float big = rlFbm2(p / 16000.0 + 1.7, 3);
+  vec2 warp = vec2(rlFbm2(q * 0.6 + 3.1, 2), rlFbm2(q * 0.6 + 8.7, 2)) - 0.5;
+  float n = rlFbm2(q + warp * 0.8, OCTAVES);
+  float big = rlNoise2(p / 16000.0 + 1.7);
   float cover = 0.6 - 0.12 * smoothstep(0.35, 0.7, big);
   return smoothstep(cover, cover + 0.09, n);
 }
@@ -68,15 +68,18 @@ float cirrus(vec2 p) {
   mat2 rot = mat2(0.8, 0.6, -0.6, 0.8);
   vec2 q = rot * p;
   q *= vec2(1.0 / 9000.0, 1.0 / 3200.0);
-  float n = rlFbm2(q + vec2(uTime * 0.0004, 0.0), 5);
-  float m = rlFbm2(p / 22000.0 + 4.0, 3);
-  float breakup = rlFbm2(p / 1800.0 + 9.0, 4);
+  float n = rlFbm2(q + vec2(uTime * 0.0004, 0.0), OCTAVES - 1);
+  float m = rlNoise2(p / 22000.0 + 4.0);
+  float breakup = rlFbm2(p / 1800.0 + 9.0, 3);
   return smoothstep(0.56, 0.82, n) * smoothstep(0.42, 0.7, m) * smoothstep(0.3, 0.65, breakup);
 }
 
 void main() {
   #include <logdepthbuf_fragment>
   vec3 d = normalize(worldToShip * normalize(vDir));
+  // Below the horizon the sea hides the layers: stop before any noise (the dome writes log
+  // depth, so the depth test cannot cull it early).
+  if (d.y < -0.02) discard;
   vec3 sun = normalize(sunShip);
   vec2 sunH = normalize(sun.xz + 1e-5);
   float toSun = dot(normalize(d.xz + 1e-5), sunH);
@@ -102,10 +105,10 @@ void main() {
   if (tl > 0.0 && cameraHeight < 1800.0) {
     vec2 p = cameraXZ + d.xz * tl;
     float clear = smoothstep(clearRadius, clearRadius * 2.2, length(p));
-    float dens = cumulus(p) * clear;
+    float dens = clear > 0.001 ? cumulus(p) * clear : 0.0;
     if (dens > 0.001) {
       // Self-shadow from the low sun: compare with the density a little toward the sun.
-      float towardSun = cumulus(p + sunH * 260.0) * clear;
+      float towardSun = smoothstep(0.45, 0.75, rlFbm2((p + sunH * 260.0) / 1300.0 + vec2(uTime * 0.0008, 0.0), 3)) * clear;
       float lit = clamp(0.62 + 1.6 * (dens - towardSun), 0.0, 1.0);
       float base = rlFbm2(p / 700.0 + 11.0, 3);
       vec3 sunSide = sunColor * vec3(1.0, 0.8, 0.66) * (0.16 + 0.5 * sunScatter) * (0.7 + 0.5 * max(toSun, 0.0));
@@ -123,8 +126,9 @@ void main() {
 }
 `
 
-export function buildClouds() {
+export function buildClouds(quality: 'high' | 'low' = 'high') {
   const material = new T.ShaderMaterial({
+    defines: { OCTAVES: quality === 'high' ? 5 : 3 },
     vertexShader: VERT,
     fragmentShader: FRAG,
     uniforms: {
