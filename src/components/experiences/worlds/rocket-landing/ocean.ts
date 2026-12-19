@@ -283,6 +283,7 @@ uniform sampler2D oceanTex;
 uniform float patchSize;
 uniform float earthRadius;
 uniform float displacement;
+uniform float deckHeight;
 uniform vec3 cameraLocal;
 in vec3 position;
 out vec3 vWorld;
@@ -293,7 +294,11 @@ void main() {
   float d = length(xz - cameraLocal.xz);
   float w = displacement * (1.0 - smoothstep(250.0, 900.0, d));
   float h = textureLod(oceanTex, xz / patchSize, 0.0).z * w;
-  vec3 p = vec3(xz.x, h - dot(xz, xz) / (2.0 * earthRadius), xz.y);
+  // Far away, lift the sea to the sky model's sea level (the deck height), so no strip of the
+  // sky's own ground shows between the two horizons.
+  float r = length(xz);
+  float lift = deckHeight * smoothstep(1500.0, 7000.0, r) + 7.0 * smoothstep(5000.0, 40000.0, r);
+  vec3 p = vec3(xz.x, h + lift - dot(xz, xz) / (2.0 * earthRadius), xz.y);
   vec4 world = modelMatrix * vec4(p, 1.0);
   vWorld = world.xyz;
   vLocal = xz;
@@ -385,7 +390,7 @@ void main() {
   vec4 s2 = texture(oceanTex, rot * vLocal / (patchSize * 0.27) + 0.37);
   // Large, slow variation (gusts and slicks) so the patch does not read as a tile from altitude.
   float macro = rlFbm2(vLocal * 0.0018 + 3.1, 3);
-  float slick = smoothstep(0.62, 0.78, rlFbm2(vLocal * vec2(0.0011, 0.004) + 7.0, 3));
+  float slick = 0.6 * smoothstep(0.64, 0.8, rlFbm2(vLocal * vec2(0.0016, 0.0032) + 7.0, 3));
   // Far away the resolved bumps fade; what they did goes into the roughness instead.
   float far = smoothstep(120.0, 2600.0, dist);
   vec2 slope = (s1.xy * mix(0.75, 1.2, macro) + (transpose(rot) * s2.xy) * 0.5 * (1.0 - far)) * mix(1.0, 0.5, far) * (1.0 - 0.45 * slick);
@@ -426,7 +431,7 @@ void main() {
 
   // Sun glint. Roughness grows with distance: unresolved waves widen the glitter path.
   float lodish = clamp(log2(max(dist, 1.0) / 12.0) / 9.0, 0.0, 1.0);
-  float alpha = mix(0.07, 0.17, lodish) * (1.0 - 0.35 * slick);
+  float alpha = mix(0.07, 0.13, lodish) * (1.0 - 0.3 * slick);
   vec3 H = normalize(sunWorld + V);
   float NoL = max(dot(N, sunWorld), 0.0);
   float NoH = max(dot(N, H), 0.0);
@@ -475,6 +480,7 @@ export type OceanUniforms = {
   patchSize: T.IUniform<number>
   earthRadius: T.IUniform<number>
   displacement: T.IUniform<number>
+  deckHeight: T.IUniform<number>
   cameraLocal: T.IUniform<T.Vector3>
   uTime: T.IUniform<number>
   plumeLightPos: T.IUniform<T.Vector3>
@@ -516,6 +522,7 @@ export class OceanMaterial extends AtmosphereMaterialBase {
         patchSize: { value: 250 },
         earthRadius: { value: EARTH.radius },
         displacement: { value: 1 },
+        deckHeight: { value: DRONESHIP.freeboard },
         cameraLocal: { value: new T.Vector3() },
         uTime: { value: 0 },
         plumeLightPos: { value: new T.Vector3(0, 1e6, 0) },
@@ -529,6 +536,8 @@ export class OceanMaterial extends AtmosphereMaterialBase {
       },
       depthWrite: true,
       depthTest: true,
+      // Near the horizon thin triangles can turn their backs to the camera; keep them.
+      side: T.DoubleSide,
     })
   }
 }

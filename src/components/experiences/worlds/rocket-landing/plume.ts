@@ -77,14 +77,14 @@ void sampleJet(vec3 p, out vec3 emit, out float absorb) {
   float z = -p.y;
   float len = uLength;
   // Eddies stretched along the jet and carried downstream fast; they grow with distance.
-  vec3 q = vec3(p.x * 0.75, p.y * 0.3 + uTime * 13.0, p.z * 0.75);
+  vec3 q = vec3(p.x * 0.8, p.y * 0.16 + uTime * 9.0, p.z * 0.8);
   vec3 warp = vec3(rlNoise3(q), rlNoise3(q + 17.1), rlNoise3(q + 31.7)) - 0.5;
   float grow = smoothstep(0.0, 9.0, z);
-  vec3 pw = p + warp * (0.25 + 0.09 * z) * grow;
+  vec3 pw = p + warp * (0.18 + 0.05 * z) * grow;
   float r = length(pw.xz);
-  float edge = rlFbm3(q * 2.1 + 5.0, 3);
-  // Visible flame boundary: crisp, ragged by the eddies.
-  float R = uExitRadius * 1.02 + z * 0.072;
+  float edge = rlFbm3(vec3(q.x * 2.4, q.y * 1.4, q.z * 2.4) + 5.0, 3);
+  // Visible flame boundary: crisp, ragged by eddies drawn out along the flow.
+  float R = uExitRadius * 1.02 + z * 0.056;
   float shell = smoothstep(1.0, 0.74 - 0.3 * edge * grow, r / R);
   float cool = exp(-z / (0.48 * len));
   // Hot core and a few shock diamonds right below the exit.
@@ -93,7 +93,7 @@ void sampleJet(vec3 p, out vec3 emit, out float absorb) {
   float cell = z / 1.12;
   float knot = pow(0.5 + 0.5 * cos(6.2831853 * cell), 7.0) * exp(-z / 3.2) * exp(-pow(length(p.xz) / (uExitRadius * 0.42), 2.0));
   float temp = shell * (0.3 + 0.7 * cool) * (0.7 + 0.6 * edge) + core * 0.95 + knot * 1.3;
-  temp *= smoothstep(-0.05, 0.25, z);
+  temp *= smoothstep(-0.05, 0.25, z) * smoothstep(len, len * 0.62, z + 3.0 * (edge - 0.5));
   // Near the deck the jet slows, piles up and brightens before turning.
   float deckDist = dot(uDeck.xyz, p) + uDeck.w;
   temp += uImpinge * 0.7 * exp(-max(deckDist, 0.0) / 1.8) * smoothstep(1.4, 0.4, r / R);
@@ -111,8 +111,9 @@ void sampleGG(vec3 p, out vec3 emit, out float absorb) {
   float rr = r / (width * (0.7 + 0.7 * turb));
   float temp = exp(-rr * rr * 1.6) / (1.0 + pow(z / (0.35 * uLength), 2.0));
   temp *= smoothstep(0.0, 0.3, z);
-  emit = flameColor(clamp(temp * 0.5, 0.0, 0.55)) * temp * 0.5;
-  absorb = uSoot * exp(-rr * rr * 0.8) * (0.5 + turb) * smoothstep(0.4, 3.0, z) * 0.55;
+  // Fuel-rich turbine exhaust: a short dull flame that turns to soot.
+  emit = flameColor(clamp(temp * 0.45, 0.0, 0.45)) * temp * 0.32 * exp(-z / 4.0);
+  absorb = uSoot * exp(-rr * rr * 0.8) * (0.5 + turb) * smoothstep(0.3, 2.5, z) * 0.75;
 }
 
 void sampleWall(vec3 p, out vec3 emit, out float absorb) {
@@ -125,12 +126,13 @@ void sampleWall(vec3 p, out vec3 emit, out float absorb) {
   float turb = rlFbm3(q, 4);
   float thick = 0.6 + 0.14 * r;
   float sheet = exp(-pow(y / thick, 2.0) * 1.4);
-  float ringR = 2.2 + 3.5 * uImpinge;
+  float ringR = 2.6 + 6.5 * uImpinge;
   float ring = exp(-pow((r - ringR) / (1.5 + 0.25 * r), 2.0));
   float decay = exp(-r / (0.32 * reach));
-  float temp = (0.55 * ring + 0.7 * decay) * sheet * (0.55 + 0.9 * turb) * uImpinge;
+  float temp = (0.75 * ring + 0.45 * decay) * sheet * (0.55 + 0.9 * turb) * uImpinge;
   temp *= smoothstep(reach, reach * 0.6, r);
-  emit = flameColor(clamp(temp, 0.0, 1.0)) * pow(clamp(temp, 0.0, 1.4), 1.4) * 1.2;
+  // Amber rather than white: the deflected gas has lost much of its heat.
+  emit = flameColor(clamp(temp * 0.8, 0.0, 0.72)) * pow(clamp(temp, 0.0, 1.4), 1.4) * 1.25;
   absorb = uSoot * sheet * smoothstep(0.35, 0.9, turb) * smoothstep(ringR * 0.7, ringR * 2.0, r) * 0.25 * uImpinge;
 }
 
@@ -204,8 +206,8 @@ function volumeMaterial(mode: number, steps: number) {
 /** Volumes for one lit engine. Attach `jet` and `gg` to the booster frame, `wall` to the ship frame. */
 export function buildPlume(quality: PlumeQuality) {
   const high = quality === 'high'
-  const jetLength = 34
-  const jetRadius = 4.2
+  const jetLength = 54
+  const jetRadius = 5.2
   const jetMaterial = volumeMaterial(0, high ? 30 : 16)
   const jet = new T.Mesh(new T.CylinderGeometry(jetRadius, jetRadius, jetLength, 32, 1, false).translate(0, -jetLength / 2, 0), jetMaterial)
   jet.renderOrder = 3

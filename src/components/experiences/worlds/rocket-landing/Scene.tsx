@@ -64,16 +64,16 @@ const OCEAN_ALBEDO = new T.Color(0.012, 0.03, 0.05)
 const EXPOSURE = 10
 const FLIGHT_EYE: Vec3 = [-150, 26, -38]
 /** Turn of the stage about its own axis, to set the markings against the sun. 示意 */
-export const ROCKET_YAW = -0.14
+export const ROCKET_YAW = -0.96
 /** Plume light strength relative to the sun's irradiance at 1 m. 示意, by eye. */
-const PLUME_LIGHT = 700
-const DECK_LIGHT = 3200
+const PLUME_LIGHT = 260
+const DECK_LIGHT = 2000
 const Y_AXIS = new T.Vector3(0, 1, 0)
 
 /**
  * Performance triage switches, e.g. `?rlq=msaa4,noshadow`: msaa2, msaa4, nosmaa, noshadow, noap
- * (no aerial perspective), nosky, nobloom, float (full-float lookup tables), dpr1, low (mobile
- * quality on desktop). Not part of the shared state.
+ * (no aerial perspective), nosky, nobloom, noplume, float (full-float lookup tables), dpr1, low
+ * (mobile quality on desktop). Not part of the shared state.
  */
 const QUALITY_FLAGS: ReadonlySet<string> = new Set(
   typeof window === 'undefined' ? [] : (new URLSearchParams(window.location.search).get('rlq') ?? '').split(',').filter(Boolean),
@@ -178,7 +178,7 @@ function emitterAt(mission: Mission, t: number, out: EmitterState): EmitterState
   const h = nozzleHeight(sample)
   const firing = sample.engines > 0 && sample.altitude < 400
   out.firing = firing
-  out.impinge = firing ? Math.min(1, Math.max(0, (42 - h) / 34)) ** 1.3 * Math.min(1, sample.throttle / 0.6) : 0
+  out.impinge = firing ? Math.min(1, Math.max(0, (58 - h) / 50)) ** 1.3 * Math.min(1, sample.throttle / 0.6) : 0
   // The stage is nearly over the target by then; use its along-track offset from the deck centre.
   const landing = surfacePoint(mission.landing.downrange)
   const contact = surfacePoint(sample.downrange)
@@ -340,7 +340,7 @@ function LandingRig(props: RigProps) {
       atmosphere.sunDirection.copy(sunECEF)
     }
     // The landing scene shows near the droneship; far away the sky's own ground stands in for the sea.
-    const nearShip = Math.abs(sample.downrange - mission.landing.downrange) < 60_000 && sample.altitude < 30_000
+    const nearShip = !QUALITY_FLAGS.has('noocean') && Math.abs(sample.downrange - mission.landing.downrange) < 60_000 && sample.altitude < 30_000
     if (ship.current) ship.current.visible = nearShip
     trajectoryVisible.current = cameraModeRef.current === 'orbit' && !loopRef.current
 
@@ -363,7 +363,7 @@ function LandingRig(props: RigProps) {
     const lit = firing.length
     const shown = lit >= 9 ? [0] : lit >= 3 ? [0, 1, 5] : lit >= 1 ? [0] : []
     const h = nozzleHeight(sample)
-    const impinge = lit > 0 && nearShip ? Math.min(1, Math.max(0, (40 - h) / 34)) ** 1.25 : 0
+    const impinge = lit > 0 && nearShip ? Math.min(1, Math.max(0, (58 - h) / 50)) ** 1.25 : 0
     if (ship.current) {
       ship.current.updateMatrixWorld()
       scratch.deckPoint.setFromMatrixPosition(ship.current.matrixWorld)
@@ -371,7 +371,7 @@ function LandingRig(props: RigProps) {
     }
     if (nearShip) emitterAt(mission, time, scratch.emitter)
     plumes.forEach((plume, i) => {
-      const on = i < shown.length
+      const on = i < shown.length && !QUALITY_FLAGS.has('noplume')
       plume.jet.visible = on
       plume.gg.visible = on && i === 0 && lit < 3
       plume.wall.visible = on && i === 0 && impinge > 0.001
@@ -379,7 +379,7 @@ function LandingRig(props: RigProps) {
       const engine = ENGINE_POSITIONS[shown[i]]
       plume.jet.position.set(engine[0], 0, engine[1])
       const widen = lit >= 9 ? 2.4 : 1
-      const stretch = (0.55 + 0.6 * sample.throttle) * (lit >= 9 ? 1.6 : 1) * (1 + 0.6 * (spread - 1))
+      const stretch = (0.45 + 0.75 * sample.throttle) * (lit >= 9 ? 1.6 : 1) * (1 + 0.6 * (spread - 1))
       plume.jet.scale.set(spread * widen, stretch, spread * widen)
       const jetMat = plume.materials[0]
       jetMat.uniforms.uThrottle.value = sample.throttle
@@ -393,7 +393,7 @@ function LandingRig(props: RigProps) {
       if (plume.gg.visible) {
         ggExitLocal(0, scratch.w)
         plume.gg.position.copy(scratch.w)
-        plume.gg.rotation.set(0.12, 0, -0.08)
+        plume.gg.rotation.set(-0.1, 0, 0.1)
         const ggMat = plume.materials[1]
         ggMat.uniforms.uThrottle.value = sample.throttle
         ggMat.uniforms.uIntensity.value = 0.7
@@ -656,7 +656,7 @@ function Contents(props: SceneProps) {
         {QUALITY_FLAGS.has('nobloom') ? (
           <></>
         ) : (
-          <Bloom mipmapBlur intensity={mobile ? 0.55 : 0.7} luminanceThreshold={0.9} luminanceSmoothing={0.4} radius={0.72} levels={mobile ? 5 : 7} />
+          <Bloom mipmapBlur intensity={mobile ? 0.5 : 0.55} luminanceThreshold={1.15} luminanceSmoothing={0.35} radius={0.62} levels={mobile ? 5 : 6} />
         )}
         <ToneMapping mode={ToneMappingMode.AGX} />
         <Vignette offset={0.28} darkness={0.42} />

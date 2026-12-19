@@ -10,7 +10,7 @@ const STOPS: ReadonlyArray<{ phase: PhaseId; title: string; body: string; durati
   {
     phase: 'liftoff',
     title: '一次完整的往返',
-    body: '这枚一级火箭先把二级送上去，再自己飞回来，落在离发射台不远的地方。',
+    body: '这枚一级火箭先把二级送上去，再自己飞回来，落在下游海上的无人平台上。',
     durationMs: 7000,
   },
   { phase: 'flip', title: '在太空边缘掉头', body: '关机、分离以后，冷气推进器把箭体翻过来，尾巴朝前。', durationMs: 8000 },

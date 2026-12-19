@@ -255,6 +255,8 @@ export const MISSION = {
   touchdownSpeed: 1.4,
   /** Largest tilt of the thrust from vertical the landing guidance uses to null the drift, degrees. 示意 */
   landingMaxTiltDeg: 12,
+  /** The guidance nulls the sideways drift over this share of the time still to go. 示意 */
+  landingDriftShare: 1.1,
   /** Fixed landing-burn throttle for the 1D ignition game, as a flow fraction κ. 示意 */
   landingThrottle: 0.85,
   /** Legs start to open this long before touchdown and take this long, s. 示意 (no primary timing found) */
