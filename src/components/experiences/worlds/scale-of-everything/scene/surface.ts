@@ -96,7 +96,21 @@ function relief(f: SurfaceFrame, x: number, y: number): number {
 /** Top (dorsal) surface height in hand metres, or null outside the outline. */
 export function dorsalHeight(f: SurfaceFrame, x: number, y: number): number {
   const d = -handSdf(x, y)
-  return Math.min(plateau(f, x, y), profile(d)) + relief(f, x, y)
+  return smoothMin(plateau(f, x, y), profile(d), roundingNear(f, x, y)) + relief(f, x, y)
+}
+
+/** Rounding width of the plateau/side crease: 5 mm, but 0 within 1 mm of the skin patch (exact there). */
+function roundingNear(f: SurfaceFrame, x: number, y: number): number {
+  const cheb = Math.max(Math.abs(x - f.skin[0]), Math.abs(y - f.skin[1])) - f.skinHalf
+  const t = Math.min(1, Math.max(0, (cheb - 0.001) / 0.003))
+  return 0.005 * t * t * (3 - 2 * t)
+}
+
+/** Polynomial smooth minimum; exactly min(a, b) wherever |a − b| ≥ k. */
+function smoothMin(a: number, b: number, k: number): number {
+  if (k <= 0) return Math.min(a, b)
+  const h = Math.max(k - Math.abs(a - b), 0) / k
+  return Math.min(a, b) - (h * h * k) / 4
 }
 
 /** Underside (palm) height, a shallower mirror. */

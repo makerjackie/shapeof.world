@@ -146,7 +146,7 @@
 
 .soe-badge {
   position: absolute;
-  top: 12px;
+  top: max(64px, calc(env(safe-area-inset-top) + 56px));
   right: 16px;
   margin: 0;
   font-size: 11px;

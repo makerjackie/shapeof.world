@@ -134,8 +134,10 @@ varying vec3 vViewNormal;
 varying vec3 vObjPos;
 varying vec3 vTint;
 varying vec3 vLocal;
+varying vec3 vNodeUp;
 void main() {
   vLocal = position;
+  vNodeUp = normalize(mat3(modelViewMatrix) * vec3(0.0, 0.0, 1.0));
   vec4 p = instanceMatrix * vec4(position, 1.0);
   vObjPos = p.xyz;
   vTint = aTint;

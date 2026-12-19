@@ -28,7 +28,10 @@ uniform float uUnitM;
 uniform vec3 uBase;
 uniform float uRings;
 float octave(vec2 p, float size, float amp, float fw) {
-  return (vnoise(p / size) - 0.5) * amp * detailWeight(size, fw);
+  // Each octave turned and shifted by its own amount so the value-noise grids never line up.
+  float a = fract(size * 0.6180339) * 6.2831853;
+  vec2 q = mat2(cos(a), sin(a), -sin(a), cos(a)) * (p / size) + vec2(17.3, 5.1) * fract(size * 0.137);
+  return (vnoise(q) - 0.5) * amp * detailWeight(size, fw);
 }
 void main() {
   ${FRAG_START}

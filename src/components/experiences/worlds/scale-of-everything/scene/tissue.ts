@@ -19,6 +19,7 @@
 import {
   BufferAttribute,
   BufferGeometry,
+  CircleGeometry,
   CylinderGeometry,
   IcosahedronGeometry,
   InstancedBufferAttribute,
@@ -254,6 +255,7 @@ varying vec3 vViewNormal;
 varying vec3 vObjPos;
 varying vec3 vTint;
 varying vec3 vLocal;
+varying vec3 vNodeUp;
 void main() {
   ${FRAG_START}
   vec2 pM = vObjPos.xy * uUnitM;
@@ -265,8 +267,7 @@ void main() {
   if (!gl_FrontFacing) n = -n;
   // Sub-pixel: exactly the skin plateau (normal up, skin albedo). Resolved: plate tint, edges, slight relief.
   vec3 albedo = SKIN * (1.0 + mottle(pM, fw)) * mix(vec3(1.0), vTint, w) * (1.0 - 0.32 * rim);
-  vec3 up = normalize(mat3(modelViewMatrix) * vec3(0.0, 0.0, 1.0));
-  n = normalize(mix(up, n, w));
+  n = normalize(mix(normalize(vNodeUp), n, w));
   gl_FragColor = vec4(tissueShade(albedo, n), 1.0);
   ${FRAG_END}
 }
@@ -448,9 +449,13 @@ const livingLayerVisual: VisualFactory = (draw: FrameDraw, ctx: VisualContext) =
   cmesh.instanceMatrix.array.set(cells)
   const nmesh = new InstancedMesh(ng, nm, count)
   nmesh.instanceMatrix.array.set(nuclei)
+  // Deeper tissue under the three modelled layers, so the gaps between cells never show the sky.
+  const fg = new CircleGeometry(1.3, 96)
+  fg.translate(hx, hy, cell.offset[2] - 2 * 0.105 - 0.05)
+  const fm = worldMaterial({ vertexShader: LIT_VERT, fragmentShader: CELL_FRAG, uniforms: { uAlbedo: { value: CELL_CUT.clone().multiplyScalar(0.7) }, uCut: { value: CELL_CUT } } })
   const g = new Group()
-  g.add(cmesh, nmesh)
-  return { object: g, tissue: true, dispose: () => (cg.dispose(), ng.dispose(), cm.dispose(), nm.dispose()) }
+  g.add(new Mesh(fg, fm), cmesh, nmesh)
+  return { object: g, tissue: true, dispose: () => (cg.dispose(), ng.dispose(), fg.dispose(), cm.dispose(), nm.dispose(), fm.dispose()) }
 }
 
 const livingCellVisual: VisualFactory = () => {
