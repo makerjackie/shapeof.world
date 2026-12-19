@@ -67,7 +67,8 @@ export function placeLabels(graph: ScaleGraph, frame: Frame, vp: Viewport, dpr: 
     const z = -tr.t[2]
     if (z <= tr.radiusU) continue
     const r = projectedRadiusPx(tr.radiusU, tr.dist, vp)
-    const alpha = labelAlpha(id, r, vp.height)
+    // Against the screen's shorter side, so a portrait phone names what it frames the same way.
+    const alpha = labelAlpha(id, r, Math.min(vp.width, vp.height))
     if (alpha < 0.01) continue
     const cx = vp.width / 2 + (f * tr.t[0]) / z
     const cy = vp.height / 2 - (f * tr.t[1]) / z
