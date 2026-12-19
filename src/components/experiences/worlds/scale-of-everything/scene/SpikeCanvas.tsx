@@ -73,6 +73,8 @@ interface ProbeApi {
   /** The default tour from the person, as the controller plays it: segment ends (s) and s at time t. */
   tour(speed?: number): { duration: number; segments: { from: number; to: number; t0: number; moveT: number; dwell: number }[] }
   tourAt(t: number, speed?: number): number
+  /** Play the default tour from wherever the view is (as the 自动缩放 button does). */
+  playTour(speed?: number): void
 }
 
 declare global {
@@ -215,6 +217,7 @@ function Driver(p: SpikeCanvasProps) {
         return { duration: plan.duration, segments: plan.segments }
       },
       tourAt: (t, speed = TOUR_SPEED) => autopilotAt(buildAutopilot(PERSON_S, TOUR, speed), t).s,
+      playTour: (speed = TOUR_SPEED) => props.current.controller.play(TOUR, speed),
     }
     window.__scaleProbe = api
     return () => {

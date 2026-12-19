@@ -440,7 +440,30 @@ async function perfAt() {
 }
 
 async function perf() {
-  const { ctx, page } = await open(DESK)
+  const { ctx, page } = await open(DESK, '', process.env.MOBILE === '1')
+  // CPU_THROTTLE=4: an emulated mid phone's CPU (Chrome DevTools throttling).
+  if (process.env.CPU_THROTTLE) {
+    const cdp = await ctx.newCDPSession(page)
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: Number(process.env.CPU_THROTTLE) })
+  }
+  // PERF_TOUR=1: the whole default tour (person → edge → person → carbon-12 → person) at its own
+  // pace, after the lazily loaded levels have been visited once (PRELOAD=0 skips that).
+  if (process.env.PERF_TOUR) {
+    if (process.env.PRELOAD !== '0') {
+      for (const s of [-6, -13.7, 7.3, 21.3, 25]) {
+        await setS(page, s)
+        if (s < -5) await page.waitForFunction(() => window.__soeInwardReady === true, undefined, { timeout: 120_000 })
+        await page.waitForLoadState('networkidle').catch(() => {})
+        await sleep(2500)
+      }
+    }
+    await setS(page, 0.35)
+    await frames(page, 30)
+    await page.evaluate((v) => {
+      window.__scaleProbe.record(true)
+      window.__scaleProbe.playTour(v)
+    }, Number(process.env.PERF_SPEED ?? 0.2))
+  } else {
   // PERF_ROUTE=inward: −2 → −14 → −2 at 0.5 decades/s (inward assets loaded first).
   // PERF_PATH="a,b,c": the scales to fly through (default 0 → 21 → 0 → −5 → 0). PERF_SPEED: decades/s.
   const inward = process.env.PERF_ROUTE === 'inward'
@@ -462,7 +485,8 @@ async function perf() {
     },
     [path, speed],
   )
-  await page.waitForFunction(() => !window.__scaleProbe.playing(), undefined, { timeout: 300_000, polling: 500 })
+  }
+  await page.waitForFunction(() => !window.__scaleProbe.playing(), undefined, { timeout: 1_800_000, polling: 1000 })
   const fr = await page.evaluate(() => window.__scaleProbe.takeFrames())
   const dts = []
   for (let i = 1; i < fr.length; i++) dts.push(fr[i].t - fr[i - 1].t)

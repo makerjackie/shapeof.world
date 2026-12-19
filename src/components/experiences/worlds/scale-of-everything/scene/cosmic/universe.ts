@@ -271,7 +271,9 @@ export const universeVisual: VisualFactory = (draw: FrameDraw, ctx: VisualContex
       const w = t * t * (3 - 2 * t) * webWeight(eyeMpc)
       const gu = gm.uniforms
       ;(gu.uEye.value as Vector3).set(ex, ey, ez)
-      gu.uK.value = webExposure(eyeMpc)
+      // Once the eye is outside the tiled box (±384 Mpc) the whole crowd projects into a small
+      // disc whose additive sum burned to a white ball at s ≈ 25.5: dim it as the box recedes.
+      gu.uK.value = webExposure(eyeMpc) / (1 + Math.pow(eyeMpc / 400, 2.5))
       gu.uGain.value = w
       pts.visible = filled && w > 0
     },
