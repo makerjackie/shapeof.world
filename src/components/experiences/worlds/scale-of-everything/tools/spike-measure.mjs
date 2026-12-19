@@ -4,9 +4,18 @@
  *
  *   BASE_URL=http://127.0.0.1:3104 OUT=~/sow/tmp/soe/run node src/components/experiences/worlds/scale-of-everything/tools/spike-measure.mjs [all|hold|perf|shots|sink|list s1,s2,…]
  *
- * hold   at every integer decade −5…21: hold 60 frames, read back the eight probe markers
- *        (readPixels around the predicted position, coverage-weighted centroid) and report the
- *        max deviation from the double-precision prediction and the per-probe std-dev over time.
+ * hold   at every integer decade −5…21 plus fractional stops (4.33, 4.37, −0.72, 5.76): hold 60 frames,
+ *        read back the eight probe markers (readPixels around the predicted position,
+ *        coverage-weighted centroid) and report the max deviation from the double-precision
+ *        prediction, the float32-emulated error at the same probes (probes are the worst-emulated
+ *        points of each frame), the readback floor (measured error where emulation says < 0.005 px)
+ *        and the per-probe std-dev over time. VIEW=4k: 2560×1440 CSS at dpr 1.5 (3840×2160 canvas).
+ * motion the same readback while the autopilot zooms 0 → 7 → −3 → 0 at 0.8 decades/s.
+ * bigmesh positive control: the whole Earth sphere forced in at s = 0.25 and 1 (dbg:bigmesh);
+ *        the readback must see it fail (> 20 px), or the hold numbers prove nothing.
+ * keys   with the intro panel open, ArrowDown and '-' must leave s and the view unchanged.
+ * input  first visit (no guide flag): the first drag tilts and stops the tour; the first pinch on a
+ *        phone (CDP touch) zooms.
  * perf   autopilot 0 → 21 → 0 → −5 → 0 at 0.8 decades/s: rAF frame times (p50/p95/p99, > 50 ms)
  *        and renderer.info calls / triangles.
  * shots  one 1440×900 screenshot per decade, plus three 390×844 @2x phone shots.
@@ -32,20 +41,26 @@ const browser = await chromium.launch({
 })
 const errors = []
 
-async function open(viewport, extra = '', mobile = false) {
-  const ctx = await browser.newContext({ viewport, deviceScaleFactor: mobile ? 2 : 1, isMobile: mobile, hasTouch: mobile })
-  await ctx.addInitScript(() => {
+const VIEW4K = process.env.VIEW === '4k'
+const DESK = VIEW4K ? { width: 2560, height: 1440 } : { width: 1440, height: 900 }
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+
+async function open(viewport, extra = '', mobile = false, { query, guideDone = true } = {}) {
+  const dsf = mobile ? 2 : viewport.width === 2560 ? 1.5 : 1
+  const ctx = await browser.newContext({ viewport, deviceScaleFactor: dsf, isMobile: mobile, hasTouch: mobile })
+  await ctx.addInitScript((gd) => {
     try {
       localStorage.setItem('oneworld.site-bgm.muted.v1', '1')
-      localStorage.setItem('oneworld.guide.scale-of-everything.v1', 'done')
+      if (gd) localStorage.setItem('oneworld.guide.scale-of-everything.v1', 'done')
     } catch {}
-  })
+  }, guideDone)
   const page = await ctx.newPage()
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
   page.on('pageerror', (e) => errors.push(String(e)))
   await page.route('https://music-cdn.shapeof.world/**', (r) => r.abort())
-  await page.goto(`${BASE}/scale-of-everything?ghost=0&s=probe:1,z:0.25${extra}`, { waitUntil: 'load', timeout: 180_000 })
-  await page.waitForFunction(() => window.__scaleProbe?.ready && window.__scaleProbe.frames > 5, undefined, { timeout: 180_000 })
+  await page.goto(`${BASE}/scale-of-everything${query ?? `?ghost=0&s=probe:1,z:0.25${extra}`}`, { waitUntil: 'load', timeout: 180_000 })
+  if (query === undefined) await page.waitForFunction(() => window.__scaleProbe?.ready && window.__scaleProbe.frames > 5, undefined, { timeout: 180_000 })
+  else await page.waitForSelector('.soe-world[data-ready="true"]', { timeout: 180_000 })
   return { ctx, page }
 }
 
@@ -72,38 +87,67 @@ const pct = (arr, p) => {
 
 const results = { base: BASE, when: new Date().toISOString() }
 
+/** Reduce probe samples: measured error, emulated error, readback floor, temporal std-dev. */
+function summarise(samples) {
+  const per = new Map()
+  let maxErr = 0
+  let maxEmu = 0
+  let missing = 0
+  const floor = []
+  let worst = ''
+  for (const smp of samples) {
+    for (const p of smp.probes) {
+      const k = `${p.key}@${p.pred[0].toFixed(2)},${p.pred[1].toFixed(2)}`
+      if (!per.has(k)) per.set(k, [])
+      maxEmu = Math.max(maxEmu, p.emu ?? 0)
+      if (p.meas) {
+        per.get(k).push(p.meas)
+        if (p.err > maxErr) {
+          maxErr = p.err
+          worst = `${p.key} kEff ${Math.round(p.kEff ?? 0)} emu ${(p.emu ?? 0).toFixed(3)}`
+        }
+        if ((p.emu ?? 0) < 0.005) floor.push(p.err)
+      } else missing++
+    }
+  }
+  let maxStd = 0
+  for (const list of per.values()) {
+    if (list.length < 2) continue
+    const mx = list.reduce((a, m) => a + m[0], 0) / list.length
+    const my = list.reduce((a, m) => a + m[1], 0) / list.length
+    const sd = Math.sqrt(list.reduce((a, m) => a + (m[0] - mx) ** 2 + (m[1] - my) ** 2, 0) / list.length)
+    maxStd = Math.max(maxStd, sd)
+  }
+  return {
+    probes: per.size,
+    maxErrPx: +maxErr.toFixed(3),
+    maxEmuPx: +maxEmu.toFixed(4),
+    floorP95Px: floor.length ? +pct(floor, 95).toFixed(3) : null,
+    maxStdPx: +maxStd.toFixed(4),
+    missing,
+    worst,
+    keys: [...new Set([...per.keys()].map((k) => k.split('@')[0]))].join(' '),
+  }
+}
+
+async function holdAt(page, s) {
+  await setS(page, s)
+  await page.evaluate(() => window.__scaleProbe.measure(true))
+  await frames(page, 62)
+  const samples = await page.evaluate(() => window.__scaleProbe.takeSamples())
+  await page.evaluate(() => window.__scaleProbe.measure(false))
+  const st = await page.evaluate(() => window.__scaleProbe.state())
+  return { s, frames: samples.length, ...summarise(samples.slice(2)), slices: st.slices?.length, canvas: `${st.width}x${st.height}` }
+}
+
 async function hold() {
-  const { ctx, page } = await open({ width: 1440, height: 900 })
+  const { ctx, page } = await open(DESK)
+  const list = []
+  for (let s = -5; s <= 21; s++) list.push(s)
+  list.push(4.33, 4.37, -0.72, 5.76, -2.6)
   const rows = []
-  for (let s = -5; s <= 21; s++) {
-    await setS(page, s)
-    await page.evaluate(() => window.__scaleProbe.measure(true))
-    await frames(page, 62)
-    const samples = await page.evaluate(() => window.__scaleProbe.takeSamples())
-    await page.evaluate(() => window.__scaleProbe.measure(false))
-    const per = new Map()
-    let maxErr = 0
-    let missing = 0
-    for (const smp of samples.slice(2)) {
-      for (const p of smp.probes) {
-        const k = `${p.key}@${p.pred[0].toFixed(2)},${p.pred[1].toFixed(2)}`
-        if (!per.has(k)) per.set(k, [])
-        if (p.meas) {
-          per.get(k).push(p.meas)
-          maxErr = Math.max(maxErr, p.err)
-        } else missing++
-      }
-    }
-    let maxStd = 0
-    for (const list of per.values()) {
-      if (list.length < 2) continue
-      const mx = list.reduce((a, m) => a + m[0], 0) / list.length
-      const my = list.reduce((a, m) => a + m[1], 0) / list.length
-      const sd = Math.sqrt(list.reduce((a, m) => a + (m[0] - mx) ** 2 + (m[1] - my) ** 2, 0) / list.length)
-      maxStd = Math.max(maxStd, sd)
-    }
-    const st = await page.evaluate(() => window.__scaleProbe.state())
-    const row = { s, frames: samples.length, probes: per.size, maxErrPx: +maxErr.toFixed(3), maxStdPx: +maxStd.toFixed(4), missing, keys: [...new Set([...per.keys()].map((k) => k.split('@')[0]))].join(' '), slices: st.slices?.length }
+  for (const s of list) {
+    const row = await holdAt(page, s)
     rows.push(row)
     console.log(JSON.stringify(row))
   }
@@ -111,8 +155,132 @@ async function hold() {
   await ctx.close()
 }
 
+async function motion() {
+  const { ctx, page } = await open(DESK)
+  await setS(page, 0)
+  await page.evaluate(() => {
+    window.__scaleProbe.measure(true)
+    window.__scaleProbe.autopilot([{ s: 7, dwell: 0 }, { s: -3, dwell: 0 }, { s: 0, dwell: 0 }], 0.8)
+  })
+  await page.waitForFunction(() => !window.__scaleProbe.playing(), undefined, { timeout: 300_000, polling: 500 })
+  const samples = await page.evaluate(() => window.__scaleProbe.takeSamples())
+  await page.evaluate(() => window.__scaleProbe.measure(false))
+  results.motion = { frames: samples.length, ...summarise(samples) }
+  console.log(JSON.stringify(results.motion))
+  await ctx.close()
+}
+
+async function bigmesh() {
+  const { ctx, page } = await open(DESK, ',dbg:bigmesh')
+  const rows = []
+  for (const s of [0.25, 1]) rows.push(await holdAt(page, s))
+  await ctx.close()
+  const { ctx: c2, page: p2 } = await open(DESK)
+  for (const s of [0.25, 1]) rows.push({ real: true, ...(await holdAt(p2, s)) })
+  await c2.close()
+  const control = rows.filter((r) => !r.real)
+  results.bigmesh = { rows, controlFails: control.every((r) => r.maxErrPx > 20) }
+  console.log(JSON.stringify(results.bigmesh, null, 1))
+}
+
+async function keys() {
+  const { ctx, page } = await open({ width: 1440, height: 900 }, '', false, { query: '?s=z:0.25' })
+  await sleep(1500)
+  const state = () =>
+    page.evaluate(() => ({
+      s: document.querySelector('.soe-world')?.dataset.s,
+      reset: [...document.querySelectorAll('.soe-tools button')][2]?.disabled,
+      panel: document.querySelector('[data-panel-open]')?.getAttribute('data-panel-open'),
+    }))
+  await page.locator('button[aria-controls="experience-more-scale-of-everything"]:visible').first().click()
+  await sleep(500)
+  await page.locator('.experience-more-action:visible').first().click()
+  await sleep(800)
+  const before = await state()
+  for (let i = 0; i < 8; i++) {
+    await page.keyboard.down('ArrowDown')
+    await sleep(120)
+    await page.keyboard.up('ArrowDown')
+  }
+  for (let i = 0; i < 5; i++) {
+    await page.keyboard.down('-')
+    await sleep(200)
+    await page.keyboard.up('-')
+  }
+  for (let i = 0; i < 4; i++) {
+    await page.keyboard.down('ArrowLeft')
+    await sleep(150)
+    await page.keyboard.up('ArrowLeft')
+  }
+  await sleep(1200)
+  const after = await state()
+  results.keys = { before, after, unchanged: before.s === after.s && before.reset === after.reset && !!before.panel }
+  console.log(JSON.stringify(results.keys))
+  await ctx.close()
+}
+
+async function input() {
+  const getS = (page) => page.$eval('.soe-world', (e) => +e.dataset.s)
+  const resetOn = (page) => page.$eval('.soe-tools button:nth-child(3)', (b) => !b.disabled)
+  const drag = async (page) => {
+    await page.mouse.move(600, 400)
+    await page.mouse.down()
+    await page.mouse.move(800, 600, { steps: 30 })
+    await page.mouse.up()
+    await sleep(700)
+  }
+  const out = {}
+  for (let rep = 0; rep < 2; rep++) {
+    const { ctx, page } = await open({ width: 1440, height: 900 }, '', false, { query: '?s=z:0.25' })
+    await sleep(1500)
+    await drag(page)
+    ;(out.firstInputDragTilts ||= []).push(await resetOn(page))
+    await ctx.close()
+  }
+  {
+    const { ctx, page } = await open({ width: 1440, height: 900 }, '', false, { query: '', guideDone: false })
+    await sleep(1500)
+    const a = await getS(page)
+    await sleep(800)
+    const b = await getS(page)
+    await drag(page)
+    const c = await getS(page)
+    await sleep(1500)
+    const d = await getS(page)
+    out.firstVisitFirstDrag = { tourMoving: Math.abs(b - a) > 0.05, tilted: await resetOn(page), tourStopped: Math.abs(d - c) < 0.02 }
+    await ctx.close()
+  }
+  {
+    const { ctx, page } = await open({ width: 390, height: 844 }, '', true, { query: '', guideDone: false })
+    await sleep(1500)
+    const cdp = await ctx.newCDPSession(page)
+    const pinch = async (d0, d1) => {
+      const pts = (d) => [{ x: 195 - d / 2, y: 422, id: 0 }, { x: 195 + d / 2, y: 422, id: 1 }]
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: pts(d0) })
+      for (let i = 1; i <= 20; i++) {
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: pts(d0 + ((d1 - d0) * i) / 20) })
+        await sleep(16)
+      }
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    }
+    const a = await getS(page)
+    await sleep(600)
+    const b = await getS(page)
+    await pinch(60, 300)
+    await sleep(300)
+    const c = await getS(page)
+    await sleep(1200)
+    const d = await getS(page)
+    // Spreading the fingers zooms in (s decreases by about log10(300/60) ≈ 0.7).
+    out.phoneFirstVisitFirstPinch = { tourMoving: Math.abs(b - a) > 0.05, sBefore: b, sAfter: c, sLater: d, zoomed: b - c > 0.4, tourStopped: Math.abs(d - c) < 0.02 }
+    await ctx.close()
+  }
+  results.input = out
+  console.log(JSON.stringify(out, null, 1))
+}
+
 async function perf() {
-  const { ctx, page } = await open({ width: 1440, height: 900 })
+  const { ctx, page } = await open(DESK)
   await setS(page, 0)
   await frames(page, 30)
   await page.evaluate(() => {
@@ -133,7 +301,7 @@ async function perf() {
   for (let i = 1; i < fr.length; i++) dts.push(fr[i].t - fr[i - 1].t)
   const st = await page.evaluate(() => window.__scaleProbe.state())
   results.perf = {
-    viewport: '1440x900',
+    viewport: `${DESK.width}x${DESK.height}`,
     dpr: st.dpr,
     canvas: `${st.width}x${st.height}`,
     frames: fr.length,
@@ -160,7 +328,7 @@ async function shotsAt(list, prefix, viewport = { width: 1440, height: 900 }, mo
   for (const s of list) {
     await setS(page, s)
     await frames(page, 20)
-    const name = `${prefix}${s < 0 ? 'm' : ''}${Math.abs(s).toFixed(2)}.png`
+    const name = `${prefix}${s < 0 ? 'm' : ''}${Math.abs(s).toFixed(3)}.png`
     await page.screenshot({ path: resolve(OUT, name) })
   }
   await ctx.close()
@@ -175,16 +343,21 @@ async function shots() {
 
 async function sink() {
   const list = []
-  for (let s = -3.0; s >= -5.21; s -= 0.1) list.push(+s.toFixed(2))
+  const step = Number(process.env.SINK_STEP ?? 0.1)
+  for (let s = -3.0; s >= -5.21; s -= step) list.push(+s.toFixed(3))
   await shotsAt(list, 'sink_')
 }
 
 try {
   if (mode === 'all' || mode === 'hold') await hold()
+  if (mode === 'all' || mode === 'motion') await motion()
+  if (mode === 'all' || mode === 'bigmesh') await bigmesh()
   if (mode === 'all' || mode === 'perf') await perf()
+  if (mode === 'all' || mode === 'keys') await keys()
+  if (mode === 'all' || mode === 'input') await input()
   if (mode === 'all' || mode === 'shots') await shots()
   if (mode === 'all' || mode === 'sink') await sink()
-  if (mode === 'list') await shotsAt(process.argv[3].split(',').map(Number), 'at_')
+  if (mode === 'list') await shotsAt(process.argv[3].split(',').map(Number), 'at_', DESK)
   // The control: absolute metres + logarithmic depth, same scenes.
   if (mode === 'naive') await shotsAt([7, 4, 0.25, -1, -2, -3, -4.4], 'naive_', undefined, false, ',dbg:naive')
 } finally {
