@@ -37,9 +37,9 @@ function Network({ circuit, bit, step, selected, select }: { circuit:Circuit;bit
   </svg>
 }
 
-export function LogicLab({ onClose, onInteract }: {onClose:()=>void;onInteract:()=>void}) {
+export function LogicLab({ onClose, onInteract, initialLesson='not' }: {onClose:()=>void;onInteract:()=>void;initialLesson?:LogicLesson}) {
   const tx=useExperienceI18n()
-  const [lesson,setLesson]=useState<LogicLesson>('not')
+  const [lesson,setLesson]=useState<LogicLesson>(initialLesson)
   const [a,setA]=useState('3'),[b,setB]=useState('5')
   const [inputA,setInputA]=useState(false),[inputB,setInputB]=useState(false),[carryIn,setCarryIn]=useState(false)
   const [step,setStep]=useState(0),[running,setRunning]=useState(false),[bit,setBit]=useState(0),[selected,setSelected]=useState('')

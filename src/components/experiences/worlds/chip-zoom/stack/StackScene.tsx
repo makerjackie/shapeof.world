@@ -1,11 +1,11 @@
-import { memo, useEffect, useLayoutEffect, useMemo, useRef, type MutableRefObject } from 'react'
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type MutableRefObject } from 'react'
 import { advance, Canvas, useFrame, useThree } from '@react-three/fiber'
-import { Bloom, DepthOfField, EffectComposer, Noise, SMAA, ToneMapping, Vignette } from '@react-three/postprocessing'
-import { ToneMappingMode, type DepthOfFieldEffect } from 'postprocessing'
+import { Bloom, EffectComposer, Noise, SMAA, ToneMapping, Vignette } from '@react-three/postprocessing'
+import { ToneMappingMode } from 'postprocessing'
 import {
   AdditiveBlending, BackSide, BoxGeometry, CanvasTexture, Color, CustomBlending, DirectionalLight, DoubleSide, Fog, Mesh, MeshBasicMaterial, OneFactor, OneMinusSrcAlphaFactor,
   MeshPhysicalMaterial, MeshStandardMaterial, PerspectiveCamera, PlaneGeometry, PMREMGenerator, Scene, ShaderMaterial,
-  SphereGeometry, SRGBColorSpace, Vector3, Vector4, type Material, type WebGLRenderer,
+  HalfFloatType, Sphere, SphereGeometry, SRGBColorSpace, Vector3, Vector4, WebGLRenderTarget, type Material, type WebGLRenderer,
 } from 'three'
 import type { StackFile } from './czs'
 import { createStackUniforms, prismGeometry, prismMaterials, rectTrap, sectionTraps, type GrowMode, type LayerLook, type StackUniforms } from './prism'
@@ -66,7 +66,8 @@ const FRONT_END = new Set(['nwell', 'diff', 'tap', 'poly', 'licon', 'pcon', 'li1
 type LayerMesh = {
   id: string
   stackId: LayerId
-  mesh: Mesh
+  /** Big layers come in tiles with real bounds, so off-screen tiles are culled. */
+  meshes: Mesh[]
   front: Material
   cut: Material
   own: ReturnType<typeof prismMaterials>['own']
@@ -87,6 +88,50 @@ function terraceBox(level: number, center: [number, number]): [number, number, n
   const [cx, cy] = center
   const hx = 4.2 + 2.9 * (level - 1), hy = 2.6 + 2.2 * (level - 1)
   return [cx - hx, cy - hy, cx + hx, cy + hy]
+}
+
+/** x0, x1, y0, y1 of trapezoid i (layout µm). */
+function trapBox(t: Float32Array, i: number, axis: 'h' | 'v') {
+  const a0 = Math.min(t[i + 2], t[i + 4]), a1 = Math.max(t[i + 3], t[i + 5])
+  return axis === 'h' ? [a0, a1, t[i], t[i + 1]] : [t[i], t[i + 1], a0, a1]
+}
+const TILES = 3, TILE = 640 / TILES, TALL = STACK.pad.z1 * 5
+
+/** Split a layer into a 3 × 3 grid by each shape's centre; each tile knows its real bounds. */
+function tiles(traps: Float32Array, axis: 'h' | 'v') {
+  const count = traps.length / 6
+  if (count < 4000) return [{ data: traps, bounds: null as Sphere | null }]
+  const buckets: number[][] = Array.from({ length: TILES * TILES }, () => [])
+  for (let i = 0; i < traps.length; i += 6) {
+    const [x0, x1, y0, y1] = trapBox(traps, i, axis)
+    const tx = Math.min(TILES - 1, Math.max(0, Math.floor((x0 + x1) / 2 / TILE)))
+    const ty = Math.min(TILES - 1, Math.max(0, Math.floor((y0 + y1) / 2 / TILE)))
+    buckets[ty * TILES + tx].push(i)
+  }
+  return buckets.filter((b) => b.length).map((bucket) => {
+    const data = new Float32Array(bucket.length * 6)
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity
+    bucket.forEach((i, k) => {
+      data.set(traps.subarray(i, i + 6), k * 6)
+      const [a, b, c, d] = trapBox(traps, i, axis)
+      x0 = Math.min(x0, a); x1 = Math.max(x1, b); y0 = Math.min(y0, c); y1 = Math.max(y1, d)
+    })
+    // World space: x, height (up to the tallest stretch), -y.
+    const bounds = new Sphere(new Vector3((x0 + x1) / 2, TALL / 2, -(y0 + y1) / 2), Math.hypot((x1 - x0) / 2, (y1 - y0) / 2, TALL / 2) + 2)
+    return { data, bounds }
+  })
+}
+
+/** Only the shapes that can carry resist during the scan: those inside the field. */
+function inField(traps: Float32Array, axis: 'h' | 'v') {
+  const keep: number[] = []
+  for (let i = 0; i < traps.length; i += 6) {
+    const [x0, x1, y0, y1] = trapBox(traps, i, axis)
+    if (x1 > FIELD[0] - 1 && x0 < FIELD[2] + 1 && y1 > FIELD[1] - 1 && y0 < FIELD[3] + 1) keep.push(i)
+  }
+  const data = new Float32Array(keep.length * 6)
+  keep.forEach((i, k) => data.set(traps.subarray(i, i + 6), k * 6))
+  return data
 }
 
 function buildLayers(data: StackData, uniforms: StackUniforms): LayerMesh[] {
@@ -110,29 +155,34 @@ function buildLayers(data: StackData, uniforms: StackUniforms): LayerMesh[] {
       const z0 = id === 'pcon' ? LICON_ON_POLY_Z0 : layer.z0
       const look = LOOKS[id] ?? ALUMINIUM
       const { material, cutMaterial, depth, own, setMode } = prismMaterials(uniforms, axis, z0, layer.z1, look)
-      const geometry = prismGeometry(traps, axis)
-      const mesh = new Mesh(geometry, material)
-      mesh.customDepthMaterial = depth
-      mesh.frustumCulled = false
-      mesh.castShadow = layer.material !== 'well' && layer.material !== 'active'
-      mesh.receiveShadow = true
-      // Draw the top of the stack first so lower layers are rejected early.
-      mesh.renderOrder = -layer.z0
-      mesh.name = id
+      const meshes = tiles(traps, axis).map(({ data: part, bounds }) => {
+        const geometry = prismGeometry(part, axis)
+        const mesh = new Mesh(geometry, material)
+        if (bounds) geometry.boundingSphere = bounds
+        mesh.customDepthMaterial = depth
+        mesh.frustumCulled = bounds !== null
+        mesh.castShadow = layer.material !== 'well' && layer.material !== 'active'
+        mesh.receiveShadow = true
+        // Draw the top of the stack first so lower layers are rejected early.
+        mesh.renderOrder = -layer.z0
+        mesh.name = id
+        return mesh
+      })
       let cap: LayerMesh['cap'] = null
       if ((BUILD_ORDER as readonly string[]).includes(id)) {
         const capMat = prismMaterials(uniforms, axis, layer.z1, layer.z1 + RESIST_THICKNESS + 0.004, RESIST)
-        const capMesh = new Mesh(geometry, capMat.material)
+        const capMesh = new Mesh(prismGeometry(inField(traps, axis), axis), capMat.material)
         capMesh.customDepthMaterial = capMat.depth
         capMesh.frustumCulled = false
-        capMesh.castShadow = true
+        capMesh.castShadow = false
         capMesh.receiveShadow = true
         capMesh.visible = false
+        capMesh.renderOrder = -40
         capMesh.name = `${id}-resist`
         capMat.setMode(3)
         cap = { mesh: capMesh, own: capMat.own, setMode: capMat.setMode }
       }
-      out.push({ id, stackId, mesh, front: material, cut: cutMaterial, own, setMode, cap })
+      out.push({ id, stackId, meshes, front: material, cut: cutMaterial, own, setMode, cap })
     }
   }
   return out
@@ -143,13 +193,17 @@ function buildFilms(uniforms: StackUniforms) {
   const [x0, y0, x1, y1] = FIELD
   const geometry = prismGeometry(rectTrap(x0, y0, x1, y1), 'h')
   const film = prismMaterials(uniforms, 'h', STACK.met1.z0, STACK.met1.z1, ALUMINIUM)
-  const resist = prismMaterials(uniforms, 'h', STACK.met1.z1, STACK.met1.z1 + RESIST_THICKNESS, RESIST)
+  const resist = prismMaterials(uniforms, 'h', STACK.met1.z1, STACK.met1.z1 + RESIST_THICKNESS, RESIST, { coat: true })
   film.setMode(4); resist.setMode(5)
   const filmMesh = new Mesh(geometry, film.material)
   const resistMesh = new Mesh(geometry, resist.material)
-  for (const m of [filmMesh, resistMesh]) { m.frustumCulled = false; m.castShadow = true; m.receiveShadow = true; m.visible = false }
+  // They change every frame: casting shadows would mean redrawing the shadow map every frame.
+  for (const m of [filmMesh, resistMesh]) { m.frustumCulled = false; m.castShadow = false; m.receiveShadow = true; m.visible = false }
   filmMesh.customDepthMaterial = film.depth
   resistMesh.customDepthMaterial = resist.depth
+  // On top of everything while they exist: drawn first, so what they cover is rejected early.
+  resistMesh.renderOrder = -42
+  filmMesh.renderOrder = -41
   return { geometry, film, resist, filmMesh, resistMesh }
 }
 
@@ -334,7 +388,16 @@ function Slit({ uniforms, active }: { uniforms: StackUniforms; active: MutableRe
     m.renderOrder = 10
     return m
   }, [])
-  const { camera } = useThree()
+  const { camera, gl } = useThree()
+  // Compile now, not on the first frame of the scan (into a target, as the composer draws it).
+  useEffect(() => {
+    const target = new WebGLRenderTarget(16, 16, { type: HalfFloatType })
+    const previous = gl.getRenderTarget()
+    gl.setRenderTarget(target)
+    gl.compile(mesh, camera)
+    gl.setRenderTarget(previous)
+    target.dispose()
+  }, [gl, mesh, camera])
   useFrame(() => {
     const material = mesh.material as ShaderMaterial
     const exag = uniforms.uExag.value
@@ -355,6 +418,8 @@ function Slit({ uniforms, active }: { uniforms: StackUniforms; active: MutableRe
 /** What the camera is doing, shared with the lights, the studio and the labels; and where the slit is. */
 type View = {
   baseAzimuth: number; distance: number; fogFar: number; settled: boolean; strayed: boolean; pull: number; elevation: number; tx: number; ty: number
+  goalExag: number
+  baseDistance: number
   slit: { x: number; dir: number; sweeping: boolean; top: number }
 }
 
@@ -365,9 +430,9 @@ function poseToState(pose: ShotPose): RigState {
 
 /** Camera: eases between shots, drifts slowly, and yields to drag, wheel, pinch and keys.
  * Elevation and zoom are clamped, so the camera can always be seen back to the shot. */
-function Rig({ shot, playing, reduced, uniforms, revision, onInteract, debugPose, focus, view, api }: {
+function Rig({ shot, playing, reduced, uniforms, revision, onInteract, debugPose, view, api }: {
   shot: Shot; playing: boolean; reduced: boolean; uniforms: StackUniforms; revision: number; onInteract: () => void; debugPose: ShotPose | null
-  focus: MutableRefObject<{ point: Vector3; range: number }>; view: MutableRefObject<View>; api: MutableRefObject<RigApi | null>
+  view: MutableRefObject<View>; api: MutableRefObject<RigApi | null>
 }) {
   const { camera, gl, size } = useThree()
   const aspect = size.width / Math.max(1, size.height)
@@ -477,21 +542,23 @@ function Rig({ shot, playing, reduced, uniforms, revision, onInteract, debugPose
     const cam = camera as PerspectiveCamera
     cam.fov = c.fov
     cam.near = Math.max(0.02, distance * 0.02)
-    cam.far = distance * 12 + 2000
+    // Nothing beyond the fog is visible: a near far plane lets whole tiles be culled.
+    cam.far = distance * (view.current.fogFar + 1.5) + 40
     cam.updateProjectionMatrix()
     uniforms.uCamera.value = [camera.position.x, camera.position.y, camera.position.z]
     const v = view.current
     v.baseAzimuth = c.azimuth
+    v.goalExag = g.exag
     v.tx = c.target.x
     v.ty = c.target.y
-    v.distance = c.distance
+    // Fog and the scale bar follow the real camera distance; the lights follow the shot.
+    v.distance = distance
+    v.baseDistance = c.distance
     v.elevation = c.elevation
     v.fogFar = shot === 'corner' ? 2.0 : shot === 'scan' ? 2.6 : 4
     const settled = Math.abs(g.azimuth - c.azimuth) < 1.5 && Math.abs(Math.log(goalDistance / c.distance)) < 0.04 && c.target.distanceTo(g.target) < g.distance * 0.02 && Math.abs(Math.log(g.exag / c.exag)) < 0.05
     v.settled = settled
     v.strayed = Math.abs(u.azimuth) > 28 || Math.abs(u.elevation) > 16 || Math.abs(u.zoom) > 0.45
-    focus.current.point.set(tx, tz, -ty)
-    focus.current.range = distance * (shot === 'cells' ? 0.6 : shot === 'corner' ? 1.1 : 0.9)
   }, -2)
   return null
 }
@@ -518,13 +585,13 @@ const TONE = (() => {
   return { mode, exposure: Number.isFinite(exposure) && exposure > 0 ? exposure : 1 }
 })()
 /** In the wide corner view the smallest posts are far below a pixel: skip them there. */
-const WIDE_SKIP = new Set(['via1', 'via2'])
+const WIDE_SKIP = new Set(['via1', 'via2', 'via3'])
 
 /** Key light relative to each shot's view: degrees clockwise from straight ahead, and elevation.
  * Ahead-left and moderately high, so the flat aluminium tops catch its reflection. */
 const KEY: Record<Shot, { azimuth: number; elevation: number; intensity: number; rim: number }> = {
-  corner: { azimuth: -24, elevation: 33, intensity: 2.1, rim: 1.3 },
-  scan: { azimuth: -30, elevation: 38, intensity: 1.3, rim: 1.3 },
+  corner: { azimuth: -38, elevation: 33, intensity: 2.1, rim: 1.3 },
+  scan: { azimuth: -48, elevation: 36, intensity: 1.15, rim: 1.3 },
   cells: { azimuth: -40, elevation: 55, intensity: 2.6, rim: 1.0 },
 }
 const GLASS: Record<Shot, number> = { corner: 0.28, scan: 0.12, cells: 0 }
@@ -542,7 +609,7 @@ function Lights({ shot, uniforms, view, scanTop }: { shot: Shot; uniforms: Stack
   useFrame(() => {
     const light = key.current
     const { tx, ty } = view.current
-    const reach = Math.max(30, view.current.distance * 0.9)
+    const reach = Math.max(30, view.current.baseDistance * 0.9)
     // Light directions follow the shot, not the drift or the user's drag.
     const az = view.current.baseAzimuth * Math.PI / 180
     const look = [Math.sin(az), Math.cos(az)], right = [Math.cos(az), -Math.sin(az)]
@@ -564,24 +631,24 @@ function Lights({ shot, uniforms, view, scanTop }: { shot: Shot; uniforms: Stack
     if (LIGHT_OVERRIDE) scene.environmentIntensity = LIGHT_OVERRIDE[1]
     uniforms.uGlassK.value += (GLASS[shot] - uniforms.uGlassK.value) * 0.08
     uniforms.uTopZ.value = shot === 'scan' ? scanTop.current : STACK.met5.z1
+    // The shadow map is expensive (every layer drawn again): while the camera travels between
+    // shots it is redrawn only after large changes, then once, exactly, when the camera settles.
+    // The scan's moving films and resist cast no shadows, so the sweep never redraws it.
     const cam = light.shadow.camera
     const half = Math.min(340, reach * 1.1)
-    if (Math.abs(cam.right - half) > half * 0.02) {
+    const exag = uniforms.uExag.value
+    const boundsOff = Math.abs(cam.right - half) / half, exagOff = Math.abs(exag - lastExag.current) / exag
+    const settled = view.current.settled
+    if (boundsOff > 0.45 || exagOff > 0.45 || (settled && (boundsOff > 0.01 || exagOff > 0.003))) {
       cam.left = -half; cam.right = half; cam.top = half; cam.bottom = -half; cam.near = 1; cam.far = reach * 4
       cam.updateProjectionMatrix()
-      gl.shadowMap.needsUpdate = true
-    }
-    // The shadow map is expensive (every layer again): redraw it only when something moved,
-    // and while things keep moving, every few frames.
-    const exag = uniforms.uExag.value
-    const moving = Math.abs(exag - lastExag.current) > 0.01 || uniforms.uSlitPower.value > 0.01 || (shot === 'scan' && uniforms.uDeposit.value < 1)
-    if (moving) {
-      if (++shadowFrames.current % 4 === 0) gl.shadowMap.needsUpdate = true
       lastExag.current = exag
-    } else if (shadowFrames.current) { shadowFrames.current = 0; gl.shadowMap.needsUpdate = true }
+      gl.shadowMap.needsUpdate = true
+      shadowFrames.current++
+    }
   })
   return <>
-    <directionalLight ref={key} intensity={2.6} color="#ffe9d2" castShadow shadow-mapSize={[2048, 2048]} shadow-bias={-0.0004} shadow-normalBias={0.02} />
+    <directionalLight ref={key} intensity={2.6} color="#ffe9d2" castShadow shadow-mapSize={[1024, 1024]} shadow-bias={-0.0006} shadow-normalBias={0.03} />
     <directionalLight ref={rim} intensity={3} color="#c9daff" />
   </>
 }
@@ -608,23 +675,38 @@ function Layers({ data, uniforms, shot, playing, reduced, startLayer, startProgr
   // Compile every program once, up front (both sides of the cutaway, the scan's films and caps),
   // so that switching shots never stalls on a shader compile.
   useEffect(() => {
-    const all: Mesh[] = [...layers.map((l) => l.mesh), ...layers.flatMap((l) => (l.cap ? [l.cap.mesh] : [])), films.filmMesh, films.resistMesh]
+    const all: Mesh[] = [...layers.flatMap((l) => l.meshes), ...layers.flatMap((l) => (l.cap ? [l.cap.mesh] : [])), films.filmMesh, films.resistMesh]
     const visible = all.map((m) => m.visible)
-    all.forEach((m) => { m.visible = true })
+    const casts = all.map((m) => m.castShadow), culled = all.map((m) => m.frustumCulled)
+    // Everything drawn once, whatever the camera sees yet, so every buffer is on the GPU before the first switch.
+    all.forEach((m) => { m.visible = true; m.castShadow = true; m.frustumCulled = false })
+    // Into an offscreen half-float target, like the effect composer's: programs drawn into a target
+    // differ from those drawn to the screen (no tone mapping, linear output).
+    const target = new WebGLRenderTarget(64, 64, { type: HalfFloatType })
+    const previous = gl.getRenderTarget()
     try {
-      gl.compile(scene, camera)
-      layers.forEach((l) => { l.mesh.material = l.cut })
-      gl.compile(scene, camera)
+      // A real render with the shadow map, in both material states: the shadow pass has its own
+      // programs (one per side) that compile() does not reach.
+      gl.setRenderTarget(target)
+      gl.shadowMap.needsUpdate = true
+      gl.render(scene, camera)
+      layers.forEach((l) => l.meshes.forEach((m) => { m.material = l.cut }))
+      gl.shadowMap.needsUpdate = true
+      gl.render(scene, camera)
     } finally {
-      layers.forEach((l) => { l.mesh.material = l.front })
+      gl.setRenderTarget(previous)
+      target.dispose()
+      all.forEach((m, i) => { m.castShadow = casts[i]; m.frustumCulled = culled[i] })
+      layers.forEach((l) => l.meshes.forEach((m) => { m.material = l.front }))
       all.forEach((m, i) => { m.visible = visible[i] })
     }
     gl.shadowMap.needsUpdate = true
   }, [layers, films, gl, scene, camera])
   useEffect(() => () => {
-    layers.forEach(({ mesh, front, cut, cap }) => {
-      mesh.geometry.dispose(); front.dispose(); cut.dispose(); mesh.customDepthMaterial?.dispose()
-      if (cap) { (cap.mesh.material as Material).dispose(); cap.mesh.customDepthMaterial?.dispose() }
+    layers.forEach(({ meshes, front, cut, cap }) => {
+      meshes.forEach((m) => m.geometry.dispose())
+      front.dispose(); cut.dispose(); meshes[0]?.customDepthMaterial?.dispose()
+      if (cap) { cap.mesh.geometry.dispose(); (cap.mesh.material as Material).dispose(); cap.mesh.customDepthMaterial?.dispose() }
     })
   }, [layers])
   useEffect(() => () => {
@@ -651,9 +733,11 @@ function Layers({ data, uniforms, shot, playing, reduced, startLayer, startProgr
     const rewind = scan?.rewind ?? 0
     const focus = shot === 'cells' ? focusGlow.current : 0
     for (const layer of layers) {
+      // The level being patterned changes every frame: it casts its shadow once it is complete.
+      const casts = layer.id !== building && layer.stackId !== 'nwell' && layer.stackId !== 'diff' && layer.stackId !== 'tap'
       let visible = builtBelow(layer.stackId, building)
       if (shot === 'corner' && (FRONT_END.has(layer.id) || (lod && WIDE_SKIP.has(layer.id)))) visible = false
-      layer.mesh.visible = visible
+      for (const m of layer.meshes) { m.visible = visible; m.castShadow = casts }
       let mode: GrowMode = 0
       if (building) {
         if (layer.id === building) mode = 1
@@ -672,7 +756,7 @@ function Layers({ data, uniforms, shot, playing, reduced, startLayer, startProgr
       layer.own.uCutOn.value = cut ? 1 : 0
       if (cut) layer.own.uCutBox.value.set(cut[0], cut[1], cut[2], cut[3])
       const material = cut ? layer.cut : layer.front
-      if (layer.mesh.material !== material) layer.mesh.material = material
+      if (layer.meshes[0].material !== material) for (const m of layer.meshes) m.material = material
       layer.own.uGlow.value = layer.id === 'poly' ? focus : 0
     }
     // The blanket film and resist of the level being made.
@@ -693,12 +777,12 @@ function Layers({ data, uniforms, shot, playing, reduced, startLayer, startProgr
     const fadeAt = shot === 'cells' ? 400 : 260
     uniforms.uFade.value = [fadeAt, fadeAt * 1.6]
     uniforms.uFocusDim.value += ((shot === 'cells' ? 1 : 0) - uniforms.uFocusDim.value) * 0.1
-    const key = `${shot}:${building ?? ''}:${scan?.phase ?? ''}`
+    const key = `${shot}:${building ?? ''}:${scan?.phase === 'pull' ? 'pull' : scan?.phase === 'rewind' ? 'rewind' : ''}`
     if (key !== lastKey.current) { lastKey.current = key; gl.shadowMap.needsUpdate = true }
     onFrame({ exag: uniforms.uExag.value, layer: scan ? scan.layer : null, progress: scan?.progress ?? 0, phase: scan?.phase ?? null, shot, x: scan?.x ?? 0, dir: scan?.dir ?? 1 })
   }, -1)
   return <>
-    {layers.map((l) => <primitive key={l.id + l.mesh.uuid} object={l.mesh} />)}
+    {layers.flatMap((l) => l.meshes.map((m) => <primitive key={m.uuid} object={m} />))}
     {layers.flatMap((l) => (l.cap ? [<primitive key={l.cap.mesh.uuid} object={l.cap.mesh} />] : []))}
     <primitive object={films.filmMesh} />
     <primitive object={films.resistMesh} />
@@ -826,22 +910,36 @@ function Capture({ target }: { target: MutableRefObject<(() => string | null) | 
   return null
 }
 
-/** Hold the frame rate: drop the render scale when frames run long, raise it again when there is room. */
-function AdaptiveResolution({ max, min }: { max: number; min: number }) {
-  const setDpr = useThree((s) => s.setDpr)
-  const state = useRef({ time: 0, frames: 0, dpr: max, good: 0 })
+/** Hold the frame rate: drop the render scale when frames run long, raise it again when there is room.
+ * The scale lives in the parent's state, so a re-render of the canvas keeps it. */
+function AdaptiveResolution({ max, min, dpr, onChange }: { max: number; min: number; dpr: number; onChange: (dpr: number) => void }) {
+  const state = useRef({ time: 0, frames: 0, good: 0 })
+  const current = useRef(dpr)
+  current.current = dpr
   useFrame((_, dt) => {
     const s = state.current
+    // Ignore stalls (tab hidden, a shader compile): they say nothing about steady cost.
+    if (dt > 0.25) return
     s.time += dt; s.frames++
     if (s.time < 1.2) return
     const fps = s.frames / s.time
     s.time = 0; s.frames = 0
-    if (fps < 50 && s.dpr > min) { s.dpr = Math.max(min, +(s.dpr - 0.2).toFixed(2)); s.good = 0; setDpr(s.dpr) }
-    else if (fps > 58 && s.dpr < max) { if (++s.good >= 4) { s.good = 0; s.dpr = Math.min(max, +(s.dpr + 0.1).toFixed(2)); setDpr(s.dpr) } }
+    const d = current.current
+    if (fps < 54 && d > min) { s.good = 0; onChange(Math.max(min, +(d - 0.15).toFixed(2))) }
+    else if (fps > 59 && d < max) { if (++s.good >= 5) { s.good = 0; onChange(Math.min(max, +(d + 0.1).toFixed(2))) } }
     else s.good = 0
   })
   return null
 }
+/** Developer aid: ?czaa=0 turns anti-aliasing off, ?czbloom=0 bloom (cost measurements). */
+const FLAG = (name: string) => typeof window === 'undefined' || new URLSearchParams(window.location.search).get(name) !== '0'
+const AA = FLAG('czaa'), BLOOM = FLAG('czbloom')
+/** Developer aid: ?czdpr=1.25 fixes the render scale (no adapting) for measurements. */
+const DPR_OVERRIDE = (() => {
+  if (typeof window === 'undefined') return null
+  const v = Number(new URLSearchParams(window.location.search).get('czdpr'))
+  return Number.isFinite(v) && v > 0 ? v : null
+})()
 
 export type StackSceneProps = {
   data: StackData | null
@@ -862,21 +960,6 @@ export type StackSceneProps = {
   onFrame: (info: FrameInfo) => void
   onReady: () => void
   onInteract: () => void
-}
-
-/** Keeps the depth of field focused on the rig's look-at point; the scan keeps nearly all of
- * the field sharp (it is read, not admired). */
-const BOKEH: Record<Shot, number> = { corner: 1.0, cells: 1.25, scan: 0.45 }
-function Focus({ effect, focus, shot, mobile }: { effect: MutableRefObject<DepthOfFieldEffect | null>; focus: MutableRefObject<{ point: Vector3; range: number }>; shot: Shot; mobile: boolean }) {
-  useFrame(() => {
-    const dof = effect.current
-    if (!dof) return
-    if (dof.target !== focus.current.point) dof.target = focus.current.point
-    dof.cocMaterial.focusRange = focus.current.range
-    const want = BOKEH[shot] * (mobile ? 1.25 : 1)
-    dof.bokehScale += (want - dof.bokehScale) * 0.1
-  }, -1)
-  return null
 }
 
 function padRects(data: StackData | null) {
@@ -910,18 +993,17 @@ export const StackScene = memo(function StackScene(props: StackSceneProps) {
   const glazed = useRef(true)
   glazed.current = props.shot === 'corner'
   const pose = POSES[props.shot]
-  const focus = useRef({ point: new Vector3(), range: 100 })
-  const view = useRef<View>({ baseAzimuth: pose.azimuth, distance: pose.distance, fogFar: 2.3, settled: false, strayed: false, pull: 0, elevation: pose.elevation, tx: pose.target[0], ty: pose.target[1], slit: { x: 1e9, dir: 1, sweeping: false, top: 0 } })
+  const view = useRef<View>({ baseAzimuth: pose.azimuth, distance: pose.distance, fogFar: 2.3, settled: false, strayed: false, pull: 0, elevation: pose.elevation, tx: pose.target[0], ty: pose.target[1], goalExag: pose.exag, baseDistance: pose.distance, slit: { x: 1e9, dir: 1, sweeping: false, top: 0 } })
   const scanTop = useRef(STACK.met5.z1)
-  const dof = useRef<DepthOfFieldEffect | null>(null)
   const mobile = props.quality === 'mobile'
   const pads = useMemo(() => padRects(props.data), [props.data])
   const deviceRatio = typeof window === 'undefined' ? 1 : window.devicePixelRatio || 1
   // Desktop renders at most 1.5× and phones 1.2× (then adapts down): Retina at 2× halved the frame rate.
-  const maxDpr = Math.min(deviceRatio, mobile ? 1.2 : 1.5)
+  const maxDpr = DPR_OVERRIDE ?? Math.min(deviceRatio, mobile ? 1.2 : 1.5)
+  const [dpr, setDpr] = useState(maxDpr)
   const post = QUALITY_OVERRIDE?.post ?? true
   return <Canvas
-    dpr={maxDpr}
+    dpr={dpr}
     shadows="percentage"
     gl={{ antialias: false, alpha: false, powerPreference: 'high-performance', stencil: false }}
     camera={{ fov: pose.fov, near: 1, far: 5000, position: [900, 120, 200] }}
@@ -933,16 +1015,14 @@ export const StackScene = memo(function StackScene(props: StackSceneProps) {
     {props.data && <Layers data={props.data} uniforms={uniforms} shot={props.shot} playing={props.playing} reduced={props.reduced} startLayer={props.startLayer} startProgress={props.startProgress} onFrame={props.onFrame} view={view} scanTop={scanTop} focusGlow={props.focusGlow} />}
     <Slit uniforms={uniforms} active={slitActive} />
     <Dielectric uniforms={uniforms} pads={pads} show={glazed} />
-    <Rig shot={props.shot} playing={props.playing} reduced={props.reduced} uniforms={uniforms} revision={props.revision} onInteract={props.onInteract} debugPose={props.debugPose} focus={focus} view={view} api={props.rigApi} />
-    <Focus effect={dof} focus={focus} shot={props.shot} mobile={mobile} />
+    <Rig shot={props.shot} playing={props.playing} reduced={props.reduced} uniforms={uniforms} revision={props.revision} onInteract={props.onInteract} debugPose={props.debugPose} view={view} api={props.rigApi} />
     <Labels anchors={props.anchors} overlay={props.overlay} uniforms={uniforms} view={view} />
     <Capture target={props.capture} />
-    <AdaptiveResolution max={maxDpr} min={mobile ? 0.9 : 1} />
+    {!DPR_OVERRIDE && <AdaptiveResolution max={maxDpr} min={mobile ? 0.9 : 1} dpr={dpr} onChange={setDpr} />}
     {props.data && <Ready onReady={props.onReady} />}
     {post ? <EffectComposer multisampling={0} enableNormalPass={false}>
-      <SMAA />
-      <DepthOfField ref={dof} focusDistance={pose.distance} focusRange={pose.distance} bokehScale={mobile ? 1.3 : 1.0} resolutionScale={0.5} />
-      <Bloom mipmapBlur intensity={0.3} luminanceThreshold={0.9} luminanceSmoothing={0.12} radius={0.45} />
+      {AA ? <SMAA /> : <></>}
+      {BLOOM ? <Bloom mipmapBlur intensity={0.3} luminanceThreshold={0.9} luminanceSmoothing={0.12} radius={0.45} /> : <></>}
       <ToneMapping mode={TONE.mode} />
       <Vignette offset={0.34} darkness={0.5} />
       {/* Film grain changes every frame: leave it out when motion is reduced. */}

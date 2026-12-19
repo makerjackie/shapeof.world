@@ -192,23 +192,33 @@ float czNoise(vec2 p) {
   vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f);
   return mix(mix(czHash(i), czHash(i + vec2(1, 0)), u.x), mix(czHash(i + vec2(0, 1)), czHash(i + vec2(1, 1)), u.x), u.y);
 }
+// Only the materials that need it discard fragments: a discard anywhere turns off the GPU's
+// hidden-surface removal for that draw, and the stacked metal relies on it.
 bool czDiscard() {
+#ifdef CZ_CUT
   if (uCutOn > 0.5 && vLayout.x > uCutBox.x && vLayout.x < uCutBox.z && vLayout.y > uCutBox.y && vLayout.y < uCutBox.w) return true;
+#endif
 #ifdef CZ_FADES
   float d = distance(vec2(vLayout.x, -vLayout.y), uCamera.xz);
   float keep = 1.0 - smoothstep(uFade.x, uFade.y, d);
   float n = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
   if (keep < n) return true;
 #endif
-  if (uMode > 4.5) {
+#ifdef CZ_COAT
+  {
     // Spin coating: the resist spreads out from the middle of the field.
     vec2 c = 0.5 * (uField.xy + uField.zw);
     float r = length((vLayout.xy - c) / (0.5 * (uField.zw - uField.xy))) / 1.4142;
     if (r > uCoat) return true;
   }
+#endif
   return false;
 }
 `
+const DISCARD = `#include <clipping_planes_fragment>
+#if defined(CZ_CUT) || defined(CZ_FADES) || defined(CZ_COAT)
+  if (czDiscard()) discard;
+#endif`
 
 export type LayerLook = {
   color: string
@@ -226,14 +236,17 @@ export type LayerLook = {
 /** Exposed photoresist bleaches: the latent image is lighter than the unexposed resist. */
 const LATENT = new Color('#f3dfae')
 
-export function prismMaterials(uniforms: StackUniforms, axis: 'h' | 'v', z0: number, z1: number, look: LayerLook) {
+export function prismMaterials(uniforms: StackUniforms, axis: 'h' | 'v', z0: number, z1: number, look: LayerLook, options: { coat?: boolean } = {}) {
   const own = {
     uZ0: { value: z0 }, uZ1: { value: z1 }, uMode: { value: 0 }, uRetract: { value: 0 },
     uCutBox: { value: new Vector4() }, uCutOn: { value: 0 }, uGlow: { value: 0 }, uEdge: { value: look.edge ?? 0.22 },
     uLatent: { value: LATENT },
   }
-  const define = (s: string) => (axis === 'v' ? '#define AXIS_V\n' : '') + (look.fades ? '#define CZ_FADES\n' : '') + (look.film ? '#define CZ_FILM\n' : '') + s
+  const define = (s: string, cut: boolean) => (axis === 'v' ? '#define AXIS_V\n' : '') + (look.fades ? '#define CZ_FADES\n' : '') + (look.film ? '#define CZ_FILM\n' : '')
+    + (cut ? '#define CZ_CUT\n' : '') + (options.coat ? '#define CZ_COAT\n' : '') + s
+  const key = `${axis}-${look.fades ? 1 : 0}-${look.film ? 1 : 0}-${options.coat ? 1 : 0}`
   const make = (side: typeof FrontSide | typeof DoubleSide) => {
+    const cut = side === DoubleSide
     const material = new MeshStandardMaterial({
       color: new Color(look.color), metalness: look.metalness, roughness: look.roughness,
       envMapIntensity: look.envMapIntensity ?? 1, side,
@@ -241,8 +254,8 @@ export function prismMaterials(uniforms: StackUniforms, axis: 'h' | 'v', z0: num
     material.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, uniforms, own)
       patchVertex(shader, axis, true)
-      shader.fragmentShader = define(FRAGMENT_HEAD) + shader.fragmentShader
-        .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n  if (czDiscard()) discard;')
+      shader.fragmentShader = define(FRAGMENT_HEAD, cut) + shader.fragmentShader
+        .replace('#include <clipping_planes_fragment>', DISCARD)
         .replace('#include <roughnessmap_fragment>', /* glsl */`
           #include <roughnessmap_fragment>
           {
@@ -302,7 +315,7 @@ export function prismMaterials(uniforms: StackUniforms, axis: 'h' | 'v', z0: num
           #include <opaque_fragment>
         `)
     }
-    material.customProgramCacheKey = () => `cz-prism2-${axis}-${look.fades ? 1 : 0}-${look.film ? 1 : 0}`
+    material.customProgramCacheKey = () => `cz-prism3-${key}-${cut ? 1 : 0}`
     return material
   }
   const material = make(FrontSide)
@@ -312,10 +325,11 @@ export function prismMaterials(uniforms: StackUniforms, axis: 'h' | 'v', z0: num
   depth.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms, own)
     patchVertex(shader, axis, false)
-    shader.fragmentShader = define(FRAGMENT_HEAD) + shader.fragmentShader
-      .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n  if (czDiscard()) discard;')
+    // Shadows must respect the cutaway too: the depth pass always carries the cut.
+    shader.fragmentShader = define(FRAGMENT_HEAD, true) + shader.fragmentShader
+      .replace('#include <clipping_planes_fragment>', DISCARD)
   }
-  depth.customProgramCacheKey = () => `cz-prism2-depth-${axis}-${look.fades ? 1 : 0}-${look.film ? 1 : 0}`
+  depth.customProgramCacheKey = () => `cz-prism3-depth-${key}`
   const setMode = (mode: GrowMode) => { own.uMode.value = mode }
   return { material, cutMaterial, depth, own, setMode }
 }

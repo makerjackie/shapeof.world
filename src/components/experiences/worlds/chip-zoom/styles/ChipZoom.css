@@ -370,7 +370,7 @@
 .cz-stack-bar { position:absolute;z-index:7;right:max(24px,env(safe-area-inset-right));bottom:max(24px,env(safe-area-inset-bottom));display:flex;align-items:center;gap:4px;padding:4px;
  background:rgba(9,11,14,.82);border:1px solid rgba(244,240,232,.12);border-radius:10px; }
 .cz-stack-shots,.cz-stack-links { display:flex;gap:2px; }
-.cz-stack-bar button { min-height:36px;padding:0 12px;border:0;border-radius:7px;background:transparent;color:rgba(244,240,232,.78);font-size:13px;white-space:nowrap;transition:color .15s,background .15s; }
+.cz-stack-bar button { min-height:36px;padding:0 12px;border:0;border-radius:7px;background:transparent;color:rgba(244,240,232,.78);font-size:13px;white-space:nowrap;transition:background .15s; }
 .cz-stack-bar button:hover { color:#fff;background:rgba(255,255,255,.06); }
 .cz-stack-shots button[aria-pressed=true] { color:#16110a;background:linear-gradient(180deg,#f3d6a4,#ddb173); }
 .cz-stack-bar .cz-stack-icon { flex:0 0 auto;width:36px;padding:0;display:grid;place-items:center; }
@@ -425,6 +425,22 @@
  .cz-stack-label strong { font-size:13px; }
  .cz-stack-label small { font-size:11.5px; }
  .cz-stack-card b { font-size:24px; }
+}
+/* Medium widths: the readout sits above the bar instead of beside it. */
+@media (min-width:721px) and (max-width:1180px) {
+ .cz-stack-readout { bottom:calc(max(24px,env(safe-area-inset-bottom)) + 60px);max-width:calc(100vw - 56px); }
+}
+/* Phones on their side: little height, so the title block and the readout tighten. */
+@media (min-width:721px) and (max-height:520px) {
+ .cz-stack-plaque { top:56px;gap:4px;max-width:min(420px,48vw); }
+ .cz-stack-plaque strong { font-size:20px; }
+ .cz-stack-plaque p { font-size:12.5px;line-height:1.45; }
+ .cz-stack-readout { bottom:calc(max(12px,env(safe-area-inset-bottom)) + 52px);gap:5px; }
+ .cz-stack-bar { bottom:max(8px,env(safe-area-inset-bottom)); }
+ .cz-stack-bar button { min-height:40px; }
+ .cz-stack-steps { top:52%; }
+ .cz-stack-steps button { min-height:28px;padding-top:2px;padding-bottom:5px; }
+ .cz-stack-steps button span { display:none; }
 }
 @media (prefers-reduced-motion:reduce) {
  .cz-stack-plaque strong,.cz-stack-plaque p,.cz-stack-layer,.cz-stack-card { animation:none; }

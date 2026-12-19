@@ -230,5 +230,7 @@
   "多晶硅、有源区的颜色是示意": "Polysilicon and active-area colors are illustrative",
   "几步合成一扫": "Several steps in one sweep",
   "光缝、掩模不按比例": "Slit and mask not to scale",
-  "潜像": "Latent image"
+  "潜像": "Latent image",
+  "每层先铺满整层氮化钛、涂上光刻胶；光透过掩模在胶上留下潜像，再显影、刻蚀、去胶，剩下导线。": "Each level: a full film of titanium nitride under resist. Light through a mask leaves a latent image; then develop, etch and strip, and the wires remain.",
+  "每层先铺满整层铝、涂上光刻胶；光透过掩模在胶上留下潜像，再显影、刻蚀、去胶，剩下导线。": "Each level: a full film of aluminum under resist. Light through a mask leaves a latent image; then develop, etch and strip, and the wires remain."
 }

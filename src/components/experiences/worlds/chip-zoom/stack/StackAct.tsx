@@ -133,6 +133,8 @@ export function StackAct({ controls, initialShot, initialLayer, initialProgress 
     setExag((prev) => (Math.abs(prev - rounded) < 0.05 ? prev : rounded))
   }, [])
   const interact = useCallback(() => controls.registerInteraction(), [controls])
+  // Stable callbacks keep the memoised scene from re-rendering when the readout changes.
+  const onReady = useCallback(() => setReady(true), [])
   const choose = (next: Shot) => {
     interact()
     if (next === 'scan' && shot !== 'scan') { setStartLayer('li1'); setLayer('li1') }
@@ -186,9 +188,14 @@ export function StackAct({ controls, initialShot, initialLayer, initialProgress 
   const leads: Record<Shot, string> = {
     corner: tx('Caravel 芯片的右下角：焊盘、电源环，和一块内务管理逻辑（housekeeping）。六层导线的厚度按 SKY130 的真实比例画，竖直方向放大了 5 倍。'),
     cells: tx('最底下是晶体管：深灰的多晶硅栅横跨蓝灰的有源区。钢灰的柱子是接触孔，金色的是氮化钛局部互连，银白的是铝。上面几层被逐层切开，好看到下层。'),
-    scan: layer === 'li1'
-      ? tx('每一层都先铺满一整层氮化钛，再涂光刻胶。光透过掩模照在胶上，留下潜像；显影洗掉曝光的胶，刻蚀去掉没有胶保护的氮化钛，最后去胶，剩下的就是导线。')
-      : tx('每一层都先铺满一整层铝，再涂光刻胶。光透过掩模照在胶上，留下潜像；显影洗掉曝光的胶，刻蚀去掉没有胶保护的铝，最后去胶，剩下的就是导线。'),
+    // Phones get the same order of steps in fewer words.
+    scan: narrow
+      ? (layer === 'li1'
+        ? tx('每层先铺满整层氮化钛、涂上光刻胶；光透过掩模在胶上留下潜像，再显影、刻蚀、去胶，剩下导线。')
+        : tx('每层先铺满整层铝、涂上光刻胶；光透过掩模在胶上留下潜像，再显影、刻蚀、去胶，剩下导线。'))
+      : layer === 'li1'
+        ? tx('每一层都先铺满一整层氮化钛，再涂光刻胶。光透过掩模照在胶上，留下潜像；显影洗掉曝光的胶，刻蚀去掉没有胶保护的氮化钛，最后去胶，剩下的就是导线。')
+        : tx('每一层都先铺满一整层铝，再涂光刻胶。光透过掩模照在胶上，留下潜像；显影洗掉曝光的胶，刻蚀去掉没有胶保护的铝，最后去胶，剩下的就是导线。'),
   }
   const layerNames: Record<BuildLayer, string> = {
     li1: tx('局部互连'), met1: tx('第一层金属'), met2: tx('第二层金属'), met3: tx('第三层金属'), met4: tx('第四层金属'), met5: tx('第五层金属'),
@@ -264,7 +271,7 @@ export function StackAct({ controls, initialShot, initialLayer, initialProgress 
     <div className="cz-stack-canvas" aria-label={tx('一颗真芯片的金属层立体堆叠，可拖动旋转、滚轮缩放、双击复位')}>
       <StackScene data={data} shot={shot} playing={playing} reduced={reduced} startLayer={startLayer} startProgress={initialProgress} revision={revision}
         quality={compact ? 'mobile' : 'high'} anchors={anchors} overlay={overlay} rigApi={rigApi} capture={capture} focusGlow={focusGlow}
-        debugPose={pose} onFrame={onFrame} onReady={() => setReady(true)} onInteract={interact} />
+        debugPose={pose} onFrame={onFrame} onReady={onReady} onInteract={interact} />
     </div>
     <div className="cz-stack-vignette" aria-hidden="true" />
     {!loadingGone && <div className="cz-stack-loading" role="status" data-poster={initialShot === 'corner'}>
