@@ -100,6 +100,44 @@ describe('float32 precision of the full pipeline at 3840×2160', () => {
     console.log(`bigmesh control:\n${rows.join('\n')}`)
   })
 
+  it('error grows linearly with k: Earth mesh near the focus at kEff = 125 … 4000 (margin of K_MAX)', () => {
+    const rows: string[] = []
+    const worstByK = new Map<number, number>()
+    for (const k of [125, 250, 500, 750, 1000, 1500, 2000, 4000]) {
+      const s0 = Math.log10(6.371e6 / k)
+      let worst = 0
+      for (let j = 0; j < 40; j++) {
+        const s = s0 + j * 1.3e-4
+        for (const [yaw, pitch] of [[0, 0], [0.7, 0.3], [-1.9, 0.6]]) {
+          const f = buildFrame(graph, cameraAt(graph, s, yaw, pitch), VP, { viewFrame: SPIKE_VIEW_FRAME, force: ['earth'] })
+          worst = Math.max(worst, measure(f, (key) => key === 'earth').maxErr)
+        }
+      }
+      worstByK.set(k, worst)
+      rows.push(`  kEff ≈ ${k}: max ${worst.toFixed(4)} px`)
+    }
+    console.log(`k margin (Earth sphere, probes through the focus, 120 views each):\n${rows.join('\n')}`)
+    expect(worstByK.get(K_MAX) ?? 0).toBeLessThan(THRESHOLD_PX)
+    expect(worstByK.get(4000)!).toBeGreaterThan(THRESHOLD_PX)
+  })
+
+  it('orbited views (yaw/pitch ≠ 0) stay within the threshold too (0.05 steps)', () => {
+    let worst = 0
+    let where = ''
+    for (let i = -104; i <= 540; i++) {
+      const s = i / 20
+      for (const [yaw, pitch] of [[0.7, 0.5], [-2.2, 1.2]]) {
+        const m = measure(buildFrame(graph, cameraAt(graph, s, yaw, pitch), VP, { viewFrame: SPIKE_VIEW_FRAME }))
+        if (m.maxErr > worst) {
+          worst = m.maxErr
+          where = `s=${s} yaw=${yaw} pitch=${pitch} ${m.worst?.key} kEff=${m.worst?.kEff.toFixed(1)}`
+        }
+      }
+    }
+    console.log(`orbited sweep: max ${worst.toFixed(4)} px (${where})`)
+    expect(worst).toBeLessThan(THRESHOLD_PX)
+  })
+
   it('naive control: positions summed in the root (observable-universe) frame lose metres at person scale; the LCA path does not', () => {
     // Person relative to the ground via the root frame, vs directly (LCA = ground).
     const viaRootPerson = placementInAncestor(graph, 'person', 'observable-universe').posM
