@@ -57,6 +57,30 @@ function loadGalaxies() {
     })
 }
 
+/** Far points: galaxy i (cycled) placed in a random 256 Mpc tile inside the sphere (seeded). */
+function farPositions(g: Galaxies, rMpc: number): Float32Array {
+  const out = new Float32Array(FAR_POINTS * 3)
+  let seed = 20261015
+  const rnd = () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+    return seed / 4294967296
+  }
+  const half = BOX_MPC / 2
+  for (let i = 0; i < FAR_POINTS; i++) {
+    let x: number, y: number, z: number
+    do {
+      x = (rnd() * 2 - 1) * rMpc
+      y = (rnd() * 2 - 1) * rMpc
+      z = (rnd() * 2 - 1) * rMpc
+    } while (x * x + y * y + z * z > rMpc * rMpc)
+    const j = (i % g.count) * 3
+    out[i * 3] = Math.floor((x + half) / BOX_MPC) * BOX_MPC - half + g.pos[j]
+    out[i * 3 + 1] = Math.floor((y + half) / BOX_MPC) * BOX_MPC - half + g.pos[j + 1]
+    out[i * 3 + 2] = Math.floor((z + half) / BOX_MPC) * BOX_MPC - half + g.pos[j + 2]
+  }
+  return out
+}
+
 let cmbTex: Texture | null = null
 function cmbTexture(): Texture {
   if (!cmbTex) {
@@ -75,6 +99,10 @@ uniform vec3 uEye;      // Mpc, node (galactic) axes, origin at us
 uniform float uK;       // exposure: flux × uK = 1 is full white
 uniform float uPxScale;
 uniform float uGain;
+uniform float uFar;     // 0: the survey around us (true flux); 1: the rest of the observable universe
+uniform float uFarB;
+uniform float uEyeD;
+uniform float uR;
 varying vec3 vColor;
 varying float vSize;
 float h11(vec3 p) { p = fract(p * 0.1031); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }
@@ -83,9 +111,14 @@ void main() {
   float r = length(p);
   vec3 rel = p - uEye;
   float d = max(length(rel), 1e-4);
-  float flux = aLum * uK / (d * d);
-  float depth = exp(-(r / 220.0) * (r / 220.0)) * smoothstep(1.5, 3.0, r);
-  float b = sqrt(flux) * depth;
+  float survey = exp(-(r / 220.0) * (r / 220.0));
+  float b;
+  if (uFar < 0.5) {
+    b = sqrt(aLum * uK / (d * d)) * survey * smoothstep(1.5, 3.0, r);
+  } else {
+    // Each far point stands for ~10^5 galaxies; its brightness keeps a merged pixel steady.
+    b = uFarB * sqrt(aLum / 0.3) * min(uEyeD / d, 4.0) * (1.0 - survey) * (1.0 - smoothstep(0.93 * uR, uR, r));
+  }
   float fade = smoothstep(0.004, 0.02, b);
   // Ellipticals (redder) and spirals (bluer), by a fixed per-galaxy draw.
   vec3 col = mix(vec3(1.0, 0.86, 0.72), vec3(0.78, 0.86, 1.0), step(0.35, h11(position)));
@@ -136,9 +169,11 @@ void main() {
   float c = dot(uEye, uEye) - uR * uR;
   float h = b * b - c;
   if (h < 0.0) discard;
-  float tFar = -b + sqrt(h);
-  if (tFar <= 0.0) discard;
-  vec3 n = normalize(uEye + d * tFar);
+  // From outside, the near side (the surface of last scattering facing us); from inside, the far.
+  float tNear = -b - sqrt(h);
+  float t = tNear > 0.0 ? tNear : -b + sqrt(h);
+  if (t <= 0.0) discard;
+  vec3 n = normalize(uEye + d * t);
   vec2 uv = vec2((atan(n.y, n.x) + 3.14159265) / 6.2831853, (asin(clamp(n.z, -1.0, 1.0)) + 1.5707963) / 3.14159265);
   float g = texture2D(uCmb, uv).r;
   // A restrained ramp around a dim mean (art; the pattern is the data).
@@ -167,17 +202,28 @@ export function webExposure(eyeMpc: number): number {
 /**
  * Brightness of the web from the eye's distance to us (Mpc): it opens over a decade of
  * distance as the eye leaves the Local Group (0.8 → 8 Mpc) and closes as the eye leaves for the
- * edge (3 → 12 Gpc), where the CMB takes over. Continuous in the eye's place; 0 at the band start.
+ * edge (out of the sphere, 14 → 23 Gpc), where the CMB takes over. Continuous in the eye's
+ * place; 0 at the band start.
  */
 export function webWeight(eyeMpc: number): number {
   if (!(eyeMpc > 0)) return 0
   const l = Math.log10(eyeMpc)
-  return smoothstep(Math.log10(0.8), Math.log10(8), l) * (1 - smoothstep(Math.log10(3000), Math.log10(12000), l))
+  return smoothstep(Math.log10(0.8), Math.log10(8), l) * (1 - smoothstep(Math.log10(14000), Math.log10(23000), l))
 }
+
+/** The rest of the observable universe fills in around the survey as the eye leaves (1.2 → 5 Gpc). */
+export function farWeight(eyeMpc: number): number {
+  if (!(eyeMpc > 0)) return 0
+  return smoothstep(Math.log10(1200), Math.log10(5000), Math.log10(eyeMpc))
+}
+
+/** Points standing for the galaxies beyond the survey, out to the edge, and their brightness. */
+export const FAR_POINTS = 600000
+export const FAR_B = 0.35
 
 /** The CMB sphere's weight from the eye's distance in radii of the observable universe. */
 export function cmbWeight(eyeOverR: number): number {
-  return smoothstep(0.8, 1.6, eyeOverR)
+  return smoothstep(0.95, 1.5, eyeOverR)
 }
 
 export const universeVisual: VisualFactory = (draw: FrameDraw, ctx: VisualContext): VisualInstance | null => {
@@ -228,6 +274,10 @@ export const universeVisual: VisualFactory = (draw: FrameDraw, ctx: VisualContex
       uK: { value: 1 },
       uPxScale: ctx.pxScale,
       uGain: { value: 0 },
+      uFar: { value: 0 },
+      uFarB: { value: FAR_B },
+      uEyeD: { value: 1 },
+      uR: { value: rMpc },
     },
     depthTest: false,
     depthWrite: false,
@@ -240,6 +290,19 @@ export const universeVisual: VisualFactory = (draw: FrameDraw, ctx: VisualContex
   pts.visible = false
   let filled = false
   group.add(pts)
+
+  // The rest of the universe: the box's galaxies again, each in a random tile within the sphere.
+  const fg = new InstancedBufferGeometry()
+  fg.setAttribute('aOffset', new InstancedBufferAttribute(new Float32Array(3), 3))
+  fg.instanceCount = 1
+  const fm = gm.clone()
+  fm.uniforms.uFar.value = 1
+  fm.uniforms.uPxScale = ctx.pxScale
+  const far = new Points(fg, fm)
+  far.frustumCulled = false
+  far.renderOrder = 2
+  far.visible = false
+  group.add(far)
 
   return {
     object: group,
@@ -262,6 +325,10 @@ export const universeVisual: VisualFactory = (draw: FrameDraw, ctx: VisualContex
         gg.setAttribute('position', new BufferAttribute(galaxies.pos, 3))
         gg.setAttribute('aLum', new BufferAttribute(galaxies.lum, 1))
         filled = true
+        fg.setAttribute('position', new BufferAttribute(farPositions(galaxies, rMpc), 3))
+        const fl = new Float32Array(FAR_POINTS)
+        for (let i = 0; i < FAR_POINTS; i++) fl[i] = galaxies.lum[i % galaxies.count]
+        fg.setAttribute('aLum', new BufferAttribute(fl, 1))
       }
       const t = galaxies ? Math.min(1, (performance.now() - galaxiesAt) / 1000) : 0
       const w = t * t * (3 - 2 * t) * webWeight(eyeMpc)
@@ -270,12 +337,20 @@ export const universeVisual: VisualFactory = (draw: FrameDraw, ctx: VisualContex
       gu.uK.value = webExposure(eyeMpc)
       gu.uGain.value = w
       pts.visible = filled && w > 0
+      const fu = fm.uniforms
+      ;(fu.uEye.value as Vector3).set(ex, ey, ez)
+      fu.uEyeD.value = eyeMpc
+      const wf = w * farWeight(eyeMpc)
+      fu.uGain.value = wf
+      far.visible = filled && wf > 0
     },
     dispose: () => {
       cg.dispose()
       cm.dispose()
       gg.dispose()
       gm.dispose()
+      fg.dispose()
+      fm.dispose()
     },
   }
 }
