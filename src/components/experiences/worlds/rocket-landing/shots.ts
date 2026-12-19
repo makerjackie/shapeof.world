@@ -205,6 +205,8 @@ type Operator = {
   restIsWidest: boolean
   /** Settle once the stage below its middle is in the rest frame ('middle'), or just its base. */
   anchor: 'middle' | 'base'
+  /** How much of the flame below the nozzle the follow framing keeps in the picture, m. */
+  flameInFrame: number
   near: number
   shake: number
 }
@@ -233,11 +235,12 @@ export const OPERATORS: Record<Exclude<ShotId, 'top'>, Operator> = {
     haze: 1,
     minVfov: 1.2,
     maxVfov: 60,
-    fill: 0.5,
+    fill: 0.6,
     includeDeck: false,
     alwaysFollow: false,
     restIsWidest: true,
     anchor: 'middle',
+    flameInFrame: 8,
     near: 0.3,
     shake: 0,
   },
@@ -259,6 +262,7 @@ export const OPERATORS: Record<Exclude<ShotId, 'top'>, Operator> = {
     alwaysFollow: false,
     restIsWidest: true,
     anchor: 'base',
+    flameInFrame: 24,
     near: 0.3,
     shake: 0,
   },
@@ -281,6 +285,7 @@ export const OPERATORS: Record<Exclude<ShotId, 'top'>, Operator> = {
     alwaysFollow: false,
     restIsWidest: false,
     anchor: 'middle',
+    flameInFrame: 24,
     near: 2,
     shake: 0.00012,
   },
@@ -330,7 +335,7 @@ function operatorFrame(op: Operator, ctx: FrameContext, out: CameraFrame) {
   const restDir = s.p.copy(forward).multiplyScalar(Math.cos(pitchRest)).addScaledVector(up, Math.sin(pitchRest))
   const restUp = s.q.copy(forward).multiplyScalar(-Math.sin(pitchRest)).addScaledVector(up, Math.cos(pitchRest))
   // The stage as seen from here: nose, middle, nozzle, feet and a stretch of the flame below.
-  const flame = Math.max(0, Math.min(24, ctx.height - 0.5))
+  const flame = Math.max(0, Math.min(op.flameInFrame, ctx.height - 0.5))
   const [nose, middle, nozzle, feet, plume, deck] = s.points
   nose.copy(ctx.nozzle).addScaledVector(ctx.axis, BOOSTER_LENGTH)
   middle.copy(ctx.nozzle).addScaledVector(ctx.axis, BOOSTER_LENGTH / 2)
