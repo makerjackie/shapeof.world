@@ -139,6 +139,8 @@ type Operator = {
   /** Rest framing: look toward this ship-frame point horizontally, horizon at this share of the frame height. */
   restToward: T.Vector3
   horizonAt: number
+  /** Tall screens keep the controls at the bottom: lift the horizon there. */
+  horizonAtPortrait?: number
   restHfov: number
   restVfovPortrait: number
   /** Exposure trim for this camera (1 = scene exposure). */
@@ -178,8 +180,9 @@ export const OPERATORS: Record<Exclude<ShotId, 'top'>, Operator> = {
     position: new T.Vector3(6, 9.6, -43.6),
     restToward: new T.Vector3(0, 0, 0),
     horizonAt: 0.17,
+    horizonAtPortrait: 0.26,
     restHfov: focalToHfov(16),
-    restVfovPortrait: 80,
+    restVfovPortrait: 84,
     exposure: 1,
     haze: 1,
     minVfov: 5,
@@ -237,7 +240,7 @@ function operatorFrame(op: Operator, ctx: FrameContext, out: CameraFrame) {
   forward.addScaledVector(up, -forward.dot(up)).normalize()
   const right = s.r.crossVectors(forward, up).normalize()
   const restVfov = (portrait ? op.restVfovPortrait : hfovToVfov(op.restHfov, ctx.aspect)) * DEG
-  const restPitch = (0.5 - op.horizonAt) * restVfov
+  const restPitch = (0.5 - (portrait ? (op.horizonAtPortrait ?? op.horizonAt) : op.horizonAt)) * restVfov
   const restDir = s.p.copy(forward).multiplyScalar(Math.cos(restPitch)).addScaledVector(up, Math.sin(restPitch))
   const restUp = s.q.crossVectors(right, restDir).normalize()
   // The stage as seen from here: nose, nozzle, feet and a stretch of the flame below.
