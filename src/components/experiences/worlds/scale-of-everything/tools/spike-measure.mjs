@@ -412,6 +412,19 @@ async function perf() {
   await ctx.close()
 }
 
+// cold: open each share state ?s=z:S fresh (no probe, no setS), wait, screenshot cold_S.png.
+async function cold(list) {
+  for (const s of list) {
+    const { ctx, page } = await open(DESK, '', process.env.MOBILE === '1', { query: `?s=z:${s}` })
+    await page.waitForLoadState('networkidle').catch(() => {})
+    await sleep(Number(process.env.WAIT_MS ?? 6000))
+    if (process.env.CLEAN) await page.addStyleTag({ content: 'body *:not(canvas):not(:has(canvas)){visibility:hidden!important}' })
+    await sleep(300)
+    await page.screenshot({ path: resolve(OUT, `cold_${s.toFixed(3)}.png`) })
+    await ctx.close()
+  }
+}
+
 // transfer: bytes fetched by a first open (default start), media files listed by size. On the dev
 // server the scripts are unminified, so only the media numbers carry over to production.
 async function transfer() {
@@ -527,6 +540,7 @@ try {
   if (mode === 'all' || mode === 'sink') await sink()
   if (mode === 'sweep') await sweep()
   if (mode === 'transfer') await transfer()
+  if (mode === 'cold') await cold(process.argv[3].split(',').map(Number))
   // state: the frame's draw list (key, representation, px) at each listed s, for debugging.
   if (mode === 'state') {
     const { ctx, page } = await open(DESK)
