@@ -130,9 +130,10 @@ describe('graph helpers', () => {
   })
 
   it('the focus is HOME at every scale when pinned, at distance 1 straight ahead', () => {
+    const pinned = createSpikeGraph({ panToCentres: false })
     for (const s of [-14, -12, -9.5, -8, -6.6, -5.2, -2, 0.23, 4, 9, 13, 17, 21, 24, 27]) {
-      const cam = cameraAt(graph, s)
-      const tr = nodeTransform(graph, viewOf(graph, cam, SPIKE_VIEW_FRAME), SPIKE_HOME)
+      const cam = cameraAt(pinned, s)
+      const tr = nodeTransform(pinned, viewOf(pinned, cam, SPIKE_VIEW_FRAME), SPIKE_HOME)
       expect(Math.hypot(tr.t[0], tr.t[1])).toBeLessThan(1e-9)
       expect(tr.depth).toBeCloseTo(1, 9)
     }

@@ -25,6 +25,9 @@
  * sink   contact sheet frames every 0.1 decade from −3.0 to −5.2 (the focus sink).
  * list   screenshots at the given s values (YAW, PITCH env: orbited view).
  * naive  the same views through the dbg:naive control (absolute metres, logarithmic depth).
+ * state  the draw list (key, representation, kEff, px) at the given s values.
+ * sweep  the image-diff gate over SWEEP="s0,s1" every STEP decades (see sweep() below).
+ * VIEW=hero: 1920×1080, VIEW=4k: 2560×1440 @1.5, VIEW=small: 960×540, else 1440×900.
  * Writes results.json and PNGs into OUT.
  */
 import { mkdirSync, writeFileSync } from 'node:fs'
@@ -45,11 +48,12 @@ const browser = await chromium.launch({
 const errors = []
 
 const VIEW4K = process.env.VIEW === '4k'
-const DESK = VIEW4K ? { width: 2560, height: 1440 } : process.env.VIEW === 'hero' ? { width: 1920, height: 1080 } : { width: 1440, height: 900 }
+const DESK = VIEW4K ? { width: 2560, height: 1440 } : process.env.VIEW === 'phone' ? { width: 390, height: 844 } : process.env.VIEW === 'uhd' ? { width: 3840, height: 2160 } : process.env.VIEW === 'hero' ? { width: 1920, height: 1080 } : process.env.VIEW === 'small' ? { width: 960, height: 540 } : { width: 1440, height: 900 }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
 async function open(viewport, extra = '', mobile = false, { query, guideDone = true } = {}) {
-  const dsf = mobile ? 2 : viewport.width === 2560 ? 1.5 : 1
+  // DSF overrides the device scale factor (e.g. DSF=3 with VIEW=phone MOBILE=1 for a 390×844 phone at 3×).
+  const dsf = process.env.DSF ? Number(process.env.DSF) : mobile ? 2 : viewport.width === 2560 ? 1.5 : 1
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: dsf, isMobile: mobile, hasTouch: mobile })
   await ctx.addInitScript((gd) => {
     try {
@@ -363,7 +367,7 @@ async function input() {
  * SWEEP_TO, each reduced to 96×54 in the page; reports the mean and the largest per-cell change
  * between neighbours (0…255). A pop shows as a spike over the zoom's own steady change.
  */
-async function sweep() {
+async function sweepK() {
   const from = Number(process.env.SWEEP_FROM ?? -1.5)
   const to = Number(process.env.SWEEP_TO ?? 3.3)
   const step = Number(process.env.SWEEP_STEP ?? 0.01)
@@ -408,8 +412,8 @@ async function sweep() {
   }
   const byMean = [...rows].sort((a, b) => b.mean - a.mean)
   const means = rows.map((r) => r.mean)
-  results.sweep = { from, to, step, steps: rows.length, kMax, p50: +pct(means, 50).toFixed(2), p95: +pct(means, 95).toFixed(2), worst: byMean.slice(0, 12), rows }
-  console.log(JSON.stringify({ ...results.sweep, rows: undefined }, null, 1))
+  results.sweepK = { from, to, step, steps: rows.length, kMax, p50: +pct(means, 50).toFixed(2), p95: +pct(means, 95).toFixed(2), worst: byMean.slice(0, 12), rows }
+  console.log(JSON.stringify({ ...results.sweepK, rows: undefined }, null, 1))
   await ctx.close()
 }
 
@@ -436,32 +440,27 @@ async function perfAt() {
 
 async function perf() {
   const { ctx, page } = await open(DESK)
-  // PERF_ROUTE=inward: −2 → −14 → −2 at 0.5 decades/s (assets loaded first, as on a real visit
-  // after the nucleus has been on screen).
+  // PERF_ROUTE=inward: −2 → −14 → −2 at 0.5 decades/s (inward assets loaded first).
+  // PERF_PATH="a,b,c": the scales to fly through (default 0 → 21 → 0 → −5 → 0). PERF_SPEED: decades/s.
   const inward = process.env.PERF_ROUTE === 'inward'
-  if (inward) {
+  const path = inward ? [-2, -14, -2] : (process.env.PERF_PATH ?? '0,21,0,-5,0').split(',').map(Number)
+  const speed = Number(process.env.PERF_SPEED ?? (inward ? 0.5 : 0.8))
+  if (inward || Math.min(...path) < -5) {
     await setS(page, -6)
     await page.waitForFunction(() => window.__soeInwardReady === true, undefined, { timeout: 120_000 })
-    await setS(page, -2)
-  } else await setS(page, 0)
+  }
+  await setS(page, path[0])
   await frames(page, 30)
-  await page.evaluate((inward) => {
-    window.__scaleProbe.record(true)
-    window.__scaleProbe.autopilot(
-      inward
-        ? [
-            { s: -14, dwell: 0 },
-            { s: -2, dwell: 0 },
-          ]
-        : [
-            { s: 21, dwell: 0 },
-            { s: 0, dwell: 0 },
-            { s: -5, dwell: 0 },
-            { s: 0, dwell: 0 },
-          ],
-      inward ? 0.5 : 0.8,
-    )
-  }, inward)
+  await page.evaluate(
+    ([p, v]) => {
+      window.__scaleProbe.record(true)
+      window.__scaleProbe.autopilot(
+        p.slice(1).map((s) => ({ s, dwell: 0 })),
+        v,
+      )
+    },
+    [path, speed],
+  )
   await page.waitForFunction(() => !window.__scaleProbe.playing(), undefined, { timeout: 300_000, polling: 500 })
   const fr = await page.evaluate(() => window.__scaleProbe.takeFrames())
   const dts = []
@@ -481,12 +480,56 @@ async function perf() {
     maxCalls: Math.max(...fr.map((f) => f.calls)),
     maxTriangles: Math.max(...fr.map((f) => f.triangles)),
     maxSlices: Math.max(...fr.map((f) => f.slices)),
+    // Median and p95 frame time per whole decade of s.
+    byDecade: Object.fromEntries(
+      [...new Set(fr.slice(1).map((f) => Math.floor(f.s)))]
+        .sort((a, b) => a - b)
+        .map((k) => {
+          const ds = dts.filter((_, i) => Math.floor(fr[i + 1].s) === k)
+          return [k, `${pct(ds, 50).toFixed(1)}/${pct(ds, 95).toFixed(1)}`]
+        }),
+    ),
     worst: fr
       .map((f, i) => ({ s: +f.s.toFixed(2), dt: i ? +(f.t - fr[i - 1].t).toFixed(1) : 0, calls: f.calls, tris: f.triangles }))
       .sort((a, b) => b.dt - a.dt)
       .slice(0, 8),
   }
   console.log(JSON.stringify(results.perf, null, 1))
+  await ctx.close()
+}
+
+// cold: open each share state ?s=z:S fresh (no probe, no setS), wait, screenshot cold_S.png.
+async function cold(list) {
+  for (const s of list) {
+    const { ctx, page } = await open(DESK, '', process.env.MOBILE === '1', { query: `?s=z:${s}` })
+    await page.waitForLoadState('networkidle').catch(() => {})
+    await sleep(Number(process.env.WAIT_MS ?? 6000))
+    if (process.env.CLEAN) await page.addStyleTag({ content: 'body *:not(canvas):not(:has(canvas)){visibility:hidden!important}' })
+    await sleep(300)
+    await page.screenshot({ path: resolve(OUT, `cold_${s.toFixed(3)}.png`) })
+    await ctx.close()
+  }
+}
+
+// transfer: bytes fetched by a first open (default start), media files listed by size. On the dev
+// server the scripts are unminified, so only the media numbers carry over to production.
+async function transfer() {
+  const ctx = await browser.newContext({ viewport: DESK })
+  const page = await ctx.newPage()
+  const sizes = new Map()
+  page.on('requestfinished', async (r) => {
+    const s = await r.sizes().catch(() => null)
+    if (s) sizes.set(r.url(), s.responseBodySize + s.responseHeadersSize)
+  })
+  await page.route('https://music-cdn.shapeof.world/**', (r) => r.abort())
+  await page.goto(`${BASE}/scale-of-everything`, { waitUntil: 'load', timeout: 180_000 })
+  await page.waitForLoadState('networkidle').catch(() => {})
+  await sleep(Number(process.env.WAIT_MS ?? 8000))
+  const all = [...sizes.entries()]
+  const media = all.filter(([u]) => /\.(webp|bin|jpg|png|ktx2|mp3|ogg|woff2?)(\?|$)/.test(u)).sort((a, b) => b[1] - a[1])
+  const mb = (n) => +(n / 1e6).toFixed(2)
+  results.transfer = { totalMb: mb(all.reduce((t, [, n]) => t + n, 0)), mediaMb: mb(media.reduce((t, [, n]) => t + n, 0)), media: media.map(([u, n]) => `${mb(n)} ${u.replace(BASE, '')}`) }
+  console.log(JSON.stringify(results.transfer, null, 1))
   await ctx.close()
 }
 
@@ -500,6 +543,11 @@ async function shotsAt(list, prefix, viewport = { width: 1440, height: 900 }, mo
   for (const s of list) {
     await setS(page, s, yaw, pitch)
     if (s < -5) await page.waitForFunction(() => window.__soeInwardReady === true, undefined, { timeout: 120_000 })
+    // WAIT_MS: let lazily loaded textures arrive and their load fades finish before the still.
+    if (process.env.WAIT_MS) {
+      await page.waitForLoadState('networkidle').catch(() => {})
+      await sleep(Number(process.env.WAIT_MS))
+    }
     await frames(page, 20)
     const name = `${prefix}${tag}${s < 0 ? 'm' : ''}${Math.abs(s).toFixed(3)}.png`
     await page.screenshot({ path: resolve(OUT, name) })
@@ -512,6 +560,52 @@ async function shots() {
   for (let s = -5; s <= 27; s++) decades.push(s)
   await shotsAt(decades, 'decade_')
   await shotsAt([0.25, -4.4, 21.5], 'phone_', { width: 390, height: 844 }, true)
+}
+
+/**
+ * sweep  the image-diff gate: one frame every STEP decades (default 0.01) over SWEEP="s0,s1",
+ * each compared with the one before. Zooming alone changes the picture smoothly, so a pop shows
+ * as a spike: a step whose mean difference is > 3× the median of the ten steps around it
+ * (and > 0.4 grey levels). Reports every spike and the largest ratios.
+ */
+async function sweep() {
+  const [s0, s1] = (process.env.SWEEP ?? '3.3,27').split(',').map(Number)
+  const step = Number(process.env.STEP ?? 0.01)
+  const { ctx, page } = await open(DESK)
+  const blank = await ctx.newPage()
+  await page.addStyleTag({ content: '.soe-debug,body *:not(canvas):not(:has(canvas)){visibility:hidden!important}' })
+  await setS(page, s0)
+  await page.waitForLoadState('networkidle').catch(() => {})
+  await sleep(Number(process.env.WAIT_MS ?? 2500))
+  const clip = { x: 0, y: 0, width: DESK.width, height: DESK.height }
+  const rows = []
+  let prev = null
+  const n = Math.round((s1 - s0) / step)
+  for (let i = 0; i <= n; i++) {
+    const s = +(s0 + i * step).toFixed(4)
+    await setS(page, s)
+    const png = await page.screenshot({ clip })
+    if (prev) rows.push({ s, ...(await diffPng(blank, prev, png)) })
+    prev = png
+  }
+  const spikes = []
+  for (let i = 0; i < rows.length; i++) {
+    const around = rows.slice(Math.max(0, i - 5), i).concat(rows.slice(i + 1, i + 6)).map((r) => r.mean)
+    const med = pct(around, 50) ?? 0
+    const ratio = rows[i].mean / Math.max(med, 0.05)
+    rows[i].ratio = +ratio.toFixed(2)
+    if (ratio > 3 && rows[i].mean > 0.4) spikes.push(rows[i])
+  }
+  results.sweep = {
+    range: [s0, s1],
+    step,
+    steps: rows.length,
+    maxMean: Math.max(...rows.map((r) => r.mean)),
+    spikes,
+    topRatios: [...rows].sort((a, b) => b.ratio - a.ratio).slice(0, 12),
+  }
+  console.log(JSON.stringify({ ...results.sweep }, null, 1))
+  await ctx.close()
 }
 
 async function sink() {
@@ -527,13 +621,27 @@ try {
   if (mode === 'all' || mode === 'bigmesh') await bigmesh()
   if (mode === 'all' || mode === 'perf') await perf()
   if (mode === 'perfat') await perfAt()
-  if (mode === 'sweep') await sweep()
   if (mode === 'all' || mode === 'pairs') await pairs()
   if (mode === 'all' || mode === 'keys') await keys()
   if (mode === 'all' || mode === 'input') await input()
   if (mode === 'all' || mode === 'shots') await shots()
   if (mode === 'all' || mode === 'sink') await sink()
-  if (mode === 'list') await shotsAt(process.argv[3].split(',').map(Number), process.env.PREFIX ?? 'at_', DESK, false, process.env.EXTRA ?? '')
+  if (mode === 'sweep') await sweep()
+  if (mode === 'sweepk') await sweepK()
+  if (mode === 'transfer') await transfer()
+  if (mode === 'cold') await cold(process.argv[3].split(',').map(Number))
+  // state: the frame's draw list (key, representation, px) at each listed s, for debugging.
+  if (mode === 'state') {
+    const { ctx, page } = await open(DESK)
+    results.state = []
+    for (const s of process.argv[3].split(',').map(Number)) {
+      await setS(page, s)
+      results.state.push(await page.evaluate(() => window.__scaleProbe.state()))
+    }
+    console.log(JSON.stringify(results.state, null, 1))
+    await ctx.close()
+  }
+  if (mode === 'list') await shotsAt(process.argv[3].split(',').map(Number), process.env.PREFIX ?? 'at_', DESK, process.env.MOBILE === '1', process.env.EXTRA ?? '')
   // The control: absolute metres + logarithmic depth, same scenes.
   if (mode === 'naive') await shotsAt([7, 4, 0.25, -1, -2, -3, -4.4], 'naive_', undefined, false, ',dbg:naive')
 } finally {

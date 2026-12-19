@@ -62,8 +62,12 @@ test the engine, not measurements.
 - Distance **1.3319 pc = 4.344 ly** (parallax 750.81 ± 0.38 mas, Akeson et al. 2021);
   α Cen A radius **1.223 R☉**; position RA 14h 39m 36.49s, Dec −60° 50′ 02.4″.
   [Wikipedia: Alpha Centauri](https://en.wikipedia.org/wiki/Alpha_Centauri) (infobox).
-- The other 299 stars of the solar-neighbourhood node are **schematic**; the node leaves
-  a 4.0 × 10¹⁶ m hole around the Sun because no star is nearer than α Cen.
+- The solar-neighbourhood node leaves a 3.9 × 10¹⁶ m hole around the Sun: no star is
+  nearer than Proxima Centauri (1.30 pc).
+
+### `hyg`
+- Star positions, absolute magnitudes and B−V colours: the HYG database v4.1 (CC BY-SA 4.0,
+  astronexus; see `scene/cosmic/README.md` for the exact file, licence and credit).
 
 ## Solar system
 
@@ -86,20 +90,32 @@ test the engine, not measurements.
 - Astronomical unit **149 597 870 700 m exactly** (IAU 2012 Resolution B2).
   [Observatoire de Paris / SYRTE: the 2012 re-definition of the au](https://syrte.obspm.fr/IAU_resolutions/Sumredef_au.html).
 - The Earth is placed **1.495978707 × 10¹¹ m + 0.37 m** from the Sun: 1 au to ten digits
-  plus a deliberately odd 0.37 m that tests sub-metre bookkeeping. Its heliocentric
-  longitude (1.9 rad) and sidereal angle (2.345 rad) are **schematic**.
+  plus a deliberately odd 0.37 m that tests sub-metre bookkeeping.
+- **Place and time (hub decision 1, `engine/sun.ts`):** the field at 30.25°N, 120.12°E,
+  2026-10-15 10:30 CST (02:30 UTC). The Sun there: ENU (0.3190, −0.5990, 0.7345),
+  elevation 47.3°, azimuth 152.0°; subsolar point 8.48°S, 138.97°E. The Earth's
+  heliocentric longitude (21.77°) and rotation angle are solved from the subsolar point
+  (`earthAtEpoch` in `spike-graph.ts`); `sun.test.ts` reads the Sun back through the graph
+  (error 6 × 10⁻⁴, the hub vector's own rounding) and cross-checks the longitude against
+  Standish's planetary elements (21.38°).
+- Planet positions at the epoch: E. M. Standish, *Keplerian Elements for Approximate
+  Positions of the Major Planets*, Table 1 (1800–2050),
+  [JPL Solar System Dynamics](https://ssd.jpl.nasa.gov/planets/approx_pos.html);
+  radii and albedos from the [NSSDCA planetary fact sheet](https://nssdc.gsfc.nasa.gov/planetary/factsheet/).
 
 ### `earth`
 - Volumetric mean radius **6371.000 km**; obliquity to orbit **23.44°**; semi-major axis
   149.598 × 10⁶ km.
   [NASA Earth fact sheet](https://nssdc.gsfc.nasa.gov/planetary/factsheet/earthfact.html).
-- **Schematic:** the ground patch is a flat 60 km square-ish patch (bounding radius 30 km)
-  at 34.26°N, 108.94°E on a sphere of the mean radius.
+- The ground patch is a 600 km square on the sphere of the mean radius, centred on the field
+  at 30.25°N, 120.12°E (spherical latitude). **Schematic:** the sports field itself.
 
 ### `moon`
 - Volumetric mean radius **1737.4 km**; semi-major axis **0.3844 × 10⁶ km**.
   [NASA Moon fact sheet](https://nssdc.gsfc.nasa.gov/planetary/factsheet/moonfact.html).
-  Its direction from the Earth is **schematic**.
+  Its place at the epoch: Meeus, *Astronomical Algorithms* (2nd ed.) ch. 47, largest
+  periodic terms (≈ 0.3°), precessed to J2000 (`engine/ephemeris.ts`): 402 500 km away,
+  52° east of the Sun (a waxing crescent), just above the east-south-east horizon.
 
 ## Human and cellular
 

@@ -41,7 +41,8 @@ function centreRayHits(t: readonly number[], r: number): boolean {
 export function frameLabel(graph: ScaleGraph, vp: Viewport, input: LabelInput): NodeId {
   let best: { id: NodeId; depth: number } | null = null
   for (const node of graph.nodes.values()) {
-    if (node.renderer === 'sky') continue
+    // A plain backdrop is never named; a luminous sky node (the Milky Way volume) is a real object.
+    if (node.renderer === 'sky' && !node.luminous) continue
     if (node.renderer !== 'frame' && !input.drawn.has(node.id)) continue
     if ((SINK_LAYER[node.id] ?? -1) > input.opaqueLayer) continue
     const tr = nodeTransform(graph, input.view, node.id)
