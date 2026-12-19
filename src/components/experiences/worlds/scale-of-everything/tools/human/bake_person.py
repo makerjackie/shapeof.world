@@ -381,8 +381,14 @@ for kind, btype in (("ao", "AO"), ("sun", "SHADOW")):
 # ---------------------------------------------------------------- the grass: cast shadow and contact AO
 def bake_ground(tag, x0, x1, y0, y1, w):
     """Sun visibility and AO on the grass in the rectangle [x0,x1]x[y0,y1] (person metres)."""
+    # a unit plane's mesh, placed and sized by its object transform only
+    ground.data.vertices.foreach_set("co", [-0.5, -0.5, 0, 0.5, -0.5, 0, -0.5, 0.5, 0, 0.5, 0.5, 0][: 3 * len(ground.data.vertices)])
+    ground.data.update()
     ground.location = ((x0 + x1) / 2, (y0 + y1) / 2, 0)
     ground.scale = (x1 - x0, y1 - y0, 1)
+    bpy.context.view_layer.update()
+    print("GROUND PLANE", tag, tuple(round(v, 4) for v in ground.dimensions), tuple(round(v, 4) for v in ground.location))
+    assert abs(ground.dimensions.x - (x1 - x0)) < 1e-4 and abs(ground.dimensions.y - (y1 - y0)) < 1e-4
     h = int(round(w * (y1 - y0) / (x1 - x0)))
     for kind, btype in (("ao", "AO"), ("sun", "SHADOW")):
         img = new_image(f"{tag}_{kind}", w, h)
@@ -395,10 +401,6 @@ def bake_ground(tag, x0, x1, y0, y1, w):
     print("GROUND RECT", tag, x0, x1, y0, y1, w, h)
 
 
-# the plane was built 1x1 at the origin-centred rect: reset it to a unit plane
-bpy.context.view_layer.objects.active = ground
-ground.scale = (1 / (GX1 - GX0), 1 / (GY1 - GY0), 1)
-bpy.ops.object.transform_apply(scale=True)
 bake_ground("ground", GX0, GX1, GY0, GY1, int(A.get("gres", 2048)))
 bake_ground("groundhand", -0.16, 0.16, -0.12, 0.12, int(A.get("hres", 2048)))
 
