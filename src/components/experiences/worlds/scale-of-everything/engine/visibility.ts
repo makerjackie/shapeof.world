@@ -32,10 +32,13 @@ export interface Viewport {
 }
 
 /**
- * Largest effective k for geometry drawn in node units. Measured with the float32
- * emulation sweep (precision.test.ts): see the report there for the margin at 4K.
+ * Largest effective k for geometry drawn in node units.
+ * Measured with the float32 replay (precision.test.ts, Earth sphere with probes through the
+ * focus, 3840×2160, fov 40°): worst error ≈ 4.4e-4 px per unit of k —
+ * k 250 → 0.14 px, 500 → 0.20 px, 1000 → 0.44 px (fails the 0.25 px bar), 4000 → 1.8 px.
+ * The design note's 1e3 is therefore lowered to 300 (≈0.15 px, 1.7× margin at 4K).
  */
-export const K_MAX = 1e3
+export const K_MAX = 300
 
 /**
  * Nearest drawn depth, in U (= the near clip of the nearest slice). Content nearer than 5%

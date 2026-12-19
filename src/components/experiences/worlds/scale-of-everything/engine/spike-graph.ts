@@ -16,7 +16,7 @@
  * `radiusM` is the bounding radius. Offsets for the inward chain (where on the hand,
  * which cell) are illustrative and flagged as such in `note`.
  */
-import { DEG, mat3FromColumns, mat3Mul, mat3RotX, mat3RotZ, quatFromAxisAngle, quatFromMat3, type Mat3, type Vec3 } from './math'
+import { DEG, mat3FromColumns, mat3Mul, mat3MulVec, mat3RotX, mat3RotZ, quatFromAxisAngle, quatFromMat3, type Mat3, type Vec3 } from './math'
 import { placementInAncestor } from './relative'
 import { buildScaleGraph, type ScaleGraph, type ScaleNodeSpec } from './scale-graph'
 
@@ -44,11 +44,11 @@ const ECL_TO_EQ: Mat3 = mat3RotX(OBLIQUITY_RAD)
 /** Ecliptic → galactic. */
 const ECL_TO_GAL: Mat3 = mat3Mul(EQ_TO_GAL, ECL_TO_EQ)
 
-/** Unit vector for galactic longitude/latitude (degrees). */
-function galacticDir(lDeg: number, bDeg: number): Vec3 {
-  const l = lDeg * DEG
-  const b = bDeg * DEG
-  return [Math.cos(b) * Math.cos(l), Math.cos(b) * Math.sin(l), Math.sin(b)]
+/** Galactic unit vector of an ICRS direction (RA/Dec in degrees). */
+function galacticDirFromRaDec(raDeg: number, decDeg: number): Vec3 {
+  const a = raDeg * DEG
+  const d = decDeg * DEG
+  return mat3MulVec(EQ_TO_GAL, [Math.cos(d) * Math.cos(a), Math.cos(d) * Math.sin(a), Math.sin(d)])
 }
 
 function scaled(v: Vec3, k: number): Vec3 {
@@ -76,15 +76,15 @@ export const R_LANIAKEA_M = 62 * MPC_M // 124 Mpc major-axis diameter / 2
 export const R_LOCAL_GROUP_M = 2.555 * MPC_M // 5.11 Mpc diameter / 2
 export const MW_TO_LG_BARYCENTRE_M = 447 * KPC_M
 export const M31_DISTANCE_M = 752 * KPC_M
-export const M31_DIR_GAL = galacticDir(121.17, -21.57)
+export const M31_DIR_GAL = galacticDirFromRaDec(10.6846, 41.2692) // 00h42m44.3s +41°16′09″
 export const R_M31_M = (46.56 / 2) * KPC_M
 export const R_MILKY_WAY_M = 5e20
 export const SUN_TO_GC_M = 8.178 * KPC_M // GRAVITY 2019
 export const SUN_ABOVE_PLANE_M = 20.8 * PARSEC_M // Bennett & Bovy 2019
 export const R_SOLAR_NEIGHBOURHOOD_M = 1e17
-export const ALPHA_CEN_DISTANCE_M = 1.3475 * PARSEC_M // ≈ 4.37 ly
-export const ALPHA_CEN_DIR_GAL = galacticDir(315.73, -0.68)
-export const R_ALPHA_CEN_A_M = 1.2234 * 6.957e8
+export const ALPHA_CEN_DISTANCE_M = 1.3319 * PARSEC_M // 4.344 ly (parallax 750.81 mas)
+export const ALPHA_CEN_DIR_GAL = galacticDirFromRaDec(219.9020, -60.8340) // 14h39m36.49s −60°50′02.4″
+export const R_ALPHA_CEN_A_M = 1.223 * 6.957e8
 export const R_HELIOPAUSE_M = 120 * AU_M // Voyager 1: 121.6 au, Voyager 2: 119 au
 export const R_TERMINATION_SHOCK_M = 84 * AU_M // Voyager 2 crossed at ~84 au
 export const R_SUN_M = 6.957e8 // IAU 2015 B3 nominal solar radius

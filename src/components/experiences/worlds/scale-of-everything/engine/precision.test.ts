@@ -100,10 +100,10 @@ describe('float32 precision of the full pipeline at 3840×2160', () => {
     console.log(`bigmesh control:\n${rows.join('\n')}`)
   })
 
-  it('error grows linearly with k: Earth mesh near the focus at kEff = 125 … 4000 (margin of K_MAX)', () => {
+  it('error grows with k: Earth mesh near the focus at kEff = 125 … 4000; K_MAX passes with margin', () => {
     const rows: string[] = []
     const worstByK = new Map<number, number>()
-    for (const k of [125, 250, 500, 750, 1000, 1500, 2000, 4000]) {
+    for (const k of [125, 250, K_MAX, 500, 750, 1000, 1500, 2000, 4000]) {
       const s0 = Math.log10(6.371e6 / k)
       let worst = 0
       for (let j = 0; j < 40; j++) {
@@ -117,7 +117,8 @@ describe('float32 precision of the full pipeline at 3840×2160', () => {
       rows.push(`  kEff ≈ ${k}: max ${worst.toFixed(4)} px`)
     }
     console.log(`k margin (Earth sphere, probes through the focus, 120 views each):\n${rows.join('\n')}`)
-    expect(worstByK.get(K_MAX) ?? 0).toBeLessThan(THRESHOLD_PX)
+    expect(worstByK.get(K_MAX)!).toBeLessThan(THRESHOLD_PX * 0.8)
+    expect(worstByK.get(1000)!).toBeGreaterThan(THRESHOLD_PX) // the design note's 1e3 is not enough at 4K
     expect(worstByK.get(4000)!).toBeGreaterThan(THRESHOLD_PX)
   })
 
