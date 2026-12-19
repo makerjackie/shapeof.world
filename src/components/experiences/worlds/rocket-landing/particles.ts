@@ -40,8 +40,8 @@ void bake(vec2 uv, out vec4 c[1]) {
   float n2 = rlFbm2(p * 5.0 - seed * 3.1, 4);
   float n3 = rlFbm2(p * 11.0 + seed * 1.7, 4);
   // Billowed, torn edge: lumps of several sizes eat into a puff, and fine noise erodes it.
-  float shape = smoothstep(1.0, 0.35, r + 0.8 * (n - 0.5) + 0.35 * (n2 - 0.5));
-  float density = shape * (0.45 + 0.7 * n2) * smoothstep(0.18, 0.6, n3 + 0.55 * shape - 0.2);
+  float shape = smoothstep(1.0, 0.3, r + 0.9 * (n - 0.5) + 0.4 * (n2 - 0.5));
+  float density = shape * (0.35 + 0.75 * n2) * smoothstep(0.25, 0.7, n3 + 0.5 * shape - 0.2);
   // Lit-from-above hint: brighter toward the top edge of each billow, with lumpy self-shadow.
   float top = clamp(0.45 + 0.6 * p.y + 0.55 * (n - 0.5) + 0.25 * (n2 - 0.5), 0.0, 1.0);
   c[0] = vec4(top, n2, 0.0, clamp(density, 0.0, 1.0));
@@ -271,7 +271,7 @@ export function buildParticles(renderer: T.WebGLRenderer, quality: 'high' | 'low
       p.size1 = 7 + random() * 7
       p.drag = 1.3
       p.buoyancy = 0.7
-      p.opacity = 0.26
+      p.opacity = 0.24
     } else {
       const r = 3 + random() * 7
       const speed = 16 + random() * 20
@@ -286,7 +286,7 @@ export function buildParticles(renderer: T.WebGLRenderer, quality: 'high' | 'low
       p.size1 = 8 + random() * 7
       p.drag = 1.1
       p.buoyancy = 1.0
-      p.opacity = 0.15
+      p.opacity = 0.12
     }
   }
 

@@ -53,12 +53,14 @@ varying vec3 vCameraLocal;
 #include <logdepthbuf_pars_fragment>
 ${NOISE_GLSL}
 
-// 0 = cool fringe .. 1 = hot core; linear-light versions of the art colours.
+// 0 = cool fringe .. 1 = hot core. Linear-light colours after the art colours (#D9541A fringe,
+// #FF8A2B to #FFC566 body, #FFF1C8 core), pushed a little toward yellow because the AgX curve
+// turns bright saturated orange salmon-pink on screen.
 vec3 flameRamp(float t) {
-  vec3 fringe = vec3(0.69, 0.088, 0.010);
-  vec3 orange = vec3(1.0, 0.25, 0.024);
-  vec3 yellow = vec3(1.0, 0.55, 0.13);
-  vec3 core = vec3(1.0, 0.88, 0.58);
+  vec3 fringe = vec3(0.75, 0.16, 0.02);
+  vec3 orange = vec3(1.0, 0.36, 0.05);
+  vec3 yellow = vec3(1.0, 0.68, 0.2);
+  vec3 core = vec3(1.0, 0.92, 0.66);
   vec3 c = mix(fringe, orange, smoothstep(0.0, 0.35, t));
   c = mix(c, yellow, smoothstep(0.35, 0.72, t));
   return mix(c, core, smoothstep(0.72, 1.0, t));
@@ -123,8 +125,10 @@ void sampleGG(vec3 p, out vec3 emit, out float absorb) {
   float body = exp(-rr * rr * 1.6) / (1.0 + (z * z) / (0.09 * uLength * uLength));
   body *= smoothstep(0.0, 0.25, z);
   // Fuel-rich turbine exhaust: a short, dull, smoky flame.
-  emit = flameRamp(0.12 + 0.3 * body) * body * 0.1 * exp(-z / 3.0);
-  absorb = uSoot * exp(-rr * rr * 0.8) * (0.5 + turb) * smoothstep(0.3, 2.0, z) * 0.22;
+  // Fade to nothing well inside the bounding cylinder, so its edge never shows.
+  float inside = 1.0 - smoothstep(uRadius * 0.45, uRadius * 0.9, r);
+  emit = flameRamp(0.12 + 0.3 * body) * body * 0.1 * exp(-z / 3.0) * inside;
+  absorb = uSoot * exp(-rr * rr * 1.2) * (0.5 + turb) * smoothstep(0.3, 2.0, z) * 0.18 * inside;
 }
 
 void sampleWall(vec3 p, out vec3 emit, out float absorb) {
@@ -144,8 +148,8 @@ void sampleWall(vec3 p, out vec3 emit, out float absorb) {
   float column = exp(-(r * r) / 2.6) * exp(-y / 2.2);
   float t = clamp(0.32 + 0.5 * centre + 0.3 * column - 0.3 * smoothstep(0.3, 1.0, r / reach), 0.0, 1.0);
   float dens = sheet * radial * (0.55 + 0.6 * turb) * (0.7 + 0.6 * streak) + column * 1.6 + centre * sheet;
-  vec3 rim = vec3(1.0, 0.195, 0.01);
-  vec3 hot = vec3(1.0, 0.53, 0.12);
+  vec3 rim = vec3(1.0, 0.3, 0.03);
+  vec3 hot = vec3(1.0, 0.66, 0.18);
   vec3 col = mix(rim, hot, smoothstep(0.2, 0.75, t));
   col = mix(col, vec3(1.0, 0.82, 0.5), smoothstep(0.85, 1.0, t));
   emit = col * dens * 0.34 * uImpinge;
