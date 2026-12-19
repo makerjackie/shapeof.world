@@ -335,20 +335,24 @@ function ExperienceShellView({
         setEssentialChrome(false)
       }, 2800)
     }
+    // Escape never leaves the world: a teacher pressing it to close a tour or a
+    // panel must not lose the whole page. It closes shell panels, leaves keys a
+    // world or the guide tour already handled alone, and otherwise shows the
+    // controls with focus on the back link, so leaving takes a deliberate Enter.
     const onKey = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return
-      event.preventDefault()
+      if (event.key !== 'Escape' || event.defaultPrevented) return
       if (introOpen || moreOpen || shareOpen) {
+        event.preventDefault()
         setIntroOpen(false)
         setMoreOpen(false)
         setShareOpen(false)
         return
       }
-      if (!visible) {
-        reveal()
-        return
-      }
-      window.location.assign('/')
+      if (document.querySelector('dialog[open]')) return
+      event.preventDefault()
+      const alreadyShown = visible
+      reveal()
+      if (alreadyShown) document.querySelector<HTMLElement>('.experience-brand')?.focus({ preventScroll: true })
     }
     window.addEventListener('pointermove', reveal)
     window.addEventListener('pointerdown', reveal)

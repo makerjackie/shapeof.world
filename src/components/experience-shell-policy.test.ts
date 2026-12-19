@@ -286,6 +286,12 @@ describe('experience shell policy', () => {
     expect(shellSource).toMatch(/function renderNextLink\([^)]*\) \{\s*if \(!nextWorld\) return null/)
   })
 
+  it('never leaves the world on Escape', () => {
+    // Escape closes tours and panels; leaving takes the back link.
+    expect(shellSource).not.toContain("window.location.assign('/')")
+    expect(shellSource).toContain("if (event.key !== 'Escape' || event.defaultPrevented) return")
+  })
+
   it('always exposes exit, info, and language controls', () => {
     expect(shellSource).toContain("t('experience.back')")
     expect(shellSource).toContain("t('experience.sources')")
