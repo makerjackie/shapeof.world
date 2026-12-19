@@ -22,6 +22,9 @@
 import { DEG, mat3FromColumns, mat3Mul, mat3MulVec, mat3RotX, mat3RotZ, quatFromAxisAngle, quatFromMat3, type Mat3, type Vec3 } from './math'
 import { placementInAncestor } from './relative'
 import { buildScaleGraph, type ScaleGraph, type ScaleNodeSpec } from './scale-graph'
+import { HAND_LAYOUT, PERSON_LAYOUT } from './human-layout'
+import { earthPoseForSun, SUN_SITE } from './sun'
+import { sphereDrop } from './visibility'
 
 export const PARSEC_M = 3.0856775814913673e16
 export const KPC_M = PARSEC_M * 1e3
@@ -95,8 +98,9 @@ export const EARTH_SUN_M = 1.495978707e11 + 0.37 // 1 au (to 10 digits) plus a d
 export const R_EARTH_M = 6.371e6 // NASA Earth fact sheet, volumetric mean radius
 export const R_MOON_M = 1.7374e6
 export const EARTH_MOON_M = 3.844e8
-export const GROUND_LAT_DEG = 34.26
-export const GROUND_LON_DEG = 108.94
+/** The school field (hub decision C1-1): ~2 km WSW of West Lake, Hangzhou. */
+export const GROUND_LAT_DEG = SUN_SITE.latDeg
+export const GROUND_LON_DEG = SUN_SITE.lonDeg
 /** Ground patch: 600 km square (half side 300 km) on the true sphere, so tilted views near the ground never meet the coarse sphere mesh. */
 export const R_GROUND_PATCH_M = 3e5 * Math.SQRT2
 export const PERSON_HEIGHT_M = 1.7
@@ -121,7 +125,12 @@ export const SPIKE_FOV_Y = 40 * DEG
 
 const NONE = 'none' as const
 /** Where the hand sits on the person, the skin patch on the hand, the dead-cell patch in the skin (parent units). */
-const HAND_IN_PERSON: Vec3 = [0.3123, 0.1456, 0.0789]
+/** The hand origin sits over HOME's spot on the back of the left hand (human-layout.ts, from the posed student). */
+const HAND_IN_PERSON: Vec3 = [0, 0, HAND_LAYOUT.h0]
+/** The hand's content radius: the hand (reachM) and the wrist under the cuff, cut round at this radius (hand.ts). */
+export const HAND_RADIUS_M = Math.max(HAND_LAYOUT.reachM, Math.hypot(HAND_LAYOUT.rect[0], 0.035)) + 0.003
+/** The person's origin is on the grass under HOME; it lies 12.3 m east and 6.8 m south of the ground origin. */
+const PERSON_IN_GROUND_M: [number, number] = [12.345, -6.789]
 const SKIN_IN_HAND: Vec3 = [0.0123, -0.0456, 0.2]
 const CORNEO_IN_SKIN: Vec3 = [0.1234, 0.0567, 0]
 
@@ -137,9 +146,12 @@ export interface SpikeGraphOptions {
 export function spikeNodeSpecs(opts: SpikeGraphOptions = {}): ScaleNodeSpec[] {
   const pan = opts.panToCentres ?? false
   const eclToGal = quatFromMat3(ECL_TO_GAL)
-  const earthTheta = 2.345 // arbitrary sidereal angle (rad) — awkward on purpose
+  // The Earth's spin and orbit angles that put the one Sun (engine/sun.ts) where the hub set it:
+  // 2026-10-15 02:30 UTC, subsolar point 8.48° S, 138.97° E.
+  const earthPose = earthPoseForSun(OBLIQUITY_RAD)
+  const earthTheta = earthPose.siderealAngleRad
   const earthRot = quatFromMat3(mat3Mul(mat3RotX(-OBLIQUITY_RAD), mat3RotZ(earthTheta)))
-  const earthL = 1.9 // heliocentric ecliptic longitude (rad), illustrative
+  const earthL = earthPose.orbitAngleRad
   const ground = enu(GROUND_LAT_DEG, GROUND_LON_DEG)
   const mwInLg = scaled(M31_DIR_GAL, -MW_TO_LG_BARYCENTRE_M / 1e22)
   const m31InLg = scaled(M31_DIR_GAL, (M31_DISTANCE_M - MW_TO_LG_BARYCENTRE_M) / 1e22)
@@ -241,24 +253,30 @@ export function spikeNodeSpecs(opts: SpikeGraphOptions = {}): ScaleNodeSpec[] {
       tileSphereM: R_EARTH_M,
       renderer: 'tiles', band: [-6, 10], axisChild: 'person', focusWindow: NONE,
       sources: ['earth'], label: { zh: '地面', en: 'Ground' },
-      note: { zh: '北纬 34.26° 附近的地面，纹理为示意', en: 'The ground near 34.26°N; texture is schematic' },
+      note: { zh: '杭州西湖以西约 2 公里；校园、街道与楼群为示意，不是真实地图', en: 'About 2 km west of West Lake, Hangzhou; the campus, streets and blocks are schematic, not a map' },
     },
     {
-      id: 'person', parent: 'ground', unitM: 1, radiusM: PERSON_HEIGHT_M / 2, sizeM: PERSON_HEIGHT_M,
-      offset: [12.345e-4, -6.789e-4, (PERSON_HEIGHT_M / 2) * 1e-4],
-      // The hand is its own node; the arm stops at the wrist, ≥ 5.9 cm from the hand origin.
-      hole: { centre: HAND_IN_PERSON, radiusM: 0.055 },
+      // Lying on the grass (origin on the ground, on the Earth's sphere under the tangent point's plane).
+      id: 'person', parent: 'ground', unitM: 1, radiusM: PERSON_LAYOUT.radiusM, sizeM: PERSON_HEIGHT_M,
+      offset: [PERSON_IN_GROUND_M[0] / 1e4, PERSON_IN_GROUND_M[1] / 1e4, sphereDrop(R_EARTH_M, PERSON_IN_GROUND_M[0] ** 2 + PERSON_IN_GROUND_M[1] ** 2) / 1e4],
+      // The hand is its own node; the sleeve's cuff is the person's nearest content to the eye over
+      // the hand. The hole is the largest empty sphere on the hand's vertical (tools/human/dome.py),
+      // so the eye stays inside it from the skin up to ~20 cm and k stays far below K_MAX.
+      hole: { centre: [0, 0, PERSON_LAYOUT.dome.zM], radiusM: PERSON_LAYOUT.dome.rM },
       renderer: 'mesh', band: [-6, 3.4], axisChild: 'hand', focusWindow: NONE,
       sources: ['person'], label: { zh: '人', en: 'Person' },
     },
     {
-      id: 'hand', parent: 'person', unitM: 0.1, radiusM: HAND_LENGTH_M / 2 + 0.005, sizeM: HAND_BREADTH_M,
-      offset: HAND_IN_PERSON, rot: quatFromAxisAngle([0, 0, 1], 0.4),
-      // Content box: 19 cm × 9 cm × 4 cm, back of the hand at z = +2.05 cm.
-      bounds: { min: [-0.95, -0.45, -0.2], max: [0.95, 0.45, 0.205] },
+      id: 'hand', parent: 'person', unitM: 0.1, radiusM: HAND_RADIUS_M, sizeM: HAND_BREADTH_M,
+      offset: HAND_IN_PERSON, rot: quatFromAxisAngle([0, 0, 1], HAND_LAYOUT.yawRad),
+      // Content box: wrist (under the cuff) to fingertips, from the grass to the knuckles.
+      bounds: {
+        min: [HAND_LAYOUT.rect[0] / 0.1, HAND_LAYOUT.rect[2] / 0.1, (-HAND_LAYOUT.h0 - 0.004) / 0.1],
+        max: [HAND_LAYOUT.rect[1] / 0.1, HAND_LAYOUT.rect[3] / 0.1, 0.34],
+      },
       // The skin patch (1 cm square) is cut out of the hand mesh: a 4 mm sphere holds no hand triangle.
       hole: { centre: SKIN_IN_HAND, radiusM: 0.004 },
-      renderer: 'mesh', band: [-6, 2.5], axisChild: 'skin', focusWindow: NONE,
+      renderer: 'mesh', band: [-6, 3], axisChild: 'skin', focusWindow: NONE,
       sources: ['hand'], label: { zh: '手背', en: 'Back of the hand' },
     },
     {

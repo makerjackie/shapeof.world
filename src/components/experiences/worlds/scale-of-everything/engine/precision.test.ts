@@ -4,8 +4,8 @@ import { buildFrame, type Frame } from './frame'
 import { gpuScreen, referenceScreen, toF32 } from './gpu-emulation'
 import { probesForDraw } from './probes'
 import { placementInAncestor, relativePlacement } from './relative'
-import { createSpikeGraph, SPIKE_FOV_Y, SPIKE_VIEW_FRAME } from './spike-graph'
-import { K_MAX, type Viewport } from './visibility'
+import { createSpikeGraph, R_EARTH_M, SPIKE_FOV_Y, SPIKE_VIEW_FRAME } from './spike-graph'
+import { K_MAX, sphereDrop, type Viewport } from './visibility'
 
 const VP: Viewport = { width: 3840, height: 2160, fovY: SPIKE_FOV_Y }
 const THRESHOLD_PX = 0.25
@@ -151,6 +151,7 @@ describe('float32 precision of the full pipeline at 3840×2160', () => {
     const naiveErr = Math.abs(naive - exact)
     console.log(`naive control: |person − ground| via root = ${naive.toExponential(6)} m, via LCA = ${exact.toFixed(6)} m, error ${naiveErr.toExponential(2)} m`)
     expect(naiveErr).toBeGreaterThan(1) // metres of error: unusable at person scale
-    expect(Math.abs(exact - Math.hypot(12.345, -6.789, 0.85))).toBeLessThan(1e-9)
+    // The person lies on the grass 12.345 m east and 6.789 m south of the ground origin, on the Earth's sphere.
+    expect(Math.abs(exact - Math.hypot(12.345, -6.789, sphereDrop(R_EARTH_M, 12.345 ** 2 + 6.789 ** 2)))).toBeLessThan(1e-9)
   })
 })

@@ -5,7 +5,7 @@ import { cameraAt, reanchor, viewOf } from './camera'
 import { length3, mat3MaxDiff, mat3Mul, mat3Transpose, mat3Identity, sub3, type Vec3 } from './math'
 import { convertPoint, nodeTransform, placementInAncestor, relativePlacement } from './relative'
 import { ancestors, buildScaleGraph, descendants, getNode, lowestCommonAncestor, MAX_LINK_RATIO, validateScaleGraph } from './scale-graph'
-import { AU_M, createSpikeGraph, KPC_M, PARSEC_M, spikeNodeSpecs, SPIKE_VIEW_FRAME } from './spike-graph'
+import { AU_M, createSpikeGraph, GROUND_LAT_DEG, KPC_M, PARSEC_M, spikeNodeSpecs, SPIKE_VIEW_FRAME } from './spike-graph'
 
 const graph = createSpikeGraph()
 const sourcesMd = readFileSync(resolve('src/components/experiences/worlds/scale-of-everything/SOURCES.md'), 'utf8')
@@ -62,11 +62,11 @@ describe('spike scale graph', () => {
     // Earth–Sun distance keeps its odd 0.37 m (to ~1e-5 m in doubles).
     const earth = relativePlacement(graph, 'sun', 'earth').posM
     expect(Math.abs(length3(earth) - (1.495978707e11 + 0.37))).toBeLessThan(1e-4)
-    // Ground patch sits on the surface, its up axis radial, at 34.26°N.
+    // Ground patch sits on the surface, its up axis radial, at the field's latitude (30.25°N).
     const g = relativePlacement(graph, 'earth', 'ground')
     expect(Math.abs(length3(g.posM) - 6.371e6)).toBeLessThan(1e-8)
     const up: Vec3 = [g.rot[2], g.rot[5], g.rot[8]]
-    expect(Math.asin(up[2]) * (180 / Math.PI)).toBeCloseTo(34.26, 9)
+    expect(Math.asin(up[2]) * (180 / Math.PI)).toBeCloseTo(GROUND_LAT_DEG, 9)
     // Living cell 18 µm under the skin surface.
     expect(relativePlacement(graph, 'corneocytes', 'living-cell').posM[2]).toBeCloseTo(-18e-6, 15)
     // The observable universe is centred on the observer.

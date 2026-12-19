@@ -45,7 +45,7 @@ const browser = await chromium.launch({
 const errors = []
 
 const VIEW4K = process.env.VIEW === '4k'
-const DESK = VIEW4K ? { width: 2560, height: 1440 } : { width: 1440, height: 900 }
+const DESK = VIEW4K ? { width: 2560, height: 1440 } : process.env.VIEW === 'hero' ? { width: 1920, height: 1080 } : { width: 1440, height: 900 }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
 async function open(viewport, extra = '', mobile = false, { query, guideDone = true } = {}) {
@@ -358,6 +358,82 @@ async function input() {
   console.log(JSON.stringify(out, null, 1))
 }
 
+/**
+ * Continuity sweep (human lane): one screenshot every SWEEP_STEP (0.01) decade from SWEEP_FROM to
+ * SWEEP_TO, each reduced to 96×54 in the page; reports the mean and the largest per-cell change
+ * between neighbours (0…255). A pop shows as a spike over the zoom's own steady change.
+ */
+async function sweep() {
+  const from = Number(process.env.SWEEP_FROM ?? -1.5)
+  const to = Number(process.env.SWEEP_TO ?? 3.3)
+  const step = Number(process.env.SWEEP_STEP ?? 0.01)
+  const { ctx, page } = await open(DESK, process.env.EXTRA ?? '')
+  // the canvas only: HUD text would change with s
+  await page.addStyleTag({ content: '.soe-debug,body *:not(canvas):not(:has(canvas)){visibility:hidden!important}' })
+  let prev = null
+  const rows = []
+  const kMax = {}
+  for (let s = from; s <= to + 1e-9; s += step) {
+    await setS(page, +s.toFixed(4))
+    await frames(page, 3)
+    // the largest drawn k per node over the sweep (keys are node ids, tiles carry a suffix)
+    const draws = await page.evaluate(() => window.__scaleProbe.state().draws)
+    for (const d of draws) {
+      const id = String(d.key).split(/[:/#@]/)[0]
+      if (Number.isFinite(d.kEff) && !(kMax[id]?.kEff >= d.kEff)) kMax[id] = { kEff: d.kEff, s: +s.toFixed(3) }
+    }
+    const buf = await page.screenshot({ type: 'jpeg', quality: 90 })
+    const small = await page.evaluate(async (b64) => {
+      const img = new Image()
+      img.src = `data:image/jpeg;base64,${b64}`
+      await img.decode()
+      const c = document.createElement('canvas')
+      c.width = 96
+      c.height = 54
+      const g = c.getContext('2d')
+      g.drawImage(img, 0, 0, 96, 54)
+      return Array.from(g.getImageData(0, 0, 96, 54).data)
+    }, buf.toString('base64'))
+    if (prev) {
+      let sum = 0
+      let mx = 0
+      for (let i = 0; i < small.length; i += 4) {
+        const d = (Math.abs(small[i] - prev[i]) + Math.abs(small[i + 1] - prev[i + 1]) + Math.abs(small[i + 2] - prev[i + 2])) / 3
+        sum += d
+        mx = Math.max(mx, d)
+      }
+      rows.push({ s: +s.toFixed(3), mean: +(sum / (small.length / 4)).toFixed(2), max: +mx.toFixed(1) })
+    }
+    prev = small
+  }
+  const byMean = [...rows].sort((a, b) => b.mean - a.mean)
+  const means = rows.map((r) => r.mean)
+  results.sweep = { from, to, step, steps: rows.length, kMax, p50: +pct(means, 50).toFixed(2), p95: +pct(means, 95).toFixed(2), worst: byMean.slice(0, 12), rows }
+  console.log(JSON.stringify({ ...results.sweep, rows: undefined }, null, 1))
+  await ctx.close()
+}
+
+/** Frame times held at fixed scales (human lane: hero, hand, field, streets): PERF_S=0.35,-0.6,2.2,3.3 */
+async function perfAt() {
+  const list = (process.env.PERF_S ?? '0.35,-0.6,1.2,2.2,3.3').split(',').map(Number)
+  const { ctx, page } = await open(DESK)
+  const out = []
+  for (const s of list) {
+    await setS(page, s)
+    await frames(page, 30)
+    await page.evaluate(() => window.__scaleProbe.record(true))
+    await frames(page, 120)
+    const fr = await page.evaluate(() => window.__scaleProbe.takeFrames())
+    const dts = []
+    for (let i = 1; i < fr.length; i++) dts.push(fr[i].t - fr[i - 1].t)
+    out.push({ s, frames: fr.length, p50: +pct(dts, 50).toFixed(2), p95: +pct(dts, 95).toFixed(2), max: +Math.max(...dts).toFixed(1) })
+  }
+  const st = await page.evaluate(() => window.__scaleProbe.state())
+  results.perfAt = { viewport: `${DESK.width}x${DESK.height}`, dpr: st.dpr, canvas: `${st.width}x${st.height}`, at: out }
+  console.log(JSON.stringify(results.perfAt, null, 1))
+  await ctx.close()
+}
+
 async function perf() {
   const { ctx, page } = await open(DESK)
   await setS(page, 0)
@@ -407,6 +483,8 @@ async function shotsAt(list, prefix, viewport = { width: 1440, height: 900 }, mo
   const yaw = Number(process.env.YAW ?? 0)
   const pitch = Number(process.env.PITCH ?? 0)
   const tag = yaw || pitch ? `y${yaw}p${pitch}_` : ''
+  // CLEAN=1: hide the probe/debug readout (look stills); CLEAN=2: hide all page chrome too (canvas only).
+  if (process.env.CLEAN) await page.addStyleTag({ content: process.env.CLEAN === '2' ? '.soe-debug,body *:not(canvas):not(:has(canvas)){visibility:hidden!important}' : '.soe-debug{display:none!important}' })
   for (const s of list) {
     await setS(page, s, yaw, pitch)
     await frames(page, 20)
@@ -435,12 +513,14 @@ try {
   if (mode === 'all' || mode === 'motion') await motion()
   if (mode === 'all' || mode === 'bigmesh') await bigmesh()
   if (mode === 'all' || mode === 'perf') await perf()
+  if (mode === 'perfat') await perfAt()
+  if (mode === 'sweep') await sweep()
   if (mode === 'all' || mode === 'pairs') await pairs()
   if (mode === 'all' || mode === 'keys') await keys()
   if (mode === 'all' || mode === 'input') await input()
   if (mode === 'all' || mode === 'shots') await shots()
   if (mode === 'all' || mode === 'sink') await sink()
-  if (mode === 'list') await shotsAt(process.argv[3].split(',').map(Number), 'at_', DESK)
+  if (mode === 'list') await shotsAt(process.argv[3].split(',').map(Number), process.env.PREFIX ?? 'at_', DESK, false, process.env.EXTRA ?? '')
   // The control: absolute metres + logarithmic depth, same scenes.
   if (mode === 'naive') await shotsAt([7, 4, 0.25, -1, -2, -3, -4.4], 'naive_', undefined, false, ',dbg:naive')
 } finally {
