@@ -97,7 +97,7 @@ function Driver(p: SpikeCanvasProps) {
     if (debug === 'naive') renderer.renderNaive(cam, SPIKE_VIEW_FRAME, vp)
     else {
       frame = buildFrame(graph, cam, vp, { viewFrame: SPIKE_VIEW_FRAME, force: debug === 'bigmesh' ? ['earth'] : undefined })
-      renderer.render(frame, vp, { dbgK: debug === 'k' || debug === 'bigmesh', probes: props.current.probe, measure: live.current.measure, dpr, cssHeight: size.y / dpr })
+      renderer.render(frame, vp, { dbgK: debug === 'k' || debug === 'bigmesh', probes: props.current.probe && live.current.measure, measure: live.current.measure, dpr, cssHeight: size.y / dpr })
     }
     const L = live.current
     L.count++
