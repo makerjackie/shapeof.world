@@ -75,11 +75,19 @@ export default {
 			noteEn: 'Firing into the airflow pushes the shock away from the vehicle and changes the aerodynamic forces. The model keeps only part of the drag during retro burns (the share is illustrative).',
 		},
 		{
-			label: 'FAA · 猎鹰项目最终环境评估（2020）',
-			labelEn: 'FAA · Final Environmental Assessment for the SpaceX Falcon Program (2020)',
+			label: 'FAA · 肯尼迪航天中心和卡纳维拉尔角空军站猎鹰发射的最终环境评估与无重大影响结论（2020 年 7 月）',
+			labelEn:
+				'FAA · Final Environmental Assessment and Finding of No Significant Impact for SpaceX Falcon Launches at Kennedy Space Center and Cape Canaveral Air Force Station (July 2020)',
 			url: 'https://www.faa.gov/sites/faa.gov/files/space/environmental/nepa_docs/SpaceX_Falcon_Program_Final_EA_and_FONSI.pdf',
 			note: '返航和再入各点三台发动机，着陆点火点一到三台；海上平台靠四个推进器定位，由一台机器人固定落下的箭体。',
 			noteEn: 'Three engines for boostback and entry, one to three for the landing burn; the droneship holds position with four thrusters and a robot secures the stage.',
+		},
+		{
+			label: 'xeroxzen · falcon-9-simulator（MIT）',
+			labelEn: 'xeroxzen · falcon-9-simulator (MIT)',
+			url: 'https://github.com/xeroxzen/falcon-9-simulator',
+			note: '用两次飞行拟合的下降段阻力系数，模拟里落回大气时的阻力取这组数（只取数，不用代码）。',
+			noteEn: 'Descent drag coefficients fitted to two flights; the simulation uses these numbers for the fall through the air (numbers only, no code).',
 		},
 		{
 			label: 'Takram · three-geospatial 大气渲染',
@@ -93,16 +101,23 @@ export default {
 		{
 			label: '这是什么',
 			labelEn: 'What this is',
-			body: '一枚按公开尺寸自建的一级火箭教学模型，直径 3.66 米，九台发动机，四片栅格舵，四条着陆腿，只有中性的工程标记，没有任何厂商标志。飞行是自己写的质点模拟：推力随节流和气压变化，质量随燃料减少，重力随高度变化，空气用 1976 年美国标准大气。画面里的高度、速度、油门、推力和各个力都由模拟算出（“受力”面板能对上 F = ma）；着陆腿按设定的时刻展开（示意）。',
+			body: '一枚按公开尺寸自建的一级火箭教学模型，直径 3.66 米，九台发动机，四片栅格舵，四条着陆腿，只有中性的工程标记，没有任何厂商标志。飞行是自己写的质点模拟：推力随节流和气压变化，质量随燃料减少，重力随高度变化，空气用 1976 年美国标准大气。画面里的高度、速度、油门、推力和各个力都由模拟算出。“受力”面板把每个力分成竖直和水平两行，每一行加起来就是合力，合力 ÷ 质量就是加速度；落地后多出甲板通过着陆腿的支持力。“早点火 / 晚点火”面板用同一套物理比较提前和推迟点火的结果。着陆腿按设定的时刻展开（示意）。',
 			bodyEn:
-				'A teaching model of a first stage built from public dimensions: 3.66 m across, nine engines, four grid fins and four landing legs, with neutral engineering markings and no manufacturer marks. The flight is our own point-mass simulation: thrust changes with throttle and air pressure, mass falls as propellant burns, gravity weakens with height, and the air is the U.S. Standard Atmosphere, 1976. Altitude, speed, throttle, thrust and the forces on screen all come from the simulation (the Forces panel adds up to F = ma); the legs open at a set time (illustrative).',
+				'A teaching model of a first stage built from public dimensions: 3.66 m across, nine engines, four grid fins and four landing legs, with neutral engineering markings and no manufacturer marks. The flight is our own point-mass simulation: thrust changes with throttle and air pressure, mass falls as propellant burns, gravity weakens with height, and the air is the U.S. Standard Atmosphere, 1976. Altitude, speed, throttle, thrust and the forces on screen all come from the simulation. The Forces panel splits every force into a vertical and a horizontal row; each row adds up to the net force, and net force ÷ mass is the acceleration. After touchdown the deck pushes up through the legs. The Early / late panel uses the same physics to compare lighting the engine early and late. The legs open at a set time (illustrative).',
 		},
 		{
 			label: '模型边界',
 			labelEn: 'Model limits',
-			body: '这是一条示意的海上平台回收剖面，不是某一次真实飞行：着陆点火的高度和时长借用一次陆上回收（SAOCOM 1A，落在 LZ-4）的直播遥测，油门由一条简单的制导律给出，不是实际的飞行软件。平台只放在下游 82 千米，所以返航点火会掉头往回飞一点；真实的海上回收平台多在几百千米外，只减速、不掉头。地球不转、没有风，箭体当成一个质点，姿态按推力方向摆，阻力系数和反推时的阻力折减是示意；这里只点一台着陆发动机（真实任务点一到三台）。腿展开的时刻、羽流、烟和云的形状也是示意。部分质量和推力数字还在核对，见来源页。',
+			body: '这是一条示意的海上平台回收剖面，不是某一次真实飞行：着陆点火的高度和时长借用一次陆上回收（SAOCOM 1A，落在 LZ-4）的直播遥测，油门由一条简单的制导律给出，不是实际的飞行软件，触地速度 1.4 米每秒是这条制导律设定的目标。平台只放在下游 82 千米，所以返航点火会掉头往回飞一点；真实的海上回收平台多在几百千米外，只减速、不掉头。上升段比手册的示例任务早约 20 秒关机（没有模拟最大动压时降油门）。地球不转、没有风，箭体当成一个质点，姿态按推力方向摆。阻力系数是示意；发动机逆着气流喷火时只保留 25% 的阻力，方向来自超声速反推的研究，亚声速的着陆点火段沿用同一比例，也是示意。这里只点一台着陆发动机（真实任务点一到三台）。触地后着陆腿缓冲 0.3 秒、早晚点火对比只算竖直方向，都是示意。腿展开的时刻、火焰和烟、平台外形、海况、云和积碳也是示意。部分质量和推力数字还在核对，见来源页。',
 			bodyEn:
-				'This is an illustrative droneship recovery profile, not a recording of a real flight. The height and length of the landing burn are borrowed from the webcast telemetry of a landing on land (SAOCOM 1A at LZ-4), and a simple guidance law (not the real flight software) sets the throttle. The platform sits only 82 km downrange, so the boostback turns the stage a little way back; on real droneship recoveries the platform is usually hundreds of kilometres out and the stage only slows down. The Earth does not rotate, there is no wind, the stage is a point mass whose attitude follows the thrust, and the drag curve and the drag lost during retro burns are illustrative; one engine lights for the landing here (real flights use one to three). Leg timing and the shapes of the plume, smoke and clouds are illustrative too. Some mass and thrust figures are still being verified; see the sources.',
+				'This is an illustrative droneship recovery profile, not a recording of a real flight. The height and length of the landing burn are borrowed from the webcast telemetry of a landing on land (SAOCOM 1A at LZ-4), and a simple guidance law (not the real flight software) sets the throttle; the 1.4 m/s touchdown speed is that law’s target. The platform sits only 82 km downrange, so the boostback turns the stage a little way back; on real droneship recoveries the platform is usually hundreds of kilometres out and the stage only slows down. The ascent cuts off about 20 s earlier than the sample missions in the user’s guide (no throttle-down at maximum dynamic pressure). The Earth does not rotate, there is no wind, and the stage is a point mass whose attitude follows the thrust. The drag curve is illustrative; when the engines fire into the airflow only 25% of the drag is kept, a direction taken from supersonic retropropulsion research and carried over to the subsonic landing burn, also illustrative. One engine lights for the landing here (real flights use one to three). The 0.3 s leg stroke after touchdown and the vertical-only early/late comparison are illustrative. Leg timing, flame and smoke, the platform’s shape, the sea state, clouds and soot are illustrative too. Some mass and thrust figures are still being verified; see the sources.',
+		},
+		{
+			label: '课堂讨论',
+			labelEn: 'For the classroom',
+			body: '1. 拖到距触地 20 秒，打开“受力”：向上那一行推力 +577、重力 −308、阻力 +85 千牛，合力 +354 千牛，质量 31.4 吨。加速度是多少？再把时间轴往后拖 5 秒，下降速度从 227 变成 170 米每秒，对得上吗？\n2. 着陆点火刚开始时“最小推力 ÷ 重力”是 1.57，触地前是 1.81。为什么越烧越大？要能悬停，需要什么条件？\n3. 返航点火的 38 秒里，“向下游”那一行的推力一直是 −2,742 千牛，水平速度从 +1,625 变成 −164 米每秒。动量的方向为什么反过来了？按开始时的质量 76.8 吨算，速度应该变多少？实际变了约 1,790 米每秒，多出来的从哪里来？',
+			bodyEn:
+				'1. Go to 20 s before touchdown and open Forces: in the up row, thrust +577, weight −308 and drag +85 kN add up to +354 kN on a 31.4 t stage. What is the acceleration? Drag the timeline 5 s on: the descent speed goes from 227 to 170 m/s. Does that match?\n2. When the landing burn lights, lowest thrust ÷ weight is 1.57; just before touchdown it is 1.81. Why does it grow as the engine burns? What would the stage need in order to hover?\n3. During the 38 s boostback the thrust in the downrange row stays at −2,742 kN while the horizontal speed goes from +1,625 to −164 m/s. Why does the momentum turn around? Using the starting mass of 76.8 t, how much should the speed change? It actually changes by about 1,790 m/s: where does the extra come from?',
 		},
 	],
 	provenance: {origin: 'human-led'},

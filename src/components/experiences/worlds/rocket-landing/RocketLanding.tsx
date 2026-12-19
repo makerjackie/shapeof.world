@@ -46,6 +46,8 @@ const OPENING_PORTRAIT = -2.2
 const INTRO_MS = 3000
 /** If the scene never reports a finished frame (slow device, no WebGL), show the controls anyway, ms. */
 const INTRO_FALLBACK_MS = 12000
+/** The poster fades out over this long once the live picture is ready; playback starts after it, ms. */
+const POSTER_FADE_MS = 200
 const CAMERA_MODES: ReadonlyArray<CameraMode> = [...SHOT_IDS, 'orbit']
 /** The three cameras on and near the droneship frame the last seconds only. */
 const SHIP_SHOTS: ReadonlySet<CameraMode> = new Set<CameraMode>(['legs', 'deck', 'phone'])
@@ -274,7 +276,10 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
 
   const onFirstFrame = useCallback(() => {
     setFirstFrameMs(performance.now())
-    if (autoplayRef.current && !tookControlRef.current) setPlay(true)
+    // Start once the poster has faded, so the two never show different moments at once.
+    window.setTimeout(() => {
+      if (autoplayRef.current && !tookControlRef.current) setPlay(true)
+    }, POSTER_FADE_MS)
   }, [setPlay])
 
   // Title alone for the first seconds of the live picture, then the controls fade in.
@@ -363,7 +368,8 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
   const applyCamera = useCallback(
     (mode: CameraMode) => {
       setAutoCut(false)
-      if (mode === 'orbit' && cameraModeRef.current === 'orbit') sceneHandle.current?.resetCamera(true)
+      // The free camera starts from the overview that frames the stage (again: animated).
+      if (mode === 'orbit') sceneHandle.current?.resetCamera(cameraModeRef.current === 'orbit')
       setCameraMode(mode)
     },
     [setAutoCut, setCameraMode],
@@ -652,6 +658,12 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
                 <dd>{`${sample.engines}/9`}</dd>
               </div>
             </dl>
+            {!looping && cameraMode === 'orbit' && !touchedDown ? (
+              <p className="rl-callout is-quiet rl-legend">
+                <i aria-hidden="true" />
+                {tx('细灰线：整个飞行的轨迹')}
+              </p>
+            ) : null}
             {touchedDown ? (
               <p className="rl-callout is-quiet">{tx('触地速度 1.4 m/s 是制导设定的目标（示意）。')}</p>
             ) : landingPhase ? (
@@ -806,6 +818,8 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
                       interact()
                       setCameraPrompt(null)
                       jumpTo(id)
+                      // A free camera left over from another moment may not see the stage: reframe.
+                      if (cameraModeRef.current === 'orbit') sceneHandle.current?.resetCamera(false)
                     }}
                   >
                     {tx(PHASE_COPY[id].label)}

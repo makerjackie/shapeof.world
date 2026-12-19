@@ -18,6 +18,9 @@ describe('forces panel on screen', () => {
       expect(table.net.along, `t=${t.toFixed(1)}`).toBe(along)
       expect(Math.abs(table.net.up - f.netUp / 1000)).toBeLessThanOrEqual(2)
       expect(Math.abs(table.net.along - f.netEast / 1000)).toBeLessThanOrEqual(2)
+      // The acceleration shown is the net shown over the mass: within 2 kN ÷ mass of the exact one.
+      expect(Math.abs(table.accel.up - f.accelUp)).toBeLessThanOrEqual(2000 / f.mass + 1e-9)
+      expect(Math.abs(table.accel.along - f.accelEast)).toBeLessThanOrEqual(2000 / f.mass + 1e-9)
       for (const row of table.rows) {
         expect(Object.is(row.up, -0)).toBe(false)
         expect(Object.is(row.along, -0)).toBe(false)
