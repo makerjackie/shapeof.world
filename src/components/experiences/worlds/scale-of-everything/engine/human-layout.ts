@@ -9,15 +9,15 @@ export const HUMAN_ASSET_VERSION = 'v1'
 
 /** Shipped files and their sizes in bytes (first-open transfer). */
 export const HUMAN_ASSET_FILES = {
-  'ground_light.webp': 22426,
-  'groundhand_light.webp': 61648,
-  'hand_albedo.webp': 84034,
+  'ground_light.webp': 55724,
+  'groundhand_light.webp': 60438,
+  'hand_albedo.webp': 84030,
   'hand_field.bin': 147840,
   'hand_normal.webp': 206758,
   'person.glb': 206988,
-  'person_albedo.webp': 897240,
-  'person_light.webp': 542568,
-  'person_normal.webp': 273108,
+  'person_albedo.webp': 868618,
+  'person_light.webp': 542588,
+  'person_normal.webp': 273082,
 } as const
 
 export const PERSON_LAYOUT = {

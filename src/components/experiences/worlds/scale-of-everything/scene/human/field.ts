@@ -577,11 +577,11 @@ void main() {
   if (uHasMaps > 0.5) {
     vec2 uv = (pM - uGroundRect.xz) / (uGroundRect.yw - uGroundRect.xz);
     if (all(greaterThan(uv, vec2(0.0))) && all(lessThan(uv, vec2(1.0)))) {
-      vec4 L = texture2D(tGround, uv);
+      vec4 L = texture2D(tGround, vec2(uv.x, 1.0 - uv.y)); // rows run north to south
       vec2 uh = (pM - uHandRect.xz) / (uHandRect.yw - uHandRect.xz);
       if (all(greaterThan(uh, vec2(0.0))) && all(lessThan(uh, vec2(1.0)))) {
         // the finer map around the hand, blended in over its outer 10 %
-        vec4 H = texture2D(tGroundHand, uh);
+        vec4 H = texture2D(tGroundHand, vec2(uh.x, 1.0 - uh.y));
         vec2 e = min(uh, 1.0 - uh);
         L = mix(L, H, smoothstep(0.0, 0.1, min(e.x, e.y)));
       }

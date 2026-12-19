@@ -15,6 +15,7 @@
 import { BufferAttribute, BufferGeometry, Mesh, Vector2, Vector4 } from 'three'
 import type { FrameDraw } from '../../engine/frame'
 import { HAND_LAYOUT } from '../../engine/human-layout'
+import { HAND_RADIUS_M } from '../../engine/spike-graph'
 import { getNode } from '../../engine/scale-graph'
 import { FRAG_END, FRAG_HEAD, FRAG_START, VERT_HEAD, VERT_TAIL, worldMaterial } from '../shaders'
 import { gridLines, plateau, surfaceFrame, type SurfaceFrame } from '../surface'
@@ -120,6 +121,8 @@ export function buildHandGeometry(s: SurfaceFrame, f: HandField, unitM: number):
       const cx = (xs[i] + xs[i + 1]) / 2
       const cy = (ys[j] + ys[j + 1]) / 2
       if (inHole(cx, cy)) continue
+      // the node's content stays inside its radius (the cut is under the sleeve)
+      if (Math.hypot(xs[i + 1] > 0 ? xs[i + 1] : xs[i], ys[j + 1] > 0 ? ys[j + 1] : ys[j], HAND_LAYOUT.h0) > HAND_RADIUS_M - 0.0005 && cx < 0) continue
       idx.push(a, b, d, a, d, c)
     }
   }
