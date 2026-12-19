@@ -233,6 +233,29 @@
 	color: #e4e0d7;
 	max-width: 560px;
 }
+.rl-legend i {
+	display: inline-block;
+	width: 22px;
+	height: 0;
+	margin-right: 8px;
+	vertical-align: middle;
+	border-top: 2px solid rgba(159, 176, 194, 0.85);
+}
+
+/* Tour caption: readable from the back of a classroom, on a plate. */
+.rl-world .guide-tour .guide-stage-copy {
+	padding: 12px 16px 14px;
+	border-radius: 12px;
+	background: var(--rl-plate);
+}
+.rl-world .guide-tour .guide-stage-kicker {
+	font-size: 15px;
+}
+.rl-world .guide-tour .guide-stage-body {
+	font-size: 16px;
+	line-height: 1.6;
+	color: #ece8df;
+}
 
 /* Desktop: panels open at the top right, clear of the heading and above the instruments. */
 .rl-side {
@@ -723,7 +746,7 @@
 	z-index: 1;
 	pointer-events: none;
 	opacity: 1;
-	transition: opacity 0.6s ease 0.1s;
+	transition: opacity 0.2s ease;
 }
 .rl-poster img {
 	width: 100%;

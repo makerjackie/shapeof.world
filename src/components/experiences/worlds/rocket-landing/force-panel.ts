@@ -32,16 +32,19 @@ export function kiloNewtons(newtons: number): number {
 export type ForceTable = {
   /** Whole kilonewtons, as shown. */
   rows: Array<{ id: ForceRowId; up: number; along: number }>
-  /** The sum of the rows as shown, kN, so the column adds up on screen. */
+  /** The sum of the rows as shown, kN, so each row adds up on screen. */
   net: { up: number; along: number }
-  /** Net force over mass, m/s², from the unrounded forces. */
+  /**
+   * The net force as shown over the mass, m/s², so a student's arithmetic from the screen gives
+   * the same number. Within 2 kN ÷ mass (under 0.1 m/s²) of the unrounded value.
+   */
   accel: { up: number; along: number }
 }
 
 export function forceTable(f: Forces): ForceTable {
   const rows = forceRows(f).map((row) => ({ id: row.id, up: kiloNewtons(row.up), along: kiloNewtons(row.along) }))
   const net = rows.reduce((sum, row) => ({ up: sum.up + row.up, along: sum.along + row.along }), { up: 0, along: 0 })
-  return { rows, net, accel: { up: f.accelUp, along: f.accelEast } }
+  return { rows, net, accel: { up: (net.up * 1000) / f.mass, along: (net.along * 1000) / f.mass } }
 }
 
 /** Direction of the thrust for the caption: degrees from vertical and which way it leans. */
