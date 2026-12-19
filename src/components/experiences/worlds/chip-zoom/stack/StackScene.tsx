@@ -277,7 +277,7 @@ function Studio({ view }: { view: MutableRefObject<View> }) {
   }, [gl, scene])
   useFrame(() => {
     // The studio is fixed to each shot, not to the camera: drift and drags slide the highlights.
-    scene.environmentRotation.set(0, -view.current.baseAzimuth * Math.PI / 180, 0)
+    scene.environmentRotation.set(0, -view.current.lightAzimuth * Math.PI / 180, 0)
     const fog = scene.fog as Fog | null
     if (fog) { fog.near = view.current.distance * 1.05; fog.far = view.current.distance * view.current.fogFar }
   })
@@ -427,6 +427,10 @@ function Slit({ uniforms, active }: { uniforms: StackUniforms; active: MutableRe
 type View = {
   baseAzimuth: number; distance: number; fogFar: number; settled: boolean; strayed: boolean; pull: number; elevation: number; tx: number; ty: number
   goalExag: number
+  /** The shot's azimuth plus the user's turn: the studio and the lights follow a drag (a turntable under
+   * fixed lights), so a turned view never faces into the softbox; the slow drift still slides the highlights. */
+  lightAzimuth: number
+  dragging: boolean
   baseDistance: number
   slit: { x: number; dir: number; sweeping: boolean; top: number }
 }
@@ -556,6 +560,8 @@ function Rig({ shot, playing, reduced, uniforms, revision, onInteract, debugPose
     uniforms.uCamera.value = [camera.position.x, camera.position.y, camera.position.z]
     const v = view.current
     v.baseAzimuth = c.azimuth
+    v.lightAzimuth = c.azimuth + u.azimuth
+    v.dragging = u.active
     v.goalExag = g.exag
     v.tx = c.target.x
     v.ty = c.target.y
@@ -614,12 +620,13 @@ function Lights({ shot, uniforms, view, scanTop }: { shot: Shot; uniforms: Stack
     gl.shadowMap.needsUpdate = true
   }, [gl])
   const lastExag = useRef(0)
+  const lastAzimuth = useRef(0)
   useFrame(() => {
     const light = key.current
     const { tx, ty } = view.current
     const reach = Math.max(30, view.current.baseDistance * 0.9)
     // Light directions follow the shot, not the drift or the user's drag.
-    const az = view.current.baseAzimuth * Math.PI / 180
+    const az = view.current.lightAzimuth * Math.PI / 180
     const look = [Math.sin(az), Math.cos(az)], right = [Math.cos(az), -Math.sin(az)]
     const k = KEY[shot]
     const keyAz = ((LIGHT_OVERRIDE?.[3] ?? k.azimuth) * Math.PI) / 180, keyEl = ((LIGHT_OVERRIDE?.[4] ?? k.elevation) * Math.PI) / 180
@@ -647,7 +654,10 @@ function Lights({ shot, uniforms, view, scanTop }: { shot: Shot; uniforms: Stack
     const exag = uniforms.uExag.value
     const boundsOff = Math.abs(cam.right - half) / half, exagOff = Math.abs(exag - lastExag.current) / exag
     const settled = view.current.settled
-    if (boundsOff > 0.45 || exagOff > 0.45 || (settled && (boundsOff > 0.01 || exagOff > 0.003))) {
+    // While a drag is in progress the shadows follow coarsely; they catch up when it ends.
+    const turned = Math.abs(view.current.lightAzimuth - lastAzimuth.current) > (view.current.dragging ? 15 : 3)
+    if (turned || boundsOff > 0.45 || exagOff > 0.45 || (settled && (boundsOff > 0.01 || exagOff > 0.003))) {
+      lastAzimuth.current = view.current.lightAzimuth
       cam.left = -half; cam.right = half; cam.top = half; cam.bottom = -half; cam.near = 1; cam.far = reach * 4
       cam.updateProjectionMatrix()
       lastExag.current = exag
@@ -1001,7 +1011,7 @@ export const StackScene = memo(function StackScene(props: StackSceneProps) {
   const glazed = useRef(true)
   glazed.current = props.shot === 'corner'
   const pose = POSES[props.shot]
-  const view = useRef<View>({ baseAzimuth: pose.azimuth, distance: pose.distance, fogFar: 2.3, settled: false, strayed: false, pull: 0, elevation: pose.elevation, tx: pose.target[0], ty: pose.target[1], goalExag: pose.exag, baseDistance: pose.distance, slit: { x: 1e9, dir: 1, sweeping: false, top: 0 } })
+  const view = useRef<View>({ baseAzimuth: pose.azimuth, distance: pose.distance, fogFar: 2.3, settled: false, strayed: false, pull: 0, elevation: pose.elevation, tx: pose.target[0], ty: pose.target[1], goalExag: pose.exag, lightAzimuth: pose.azimuth, dragging: false, baseDistance: pose.distance, slit: { x: 1e9, dir: 1, sweeping: false, top: 0 } })
   const scanTop = useRef(STACK.met5.z1)
   const mobile = props.quality === 'mobile'
   const pads = useMemo(() => padRects(props.data), [props.data])
