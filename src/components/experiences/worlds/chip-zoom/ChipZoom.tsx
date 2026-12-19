@@ -1,13 +1,14 @@
 import './styles/ChipZoom.css'
-import { lazy, Suspense, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import type { ExperienceControls } from '~/components/ExperienceShell'
-import { useIncomingShareState } from '~/components/experiences/useShareableState'
+import { useIncomingShareState, useShareableState } from '~/components/experiences/useShareableState'
 import { useExperienceI18n } from '~/i18n/experience'
-import { readBoolean, readNumber, readOption } from '~/lib/share-state'
+import { encodeShareState, readBoolean, readNumber, readOption, withShareState } from '~/lib/share-state'
 import { preloadJourney } from './journey-preload'
-import { StackAct } from './stack/StackAct'
+import { StackAct, type ReturnPoint } from './stack/StackAct'
 import { SHOTS } from './stack/shots'
 import { BUILD_ORDER } from './stack/sky130'
+import type { ViewOffset } from './stack/view'
 
 const JourneyAct = lazy(() => import('./JourneyAct').then((m) => ({ default: m.JourneyAct })))
 
@@ -15,7 +16,8 @@ const JourneyAct = lazy(() => import('./JourneyAct').then((m) => ({ default: m.J
  * The world is a sequence of acts sharing one serialisable state (`s=a:…,v:…,l:…`).
  *
  *   stack    opening: a real chip, whole die → wiring stack     v = shot, l = level being patterned,
- *                                                              t = progress 0–1 within the level, p = paused
+ *                                                              t = progress 0–1 within the level, p = paused,
+ *                                                              ca, ce, cz = the user's turn, tilt (degrees) and zoom (log)
  *   journey  continuous zoom, phone → atoms (C0 version, to be rebuilt)
  *   logic    the adder lab (C0 version, to be rebuilt)
  *   litho    the EUV scanner                                   reserved
@@ -24,9 +26,35 @@ const JourneyAct = lazy(() => import('./JourneyAct').then((m) => ({ default: m.J
  */
 export const ACTS = ['stack', 'journey', 'logic'] as const
 export type Act = typeof ACTS[number]
+type Away = 'journey' | 'logic'
 
 function queryParam(name: string) {
   return typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get(name)
+}
+
+/** The journey and the adder are entries in the browser's history, so Back returns to the opening
+ * (where the user left it) instead of leaving the site. The entry keeps the router's own state
+ * fields and advances its index, as the router's own navigation would. */
+type HistoryState = Record<string, unknown> & { czAct?: Away; __TSR_index?: number }
+function pushAway(act: Away) {
+  try {
+    const state = (window.history.state ?? {}) as HistoryState
+    const key = Math.random().toString(36).slice(2, 10)
+    const next: HistoryState = { ...state, key, __TSR_key: key, czAct: act }
+    if (typeof state.__TSR_index === 'number') next.__TSR_index = state.__TSR_index + 1
+    window.history.pushState(next, '', withShareState(window.location.href, encodeShareState({ a: act })))
+    return true
+  } catch {
+    return false
+  }
+}
+const awayInHistory = () => typeof window !== 'undefined' && !!(window.history.state as HistoryState | null)?.czAct
+
+/** Away from the opening, a shared link opens the same act. */
+function PublishAct({ act }: { act: Away }) {
+  const tx = useExperienceI18n()
+  useShareableState({ state: { a: act }, summary: act === 'logic' ? tx('算一次加法') : tx('从手机到原子') })
+  return null
 }
 
 export function ChipZoom({ controls }: { controls: ExperienceControls }) {
@@ -42,18 +70,59 @@ export function ChipZoom({ controls }: { controls: ExperienceControls }) {
   const [layer] = useState(() => readOption(incoming, 'l', BUILD_ORDER, 'li1'))
   const [progress] = useState(() => readNumber(incoming, 't', 0, { min: 0, max: 1 }))
   const [paused] = useState(() => readBoolean(incoming, 'p', false))
+  const [view] = useState<ViewOffset | null>(() => (incoming.ca !== undefined || incoming.ce !== undefined || incoming.cz !== undefined
+    ? { azimuth: readNumber(incoming, 'ca', 0, { min: -180, max: 180 }), elevation: readNumber(incoming, 'ce', 0, { min: -60, max: 60 }), zoom: readNumber(incoming, 'cz', 0, { min: -3, max: 3 }) }
+    : null))
+  // Where the opening was when the user went to the journey or the adder: Back comes here.
+  const [back, setBack] = useState<ReturnPoint | null>(null)
   // The opening's last frame, shown while the journey's code and layout arrive (no black flash).
   const [frame, setFrame] = useState<string | null>(null)
-  const go = (next: Act) => (still: string | null) => { preloadJourney(); setFrame(still); setAct(next) }
+  const go = (next: Away) => (still: string | null, from: ReturnPoint) => {
+    preloadJourney()
+    setFrame(still)
+    setBack(from)
+    pushAway(next)
+    setAct(next)
+  }
+  // Back and Forward move between the opening and the act the user went to.
+  useEffect(() => {
+    const pop = () => {
+      const away = (window.history.state as HistoryState | null)?.czAct
+      setAct(away === 'journey' || away === 'logic' ? away : 'stack')
+    }
+    window.addEventListener('popstate', pop)
+    return () => window.removeEventListener('popstate', pop)
+  }, [])
+  const toOpening = useCallback(() => {
+    // Our own history entry: step back over it, so Back later does not land on the journey again.
+    if (awayInHistory()) window.history.back()
+    else setAct('stack')
+  }, [])
+  // Escape leaves the immersive view (the shell's corner button). The world listens first, in the
+  // capture phase, and marks the key handled; panels of the shell and the guide keep their own Escape.
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return
+      if (document.querySelector('dialog[open], .experience-page[data-panel-open="true"]')) return
+      const exit = [...document.querySelectorAll<HTMLButtonElement>('.experience-page[data-overlays-hidden="true"] .experience-overlay-toggle[aria-pressed="true"], .experience-page[data-overlays-hidden="true"] .experience-mobile-immersive[aria-pressed="true"]')]
+        .find((button) => button.getClientRects().length > 0)
+      if (!exit) return
+      exit.click()
+      e.preventDefault()
+    }
+    window.addEventListener('keydown', key, true)
+    return () => window.removeEventListener('keydown', key, true)
+  }, [])
   const loading = <div className="cz-stack-loading cz-stack-loading-act" role="status" style={frame ? { backgroundImage: `url(${frame})` } : undefined}>
     <span>{tx('正在展开真实版图')}</span>
   </div>
   return <div className="cz-root" data-act={act}>
     {act === 'stack'
-      ? <StackAct controls={controls} initialShot={shot} initialLayer={layer} initialProgress={progress} initialPaused={paused}
-        onJourney={go('journey')} onLogic={go('logic')} onPrefetch={preloadJourney} />
+      ? <StackAct controls={controls} initialShot={back?.shot ?? shot} initialLayer={back?.layer ?? layer} initialProgress={back ? 0 : progress} initialPaused={back ? false : paused}
+        initialView={back ? back.view : view} onJourney={go('journey')} onLogic={go('logic')} onPrefetch={preloadJourney} />
       : <Suspense fallback={loading}>
-        <JourneyAct controls={controls} initialLogic={act === 'logic'} backdrop={frame} onOpening={() => setAct('stack')} />
+        <PublishAct act={act} />
+        <JourneyAct controls={controls} initialLogic={act === 'logic'} backdrop={frame} onOpening={toOpening} />
       </Suspense>}
   </div>
 }

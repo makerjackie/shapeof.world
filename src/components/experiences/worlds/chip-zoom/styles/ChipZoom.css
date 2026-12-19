@@ -303,34 +303,42 @@
 @media(max-width:719px) { .cz-heading,.cz-ladder { transition:opacity .3s; } .cz-world:has(> .guide-tour) .cz-heading,.cz-world:has(> .guide-tour) .cz-ladder { opacity:0;pointer-events:none; } }
 
 /* ── Opening act: a real chip's wiring stack ─────────────────────────────── */
+/* Sizes for a projected classroom: running text and labels 16 px, nothing under 13 px, and every
+   text on its own dark plate (never straight on the bright chip). */
 .cz-root { position:absolute;inset:0;overflow:hidden;background:#06080a;color:#f4f0e8; }
 .cz-stack {
  color-scheme:dark;position:absolute;inset:0;overflow:hidden;isolation:isolate;font-variant-numeric:tabular-nums;
- --cz-ink:#f4f0e8;--cz-muted:rgba(244,240,232,.86);--cz-faint:rgba(244,240,232,.82);--cz-warm:#ecc48a;--cz-line:rgba(244,240,232,.14);
+ --cz-ink:#f4f0e8;--cz-muted:rgba(244,240,232,.9);--cz-faint:rgba(244,240,232,.84);--cz-warm:#ecc48a;--cz-line:rgba(244,240,232,.14);
+ --cz-plate:rgba(6,9,12,.84);
 }
 .cz-stack button { font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent; }
-.cz-stack button:focus-visible { outline:2px solid var(--cz-warm);outline-offset:2px; }
+.cz-stack button:focus-visible,.cz-stack summary:focus-visible { outline:2px solid var(--cz-warm);outline-offset:2px; }
 .cz-stack-canvas { position:absolute;inset:0;touch-action:none; }
 .cz-stack-canvas canvas { cursor:grab;touch-action:none; }
 .cz-stack-canvas canvas:active { cursor:grabbing; }
-/* Readability under the title and the readout, without a box. */
+/* Readability under the title and the readout. */
 .cz-stack-vignette { position:absolute;inset:0;pointer-events:none;z-index:2;
  background:radial-gradient(ellipse 52% 46% at 0% 0%,rgba(5,7,9,.66),rgba(5,7,9,0) 100%),linear-gradient(0deg,rgba(4,5,7,.6) 0%,rgba(4,5,7,0) 22%); }
 /* Loading: the same dark still as the page's poster, so the first frame fades in over itself. */
-.cz-stack-loading { position:absolute;inset:0;z-index:3;display:flex;align-items:flex-end;justify-content:center;padding-bottom:max(96px,14vh);font-size:13px;color:rgba(244,240,232,.86);background:#06080a center/cover no-repeat;letter-spacing:.04em;transition:opacity .6s ease; }
+.cz-stack-loading { position:absolute;inset:0;z-index:3;display:flex;align-items:flex-end;justify-content:center;padding-bottom:max(96px,14vh);font-size:14px;color:rgba(244,240,232,.9);background:#06080a center/cover no-repeat;letter-spacing:.04em;transition:opacity .6s ease; }
 .cz-stack-loading picture,.cz-stack-loading img { position:absolute;inset:0;width:100%;height:100%;object-fit:cover; }
-.cz-stack-loading > span { position:relative;display:flex;align-items:center;gap:14px;padding:8px 16px;border-radius:999px;background:rgba(6,8,10,.62); }
+.cz-stack-loading > span { position:relative;display:flex;align-items:center;gap:14px;padding:8px 16px;border-radius:999px;background:rgba(6,8,10,.72); }
 .cz-stack-loading button { min-height:34px;padding:0 14px;background:transparent;color:#f4f0e8;border:1px solid rgba(244,240,232,.3);border-radius:6px; }
 .cz-stack[data-ready=true] .cz-stack-loading { opacity:0;pointer-events:none; }
 .cz-stack-loading-act { z-index:20;align-items:center;padding:0; }
 
-.cz-stack-plaque { position:absolute;z-index:6;top:var(--experience-safe-top,78px);left:max(28px,env(safe-area-inset-left));display:grid;gap:9px;justify-items:start;max-width:min(480px,44vw);pointer-events:none;text-shadow:0 1px 10px rgba(0,0,0,.85); }
-.cz-stack-plaque > span { color:var(--cz-warm);font-size:11px;font-weight:650;letter-spacing:.16em;text-transform:uppercase; }
-.cz-stack-plaque strong { font-family:var(--serif);font-size:clamp(23px,2.4vw,34px);font-weight:450;line-height:1.22;letter-spacing:.01em;text-wrap:balance;animation:cz-rise .5s ease both; }
-.cz-stack-plaque p { margin:0;max-width:30em;color:var(--cz-muted);font-size:14px;line-height:1.62;animation:cz-rise .5s .08s ease both; }
-@media (min-width:1600px) { .cz-stack-plaque p { font-size:15px; } }
+/* Title block: on a plate, so the lead stays readable over the bright corner of the chip. */
+.cz-stack-plaque { position:absolute;z-index:6;top:calc(var(--experience-safe-top,78px) - 10px);left:max(14px,calc(env(safe-area-inset-left) + 14px));display:grid;gap:8px;justify-items:start;max-width:min(540px,46vw);
+ padding:11px 16px 14px;border-radius:12px;background:linear-gradient(180deg,rgba(6,9,12,.8),rgba(6,9,12,.7));pointer-events:none;text-shadow:0 1px 6px rgba(0,0,0,.6); }
+.cz-stack-plaque > span { color:var(--cz-warm);font-size:13px;font-weight:650;letter-spacing:.14em;text-transform:uppercase; }
+.cz-stack-plaque strong { font-family:var(--serif);font-size:clamp(26px,2.5vw,36px);font-weight:450;line-height:1.2;letter-spacing:.01em;text-wrap:balance;animation:cz-rise .5s ease both; }
+.cz-stack-plaque p { margin:0;max-width:31em;color:var(--cz-muted);font-size:16px;line-height:1.6;animation:cz-rise .5s .08s ease both; }
+@media (min-width:1600px) { .cz-stack-plaque p { font-size:17px; } }
 @keyframes cz-rise { from { opacity:0;transform:translateY(6px); } to { opacity:1;transform:none; } }
 @keyframes cz-fade { from { opacity:0; } to { opacity:1; } }
+/* Phones: “Notes and ruler” opens the sheet with the longer texts. */
+.cz-stack-more { pointer-events:auto;display:inline-flex;align-items:center;gap:6px;min-height:36px;margin-top:-2px;padding:0 12px;border:1px solid rgba(244,240,232,.26);border-radius:999px;background:rgba(255,255,255,.05);color:#fff4e2;font-size:14px;text-shadow:none; }
+.cz-stack-more[aria-expanded=true] svg { transform:rotate(180deg); }
 
 .cz-stack-labels { position:absolute;inset:0;z-index:4;pointer-events:none; }
 .cz-stack-labels svg { position:absolute;inset:0;width:100%;height:100%;overflow:visible; }
@@ -339,66 +347,151 @@
 .cz-stack-labels circle { fill:#ffe6bd;stroke:rgba(0,0,0,.6);stroke-width:1; }
 .cz-stack-dim { transition:opacity .45s ease; }
 .cz-stack-dim line { stroke:#ffe6bd;stroke-width:2;filter:drop-shadow(0 0 2px rgba(0,0,0,.8)); }
-.cz-stack-label { position:absolute;left:0;top:0;display:grid;gap:3px;max-width:230px;padding:6px 10px;border-radius:7px;background:rgba(8,10,12,.84);color:#fff8ee;white-space:nowrap;opacity:0;
+/* The plate grows with its text (long notes wrap inside it instead of running off its end). */
+.cz-stack-label { position:absolute;left:0;top:0;display:grid;gap:3px;width:max-content;max-width:min(360px,40vw);padding:7px 12px 8px;border-radius:8px;background:rgba(8,10,12,.9);color:#fff8ee;white-space:normal;opacity:0;
  transform:translate(calc(var(--ax,0px) + var(--dx,0px) + var(--sx,0px)),calc(var(--ay,0px) + var(--dy,0px) + var(--sy,0px))) translateY(-50%);
  text-shadow:0 1px 3px rgba(0,0,0,.6);transition:opacity .45s ease; }
 .cz-stack-label.is-left { text-align:right;translate:-100% 0; }
+.cz-stack-label strong { font-size:16px;font-weight:600;line-height:1.3; }
+.cz-stack-label small { font-size:16px;line-height:1.4;color:rgba(255,240,218,.95); }
+/* A tap on a block that already has its label: the label answers. */
+.cz-stack-label.is-flash { animation:cz-flash 1.4s ease; }
+@keyframes cz-flash { 0%,100% { box-shadow:none; } 25%,60% { box-shadow:0 0 0 2px rgba(255,230,189,.85),0 0 22px rgba(255,214,150,.45); } }
 /* Scan tags: small pills that ride with the slit along the edge of the field. */
-.cz-stack-label.is-tag { translate:-50% 0;padding:3px 9px;border-radius:999px;background:rgba(8,10,12,.66);transition:opacity .25s ease; }
-.cz-stack-label.is-tag strong { font-size:14px;font-weight:600;color:#ffe9c4; }
-.cz-stack-label strong { font-size:14px;font-weight:600;line-height:1.3; }
-.cz-stack-label small { font-size:14px;line-height:1.35;color:rgba(255,240,218,.94); }
+.cz-stack-label.is-tag { translate:-50% 0;padding:4px 11px;border-radius:999px;background:rgba(8,10,12,.82);white-space:nowrap;max-width:none;transition:opacity .25s ease; }
+.cz-stack-label.is-tag strong { font-size:16px;font-weight:600;color:#ffe9c4; }
 
-.cz-stack-readout { position:absolute;z-index:6;left:max(28px,env(safe-area-inset-left));bottom:max(28px,env(safe-area-inset-bottom));display:grid;gap:10px;justify-items:start;pointer-events:none;text-shadow:0 1px 8px rgba(0,0,0,.9);max-width:min(620px,56vw); }
-.cz-stack-layer { display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 10px;animation:cz-rise .4s ease both; }
-.cz-stack-layer span { font-size:17px;font-weight:600; }
-.cz-stack-layer b { font:500 13px/1 ui-monospace,SFMono-Regular,Menlo,monospace;color:rgba(244,240,232,.7);letter-spacing:.04em; }
-.cz-stack-layer em { font-size:14px;font-style:normal;color:var(--cz-warm); }
-.cz-stack-layer small { flex-basis:100%;font-size:14px;line-height:1.45;color:rgba(248,244,236,.92); }
-.cz-stack-layer i { flex-basis:100%;font-size:15px;font-style:normal;font-weight:600;color:#ffe2b0;animation:cz-rise .3s ease both; }
-.cz-stack-facts { display:grid;gap:3px;justify-items:start;padding:9px 13px;border-radius:9px;background:rgba(6,9,12,.86);font-size:14px;line-height:1.48;color:rgba(248,244,236,.93);text-shadow:none; }
-/* Separators sit at the end of an item, so a wrapped line never starts with one. */
+.cz-stack-readout { position:absolute;z-index:6;left:max(14px,calc(env(safe-area-inset-left) + 14px));bottom:max(24px,env(safe-area-inset-bottom));display:grid;gap:8px;justify-items:start;pointer-events:none;text-shadow:0 1px 6px rgba(0,0,0,.7);max-width:min(660px,52vw); }
+.cz-stack-layer { display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 10px;padding:9px 14px 10px;border-radius:10px;background:var(--cz-plate);animation:cz-rise .4s ease both; }
+.cz-stack-layer span { font-size:19px;font-weight:600; }
+.cz-stack-layer b { font:500 14px/1 ui-monospace,SFMono-Regular,Menlo,monospace;color:rgba(244,240,232,.78);letter-spacing:.04em; }
+.cz-stack-layer em { font-size:16px;font-style:normal;color:var(--cz-warm); }
+.cz-stack-layer small { flex-basis:100%;font-size:16px;line-height:1.45;color:rgba(248,244,236,.94); }
+.cz-stack-layer i { flex-basis:100%;font-size:17px;font-style:normal;font-weight:600;color:#ffe2b0;animation:cz-rise .3s ease both; }
+.cz-stack-facts { display:grid;gap:3px;justify-items:start;padding:9px 14px 10px;border-radius:10px;background:var(--cz-plate);font-size:16px;line-height:1.5;color:rgba(248,244,236,.95);text-shadow:none; }
+.cz-stack-caveats { pointer-events:auto; }
+.cz-stack-caveats summary { cursor:pointer;color:var(--cz-warm);font-size:15px;list-style:none;min-height:28px;display:flex;align-items:center;gap:6px; }
+.cz-stack-caveats summary::-webkit-details-marker { display:none; }
+.cz-stack-caveats summary::before { content:'▸';font-size:12px;transition:transform .2s; }
+.cz-stack-caveats[open] summary::before { transform:rotate(90deg); }
+.cz-stack-caveats span { display:block; }
 
-.cz-stack-scale { display:inline-flex;align-items:center;gap:8px; }
-.cz-stack-scale i { display:block;height:7px;border:1.5px solid rgba(244,240,232,.86);border-top:0;min-width:8px; }
-.cz-stack-scale b { font:500 13px ui-monospace,SFMono-Regular,Menlo,monospace;color:#f4f0e8; }
+.cz-stack-scale { display:inline-flex;align-items:center;gap:8px;min-height:22px; }
+.cz-stack-scale i { display:block;height:7px;border:1.5px solid rgba(244,240,232,.9);border-top:0;min-width:8px; }
+.cz-stack-scale b { font:500 14px ui-monospace,SFMono-Regular,Menlo,monospace;color:#f4f0e8; }
 
 .cz-stack-bar { position:absolute;z-index:7;right:max(24px,env(safe-area-inset-right));bottom:max(24px,env(safe-area-inset-bottom));display:flex;align-items:center;gap:4px;padding:4px;
- background:rgba(9,11,14,.82);border:1px solid rgba(244,240,232,.12);border-radius:10px; }
+ background:rgba(9,11,14,.86);border:1px solid rgba(244,240,232,.12);border-radius:10px; }
 .cz-stack-shots,.cz-stack-links { display:flex;gap:2px; }
-.cz-stack-bar button { min-height:36px;padding:0 12px;border:0;border-radius:7px;background:transparent;color:rgba(244,240,232,.78);font-size:13px;white-space:nowrap;transition:background .15s; }
+.cz-stack-bar button { min-height:38px;padding:0 12px;border:0;border-radius:7px;background:transparent;color:rgba(244,240,232,.84);font-size:14px;white-space:nowrap;transition:background .15s; }
 .cz-stack-bar button:hover { color:#fff;background:rgba(255,255,255,.06); }
 .cz-stack-shots button[aria-pressed=true] { color:#16110a;background:linear-gradient(180deg,#f3d6a4,#ddb173); }
-.cz-stack-bar .cz-stack-icon { flex:0 0 auto;width:36px;padding:0;display:grid;place-items:center; }
+.cz-stack-shots .cz-short { display:none; }
+.cz-stack-bar .cz-stack-icon { flex:0 0 auto;width:38px;padding:0;display:grid;place-items:center; }
 .cz-stack-sep { flex:0 0 auto;width:1px;height:18px;background:rgba(244,240,232,.16);margin:0 4px; }
-.cz-stack-bar .cz-stack-link { display:inline-flex;align-items:center;gap:5px;color:rgba(244,240,232,.72);font-size:13px;padding:0 10px; }
+.cz-stack-bar .cz-stack-link { display:inline-flex;align-items:center;gap:5px;color:rgba(244,240,232,.8);font-size:14px;padding:0 10px; }
 
-.cz-stack-steps { position:absolute;z-index:6;right:max(24px,env(safe-area-inset-right));top:50%;transform:translateY(-50%);margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:2px; }
-.cz-stack-steps button { position:relative;display:grid;grid-template-columns:auto;align-items:baseline;justify-content:end;min-width:64px;min-height:34px;padding:4px 10px 8px;border:0;border-radius:7px;background:rgba(8,10,12,.6);text-align:right;color:rgba(244,240,232,.62); }
+/* Level buttons of the scan, compact (phones and short screens; the ruler takes their place elsewhere). */
+.cz-stack-steps { position:absolute;z-index:6;right:max(24px,env(safe-area-inset-right));top:50%;transform:translateY(-50%);margin:0;padding:0;list-style:none;display:none;flex-direction:column;gap:2px; }
+.cz-stack-steps button { position:relative;display:grid;grid-template-columns:auto;align-items:baseline;justify-content:end;min-width:64px;min-height:36px;padding:4px 10px 8px;border:0;border-radius:7px;background:rgba(8,10,12,.72);text-align:right;color:rgba(244,240,232,.7); }
 .cz-stack-steps button span { position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap; }
-.cz-stack-steps button span { font-size:14px;font-weight:550; }
-.cz-stack-steps button b { font:500 13px ui-monospace,SFMono-Regular,Menlo,monospace;color:inherit;opacity:.9; }
+.cz-stack-steps button b { font:500 14px ui-monospace,SFMono-Regular,Menlo,monospace;color:inherit;opacity:.95; }
 /* A thickness bar at true proportion (met5 = full width). */
 .cz-stack-steps button i { position:absolute;right:10px;bottom:4px;height:2px;width:calc(var(--t) * .44);min-width:2px;background:currentColor;opacity:.55;border-radius:1px; }
-.cz-stack-steps li[data-done=true] button { color:rgba(244,240,232,.82); }
-.cz-stack-steps li[data-on=true] button { color:var(--cz-warm);background:rgba(36,28,16,.62); }
+.cz-stack-steps li[data-done=true] button { color:rgba(244,240,232,.86); }
+.cz-stack-steps li[data-on=true] button { color:var(--cz-warm);background:rgba(36,28,16,.72); }
 .cz-stack-steps li[data-on=true] button i { opacity:1;box-shadow:0 0 8px rgba(236,196,138,.8); }
 .cz-stack-steps button:hover { color:#fff; }
 
+/* The height ruler: the wiring stack at true scale, at the right edge (the scan's level buttons are its conductors). */
+.cz-stack-ruler { position:absolute;z-index:6;right:max(24px,env(safe-area-inset-right));top:50%;transform:translateY(-54%); }
+.cz-ruler { margin:0;display:grid;gap:6px;padding:10px 14px 10px 10px;border-radius:12px;background:rgba(7,9,12,.86);border:1px solid rgba(244,240,232,.1);color:#f4f0e8;font-variant-numeric:tabular-nums; }
+.cz-ruler figcaption { display:grid;gap:1px;padding-left:4px; }
+.cz-ruler figcaption b { font-size:16px;font-weight:600; }
+.cz-ruler figcaption small { font-size:13px;color:rgba(244,240,232,.8); }
+.cz-ruler-body { position:relative;width:206px; }
+.cz-ruler svg { position:absolute;left:0;top:0;overflow:visible; }
+.cz-ruler svg text { fill:rgba(244,240,232,.82);font:500 13px ui-monospace,SFMono-Regular,Menlo,monospace; }
+.cz-ruler-axis,.cz-ruler-tick { stroke:rgba(244,240,232,.55);stroke-width:1.2; }
+.cz-ruler-top { stroke:#ffe2b0;stroke-width:1.5;stroke-dasharray:3 2; }
+.cz-ruler .is-metal rect { fill:#c9ced4; }
+.cz-ruler .is-tin rect { fill:#c9a55a; }
+.cz-ruler-plug { stroke:#8f8a83;stroke-width:4;stroke-dasharray:2 2; }
+.cz-ruler-lead { fill:none;stroke:rgba(244,240,232,.3);stroke-width:1; }
+.cz-ruler g[data-on=true] rect { fill:#ffd79a; }
+.cz-ruler g[data-on=true] .cz-ruler-lead { stroke:#ffd79a; }
+.cz-ruler-rows { position:absolute;top:0;right:0;margin:0;padding:0;list-style:none; }
+.cz-ruler-rows li { position:absolute;left:0;right:0;display:flex;align-items:center; }
+.cz-ruler-rows li b,.cz-ruler-rows li span { font:500 14px ui-monospace,SFMono-Regular,Menlo,monospace; }
+.cz-ruler-rows li b { min-width:3.6em;color:#f6f1e8;font-weight:600; }
+.cz-ruler-rows li span { color:rgba(244,240,232,.86); }
+.cz-ruler-rows li[data-kind=hole] b { color:rgba(244,240,232,.72);font-weight:500; }
+.cz-ruler-rows li[data-kind=hole] span { color:rgba(244,240,232,.7); }
+.cz-ruler-rows button { display:flex;align-items:center;width:100%;height:100%;margin:0 -6px;padding:0 6px;border:0;border-radius:6px;background:transparent;color:inherit;text-align:left; }
+.cz-ruler-rows button:hover { background:rgba(255,255,255,.07); }
+.cz-ruler-rows li[data-on=true] button { background:rgba(60,44,20,.8); }
+.cz-ruler-rows li[data-on=true] b,.cz-ruler-rows li[data-on=true] span { color:#ffd79a; }
+.cz-ruler-total { margin:0;display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:5px 2px 0 4px;border-top:1px solid rgba(244,240,232,.14);font-size:14px;color:rgba(244,240,232,.86); }
+.cz-ruler-total b { font:600 16px ui-monospace,SFMono-Regular,Menlo,monospace;color:#ffe2b0; }
+.cz-ruler[data-compact=true] { padding:8px 10px;background:rgba(255,255,255,.03); }
+.cz-ruler[data-compact=true] .cz-ruler-body { width:190px; }
+.cz-ruler[data-compact=true] .cz-ruler-rows li b,.cz-ruler[data-compact=true] .cz-ruler-rows li span { font-size:13px; }
+/* Short screens: the ruler lives in the sheet; the scan keeps its compact level buttons. */
+@media (max-height:700px),(max-width:1100px) {
+ .cz-stack-ruler { display:none; }
+ .cz-stack-steps { display:flex; }
+}
+
 /* After each level: its name, large, for a moment. */
-.cz-stack-card { position:absolute;z-index:5;left:50%;top:46%;transform:translate(-50%,-50%);display:grid;justify-items:center;gap:6px;padding:14px 22px;border-radius:12px;background:rgba(8,10,12,.58);pointer-events:none;animation:cz-card 1s ease both;text-shadow:0 1px 8px rgba(0,0,0,.8); }
+.cz-stack-card { position:absolute;z-index:5;left:50%;top:46%;transform:translate(-50%,-50%);display:grid;justify-items:center;gap:6px;padding:14px 22px;border-radius:12px;background:rgba(8,10,12,.7);pointer-events:none;animation:cz-card 1s ease both;text-shadow:0 1px 8px rgba(0,0,0,.8); }
 .cz-stack-card b { font-family:var(--serif);font-size:30px;font-weight:450; }
-.cz-stack-card span { font-size:14px;color:var(--cz-warm); }
+.cz-stack-card span { font-size:16px;color:var(--cz-warm); }
 @keyframes cz-card { 0% { opacity:0;transform:translate(-50%,-44%); } 18%,78% { opacity:1;transform:translate(-50%,-50%); } 100% { opacity:0; } }
 
+/* The phone sheet: the lead, every fact and the ruler, above the bar. */
+.cz-stack-sheet { position:absolute;z-index:8;left:10px;right:10px;bottom:calc(max(10px,env(safe-area-inset-bottom)) + 112px);max-height:min(62vh,560px);overflow-y:auto;overscroll-behavior:contain;
+ display:grid;gap:10px;padding:14px 16px 16px;border-radius:14px;background:rgba(8,10,13,.96);border:1px solid rgba(244,240,232,.14);color:#f4f0e8;animation:cz-rise .25s ease both; }
+.cz-stack-sheet p { margin:0;font-size:16px;line-height:1.6;color:rgba(248,244,236,.95); }
+.cz-stack-sheet .cz-stack-sheet-note { font-size:15px;color:rgba(248,244,236,.88); }
+.cz-stack-sheet ul { margin:0;padding:0 0 0 18px;display:grid;gap:4px;font-size:15px;line-height:1.5;color:rgba(248,244,236,.9); }
+
+/* Tap-to-identify: a dot at the point, the tag beside it, kept inside the screen. */
+.cz-stack-pick-layer { position:absolute;inset:0;z-index:6;pointer-events:none; }
+.cz-stack-pick-dot { position:absolute;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;background:#ffe6bd;box-shadow:0 0 0 3px rgba(255,230,189,.3),0 0 0 1px rgba(0,0,0,.5);animation:cz-pick 4.2s ease both; }
+.cz-stack-pick { position:absolute;left:0;top:0;display:grid;gap:3px;width:max-content;max-width:min(320px,calc(100vw - 24px));padding:8px 12px 9px;border-radius:9px;background:rgba(6,9,12,.92);border:1px solid rgba(255,236,206,.16);color:#fff8ee;
+ transform:translate(var(--tx),var(--ty));animation:cz-pick 4.2s ease both; }
+.cz-stack-pick strong { font-size:16px;font-weight:600;line-height:1.3; }
+.cz-stack-pick small { font-size:15px;line-height:1.4;color:rgba(255,240,218,.95); }
+@keyframes cz-pick { 0% { opacity:0; } 5%,88% { opacity:1; } 100% { opacity:0; } }
+/* The next shot along, after a while on the opening. */
+.cz-stack-shots button[data-next=true]:not([aria-pressed=true]) { animation:cz-nudge 2.4s ease-in-out 3; }
+@keyframes cz-nudge { 0%,100% { box-shadow:none; } 50% { box-shadow:0 0 0 1px rgba(243,214,164,.7),0 0 18px rgba(243,214,164,.45);color:#fff; } }
+
+/* The gesture hint plays over the die's lower right (where the opening asks to push in), in a
+   quiet outline that never outshines the chip; on touch screens it is a fingertip, not a mouse arrow. */
+.cz-stack-hint-spot { position:absolute;left:56%;top:52%;width:18%;height:16%;pointer-events:none;visibility:hidden; }
+.cz-stack .ghost-cursor { width:34px;height:34px;color:rgba(255,246,232,.92);background:rgba(10,13,16,.5);border:1.5px solid rgba(255,240,218,.62);box-shadow:0 2px 10px rgba(0,0,0,.35);font-size:16px; }
+.cz-stack .ghost-label { font-size:14px;padding:6px 12px;background:rgba(6,9,12,.86);border-color:rgba(255,240,218,.2); }
+@media (pointer:coarse) {
+ .cz-stack .ghost-cursor { border-radius:50%; }
+ .cz-stack .ghost-cursor svg { display:none; }
+ .cz-stack .ghost-cursor::after { content:'';width:12px;height:12px;border-radius:50%;background:rgba(255,246,232,.85); }
+}
+
 @media (max-width:720px) {
- .cz-stack-plaque { left:16px;right:16px;max-width:none;gap:6px; }
- .cz-stack-plaque strong { font-size:23px; }
- .cz-stack-plaque p { font-size:13px;line-height:1.55; }
- .cz-stack-readout { left:14px;right:14px;max-width:none;bottom:calc(max(10px,env(safe-area-inset-bottom)) + 108px);gap:7px; }
- .cz-stack-facts { gap:3px 14px; }
-    .cz-stack-layer span { font-size:15px; }
- .cz-stack-layer em { font-size:13px; }
+ .cz-stack-plaque { left:10px;right:10px;max-width:none;gap:6px;padding:9px 12px 11px; }
+ .cz-stack-plaque > span { font-size:13px;letter-spacing:.1em; }
+ .cz-stack-plaque strong { font-size:24px; }
+ .cz-stack-plaque p { font-size:16px;line-height:1.5; }
+ .cz-stack[data-folded=true] .cz-stack-plaque p { display:none; }
+ .cz-stack-readout { left:10px;right:10px;max-width:none;bottom:calc(max(10px,env(safe-area-inset-bottom)) + 112px);gap:6px; }
+ .cz-stack-layer { padding:7px 11px 8px;gap:2px 8px; }
+ .cz-stack-layer span { font-size:17px; }
+ .cz-stack-layer em { font-size:15px; }
+ .cz-stack-layer small { display:none; }
+ .cz-stack-layer i { font-size:16px; }
+ .cz-stack-facts { gap:2px;padding:7px 11px 8px;font-size:15px; }
+ .cz-stack-more-fact,.cz-stack-caveats { display:none !important; }
  /* Two rows: the ways onward on top, the shots and the camera below. */
  .cz-stack-bar { left:10px;right:10px;bottom:max(10px,env(safe-area-inset-bottom));display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-areas:'links links links' 'shots play reset';gap:4px; }
  .cz-stack-shots { grid-area:shots;min-width:0; }
@@ -408,17 +501,26 @@
  .cz-stack-sep { display:none; }
  .cz-stack-links { grid-area:links;border-bottom:1px solid rgba(244,240,232,.1);padding-bottom:4px; }
  .cz-stack-links .cz-stack-link { flex:1 1 0;justify-content:center;min-width:0; }
- .cz-stack-bar button { min-height:44px;font-size:13px; }
+ .cz-stack-bar button { min-height:44px;font-size:15px; }
  .cz-stack-bar .cz-stack-icon { width:44px; }
- .cz-stack-steps { right:6px;top:44%; }
- .cz-stack-steps button { min-width:0;min-height:30px;padding:2px 8px 6px;grid-template-columns:auto; }
+ .cz-stack-steps { right:6px;top:50%; }
+ .cz-stack-steps button { min-width:0;min-height:34px;padding:2px 8px 6px;grid-template-columns:auto; }
  .cz-stack-steps button span { display:none; }
- .cz-stack-steps button b { font-size:12px;opacity:1; }
+ .cz-stack-steps button b { font-size:13px;opacity:1; }
  .cz-stack-steps button i { right:8px; }
- .cz-stack-label { padding:5px 8px;max-width:180px;white-space:normal; }
- .cz-stack-label strong { font-size:13px; }
- .cz-stack-label small { font-size:11.5px; }
+ .cz-stack-label { padding:5px 9px 6px;max-width:min(240px,62vw); }
+ .cz-stack-label strong { font-size:15px; }
+ .cz-stack-label small { font-size:14px; }
+ .cz-stack-label.is-tag strong { font-size:14px; }
  .cz-stack-card b { font-size:24px; }
+ .cz-stack-pick strong { font-size:16px; }
+ .cz-stack-pick small { font-size:14px; }
+ .cz-stack-hint-spot { left:40%;top:46%;width:30%;height:14%; }
+}
+/* The narrowest phones: the shot buttons use their short names. */
+@media (max-width:400px) {
+ .cz-stack-shots .cz-full { display:none; }
+ .cz-stack-shots .cz-short { display:inline; }
 }
 /* Medium widths: the readout sits above the bar instead of beside it. */
 @media (min-width:721px) and (max-width:1180px) {
@@ -426,19 +528,24 @@
 }
 /* Phones on their side: little height, so the title block and the readout tighten. */
 @media (min-width:721px) and (max-height:520px) {
- .cz-stack-plaque { top:56px;gap:4px;max-width:min(420px,48vw); }
- .cz-stack-plaque strong { font-size:20px; }
- .cz-stack-plaque p { font-size:12.5px;line-height:1.45; }
+ .cz-stack-plaque { top:50px;gap:4px;max-width:min(440px,48vw);padding:7px 12px 9px; }
+ .cz-stack-plaque strong { font-size:21px; }
+ .cz-stack-plaque p { font-size:14px;line-height:1.45; }
+ .cz-stack[data-folded=true] .cz-stack-plaque p { display:none; }
  .cz-stack-readout { bottom:calc(max(12px,env(safe-area-inset-bottom)) + 52px);gap:5px; }
+ .cz-stack-layer small,.cz-stack-more-fact,.cz-stack-caveats { display:none !important; }
  .cz-stack-bar { bottom:max(8px,env(safe-area-inset-bottom)); }
  .cz-stack-bar button { min-height:40px; }
  .cz-stack-steps { top:52%; }
- .cz-stack-steps button { min-height:28px;padding-top:2px;padding-bottom:5px; }
+ .cz-stack-steps button { min-height:30px;padding-top:2px;padding-bottom:5px; }
  .cz-stack-steps button span { display:none; }
+ .cz-stack-sheet { left:auto;right:10px;width:min(420px,60vw);top:50px;bottom:60px;max-height:none; }
 }
 @media (prefers-reduced-motion:reduce) {
- .cz-stack-plaque strong,.cz-stack-plaque p,.cz-stack-layer,.cz-stack-card { animation:none; }
+ .cz-stack-plaque strong,.cz-stack-plaque p,.cz-stack-layer,.cz-stack-card,.cz-stack-sheet { animation:none; }
  .cz-stack-loading,.cz-stack-label { transition:none; }
+ .cz-stack-pick,.cz-stack-pick-dot,.cz-stack-label.is-flash { animation:none; }
+ .cz-stack-shots button[data-next=true] { animation:none;box-shadow:0 0 0 1px rgba(243,214,164,.7); }
 }
 
 /* Phones on their side (journey and adder): the desktop layout stacks the panel, the scale rail and
@@ -463,15 +570,3 @@
  .cz-logic-controls { margin-top:0;padding:12px 14px; }
  .cz-network-wrap,.cz-network { max-height:210px; }
 }
-
-/* Tap-to-identify: a small tag at the tapped point. */
-.cz-stack-pick { position:absolute;z-index:6;left:0;top:0;display:grid;gap:2px;max-width:260px;padding:7px 11px 7px 12px;border-radius:8px;background:rgba(6,9,12,.88);color:#fff8ee;pointer-events:none;
- transform:translate(calc(var(--px) + 14px),calc(var(--py) - 50%));animation:cz-pick 3.8s ease both; }
-.cz-stack-pick i { position:absolute;left:-14px;top:50%;width:8px;height:8px;margin-top:-4px;border-radius:50%;background:#ffe6bd;box-shadow:0 0 0 3px rgba(255,230,189,.28); }
-.cz-stack-pick strong { font-size:14px;font-weight:600; }
-.cz-stack-pick small { font-size:14px;line-height:1.35;color:rgba(255,240,218,.94); }
-@keyframes cz-pick { 0% { opacity:0; } 6%,86% { opacity:1; } 100% { opacity:0; } }
-/* The next shot along, after a while on the opening. */
-.cz-stack-shots button[data-next=true]:not([aria-pressed=true]) { animation:cz-nudge 2.4s ease-in-out 3; }
-@keyframes cz-nudge { 0%,100% { box-shadow:none; } 50% { box-shadow:0 0 0 1px rgba(243,214,164,.7),0 0 18px rgba(243,214,164,.45);color:#fff; } }
-@media (prefers-reduced-motion:reduce) { .cz-stack-pick { animation:none; } .cz-stack-shots button[data-next=true] { animation:none;box-shadow:0 0 0 1px rgba(243,214,164,.7); } }
