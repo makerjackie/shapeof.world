@@ -468,33 +468,47 @@ export class ScaleRenderer {
       return
     }
     this.setProjection(perspectiveElements(vp.fovY, vp.width / vp.height, near * 0.5, far * 2))
-    gl.render(this.probeScene, this.camera)
-    if (!measure) return
+    if (!measure) {
+      gl.render(this.probeScene, this.camera)
+      return
+    }
+    // Read each probe's 64×64 window before and after drawing the markers: the markers are
+    // the only change, so the centroid of the change is the marker, whatever the scene's colours.
     const ctx = gl.getContext()
     const W = gl.domElement.width
     const H = gl.domElement.height
+    const windows = this.chosen.map((c) => {
+      const gx0 = Math.max(0, Math.min(W - 64, Math.floor(c.ref[0]) - 32))
+      const gy0 = Math.max(0, Math.min(H - 64, H - Math.floor(c.ref[1]) - 32))
+      const before = new Uint8Array(64 * 64 * 4)
+      ctx.readPixels(gx0, gy0, 64, 64, ctx.RGBA, ctx.UNSIGNED_BYTE, before)
+      return { gx0, gy0, before }
+    })
+    gl.render(this.probeScene, this.camera)
     const buf = new Uint8Array(64 * 64 * 4)
     const readings: ProbeReading[] = []
     this.chosen.forEach((c, i) => {
       const colour = PROBE_COLOURS[i]
-      const on = [(colour >> 16) & 255, (colour >> 8) & 255, colour & 255].map((v) => v > 0)
-      const gx0 = Math.max(0, Math.min(W - 64, Math.floor(c.ref[0]) - 32))
-      const gy0 = Math.max(0, Math.min(H - 64, H - Math.floor(c.ref[1]) - 32))
+      const { gx0, gy0, before } = windows[i]
       ctx.readPixels(gx0, gy0, 64, 64, ctx.RGBA, ctx.UNSIGNED_BYTE, buf)
+      const target = [(colour >> 16) & 255, (colour >> 8) & 255, colour & 255]
       let sw = 0
       let sx = 0
       let sy = 0
       for (let iy = 0; iy < 64; iy++) {
         for (let ix = 0; ix < 64; ix++) {
           const o = (iy * 64 + ix) * 4
-          let lo = 255
-          let hi = 0
+          // Coverage: how far the pixel moved from the scene toward the marker colour.
+          let num = 0
+          let den = 0
           for (let ch = 0; ch < 3; ch++) {
-            if (on[ch]) lo = Math.min(lo, buf[o + ch])
-            else hi = Math.max(hi, buf[o + ch])
+            const d = target[ch] - before[o + ch]
+            num += (buf[o + ch] - before[o + ch]) * d
+            den += d * d
           }
-          const w = (lo - hi) / 255 - 0.08
-          if (w <= 0) continue
+          if (den < 900) continue
+          const w = num / den
+          if (w <= 0.03) continue
           sw += w
           sx += w * (gx0 + ix + 0.5)
           sy += w * (H - (gy0 + iy) - 0.5)

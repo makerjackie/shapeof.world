@@ -12,6 +12,7 @@
  * shots  one 1440×900 screenshot per decade, plus three 390×844 @2x phone shots.
  * sink   contact sheet frames every 0.1 decade from −3.0 to −5.2 (the focus sink).
  * list   screenshots at the given s values.
+ * naive  the same views through the dbg:naive control (absolute metres, logarithmic depth).
  * Writes results.json and PNGs into OUT.
  */
 import { mkdirSync, writeFileSync } from 'node:fs'
@@ -154,8 +155,8 @@ async function perf() {
   await ctx.close()
 }
 
-async function shotsAt(list, prefix, viewport = { width: 1440, height: 900 }, mobile = false) {
-  const { ctx, page } = await open(viewport, '', mobile)
+async function shotsAt(list, prefix, viewport = { width: 1440, height: 900 }, mobile = false, extra = '') {
+  const { ctx, page } = await open(viewport, extra, mobile)
   for (const s of list) {
     await setS(page, s)
     await frames(page, 20)
@@ -184,6 +185,8 @@ try {
   if (mode === 'all' || mode === 'shots') await shots()
   if (mode === 'all' || mode === 'sink') await sink()
   if (mode === 'list') await shotsAt(process.argv[3].split(',').map(Number), 'at_')
+  // The control: absolute metres + logarithmic depth, same scenes.
+  if (mode === 'naive') await shotsAt([7, 4, 0.25, -1, -2, -3, -4.4], 'naive_', undefined, false, ',dbg:naive')
 } finally {
   results.errors = errors.slice(0, 20)
   writeFileSync(resolve(OUT, `results-${mode}.json`), JSON.stringify(results, null, 1))

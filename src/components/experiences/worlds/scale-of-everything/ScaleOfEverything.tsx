@@ -13,6 +13,10 @@ import { fieldHeightM, humanLength, powerOfTen } from './format'
 import { SpikeCanvas, type DebugMode, type Hud } from './scene/SpikeCanvas'
 
 const DEBUG_MODES: DebugMode[] = ['none', 'naive', 'bigmesh', 'k']
+/** Poster frame: living cells under the skin, the deepest stop of the spike. */
+const POSTER_S = -4.5
+/** The site's poster capture marks its browser with this cookie: hold a still, real frame. */
+const isPosterCapture = () => typeof document !== 'undefined' && /(?:^|;\s*)oneworld-poster-capture=1/.test(document.cookie)
 const round = (v: number, d: number) => Math.round(v * 10 ** d) / 10 ** d
 
 export function ScaleOfEverything({ controls }: { controls: ExperienceControls }) {
@@ -27,14 +31,15 @@ export function ScaleOfEverything({ controls }: { controls: ExperienceControls }
   const [rings, setRings] = useState(() => readBoolean(incoming, 'rings', true))
   const [controller] = useState(() => {
     const shared = 'z' in incoming
+    const poster = !shared && isPosterCapture()
     const c = new Controller(
-      readNumber(incoming, 'z', PERSON_S, { min: SPIKE_S_MIN, max: SPIKE_S_MAX }),
+      readNumber(incoming, 'z', poster ? POSTER_S : PERSON_S, { min: SPIKE_S_MIN, max: SPIKE_S_MAX }),
       reduced,
       readNumber(incoming, 'y', 0, { min: -Math.PI * 4, max: Math.PI * 4 }),
       readNumber(incoming, 'p', 0, { min: -1.39, max: 1.39 }),
     )
     // Opening: already moving (the tour), unless the link pins a view or motion is reduced.
-    if (!shared && !probe && !reduced) c.play()
+    if (!shared && !poster && !probe && !reduced) c.play()
     return c
   })
   const [hud, setHud] = useState<Hud | null>(null)

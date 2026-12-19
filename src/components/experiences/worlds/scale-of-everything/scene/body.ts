@@ -27,6 +27,7 @@ uniform vec2 uTileOffM;
 uniform float uUnitM;
 uniform vec3 uBase;
 uniform float uRings;
+uniform float uPatchHalfM;
 float octave(vec2 p, float size, float amp, float fw) {
   // Each octave turned and shifted by its own amount so the value-noise grids never line up.
   float a = fract(size * 0.6180339) * 6.2831853;
@@ -41,6 +42,11 @@ void main() {
   float v = octave(pM, 2300.0, 0.55, fw) + octave(pM, 310.0, 0.45, fw) + octave(pM, 41.0, 0.35, fw)
           + octave(pM, 5.7, 0.3, fw) + octave(pM, 0.8, 0.3, fw) + octave(pM, 0.11, 0.35, fw) + octave(pM, 0.016, 0.35, fw);
   float g = octave(pM + 71.0, 900.0, 0.8, fw) + octave(pM - 13.0, 120.0, 0.6, fw) + octave(pM + 3.1, 1.9, 0.5, fw);
+  // Toward the patch edge the texture settles to the Earth's flat cell colour (a spatial blend,
+  // the same at every scale), so the patch outline never shows from orbit.
+  float edge = 1.0 - smoothstep(0.45, 0.95, max(abs(pM.x), abs(pM.y)) / uPatchHalfM);
+  v *= edge;
+  g *= edge;
   vec3 tint = vec3(1.0 - 0.25 * g, 1.0 + 0.35 * g, 1.0 - 0.4 * g);
   vec3 albedo = uBase * tint * (1.0 + v);
   vec3 col = sunShade(albedo, normalize(vViewNormal), 0.02, 0.025);
@@ -84,6 +90,7 @@ export function groundVisualFactory(rings: RingsFlag): VisualFactory {
         uUnitM: { value: node.unitM },
         uBase: { value: new Vector3(...earthCellColour(GROUND_LAT_DEG, GROUND_LON_DEG)) },
         uRings: rings,
+        uPatchHalfM: { value: node.radiusM / Math.SQRT2 },
       },
     })
     const mesh = new Mesh(tileGeom(half), m)
