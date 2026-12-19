@@ -62,14 +62,14 @@ function blobs(): Blob[] {
   const old: Vec3 = [1.0, 0.85, 0.68]
   return [
     // LMC: disc, off-centre bar, 30 Doradus.
-    { c: lmcC, ax: lmc, sig: [2.2, 1.8, 0.35], amp: 0.2, rgb: young },
-    { c: offset(lmcC, lmc, 0.5, -0.3), ax: lmc, sig: [1.6, 0.45, 0.3], amp: 1.0, rgb: old },
-    { c: offset(lmcC, lmc, 1.4, 1.1), ax: lmc, sig: [0.25, 0.25, 0.2], amp: 1.5, rgb: [1.0, 0.45, 0.55] },
+    { c: lmcC, ax: lmc, sig: [2.2, 1.8, 0.35], amp: 0.06, rgb: young },
+    { c: offset(lmcC, lmc, 0.5, -0.3), ax: lmc, sig: [1.6, 0.45, 0.3], amp: 0.3, rgb: old },
+    { c: offset(lmcC, lmc, 1.4, 1.1), ax: lmc, sig: [0.25, 0.25, 0.2], amp: 0.5, rgb: [1.0, 0.45, 0.55] },
     // SMC: an elongated cloud, deep along the line of sight (the disc axes' z is that depth).
-    { c: smcC, ax: smc, sig: [1.3, 0.7, 2.5], amp: 0.2, rgb: young },
+    { c: smcC, ax: smc, sig: [1.3, 0.7, 2.5], amp: 0.06, rgb: young },
     // M33: disc and a small nucleus.
-    { c: m33C, ax: m33, sig: [3.0, 3.0, 0.3], amp: 0.25, rgb: young },
-    { c: m33C, ax: m33, sig: [0.6, 0.6, 0.4], amp: 0.8, rgb: old },
+    { c: m33C, ax: m33, sig: [3.0, 3.0, 0.3], amp: 0.08, rgb: young },
+    { c: m33C, ax: m33, sig: [0.6, 0.6, 0.4], amp: 0.25, rgb: old },
   ]
 }
 
