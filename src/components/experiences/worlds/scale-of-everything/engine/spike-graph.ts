@@ -1,0 +1,287 @@
+/**
+ * The C0 spike's scale graph: real sizes (see ../SOURCES.md, keys in `sources`) and
+ * deliberately awkward offsets and rotations (galactic ↔ ecliptic ↔ Earth-fixed ↔ local
+ * ground frames, an odd 0.37 m on the Earth–Sun distance, a 20.8 pc solar height above
+ * the galactic plane, an observable universe centred on the observer).
+ *
+ * Zoom axis (root → leaf):
+ *   observable-universe → laniakea → local-group → milky-way → solar-neighbourhood →
+ *   heliosphere → sun → earth → ground → person → hand → skin → corneocytes →
+ *   living-cell → nucleus
+ * Off-axis nodes (exercise the LCA path where neither node is the other's ancestor):
+ *   andromeda, alpha-centauri-system → alpha-centauri-a (a 'frame' node fills the
+ *   1e17 → 1e9 m gap), moon, night-sky.
+ *
+ * Sizes for the inward chain are the size people would quote (diameter / width);
+ * `radiusM` is the bounding radius. Offsets for the inward chain (where on the hand,
+ * which cell) are illustrative and flagged as such in `note`.
+ */
+import { DEG, mat3FromColumns, mat3Mul, mat3RotX, mat3RotZ, quatFromAxisAngle, quatFromMat3, type Mat3, type Vec3 } from './math'
+import { placementInAncestor } from './relative'
+import { buildScaleGraph, type ScaleGraph, type ScaleNodeSpec } from './scale-graph'
+
+export const PARSEC_M = 3.0856775814913673e16
+export const KPC_M = PARSEC_M * 1e3
+export const MPC_M = PARSEC_M * 1e6
+/** IAU 2012 Resolution B2: exactly 149 597 870 700 m. */
+export const AU_M = 149_597_870_700
+
+/** J2000 mean obliquity of the ecliptic (rounded; NASA Earth fact sheet gives 23.44°). */
+export const OBLIQUITY_RAD = 23.4393 * DEG
+
+/**
+ * Equatorial (ICRS) → galactic rotation, r_gal = M · r_eq (Hipparcos catalogue vol. 1
+ * §1.5.3, 10-digit values). Row 1 is the direction of the galactic centre (RA 266.4°, Dec −28.9°).
+ */
+const EQ_TO_GAL: Mat3 = [
+  -0.0548755604, -0.8734370902, -0.4838350155,
+  0.4941094279, -0.4448296300, 0.7469822445,
+  -0.8676661490, -0.1980763734, 0.4559837762,
+]
+
+/** Ecliptic → equatorial is a rotation by +ε about x. */
+const ECL_TO_EQ: Mat3 = mat3RotX(OBLIQUITY_RAD)
+/** Ecliptic → galactic. */
+const ECL_TO_GAL: Mat3 = mat3Mul(EQ_TO_GAL, ECL_TO_EQ)
+
+/** Unit vector for galactic longitude/latitude (degrees). */
+function galacticDir(lDeg: number, bDeg: number): Vec3 {
+  const l = lDeg * DEG
+  const b = bDeg * DEG
+  return [Math.cos(b) * Math.cos(l), Math.cos(b) * Math.sin(l), Math.sin(b)]
+}
+
+function scaled(v: Vec3, k: number): Vec3 {
+  return [v[0] * k, v[1] * k, v[2] * k]
+}
+
+function normalised(v: Vec3): Vec3 {
+  const n = Math.hypot(v[0], v[1], v[2])
+  return [v[0] / n, v[1] / n, v[2] / n]
+}
+
+/** East-North-Up frame at geodetic-ish (spherical) latitude/longitude, as a rotation ground→earth-fixed. */
+function enu(latDeg: number, lonDeg: number): { up: Vec3; rot: Mat3 } {
+  const phi = latDeg * DEG
+  const lam = lonDeg * DEG
+  const up: Vec3 = [Math.cos(phi) * Math.cos(lam), Math.cos(phi) * Math.sin(lam), Math.sin(phi)]
+  const east: Vec3 = [-Math.sin(lam), Math.cos(lam), 0]
+  const north: Vec3 = [-Math.sin(phi) * Math.cos(lam), -Math.sin(phi) * Math.sin(lam), Math.cos(phi)]
+  return { up, rot: mat3FromColumns(east, north, up) }
+}
+
+// ---- Numbers (every one has an entry in SOURCES.md) ----
+export const R_OBSERVABLE_UNIVERSE_M = 4.40e26
+export const R_LANIAKEA_M = 62 * MPC_M // 124 Mpc major-axis diameter / 2
+export const R_LOCAL_GROUP_M = 2.555 * MPC_M // 5.11 Mpc diameter / 2
+export const MW_TO_LG_BARYCENTRE_M = 447 * KPC_M
+export const M31_DISTANCE_M = 752 * KPC_M
+export const M31_DIR_GAL = galacticDir(121.17, -21.57)
+export const R_M31_M = (46.56 / 2) * KPC_M
+export const R_MILKY_WAY_M = 5e20
+export const SUN_TO_GC_M = 8.178 * KPC_M // GRAVITY 2019
+export const SUN_ABOVE_PLANE_M = 20.8 * PARSEC_M // Bennett & Bovy 2019
+export const R_SOLAR_NEIGHBOURHOOD_M = 1e17
+export const ALPHA_CEN_DISTANCE_M = 1.3475 * PARSEC_M // ≈ 4.37 ly
+export const ALPHA_CEN_DIR_GAL = galacticDir(315.73, -0.68)
+export const R_ALPHA_CEN_A_M = 1.2234 * 6.957e8
+export const R_HELIOPAUSE_M = 120 * AU_M // Voyager 1: 121.6 au, Voyager 2: 119 au
+export const R_TERMINATION_SHOCK_M = 84 * AU_M // Voyager 2 crossed at ~84 au
+export const R_SUN_M = 6.957e8 // IAU 2015 B3 nominal solar radius
+export const EARTH_SUN_M = 1.495978707e11 + 0.37 // 1 au (to 10 digits) plus a deliberately odd 0.37 m
+export const R_EARTH_M = 6.371e6 // NASA Earth fact sheet, volumetric mean radius
+export const R_MOON_M = 1.7374e6
+export const EARTH_MOON_M = 3.844e8
+export const GROUND_LAT_DEG = 34.26
+export const GROUND_LON_DEG = 108.94
+export const R_GROUND_PATCH_M = 1e4
+export const PERSON_HEIGHT_M = 1.7
+export const HAND_LENGTH_M = 0.19
+export const HAND_BREADTH_M = 0.085
+export const SKIN_PATCH_M = 1e-2
+export const STRATUM_CORNEUM_PATCH_M = 2e-4
+export const CORNEOCYTE_DIAMETER_M = 35e-6 // 25–50 µm reported; ~1 µm thick
+export const LIVING_CELL_DEPTH_M = 18e-6 // living layer 10–20 µm below the surface (BRIEF table); stratum corneum 10–40 µm
+export const KERATINOCYTE_DIAMETER_M = 12e-6
+export const NUCLEUS_DIAMETER_M = 7e-6
+
+/** Spike zoom range (log10 m). s = −5.2 frames the nucleus; 27.1 shows the whole observable universe at 40° fov. */
+export const SPIKE_S_MIN = -5.3
+export const SPIKE_S_MAX = 27.1
+/** Canonical orientation frame for yaw/pitch (look straight down at the ground, north up). */
+export const SPIKE_VIEW_FRAME = 'ground'
+/** Vertical field of view of the spike camera. */
+export const SPIKE_FOV_Y = 40 * DEG
+
+const NONE = 'none' as const
+
+export interface SpikeGraphOptions {
+  /**
+   * Default false: the frame centre stays on HOME (the hand) at every scale, as in the
+   * owner's rule and the Eames film. true: pan the look-at point to the Sun (s≈12) and the
+   * galactic centre (s≈21) over one decade each (camera.ts focus windows).
+   */
+  panToCentres?: boolean
+}
+
+export function spikeNodeSpecs(opts: SpikeGraphOptions = {}): ScaleNodeSpec[] {
+  const pan = opts.panToCentres ?? false
+  const eclToGal = quatFromMat3(ECL_TO_GAL)
+  const earthTheta = 2.345 // arbitrary sidereal angle (rad) — awkward on purpose
+  const earthRot = quatFromMat3(mat3Mul(mat3RotX(-OBLIQUITY_RAD), mat3RotZ(earthTheta)))
+  const earthL = 1.9 // heliocentric ecliptic longitude (rad), illustrative
+  const ground = enu(GROUND_LAT_DEG, GROUND_LON_DEG)
+  const mwInLg = scaled(M31_DIR_GAL, -MW_TO_LG_BARYCENTRE_M / 1e22)
+  const m31InLg = scaled(M31_DIR_GAL, (M31_DISTANCE_M - MW_TO_LG_BARYCENTRE_M) / 1e22)
+  const lgInLaniakea = scaled(normalised([-0.6, 0.7, -0.39]), (0.55 * R_LANIAKEA_M) / 1e24)
+  const sunInMw: Vec3 = [-SUN_TO_GC_M / 1e20, 0, SUN_ABOVE_PLANE_M / 1e20]
+  return [
+    {
+      id: 'observable-universe', parent: null, unitM: 1e26, radiusM: R_OBSERVABLE_UNIVERSE_M,
+      renderer: 'procedural', band: [23.5, 28], axisChild: 'laniakea', focusWindow: NONE,
+      // The cosmic web leaves out the region the Laniakea/local nodes cover.
+      hole: { centre: [0, 0, 0], radiusM: 2e24 },
+      sources: ['observable-universe'], label: { zh: '可观测宇宙', en: 'Observable universe' },
+      note: { zh: '以观察者为中心', en: 'Centred on the observer' },
+    },
+    {
+      id: 'laniakea', parent: 'observable-universe', unitM: 1e24, radiusM: R_LANIAKEA_M,
+      // offset filled in by createSpikeGraph so that the universe is centred on the Earth.
+      renderer: 'frame', axisChild: 'local-group', focusWindow: NONE,
+      sources: ['laniakea'], label: { zh: '拉尼亚凯亚超星系团', en: 'Laniakea Supercluster' },
+      note: { zh: '本星系群在其中的位置为示意', en: 'Position of the Local Group inside it is schematic' },
+    },
+    {
+      id: 'local-group', parent: 'laniakea', unitM: 1e22, radiusM: R_LOCAL_GROUP_M, offset: lgInLaniakea,
+      renderer: 'frame', axisChild: 'milky-way', focusWindow: NONE,
+      sources: ['local-group'], label: { zh: '本星系群', en: 'Local Group' },
+    },
+    {
+      id: 'andromeda', parent: 'local-group', unitM: 1e20, radiusM: R_M31_M, offset: m31InLg,
+      renderer: 'points', luminous: true, band: [19.5, 26.5],
+      sources: ['andromeda'], label: { zh: '仙女座星系', en: 'Andromeda Galaxy' },
+    },
+    {
+      id: 'milky-way', parent: 'local-group', unitM: 1e20, radiusM: R_MILKY_WAY_M, offset: mwInLg,
+      renderer: 'points', luminous: true, band: [16.5, 26], axisChild: 'solar-neighbourhood',
+      focusWindow: pan ? undefined : NONE,
+      // 200k spiral points in a 16×16 grid of chunks, each with its own origin; the
+      // solar neighbourhood node supplies the stars within 1e17 m of the Sun.
+      chunks: { half: [5, 5, 0.3], grid: [16, 16, 1] },
+      hole: { centre: sunInMw, radiusM: R_SOLAR_NEIGHBOURHOOD_M },
+      sources: ['milky-way', 'sun-galactic-position'], label: { zh: '银河系', en: 'Milky Way' },
+      note: { zh: '旋臂点云为示意', en: 'Spiral point cloud is schematic' },
+    },
+    {
+      id: 'solar-neighbourhood', parent: 'milky-way', unitM: 1e17, radiusM: R_SOLAR_NEIGHBOURHOOD_M, offset: sunInMw,
+      renderer: 'points', luminous: true, band: [13, 19.5], axisChild: 'heliosphere', focusWindow: NONE,
+      hole: { centre: [0, 0, 0], radiusM: 4.0e16 },
+      sources: ['alpha-centauri'], label: { zh: '太阳邻域', en: 'Solar neighbourhood' },
+      note: { zh: '300 颗恒星的位置为示意（最近的除外）', en: '300 star positions are schematic (except the nearest)' },
+    },
+    {
+      id: 'night-sky', parent: 'solar-neighbourhood', unitM: 1e17, radiusM: 1e17,
+      renderer: 'sky', band: [-6, 16],
+      sources: ['milky-way'], label: { zh: '夜空', en: 'Night sky' },
+      note: { zh: '远处天空背景', en: 'Distant sky backdrop' },
+    },
+    {
+      id: 'alpha-centauri-system', parent: 'solar-neighbourhood', unitM: 1e13, radiusM: 1e13,
+      offset: scaled(ALPHA_CEN_DIR_GAL, ALPHA_CEN_DISTANCE_M / 1e17),
+      renderer: 'frame',
+      sources: ['alpha-centauri'], label: { zh: '半人马座α星系统', en: 'Alpha Centauri system' },
+    },
+    {
+      id: 'alpha-centauri-a', parent: 'alpha-centauri-system', unitM: 1e9, radiusM: R_ALPHA_CEN_A_M,
+      renderer: 'mesh', luminous: true, band: [-6, 19],
+      sources: ['alpha-centauri'], label: { zh: '半人马座α星A', en: 'Alpha Centauri A' },
+    },
+    {
+      id: 'heliosphere', parent: 'solar-neighbourhood', unitM: 1e13, radiusM: R_HELIOPAUSE_M, rot: eclToGal,
+      renderer: 'procedural', band: [9.5, 17], axisChild: 'sun', focusWindow: NONE,
+      hole: { centre: [0, 0, 0], radiusM: R_TERMINATION_SHOCK_M },
+      sources: ['heliopause', 'galactic-frame'], label: { zh: '日球层', en: 'Heliosphere' },
+      note: { zh: '画成以太阳为中心的球壳（示意）', en: 'Drawn as a Sun-centred shell (schematic)' },
+    },
+    {
+      id: 'sun', parent: 'heliosphere', unitM: 1e9, radiusM: R_SUN_M,
+      renderer: 'mesh', luminous: true, band: [-6, 18], axisChild: 'earth',
+      focusWindow: pan ? undefined : NONE,
+      sources: ['sun'], label: { zh: '太阳', en: 'Sun' },
+    },
+    {
+      id: 'earth', parent: 'sun', unitM: 1e7, radiusM: R_EARTH_M,
+      offset: [(EARTH_SUN_M * Math.cos(earthL)) / 1e9, (EARTH_SUN_M * Math.sin(earthL)) / 1e9, 0],
+      rot: earthRot,
+      renderer: 'mesh', band: [3, 13], axisChild: 'ground', focusWindow: NONE,
+      sources: ['earth', 'au'], label: { zh: '地球', en: 'Earth' },
+    },
+    {
+      id: 'moon', parent: 'earth', unitM: 1e6, radiusM: R_MOON_M,
+      offset: scaled(normalised([0.3, -0.9, 0.1]), EARTH_MOON_M / 1e7),
+      renderer: 'mesh', band: [3, 13],
+      sources: ['moon'], label: { zh: '月球', en: 'Moon' },
+    },
+    {
+      id: 'ground', parent: 'earth', unitM: 1e4, radiusM: R_GROUND_PATCH_M,
+      offset: scaled(ground.up, R_EARTH_M / 1e7), rot: quatFromMat3(ground.rot),
+      renderer: 'tiles', band: [-1.5, 6], axisChild: 'person', focusWindow: NONE,
+      sources: ['earth'], label: { zh: '地面', en: 'Ground' },
+      note: { zh: '北纬 34.26° 的一块平地（示意）', en: 'A flat patch at 34.26°N (schematic)' },
+    },
+    {
+      id: 'person', parent: 'ground', unitM: 1, radiusM: PERSON_HEIGHT_M / 2, sizeM: PERSON_HEIGHT_M,
+      offset: [12.345e-4, -6.789e-4, (PERSON_HEIGHT_M / 2) * 1e-4],
+      renderer: 'mesh', band: [-2.5, 4.5], axisChild: 'hand', focusWindow: NONE,
+      sources: ['person'], label: { zh: '人', en: 'Person' },
+    },
+    {
+      id: 'hand', parent: 'person', unitM: 0.1, radiusM: HAND_LENGTH_M / 2 + 0.005, sizeM: HAND_BREADTH_M,
+      offset: [0.3123, 0.1456, 0.0789], rot: quatFromAxisAngle([0, 0, 1], 0.4),
+      renderer: 'mesh', band: [-4, 1.5], axisChild: 'skin', focusWindow: NONE,
+      sources: ['hand'], label: { zh: '手背', en: 'Back of the hand' },
+    },
+    {
+      id: 'skin', parent: 'hand', unitM: 1e-2, radiusM: SKIN_PATCH_M / 2, sizeM: SKIN_PATCH_M,
+      offset: [0.0123, -0.0456, 0.2],
+      renderer: 'mesh', band: [-4.6, 0.5], axisChild: 'corneocytes', focusWindow: NONE,
+      sources: ['skin'], label: { zh: '皮肤', en: 'Skin' },
+      note: { zh: '在手背上的位置为示意', en: 'Position on the hand is schematic' },
+    },
+    {
+      id: 'corneocytes', parent: 'skin', unitM: 1e-4, radiusM: STRATUM_CORNEUM_PATCH_M / 2, sizeM: CORNEOCYTE_DIAMETER_M,
+      offset: [0.1234, 0.0567, 0],
+      renderer: 'instanced', band: [-5.6, -2], axisChild: 'living-cell', focusWindow: NONE,
+      sources: ['corneocyte', 'skin'], label: { zh: '角质细胞（死细胞）', en: 'Corneocytes (dead cells)' },
+    },
+    {
+      id: 'living-cell', parent: 'corneocytes', unitM: 1e-5, radiusM: KERATINOCYTE_DIAMETER_M / 2, sizeM: KERATINOCYTE_DIAMETER_M,
+      offset: [0.0789, -0.0321, -LIVING_CELL_DEPTH_M / 1e-4],
+      renderer: 'mesh', band: [-5.6, -3.2], axisChild: 'nucleus', focusWindow: NONE,
+      sources: ['keratinocyte', 'skin'], label: { zh: '活细胞', en: 'Living cell' },
+      note: { zh: '选哪一个细胞为示意', en: 'Which cell is schematic' },
+    },
+    {
+      id: 'nucleus', parent: 'living-cell', unitM: 1e-6, radiusM: NUCLEUS_DIAMETER_M / 2, sizeM: NUCLEUS_DIAMETER_M,
+      offset: [0.05, -0.08, 0.03],
+      renderer: 'mesh', band: [-5.6, -3.6],
+      sources: ['nucleus'], label: { zh: '细胞核', en: 'Nucleus' },
+    },
+  ]
+}
+
+/**
+ * Build the spike graph. The observable universe is centred on the observer, so the
+ * Laniakea frame's offset is set to minus the Earth's position in that frame.
+ */
+export function createSpikeGraph(opts: SpikeGraphOptions = {}): ScaleGraph {
+  const specs = spikeNodeSpecs(opts)
+  const provisional = buildScaleGraph(specs)
+  const earthInLaniakea = placementInAncestor(provisional, 'earth', 'laniakea').posM
+  const lan = specs.find((s) => s.id === 'laniakea')!
+  lan.offset = scaled(earthInLaniakea, -1 / 1e26)
+  return buildScaleGraph(specs)
+}
+
+/** HOME: the point the frame stays centred on (the leaf's origin). */
+export const SPIKE_HOME = 'nucleus'

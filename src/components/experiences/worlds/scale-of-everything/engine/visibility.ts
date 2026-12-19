@@ -1,0 +1,308 @@
+/**
+ * Which nodes to draw at the current camera, and how.
+ *
+ * 1. Band: a node is a candidate while s ∈ node.band (s-ranges are authored per node).
+ * 2. Projected size px = f·r/√(d² − r²) with f = H / (2·tan(fovY/2)) (sphere silhouette).
+ *    < lod.pointBelowPx (1.5 px): merges into the parent's look (luminous nodes stay a point sprite);
+ *    < lod.impostorBelowPx (48 px): impostor / lowest LOD; otherwise full mesh/LOD.
+ *    This is the ONLY size-driven switch; there are no opacity crossfades keyed to s.
+ * 3. Precision invariant for geometry drawn in node units (full meshes, tiles, clouds):
+ *      kEff = kRadius / max(zNear, NEAR_FLOOR_U) ≤ K_MAX
+ *    where kRadius = radiusM / U and zNear is the distance (in U) from the eye to the
+ *    nearest drawn content (bounding-sphere near side, or a declared hole's wall).
+ *    Why: a float32 vertex transform k·v + t carries an absolute error ≈ c·ε32·(k|v| + |t|)
+ *    (ε32 = 2^-24, c ≈ 2–3 roundings), so the screen error at view distance z is
+ *    ≈ c·ε32·(kRadius + |t|)/z · f px, f = focal length in px. Nothing nearer than
+ *    NEAR_FLOOR_U is drawn (it is the near clip of the nearest slice), so judging at
+ *    max(zNear, NEAR_FLOOR_U) bounds the error of every drawn vertex.
+ *    Over-limit nodes are not drawn; their tiles / child frames represent them.
+ * 4. `tiles` nodes (a ground patch) are split into a quadtree of sub-frames, each with its
+ *    own origin, until every visible tile meets the invariant.
+ */
+import { add3, length3, mat3MulVec, scale3, type Vec3 } from './math'
+import { nodeTransform, subFrameTransform, relativePlacement, type NodeTransform, type View } from './relative'
+import type { NodeId, ScaleGraph, ScaleNode } from './scale-graph'
+
+export interface Viewport {
+  /** Drawing-buffer size in device pixels. */
+  width: number
+  height: number
+  /** Vertical field of view in radians. */
+  fovY: number
+}
+
+/**
+ * Largest effective k for geometry drawn in node units. Measured with the float32
+ * emulation sweep (precision.test.ts): see the report there for the margin at 4K.
+ */
+export const K_MAX = 1e3
+
+/**
+ * Nearest drawn depth, in U (= the near clip of the nearest slice). Content nearer than 5%
+ * of the focus distance is clipped: it would be ≥ 20× magnified and, in the inward zoom,
+ * belongs to the blurred upper layer of the focus sink anyway.
+ */
+export const NEAR_FLOOR_U = 0.05
+
+export type Representation = 'full' | 'impostor' | 'point' | 'tile' | 'chunk' | 'sky'
+
+export interface TileRef {
+  level: number
+  ix: number
+  iy: number
+  /** Tile origin in node units (on the node's z = 0 plane). */
+  centre: Vec3
+  /** Half side length in node units. */
+  half: number
+}
+
+export interface ChunkRef {
+  ix: number
+  iy: number
+  iz: number
+  /** Chunk origin (cell centre) in node units. */
+  centre: Vec3
+  /** Cell half extents in node units. */
+  half: Vec3
+}
+
+export interface DrawItem {
+  /** Unique per draw: the node id, or `id#level/ix/iy` for a tile. */
+  key: string
+  id: NodeId
+  rep: Representation
+  transform: NodeTransform
+  /** Projected radius in px (Infinity if the eye is inside the bounding sphere). */
+  px: number
+  /** Effective k (see header). */
+  kEff: number
+  tile?: TileRef
+  chunk?: ChunkRef
+}
+
+export interface VisibilityOptions {
+  kMax?: number
+  /** Draw these nodes as 'full' even if they break the invariant (the `bigmesh` control). */
+  force?: readonly NodeId[]
+  /** Keep a node resident (loaded) this many decades outside its band. Default 1. */
+  preload?: number
+  /** Quadtree depth limit for tiles. Default 24. */
+  maxTileDepth?: number
+  /** Cull bounding spheres outside the view cone. Default true. */
+  frustumCull?: boolean
+}
+
+export interface Visibility {
+  draws: DrawItem[]
+  /** Candidates whose full geometry broke the invariant (dbg:k overlay). */
+  overLimit: { id: NodeId; kEff: number }[]
+  /** Candidates below 1.5 px that merged into their parent's look. */
+  merged: NodeId[]
+  /** In-band candidates outside the view cone. */
+  culled: NodeId[]
+  /** Nodes whose band ± preload contains s (load these). */
+  resident: NodeId[]
+}
+
+/** Focal length in px: H / (2·tan(fovY/2)). */
+export function focalLengthPx(vp: Viewport): number {
+  return vp.height / (2 * Math.tan(vp.fovY / 2))
+}
+
+/** Silhouette radius in px of a sphere of radius r at distance d (Infinity when d ≤ r). */
+export function projectedRadiusPx(radiusU: number, dist: number, vp: Viewport): number {
+  if (dist <= radiusU) return Infinity
+  return (focalLengthPx(vp) * radiusU) / Math.sqrt(dist * dist - radiusU * radiusU)
+}
+
+/** kEff = kRadius / max(zNear, NEAR_FLOOR_U). */
+export function effectiveK(kRadius: number, zNear: number): number {
+  return kRadius / Math.max(zNear, NEAR_FLOOR_U)
+}
+
+/** Sphere vs view cone (the cone circumscribing the frustum). */
+export function inViewCone(t: Readonly<Vec3>, radiusU: number, vp: Viewport): boolean {
+  const d = length3(t)
+  if (d <= radiusU) return true
+  const tanY = Math.tan(vp.fovY / 2)
+  const half = Math.atan(tanY * Math.hypot(1, vp.width / vp.height))
+  const centreAngle = Math.acos(Math.max(-1, Math.min(1, -t[2] / d)))
+  return centreAngle - Math.asin(radiusU / d) <= half
+}
+
+/** Representation by projected size (no s-banded fading). */
+export function chooseRepresentation(node: ScaleNode, px: number): Representation | 'merged' | 'none' {
+  if (node.renderer === 'frame') return 'none'
+  if (node.renderer === 'sky') return 'sky'
+  if (px < node.lod.pointBelowPx) return node.luminous ? 'point' : 'merged'
+  if (px < node.lod.impostorBelowPx) return 'impostor'
+  return 'full'
+}
+
+/**
+ * Distance (U) from the eye to the nearest drawn content of a node: the bounding sphere's
+ * near side, or — if the eye is inside the node's `hole` — the hole's wall.
+ */
+export function nearestContentU(graph: ScaleGraph, view: View, node: ScaleNode, tr: NodeTransform): number {
+  let z = tr.dist - tr.radiusU
+  if (node.hole) {
+    const c = add3(tr.t, scale3(mat3MulVec(tr.R, node.hole.centre), tr.scale))
+    const clear = node.hole.radiusM / view.U - length3(c)
+    z = Math.max(z, clear)
+  }
+  return z
+}
+
+function tileKey(id: NodeId, level: number, ix: number, iy: number) {
+  return `${id}#${level}/${ix}/${iy}`
+}
+
+/**
+ * Quadtree tiles of a `tiles` node: the square |x|,|y| ≤ R/√2 (node units) on its z = 0
+ * plane, R = radiusM / unitM. A tile is split while it is visible and kEff > kMax.
+ */
+export function selectTiles(node: ScaleNode, base: NodeTransform, vp: Viewport, kMax = K_MAX, maxDepth = 24): { items: DrawItem[]; overLimit: number } {
+  const items: DrawItem[] = []
+  let overLimit = 0
+  const h0 = node.radiusM / node.unitM / Math.SQRT2
+  const visit = (level: number, ix: number, iy: number) => {
+    const half = h0 / 2 ** level
+    const cx = -h0 + (2 * ix + 1) * half
+    const cy = -h0 + (2 * iy + 1) * half
+    const tr = subFrameTransform(base, [cx, cy, 0], half * Math.SQRT2 * base.scale)
+    if (!inViewCone(tr.t, tr.radiusU, vp)) return
+    const kEff = effectiveK(tr.radiusU, tr.dist - tr.radiusU)
+    if (kEff > kMax) {
+      if (level < maxDepth) {
+        for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) visit(level + 1, ix * 2 + dx, iy * 2 + dy)
+      } else overLimit++
+      return
+    }
+    items.push({
+      key: tileKey(node.id, level, ix, iy),
+      id: node.id,
+      rep: 'tile',
+      transform: tr,
+      px: projectedRadiusPx(tr.radiusU, tr.dist, vp),
+      kEff,
+      tile: { level, ix, iy, centre: [cx, cy, 0], half },
+    })
+  }
+  visit(0, 0, 0)
+  return { items, overLimit }
+}
+
+/**
+ * Fixed-grid chunks of a point cloud (`node.chunks`). Each visible chunk is its own draw
+ * with its own origin; chunks wholly inside the node's hole are skipped, chunks that still
+ * break the invariant are reported, not drawn.
+ */
+export function selectChunks(node: ScaleNode, base: NodeTransform, view: View, vp: Viewport, kMax = K_MAX): { items: DrawItem[]; overLimit: number } {
+  const items: DrawItem[] = []
+  let overLimit = 0
+  const spec = node.chunks!
+  const [nx, ny, nz] = spec.grid
+  const half: Vec3 = [spec.half[0] / nx, spec.half[1] / ny, spec.half[2] / nz]
+  const rNode = Math.hypot(half[0], half[1], half[2])
+  const holeC = node.hole ? add3(base.t, scale3(mat3MulVec(base.R, node.hole.centre), base.scale)) : null
+  const holeR = node.hole ? node.hole.radiusM / view.U : 0
+  for (let ix = 0; ix < nx; ix++) {
+    for (let iy = 0; iy < ny; iy++) {
+      for (let iz = 0; iz < nz; iz++) {
+        const centre: Vec3 = [
+          -spec.half[0] + (2 * ix + 1) * half[0],
+          -spec.half[1] + (2 * iy + 1) * half[1],
+          -spec.half[2] + (2 * iz + 1) * half[2],
+        ]
+        const tr = subFrameTransform(base, centre, rNode * base.scale)
+        if (!inViewCone(tr.t, tr.radiusU, vp)) continue
+        let zNear = tr.dist - tr.radiusU
+        if (holeC) {
+          const dHole = length3([tr.t[0] - holeC[0], tr.t[1] - holeC[1], tr.t[2] - holeC[2]])
+          if (dHole + tr.radiusU <= holeR) continue // wholly inside the hole: no content
+          zNear = Math.max(zNear, holeR - length3(holeC))
+        }
+        const kEff = effectiveK(tr.radiusU, zNear)
+        if (kEff > kMax) {
+          overLimit++
+          continue
+        }
+        items.push({
+          key: `${node.id}@${ix}/${iy}/${iz}`,
+          id: node.id,
+          rep: 'chunk',
+          transform: tr,
+          px: projectedRadiusPx(tr.radiusU, tr.dist, vp),
+          kEff,
+          chunk: { ix, iy, iz, centre, half },
+        })
+      }
+    }
+  }
+  return { items, overLimit }
+}
+
+/** Pick and classify everything to draw for one view. Visits every node (the graph is small). */
+export function selectVisible(graph: ScaleGraph, view: View, vp: Viewport, opts: VisibilityOptions = {}): Visibility {
+  const kMax = opts.kMax ?? K_MAX
+  const preload = opts.preload ?? 1
+  const cull = opts.frustumCull ?? true
+  const force = new Set(opts.force ?? [])
+  const out: Visibility = { draws: [], overLimit: [], merged: [], culled: [], resident: [] }
+  const s = view.s
+  for (const node of graph.nodes.values()) {
+    const [lo, hi] = node.band
+    if (s >= lo - preload && s <= hi + preload) out.resident.push(node.id)
+    if (node.renderer === 'frame') continue
+    if (!(s >= lo && s <= hi) && !force.has(node.id)) continue
+    const tr = nodeTransform(graph, view, node.id)
+    if (node.renderer === 'sky') {
+      out.draws.push({ key: node.id, id: node.id, rep: 'sky', transform: tr, px: Infinity, kEff: 0 })
+      continue
+    }
+    if (cull && !inViewCone(tr.t, tr.radiusU, vp)) {
+      out.culled.push(node.id)
+      continue
+    }
+    const px = projectedRadiusPx(tr.radiusU, tr.dist, vp)
+    const rep = force.has(node.id) ? 'full' : chooseRepresentation(node, px)
+    if (rep === 'none') continue
+    if (rep === 'merged') {
+      out.merged.push(node.id)
+      continue
+    }
+    if (rep !== 'full') {
+      out.draws.push({ key: node.id, id: node.id, rep, transform: tr, px, kEff: 0 })
+      continue
+    }
+    if (node.renderer === 'tiles' && !force.has(node.id)) {
+      const tiles = selectTiles(node, tr, vp, kMax, opts.maxTileDepth ?? 24)
+      out.draws.push(...tiles.items)
+      if (tiles.overLimit) out.overLimit.push({ id: node.id, kEff: Infinity })
+      continue
+    }
+    if (node.chunks && !force.has(node.id)) {
+      const chunks = selectChunks(node, tr, view, vp, kMax)
+      out.draws.push(...chunks.items)
+      if (chunks.overLimit) out.overLimit.push({ id: node.id, kEff: Infinity })
+      continue
+    }
+    const kEff = effectiveK(tr.radiusU, nearestContentU(graph, view, node, tr))
+    if (kEff > kMax && !force.has(node.id)) {
+      out.overLimit.push({ id: node.id, kEff })
+      continue
+    }
+    out.draws.push({ key: node.id, id: node.id, rep: 'full', transform: tr, px, kEff })
+  }
+  return out
+}
+
+/** Position (metres, anchor axes) of node `id`'s origin — convenience for HUD/probes. */
+export function nodeOriginInAnchor(graph: ScaleGraph, view: View, id: NodeId): Vec3 {
+  return relativePlacement(graph, view.anchor, id).posM
+}
+
+/** Signed distance (U) of a node's origin from the focal plane (depth 1): > 0 = behind the focus. */
+export function focalOffset(tr: NodeTransform): number {
+  return tr.depth - 1
+}
