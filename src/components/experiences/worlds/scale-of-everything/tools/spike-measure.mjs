@@ -393,6 +393,15 @@ async function perf() {
     maxCalls: Math.max(...fr.map((f) => f.calls)),
     maxTriangles: Math.max(...fr.map((f) => f.triangles)),
     maxSlices: Math.max(...fr.map((f) => f.slices)),
+    // Median and p95 frame time per whole decade of s.
+    byDecade: Object.fromEntries(
+      [...new Set(fr.slice(1).map((f) => Math.floor(f.s)))]
+        .sort((a, b) => a - b)
+        .map((k) => {
+          const ds = dts.filter((_, i) => Math.floor(fr[i + 1].s) === k)
+          return [k, `${pct(ds, 50).toFixed(1)}/${pct(ds, 95).toFixed(1)}`]
+        }),
+    ),
     worst: fr
       .map((f, i) => ({ s: +f.s.toFixed(2), dt: i ? +(f.t - fr[i - 1].t).toFixed(1) : 0, calls: f.calls, tris: f.triangles }))
       .sort((a, b) => b.dt - a.dt)
