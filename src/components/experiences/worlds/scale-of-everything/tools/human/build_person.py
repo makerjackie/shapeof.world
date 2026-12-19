@@ -44,6 +44,10 @@ basemesh.name = "body"
 TS = S.TargetService
 for name, w in [("jujube_knobby_knuckles", 0.6), ("mindfront_hand_fingers_correction", 1.0)]:
     TS.load_target(basemesh, asset("targets", "hands", name + ".target"), weight=w, name=name)
+# Eyes closed (resting in the sun), a hint of a smile. Expression units ship with MPFB itself.
+units = S.LocationService.get_mpfb_data(os.path.join("targets", "expression", "units", "asian"))
+for name, w in [("eye-left-closure", 1.0), ("eye-right-closure", 1.0), ("mouth-corner-puller", 0.18)]:
+    TS.load_target(basemesh, os.path.join(units, name + ".target.gz"), weight=w, name=name)
 print("HEIGHT", round(basemesh.dimensions.z, 3))
 
 # The rig first, so that every proxy added below gets its weights.
