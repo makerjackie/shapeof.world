@@ -103,7 +103,7 @@ export const STRATUM_CORNEUM_PATCH_M = 1e-3
 export const LIVING_LAYER_PATCH_M = 4e-4
 export const LIVING_LAYER_TOP_M = 10e-6
 export const CORNEOCYTE_DIAMETER_M = 35e-6 // 25–50 µm reported; ~1 µm thick
-export const LIVING_CELL_DEPTH_M = 18e-6 // living layer 10–20 µm below the surface (BRIEF table); stratum corneum 10–40 µm
+export const LIVING_CELL_DEPTH_M = 18e-6 // living cells 10–20 µm below the surface; stratum corneum 10–40 µm
 export const KERATINOCYTE_DIAMETER_M = 12e-6
 export const NUCLEUS_DIAMETER_M = 7e-6
 
@@ -120,7 +120,7 @@ const NONE = 'none' as const
 export interface SpikeGraphOptions {
   /**
    * Default false: the frame centre stays on HOME (the hand) at every scale, as in the
-   * owner's rule and the Eames film. true: pan the look-at point to the Sun (s≈12) and the
+   * Eames film. true: pan the look-at point to the Sun (s≈12) and the
    * galactic centre (s≈21) over one decade each (camera.ts focus windows).
    */
   panToCentres?: boolean

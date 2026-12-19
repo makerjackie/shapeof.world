@@ -3,8 +3,9 @@
  * in that draw's local (float32) coordinates.
  *
  * - Rays through a 9×9 grid of screen positions are intersected with the draw's geometry
- *   (bounding sphere for meshes/clouds, the z = 0 plane for tiles), so probes sit where
- *   the camera actually looks — including right under the focus, where k·v cancels t.
+ *   (content box if the node declares `bounds`, else the bounding sphere; the z = 0 plane
+ *   for tiles), so probes sit where the camera actually looks — including right under the
+ *   focus, where k·v cancels t.
  * - Meshes add Fibonacci points on their bounding sphere; clouds and chunks add
  *   deterministic random points in their volume (outside any declared hole).
  * - Point sprites and impostors are probed at their origin.
@@ -112,6 +113,32 @@ export function probesForDraw(graph: ScaleGraph, draw: FrameDraw, vp: Viewport, 
     for (let i = 0; i < 64; i++) {
       const v: Vec3 = [(random() * 2 - 1) * h[0], (random() * 2 - 1) * h[1], (random() * 2 - 1) * h[2]]
       if (outsideHole(v)) cand.push(v)
+    }
+  } else if (draw.rep === 'full' && node.bounds) {
+    // Content box: rays enter/exit through its faces (local coordinates), plus points inside.
+    const { min, max } = node.bounds
+    const o = toLocal([0, 0, 0])
+    for (const d of rayDirs(vp)) {
+      const dl = mat3TMulVec(tr.R, d)
+      let t0 = 0
+      let t1 = Infinity
+      for (let i = 0; i < 3; i++) {
+        if (Math.abs(dl[i]) < 1e-300) {
+          if (o[i] < min[i] || o[i] > max[i]) t1 = -1
+          continue
+        }
+        const a = (min[i] - o[i]) / dl[i]
+        const b = (max[i] - o[i]) / dl[i]
+        t0 = Math.max(t0, Math.min(a, b))
+        t1 = Math.min(t1, Math.max(a, b))
+      }
+      if (!(t1 >= t0)) continue
+      for (const l of [t0, t1, (t0 + t1) / 2]) {
+        if (l > 0 && Number.isFinite(l)) cand.push([o[0] + dl[0] * l, o[1] + dl[1] * l, o[2] + dl[2] * l])
+      }
+    }
+    for (let i = 0; i < 48; i++) {
+      cand.push([min[0] + random() * (max[0] - min[0]), min[1] + random() * (max[1] - min[1]), min[2] + random() * (max[2] - min[2])])
     }
   } else if (draw.rep === 'full') {
     const R = node.radiusM / node.unitM

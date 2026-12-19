@@ -133,6 +133,34 @@ for (const pan of [false, true]) {
       expect(worstJump).toBeLessThanOrEqual(0.1)
     })
 
+    it('probe motion is smooth: second differences across every edge ≤ 0.1 px (model-free)', () => {
+      let worst = 0
+      let where = ''
+      let checked = 0
+      for (const e of edges(graph)) {
+        for (let i = -29; i <= 29; i++) {
+          const s = e + i * DS
+          const a = screens(graph, cameraAt(graph, s - DS), probes, s)
+          const b = screens(graph, cameraAt(graph, s), probes, s)
+          const c = screens(graph, cameraAt(graph, s + DS), probes, s)
+          b.forEach((p, k) => {
+            const q = a[k]
+            const r = c[k]
+            if (!p || !q || !r) return
+            checked++
+            const d2 = Math.hypot(r[0] - 2 * p[0] + q[0], r[1] - 2 * p[1] + q[1])
+            if (d2 > worst) {
+              worst = d2
+              where = `${probes[k].id} at s=${s.toFixed(3)}`
+            }
+          })
+        }
+      }
+      console.log(`second differences (pan=${pan}): ${checked} probe-steps, max ${worst.toExponential(2)} px ${where}`)
+      expect(checked).toBeGreaterThan(1000)
+      expect(worst).toBeLessThanOrEqual(0.1)
+    })
+
     it('HOME stays centred, or the focus pan stays bounded (px per decade)', () => {
       let maxOffset = 0
       let maxRate = 0
@@ -158,10 +186,12 @@ for (const pan of [false, true]) {
       else expect(maxRate).toBeLessThan(VP.height * 2) // well under two screen heights per decade
     })
 
-    it('every node that enters or leaves the drawn set does so below 1.5 px, off-screen, or under a covering axis node', () => {
+    for (const [yaw, pitch] of [[0, 0], [0.6, 0.9]] as const) {
+    const tilted = pitch !== 0
+    it(`classifies every draw-set event (size, off-screen, focus-sink upper layer, backdrop, or an axis node filling the screen) — yaw ${yaw}, pitch ${pitch}${tilted ? ' (report only)' : ''}`, () => {
       type Status = string
       const statusOf = (s: number) => {
-        const f = buildFrame(graph, cameraAt(graph, s), VP, { viewFrame: SPIKE_VIEW_FRAME })
+        const f = buildFrame(graph, cameraAt(graph, s, yaw, pitch), VP, { viewFrame: SPIKE_VIEW_FRAME })
         const st = new Map<string, Status>()
         const px = new Map<string, number>()
         for (const d of [...f.draws.values(), ...f.sky]) {
