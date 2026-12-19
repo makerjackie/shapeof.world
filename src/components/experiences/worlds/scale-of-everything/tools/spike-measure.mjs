@@ -427,7 +427,7 @@ async function transfer() {
   await page.waitForLoadState('networkidle').catch(() => {})
   await sleep(Number(process.env.WAIT_MS ?? 8000))
   const all = [...sizes.entries()]
-  const media = all.filter(([u]) => /.(webp|bin|jpg|png|ktx2|mp3|ogg|woff2?)(?|$)/.test(u)).sort((a, b) => b[1] - a[1])
+  const media = all.filter(([u]) => /\.(webp|bin|jpg|png|ktx2|mp3|ogg|woff2?)(\?|$)/.test(u)).sort((a, b) => b[1] - a[1])
   const mb = (n) => +(n / 1e6).toFixed(2)
   results.transfer = { totalMb: mb(all.reduce((t, [, n]) => t + n, 0)), mediaMb: mb(media.reduce((t, [, n]) => t + n, 0)), media: media.map(([u, n]) => `${mb(n)} ${u.replace(BASE, '')}`) }
   console.log(JSON.stringify(results.transfer, null, 1))
