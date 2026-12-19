@@ -427,11 +427,32 @@ async function perfAt() {
     await setS(page, s)
     await frames(page, 30)
     await page.evaluate(() => window.__scaleProbe.record(true))
+    // PROFILE=1: a JS CPU profile over the held frames; the heaviest functions by self time.
+    const cdp = process.env.PROFILE ? await ctx.newCDPSession(page) : null
+    if (cdp) {
+      await cdp.send('Profiler.enable')
+      await cdp.send('Profiler.start')
+    }
     await frames(page, 120)
+    let top
+    if (cdp) {
+      const { profile } = await cdp.send('Profiler.stop')
+      const dt = profile.timeDeltas ?? []
+      const self = new Map()
+      const byId = new Map(profile.nodes.map((n) => [n.id, n]))
+      profile.samples.forEach((id, i) => self.set(id, (self.get(id) ?? 0) + (dt[i] ?? 0)))
+      const agg = new Map()
+      for (const [id, us] of self) {
+        const cf = byId.get(id).callFrame
+        const k = `${cf.functionName || '(anon)'} ${cf.url.split('/').pop()}:${cf.lineNumber}`
+        agg.set(k, (agg.get(k) ?? 0) + us)
+      }
+      top = [...agg].sort((x, y) => y[1] - x[1]).slice(0, 12).map(([k, us]) => `${(us / 1000).toFixed(0)}ms ${k}`)
+    }
     const fr = await page.evaluate(() => window.__scaleProbe.takeFrames())
     const dts = []
     for (let i = 1; i < fr.length; i++) dts.push(fr[i].t - fr[i - 1].t)
-    out.push({ s, frames: fr.length, p50: +pct(dts, 50).toFixed(2), p95: +pct(dts, 95).toFixed(2), max: +Math.max(...dts).toFixed(1) })
+    out.push({ s, frames: fr.length, p50: +pct(dts, 50).toFixed(2), p95: +pct(dts, 95).toFixed(2), max: +Math.max(...dts).toFixed(1), ...(top ? { top } : {}) })
   }
   const st = await page.evaluate(() => window.__scaleProbe.state())
   results.perfAt = { viewport: `${DESK.width}x${DESK.height}`, dpr: st.dpr, canvas: `${st.width}x${st.height}`, at: out }
