@@ -1,5 +1,5 @@
 {
- "schema": 1,
+ "schema": 2,
  "source": {
   "repository": "https://github.com/efabless/caravel",
   "commit": "27cbe49c90ba5362ad52c9968dd98e035c30c74f",
@@ -23,12 +23,17 @@
   "m1",
   "fe"
  ],
+ "ridges": [
+  "rx",
+  "ry"
+ ],
+ "ridgeUm": 1.0,
  "images": {
   "hi": {
    "texelUm": 1.752,
    "size": [
     2048,
-    2962
+    3072
    ],
    "originUm": [
     -0.035,
@@ -36,40 +41,44 @@
    ],
    "files": {
     "m5": {
-     "file": "m5-hi.webp",
-     "bytes": 45384,
-     "sha256": "b59de4833c9ed14e606cb9ee0f5174bd43212b03a908800c05a53830e87a4435",
-     "mean": 0.2859
+     "file": "m5-0.webp",
+     "bytes": 47816,
+     "sha256": "a87d286788d36f272da1450424f9722184e81da22abddbcfbb4b274a01a83433"
     },
     "m4": {
-     "file": "m4-hi.webp",
-     "bytes": 604646,
-     "sha256": "4d73fa0dc3316e962bd5b7d4528c6601aa017dafaf53f5b7becad68315a28c58",
-     "mean": 0.1151
+     "file": "m4-0.webp",
+     "bytes": 604464,
+     "sha256": "76f3dd108c879515a8883df9f3f4a705e93310ba855ca06679a54d5bec689cfe"
     },
     "m3": {
-     "file": "m3-hi.webp",
-     "bytes": 195238,
-     "sha256": "88176e6e383b0c64bdc1a45b142927a0ada6d2fb00c40c8e389fa53ab9979260",
-     "mean": 0.0145
+     "file": "m3-0.webp",
+     "bytes": 195762,
+     "sha256": "62706f4801038d1eb47aba1ba4637ea8e9a14ceeeb19315c948e3eec2534e41c"
     },
     "m2": {
-     "file": "m2-hi.webp",
-     "bytes": 216712,
-     "sha256": "fa911ae208fd0c2d89bfff10d2baf9dc354df28488f16306a30e064324254dfa",
-     "mean": 0.0094
+     "file": "m2-0.webp",
+     "bytes": 218172,
+     "sha256": "e81706d4568f09c7af856d65fb01e681b5474c5dbbf871b3abcebc6735af016d"
     },
     "m1": {
-     "file": "m1-hi.webp",
-     "bytes": 298074,
-     "sha256": "bafd7691b6058b79e70a05e33649e72fd916a419e3c425727566c5d421384abf",
-     "mean": 0.0233
+     "file": "m1-0.webp",
+     "bytes": 297138,
+     "sha256": "66be2120d300776d82edb480a1c1545922becfb4d73e0b8526423038d7770e9b"
     },
     "fe": {
-     "file": "fe-hi.webp",
-     "bytes": 403156,
-     "sha256": "4938518cca5e710e4b1ff66fcdb6eb652d36e044730cbb92ba3fac3b0356096c",
-     "mean": 0.0399
+     "file": "fe-0.webp",
+     "bytes": 400884,
+     "sha256": "b55a914f07411de0123be960b073625fd8bbdd8a84f5dab8ac88a06d162f531c"
+    },
+    "rx": {
+     "file": "rx-0.webp",
+     "bytes": 36060,
+     "sha256": "254038671ab30c8b9d437602feebe5ac4f3c220dd34070a51b2268a7f5e24426"
+    },
+    "ry": {
+     "file": "ry-0.webp",
+     "bytes": 44956,
+     "sha256": "b52da0afcb62a16006fd3655d414ddcb7aee75299907575f28d39b044e95d21a"
     }
    }
   },
@@ -77,7 +86,7 @@
    "texelUm": 3.504,
    "size": [
     1024,
-    1481
+    1536
    ],
    "originUm": [
     -0.035,
@@ -85,43 +94,218 @@
    ],
    "files": {
     "m5": {
-     "file": "m5-lo.webp",
-     "bytes": 23648,
-     "sha256": "21b0d329a9d0cee66201cdfb38b8011d316f39d6f3104cbfa3e5dd3c58c21413",
-     "mean": 0.2859
+     "file": "m5-1.webp",
+     "bytes": 24006,
+     "sha256": "b9b39c0359e407608bdbb9c4fd259039ac866643600d626d34933740cdf98a92"
     },
     "m4": {
-     "file": "m4-lo.webp",
-     "bytes": 277904,
-     "sha256": "8f1acc4943f07002027f65bfb845832c1272c58bf283ca0afce0713c014417d1",
-     "mean": 0.1151
+     "file": "m4-1.webp",
+     "bytes": 274518,
+     "sha256": "b1c84a27212060efbcf73ef7241cb6e0acb1a0f1e77c661fe438e10514c3f6ee"
     },
     "m3": {
-     "file": "m3-lo.webp",
-     "bytes": 58226,
-     "sha256": "090503a2f637af43911411e82fa431435cedccea705a8f4d5dc5342c720fc1f0",
-     "mean": 0.0145
+     "file": "m3-1.webp",
+     "bytes": 58870,
+     "sha256": "fc9c65a91a2df5df981a7b94e2ecd190d9e1dd0037f19f1f63fe8da67b4e8d1e"
     },
     "m2": {
-     "file": "m2-lo.webp",
-     "bytes": 52230,
-     "sha256": "cd16d4ded046b5099f2f6455d4d2a7ef978a2d143ddda8fc1e7d922b044f2dbc",
-     "mean": 0.0094
+     "file": "m2-1.webp",
+     "bytes": 53432,
+     "sha256": "4b3e0fc066289f913d7e0a62d632e44d5678ba3b184b8911ffcd0818f8124f3f"
     },
     "m1": {
-     "file": "m1-lo.webp",
-     "bytes": 66908,
-     "sha256": "90c29c1140b38e970ec66d68324b5eda315086395cbfb2297cbc08fb842561ab",
-     "mean": 0.0233
+     "file": "m1-1.webp",
+     "bytes": 67680,
+     "sha256": "1a87bc72581d2fd0accb9db126c89fd3e2a6a1464172e462dd34a95c6fdc6822"
     },
     "fe": {
-     "file": "fe-lo.webp",
-     "bytes": 93652,
-     "sha256": "b16850508d92178933d2e7ff41d1e9471eec4a21c29382f12cba6f8fda9d5828",
-     "mean": 0.0399
+     "file": "fe-1.webp",
+     "bytes": 93354,
+     "sha256": "57cc2940ec5643e04c7ea589f96077deaea45659d74d552fd0a25cc32d695eb4"
+    },
+    "rx": {
+     "file": "rx-1.webp",
+     "bytes": 14248,
+     "sha256": "e790a73eb7634699ef96cd67e56c0f88d6fc73d40e91ed125cab390748719126"
+    },
+    "ry": {
+     "file": "ry-1.webp",
+     "bytes": 19154,
+     "sha256": "0613fe3d8c6f10df4f8177399f3c10ac678b1d74ffb7fd74c8beb2038faf4c48"
     }
    }
   }
+ },
+ "levels": [
+  [
+   2048,
+   3072
+  ],
+  [
+   1024,
+   1536
+  ],
+  [
+   512,
+   768
+  ],
+  [
+   256,
+   384
+  ],
+  [
+   128,
+   192
+  ],
+  [
+   64,
+   96
+  ],
+  [
+   32,
+   48
+  ],
+  [
+   16,
+   24
+  ],
+  [
+   8,
+   12
+  ],
+  [
+   4,
+   6
+  ],
+  [
+   2,
+   3
+  ],
+  [
+   1,
+   1
+  ]
+ ],
+ "tail": {
+  "first": 2,
+  "size": [
+   784,
+   960
+  ],
+  "places": [
+   [
+    0,
+    0,
+    512,
+    768
+   ],
+   [
+    528,
+    0,
+    256,
+    384
+   ],
+   [
+    528,
+    400,
+    128,
+    192
+   ],
+   [
+    528,
+    608,
+    64,
+    96
+   ],
+   [
+    528,
+    720,
+    32,
+    48
+   ],
+   [
+    528,
+    784,
+    16,
+    24
+   ],
+   [
+    528,
+    832,
+    8,
+    12
+   ],
+   [
+    528,
+    864,
+    4,
+    6
+   ],
+   [
+    528,
+    896,
+    2,
+    3
+   ],
+   [
+    528,
+    928,
+    1,
+    1
+   ]
+  ],
+  "files": {
+   "m5": {
+    "file": "m5-t.webp",
+    "bytes": 29918,
+    "sha256": "e8e904786cd0e3160d873a663f6237b6211a69b3163a8af70fcdecea6cd17f26"
+   },
+   "m4": {
+    "file": "m4-t.webp",
+    "bytes": 124354,
+    "sha256": "f1b1b4be97eceb0b094914ab07acdd95f6893b09a8f2ed2d74c5c2f8f498499a"
+   },
+   "m3": {
+    "file": "m3-t.webp",
+    "bytes": 34466,
+    "sha256": "cc418c9cfb54280ce6f5f687b7771ce6b61ae5778d51d9e6b2ce679b024b6454"
+   },
+   "m2": {
+    "file": "m2-t.webp",
+    "bytes": 26396,
+    "sha256": "bf08cfd8f290b13256643f601d8f7aac047490d8a30c3c2d46a1cdab1d7b65a4"
+   },
+   "m1": {
+    "file": "m1-t.webp",
+    "bytes": 34606,
+    "sha256": "61c26be5be47a6e81b518d2b8a34d39ab62f4c29f22e8d637b17424b33825738"
+   },
+   "fe": {
+    "file": "fe-t.webp",
+    "bytes": 43506,
+    "sha256": "759f920ef00cd08f323b653627ec793e26e3be867b5015e6e1afa759393c25d6"
+   },
+   "rx": {
+    "file": "rx-t.webp",
+    "bytes": 9484,
+    "sha256": "c4b0089328e4e70751b5185cd600f279d2763954138449e3ef8b6fd9a0f59395"
+   },
+   "ry": {
+    "file": "ry-t.webp",
+    "bytes": 16560,
+    "sha256": "78c532197f49c166fe426d790dd97d4d8b622fd8320facc0cbf301b557a5c13d"
+   }
+  }
+ },
+ "means": {
+  "m5": 0.2859,
+  "m4": 0.1151,
+  "m3": 0.0145,
+  "m2": 0.0094,
+  "m1": 0.0233,
+  "fe": 0.0399,
+  "rx": 0.0118,
+  "ry": 0.0815
  },
  "padsUm": [
   [
@@ -502,5 +686,51 @@
    3202.5,
    5158.785
   ]
- ]
+ ],
+ "blocksUm": {
+  "core": [
+   [
+    195.42,
+    169.515,
+    3389.52,
+    4988.48
+   ]
+  ],
+  "user": [
+   [
+    289.61,
+    1209.23,
+    3296.49,
+    4805.45
+   ]
+  ],
+  "ram": [
+   [
+    301.59,
+    385.5,
+    707.77,
+    823.42
+   ],
+   [
+    793.47,
+    385.5,
+    1199.65,
+    823.42
+   ],
+   [
+    2011.5,
+    335.5,
+    2417.68,
+    773.42
+   ]
+  ],
+  "housekeeping": [
+   [
+    2861.5,
+    400.5,
+    3271.73,
+    951.45
+   ]
+  ]
+ }
 }

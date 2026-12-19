@@ -32,7 +32,7 @@ export const FIELD: [number, number, number, number] = [200, 460, 324, 590]
 export const DIE_TARGET: [number, number, number] = [-950, 2400, 0]
 
 export const POSES: Record<Shot, ShotPose> = {
-  die: { target: DIE_TARGET, distance: 10200, elevation: 25, azimuth: -48, fov: 26, exag: 10, swing: 7, period: 60 },
+  die: { target: DIE_TARGET, distance: 10200, elevation: 25, azimuth: -48, fov: 26, exag: 10, swing: 4, period: 80 },
   // The die's corner toward the right third, black beyond it; the chamfered ring is the subject.
   corner: { target: [430, 170, 0], distance: 920, elevation: 24, azimuth: -8, fov: 28, exag: 5, swing: 5, period: 54 },
   // Low and close along the labelled gate finger: about 3 × 2 µm in view, the cut steps above it.

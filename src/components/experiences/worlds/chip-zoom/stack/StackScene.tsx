@@ -378,7 +378,8 @@ function Dielectric({ uniforms, pads, show, view }: { uniforms: StackUniforms; p
             float ci = clamp(v.y, 0.0, 1.0);
             float ct = sqrt(1.0 - (1.0 - ci * ci) / 2.56);
             float fres = 0.03 + 0.97 * pow(1.0 - ci, 5.0);
-            float d = mix(330.0, 640.0, n(vL.xy / 90.0) * 0.7 + n(vL.xy / 23.0) * 0.3);
+            // Thickness varies only over hundreds of micrometres: a tint, never a speckle.
+            float d = mix(330.0, 640.0, n(vL.xy / 160.0));
             vec3 tint = vec3(film(640.0, d, ct), film(540.0, d, ct), film(450.0, d, ct));
             // Faint: a tint at grazing angles, never a wash over the metal.
             vec3 col = max(tint - 0.3, vec3(0.0)) * (0.006 + fres * 0.09) + vec3(0.004, 0.006, 0.007);
@@ -386,6 +387,9 @@ function Dielectric({ uniforms, pads, show, view }: { uniforms: StackUniforms; p
             return;
           }
           if (vN.y < -0.5) discard;
+          // Only the window's faces on the die's own edges are cut faces; inside the die the picture
+          // around the window takes over, feathered, with no dark wall between them.
+          if (vN.x < -0.5 || vN.z < -0.5) discard;
           // A cut face: oxide strata between the metal levels, a brighter nitride line at each level.
           float z = vL.z;
           float line = 0.0;
@@ -778,11 +782,14 @@ const GLASS: Record<Shot, number> = { die: 0.28, corner: 0.28, scan: 0.12, cells
  * cool rim from the right. Developer aid: ?czs=b0:az,el,hw,hh,i|b1:…|b2:…|key:az,el,i|rim:az,el,i|bump:k|film:k|bright:k */
 type DieLook = {
   boxes: [number, number, number, number, number, string][]; key: [number, number, number]; rim: [number, number, number]
-  bump: number; film: number; bright: number; sheen: number; amb: number; diff: number; glint: number; lod: number
+  ridge: number; film: number; bright: number; sheen: number; amb: number; diff: number; glint: number; lod: number; fine: number; edge: number; fall: number
+  /** Box 2 (the one the met5 shoulders mirror) sweeps this many degrees either way, slowly. */
+  sweep: number; glass: number
 }
 const DIE_LOOK: DieLook = {
-  boxes: [[-8, 21, 22, 4, 4, '#ffe3bf'], [74, 14, 7, 24, 1.2, '#afc6ff'], [6, 46, 36, 9, 0.8, '#cfe0ff']],
-  key: [-62, 17, 1.6], rim: [112, 20, 1.1], bump: 0.6, film: 1.6, bright: 1, sheen: 1, amb: 2, diff: 1, glint: 1.5, lod: 0.9,
+  boxes: [[16, 28, 40, 1.4, 2.6, '#ffe3bf'], [74, 14, 7, 24, 1.2, '#afc6ff'], [-50, 48, 10, 5, 3, '#eaf1ff']],
+  key: [-52, 47, 1.6], rim: [112, 20, 1.1], ridge: 1, film: 1.6, bright: 1, sheen: 1, amb: 2, diff: 1, glint: 1, lod: 0.6, fine: 0.6, edge: 1, fall: 0.65,
+  sweep: 16, glass: 0.4,
 }
 const DIE_OVERRIDE = (() => {
   if (typeof window === 'undefined') return DIE_LOOK
@@ -795,7 +802,7 @@ const DIE_OVERRIDE = (() => {
     if (v.some((n) => !Number.isFinite(n))) continue
     if (/^b[012]$/.test(name) && v.length === 5) { const i = Number(name[1]); look.boxes[i] = [v[0], v[1], v[2], v[3], v[4], look.boxes[i][5]] }
     else if ((name === 'key' || name === 'rim') && v.length === 3) look[name] = [v[0], v[1], v[2]]
-    else if ((name === 'bump' || name === 'film' || name === 'bright' || name === 'sheen' || name === 'amb' || name === 'diff' || name === 'glint' || name === 'lod') && v.length === 1) look[name] = v[0]
+    else if ((name === 'ridge' || name === 'film' || name === 'bright' || name === 'sheen' || name === 'amb' || name === 'diff' || name === 'glint' || name === 'lod' || name === 'fine' || name === 'edge' || name === 'fall' || name === 'sweep' || name === 'glass') && v.length === 1) look[name] = v[0]
   }
   return look
 })()
@@ -807,7 +814,7 @@ function dirFrom(out: Vector3, azimuth: number, elevation: number) {
 
 /** The whole die: a slab whose top is the six coverage images under glass and whose sides are
  * cut faces. In the corner shots a window over the real 3D geometry dissolves out of it. */
-function Die({ textures, uniforms, view }: { textures: DieTextures; uniforms: StackUniforms; view: MutableRefObject<View> }) {
+function Die({ textures, uniforms, view, moving }: { textures: DieTextures; uniforms: StackUniforms; view: MutableRefObject<View>; moving: MutableRefObject<boolean> }) {
   const { scene } = useThree()
   const studio = useMemo<StudioLights>(() => createStudio(), [])
   const geometry = useMemo(() => dieGeometry(), [])
@@ -822,22 +829,30 @@ function Die({ textures, uniforms, view }: { textures: DieTextures; uniforms: St
     t.name = 'die-top'; s.name = 'die-sides'
     return { t, s }
   }, [geometry, top, side])
-  useFrame(() => {
+  const sweepClock = useRef(0)
+  useFrame((_, dt) => {
     const look = DIE_OVERRIDE
     const base = view.current.lightAzimuth
     // The boxes ride with the camera's height: the strip stays where the top mirrors it.
     const lift = view.current.elevation - POSES.die.elevation
-    look.boxes.forEach(([az, el, hw, hh, intensity, color], i) => placeBox(studio, i, base + az, i === 1 ? el : el + lift, hw, hh, color, intensity))
+    // The box the met5 shoulders mirror sweeps slowly: a glint travels along the wires.
+    if (moving.current && !STILL) sweepClock.current += Math.min(dt, 0.05)
+    const sweep = look.sweep * Math.sin((sweepClock.current / 26) * Math.PI * 2)
+    look.boxes.forEach(([az, el, hw, hh, intensity, color], i) => placeBox(studio, i, base + az + (i === 2 ? sweep : 0), i === 1 ? el : el + lift, hw, hh, color, intensity))
     dirFrom(studio.keyDir, base + look.key[0], look.key[1]).normalize()
     studio.keyColor.set('#ffe3bf').multiplyScalar(look.key[2])
     dirFrom(studio.rimDir, base + look.rim[0], look.rim[1]).normalize()
     studio.rimColor.set('#afc6ff').multiplyScalar(look.rim[2])
-    const exag = uniforms.uExag.value
     const open = view.current.windowOpen
     top.uniforms.uWindowOpen.value = open
     side.uniforms.uWindowOpen.value = open
-    top.uniforms.uBump.value = 1.26 * exag * look.bump
+    top.uniforms.uRidge.value = look.ridge
+    top.uniforms.uFine.value = look.fine
+    top.uniforms.uEdge.value = look.edge
+    // The far end of the die steps back: light pools on the near corner, where the push goes.
+    ;(top.uniforms.uFall.value as Vector3).set(view.current.distance * 0.98, view.current.distance * 1.32, look.fall)
     top.uniforms.uFilm.value = look.film
+    top.uniforms.uGlass.value = look.glass
     top.uniforms.uBright.value = look.bright
     top.uniforms.uSheen.value = look.sheen
     top.uniforms.uDiffuse.value = look.diff
@@ -1347,6 +1362,8 @@ export const StackScene = memo(function StackScene(props: StackSceneProps) {
   }, [uniforms])
   const slitActive = useRef(false)
   slitActive.current = props.shot === 'scan'
+  const moving = useRef(true)
+  moving.current = props.playing && !props.reduced
   const glazed = useRef(true)
   glazed.current = props.shot === 'corner' || props.shot === 'die'
   const pose = POSES[props.shot]
@@ -1372,7 +1389,7 @@ export const StackScene = memo(function StackScene(props: StackSceneProps) {
     <Studio view={view} shot={props.shot} />
     <Lights shot={props.shot} uniforms={uniforms} view={view} scanTop={scanTop} shadowSize={mobile ? 1024 : 2048} />
     <Substrate uniforms={uniforms} view={view} />
-    {props.dieTextures && <Die textures={props.dieTextures} uniforms={uniforms} view={view} />}
+    {props.dieTextures && <Die textures={props.dieTextures} uniforms={uniforms} view={view} moving={moving} />}
     {props.data && <Layers data={props.data} uniforms={uniforms} shot={props.shot} playing={props.playing} reduced={props.reduced} startLayer={props.startLayer} startProgress={props.startProgress} onFrame={props.onFrame} view={view} scanTop={scanTop} focusGlow={props.focusGlow} />}
     <Slit uniforms={uniforms} active={slitActive} />
     <MaskPlate uniforms={uniforms} active={slitActive} />
