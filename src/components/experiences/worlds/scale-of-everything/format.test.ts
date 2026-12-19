@@ -57,6 +57,17 @@ describe('controller', () => {
     expect(c.s).toBeCloseTo(PERSON_S, 6)
   })
 
+  it('a drag during the tour stops it in place, then orbits', () => {
+    const c = new Controller(PERSON_S, false)
+    c.play(TOUR)
+    for (let i = 0; i < 300; i++) c.step(1 / 60)
+    const s = c.s
+    c.drag(80, 0, 900)
+    expect(c.playing).toBe(false)
+    expect(c.s).toBe(s)
+    expect(c.yaw).not.toBe(0)
+  })
+
   it('snaps under reduced motion and does not autoplay', () => {
     const c = new Controller(PERSON_S, true)
     c.play()

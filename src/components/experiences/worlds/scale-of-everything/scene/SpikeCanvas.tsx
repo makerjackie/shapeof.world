@@ -97,6 +97,10 @@ function Driver(p: SpikeCanvasProps) {
     if (debug === 'naive') renderer.renderNaive(cam, SPIKE_VIEW_FRAME, vp)
     else {
       frame = buildFrame(graph, cam, vp, { viewFrame: SPIKE_VIEW_FRAME, force: debug === 'bigmesh' ? ['earth'] : undefined })
+      // dbg:k draws the nodes the k limit would drop, so they can be seen (tinted red).
+      if (debug === 'k' && frame.overLimit.length) {
+        frame = buildFrame(graph, cam, vp, { viewFrame: SPIKE_VIEW_FRAME, force: frame.overLimit.map((o) => o.id) })
+      }
       renderer.render(frame, vp, { dbgK: debug === 'k' || debug === 'bigmesh', probes: props.current.probe && live.current.measure, measure: live.current.measure, dpr, cssHeight: size.y / dpr })
     }
     const L = live.current

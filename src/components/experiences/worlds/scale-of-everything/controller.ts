@@ -115,9 +115,11 @@ export class Controller {
     this.zoom = release(this.zoom, velocity, this.params)
   }
 
-  /** Orbit drag in CSS px; ignored while the zoom is moving. */
+  /** Orbit drag in CSS px; ignored while a wheel/pinch zoom is still gliding. */
   drag(dx: number, dy: number, viewportHeight: number) {
     this.inputs++
+    // A drag during the tour takes over: the tour stops (the zoom halts in place), then orbits.
+    if (this.plan) this.stop()
     if (this.moving) return
     this.resetting = false
     const o = orbitDrag({ yaw: this.yaw, pitch: this.pitch }, dx, dy, viewportHeight)
