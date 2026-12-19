@@ -23,7 +23,7 @@ import {
   upperStackPose,
   type Vec3,
 } from './scene-frame'
-import { MISSION } from './vehicle-spec'
+import { EARTH, MISSION } from './vehicle-spec'
 
 export type SceneHandle = {
   resetCamera: (animate: boolean) => void
@@ -99,24 +99,39 @@ function useAtmosphereTextures(onReady: (milliseconds: number) => void) {
   return generator
 }
 
+/**
+ * A patch of coast around both pads (示意, not a real coastline), bent to the Earth's curvature
+ * (y = -(x² + z²) / 2R in the launch frame) and kept 5 cm under the true surface so the pads
+ * sit on it.
+ */
+function landGeometry(centerZ: number, radius: number) {
+  const geometry = new T.RingGeometry(0.01, radius, 128, 24).rotateX(-Math.PI / 2).translate(0, 0, centerZ)
+  const position = geometry.getAttribute('position')
+  for (let index = 0; index < position.count; index++) {
+    const x = position.getX(index)
+    const z = position.getZ(index)
+    position.setY(index, -(x * x + z * z) / (2 * EARTH.radius) - 0.05)
+  }
+  geometry.computeVertexNormals()
+  return geometry
+}
+
 function LaunchAndLandingSites({ mission }: { mission: Mission }) {
   const landing = surfacePoint(mission.landing.downrange)
-  const landingTilt = mission.landing.downrange / 6_371_000
-  const zone = surfacePoint(mission.landing.downrange / 2)
-  const materials = useMemo(
+  const landingTilt = mission.landing.downrange / EARTH.radius
+  const resources = useMemo(
     () => ({
       ground: new T.MeshStandardMaterial({ color: '#3f4a3c', roughness: 0.95 }),
       concrete: new T.MeshStandardMaterial({ color: '#8d8b86', roughness: 0.9 }),
+      land: landGeometry(mission.landing.downrange / 2 - 1_200, 4_200),
     }),
-    [],
+    [mission],
   )
-  useEffect(() => () => Object.values(materials).forEach((material) => material.dispose()), [materials])
+  useEffect(() => () => Object.values(resources).forEach((resource) => resource.dispose()), [resources])
+  const materials = resources
   return (
     <group name="sites">
-      {/* A patch of coast around both pads (示意, not a real coastline). */}
-      <mesh position={[zone[0], zone[1] - 0.06, zone[2] - 1_200]} rotation-x={-Math.PI / 2} material={materials.ground} receiveShadow>
-        <circleGeometry args={[4_200, 96]} />
-      </mesh>
+      <mesh geometry={resources.land} material={materials.ground} receiveShadow />
       <mesh position={[0, -0.25, 0]} material={materials.concrete} receiveShadow>
         <boxGeometry args={[70, 0.5, 70]} />
       </mesh>

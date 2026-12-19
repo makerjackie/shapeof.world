@@ -1,7 +1,7 @@
 import { Component, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 
 import type { ExperienceControls } from '~/components/ExperienceShell'
-import { replayGuide } from '~/components/experiences/GuideTour'
+import { GUIDE_AUTOPLAY_STATE_EVENT, replayGuide } from '~/components/experiences/GuideTour'
 import { ownsExperienceStageInput } from '~/components/experiences/experience-input'
 import { useIncomingShareState, useShareableState } from '~/components/experiences/useShareableState'
 import { useExperienceI18n } from '~/i18n/experience'
@@ -18,6 +18,8 @@ import './styles/rocket-landing.css'
 
 const WORLD_ID = 'rocket-landing'
 const SPEEDS = [1, 5, 20] as const
+/** Land just after an event so the engines and readouts already show the new phase. */
+const EVENT_LEAD = 0.25
 
 class SceneBoundary extends Component<{ children: ReactNode; message: string }, { failed: boolean }> {
   state = { failed: false }
@@ -45,6 +47,7 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
   const [captureMode, setCaptureMode] = useState(false)
   const [reducedMotion, setReducedMotion] = useState(false)
   const [atmosphereMs, setAtmosphereMs] = useState<number | null>(null)
+  const [guideActive, setGuideActive] = useState(false)
   const sceneHandle = useRef<SceneHandle | null>(null)
   const rootRef = useRef<HTMLDivElement>(null)
 
@@ -82,6 +85,16 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
     return () => media.removeEventListener('change', sync)
   }, [setPlay])
 
+  // The tour caption takes the heading's place while it runs.
+  useEffect(() => {
+    const onState = (event: Event) => {
+      const detail = (event as CustomEvent<{ worldId?: string; active?: boolean }>).detail
+      if (detail?.worldId === WORLD_ID) setGuideActive(Boolean(detail.active))
+    }
+    window.addEventListener(GUIDE_AUTOPLAY_STATE_EVENT, onState)
+    return () => window.removeEventListener(GUIDE_AUTOPLAY_STATE_EVENT, onState)
+  }, [])
+
   // The canvas loop owns time; the panel reads it ten times a second.
   useEffect(() => {
     const id = window.setInterval(() => setTime(timeRef.current), 100)
@@ -95,17 +108,16 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
 
   const jumpTo = useCallback(
     (id: PhaseId) => {
-      seek(mission.events[id])
+      seek(mission.events[id] + (id === 'liftoff' ? 0 : EVENT_LEAD))
     },
     [mission, seek],
   )
   const jumpBy = useCallback(
     (step: number) => {
       const current = PHASE_IDS.indexOf(phaseAt(mission, timeRef.current))
-      const target = PHASE_IDS[Math.min(PHASE_IDS.length - 1, Math.max(0, current + step))]
-      seek(mission.events[target])
+      jumpTo(PHASE_IDS[Math.min(PHASE_IDS.length - 1, Math.max(0, current + step))])
     },
-    [mission, seek],
+    [mission, jumpTo],
   )
   const onGuideStep = useCallback(
     (id: PhaseId) => {
@@ -161,7 +173,7 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
   return (
     <div
       ref={rootRef}
-      className={`rl-world ${captureMode ? 'is-capture' : ''}`}
+      className={`rl-world ${captureMode ? 'is-capture' : ''} ${guideActive ? 'is-guided' : ''}`}
       role="region"
       aria-label={label}
       data-phase={phase}
@@ -186,6 +198,7 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
       </SceneBoundary>
       <RocketGuide onStep={onGuideStep} />
 
+      <div className="rl-top">
       <section className="rl-title" aria-live="polite">
         <span className="rl-kicker">
           {tx('火箭回收')} · {missionClock(time)}
@@ -212,6 +225,7 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
           ))}
         </dl>
       </aside>
+      </div>
 
       <section className="rl-timeline" aria-label={tx('飞行时间轴')}>
         <div className="rl-transport">

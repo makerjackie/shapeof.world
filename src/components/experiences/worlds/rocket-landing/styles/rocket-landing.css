@@ -43,8 +43,6 @@
 .rl-title,
 .rl-panel,
 .rl-timeline {
-	position: absolute;
-	z-index: 5;
 	background: var(--rl-glass);
 	border: 1px solid var(--rl-line);
 	border-radius: 12px;
@@ -81,11 +79,27 @@
 	outline-offset: 2px;
 }
 
-/* Phase heading, top left. */
-.rl-title {
+/* Top stack: phase heading on the left, instruments on the right. Flow layout, so the two
+ * never overlap; the gap between them stays draggable for the camera. */
+.rl-top {
+	position: absolute;
+	z-index: 5;
 	top: var(--rl-top);
 	left: var(--rl-edge);
-	width: min(420px, calc(100% - 2 * var(--rl-edge) - 260px));
+	right: var(--rl-edge);
+	display: flex;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: 12px;
+	pointer-events: none;
+}
+.rl-top > * {
+	pointer-events: auto;
+}
+
+.rl-title {
+	flex: 0 1 420px;
+	min-width: 0;
 	padding: 14px 16px 15px;
 }
 .rl-kicker {
@@ -118,11 +132,8 @@
 	font-weight: 600;
 }
 
-/* Instrument panel, top right. */
 .rl-panel {
-	top: var(--rl-top);
-	right: var(--rl-edge);
-	width: 236px;
+	flex: 0 0 236px;
 	padding: 10px 12px;
 }
 .rl-panel dl {
@@ -134,6 +145,9 @@
 .rl-panel dt {
 	font-size: 11px;
 	color: var(--rl-faint);
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
 }
 .rl-panel dd {
 	margin: 2px 0 0;
@@ -149,6 +163,8 @@
 
 /* Timeline, bottom. */
 .rl-timeline {
+	position: absolute;
+	z-index: 5;
 	left: var(--rl-edge);
 	right: var(--rl-edge);
 	bottom: 18px;
@@ -176,8 +192,10 @@
 	font-family: var(--rl-mono);
 	font-size: 13px;
 	color: var(--rl-muted);
-	margin-right: auto;
 	padding-left: 4px;
+}
+.rl-world .rl-reset {
+	margin-left: auto;
 }
 .rl-phases {
 	display: flex;
@@ -269,26 +287,29 @@
 	color: var(--rl-muted);
 }
 
+/* The tour caption sits where the heading is. */
+.rl-world.is-guided .rl-title {
+	visibility: hidden;
+}
+
 /* Poster and frame capture: canvas only. */
-.rl-world.is-capture .rl-title,
-.rl-world.is-capture .rl-panel,
+.rl-world.is-capture .rl-top,
 .rl-world.is-capture .rl-timeline,
 .rl-world.is-capture .rl-status {
 	display: none;
 }
 
 @media (max-width: 900px) {
-	.rl-title {
-		width: auto;
-		right: var(--rl-edge);
-		max-width: none;
+	.rl-top {
+		flex-direction: column;
+		align-items: stretch;
+		gap: 8px;
+	}
+	.rl-title,
+	.rl-panel {
+		flex: 0 0 auto;
 	}
 	.rl-panel {
-		top: auto;
-		right: var(--rl-edge);
-		left: var(--rl-edge);
-		width: auto;
-		bottom: 168px;
 		padding: 8px 10px;
 	}
 	.rl-panel dl {
@@ -314,9 +335,6 @@
 	.rl-title p {
 		font-size: 12.5px;
 	}
-	.rl-panel {
-		bottom: 176px;
-	}
 	.rl-panel dl {
 		grid-template-columns: repeat(4, minmax(0, 1fr));
 	}
@@ -338,15 +356,21 @@
 		bottom: 10px;
 		padding: 8px 10px;
 	}
+	/* The clock is already in the heading. */
+	.rl-clock {
+		display: none;
+	}
+	.rl-transport {
+		gap: 6px;
+	}
+	.rl-world .rl-transport button {
+		padding: 6px 8px;
+	}
 	/* Keep the "teaching model / illustrative" notice; drop the gesture hint. */
 	.rl-meta span:first-child {
 		display: none;
 	}
 	.rl-meta span:last-child {
 		white-space: normal;
-	}
-	.rl-world .rl-reset,
-	.rl-world .rl-guide {
-		padding: 6px 8px;
 	}
 }

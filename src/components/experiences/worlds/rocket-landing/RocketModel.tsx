@@ -72,9 +72,9 @@ export function RocketModel({ poseRef }: { poseRef: RefObject<RocketPose> }) {
     const titanium = new T.MeshStandardMaterial({ color: '#5d5f62', roughness: 0.45, metalness: 0.7 })
     // Placeholder exhaust (示意): the scene runs at exposure 10, so keep the colour low.
     const plume = new T.MeshBasicMaterial({
-      color: new T.Color(1.0, 0.52, 0.2).multiplyScalar(0.16),
+      color: new T.Color(1.0, 0.52, 0.2).multiplyScalar(0.05),
       transparent: true,
-      opacity: 0.7,
+      opacity: 0.55,
       blending: T.AdditiveBlending,
       depthWrite: false,
       side: T.DoubleSide,
