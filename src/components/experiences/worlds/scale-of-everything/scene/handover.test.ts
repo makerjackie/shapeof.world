@@ -62,7 +62,7 @@ function weightOf(f: Frame, id: NodeId): number {
   if (node.luminous) {
     let w = luminousGain(id, c)
     // The brightest point of a dimmed set is its nearest one (colours ≤ 0.2).
-    if (DIMMED.includes(id)) w *= 0.2 * distanceDim(Math.max(1e-30, nearestContentU(graph, f.view, node, nodeTransform(graph, f.view, id))))
+    if (DIMMED.includes(id)) w *= 0.2 * distanceDim(id, Math.max(1e-30, nearestContentU(graph, f.view, node, nodeTransform(graph, f.view, id))))
     return w
   }
   return 1

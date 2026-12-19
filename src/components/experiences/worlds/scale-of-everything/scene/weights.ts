@@ -46,15 +46,18 @@ export const MERGE_REF: Readonly<Record<NodeId, NodeId>> = {
 }
 
 /**
- * Inverse-square dimming for far point sets: full brightness within DIM_FULL_U of the eye.
- * 30 U keeps both band starts invisible (Andromeda at s = 19 is ~2400 U away: weight 3e-5;
- * the web's nearest points at s = 21.5 are ~3200 U away: 2e-5) while the web is at full
- * brightness from s ≈ 24 (3 U made s = 24–25.5 nearly black: its points there are 10–40 U away).
+ * Inverse-square dimming for far point sets: full brightness within DIM_FULL_U[id] of the eye (U).
+ * Each radius keeps the node's band start invisible (weight × colour ≤ 0.2 below 1/512):
+ * - Andromeda at s = 19 is ~2400 U away: (30/2400)² · 0.2 = 3e-5;
+ * - the web's nearest points at s = 21.5 are ~3200 U away (its 1e25 m hole): (200/3200)² · 0.2 = 8e-4.
+ * The web fills a cone up to ~440 U deep at s = 24, so a small radius (3 U at first) left
+ * s = 23.5–25.5 nearly black; with 200 U it fades in over s ≈ 21.5–23 and is full from ~23.5.
  */
-export const DIM_FULL_U = 30
-export const DIMMED: readonly NodeId[] = ['andromeda', 'observable-universe']
-export function distanceDim(dU: number): number {
-  return Math.min(1, (DIM_FULL_U / dU) ** 2)
+export const DIM_FULL_U: Readonly<Record<NodeId, number>> = { andromeda: 30, 'observable-universe': 200 }
+export const DIMMED: readonly NodeId[] = Object.keys(DIM_FULL_U)
+export function distanceDim(id: NodeId, dU: number): number {
+  const full = DIM_FULL_U[id]
+  return full ? Math.min(1, (full / dU) ** 2) : 1
 }
 
 /** A silhouette circle (heliopause, termination shock) merges below a few px radius; none from inside the sphere. */

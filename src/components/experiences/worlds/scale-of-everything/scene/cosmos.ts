@@ -19,7 +19,7 @@ import { rng } from '../engine/probes'
 import { getNode, type ScaleNode } from '../engine/scale-graph'
 import { pointMaterial } from './shaders'
 import type { FrameContext, VisualContext, VisualFactory, VisualInstance } from './visual-types'
-import { DIM_FULL_U, DIMMED, luminousGain } from './weights'
+import { DIM_FULL_U, luminousGain } from './weights'
 
 export interface Cloud {
   /** xyz in node units (doubles). */
@@ -312,7 +312,7 @@ export function pointSprite(ctx: VisualContext, rgb: [number, number, number], s
   g.setAttribute('position', new BufferAttribute(new Float32Array([0, 0, 0]), 3))
   g.setAttribute('aColor', new BufferAttribute(new Float32Array(rgb), 3))
   g.setAttribute('aSize', new BufferAttribute(new Float32Array([size]), 1))
-  const m = pointMaterial(ctx.pxScale, 1, id && DIMMED.includes(id) ? DIM_FULL_U : 0)
+  const m = pointMaterial(ctx.pxScale, 1, (id && DIM_FULL_U[id]) || 0)
   const p = new Points(g, m)
   return {
     object: p,
@@ -326,7 +326,7 @@ function cloudMaterial(ctx: VisualContext, id: string, sky = false) {
   const key = sky ? `${id}~sky` : id
   let m = sharedMaterials.get(key)
   if (!m) {
-    m = pointMaterial(ctx.pxScale, 1, !sky && DIMMED.includes(id) ? DIM_FULL_U : 0)
+    m = pointMaterial(ctx.pxScale, 1, (!sky && DIM_FULL_U[id]) || 0)
     if (sky) m.depthTest = false
     sharedMaterials.set(key, m)
   }
