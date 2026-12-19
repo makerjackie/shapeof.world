@@ -11,7 +11,7 @@ import type { StackFile } from './czs'
 import { createStudio, DIE_PADS, dieGeometry, dieSideMaterial, dieTopMaterial, GLASS_TOP, placeBox, type DieTextures, type Studio as StudioLights } from './die'
 import { builtLayers, pickDie, pickStack, topOf, type PickHit } from './pick'
 import { createStackUniforms, prismGeometry, prismMaterials, rectTrap, sectionTraps, type GrowMode, type LayerLook, type StackUniforms } from './prism'
-import { cameraPath, coverFov, FIELD, flightSeconds, LIMITS, MASK, pathLift, poseFor, POSES, scanState, SCAN, SCAN_DISTANCE, SCAN_LAYER, SCAN_STILL, windowOpen, ZOOM, zoomNeighbour, type CameraPath, type ScanPhase, type Shot, type ShotPose } from './shots'
+import { cameraPath, coverFov, FIELD, flightSeconds, LIMITS, MASK, pathLift, poseFor, POSES, scanState, SCAN, SCAN_DISTANCE, SCAN_LAYER, SCAN_PREP, SCAN_STILL, windowOpen, ZOOM, zoomNeighbour, type CameraPath, type ScanPhase, type Shot, type ShotPose } from './shots'
 import { BUILD_ORDER, LICON_ON_POLY_Z0, RESIST_THICKNESS, STACK, SURFACE, builtBelow, type BuildLayer, type LayerId } from './sky130'
 
 export type StackData = { corner: StackFile; cells: StackFile }
@@ -45,23 +45,24 @@ export type RigApi = { nudge: (azimuth: number, elevation: number, zoom: number)
 
 /** Materials in their own colours: aluminium is silver-white, titanium nitride gold; the plugs
  * a steel grey; polysilicon a dark satin slate; active area a blue-grey silicon. */
-const ALUMINIUM: LayerLook = { color: '#cfd3d8', metalness: 1, roughness: 0.27 }
-const PLUG: LayerLook = { color: '#a39e96', metalness: 1, roughness: 0.4, fades: true, edge: 0.06, envMapIntensity: 0.75 }
+const ALUMINIUM: LayerLook = { color: '#e6e8eb', metalness: 1, roughness: 0.22 }
+// Tungsten-grey plugs, satin rather than mirror: lit from the side they stay grey, never black silhouettes.
+const PLUG: LayerLook = { color: '#b4b1ab', metalness: 0.55, roughness: 0.38, fades: true, edge: 0.14, envMapIntensity: 1.2 }
 const LOOKS: Record<string, LayerLook> = {
   nwell: { color: '#1d232b', metalness: 0, roughness: 0.5, fades: true, edge: 0 },
   // Textbook layout colours (illustrative): active area green, polysilicon red-brown.
-  diff: { color: '#3f8a5c', metalness: 0.05, roughness: 0.5, fades: true, edge: 0.12 },
+  diff: { color: '#3f8a5c', metalness: 0.05, roughness: 0.42, fades: true, edge: 0.12, envMapIntensity: 1.2 },
   tap: { color: '#2f6b48', metalness: 0.05, roughness: 0.52, fades: true, edge: 0.1 },
-  poly: { color: '#b2543c', metalness: 0.1, roughness: 0.45, fades: true, edge: 0.3 },
+  poly: { color: '#b2543c', metalness: 0.1, roughness: 0.36, fades: true, edge: 0.3, envMapIntensity: 1.3 },
   licon: PLUG, pcon: PLUG, mcon: PLUG,
   li1: { color: '#c9a55a', metalness: 1, roughness: 0.34, fades: true },
-  met1: { ...ALUMINIUM, roughness: 0.3 }, met2: { ...ALUMINIUM, roughness: 0.29 }, met3: ALUMINIUM, met4: { ...ALUMINIUM, roughness: 0.26 },
-  met5: { ...ALUMINIUM, roughness: 0.24 },
+  met1: { ...ALUMINIUM, roughness: 0.25 }, met2: { ...ALUMINIUM, roughness: 0.24 }, met3: ALUMINIUM, met4: { ...ALUMINIUM, roughness: 0.2 },
+  met5: { ...ALUMINIUM, roughness: 0.18 },
   via1: { ...PLUG, fades: false }, via2: { ...PLUG, fades: false }, via3: { ...PLUG, fades: false }, via4: { ...PLUG, fades: false },
-  pad: { color: '#d9dce1', metalness: 1, roughness: 0.17 },
+  pad: { color: '#e2e4e8', metalness: 1, roughness: 0.15 },
 }
 /** Positive photoresist: a glossy amber film (illustrative colour). */
-const RESIST: LayerLook = { color: '#c77a2a', metalness: 0, roughness: 0.15, edge: 0.1, envMapIntensity: 1.6 }
+const RESIST: LayerLook = { color: '#c77a2a', metalness: 0, roughness: 0.08, edge: 0.1, envMapIntensity: 1.5 }
 /** The mask's chrome lines (illustrative). */
 const CHROME: LayerLook = { color: '#9aa3ad', metalness: 1, roughness: 0.22, edge: 0.3 }
 /** Contacts and vias finished just before each conductor. */
@@ -244,7 +245,7 @@ const ENV_OVERRIDE = (() => {
   return v && (v.length === 4 || v.length === 5) && v.every(Number.isFinite) ? v : null
 })()
 /** How strongly each shot's metal mirrors the studio. */
-const ENV_INTENSITY: Record<Shot, number> = { die: 0.6, corner: 0.62, cells: 0.4, scan: 0.45 }
+const ENV_INTENSITY: Record<Shot, number> = { die: 0.7, corner: 0.75, cells: 0.55, scan: 0.55 }
 
 /** A dim studio: a broad warm softbox ahead and above (what the flat metal tops mirror),
  * a cool strip behind the camera (what the walls facing it mirror), a faint top light. */
@@ -256,7 +257,7 @@ function studioEnvironment(renderer: WebGLRenderer) {
     fragmentShader: `varying vec3 vDir; void main(){
       float up = vDir.y;
       vec3 sky = mix(vec3(0.010,0.013,0.017), vec3(0.020,0.026,0.032), smoothstep(-0.2, 0.25, up));
-      sky += vec3(0.05,0.065,0.08) * exp(-pow((up - 0.05) * 7.0, 2.0));
+      sky += vec3(0.07,0.085,0.10) * exp(-pow((up - 0.05) * 6.0, 2.0));
       // A dim floor bounce: walls facing the camera mirror the floor, and pure black reads as soot.
       sky += vec3(0.085,0.082,0.078) * smoothstep(0.05, -0.5, up);
       gl_FragColor = vec4(sky, 1.0); }`,
@@ -272,12 +273,16 @@ function studioEnvironment(renderer: WebGLRenderer) {
   // A narrow, bright warm strip low ahead (the flat aluminium tops mirror it as a highlight band
   // that travels with the drift), a broad dim box above it (the rest of the sheen), a cool strip
   // to the right and one behind the camera (rims on the walls), a faint top.
-  const strip = ENV_OVERRIDE ?? [11, 0.75, 7, 22, -12]
-  panel(strip[0], strip[1], '#ffe3bf', strip[2], strip[4] ?? -12, strip[3])
-  panel(12, 3.4, '#ffe9d2', 0.55, -10, 36)
-  panel(1.1, 5, '#afc6ff', 2.2, 72, 14)
+  // Two narrow strips at the heights the flat tops mirror from the corner and scan cameras (so
+  // the aluminium shows bright bands with dark between them, like metal), a soft box high in
+  // front for the close-up, cool strips at the side and behind for the walls, a faint top.
+  const strip = ENV_OVERRIDE ?? [12, 0.7, 6, 29, -14]
+  panel(strip[0], strip[1], '#ffe3bf', strip[2], strip[4] ?? -14, strip[3])
+  panel(10, 0.6, '#fff1de', 4, 12, 41)
+  panel(14, 5, '#ffe9d2', 0.22, 0, 58)
+  panel(1.1, 5, '#afc6ff', 2.0, 72, 14)
   panel(9, 0.7, '#c9daff', 2.0, 170, 9)
-  panel(5, 5, '#d8e2ef', 0.28, 0, 88)
+  panel(5, 5, '#d8e2ef', 0.35, 0, 88)
   const pmrem = new PMREMGenerator(renderer)
   const env = pmrem.fromScene(scene, 0.02).texture
   pmrem.dispose()
@@ -329,8 +334,8 @@ function Substrate({ uniforms, view }: { uniforms: StackUniforms; view: MutableR
     geometry.rotateX(-Math.PI / 2)
     geometry.translate(320, 0, -320)
     const material = new MeshPhysicalMaterial({
-      color: '#1c2329', metalness: 0, roughness: 0.14, clearcoat: 0.5, clearcoatRoughness: 0.06,
-      iridescence: 0.22, iridescenceIOR: 1.46, iridescenceThicknessRange: [250, 520], envMapIntensity: 1.1,
+      color: '#1c2329', metalness: 0, roughness: 0.3, clearcoat: 0.25, clearcoatRoughness: 0.2,
+      iridescence: 0.22, iridescenceIOR: 1.46, iridescenceThicknessRange: [250, 520], envMapIntensity: 0.3,
     })
     const m = new Mesh(geometry, material)
     // Metal hangs in (undrawn) dielectric at ×5: its shadow on the silicon would read as a mirror image.
@@ -766,7 +771,8 @@ function Rig({ shot, playing, reduced, uniforms, revision, onInteract, onZoomPas
         // rides exactly with the slit; between levels it glides back to where the next sweep starts.
         const s = view.current.slit
         const sf = scanFollow.current
-        const want = s.layer && s.x < 1e8 ? s.x : (FIELD[0] + FIELD[2]) / 2
+        // Inside the field only: past its far end the slit leaves the frame and the fronts finish in view.
+        const want = s.layer && s.x < 1e8 ? Math.min(FIELD[2] - 12, Math.max(FIELD[0] + 18, s.x)) : (FIELD[0] + FIELD[2]) / 2
         // Only the error decays: a moving slit is followed with no lag, a jump between levels glides.
         sf.x = want + (sf.x - want) * (reduced ? 0 : Math.exp(-step * 2.4))
         const sg = scanGoal.current
@@ -877,7 +883,7 @@ const KEY: Record<Shot, { azimuth: number; elevation: number; intensity: number;
   scan: { azimuth: -48, elevation: 36, intensity: 1.15, rim: 1.3 },
   cells: { azimuth: -40, elevation: 55, intensity: 2.6, rim: 1.0 },
 }
-const GLASS: Record<Shot, number> = { die: 0.28, corner: 0.28, scan: 0.12, cells: 0 }
+const GLASS: Record<Shot, number> = { die: 0.16, corner: 0.16, scan: 0.08, cells: 0 }
 
 /** The whole-die studio, relative to the shot's view (degrees clockwise from straight ahead):
  * a broad warm strip box low behind the die (its reflection is the sheen), a narrow cool strip
@@ -1169,9 +1175,16 @@ function Layers({ data, uniforms, shot, playing, reduced, startLayer, startProgr
       }
       if (layer.mask) layer.mask.visible = layer.id === building && scan !== null && scan.phase === 'sweep'
       const cut = shot === 'cells' ? terraceBox(TERRACE[layer.id] ?? 0, cellsCenter) : null
-      layer.own.uCutOn.value = cut ? 1 : 0
+      // The level being patterned exists only in the scanned field until it is finished; then the
+      // rest of the wafer (outside the field) dissolves in. Nothing outside is etched before its time.
+      const fieldOnly = scanning && building !== null && layer.id === building && !cut
+      layer.own.uCutOn.value = cut ? 1 : fieldOnly ? 2 : 0
+      if (fieldOnly) {
+        layer.own.uCutBox.value.set(FIELD[0], FIELD[1], FIELD[2], FIELD[3])
+        layer.own.uReveal.value = scan ? Math.min(1, Math.max(0, (scan.progress * SCAN_LAYER - SCAN_PREP - SCAN.sweep) / 0.6)) : 1
+      }
       if (cut) layer.own.uCutBox.value.set(cut[0], cut[1], cut[2], cut[3])
-      const material = cut ? layer.cut : layer.front
+      const material = cut || fieldOnly ? layer.cut : layer.front
       if (layer.meshes[0].material !== material) for (const m of layer.meshes) m.material = material
       layer.own.uGlow.value = layer.id === 'poly' ? focus : 0
     }
@@ -1191,7 +1204,8 @@ function Layers({ data, uniforms, shot, playing, reduced, startLayer, startProgr
       const colour = (films.film.material as MeshStandardMaterial).color
       if (colour.getHexString() !== look.color.slice(1)) {
         // An unpatterned film is one big flat mirror: a satin finish keeps it from glaring white.
-        for (const m of [films.film.material, films.film.cutMaterial] as MeshStandardMaterial[]) { m.color.set(look.color); m.roughness = Math.max(look.roughness, 0.5); m.metalness = 0.75 }
+        // A fresh film is a mirror: it shows the studio's strips as bands (titanium nitride a little duller).
+        for (const m of [films.film.material, films.film.cutMaterial] as MeshStandardMaterial[]) { m.color.set(look.color); m.roughness = building === 'li1' ? 0.3 : 0.14; m.metalness = 1 }
       }
     }
     const fadeAt = shot === 'cells' ? 400 : 260

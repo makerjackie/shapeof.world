@@ -36,7 +36,7 @@ export const POSES: Record<Shot, ShotPose> = {
   // The die's corner toward the right third, black beyond it; the chamfered ring is the subject.
   corner: { target: [390, 185, 0], distance: 560, elevation: 35, azimuth: -21, fov: 30, exag: 5, swing: 4, period: 54 },
   // Low and close along the labelled gate finger: about 3 × 2 µm in view, the cut steps above it.
-  cells: { target: [288.5, 513.55, 0.4], distance: 4.4, elevation: 30, azimuth: 0, fov: 37, exag: 1, swing: 3, period: 40 },
+  cells: { target: [288.5, 513.4, 0.4], distance: 5.2, elevation: 46, azimuth: 0, fov: 37, exag: 1, swing: 3, period: 40 },
   // Aimed at the field's near edge: the finished wiring outside the field stays in the foreground.
   scan: { target: [262, 474, 1.5], distance: 120, elevation: 34, azimuth: -22, fov: 32, exag: 3, swing: 4, period: 44 },
 }

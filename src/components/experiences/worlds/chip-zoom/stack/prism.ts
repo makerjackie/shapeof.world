@@ -44,7 +44,7 @@ export function createStackUniforms(): StackUniforms {
     uField: { value: new Vector4(0, 0, 640, 640) }, uRise: { value: 1 }, uDeposit: { value: 1 }, uCoat: { value: 1 },
     uSlit: { value: new Color('#a9c1ff') }, uSlitWidth: { value: 1.2 }, uSlitPower: { value: 0 },
     uFade: { value: [1e9, 2e9] }, uCamera: { value: [0, 0, 0] },
-    uGlassK: { value: 0.28 }, uTopZ: { value: 6.63 }, uTint: { value: new Color(0.03, 0.05, 0.056) },
+    uGlassK: { value: 0.16 }, uTopZ: { value: 6.63 }, uTint: { value: new Color(0.035, 0.045, 0.05) },
     uFocus: { value: new Vector4(0, 0, 1e9, 2e9) }, uFocusDim: { value: 0 }, uMark: { value: new Vector4(0, 0, -1, -1) },
     uMask: { value: new Vector3(7, 20, 20.2) },
   }
@@ -193,7 +193,7 @@ function patchVertex(shader: WebGLProgramParametersWithUniforms, axis: 'h' | 'v'
 const FRAGMENT_HEAD = /* glsl */`
 uniform vec4 uCutBox, uField, uFocus, uMark;
 uniform vec2 uFade;
-uniform float uCutOn, uZ0, uZ1, uSweep, uDir, uMode, uSlitWidth, uSlitPower, uGlassK, uTopZ, uCoat, uFocusDim, uGlow, uEdge, uRetract, uRise;
+uniform float uCutOn, uZ0, uZ1, uSweep, uDir, uMode, uSlitWidth, uSlitPower, uGlassK, uTopZ, uCoat, uFocusDim, uGlow, uEdge, uRetract, uRise, uReveal;
 uniform vec3 uSlit, uCamera, uTint, uFronts, uLatent;
 varying vec3 vLayout;
 varying vec4 vBox;
@@ -207,7 +207,11 @@ float czNoise(vec2 p) {
 // hidden-surface removal for that draw, and the stacked metal relies on it.
 bool czDiscard() {
 #ifdef CZ_CUT
-  if (uCutOn > 0.5 && vLayout.x > uCutBox.x && vLayout.x < uCutBox.z && vLayout.y > uCutBox.y && vLayout.y < uCutBox.w) return true;
+  bool inBox = vLayout.x > uCutBox.x && vLayout.x < uCutBox.z && vLayout.y > uCutBox.y && vLayout.y < uCutBox.w;
+  // 1: the close-up's cutaway (inside the box is cut). 2: the scan (only the field exists until the
+  // level is finished; then the rest of the wafer dissolves in, uReveal 0 to 1).
+  if (uCutOn > 0.5 && uCutOn < 1.5 && inBox) return true;
+  if (uCutOn > 1.5 && !inBox && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) >= uReveal) return true;
 #endif
 #ifdef CZ_FADES
   float d = distance(vec2(vLayout.x, -vLayout.y), uCamera.xz);
@@ -250,7 +254,7 @@ const LATENT = new Color('#f3dfae')
 export function prismMaterials(uniforms: StackUniforms, axis: 'h' | 'v', z0: number, z1: number, look: LayerLook, options: { coat?: boolean } = {}) {
   const own = {
     uZ0: { value: z0 }, uZ1: { value: z1 }, uMode: { value: 0 }, uRetract: { value: 0 },
-    uCutBox: { value: new Vector4() }, uCutOn: { value: 0 }, uGlow: { value: 0 }, uEdge: { value: look.edge ?? 0.22 },
+    uCutBox: { value: new Vector4() }, uCutOn: { value: 0 }, uReveal: { value: 0 }, uGlow: { value: 0 }, uEdge: { value: look.edge ?? 0.22 },
     uLatent: { value: LATENT },
   }
   const define = (s: string, cut: boolean) => (axis === 'v' ? '#define AXIS_V\n' : '') + (look.fades ? '#define CZ_FADES\n' : '') + (look.film ? '#define CZ_FILM\n' : '')
@@ -295,6 +299,13 @@ export function prismMaterials(uniforms: StackUniforms, axis: 'h' | 'v', z0: num
                 vec2 c = 0.5 * (uField.xy + uField.zw);
                 float r = length((vLayout.xy - c) / (0.5 * (uField.zw - uField.xy))) / 1.4142;
                 totalEmissiveRadiance += vec3(1.0, 0.7, 0.4) * exp(-abs(r - uCoat) * 40.0) * step(uCoat, 0.995) * 0.8;
+                // Spinning out, the film is thinnest at its rim: interference colours in bands behind
+                // the edge, gone once it has levelled (illustrative).
+                float inside = uCoat - r;
+                if (inside > 0.0 && uCoat < 0.995) {
+                  vec3 rainbow = 0.5 + 0.5 * cos(6.2831 * (inside * 7.0 * vec3(1.0, 1.18, 1.42) + vec3(0.0, 0.33, 0.67)));
+                  totalEmissiveRadiance += rainbow * exp(-inside * 6.0) * 0.28 * (1.0 - smoothstep(0.8, 0.995, uCoat));
+                }
               }
 #endif
             }
@@ -312,8 +323,7 @@ export function prismMaterials(uniforms: StackUniforms, axis: 'h' | 'v', z0: num
               float g = exp(-abs(vLayout.x - front) / 0.45);
               totalEmissiveRadiance += vec3(0.62, 0.45, 1.0) * g * 0.55 * step(0.01, uSlitPower);
             }
-            // Contact shadow stand-in at the foot of each wall.
-            diffuseColor.rgb *= mix(0.72, 1.0, smoothstep(0.0, 0.9, vRel));
+            // Contact shadow stand-in at the foot of each wall (also applied to the reflections below).
             // A thin catch-light along the top edges, about one pixel wide at any zoom.
             vec2 px = max(fwidth(vLayout.xy), vec2(1e-4));
             vec2 e2 = min(vLayout.xy - vBox.xz, vBox.yw - vLayout.xy) / px;
@@ -334,6 +344,8 @@ export function prismMaterials(uniforms: StackUniforms, axis: 'h' | 'v', z0: num
         `)
         .replace('#include <opaque_fragment>', /* glsl */`
           {
+            // Occlusion stand-in: a wall darkens toward its foot, where the light from the studio is cut off.
+            outgoingLight *= mix(0.45, 1.0, smoothstep(0.0, 0.85, vRel));
             // Seen through the dielectric above it, deeper metal turns dimmer and cooler (illustrative).
             float haze = 1.0 - exp(-max(0.0, uTopZ - vLayout.z) * uGlassK);
             outgoingLight = mix(outgoingLight, uTint, haze);
