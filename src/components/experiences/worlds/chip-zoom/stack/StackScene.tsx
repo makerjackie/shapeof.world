@@ -11,7 +11,7 @@ import type { StackFile } from './czs'
 import { createStudio, DIE_PADS, dieGeometry, dieSideMaterial, dieTopMaterial, GLASS_TOP, placeBox, type DieTextures, type Studio as StudioLights } from './die'
 import { builtLayers, pickDie, pickStack, topOf, type PickHit } from './pick'
 import { createStackUniforms, prismGeometry, prismMaterials, rectTrap, sectionTraps, type GrowMode, type LayerLook, type StackUniforms } from './prism'
-import { FIELD, LIMITS, MASK, poseFor, POSES, scanState, SCAN, SCAN_DISTANCE, SCAN_LAYER, SCAN_STILL, windowOpen, ZOOM, type ScanPhase, type Shot, type ShotPose } from './shots'
+import { coverFov, FIELD, LIMITS, MASK, poseFor, POSES, scanState, SCAN, SCAN_DISTANCE, SCAN_LAYER, SCAN_STILL, windowOpen, ZOOM, type ScanPhase, type Shot, type ShotPose } from './shots'
 import { BUILD_ORDER, LICON_ON_POLY_Z0, RESIST_THICKNESS, STACK, SURFACE, builtBelow, type BuildLayer, type LayerId } from './sky130'
 
 export type StackData = { corner: StackFile; cells: StackFile }
@@ -538,8 +538,12 @@ function Rig({ shot, playing, reduced, uniforms, revision, onInteract, onZoomPas
 }) {
   const { camera, gl, size } = useThree()
   const aspect = size.width / Math.max(1, size.height)
-  const goal = useMemo(() => poseToState(debugPose ?? poseFor(shot, aspect)), [shot, aspect, debugPose])
-  const current = useRef<RigState>(poseToState(debugPose ?? poseFor(shot, aspect)))
+  const goal = useMemo(() => {
+    const state = poseToState(debugPose ?? poseFor(shot, aspect))
+    if (shot === 'die' && !debugPose) state.fov = coverFov(state.fov, aspect)
+    return state
+  }, [shot, aspect, debugPose])
+  const current = useRef<RigState>({ ...goal, target: goal.target.clone() })
   const user = useRef({ azimuth: 0, elevation: 0, zoom: 0, active: false, lastInput: -1e9, push: 0 })
   const clock = useRef({ drift: 0, intro: 0 })
   const first = useRef(true)
@@ -685,8 +689,8 @@ function Rig({ shot, playing, reduced, uniforms, revision, onInteract, onZoomPas
     c.exag = Math.exp(Math.log(c.exag) + (Math.log(g.exag) - Math.log(c.exag)) * k)
     const u = user.current
     const idle = performance.now() - u.lastInput > 4000 && !u.active
-    if (playing && !reduced && idle) clock.current.drift += step
-    if (playing && !reduced) clock.current.intro += step
+    if (playing && !reduced && idle && !STILL) clock.current.drift += step
+    if (playing && !reduced && !STILL) clock.current.intro += step
     const pose = POSES[shot]
     const sway = reduced ? 0 : Math.sin((clock.current.drift / pose.period) * Math.PI * 2) * pose.swing
     const azimuth = (c.azimuth + sway + u.azimuth) * Math.PI / 180
@@ -732,6 +736,8 @@ function Rig({ shot, playing, reduced, uniforms, revision, onInteract, onZoomPas
   return null
 }
 
+/** Developer aid: ?czstill=1 holds the camera at the opening's first frame (poster rendering). */
+const STILL = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('czstill') === '1'
 /** Developer aid: ?czlight=key,env,rim,keyAzimuth,keyElevation (intensities; degrees relative to the view). */
 const LIGHT_OVERRIDE = (() => {
   if (typeof window === 'undefined') return null
@@ -819,7 +825,9 @@ function Die({ textures, uniforms, view }: { textures: DieTextures; uniforms: St
   useFrame(() => {
     const look = DIE_OVERRIDE
     const base = view.current.lightAzimuth
-    look.boxes.forEach(([az, el, hw, hh, intensity, color], i) => placeBox(studio, i, base + az, el, hw, hh, color, intensity))
+    // The boxes ride with the camera's height: the strip stays where the top mirrors it.
+    const lift = view.current.elevation - POSES.die.elevation
+    look.boxes.forEach(([az, el, hw, hh, intensity, color], i) => placeBox(studio, i, base + az, i === 1 ? el : el + lift, hw, hh, color, intensity))
     dirFrom(studio.keyDir, base + look.key[0], look.key[1]).normalize()
     studio.keyColor.set('#ffe3bf').multiplyScalar(look.key[2])
     dirFrom(studio.rimDir, base + look.rim[0], look.rim[1]).normalize()

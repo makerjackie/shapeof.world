@@ -32,7 +32,7 @@ export const FIELD: [number, number, number, number] = [200, 460, 324, 590]
 export const DIE_TARGET: [number, number, number] = [-950, 2400, 0]
 
 export const POSES: Record<Shot, ShotPose> = {
-  die: { target: DIE_TARGET, distance: 9600, elevation: 25, azimuth: -48, fov: 26, exag: 10, swing: 7, period: 60 },
+  die: { target: DIE_TARGET, distance: 10200, elevation: 25, azimuth: -48, fov: 26, exag: 10, swing: 7, period: 60 },
   // The die's corner toward the right third, black beyond it; the chamfered ring is the subject.
   corner: { target: [430, 170, 0], distance: 920, elevation: 24, azimuth: -8, fov: 28, exag: 5, swing: 5, period: 54 },
   // Low and close along the labelled gate finger: about 3 × 2 µm in view, the cut steps above it.
@@ -43,7 +43,7 @@ export const POSES: Record<Shot, ShotPose> = {
 
 /** Phones held upright get their own framing, not a crop of the landscape one. */
 export const PORTRAIT_POSES: Record<Shot, ShotPose> = {
-  die: { target: [-1154, 2450, 0], distance: 17800, elevation: 40, azimuth: -18, fov: 40, exag: 10, swing: 6, period: 64 },
+  die: { target: [-1154, 2400, 0], distance: 15400, elevation: 47, azimuth: -12, fov: 40, exag: 10, swing: 6, period: 64 },
   corner: { target: [380, 105, 0], distance: 820, elevation: 34, azimuth: -78, fov: 40, exag: 5, swing: 4, period: 54 },
   cells: { target: [288.5, 513.1, 0.4], distance: 6.0, elevation: 36, azimuth: 0, fov: 44, exag: 1, swing: 2, period: 40 },
   scan: { target: [262, 480, 1.5], distance: 170, elevation: 44, azimuth: -14, fov: 44, exag: 3, swing: 3, period: 44 },
@@ -51,7 +51,21 @@ export const PORTRAIT_POSES: Record<Shot, ShotPose> = {
 
 export function poseFor(shot: Shot, aspect: number): ShotPose {
   if (aspect < 0.8) return PORTRAIT_POSES[shot]
+  // The opening matches its poster at any aspect (see coverFov), so it is not refitted.
+  if (shot === 'die') return POSES.die
   return fitPose(POSES[shot], aspect)
+}
+
+/** The opening's poster images (rendered from this scene) and their aspect ratios. */
+export const POSTER_ASPECT = { landscape: 1.6, portrait: 1170 / 2532 }
+/** The poster is shown with object-fit: cover before the first frame. A window wider than the
+ * poster crops its top and bottom, so the live camera narrows its vertical field of view to
+ * frame exactly that crop; a narrower window crops the sides, which a fixed vertical field of
+ * view already matches. The cross-fade from poster to live frame then lines up. */
+export function coverFov(fov: number, aspect: number) {
+  const poster = aspect < 0.8 ? POSTER_ASPECT.portrait : POSTER_ASPECT.landscape
+  if (aspect <= poster) return fov
+  return (2 * Math.atan(Math.tan((fov * Math.PI) / 360) * (poster / aspect)) * 180) / Math.PI
 }
 
 /** Squarish windows see less width: back off and look down a little more. */
