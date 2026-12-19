@@ -66,7 +66,7 @@ export function ForcesPanel({ forces, landing, onClose }: { forces: Forces; land
               <tr key={axis.key}>
                 <th scope="row" title={axis.title}>
                   <span aria-hidden="true">{axis.arrow} </span>
-                  {axis.label}
+                  <span className="rl-axis-name">{axis.label}</span>
                 </th>
                 {table.rows.map((row) => (
                   <td key={row.id} data-force={row.id}>
@@ -81,6 +81,7 @@ export function ForcesPanel({ forces, landing, onClose }: { forces: Forces; land
         </table>
       </div>
       <ul className="rl-forces-notes">
+        <li className="rl-axis-legend">{tx('↑ 向上为正 · → 飞向下游为正')}</li>
         <li>
           {tx('合力 = 各个力相加；加速度 = 合力 ÷ 质量')} <b>{fixed(forces.mass / 1000, 1)} t</b>
         </li>
