@@ -182,11 +182,17 @@ function Rig(props: SceneProps) {
   pitchRef.current = pitch
   const controls = useRef<ComponentRef<typeof OrbitControls>>(null)
   const camera = useThree((state) => state.camera)
+  const size = useThree((state) => state.size)
   const seen = useRef(sim.particles)
+  // The default views are framed for a 16:10 window; back off on narrow (portrait) screens.
+  const backOff = Math.max(1, (1.6 / Math.max(0.2, size.width / Math.max(1, size.height))) ** 0.6)
+  const backOffRef = useRef(backOff)
+  backOffRef.current = backOff
 
   const resetCamera = () => {
     const { eye, target } = simRef.current.camera
-    camera.position.set(...eye)
+    const k = backOffRef.current
+    camera.position.set(target[0] + (eye[0] - target[0]) * k, target[1] + (eye[1] - target[1]) * k, target[2] + (eye[2] - target[2]) * k)
     controls.current?.target.set(...target)
     controls.current?.update()
   }
@@ -239,7 +245,7 @@ function Rig(props: SceneProps) {
         dampingFactor={0.08}
         enablePan={false}
         minDistance={sim.camera.minDistance}
-        maxDistance={sim.camera.maxDistance}
+        maxDistance={sim.camera.maxDistance * backOff}
         onStart={props.onInteract}
       />
       <ambientLight intensity={0.6} />
@@ -262,10 +268,12 @@ function Rig(props: SceneProps) {
 
 export function FusionScene(props: SceneProps) {
   const mobile = typeof window !== 'undefined' && window.innerWidth < 700
+  // Poster captures (?capture=1) render at the full device pixel ratio.
+  const capture = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('capture') === '1'
   return (
     <Canvas
       className="ft-canvas"
-      dpr={[1, mobile ? 2 : 1.5]}
+      dpr={[1, mobile || capture ? 2 : 1.5]}
       camera={{ fov: mobile ? 50 : 38, near: 0.01, far: 500, position: [18, 9, 24] }}
       gl={{ antialias: true, powerPreference: 'high-performance' }}
       onCreated={({ scene }) => {

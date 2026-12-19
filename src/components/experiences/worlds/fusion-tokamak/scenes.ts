@@ -338,11 +338,12 @@ function fieldLinesFor(scene: SceneId, field: Field): Array<Float32Array> {
   return lines
 }
 
+/** Default views in scene units; each frames the whole apparatus at 1440 x 900 with the panel open. */
 const CAMERA: Record<SceneId, Simulation['camera']> = {
-  helix: { target: [0, 0, 0], eye: [18, 9, 24], minDistance: 6, maxDistance: 80 },
-  mirror: { target: [0, 0, 0], eye: [16, 7, 14], minDistance: 4, maxDistance: 70 },
-  torus: { target: [0, 0, 0], eye: [0, 9, 17], minDistance: 3, maxDistance: 60 },
-  tokamak: { target: [0, 0, 0], eye: [0, 7.5, 15], minDistance: 2, maxDistance: 40 },
+  helix: { target: [0, 0, 0], eye: [27, 11, 37], minDistance: 6, maxDistance: 90 },
+  mirror: { target: [0, 0, 0], eye: [27, 9, 22], minDistance: 4, maxDistance: 80 },
+  torus: { target: [0, -1, 0], eye: [0, 15, 28], minDistance: 3, maxDistance: 70 },
+  tokamak: { target: [0, -0.5, 0], eye: [0, 8.5, 17.5], minDistance: 2, maxDistance: 45 },
 }
 
 /**
