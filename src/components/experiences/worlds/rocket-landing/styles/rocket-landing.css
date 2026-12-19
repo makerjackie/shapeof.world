@@ -336,7 +336,7 @@
 	font-size: 15px;
 	line-height: 1.1;
 }
-.rl-forces tbody th[scope=row] {
+.rl-forces tbody th[scope='row'] {
 	text-align: left;
 	padding-left: 0;
 	color: #ece8df;
@@ -354,7 +354,7 @@
 .rl-forces .rl-forces-acc {
 	color: var(--rl-accent-ink);
 }
-.rl-forces [data-force=deck] {
+.rl-forces [data-force='deck'] {
 	color: #b9f0c2;
 }
 .rl-forces-notes {
@@ -372,6 +372,10 @@
 }
 .rl-forces-notes .rl-forces-key {
 	color: var(--rl-gold);
+}
+.rl-forces-notes .rl-axis-legend {
+	display: none;
+	color: var(--rl-muted);
 }
 /* Secondary notes: always shown at the side on desktop, behind a toggle on phones. */
 .rl-world .rl-more-toggle {
@@ -456,7 +460,7 @@
 	margin-top: 3px;
 }
 .rl-compare-cases li::before {
-	content: ;
+	content: '';
 	position: absolute;
 	left: 0;
 	top: 0.65em;
@@ -952,9 +956,16 @@
 	.rl-world.has-panel .rl-scroll-phases {
 		display: none;
 	}
+	/* Narrow screens: arrows as row names (legend under the table), tighter cells. */
 	.rl-forces th,
 	.rl-forces td {
-		padding: 2px 4px;
+		padding: 2px 3px;
+	}
+	.rl-forces .rl-axis-name {
+		display: none;
+	}
+	.rl-forces-notes .rl-axis-legend {
+		display: list-item;
 	}
 	.rl-panel:not(.is-more) .rl-more {
 		display: none;

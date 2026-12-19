@@ -233,6 +233,7 @@
   "受力（按 F）": "Forces (key F)",
   "早点火 / 晚点火": "Early / late",
   "细灰线：整个飞行的轨迹": "Thin grey line: the path of the whole flight",
+  "↑ 向上为正 · → 飞向下游为正": "↑ up is positive · → downrange is positive",
   "三台发动机水平往回推，把向前的速度减到零再反过来（水平速度由正变负），往回飞一点。这里平台只在下游 82 千米；真实的海上回收平台多在几百千米外，只减速、不掉头。": "Three engines push horizontally back, cancel the forward speed and reverse it (the horizontal speed goes from positive to negative), so the stage flies a little way back. The platform here is only 82 km downrange; on real droneship recoveries it is usually hundreds of kilometres out, and the stage slows down without turning back.",
   "这里只点一台（真实任务点一到三台）。开到最低档，推力也大于快空的箭体受到的重力，所以它悬停不了。": "One engine here (real flights use one to three). Even at its lowest setting its thrust is larger than the pull of gravity on the nearly empty stage, so it cannot hover.",
   "速度和高度几乎同时到零。发动机在触地时关掉，最后约 1.4 m/s 的下沉由着陆腿里的缓冲吸收（缓冲过程是示意）。": "Speed and height reach zero almost together. The engine stops at touchdown and shock absorbers in the legs take out the last ~1.4 m/s of sink (the absorber motion is illustrative)."
