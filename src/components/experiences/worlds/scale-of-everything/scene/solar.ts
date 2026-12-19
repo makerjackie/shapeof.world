@@ -6,14 +6,16 @@
  * vertex shader from the node origin and k = |column 0| of the model-view matrix: one-pixel
  * lines show jitter best.
  */
-import { BufferAttribute, BufferGeometry, Group, LineLoop, Mesh, Points, SphereGeometry, Vector3 } from 'three'
+import { BufferAttribute, BufferGeometry, Group, LineLoop, Mesh, Points, SphereGeometry, Vector2, Vector3, type ShaderMaterial } from 'three'
 import type { FrameDraw } from '../engine/frame'
 import { mat3MulVec } from '../engine/math'
 import { convertPoint, relativePlacement } from '../engine/relative'
-import { getNode } from '../engine/scale-graph'
+import { getNode, type ScaleGraph } from '../engine/scale-graph'
 import { pointSprite } from './cosmos'
+import { EARTH_GLSL } from './earth-glsl'
 import { FRAG_END, FRAG_HEAD, FRAG_START, LIT_VERT, pointMaterial, VERT_HEAD, VERT_TAIL, worldMaterial } from './shaders'
-import type { VisualContext, VisualFactory } from './visual-types'
+import type { FrameContext, VisualContext, VisualFactory } from './visual-types'
+import { heliosphereWeights } from './weights'
 
 const sphereCache = new Map<string, SphereGeometry>()
 function zUpSphere(radius: number, w: number, h: number): SphereGeometry {
@@ -54,10 +56,12 @@ void main() {
 const RING_FRAG = /* glsl */ `
 ${FRAG_HEAD}
 uniform vec3 uColor;
+uniform float uGain;
 void main() {
   ${FRAG_START}
   gl_FragColor = vec4(uColor, 1.0);
   ${FRAG_END}
+  gl_FragColor.a = uGain;
 }
 `
 let ringGeometry: BufferGeometry | null = null
@@ -74,7 +78,7 @@ export function limbRing(radiusNodeUnits: number, rgb: [number, number, number])
   const m = worldMaterial({
     vertexShader: RING_VERT,
     fragmentShader: RING_FRAG,
-    uniforms: { uRadius: { value: radiusNodeUnits }, uColor: { value: new Vector3(...rgb) } },
+    uniforms: { uRadius: { value: radiusNodeUnits }, uColor: { value: new Vector3(...rgb) }, uGain: { value: 1 } },
     transparent: true,
     depthWrite: false,
   })
@@ -103,7 +107,7 @@ void main() {
 `
 
 export const sunVisual: VisualFactory = (draw: FrameDraw, ctx: VisualContext) => {
-  if (draw.rep === 'point') return pointSprite(ctx, [2.2, 1.7, 1.1], 7)
+  if (draw.rep === 'point') return pointSprite(ctx, [2.2, 1.7, 1.1], 7, 'sun')
   const node = getNode(ctx.graph, draw.id)
   const r = node.radiusM / node.unitM
   const g = new Group()
@@ -114,57 +118,52 @@ export const sunVisual: VisualFactory = (draw: FrameDraw, ctx: VisualContext) =>
 }
 
 export const starVisual: VisualFactory = (draw: FrameDraw, ctx: VisualContext) => {
-  if (draw.rep === 'point') return pointSprite(ctx, [1.3, 1.2, 1.0], 3)
+  if (draw.rep === 'point') return pointSprite(ctx, [1.3, 1.2, 1.0], 3, draw.id)
   const node = getNode(ctx.graph, draw.id)
   const m = worldMaterial({ vertexShader: LIT_VERT, fragmentShader: SUN_FRAG })
   const mesh = new Mesh(zUpSphere(node.radiusM / node.unitM, 64, 32), m)
   return { object: mesh, dispose: () => m.dispose() }
 }
 
-// ---- Earth: lat/long checker; the ground patch footprint is cut out (the patch draws it) ----
+// ---- Earth: the shared surface function (earth-glsl.ts); the ground patch footprint is cut out ----
 const EARTH_FRAG = /* glsl */ `
 ${FRAG_HEAD}
+${EARTH_GLSL}
 varying vec3 vViewPos;
 varying vec3 vViewNormal;
 varying vec3 vObjPos;
-uniform vec3 uUp;
-uniform vec3 uEast;
-uniform vec3 uNorth;
 uniform float uPatchHalf;
 uniform float uBigmesh;
-uniform vec3 uColA;
-uniform vec3 uColB;
-float gridLine(float deg, float stepDeg, float fw) {
-  float d = abs(fract(deg / stepDeg + 0.5) - 0.5) * stepDeg;
-  return 1.0 - smoothstep(0.5, 1.3, d / max(fw, 1e-6));
-}
+uniform float uUnitM;
+uniform float uRadius;
 void main() {
   ${FRAG_START}
-  if (uBigmesh < 0.5 && dot(vObjPos, uUp) > 0.0 && abs(dot(vObjPos, uEast)) < uPatchHalf && abs(dot(vObjPos, uNorth)) < uPatchHalf) discard;
-  vec3 p = normalize(vObjPos);
-  float lat = degrees(asin(clamp(p.z, -1.0, 1.0)));
-  float lon = degrees(atan(p.y, p.x));
-  float cell = mod(floor(lat / 15.0) + floor(lon / 15.0), 2.0);
-  vec3 albedo = mix(uColA, uColB, cell);
-  vec3 n = normalize(vViewNormal);
-  vec3 col = sunShade(albedo, n, 0.02, 0.025);
-  float fwLat = fwidth(lat);
-  float fwLon = fwidth(lon) * max(0.05, cos(radians(lat)));
-  float lines = max(gridLine(lat, 15.0, fwLat), gridLine(lon * max(0.05, cos(radians(lat))), 15.0 * max(0.05, cos(radians(lat))), fwLon));
-  float eq = gridLine(lat, 180.0, fwLat);
-  col = mix(col, vec3(0.75, 0.72, 0.66), 0.35 * lines + 0.35 * eq);
-  gl_FragColor = vec4(col, 1.0);
+  // Patch footprint (98 %: the sphere runs a little under the patch edge, same colour there).
+  vec3 rel = vObjPos - uHome * uRadius;
+  if (uBigmesh < 0.5 && dot(vObjPos, uHome) > 0.0 && abs(dot(rel, uHomeEast)) < 0.98 * uPatchHalf && abs(dot(rel, uHomeNorth)) < 0.98 * uPatchHalf) discard;
+  vec3 dir = normalize(vObjPos);
+  vec4 base = earthAlbedo(dir);
+  // Tangent-plane metres around HOME, relative to the person (as on the ground patch).
+  vec2 pM = vec2(dot(rel, uHomeEast), dot(rel, uHomeNorth)) * uUnitM - uPersonM;
+  float fw = max(length(fwidth(pM)), 1e-9);
+  float near = smoothstep(0.2, 0.6, dot(dir, uHome));
+  vec3 albedo = groundAlbedo(base, groundDetail(pM, fw) * near);
+  gl_FragColor = vec4(sunShade(albedo, normalize(vViewNormal), 0.02, 0.025), 1.0);
   ${FRAG_END}
 }
 `
 
-/** Checker colours (linear). The ground patch uses the colour of the cell it sits in. */
-export const EARTH_COL_A: [number, number, number] = [0.045, 0.075, 0.1]
-export const EARTH_COL_B: [number, number, number] = [0.13, 0.12, 0.075]
-
-export function earthCellColour(latDeg: number, lonDeg: number): [number, number, number] {
-  const cell = (((Math.floor(latDeg / 15) + Math.floor(lonDeg / 15)) % 2) + 2) % 2
-  return cell ? EARTH_COL_B : EARTH_COL_A
+/** Uniforms of the shared surface function: HOME frame in Earth axes, the person in ground metres. */
+export function earthFrameUniforms(graph: ScaleGraph) {
+  const pl = relativePlacement(graph, 'earth', 'ground')
+  const person = getNode(graph, 'person')
+  const ground = getNode(graph, 'ground')
+  return {
+    uHome: { value: new Vector3(...mat3MulVec(pl.rot, [0, 0, 1])) },
+    uHomeEast: { value: new Vector3(...mat3MulVec(pl.rot, [1, 0, 0])) },
+    uHomeNorth: { value: new Vector3(...mat3MulVec(pl.rot, [0, 1, 0])) },
+    uPersonM: { value: new Vector2(person.offset[0] * ground.unitM, person.offset[1] * ground.unitM) },
+  }
 }
 
 export const earthVisualFactory = (bigmesh: { value: number }): VisualFactory => (draw: FrameDraw, ctx: VisualContext) => {
@@ -172,28 +171,21 @@ export const earthVisualFactory = (bigmesh: { value: number }): VisualFactory =>
   const r = node.radiusM / node.unitM
   if (draw.rep === 'point') return pointSprite(ctx, [0.25, 0.3, 0.35], 1.8)
   const ground = getNode(ctx.graph, 'ground')
-  // Ground frame axes in Earth axes (doubles): columns of the ground→earth rotation.
-  const pl = relativePlacement(ctx.graph, 'earth', 'ground')
-  const east = mat3MulVec(pl.rot, [1, 0, 0])
-  const north = mat3MulVec(pl.rot, [0, 1, 0])
-  const up = mat3MulVec(pl.rot, [0, 0, 1])
   const half = ground.radiusM / Math.SQRT2 / node.unitM
   const m = worldMaterial({
     vertexShader: LIT_VERT,
     fragmentShader: EARTH_FRAG,
     uniforms: {
-      uUp: { value: new Vector3(...up) },
-      uEast: { value: new Vector3(...east) },
-      uNorth: { value: new Vector3(...north) },
+      ...earthFrameUniforms(ctx.graph),
       uPatchHalf: { value: half },
       uBigmesh: bigmesh,
-      uColA: { value: new Vector3(...EARTH_COL_A) },
-      uColB: { value: new Vector3(...EARTH_COL_B) },
+      uUnitM: { value: node.unitM },
+      uRadius: { value: r },
     },
   })
   const g = new Group()
-  g.add(new Mesh(zUpSphere(r, 256, 128), m))
-  g.add(limbRing(r * 1.0005, [0.55, 0.62, 0.7]))
+  g.add(new Mesh(zUpSphere(r, 384, 192), m))
+  g.add(limbRing(r * 1.0005, [0.4, 0.48, 0.58]))
   return { object: g, dispose: () => m.dispose() }
 }
 
@@ -252,7 +244,7 @@ function earthOrbit(ctx: VisualContext, frameId: string): Group {
   }
   const lg = new BufferGeometry()
   lg.setAttribute('position', new BufferAttribute(pos, 3))
-  const lm = worldMaterial({ vertexShader: ORBIT_VERT, fragmentShader: RING_FRAG, uniforms: { uColor: { value: new Vector3(0.3, 0.36, 0.42) } }, transparent: true, depthWrite: false })
+  const lm = worldMaterial({ vertexShader: ORBIT_VERT, fragmentShader: RING_FRAG, uniforms: { uColor: { value: new Vector3(0.3, 0.36, 0.42) }, uGain: { value: 1 } }, transparent: true, depthWrite: false })
   const pg = new BufferGeometry()
   pg.setAttribute('position', new BufferAttribute(new Float32Array(earth), 3))
   pg.setAttribute('aColor', new BufferAttribute(new Float32Array([0.45, 0.62, 0.85]), 3))
@@ -265,12 +257,24 @@ function earthOrbit(ctx: VisualContext, frameId: string): Group {
 export const heliosphereVisual: VisualFactory = (draw: FrameDraw, ctx: VisualContext) => {
   const node = getNode(ctx.graph, draw.id)
   const g = new Group()
-  g.add(limbRing(node.radiusM / node.unitM, [0.42, 0.5, 0.6]))
-  if (node.hole) g.add(limbRing(node.hole.radiusM / node.unitM, [0.22, 0.27, 0.32]))
+  const outer = limbRing(node.radiusM / node.unitM, [0.42, 0.5, 0.6])
+  const inner = node.hole ? limbRing(node.hole.radiusM / node.unitM, [0.22, 0.27, 0.32]) : null
+  g.add(outer)
+  if (inner) g.add(inner)
   const orbit = earthOrbit(ctx, draw.id)
   g.add(orbit)
+  const [line, marker] = orbit.children as [LineLoop, Points]
+  // Every line here is schematic: its weight follows its projected size (weights.ts), never an s band.
+  const update = (_d: FrameDraw, fc: FrameContext) => {
+    const w = heliosphereWeights(fc, node.radiusM, node.hole?.radiusM ?? 0)
+    ;(outer.material as ShaderMaterial).uniforms.uGain.value = w.outer
+    if (inner) (inner.material as ShaderMaterial).uniforms.uGain.value = w.inner
+    ;(line.material as ShaderMaterial).uniforms.uGain.value = w.line
+    ;(marker.material as ShaderMaterial).uniforms.uGain.value = w.marker
+  }
   return {
     object: g,
+    update,
     dispose: () =>
       orbit.traverse((o) => {
         if (o instanceof LineLoop || o instanceof Points) {

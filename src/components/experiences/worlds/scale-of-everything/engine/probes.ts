@@ -91,7 +91,8 @@ export function probesForDraw(graph: ScaleGraph, draw: FrameDraw, vp: Viewport, 
   const cand: Vec3[] = []
   // Hole in this draw's local coordinates (chunk draws are offset by the chunk centre).
   const localOrigin: Vec3 = draw.chunk ? draw.chunk.centre : draw.tile ? draw.tile.centre : [0, 0, 0]
-  const hole = node.hole ? { c: sub3(node.hole.centre, localOrigin), r: node.hole.radiusM / node.unitM } : null
+  // A forced (debug) draw shows its whole geometry, so its probes may sit in the hole.
+  const hole = node.hole && !draw.forced ? { c: sub3(node.hole.centre, localOrigin), r: node.hole.radiusM / node.unitM } : null
   const outsideHole = (v: Vec3) => !hole || length3(sub3(v, hole.c)) >= hole.r
   if (draw.rep === 'point' || draw.rep === 'impostor') {
     cand.push([0, 0, 0])

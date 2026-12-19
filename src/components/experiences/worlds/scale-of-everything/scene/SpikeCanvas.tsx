@@ -7,9 +7,10 @@ import { memo, useEffect, useMemo, useRef } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { Vector2 } from 'three'
 import { isWorldPaused } from '~/lib/world-playback'
-import { cameraAt, currentLevel } from '../engine/camera'
+import { cameraAt } from '../engine/camera'
 import { buildFrame, type Frame } from '../engine/frame'
 import type { AutopilotKey } from '../engine/input'
+import { frameLabel } from '../engine/label'
 import { createSpikeGraph, SPIKE_FOV_Y, SPIKE_VIEW_FRAME } from '../engine/spike-graph'
 import type { Controller } from '../controller'
 import { spikeRegistry } from './registry'
@@ -96,11 +97,8 @@ function Driver(p: SpikeCanvasProps) {
     let frame: Frame | null = null
     if (debug === 'naive') renderer.renderNaive(cam, SPIKE_VIEW_FRAME, vp)
     else {
+      // Over-limit nodes are always drawn; dbg:k tints them (red over the limit).
       frame = buildFrame(graph, cam, vp, { viewFrame: SPIKE_VIEW_FRAME, force: debug === 'bigmesh' ? ['earth'] : undefined })
-      // dbg:k draws the nodes the k limit would drop, so they can be seen (tinted red).
-      if (debug === 'k' && frame.overLimit.length) {
-        frame = buildFrame(graph, cam, vp, { viewFrame: SPIKE_VIEW_FRAME, force: frame.overLimit.map((o) => o.id) })
-      }
       renderer.render(frame, vp, { dbgK: debug === 'k' || debug === 'bigmesh', probes: props.current.probe && live.current.measure, measure: live.current.measure, dpr, cssHeight: size.y / dpr })
     }
     const L = live.current
@@ -115,7 +113,13 @@ function Driver(p: SpikeCanvasProps) {
         s,
         yaw,
         pitch,
-        level: currentLevel(graph, s),
+        level: frame
+          ? frameLabel(graph, vp, {
+              view: frame.view,
+              drawn: new Set([...frame.draws.values(), ...frame.sky].map((d) => d.id)),
+              upperOpaque: renderer.sink.alpha >= 0.5,
+            })
+          : graph.root,
         anchor: cam.anchor,
         playing: c.playing,
         slices: frame?.slices.length ?? 1,

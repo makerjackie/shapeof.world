@@ -1,6 +1,7 @@
 import './styles/ScaleOfEverything.css'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ExperienceControls } from '~/components/ExperienceShell'
+import { ownsExperienceStageInput } from '~/components/experiences/experience-input'
 import { useIncomingShareState, useShareableState, useShareCapture } from '~/components/experiences/useShareableState'
 import { useExperienceI18n } from '~/i18n/experience'
 import { useI18n } from '~/i18n'
@@ -46,12 +47,17 @@ export function ScaleOfEverything({ controls }: { controls: ExperienceControls }
   const stage = useRef<HTMLDivElement>(null)
   const captureRef = useRef<(() => string | null) | null>(null)
   const interacted = useRef(false)
+  // The shell passes a new `controls` object on every render (and re-renders on the first
+  // interaction). Keep it in a ref so `interact` is stable and the input effects below are
+  // never torn down mid-gesture (that dropped the first drag/pinch on a fresh page).
+  const controlsRef = useRef(controls)
+  controlsRef.current = controls
 
   const interact = useCallback(() => {
     if (interacted.current) return
     interacted.current = true
-    controls.registerInteraction()
-  }, [controls])
+    controlsRef.current.registerInteraction()
+  }, [])
 
   useShareCapture(useCallback(() => captureRef.current?.() ?? null, []))
 
@@ -130,7 +136,9 @@ export function ScaleOfEverything({ controls }: { controls: ExperienceControls }
   }, [controller, interact])
 
   // Keyboard: +/− zoom, arrows orbit, Home back to the person. Capture phase so the
-  // shell's ArrowDown "next world" never sees an arrow we used.
+  // shell's ArrowDown "next world" never sees an arrow we used, but only when the stage owns
+  // the key (the shared rule: no open panel or dialog, no focused control, no scrollable
+  // ancestor, no IME composition).
   useEffect(() => {
     const map: Record<string, keyof Controller['keys']> = {
       '+': 'zoomIn',
@@ -142,10 +150,23 @@ export function ScaleOfEverything({ controls }: { controls: ExperienceControls }
       ArrowUp: 'up',
       ArrowDown: 'down',
     }
-    const editable = (t: EventTarget | null) => t instanceof HTMLElement && !!t.closest('input, textarea, select, [contenteditable=true]')
+    const owns = (e: KeyboardEvent) => {
+      const shellStage = stage.current?.closest('.experience-stage') ?? stage.current
+      // '+' and '_' need Shift on most layouts; the shared helper refuses any Shift chord,
+      // so judge those two keys as if Shift were up (everything else unchanged).
+      const ev = e.shiftKey && (e.key === '+' || e.key === '_')
+        ? ({ type: e.type, key: e.key, defaultPrevented: e.defaultPrevented, altKey: e.altKey, ctrlKey: e.ctrlKey, metaKey: e.metaKey, shiftKey: false, isComposing: e.isComposing, repeat: e.repeat, composedPath: () => e.composedPath() } as unknown as KeyboardEvent)
+        : e
+      return ownsExperienceStageInput(shellStage, ev)
+    }
     const down = (e: KeyboardEvent) => {
-      if (editable(e.target) || e.metaKey || e.ctrlKey || e.altKey) return
       const k = map[e.key]
+      // Auto-repeat of a key we already hold: keep it from scrolling or reaching the shell.
+      if (e.repeat && k && controller.keys[k]) {
+        e.preventDefault()
+        return
+      }
+      if (!(k || e.key === 'Home') || !owns(e)) return
       if (k) {
         e.preventDefault()
         interact()
@@ -221,7 +242,7 @@ export function ScaleOfEverything({ controls }: { controls: ExperienceControls }
 
       {debug !== 'none' || probe ? (
         <pre className="soe-debug">
-          {`dbg ${debug}${probe ? ' · probe' : ''}\ns ${s.toFixed(3)}  anchor ${hud?.anchor ?? ''}\nslices ${hud?.slices ?? 0}  draws ${hud?.draws ?? 0}  calls ${hud?.calls ?? 0}  tris ${hud?.triangles ?? 0}\nsink ${hud?.sink.active ? `blur ${hud.sink.blurPx.toFixed(1)}px  alpha ${hud.sink.alpha.toFixed(2)}` : 'off'}\n${(hud?.overLimit ?? []).map((o) => `over k: ${o.id} ${Number.isFinite(o.kEff) ? Math.round(o.kEff) : 'tiles'}`).join('\n')}`}
+          {`dbg ${debug}${probe ? ' · probe' : ''}\ns ${s.toFixed(3)}  anchor ${hud?.anchor ?? ''}\nslices ${hud?.slices ?? 0}  draws ${hud?.draws ?? 0}  calls ${hud?.calls ?? 0}  tris ${hud?.triangles ?? 0}\nsink ${hud?.sink.active ? `upper ${hud.sink.upperBlurPx.toFixed(0)}px α ${hud.sink.alpha.toFixed(2)}  lower ${hud.sink.lowerBlurPx.toFixed(0)}px` : 'off'}\n${(hud?.overLimit ?? []).map((o) => `over k (drawn): ${o.id} ${Number.isFinite(o.kEff) ? Math.round(o.kEff) : 'tiles'}`).join('\n')}`}
         </pre>
       ) : null}
     </div>

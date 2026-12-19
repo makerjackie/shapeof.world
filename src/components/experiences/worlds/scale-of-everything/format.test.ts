@@ -79,19 +79,33 @@ describe('controller', () => {
 })
 
 describe('focus sink', () => {
-  it('is sharp and opaque above the skin, blurred and gone before the eye reaches the surface', () => {
-    const at = (s: number) => sinkFor(10 ** s, 900, SPIKE_FOV_Y)
+  const at = (s: number) => sinkFor(10 ** s, 900, SPIKE_FOV_Y)
+  it('is sharp and opaque above the skin; the surface blurs to a dead-cell width before it thins; the cells end sharp', () => {
     expect(at(-3).active).toBe(false)
     expect(at(-3).alpha).toBe(1)
-    expect(at(-4).alpha).toBeGreaterThan(0.8)
-    // The eye reaches the skin surface at s ≈ −4.74; the dead layer is dropped (k) at −4.69.
-    expect(at(-4.62).alpha).toBe(0)
-    // Monotonic in s: no scale band, just defocus.
-    let prev = 1
-    for (let s = -3; s >= -5.3; s -= 0.01) {
-      const a = at(s).alpha
-      expect(a).toBeLessThanOrEqual(prev + 1e-12)
-      prev = a
+    expect(at(-3.5).upperBlurPx).toBeLessThan(0.3)
+    // While the upper layer is still visible through itself (alpha > 0.05 and < 0.95), it is blurred
+    // by more than a dead cell (~100 px at 900 CSS px tall): no sharp outline over the cells below.
+    for (let s = -3.6; s >= -5.3; s -= 0.005) {
+      const st = at(s)
+      if (st.alpha < 0.95 && st.alpha > 0.05) expect(st.upperBlurPx, `s=${s.toFixed(3)}`).toBeGreaterThan(85)
+    }
+    expect(at(-4.5).alpha).toBe(0)
+    expect(at(-4.5).lowerBlurPx).toBeLessThan(0.3)
+    expect(at(-5.2).lowerBlurPx).toBeLessThan(0.3)
+  })
+
+  it('changes monotonically with s (no band, no reversal): opacity falls, the lower layer sharpens', () => {
+    let prevA = 1
+    let prevL = Infinity
+    for (let s = -3.6; s >= -5.3; s -= 0.01) {
+      const st = at(s)
+      expect(st.alpha).toBeLessThanOrEqual(prevA + 1e-12)
+      prevA = st.alpha
+      if (st.alpha < 1) {
+        expect(st.lowerBlurPx).toBeLessThanOrEqual(prevL + 1e-9)
+        prevL = st.lowerBlurPx
+      }
     }
   })
 })

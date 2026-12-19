@@ -1,6 +1,11 @@
 /**
- * Point clouds: the cosmic web, the Milky Way, Andromeda, the solar neighbourhood and the
- * night-sky backdrop. All procedural and deterministic (示意 / schematic), generated once.
+ * Point clouds: the cosmic web, the Milky Way, Andromeda and the solar neighbourhood. All
+ * procedural and deterministic (示意 / schematic), generated once.
+ *
+ * The night sky is the Milky Way and neighbourhood clouds themselves: while a cloud's nearest
+ * point is far (visibility.ts SKY_DEPTH_U) it is drawn at infinity from the unit directions
+ * of its points as seen from the Sun (the cloud's hole centre), and in 3D afterwards. Same
+ * points, same colours, same sprite sizes: the switch moves nothing by more than ~0.1 px.
  *
  * Large clouds (`node.chunks`) are bucketed Potree-style: one master list of positions in
  * doubles (node units); a drawn octree cell gets exactly the master points inside it,
@@ -13,7 +18,8 @@ import type { Vec3 } from '../engine/math'
 import { rng } from '../engine/probes'
 import { getNode, type ScaleNode } from '../engine/scale-graph'
 import { pointMaterial } from './shaders'
-import type { VisualContext, VisualFactory, VisualInstance } from './visual-types'
+import type { FrameContext, VisualContext, VisualFactory, VisualInstance } from './visual-types'
+import { DIM_FULL_U, DIMMED, luminousGain } from './weights'
 
 export interface Cloud {
   /** xyz in node units (doubles). */
@@ -205,33 +211,6 @@ function neighbourhood(node: ScaleNode): Cloud {
   return c
 }
 
-/** The night sky (unit sphere, galactic axes: +x toward the Galactic Centre, +z north). */
-function nightSky(): Cloud {
-  const N = 26_000
-  const c = makeCloud(N)
-  const r = rng(99)
-  for (let i = 0; i < N; i++) {
-    const band = i > 7000
-    let z: number
-    let lon: number
-    if (band) {
-      // Milky Way band: concentrated to |b| < 10°, brighter toward the centre (l = 0).
-      lon = gauss(r) * 1.3
-      lon = ((lon % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)
-      z = Math.sin(gauss(r) * 0.09 * (1 + 0.6 * Math.cos(lon)))
-    } else {
-      z = r() * 2 - 1
-      lon = r() * Math.PI * 2
-    }
-    const rr = Math.sqrt(Math.max(0, 1 - z * z))
-    const mag = band ? 0.02 + r() * 0.04 : 0.05 + Math.pow(r(), 6) * 0.95
-    const t = r()
-    const col: [number, number, number] = t < 0.3 ? [1, 0.8, 0.62] : t < 0.8 ? [1, 0.96, 0.9] : [0.78, 0.86, 1]
-    push(c, rr * Math.cos(lon), rr * Math.sin(lon), z, col[0] * mag, col[1] * mag, col[2] * mag, band ? 1.4 : 1.3 + mag * 1.6)
-  }
-  return c
-}
-
 // ---- Chunk bucketing ----
 
 interface Bucketed {
@@ -317,8 +296,7 @@ const clouds = new Map<string, Bucketed | Cloud>()
 function cloudFor(id: string, node: ScaleNode): Cloud {
   const hit = clouds.get(id)
   if (hit) return 'cloud' in hit ? hit.cloud : hit
-  const c =
-    id === 'milky-way' ? milkyWay(node) : id === 'andromeda' ? andromeda() : id === 'observable-universe' ? cosmicWeb(node) : id === 'solar-neighbourhood' ? neighbourhood(node) : nightSky()
+  const c = id === 'milky-way' ? milkyWay(node) : id === 'andromeda' ? andromeda() : id === 'observable-universe' ? cosmicWeb(node) : neighbourhood(node)
   clouds.set(id, node.chunks ? bucket(node, c) : c)
   return c
 }
@@ -329,22 +307,52 @@ function bucketFor(id: string, node: ScaleNode): Bucketed {
 }
 
 /** A single star-like sprite at the node origin (luminous nodes below 1.5 px). */
-export function pointSprite(ctx: VisualContext, rgb: [number, number, number], size: number): VisualInstance {
+export function pointSprite(ctx: VisualContext, rgb: [number, number, number], size: number, id?: string): VisualInstance {
   const g = new BufferGeometry()
   g.setAttribute('position', new BufferAttribute(new Float32Array([0, 0, 0]), 3))
   g.setAttribute('aColor', new BufferAttribute(new Float32Array(rgb), 3))
   g.setAttribute('aSize', new BufferAttribute(new Float32Array([size]), 1))
-  const m = pointMaterial(ctx.pxScale)
+  const m = pointMaterial(ctx.pxScale, 1, id && DIMMED.includes(id) ? DIM_FULL_U : 0)
   const p = new Points(g, m)
-  return { object: p, dispose: () => (g.dispose(), m.dispose()) }
+  return {
+    object: p,
+    update: id ? (_d, fc) => void (m.uniforms.uGain.value = luminousGain(id, fc)) : undefined,
+    dispose: () => (g.dispose(), m.dispose()),
+  }
 }
 
 const sharedMaterials = new Map<string, ReturnType<typeof pointMaterial>>()
-function cloudMaterial(ctx: VisualContext, id: string) {
-  let m = sharedMaterials.get(id)
-  if (!m) sharedMaterials.set(id, (m = pointMaterial(ctx.pxScale)))
+function cloudMaterial(ctx: VisualContext, id: string, sky = false) {
+  const key = sky ? `${id}~sky` : id
+  let m = sharedMaterials.get(key)
+  if (!m) {
+    m = pointMaterial(ctx.pxScale, 1, !sky && DIMMED.includes(id) ? DIM_FULL_U : 0)
+    if (sky) m.depthTest = false
+    sharedMaterials.set(key, m)
+  }
   return m
 }
+
+/** Unit directions of a cloud's points as seen from its sky origin (the hole centre: the Sun), in doubles. */
+function skyGeometry(cloud: Cloud, origin: Readonly<Vec3>): BufferGeometry {
+  const n = cloud.count
+  const pos = new Float32Array(n * 3)
+  for (let i = 0; i < n; i++) {
+    const x = cloud.pos[i * 3] - origin[0]
+    const y = cloud.pos[i * 3 + 1] - origin[1]
+    const z = cloud.pos[i * 3 + 2] - origin[2]
+    const l = Math.hypot(x, y, z) || 1
+    pos[i * 3] = x / l
+    pos[i * 3 + 1] = y / l
+    pos[i * 3 + 2] = z / l
+  }
+  const g = new BufferGeometry()
+  g.setAttribute('position', new BufferAttribute(pos, 3))
+  g.setAttribute('aColor', new BufferAttribute(cloud.col.slice(0, n * 3), 3))
+  g.setAttribute('aSize', new BufferAttribute(cloud.size.slice(0, n), 1))
+  return g
+}
+const skyGeometries = new Map<string, BufferGeometry>()
 
 const SPRITE: Record<string, [number, number, number]> = {
   'milky-way': [0.9, 0.85, 0.75],
@@ -356,27 +364,26 @@ const SPRITE: Record<string, [number, number, number]> = {
 /** Factory for every point-cloud node. */
 export const cloudVisual: VisualFactory = (draw: FrameDraw, ctx: VisualContext) => {
   const node = getNode(ctx.graph, draw.id)
-  if (draw.rep === 'point') return pointSprite(ctx, SPRITE[draw.id] ?? [1, 1, 1], 2.4)
-  const m = cloudMaterial(ctx, draw.id)
+  const id = draw.id
+  if (draw.rep === 'point') return pointSprite(ctx, SPRITE[id] ?? [1, 1, 1], 2.4, id)
+  const sky = draw.rep === 'sky'
+  const m = cloudMaterial(ctx, id, sky)
+  const update = (_d: FrameDraw, fc: FrameContext) => void (m.uniforms.uGain.value = luminousGain(id, fc))
+  if (sky) {
+    // Directions from the Sun; the geometry is kept for the session (it is the night sky).
+    let g = skyGeometries.get(id)
+    if (!g) skyGeometries.set(id, (g = skyGeometry(cloudFor(id, node), node.hole?.centre ?? [0, 0, 0])))
+    return { object: new Points(g, m), update }
+  }
   if (draw.rep === 'chunk' && draw.chunk && node.chunks) {
-    const b = bucketFor(draw.id, node)
+    const b = bucketFor(id, node)
     const { level, ix, iy, iz, centre } = draw.chunk
     const g = geometryFor(b.cloud, cellIndices(b, level, ix, iy, iz), centre)
     const p = new Points(g, m)
-    return { object: p, dispose: () => g.dispose() }
+    return { object: p, update, dispose: () => g.dispose() }
   }
   // Whole cloud about the node origin (impostor / forced / naive).
-  const g = geometryFor(cloudFor(draw.id, node), null, [0, 0, 0])
+  const g = geometryFor(cloudFor(id, node), null, [0, 0, 0])
   const p = new Points(g, m)
-  return { object: p, dispose: () => g.dispose() }
-}
-
-/** The sky backdrop: unit sphere, rotation-only matrix, drawn before all slices. */
-export const skyVisual: VisualFactory = (draw: FrameDraw, ctx: VisualContext) => {
-  const node = getNode(ctx.graph, draw.id)
-  const g = geometryFor(cloudFor('night-sky', node), null, [0, 0, 0])
-  const m = pointMaterial(ctx.pxScale)
-  m.depthTest = false
-  const p = new Points(g, m)
-  return { object: p, dispose: () => (g.dispose(), m.dispose()) }
+  return { object: p, update, dispose: () => g.dispose() }
 }

@@ -12,7 +12,9 @@
  */
 import type { Object3D } from 'three'
 import type { FrameDraw } from '../engine/frame'
-import type { ScaleGraph } from '../engine/scale-graph'
+import type { View } from '../engine/relative'
+import type { NodeId, ScaleGraph } from '../engine/scale-graph'
+import type { Viewport } from '../engine/visibility'
 
 export interface VisualContext {
   graph: ScaleGraph
@@ -20,10 +22,22 @@ export interface VisualContext {
   pxScale: { value: number }
 }
 
+/** What a visual may look at once per frame (all doubles, computed by the renderer). */
+export interface FrameContext {
+  view: View
+  vp: Viewport
+  /** Projected radius (device px) of a node's bounding sphere; Infinity when the eye is inside. */
+  pxOf(id: NodeId): number
+  /** Distance (U) from the eye to a node's origin. */
+  distOf(id: NodeId): number
+}
+
 export interface VisualInstance {
   object: Object3D
   /** Part of the focus sink (skin, dead cells, living cells, nucleus). */
   tissue?: boolean
+  /** Called every frame the object is drawn, before rendering (size-driven weights etc.). */
+  update?: (draw: FrameDraw, fc: FrameContext) => void
   dispose?: () => void
 }
 

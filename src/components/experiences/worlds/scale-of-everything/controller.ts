@@ -34,7 +34,7 @@ export const TOUR: AutopilotKey[] = [
   { s: 27, dwell: 3 },
   { s: 0.25, dwell: 2 },
   { s: -2.3, dwell: 2 },
-  { s: -4.3, dwell: 2 },
+  { s: -4.6, dwell: 2 },
   { s: -5.2, dwell: 4 },
   { s: 0.25, dwell: 2 },
 ]

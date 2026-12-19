@@ -69,6 +69,12 @@ export interface ScaleNodeSpec {
   /** Stars and other light sources stay visible as points however small they get. */
   luminous?: boolean
   /**
+   * A star cloud that is drawn at infinity (directions only, before all slices) while its
+   * nearest content is farther than SKY_DEPTH_U: parallax there is ≤ 0.1 px at 4K, so the
+   * switch to 3D draws of the same points cannot be seen. This IS the night sky.
+   */
+  farSky?: boolean
+  /**
    * A sphere (centre in node units, radius in metres) that holds none of this node's
    * drawn content — e.g. the galaxy's star points leave out the solar neighbourhood,
    * whose own node supplies the local stars. Lets the precision rule judge clouds by
@@ -94,7 +100,8 @@ export interface ScaleNodeSpec {
 }
 
 /** Resolved node: every default filled in, rotation pre-converted to a matrix. */
-export interface ScaleNode extends Required<Omit<ScaleNodeSpec, 'axisChild' | 'note' | 'luminous' | 'lod' | 'focusWindow' | 'hole' | 'chunks' | 'bounds'>> {
+export interface ScaleNode extends Required<Omit<ScaleNodeSpec, 'axisChild' | 'note' | 'luminous' | 'farSky' | 'lod' | 'focusWindow' | 'hole' | 'chunks' | 'bounds'>> {
+  farSky: boolean
   axisChild?: NodeId
   note?: Label
   luminous: boolean
@@ -155,6 +162,7 @@ export function buildScaleGraph(specs: readonly ScaleNodeSpec[]): ScaleGraph {
       focusWindow: spec.focusWindow === 'none' ? null : spec.focusWindow ?? null,
       renderer: spec.renderer,
       luminous: spec.luminous ?? false,
+      farSky: spec.farSky ?? false,
       hole: spec.hole,
       chunks: spec.chunks,
       bounds: spec.bounds,

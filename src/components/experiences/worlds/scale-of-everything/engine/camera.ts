@@ -127,12 +127,3 @@ export function viewOf(graph: ScaleGraph, state: CameraState, viewFrame: NodeId)
   const eyeM = add3(scale3(state.focus, unit), scale3(mat3MulVec(camRot, [0, 0, 1]), U))
   return { anchor: state.anchor, s: state.s, U, eyeM, camRot }
 }
-
-/** The axis node a HUD should name at s: the deepest one whose radius is ≥ U/10. */
-export function currentLevel(graph: ScaleGraph, s: number): NodeId {
-  for (let i = graph.axis.length - 1; i > 0; i--) {
-    const n = getNode(graph, graph.axis[i])
-    if (n.renderer !== 'frame' && Math.log10(n.radiusM) >= s - 1) return n.id
-  }
-  return graph.root
-}

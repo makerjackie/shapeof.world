@@ -5,15 +5,17 @@
  *   (matrixAutoUpdate off). The camera stays at the identity, so three's modelViewMatrix
  *   equals the engine's matrix exactly; only the projection changes per slice.
  * - Sky first (no depth), then each slice far → near with its own near/far after a depth clear.
- * - Focus sink (the only way "inside" the skin): the tissue in a slice is split by a clip
- *   plane parallel to the skin, a fixed height above the focus (the nucleus). Below it:
- *   drawn sharp, straight to the screen. Above it: drawn into a multisampled render target,
- *   blurred by the layer's defocus, and composited over. Blur radius and opacity come from
- *   the layer's depth offset relative to the focal plane (thin-lens circle of confusion);
- *   the opacity term models a confocal pinhole rejecting out-of-focus light — it is a fade,
- *   driven by defocus, not by a scale band.
+ * - Focus sink (the only way "inside" the skin, sink.ts): the tissue in a slice is split by a
+ *   clip plane parallel to the skin, just above the nucleus. Each layer is drawn into its own
+ *   multisampled target, blurred by its own circle of confusion (a downsampled pyramid plus a
+ *   separable Gaussian at the coarsest useful level, so blurs of hundreds of px stay smooth)
+ *   and composited: lower layer, then the upper layer with its opacity. A layer whose blur is
+ *   < 0.3 px is drawn straight to the screen.
+ * - Visuals may register a per-frame `update` (size-driven weights, weights.ts).
  * - Probes (probe:1): up to eight 4-px quads drawn with the matrix of a real draw at a vertex
- *   in that draw's local units, read back with readPixels to measure the GPU's error.
+ *   in that draw's local units, read back with readPixels to measure the GPU's error. The
+ *   candidates are ranked by their float32-emulated error, so the probes sit where an error
+ *   would be largest (a positive control, dbg:bigmesh, must therefore show its error).
  * - dbg:naive: a conventional absolute-metre scene with logarithmic depth, for comparison.
  */
 import {
@@ -40,13 +42,14 @@ import {
 import type { CameraState } from '../engine/camera'
 import { viewOf } from '../engine/camera'
 import { perspectiveElements, type Frame, type FrameDraw } from '../engine/frame'
+import { gpuScreen, toF32 } from '../engine/gpu-emulation'
 import { mat3Mul, mat3MulVec, type Mat3, type Vec3 } from '../engine/math'
 import { probesForDraw } from '../engine/probes'
 import { nodeTransform, type View } from '../engine/relative'
 import { getNode, type NodeId, type ScaleGraph } from '../engine/scale-graph'
-import { selectVisible, focalLengthPx, K_MAX, type Viewport } from '../engine/visibility'
+import { selectVisible, focalLengthPx, K_MAX, projectedRadiusPx, type Viewport } from '../engine/visibility'
 import { SINK, sinkFor, type SinkState } from './sink'
-import type { ObjectState, VisualContext, VisualFactory, VisualInstance } from './visual-types'
+import type { FrameContext, ObjectState, VisualContext, VisualFactory, VisualInstance } from './visual-types'
 
 export type { SinkState }
 
@@ -58,6 +61,7 @@ interface Entry {
   lastFrame: number
   state: ObjectState
   tissue: boolean
+  draw: FrameDraw
 }
 
 export interface ProbeReading {
@@ -67,6 +71,9 @@ export interface ProbeReading {
   pred: [number, number]
   meas: [number, number] | null
   err: number | null
+  /** float32-emulated error at this probe (px): what the GPU should show. */
+  emu: number
+  kEff: number
 }
 
 export interface RenderOptions {
@@ -96,6 +103,16 @@ void main() { gl_FragColor = vec4(uColor, 1.0); }
 const QUAD_VERT = /* glsl */ `
 varying vec2 vUv;
 void main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }
+`
+/** 2× downsample: four bilinear taps at ±0.5 source texel (a 4×4 tent), premultiplied rgba. */
+const DOWN_FRAG = /* glsl */ `
+uniform sampler2D tMap;
+uniform vec2 uTexel;
+varying vec2 vUv;
+void main() {
+  vec2 o = uTexel * 0.5;
+  gl_FragColor = 0.25 * (texture2D(tMap, vUv + vec2(-o.x, -o.y)) + texture2D(tMap, vUv + vec2(o.x, -o.y)) + texture2D(tMap, vUv + vec2(-o.x, o.y)) + texture2D(tMap, vUv + vec2(o.x, o.y)));
+}
 `
 const BLUR_FRAG = /* glsl */ `
 uniform sampler2D tMap;
@@ -139,16 +156,18 @@ export class ScaleRenderer {
   private readonly pool = new Map<string, Entry>()
   private frameNo = 0
   private rtUpper: WebGLRenderTarget | null = null
-  private rtA: WebGLRenderTarget | null = null
-  private rtB: WebGLRenderTarget | null = null
+  private rtLower: WebGLRenderTarget | null = null
+  /** Per pyramid level l (size w>>l × h>>l): downsampled copy, and two blur ping-pong targets. */
+  private pyramid: { down: WebGLRenderTarget; a: WebGLRenderTarget; b: WebGLRenderTarget }[] = []
   private readonly quad: Mesh
+  private readonly downMat: ShaderMaterial
   private readonly blurMat: ShaderMaterial
   private readonly compMat: ShaderMaterial
   private readonly probeMeshes: Mesh[] = []
   private readonly lowerPlane = new Plane()
   private readonly upperPlane = new Plane()
   readonly ctx: VisualContext
-  sink: SinkState = { active: false, blurPx: 0, alpha: 1 }
+  sink: SinkState = { active: false, upperBlurPx: 0, lowerBlurPx: 0, alpha: 1, focalHeightM: 0 }
   probeReadings: ProbeReading[] = []
   stats = { calls: 0, triangles: 0 }
 
@@ -167,6 +186,13 @@ export class ScaleRenderer {
     c.matrixWorldInverse.identity()
     const tri = new BufferGeometry()
     tri.setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3))
+    this.downMat = new ShaderMaterial({
+      vertexShader: QUAD_VERT,
+      fragmentShader: DOWN_FRAG,
+      uniforms: { tMap: { value: null }, uTexel: { value: new Vector2() } },
+      depthTest: false,
+      depthWrite: false,
+    })
     this.blurMat = new ShaderMaterial({
       vertexShader: QUAD_VERT,
       fragmentShader: BLUR_FRAG,
@@ -215,11 +241,21 @@ export class ScaleRenderer {
   dispose() {
     for (const e of this.pool.values()) this.drop(e)
     this.pool.clear()
-    this.rtUpper?.dispose()
-    this.rtA?.dispose()
-    this.rtB?.dispose()
+    this.disposeTargets()
+    this.downMat.dispose()
     this.blurMat.dispose()
     this.compMat.dispose()
+  }
+
+  private disposeTargets() {
+    this.rtUpper?.dispose()
+    this.rtLower?.dispose()
+    for (const l of this.pyramid) {
+      l.down.dispose()
+      l.a.dispose()
+      l.b.dispose()
+    }
+    this.pyramid = []
   }
 
   private drop(e: Entry) {
@@ -253,10 +289,11 @@ export class ScaleRenderer {
         }
       })
       ;(sky ? this.sky : this.scene).add(root)
-      e = { inst, drawKey: draw.key, lastFrame: this.frameNo, state, tissue: !!inst.tissue }
+      e = { inst, drawKey: draw.key, lastFrame: this.frameNo, state, tissue: !!inst.tissue, draw }
       this.pool.set(key, e)
     }
     e.lastFrame = this.frameNo
+    e.draw = draw
     const root = e.inst.object
     root.matrix.fromArray(draw.matrix)
     root.matrixWorldNeedsUpdate = true
@@ -280,12 +317,71 @@ export class ScaleRenderer {
 
   private ensureTargets(w: number, h: number) {
     if (this.rtUpper && this.rtUpper.width === w && this.rtUpper.height === h) return
-    this.rtUpper?.dispose()
-    this.rtA?.dispose()
-    this.rtB?.dispose()
+    this.disposeTargets()
     this.rtUpper = new WebGLRenderTarget(w, h, { type: HalfFloatType, samples: 4 })
-    this.rtA = new WebGLRenderTarget(w, h, { type: HalfFloatType, depthBuffer: false })
-    this.rtB = new WebGLRenderTarget(w, h, { type: HalfFloatType, depthBuffer: false })
+    this.rtLower = new WebGLRenderTarget(w, h, { type: HalfFloatType, samples: 4 })
+    for (let l = 0; l < 9; l++) {
+      const lw = Math.max(1, w >> l)
+      const lh = Math.max(1, h >> l)
+      const mk = () => new WebGLRenderTarget(lw, lh, { type: HalfFloatType, depthBuffer: false })
+      this.pyramid.push({ down: mk(), a: mk(), b: mk() })
+    }
+  }
+
+  private pass(mat: ShaderMaterial, target: WebGLRenderTarget) {
+    this.quad.material = mat
+    this.gl.setRenderTarget(target)
+    this.gl.render(this.quadScene, this.quadCamera)
+  }
+
+  /**
+   * Gaussian blur of a premultiplied texture by sigma (device px). Coarse blurs run on a
+   * downsampled level (each 2× step adds ~σ 0.5·2^l of its own, subtracted from the request)
+   * with ≤ 4 texels of Gaussian there, then are upsampled bilinearly by the composite.
+   */
+  private blur(src: WebGLRenderTarget, sigma: number): WebGLRenderTarget['texture'] {
+    if (sigma < 0.3) return src.texture
+    const L = Math.min(this.pyramid.length - 1, Math.max(0, Math.ceil(Math.log2(sigma / 4))))
+    let tex = src.texture
+    let w = src.width
+    let h = src.height
+    for (let l = 1; l <= L; l++) {
+      this.downMat.uniforms.tMap.value = tex
+      this.downMat.uniforms.uTexel.value.set(1 / w, 1 / h)
+      const t = this.pyramid[l].down
+      this.pass(this.downMat, t)
+      tex = t.texture
+      w = t.width
+      h = t.height
+    }
+    const pre2 = L > 0 ? 0.25 * 4 ** L : 0
+    const sigmaL = Math.sqrt(Math.max(sigma * sigma - pre2, 0.09)) / 2 ** L
+    const lv = this.pyramid[L]
+    this.blurMat.uniforms.uSigma.value = Math.max(0.3, sigmaL)
+    this.blurMat.uniforms.tMap.value = tex
+    this.blurMat.uniforms.uDir.value.set(1 / w, 0)
+    this.pass(this.blurMat, lv.a)
+    this.blurMat.uniforms.tMap.value = lv.a.texture
+    this.blurMat.uniforms.uDir.value.set(0, 1 / h)
+    this.pass(this.blurMat, lv.b)
+    return lv.b.texture
+  }
+
+  /** Draw the shown entries into `rt` (cleared transparent), blur, composite premultiplied over the screen. */
+  private layer(rt: WebGLRenderTarget, sigma: number, alpha: number) {
+    const gl = this.gl
+    gl.setRenderTarget(rt)
+    gl.setClearColor(0x000000, 0)
+    gl.clear(true, true, true)
+    gl.render(this.scene, this.camera)
+    gl.clippingPlanes = []
+    const tex = this.blur(rt, sigma)
+    gl.setClearColor(BG, 1)
+    this.compMat.uniforms.tMap.value = tex
+    this.compMat.uniforms.uAlpha.value = alpha
+    this.quad.material = this.compMat
+    gl.setRenderTarget(null)
+    gl.render(this.quadScene, this.quadCamera)
   }
 
   /** Sun direction (view axes) from each draw's origin, in doubles. */
@@ -325,6 +421,8 @@ export class ScaleRenderer {
       e.state.dbg = opts.dbgK ? (over > 1 ? [1, 0.05, 0.05, 0.65] : [over, 1 - over, 0.1, 0.25]) : [0, 0, 0, 0]
     }
     this.sunDirs(this.graph, frame.view, lit)
+    const fc = this.frameContext(frame.view, vp)
+    for (const e of this.pool.values()) if (e.lastFrame === this.frameNo) e.inst.update?.(e.draw, fc)
     this.evict()
 
     // Sky (rotation-only matrices on the unit sphere; no depth).
@@ -350,42 +448,23 @@ export class ScaleRenderer {
       this.show(plain)
       gl.render(this.scene, this.camera)
       if (tissue.length) {
-        // Lower layer: sharp, to the screen.
+        const sk = this.sink
+        // CoC radius → Gaussian sigma (a disc of radius r has σ ≈ r/2), in device px.
+        const sigmaUpper = (sk.upperBlurPx * opts.dpr) / 2
+        // The lower layer only shows where the upper one is see-through.
+        const sigmaLower = sk.alpha < 0.999 ? (sk.lowerBlurPx * opts.dpr) / 2 : 0
         this.show(tissue)
         gl.clippingPlanes = [this.lowerPlane]
-        gl.render(this.scene, this.camera)
-        // Upper layer: into a target, blurred by its defocus, composited with its opacity.
-        if (this.sink.alpha > 0.002) {
-          const w = gl.domElement.width
-          const h = gl.domElement.height
-          this.ensureTargets(w, h)
+        if (sigmaLower < 0.3) gl.render(this.scene, this.camera)
+        else {
+          this.ensureTargets(gl.domElement.width, gl.domElement.height)
+          this.layer(this.rtLower!, sigmaLower, 1)
+          this.show(tissue)
+        }
+        if (sk.alpha > 0.002) {
+          this.ensureTargets(gl.domElement.width, gl.domElement.height)
           gl.clippingPlanes = [this.upperPlane]
-          gl.setRenderTarget(this.rtUpper)
-          gl.setClearColor(0x000000, 0)
-          gl.clear(true, true, true)
-          gl.render(this.scene, this.camera)
-          gl.clippingPlanes = []
-          let src = this.rtUpper!.texture
-          const sigma = (this.sink.blurPx * opts.dpr) / 2
-          if (sigma > 0.3) {
-            this.quad.material = this.blurMat
-            this.blurMat.uniforms.uSigma.value = sigma
-            this.blurMat.uniforms.tMap.value = src
-            this.blurMat.uniforms.uDir.value.set(1 / w, 0)
-            gl.setRenderTarget(this.rtA)
-            gl.render(this.quadScene, this.quadCamera)
-            this.blurMat.uniforms.tMap.value = this.rtA!.texture
-            this.blurMat.uniforms.uDir.value.set(0, 1 / h)
-            gl.setRenderTarget(this.rtB)
-            gl.render(this.quadScene, this.quadCamera)
-            src = this.rtB!.texture
-          }
-          gl.setRenderTarget(null)
-          gl.setClearColor(BG, 1)
-          this.quad.material = this.compMat
-          this.compMat.uniforms.tMap.value = src
-          this.compMat.uniforms.uAlpha.value = this.sink.alpha
-          gl.render(this.quadScene, this.quadCamera)
+          this.layer(this.rtUpper!, sigmaUpper, sk.alpha)
         }
         gl.clippingPlanes = []
       }
@@ -406,6 +485,21 @@ export class ScaleRenderer {
     for (const e of list) e.inst.object.visible = false
   }
 
+  /** Per-frame context for visual `update` hooks (doubles, cached per node). */
+  private frameContext(view: View, vp: Viewport): FrameContext {
+    const cache = new Map<NodeId, { px: number; dist: number }>()
+    const get = (id: NodeId) => {
+      let c = cache.get(id)
+      if (!c) {
+        const tr = nodeTransform(this.graph, view, id)
+        c = { px: projectedRadiusPx(tr.radiusU, tr.dist, vp), dist: tr.dist }
+        cache.set(id, c)
+      }
+      return c
+    }
+    return { view, vp, pxOf: (id) => get(id).px, distOf: (id) => get(id).dist }
+  }
+
   /** Clip planes parallel to the skin, SINK.splitAboveM above the nucleus centre (view axes, U). */
   private updateSplitPlanes(view: View) {
     const nuc = nodeTransform(this.graph, view, 'nucleus')
@@ -421,25 +515,37 @@ export class ScaleRenderer {
 
   // ---- Probes ----
 
-  private chosen: { draw: FrameDraw; v: Vec3; ref: [number, number]; depth: number }[] = []
+  private chosen: { draw: FrameDraw; v: Vec3; ref: [number, number]; depth: number; emu: number }[] = []
 
+  /**
+   * Probe candidates from every draw, ranked by their float32-emulated error (worse of FMA /
+   * no FMA, with the draw's own slice projection): the probes go where an error would be
+   * largest. Ties (most draws emulate ~0) fall back to the nearest depth.
+   */
   private pickProbes(frame: Frame, vp: Viewport) {
-    const draws = [...frame.draws.values()].sort((a, b) => Math.min(b.px, 1e9) - Math.min(a.px, 1e9))
-    const out: typeof this.chosen = []
+    const cand: typeof this.chosen = []
     const margin = 40
-    for (const pass of [0, 1]) {
-      for (const d of draws) {
-        if (out.length >= 8) break
-        const ps = probesForDraw(this.graph, d, vp, 12)
-        let taken = 0
-        for (const p of ps) {
-          if (out.length >= 8 || (pass === 0 && taken >= 1)) break
-          if (p.ref[0] < margin || p.ref[1] < margin || p.ref[0] > vp.width - margin || p.ref[1] > vp.height - margin) continue
-          if (out.some((q) => Math.hypot(q.ref[0] - p.ref[0], q.ref[1] - p.ref[1]) < 80)) continue
-          out.push({ draw: d, v: p.v, ref: p.ref, depth: p.depth })
-          taken++
+    for (const d of frame.draws.values()) {
+      const slice = frame.slices.find((sl) => sl.keys.includes(d.key))
+      if (!slice) continue
+      const mv32 = toF32(d.matrix)
+      const p32 = toF32(slice.projection)
+      for (const p of probesForDraw(this.graph, d, vp, 24)) {
+        if (p.ref[0] < margin || p.ref[1] < margin || p.ref[0] > vp.width - margin || p.ref[1] > vp.height - margin) continue
+        let emu = 0
+        for (const fma of [false, true]) {
+          const g = gpuScreen(mv32, p32, p.v, vp, fma)
+          emu = Math.max(emu, g ? Math.hypot(g[0] - p.ref[0], g[1] - p.ref[1]) : 0)
         }
+        cand.push({ draw: d, v: p.v, ref: p.ref, depth: p.depth, emu })
       }
+    }
+    cand.sort((a, b) => b.emu - a.emu || a.depth - b.depth)
+    const out: typeof this.chosen = []
+    for (const c of cand) {
+      if (out.length >= 8) break
+      if (out.some((q) => Math.hypot(q.ref[0] - c.ref[0], q.ref[1] - c.ref[1]) < 80)) continue
+      out.push(c)
     }
     this.chosen = out
   }
@@ -515,7 +621,7 @@ export class ScaleRenderer {
         }
       }
       const meas: [number, number] | null = sw > 0.5 ? [sx / sw, sy / sw] : null
-      readings.push({ key: c.draw.key, colour, pred: c.ref, meas, err: meas ? Math.hypot(meas[0] - c.ref[0], meas[1] - c.ref[1]) : null })
+      readings.push({ key: c.draw.key, colour, pred: c.ref, meas, err: meas ? Math.hypot(meas[0] - c.ref[0], meas[1] - c.ref[1]) : null, emu: c.emu, kEff: c.draw.kEff })
     })
     this.probeReadings = readings
   }

@@ -10,7 +10,10 @@
  *   living-layer → living-cell → nucleus
  * Off-axis nodes (exercise the LCA path where neither node is the other's ancestor):
  *   andromeda, alpha-centauri-system → alpha-centauri-a (a 'frame' node fills the
- *   1e17 → 1e9 m gap), moon, night-sky.
+ *   1e17 → 1e9 m gap), moon.
+ * The night sky is not a separate backdrop: it is the Milky Way and solar-neighbourhood
+ * point sets themselves, drawn at infinity while their nearest point is far away
+ * (visibility.ts, `farSky`), and in 3D from the same points once parallax could show.
  *
  * Sizes for the inward chain are the size people would quote (diameter / width);
  * `radiusM` is the bounding radius. Offsets for the inward chain (where on the hand,
@@ -116,6 +119,10 @@ export const SPIKE_VIEW_FRAME = 'ground'
 export const SPIKE_FOV_Y = 40 * DEG
 
 const NONE = 'none' as const
+/** Where the hand sits on the person, the skin patch on the hand, the dead-cell patch in the skin (parent units). */
+const HAND_IN_PERSON: Vec3 = [0.3123, 0.1456, 0.0789]
+const SKIN_IN_HAND: Vec3 = [0.0123, -0.0456, 0.2]
+const CORNEO_IN_SKIN: Vec3 = [0.1234, 0.0567, 0]
 
 export interface SpikeGraphOptions {
   /**
@@ -140,7 +147,9 @@ export function spikeNodeSpecs(opts: SpikeGraphOptions = {}): ScaleNodeSpec[] {
   return [
     {
       id: 'observable-universe', parent: null, unitM: 1e26, radiusM: R_OBSERVABLE_UNIVERSE_M,
-      renderer: 'procedural', band: [23.5, 28], axisChild: 'laniakea', focusWindow: NONE,
+      renderer: 'procedural', band: [21.5, 28], axisChild: 'laniakea', focusWindow: NONE,
+      // Its points dim with distance (scene/weights.ts): at the band start they are < 1e-6 of full brightness.
+      luminous: true,
       // The cosmic web leaves out the ~1e25 m around us (local structures are other nodes)
       // and is bucketed in an octree (8³ base grid) so web points near the eye keep small coordinates.
       hole: { centre: [0, 0, 0], radiusM: 1e25 },
@@ -162,12 +171,12 @@ export function spikeNodeSpecs(opts: SpikeGraphOptions = {}): ScaleNodeSpec[] {
     },
     {
       id: 'andromeda', parent: 'local-group', unitM: 1e20, radiusM: R_M31_M, offset: m31InLg,
-      renderer: 'points', luminous: true, band: [19.5, 26.5],
+      renderer: 'points', luminous: true, band: [19, 28],
       sources: ['andromeda'], label: { zh: '仙女座星系', en: 'Andromeda Galaxy' },
     },
     {
       id: 'milky-way', parent: 'local-group', unitM: 1e20, radiusM: R_MILKY_WAY_M, offset: mwInLg,
-      renderer: 'points', luminous: true, band: [16.5, 26], axisChild: 'solar-neighbourhood',
+      renderer: 'points', luminous: true, band: [-6, 28], axisChild: 'solar-neighbourhood', farSky: true,
       focusWindow: pan ? undefined : NONE,
       // 200k spiral points bucketed in an octree over a 16×16 base grid, each cell with its
       // own origin; the solar neighbourhood node supplies the stars within 1e17 m of the Sun.
@@ -178,16 +187,10 @@ export function spikeNodeSpecs(opts: SpikeGraphOptions = {}): ScaleNodeSpec[] {
     },
     {
       id: 'solar-neighbourhood', parent: 'milky-way', unitM: 1e17, radiusM: R_SOLAR_NEIGHBOURHOOD_M, offset: sunInMw,
-      renderer: 'points', luminous: true, band: [13, 19.5], axisChild: 'heliosphere', focusWindow: NONE,
+      renderer: 'points', luminous: true, band: [-6, 28], axisChild: 'heliosphere', focusWindow: NONE, farSky: true,
       hole: { centre: [0, 0, 0], radiusM: 4.0e16 },
       sources: ['alpha-centauri'], label: { zh: '太阳邻域', en: 'Solar neighbourhood' },
       note: { zh: '300 颗恒星的位置为示意（最近的除外）', en: '300 star positions are schematic (except the nearest)' },
-    },
-    {
-      id: 'night-sky', parent: 'solar-neighbourhood', unitM: 1e17, radiusM: 1e17,
-      renderer: 'sky', band: [-6, 16],
-      sources: ['milky-way'], label: { zh: '夜空', en: 'Night sky' },
-      note: { zh: '远处天空背景', en: 'Distant sky backdrop' },
     },
     {
       id: 'alpha-centauri-system', parent: 'solar-neighbourhood', unitM: 1e13, radiusM: 1e13,
@@ -197,19 +200,19 @@ export function spikeNodeSpecs(opts: SpikeGraphOptions = {}): ScaleNodeSpec[] {
     },
     {
       id: 'alpha-centauri-a', parent: 'alpha-centauri-system', unitM: 1e9, radiusM: R_ALPHA_CEN_A_M,
-      renderer: 'mesh', luminous: true, band: [-6, 19],
+      renderer: 'mesh', luminous: true, band: [-6, 28],
       sources: ['alpha-centauri'], label: { zh: '半人马座α星A', en: 'Alpha Centauri A' },
     },
     {
       id: 'heliosphere', parent: 'solar-neighbourhood', unitM: 1e13, radiusM: R_HELIOPAUSE_M, rot: eclToGal,
-      renderer: 'procedural', band: [9.5, 17], axisChild: 'sun', focusWindow: NONE,
+      renderer: 'procedural', band: [8, 28], axisChild: 'sun', focusWindow: NONE,
       hole: { centre: [0, 0, 0], radiusM: R_TERMINATION_SHOCK_M },
       sources: ['heliopause', 'galactic-frame'], label: { zh: '日球层', en: 'Heliosphere' },
       note: { zh: '画成以太阳为中心的球壳（示意）', en: 'Drawn as a Sun-centred shell (schematic)' },
     },
     {
       id: 'sun', parent: 'heliosphere', unitM: 1e9, radiusM: R_SUN_M,
-      renderer: 'mesh', luminous: true, band: [-6, 18], axisChild: 'earth',
+      renderer: 'mesh', luminous: true, band: [-6, 28], axisChild: 'earth',
       focusWindow: pan ? undefined : NONE,
       sources: ['sun'], label: { zh: '太阳', en: 'Sun' },
     },
@@ -217,7 +220,10 @@ export function spikeNodeSpecs(opts: SpikeGraphOptions = {}): ScaleNodeSpec[] {
       id: 'earth', parent: 'sun', unitM: 1e7, radiusM: R_EARTH_M,
       offset: [(EARTH_SUN_M * Math.cos(earthL)) / 1e9, (EARTH_SUN_M * Math.sin(earthL)) / 1e9, 0],
       rot: earthRot,
-      renderer: 'mesh', band: [3, 13], axisChild: 'ground', focusWindow: NONE,
+      // The ground patch draws the surface under its footprint (the sphere discards it there),
+      // so the sphere's nearest content is the patch edge: the inscribed circle is a hole.
+      hole: { centre: scaled(ground.up, R_EARTH_M / 1e7), radiusM: 0.97 * (R_GROUND_PATCH_M / Math.SQRT2) },
+      renderer: 'mesh', band: [-6, 13], axisChild: 'ground', focusWindow: NONE,
       sources: ['earth', 'au'], label: { zh: '地球', en: 'Earth' },
     },
     {
@@ -230,38 +236,44 @@ export function spikeNodeSpecs(opts: SpikeGraphOptions = {}): ScaleNodeSpec[] {
     {
       id: 'ground', parent: 'earth', unitM: 1e4, radiusM: R_GROUND_PATCH_M,
       offset: scaled(ground.up, R_EARTH_M / 1e7), rot: quatFromMat3(ground.rot),
-      renderer: 'tiles', band: [-1.5, 8], axisChild: 'person', focusWindow: NONE,
+      renderer: 'tiles', band: [-6, 8], axisChild: 'person', focusWindow: NONE,
       sources: ['earth'], label: { zh: '地面', en: 'Ground' },
       note: { zh: '北纬 34.26° 的一块 60 公里平地（示意）', en: 'A flat 60 km patch at 34.26°N (schematic)' },
     },
     {
       id: 'person', parent: 'ground', unitM: 1, radiusM: PERSON_HEIGHT_M / 2, sizeM: PERSON_HEIGHT_M,
       offset: [12.345e-4, -6.789e-4, (PERSON_HEIGHT_M / 2) * 1e-4],
-      renderer: 'mesh', band: [-2.5, 3.4], axisChild: 'hand', focusWindow: NONE,
+      // The hand is its own node; the arm stops at the wrist, ≥ 5.9 cm from the hand origin.
+      hole: { centre: HAND_IN_PERSON, radiusM: 0.055 },
+      renderer: 'mesh', band: [-6, 3.4], axisChild: 'hand', focusWindow: NONE,
       sources: ['person'], label: { zh: '人', en: 'Person' },
     },
     {
       id: 'hand', parent: 'person', unitM: 0.1, radiusM: HAND_LENGTH_M / 2 + 0.005, sizeM: HAND_BREADTH_M,
-      offset: [0.3123, 0.1456, 0.0789], rot: quatFromAxisAngle([0, 0, 1], 0.4),
+      offset: HAND_IN_PERSON, rot: quatFromAxisAngle([0, 0, 1], 0.4),
       // Content box: 19 cm × 9 cm × 4 cm, back of the hand at z = +2.05 cm.
       bounds: { min: [-0.95, -0.45, -0.2], max: [0.95, 0.45, 0.205] },
-      renderer: 'mesh', band: [-4.5, 2.5], axisChild: 'skin', focusWindow: NONE,
+      // The skin patch (1 cm square) is cut out of the hand mesh: a 4 mm sphere holds no hand triangle.
+      hole: { centre: SKIN_IN_HAND, radiusM: 0.004 },
+      renderer: 'mesh', band: [-6, 2.5], axisChild: 'skin', focusWindow: NONE,
       sources: ['hand'], label: { zh: '手背', en: 'Back of the hand' },
     },
     {
       id: 'skin', parent: 'hand', unitM: 1e-2, radiusM: SKIN_PATCH_M / 2, sizeM: SKIN_PATCH_M,
-      offset: [0.0123, -0.0456, 0.2],
+      offset: SKIN_IN_HAND,
       // A slab: 100 µm of epidermis/dermis below the surface, 50 µm of relief above.
       bounds: { min: [-0.5, -0.5, -0.01], max: [0.5, 0.5, 0.005] },
-      renderer: 'mesh', band: [-5, 1.2], axisChild: 'corneocytes', focusWindow: NONE,
+      // The dead-cell disc is cut out of the skin mesh (whole 0.1 mm cells inside 0.47 mm).
+      hole: { centre: CORNEO_IN_SKIN, radiusM: 3.2e-4 },
+      renderer: 'mesh', band: [-6, 1.2], axisChild: 'corneocytes', focusWindow: NONE,
       sources: ['skin'], label: { zh: '皮肤', en: 'Skin' },
       note: { zh: '在手背上的位置为示意', en: 'Position on the hand is schematic' },
     },
     {
       id: 'corneocytes', parent: 'skin', unitM: 1e-4, radiusM: STRATUM_CORNEUM_PATCH_M / 2, sizeM: CORNEOCYTE_DIAMETER_M,
-      offset: [0.1234, 0.0567, 0],
-      // The dead layer: 20 µm thick (15–20 flat cells), 1 mm across.
-      bounds: { min: [-5, -5, -0.2], max: [5, 5, 0.01] },
+      offset: CORNEO_IN_SKIN,
+      // The dead layer: four shingled plates, 0.4 µm above to 7.5 µm below the surface, 1 mm across.
+      bounds: { min: [-5, -5, -0.08], max: [5, 5, 0.01] },
       renderer: 'instanced', band: [-5.6, 0.2], axisChild: 'living-layer', focusWindow: NONE,
       sources: ['corneocyte', 'skin'], label: { zh: '角质细胞（死细胞）', en: 'Corneocytes (dead cells)' },
     },

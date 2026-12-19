@@ -9,7 +9,10 @@
  * Dead cells (corneocytes) are flat irregular plates, 30–40 µm, ~0.8 µm thick, shingled in
  * four layers. Below 1.5–4 px a plate is shaded exactly like the skin plateau around it
  * (same albedo, same normal), so sub-pixel plates average to the skin and do not shimmer;
- * their outlines and tint come in by projected size.
+ * their outlines and tint come in by projected size. Around the plate patch the skin shader
+ * draws the same cell pattern (cell outlines and tint from a 35 µm Voronoi field, same
+ * detail weight), and the skin lines run on across the plates, so the patch is not a disc
+ * stuck on bald skin.
  *
  * Living cells (keratinocytes, ~12 µm) are lumpy polyhedra with a nucleus each. Under the
  * focus sink the tissue above the focal plane is clipped away from the sharp pass; the
@@ -53,8 +56,8 @@ vec2 hash22(vec2 p) {
   p3 += dot(p3, p3.yzx + 33.33);
   return fract((p3.xx + p3.yz) * p3.zy);
 }
-// Distance to the nearest Voronoi edge (cells of size 1).
-float voronoiEdge(vec2 x) {
+// Distance to the nearest Voronoi edge (cells of size 1); cellId gets a hash of the cell.
+float voronoiCell(vec2 x, out float cellId) {
   vec2 n = floor(x);
   vec2 f = fract(x);
   vec2 mg = vec2(0.0);
@@ -66,6 +69,7 @@ float voronoiEdge(vec2 x) {
     float d = dot(r, r);
     if (d < md) { md = d; mr = r; mg = g; }
   }
+  cellId = hash22(n + mg + 91.7).x;
   md = 8.0;
   for (int j = -2; j <= 2; j++) for (int i = -2; i <= 2; i++) {
     vec2 g = mg + vec2(float(i), float(j));
@@ -74,16 +78,23 @@ float voronoiEdge(vec2 x) {
   }
   return md;
 }
-// Skin lines (furrows): metres, <= 0. Kept off the dead-cell patch (a plateau there).
+float voronoiEdge(vec2 x) { float id; return voronoiCell(x, id); }
+// Skin lines (furrows): metres, <= 0. The same field everywhere, plates included.
 float furrows(vec2 pM, float fw) {
-  float cheb = max(abs(pM.x), abs(pM.y));
-  float mask = smoothstep(0.00055, 0.0009, cheb);
-  if (mask <= 0.0) return 0.0;
   float e1 = voronoiEdge(pM / 0.00065) * 0.00065;
   float e2 = voronoiEdge(pM / 0.00017 + 17.0) * 0.00017;
-  float h = -0.000035 * exp(-pow(e1 / 0.000028, 2.0)) * detailWeight(0.00006, fw)
-            - 0.00001 * exp(-pow(e2 / 0.000012, 2.0)) * detailWeight(0.000025, fw);
-  return h * mask;
+  return -0.000035 * exp(-pow(e1 / 0.000028, 2.0)) * detailWeight(0.00006, fw)
+         - 0.00001 * exp(-pow(e2 / 0.000012, 2.0)) * detailWeight(0.000025, fw);
+}
+// Dead-cell pattern on the skin (35 µm cells): albedo factor, merges below ~1.5 px.
+float cellPattern(vec2 pM, float fw) {
+  float w = detailWeight(0.000035, fw);
+  if (w <= 0.0) return 1.0;
+  float id;
+  float e = voronoiCell(pM / 0.000035 + 3.3, id);
+  float rim = 1.0 - smoothstep(0.0, 0.12, e);
+  float tint = 0.9 + 0.22 * id;
+  return mix(1.0, tint * (1.0 - 0.32 * rim), w);
 }
 float mottle(vec2 pM, float fw) {
   return (vnoise(pM / 0.0021) - 0.5) * 0.12 * detailWeight(0.0021, fw)
@@ -115,7 +126,7 @@ void main() {
   vec3 n = normalize(vViewNormal);
   if (!gl_FrontFacing) n = -n;
   n = perturbNormalArb(vViewPos, n, vec2(dFdx(h * uInvU), dFdy(h * uInvU)));
-  vec3 albedo = SKIN * (1.0 + mottle(pM, fw)) * (1.0 - 0.3 * clamp(-h / 0.000035, 0.0, 1.0));
+  vec3 albedo = SKIN * (1.0 + mottle(pM, fw)) * (1.0 - 0.3 * clamp(-h / 0.000035, 0.0, 1.0)) * cellPattern(pM, fw);
   gl_FragColor = vec4(tissueShade(albedo, n), 1.0);
   ${FRAG_END}
 }
@@ -266,8 +277,11 @@ void main() {
   vec3 n = normalize(vViewNormal);
   if (!gl_FrontFacing) n = -n;
   // Sub-pixel: exactly the skin plateau (normal up, skin albedo). Resolved: plate tint, edges, slight relief.
-  vec3 albedo = SKIN * (1.0 + mottle(pM, fw)) * mix(vec3(1.0), vTint, w) * (1.0 - 0.32 * rim);
+  // The skin lines run on across the plates (same field, same shading as the skin around).
+  float h = furrows(pM, fw);
+  vec3 albedo = SKIN * (1.0 + mottle(pM, fw)) * mix(vec3(1.0), vTint, w) * (1.0 - 0.32 * rim) * (1.0 - 0.3 * clamp(-h / 0.000035, 0.0, 1.0));
   n = normalize(mix(normalize(vNodeUp), n, w));
+  n = perturbNormalArb(vViewPos, n, vec2(dFdx(h * uInvU), dFdy(h * uInvU)));
   gl_FragColor = vec4(tissueShade(albedo, n), 1.0);
   ${FRAG_END}
 }
@@ -353,8 +367,9 @@ void main() {
   ${FRAG_START}
   vec3 n = normalize(vViewNormal);
   if (!gl_FrontFacing) {
-    // Inside a cut cell: flat cytoplasm (reads as a section, not a hollow shell).
-    gl_FragColor = vec4(uCut, 1.0);
+    // Inside a cut cell: the section face. Shaded as the cut plane (facing the eye, lit like the
+    // front faces at normal incidence) so it reads as cytoplasm in section, not a hollow cup.
+    gl_FragColor = vec4(sunShade(uCut, normalize(-vViewPos), 0.6, 0.2), 1.0);
   } else {
     float ndv = clamp(dot(n, normalize(-vViewPos)), 0.0, 1.0);
     vec3 albedo = uAlbedo * (0.72 + 0.28 * sqrt(ndv));
@@ -439,9 +454,9 @@ const livingLayerVisual: VisualFactory = (draw: FrameDraw, ctx: VisualContext) =
     }
   }
   const count = tints.length / 3
-  const cg = cellGeometry(2).clone()
+  const cg = cellGeometry(3).clone()
   cg.setAttribute('aTint', new InstancedBufferAttribute(new Float32Array(tints), 3))
-  const ng = new SphereGeometry(1, 20, 14)
+  const ng = new SphereGeometry(1, 40, 28)
   ng.setAttribute('aTint', new InstancedBufferAttribute(new Float32Array(tints), 3))
   const cm = worldMaterial({ vertexShader: LIT_INSTANCED_VERT, fragmentShader: CELL_INSTANCED_FRAG, uniforms: { uAlbedo: { value: CELL_ALBEDO }, uCut: { value: CELL_CUT } }, doubleSided: true })
   const nm = worldMaterial({ vertexShader: LIT_INSTANCED_VERT.replace('vObjPos = p.xyz;', 'vObjPos = position * 3.3;'), fragmentShader: NUCLEUS_FRAG.replace('varying vec3 vObjPos;', 'varying vec3 vObjPos;\nvarying vec3 vTint;\nvarying vec3 vLocal;'), uniforms: { uGrain: { value: 1 } } })
@@ -459,7 +474,7 @@ const livingLayerVisual: VisualFactory = (draw: FrameDraw, ctx: VisualContext) =
 }
 
 const livingCellVisual: VisualFactory = () => {
-  const geom = cellGeometry(4)
+  const geom = cellGeometry(5)
   const m = worldMaterial({ vertexShader: LIT_VERT, fragmentShader: CELL_FRAG, uniforms: { uAlbedo: { value: CELL_ALBEDO }, uCut: { value: CELL_CUT } }, doubleSided: true })
   const mesh = new Mesh(geom, m)
   mesh.scale.set(0.6, 0.6, 0.552)

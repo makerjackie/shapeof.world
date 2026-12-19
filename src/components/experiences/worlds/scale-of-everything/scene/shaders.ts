@@ -152,6 +152,8 @@ void main() {
 /**
  * Point sprites with a constant pixel size (stars, galaxies, the cosmic web).
  * aSize is the sprite diameter in CSS px, aColor linear rgb (pre-scaled brightness).
+ * uGain: size-driven merge weight (weights.ts). uDimFull > 0: inverse-square dimming with the
+ * distance from the eye in U (full brightness within uDimFull U).
  */
 export const POINT_VERT = /* glsl */ `
 ${VERT_HEAD}
@@ -159,10 +161,14 @@ attribute float aSize;
 attribute vec3 aColor;
 uniform float uPxScale;
 uniform float uSizeGain;
+uniform float uGain;
+uniform float uDimFull;
 varying vec3 vColor;
 void main() {
-  vColor = aColor;
   vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+  float dim = 1.0;
+  if (uDimFull > 0.0) { float q = uDimFull / max(length(mvPosition.xyz), 1e-30); dim = min(1.0, q * q); }
+  vColor = aColor * uGain * dim;
   gl_Position = projectionMatrix * mvPosition;
   gl_PointSize = max(1.0, aSize * uSizeGain * uPxScale);
   ${VERT_TAIL}
@@ -183,11 +189,11 @@ void main() {
 }
 `
 
-export function pointMaterial(pxScale: { value: number }, sizeGain = 1): ShaderMaterial {
+export function pointMaterial(pxScale: { value: number }, sizeGain = 1, dimFull = 0): ShaderMaterial {
   return worldMaterial({
     vertexShader: POINT_VERT,
     fragmentShader: POINT_FRAG,
-    uniforms: { uPxScale: pxScale, uSizeGain: { value: sizeGain } },
+    uniforms: { uPxScale: pxScale, uSizeGain: { value: sizeGain }, uGain: { value: 1 }, uDimFull: { value: dimFull } },
     additive: true,
   })
 }

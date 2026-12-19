@@ -68,16 +68,11 @@ const FINGERS: [number, number, number, number, number][] = [
 
 /** Signed distance (m) to the hand outline seen from above. */
 export function handSdf(x: number, y: number): number {
-  const palm = sdRoundBox(x, y, -0.035, 0, 0.06, 0.034, 0.014)
+  // A rounded palm (almost a stadium): no box corners to read as a rectangle from above.
+  const palm = sdRoundBox(x, y, -0.035, 0, 0.06, 0.034, 0.022)
   let d = Infinity
   for (const [ax, ay, bx, by, r] of FINGERS) d = Math.min(d, smin(palm, sdCapsule(x, y, ax, ay, bx, by, r), 0.007))
   return d
-}
-
-function profile(depth: number): number {
-  const r = 0.009
-  if (depth <= 0) return 0
-  return depth < r ? Math.sqrt(2 * r * depth - depth * depth) : r + (depth - r) * 1.2
 }
 
 /** Knuckles and tendons, kept 6 mm clear of the skin patch so the plateau there is exact. */
@@ -93,29 +88,35 @@ function relief(f: SurfaceFrame, x: number, y: number): number {
   return h * mask
 }
 
-/** Top (dorsal) surface height in hand metres, or null outside the outline. */
+/** Width (m) over which the back of the hand rounds down to its outline. */
+const EDGE_ROUND_M = 0.016
+
+/** Quarter-ellipse edge profile: 0 at the outline (vertical there), 1 from EDGE_ROUND_M inward, C¹ everywhere. */
+function edgeProfile(d: number): number {
+  if (d <= 0) return 0
+  const t = Math.min(1, d / EDGE_ROUND_M)
+  return Math.sqrt(1 - (1 - t) * (1 - t))
+}
+
+/** Fingers are thinner than the back of the hand: full height behind the knuckles, 55 % on the fingers. */
+function fingerScale(x: number): number {
+  const t = Math.min(1, Math.max(0, (x - 0.012) / 0.023))
+  return 1 - 0.45 * t * t * (3 - 2 * t)
+}
+
+/**
+ * Top (dorsal) surface height in hand metres: ONE smooth dome — the plateau scaled by a
+ * rounded edge profile — so there is no crease, no flat-topped box and no inset. Within
+ * EDGE_ROUND_M of nothing but palm (the whole skin patch) it is exactly the plateau.
+ */
 export function dorsalHeight(f: SurfaceFrame, x: number, y: number): number {
   const d = -handSdf(x, y)
-  return smoothMin(plateau(f, x, y), profile(d), roundingNear(f, x, y)) + relief(f, x, y)
-}
-
-/** Rounding width of the plateau/side crease: 5 mm, but 0 within 1 mm of the skin patch (exact there). */
-function roundingNear(f: SurfaceFrame, x: number, y: number): number {
-  const cheb = Math.max(Math.abs(x - f.skin[0]), Math.abs(y - f.skin[1])) - f.skinHalf
-  const t = Math.min(1, Math.max(0, (cheb - 0.001) / 0.003))
-  return 0.005 * t * t * (3 - 2 * t)
-}
-
-/** Polynomial smooth minimum; exactly min(a, b) wherever |a − b| ≥ k. */
-function smoothMin(a: number, b: number, k: number): number {
-  if (k <= 0) return Math.min(a, b)
-  const h = Math.max(k - Math.abs(a - b), 0) / k
-  return Math.min(a, b) - (h * h * k) / 4
+  return plateau(f, x, y) * edgeProfile(d) * fingerScale(x) + relief(f, x, y)
 }
 
 /** Underside (palm) height, a shallower mirror. */
 export function palmHeight(_f: SurfaceFrame, x: number, y: number): number {
-  return -0.55 * Math.min(0.016, profile(-handSdf(x, y)))
+  return -0.009 * edgeProfile(-handSdf(x, y)) * fingerScale(x)
 }
 
 /** Gradient of the outline SDF (for snapping edge vertices onto the outline). */

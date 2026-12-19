@@ -4,51 +4,38 @@
  * Ground: every tile has its own origin (the engine's sub-frame) and is drawn from a grid
  * in tile-local node units. Procedural detail and the decade rings are computed from
  * `uTileOffM` (tile centre minus the person, metres, doubles on the CPU) plus the tile-local
- * vertex, so fine octaves only ever see small numbers near the person. Each octave is
- * weighted by its projected size: below ~1.5 px it merges into the average colour, which is
- * exactly the Earth's checker colour for this cell — the Earth → patch handover is the same
- * colour at the same place, not a dissolve.
+ * vertex, so fine octaves only ever see small numbers near the person. The surface function
+ * is the Earth's own (earth-glsl.ts): same average colour, same octaves at the same place,
+ * so the Earth → patch handover shows neither an outline nor a texture island.
  */
 import { BufferGeometry, CapsuleGeometry, Group, Mesh, PlaneGeometry, SphereGeometry, CylinderGeometry, Vector2, Vector3, Quaternion, Matrix4 } from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import type { FrameDraw } from '../engine/frame'
 import { getNode } from '../engine/scale-graph'
-import { GROUND_LAT_DEG, GROUND_LON_DEG } from '../engine/spike-graph'
-import { earthCellColour } from './solar'
+import { R_EARTH_M } from '../engine/spike-graph'
+import { EARTH_GLSL } from './earth-glsl'
+import { earthFrameUniforms } from './solar'
 import { FRAG_END, FRAG_HEAD, FRAG_START, LIT_VERT, worldMaterial } from './shaders'
 import type { VisualContext, VisualFactory } from './visual-types'
 
 const GROUND_FRAG = /* glsl */ `
 ${FRAG_HEAD}
+${EARTH_GLSL}
 varying vec3 vViewPos;
 varying vec3 vViewNormal;
 varying vec3 vObjPos;
 uniform vec2 uTileOffM;
 uniform float uUnitM;
-uniform vec3 uBase;
 uniform float uRings;
-uniform float uPatchHalfM;
-float octave(vec2 p, float size, float amp, float fw) {
-  // Each octave turned and shifted by its own amount so the value-noise grids never line up.
-  float a = fract(size * 0.6180339) * 6.2831853;
-  vec2 q = mat2(cos(a), sin(a), -sin(a), cos(a)) * (p / size) + vec2(17.3, 5.1) * fract(size * 0.137);
-  return (vnoise(q) - 0.5) * amp * detailWeight(size, fw);
-}
+uniform float uEarthRadiusM;
 void main() {
   ${FRAG_START}
   vec2 pM = uTileOffM + vObjPos.xy * uUnitM;
   float fw = max(length(fwidth(pM)), 1e-9);
-  // Field mosaic → plots → patches → tufts → blades (all zero-mean).
-  float v = octave(pM, 2300.0, 0.55, fw) + octave(pM, 310.0, 0.45, fw) + octave(pM, 41.0, 0.35, fw)
-          + octave(pM, 5.7, 0.3, fw) + octave(pM, 0.8, 0.3, fw) + octave(pM, 0.11, 0.35, fw) + octave(pM, 0.016, 0.35, fw);
-  float g = octave(pM + 71.0, 900.0, 0.8, fw) + octave(pM - 13.0, 120.0, 0.6, fw) + octave(pM + 3.1, 1.9, 0.5, fw);
-  // Toward the patch edge the texture settles to the Earth's flat cell colour (a spatial blend,
-  // the same at every scale), so the patch outline never shows from orbit.
-  float edge = 1.0 - smoothstep(0.45, 0.95, max(abs(pM.x), abs(pM.y)) / uPatchHalfM);
-  v *= edge;
-  g *= edge;
-  vec3 tint = vec3(1.0 - 0.25 * g, 1.0 + 0.35 * g, 1.0 - 0.4 * g);
-  vec3 albedo = uBase * tint * (1.0 + v);
+  // The Earth's average colour at this point's direction (low frequency: float precision is ample).
+  vec2 g = pM + uPersonM;
+  vec3 dir = normalize(uHome * uEarthRadiusM + uHomeEast * g.x + uHomeNorth * g.y);
+  vec3 albedo = groundAlbedo(earthAlbedo(dir), groundDetail(pM, fw));
   vec3 col = sunShade(albedo, normalize(vViewNormal), 0.02, 0.025);
   // Decade rings around the person: 1 m … 10 km. Thin (≈1 px) and high contrast.
   float d = length(pM);
@@ -86,11 +73,11 @@ export function groundVisualFactory(rings: RingsFlag): VisualFactory {
       vertexShader: LIT_VERT,
       fragmentShader: GROUND_FRAG,
       uniforms: {
+        ...earthFrameUniforms(ctx.graph),
         uTileOffM: { value: off },
         uUnitM: { value: node.unitM },
-        uBase: { value: new Vector3(...earthCellColour(GROUND_LAT_DEG, GROUND_LON_DEG)) },
         uRings: rings,
-        uPatchHalfM: { value: node.radiusM / Math.SQRT2 },
+        uEarthRadiusM: { value: R_EARTH_M },
       },
     })
     const mesh = new Mesh(tileGeom(half), m)

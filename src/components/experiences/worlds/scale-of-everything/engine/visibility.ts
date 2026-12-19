@@ -15,9 +15,15 @@
  *    ≈ c·ε32·(kRadius + |t|)/z · f px, f = focal length in px. Nothing nearer than
  *    NEAR_FLOOR_U is drawn (it is the near clip of the nearest slice), so judging at
  *    max(zNear, NEAR_FLOOR_U) bounds the error of every drawn vertex.
- *    Over-limit nodes are not drawn; their tiles / child frames represent them.
+ *    Holes and content boxes keep zNear honest (the hand mesh has the skin patch cut out,
+ *    the Earth sphere the ground patch, …). A node that still breaks the invariant is
+ *    DRAWN anyway and listed in `overLimit` (dbg:k tints it red): the k limit is a
+ *    precision budget, never a reason to remove visible surface (that would pop).
  * 4. `tiles` nodes (a ground patch) are split into a quadtree of sub-frames, each with its
  *    own origin, until every visible tile meets the invariant.
+ * 5. `farSky` star clouds whose nearest point is farther than SKY_DEPTH_U are drawn at
+ *    infinity (rotation-only matrix, before all slices): that is the night sky. The switch
+ *    to 3D draws of the same points happens where parallax is ≤ ~0.1 px at 4K.
  */
 import { add3, length3, mat3MulVec, mat3TMulVec, scale3, type Vec3 } from './math'
 import { nodeTransform, subFrameTransform, relativePlacement, type NodeTransform, type View } from './relative'
@@ -46,6 +52,13 @@ export const K_MAX = 300
  * belongs to the blurred upper layer of the focus sink anyway.
  */
 export const NEAR_FLOOR_U = 0.05
+
+/**
+ * A farSky cloud is drawn at infinity while its nearest point is farther than this (in U).
+ * The eye is within ~U of the cloud's sky origin (the Sun) whenever a far cloud is in view,
+ * so the parallax error is ≤ 1/SKY_DEPTH_U rad: 3.3e-5 rad = 0.1 px at 4K (fov 40°).
+ */
+export const SKY_DEPTH_U = 3e4
 
 export type Representation = 'full' | 'impostor' | 'point' | 'tile' | 'chunk' | 'sky'
 
@@ -83,6 +96,8 @@ export interface DrawItem {
   kEff: number
   tile?: TileRef
   chunk?: ChunkRef
+  /** Drawn because a debug control forced it (its hole is not honoured: the bigmesh control). */
+  forced?: boolean
 }
 
 export interface VisibilityOptions {
@@ -99,7 +114,7 @@ export interface VisibilityOptions {
 
 export interface Visibility {
   draws: DrawItem[]
-  /** Candidates whose full geometry broke the invariant (dbg:k overlay). */
+  /** Drawn items that break the invariant (dbg:k overlay; drawn anyway). */
   overLimit: { id: NodeId; kEff: number }[]
   /** Candidates below 1.5 px that merged into their parent's look. */
   merged: NodeId[]
@@ -196,8 +211,9 @@ export function selectTiles(node: ScaleNode, base: NodeTransform, vp: Viewport, 
     if (kEff > kMax) {
       if (level < maxDepth) {
         for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) visit(level + 1, ix * 2 + dx, iy * 2 + dy)
-      } else overLimit++
-      return
+        return
+      }
+      overLimit++ // still drawn: never punch a hole
     }
     items.push({
       key: tileKey(node.id, level, ix, iy),
@@ -249,8 +265,9 @@ export function selectChunks(node: ScaleNode, base: NodeTransform, view: View, v
     if (kEff > kMax) {
       if (level < maxDepth) {
         for (let c = 0; c < 8; c++) visit(level + 1, ix * 2 + (c & 1), iy * 2 + ((c >> 1) & 1), iz * 2 + ((c >> 2) & 1))
-      } else overLimit++
-      return
+        return
+      }
+      overLimit++ // still drawn
     }
     items.push({
       key: `${node.id}@${level}/${ix}/${iy}/${iz}`,
@@ -280,7 +297,7 @@ export function selectVisible(graph: ScaleGraph, view: View, vp: Viewport, opts:
     if (node.renderer === 'frame') continue
     if (!(s >= lo && s <= hi) && !force.has(node.id)) continue
     const tr = nodeTransform(graph, view, node.id)
-    if (node.renderer === 'sky') {
+    if (node.renderer === 'sky' || (node.farSky && !force.has(node.id) && nearestContentU(graph, view, node, tr) > SKY_DEPTH_U)) {
       out.draws.push({ key: node.id, id: node.id, rep: 'sky', transform: tr, px: Infinity, kEff: 0 })
       continue
     }
@@ -295,8 +312,9 @@ export function selectVisible(graph: ScaleGraph, view: View, vp: Viewport, opts:
       out.merged.push(node.id)
       continue
     }
+    const forced = force.has(node.id) || undefined
     if (rep !== 'full') {
-      out.draws.push({ key: node.id, id: node.id, rep, transform: tr, px, kEff: 0 })
+      out.draws.push({ key: node.id, id: node.id, rep, transform: tr, px, kEff: 0, forced })
       continue
     }
     if (node.renderer === 'tiles' && !force.has(node.id)) {
@@ -311,12 +329,10 @@ export function selectVisible(graph: ScaleGraph, view: View, vp: Viewport, opts:
       if (chunks.overLimit) out.overLimit.push({ id: node.id, kEff: Infinity })
       continue
     }
-    const kEff = effectiveK(tr.radiusU, nearestContentU(graph, view, node, tr))
-    if (kEff > kMax && !force.has(node.id)) {
-      out.overLimit.push({ id: node.id, kEff })
-      continue
-    }
-    out.draws.push({ key: node.id, id: node.id, rep: 'full', transform: tr, px, kEff })
+    // A forced draw shows its whole geometry (the bigmesh control ignores the hole too).
+    const kEff = effectiveK(tr.radiusU, forced ? Math.max(0, tr.dist - tr.radiusU) : nearestContentU(graph, view, node, tr))
+    if (kEff > kMax) out.overLimit.push({ id: node.id, kEff })
+    out.draws.push({ key: node.id, id: node.id, rep: 'full', transform: tr, px, kEff, forced })
   }
   return out
 }
