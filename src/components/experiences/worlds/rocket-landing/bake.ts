@@ -63,6 +63,8 @@ export type BakeOptions = {
   outputs?: number
   anisotropy?: number
   colorSpaceSRGB?: Array<boolean>
+  /** Wrap across the height (default clamp; the width always repeats). */
+  wrapT?: T.Wrapping
 }
 
 /** Bake one or more RGBA8 textures with a fragment shader. Returns the textures (owned by the caller). */
@@ -77,7 +79,7 @@ export function bakeTextures(renderer: T.WebGLRenderer, options: BakeOptions): A
     generateMipmaps: true,
     depthBuffer: false,
     wrapS: T.RepeatWrapping,
-    wrapT: T.ClampToEdgeWrapping,
+    wrapT: options.wrapT ?? T.ClampToEdgeWrapping,
     anisotropy: options.anisotropy ?? 8,
   })
   const outs = Array.from({ length: count }, (_, i) => `layout(location = ${i}) out vec4 out${i};`).join('\n')

@@ -107,7 +107,8 @@ const YAW_MATRIX = new T.Matrix4().makeRotationY(ROCKET_YAW)
  * float (full-float lookup tables), dpr1, fulldpr, low (mobile quality on desktop), tier1 (start
  * on the reduced touchdown tier), notier (never step down), open (start at OPENING in shots.ts, as
  * the page will once RocketLanding.tsx takes its opening time from there; for testing the
- * poster hand-off). Not part of the shared state.
+ * poster hand-off), debug (window.__rl: shot, camera distance, clock state). Not part of the
+ * shared state.
  */
 const QUALITY_FLAGS: ReadonlySet<string> = new Set(
   typeof window === 'undefined' ? [] : (new URLSearchParams(window.location.search).get('rlq') ?? '').split(',').filter(Boolean),
@@ -314,7 +315,7 @@ function LandingRig(props: RigProps) {
   const droneship = useMemo(() => buildDroneship(gl, quality), [gl, quality])
   const plumes = useMemo(() => [buildPlume(quality, noise.texture), buildPlume(quality, noise.texture), buildPlume(quality, noise.texture)], [quality, noise])
   const particles = useMemo(() => buildParticles(gl, quality), [gl, quality])
-  const clouds = useMemo(() => buildClouds(quality), [quality])
+  const clouds = useMemo(() => buildClouds(gl, quality), [gl, quality])
   const waves = useMemo(() => new OceanWaves(gl, mobile ? 128 : 256, 250), [gl, mobile])
   const ocean = useMemo(() => {
     const material = new OceanMaterial()
@@ -351,7 +352,7 @@ function LandingRig(props: RigProps) {
   useEffect(() => {
     // The tier's march budgets.
     const level = tier.current.level
-    plumes.forEach((p) => p.setSteps(level ? 16 : 30, level ? 16 : 34))
+    plumes.forEach((p) => p.setSteps(level ? 14 : 22, level ? 14 : 24))
   }, [plumes])
 
   useEffect(
@@ -586,6 +587,7 @@ function LandingRig(props: RigProps) {
         u.uHeight.value = h
         u.uReach.value = scratch.emitter.reach
         u.uRise.value = Math.min(1, Math.max(0, (time - fireStart) / 3))
+        plume.fitFire(scratch.emitter.reach, u.uRise.value)
         u.uSmoke.value = smoke
         u.uGain.value = FX.fire
         u.uDeck.value.set(0, 1, 0, 0)
@@ -727,7 +729,7 @@ function LandingRig(props: RigProps) {
       t0.slow = t0.average > 1 / 44 ? t0.slow + delta : Math.max(0, t0.slow - delta * 0.5)
       if (t0.slow > 0.8) {
         t0.level = 1
-        plumes.forEach((p) => p.setSteps(18, 18))
+        plumes.forEach((p) => p.setSteps(14, 15))
       }
     }
   }, -2)
@@ -741,10 +743,18 @@ function LandingRig(props: RigProps) {
     let mode: CameraMode = cameraModeRef.current
     if (autoCutRef.current && looping && mode !== 'orbit') mode = shotAt(cuts, time - mission.events.touchdown)
     if (mode !== lastShot.current) {
-      const fromOrbit = lastShot.current === 'orbit'
+      const previous = lastShot.current
+      const fromOrbit = previous === 'orbit'
       lastShot.current = mode
       props.onShotChange?.(mode)
       if (ctl && !fromOrbit && mode !== 'orbit') void ctl.setFocalOffset(0, 0, 0, false)
+      if (ctl && mode === 'orbit' && previous !== null && !fromOrbit) {
+        // Into the free camera from a shot: the controls were left looking at the shot's aim
+        // point, 100 m in front of it, so a drag swung the stage out of the frame (the pass-2
+        // phone report). Orbit the stage instead, from where the shot was, or from the overview
+        // when the shot was far off or on the stage itself.
+        orbitTheStage(ctl, camera.position)
+      }
     }
     // A short dip to black where the loop wraps, so the far shot does not jump-cut to itself.
     const loop = loopRef.current
@@ -823,6 +833,19 @@ function LandingRig(props: RigProps) {
       }
     }
 
+    if (QUALITY_FLAGS.has('debug') && typeof window !== 'undefined') {
+      ;(window as unknown as { __rl: unknown }).__rl = {
+        mode,
+        distance: Math.round(camera.position.length() * 10) / 10,
+        polar: ctl ? Math.round((ctl.polarAngle * 180) / Math.PI) : null,
+        minDistance: ctl ? Math.round(ctl.minDistance * 10) / 10 : null,
+        controlsDistance: ctl ? Math.round(ctl.distance * 10) / 10 : null,
+        time: Math.round(time * 100) / 100,
+        released: opening.current.released,
+        tier: tier.current.level,
+      }
+    }
+
     // Clouds follow the camera.
     if (ship.current) {
       scratch.sunWorld.copy(sunLaunch)
@@ -883,22 +906,33 @@ function LandingRig(props: RigProps) {
     }
   }, 0)
 
+  /**
+   * Orbit about the stage, looking along the direction the shot looked from `from` but pulled to
+   * where the stage fills about a third of the frame height, and never below the deck; from on
+   * the stage itself (the onboard camera), from the overview direction.
+   */
+  function orbitTheStage(ctl: CameraControls, from: T.Vector3) {
+    void ctl.setFocalOffset(0, 0, 0, false)
+    const portrait = size.width < size.height
+    const fov = ((portrait ? 55 : 38) * Math.PI) / 180
+    const want = BOOSTER_LENGTH / (2 * Math.tan(fov / 2) * 0.36)
+    const dir = scratch.w.copy(from)
+    if (dir.length() < CENTER_HEIGHT + BODY_RADIUS + 4) dir.set(...(scratch.nearShip ? LANDING_EYE : FLIGHT_EYE))
+    dir.normalize().multiplyScalar(want)
+    if (scratch.nearShip) {
+      // Stay at least 6 m above the deck (the stage middle is this far above it).
+      const sample = sampleMission(mission, timeRef.current)
+      dir.y = Math.max(dir.y, 6 - (nozzleHeight(sample) + CENTER_HEIGHT))
+    }
+    void ctl.setLookAt(dir.x, dir.y, dir.z, 0, 0, 0, true)
+  }
+
   const handleStart = () => {
     props.onInteract()
     if (cameraModeRef.current !== 'orbit' || lastShot.current !== 'orbit') {
       props.onTakeCamera()
-      // Orbit about the stage from where the shot was; from far away or from on the stage itself,
-      // start from the overview instead (a drag there would lose the stage or sit inside it).
       const ctl = controls.current
-      if (ctl) {
-        const p = (ctl.camera as T.PerspectiveCamera).position
-        const d = p.length()
-        void ctl.setFocalOffset(0, 0, 0, false)
-        if (d > 400 || d < CENTER_HEIGHT + BODY_RADIUS + 4) {
-          const eye = scratch.nearShip ? LANDING_EYE : FLIGHT_EYE
-          void ctl.setLookAt(...eye, 0, 0, 0, true)
-        } else void ctl.setLookAt(p.x, p.y, p.z, 0, 0, 0, true)
-      }
+      if (ctl) orbitTheStage(ctl, (ctl.camera as T.PerspectiveCamera).position.clone())
     }
   }
 
@@ -1007,7 +1041,7 @@ function Contents(props: SceneProps) {
         {QUALITY_FLAGS.has('nobloom') ? (
           <></>
         ) : (
-          <Bloom mipmapBlur intensity={mobile ? 0.55 : 0.7} luminanceThreshold={0.55} luminanceSmoothing={0.25} radius={0.7} levels={mobile ? 6 : 7} />
+          <Bloom mipmapBlur intensity={mobile ? 0.55 : 0.7} luminanceThreshold={0.55} luminanceSmoothing={0.25} radius={0.7} levels={6} />
         )}
         <ToneMapping mode={ToneMappingMode.AGX} />
         {/* AgX desaturates bright colours; give back some (deeper blue sky, orange rather than salmon flame). */}
