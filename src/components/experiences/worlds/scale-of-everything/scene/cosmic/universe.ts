@@ -84,7 +84,7 @@ void main() {
   vec3 rel = p - uEye;
   float d = max(length(rel), 1e-4);
   float flux = aLum * uK / (d * d);
-  float depth = exp(-(r / 300.0) * (r / 300.0)) * smoothstep(1.5, 3.0, r);
+  float depth = exp(-(r / 220.0) * (r / 220.0)) * smoothstep(1.5, 3.0, r);
   float b = sqrt(flux) * depth;
   float fade = smoothstep(0.004, 0.02, b);
   // Ellipticals (redder) and spirals (bluer), by a fixed per-galaxy draw.
@@ -142,7 +142,7 @@ void main() {
   vec2 uv = vec2((atan(n.y, n.x) + 3.14159265) / 6.2831853, (asin(clamp(n.z, -1.0, 1.0)) + 1.5707963) / 3.14159265);
   float g = texture2D(uCmb, uv).r;
   // A restrained ramp around a dim mean (art; the pattern is the data).
-  vec3 col = mix(vec3(0.10, 0.13, 0.22), vec3(0.42, 0.28, 0.16), smoothstep(0.25, 0.75, g));
+  vec3 col = mix(vec3(0.07, 0.09, 0.15), vec3(0.24, 0.17, 0.11), smoothstep(0.2, 0.8, g));
   // Antialiased silhouette (the ray's distance from the centre against the sphere, in px).
   float bperp = sqrt(max(dot(uEye, uEye) - b * b, 0.0));
   float edge = clamp((uR - bperp) / max(length(uEye) * uPxAngle, 1e-6), 0.0, 1.0);
@@ -151,23 +151,31 @@ void main() {
 }
 `
 
-/** Exposure: an L* galaxy at the eye's own distance from us has flux × K = GAL_K0. */
-export const GAL_K0 = 0.02
+/**
+ * Exposure: flux × K = 1 is full white, K = GAL_K_REF · (D / 700 Mpc)^0.9 with D the eye's
+ * distance from us. Slower than D² (which would keep a galaxy at the eye's own distance equally
+ * bright): near us the few galaxies in view are lifted, far out the crowd that merges into each
+ * pixel is held below white.
+ */
+export const GAL_K_REF = 9800
+export function webExposure(eyeMpc: number): number {
+  return GAL_K_REF * Math.pow(Math.max(eyeMpc, 1) / 700, 0.9)
+}
 
 /**
  * Brightness of the web from the eye's distance to us (Mpc): it opens over a decade of
  * distance as the eye leaves the Local Group (0.8 → 8 Mpc) and closes as the eye leaves for the
- * edge (2 → 8 Gpc), where the CMB takes over. Continuous in the eye's place; 0 at the band start.
+ * edge (3 → 12 Gpc), where the CMB takes over. Continuous in the eye's place; 0 at the band start.
  */
 export function webWeight(eyeMpc: number): number {
   if (!(eyeMpc > 0)) return 0
   const l = Math.log10(eyeMpc)
-  return smoothstep(Math.log10(0.8), Math.log10(8), l) * (1 - smoothstep(Math.log10(2000), Math.log10(8000), l))
+  return smoothstep(Math.log10(0.8), Math.log10(8), l) * (1 - smoothstep(Math.log10(3000), Math.log10(12000), l))
 }
 
 /** The CMB sphere's weight from the eye's distance in radii of the observable universe. */
 export function cmbWeight(eyeOverR: number): number {
-  return smoothstep(1.2, 2.4, eyeOverR)
+  return smoothstep(0.8, 1.6, eyeOverR)
 }
 
 export const universeVisual: VisualFactory = (draw: FrameDraw, ctx: VisualContext): VisualInstance | null => {
@@ -257,7 +265,7 @@ export const universeVisual: VisualFactory = (draw: FrameDraw, ctx: VisualContex
       const w = t * t * (3 - 2 * t) * webWeight(eyeMpc)
       const gu = gm.uniforms
       ;(gu.uEye.value as Vector3).set(ex, ey, ez)
-      gu.uK.value = GAL_K0 * Math.max(eyeMpc, 1) ** 2
+      gu.uK.value = webExposure(eyeMpc)
       gu.uGain.value = w
       pts.visible = filled && w > 0
     },
