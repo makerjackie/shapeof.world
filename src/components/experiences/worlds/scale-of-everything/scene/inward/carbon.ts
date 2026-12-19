@@ -87,7 +87,7 @@ void main() {
   vRadius = rv;
   vColor = iColor;
   vec4 mvPosition;
-  if (d < re * 1.05) {
+  if (d < re * 1.3) {
     // Eye inside the cloud: cover the screen just beyond the near plane.
     gl_Position = vec4(position.xy, -0.9999, 1.0);
     mvPosition = vec4(0.0, 0.0, -1.0, 1.0);
@@ -163,8 +163,9 @@ void main() {
   vec4 clipF = projectionMatrix * vec4(dir * max(b - reF, projectionMatrix[3][2] / (projectionMatrix[2][2] - 1.0) * 1.001), 1.0);
   float depth = clamp(0.5 * clipF.z / clipF.w + 0.5, 0.0, 1.0);
   float edge = (vRadius - perp) * pxPer;
-  if (edge >= -0.5 && b > 0.0) {
-    float tt = b - sqrt(max(vRadius * vRadius - perp * perp, 0.0));
+  float tt = b - sqrt(max(vRadius * vRadius - perp * perp, 0.0));
+  // tt ≤ 0: the eye is inside the hard sphere (it is fully soft by then); keep the cloud depth.
+  if (edge >= -0.5 && b > 0.0 && tt > 0.0) {
     vec3 hit = dir * tt;
     vec3 n = normalize(hit - vCentre);
     float lit = 0.74 + 0.16 * max(0.0, dot(n, uSunDir)) + 0.10 * max(0.0, -dot(n, dir));
