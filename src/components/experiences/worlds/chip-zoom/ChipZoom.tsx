@@ -14,7 +14,7 @@ const JourneyAct = lazy(() => import('./JourneyAct').then((m) => ({ default: m.J
 /**
  * The world is a sequence of acts sharing one serialisable state (`s=a:…,v:…,l:…`).
  *
- *   stack    opening: a real chip's wiring stack (C1)          v = shot, l = level being patterned,
+ *   stack    opening: a real chip, whole die → wiring stack     v = shot, l = level being patterned,
  *                                                              t = progress 0–1 within the level, p = paused
  *   journey  continuous zoom, phone → atoms (C0 version, to be rebuilt)
  *   logic    the adder lab (C0 version, to be rebuilt)
@@ -38,7 +38,7 @@ export function ChipZoom({ controls }: { controls: ExperienceControls }) {
     if (queryParam('stage') || queryParam('view')) return 'journey'
     return readOption(incoming, 'a', ACTS, 'stack')
   })
-  const [shot] = useState(() => readOption(incoming, 'v', SHOTS, 'corner'))
+  const [shot] = useState(() => readOption(incoming, 'v', SHOTS, 'die'))
   const [layer] = useState(() => readOption(incoming, 'l', BUILD_ORDER, 'li1'))
   const [progress] = useState(() => readNumber(incoming, 't', 0, { min: 0, max: 1 }))
   const [paused] = useState(() => readBoolean(incoming, 'p', false))

@@ -5,11 +5,12 @@ import { ToneMappingMode } from 'postprocessing'
 import {
   AdditiveBlending, BackSide, BoxGeometry, CanvasTexture, Color, CustomBlending, DirectionalLight, DoubleSide, Fog, Mesh, MeshBasicMaterial, OneFactor, OneMinusSrcAlphaFactor,
   MeshPhysicalMaterial, MeshStandardMaterial, PerspectiveCamera, PlaneGeometry, PMREMGenerator, Scene, ShaderMaterial,
-  HalfFloatType, Sphere, SphereGeometry, SRGBColorSpace, Vector3, Vector4, WebGLRenderTarget, type Material, type WebGLRenderer,
+  HalfFloatType, Sphere, SphereGeometry, SRGBColorSpace, Vector2, Vector3, Vector4, WebGLRenderTarget, type Material, type WebGLRenderer,
 } from 'three'
 import type { StackFile } from './czs'
+import { createStudio, dieGeometry, dieSideMaterial, dieTopMaterial, placeBox, type DieTextures, type Studio as StudioLights } from './die'
 import { createStackUniforms, prismGeometry, prismMaterials, rectTrap, sectionTraps, type GrowMode, type LayerLook, type StackUniforms } from './prism'
-import { FIELD, LIMITS, poseFor, POSES, scanState, SCAN, SCAN_LAYER, SCAN_STILL, type ScanPhase, type Shot, type ShotPose } from './shots'
+import { FIELD, LIMITS, poseFor, POSES, scanState, SCAN, SCAN_LAYER, SCAN_STILL, windowOpen, ZOOM, type ScanPhase, type Shot, type ShotPose } from './shots'
 import { BUILD_ORDER, LICON_ON_POLY_Z0, RESIST_THICKNESS, STACK, SURFACE, builtBelow, type BuildLayer, type LayerId } from './sky130'
 
 export type StackData = { corner: StackFile; cells: StackFile }
@@ -284,12 +285,13 @@ function Studio({ view }: { view: MutableRefObject<View> }) {
   return null
 }
 
-/** Silicon under its oxide: dark, glossy, with a faint thin-film tint at grazing angles. */
-function Substrate({ uniforms }: { uniforms: StackUniforms }) {
+/** Silicon under its oxide inside the corner window: dark, glossy, with a faint thin-film tint at
+ * grazing angles. Only its top: the sides are the die's own sawn faces. */
+function Substrate({ uniforms, view }: { uniforms: StackUniforms; view: MutableRefObject<View> }) {
   const mesh = useMemo(() => {
-    const depth = 60
-    const geometry = new BoxGeometry(640, depth, 640)
-    geometry.translate(320, -depth / 2, -320)
+    const geometry = new PlaneGeometry(640, 640)
+    geometry.rotateX(-Math.PI / 2)
+    geometry.translate(320, 0, -320)
     const material = new MeshPhysicalMaterial({
       color: '#1c2329', metalness: 0, roughness: 0.14, clearcoat: 0.5, clearcoatRoughness: 0.06,
       iridescence: 0.22, iridescenceIOR: 1.46, iridescenceThicknessRange: [250, 520], envMapIntensity: 1.1,
@@ -299,7 +301,7 @@ function Substrate({ uniforms }: { uniforms: StackUniforms }) {
     m.receiveShadow = false
     return m
   }, [])
-  useFrame(() => { mesh.position.y = SURFACE * uniforms.uExag.value })
+  useFrame(() => { mesh.position.y = SURFACE * uniforms.uExag.value; mesh.visible = view.current.windowOpen > 0 })
   useEffect(() => () => { mesh.geometry.dispose(); (mesh.material as MeshPhysicalMaterial).dispose() }, [mesh])
   return <primitive object={mesh} />
 }
@@ -311,7 +313,7 @@ const DIELECTRIC_TOP = STACK.met5.z1 + 1.0
 /** The dielectric the wiring is buried in, drawn as glass: a faintly tinted top with thin-film
  * colours at grazing angles and the pad openings ("glass cut") left bare, and cut faces at the
  * edges of the window that show the stack in strata, like a polished cross-section. */
-function Dielectric({ uniforms, pads, show }: { uniforms: StackUniforms; pads: Vector4[]; show: MutableRefObject<boolean> }) {
+function Dielectric({ uniforms, pads, show, view }: { uniforms: StackUniforms; pads: Vector4[]; show: MutableRefObject<boolean>; view: MutableRefObject<View> }) {
   const mesh = useMemo(() => {
     const geometry = new BoxGeometry(640.4, 1, 640.4)
     geometry.translate(320, 0.5, -320)
@@ -360,14 +362,21 @@ function Dielectric({ uniforms, pads, show }: { uniforms: StackUniforms; pads: V
           gl_FragColor = vec4(col * a * uPower, a * uPower);
         }`,
     })
+    // Coplanar with the die's top: always drawn over it while the window opens.
+    material.polygonOffset = true
+    material.polygonOffsetFactor = -1
+    material.polygonOffsetUnits = -2
     const m = new Mesh(geometry, material)
     m.renderOrder = 5
     return m
   }, [pads, uniforms])
   const { camera } = useThree()
   useFrame(() => {
-    mesh.visible = show.current
-    ;(mesh.material as ShaderMaterial).uniforms.uCam.value.copy(camera.position)
+    const open = view.current.windowOpen
+    mesh.visible = show.current && open > 0.01
+    const u = (mesh.material as ShaderMaterial).uniforms
+    u.uCam.value.copy(camera.position)
+    u.uPower.value = open
   })
   useEffect(() => () => { mesh.geometry.dispose(); (mesh.material as ShaderMaterial).dispose() }, [mesh])
   return <primitive object={mesh} />
@@ -427,6 +436,8 @@ function Slit({ uniforms, active }: { uniforms: StackUniforms; active: MutableRe
 type View = {
   baseAzimuth: number; distance: number; fogFar: number; settled: boolean; strayed: boolean; pull: number; elevation: number; tx: number; ty: number
   goalExag: number
+  /** 0–1: how far the real 3D window in the corner is opened (the whole die is a picture). */
+  windowOpen: number
   /** The shot's azimuth plus the user's turn: the studio and the lights follow a drag (a turntable under
    * fixed lights), so a turned view never faces into the softbox; the slow drift still slides the highlights. */
   lightAzimuth: number
@@ -442,20 +453,36 @@ function poseToState(pose: ShotPose): RigState {
 
 /** Camera: eases between shots, drifts slowly, and yields to drag, wheel, pinch and keys.
  * Elevation and zoom are clamped, so the camera can always be seen back to the shot. */
-function Rig({ shot, playing, reduced, uniforms, revision, onInteract, debugPose, view, api }: {
-  shot: Shot; playing: boolean; reduced: boolean; uniforms: StackUniforms; revision: number; onInteract: () => void; debugPose: ShotPose | null
+function Rig({ shot, playing, reduced, uniforms, revision, onInteract, onZoomPast, debugPose, view, api }: {
+  shot: Shot; playing: boolean; reduced: boolean; uniforms: StackUniforms; revision: number; onInteract: () => void
+  /** Zooming on past the end of this shot's range: +1 in, −1 out. */
+  onZoomPast: (direction: 1 | -1) => void
+  debugPose: ShotPose | null
   view: MutableRefObject<View>; api: MutableRefObject<RigApi | null>
 }) {
   const { camera, gl, size } = useThree()
   const aspect = size.width / Math.max(1, size.height)
   const goal = useMemo(() => poseToState(debugPose ?? poseFor(shot, aspect)), [shot, aspect, debugPose])
   const current = useRef<RigState>(poseToState(debugPose ?? poseFor(shot, aspect)))
-  const user = useRef({ azimuth: 0, elevation: 0, zoom: 0, active: false, lastInput: -1e9 })
-  const clock = useRef({ drift: 0 })
+  const user = useRef({ azimuth: 0, elevation: 0, zoom: 0, active: false, lastInput: -1e9, push: 0 })
+  const clock = useRef({ drift: 0, intro: 0 })
   const first = useRef(true)
   const interactRef = useRef(onInteract)
   interactRef.current = onInteract
-  const reset = () => { user.current.azimuth = 0; user.current.elevation = 0; user.current.zoom = 0; user.current.lastInput = -1e9 }
+  const zoomPastRef = useRef(onZoomPast)
+  zoomPastRef.current = onZoomPast
+  const shotRef = useRef(shot)
+  shotRef.current = shot
+  const settledRef = useRef(false)
+  // Resetting folds the user's turn and zoom into the eased camera first, so it flies back
+  // (and a new shot starts its flight from what was on screen) instead of jumping.
+  const reset = () => {
+    const c = current.current, u = user.current
+    c.azimuth += u.azimuth
+    c.elevation = Math.max(LIMITS.minElevation, Math.min(LIMITS.maxElevation, c.elevation + u.elevation))
+    c.distance *= Math.exp(u.zoom)
+    u.azimuth = 0; u.elevation = 0; u.zoom = 0; u.push = 0; u.lastInput = -1e9
+  }
   useEffect(reset, [shot, revision])
   useEffect(() => {
     api.current = {
@@ -463,7 +490,7 @@ function Rig({ shot, playing, reduced, uniforms, revision, onInteract, debugPose
         const u = user.current
         u.azimuth += az
         u.elevation = clampElevation(u.elevation + el)
-        u.zoom = clampZoom(u.zoom + zoom)
+        if (zoom) zoomBy(zoom * 2.4)
         u.lastInput = performance.now()
       },
       reset,
@@ -471,7 +498,26 @@ function Rig({ shot, playing, reduced, uniforms, revision, onInteract, debugPose
     return () => { api.current = null }
   })
   const clampElevation = (offset: number) => Math.max(LIMITS.minElevation - current.current.elevation, Math.min(LIMITS.maxElevation - current.current.elevation, offset))
-  const clampZoom = (zoom: number) => Math.max(Math.log(LIMITS.minZoom), Math.min(Math.log(LIMITS.maxZoom), zoom))
+  const clampZoom = (zoom: number) => {
+    const [lo, hi] = ZOOM[shotRef.current]
+    return Math.max(Math.log(lo), Math.min(Math.log(hi), zoom))
+  }
+  /** Zoom by `step` (log distance); pushing on against either end of the range for a moment
+   * moves to the next shot of the chain, once the camera has arrived. */
+  const zoomBy = (step: number) => {
+    const u = user.current
+    const next = u.zoom + step
+    const clamped = clampZoom(next)
+    if (Math.abs(next - clamped) > 1e-6 && settledRef.current) {
+      u.push += next - clamped
+      if (Math.abs(u.push) > 0.35) {
+        const direction = u.push < 0 ? 1 : -1
+        u.push = 0
+        zoomPastRef.current(direction)
+      }
+    } else u.push *= 0.5
+    u.zoom = clamped
+  }
   useEffect(() => {
     // Listeners are attached once; callbacks are read through refs, so a re-render of the page
     // in the middle of a drag (the shell reacts to the first interaction) cannot drop it.
@@ -494,7 +540,7 @@ function Rig({ shot, playing, reduced, uniforms, revision, onInteract, debugPose
       if (pointers.size === 2) {
         const [a, b] = [...pointers.values()]
         const d = Math.hypot(a.x - b.x, a.y - b.y)
-        if (pinch > 0) user.current.zoom = clampZoom(user.current.zoom - Math.log(d / pinch))
+        if (pinch > 0) zoomBy(-Math.log(d / pinch))
         pinch = d
       } else if (drag && drag.id === e.pointerId) {
         user.current.azimuth -= (e.clientX - drag.x) * 0.22
@@ -507,7 +553,7 @@ function Rig({ shot, playing, reduced, uniforms, revision, onInteract, debugPose
     const wheel = (e: WheelEvent) => {
       e.preventDefault()
       const step = Math.max(-120, Math.min(120, e.deltaY))
-      user.current.zoom = clampZoom(user.current.zoom + step * 0.0012)
+      zoomBy(step * 0.0016)
       user.current.lastInput = performance.now()
       interactRef.current()
     }
@@ -528,7 +574,8 @@ function Rig({ shot, playing, reduced, uniforms, revision, onInteract, debugPose
     const c = current.current, g = goal
     const k = first.current || reduced ? 1 : 1 - Math.exp(-step * 1.6)
     first.current = false
-    c.azimuth += (g.azimuth - c.azimuth) * k
+    // The short way round, however far the user has turned.
+    c.azimuth += ((((g.azimuth - c.azimuth) % 360) + 540) % 360 - 180) * k
     c.elevation += (g.elevation - c.elevation) * k
     const pull = shot === 'scan' ? view.current.pull : 0
     const goalDistance = g.distance * (1 + 0.55 * pull)
@@ -539,11 +586,14 @@ function Rig({ shot, playing, reduced, uniforms, revision, onInteract, debugPose
     const u = user.current
     const idle = performance.now() - u.lastInput > 4000 && !u.active
     if (playing && !reduced && idle) clock.current.drift += step
+    if (playing && !reduced) clock.current.intro += step
     const pose = POSES[shot]
     const sway = reduced ? 0 : Math.sin((clock.current.drift / pose.period) * Math.PI * 2) * pose.swing
     const azimuth = (c.azimuth + sway + u.azimuth) * Math.PI / 180
     const elevation = Math.max(LIMITS.minElevation, Math.min(LIMITS.maxElevation, c.elevation + u.elevation)) * Math.PI / 180
-    const distance = c.distance * Math.exp(u.zoom)
+    // The opening slowly pushes in over its first ten seconds (4 %), so the highlights travel.
+    const intro = shot === 'die' && !reduced ? 1 + 0.045 * (1 - Math.min(1, clock.current.intro / 10)) ** 2 : 1
+    const distance = c.distance * Math.exp(u.zoom) * intro
     const exag = c.exag
     uniforms.uExag.value = exag
     const tx = c.target.x, ty = c.target.y, tz = c.target.z * exag
@@ -569,9 +619,11 @@ function Rig({ shot, playing, reduced, uniforms, revision, onInteract, debugPose
     v.distance = distance
     v.baseDistance = c.distance
     v.elevation = c.elevation
-    v.fogFar = shot === 'corner' ? 2.0 : shot === 'scan' ? 2.6 : 4
-    const settled = Math.abs(g.azimuth - c.azimuth) < 1.5 && Math.abs(Math.log(goalDistance / c.distance)) < 0.04 && c.target.distanceTo(g.target) < g.distance * 0.02 && Math.abs(Math.log(g.exag / c.exag)) < 0.05
+    v.fogFar = shot === 'die' ? 60 : shot === 'corner' ? 2.4 : shot === 'scan' ? 2.6 : 4
+    v.windowOpen = windowOpen(c.distance)
+    const settled = Math.abs((((g.azimuth - c.azimuth) % 360) + 540) % 360 - 180) < 1.5 && Math.abs(Math.log(goalDistance / c.distance)) < 0.04 && c.target.distanceTo(g.target) < g.distance * 0.02 && Math.abs(Math.log(g.exag / c.exag)) < 0.05
     v.settled = settled
+    settledRef.current = settled
     v.strayed = Math.abs(u.azimuth) > 28 || Math.abs(u.elevation) > 16 || Math.abs(u.zoom) > 0.45
   }, -2)
   return null
@@ -604,11 +656,93 @@ const WIDE_SKIP = new Set(['via1', 'via2', 'via3'])
 /** Key light relative to each shot's view: degrees clockwise from straight ahead, and elevation.
  * Ahead-left and moderately high, so the flat aluminium tops catch its reflection. */
 const KEY: Record<Shot, { azimuth: number; elevation: number; intensity: number; rim: number }> = {
+  die: { azimuth: -38, elevation: 33, intensity: 2.1, rim: 1.3 },
   corner: { azimuth: -38, elevation: 33, intensity: 2.1, rim: 1.3 },
   scan: { azimuth: -48, elevation: 36, intensity: 1.15, rim: 1.3 },
   cells: { azimuth: -40, elevation: 55, intensity: 2.6, rim: 1.0 },
 }
-const GLASS: Record<Shot, number> = { corner: 0.28, scan: 0.12, cells: 0 }
+const GLASS: Record<Shot, number> = { die: 0.28, corner: 0.28, scan: 0.12, cells: 0 }
+
+/** The whole-die studio, relative to the shot's view (degrees clockwise from straight ahead):
+ * a broad warm strip box low behind the die (its reflection is the sheen), a narrow cool strip
+ * to the right, a faint panel overhead; a warm key skimming in from the left for the glints, a
+ * cool rim from the right. Developer aid: ?czs=b0:az,el,hw,hh,i|b1:…|b2:…|key:az,el,i|rim:az,el,i|bump:k|film:k|bright:k */
+type DieLook = {
+  boxes: [number, number, number, number, number, string][]; key: [number, number, number]; rim: [number, number, number]
+  bump: number; film: number; bright: number; sheen: number; amb: number; diff: number; glint: number; lod: number
+}
+const DIE_LOOK: DieLook = {
+  boxes: [[-8, 21, 22, 4, 4, '#ffe3bf'], [74, 14, 7, 24, 1.2, '#afc6ff'], [6, 46, 36, 9, 0.8, '#cfe0ff']],
+  key: [-62, 17, 1.6], rim: [112, 20, 1.1], bump: 0.6, film: 1.6, bright: 1, sheen: 1, amb: 2, diff: 1, glint: 1.5, lod: 0.9,
+}
+const DIE_OVERRIDE = (() => {
+  if (typeof window === 'undefined') return DIE_LOOK
+  const raw = new URLSearchParams(window.location.search).get('czs')
+  if (!raw) return DIE_LOOK
+  const look: DieLook = { ...DIE_LOOK, boxes: DIE_LOOK.boxes.map((b) => [...b] as DieLook['boxes'][number]) }
+  for (const part of raw.split('|')) {
+    const [name, values] = part.split(':')
+    const v = (values ?? '').split(',').map(Number)
+    if (v.some((n) => !Number.isFinite(n))) continue
+    if (/^b[012]$/.test(name) && v.length === 5) { const i = Number(name[1]); look.boxes[i] = [v[0], v[1], v[2], v[3], v[4], look.boxes[i][5]] }
+    else if ((name === 'key' || name === 'rim') && v.length === 3) look[name] = [v[0], v[1], v[2]]
+    else if ((name === 'bump' || name === 'film' || name === 'bright' || name === 'sheen' || name === 'amb' || name === 'diff' || name === 'glint' || name === 'lod') && v.length === 1) look[name] = v[0]
+  }
+  return look
+})()
+
+function dirFrom(out: Vector3, azimuth: number, elevation: number) {
+  const a = (azimuth * Math.PI) / 180, e = (elevation * Math.PI) / 180
+  return out.set(Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e))
+}
+
+/** The whole die: a slab whose top is the six coverage images under glass and whose sides are
+ * cut faces. In the corner shots a window over the real 3D geometry dissolves out of it. */
+function Die({ textures, uniforms, view }: { textures: DieTextures; uniforms: StackUniforms; view: MutableRefObject<View> }) {
+  const { scene } = useThree()
+  const studio = useMemo<StudioLights>(() => createStudio(), [])
+  const geometry = useMemo(() => dieGeometry(), [])
+  const top = useMemo(() => dieTopMaterial(textures, studio, uniforms), [textures, studio, uniforms])
+  const side = useMemo(() => dieSideMaterial(studio, uniforms), [studio, uniforms])
+  const meshes = useMemo(() => {
+    const t = new Mesh(geometry.top, top.material)
+    const s = new Mesh(geometry.sides, side.material)
+    for (const m of [t, s]) { m.frustumCulled = false; m.castShadow = false; m.receiveShadow = false }
+    // After the stacked metal (drawn top-first), before the glass and the slit.
+    t.renderOrder = 1; s.renderOrder = 1
+    t.name = 'die-top'; s.name = 'die-sides'
+    return { t, s }
+  }, [geometry, top, side])
+  useFrame(() => {
+    const look = DIE_OVERRIDE
+    const base = view.current.lightAzimuth
+    look.boxes.forEach(([az, el, hw, hh, intensity, color], i) => placeBox(studio, i, base + az, el, hw, hh, color, intensity))
+    dirFrom(studio.keyDir, base + look.key[0], look.key[1]).normalize()
+    studio.keyColor.set('#ffe3bf').multiplyScalar(look.key[2])
+    dirFrom(studio.rimDir, base + look.rim[0], look.rim[1]).normalize()
+    studio.rimColor.set('#afc6ff').multiplyScalar(look.rim[2])
+    const exag = uniforms.uExag.value
+    const open = view.current.windowOpen
+    top.uniforms.uWindowOpen.value = open
+    side.uniforms.uWindowOpen.value = open
+    top.uniforms.uBump.value = 1.26 * exag * look.bump
+    top.uniforms.uFilm.value = look.film
+    top.uniforms.uBright.value = look.bright
+    top.uniforms.uSheen.value = look.sheen
+    top.uniforms.uDiffuse.value = look.diff
+    top.uniforms.uGlint.value = look.glint
+    top.uniforms.uLodBias.value = look.lod
+    ;(top.uniforms.uAmbient.value as Color).setRGB(0.035 * look.amb, 0.05 * look.amb, 0.06 * look.amb)
+    side.uniforms.uBright.value = look.bright
+    const fog = scene.fog as Fog | null
+    for (const u of [top.uniforms, side.uniforms]) {
+      if (fog) { (u.uFog.value as Vector2).set(fog.near, fog.far); (u.uFogColor.value as Color).copy(fog.color) }
+    }
+  })
+  useEffect(() => () => { top.material.dispose(); side.material.dispose() }, [top, side])
+  useEffect(() => () => { geometry.top.dispose(); geometry.sides.dispose() }, [geometry])
+  return <><primitive object={meshes.t} /><primitive object={meshes.s} /></>
+}
 
 function Lights({ shot, uniforms, view, scanTop }: { shot: Shot; uniforms: StackUniforms; view: MutableRefObject<View>; scanTop: MutableRefObject<number> }) {
   const key = useRef<DirectionalLight>(null!)
@@ -754,7 +888,9 @@ function Layers({ data, uniforms, shot, playing, reduced, startLayer, startProgr
       // The level being patterned changes every frame: it casts its shadow once it is complete.
       const casts = layer.id !== building && layer.stackId !== 'nwell' && layer.stackId !== 'diff' && layer.stackId !== 'tap'
       let visible = builtBelow(layer.stackId, building)
-      if (shot === 'corner' && (FRONT_END.has(layer.id) || (lod && WIDE_SKIP.has(layer.id)))) visible = false
+      if ((shot === 'corner' || shot === 'die') && (FRONT_END.has(layer.id) || (lod && WIDE_SKIP.has(layer.id)))) visible = false
+      // While the camera is out at the whole die, the window is closed and the die is one picture.
+      if (view.current.windowOpen <= 0.001) visible = false
       for (const m of layer.meshes) { m.visible = visible; m.castShadow = casts }
       let mode: GrowMode = 0
       if (building) {
@@ -807,7 +943,7 @@ function Layers({ data, uniforms, shot, playing, reduced, startLayer, startProgr
   </>
 }
 
-const NICE = [0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500]
+const NICE = [0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000]
 
 /** Project label anchors to the screen and move their DOM nodes (no React re-render). Labels
  * wait for the camera to settle, appear one after another, and step out of the way of the text
@@ -897,7 +1033,7 @@ function Labels({ anchors, overlay, uniforms, view }: { anchors: MutableRefObjec
         const length = NICE.reduce((best, n) => (Math.abs(Math.log(n / want)) < Math.abs(Math.log(best / want)) ? n : best), NICE[0])
         const px = `${(length * perUm).toFixed(0)}px`
         if (scaleBar.style.width !== px) scaleBar.style.width = px
-        const text = `${length} µm`
+        const text = length >= 1000 ? `${length / 1000} mm` : `${length} µm`
         if (scaleText.textContent !== text) scaleText.textContent = text
       }
     }
@@ -975,9 +1111,12 @@ export type StackSceneProps = {
   /** 0–1: how strongly the labelled gate is picked out in the close-up. */
   focusGlow: MutableRefObject<number>
   debugPose: ShotPose | null
+  /** The whole-die images (the opening needs only these). */
+  dieTextures: DieTextures | null
   onFrame: (info: FrameInfo) => void
   onReady: () => void
   onInteract: () => void
+  onZoomPast: (direction: 1 | -1) => void
 }
 
 function padRects(data: StackData | null) {
@@ -1009,9 +1148,9 @@ export const StackScene = memo(function StackScene(props: StackSceneProps) {
   const slitActive = useRef(false)
   slitActive.current = props.shot === 'scan'
   const glazed = useRef(true)
-  glazed.current = props.shot === 'corner'
+  glazed.current = props.shot === 'corner' || props.shot === 'die'
   const pose = POSES[props.shot]
-  const view = useRef<View>({ baseAzimuth: pose.azimuth, distance: pose.distance, fogFar: 2.3, settled: false, strayed: false, pull: 0, elevation: pose.elevation, tx: pose.target[0], ty: pose.target[1], goalExag: pose.exag, lightAzimuth: pose.azimuth, dragging: false, baseDistance: pose.distance, slit: { x: 1e9, dir: 1, sweeping: false, top: 0 } })
+  const view = useRef<View>({ baseAzimuth: pose.azimuth, distance: pose.distance, fogFar: 2.3, settled: false, strayed: false, pull: 0, elevation: pose.elevation, tx: pose.target[0], ty: pose.target[1], goalExag: pose.exag, windowOpen: windowOpen(pose.distance), lightAzimuth: pose.azimuth, dragging: false, baseDistance: pose.distance, slit: { x: 1e9, dir: 1, sweeping: false, top: 0 } })
   const scanTop = useRef(STACK.met5.z1)
   const mobile = props.quality === 'mobile'
   const pads = useMemo(() => padRects(props.data), [props.data])
@@ -1029,15 +1168,16 @@ export const StackScene = memo(function StackScene(props: StackSceneProps) {
   >
     <Studio view={view} />
     <Lights shot={props.shot} uniforms={uniforms} view={view} scanTop={scanTop} />
-    <Substrate uniforms={uniforms} />
+    <Substrate uniforms={uniforms} view={view} />
+    {props.dieTextures && <Die textures={props.dieTextures} uniforms={uniforms} view={view} />}
     {props.data && <Layers data={props.data} uniforms={uniforms} shot={props.shot} playing={props.playing} reduced={props.reduced} startLayer={props.startLayer} startProgress={props.startProgress} onFrame={props.onFrame} view={view} scanTop={scanTop} focusGlow={props.focusGlow} />}
     <Slit uniforms={uniforms} active={slitActive} />
-    <Dielectric uniforms={uniforms} pads={pads} show={glazed} />
-    <Rig shot={props.shot} playing={props.playing} reduced={props.reduced} uniforms={uniforms} revision={props.revision} onInteract={props.onInteract} debugPose={props.debugPose} view={view} api={props.rigApi} />
+    <Dielectric uniforms={uniforms} pads={pads} show={glazed} view={view} />
+    <Rig shot={props.shot} playing={props.playing} reduced={props.reduced} uniforms={uniforms} revision={props.revision} onInteract={props.onInteract} onZoomPast={props.onZoomPast} debugPose={props.debugPose} view={view} api={props.rigApi} />
     <Labels anchors={props.anchors} overlay={props.overlay} uniforms={uniforms} view={view} />
     <Capture target={props.capture} />
     {!DPR_OVERRIDE && <AdaptiveResolution max={maxDpr} min={mobile ? 0.9 : 1} dpr={dpr} onChange={setDpr} />}
-    {props.data && <Ready onReady={props.onReady} />}
+    {props.dieTextures && (props.shot === 'die' || props.data) && <Ready onReady={props.onReady} />}
     {post ? <EffectComposer multisampling={0} enableNormalPass={false}>
       {AA ? <SMAA /> : <></>}
       {BLOOM ? <Bloom mipmapBlur intensity={0.3} luminanceThreshold={0.9} luminanceSmoothing={0.12} radius={0.45} /> : <></>}

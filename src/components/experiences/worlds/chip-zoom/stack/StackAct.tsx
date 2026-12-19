@@ -6,7 +6,8 @@ import { useExperienceI18n } from '~/i18n/experience'
 import { useI18n } from '~/i18n/index'
 import type { ShareState } from '~/lib/share-state'
 import { loadStack } from './czs'
-import { exagLabel, FIELD, POSES, SCAN, SHOTS, type ScanPhase, type Shot, type ShotPose } from './shots'
+import { DIE_PADS, loadDieTextures, type DieTextures } from './die'
+import { exagLabel, FIELD, POSES, SCAN, SHOTS, zoomNeighbour, type ScanPhase, type Shot, type ShotPose } from './shots'
 import { BUILD_ORDER, FEED_KIND, FEED_NAMES, STACK, thickness, type BuildLayer } from './sky130'
 import { StackScene, type FrameInfo, type LabelAnchor, type Overlay, type RigApi, type StackData } from './StackScene'
 import cornerUrl from './data/corner.czs?url'
@@ -25,7 +26,12 @@ function loadStackData() {
   }
   return stackData
 }
-if (typeof window !== 'undefined') loadStackData().catch(() => undefined)
+/** Phones get the half-resolution die images (a quarter of the bytes). */
+const DIE_LEVEL: 'hi' | 'lo' = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse) and (max-width: 820px)').matches ? 'lo' : 'hi'
+if (typeof window !== 'undefined') {
+  loadDieTextures(DIE_LEVEL).catch(() => undefined)
+  loadStackData().catch(() => undefined)
+}
 
 /** Developer framing aid: ?czpose=x,y,z,distance,elevation,azimuth,fov,exag */
 function debugPose(): ShotPose | null {
@@ -77,6 +83,7 @@ export function StackAct({ controls, initialShot, initialLayer, initialProgress 
   const [shot, setShot] = useState<Shot>(initialShot)
   const [startLayer, setStartLayer] = useState<BuildLayer>(initialLayer)
   const [data, setData] = useState<StackData | null>(null)
+  const [dieTextures, setDieTextures] = useState<DieTextures | null>(null)
   const [failed, setFailed] = useState(false)
   const [retry, setRetry] = useState(0)
   const [ready, setReady] = useState(false)
@@ -107,6 +114,7 @@ export function StackAct({ controls, initialShot, initialLayer, initialProgress 
   useEffect(() => {
     let live = true
     setFailed(false)
+    loadDieTextures(DIE_LEVEL).then((t) => { if (live) setDieTextures(t) }).catch(() => { if (live) setFailed(true) })
     loadStackData().then((d) => { if (live) setData(d) }).catch(() => { if (live) setFailed(true) })
     return () => { live = false }
   }, [retry])
@@ -140,6 +148,13 @@ export function StackAct({ controls, initialShot, initialLayer, initialProgress 
     if (next === 'scan' && shot !== 'scan') { setStartLayer('li1'); setLayer('li1') }
     setShot(next)
   }
+  // Wheel or pinch on past the end of a shot's range: the next shot along die → corner → cell.
+  const shotRef = useRef(shot)
+  shotRef.current = shot
+  const onZoomPast = useCallback((direction: 1 | -1) => {
+    const next = zoomNeighbour(shotRef.current, direction)
+    if (next) { controls.registerInteraction(); setShot(next) }
+  }, [controls])
   const pickLayer = (id: BuildLayer) => {
     interact()
     setStartLayer(id)
@@ -181,11 +196,15 @@ export function StackAct({ controls, initialShot, initialLayer, initialProgress 
 
   const material = layer === 'li1' ? tx('氮化钛') : tx('铝')
   const titles: Record<Shot, string> = {
+    die: tx('一颗真芯片'),
     corner: tx('一颗真芯片的一角'),
     cells: tx('钻进标准单元'),
     scan: tx('光扫过，一层被刻出来'),
   }
   const leads: Record<Shot, string> = {
+    die: narrow
+      ? tx('Caravel 芯片，3.6 × 5.2 毫米，图案全来自它的真实版图。四周是焊盘，中间的空区留给用户，下边是管理处理器。')
+      : tx('Caravel 芯片，3.6 × 5.2 毫米，图案全来自它的真实版图。四周一圈焊盘；中间的空区留给用户放自己的电路，现在只有电源网格；下边一条是管理用的处理器和存储。滚轮推近，进到右下角。'),
     corner: tx('Caravel 芯片的右下角：焊盘、电源环，和一块内务管理逻辑（housekeeping）。六层导线的厚度按 SKY130 的真实比例画，竖直方向放大了 5 倍。'),
     cells: tx('最底下是晶体管：深灰的多晶硅栅横跨蓝灰的有源区。钢灰的柱子是接触孔，金色的是氮化钛局部互连，银白的是铝。上面几层被逐层切开，好看到下层。'),
     // Phones get the same order of steps in fewer words.
@@ -204,7 +223,12 @@ export function StackAct({ controls, initialShot, initialLayer, initialProgress 
     hole: FEED_KIND[layer] === 'contact' ? tx('接触孔') : tx('通孔'),
     deposit: tx('沉积'), coat: tx('涂胶'), expose: tx('曝光'), develop: tx('显影'), etch: tx('刻蚀'), strip: tx('去胶'),
   }
-  const allLabels: Label[] = shot === 'corner' ? [
+  const pad = DIE_PADS.find(([x0, y0]) => x0 > 500 && y0 > 480 && y0 < 600) ?? DIE_PADS[0]
+  const allLabels: Label[] = shot === 'die' ? [
+    { id: 'die-pad', at: [(pad[0] + pad[2]) / 2, (pad[1] + pad[3]) / 2, STACK.pad.z1], title: tx('焊盘'), note: tx('铝从玻璃开窗里露出来，引线焊在这里'), side: 'right', wide: [60, 46], narrow: [-120, 70], delay: 0.5 },
+    { id: 'die-user', at: [-1155, 3300, STACK.met5.z1], title: tx('用户项目区 · 2.92 × 3.52 mm'), note: tx('留给用户的电路；这一版是空的，只有电源网格'), side: 'left', wide: [-90, -70], narrow: [-20, -90], delay: 1.2 },
+    { id: 'die-mgmt', at: [-2100, 640, STACK.met5.z1], title: tx('管理区'), note: tx('一颗 RISC-V 管理处理器和它的存储'), side: 'left', wide: [-70, 60], narrow: [-30, 70], delay: 2.0 },
+  ] : shot === 'corner' ? [
     { id: 'ring', at: [500, 140, STACK.met5.z1], title: tx('电源环 · 第五层金属'), note: tx('铝，厚 1.26 µm，最厚的一层'), side: 'right', wide: [64, -84], narrow: [-30, -84], delay: 0.4 },
     { id: 'pad', at: [203.5, 64.6, STACK.pad.z1], title: tx('焊盘 · 裸露的铝'), note: tx('钝化层在这里开窗，引线焊在这里'), side: 'right', wide: [70, 64], narrow: [24, 60], delay: 1.2 },
   ] : shot === 'cells' ? [
@@ -260,7 +284,9 @@ export function StackAct({ controls, initialShot, initialLayer, initialProgress 
   const card = scanning && phase === 'card'
   const showLabels = ready && labels.length > 0
   // Phones get the same statements, shorter.
-  const facts: string[] = shot === 'corner'
+  const facts: string[] = shot === 'die'
+    ? [`${tx('竖直放大')} ×${exagLabel(exag)}${tx('（只用在切面的导线层）')}`, narrow ? tx('颜色、芯片厚度是示意') : tx('颜色是示意：玻璃下深浅不同的导线，在显微镜下会显出不同的颜色；芯片厚度也是示意')]
+    : shot === 'corner'
     ? [`${tx('竖直放大')} ×${exagLabel(exag)}`, narrow ? tx('铝、氮化钛用本色，深层偏青是示意') : tx('铝、氮化钛用本色；越深的层越暗、偏青，是隔着绝缘层看的示意')]
     : shot === 'cells'
       ? [`${tx('竖直')} ×${exagLabel(exag)}${exag < 1.05 ? tx('（真实比例）') : ''}`, tx('上面几层被逐层切开'), narrow ? tx('多晶硅、有源区、接触孔的颜色是示意') : tx('多晶硅、有源区、接触孔和光刻胶的颜色是示意')]
@@ -271,11 +297,11 @@ export function StackAct({ controls, initialShot, initialLayer, initialProgress 
     <div className="cz-stack-canvas" aria-label={tx('一颗真芯片的金属层立体堆叠，可拖动旋转、滚轮缩放、双击复位')}>
       <StackScene data={data} shot={shot} playing={playing} reduced={reduced} startLayer={startLayer} startProgress={initialProgress} revision={revision}
         quality={compact ? 'mobile' : 'high'} anchors={anchors} overlay={overlay} rigApi={rigApi} capture={capture} focusGlow={focusGlow}
-        debugPose={pose} onFrame={onFrame} onReady={onReady} onInteract={interact} />
+        debugPose={pose} dieTextures={dieTextures} onFrame={onFrame} onReady={onReady} onInteract={interact} onZoomPast={onZoomPast} />
     </div>
     <div className="cz-stack-vignette" aria-hidden="true" />
-    {!loadingGone && <div className="cz-stack-loading" role="status" data-poster={initialShot === 'corner'}>
-      {initialShot === 'corner' && <picture>
+    {!loadingGone && <div className="cz-stack-loading" role="status" data-poster={initialShot === 'die'}>
+      {initialShot === 'die' && <picture>
         <source media="(max-width: 720px)" srcSet={POSTER.mobile} type="image/webp" />
         <source media="(min-width: 721px)" srcSet={POSTER.desktop} type="image/webp" />
         <img src={POSTER.master} alt="" decoding="async" />
@@ -320,7 +346,7 @@ export function StackAct({ controls, initialShot, initialLayer, initialProgress 
       <div className="cz-stack-shots" role="group">
         {SHOTS.map((s) => <button key={s} type="button" aria-pressed={shot === s} onClick={() => choose(s)}>
           {/* “标准单元” is “Standard cell” in the journey; the bar needs a word that fits a phone. */}
-          {s === 'corner' ? tx('芯片一角') : s === 'cells' ? (locale === 'en' ? 'Cells' : tx('标准单元')) : tx('扫描曝光')}
+          {s === 'die' ? tx('整颗芯片') : s === 'corner' ? tx('芯片一角') : s === 'cells' ? (locale === 'en' ? 'Cells' : tx('标准单元')) : tx('扫描曝光')}
         </button>)}
       </div>
       <button type="button" className="cz-stack-icon" aria-label={playing ? tx('暂停动画') : tx('播放动画')} onClick={() => { interact(); if (playing) setFrozenAt(progress.current); setPlaying((v) => !v) }}>

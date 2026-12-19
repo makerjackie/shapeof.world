@@ -4,9 +4,10 @@ import { gunzipSync } from 'node:zlib'
 import { createHash } from 'node:crypto'
 import { decodeStack } from './czs'
 import { BUILD_ORDER, FEED_KIND, FEED_NAMES, RESIST_THICKNESS, STACK, builtBelow, stackGaps, thickness } from './sky130'
-import { FIELD, LIMITS, PORTRAIT_POSES, POSES, SCAN, SCAN_CYCLE, SCAN_LAYER, SCAN_PREP, SHOTS, exagLabel, fitPose, poseFor, scanState, slitRange } from './shots'
+import { FIELD, LIMITS, PORTRAIT_POSES, POSES, SCAN, SCAN_CYCLE, SCAN_LAYER, SCAN_PREP, SHOTS, ZOOM, ZOOM_CHAIN, exagLabel, fitPose, poseFor, scanState, slitRange, windowOpen, zoomNeighbour } from './shots'
 import { decodeShareState, encodeShareState } from '~/lib/share-state'
 import manifest from './data/manifest.json'
+import dieManifest from './data/die/die.json'
 
 const dir = 'src/components/experiences/worlds/chip-zoom/stack/data'
 const load = (name: string) => readFileSync(`${dir}/${name}.czs`)
@@ -70,6 +71,29 @@ describe('real Caravel layout data', () => {
     expect(FIELD[3]).toBeLessThanOrEqual(y1)
     for (const layer of ['diff', 'poly', 'licon', 'li1', 'mcon']) expect(info.layers).toContain(layer)
   })
+  it('ships the whole-die images the die manifest describes, from the same pinned source', () => {
+    expect(dieManifest.source.commit).toBe(manifest.source.commit)
+    expect(dieManifest.source.gzSha256).toBe(manifest.source.gzSha256)
+    expect(dieManifest.dieUm).toEqual([-0.035, 0, 3588.035, 5188])
+    for (const level of ['hi', 'lo'] as const) {
+      const info = dieManifest.images[level]
+      // Every texel covers the die: size × texel reaches past both far edges.
+      expect(info.size[0] * info.texelUm).toBeGreaterThanOrEqual(3588.07)
+      expect(info.size[1] * info.texelUm).toBeGreaterThanOrEqual(5188)
+      for (const key of dieManifest.classes) {
+        const entry = (info.files as Record<string, { file: string; bytes: number; sha256: string }>)[key]
+        const bytes = readFileSync(`${dir}/die/${entry.file}`)
+        expect(bytes.length).toBe(entry.bytes)
+        expect(createHash('sha256').update(bytes).digest('hex')).toBe(entry.sha256)
+      }
+    }
+    // The pad openings (glass cut) lie in the outer ring of the die.
+    for (const [x0, y0, x1, y1] of dieManifest.padsUm) {
+      const edge = Math.min(x0 + 0.035, y0, 3588.035 - x1, 5188 - y1)
+      expect(edge).toBeGreaterThanOrEqual(0)
+      expect(edge).toBeLessThan(130)
+    }
+  })
   it('rejects anything that is not a CZS1 file', () => {
     expect(() => decodeStack(new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8]))).toThrow()
   })
@@ -113,8 +137,8 @@ describe('SKY130 stack', () => {
 })
 
 describe('camera moments and the scan', () => {
-  it('has three moments, each with a sane pose; phones get their own framing', () => {
-    expect(SHOTS).toEqual(['corner', 'cells', 'scan'])
+  it('has four moments, each with a sane pose; phones get their own framing', () => {
+    expect(SHOTS).toEqual(['die', 'corner', 'cells', 'scan'])
     for (const shot of SHOTS) {
       const pose = POSES[shot]
       expect(pose.elevation).toBeGreaterThanOrEqual(LIMITS.minElevation)
@@ -125,6 +149,19 @@ describe('camera moments and the scan', () => {
       expect(poseFor(shot, 16 / 9)).toEqual(pose)
     }
     expect(POSES.cells.exag).toBe(1)
+  })
+  it('zooms along die, corner, cell and opens the real 3D window only close in', () => {
+    expect(ZOOM_CHAIN).toEqual(['die', 'corner', 'cells'])
+    expect(zoomNeighbour('die', 1)).toBe('corner')
+    expect(zoomNeighbour('corner', 1)).toBe('cells')
+    expect(zoomNeighbour('cells', -1)).toBe('corner')
+    expect(zoomNeighbour('die', -1)).toBeNull()
+    expect(zoomNeighbour('scan', 1)).toBeNull()
+    for (const shot of SHOTS) expect(ZOOM[shot][0]).toBeLessThan(1)
+    // Out at the whole die the window is shut; at the corner it is fully open.
+    expect(windowOpen(POSES.die.distance * ZOOM.die[0])).toBe(0)
+    expect(windowOpen(POSES.corner.distance)).toBe(1)
+    for (let d = 500; d < 5000; d += 100) expect(windowOpen(d + 100)).toBeLessThanOrEqual(windowOpen(d))
   })
   it('patterns one level at a time, bottom-up, in the order the process runs', () => {
     const order = ['rise', 'deposit', 'coat', 'sweep', 'card']

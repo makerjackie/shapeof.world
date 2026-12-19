@@ -1,8 +1,9 @@
 import { BUILD_ORDER, type BuildLayer } from './sky130'
 
 /** Camera moments of the opening scene. Coordinates are micrometres in the layout
- * window (origin at Caravel x = 2948 µm, y = 0; the die corner is at x = 640, y = 0). */
-export const SHOTS = ['corner', 'cells', 'scan'] as const
+ * window (origin at Caravel x = 2948 µm, y = 0; the die corner is at x = 640, y = 0;
+ * the whole die spans x −2948 … 640, y 0 … 5188). */
+export const SHOTS = ['die', 'corner', 'cells', 'scan'] as const
 export type Shot = typeof SHOTS[number]
 
 export type ShotPose = {
@@ -26,7 +27,11 @@ export type ShotPose = {
  * (the `cells` file, x 200–324, y 460–590), so every level has real geometry under the slit. */
 export const FIELD: [number, number, number, number] = [200, 460, 324, 590]
 
+/** Centre of the whole die in the window frame (Caravel bbox −0.035 … 3588.035 × 0 … 5188 µm). */
+export const DIE_TARGET: [number, number, number] = [-1154, 2594, 0]
+
 export const POSES: Record<Shot, ShotPose> = {
+  die: { target: DIE_TARGET, distance: 9600, elevation: 25, azimuth: -48, fov: 26, exag: 10, swing: 7, period: 60 },
   corner: { target: [400, 245, 0], distance: 880, elevation: 31, azimuth: 12, fov: 24, exag: 5, swing: 5, period: 54 },
   cells: { target: [288.5, 512.75, 0.42], distance: 6.6, elevation: 38, azimuth: 0, fov: 34, exag: 1, swing: 3, period: 40 },
   scan: { target: [262, 525, 2], distance: 135, elevation: 36, azimuth: -22, fov: 32, exag: 3, swing: 4, period: 44 },
@@ -34,6 +39,7 @@ export const POSES: Record<Shot, ShotPose> = {
 
 /** Phones held upright get their own framing, not a crop of the landscape one. */
 export const PORTRAIT_POSES: Record<Shot, ShotPose> = {
+  die: { target: [-1154, 2450, 0], distance: 17800, elevation: 40, azimuth: -18, fov: 40, exag: 10, swing: 6, period: 64 },
   corner: { target: [380, 105, 0], distance: 820, elevation: 34, azimuth: -78, fov: 40, exag: 5, swing: 4, period: 54 },
   cells: { target: [288.5, 512.9, 0.42], distance: 8.6, elevation: 45, azimuth: 0, fov: 44, exag: 1, swing: 2, period: 40 },
   scan: { target: [262, 528, 2], distance: 200, elevation: 46, azimuth: -14, fov: 44, exag: 3, swing: 3, period: 44 },
@@ -53,6 +59,20 @@ export function fitPose(pose: ShotPose, aspect: number): ShotPose {
 
 /** Camera limits while the user drags or zooms: never down onto the wafer, never under it. */
 export const LIMITS = { minElevation: 16, maxElevation: 74, minZoom: 0.5, maxZoom: 1.9 }
+/** Zoom range per shot (multiples of the shot's distance). Zooming on past either end moves
+ * along the chain: the whole die, its corner, a standard cell. */
+export const ZOOM: Record<Shot, [number, number]> = { die: [0.42, 1.6], corner: [0.35, 2.2], cells: [0.4, 1.9], scan: [0.5, 1.9] }
+export const ZOOM_CHAIN: Shot[] = ['die', 'corner', 'cells']
+export function zoomNeighbour(shot: Shot, direction: 1 | -1): Shot | null {
+  const i = ZOOM_CHAIN.indexOf(shot)
+  if (i < 0) return null
+  return ZOOM_CHAIN[i + direction] ?? null
+}
+/** How far the real 3D window is opened (0 = the whole-die picture only), from the camera distance. */
+export function windowOpen(distance: number) {
+  const t = Math.min(1, Math.max(0, (3400 - distance) / 1700))
+  return t * t * (3 - 2 * t)
+}
 
 /** The scan: one subtractive patterning cycle per conductor, bottom-up.
  * Per level (seconds): the contacts or vias below it are finished (rise); the whole field is
