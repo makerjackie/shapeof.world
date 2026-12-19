@@ -88,7 +88,9 @@ describe('focus sink', () => {
     SINK.pulls.forEach(([from, to], i) => {
       expect(at(from + 0.01).layers[i].blurPx, `pull ${i} start`).toBeLessThan(0.3)
       expect(at(to - 0.01).layers[i + 1].blurPx, `pull ${i} end`).toBeLessThan(0.3)
-      expect(at(to - 0.3).layers[i].alpha, `pull ${i}: the upper layer has gone`).toBeLessThan(0.002)
+      // The layer it left has gone before the next pull starts (or 0.3 decade after the last one).
+      const gone = i + 1 < SINK.pulls.length ? SINK.pulls[i + 1][0] : to - 0.3
+      expect(at(gone).layers[i].alpha, `pull ${i}: the upper layer has gone`).toBeLessThan(0.002)
     })
   })
 

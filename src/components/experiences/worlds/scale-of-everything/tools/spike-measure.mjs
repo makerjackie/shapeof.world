@@ -409,6 +409,7 @@ async function shotsAt(list, prefix, viewport = { width: 1440, height: 900 }, mo
   const tag = yaw || pitch ? `y${yaw}p${pitch}_` : ''
   for (const s of list) {
     await setS(page, s, yaw, pitch)
+    if (s < -5) await page.waitForFunction(() => window.__soeInwardReady === true, undefined, { timeout: 120_000 })
     await frames(page, 20)
     const name = `${prefix}${tag}${s < 0 ? 'm' : ''}${Math.abs(s).toFixed(3)}.png`
     await page.screenshot({ path: resolve(OUT, name) })

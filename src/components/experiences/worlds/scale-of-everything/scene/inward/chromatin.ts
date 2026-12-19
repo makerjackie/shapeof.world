@@ -67,6 +67,8 @@ export function startInwardPreload(): void {
       }
       s.buckets = buckets
       s.done = true
+      // For measurement scripts (tools/spike-measure.mjs waits on it before deep screenshots).
+      ;(globalThis as { __soeInwardReady?: boolean }).__soeInwardReady = true
     }
     tick()
   })
