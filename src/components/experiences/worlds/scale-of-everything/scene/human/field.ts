@@ -237,14 +237,19 @@ vec3 roofCol(float h) {
   return vec3(0.11, 0.15, 0.08);                 // green roof
 }
 vec3 roof(vec2 p, vec2 c, vec2 h, float seed, float fw) {
-  vec3 col = roofCol(fract(seed * 3.17));
+  vec3 col = roofCol(fract(seed));
   float rim = smoothstep(-0.9, -0.5, sdBox(p, c, h)) * detailWeight(0.8, fw);
   col *= 1.0 - 0.3 * rim;
-  // stair and lift housings: a box or two, with their short shadows
-  vec2 hc = c + vec2((fract(seed * 5.3) - 0.5) * h.x, 0.0);
-  float hb = fill(sdBox(p, hc, vec2(min(4.0, h.x * 0.3), min(3.0, h.y * 0.5))), fw);
-  float hs = boxShadow(p, hc, vec2(min(4.0, h.x * 0.3), min(3.0, h.y * 0.5)), 3.0) * (1.0 - hb);
-  col *= (1.0 + 0.15 * hb * detailWeight(4.0, fw)) * (1.0 - 0.55 * hs * detailWeight(3.0, fw));
+  // stair and lift housings: none to two per roof, placed and sized per building
+  for (int k = 0; k < 2; k++) {
+    vec2 r = hash22b(vec2(seed * 91.0, float(k) * 7.0 + 1.0));
+    if (r.x < 0.3 + 0.3 * float(k)) continue;
+    vec2 hh = vec2(min(2.0 + 3.0 * r.y, h.x * 0.3), min(1.8 + 1.5 * r.x, h.y * 0.45));
+    vec2 hc = c + (vec2(r.y, fract(r.x * 7.0)) - 0.5) * 2.0 * max(h - hh - 1.0, 0.0);
+    float hb = fill(sdBox(p, hc, hh), fw);
+    float hs = boxShadow(p, hc, hh, 3.0) * (1.0 - hb);
+    col *= (1.0 + 0.10 * hb * detailWeight(4.0, fw)) * (1.0 - 0.5 * hs * detailWeight(3.0, fw));
+  }
   col *= 1.0 + (vnoise(p / 3.0 + seed * 40.0) - 0.5) * 0.12 * detailWeight(3.0, fw);
   return col;
 }
@@ -323,7 +328,8 @@ bool blockBuilding(int i, float type, vec2 lo, vec2 hi, vec2 cell, out vec4 b, o
     vec2 g = size / 5.0;
     vec2 j = hash22b(cell * 9.1 + float(i));
     if (j.x < 0.12) return false;
-    b = vec4(lo + g * (vec2(float(c), float(r)) + 0.5), g * vec2(0.36 + 0.08 * j.y, 0.32));
+    vec2 jj = hash22b(cell * 4.3 + float(i) * 1.9);
+    b = vec4(lo + g * (vec2(float(c), float(r)) + 0.5 + (jj - 0.5) * 0.18), g * vec2(0.30 + 0.14 * j.y, 0.24 + 0.12 * jj.x));
     z = 7.0 + 8.0 * j.y;
     return true;
   }
@@ -356,11 +362,16 @@ vec3 campus(vec2 q, vec2 lo, vec2 hi, float fw, inout float vis) {
   vec3 col = vec3(0.23, 0.225, 0.21) * (1.0 + octave(q, 7.0, 0.14, fw) + octave(q, 1.3, 0.08, fw));
   float joint = max(lineMask(fract(q.x / 0.6) - 0.5, 0.48, fw / 0.6), lineMask(fract(q.y / 0.6) - 0.5, 0.48, fw / 0.6));
   col *= 1.0 - 0.15 * (1.0 - joint) * detailWeight(0.6, fw);
-  // lawns: between the teaching blocks, west of the gym, and a green belt inside the wall
-  float wall = -sdBox(q, (lo + hi) * 0.5, (hi - lo) * 0.5);
-  float lawn = fill(sdBox(q, vec2(0.0, 99.0), vec2(62.0, 7.5)), fw) + fill(sdBox(q, vec2(0.0, 133.0), vec2(62.0, 7.5)), fw)
-             + fill(sdBox(q, vec2(-118.0, 58.0), vec2(22.0, 26.0)), fw) + fill(10.0 - wall, fw) * (1.0 - fill(4.0 - wall, fw));
-  lawn = clamp(lawn, 0.0, 1.0);
+  // lawns everywhere but the paved yards: around each building, the forecourt of the teaching
+  // blocks, the apron round the stadium, and a grid of paths
+  float paved = fill(sdBox(q, vec2(0.0, 116.0), vec2(80.0, 50.0)) - 2.0, fw) * (1.0 - fill(sdBox(q, vec2(0.0, 99.0), vec2(60.0, 6.5)), fw) - fill(sdBox(q, vec2(0.0, 133.0), vec2(60.0, 6.5)), fw));
+  paved = max(paved, fill(stadiumD(q + uTrackC) - 15.0, fw));
+  paved = max(paved, fill(sdBox(q, vec2(-118.0, 10.0), vec2(30.0, 26.0)), fw));
+  paved = max(paved, fill(sdBox(q, vec2(-118.0, 100.0), vec2(26.0, 36.0)), fw));
+  paved = max(paved, fill(sdBox(q, vec2(140.0, 125.0), vec2(22.0, 44.0)), fw));
+  paved = max(paved, max(paint(q.x - 30.0, 2.5, fw), paint(q.y + 85.0, 3.0, fw)));
+  paved = max(paved, paint(q.y - 175.0, 4.0, fw));
+  float lawn = clamp(1.0 - paved, 0.0, 1.0);
   vec3 grass = vec3(0.060, 0.105, 0.035) * (1.0 + octave(q, 2.0, 0.2, fw) + octave(q, 0.3, 0.15, fw));
   col = mix(col, grass, lawn);
   // basketball courts: 3 × 2, blue with white lines, green surround
@@ -384,7 +395,7 @@ vec3 campus(vec2 q, vec2 lo, vec2 hi, float fw, inout float vis) {
   col = mix(col, vec3(0.50, 0.51, 0.51), st);
   vis = min(vis, 1.0 - boxShadow(q, vec2(0.0, 48.0), vec2(28.0, 3.5), 8.0) * (1.0 - st));
   // trees in the lawns and along the wall
-  float dens = lawn * 0.75;
+  float dens = lawn * 0.55;
   vec4 t = canopy(q + uTrackC, dens, fw);
   vis = min(vis, 1.0 - canopyShadow(q + uTrackC, dens, fw) * (1.0 - t.a));
   col = mix(col, t.rgb, t.a);
@@ -456,8 +467,9 @@ vec3 city(vec2 q, float fw, inout float vis, vec3 far) {
   float type = blockType(cell);
   // ---- the block's ground: lawns and paths of a residential compound, or a park ----
   vec3 col = vec3(0.065, 0.10, 0.040) * (1.0 + octave(q, 6.0, 0.25, fw) + octave(q, 1.5, 0.18, fw));
-  float path = fill(-min(dx, dy) + 7.0, fw);
-  col = mix(col, vec3(0.20, 0.195, 0.18), path * (type == 2.0 ? 1.0 : 0.85));
+  // a paved strip along the kerb and an internal road, lawns elsewhere
+  float path = max(fill(min(dx, dy) - 6.0, fw), paint(q.y - (lo.y + hi.y) * 0.5 - 3.0, 3.0, fw) * step(1.5, type) * step(type, 3.5));
+  col = mix(col, vec3(0.20, 0.195, 0.18) * (1.0 + octave(q, 2.0, 0.1, fw)), path);
   if (type == 2.0) col = vec3(0.20, 0.195, 0.18) * (1.0 + octave(q, 3.0, 0.1, fw));
   if (type == 4.0) {
     // a park: a pond with a stone edge
@@ -479,7 +491,11 @@ vec3 city(vec2 q, float fw, inout float vis, vec3 far) {
     vec4 b; float z;
     if (!blockBuilding(i, type, lo, hi, cell, b, z)) continue;
     float r = fill(sdBox(q, b.xy, b.zw), fw);
-    if (r > 0.0) { built = mix(built, roof(q, b.xy, b.zw, hash12(cell + float(i) * 0.37), fw), r); bvis = mix(bvis, 1.0, r); }
+    // old low-rise: grey tiles and some terracotta; towers and slabs: the full palette
+    float rs = hash12(cell + float(i) * 0.37);
+    if (type == 3.0) rs = rs < 0.6 ? 0.42 + 0.02 * rs : rs < 0.8 ? 0.70 : 0.2;
+    if (type == 2.0 && i == 0) rs = 0.05 + 0.4 * hash12(cell * 2.9);
+    if (r > 0.0) { built = mix(built, roof(q, b.xy, b.zw, rs, fw), r); bvis = mix(bvis, 1.0, r); }
     bvis = min(bvis, 1.0 - boxShadow(q, b.xy, b.zw, z) * (1.0 - r));
   }
   vec3 ex = cellOf(cx.z + 1.0, CX0, CX1, 1.0);

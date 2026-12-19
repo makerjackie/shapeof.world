@@ -1,8 +1,8 @@
 # The Scale of Everything — numbers and sources
 
 Values were fetched and checked on 2026-12-19 unless marked **not verified**. The C0
-feasibility spike uses procedural content only: no third-party
-image, model or catalogue file is shipped. Every number used by
+feasibility spike used procedural content only; C1 adds the CC0 MakeHuman student listed
+under *Third-party assets* below. Every number used by
 `engine/spike-graph.ts` is listed here under the source key the node carries. Values are
 real unless the line says **schematic** (示意); schematic choices are positions picked to
 test the engine, not measurements.
@@ -104,10 +104,31 @@ test the engine, not measurements.
 ## Human and cellular
 
 ### `person`
+- The figure is a teenage student lying on his back on the infield turf beside the red
+  track, head to the east, left hand flat on the grass 0.6 m north of the south straight's
+  inner kerb (HOME is on its back). Track: IAAF standard 400 m (straights 84.39 m, inner
+  radius 36.5 m, 8 lanes × 1.22 m), [World Athletics Track and Field Facilities Manual](https://worldathletics.org/about-iaaf/documents/technical-information).
 - Height **1.7 m**: a round adult height, consistent with the national means in
   NCD Risk Factor Collaboration 2016,
   ["A century of trends in adult human height"](https://pmc.ncbi.nlm.nih.gov/articles/PMC4961475)
   (eLife 5:e13410). Not a specific person.
+
+### Third-party assets (human lane, C1)
+- **The student** (`public/assets/scale-of-everything/human/v1/person.glb` and its maps;
+  the hand node's `hand_*` maps and `hand_field.bin`) is generated from MakeHuman assets
+  through MPFB 2.0.18 in Blender 5.2 by `tools/human/*.py` (posed, re-textured and baked;
+  nothing hand-made). Every asset used carries the header *"This asset was explicitly
+  released as CC0 in september 2020 … Copyright (C) 2020 Data Collection AB"*:
+  base mesh and targets (incl. expression units), skin `young_asian_male`
+  (texture `young_lightskinned_male_diffuse3`), clothes `male_casualsuit02` (recoloured to a
+  navy tracksuit) and `shoes05`, hair `short02`, `eyebrow001`, `eyelashes01`.
+  Licence: **CC0 1.0** (the header in each `.mhclo`/`.mhmat`/`.obj` file of the asset packs
+  installed with [MPFB](http://static.makehumancommunity.org/mpfb.html);
+  [CC0 1.0 deed](https://creativecommons.org/publicdomain/zero/1.0/)). Credit (not required):
+  MakeHuman community, Data Collection AB. MPFB itself (GPL-3.0) is a tool only; none of
+  its code is shipped.
+- The book, the turf, the track, the campus and the city are procedural (our own code);
+  the campus and streets are **schematic** (示意), not a map of the real site (no OSM data).
 
 ### `hand`
 - Hand length ≈ **0.19 m** and breadth across the back of the hand ≈ **8.5 cm**: typical

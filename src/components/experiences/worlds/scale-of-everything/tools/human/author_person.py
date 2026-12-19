@@ -138,7 +138,17 @@ base = shirt & ~orange & ~grey
 lum_s = c0[base].mean(-1).mean()
 shade = np.clip(c0.mean(-1) / max(lum_s, 1e-4), 0.6, 1.4)
 col[shirt] = NAVY * (0.75 + 0.25 * shade[shirt])[:, None]
-col[orange] = WHITE
+
+
+def soft(mask, within):
+    """The mask's 3x3 average (anti-aliased edge), kept inside `within`."""
+    m = mask.astype(np.float32)
+    a = sum(np.roll(np.roll(m, dy, 0), dx, 1) for dy in (-1, 0, 1) for dx in (-1, 0, 1)) / 9.0
+    return np.where(within, a, 0.0)[..., None]
+
+
+w_or = soft(orange, suit)
+col = col * (1 - w_or) + WHITE * w_or
 # The logo (grey ring and its orange figure) sits on the chest front: cleared to plain navy.
 front_sign = np.sign(np.median(rest[grey & shirt][:, 1])) if (grey & shirt).any() else -1.0
 rx, ry, rz = rest[..., 0], rest[..., 1], rest[..., 2]
@@ -186,7 +196,8 @@ for sgn in (-1, 1):
     zz = np.clip(rz[sel], zs.min(), zs.max())
     o = (rx[sel] - np.polyval(cfit, zz)) * sgn / np.polyval(rfit, zz)
     stripe[sel] = ((o > 0.80) & (o < 0.88)) | ((o > 0.92) & (o < 1.02))
-col[stripe] = WHITE
+w_st = soft(stripe, pants)
+col = col * (1 - w_st) + WHITE * w_st
 # Ribbed cuffs and collar: a fine darker band pattern at the garment openings.
 cuffs = shirt & (rz < hem + 0.04)
 col[cuffs] *= (0.9 + 0.1 * (np.floor(rx / 0.002) % 2))[cuffs][:, None]
