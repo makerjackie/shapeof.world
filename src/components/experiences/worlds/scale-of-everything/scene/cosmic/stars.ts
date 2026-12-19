@@ -154,6 +154,18 @@ void main() {
 /** Reference magnitude: a star this bright is drawn at full white. */
 export const STAR_MAG_REF = 2.0
 
+/**
+ * The camera's exposure as the eye leaves the Sun (d in pc): the reference magnitude deepens by
+ * 3 magnitudes per decade of distance beyond 1 pc, so the neighbourhood stays populated as the
+ * eye pulls out (a fixed eye would lose all but the brightest few at 50 pc); and the catalogue
+ * fades as the eye passes ~150 → 600 pc, before its edge (HYG is complete only to ~mag 9 from
+ * Earth) could read as a ball, while the Milky Way volume takes the sky.
+ */
+export function starExposure(dPc: number): { magRef: number; weight: number } {
+  const l = Math.log10(Math.max(dPc, 1e-6))
+  return { magRef: STAR_MAG_REF + 3 * Math.max(0, l), weight: 1 - smoothstep(Math.log10(150), Math.log10(600), l) }
+}
+
 export const starsVisual: VisualFactory = (draw: FrameDraw, ctx: VisualContext) => {
   const node = getNode(ctx.graph, draw.id)
   const pcPerUnit = node.unitM / PC_M
@@ -193,7 +205,9 @@ export const starsVisual: VisualFactory = (draw: FrameDraw, ctx: VisualContext) 
       // The camera's exposure: a sunlit Earth filling the frame drowns the faint stars (as in
       // every photograph of it); continuous in the Earth's projected size, nothing keyed to s.
       const glare = 1 - 0.75 * smoothstep(30, 400, fc.pxOf('earth'))
-      m.uniforms.uGain.value = starsMix() * glare
+      const ex = starExposure(Math.hypot(eye[0], eye[1], eye[2]) * pcPerUnit)
+      m.uniforms.uMagRef.value = ex.magRef
+      m.uniforms.uGain.value = starsMix() * glare * ex.weight
     },
     dispose: () => (g.dispose(), m.dispose()),
   }
