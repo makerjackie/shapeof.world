@@ -1,8 +1,9 @@
-/* rocket-landing: a full-bleed film frame with a broadcast-style telemetry strip.
+/* rocket-landing: a full-bleed film frame. The picture owns the upper two thirds; every
+ * instrument lives in one column anchored to the bottom (.rl-hud), so nothing can overlap.
  * Site tokens (STYLE.md): night #07090b, paper #f4f0e8, secondary #b8b8b3 / #8a8a85,
  * brand gold #ffd166 only for the one finding (it cannot hover). Warm amber marks the engine.
- * No panels with backdrop blur (re-blurring the animated canvas costs about 20 fps on M1);
- * legibility comes from a cheap gradient scrim and text shadow. */
+ * Text is at least 15 px; text that sits over the sky sits on a dark plate. No backdrop blur
+ * (re-blurring the animated canvas costs about 20 fps on M1). */
 .rl-world {
 	position: absolute;
 	inset: 0;
@@ -12,13 +13,17 @@
 	background: #07090b;
 	color: #f4f0e8;
 	font-variant-numeric: tabular-nums;
-	--rl-muted: #b8b8b3;
-	--rl-faint: #8a8a85;
+	--rl-muted: #cfcbc2;
+	--rl-faint: #a7a39b;
 	--rl-accent: #f2a65a;
 	--rl-accent-ink: #ffd2a1;
 	--rl-gold: #ffd166;
-	--rl-line: rgba(244, 240, 232, 0.16);
-	--rl-line-strong: rgba(244, 240, 232, 0.34);
+	--rl-early: #8fd3ff;
+	--rl-late: #ff8a5c;
+	--rl-line: rgba(244, 240, 232, 0.18);
+	--rl-line-strong: rgba(244, 240, 232, 0.36);
+	--rl-plate: rgba(7, 9, 11, 0.6);
+	--rl-plate-strong: rgba(7, 9, 11, 0.82);
 	--rl-num: 'Inter', 'Manrope', ui-sans-serif, system-ui, sans-serif;
 	--rl-top: var(--experience-safe-top, 74px);
 	--rl-edge: 28px;
@@ -26,21 +31,21 @@
 	--world-accent: #f2a65a;
 }
 
-/* Bottom scrim for the instruments; also a faint top scrim under the site header. */
+/* Bottom scrim under the instruments; a faint top scrim under the site header. */
 .rl-world::after {
 	content: '';
 	position: absolute;
 	inset: auto 0 0 0;
-	height: 34%;
+	height: 30%;
 	z-index: 1;
 	pointer-events: none;
-	background: linear-gradient(to top, rgba(5, 7, 9, 0.62), rgba(5, 7, 9, 0.28) 45%, rgba(5, 7, 9, 0));
+	background: linear-gradient(to top, rgba(5, 7, 9, 0.66), rgba(5, 7, 9, 0.3) 50%, rgba(5, 7, 9, 0));
 }
 .rl-world::before {
 	content: '';
 	position: absolute;
 	inset: 0 0 auto 0;
-	height: 24%;
+	height: 22%;
 	z-index: 1;
 	pointer-events: none;
 	background: linear-gradient(to bottom, rgba(5, 7, 9, 0.38), rgba(5, 7, 9, 0));
@@ -65,25 +70,26 @@
 	color: inherit;
 	cursor: pointer;
 	border: 1px solid var(--rl-line);
-	background: rgba(7, 9, 11, 0.32);
-	border-radius: 6px;
-	padding: 5px 10px;
-	font-size: 12px;
+	background: rgba(7, 9, 11, 0.55);
+	border-radius: 7px;
+	padding: 6px 12px;
+	min-height: 34px;
+	font-size: 15px;
 	line-height: 1.2;
-	text-shadow: var(--rl-shadow);
+	white-space: nowrap;
 	transition:
 		background-color 0.1s,
 		border-color 0.1s,
 		color 0.1s;
 }
 .rl-world button:not(:where(.guide-tour *)):hover {
-	background: rgba(244, 240, 232, 0.1);
+	background: rgba(36, 38, 40, 0.8);
 	border-color: var(--rl-line-strong);
 }
 .rl-world button:not(:where(.guide-tour *))[aria-pressed='true'],
 .rl-world button:not(:where(.guide-tour *))[aria-current='step'] {
-	background: rgba(242, 166, 90, 0.18);
-	border-color: rgba(242, 166, 90, 0.7);
+	background: rgba(64, 40, 16, 0.8);
+	border-color: rgba(242, 166, 90, 0.8);
 	color: var(--rl-accent-ink);
 }
 .rl-world button:focus-visible,
@@ -92,26 +98,28 @@
 	outline-offset: 2px;
 }
 
-/* Heading, top left: no panel. */
+/* Heading, top left, on its own plate. */
 .rl-heading {
 	position: absolute;
 	z-index: 5;
 	top: var(--rl-top);
 	left: var(--rl-edge);
-	max-width: min(420px, 42vw);
-	text-shadow: var(--rl-shadow);
+	max-width: min(470px, 44vw);
+	padding: 9px 14px 11px;
+	border-radius: 10px;
+	background: var(--rl-plate);
 	pointer-events: none;
 }
 .rl-kicker {
 	display: block;
 	font-family: var(--rl-num);
-	font-size: 12.5px;
-	letter-spacing: 0.04em;
+	font-size: 15px;
+	letter-spacing: 0.02em;
 	color: var(--rl-muted);
 }
 .rl-heading h2 {
-	margin: 6px 0 4px;
-	font-size: 25px;
+	margin: 4px 0 3px;
+	font-size: 26px;
 	font-weight: 600;
 	letter-spacing: 0.01em;
 	line-height: 1.15;
@@ -121,36 +129,62 @@
 	border: 0;
 	background: none;
 	padding: 0;
+	min-height: 0;
 	font-size: inherit;
 	font-weight: inherit;
 	line-height: inherit;
 	text-align: left;
 	cursor: default;
+	white-space: normal;
 }
 .rl-heading p {
 	margin: 0;
-	font-size: 14.5px;
+	font-size: 16px;
 	line-height: 1.55;
-	color: #e4e0d7;
+	color: #ece8df;
+}
+.rl-heading .rl-note-top {
+	display: none;
 }
 
-/* Telemetry, bottom left above the dock. */
-.rl-readouts {
+/* The instrument column. */
+.rl-hud {
 	position: absolute;
-	z-index: 5;
+	z-index: 6;
 	left: var(--rl-edge);
-	bottom: 128px;
-	text-shadow: var(--rl-shadow);
+	right: var(--rl-edge);
+	bottom: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	padding-bottom: 6px;
 	pointer-events: none;
+}
+.rl-hud-row {
+	display: flex;
+	flex-wrap: wrap-reverse;
+	align-items: flex-end;
+	gap: 10px 16px;
+	min-width: 0;
+}
+
+/* Telemetry, on a plate. */
+.rl-readouts {
+	margin-right: auto;
+	padding: 8px 14px 10px;
+	border-radius: 10px;
+	background: var(--rl-plate);
+	pointer-events: none;
+	min-width: 0;
 }
 .rl-readouts dl {
 	display: flex;
-	gap: 30px;
+	gap: 26px;
 	margin: 0;
 }
 .rl-readouts dt {
-	font-size: 12.5px;
-	letter-spacing: 0.06em;
+	font-size: 15px;
+	letter-spacing: 0.02em;
 	color: var(--rl-muted);
 	white-space: nowrap;
 }
@@ -160,12 +194,12 @@
 	font-size: 34px;
 	font-weight: 300;
 	letter-spacing: -0.01em;
-	line-height: 1;
+	line-height: 1.05;
 	white-space: nowrap;
 }
 .rl-readouts dd small {
 	margin-left: 4px;
-	font-size: 13px;
+	font-size: 15px;
 	font-weight: 400;
 	color: var(--rl-muted);
 	letter-spacing: 0;
@@ -173,72 +207,292 @@
 .rl-readouts [data-readout='throttle'] dd {
 	color: var(--rl-accent-ink);
 }
+.rl-readouts [data-readout='prop'] dd {
+	font-size: 28px;
+}
 .rl-world.is-landing .rl-extra {
 	display: none;
 }
 .rl-world.is-flight .rl-readouts dd {
-	font-size: 26px;
+	font-size: 27px;
 }
-.rl-readouts [data-readout='prop'] dd {
-	font-size: 26px;
+.rl-world.is-flight .rl-readouts dl {
+	gap: 22px;
 }
 .rl-callout {
-	margin: 12px 0 0;
-	font-size: 14.5px;
+	margin: 8px 0 0;
+	font-size: 16px;
+	line-height: 1.4;
 	color: var(--rl-gold);
 }
 .rl-callout strong {
 	font-family: var(--rl-num);
 	font-weight: 600;
 }
-/* Forces, for checking F = ma against the readouts. Opaque enough to read over the sky, no blur. */
-.rl-forces {
-	margin-top: 12px;
-	border-collapse: collapse;
-	font-size: 13.5px;
-	background: rgba(7, 9, 11, 0.62);
-	border: 1px solid var(--rl-line);
-	border-radius: 6px;
-	min-width: 300px;
-	pointer-events: auto;
+.rl-callout.is-quiet {
+	color: #e4e0d7;
+	max-width: 560px;
 }
-.rl-forces caption {
-	text-align: left;
-	font-size: 12.5px;
+
+/* Desktop: panels open at the top right, clear of the heading and above the instruments. */
+.rl-side {
+	position: absolute;
+	z-index: 6;
+	top: var(--rl-top);
+	right: var(--rl-edge);
+	width: min(400px, 36vw);
+	max-height: calc(100% - var(--rl-top) - var(--rl-hud-h, 270px) - 10px);
+	display: flex;
+	flex-direction: column;
+	pointer-events: none;
+}
+.rl-side .rl-panel {
+	overflow-y: auto;
+	min-height: 0;
+}
+
+/* Panels (forces, early/late ignition): opaque enough to read over the sky, no blur. */
+.rl-panel {
+	pointer-events: auto;
+	min-width: 0;
+	padding: 8px 12px 10px;
+	border-radius: 10px;
+	border: 1px solid var(--rl-line);
+	background: var(--rl-plate-strong);
+	font-size: 15px;
+	line-height: 1.4;
+}
+.rl-panel-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	margin-bottom: 4px;
+}
+.rl-panel-head h3 {
+	margin: 0;
+	font-size: 16px;
+	font-weight: 600;
+}
+.rl-world .rl-panel-close {
+	min-height: 30px;
+	padding: 0 10px;
+	font-size: 18px;
+	line-height: 1;
+}
+
+/* Forces: one row per direction, one column per force, then = net and the acceleration. */
+.rl-panel-head h3 small {
+	margin-left: 4px;
+	font-size: 15px;
+	font-weight: 400;
 	color: var(--rl-muted);
-	padding: 0 0 6px;
+}
+.rl-forces-scroll {
+	overflow-x: auto;
+	scrollbar-width: thin;
+}
+.rl-forces table {
+	border-collapse: collapse;
+	font-size: 15px;
+	width: 100%;
 }
 .rl-forces th,
 .rl-forces td {
-	padding: 4px 10px;
-	text-align: left;
+	padding: 3px 6px;
+	text-align: right;
 	font-weight: 400;
 	white-space: nowrap;
 }
+.rl-forces thead th {
+	color: var(--rl-muted);
+	vertical-align: bottom;
+}
+.rl-forces thead th small {
+	display: block;
+	font-size: 15px;
+	line-height: 1.1;
+}
+.rl-forces tbody th[scope=row] {
+	text-align: left;
+	padding-left: 0;
+	color: #ece8df;
+}
 .rl-forces td {
 	font-family: var(--rl-num);
-	text-align: right;
 }
-.rl-forces td small {
+.rl-forces .rl-forces-net {
+	border-left: 1px solid var(--rl-line-strong);
+	color: var(--rl-accent-ink);
+}
+.rl-forces td.rl-forces-net {
+	font-weight: 600;
+}
+.rl-forces .rl-forces-acc {
+	color: var(--rl-accent-ink);
+}
+.rl-forces [data-force=deck] {
+	color: #b9f0c2;
+}
+.rl-forces-notes {
+	list-style: none;
+	margin: 6px 0 0;
+	padding: 0;
+	color: #e4e0d7;
+}
+.rl-forces-notes li + li {
+	margin-top: 3px;
+}
+.rl-forces-notes b {
+	font-family: var(--rl-num);
+	font-weight: 600;
+}
+.rl-forces-notes .rl-forces-key {
+	color: var(--rl-gold);
+}
+/* Secondary notes: always shown at the side on desktop, behind a toggle on phones. */
+.rl-world .rl-more-toggle {
+	display: none;
+}
+
+/* Early / late ignition. */
+.rl-compare .rl-panel-head {
+	flex-wrap: wrap;
+}
+.rl-compare .rl-panel-head h3 {
+	margin-right: auto;
+}
+.rl-compare svg {
+	display: block;
+	width: 100%;
+	max-width: 360px;
+	height: auto;
+	overflow: visible;
+}
+.rl-compare-offsets {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+}
+.rl-world .rl-compare-offsets button {
+	min-height: 30px;
+	padding: 2px 8px;
+}
+.rl-chart-grid {
+	stroke: rgba(244, 240, 232, 0.16);
+}
+.rl-chart-deck {
+	stroke: rgba(244, 240, 232, 0.65);
+	stroke-width: 1.5;
+}
+.rl-chart-label {
+	fill: var(--rl-muted);
+	font-family: var(--rl-num);
+	font-size: 15px;
+}
+.rl-chart-on,
+.rl-chart-early,
+.rl-chart-late {
+	fill: none;
+	stroke-width: 2.5;
+	stroke-linejoin: round;
+}
+.rl-chart-on {
+	stroke: #f4f0e8;
+}
+.rl-chart-early {
+	stroke: var(--rl-early);
+}
+.rl-chart-late {
+	stroke: var(--rl-late);
+}
+.rl-chart-on-dot {
+	fill: #f4f0e8;
+}
+.rl-chart-early-dot {
+	fill: var(--rl-early);
+}
+.rl-chart-late-hit {
+	stroke: var(--rl-late);
+	stroke-width: 2.5;
+}
+.rl-compare-axes {
+	margin: 2px 0 4px;
 	color: var(--rl-muted);
-	font-size: 12px;
 }
-.rl-forces .rl-forces-sum th,
-.rl-forces .rl-forces-sum td {
-	border-top: 1px solid var(--rl-line);
+.rl-compare-cases {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+}
+.rl-compare-cases li {
+	position: relative;
+	padding-left: 18px;
+}
+.rl-compare-cases li + li {
+	margin-top: 3px;
+}
+.rl-compare-cases li::before {
+	content: ;
+	position: absolute;
+	left: 0;
+	top: 0.65em;
+	width: 11px;
+	height: 3px;
+	border-radius: 2px;
+}
+.rl-compare-cases .is-early::before {
+	background: var(--rl-early);
+}
+.rl-compare-cases .is-on::before {
+	background: #f4f0e8;
+}
+.rl-compare-cases .is-late::before {
+	background: var(--rl-late);
+}
+.rl-compare-cases b {
+	font-family: var(--rl-num);
+	font-weight: 600;
+}
+.rl-compare-cases .rl-more {
+	color: var(--rl-muted);
+}
+.rl-compare-note {
+	margin: 6px 0 0;
+	color: var(--rl-muted);
+}
+
+/* "Jump to the landing?" when a ship camera is asked for earlier in the flight. */
+.rl-prompt {
+	pointer-events: auto;
+	align-self: flex-start;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px 10px;
+	max-width: 100%;
+	padding: 8px 12px;
+	border-radius: 10px;
+	border: 1px solid rgba(242, 166, 90, 0.65);
+	background: var(--rl-plate-strong);
+}
+.rl-prompt p {
+	margin: 0;
+	font-size: 15px;
+}
+.rl-world .rl-prompt .rl-prompt-go {
+	background: rgba(64, 40, 16, 0.85);
+	border-color: rgba(242, 166, 90, 0.85);
 	color: var(--rl-accent-ink);
 }
 
 /* Dock: transport, timeline, cameras. */
 .rl-dock {
-	position: absolute;
-	z-index: 6;
-	left: var(--rl-edge);
-	right: var(--rl-edge);
-	bottom: 30px;
+	pointer-events: auto;
 	display: flex;
 	flex-direction: column;
-	gap: 10px;
+	gap: 8px;
+	min-width: 0;
 }
 .rl-dock-row {
 	display: flex;
@@ -246,39 +500,36 @@
 	gap: 12px;
 	min-width: 0;
 }
-.rl-dock-sub {
-	gap: 8px;
-}
 .rl-world .rl-play {
-	width: 38px;
-	height: 38px;
+	width: 40px;
+	height: 40px;
 	padding: 0;
 	border-radius: 50%;
-	font-size: 12px;
+	font-size: 13px;
 	display: grid;
 	place-items: center;
 	flex: 0 0 auto;
 }
 .rl-clock {
 	font-family: var(--rl-num);
-	font-size: 13px;
+	font-size: 15px;
 	color: var(--rl-muted);
-	min-width: 52px;
+	min-width: 56px;
 	text-shadow: var(--rl-shadow);
 }
 .rl-track {
 	position: relative;
 	flex: 1 1 auto;
 	min-width: 120px;
-	height: 38px;
+	height: 44px;
 }
 .rl-track-rail {
 	position: absolute;
 	left: 0;
 	right: 0;
-	top: 24px;
-	height: 2px;
-	background: rgba(244, 240, 232, 0.22);
+	top: 31px;
+	height: 3px;
+	background: rgba(244, 240, 232, 0.3);
 	border-radius: 2px;
 	pointer-events: none;
 }
@@ -293,9 +544,9 @@
 .rl-thumb {
 	position: absolute;
 	top: -5px;
-	width: 12px;
-	height: 12px;
-	margin-left: -6px;
+	width: 13px;
+	height: 13px;
+	margin-left: -6.5px;
 	border-radius: 50%;
 	background: #f4f0e8;
 	box-shadow: 0 0 0 2px rgba(242, 166, 90, 0.9);
@@ -304,13 +555,12 @@
 	position: absolute;
 	top: -4px;
 	width: 1px;
-	height: 10px;
-	background: rgba(244, 240, 232, 0.5);
+	height: 11px;
+	background: rgba(244, 240, 232, 0.55);
 }
 .rl-tick.is-current {
 	background: var(--rl-accent);
 }
-.rl-track input[type='range']:focus-visible ~ .rl-marks,
 .rl-track:focus-within .rl-track-rail {
 	outline: 2px solid var(--rl-accent);
 	outline-offset: 6px;
@@ -319,28 +569,28 @@
 .rl-loop-span {
 	position: absolute;
 	top: -3px;
-	height: 8px;
-	background: rgba(242, 166, 90, 0.28);
+	height: 9px;
+	background: rgba(242, 166, 90, 0.3);
 	border-radius: 3px;
 }
+/* The slider covers the rail only; the event labels sit above it with their own click area. */
 .rl-track input[type='range'] {
 	position: absolute;
 	left: 0;
 	right: 0;
-	top: 14px;
+	top: 22px;
 	width: 100%;
 	height: 22px;
 	margin: 0;
 	opacity: 0;
 	cursor: ew-resize;
 }
-/* Event labels sit above the rail; their click area stops short of it so the slider stays draggable. */
 .rl-marks {
 	position: absolute;
 	left: 0;
 	right: 0;
 	top: 0;
-	height: 13px;
+	height: 22px;
 	margin: 0;
 	padding: 0;
 	list-style: none;
@@ -348,58 +598,97 @@
 }
 .rl-marks li {
 	position: absolute;
-	top: -3px;
+	top: 0;
 	transform: translateX(-50%);
 }
 .rl-world .rl-marks button {
 	pointer-events: auto;
 	position: relative;
+	min-height: 22px;
+	padding: 0 6px;
 	border: 0;
-	background: transparent;
-	padding: 0 4px;
-	font-size: 12px;
-	line-height: 1.2;
+	border-radius: 5px;
+	background: rgba(7, 9, 11, 0.5);
+	font-size: 15px;
+	line-height: 22px;
 	color: var(--rl-muted);
-	white-space: nowrap;
 }
 .rl-world .rl-marks button::after {
 	content: '';
 	position: absolute;
 	left: 50%;
-	top: 16px;
+	top: 100%;
 	width: 1px;
-	height: 10px;
-	background: rgba(244, 240, 232, 0.55);
+	height: 9px;
+	background: rgba(244, 240, 232, 0.6);
 	pointer-events: none;
 }
 .rl-world .rl-marks button[aria-current='step'] {
-	background: transparent;
+	background: rgba(64, 40, 16, 0.7);
 	color: var(--rl-accent-ink);
 }
-.rl-phases {
-	gap: 4px;
+
+/* Rows that scroll sideways show a fade and an arrow while more is out of view. */
+.rl-scroll {
+	position: relative;
+	min-width: 0;
+}
+.rl-phases,
+.rl-cams,
+.rl-extras {
+	display: flex;
+	gap: 6px;
+	min-width: 0;
 	overflow-x: auto;
 	scrollbar-width: none;
 }
-.rl-phases::-webkit-scrollbar {
+.rl-phases::-webkit-scrollbar,
+.rl-cams::-webkit-scrollbar,
+.rl-extras::-webkit-scrollbar {
 	display: none;
 }
-.rl-world .rl-phases button {
+.rl-phases > button,
+.rl-cams > button,
+.rl-extras > button {
 	flex: 0 0 auto;
-	font-size: 12px;
-	padding: 4px 9px;
 }
-.rl-speeds,
-.rl-cams {
-	display: flex;
-	gap: 4px;
-	flex: 0 0 auto;
+.rl-scroll[data-more='true']::after {
+	content: '›';
+	position: absolute;
+	top: 0;
+	right: 0;
+	bottom: 0;
+	width: 44px;
+	display: grid;
+	place-items: center end;
+	padding-right: 4px;
+	font-size: 24px;
+	line-height: 1;
+	color: #f4f0e8;
+	background: linear-gradient(to right, rgba(7, 9, 11, 0), rgba(7, 9, 11, 0.92) 55%);
+	pointer-events: none;
+}
+.rl-dock-sub {
+	justify-content: space-between;
+	gap: 10px;
+}
+.rl-scroll-extras {
+	margin-left: auto;
 }
 .rl-world .rl-cams button[data-showing='true']:not([aria-pressed='true']) {
 	box-shadow: inset 0 -2px 0 rgba(242, 166, 90, 0.85);
 }
-.rl-world .rl-scope {
-	margin-left: auto;
+.rl-world.is-flight .rl-cams button[data-ship='true'] {
+	color: var(--rl-faint);
+}
+.rl-speeds {
+	display: flex;
+	gap: 4px;
+	flex: 0 0 auto;
+}
+/* Desktop: the tour button last; the cycling speed button is for phones. */
+.rl-extras .rl-guide {
+	order: 9;
 }
 .rl-world .rl-mobile-speed {
 	display: none;
@@ -411,23 +700,19 @@
 }
 
 /* Always on screen, also in captures. */
-.rl-disclaimer,
-.rl-note {
-	position: absolute;
-	z-index: 6;
-	bottom: 7px;
-	margin: 0;
-	font-size: 13px;
-	line-height: 1.3;
-	color: rgba(244, 240, 232, 0.84);
-	text-shadow: var(--rl-shadow);
+.rl-footer {
+	display: flex;
+	justify-content: space-between;
+	gap: 16px;
 	pointer-events: none;
 }
-.rl-disclaimer {
-	left: var(--rl-edge);
-}
+.rl-disclaimer,
 .rl-note {
-	right: var(--rl-edge);
+	margin: 0;
+	font-size: 15px;
+	line-height: 1.3;
+	color: rgba(244, 240, 232, 0.88);
+	text-shadow: var(--rl-shadow);
 }
 
 /* The poster covers the canvas until the first finished frame, then fades: no black or half-lit
@@ -454,15 +739,16 @@
 	position: absolute;
 	z-index: 7;
 	left: 50%;
-	top: 50%;
-	transform: translate(-50%, -50%);
-	padding: 8px 14px;
-	font-size: 12px;
+	bottom: 56px;
+	transform: translateX(-50%);
+	padding: 7px 14px;
+	font-size: 15px;
 	color: var(--rl-muted);
-	background: rgba(7, 9, 11, 0.7);
+	background: var(--rl-plate-strong);
 	border: 1px solid var(--rl-line);
 	border-radius: 999px;
 	pointer-events: none;
+	white-space: nowrap;
 }
 .rl-error {
 	position: absolute;
@@ -474,16 +760,49 @@
 	color: var(--rl-muted);
 }
 
-/* The tour caption sits where the heading is. */
+/* The opening: picture and title only, then the instruments fade in. */
+.rl-hud-row,
+.rl-prompt,
+.rl-dock,
+.rl-note,
+.rl-heading p {
+	transition:
+		opacity 0.6s ease,
+		visibility 0s;
+}
+.rl-world.is-intro .rl-hud-row,
+.rl-world.is-intro .rl-prompt,
+.rl-world.is-intro .rl-dock,
+.rl-world.is-intro .rl-note,
+.rl-world.is-intro .rl-side {
+	opacity: 0;
+	visibility: hidden;
+	transition:
+		opacity 0.3s ease,
+		visibility 0s linear 0.3s;
+}
+.rl-world.is-intro .rl-heading p {
+	display: none;
+}
+
+/* The tour caption sits where the heading is; the tour's own bar sits under the instruments. */
 .rl-world.is-guided .rl-heading {
 	visibility: hidden;
+}
+.rl-world.is-guided .rl-hud {
+	padding-bottom: 72px;
+}
+.rl-world.is-guided .rl-footer,
+.rl-world.is-guided .rl-scroll-cams {
+	display: none;
 }
 
 /* Poster and frame capture: the picture and the one-line notice only. */
 .rl-world.is-capture .rl-heading,
-.rl-world.is-capture .rl-readouts,
+.rl-world.is-capture .rl-hud-row,
+.rl-world.is-capture .rl-prompt,
 .rl-world.is-capture .rl-dock,
-.rl-world.is-capture .rl-ignite,
+.rl-world.is-capture .rl-side,
 .rl-world.is-capture .rl-status,
 .rl-world.is-capture .rl-note,
 .rl-world.is-capture::before {
@@ -494,28 +813,44 @@
 	background: linear-gradient(to top, rgba(5, 7, 9, 0.35), rgba(5, 7, 9, 0));
 }
 
+/* The shell's immersive view: the picture and the one-line notice, as in a capture. */
+.experience-page[data-overlays-hidden='true'] .rl-world .rl-heading,
+.experience-page[data-overlays-hidden='true'] .rl-world .rl-hud-row,
+.experience-page[data-overlays-hidden='true'] .rl-world .rl-prompt,
+.experience-page[data-overlays-hidden='true'] .rl-world .rl-dock,
+.experience-page[data-overlays-hidden='true'] .rl-world .rl-side,
+.experience-page[data-overlays-hidden='true'] .rl-world .rl-status,
+.experience-page[data-overlays-hidden='true'] .rl-world .rl-note {
+	display: none;
+}
+
+
 @media (max-width: 1100px) {
 	.rl-speeds button:first-child {
 		display: none;
 	}
+	.rl-readouts [data-readout='prop'] {
+		display: none;
+	}
 }
 
+/* Phones, portrait. */
 @media (max-width: 700px) {
 	.rl-world {
-		--rl-edge: 14px;
-		/* Height of the dock: timeline, cameras, and the row of extras. */
-		--rl-dock-h: 86px;
-		--rl-dock-bottom: 30px;
+		--rl-edge: 12px;
 	}
-	/* Phase title at the top (tap for the one-line explanation) with the illustrative note under
-	 * it; numbers low, over the sea, so the stage in the middle of the frame stays clear. */
+	.rl-world button:not(:where(.guide-tour *)) {
+		min-height: 40px;
+		padding: 6px 11px;
+	}
 	.rl-heading {
 		max-width: calc(100vw - 2 * var(--rl-edge));
-		top: calc(var(--rl-top) - 2px);
+		top: calc(var(--rl-top) - 4px);
+		padding: 7px 11px 8px;
 	}
 	.rl-heading h2 {
-		font-size: 19px;
-		margin: 3px 0 2px;
+		font-size: 20px;
+		margin: 2px 0 2px;
 	}
 	.rl-world .rl-heading .rl-title {
 		pointer-events: auto;
@@ -523,136 +858,290 @@
 	}
 	.rl-world .rl-heading .rl-title::after {
 		content: ' ⓘ';
-		font-size: 13px;
+		font-size: 15px;
 		color: var(--rl-muted);
 	}
 	.rl-heading p {
 		display: none;
-		font-size: 13.5px;
-		max-width: 92%;
+		font-size: 15px;
 	}
 	.rl-heading p.is-open {
 		display: block;
 	}
-	.rl-kicker {
-		font-size: 11.5px;
+	.rl-heading .rl-note-top {
+		display: block;
+		font-size: 14px;
+		line-height: 1.35;
+		color: var(--rl-muted);
 	}
-	.rl-note {
-		left: var(--rl-edge);
-		right: var(--rl-edge);
-		top: calc(var(--rl-top) + 44px);
-		bottom: auto;
-		font-size: 13px;
-	}
-	.rl-world:has(.rl-heading p.is-open) .rl-note {
+	.rl-world:has(.rl-heading p.is-open) .rl-heading .rl-note-top {
 		display: none;
 	}
-	.rl-readouts {
-		left: var(--rl-edge);
-		right: 104px;
-		top: auto;
-		bottom: calc(var(--rl-dock-bottom) + var(--rl-dock-h) + 10px);
+	.rl-note-foot {
+		display: none;
 	}
-	.rl-world.is-flight .rl-readouts {
-		bottom: calc(var(--rl-dock-bottom) + var(--rl-dock-h) + 52px);
+	.rl-hud {
+		gap: 6px;
+	}
+	.rl-hud-row {
+		flex-wrap: nowrap;
+		align-items: flex-end;
+		gap: 8px;
+	}
+	.rl-readouts {
+		padding: 6px 10px 8px;
 	}
 	.rl-readouts dl {
-		gap: 18px;
+		gap: 16px;
 	}
 	.rl-readouts dd {
 		font-size: 29px;
 	}
 	.rl-readouts [data-readout='throttle'],
 	.rl-readouts [data-readout='prop'],
-	.rl-world.is-flight .rl-extra {
+	.rl-world.is-flight .rl-readouts [data-readout='engines'] {
 		display: none;
+	}
+	.rl-world.is-flight .rl-readouts dl {
+		gap: 12px;
 	}
 	.rl-world.is-flight .rl-readouts dd {
-		font-size: 24px;
+		font-size: 22px;
 	}
 	.rl-callout {
-		font-size: 13px;
-		margin-top: 6px;
+		font-size: 15px;
+		margin-top: 4px;
 	}
-	.rl-forces {
-		min-width: 0;
-		font-size: 12.5px;
-	}
-	/* The dock uses the full width; every row is one line and scrolls sideways if it must. */
-	.rl-dock {
-		bottom: var(--rl-dock-bottom);
-		gap: 8px;
-		right: var(--rl-edge);
-	}
-	.rl-speeds,
-	.rl-clock {
+	/* A panel takes the readouts' place (the forces panel carries the speeds itself). */
+	.rl-world.has-panel .rl-readouts,
+	.rl-world.has-panel .rl-ignite {
 		display: none;
 	}
-	.rl-world .rl-mobile-speed {
+	.rl-panel {
+		flex: 1 1 auto;
+		max-height: 46vh;
+		overflow-y: auto;
+		padding: 6px 10px 8px;
+	}
+	/* With a panel open the button rows step aside (the panel has its own close button);
+	 * the timeline stays so the forces can be followed through time. */
+	.rl-world.has-panel .rl-dock-sub,
+	.rl-world.has-panel .rl-scroll-phases {
+		display: none;
+	}
+	.rl-forces th,
+	.rl-forces td {
+		padding: 2px 4px;
+	}
+	.rl-panel:not(.is-more) .rl-more {
+		display: none;
+	}
+	.rl-world .rl-more-toggle {
 		display: inline-block;
+		margin-top: 4px;
+		min-height: 32px;
+		padding: 3px 10px;
 	}
-	.rl-dock-sub {
-		flex-wrap: nowrap;
-		overflow-x: auto;
-		scrollbar-width: none;
-	}
-	.rl-dock-sub::-webkit-scrollbar {
+	.rl-world.is-flight .rl-ignite {
 		display: none;
 	}
-	.rl-cams {
-		flex: 0 0 auto;
-	}
-	.rl-world .rl-dock button {
-		flex: 0 0 auto;
-		min-height: 34px;
-		padding: 6px 7px;
-	}
-	.rl-world .rl-scope {
-		margin-left: 0;
-	}
-	/* Thumb zone: the ignite button sits above the dock, right of the numbers. */
+	/* Thumb zone: the ignite button sits right of the numbers. */
 	.rl-world .rl-ignite {
-		position: absolute;
-		z-index: 7;
-		right: 14px;
-		bottom: calc(var(--rl-dock-bottom) + var(--rl-dock-h) + 10px);
-		width: 78px;
-		height: 78px;
+		position: relative;
+		margin-left: auto;
+		flex: 0 0 auto;
+		width: 72px;
+		height: 72px;
 		border-radius: 50%;
 		display: grid;
 		place-content: center;
 		gap: 2px;
 		padding: 0;
 		border: 1.5px solid rgba(242, 166, 90, 0.75);
-		background: rgba(26, 14, 6, 0.42);
+		background: rgba(26, 14, 6, 0.6);
 		color: var(--rl-accent-ink);
 		text-align: center;
 	}
-	.rl-world.is-flight .rl-ignite {
-		bottom: calc(var(--rl-dock-bottom) + var(--rl-dock-h) + 52px);
-	}
 	.rl-world .rl-ignite.is-lit {
-		background: radial-gradient(circle at 50% 60%, rgba(255, 170, 80, 0.55), rgba(120, 50, 10, 0.4) 70%);
+		background: radial-gradient(circle at 50% 60%, rgba(255, 170, 80, 0.55), rgba(120, 50, 10, 0.55) 70%);
 		border-color: #ffc27a;
 		color: #fff4e0;
 	}
 	.rl-ignite strong {
 		font-family: var(--rl-num);
-		font-size: 20px;
+		font-size: 19px;
 		font-weight: 600;
 		line-height: 1;
 	}
 	.rl-ignite small {
-		font-size: 10.5px;
+		font-size: 13px;
 		color: inherit;
-		opacity: 0.85;
+		opacity: 0.9;
+	}
+	.rl-dock {
+		gap: 6px;
+	}
+	.rl-speeds,
+	.rl-clock {
+		display: none;
+	}
+	.rl-world .rl-play {
+		width: 44px;
+		height: 44px;
+	}
+	/* Two button rows: tour, forces, ignition, scope, speed first; cameras under them. */
+	.rl-dock-sub {
+		flex-direction: column;
+		align-items: stretch;
+		gap: 6px;
+	}
+	.rl-scroll-extras {
+		order: -1;
+		margin-left: 0;
+	}
+	.rl-extras .rl-guide {
+		order: 0;
+	}
+	.rl-world .rl-mobile-speed {
+		display: inline-block;
+	}
+	.rl-footer {
+		justify-content: flex-start;
 	}
 	.rl-disclaimer {
-		right: 14px;
-		bottom: 6px;
-		font-size: 10.5px;
+		font-size: 13px;
 	}
-	.rl-world .rl-marks button {
-		font-size: 11px;
+	.rl-status {
+		bottom: 40px;
+	}
+	.rl-world.is-guided .rl-hud {
+		padding-bottom: 84px;
+	}
+}
+
+/* Phones held sideways: one compact strip at the bottom, the panel at the right above it. */
+@media (orientation: landscape) and (max-height: 500px) {
+	.rl-world {
+		--rl-edge: 14px;
+	}
+	.rl-world button:not(:where(.guide-tour *)) {
+		min-height: 34px;
+		padding: 4px 10px;
+	}
+	.rl-heading {
+		top: calc(var(--rl-top) - 6px);
+		padding: 5px 10px 6px;
+		max-width: 40vw;
+	}
+	.rl-heading h2 {
+		font-size: 19px;
+		margin: 1px 0;
+	}
+	.rl-heading p,
+	.rl-heading .rl-note-top {
+		display: none;
+	}
+	.rl-hud {
+		gap: 5px;
+		padding-bottom: 3px;
+	}
+	/* Readouts on one line: label beside value, the finding after them. */
+	.rl-readouts {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		gap: 2px 16px;
+		padding: 4px 10px 5px;
+	}
+	.rl-readouts dl,
+	.rl-world.is-flight .rl-readouts dl {
+		gap: 14px;
+	}
+	.rl-readouts dl > div {
+		display: flex;
+		align-items: baseline;
+		gap: 6px;
+	}
+	.rl-readouts dd,
+	.rl-world.is-flight .rl-readouts dd,
+	.rl-readouts [data-readout='prop'] dd {
+		margin: 0;
+		font-size: 21px;
+	}
+	.rl-readouts [data-readout='prop'],
+	.rl-world.is-flight .rl-readouts [data-readout='engines'] {
+		display: none;
+	}
+	.rl-callout {
+		font-size: 15px;
+		margin: 0;
+	}
+	.rl-callout .rl-kn {
+		display: none;
+	}
+	.rl-panel {
+		position: absolute;
+		right: 0;
+		bottom: calc(100% + 6px);
+		width: min(440px, 56vw);
+		max-height: calc(100vh - var(--rl-top) - var(--rl-hud-h, 150px) - 12px);
+		overflow-y: auto;
+	}
+	.rl-panel:not(.is-more) .rl-more {
+		display: none;
+	}
+	.rl-world .rl-more-toggle {
+		display: inline-block;
+		margin-top: 4px;
+		min-height: 30px;
+		padding: 2px 10px;
+	}
+	.rl-compare {
+		width: min(560px, 66vw);
+		display: grid;
+		grid-template-columns: 250px 1fr;
+		column-gap: 12px;
+		align-items: start;
+	}
+	.rl-compare .rl-panel-head,
+	.rl-compare .rl-more-toggle,
+	.rl-compare .rl-compare-note {
+		grid-column: 1 / -1;
+	}
+	.rl-compare svg {
+		grid-row: 2 / span 2;
+	}
+	.rl-compare .rl-compare-axes {
+		grid-column: 2;
+		grid-row: 2;
+	}
+	.rl-compare .rl-compare-cases {
+		grid-column: 2;
+		grid-row: 3;
+	}
+	.rl-world .rl-compare .rl-more-toggle {
+		justify-self: start;
+	}
+	.rl-track {
+		height: 40px;
+	}
+	.rl-track-rail {
+		top: 28px;
+	}
+	.rl-track input[type='range'] {
+		top: 18px;
+	}
+	.rl-dock {
+		gap: 5px;
+	}
+	.rl-dock-sub {
+		flex-wrap: nowrap;
+	}
+	.rl-disclaimer,
+	.rl-note-foot {
+		font-size: 12px;
+	}
+	.rl-world.is-guided .rl-hud {
+		padding-bottom: 64px;
 	}
 }
