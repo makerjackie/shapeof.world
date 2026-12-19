@@ -18,7 +18,8 @@ export function useJourney(initial:Stage, element:RefObject<HTMLDivElement|null>
  useEffect(()=>{
   const el=element.current;if(!el)return
   let pinch:{distance:number;scale:number}|null=null
-  const wheel=(e:WheelEvent)=>{e.preventDefault();stop();interact();set(current.current-e.deltaY*.0012)}
+  // Wheel up goes deeper (smaller field of view), as it pushes in on the opening scene.
+  const wheel=(e:WheelEvent)=>{e.preventDefault();stop();interact();set(current.current+e.deltaY*.0012)}
   const distance=(e:TouchEvent)=>Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY)
   const start=(e:TouchEvent)=>{if(e.touches.length===2){e.preventDefault();e.stopPropagation();stop();interact();pinch={distance:distance(e),scale:current.current}}}
   const move=(e:TouchEvent)=>{if(e.touches.length===2&&pinch){e.preventDefault();e.stopPropagation();set(pinch.scale-Math.log10(distance(e)/pinch.distance)*2)}}
