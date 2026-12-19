@@ -33,8 +33,10 @@ export const DIE_TARGET: [number, number, number] = [-950, 2400, 0]
 
 export const POSES: Record<Shot, ShotPose> = {
   die: { target: DIE_TARGET, distance: 9600, elevation: 25, azimuth: -48, fov: 26, exag: 10, swing: 7, period: 60 },
-  corner: { target: [400, 245, 0], distance: 880, elevation: 31, azimuth: 12, fov: 24, exag: 5, swing: 5, period: 54 },
-  cells: { target: [288.5, 512.75, 0.42], distance: 6.6, elevation: 38, azimuth: 0, fov: 34, exag: 1, swing: 3, period: 40 },
+  // The die's corner toward the right third, black beyond it; the chamfered ring is the subject.
+  corner: { target: [430, 170, 0], distance: 920, elevation: 24, azimuth: -8, fov: 28, exag: 5, swing: 5, period: 54 },
+  // Low and close along the labelled gate finger: about 3 × 2 µm in view, the cut steps above it.
+  cells: { target: [288.5, 513.55, 0.4], distance: 4.4, elevation: 30, azimuth: 0, fov: 32, exag: 1, swing: 3, period: 40 },
   // Aimed at the field's near edge: the finished wiring outside the field stays in the foreground.
   scan: { target: [262, 474, 1.5], distance: 120, elevation: 34, azimuth: -22, fov: 32, exag: 3, swing: 4, period: 44 },
 }
@@ -43,7 +45,7 @@ export const POSES: Record<Shot, ShotPose> = {
 export const PORTRAIT_POSES: Record<Shot, ShotPose> = {
   die: { target: [-1154, 2450, 0], distance: 17800, elevation: 40, azimuth: -18, fov: 40, exag: 10, swing: 6, period: 64 },
   corner: { target: [380, 105, 0], distance: 820, elevation: 34, azimuth: -78, fov: 40, exag: 5, swing: 4, period: 54 },
-  cells: { target: [288.5, 512.9, 0.42], distance: 8.6, elevation: 45, azimuth: 0, fov: 44, exag: 1, swing: 2, period: 40 },
+  cells: { target: [288.5, 513.1, 0.4], distance: 6.0, elevation: 36, azimuth: 0, fov: 44, exag: 1, swing: 2, period: 40 },
   scan: { target: [262, 480, 1.5], distance: 170, elevation: 44, azimuth: -14, fov: 44, exag: 3, swing: 3, period: 44 },
 }
 

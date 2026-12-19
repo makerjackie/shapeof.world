@@ -45,12 +45,13 @@ export type RigApi = { nudge: (azimuth: number, elevation: number, zoom: number)
 /** Materials in their own colours: aluminium is silver-white, titanium nitride gold; the plugs
  * a steel grey; polysilicon a dark satin slate; active area a blue-grey silicon. */
 const ALUMINIUM: LayerLook = { color: '#cfd3d8', metalness: 1, roughness: 0.27 }
-const PLUG: LayerLook = { color: '#aeb4ba', metalness: 0.85, roughness: 0.36, fades: true, edge: 0.2 }
+const PLUG: LayerLook = { color: '#a39e96', metalness: 1, roughness: 0.4, fades: true, edge: 0.06, envMapIntensity: 0.75 }
 const LOOKS: Record<string, LayerLook> = {
   nwell: { color: '#1d232b', metalness: 0, roughness: 0.5, fades: true, edge: 0 },
-  diff: { color: '#3a4b5e', metalness: 0.15, roughness: 0.3, fades: true, edge: 0.12 },
-  tap: { color: '#34445a', metalness: 0.15, roughness: 0.32, fades: true, edge: 0.12 },
-  poly: { color: '#5a606b', metalness: 0.3, roughness: 0.4, fades: true, edge: 0.32 },
+  // Textbook layout colours (illustrative): active area green, polysilicon red-brown.
+  diff: { color: '#3f8a5c', metalness: 0.05, roughness: 0.5, fades: true, edge: 0.12 },
+  tap: { color: '#2f6b48', metalness: 0.05, roughness: 0.52, fades: true, edge: 0.1 },
+  poly: { color: '#b2543c', metalness: 0.1, roughness: 0.45, fades: true, edge: 0.3 },
   licon: PLUG, pcon: PLUG, mcon: PLUG,
   li1: { color: '#c9a55a', metalness: 1, roughness: 0.34, fades: true },
   met1: { ...ALUMINIUM, roughness: 0.3 }, met2: { ...ALUMINIUM, roughness: 0.29 }, met3: ALUMINIUM, met4: { ...ALUMINIUM, roughness: 0.26 },
@@ -93,8 +94,9 @@ const TERRACE: Record<string, number> = {
 function terraceBox(level: number, center: [number, number]): [number, number, number, number] | null {
   if (level <= 0) return null
   const [cx, cy] = center
-  const hx = 4.2 + 2.9 * (level - 1), hy = 2.6 + 2.2 * (level - 1)
-  return [cx - hx, cy - hy, cx + hx, cy + hy]
+  const hx = 1.5 + 0.6 * (level - 1), hy = 0.9 + 0.55 * (level - 1)
+  // Open toward the camera (it looks north along the gate): steps rise on the far side and the flanks.
+  return [cx - hx, cy - hy - 6, cx + hx, cy + hy]
 }
 
 /** x0, x1, y0, y1 of trapezoid i (layout µm). */
@@ -232,12 +234,14 @@ function buildFilms(uniforms: StackUniforms) {
   return { geometry, film, resist, filmMesh, resistMesh }
 }
 
-/** Developer aid: ?czenv=width,height,intensity,elevation for the key softbox. */
+/** Developer aid: ?czenv=width,height,intensity,elevation[,azimuth] for the key strip. */
 const ENV_OVERRIDE = (() => {
   if (typeof window === 'undefined') return null
   const v = new URLSearchParams(window.location.search).get('czenv')?.split(',').map(Number)
-  return v && v.length === 4 && v.every(Number.isFinite) ? v : null
+  return v && (v.length === 4 || v.length === 5) && v.every(Number.isFinite) ? v : null
 })()
+/** How strongly each shot's metal mirrors the studio. */
+const ENV_INTENSITY: Record<Shot, number> = { die: 0.6, corner: 0.62, cells: 0.4, scan: 0.45 }
 
 /** A dim studio: a broad warm softbox ahead and above (what the flat metal tops mirror),
  * a cool strip behind the camera (what the walls facing it mirror), a faint top light. */
@@ -262,11 +266,15 @@ function studioEnvironment(renderer: WebGLRenderer) {
     m.position.set(Math.sin(a) * Math.cos(e) * 8, Math.sin(e) * 8, -Math.cos(a) * Math.cos(e) * 8)
     m.lookAt(0, 0, 0); scene.add(m)
   }
-  const box = ENV_OVERRIDE ?? [5.2, 1.2, 4, 29]
-  panel(box[0], box[1], '#ffe9d2', box[2], -16, box[3])   // key softbox, 5000 K
-  panel(3.2, 0.9, '#ffe2c2', 0.9, 30, 22)    // a second, smaller warm box to the right
-  panel(9, 0.7, '#c9daff', 2.6, 170, 9)      // cool strip behind the camera, 9000 K
-  panel(5, 5, '#d8e2ef', 0.32, 0, 88)        // soft top
+  // A narrow, bright warm strip low ahead (the flat aluminium tops mirror it as a highlight band
+  // that travels with the drift), a broad dim box above it (the rest of the sheen), a cool strip
+  // to the right and one behind the camera (rims on the walls), a faint top.
+  const strip = ENV_OVERRIDE ?? [11, 0.75, 7, 22, -12]
+  panel(strip[0], strip[1], '#ffe3bf', strip[2], strip[4] ?? -12, strip[3])
+  panel(12, 3.4, '#ffe9d2', 0.55, -10, 36)
+  panel(1.1, 5, '#afc6ff', 2.2, 72, 14)
+  panel(9, 0.7, '#c9daff', 2.0, 170, 9)
+  panel(5, 5, '#d8e2ef', 0.28, 0, 88)
   const pmrem = new PMREMGenerator(renderer)
   const env = pmrem.fromScene(scene, 0.02).texture
   pmrem.dispose()
@@ -289,13 +297,13 @@ function backdrop() {
 }
 
 const FOG = '#0b1116'
-function Studio({ view }: { view: MutableRefObject<View> }) {
+function Studio({ view, shot }: { view: MutableRefObject<View>; shot: Shot }) {
   const { gl, scene } = useThree()
   useEffect(() => {
     const env = studioEnvironment(gl)
     const background = backdrop()
     scene.environment = env
-    scene.environmentIntensity = 0.42
+    scene.environmentIntensity = ENV_INTENSITY.die
     scene.background = background
     scene.fog = new Fog(FOG, 1e5, 2e5)
     return () => { scene.environment = null; scene.background = null; env.dispose(); background.dispose() }
@@ -303,6 +311,7 @@ function Studio({ view }: { view: MutableRefObject<View> }) {
   useFrame(() => {
     // The studio is fixed to each shot, not to the camera: drift and drags slide the highlights.
     scene.environmentRotation.set(0, -view.current.lightAzimuth * Math.PI / 180, 0)
+    if (!LIGHT_OVERRIDE) scene.environmentIntensity += (ENV_INTENSITY[shot] - scene.environmentIntensity) * 0.08
     const fog = scene.fog as Fog | null
     if (fog) { fog.near = view.current.distance * 1.05; fog.far = view.current.distance * view.current.fogFar }
   })
@@ -821,7 +830,7 @@ function Die({ textures, uniforms, view }: { textures: DieTextures; uniforms: St
   return <><primitive object={meshes.t} /><primitive object={meshes.s} /></>
 }
 
-function Lights({ shot, uniforms, view, scanTop }: { shot: Shot; uniforms: StackUniforms; view: MutableRefObject<View>; scanTop: MutableRefObject<number> }) {
+function Lights({ shot, uniforms, view, scanTop, shadowSize }: { shot: Shot; uniforms: StackUniforms; view: MutableRefObject<View>; scanTop: MutableRefObject<number>; shadowSize: number }) {
   const key = useRef<DirectionalLight>(null!)
   const rim = useRef<DirectionalLight>(null!)
   const { gl, scene } = useThree()
@@ -835,7 +844,7 @@ function Lights({ shot, uniforms, view, scanTop }: { shot: Shot; uniforms: Stack
   useFrame(() => {
     const light = key.current
     const { tx, ty } = view.current
-    const reach = Math.max(30, view.current.baseDistance * 0.9)
+    const reach = Math.max(shot === 'cells' ? 7 : 30, view.current.baseDistance * 0.9)
     // Light directions follow the shot, not the drift or the user's drag.
     const az = view.current.lightAzimuth * Math.PI / 180
     const look = [Math.sin(az), Math.cos(az)], right = [Math.cos(az), -Math.sin(az)]
@@ -869,15 +878,18 @@ function Lights({ shot, uniforms, view, scanTop }: { shot: Shot; uniforms: Stack
     const turned = Math.abs(view.current.lightAzimuth - lastAzimuth.current) > (view.current.dragging ? 15 : 3)
     if (turned || boundsOff > 0.45 || exagOff > 0.45 || (settled && (boundsOff > 0.01 || exagOff > 0.003))) {
       lastAzimuth.current = view.current.lightAzimuth
-      cam.left = -half; cam.right = half; cam.top = half; cam.bottom = -half; cam.near = 1; cam.far = reach * 4
+      cam.left = -half; cam.right = half; cam.top = half; cam.bottom = -half; cam.near = Math.min(1, reach * 0.05); cam.far = reach * 4
       cam.updateProjectionMatrix()
+      // A normal offset of about two shadow texels: no acne stripes at any zoom.
+      light.shadow.normalBias = 2.2 * (2 * half / light.shadow.mapSize.x)
+      light.shadow.bias = -0.0002
       lastExag.current = exag
       gl.shadowMap.needsUpdate = true
       shadowFrames.current++
     }
   })
   return <>
-    <directionalLight ref={key} intensity={2.6} color="#ffe9d2" castShadow shadow-mapSize={[1024, 1024]} shadow-bias={-0.0006} shadow-normalBias={0.03} />
+    <directionalLight ref={key} intensity={2.6} color="#ffe9d2" castShadow shadow-mapSize={[shadowSize, shadowSize]} shadow-bias={-0.0002} shadow-normalBias={0.03} />
     <directionalLight ref={rim} intensity={3} color="#c9daff" />
   </>
 }
@@ -1095,7 +1107,7 @@ function Labels({ anchors, overlay, uniforms, view }: { anchors: MutableRefObjec
         const [ax, ay] = project(a.dim.a), [bx, by] = project(a.dim.b)
         const lines = a.dimEl.querySelectorAll('line')
         // Main line between the two edges, with short ticks across it.
-        const dx = bx - ax, dy = by - ay, len = Math.hypot(dx, dy) || 1, nx = -dy / len * 6, ny = dx / len * 6
+        const dx = bx - ax, dy = by - ay, len = Math.hypot(dx, dy) || 1, nx = -dy / len * 9, ny = dx / len * 9
         const set = (el: Element | undefined, x1: number, y1: number, x2: number, y2: number) => {
           if (!el) return
           el.setAttribute('x1', x1.toFixed(1)); el.setAttribute('y1', y1.toFixed(1)); el.setAttribute('x2', x2.toFixed(1)); el.setAttribute('y2', y2.toFixed(1))
@@ -1229,7 +1241,7 @@ export const StackScene = memo(function StackScene(props: StackSceneProps) {
   useMemo(() => { uniforms.uField.value.set(FIELD[0], FIELD[1], FIELD[2], FIELD[3]); uniforms.uFronts.value = [SCAN.fronts.develop, SCAN.fronts.etch, SCAN.fronts.strip] }, [uniforms])
   useMemo(() => {
     const [x, y] = POSES.cells.target
-    uniforms.uFocus.value.set(x, y, 3.2, 7.5)
+    uniforms.uFocus.value.set(x, y, 1.4, 3.6)
     // The labelled gate: one poly finger where it crosses active area (0.150 µm across).
     uniforms.uMark.value.set(288.435, 512.255, 288.585, 513.255)
   }, [uniforms])
@@ -1254,8 +1266,8 @@ export const StackScene = memo(function StackScene(props: StackSceneProps) {
     camera={{ fov: pose.fov, near: 1, far: 5000, position: [900, 120, 200] }}
     onCreated={({ gl }) => { gl.toneMappingExposure = TONE.exposure }}
   >
-    <Studio view={view} />
-    <Lights shot={props.shot} uniforms={uniforms} view={view} scanTop={scanTop} />
+    <Studio view={view} shot={props.shot} />
+    <Lights shot={props.shot} uniforms={uniforms} view={view} scanTop={scanTop} shadowSize={mobile ? 1024 : 2048} />
     <Substrate uniforms={uniforms} view={view} />
     {props.dieTextures && <Die textures={props.dieTextures} uniforms={uniforms} view={view} />}
     {props.data && <Layers data={props.data} uniforms={uniforms} shot={props.shot} playing={props.playing} reduced={props.reduced} startLayer={props.startLayer} startProgress={props.startProgress} onFrame={props.onFrame} view={view} scanTop={scanTop} focusGlow={props.focusGlow} />}

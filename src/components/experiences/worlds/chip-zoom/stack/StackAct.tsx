@@ -8,7 +8,7 @@ import type { ShareState } from '~/lib/share-state'
 import { loadStack } from './czs'
 import { DIE_PADS, loadDieTextures, type DieTextures } from './die'
 import { exagLabel, MASK, POSES, SCAN, SHOTS, zoomNeighbour, type ScanPhase, type Shot, type ShotPose } from './shots'
-import { BUILD_ORDER, FEED_KIND, FEED_NAMES, STACK, thickness, type BuildLayer } from './sky130'
+import { BUILD_ORDER, FEED_KIND, FEED_NAMES, STACK, SURFACE, thickness, type BuildLayer } from './sky130'
 import { StackScene, type FrameInfo, type LabelAnchor, type Overlay, type RigApi, type StackData } from './StackScene'
 import cornerUrl from './data/corner.czs?url'
 import cellsUrl from './data/cells.czs?url'
@@ -186,7 +186,7 @@ export function StackAct({ controls, initialShot, initialLayer, initialProgress 
       ? tx('Caravel 芯片，3.6 × 5.2 毫米，图案全来自它的真实版图。四周是焊盘，中间的空区留给用户，下边是管理处理器。')
       : tx('Caravel 芯片，3.6 × 5.2 毫米，图案全来自它的真实版图。四周一圈焊盘；中间的空区留给用户放自己的电路，现在只有电源网格；下边一条是管理用的处理器和存储。滚轮推近，进到右下角。'),
     corner: tx('Caravel 芯片的右下角：焊盘、电源环，和一块内务管理逻辑（housekeeping）。六层导线的厚度按 SKY130 的真实比例画，竖直方向放大了 5 倍。'),
-    cells: tx('最底下是晶体管：深灰的多晶硅栅横跨蓝灰的有源区。钢灰的柱子是接触孔，金色的是氮化钛局部互连，银白的是铝。上面几层被逐层切开，好看到下层。'),
+    cells: tx('最底下是晶体管：红褐色的多晶硅栅横跨绿色的有源区，栅压在有源区上的那一段就是一个晶体管。钢灰的柱子是接触孔，金色的是氮化钛局部互连，银白的是铝。上面几层被逐层切开，好看到下层。'),
     // Phones get the same order of steps in fewer words.
     scan: narrow
       ? (layer === 'li1'
@@ -219,9 +219,13 @@ export function StackAct({ controls, initialShot, initialLayer, initialProgress 
     { id: 'pad', at: [203.5, 64.6, STACK.pad.z1], title: tx('焊盘 · 裸露的铝'), note: tx('钝化层在这里开窗，引线焊在这里'), side: 'right', wide: [70, 64], narrow: [24, 60], delay: 1.2 },
   ] : shot === 'cells' ? [
     // A clkbuf_16 in the housekeeping block; this finger is 0.150 µm across where it crosses active area.
-    { id: 'gate', at: [288.51, 512.86, STACK.poly.z1], title: tx('多晶硅栅'), note: tx('栅长 0.15 µm（两条短线之间）'), side: 'left', wide: [-118, -92], narrow: [-26, 92], delay: 0.3,
-      dim: { a: [288.435, 512.4, STACK.poly.z1], b: [288.585, 512.4, STACK.poly.z1] } },
-    { id: 'post', at: [288.725, 513.05, STACK.licon.z1], title: tx('接触孔'), note: tx('把晶体管接到上面的局部互连'), side: 'right', wide: [112, -118], narrow: [30, 150], delay: 1.1 },
+    { id: 'gate', at: [288.51, 512.86, STACK.poly.z1], title: tx('多晶硅栅 · 栅长 0.15 µm'), note: tx('两条短线之间是栅长；长边 1.0 µm 是栅宽'), side: 'left', wide: [-150, -40], narrow: [-26, 92], delay: 0.3,
+      dim: { a: [288.435, 512.3, STACK.poly.z1], b: [288.585, 512.3, STACK.poly.z1] } },
+    // Active area between two gate fingers, below a contact (GDS: diff 287.3–289.7 × 512.255–513.255).
+    { id: 'active', at: [288.3, 512.32, SURFACE], title: tx('有源区'), note: tx('栅压在它上面的那一段就是晶体管'), side: 'right', wide: [150, 70], narrow: [40, 120], delay: 0.8 },
+    { id: 'post', at: [288.725, 513.05, STACK.licon.z1], title: tx('接触孔'), note: tx('把晶体管接到上面的局部互连'), side: 'right', wide: [140, -90], narrow: [30, 150], delay: 1.2 },
+    // The met1 power rail at the top of this cell row (y 514.50–514.98 µm), just beyond the cut.
+    { id: 'metal', at: [288.2, 514.74, STACK.met1.z1], title: tx('铝 · 第一层金属'), note: tx('切开的台阶：再往上是第二到五层'), side: 'left', wide: [-150, -40], narrow: [-20, -90], delay: 1.7 },
   ] : [
     // Tags that ride with the slit: what has happened to the resist and the film at each distance behind it.
     { id: 'z-mask', zone: 0, lift: MASK.height + 0.6, at: [0, 0, 0], title: tx('掩模（示意）'), side: 'right', wide: [0, -18], narrow: [0, -18], delay: 0 },
@@ -276,7 +280,7 @@ export function StackAct({ controls, initialShot, initialLayer, initialProgress 
     : shot === 'corner'
     ? [`${tx('竖直放大')} ×${exagLabel(exag)}`, narrow ? tx('铝、氮化钛用本色，深层偏青是示意') : tx('铝、氮化钛用本色；越深的层越暗、偏青，是隔着绝缘层看的示意')]
     : shot === 'cells'
-      ? [`${tx('竖直')} ×${exagLabel(exag)}${exag < 1.05 ? tx('（真实比例）') : ''}`, tx('上面几层被逐层切开'), narrow ? tx('多晶硅、有源区、接触孔的颜色是示意') : tx('多晶硅、有源区、接触孔和光刻胶的颜色是示意')]
+      ? [`${tx('竖直')} ×${exagLabel(exag)}${exag < 1.05 ? tx('（真实比例）') : ''}`, tx('上面几层被逐层切开'), narrow ? tx('颜色是示意') : tx('多晶硅红褐、有源区绿、接触孔钢灰：颜色是示意，按教科书版图的习惯')]
       : narrow
         ? [`${tx('竖直放大')} ×${exagLabel(exag)}`, tx('几步合成一扫'), tx('掩模、光缝不按比例'), tx('颜色是示意')]
         : [`${tx('竖直放大')} ×${exagLabel(exag)}`, tx('几步合成一扫：真实工艺每一步都对整片晶圆做完，才做下一步'), tx('以扫描式光刻机为例：掩模上的图形其实大 4 倍，经镜头缩小投下来；掩模和光缝都不按比例，真实的光是看不见的紫外光'), tx('胶的颜色和潜像亮度是示意；层间绝缘没画')]

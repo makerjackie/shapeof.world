@@ -40,7 +40,7 @@ export const DIE_PADS = dieInfo.padsUm.map(([x0, y0, x1, y1]) => [x0 - CORNER_OR
 export const GLASS_TOP = STACK.met5.z1 + 1.0
 /** Thickness of the silicon under the wiring as drawn (µm). Illustrative: the die's real
  * thickness is not published with the layout. */
-export const DIE_BODY = 260
+export const DIE_BODY = 150
 
 export type DieTextures = { level: 'hi' | 'lo'; maps: Record<DieClass, Texture>; texel: number; size: [number, number]; origin: [number, number] }
 

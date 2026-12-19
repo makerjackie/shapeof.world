@@ -339,7 +339,7 @@ export function prismMaterials(uniforms: StackUniforms, axis: 'h' | 'v', z0: num
             outgoingLight = mix(outgoingLight, uTint, haze);
             // Close-up: the cell in focus stays bright, the rest steps back.
             float away = smoothstep(uFocus.z, uFocus.w, distance(vLayout.xy, uFocus.xy));
-            outgoingLight *= 1.0 - 0.55 * away * uFocusDim;
+            outgoingLight *= 1.0 - 0.68 * away * uFocusDim;
           }
           #include <opaque_fragment>
         `)
