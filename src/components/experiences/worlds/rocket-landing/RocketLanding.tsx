@@ -25,7 +25,7 @@ import { forcesAt, PHASE_IDS, phaseAt, referenceMission, referenceMissionBuildMs
 import { PHASE_COPY } from './phases'
 import { RocketGuide, type GuidePanel, type GuideStop } from './RocketGuide'
 import { FlightScene, type LoopWindow, type SceneHandle } from './Scene'
-import { SHOT_IDS, type CameraMode } from './shots'
+import { OPENING, SHOT_IDS, type CameraMode } from './shots'
 import './styles/rocket-landing.css'
 
 const WORLD_ID = 'rocket-landing'
@@ -40,8 +40,8 @@ const LOOP_AFTER = 4
  * screens) or the stern camera just before touchdown (tall screens). The posters are these
  * frames, so the first picture and the loading picture are the same.
  */
-const OPENING_LANDSCAPE = -5
-const OPENING_PORTRAIT = -2.2
+const OPENING_LANDSCAPE = OPENING.beforeTouchdown
+const OPENING_PORTRAIT = OPENING.beforeTouchdown
 /** The opening shows the picture and the title alone this long after the first live frame, ms. */
 const INTRO_MS = 3000
 /** If the scene never reports a finished frame (slow device, no WebGL), show the controls anyway, ms. */
