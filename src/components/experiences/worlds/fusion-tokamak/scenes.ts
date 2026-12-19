@@ -104,6 +104,18 @@ export class Trail {
     this.lastX = Number.NaN
   }
 
+  /** Move every stored point (used to wrap the helix along a uniform field). */
+  shift(dx: number, dy: number, dz: number): void {
+    for (let i = 0; i < this.size; i++) {
+      this.data[3 * i] += dx
+      this.data[3 * i + 1] += dy
+      this.data[3 * i + 2] += dz
+    }
+    this.lastX += dx
+    this.lastY += dy
+    this.lastZ += dz
+  }
+
   /** Oldest-to-newest positions into `target` in scene units (three.js frame). Returns the count. */
   writeScene(target: Float32Array, scale: number): number {
     const start = this.size < this.capacity ? 0 : this.head
@@ -432,9 +444,11 @@ function stepParticle(sim: Simulation, p: TrackedParticle, steps: number): numbe
       return i + 1
     }
     if (sim.scene === 'helix' && s[2] > HELIX.halfHeight) {
-      // Wrap along the field so the helix stays in view; the trail restarts.
-      s[2] -= 2 * HELIX.halfHeight - 0.01
-      p.trail.clear()
+      // The field is uniform, so moving the particle and its whole trail back along B
+      // changes nothing physical; it keeps the helix continuous and in view.
+      const back = -(2 * HELIX.halfHeight - 0.02)
+      s[2] += back
+      p.trail.shift(0, 0, back)
     }
   }
   return steps

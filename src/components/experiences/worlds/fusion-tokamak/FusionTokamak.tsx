@@ -205,6 +205,7 @@ export function FusionTokamak({ controls, label }: { controls: ExperienceControl
         <p>{tx(copy.line)}</p>
       </section>
 
+      <div className="ft-bottom">
       <aside className="ft-panel" aria-label={tx(UI.readouts)}>
         <dl>
           {readouts.map((item) => (
@@ -297,6 +298,7 @@ export function FusionTokamak({ controls, label }: { controls: ExperienceControl
           <span>{tx(UI.pseudo)}</span>
         </p>
       </nav>
+      </div>
     </div>
   )
 }

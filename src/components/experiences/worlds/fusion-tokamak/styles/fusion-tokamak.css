@@ -182,6 +182,11 @@
 	text-shadow: var(--ft-shadow);
 }
 
+/* Desktop: panel (top right) and dock (bottom) position themselves. */
+.ft-bottom {
+	display: contents;
+}
+
 .ft-error {
 	position: absolute;
 	inset: 0;
@@ -213,30 +218,55 @@
 		font-size: 12.5px;
 		line-height: 1.5;
 	}
-	.ft-panel {
-		top: auto;
+	/* Phones: one bottom stack, so the panel can never cover the buttons. */
+	.ft-bottom {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+		position: absolute;
+		z-index: 5;
 		left: var(--ft-edge);
 		right: var(--ft-edge);
-		bottom: 112px;
+		bottom: 14px;
+	}
+	.ft-bottom .ft-panel,
+	.ft-bottom .ft-dock {
+		position: static;
+	}
+	.ft-panel {
 		width: auto;
-		padding: 10px 12px;
+		padding: 8px 10px;
+		background: rgba(7, 9, 11, 0.62);
 	}
 	.ft-panel dl {
-		grid-template-columns: 1fr 1fr;
-		gap: 6px 14px;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: 5px 10px;
 	}
 	.ft-panel dl > div {
 		display: block;
+		min-width: 0;
+	}
+	.ft-panel dt {
+		font-size: 10.5px;
+		line-height: 1.3;
 	}
 	.ft-panel dd {
 		text-align: left;
-		font-size: 13px;
+		font-size: 12px;
+	}
+	.ft-panel [data-readout='time'] {
+		display: none;
+	}
+	.ft-slider {
+		margin-top: 8px;
+	}
+	.ft-legend {
+		margin-top: 6px;
 	}
 	.ft-note {
 		display: none;
 	}
 	.ft-dock {
-		bottom: 14px;
 		gap: 8px;
 	}
 	.ft-meta span:last-child {
