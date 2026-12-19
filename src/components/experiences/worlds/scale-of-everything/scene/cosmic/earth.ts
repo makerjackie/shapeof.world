@@ -94,10 +94,14 @@ void main() {
 const ATMO_VERT = /* glsl */ `
 ${VERT_HEAD}
 varying vec3 vViewPos;
+varying vec3 vCentre;
+varying float vK;
 uniform float uTop;
 void main() {
   vec4 mvPosition = modelViewMatrix * vec4(position * uTop, 1.0);
   vViewPos = mvPosition.xyz;
+  vCentre = (modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+  vK = length(modelViewMatrix[0].xyz);
   gl_Position = projectionMatrix * mvPosition;
   ${VERT_TAIL}
 }
@@ -105,6 +109,8 @@ void main() {
 const ATMO_FRAG = /* glsl */ `
 ${FRAG_HEAD}
 varying vec3 vViewPos;
+varying vec3 vCentre;
+varying float vK;
 uniform float uRadius;
 uniform float uTop;
 uniform vec3 uTau;
@@ -120,8 +126,8 @@ vec2 hitSphere(vec3 c, float r, vec3 d) {
 }
 void main() {
   ${FRAG_START}
-  vec3 c = (modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
-  float k = length(modelViewMatrix[0].xyz);
+  vec3 c = vCentre;
+  float k = vK;
   float Rp = uRadius * k;
   float Ra = uRadius * uTop * k;
   vec3 d = normalize(vViewPos);
