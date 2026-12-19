@@ -101,6 +101,12 @@ export type Mission = {
     state: Planar
     /** Vertical speed at touchdown, m/s (downward positive). */
     touchdownSink: number
+    /**
+     * The leg stroke after touchdown (示意): the feet stand on the deck while the body still
+     * sinks; the legs bring it to rest at a steady rate over `duration` seconds. `up` and `east`
+     * are the local velocity components at contact, m/s.
+     */
+    stroke: { duration: number; up: number; east: number }
   }
 }
 
@@ -548,6 +554,7 @@ export function buildReferenceMission(profile: MissionProfile = MISSION): Missio
       propellant: burn.end.m - STAGE1.dryMass,
       state: burn.end,
       touchdownSink: Math.max(0, -localVelocity(burn.end).up),
+      stroke: { duration: p.legStrokeTime, ...localVelocity(burn.end) },
     },
   }
 }
@@ -634,6 +641,19 @@ export function sampleMission(mission: Mission, time: number): FlightSample {
     vx = lerp(c.vx)
     vy = lerp(c.vy)
   }
+  const stroke = mission.landing.stroke
+  const sinceTouchdown = t - td
+  if (sinceTouchdown >= 0 && sinceTouchdown < stroke.duration) {
+    // Leg stroke (示意): the feet stand on the deck while the body, and its mass, still sinks;
+    // the shock absorbers in the legs bring it to rest at a steady rate. The position stays on
+    // the deck (the picture keeps the legs rigid), the velocity is the body's.
+    const left = 1 - sinceTouchdown / stroke.duration
+    const r = Math.hypot(x, y)
+    const up = stroke.up * left
+    const east = stroke.east * left
+    vx = up * (x / r) + east * (y / r)
+    vy = up * (y / r) - east * (x / r)
+  }
   const stackAttached = c.stack[i] > 0.5
   // Mass jumps at separation; inside that one interval keep it consistent with the stack flag.
   const m = c.stack[i] === c.stack[i + 1] ? lerp(c.m) : c.m[i]
@@ -676,35 +696,72 @@ export function sampleMission(mission: Mission, time: number): FlightSample {
   }
 }
 
-/** Forces on what is flying at time t, from the same model the flight was integrated with. */
+/** In the air, on the legs' stroke just after touchdown, or standing on the deck. */
+export type ContactState = 'air' | 'stroke' | 'deck'
+
+/**
+ * Every force on what is flying at time t, split along the local vertical (up positive) and the
+ * local horizontal (downrange positive), from the same formulas the flight was integrated with.
+ * The listed forces add up to the net force, and net force ÷ mass is the acceleration of the
+ * trajectory (mission.test.ts checks both). Accelerations are in the Earth-centred,
+ * non-rotating frame of the model.
+ */
 export type Forces = {
+  contact: ContactState
   mass: number
-  /** Stage dry mass (plus the upper stack while attached), kg. */
+  /** Stage-1 dry mass, kg (待核对 in vehicle-spec.ts). */
+  stageDryMass: number
+  /** Second stage, payload and fairing while still attached, kg; 0 after separation. */
+  upperMass: number
+  /** Stage dry mass plus anything still attached, kg. */
   dryMass: number
   propellant: number
+  /** Total thrust, N, and its direction from the local vertical toward downrange, rad. */
   thrust: number
+  thrustTilt: number
+  /** Engines lit. */
+  engines: number
+  /** Size of the pull of gravity, N. */
   weight: number
+  /** Size of the drag, N (after the retro-burn share). */
   drag: number
   /** True while the engines push against the airflow: the model keeps only part of the drag. */
   retro: boolean
   /** Components along local up and downrange, N. */
   thrustUp: number
   thrustEast: number
+  gravityUp: number
   dragUp: number
   dragEast: number
+  /** Push of the deck through the legs (up) and the friction under the feet (along), N. */
+  deckUp: number
+  deckEast: number
   netUp: number
   netEast: number
   /** Acceleration from the forces, m/s² (up and downrange). */
   accelUp: number
   accelEast: number
-  /** Lowest thrust one engine can give here, over the weight. */
+  /** Velocity, m/s (up and downrange). */
+  velocityUp: number
+  velocityEast: number
+  /** Lowest thrust one engine can give here (lowest throttle, this air pressure), N. */
+  minThrust: number
+  /** That lowest thrust over the weight. */
   minThrustToWeight: number
+  /** Total thrust over the weight. */
   thrustToWeight: number
+}
+
+export function contactAt(mission: Mission, time: number): ContactState {
+  const since = time - mission.landing.touchdown
+  if (since < 0) return 'air'
+  return since < mission.landing.stroke.duration ? 'stroke' : 'deck'
 }
 
 export function forcesAt(mission: Mission, time: number): Forces {
   const s = sampleMission(mission, time)
   const vehicle = s.stackAttached ? ASCENT : BOOSTER
+  const contact = contactAt(mission, s.t)
   const g = gravityAt(s.altitude)
   const weight = s.mass * g
   const thrust = s.thrust
@@ -717,30 +774,73 @@ export function forcesAt(mission: Mission, time: number): Forces {
   const drag = speed > 0 ? aeroAt(vehicle, s.altitude, speed).dragForce * (retro ? (vehicle.retroDragFactor ?? 1) : 1) : 0
   const dragUp = speed > 0 ? (-drag * up) / speed : 0
   const dragEast = speed > 0 ? (-drag * east) / speed : 0
-  const onDeck = time >= mission.landing.touchdown
-  const netUp = onDeck ? 0 : thrustUp + dragUp - weight
-  const netEast = onDeck ? 0 : thrustEast + dragEast
+  // On the deck the legs carry whatever the motion needs: during the stroke the steady
+  // deceleration that stops the sink, afterwards exactly the weight.
+  let accelUp: number
+  let accelEast: number
+  if (contact === 'air') {
+    accelUp = (thrustUp + dragUp - weight) / s.mass
+    accelEast = (thrustEast + dragEast) / s.mass
+  } else if (contact === 'stroke') {
+    const stroke = mission.landing.stroke
+    accelUp = -stroke.up / stroke.duration
+    accelEast = -stroke.east / stroke.duration
+  } else {
+    accelUp = 0
+    accelEast = 0
+  }
+  const deckUp = contact === 'air' ? 0 : s.mass * accelUp - (thrustUp + dragUp - weight)
+  const deckEast = contact === 'air' ? 0 : s.mass * accelEast - (thrustEast + dragEast)
+  const netUp = thrustUp - weight + dragUp + deckUp
+  const netEast = thrustEast + dragEast + deckEast
   const pressure = ambientPressure(Math.max(0, s.altitude))
   const minThrust = Math.max(0, MERLIN_PROPULSION.minThrottle * MERLIN_PROPULSION.thrustVacuum - pressure * MERLIN_PROPULSION.exitArea)
   return {
+    contact,
     mass: s.mass,
+    stageDryMass: STAGE1.dryMass,
+    upperMass: s.stackAttached ? UPPER_STACK.mass : 0,
     dryMass: vehicle.dryMass,
     propellant: s.propellant,
     thrust,
+    thrustTilt: thrust > 0 ? s.attitude : 0,
+    engines: s.engines,
     weight,
     drag,
     retro,
     thrustUp,
     thrustEast,
+    gravityUp: -weight,
     dragUp,
     dragEast,
+    deckUp,
+    deckEast,
     netUp,
     netEast,
     accelUp: netUp / s.mass,
     accelEast: netEast / s.mass,
+    velocityUp: up,
+    velocityEast: east,
+    minThrust,
     minThrustToWeight: minThrust / weight,
     thrustToWeight: thrust / weight,
   }
+}
+
+/**
+ * Acceleration of the trajectory itself at time t, m/s² (up and downrange): the change of the
+ * sampled velocity over ±h, in the model's non-rotating frame. Used to check the forces panel.
+ */
+export function trajectoryAcceleration(mission: Mission, time: number, h = 0.05): { up: number; east: number } {
+  const a = sampleMission(mission, time - h)
+  const b = sampleMission(mission, time + h)
+  const s = sampleMission(mission, time)
+  const ax = (b.vx - a.vx) / (2 * h)
+  const ay = (b.vy - a.vy) / (2 * h)
+  const r = Math.hypot(s.x, s.y)
+  const upX = s.x / r
+  const upY = s.y / r
+  return { up: ax * upX + ay * upY, east: ax * upY - ay * upX }
 }
 
 let cached: Mission | null = null

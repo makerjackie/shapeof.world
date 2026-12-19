@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 
 import { RETURNING_STAGE } from './flight-model'
 import { minimumThrustToWeight } from './landing-burn'
-import { buildReferenceMission, forcesAt, PHASE_IDS, phaseAt, sampleMission } from './mission'
+import { forceRows } from './force-panel'
+import { buildReferenceMission, contactAt, forcesAt, PHASE_IDS, phaseAt, sampleMission, trajectoryAcceleration } from './mission'
 import { MERLIN_DERIVED, MISSION, STAGE1 } from './vehicle-spec'
 
 const mission = buildReferenceMission()
@@ -95,25 +96,34 @@ describe('reference droneship flight', () => {
     expect(sampleMission(mission, mission.events.legs - 1).legs).toBe(0)
   })
 
-  it('keeps the real sink rate through the last tenth of a second and stops at touchdown', () => {
+  it('keeps the real sink rate through the last tenth of a second, then the legs stop it', () => {
     const td = mission.events.touchdown
     const before = sampleMission(mission, td - 0.01)
     expect(-before.verticalSpeed).toBeGreaterThan(0.8)
     expect(-before.verticalSpeed).toBeLessThan(2.5)
     expect(before.engines).toBe(1)
     expect(mission.landing.touchdownSink).toBeCloseTo(-before.verticalSpeed, 0)
-    const after = sampleMission(mission, td + 0.01)
-    expect(after.speed).toBe(0)
-    expect(after.engines).toBe(0)
+    // Engine off at contact; the feet stay on the deck while the body sinks through the leg
+    // stroke and comes to rest MISSION.legStrokeTime later (示意).
+    const contact = sampleMission(mission, td + 0.01)
+    expect(contact.engines).toBe(0)
+    expect(-contact.verticalSpeed).toBeGreaterThan(1)
+    expect(contact.altitude).toBeLessThan(0.01)
+    const stroke = mission.landing.stroke.duration
+    expect(stroke).toBe(MISSION.legStrokeTime)
+    let previousSink = Infinity
+    for (let dt = 0.01; dt < stroke; dt += 0.03) {
+      const s = sampleMission(mission, td + dt)
+      expect(-s.verticalSpeed).toBeLessThan(previousSink)
+      expect(Math.abs(s.altitude - contact.altitude)).toBeLessThan(1e-6)
+      previousSink = -s.verticalSpeed
+    }
+    expect(sampleMission(mission, td + stroke + 0.01).speed).toBe(0)
   })
 
-  it('reports forces that add up to the motion on screen (F = ma)', () => {
+  it('cannot hover at any moment of the landing burn, and that grows as the propellant burns', () => {
     for (let t = mission.events.landingBurn + 1; t < mission.events.touchdown - 0.5; t += 1.5) {
-      const f = forcesAt(mission, t)
-      const dv = sampleMission(mission, t + 0.1).verticalSpeed - sampleMission(mission, t - 0.1).verticalSpeed
-      expect(Math.abs(f.accelUp - dv / 0.2), `t=${t.toFixed(1)}`).toBeLessThan(0.4)
-      // Thrust over weight grows as the propellant burns; the lowest setting is always above 1.
-      expect(f.minThrustToWeight).toBeGreaterThan(1)
+      expect(forcesAt(mission, t).minThrustToWeight).toBeGreaterThan(1)
     }
     const early = forcesAt(mission, mission.events.landingBurn + 1)
     const late = forcesAt(mission, mission.events.touchdown - 0.5)
@@ -142,11 +152,143 @@ describe('reference droneship flight', () => {
     }
   })
 
+  it('keeps the readout speeds and the vertical acceleration consistent in the landing burn', () => {
+    // What a student can check with the timeline: change of the vertical speed readout over
+    // 0.2 s against the acceleration row (the frame turns slowly here, so the two agree).
+    for (let t = mission.events.landingBurn + 1; t < mission.events.touchdown - 0.5; t += 1.5) {
+      const f = forcesAt(mission, t)
+      const dv = sampleMission(mission, t + 0.1).verticalSpeed - sampleMission(mission, t - 0.1).verticalSpeed
+      expect(Math.abs(f.accelUp - dv / 0.2), `t=${t.toFixed(1)}`).toBeLessThan(0.05)
+    }
+  })
+
   it('keeps stage-1 propellant within the load', () => {
     for (let t = 0; t <= mission.duration; t += 1) {
       const sample = sampleMission(mission, t)
       expect(sample.propellant).toBeGreaterThanOrEqual(0)
       expect(sample.propellant).toBeLessThanOrEqual(STAGE1.propellantMass + 1e-6)
     }
+  })
+})
+
+/** Small seeded generator (mulberry32) so the "random" moments are the same on every run. */
+function seeded(seed: number) {
+  let a = seed >>> 0
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0
+    let t = a
+    t = Math.imul(t ^ (t >>> 15), t | 1)
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+describe('forces panel: F = ma at every moment', () => {
+  const td = mission.events.touchdown
+  const stroke = mission.landing.stroke.duration
+  /**
+   * Instants where a force switches on or off. The trajectory is sampled every 0.1 s, so a
+   * velocity difference that straddles one of them mixes two different accelerations; the
+   * check skips 0.15 s either side.
+   */
+  const switches = [
+    mission.meco.time,
+    mission.separation.time,
+    mission.boostback.start,
+    mission.boostback.end,
+    mission.entryBurn.start,
+    mission.entryBurn.end,
+    mission.landing.ignition,
+    td,
+    td + stroke,
+  ]
+  const nearSwitch = (t: number) => switches.some((s) => Math.abs(t - s) < 0.15)
+  /** Threshold: listed forces ÷ mass against the trajectory's acceleration, m/s² (about 0.5 % of g). */
+  const TOLERANCE = 0.05
+
+  it('lists forces whose sum, divided by the mass, is the acceleration of the flight (240 random moments)', () => {
+    const random = seeded(20261219)
+    let checked = 0
+    let worst = 0
+    for (let n = 0; n < 240; n++) {
+      const t = 0.2 + random() * (mission.duration - 0.4)
+      if (nearSwitch(t)) continue
+      const f = forcesAt(mission, t)
+      const rows = forceRows(f)
+      const sumUp = rows.reduce((sum, row) => sum + row.up, 0)
+      const sumAlong = rows.reduce((sum, row) => sum + row.along, 0)
+      // The panel's net force is exactly the sum of the rows it lists.
+      expect(Math.abs(sumUp - f.netUp), `t=${t.toFixed(2)}`).toBeLessThan(1e-6 * Math.max(1, f.weight))
+      expect(Math.abs(sumAlong - f.netEast), `t=${t.toFixed(2)}`).toBeLessThan(1e-6 * Math.max(1, f.weight))
+      // And that sum is m·a of the trajectory.
+      const a = trajectoryAcceleration(mission, t)
+      const error = Math.hypot(sumUp / f.mass - a.up, sumAlong / f.mass - a.east)
+      worst = Math.max(worst, error)
+      expect(error, `t=${t.toFixed(2)} (${phaseAt(mission, t)}, ${contactAt(mission, t)})`).toBeLessThan(TOLERANCE)
+      checked++
+    }
+    expect(checked).toBeGreaterThanOrEqual(200)
+    expect(worst).toBeLessThan(TOLERANCE)
+  })
+
+  it('also holds through the leg stroke and on the deck (100 random moments after touchdown)', () => {
+    const random = seeded(445)
+    let checked = 0
+    for (let n = 0; n < 100; n++) {
+      const t = td + 0.02 + random() * (mission.duration - td - 0.04)
+      if (nearSwitch(t)) continue
+      const f = forcesAt(mission, t)
+      const a = trajectoryAcceleration(mission, t, 0.01)
+      expect(Math.abs(f.netUp / f.mass - a.up), `t=${t.toFixed(2)}`).toBeLessThan(TOLERANCE)
+      expect(Math.abs(f.netEast / f.mass - a.east), `t=${t.toFixed(2)}`).toBeLessThan(TOLERANCE)
+      checked++
+    }
+    expect(checked).toBeGreaterThanOrEqual(90)
+  })
+
+  it('shows the deck holding the stage up once it stands: support equals weight, net force zero', () => {
+    for (let t = td + stroke + 0.05; t <= mission.duration; t += 0.37) {
+      const f = forcesAt(mission, t)
+      expect(f.contact).toBe('deck')
+      expect(f.thrust).toBe(0)
+      expect(Math.abs(f.deckUp - f.weight)).toBeLessThan(1)
+      expect(Math.abs(f.netUp)).toBeLessThan(1)
+      expect(f.accelUp).toBeCloseTo(0, 9)
+      expect(forceRows(f).map((row) => row.id)).toContain('deck')
+    }
+  })
+
+  it('shows the legs pushing harder than the weight while they stop the last sink', () => {
+    const f = forcesAt(mission, td + stroke / 2)
+    expect(f.contact).toBe('stroke')
+    expect(f.thrust).toBe(0)
+    expect(f.deckUp).toBeGreaterThan(f.weight)
+    expect(f.netUp).toBeGreaterThan(0)
+    // The sink at contact, taken away at a steady rate over the stroke.
+    expect(f.accelUp).toBeCloseTo(mission.landing.touchdownSink / stroke, 6)
+    // No deck force in the air.
+    expect(forcesAt(mission, td - 0.05).deckUp).toBe(0)
+    expect(forceRows(forcesAt(mission, td - 0.05)).map((row) => row.id)).not.toContain('deck')
+  })
+
+  it('splits the thrust into vertical and horizontal parts that add back to the total', () => {
+    const random = seeded(7)
+    for (let n = 0; n < 150; n++) {
+      const t = random() * td
+      const f = forcesAt(mission, t)
+      expect(Math.abs(Math.hypot(f.thrustUp, f.thrustEast) - f.thrust), `t=${t.toFixed(2)}`).toBeLessThan(1e-6 * Math.max(1, f.thrust))
+      expect(f.thrustToWeight).toBeCloseTo(f.thrust / f.weight, 9)
+    }
+    // Boostback: three engines push horizontally back toward the launch site, so the vertical
+    // part is zero while the total over the weight is well above 1.
+    const mid = (mission.boostback.start + mission.boostback.end) / 2
+    const f = forcesAt(mission, mid)
+    expect(sampleMission(mission, mid).engines).toBe(MISSION.boostbackEngines)
+    expect(Math.abs(f.thrustUp)).toBeLessThan(1)
+    expect(f.thrustEast).toBeLessThan(-0.99 * f.thrust)
+    expect(f.thrustToWeight).toBeGreaterThan(3)
+    // The horizontal speed changes sign during the boostback: forward, then back.
+    expect(sampleMission(mission, mission.boostback.start + 0.5).horizontalSpeed).toBeGreaterThan(1000)
+    expect(sampleMission(mission, mission.boostback.end - 0.5).horizontalSpeed).toBeLessThan(-100)
   })
 })
