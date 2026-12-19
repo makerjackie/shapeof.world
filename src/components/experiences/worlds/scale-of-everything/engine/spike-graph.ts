@@ -127,6 +127,8 @@ const NONE = 'none' as const
 /** Where the hand sits on the person, the skin patch on the hand, the dead-cell patch in the skin (parent units). */
 /** The hand origin sits over HOME's spot on the back of the left hand (human-layout.ts, from the posed student). */
 const HAND_IN_PERSON: Vec3 = [0, 0, HAND_LAYOUT.h0]
+/** The hand's content: its table rectangle (wrist under the cuff to the fingertips), grass to knuckles. */
+const HAND_RADIUS_M = Math.max(...[HAND_LAYOUT.rect[0], HAND_LAYOUT.rect[1]].flatMap((x) => [HAND_LAYOUT.rect[2], HAND_LAYOUT.rect[3]].map((y) => Math.hypot(x, y, HAND_LAYOUT.h0)))) + 0.002
 /** The person's origin is on the grass under HOME; it lies 12.3 m east and 6.8 m south of the ground origin. */
 const PERSON_IN_GROUND_M: [number, number] = [12.345, -6.789]
 const SKIN_IN_HAND: Vec3 = [0.0123, -0.0456, 0.2]
@@ -263,11 +265,11 @@ export function spikeNodeSpecs(opts: SpikeGraphOptions = {}): ScaleNodeSpec[] {
       sources: ['person'], label: { zh: '人', en: 'Person' },
     },
     {
-      id: 'hand', parent: 'person', unitM: 0.1, radiusM: HAND_LAYOUT.reachM + 0.006, sizeM: HAND_BREADTH_M,
+      id: 'hand', parent: 'person', unitM: 0.1, radiusM: HAND_RADIUS_M, sizeM: HAND_BREADTH_M,
       offset: HAND_IN_PERSON, rot: quatFromAxisAngle([0, 0, 1], HAND_LAYOUT.yawRad),
       // Content box: wrist (under the cuff) to fingertips, from the grass to the knuckles.
       bounds: {
-        min: [Math.max(HAND_LAYOUT.rect[0], -(PERSON_LAYOUT.wristM + 0.007)) / 0.1, HAND_LAYOUT.rect[2] / 0.1, (-HAND_LAYOUT.h0 - 0.004) / 0.1],
+        min: [HAND_LAYOUT.rect[0] / 0.1, HAND_LAYOUT.rect[2] / 0.1, (-HAND_LAYOUT.h0 - 0.004) / 0.1],
         max: [HAND_LAYOUT.rect[1] / 0.1, HAND_LAYOUT.rect[3] / 0.1, 0.34],
       },
       // The skin patch (1 cm square) is cut out of the hand mesh: a 4 mm sphere holds no hand triangle.

@@ -14,7 +14,7 @@
  */
 import { BufferAttribute, BufferGeometry, Mesh, Vector2, Vector4 } from 'three'
 import type { FrameDraw } from '../../engine/frame'
-import { HAND_LAYOUT, PERSON_LAYOUT } from '../../engine/human-layout'
+import { HAND_LAYOUT } from '../../engine/human-layout'
 import { getNode } from '../../engine/scale-graph'
 import { FRAG_END, FRAG_HEAD, FRAG_START, VERT_HEAD, VERT_TAIL, worldMaterial } from '../shaders'
 import { gridLines, plateau, surfaceFrame, type SurfaceFrame } from '../surface'
@@ -92,8 +92,6 @@ export function buildHandGeometry(s: SurfaceFrame, f: HandField, unitM: number):
   const sdf = new Float64Array(nx * ny)
   const pos = new Float32Array(nx * ny * 3)
   const e = 1e-4
-  // Skin under the cuff: the person's skin stops at wristM; keep 6 mm of overlap there, drop the rest.
-  const keepR = PERSON_LAYOUT.wristM + 0.006
   for (let j = 0; j < ny; j++) {
     for (let i = 0; i < nx; i++) {
       const k = j * nx + i
@@ -130,7 +128,6 @@ export function buildHandGeometry(s: SurfaceFrame, f: HandField, unitM: number):
       const cx = (xs[i] + xs[i + 1]) / 2
       const cy = (ys[j] + ys[j + 1]) / 2
       if (inHole(cx, cy)) continue
-      if (cx < 0 && Math.hypot(cx, cy) > keepR) continue
       idx.push(a, b, d, a, d, c)
     }
   }

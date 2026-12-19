@@ -103,24 +103,42 @@ print("SAVED", hand_path)
 # The hand stays in the scene as a shadow caster and occluder (it is not joined into the person).
 
 # ---------------------------------------------------------------- the wrist: where the hand node takes over
-# The hand node (bake_hand.py) draws the skin within R of its origin O = (0, 0, h0); the person keeps
-# the sleeve whole and drops its own skin there. R sits under the cuff, so the 3 mm overlap is hidden.
+# The hand node (bake_hand.py) draws the skin over its whole table: from the fingertips back to
+# X_CUT along the forearm (under the sleeve). The person keeps the sleeve whole and drops its own
+# skin there, so the two never overlap where they can be seen.
 import json  # noqa: E402
 
 hf = json.load(open(os.path.expanduser(A.get("hand", "~/sow/tmp/soe-human/hand/hand_frame.json"))))
 O = Vector((0.0, 0.0, hf["h0"]))
+cy, sy = math.cos(-hf["yaw"]), math.sin(-hf["yaw"])
+hx0, hx1, hy0, hy1 = hf["rect"]
+X_CUT = hx0 + 0.005
+
+
+def in_hand_frame(co):
+    d = co - O
+    return Vector((cy * d.x - sy * d.y, sy * d.x + cy * d.y, d.z))
+
+
 suit = bpy.data.objects["body.male_casualsuit02"]
 cuff = min((v.co - O).length for v in suit.data.vertices)
-R_WRIST = cuff + 0.008
 bpy.context.view_layer.objects.active = body
 bpy.ops.object.mode_set(mode="EDIT")
 bm = bmesh.from_edit_mesh(body.data)
+
+
+def owned_by_hand(v):
+    p = in_hand_frame(v.co)
+    return p.x > X_CUT and hy0 - 0.01 < p.y < hy1 + 0.01 and p.z < 0.06
+
+
 for f in bm.faces:
-    f.select_set(any((v.co - O).length < R_WRIST for v in f.verts))
+    f.select_set(any(owned_by_hand(v) for v in f.verts))
 bmesh.update_edit_mesh(body.data)
 bpy.ops.mesh.delete(type="FACE")
 bpy.ops.object.mode_set(mode="OBJECT")
-print("CUFF", round(cuff, 4), "R_WRIST", round(R_WRIST, 4))
+R_WRIST = -X_CUT
+print("CUFF", round(cuff, 4), "X_CUT", round(X_CUT, 4))
 
 # ---------------------------------------------------------------- the person: drop what is never seen
 for n in ("body.eyelashes01", "body.high-poly"):
