@@ -103,7 +103,7 @@ export function buildHandGeometry(s: SurfaceFrame, f: HandField, unitM: number):
   // coverage alpha cuts it per pixel. (A wall down to the grass, or a stepped skirt, would be cut
   // into saw teeth by the alpha wherever the view is not straight down.)
   const EDGE_IN_M = 0.001
-  const g = f.step
+  const gs = f.step
   for (let j = 0; j < ny; j++) {
     for (let i = 0; i < nx; i++) {
       const k = j * nx + i
@@ -113,9 +113,9 @@ export function buildHandGeometry(s: SurfaceFrame, f: HandField, unitM: number):
       sdf[k] = d
       if (d <= -EDGE_IN_M) {
         zs[k] = Math.max(GROUND_Z, handTop(s, f, x, y))
-      } else if (d <= OUTLINE_KEEP_M + 2 * g) {
-        const gx = handOutline(f, x + g, y) - handOutline(f, x - g, y)
-        const gy = handOutline(f, x, y + g) - handOutline(f, x, y - g)
+      } else if (d <= OUTLINE_KEEP_M + 2 * gs) {
+        const gx = handOutline(f, x + gs, y) - handOutline(f, x - gs, y)
+        const gy = handOutline(f, x, y + gs) - handOutline(f, x, y - gs)
         const n = Math.hypot(gx, gy) || 1
         const t = d + EDGE_IN_M
         zs[k] = Math.max(GROUND_Z, handTop(s, f, x - (gx / n) * t, y - (gy / n) * t))
