@@ -13,6 +13,7 @@ import { getNode, type NodeId } from '../engine/scale-graph'
 import { createSpikeGraph, SPIKE_FOV_Y, SPIKE_S_MAX, SPIKE_S_MIN, SPIKE_VIEW_FRAME } from '../engine/spike-graph'
 import { K_MAX, nearestContentU, projectedRadiusPx, SKY_DEPTH_U, type Viewport } from '../engine/visibility'
 import { sinkFor } from './sink'
+import { dorsalHeight, plateau, surfaceFrame } from './surface'
 import { DIMMED, distanceDim, heliosphereWeights, luminousGain, type SizeContext } from './weights'
 
 const graph = createSpikeGraph()
@@ -42,9 +43,17 @@ function sizeContext(f: Frame): SizeContext {
 
 /** Brightest thing a node can put on screen in this frame (1 = full), from the weights the visuals use. */
 function visibleWeight(f: Frame, id: NodeId): number {
-  const node = getNode(graph, id)
   const draws = [...f.draws.values(), ...f.sky].filter((d) => d.id === id)
   if (!draws.length) return 0
+  const node = getNode(graph, id)
+  // Solid geometry has no weight: it may only leave while it is below 1.5 px.
+  if (!node.luminous && id !== 'heliosphere') return Math.max(...draws.map((d) => (d.px >= 1.5 ? 1 : 0)))
+  return weightOf(f, id)
+}
+
+/** The weight formula itself (whether or not the node is in view: entering the view is spatially continuous). */
+function weightOf(f: Frame, id: NodeId): number {
+  const node = getNode(graph, id)
   const c = sizeContext(f)
   if (id === 'heliosphere') {
     const w = heliosphereWeights(c, node.radiusM, node.hole?.radiusM ?? 0)
@@ -56,8 +65,7 @@ function visibleWeight(f: Frame, id: NodeId): number {
     if (DIMMED.includes(id)) w *= 0.2 * distanceDim(Math.max(1e-30, nearestContentU(graph, f.view, node, nodeTransform(graph, f.view, id))))
     return w
   }
-  // Solid geometry has no weight: it may only leave while it is below 1.5 px.
-  return Math.max(...draws.map((d) => (d.px >= 1.5 ? 1 : 0)))
+  return 1
 }
 
 describe('handovers', () => {
@@ -91,7 +99,10 @@ describe('handovers', () => {
       const s = i / 1000
       const f = frameAt(s)
       const cur = new Map<NodeId, number>()
-      for (const id of ids) cur.set(id, visibleWeight(f, id))
+      for (const id of ids) {
+        const band = getNode(graph, id).band
+        cur.set(id, s >= band[0] && s <= band[1] ? weightOf(f, id) : 0)
+      }
       for (const id of ids) {
         const a = prev.get(id)
         const b = cur.get(id)!
@@ -202,5 +213,18 @@ describe('handovers', () => {
       expect(ok, `s=${s} named ${label}`).toContain(label)
     }
     console.log(`labels: ${got.join(', ')}`)
+  })
+
+  it('the back of the hand is exactly the skin patch surface over the whole patch (no seam, no inset)', () => {
+    const f = surfaceFrame(graph)
+    let worst = 0
+    for (let i = 0; i <= 40; i++) {
+      for (let j = 0; j <= 40; j++) {
+        const x = f.skin[0] - f.skinHalf + (2 * f.skinHalf * i) / 40
+        const y = f.skin[1] - f.skinHalf + (2 * f.skinHalf * j) / 40
+        worst = Math.max(worst, Math.abs(dorsalHeight(f, x, y) - plateau(f, x, y)))
+      }
+    }
+    expect(worst).toBeLessThan(1e-12)
   })
 })
