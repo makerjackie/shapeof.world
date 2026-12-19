@@ -160,7 +160,8 @@ export function inwardNodeSpecs(skinInHand: Vec3): ScaleNodeSpec[] {
     },
     {
       id: 'c12', parent: 'carbon', unitM: 1e-15, radiusM: 4e-15, sizeM: 2 * C12_CHARGE_RADIUS_M,
-      renderer: 'procedural', band: [-14.2, -8.5], focusWindow: NONE,
+      // Drawn even when far below a pixel: the one bright point inside the atom (c12-visual.ts).
+      renderer: 'procedural', band: [-14.2, -8.4], focusWindow: NONE, lod: { pointBelowPx: 0, impostorBelowPx: 0 },
       sources: ['carbon-12', 'proton-radius'], label: { zh: '碳-12 原子核', en: 'Carbon-12 nucleus' },
       note: { zh: '6 个质子 + 6 个中子；排布为示意（α 团簇模型）', en: '6 protons + 6 neutrons; arrangement is schematic (alpha-cluster model)' },
     },

@@ -168,15 +168,23 @@ const smooth = (a: number, b: number, x: number) => {
   return t * t * (3 - 2 * t)
 }
 
+/** renderer.ts's clear colour 0x07090b in linear RGB. */
+const BG_LINEAR = [0x07, 0x09, 0x0b].map((c) => ((c / 255 + 0.055) / 1.055) ** 2.4)
+
 /** Look parameters shared by every molecular visual (functions of s). */
 export function inwardLook(s: number) {
   const sat = 1 - 0.75 * smooth(-6.7, -10.5, s)
-  const dark = 1 - 0.85 * smooth(-8.5, -10.2, s)
+  // The depth cue's colour goes from the nucleoplasm to the empty background (renderer.ts BG,
+  // linear), so when the chromatin leaves (s = −10.4) nothing is left that differs from it.
+  const t = smooth(-8.5, -10.2, s)
   return {
     sat,
-    fogColor: new Vector3(NUCLEOPLASM[0] * dark, NUCLEOPLASM[1] * dark, NUCLEOPLASM[2] * dark),
-    /** Depth cue length in U (eye-to-HOME distances). */
-    fogLength: 6,
+    fogColor: new Vector3(...NUCLEOPLASM.map((c, i) => c + (BG_LINEAR[i] - c) * t)),
+    /**
+     * Depth cue length in U (eye-to-HOME distances). It shortens while the camera closes on
+     * one atom, so the atom at the centre stays the subject and the molecule behind it recedes.
+     */
+    fogLength: 6 - 4.8 * smooth(-8.6, -9.6, s),
   }
 }
 
