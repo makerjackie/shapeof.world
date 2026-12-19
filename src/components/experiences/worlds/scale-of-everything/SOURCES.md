@@ -124,8 +124,10 @@ test the engine, not measurements.
   navy tracksuit) and `shoes05`, hair `short02`, eyes `high-poly`, `eyebrow001`,
   `eyelashes01`, the default rig. The hand targets `jujube_knobby_knuckles` and
   `mindfront_hand_fingers_correction` come from the *Hands 01* asset pack
-  (`hands01_cc0.zip`, MakeHuman community asset packs, released as CC0 at pack level; the
-  `.target` files themselves carry no header).
+  (https://files.makehumancommunity.org/asset_packs/hands01/hands01_cc0.zip, MakeHuman
+  community asset packs; targets by the community authors *jujube* and *mindfront*). The pack is
+  distributed as the CC0 edition (`_cc0`); the `.target` files themselves carry no licence
+  header, so the CC0 status rests on the pack's distribution (to be confirmed by the hub).
   Licence: **CC0 1.0** (the header in each `.mhclo`/`.mhmat`/`.obj` file of the asset packs
   installed with [MPFB](http://static.makehumancommunity.org/mpfb.html);
   [CC0 1.0 deed](https://creativecommons.org/publicdomain/zero/1.0/)). Credit (not required):

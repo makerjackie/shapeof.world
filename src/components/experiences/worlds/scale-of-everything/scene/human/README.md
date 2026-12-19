@@ -22,7 +22,7 @@ Nothing fades by scale band: every detail is weighted by its projected size (`de
 ## Pipeline (`tools/human/run_human.sh`, Blender 5.2 + MPFB 2.0.18, M4 mini)
 
 `build` (MakeHuman model, expression units) → `pose` → `bake` (`bake_hand.py`: top-down hand
-renders; `bake_person.py`: atlas, light maps, grass maps) → `author` (`author_hand.py`,
+renders; `bake_person.py`: atlas, light maps, grass maps; `dome.py`: the person's empty sphere over the hand, the node's hole) → `author` (`author_hand.py`,
 `author_person.py`: skin normalised to the shared `SKIN`, tracksuit recolour, WebP/Draco;
 `gen_layout.py` writes `engine/human-layout.ts`). Copy `out/v1/*` to
 `public/assets/scale-of-everything/human/v1/` and the layout to `engine/`.
