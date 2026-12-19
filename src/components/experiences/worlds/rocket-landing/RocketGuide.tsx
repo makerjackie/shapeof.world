@@ -39,7 +39,7 @@ export const GUIDE_STOPS: ReadonlyArray<GuideStop> = [
   },
   {
     phase: 'flip',
-    title: '在 60 千米高处掉头',
+    title: '在 60 千米高处翻转',
     body: '关机、分离以后，空气已经极稀薄，冷气推进器把箭体翻过来，尾巴朝前。',
     durationMs: 8000,
     camera: 'orbit',
@@ -80,7 +80,7 @@ export const GUIDE_STOPS: ReadonlyArray<GuideStop> = [
   {
     phase: 'landingBurn',
     title: '悬停不了',
-    body: '这里只点一台发动机（真实任务点一到三台）。开到最低档，推力也大于快空的箭体受到的重力，所以它停不在半空，只能算准时刻点一次火。看金色那一行和受力面板：最小推力 ÷ 重力始终大于 1。',
+    body: '这里只点一台发动机（真实任务点一到三台）。开到最低档，推力也大于快空的箭体受到的重力，所以它停不在半空，不能先停住再慢慢落，只能一次烧到底。看金色那一行和受力面板：最小推力 ÷ 重力始终大于 1。',
     durationMs: 10000,
     camera: 'legs',
     at: { event: 'touchdown', offset: -12 },
@@ -89,8 +89,8 @@ export const GUIDE_STOPS: ReadonlyArray<GuideStop> = [
   },
   {
     phase: 'legs',
-    title: '速度和高度同时到零',
-    body: '油门能在 60% 到 100% 之间调，能补回一点误差；但推力始终大于重力，速度只能在落地那一刻到零。对比图里：提前点火会停在半空再飞上去，推迟点火会撞上甲板。',
+    title: '有一个点火窗口',
+    body: '悬停不了，但点火时刻不止一个：油门能在 60% 到 100% 之间调，提前约 9 秒到推迟约 10 秒点火都还能落稳。太早，烧得久，推进剂不够；太晚，开到满油门也减不下来。窗口里每个时刻要的油门都不一样，所以制导要边烧边算，让速度和高度同时到零。',
     durationMs: 11000,
     camera: 'deck',
     at: { event: 'touchdown', offset: -5 },

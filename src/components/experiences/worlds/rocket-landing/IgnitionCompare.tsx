@@ -1,13 +1,118 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 
-import { useI18n } from '~/i18n/index'
 import { useExperienceI18n } from '~/i18n/experience'
 
-import { fixed, MINUS } from './format'
+import { fixed, MINUS, templateParts } from './format'
 import { COMPARE_OFFSETS, compareIgnition, type CompareCase, type CompareOffset } from './ignition-compare'
+import { QUOTED_OFFSETS, referenceWindow, windowPoint, type ReferenceWindow } from './ignition-window'
 import type { Mission } from './mission'
 
-/** Chart window: seconds around the on-time touchdown, and height in metres. */
+/** Which page of the panel: the window (throttle free) or the special case (throttle held). */
+export type CompareView = 'window' | 'fixed'
+
+/** A sentence already through the dictionary, its {placeholders} filled and the numbers set in bold. */
+function Sentence({ text, values }: { text: string; values: Record<string, string> }): ReactNode {
+  return templateParts(text, values).map((part, index) => (part.value ? <b key={index}>{part.text}</b> : part.text))
+}
+
+const percent = (fraction: number) => `${Math.round(fraction * 100)}%`
+const seconds = (value: number) => `${Math.round(Math.abs(value))}`
+const kilometres = (metres: number) => fixed(metres / 1000, 1)
+
+// --- The window: the throttle one burn needs, against the ignition moment ------------------
+
+const WIN = { w: 340, h: 150, left: 52, right: 10, top: 12, bottom: 26, t0: -14, t1: 14, k0: 0.5, k1: 1.15 }
+const wx = (t: number) => WIN.left + ((t - WIN.t0) / (WIN.t1 - WIN.t0)) * (WIN.w - WIN.left - WIN.right)
+const wy = (k: number) => WIN.top + (1 - (Math.min(WIN.k1, Math.max(WIN.k0, k)) - WIN.k0) / (WIN.k1 - WIN.k0)) * (WIN.h - WIN.top - WIN.bottom)
+
+/** The needed throttle as a line, from `from` to `to` s; it stops where it leaves the top of the chart. */
+function curve(points: ReferenceWindow['points'], from: number, to: number): string {
+  let d = ''
+  let previous: ReferenceWindow['points'][number] | null = null
+  for (const p of points) {
+    if (p.offset < from - 1e-6 || p.offset > to + 1e-6) continue
+    if (p.throttle > WIN.k1) {
+      if (previous) {
+        const k = (WIN.k1 - previous.throttle) / (p.throttle - previous.throttle)
+        d += `L${wx(previous.offset + (p.offset - previous.offset) * k).toFixed(1)} ${wy(WIN.k1).toFixed(1)}`
+      }
+      break
+    }
+    d += `${d ? 'L' : 'M'}${wx(p.offset).toFixed(1)} ${wy(p.throttle).toFixed(1)}`
+    previous = p
+  }
+  return d
+}
+
+function WindowView({ mission }: { mission: Mission }) {
+  const tx = useExperienceI18n()
+  // About 30-70 ms of arithmetic: let the panel open first.
+  const [data, setData] = useState<ReferenceWindow | null>(null)
+  useEffect(() => {
+    const id = window.setTimeout(() => setData(referenceWindow(mission)), 16)
+    return () => window.clearTimeout(id)
+  }, [mission])
+  if (!data) return <p className="rl-compare-axes">{tx('正在计算…')}</p>
+  const at = (offset: number) => windowPoint(data, offset)?.throttle ?? NaN
+  const first = data.points.find((p) => p.verdict === 'ok')?.offset ?? 0
+  const last = [...data.points].reverse().find((p) => p.verdict === 'ok')?.offset ?? 0
+  return (
+    <>
+      <svg viewBox={`0 0 ${WIN.w} ${WIN.h}`} role="img" aria-label={tx('点火时刻和落稳要的油门：中间一段在 60% 到 100% 之间，就是窗口')}>
+        <rect x={wx(data.early)} y={WIN.top} width={wx(data.late) - wx(data.early)} height={WIN.h - WIN.top - WIN.bottom} className="rl-window-band" />
+        {[0.6, 1].map((k) => (
+          <g key={k}>
+            <line x1={WIN.left} x2={WIN.w - WIN.right} y1={wy(k)} y2={wy(k)} className="rl-chart-limit" />
+            <text x={WIN.left - 6} y={wy(k) + 5} textAnchor="end" className="rl-chart-label">
+              {percent(k)}
+            </text>
+          </g>
+        ))}
+        {[-10, -5, 0, 5, 10].map((t) => (
+          <text key={t} x={wx(t)} y={WIN.h - 6} textAnchor="middle" className="rl-chart-label">
+            {t === 0 ? '0' : `${t < 0 ? MINUS : '+'}${Math.abs(t)}`}
+          </text>
+        ))}
+        <path d={curve(data.points, WIN.t0, first)} className="rl-chart-early is-out" />
+        <path d={curve(data.points, last, WIN.t1)} className="rl-chart-late is-out" />
+        <path d={curve(data.points, first, last)} className="rl-chart-on" />
+        {QUOTED_OFFSETS.map((offset) => (
+          <circle key={offset} cx={wx(offset)} cy={wy(at(offset))} r={3.5} className="rl-chart-quoted" />
+        ))}
+        <circle cx={wx(0)} cy={wy(at(0))} r={4.5} className="rl-chart-on-dot" />
+        <text x={(wx(data.early) + wx(data.late)) / 2} y={WIN.top + 15} textAnchor="middle" className="rl-chart-label rl-chart-window">
+          {tx('窗口')}
+        </text>
+      </svg>
+      <p className="rl-compare-axes">{tx('横轴：比参考飞行早（−）或晚（+）几秒点火；纵轴：落稳要的油门。')}</p>
+      <p className="rl-compare-key">
+        <Sentence
+          text={tx('提前 {early} 秒到推迟 {late} 秒点火都能落稳（离海面 {high} 到 {low} 千米）。参考飞行在 {ref} 千米点火。')}
+          values={{ early: seconds(data.early), late: seconds(data.late), high: kilometres(data.earlyAltitude), low: kilometres(data.lateAltitude), ref: kilometres(data.ignitionAltitude) }}
+        />
+      </p>
+      <p className="rl-compare-lead">
+        <Sentence
+          text={tx('每个时刻要的油门都不一样：提前 2 秒要 {k1}，按时 {k0}，推迟 2 秒要 {k2}，推迟 10 秒要 {k3}。所以要算，而且要边烧边算。')}
+          values={{ k1: percent(at(-2)), k0: percent(at(0)), k2: percent(at(2)), k3: percent(at(10)) }}
+        />
+      </p>
+      <ul className="rl-compare-why rl-more">
+        <li className="is-early">
+          <Sentence text={tx('太早：烧得久，一部分推进剂只用来托住重量，剩下的 {fuel} 吨不够烧到底。')} values={{ fuel: fixed(data.propellantOnBoard / 1000, 1) }} />
+        </li>
+        <li className="is-late">{tx('太晚：开到 100% 也减不下来，撞上甲板。')}</li>
+      </ul>
+      <p className="rl-compare-note rl-more">{tx('悬停不了：最低档的推力也大于重力，所以不能先停在半空再慢慢落，只能一次烧到底。')}</p>
+      <p className="rl-compare-note rl-more">
+        {tx('示意：只算竖直方向，一次点火从头到尾一档油门；参考飞行的制导边烧边调，能落稳的范围差不多（约提前 10 秒到推迟 10 秒）。')}
+      </p>
+    </>
+  )
+}
+
+// --- The special case: the throttle held still ---------------------------------------------
+
 const T_FROM = -12
 const T_TO = 4
 const H_TOP = 1000
@@ -32,47 +137,23 @@ function chartPath(points: CompareCase['points'], shift: number): string {
   return d
 }
 
-/**
- * "What if the engine lit early, or late?": height against time for the same fall lit on time,
- * `offset` seconds early and `offset` seconds late (ignition-compare.ts).
- */
-export function IgnitionCompare({
-  mission,
-  offset,
-  onOffset,
-  onClose,
-}: {
-  mission: Mission
-  offset: CompareOffset
-  onOffset: (offset: CompareOffset) => void
-  onClose: () => void
-}) {
+function FixedView({ mission, offset, onOffset }: { mission: Mission; offset: CompareOffset; onOffset: (offset: CompareOffset) => void }) {
   const tx = useExperienceI18n()
-  const { locale } = useI18n()
-  const english = locale === 'en'
-  const [more, setMore] = useState(false)
   const c = useMemo(() => compareIgnition(mission, offset), [mission, offset])
   // Time axis: zero at the on-time touchdown.
   const shift = c.onTime.endTime
   const earlyStop = c.early.endTime - shift
   const lateHit = c.late.endTime - shift
-  const colon = english ? ': ' : '：'
-  const lit = (h: number) => (english ? ` (lit at ${fixed(h / 1000, 2)} km)` : `（${fixed(h / 1000, 2)} km ${tx('点火')}）`)
+  const d = `${offset}`
   return (
-    <section className={`rl-panel rl-compare ${more ? 'is-more' : ''}`} aria-label={tx('如果点火早了或晚了')}>
-      <header className="rl-panel-head">
-        <h3>{tx('如果点火早了或晚了')}</h3>
-        <div className="rl-compare-offsets" role="group" aria-label={tx('点火早晚多少秒')}>
-          {COMPARE_OFFSETS.map((value) => (
-            <button key={value} type="button" aria-pressed={value === offset} onClick={() => onOffset(value)}>
-              ±{value} s
-            </button>
-          ))}
-        </div>
-        <button type="button" className="rl-panel-close" aria-label={tx('关闭')} onClick={onClose}>
-          ×
-        </button>
-      </header>
+    <>
+      <div className="rl-compare-offsets" role="group" aria-label={tx('点火早晚多少秒')}>
+        {COMPARE_OFFSETS.map((value) => (
+          <button key={value} type="button" aria-pressed={value === offset} onClick={() => onOffset(value)}>
+            ±{value} s
+          </button>
+        ))}
+      </div>
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={tx('三条高度随时间变化的曲线：按时点火、提前点火、推迟点火')}>
         {[0, 500, 1000].map((h) => (
           <g key={h}>
@@ -96,35 +177,64 @@ export function IgnitionCompare({
         ) : null}
         <circle cx={px(0)} cy={py(0)} r={4} className="rl-chart-on-dot" />
       </svg>
-      <p className="rl-compare-axes">{tx('高度随时间；0 s 是按时点火的那次触地。')}</p>
+      <p className="rl-compare-axes">
+        <Sentence text={tx('油门固定在 {k}（从 {ref} 千米点火正好落地的那一档），一直不调。高度随时间；0 s 是按时点火的那次触地。')} values={{ k: percent(c.throttle), ref: kilometres(c.onTime.ignitionAltitude) }} />
+      </p>
       <ul className="rl-compare-cases">
         <li className="is-early">
-          <b>
-            {tx('提前')} {offset} s
-          </b>
-          <span className="rl-more">{lit(c.early.ignitionAltitude)}</span>
-          {colon}
-          {tx('在')} <b>{Math.round(c.early.stopAltitude)} m</b> {tx('高处停住，又往上飞')}
+          <Sentence text={tx('提前 {d} 秒：在 {h} 米高处停住，又往上飞')} values={{ d, h: `${Math.round(c.early.stopAltitude)}` }} />
         </li>
-        <li className="is-on">
-          <b>{tx('按时')}</b>
-          <span className="rl-more">{lit(c.onTime.ignitionAltitude)}</span>
-          {colon}
-          {tx('速度和高度一起到零')}
-        </li>
+        <li className="is-on">{tx('按时：速度和高度一起到零')}</li>
         <li className="is-late">
-          <b>
-            {tx('推迟')} {offset} s
-          </b>
-          <span className="rl-more">{lit(c.late.ignitionAltitude)}</span>
-          {colon}
-          {tx('还以')} <b>{Math.round(c.late.impactSpeed)} m/s</b> {tx('撞上甲板')}
+          <Sentence text={tx('推迟 {d} 秒：还以 {v} 米每秒撞上甲板')} values={{ d, v: `${Math.round(c.late.impactSpeed)}` }} />
         </li>
       </ul>
       <p className="rl-compare-note rl-more">
-        {tx('只算竖直方向，油门固定在')} {Math.round(c.throttle * 100)}%
-        {tx('（这次着陆点火的平均值），示意。真实的制导会边烧边调油门，能补回一部分误差；但最低档的推力也大于重力，差得多了照样停在半空或撞上甲板。')}
+        {tx('提前的那条停在半空又往上飞：悬停不了，最低档的推力也大于重力。油门能调时，这些时刻都在窗口里（见“油门可调”）；这一页只说明差一两秒、油门又不调，就落不稳。')}
       </p>
+    </>
+  )
+}
+
+/**
+ * The ignition window: when can one burn still land, with the throttle anywhere between its lowest
+ * setting and full (ignition-window.ts); and the special case with the throttle held still
+ * (ignition-compare.ts), where a second or two either way misses.
+ */
+export function IgnitionCompare({
+  mission,
+  view,
+  onView,
+  offset,
+  onOffset,
+  onClose,
+}: {
+  mission: Mission
+  view: CompareView
+  onView: (view: CompareView) => void
+  offset: CompareOffset
+  onOffset: (offset: CompareOffset) => void
+  onClose: () => void
+}) {
+  const tx = useExperienceI18n()
+  const [more, setMore] = useState(false)
+  return (
+    <section className={`rl-panel rl-compare is-${view} ${more ? 'is-more' : ''}`} aria-label={tx('点火窗口')}>
+      <header className="rl-panel-head">
+        <h3>{tx('点火窗口')}</h3>
+        <div className="rl-compare-views" role="group" aria-label={tx('油门调不调')}>
+          <button type="button" aria-pressed={view === 'window'} onClick={() => onView('window')}>
+            {tx('油门可调')}
+          </button>
+          <button type="button" aria-pressed={view === 'fixed'} onClick={() => onView('fixed')}>
+            {tx('油门不调')}
+          </button>
+        </div>
+        <button type="button" className="rl-panel-close" aria-label={tx('关闭')} onClick={onClose}>
+          ×
+        </button>
+      </header>
+      {view === 'window' ? <WindowView mission={mission} /> : <FixedView mission={mission} offset={offset} onOffset={onOffset} />}
       <button type="button" className="rl-more-toggle" aria-expanded={more} onClick={() => setMore(!more)}>
         {more ? tx('收起说明') : tx('更多说明')}
       </button>

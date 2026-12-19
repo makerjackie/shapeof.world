@@ -8,6 +8,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
 } from 'react'
+import { flushSync } from 'react-dom'
 
 import type { ExperienceControls } from '~/components/ExperienceShell'
 import { GUIDE_AUTOPLAY_STATE_EVENT, replayGuide } from '~/components/experiences/GuideTour'
@@ -17,10 +18,12 @@ import { useI18n } from '~/i18n/index'
 import { useExperienceI18n } from '~/i18n/experience'
 import { readBoolean, readNumber, type ShareState } from '~/lib/share-state'
 
+import { ClassroomCard } from './ClassroomCard'
+import { classroomQuestions, type ClassroomMoment, type ClassroomQuestion } from './classroom'
 import { fixed, missionClock, signed, thousands } from './format'
 import { ForcesPanel } from './ForcesPanel'
 import { COMPARE_OFFSETS, type CompareOffset } from './ignition-compare'
-import { IgnitionCompare } from './IgnitionCompare'
+import { IgnitionCompare, type CompareView } from './IgnitionCompare'
 import { forcesAt, PHASE_IDS, phaseAt, referenceMission, referenceMissionBuildMs, sampleMission, type PhaseId } from './mission'
 import { PHASE_COPY } from './phases'
 import { RocketGuide, type GuidePanel, type GuideStop } from './RocketGuide'
@@ -36,18 +39,30 @@ const EVENT_LEAD = 0.25
 const LOOP_BEFORE = 20
 const LOOP_AFTER = 4
 /**
- * Where the page opens, seconds before touchdown: the low tracking shot as the legs open (wide
- * screens) or the stern camera just before touchdown (tall screens). The posters are these
- * frames, so the first picture and the loading picture are the same.
+ * Where the page opens, seconds before touchdown (shots.ts OPENING). The posters are that frame,
+ * so the first picture and the loading picture are the same.
  */
 const OPENING_LANDSCAPE = OPENING.beforeTouchdown
 const OPENING_PORTRAIT = OPENING.beforeTouchdown
-/** The opening shows the picture and the title alone this long after the first live frame, ms. */
-const INTRO_MS = 3000
-/** If the scene never reports a finished frame (slow device, no WebGL), show the controls anyway, ms. */
-const INTRO_FALLBACK_MS = 12000
+/**
+ * The opening, counted from when the page started to load: the picture and the title alone,
+ * then (at TITLE_ONLY_MS) the fewest controls (play, timeline, the main buttons) and one line
+ * of hint; everything else when the user moves, taps or presses a key, once the first
+ * touchdown has played, or at MINIMAL_UNTIL_MS at the latest.
+ */
+const TITLE_ONLY_MS = 3500
+const MINIMAL_UNTIL_MS = 14000
+/** The first touchdown of the opening has played this long before the rest fades in, s. */
+const REVEAL_AFTER_TOUCHDOWN = 1.5
+/** The hint line stays this long unless the user does something first, ms. */
+const HINT_MS = 10000
+/** Shared with the shell's GhostHint: once seen, the hint does not come back. */
+const HINT_KEY = `oneworld.ghost.${WORLD_ID}.v1`
 /** The poster fades out over this long once the live picture is ready; playback starts after it, ms. */
 const POSTER_FADE_MS = 200
+/** On phones, these seconds around touchdown the instruments shrink to one line (the fire and deck are there). */
+const CLEAR_BEFORE = 4
+const CLEAR_AFTER = 2.5
 const CAMERA_MODES: ReadonlyArray<CameraMode> = [...SHOT_IDS, 'orbit']
 /** The three cameras on and near the droneship frame the last seconds only. */
 const SHIP_SHOTS: ReadonlySet<CameraMode> = new Set<CameraMode>(['legs', 'deck', 'phone'])
@@ -72,6 +87,8 @@ const CAMERA_ALIASES: Record<string, CameraMode | 'auto'> = {
   orbit: 'orbit',
   free: 'orbit',
 }
+
+type IntroStage = 'title' | 'minimal' | 'full'
 
 /**
  * Free-camera state the share link can carry (`va`, `ve`, `vd`: azimuth and elevation in
@@ -104,6 +121,22 @@ function speedText(value: number) {
 
 function isPortrait() {
   return typeof window !== 'undefined' && window.innerWidth < window.innerHeight
+}
+
+function hintSeen() {
+  try {
+    return window.localStorage.getItem(HINT_KEY) === 'done'
+  } catch {
+    return true
+  }
+}
+
+function rememberHint() {
+  try {
+    window.localStorage.setItem(HINT_KEY, 'done')
+  } catch {
+    /* private mode: it may show again */
+  }
 }
 
 /** Phones (portrait, or held sideways): panels sit with the instruments instead of at the side. */
@@ -151,6 +184,7 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
   const { locale } = useI18n()
   const english = locale === 'en'
   const mission = useMemo(referenceMission, [])
+  const questions = useMemo(() => classroomQuestions(mission), [mission])
   const touchdown = mission.events.touchdown
   const loopWindow = useMemo<LoopWindow>(() => ({ start: touchdown - LOOP_BEFORE, end: touchdown + LOOP_AFTER }), [touchdown])
   const incoming = useIncomingShareState()
@@ -165,7 +199,10 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
   const initialCamera: CameraMode =
     camIn && camIn !== 'auto' && (inLanding || !SHIP_SHOTS.has(camIn)) ? camIn : inLanding ? 'legs' : 'orbit'
   const initialPanel: GuidePanel = readBoolean(incoming, 'f', false) ? 'forces' : incoming.cmp !== undefined ? 'compare' : 'none'
+  // `cmp:w` opens the window page; `cmp:0.5/1/2` the held-throttle page with that offset.
+  const initialView: CompareView = incoming.cmp !== undefined && incoming.cmp !== 'w' ? 'fixed' : 'window'
   const initialOffset: CompareOffset = COMPARE_OFFSETS.find((value) => value === Number(incoming.cmp)) ?? 1
+  const initialQuestion = questions.find((q) => String(q.id) === incoming.q)?.id ?? null
 
   const timeRef = useRef(initialTime)
   const [time, setTime] = useState(initialTime)
@@ -185,10 +222,14 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
   const [atmosphereMs, setAtmosphereMs] = useState<number | null>(null)
   const [guideActive, setGuideActive] = useState(false)
   const [panel, setPanel] = useState<GuidePanel>(initialPanel)
+  const [compareView, setCompareView] = useState<CompareView>(initialView)
   const [compareOffset, setCompareOffset] = useState<CompareOffset>(initialOffset)
+  const [question, setQuestion] = useState<ClassroomQuestion['id'] | null>(initialQuestion)
   const [detailsOpen, setDetailsOpen] = useState(false)
-  /** The opening: only the picture and the title until the first seconds have played. */
-  const [intro, setIntro] = useState(!shared)
+  /** The opening: the title alone, then the fewest controls, then everything. */
+  const [stage, setStage] = useState<IntroStage>(shared ? 'full' : 'title')
+  const stageRef = useRef<IntroStage>(stage)
+  const [hint, setHint] = useState(false)
   /** A ship camera asked for outside the landing seconds: offer the jump instead of making it. */
   const [cameraPrompt, setCameraPrompt] = useState<CameraMode | 'auto' | null>(null)
   // Measured on this device after mount (rendering it during hydration would mismatch the server).
@@ -201,6 +242,7 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
   const compact = useCompactLayout()
   const autoplayRef = useRef(false)
   const tookControlRef = useRef(false)
+  const hintRef = useRef(false)
 
   const setPlay = useCallback((value: boolean) => {
     playingRef.current = value
@@ -225,6 +267,11 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
     cameraModeRef.current = mode
     setCameraModeState(mode)
   }, [])
+  const showHint = useCallback((value: boolean) => {
+    if (!value && hintRef.current) rememberHint()
+    hintRef.current = value
+    setHint(value)
+  }, [])
   const seek = useCallback(
     (value: number) => {
       const next = Math.min(mission.duration, Math.max(0, value))
@@ -245,11 +292,13 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
     },
     [mission.duration, loopWindow.start, setLoop, setAutoCut, setCameraMode],
   )
+  /** Anything the user does: the whole interface is there from now on, and the hint goes. */
   const interact = useCallback(() => {
     controls.registerInteraction()
     tookControlRef.current = true
-    setIntro(false)
-  }, [controls])
+    setStage('full')
+    showHint(false)
+  }, [controls, showHint])
 
   useEffect(() => {
     const query = new URLSearchParams(window.location.search)
@@ -261,18 +310,59 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
     // The opening plays from the first finished frame (the clock waits for the picture); a
     // shared moment, a capture and reduced motion hold still and show the controls at once.
     autoplayRef.current = !capture && !media.matches && !shared
-    if (!autoplayRef.current) setIntro(false)
-    const fallback = window.setTimeout(() => setIntro(false), INTRO_FALLBACK_MS)
+    const timers: Array<number> = []
+    if (!autoplayRef.current) {
+      setStage('full')
+      // Reduced motion still gets the one-line hint (it does not move); captures and shared
+      // moments do not.
+      if (!capture && !shared && !hintSeen()) showHint(true)
+    } else {
+      const since = performance.now()
+      timers.push(
+        window.setTimeout(
+          () => {
+            setStage((current) => (current === 'title' ? 'minimal' : current))
+            if (!tookControlRef.current && !hintSeen()) showHint(true)
+          },
+          Math.max(0, TITLE_ONLY_MS - since),
+        ),
+        window.setTimeout(() => setStage('full'), Math.max(0, MINIMAL_UNTIL_MS - since)),
+      )
+    }
     const sync = () => {
       setReducedMotion(media.matches)
       if (media.matches) setPlay(false)
     }
     media.addEventListener('change', sync)
+    // Any key, anywhere on the page (Tab from the site header included), brings in every
+    // control at once (synchronously, before the browser moves the focus), so keyboard users
+    // never tab past hidden ones.
+    const reveal = () => {
+      if (stageRef.current !== 'full') flushSync(() => setStage('full'))
+    }
+    window.addEventListener('keydown', reveal, true)
     return () => {
       media.removeEventListener('change', sync)
-      window.clearTimeout(fallback)
+      window.removeEventListener('keydown', reveal, true)
+      timers.forEach((id) => window.clearTimeout(id))
     }
-  }, [setPlay, shared])
+  }, [setPlay, shared, showHint])
+
+  useEffect(() => {
+    stageRef.current = stage
+  }, [stage])
+
+  // The hint line goes by itself after a while.
+  useEffect(() => {
+    if (!hint) return
+    const id = window.setTimeout(() => showHint(false), HINT_MS)
+    return () => window.clearTimeout(id)
+  }, [hint, showHint])
+
+  // The first touchdown of the opening has played: bring in the rest.
+  useEffect(() => {
+    if (stage === 'minimal' && time >= touchdown + REVEAL_AFTER_TOUCHDOWN && time <= touchdown + LOOP_AFTER) setStage('full')
+  }, [stage, time, touchdown])
 
   const onFirstFrame = useCallback(() => {
     setFirstFrameMs(performance.now())
@@ -281,13 +371,6 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
       if (autoplayRef.current && !tookControlRef.current) setPlay(true)
     }, POSTER_FADE_MS)
   }, [setPlay])
-
-  // Title alone for the first seconds of the live picture, then the controls fade in.
-  useEffect(() => {
-    if (firstFrameMs === null || !intro) return
-    const id = window.setTimeout(() => setIntro(false), INTRO_MS)
-    return () => window.clearTimeout(id)
-  }, [firstFrameMs, intro])
 
   // A shared free view, once the scene can take it.
   useEffect(() => {
@@ -409,34 +492,54 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
     if (mode === 'auto') setAutoCut(true)
     else applyCamera(mode)
   }, [cameraPrompt, loopWindow.start, setLoop, setAutoCut, applyCamera])
-  const onGuideStep = useCallback(
-    (stop: GuideStop) => {
-      setIntro(false)
+  /** Put the picture at a moment, paused, with a camera and a panel: tour acts and classroom jumps. */
+  const goTo = useCallback(
+    (target: number, camera: CameraMode, nextPanel: GuidePanel, play: boolean) => {
+      setStage('full')
       setCameraPrompt(null)
       setAutoCut(false)
-      const target = Math.min(mission.duration, Math.max(0, mission.events[stop.at.event] + stop.at.offset))
-      const inWindow = target >= loopWindow.start - 1e-6
+      const at = Math.min(mission.duration, Math.max(0, target))
+      const inWindow = at >= loopWindow.start - 1e-6
       setLoop(inWindow)
-      timeRef.current = target
-      setTime(target)
-      const camera: CameraMode = SHIP_SHOTS.has(stop.camera) && !inWindow ? 'orbit' : stop.camera
-      setCameraMode(camera)
-      if (camera === 'orbit') sceneHandle.current?.resetCamera(false)
-      setPanel(stop.panel)
-      setPlaybackSpeed(stop.speed)
-      setPlay(true)
+      timeRef.current = at
+      setTime(at)
+      const shot: CameraMode = SHIP_SHOTS.has(camera) && !inWindow ? 'orbit' : camera
+      setCameraMode(shot)
+      if (shot === 'orbit') sceneHandle.current?.resetCamera(false)
+      setPanel(nextPanel)
+      setPlay(play)
     },
-    [mission, loopWindow.start, setLoop, setAutoCut, setCameraMode, setPlay, setPlaybackSpeed],
+    [mission.duration, loopWindow.start, setLoop, setAutoCut, setCameraMode, setPlay],
   )
+  const onGuideStep = useCallback(
+    (stop: GuideStop) => {
+      setQuestion(null)
+      if (stop.panel === 'compare') setCompareView('window')
+      goTo(mission.events[stop.at.event] + stop.at.offset, stop.camera, stop.panel, true)
+      setPlaybackSpeed(stop.speed)
+    },
+    [mission, goTo, setPlaybackSpeed],
+  )
+  const goToMoment = useCallback(
+    (moment: ClassroomMoment) => {
+      interact()
+      goTo(moment.t, moment.camera, 'forces', false)
+    },
+    [interact, goTo],
+  )
+  const togglePlay = useCallback(() => {
+    if (!playingRef.current && !loopRef.current && timeRef.current >= mission.duration - 0.05) seek(0)
+    setPlay(!playingRef.current)
+  }, [mission.duration, seek, setPlay])
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      const stage = rootRef.current?.closest('.experience-stage') ?? rootRef.current
-      if (!ownsExperienceStageInput(stage, event)) return
+      const host = rootRef.current?.closest('.experience-stage') ?? rootRef.current
+      if (!ownsExperienceStageInput(host, event)) return
       if (event.key === ' ') {
         event.preventDefault()
         interact()
-        setPlay(!playingRef.current)
+        togglePlay()
       } else if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
         event.preventDefault()
         interact()
@@ -463,23 +566,25 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [interact, jumpBy, seek, setPlay, chooseCamera, chooseAuto, startLanding, loopWindow])
+  }, [interact, jumpBy, seek, togglePlay, chooseCamera, chooseAuto, startLanding, loopWindow])
 
-  // Esc closes the world's own layers first (prompt, then panel), as the tour does: capture
-  // phase, and preventDefault so the shell leaves this Esc alone.
+  // Esc closes the world's own layers first (prompt, then panel, then the classroom card), as
+  // the tour does: capture phase, and preventDefault so the shell leaves this Esc alone.
   useEffect(() => {
-    if (!cameraPrompt && panel === 'none') return
+    if (!cameraPrompt && panel === 'none' && question === null && !hint) return
     const onEscape = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.defaultPrevented) return
-      const stage = rootRef.current?.closest('.experience-stage') ?? rootRef.current
-      if (!stage || stage.closest('[inert]')) return
+      const host = rootRef.current?.closest('.experience-stage') ?? rootRef.current
+      if (!host || host.closest('[inert]')) return
       event.preventDefault()
       if (cameraPrompt) setCameraPrompt(null)
-      else setPanel('none')
+      else if (panel !== 'none') setPanel('none')
+      else if (question !== null) setQuestion(null)
+      else showHint(false)
     }
     window.addEventListener('keydown', onEscape, true)
     return () => window.removeEventListener('keydown', onEscape, true)
-  }, [cameraPrompt, panel])
+  }, [cameraPrompt, panel, question, hint, showHint])
 
   const toTouchdown = touchdown - time
   // The last twentieth of a second reads as touchdown, not "0.0 s to touchdown · legs".
@@ -488,7 +593,8 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
   const view = cameraMode === 'orbit' && !autoCut ? ((sceneHandle.current as ViewHandle | null)?.getFreeView?.() ?? null) : null
   const shareState: ShareState = { t: Math.round(time * 10) / 10, ph: phase, cam: autoCut ? 'auto' : cameraMode, loop: looping ? 1 : 0 }
   if (panel === 'forces') shareState.f = 1
-  if (panel === 'compare') shareState.cmp = compareOffset
+  if (panel === 'compare') shareState.cmp = compareView === 'window' ? 'w' : compareOffset
+  if (question !== null) shareState.q = question
   if (view) {
     shareState.va = Math.round(view.azimuth * 10) / 10
     shareState.ve = Math.round(view.elevation * 10) / 10
@@ -496,9 +602,9 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
   }
   useShareableState({ state: shareState, summary: `${tx('火箭回收')} · ${phaseLabel} · ${missionClock(time)}` })
 
-  const extrasRef = useScrollHint<HTMLDivElement>(looping, english)
-  const camsRef = useScrollHint<HTMLDivElement>(looping, english, cameraMode, autoCut)
-  const phasesRef = useScrollHint<HTMLDivElement>(looping, english)
+  const extrasRef = useScrollHint<HTMLDivElement>(looping, english, stage)
+  const camsRef = useScrollHint<HTMLDivElement>(looping, english, cameraMode, autoCut, stage)
+  const phasesRef = useScrollHint<HTMLDivElement>(looping, english, stage)
 
   const height = heightReadout(sample.altitude)
   const touchedDown = time >= touchdown
@@ -511,6 +617,10 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
   const throttlePercent = sample.engines > 0 ? Math.round(sample.throttle * 100) : null
   const horizontal = sample.horizontalSpeed
   const colon = english ? ': ' : '：'
+  // Phones, the last seconds playing: the instruments step out of the fire and the deck.
+  const clear =
+    compact && panel === 'none' && question === null && looping && playing && time > touchdown - CLEAR_BEFORE && time < touchdown + CLEAR_AFTER
+  const activeQuestion = questions.find((q) => q.id === question) ?? null
 
   const panelView =
     panel === 'forces' ? (
@@ -518,6 +628,11 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
     ) : panel === 'compare' ? (
       <IgnitionCompare
         mission={mission}
+        view={compareView}
+        onView={(value) => {
+          interact()
+          setCompareView(value)
+        }}
         offset={compareOffset}
         onOffset={(value) => {
           interact()
@@ -528,6 +643,14 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
     ) : null
 
   const onRangeKey = (event: ReactKeyboardEvent<HTMLInputElement>) => {
+    // Space plays and pauses from the timeline too (a range input has no use for it).
+    if (event.key === ' ') {
+      event.preventDefault()
+      event.stopPropagation()
+      interact()
+      togglePlay()
+      return
+    }
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
     event.preventDefault()
     event.stopPropagation()
@@ -545,8 +668,10 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
         guideActive ? 'is-guided' : '',
         looping ? 'is-landing' : 'is-flight',
         firstFrameMs === null ? 'is-loading' : 'is-live',
-        intro ? 'is-intro' : '',
+        stage === 'full' ? '' : `is-intro is-intro-${stage}`,
         panel !== 'none' ? 'has-panel' : '',
+        activeQuestion && !guideActive ? 'has-question' : '',
+        clear ? 'is-clear' : '',
       ]
         .filter(Boolean)
         .join(' ')}
@@ -558,13 +683,18 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
       data-shot={shownShot}
       data-auto={autoCut ? '1' : '0'}
       data-panel={panel}
+      data-stage={stage}
       data-ready={atmosphereMs !== null}
       data-atmosphere-ms={atmosphereMs === null ? '' : Math.round(atmosphereMs)}
       data-mission-ms={missionMs === null ? '' : Math.round(missionMs)}
       data-first-frame-ms={firstFrameMs === null ? '' : Math.round(firstFrameMs)}
       onPointerDown={interact}
       onWheel={interact}
-      onKeyDown={() => setIntro(false)}
+      onPointerMove={(event) => {
+        // A mouse moving over the picture brings in the whole interface (not a finger: that is a drag).
+        if (event.pointerType === 'mouse' && stage !== 'full') setStage('full')
+      }}
+      onKeyDown={() => setStage('full')}
     >
       <SceneBoundary message={tx('三维画面未能启动，请重新载入或开启浏览器硬件加速。')}>
         <FlightScene
@@ -610,6 +740,20 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
         <p className="rl-note rl-note-top">{tx('示意：飞行剖面、落腿时刻、火焰和烟、平台外形、海况、积碳')}</p>
       </header>
 
+      {activeQuestion && !guideActive ? (
+        <ClassroomCard
+          questions={questions}
+          active={activeQuestion.id}
+          time={time}
+          onSelect={(id) => {
+            interact()
+            setQuestion(id)
+          }}
+          onMoment={goToMoment}
+          onClose={() => setQuestion(null)}
+        />
+      ) : null}
+
       {compact || panel === 'none' ? null : <aside className="rl-side">{panelView}</aside>}
 
       <div className="rl-hud" ref={hudRef}>
@@ -624,7 +768,7 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
                 </dd>
               </div>
               <div data-readout="descent">
-                <dt>{touchedDown ? tx('触地速度') : vertical > 0.05 ? tx('上升') : vertical < -0.05 ? tx('下降') : tx('竖直速度')}</dt>
+                <dt>{touchedDown ? tx('触地竖直速度') : vertical > 0.05 ? tx('上升') : vertical < -0.05 ? tx('下降') : tx('竖直速度')}</dt>
                 <dd>
                   {touchedDown ? fixed(mission.landing.touchdownSink, 1) : speedText(Math.abs(vertical))}
                   <small>m/s</small>
@@ -638,7 +782,10 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
                 </dd>
               </div>
               <div data-readout="prop">
-                <dt>{tx('一级推进剂')}</dt>
+                <dt>
+                  {tx('一级推进剂')}
+                  <span className="rl-tbd">{tx('（待核对）')}</span>
+                </dt>
                 <dd>
                   {fixed(sample.propellant / 1000, 1)}
                   <small>t</small>
@@ -665,7 +812,7 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
               </p>
             ) : null}
             {touchedDown ? (
-              <p className="rl-callout is-quiet">{tx('触地速度 1.4 m/s 是制导设定的目标（示意）。')}</p>
+              <p className="rl-callout is-quiet">{tx('触地时竖直 1.4 m/s（连水平漂移合起来 1.5 m/s）是制导设定的目标（示意）。')}</p>
             ) : landingPhase ? (
               <p className="rl-callout">
                 {tx('最小推力')}
@@ -725,6 +872,12 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
           </div>
         ) : null}
 
+        {hint ? (
+          <p className="rl-hint" role="note">
+            {compact ? tx('用手指拖动画面换个角度，拖时间轴回看任何一刻。') : tx('拖动画面换个角度，拖时间轴回看任何一刻，按空格暂停。')}
+          </p>
+        ) : null}
+
         <section className="rl-dock" aria-label={tx('飞行时间轴')}>
           <div className="rl-dock-row rl-timeline">
             <button
@@ -734,8 +887,7 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
               aria-label={playing ? tx('暂停') : tx('播放')}
               onClick={() => {
                 interact()
-                if (!playing && !looping && timeRef.current >= mission.duration - 0.05) seek(0)
-                setPlay(!playing)
+                togglePlay()
               }}
             >
               <span aria-hidden="true">{playing ? '❚❚' : '▶'}</span>
@@ -888,6 +1040,17 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
                 </button>
                 <button
                   type="button"
+                  className="rl-class-toggle"
+                  aria-pressed={question !== null}
+                  onClick={() => {
+                    interact()
+                    setQuestion(question === null ? 1 : null)
+                  }}
+                >
+                  {tx('课堂')}
+                </button>
+                <button
+                  type="button"
                   className="rl-forces-toggle"
                   aria-pressed={panel === 'forces'}
                   title={tx('受力（按 F）')}
@@ -907,7 +1070,7 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
                     setPanel(panel === 'compare' ? 'none' : 'compare')
                   }}
                 >
-                  {tx('早点火 / 晚点火')}
+                  {tx('点火窗口')}
                 </button>
                 <button
                   type="button"
