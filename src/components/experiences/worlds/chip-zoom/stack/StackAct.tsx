@@ -3,6 +3,7 @@ import { Pause, Play } from '@phosphor-icons/react'
 import type { ExperienceControls } from '~/components/ExperienceShell'
 import { useShareableState } from '~/components/experiences/useShareableState'
 import { useExperienceI18n } from '~/i18n/experience'
+import type { ShareState } from '~/lib/share-state'
 import { loadStack } from './czs'
 import { exagLabel, POSES, SHOTS, type Shot, type ShotPose } from './shots'
 import { BUILD_ORDER, STACK, thickness, type BuildLayer } from './sky130'
@@ -110,8 +111,9 @@ export function StackAct({ controls, initialShot, initialLayer, initialProgress 
     ? `${tx('正在长出：')}${layerNames[scanLayer]}`
     : titles[shot]
   // A paused scan shares the exact moment; a running one shares the layer.
-  const moment = shot === 'scan' && !playing ? { t: Math.round(frozenAt * 100) / 100, p: true } : {}
-  useShareableState({ state: { a: 'stack', v: shot, l: shot === 'scan' ? (scanLayer ?? startLayer) : startLayer, ...moment }, summary })
+  const shared: ShareState = { a: 'stack', v: shot, l: shot === 'scan' ? (scanLayer ?? startLayer) : startLayer }
+  if (shot === 'scan' && !playing) { shared.t = Math.round(frozenAt * 100) / 100; shared.p = true }
+  useShareableState({ state: shared, summary })
 
   const showLabels = ready && labels.length > 0
   return <div className="cz-stack" data-shot={shot} data-ready={ready} data-layer={scanLayer ?? ''}>
