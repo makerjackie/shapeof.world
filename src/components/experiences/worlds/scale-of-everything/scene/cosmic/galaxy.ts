@@ -61,6 +61,19 @@ float gnoise(vec2 p) {
   vec2 u = f * f * (3.0 - 2.0 * f);
   return mix(mix(ghash(i), ghash(i + vec2(1.0, 0.0)), u.x), mix(ghash(i + vec2(0.0, 1.0)), ghash(i + vec2(1.0, 1.0)), u.x), u.y);
 }
+float ghash3(vec3 p) {
+  p = fract(p * 0.1031);
+  p += dot(p, p.zyx + 31.32);
+  return fract((p.x + p.y) * p.z);
+}
+float gnoise3(vec3 p) {
+  vec3 i = floor(p);
+  vec3 f = fract(p);
+  vec3 u = f * f * (3.0 - 2.0 * f);
+  float a = mix(mix(ghash3(i), ghash3(i + vec3(1, 0, 0)), u.x), mix(ghash3(i + vec3(0, 1, 0)), ghash3(i + vec3(1, 1, 0)), u.x), u.y);
+  float b = mix(mix(ghash3(i + vec3(0, 0, 1)), ghash3(i + vec3(1, 0, 1)), u.x), mix(ghash3(i + vec3(0, 1, 1)), ghash3(i + vec3(1, 1, 1)), u.x), u.y);
+  return mix(a, b, u.z);
+}
 // Map channels (sqrt-encoded): r young, g dust, b HII, a old-star arm contrast.
 vec4 galMap(vec2 xy, float fw) {
   vec2 uv = xy / (2.0 * ${MAP_EXTENT_KPC.toFixed(1)}) + 0.5;
@@ -81,7 +94,7 @@ void galaxyAt(vec3 p, float fw, out vec3 emit, out vec3 ext) {
   vec2 ub = vec2(-0.8910065, 0.4539905);
   float a = dot(p.xy, ub);
   float b = dot(p.xy, vec2(-ub.y, ub.x));
-  float edge = smoothstep(19.0, 15.0, R);
+  float edge = smoothstep(17.5, 13.0, R);
   float hole = 1.0 - 0.55 * exp(-pow(R / 3.2, 3.0));
   float thin = exp(-R / 2.6) * sech2(z / 0.3) * (1.0 + 0.6 * m.a) * edge * hole;
   float thick = 0.12 * exp(-R / 2.0) * sech2(z / 0.9) * edge;
@@ -102,15 +115,16 @@ void galaxyAt(vec3 p, float fw, out vec3 emit, out vec3 ext) {
   float hd = 0.085 * (1.0 + R / 12.0);
   float dust = (m.g + 0.1 * (1.0 - uMapMix)) * sech2(z / hd) * exp(-R / 9.0) * edge;
   // Sub-texel detail: filaments and clumps below the map's 17 pc, only where they are > 1.5 px.
+  // 3D noise: clumps have a height too, so they do not extrude into columns in perspective.
   float w1 = smoothstep(1.5, 4.0, 0.03 / max(fw, 1e-9));
   float w2 = smoothstep(1.5, 4.0, 0.008 / max(fw, 1e-9));
   if (w1 > 0.0) {
-    float n1 = gnoise(p.xy * 33.0) * 0.65 + gnoise(p.xy * 71.0 + 7.1) * 0.35;
+    float n1 = gnoise3(p * 33.0) * 0.65 + gnoise3(p * 71.0 + 7.1) * 0.35;
     dust *= mix(1.0, 0.25 + 1.5 * n1 * n1, w1);
-    young *= mix(1.0, 0.5 + 1.0 * gnoise(p.xy * 47.0 + 3.3), w1);
+    young *= mix(1.0, 0.5 + 1.0 * gnoise3(p * 47.0 + 3.3), w1);
   }
   if (w2 > 0.0) {
-    float n2 = gnoise(p.xy * 140.0 + 1.7) * 0.6 + gnoise(p.xy * 310.0) * 0.4;
+    float n2 = gnoise3(p * 140.0 + 1.7) * 0.6 + gnoise3(p * 310.0) * 0.4;
     dust *= mix(1.0, 0.3 + 1.4 * n2, w2);
   }
   emit = old * vec3(1.0, 0.80, 0.60) + bulge * vec3(1.0, 0.74, 0.50) + young * vec3(0.55, 0.70, 1.0) * 1.6 + hii * vec3(1.0, 0.30, 0.42) * 2.2;
@@ -160,10 +174,12 @@ vec3 marchGalaxy(vec3 e, vec3 d, float pxAngle) {
   }
   return L;
 }
-// Display: fixed exposure and a soft shoulder (no clipping of the bulge).
+// Display: a logarithmic stretch (as astronomical images are stretched), so the bulge, ~100×
+// brighter than the arms, stays below white while the outer disc remains visible.
+const float GAL_WHITE = 120.0;
 vec3 galaxyTone(vec3 L, float exposure) {
   vec3 x = L * exposure;
-  return 1.0 - exp(-x);
+  return min(log(1.0 + x) / log(1.0 + GAL_WHITE), vec3(1.0));
 }
 `
 
@@ -220,7 +236,21 @@ export function eyeInNode(draw: FrameDraw): { eye: [number, number, number]; vie
   return { eye: [ex, ey, ez], viewToNode: [R[0], R[3], R[6], R[1], R[4], R[7], R[2], R[5], R[8]] }
 }
 
-export const GALAXY_EXPOSURE = 9.0
+/** Exposure for the Galaxy seen from outside: the face-on disc at the Sun's radius maps to ~1. */
+export const GALAXY_EXPOSURE = 16.0
+
+/**
+ * The camera's exposure follows where the eye is (continuously, from its height above the
+ * mid-plane in kpc; nothing is keyed to s): inside the disc the eye is adapted to the night
+ * sky, where the half-column toward the pole is a barely visible glow; above ~1.6 kpc it sees
+ * the disc's face-on surface brightness at full exposure.
+ */
+export function galaxyExposure(heightKpc: number): number {
+  const h = Math.abs(heightKpc)
+  const t = Math.min(1, Math.max(0, (h - 0.25) / (1.6 - 0.25)))
+  const w = t * t * (3 - 2 * t)
+  return GALAXY_EXPOSURE * (0.03 + 0.97 * w)
+}
 
 export const galaxyVisual: VisualFactory = (draw: FrameDraw, ctx: VisualContext): VisualInstance | null => {
   if (draw.rep !== 'sky') return null
@@ -259,6 +289,7 @@ export const galaxyVisual: VisualFactory = (draw: FrameDraw, ctx: VisualContext)
       ;(u.uTanHalf.value as Vector2).set(tanY * (fc.vp.width / fc.vp.height), tanY)
       u.uPxAngle.value = (2 * tanY) / fc.vp.height
       u.uMapMix.value = galaxyMapMix()
+      u.uExposure.value = galaxyExposure(eye[2] * kpcPerUnit)
     },
     dispose: () => {
       g.dispose()

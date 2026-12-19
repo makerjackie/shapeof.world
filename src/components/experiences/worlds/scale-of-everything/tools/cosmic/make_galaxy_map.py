@@ -207,13 +207,13 @@ def main():
     across = X * nb[0] + Y * nb[1]
     sgn = np.sign(along + 1e-9)
     offset = -sgn * (0.35 + 0.2 * np.abs(along) ** 1.2)
-    lane = np.exp(-0.5 * ((across - offset) / 0.09) ** 2)
+    lane = np.exp(-0.5 * ((across - offset) / 0.14) ** 2)
     lane *= np.clip((np.abs(along) - 0.3) / 0.4, 0, 1) * np.clip((BAR_HALF - 0.6 - np.abs(along)) / 0.8, 0, 1)
     lane *= np.clip(0.8 + 0.5 * sample(fine_grid, along * 120, across * 40), 0.3, 1.3)
-    dust = np.maximum(dust, 0.95 * lane)
+    dust = np.maximum(dust, 0.55 * lane)
     # Central molecular zone: a small dusty, star-forming blob (~200 pc).
     cmz = np.exp(-0.5 * (R / 0.16) ** 2)
-    dust = np.maximum(dust, 0.75 * cmz)
+    dust = np.maximum(dust, 0.5 * cmz)
     hii = np.maximum(hii, 0.5 * cmz)
 
     # Clusters: one-texel deposits softened to ~1.5 texels, added to the young light.
