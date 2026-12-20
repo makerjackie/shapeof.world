@@ -193,11 +193,11 @@ void main() {
 
 /** The Earth as a point (it is < 1.5 px): its blue reflected light. */
 export function earthPoint(ctx: VisualContext) {
-  return pointSprite(ctx, [0.3, 0.42, 0.6], 2.2)
+  return pointSprite(ctx, [0.55, 0.75, 1.0], 2.6)
 }
 
 export const moonVisual: VisualFactory = (draw: FrameDraw, ctx: VisualContext) => {
-  if (draw.rep === 'point') return pointSprite(ctx, [0.5, 0.5, 0.48], 2)
+  if (draw.rep === 'point') return pointSprite(ctx, [0.8, 0.79, 0.76], 2.3)
   const node = getNode(ctx.graph, draw.id)
   const r = node.radiusM / node.unitM
   const m = worldMaterial({ vertexShader: LIT_VERT, fragmentShader: MOON_FRAG, uniforms: { uMap: { value: moonTexture() }, uSunE: { value: SUN_E } } })

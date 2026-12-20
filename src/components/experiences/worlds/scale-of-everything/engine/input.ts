@@ -50,8 +50,11 @@ export function zoomState(s: number): ZoomState {
 
 /** Decades per wheel pixel (chip-zoom: 0.0012 ⇒ ~1 decade per 830 px). */
 export const WHEEL_DECADES_PER_PX = 0.0012
-/** Extra gain for trackpad pinch, which browsers deliver as wheel + ctrlKey with small deltas. */
-export const PINCH_WHEEL_GAIN = 3
+/**
+ * Gain for trackpad pinch, which browsers deliver as wheel + ctrlKey: Chrome and Safari scale the
+ * page by exp(−deltaY/100), so 1:1 with the fingers is deltaY / (100 · ln 10) decades.
+ */
+export const PINCH_WHEEL_GAIN = 1 / (100 * Math.LN10 * 0.0012)
 const LINE_PX = 16
 
 /**

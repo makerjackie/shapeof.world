@@ -34,7 +34,8 @@ describe('wheel and pinch mapping', () => {
     expect(wheelToDecades(100, 0, false, 900)).toBeCloseTo(0.12, 12)
     expect(wheelToDecades(3, 1, false, 900)).toBeCloseTo(3 * 16 * 0.0012, 12)
     expect(wheelToDecades(1, 2, false, 900)).toBeCloseTo(900 * 0.0012, 12)
-    expect(wheelToDecades(-10, 0, true, 900)).toBeCloseTo(-10 * 0.0012 * 3, 12)
+    // ctrl+wheel (trackpad pinch) is 1:1 with the page scale browsers apply, exp(−deltaY/100).
+    expect(wheelToDecades(-10, 0, true, 900)).toBeCloseTo(Math.log10(Math.exp(10 / 100)) * -1, 12)
     // About one decade per 830 px of wheel; wheel down zooms out.
     expect(wheelToDecades(833, 0, false, 900)).toBeCloseTo(1, 2)
   })

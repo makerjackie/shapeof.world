@@ -119,7 +119,9 @@ void main() {
     float tt = b - sqrt(max(disc, 0.0));
     hit = dir * tt;
     vec3 n = normalize(hit - vCentre);
-    float lit = 0.74 + 0.16 * max(0.0, dot(n, uSunDir)) + 0.10 * max(0.0, -dot(n, dir));
+    // Goodsell: flat colour per molecule, barely lit (a faint lift toward the Sun), so touching
+    // atoms merge into one molecular shape instead of a pile of shaded beads.
+    float lit = 0.93 + 0.07 * max(0.0, dot(n, uSunDir));
     col = vColor * lit;
     alpha = clamp(edge + 0.5, 0.0, 1.0);
     // Edge pixel: partial coverage of the atom's own colour (alpha to coverage). Darkening every

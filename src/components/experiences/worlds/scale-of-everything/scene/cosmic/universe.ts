@@ -186,7 +186,7 @@ export function webExposure(eyeMpc: number): number {
 export function webWeight(eyeMpc: number): number {
   if (!(eyeMpc > 0)) return 0
   const l = Math.log10(eyeMpc)
-  return smoothstep(Math.log10(0.2), Math.log10(3), l) * (1 - smoothstep(Math.log10(1500), Math.log10(6000), l))
+  return smoothstep(Math.log10(0.2), Math.log10(3), l) * (1 - smoothstep(Math.log10(700), Math.log10(4000), l))
 }
 
 /**
@@ -196,7 +196,7 @@ export function webWeight(eyeMpc: number): number {
  */
 export function glowWeight(eyeMpc: number): number {
   if (!(eyeMpc > 0)) return 0
-  return 0.16 * smoothstep(Math.log10(250), Math.log10(2000), Math.log10(eyeMpc))
+  return 0.42 * smoothstep(Math.log10(250), Math.log10(2500), Math.log10(eyeMpc))
 }
 
 /** The CMB wall's weight from the eye's distance (Mpc) and the sphere's radius (Mpc). */
@@ -205,7 +205,7 @@ export function cmbWeight(eyeMpc: number, rMpc: number): number {
   // From inside: the far wall rises behind the web as the survey shrinks (0.3 → 3 Gpc), so the
   // frame goes from the web to the web against the wall, then to the wall seen from outside.
   const ramp = smoothstep(Math.log10(300), Math.log10(3000), Math.log10(eyeMpc))
-  const inside = 0.45 * ramp
+  const inside = 0.25 * ramp
   return inside + (1 - inside) * smoothstep(0.8, 1.6, eyeMpc / rMpc)
 }
 
@@ -302,7 +302,7 @@ export const universeVisual: VisualFactory = (draw: FrameDraw, ctx: VisualContex
       ;(gu.uEye.value as Vector3).set(ex, ey, ez)
       // Once the eye is outside the tiled box (±384 Mpc) the whole crowd projects into a small
       // disc whose additive sum burned to a white ball at s ≈ 25.5: dim it as the box recedes.
-      gu.uK.value = webExposure(eyeMpc) / (1 + Math.pow(eyeMpc / 400, 1.5))
+      gu.uK.value = webExposure(eyeMpc) / (1 + Math.pow(eyeMpc / 300, 2))
       gu.uGain.value = w
       pts.visible = filled && w > 0
     },

@@ -55,6 +55,15 @@ export const OPENING_HOLD_S = 3.5
 
 /** One wheel event moves the zoom target by at most this many decades (a hard flick glides, it does not jump). */
 export const WHEEL_MAX_DECADES = 0.35
+/**
+ * Wheel budget (a token bucket): a burst of wheel events moves the target by at most
+ * WHEEL_BURST_DECADES, and a sustained scroll by at most WHEEL_RATE decades per second, so a
+ * trackpad flick (hundreds of px in half a second) never jumps a decade (C1 review round 2).
+ */
+export const WHEEL_BURST_DECADES = 0.5
+export const WHEEL_RATE = 1.0
+/** A pinch's release velocity keeps only this share as glide (the frame follows the fingers 1:1). */
+export const PINCH_GLIDE = 0.2
 
 /** Viewing pace: ~5 s per decade. The faster option is three times that. */
 export const TOUR_SPEED = 0.2
@@ -90,6 +99,8 @@ export class Controller {
 
   /** The person's framing on this screen (personSFor); the tour's PERSON_S keys land here. */
   personS = PERSON_S
+  private wheelBudget = WHEEL_BURST_DECADES
+  private wheelAt = -Infinity
 
   constructor(s: number, reducedMotion: boolean, yaw = 0, pitch = 0) {
     this.params = { ...DEFAULT_ZOOM, sMin: SPIKE_S_MIN, sMax: SPIKE_S_MAX, reducedMotion }
@@ -150,20 +161,42 @@ export class Controller {
     this.planT = 0
   }
 
-  wheel(ds: number) {
+  /** True while the view is orbited away from straight down (zoom waits until it is back). */
+  get tilted() {
+    return this.yaw !== 0 || this.pitch !== 0
+  }
+
+  wheel(ds: number, nowMs: number = performance.now()) {
     this.inputs++
     this.stop()
-    this.zoom = nudgeTarget(this.zoom, Math.max(-WHEEL_MAX_DECADES, Math.min(WHEEL_MAX_DECADES, ds)), this.params)
+    // The camera never turns while zooming: an orbited view first returns to straight down;
+    // the wheel zooms again once it is there.
+    if (this.tilted) {
+      this.resetting = true
+      return
+    }
+    const dt = Math.max(0, (nowMs - this.wheelAt) / 1000)
+    this.wheelAt = nowMs
+    this.wheelBudget = Math.min(WHEEL_BURST_DECADES, this.wheelBudget + dt * WHEEL_RATE)
+    const want = Math.max(-WHEEL_MAX_DECADES, Math.min(WHEEL_MAX_DECADES, ds))
+    const take = Math.sign(want) * Math.min(Math.abs(want), this.wheelBudget)
+    this.wheelBudget -= Math.abs(take)
+    if (take !== 0) this.zoom = nudgeTarget(this.zoom, take, this.params)
   }
 
   pinch(s: number) {
     this.inputs++
     this.stop()
+    if (this.tilted) {
+      this.resetting = true
+      return
+    }
     this.zoom = directSet(this.zoom, s, this.params)
   }
 
   pinchEnd(velocity: number) {
-    this.zoom = release(this.zoom, velocity, this.params)
+    if (this.tilted) return
+    this.zoom = release(this.zoom, velocity * PINCH_GLIDE, this.params)
   }
 
   /** Orbit drag in CSS px; ignored while a wheel/pinch zoom is still gliding. */
@@ -194,17 +227,24 @@ export class Controller {
 
   step(dt: number): { s: number; yaw: number; pitch: number } {
     const k = this.keys
-    if (k.zoomIn || k.zoomOut) {
-      this.stop()
-      this.zoom = nudgeTarget(this.zoom, keyZoomDelta(k.zoomIn, k.zoomOut, dt, 1), this.params)
-    }
-    if (this.plan) {
-      this.planT += dt
-      const a = autopilotAt(this.plan, this.planT)
-      this.zoom = zoomState(a.s)
-      if (a.done) this.plan = null
-    } else {
-      this.zoom = stepZoom(this.zoom, dt, this.params)
+    // Zoom and orbit never run together: while the view is orbited, a zoom request (keys, the
+    // tour, a glide) waits for the view to return to straight down.
+    const wantsZoom = k.zoomIn || k.zoomOut || this.plan !== null || isZooming(this.zoom)
+    const hold = this.tilted && wantsZoom
+    if (hold) this.resetting = true
+    if (!hold) {
+      if (k.zoomIn || k.zoomOut) {
+        this.stop()
+        this.zoom = nudgeTarget(this.zoom, keyZoomDelta(k.zoomIn, k.zoomOut, dt, 1), this.params)
+      }
+      if (this.plan) {
+        this.planT += dt
+        const a = autopilotAt(this.plan, this.planT)
+        this.zoom = zoomState(a.s)
+        if (a.done) this.plan = null
+      } else {
+        this.zoom = stepZoom(this.zoom, dt, this.params)
+      }
     }
     if (!this.moving && (k.left || k.right || k.up || k.down)) {
       const rate = 1.2 * dt
@@ -213,9 +253,6 @@ export class Controller {
       this.pitch = o.pitch
       this.resetting = false
     }
-    // Orbiting is for looking around a paused view: once the zoom moves again the view eases
-    // back to straight down, so the zoom itself always runs along the one axis.
-    if (this.moving && (this.yaw !== 0 || this.pitch !== 0)) this.resetting = true
     if (this.resetting) {
       const o = orbitReset({ yaw: this.yaw, pitch: this.pitch }, dt, 8, this.params.reducedMotion)
       this.yaw = o.yaw

@@ -12,7 +12,7 @@
  * Colours are the Goodsell convention (flat and warm); they fade toward plainer below ~0.2 µm,
  * and a depth cue mixes far things toward the nucleoplasm (aerial perspective in U units).
  */
-import { BufferAttribute, Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, PlaneGeometry, Vector3, type DataTexture, type ShaderMaterial } from 'three'
+import { BufferAttribute, DataTexture, Group, InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter, Mesh, PlaneGeometry, RedFormat, UnsignedByteType, Vector3, type ShaderMaterial } from 'three'
 import type { FrameDraw } from '../../engine/frame'
 import { getNode } from '../../engine/scale-graph'
 import { FRAG_END, FRAG_HEAD, FRAG_START, LIT_VERT, VERT_HEAD, VERT_TAIL, worldMaterial } from '../shaders'
@@ -20,7 +20,7 @@ import type { FrameContext, VisualContext, VisualFactory } from '../visual-types
 import { loadNucleosome, nucleosomeNow, type NucleosomeAsset } from './assets'
 import { fieldBuilder, linkerControls, linkerFrames, topAt, FIELD, type Field } from './field'
 import { IMPOSTOR_FRAG, impostorMaterial, InstanceStream, sharedImpostorUniforms, templateTexture, type ImpostorUniforms } from './impostor'
-import { buildTemplates, lodFor, LOD, NUCLEOPLASM, type Templates } from './nucleosome'
+import { buildTemplates, lodFor, LOD, LOD_SPRITE_PX, NUCLEOPLASM, type Templates } from './nucleosome'
 
 /** Radius used for a nucleosome's projected size (nm). */
 const NUC_RADIUS_NM = 5.5
@@ -36,6 +36,8 @@ interface Shared {
   done: boolean
   /** Nucleosome indices bucketed by 200 nm xy cells. */
   buckets: Map<number, number[]> | null
+  /** Projected coverage of the nucleosomes (0…1) over the field, COVER_N² texels (the merged look). */
+  cover: DataTexture | null
   linkerCache: Map<number, { pos: Float32Array; quat: Float32Array }>
 }
 
@@ -52,7 +54,7 @@ export function startInwardPreload(): void {
   void loadNucleosome().then((asset) => {
     const tmpl = buildTemplates(asset)
     const b = fieldBuilder(asset.meta)
-    shared = { asset, tmpl, tex: templateTexture(tmpl.data, tmpl.count), field: b.field, done: false, buckets: null, linkerCache: new Map() }
+    shared = { asset, tmpl, tex: templateTexture(tmpl.data, tmpl.count), field: b.field, done: false, buckets: null, cover: null, linkerCache: new Map() }
     const s = shared
     const tick = () => {
       if (!b.step(10)) {
@@ -66,12 +68,63 @@ export function startInwardPreload(): void {
         buckets.get(k)!.push(i)
       }
       s.buckets = buckets
+      s.cover = coverTexture(s.field)
       s.done = true
       // For measurement scripts (tools/spike-measure.mjs waits on it before deep screenshots).
       ;(globalThis as { __soeInwardReady?: boolean }).__soeInwardReady = true
     }
     tick()
   })
+}
+
+/** Coverage map: texels over ±COVER_HALF_NM. */
+const COVER_N = 768
+const COVER_HALF_NM = FIELD.radiusNm + 150
+/**
+ * How much of each texel the nucleosomes cover seen from above (their discs, radius 5.5 nm,
+ * splatted with a Gaussian of their own size), so the floor that stands in for sub-pixel
+ * nucleosomes carries the field's real structure (clutches and the space between them) rather
+ * than a uniform grain: detail below ~1.5 px merges into the parent's average look.
+ */
+function coverTexture(f: Field): DataTexture {
+  const N = COVER_N
+  const texel = (2 * COVER_HALF_NM) / N
+  const acc = new Float32Array(N * N)
+  for (let i = 0; i < f.count; i++) {
+    const x = (f.centre[i * 3] + COVER_HALF_NM) / texel
+    const y = (f.centre[i * 3 + 1] + COVER_HALF_NM) / texel
+    const ix = Math.floor(x)
+    const iy = Math.floor(y)
+    if (ix < 1 || iy < 1 || ix >= N - 1 || iy >= N - 1) continue
+    acc[iy * N + ix] += 1
+  }
+  // Separable Gaussian blur, sigma = one nucleosome radius.
+  const sig = NUC_RADIUS_NM / texel
+  const R = Math.ceil(sig * 3)
+  const w: number[] = []
+  let ws = 0
+  for (let k = -R; k <= R; k++) ws += w[k + R] = Math.exp((-0.5 * k * k) / (sig * sig))
+  const tmp = new Float32Array(N * N)
+  for (let y = 0; y < N; y++)
+    for (let x = 0; x < N; x++) {
+      let v = 0
+      for (let k = -R; k <= R; k++) v += acc[y * N + Math.min(N - 1, Math.max(0, x + k))] * w[k + R]
+      tmp[y * N + x] = v / ws
+    }
+  const out = new Uint8Array(N * N)
+  const disc = Math.PI * NUC_RADIUS_NM * NUC_RADIUS_NM
+  for (let y = 0; y < N; y++)
+    for (let x = 0; x < N; x++) {
+      let v = 0
+      for (let k = -R; k <= R; k++) v += tmp[Math.min(N - 1, Math.max(0, y + k)) * N + x] * w[k + R]
+      // Count per texel → covered fraction (1 − e^(−n·disc/area): overlapping discs saturate).
+      out[y * N + x] = Math.round(255 * (1 - Math.exp((-(v / ws) * disc) / (texel * texel))))
+    }
+  const t = new DataTexture(out, N, N, RedFormat, UnsignedByteType)
+  t.minFilter = LinearFilter
+  t.magFilter = LinearFilter
+  t.needsUpdate = true
+  return t
 }
 
 export function inwardReady(): boolean {
@@ -145,16 +198,21 @@ uniform float uFogLength;
 uniform float uSat;
 uniform vec2 uChunkXY; // chunk centre (node units)
 uniform float uDiscR;
+uniform sampler2D tCover;
+uniform float uCoverScale; // node units → cover uv
+uniform float uCoverOn;
 void main() {
   ${FRAG_START}
   vec2 xy = vObjPos.xy + uChunkXY;
   if (length(xy) > uDiscR) discard;
   float d = length(vViewPos);
   float px = uRpx / d;
-  // Sub-pixel nucleosomes: the floor carries their average look; resolved: the nucleoplasm between them.
-  float w = smoothstep(1.0, 2.5, px);
-  float grain = (vnoise(xy * 9.0) - 0.5) * 0.25 * (1.0 - w) + (vnoise(xy * 2.3 + 7.0) - 0.5) * 0.18;
-  vec3 col = mix(uMerged, uPlasm, w) * (1.0 + grain);
+  // Sub-pixel nucleosomes: the floor carries their average look, with the field's own coverage
+  // (clutches and the channels between them); resolved (radius ≥ ~3 px): the nucleoplasm between them.
+  float w = smoothstep(${LOD_SPRITE_PX[0].toFixed(2)}, ${LOD_SPRITE_PX[1].toFixed(2)}, px);
+  float cover = uCoverOn > 0.5 ? texture2D(tCover, xy * uCoverScale + 0.5).r : 0.62;
+  vec3 merged = mix(uPlasm, uMerged, cover);
+  vec3 col = mix(merged, uPlasm, w);
   float fog = exp(-max(0.0, d - 1.0) / uFogLength);
   col = mix(uFogColor, col, fog);
   float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
@@ -170,12 +228,13 @@ const smooth = (a: number, b: number, x: number) => {
 
 /** renderer.ts's clear colour 0x07090b in linear RGB. */
 // The warm ground below the chromatin (renderer.ts bgAt, BG_WARM), linear.
-const BG_LINEAR = [0x1a, 0x11, 0x0e].map((c) => ((c / 255 + 0.055) / 1.055) ** 2.4)
+const BG_LINEAR = [0x2e, 0x21, 0x1b].map((c) => ((c / 255 + 0.055) / 1.055) ** 2.4)
 
 /** Look parameters shared by every molecular visual (functions of s). */
 export function inwardLook(s: number) {
-  // The warmth fades slowly (C1 review: never to grey): at most a third of the saturation goes.
-  const sat = 1 - 0.3 * smooth(-6.7, -11, s)
+  // Below ~0.2 µm there is no real colour: the warmth fades slowly toward plainer colour from
+  // s −6.7 down (never to grey, never a switch), keeping the world's warm cast.
+  const sat = 1 - 0.6 * smooth(-6.7, -10.5, s)
   // The depth cue's colour goes from the nucleoplasm to the empty background (renderer.ts BG,
   // linear), so when the chromatin leaves (s = −10.4) nothing is left that differs from it.
   const t = smooth(-8.5, -10.2, s)
@@ -270,6 +329,9 @@ export const chromatinVisual: VisualFactory = (draw: FrameDraw, ctx: VisualConte
     uSat: uniforms.uSat,
     uChunkXY: { value: [cc[0], cc[1]] },
     uDiscR: { value: (FIELD.radiusNm + 150) * unitPerNm },
+    tCover: { value: null as DataTexture | null },
+    uCoverScale: { value: 1 / (2 * COVER_HALF_NM * unitPerNm) },
+    uCoverOn: { value: 0 },
   }
   const fm = worldMaterial({ vertexShader: LIT_VERT, fragmentShader: FLOOR_FRAG, uniforms: floorU })
   const floor = new Mesh(fg, fm)
@@ -321,9 +383,11 @@ export const chromatinVisual: VisualFactory = (draw: FrameDraw, ctx: VisualConte
     list.forEach((i, j) => {
       for (let k = 0; k < 3; k++) local![j * 3 + k] = s.field.centre[i * 3 + k] * unitPerNm - cc[k]
     })
-    // Floor's merged colour: the particles' average over the nucleoplasm, by typical coverage.
-    const cov = 0.62
-    floorU.uMerged.value.set(...([0, 1, 2].map((k) => (cov * t.average[k] * 0.86 + (1 - cov) * NUCLEOPLASM[k])) as [number, number, number]))
+    // Floor's merged colour where the particles cover it completely (their average colour); the
+    // coverage map mixes it with the nucleoplasm.
+    floorU.uMerged.value.set(...([0, 1, 2].map((k) => t.average[k] * 0.9) as [number, number, number]))
+    floorU.tCover.value = s.cover
+    floorU.uCoverOn.value = s.cover ? 1 : 0
   }
 
   const update = (d: FrameDraw, fc: FrameContext) => {
@@ -377,7 +441,9 @@ export const chromatinVisual: VisualFactory = (draw: FrameDraw, ctx: VisualConte
       const dist = Math.hypot(vx, vy, vz)
       const px = (Rv * focal) / Math.max(dist, Rv) / dpr
       const { level, t } = lodFor(px)
-      const gain = level === 0 ? smooth(1.0, 2.5, px) : 1
+      // Sprites appear only once a nucleosome is ~6 px across: smaller, the floor's coverage map
+      // carries them (dense 3–4 px beads strobed while zooming, C1 review round 2).
+      const gain = level === 0 ? smooth(LOD_SPRITE_PX[0], LOD_SPRITE_PX[1], px) : 1
       if (gain <= 0) continue
       L[level].stream.push(x, y, z, f.quat, i * 4, t, i === 0 ? exclude : 0, 0, gain)
       // Linker leaving this particle.

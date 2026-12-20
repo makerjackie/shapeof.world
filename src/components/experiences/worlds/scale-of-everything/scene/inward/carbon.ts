@@ -168,7 +168,7 @@ void main() {
   if (edge >= -0.5 && b > 0.0 && tt > 0.0) {
     vec3 hit = dir * tt;
     vec3 n = normalize(hit - vCentre);
-    float lit = 0.74 + 0.16 * max(0.0, dot(n, uSunDir)) + 0.10 * max(0.0, -dot(n, dir));
+    float lit = 0.93 + 0.07 * max(0.0, dot(n, uSunDir));
     float a = clamp(edge + 0.5, 0.0, 1.0);
     // Antialiased edge to transparent: an atom's own rim is never outlined (outlines are only the
     // rings behind, at molecule silhouettes: Goodsell, not bubble-wrap).

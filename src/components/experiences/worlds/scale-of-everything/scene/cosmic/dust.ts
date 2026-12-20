@@ -28,7 +28,7 @@ float zodiacal(vec3 p, float r) {
   float zeta = abs(p.z) / max(r, 1e-6);
   float g = zeta < 0.189 ? zeta * zeta / 0.378 : zeta - 0.0945;
   float n = pow(r, -1.34) * exp(-4.14 * pow(g, 0.942));
-  return n * smoothstep(0.03, 0.12, r) * (1.0 - smoothstep(3.0, 6.0, r)) / (r * r);
+  return n * smoothstep(0.03, 0.12, r) / (r * r);
 }
 float kuiper(vec3 p, float r) {
   float R = length(p.xy);
@@ -41,9 +41,12 @@ float sheath(float r) {
 }
 float oort(vec3 p, float r) {
   float flat_ = exp(-pow(p.z / (0.35 * r), 2.0));
-  float inner = smoothstep(1500.0, 4000.0, r) * (1.0 - smoothstep(15000.0, 30000.0, r)) * mix(0.25, 1.0, flat_);
-  float outer = smoothstep(12000.0, 30000.0, r) * (1.0 - smoothstep(70000.0, 130000.0, r));
-  return pow(r / 2000.0, -3.5) * (inner + outer);
+  // Schematic extent: a flattened inner cloud from ~2,000 au and a round outer cloud to ~100,000
+  // au, drawn with a shallow r^-1.5 fall-off so the extent reads (the comets' own r^-3.5 would
+  // be a glow around the Sun, a halo).
+  float inner = smoothstep(1500.0, 4000.0, r) * mix(0.25, 1.0, flat_);
+  float outer = 1.0 - smoothstep(60000.0, 140000.0, r);
+  return pow(r / 2000.0, -1.5) * inner * outer;
 }
 uniform vec4 uMix; // zodiacal, kuiper, sheath, oort
 float emissivity(vec3 p) {
@@ -53,13 +56,13 @@ float emissivity(vec3 p) {
 `
 
 /** Relative strengths (art: one light, every part readable at its own scale). */
-export const DUST_MIX: [number, number, number, number] = [1, 0.035, 0, 4e-9]
+export const DUST_MIX: [number, number, number, number] = [1, 0.035, 0, 6e-10]
 
 function zodiacal(x: number, y: number, z: number, r: number) {
   const zeta = Math.abs(z) / Math.max(r, 1e-6)
   const g = zeta < 0.189 ? (zeta * zeta) / 0.378 : zeta - 0.0945
   const n = r ** -1.34 * Math.exp(-4.14 * g ** 0.942)
-  return (n * smoothstep(0.03, 0.12, r) * (1 - smoothstep(3, 6, r))) / (r * r)
+  return (n * smoothstep(0.03, 0.12, r)) / (r * r)
 }
 function kuiper(x: number, y: number, z: number, r: number) {
   const R = Math.hypot(x, y)
@@ -72,9 +75,9 @@ function sheath(r: number) {
 }
 function oort(x: number, y: number, z: number, r: number) {
   const flat = Math.exp(-((z / (0.35 * r)) ** 2))
-  const inner = smoothstep(1500, 4000, r) * (1 - smoothstep(15000, 30000, r)) * (0.25 + 0.75 * flat)
-  const outer = smoothstep(12000, 30000, r) * (1 - smoothstep(70000, 130000, r))
-  return (r / 2000) ** -3.5 * (inner + outer)
+  const inner = smoothstep(1500, 4000, r) * (0.25 + 0.75 * flat)
+  const outer = 1 - smoothstep(60000, 140000, r)
+  return (r / 2000) ** -1.5 * inner * outer
 }
 export function dustEmissivity(x: number, y: number, z: number, mix = DUST_MIX): number {
   const r = Math.max(Math.hypot(x, y, z), 1e-4)
@@ -135,7 +138,10 @@ export function dustExposure(dAu: number): number {
   const tz = -eye[2]
   const l = Math.hypot(tx, ty, tz)
   const c = dustColumn(eye, [tx / l, ty / l, tz / l], 128)
-  return c > 0 ? 1 / c : 0
+  // Near the Earth's orbit the frame looks away from the Sun through the cloud: lifted there so
+  // the zodiacal light reads (a closed form of d: x5 within ~1.5 au, x1 beyond ~15 au; 示意).
+  const near = 1 - smoothstep(Math.log10(1.5), Math.log10(15), Math.log10(D))
+  return c > 0 ? (1 + 4 * near) / c : 0
 }
 
 const VERT = /* glsl */ `

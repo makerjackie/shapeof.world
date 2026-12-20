@@ -17,7 +17,8 @@ import type { NucleosomeAsset } from './assets'
 
 /** Bondi (1964) van der Waals radii, nm: C, N, O, P, S. */
 export const VDW_NM = [0.17, 0.155, 0.152, 0.18, 0.18]
-const ELEMENT_SHADE = [1.0, 0.93, 0.96, 1.04, 1.06]
+// One flat colour per molecule (Goodsell): no per-element shade, which speckled each chain into beads.
+const ELEMENT_SHADE = [1.0, 1.0, 1.0, 1.0, 1.0]
 
 const srgb = (hex: number): [number, number, number] =>
   [(hex >> 16) & 255, (hex >> 8) & 255, hex & 255].map((c) => {
@@ -27,9 +28,9 @@ const srgb = (hex: number): [number, number, number] =>
 
 /** Group colours: DNA backbone, DNA bases, H3, H4, H2A, H2B (sRGB hex → linear). The backbone is
  * ochre and the bases pale cream (Goodsell's DNA), so the two grooves of the helix read at a glance. */
-export const GROUP_COLOURS = [0xd38a4c, 0xf1e0bd, 0xc98d7a, 0xb8786b, 0xd1a089, 0xbf8f84].map(srgb)
-/** Nucleoplasm behind the chromatin (dark plum-brown). */
-export const NUCLEOPLASM = srgb(0x2a1c1c)
+export const GROUP_COLOURS = [0xc99466, 0xeee2c8, 0xc79a8a, 0xb38a7e, 0xcfa894, 0xbc9a8f].map(srgb)
+/** Nucleoplasm behind the chromatin: a warm mid tone (the world's warmth; not a black "space"). */
+export const NUCLEOPLASM = srgb(0x5b4036)
 
 /** Atoms closer than this to HOME are drawn by the carbon node below s = −8 (soft electron density). */
 export const LOCAL_RADIUS_NM = 2.0
@@ -162,6 +163,9 @@ export const LOD = {
   residues: [25, 50],
   atoms: [120, 240],
 } as const
+
+/** Nucleosome sprites fade in over this projected radius (css px): below, the floor's coverage map. */
+export const LOD_SPRITE_PX: readonly [number, number] = [2.4, 3.6]
 
 export type Level = 0 | 1 | 2 | 3
 

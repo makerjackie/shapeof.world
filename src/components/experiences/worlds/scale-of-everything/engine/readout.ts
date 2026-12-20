@@ -36,6 +36,8 @@ export const DNA_FIELD_M: readonly [number, number] = [0.9e-9, 8e-9]
 
 export function readoutName(level: NodeId, fieldM: number, base: ReadoutName): ReadoutName {
   if (level === 'heliosphere' || level === 'sun') {
+    // The Moon (384,000 km out) is inside the frame once the frame is ~6e8 m tall.
+    if (fieldM < 6e8) return { label: { zh: '地球', en: 'The Earth' }, note: { zh: '月球在 38 万公里外，还在画面之外', en: 'The Moon is 384,000 km away, still outside the frame' } }
     if (fieldM < SOLAR_BANDS.earthMoon) return { label: { zh: '地球与月球', en: 'The Earth and the Moon' }, note: { zh: '月球轨道：38 万公里', en: "The Moon's orbit: 384,000 km" } }
     if (fieldM < SOLAR_BANDS.inner) return { label: { zh: '内太阳系', en: 'Inner solar system' }, note: { zh: '地球轨道：1 天文单位（1.5 亿公里）；黄道尘埃盘亮度已提高（示意）', en: "The Earth's orbit: 1 au (150 million km); the zodiacal dust is brightened (schematic)" } }
     if (fieldM < SOLAR_BANDS.planets) return { label: { zh: '太阳系', en: 'The solar system' }, note: { zh: '行星轨道按 2026-10-15 的星历；尘埃盘亮度已提高（示意）', en: 'Planet orbits from the ephemeris for 2026-10-15; dust brightened (schematic)' } }

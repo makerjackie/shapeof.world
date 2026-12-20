@@ -57,7 +57,7 @@ export type { SinkState }
 const BG_COOL = new Color(0x07090b)
 /** Below the chromatin (s < −8.5 → −10) the empty ground is a warm near-black, not the cold sky
  * (the micro scenes keep their warmth down to the nucleus, C1 review). */
-const BG_WARM = new Color(0x1a110e)
+const BG_WARM = new Color(0x2e211b)
 const BG = new Color(0x07090b)
 export function bgAt(s: number, out: Color = new Color()): Color {
   const t = Math.min(1, Math.max(0, (s + 8.5) / -1.5))
