@@ -169,7 +169,7 @@ export function starExposure(dPc: number): { magRef: number; weight: number } {
   const l = Math.log10(Math.max(dPc, 1e-6))
   // The resolved stars give way while the Galaxy's integrated light rises (galaxy.ts
   // galaxyExposure, 60 → 400 pc): they merge into the disc's surface brightness, never into black.
-  return { magRef: STAR_MAG_REF + 3 * Math.min(Math.max(0, l), 1.3) + 1.2 * Math.max(0, l - 1.3), weight: 1 - smoothstep(Math.log10(120), Math.log10(500), l) }
+  return { magRef: STAR_MAG_REF + 3 * Math.min(Math.max(0, l), 1.3) + 1.2 * Math.max(0, l - 1.3), weight: 1 - smoothstep(Math.log10(150), Math.log10(1500), l) }
 }
 
 const AU_M = 1.495978707e11

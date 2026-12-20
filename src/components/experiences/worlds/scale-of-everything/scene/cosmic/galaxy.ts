@@ -369,7 +369,7 @@ export const galaxyVisual: VisualFactory = (draw: FrameDraw, ctx: VisualContext)
       tickImagery(ctx.graph, fc.view)
       heightKpc = Math.abs(eye[2] * kpcPerUnit)
       const ek = [eye[0] * kpcPerUnit, eye[1] * kpcPerUnit, eye[2] * kpcPerUnit]
-      u.uExposure.value = galaxyExposure(ek[2], Math.hypot(ek[0] - SUN_IN_MW_KPC[0], ek[1] - SUN_IN_MW_KPC[1], ek[2] - SUN_IN_MW_KPC[2]))
+      u.uExposure.value = galaxyExposure(ek[2], Math.hypot(ek[0] - SUN_IN_MW_KPC[0], ek[1] - SUN_IN_MW_KPC[1], ek[2] - SUN_IN_MW_KPC[2])) * smallGalaxyBoost(fc.pxOf(d.id))
     },
     dispose: () => {
       g.dispose()
@@ -409,3 +409,13 @@ void main() {
 `
 
 
+
+/**
+ * A galaxy shrinking toward a few tens of px is shown with a longer exposure (as a deep image of a
+ * distant galaxy is stretched): its faint outer disc stays readable instead of collapsing to its
+ * bulge. 1 above 80 px, up to ×25 at ≤ 3 px (示意: the brightness, not the size, is lifted).
+ */
+export function smallGalaxyBoost(px: number): number {
+  if (!Number.isFinite(px) || px <= 0) return 1
+  return Math.min(25, Math.max(1, (80 / px) ** 1.0))
+}

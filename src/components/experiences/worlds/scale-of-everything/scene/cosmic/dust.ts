@@ -222,7 +222,8 @@ export function dustPass(): DustPass {
         }
       // The median, not the mean: one ray through the bright inner cloud must not set the whole frame.
       cols.sort((a, b) => a - b)
-      const mean = Math.max(cols[cols.length >> 1], sum / n / 50)
+      const nz = cols.filter((c) => c > 0)
+      const mean = nz.length ? nz[nz.length >> 1] : 0
       exposure = mean > 0 ? 1 / mean : 0
       u.uExposure.value = exposure
       // A frame of uniform glow (deep inside the zodiacal cloud, near the Earth) carries no shape:

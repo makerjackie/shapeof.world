@@ -15,7 +15,7 @@ import { getNode } from '../../engine/scale-graph'
 import { KPC_M } from '../../engine/spike-graph'
 import { pointSprite } from '../cosmos'
 import type { FrameContext, VisualContext, VisualFactory, VisualInstance } from '../visual-types'
-import { eyeInNode, GALAXY_GLSL, galaxyExposure, galaxyMap, galaxyMapMix, MAP_LEVELS } from './galaxy'
+import { eyeInNode, GALAXY_GLSL, galaxyExposure, galaxyMap, galaxyMapMix, MAP_LEVELS, smallGalaxyBoost } from './galaxy'
 import { diskAxes } from './satellites'
 
 /** M31 disc axes in galactic coordinates: x = major axis, y = minor axis, z = disc normal. */
@@ -96,7 +96,7 @@ export const andromedaVisual: VisualFactory = (draw: FrameDraw, ctx: VisualConte
       m.uniforms.uMapMix.value = galaxyMapMix()
       // Our eye's height above our own disc (Milky Way frame, kpc), as in the Milky Way pass.
       const eyeMwZ = (eye[2] * node.unitM) / mwNode.unitM + m31InMw[2]
-      m.uniforms.uExposure.value = galaxyExposure((eyeMwZ * mwNode.unitM) / KPC_M)
+      m.uniforms.uExposure.value = galaxyExposure((eyeMwZ * mwNode.unitM) / KPC_M) * smallGalaxyBoost(fc.pxOf(d.id))
     },
     dispose: () => {
       mesh.geometry.dispose()
