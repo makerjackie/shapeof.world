@@ -76,7 +76,7 @@ export function landmarks(): Landmark[] {
     // The double helix under HOME (the followed carbon is on its backbone).
     { key: 'dna', node: 'carbon', at: [0, 0, 0], sizeM: 1e-9, window: [-0.95, -0.3], zh: 'DNA 双螺旋', en: 'DNA double helix' },
     // The edge of the observable universe, once the eye is outside it.
-    { key: 'cmb', node: 'observable-universe', at: [0, 0, 0], sizeM: R_OBSERVABLE_UNIVERSE_M, window: [-0.8, 0.6], zh: '宇宙微波背景：可观测宇宙的边缘（颜色为约定）', en: 'Cosmic microwave background: the edge of the observable universe (colours are a convention)' },
+    { key: 'cmb', node: 'observable-universe', at: [0, 0, 0], sizeM: R_OBSERVABLE_UNIVERSE_M, window: [-0.8, 0.6], zh: '宇宙微波背景（可观测宇宙的边缘）', en: 'Cosmic microwave background (edge of the observable universe)' },
   ]
   // The planets (heliosphere frame: J2000 ecliptic, Sun at the origin), named while their orbits read.
   for (const p of PLANETS) {

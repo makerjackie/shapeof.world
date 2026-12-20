@@ -109,7 +109,7 @@ export const andromedaVisual: VisualFactory = (draw: FrameDraw, ctx: VisualConte
     },
     dispose: () => {
       mesh.geometry.dispose()
-      glow.dispose()
+      glow.dispose?.()
       m.dispose()
     },
   }
