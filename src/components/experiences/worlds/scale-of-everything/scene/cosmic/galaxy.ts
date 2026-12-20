@@ -255,12 +255,21 @@ export const GALAXY_EXPOSURE = 16.0
  * sky, where the half-column toward the pole is a barely visible glow; above ~1.6 kpc it sees
  * the disc's face-on surface brightness at full exposure.
  */
-export function galaxyExposure(heightKpc: number): number {
+export function galaxyExposure(heightKpc: number, sunDistKpc = 0): number {
   const h = Math.abs(heightKpc)
   const t = Math.min(1, Math.max(0, (h - 0.25) / (1.6 - 0.25)))
   const w = t * t * (3 - 2 * t)
-  return GALAXY_EXPOSURE * (0.03 + 0.97 * w)
+  // As the eye leaves the Sun (60 → 400 pc) the resolved stars it passes merge into the disc's
+  // integrated light (stars.ts starExposure fades them over 150 → 700 pc): the exposure that sees
+  // them as points rises to see their sum, so the frame never drops to black between the two.
+  const l = Math.log10(Math.max(sunDistKpc, 1e-9))
+  const m = Math.min(1, Math.max(0, (l - Math.log10(0.06)) / (Math.log10(0.4) - Math.log10(0.06))))
+  const merge = 0.7 * m * m * (3 - 2 * m)
+  return GALAXY_EXPOSURE * (0.03 + 0.97 * Math.max(w, merge))
 }
+
+/** The Sun's place in the Milky Way frame (kpc). */
+export const SUN_IN_MW_KPC: readonly [number, number, number] = [-8.178, 0, 0.0208]
 
 export const galaxyVisual: VisualFactory = (draw: FrameDraw, ctx: VisualContext): VisualInstance | null => {
   if (draw.rep !== 'sky') return null
@@ -354,7 +363,8 @@ export const galaxyVisual: VisualFactory = (draw: FrameDraw, ctx: VisualContext)
       u.uMapMix.value = u.uMap.value ? galaxyMapMix() : 0
       tickImagery(ctx.graph, fc.view)
       heightKpc = Math.abs(eye[2] * kpcPerUnit)
-      u.uExposure.value = galaxyExposure(eye[2] * kpcPerUnit)
+      const ek = [eye[0] * kpcPerUnit, eye[1] * kpcPerUnit, eye[2] * kpcPerUnit]
+      u.uExposure.value = galaxyExposure(ek[2], Math.hypot(ek[0] - SUN_IN_MW_KPC[0], ek[1] - SUN_IN_MW_KPC[1], ek[2] - SUN_IN_MW_KPC[2]))
     },
     dispose: () => {
       g.dispose()

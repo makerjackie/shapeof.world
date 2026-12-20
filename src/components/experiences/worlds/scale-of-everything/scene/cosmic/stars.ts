@@ -13,12 +13,16 @@
  * slowly with brightness, as in a photograph. Faint stars fade by brightness to nothing, so a
  * star appears or disappears continuously as the eye moves.
  */
-import { BufferAttribute, BufferGeometry, Points, Vector3 } from 'three'
+import { BufferAttribute, BufferGeometry, Group, Points, Vector3 } from 'three'
 import type { FrameDraw } from '../../engine/frame'
+import { mat3Mul, mat3MulVec, mat3Transpose, type Mat3, type Vec3 } from '../../engine/math'
+import { relativePlacement } from '../../engine/relative'
 import { getNode } from '../../engine/scale-graph'
+import { focalLengthPx } from '../../engine/visibility'
 import { FRAG_END, FRAG_HEAD, FRAG_START, VERT_HEAD, VERT_TAIL, worldMaterial } from '../shaders'
 import type { FrameContext, VisualContext, VisualFactory } from '../visual-types'
-import { smoothstep } from '../weights'
+import { mergeWeight, smoothstep } from '../weights'
+import { dustPass } from './dust'
 import { eyeInNode, LOAD_BELOW_EARTH_PX } from './galaxy'
 import starsUrl from '../../assets/cosmic/hyg-stars.bin?url'
 
@@ -163,12 +167,21 @@ export const STAR_MAG_REF = 2.0
  */
 export function starExposure(dPc: number): { magRef: number; weight: number } {
   const l = Math.log10(Math.max(dPc, 1e-6))
-  return { magRef: STAR_MAG_REF + 3 * Math.max(0, l), weight: 1 - smoothstep(Math.log10(80), Math.log10(300), l) }
+  // The resolved stars give way while the Galaxy's integrated light rises (galaxy.ts
+  // galaxyExposure, 60 → 400 pc): they merge into the disc's surface brightness, never into black.
+  return { magRef: STAR_MAG_REF + 3 * Math.max(0, l), weight: 1 - smoothstep(Math.log10(150), Math.log10(700), l) }
 }
+
+const AU_M = 1.495978707e11
 
 export const starsVisual: VisualFactory = (draw: FrameDraw, ctx: VisualContext) => {
   const node = getNode(ctx.graph, draw.id)
   const pcPerUnit = node.unitM / PC_M
+  // The solar system's dust, heliosheath and Oort cloud (dust.ts), in the heliosphere's axes.
+  const dust = dustPass()
+  const helioRotT = mat3Transpose(relativePlacement(ctx.graph, draw.id, 'heliosphere').rot)
+  const sunInNodeM = relativePlacement(ctx.graph, draw.id, 'sun').posM
+  const group = new Group()
   const g = new BufferGeometry()
   const m = worldMaterial({
     vertexShader: STAR_VERT,
@@ -193,9 +206,25 @@ export const starsVisual: VisualFactory = (draw: FrameDraw, ctx: VisualContext) 
     filled = true
   }
   if (data) fill(data)
+  group.add(dust.mesh, pts)
   return {
-    object: pts,
+    object: group,
     update: (d: FrameDraw, fc: FrameContext) => {
+      {
+        const { eye, viewToNode } = eyeInNode(d)
+        const eM: Vec3 = [eye[0] * node.unitM - sunInNodeM[0], eye[1] * node.unitM - sunInNodeM[1], eye[2] * node.unitM - sunInNodeM[2]]
+        const eh = mat3MulVec(helioRotT, eM)
+        const Vh = mat3Mul(helioRotT, viewToNode as Mat3)
+        const tanY = Math.tan(fc.vp.fovY / 2)
+        const U = fc.view.U
+        const earthPx = fc.pxOf('earth')
+        // Shown once the Earth is a point, the cloud's own extent is in the frame (the frame
+        // 0.15 → 0.6 au tall), and merged into the star field as the Oort cloud shrinks to a few px.
+        const pointEarth = Number.isFinite(earthPx) ? 1 - smoothstep(Math.log10(1.5), Math.log10(10), Math.log10(Math.max(earthPx, 1e-9))) : 1
+        const extent = smoothstep(Math.log10(0.15), Math.log10(0.6), Math.log10((2 * tanY * U) / AU_M))
+        const oortPx = (focalLengthPx(fc.vp) * 1e5 * AU_M) / Math.max(fc.distOf('sun') * U, 1)
+        dust.update([eh[0] / AU_M, eh[1] / AU_M, eh[2] / AU_M], Vh, tanY * (fc.vp.width / fc.vp.height), tanY, pointEarth * extent * mergeWeight(oortPx))
+      }
       // Fetched once the eye is leaving the Earth (its disc under ~20,000 px, s ≈ 5.9), well before
       // the stars clear its glare (s ≈ 8): the 1.75 MB stays out of the first open.
       if (!data && !(fc.pxOf('earth') > LOAD_BELOW_EARTH_PX)) void loadStars()
@@ -209,6 +238,6 @@ export const starsVisual: VisualFactory = (draw: FrameDraw, ctx: VisualContext) 
       m.uniforms.uMagRef.value = ex.magRef
       m.uniforms.uGain.value = starsMix() * glare * ex.weight
     },
-    dispose: () => (g.dispose(), m.dispose()),
+    dispose: () => (g.dispose(), m.dispose(), dust.dispose()),
   }
 }

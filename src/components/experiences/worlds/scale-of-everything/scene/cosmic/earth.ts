@@ -143,12 +143,11 @@ export const earthVisual = (bigmesh: { value: number }): VisualFactory => (draw:
   const shell = new Mesh(zUpSphere(r, 192, 96), am)
   shell.renderOrder = 20
   g.add(shell)
-  const line = earthMoonLine(ctx)
-  g.add(line.line)
+  // (The Earth–Moon line is gone: the Moon's orbit is drawn as an orbit, cosmic/solar-system.ts.)
   return {
     object: g,
-    update: (_d: FrameDraw, fc: FrameContext) => (tickImagery(ctx.graph, fc.view), line.update(fc)),
-    dispose: () => (m.dispose(), am.dispose(), line.dispose()),
+    update: (_d: FrameDraw, fc: FrameContext) => tickImagery(ctx.graph, fc.view),
+    dispose: () => (m.dispose(), am.dispose()),
   }
 }
 
@@ -190,62 +189,9 @@ void main() {
 }
 `
 
-const LINE_VERT = /* glsl */ `
-${VERT_HEAD}
-void main() {
-  vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
-  gl_Position = projectionMatrix * mvPosition;
-  ${VERT_TAIL}
-}
-`
-const LINE_FRAG = /* glsl */ `
-${FRAG_HEAD}
-uniform vec3 uColor;
-uniform float uGain;
-void main() {
-  ${FRAG_START}
-  gl_FragColor = vec4(uColor * uGain, 1.0);
-  ${FRAG_END}
-}
-`
-
-/**
- * Weight of the Earth–Moon line (示意) from its projected length L (px) and the Earth's
- * projected radius rE (px): it appears as the pair shrinks below a few hundred px and
- * goes when it is shorter than ~12 px; hidden while the Earth disc is large.
- */
-export function earthMoonLineWeight(lengthPx: number, earthPx: number): number {
-  return smoothstep(12, 40, lengthPx) * (1 - smoothstep(18, 60, earthPx))
-}
-
-/** The Earth–Moon line, authored in Earth units from the Earth's centre (precise near the Earth). */
-function earthMoonLine(ctx: VisualContext) {
-  const moon = getNode(ctx.graph, 'moon')
-  const earth = getNode(ctx.graph, 'earth')
-  const off = moon.offset
-  const lg = new BufferGeometry()
-  lg.setAttribute('position', new BufferAttribute(new Float32Array([0, 0, 0, off[0], off[1], off[2]]), 3))
-  const lm = worldMaterial({ vertexShader: LINE_VERT, fragmentShader: LINE_FRAG, uniforms: { uColor: { value: new Vector3(0.3, 0.34, 0.4) }, uGain: { value: 0 } }, additive: true })
-  const line = new Line(lg, lm)
-  const lenM = Math.hypot(off[0], off[1], off[2]) * earth.unitM
-  return {
-    line,
-    update: (fc: FrameContext) => {
-      const f = fc.vp.height / 2 / Math.tan(fc.vp.fovY / 2)
-      const L = (lenM / fc.view.U / fc.distOf('earth')) * f
-      ;(lm as ShaderMaterial).uniforms.uGain.value = earthMoonLineWeight(L, fc.pxOf('earth'))
-    },
-    dispose: () => (lm.dispose(), lg.dispose()),
-  }
-}
-
-/** The Earth as a point (it is < 1.5 px) still carries the Earth–Moon line. */
+/** The Earth as a point (it is < 1.5 px): its blue reflected light. */
 export function earthPoint(ctx: VisualContext) {
-  const p = pointSprite(ctx, [0.25, 0.32, 0.42], 1.8)
-  const l = earthMoonLine(ctx)
-  const g = new Group()
-  g.add(p.object, l.line)
-  return { object: g, update: (d: FrameDraw, fc: FrameContext) => (p.update?.(d, fc), l.update(fc)), dispose: () => (p.dispose?.(), l.dispose()) }
+  return pointSprite(ctx, [0.3, 0.42, 0.6], 2.2)
 }
 
 export const moonVisual: VisualFactory = (draw: FrameDraw, ctx: VisualContext) => {

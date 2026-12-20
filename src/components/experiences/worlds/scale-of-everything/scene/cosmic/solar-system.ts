@@ -17,7 +17,6 @@
 import { AdditiveBlending, BufferAttribute, BufferGeometry, Group, LineLoop, Points, Vector3, type ShaderMaterial } from 'three'
 import type { FrameDraw } from '../../engine/frame'
 import { moonGeocentric, PLANETS, planetHeliocentric, planetOrbit } from '../../engine/ephemeris'
-import { dustPass } from './dust'
 import { convertPoint } from '../../engine/relative'
 import { getNode, type ScaleGraph } from '../../engine/scale-graph'
 import { EPOCH_JD } from '../../engine/sun'
@@ -25,7 +24,7 @@ import { focalLengthPx } from '../../engine/visibility'
 import { FRAG_END, FRAG_HEAD, FRAG_START, VERT_HEAD, VERT_TAIL, worldMaterial } from '../shaders'
 import { limbRing } from '../solar'
 import type { FrameContext, VisualContext, VisualFactory } from '../visual-types'
-import { mergeWeight, ringWeight, smoothstep, type SizeContext } from '../weights'
+import { ringWeight, smoothstep, type SizeContext } from '../weights'
 import { eyeInNode } from './galaxy'
 
 const LINE_VERT = /* glsl */ `
@@ -112,8 +111,6 @@ export function solarSystemWeights(c: SizeContext, eyeM: readonly number[], radi
     moonOrbit,
     outer: 0.8 * ringWeight(circle(radiusM)),
     inner: holeRadiusM > 0 ? 0.8 * ringWeight(circle(holeRadiusM)) : 0,
-    /** The dust volume (dust.ts) shows once the Earth has shrunk from a disc to a point. */
-    dust: Number.isFinite(earthPx) ? 1 - smoothstep(Math.log10(1.5), Math.log10(10), Math.log10(Math.max(earthPx, 1e-9))) : 0,
   }
 }
 
@@ -216,20 +213,11 @@ export const solarSystemVisual: VisualFactory = (draw: FrameDraw, ctx: VisualCon
   moonLine.renderOrder = 10
   g.add(moonLine)
 
-  // The dust, the heliosheath and the Oort cloud: one volume, drawn first (dust.ts).
-  const dust = dustPass()
-  g.add(dust.mesh)
-  const AU = 1.495978707e11
-
   const radii = orbitRadii(ctx.graph)
   const update = (d: FrameDraw, fc: FrameContext) => {
-    const { eye, viewToNode } = eyeInNode(d)
+    const { eye } = eyeInNode(d)
     const w = solarSystemWeights(fc, [eye[0] * unit, eye[1] * unit, eye[2] * unit], radii, node.radiusM, node.hole?.radiusM ?? 0)
     ;(moonLine.material as ShaderMaterial).uniforms.uGain.value = w.moonOrbit
-    const tanY = Math.tan(fc.vp.fovY / 2)
-    // The volume merges into the star field as the Oort cloud shrinks below a few px (weights.ts rule).
-    const oortPx = (focalLengthPx(fc.vp) * 1e5 * AU) / Math.max(fc.distOf('sun') * fc.view.U, 1)
-    dust.update([(eye[0] * unit) / AU, (eye[1] * unit) / AU, (eye[2] * unit) / AU], viewToNode, tanY * (fc.vp.width / fc.vp.height), tanY, w.dust * mergeWeight(oortPx))
     for (let i = 0; i < orbits.length; i++) {
       ;(orbits[i].line.material as ShaderMaterial).uniforms.uGain.value = w.orbits[i]
       // Orbit 0 is the Earth's; dots are [planets…, earth], orbits are [earth, planets…].
@@ -252,7 +240,6 @@ export const solarSystemVisual: VisualFactory = (draw: FrameDraw, ctx: VisualCon
       dm.dispose()
       mg.dispose()
       ;(moonLine.material as ShaderMaterial).dispose()
-      dust.dispose()
       ;(outer.material as ShaderMaterial).dispose()
       if (inner) (inner.material as ShaderMaterial).dispose()
     },

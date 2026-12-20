@@ -36,8 +36,7 @@ float kuiper(vec3 p, float r) {
   return exp(-x * x - h * h) / (r * r);
 }
 float sheath(float r) {
-  float x = (r - 103.0) / 13.0;
-  return exp(-x * x);
+  return 1.0 - smoothstep(95.0, 125.0, r);
 }
 float oort(vec3 p, float r) {
   float flat_ = exp(-pow(p.z / (0.35 * r), 2.0));
@@ -68,8 +67,7 @@ function kuiper(x: number, y: number, z: number, r: number) {
   return Math.exp(-q * q - h * h) / (r * r)
 }
 function sheath(r: number) {
-  const q = (r - 103) / 13
-  return Math.exp(-q * q)
+  return 1 - smoothstep(95, 125, r)
 }
 function oort(x: number, y: number, z: number, r: number) {
   const flat = Math.exp(-((z / (0.35 * r)) ** 2))
@@ -131,6 +129,7 @@ uniform float uExposure;
 uniform float uGain;
 varying vec2 vNdc;
 const vec3 DUST = vec3(1.0, 0.86, 0.70);
+const float DUST_LIN = 0.035; // linear brightness per doubling of 1 + 3x around the frame mean x = 1
 void main() {
   vec3 dv = normalize(vec3(vNdc.x * uTanHalf.x, vNdc.y * uTanHalf.y, -1.0));
   vec3 d = normalize(uViewToNode * dv);
@@ -155,7 +154,11 @@ void main() {
     sum += emissivity(uEye + d * t) * sc * cosh(x);
   }
   sum *= (x1 - x0) / float(N);
-  float v = 1.0 - exp(-uExposure * sum);
+  // Logarithmic response around the frame's mean (x = 1): the cloud's steep fall-off from the
+  // Sun reads as a broad disc with a soft edge, never as a burnt-out glow around the Sun.
+  float x = uExposure * sum;
+  float v = DUST_LIN * log2(1.0 + 3.0 * x);
+  v = v / (1.0 + v);
   gl_FragColor = vec4(DUST * v * uGain, 1.0);
   ${FRAG_END}
   // Dither the 8-bit output (after encoding), only where there is light to dither.
@@ -163,8 +166,6 @@ void main() {
 }
 `
 
-/** Mean brightness the frame settles on (linear, before the soft clip). */
-export const DUST_TARGET = 0.11
 
 export interface DustPass {
   mesh: Mesh
@@ -218,7 +219,7 @@ export function dustPass(): DustPass {
           n++
         }
       const mean = sum / n
-      exposure = mean > 0 ? DUST_TARGET / mean : 0
+      exposure = mean > 0 ? 1 / mean : 0
       u.uExposure.value = exposure
       // A frame of uniform glow (deep inside the zodiacal cloud, near the Earth) carries no shape:
       // the glow is lifted only as the cloud's structure enters the frame (its contrast across it).
