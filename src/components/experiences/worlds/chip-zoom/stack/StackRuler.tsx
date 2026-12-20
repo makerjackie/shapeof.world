@@ -31,9 +31,10 @@ export const CONDUCTOR_TOTAL = ROWS.filter((r) => r.conductor).reduce((sum, r) =
 export const HOLE_TOTAL = ROWS.filter((r) => !r.conductor).reduce((sum, r) => sum + r.z1 - r.z0, 0)
 const fmt = (v: number) => Number(v.toFixed(3)).toString()
 const sum = (rows: Row[]) => rows.map((r) => fmt(r.z1 - r.z0)).join(' + ')
-/** Pixels per micrometre that fit the stack and its notes into `room` px of height. */
+/** Pixels per micrometre that fit the stack and its notes into `room` px of height; never so small
+ * that the twelve 16 px rows run into each other (7 µm × 29 px = 12 rows of 17 px). */
 export function rulerScale(room: number) {
-  return Math.max(26, Math.min(40, Math.floor((room - 236) / 7)))
+  return Math.max(29, Math.min(40, Math.floor((room - 230) / 7)))
 }
 
 export function StackRuler({ compact = false, layer = null, onPick, open = true, onToggle, perUm = compact ? 30 : 40, surface = false }: {

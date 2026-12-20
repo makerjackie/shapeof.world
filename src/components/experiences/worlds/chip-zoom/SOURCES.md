@@ -160,8 +160,8 @@ Two sources, each named where it is used (fifth pass):
   contacts on them start at 0.3262 µm, so a contact on active area is drawn 0.61 µm tall and the
   drawn silicon lies 0.33 µm above metal_stack.svg's 0.0. From the drawn silicon to the top of
   metal 5 is therefore 6.30 µm. The close-up says this under the scene: “竖直 ×1（不放大）” (not
-  “true scale” any more) and “前道按 SKY130 的提取模型（open_pdks）画：硅面画在 0.33 µm 高，有源区上的
-  接触孔画成 0.61 µm；标尺按剖面图从硅表面量”.
+  “true scale” any more) and “前道按提取模型（open_pdks）画：接触孔画成 0.61 µm；剖面图从硅面量是
+  0.936 µm”.
 - **The height ruler** follows metal_stack.svg from the silicon surface: licon 0 to 0.9361 µm, the
   top of metal 5 at 6.63 µm. In the close-up it also draws a dashed line at 0.33 µm with the note
   “单元画面按提取模型：硅面画在 0.33 µm 处，有源区上的接触孔画成 0.61 µm”.

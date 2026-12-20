@@ -22,6 +22,8 @@ import cellsUrl from './data/cells.czs?url'
 
 /** Narrow screens, and phones on their side (little height), get the shorter texts. */
 const NARROW = '(max-width: 720px), (max-height: 520px)'
+/** Medium windows (a laptop with the browser zoomed to 150 %): the shorter lead, the caveats folded. */
+const TIGHT = '(max-width: 1100px), (max-height: 700px)'
 const LAYER_TAG: Record<BuildLayer, string> = { li1: 'li1', met1: 'met1', met2: 'met2', met3: 'met3', met4: 'met4', met5: 'met5' }
 const POSTER = { mobile: '/assets/posters/mobile/chip-zoom.webp', desktop: '/assets/posters/desktop/chip-zoom.webp', master: '/assets/posters/chip-zoom.webp' }
 /** Picks that name a block which already has a label: that label answers instead of a second tag.
@@ -183,6 +185,7 @@ export function StackAct({ controls, initialShot, initialLayer, initialProgress 
   const flight = useRef<{ from: Shot; at: number } | null>(null)
   const compact = useMemo(() => typeof window !== 'undefined' && window.matchMedia('(pointer: coarse) and (max-width: 820px)').matches, [])
   const [narrow, setNarrow] = useState(() => typeof window !== 'undefined' && window.matchMedia(NARROW).matches)
+  const [tight, setTight] = useState(() => typeof window !== 'undefined' && window.matchMedia(TIGHT).matches)
   // Phones: the longer texts wait in a sheet behind “About this”; the opening shows its lead until the first touch.
   const [infoOpen, setInfoOpen] = useState(false)
   const [leadShown, setLeadShown] = useState(true)
@@ -223,10 +226,11 @@ export function StackAct({ controls, initialShot, initialLayer, initialProgress 
   }, [holdLayers, ready])
   useEffect(() => { if (shot !== 'die') setHoldLayers(false) }, [shot])
   useEffect(() => {
-    const query = window.matchMedia(NARROW)
-    const change = () => setNarrow(query.matches)
+    const query = window.matchMedia(NARROW), medium = window.matchMedia(TIGHT)
+    const change = () => { setNarrow(query.matches); setTight(medium.matches) }
     query.addEventListener('change', change)
-    return () => query.removeEventListener('change', change)
+    medium.addEventListener('change', change)
+    return () => { query.removeEventListener('change', change); medium.removeEventListener('change', change) }
   }, [])
   // The opening's lead stays up on a phone until the first touch or twelve seconds; other shots start folded.
   useEffect(() => {
@@ -448,7 +452,13 @@ export function StackAct({ controls, initialShot, initialLayer, initialProgress 
   const measure = useCallback(() => {
     const box = root.current?.getBoundingClientRect()
     if (!box) return
-    const zones = [{ x0: 0, y0: 0, x1: box.width, y1: 64 }]
+    // The shell's top bar: only where its brand and icons are (the middle stays free for labels).
+    const zones: { x0: number; y0: number; x1: number; y1: number }[] = []
+    for (const el of document.querySelectorAll('.experience-brand, .experience-header-icon, .locale-toggle')) {
+      const r = el.getBoundingClientRect()
+      if (r.width && r.height && r.top < 120) zones.push({ x0: r.left - box.left - 8, y0: 0, x1: r.right - box.left + 8, y1: r.bottom - box.top + 6 })
+    }
+    if (!zones.length) zones.push({ x0: 0, y0: 0, x1: box.width, y1: 64 })
     const card = ruler.current?.firstElementChild ?? null
     for (const el of [plaque.current, readout.current, bar.current, steps.current, card]) {
       if (!el) continue
@@ -482,7 +492,7 @@ export function StackAct({ controls, initialShot, initialLayer, initialProgress 
     const el = pickBox.current, box = root.current?.getBoundingClientRect()
     if (!el || !pick || !box) return
     const w = el.offsetWidth, h = el.offsetHeight, gap = 16, edge = 10
-    const zones = overlay.current.zones.slice(1)
+    const zones = overlay.current.zones
     const clampY = (y: number) => Math.min(box.height - edge - h, Math.max(edge + 56, y))
     const clampX = (x: number) => Math.min(box.width - edge - w, Math.max(edge, x))
     const options: [string, number, number][] = [
@@ -558,7 +568,7 @@ export function StackAct({ controls, initialShot, initialLayer, initialProgress 
     : near === 'cells'
       // Not stretched, but not the cross-section either: the front end follows the extraction model.
       ? [`${tx('竖直')} ×${exagLabel(exag)}${exag < 1.05 ? bi('（不放大）', ' (not stretched)') : ''}`,
-        bi(`前道按 SKY130 的提取模型（open_pdks）画：硅面画在 ${SURFACE.toFixed(2)} µm 高，有源区上的接触孔画成 ${(STACK.licon.z1 - STACK.licon.z0).toFixed(2)} µm；标尺按剖面图从硅表面量`, `The front end follows the SKY130 extraction model (open_pdks): silicon drawn at ${SURFACE.toFixed(2)} µm, contacts on active area ${(STACK.licon.z1 - STACK.licon.z0).toFixed(2)} µm tall; the ruler follows the cross-section, from the silicon`),
+        bi(`前道按提取模型（open_pdks）画：接触孔画成 ${(STACK.licon.z1 - STACK.licon.z0).toFixed(2)} µm；剖面图从硅面量是 ${STACK.li1.z0.toFixed(3)} µm`, `Front end after the extraction model (open_pdks): contacts drawn ${(STACK.licon.z1 - STACK.licon.z0).toFixed(2)} µm; ${STACK.li1.z0.toFixed(3)} µm from the silicon in the cross-section`),
         tx('上面几层被逐层切开'), tx('颜色是示意，按教科书版图的习惯')]
       : [`${tx('竖直放大')} ×${exagLabel(exag)}`, tx('几步合成一扫：真实工艺每一步都对整片晶圆做完，才做下一步'),
         bi('以扫描式光刻机为例：真机里光缝不动，掩模和硅片朝相反方向移动；真掩模的图形大 4 倍，经镜头缩小', 'As in a scanner: the real slit stays still while the mask and the wafer move in opposite directions; the real mask is 4× larger, reduced through a lens'),
@@ -567,7 +577,8 @@ export function StackAct({ controls, initialShot, initialLayer, initialProgress 
   // While a film is deposited, its line says why it is drawn see-through (in view, not folded away).
   const phaseNote = phase === 'deposit' ? bi('膜画成半透明，是为了看见下面', 'The film is drawn see-through to show what is under it') : null
   // The scan keeps its key caveat (every step is done to the whole wafer) in view on phones too.
-  const keep = near === 'scan' ? 2 : 1
+  const keep = near === 'scan' || near === 'cells' ? 2 : 1
+  const foldFacts = near === 'scan' || near === 'cells'
   const shownFacts = facts.slice(0, keep), moreFacts = facts.slice(keep)
   const feedNote = FEED_KIND[layer] === 'contact'
     ? bi(`下面的接触孔 ${FEED_NAMES[layer]} 已做好：另一次光刻刻孔、填满金属`, `The ${FEED_NAMES[layer]} contacts below are already made: a separate lithography step etched and filled their holes.`)
@@ -587,7 +598,7 @@ export function StackAct({ controls, initialShot, initialLayer, initialProgress 
     : short
       ? (s === 'die' ? '整颗' : s === 'corner' ? '一角' : s === 'cells' ? '单元' : '扫描')
       : s === 'die' ? tx('整颗芯片') : s === 'corner' ? tx('芯片一角') : s === 'cells' ? tx('标准单元') : tx('扫描曝光')
-  const lead = leadOf(near, narrow), fullLead = leadOf(near, false)
+  const lead = leadOf(near, narrow || tight), fullLead = leadOf(near, false)
   // On a phone the short lead shows in the opening until the first touch; the full one waits in the sheet.
   const folded = narrow && (infoOpen || !(shot === OPENING_SHOT && leadShown))
   const togglePlay = () => {
@@ -653,7 +664,7 @@ export function StackAct({ controls, initialShot, initialLayer, initialProgress 
         {scale && <span className="cz-stack-scale"><i ref={(el) => { overlay.current.scaleBar = el }} /><b ref={(el) => { overlay.current.scaleText = el }}>{'\u00a0'}</b></span>}
         {shownFacts.map((f) => <span key={f}>{f}</span>)}
         {/* The scan's longer caveats fold away on a large screen too: two lines stay, the rest on request. */}
-        {near === 'scan' && moreFacts.length > 0
+        {foldFacts && moreFacts.length > 0
           ? <details className="cz-stack-caveats"><summary>{bi('哪些是示意', 'What is illustrative')}</summary>{moreFacts.map((f) => <span key={f}>{f}</span>)}</details>
           : moreFacts.map((f) => <span key={f} className="cz-stack-more-fact">{f}</span>)}
       </div>
