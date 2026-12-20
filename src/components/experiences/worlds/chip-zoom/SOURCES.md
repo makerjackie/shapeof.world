@@ -4,7 +4,7 @@ Checked 2026-10-26; opening scene added 2026-12-19. Third-party layouts retain
 their upstream licenses; they are not relicensed as original project content.
 No third-party photo is shipped.
 
-## Opening scene: a real chip, from the whole die down to its wiring (2026-12-19; third pass 2026-12-20)
+## Opening scene: a corner of a real chip, out to the whole die and down to its wiring (2026-12-19; fifth pass 2026-12-20)
 
 ### Which chip, which corner
 
@@ -25,7 +25,27 @@ No third-party photo is shipped.
   openings (GDS 76/20; the openings are 173.5–233.5 × 29.6–99.6 µm and
   540.8–610.8 × 507.5–567.5 µm in window coordinates), the pad-ring buses and power rings
   in metal 5 with 45° corners, the power straps, the text “Sailing The ICs” (drawn in
-  metal 5 in the GDS), and part of the `housekeeping` block.
+  metal 5 in the GDS), and part of the `housekeeping` block. Since the fifth pass the world
+  opens here; the whole die is the view zoomed out from it.
+- **Why the wide metal bands** (the corner's lead text and its label). The pad ring's cells carry
+  the supply buses across the top metals and, placed edge to edge, form rings of each supply
+  all the way around the die; corner cells turn every bus ([ChipVerify, “Building the Pad Ring”](https://chipverify.com/physical-design/building-the-pad-ring),
+  which reads Caravel's padframe DEF: “The supply buses run across every one of these cells on
+  the upper metals … the cells form rings of VDDIO, VSSIO, VCCD, VSSD and the other supplies all
+  the way around the die”). Caravel's own top level names the supplies: `vddio` “Common 3.3V
+  padframe/ESD power”, `vccd` “Management/Common 1.8V power” ([`verilog/rtl/caravel.v`](https://github.com/efabless/caravel/blob/27cbe49c90ba5362ad52c9968dd98e035c30c74f/verilog/rtl/caravel.v)).
+  The screen says: power comes in at the pads and runs around the chip's edge, so the rings are
+  the thickest level, metal 5. The label adds that at the same width metal 5 has about a quarter
+  of metal 1's resistance: SkyWater's [RCX resistance table](https://skywater-pdk.readthedocs.io/en/main/rules/rcx.html)
+  (Table 91) gives Metal1 125 and Metal5 29 mΩ per square (29 / 125 = 0.23).
+- **Who wrote “Sailing The ICs”** (the corner's lead text). The pinned commit's
+  [`mag/caravel_motto.mag`](https://github.com/efabless/caravel/blob/27cbe49c90ba5362ad52c9968dd98e035c30c74f/mag/caravel_motto.mag)
+  is a cell of its own (`caravel_motto`) placed in `caravel.mag`; it uses the glyph cells
+  `font_53`, `font_61`, … `font_73` and two `font_22` (the quote marks) from
+  `libs.ref/sky130_ml_xx_hd`, which open_pdks describes as “a third-party library containing
+  layouts of alphanumeric characters for adding text to layout” ([open_pdks `sky130/README`](https://github.com/fossi-foundation/open-pdks/blob/fe6654e15839bce1723ceeb60d3c3506be85e9f8/sky130/README), the commit pinned below).
+  The screen: the designers wrote the line into the metal with a layout font. It does not say
+  why they chose these words.
 - **Housekeeping:** the block that configures Caravel's GPIO and the SPI link
   (absolute bounds 2861.5–3271.7 × 400.5–951.5 µm). It holds 32,987 standard-cell
   instances in the GDS, of which 7,624 are logic cells (not fill, decap, tap or antenna
@@ -41,9 +61,9 @@ No third-party photo is shipped.
   [SPICE netlist](https://github.com/google/skywater-pdk-libs-sky130_fd_sc_hd/blob/main/cells/clkbuf/sky130_fd_sc_hd__clkbuf_16.spice)
   gives every device `l=150000u` (0.15 µm).
 
-### The whole die (the opening shot)
+### The whole die (zoomed out from the opening)
 
-The opening shows the whole Caravel chip (the GDS outline, 3588 × 5188 µm) as one slab. Its top is six
+The whole-die view shows the whole Caravel chip (the GDS outline, 3588 × 5188 µm) as one slab. Its top is six
 greyscale images rendered offline from the same pinned GDS by `tools/build-die.py`: for each
 texel (1.752 µm on desktops, 3.504 µm on phones) the exact area fraction where each class is
 the top-most conductor, seen from above: met5; met4 not under met5; met3 not under met4 or
@@ -61,7 +81,7 @@ Blocks named on screen (labels and tap-to-identify), from the GDS hierarchy and 
 - **User project area:** `user_project_wrapper`, 289.6–3296.5 × 1209.2–4805.5 µm. It has no
   child instances in this GDS; its shapes are power straps and pins on met2–met5. README:
   “This is the user space. It has a limited silicon area ``2.92mm x 3.52mm``”. The screen:
-  2.92 × 3.52 mm, empty in this version, only the power grid (metals 4 and 5).
+  2.92 × 3.52 mm; in this tape-out only pins along its edges and the power grid (metals 4 and 5).
 - **Management area:** README: “The management area is a drop-in module … It typically
   includes a RISC-V based SoC” and “implements SRAM for the management SoC”. (For a class:
   Efabless's slide 7 labels these “storage areas (DFFRAM)”, memory built from standard-cell
@@ -97,9 +117,13 @@ frame (`?czstill=1`), and while the opening is on screen its camera narrows the 
 field of view to exactly the part of the 16:10 (or phone) poster that `object-fit: cover`
 shows, so the cross-fade has no double image.
 
-Zooming in (wheel, pinch, keys) runs along die → corner → standard cell: past the end of a
-shot's range the camera flies to the next one. In the corner the die image dissolves over a
-640 × 640 µm window where the real geometry below is drawn in 3D.
+Zooming (wheel, pinch, keys) runs along die ↔ corner ↔ standard cell: past the end of a
+shot's range the camera rides on to the next one. The title, the lead and the facts follow the
+shot the camera is nearer to (judged by the vertical exaggeration, which eases between shots),
+so a half-finished zoom out of the close-up already reads “一颗真芯片的一角”. In the corner the die
+image dissolves over a 640 × 640 µm window where the real geometry below is drawn in 3D. The
+whole-die text says where the opening corner is: “the one nearest you (the layout's bottom
+right)”.
 
 ### Layers, heights and materials
 
@@ -126,11 +150,28 @@ They do not agree on the front end. metal_stack.svg draws a contact on active ar
 silicon surface (0.0) up to li1 (0.9361 µm); open_pdks' extraction model starts it at
 0.3262 µm with a height of 0.61 µm (`height alldiffcont 0.3262 0.61`), and contacts on poly at
 0.5062 µm (`pc`). SkyWater's criteria add that the field oxide steps up “(above silicon
-surface) … underneath poly” by 0.07 µm (FOXSTEP). The 3D scene uses the extraction model's
-front-end heights, and the close-up says so on screen (“层高取自 SKY130 的提取模型（open_pdks），
-不是实测剖面”). The height ruler and the tag on a contact use metal_stack.svg's 0 to 0.9361 µm,
-measured from the silicon surface. Each via exactly fills the gap between the two conductors
-it joins; a unit test checks this.
+surface) … underneath poly” by 0.07 µm (FOXSTEP). (In metal_stack.svg's own drawing the 0.0 line is
+the top of the diffusion, the gate poly sits on it, and the field poly sits on the field oxide at
+0.3262 µm; the 0.6099 µm it labels is from that oxide top to li1.)
+
+Two sources, each named where it is used (fifth pass):
+
+- **The 3D scene** draws the front end after the extraction model: active area, poly and the
+  contacts on them start at 0.3262 µm, so a contact on active area is drawn 0.61 µm tall and the
+  drawn silicon lies 0.33 µm above metal_stack.svg's 0.0. From the drawn silicon to the top of
+  metal 5 is therefore 6.30 µm. The close-up says this under the scene: “竖直 ×1（不放大）” (not
+  “true scale” any more) and “前道按 SKY130 的提取模型（open_pdks）画：硅面画在 0.33 µm 高，有源区上的
+  接触孔画成 0.61 µm；标尺按剖面图从硅表面量”.
+- **The height ruler** follows metal_stack.svg from the silicon surface: licon 0 to 0.9361 µm, the
+  top of metal 5 at 6.63 µm. In the close-up it also draws a dashed line at 0.33 µm with the note
+  “单元画面按提取模型：硅面画在 0.33 µm 处，有源区上的接触孔画成 0.61 µm”.
+- **A tap on a contact on active area** gives both: “画面里高 0.61 µm（提取模型）；SkyWater 剖面图从硅
+  表面量到 li1 是 0.936 µm”. A contact on poly is 0.43 µm in both sources (0.5062 to 0.9361).
+
+Drawing the cross-section's front end instead (gate poly on the diffusion, field poly 0.3262 µm
+up on the oxide, contacts on active area 0.936 µm tall) needs the poly split into gate and field
+parts in the offline pipeline; it is not done. Each via exactly fills the gap between the two
+conductors it joins; a unit test checks this.
 
 - **Aluminium and titanium nitride.** [Tim Edwards, Introduction to the SkyWater PDK (2021)](https://isn.ucsd.edu/courses/beng207/lectures/Tim_Edwards_2021_slides.pdf),
   slide 46: “5 layers of aluminum metal”; slide 47: “Titanium Nitride (TiN) aka
@@ -187,7 +228,8 @@ Behind the slit follow, as fronts, the steps that really come one after another:
 developer removes the exposed resist (10 µm behind the slit), the etch removes the film the
 resist no longer covers (20 µm), and the resist is stripped (30 µm), leaving the wires.
 Travelling tags (掩模, 曝光, 潜像, 显影, 刻蚀, 去胶) name each zone; a line under the level's
-name says what the whole field is going through (沉积, 涂胶, …). The lead text begins
+name says what the whole field is going through (沉积, 涂胶, …); while the slit sweeps it reads
+“光缝下曝光；显影、刻蚀、去胶跟在后面” (exposure happens under the slit, the other steps follow). The lead text begins
 “光只改变光刻胶，不碰金属”: light changes only the resist; the wires appear only after
 developing and etching.
 
@@ -221,16 +263,17 @@ What is simplified, and said so on screen:
   via etch and fill are not shown.
 - **Timing and camera:** per level, deposit 0.45 s, coat 0.5 s, sweep 3.6 s, then 1 s on the
   finished level. The deposited film fades in from see-through so the wiring below never
-  vanishes at once (illustrative; while it is deposited the screen says “膜画成半透明，是为了
-  看见下面”). The camera follows the slit from the near edge of the
+  vanishes at once (illustrative; while it is deposited a line under the level's step says
+  “膜画成半透明，是为了看见下面”). The camera follows the slit from the near edge of the
   field, closer for the fine levels (92 µm from the target for li1 up to 136 µm for met5),
   so the narrowest lines stay a few pixels wide. After metal 5 the camera backs off a little
   and the levels sink back, top first, before li1 starts again.
 
 ### Other simplifications on screen
 
-- **Vertical exaggeration** ×10 (whole die, cut faces only), ×5 (corner), ×3 (scan), ×1 =
-  true scale (close-up); always on screen. Lead text: thicknesses keep their SKY130 ratios, stretched five times vertically.
+- **Vertical exaggeration** ×10 (whole die, cut faces only), ×5 (corner), ×3 (scan), ×1 = not
+  stretched (close-up; its front end follows the extraction model, see “Two sources”); always on
+  screen, and it changes continuously while the camera moves between shots.
 - **Colours:** aluminium and titanium nitride in their own colours (on screen); deeper
   levels in the corner view are tinted darker and cooler as if seen through the dielectric
   (on screen, illustrative); in the close-up polysilicon is red-brown, active area green and
@@ -252,23 +295,34 @@ What is simplified, and said so on screen:
   come first: the film while it is deposited, the resist while it is spun on, the mask strip
   over the slit, and behind the slit what each step has left (latent image, resist kept
   over the future wires, the bared film after developing, the resist left on the etched
-  wires). Outside the scanned field the tag says it is there for reference only. A contact or
-  via tag gives its height (the ruler's values). A tap on a block that already carries its
-  label makes that label light up instead of adding a second one.
+  wires). The mask strip hangs over the latent image the slit has just left, so a tap on the
+  strip names the mask and adds what is seen through it (for example “曝光过，留下潜像”).
+  Outside the scanned field the tag says it is there for reference only. A contact or via tag
+  gives its height (the ruler's values; a contact on active area gives both heights, see “Two
+  sources”). A tap on a block that already carries its label makes that label light up instead
+  of adding a second one; for pads only the labelled pad does (a tap within 44 px of its leader
+  dot). A tap that comes before the label has faded in shows its tag, and the label waits until
+  the tag has gone.
 - **Scale bar:** µm per pixel at the look-at point, recomputed every frame; shown in every
   shot, the scan included, and only once the live camera has taken over from the poster.
-- **Height ruler** (corner, close-up and scan on large screens; in the “说明和标尺” sheet on
-  phones): the stack at true scale from the silicon surface, 0 to 7 µm, every conductor and
-  every layer of contacts or vias with its height (the table above; licon 0 to 0.9361 µm as
-  in metal_stack.svg), and the top of metal 5 at 6.63 µm. The conductor thicknesses add up to
-  3.77 µm; the rest of the 6.63 µm is the contacts and vias, standing in the insulator. In
-  the scan its conductor rows are the level buttons. metal_stack.svg also gives the top of the
-  passivation at 11.8834 µm; the ruler stops at metal 5.
+- **Height ruler** (corner, close-up and scan at every window size: a slim card drawn to scale
+  with “6.63 µm” on the corner and in the close-up, opened with one click; open in the scan, where
+  its conductor rows are the level buttons; in the “说明和标尺” sheet on phones): the stack at true
+  scale from the silicon surface, 0 to 7 µm, every conductor and every layer of contacts or vias
+  with its height (the table above; licon 0 to 0.9361 µm as in metal_stack.svg), and the top of
+  metal 5 at 6.63 µm. A legend says which rows are wires (导线) and which are contacts and vias
+  (接触孔、通孔). Above the scale a line names the top of the passivation, 11.88 µm, off the scale:
+  metal_stack.svg labels 11.8834 µm, 5.2523 µm above the top of metal 5 (TOPOX, TOPNIT and the
+  polyimide PI1 are drawn there). A folded block for the teacher answers classroom question 3:
+  wires 0.1 + 0.36 + 0.36 + 0.845 + 0.845 + 1.26 = 3.77 µm; contacts and vias 0.936 + 0.34 +
+  0.27 + 0.42 + 0.39 + 0.505 = 2.86 µm; together the top of metal 5, 6.63 µm; 6.63 µm ÷ 3600 µm
+  ≈ 1/540.
 - **Gate length:** the close-up's gate label adds “SKY130 最短的晶体管就是 0.15 µm”. Edwards
   (2021), slide 17: “*caveat: for obscure reasons, the minimum size device in the SKY130
   process is actually 150 nm. . .”
 - The silicon surface is drawn at the field-poly height 0.3262 µm with active area as a
-  flush inlay (Magic's own 3D model raises diffusion by 0.12 µm instead).
+  flush inlay (Magic's own 3D model raises diffusion by 0.12 µm instead); see “Two sources”
+  above for what the screen says about it.
 
 ### Data pipeline
 
