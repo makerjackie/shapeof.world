@@ -1698,9 +1698,10 @@ function AdaptiveResolution({ max, min, dpr, onChange }: { max: number; min: num
   useFrame((_, dt) => {
     const s = state.current
     s.age += Math.min(dt, 0.1)
-    // Ignore stalls (tab hidden, a shader compile) and the first seconds, while the 3D window is
-    // built in the background: one-off work says nothing about the steady cost of a frame.
-    if (dt > 0.25 || s.age < 5) return
+    // Ignore stalls (tab hidden, a shader compile) and the first moments, while the programs are
+    // linked: one-off work says nothing about the steady cost of a frame. The opening moves from its
+    // second second, so the scale has to settle soon.
+    if (dt > 0.25 || s.age < 2.5) return
     s.time += dt; s.frames++
     if (s.time < 0.9) return
     const fps = s.frames / s.time
@@ -1724,8 +1725,6 @@ const LENS_OVERRIDE = (() => {
   const v = Number(new URLSearchParams(window.location.search).get('czlens') ?? NaN)
   return Number.isFinite(v) ? v : null
 })()
-/** Soft shadow edges (the close-up's posts on the gates); developer aid: ?czsh=pcf for plain PCF. */
-const SHADOW_TYPE: 'soft' | 'percentage' = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('czsh') === 'pcf' ? 'percentage' : 'soft'
 /** Developer aid: ?czdpr=1.25 fixes the render scale (no adapting) for measurements. */
 const DPR_OVERRIDE = (() => {
   if (typeof window === 'undefined') return null
@@ -1806,14 +1805,18 @@ export const StackScene = memo(function StackScene(props: StackSceneProps) {
   // The 3D shots draw the most (every level, the films, the slit, the close-up's depth of field):
   // on a Retina desktop they start a step lower, so 1920 × 1080 at 2× holds 60 frames; the opening,
   // one textured slab, starts at 1.5×.
-  const shotCap = props.shot === 'die' ? 1.5 : 1.3
-  const maxDpr = DPR_OVERRIDE ?? Math.min(deviceRatio, mobile ? 1.6 : shotCap)
+  // Every shot carries the lens pass now: on large Retina screens the canvas keeps to about three
+  // million pixels (1920 × 1080 at 2× starts at 1.2×), smaller windows keep their 1.3×.
+  const shotCap = 1.3
+  const pixels = typeof window === 'undefined' ? 2e6 : Math.max(1, window.innerWidth * window.innerHeight)
+  const budget = Math.sqrt(3.0e6 / pixels)
+  const maxDpr = DPR_OVERRIDE ?? Math.min(deviceRatio, mobile ? 1.6 : Math.max(1, Math.min(shotCap, budget)))
   const [dpr, setDpr] = useState(maxDpr)
   useEffect(() => { setDpr((d) => Math.min(d, maxDpr)) }, [maxDpr])
   const post = QUALITY_OVERRIDE?.post ?? true
   /** Set once the scene's own picture is on screen: the opening move and the glint wait for it. */
   const live = useRef(false)
-  const lens = useMemo(() => new MacroFocusEffect(mobile ? 12 : 20), [mobile])
+  const lens = useMemo(() => new MacroFocusEffect(mobile ? 8 : 12), [mobile])
   useEffect(() => () => lens.dispose(), [lens])
   // One element tree for the whole life of the canvas: the composer rebuilds (and recompiles) its
   // passes whenever its children change, so nothing in it depends on the shot.
@@ -1830,7 +1833,7 @@ export const StackScene = memo(function StackScene(props: StackSceneProps) {
   </EffectComposer> : null, [post, lens, reducedMotion])
   return <Canvas
     dpr={dpr}
-    shadows={SHADOW_TYPE}
+    shadows="percentage"
     gl={{ antialias: false, alpha: false, powerPreference: 'high-performance', stencil: false }}
     camera={{ fov: pose.fov, near: 1, far: 5000, position: [900, 120, 200] }}
     onCreated={({ gl }) => { gl.toneMappingExposure = TONE.exposure }}
