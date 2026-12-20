@@ -366,6 +366,7 @@ export function PilotResult({
   summary,
   attempts,
   autopilotFrom,
+  approximate,
   onRestart,
   onNext,
   onAutopilot,
@@ -380,6 +381,8 @@ export function PilotResult({
   attempts: ReadonlyArray<ChartAttempt>
   /** Level 3: where the guidance took over (s after the start), and whether that was the player's moment. */
   autopilotFrom: { at: number; mine: boolean } | null
+  /** Opened from a link whose throttle record had to be thinned. */
+  approximate: boolean
   onRestart: () => void
   onNext: (() => void) | null
   onAutopilot: (() => void) | null
@@ -476,6 +479,7 @@ export function PilotResult({
           </li>
         ))}
       </ul>
+      {approximate ? <p className="rl-compare-note">{tx('这个链接里的油门记录简化过（原来那次调得太勤，链接装不下），结果和原来可能差一点。')}</p> : null}
       {why ? (
         <p className="rl-pilot-why">
           <Sentence text={tx(why.text)} values={why.values} />

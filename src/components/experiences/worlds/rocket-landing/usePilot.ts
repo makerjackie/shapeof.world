@@ -11,7 +11,7 @@ import {
   clampPercent,
   decodeThrottle,
   DEFAULT_PLAY_SPEED,
-  encodeThrottle,
+  encodeThrottleWithin,
   heldMoment,
   LEVEL2_START_PERCENT,
   percentToThrottle,
@@ -42,6 +42,8 @@ export type PilotLink = {
   result: boolean
   mine: boolean
   atOutcome?: boolean
+  /** The throttle steps were thinned to fit the link: the replay is close, not exact. */
+  approximate?: boolean
 }
 
 const THROTTLE_KEYS = 8
@@ -58,7 +60,14 @@ export function readPilotLink(incoming: Record<string, string>): PilotLink | nul
   const ignition = Number.isFinite(raw) && raw >= 0 && raw < PLAY_MAX ? Math.round(raw * 1000) / 1000 : null
   let text = ''
   for (let i = 0; i < THROTTLE_KEYS; i++) text += incoming[`th${i}`] ?? ''
-  return { level, ignition, throttle: level === 2 ? decodeThrottle(text) : [], result: incoming.res === '1', mine: incoming.ap === '1' }
+  return {
+    level,
+    ignition,
+    throttle: level === 2 ? decodeThrottle(text) : [],
+    result: incoming.res === '1',
+    mine: incoming.ap === '1',
+    approximate: incoming.ax === '1',
+  }
 }
 
 type Restore = { time: number; camera: CameraMode; autoCut: boolean; loop: boolean; speed: number; playing: boolean }
@@ -79,6 +88,8 @@ type Session = {
   resultShown: boolean
   predictAt: number
   autopilotFrom: { at: number; mine: boolean } | null
+  /** Opened from a link whose throttle record was thinned to fit. */
+  approximate: boolean
   /** The last finished attempt of each level, for the charts. */
   previous: Partial<Record<PilotLevel, PilotRun>>
   restore: Restore
@@ -149,6 +160,7 @@ export function usePilot(host: PilotHost) {
       s.run = run
       s.level = run.level
       s.autopilotFrom = autopilotFrom
+      s.approximate = Boolean(link?.approximate)
       s.percent = LEVEL2_START_PERCENT
       s.hold = 0
       s.resultShown = Boolean(link?.result && run.outcome !== null)
@@ -199,6 +211,7 @@ export function usePilot(host: PilotHost) {
           resultShown: false,
           predictAt: 0,
           autopilotFrom: null,
+          approximate: false,
           previous: {},
           restore,
         }
@@ -303,8 +316,10 @@ export function usePilot(host: PilotHost) {
       }
     } else if (s.run.ignition !== null) state.ig = s.run.ignition
     if (s.run.level === 2 && s.run.ignition !== null) {
-      const text = encodeThrottle(s.run.throttleSteps)
+      // Up to eight keys of 60 characters (the whole link stays under the 600 the shell allows).
+      const { text, exact } = encodeThrottleWithin(s.run.throttleSteps, THROTTLE_KEYS * THROTTLE_CHUNK)
       for (let i = 0; i < THROTTLE_KEYS && i * THROTTLE_CHUNK < text.length; i++) state[`th${i}`] = text.slice(i * THROTTLE_CHUNK, (i + 1) * THROTTLE_CHUNK)
+      if (!exact) state.ax = 1
     }
     if (s.run.outcome !== null && s.resultShown) state.res = 1
     return state
