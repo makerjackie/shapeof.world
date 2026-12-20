@@ -81,9 +81,18 @@ float voronoiCell(vec2 x, out float cellId) {
   return md;
 }
 float voronoiEdge(vec2 x) { float id; return voronoiCell(x, id); }
+// Skin lines on the back of the hand run mostly one way (across the hand) with shorter cross
+// lines, so the primary net is stretched 1.8× along the main line and gently warped: elongated
+// rhombs, not the even crackle of a dried-mud Voronoi net (C1 review round 2).
+vec2 skinWarp(vec2 pM) {
+  vec2 q = mat2(0.94, 0.34, -0.34, 0.94) * pM;
+  q.x /= 1.8;
+  q += 0.00012 * vec2(sin(pM.y / 0.0011), sin(pM.x / 0.0013));
+  return q;
+}
 // Skin lines (furrows): metres, <= 0. The same field everywhere, plates included.
 float furrows(vec2 pM, float fw) {
-  float e1 = voronoiEdge(pM / 0.00065) * 0.00065;
+  float e1 = voronoiEdge(skinWarp(pM) / 0.00052) * 0.00052;
   float e2 = voronoiEdge(pM / 0.00017 + 17.0) * 0.00017;
   return -0.000035 * exp(-pow(e1 / 0.000028, 2.0)) * detailWeight(0.00006, fw)
          - 0.00001 * exp(-pow(e2 / 0.000012, 2.0)) * detailWeight(0.000025, fw);
@@ -93,13 +102,13 @@ float furrows(vec2 pM, float fw) {
 // while its spacing is several pixels and its average darkness never changes with the zoom; the
 // network merges into the plain skin tone only once its spacing drops under ~1.5 px.
 float skinLines(vec2 pM, float fw) {
-  float e1 = voronoiEdge(pM / 0.00065) * 0.00065;
+  float e1 = voronoiEdge(skinWarp(pM) / 0.00052) * 0.00052;
   float e2 = voronoiEdge(pM / 0.00017 + 17.0) * 0.00017;
   float w1 = max(0.000028, 0.6 * fw);
   float w2 = max(0.000012, 0.6 * fw);
   // merged: the network's mean, √π · width · (≈ 2 / spacing) for a Voronoi net
   float l1 = mix(0.153, (0.000028 / w1) * exp(-pow(e1 / w1, 2.0)), detailWeight(0.00065, fw));
-  float l2 = 0.33 * mix(0.25, (0.000012 / w2) * exp(-pow(e2 / w2, 2.0)), detailWeight(0.00017, fw));
+  float l2 = 0.2 * mix(0.25, (0.000012 / w2) * exp(-pow(e2 / w2, 2.0)), detailWeight(0.00017, fw));
   return clamp(l1 + l2, 0.0, 1.0);
 }
 // Dead-cell pattern on the skin (35 µm cells): albedo factor, merges below ~1.5 px.
