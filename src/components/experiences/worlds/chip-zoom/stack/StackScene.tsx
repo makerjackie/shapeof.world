@@ -1043,6 +1043,21 @@ function Lights({ shot, uniforms, view, scanTop, shadowSize }: { shot: Shot; uni
   </>
 }
 
+/** Free GPU objects when their owner really goes away. In development React mounts, unmounts and
+ * remounts every effect at once; deleting programs that the driver is still linking in parallel
+ * then makes Chrome's Metal backend log "glGetProgramiv: Program object expected" for each of them.
+ * So the free waits a moment and is called off if the same objects come straight back. */
+const pendingFrees = new Map<unknown, number>()
+function useFreeLater(key: unknown, free: () => void) {
+  const freeRef = useRef(free)
+  freeRef.current = free
+  useEffect(() => {
+    const waiting = pendingFrees.get(key)
+    if (waiting !== undefined) { window.clearTimeout(waiting); pendingFrees.delete(key) }
+    return () => { pendingFrees.set(key, window.setTimeout(() => { pendingFrees.delete(key); freeRef.current() }, 0)) }
+  }, [key])
+}
+
 function Layers({ data, uniforms, shot, playing, reduced, startLayer, startProgress, onFrame, view, scanTop, focusGlow }: {
   data: StackData; uniforms: StackUniforms; shot: Shot; playing: boolean; reduced: boolean; startLayer: BuildLayer
   startProgress: number; onFrame: (info: FrameInfo) => void; view: MutableRefObject<View>; scanTop: MutableRefObject<number>
@@ -1080,8 +1095,25 @@ function Layers({ data, uniforms, shot, playing, reduced, startLayer, startProgr
     proxies.traverse((o) => { o.frustumCulled = false })
     const previous = gl.getRenderTarget()
     gl.setRenderTarget(target)
-    const compiled = gl.compileAsync(proxies, camera, scene).catch(() => undefined)
+    // Start every link now (the driver links in parallel), then wait for them without blocking.
+    // Unlike three's compileAsync, the wait stops when this effect is cleaned up, so it never asks
+    // about a program that was freed meanwhile.
+    const materials = gl.compile(proxies, camera, scene)
     gl.setRenderTarget(previous)
+    const started = performance.now()
+    const compiled = new Promise<void>((resolve) => {
+      const check = () => {
+        if (cancelled) return
+        let pending = 0
+        materials.forEach((material) => {
+          const program = (gl.properties.get(material) as { currentProgram?: { isReady: () => boolean } }).currentProgram
+          if (program && !program.isReady()) pending++
+        })
+        if (pending === 0 || performance.now() - started > 4000) resolve()
+        else window.setTimeout(check, 30)
+      }
+      check()
+    })
     // 2. Then, when the page is idle, draw everything once with the shadow map in both material
     //    states, so every buffer is on the GPU and the shadow programs exist before the first switch.
     // One material state per idle slot, so neither pass holds a frame for long.
@@ -1115,18 +1147,18 @@ function Layers({ data, uniforms, shot, playing, reduced, startLayer, startProgr
     })
     return () => { cancelled = true; target.dispose() }
   }, [layers, films, gl, scene, camera])
-  useEffect(() => () => {
+  useFreeLater(layers, () => {
     layers.forEach(({ meshes, front, cut, cap }) => {
       meshes.forEach((m) => m.geometry.dispose())
       front.dispose(); cut.dispose(); meshes[0]?.customDepthMaterial?.dispose()
       if (cap) { cap.mesh.geometry.dispose(); (cap.mesh.material as Material).dispose(); cap.mesh.customDepthMaterial?.dispose() }
     })
     layers.forEach(({ mask }) => { if (mask) (mask.material as Material).dispose() })
-  }, [layers])
-  useEffect(() => () => {
+  })
+  useFreeLater(films, () => {
     films.geometry.dispose()
     for (const m of [films.film, films.resist]) { m.material.dispose(); m.cutMaterial.dispose(); m.depth.dispose() }
-  }, [films])
+  })
   // The cutaway is centred on the labelled gate, wherever the camera looks from.
   const cellsCenter = useMemo((): [number, number] => [GATE_CENTER[0], GATE_CENTER[1]], [])
   useFrame((_, dt) => {
