@@ -128,7 +128,9 @@ void main() {
     // atom's rim drew each atom as a ring (bubble-wrap, C1 review); the depth-offset outline ring
     // behind still shows where the molecule meets what is behind it (Goodsell silhouettes).
   } else {
-    float ow = uOutlineView * uPxPerView; // outline width in px
+    // Outline width in px, only around spheres that are themselves resolved (radius ≥ ~5 px): a
+    // dark ring around a 3 px sphere is sub-pixel detail that read as dark dots.
+    float ow = uOutlineView * uPxPerView * smoothstep(4.0, 9.0, vRadius * pxPer);
     float oe = (vRadius - perp) * pxPer + ow;
     if (oe <= -0.5) discard;
     hit = dir * b + dir * uOutlineDepth;

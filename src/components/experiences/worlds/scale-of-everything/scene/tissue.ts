@@ -416,7 +416,8 @@ vec2 poreNear(vec3 p) {
   vec3 best = vec3(0.0);
   for (int z = -1; z <= 1; z++) for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
     vec3 g = i + vec3(float(x), float(y), float(z));
-    vec3 c = (g + 0.15 + 0.7 * hash33(g)) * PORE_L;
+    // Jitter within the middle 40 % of each cell: neighbours stay ≥ ~0.24 µm apart (no overlaps).
+    vec3 c = (g + 0.3 + 0.4 * hash33(g)) * PORE_L;
     c = normalize(c) * R;
     float d = length(p - c);
     if (d < md) { md = d; best = c; }
@@ -451,7 +452,8 @@ void main() {
       float spokes = 0.75 + 0.25 * cos(8.0 * pa.y);
       float ring = smoothstep(0.035, 0.05, d) * (1.0 - smoothstep(0.05, 0.068, d));
       float hole = 1.0 - smoothstep(0.018, 0.03, d);
-      albedo *= 1.0 + w * (0.6 * ring * spokes - 0.5 * hole);
+      // Low contrast: a pore is a slightly raised ring over a shallow dimple, not an eye.
+      albedo *= 1.0 + w * (0.22 * ring * spokes - 0.25 * hole);
     }
     gl_FragColor = vec4(sunShade(albedo, n, 0.6, 0.22), 1.0);
   }

@@ -365,7 +365,7 @@ export const carbonVisual: VisualFactory = (draw: FrameDraw, ctx: VisualContext)
     u.uPxPerView.value = focal
     u.uOutlineView.value = ((1.6 * dpr) / focal) * (1 - g)
     hu.uOutlineView.value = (1.6 * dpr) / focal
-    u.uOutlineDepth.value = 0.25e-9 / fc.view.U
+    u.uOutlineDepth.value = 0.6e-9 / fc.view.U
     u.uFogColor.value.copy(look.fogColor)
     u.uFogLength.value = look.fogLength
     u.uSat.value = look.sat

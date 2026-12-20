@@ -245,7 +245,9 @@ export function inwardLook(s: number) {
      * Depth cue length in U (eye-to-HOME distances). It shortens while the camera closes on
      * one atom, so the atom at the centre stays the subject and the molecule behind it recedes.
      */
-    fogLength: 6 - 4.8 * smooth(-8.6, -9.6, s),
+    // It keeps shortening while the eye is inside the one atom, so the neighbours behind it recede
+    // into the ground instead of showing through the nearly empty cloud.
+    fogLength: (6 - 4.8 * smooth(-8.6, -9.6, s)) * (1 - 0.75 * smooth(-9.6, -10.6, s)),
   }
 }
 
@@ -414,8 +416,9 @@ export const chromatinVisual: VisualFactory = (draw: FrameDraw, ctx: VisualConte
     L[0].uOutlineDepth.value = 4e-9 / U
     L[1].uOutlineDepth.value = 1.5e-9 / U
     L[2].uOutlineDepth.value = 0.6e-9 / U
-    L[3].uOutlineDepth.value = 0.25e-9 / U
-    L[4].uOutlineDepth.value = 0.25e-9 / U
+    // Outlines at molecule silhouettes, not between the atoms of one chain (Goodsell).
+    L[3].uOutlineDepth.value = 0.6e-9 / U
+    L[4].uOutlineDepth.value = 0.6e-9 / U
     ;(linkSpheres!.mat.uniforms.uOutlineDepth as { value: number }).value = 0.6e-9 / U
     for (const l of L) l.stream.reset()
     linkSpheres!.stream.reset()
