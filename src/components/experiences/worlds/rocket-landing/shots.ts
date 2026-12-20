@@ -207,7 +207,9 @@ function topFrame(ctx: FrameContext, out: CameraFrame) {
   out.near = 0.08
   out.lens = 1
   out.shake = 0.0012
-  out.exposure = 1
+  // Stopped down a little: the sunlit paint beside the lens filled the frame's highlights and the
+  // black interstage in the low sun read as a tan tube.
+  out.exposure = 0.78
   out.haze = 1
   out.shift = 0
   out.warm = 0

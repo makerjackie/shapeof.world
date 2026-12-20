@@ -327,7 +327,9 @@ void bake(vec2 uv, out vec4 c[2]) {
   albedo = mix(albedo, vec3(0.32, 0.32, 0.33), bolts);
   float scuff = smoothstep(0.8, 0.95, rlFbm2(m * vec2(6.0, 2.0) + 9.0, 4));
   albedo = mix(albedo, vec3(0.047, 0.045, 0.043), scuff * 0.5);
-  float rough = mix(0.32, 0.62, haze) + scuff * 0.2 - bolts * 0.1;
+  // A matte black finish (glossy, it mirrored the warm sky at the onboard camera's grazing angle
+  // and read as a tan tube).
+  float rough = mix(0.58, 0.8, haze) + scuff * 0.12 - bolts * 0.2;
   c[0] = vec4(albedo, 1.0);
   c[1] = vec4(1.0, clamp(rough, 0.1, 1.0), bolts * 0.9, 1.0);
 }
@@ -877,9 +879,10 @@ export function buildBooster(renderer: T.WebGLRenderer, quality: BoosterQuality)
       normalScale: new T.Vector2(0.6, 0.6),
       roughness: 1,
       metalness: 1,
-      clearcoat: 0.35,
-      clearcoatRoughness: 0.35,
-      envMapIntensity: 1.4,
+      clearcoat: 0.1,
+      clearcoatRoughness: 0.55,
+      specularIntensity: 0.6,
+      envMapIntensity: 1,
     }),
   )
   const interstageInside = keep(new T.MeshStandardMaterial({ color: '#0c0c0d', roughness: 0.8, side: T.BackSide }))
