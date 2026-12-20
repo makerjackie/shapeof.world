@@ -156,10 +156,14 @@ vec4 fineHairs(vec2 pM, float fw, out float ao) {
     vec2 c = root + d * (t * len) + nrm * (bend * t * t);
     float dist = length(pM - c);
     float halfW = halfW0 * (1.0 - 0.6 * t * t);
-    float vis = detailWeight(2.0 * halfW, fw);
+    // Width in pixels (fw is ~1.4 px for a length(fwidth)). A hair under ~1 px is drawn 1 px wide
+    // at its true coverage, like the skin lines, and fades out between 0.6 and 0.3 px.
+    float px = max(fw * 0.7, 1e-12);
+    float wPx = 2.0 * halfW / px;
+    float vis = smoothstep(0.3, 0.6, wPx);
     if (vis <= 0.0) continue;
-    float aa = max(fw * 0.6, 1e-9);
-    float cov = clamp((halfW - dist) / aa + 0.5, 0.0, 1.0) * vis;
+    float drawHalf = max(halfW, 0.5 * px);
+    float cov = clamp((drawHalf - dist) / px + 0.5, 0.0, 1.0) * vis * (halfW / drawHalf);
     ao = min(ao, 1.0 - 0.22 * vis * exp(-pow(dist / (halfW * 3.0), 2.0)));
     if (cov <= outc.a) continue;
     // Round shading across the shaft and a soft sheen along it (keratin), warm brown.
