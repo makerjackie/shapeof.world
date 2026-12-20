@@ -3,19 +3,31 @@ import { describe, expect, it } from 'vitest'
 
 import { buildReferenceMission, sampleMission } from './mission'
 import { BODY_RADIUS, CENTER_HEIGHT, footDrop } from './rocket-geometry'
-import { axisAngle, keepOutDistance, nozzleHeight, ROCKET_YAW, rocketCenter, shipPlacement, skyHeightOfShipPoint, skySeaLift } from './scene-frame'
+import {
+  axisAngle,
+  keepOutDistance,
+  nozzleHeight,
+  ROCKET_YAW,
+  rocketCenter,
+  SCENE_SUN,
+  shipPlacement,
+  skyHeightOfShipPoint,
+  skySeaLift,
+  sunDirectionAtShip,
+} from './scene-frame'
 import {
   applyLensShift,
   cutList,
   newCameraFrame,
   OPENING,
   OPERATORS,
+  publicShot,
   shotAt,
   shotFrame,
   SHOT_IDS,
   UI_BAND,
+  type FilmShot,
   type FrameContext,
-  type ShotId,
 } from './shots'
 import { DRONESHIP, MISSION } from './vehicle-spec'
 
@@ -35,18 +47,21 @@ function contextAt(t: number, aspect: number): FrameContext {
   const ship = new T.Matrix4()
     .makeTranslation(placement.point[0] - center[0], placement.point[1] - center[1], placement.point[2] - center[2])
     .multiply(new T.Matrix4().makeRotationX(placement.tilt))
+  const sun = new T.Vector3(...sunDirectionAtShip(SCENE_SUN.azimuthDeg, SCENE_SUN.elevationDeg, placement.tilt)).normalize()
   return {
     aspect,
     nozzle: new T.Vector3().applyMatrix4(rocket),
     axis: new T.Vector3(0, 1, 0).transformDirection(rocket),
     height: nozzleHeight(s),
     footDrop: footDrop(s.legs),
+    descent: Math.max(0, -s.verticalSpeed),
     ship,
     rocket,
+    sun,
   }
 }
 
-function cameraFor(shot: ShotId, t: number, aspect: number) {
+function cameraFor(shot: FilmShot, t: number, aspect: number) {
   const ctx = contextAt(t, aspect)
   const frame = shotFrame(shot, ctx, newCameraFrame())
   const camera = new T.PerspectiveCamera(frame.vfov, aspect, frame.near, 1e7)
@@ -59,13 +74,17 @@ function cameraFor(shot: ShotId, t: number, aspect: number) {
   return { ctx, frame, camera }
 }
 
-function project(shot: ShotId, t: number, aspect: number) {
+function project(shot: FilmShot, t: number, aspect: number) {
   const { ctx, camera } = cameraFor(shot, t, aspect)
   const nozzle = ctx.nozzle.clone().project(camera)
   const middle = ctx.nozzle.clone().addScaledVector(ctx.axis, 23).project(camera)
   const nose = ctx.nozzle.clone().addScaledVector(ctx.axis, 47).project(camera)
   const deck = new T.Vector3().applyMatrix4(ctx.ship).project(camera)
-  return { nozzle, middle, nose, deck }
+  // A point far toward the sun, and whether it is in front of the camera.
+  const toward = ctx.sun.clone().multiplyScalar(1e5).add(camera.position)
+  const sunFront = ctx.sun.dot(camera.getWorldDirection(new T.Vector3())) > 0
+  const sun = toward.project(camera)
+  return { nozzle, middle, nose, deck, sun, sunFront }
 }
 
 const onScreen = (v: T.Vector3) => Math.abs(v.x) <= 1 && Math.abs(v.y) <= 1 && v.z < 1
@@ -73,7 +92,7 @@ const onScreen = (v: T.Vector3) => Math.abs(v.x) <= 1 && Math.abs(v.y) <= 1 && v
 const BAND_BOTTOM = -1 + 2 * UI_BAND
 
 /** Is the stage's base (its nozzle) on screen, and its middle, for a shot at time t. */
-function stageOnScreen(shot: ShotId, t: number, aspect: number) {
+function stageOnScreen(shot: FilmShot, t: number, aspect: number) {
   const { nozzle, middle } = project(shot, t, aspect)
   return { base: onScreen(nozzle), middle: onScreen(middle) }
 }
@@ -113,15 +132,34 @@ describe('landing shots', () => {
     }
   })
 
-  it('opens on the deck-edge camera with the deck line about a third of the way up', () => {
+  it('opens on the chase drone: the whole stage above the controls, the low sun in the frame beside it', () => {
     for (const aspect of ASPECTS) {
       const t = touchdown + OPENING.beforeTouchdown
-      const { nozzle, deck } = project(OPENING.shot, t, aspect)
-      expect(onScreen(nozzle)).toBe(true)
-      // NDC -0.4..-0.1 is 30-45 % of the frame height from the bottom.
-      expect(deck.y, `aspect ${aspect.toFixed(2)}`).toBeGreaterThan(-0.4)
-      expect(deck.y, `aspect ${aspect.toFixed(2)}`).toBeLessThan(-0.1)
-      expect(Math.abs(deck.x)).toBeLessThan(0.5)
+      const { nozzle, nose, sun, sunFront } = project(OPENING.shot, t, aspect)
+      expect(onScreen(nozzle) && onScreen(nose), `stage, aspect ${aspect.toFixed(2)}`).toBe(true)
+      // Nose clear of the top edge, nozzle above the controls.
+      expect(nose.y, `nose, aspect ${aspect.toFixed(2)}`).toBeLessThan(0.9)
+      expect(nozzle.y, `nozzle, aspect ${aspect.toFixed(2)}`).toBeGreaterThan(BAND_BOTTOM - 0.05)
+      expect(sunFront && onScreen(sun), `sun, aspect ${aspect.toFixed(2)}`).toBe(true)
+      // Beside the stage, not behind it.
+      expect(Math.abs(sun.x - nozzle.x) * aspect, `sun offset, aspect ${aspect.toFixed(2)}`).toBeGreaterThan(0.1)
+    }
+  })
+
+  it('keeps the stage in the picture through every second of the opening film (no empty sky)', () => {
+    const cuts = cutList(MISSION.legsLead)
+    for (const aspect of ASPECTS) {
+      for (let dt = OPENING.beforeTouchdown; dt <= 4; dt += 0.25) {
+        const shot = shotAt(cuts, dt)
+        const { nozzle, middle, nose } = project(shot, touchdown + dt, aspect)
+        expect(onScreen(nozzle), `${shot} nozzle ${dt.toFixed(2)} s, aspect ${aspect.toFixed(2)}`).toBe(true)
+        if (shot === 'top') continue
+        expect(onScreen(middle), `${shot} middle ${dt.toFixed(2)} s, aspect ${aspect.toFixed(2)}`).toBe(true)
+        // Big enough to read: the stage spans at least a sixth of the frame height (the far boat's
+        // long lens included); the deck cameras may run its top out of a wide frame.
+        const span = Math.hypot((nose.x - nozzle.x) * aspect, nose.y - nozzle.y) / 2
+        expect(span, `${shot} size ${dt.toFixed(2)} s, aspect ${aspect.toFixed(2)}`).toBeGreaterThan(aspect < 1 ? 0.07 : 0.16)
+      }
     }
   })
 
@@ -148,16 +186,23 @@ describe('landing shots', () => {
     }
   })
 
-  it('cuts the opening loop on the legs mark and keeps each cut short', () => {
+  it('cuts the opening film on the legs mark, lands in the held deck-edge shot and keeps each cut short', () => {
     const cuts = cutList(MISSION.legsLead)
-    expect(shotAt(cuts, -MISSION.legsLead + 0.01)).toBe('legs')
-    // Touchdown and the opening frame are in the deck-edge shot.
     expect(shotAt(cuts, OPENING.beforeTouchdown)).toBe(OPENING.shot)
-    expect(shotAt(cuts, -0.01)).toBe('legs')
-    expect(shotAt(cuts, 0.01)).toBe('legs')
-    const starts = cuts.map((c) => c.from).filter(Number.isFinite)
-    const edges = [-20, ...starts, 4]
-    for (let i = 1; i < edges.length; i++) expect(edges[i] - edges[i - 1]).toBeLessThanOrEqual(8)
+    // The legs start to open in the low shot looking up at them.
+    expect(shotAt(cuts, -MISSION.legsLead + 0.01)).toBe('legs')
+    // Touchdown in the held deck-edge shot, which the controls show as the low camera.
+    expect(shotAt(cuts, -0.01)).toBe('hero')
+    expect(shotAt(cuts, 0.01)).toBe('hero')
+    expect(publicShot('hero')).toBe('legs')
+    expect(publicShot('chase')).toBe('phone')
+    // Inside the film (opening to the end of the loop) no cut is longer than 5 s or shorter than 1.5 s.
+    const starts = cuts.map((c) => c.from).filter((from) => Number.isFinite(from) && from > OPENING.beforeTouchdown)
+    const edges = [OPENING.beforeTouchdown, ...starts, 4]
+    for (let i = 1; i < edges.length; i++) {
+      expect(edges[i] - edges[i - 1]).toBeLessThanOrEqual(5)
+      expect(edges[i] - edges[i - 1]).toBeGreaterThanOrEqual(1.5)
+    }
   })
 
   it('keeps every camera above the sky model’s sea level (the C1 black screen)', () => {

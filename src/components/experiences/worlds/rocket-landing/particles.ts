@@ -52,21 +52,23 @@ float billows(vec2 p, float seed) {
   }
   return h + 0.06 * (rlFbm2(p * 6.0 + seed * 5.1, 5) - 0.5);
 }
+// A soft mass densest in its middle (no hollow centre, no ring), lumpy at the edge, eroded by noise.
+float mass(vec2 p, float seed) {
+  vec2 q = p * vec2(1.0, 1.2) + 0.3 * (vec2(rlFbm2(p * 1.6 + seed, 3), rlFbm2(p * 1.6 - seed, 3)) - 0.5);
+  float core = exp(-dot(q, q) * 2.4);
+  return core * (0.65 + 0.7 * rlFbm2(p * 3.0 + seed * 2.3, 5)) + 0.18 * billows(p * 0.85, seed) * core;
+}
 void bake(vec2 uv, out vec4 c[1]) {
   vec2 cell = floor(uv * 2.0);
   vec2 p = fract(uv * 2.0) * 2.0 - 1.0;
   float seed = 1.0 + cell.x + cell.y * 2.0;
   float e = 2.0 / 128.0;
-  float h0 = billows(p, seed);
-  float hx = billows(p + vec2(e, 0.0), seed);
-  float hy = billows(p + vec2(0.0, e), seed);
-  vec3 n = normalize(vec3(-(hx - h0) / e * 0.9, -(hy - h0) / e * 0.9, 1.0));
-  float erode = rlFbm2(p * 3.2 + seed * 2.3, 5);
-  float wisp = rlFbm2(p * 7.0 - seed * 1.7, 4);
-  // Torn, uneven edges and holes: not a ball.
-  vec2 q = p * vec2(1.0, 1.25) + 0.25 * (vec2(rlFbm2(p * 2.0 + seed, 3), rlFbm2(p * 2.0 - seed, 3)) - 0.5);
-  float density = smoothstep(0.08, 0.42, h0 * (0.3 + 1.4 * erode)) * (0.55 + 0.45 * wisp);
-  density *= smoothstep(1.0, 0.55, length(q));
+  float h0 = mass(p, seed);
+  float hx = mass(p + vec2(e, 0.0), seed);
+  float hy = mass(p + vec2(0.0, e), seed);
+  vec3 n = normalize(vec3(-(hx - h0) / e * 0.6, -(hy - h0) / e * 0.6, 1.0));
+  float wisp = rlFbm2(p * 6.0 - seed * 1.7, 4);
+  float density = smoothstep(0.06, 0.75, h0) * (0.75 + 0.25 * wisp) * smoothstep(1.0, 0.75, length(p));
   c[0] = vec4(n * 0.5 + 0.5, clamp(density, 0.0, 1.0));
 }
 `
@@ -99,10 +101,12 @@ void main() {
   vRot = vec2(c, s);
   vec2 corner = (uv - 0.5) * iData.x;
   vec2 cr = vec2(c * corner.x - s * corner.y, s * corner.x + c * corner.y);
-  // Fast young puffs stretch along their motion on screen.
-  vec3 vv = toView * iVel;
+  // Fast young puffs stretch along their motion on screen: along the deck only (stretching the
+  // rising steam drew a row of upright columns, like incense sticks).
+  vec3 hv = vec3(iVel.x, 0.0, iVel.z);
+  vec3 vv = toView * hv;
   float vl = length(vv.xy);
-  float speed = length(iVel);
+  float speed = length(hv);
   if (vl > 0.5) {
     vec2 axis = vv.xy / vl;
     float along = dot(cr, axis);
@@ -284,7 +288,8 @@ export function buildParticles(renderer: T.WebGLRenderer, quality: 'high' | 'low
   let cursor = 0
   const carry = [0, 0, 0]
   let simTime = -1e9
-  const wind = new T.Vector3(2.6, 0, 4.2)
+  // 7.5 m/s (sea state 3) toward the bow and port side.
+  const wind = new T.Vector3(3.95, 0, 6.38)
 
   function gauss(random: () => number) {
     return (random() + random() + random() + random() - 2) * 1.73
@@ -325,44 +330,46 @@ export function buildParticles(renderer: T.WebGLRenderer, quality: 'high' | 'low
       p.buoyancy = 1.5
       p.opacity = 0.6
     } else if (kind === KIND_SMOKE) {
-      const r = reach * (0.5 + 0.4 * random())
-      const speed = 15 + random() * 20
+      // Larger, fewer and thinner than before: a low layer 2-6 m deep that the wind leans over
+      // and thins out within a few seconds, not a field of separate puffs.
+      const r = reach * (0.6 + 0.5 * random())
+      const speed = 14 + random() * 16
       p.x = c.x + Math.cos(a) * r
       p.z = c.z + Math.sin(a) * r
-      p.y = 0.6 + random() * 1.8
+      p.y = 0.8 + random() * 1.6
       p.vx = Math.cos(a) * speed
       p.vz = Math.sin(a) * speed
-      p.vy = 0.3 + random() * 1.2
-      p.life = 5 + random() * 4
-      p.size0 = logNormal(3.0, 0.42, 1.4, 8)
-      p.size1 = p.size0 * (2.0 + 1.0 * random())
-      p.drag = 1.25
-      p.buoyancy = 0.6
-      p.opacity = 0.32 + 0.2 * random()
+      p.vy = 0.2 + random() * 0.6
+      p.life = 3.5 + random() * 2
+      p.size0 = logNormal(6.5, 0.35, 3, 14)
+      p.size1 = p.size0 * (1.8 + 0.8 * random())
+      p.drag = 1.1
+      p.buoyancy = 0.25
+      p.opacity = 0.1 + 0.08 * random()
     } else {
-      const r = reach * (0.35 + 0.5 * random())
-      const speed = 12 + random() * 18
+      const r = reach * (0.45 + 0.6 * random())
+      const speed = 12 + random() * 14
       p.x = c.x + Math.cos(a) * r
       p.z = c.z + Math.sin(a) * r
-      p.y = 0.5 + random() * 1.5
+      p.y = 0.6 + random() * 1.4
       p.vx = Math.cos(a) * speed
       p.vz = Math.sin(a) * speed
-      // Steam born close to the fire is hot and climbs: 5-15 m in the last seconds.
-      const hot = 1 - r / (reach * 0.9)
-      p.vy = 1.0 + random() * 2.0 + 3.0 * Math.max(0, hot)
-      p.life = 4 + random() * 3
-      p.size0 = logNormal(3.6, 0.45, 1.6, 9)
-      p.size1 = p.size0 * (2.2 + 1.0 * random())
-      p.drag = 1.05
-      p.buoyancy = 1.6 + 2.2 * Math.max(0, hot)
-      p.opacity = 0.14 + 0.12 * random()
+      // Steam born close to the fire is warmer and lifts a little; it stays a low, leaning layer.
+      const hot = 1 - r / (reach * 1.05)
+      p.vy = 0.5 + random() * 1.0 + 1.2 * Math.max(0, hot)
+      p.life = 3 + random() * 2
+      p.size0 = logNormal(7.5, 0.35, 3.5, 16)
+      p.size1 = p.size0 * (1.9 + 0.8 * random())
+      p.drag = 1.0
+      p.buoyancy = 0.35 + 0.5 * Math.max(0, hot)
+      p.opacity = 0.06 + 0.06 * random()
     }
   }
 
   function step(dt: number, state: EmitterState, time: number) {
     const random = rng(Math.floor(time * 240) * 2654435761)
     const s = state.firing ? state.impinge : 0
-    const rates = [22 * s * rateScale, 18 * s * rateScale, 24 * s * rateScale]
+    const rates = [11 * s * rateScale, 9 * s * rateScale, 18 * s * rateScale]
     for (let kind = 0; kind < 3; kind++) {
       carry[kind] += rates[kind] * dt
       while (carry[kind] >= 1) {
