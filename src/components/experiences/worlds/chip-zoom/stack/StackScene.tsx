@@ -1132,8 +1132,10 @@ function Die({ textures, uniforms, view, moving }: { textures: DieTextures; unif
       if (fog) { (u.uFog.value as Vector2).set(fog.near, fog.far); (u.uFogColor.value as Color).copy(fog.color) }
     }
   })
-  // Desktops: the finest level of the pyramid is fetched only when it can matter (the camera heads
-  // in, another shot is chosen, or after a while on the page): the opening's distance never uses it.
+  // Desktops: the finest level of the pyramid is fetched only when it can matter: when the camera is
+  // between the whole die and the corner (the picture big on screen, the 3D window not yet over it),
+  // or after a long while on the page. The corner opening never needs it (the 3D window covers the
+  // view), so it is not downloaded or uploaded while the opening moves.
   const upgrade = useRef<{ started: boolean; age: number; live: boolean }>({ started: false, age: 0, live: true })
   useEffect(() => {
     const state = { started: false, age: 0, live: true }
@@ -1145,7 +1147,8 @@ function Die({ textures, uniforms, view, moving }: { textures: DieTextures; unif
     const load = textures.upgrade
     if (!load || state.started) return
     state.age += Math.min(dt, 0.1)
-    if (view.current.distance > 6500 && state.age < 20) return
+    const d = view.current.distance
+    if (!(d > 900 && d < 6500) && state.age < 45) return
     state.started = true
     const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }
     load().then(async (full) => {
