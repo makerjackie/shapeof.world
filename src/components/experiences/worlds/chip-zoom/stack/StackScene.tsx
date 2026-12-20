@@ -1290,7 +1290,9 @@ function useFreeLater(key: unknown, free: () => void) {
   }, [key])
 }
 
-function Layers({ data, uniforms, shot, playing, reduced, startLayer, startProgress, onFrame, view, scanTop, focusGlow }: {
+function Layers({ data, uniforms, shot, playing, reduced, startLayer, startProgress, onFrame, view, scanTop, focusGlow, linked }: {
+  /** Set once every layer program has been linked (the first draws no longer wait on the driver). */
+  linked: MutableRefObject<boolean>
   data: StackData; uniforms: StackUniforms; shot: Shot; playing: boolean; reduced: boolean; startLayer: BuildLayer
   startProgress: number; onFrame: (info: FrameInfo) => void; view: MutableRefObject<View>; scanTop: MutableRefObject<number>
   focusGlow: MutableRefObject<number>
@@ -1375,6 +1377,7 @@ function Layers({ data, uniforms, shot, playing, reduced, startLayer, startProgr
     }
     compiled.then(() => {
       if (cancelled) return
+      linked.current = true
       // The warm-up draws are long frames: they wait until the opening's move has landed (or the user
       // has taken the camera), so the move itself never stutters.
       const start = performance.now()
@@ -1684,13 +1687,23 @@ function Lens({ effect, shot, view, mobile }: { effect: MacroFocusEffect; shot: 
   return null
 }
 
-function Ready({ onReady, live }: { onReady: () => void; live: MutableRefObject<boolean> }) {
+/** The picture counts as live (the opening's move and the glint start) once it is on screen and the
+ * layer programs are linked, so the move never starts on frames that wait for the driver. */
+function LiveGate({ ready, linked, live, hasLayers }: { ready: MutableRefObject<number>; linked: MutableRefObject<boolean>; live: MutableRefObject<boolean>; hasLayers: boolean }) {
+  useFrame(() => {
+    if (live.current || ready.current <= 0) return
+    if (linked.current || !hasLayers || performance.now() - ready.current > 3000) live.current = true
+  })
+  return null
+}
+
+function Ready({ onReady, ready }: { onReady: () => void; ready: MutableRefObject<number> }) {
   const frames = useRef(0)
   useFrame(() => {
     if (++frames.current !== 4) return
     // First frames with the real layout on screen: measurable from tests and audits.
     performance.mark('chip-zoom:stack-ready')
-    live.current = true
+    ready.current = performance.now()
     onReady()
   })
   return null
@@ -1828,17 +1841,20 @@ export const StackScene = memo(function StackScene(props: StackSceneProps) {
   // The 3D shots draw the most (every level, the films, the slit, the close-up's depth of field):
   // on a Retina desktop they start a step lower, so 1920 × 1080 at 2× holds 60 frames; the opening,
   // one textured slab, starts at 1.5×.
-  // Every shot carries the lens pass now: on large Retina screens the canvas keeps to about three
-  // million pixels (1920 × 1080 at 2× starts at 1.2×), smaller windows keep their 1.3×.
+  // Every shot carries the lens pass now: on large Retina screens the canvas keeps to about 2.3
+  // million pixels (1920 × 1080 at 2× starts at 1.05×, where it settled when it started higher),
+  // smaller windows keep their 1.3×.
   const shotCap = 1.3
   const pixels = typeof window === 'undefined' ? 2e6 : Math.max(1, window.innerWidth * window.innerHeight)
-  const budget = Math.sqrt(3.0e6 / pixels)
+  const budget = Math.sqrt(2.3e6 / pixels)
   const maxDpr = DPR_OVERRIDE ?? Math.min(deviceRatio, mobile ? 1.6 : Math.max(1, Math.min(shotCap, budget)))
   const [dpr, setDpr] = useState(maxDpr)
   useEffect(() => { setDpr((d) => Math.min(d, maxDpr)) }, [maxDpr])
   const post = QUALITY_OVERRIDE?.post ?? true
   /** Set once the scene's own picture is on screen: the opening move and the glint wait for it. */
   const live = useRef(false)
+  const readyAt = useRef(0)
+  const linked = useRef(false)
   const lens = useMemo(() => new MacroFocusEffect(mobile ? 8 : 12), [mobile])
   useEffect(() => () => lens.dispose(), [lens])
   // One element tree for the whole life of the canvas: the composer rebuilds (and recompiles) its
@@ -1866,7 +1882,8 @@ export const StackScene = memo(function StackScene(props: StackSceneProps) {
     <Substrate uniforms={uniforms} view={view} shot={props.shot} />
     {GROUND && <Ground view={view} />}
     {props.dieTextures && <Die textures={props.dieTextures} uniforms={uniforms} view={view} moving={moving} />}
-    {props.data && <Layers data={props.data} uniforms={uniforms} shot={props.shot} playing={props.playing} reduced={props.reduced} startLayer={props.startLayer} startProgress={props.startProgress} onFrame={props.onFrame} view={view} scanTop={scanTop} focusGlow={props.focusGlow} />}
+    {props.data && <Layers data={props.data} uniforms={uniforms} shot={props.shot} playing={props.playing} reduced={props.reduced} startLayer={props.startLayer} startProgress={props.startProgress} onFrame={props.onFrame} view={view} scanTop={scanTop} focusGlow={props.focusGlow} linked={linked} />}
+    <LiveGate ready={readyAt} linked={linked} live={live} hasLayers={!!props.data} />
     <Slit uniforms={uniforms} active={slitActive} />
     <MaskPlate uniforms={uniforms} active={slitActive} />
     <Dielectric uniforms={uniforms} pads={pads} show={glazed} view={view} />
@@ -1876,7 +1893,7 @@ export const StackScene = memo(function StackScene(props: StackSceneProps) {
     <Capture target={props.capture} />
     {DOF && post && <Lens effect={lens} shot={props.shot} view={view} mobile={mobile} />}
     {!DPR_OVERRIDE && <AdaptiveResolution max={maxDpr} min={mobile ? 1.1 : 1} dpr={dpr} onChange={setDpr} />}
-    {props.dieTextures && (props.shot === 'die' || props.data) && <Ready onReady={props.onReady} live={live} />}
+    {props.dieTextures && (props.shot === 'die' || props.data) && <Ready onReady={props.onReady} ready={readyAt} />}
     {composer}
   </Canvas>
 })
