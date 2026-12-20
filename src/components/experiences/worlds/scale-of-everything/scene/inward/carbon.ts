@@ -12,8 +12,13 @@
  * the hard sphere was. Then κ falls (an exposure, not a change of the atom): the atom turns
  * from a soft ball into a faint cloud and the nucleus shows through as one bright point.
  * When the eye is inside an atom's cloud that atom is drawn over the whole screen.
+ *
+ * Only the followed carbon (the atom nearest HOME) becomes a cloud. Its neighbours stay the
+ * crisp Goodsell spheres they were and recede by the depth cue as the camera closes on the one
+ * atom: they leave the frame sharp, so no stretch of the approach is a screen of out-of-focus
+ * blobs (C1 review round 2), and opaque, depth-tested spheres have no draw-order pops.
  */
-import { AdditiveBlending, CustomBlending, DataTexture, FloatType, InstancedBufferAttribute, InstancedBufferGeometry, BufferAttribute, Mesh, NearestFilter, OneFactor, OneMinusSrcAlphaFactor, RedFormat, Vector2, Vector3, type ShaderMaterial } from 'three'
+import { AdditiveBlending, CustomBlending, DataTexture, FloatType, Group, InstancedBufferAttribute, InstancedBufferGeometry, BufferAttribute, Mesh, NearestFilter, OneFactor, OneMinusSrcAlphaFactor, RedFormat, Vector2, Vector3, type ShaderMaterial } from 'three'
 import type { FrameDraw } from '../../engine/frame'
 import { BOHR_M } from '../../engine/inward-graph'
 import { getNode } from '../../engine/scale-graph'
@@ -248,9 +253,14 @@ export const carbonVisual: VisualFactory = (draw: FrameDraw, ctx: VisualContext)
   startInwardPreload()
   const node = getNode(ctx.graph, draw.id)
   const toUnits = 1e-9 / node.unitM
-  const geom = new InstancedBufferGeometry()
-  geom.setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3))
-  geom.setIndex([0, 1, 2, 0, 2, 3])
+  const quadGeom = () => {
+    const g = new InstancedBufferGeometry()
+    g.setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3))
+    g.setIndex([0, 1, 2, 0, 2, 3])
+    return g
+  }
+  const geom = quadGeom()
+  const hardGeom = quadGeom()
   const u = {
     uRes: { value: new Vector2(1, 1) },
     uOutlineView: { value: 0 },
@@ -275,10 +285,29 @@ export const carbonVisual: VisualFactory = (draw: FrameDraw, ctx: VisualContext)
   const mesh = new Mesh(geom, mat)
   mesh.frustumCulled = false
   mesh.renderOrder = 2
+  // The neighbours: the same shader with uSoft = 0 always (hard spheres, depth-tested).
+  const hu = { ...u, uSoft: { value: 0 }, uKappa: { value: 1 }, uOutlineView: { value: 0 } }
+  const hardMat: ShaderMaterial = worldMaterial({ vertexShader: CLOUD_VERT, fragmentShader: CLOUD_FRAG, uniforms: hu, transparent: true })
+  hardMat.blending = CustomBlending
+  hardMat.blendSrc = OneFactor
+  hardMat.blendDst = OneMinusSrcAlphaFactor
+  hardMat.blendSrcAlpha = OneFactor
+  hardMat.blendDstAlpha = OneMinusSrcAlphaFactor
+  hardMat.depthWrite = true
+  const hardMesh = new Mesh(hardGeom, hardMat)
+  hardMesh.frustumCulled = false
+  hardMesh.renderOrder = 1
+  const group = new Group()
+  group.add(hardMesh, mesh)
   let atoms: LocalAtom[] | null = null
+  let soft: LocalAtom[] = []
+  let hard: LocalAtom[] = []
   let centre: Float32Array | null = null
   let radius: Float32Array | null = null
   let color: Float32Array | null = null
+  let hCentre: Float32Array | null = null
+  let hRadius: Float32Array | null = null
+  let hColor: Float32Array | null = null
 
   const cell = draw.chunk ?? { centre: [0, 0, 0] as V3, half: [22, 22, 22] as V3 }
   const setup = () => {
@@ -286,16 +315,37 @@ export const carbonVisual: VisualFactory = (draw: FrameDraw, ctx: VisualContext)
     if (!all) return false
     // This chunk's atoms (centre inside its cell), relative to the chunk centre.
     const c = cell.centre
-    atoms = all
-      .filter((a) => [0, 1, 2].every((k) => a.p[k] >= c[k] - cell.half[k] && a.p[k] < c[k] + cell.half[k]))
-      .map((a) => ({ ...a, p: [a.p[0] - c[0], a.p[1] - c[1], a.p[2] - c[2]] as V3 }))
-    const n = atoms.length
-    centre = new Float32Array(n * 3)
-    radius = new Float32Array(n)
-    color = new Float32Array(n * 3)
+    // The followed carbon: the local atom nearest HOME (the origin of this frame).
+    let best = 0
+    let bestD = Infinity
+    all.forEach((a, i) => {
+      const d = Math.hypot(a.p[0], a.p[1], a.p[2])
+      if (d < bestD) (bestD = d), (best = i)
+    })
+    const inCell = (a: LocalAtom) => [0, 1, 2].every((k) => a.p[k] >= c[k] - cell.half[k] && a.p[k] < c[k] + cell.half[k])
+    const rel = (a: LocalAtom): LocalAtom => ({ ...a, p: [a.p[0] - c[0], a.p[1] - c[1], a.p[2] - c[2]] as V3 })
+    soft = all.filter((a, i) => i === best && inCell(a)).map(rel)
+    hard = all.filter((a, i) => i !== best && inCell(a)).map(rel)
+    atoms = soft
+    centre = new Float32Array(Math.max(1, soft.length) * 3)
+    radius = new Float32Array(Math.max(1, soft.length))
+    color = new Float32Array(Math.max(1, soft.length) * 3)
     geom.setAttribute('iCentre', new InstancedBufferAttribute(centre, 3))
     geom.setAttribute('iRadius', new InstancedBufferAttribute(radius, 1))
     geom.setAttribute('iColor', new InstancedBufferAttribute(color, 3))
+    const nh = Math.max(1, hard.length)
+    hCentre = new Float32Array(nh * 3)
+    hRadius = new Float32Array(nh)
+    hColor = new Float32Array(nh * 3)
+    hard.forEach((a, j) => {
+      hCentre!.set(a.p, j * 3)
+      hRadius![j] = a.r
+      hColor!.set(a.c, j * 3)
+    })
+    hardGeom.setAttribute('iCentre', new InstancedBufferAttribute(hCentre, 3))
+    hardGeom.setAttribute('iRadius', new InstancedBufferAttribute(hRadius, 1))
+    hardGeom.setAttribute('iColor', new InstancedBufferAttribute(hColor, 3))
+    hardGeom.instanceCount = hard.length
     return true
   }
 
@@ -303,8 +353,10 @@ export const carbonVisual: VisualFactory = (draw: FrameDraw, ctx: VisualContext)
     const s = fc.view.s
     if (s > LOCAL_HANDOVER_S || (!atoms && !setup())) {
       geom.instanceCount = 0
+      hardGeom.instanceCount = 0
       return
     }
+    hardGeom.instanceCount = hard.length
     const look = inwardLook(s)
     const dpr = ctx.pxScale.value
     const focal = fc.vp.height / (2 * Math.tan(fc.vp.fovY / 2))
@@ -312,6 +364,7 @@ export const carbonVisual: VisualFactory = (draw: FrameDraw, ctx: VisualContext)
     u.uRes.value.set(fc.vp.width, fc.vp.height)
     u.uPxPerView.value = focal
     u.uOutlineView.value = ((1.6 * dpr) / focal) * (1 - g)
+    hu.uOutlineView.value = (1.6 * dpr) / focal
     u.uOutlineDepth.value = 0.25e-9 / fc.view.U
     u.uFogColor.value.copy(look.fogColor)
     u.uFogLength.value = look.fogLength
@@ -341,7 +394,7 @@ export const carbonVisual: VisualFactory = (draw: FrameDraw, ctx: VisualContext)
     geom.instanceCount = atoms!.length
   }
 
-  return { object: mesh, update, dispose: () => (geom.dispose(), mat.dispose()) }
+  return { object: group, update, dispose: () => (geom.dispose(), mat.dispose(), hardGeom.dispose(), hardMat.dispose()) }
 }
 
 /**
