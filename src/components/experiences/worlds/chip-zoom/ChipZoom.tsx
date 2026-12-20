@@ -8,7 +8,6 @@ import { preloadJourney } from './journey-preload'
 import { StackAct, type ReturnPoint } from './stack/StackAct'
 import { SHOTS } from './stack/shots'
 import { BUILD_ORDER } from './stack/sky130'
-import type { ViewOffset } from './stack/view'
 
 const JourneyAct = lazy(() => import('./JourneyAct').then((m) => ({ default: m.JourneyAct })))
 
@@ -70,9 +69,6 @@ export function ChipZoom({ controls }: { controls: ExperienceControls }) {
   const [layer] = useState(() => readOption(incoming, 'l', BUILD_ORDER, 'li1'))
   const [progress] = useState(() => readNumber(incoming, 't', 0, { min: 0, max: 1 }))
   const [paused] = useState(() => readBoolean(incoming, 'p', false))
-  const [view] = useState<ViewOffset | null>(() => (incoming.ca !== undefined || incoming.ce !== undefined || incoming.cz !== undefined
-    ? { azimuth: readNumber(incoming, 'ca', 0, { min: -180, max: 180 }), elevation: readNumber(incoming, 'ce', 0, { min: -60, max: 60 }), zoom: readNumber(incoming, 'cz', 0, { min: -3, max: 3 }) }
-    : null))
   // Where the opening was when the user went to the journey or the adder: Back comes here.
   const [back, setBack] = useState<ReturnPoint | null>(null)
   // The opening's last frame, shown while the journey's code and layout arrive (no black flash).
@@ -119,7 +115,7 @@ export function ChipZoom({ controls }: { controls: ExperienceControls }) {
   return <div className="cz-root" data-act={act}>
     {act === 'stack'
       ? <StackAct controls={controls} initialShot={back?.shot ?? shot} initialLayer={back?.layer ?? layer} initialProgress={back ? 0 : progress} initialPaused={back ? false : paused}
-        initialView={back ? back.view : view} onJourney={go('journey')} onLogic={go('logic')} onPrefetch={preloadJourney} />
+        initialView={back ? back.view : undefined} onJourney={go('journey')} onLogic={go('logic')} onPrefetch={preloadJourney} />
       : <Suspense fallback={loading}>
         <PublishAct act={act} />
         <JourneyAct controls={controls} initialLogic={act === 'logic'} backdrop={frame} onOpening={toOpening} />

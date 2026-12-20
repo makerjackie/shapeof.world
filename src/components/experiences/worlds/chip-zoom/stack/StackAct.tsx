@@ -1,10 +1,10 @@
 import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { ArrowCounterClockwise, ArrowRight, CaretDown, Pause, Play } from '@phosphor-icons/react'
 import type { ExperienceControls } from '~/components/ExperienceShell'
-import { ShareStateContext, useShareCapture, useShareableState } from '~/components/experiences/useShareableState'
+import { ShareStateContext, useIncomingShareState, useShareCapture, useShareableState } from '~/components/experiences/useShareableState'
 import { useExperienceI18n } from '~/i18n/experience'
 import { useI18n } from '~/i18n/index'
-import { encodeShareState, withShareState, type ShareState } from '~/lib/share-state'
+import { encodeShareState, readNumber, withShareState, type ShareState } from '~/lib/share-state'
 import { loadStack, type StackFile } from './czs'
 import { DIE_PADS, loadDieTextures, type DieTextures } from './die'
 import { exagLabel, MASK, POSES, SCAN, SHOTS, zoomNeighbour, type ScanPhase, type Shot, type ShotPose } from './shots'
@@ -83,14 +83,15 @@ type Label = {
   lift?: number
 }
 type Pick = PickHit & { x: number; y: number; n: number }
-export function StackAct({ controls, initialShot, initialLayer, initialProgress = 0, initialPaused = false, initialView = null, onJourney, onLogic, onPrefetch }: {
+export function StackAct({ controls, initialShot, initialLayer, initialProgress = 0, initialPaused = false, initialView, onJourney, onLogic, onPrefetch }: {
   controls: ExperienceControls
   initialShot: Shot
   initialLayer: BuildLayer
   /** Scan progress 0–1 within the level (from a shared link). */
   initialProgress?: number
   initialPaused?: boolean
-  /** The user's turn and zoom away from the shot's camera (a shared link, or the way back). */
+  /** The user's turn and zoom on the way back from the journey (null: none). Left out, a shared
+   * link's camera (`ca`, `ce`, `cz`) is used, if it has one. */
   initialView?: ViewOffset | null
   /** Leave for the journey or the adder lab, with the last frame to show while it loads. */
   onJourney: (frame: string | null, back: ReturnPoint) => void
@@ -262,7 +263,16 @@ export function StackAct({ controls, initialShot, initialLayer, initialProgress 
     else onLogic(frame, back)
   }
   // A shared link or the way back brings the user's own turn and zoom: applied once the scene is up.
-  const pendingView = useRef(initialView)
+  const incoming = useIncomingShareState()
+  const [linkView] = useState<ViewOffset | null>(() => {
+    const azimuth = readNumber(incoming, 'ca', NaN, { min: -180, max: 180 })
+    const elevation = readNumber(incoming, 'ce', NaN, { min: -60, max: 60 })
+    const zoom = readNumber(incoming, 'cz', NaN, { min: -3, max: 3 })
+    if (![azimuth, elevation, zoom].some(Number.isFinite)) return null
+    const or0 = (v: number) => (Number.isFinite(v) ? v : 0)
+    return { azimuth: or0(azimuth), elevation: or0(elevation), zoom: or0(zoom) }
+  })
+  const pendingView = useRef(initialView === undefined ? linkView : initialView)
   useEffect(() => {
     if (!ready || !pendingView.current) return
     const timer = window.setTimeout(() => {
