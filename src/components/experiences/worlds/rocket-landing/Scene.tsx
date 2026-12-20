@@ -324,7 +324,9 @@ function hazeAt(t: number, touchdown: number, fireStart: number, emitter: Emitte
   out.radius = (7 + 2.3 * emitter.reach * grow + 2.6 * after) * HAZE.size
   out.height = (3 + 16 * grow + 2.2 * after) * HAZE.size
   out.center.set(emitter.center.x, 0, emitter.center.z).addScaledVector(DECK_WIND, 0.5 * after)
-  out.density = 0.03 * grow * Math.exp(-after / 4.2) * HAZE.density
+  // After shutdown the lit dome thins within a couple of seconds (left at full strength it hung as
+  // a milky veil over the legs); the drifting puffs carry the smoke that lingers.
+  out.density = 0.03 * grow * Math.exp(-after / 1.8) * HAZE.density
   return out
 }
 

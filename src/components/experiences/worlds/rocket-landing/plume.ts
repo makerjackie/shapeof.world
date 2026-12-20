@@ -75,7 +75,7 @@ ${NOISE_GLSL}
 vec3 flameRamp(float t) {
   vec3 ember = vec3(0.55, 0.09, 0.012);
   vec3 orange = vec3(1.0, 0.34, 0.045);
-  vec3 yellow = vec3(1.0, 0.64, 0.17);
+  vec3 yellow = vec3(1.0, 0.6, 0.11);
   vec3 core = vec3(1.0, 0.92, 0.72);
   vec3 c = mix(ember, orange, smoothstep(0.0, 0.32, t));
   c = mix(c, yellow, smoothstep(0.32, 0.7, t));

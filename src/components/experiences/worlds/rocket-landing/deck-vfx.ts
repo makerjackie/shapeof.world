@@ -383,7 +383,7 @@ const WIND = new T.Vector3(-5.6, 0, 2.6)
  * opacity, the fire's lamp, and the size of the sheet.
  */
 const TUNE = (() => {
-  const base = { flame: 0.42, smoke: 0.5, glow: 0.6, puff: 1, fireLight: 1, sheet: 1 }
+  const base = { flame: 0.42, smoke: 0.4, glow: 1, puff: 1, fireLight: 1, sheet: 1 }
   if (typeof window === 'undefined') return base
   const raw = (new URLSearchParams(window.location.search).get('rlvfx') ?? '').split(',')
   ;(Object.keys(base) as Array<keyof typeof base>).forEach((key, i) => {
