@@ -115,6 +115,10 @@ void main() {
     float sc = (d - front) / d;
     mvPosition = vec4(q + (ux * position.x + uy * position.y) * h * sc, 1.0);
     gl_Position = projectionMatrix * mvPosition;
+    // One chunk draws every local atom (one order), inside its own depth slice: keep each quad
+    // between that slice's planes (gl_FragDepth carries the true depth), or atoms beyond the slice
+    // were cut out as hard discs (C1 review round 3).
+    gl_Position.z = clamp(gl_Position.z, -gl_Position.w * 0.99999, gl_Position.w * 0.99999);
   }
   ${VERT_TAIL}
 }
@@ -213,9 +217,10 @@ void main() {
   } else {
     // Every atom is its electron density: the column along the view ray from the eye onward (the
     // Hartree-Fock density of carbon, scaled to each element's van der Waals radius), shown as
-    //   alpha = 1 / (1 + (F0 / (kappa F))^p),
-    // alpha = 1/2 at the van der Waals column when kappa = 1. The profile's steepness p is the only
-    // thing that morphs: from p = 8 (an edge under a pixel, as the hard sphere) to p ~ 0.8 (the
+    //   alpha = 1 - exp(-ln2 (kappa F / F0)^p),
+    // alpha = 1/2 at the van der Waals column when kappa = 1 (at p = 1 overlapping atoms add up as
+    // their summed density, over-compositing being exact for an exponential). The steepness p is the only
+    // thing that morphs: from p = 8 (an edge under a pixel, as the hard sphere) to p = 1 (the
     // density's own fall-off), so a hard-looking ball turns soft in place: no second picture is
     // faded in and no atom loses opacity on its own (C1 review round 3).
     float scale = CARBON_VDW_BOHR / (vRadius * uBohrPerView);
@@ -223,7 +228,7 @@ void main() {
     float zz = b * uBohrPerView * scale;
     float F = max(columnFromEye(bb, zz) / scale, 1e-30);
     float x = uKappa * F / uF0;
-    float a = 1.0 / (1.0 + pow(x, -uP));
+    float a = 1.0 - exp(-0.6931472 * pow(x, uP));
     // Dither (the column comes from a 64^2 table; 8-bit output bands without it).
     a = clamp(a + (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) / 255.0, 0.0, 1.0);
     // The cloud takes the world's one warm tone as it softens (the element colours are a
@@ -255,7 +260,7 @@ void main() {
   float fog = exp(-max(0.0, length(vCentre) - 1.0) / uFogLength);
   float lum0 = dot(col, vec3(0.2126, 0.7152, 0.0722));
   col = mix(vec3(lum0), col, uSat);
-  col = mix(uFogColor, col, mix(fog, 1.0, uSoft));
+  col = mix(uFogColor, col, fog);
   gl_FragDepth = depth;
   gl_FragColor = vec4(col, 1.0);
   ${FRAG_END}
@@ -403,9 +408,9 @@ export const carbonVisual: VisualFactory = (draw: FrameDraw, ctx: VisualContext)
   return { object: group, update, dispose: () => (geom.dispose(), mat.dispose()) }
 }
 
-/** Steepness p of the atoms' edge profile: 8 (an edge under a pixel) → 0.8 (the density's fall-off). */
+/** Steepness p of the atoms' edge profile: 8 (an edge under a pixel) → 1 (the density itself, summed). */
 export function profileSteepness(s: number): number {
-  return 8 * 10 ** (-1 * edgeMorph(s))
+  return 8 ** (1 - edgeMorph(s))
 }
 
 /**
