@@ -586,6 +586,8 @@ async function shotsAt(list, prefix, viewport = { width: 1440, height: 900 }, mo
   const tag = yaw || pitch ? `y${yaw}p${pitch}_` : ''
   // CLEAN=1: hide the probe/debug readout (look stills); CLEAN=2: hide all page chrome too (canvas only).
   if (process.env.CLEAN) await page.addStyleTag({ content: process.env.CLEAN === '2' ? '.soe-debug,body *:not(canvas):not(:has(canvas)){visibility:hidden!important}' : '.soe-debug{display:none!important}' })
+  // HIDE=id,id: leave these nodes out of the drawing (finding which visual draws a defect).
+  if (process.env.HIDE) await page.evaluate((ids) => (window.__soeHide = new Set(ids.split(','))), process.env.HIDE)
   for (const s of list) {
     await setS(page, s, yaw, pitch)
     if (s < -5) await page.waitForFunction(() => window.__soeInwardReady === true, undefined, { timeout: 120_000 })

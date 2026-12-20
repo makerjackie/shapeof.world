@@ -436,7 +436,10 @@ export class ScaleRenderer {
       const e = this.acquire(d, 'sky:', true)
       if (e) e.inst.object.visible = true
     }
+    // Measurement scripts may hide nodes to find which one draws a defect (window.__soeHide).
+    const hidden = (globalThis as { __soeHide?: Set<string> }).__soeHide
     for (const d of frame.draws.values()) {
+      if (hidden?.has(d.id)) continue
       const e = this.acquire(d, '', false)
       if (!e) continue
       entries.set(d.key, e)
