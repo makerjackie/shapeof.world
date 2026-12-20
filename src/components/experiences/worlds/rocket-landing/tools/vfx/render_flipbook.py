@@ -52,6 +52,11 @@ def parse():
     p.add_argument('--denoise', type=int, default=0)
     p.add_argument('--steprate', type=float, default=1.0)
     p.add_argument('--prefix', default='')
+    p.add_argument('--base', type=int, default=0, help='1: render the base grids, not the noise upres')
+    p.add_argument('--cubic', type=int, default=1, help='cubic interpolation of the voxels')
+    p.add_argument('--squash', type=float, default=1.0, help='side view: image compressed vertically by this (pixel aspect)')
+    p.add_argument('--zfade', type=float, default=0.0, help='flame light falls off as exp(-(z - zfade0) / zfade) above zfade0 (0 = off)')
+    p.add_argument('--zfade0', type=float, default=0.8)
     return p.parse_args(argv)
 
 
@@ -127,6 +132,10 @@ def build_material(a, domain):
     pv.inputs['Anisotropy'].default_value = a.aniso
     pv.inputs['Absorption Color'].default_value = (0.0, 0.0, 0.0, 1.0)
     f = math_node(nt, 'MULTIPLY', math_node(nt, 'MULTIPLY', flame.outputs['Fac'], a.emit), mask)
+    if a.zfade > 0:
+        # The hottest flame lies on the deck; what the wall jet lifts is cooler and dimmer.
+        over = math_node(nt, 'MAXIMUM', math_node(nt, 'SUBTRACT', z, a.zfade0), 0.0)
+        f = math_node(nt, 'MULTIPLY', f, math_node(nt, 'EXPONENT', math_node(nt, 'DIVIDE', over, -a.zfade)))
     if a.pass_ == 'E':
         nt.links.new(f, pv.inputs['Emission Strength'])
         pv.inputs['Emission Color'].default_value = (1.0, 1.0, 1.0, 1.0)
@@ -149,6 +158,7 @@ def build_material(a, domain):
         pv.inputs['Emission Strength'].default_value = 0.0
         pv.inputs['Blackbody Intensity'].default_value = 0.0
     nt.links.new(pv.outputs['Volume'], out.inputs['Volume'])
+    mat.cycles.volume_interpolation = 'CUBIC' if a.cubic else 'LINEAR'
     domain.data.materials.clear()
     domain.data.materials.append(mat)
     return mat
@@ -166,7 +176,7 @@ def setup_camera(a, w, h):
         e = math.radians(a.elev)
         # Looking along +Y, tipped down by e. Screen-up u = (0, sin e, cos e). The frame spans
         # [-below, height - below] in screen units around the deck centre.
-        frame_h = a.width * h / w
+        frame_h = a.width * h * a.squash / w
         mid = frame_h / 2 - a.below  # screen offset of the frame centre from the deck centre
         d = Vector((0.0, math.cos(e), -math.sin(e)))
         u = Vector((0.0, math.sin(e), math.cos(e)))
@@ -243,6 +253,8 @@ def setup_render(a, w, h):
     scene.render.resolution_x = w
     scene.render.resolution_y = h
     scene.render.resolution_percentage = 100
+    scene.render.pixel_aspect_x = 1.0
+    scene.render.pixel_aspect_y = a.squash if a.view == 'side' else 1.0
     scene.render.use_motion_blur = False
     scene.view_settings.view_transform = 'Standard'
     scene.view_settings.look = 'None'
@@ -277,6 +289,10 @@ def main():
     out = os.path.abspath(os.path.expanduser(a.out))
     os.makedirs(out, exist_ok=True)
     domain, mod = domain_object()
+    if a.base:
+        # The noise upres of the flame came out sparse and speckled (wavelet noise on a fast jet):
+        # render the simulation's own grids.
+        mod.domain_settings.use_noise = False
     for ob in bpy.data.objects:
         if ob != domain and ob.type == 'MESH':
             ob.hide_render = True
