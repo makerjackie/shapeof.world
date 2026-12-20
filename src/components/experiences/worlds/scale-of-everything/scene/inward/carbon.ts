@@ -130,7 +130,6 @@ uniform float uFogLength;
 uniform float uSat;
 uniform float uSoft;
 uniform float uNearFade;
-uniform float uSkip;
 uniform float uKappa;
 uniform float uF0;
 uniform float uBohrPerView;
@@ -163,7 +162,6 @@ float columnFromEye(float b, float z) {
 }
 void main() {
   ${FRAG_START}
-  if (uSkip > 0.5) discard;
   vec2 ndc = gl_FragCoord.xy / uRes * 2.0 - 1.0;
   vec3 dir = normalize(vec3(ndc.x / projectionMatrix[0][0], ndc.y / projectionMatrix[1][1], -1.0));
   float b = dot(dir, vCentre);
@@ -243,9 +241,6 @@ interface LocalAtom {
 }
 
 let localCache: LocalAtom[] | null = null
-/** This frame's context (set by update) and the frame each mesh last drew in. */
-let frameToken: unknown = null
-let softDrawn: unknown = null
 /** The HOME nucleosome's atoms within LOCAL_RADIUS_NM of HOME, in the 'atoms' node (HOME at the origin). */
 function localAtoms(toUnits: number): LocalAtom[] | null {
   if (localCache) return localCache
@@ -287,7 +282,6 @@ export const carbonVisual: VisualFactory = (draw: FrameDraw, ctx: VisualContext)
     uSat: { value: 1 },
     uSoft: { value: 0 },
     uNearFade: { value: 0 },
-    uSkip: { value: 0 },
     uKappa: { value: 1 },
     uF0: { value: F0 },
     uBohrPerView: { value: 1 },
@@ -304,7 +298,7 @@ export const carbonVisual: VisualFactory = (draw: FrameDraw, ctx: VisualContext)
   mesh.frustumCulled = false
   mesh.renderOrder = 2
   // The neighbours: the same shader with uSoft = 0 always (hard spheres, depth-tested).
-  const hu = { ...u, uSoft: { value: 0 }, uNearFade: { value: 1 }, uSkip: { value: 0 }, uKappa: { value: 1 }, uOutlineView: { value: 0 } }
+  const hu = { ...u, uSoft: { value: 0 }, uNearFade: { value: 1 }, uKappa: { value: 1 }, uOutlineView: { value: 0 } }
   const hardMat: ShaderMaterial = worldMaterial({ vertexShader: CLOUD_VERT, fragmentShader: CLOUD_FRAG, uniforms: hu, transparent: true })
   hardMat.blending = CustomBlending
   hardMat.blendSrc = OneFactor
@@ -316,21 +310,6 @@ export const carbonVisual: VisualFactory = (draw: FrameDraw, ctx: VisualContext)
   const hardMesh = new Mesh(hardGeom, hardMat)
   hardMesh.frustumCulled = false
   hardMesh.renderOrder = 1
-  // Drawn once per frame: with two depth slices the renderer drew these meshes in both, and the
-  // translucent cloud doubled (the brightness steps at s −10.40 and −11.29, C1 review round 2).
-  // The first draw after this frame's update wins; later draws in the same frame discard.
-  // The followed atom is one atom: once per frame over all chunk instances. Each instance's
-  // neighbours are its own: once per frame per instance.
-  mesh.onBeforeRender = () => {
-    if (geom.instanceCount === 0) return
-    u.uSkip.value = softDrawn === frameToken ? 1 : 0
-    softDrawn = frameToken
-  }
-  let hardDrawn: unknown = null
-  hardMesh.onBeforeRender = () => {
-    hu.uSkip.value = hardDrawn === frameToken ? 1 : 0
-    hardDrawn = frameToken
-  }
   const group = new Group()
   group.add(hardMesh, mesh)
   let atoms: LocalAtom[] | null = null
@@ -384,7 +363,6 @@ export const carbonVisual: VisualFactory = (draw: FrameDraw, ctx: VisualContext)
   }
 
   const update = (d: FrameDraw, fc: FrameContext) => {
-    frameToken = fc
     const s = fc.view.s
     if (s > LOCAL_HANDOVER_S || (!atoms && !setup())) {
       geom.instanceCount = 0
