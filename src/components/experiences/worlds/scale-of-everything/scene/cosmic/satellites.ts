@@ -35,7 +35,7 @@ export function diskAxes(raDeg: number, decDeg: number, paDeg: number, incDeg: n
 }
 
 /** Galactocentric position (kpc, Milky Way frame: Sun at −8.18 kpc on x) of (RA, Dec, d kpc). */
-function place(raDeg: number, decDeg: number, dKpc: number): Vec3 {
+export function galactocentricKpc(raDeg: number, decDeg: number, dKpc: number): Vec3 {
   const ra = raDeg * DEG
   const dec = decDeg * DEG
   const g = galacticFromEquatorial([Math.cos(dec) * Math.cos(ra), Math.cos(dec) * Math.sin(ra), Math.sin(dec)])
@@ -51,11 +51,11 @@ interface Blob {
 }
 
 function blobs(): Blob[] {
-  const lmcC = place(80.894, -69.756, 49.6)
+  const lmcC = galactocentricKpc(80.894, -69.756, 49.6)
   const lmc = diskAxes(80.894, -69.756, 150, 35)
-  const smcC = place(13.187, -72.829, 62.4)
+  const smcC = galactocentricKpc(13.187, -72.829, 62.4)
   const smc = diskAxes(13.187, -72.829, 45, 70)
-  const m33C = place(23.462, 30.66, 840)
+  const m33C = galactocentricKpc(23.462, 30.66, 840)
   const m33 = diskAxes(23.462, 30.66, 23, 55)
   const offset = (c: Vec3, a: { x: Vec3; y: Vec3 }, u: number, v: number): Vec3 => [c[0] + a.x[0] * u + a.y[0] * v, c[1] + a.x[1] * u + a.y[1] * v, c[2] + a.x[2] * u + a.y[2] * v]
   const young: Vec3 = [0.75, 0.85, 1.0]

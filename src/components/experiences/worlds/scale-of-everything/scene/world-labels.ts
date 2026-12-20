@@ -10,7 +10,8 @@
 import type { Frame } from '../engine/frame'
 import { SINK_LAYER } from '../engine/label'
 import { smoothstep } from '../engine/math'
-import { nodeTransform } from '../engine/relative'
+import { nodeTransform, subFrameTransform } from '../engine/relative'
+import { landmarks } from './landmarks'
 import { getNode, type NodeId, type ScaleGraph } from '../engine/scale-graph'
 import { focalLengthPx, projectedRadiusPx, type Viewport } from '../engine/visibility'
 
@@ -21,8 +22,8 @@ import { focalLengthPx, projectedRadiusPx, type Viewport } from '../engine/visib
  */
 export const WORLD_LABELS: Readonly<Record<NodeId, readonly [number, number]>> = {
   person: [-2.2, -0.5],
-  earth: [-4.4, -0.2],
-  moon: [-3.0, -0.6],
+  earth: [-5.2, -0.2],
+  moon: [-3.7, -0.6],
   sun: [-7.2, -0.6],
   'milky-way': [-2.6, -0.2],
   andromeda: [-2.8, -0.6],
@@ -81,6 +82,31 @@ export function placeLabels(graph: ScaleGraph, frame: Frame, vp: Viewport, dpr: 
     if (x < 8 || y < 8 || x > W - 40 || y > H - 20) continue
     out.push({ id, x, y, alpha })
   }
+  // Named places that are not nodes (landmarks.ts): same windows, same placement.
+  for (const lm of landmarks()) {
+    const node = graph.nodes.get(lm.node)
+    if (!node) continue
+    if (node.renderer !== 'frame' && !drawn.has(lm.node)) continue
+    if ((SINK_LAYER[lm.node] ?? -1) > opaqueLayer) continue
+    const base = nodeTransform(graph, frame.view, lm.node)
+    const tr = subFrameTransform(base, [lm.at[0] / node.unitM, lm.at[1] / node.unitM, lm.at[2] / node.unitM], lm.sizeM / frame.view.U)
+    const z = -tr.t[2]
+    if (z <= tr.radiusU) continue
+    const r = projectedRadiusPx(tr.radiusU, tr.dist, vp)
+    const w = lm.window
+    const lr = Math.log10(r / Math.min(vp.width, vp.height))
+    const alpha = r > 0 ? smoothstep(w[0], w[0] + FADE, lr) * (1 - smoothstep(w[1] - FADE, w[1], lr)) : 0
+    if (alpha < 0.01) continue
+    const cx = vp.width / 2 + (f * tr.t[0]) / z
+    const cy = vp.height / 2 - (f * tr.t[1]) / z
+    // A place with an outline (lake, ring, orbit) is named on its rim; a point gets a small gap.
+    const rimPx = lm.key.startsWith('planet-') || lm.key === 'alpha-cen' || lm.key === 'sirius' || lm.key === 'dna' ? 0 : r
+    const k = Math.max(rimPx, 5 * dpr) * Math.SQRT1_2 + 6 * dpr
+    const x = (cx + k) / dpr
+    const y = (cy + k) / dpr
+    if (x < 8 || y < 8 || x > vp.width / dpr - 40 || y > vp.height / dpr - 20) continue
+    out.push({ id: `lm:${lm.key}`, x, y, alpha })
+  }
   return out
 }
 
@@ -118,8 +144,12 @@ export class LabelLayer {
   }
 
   private name(id: NodeId, locale: string): string {
-    const n = getNode(this.graph, id)
     const zh = locale === 'zh'
+    if (id.startsWith('lm:')) {
+      const lm = landmarks().find((l) => `lm:${l.key}` === id)
+      return lm ? (zh ? lm.zh : lm.en) : ''
+    }
+    const n = getNode(this.graph, id)
     const base = zh ? n.label.zh : n.label.en
     // Schematic things say so where they are named (hub decision C1-6).
     const schematic = id === 'andromeda' || id === 'c12'

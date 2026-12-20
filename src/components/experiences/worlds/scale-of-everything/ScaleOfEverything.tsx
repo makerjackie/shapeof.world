@@ -6,10 +6,11 @@ import { useIncomingShareState, useShareableState, useShareCapture } from '~/com
 import { useExperienceI18n } from '~/i18n/experience'
 import { useI18n } from '~/i18n'
 import { readBoolean, readNumber, readOption } from '~/lib/share-state'
-import { Controller, PERSON_S, personSFor, TOUR_SPEED, TOUR_SPEED_FAST } from './controller'
+import { Controller, OPENING_HOLD_S, PERSON_S, personSFor, TOUR, TOUR_SPEED, TOUR_SPEED_FAST } from './controller'
 import { pinchToS, sampleVelocity, wheelToDecades } from './engine/input'
 import { createSpikeGraph, SPIKE_FOV_Y, SPIKE_S_MAX, SPIKE_S_MIN } from './engine/spike-graph'
 import { getNode } from './engine/scale-graph'
+import { readoutName } from './engine/readout'
 import { fieldHeightM, humanLength, powerOfTen } from './format'
 import { SpikeCanvas, type DebugMode, type Hud } from './scene/SpikeCanvas'
 import { humanAssets, preloadHumanAssets } from './scene/human/assets'
@@ -52,7 +53,8 @@ export function ScaleOfEverything({ controls }: { controls: ExperienceControls }
     )
     // Opening: already moving (the tour), unless the link pins a view or motion is reduced.
     c.personS = personS
-    if (!shared && !poster && !probe && !reduced) c.play()
+    // The opening holds on the student for a few seconds before the tour leaves him.
+    if (!shared && !poster && !probe && !reduced) c.play([{ s: PERSON_S, dwell: OPENING_HOLD_S }, ...TOUR])
     return c
   })
   const [hud, setHud] = useState<Hud | null>(null)
@@ -80,6 +82,7 @@ export function ScaleOfEverything({ controls }: { controls: ExperienceControls }
     }
   }, [assetsReady, progress])
   const stage = useRef<HTMLDivElement>(null)
+  const root = useRef<HTMLDivElement>(null)
   const captureRef = useRef<(() => string | null) | null>(null)
   const interacted = useRef(false)
   // The shell passes a new `controls` object on every render (and re-renders on the first
@@ -98,9 +101,11 @@ export function ScaleOfEverything({ controls }: { controls: ExperienceControls }
 
   const s = hud?.s ?? controller.s
   const level = hud ? getNode(graph, hud.level) : null
-  const label = level ? (locale === 'zh' ? level.label.zh : level.label.en) : ''
-  const note = level?.note ? (locale === 'zh' ? level.note.zh : level.note.en) : ''
   const field = fieldHeightM(s, SPIKE_FOV_Y)
+  // The readout names what the frame actually holds (engine/readout.ts), not just the node.
+  const named = level ? readoutName(level.id, field, { label: level.label, note: level.note }) : null
+  const label = named ? (locale === 'zh' ? named.label.zh : named.label.en) : ''
+  const note = named?.note ? (locale === 'zh' ? named.note.zh : named.note.en) : ''
   const pow = powerOfTen(field)
 
   const shareState: Record<string, number | string | boolean> = { z: round(s, 3) }
@@ -158,13 +163,15 @@ export function ScaleOfEverything({ controls }: { controls: ExperienceControls }
         pinch = null
       }
     }
-    el.addEventListener('wheel', onWheel, { passive: false })
+    // Wheel anywhere on the world zooms (over the readout and the buttons too).
+    const wheelEl = root.current ?? el
+    wheelEl.addEventListener('wheel', onWheel, { passive: false })
     el.addEventListener('pointerdown', onDown)
     el.addEventListener('pointermove', onMove)
     el.addEventListener('pointerup', onUp)
     el.addEventListener('pointercancel', onUp)
     return () => {
-      el.removeEventListener('wheel', onWheel)
+      wheelEl.removeEventListener('wheel', onWheel)
       el.removeEventListener('pointerdown', onDown)
       el.removeEventListener('pointermove', onMove)
       el.removeEventListener('pointerup', onUp)
@@ -236,7 +243,7 @@ export function ScaleOfEverything({ controls }: { controls: ExperienceControls }
   const tilted = !!hud && (Math.abs(hud.yaw) > 1e-3 || Math.abs(hud.pitch) > 1e-3)
 
   return (
-    <div className="soe-world" data-ready={hud ? 'true' : 'false'} data-s={s.toFixed(3)}>
+    <div ref={root} className="soe-world" data-ready={hud ? 'true' : 'false'} data-s={s.toFixed(3)}>
       <div ref={stage} className="soe-stage" aria-label={tx('沿一条轴连续缩放的场景：滚轮或双指缩放，拖动旋转')}>
         {assetsReady && (
           <SpikeCanvas
@@ -259,7 +266,7 @@ export function ScaleOfEverything({ controls }: { controls: ExperienceControls }
         <>
           <div className="soe-readout" aria-live="off">
             <div className="soe-readout-row">
-              <span className="soe-caption">{tx('视野')}</span>
+              <span className="soe-caption">{tx('画面高度')}</span>
               <span className="soe-power">
                 {pow.mantissa}
                 <sup>{pow.exponent}</sup>

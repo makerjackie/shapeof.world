@@ -50,6 +50,12 @@ export const TOUR: AutopilotKey[] = [
   { s: 0.35, dwell: 2, fast: true },
 ]
 
+/** On first open the tour holds on the student this long before it leaves him (s). */
+export const OPENING_HOLD_S = 3.5
+
+/** One wheel event moves the zoom target by at most this many decades (a hard flick glides, it does not jump). */
+export const WHEEL_MAX_DECADES = 0.35
+
 /** Viewing pace: ~5 s per decade. The faster option is three times that. */
 export const TOUR_SPEED = 0.2
 export const TOUR_SPEED_FAST = 0.6
@@ -147,7 +153,7 @@ export class Controller {
   wheel(ds: number) {
     this.inputs++
     this.stop()
-    this.zoom = nudgeTarget(this.zoom, ds, this.params)
+    this.zoom = nudgeTarget(this.zoom, Math.max(-WHEEL_MAX_DECADES, Math.min(WHEEL_MAX_DECADES, ds)), this.params)
   }
 
   pinch(s: number) {
@@ -207,6 +213,9 @@ export class Controller {
       this.pitch = o.pitch
       this.resetting = false
     }
+    // Orbiting is for looking around a paused view: once the zoom moves again the view eases
+    // back to straight down, so the zoom itself always runs along the one axis.
+    if (this.moving && (this.yaw !== 0 || this.pitch !== 0)) this.resetting = true
     if (this.resetting) {
       const o = orbitReset({ yaw: this.yaw, pitch: this.pitch }, dt, 8, this.params.reducedMotion)
       this.yaw = o.yaw

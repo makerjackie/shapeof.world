@@ -58,7 +58,7 @@ export function galacticFromEquatorial(v: Vec3): Vec3 {
 }
 
 /** Galactic unit vector of an ICRS direction (RA/Dec in degrees). */
-function galacticDirFromRaDec(raDeg: number, decDeg: number): Vec3 {
+export function galacticDirFromRaDec(raDeg: number, decDeg: number): Vec3 {
   const a = raDeg * DEG
   const d = decDeg * DEG
   return mat3MulVec(EQ_TO_GAL, [Math.cos(d) * Math.cos(a), Math.cos(d) * Math.sin(a), Math.sin(d)])
@@ -174,7 +174,8 @@ export function moonInEarthFixed(): Vec3 {
 export const MILKY_WAY_FOCUS_WINDOW: [number, number] = [19.9, 21.0]
 
 export function spikeNodeSpecs(opts: SpikeGraphOptions = {}): ScaleNodeSpec[] {
-  const pan = opts.panToCentres ?? true
+  // The frame stays on HOME all the way out (c0-taste: the centre of the frame is always HOME).
+  const pan = opts.panToCentres ?? false
   const eclToGal = quatFromMat3(ECL_TO_GAL)
   const earthPose = earthAtEpoch()
   const earthRot = quatFromMat3(earthPose.rot)
