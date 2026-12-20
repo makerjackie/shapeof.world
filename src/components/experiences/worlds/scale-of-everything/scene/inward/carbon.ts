@@ -84,6 +84,7 @@ varying vec3 vCentre;
 varying float vRadius;
 varying vec3 vColor;
 varying float vFade;
+varying float vFull;
 void main() {
   float k = length(modelViewMatrix[0].xyz);
   vec4 cv = modelViewMatrix * vec4(iCentre, 1.0);
@@ -98,8 +99,10 @@ void main() {
   // spheres overlap; drawn hard, they swept past the eye as huge flat walls (C1 review round 2).
   vFade = mix(1.0, smoothstep(1.3 * rv, 2.2 * rv, d), uNearFade);
   vec4 mvPosition;
+  vFull = 0.0;
   if (d < re * 1.3) {
     // Eye inside the cloud: cover the screen just beyond the near plane.
+    vFull = 1.0;
     gl_Position = vec4(position.xy, -0.9999, 1.0);
     mvPosition = vec4(0.0, 0.0, -1.0, 1.0);
   } else {
@@ -139,6 +142,7 @@ varying vec3 vCentre;
 varying float vRadius;
 varying vec3 vColor;
 varying float vFade;
+varying float vFull;
 const vec3 OUTLINE = vec3(0.018, 0.012, 0.010);
 const float CARBON_VDW_BOHR = ${(1.7e-10 / BOHR_M).toFixed(6)};
 float slabAt(float lb, float lh) {
@@ -165,6 +169,17 @@ void main() {
   vec2 ndc = gl_FragCoord.xy / uRes * 2.0 - 1.0;
   vec3 dir = normalize(vec3(ndc.x / projectionMatrix[0][0], ndc.y / projectionMatrix[1][1], -1.0));
   float b = dot(dir, vCentre);
+  // The screen-covering quad (eye inside the cloud) escapes the depth slices' clipping, and an
+  // item straddling a slice boundary is listed in each slice: keep it only in the slice holding
+  // the atom's centre, or it is added twice (the brightness steps at s −9.45, −10.40, −11.29 when
+  // a second slice appeared or went, C1 review round 2).
+  if (vFull > 0.5) {
+    float sNear = projectionMatrix[3][2] / (projectionMatrix[2][2] - 1.0);
+    float sFar = projectionMatrix[3][2] / (projectionMatrix[2][2] + 1.0);
+    // (A centre nearer than every slice belongs to the nearest one, whose near is the floor.)
+    bool nearest = sNear < 0.06;
+    if ((b < sNear && !nearest) || b >= sFar) discard;
+  }
   float c2 = dot(vCentre, vCentre);
   float perp = sqrt(max(c2 - b * b, 0.0));
   float pxPer = uPxPerView / max(abs(b), 1e-30);

@@ -297,9 +297,8 @@ void main() {
   float rim = smoothstep(0.78, 1.0, rr) * w;
   vec3 n = normalize(vViewNormal);
   if (!gl_FrontFacing) n = -n;
-  // Sub-pixel: exactly the skin plateau (normal up, skin albedo). Resolved: plate tint, edges, slight relief.
-  // The skin lines run on across the plates (same field, same shading as the skin around).
-  float h = furrows(pM, fw);
+  // Sub-pixel: exactly the skin plateau (normal up, skin albedo). Resolved: plate tint, edges.
+  // The skin lines run on across the plates as albedo (same field as the skin around).
   vec3 albedo = SKIN * (1.0 + mottle(pM, fw)) * mix(vec3(1.0), vTint, w) * (1.0 - 0.32 * rim) * (1.0 - 0.3 * skinLines(pM, fw));
   n = normalize(mix(normalize(vNodeUp), n, w));
   // The skin lines cross the plates as albedo only: bumping the normals of thin shingled plates
