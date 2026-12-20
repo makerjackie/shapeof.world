@@ -383,7 +383,8 @@ const FILM_OVERRIDE = (() => {
  * thin-film interference (film.ts: the same colours, block by block, as the whole-die picture around
  * the window), seen as a microscope's light from above would show it. Only its top: the sides are the
  * die's own sawn faces. */
-function Substrate({ uniforms, view }: { uniforms: StackUniforms; view: MutableRefObject<View> }) {
+function Substrate({ uniforms, view, shot }: { uniforms: StackUniforms; view: MutableRefObject<View>; shot: Shot }) {
+  const glow = useMemo(() => ({ value: shot === 'scan' ? 0.4 : 1 }), [])  // eslint-disable-line react-hooks/exhaustive-deps
   const mesh = useMemo(() => {
     const geometry = new PlaneGeometry(640, 640)
     geometry.rotateX(-Math.PI / 2)
@@ -392,14 +393,14 @@ function Substrate({ uniforms, view }: { uniforms: StackUniforms; view: MutableR
     const material = new MeshStandardMaterial({ color: '#141a20', metalness: 0, roughness: 0.3, envMapIntensity: 0.6 })
     material.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, {
-        uPool: uniforms.uFocus, uPoolDim: uniforms.uFocusDim, uFilmLook: { value: film }, uBlocks: { value: filmBlocks() },
+        uPool: uniforms.uFocus, uPoolDim: uniforms.uFocusDim, uFilmLook: { value: film }, uBlocks: { value: filmBlocks() }, uFieldGlow: glow,
         uGlintPos: uniforms.uGlintPos, uGlintColor: uniforms.uGlintColor,
       })
       shader.vertexShader = 'varying vec2 vCzXY; varying vec3 vCzWorld;\n' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vCzXY = vec2(position.x, -position.z);')
         .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n vCzWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;')
       shader.fragmentShader = FILM_GLSL + /* glsl */`
         varying vec2 vCzXY; varying vec3 vCzWorld;
-        uniform vec4 uPool; uniform float uPoolDim; uniform float uFilmLook[2]; uniform vec3 uGlintPos, uGlintColor;
+        uniform vec4 uPool; uniform float uPoolDim; uniform float uFilmLook[2]; uniform vec3 uGlintPos, uGlintColor; uniform float uFieldGlow;
       ` + shader.fragmentShader.replace('#include <emissivemap_fragment>', /* glsl */`
         #include <emissivemap_fragment>
         {
@@ -410,7 +411,7 @@ function Substrate({ uniforms, view }: { uniforms: StackUniforms; view: MutableR
           float lit = 1.0 - away * uPoolDim;
           diffuseColor.rgb = R * 0.55;
           // The microscope's light from straight above: what makes the field read as coloured glass.
-          totalEmissiveRadiance += R * uFilmLook[0] * 0.42 * lit;
+          totalEmissiveRadiance += R * uFilmLook[0] * 0.42 * lit * uFieldGlow;
           // The glint's sheen on the glass (a broad, faint mirror image of it).
           if (uGlintColor.r > 0.0) {
             vec3 gv = normalize(cameraPosition - vCzWorld), gl = normalize(uGlintPos - vCzWorld), gh = normalize(gl + gv);
@@ -426,8 +427,12 @@ function Substrate({ uniforms, view }: { uniforms: StackUniforms; view: MutableR
     // Metal hangs in (undrawn) dielectric at ×5: its shadow on the silicon would read as a mirror image.
     m.receiveShadow = false
     return m
-  }, [uniforms])
-  useFrame(() => { mesh.position.y = SURFACE * uniforms.uExag.value; mesh.visible = view.current.windowOpen > 0 })
+  }, [uniforms, glow])
+  useFrame(() => {
+    mesh.position.y = SURFACE * uniforms.uExag.value; mesh.visible = view.current.windowOpen > 0
+    // The scan is about the wiring being made: the glass around the field steps back there.
+    glow.value += ((shot === 'scan' ? 0.4 : 1) - glow.value) * 0.05
+  })
   useEffect(() => () => { mesh.geometry.dispose(); (mesh.material as MeshStandardMaterial).dispose() }, [mesh])
   return <primitive object={mesh} />
 }
@@ -1858,7 +1863,7 @@ export const StackScene = memo(function StackScene(props: StackSceneProps) {
   >
     <Studio view={view} shot={props.shot} />
     <Lights shot={props.shot} uniforms={uniforms} view={view} scanTop={scanTop} shadowSize={mobile ? 1024 : 2048} moving={moving} live={live} />
-    <Substrate uniforms={uniforms} view={view} />
+    <Substrate uniforms={uniforms} view={view} shot={props.shot} />
     {GROUND && <Ground view={view} />}
     {props.dieTextures && <Die textures={props.dieTextures} uniforms={uniforms} view={view} moving={moving} />}
     {props.data && <Layers data={props.data} uniforms={uniforms} shot={props.shot} playing={props.playing} reduced={props.reduced} startLayer={props.startLayer} startProgress={props.startProgress} onFrame={props.onFrame} view={view} scanTop={scanTop} focusGlow={props.focusGlow} />}
