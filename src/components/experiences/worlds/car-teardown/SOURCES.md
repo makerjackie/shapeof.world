@@ -51,6 +51,14 @@ Core block/head/cover envelope versus every source car triangle is checked durin
 - Gearbox, differential, steering, floating caliper and suspension remain original procedural mechanisms. No incompatible fixed caliper or teaching gearbox mesh replaces their kinematics.
 - Whole-car separation follows body → cabin → engine/transmission → chassis → wheels/brakes. Distances are display spacing; systems return to their installed coordinates when assembled. Engine internal separation does not claim service removal order.
 
+## Part cards
+
+Every inspectable group (106 across seven systems) has a card: name, function, how it works with its neighbours, a typical material (or, for CarConcept parts, the visible finish: the source states no materials), quantity, key data, and the origin of its shape: **CAD mesh** (Innerscene, CC0), **CarConcept mesh** (CC BY 4.0) or **teaching model built from parameters**. Display limits (20× brake gaps, illustrative harness routing, coil shapes, chain links) are printed on the card.
+
+Engine card dimensions are axis-aligned bounds of the installed CAD parts, measured in the engine frame (crank axis at origin) in the running world, 2026-12-20: block 456 × 385 × 244 mm; liner outside diameter 94.9 mm; head gasket 1.5 mm; head height 96.5 mm; cam cover 447 × 231 mm; crankshaft length 588 mm; flywheel 255 mm × 24 mm; piston 88 mm × 54 mm; valve head 23 mm; intake plenum Ø72 × 384 mm; runner outside diameter 40 mm. The timing housing at x = +226…+244 mm is the front (timing) end. Sump depth ≈ 100 mm and length 468 mm follow the sump envelope above. Bore, stroke, rod centres, displacement, valve timing, lift and the 78 / 38 mm accessory pulleys are the values in the tables above. Procedural valve springs (6 turns, Ø15 mm, 2 mm wire, 25 mm free length) and the 128-link chain are illustrative.
+
+Wheel and tyre cards use the measured CarConcept wheel radius 0.383759 m; no tyre size marking is asserted. "How it works with its neighbours" sentences describe the generic arrangement of these assemblies (principle references below); they are not claims about a specific production car.
+
 ## Mechanical equations and boundaries
 
 Slider-crank: `s = r cos θ + sqrt(l² − r² sin² θ)`, with cylinder phase `(θ − firingOffset) mod 720`. Valve lift is `L sin²(π(φ−open)/(close−open))` in the open interval. Gas is stroke-colored, not calculated pressure or temperature. Constant prescribed RPM does not model combustion torque, oil, heat, emissions or acoustics.

@@ -60,6 +60,8 @@ export type SceneProps = {
 	onFirstFrame: () => void
 	/** performance.now() when the idle turntable may start; null holds the poster pose. */
 	spinFromRef: RefObject<number | null>
+	/** Filled with a redraw-and-read of the current frame for the shell's share card. */
+	captureRef?: RefObject<(() => string | null) | null>
 }
 
 
@@ -252,7 +254,7 @@ function StageFraming({selected, assembled}: {selected: boolean; assembled: bool
 	return null
 }
 function Contents(p: SceneProps) {
-	const {gl, scene, size} = useThree()
+	const {gl, scene, size, camera} = useThree()
 	const [car, setCar] = useState<GLTF | null>(null),
 		[engine, setEngine] = useState<GLTF | null>(null)
 	const [detailRequested, setDetailRequested] = useState(false)
@@ -269,6 +271,20 @@ function Contents(p: SceneProps) {
 	const revisionRef = useRef(revision)
 	revisionRef.current = revision
 	const firstFrames = useRef(0)
+	useEffect(() => {
+		if (!p.captureRef) return
+		p.captureRef.current = () => {
+			try {
+				gl.render(scene, camera)
+				return gl.domElement.toDataURL('image/jpeg', 0.86)
+			} catch {
+				return null
+			}
+		}
+		return () => {
+			if (p.captureRef) p.captureRef.current = null
+		}
+	}, [gl, scene, camera, p.captureRef])
 	const onLoad = useRef(p.onLoad)
 	onLoad.current = p.onLoad
 	useEffect(() => {
@@ -544,7 +560,8 @@ export function CarScene(p: SceneProps) {
 			// per object, hidden alternatives skipped.
 			events={inspectionEvents}
 			shadows={{type: T.PCFShadowMap}}
-			dpr={[1, 1.3]}
+			// Posters are captured at the device ratio; live views keep the 1.3 cap.
+			dpr={p.captureMode ? [1, 3] : [1, 1.3]}
 			camera={{position: [3.3, 1.85, 3.8], fov: 36, near: 0.01, far: 200}}
 			gl={{
 				antialias: true,
