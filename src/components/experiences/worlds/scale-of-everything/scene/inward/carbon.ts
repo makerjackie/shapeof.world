@@ -129,6 +129,7 @@ uniform vec3 uFogColor;
 uniform float uFogLength;
 uniform float uSat;
 uniform float uSoft;
+uniform float uNearFade;
 uniform float uKappa;
 uniform float uF0;
 uniform float uBohrPerView;
