@@ -84,11 +84,13 @@ export function StudioReflection({
 		const changed =
 			!cache.lastCamera.equals(camera.matrixWorld) ||
 			!cache.lastProjection.equals(camera.projectionMatrix)
-		if (!dirty.current && !changed && lastPose.current === pose.current && !moving()) return
-		// Always leave a main-only frame, even when a slow device is below the cap.
+		const fast = dirty.current || changed || moving()
+		if (!fast && lastPose.current === pose.current) return
+		// Always leave a main-only frame, even when a slow device is below the cap. The idle turntable
+		// turns 2° per second; its heavily blurred floor image only needs a few refreshes per second.
 		if (
 			frame.current - lastFrame.current < (mobile ? 3 : 2) ||
-			clock.elapsedTime - last.current < 1 / (mobile ? 12 : 30)
+			clock.elapsedTime - last.current < (fast ? 1 / (mobile ? 12 : 30) : 1 / (mobile ? 4 : 8))
 		)
 			return
 		lastFrame.current = frame.current

@@ -524,7 +524,7 @@ export const SUSPENSION_TEARDOWN: readonly D[] = [
 		c.tyres,
 		[1.425, 0.335, 0.79],
 		corners.map((v) => `tyre-${v}`),
-		'235/40 R19；滚动半径 0.335 m',
-		'235/40 R19; rolling radius 0.335 m',
+		'外半径 0.384 m（实测网格）',
+		'Outer radius 0.384 m (measured mesh)',
 	),
 ]

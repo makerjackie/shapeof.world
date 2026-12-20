@@ -71,9 +71,13 @@ export function StudioShadows({
 	)
 	useFrame(({ clock }) => {
 		frame.current++
+		if (!group.current) return
+		// The pose is the turntable angle about the vertical axis through the origin, which is also the
+		// capture camera's axis: a turned car casts the same contact image, turned. Rotate the cached
+		// image instead of re-rendering the scene for every degree of the idle turntable.
+		if (Number.isFinite(lastPose.current)) group.current.rotation.y = pose.current - lastPose.current
 		if (
-			!group.current ||
-			(!dirty.current && lastPose.current === pose.current && !moving()) ||
+			(!dirty.current && !moving()) ||
 			frame.current - lastFrame.current < (mobile ? 6 : 3) ||
 			clock.elapsedTime - last.current < (mobile ? 0.2 : 0.1)
 		)
@@ -88,6 +92,7 @@ export function StudioShadows({
 			override = scene.overrideMaterial,
 			clear = gl.autoClear
 		group.current.visible = false
+		group.current.rotation.y = 0
 		scene.background = null
 		scene.overrideMaterial = r.depth
 		gl.autoClear = true

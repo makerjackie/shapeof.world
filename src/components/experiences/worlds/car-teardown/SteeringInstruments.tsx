@@ -64,7 +64,7 @@ export function SteeringInstruments({
 		return () => clearInterval(timer)
 	}, [stateRef])
 	return (
-		<aside className={`ct-instruments ct-steering-panel ${open ? 'is-open' : ''}`} aria-label={tx('转向仪表')}>
+		<aside className={`ct-instruments ct-steering-panel ${open ? 'is-open' : ''}`} aria-label={tx('转向仪表')} data-experience-overlay="true">
 			<button className="ct-panel-heading" onClick={() => setOpen(!open)} aria-expanded={open}>
 				<span>{tx('四个轮子，四条轨迹。')}</span>
 				<span className="ct-drawer-toggle">{open ? '−' : '+'}</span>

@@ -142,16 +142,6 @@ part(
 	'玻璃',
 	'Glass',
 )
-part(
-	'body',
-	'seat-rear',
-	'三座后排',
-	'Three-place rear bench',
-	'承托三位后排乘员。',
-	'Supports three rear-seat occupants.',
-	'织物与泡棉',
-	'Fabric and foam',
-)
 for (const side of ['left', 'right']) {
 	const zh = side === 'left' ? '左' : '右'
 	part(
@@ -194,29 +184,18 @@ for (const side of ['left', 'right']) {
 		'玻璃与塑料',
 		'Glass and polymer',
 	)
-	for (const end of ['front', 'rear'])
-		part(
-			'body',
-			`door-${end}-${side}`,
-			`${zh}${end === 'front' ? '前' : '后'}车门`,
-			`${side === 'left' ? 'Left' : 'Right'} ${end} door`,
-			'供乘员进出，关闭后围合座舱。',
-			'Provides cabin access and closes the passenger compartment.',
-			'涂装钢',
-			'Painted steel',
-		)
-}
-for (const end of ['front', 'rear'])
+	// The CarConcept coupe has one door per side.
 	part(
 		'body',
-		`bumper-${end}`,
-		`${end === 'front' ? '前' : '后'}保险杠`,
-		`${end === 'front' ? 'Front' : 'Rear'} bumper`,
-		'覆盖缓冲结构，整合车身端部。',
-		'Covers the impact structure and completes the body end.',
-		'涂装塑料',
-		'Painted polymer',
+		`door-${side}`,
+		`${zh}车门`,
+		`${side === 'left' ? 'Left' : 'Right'} door`,
+		'供乘员进出，关闭后围合座舱。',
+		'Provides cabin access and closes the passenger compartment.',
+		'涂装面板',
+		'Painted panel',
 	)
+}
 part(
 	'body',
 	'dashboard',
@@ -939,8 +918,8 @@ part(
 	'alternator-pulley',
 	'发电机皮带轮',
 	'Alternator pulley',
-	'让发电机以曲轴约 2.7 倍的转速运行。',
-	'Turns the alternator at about 2.7 times crank speed.',
+	'让发电机以曲轴约 2.05 倍的转速运行。',
+	'Turns the alternator at about 2.05 times crank speed.',
 )
 const registered: Part[] = [...rows, ...STEERING_PARTS, ...BRAKE_PARTS, ...SUSPENSION_PARTS]
 for (const [system, groups] of Object.entries(TEARDOWN_PARTS)) {

@@ -42,7 +42,7 @@ export function TransmissionInstruments({
 		{gear: 'N', x: 204, y: 82},
 	]
 	return (
-		<aside className={`ct-instruments ct-transmission-panel ${open ? 'is-open' : ''}`} aria-label={tx('传动仪表')}>
+		<aside className={`ct-instruments ct-transmission-panel ${open ? 'is-open' : ''}`} aria-label={tx('传动仪表')} data-experience-overlay="true">
 			<button className="ct-panel-heading" onClick={() => setOpen(!open)} aria-expanded={open}>
 				<span>{tx('五挡手动变速箱')}</span>
 				<span className="ct-drawer-toggle">{open ? '−' : '+'}</span>

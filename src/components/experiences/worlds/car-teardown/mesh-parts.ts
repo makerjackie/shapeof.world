@@ -1,0 +1,160 @@
+import {useEffect, useMemo, useRef, type RefObject} from 'react'
+import {useThree, type ThreeEvent} from '@react-three/fiber'
+import * as T from 'three'
+import {useFrame} from './animation'
+import type {PartAnchors} from './EnginePartsUI'
+
+/** Part inspection for imported assets (CAD engine, CarConcept body and wheels). Their meshes cannot be
+ * wrapped one by one in TeardownPart, so each mesh (or an ancestor) carries `userData.teardownId` and one
+ * handler on the asset root resolves the hit. Picking runs through `inspectionEvents` (no raycasts while
+ * orbiting, 4 mm line tolerance, nearest hit per object), so restoring inspection does not bring back the
+ * per-move hit lists that the old X-ray scene produced. */
+export type PartInspection = {
+	active: boolean
+	hovered: string | null
+	selected: string | null
+	anchorsRef?: RefObject<PartAnchors>
+	onHover?: (id: string | null) => void
+	onSelect?: (id: string) => void
+}
+export function teardownIdOf(object: T.Object3D | null, root: T.Object3D | null): string | null {
+	for (let o = object; o; o = o.parent) {
+		if (typeof o.userData.teardownId === 'string') return o.userData.teardownId
+		if (o === root) break
+	}
+	return null
+}
+function shownBelow(object: T.Object3D, root: T.Object3D) {
+	for (let o: T.Object3D | null = object; o; o = o.parent) {
+		if (!o.visible) return false
+		if (o === root) return true
+	}
+	return true
+}
+/** Same lift as TeardownPart, so procedural and imported parts highlight alike. Clipping planes stay
+ * shared with the original, because the cylinder section moves them every frame. */
+export function highlightMaterial(original: T.Material) {
+	// Materials that hand per-frame uniforms to their own onBeforeCompile (the deforming valve springs)
+	// cannot be cloned without stealing those uniforms; they stay as they are.
+	if (!(original instanceof T.MeshStandardMaterial) || original.userData.noHighlight) return original
+	const copy = original.clone()
+	copy.onBeforeCompile = original.onBeforeCompile
+	copy.customProgramCacheKey = original.customProgramCacheKey.bind(original)
+	copy.clippingPlanes = original.clippingPlanes
+	copy.emissive.add(new T.Color('#9fb4c8').multiplyScalar(0.16))
+	copy.emissiveIntensity = Math.max(copy.emissiveIntensity, 0.55)
+	copy.roughness = Math.max(0.2, copy.roughness * 0.85)
+	return copy
+}
+type Entry = {meshes: T.Mesh[]; centers: T.Vector3[]}
+function indexParts(root: T.Object3D | null) {
+	const groups = new Map<string, Entry>()
+	root?.traverse((o) => {
+		if (!(o instanceof T.Mesh)) return
+		const id = teardownIdOf(o, root)
+		if (!id) return
+		if (!o.geometry.boundingBox) o.geometry.computeBoundingBox()
+		const entry = groups.get(id) ?? {meshes: [], centers: []}
+		entry.meshes.push(o)
+		entry.centers.push(o.geometry.boundingBox!.getCenter(new T.Vector3()))
+		groups.set(id, entry)
+	})
+	return groups
+}
+/** `revision` must change whenever the meshes below `root` change. The index is rebuilt after commit,
+ * so conditional children of the new view are included. */
+export function useMeshPartInspection(root: T.Object3D | null, inspection: PartInspection, revision = '') {
+	const {camera, size} = useThree()
+	const indexRef = useRef(new Map<string, Entry>())
+	useEffect(() => {
+		indexRef.current = indexParts(root)
+	}, [root, revision])
+	const {active, hovered, selected, anchorsRef} = inspection
+	useEffect(() => {
+		if (!active || (!hovered && !selected)) return
+		const index = indexRef.current
+		const restores: (() => void)[] = []
+		for (const id of new Set([hovered, selected])) {
+			if (!id) continue
+			for (const mesh of index.get(id)?.meshes ?? []) {
+				const old = mesh.material
+				const copies = (Array.isArray(old) ? old : [old]).map(highlightMaterial)
+				mesh.material = Array.isArray(old) ? copies : copies[0]
+				restores.push(() => {
+					mesh.material = old
+					copies.forEach((m, i) => m !== (Array.isArray(old) ? old[i] : old) && m.dispose())
+				})
+			}
+		}
+		return () => restores.forEach((restore) => restore())
+	}, [root, revision, active, hovered, selected])
+	useEffect(() => {
+		if (active || !anchorsRef) return
+		for (const id of indexRef.current.keys()) if (anchorsRef.current[id]) anchorsRef.current[id].visible = false
+	}, [active, revision, anchorsRef])
+	const next = useRef(0)
+	const point = useMemo(() => new T.Vector3(), []),
+		sum = useMemo(() => new T.Vector3(), [])
+	useFrame(({clock}) => {
+		if (!root || !active || !anchorsRef || clock.elapsedTime < next.current) return
+		next.current = clock.elapsedTime + 1 / 30
+		for (const [id, entry] of indexRef.current) {
+			let n = 0
+			sum.set(0, 0, 0)
+			entry.meshes.forEach((mesh, i) => {
+				if (!shownBelow(mesh, root)) return
+				sum.add(point.copy(entry.centers[i]).applyMatrix4(mesh.matrixWorld))
+				n++
+			})
+			const anchor = (anchorsRef.current[id] ??= {x: 0, y: 0, visible: false})
+			if (!n) {
+				anchor.visible = false
+				continue
+			}
+			sum.divideScalar(n).project(camera)
+			anchor.x = ((sum.x + 1) / 2) * size.width
+			anchor.y = ((1 - sum.y) / 2) * size.height
+			anchor.visible = sum.z < 1 && sum.z > -1
+		}
+	}, 0.4)
+	if (!active) return {}
+	return {
+		onPointerMove: (event: ThreeEvent<PointerEvent>) => {
+			const id = teardownIdOf(event.object, root)
+			if (!id) return
+			event.stopPropagation()
+			if (id !== hovered) inspection.onHover?.(id)
+		},
+		onPointerOut: () => inspection.onHover?.(null),
+		onClick: (event: ThreeEvent<MouseEvent>) => {
+			const id = teardownIdOf(event.object, root)
+			if (!id || event.delta > 5) return
+			event.stopPropagation()
+			inspection.onSelect?.(id)
+		},
+	}
+}
+/** Engine CAD node names → engine part groups (registry ids in engine-parts.ts). */
+const ENGINE_NODE_GROUPS: [RegExp, string][] = [
+	[/Hollow twin cam valve cover|Valve cover seated fastener|Oil filler/, 'cam-cover'],
+	[/Poppet valve/, 'valves'],
+	[/Valve spring (lower seat|retainer)/, 'valve-springs'],
+	[/Ported sixteen valve cylinder head|Camshaft bearing bridge|Cam bearing fastener/, 'cylinder-head'],
+	[/Cylinder head sealing gasket/, 'head-gasket'],
+	[/Connecting rod|Piston ring|Hollow skirted piston|Piston wrist pin/, 'piston-assemblies'],
+	[/Cylinder block|Cylinder liner|Engine mounting ear/, 'engine-block'],
+	[/Crankshaft journals/, 'crankshaft'],
+	[/Main bearing (bridge|bolt)/, 'main-bearing-caps'],
+	[/Hollow cast oil sump|Sump flange fastener|Oil drain/, 'oil-pan'],
+	[/Curved intake runner|Intake plenum|Throttle inlet|Manifold (port flange|flange bolt) -1 /, 'intake-manifold'],
+	[/Curved exhaust runner|Exhaust collector|Exhaust outlet|Manifold (port flange|flange bolt) 1 /, 'exhaust-manifold'],
+	[/Closed timing or rear end housing 1$|End housing bolt 1 /, 'timing-cover'],
+	[/Closed timing or rear end housing -1$|End housing bolt -1 /, 'engine-block'],
+	[/Flywheel/, 'flywheel'],
+	[/crank accessory pulley|Crank pulley|[Aa]lternator/, 'accessory-drive'],
+	[/[Oo]il filter/, 'oil-filter'],
+]
+export function engineGroupOf(nodeName: string) {
+	const name = nodeName.replace(/^\d{3}_/, '')
+	return ENGINE_NODE_GROUPS.find(([pattern]) => pattern.test(name))?.[1] ?? null
+}

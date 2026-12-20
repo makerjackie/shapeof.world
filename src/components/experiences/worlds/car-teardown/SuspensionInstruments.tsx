@@ -109,6 +109,7 @@ export function SuspensionInstruments({
 	return (
 		<aside
 			className={`ct-instruments ct-suspension-panel ${open ? 'is-open' : ''}`}
+			data-experience-overlay="true"
 			aria-label={tx('悬架仪表')}
 		>
 			<button className="ct-panel-heading" onClick={() => setOpen(!open)} aria-expanded={open}>

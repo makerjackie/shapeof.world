@@ -53,7 +53,7 @@ export function EngineeringLabels({
 		).map((a) => [a.id, a]),
 	)
 	return (
-		<svg ref={host} className={`ct-labels ${visible ? 'is-visible' : ''}`} aria-label={tx('系统标注')}>
+		<svg ref={host} className={`ct-labels ${visible ? 'is-visible' : ''}`} aria-label={tx('系统标注')} data-experience-overlay="true">
 			{shown.map((s) => {
 				const anchor = layout.anchors[s.id]
 				if (!anchor || !anchor.visible) return null
@@ -128,7 +128,7 @@ export function EngineInstruments({
 	}, [angleRef])
 	const cylinders: CylinderNumber[] = [1, 2, 3, 4]
 	return (
-		<aside className={`ct-instruments ${open ? 'is-open' : ''}`} aria-label={tx('发动机仪表')}>
+		<aside className={`ct-instruments ${open ? 'is-open' : ''}`} aria-label={tx('发动机仪表')} data-experience-overlay="true">
 			<button className="ct-panel-heading" onClick={() => setOpen(!open)} aria-expanded={open}>
 				<span>
 					{tx('直列四缸')} <span className="ct-muted">2.5 L · DOHC</span>

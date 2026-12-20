@@ -162,7 +162,8 @@ export const VEHICLE_SPEC = {
 	},
 	electrical: {
 		voltage: 12,
-		alternatorPulleyRatio: 2.7,
+		// Measured CAD pulleys: 78 mm crank pulley / 38 mm alternator pulley (SOURCES.md).
+		alternatorPulleyRatio: 0.078 / 0.038,
 		batteryPosition: [1.75, 0.48, 0.55] as const,
 	},
 	explosion: {

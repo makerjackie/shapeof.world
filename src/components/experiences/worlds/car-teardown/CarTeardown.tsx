@@ -6,7 +6,7 @@ import type {ExperienceControls} from '~/components/ExperienceShell'
 import {useExperienceI18n} from '~/i18n/experience'
 import {CarScene, type AnchorMap} from './Scene'
 import {EngineeringLabels, EngineInstruments} from './Instruments'
-import type {PartAnchors} from './EnginePartsUI'
+import {EnginePartCard, EnginePartLabels, EnginePartsList, type PartAnchors} from './EnginePartsUI'
 import {SYSTEMS, PARTS, partCount, type SystemId} from './parts'
 import {suggestedSlowdown} from './model'
 import {VEHICLE_SPEC as S, type Gear} from './vehicle-spec'
@@ -39,6 +39,23 @@ export function CarTeardown({controls, label}: {controls: ExperienceControls; la
 	}, [])
 	useEffect(() => clearGuideTimers, [clearGuideTimers])
 	const [captureMode, setCaptureMode] = useState(false)
+	// The shell paints the poster while this renderer loads. Keep painting the same image (same box,
+	// same cover crop) until the car's first frame exists, then dissolve into it.
+	const [posterPhase, setPosterPhase] = useState<'hold' | 'fade' | 'done'>('hold')
+	const spinFromRef = useRef<number | null>(null)
+	const posterTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
+	useEffect(() => () => clearTimeout(posterTimer.current), [])
+	const onFirstFrame = useCallback(() => {
+		setPosterPhase('fade')
+		const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+		posterTimer.current = setTimeout(
+			() => {
+				setPosterPhase('done')
+				spinFromRef.current = performance.now()
+			},
+			reduced ? 0 : 520,
+		)
+	}, [])
 	const [explode, setExplode] = useState(0)
 	const [partsExplode, setPartsExplode] = useState(0)
 	const [assemblyId, setAssemblyId] = useState('')
@@ -248,6 +265,24 @@ export function CarTeardown({controls, label}: {controls: ExperienceControls; la
 	const selectedSystem = SYSTEMS.find((s) => s.id === selected)
 	const assembly = partsExplode > 0.02 ? assemblyFor(selected, assemblyId) : undefined
 	const selectedParts = assembly ? assemblyParts(assembly) : teardownParts(selected)
+	const closePartCard = useCallback(() => setSelectedPart(null), [])
+	const pickPart = useCallback(
+		(id: string) => {
+			interact()
+			setSelectedPart(id)
+		},
+		[interact],
+	)
+	// The parts list sits under the heading card, whose height changes with the system and language.
+	const hudRef = useRef<HTMLElement>(null)
+	const [hudBottom, setHudBottom] = useState(0)
+	useEffect(() => {
+		const hud = hudRef.current
+		if (!hud) return
+		const observer = new ResizeObserver(() => setHudBottom(Math.round(hud.offsetTop + hud.offsetHeight)))
+		observer.observe(hud)
+		return () => observer.disconnect()
+	}, [])
 	useEffect(() => {
 		const query = new URLSearchParams(window.location.search)
 		const capture = query.get('capture') === '1'
@@ -301,6 +336,7 @@ export function CarTeardown({controls, label}: {controls: ExperienceControls; la
 			data-selected={selected ?? 'car'}
 			data-hovered-part={hoveredPart ?? ''}
 			data-selected-part={selectedPart ?? ''}
+			style={{'--ct-hud-bottom': `${hudBottom}px`} as React.CSSProperties}
 		>
 			<SceneBoundary message={tx('三维画面未能启动，请重新载入或开启浏览器硬件加速。')}>
 				<CarScene
@@ -333,15 +369,21 @@ export function CarTeardown({controls, label}: {controls: ExperienceControls; la
 					onHover={setHovered}
 					onInteract={interact}
 					onReady={onReady}
+					onFirstFrame={onFirstFrame}
+					spinFromRef={spinFromRef}
 					onHoverPart={setHoveredPart}
-					onSelectPart={(id) => {
-						interact()
-						setSelectedPart(id)
-					}}
+					onSelectPart={pickPart}
 				/>
 			</SceneBoundary>
+			{posterPhase !== 'done' && !captureMode && !assetProgress.error && (
+				<picture className={`ct-poster-hold ${posterPhase === 'fade' ? 'is-fading' : ''}`} aria-hidden="true">
+					<source media="(max-width: 720px)" srcSet="/assets/posters/mobile/car-teardown.webp" type="image/webp" />
+					<source media="(min-width: 721px)" srcSet="/assets/posters/desktop/car-teardown.webp" type="image/webp" />
+					<img src="/assets/posters/car-teardown.webp" alt="" width={1280} height={800} decoding="sync" />
+				</picture>
+			)}
 			<CarGuide open={guideOpen} onStep={onGuideStep} onExit={exitGuide} />
-			<header className="ct-hud">
+			<header className="ct-hud" ref={hudRef} data-experience-overlay="true">
 				<div className="ct-hud-row">
 					<nav className="ct-breadcrumb" aria-label={tx('拆解导航')}>
 						<button
@@ -523,7 +565,32 @@ export function CarTeardown({controls, label}: {controls: ExperienceControls; la
 				onHover={setHovered}
 				onSelect={select}
 			/>
-			{selected === 'powertrain' ? (
+			{selected && (
+				<>
+					<EnginePartsList
+						key={selected + (assembly?.id ?? '')}
+						parts={selectedParts}
+						hovered={hoveredPart}
+						selected={selectedPart}
+						anchorsRef={partAnchorsRef}
+						exploded={partsExplode > 0.5}
+						onHover={setHoveredPart}
+						onSelect={pickPart}
+					/>
+					<EnginePartLabels
+						parts={selectedParts}
+						selected={selectedPart}
+						anchorsRef={partAnchorsRef}
+						exploded={partsExplode > 0.65}
+						hovered={hoveredPart}
+						onHover={setHoveredPart}
+						onSelect={pickPart}
+					/>
+				</>
+			)}
+			{selected && selectedPart ? (
+				<EnginePartCard parts={selectedParts} id={selectedPart} onClose={closePartCard} onSelect={pickPart} />
+			) : selected === 'powertrain' ? (
 				<EngineInstruments
 					{...{angleRef, rpm, slowdown, paused, xray}}
 					onRpm={(v) => {
@@ -592,7 +659,7 @@ export function CarTeardown({controls, label}: {controls: ExperienceControls; la
 					}}
 				/>
 			) : selectedSystem ? (
-				<aside className="ct-system-detail">
+				<aside className="ct-system-detail" data-experience-overlay="true">
 					<span>{tx(selectedSystem.name)}</span>
 					<strong>{tx(selectedSystem.id === 'body' ? '车身与内饰' : '供电与线束')}</strong>
 					<p>
@@ -612,7 +679,7 @@ export function CarTeardown({controls, label}: {controls: ExperienceControls; la
 				</aside>
 			) : (
 				explode < 0.7 && (
-					<aside className="ct-idle">
+					<aside className="ct-idle" data-experience-overlay="true">
 						<div>
 							<span className={`ct-live-dot ${paused ? 'is-paused' : ''}`} />
 							{tx('真实转速')}
@@ -628,7 +695,7 @@ export function CarTeardown({controls, label}: {controls: ExperienceControls; la
 				)
 			)}
 
-			<div className="ct-bottom">
+			<div className="ct-bottom" data-experience-overlay="true">
 				<div className="ct-orbit-hint">
 					{tx('拖动旋转 · 滚动缩放')}
 					<span>4.36 × 2.54 × 1.15 m</span>

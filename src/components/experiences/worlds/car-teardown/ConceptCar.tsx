@@ -1,4 +1,7 @@
 import {createContext, useContext, useEffect, useMemo, useRef, type RefObject} from 'react'
+import {useMeshPartInspection, type PartInspection} from './mesh-parts'
+import {conceptBodyGroupOf} from './concept-body'
+import {useTeardown} from './TeardownPart'
 import {useFrame} from '@react-three/fiber'
 import * as T from 'three'
 import type {GLTF} from 'three/addons/loaders/GLTFLoader.js'
@@ -52,13 +55,72 @@ function stagePaint(model: T.Object3D) {
 			}
 	})
 }
-export function ConceptBody({asset, amount, hood, bodyOnly = false}: {asset: GLTF; amount: number; hood: boolean; bodyOnly?: boolean}) {
+/** CarConcept glazing is one double-sided `transmission = 1` material. In Three r183 any transmissive
+ * material makes every frame render all opaque objects again into a multisampled half-float target
+ * (twice for double-sided glass, again inside the floor-reflection pass): the whole-car view sat at
+ * about 11 fps on an M1. Tinted, environment-reflecting transparent glass keeps the cabin readable
+ * without the extra pass. Glass does not cast shadows, so the cabin is lit through it. */
+const STAGE_GLASS = {color: '#141b21', opacity: 0.4, roughness: 0.04, envMapIntensity: 1.6}
+export function stageGlass(model: T.Object3D) {
+	const replaced = new Map<T.Material, T.Material>()
+	model.traverse((o) => {
+		if (!(o instanceof T.Mesh)) return
+		let glass = false
+		const swap = (m: T.Material) => {
+			if (!(m instanceof T.MeshPhysicalMaterial) || m.transmission <= 0) return m
+			glass = true
+			if (!replaced.has(m)) {
+				const pane = new T.MeshPhysicalMaterial({
+					name: m.name,
+					color: STAGE_GLASS.color,
+					roughness: STAGE_GLASS.roughness,
+					metalness: 0,
+					ior: 1.5,
+					envMapIntensity: STAGE_GLASS.envMapIntensity,
+					transparent: true,
+					opacity: STAGE_GLASS.opacity,
+					depthWrite: false,
+					side: T.DoubleSide,
+				})
+				// One sorted pass per pane; the thin panes do not need back-then-front ordering.
+				pane.forceSinglePass = true
+				replaced.set(m, pane)
+				m.dispose()
+			}
+			return replaced.get(m)!
+		}
+		o.material = Array.isArray(o.material) ? o.material.map(swap) : swap(o.material)
+		if (glass) {
+			o.castShadow = false
+			o.userData.glass = true
+		}
+	})
+}
+export function ConceptBody({
+	asset,
+	amount,
+	hood,
+	bodyOnly = false,
+	inspection,
+}: {
+	asset: GLTF
+	amount: number
+	hood: boolean
+	bodyOnly?: boolean
+	inspection?: PartInspection
+}) {
 	const model = useMemo(() => {
 		const clone = cloneAsset(asset.scene)
 		stagePaint(clone)
+		stageGlass(clone)
+		for (const node of clone.children) node.userData.teardownId = conceptBodyGroupOf(node.name) ?? undefined
+		// Door travel direction is fixed by the bind pose; measuring bounds every frame cost a traversal per door node.
+		for (const node of clone.children)
+			if (node.userData.kind === 'door') node.userData.side = Math.sign(new T.Box3().setFromObject(node).getCenter(new T.Vector3()).z) || 1
 		return clone
 	}, [asset])
 	useEffect(() => () => disposeAssetMaterials(model), [model])
+	const handlers = useMeshPartInspection(model, inspection ?? {active: false, hovered: null, selected: null})
 	useFrame(() => {
 		for (const node of model.children) {
 			const {kind, bindOrigin = [0, 0, 0]} = node.userData
@@ -69,11 +131,11 @@ export function ConceptBody({asset, amount, hood, bodyOnly = false}: {asset: GLT
 			if (kind === 'interior') node.position.y += layerProgress(amount, 0.2) * 0.92
 			else if (node.name === 'BodyUnderside') node.position.y += layerProgress(amount, 0.2) * 0.55
 			else node.position.y += layerProgress(amount, 0) * 1.85
-			if (kind === 'door') node.position.z += Math.sign(new T.Box3().setFromObject(node).getCenter(new T.Vector3()).z) * amount * 0.55
+			if (kind === 'door') node.position.z += (node.userData.side ?? 1) * amount * 0.55
 			if (kind === 'hood') node.rotation.z = T.MathUtils.damp(node.rotation.z, hood ? -1.04 : 0, 8, 0.016)
 		}
 	})
-	return <primitive object={model} />
+	return <primitive object={model} {...handlers} />
 }
 
 export function ConceptWheel({
@@ -98,9 +160,24 @@ export function ConceptWheel({
 	const key = `Wheel${axle === 'front' ? 'Front' : 'Rear'}${side < 0 ? 'L' : 'R'}`
 	const model = useMemo(() => {
 		const group = new T.Group()
-		for (const node of asset.scene.children) if (node.userData.key === key) group.add(node.clone(true))
+		for (const node of asset.scene.children)
+			if (node.userData.key === key) {
+				const wheel = node.clone(true)
+				wheel.userData.teardownId = /-tire$/.test(node.name) ? 'susp-tyres' : 'susp-rims'
+				group.add(wheel)
+			}
 		return group
 	}, [asset, key])
+	// Wheels inside a chassis teardown are inspectable like its procedural parts.
+	const teardown = useTeardown()
+	const handlers = useMeshPartInspection(model, {
+		active: teardown.system === 'chassis' && teardown.parts.some((part) => part.id === 'susp-tyres'),
+		hovered: teardown.hovered,
+		selected: teardown.selected,
+		anchorsRef: teardown.anchorsRef,
+		onHover: teardown.onHover,
+		onSelect: teardown.onSelect,
+	})
 	const track = axle === 'front' ? S.wheels.frontTrack : S.wheels.rearTrack
 	useFrame(() => {
 		if (pose.current) {
@@ -116,7 +193,7 @@ export function ConceptWheel({
 	return (
 		<group ref={pose}>
 			<group ref={spin}>
-				<primitive object={model} />
+				<primitive object={model} {...handlers} />
 			</group>
 		</group>
 	)

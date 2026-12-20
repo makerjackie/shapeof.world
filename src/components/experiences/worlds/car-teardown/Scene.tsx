@@ -18,6 +18,9 @@ import {loadCarAsset, loadStudio} from './asset-loader'
 import {type AssetProgress, ASSET_INSTALL as I, CAR_ASSET_BYTES} from './asset-config'
 import {CarAssetContext, ConceptBody, ConceptWheel, layerProgress} from './ConceptCar'
 import {Studio, STAGE} from './Studio'
+import {AnimationScope} from './animation'
+import {guardHiddenGroup} from './visibility'
+import {inspectionEvents} from './pointer-events'
 const CadEngine = lazy(() => import('./CadEngine').then((m) => ({default: m.CadEngine})))
 const MechanismsScene = lazy(() => import('./MechanismScene'))
 export type ProjectedAnchor = {x: number; y: number; visible: boolean}
@@ -52,6 +55,23 @@ export type SceneProps = {
 	onHover: (id: SystemId | null) => void
 	onInteract: () => void
 	onReady: () => void
+	/** Called once the loaded car and its studio caches have been drawn (the poster hand-off point). */
+	onFirstFrame: () => void
+	/** performance.now() when the idle turntable may start; null holds the poster pose. */
+	spinFromRef: RefObject<number | null>
+}
+/** The posters are captured from this world's own first frame (`?capture=1&explode=0`): desktop at
+ * 1600×1000 CSS px, phones at 390×844. The shell shows them with `object-fit: cover`, so the idle,
+ * assembled view reproduces that crop at any aspect ratio and the poster dissolves into the live car
+ * without a jump. */
+export const POSTER_FRAME = {
+	desktop: {width: 1600, height: 1000, dx: -60, dy: 20},
+	mobile: {width: 390, height: 844, dx: 0, dy: 40},
+} as const
+export function posterFraming(width: number, height: number, mobile: boolean) {
+	const f = mobile ? POSTER_FRAME.mobile : POSTER_FRAME.desktop
+	const cover = Math.max(width / f.width, height / f.height)
+	return {cx: width / 2 + f.dx * cover, cy: height / 2 + f.dy * cover, scale: Math.max(1, (cover * f.height) / height)}
 }
 
 function ViewCamera(p: SceneProps) {
@@ -157,7 +177,7 @@ function ViewCamera(p: SceneProps) {
  * selected system sits between the top card and the bottom drawer: the free band is measured
  * from the DOM, the subject is centred in it and scaled to its height, and both ease back when
  * the drawer is collapsed. A view offset larger than the full frame zooms the projection out. */
-function StageFraming({selected}: {selected: boolean}) {
+function StageFraming({selected, assembled}: {selected: boolean; assembled: boolean}) {
 	const camera = useThree((state) => state.camera) as T.PerspectiveCamera
 	const canvas = useThree((state) => state.gl.domElement)
 	const width = useThree((state) => state.size.width),
@@ -180,6 +200,7 @@ function StageFraming({selected}: {selected: boolean}) {
 		return {top, bottom}
 	}
 	const goal = () => {
+		if (!selected && assembled) return posterFraming(width, height, mobile)
 		if (!mobile)
 			return {
 				cx: width / 2 - (selected ? Math.min(170, width * 0.1) : Math.min(60, width * 0.04)),
@@ -208,7 +229,7 @@ function StageFraming({selected}: {selected: boolean}) {
 			camera.clearViewOffset()
 			camera.updateProjectionMatrix()
 		}
-	}, [camera, width, height, selected])
+	}, [camera, width, height, selected, assembled])
 	useFrame((_, delta) => {
 		const now = performance.now()
 		if (mobile && selected && now - lastMeasure.current > 200) {
@@ -239,8 +260,16 @@ function Contents(p: SceneProps) {
 	const turntable = useRef<T.Group>(null),
 		rearSpin = useRef(0),
 		studioPose = useRef(0),
-		shadowPose = useRef(0)
+		shadowPose = useRef(0),
+		shadowState = useRef({revision: '', last: -Infinity, pose: NaN})
 	const needDetails = p.explode > 0.01 || p.selected !== null
+	// With the body closed the engine and chassis sit inside it: keep them loaded, but do not draw,
+	// shadow, pick or animate them (they cost ~2,700 draws per frame after the first system visit).
+	const mechanismsShown = p.selected !== null || p.explode > 0.002
+	const revision = `${p.selected}/${p.assembly?.id}/${p.explode}/${p.partsExplode}/${p.xray}/${p.engineView}/${p.transmissionView}/${p.gear}/${p.mechanisms.wheelAngle}/${p.mechanisms.pedalForce}/${p.mechanisms.steeringView}/${p.mechanisms.brakeView}/${!!car}/${!!engine}`
+	const revisionRef = useRef(revision)
+	revisionRef.current = revision
+	const firstFrames = useRef(0)
 	const onLoad = useRef(p.onLoad)
 	onLoad.current = p.onLoad
 	useEffect(() => {
@@ -286,7 +315,7 @@ function Contents(p: SceneProps) {
 				progress({phase: 'mechanisms', loaded: 0, total: 0, ready: false, error: String(error)})
 			})
 	}, [needDetails, detailRequested, gl])
-	useFrame(({camera}, delta) => {
+	useFrame(({camera, clock}, delta) => {
 		const dt = Math.min(delta, 0.06),
 			m = p.mechanisms,
 			paused = p.pausedRef.current || isWorldPaused()
@@ -323,18 +352,45 @@ function Contents(p: SceneProps) {
 			restartToken: m.suspensionRestart,
 		})
 		rearSpin.current = p.transmissionRef.current.wheelAngle
-		if (turntable.current) {
-			const moving = !p.selected && p.explode === 0 && !p.interactionRef.current && !paused && !p.reducedMotion
-			turntable.current.rotation.y = moving
-				? turntable.current.rotation.y + dt * 0.035
-				: T.MathUtils.damp(turntable.current.rotation.y, 0, 7, dt)
+		// The poster is this exact frame; report it once the car and the studio caches have been drawn.
+		if (car && firstFrames.current >= 0 && ++firstFrames.current > 8) {
+			firstFrames.current = -1
+			p.onFirstFrame()
 		}
-		// Floor reflection and contact shadow caches compare these poses between frames.
-		studioPose.current =
-			p.selected === 'powertrain' || (p.selected === null && p.explode > 0)
-				? p.angleRef.current
-				: (turntable.current?.rotation.y ?? 0)
-		shadowPose.current = p.selected === null ? (turntable.current?.rotation.y ?? 0) : studioPose.current
+		if (turntable.current) {
+			const spinFrom = p.spinFromRef.current
+			const moving =
+				spinFrom !== null && !p.selected && p.explode === 0 && !p.interactionRef.current && !paused && !p.reducedMotion
+			const r = turntable.current.rotation
+			// Start from the poster pose and ease in, so the hand-off never jumps.
+			if (moving) r.y += dt * 0.035 * T.MathUtils.smoothstep(performance.now() - spinFrom, 0, 2000)
+			else {
+				// Exponential damping never reaches zero (7.9e-38 after 19 s), so the studio caches never
+				// settled. Snap once the residual is invisible.
+				r.y = T.MathUtils.damp(r.y, 0, 7, dt)
+				if (Math.abs(r.y) < 1e-4) r.y = 0
+			}
+		}
+		// Floor reflection and contact shadow caches compare this pose between frames. Running mechanisms
+		// do not refresh them: their blurred floor image is indistinguishable, and each refresh redraws the scene.
+		studioPose.current = shadowPose.current = turntable.current?.rotation.y ?? 0
+		// The key light's shadow map only changes when something moves in front of it.
+		const s = shadowState.current
+		const running =
+			!paused &&
+			mechanismsShown &&
+			(p.selected === 'powertrain' || p.selected === 'drivetrain' || p.selected === 'steering' || p.selected === 'brakes' || p.selected === 'chassis' || (p.selected === null && p.explode > 0))
+		const posed = s.pose !== studioPose.current
+		const due =
+			revisionRef.current !== s.revision ||
+			(running && (p.selected !== null || clock.elapsedTime - s.last > 1 / 20)) ||
+			(posed && clock.elapsedTime - s.last > 1 / 12)
+		if (due) {
+			gl.shadowMap.needsUpdate = true
+			s.revision = revisionRef.current
+			s.last = clock.elapsedTime
+			s.pose = studioPose.current
+		}
 
 		const viewport = gl.domElement.getBoundingClientRect()
 		const host = gl.domElement.closest('.ct-world')?.getBoundingClientRect()
@@ -373,7 +429,13 @@ function Contents(p: SceneProps) {
 	}, -2)
 	// Legacy teardown labels run at +0.4. A positive-priority callback takes over
 	// R3F's render loop; keep one explicit final render after those projections.
-	useFrame(({gl, scene, camera}) => gl.render(scene, camera), 1)
+	useFrame(({gl, scene, camera}) => {
+		gl.render(scene, camera)
+		if (import.meta.env.DEV) {
+			scene.userData.frameInfo = {calls: gl.info.render.calls, triangles: gl.info.render.triangles}
+			gl.info.reset()
+		}
+	}, 1)
 	const bay = p.selected === 'powertrain' && p.engineView === 'bay'
 	const showBody = !p.selected || bay || p.selected === 'body'
 	const showWheels = !p.selected || p.selected === 'body' || bay
@@ -401,21 +463,27 @@ function Contents(p: SceneProps) {
 				mobile={size.width < 700}
 				pose={studioPose}
 				shadowPose={shadowPose}
-				revision={`${p.selected}/${p.assembly?.id}/${p.explode}/${p.partsExplode}/${p.xray}/${p.engineView}/${p.transmissionView}/${p.gear}/${p.mechanisms.wheelAngle}/${p.mechanisms.pedalForce}/${p.mechanisms.steeringView}/${p.mechanisms.brakeView}/${!!car}/${!!engine}`}
-				shadowMoving={() =>
-					p.selected !== null && p.selected !== 'body' && p.selected !== 'electrical' && !p.pausedRef.current && !isWorldPaused()
-				}
-				moving={() =>
-					!p.pausedRef.current &&
-					!isWorldPaused() &&
-					((p.explode > 0 && p.selected === null) ||
-						(p.selected !== null && p.selected !== 'body' && p.selected !== 'electrical') ||
-						((p.selected !== null || p.explode > 0) && Math.abs(turntable.current?.rotation.y ?? 0) > 0.0001) ||
-						(!p.interactionRef.current && !p.reducedMotion && p.explode === 0))
-				}
+				revision={revision}
+				// Contact shadows follow wheels that steer or travel over the bump; internal motion does not reach the floor.
+				shadowMoving={() => (p.selected === 'chassis' || p.selected === 'steering') && !p.pausedRef.current && !isWorldPaused()}
+				moving={() => false}
 			/>
 			<group ref={turntable}>
-				{car && showBody && <ConceptBody asset={car} amount={bay ? 0 : p.selected === 'body' ? p.partsExplode : p.explode} hood={bay} />}
+				{car && showBody && (
+					<ConceptBody
+						asset={car}
+						amount={bay ? 0 : p.selected === 'body' ? p.partsExplode : p.explode}
+						hood={bay}
+						inspection={{
+							active: p.selected === 'body',
+							hovered: p.hoveredPart,
+							selected: p.selectedPart,
+							anchorsRef: p.partAnchorsRef,
+							onHover: p.onHoverPart,
+							onSelect: p.onSelectPart,
+						}}
+					/>
+				)}
 				{car &&
 					showWheels &&
 					(['front', 'rear'] as const).flatMap((axle) =>
@@ -430,30 +498,42 @@ function Contents(p: SceneProps) {
 							/>
 						)),
 					)}
-				{engine && (!p.selected || p.selected === 'powertrain') && (
-					<group
-						name="system-powertrain"
-						position={p.selected ? [0, 0, 0] : [layerProgress(p.explode, 0.4) * 0.35, layerProgress(p.explode, 0.4) * 0.55, 0]}
-					>
-						<Suspense fallback={null}>
-							<CadEngine
-								asset={engine}
-								angleRef={p.angleRef}
-								rpm={p.rpm}
-								mode={p.selected ? p.engineView : 'assembly'}
-								explode={p.selected === 'powertrain' ? p.partsExplode : 0}
-							/>
-						</Suspense>
-					</group>
-				)}
-				{detailRequested && (
-					<Suspense fallback={null}>
-						<MechanismsScene {...p} />
-					</Suspense>
-				)}
+				<group name="mechanisms" visible={mechanismsShown} onUpdate={guardHiddenGroup}>
+					<AnimationScope.Provider value={mechanismsShown}>
+						{engine && (!p.selected || p.selected === 'powertrain') && (
+							<group
+								name="system-powertrain"
+								position={p.selected ? [0, 0, 0] : [layerProgress(p.explode, 0.4) * 0.35, layerProgress(p.explode, 0.4) * 0.55, 0]}
+							>
+								<Suspense fallback={null}>
+									<CadEngine
+										asset={engine}
+										angleRef={p.angleRef}
+										rpm={p.rpm}
+										mode={p.selected ? p.engineView : 'assembly'}
+										explode={p.selected === 'powertrain' ? p.partsExplode : 0}
+										inspection={{
+											active: p.selected === 'powertrain',
+											hovered: p.hoveredPart,
+											selected: p.selectedPart,
+											anchorsRef: p.partAnchorsRef,
+											onHover: p.onHoverPart,
+											onSelect: p.onSelectPart,
+										}}
+									/>
+								</Suspense>
+							</group>
+						)}
+						{detailRequested && (
+							<Suspense fallback={null}>
+								<MechanismsScene {...p} />
+							</Suspense>
+						)}
+					</AnimationScope.Provider>
+				</group>
 			</group>
 			<ViewCamera {...p} />
-			<StageFraming selected={p.selected !== null} />
+			<StageFraming selected={p.selected !== null} assembled={p.explode < 0.15} />
 		</CarAssetContext.Provider>
 	)
 }
@@ -461,6 +541,9 @@ export function CarScene(p: SceneProps) {
 	return (
 		<Canvas
 			className="ct-canvas"
+			// Restored with part inspection: no picking while orbiting, 4 mm line tolerance, nearest hit
+			// per object, hidden alternatives skipped.
+			events={inspectionEvents}
 			shadows={{type: T.PCFShadowMap}}
 			dpr={[1, 1.3]}
 			camera={{position: [3.3, 1.85, 3.8], fov: 36, near: 0.01, far: 200}}
@@ -471,10 +554,19 @@ export function CarScene(p: SceneProps) {
 				toneMappingExposure: 1.0,
 				localClippingEnabled: true,
 			}}
-			onCreated={({scene, camera}) => {
+			onCreated={({scene, camera, gl}) => {
 				// Studio floor, reflection disc and contact shadow occupy layer 2.
 				camera.layers.enable(2)
-				if (import.meta.env.DEV) (window as unknown as {__carScene: T.Scene}).__carScene = scene
+				// Contents requests shadow-map updates only when a caster moves.
+				gl.shadowMap.autoUpdate = false
+				gl.shadowMap.needsUpdate = true
+				if (import.meta.env.DEV) {
+					const w = window as unknown as {__carScene: T.Scene; __carRenderer: T.WebGLRenderer}
+					w.__carScene = scene
+					w.__carRenderer = gl
+					// Count every pass of a frame (shadow, reflection, contact shadow, main), not only the last render call.
+					gl.info.autoReset = false
+				}
 			}}
 		>
 			<Contents {...p} />
