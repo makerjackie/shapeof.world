@@ -342,7 +342,7 @@ function LandingRig(props: RigProps) {
   const particles = useMemo(() => buildParticles(gl, quality), [gl, quality])
   // Deck fire, smoke and steam from simulated flipbooks; until they load (or with ?rlq=novfx) the
   // volume fire and the procedural puffs above stand in.
-  const deckVfx = useMemo(() => buildDeckVfx(QUALITY_FLAGS.has('novfx') ? 'off' : quality), [quality])
+  const deckVfx = useMemo(() => buildDeckVfx(QUALITY_FLAGS.has('novfx') ? 'off' : quality, gl), [quality, gl])
   const clouds = useMemo(() => buildClouds(gl, quality), [gl, quality])
   const waves = useMemo(() => new OceanWaves(gl, mobile ? 128 : 256, 250), [gl, mobile])
   const ocean = useMemo(() => {
