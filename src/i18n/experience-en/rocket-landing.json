@@ -258,7 +258,6 @@
   "悬停不了，但点火时刻不止一个：油门能在 60% 到 100% 之间调，提前约 9 秒到推迟约 10 秒点火都还能落稳。太早，烧得久，推进剂不够；太晚，开到满油门也减不下来。窗口里每个时刻要的油门都不一样，所以制导要边烧边算，让速度和高度同时到零。": "It cannot hover, but there is more than one moment to light: the throttle moves between 60% and 100%, so lit anywhere from about 9 s early to about 10 s late it still lands. Too early, the burn lasts too long and the propellant runs short; too late, even full throttle cannot slow it in time. Each moment inside the window needs its own throttle, so the guidance keeps working it out as it burns, bringing speed and height to zero together.",
   "触地竖直速度": "Touchdown sink",
   "触地时竖直 1.4 m/s（连水平漂移合起来 1.5 m/s）是制导设定的目标（示意）。": "The 1.4 m/s of sink at touchdown (1.5 m/s with the sideways drift) is the target the guidance sets (illustrative).",
-  "用手指拖动画面换个角度，拖时间轴回看任何一刻。": "Drag the picture to look around; drag the timeline to go back to any moment.",
   "拖动画面换个角度，拖时间轴回看任何一刻，按空格暂停。": "Drag the picture to look around, drag the timeline to go back to any moment, press Space to pause.",
   "课堂": "Classroom",
   "合力和加速度": "Net force and acceleration",
@@ -276,5 +275,6 @@
   "返航点火结束": "Boostback ends",
   "翻转": "Flip",
   "落回稠密大气之前再点三台，把速度降下来（这里烧的时长和猛烈程度是示意）。": "Three engines light again before the thick air to bring the speed down (how long and how hard this burn is here is illustrative).",
-  "这里只点一台（真实任务点一到三台）。开到最低档，推力也大于快空的箭体受到的重力，所以它悬停不了，只能一次烧到底。": "Only one engine lights here (real flights use one to three). Even at its lowest setting it pushes harder than the nearly empty stage weighs, so it cannot hover: one burn has to do it all."
+  "这里只点一台（真实任务点一到三台）。开到最低档，推力也大于快空的箭体受到的重力，所以它悬停不了，只能一次烧到底。": "Only one engine lights here (real flights use one to three). Even at its lowest setting it pushes harder than the nearly empty stage weighs, so it cannot hover: one burn has to do it all.",
+  "拖画面换角度，拖时间轴回看": "Drag the picture or the timeline"
 }

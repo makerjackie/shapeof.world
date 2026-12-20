@@ -21,7 +21,7 @@ const kilometres = (metres: number) => fixed(metres / 1000, 1)
 
 // --- The window: the throttle one burn needs, against the ignition moment ------------------
 
-const WIN = { w: 340, h: 150, left: 52, right: 10, top: 12, bottom: 26, t0: -14, t1: 14, k0: 0.5, k1: 1.15 }
+const WIN = { w: 340, h: 136, left: 52, right: 10, top: 10, bottom: 26, t0: -14, t1: 14, k0: 0.5, k1: 1.15 }
 const wx = (t: number) => WIN.left + ((t - WIN.t0) / (WIN.t1 - WIN.t0)) * (WIN.w - WIN.left - WIN.right)
 const wy = (k: number) => WIN.top + (1 - (Math.min(WIN.k1, Math.max(WIN.k0, k)) - WIN.k0) / (WIN.k1 - WIN.k0)) * (WIN.h - WIN.top - WIN.bottom)
 
@@ -84,7 +84,7 @@ function WindowView({ mission }: { mission: Mission }) {
           {tx('窗口')}
         </text>
       </svg>
-      <p className="rl-compare-axes">{tx('横轴：比参考飞行早（−）或晚（+）几秒点火；纵轴：落稳要的油门。')}</p>
+      <p className="rl-compare-axes rl-more">{tx('横轴：比参考飞行早（−）或晚（+）几秒点火；纵轴：落稳要的油门。')}</p>
       <p className="rl-compare-key">
         <Sentence
           text={tx('提前 {early} 秒到推迟 {late} 秒点火都能落稳（离海面 {high} 到 {low} 千米）。参考飞行在 {ref} 千米点火。')}

@@ -394,13 +394,23 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
     return () => window.removeEventListener(GUIDE_AUTOPLAY_STATE_EVENT, onState)
   }, [])
 
-  // The side panel stops above the instruments, whatever their height.
+  // Heights for the panels: the classroom card (left) stops above the instruments; the side
+  // panel (right, beside the readouts) may come down to the timeline.
   useEffect(() => {
     const hud = hudRef.current
     const root = rootRef.current
     if (!hud || !root) return
-    const observer = new ResizeObserver(() => root.style.setProperty('--rl-hud-h', `${Math.ceil(hud.getBoundingClientRect().height)}px`))
+    const update = () => {
+      const bottom = root.getBoundingClientRect().bottom
+      root.style.setProperty('--rl-hud-h', `${Math.ceil(bottom - hud.getBoundingClientRect().top)}px`)
+      const dock = hud.querySelector('.rl-dock')
+      if (dock) root.style.setProperty('--rl-dock-h', `${Math.ceil(bottom - dock.getBoundingClientRect().top)}px`)
+    }
+    const observer = new ResizeObserver(update)
     observer.observe(hud)
+    observer.observe(root)
+    const dock = hud.querySelector('.rl-dock')
+    if (dock) observer.observe(dock)
     return () => observer.disconnect()
   }, [])
 
@@ -576,6 +586,8 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
       if (event.key !== 'Escape' || event.defaultPrevented) return
       const host = rootRef.current?.closest('.experience-stage') ?? rootRef.current
       if (!host || host.closest('[inert]')) return
+      // In the shell's immersive view these layers are hidden: leave Esc to the shell.
+      if (host.closest('[data-overlays-hidden="true"]')) return
       event.preventDefault()
       if (cameraPrompt) setCameraPrompt(null)
       else if (panel !== 'none') setPanel('none')
@@ -732,29 +744,20 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
           {landingPhase && toTouchdown >= 0.05 ? ` · ${tx('距触地')} ${toTouchdown.toFixed(1)} s` : ''}
         </span>
         <h2>
-          <button type="button" className="rl-title" aria-expanded={detailsOpen} onClick={() => setDetailsOpen(!detailsOpen)}>
+          <button
+            type="button"
+            className="rl-title"
+            // Only phones fold the description behind the title; on wide screens it is always shown.
+            tabIndex={compact ? 0 : -1}
+            aria-expanded={compact ? detailsOpen : undefined}
+            onClick={() => setDetailsOpen(!detailsOpen)}
+          >
             {phaseLabel}
           </button>
         </h2>
         <p className={detailsOpen ? 'is-open' : ''}>{tx(PHASE_COPY[shownPhase].line)}</p>
         <p className="rl-note rl-note-top">{tx('示意：飞行剖面、落腿时刻、火焰和烟、平台外形、海况、积碳')}</p>
       </header>
-
-      {activeQuestion && !guideActive ? (
-        <ClassroomCard
-          questions={questions}
-          active={activeQuestion.id}
-          time={time}
-          onSelect={(id) => {
-            interact()
-            setQuestion(id)
-          }}
-          onMoment={goToMoment}
-          onClose={() => setQuestion(null)}
-        />
-      ) : null}
-
-      {compact || panel === 'none' ? null : <aside className="rl-side">{panelView}</aside>}
 
       <div className="rl-hud" ref={hudRef}>
         <div className="rl-hud-row">
@@ -774,7 +777,7 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
                   <small>m/s</small>
                 </dd>
               </div>
-              <div data-readout="throttle">
+              <div data-readout="throttle" data-off={throttlePercent === null ? 'true' : undefined}>
                 <dt>{tx('油门（按流量）')}</dt>
                 <dd>
                   {throttlePercent === null ? '—' : throttlePercent}
@@ -822,24 +825,6 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
               </p>
             ) : null}
           </section>
-          <button
-            type="button"
-            className={`rl-ignite ${sample.engines > 0 ? 'is-lit' : ''}`}
-            aria-label={tx('从点火开始看着陆')}
-            onClick={() => {
-              interact()
-              setCameraPrompt(null)
-              setLoop(true)
-              setAutoCut(false)
-              setCameraMode(cameraMode === 'orbit' ? 'phone' : cameraMode)
-              seek(mission.events.landingBurn + 0.05)
-              setPlaybackSpeed(1)
-              setPlay(true)
-            }}
-          >
-            <strong>{throttlePercent === null ? tx('点火') : `${throttlePercent}%`}</strong>
-            <small>{throttlePercent === null ? tx('着陆点火') : tx('油门')}</small>
-          </button>
           {compact ? panelView : null}
         </div>
 
@@ -874,7 +859,7 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
 
         {hint ? (
           <p className="rl-hint" role="note">
-            {compact ? tx('用手指拖动画面换个角度，拖时间轴回看任何一刻。') : tx('拖动画面换个角度，拖时间轴回看任何一刻，按空格暂停。')}
+            {compact ? tx('拖画面换角度，拖时间轴回看') : tx('拖动画面换个角度，拖时间轴回看任何一刻，按空格暂停。')}
           </p>
         ) : null}
 
@@ -957,6 +942,25 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
                 </button>
               ))}
             </div>
+            {/* Phones: the throttle dial sits at the end of the timeline, out of the picture. */}
+            <button
+              type="button"
+              className={`rl-ignite ${sample.engines > 0 ? 'is-lit' : ''}`}
+              aria-label={tx('从点火开始看着陆')}
+              onClick={() => {
+                interact()
+                setCameraPrompt(null)
+                setLoop(true)
+                setAutoCut(false)
+                setCameraMode(cameraMode === 'orbit' ? 'phone' : cameraMode)
+                seek(mission.events.landingBurn + 0.05)
+                setPlaybackSpeed(1)
+                setPlay(true)
+              }}
+            >
+              <strong>{throttlePercent === null ? tx('点火') : `${throttlePercent}%`}</strong>
+              <small>{throttlePercent === null ? tx('着陆点火') : tx('油门')}</small>
+            </button>
           </div>
           {looping ? null : (
             <div className="rl-scroll rl-scroll-phases">
@@ -1029,28 +1033,6 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
               <div className="rl-extras" ref={extrasRef}>
                 <button
                   type="button"
-                  className="rl-guide"
-                  onClick={() => {
-                    interact()
-                    setCameraPrompt(null)
-                    replayGuide(WORLD_ID)
-                  }}
-                >
-                  {tx('导览')}
-                </button>
-                <button
-                  type="button"
-                  className="rl-class-toggle"
-                  aria-pressed={question !== null}
-                  onClick={() => {
-                    interact()
-                    setQuestion(question === null ? 1 : null)
-                  }}
-                >
-                  {tx('课堂')}
-                </button>
-                <button
-                  type="button"
                   className="rl-forces-toggle"
                   aria-pressed={panel === 'forces'}
                   title={tx('受力（按 F）')}
@@ -1074,6 +1056,17 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
                 </button>
                 <button
                   type="button"
+                  className="rl-class-toggle"
+                  aria-pressed={question !== null}
+                  onClick={() => {
+                    interact()
+                    setQuestion(question === null ? 1 : null)
+                  }}
+                >
+                  {tx('课堂')}
+                </button>
+                <button
+                  type="button"
                   className="rl-scope"
                   onClick={() => {
                     interact()
@@ -1085,6 +1078,17 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
                   }}
                 >
                   {looping ? tx('看整个飞行') : tx('回到着陆')}
+                </button>
+                <button
+                  type="button"
+                  className="rl-guide"
+                  onClick={() => {
+                    interact()
+                    setCameraPrompt(null)
+                    replayGuide(WORLD_ID)
+                  }}
+                >
+                  {tx('导览')}
                 </button>
                 <button
                   type="button"
@@ -1108,6 +1112,23 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
           <p className="rl-note rl-note-foot">{tx('示意：飞行剖面、落腿时刻、火焰和烟、平台外形、海况、积碳')}</p>
         </footer>
       </div>
+
+      {/* After the dock in the page order, so Tab goes from the button that opened them into them. */}
+      {activeQuestion && !guideActive ? (
+        <ClassroomCard
+          questions={questions}
+          active={activeQuestion.id}
+          time={time}
+          onSelect={(id) => {
+            interact()
+            setQuestion(id)
+          }}
+          onMoment={goToMoment}
+          onClose={() => setQuestion(null)}
+        />
+      ) : null}
+
+      {compact || panel === 'none' ? null : <aside className="rl-side">{panelView}</aside>}
 
       {atmosphereMs === null ? (
         <div className="rl-status" role="status">

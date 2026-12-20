@@ -24,7 +24,7 @@ export default {
 			question: 'How does a rocket more than 40 metres tall fly itself back and stand up?',
 			hook: 'Start with the last twenty seconds over the droneship: one engine holds up a nearly empty stage, the legs swing out and the flame spreads across the deck. Drag the timeline back to see the whole flight: liftoff, separation, the flip, boostback, entry burn, grid fins, landing burn and legs.',
 			payoff:
-				'Even at its lowest setting the engine pushes harder than the nearly empty stage weighs, so it cannot hover: one burn has to bring speed and height to zero together. The throttle moves, so there is a window of a few seconds either way to light it, but each moment needs its own throttle, and the guidance keeps working it out as it burns.',
+				'Even at its lowest setting the engine pushes harder than the nearly empty stage weighs, so it cannot hover: one burn has to bring speed and height to zero together. The throttle moves, so there is a window of several seconds either way to light it, but each moment needs its own throttle, and the guidance keeps working it out as it burns.',
 			topicLabel: 'Rocket recovery',
 		},
 	},
