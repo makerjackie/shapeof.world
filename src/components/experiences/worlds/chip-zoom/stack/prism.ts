@@ -40,6 +40,11 @@ export type StackUniforms = {
    * times its strength (0 = off). */
   uGlintPos: IUniform<Vector3>
   uGlintColor: IUniform<Color>
+  /** 0–1: the front end in its real colours (grey silicon, grey polysilicon) or in the textbook
+   * layout colours (green active area, red-brown poly); the close-up turns textbook on the way down. */
+  uTextbook: IUniform<number>
+  /** A dim, even light on the metal from everywhere (where the studio behind it is dark). */
+  uMetalLift: IUniform<number>
 }
 
 export function createStackUniforms(): StackUniforms {
@@ -52,6 +57,8 @@ export function createStackUniforms(): StackUniforms {
     uFocus: { value: new Vector4(0, 0, 1e9, 2e9) }, uFocusDim: { value: 0 }, uMark: { value: new Vector4(0, 0, -1, -1) },
     uMask: { value: new Vector3(7, 20, 20.2) },
     uGlintPos: { value: new Vector3() }, uGlintColor: { value: new Color(0, 0, 0) },
+    uTextbook: { value: 1 },
+    uMetalLift: { value: 0 },
   }
 }
 
@@ -199,8 +206,8 @@ const FRAGMENT_HEAD = /* glsl */`
 uniform vec4 uCutBox, uField, uFocus, uMark;
 uniform vec2 uFade;
 uniform float uCutOn, uZ0, uZ1, uSweep, uDir, uMode, uSlitWidth, uSlitPower, uGlassK, uTopZ, uCoat, uFocusDim, uGlow, uEdge, uRetract, uRise, uReveal;
-uniform vec3 uSlit, uCamera, uTint, uFronts, uLatent, uGlintPos, uGlintColor;
-uniform float uExag;
+uniform vec3 uSlit, uCamera, uTint, uFronts, uLatent, uGlintPos, uGlintColor, uReal;
+uniform float uExag, uTextbook, uHasReal, uMetalLift;
 varying vec3 vLayout;
 varying vec4 vBox;
 varying float vRel;
@@ -227,10 +234,10 @@ bool czDiscard() {
 #endif
 #ifdef CZ_COAT
   {
-    // Spin coating: the resist spreads out from the middle of the field.
-    vec2 c = 0.5 * (uField.xy + uField.zw);
-    float r = length((vLayout.xy - c) / (0.5 * (uField.zw - uField.xy))) / 1.4142;
-    if (r > uCoat) return true;
+    // Spin coating, seen on a patch far from the wafer's centre: the resist flowing out from the
+    // centre crosses the field as one front, from the side nearer the centre (illustrative).
+    float r = (vLayout.x - uField.x) / (uField.z - uField.x);
+    if (r > uCoat * 1.08) return true;
   }
 #endif
   return false;
@@ -252,6 +259,8 @@ export type LayerLook = {
   edge?: number
   /** Photoresist: thin-film colours from its slightly uneven spin-coated thickness. */
   film?: boolean
+  /** The layer's real colour, where the main colour is a textbook convention (see uTextbook). */
+  real?: string
 }
 
 /** Exposed photoresist bleaches: the latent image is lighter than the unexposed resist. */
@@ -262,6 +271,7 @@ export function prismMaterials(uniforms: StackUniforms, axis: 'h' | 'v', z0: num
     uZ0: { value: z0 }, uZ1: { value: z1 }, uMode: { value: 0 }, uRetract: { value: 0 },
     uCutBox: { value: new Vector4() }, uCutOn: { value: 0 }, uReveal: { value: 0 }, uGlow: { value: 0 }, uEdge: { value: look.edge ?? 0.22 },
     uLatent: { value: LATENT },
+    uReal: { value: new Color(look.real ?? look.color) }, uHasReal: { value: look.real ? 1 : 0 },
   }
   const define = (s: string, cut: boolean) => (axis === 'v' ? '#define AXIS_V\n' : '') + (look.fades ? '#define CZ_FADES\n' : '') + (look.film ? '#define CZ_FILM\n' : '')
     + (cut ? '#define CZ_CUT\n' : '') + (options.coat ? '#define CZ_COAT\n' : '') + s
@@ -277,6 +287,20 @@ export function prismMaterials(uniforms: StackUniforms, axis: 'h' | 'v', z0: num
       patchVertex(shader, axis, true)
       shader.fragmentShader = define(FRAGMENT_HEAD, cut) + shader.fragmentShader
         .replace('#include <clipping_planes_fragment>', DISCARD)
+        .replace('#include <color_fragment>', /* glsl */`
+          #include <color_fragment>
+          // Textbook colours fade in only close to the transistors (the real ones are greys).
+          if (uHasReal > 0.5) diffuseColor.rgb = mix(uReal, diffuseColor.rgb, uTextbook);
+#ifdef CZ_FADES
+          {
+            // Close up, the front end has a grain (polycrystalline silicon, a deposited film): a faint
+            // mottle a few tens of nanometres across, gone once it would be smaller than a pixel.
+            float px = max(fwidth(vLayout.x), fwidth(vLayout.y));
+            float grain = (czNoise(vLayout.xy / 0.045) * 0.6 + czNoise(vLayout.xy / 0.11) * 0.4 - 0.5) * (1.0 - smoothstep(0.012, 0.035, px));
+            diffuseColor.rgb *= 1.0 + grain * 0.16;
+          }
+#endif
+        `)
         .replace('#include <roughnessmap_fragment>', /* glsl */`
           #include <roughnessmap_fragment>
           {
@@ -301,16 +325,15 @@ export function prismMaterials(uniforms: StackUniforms, axis: 'h' | 'v', z0: num
               totalEmissiveRadiance += vec3(1.0, 0.62, 0.32) * exp(-abs(behind) / 1.2) * 0.9 * uSlitPower;
 #ifdef CZ_COAT
               {
-                // The edge of the spreading resist catches the light.
-                vec2 c = 0.5 * (uField.xy + uField.zw);
-                float r = length((vLayout.xy - c) / (0.5 * (uField.zw - uField.xy))) / 1.4142;
-                totalEmissiveRadiance += vec3(1.0, 0.7, 0.4) * exp(-abs(r - uCoat) * 40.0) * step(uCoat, 0.995) * 0.8;
-                // Spinning out, the film is thinnest at its rim: interference colours in bands behind
-                // the edge, gone once it has levelled (illustrative).
-                float inside = uCoat - r;
-                if (inside > 0.0 && uCoat < 0.995) {
-                  vec3 rainbow = 0.5 + 0.5 * cos(6.2831 * (inside * 7.0 * vec3(1.0, 1.18, 1.42) + vec3(0.0, 0.33, 0.67)));
-                  totalEmissiveRadiance += rainbow * exp(-inside * 6.0) * 0.16 * (1.0 - smoothstep(0.8, 0.995, uCoat));
+                // The front of the flowing resist: a thin rim catches the light, with a narrow band of
+                // interference colour just behind it, where the film is still thinning out (illustrative).
+                float r = (vLayout.x - uField.x) / (uField.z - uField.x);
+                float behindFront = uCoat * 1.08 - r;
+                float live = step(uCoat, 0.995);
+                totalEmissiveRadiance += vec3(1.0, 0.72, 0.42) * exp(-abs(behindFront) * 160.0) * live * 0.35;
+                if (behindFront > 0.0 && live > 0.5) {
+                  vec3 rainbow = 0.5 + 0.5 * cos(6.2831 * (behindFront * 22.0 * vec3(1.0, 1.18, 1.42) + vec3(0.0, 0.33, 0.67)));
+                  totalEmissiveRadiance += rainbow * exp(-behindFront * 40.0) * 0.08;
                 }
               }
 #endif
@@ -320,8 +343,9 @@ export function prismMaterials(uniforms: StackUniforms, axis: 'h' | 'v', z0: num
               diffuseColor.rgb = vec3(0.10, 0.11, 0.13);
             }
             if (uMode > 1.5 && uMode < 2.5) {
-              // A contact or via of this level lights up as the level starts: it was made before.
-              totalEmissiveRadiance += vec3(0.9, 0.8, 0.6) * (1.0 - uRise) * 0.9;
+              // A contact or via of this level brightens for a moment as the level starts (it was made
+              // before): a soft steel-grey pulse, never a white field of posts.
+              totalEmissiveRadiance += diffuseColor.rgb * vec3(0.32, 0.36, 0.42) * (1.0 - uRise);
             }
             if (uMode > 3.5 && uMode < 4.5) {
               // The etch front: the plasma glows faintly where the film is being removed.
@@ -338,7 +362,7 @@ export function prismMaterials(uniforms: StackUniforms, axis: 'h' | 'v', z0: num
             float marked = uGlow * step(uMark.x, vLayout.x) * step(vLayout.x, uMark.z) * step(uMark.y, vLayout.y) * step(vLayout.y, uMark.w);
             // No outlines on the latent image: it is one smooth film until it is developed.
             if (vRel > 0.999 && gl_FrontFacing && !latentCap) totalEmissiveRadiance += (diffuseColor.rgb * uEdge + vec3(1.0, 0.82, 0.55) * marked * 0.9) * edge;
-            totalEmissiveRadiance += vec3(0.55, 0.42, 0.26) * marked * 0.22;
+            totalEmissiveRadiance += vec3(0.55, 0.42, 0.26) * marked * 0.34;
             // Back faces seen through a cutaway read as the cut section of the solid.
             if (!gl_FrontFacing) diffuseColor.rgb *= 0.55;
             // The slit lights what it passes over (only inside the scanned field).
@@ -346,6 +370,8 @@ export function prismMaterials(uniforms: StackUniforms, axis: 'h' | 'v', z0: num
             float inField = smoothstep(uField.y - 2.0, uField.y + 6.0, vLayout.y) * (1.0 - smoothstep(uField.w - 6.0, uField.w + 2.0, vLayout.y));
             float slit = (exp(-sx * sx) * 2.2 + exp(-sx * sx * 0.05) * 0.18) * uSlitPower * inField;
             totalEmissiveRadiance += uSlit * slit * (0.35 + 0.65 * diffuseColor.rgb);
+            // Metal facing a dark part of the studio still reads as metal, not soot.
+            totalEmissiveRadiance += diffuseColor.rgb * uMetalLift * metalnessFactor;
             // The glint: a small light where the flat tops mirror it to the eye (GGX, this surface's own
             // roughness), on the tops only, so it slides along the wires as the light moves.
             if (uGlintColor.r > 0.0 && vRel > 0.999 && gl_FrontFacing) {

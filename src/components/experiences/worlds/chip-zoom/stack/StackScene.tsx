@@ -54,18 +54,19 @@ const PLUG: LayerLook = { color: '#b4b1ab', metalness: 0.55, roughness: 0.38, fa
 const LOOKS: Record<string, LayerLook> = {
   nwell: { color: '#1d232b', metalness: 0, roughness: 0.5, fades: true, edge: 0 },
   // Textbook layout colours (illustrative): active area green, polysilicon red-brown.
-  diff: { color: '#3f8a5c', metalness: 0.05, roughness: 0.42, fades: true, edge: 0.12, envMapIntensity: 1.2 },
-  tap: { color: '#2f6b48', metalness: 0.05, roughness: 0.52, fades: true, edge: 0.1 },
-  poly: { color: '#b2543c', metalness: 0.1, roughness: 0.36, fades: true, edge: 0.3, envMapIntensity: 1.3 },
+  // Their real colours are greys (silicon; silicided polysilicon): the close-up turns textbook on the way down.
+  diff: { color: '#3f8a5c', real: '#7e878c', metalness: 0.08, roughness: 0.36, fades: true, edge: 0.14, envMapIntensity: 1.5 },
+  tap: { color: '#2f6b48', real: '#737c81', metalness: 0.08, roughness: 0.45, fades: true, edge: 0.1, envMapIntensity: 1.3 },
+  poly: { color: '#b2543c', real: '#6d6560', metalness: 0.14, roughness: 0.3, fades: true, edge: 0.3, envMapIntensity: 1.6 },
   licon: PLUG, pcon: PLUG, mcon: PLUG,
-  li1: { color: '#c9a55a', metalness: 1, roughness: 0.34, fades: true },
+  li1: { color: '#c9a55a', metalness: 1, roughness: 0.44, fades: true },
   met1: { ...ALUMINIUM, roughness: 0.25 }, met2: { ...ALUMINIUM, roughness: 0.24 }, met3: ALUMINIUM, met4: { ...ALUMINIUM, roughness: 0.2 },
   met5: { ...ALUMINIUM, roughness: 0.18 },
   via1: { ...PLUG, fades: false }, via2: { ...PLUG, fades: false }, via3: { ...PLUG, fades: false }, via4: { ...PLUG, fades: false },
   pad: { color: '#e2e4e8', metalness: 1, roughness: 0.15 },
 }
 /** Positive photoresist: a glossy amber film (illustrative colour). */
-const RESIST: LayerLook = { color: '#c77a2a', metalness: 0, roughness: 0.08, edge: 0.1, envMapIntensity: 1.5 }
+const RESIST: LayerLook = { color: '#b8691f', metalness: 0, roughness: 0.16, edge: 0.1, envMapIntensity: 1.1 }
 /** The mask's chrome lines (illustrative). */
 const CHROME: LayerLook = { color: '#9aa3ad', metalness: 1, roughness: 0.22, edge: 0.3 }
 /** Contacts and vias finished just before each conductor. */
@@ -248,7 +249,7 @@ const ENV_OVERRIDE = (() => {
   return v && (v.length === 4 || v.length === 5) && v.every(Number.isFinite) ? v : null
 })()
 /** How strongly each shot's metal mirrors the studio. */
-const ENV_INTENSITY: Record<Shot, number> = { die: 0.7, corner: 0.55, cells: 0.55, scan: 0.55 }
+const ENV_INTENSITY: Record<Shot, number> = { die: 0.7, corner: 0.55, cells: 0.85, scan: 0.55 }
 
 /** A dim studio: a broad warm softbox ahead and above (what the flat metal tops mirror),
  * a cool strip behind the camera (what the walls facing it mirror), a faint top light. */
@@ -674,7 +675,11 @@ function Rig({ shot, playing, reduced, uniforms, revision, onInteract, onZoomPas
   const flight = useRef<{ path: CameraPath; t: number; T: number } | null>(null)
   /** The zoom rail along the chain: progress p eases toward goal (both 0–1); `sign` −1 when
    * zooming in moves along it, +1 when zooming out does; `span` is its length in log distance. */
-  const rail = useRef<{ path: CameraPath; p: number; goal: number; to: Shot; sign: 1 | -1; span: number; direction: 1 | -1 } | null>(null)
+  const rail = useRef<{ path: CameraPath; p: number; goal: number; to: Shot; sign: 1 | -1; span: number; direction: 1 | -1; snap: boolean } | null>(null)
+  /** When a rail last delivered the camera to a shot (its short detent applies only just after). */
+  const railArrivedAt = useRef(-1e9)
+  /** A small elastic give at the ends of a shot's zoom range (log distance), easing back to 0. */
+  const bounce = useRef(0)
   /** The shot a rail just delivered the camera to: no flight needed when the shot changes. */
   const arrived = useRef<Shot | null>(null)
   const previousShot = useRef(shot)
@@ -750,7 +755,11 @@ function Rig({ shot, playing, reduced, uniforms, revision, onInteract, onZoomPas
     flight.current = null
     const end = goalFor(to, aspectRef.current)
     const path = cameraPath(stateToPose(current.current), stateToPose(end), pathLift(from, to))
-    rail.current = { path, p: 0, goal: 0, to, sign: direction > 0 ? -1 : 1, span: Math.abs(Math.log(end.distance / current.current.distance)) || 1, direction }
+    // Down into the cells (or back up) the wiring in between is one dense sameness: the wheel goes
+    // twice as fast there, and past halfway the camera carries on by itself.
+    const snap = from === 'cells' || to === 'cells'
+    const span = (Math.abs(Math.log(end.distance / current.current.distance)) || 1) / (snap ? 2 : 1)
+    rail.current = { path, p: 0, goal: 0, to, sign: direction > 0 ? -1 : 1, span, direction, snap }
     return true
   }
   /** Zoom by `step` (log distance, negative = in). Along the chain (die, corner, cell) the camera
@@ -759,7 +768,9 @@ function Rig({ shot, playing, reduced, uniforms, revision, onInteract, onZoomPas
     const u = user.current
     const r = rail.current
     if (r) {
+      const forward = r.sign * step > 0
       r.goal = Math.min(1, Math.max(-0.02, r.goal + (r.sign * step) / r.span))
+      if (r.snap && forward && r.goal > 0.55) r.goal = 1
       return
     }
     const s = shotRef.current
@@ -771,13 +782,19 @@ function Rig({ shot, playing, reduced, uniforms, revision, onInteract, onZoomPas
     }
     const neighbour = zoomNeighbour(s, inward ? 1 : -1)
     if (neighbour && !flight.current) {
-      // Leaving the opening needs no extra push; elsewhere a short detent holds the framing.
+      // Just after the camera has arrived along the chain, a short detent holds the framing (the stop
+      // at the corner); from a shot the user has been looking at, the wheel moves at once.
+      const fresh = performance.now() - railArrivedAt.current < 2500
       u.push += Math.abs(step)
-      if (s === 'die' || u.push > DETENT) { u.push = 0; startRail(inward ? 1 : -1); zoomBy(step) }
+      if (!fresh || u.push > DETENT) { u.push = 0; startRail(inward ? 1 : -1); zoomBy(step) }
       return
     }
     if (neighbour) return
     const next = u.zoom + step
+    // At the end of the range the camera gives a little and settles back: the end is felt, not a wall.
+    const [lo, hi] = ZOOM[shotRef.current]
+    const over = next < Math.log(lo) ? next - Math.log(lo) : next > Math.log(hi) ? next - Math.log(hi) : 0
+    if (over) bounce.current = Math.max(-0.07, Math.min(0.07, bounce.current + over * 0.35))
     u.zoom = clampZoom(next)
   }
   useEffect(() => {
@@ -866,6 +883,7 @@ function Rig({ shot, playing, reduced, uniforms, revision, onInteract, onZoomPas
           setState(c, r.path.at(1))
           rail.current = null
           arrived.current = r.to
+          railArrivedAt.current = performance.now()
           zoomPastRef.current(r.direction)
         }
       }
@@ -922,7 +940,8 @@ function Rig({ shot, playing, reduced, uniforms, revision, onInteract, onZoomPas
     }
     const azimuth = (c.azimuth + u.azimuth + OPENING_MOVE.azimuth * o.left) * Math.PI / 180
     const elevation = Math.max(LIMITS.minElevation, Math.min(LIMITS.maxElevation, c.elevation + u.elevation + OPENING_MOVE.elevation * o.left)) * Math.PI / 180
-    const distance = c.distance * Math.exp(u.zoom + OPENING_MOVE.zoom * o.left)
+    bounce.current *= Math.exp(-step * 7)
+    const distance = c.distance * Math.exp(u.zoom + OPENING_MOVE.zoom * o.left + bounce.current)
     const exag = c.exag
     uniforms.uExag.value = exag
     const tx = c.target.x, ty = c.target.y, tz = c.target.z * exag
@@ -1009,7 +1028,7 @@ const KEY: Record<Shot, { azimuth: number; elevation: number; intensity: number;
   die: { azimuth: -38, elevation: 33, intensity: 2.1, rim: 1.3 },
   corner: { azimuth: -38, elevation: 33, intensity: 2.1, rim: 1.3 },
   scan: { azimuth: -48, elevation: 36, intensity: 1.15, rim: 1.3 },
-  cells: { azimuth: -40, elevation: 55, intensity: 2.6, rim: 1.0 },
+  cells: { azimuth: -40, elevation: 55, intensity: 1.75, rim: 1.0 },
 }
 const GLASS: Record<Shot, number> = { die: 0.16, corner: 0.16, scan: 0.08, cells: 0 }
 
@@ -1178,7 +1197,7 @@ function Lights({ shot, uniforms, view, scanTop, shadowSize, moving, live }: {
   useFrame((_, dt) => {
     const light = key.current
     const { tx, ty } = view.current
-    const reach = Math.max(shot === 'cells' ? 7 : 30, view.current.baseDistance * 0.9)
+    const reach = Math.max(shot === 'cells' ? 4.6 : 30, view.current.baseDistance * 0.9)
     // Light directions follow the shot, not the drift or the user's drag.
     const az = view.current.lightAzimuth * Math.PI / 180
     const look = [Math.sin(az), Math.cos(az)], right = [Math.cos(az), -Math.sin(az)]
@@ -1230,8 +1249,9 @@ function Lights({ shot, uniforms, view, scanTop, shadowSize, moving, live }: {
       lastAzimuth.current = view.current.lightAzimuth
       cam.left = -half; cam.right = half; cam.top = half; cam.bottom = -half; cam.near = Math.min(1, reach * 0.05); cam.far = reach * 4
       cam.updateProjectionMatrix()
-      // A normal offset of about two shadow texels: no acne stripes at any zoom.
+      // A normal offset of about two shadow texels: no acne stripes at any zoom; the close-up's edges blurred.
       light.shadow.normalBias = 2.2 * (2 * half / light.shadow.mapSize.x)
+      light.shadow.radius = shot === 'cells' ? 3.5 : 1.5
       light.shadow.bias = -0.0002
       lastExag.current = exag
       gl.shadowMap.needsUpdate = true
@@ -1429,7 +1449,9 @@ function Layers({ data, uniforms, shot, playing, reduced, startLayer, startProgr
     films.resistMesh.visible = filmOn && scan !== null && scan.phase !== 'deposit'
     // The film condenses: see-through at first, so the wiring below never vanishes at once.
     const filmMaterial = films.film.material as MeshStandardMaterial
-    const opacity = scan?.phase === 'deposit' ? 0.2 + 0.8 * (scan.deposit ?? 1) : 1
+    // Condensing, the film stays see-through (the wiring below never vanishes at once); it closes up
+    // while the resist flows over it.
+    const opacity = scan?.phase === 'deposit' ? 0.15 + 0.55 * (scan.deposit ?? 1) : scan?.phase === 'coat' ? 0.7 + 0.3 * (scan.coat ?? 1) : 1
     filmMaterial.opacity = opacity
     if (building) {
       const layer = STACK[building]
@@ -1440,9 +1462,17 @@ function Layers({ data, uniforms, shot, playing, reduced, startLayer, startProgr
       if (colour.getHexString() !== look.color.slice(1)) {
         // An unpatterned film is one big flat mirror: a satin finish keeps it from glaring white.
         // A fresh film is a mirror: it shows the studio's strips as bands (titanium nitride a little duller).
-        for (const m of [films.film.material, films.film.cutMaterial] as MeshStandardMaterial[]) { m.color.set(look.color); m.roughness = building === 'li1' ? 0.3 : 0.14; m.metalness = 1 }
+        // A satin finish and a dimmer mirror: one flat film the size of the field would otherwise mirror
+        // the studio's strips as a white fog.
+        for (const m of [films.film.material, films.film.cutMaterial] as MeshStandardMaterial[]) { m.color.set(look.color).multiplyScalar(building === 'li1' ? 1 : 0.86); m.roughness = building === 'li1' ? 0.36 : 0.32; m.metalness = 1; m.envMapIntensity = 0.55 }
       }
     }
+    // The scan looks at the tops from where the studio is dark between its strips: a dim even light
+    // keeps the aluminium silver there (as in the corner), not charcoal.
+    uniforms.uMetalLift.value += ((shot === 'scan' ? 0.16 : shot === 'corner' ? 0.03 : 0.05) - uniforms.uMetalLift.value) * 0.08
+    // Textbook colours fade in over the last stretch down to the transistors (and stay for the scan).
+    const tb = shot === 'scan' ? 1 : 1 - Math.min(1, Math.max(0, (view.current.distance - 6) / 19))
+    uniforms.uTextbook.value += (tb - uniforms.uTextbook.value) * (view.current.flying ? 1 : 0.1)
     const fadeAt = shot === 'cells' ? 400 : 260
     uniforms.uFade.value = [fadeAt, fadeAt * 1.6]
     // A pool of light on the subject. The close-up dims everything but the labelled cell only once the
@@ -1450,7 +1480,8 @@ function Layers({ data, uniforms, shot, playing, reduced, startLayer, startProgr
     // whole block stays lit. The pool's centre and size glide, so a shot change never jumps it.
     const pool = (shot === 'corner' && POOL_OVERRIDE) || POOL[shot]
     const d = view.current.distance
-    const near = shot === 'cells' ? 1 - Math.min(1, Math.max(0, (d - 7) / 30)) : shot === 'corner' ? 1 - Math.min(1, Math.max(0, (d - 800) / 1200)) : 0
+    const near = shot === 'cells' ? 1 - Math.min(1, Math.max(0, (d - 7) / 30)) : shot === 'corner' ? 1 - Math.min(1, Math.max(0, (d - 800) / 1200))
+      : shot === 'scan' ? 1 - Math.min(1, Math.max(0, (d - 220) / 300)) : 0
     const pf = uniforms.uFocus.value
     const glide = 0.06
     pf.x += (pool.x - pf.x) * glide
@@ -1693,6 +1724,8 @@ const LENS_OVERRIDE = (() => {
   const v = Number(new URLSearchParams(window.location.search).get('czlens') ?? NaN)
   return Number.isFinite(v) ? v : null
 })()
+/** Soft shadow edges (the close-up's posts on the gates); developer aid: ?czsh=pcf for plain PCF. */
+const SHADOW_TYPE: 'soft' | 'percentage' = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('czsh') === 'pcf' ? 'percentage' : 'soft'
 /** Developer aid: ?czdpr=1.25 fixes the render scale (no adapting) for measurements. */
 const DPR_OVERRIDE = (() => {
   if (typeof window === 'undefined') return null
@@ -1797,7 +1830,7 @@ export const StackScene = memo(function StackScene(props: StackSceneProps) {
   </EffectComposer> : null, [post, lens, reducedMotion])
   return <Canvas
     dpr={dpr}
-    shadows="percentage"
+    shadows={SHADOW_TYPE}
     gl={{ antialias: false, alpha: false, powerPreference: 'high-performance', stencil: false }}
     camera={{ fov: pose.fov, near: 1, far: 5000, position: [900, 120, 200] }}
     onCreated={({ gl }) => { gl.toneMappingExposure = TONE.exposure }}

@@ -46,7 +46,7 @@ export function glintAt(t: number): { s: number; power: number } {
 export const LENS: Record<Shot, { aperture: number; near: number }> = {
   die: { aperture: 0.010, near: 1.2 },
   corner: { aperture: 0.016, near: 1.4 },
-  cells: { aperture: 0.030, near: 1.6 },
+  cells: { aperture: 0.018, near: 1.15 },
   scan: { aperture: 0, near: 1 },
 }
 
@@ -55,6 +55,6 @@ export const LENS: Record<Shot, { aperture: number; near: number }> = {
 export const POOL: Record<Shot, { x: number; y: number; r0: number; r1: number; dim: number }> = {
   die: { x: 0, y: 0, r0: 1e9, r1: 2e9, dim: 0 },
   corner: { x: 430, y: 150, r0: 70, r1: 300, dim: 0.6 },
-  cells: { x: 288.5, y: 512.75, r0: 1.4, r1: 3.6, dim: 0.68 },
-  scan: { x: 0, y: 0, r0: 1e9, r1: 2e9, dim: 0 },
+  cells: { x: 288.5, y: 512.75, r0: 1.6, r1: 4.2, dim: 0.5 },
+  scan: { x: 262, y: 525, r0: 75, r1: 210, dim: 0.45 },
 }
