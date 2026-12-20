@@ -354,7 +354,8 @@
 
 .cz-stack-labels { position:absolute;inset:0;z-index:4;pointer-events:none; }
 .cz-stack-labels svg { position:absolute;inset:0;width:100%;height:100%;overflow:visible; }
-.cz-stack-labels line,.cz-stack-labels circle { transition:opacity .45s ease; }
+/* Leaders and dots start hidden (the scene fades them in with their plates), so none flashes alone before its label. */
+.cz-stack-labels line,.cz-stack-labels circle { opacity:0;transition:opacity .45s ease; }
 .cz-stack-labels > svg > g > line { stroke:rgba(255,236,206,.62);stroke-width:1; }
 .cz-stack-labels circle { fill:#ffe6bd;stroke:rgba(0,0,0,.6);stroke-width:1; }
 .cz-stack-dim { transition:opacity .45s ease; }
@@ -365,6 +366,8 @@
  text-shadow:0 1px 3px rgba(0,0,0,.6);transition:opacity .45s ease; }
 .cz-stack-label.is-left { text-align:right;translate:-100% 0; }
 .cz-stack-label strong { font-size:16px;font-weight:600;line-height:1.3; }
+/* No single character left alone on the last line. */
+.cz-stack-label strong,.cz-stack-label small,.cz-stack-pick strong,.cz-stack-pick small,.cz-stack-plaque p,.cz-stack-hint b,.cz-stack-facts span { text-wrap:pretty; }
 .cz-stack-label small { font-size:16px;line-height:1.4;color:rgba(255,240,218,.95); }
 /* A tap on a block that already has its label: the label answers. A label whose block was tapped
    before it came in waits until the tap's tag has gone. */
