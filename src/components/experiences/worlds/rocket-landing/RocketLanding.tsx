@@ -11,7 +11,7 @@ import {
 import { flushSync } from 'react-dom'
 
 import type { ExperienceControls } from '~/components/ExperienceShell'
-import { GUIDE_AUTOPLAY_STATE_EVENT, replayGuide } from '~/components/experiences/GuideTour'
+import { GUIDE_AUTOPLAY_STATE_EVENT, replayGuide, setGuideAutoplay } from '~/components/experiences/GuideTour'
 import { ownsExperienceStageInput } from '~/components/experiences/experience-input'
 import { useIncomingShareState, useShareableState, useShareCapture } from '~/components/experiences/useShareableState'
 import { useI18n } from '~/i18n/index'
@@ -26,6 +26,10 @@ import { COMPARE_OFFSETS, type CompareOffset } from './ignition-compare'
 import { IgnitionCompare, type CompareView } from './IgnitionCompare'
 import { forcesAt, PHASE_IDS, phaseAt, referenceMission, referenceMissionBuildMs, sampleMission, type PhaseId } from './mission'
 import { PHASE_COPY } from './phases'
+import { createDisplayMission } from './play-display'
+import type { PilotLevel } from './play-mode'
+import { PilotBrief, PilotControls, PilotResult } from './PilotPanel'
+import { readPilotLink, usePilot } from './usePilot'
 import { RocketGuide, type GuidePanel, type GuideStop } from './RocketGuide'
 import { FlightScene, type LoopWindow, type SceneHandle } from './Scene'
 import { OPENING, SHOT_IDS, type CameraMode } from './shots'
@@ -184,11 +188,15 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
   const { locale } = useI18n()
   const english = locale === 'en'
   const mission = useMemo(referenceMission, [])
+  // The scene draws this copy, so the game can swap a flight in without the scene rebuilding
+  // anything (play-display.ts). Panels and readouts keep reading the reference flight.
+  const display = useMemo(() => createDisplayMission(mission), [mission])
   const questions = useMemo(() => classroomQuestions(mission), [mission])
   const touchdown = mission.events.touchdown
   const loopWindow = useMemo<LoopWindow>(() => ({ start: touchdown - LOOP_BEFORE, end: touchdown + LOOP_AFTER }), [touchdown])
   const incoming = useIncomingShareState()
-  const shared = incoming.t !== undefined
+  const pilotLink = useMemo(() => readPilotLink(incoming), [incoming])
+  const shared = incoming.t !== undefined || pilotLink !== null
   const [openingTime] = useState(() => touchdown + (isPortrait() ? OPENING_PORTRAIT : OPENING_LANDSCAPE))
   const initialTime = readNumber(incoming, 't', openingTime, { min: 0, max: mission.duration })
   const initialLoop = readBoolean(incoming, 'loop', !shared || initialTime >= loopWindow.start - 1e-6)
@@ -244,6 +252,8 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
   // the callbacks below (and the memoized scene) keep one identity.
   const controlsRef = useRef(controls)
   controlsRef.current = controls
+  /** The game is on (usePilot): the normal keys, Esc layers and HUD updates step aside. */
+  const pilotActiveRef = useRef(false)
   const autoplayRef = useRef(false)
   const tookControlRef = useRef(false)
   const hintRef = useRef(false)
@@ -372,7 +382,10 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
     setAutoCut(false)
     setCameraMode('orbit')
   }, [setAutoCut, setCameraMode])
-  const onEnded = useCallback(() => setPlay(false), [setPlay])
+  // The game runs its own clock; the end of its flight is not the end of the timeline.
+  const onEnded = useCallback(() => {
+    if (!pilotActiveRef.current) setPlay(false)
+  }, [setPlay])
   const onFirstFrame = useCallback(() => {
     setFirstFrameMs(performance.now())
     // Start once the poster has faded, so the two never show different moments at once.
@@ -425,7 +438,9 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
 
   // The canvas loop owns time; the panel reads it ten times a second.
   useEffect(() => {
-    const id = window.setInterval(() => setTime(timeRef.current), 100)
+    const id = window.setInterval(() => {
+      if (!pilotActiveRef.current) setTime(timeRef.current)
+    }, 100)
     return () => window.clearInterval(id)
   }, [])
 
@@ -553,6 +568,7 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
+      if (pilotActiveRef.current) return
       const host = rootRef.current?.closest('.experience-stage') ?? rootRef.current
       if (!ownsExperienceStageInput(host, event)) return
       if (event.key === ' ') {
@@ -592,7 +608,7 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
   useEffect(() => {
     if (!cameraPrompt && panel === 'none' && question === null && !hint) return
     const onEscape = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || event.defaultPrevented) return
+      if (event.key !== 'Escape' || event.defaultPrevented || pilotActiveRef.current) return
       const host = rootRef.current?.closest('.experience-stage') ?? rootRef.current
       if (!host || host.closest('[inert]')) return
       // In the shell's immersive view these layers are hidden: leave Esc to the shell.
@@ -621,7 +637,120 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
     shareState.ve = Math.round(view.elevation * 10) / 10
     shareState.vd = Math.round(view.distance)
   }
-  useShareableState({ state: shareState, summary: `${tx('火箭回收')} · ${phaseLabel} · ${missionClock(time)}` })
+  // --- "你来点火": the game (usePilot.ts, play-mode.ts) ------------------------------------------
+  const pilotLabels = useMemo(
+    () => ({
+      down: tx('下降速度'),
+      up: tx('上升速度'),
+      still: tx('竖直速度'),
+      stop: tx('照现在的油门：会在 {h} 米高处停住，又往上飞'),
+      hit: tx('照现在的油门：会以 {v} 米每秒撞上甲板'),
+      dry: tx('照现在的油门：推进剂会在半空用完'),
+      land: tx('照现在的油门：能落稳'),
+    }),
+    [tx],
+  )
+  const takeView = useCallback(
+    () => ({
+      time: timeRef.current,
+      camera: cameraModeRef.current,
+      autoCut: autoCutRef.current,
+      loop: loopRef.current !== null,
+      speed: speedRef.current,
+      playing: playingRef.current,
+    }),
+    [],
+  )
+  const giveView = useCallback(
+    (camera: CameraMode) => {
+      setCameraPrompt(null)
+      setLoop(true)
+      setAutoCut(false)
+      setCameraMode(camera)
+      speedRef.current = 0
+      setPlay(true)
+    },
+    [setLoop, setAutoCut, setCameraMode, setPlay],
+  )
+  const restoreView = useCallback(
+    (view: { time: number; camera: CameraMode; autoCut: boolean; loop: boolean; speed: number; playing: boolean }) => {
+      timeRef.current = view.time
+      setTime(view.time)
+      setLoop(view.loop)
+      setAutoCut(view.autoCut)
+      setCameraMode(view.camera)
+      if (view.camera === 'orbit') sceneHandle.current?.resetCamera(false)
+      setPlaybackSpeed(view.speed || 1)
+      setPlay(view.playing)
+    },
+    [setLoop, setAutoCut, setCameraMode, setPlaybackSpeed, setPlay],
+  )
+  /** End the tour from outside (Esc, the game) with its own exit control, after pausing autoplay. */
+  const exitGuide = useCallback(() => {
+    const selector = `.guide-tour[data-guide-world="${WORLD_ID}"]`
+    const guide = document.querySelector<HTMLElement>(selector)
+    if (!guide) return false
+    if (guide.dataset.guideAutoplay === 'true') flushSync(() => setGuideAutoplay(WORLD_ID, false))
+    document.querySelector<HTMLButtonElement>(`${selector} .guide-stage-exit, ${selector} .guide-close, ${selector} .guide-skip`)?.click()
+    return true
+  }, [])
+  const clearLayers = useCallback(() => {
+    setPanel('none')
+    setQuestion(null)
+    setCameraPrompt(null)
+    setDetailsOpen(false)
+    showHint(false)
+    exitGuide()
+  }, [showHint, exitGuide])
+  const pilot = usePilot({
+    mission,
+    display,
+    timeRef,
+    speedRef,
+    cameraModeRef,
+    rootRef,
+    reducedMotion,
+    live: firstFrameMs !== null,
+    link: pilotLink,
+    labels: pilotLabels,
+    takeView,
+    giveView,
+    restoreView,
+    applyCamera,
+    clearLayers,
+    interact,
+  })
+  pilotActiveRef.current = pilot.active
+  const pilotUi = pilot.ui
+  const pilotSetupNow = pilot.session.current?.setup ?? null
+  const pilotLevelTitle = pilotUi ? tx(pilotUi.level === 1 ? '第一关' : pilotUi.level === 2 ? '第二关' : '自动控制') : ''
+  const pilotShare = pilot.active ? pilot.shareState() : null
+  useShareableState({
+    state: pilotShare ?? shareState,
+    summary: pilotShare ? `${tx('火箭回收')} · ${tx('你来点火')} · ${pilotLevelTitle}` : `${tx('火箭回收')} · ${phaseLabel} · ${missionClock(time)}`,
+  })
+  const enterPilot = (level: PilotLevel = 1) => {
+    interact()
+    pilot.enter(level)
+  }
+  const pilotCameras = (
+    <div className="rl-cams" role="group" aria-label={tx('机位')}>
+      {(['phone', 'deck', 'legs', 'top', 'orbit'] as const).map((mode) => (
+        <button
+          key={mode}
+          type="button"
+          aria-pressed={cameraMode === mode}
+          title={`${CAMERA_MODES.indexOf(mode) + 1}`}
+          onClick={() => {
+            interact()
+            applyCamera(mode)
+          }}
+        >
+          {tx(SHOT_LABELS[mode])}
+        </button>
+      ))}
+    </div>
+  )
 
   const extrasRef = useScrollHint<HTMLDivElement>(looping, english, stage)
   const camsRef = useScrollHint<HTMLDivElement>(looping, english, cameraMode, autoCut, stage)
@@ -673,7 +802,7 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
     () => (
       <SceneBoundary message={sceneError}>
         <FlightScene
-          mission={mission}
+          mission={display}
           timeRef={timeRef}
           playingRef={playingRef}
           speedRef={speedRef}
@@ -691,7 +820,7 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
         />
       </SceneBoundary>
     ),
-    [sceneError, mission, reducedMotion, interact, onTakeCamera, onEnded, onFirstFrame],
+    [sceneError, display, reducedMotion, interact, onTakeCamera, onEnded, onFirstFrame],
   )
 
   const onRangeKey = (event: ReactKeyboardEvent<HTMLInputElement>) => {
@@ -721,9 +850,11 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
         looping ? 'is-landing' : 'is-flight',
         firstFrameMs === null ? 'is-loading' : 'is-live',
         stage === 'full' ? '' : `is-intro is-intro-${stage}`,
-        panel !== 'none' ? 'has-panel' : '',
-        activeQuestion && !guideActive ? 'has-question' : '',
-        clear ? 'is-clear' : '',
+        panel !== 'none' && !pilot.active ? 'has-panel' : '',
+        activeQuestion && !guideActive && !pilot.active ? 'has-question' : '',
+        clear && !pilot.active ? 'is-clear' : '',
+        pilot.active ? 'is-pilot' : '',
+        pilotUi?.result ? 'has-result' : '',
       ]
         .filter(Boolean)
         .join(' ')}
@@ -736,6 +867,8 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
       data-auto={autoCut ? '1' : '0'}
       data-panel={panel}
       data-stage={stage}
+      data-pilot={pilotUi ? pilotUi.level : undefined}
+      data-pilot-outcome={pilotUi?.outcome ?? undefined}
       data-ready={atmosphereMs !== null}
       data-atmosphere-ms={atmosphereMs === null ? '' : Math.round(atmosphereMs)}
       data-mission-ms={missionMs === null ? '' : Math.round(missionMs)}
@@ -757,7 +890,10 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
       )}
       <RocketGuide onStep={onGuideStep} />
 
-      <header className="rl-heading" aria-live="polite">
+      {pilotUi && pilotSetupNow ? (
+        <PilotBrief setup={pilotSetupNow} ui={pilotUi} reducedMotion={reducedMotion} onLevel={pilot.chooseLevel} onExit={pilot.exit} />
+      ) : null}
+      <header className="rl-heading" aria-live="polite" hidden={pilot.active}>
         <span className="rl-kicker">
           {tx('火箭回收')} · {missionClock(time)}
           {landingPhase && toTouchdown >= 0.05 ? ` · ${tx('距触地')} ${toTouchdown.toFixed(1)} s` : ''}
@@ -779,6 +915,21 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
       </header>
 
       <div className="rl-hud" ref={hudRef}>
+        {pilotUi ? (
+          <PilotControls
+            ui={pilotUi}
+            refs={pilot.readouts}
+            canIgnite={pilot.canIgnite}
+            best={pilot.best}
+            onIgnite={(event) => pilot.ignite(event?.timeStamp)}
+            onPercent={pilot.setPercent}
+            onSpeed={pilot.setSpeed}
+            onPause={pilot.togglePause}
+            onRestart={pilot.restart}
+            cameras={pilotCameras}
+          />
+        ) : (
+          <>
         <div className="rl-hud-row">
           <section className="rl-readouts" aria-label={tx('飞行读数')}>
             <dl>
@@ -962,23 +1113,9 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
               ))}
             </div>
             {/* Phones: the throttle dial sits at the end of the timeline, out of the picture. */}
-            <button
-              type="button"
-              className={`rl-ignite ${sample.engines > 0 ? 'is-lit' : ''}`}
-              aria-label={tx('从点火开始看着陆')}
-              onClick={() => {
-                interact()
-                setCameraPrompt(null)
-                setLoop(true)
-                setAutoCut(false)
-                setCameraMode(cameraMode === 'orbit' ? 'phone' : cameraMode)
-                seek(mission.events.landingBurn + 0.05)
-                setPlaybackSpeed(1)
-                setPlay(true)
-              }}
-            >
+            <button type="button" className={`rl-ignite ${sample.engines > 0 ? 'is-lit' : ''}`} aria-label={tx('你来点火')} onClick={() => enterPilot(1)}>
               <strong>{throttlePercent === null ? tx('点火') : `${throttlePercent}%`}</strong>
-              <small>{throttlePercent === null ? tx('着陆点火') : tx('油门')}</small>
+              <small>{throttlePercent === null ? tx('你来点火') : tx('油门')}</small>
             </button>
           </div>
           {looping ? null : (
@@ -1050,6 +1187,9 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
             </div>
             <div className="rl-scroll rl-scroll-extras">
               <div className="rl-extras" ref={extrasRef}>
+                <button type="button" className="rl-pilot-toggle" onClick={() => enterPilot(1)}>
+                  {tx('你来点火')}
+                </button>
                 <button
                   type="button"
                   className="rl-forces-toggle"
@@ -1126,6 +1266,9 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
           </div>
         </section>
 
+          </>
+        )}
+
         <footer className="rl-footer">
           <p className="rl-disclaimer">{tx('教学模型 · 按公开尺寸自建 · 不是厂商图纸 · 无厂商标志')}</p>
           <p className="rl-note rl-note-foot">{tx('示意：飞行剖面、落腿时刻、火焰和烟、平台外形、海况、积碳')}</p>
@@ -1133,7 +1276,7 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
       </div>
 
       {/* After the dock in the page order, so Tab goes from the button that opened them into them. */}
-      {activeQuestion && !guideActive ? (
+      {activeQuestion && !guideActive && !pilot.active ? (
         <ClassroomCard
           questions={questions}
           active={activeQuestion.id}
@@ -1147,7 +1290,26 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
         />
       ) : null}
 
-      {compact || panel === 'none' ? null : <aside className="rl-side">{panelView}</aside>}
+      {compact || panel === 'none' || pilot.active ? null : <aside className="rl-side">{panelView}</aside>}
+
+      {pilotUi?.result && pilot.summary && pilotSetupNow && pilot.session.current ? (
+        <aside className="rl-side rl-pilot-side">
+          <PilotResult
+            setup={pilotSetupNow}
+            run={pilot.session.current.run}
+            summary={pilot.summary}
+            attempts={pilot.attempts}
+            autopilotFrom={pilot.session.current.autopilotFrom}
+            onRestart={pilot.restart}
+            onNext={pilotUi.level < 3 ? pilot.next : null}
+            onAutopilot={pilotUi.level < 3 ? pilot.autopilot : null}
+            onTakeOver={pilotUi.level < 3 && pilot.summary.ignition !== null ? pilot.takeOver : null}
+            onCopy={pilot.copyLink}
+            copied={pilot.copied}
+            onClose={pilot.closeResult}
+          />
+        </aside>
+      ) : null}
 
       {atmosphereMs === null ? (
         <div className="rl-status" role="status">
