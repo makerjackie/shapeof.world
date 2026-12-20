@@ -302,7 +302,8 @@ void main() {
   float h = furrows(pM, fw);
   vec3 albedo = SKIN * (1.0 + mottle(pM, fw)) * mix(vec3(1.0), vTint, w) * (1.0 - 0.32 * rim) * (1.0 - 0.3 * skinLines(pM, fw));
   n = normalize(mix(normalize(vNodeUp), n, w));
-  n = perturbNormalArb(vViewPos, n, furrowDHdxy(pM, fw, h, uInvU));
+  // The skin lines cross the plates as albedo only: bumping the normals of thin shingled plates
+  // hatched the furrows into a striped band at s ≈ −3.1 (C1 review round 2; off, the band is gone).
   float hairAo;
   vec4 hair = fineHairs(pM, fw, hairAo);
   gl_FragColor = vec4(mix(tissueShade(albedo * hairAo, n), hair.rgb * (0.35 + 0.65 * max(dot(n, uSunDir), 0.0)), hair.a), 1.0);

@@ -305,7 +305,10 @@ export const universeVisual: VisualFactory = (draw: FrameDraw, ctx: VisualContex
       ;(gu.uEye.value as Vector3).set(ex, ey, ez)
       // Once the eye is outside the tiled box (±384 Mpc) the whole crowd projects into a small
       // disc whose additive sum burned to a white ball at s ≈ 25.5: dim it as the box recedes.
-      gu.uK.value = webExposure(eyeMpc) / (1 + Math.pow(eyeMpc / 300, 2))
+      // While the eye is among the Local Group (≲ 3 Mpc out) the background galaxies are what
+      // fills the frame around it: lifted ×4 there, back to 1 by 30 Mpc (C1 review: black frames).
+      const near = 1 - smoothstep(Math.log10(3), Math.log10(30), Math.log10(Math.max(eyeMpc, 1e-6)))
+      gu.uK.value = (webExposure(eyeMpc) * (1 + 3 * near)) / (1 + Math.pow(eyeMpc / 300, 2))
       gu.uGain.value = w
       pts.visible = filled && w > 0
     },
