@@ -217,7 +217,7 @@ export function dieTopMaterial(textures: DieTextures, studio: Studio, shared: { 
     uSheen: { value: 1 }, uAmbient: { value: new Color(0.035, 0.05, 0.06) }, uDiffuse: { value: 1 }, uGlint: { value: 1 }, uLodBias: { value: 0.6 },
     uFine: { value: 0.6 }, uEdge: { value: 1 }, uGlass: { value: 0.4 },
     // The microscope's light from straight above (bright field): top metal, deeper metal, glass over silicon.
-    uCoax: { value: new Vector3(0.42, 0.2, 0.252) },
+    uCoax: { value: new Vector3(0.5, 0.11, 0.3) },
     // Far-end falloff: from (distance) to (distance), down to a factor.
     uFall: { value: new Vector3(1e9, 2e9, 1) },
   }

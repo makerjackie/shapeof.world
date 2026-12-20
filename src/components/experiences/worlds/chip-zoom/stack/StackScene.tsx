@@ -325,7 +325,7 @@ function Ground({ view }: { view: MutableRefObject<View> }) {
           vec2 q = max(uDie.xy - p, p - uDie.zw);
           float outside = length(max(q, 0.0));
           float pool = exp(-pow(distance(p, uLook) / uReach, 2.0));
-          vec3 col = mix(vec3(0.020, 0.025, 0.031), vec3(0.060, 0.070, 0.082), pool);
+          vec3 col = mix(vec3(0.012, 0.015, 0.019), vec3(0.036, 0.043, 0.052), pool);
           // A soft contact shadow hugging the die.
           col *= mix(0.35, 1.0, smoothstep(0.0, 0.08 * uReach + 30.0, outside));
           float d = distance(cameraPosition, vWorld);
@@ -1051,7 +1051,7 @@ const DIE_LOOK: DieLook = {
   // the side, and the small box the met5 shoulders mirror, sweeping.
   boxes: [[10, 21, 30, 0.9, 1.1, '#ffe3bf'], [74, 14, 7, 24, 1.2, '#afc6ff'], [-50, 48, 10, 5, 3, '#eaf1ff']],
   key: [-52, 47, 1.6], rim: [112, 20, 1.1], ridge: 1, film: 1, bright: 1, sheen: 1, amb: 2, diff: 1, glint: 1, lod: 0.6, fine: 0.6, edge: 1, fall: 0.8,
-  sweep: 16, glass: 0.4, lift: 1, coax: [0.42, 0.2, 0.252],
+  sweep: 16, glass: 0.4, lift: 1, coax: [0.5, 0.11, 0.3],
 }
 const DIE_OVERRIDE = (() => {
   if (typeof window === 'undefined') return DIE_LOOK
