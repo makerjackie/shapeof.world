@@ -52,6 +52,8 @@ export function JourneyAct({controls,initialLogic=false,onOpening,backdrop=null}
  const next=useCallback(()=>fly(STAGES[Math.min(indexRef.current+1,6)].id),[fly])
  const onRegion=useCallback((id:string)=>{interact();setRegion(id)},[interact])
  const choose=(id:Stage)=>{setLogic(false);if(id==='cell')setPeeled(5);fly(id)}
+ // Long English stage names may break inside the word on a phone's seven-step ladder, with a hyphen.
+ const stepName=(name:string)=>name.replace('Transistor','Transis\u00adtor').replace('Standard','Stan\u00addard')
  const layerNames=[tx('第四层金属'),tx('第三层金属'),tx('第二层金属'),tx('第一层金属'),tx('局部互连')]
  const titles=[tx('从手里，走进硅里。'),tx('拆开封装，找到硅片。'),tx('一小片硅，各有分工。'),tx('先看花纹，再剥开。'),tx('看清一个逻辑单元。'),tx('电压，让硅成为开关。'),tx('最后，是排列整齐的原子。')]
  const subtitles=[tx('这是一台自制示意手机。处理器藏在电路板上。'),tx('焊球连到电路板，封装保护里面的裸片。'),tx('点一个功能区。位置和面积为示意，不对应真实型号。'),tx('换到 Tiny Tapeout 02 真实开放电路，平面来自 GDS。'),tx('粉色栅跨过绿色有源区，交叉处形成晶体管。'),tx('栅极用电场改变沟道；源漏之间的电压推动电流。'),tx('硅是金刚石型晶格，每个内部原子连着四个邻居。')]
@@ -72,7 +74,7 @@ export function JourneyAct({controls,initialLogic=false,onOpening,backdrop=null}
   </div>
   <div className="cz-heading"><p>{stage==='layers'||stage==='cell'?tx('真实开放版图'):stage==='atoms'?tx('硅晶格模型'):tx('结构示意')}</p><h1>{titles[index]}</h1><span>{subtitles[index]}</span></div>
   <nav className="cz-ladder" aria-label={tx('探索尺度')}>
-   {STAGES.map((s,i)=><button key={s.id} aria-pressed={!logic&&index===i} onClick={()=>choose(s.id)}><i/><span>{tx(s.label)}</span><small>{s.mark==='示意'?tx('示意'):s.mark}</small></button>)}
+   {STAGES.map((s,i)=><button key={s.id} aria-pressed={!logic&&index===i} onClick={()=>choose(s.id)}><i/><span>{stepName(tx(s.label))}</span><small>{s.mark==='示意'?tx('示意'):s.mark}</small></button>)}
    <label className="cz-scale-scrub"><span>{tx('连续缩放')}</span><input type="range" min={SCALE_MIN} max={SCALE_MAX} step="0.001" value={scale} aria-label={tx('连续缩放')} onChange={e=>scrub(Number(e.target.value))}/></label>
   </nav>
   <div className="cz-scale-readout"><span>{stage==='transistor'?tx('示意视野'):tx('视野宽度')} {formatLength(10**fieldScale)}</span><i style={{width:scaleBar.pixels}}/><b>{scaleBar.label}</b><small>{stageNotes[index]}</small></div>
