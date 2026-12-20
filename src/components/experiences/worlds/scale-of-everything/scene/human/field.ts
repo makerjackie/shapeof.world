@@ -126,7 +126,10 @@ float stadiumD(vec2 p) {
   return length(q) - ${TRACK.radius.toFixed(2)};
 }
 
-// pitch markings (football, 100 × 64 m) — line half-width 6 cm
+// pitch markings (football, 100 × 64 m, IFAB Law 1) — line half-width 6 cm: touch and goal lines,
+// halfway line, centre circle (9.15 m) and spot, penalty areas (16.5 × 40.32 m) with their spots
+// (11 m) and arcs (9.15 m about the spot, outside the area), goal areas (5.5 × 18.32 m), corner
+// arcs (1 m) and the goals (7.32 m between the posts, net ~2 m deep behind the line).
 float pitchLines(vec2 p, float fw) {
   vec2 q = p - uTrackC;
   float w = 0.06;
@@ -134,11 +137,19 @@ float pitchLines(vec2 p, float fw) {
   m = max(m, paint(sdBox(q, vec2(0.0), vec2(50.0, 32.0)), w, fw));
   m = max(m, paint(q.x, w, fw) * step(abs(q.y), 32.0));
   m = max(m, paint(length(q) - 9.15, w, fw));
+  m = max(m, fill(length(q) - 0.11, fw));
   for (int s = -1; s <= 1; s += 2) {
     float sx = float(s);
-    m = max(m, paint(sdBox(q, vec2(sx * (50.0 - 8.25), 0.0), vec2(8.25, 20.16)), w, fw) * step(0.0, sx * q.x - 41.0 + 0.2));
-    m = max(m, paint(sdBox(q, vec2(sx * (50.0 - 2.75), 0.0), vec2(2.75, 9.16)), w, fw) * step(0.0, sx * q.x - 47.0 + 0.2));
-    m = max(m, fill(length(q - vec2(sx * 39.0, 0.0)) - 0.11, fw));
+    m = max(m, paint(sdBox(q, vec2(sx * (50.0 - 8.25), 0.0), vec2(8.25, 20.16)), w, fw));
+    m = max(m, paint(sdBox(q, vec2(sx * (50.0 - 2.75), 0.0), vec2(2.75, 9.16)), w, fw));
+    vec2 spot = vec2(sx * 39.0, 0.0);
+    m = max(m, fill(length(q - spot) - 0.11, fw));
+    m = max(m, paint(length(q - spot) - 9.15, w, fw) * step(0.0, 33.5 - sx * q.x));
+    m = max(m, paint(sdBox(q, vec2(sx * 51.0, 0.0), vec2(1.0, 3.66)), w, fw) * step(0.0, sx * q.x - 50.0));
+    for (int t = -1; t <= 1; t += 2) {
+      vec2 corner = vec2(sx * 50.0, float(t) * 32.0);
+      m = max(m, paint(length(q - corner) - 1.0, w, fw) * step(abs(q.x), 50.0) * step(abs(q.y), 32.0));
+    }
   }
   return m;
 }

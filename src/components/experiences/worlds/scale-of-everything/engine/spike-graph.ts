@@ -265,6 +265,7 @@ export function spikeNodeSpecs(opts: SpikeGraphOptions = {}): ScaleNodeSpec[] {
       hole: { centre: scaled(ground.up, R_EARTH_M / 1e7), radiusM: 0.97 * (R_GROUND_PATCH_M / Math.SQRT2) },
       renderer: 'mesh', band: [-6, 13], axisChild: 'ground', focusWindow: NONE,
       sources: ['earth', 'au'], label: { zh: '地球', en: 'Earth' },
+      note: { zh: '云层为示意（非当日天气）', en: 'Clouds are schematic (not the weather on the day)' },
     },
     {
       id: 'moon', parent: 'earth', unitM: 1e6, radiusM: R_MOON_M,

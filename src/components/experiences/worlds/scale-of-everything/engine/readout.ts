@@ -45,6 +45,8 @@ export function readoutName(level: NodeId, fieldM: number, base: ReadoutName): R
   if (level === 'solar-neighbourhood' && fieldM < 6e16) {
     return { label: { zh: '奥尔特云与最近的恒星', en: 'The Oort cloud and the nearest stars' }, note: { zh: '奥尔特云为示意；恒星按 HYG 星表的位置与亮度', en: 'The Oort cloud is schematic; stars at their HYG positions and brightness' } }
   }
+  // Past the first sink (s < −4.25) the dead layer has gone and the living cells fill the frame.
+  if (level === 'corneocytes' && fieldM < 3.9e-5) return { label: { zh: '活细胞层', en: 'Living cell layer' }, note: { zh: '细胞排列为示意', en: 'Cell arrangement is schematic' } }
   if (level === 'local-group' && fieldM > LOCAL_GROUP_MAX_FIELD_M) return cosmicWeb()
   if (level === 'laniakea') return cosmicWeb()
   if (level === 'observable-universe') {

@@ -143,7 +143,7 @@ test the engine, not measurements.
   (https://files.makehumancommunity.org/asset_packs/hands01/hands01_cc0.zip, MakeHuman
   community asset packs; targets by the community authors *jujube* and *mindfront*). The pack is
   distributed as the CC0 edition (`_cc0`); the `.target` files themselves carry no licence
-  header, so the CC0 status rests on the pack's distribution (to be confirmed by the hub).
+  header; the CC0 status rests on the pack's CC0 distribution (accepted by the hub in the C1 review).
   Licence: **CC0 1.0** (the header in each `.mhclo`/`.mhmat`/`.obj` file of the asset packs
   installed with [MPFB](http://static.makehumancommunity.org/mpfb.html);
   [CC0 1.0 deed](https://creativecommons.org/publicdomain/zero/1.0/)). Credit (not required):
@@ -156,7 +156,9 @@ test the engine, not measurements.
 - Hand length ≈ **0.19 m** and breadth across the back of the hand ≈ **8.5 cm**: typical
   adult values. Measured distributions are in the US Army ANSUR II survey
   ([Defense Health Agency: Anthropometric Database](https://ph.health.mil/topics/workplacehealth/ergo/Pages/Anthropometric-Database.aspx)).
-  **To verify:** compute the means from the ANSUR II public CSV before C1.
+  ANSUR II (Gordon et al. 2014, NATICK/TR-15/007) gives mean hand lengths of about 19.4 cm
+  (men) and 18.1 cm (women) and hand breadths of about 8.9 and 8.0 cm: the values used sit
+  between them.
 
 ### `skin`
 - A **1 cm** patch of the back of the hand; below it a 1 mm patch of the dead layer and a
