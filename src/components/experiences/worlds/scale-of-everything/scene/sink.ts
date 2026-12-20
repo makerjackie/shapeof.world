@@ -69,6 +69,9 @@ export interface SinkState {
   focalHeightM: number
 }
 
+/** Share of each pull over which the focal plane actually moves. */
+const RACK = 0.3
+
 function smooth01(t: number): number {
   const x = Math.min(1, Math.max(0, t))
   return x * x * (3 - 2 * x)
@@ -79,7 +82,11 @@ export function focalHeightM(s: number): number {
   const z = SINK.layerHeightM
   let h = z[0]
   SINK.pulls.forEach(([from, to], i) => {
-    const t = smooth01((s - from) / (to - from))
+    // A rack focus in the middle of the pull (its middle 30 %, ~0.15 decade): each layer stays
+    // sharp until the focus leaves it, so the frame is soft for as short a time as possible (C1
+    // review: the slow pull read as haze). Still one continuous focal movement, not a crossfade.
+    const u = (s - from) / (to - from)
+    const t = smooth01((u - 0.5) / RACK + 0.5)
     if (t > 0) h = z[i] * (1 - t) + z[i + 1] * t
   })
   return h
