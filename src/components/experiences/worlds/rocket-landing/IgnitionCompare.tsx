@@ -64,7 +64,6 @@ function WindowView({ mission }: { mission: Mission }) {
   const bandHeight = WIN.h - WIN.top - WIN.bottom
   // The ends of the window say what closes them, so the early end does not read as the 60 % line.
   const earlyLabel = main.earlyLimit === 'propellant' ? tx('推进剂用完') : main.earlyLimit === 'early' ? tx('最低档也嫌大') : ''
-  const lateLabel = main.lateLimit === 'late' ? tx('满油门不够') : ''
   return (
     <>
       <svg viewBox={`0 0 ${WIN.w} ${WIN.h}`} role="img" aria-label={tx('点火时刻和落稳要的油门：中间一段在 60% 到 100% 之间，就是窗口')}>
@@ -93,14 +92,11 @@ function WindowView({ mission }: { mission: Mission }) {
         <text x={(wx(main.early) + wx(main.late)) / 2} y={bandTop + 15} textAnchor="middle" className="rl-chart-label rl-chart-window">
           {tx('窗口')}
         </text>
+        {/* The early end says what closes it, to the left of the band, clear of the 60 % line; the
+            late end needs no label: the curve leaves the top at 100 %. */}
         {earlyLabel ? (
-          <text x={wx(main.early) - 4} y={bandTop + 15} textAnchor="end" className="rl-chart-label rl-chart-end">
+          <text x={wx(main.early) - 5} y={wy(0.84)} textAnchor="end" className="rl-chart-label rl-chart-end">
             {earlyLabel}
-          </text>
-        ) : null}
-        {lateLabel ? (
-          <text x={wx(main.late) + 4} y={wy(1) - 6} textAnchor="start" className="rl-chart-label rl-chart-end">
-            {lateLabel}
           </text>
         ) : null}
       </svg>
@@ -111,7 +107,8 @@ function WindowView({ mission }: { mission: Mission }) {
           values={{ early: seconds(main.early), late: seconds(main.late), high: kilometres(main.earlyAltitude), low: kilometres(main.lateAltitude), ref: kilometres(main.ignitionAltitude) }}
         />
       </p>
-      <p className="rl-compare-lead">
+      {/* On short screens this folds, so the early end's caveat (below) stays in view. */}
+      <p className="rl-compare-lead rl-more">
         <Sentence
           text={tx('每个时刻要的油门都不一样：提前 2 秒要 {k1}，按时 {k0}，推迟 2 秒要 {k2}，推迟 10 秒要 {k3}。所以要算，而且要边烧边算。')}
           values={{ k1: percent(at(-2)), k0: percent(at(0)), k2: percent(at(2)), k3: percent(at(10)) }}

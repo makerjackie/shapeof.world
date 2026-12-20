@@ -162,7 +162,6 @@
   "伴飞镜头（示意）": "Chase camera (illustrative)",
   "推进剂用完": "Out of propellant",
   "最低档也嫌大": "Even 60% too much",
-  "满油门不够": "Full throttle too little",
   "早端取决于两个示意数：点火后阻力只留 25%，点火时还剩 {fuel} 吨推进剂。阻力留 50% 时，窗口变成提前 {early50} 秒到推迟 {late50} 秒，早端卡在最低档 60%。": "The early end rests on two illustrative figures: 25% of the drag kept after ignition, and {fuel} t of propellant left at ignition. With 50% of the drag kept the window runs from {early50} s early to {late50} s late, and its early end is the lowest setting, 60%.",
   "试一试：早 3 秒点火": "Try it: light 3 s early"
 }
