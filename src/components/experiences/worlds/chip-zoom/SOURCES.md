@@ -213,8 +213,8 @@ What is simplified, and said so on screen:
   lithography tools it uses.
 - **Slit and field not to scale** (on screen): a scanner exposes a field of 26 × 33 mm
   ([ASML, TWINSCAN XT:1060K](https://www.asml.com/en/products/duv-lithography-systems/twinscan-xt-1060k):
-  “a full 26 x 33 mm field, 4X reduction”), far larger than the whole Caravel chip, and the
-  slit spans that field. The slit here is narrow and blue-white so the direction of the scan
+  “a full 26 x 33 mm field, 4X reduction”), far larger than the whole Caravel chip. The slit
+  here is narrow and blue-white so the direction of the scan
   can be seen, and it is the slit that moves (see the line above). The Wikipedia page on
   steppers cited by earlier passes is no longer used: it is tagged as needing more citations.
 - **Dielectric between levels not drawn** (on screen) in the scan; its deposition and the
