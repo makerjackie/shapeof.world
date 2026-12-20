@@ -79,9 +79,11 @@ attribute float iRadius;
 attribute vec3 iColor;
 uniform float uOutlineView;
 uniform float uSoft;
+uniform float uNearFade;
 varying vec3 vCentre;
 varying float vRadius;
 varying vec3 vColor;
+varying float vFade;
 void main() {
   float k = length(modelViewMatrix[0].xyz);
   vec4 cv = modelViewMatrix * vec4(iCentre, 1.0);
@@ -91,6 +93,10 @@ void main() {
   vCentre = cv.xyz;
   vRadius = rv;
   vColor = iColor;
+  // Neighbours dissolve as the eye comes within ~3 of their radii (eye distance, closed form):
+  // the eye ends inside the followed atom's cloud, which the bonded neighbours' van der Waals
+  // spheres overlap; drawn hard, they swept past the eye as huge flat walls (C1 review round 2).
+  vFade = mix(1.0, smoothstep(1.5 * rv, 3.2 * rv, d), uNearFade);
   vec4 mvPosition;
   if (d < re * 1.3) {
     // Eye inside the cloud: cover the screen just beyond the near plane.
@@ -131,6 +137,7 @@ uniform vec4 uSlab; // bMin, bMax, hMin, hMax (log10 bohr)
 varying vec3 vCentre;
 varying float vRadius;
 varying vec3 vColor;
+varying float vFade;
 const vec3 OUTLINE = vec3(0.018, 0.012, 0.010);
 const float CARBON_VDW_BOHR = ${(1.7e-10 / BOHR_M).toFixed(6)};
 float slabAt(float lb, float lh) {
@@ -205,7 +212,7 @@ void main() {
     vec3 cloud = mix(vColor, vec3(0.80, 0.62, 0.46), 0.5 * uSoft);
     soft = vec4(cloud * a, a);
   }
-  vec4 o = mix(hard, soft, uSoft);
+  vec4 o = mix(hard, soft, uSoft) * vFade;
   if (o.a < 0.002) discard;
   vec3 col = o.rgb / o.a;
   float fog = exp(-max(0.0, max(b, 0.0) - 1.0) / uFogLength);
@@ -270,6 +277,7 @@ export const carbonVisual: VisualFactory = (draw: FrameDraw, ctx: VisualContext)
     uFogLength: { value: 6 },
     uSat: { value: 1 },
     uSoft: { value: 0 },
+    uNearFade: { value: 0 },
     uKappa: { value: 1 },
     uF0: { value: F0 },
     uBohrPerView: { value: 1 },
@@ -286,13 +294,14 @@ export const carbonVisual: VisualFactory = (draw: FrameDraw, ctx: VisualContext)
   mesh.frustumCulled = false
   mesh.renderOrder = 2
   // The neighbours: the same shader with uSoft = 0 always (hard spheres, depth-tested).
-  const hu = { ...u, uSoft: { value: 0 }, uKappa: { value: 1 }, uOutlineView: { value: 0 } }
+  const hu = { ...u, uSoft: { value: 0 }, uNearFade: { value: 1 }, uKappa: { value: 1 }, uOutlineView: { value: 0 } }
   const hardMat: ShaderMaterial = worldMaterial({ vertexShader: CLOUD_VERT, fragmentShader: CLOUD_FRAG, uniforms: hu, transparent: true })
   hardMat.blending = CustomBlending
   hardMat.blendSrc = OneFactor
   hardMat.blendDst = OneMinusSrcAlphaFactor
   hardMat.blendSrcAlpha = OneFactor
   hardMat.blendDstAlpha = OneMinusSrcAlphaFactor
+  // Depth-written only while opaque; a neighbour dissolving near the eye must not hide the cloud.
   hardMat.depthWrite = true
   const hardMesh = new Mesh(hardGeom, hardMat)
   hardMesh.frustumCulled = false

@@ -1,6 +1,6 @@
 /**
- * The carbon-12 nucleus (c12.ts): twelve soft nucleons, each a Gaussian density with the
- * proton's rms charge radius, composited front to back along each view ray. While the whole
+ * The carbon-12 nucleus (c12.ts): twelve nucleons, each a soft-edged ball at 0.9 of the
+ * proton's rms charge radius (schematic: a nucleon has no surface), composited front to back. While the whole
  * nucleus is smaller than a pixel it is the one bright point inside the atom: every nucleon is
  * drawn at least as wide as the pixel spread (peak kept), so the point never vanishes or
  * flickers, and it grows continuously into the resolved cluster. Protons are a shade warmer
@@ -38,6 +38,7 @@ uniform vec2 uRes;
 uniform vec3 uPos[${N}];
 uniform float uProton[${N}];
 uniform float uSigma;
+uniform float uRad;
 uniform float uPsfPerDepth;
 uniform float uKappa;
 uniform float uSat;
@@ -53,12 +54,18 @@ void main() {
     vec3 c = uPos[i];
     float b = dot(dir, c);
     vec3 off = dir * b - c;
-    float s = sqrt(uSigma * uSigma + pow(uPsfPerDepth * b, 2.0));
-    float g = exp(-dot(off, off) / (2.0 * s * s));
-    float a = 1.0 - exp(-uKappa * g);
-    vec3 o2 = off / (2.0 * s);
-    float nz = sqrt(max(0.0, 1.0 - dot(o2, o2)));
-    float lit = 0.82 + 0.18 * max(0.0, dot(normalize(o2 - dir * nz + 1e-6), uSunDir));
+    // Each nucleon as a soft-edged ball at 0.9 of the proton's rms charge radius (a nucleon has
+    // no surface; drawn so the twelve can be counted, C1 review round 2). The edge softens with
+    // the pixel spread; under a pixel the ball keeps a one-pixel size, so the nucleus stays one
+    // bright point inside the atom and grows continuously into the cluster.
+    float psf = uPsfPerDepth * max(b, 0.0);
+    float R = max(uRad, 1.2 * psf);
+    float w = max(0.07 * uRad, psf);
+    float r = length(off);
+    float a = 1.0 - smoothstep(R - w, R + w, r);
+    vec3 o2 = off / R;
+    float nz = sqrt(max(0.0, 1.0 - min(dot(o2, o2), 1.0)));
+    float lit = 0.62 + 0.38 * max(0.0, dot(normalize(o2 - dir * nz + 1e-6), uSunDir)) - 0.18 * (1.0 - nz);
     vec3 col = mix(NEUTRON, PROTON, uProton[i]) * lit;
     acc += T * a * col;
     T *= 1.0 - a;
@@ -85,6 +92,7 @@ export const c12Visual: VisualFactory = (_draw: FrameDraw, ctx: VisualContext) =
     uPos: { value: pos },
     uProton: { value: new Array(N).fill(0) },
     uSigma: { value: 1 },
+    uRad: { value: 1 },
     uPsfPerDepth: { value: 0 },
     uKappa: { value: 2.5 },
     uSat: { value: 1 },
@@ -107,6 +115,7 @@ export const c12Visual: VisualFactory = (_draw: FrameDraw, ctx: VisualContext) =
     const depth = Math.max(1e-30, -M[14])
     u.uRes.value.set(fc.vp.width, fc.vp.height)
     u.uSigma.value = NUCLEON_SIGMA_FM * k
+    u.uRad.value = 0.9 * NUCLEON_SIGMA_FM * Math.sqrt(3) * k
     u.uPsfPerDepth.value = psfPx / focal
     u.uHalf.value = EXTENT_FM * k + (4 * psfPx * depth) / focal
     u.uSat.value = 1
