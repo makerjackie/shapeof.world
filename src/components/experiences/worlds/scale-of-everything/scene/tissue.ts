@@ -367,6 +367,7 @@ void main() {
     }
     gl_FragColor = vec4(sunShade(alb, nCut, 0.6, 0.2), 1.0);
   } else {
+    float ndv = clamp(dot(n, normalize(-vViewPos)), 0.0, 1.0);
     vec3 albedo = uAlbedo * (0.72 + 0.28 * sqrt(ndv));
     gl_FragColor = vec4(sunShade(albedo, n, 0.6, 0.2), 1.0);
   }
