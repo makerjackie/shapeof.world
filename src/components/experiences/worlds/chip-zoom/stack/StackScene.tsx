@@ -652,7 +652,7 @@ function Rig({ shot, playing, reduced, uniforms, revision, onInteract, onZoomPas
   aspectRef.current = aspect
   const goalFor = useCallback((s: Shot, a: number) => {
     const state = poseToState(debugPose && s === shot ? debugPose : poseFor(s, a))
-    if (s === 'die' && !(debugPose && s === shot)) state.fov = coverFov(state.fov, a)
+    if (s === OPENING_SHOT && !(debugPose && s === shot)) state.fov = coverFov(state.fov, a)
     return state
   }, [debugPose, shot])
   const goal = useMemo(() => goalFor(shot, aspect), [goalFor, shot, aspect])

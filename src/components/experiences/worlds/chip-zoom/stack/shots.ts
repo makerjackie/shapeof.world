@@ -61,7 +61,7 @@ export const PORTRAIT_POSES: Record<Shot, ShotPose> = {
 export function poseFor(shot: Shot, aspect: number): ShotPose {
   if (aspect < 0.8) return PORTRAIT_POSES[shot]
   // The opening matches its poster at any aspect (see coverFov), so it is not refitted.
-  if (shot === 'die') return POSES.die
+  if (shot === OPENING_SHOT) return POSES[OPENING_SHOT]
   return fitPose(POSES[shot], aspect)
 }
 
