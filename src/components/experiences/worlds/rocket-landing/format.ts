@@ -3,9 +3,15 @@
 /** The typographic minus (U+2212), used for every negative number on screen. */
 export const MINUS = '−'
 
-/** Mission clock: T+m:ss (or T−… before liftoff). */
-export function missionClock(seconds: number): string {
+/** Mission clock: T+m:ss (or T−… before liftoff); `tenths` adds the tenth of a second (T+2:24.9). */
+export function missionClock(seconds: number, tenths = false): string {
   const sign = seconds < 0 ? MINUS : '+'
+  if (tenths) {
+    const total = Math.floor(Math.abs(seconds) * 10 + 1e-6)
+    const minutes = Math.floor(total / 600)
+    const rest = total - minutes * 600
+    return `T${sign}${minutes}:${String(Math.floor(rest / 10)).padStart(2, '0')}.${rest % 10}`
+  }
   const total = Math.floor(Math.abs(seconds))
   const minutes = Math.floor(total / 60)
   const rest = total % 60

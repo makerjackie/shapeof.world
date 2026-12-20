@@ -1,7 +1,6 @@
 import { useMemo } from 'react'
 
-import { useExperienceI18n } from '~/i18n/experience'
-
+import { usePilotText } from './pilot-copy'
 import { fallState, heldMoment, windowInGame, type PilotRun, type PilotSetup } from './play-mode'
 
 /**
@@ -44,7 +43,7 @@ function thin<P extends { t: number }>(points: ReadonlyArray<P>, every = 0.2): A
 export type ChartAttempt = { run: PilotRun; tone: 'you' | 'other' | 'auto' }
 
 export function PilotChart({ setup, attempts, show }: { setup: PilotSetup; attempts: ReadonlyArray<ChartAttempt>; show: 'moment' | 'window' }) {
-  const tx = useExperienceI18n()
+  const tx = usePilotText()
   const fall = useMemo(() => {
     const points: Array<{ t: number; h: number; v: number }> = []
     for (let t = 0; t < setup.unlitImpact; t += 0.25) {
@@ -120,7 +119,7 @@ const tx0 = (t: number) => TPAD.left + (Math.min(T1, Math.max(0, t)) / T1) * (TW
 const ky = (k: number) => TPAD.top + (1 - (Math.min(1.02, Math.max(0.56, k)) - 0.56) / (1.02 - 0.56)) * (TH - TPAD.top - TPAD.bottom)
 
 export function ThrottleChart({ attempts }: { attempts: ReadonlyArray<ChartAttempt> }) {
-  const tx = useExperienceI18n()
+  const tx = usePilotText()
   return (
     <svg className="rl-pilot-chart rl-pilot-throttle" viewBox={`0 0 ${TW} ${TH}`} role="img" aria-label={tx('油门随时间：你的那次和自动控制')}>
       {[0.6, 0.8, 1].map((k) => (

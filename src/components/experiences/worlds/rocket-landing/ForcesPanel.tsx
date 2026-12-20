@@ -39,7 +39,11 @@ export function ForcesPanel({ forces, landing, onClose }: { forces: Forces; land
       ? tx('竖直向上')
       : `${tx('偏离竖直')} ${Math.round(lean.degrees)}°${lean.toward === 'back' ? tx('，偏向发射场') : tx('，偏向下游')}`
   const engineOn = forces.thrust > 0
-  const curvature = (forces.velocityEast * forces.velocityEast) / (EARTH.radius + forces.altitude)
+  const radius = EARTH.radius + forces.altitude
+  const curvature = (forces.velocityEast * forces.velocityEast) / radius
+  // The horizontal readout turns too: it changes by −v_up·v_east ÷ r more than the panel's
+  // horizontal acceleration (r4 science review: 0.0 on the panel, −0.3 m/s a second on screen).
+  const turning = -(forces.velocityUp * forces.velocityEast) / radius
   return (
     <section className={`rl-panel rl-forces ${more ? 'is-more' : ''}`} aria-label={tx('受力')}>
       <header className="rl-panel-head">
@@ -92,23 +96,24 @@ export function ForcesPanel({ forces, landing, onClose }: { forces: Forces; land
         <li className="rl-axis-legend">{tx('↑ 向上为正 · → 飞向下游为正')}</li>
         <li>
           {tx('合力 = 各个力相加；加速度 = 合力 ÷ 质量')} <b>{fixed(table.massTonnes, 1)} t</b>
+          <span className="rl-tbd">{tx('（待核对）')}</span>
         </li>
         <li>
           {tx('速度')} ↑ <b>{signed(forces.velocityUp, 1)}</b> · → <b>{signed(forces.velocityEast, 1)}</b> m/s
         </li>
         {engineOn ? (
           <li className="rl-more">
-            {tx('总推力')} <b>{thousands(forces.thrust / 1000)} kN</b>
+            {tx('总推力')} <b>{thousands(table.totalThrust)} kN</b>
             {forces.altitude > VACUUM_THRUST_HEIGHT ? <span className="rl-tbd">{tx('（按单台真空推力 914 kN 算，待核对）')}</span> : null} · {direction} ·{' '}
-            {tx('总推力 ÷ 重力')} <b>{fixed(forces.thrustToWeight, 2)}</b>
+            {tx('总推力 ÷ 重力')} <b>{fixed(table.thrustToWeight, 2)}</b>
           </li>
         ) : (
           <li>{tx('发动机关着，推力为零。')}</li>
         )}
         {landing && engineOn ? (
           <li className="rl-forces-key">
-            {tx('最小推力（一台，最低档）')} <b>{thousands(forces.minThrust / 1000)} kN</b> · {tx('最小推力 ÷ 重力')}{' '}
-            <b>{fixed(forces.minThrustToWeight, 2)}</b> &gt; 1
+            {tx('最小推力（一台，最低档）')} <b>{thousands(table.minThrust)} kN</b> · {tx('最小推力 ÷ 重力')}{' '}
+            <b>{fixed(table.minThrustToWeight, 2)}</b> &gt; 1
           </li>
         ) : null}
         {forces.contact === 'stroke' ? (
@@ -128,12 +133,15 @@ export function ForcesPanel({ forces, landing, onClose }: { forces: Forces; land
             {tx('其他资料写最低约 40%：按那样算，触地时最小推力 ÷ 重力约 1.3，还是悬停不了。')}
           </li>
         ) : null}
-        {forces.retro ? <li className="rl-more">{tx('* 逆着气流喷火时只算 25% 阻力（示意，亚声速段沿用）。')}</li> : null}
+        {/* Short, and kept when the notes fold (a projector at 150-200 %): this one is 示意. */}
+        {forces.retro ? <li>{tx('* 逆着气流喷火时只算 25% 阻力（示意，亚声速段沿用）。')}</li> : null}
         {Math.abs(forces.velocityEast) > CURVATURE_NOTE_SPEED ? (
           <li className="rl-more">
             {templateParts(
-              tx('水平速度大时，“上升 / 下降”读数每秒的变化比这里的竖直加速度多 v水平² ÷ r（现在约 {curvature} m/s²）：箭在地球上方移动，“竖直”方向跟着转。'),
-              { curvature: fixed(curvature, 1) },
+              tx(
+                '水平速度大时，读数每秒的变化和这里的加速度差一点：“上升 / 下降”多 v水平² ÷ r（现在约 {curvature} m/s²），水平速度多 −v上升·v水平 ÷ r（约 {turning} m/s²）。箭在地球上方移动，“竖直”和“水平”的方向跟着转。',
+              ),
+              { curvature: fixed(curvature, 1), turning: fixed(turning, 1) },
             ).map((part, index) => (part.value ? <b key={index}>{part.text}</b> : part.text))}
           </li>
         ) : null}

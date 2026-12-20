@@ -126,8 +126,13 @@ export function retrogradeAngle(state: Planar): number {
 
 type Extra = { engines: number; throttle: number; attitude: number; gridFins: number; legs: number; stack: number }
 
-/** Discrete channels hold the earlier value between samples instead of blending. */
-const STEPPED: ReadonlySet<Channel> = new Set<Channel>(['engines', 'stack'])
+/**
+ * Discrete channels hold the earlier value between samples instead of blending. The throttle
+ * too: the integrator holds each command for its whole step, and blending across a shutdown
+ * showed a sample the engines never flew (r4 science review: "79 %" in the last tenth of a
+ * second of the boostback).
+ */
+const STEPPED: ReadonlySet<Channel> = new Set<Channel>(['engines', 'throttle', 'stack'])
 
 /** Keeps every integrator state with its time, then resamples onto a uniform grid. */
 class Recorder {

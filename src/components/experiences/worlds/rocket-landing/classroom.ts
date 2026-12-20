@@ -10,18 +10,29 @@
 import { forceTable } from './force-panel'
 import { fillTemplate, fixed, MINUS, signed, thousands } from './format'
 import { forcesAt, sampleMission, type Mission } from './mission'
+import { heldMoment, pilotSetup, replay, summarize, type PilotLevel } from './play-mode'
 
 /** Land just after an event, as the phase buttons do. */
 const EVENT_LEAD = 0.25
+/** Question 2 lights the engine this many seconds before level 1's one moment. */
+const Q2_EARLY = -3
 
-/** A moment a question's button opens, paused, with the forces panel. */
+/** A moment a question's button opens, paused, with the forces panel; or an attempt in the game. */
 export type ClassroomMoment = {
-  /** Mission time, s, to one decimal (as a share link carries it). */
+  /** Mission time, s, to one decimal (as a share link carries it). Unused for a game attempt. */
   t: number
-  /** Camera: far (`phone`) sees the stage in the last seconds; free (`orbit`) earlier. */
-  camera: 'phone' | 'orbit'
+  /**
+   * Camera: far (`phone`) sees the stage in the last seconds; free (`orbit`) or onboard (`top`,
+   * looking down the body at the flame) earlier.
+   */
+  camera: 'phone' | 'orbit' | 'top'
   /** Button label (Chinese source, translated at render). */
   label: string
+  /**
+   * Opens "你来点火" at this level with the engine lit this long after the one moment that lands
+   * (negative: before), paused where the outcome happens, the result card open.
+   */
+  play?: { level: PilotLevel; fromBest: number }
 }
 
 export type ClassroomQuestion = {
@@ -41,9 +52,9 @@ export const CLASSROOM_TEMPLATES = {
       '拖到距触地 20 秒，打开“受力”：向上那一行推力 {thrust}、重力 {gravity}、阻力 {drag} 千牛，合力 {net} 千牛，质量 {mass} 吨。加速度是多少？再把时间轴往后拖 5 秒，下降速度从 {sink0} 变成 {sink5} 米每秒，对得上吗？',
   },
   2: {
-    title: '为什么悬停不了',
+    title: '为什么早点火反而落不下来',
     template:
-      '着陆点火刚开始时“最小推力 ÷ 重力”是 {start}，触地前是 {end}：最小推力从 {thrust0} 降到 {thrust1} 千牛，重力从 {weight0} 降到 {weight1} 千牛。这个比为什么越来越大？要能悬停，需要什么条件？',
+      '在“你来点火”第一关（油门固定在 {k}），比最佳时刻早 {d} 秒点火：箭体在 {stop} 米高处速度就到了零，接着往上飞。那一刻最小推力 {fmin} 千牛，重力 {w} 千牛。为什么它停住以后不能悬停，只能往上飞？参考飞行里，着陆点火刚开始时“最小推力 ÷ 重力”是 {start}，触地前是 {end}，这个比为什么越来越大？要能悬停，需要什么条件？',
   },
   3: {
     title: '返航点火的动量',
@@ -80,11 +91,15 @@ export function classroomQuestions(mission: Mission): Array<ClassroomQuestion> {
   const t1 = forceTable(f1)
   const up = (id: string) => t1.rows.find((row) => row.id === id)?.up ?? 0
 
-  // 2. Lowest thrust over weight as the landing burn lights, and just before touchdown.
+  // 2. The game, level 1, lit 3 s before the one moment that lands: it stops in the air and
+  // climbs; and the lowest thrust over weight as the reference burn lights and just before
+  // touchdown, divided as the screen shows the two numbers.
+  const setup = pilotSetup(mission)
+  const early = summarize(replay(setup, 1, heldMoment(setup).best + Q2_EARLY))
   const q2a = tenth(events.landingBurn + EVENT_LEAD)
   const q2b = tenth(events.touchdown - 0.1)
-  const f2a = forcesAt(mission, q2a)
-  const f2b = forcesAt(mission, q2b)
+  const t2a = forceTable(forcesAt(mission, q2a))
+  const t2b = forceTable(forcesAt(mission, q2b))
 
   // 3. The boostback: thrust along the ground, the horizontal speed before and after.
   const q3a = tenth(events.boostback + EVENT_LEAD)
@@ -119,16 +134,19 @@ export function classroomQuestions(mission: Mission): Array<ClassroomQuestion> {
       id: 2,
       ...CLASSROOM_TEMPLATES[2],
       values: {
-        start: fixed(f2a.minThrustToWeight, 2),
-        end: fixed(f2b.minThrustToWeight, 2),
-        thrust0: thousands(f2a.minThrust / 1000),
-        thrust1: thousands(f2b.minThrust / 1000),
-        weight0: thousands(f2a.weight / 1000),
-        weight1: thousands(f2b.weight / 1000),
+        k: `${Math.round(setup.heldThrottle * 100)}%`,
+        d: `${Math.abs(Q2_EARLY)}`,
+        stop: `${Math.round(early.stopAltitude ?? 0)}`,
+        fmin: thousands((early.minThrust ?? 0) / 1000),
+        w: thousands((early.weight ?? 0) / 1000),
+        start: fixed(t2a.minThrustToWeight, 2),
+        end: fixed(t2b.minThrustToWeight, 2),
       },
       moments: [
-        // Before the last 20 s the ship cameras film nothing: the free camera frames the stage.
-        { t: q2a, camera: 'orbit', label: '着陆点火开始' },
+        { t: 0, camera: 'phone', label: '试一试：早 3 秒点火', play: { level: 1, fromBest: Q2_EARLY } },
+        // Before the last 20 s the ship cameras film nothing: the onboard camera looks down the
+        // body at the flame (the free camera's view put it behind the readouts: r4 review).
+        { t: q2a, camera: 'top', label: '着陆点火开始' },
         { t: q2b, camera: 'phone', label: '触地前' },
       ],
     },
@@ -136,7 +154,8 @@ export function classroomQuestions(mission: Mission): Array<ClassroomQuestion> {
       id: 3,
       ...CLASSROOM_TEMPLATES[3],
       values: {
-        duration: thousands(mission.boostback.end - mission.boostback.start),
+        // To a tenth, as the jump buttons show the two moments (r4 review: 38 against 2:24 → 3:03).
+        duration: fixed(mission.boostback.end - mission.boostback.start, 1),
         thrust: signed(f3.rows.find((row) => row.id === 'thrust')?.along ?? 0),
         vh0,
         vh1,

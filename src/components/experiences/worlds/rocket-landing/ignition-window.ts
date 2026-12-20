@@ -19,6 +19,7 @@
 import { COAST, RETURNING_STAGE, stepVertical, type Vertical } from './flight-model'
 import { DEFAULT_LANDING, ignitionWindow, type IgnitionWindow, type LandingSetup, type WindowPoint } from './landing-burn'
 import { sampleMission, type Mission } from './mission'
+import { AERO } from './vehicle-spec'
 
 /** Grid of the window chart, s around the reference ignition. */
 export const WINDOW_GRID = { from: -14, to: 14, step: 1 } as const
@@ -71,14 +72,25 @@ export type ReferenceWindow = IgnitionWindow & {
   propellantOnBoard: number
 }
 
-const cache = new Map<number, ReferenceWindow>()
+const cache = new Map<string, ReferenceWindow>()
 
 /** The window around the reference ignition. About 30 ms on a laptop; cached per mission. */
 export function referenceWindow(mission: Mission): ReferenceWindow {
-  const hit = cache.get(mission.landing.ignition)
+  return referenceWindowWithDrag(mission, AERO.retroDragFactor)
+}
+
+/**
+ * The same window with another share of the drag kept while the engine fires against the
+ * airflow (示意 in the model, 25 %). The early end depends on it (r4 science review): with 50 %
+ * the stage keeps more of the air's braking, needs less throttle, and lit early it is the lowest
+ * setting, not the propellant, that runs out of room.
+ */
+export function referenceWindowWithDrag(mission: Mission, retroDragFactor: number): ReferenceWindow {
+  const key = `${mission.landing.ignition}:${retroDragFactor}`
+  const hit = cache.get(key)
   if (hit) return hit
   const fall = referenceFall(mission)
-  const setup: LandingSetup = { ...DEFAULT_LANDING, dt: WINDOW_DT }
+  const setup: LandingSetup = { ...DEFAULT_LANDING, dt: WINDOW_DT, vehicle: { ...RETURNING_STAGE, retroDragFactor } }
   const window = ignitionWindow(fall.stateAt, setup, WINDOW_GRID)
   const reference = fall.stateAt(0)
   const result: ReferenceWindow = {
@@ -89,7 +101,7 @@ export function referenceWindow(mission: Mission): ReferenceWindow {
     lateAltitude: fall.stateAt(window.late).h,
     propellantOnBoard: reference.m - setup.vehicle.dryMass,
   }
-  cache.set(mission.landing.ignition, result)
+  cache.set(key, result)
   return result
 }
 

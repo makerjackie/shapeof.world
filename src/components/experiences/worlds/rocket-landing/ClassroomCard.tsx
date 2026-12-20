@@ -2,6 +2,7 @@ import { useExperienceI18n } from '~/i18n/experience'
 
 import { CLASSROOM_NOTE, type ClassroomMoment, type ClassroomQuestion } from './classroom'
 import { missionClock, templateParts } from './format'
+import { usePilotText } from './pilot-copy'
 
 /**
  * The classroom card (the 课堂 button): the three questions of the catalog entry, one at a time,
@@ -25,6 +26,7 @@ export function ClassroomCard({
   onClose: () => void
 }) {
   const tx = useExperienceI18n()
+  const px = usePilotText()
   const question = questions.find((q) => q.id === active) ?? questions[0]
   return (
     <section className="rl-class" aria-label={tx('课堂讨论')}>
@@ -50,13 +52,13 @@ export function ClassroomCard({
       <div className="rl-class-moments" role="group" aria-label={tx('跳到这一刻')}>
         {question.moments.map((moment) => (
           <button
-            key={moment.t}
+            key={moment.label}
             type="button"
-            aria-pressed={Math.abs(time - moment.t) < 0.05}
+            aria-pressed={moment.play ? false : Math.abs(time - moment.t) < 0.05}
             onClick={() => onMoment(moment)}
           >
             <span aria-hidden="true">▸ </span>
-            {tx(moment.label)} <small>{missionClock(moment.t)}</small>
+            {tx(moment.label)} <small>{moment.play ? px('你来点火') : missionClock(moment.t, true)}</small>
           </button>
         ))}
       </div>

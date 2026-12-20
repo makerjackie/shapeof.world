@@ -4,7 +4,7 @@ import { useExperienceI18n } from '~/i18n/experience'
 
 import { fixed, MINUS, templateParts } from './format'
 import { COMPARE_OFFSETS, compareIgnition, type CompareCase, type CompareOffset } from './ignition-compare'
-import { QUOTED_OFFSETS, referenceWindow, windowPoint, type ReferenceWindow } from './ignition-window'
+import { QUOTED_OFFSETS, referenceWindow, referenceWindowWithDrag, windowPoint, type ReferenceWindow } from './ignition-window'
 import type { Mission } from './mission'
 
 /** Which page of the panel: the window (throttle free) or the special case (throttle held). */
@@ -44,22 +44,32 @@ function curve(points: ReferenceWindow['points'], from: number, to: number): str
   return d
 }
 
+/** The other share of the drag the panel compares against (the model keeps 25 %; 示意). */
+const ALT_DRAG = 0.5
+
 function WindowView({ mission }: { mission: Mission }) {
   const tx = useExperienceI18n()
-  // About 30-70 ms of arithmetic: let the panel open first.
-  const [data, setData] = useState<ReferenceWindow | null>(null)
+  // About 30-70 ms of arithmetic each: let the panel open first.
+  const [data, setData] = useState<{ main: ReferenceWindow; alt: ReferenceWindow } | null>(null)
   useEffect(() => {
-    const id = window.setTimeout(() => setData(referenceWindow(mission)), 16)
+    const id = window.setTimeout(() => setData({ main: referenceWindow(mission), alt: referenceWindowWithDrag(mission, ALT_DRAG) }), 16)
     return () => window.clearTimeout(id)
   }, [mission])
   if (!data) return <p className="rl-compare-axes">{tx('正在计算…')}</p>
-  const at = (offset: number) => windowPoint(data, offset)?.throttle ?? NaN
-  const first = data.points.find((p) => p.verdict === 'ok')?.offset ?? 0
-  const last = [...data.points].reverse().find((p) => p.verdict === 'ok')?.offset ?? 0
+  const { main, alt } = data
+  const at = (offset: number) => windowPoint(main, offset)?.throttle ?? NaN
+  const first = main.points.find((p) => p.verdict === 'ok')?.offset ?? 0
+  const last = [...main.points].reverse().find((p) => p.verdict === 'ok')?.offset ?? 0
+  const bandTop = WIN.top
+  const bandHeight = WIN.h - WIN.top - WIN.bottom
+  // The ends of the window say what closes them, so the early end does not read as the 60 % line.
+  const earlyLabel = main.earlyLimit === 'propellant' ? tx('推进剂用完') : main.earlyLimit === 'early' ? tx('最低档也嫌大') : ''
+  const lateLabel = main.lateLimit === 'late' ? tx('满油门不够') : ''
   return (
     <>
       <svg viewBox={`0 0 ${WIN.w} ${WIN.h}`} role="img" aria-label={tx('点火时刻和落稳要的油门：中间一段在 60% 到 100% 之间，就是窗口')}>
-        <rect x={wx(data.early)} y={WIN.top} width={wx(data.late) - wx(data.early)} height={WIN.h - WIN.top - WIN.bottom} className="rl-window-band" />
+        <rect x={wx(alt.early)} y={bandTop} width={wx(alt.late) - wx(alt.early)} height={bandHeight} className="rl-window-alt" />
+        <rect x={wx(main.early)} y={bandTop} width={wx(main.late) - wx(main.early)} height={bandHeight} className="rl-window-band" />
         {[0.6, 1].map((k) => (
           <g key={k}>
             <line x1={WIN.left} x2={WIN.w - WIN.right} y1={wy(k)} y2={wy(k)} className="rl-chart-limit" />
@@ -73,22 +83,32 @@ function WindowView({ mission }: { mission: Mission }) {
             {t === 0 ? '0' : `${t < 0 ? MINUS : '+'}${Math.abs(t)}`}
           </text>
         ))}
-        <path d={curve(data.points, WIN.t0, first)} className="rl-chart-early is-out" />
-        <path d={curve(data.points, last, WIN.t1)} className="rl-chart-late is-out" />
-        <path d={curve(data.points, first, last)} className="rl-chart-on" />
+        <path d={curve(main.points, WIN.t0, first)} className={main.earlyLimit === 'propellant' ? 'rl-chart-out' : 'rl-chart-early is-out'} />
+        <path d={curve(main.points, last, WIN.t1)} className="rl-chart-late is-out" />
+        <path d={curve(main.points, first, last)} className="rl-chart-on" />
         {QUOTED_OFFSETS.map((offset) => (
           <circle key={offset} cx={wx(offset)} cy={wy(at(offset))} r={3.5} className="rl-chart-quoted" />
         ))}
         <circle cx={wx(0)} cy={wy(at(0))} r={4.5} className="rl-chart-on-dot" />
-        <text x={(wx(data.early) + wx(data.late)) / 2} y={WIN.top + 15} textAnchor="middle" className="rl-chart-label rl-chart-window">
+        <text x={(wx(main.early) + wx(main.late)) / 2} y={bandTop + 15} textAnchor="middle" className="rl-chart-label rl-chart-window">
           {tx('窗口')}
         </text>
+        {earlyLabel ? (
+          <text x={wx(main.early) - 4} y={bandTop + 15} textAnchor="end" className="rl-chart-label rl-chart-end">
+            {earlyLabel}
+          </text>
+        ) : null}
+        {lateLabel ? (
+          <text x={wx(main.late) + 4} y={wy(1) - 6} textAnchor="start" className="rl-chart-label rl-chart-end">
+            {lateLabel}
+          </text>
+        ) : null}
       </svg>
-      <p className="rl-compare-axes rl-more">{tx('横轴：比参考飞行早（−）或晚（+）几秒点火；纵轴：落稳要的油门。')}</p>
+      <p className="rl-compare-axes rl-more">{tx('横轴：比参考飞行早（−）或晚（+）几秒点火；纵轴：落稳要的油门。绿色是窗口；虚线框是点火后阻力留 50% 时的窗口。')}</p>
       <p className="rl-compare-key">
         <Sentence
           text={tx('提前 {early} 秒到推迟 {late} 秒点火都能落稳（离海面 {high} 到 {low} 千米）。参考飞行在 {ref} 千米点火。')}
-          values={{ early: seconds(data.early), late: seconds(data.late), high: kilometres(data.earlyAltitude), low: kilometres(data.lateAltitude), ref: kilometres(data.ignitionAltitude) }}
+          values={{ early: seconds(main.early), late: seconds(main.late), high: kilometres(main.earlyAltitude), low: kilometres(main.lateAltitude), ref: kilometres(main.ignitionAltitude) }}
         />
       </p>
       <p className="rl-compare-lead">
@@ -97,9 +117,19 @@ function WindowView({ mission }: { mission: Mission }) {
           values={{ k1: percent(at(-2)), k0: percent(at(0)), k2: percent(at(2)), k3: percent(at(10)) }}
         />
       </p>
+      {/* Kept when the notes fold: the early end is a model choice, said here in so many words. */}
+      <p className="rl-compare-sensitive">
+        <Sentence
+          text={tx('早端取决于两个示意数：点火后阻力只留 25%，点火时还剩 {fuel} 吨推进剂。阻力留 50% 时，窗口变成提前 {early50} 秒到推迟 {late50} 秒，早端卡在最低档 60%。')}
+          values={{ fuel: fixed(main.propellantOnBoard / 1000, 2), early50: fixed(Math.abs(alt.early), 1), late50: fixed(alt.late, 1) }}
+        />
+      </p>
       <ul className="rl-compare-why rl-more">
         <li className="is-early">
-          <Sentence text={tx('太早：烧得久，一部分推进剂只用来托住重量，剩下的 {fuel} 吨不够烧到底。')} values={{ fuel: fixed(data.propellantOnBoard / 1000, 1) }} />
+          <Sentence
+            text={tx('太早：烧得久，多出来的时间要托住重量；原本空气白给的刹车，也被火焰顶掉了大半（模型只留 25%）。剩下的 {fuel} 吨不够烧到底。')}
+            values={{ fuel: fixed(main.propellantOnBoard / 1000, 2) }}
+          />
         </li>
         <li className="is-late">{tx('太晚：开到 100% 也减不下来，撞上甲板。')}</li>
       </ul>

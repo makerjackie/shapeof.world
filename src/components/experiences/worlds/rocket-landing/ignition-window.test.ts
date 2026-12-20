@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { burnNeed, DEFAULT_LANDING, guidedBurn, ignitionWindow, simulateIgnition } from './landing-burn'
 import { referenceBurnThrottle } from './ignition-compare'
-import { QUOTED_OFFSETS, referenceFall, referenceWindow, WINDOW_DT, windowPoint } from './ignition-window'
+import { QUOTED_OFFSETS, referenceFall, referenceWindow, referenceWindowWithDrag, WINDOW_DT, windowPoint } from './ignition-window'
 import { buildReferenceMission } from './mission'
 import { GUIDE_STOPS } from './RocketGuide'
 import { LANDING, MERLIN_DERIVED } from './vehicle-spec'
@@ -105,5 +105,19 @@ describe('the ignition window around the reference landing burn', () => {
     const finer = ignitionWindow(fall.stateAt, fine, { from: -10, to: 12, step: 0.25 })
     expect(Math.abs(finer.early - window.early)).toBeLessThan(0.1)
     expect(Math.abs(finer.late - window.late)).toBeLessThan(0.1)
+  })
+})
+
+describe('how much the early end leans on the drag model (r4 science review)', () => {
+  it('closes on the propellant with 25 % of the drag kept, and on the lowest setting with 50 %', () => {
+    expect(window.earlyLimit).toBe('propellant')
+    const half = referenceWindowWithDrag(mission, 0.5)
+    expect(half.earlyLimit).toBe('early')
+    expect(half.early).toBeGreaterThan(-2)
+    expect(half.early).toBeLessThan(-0.5)
+    expect(half.late).toBeGreaterThan(10.8)
+    expect(half.late).toBeLessThan(11.6)
+    // The late end barely moves: it is full throttle that runs out there.
+    expect(Math.abs(half.late - window.late)).toBeLessThan(1.2)
   })
 })
