@@ -46,6 +46,7 @@ def parse():
     p.add_argument('--noemit', action='store_true', help='no flame light (B keeps -Y)')
     p.add_argument('--prefix', default='')
     p.add_argument('--blur', type=float, default=0.0, help='Gaussian sigma (px) on the light maps (path-tracing noise)')
+    p.add_argument('--eblur', type=float, default=0.0, help='Gaussian sigma (px) on flame light and coverage (render noise finer than the simulation cells)')
     return p.parse_args(argv)
 
 
@@ -78,6 +79,24 @@ def load(path):
     bpy.data.images.remove(img)
     # Blender rows run bottom-up; flip to top-down.
     return a.reshape(h, w, 4)[::-1].copy()
+
+
+def upsample(img, h, w):
+    """Bilinear resize of an (H, W, C) array to (h, w, C), pixel centres aligned."""
+    H, W = img.shape[:2]
+    if (H, W) == (h, w):
+        return img
+    ys = np.clip((np.arange(h) + 0.5) * H / h - 0.5, 0, H - 1)
+    xs = np.clip((np.arange(w) + 0.5) * W / w - 0.5, 0, W - 1)
+    y0 = np.floor(ys).astype(int)
+    x0 = np.floor(xs).astype(int)
+    y1 = np.minimum(y0 + 1, H - 1)
+    x1 = np.minimum(x0 + 1, W - 1)
+    fy = (ys - y0)[:, None, None]
+    fx = (xs - x0)[None, :, None]
+    top = img[y0][:, x0] * (1 - fx) + img[y0][:, x1] * fx
+    bottom = img[y1][:, x0] * (1 - fx) + img[y1][:, x1] * fx
+    return top * (1 - fy) + bottom * fy
 
 
 def srgb_encode(x):
@@ -122,6 +141,18 @@ def main():
                 w = (i + 1) / (k + 1)  # share of the frame's own content
                 seq[i] = seq[i] * w + seq[n + i] * (1 - w)
             del seq[n:]
+    if E is not None and a.eblur > 0:
+        E = [blur(f, a.eblur) for f in E]
+    # Light maps may be rendered smaller than the flame pass (light is smooth; more samples for the
+    # time): bring them to the flame pass's size and re-premultiply with its sharper coverage.
+    if E is not None and E[0].shape[:2] != A[0].shape[:2]:
+        h, w = E[0].shape[:2]
+        for seq in (A, B):
+            for i, f in enumerate(seq):
+                big = upsample(f, h, w)
+                straight = big[..., :3] / np.maximum(big[..., 3:4], 0.02)
+                cov = np.clip(E[i][..., 3:4], 0.0, 1.0)
+                seq[i] = np.concatenate([straight * cov, cov], axis=-1)
     h, w, _ = A[0].shape
     lights = np.concatenate([np.stack([f[..., :3] for f in A]).reshape(-1), np.stack([f[..., :3] for f in B]).reshape(-1)])
     lit = lights[lights > 1e-5]

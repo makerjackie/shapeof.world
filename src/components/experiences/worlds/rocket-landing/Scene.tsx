@@ -14,6 +14,7 @@ import { ambientPressure, P0 } from './atmosphere'
 import { bakeNoise3D, captureSkyEnvironment } from './bake'
 import { buildBooster, ggExitLocal } from './booster'
 import { buildClouds } from './clouds'
+import { buildDeckVfx } from './deck-vfx'
 import { buildDroneship } from './droneship'
 import { OnboardLensEffect, SanitizeEffect, SunFlareEffect } from './effects'
 import { sampleMission, type Mission } from './mission'
@@ -339,6 +340,9 @@ function LandingRig(props: RigProps) {
   const droneship = useMemo(() => buildDroneship(gl, quality), [gl, quality])
   const plumes = useMemo(() => [buildPlume(quality, noise.texture), buildPlume(quality, noise.texture), buildPlume(quality, noise.texture)], [quality, noise])
   const particles = useMemo(() => buildParticles(gl, quality), [gl, quality])
+  // Deck fire, smoke and steam from simulated flipbooks; until they load (or with ?rlq=novfx) the
+  // volume fire and the procedural puffs above stand in.
+  const deckVfx = useMemo(() => buildDeckVfx(QUALITY_FLAGS.has('novfx') ? 'off' : quality), [quality])
   const clouds = useMemo(() => buildClouds(gl, quality), [gl, quality])
   const waves = useMemo(() => new OceanWaves(gl, mobile ? 128 : 256, 250), [gl, mobile])
   const ocean = useMemo(() => {
@@ -388,6 +392,7 @@ function LandingRig(props: RigProps) {
       droneship.dispose()
       plumes.forEach((p) => p.dispose())
       particles.dispose()
+      deckVfx.dispose()
       clouds.dispose()
       waves.dispose()
       ocean.geometry.dispose()
@@ -395,7 +400,7 @@ function LandingRig(props: RigProps) {
       sun.dispose()
       noise.dispose()
     },
-    [booster, droneship, plumes, particles, clouds, waves, ocean, sun, noise],
+    [booster, droneship, plumes, particles, deckVfx, clouds, waves, ocean, sun, noise],
   )
 
   // Wire the precomputed atmosphere into the sun light and the sea.
@@ -609,7 +614,7 @@ function LandingRig(props: RigProps) {
       const on = i < shown.length && !QUALITY_FLAGS.has('noplume')
       plume.jet.visible = on
       plume.gg.visible = on && i === 0 && lit < 3 && tier.current.level === 0
-      plume.wall.visible = i === 0 && !QUALITY_FLAGS.has('noplume') && (deckFire > 0.002 || smoke > 0.01)
+      plume.wall.visible = i === 0 && !QUALITY_FLAGS.has('noplume') && !deckVfx.ready && (deckFire > 0.002 || smoke > 0.01)
       if (plume.wall.visible) {
         plume.wall.position.set(scratch.emitter.center.x, 0.02, scratch.emitter.center.z)
         plume.wall.updateMatrixWorld()
@@ -651,7 +656,8 @@ function LandingRig(props: RigProps) {
       const jetMat = plume.materials[0]
       jetMat.uniforms.uThrottle.value = 0.55 + 0.45 * Math.min(1, sample.throttle / 0.7)
       jetMat.uniforms.uIntensity.value = FX.jet
-      jetMat.uniforms.uImpinge.value = impinge
+      // With the simulated sheet of fire on the deck, the jet's own glow where it lands is mostly its.
+      jetMat.uniforms.uImpinge.value = impinge * (deckVfx.ready ? 0.35 : 1)
       jetMat.uniforms.uSqueeze.value = squeeze
       plume.jet.updateMatrixWorld()
       scratch.m.copy(plume.jet.matrixWorld).invert()
@@ -692,7 +698,7 @@ function LandingRig(props: RigProps) {
     }
     if (deckFire > 0 && ship.current) {
       deckLight.position.copy(scratch.v.set(scratch.emitter.center.x, 1.5, scratch.emitter.center.z).applyMatrix4(ship.current.matrixWorld))
-      deckLight.intensity = DECK_LIGHT * FX.deckLight * sunE * deckFire * flicker
+      deckLight.intensity = DECK_LIGHT * FX.deckLight * sunE * deckFire * (deckVfx.ready ? deckVfx.fireLight : flicker)
     } else deckLight.intensity = 0
 
     // Sea: waves and the flame's light on the water.
@@ -719,7 +725,7 @@ function LandingRig(props: RigProps) {
     }
 
     // Particles follow simulation time only.
-    if (nearShip) particles.advance(time, (at) => emitterAt(mission, at, scratch.probe))
+    if (nearShip && !deckVfx.ready) particles.advance(time, (at) => emitterAt(mission, at, scratch.probe))
     else particles.reset()
 
     // Sun light: colour from the atmosphere, and a shadow box fitted to the shot.
@@ -932,8 +938,27 @@ function LandingRig(props: RigProps) {
       props.flare.sunRadius = 0.00465 / (2 * Math.tan(((camera.fov * Math.PI) / 180) / 2))
     }
 
+    // Deck fire, smoke and steam from the flipbooks (deck-vfx.ts), placed for this camera.
+    if (ship.current) {
+      deckVfx.update({
+        time,
+        fxTime: props.reducedMotion ? 3.7 : state.clock.elapsedTime,
+        camera,
+        nearShip: scratch.nearShip && ship.current.visible,
+        emitter: scratch.emitter,
+        stateAt: (at) => emitterAt(mission, at, scratch.probe),
+        deckFire: scratch.deckGlow,
+        sunWorld: sunLaunch,
+        sunColor: sun.color,
+        boosterFrame: scratch.boosterFrame,
+        legs: sampleMission(mission, time).legs,
+        budget: tier.current.level ? 90 : undefined,
+        gain: FX.fire,
+      })
+      particles.mesh.visible = !deckVfx.ready && !QUALITY_FLAGS.has('nosmoke')
+    }
     // Particles sorted for this camera, lit by the sun, the sky and the fire.
-    if (ship.current?.visible) {
+    if (ship.current?.visible && !deckVfx.ready) {
       const mat = particles.material
       scratch.v.copy(sunLaunch).transformDirection(camera.matrixWorldInverse)
       mat.uniforms.sunViewDir.value.copy(scratch.v)
@@ -1059,6 +1084,7 @@ function LandingRig(props: RigProps) {
             <primitive key={i} object={plume.wall} />
           ))}
           <primitive object={particles.mesh} visible={!QUALITY_FLAGS.has('nosmoke')} />
+          <primitive object={deckVfx.group} />
         </group>
       </group>
       <primitive object={sun} />

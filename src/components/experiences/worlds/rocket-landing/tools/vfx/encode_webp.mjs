@@ -4,7 +4,7 @@
 //
 // Usage (repo root, M1 mini):
 //   node src/components/experiences/worlds/rocket-landing/tools/vfx/encode_webp.mjs <in.png> <out.webp> \
-//     [--quality 90] [--alpha-quality 100] [--near-lossless 60] [--lossless] [--resize 1024] [--opaque]
+//     [--quality 90] [--alpha-quality 100] [--near-lossless 60] [--lossless] [--half] [--opaque]
 import { readdirSync, statSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, resolve } from 'node:path'
@@ -29,11 +29,14 @@ const lossless = args.includes('--lossless')
 const quality = option('quality', 90)
 const alphaQuality = option('alpha-quality', 100)
 const nearLossless = option('near-lossless', 0)
-const resize = option('resize', 0)
+const half = args.includes('--half')
 const opaque = args.includes('--opaque')
 
 let pipeline = sharp(input)
-if (resize) pipeline = pipeline.resize(resize, resize, { kernel: 'lanczos3', fit: 'fill' })
+if (half) {
+  const { width, height } = await sharp(input).metadata()
+  pipeline = pipeline.resize(Math.round(width / 2), Math.round(height / 2), { kernel: 'lanczos3', fit: 'fill' })
+}
 if (opaque) pipeline = pipeline.removeAlpha()
 const source = await pipeline.clone().ensureAlpha().raw().toBuffer({ resolveWithObject: true })
 const webpOptions = lossless
