@@ -731,6 +731,15 @@
 	background: rgba(64, 40, 16, 0.7);
 	color: var(--rl-accent-ink);
 }
+/* "Legs" reads leftward from its tick and "touchdown" is centred on its own, so the two labels
+ * never run into each other on a narrow track (they are 6.4 s apart in a 24 s loop). */
+.rl-marks li[data-mark='legs'] {
+	transform: translateX(calc(-100% + 10px));
+}
+.rl-world .rl-marks li[data-mark='legs'] button::after {
+	left: auto;
+	right: 10px;
+}
 
 /* Rows that scroll sideways show a fade and an arrow while more is out of view. */
 .rl-scroll {
@@ -1200,11 +1209,8 @@
 		margin: 0;
 		font-size: 21px;
 	}
-	.rl-world.is-clear .rl-readouts [data-readout='throttle'] {
-		display: flex;
-	}
-	.rl-world.is-clear .rl-readouts [data-readout='throttle'] dt,
-	.rl-world.is-clear .rl-readouts [data-readout='throttle'][data-off='true'],
+	/* The dial at the end of the timeline carries the throttle. */
+	.rl-world.is-clear .rl-readouts [data-readout='throttle'],
 	.rl-world.is-clear .rl-readouts [data-readout='prop'],
 	.rl-world.is-clear .rl-readouts .rl-extra {
 		display: none;
@@ -1325,14 +1331,40 @@
 	.rl-extras .rl-mobile-speed {
 		order: 5;
 	}
-	/* The classroom card across the top; it scrolls rather than reach the instruments. */
+	/* The classroom card across the top; it scrolls under its own header rather than reach the
+	 * instruments or an open panel. */
 	.rl-class {
 		width: auto;
 		right: var(--rl-edge);
 		top: calc(var(--rl-top) - 4px);
-		max-height: 40vh;
-		padding: 8px 11px 10px;
+		max-height: min(40vh, calc(100% - var(--rl-top) - var(--rl-hud-h, 300px) - 4px));
+		padding: 0 11px 10px;
 		line-height: 1.5;
+	}
+	.rl-class-head {
+		position: sticky;
+		top: 0;
+		z-index: 1;
+		padding: 8px 0 4px;
+		background: #0d0f11;
+	}
+	.rl-world.has-question .rl-panel {
+		max-height: 34vh;
+	}
+	/* Panels keep their title and close button in view while they scroll. */
+	.rl-panel {
+		padding-top: 0;
+	}
+	.rl-panel-head {
+		position: sticky;
+		top: 0;
+		z-index: 1;
+		padding: 6px 0 4px;
+		background: #0d0f11;
+	}
+	/* The panel's own button says what it is; the view tabs take the title's row. */
+	.rl-compare .rl-panel-head h3 {
+		display: none;
 	}
 	.rl-class-note {
 		display: none;
