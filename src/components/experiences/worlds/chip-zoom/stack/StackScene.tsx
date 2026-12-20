@@ -929,7 +929,7 @@ function dirFrom(out: Vector3, azimuth: number, elevation: number) {
 /** The whole die: a slab whose top is the six coverage images under glass and whose sides are
  * cut faces. In the corner shots a window over the real 3D geometry dissolves out of it. */
 function Die({ textures, uniforms, view, moving }: { textures: DieTextures; uniforms: StackUniforms; view: MutableRefObject<View>; moving: MutableRefObject<boolean> }) {
-  const { scene } = useThree()
+  const { scene, gl } = useThree()
   const studio = useMemo<StudioLights>(() => createStudio(), [])
   const geometry = useMemo(() => dieGeometry(), [])
   const top = useMemo(() => dieTopMaterial(textures, studio, uniforms), [textures, studio, uniforms])
@@ -991,8 +991,14 @@ function Die({ textures, uniforms, view, moving }: { textures: DieTextures; unif
     let live = true
     const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }
     const start = () => {
-      upgrade().then((full) => {
+      upgrade().then(async (full) => {
         if (!live) return
+        // Upload one map per idle slice (each is several megabytes with its pyramid), then swap.
+        for (const texture of Object.values(full.maps)) {
+          await new Promise<void>((resolve) => { if (w.requestIdleCallback) w.requestIdleCallback(() => resolve(), { timeout: 600 }); else window.setTimeout(resolve, 30) })
+          if (!live) return
+          gl.initTexture(texture)
+        }
         const u = top.uniforms
         u.tM5.value = full.maps.m5; u.tM4.value = full.maps.m4; u.tM3.value = full.maps.m3
         u.tM2.value = full.maps.m2; u.tM1.value = full.maps.m1; u.tFE.value = full.maps.fe
@@ -1003,7 +1009,7 @@ function Die({ textures, uniforms, view, moving }: { textures: DieTextures; unif
     }
     const timer = window.setTimeout(() => { if (w.requestIdleCallback) w.requestIdleCallback(start, { timeout: 3000 }); else start() }, 2500)
     return () => { live = false; window.clearTimeout(timer) }
-  }, [textures, top])
+  }, [textures, top, gl])
   useEffect(() => () => { top.material.dispose(); side.material.dispose() }, [top, side])
   useEffect(() => () => { geometry.top.dispose(); geometry.sides.dispose() }, [geometry])
   return <><primitive object={meshes.t} /><primitive object={meshes.s} /></>
@@ -1471,13 +1477,15 @@ function AdaptiveResolution({ max, min, dpr, onChange }: { max: number; min: num
     // built in the background: one-off work says nothing about the steady cost of a frame.
     if (dt > 0.25 || s.age < 5) return
     s.time += dt; s.frames++
-    if (s.time < 1.2) return
+    if (s.time < 0.9) return
     const fps = s.frames / s.time
     s.time = 0; s.frames = 0
     const d = current.current
     // Down only after two slow windows in a row; back up after three good ones.
-    if (fps < 52 && d > min) { s.good = 0; if (++s.bad >= 2) { s.bad = 0; onChange(Math.max(min, +(d - 0.15).toFixed(2))) } }
-    else if (fps > 58 && d < max) { s.bad = 0; if (++s.good >= 3) { s.good = 0; onChange(Math.min(max, +(d + 0.1).toFixed(2))) } }
+    // Down at once when a window runs clearly slow, after two when it is just short; up slowly.
+    if (fps < 50 && d > min) { s.good = 0; s.bad = 0; onChange(Math.max(min, +(d - 0.15).toFixed(2))) }
+    else if (fps < 56 && d > min) { s.good = 0; if (++s.bad >= 2) { s.bad = 0; onChange(Math.max(min, +(d - 0.1).toFixed(2))) } }
+    else if (fps > 59 && d < max) { s.bad = 0; if (++s.good >= 4) { s.good = 0; onChange(Math.min(max, +(d + 0.05).toFixed(2))) } }
     else { s.good = 0; s.bad = 0 }
   })
   return null
@@ -1560,8 +1568,12 @@ export const StackScene = memo(function StackScene(props: StackSceneProps) {
   const deviceRatio = typeof window === 'undefined' ? 1 : window.devicePixelRatio || 1
   // At most 1.5× on desktops and 1.6× on phones held either way (then adapts down if frames run
   // long): Retina at a full 2× halved the frame rate.
-  const maxDpr = DPR_OVERRIDE ?? Math.min(deviceRatio, mobile ? 1.6 : 1.5)
+  // The scan and the corner draw the most (every level, the films, the slit): on a Retina desktop
+  // they start a step lower, so 1920 × 1080 at 2× holds 60 frames; the rest start at 1.5×.
+  const shotCap = props.shot === 'scan' || props.shot === 'corner' ? 1.3 : 1.5
+  const maxDpr = DPR_OVERRIDE ?? Math.min(deviceRatio, mobile ? 1.6 : shotCap)
   const [dpr, setDpr] = useState(maxDpr)
+  useEffect(() => { setDpr((d) => Math.min(d, maxDpr)) }, [maxDpr])
   const post = QUALITY_OVERRIDE?.post ?? true
   return <Canvas
     dpr={dpr}
