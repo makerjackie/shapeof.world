@@ -27,10 +27,15 @@ uniform float ring;
 uniform float wallZ;
 
 float plateHeight(vec2 p) {
-  // Plates 2.5 m across the beam and 10 m along the hull, butt-welded.
+  // Plates 2.5 m across the beam and 10 m along the hull, butt-welded: a raised bead about 3 cm
+  // wide with a shallow groove each side (it catches a low sun as a thin bright line), and the
+  // plates themselves slightly dished between the frames below.
   vec2 g = vec2(abs(fract(p.x / 2.5) - 0.5) * 2.5, abs(fract(p.y / 10.0) - 0.5) * 10.0);
-  float seam = exp(-pow((1.25 - g.x) / 0.02, 2.0)) + exp(-pow((5.0 - g.y) / 0.02, 2.0));
-  return 0.002 * seam + 0.0008 * (rlFbm2(p * 0.6, 3) - 0.5);
+  vec2 e = vec2(1.25 - g.x, 5.0 - g.y);
+  float bead = exp(-pow(e.x / 0.014, 2.0)) + exp(-pow(e.y / 0.014, 2.0));
+  float groove = exp(-pow((e.x - 0.035) / 0.018, 2.0)) + exp(-pow((e.y - 0.035) / 0.018, 2.0));
+  float dish = 0.004 * (1.0 - smoothstep(0.0, 1.25, g.x) * 0.0) * sin(3.14159 * fract(p.x / 2.5)) * sin(3.14159 * fract(p.y / 10.0));
+  return 0.0035 * bead - 0.0012 * groove - dish + 0.0008 * (rlFbm2(p * 0.6, 3) - 0.5);
 }
 
 void bake(vec2 uv, out vec4 c[3]) {
@@ -66,24 +71,40 @@ void bake(vec2 uv, out vec4 c[3]) {
   vec3 yellow = vec3(0.6, 0.4, 0.045);
   vec3 albedo = mix(steel, white, paint);
   albedo = mix(albedo, yellow, max(max(stripe, band), inner) * (0.45 + 0.55 * wear));
-  // Old burn round the target (radius about 12 m): black, streaked outward.
-  float rays = rlFbm2(vec2(ang * 7.0, r * 0.08), 4);
-  float burn = smoothstep(13.5, 3.0, r * (0.78 + 0.45 * rays)) * smoothstep(0.25, 0.6, rlFbm2(p * 0.12 + 1.0, 4) * 0.6 + 0.4);
-  albedo = mix(albedo, vec3(0.009, 0.008, 0.0075), burn * 0.9);
-  // Wet patches: darker and a little glossy, pooled in the plate dips and toward the edges.
-  float wet = smoothstep(0.5, 0.66, rlFbm2(p * 0.07 + 7.0, 5) + 0.15 * edge - 0.1 * burn);
-  albedo *= 1.0 - 0.4 * wet;
-  // Wet steel is nearly a mirror (0.15): it carries the low sun's glare and the fire.
-  float rough = mix(0.88, 0.72, paint) - 0.72 * wet + 0.06 * rust;
+  // Burn scars round the target from many landings (radius about 9 m, the reach of the sheet of
+  // fire): black soot streaked outward, paint scorched, and a pale ring of salt and heat-dulled
+  // steel at its edge.
+  float rays = rlFbm2(vec2(ang * 9.0, r * 0.1), 4);
+  float reachR = r * (0.8 + 0.42 * rays);
+  float burn = smoothstep(10.5, 2.5, reachR) * smoothstep(0.25, 0.6, rlFbm2(p * 0.15 + 1.0, 4) * 0.6 + 0.4);
+  albedo = mix(albedo, vec3(0.007, 0.0065, 0.006), burn * 0.92);
+  float salt = exp(-pow((reachR - 11.0) / 1.6, 2.0)) * smoothstep(0.4, 0.7, rlFbm2(p * 0.4 + 5.0, 4));
+  albedo = mix(albedo, vec3(0.11, 0.105, 0.1), salt * 0.55);
+  // Rust runs from the tie-downs and plate corners, drawn out by the water across the deck.
+  float runs = smoothstep(0.6, 0.85, rlFbm2(vec2(p.x * 1.6, p.y * 0.12) + 13.0, 4)) * smoothstep(0.55, 0.75, rlFbm2(p * 0.05 + 2.0, 3));
+  albedo = mix(albedo, vec3(0.06, 0.026, 0.011), runs * 0.6);
+  // Per-plate wear: each plate its own shade and finish (scuffed bright where the robot drives).
+  float plateTone = rlHash12(plate + 3.0);
+  float scuff = smoothstep(0.62, 0.9, rlFbm2(vec2(p.x * 3.0, p.y * 0.8) + 21.0, 4)) * (1.0 - burn);
+  albedo = mix(albedo, vec3(0.055, 0.056, 0.058), scuff * 0.5);
+  // Wet patches: darker and nearly a mirror (about 0.15), pooled in the plate dips, toward the
+  // edges and in the scorched ring where the steam condensed. A fifth to a quarter of the deck.
+  float pool = rlFbm2(p * 0.07 + 7.0, 5) + 0.12 * edge + 0.1 * smoothstep(14.0, 6.0, r) - 0.06 * burn;
+  float wet = smoothstep(0.52, 0.6, pool + 0.05 * (rlFbm2(p * 0.9, 3) - 0.5));
+  albedo *= 1.0 - 0.5 * wet;
+  float rough = mix(0.62 + 0.26 * plateTone, 0.7, paint) + 0.08 * burn - 0.12 * scuff + 0.06 * rust;
+  rough = mix(rough, 0.12, wet);
   // Tie-down points every 6 m.
   vec2 td = abs(fract(p / 6.0) - 0.5) * 6.0;
   float tie = smoothstep(0.14, 0.1, length(td - 3.0));
   albedo = mix(albedo, vec3(0.03), tie * step(5.0, r));
 
   float h0 = plateHeight(p);
-  float hx = plateHeight(p + vec2(0.03, 0.0));
-  float hy = plateHeight(p + vec2(0.0, 0.03));
-  vec3 n = normalize(vec3(-(hx - h0) / 0.03, -(hy - h0) / 0.03, 1.0));
+  float hx = plateHeight(p + vec2(0.012, 0.0));
+  float hy = plateHeight(p + vec2(0.0, 0.012));
+  vec3 n = normalize(vec3(-(hx - h0) / 0.012, -(hy - h0) / 0.012, 1.0));
+  // Standing water is flat.
+  n = normalize(mix(n, vec3(0.0, 0.0, 1.0), wet));
   c[0] = vec4(albedo, 1.0);
   c[1] = vec4(1.0, clamp(rough, 0.06, 1.0), 0.0, 1.0);
   c[2] = vec4(n * 0.5 + 0.5, 1.0);

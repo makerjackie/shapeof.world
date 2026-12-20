@@ -301,11 +301,11 @@ export const OPERATORS: Record<Exclude<ShotId, 'top'>, Operator> = {
     settle: 1.5,
   },
   phone: {
-    // A support boat 2.6 km away on the bearing 68°, the eye about 8 m above the sea: the sun
-    // (bearing 242°) stands about 6° left of the droneship, at the edge of the long lens, its
+    // A support boat 2.6 km away on the bearing 66°, the eye about 8 m above the sea: the sun
+    // (bearing 242°) stands about 4° left of the droneship, at the edge of the long lens, its
     // glitter path on the water beside the ship. Stopped down for the glare; little haze (the
     // long lens into a low sun otherwise turned the frame into a flat peach mist).
-    position: FAR ? new T.Vector3(FAR[1] * Math.cos(FAR[0] * DEG), 4.8, FAR[1] * Math.sin(FAR[0] * DEG)) : new T.Vector3(2600 * Math.cos(68 * DEG), 4.8, 2600 * Math.sin(68 * DEG)),
+    position: FAR ? new T.Vector3(FAR[1] * Math.cos(FAR[0] * DEG), 4.8, FAR[1] * Math.sin(FAR[0] * DEG)) : new T.Vector3(2600 * Math.cos(66 * DEG), 4.8, 2600 * Math.sin(66 * DEG)),
     restToward: new T.Vector3(0, 0, 0),
     horizonAt: FAR ? FAR[5] : 0.14,
     restPitch: 0,

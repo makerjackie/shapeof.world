@@ -128,7 +128,7 @@ const FX = (() => {
 
 /** `?rlsky=disc,corona,veil,glintMax,seaTilt` tries other sun and sea settings (development). */
 const SKY = (() => {
-  const base = { disc: 600, corona: 60, veil: 5, glintMax: 3, seaTilt: 0.12 }
+  const base = { disc: 600, corona: 140, veil: 10, glintMax: 3, seaTilt: 0.12 }
   if (typeof window === 'undefined') return base
   const raw = (new URLSearchParams(window.location.search).get('rlsky') ?? '').split(',')
   ;(Object.keys(base) as Array<keyof typeof base>).forEach((key, i) => {
@@ -448,6 +448,8 @@ function LandingRig(props: RigProps) {
         sun: new T.Vector3(0, 1, 0),
       } as FrameContext,
       shot: newCameraFrame(),
+      // Rate-limited operator moves (no whip pans): the camera's last orientation, lens and shift.
+      smooth: { mode: '' as string, time: -1e9, q: new T.Quaternion(), fov: 40, shift: 0, target: new T.Quaternion() },
       nearShip: false,
     }),
     [],
@@ -801,6 +803,32 @@ function LandingRig(props: RigProps) {
       camera.position.copy(frame.position)
       camera.up.copy(frame.up)
       camera.lookAt(frame.target)
+      // The operators (low, stern, far) turn and zoom at most about 35° per second of flight: the
+      // settle from following the stage to the rest framing was a 30° tilt in 0.2 s on the stern
+      // camera. Cuts, scrubbing, pauses and other speeds of the clock snap at once.
+      const sm = scratch.smooth
+      const simStep = time - sm.time
+      const operator = mode === 'legs' || mode === 'deck' || mode === 'phone'
+      const continuous = operator && running && sm.mode === mode && simStep > 0 && simStep < 0.25 && !props.reducedMotion
+      if (continuous) {
+        sm.target.copy(camera.quaternion)
+        const angle = sm.q.angleTo(sm.target)
+        const step = (35 * Math.PI) / 180 * simStep
+        if (angle > step) sm.q.slerp(sm.target, step / angle)
+        else sm.q.copy(sm.target)
+        camera.quaternion.copy(sm.q)
+        const fovStep = 25 * simStep
+        sm.fov += Math.max(-fovStep, Math.min(fovStep, frame.vfov - sm.fov))
+        sm.shift += Math.max(-0.6 * simStep, Math.min(0.6 * simStep, frame.shift - sm.shift))
+        frame.vfov = sm.fov
+        frame.shift = sm.shift
+      } else {
+        sm.q.copy(camera.quaternion)
+        sm.fov = frame.vfov
+        sm.shift = frame.shift
+      }
+      sm.mode = mode
+      sm.time = time
       if (frame.shake > 0 && !props.reducedMotion) {
         const tt = state.clock.elapsedTime
         const a = frame.shake * (scratch.firing ? 1 : 0.3)
@@ -818,8 +846,12 @@ function LandingRig(props: RigProps) {
       props.flare.exposureScale = frame.exposure * FX.exposure * (1 - dip)
       if (props.aerialRef.current) props.aerialRef.current.blendMode.opacity.value = frame.haze
       // Keep the orbit controls where the shot is, so a drag starts from here without a jump.
-      if (ctl) void ctl.setLookAt(camera.position.x, camera.position.y, camera.position.z, frame.target.x, frame.target.y, frame.target.z, false)
+      if (ctl) {
+        const ahead = scratch.target.set(0, 0, -100).applyQuaternion(camera.quaternion).add(camera.position)
+        void ctl.setLookAt(camera.position.x, camera.position.y, camera.position.z, ahead.x, ahead.y, ahead.z, false)
+      }
     } else {
+      scratch.smooth.mode = 'orbit'
       props.lens.strength = 0
       props.flare.exposureScale = FX.exposure * (1 - dip)
       if (props.aerialRef.current) props.aerialRef.current.blendMode.opacity.value = 1
