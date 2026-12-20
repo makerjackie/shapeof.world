@@ -130,7 +130,9 @@ function ViewCamera(p: SceneProps) {
 		}
 		// The canvas fills the viewport under glass panels; these views were framed for a smaller canvas.
 		// Pull back so the subject fits the free area between panels (portrait phones lose most width).
-		const factor = p.selected === 'body' ? (mobile ? 1.9 : 1.05) : mobile ? (p.selected ? 2.4 : 3.1) : 1.6
+		// The assembled car is the opening frame and the poster: closer on desktop, so it fills the free area.
+		const factor =
+			p.selected === 'body' ? (mobile ? 1.9 : 1.05) : mobile ? (p.selected ? 2.4 : 3.1) : !p.selected && p.explode <= 0.15 ? 1.4 : 1.6
 		const spread = p.selected === 'powertrain' && p.partsExplode > 0.1 ? 1.3 : 1
 		eye = eye.map((v, i) => target[i] + (v - target[i]) * factor * spread) as typeof eye
 		c.setFocalOffset(0, 0, 0, !p.reducedMotion)

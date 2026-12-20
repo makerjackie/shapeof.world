@@ -107,7 +107,9 @@ export function Studio({
 					transparent
 					alphaMap={fade}
 					envMapIntensity={0}
-					resolution={mobile ? 256 : 512}
+					// Refreshed only on view changes and a few times a second while the turntable turns, so the
+					// target can be large enough not to show blur-kernel steps on Retina posters.
+					resolution={mobile ? 512 : 1024}
 					blur={[400, 200]}
 					mixBlur={1}
 					mixStrength={1}
