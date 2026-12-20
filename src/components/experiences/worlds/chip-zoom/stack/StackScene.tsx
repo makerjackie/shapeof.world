@@ -1,6 +1,6 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MutableRefObject } from 'react'
 import { advance, Canvas, useFrame, useThree } from '@react-three/fiber'
-import { Bloom, EffectComposer, Noise, SMAA, ToneMapping, Vignette } from '@react-three/postprocessing'
+import { Bloom, DepthOfField, EffectComposer, Noise, SMAA, ToneMapping, Vignette } from '@react-three/postprocessing'
 import { ToneMappingMode } from 'postprocessing'
 import {
   AdditiveBlending, BackSide, BoxGeometry, CanvasTexture, Color, CustomBlending, DirectionalLight, DoubleSide, Fog, Mesh, MeshBasicMaterial, OneFactor, OneMinusSrcAlphaFactor,
@@ -1441,6 +1441,18 @@ function Picker({ data, shot, uniforms, view, onPicked, tap }: {
   return null
 }
 
+/** Tells the page when the camera has arrived in the close-up (the depth of field is switched on
+ * only then: during the flight it would cost frames and blur what the eye is following). */
+function FocusWatch({ shot, view, onChange }: { shot: Shot; view: MutableRefObject<View>; onChange: (focus: { mounted: boolean; blur: boolean }) => void }) {
+  const last = useRef({ mounted: false, blur: false })
+  useFrame(() => {
+    const blur = shot === 'cells' && !view.current.flying && view.current.distance < 12
+    const mounted = blur || (last.current.mounted && (shot === 'cells' || view.current.flying))
+    if (blur !== last.current.blur || mounted !== last.current.mounted) { last.current = { mounted, blur }; onChange(last.current) }
+  })
+  return null
+}
+
 function Ready({ onReady }: { onReady: () => void }) {
   const frames = useRef(0)
   useFrame(() => {
@@ -1492,7 +1504,9 @@ function AdaptiveResolution({ max, min, dpr, onChange }: { max: number; min: num
 }
 /** Developer aid: ?czaa=0 turns anti-aliasing off, ?czbloom=0 bloom (cost measurements). */
 const FLAG = (name: string) => typeof window === 'undefined' || new URLSearchParams(window.location.search).get(name) !== '0'
-const AA = FLAG('czaa'), BLOOM = FLAG('czbloom')
+const AA = FLAG('czaa'), BLOOM = FLAG('czbloom'), DOF = FLAG('czdof')
+/** The close-up focuses on the labelled gate (world space: x, height, −y). */
+const GATE_WORLD = new Vector3(288.51, STACK.poly.z1, -512.86)
 /** Developer aid: ?czdpr=1.25 fixes the render scale (no adapting) for measurements. */
 const DPR_OVERRIDE = (() => {
   if (typeof window === 'undefined') return null
@@ -1573,6 +1587,7 @@ export const StackScene = memo(function StackScene(props: StackSceneProps) {
   const shotCap = props.shot === 'scan' || props.shot === 'corner' ? 1.3 : 1.5
   const maxDpr = DPR_OVERRIDE ?? Math.min(deviceRatio, mobile ? 1.6 : shotCap)
   const [dpr, setDpr] = useState(maxDpr)
+  const [focus, setFocus] = useState({ mounted: false, blur: false })
   useEffect(() => { setDpr((d) => Math.min(d, maxDpr)) }, [maxDpr])
   const post = QUALITY_OVERRIDE?.post ?? true
   return <Canvas
@@ -1594,10 +1609,15 @@ export const StackScene = memo(function StackScene(props: StackSceneProps) {
     <Picker data={props.data} shot={props.shot} uniforms={uniforms} view={view} onPicked={props.onPicked} tap={tapApi} />
     <Labels anchors={props.anchors} overlay={props.overlay} uniforms={uniforms} view={view} />
     <Capture target={props.capture} />
+    <FocusWatch shot={props.shot} view={view} onChange={setFocus} />
     {!DPR_OVERRIDE && <AdaptiveResolution max={maxDpr} min={mobile ? 1.1 : 1} dpr={dpr} onChange={setDpr} />}
     {props.dieTextures && (props.shot === 'die' || props.data) && <Ready onReady={props.onReady} />}
     {post ? <EffectComposer multisampling={0} enableNormalPass={false}>
       {AA ? <SMAA /> : <></>}
+      {/* Macro depth of field, only in the close-up: in focus within about a micrometre of the gate. */}
+      {/* Joins the chain when the camera has arrived in the close-up and leaves only after the next
+          shot is reached: the effect pass is rebuilt while the picture is still, never mid-flight. */}
+      {DOF && focus.mounted ? <DepthOfField target={GATE_WORLD} focusRange={2.4} bokehScale={focus.blur ? 2.2 : 0} resolutionScale={0.5} /> : <></>}
       {BLOOM ? <Bloom mipmapBlur intensity={0.3} luminanceThreshold={0.9} luminanceSmoothing={0.12} radius={0.45} /> : <></>}
       <ToneMapping mode={TONE.mode} />
       <Vignette offset={0.34} darkness={0.5} />
