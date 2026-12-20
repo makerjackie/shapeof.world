@@ -120,7 +120,7 @@
 .cz-back { background:none;border:0;color:var(--cz-muted);font-size:13px!important;padding:10px;min-height:44px; }
 .cz-back:hover { color:var(--cz-ink); }
 .cz-lessons { display:flex;margin-top:27px;gap:15px;border-bottom:1px solid var(--cz-line); }
-.cz-lessons button { background:none;border:0;border-bottom:2px solid transparent;color:var(--cz-muted);font-size:14px;padding:0 0 12px;min-height:44px; }
+.cz-lessons button { background:none;border:0;border-bottom:2px solid transparent;color:var(--cz-muted);font-size:14px;padding:0 2px 12px;min-height:44px;min-width:44px; }
 .cz-lessons button:hover { color:var(--cz-ink); }
 .cz-lessons button[aria-pressed=true] { color:var(--cz-accent-ink);border-color:var(--cz-accent); }
 .cz-logic-message { font-size:14px;color:var(--cz-muted);line-height:1.7;margin:16px 0; }
@@ -446,7 +446,8 @@
 .cz-ruler-cap b { font:600 16px ui-monospace,SFMono-Regular,Menlo,monospace;color:#f6f1e8; }
 .cz-ruler-cap small { font-size:16px;color:rgba(244,240,232,.72); }
 .cz-ruler-body { position:relative;width:224px; }
-.cz-ruler svg { position:absolute;left:0;top:0;overflow:visible; }
+.cz-ruler-body svg { position:absolute;left:0;top:0;overflow:visible; }
+.cz-ruler-fold svg { flex:0 0 auto; }
 .cz-ruler svg text { fill:rgba(244,240,232,.86);font:500 16px ui-monospace,SFMono-Regular,Menlo,monospace; }
 .cz-ruler-surface { stroke:#9ad0ff;stroke-width:1.5;stroke-dasharray:4 3; }
 .cz-ruler-legend { margin:0;display:flex;flex-wrap:wrap;gap:4px 14px;padding:4px 2px 0 4px;font-size:16px;color:rgba(244,240,232,.9); }
@@ -494,7 +495,7 @@
 .cz-ruler-rows button:hover { background:rgba(255,255,255,.07); }
 .cz-ruler-rows li[data-on=true] button { background:rgba(60,44,20,.8); }
 .cz-ruler-rows li[data-on=true] b,.cz-ruler-rows li[data-on=true] span { color:#ffd79a; }
-.cz-ruler-total { margin:0;display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:5px 2px 0 4px;border-top:1px solid rgba(244,240,232,.14);font-size:14px;color:rgba(244,240,232,.86); }
+.cz-ruler-total { margin:0;display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:5px 2px 0 4px;border-top:1px solid rgba(244,240,232,.14);font-size:16px;color:rgba(244,240,232,.86); }
 .cz-ruler-total b { font:600 16px ui-monospace,SFMono-Regular,Menlo,monospace;color:#ffe2b0; }
 .cz-ruler[data-compact=true] { padding:8px 10px;background:rgba(255,255,255,.03); }
 .cz-ruler[data-compact=true] .cz-ruler-body { width:200px; }
@@ -586,8 +587,9 @@
 }
 /* Medium widths: the readout sits above the bar instead of beside it, clear of the ruler on the right. */
 @media (min-width:721px) and (max-width:1180px) {
- .cz-stack-readout { bottom:calc(max(24px,env(safe-area-inset-bottom)) + 60px);max-width:calc(100vw - 340px); }
+ .cz-stack-readout { bottom:calc(max(24px,env(safe-area-inset-bottom)) + 60px);max-width:min(480px,calc(100vw - 340px)); }
  .cz-stack[data-shot=die] .cz-stack-readout { max-width:calc(100vw - 56px); }
+ .cz-stack-label { max-width:min(300px,32vw); }
  .cz-stack-plaque { max-width:min(540px,calc(100vw - 340px)); }
 }
 /* Phones on their side: little height, so the title block and the readout tighten. */

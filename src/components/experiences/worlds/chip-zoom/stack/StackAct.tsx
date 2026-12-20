@@ -411,10 +411,13 @@ export function StackAct({ controls, initialShot, initialLayer, initialProgress 
     { id: 'die-mgmt', at: [-2100, 640, STACK.met5.z1], title: tx('管理区'), note: tx('一颗 RISC-V 管理处理器和它的存储'), side: 'left', wide: [-70, 60], narrow: [-30, 70], delay: 2.0 },
   ] : shot === 'corner' ? [
     // The opening: the chip alone for a few seconds, then two labels at most.
-    { id: 'ring', at: [500, 140, STACK.met5.z1], title: tx('电源环 · 第五层金属'), note: keepTogether(bi('铝，厚 1.26 µm，最厚的一层；同样宽，电阻约是第一层金属的 1/4', 'Aluminum, 1.26 µm thick, the thickest level; at the same width about a quarter of metal 1’s resistance')), side: 'right', wide: [64, -84], narrow: [-30, -84], delay: 2.6,
-      alts: [{ at: [560, 300, STACK.met5.z1], offset: [-70, 70], side: 'left' }, { at: [420, 110, STACK.met5.z1], offset: [-60, -90], side: 'left' }] },
+    { id: 'ring', at: [500, 140, STACK.met5.z1], title: tx('电源环 · 第五层金属'), note: keepTogether(bi('铝，厚 1.26 µm，最厚的一层；同样宽，电阻约是第一层金属的 1/4', 'Aluminum, 1.26 µm thick, the thickest level; at the same width about a quarter of metal 1’s resistance')), side: 'right', wide: [64, -84], narrow: [-30, -84], delay: 0.8,
+      // Other points on the ring (met5, from taps on the corner view) and places beside them.
+      alts: [{ at: [474, 215, STACK.met5.z1], offset: [-60, 130], side: 'left' }, { at: [500, 140, STACK.met5.z1], offset: [40, 150], side: 'right' }, { at: [500, 140, STACK.met5.z1], offset: [-90, 150], side: 'left' },
+        { at: [560, 300, STACK.met5.z1], offset: [-70, 70], side: 'left' }, { at: [432, 122, STACK.met5.z1], offset: [-60, -90], side: 'left' }] },
     // Up and to the right of the pad, clear of the "Sailing The ICs" artwork beside it.
-    { id: 'pad', at: [203.5, 64.6, STACK.pad.z1], title: tx('焊盘 · 裸露的铝'), note: tx('钝化层在这里开窗，引线焊在这里'), side: 'right', wide: [70, -64], narrow: [24, -60], delay: 4.2 },
+    { id: 'pad', at: [203.5, 64.6, STACK.pad.z1], title: tx('焊盘 · 裸露的铝'), note: tx('钝化层在这里开窗，引线焊在这里'), side: 'right', wide: [70, -64], narrow: [24, -60], delay: 2.0,
+      alts: [{ at: [203.5, 64.6, STACK.pad.z1], offset: [60, 120], side: 'right' }] },
   ] : shot === 'cells' ? [
     // A clkbuf_16 in the housekeeping block; this finger is 0.150 µm across where it crosses active area.
     { id: 'gate', at: [288.51, 512.86, STACK.poly.z1], title: keepTogether(tx('多晶硅栅 · 栅长 0.15 µm')), note: keepTogether(bi('两条短线之间是栅长；长边 1.0 µm 是栅宽。SKY130 最短的晶体管就是 0.15 µm', 'The gate length is between the two ticks; the long side, 1.0 µm, is the width. SKY130’s shortest transistor is 0.15 µm')), side: 'left', wide: [-150, -40], narrow: [-26, 92], delay: 0.3,
@@ -424,7 +427,8 @@ export function StackAct({ controls, initialShot, initialLayer, initialProgress 
     { id: 'post', at: [288.725, 513.05, STACK.licon.z1], title: tx('接触孔'), note: tx('把晶体管接到上面的局部互连'), side: 'right', wide: [140, -90], narrow: [30, 150], delay: 1.2 },
     // The gold local interconnect across the cell (li1 at 288.44, 513.83 µm): the metals above it
     // are cut away in this framing, so the label says where they went.
-    { id: 'li', at: [288.44, 513.83, STACK.li1.z1], title: bi('局部互连 li1 · 氮化钛', 'Local interconnect li1 · titanium nitride'), note: bi('上面五层铝导线在这里切开了，好看见下面', 'The five aluminum levels above are cut away here to show what is below'), side: 'right', wide: [150, -60], narrow: [20, -80], delay: 1.7 },
+    { id: 'li', at: [288.44, 513.83, STACK.li1.z1], title: bi('局部互连 li1 · 氮化钛', 'Local interconnect li1 · titanium nitride'), note: bi('上面五层铝导线在这里切开了，好看见下面', 'The five aluminum levels above are cut away here to show what is below'), side: 'right', wide: [150, -60], narrow: [20, -80], delay: 1.7,
+      alts: [{ at: [286.94, 513.87, STACK.li1.z1], offset: [-20, 130], side: 'left' }, { at: [290.04, 514.23, STACK.li1.z1], offset: [-30, 120], side: 'left' }] },
   ] : [
     // Tags that ride with the slit: what has happened to the resist and the film at each distance behind it.
     { id: 'z-mask', zone: 0, lift: MASK.height + 0.6, at: [0, 0, 0], title: narrow ? bi('掩模：铬下面 = 将来的导线', 'Mask: under the chrome = wires') : bi('掩模（示意）：铬挡光的地方 = 将来的导线', 'Mask (illustrative): chrome blocks the light = future wires'), side: 'right', wide: [0, -18], narrow: [0, -18], delay: 0 },
@@ -577,8 +581,10 @@ export function StackAct({ controls, initialShot, initialLayer, initialProgress 
   // While a film is deposited, its line says why it is drawn see-through (in view, not folded away).
   const phaseNote = phase === 'deposit' ? bi('膜画成半透明，是为了看见下面', 'The film is drawn see-through to show what is under it') : null
   // The scan keeps its key caveat (every step is done to the whole wafer) in view on phones too.
-  const keep = near === 'scan' || near === 'cells' ? 2 : 1
-  const foldFacts = near === 'scan' || near === 'cells'
+  // On a medium window the readout keeps to one line (two in the scan) and folds the rest, so it
+  // does not cover the middle of the picture where the labels point.
+  const keep = near === 'scan' ? 2 : near === 'cells' && !tight ? 2 : 1
+  const foldFacts = near === 'scan' || near === 'cells' || tight
   const shownFacts = facts.slice(0, keep), moreFacts = facts.slice(keep)
   const feedNote = FEED_KIND[layer] === 'contact'
     ? bi(`下面的接触孔 ${FEED_NAMES[layer]} 已做好：另一次光刻刻孔、填满金属`, `The ${FEED_NAMES[layer]} contacts below are already made: a separate lithography step etched and filled their holes.`)
@@ -587,6 +593,8 @@ export function StackAct({ controls, initialShot, initialLayer, initialProgress 
   // in the close-up until opened (one click, remembered), open in the scan where it picks the level.
   const showRuler = shot !== 'die'
   const [rulerOpen, setRulerOpen] = useState(false)
+  // On a medium window an open ruler folds again when the shot changes, so the next shot's labels have room.
+  useEffect(() => { if (tight) setRulerOpen(false) }, [shot, tight])
   const rulerShown = scanning || rulerOpen
   const perUm = rulerScale(room)
   const pickText = pick ? {
