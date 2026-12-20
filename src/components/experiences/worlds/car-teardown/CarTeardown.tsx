@@ -63,14 +63,10 @@ export function CarTeardown({controls, label}: {controls: ExperienceControls; la
 	useEffect(() => () => clearTimeout(posterTimer.current), [])
 	const onFirstFrame = useCallback(() => {
 		setPosterPhase('fade')
+		// The turntable eases in from rest; during the 0.5 s dissolve it turns less than 0.001 rad.
+		spinFromRef.current = performance.now()
 		const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
-		posterTimer.current = setTimeout(
-			() => {
-				setPosterPhase('done')
-				spinFromRef.current = performance.now()
-			},
-			reduced ? 0 : 520,
-		)
+		posterTimer.current = setTimeout(() => setPosterPhase('done'), reduced ? 0 : 520)
 	}, [])
 	const [explode, setExplode] = useState(0)
 	const [partsExplode, setPartsExplode] = useState(0)

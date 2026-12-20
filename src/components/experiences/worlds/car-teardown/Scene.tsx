@@ -382,7 +382,7 @@ function Contents(p: SceneProps) {
 				spinFrom !== null && !p.selected && p.explode === 0 && !p.interactionRef.current && !paused && !p.reducedMotion
 			const r = turntable.current.rotation
 			// Start from the poster pose and ease in, so the hand-off never jumps.
-			if (moving) r.y += dt * 0.035 * T.MathUtils.smoothstep(performance.now() - spinFrom, 0, 2000)
+			if (moving) r.y += dt * 0.035 * T.MathUtils.smoothstep(performance.now() - spinFrom, 0, 1500)
 			else {
 				// Exponential damping never reaches zero (7.9e-38 after 19 s), so the studio caches never
 				// settled. Snap once the residual is invisible.

@@ -46,20 +46,75 @@ export function highlightMaterial(original: T.Material) {
 	copy.roughness = Math.max(0.2, copy.roughness * 0.85)
 	return copy
 }
-type Entry = {meshes: T.Mesh[]; centers: T.Vector3[]}
+/** A unit is the tagged node (a CAD part, a CarConcept node, a procedural group). Paired and repeated
+ * parts (two doors, sixteen valves) are separate units; the label goes to the nearest large one, not to
+ * the empty space between them. */
+type Unit = {meshes: T.Mesh[]; corners: T.Vector3[][]}
+type Entry = {meshes: T.Mesh[]; units: Unit[]}
+function taggedNode(object: T.Object3D, root: T.Object3D) {
+	for (let o: T.Object3D | null = object; o; o = o.parent) {
+		if (typeof o.userData.teardownId === 'string') return o
+		if (o === root) break
+	}
+	return object
+}
 function indexParts(root: T.Object3D | null) {
 	const groups = new Map<string, Entry>()
+	const units = new Map<T.Object3D, Unit>()
 	root?.traverse((o) => {
 		if (!(o instanceof T.Mesh)) return
 		const id = teardownIdOf(o, root)
 		if (!id) return
 		if (!o.geometry.boundingBox) o.geometry.computeBoundingBox()
-		const entry = groups.get(id) ?? {meshes: [], centers: []}
+		const box = o.geometry.boundingBox!
+		const corners = [0, 1, 2, 3, 4, 5, 6, 7].map(
+			(i) => new T.Vector3(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z),
+		)
+		const entry = groups.get(id) ?? {meshes: [], units: []}
+		const node = taggedNode(o, root)
+		let unit = units.get(node)
+		if (!unit) {
+			unit = {meshes: [], corners: []}
+			units.set(node, unit)
+			entry.units.push(unit)
+		}
+		unit.meshes.push(o)
+		unit.corners.push(corners)
 		entry.meshes.push(o)
-		entry.centers.push(o.geometry.boundingBox!.getCenter(new T.Vector3()))
 		groups.set(id, entry)
 	})
 	return groups
+}
+const corner = new T.Vector3(),
+	low = new T.Vector3(),
+	high = new T.Vector3()
+/** World-space centre and size of a unit's visible meshes. Corners cut away by a section plane are moved
+ * onto the plane, so a clipped casting is labelled where it is still drawn. */
+function measureUnit(unit: Unit, root: T.Object3D, center: T.Vector3) {
+	let n = 0
+	low.set(Infinity, Infinity, Infinity)
+	high.set(-Infinity, -Infinity, -Infinity)
+	center.set(0, 0, 0)
+	unit.meshes.forEach((mesh, i) => {
+		if (!shownBelow(mesh, root)) return
+		const material = (Array.isArray(mesh.material) ? mesh.material[0] : mesh.material) as T.Material | undefined
+		const planes = material?.clippingPlanes ?? null
+		for (const local of unit.corners[i]) {
+			corner.copy(local).applyMatrix4(mesh.matrixWorld)
+			if (planes)
+				for (const plane of planes) {
+					const d = plane.distanceToPoint(corner)
+					if (d < 0) corner.addScaledVector(plane.normal, -d)
+				}
+			center.add(corner)
+			low.min(corner)
+			high.max(corner)
+			n++
+		}
+	})
+	if (!n) return 0
+	center.divideScalar(n)
+	return low.distanceTo(high)
 }
 /** `revision` must change whenever the meshes below `root` change. The index is rebuilt after commit,
  * so conditional children of the new view are included. */
@@ -95,23 +150,34 @@ export function useMeshPartInspection(root: T.Object3D | null, inspection: PartI
 	const next = useRef(0)
 	const point = useMemo(() => new T.Vector3(), []),
 		sum = useMemo(() => new T.Vector3(), [])
+	const sizes = useRef<number[]>([]),
+		centers = useRef<T.Vector3[]>([])
 	useFrame(({clock}) => {
 		if (!root || !active || !anchorsRef || clock.elapsedTime < next.current) return
 		next.current = clock.elapsedTime + 1 / 30
 		for (const [id, entry] of indexRef.current) {
-			let n = 0
-			sum.set(0, 0, 0)
-			entry.meshes.forEach((mesh, i) => {
-				if (!shownBelow(mesh, root)) return
-				sum.add(point.copy(entry.centers[i]).applyMatrix4(mesh.matrixWorld))
-				n++
+			let largest = 0
+			entry.units.forEach((unit, i) => {
+				centers.current[i] ??= new T.Vector3()
+				sizes.current[i] = measureUnit(unit, root, centers.current[i])
+				largest = Math.max(largest, sizes.current[i])
 			})
 			const anchor = (anchorsRef.current[id] ??= {x: 0, y: 0, visible: false})
-			if (!n) {
+			if (!largest) {
 				anchor.visible = false
 				continue
 			}
-			sum.divideScalar(n).project(camera)
+			let best = Infinity
+			entry.units.forEach((_, i) => {
+				if (sizes.current[i] < largest * 0.5) return
+				const distance = centers.current[i].distanceTo(camera.position)
+				if (distance < best) {
+					best = distance
+					sum.copy(centers.current[i])
+				}
+			})
+			point.copy(sum)
+			sum.project(camera)
 			anchor.x = ((sum.x + 1) / 2) * size.width
 			anchor.y = ((1 - sum.y) / 2) * size.height
 			anchor.visible = sum.z < 1 && sum.z > -1
