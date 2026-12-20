@@ -449,8 +449,9 @@
 @keyframes cz-card { 0% { opacity:0;transform:translate(-50%,-44%); } 18%,78% { opacity:1;transform:translate(-50%,-50%); } 100% { opacity:0; } }
 
 /* The phone sheet: the lead, every fact and the ruler, above the bar. */
-.cz-stack-sheet { position:absolute;z-index:8;left:10px;right:10px;bottom:calc(max(10px,env(safe-area-inset-bottom)) + 112px);max-height:min(62vh,560px);overflow-y:auto;overscroll-behavior:contain;
- display:grid;gap:10px;padding:14px 16px 16px;border-radius:14px;background:rgba(8,10,13,.96);border:1px solid rgba(244,240,232,.14);color:#f4f0e8;animation:cz-rise .25s ease both; }
+/* Below the title block (whose button closes it), above the bar. */
+.cz-stack-sheet { position:absolute;z-index:8;left:10px;right:10px;top:calc(var(--experience-safe-top,78px) + 112px);bottom:calc(max(10px,env(safe-area-inset-bottom)) + 112px);overflow-y:auto;overscroll-behavior:contain;
+ display:grid;align-content:start;gap:10px;padding:14px 16px 16px;border-radius:14px;background:#080a0d;border:1px solid rgba(244,240,232,.16);color:#f4f0e8;animation:cz-rise .25s ease both; }
 .cz-stack-sheet p { margin:0;font-size:16px;line-height:1.6;color:rgba(248,244,236,.95); }
 .cz-stack-sheet .cz-stack-sheet-note { font-size:15px;color:rgba(248,244,236,.88); }
 .cz-stack-sheet ul { margin:0;padding:0 0 0 18px;display:grid;gap:4px;font-size:15px;line-height:1.5;color:rgba(248,244,236,.9); }
@@ -503,7 +504,7 @@
  .cz-stack-links .cz-stack-link { flex:1 1 0;justify-content:center;min-width:0; }
  .cz-stack-bar button { min-height:44px;font-size:15px; }
  .cz-stack-bar .cz-stack-icon { width:44px; }
- .cz-stack-steps { right:6px;top:50%; }
+ .cz-stack-steps { right:6px;top:42%; }
  .cz-stack-steps button { min-width:0;min-height:34px;padding:2px 8px 6px;grid-template-columns:auto; }
  .cz-stack-steps button span { display:none; }
  .cz-stack-steps button b { font-size:13px;opacity:1; }
@@ -517,10 +518,12 @@
  .cz-stack-pick small { font-size:14px; }
  .cz-stack-hint-spot { left:40%;top:46%;width:30%;height:14%; }
 }
-/* The narrowest phones: the shot buttons use their short names. */
+/* The narrowest phones: the shot buttons use their short names; the links drop their arrows. */
 @media (max-width:400px) {
  .cz-stack-shots .cz-full { display:none; }
  .cz-stack-shots .cz-short { display:inline; }
+ .cz-stack-bar .cz-stack-link { font-size:14px;padding:0 6px; }
+ .cz-stack-link svg { display:none; }
 }
 /* Medium widths: the readout sits above the bar instead of beside it. */
 @media (min-width:721px) and (max-width:1180px) {

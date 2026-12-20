@@ -403,12 +403,21 @@ export function StackAct({ controls, initialShot, initialLayer, initialProgress 
     const el = pickBox.current, box = root.current?.getBoundingClientRect()
     if (!el || !pick || !box) return
     const w = el.offsetWidth, h = el.offsetHeight, gap = 16, edge = 10
-    const right = pick.x + gap + w <= box.width - edge || pick.x - gap - w < edge
-    const x = Math.min(box.width - edge - w, Math.max(edge, right ? pick.x + gap : pick.x - gap - w))
-    const y = Math.min(box.height - edge - h, Math.max(edge + 56, pick.y - h / 2))
+    const right = pick.x + gap + w <= box.width - edge, left = pick.x - gap - w >= edge
+    let x: number, y: number, side: string
+    if (right || left) {
+      side = right ? 'right' : 'left'
+      x = right ? pick.x + gap : pick.x - gap - w
+      y = Math.min(box.height - edge - h, Math.max(edge + 56, pick.y - h / 2))
+    } else {
+      // Neither side has room (a phone): under the point, or over it near the bottom, never on it.
+      side = pick.y + gap + h <= box.height - edge - 120 ? 'below' : 'above'
+      x = Math.min(box.width - edge - w, Math.max(edge, pick.x - w / 2))
+      y = side === 'below' ? pick.y + gap : pick.y - gap - h
+    }
     el.style.setProperty('--tx', `${x.toFixed(1)}px`)
     el.style.setProperty('--ty', `${y.toFixed(1)}px`)
-    el.dataset.side = right ? 'right' : 'left'
+    el.dataset.side = side
   }, [pick])
 
   const scanning = shot === 'scan'
@@ -478,7 +487,8 @@ export function StackAct({ controls, initialShot, initialLayer, initialProgress 
       ? (s === 'die' ? '整颗' : s === 'corner' ? '一角' : s === 'cells' ? '单元' : '扫描')
       : s === 'die' ? tx('整颗芯片') : s === 'corner' ? tx('芯片一角') : s === 'cells' ? tx('标准单元') : tx('扫描曝光')
   const lead = leads[shot]
-  const folded = narrow && !infoOpen && !(shot === 'die' && leadShown)
+  // On a phone the lead shows in the opening until the first touch; otherwise it waits in the sheet.
+  const folded = narrow && (infoOpen || !(shot === 'die' && leadShown))
   return <div className="cz-stack" ref={root} data-shot={shot} data-ready={ready} data-layer={scanning ? layer : ''} data-card={card} data-folded={folded} data-sheet={narrow && infoOpen}>
     <div className="cz-stack-canvas" aria-label={tx('一颗真芯片的金属层立体堆叠，可拖动旋转、滚轮缩放、双击复位')}>
       <StackScene data={holdLayers ? null : data} shot={shot} playing={playing} reduced={reduced} startLayer={startLayer} startProgress={initialProgress} revision={revision}

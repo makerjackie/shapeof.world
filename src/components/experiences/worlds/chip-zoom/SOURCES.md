@@ -15,7 +15,11 @@ No third-party photo is shipped.
   [License at that commit](https://github.com/efabless/caravel/blob/27cbe49c90ba5362ad52c9968dd98e035c30c74f/LICENSE):
   Apache License 2.0 (read 2026-12-19). The repository has no NOTICE file.
   Attribution and the license text are in `stack/data/`.
-- **Die:** top cell `caravel`, 3588 × 5188 µm (`manifest.json`, read from the GDS).
+- **Chip outline:** the top cell `caravel` spans 3588 × 5188 µm in the GDS (`manifest.json`):
+  the fixed padframe and everything inside it. Efabless gives the harness as “3.6 × 5.2 mm”
+  and calls the frame the “fixed padframe” ([Efabless, UNIC-CASS 2024 slides](https://ieee-cas.org/files/ieeecass/slides/unic_cass_2024_slides.pdf),
+  slide 7); the screen says 3.6 × 5.2 mm. (Earlier passes of this file called 3588 × 5188 µm
+  “the die”; it is the layout's outline, not a measured die size.)
 - **Corner window:** x 2948–3588 µm, y 0–640 µm, the bottom-right corner of the die
   (metal 1 to metal 5 and the pad openings). It contains bond pads with their passivation
   openings (GDS 76/20; the openings are 173.5–233.5 × 29.6–99.6 µm and
@@ -39,7 +43,7 @@ No third-party photo is shipped.
 
 ### The whole die (the opening shot)
 
-The opening shows the entire Caravel die, 3588 × 5188 µm, as one slab. Its top is six
+The opening shows the whole Caravel chip (the GDS outline, 3588 × 5188 µm) as one slab. Its top is six
 greyscale images rendered offline from the same pinned GDS by `tools/build-die.py`: for each
 texel (1.752 µm on desktops, 3.504 µm on phones) the exact area fraction where each class is
 the top-most conductor, seen from above: met5; met4 not under met5; met3 not under met4 or
@@ -59,7 +63,9 @@ Blocks named on screen (labels and tap-to-identify), from the GDS hierarchy and 
   “This is the user space. It has a limited silicon area ``2.92mm x 3.52mm``”. The screen:
   2.92 × 3.52 mm, empty in this version, only the power grid (metals 4 and 5).
 - **Management area:** README: “The management area is a drop-in module … It typically
-  includes a RISC-V based SoC” and “implements SRAM for the management SoC”. In the GDS the
+  includes a RISC-V based SoC” and “implements SRAM for the management SoC”. (For a class:
+  Efabless's slide 7 labels these “storage areas (DFFRAM)”, memory built from standard-cell
+  flip-flops; the GDS names the blocks `RAM128`, which is what a tap shows.) In the GDS the
   strip below the user area (inside `caravel_core`, y < 1209 µm) holds three `RAM128`
   instances (301.6–707.8 × 385.5–823.4, 793.5–1199.7 × 385.5–823.4,
   2011.5–2417.7 × 335.5–773.4 µm) and `housekeeping`; its logic is flattened into
@@ -105,7 +111,7 @@ via4 71/44, met5 72/20, pad opening 76/20.
 Heights and thicknesses (µm): SkyWater [`metal_stack.svg`](https://skywater-pdk.readthedocs.io/en/main/_static/metal_stack.svg)
 (“Diagram not to scale!” but the values are labelled), cross-checked against open_pdks
 [`sky130/magic/sky130-extract.tech`](https://github.com/fossi-foundation/open-pdks/blob/fe6654e15839bce1723ceeb60d3c3506be85e9f8/sky130/magic/sky130-extract.tech)
-(`height` lines, non-ReRAM branch). Both agree:
+(`height` lines, non-ReRAM branch). The two agree on the wiring stack in this table:
 
 | Layer | Bottom | Thickness | | Layer | Bottom | Thickness |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -116,9 +122,15 @@ Heights and thicknesses (µm): SkyWater [`metal_stack.svg`](https://skywater-pdk
 | via1 | 1.7361 | 0.27 | | via4 | 4.8661 | 0.505 |
 | met2 | 2.0061 | 0.36 | | met5 | 5.3711 | 1.26 |
 
-Contacts on active area run 0.3262–0.9361 and contacts on poly 0.5062–0.9361
-(open_pdks `alldiffcont` and `pc`). Each via exactly fills the gap between the two
-conductors it joins; a unit test checks this.
+They do not agree on the front end. metal_stack.svg draws a contact on active area from the
+silicon surface (0.0) up to li1 (0.9361 µm); open_pdks' extraction model starts it at
+0.3262 µm with a height of 0.61 µm (`height alldiffcont 0.3262 0.61`), and contacts on poly at
+0.5062 µm (`pc`). SkyWater's criteria add that the field oxide steps up “(above silicon
+surface) … underneath poly” by 0.07 µm (FOXSTEP). The 3D scene uses the extraction model's
+front-end heights, and the close-up says so on screen (“层高取自 SKY130 的提取模型（open_pdks），
+不是实测剖面”). The height ruler and the tag on a contact use metal_stack.svg's 0 to 0.9361 µm,
+measured from the silicon surface. Each via exactly fills the gap between the two conductors
+it joins; a unit test checks this.
 
 - **Aluminium and titanium nitride.** [Tim Edwards, Introduction to the SkyWater PDK (2021)](https://isn.ucsd.edu/courses/beng207/lectures/Tim_Edwards_2021_slides.pdf),
   slide 46: “5 layers of aluminum metal”; slide 47: “Titanium Nitride (TiN) aka
@@ -127,19 +139,25 @@ conductors it joins; a unit test checks this.
 - **Contacts and vias.** SkyWater's [criteria table](https://skywater-pdk.readthedocs.io/en/main/rules/assumptions.html)
   lists licon as “Local Intr Cont.1”, mcon as “Contact” and via1–via4 as “Via”; the screen
   says 接触孔 (contact) for licon and mcon and 通孔 (via) for via1–via4. The same page's
-  physical criteria give a “min. etch and fill capability” for licon, mcon and via: they are
-  etched holes filled with metal. None of the SkyWater pages read (assumptions, layers,
-  periphery, rcx, glossary, metal_stack.svg) names the fill metal, so the screen does not
-  name it either; the steel grey of the plugs is illustrative.
+  physical criteria give a “min. etch and fill capability for isolation, licon, and met1”
+  (and separately for mcon and for via); isolation trenches are filled with oxide, so that
+  line alone does not say what fills the holes. For aluminium wiring in general,
+  [Halbleiter.org](https://www.halbleiter.org/en/metallization/copper-technology/): “While in
+  aluminum technology the vias between layers are made with tungsten”. None of the SkyWater
+  pages read (assumptions, layers, periphery, rcx, glossary, metal_stack.svg) names the fill
+  metal, so the screen says only that the holes are filled with metal (填满金属) and does not
+  name it; the steel grey of the plugs is illustrative.
 - **Photoresist:** drawn 1.14 µm thick in the scan, an illustrative thickness. SkyWater's
   criteria, Physical Criteria table, list “Photoresist thickness 1.14 (PRTHICKN)” among the
   implant rules (next to “Photoresist thickness for HV Tip Implants 0.3”, NTM shadowing and
   tilted-implant penetration), so it is a generic resist thickness in an implant context;
   the resist used for each metal level is not published. The screen gives no resist
   thickness. Positive resist is assumed and said on screen (the exposed resist is developed
-  away); Wikipedia, Stepper: exposure makes the resist “either harden or soften, depending
-  on the process”. The amber colour and the brightness of the latent image are illustrative
-  (on screen).
+  away). [Wikipedia, Photoresist](https://en.wikipedia.org/wiki/Photoresist): “A positive
+  photoresist is a type of photoresist in which a portion is exposed to light and becomes
+  soluble to the photoresist developer. The unexposed portion of the photoresist remains
+  insoluble in the photoresist developer.” The amber colour and the brightness of the latent
+  image are illustrative (on screen).
 - **Dielectric:** in the corner view the dielectric is drawn as tinted glass from the silicon
   surface to about 1 µm above metal 5, with horizontal lines at each metal level on the cut
   faces. metal_stack.svg names these layers (FOX, PSG, LINT, NILD2–NILD6, TOPOX, TOPNIT,
@@ -152,9 +170,9 @@ SKY130's metals are aluminium, patterned subtractively. [Halbleiter.org, Copper 
 “The ‘ordinary,’ subtractive process for patterning a layer, as is also used for aluminum,
 essentially proceeds through the following steps: deposit the layer to be patterned / apply
 photoresist, expose, and develop it / transfer the resist mask into the underlying layer in
-an etch step / remove the resist”. Exposure changes only the resist: [Wikipedia, Stepper](https://en.wikipedia.org/wiki/Stepper):
-“bright light, normally ultraviolet, is shone through the mask. Exposure to the light causes
-sections of the resist to either harden or soften”.
+an etch step / remove the resist”. Exposure changes only the resist: with positive resist
+the exposed part becomes soluble in the developer and the unexposed part does not
+([Wikipedia, Photoresist](https://en.wikipedia.org/wiki/Photoresist), quoted above).
 
 Each level in the scan, in this order: the contacts or vias under it are already there — a
 separate lithography step made them (insulator deposited, holes patterned and etched, filled
@@ -178,25 +196,33 @@ What is simplified, and said so on screen:
 - **Several steps in one sweep** (on screen): in a fab each step is done on the whole wafer
   before the next; here develop, etch and strip follow the slit so that one frame shows them
   in order.
-- **The mask** (on screen: “掩模（示意）”): a strip of mask rides above the slit, chrome
-  lines on quartz. The chrome is the level's own pattern, over the future wires: with
-  positive resist and subtractive etching the resist must stay there, so the light must not
-  reach it. On screen: “shown as in a scanner: the pattern on a real mask is four times
-  larger and a lens shrinks it onto the wafer” (Wikipedia, Stepper: “such as 4x reduction
-  on a scanner”); mask and slit are not to scale; the real light is invisible ultraviolet.
-  Here the mask sits 3.5 µm (×3) above the level, unreduced, so its pattern lines up with
-  the latent image below it. SKY130 does not publish which lithography tools it uses.
-- **Slit not to scale** (on screen): a scanner's exposure slit is as wide as the exposure
-  field, millimetres across (Wikipedia, Stepper: “an ‘exposure slit’ that is as wide as the
-  exposure field … such as a 9x25 mm slit for a 35x25 mm field”), larger than the whole
-  Caravel die. The slit here is narrow and blue-white so the direction of the scan can be
-  seen. In a real scanner the slit stays still while the mask and wafer move in opposite
-  directions.
+- **The mask** (on screen: “掩模（示意）：铬挡光的地方 = 将来的导线”): a strip of mask rides
+  above the slit, chrome lines on quartz. The chrome is the level's own pattern, over the
+  future wires: with positive resist and subtractive etching the resist must stay there, so
+  the light must not reach it. On screen (under “哪些是示意”): “as in a scanner: the real slit
+  stays still while the mask and the wafer move in opposite directions; the real mask is 4×
+  larger, reduced through a lens”; mask and slit are not to scale; the real light is
+  ultraviolet. [ASML, Our technology](https://www.asml.com/en/technology): “The blueprint is
+  four times larger than the intended pattern on the chip. With the pattern encoded in the
+  light, the system's optics shrink and focus the pattern onto a photosensitive silicon
+  wafer.” [ASML, Mechanics & mechatronics](https://www.asml.com/en/technology/lithography-principles/mechanics-and-mechatronics):
+  “the reticle moves smoothly through a narrow slit of light, exposing only a small part of
+  the pattern at a time. Meanwhile, the wafer moves smoothly in the opposite direction to
+  capture the whole pattern.” Here the mask sits 3.5 µm (×3) above the level, unreduced, so
+  its pattern lines up with the latent image below it. SKY130 does not publish which
+  lithography tools it uses.
+- **Slit and field not to scale** (on screen): a scanner exposes a field of 26 × 33 mm
+  ([ASML, TWINSCAN XT:1060K](https://www.asml.com/en/products/duv-lithography-systems/twinscan-xt-1060k):
+  “a full 26 x 33 mm field, 4X reduction”), far larger than the whole Caravel chip, and the
+  slit spans that field. The slit here is narrow and blue-white so the direction of the scan
+  can be seen, and it is the slit that moves (see the line above). The Wikipedia page on
+  steppers cited by earlier passes is no longer used: it is tagged as needing more citations.
 - **Dielectric between levels not drawn** (on screen) in the scan; its deposition and the
   via etch and fill are not shown.
 - **Timing and camera:** per level, deposit 0.45 s, coat 0.5 s, sweep 3.6 s, then 1 s on the
   finished level. The deposited film fades in from see-through so the wiring below never
-  vanishes at once (illustrative). The camera follows the slit from the near edge of the
+  vanishes at once (illustrative; while it is deposited the screen says “膜画成半透明，是为了
+  看见下面”). The camera follows the slit from the near edge of the
   field, closer for the fine levels (92 µm from the target for li1 up to 136 µm for met5),
   so the narrowest lines stay a few pixels wide. After metal 5 the camera backs off a little
   and the levels sink back, top first, before li1 starts again.
@@ -217,9 +243,30 @@ What is simplified, and said so on screen:
   µm in window coordinates, between two fingers), a contact, and the met1 power rail at the
   top of the cell row (y 514.50–514.98 µm).
 - **Tap to identify:** on the whole die the block under the pointer (from the GDS hierarchy
-  above); in the 3D window the top-most layer the eye sees there, found by walking down the
-  layers' top planes and testing the decoded shapes (side walls are not tested).
-- **Scale bar:** µm per pixel at the look-at point, recomputed every frame.
+  above). In the 3D window the tap's ray is followed through the decoded shapes as prisms
+  (top faces and side walls alike, the cut-away parts of the close-up and the levels not
+  yet built in the scan skipped) and the nearest one is named; lines thinner than about two
+  pixels (a finger's width on touch screens) count as hit when the exact ray misses them.
+  Beyond the 640 µm window the ray reaches the die picture and names its block; into empty
+  space or the fog it finds nothing and no tag appears. In the scan the films the scene adds
+  come first: the film while it is deposited, the resist while it is spun on, the mask strip
+  over the slit, and behind the slit what each step has left (latent image, resist kept
+  over the future wires, the bared film after developing, the resist left on the etched
+  wires). Outside the scanned field the tag says it is there for reference only. A contact or
+  via tag gives its height (the ruler's values). A tap on a block that already carries its
+  label makes that label light up instead of adding a second one.
+- **Scale bar:** µm per pixel at the look-at point, recomputed every frame; shown in every
+  shot, the scan included, and only once the live camera has taken over from the poster.
+- **Height ruler** (corner, close-up and scan on large screens; in the “说明和标尺” sheet on
+  phones): the stack at true scale from the silicon surface, 0 to 7 µm, every conductor and
+  every layer of contacts or vias with its height (the table above; licon 0 to 0.9361 µm as
+  in metal_stack.svg), and the top of metal 5 at 6.63 µm. The conductor thicknesses add up to
+  3.77 µm; the rest of the 6.63 µm is the contacts and vias, standing in the insulator. In
+  the scan its conductor rows are the level buttons. metal_stack.svg also gives the top of the
+  passivation at 11.8834 µm; the ruler stops at metal 5.
+- **Gate length:** the close-up's gate label adds “SKY130 最短的晶体管就是 0.15 µm”. Edwards
+  (2021), slide 17: “*caveat: for obscure reasons, the minimum size device in the SKY130
+  process is actually 150 nm. . .”
 - The silicon surface is drawn at the field-poly height 0.3262 µm with active area as a
   flush inlay (Magic's own 3D model raises diffusion by 0.12 µm instead).
 
