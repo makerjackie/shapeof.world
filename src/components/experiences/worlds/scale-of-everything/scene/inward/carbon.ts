@@ -118,7 +118,11 @@ void main() {
     // One chunk draws every local atom (one order), inside its own depth slice: keep each quad
     // between that slice's planes (gl_FragDepth carries the true depth), or atoms beyond the slice
     // were cut out as hard discs (C1 review round 3).
-    gl_Position.z = clamp(gl_Position.z, -gl_Position.w * 0.99999, gl_Position.w * 0.99999);
+    float w = max(gl_Position.w, 1e-30);
+    gl_Position.z = clamp(gl_Position.z, -w * 0.99999, w * 0.99999);
+    // An atom behind the eye whose cloud does not hold the eye cannot reach the view: drop it (its
+    // quad's corners behind the eye projected as dark specks, C1 review round 3).
+    if (cv.z > -re) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
   }
   ${VERT_TAIL}
 }
@@ -414,18 +418,19 @@ export function profileSteepness(s: number): number {
 }
 
 /**
- * The exposure actually used: the curve above, but never so low that the frame's edge (0.6 of the
- * half-height from HOME) shows less than α ≈ 0.35 while the eye closes on the atom: what fills the
- * frame is the density's own fall-off, brightest where it is highest (C1 review: the interior was
- * black). Deeper than the 1s shell (s < −10.6 → −11.8) the floor eases off, and the atom reads as
- * what it mostly is at that magnification: a faint, nearly even cloud around one bright point.
+ * The exposure κ, set by where the cloud's half-opacity contour sits: at the van der Waals radius
+ * (3.2 bohr) at s = −8.4, shrinking smoothly (log-linear) to 0.25 bohr at s = −10.5. As the
+ * molecule grows on screen its atoms separate into their own density peaks, the followed carbon
+ * fills the frame with its radial fall-off (dense core, faint shell), and the bonded neighbours
+ * leave the frame by geometry. Below s = −10.5 the exposure keeps falling (~1.6 decades per
+ * decade), so the inside of the atom reads as what it mostly is: nearly empty around one bright
+ * point (C1 review round 3: an exposure floor kept three decades of murky haze).
  */
-export function kappa(s: number, halfHeightM = 0.364 * 10 ** s): number {
-  const bEdge = (0.6 * halfHeightM) / BOHR_M
-  const F = slabColumn(Math.max(bEdge, 1e-4), 30, 120)
-  const auto = F > 0 ? (0.43 * F0) / F : 1
-  // Eased off fully once the eye is inside the atom (s −10.0 → −10.7): three decades of an
-  // exposure-lifted cloud read as murky haze (C1 review round 3); the atom is nearly empty.
-  const floor = Math.min(1, auto) * (1 - smooth(-10.0, -10.7, s))
-  return Math.max(kappaCurve(s), floor)
+export function kappa(s: number, _halfHeightM?: number): number {
+  void _halfHeightM
+  const lr = Math.log10(3.2) + (Math.log10(0.25) - Math.log10(3.2)) * smooth(-8.4, -10.5, s)
+  const F = slabColumn(10 ** lr, 30, 120)
+  const base = F > 0 ? Math.min(1, F0 / F) : 1
+  const x = Math.max(0, -10.5 - s)
+  return base * 10 ** (-1.6 * ((x * x) / (x + 0.3)))
 }
