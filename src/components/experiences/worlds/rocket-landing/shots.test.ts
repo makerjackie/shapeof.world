@@ -196,11 +196,12 @@ describe('landing shots', () => {
     expect(shotAt(cuts, 0.01)).toBe('hero')
     expect(publicShot('hero')).toBe('legs')
     expect(publicShot('chase')).toBe('phone')
-    // Inside the film (opening to the end of the loop) no cut is longer than 5 s or shorter than 1.5 s.
+    // Inside the film (opening to the end of the loop) no cut is longer than 6 s (the held
+    // touchdown, aftermath included) or shorter than 1.5 s.
     const starts = cuts.map((c) => c.from).filter((from) => Number.isFinite(from) && from > OPENING.beforeTouchdown)
     const edges = [OPENING.beforeTouchdown, ...starts, 4]
     for (let i = 1; i < edges.length; i++) {
-      expect(edges[i] - edges[i - 1]).toBeLessThanOrEqual(5)
+      expect(edges[i] - edges[i - 1]).toBeLessThanOrEqual(6)
       expect(edges[i] - edges[i - 1]).toBeGreaterThanOrEqual(1.5)
     }
   })

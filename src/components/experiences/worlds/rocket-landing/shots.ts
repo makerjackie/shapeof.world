@@ -551,20 +551,19 @@ export type Cut = { from: number; shot: FilmShot }
  * - from the opening (11 s out, 700 m up) the chase drone beside the stage, the sun and its
  *   glitter path behind it;
  * - 0.6 s before the legs start to open, the deck-edge camera looking up as they swing out;
- * - with the legs locked (4.2 s out) the onboard camera: the deck and its target rushing up;
- * - from 2.2 s out the deck-edge camera held still, the stage coming down into the frame onto
- *   the wet deck, the fire spreading under it, the sun behind;
- * - 1.6 s after touchdown the far boat's long lens: the stage standing on the droneship, the
- *   sun just beside the frame and its glitter on the water.
+ * - with the legs locked (4 s out) the far boat's long lens: the stage dropping onto the
+ *   droneship, the sun's glare and glitter at the edge of the frame;
+ * - from 1.8 s out to the end of the loop the deck-edge camera held still: the stage coming down
+ *   into the frame onto the wet deck, the sheet of fire under it, the sun beside it, then the
+ *   stage standing in the backlit steam.
  * Before the opening (only when the viewer scrubs back there) the chase drone holds the stage.
  */
 export function cutList(legsLead: number): ReadonlyArray<Cut> {
   return [
     { from: -Infinity, shot: 'chase' },
     { from: -legsLead - 0.6, shot: 'legs' },
-    { from: -4.2, shot: 'top' },
-    { from: -2.2, shot: 'hero' },
-    { from: 1.6, shot: 'phone' },
+    { from: -4, shot: 'phone' },
+    { from: -1.8, shot: 'hero' },
   ]
 }
 
