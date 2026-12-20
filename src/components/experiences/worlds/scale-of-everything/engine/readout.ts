@@ -63,7 +63,7 @@ export function readoutName(level: NodeId, fieldM: number, base: ReadoutName): R
     return { label: { zh: '核小体：DNA 缠绕组蛋白', en: 'Nucleosome: DNA wound on histones' }, note: { zh: '结构来自 PDB 1KX5；颜色是约定（分子没有颜色）', en: 'Structure from PDB 1KX5; colours are a convention (molecules have none)' } }
   }
   if (level === 'carbon' && fieldM < 2.5e-11) {
-    return { label: base.label, note: { zh: '电子云是概率，不是物质；亮度已调低，中间的亮点是原子核（只有原子的约三万分之一大）', en: 'The electron cloud is a probability, not matter; exposure is lowered; the bright point is the nucleus (about 1/30,000 of the atom)' } }
+    return { label: base.label, note: { zh: '电子云是概率，不是物质；亮度已调低，中间的亮点是原子核（直径约为原子的七万分之一：碳原子范德华直径 0.34 纳米，原子核电荷直径约 5 飞米）', en: 'The electron cloud is a probability, not matter; exposure is lowered; the bright point is the nucleus (about 1/70,000 of the atom across: carbon’s van der Waals diameter 0.34 nm, its nuclear charge diameter about 5 fm)' } }
   }
   return base
 }

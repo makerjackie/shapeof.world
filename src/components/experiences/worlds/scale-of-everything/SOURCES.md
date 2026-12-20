@@ -269,12 +269,12 @@ The Earth, the region around the field, the stars, the Milky Way, the cosmic web
 
 | Asset | Source | Licence | Credit line |
 |---|---|---|---|
-| Blue Marble Next Generation, October 2004 (world 21600 and tile D1) | [NASA Earth Observatory, Blue Marble](https://earthobservatory.nasa.gov/features/BlueMarble) | Public domain ([NASA media guidelines](https://www.nasa.gov/nasa-brand-center/images-and-media/)) | NASA Earth Observatory |
-| Black Marble 2016, 3 km | [NASA Earth Observatory, Night Lights](https://earthobservatory.nasa.gov/features/NightLights) | Public domain (as above) | NASA Earth Observatory |
+| Blue Marble Next Generation, October 2004 (world 21600 and tile D1) | [NASA Earth Observatory, Blue Marble](https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/) | Public domain ([NASA media guidelines](https://www.nasa.gov/nasa-brand-center/images-and-media/)) | NASA Earth Observatory |
+| Black Marble 2016, 3 km | [NASA Earth Observatory, Night Lights](https://science.nasa.gov/earth/earth-observatory/earth-at-night/) | Public domain (as above) | NASA Earth Observatory |
 | Clouds (existing site asset) | see `public/assets/earth-spin-orbit/SOURCES.md` | Public domain | NASA |
 | Moon (existing site asset) | NASA LRO/LROC colour mosaic, `public/assets/solar-system` | Public domain | NASA / GSFC / Arizona State University |
 | Sentinel-2 L2A TCI, tiles 51RTP and 50RQU, 2025-09-16 | Copernicus Sentinel-2 L2A true-colour COGs from the [AWS Open Data registry](https://registry.opendata.aws/sentinel-2-l2a-cogs/) (`s3://sentinel-cogs/sentinel-s2-l2a-cogs/`) | [Copernicus open licence](https://sentinels.copernicus.eu/documents/247904/690755/Sentinel_Data_Legal_Notice) (free, full and open, as quoted on the AWS registry page) | Contains modified Copernicus Sentinel data 2025 |
-| HYG database v4.1 | [astronexus/HYG-Database](https://github.com/astronexus/HYG-Database) | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | HYG database by David Nash (astronexus.com), CC BY-SA 4.0; `hyg-stars.bin` is a derived work under the same licence |
+| HYG database v4.1 | [astronexus/HYG-Database](https://codeberg.org/astronexus/hyg) | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | HYG database by David Nash (astronexus.com), CC BY-SA 4.0; `hyg-stars.bin` is a derived work under the same licence |
 | WMAP 9-year ILC map | [NASA LAMBDA, WMAP ILC map](https://lambda.gsfc.nasa.gov/product/wmap/dr5/ilc_map_get.html) | Public domain | NASA / WMAP Science Team |
 | Milky Way face-on map | generated here (`tools/cosmic/make_galaxy_map.py`) from published arm fits (Reid et al. 2019) and bar geometry (Wegg et al. 2015) | CC0 (this repository) | — (示意 for the far side) |
 | Cosmic web galaxies | generated here (`tools/cosmic/make_web.py`): BBKS spectrum, σ8 0.81, Zel'dovich displacement | CC0 (this repository) | — (示意: realistic statistics, not the real sky) |
