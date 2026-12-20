@@ -138,6 +138,18 @@ const SKY = (() => {
   return base
 })()
 
+/** `?rlbloom=intensity,radius,threshold` tries another bloom (development). */
+const BLOOM = (() => {
+  const base = { intensity: 0.7, radius: 0.7, threshold: 0.55 }
+  if (typeof window === 'undefined') return base
+  const raw = (new URLSearchParams(window.location.search).get('rlbloom') ?? '').split(',')
+  ;(Object.keys(base) as Array<keyof typeof base>).forEach((key, i) => {
+    const v = Number(raw[i])
+    if (raw[i] !== undefined && raw[i] !== '' && Number.isFinite(v) && v >= 0) base[key] = v
+  })
+  return base
+})()
+
 /** `?rlsun=azimuth,elevation` tries another sun (development). */
 const SUN = (() => {
   if (typeof window === 'undefined') return SCENE_SUN
@@ -1103,7 +1115,14 @@ function Contents(props: SceneProps) {
         {QUALITY_FLAGS.has('nobloom') ? (
           <></>
         ) : (
-          <Bloom mipmapBlur intensity={mobile ? 0.55 : 0.7} luminanceThreshold={0.55} luminanceSmoothing={0.25} radius={0.7} levels={6} />
+          <Bloom
+            mipmapBlur
+            intensity={mobile ? BLOOM.intensity * 0.8 : BLOOM.intensity}
+            luminanceThreshold={BLOOM.threshold}
+            luminanceSmoothing={0.25}
+            radius={BLOOM.radius}
+            levels={6}
+          />
         )}
         <ToneMapping mode={ToneMappingMode.AGX} />
         {/* AgX desaturates bright colours; give back some (deeper blue sky, orange rather than salmon flame). */}
