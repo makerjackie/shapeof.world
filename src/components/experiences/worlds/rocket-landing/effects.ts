@@ -36,6 +36,8 @@ uniform vec2 sunUv;
 uniform float sunOn;
 uniform vec3 flareColor;
 uniform float exposureScale;
+uniform float sunRadius; // angular radius of the sun, in frame heights
+uniform vec3 sunFx;      // disc, corona and halo strengths
 uniform vec2 skyGrade; // sky only (depth at the far plane): exposure, saturation
 
 float hexDist(vec2 p) {
@@ -65,7 +67,17 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth,
   float vis = sunOn * seen / 10.0;
   vec2 d = (uv - sunUv) * vec2(aspect, 1.0);
   float r = length(d);
-  vec3 c = flareColor * (0.11 * exp(-r * 9.0) + 0.035 * exp(-r * 2.6));
+  // The sun itself. The sky draws none: its disc, ten thousand times the sky, reached the bloom
+  // unclipped (the bloom reads this pass's input) and became a white ball a hand wide. Here it is
+  // its true size (0.53°), clipped white, with a tight corona and a faint wide veil, hidden
+  // wherever the stage, the ship or the sea stands in front of it.
+  float open = step(0.99999, depth);
+  float disc = smoothstep(sunRadius * 1.25, sunRadius * 0.8, r) * open;
+  float corona = exp(-r / (sunRadius * 1.6));
+  float veil = exp(-r / (sunRadius * 14.0));
+  vec3 white = vec3(1.0, 0.95, 0.86) * dot(flareColor, vec3(0.3333));
+  vec3 c = white * disc * sunFx.x + flareColor * (corona * sunFx.y + veil * sunFx.z) * vis;
+  c += flareColor * (0.11 * exp(-r * 9.0) + 0.035 * exp(-r * 2.6));
   // Six-point starburst, faint.
   float ang = atan(d.y, d.x);
   c += flareColor * 0.02 * pow(abs(cos(ang * 3.0)), 60.0) * exp(-r * 5.0);
@@ -102,6 +114,8 @@ export class SunFlareEffect extends Effect {
         ['flareColor', new T.Uniform(new T.Vector3(1, 0.8, 0.6))],
         ['exposureScale', new T.Uniform(1)],
         ['skyGrade', new T.Uniform(new T.Vector2(0.62, 1.22))],
+        ['sunRadius', new T.Uniform(0.007)],
+        ['sunFx', new T.Uniform(new T.Vector3(400, 6, 0.6))],
       ]),
     })
   }
@@ -120,6 +134,12 @@ export class SunFlareEffect extends Effect {
   }
   get flareColor(): T.Vector3 {
     return (this.uniforms.get('flareColor') as T.Uniform<T.Vector3>).value
+  }
+  set sunRadius(value: number) {
+    ;(this.uniforms.get('sunRadius') as T.Uniform<number>).value = value
+  }
+  get sunFx(): T.Vector3 {
+    return (this.uniforms.get('sunFx') as T.Uniform<T.Vector3>).value
   }
 }
 

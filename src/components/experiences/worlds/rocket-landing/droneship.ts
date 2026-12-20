@@ -73,7 +73,8 @@ void bake(vec2 uv, out vec4 c[3]) {
   // Wet patches: darker and a little glossy, pooled in the plate dips and toward the edges.
   float wet = smoothstep(0.5, 0.66, rlFbm2(p * 0.07 + 7.0, 5) + 0.15 * edge - 0.1 * burn);
   albedo *= 1.0 - 0.4 * wet;
-  float rough = mix(0.88, 0.72, paint) - 0.5 * wet + 0.06 * rust;
+  // Wet steel is nearly a mirror (0.15): it carries the low sun's glare and the fire.
+  float rough = mix(0.88, 0.72, paint) - 0.72 * wet + 0.06 * rust;
   // Tie-down points every 6 m.
   vec2 td = abs(fract(p / 6.0) - 0.5) * 6.0;
   float tie = smoothstep(0.14, 0.1, length(td - 3.0));
@@ -281,8 +282,11 @@ export function buildDroneship(renderer: T.WebGLRenderer, quality: 'high' | 'low
 
   // Thruster housings at the hull corners.
   for (const [sx, sz] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) {
-    add(new T.BoxGeometry(4.2, 1.3, 4.2), steelGrey, sx * HW * 0.36, 0.65, sz * L * 0.43)
-    add(new T.BoxGeometry(1.2, 0.5, 1.2), darkSteel, sx * HW * 0.36 + 1.0, 1.55, sz * L * 0.43)
+    // The bow-port one sits inboard, out of the view of the deck-edge camera on the corner mast.
+    const x = sx === 1 && sz === 1 ? -3 : sx * HW * 0.36
+    const z = sx === 1 && sz === 1 ? 42.3 : sz * L * 0.43
+    add(new T.BoxGeometry(4.2, 1.3, 4.2), steelGrey, x, 0.65, z)
+    add(new T.BoxGeometry(1.2, 0.5, 1.2), darkSteel, x + 1.0, 1.55, z)
   }
   // Thin camera and antenna masts at the stern corners and the bow (no lamp heads).
   for (const [x, z, h] of [[-15.5, WALL_Z - 1.5, 12], [15.5, WALL_Z - 1.5, 9], [19, 44.6, 6], [-17, 44.6, 6]]) {

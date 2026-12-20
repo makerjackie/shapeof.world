@@ -355,6 +355,8 @@ uniform vec4 thrusters[4];
 uniform vec2 hullHalf;
 uniform float foamAmount;
 uniform samplerCube skyCube;
+uniform float seaTilt;
+uniform float glintMax;
 
 in vec3 vWorld;
 in vec2 vLocal;
@@ -429,14 +431,22 @@ void main() {
   // disc; the sun is the glint below). Kept at least 2° above the horizon: right at the
   // horizon the capture blends in the dark ground below it, which drew dark dashes where calm
   // patches lie flat on the horizon.
-  vec3 R = reflect(-V, N);
+  // Masking: seen at a grazing angle, the wave faces turned toward the eye fill the view, and
+  // they mirror sky well above the horizon. Where the waves are below a pixel (or faded out),
+  // tilt the reflecting normal toward the eye by about the rms slope (sea state 3, Cox-Munk:
+  // about 0.14 in one direction), so the far sea does not mirror the bright horizon sky.
+  vec3 Vh = V - up * dot(V, up);
+  float vh = length(Vh);
+  vec3 Nr = N;
+  if (vh > 1e-4) Nr = normalize(N + Vh / vh * seaTilt * (0.3 + 0.7 * (1.0 - fine)));
+  vec3 R = reflect(-V, Nr);
   float below = dot(R, up);
   if (below < 0.035) R = normalize(R + up * (0.035 - below));
   float lodish = clamp(log2(max(dist, 1.0) / 12.0) / 9.0, 0.0, 1.0);
   vec3 sky = textureLod(skyCube, R, lodish * 2.0).rgb;
 
   float NoV = clamp(dot(N, V), 1e-3, 1.0);
-  float fresnel = 0.02 + 0.98 * pow(1.0 - NoV, 5.0);
+  float fresnel = 0.02 + 0.98 * pow(1.0 - clamp(dot(Nr, V), 1e-3, 1.0), 5.0);
 
   // One atmosphere lookup: sun irradiance on a surface facing the sun, and the sky irradiance;
   // the normal-dependent parts are applied here.
@@ -463,6 +473,9 @@ void main() {
   float VoH = max(dot(V, H), 0.0);
   float fSun = 0.02 + 0.98 * pow(1.0 - VoH, 5.0);
   vec3 glint = ggx(NoH, alpha) * smithG(NoV, NoL, alpha) * fSun / (4.0 * NoV) * sunPerp;
+  // Clipped like the sun itself, so the glitter path glows instead of blooming into a pillar.
+  float gm = max(glint.r, max(glint.g, glint.b));
+  if (gm > glintMax) glint *= glintMax / gm;
 
   vec3 color = mix(body, sky, fresnel) + glint;
 
@@ -529,6 +542,8 @@ export type OceanUniforms = {
   hullHalf: T.IUniform<T.Vector2>
   foamAmount: T.IUniform<number>
   skyCube: T.IUniform<T.Texture | null>
+  seaTilt: T.IUniform<number>
+  glintMax: T.IUniform<number>
   logDepthBufFC: T.IUniform<number>
 }
 
@@ -577,6 +592,8 @@ export class OceanMaterial extends AtmosphereMaterialBase {
         hullHalf: { value: new T.Vector2(DRONESHIP.hullWidth / 2, DRONESHIP.length / 2) },
         foamAmount: { value: 1 },
         skyCube: { value: null },
+        seaTilt: { value: 0.12 },
+        glintMax: { value: 3 },
         logDepthBufFC: { value: 0 },
       },
       depthWrite: true,

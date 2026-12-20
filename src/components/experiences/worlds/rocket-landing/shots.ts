@@ -16,18 +16,24 @@
  * - "top" (desktop 1): beside the interstage top, looking down the body. The fin it sits next to
  *   is kept to a corner; the sun glint cannot sit under the droneship from here (the sun is low,
  *   its mirror point lies near the horizon, far outside a view 50-100° below horizontal).
- * - "legs" (the opening frame): a remote camera at the deck edge by the bow, 1.6 m above the
- *   deck and about 49 m from the target, the sun about 58° to the left (just outside the frame,
- *   so the upper body takes a warm side light and the fire lights the base). It follows the
- *   stage down from a long lens and settles, level, on a 15-16 mm view with the deck line about a
- *   third of the way up the frame. On a wide screen the top of the stage is cut off near
- *   touchdown: nothing on the deck is far enough away to hold 47 m of stage above a deck line at
- *   a third of the frame height (that needs a 120° lens from 50 m).
- * - "deck": a pan-tilt camera on a mast behind the stern blast wall, 44 m from the target. It
- *   follows the stage down and settles, level, on a wide view with the deck in the upper part.
- * - "phone" (far): a support boat 2.6 km away, on the side away from the sun so the sun and its
- *   glitter sit behind the droneship. It holds the stage on a long lens while it is high and
- *   widens as it comes down, ending like a broadcast camera on the boat.
+ * - "legs": a remote camera on the bow-port corner mast, 1.6 m above the deck and about 48 m
+ *   from the target, on the side away from the sun: the low sun stands just left of the stage
+ *   (about 5° off its axis), so the stage, its legs and the steam are lit from behind and the wet
+ *   deck between carries the glare and the fire. It follows the stage down from a long lens and
+ *   settles, level, on a 100° view (about 15 mm) that holds the whole stage at touchdown with the
+ *   deck line about a third of the way up the frame.
+ * - "deck": a pan-tilt camera on a mast behind the stern blast wall, 44 m from the target, the
+ *   sun behind it: the front-lit view of the soot and the leg shadows. It follows the stage down
+ *   and settles, level, on a wide view; the move from following to resting takes about 1.5 s.
+ * - "phone" (far): a support boat 2.6 km away on the side away from the sun, the sun about 3°
+ *   beside the droneship over its glitter path. It holds the stage on a long lens while it is
+ *   high and widens as it comes down, ending on the stage, the droneship and the sun together.
+ * Film-only shots (the opening loop uses them; the controls show the nearest public camera):
+ * - "chase": a camera drone flying down beside the stage on the side away from the sun, level
+ *   with its lower half, the sun beside the stage over the sea (示意: no drone flies at a
+ *   landing). The opening frame and the posters are this shot.
+ * - "hero": the "legs" camera held at its rest framing, so the burning stage comes down into a
+ *   still frame.
  */
 
 import * as T from 'three'
@@ -36,8 +42,17 @@ import { BODY_RADIUS, BOOSTER_LENGTH, STATIONS } from './rocket-geometry'
 
 export type ShotId = 'top' | 'legs' | 'deck' | 'phone'
 export type CameraMode = ShotId | 'orbit'
+/** Shots of the opening film: the public cameras and two the film alone uses. */
+export type FilmShot = ShotId | 'chase' | 'hero'
 
 export const SHOT_IDS: ReadonlyArray<ShotId> = ['top', 'legs', 'deck', 'phone']
+
+/** The public camera the controls show while a film shot plays. */
+export function publicShot(shot: FilmShot): ShotId {
+  if (shot === 'chase') return 'phone'
+  if (shot === 'hero') return 'legs'
+  return shot
+}
 
 const DEG = Math.PI / 180
 
@@ -45,10 +60,12 @@ const DEG = Math.PI / 180
 export const UI_BAND = 0.3
 
 /**
- * The opening frame: seconds before touchdown (the nozzle about 10 m above the deck, the fire
- * already spreading over it) and its shot. The posters are this frame.
+ * The opening frame and the start of the opening film: seconds before touchdown (the stage about
+ * 700 m up, 125 m/s, one engine burning) and its shot. The posters are this frame. In the landing
+ * loop with the automatic cuts, playback wraps from the end of the loop back to here, so the film
+ * is 15 s long and never returns to the empty sky of the first seconds of the burn.
  */
-export const OPENING = { beforeTouchdown: -1.1, shot: 'legs' as ShotId }
+export const OPENING = { beforeTouchdown: -11, shot: 'chase' as FilmShot }
 
 /** Full-frame equivalent focal length to horizontal field of view (36 mm width), degrees. */
 export function focalToHfov(mm: number) {
@@ -71,10 +88,14 @@ export type FrameContext = {
   height: number
   /** How far the feet hang below the nozzle exit, m. */
   footDrop: number
+  /** Descent speed, m/s (0 when standing). */
+  descent: number
   /** Ship frame (deck centre, +Y up, +Z bow) to world. */
   ship: T.Matrix4
   /** Rocket frame (nozzle exit, +Y along the body, turned by the stage yaw) to world. */
   rocket: T.Matrix4
+  /** Unit vector toward the sun, world. */
+  sun: T.Vector3
 }
 
 export type CameraFrame = {
@@ -121,7 +142,9 @@ export function applyLensShift(camera: T.PerspectiveCamera, shift: number) {
 
 /** Placement of the onboard camera beside a fin, in the rocket frame. Tunable with ?rltop=deg,standoff,tilt,mm. */
 function topParameters() {
-  const defaults = { fromFin: 31, standoff: 1.25, tilt: 14, mm: 21 }
+  // 45° round from the fin: the fin stays out of the top-right corner, where the page keeps its
+  // own buttons (it sat right under them at 31°).
+  const defaults = { fromFin: 45, standoff: 1.25, tilt: 14, mm: 21 }
   if (typeof window === 'undefined') return defaults
   const raw = new URLSearchParams(window.location.search).get('rltop')
   if (!raw) return defaults
@@ -201,6 +224,8 @@ type Operator = {
   includeDeck: boolean
   /** Always follow the stage, never settle. */
   alwaysFollow: boolean
+  /** Longest the move from following to resting may take, s (a slower move, no whip pan). */
+  settle?: number
   /** The rest lens is the widest this camera goes (close to the stage). */
   restIsWidest: boolean
   /** Settle once the stage below its middle is in the rest frame ('middle'), or just its base. */
@@ -218,18 +243,25 @@ function heroOverride() {
   return v.length === 6 && v.every(Number.isFinite) ? v : null
 }
 const HERO = heroOverride()
+/** `?rlfar=bearing,distance,haze,exposure,hfov,horizonAt` overrides the far camera (development). */
+const FAR = (() => {
+  if (typeof window === 'undefined') return null
+  const v = new URLSearchParams(window.location.search).get('rlfar')?.split(',').map(Number) ?? []
+  return v.length === 6 && v.every(Number.isFinite) ? v : null
+})()
 
 export const OPERATORS: Record<Exclude<ShotId, 'top'>, Operator> = {
   legs: {
-    position: HERO ? new T.Vector3(HERO[0], HERO[1], HERO[2]) : new T.Vector3(-24.5, 1.6, 42.5),
-    // Aimed a little left of the target: the stage sits right of centre, the low sun just off the
-    // left edge, the thruster housing on the right out of the frame.
-    restToward: new T.Vector3(-3.5, 0, -6),
-    horizonAt: HERO ? HERO[4] : 0.08,
+    // On the bow-port corner mast, 4 m up, on the side away from the sun: high enough that the
+    // target ring and the wet plates between read, low enough to look up at the stage.
+    position: HERO ? new T.Vector3(HERO[0], HERO[1], HERO[2]) : new T.Vector3(15.6, 4, 45),
+    // Aimed a little left of the target: the stage sits just right of centre, the sun left of it.
+    restToward: new T.Vector3(-2, 0, -4),
+    horizonAt: HERO ? HERO[4] : 0.12,
     horizonAtPortrait: 0.07,
-    restPitch: HERO ? HERO[5] : 14,
+    restPitch: HERO ? HERO[5] : 12,
     restPitchPortrait: 9,
-    restHfov: HERO ? HERO[3] : 90,
+    restHfov: HERO ? HERO[3] : 108,
     restVfovPortrait: 84,
     exposure: 1,
     haze: 1,
@@ -243,6 +275,7 @@ export const OPERATORS: Record<Exclude<ShotId, 'top'>, Operator> = {
     flameInFrame: 8,
     near: 0.3,
     shake: 0,
+    settle: 1.5,
   },
   deck: {
     // On the blast wall's walkway (in front of its rail), 35 m from the target.
@@ -265,19 +298,21 @@ export const OPERATORS: Record<Exclude<ShotId, 'top'>, Operator> = {
     flameInFrame: 24,
     near: 0.3,
     shake: 0,
+    settle: 1.5,
   },
   phone: {
-    // 2.6 km from the deck centre on the bearing 105° (the sun is at about 242°, so it stands
-    // about 40° left of the droneship and lights the stage from behind and the side), eye about
-    // 8 m above the sea.
-    position: new T.Vector3(2600 * Math.cos(105 * DEG), 4.8, 2600 * Math.sin(105 * DEG)),
+    // A support boat 2.6 km away on the bearing 68°, the eye about 8 m above the sea: the sun
+    // (bearing 242°) stands about 6° left of the droneship, at the edge of the long lens, its
+    // glitter path on the water beside the ship. Stopped down for the glare; little haze (the
+    // long lens into a low sun otherwise turned the frame into a flat peach mist).
+    position: FAR ? new T.Vector3(FAR[1] * Math.cos(FAR[0] * DEG), 4.8, FAR[1] * Math.sin(FAR[0] * DEG)) : new T.Vector3(2600 * Math.cos(68 * DEG), 4.8, 2600 * Math.sin(68 * DEG)),
     restToward: new T.Vector3(0, 0, 0),
-    horizonAt: 0.14,
+    horizonAt: FAR ? FAR[5] : 0.14,
     restPitch: 0,
-    restHfov: 6.2,
-    restVfovPortrait: 9,
-    exposure: 0.8,
-    haze: 0.38,
+    restHfov: FAR ? FAR[4] : 9,
+    restVfovPortrait: 12,
+    exposure: FAR ? FAR[3] : 0.42,
+    haze: FAR ? FAR[2] : 0.06,
     minVfov: 1.6,
     maxVfov: 30,
     fill: 0.42,
@@ -314,7 +349,7 @@ const scratch = {
  * composition to that cone as the stage leaves the rest frame. Everything is composed in the band
  * above the UI and turned into the whole frame with a lens shift at the end.
  */
-function operatorFrame(op: Operator, ctx: FrameContext, out: CameraFrame) {
+function operatorFrame(op: Operator, ctx: FrameContext, out: CameraFrame, lockRest = false) {
   const s = scratch
   const portrait = ctx.aspect < 1
   const band = 1 - UI_BAND
@@ -388,7 +423,11 @@ function operatorFrame(op: Operator, ctx: FrameContext, out: CameraFrame) {
     const yBand = Math.abs((yNdc - UI_BAND) / band)
     overflow = Math.max(overflow, Math.max(x, yBand) - 0.92)
   }
-  const w = op.alwaysFollow ? 1 : Math.min(1, Math.max(0, overflow / 0.5)) ** 0.8
+  // Settling: the overflow measure falls off over `settle` seconds of descent at the current
+  // speed, so the tilt from following to resting is a slow ease, not a whip.
+  const soften = op.settle ? Math.min(1.3, Math.max(0.5, op.settle * ctx.descent * 0.03)) : 0.5
+  const eased = Math.min(1, Math.max(0, overflow / soften))
+  const w = lockRest ? 0 : op.alwaysFollow ? 1 : (eased * eased * (3 - 2 * eased)) ** 0.8
   // The rest look direction and the follow cone centre, as band-centre directions: the rest
   // optical axis is level and the band centre is above it by the shift difference.
   const restCentreTan = (UI_BAND - restShift) * Math.tan(restVfovFull / 2)
@@ -436,11 +475,56 @@ const RLCAM = (() => {
   return v.length === 7 && v.every(Number.isFinite) ? v : null
 })()
 
-export function shotFrame(mode: ShotId, ctx: FrameContext, out: CameraFrame): CameraFrame {
+// --- The chase drone (film only) ------------------------------------------------------------
+
+/** `?rlchase=distance,eye,aim,sunOffset,vfov` tunes the chase drone (development). */
+const CHASE = (() => {
+  const base = { distance: 150, eye: 6, aim: 19, sunOffset: 13, vfov: 36 }
+  if (typeof window === 'undefined') return base
+  const v = (new URLSearchParams(window.location.search).get('rlchase') ?? '').split(',').map(Number)
+  ;(Object.keys(base) as Array<keyof typeof base>).forEach((key, i) => {
+    if (Number.isFinite(v[i]) && v[i] !== 0) base[key] = v[i]
+  })
+  return base
+})()
+
+/**
+ * The chase drone: level with the lower half of the stage, on the side away from the sun, so the
+ * low sun stands beside the stage over its glitter path and the stage and its flame are seen
+ * against them. It drifts a few degrees round and closes in as the stage comes down, the way a
+ * flown shot does. A tall screen comes closer, with the sun nearer the stage.
+ */
+function chaseFrame(ctx: FrameContext, out: CameraFrame) {
+  const s = scratch
+  const portrait = ctx.aspect < 1
+  const up = s.u.set(0, 1, 0).transformDirection(ctx.ship)
+  const low = Math.min(1, Math.max(0, (1500 - ctx.height) / 1200))
+  const away = s.f.copy(ctx.sun).addScaledVector(up, -ctx.sun.dot(up))
+  if (away.lengthSq() < 1e-8) away.set(1, 0, 0)
+  away.normalize().negate()
+  const offset = (portrait ? CHASE.sunOffset * 0.55 : CHASE.sunOffset) + 4 * low
+  away.applyAxisAngle(up, -offset * DEG)
+  const distance = CHASE.distance * (1 - 0.16 * low) * (portrait ? 0.82 : 1)
+  out.position.copy(ctx.nozzle).addScaledVector(away, distance).addScaledVector(up, CHASE.eye)
+  out.target.copy(ctx.nozzle).addScaledVector(up, portrait ? CHASE.aim - 3 : CHASE.aim)
+  out.up.copy(up)
+  out.vfov = portrait ? 60 : CHASE.vfov
+  out.near = 1
+  out.lens = 0
+  out.shake = 0.00025
+  out.exposure = 0.92
+  out.haze = 1
+  out.shift = 0
+  return out
+}
+
+export function shotFrame(mode: FilmShot, ctx: FrameContext, out: CameraFrame): CameraFrame {
   if (mode === 'top' && RLCAM) {
     out.position.set(RLCAM[0], RLCAM[1], RLCAM[2]).applyMatrix4(ctx.rocket)
     out.target.set(RLCAM[3], RLCAM[4], RLCAM[5]).applyMatrix4(ctx.rocket)
-    out.up.set(0, 0, 1).transformDirection(ctx.rocket)
+    // Looking down the body: +Z of the rocket frame up the picture; from the side, the body axis.
+    const steepDown = Math.abs(RLCAM[4] - RLCAM[1]) > 1.5 * Math.hypot(RLCAM[3] - RLCAM[0], RLCAM[5] - RLCAM[2])
+    out.up.set(0, steepDown ? 0 : 1, steepDown ? 1 : 0).transformDirection(ctx.rocket)
     out.vfov = RLCAM[6]
     out.near = 0.05
     out.lens = 0
@@ -451,32 +535,41 @@ export function shotFrame(mode: ShotId, ctx: FrameContext, out: CameraFrame): Ca
     return out
   }
   if (mode === 'top') return topFrame(ctx, out)
+  if (mode === 'chase') return chaseFrame(ctx, out)
+  if (mode === 'hero') return operatorFrame(OPERATORS.legs, ctx, out, true)
   return operatorFrame(OPERATORS[mode], ctx, out)
 }
 
 // --- The cut list ---------------------------------------------------------------------------
 
 /** One cut of the opening loop, from `from` seconds relative to touchdown. */
-export type Cut = { from: number; shot: ShotId }
+export type Cut = { from: number; shot: FilmShot }
 
 /**
- * The opening loop as a short film, with the stage in the picture all the way down: the far
- * boat's long lens on the burning stage high above the sea, the onboard view as the deck grows,
- * then the deck-edge camera from the moment the legs open, following the stage down until it
- * settles on the fire spreading over the deck (the opening frame), and the stern camera as the
- * smoke rolls off.
+ * The opening loop as a 15 s film, every second of it with the stage large in the picture and
+ * the low sun in or beside it:
+ * - from the opening (11 s out, 700 m up) the chase drone beside the stage, the sun and its
+ *   glitter path behind it;
+ * - 0.6 s before the legs start to open, the deck-edge camera looking up as they swing out;
+ * - with the legs locked (4.2 s out) the onboard camera: the deck and its target rushing up;
+ * - from 2.2 s out the deck-edge camera held still, the stage coming down into the frame onto
+ *   the wet deck, the fire spreading under it, the sun behind;
+ * - 1.6 s after touchdown the far boat's long lens: the stage standing on the droneship, the
+ *   sun just beside the frame and its glitter on the water.
+ * Before the opening (only when the viewer scrubs back there) the chase drone holds the stage.
  */
 export function cutList(legsLead: number): ReadonlyArray<Cut> {
   return [
-    { from: -Infinity, shot: 'phone' },
-    { from: -12.5, shot: 'top' },
-    { from: -legsLead, shot: 'legs' },
-    { from: 1.6, shot: 'deck' },
+    { from: -Infinity, shot: 'chase' },
+    { from: -legsLead - 0.6, shot: 'legs' },
+    { from: -4.2, shot: 'top' },
+    { from: -2.2, shot: 'hero' },
+    { from: 1.6, shot: 'phone' },
   ]
 }
 
-export function shotAt(cuts: ReadonlyArray<Cut>, sinceTouchdown: number): ShotId {
-  let shot: ShotId = cuts[0].shot
+export function shotAt(cuts: ReadonlyArray<Cut>, sinceTouchdown: number): FilmShot {
+  let shot: FilmShot = cuts[0].shot
   for (const cut of cuts) if (sinceTouchdown >= cut.from) shot = cut.shot
   return shot
 }

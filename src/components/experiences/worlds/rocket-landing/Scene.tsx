@@ -38,7 +38,7 @@ import {
   upperStackPose,
   type Vec3,
 } from './scene-frame'
-import { applyLensShift, cutList, newCameraFrame, OPENING, shotAt, shotFrame, type CameraMode, type FrameContext, type ShotId } from './shots'
+import { applyLensShift, cutList, newCameraFrame, OPENING, publicShot, shotAt, shotFrame, type CameraMode, type FilmShot, type FrameContext } from './shots'
 import { DRONESHIP, EARTH, MISSION } from './vehicle-spec'
 
 export type SceneHandle = {
@@ -86,9 +86,9 @@ const LANDING_EYE: Vec3 = [-95, -4, 120]
  * of the sunlit side while the engine runs (the reviewers' 1.5x and more), and the lower ten
  * metres of the body about twice the sun once the jet spreads over the deck.
  */
-const PLUME_LIGHT = 60
-const PLUME_LIGHT_LOW = 90
-const DECK_LIGHT = 420
+const PLUME_LIGHT = 30
+const PLUME_LIGHT_LOW = 42
+const DECK_LIGHT = 300
 /*
  * The C1 "black screen" in the low shot: the flight model's Earth is a 6,371 km sphere; over the
  * 82 km to the droneship it curves about 1 m more than the WGS84 ellipsoid the sky uses, so the
@@ -122,6 +122,18 @@ const FX = (() => {
   const keys = Object.keys(base) as Array<keyof typeof base>
   keys.forEach((key, i) => {
     if (Number.isFinite(v[i]) && v[i] > 0) base[key] = v[i]
+  })
+  return base
+})()
+
+/** `?rlsky=disc,corona,veil,glintMax,seaTilt` tries other sun and sea settings (development). */
+const SKY = (() => {
+  const base = { disc: 600, corona: 60, veil: 5, glintMax: 3, seaTilt: 0.12 }
+  if (typeof window === 'undefined') return base
+  const raw = (new URLSearchParams(window.location.search).get('rlsky') ?? '').split(',')
+  ;(Object.keys(base) as Array<keyof typeof base>).forEach((key, i) => {
+    const v = Number(raw[i])
+    if (raw[i] !== undefined && raw[i] !== '' && Number.isFinite(v) && v >= 0) base[key] = v
   })
   return base
 })()
@@ -291,7 +303,7 @@ function LandingRig(props: RigProps) {
   const shift = useMemo(() => new T.Matrix4(), [])
   const endedRef = useRef(false)
   const framesReady = useRef(0)
-  const lastShot = useRef<CameraMode | null>(null)
+  const lastShot = useRef<FilmShot | 'orbit' | null>(null)
   const cuts = useMemo(() => cutList(MISSION.legsLead), [])
   const fireStart = useMemo(() => fireStartTime(mission), [mission])
   // The opening: the clock waits until the live picture has replaced the poster (no frozen
@@ -319,6 +331,8 @@ function LandingRig(props: RigProps) {
   const waves = useMemo(() => new OceanWaves(gl, mobile ? 128 : 256, 250), [gl, mobile])
   const ocean = useMemo(() => {
     const material = new OceanMaterial()
+    material.uniforms.seaTilt.value = SKY.seaTilt
+    material.uniforms.glintMax.value = SKY.glintMax
     material.uniforms.oceanTex.value = waves.texture
     material.uniforms.patchSize.value = waves.patch
     const mesh = new T.Mesh(mobile ? oceanGeometry(170, 128) : oceanGeometry(), material)
@@ -336,9 +350,10 @@ function LandingRig(props: RigProps) {
   }, [mobile])
   // Flame light near the engines and further down the jet (the engine section and the inside of
   // the legs), and where the jet meets the deck: about 1,900 K, with the flicker of the flame.
-  const plumeLight = useMemo(() => new T.PointLight(new T.Color(1, 0.56, 0.25), 0, 70, 2), [])
-  const plumeLightLow = useMemo(() => new T.PointLight(new T.Color(1, 0.52, 0.22), 0, 70, 2), [])
-  const deckLight = useMemo(() => new T.PointLight(new T.Color(1, 0.53, 0.2), 0, 140, 2), [])
+  // Saturated (about #FF8A3A): the legs and the engine section take an orange light, not a cream one.
+  const plumeLight = useMemo(() => new T.PointLight(new T.Color(1, 0.46, 0.16), 0, 70, 2), [])
+  const plumeLightLow = useMemo(() => new T.PointLight(new T.Color(1, 0.44, 0.15), 0, 70, 2), [])
+  const deckLight = useMemo(() => new T.PointLight(new T.Color(1, 0.45, 0.15), 0, 140, 2), [])
 
   useEffect(() => {
     // Sky fill on the stage: enough that the side away from the low sun reads as dark grey paint
@@ -427,8 +442,10 @@ function LandingRig(props: RigProps) {
         axis: new T.Vector3(),
         height: 0,
         footDrop: 0,
+        descent: 0,
         ship: new T.Matrix4(),
         rocket: new T.Matrix4(),
+        sun: new T.Vector3(0, 1, 0),
       } as FrameContext,
       shot: newCameraFrame(),
       nearShip: false,
@@ -468,7 +485,10 @@ function LandingRig(props: RigProps) {
       let next = timeRef.current + Math.min(delta, 0.1) * speedRef.current
       const loop = loopRef.current
       if (loop && next > loop.end) {
-        next = loop.start
+        // The automatic cuts are a film that starts at the opening frame: wrap back there, not to
+        // the start of the loop 20 s out, where the stage is a speck high in an empty sky.
+        const filmStart = mission.events.touchdown + OPENING.beforeTouchdown
+        next = autoCutRef.current ? Math.min(loop.end, Math.max(loop.start, filmStart)) : loop.start
         scratch.wrappedAt = state.clock.elapsedTime
       }
       next = Math.min(mission.duration, next)
@@ -595,6 +615,7 @@ function LandingRig(props: RigProps) {
         u.uAmbient.value.set(0.13, 0.17, 0.25).multiplyScalar(sunE)
         // The stage and its legs, in the fire's frame, to hide what burns behind them.
         scratch.wallInverse.copy(plume.wall.matrixWorld).invert()
+        u.uSunDir.value.copy(sunLaunch).transformDirection(scratch.wallInverse)
         scratch.m.multiplyMatrices(scratch.wallInverse, scratch.boosterFrame)
         u.uBodyA.value.set(0, -0.05, 0).applyMatrix4(scratch.m)
         u.uBodyB.value.set(0, BOOSTER_LENGTH, 0).applyMatrix4(scratch.m)
@@ -740,13 +761,13 @@ function LandingRig(props: RigProps) {
     const ctl = controls.current
     const time = timeRef.current
     const looping = Boolean(loopRef.current)
-    let mode: CameraMode = cameraModeRef.current
+    let mode: FilmShot | 'orbit' = cameraModeRef.current
     if (autoCutRef.current && looping && mode !== 'orbit') mode = shotAt(cuts, time - mission.events.touchdown)
     if (mode !== lastShot.current) {
       const previous = lastShot.current
       const fromOrbit = previous === 'orbit'
       lastShot.current = mode
-      props.onShotChange?.(mode)
+      props.onShotChange?.(mode === 'orbit' ? 'orbit' : publicShot(mode))
       if (ctl && !fromOrbit && mode !== 'orbit') void ctl.setFocalOffset(0, 0, 0, false)
       if (ctl && mode === 'orbit' && previous !== null && !fromOrbit) {
         // Into the free camera from a shot: the controls were left looking at the shot's aim
@@ -774,7 +795,9 @@ function LandingRig(props: RigProps) {
       ctx.axis.set(0, 1, 0).transformDirection(ctx.rocket)
       ctx.height = nozzleHeight(sample)
       ctx.footDrop = footDrop(sample.legs)
-      const frame = shotFrame(mode as ShotId, ctx, scratch.shot)
+      ctx.descent = Math.max(0, -sample.verticalSpeed)
+      ctx.sun.copy(sunLaunch)
+      const frame = shotFrame(mode, ctx, scratch.shot)
       camera.position.copy(frame.position)
       camera.up.copy(frame.up)
       camera.lookAt(frame.target)
@@ -861,6 +884,8 @@ function LandingRig(props: RigProps) {
       props.flare.sunUv.set(scratch.v.x * 0.5 + 0.5, scratch.v.y * 0.5 + 0.5)
       props.flare.sunOn = onScreen && !QUALITY_FLAGS.has('noflare') ? 1 - Math.max(0, Math.max(Math.abs(scratch.v.x), Math.abs(scratch.v.y)) - 1) / 0.15 : 0
       props.flare.flareColor.set(sun.color.r, sun.color.g * 0.92, sun.color.b * 0.8).multiplyScalar(0.06)
+      // The sun's angular radius (0.266°) in frame heights for this lens.
+      props.flare.sunRadius = 0.00465 / (2 * Math.tan(((camera.fov * Math.PI) / 180) / 2))
     }
 
     // Particles sorted for this camera, lit by the sun, the sky and the fire.
@@ -1006,7 +1031,11 @@ function Contents(props: SceneProps) {
   const atmosphereRef = useRef<AtmosphereApi>(null)
   const composerRef = useRef<ComposerImpl | null>(null)
   const aerialRef = useRef<{ blendMode: { opacity: { value: number } } } | null>(null)
-  const effects = useMemo(() => ({ sanitize: new SanitizeEffect(), flare: new SunFlareEffect(), lens: new OnboardLensEffect() }), [])
+  const effects = useMemo(() => {
+    const flare = new SunFlareEffect()
+    flare.sunFx.set(SKY.disc, SKY.corona, SKY.veil)
+    return { sanitize: new SanitizeEffect(), flare, lens: new OnboardLensEffect() }
+  }, [])
   useEffect(
     () => () => {
       effects.sanitize.dispose()
@@ -1019,7 +1048,8 @@ function Contents(props: SceneProps) {
   const mobile = isMobileViewport() || QUALITY_FLAGS.has('low')
   return (
     <Atmosphere ref={atmosphereRef} textures={generator.textures} correctAltitude>
-      {QUALITY_FLAGS.has('nosky') ? null : <Sky groundAlbedo={OCEAN_ALBEDO} moon={false} />}
+      {/* No sun disc from the sky: the flare effect draws it (see effects.ts). */}
+      {QUALITY_FLAGS.has('nosky') ? null : <Sky groundAlbedo={OCEAN_ALBEDO} moon={false} sun={false} />}
       <LandingRig
         {...props}
         atmosphereRef={atmosphereRef}
