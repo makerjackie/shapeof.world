@@ -126,6 +126,59 @@ vec3 perturbNormalArb(vec3 surf_pos, vec3 surf_norm, vec2 dHdxy) {
   return normalize(abs(fDet) * surf_norm - vGrad);
 }
 vec3 tissueShade(vec3 albedo, vec3 n) { return sunShade(albedo, n, 0.55, 0.16); }
+// Fine (vellus) hairs on the back of the hand, as world objects in the same physical coordinates
+// as the skin lines: one per ~2.4 mm jittered cell where present (~14 per cm²), 20–34 µm thick,
+// 1.2–2.8 mm long, lying along the skin and leaning one way, tapering to the tip, clear of the
+// zoom axis. Each hair is drawn at its true width and fades in only as that width grows from
+// ~1.5 to ~4 px (detailWeight): below that it merges into the skin tone. rgb: shaded hair, a:
+// coverage; ao: a soft contact shade on the skin beside the hair.
+vec4 fineHairs(vec2 pM, float fw, out float ao) {
+  const float C = 0.0024;
+  vec2 cell = floor(pM / C);
+  vec4 outc = vec4(0.0);
+  ao = 1.0;
+  for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+    vec2 g = cell + vec2(float(i), float(j));
+    vec2 h1 = hash22(g + 41.3);
+    if (h1.x > 0.82) continue;
+    vec2 h2 = hash22(g + 7.1);
+    vec2 h3 = hash22(g + 3.7);
+    vec2 root = (g + 0.15 + 0.7 * h2) * C;
+    float ang = 0.55 + (h1.y - 0.5) * 0.8;
+    vec2 d = vec2(cos(ang), sin(ang));
+    vec2 nrm = vec2(-d.y, d.x);
+    float len = 0.0012 + 0.0016 * h3.x;
+    if (length(root + d * len * 0.5) < 0.0006) continue;
+    float halfW0 = 0.000010 + 0.000007 * h3.y;
+    float bend = (h2.x - 0.5) * 0.18 * len;
+    vec2 r = pM - root;
+    float t = clamp(dot(r, d) / len, 0.0, 1.0);
+    vec2 c = root + d * (t * len) + nrm * (bend * t * t);
+    float dist = length(pM - c);
+    float halfW = halfW0 * (1.0 - 0.6 * t * t);
+    float vis = detailWeight(2.0 * halfW, fw);
+    if (vis <= 0.0) continue;
+    float aa = max(fw * 0.6, 1e-9);
+    float cov = clamp((halfW - dist) / aa + 0.5, 0.0, 1.0) * vis;
+    ao = min(ao, 1.0 - 0.22 * vis * exp(-pow(dist / (halfW * 3.0), 2.0)));
+    if (cov <= outc.a) continue;
+    // Round shading across the shaft and a soft sheen along it (keratin), warm brown.
+    float x = clamp(dot(pM - c, nrm) / max(halfW, 1e-9), -1.0, 1.0);
+    float shade = 0.62 + 0.38 * sqrt(max(0.0, 1.0 - x * x)) + 0.18 * exp(-pow((x + 0.35) / 0.18, 2.0));
+    // Cuticle scales every ~7 µm along the shaft, merged below ~1.5 px.
+    float sc = 1.0 - 0.08 * detailWeight(0.000007, fw) * smoothstep(0.6, 1.0, fract(t * len / 0.000007));
+    outc = vec4(vec3(0.15, 0.095, 0.065) * shade * sc, cov);
+  }
+  return outc;
+}
+// Screen-space slope of the furrow relief for perturbNormalArb, from its gradient in metres
+// (finite differences in pM) chained with the smooth dFdx/dFdy of pM. Differentiating the
+// relief itself per 2×2 pixel quad aliased into stripes across the furrows (C1 review round 2).
+vec2 furrowDHdxy(vec2 pM, float fw, float h0, float invU) {
+  float e = max(0.5 * fw, 4e-7);
+  vec2 g = vec2(furrows(pM + vec2(e, 0.0), fw) - h0, furrows(pM + vec2(0.0, e), fw) - h0) / e;
+  return vec2(dot(g, dFdx(pM)), dot(g, dFdy(pM))) * invU;
+}
 `
 
 const SKIN_FRAG = /* glsl */ `
@@ -141,9 +194,11 @@ void main() {
   float h = furrows(pM, fw);
   vec3 n = normalize(vViewNormal);
   if (!gl_FrontFacing) n = -n;
-  n = perturbNormalArb(vViewPos, n, vec2(dFdx(h * uInvU), dFdy(h * uInvU)));
+  n = perturbNormalArb(vViewPos, n, furrowDHdxy(pM, fw, h, uInvU));
   vec3 albedo = SKIN * (1.0 + mottle(pM, fw)) * (1.0 - 0.3 * skinLines(pM, fw)) * cellPattern(pM, fw);
-  gl_FragColor = vec4(tissueShade(albedo, n), 1.0);
+  float hairAo;
+  vec4 hair = fineHairs(pM, fw, hairAo);
+  gl_FragColor = vec4(mix(tissueShade(albedo * hairAo, n), hair.rgb * (0.35 + 0.65 * max(dot(n, uSunDir), 0.0)), hair.a), 1.0);
   ${FRAG_END}
 }
 `
@@ -234,8 +289,10 @@ void main() {
   float h = furrows(pM, fw);
   vec3 albedo = SKIN * (1.0 + mottle(pM, fw)) * mix(vec3(1.0), vTint, w) * (1.0 - 0.32 * rim) * (1.0 - 0.3 * skinLines(pM, fw));
   n = normalize(mix(normalize(vNodeUp), n, w));
-  n = perturbNormalArb(vViewPos, n, vec2(dFdx(h * uInvU), dFdy(h * uInvU)));
-  gl_FragColor = vec4(tissueShade(albedo, n), 1.0);
+  n = perturbNormalArb(vViewPos, n, furrowDHdxy(pM, fw, h, uInvU));
+  float hairAo;
+  vec4 hair = fineHairs(pM, fw, hairAo);
+  gl_FragColor = vec4(mix(tissueShade(albedo * hairAo, n), hair.rgb * (0.35 + 0.65 * max(dot(n, uSunDir), 0.0)), hair.a), 1.0);
   ${FRAG_END}
 }
 `

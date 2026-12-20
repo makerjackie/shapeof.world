@@ -206,10 +206,12 @@ void main() {
   vec3 nTex = normalize(vR0 * texN.x + vR1 * texN.y + vR2 * texN.z);
   vec3 n = normalize(mix(nGeo, nTex, blend));
   float h = furrows(pM, fw);
-  n = perturbNormalArb(vViewPos, n, vec2(dFdx(h * uInvU), dFdy(h * uInvU)));
+  n = perturbNormalArb(vViewPos, n, furrowDHdxy(pM, fw, h, uInvU));
   vec3 base = mix(SKIN, texA, blend);
   vec3 albedo = base * (1.0 + mottle(pM, fw)) * (1.0 - 0.3 * skinLines(pM, fw)) * cellPattern(pM, fw);
-  gl_FragColor = vec4(tissueShade(albedo, n), 1.0);
+  float hairAo;
+  vec4 hair = fineHairs(pM, fw, hairAo);
+  gl_FragColor = vec4(mix(tissueShade(albedo * hairAo, n), hair.rgb * (0.35 + 0.65 * max(dot(n, uSunDir), 0.0)), hair.a), 1.0);
   ${FRAG_END}
 }
 `
