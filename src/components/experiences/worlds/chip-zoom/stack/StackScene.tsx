@@ -1,17 +1,19 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MutableRefObject } from 'react'
 import { advance, Canvas, useFrame, useThree } from '@react-three/fiber'
-import { Bloom, DepthOfField, EffectComposer, Noise, SMAA, ToneMapping, Vignette } from '@react-three/postprocessing'
+import { Bloom, EffectComposer, Noise, SMAA, ToneMapping, Vignette } from '@react-three/postprocessing'
 import { ToneMappingMode } from 'postprocessing'
 import {
   AdditiveBlending, BackSide, BoxGeometry, CanvasTexture, Color, CustomBlending, DirectionalLight, DoubleSide, Fog, Mesh, MeshBasicMaterial, OneFactor, OneMinusSrcAlphaFactor,
-  MeshPhysicalMaterial, MeshStandardMaterial, PerspectiveCamera, PlaneGeometry, PMREMGenerator, Raycaster, Scene, ShaderMaterial,
+  MeshStandardMaterial, PerspectiveCamera, PlaneGeometry, PMREMGenerator, Raycaster, Scene, ShaderMaterial,
   HalfFloatType, Sphere, SphereGeometry, SRGBColorSpace, Vector2, Vector3, Vector4, WebGLRenderTarget, type Material, type WebGLRenderer,
 } from 'three'
 import type { StackFile } from './czs'
-import { createStudio, DIE_PADS, dieGeometry, dieSideMaterial, dieTopMaterial, GLASS_TOP, placeBox, type DieTextures, type Studio as StudioLights } from './die'
+import { createStudio, DIE_BODY, DIE_PADS, DIE_RECT, dieGeometry, dieSideMaterial, dieTopMaterial, GLASS_TOP, placeBox, type DieTextures, type Studio as StudioLights } from './die'
 import { builtLayers, pickDie, pickStack, topOf, type PickHit } from './pick'
 import { createStackUniforms, prismGeometry, prismMaterials, rectTrap, sectionTraps, type GrowMode, type LayerLook, type StackUniforms } from './prism'
-import { cameraPath, coverFov, FIELD, flightSeconds, LIMITS, MASK, pathLift, poseFor, POSES, scanState, SCAN, SCAN_DISTANCE, SCAN_LAYER, SCAN_PREP, SCAN_STILL, windowOpen, ZOOM, zoomNeighbour, type CameraPath, type ScanPhase, type Shot, type ShotPose } from './shots'
+import { cameraPath, coverFov, FIELD, flightSeconds, LIMITS, MASK, OPENING_MOVE, OPENING_SHOT, pathLift, poseFor, POSES, scanState, SCAN, SCAN_DISTANCE, SCAN_LAYER, SCAN_PREP, SCAN_STILL, windowOpen, ZOOM, zoomNeighbour, type CameraPath, type ScanPhase, type Shot, type ShotPose } from './shots'
+import { MacroFocusEffect } from './focus'
+import { GLINT, GLINT_PATH, GLINT_T0, glintAt, LENS, pathAt, POOL } from './look'
 import { BUILD_ORDER, LICON_ON_POLY_Z0, RESIST_THICKNESS, STACK, SURFACE, builtBelow, type BuildLayer, type LayerId } from './sky130'
 
 export type StackData = { corner: StackFile; cells: StackFile }
@@ -245,7 +247,7 @@ const ENV_OVERRIDE = (() => {
   return v && (v.length === 4 || v.length === 5) && v.every(Number.isFinite) ? v : null
 })()
 /** How strongly each shot's metal mirrors the studio. */
-const ENV_INTENSITY: Record<Shot, number> = { die: 0.7, corner: 0.75, cells: 0.55, scan: 0.55 }
+const ENV_INTENSITY: Record<Shot, number> = { die: 0.7, corner: 0.55, cells: 0.55, scan: 0.55 }
 
 /** A dim studio: a broad warm softbox ahead and above (what the flat metal tops mirror),
  * a cool strip behind the camera (what the walls facing it mirror), a faint top light. */
@@ -304,6 +306,49 @@ function backdrop() {
   return texture
 }
 
+/** What the die lies on (illustrative staging, not data): a dark slate surface with a soft pool of
+ * light around the die and a contact shadow at its edges, so the dark beyond the die has depth and
+ * the die has somewhere to be. */
+function Ground({ view }: { view: MutableRefObject<View> }) {
+  const mesh = useMemo(() => {
+    const geometry = new PlaneGeometry(60000, 60000)
+    geometry.rotateX(-Math.PI / 2)
+    const material = new ShaderMaterial({
+      uniforms: { uDie: { value: new Vector4(...DIE_RECT) }, uLook: { value: new Vector2() }, uReach: { value: 1000 }, uFogColor: { value: new Color(FOG) }, uFog: { value: new Vector2(1e9, 2e9) } },
+      vertexShader: 'varying vec3 vWorld; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vWorld = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+      fragmentShader: `uniform vec4 uDie; uniform vec2 uLook; uniform float uReach; uniform vec3 uFogColor; uniform vec2 uFog; varying vec3 vWorld;
+        void main(){
+          vec2 p = vec2(vWorld.x, -vWorld.z);
+          // Distance outside the die's outline (µm).
+          vec2 q = max(uDie.xy - p, p - uDie.zw);
+          float outside = length(max(q, 0.0));
+          float pool = exp(-pow(distance(p, uLook) / uReach, 2.0));
+          vec3 col = mix(vec3(0.020, 0.025, 0.031), vec3(0.060, 0.070, 0.082), pool);
+          // A soft contact shadow hugging the die.
+          col *= mix(0.35, 1.0, smoothstep(0.0, 0.08 * uReach + 30.0, outside));
+          float d = distance(cameraPosition, vWorld);
+          col = mix(col, uFogColor, smoothstep(uFog.x, uFog.y, d) * 0.85);
+          gl_FragColor = vec4(col, 1.0);
+        }`,
+    })
+    const m = new Mesh(geometry, material)
+    m.position.y = -DIE_BODY - 0.5
+    m.renderOrder = 2
+    m.frustumCulled = false
+    return m
+  }, [])
+  const { scene } = useThree()
+  useFrame(() => {
+    const u = (mesh.material as ShaderMaterial).uniforms
+    u.uLook.value.set(view.current.tx, view.current.ty)
+    u.uReach.value = Math.max(400, view.current.distance * 1.1)
+    const fog = scene.fog as Fog | null
+    if (fog) u.uFog.value.set(fog.near * 1.2, fog.far * 1.6)
+  })
+  useEffect(() => () => { mesh.geometry.dispose(); (mesh.material as ShaderMaterial).dispose() }, [mesh])
+  return <primitive object={mesh} />
+}
+
 const FOG = '#0b1116'
 function Studio({ view, shot }: { view: MutableRefObject<View>; shot: Shot }) {
   const { gl, scene } = useThree()
@@ -326,24 +371,73 @@ function Studio({ view, shot }: { view: MutableRefObject<View>; shot: Shot }) {
   return null
 }
 
-/** Silicon under its oxide inside the corner window: dark, glossy, with a faint thin-film tint at
- * grazing angles. Only its top: the sides are the die's own sawn faces. */
+/** Developer aid: ?czfilm=d0,amp,glow,sat for the field's film colour. */
+const FILM_OVERRIDE = (() => {
+  if (typeof window === 'undefined') return null
+  const v = new URLSearchParams(window.location.search).get('czfilm')?.split(',').map(Number)
+  return v && v.length === 4 && v.every(Number.isFinite) ? v : null
+})()
+/** The empty field between the wiring: silicon under its stack of glass. Its colour is the glass's
+ * thin-film interference over silicon (one oxide film, n 1.46, over silicon, n ≈ 3.9: the classic
+ * oxide colour chart), with a thickness that drifts slowly across the die, seen as a microscope's
+ * light from above would show it (illustrative: the real stack is several films and much thicker).
+ * Only its top: the sides are the die's own sawn faces. */
 function Substrate({ uniforms, view }: { uniforms: StackUniforms; view: MutableRefObject<View> }) {
   const mesh = useMemo(() => {
     const geometry = new PlaneGeometry(640, 640)
     geometry.rotateX(-Math.PI / 2)
     geometry.translate(320, 0, -320)
-    const material = new MeshPhysicalMaterial({
-      color: '#1c2329', metalness: 0, roughness: 0.3, clearcoat: 0.25, clearcoatRoughness: 0.2,
-      iridescence: 0.22, iridescenceIOR: 1.46, iridescenceThicknessRange: [250, 520], envMapIntensity: 0.3,
-    })
+    const film = FILM_OVERRIDE ?? [360, 18, 0.6, 1.0]
+    const material = new MeshStandardMaterial({ color: '#141a20', metalness: 0, roughness: 0.3, envMapIntensity: 0.6 })
+    material.onBeforeCompile = (shader) => {
+      Object.assign(shader.uniforms, { uPool: uniforms.uFocus, uPoolDim: uniforms.uFocusDim, uFilm: { value: film }, uGlintPos: uniforms.uGlintPos, uGlintColor: uniforms.uGlintColor })
+      shader.vertexShader = 'varying vec2 vCzXY; varying vec3 vCzWorld;\n' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vCzXY = vec2(position.x, -position.z);')
+        .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n vCzWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;')
+      shader.fragmentShader = /* glsl */`
+        varying vec2 vCzXY; varying vec3 vCzWorld;
+        uniform vec4 uPool; uniform float uPoolDim; uniform float uFilm[4]; uniform vec3 uGlintPos, uGlintColor;
+        float czH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        float czN(vec2 p) { vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f);
+          return mix(mix(czH(i), czH(i + vec2(1, 0)), u.x), mix(czH(i + vec2(0, 1)), czH(i + vec2(1, 1)), u.x), u.y); }
+        // Reflectance of one oxide film on silicon at wavelength l (nm): Airy sum of two interfaces.
+        float czOxide(float d, float ct, float l) {
+          const float r1 = -0.187, r2 = -0.455;
+          float c = cos(12.566 * 1.46 * d * ct / l);
+          return (r1 * r1 + r2 * r2 + 2.0 * r1 * r2 * c) / (1.0 + r1 * r1 * r2 * r2 + 2.0 * r1 * r2 * c);
+        }
+      ` + shader.fragmentShader.replace('#include <emissivemap_fragment>', /* glsl */`
+        #include <emissivemap_fragment>
+        {
+          float ci = clamp(dot(normal, normalize(vViewPosition)), 0.05, 1.0);
+          float ct = sqrt(1.0 - (1.0 - ci * ci) / 2.13);
+          // Thickness drifts over hundreds of micrometres: broad bands of colour, never a speckle.
+          float d = uFilm[0] + uFilm[1] * (czN(vCzXY / 210.0) * 1.4 - 0.7) + 9.0 * sin(vCzXY.x / 260.0 + vCzXY.y / 330.0);
+          vec3 R = vec3(czOxide(d, ct, 640.0), czOxide(d, ct, 540.0), czOxide(d, ct, 455.0));
+          float grey = dot(R, vec3(0.333));
+          R = max(vec3(0.0), mix(vec3(grey), R, uFilm[3]));
+          float away = smoothstep(uPool.z, uPool.w, distance(vCzXY, uPool.xy));
+          float lit = 1.0 - away * uPoolDim;
+          diffuseColor.rgb = R * 0.55;
+          // The microscope's light from straight above: what makes the field read as coloured glass.
+          totalEmissiveRadiance += R * uFilm[2] * 0.42 * lit;
+          // The glint's sheen on the glass (a broad, faint mirror image of it).
+          if (uGlintColor.r > 0.0) {
+            vec3 gv = normalize(cameraPosition - vCzWorld), gl = normalize(uGlintPos - vCzWorld), gh = normalize(gl + gv);
+            const float a2 = 0.02;
+            float dd = gh.y * gh.y * (a2 - 1.0) + 1.0;
+            totalEmissiveRadiance += uGlintColor * (0.05 + R) * 0.06 * a2 / (3.14159 * dd * dd) * max(gl.y, 0.0);
+          }
+        }
+      `)
+    }
+    material.customProgramCacheKey = () => 'cz-field-film-1'
     const m = new Mesh(geometry, material)
     // Metal hangs in (undrawn) dielectric at ×5: its shadow on the silicon would read as a mirror image.
     m.receiveShadow = false
     return m
-  }, [])
+  }, [uniforms])
   useFrame(() => { mesh.position.y = SURFACE * uniforms.uExag.value; mesh.visible = view.current.windowOpen > 0 })
-  useEffect(() => () => { mesh.geometry.dispose(); (mesh.material as MeshPhysicalMaterial).dispose() }, [mesh])
+  useEffect(() => () => { mesh.geometry.dispose(); (mesh.material as MeshStandardMaterial).dispose() }, [mesh])
   return <primitive object={mesh} />
 }
 
@@ -550,8 +644,10 @@ const DETENT = 0.22
  * wheel, pinch and keys. Zooming in from the whole die rides one continuous rail into the corner
  * (and from the corner down into a standard cell), so the push never aims at the empty middle,
  * stalls or cuts. Elevation and zoom are clamped, so the camera can always be seen back to the shot. */
-function Rig({ shot, playing, reduced, uniforms, revision, onInteract, onZoomPast, onTap, debugPose, view, api }: {
+function Rig({ shot, playing, reduced, uniforms, revision, onInteract, onZoomPast, onTap, debugPose, view, api, live }: {
   shot: Shot; playing: boolean; reduced: boolean; uniforms: StackUniforms; revision: number; onInteract: () => void
+  /** True once the scene's own picture is on screen (the poster fades): the opening move waits for it. */
+  live: MutableRefObject<boolean>
   /** Zooming on past the end of this shot's range: +1 in, −1 out. */
   onZoomPast: (direction: 1 | -1) => void
   /** A tap or click without a drag, in canvas pixels. */
@@ -571,7 +667,9 @@ function Rig({ shot, playing, reduced, uniforms, revision, onInteract, onZoomPas
   const goal = useMemo(() => goalFor(shot, aspect), [goalFor, shot, aspect])
   const current = useRef<RigState>({ ...goal, target: goal.target.clone() })
   const user = useRef({ azimuth: 0, elevation: 0, zoom: 0, active: false, lastInput: -1e9, push: 0 })
-  const clock = useRef({ drift: 0, intro: 0 })
+  /** The opening's camera move: seconds run since the picture went live, and the share of the move
+   * still to go (1 on the first frame, which is also the poster; 0 once it has landed). */
+  const intro = useRef({ t: 0, left: shot === OPENING_SHOT && !debugPose ? 1 : 0 })
   const first = useRef(true)
   const interactRef = useRef(onInteract)
   interactRef.current = onInteract
@@ -590,16 +688,25 @@ function Rig({ shot, playing, reduced, uniforms, revision, onInteract, onZoomPas
   /** The shot a rail just delivered the camera to: no flight needed when the shot changes. */
   const arrived = useRef<Shot | null>(null)
   const previousShot = useRef(shot)
-  const swayNow = useRef(0)
-  // Folds the user's turn and zoom (and the drift) into the eased camera, so a reset flies back and
-  // a new shot starts its flight from exactly what was on screen.
+  // Folds the user's turn and zoom (and what is left of the opening move) into the eased camera, so a
+  // reset flies back and a new shot starts its flight from exactly what was on screen.
   const fold = () => {
-    const c = current.current, u = user.current
-    c.azimuth += u.azimuth + swayNow.current
-    c.elevation = Math.max(LIMITS.minElevation, Math.min(LIMITS.maxElevation, c.elevation + u.elevation))
-    c.distance *= Math.exp(u.zoom)
+    const c = current.current, u = user.current, f = intro.current.left
+    c.azimuth += u.azimuth + OPENING_MOVE.azimuth * f
+    c.elevation = Math.max(LIMITS.minElevation, Math.min(LIMITS.maxElevation, c.elevation + u.elevation + OPENING_MOVE.elevation * f))
+    c.distance *= Math.exp(u.zoom + OPENING_MOVE.zoom * f)
     u.azimuth = 0; u.elevation = 0; u.zoom = 0; u.push = 0; u.lastInput = -1e9
-    clock.current.drift = 0; swayNow.current = 0
+    intro.current.left = 0
+  }
+  /** The user takes the camera during the opening move: what is left of it eases out under their hand. */
+  const foldIntro = () => {
+    const o = intro.current
+    if (o.left <= 0) return
+    const c = current.current
+    c.azimuth += OPENING_MOVE.azimuth * o.left
+    c.elevation = Math.max(LIMITS.minElevation, Math.min(LIMITS.maxElevation, c.elevation + OPENING_MOVE.elevation * o.left))
+    c.distance *= Math.exp(OPENING_MOVE.zoom * o.left)
+    o.left = 0
   }
   const startFlight = (to: RigState, lift: number) => {
     const from = stateToPose(current.current)
@@ -615,10 +722,20 @@ function Rig({ shot, playing, reduced, uniforms, revision, onInteract, onZoomPas
     arrived.current = null
     previousShot.current = shotRef.current
   }
-  useEffect(reset, [shot, revision])
+  // A new shot or a new start (a level picked in the scan) resets the camera. Mounting is not a reset
+  // (development mounts twice, sometimes after a frame): the opening move must survive it.
+  const resetKey = useRef(`${shot}:${revision}`)
+  useEffect(() => {
+    const key = `${shot}:${revision}`
+    if (key === resetKey.current) return
+    resetKey.current = key
+    reset()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shot, revision])
   useEffect(() => {
     api.current = {
       nudge: (az, el, zoom) => {
+        foldIntro()
         const u = user.current
         u.azimuth += az
         u.elevation = clampElevation(u.elevation + el)
@@ -686,6 +803,7 @@ function Rig({ shot, playing, reduced, uniforms, revision, onInteract, onZoomPas
       if (pointers.size === 1) drag = { x: e.clientX, y: e.clientY, id: e.pointerId }
       if (pointers.size === 2) { const [a, b] = [...pointers.values()]; pinch = Math.hypot(a.x - b.x, a.y - b.y); drag = null }
       try { el.setPointerCapture(e.pointerId) } catch { /* already released */ }
+      foldIntro()
       user.current.active = true
       user.current.lastInput = performance.now()
       interactRef.current()
@@ -717,6 +835,7 @@ function Rig({ shot, playing, reduced, uniforms, revision, onInteract, onZoomPas
     }
     const wheel = (e: WheelEvent) => {
       e.preventDefault()
+      foldIntro()
       const step = Math.max(-120, Math.min(120, e.deltaY))
       zoomBy(step * 0.0016)
       user.current.lastInput = performance.now()
@@ -776,7 +895,9 @@ function Rig({ shot, playing, reduced, uniforms, revision, onInteract, onZoomPas
         // Inside the field only: past its far end the slit leaves the frame and the fronts finish in view.
         const want = s.layer && s.x < 1e8 ? Math.min(FIELD[2] - 12, Math.max(FIELD[0] + 18, s.x)) : (FIELD[0] + FIELD[2]) / 2
         // Only the error decays: a moving slit is followed with no lag, a jump between levels glides.
-        sf.x = want + (sf.x - want) * (reduced ? 0 : Math.exp(-step * 2.4))
+        // Paused, the camera lands within a fraction of a second: a teacher pointing at the screen
+        // gets a still picture.
+        sf.x = want + (sf.x - want) * (reduced ? 0 : Math.exp(-step * (playing ? 2.4 : 14)))
         const sg = scanGoal.current
         sg.azimuth = goal.azimuth; sg.elevation = goal.elevation; sg.fov = goal.fov; sg.exag = goal.exag
         sg.target.set(sf.x, goal.target.y, goal.target.z)
@@ -784,7 +905,7 @@ function Rig({ shot, playing, reduced, uniforms, revision, onInteract, onZoomPas
         g = sg
         tracking = true
       }
-      const k = first.current || reduced ? 1 : 1 - Math.exp(-step * 1.6)
+      const k = first.current || reduced ? 1 : 1 - Math.exp(-step * (playing ? 1.6 : 12))
       // The short way round, however far the user has turned.
       c.azimuth += ((((g.azimuth - c.azimuth) % 360) + 540) % 360 - 180) * k
       c.elevation += (g.elevation - c.elevation) * k
@@ -800,18 +921,18 @@ function Rig({ shot, playing, reduced, uniforms, revision, onInteract, onZoomPas
     first.current = false
     const u = user.current
     u.push *= Math.exp(-step * 1.5)
-    const idle = performance.now() - u.lastInput > 4000 && !u.active
     const moving = playing && !reduced && !STILL
-    if (moving && idle && !r && !f) clock.current.drift += step
-    if (moving) clock.current.intro += step
-    const pose = POSES[shot]
-    const sway = reduced ? 0 : Math.sin((clock.current.drift / pose.period) * Math.PI * 2) * pose.swing
-    swayNow.current = sway
-    const azimuth = (c.azimuth + sway + u.azimuth) * Math.PI / 180
-    const elevation = Math.max(LIMITS.minElevation, Math.min(LIMITS.maxElevation, c.elevation + u.elevation)) * Math.PI / 180
-    // The opening slowly pushes in over its first ten seconds (4 %), so the highlights travel.
-    const intro = shot === 'die' && !reduced && !r ? 1 + 0.045 * (1 - Math.min(1, clock.current.intro / 10)) ** 2 : 1
-    const distance = c.distance * Math.exp(u.zoom) * intro
+    // The opening's move runs once the picture is live (the poster is its first frame), then the camera
+    // stands still: no idle drift anywhere, so fine wiring never crawls and a paused picture is still.
+    const o = intro.current
+    if (o.left > 0 && moving && live.current && !r && !f) {
+      o.t += step
+      const x = Math.min(1, o.t / OPENING_MOVE.seconds)
+      o.left = 1 - x * x * x * (x * (x * 6 - 15) + 10)
+    }
+    const azimuth = (c.azimuth + u.azimuth + OPENING_MOVE.azimuth * o.left) * Math.PI / 180
+    const elevation = Math.max(LIMITS.minElevation, Math.min(LIMITS.maxElevation, c.elevation + u.elevation + OPENING_MOVE.elevation * o.left)) * Math.PI / 180
+    const distance = c.distance * Math.exp(u.zoom + OPENING_MOVE.zoom * o.left)
     const exag = c.exag
     uniforms.uExag.value = exag
     const tx = c.target.x, ty = c.target.y, tz = c.target.z * exag
@@ -844,11 +965,12 @@ function Rig({ shot, playing, reduced, uniforms, revision, onInteract, onZoomPas
     v.windowOpen = windowOpen(c.distance)
     v.flying = !!rail.current || !!flight.current
     // The scan camera keeps following the slit: there it counts as settled once it is near.
-    const settled = !r && !f && Math.abs((((g.azimuth - c.azimuth) % 360) + 540) % 360 - 180) < 1.5 && Math.abs(Math.log(g.distance * (1 + 0.3 * (shot === 'scan' ? view.current.pull : 0)) / c.distance)) < (tracking ? 0.2 : 0.04)
+    const settled = !r && !f && o.left < 0.01 && Math.abs((((g.azimuth - c.azimuth) % 360) + 540) % 360 - 180) < 1.5 && Math.abs(Math.log(g.distance * (1 + 0.3 * (shot === 'scan' ? view.current.pull : 0)) / c.distance)) < (tracking ? 0.2 : 0.04)
       && c.target.distanceTo(g.target) < g.distance * (tracking ? 0.4 : 0.02) && Math.abs(Math.log(g.exag / c.exag)) < 0.05
     v.settled = settled
     settledRef.current = settled
     v.strayed = Math.abs(u.azimuth) > 28 || Math.abs(u.elevation) > 16 || Math.abs(u.zoom) > 0.45
+    if (import.meta.env.DEV) (window as unknown as { __czCam?: unknown }).__czCam = { az: +(azimuth * 180 / Math.PI).toFixed(2), el: +(elevation * 180 / Math.PI).toFixed(2), d: +distance.toFixed(1), t: [+c.target.x.toFixed(1), +c.target.y.toFixed(1)], left: +o.left.toFixed(3), live: live.current, shot, ux: [u.azimuth, u.elevation, u.zoom], g: [g.azimuth, g.elevation, +g.distance.toFixed(1)], size: [size.width, size.height] }
   }, -2)
   return null
 }
@@ -860,6 +982,18 @@ const LIGHT_OVERRIDE = (() => {
   if (typeof window === 'undefined') return null
   const v = new URLSearchParams(window.location.search).get('czlight')?.split(',').map(Number)
   return v && v.length === 5 && v.every(Number.isFinite) ? v : null
+})()
+/** Developer aid: ?czglint=intensity,height for the corner's glint. */
+const GLINT_OVERRIDE = (() => {
+  if (typeof window === 'undefined') return null
+  const v = new URLSearchParams(window.location.search).get('czglint')?.split(',').map(Number)
+  return v && v.length === 2 && v.every(Number.isFinite) ? v : null
+})()
+/** Developer aid: ?czpool=x,y,r0,r1,dim for the corner's pool of light. */
+const POOL_OVERRIDE = (() => {
+  if (typeof window === 'undefined') return null
+  const v = new URLSearchParams(window.location.search).get('czpool')?.split(',').map(Number)
+  return v && v.length === 5 && v.every(Number.isFinite) ? { x: v[0], y: v[1], r0: v[2], r1: v[3], dim: v[4] } : null
 })()
 /** Developer aid: ?czq=post,lod (post 0|1, lod 0|1) for measuring cost. */
 const QUALITY_OVERRIDE = (() => {
@@ -1020,10 +1154,25 @@ function Die({ textures, uniforms, view, moving }: { textures: DieTextures; unif
   return <><primitive object={meshes.t} /><primitive object={meshes.s} /></>
 }
 
-function Lights({ shot, uniforms, view, scanTop, shadowSize }: { shot: Shot; uniforms: StackUniforms; view: MutableRefObject<View>; scanTop: MutableRefObject<number>; shadowSize: number }) {
+/** Where the glint starts (seconds into its cycle): just short of the chamfer, at full strength, so
+ * the opening's first frame (and the poster) already has it. */
+const GLINT_START = (() => {
+  // Developer aid: ?czgt=seconds starts the glint elsewhere on its path.
+  const v = typeof window === 'undefined' ? NaN : Number(new URLSearchParams(window.location.search).get('czgt') ?? NaN)
+  return Number.isFinite(v) ? v : GLINT_T0
+})()
+
+function Lights({ shot, uniforms, view, scanTop, shadowSize, moving, live }: {
+  shot: Shot; uniforms: StackUniforms; view: MutableRefObject<View>; scanTop: MutableRefObject<number>; shadowSize: number
+  moving: MutableRefObject<boolean>; live: MutableRefObject<boolean>
+}) {
   const key = useRef<DirectionalLight>(null!)
   const rim = useRef<DirectionalLight>(null!)
-  const { gl, scene } = useThree()
+  const glintClock = useRef(GLINT_START)
+  const glintOn = useRef(shot === 'corner' ? 1 : 0)
+  const { gl, scene, camera } = useThree()
+  const q = useMemo(() => new Vector3(), [])
+  const eye = useMemo(() => new Vector3(), [])
   const shadowFrames = useRef(0)
   useLayoutEffect(() => {
     gl.shadowMap.autoUpdate = false
@@ -1031,7 +1180,7 @@ function Lights({ shot, uniforms, view, scanTop, shadowSize }: { shot: Shot; uni
   }, [gl])
   const lastExag = useRef(0)
   const lastAzimuth = useRef(0)
-  useFrame(() => {
+  useFrame((_, dt) => {
     const light = key.current
     const { tx, ty } = view.current
     const reach = Math.max(shot === 'cells' ? 7 : 30, view.current.baseDistance * 0.9)
@@ -1054,6 +1203,22 @@ function Lights({ shot, uniforms, view, scanTop, shadowSize }: { shot: Shot; uni
     r.position.set(tx + rx * Math.cos(rimEl) * reach, Math.sin(rimEl) * reach, -(ty + ry * Math.cos(rimEl) * reach))
     r.intensity = (LIGHT_OVERRIDE?.[2] ?? k.rim) * (LIGHT_OVERRIDE ? 1 : k.intensity)
     if (LIGHT_OVERRIDE) scene.environmentIntensity = LIGHT_OVERRIDE[1]
+    // The glint: a small warm light held where the flat metal tops mirror it to the eye, sliding along
+    // the power ring. Evaluated in the layer and field shaders only (no scene light: one more light
+    // would cost every material), dark in the other shots.
+    {
+      if (moving.current && live.current && !STILL) glintClock.current += Math.min(dt, 0.05)
+      glintOn.current += ((shot === 'corner' ? 1 : 0) - glintOn.current) * 0.05
+      const { s, power } = glintAt(glintClock.current)
+      const [gx, gy] = pathAt(GLINT_PATH, s)
+      q.set(gx, STACK.met5.z1 * uniforms.uExag.value, -gy)
+      eye.copy(camera.position).sub(q).normalize()
+      // Mirror the view ray in the horizontal tops: the light sits on the reflected ray.
+      const h = GLINT_OVERRIDE?.[1] ?? GLINT.height
+      uniforms.uGlintPos.value.set(q.x - eye.x * h, q.y + eye.y * h, q.z - eye.z * h)
+      const strength = (GLINT_OVERRIDE?.[0] ?? GLINT.intensity) * power * glintOn.current * view.current.windowOpen
+      uniforms.uGlintColor.value.set(GLINT.color).multiplyScalar(strength)
+    }
     uniforms.uGlassK.value += (GLASS[shot] - uniforms.uGlassK.value) * 0.08
     uniforms.uTopZ.value = shot === 'scan' ? scanTop.current : STACK.met5.z1
     // The shadow map is expensive (every layer drawn again): while the camera travels between
@@ -1285,10 +1450,19 @@ function Layers({ data, uniforms, shot, playing, reduced, startLayer, startProgr
     }
     const fadeAt = shot === 'cells' ? 400 : 260
     uniforms.uFade.value = [fadeAt, fadeAt * 1.6]
-    // The close-up dims everything but the labelled cell only once the camera is down there:
-    // on the way in, the whole block stays lit.
-    const focusGoal = shot === 'cells' ? 1 - Math.min(1, Math.max(0, (view.current.distance - 7) / 30)) : 0
-    uniforms.uFocusDim.value += (focusGoal - uniforms.uFocusDim.value) * 0.1
+    // A pool of light on the subject. The close-up dims everything but the labelled cell only once the
+    // camera is down there, the corner its far side only once the camera is near: on the way in the
+    // whole block stays lit. The pool's centre and size glide, so a shot change never jumps it.
+    const pool = (shot === 'corner' && POOL_OVERRIDE) || POOL[shot]
+    const d = view.current.distance
+    const near = shot === 'cells' ? 1 - Math.min(1, Math.max(0, (d - 7) / 30)) : shot === 'corner' ? 1 - Math.min(1, Math.max(0, (d - 800) / 1200)) : 0
+    const pf = uniforms.uFocus.value
+    const glide = 0.06
+    pf.x += (pool.x - pf.x) * glide
+    pf.y += (pool.y - pf.y) * glide
+    pf.z = Math.exp(Math.log(pf.z) + (Math.log(pool.r0) - Math.log(pf.z)) * glide)
+    pf.w = Math.exp(Math.log(pf.w) + (Math.log(pool.r1) - Math.log(pf.w)) * glide)
+    uniforms.uFocusDim.value += (pool.dim * near - uniforms.uFocusDim.value) * 0.1
     const key = `${shot}:${building ?? ''}:${scan?.phase === 'pull' ? 'pull' : scan?.phase === 'rewind' ? 'rewind' : ''}`
     if (key !== lastKey.current) { lastKey.current = key; gl.shadowMap.needsUpdate = true }
     onFrame({ exag: uniforms.uExag.value, layer: scan ? scan.layer : null, progress: scan?.progress ?? 0, phase: scan?.phase ?? null, shot, x: scan?.x ?? 0, dir: scan?.dir ?? 1 })
@@ -1446,24 +1620,32 @@ function Picker({ data, shot, uniforms, view, onPicked, tap }: {
   return null
 }
 
-/** Tells the page when the camera has arrived in the close-up (the depth of field is switched on
- * only then: during the flight it would cost frames and blur what the eye is following). */
-function FocusWatch({ shot, view, onChange }: { shot: Shot; view: MutableRefObject<View>; onChange: (focus: { mounted: boolean; blur: boolean }) => void }) {
-  const last = useRef({ mounted: false, blur: false })
+/** The lens: focus where the camera looks, an aperture per shot that eases between shots. The
+ * effect never leaves the chain (that would rebuild the post shaders, a long frame). */
+function Lens({ effect, shot, view, mobile }: { effect: MacroFocusEffect; shot: Shot; view: MutableRefObject<View>; mobile: boolean }) {
+  const aperture = useRef(LENS[shot].aperture)
+  const { camera } = useThree()
   useFrame(() => {
-    const blur = shot === 'cells' && !view.current.flying && view.current.distance < 12
-    const mounted = blur || (last.current.mounted && (shot === 'cells' || view.current.flying))
-    if (blur !== last.current.blur || mounted !== last.current.mounted) { last.current = { mounted, blur }; onChange(last.current) }
+    const cam = camera as PerspectiveCamera
+    effect.planes(cam.near, cam.far)
+    const lens = LENS[shot]
+    const want = (LENS_OVERRIDE ?? lens.aperture) * (mobile ? 0.8 : 1)
+    aperture.current += (want - aperture.current) * 0.05
+    effect.aperture = aperture.current < 2e-4 ? 0 : aperture.current
+    effect.nearK = lens.near
+    // The whole die focuses on its near side (where the push goes); the far end goes soft.
+    effect.focus = view.current.distance * (shot === 'die' ? 0.82 : 1)
   })
   return null
 }
 
-function Ready({ onReady }: { onReady: () => void }) {
+function Ready({ onReady, live }: { onReady: () => void; live: MutableRefObject<boolean> }) {
   const frames = useRef(0)
   useFrame(() => {
     if (++frames.current !== 4) return
     // First frames with the real layout on screen: measurable from tests and audits.
     performance.mark('chip-zoom:stack-ready')
+    live.current = true
     onReady()
   })
   return null
@@ -1510,8 +1692,12 @@ function AdaptiveResolution({ max, min, dpr, onChange }: { max: number; min: num
 /** Developer aid: ?czaa=0 turns anti-aliasing off, ?czbloom=0 bloom (cost measurements). */
 const FLAG = (name: string) => typeof window === 'undefined' || new URLSearchParams(window.location.search).get(name) !== '0'
 const AA = FLAG('czaa'), BLOOM = FLAG('czbloom'), DOF = FLAG('czdof')
-/** The close-up focuses on the labelled gate (world space: x, height, −y). */
-const GATE_WORLD = new Vector3(288.51, STACK.poly.z1, -512.86)
+/** Developer aid: ?czlens=aperture overrides the shot's aperture. */
+const LENS_OVERRIDE = (() => {
+  if (typeof window === 'undefined') return null
+  const v = Number(new URLSearchParams(window.location.search).get('czlens') ?? NaN)
+  return Number.isFinite(v) ? v : null
+})()
 /** Developer aid: ?czdpr=1.25 fixes the render scale (no adapting) for measurements. */
 const DPR_OVERRIDE = (() => {
   if (typeof window === 'undefined') return null
@@ -1566,10 +1752,12 @@ export const StackScene = memo(function StackScene(props: StackSceneProps) {
   const uniforms = useMemo(() => createStackUniforms(), [])
   useMemo(() => { uniforms.uField.value.set(FIELD[0], FIELD[1], FIELD[2], FIELD[3]); uniforms.uFronts.value = [SCAN.fronts.develop, SCAN.fronts.etch, SCAN.fronts.strip] }, [uniforms])
   useMemo(() => {
-    const [x, y] = GATE_CENTER
-    uniforms.uFocus.value.set(x, y, 1.4, 3.6)
+    // The pool of light starts where the opening shot has it (it glides from there).
+    const pool = POOL[props.shot]
+    uniforms.uFocus.value.set(pool.x, pool.y, pool.r0, pool.r1)
     // The labelled gate: one poly finger where it crosses active area (0.150 µm across).
     uniforms.uMark.value.set(288.435, 512.255, 288.585, 513.255)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [uniforms])
   const slitActive = useRef(false)
   slitActive.current = props.shot === 'scan'
@@ -1593,9 +1781,25 @@ export const StackScene = memo(function StackScene(props: StackSceneProps) {
   const shotCap = props.shot === 'die' ? 1.5 : 1.3
   const maxDpr = DPR_OVERRIDE ?? Math.min(deviceRatio, mobile ? 1.6 : shotCap)
   const [dpr, setDpr] = useState(maxDpr)
-  const [focus, setFocus] = useState({ mounted: false, blur: false })
   useEffect(() => { setDpr((d) => Math.min(d, maxDpr)) }, [maxDpr])
   const post = QUALITY_OVERRIDE?.post ?? true
+  /** Set once the scene's own picture is on screen: the opening move and the glint wait for it. */
+  const live = useRef(false)
+  const lens = useMemo(() => new MacroFocusEffect(mobile ? 12 : 20), [mobile])
+  useEffect(() => () => lens.dispose(), [lens])
+  // One element tree for the whole life of the canvas: the composer rebuilds (and recompiles) its
+  // passes whenever its children change, so nothing in it depends on the shot.
+  const reducedMotion = props.reduced
+  const composer = useMemo(() => post ? <EffectComposer multisampling={0} enableNormalPass={false}>
+    {AA ? <SMAA /> : <></>}
+    {/* Macro depth of field (illustrative): every shot has a focus; only the aperture changes. */}
+    {DOF ? <primitive object={lens} dispose={null} /> : <></>}
+    {BLOOM ? <Bloom mipmapBlur intensity={0.3} luminanceThreshold={0.9} luminanceSmoothing={0.12} radius={0.45} /> : <></>}
+    <ToneMapping mode={TONE.mode} />
+    <Vignette offset={0.34} darkness={0.5} />
+    {/* Film grain changes every frame: leave it out when motion is reduced. */}
+    <Noise opacity={reducedMotion ? 0 : 0.03} premultiply />
+  </EffectComposer> : null, [post, lens, reducedMotion])
   return <Canvas
     dpr={dpr}
     shadows="percentage"
@@ -1604,31 +1808,21 @@ export const StackScene = memo(function StackScene(props: StackSceneProps) {
     onCreated={({ gl }) => { gl.toneMappingExposure = TONE.exposure }}
   >
     <Studio view={view} shot={props.shot} />
-    <Lights shot={props.shot} uniforms={uniforms} view={view} scanTop={scanTop} shadowSize={mobile ? 1024 : 2048} />
+    <Lights shot={props.shot} uniforms={uniforms} view={view} scanTop={scanTop} shadowSize={mobile ? 1024 : 2048} moving={moving} live={live} />
     <Substrate uniforms={uniforms} view={view} />
+    <Ground view={view} />
     {props.dieTextures && <Die textures={props.dieTextures} uniforms={uniforms} view={view} moving={moving} />}
     {props.data && <Layers data={props.data} uniforms={uniforms} shot={props.shot} playing={props.playing} reduced={props.reduced} startLayer={props.startLayer} startProgress={props.startProgress} onFrame={props.onFrame} view={view} scanTop={scanTop} focusGlow={props.focusGlow} />}
     <Slit uniforms={uniforms} active={slitActive} />
     <MaskPlate uniforms={uniforms} active={slitActive} />
     <Dielectric uniforms={uniforms} pads={pads} show={glazed} view={view} />
-    <Rig shot={props.shot} playing={props.playing} reduced={props.reduced} uniforms={uniforms} revision={props.revision} onInteract={props.onInteract} onZoomPast={props.onZoomPast} onTap={onTap} debugPose={props.debugPose} view={view} api={props.rigApi} />
+    <Rig shot={props.shot} playing={props.playing} reduced={props.reduced} uniforms={uniforms} revision={props.revision} onInteract={props.onInteract} onZoomPast={props.onZoomPast} onTap={onTap} debugPose={props.debugPose} view={view} api={props.rigApi} live={live} />
     <Picker data={props.data} shot={props.shot} uniforms={uniforms} view={view} onPicked={props.onPicked} tap={tapApi} />
     <Labels anchors={props.anchors} overlay={props.overlay} uniforms={uniforms} view={view} />
     <Capture target={props.capture} />
-    <FocusWatch shot={props.shot} view={view} onChange={setFocus} />
+    {DOF && post && <Lens effect={lens} shot={props.shot} view={view} mobile={mobile} />}
     {!DPR_OVERRIDE && <AdaptiveResolution max={maxDpr} min={mobile ? 1.1 : 1} dpr={dpr} onChange={setDpr} />}
-    {props.dieTextures && (props.shot === 'die' || props.data) && <Ready onReady={props.onReady} />}
-    {post ? <EffectComposer multisampling={0} enableNormalPass={false}>
-      {AA ? <SMAA /> : <></>}
-      {/* Macro depth of field, only in the close-up: in focus within about a micrometre of the gate. */}
-      {/* Joins the chain when the camera has arrived in the close-up and leaves only after the next
-          shot is reached: the effect pass is rebuilt while the picture is still, never mid-flight. */}
-      {DOF && focus.mounted ? <DepthOfField target={GATE_WORLD} focusRange={2.4} bokehScale={focus.blur ? 2.2 : 0} resolutionScale={0.5} /> : <></>}
-      {BLOOM ? <Bloom mipmapBlur intensity={0.3} luminanceThreshold={0.9} luminanceSmoothing={0.12} radius={0.45} /> : <></>}
-      <ToneMapping mode={TONE.mode} />
-      <Vignette offset={0.34} darkness={0.5} />
-      {/* Film grain changes every frame: leave it out when motion is reduced. */}
-      <Noise opacity={props.reduced ? 0 : 0.03} premultiply />
-    </EffectComposer> : <></>}
+    {props.dieTextures && (props.shot === 'die' || props.data) && <Ready onReady={props.onReady} live={live} />}
+    {composer}
   </Canvas>
 })

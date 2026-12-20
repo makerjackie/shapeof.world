@@ -432,11 +432,12 @@ export function dieSideMaterial(studio: Studio, shared: { uExag: IUniform<number
           col += czEnv(reflect(-V, N), 0.3) * (0.004 + 0.06 * fres);
           col += uKeyColor * NoL * 0.012 + uRimColor * NoR * 0.018;
         } else {
-          // Sawn silicon: dark, a dull sheen.
-          col = vec3(0.012, 0.014, 0.017);
-          col += czEnv(reflect(-V, N), 0.45) * 0.008 + uKeyColor * NoL * 0.008 + uRimColor * NoR * 0.014;
-          // Darker toward the bottom, so the die floats.
-          col *= mix(0.3, 1.0, smoothstep(-uBody, uSurface * uExag, vZ));
+          // Sawn silicon: grey, a dull sheen, a little lighter just under the glass (where the saw
+          // left it smoothest), so the die reads as a slab with a thickness.
+          col = vec3(0.030, 0.033, 0.038);
+          col += czEnv(reflect(-V, N), 0.45) * 0.03 + uKeyColor * NoL * 0.025 + uRimColor * NoR * 0.035;
+          col *= mix(0.45, 1.0, smoothstep(-uBody, uSurface * uExag, vZ));
+          col += vec3(0.05, 0.055, 0.06) * (1.0 - smoothstep(0.0, max(fwidth(vZ) * 2.5, 1e-3), uSurface * uExag - vZ));
         }
         col *= uBright;
         float fogK = smoothstep(uFog.x, uFog.y, distance(cameraPosition, vWorld));

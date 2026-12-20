@@ -29,13 +29,17 @@ export type StackUniforms = {
   uGlassK: IUniform<number>
   uTopZ: IUniform<number>
   uTint: IUniform<Color>
-  /** Close-up: everything away from the focus (x, y, r0, r1) is dimmed by uFocusDim. */
+  /** A pool of light: everything away from the focus (x, y, r0, r1) is dimmed by up to uFocusDim. */
   uFocus: IUniform<Vector4>
   uFocusDim: IUniform<number>
   /** A rectangle (x0, y0, x1, y1) picked out on layers with uGlow > 0: the labelled gate. */
   uMark: IUniform<Vector4>
   /** The mask strip over the slit: half width (µm), bottom and top heights (µm, true scale). */
   uMask: IUniform<Vector3>
+  /** The glint: a small light (world position) seen only in the flat tops' mirror, and its colour
+   * times its strength (0 = off). */
+  uGlintPos: IUniform<Vector3>
+  uGlintColor: IUniform<Color>
 }
 
 export function createStackUniforms(): StackUniforms {
@@ -47,6 +51,7 @@ export function createStackUniforms(): StackUniforms {
     uGlassK: { value: 0.16 }, uTopZ: { value: 6.63 }, uTint: { value: new Color(0.035, 0.045, 0.05) },
     uFocus: { value: new Vector4(0, 0, 1e9, 2e9) }, uFocusDim: { value: 0 }, uMark: { value: new Vector4(0, 0, -1, -1) },
     uMask: { value: new Vector3(7, 20, 20.2) },
+    uGlintPos: { value: new Vector3() }, uGlintColor: { value: new Color(0, 0, 0) },
   }
 }
 
@@ -194,7 +199,8 @@ const FRAGMENT_HEAD = /* glsl */`
 uniform vec4 uCutBox, uField, uFocus, uMark;
 uniform vec2 uFade;
 uniform float uCutOn, uZ0, uZ1, uSweep, uDir, uMode, uSlitWidth, uSlitPower, uGlassK, uTopZ, uCoat, uFocusDim, uGlow, uEdge, uRetract, uRise, uReveal;
-uniform vec3 uSlit, uCamera, uTint, uFronts, uLatent;
+uniform vec3 uSlit, uCamera, uTint, uFronts, uLatent, uGlintPos, uGlintColor;
+uniform float uExag;
 varying vec3 vLayout;
 varying vec4 vBox;
 varying float vRel;
@@ -340,6 +346,17 @@ export function prismMaterials(uniforms: StackUniforms, axis: 'h' | 'v', z0: num
             float inField = smoothstep(uField.y - 2.0, uField.y + 6.0, vLayout.y) * (1.0 - smoothstep(uField.w - 6.0, uField.w + 2.0, vLayout.y));
             float slit = (exp(-sx * sx) * 2.2 + exp(-sx * sx * 0.05) * 0.18) * uSlitPower * inField;
             totalEmissiveRadiance += uSlit * slit * (0.35 + 0.65 * diffuseColor.rgb);
+            // The glint: a small light where the flat tops mirror it to the eye (GGX, this surface's own
+            // roughness), on the tops only, so it slides along the wires as the light moves.
+            if (uGlintColor.r > 0.0 && vRel > 0.999 && gl_FrontFacing) {
+              vec3 wp = vec3(vLayout.x, vLayout.z * uExag, -vLayout.y);
+              vec3 gv = normalize(cameraPosition - wp), gl = normalize(uGlintPos - wp), gh = normalize(gl + gv);
+              float a2 = max(roughnessFactor * roughnessFactor, 0.03); a2 *= a2;
+              float dd = gh.y * gh.y * (a2 - 1.0) + 1.0;
+              float nl = max(gl.y, 0.0), nv = max(gv.y, 0.05);
+              float vis = 0.5 / (nl * sqrt(nv * nv * (1.0 - a2) + a2) + nv * sqrt(nl * nl * (1.0 - a2) + a2) + 1e-4);
+              totalEmissiveRadiance += uGlintColor * diffuseColor.rgb * (a2 / (3.14159 * dd * dd)) * vis * nl;
+            }
           }
         `)
         .replace('#include <opaque_fragment>', /* glsl */`
@@ -351,7 +368,7 @@ export function prismMaterials(uniforms: StackUniforms, axis: 'h' | 'v', z0: num
             outgoingLight = mix(outgoingLight, uTint, haze);
             // Close-up: the cell in focus stays bright, the rest steps back.
             float away = smoothstep(uFocus.z, uFocus.w, distance(vLayout.xy, uFocus.xy));
-            outgoingLight *= 1.0 - 0.68 * away * uFocusDim;
+            outgoingLight *= 1.0 - away * uFocusDim;
           }
           #include <opaque_fragment>
         `)

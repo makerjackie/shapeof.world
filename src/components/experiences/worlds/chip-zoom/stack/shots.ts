@@ -5,6 +5,13 @@ import { BUILD_ORDER, type BuildLayer } from './sky130'
  * the whole die spans x −2948 … 640, y 0 … 5188). */
 export const SHOTS = ['die', 'corner', 'cells', 'scan'] as const
 export type Shot = typeof SHOTS[number]
+/** The shot the world opens on: the corner of the die (the power ring's 45° chamfer and the
+ * “Sailing The ICs” artwork). The whole die is the wide view, one scroll out or its button. */
+export const OPENING_SHOT: Shot = 'corner'
+/** The opening's camera move: it starts this far off the shot's own pose (degrees of azimuth and
+ * elevation, log of the distance) and glides onto it over this many seconds, then stands still. The
+ * first frame of the move is the poster. */
+export const OPENING_MOVE = { seconds: 7, azimuth: 10, elevation: 1, zoom: 0.06 }
 
 export type ShotPose = {
   /** Look-at point: layout x, y (µm) and true height (µm). */
@@ -18,7 +25,8 @@ export type ShotPose = {
   fov: number
   /** Vertical exaggeration applied to every height. */
   exag: number
-  /** Slow drift: azimuth swing (degrees) and its period (seconds). */
+  /** Slow drift: azimuth swing (degrees) and its period (seconds). Unused since pass 5 (the camera
+   * stands still once it has arrived; the light moves instead): kept so old poses still type-check. */
   swing: number
   period: number
 }
@@ -32,21 +40,22 @@ export const FIELD: [number, number, number, number] = [200, 460, 324, 590]
 export const DIE_TARGET: [number, number, number] = [-950, 2400, 0]
 
 export const POSES: Record<Shot, ShotPose> = {
-  die: { target: DIE_TARGET, distance: 10200, elevation: 25, azimuth: -48, fov: 26, exag: 10, swing: 4, period: 80 },
-  // The die's corner toward the right third, black beyond it; the chamfered ring is the subject.
-  corner: { target: [390, 185, 0], distance: 560, elevation: 35, azimuth: -21, fov: 30, exag: 5, swing: 4, period: 54 },
+  die: { target: DIE_TARGET, distance: 10200, elevation: 25, azimuth: -48, fov: 26, exag: 10, swing: 0, period: 80 },
+  // The opening: the power ring's 45° chamfer on the right third with the glint on it, “Sailing The
+  // ICs” and a pad on the left, the die's own edge leading in from the front.
+  corner: { target: [400, 170, 0], distance: 640, elevation: 30, azimuth: -34, fov: 30, exag: 5, swing: 0, period: 54 },
   // Low and close along the labelled gate finger: about 3 × 2 µm in view, the cut steps above it.
-  cells: { target: [288.5, 513.4, 0.4], distance: 5.2, elevation: 46, azimuth: 0, fov: 37, exag: 1, swing: 3, period: 40 },
+  cells: { target: [288.5, 513.4, 0.4], distance: 5.2, elevation: 46, azimuth: 0, fov: 37, exag: 1, swing: 0, period: 40 },
   // Aimed at the field's near edge: the finished wiring outside the field stays in the foreground.
-  scan: { target: [262, 474, 1.5], distance: 120, elevation: 34, azimuth: -22, fov: 32, exag: 3, swing: 4, period: 44 },
+  scan: { target: [262, 474, 1.5], distance: 120, elevation: 34, azimuth: -22, fov: 32, exag: 3, swing: 0, period: 44 },
 }
 
 /** Phones held upright get their own framing, not a crop of the landscape one. */
 export const PORTRAIT_POSES: Record<Shot, ShotPose> = {
-  die: { target: [-1154, 2400, 0], distance: 15400, elevation: 47, azimuth: -12, fov: 40, exag: 10, swing: 6, period: 64 },
-  corner: { target: [380, 105, 0], distance: 820, elevation: 34, azimuth: -78, fov: 40, exag: 5, swing: 4, period: 54 },
-  cells: { target: [288.5, 513.1, 0.4], distance: 6.0, elevation: 36, azimuth: 0, fov: 44, exag: 1, swing: 2, period: 40 },
-  scan: { target: [262, 480, 1.5], distance: 170, elevation: 44, azimuth: -14, fov: 44, exag: 3, swing: 3, period: 44 },
+  die: { target: [-1154, 2400, 0], distance: 15400, elevation: 47, azimuth: -12, fov: 40, exag: 10, swing: 0, period: 64 },
+  corner: { target: [380, 105, 0], distance: 820, elevation: 34, azimuth: -78, fov: 40, exag: 5, swing: 0, period: 54 },
+  cells: { target: [288.5, 513.1, 0.4], distance: 6.0, elevation: 36, azimuth: 0, fov: 44, exag: 1, swing: 0, period: 40 },
+  scan: { target: [262, 480, 1.5], distance: 170, elevation: 44, azimuth: -14, fov: 44, exag: 3, swing: 0, period: 44 },
 }
 
 export function poseFor(shot: Shot, aspect: number): ShotPose {
