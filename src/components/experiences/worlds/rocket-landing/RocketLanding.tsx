@@ -240,6 +240,10 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
   const rootRef = useRef<HTMLDivElement>(null)
   const hudRef = useRef<HTMLDivElement>(null)
   const compact = useCompactLayout()
+  // The shell hands over a new `controls` object whenever it renders; read it through a ref so
+  // the callbacks below (and the memoized scene) keep one identity.
+  const controlsRef = useRef(controls)
+  controlsRef.current = controls
   const autoplayRef = useRef(false)
   const tookControlRef = useRef(false)
   const hintRef = useRef(false)
@@ -294,11 +298,11 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
   )
   /** Anything the user does: the whole interface is there from now on, and the hint goes. */
   const interact = useCallback(() => {
-    controls.registerInteraction()
+    controlsRef.current.registerInteraction()
     tookControlRef.current = true
     setStage('full')
     showHint(false)
-  }, [controls, showHint])
+  }, [showHint])
 
   useEffect(() => {
     const query = new URLSearchParams(window.location.search)
@@ -364,6 +368,11 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
     if (stage === 'minimal' && time >= touchdown + REVEAL_AFTER_TOUCHDOWN && time <= touchdown + LOOP_AFTER) setStage('full')
   }, [stage, time, touchdown])
 
+  const onTakeCamera = useCallback(() => {
+    setAutoCut(false)
+    setCameraMode('orbit')
+  }, [setAutoCut, setCameraMode])
+  const onEnded = useCallback(() => setPlay(false), [setPlay])
   const onFirstFrame = useCallback(() => {
     setFirstFrameMs(performance.now())
     // Start once the poster has faded, so the two never show different moments at once.
@@ -654,6 +663,37 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
       />
     ) : null
 
+  // The scene is built once and not re-rendered by the HUD's ten updates a second. Each render
+  // of it used to hand the post-processing composer new children, and @react-three/postprocessing
+  // then built a new set of effect passes without disposing of the old ones (the effects kept
+  // them alive through their change listeners): about 25 MB of heap a minute, production build
+  // included (memprobe in the C2 report). Only reduced motion (rare) rebuilds it.
+  const sceneError = tx('三维画面未能启动，请重新载入或开启浏览器硬件加速。')
+  const sceneView = useMemo(
+    () => (
+      <SceneBoundary message={sceneError}>
+        <FlightScene
+          mission={mission}
+          timeRef={timeRef}
+          playingRef={playingRef}
+          speedRef={speedRef}
+          loopRef={loopRef}
+          cameraModeRef={cameraModeRef}
+          autoCutRef={autoCutRef}
+          reducedMotion={reducedMotion}
+          handle={sceneHandle}
+          onInteract={interact}
+          onTakeCamera={onTakeCamera}
+          onShotChange={setActiveShot}
+          onEnded={onEnded}
+          onAtmosphereReady={setAtmosphereMs}
+          onFirstFrame={onFirstFrame}
+        />
+      </SceneBoundary>
+    ),
+    [sceneError, mission, reducedMotion, interact, onTakeCamera, onEnded, onFirstFrame],
+  )
+
   const onRangeKey = (event: ReactKeyboardEvent<HTMLInputElement>) => {
     // Space plays and pauses from the timeline too (a range input has no use for it).
     if (event.key === ' ') {
@@ -708,28 +748,7 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
       }}
       onKeyDown={() => setStage('full')}
     >
-      <SceneBoundary message={tx('三维画面未能启动，请重新载入或开启浏览器硬件加速。')}>
-        <FlightScene
-          mission={mission}
-          timeRef={timeRef}
-          playingRef={playingRef}
-          speedRef={speedRef}
-          loopRef={loopRef}
-          cameraModeRef={cameraModeRef}
-          autoCutRef={autoCutRef}
-          reducedMotion={reducedMotion}
-          handle={sceneHandle}
-          onInteract={interact}
-          onTakeCamera={() => {
-            setAutoCut(false)
-            setCameraMode('orbit')
-          }}
-          onShotChange={setActiveShot}
-          onEnded={() => setPlay(false)}
-          onAtmosphereReady={setAtmosphereMs}
-          onFirstFrame={onFirstFrame}
-        />
-      </SceneBoundary>
+      {sceneView}
       {captureMode ? null : (
         <picture className="rl-poster" aria-hidden="true">
           <source media="(max-width: 720px)" srcSet="/assets/posters/mobile/rocket-landing.webp" type="image/webp" />
