@@ -222,7 +222,7 @@ void main() {
   // Neighbours also lose opacity with the depth cue: once the eye has all but stopped (deep in
   // the one atom) they sit at a fixed angle, and fog-coloured but opaque they stayed on screen
   // as pale shards in front of the cloud (C1 review round 2).
-  o *= mix(mix(1.0, fog, uSoft), fog, uNearFade);
+  o *= mix(mix(1.0, fog, uSoft), smoothstep(0.02, 0.3, fog), uNearFade);
   if (o.a < 0.002) discard;
   float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
   col = mix(vec3(lum), col, uSat);
@@ -389,6 +389,10 @@ export const carbonVisual: VisualFactory = (draw: FrameDraw, ctx: VisualContext)
     u.uBohrPerView.value = fc.view.U / BOHR_M
     void k
     mat.depthWrite = g < 0.01
+    // The followed atom's cloud is drawn over its neighbours once soft: the camera comes down on
+    // its exposed side, so nothing stands in front of it, and the neighbours fading out near the
+    // eye still write depth (they hid the cloud, C1 review round 2).
+    mat.depthTest = g < 0.01
     // Back to front.
     const order = atoms!
       .map((a, i) => {
