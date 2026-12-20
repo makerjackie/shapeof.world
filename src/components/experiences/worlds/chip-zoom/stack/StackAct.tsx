@@ -505,8 +505,8 @@ export function StackAct({ controls, initialShot, initialLayer, initialProgress 
       </div>
     </div>}
     {ready && <GhostHint worldId="chip-zoom" delay={3200} gesture={{
-      type: 'drag', target: '.cz-stack-hint-spot', dx: compact ? 90 : 140, dy: -22,
-      label: compact ? bi('单指拖动转一转，双指推近，点一下看名字', 'Drag to turn, pinch to zoom, tap to see what it is') : '拖动转一转，滚轮推近，点一下看是什么',
+      type: 'drag', target: '.cz-stack-hint-spot', dx: compact ? 40 : 140, dy: -22,
+      label: compact ? bi('拖动转动，双指缩放，点一下看名字', 'Drag to turn, pinch to zoom, tap for names') : '拖动转一转，滚轮推近，点一下看是什么',
     }} />}
     {!loadingGone && <div className="cz-stack-loading" role="status" data-poster={initialShot === 'die'}>
       {initialShot === 'die' && <picture>
@@ -547,7 +547,7 @@ export function StackAct({ controls, initialShot, initialLayer, initialProgress 
         {phase && phaseNames[phase] && <i key={phase}>{phaseNames[phase]}</i>}
       </div>}
       <div className="cz-stack-facts">
-        {scale && <span className="cz-stack-scale"><i ref={(el) => { overlay.current.scaleBar = el }} /><b ref={(el) => { overlay.current.scaleText = el }}>{' '}</b></span>}
+        {scale && <span className="cz-stack-scale"><i ref={(el) => { overlay.current.scaleBar = el }} /><b ref={(el) => { overlay.current.scaleText = el }}>{'\u00a0'}</b></span>}
         {shownFacts.map((f) => <span key={f}>{f}</span>)}
         {/* The scan's longer caveats fold away on a large screen too: two lines stay, the rest on request. */}
         {scanning && moreFacts.length > 0

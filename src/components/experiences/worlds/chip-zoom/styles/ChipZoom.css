@@ -474,6 +474,7 @@
 .cz-stack .ghost-cursor { width:34px;height:34px;color:rgba(255,246,232,.92);background:rgba(10,13,16,.5);border:1.5px solid rgba(255,240,218,.62);box-shadow:0 2px 10px rgba(0,0,0,.35);font-size:16px; }
 .cz-stack .ghost-label { font-size:14px;padding:6px 12px;background:rgba(6,9,12,.86);border-color:rgba(255,240,218,.2); }
 @media (pointer:coarse) {
+ .cz-stack .ghost-label { white-space:normal;max-width:min(250px,calc(100vw - 48px)); }
  .cz-stack .ghost-cursor { border-radius:50%; }
  .cz-stack .ghost-cursor svg { display:none; }
  .cz-stack .ghost-cursor::after { content:'';width:12px;height:12px;border-radius:50%;background:rgba(255,246,232,.85); }
@@ -516,7 +517,7 @@
  .cz-stack-card b { font-size:24px; }
  .cz-stack-pick strong { font-size:16px; }
  .cz-stack-pick small { font-size:14px; }
- .cz-stack-hint-spot { left:40%;top:46%;width:30%;height:14%; }
+ .cz-stack-hint-spot { left:28%;top:46%;width:34%;height:12%; }
 }
 /* The narrowest phones: the shot buttons use their short names; the links drop their arrows. */
 @media (max-width:400px) {
