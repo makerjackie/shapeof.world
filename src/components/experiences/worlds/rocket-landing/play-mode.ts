@@ -498,9 +498,10 @@ export type PilotSummary = {
   /** At the stop in the air (climb): the lowest thrust and the weight, N. */
   minThrust: number | null
   weight: number | null
-  /** Throttle at the start and the end of the burn (flow fractions). */
+  /** Throttle at the start of the burn, and its lowest and highest on the way down (flow fractions). */
   firstThrottle: number | null
-  lastThrottle: number | null
+  lowestThrottle: number | null
+  highestThrottle: number | null
 }
 
 export function summarize(run: PilotRun): PilotSummary {
@@ -533,7 +534,8 @@ export function summarize(run: PilotRun): PilotSummary {
     minThrust: stop ? ENGINES * engineThrust(VEHICLE.propulsion, VEHICLE.propulsion.minThrottle, ambientPressure(stop.h)) : null,
     weight: stop ? stop.m * gravityAt(stop.h) : null,
     firstThrottle: trace[0]?.throttle ?? null,
-    lastThrottle: trace[trace.length - 1]?.throttle ?? null,
+    lowestThrottle: trace.length ? Math.min(...trace.map((p) => p.throttle)) : null,
+    highestThrottle: trace.length ? Math.max(...trace.map((p) => p.throttle)) : null,
   }
 }
 

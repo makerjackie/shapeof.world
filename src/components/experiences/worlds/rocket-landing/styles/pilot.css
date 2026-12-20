@@ -1,0 +1,535 @@
+/* "你来点火" (the game). The picture keeps the top two thirds; the brief takes the heading's
+ * place, the result card the side panel's; at the bottom the four readouts and, at the right
+ * (the thumb on a phone), the ignition button and the throttle lever. Text at least 16 px,
+ * plates without backdrop blur, as in rocket-landing.css. */
+
+.rl-world .rl-pilot-toggle {
+	border-color: rgba(242, 166, 90, 0.85);
+	background: rgba(64, 40, 16, 0.78);
+	color: var(--rl-accent-ink);
+	font-weight: 600;
+}
+
+.rl-pilot-brief {
+	position: absolute;
+	z-index: 6;
+	top: var(--rl-top);
+	left: var(--rl-edge);
+	width: min(540px, 44vw);
+	padding: 10px 14px 12px;
+	border-radius: 10px;
+	border: 1px solid rgba(242, 166, 90, 0.5);
+	background: var(--rl-plate-strong);
+	font-size: 16px;
+	line-height: 1.5;
+}
+.rl-pilot-brief-head {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+}
+.rl-pilot-brief-head h2 {
+	margin: 0 auto 0 0;
+	font-size: 20px;
+	font-weight: 600;
+	color: var(--rl-accent-ink);
+	white-space: nowrap;
+}
+.rl-pilot-levels {
+	display: flex;
+	gap: 4px;
+}
+.rl-world .rl-pilot-levels button {
+	min-height: 34px;
+	padding: 3px 10px;
+}
+.rl-pilot-rule {
+	margin: 6px 0 0;
+	color: #ece8df;
+}
+.rl-pilot-rule b,
+.rl-pilot-facts b,
+.rl-pilot-why b,
+.rl-pilot-window b,
+.rl-pilot-best b {
+	font-family: var(--rl-num);
+	font-weight: 600;
+}
+.rl-pilot-keys {
+	margin: 4px 0 0;
+	color: var(--rl-muted);
+}
+.rl-pilot-wait {
+	margin: 6px 0 0;
+	color: var(--rl-gold);
+}
+
+/* Bottom: readouts at the left, the stick at the right. */
+.rl-pilot-bar {
+	display: flex;
+	align-items: flex-end;
+	gap: 16px;
+	min-width: 0;
+	pointer-events: none;
+}
+.rl-pilot-readouts {
+	min-width: 0;
+}
+.rl-pilot-readouts [data-readout='prop'] dd,
+.rl-pilot-readouts [data-readout='ratio'] dd {
+	font-size: 30px;
+}
+.rl-pilot-readouts [data-readout='ratio'] dd {
+	color: var(--rl-accent-ink);
+}
+.rl-pilot-predict {
+	margin: 6px 0 0;
+	min-height: 1.45em;
+	font-size: 16px;
+	line-height: 1.45;
+	color: #e4e0d7;
+}
+.rl-pilot-predict:empty {
+	display: none;
+}
+.rl-pilot-predict[data-tone='early'] {
+	color: var(--rl-early);
+}
+.rl-pilot-predict[data-tone='late'] {
+	color: var(--rl-late);
+}
+.rl-pilot-predict[data-tone='ok'] {
+	color: #b9f0c2;
+}
+.rl-pilot-best {
+	margin: 4px 0 0;
+	color: var(--rl-gold);
+}
+.rl-pilot-stick {
+	margin-left: auto;
+	display: flex;
+	align-items: flex-end;
+	gap: 16px;
+	pointer-events: auto;
+	flex: 0 0 auto;
+}
+.rl-world .rl-pilot-ignite {
+	width: 112px;
+	height: 112px;
+	min-height: 0;
+	padding: 0;
+	border-radius: 50%;
+	display: grid;
+	place-content: center;
+	gap: 4px;
+	border: 2px solid rgba(242, 166, 90, 0.9);
+	background: radial-gradient(circle at 50% 42%, rgba(128, 56, 14, 0.82), rgba(26, 14, 6, 0.88) 72%);
+	color: var(--rl-accent-ink);
+	text-align: center;
+	touch-action: manipulation;
+	user-select: none;
+	-webkit-user-select: none;
+}
+.rl-world .rl-pilot-ignite:hover {
+	background: radial-gradient(circle at 50% 42%, rgba(150, 66, 16, 0.86), rgba(36, 18, 8, 0.9) 72%);
+	border-color: #ffc27a;
+}
+.rl-pilot-ignite strong {
+	font-size: 22px;
+	font-weight: 700;
+	line-height: 1.1;
+}
+.rl-pilot-ignite small {
+	min-height: 1.2em;
+	font-family: var(--rl-num);
+	font-size: 16px;
+	color: inherit;
+	opacity: 0.92;
+}
+.rl-world .rl-pilot-ignite.is-lit {
+	background: radial-gradient(circle at 50% 62%, rgba(255, 172, 82, 0.7), rgba(122, 50, 10, 0.78) 72%);
+	border-color: #ffc27a;
+	color: #fff4e0;
+}
+.rl-world .rl-pilot-ignite.is-again {
+	border-color: rgba(244, 240, 232, 0.7);
+	background: rgba(7, 9, 11, 0.78);
+	color: #f4f0e8;
+}
+.rl-world .rl-pilot-ignite:disabled {
+	cursor: default;
+}
+
+/* The throttle lever: a vertical track; the fill is the setting (60 % at the bottom). */
+.rl-pilot-lever {
+	--rl-lever: 0.225;
+	position: relative;
+	width: 54px;
+	height: 150px;
+	margin-left: 54px;
+	border-radius: 12px;
+	border: 1.5px solid var(--rl-line-strong);
+	background: rgba(7, 9, 11, 0.76);
+	touch-action: none;
+	cursor: ns-resize;
+}
+.rl-pilot-lever-fill {
+	position: absolute;
+	left: 6px;
+	right: 6px;
+	bottom: 6px;
+	height: calc((100% - 12px) * var(--rl-lever));
+	min-height: 5px;
+	border-radius: 7px;
+	background: linear-gradient(to top, rgba(242, 166, 90, 0.7), rgba(255, 209, 102, 0.95));
+}
+.rl-pilot-lever-tick {
+	position: absolute;
+	right: calc(100% + 8px);
+	font-family: var(--rl-num);
+	font-size: 16px;
+	line-height: 1;
+	color: var(--rl-muted);
+	text-shadow: var(--rl-shadow);
+	white-space: nowrap;
+	pointer-events: none;
+}
+.rl-pilot-lever-tick.is-top {
+	top: 2px;
+}
+.rl-pilot-lever-tick.is-bottom {
+	bottom: 2px;
+}
+.rl-pilot-lever[aria-disabled='true'] {
+	cursor: default;
+}
+.rl-pilot-lever:focus-visible {
+	outline: 3px solid var(--rl-gold);
+	outline-offset: 2px;
+}
+
+/* The row under it: pause, clock, speeds, restart, cameras. */
+.rl-pilot-row {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	min-width: 0;
+	pointer-events: auto;
+}
+.rl-pilot-cams {
+	margin-left: auto;
+}
+
+/* The result card: the side panel's place on wide screens. */
+.rl-side.rl-pilot-side {
+	max-height: calc(100% - var(--rl-top) - var(--rl-hud-h, 220px) - 12px);
+	width: min(450px, 40vw);
+}
+.rl-pilot-result h3 {
+	font-size: 19px;
+}
+.rl-pilot-result.is-landed h3 {
+	color: #b9f0c2;
+}
+.rl-pilot-result.is-climb h3 {
+	color: var(--rl-early);
+}
+.rl-pilot-result.is-crash h3,
+.rl-pilot-result.is-dry h3,
+.rl-pilot-result.is-unlit h3 {
+	color: var(--rl-late);
+}
+.rl-pilot-facts {
+	list-style: none;
+	margin: 2px 0 0;
+	padding: 0;
+}
+.rl-pilot-why {
+	margin: 6px 0 0;
+	color: #ece8df;
+}
+.rl-pilot-chart {
+	display: block;
+	width: 100%;
+	max-width: 420px;
+	height: auto;
+	margin-top: 8px;
+	overflow: visible;
+}
+.rl-chart-fall {
+	fill: none;
+	stroke: rgba(244, 240, 232, 0.5);
+	stroke-width: 1.5;
+	stroke-dasharray: 4 4;
+}
+.rl-chart-band {
+	fill: none;
+	stroke: rgba(185, 240, 194, 0.5);
+	stroke-width: 8;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+.rl-chart-best {
+	fill: var(--rl-gold);
+}
+.rl-chart-label.rl-chart-best-label {
+	fill: var(--rl-gold);
+}
+.rl-chart-run {
+	color: #f4f0e8;
+}
+.rl-chart-run.is-other {
+	color: rgba(244, 240, 232, 0.5);
+}
+.rl-chart-run.is-auto,
+.rl-chart-run-line.is-auto {
+	color: var(--rl-gold);
+}
+.rl-chart-run path {
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 2.5;
+	stroke-linejoin: round;
+}
+.rl-chart-run circle {
+	fill: currentColor;
+}
+.rl-chart-run circle.is-stop {
+	fill: var(--rl-early);
+}
+.rl-chart-run path.is-hit {
+	stroke: var(--rl-late);
+}
+.rl-chart-run-line {
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 2.5;
+	color: #f4f0e8;
+}
+.rl-pilot-legend {
+	margin: 4px 0 0;
+	color: var(--rl-muted);
+}
+.rl-pilot-legend i {
+	display: inline-block;
+	width: 18px;
+	height: 0;
+	margin: 0 4px 0 6px;
+	vertical-align: middle;
+	border-top: 2.5px solid #f4f0e8;
+}
+.rl-pilot-legend i:first-child {
+	margin-left: 0;
+}
+.rl-pilot-legend i.is-fall {
+	border-top: 2px dashed rgba(244, 240, 232, 0.6);
+}
+.rl-pilot-legend i.is-other {
+	border-top-color: rgba(244, 240, 232, 0.5);
+}
+.rl-pilot-legend i.is-auto {
+	border-top-color: var(--rl-gold);
+}
+.rl-pilot-axes {
+	margin: 2px 0 0;
+	color: var(--rl-muted);
+}
+.rl-pilot-window {
+	margin: 6px 0 0;
+	color: var(--rl-gold);
+}
+.rl-pilot-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	margin-top: 8px;
+}
+.rl-world .rl-pilot-actions .rl-pilot-primary {
+	background: rgba(64, 40, 16, 0.85);
+	border-color: rgba(242, 166, 90, 0.85);
+	color: var(--rl-accent-ink);
+}
+
+/* Short screens (a laptop at 150 % zoom): smaller stick, shorter charts. */
+@media (min-width: 701px) and (max-height: 760px) {
+	.rl-world .rl-pilot-ignite {
+		width: 92px;
+		height: 92px;
+	}
+	.rl-pilot-lever {
+		height: 118px;
+	}
+	.rl-pilot-chart {
+		max-height: 168px;
+	}
+	.rl-pilot-throttle {
+		max-height: 84px;
+	}
+	.rl-pilot-keys {
+		display: none;
+	}
+}
+
+/* Phones, portrait: the brief across the top, the result card in its place; at the bottom the
+ * readouts two by two and the stick in the thumb zone. */
+@media (max-width: 700px) {
+	.rl-pilot-brief {
+		width: auto;
+		right: var(--rl-edge);
+		top: calc(var(--rl-top) - 4px);
+		padding: 7px 11px 8px;
+		line-height: 1.45;
+	}
+	.rl-pilot-brief-head {
+		gap: 6px;
+	}
+	.rl-pilot-brief-head h2 {
+		font-size: 17px;
+	}
+	.rl-world .rl-pilot-levels button {
+		min-height: 36px;
+		padding: 2px 8px;
+	}
+	.rl-pilot-keys {
+		display: none;
+	}
+	.rl-world.has-result .rl-pilot-brief {
+		display: none;
+	}
+	.rl-pilot-bar {
+		gap: 10px;
+	}
+	.rl-pilot-readouts {
+		flex: 1 1 auto;
+	}
+	.rl-world .rl-pilot-readouts dl {
+		display: grid;
+		grid-template-columns: auto auto;
+		gap: 4px 14px;
+	}
+	.rl-world .rl-readouts.rl-pilot-readouts [data-readout='prop'] {
+		display: block;
+	}
+	.rl-world .rl-pilot-readouts dd,
+	.rl-pilot-readouts [data-readout='prop'] dd,
+	.rl-pilot-readouts [data-readout='ratio'] dd {
+		font-size: 24px;
+	}
+	.rl-pilot-readouts dt .rl-tbd {
+		display: none;
+	}
+	.rl-world .rl-pilot-ignite {
+		width: 88px;
+		height: 88px;
+	}
+	.rl-pilot-ignite strong {
+		font-size: 20px;
+	}
+	.rl-pilot-stick {
+		gap: 10px;
+	}
+	.rl-pilot-lever {
+		width: 46px;
+		height: 128px;
+		margin-left: 0;
+	}
+	.rl-pilot-lever-tick {
+		right: auto;
+		left: 50%;
+		transform: translateX(-50%);
+		font-size: 14px;
+		text-shadow: none;
+		color: rgba(7, 9, 11, 0.85);
+	}
+	.rl-pilot-lever-tick.is-top {
+		top: 8px;
+		color: var(--rl-muted);
+	}
+	.rl-pilot-lever-tick.is-bottom {
+		display: none;
+	}
+	.rl-pilot-row {
+		gap: 8px;
+	}
+	.rl-world.is-pilot .rl-pilot-row .rl-speeds {
+		display: flex;
+	}
+	.rl-pilot-row .rl-clock {
+		display: none;
+	}
+	.rl-pilot-cams {
+		min-width: 0;
+		flex: 1 1 auto;
+	}
+	.rl-side.rl-pilot-side {
+		position: absolute;
+		top: calc(var(--rl-top) - 4px);
+		left: var(--rl-edge);
+		right: var(--rl-edge);
+		width: auto;
+		max-height: calc(100% - var(--rl-top) - var(--rl-hud-h, 300px) - 6px);
+	}
+	.rl-pilot-side .rl-panel {
+		max-height: none;
+	}
+	.rl-pilot-chart {
+		max-width: none;
+	}
+}
+
+/* Phones held sideways: one strip at the bottom, the brief and the result at the top. */
+@media (orientation: landscape) and (max-height: 500px) {
+	.rl-pilot-brief {
+		width: min(430px, 46vw);
+		padding: 5px 10px 6px;
+		top: calc(var(--rl-top) - 6px);
+	}
+	.rl-pilot-rule {
+		font-size: 15px;
+		line-height: 1.35;
+	}
+	.rl-pilot-keys {
+		display: none;
+	}
+	.rl-world .rl-pilot-ignite {
+		width: 74px;
+		height: 74px;
+	}
+	.rl-pilot-ignite strong {
+		font-size: 18px;
+	}
+	.rl-pilot-lever {
+		height: 92px;
+		width: 44px;
+	}
+	.rl-side.rl-pilot-side {
+		position: absolute;
+		top: calc(var(--rl-top) - 6px);
+		right: var(--rl-edge);
+		width: min(450px, 50vw);
+		max-height: calc(100vh - var(--rl-top) - 8px);
+	}
+	.rl-world.has-result .rl-pilot-stick {
+		visibility: hidden;
+	}
+	.rl-pilot-chart {
+		max-height: 150px;
+	}
+}
+
+/* Captures and the shell's immersive view: the picture only. */
+.rl-world.is-capture .rl-pilot-brief,
+.rl-world.is-capture .rl-pilot-side,
+.rl-world.is-capture .rl-pilot-bar,
+.rl-world.is-capture .rl-pilot-row,
+.experience-page[data-overlays-hidden='true'] .rl-world .rl-pilot-brief,
+.experience-page[data-overlays-hidden='true'] .rl-world .rl-pilot-side,
+.experience-page[data-overlays-hidden='true'] .rl-world .rl-pilot-bar,
+.experience-page[data-overlays-hidden='true'] .rl-world .rl-pilot-row {
+	display: none;
+}
+
+/* The slowest speed matters in the game (a press to a hundredth of a second): always offered. */
+.rl-world.is-pilot .rl-pilot-row .rl-speeds button:first-child {
+	display: inline-block;
+}

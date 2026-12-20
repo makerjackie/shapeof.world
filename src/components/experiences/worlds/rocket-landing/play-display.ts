@@ -25,6 +25,10 @@ const CHANNELS: ReadonlyArray<Channel> = ['x', 'y', 'vx', 'vy', 'm', 'engines', 
 export const DISPLAY_CAPACITY = Math.ceil(PLAY_MAX / PLAY_DT) + 3
 /** Stand-in for "never" in the event table (finite, so arithmetic stays finite). */
 const NEVER = 1e9
+/** A crash faster than this falls over (示意), m/s; how far and how long, rad and s. */
+export const TOPPLE_SPEED = 10
+const TOPPLE_ANGLE = (84 * Math.PI) / 180
+const TOPPLE_TIME = 2.4
 
 /** A display mission: a shallow copy of the reference that starts out showing it. */
 export function createDisplayMission(reference: Mission): Mission {
@@ -136,10 +140,22 @@ export class FlightPicture {
     c.m[n] = p.m
     c.engines[n] = p.firing ? 1 : 0
     c.throttle[n] = p.firing ? p.throttle : 0
-    c.attitude[n] = 0
+    c.attitude[n] = this.topple(t)
     c.gridFins[n] = 1
     c.legs[n] = this.legsStart === null ? 0 : legDeployment(t, this.legsStart, MISSION.legsDuration)
     c.stack[n] = 0
+  }
+
+  /**
+   * A crash, as far as the scene can show one (示意): above TOPPLE_SPEED the stage falls over
+   * about its feet after hitting the deck (the attitude channel turns it about the contact
+   * point). Below it, a hard landing stands.
+   */
+  private topple(t: number): number {
+    const touchdown = this.run?.touchdown
+    if (!touchdown || touchdown.speed <= TOPPLE_SPEED || t <= touchdown.t) return 0
+    const u = Math.min(1, (t - touchdown.t) / TOPPLE_TIME)
+    return TOPPLE_ANGLE * u * u
   }
 
   private copySample(from: number, to: number): void {
