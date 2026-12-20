@@ -141,9 +141,9 @@ void main() {
   vec4 clip = projectionMatrix * vec4(hit, 1.0);
   gl_FragDepth = 0.5 * clip.z / clip.w + 0.5;
   float fog = exp(-max(0.0, length(hit) - 1.0) / uFogLength);
-  col = mix(uFogColor, col, fog);
   float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
   col = mix(vec3(lum), col, uSat);
+  col = mix(uFogColor, col, fog);
   gl_FragColor = vec4(col, alpha);
   ${FRAG_END}
 }

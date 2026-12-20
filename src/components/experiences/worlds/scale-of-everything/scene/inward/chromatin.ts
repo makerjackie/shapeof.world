@@ -214,9 +214,12 @@ void main() {
   vec3 merged = mix(uPlasm, uMerged, cover);
   vec3 col = mix(merged, uPlasm, w);
   float fog = exp(-max(0.0, d - 1.0) / uFogLength);
-  col = mix(uFogColor, col, fog);
+  // Plainer colour first, then the depth cue: in full fog the floor is exactly the background, so
+  // nothing changes when the chromatin leaves at s = −10.4 (desaturating the fog colour too made
+  // a grey screen that turned brown there: a pop, C1 review round 2).
   float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
-  gl_FragColor = vec4(mix(vec3(lum), col, uSat), 1.0);
+  col = mix(vec3(lum), col, uSat);
+  gl_FragColor = vec4(mix(uFogColor, col, fog), 1.0);
   ${FRAG_END}
 }
 `

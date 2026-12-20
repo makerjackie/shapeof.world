@@ -219,14 +219,14 @@ void main() {
   float fog = exp(-max(0.0, max(b, 0.0) - 1.0) / uFogLength);
   // Hard atoms take the depth cue's colour; clouds fade into the ground instead (a far cloud seen
   // through the near one must not turn into a dark speck).
+  float lum0 = dot(col, vec3(0.2126, 0.7152, 0.0722));
+  col = mix(vec3(lum0), col, uSat);
   col = mix(uFogColor, col, mix(fog, 1.0, uSoft));
   // Neighbours also lose opacity with the depth cue: once the eye has all but stopped (deep in
   // the one atom) they sit at a fixed angle, and fog-coloured but opaque they stayed on screen
   // as pale shards in front of the cloud (C1 review round 2).
   o *= mix(mix(1.0, fog, uSoft), smoothstep(0.02, 0.3, fog), uNearFade);
   if (o.a < 0.002) discard;
-  float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
-  col = mix(vec3(lum), col, uSat);
   gl_FragDepth = depth;
   gl_FragColor = vec4(col, 1.0);
   ${FRAG_END}
