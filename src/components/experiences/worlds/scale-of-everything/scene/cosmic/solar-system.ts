@@ -109,8 +109,10 @@ export function solarSystemWeights(c: SizeContext, eyeM: readonly number[], radi
     orbits,
     earthDot: orbits[0] * (1 - smoothstep(1.5, 6, earthPx)),
     moonOrbit,
-    outer: 0.8 * ringWeight(circle(radiusM)),
-    inner: holeRadiusM > 0 ? 0.8 * ringWeight(circle(holeRadiusM)) : 0,
+    // The heliosphere's boundaries are not drawn (invisible to the eye; a rimmed circle read as a
+    // disc appearing from nowhere, C1 review round 2). Kept as zero weights for the tests' shape.
+    outer: 0 * ringWeight(circle(radiusM)),
+    inner: holeRadiusM > 0 ? 0 * ringWeight(circle(holeRadiusM)) : 0,
   }
 }
 

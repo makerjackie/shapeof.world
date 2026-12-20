@@ -64,7 +64,6 @@ export function landmarks(): Landmark[] {
     { key: 'shanghai', node: 'ground', at: enuOf(31.23, 121.47), sizeM: 25000, window: [-1.4, -0.35], zh: '上海', en: 'Shanghai' },
     { key: 'east-china-sea', node: 'ground', at: enuOf(29.3, 123.6), sizeM: 3e5, window: [-1.15, -0.3], zh: '东海', en: 'East China Sea' },
     // The heliosphere's edge and the Oort cloud (schematic), around the Sun.
-    { key: 'heliopause', node: 'heliosphere', at: [0, 0, 0], sizeM: 120 * AU, window: [-1.1, -0.2], zh: '日球层顶（示意，约 120 天文单位）', en: 'Heliopause (schematic, ~120 au)' },
     { key: 'oort', node: 'heliosphere', at: [0, 0, 0], sizeM: 3e4 * AU, window: [-1.2, -0.25], zh: '奥尔特云（示意）', en: 'Oort cloud (schematic)' },
     // The nearest bright stars (SIMBAD places, HYG distances).
     { key: 'alpha-cen', node: 'solar-neighbourhood', at: starAt(219.902, -60.834, 1.3319), sizeM: 1.3319 * PARSEC_M, window: [-1.5, 0.1], zh: '半人马座 α（含比邻星）', en: 'Alpha Centauri (with Proxima)' },

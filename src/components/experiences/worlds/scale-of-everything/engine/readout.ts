@@ -39,11 +39,13 @@ export function readoutName(level: NodeId, fieldM: number, base: ReadoutName): R
     if (fieldM < SOLAR_BANDS.earthMoon) return { label: { zh: '地球与月球', en: 'The Earth and the Moon' }, note: { zh: '月球轨道：38 万公里', en: "The Moon's orbit: 384,000 km" } }
     if (fieldM < SOLAR_BANDS.inner) return { label: { zh: '内太阳系', en: 'Inner solar system' }, note: { zh: '地球轨道：1 天文单位（1.5 亿公里）；黄道尘埃盘亮度已提高（示意）', en: "The Earth's orbit: 1 au (150 million km); the zodiacal dust is brightened (schematic)" } }
     if (fieldM < SOLAR_BANDS.planets) return { label: { zh: '太阳系', en: 'The solar system' }, note: { zh: '行星轨道按 2026-10-15 的星历；尘埃盘亮度已提高（示意）', en: 'Planet orbits from the ephemeris for 2026-10-15; dust brightened (schematic)' } }
-    if (fieldM < SOLAR_BANDS.oort) return { label: { zh: '日球层', en: 'The heliosphere' }, note: { zh: '太阳风吹出的泡，边界约 120 天文单位；画成球壳（示意）', en: 'The bubble blown by the solar wind, edge ~120 au; drawn as a shell (schematic)' } }
-    return { label: { zh: '奥尔特云', en: 'The Oort cloud' }, note: { zh: '彗星的远方仓库，从未被直接看到；范围与密度为示意', en: 'The distant store of comets, never seen directly; extent and density are schematic' } }
+    if (fieldM < SOLAR_BANDS.oort) return { label: { zh: '日球层', en: 'The heliosphere' }, note: { zh: '太阳风吹出的泡，边界约 120 天文单位；肉眼看不见，这里不画', en: 'The bubble blown by the solar wind, edge ~120 au; invisible to the eye, so not drawn' } }
+    return { label: { zh: '奥尔特云（示意）', en: 'The Oort cloud (schematic)' }, note: { zh: '彗星的远方仓库，约 2,000–100,000 天文单位；从未被直接看到，范围与亮度为示意', en: 'The distant store of comets, ~2,000–100,000 au; never seen directly, extent and brightness are schematic' } }
   }
-  if (level === 'solar-neighbourhood' && fieldM < 6e16) {
-    return { label: { zh: '奥尔特云与最近的恒星', en: 'The Oort cloud and the nearest stars' }, note: { zh: '奥尔特云为示意；恒星按 HYG 星表的位置与亮度', en: 'The Oort cloud is schematic; stars at their HYG positions and brightness' } }
+  // α Centauri (1.34 pc) enters the frame when the frame is ~1.5e17 m tall: before that only the
+  // Oort cloud is there to name.
+  if (level === 'solar-neighbourhood' && fieldM < 1.5e17) {
+    return { label: { zh: '奥尔特云（示意）', en: 'The Oort cloud (schematic)' }, note: { zh: '彗星的远方仓库，约 2,000–100,000 天文单位；从未被直接看到，范围与亮度为示意', en: 'The distant store of comets, ~2,000–100,000 au; never seen directly, extent and brightness are schematic' } }
   }
   // Past the first sink (s < −4.25) the dead layer has gone and the living cells fill the frame.
   if (level === 'corneocytes' && fieldM < 3.9e-5) return { label: { zh: '活细胞层', en: 'Living cell layer' }, note: { zh: '细胞排列为示意', en: 'Cell arrangement is schematic' } }

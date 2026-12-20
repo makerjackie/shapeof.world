@@ -129,7 +129,10 @@ uniform vec2 uTanHalf;
 uniform float uPxAngle;
 uniform float uCmbMix;
 uniform float uR;
+uniform float uGlow;   // gain of the unresolved galaxies' summed light
+uniform float uPtsW;   // weight of the resolved points (their own region is left to them)
 varying vec2 vNdc;
+float erfA(float x) { return tanh(1.1283792 * x + 0.1009 * x * x * x); }
 void main() {
   vec3 dv = normalize(vec3(vNdc.x * uTanHalf.x, vNdc.y * uTanHalf.y, -1.0));
   vec3 d = normalize(uViewToNode * dv);
@@ -147,7 +150,17 @@ void main() {
   // Antialiased silhouette (the ray's distance from the centre against the sphere, in px).
   float bperp = sqrt(max(dot(uEye, uEye) - b * b, 0.0));
   float edge = clamp((uR - bperp) / max(length(uEye) * uPxAngle, 1e-6), 0.0, 1.0);
-  gl_FragColor = vec4(col * uCmbMix * edge, 1.0);
+  // The galaxies fill the whole observable volume, not only the tiled survey around us: beyond
+  // the resolved points (their Gaussian region, r ~ 220 Mpc) their summed light is a uniform
+  // emissivity out to the sphere; the column is the ray's chord through it (exact).
+  float t0 = max(-b - sqrt(h), 0.0);
+  float chord = max(tFar - t0, 0.0);
+  const float SG = 220.0;
+  float inner = 0.8862269 * SG * exp(-bperp * bperp / (SG * SG)) * (erfA((tFar + b) / SG) - erfA((t0 + b) / SG));
+  float column = max(chord - uPtsW * inner, 0.0);
+  float glow = uGlow * column / (column + uR);
+  vec3 sumLight = vec3(0.92, 0.88, 0.84) * glow * edge;
+  gl_FragColor = vec4(col * uCmbMix * edge + sumLight, 1.0);
   #include <colorspace_fragment>
 }
 `
@@ -173,7 +186,17 @@ export function webExposure(eyeMpc: number): number {
 export function webWeight(eyeMpc: number): number {
   if (!(eyeMpc > 0)) return 0
   const l = Math.log10(eyeMpc)
-  return smoothstep(Math.log10(0.2), Math.log10(3), l) * (1 - smoothstep(Math.log10(3000), Math.log10(12000), l))
+  return smoothstep(Math.log10(0.2), Math.log10(3), l) * (1 - smoothstep(Math.log10(1500), Math.log10(6000), l))
+}
+
+/**
+ * The unresolved galaxies' summed light (the volume beyond the resolved survey, out to the CMB
+ * sphere): it rises as the eye leaves the survey (0.3 → 2 Gpc), so the web never reads as a
+ * finite ball of galaxies with the CMB right behind it (C1 review round 2).
+ */
+export function glowWeight(eyeMpc: number): number {
+  if (!(eyeMpc > 0)) return 0
+  return 0.16 * smoothstep(Math.log10(250), Math.log10(2000), Math.log10(eyeMpc))
 }
 
 /** The CMB wall's weight from the eye's distance (Mpc) and the sphere's radius (Mpc). */
@@ -208,6 +231,8 @@ export const universeVisual: VisualFactory = (draw: FrameDraw, ctx: VisualContex
       uPxAngle: { value: 1e-3 },
       uCmbMix: { value: 0 },
       uR: { value: rMpc },
+      uGlow: { value: 0 },
+      uPtsW: { value: 1 },
     },
     depthTest: false,
     depthWrite: false,
@@ -263,7 +288,9 @@ export const universeVisual: VisualFactory = (draw: FrameDraw, ctx: VisualContex
       ;(cu.uTanHalf.value as Vector2).set(tanY * (fc.vp.width / fc.vp.height), tanY)
       cu.uPxAngle.value = (2 * tanY) / fc.vp.height
       cu.uCmbMix.value = cmbWeight(eyeMpc, rMpc)
-      cmb.visible = cu.uCmbMix.value > 0
+      cu.uGlow.value = glowWeight(eyeMpc)
+      cu.uPtsW.value = webWeight(eyeMpc)
+      cmb.visible = cu.uCmbMix.value > 0 || cu.uGlow.value > 0
       if (!filled && galaxies) {
         gg.setAttribute('position', new BufferAttribute(galaxies.pos, 3))
         gg.setAttribute('aLum', new BufferAttribute(galaxies.lum, 1))

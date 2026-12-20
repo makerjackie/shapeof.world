@@ -8,15 +8,16 @@
  *   lit ∝ 1/r²; its true surface brightness is far below the Earth's, so it only shows once the
  *   Earth has shrunk to a point and the camera's exposure has risen (示意: brightened);
  * - the Kuiper-belt dust disc, 30–55 au (示意: its brightness);
- * - the heliosheath between the termination shock (84 au) and the heliopause (120 au), drawn as a
- *   soft glowing shell (示意: the real heliosphere is comet-shaped; it is seen only in energetic
- *   neutral atoms, e.g. IBEX);
+ * - (the heliosphere is not drawn: its boundary is invisible to the eye, seen only in energetic
+ *   neutral atoms by IBEX; a drawn shell read as a disc switching on, C1 review round 2);
  * - the Oort cloud: a flattened inner (Hills) cloud from ~2,000 au and a spherical outer cloud to
  *   ~100,000 au, number density ∝ r^−3.5 (示意: never observed directly).
  *
- * The camera's exposure is automatic: it follows the mean brightness of a few rays across the
- * frame (computed here in JS with the same model), limited while the Earth is still a disc, so
- * the frame's average stays the same while the zoom moves (no s band anywhere).
+ * The camera's exposure is a closed-form function of the eye's distance from the Sun (one
+ * reference ray of the same model, dustExposure), capped at 30,000 au: past the cap the exposure
+ * is fixed, so the Oort cloud keeps its surface brightness and simply shrinks with distance until
+ * it merges below 1.5 px. No frame statistic and no s band sets any brightness (a median of rays
+ * switched in single frames, C1 review round 2).
  */
 import { BufferAttribute, BufferGeometry, CustomBlending, Matrix3, Mesh, OneFactor, Vector2, Vector3, type ShaderMaterial } from 'three'
 import { FRAG_END, FRAG_HEAD, worldMaterial } from '../shaders'
@@ -52,7 +53,7 @@ float emissivity(vec3 p) {
 `
 
 /** Relative strengths (art: one light, every part readable at its own scale). */
-export const DUST_MIX: [number, number, number, number] = [1, 0.035, 2.5e-5, 4e-9]
+export const DUST_MIX: [number, number, number, number] = [1, 0.035, 0, 4e-9]
 
 function zodiacal(x: number, y: number, z: number, r: number) {
   const zeta = Math.abs(z) / Math.max(r, 1e-6)
@@ -110,6 +111,31 @@ export function dustColumn(eye: readonly number[], d: readonly number[], n = 64,
     sum += dustEmissivity(eye[0] + d[0] * t, eye[1] + d[1] * t, eye[2] + d[2] * t, mix) * sc * Math.cosh(x)
   }
   return (sum * (x1 - x0)) / n
+}
+
+const EXPO_DIR = (() => {
+  const v = [0.3, 0.2, 0.93]
+  const n = Math.hypot(v[0], v[1], v[2])
+  return [v[0] / n, v[1] / n, v[2] / n]
+})()
+/** Distance (au) past which the exposure no longer changes. */
+export const DUST_EXPOSURE_CAP_AU = 3e4
+
+/**
+ * Exposure for an eye `dAu` from the Sun: 1 / the column along one reference ray, from a fixed
+ * representative direction (ecliptic latitude ~68°) toward a point 0.25·d off the Sun. A smooth
+ * function of d alone (the same at every frame rate, on the way out and back).
+ */
+export function dustExposure(dAu: number): number {
+  const D = Math.min(Math.max(dAu, 0.3), DUST_EXPOSURE_CAP_AU)
+  const eye = [EXPO_DIR[0] * D, EXPO_DIR[1] * D, EXPO_DIR[2] * D]
+  // A perpendicular offset of 0.25·D in the ecliptic plane's x direction.
+  const tx = 0.25 * D - eye[0]
+  const ty = -eye[1]
+  const tz = -eye[2]
+  const l = Math.hypot(tx, ty, tz)
+  const c = dustColumn(eye, [tx / l, ty / l, tz / l], 128)
+  return c > 0 ? 1 / c : 0
 }
 
 const VERT = /* glsl */ `
@@ -192,45 +218,15 @@ export function dustPass(): DustPass {
   const mesh = new Mesh(g, mat)
   mesh.frustumCulled = false
   mesh.renderOrder = -5
-  let exposure = 0
   return {
     mesh,
     update(eye, R, tanX, tanY, gate) {
       ;(u.uEye.value as Vector3).set(eye[0], eye[1], eye[2])
       ;(u.uViewToNode.value as Matrix3).set(R[0], R[1], R[2], R[3], R[4], R[5], R[6], R[7], R[8])
       ;(u.uTanHalf.value as Vector2).set(tanX, tanY)
-      // Auto exposure: the mean of 5 × 5 rays across the frame.
-      let sum = 0
-      let n = 0
-      const cols: number[] = []
-      let lo = Infinity
-      let hi = 0
-      for (let iy = -2; iy <= 2; iy++)
-        for (let ix = -2; ix <= 2; ix++) {
-          const vx = (ix / 2.5) * tanX
-          const vy = (iy / 2.5) * tanY
-          const l = Math.hypot(vx, vy, 1)
-          const dv = [vx / l, vy / l, -1 / l]
-          // R is row-major (as handed to Matrix3.set): d = R · dv.
-          const d = [R[0] * dv[0] + R[1] * dv[1] + R[2] * dv[2], R[3] * dv[0] + R[4] * dv[1] + R[5] * dv[2], R[6] * dv[0] + R[7] * dv[1] + R[8] * dv[2]]
-          const c = dustColumn(eye, d, 48)
-          cols.push(c)
-          sum += c
-          lo = Math.min(lo, c)
-          hi = Math.max(hi, c)
-          n++
-        }
-      // The median, not the mean: one ray through the bright inner cloud must not set the whole frame.
-      cols.sort((a, b) => a - b)
-      const nz = cols.filter((c) => c > 0)
-      const mean = nz.length ? nz[nz.length >> 1] : 0
-      exposure = mean > 0 ? 1 / mean : 0
-      u.uExposure.value = exposure
-      // A frame of uniform glow (deep inside the zodiacal cloud, near the Earth) carries no shape:
-      // the glow is lifted only as the cloud's structure enters the frame (its contrast across it).
-      const contrast = lo > 0 ? hi / lo : hi > 0 ? 100 : 1
-      u.uGain.value = gate * smoothstep(Math.log10(1.25), Math.log10(3), Math.log10(contrast))
-      mesh.visible = u.uGain.value > 0.002 && mean > 0
+      u.uExposure.value = dustExposure(Math.hypot(eye[0], eye[1], eye[2]))
+      u.uGain.value = gate
+      mesh.visible = gate > 0.002
     },
     dispose() {
       g.dispose()

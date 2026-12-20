@@ -79,7 +79,7 @@ void main() {
   col = mix(col, cloudCol, cl);
   // City lights on the night side (Black Marble), dimmed under clouds.
   float night = eiNight(dir, fwRad) * uImageryMix;
-  col += vec3(1.0, 0.72, 0.38) * pow(night, 2.2) * 0.06 * (1.0 - smoothstep(-0.08, 0.02, mu)) * (1.0 - cl);
+  col += vec3(1.0, 0.72, 0.38) * pow(night, 2.0) * 0.3 * (1.0 - smoothstep(-0.04, 0.01, mu)) * (1.0 - 0.7 * cl);
   col = eiAerial(col, vViewPos, uSunDir, EI_SUN_E);
   gl_FragColor = vec4(col, 1.0);
   ${FRAG_END}

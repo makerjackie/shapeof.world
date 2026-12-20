@@ -97,7 +97,9 @@ vec3 eiScatter(vec3 d, vec2 path, vec3 sunDir, float sunE, out vec3 trans) {
   trans = exp(-tau);
   vec3 pm = d * (0.5 * (path.x + path.y)) - uEarthC;
   float mu = dot(normalize(pm), sunDir);
-  float sun = smoothstep(-0.18, 0.12, mu);
+  // Twilight: the air is lit ~2° past the terminator (the scattering is weighted to the lowest
+  // ~8 km scale height, not the 60 km shell top, which lit 8° of the night side, C1 review).
+  float sun = smoothstep(-0.035, 0.06, mu);
   float cosT = dot(d, sunDir);
   float phase = 0.75 * (1.0 + cosT * cosT);
   return (1.0 - trans) * phase * sun * sunE * 0.16;
