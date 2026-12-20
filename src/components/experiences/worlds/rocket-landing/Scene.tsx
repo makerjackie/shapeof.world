@@ -720,6 +720,7 @@ function LandingRig(props: RigProps) {
       jetMat.uniforms.uIntensity.value = FX.jet
       // With the simulated sheet of fire on the deck, the jet's own glow where it lands is mostly its.
       jetMat.uniforms.uImpinge.value = impinge * (deckVfx.ready ? 0.35 : 1)
+      jetMat.uniforms.uNear.value = impinge
       jetMat.uniforms.uSqueeze.value = squeeze
       plume.jet.updateMatrixWorld()
       scratch.m.copy(plume.jet.matrixWorld).invert()

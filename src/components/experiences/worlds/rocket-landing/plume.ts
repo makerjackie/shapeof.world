@@ -47,6 +47,7 @@ uniform float uMode; // 0 main jet, 1 gas generator, 2 deck fire
 uniform float uSteps;
 uniform vec4 uDeck; // plane in local coords: dot(n, p) + d = 0, n points up (away from the deck)
 uniform float uImpinge;
+uniform float uNear; // 0..1: how hard the whole jet hits the deck (a short jet does not cool before it lands)
 uniform float uSoot;
 uniform float uSqueeze;
 uniform float uHeight;
@@ -174,14 +175,16 @@ void sampleJet(vec3 p, out vec3 emit, out float absorb) {
   float edge = n.r * 0.5 + n.g * 0.3 + m.b * 0.2;
   // The far, cooling part of the jet is thin and dim (an end-on view used to stack it into a
   // fluffy ball round the engines).
-  float farFade = mix(1.0, 0.12, smoothstep(8.0, 20.0, z));
+  float farFade = mix(1.0, 0.12, smoothstep(8.0 + 12.0 * uNear, 20.0 + 12.0 * uNear, z));
   // About 1.4 m across at the exit, 2.6 m by 6 m down, then widening to about 4 m at 25 m (the
   // photographs of landing burns: a column most of a stage diameter wide).
   float R = uExitRadius * 1.5 + 0.1 * min(max(z, 0.0), 6.0) + 0.04 * max(z - 6.0, 0.0);
   R *= 1.0 + 0.25 * uSqueeze;
   float soft = mix(0.1, 0.55, grow);
   float shell = (1.0 - smoothstep(1.0 - soft - 0.2 * grow * edge, 1.0 + 0.06 * edge, r / R)) * farFade;
-  float cool = exp(-max(z, 0.0) / (0.29 * len));
+  // Close to the deck the column is short and stays hot down to where it lands (the photographs
+  // from the deck: bright yellow-white from the engines to the sheet of fire).
+  float cool = exp(-max(z, 0.0) / (0.29 * len * (1.0 + 1.2 * uNear)));
   // Near-white core only in the first few metres below the nozzle (the photographs: white-yellow
   // for 3-5 m, then the yellow-orange body); shock diamonds in it.
   float coreR = R * mix(0.55, 0.3, smoothstep(0.0, 6.0, z));
@@ -191,7 +194,7 @@ void sampleJet(vec3 p, out vec3 emit, out float absorb) {
   float t = clamp(0.34 * shell + 0.36 * shell * cool - 0.3 * rim * shell + 1.0 * core, 0.0, 1.0);
   // The body is dimmer than the core (wider than before, at the old brightness it burned out to
   // white on screen): yellow-orange round a white core that ends a few metres down.
-  float density = shell * (0.3 + 0.7 * cool) * (0.75 + 0.5 * edge) * 0.55 + core * 2.0;
+  float density = shell * (0.3 + 0.7 * cool) * (0.75 + 0.5 * edge) * (0.55 + 0.3 * uNear) + core * 2.0;
   density *= smoothstep(-0.05, 0.25, z) * smoothstep(len, len * 0.45, z + 4.0 * (edge - 0.5));
   // Near the deck the jet slows, piles up and brightens before turning.
   float deckDist = dot(uDeck.xyz, p) + uDeck.w;
@@ -362,6 +365,7 @@ function volumeMaterial(mode: number, steps: number, noise: T.Texture) {
       uSteps: { value: steps },
       uDeck: { value: new T.Vector4(0, 1, 0, 1e5) },
       uImpinge: { value: 0 },
+      uNear: { value: 0 },
       uSoot: { value: 1 },
       uSqueeze: { value: 0 },
       uHeight: { value: 30 },
