@@ -242,7 +242,7 @@
 }
 .rl-callout.is-quiet {
 	color: #e4e0d7;
-	max-width: 560px;
+	max-width: 640px;
 }
 .rl-legend i {
 	display: inline-block;
@@ -754,6 +754,9 @@
 	min-width: 0;
 	overflow-x: auto;
 	scrollbar-width: none;
+	/* Room inside the scrolling row for the focus ring, which the row would otherwise clip. */
+	padding: 6px;
+	margin: -6px;
 }
 .rl-phases::-webkit-scrollbar,
 .rl-cams::-webkit-scrollbar,
