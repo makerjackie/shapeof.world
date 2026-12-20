@@ -448,7 +448,8 @@
 .cz-stack-card span { font-size:16px;color:var(--cz-warm); }
 @keyframes cz-card { 0% { opacity:0;transform:translate(-50%,-44%); } 18%,78% { opacity:1;transform:translate(-50%,-50%); } 100% { opacity:0; } }
 
-/* The phone sheet: the lead, every fact and the ruler, above the bar. */
+/* The phone sheet: the lead, every fact and the ruler, above the bar. What it repeats steps aside. */
+.cz-stack[data-sheet=true] .cz-stack-readout,.cz-stack[data-sheet=true] .cz-stack-steps { visibility:hidden; }
 /* Below the title block (whose button closes it), above the bar. */
 .cz-stack-sheet { position:absolute;z-index:8;left:10px;right:10px;top:calc(var(--experience-safe-top,78px) + 112px);bottom:calc(max(10px,env(safe-area-inset-bottom)) + 112px);overflow-y:auto;overscroll-behavior:contain;
  display:grid;align-content:start;gap:10px;padding:14px 16px 16px;border-radius:14px;background:#080a0d;border:1px solid rgba(244,240,232,.16);color:#f4f0e8;animation:cz-rise .25s ease both; }
@@ -536,7 +537,11 @@
  .cz-stack-plaque strong { font-size:21px; }
  .cz-stack-plaque p { font-size:14px;line-height:1.45; }
  .cz-stack[data-folded=true] .cz-stack-plaque p { display:none; }
- .cz-stack-readout { bottom:calc(max(12px,env(safe-area-inset-bottom)) + 52px);gap:5px; }
+ .cz-stack-readout { bottom:calc(max(12px,env(safe-area-inset-bottom)) + 52px);gap:5px;max-width:min(440px,50vw); }
+ .cz-stack-layer { padding:6px 10px 7px; }
+ .cz-stack-layer span { font-size:16px; }
+ .cz-stack-layer em,.cz-stack-layer i { font-size:14px; }
+ .cz-stack-facts { padding:6px 10px 7px;font-size:14px;line-height:1.4; }
  .cz-stack-layer small,.cz-stack-more-fact,.cz-stack-caveats { display:none !important; }
  .cz-stack-bar { bottom:max(8px,env(safe-area-inset-bottom)); }
  .cz-stack-bar button { min-height:40px; }
