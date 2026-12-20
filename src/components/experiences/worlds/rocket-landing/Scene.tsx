@@ -5,7 +5,7 @@ import { ToneMappingMode, type EffectComposer as ComposerImpl } from 'postproces
 import { PrecomputedTexturesGenerator, SunDirectionalLight } from '@takram/three-atmosphere'
 import { AerialPerspective, Atmosphere, Sky, type AtmosphereApi } from '@takram/three-atmosphere/r3f'
 
-import { useEffect, useImperativeHandle, useMemo, useRef, useState, type RefObject } from 'react'
+import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type RefObject } from 'react'
 import * as T from 'three'
 
 import { isWorldPaused } from '~/lib/world-playback'
@@ -345,7 +345,11 @@ type RigProps = SceneProps & {
   lens: OnboardLensEffect
   composerRef: RefObject<ComposerImpl | null>
   aerialRef: RefObject<{ blendMode: { opacity: { value: number } } } | null>
+  /** Lower the canvas pixel ratio (the Canvas prop: R3F resets a store-only change on its next render). */
+  onDprStep: (dpr: number) => void
 }
+
+type ContentsProps = SceneProps & { onDprStep: (dpr: number) => void }
 
 function LandingRig(props: RigProps) {
   const { mission, timeRef, playingRef, speedRef, loopRef, cameraModeRef, autoCutRef } = props
@@ -376,8 +380,7 @@ function LandingRig(props: RigProps) {
   // Touchdown tier: a slow device drops to cheaper fire, flame and smoke once and stays there.
   const tier = useRef({ level: mobile || QUALITY_FLAGS.has('tier1') ? 1 : 0, slow: 0, average: 1 / 60 })
   // Phones: one step down in pixel ratio when the frame rate cannot be held while playing.
-  const dprStep = useRef({ slow: 0, stepped: false, resize: 0, frames: 0 })
-  const setDpr = useThree((state) => state.setDpr)
+  const dprStep = useRef({ slow: 0, stepped: false, resize: 0, frames: 0, lastDpr: 0 })
 
   const placement = useMemo(() => shipPlacement(mission.landing.downrange), [mission])
   const shipUpLaunch = useMemo(() => new T.Vector3(0, Math.cos(placement.tilt), Math.sin(placement.tilt)), [placement])
@@ -827,17 +830,22 @@ function LandingRig(props: RigProps) {
     // second, step down once (fewer march steps, fewer puffs, no gas-generator flame).
     const t0 = tier.current
     t0.average += (Math.min(delta, 0.25) - t0.average) * 0.12
-    // Phones: under about 40 fps for two seconds of play, drop the pixel ratio once; resize the
-    // post-processing buffers a frame later (the composer only follows the canvas's CSS size).
+    // Phones: under about 40 fps for two seconds of play, drop the pixel ratio once (through the
+    // Canvas prop: a store-only setDpr was undone by R3F on the Canvas's next render, so the step
+    // never took effect); resize the post-processing buffers a few frames after the canvas changed
+    // (the composer only follows the canvas's CSS size).
     {
       const d = dprStep.current
+      if (d.lastDpr !== state.viewport.dpr) {
+        if (d.lastDpr > 0) d.resize = 2
+        d.lastDpr = state.viewport.dpr
+      }
       if (d.resize > 0 && --d.resize === 0) props.composerRef.current?.setSize(size.width, size.height)
       if (mobile && !d.stepped && playing && !QUALITY_FLAGS.has('notier') && state.viewport.dpr > PHONE_FALLBACK_DPR + 0.01) {
         d.slow = t0.average > 1 / 40 ? d.slow + delta : Math.max(0, d.slow - delta)
         if (d.slow > 2) {
           d.stepped = true
-          setDpr(PHONE_FALLBACK_DPR)
-          d.resize = 2
+          props.onDprStep(PHONE_FALLBACK_DPR)
         }
       }
     }
@@ -1008,6 +1016,10 @@ function LandingRig(props: RigProps) {
         time: Math.round(time * 100) / 100,
         released: opening.current.released,
         tier: tier.current.level,
+        dpr: state.viewport.dpr,
+        frameAverage: Math.round(tier.current.average * 1e4) / 10,
+        dprSlow: Math.round(dprStep.current.slow * 100) / 100,
+        dprStepped: dprStep.current.stepped,
       }
     }
 
@@ -1209,7 +1221,7 @@ function LandingRig(props: RigProps) {
   )
 }
 
-function Contents(props: SceneProps) {
+function Contents(props: ContentsProps) {
   const { generator, ready } = useAtmosphereTextures(props.onAtmosphereReady)
   const atmosphereRef = useRef<AtmosphereApi>(null)
   const composerRef = useRef<ComposerImpl | null>(null)
@@ -1280,13 +1292,14 @@ function Contents(props: SceneProps) {
 export function FlightScene(props: SceneProps) {
   const mobile = isMobileViewport()
   // `?rlq=fulldpr` renders at the device pixel ratio (poster and screenshot captures).
-  const [dpr] = useState(() =>
+  const [dpr, setDpr] = useState(() =>
     typeof window === 'undefined' || QUALITY_FLAGS.has('dpr1')
       ? 1
       : QUALITY_FLAGS.has('fulldpr')
         ? window.devicePixelRatio || 1
         : pixelRatioFor(window.innerWidth, window.innerHeight, window.devicePixelRatio || 1, mobile),
   )
+  const onDprStep = useCallback((next: number) => setDpr((current) => Math.min(current, next)), [])
   return (
     <Canvas
       className="rl-canvas"
@@ -1298,7 +1311,7 @@ export function FlightScene(props: SceneProps) {
         gl.toneMappingExposure = EXPOSURE
       }}
     >
-      <Contents {...props} />
+      <Contents {...props} onDprStep={onDprStep} />
     </Canvas>
   )
 }
