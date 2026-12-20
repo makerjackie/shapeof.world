@@ -217,7 +217,7 @@ export function dieTopMaterial(textures: DieTextures, studio: Studio, shared: { 
     uSheen: { value: 1 }, uAmbient: { value: new Color(0.035, 0.05, 0.06) }, uDiffuse: { value: 1 }, uGlint: { value: 1 }, uLodBias: { value: 0.6 },
     uFine: { value: 0.6 }, uEdge: { value: 1 }, uGlass: { value: 0.4 },
     // The microscope's light from straight above (bright field): top metal, deeper metal, glass over silicon.
-    uCoax: { value: new Vector3(0.5, 0.11, 0.3) },
+    uCoax: { value: new Vector3(0.5, 0.11, 0.34) },
     // Far-end falloff: from (distance) to (distance), down to a factor.
     uFall: { value: new Vector3(1e9, 2e9, 1) },
   }
@@ -308,6 +308,8 @@ export function dieTopMaterial(textures: DieTextures, studio: Studio, shared: { 
         // The glass's colour, by block of the layout (see film.ts): the same function as the corner's
         // real 3D window, so the two meet without a seam. Deeper metal is seen through more of it.
         vec3 film = czOxide(czThick(vXY), cosT);
+        // As saturated as the corner's field (see Substrate in StackScene), so the two match.
+        film = max(vec3(0.0), mix(vec3(dot(film, vec3(0.3333))), film, 1.3));
         vec3 tint = film / max(dot(film, vec3(0.3333)), 1e-3);
         float fs = uFilm;
         vec3 al = vec3(0.92, 0.91, 0.88);

@@ -388,7 +388,7 @@ function Substrate({ uniforms, view }: { uniforms: StackUniforms; view: MutableR
     const geometry = new PlaneGeometry(640, 640)
     geometry.rotateX(-Math.PI / 2)
     geometry.translate(320, 0, -320)
-    const film = FILM_OVERRIDE ?? [0.6, 1.0]
+    const film = FILM_OVERRIDE ?? [0.82, 1.3]
     const material = new MeshStandardMaterial({ color: '#141a20', metalness: 0, roughness: 0.3, envMapIntensity: 0.6 })
     material.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, {
@@ -1051,7 +1051,7 @@ const DIE_LOOK: DieLook = {
   // the side, and the small box the met5 shoulders mirror, sweeping.
   boxes: [[10, 21, 30, 0.9, 1.1, '#ffe3bf'], [74, 14, 7, 24, 1.2, '#afc6ff'], [-50, 48, 10, 5, 3, '#eaf1ff']],
   key: [-52, 47, 1.6], rim: [112, 20, 1.1], ridge: 1, film: 1, bright: 1, sheen: 1, amb: 2, diff: 1, glint: 1, lod: 0.6, fine: 0.6, edge: 1, fall: 0.8,
-  sweep: 16, glass: 0.4, lift: 1, coax: [0.5, 0.11, 0.3],
+  sweep: 16, glass: 0.4, lift: 1, coax: [0.5, 0.11, 0.34],
 }
 const DIE_OVERRIDE = (() => {
   if (typeof window === 'undefined') return DIE_LOOK
@@ -1719,6 +1719,8 @@ function AdaptiveResolution({ max, min, dpr, onChange }: { max: number; min: num
 /** Developer aid: ?czaa=0 turns anti-aliasing off, ?czbloom=0 bloom (cost measurements). */
 const FLAG = (name: string) => typeof window === 'undefined' || new URLSearchParams(window.location.search).get(name) !== '0'
 const AA = FLAG('czaa'), BLOOM = FLAG('czbloom'), DOF = FLAG('czdof')
+/** Developer aid: ?czground=0 leaves the ground out (to measure the die alone against black). */
+const GROUND = FLAG('czground')
 /** Developer aid: ?czlens=aperture overrides the shot's aperture. */
 const LENS_OVERRIDE = (() => {
   if (typeof window === 'undefined') return null
@@ -1841,7 +1843,7 @@ export const StackScene = memo(function StackScene(props: StackSceneProps) {
     <Studio view={view} shot={props.shot} />
     <Lights shot={props.shot} uniforms={uniforms} view={view} scanTop={scanTop} shadowSize={mobile ? 1024 : 2048} moving={moving} live={live} />
     <Substrate uniforms={uniforms} view={view} />
-    <Ground view={view} />
+    {GROUND && <Ground view={view} />}
     {props.dieTextures && <Die textures={props.dieTextures} uniforms={uniforms} view={view} moving={moving} />}
     {props.data && <Layers data={props.data} uniforms={uniforms} shot={props.shot} playing={props.playing} reduced={props.reduced} startLayer={props.startLayer} startProgress={props.startProgress} onFrame={props.onFrame} view={view} scanTop={scanTop} focusGlow={props.focusGlow} />}
     <Slit uniforms={uniforms} active={slitActive} />
