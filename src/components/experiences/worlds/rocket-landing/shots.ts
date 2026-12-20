@@ -535,7 +535,7 @@ const RLCAM = (() => {
 
 /** `?rlchase=distance,eye,aim,sunOffset,vfov,sink,swing` tunes the chase drone (development). */
 const CHASE = (() => {
-  const base = { distance: 150, eye: 6, aim: 19, sunOffset: 13, vfov: 36, sink: 0.07, swing: 7 }
+  const base = { distance: 150, eye: 6, aim: 17, sunOffset: 13, vfov: 36, sink: 0.07, swing: 7 }
   if (typeof window === 'undefined') return base
   const v = (new URLSearchParams(window.location.search).get('rlchase') ?? '').split(',').map(Number)
   ;(Object.keys(base) as Array<keyof typeof base>).forEach((key, i) => {
@@ -543,6 +543,21 @@ const CHASE = (() => {
   })
   return base
 })()
+
+/**
+ * The posters are the opening frame at 16:10 (and 1170 x 2532 on phones), shown with `object-fit:
+ * cover` until the live picture replaces them. So that the hand-off does not zoom, the opening lens
+ * holds the poster's horizontal field on screens wider than the poster (cover crops its top and
+ * bottom there) and its vertical field on narrower ones, up to 16:9 (and 0.62 on a phone); wider
+ * still, it keeps the 16:9 field.
+ */
+export const POSTER_ASPECT = { landscape: 1.6, portrait: 1170 / 2532 }
+
+export function coverVfov(vfov: number, posterAspect: number, aspect: number, widest: number) {
+  if (aspect <= posterAspect) return vfov
+  const hfov = (2 * Math.atan(Math.tan((vfov * DEG) / 2) * posterAspect)) / DEG
+  return hfovToVfov(hfov, Math.min(aspect, widest))
+}
 
 /**
  * The chase drone: level with the lower half of the stage, on the side away from the sun, so the
@@ -567,7 +582,9 @@ function chaseFrame(ctx: FrameContext, out: CameraFrame) {
   out.position.copy(ctx.nozzle).addScaledVector(away, distance).addScaledVector(up, CHASE.eye + CHASE.sink * fallen)
   out.target.copy(ctx.nozzle).addScaledVector(up, (portrait ? CHASE.aim - 3 : CHASE.aim) + 0.02 * fallen)
   out.up.copy(up)
-  out.vfov = portrait ? 60 : CHASE.vfov
+  out.vfov = portrait
+    ? coverVfov(60, POSTER_ASPECT.portrait, ctx.aspect, 0.62)
+    : coverVfov(CHASE.vfov, POSTER_ASPECT.landscape, ctx.aspect, 16 / 9)
   out.near = 1
   out.lens = 0
   out.shake = 0.00025

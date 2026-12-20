@@ -17,10 +17,12 @@ import {
 } from './scene-frame'
 import {
   applyLensShift,
+  coverVfov,
   cutList,
   newCameraFrame,
   OPENING,
   OPERATORS,
+  POSTER_ASPECT,
   publicShot,
   shotAt,
   shotFrame,
@@ -130,6 +132,17 @@ describe('landing shots', () => {
         }
       }
     }
+  })
+
+  it('opens with the posters framing on 16:10 and 16:9 (no zoom when the live picture replaces them)', () => {
+    // The posters are shown with object-fit: cover; on 16:9 that keeps the 16:10 poster's width.
+    const hfov = (vfov: number, aspect: number) => (2 * Math.atan(Math.tan((vfov * Math.PI) / 360) * aspect) * 180) / Math.PI
+    expect(coverVfov(36, POSTER_ASPECT.landscape, 1440 / 900, 16 / 9)).toBeCloseTo(36, 6)
+    expect(hfov(coverVfov(36, POSTER_ASPECT.landscape, 16 / 9, 16 / 9), 16 / 9)).toBeCloseTo(hfov(36, 1.6), 6)
+    // Narrower than the poster, cover keeps its height: the vertical field.
+    expect(coverVfov(36, POSTER_ASPECT.landscape, 4 / 3, 16 / 9)).toBeCloseTo(36, 6)
+    // The phone poster on a 390 x 844 screen is the same frame.
+    expect(coverVfov(60, POSTER_ASPECT.portrait, 390 / 844, 0.62)).toBeCloseTo(60, 1)
   })
 
   it('opens on the chase drone: the whole stage above the controls, the low sun in the frame beside it', () => {
