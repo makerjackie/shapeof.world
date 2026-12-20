@@ -53,5 +53,5 @@ export default {
     bodyEn: '1. Before the slit reaches it, does the resist already show the shape of the wires? Where does that shape come from, and where does the mask block the light? 2. In a real fab, do developing and etching follow right behind the slit? Why does the picture show them that way? 3. Use the height ruler in the corner view: what do the six wiring levels add up to? How tall is the whole stack, to the top of metal 5, at true scale? What makes up the difference? The chip is 3.6 mm wide: how thin is the stack beside that?',
   }],
   provenance: { origin: 'open-source-adaptation', sourceProject: 'Caravel / Tiny Tapeout 02 / SKY130', sourceUrl: 'https://github.com/efabless/caravel' },
-  presentation: 'full-bleed', transferBudgetMb: 3.7, fallback: 'text',
+  presentation: 'full-bleed', transferBudgetMb: 2.5, fallback: 'text',
 } satisfies WorldExperience

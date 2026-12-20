@@ -303,6 +303,15 @@ The posters and the social card (`public/assets/posters/**/chip-zoom.*`) are the
 frame of this scene rendered in a browser (`?czstill=1`, interface hidden); no third-party
 image is used.
 
+### Fourth pass (2026-12-20): drawn for clarity, not measured
+
+- **Whole-die surface.** The die image now carries a mip pyramid averaged by area offline and two
+  met5 edge "shoulder" maps (`tools/build-die.py`). The shoulder width (1 µm) and slope (about 32°)
+  are illustrative, chosen so the wide met5 straps catch the light; they are not measured profiles.
+- **Thin-film colours.** The colours on the whole die are taken per block of the layout hierarchy
+  (`user_project_wrapper`, `RAM128`, `housekeeping`, `caravel_core`) with an illustrative film
+  thickness per block. They show where wiring is dense; they are not a measured oxide thickness.
+- **Depth of field** in the standard-cell close-up is a camera effect for legibility, not part of the chip.
 ## Real layout (seven-scale journey)
 
 - **Design:** Ryan Cornateanu, ALU, Tiny Tapeout 02.
