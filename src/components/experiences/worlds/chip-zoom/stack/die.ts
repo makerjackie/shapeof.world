@@ -55,9 +55,14 @@ export const GLASS_TOP = STACK.met5.z1 + 1.0
  * thickness is not published with the layout. */
 export const DIE_BODY = 150
 
-export type DieTextures = { level: 'hi' | 'lo'; maps: Record<DieMap, Texture>; texel: number; size: [number, number]; origin: [number, number] }
+export type DieTextures = {
+  level: 'hi' | 'lo'; maps: Record<DieMap, Texture>; texel: number; size: [number, number]; origin: [number, number]
+  /** Desktops open on the pyramid from level 1 down (what the opening's distance needs) and fetch
+   * level 0, the finest, once the page is idle: this resolves to the full set. */
+  upgrade?: () => Promise<DieTextures>
+}
 
-let pending: Partial<Record<'hi' | 'lo', Promise<DieTextures>>> = {}
+let pending: Partial<Record<'hi' | 'lo' | 'full', Promise<DieTextures>>> = {}
 
 const decode = async (file: string) => {
   const response = await fetch(url(file))
@@ -65,16 +70,12 @@ const decode = async (file: string) => {
   return createImageBitmap(await response.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })
 }
 
-/** Fetch and decode (off the main thread) every image with its mip pyramid: level 0 (desktop) or
- * level 1 (phones) as the base, then the levels below it cut out of the tail atlas. Each map is a
- * one-channel texture whose mipmaps are the offline area averages, never the GPU's. */
-export function loadDieTextures(level: 'hi' | 'lo', anisotropy = 8): Promise<DieTextures> {
-  const existing = pending[level]
-  if (existing) return existing
-  const info = INFO.images[level]
-  const first = level === 'hi' ? 0 : 1
-  const promise = Promise.all(DIE_MAPS.map(async (key) => {
-    const bases = level === 'hi' ? [INFO.images.hi.files[key].file, INFO.images.lo.files[key].file] : [INFO.images.lo.files[key].file]
+/** Every map from pyramid level `first` (0 or 1) down, each a one-channel texture whose mipmaps are
+ * the offline area averages, never the GPU's. Decoding happens off the main thread. */
+function buildSet(level: 'hi' | 'lo', first: 0 | 1, anisotropy: number): Promise<DieTextures> {
+  const info = INFO.images[first === 0 ? 'hi' : 'lo']
+  return Promise.all(DIE_MAPS.map(async (key) => {
+    const bases = first === 0 ? [INFO.images.hi.files[key].file, INFO.images.lo.files[key].file] : [INFO.images.lo.files[key].file]
     const [atlas, ...levels] = await Promise.all([decode(INFO.tail.files[key].file), ...bases.map(decode)])
     const tail = await Promise.all(INFO.tail.places.map(([x, y, w, h]) =>
       createImageBitmap(atlas, x, y, w, h, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })))
@@ -104,6 +105,22 @@ export function loadDieTextures(level: 'hi' | 'lo', anisotropy = 8): Promise<Die
     size: info.size as [number, number],
     origin: [info.originUm[0] - CORNER_ORIGIN, info.originUm[1]] as [number, number],
   }))
+}
+
+/** The die images for this device: phones get the pyramid from level 1 (a third of the bytes);
+ * desktops get the same first and can upgrade to level 0 later (see `upgrade`). */
+export function loadDieTextures(level: 'hi' | 'lo', anisotropy = 8): Promise<DieTextures> {
+  const existing = pending[level]
+  if (existing) return existing
+  const promise = buildSet(level, 1, anisotropy).then((set): DieTextures => level === 'lo' ? set : {
+    ...set,
+    upgrade: () => {
+      const full = pending.full ?? buildSet('hi', 0, anisotropy)
+      full.catch(() => { delete pending.full })
+      pending.full = full
+      return full
+    },
+  })
   promise.catch(() => { delete pending[level] })
   pending[level] = promise
   return promise
@@ -178,6 +195,9 @@ export function dieTopMaterial(textures: DieTextures, studio: Studio, shared: { 
     tRX: { value: textures.maps.rx }, tRY: { value: textures.maps.ry },
     uTex: { value: new Vector4(textures.origin[0], textures.origin[1], w, h) },
     uTexSize: { value: new Vector2(textures.size[0], textures.size[1]) },
+    // Footprints are measured in level-0 texels whichever level the loaded set starts at, so the
+    // picture does not change when the finest level arrives.
+    uL0Size: { value: new Vector2(INFO.levels[0][0], INFO.levels[0][1]) },
     // Level of the pyramid whose texels are about 56 µm: the scale of the film colours.
     uDensLod: { value: Math.log2(56 / textures.texel) },
     uDie: { value: new Vector4(...DIE_RECT) },
@@ -209,7 +229,7 @@ export function dieTopMaterial(textures: DieTextures, studio: Studio, shared: { 
     fragmentShader: ENV_GLSL + /* glsl */`
       uniform sampler2D tM5, tM4, tM3, tM2, tM1, tFE, tRX, tRY;
       uniform vec4 uTex, uDie, uWindow;
-      uniform vec2 uTexSize;
+      uniform vec2 uTexSize, uL0Size;
       uniform vec4 uPads[64];
       uniform vec4 uBlocks[6];
       uniform int uPadCount;
@@ -233,10 +253,10 @@ export function dieTopMaterial(textures: DieTextures, studio: Studio, shared: { 
         float c = max(dot(n, V), 0.02);
         vec3 r = reflect(-V, n);
         vec3 H = normalize(uKeyDir + V);
-        float g = czGgx(max(dot(n, H), 0.0), 0.10) * max(dot(n, uKeyDir), 0.0);
+        float g = czGgx(max(dot(n, H), 0.0), 0.2) * max(dot(n, uKeyDir), 0.0);
         vec3 Hr = normalize(uRimDir + V);
-        float gr = czGgx(max(dot(n, Hr), 0.0), 0.16) * max(dot(n, uRimDir), 0.0);
-        return czFresnel(c) * czEnv(r, rough) + (uKeyColor * g * 0.05 + uRimColor * gr * 0.025) * uGlint;
+        float gr = czGgx(max(dot(n, Hr), 0.0), 0.24) * max(dot(n, uRimDir), 0.0);
+        return czFresnel(c) * czEnv(r, rough) + (uKeyColor * g * 0.07 + uRimColor * gr * 0.03) * uGlint;
       }
       void main() {
         vec2 uv = czUv(vXY);
@@ -250,7 +270,7 @@ export function dieTopMaterial(textures: DieTextures, studio: Studio, shared: { 
         }
         // How many level-0 texels one pixel spans along its short side: fine wiring fades into its
         // average colour as that grows (the mip pyramid is the average; uFine keeps a little edge).
-        vec2 gx = dFdx(uv) * uTexSize, gy = dFdy(uv) * uTexSize;
+        vec2 gx = dFdx(uv) * uL0Size, gy = dFdy(uv) * uL0Size;
         float minor = max(min(length(gx), length(gy)), 1e-4);
         float far = smoothstep(0.7, 3.0, minor);
         float bias = uLodBias + far * uFine;
@@ -400,17 +420,17 @@ export function dieSideMaterial(studio: Studio, shared: { uExag: IUniform<number
         if (z > uSurface) {
           // Oxide strata, a little lighter toward the top; each metal level a thin line.
           float t = clamp((z - uSurface) / (uTop - uSurface), 0.0, 1.0);
-          col = mix(vec3(0.010, 0.016, 0.020), vec3(0.020, 0.030, 0.036), t);
+          col = mix(vec3(0.008, 0.012, 0.015), vec3(0.014, 0.020, 0.024), t);
           float px = max(fwidth(z), 1e-4);
           for (int i = 0; i < 6; i++) {
             float lo = uLevels[i] - uThick[i], hi = uLevels[i];
             float inside = smoothstep(lo - px, lo + px, z) * (1.0 - smoothstep(hi - px, hi + px, z));
             float topEdge = 1.0 - smoothstep(0.0, 2.5 * px, hi - z);
-            vec3 metalCol = (i == 0 ? vec3(0.22, 0.17, 0.08) : vec3(0.12, 0.125, 0.135)) * (1.0 + 1.2 * topEdge);
+            vec3 metalCol = (i == 0 ? vec3(0.11, 0.085, 0.04) : vec3(0.055, 0.058, 0.064)) * (1.0 + 0.8 * topEdge);
             col = mix(col, metalCol, inside);
           }
-          col += czEnv(reflect(-V, N), 0.1) * (0.006 + 0.12 * fres);
-          col += uKeyColor * NoL * 0.02 + uRimColor * NoR * 0.03;
+          col += czEnv(reflect(-V, N), 0.3) * (0.004 + 0.06 * fres);
+          col += uKeyColor * NoL * 0.012 + uRimColor * NoR * 0.018;
         } else {
           // Sawn silicon: dark, a dull sheen.
           col = vec3(0.012, 0.014, 0.017);

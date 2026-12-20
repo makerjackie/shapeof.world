@@ -304,7 +304,7 @@ export function prismMaterials(uniforms: StackUniforms, axis: 'h' | 'v', z0: num
                 float inside = uCoat - r;
                 if (inside > 0.0 && uCoat < 0.995) {
                   vec3 rainbow = 0.5 + 0.5 * cos(6.2831 * (inside * 7.0 * vec3(1.0, 1.18, 1.42) + vec3(0.0, 0.33, 0.67)));
-                  totalEmissiveRadiance += rainbow * exp(-inside * 6.0) * 0.28 * (1.0 - smoothstep(0.8, 0.995, uCoat));
+                  totalEmissiveRadiance += rainbow * exp(-inside * 6.0) * 0.16 * (1.0 - smoothstep(0.8, 0.995, uCoat));
                 }
               }
 #endif

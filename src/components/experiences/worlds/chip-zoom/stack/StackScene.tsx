@@ -527,6 +527,8 @@ type View = {
   dragging: boolean
   baseDistance: number
   slit: { x: number; dir: number; sweeping: boolean; top: number; layer: BuildLayer | null }
+  /** A flight or a zoom rail is moving the camera between shots. */
+  flying: boolean
 }
 
 type RigState = { azimuth: number; elevation: number; distance: number; target: Vector3; fov: number; exag: number }
@@ -839,6 +841,7 @@ function Rig({ shot, playing, reduced, uniforms, revision, onInteract, onZoomPas
     const near = shot === 'cells' ? 4 : shot === 'scan' ? 2.6 : 2.4
     v.fogFar = near + (60 - near) * (1 - windowOpen(c.distance))
     v.windowOpen = windowOpen(c.distance)
+    v.flying = !!rail.current || !!flight.current
     // The scan camera keeps following the slit: there it counts as settled once it is near.
     const settled = !r && !f && Math.abs((((g.azimuth - c.azimuth) % 360) + 540) % 360 - 180) < 1.5 && Math.abs(Math.log(g.distance * (1 + 0.3 * (shot === 'scan' ? view.current.pull : 0)) / c.distance)) < (tracking ? 0.2 : 0.04)
       && c.target.distanceTo(g.target) < g.distance * (tracking ? 0.4 : 0.02) && Math.abs(Math.log(g.exag / c.exag)) < 0.05
@@ -894,11 +897,13 @@ type DieLook = {
   ridge: number; film: number; bright: number; sheen: number; amb: number; diff: number; glint: number; lod: number; fine: number; edge: number; fall: number
   /** Box 2 (the one the met5 shoulders mirror) sweeps this many degrees either way, slowly. */
   sweep: number; glass: number
+  /** How much the boxes rise with the camera (0–1): the band stays on the die as the push climbs. */
+  lift: number
 }
 const DIE_LOOK: DieLook = {
   boxes: [[16, 28, 40, 1.4, 2.6, '#ffe3bf'], [74, 14, 7, 24, 1.2, '#afc6ff'], [-50, 48, 10, 5, 3, '#eaf1ff']],
   key: [-52, 47, 1.6], rim: [112, 20, 1.1], ridge: 1, film: 1.6, bright: 1, sheen: 1, amb: 2, diff: 1, glint: 1, lod: 0.6, fine: 0.6, edge: 1, fall: 0.65,
-  sweep: 16, glass: 0.4,
+  sweep: 16, glass: 0.4, lift: 1,
 }
 const DIE_OVERRIDE = (() => {
   if (typeof window === 'undefined') return DIE_LOOK
@@ -911,7 +916,7 @@ const DIE_OVERRIDE = (() => {
     if (v.some((n) => !Number.isFinite(n))) continue
     if (/^b[012]$/.test(name) && v.length === 5) { const i = Number(name[1]); look.boxes[i] = [v[0], v[1], v[2], v[3], v[4], look.boxes[i][5]] }
     else if ((name === 'key' || name === 'rim') && v.length === 3) look[name] = [v[0], v[1], v[2]]
-    else if ((name === 'ridge' || name === 'film' || name === 'bright' || name === 'sheen' || name === 'amb' || name === 'diff' || name === 'glint' || name === 'lod' || name === 'fine' || name === 'edge' || name === 'fall' || name === 'sweep' || name === 'glass') && v.length === 1) look[name] = v[0]
+    else if ((name === 'ridge' || name === 'film' || name === 'bright' || name === 'sheen' || name === 'amb' || name === 'diff' || name === 'glint' || name === 'lod' || name === 'fine' || name === 'edge' || name === 'fall' || name === 'sweep' || name === 'glass' || name === 'lift') && v.length === 1) look[name] = v[0]
   }
   return look
 })()
@@ -939,15 +944,19 @@ function Die({ textures, uniforms, view, moving }: { textures: DieTextures; unif
     return { t, s }
   }, [geometry, top, side])
   const sweepClock = useRef(0)
+  const { size } = useThree()
+  const portrait = size.width / Math.max(1, size.height) < 0.8
   useFrame((_, dt) => {
     const look = DIE_OVERRIDE
     const base = view.current.lightAzimuth
     // The boxes ride with the camera's height: the strip stays where the top mirrors it.
-    const lift = view.current.elevation - POSES.die.elevation
+    const lift = (view.current.elevation - POSES.die.elevation) * look.lift
     // The box the met5 shoulders mirror sweeps slowly: a glint travels along the wires.
     if (moving.current && !STILL) sweepClock.current += Math.min(dt, 0.05)
     const sweep = look.sweep * Math.sin((sweepClock.current / 26) * Math.PI * 2)
-    look.boxes.forEach(([az, el, hw, hh, intensity, color], i) => placeBox(studio, i, base + az + (i === 2 ? sweep : 0), i === 1 ? el : el + lift, hw, hh, color, intensity))
+    // A phone held upright looks down more steeply: the same band would be wide and blinding there.
+    const thin = portrait ? 0.5 : 1
+    look.boxes.forEach(([az, el, hw, hh, intensity, color], i) => placeBox(studio, i, base + az + (i === 2 ? sweep : 0), i === 1 ? el : el + lift, hw, i === 0 ? hh * thin : hh, color, i === 0 ? intensity * (portrait ? 0.75 : 1) : intensity))
     dirFrom(studio.keyDir, base + look.key[0], look.key[1]).normalize()
     studio.keyColor.set('#ffe3bf').multiplyScalar(look.key[2])
     dirFrom(studio.rimDir, base + look.rim[0], look.rim[1]).normalize()
@@ -974,6 +983,27 @@ function Die({ textures, uniforms, view, moving }: { textures: DieTextures; unif
       if (fog) { (u.uFog.value as Vector2).set(fog.near, fog.far); (u.uFogColor.value as Color).copy(fog.color) }
     }
   })
+  // Desktops: the finest level of the pyramid arrives once the page is idle (the opening's distance
+  // never uses it; the push into the corner does).
+  useEffect(() => {
+    const upgrade = textures.upgrade
+    if (!upgrade) return
+    let live = true
+    const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }
+    const start = () => {
+      upgrade().then((full) => {
+        if (!live) return
+        const u = top.uniforms
+        u.tM5.value = full.maps.m5; u.tM4.value = full.maps.m4; u.tM3.value = full.maps.m3
+        u.tM2.value = full.maps.m2; u.tM1.value = full.maps.m1; u.tFE.value = full.maps.fe
+        u.tRX.value = full.maps.rx; u.tRY.value = full.maps.ry
+        ;(u.uTexSize.value as Vector2).set(full.size[0], full.size[1])
+        u.uDensLod.value = Math.log2(56 / full.texel)
+      }).catch(() => undefined)
+    }
+    const timer = window.setTimeout(() => { if (w.requestIdleCallback) w.requestIdleCallback(start, { timeout: 3000 }); else start() }, 2500)
+    return () => { live = false; window.clearTimeout(timer) }
+  }, [textures, top])
   useEffect(() => () => { top.material.dispose(); side.material.dispose() }, [top, side])
   useEffect(() => () => { geometry.top.dispose(); geometry.sides.dispose() }, [geometry])
   return <><primitive object={meshes.t} /><primitive object={meshes.s} /></>
@@ -1163,7 +1193,9 @@ function Layers({ data, uniforms, shot, playing, reduced, startLayer, startProgr
   const cellsCenter = useMemo((): [number, number] => [GATE_CENTER[0], GATE_CENTER[1]], [])
   useFrame((_, dt) => {
     const scanning = shot === 'scan'
-    if (playing && !(reduced && scanning)) time.current += Math.min(dt, 0.05)
+    // The scan waits for the camera to arrive: a film or resist appearing around a camera still low
+    // in the stack (coming from the close-up) would fill the screen.
+    if (playing && !(reduced && scanning) && !(scanning && view.current.flying)) time.current += Math.min(dt, 0.05)
     const scan = scanning ? scanState(time.current, startLayer) : null
     const building = scan && scan.phase !== 'pull' && scan.phase !== 'rewind' ? scan.layer : null
     uniforms.uSweep.value = scan ? scan.x : 1e9
@@ -1519,7 +1551,7 @@ export const StackScene = memo(function StackScene(props: StackSceneProps) {
   const glazed = useRef(true)
   glazed.current = props.shot === 'corner' || props.shot === 'die'
   const pose = POSES[props.shot]
-  const view = useRef<View>({ baseAzimuth: pose.azimuth, distance: pose.distance, fogFar: 2.3, settled: false, strayed: false, pull: 0, elevation: pose.elevation, tx: pose.target[0], ty: pose.target[1], goalExag: pose.exag, windowOpen: windowOpen(pose.distance), lightAzimuth: pose.azimuth, dragging: false, baseDistance: pose.distance, slit: { x: 1e9, dir: 1, sweeping: false, top: 0, layer: null } })
+  const view = useRef<View>({ baseAzimuth: pose.azimuth, distance: pose.distance, fogFar: 2.3, settled: false, strayed: false, pull: 0, elevation: pose.elevation, tx: pose.target[0], ty: pose.target[1], goalExag: pose.exag, windowOpen: windowOpen(pose.distance), lightAzimuth: pose.azimuth, dragging: false, baseDistance: pose.distance, slit: { x: 1e9, dir: 1, sweeping: false, top: 0, layer: null }, flying: false })
   const scanTop = useRef(STACK.met5.z1)
   const tapApi = useRef<((x: number, y: number) => void) | null>(null)
   const onTap = useCallback((x: number, y: number) => tapApi.current?.(x, y), [])
