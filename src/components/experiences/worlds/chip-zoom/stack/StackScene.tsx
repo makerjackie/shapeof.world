@@ -614,6 +614,8 @@ type View = {
   slit: { x: number; dir: number; sweeping: boolean; top: number; layer: BuildLayer | null }
   /** A flight or a zoom rail is moving the camera between shots. */
   flying: boolean
+  /** Share of the opening's camera move still to go (0 once it has landed or was taken over). */
+  introLeft: number
 }
 
 type RigState = { azimuth: number; elevation: number; distance: number; target: Vector3; fov: number; exag: number }
@@ -973,6 +975,7 @@ function Rig({ shot, playing, reduced, uniforms, revision, onInteract, onZoomPas
     v.fogFar = near + (60 - near) * (1 - windowOpen(c.distance))
     v.windowOpen = windowOpen(c.distance)
     v.flying = !!rail.current || !!flight.current
+    v.introLeft = o.left
     // The scan camera keeps following the slit: there it counts as settled once it is near.
     const settled = !r && !f && o.left < 0.01 && Math.abs((((g.azimuth - c.azimuth) % 360) + 540) % 360 - 180) < 1.5 && Math.abs(Math.log(g.distance * (1 + 0.3 * (shot === 'scan' ? view.current.pull : 0)) / c.distance)) < (tracking ? 0.2 : 0.04)
       && c.target.distanceTo(g.target) < g.distance * (tracking ? 0.4 : 0.02) && Math.abs(Math.log(g.exag / c.exag)) < 0.05
@@ -1367,7 +1370,15 @@ function Layers({ data, uniforms, shot, playing, reduced, startLayer, startProgr
     }
     compiled.then(() => {
       if (cancelled) return
-      idle(() => { draw(false); idle(() => draw(true)) })
+      // The warm-up draws are long frames: they wait until the opening's move has landed (or the user
+      // has taken the camera), so the move itself never stutters.
+      const start = performance.now()
+      const wait = () => {
+        if (cancelled) return
+        if (view.current.introLeft > 0 && performance.now() - start < 15000) { window.setTimeout(wait, 250); return }
+        idle(() => { draw(false); idle(() => draw(true)) })
+      }
+      wait()
     })
     return () => { cancelled = true; target.dispose() }
   }, [layers, films, gl, scene, camera])
@@ -1695,7 +1706,7 @@ function Capture({ target }: { target: MutableRefObject<(() => string | null) | 
 /** Hold the frame rate: drop the render scale when frames run long, raise it again when there is room.
  * The scale lives in the parent's state, so a re-render of the canvas keeps it. */
 function AdaptiveResolution({ max, min, dpr, onChange }: { max: number; min: number; dpr: number; onChange: (dpr: number) => void }) {
-  const state = useRef({ time: 0, frames: 0, good: 0, bad: 0, age: 0 })
+  const state = useRef({ time: 0, frames: [] as number[], good: 0, bad: 0, age: 0 })
   const current = useRef(dpr)
   current.current = dpr
   useFrame((_, dt) => {
@@ -1705,13 +1716,15 @@ function AdaptiveResolution({ max, min, dpr, onChange }: { max: number; min: num
     // linked: one-off work says nothing about the steady cost of a frame. The opening moves from its
     // second second, so the scale has to settle soon.
     if (dt > 0.25 || s.age < 2.5) return
-    s.time += dt; s.frames++
+    s.time += dt; s.frames.push(dt)
     if (s.time < 0.9) return
-    const fps = s.frames / s.time
-    s.time = 0; s.frames = 0
+    // The typical frame of the window (its median): a single long frame (a texture upload, a
+    // warm-up draw) says nothing about the steady cost either.
+    const sorted = s.frames.sort((a, b) => a - b)
+    const fps = 1 / Math.max(1e-3, sorted[Math.floor(sorted.length / 2)])
+    s.time = 0; s.frames = []
     const d = current.current
-    // Down only after two slow windows in a row; back up after three good ones.
-    // Down at once when a window runs clearly slow, after two when it is just short; up slowly.
+    // Down at once when the typical frame is clearly slow, after two windows when it is just short; up slowly.
     if (fps < 50 && d > min) { s.good = 0; s.bad = 0; onChange(Math.max(min, +(d - 0.15).toFixed(2))) }
     else if (fps < 56 && d > min) { s.good = 0; if (++s.bad >= 2) { s.bad = 0; onChange(Math.max(min, +(d - 0.1).toFixed(2))) } }
     else if (fps > 59 && d < max) { s.bad = 0; if (++s.good >= 4) { s.good = 0; onChange(Math.min(max, +(d + 0.05).toFixed(2))) } }
@@ -1798,7 +1811,7 @@ export const StackScene = memo(function StackScene(props: StackSceneProps) {
   const glazed = useRef(true)
   glazed.current = props.shot === 'corner' || props.shot === 'die'
   const pose = POSES[props.shot]
-  const view = useRef<View>({ baseAzimuth: pose.azimuth, distance: pose.distance, fogFar: 2.3, settled: false, strayed: false, pull: 0, elevation: pose.elevation, tx: pose.target[0], ty: pose.target[1], goalExag: pose.exag, windowOpen: windowOpen(pose.distance), lightAzimuth: pose.azimuth, dragging: false, baseDistance: pose.distance, slit: { x: 1e9, dir: 1, sweeping: false, top: 0, layer: null }, flying: false })
+  const view = useRef<View>({ baseAzimuth: pose.azimuth, distance: pose.distance, fogFar: 2.3, settled: false, strayed: false, pull: 0, elevation: pose.elevation, tx: pose.target[0], ty: pose.target[1], goalExag: pose.exag, windowOpen: windowOpen(pose.distance), lightAzimuth: pose.azimuth, dragging: false, baseDistance: pose.distance, slit: { x: 1e9, dir: 1, sweeping: false, top: 0, layer: null }, flying: false, introLeft: props.shot === OPENING_SHOT ? 1 : 0 })
   const scanTop = useRef(STACK.met5.z1)
   const tapApi = useRef<((x: number, y: number) => void) | null>(null)
   const onTap = useCallback((x: number, y: number) => tapApi.current?.(x, y), [])

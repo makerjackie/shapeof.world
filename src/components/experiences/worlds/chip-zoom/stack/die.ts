@@ -315,14 +315,15 @@ export function dieTopMaterial(textures: DieTextures, studio: Studio, shared: { 
         vec3 al = vec3(0.92, 0.91, 0.88);
         vec3 k5 = al * mix(vec3(1.0), tint, 0.10 * fs);
         vec3 k4 = al * 0.9 * mix(vec3(1.0), tint, 0.2 * fs);
-        vec3 k3 = al * 0.76 * mix(vec3(1.0), tint, 0.38 * fs);
-        vec3 k2 = al * 0.68 * mix(vec3(1.0), tint, 0.48 * fs);
-        vec3 k1 = al * 0.62 * mix(vec3(1.0), tint, 0.55 * fs);
+        vec3 k3 = al * 0.7 * mix(vec3(1.0), tint, 0.55 * fs);
+        vec3 k2 = al * 0.62 * mix(vec3(1.0), tint, 0.65 * fs);
+        vec3 k1 = al * 0.56 * mix(vec3(1.0), tint, 0.72 * fs);
         vec3 kfe = film * 1.15;
         vec3 kf = film;
         // One reflected ray for everything flat: the buried metal mirrors the studio through the glass.
         vec3 sharp = czEnv(R, 0.05), soft = czEnv(R, 0.3), rough = czEnv(R, 0.7);
-        vec3 metal = (c5 * k5 + c4 * k4) * sharp + (c3 * k3 + c2 * k2 + c1 * k1) * soft;
+        // Deeper metal mirrors the studio through more glass: dimmer, so its block colour shows.
+        vec3 metal = (c5 * k5 + c4 * k4) * sharp + (c3 * k3 + c2 * k2 + c1 * k1) * soft * 0.62;
         vec3 other = cfe * kfe * rough + cf * kf * soft;
         float fres = czFresnel(NoV);
         vec3 col = (metal + other) * (1.0 - fres) * uSheen;
