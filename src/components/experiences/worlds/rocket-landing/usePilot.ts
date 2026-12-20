@@ -21,6 +21,7 @@ import {
   PLAY_SPEEDS,
   replay,
   summarize,
+  windowInGame,
   type PilotLevel,
   type PilotSetup,
   type PilotSummary,
@@ -215,6 +216,10 @@ export function usePilot(host: PilotHost) {
           previous: {},
           restore,
         }
+        // The result card draws the ignition window: about 30 ms on a laptop, four times that on
+        // a slow phone, then cached. Work it out now, while the stage changes anyway, rather than
+        // in the frame the card opens.
+        windowInGame(session.current.setup)
       }
       start(level, { link })
     },
