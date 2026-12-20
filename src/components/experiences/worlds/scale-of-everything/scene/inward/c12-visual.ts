@@ -1,10 +1,10 @@
 /**
- * The carbon-12 nucleus (c12.ts): twelve nucleons, each a soft-edged ball at 0.9 of the
- * proton's rms charge radius (schematic: a nucleon has no surface), composited front to back. While the whole
- * nucleus is smaller than a pixel it is the one bright point inside the atom: every nucleon is
- * drawn at least as wide as the pixel spread (peak kept), so the point never vanishes or
- * flickers, and it grows continuously into the resolved cluster. Protons are a shade warmer
- * than neutrons (a convention: neither has a colour).
+ * The carbon-12 nucleus (c12.ts): twelve nucleons, each a soft Gaussian density whose rms radius
+ * is the proton's charge radius (a nucleon has no surface); their columns are summed into one
+ * glowing nucleus, value only (no surface shading). While the whole nucleus is smaller than a
+ * pixel it is the one bright point inside the atom: the pixel spread widens each Gaussian (peak
+ * kept), so the point never vanishes or flickers, and it grows continuously into the cluster.
+ * Protons are a shade warmer than neutrons (a convention: neither has a colour; 示意).
  */
 import { BufferAttribute, BufferGeometry, CustomBlending, Mesh, OneFactor, OneMinusSrcAlphaFactor, Vector2, Vector3 } from 'three'
 import type { FrameDraw } from '../../engine/frame'
@@ -13,7 +13,8 @@ import type { FrameContext, VisualContext, VisualFactory } from '../visual-types
 import { c12Nucleons, NUCLEON_SIGMA_FM } from './c12'
 
 const N = 12
-const EXTENT_FM = 4.2
+/** Quad half-size (fm): the cluster plus the nucleons' wings. */
+const EXTENT_FM = 6.5
 
 const VERT = /* glsl */ `
 ${VERT_HEAD}
@@ -38,41 +39,42 @@ uniform vec2 uRes;
 uniform vec3 uPos[${N}];
 uniform float uProton[${N}];
 uniform float uSigma;
-uniform float uRad;
 uniform float uPsfPerDepth;
 uniform float uKappa;
 uniform float uSat;
-const vec3 PROTON = vec3(1.0, 0.86, 0.70);
-const vec3 NEUTRON = vec3(0.93, 0.90, 0.84);
+const vec3 PROTON = vec3(1.0, 0.84, 0.66);
+const vec3 NEUTRON = vec3(0.95, 0.90, 0.82);
 void main() {
   ${FRAG_START}
   vec2 ndc = gl_FragCoord.xy / uRes * 2.0 - 1.0;
   vec3 dir = normalize(vec3(ndc.x / projectionMatrix[0][0], ndc.y / projectionMatrix[1][1], -1.0));
-  vec3 acc = vec3(0.0);
-  float T = 1.0;
+  // Each nucleon is a Gaussian density (rms radius = the proton's charge radius): its column along
+  // the view ray is a 2D Gaussian of the same sigma. The twelve columns are summed (they overlap
+  // into one nucleus) and shown as an emission, value only: no surface, no rim, no light term
+  // (C1 review round 3: hard, shaded balls are a banned look). Under a pixel the pixel spread is
+  // added in quadrature with the peak kept, so the nucleus is one bright point inside the atom and
+  // grows continuously into the cluster.
+  float sum = 0.0;
+  vec3 tint = vec3(0.0);
   for (int i = 0; i < ${N}; i++) {
     vec3 c = uPos[i];
     float b = dot(dir, c);
     vec3 off = dir * b - c;
-    // Each nucleon as a soft-edged ball at 0.9 of the proton's rms charge radius (a nucleon has
-    // no surface; drawn so the twelve can be counted, C1 review round 2). The edge softens with
-    // the pixel spread; under a pixel the ball keeps a one-pixel size, so the nucleus stays one
-    // bright point inside the atom and grows continuously into the cluster.
     float psf = uPsfPerDepth * max(b, 0.0);
-    float R = max(uRad, 1.2 * psf);
-    float w = max(0.07 * uRad, psf);
-    float r = length(off);
-    float a = 1.0 - smoothstep(R - w, R + w, r);
-    vec3 o2 = off / R;
-    float nz = sqrt(max(0.0, 1.0 - min(dot(o2, o2), 1.0)));
-    float lit = 0.62 + 0.38 * max(0.0, dot(normalize(o2 - dir * nz + 1e-6), uSunDir)) - 0.18 * (1.0 - nz);
-    vec3 col = mix(NEUTRON, PROTON, uProton[i]) * lit;
-    acc += T * a * col;
-    T *= 1.0 - a;
+    float s2 = uSigma * uSigma + psf * psf;
+    float r2 = dot(off, off);
+    // the Gaussian plus a faint wide wing (the eye's own scatter): soft, never a disc edge
+    float w = exp(-0.5 * r2 / s2) + 0.05 * exp(-0.5 * r2 / (6.25 * s2));
+    sum += w;
+    tint += w * mix(NEUTRON, PROTON, uProton[i]);
   }
-  float alpha = 1.0 - T;
+  if (sum < 1e-4) discard;
+  vec3 col = tint / sum;
+  float alpha = 1.0 - exp(-uKappa * sum);
+  // Dense overlaps go toward white (light adding up), not toward a flat disc.
+  col = mix(col, vec3(1.0, 0.97, 0.92), 0.6 * smoothstep(1.0, 3.0, uKappa * sum));
+  alpha = clamp(alpha + (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) / 255.0, 0.0, 1.0);
   if (alpha < 0.002) discard;
-  vec3 col = acc / alpha;
   float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
   gl_FragColor = vec4(mix(vec3(lum), col, max(uSat, 0.6)), 1.0);
   ${FRAG_END}
@@ -92,9 +94,8 @@ export const c12Visual: VisualFactory = (_draw: FrameDraw, ctx: VisualContext) =
     uPos: { value: pos },
     uProton: { value: new Array(N).fill(0) },
     uSigma: { value: 1 },
-    uRad: { value: 1 },
     uPsfPerDepth: { value: 0 },
-    uKappa: { value: 2.5 },
+    uKappa: { value: 1.4 },
     uSat: { value: 1 },
   }
   const mat = worldMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: u, transparent: true, depthWrite: false })
@@ -115,7 +116,6 @@ export const c12Visual: VisualFactory = (_draw: FrameDraw, ctx: VisualContext) =
     const depth = Math.max(1e-30, -M[14])
     u.uRes.value.set(fc.vp.width, fc.vp.height)
     u.uSigma.value = NUCLEON_SIGMA_FM * k
-    u.uRad.value = 0.9 * NUCLEON_SIGMA_FM * Math.sqrt(3) * k
     u.uPsfPerDepth.value = psfPx / focal
     u.uHalf.value = EXTENT_FM * k + (4 * psfPx * depth) / focal
     u.uSat.value = 1

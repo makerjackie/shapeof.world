@@ -178,7 +178,10 @@ void main() {
     float sFar = projectionMatrix[3][2] / (projectionMatrix[2][2] + 1.0);
     // (A centre nearer than every slice belongs to the nearest one, whose near is the floor.)
     bool nearest = sNear < 0.06;
-    if ((b < sNear && !nearest) || b >= sFar) discard;
+    // Decided by the centre's own depth (one answer per atom): testing the ray's b per pixel drew a
+    // straight-edged wedge where b crossed a slice boundary inside one frame (C1 review round 3).
+    float bc = -vCentre.z;
+    if ((bc < sNear && !nearest) || bc >= sFar) discard;
   }
   float c2 = dot(vCentre, vCentre);
   float perp = sqrt(max(c2 - b * b, 0.0));
