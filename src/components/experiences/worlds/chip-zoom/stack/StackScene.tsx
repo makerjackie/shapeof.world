@@ -1836,14 +1836,10 @@ export const StackScene = memo(function StackScene(props: StackSceneProps) {
   const mobile = props.quality === 'mobile'
   const pads = useMemo(() => padRects(props.data), [props.data])
   const deviceRatio = typeof window === 'undefined' ? 1 : window.devicePixelRatio || 1
-  // At most 1.5× on desktops and 1.6× on phones held either way (then adapts down if frames run
-  // long): Retina at a full 2× halved the frame rate.
-  // The 3D shots draw the most (every level, the films, the slit, the close-up's depth of field):
-  // on a Retina desktop they start a step lower, so 1920 × 1080 at 2× holds 60 frames; the opening,
-  // one textured slab, starts at 1.5×.
-  // Every shot carries the lens pass now: on large Retina screens the canvas keeps to about 2.3
-  // million pixels (1920 × 1080 at 2× starts at 1.05×, where it settled when it started higher),
-  // smaller windows keep their 1.3×.
+  // Desktops start at most at 1.3× and phones (held either way) at 1.6×, then adapt down if frames
+  // run long: Retina at a full 2× halved the frame rate. Every shot carries the lens pass, so on large
+  // Retina screens the canvas also keeps to about 2.3 million pixels (1920 × 1080 at 2× starts at
+  // 1.05×, where it settled when it started higher); smaller windows keep their 1.3×.
   const shotCap = 1.3
   const pixels = typeof window === 'undefined' ? 2e6 : Math.max(1, window.innerWidth * window.innerHeight)
   const budget = Math.sqrt(2.3e6 / pixels)
