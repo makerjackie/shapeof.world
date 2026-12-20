@@ -107,7 +107,7 @@ function weightOf(f: Frame, id: NodeId): number {
     const tr = nodeTransform(graph, f.view, id)
     const { eye } = eyeInNode({ transform: tr } as unknown as FrameDraw)
     const w = solarSystemWeights(c, eye.map((v) => v * node.unitM), ORBIT_RADII, node.radiusM, node.hole?.radiusM ?? 0)
-    return Math.max(w.outer, w.inner, w.earthDot, ...w.orbits)
+    return Math.max(w.outer, w.inner, w.earthDot, w.moonOrbit, w.dust, ...w.orbits)
   }
   if (id === 'observable-universe') {
     // scene/cosmic/universe.ts: the web's exposure from the eye's distance to us.
