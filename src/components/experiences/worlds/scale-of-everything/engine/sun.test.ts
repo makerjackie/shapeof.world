@@ -95,13 +95,20 @@ describe('one sun', () => {
     }
   })
 
-  it('the graph with the Milky Way focus window is valid', () => {
-    expect(validateScaleGraph(graph)).toEqual([])
+  it('the graph with the (optional) Milky Way focus window is valid', () => {
+    const panned = createSpikeGraph({ panToCentres: true })
+    expect(validateScaleGraph(panned)).toEqual([])
     // At s = 21.3 the Galactic Centre is the frame centre.
-    const f = buildFrame(graph, cameraAt(graph, 21.3), { width: 1920, height: 1080, fovY: SPIKE_FOV_Y }, { viewFrame: SPIKE_VIEW_FRAME })
-    const gc = convertPoint(graph, [0, 0, 0], 'milky-way', f.view.anchor)
+    const f = buildFrame(panned, cameraAt(panned, 21.3), { width: 1920, height: 1080, fovY: SPIKE_FOV_Y }, { viewFrame: SPIKE_VIEW_FRAME })
+    const gc = convertPoint(panned, [0, 0, 0], 'milky-way', f.view.anchor)
     expect(Number.isFinite(gc[0])).toBe(true)
-    const t = nodeTransform(graph, f.view, 'milky-way').t
+    const t = nodeTransform(panned, f.view, 'milky-way').t
+    expect(Math.hypot(t[0], t[1]) / -t[2]).toBeLessThan(1e-9)
+  })
+
+  it('by default the frame stays on HOME at the Milky Way scale', () => {
+    const f = buildFrame(graph, cameraAt(graph, 21.3), { width: 1920, height: 1080, fovY: SPIKE_FOV_Y }, { viewFrame: SPIKE_VIEW_FRAME })
+    const t = nodeTransform(graph, f.view, 'earth').t
     expect(Math.hypot(t[0], t[1]) / -t[2]).toBeLessThan(1e-9)
   })
 })
