@@ -245,9 +245,7 @@ export function inwardLook(s: number) {
      * Depth cue length in U (eye-to-HOME distances). It shortens while the camera closes on
      * one atom, so the atom at the centre stays the subject and the molecule behind it recedes.
      */
-    // It keeps shortening while the eye is inside the one atom, so the neighbours behind it recede
-    // into the ground instead of showing through the nearly empty cloud.
-    fogLength: (6 - 4.8 * smooth(-8.6, -9.6, s)) * (1 - 0.75 * smooth(-9.6, -10.6, s)),
+    fogLength: 6 - 4.8 * smooth(-8.6, -9.6, s),
   }
 }
 
