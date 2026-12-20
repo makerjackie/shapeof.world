@@ -367,7 +367,6 @@ void main() {
     }
     gl_FragColor = vec4(sunShade(alb, nCut, 0.6, 0.2), 1.0);
   } else {
-    float ndv = clamp(dot(n, normalize(-vViewPos)), 0.0, 1.0);
     vec3 albedo = uAlbedo * (0.72 + 0.28 * sqrt(ndv));
     gl_FragColor = vec4(sunShade(albedo, n, 0.6, 0.2), 1.0);
   }
@@ -403,17 +402,30 @@ vec3 hash33(vec3 p) {
   p += dot(p, p.yxz + 33.33);
   return fract((p.xxy + p.yxx) * p.zyx);
 }
-// Distance (µm) to the nearest pore centre on a jittered 0.316 µm lattice (10 per µm²).
-float poreDist(vec3 p) {
-  vec3 q = p / 0.316;
+// Distance (µm) to the nearest pore centre, and the angle around it. The pores live on the
+// surface: each cell of a jittered 0.40 µm lattice near the surface puts one pore where its
+// point projects onto the sphere through p (radius |p|), ~10 per µm² (Maul & Deaven 1977; a 3D
+// lattice cut by the surface left only 1 in 6 of them, C1 review). Positions are schematic.
+const float PORE_L = 0.40;
+vec2 poreNear(vec3 p) {
+  float R = length(p);
+  vec3 q = p / PORE_L;
   vec3 i = floor(q);
   float md = 1e9;
+  vec3 best = vec3(0.0);
   for (int z = -1; z <= 1; z++) for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
     vec3 g = i + vec3(float(x), float(y), float(z));
-    vec3 c = g + 0.15 + 0.7 * hash33(g);
-    md = min(md, length(q - c));
+    vec3 c = (g + 0.15 + 0.7 * hash33(g)) * PORE_L;
+    c = normalize(c) * R;
+    float d = length(p - c);
+    if (d < md) { md = d; best = c; }
   }
-  return md * 0.316;
+  // Angle around the pore in its tangent plane (for the eightfold ring).
+  vec3 nrm = best / max(R, 1e-9);
+  vec3 t1 = normalize(cross(nrm, abs(nrm.z) < 0.9 ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0)));
+  vec3 t2 = cross(nrm, t1);
+  vec3 o = p - best;
+  return vec2(md, atan(dot(o, t2), dot(o, t1)));
 }
 const vec3 PLASM = vec3(0.023, 0.011, 0.011);
 void main() {
@@ -427,15 +439,18 @@ void main() {
     gl_FragColor = vec4(PLASM * (1.0 + 0.5 * g) * 1.3, 1.0);
   } else {
     float c = (vnoise(p.xy * 2.1 + p.z * 1.3) - 0.5) * detailWeight(0.5, fw) + (vnoise(p.yz * 5.3 + p.x) - 0.5) * 0.6 * detailWeight(0.2, fw);
-    float ndv = clamp(dot(n, normalize(-vViewPos)), 0.0, 1.0);
-    vec3 albedo = vec3(0.27, 0.13, 0.15) * (1.0 + 0.45 * c) * (0.75 + 0.25 * ndv);
+    // An opaque, warm envelope (C1 review: it read as a glass dish): no view-angle sheen.
+    vec3 albedo = vec3(0.34, 0.18, 0.15) * (1.0 + 0.35 * c);
     if (uPores > 0.0) {
       // Pore complexes: a raised ring (~120 nm across) around a darker channel.
       float w = detailWeight(0.12, fw) * uPores;
-      float d = poreDist(vObjPos);
+      vec2 pa = poreNear(vObjPos);
+      float d = pa.x;
+      // Eight spokes around the ring (the pore complex's eightfold symmetry).
+      float spokes = 0.75 + 0.25 * cos(8.0 * pa.y);
       float ring = smoothstep(0.035, 0.05, d) * (1.0 - smoothstep(0.05, 0.068, d));
       float hole = 1.0 - smoothstep(0.018, 0.03, d);
-      albedo *= 1.0 + w * (0.55 * ring - 0.45 * hole);
+      albedo *= 1.0 + w * (0.6 * ring * spokes - 0.5 * hole);
     }
     gl_FragColor = vec4(sunShade(albedo, n, 0.6, 0.22), 1.0);
   }
@@ -489,7 +504,9 @@ const livingLayerVisual: VisualFactory = (draw: FrameDraw, ctx: VisualContext) =
         const y = hy + sy + a * (Math.sqrt(3) / 2) * j + (r() - 0.5) * 0.024
         if (Math.hypot(x - hx, y - hy) > 1.2) continue
         q.setFromAxisAngle(new Vector3(0, 0, 1), r() * Math.PI * 2)
-        const s = 0.06 * (0.93 + r() * 0.14)
+        // Wider than the lattice (7.4 vs 6.15 µm half-spacing): neighbours press into each other and
+        // meet along flat faces, packed polyhedra rather than balloons with gaps (C1 review).
+        const s = 0.074 * (0.95 + r() * 0.1)
         // Heights vary little (±0.15 µm), so no neighbour reaches the sink's cut above the cell tops.
         m4.compose(new Vector3(x, y, z + (r() - 0.5) * 0.003), q, new Vector3(s, s * (0.92 + r() * 0.16), 0.06 * 0.92))
         cells.push(...m4.elements)
@@ -538,7 +555,7 @@ const livingCellVisual: VisualFactory = () => {
     doubleSided: true,
   })
   const mesh = new Mesh(geom, m)
-  mesh.scale.set(0.6, 0.6, 0.552)
+  mesh.scale.set(0.74, 0.74, 0.552)
   mesh.updateMatrix()
   const g = new Group()
   g.add(mesh)
