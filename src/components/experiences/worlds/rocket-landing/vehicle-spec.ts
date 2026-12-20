@@ -226,7 +226,10 @@ export const MISSION = {
   /** Separation to boostback ignition: the flip on cold-gas thrusters, s. 示意 */
   flipDelay: 2,
   flipDuration: 12,
-  /** [FAA]: three engines for the boostback. */
+  /**
+   * Three engines for the boostback: the usual account. The [FAA] text gives three only for the
+   * reentry burn and does not say how many the boostback uses. 示意, 待核对
+   */
   boostbackEngines: 3,
   /** Boostback thrust direction from local vertical toward downrange, degrees. 示意 */
   boostbackAttitudeDeg: -90,
@@ -237,7 +240,7 @@ export const MISSION = {
   landingTargetDownrange: 82_000,
   gridFinDeployDelay: 3,
   gridFinDeployDuration: 2,
-  /** [FAA]: three engines for the entry burn. */
+  /** [FAA] §2.1.2.3: "three of the nine first stage M1D engines are restarted to conduct a reentry burn". */
   entryEngines: 3,
   /** Entry burn starts when falling through this altitude, m. [TD] Iridium NEXT 8: 45.6 km. */
   entryStartAltitude: 45_600,

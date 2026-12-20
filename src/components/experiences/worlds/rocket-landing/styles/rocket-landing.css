@@ -96,8 +96,9 @@
 }
 .rl-world button:focus-visible,
 .rl-world input:focus-visible {
-	outline: 2px solid var(--rl-accent);
+	outline: 3px solid var(--rl-gold);
 	outline-offset: 2px;
+	box-shadow: 0 0 0 5px rgba(7, 9, 11, 0.85);
 }
 
 /* Heading, top left, on its own plate. */
@@ -106,7 +107,7 @@
 	z-index: 5;
 	top: var(--rl-top);
 	left: var(--rl-edge);
-	max-width: min(470px, 44vw);
+	max-width: min(530px, 42vw);
 	padding: 9px 14px 11px;
 	border-radius: 10px;
 	background: var(--rl-plate);
@@ -267,14 +268,15 @@
 	color: #ece8df;
 }
 
-/* Desktop: panels open at the top right, clear of the heading and above the instruments. */
+/* Desktop: panels open at the top right, clear of the heading, beside the readouts (which sit
+ * at the left) and above the timeline. They grow with their content. */
 .rl-side {
 	position: absolute;
 	z-index: 6;
 	top: var(--rl-top);
 	right: var(--rl-edge);
 	width: min(430px, 40vw);
-	max-height: calc(100% - var(--rl-top) - var(--rl-hud-h, 270px) - 10px);
+	max-height: calc(100% - var(--rl-top) - var(--rl-dock-h, 140px) - 12px);
 	display: flex;
 	flex-direction: column;
 	pointer-events: none;
@@ -379,6 +381,7 @@
 .rl-forces-notes b {
 	font-family: var(--rl-num);
 	font-weight: 600;
+	white-space: nowrap;
 }
 .rl-forces-notes .rl-forces-key {
 	color: var(--rl-gold);
@@ -787,22 +790,8 @@
 	gap: 4px;
 	flex: 0 0 auto;
 }
-/* Desktop: forces, window, classroom, scope, then the tour last; the cycling speed button is for phones. */
-.rl-extras .rl-forces-toggle {
-	order: 1;
-}
-.rl-extras .rl-compare-toggle {
-	order: 2;
-}
-.rl-extras .rl-class-toggle {
-	order: 3;
-}
-.rl-extras .rl-scope {
-	order: 4;
-}
-.rl-extras .rl-guide {
-	order: 9;
-}
+/* Desktop: forces, window, classroom, scope, then the tour last (the page order, so Tab follows
+ * what the eye sees); the cycling speed button is for phones. */
 .rl-world .rl-mobile-speed {
 	display: none;
 }
@@ -903,7 +892,7 @@
 	z-index: 6;
 	top: var(--rl-top);
 	left: var(--rl-edge);
-	width: min(540px, 46vw);
+	width: min(540px, 42vw);
 	max-height: calc(100% - var(--rl-top) - var(--rl-hud-h, 270px) - 10px);
 	overflow-y: auto;
 	padding: 10px 14px 12px;
@@ -1062,7 +1051,11 @@
 		padding: 3px 10px;
 	}
 	.rl-compare svg {
-		max-height: 118px;
+		max-height: 104px;
+	}
+	/* The chart is drawn smaller here: larger type in its own units keeps the labels at 16 px. */
+	.rl-compare .rl-chart-label {
+		font-size: 21px;
 	}
 	.rl-world.has-panel .rl-readouts .rl-callout {
 		display: none;
@@ -1076,11 +1069,21 @@
 }
 
 
+/* Nothing in the left column runs under an open side panel. */
+.rl-world.has-panel .rl-prompt,
+.rl-world.has-panel .rl-hint {
+	max-width: calc(100% - min(430px, 40vw) - 16px);
+}
+
 @media (max-width: 1100px) {
 	.rl-speeds button:first-child {
 		display: none;
 	}
 	.rl-readouts [data-readout='prop'] {
+		display: none;
+	}
+	/* The finding is in the forces panel too; here it would reach under the panel. */
+	.rl-world.has-panel .rl-readouts .rl-callout {
 		display: none;
 	}
 }
@@ -1166,6 +1169,20 @@
 		font-size: 16px;
 		margin-top: 4px;
 	}
+	/* One line for the finding: the kN figures are in the forces panel. */
+	.rl-callout .rl-kn {
+		display: none;
+	}
+	.rl-readouts {
+		flex: 1 1 auto;
+	}
+	/* The hint is for the opening only; afterwards the controls speak for themselves. */
+	.rl-world:not(.is-intro) .rl-hint {
+		display: none;
+	}
+	.rl-world.is-intro-minimal .rl-scroll-cams {
+		display: none;
+	}
 	/* The last seconds on a phone: the fire and the deck are where the instruments sit, so the
 	 * instruments shrink to one line and the throttle dial steps out. */
 	.rl-world.is-clear .rl-readouts {
@@ -1186,11 +1203,13 @@
 	.rl-world.is-clear .rl-readouts [data-readout='throttle'] {
 		display: flex;
 	}
-	.rl-world.is-clear .rl-readouts [data-readout='throttle'] dt {
+	.rl-world.is-clear .rl-readouts [data-readout='throttle'] dt,
+	.rl-world.is-clear .rl-readouts [data-readout='throttle'][data-off='true'],
+	.rl-world.is-clear .rl-readouts [data-readout='prop'],
+	.rl-world.is-clear .rl-readouts .rl-extra {
 		display: none;
 	}
 	.rl-world.is-clear .rl-callout,
-	.rl-world.is-clear .rl-ignite,
 	.rl-world.is-clear .rl-heading .rl-note-top {
 		display: none;
 	}
@@ -1234,13 +1253,13 @@
 	.rl-world.is-flight .rl-ignite {
 		display: none;
 	}
-	/* Thumb zone: the ignite button sits right of the numbers (smaller than before: it sat on the deck). */
+	/* Thumb zone: the throttle dial ends the timeline row (it used to sit on the deck). */
 	.rl-world .rl-ignite {
 		position: relative;
-		margin-left: auto;
 		flex: 0 0 auto;
-		width: 60px;
-		height: 60px;
+		width: 56px;
+		height: 56px;
+		min-height: 0;
 		border-radius: 50%;
 		display: grid;
 		place-content: center;
@@ -1258,7 +1277,7 @@
 	}
 	.rl-ignite strong {
 		font-family: var(--rl-num);
-		font-size: 17px;
+		font-size: 16px;
 		font-weight: 600;
 		line-height: 1;
 	}
@@ -1470,17 +1489,38 @@
 	.rl-world.is-guided .rl-hud {
 		padding-bottom: 64px;
 	}
-	/* Sideways the classroom card sits at the top left and scrolls. */
+	/* Sideways the classroom card sits at the top left and scrolls under its own header; an open
+	 * panel takes the rest of the width beside it. */
 	.rl-class {
-		width: min(460px, 52vw);
+		width: min(420px, 44vw);
 		max-height: calc(100vh - var(--rl-top) - var(--rl-hud-h, 150px) - 10px);
-		padding: 6px 10px 8px;
+		padding: 0 10px 8px;
 		line-height: 1.4;
+	}
+	.rl-class-head {
+		position: sticky;
+		top: 0;
+		z-index: 1;
+		padding: 6px 0 4px;
+		background: #0d0f11;
+	}
+	.rl-class-title {
+		display: none;
+	}
+	.rl-world.has-question .rl-panel {
+		width: min(440px, calc(100vw - min(420px, 44vw) - 3 * var(--rl-edge)));
 	}
 	.rl-class-note {
 		display: none;
 	}
 	.rl-hint {
 		padding: 4px 12px;
+	}
+	.rl-world:not(.is-intro) .rl-hint {
+		display: none;
+	}
+	/* The chart is drawn at about three quarters size here. */
+	.rl-compare .rl-chart-label {
+		font-size: 22px;
 	}
 }
