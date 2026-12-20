@@ -94,9 +94,12 @@ function newStageLight(): StageLight {
   }
 }
 
-/** Add the stage's sky fill and haze rim to a standard or physical material (after any other patch). */
-function withStageLight(material: T.MeshStandardMaterial, light: StageLight, rim: boolean) {
-  const key = rim ? 'rl-stage-light-rim' : 'rl-stage-light'
+/**
+ * Add the stage's sky fill and haze rim to a standard or physical material (after any other
+ * patch). `fill` scales the fill for this material.
+ */
+function withStageLight(material: T.MeshStandardMaterial, light: StageLight, rim: boolean, fill = 1) {
+  const key = `${rim ? 'rl-stage-light-rim' : 'rl-stage-light'}-${fill}`
   const prior = material.onBeforeCompile.bind(material)
   material.onBeforeCompile = (shader, renderer) => {
     prior(shader, renderer)
@@ -111,7 +114,7 @@ function withStageLight(material: T.MeshStandardMaterial, light: StageLight, rim
         `#include <lights_fragment_begin>
   {
     vec3 rlN = inverseTransformDirection(normal, viewMatrix);
-    irradiance += mix(rlFillSea, rlFillSky, 0.5 + 0.5 * rlN.y);
+    irradiance += mix(rlFillSea, rlFillSky, 0.5 + 0.5 * rlN.y) * ${fill.toFixed(3)};
   }`,
       )
       .replace(
@@ -929,12 +932,14 @@ export function buildBooster(renderer: T.WebGLRenderer, quality: BoosterQuality)
       normalScale: new T.Vector2(0.12, 0.12),
       roughness: 1,
       metalness: 0,
-      specularIntensity: 0.14,
-      envMapIntensity: 0.8,
+      // Matte: seen along the leg from a low camera, a stronger sheen mirrored the bright sky and
+      // the black legs read as light grey planks.
+      specularIntensity: 0.06,
+      envMapIntensity: 0.5,
     }),
   )
   // Pusher: a dark grey cylinder over most of its length, a short, dull steel rod out of it.
-  const steel = keep(new T.MeshStandardMaterial({ color: '#6f7275', metalness: 1, roughness: 0.42 }))
+  const steel = keep(new T.MeshStandardMaterial({ color: '#6f7275', metalness: 1, roughness: 0.6 }))
   const cylinderPaint = keep(new T.MeshStandardMaterial({ color: '#3a3c3f', metalness: 0.3, roughness: 0.55 }))
   const padPaint = keep(new T.MeshStandardMaterial({ color: '#1d1e20', metalness: 0.2, roughness: 0.7 }))
   const pod = keep(new T.MeshStandardMaterial({ color: '#d9d8d2', metalness: 0.1, roughness: 0.5 }))
@@ -1092,7 +1097,9 @@ export function buildBooster(renderer: T.WebGLRenderer, quality: BoosterQuality)
   // an edge, and the rim turned the black legs tan.
   withStageLight(skin, stageLight, true)
   withStageLight(interstage, stageLight, true)
-  withStageLight(leg, stageLight, false)
+  // A third of the fill on the legs: at full strength the black carbon read as light grey planks
+  // from the deck cameras (the photographs: dark legs, lit only by the flame from below).
+  withStageLight(leg, stageLight, false, 0.3)
   withStageLight(titanium, stageLight, false)
   withStageLight(darkMetal, stageLight, false)
   withStageLight(nozzleOuter, stageLight, false)

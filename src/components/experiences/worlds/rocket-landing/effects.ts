@@ -202,7 +202,9 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth,
   float disc = b * b - a * c;
   if (disc <= 0.0) return;
   disc = sqrt(disc);
-  float t0 = max((-b - disc) / a, 0.0);
+  // The first few metres in front of the lens stay clear: from a camera standing in the steam
+  // (the foot close-up) the whole frame was veiled, the black legs turned milky grey.
+  float t0 = max((-b - disc) / a, 3.0);
   float t1 = min((-b + disc) / a, tHit);
   if (abs(d.y) > 1e-5) {
     float tDeck = (hazeCenter.y - o.y) / d.y;

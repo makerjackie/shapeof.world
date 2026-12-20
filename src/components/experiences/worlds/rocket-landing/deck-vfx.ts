@@ -270,6 +270,12 @@ vec3 toFrame(vec3 v) {
 }
 void main() {
   #include <logdepthbuf_fragment>
+  // The wind carries the smoke toward the bow-port camera: a puff thins out as it comes within a
+  // couple of its own sizes of the lens instead of filling the sky with one blurred cloud. Tested
+  // first: a close puff covers the whole frame, and its texture taps and occluder tests are wasted
+  // where it is invisible (the cost of the foot close-up).
+  float nearFade = smoothstep(near + 0.3 * vData.x, near + 2.0 * vData.x, vViewZ);
+  if (nearFade * vData.z < 0.003) discard;
   float frame = vData.w;
   float f0 = floor(frame);
   float fr = frame - f0;
@@ -286,9 +292,7 @@ void main() {
   rd /= tFrag;
   float soft = 0.25 * vData.x;
   alpha *= smoothstep(0.0, soft, occSceneDepth(camLocal, rd, true) - tFrag);
-  // The wind carries the smoke toward the bow-port camera: a puff thins out as it comes within a
-  // couple of its own sizes of the lens instead of filling the sky with one blurred cloud.
-  alpha *= smoothstep(near + 0.3 * vData.x, near + 2.0 * vData.x, vViewZ);
+  alpha *= nearFade;
   if (alpha < 0.003) discard;
   // The light maps carry the coverage already: scale them by what scaled it.
   float k = alpha / max(a.a, 1e-4);
@@ -393,6 +397,8 @@ const TUNE = (() => {
   return base
 })()
 const DEBUG = typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('rlvfxdebug')
+/** Puffs closer to the camera than this plus 0.3 of their size are fully faded out, m. */
+const PUFF_NEAR = 1.5
 /** Flame light of the books at full fire, relative to the sun's light. */
 const FLAME_GAIN = { side: 2.4, top: 1.9 }
 /**
@@ -510,7 +516,7 @@ export function buildDeckVfx(quality: DeckVfxQuality, renderer?: T.WebGLRenderer
       fireColor: { value: new T.Vector3(1, 0.5, 0.2) },
       fireView: { value: new T.Vector3() },
       lightScale: { value: 1 },
-      near: { value: 1.5 },
+      near: { value: PUFF_NEAR },
       ...occluderUniforms(),
     },
     ...blending,
@@ -747,8 +753,8 @@ export function buildDeckVfx(quality: DeckVfxQuality, renderer?: T.WebGLRenderer
       if (!p.alive) continue
       v.set(p.x, p.y, p.z).applyMatrix4(mv)
       const size = p.size * (1 + (p.grow - 1) * Math.sqrt(p.age / p.life))
-      // Behind the camera or so close one puff would fill the screen: skip it.
-      if (-v.z < size * 0.45) continue
+      // Behind the camera, or close enough that the shader's near fade hides it all: skip it.
+      if (-v.z < Math.max(size * 0.45, PUFF_NEAR + 0.3 * size)) continue
       depth[i] = v.z
       order.push(i)
     }
