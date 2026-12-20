@@ -6,7 +6,8 @@ const fieldAt = (s: number) => 2 * Math.tan((20 * Math.PI) / 180) * 10 ** s
 
 describe('readout names what the frame holds', () => {
   it('the heliosphere node is not named over the Earth and Moon or the inner planets', () => {
-    expect(readoutName('heliosphere', fieldAt(8.5), base).label.zh).toBe('地球与月球')
+    // The Moon (384,000 km out) is not yet in a 2.3e8 m frame.
+    expect(readoutName('heliosphere', fieldAt(8.5), base).label.zh).toBe('地球')
     expect(readoutName('heliosphere', fieldAt(9.0), base).label.zh).toBe('地球与月球')
     expect(readoutName('heliosphere', fieldAt(11.5), base).label.zh).toBe('内太阳系')
     expect(readoutName('heliosphere', fieldAt(13), base).label.zh).toBe('太阳系')
