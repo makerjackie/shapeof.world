@@ -41,8 +41,9 @@ float plateHeight(vec2 p) {
 void bake(vec2 uv, out vec4 c[3]) {
   vec2 p = (uv - 0.5) * sizeM; // x across, y along the hull (toward the bow)
   float r = length(p);
-  // Weathered dark steel (#2B2E31, albedo about 0.07).
-  vec3 steel = vec3(0.0242, 0.0273, 0.0307) * (0.88 + 0.24 * rlFbm2(p * 0.08, 4));
+  // Weathered dark steel, a cool grey (linear about 0.045-0.06): the deck reads grey in the low
+  // sun, not the warm brown of plywood.
+  vec3 steel = vec3(0.046, 0.05, 0.056) * (0.88 + 0.24 * rlFbm2(p * 0.08, 4));
   // Plate-to-plate tone and weld beads.
   vec2 plate = floor(vec2(p.x / 2.5, p.y / 10.0));
   steel *= 0.9 + 0.2 * rlHash12(plate + 17.0);
@@ -52,7 +53,7 @@ void bake(vec2 uv, out vec4 c[3]) {
   // Rust blooms near the edges and seams, and runs from the tie-downs.
   float edge = smoothstep(sizeM.x * 0.5 - 4.0, sizeM.x * 0.5, abs(p.x)) + smoothstep(sizeM.y * 0.5 - 4.0, sizeM.y * 0.5, abs(p.y));
   float rust = smoothstep(0.56, 0.8, rlFbm2(p * 0.35 + 3.0, 5)) * (0.25 + 0.75 * clamp(edge + bead * 0.5, 0.0, 1.0));
-  steel = mix(steel, vec3(0.075, 0.035, 0.016), rust * 0.75);
+  steel = mix(steel, vec3(0.07, 0.045, 0.032), rust * 0.6);
   // Target: a large white ring with a thin cross, and a dashed yellow inner ring. No logo.
   float ringLine = smoothstep(0.42, 0.34, abs(r - ring));
   float cross = (smoothstep(0.17, 0.12, abs(p.x)) * step(abs(p.y), ring * 0.9) + smoothstep(0.17, 0.12, abs(p.y)) * step(abs(p.x), ring * 0.9));
@@ -82,18 +83,19 @@ void bake(vec2 uv, out vec4 c[3]) {
   albedo = mix(albedo, vec3(0.11, 0.105, 0.1), salt * 0.55);
   // Rust runs from the tie-downs and plate corners, drawn out by the water across the deck.
   float runs = smoothstep(0.6, 0.85, rlFbm2(vec2(p.x * 1.6, p.y * 0.12) + 13.0, 4)) * smoothstep(0.55, 0.75, rlFbm2(p * 0.05 + 2.0, 3));
-  albedo = mix(albedo, vec3(0.06, 0.026, 0.011), runs * 0.6);
+  albedo = mix(albedo, vec3(0.06, 0.04, 0.03), runs * 0.45);
   // Per-plate wear: each plate its own shade and finish (scuffed bright where the robot drives).
   float plateTone = rlHash12(plate + 3.0);
   float scuff = smoothstep(0.62, 0.9, rlFbm2(vec2(p.x * 3.0, p.y * 0.8) + 21.0, 4)) * (1.0 - burn);
   albedo = mix(albedo, vec3(0.055, 0.056, 0.058), scuff * 0.5);
-  // Wet patches: darker and nearly a mirror (about 0.15), pooled in the plate dips, toward the
-  // edges and in the scorched ring where the steam condensed. A fifth to a quarter of the deck.
-  float pool = rlFbm2(p * 0.07 + 7.0, 5) + 0.12 * edge + 0.1 * smoothstep(14.0, 6.0, r) - 0.06 * burn;
-  float wet = smoothstep(0.52, 0.6, pool + 0.05 * (rlFbm2(p * 0.9, 3) - 0.5));
-  albedo *= 1.0 - 0.5 * wet;
-  float rough = mix(0.62 + 0.26 * plateTone, 0.7, paint) + 0.08 * burn - 0.12 * scuff + 0.06 * rust;
-  rough = mix(rough, 0.12, wet);
+  // Wet patches: wet steel, not a mirror (roughness about 0.3), small and broken up, mostly round
+  // the target where the steam condenses and along the deck edges by the drains: under a tenth of
+  // the deck.
+  float pool = rlFbm2(p * 0.07 + 7.0, 5) + 0.1 * edge + 0.16 * smoothstep(13.0, 5.0, r) - 0.04 * burn;
+  float wet = smoothstep(0.62, 0.68, pool + 0.12 * (rlFbm2(p * 0.9, 3) - 0.5));
+  albedo *= 1.0 - 0.4 * wet;
+  float rough = mix(0.74 + 0.18 * plateTone, 0.72, paint) + 0.06 * burn - 0.1 * scuff + 0.05 * rust;
+  rough = mix(rough, 0.3, wet);
   // Tie-down points every 6 m.
   vec2 td = abs(fract(p / 6.0) - 0.5) * 6.0;
   float tie = smoothstep(0.14, 0.1, length(td - 3.0));
@@ -103,8 +105,8 @@ void bake(vec2 uv, out vec4 c[3]) {
   float hx = plateHeight(p + vec2(0.012, 0.0));
   float hy = plateHeight(p + vec2(0.0, 0.012));
   vec3 n = normalize(vec3(-(hx - h0) / 0.012, -(hy - h0) / 0.012, 1.0));
-  // Standing water is flat.
-  n = normalize(mix(n, vec3(0.0, 0.0, 1.0), wet));
+  // Standing water is flatter.
+  n = normalize(mix(n, vec3(0.0, 0.0, 1.0), 0.7 * wet));
   c[0] = vec4(albedo, 1.0);
   c[1] = vec4(1.0, clamp(rough, 0.06, 1.0), 0.0, 1.0);
   c[2] = vec4(n * 0.5 + 0.5, 1.0);
@@ -183,8 +185,18 @@ export function buildDroneship(renderer: T.WebGLRenderer, quality: 'high' | 'low
     colorSpaceSRGB: [true, false],
   }).map(keep)
 
+  // Dull painted steel: half the usual specular, so the low sun across the deck is a glare toward
+  // the sun, not a warm sheen over the whole deck.
   const deck = keep(
-    new T.MeshStandardMaterial({ map: deckAlbedo, roughnessMap: deckOrm, metalnessMap: deckOrm, normalMap: deckNormal, roughness: 1, metalness: 1 }),
+    new T.MeshPhysicalMaterial({
+      map: deckAlbedo,
+      roughnessMap: deckOrm,
+      metalnessMap: deckOrm,
+      normalMap: deckNormal,
+      roughness: 1,
+      metalness: 1,
+      specularIntensity: 0.32,
+    }),
   )
   const hull = keep(new T.MeshStandardMaterial({ map: hullAlbedo, roughnessMap: hullOrm, roughness: 1, metalness: 0 }))
   const wall = keep(new T.MeshStandardMaterial({ map: wallAlbedo, roughnessMap: wallOrm, roughness: 1, metalness: 0 }))

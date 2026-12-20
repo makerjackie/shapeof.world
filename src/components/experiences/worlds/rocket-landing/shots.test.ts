@@ -154,7 +154,10 @@ describe('landing shots', () => {
         const { nozzle, middle, nose } = project(shot, touchdown + dt, aspect)
         expect(onScreen(nozzle), `${shot} nozzle ${dt.toFixed(2)} s, aspect ${aspect.toFixed(2)}`).toBe(true)
         if (shot === 'top') continue
-        expect(onScreen(middle), `${shot} middle ${dt.toFixed(2)} s, aspect ${aspect.toFixed(2)}`).toBe(true)
+        // The cameras on the deck close to the stage (stern, low deck, beside a foot) may crop its
+        // upper half as it comes down; the jet, the base and the deck stay in the picture.
+        const crops = shot === 'deck' || shot === 'hero' || shot === 'foot'
+        if (!crops) expect(onScreen(middle), `${shot} middle ${dt.toFixed(2)} s, aspect ${aspect.toFixed(2)}`).toBe(true)
         // Big enough to read: the stage spans at least a sixth of the frame height (the far boat's
         // long lens included); the deck cameras may run its top out of a wide frame.
         const span = Math.hypot((nose.x - nozzle.x) * aspect, nose.y - nozzle.y) / 2
@@ -186,16 +189,23 @@ describe('landing shots', () => {
     }
   })
 
-  it('cuts the opening film on the legs mark, lands in the held deck-edge shot and keeps each cut short', () => {
+  it('cuts the opening film on the legs mark, lands in the held deck shot, ends on the aerial and keeps each cut short', () => {
     const cuts = cutList(MISSION.legsLead)
     expect(shotAt(cuts, OPENING.beforeTouchdown)).toBe(OPENING.shot)
     // The legs start to open in the low shot looking up at them.
     expect(shotAt(cuts, -MISSION.legsLead + 0.01)).toBe('legs')
-    // Touchdown in the held deck-edge shot, which the controls show as the low camera.
+    // The jet meets the deck on the stern camera, before the touchdown cut.
+    expect(shotAt(cuts, -2)).toBe('deck')
+    // Touchdown in the held low deck shot, which the controls show as the low camera.
     expect(shotAt(cuts, -0.01)).toBe('hero')
     expect(shotAt(cuts, 0.01)).toBe('hero')
+    // Then the foot close-up and the closing aerial.
+    expect(shotAt(cuts, 1.5)).toBe('foot')
+    expect(shotAt(cuts, 3.9)).toBe('wide')
     expect(publicShot('hero')).toBe('legs')
+    expect(publicShot('foot')).toBe('legs')
     expect(publicShot('chase')).toBe('phone')
+    expect(publicShot('wide')).toBe('phone')
     // Inside the film (opening to the end of the loop) no cut is longer than 6 s (the held
     // touchdown, aftermath included) or shorter than 1.5 s.
     const starts = cuts.map((c) => c.from).filter((from) => Number.isFinite(from) && from > OPENING.beforeTouchdown)

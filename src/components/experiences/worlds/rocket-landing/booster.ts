@@ -32,6 +32,18 @@ import {
   STATIONS,
 } from './rocket-geometry'
 
+/** Fill and rim strengths as fractions of the sun (`?rlfill=sky,sea,rim`, development). */
+const FILL = (() => {
+  const base = { sky: 0.45, sea: 0.15, rim: 0.12 }
+  if (typeof window === 'undefined') return base
+  const raw = (new URLSearchParams(window.location.search).get('rlfill') ?? '').split(',')
+  ;(Object.keys(base) as Array<keyof typeof base>).forEach((key, i) => {
+    const v = Number(raw[i])
+    if (raw[i] !== undefined && raw[i] !== '' && Number.isFinite(v) && v >= 0) base[key] = v
+  })
+  return base
+})()
+
 const R = BODY_RADIUS
 const TAU = Math.PI * 2
 const DEG = Math.PI / 180
@@ -58,6 +70,66 @@ export type BoosterPose = {
 }
 
 export type BoosterQuality = 'high' | 'low'
+
+/**
+ * Sky fill and haze rim on the stage (示意, set by eye against backlit photographs of landings):
+ * the side away from the low sun reads as blue-grey paint and black soot, about a quarter to a
+ * third of the sunlit side, not a black pole; and where the camera looks toward the sun, the
+ * sunward edge of the body carries a thin bright rim (the sun's glow in the haze around it).
+ * The captured sky alone lights that side with only a few per cent of the sun.
+ */
+export type StageLight = {
+  rlFillSky: { value: T.Vector3 }
+  rlFillSea: { value: T.Vector3 }
+  rlRimColor: { value: T.Vector3 }
+  rlSunWorld: { value: T.Vector3 }
+}
+
+function newStageLight(): StageLight {
+  return {
+    rlFillSky: { value: new T.Vector3() },
+    rlFillSea: { value: new T.Vector3() },
+    rlRimColor: { value: new T.Vector3() },
+    rlSunWorld: { value: new T.Vector3(0, 1, 0) },
+  }
+}
+
+/** Add the stage's sky fill and haze rim to a standard or physical material (after any other patch). */
+function withStageLight(material: T.MeshStandardMaterial, light: StageLight, rim: boolean) {
+  const key = rim ? 'rl-stage-light-rim' : 'rl-stage-light'
+  const prior = material.onBeforeCompile.bind(material)
+  material.onBeforeCompile = (shader, renderer) => {
+    prior(shader, renderer)
+    Object.assign(shader.uniforms, light)
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        '#include <common>\nuniform vec3 rlFillSky;\nuniform vec3 rlFillSea;\nuniform vec3 rlRimColor;\nuniform vec3 rlSunWorld;',
+      )
+      .replace(
+        '#include <lights_fragment_begin>',
+        `#include <lights_fragment_begin>
+  {
+    vec3 rlN = inverseTransformDirection(normal, viewMatrix);
+    irradiance += mix(rlFillSea, rlFillSky, 0.5 + 0.5 * rlN.y);
+  }`,
+      )
+      .replace(
+        '#include <lights_fragment_end>',
+        `#include <lights_fragment_end>
+  {
+    vec3 rlN = inverseTransformDirection(normal, viewMatrix);
+    vec3 rlToEye = inverseTransformDirection(geometryViewDir, viewMatrix);
+    float rlEdge = pow(1.0 - clamp(dot(normal, geometryViewDir), 0.0, 1.0), 3.0);
+    float rlBack = clamp(-dot(rlToEye, rlSunWorld), 0.0, 1.0);
+    float rlSunSide = smoothstep(-0.25, 0.55, dot(rlN, rlSunWorld));
+    reflectedLight.indirectSpecular += rlRimColor * rlEdge * rlBack * rlBack * rlSunSide * ${rim ? '1.0' : '0.0'};
+  }`,
+      )
+  }
+  const priorKey = material.customProgramCacheKey.bind(material)
+  material.customProgramCacheKey = () => `${priorKey()}|${key}`
+}
 
 /** Unit vector of a station angle in the base plane. */
 function radial(angle: number) {
@@ -109,79 +181,125 @@ float wrapDist(float x, float centre) {
   return min(d, sizeM.x - d);
 }
 
+// Value noise round the body, periodic in u (0..1 once round): "cells" lattice cells (a whole
+// number) on the circumference, so the pattern has no seam where the texture wraps.
+float rlRingNoise(float u, float cells, float seed) {
+  float p = u * cells;
+  float i = floor(p);
+  float f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  float a = rlHash12(vec2(mod(i, cells) + 0.5, seed * 17.31 + 0.5));
+  float b = rlHash12(vec2(mod(i + 1.0, cells) + 0.5, seed * 17.31 + 0.5));
+  return mix(a, b, f);
+}
+float rlRingFbm(float u, float cells, float seed) {
+  return 0.5 * rlRingNoise(u, cells, seed) + 0.3 * rlRingNoise(u, cells * 2.0, seed + 1.0) + 0.2 * rlRingNoise(u, cells * 4.0, seed + 2.0);
+}
+// Periodic in u, free along v (lattice units).
+float rlRingNoise2(float u, float cells, float v, float seed) {
+  float p = u * cells;
+  float i = floor(p);
+  float f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  float j = floor(v);
+  float g = fract(v);
+  g = g * g * (3.0 - 2.0 * g);
+  float i0 = mod(i, cells) + seed * 977.0;
+  float i1 = mod(i + 1.0, cells) + seed * 977.0;
+  float a = rlHash12(vec2(i0, j) + 0.5);
+  float b = rlHash12(vec2(i1, j) + 0.5);
+  float c = rlHash12(vec2(i0, j + 1.0) + 0.5);
+  float d = rlHash12(vec2(i1, j + 1.0) + 0.5);
+  return mix(mix(a, b, f), mix(c, d, f), g);
+}
+
 void bake(vec2 uv, out vec4 c[3]) {
   vec2 m = uv * sizeM;
   float y = baseY + m.y;
   float x = m.x;
   vec4 mk = texture(marks, uv);
 
-  // White paint (#EDEDEA); warmth comes from the light, not the material.
-  vec3 paint = vec3(0.846, 0.846, 0.823) * (0.97 + 0.04 * rlNoise2(m * 2.3));
+  // White paint (#E8E8E4); warmth comes from the light, not the material.
+  vec3 paint = vec3(0.8, 0.8, 0.78) * (0.97 + 0.04 * rlNoise2(m * 2.3));
   paint = mix(paint, vec3(0.022, 0.022, 0.024), mk.r);
   paint = mix(paint, vec3(0.55, 0.12, 0.08), mk.g);
 
-  // Re-entry soot laid down by the entry-burn plume wrapping the stage: near-black (albedo about
-  // 0.03-0.05) and hard-edged, in streaks drawn out along the body (about 40:1, some 30-80 across
-  // the circumference), with mottled thin patches. Coverage by height above the nozzle exit:
-  // about 85 % below 15 m, about half from 15 to 27 m, then thin runs over a patchy grey film up
-  // to the interstage. Brown only in a thin band at the soot edge. Heavier on one side, gathering
-  // at the weld seams and beside the raceway. 示意: a pattern after photographs of flown stages.
-  float side = 0.5 + 0.5 * cos(6.2831853 * (uv.x - 0.30));
-  vec2 warp = vec2(rlFbm2(m * vec2(0.3, 0.035) + 3.0, 4), rlFbm2(m * vec2(0.3, 0.035) + 9.0, 4)) - 0.5;
-  // Streaks 0.3-1.5 m across and tens of metres long (the entry plume ran down the body), with
-  // a coarser layer so the coverage is broken into bands, not brushed into fine lines.
-  float narrow = rlFbm2(vec2(x * 1.9 + warp.x * 2.0, y * 0.07), 5);
-  float wide = rlFbm2(vec2(x * 0.55 + warp.y * 1.2, y * 0.03) + 7.0, 4);
-  float blotch = rlFbm2(m * vec2(0.55, 0.22) + 3.0, 4);
-  float field = 0.45 * narrow + 0.35 * wide + 0.2 * blotch;
-  // Coverage: about 85 % up to 20 m above the nozzle exit, about half from 20 to 35 m, then thin
-  // runs only.
-  float threshold = mix(0.445, 0.5, smoothstep(18.0, 22.0, y));
-  threshold = mix(threshold, 0.6, smoothstep(33.0, 37.0, y));
-  threshold -= 0.05 * (side - 0.5);
+  // Re-entry soot (示意, after photographs of recovered first stages). The entry burn's plume
+  // wraps the stage and streams up the body: the soot is densest low down and runs out upward in
+  // vertical streaks with tapered, drip-like top ends; above them the paint stays white with a
+  // few thin runs and a faint grey film. The stowed legs shielded the paint under them: four clean
+  // white tapered stripes in the dark lower band (the most recognisable mark of a flown stage).
+  // The engine section is the darkest. Every function of the circumference is periodic (no seam).
+  float u = uv.x;
+  float side = 0.5 + 0.5 * cos(6.2831853 * (u - 0.30));
+  float broad = rlRingFbm(u, 4.0, 1.0);
+  float mid = rlRingNoise(u, 29.0, 2.0);
+  float fineN = rlRingNoise(u, 61.0, 3.0);
+  float hair = rlRingNoise(u, 151.0, 4.0);
+  // Where the dense soot ends, m above the nozzle exit: bays a few metres across, streaks of a
+  // few decimetres reaching further up, the end a little ragged.
+  // A ragged but mostly level top edge (tall spikes all round read as flames or reflections).
+  float top = 17.5 + 3.0 * (broad - 0.5) + 2.0 * (side - 0.5) + 2.6 * mid * mid + 1.6 * (fineN - 0.5) + 0.8 * (hair - 0.5);
+  float taper = 0.08 + 0.25 * mid;
+  float band = smoothstep(top + taper, top - taper, y);
+  // Thin runs (a few centimetres to a decimetre across) reaching higher, fading out at their ends.
+  float runLine = clamp(smoothstep(0.7, 0.88, rlRingNoise(u, 97.0, 5.0)) + 0.7 * smoothstep(0.78, 0.94, hair), 0.0, 1.0);
+  float runTop = top + 2.0 + 15.0 * pow(rlRingNoise(u, 43.0, 6.0), 2.0);
+  float runs = runLine * smoothstep(runTop + 1.5, runTop - 0.5, y) * smoothstep(top - 3.0, top + 0.5, y);
+  // Density along the flow: streaks of dense black and thinner grey, crisp-edged, thinner toward
+  // the top of the band, with flecks where the soot came away.
+  float flow = 0.6 * rlRingNoise2(u, 37.0, y * 0.06, 7.0) + 0.4 * rlRingNoise2(u, 113.0, y * 0.12, 8.0);
+  // Dense and nearly even inside the band (soft grey-to-black stripes here read as a polished
+  // tube's reflections), thinner only toward its top end.
+  float streaky = smoothstep(0.38, 0.5, flow);
+  float fleck = smoothstep(0.86, 0.93, rlRingNoise2(u, 331.0, y * 3.2, 14.0)) * 0.22;
+  float mottleD = smoothstep(0.3, 0.7, rlRingNoise2(u, 89.0, y * 0.5, 21.0));
+  float dens = mix(0.84, 1.0, streaky) * mix(0.8, 1.0, mottleD) * mix(0.62, 1.0, smoothstep(top - 0.5, top - 4.5, y)) - fleck;
+  float soot = max(band * dens, runs * mix(0.35, 0.8, fineN));
+  // A faint grey wash in patches over the paint just above the band.
+  float wash = smoothstep(0.62, 0.84, rlRingNoise2(u, 23.0, y * 0.9, 15.0)) * smoothstep(top + 7.0, top + 0.5, y) * 0.14;
+  soot = max(soot, wash);
+  // Soot gathers at the weld seams and beside the raceway, below the clean paint.
   float weld = 0.0;
   for (int i = 0; i < 7; i++) {
     float yk = float(i) == 0.0 ? 4.6 : (float(i) == 1.0 ? 10.9 : (float(i) == 2.0 ? 17.1 : (float(i) == 3.0 ? 23.3 : (float(i) == 4.0 ? 28.4 : (float(i) == 5.0 ? 34.6 : 39.9)))));
-    weld = max(weld, exp(-pow((y - yk) / 0.09, 2.0)));
+    weld = max(weld, exp(-pow((y - yk) / 0.06, 2.0)));
   }
-  float race = exp(-pow(wrapDist(x, raceX) / 0.45, 2.0));
-  threshold -= 0.05 * weld + 0.04 * race;
-  float soot = smoothstep(threshold - 0.012, threshold + 0.012, field);
-  // Up high, only thin runs survive.
-  float runs = smoothstep(0.63, 0.66, rlFbm2(vec2(x * 8.0, y * 0.045) + 21.0, 4)) * smoothstep(25.0, 33.0, y);
-  soot = max(soot, runs);
-  // A thin brown fringe (1-5 cm) where the soot ends.
-  float fringe = smoothstep(threshold - 0.03, threshold - 0.012, field) * (1.0 - soot);
-  // Leg shadows: the stowed legs covered the paint during entry, leaving four clean white
-  // tapered stripes (the most recognisable mark of a flown stage).
+  float race = exp(-pow(wrapDist(x, raceX) / 0.35, 2.0));
+  soot = max(soot, (0.55 * weld + 0.4 * race) * smoothstep(top + 5.0, top - 1.0, y));
+  // The engine section: dense, near black.
+  soot = max(soot, smoothstep(3.6, 2.3, y));
+  // Leg shadows: clean paint where the legs lay, the edges a little ragged.
   float legShade = 0.0;
   for (int i = 0; i < 4; i++) {
     float lx = legX[i];
     float tt = clamp((y - legSpan.x) / (legSpan.y - legSpan.x), 0.0, 1.0);
-    float halfW = 0.5 * legSpan.z * (1.0 - 0.55 * tt) + 0.06;
-    float inside = smoothstep(halfW + 0.05, halfW - 0.05, wrapDist(x, lx));
-    inside *= smoothstep(legSpan.x - 1.2, legSpan.x - 0.6, y) * smoothstep(legSpan.y + 0.15, legSpan.y - 0.6, y);
+    float halfW = 0.5 * legSpan.z * (1.0 - 0.55 * tt) + 0.04;
+    float ragged = 0.06 * (rlRingNoise2(u, 211.0, y * 1.5, 11.0 + float(i)) - 0.5);
+    float inside = smoothstep(halfW + 0.04, halfW - 0.06, wrapDist(x, lx) + ragged);
+    inside *= smoothstep(legSpan.x - 0.2, legSpan.x + 0.3, y) * smoothstep(legSpan.y + 0.1, legSpan.y - 0.5, y);
     legShade = max(legShade, inside);
   }
-  soot *= 1.0 - legShade;
-  fringe *= 1.0 - legShade;
-  // Thick soot near black with a little warmth (#1E1A17 to #2A2622 in light), thin mottled patches
-  // a dark grey: linear albedo about 0.025 to 0.045. Every value in these bakes is linear: the
-  // render targets are plain RGBA8 and three.js does not decode them (r183 decodes only video
-  // textures in the shader), so the sRGB "encodings" of pass 3 made the soot, the legs, the
-  // interstage and the heat shield five to ten times too light.
-  float mottle = smoothstep(0.35, 0.75, rlFbm2(m * vec2(1.8, 0.6) + 41.0, 4));
-  vec3 sootColor = mix(vec3(0.045, 0.041, 0.037), vec3(0.027, 0.024, 0.021), mottle);
-  // Above the heavy soot, a patchy neutral grey film (flown boosters are grey up there, not white).
-  float film = smoothstep(20.0, 28.0, y) * smoothstep(0.42, 0.62, rlFbm2(vec2(x * 1.3, y * 0.06) + 31.0, 4)) * (1.0 - legShade);
-  vec3 albedo = mix(paint, vec3(0.3, 0.3, 0.29), film * 0.7);
-  albedo = mix(albedo, vec3(0.078, 0.051, 0.03), fringe * 0.7);
-  albedo = mix(albedo, sootColor, soot);
+  // The stripes are clean paint, not new paint: a light grey film in them.
+  soot *= 1.0 - 0.92 * legShade;
+  soot = max(soot, legShade * 0.14 * smoothstep(0.3, 0.8, rlRingNoise2(u, 67.0, y * 0.7, 23.0)));
+  // Soot: near black where dense (linear about 0.022-0.035), a warm grey-brown where thin. Every
+  // value in these bakes is linear: the render targets are plain RGBA8 and three.js does not
+  // decode them.
+  float mottle = smoothstep(0.3, 0.8, rlRingNoise2(u, 53.0, y * 0.4, 12.0));
+  vec3 sootDense = mix(vec3(0.035, 0.032, 0.029), vec3(0.022, 0.02, 0.019), mottle);
+  vec3 sootThin = vec3(0.2, 0.17, 0.14);
+  // Above the soot, a faint patchy grey film.
+  // Above the soot, a faint grey film in blotches (long vertical bands of it read as the
+  // reflections of a polished tube).
+  float film = smoothstep(20.0, 30.0, y) * smoothstep(0.5, 0.8, rlRingNoise2(u, 13.0, y * 1.1, 13.0)) * (1.0 - legShade);
+  vec3 albedo = mix(paint, vec3(0.6, 0.59, 0.57), film * 0.3);
+  albedo = mix(albedo, sootThin, smoothstep(0.0, 0.3, soot));
+  albedo = mix(albedo, sootDense, smoothstep(0.3, 0.8, soot));
 
-  // Matte paint 0.58, dry soot 0.92; the soot also reflects much less (alpha: specular strength),
-  // so the stage in shadow reads as dark paint and soot, not as a pipe mirroring the sky.
-  float rough = mix(0.58, 0.92, soot) + film * 0.05 - legShade * 0.04;
-  float spec = mix(1.0, 0.25, soot) * (1.0 - 0.3 * film);
+  // Matte paint 0.5, dry soot 0.9; the soot also reflects much less (alpha: specular strength).
+  float rough = mix(0.55, 0.9, smoothstep(0.1, 0.7, soot)) + film * 0.04 - legShade * 0.03;
+  float spec = mix(1.0, 0.2, smoothstep(0.1, 0.7, soot)) * (1.0 - 0.3 * film);
   float fine = rlFbm2(m * 3.0 + 13.0, 3);
 
   float h0 = heightAt(m);
@@ -251,7 +369,8 @@ void bake(vec2 uv, out vec4 c[2]) {
   vec3 albedo = mix(carbon, vec3(0.02, 0.019, 0.018), soot * 0.7);
   albedo = mix(albedo, vec3(0.09, 0.09, 0.092), scuff * 0.35 + edge * 0.25);
   c[0] = vec4(albedo, 1.0);
-  c[1] = vec4(1.0, 0.45 + soot * 0.25 + scuff * 0.08, 0.0, 1.0);
+  // Matte: a dull carbon skin, not a lacquered one (glossy legs caught the sky as beige rods).
+  c[1] = vec4(1.0, 0.66 + soot * 0.2 + scuff * 0.06, 0.0, 1.0);
 }
 `
 
@@ -475,10 +594,10 @@ function gridFinGeometry(quality: BoosterQuality) {
     chamfer.translate(x1 - 0.06, 0, sz * (width / 2 - 0.06))
     add(chamfer)
   }
-  // Diagonal lattice at ±45°, clipped to the frame. Webs about 1/8.5 of the cell pitch (thinner
-  // ones alias into a blue sky-coloured mesh at 1080p).
+  // Diagonal lattice at ±45°, clipped to the frame: straight walls about a sixth of the cell
+  // pitch, so the cells read as a lattice of thick plates (thinner webs read as printed lace).
   const pitch = quality === 'high' ? 0.115 : 0.16
-  const web = pitch / 8.5
+  const web = pitch / 6
   for (const dir of [1, -1]) {
     for (let c = -3; c <= 3; c += pitch / Math.SQRT2) {
       // Line: z = dir * (x - x0) + c * ... parametrised by offset c along the normal.
@@ -534,10 +653,13 @@ function gridFinGeometry(quality: BoosterQuality) {
     const windward = y < -depth * 0.25 && out > 0.55 ? 1 : 0
     const inCell = x > x0 + frame * 1.2 && x < x1 - frame * 1.3 && Math.abs(z) < width / 2 - frame * 1.2
     const ao = inCell ? 0.32 + 0.68 * Math.min(1, Math.abs(y) / (webDepth / 2)) ** 1.5 : 1
-    const grey = (0.145 - 0.06 * burn) * ao
-    colors[i * 3] = grey + 0.025 * windward
-    colors[i * 3 + 1] = grey * 0.97 + 0.004 * windward
-    colors[i * 3 + 2] = grey * 0.94 + 0.018 * windward
+    // Burnt titanium: dark grey, a copper tint on the windward edge and a blue-violet one along
+    // the hot outboard frame. 示意
+    const grey = (0.1 - 0.045 * burn) * ao
+    const temper = out > 0.8 ? 1 : 0
+    colors[i * 3] = grey + 0.03 * windward + 0.004 * temper
+    colors[i * 3 + 1] = grey * 0.95 + 0.008 * windward + 0.002 * temper
+    colors[i * 3 + 2] = grey * 0.92 + 0.004 * windward + 0.02 * temper
   }
   merged.setAttribute('color', new T.BufferAttribute(colors, 3))
   return merged
@@ -717,9 +839,9 @@ export function buildBooster(renderer: T.WebGLRenderer, quality: BoosterQuality)
       metalness: 1,
       // Matte paint: a weak specular, weaker still on the soot (the map's alpha), so the body
       // does not mirror the sky like a polished tube.
-      specularIntensity: 0.34,
+      specularIntensity: 0.2,
       specularIntensityMap: skinOrm,
-      envMapIntensity: 1.2,
+      envMapIntensity: 0.85,
     }),
   )
   // Close up (a free camera 8 m off the body) the baked skin, about 1 cm a texel, magnifies into
@@ -770,7 +892,7 @@ export function buildBooster(renderer: T.WebGLRenderer, quality: BoosterQuality)
   const tankDome = keep(new T.MeshStandardMaterial({ color: '#8d8c88', roughness: 0.5, metalness: 0.6 }))
   // Dark burnt titanium: part metal, rough, little of the sky in it (the blue of C1 was the sky
   // reflected in thin webs).
-  const titanium = keep(new T.MeshStandardMaterial({ vertexColors: true, metalness: 0.55, roughness: 0.55, envMapIntensity: 0.55 }))
+  const titanium = keep(new T.MeshStandardMaterial({ vertexColors: true, metalness: 0.7, roughness: 0.5, envMapIntensity: 0.32 }))
   const darkMetal = keep(new T.MeshStandardMaterial({ color: '#2c2d2f', metalness: 0.8, roughness: 0.5 }))
   const nozzleOuter = keep(new T.MeshStandardMaterial({ vertexColors: true, metalness: 0.55, roughness: 0.55 }))
   const nozzleInner = keep(new T.MeshStandardMaterial({ vertexColors: true, metalness: 1, roughness: 0.5, side: T.BackSide }))
@@ -810,10 +932,8 @@ export function buildBooster(renderer: T.WebGLRenderer, quality: BoosterQuality)
       normalScale: new T.Vector2(0.12, 0.12),
       roughness: 1,
       metalness: 0,
-      specularIntensity: 0.3,
-      clearcoat: 0.3,
-      clearcoatRoughness: 0.3,
-      envMapIntensity: 1,
+      specularIntensity: 0.14,
+      envMapIntensity: 0.8,
     }),
   )
   // Pusher: a dark grey cylinder over most of its length, a short, dull steel rod out of it.
@@ -969,6 +1089,19 @@ export function buildBooster(renderer: T.WebGLRenderer, quality: BoosterQuality)
     struts.push({ tube, rod, body: new T.Vector3(0, LEG.strutBodyHeight, R + 0.12), station })
   })
 
+  // Sky fill and haze rim on the body, the interstage, the legs and the metal parts.
+  const stageLight = newStageLight()
+  // The rim only on the body and the interstage: on thin parts (legs, fins) nearly every pixel is
+  // an edge, and the rim turned the black legs tan.
+  withStageLight(skin, stageLight, true)
+  withStageLight(interstage, stageLight, true)
+  withStageLight(leg, stageLight, false)
+  withStageLight(titanium, stageLight, false)
+  withStageLight(darkMetal, stageLight, false)
+  withStageLight(nozzleOuter, stageLight, false)
+  withStageLight(padPaint, stageLight, false)
+  withStageLight(shield, stageLight, false)
+
   const scratch = { a: new T.Vector3(), b: new T.Vector3(), d: new T.Vector3(), up: new T.Vector3(0, 1, 0), q: new T.Quaternion() }
 
   function update(pose: BoosterPose) {
@@ -1015,9 +1148,22 @@ export function buildBooster(renderer: T.WebGLRenderer, quality: BoosterQuality)
     nozzleInnerLit.emissiveIntensity = pose.firing.length ? 9 * pose.throttle * flicker : 0
   }
 
+  /**
+   * Light the stage's shadow side and rim for this frame: toward the sun (world) and the sun's
+   * light colour. Fill and rim are fractions of the sun (`?rlfill=sky,sea,rim` tries others).
+   */
+  function setLight(sunWorld: T.Vector3, sunColor: T.Color) {
+    const e = (sunColor.r + sunColor.g + sunColor.b) / 3
+    stageLight.rlSunWorld.value.copy(sunWorld)
+    stageLight.rlFillSky.value.set(0.74, 0.86, 1.0).multiplyScalar(FILL.sky * e)
+    stageLight.rlFillSea.value.set(0.55, 0.66, 0.8).multiplyScalar(FILL.sea * e)
+    stageLight.rlRimColor.value.set(sunColor.r, sunColor.g, sunColor.b).multiplyScalar(FILL.rim)
+  }
+
   return {
     group,
     update,
+    setLight,
     materials: { skin, interstage, titanium, nozzleInnerLit },
     dispose() {
       disposables.forEach((item) => item.dispose())

@@ -55,11 +55,14 @@ float vxNoise(vec2 p) {
   f = f * f * (3.0 - 2.0 * f);
   return mix(mix(vxHash(i), vxHash(i + vec2(1.0, 0.0)), f.x), mix(vxHash(i + vec2(0.0, 1.0)), vxHash(i + vec2(1.0, 1.0)), f.x), f.y);
 }
-// Licks finer than the simulation's 14 cm cells: two octaves drifting up and outward (metres).
-float flameDetail(vec2 m) {
+// Tongues finer than the simulation's 14 cm cells (metres: x across, y up): a domain-warped field
+// drawn out upward and carried up fast, so edges are crisp and the licks rise and break off.
+float flameTongues(vec2 m) {
   float t = detailTime;
-  float n = 0.6 * vxNoise(m * vec2(1.3, 0.9) + vec2(0.0, -2.6 * t)) + 0.4 * vxNoise(m * vec2(3.1, 2.2) + vec2(0.9 * t, -4.8 * t));
-  return mix(0.3, 1.65, n * n * (3.0 - 2.0 * n));
+  vec2 q = vec2(m.x * 0.85, m.y * 0.5 - 2.1 * t);
+  vec2 w = vec2(vxNoise(q * 1.6 + vec2(3.1, -0.8 * t)), vxNoise(q * 1.6 + vec2(-5.2, 1.3 - 1.1 * t))) - 0.5;
+  q += w * 1.1;
+  return 0.55 * vxNoise(q * 1.2) + 0.3 * vxNoise(q * 2.7 + 7.0) + 0.15 * vxNoise(q * 6.1 + 13.0);
 }
 // Kerosene flame in linear light, from its own brightness: orange-red where thin and cool,
 // yellow-orange through the body, near-white only in the hottest core.
@@ -86,10 +89,17 @@ vec4 shadeFire(vec2 uv, vec2 metres, vec3 basisX, vec3 basisY, vec3 basisZ, floa
   float sunLit = fbSixWay(a.rgb, neg, ls);
   float around = 0.25 * (a.r + b.r + a.b + b.b);
   vec3 smoke = smokeTint * lightScale * (sunColor * sunLit + skyColor * (0.55 * a.g + 0.45 * around) + glowColor * around);
-  // Fine flicker on the body and the edges; the hottest core stays steady.
-  e *= mix(flameDetail(metres), 1.0, smoothstep(0.55, 0.9, e));
-  // Steep: only the hottest core reaches white; the body stays yellow-orange, the edges orange-red.
-  vec3 flame = flameRamp(e) * e * e * emitGain;
+  // Flame: the simulated sheet says where it burns and how hot; the tongues are drawn here with
+  // crisp edges (the photographs: a band of yellow-orange tongues over a white-hot pool where the
+  // jet lands, orange-red at the tips). Only the pool reaches white.
+  float n = flameTongues(metres);
+  // The rim of the sheet burns only where the field is high (tongues with gaps between); inside
+  // it the simulated flame stays whole. Colour from the flame's own heat.
+  float rim = 1.0 - smoothstep(0.2, 0.62, e);
+  float burn = e * (1.0 + rim * (2.2 * n - 1.1));
+  float lick = smoothstep(0.05, 0.13, burn);
+  float temp = clamp(burn * 1.08, 0.0, 1.0);
+  vec3 flame = flameRamp(temp) * (0.12 + 1.7 * temp * temp) * lick * emitGain;
   return vec4((smoke + flame) * k, cover);
 }
 `
@@ -364,7 +374,8 @@ export type DeckVfxInput = {
   gain?: number
 }
 
-const WIND = new T.Vector3(3.95, 0, 6.38)
+/** The wind over the deck, ship frame, m/s (as Scene.tsx DECK_WIND): across the deck-edge camera's view. 示意 */
+const WIND = new T.Vector3(-5.6, 0, 2.6)
 
 /**
  * Set by eye against the photographs (示意). `?rlvfx=flame,smoke,glow,puff,fireLight,sheet`
@@ -372,7 +383,7 @@ const WIND = new T.Vector3(3.95, 0, 6.38)
  * opacity, the fire's lamp, and the size of the sheet.
  */
 const TUNE = (() => {
-  const base = { flame: 1, smoke: 1, glow: 1, puff: 1, fireLight: 1, sheet: 1 }
+  const base = { flame: 0.32, smoke: 0.5, glow: 0.6, puff: 1, fireLight: 1, sheet: 1 }
   if (typeof window === 'undefined') return base
   const raw = (new URLSearchParams(window.location.search).get('rlvfx') ?? '').split(',')
   ;(Object.keys(base) as Array<keyof typeof base>).forEach((key, i) => {
@@ -466,7 +477,7 @@ export function buildDeckVfx(quality: DeckVfxQuality, renderer?: T.WebGLRenderer
   top.renderOrder = 6
 
   // Puffs.
-  const capacity = high ? 200 : 90
+  const capacity = high ? 260 : 110
   const geometry = new T.InstancedBufferGeometry()
   const quad = new T.PlaneGeometry(1, 1)
   geometry.index = quad.index
@@ -605,12 +616,12 @@ export function buildDeckVfx(quality: DeckVfxQuality, renderer?: T.WebGLRenderer
       p.vz = Math.sin(a) * speed
       p.vy = 1 + 2 * random()
       p.life = 6 + 3 * random()
-      p.size = 5 + 4 * random()
-      p.grow = 1.6 + 0.6 * random()
+      p.size = 3.4 + 3 * random()
+      p.grow = 1.8 + 0.7 * random()
       p.lift = 0.4 + 0.6 * random()
       p.drag = 0.9
-      p.soot = 0.45 + 0.45 * random()
-      p.opacity = 0.55 + 0.3 * random()
+      p.soot = 0.4 + 0.45 * random()
+      p.opacity = 0.32 + 0.2 * random()
     } else if (kind === KIND_STEAM) {
       // Steam off the wet deck round the fire: white, buoyant, rolling up to the stage's middle.
       const r = reach * (0.4 + 0.7 * random())
@@ -622,12 +633,12 @@ export function buildDeckVfx(quality: DeckVfxQuality, renderer?: T.WebGLRenderer
       p.vz = Math.sin(a) * speed
       p.vy = 1 + 2 * random()
       p.life = 7 + 3 * random()
-      p.size = 6 + 5 * random()
-      p.grow = 1.7 + 0.8 * random()
+      p.size = 4 + 3.6 * random()
+      p.grow = 1.9 + 0.8 * random()
       p.lift = 0.5 + 0.8 * random()
       p.drag = 0.8
       p.soot = 0.12 * random()
-      p.opacity = 0.5 + 0.3 * random()
+      p.opacity = 0.28 + 0.2 * random()
     } else {
       // At shutdown (and for a few seconds after): steam and smoke left round the feet off the
       // hot, wet deck, lifting slowly; sheltered by the stage, slow to take up the wind.
@@ -639,12 +650,12 @@ export function buildDeckVfx(quality: DeckVfxQuality, renderer?: T.WebGLRenderer
       p.vz = Math.sin(a) * 2.5
       p.vy = 0.5 + 1 * random()
       p.life = 7.5 + 3 * random()
-      p.size = 6 + 5 * random()
-      p.grow = 1.6 + 0.6 * random()
+      p.size = 4.4 + 3.6 * random()
+      p.grow = 1.7 + 0.6 * random()
       p.lift = 0.35 + 0.5 * random()
       p.drag = 0.22
       p.soot = kind === KIND_BURST ? 0.15 + 0.45 * random() : 0.05 + 0.2 * random()
-      p.opacity = 0.65 + 0.3 * random()
+      p.opacity = 0.4 + 0.25 * random()
     }
   }
 
@@ -654,7 +665,7 @@ export function buildDeckVfx(quality: DeckVfxQuality, renderer?: T.WebGLRenderer
     const scale = high ? 1 : 0.5
     // Lingering steam for a few seconds after the engine stops.
     const linger = !state.firing && state.cutoff > 0 && state.cutoff < 5 ? 10 * Math.exp(-state.cutoff / 2.2) : 0
-    const rates = [20 * s * scale, 22 * s * scale, 0, linger * scale]
+    const rates = [28 * s * scale, 30 * s * scale, 0, 1.4 * linger * scale]
     for (const kind of [KIND_RIM, KIND_STEAM, KIND_LINGER]) {
       carry[kind] += rates[kind] * dt
       while (carry[kind] >= 1) {

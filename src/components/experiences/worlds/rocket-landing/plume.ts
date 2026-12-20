@@ -181,13 +181,14 @@ void sampleJet(vec3 p, out vec3 emit, out float absorb) {
   float soft = mix(0.1, 0.55, grow);
   float shell = (1.0 - smoothstep(1.0 - soft - 0.2 * grow * edge, 1.0 + 0.06 * edge, r / R)) * farFade;
   float cool = exp(-max(z, 0.0) / (0.29 * len));
-  // Near-white core; shock diamonds in the first five metres.
-  float coreR = R * mix(0.55, 0.3, smoothstep(0.0, 12.0, z));
-  float core = exp(-(r * r) / (coreR * coreR)) * exp(-max(z, 0.0) / mix(10.0, 14.0, uSqueeze));
+  // Near-white core only in the first few metres below the nozzle (the photographs: white-yellow
+  // for 3-5 m, then the yellow-orange body); shock diamonds in it.
+  float coreR = R * mix(0.55, 0.3, smoothstep(0.0, 6.0, z));
+  float core = exp(-(r * r) / (coreR * coreR)) * exp(-max(z, 0.0) / mix(2.6, 6.0, uSqueeze));
   core *= 1.0 + 0.38 * cos(6.2831853 * z / 1.3) * exp(-max(z, 0.0) / 4.5);
   float rim = smoothstep(0.5, 1.0, r / R);
-  float t = clamp(0.42 * shell + 0.42 * shell * cool - 0.3 * rim * shell + 1.0 * core, 0.0, 1.0);
-  float density = shell * (0.3 + 0.7 * cool) * (0.75 + 0.5 * edge) + core * 2.4;
+  float t = clamp(0.34 * shell + 0.36 * shell * cool - 0.3 * rim * shell + 1.0 * core, 0.0, 1.0);
+  float density = shell * (0.3 + 0.7 * cool) * (0.75 + 0.5 * edge) + core * 2.0;
   density *= smoothstep(-0.05, 0.25, z) * smoothstep(len, len * 0.45, z + 4.0 * (edge - 0.5));
   // Near the deck the jet slows, piles up and brightens before turning.
   float deckDist = dot(uDeck.xyz, p) + uDeck.w;

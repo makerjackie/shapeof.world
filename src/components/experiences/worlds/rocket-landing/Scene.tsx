@@ -16,7 +16,7 @@ import { buildBooster, ggExitLocal } from './booster'
 import { buildClouds } from './clouds'
 import { buildDeckVfx } from './deck-vfx'
 import { buildDroneship } from './droneship'
-import { OnboardLensEffect, SanitizeEffect, SunFlareEffect } from './effects'
+import { FireHazeEffect, OnboardLensEffect, SanitizeEffect, SunFlareEffect } from './effects'
 import { sampleMission, type Mission } from './mission'
 import { OceanMaterial, OceanWaves, oceanGeometry } from './ocean'
 import { buildParticles, newEmitterState, type EmitterState } from './particles'
@@ -117,7 +117,7 @@ const QUALITY_FLAGS: ReadonlySet<string> = new Set(
 
 /** Development gains `?rlfx=jet,fire,plumeLight,deckLight,exposure` (1 = as tuned). */
 const FX = (() => {
-  const base = { jet: 1, fire: 1, plumeLight: 1, deckLight: 1, exposure: 1 }
+  const base = { jet: 0.6, fire: 1, plumeLight: 1, deckLight: 0.5, exposure: 1 }
   if (typeof window === 'undefined') return base
   const v = (new URLSearchParams(window.location.search).get('rlfx') ?? '').split(',').map(Number)
   const keys = Object.keys(base) as Array<keyof typeof base>
@@ -129,7 +129,7 @@ const FX = (() => {
 
 /** `?rlsky=disc,corona,veil,glintMax,seaTilt` tries other sun and sea settings (development). */
 const SKY = (() => {
-  const base = { disc: 600, corona: 140, veil: 10, glintMax: 3, seaTilt: 0.12 }
+  const base = { disc: 600, corona: 140, veil: 4, glintMax: 3, seaTilt: 0.12 }
   if (typeof window === 'undefined') return base
   const raw = (new URLSearchParams(window.location.search).get('rlsky') ?? '').split(',')
   ;(Object.keys(base) as Array<keyof typeof base>).forEach((key, i) => {
@@ -141,7 +141,7 @@ const SKY = (() => {
 
 /** `?rlbloom=intensity,radius,threshold` tries another bloom (development). */
 const BLOOM = (() => {
-  const base = { intensity: 0.7, radius: 0.7, threshold: 0.55 }
+  const base = { intensity: 0.55, radius: 0.6, threshold: 1.0 }
   if (typeof window === 'undefined') return base
   const raw = (new URLSearchParams(window.location.search).get('rlbloom') ?? '').split(',')
   ;(Object.keys(base) as Array<keyof typeof base>).forEach((key, i) => {
@@ -163,18 +163,21 @@ function isMobileViewport() {
 }
 
 /**
- * Canvas pixel ratio. Desktop up to 1.5 and phones up to 1.15 (as the car world does), and never
- * more than about 2 million canvas pixels: the flame, smoke and bloom cost per pixel, and at
- * dpr 2 on a 1920 x 1080 screen the touchdown fell to 28 fps.
+ * Canvas pixel ratio. Desktop up to 1.5 and never more than about 2 million canvas pixels (the
+ * flame, smoke and bloom cost per pixel; at dpr 2 on a 1920 x 1080 screen the touchdown fell to
+ * 28 fps). Phones up to 1.6 within about 1 million pixels (1.15 drew a soft picture on a 3x
+ * screen); a phone that cannot hold the frame rate steps down once to PHONE_FALLBACK_DPR while
+ * it plays (LandingRig), and the post-processing buffers are resized with it.
  */
 export function pixelRatioFor(width: number, height: number, devicePixelRatio: number, mobile: boolean): number {
-  // Fixed at start: changing the pixel ratio at run time left the post-processing buffers at the
-  // old size (a magnified, blurred or black frame until the next resize).
-  const cap = mobile ? 1.15 : 1.5
-  const budget = mobile ? 0.62e6 : 2.0e6
+  const cap = mobile ? 1.6 : 1.5
+  const budget = mobile ? 1.0e6 : 2.0e6
   const byBudget = Math.sqrt(budget / Math.max(1, width * height))
   return Math.max(mobile ? 0.8 : 1, Math.min(cap, devicePixelRatio, byBudget))
 }
+
+/** The phone pixel ratio after a step down for a slow frame rate. */
+const PHONE_FALLBACK_DPR = 1.15
 
 const LAUNCH_FRAME = launchFrameMatrix()
 
@@ -278,6 +281,45 @@ function emitterAt(mission: Mission, t: number, out: EmitterState): EmitterState
   return out
 }
 
+/** `?rlhaze=density,fire,sun,sky,size` tries other haze settings (development). */
+const HAZE = (() => {
+  const base = { density: 1, fire: 0.8, sun: 0.55, sky: 1, size: 0.8 }
+  if (typeof window === 'undefined') return base
+  const raw = (new URLSearchParams(window.location.search).get('rlhaze') ?? '').split(',')
+  ;(Object.keys(base) as Array<keyof typeof base>).forEach((key, i) => {
+    const v = Number(raw[i])
+    if (raw[i] !== undefined && raw[i] !== '' && Number.isFinite(v) && v >= 0) base[key] = v
+  })
+  return base
+})()
+
+/** The wind over the deck in the ship frame, m/s: across the deck-edge camera's view. 示意 */
+const DECK_WIND = new T.Vector3(-5.6, 0, 2.6)
+
+type HazeState = { center: T.Vector3; radius: number; height: number; density: number }
+
+/**
+ * The lit smoke and steam over the deck (FireHazeEffect) at time t: it builds up while the jet
+ * hits the deck, rising to about half the stage's height, and after shutdown lingers for about
+ * eight seconds, thinning, growing and drifting off with the wind. Driven by simulation time
+ * only. 示意
+ */
+function hazeAt(t: number, touchdown: number, fireStart: number, emitter: EmitterState, out: HazeState): HazeState {
+  const since = t - fireStart
+  if (since <= 0) {
+    out.density = 0
+    return out
+  }
+  const burn = Math.min(since, touchdown - fireStart)
+  const after = Math.max(0, t - touchdown)
+  const grow = T.MathUtils.smoothstep(burn, 0, 2.4)
+  out.radius = (7 + 2.3 * emitter.reach * grow + 2.6 * after) * HAZE.size
+  out.height = (3 + 16 * grow + 2.2 * after) * HAZE.size
+  out.center.set(emitter.center.x, 0, emitter.center.z).addScaledVector(DECK_WIND, 0.5 * after)
+  out.density = 0.03 * grow * Math.exp(-after / 4.2) * HAZE.density
+  return out
+}
+
 /** When the fire on the deck first becomes strong, s (the lit steam rises from then on). */
 function fireStartTime(mission: Mission): number {
   const probe = newEmitterState()
@@ -291,6 +333,7 @@ type RigProps = SceneProps & {
   ready: boolean
   generator: PrecomputedTexturesGenerator
   flare: SunFlareEffect
+  haze: FireHazeEffect
   lens: OnboardLensEffect
   composerRef: RefObject<ComposerImpl | null>
   aerialRef: RefObject<{ blendMode: { opacity: { value: number } } } | null>
@@ -324,6 +367,9 @@ function LandingRig(props: RigProps) {
   const opening = useRef({ liveAt: -1, released: false, poster: null as Element | null })
   // Touchdown tier: a slow device drops to cheaper fire, flame and smoke once and stays there.
   const tier = useRef({ level: mobile || QUALITY_FLAGS.has('tier1') ? 1 : 0, slow: 0, average: 1 / 60 })
+  // Phones: one step down in pixel ratio when the frame rate cannot be held while playing.
+  const dprStep = useRef({ slow: 0, stepped: false, resize: 0, frames: 0 })
+  const setDpr = useThree((state) => state.setDpr)
 
   const placement = useMemo(() => shipPlacement(mission.landing.downrange), [mission])
   const shipUpLaunch = useMemo(() => new T.Vector3(0, Math.cos(placement.tilt), Math.sin(placement.tilt)), [placement])
@@ -465,6 +511,9 @@ function LandingRig(props: RigProps) {
         sun: new T.Vector3(0, 1, 0),
       } as FrameContext,
       shot: newCameraFrame(),
+      haze: { center: new T.Vector3(), radius: 10, height: 5, density: 0 } as HazeState,
+      shipInverse: new T.Matrix4(),
+      hazeFire: new T.Vector3(),
       // Rate-limited operator moves (no whip pans): the camera's last orientation, lens and shift.
       smooth: { mode: '' as string, time: -1e9, q: new T.Quaternion(), fov: 40, shift: 0, target: new T.Quaternion() },
       nearShip: false,
@@ -700,6 +749,10 @@ function LandingRig(props: RigProps) {
       deckLight.position.copy(scratch.v.set(scratch.emitter.center.x, 1.5, scratch.emitter.center.z).applyMatrix4(ship.current.matrixWorld))
       deckLight.intensity = DECK_LIGHT * FX.deckLight * sunE * deckFire * (deckVfx.ready ? deckVfx.fireLight : flicker)
     } else deckLight.intensity = 0
+    // The lit smoke over the deck: its shape from simulation time, its fire light from the lamp.
+    if (nearShip) hazeAt(time, mission.events.touchdown, fireStart, scratch.emitter, scratch.haze)
+    else scratch.haze.density = 0
+    scratch.hazeFire.set(deckLight.color.r, deckLight.color.g, deckLight.color.b).multiplyScalar(deckLight.intensity * HAZE.fire)
 
     // Sea: waves and the flame's light on the water.
     const material = ocean.material as OceanMaterial
@@ -760,11 +813,31 @@ function LandingRig(props: RigProps) {
       const l = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b
       c.setRGB(c.r + (l - c.r) * 0.25, c.g + (l - c.g) * 0.25, c.b + (l - c.b) * 0.25)
     }
+    booster.setLight(sunLaunch, sun.color)
 
     // Touchdown tier: if the fire and smoke hold the frame rate under about 45 fps for most of a
     // second, step down once (fewer march steps, fewer puffs, no gas-generator flame).
     const t0 = tier.current
     t0.average += (Math.min(delta, 0.25) - t0.average) * 0.12
+    // Phones: under about 40 fps for two seconds of play, drop the pixel ratio once; resize the
+    // post-processing buffers a frame later (the composer only follows the canvas's CSS size).
+    {
+      const d = dprStep.current
+      if (d.resize > 0 && --d.resize === 0) props.composerRef.current?.setSize(size.width, size.height)
+      if (mobile && !d.stepped && playing && !QUALITY_FLAGS.has('notier') && state.viewport.dpr > PHONE_FALLBACK_DPR + 0.01) {
+        d.slow = t0.average > 1 / 40 ? d.slow + delta : Math.max(0, d.slow - delta)
+        if (d.slow > 2) {
+          d.stepped = true
+          setDpr(PHONE_FALLBACK_DPR)
+          d.resize = 2
+        }
+      }
+    }
+    // Phones: the sun's shadow map every other frame (half its draw calls).
+    if (mobile && gl.shadowMap.enabled) {
+      gl.shadowMap.autoUpdate = false
+      gl.shadowMap.needsUpdate = ++dprStep.current.frames % 2 === 0 || !playing
+    }
     const heavy = deckFire > 0.05 || smoke > 0.05
     if (t0.level === 0 && heavy && playing && !QUALITY_FLAGS.has('notier')) {
       t0.slow = t0.average > 1 / 44 ? t0.slow + delta : Math.max(0, t0.slow - delta * 0.5)
@@ -797,11 +870,19 @@ function LandingRig(props: RigProps) {
         orbitTheStage(ctl, camera.position)
       }
     }
-    // A short dip to black where the loop wraps, so the far shot does not jump-cut to itself.
+    // Where the loop wraps: the film fades out on its closing aerial and fades in on the opening
+    // frame (a short dip for the single cameras, so a shot does not jump-cut to itself).
     const loop = loopRef.current
     const running = playingRef.current && !isWorldPaused() && opening.current.released
-    let dip = Math.max(0, 1 - (state.clock.elapsedTime - scratch.wrappedAt) / 0.45)
-    if (loop && running && speedRef.current <= 1.01) dip = Math.max(dip, 1 - Math.min(1, Math.max(0, loop.end - time) / 0.3))
+    const film = autoCutRef.current && mode !== 'orbit'
+    const fadeIn = film ? 0.75 : 0.45
+    const fadeOut = film ? 0.9 : 0.3
+    let dip = Math.max(0, 1 - (state.clock.elapsedTime - scratch.wrappedAt) / fadeIn)
+    dip *= dip
+    if (loop && running && speedRef.current <= 1.01) {
+      const out = 1 - Math.min(1, Math.max(0, loop.end - time) / fadeOut)
+      dip = Math.max(dip, out * out)
+    }
     if (mode !== 'orbit' && rocket.current && ship.current) {
       rocket.current.updateMatrixWorld()
       ship.current.updateMatrixWorld()
@@ -817,7 +898,7 @@ function LandingRig(props: RigProps) {
       ctx.footDrop = footDrop(sample.legs)
       ctx.descent = Math.max(0, -sample.verticalSpeed)
       ctx.sun.copy(sunLaunch)
-      const frame = shotFrame(mode, ctx, scratch.shot)
+      const frame = shotFrame(mode, ctx, scratch.shot, time - mission.events.touchdown)
       camera.position.copy(frame.position)
       camera.up.copy(frame.up)
       camera.lookAt(frame.target)
@@ -862,6 +943,8 @@ function LandingRig(props: RigProps) {
       camera.updateMatrixWorld()
       props.lens.strength = frame.lens
       props.flare.exposureScale = frame.exposure * FX.exposure * (1 - dip)
+      props.flare.warmth = frame.warm
+      props.haze.uniform<number>('hazeExposure').value = frame.exposure * FX.exposure * (1 - dip)
       if (props.aerialRef.current) props.aerialRef.current.blendMode.opacity.value = frame.haze
       // Keep the orbit controls where the shot is, so a drag starts from here without a jump.
       if (ctl) {
@@ -872,6 +955,8 @@ function LandingRig(props: RigProps) {
       scratch.smooth.mode = 'orbit'
       props.lens.strength = 0
       props.flare.exposureScale = FX.exposure * (1 - dip)
+      props.flare.warmth = 0
+      props.haze.uniform<number>('hazeExposure').value = FX.exposure * (1 - dip)
       if (props.aerialRef.current) props.aerialRef.current.blendMode.opacity.value = 1
       const portrait = size.width < size.height
       const fov = portrait ? 55 : 38
@@ -936,6 +1021,27 @@ function LandingRig(props: RigProps) {
       props.flare.flareColor.set(sun.color.r, sun.color.g * 0.92, sun.color.b * 0.8).multiplyScalar(0.06)
       // The sun's angular radius (0.266°) in frame heights for this lens.
       props.flare.sunRadius = 0.00465 / (2 * Math.tan(((camera.fov * Math.PI) / 180) / 2))
+    }
+
+    // The lit smoke over the deck, for this camera (effects.ts FireHazeEffect).
+    {
+      const hz = props.haze
+      const on = scratch.nearShip && Boolean(ship.current?.visible) && scratch.haze.density > 1e-4 && !QUALITY_FLAGS.has('nohaze')
+      hz.uniform<T.Vector4>('hazeShape').value.set(scratch.haze.radius, scratch.haze.height, on ? scratch.haze.density : 0, timeRef.current - fireStart)
+      if (on && ship.current) {
+        scratch.shipInverse.copy(ship.current.matrixWorld).invert()
+        hz.uniform<T.Matrix4>('projInv').value.copy(camera.projectionMatrixInverse)
+        scratch.m.multiplyMatrices(scratch.shipInverse, camera.matrixWorld)
+        hz.uniform<T.Matrix3>('viewToShip').value.setFromMatrix4(scratch.m)
+        hz.uniform<T.Vector3>('camShip').value.setFromMatrixPosition(scratch.m)
+        hz.uniform<T.Vector3>('hazeCenter').value.copy(scratch.haze.center)
+        hz.uniform<T.Vector3>('firePos').value.set(scratch.emitter.center.x, 1.2, scratch.emitter.center.z)
+        hz.uniform<T.Vector3>('fireColor').value.copy(scratch.hazeFire)
+        hz.uniform<T.Vector3>('sunShip').value.copy(sunLaunch).transformDirection(scratch.shipInverse)
+        const sunE = (sun.color.r + sun.color.g + sun.color.b) / 3
+        hz.uniform<T.Vector3>('sunColor').value.set(sun.color.r, sun.color.g, sun.color.b).multiplyScalar(HAZE.sun)
+        hz.uniform<T.Vector3>('skyColor').value.set(0.05, 0.065, 0.095).multiplyScalar(sunE * HAZE.sky)
+      }
     }
 
     // Deck fire, smoke and steam from the flipbooks (deck-vfx.ts), placed for this camera.
@@ -1104,12 +1210,13 @@ function Contents(props: SceneProps) {
   const effects = useMemo(() => {
     const flare = new SunFlareEffect()
     flare.sunFx.set(SKY.disc, SKY.corona, SKY.veil)
-    return { sanitize: new SanitizeEffect(), flare, lens: new OnboardLensEffect() }
+    return { sanitize: new SanitizeEffect(), flare, haze: new FireHazeEffect(), lens: new OnboardLensEffect() }
   }, [])
   useEffect(
     () => () => {
       effects.sanitize.dispose()
       effects.flare.dispose()
+      effects.haze.dispose()
       effects.lens.dispose()
     },
     [effects],
@@ -1126,6 +1233,7 @@ function Contents(props: SceneProps) {
         ready={ready}
         generator={generator}
         flare={effects.flare}
+        haze={effects.haze}
         lens={effects.lens}
         composerRef={composerRef}
         aerialRef={aerialRef}
@@ -1138,6 +1246,7 @@ function Contents(props: SceneProps) {
           <AerialPerspective ref={aerialRef as unknown as RefObject<never>} correctGeometricError={false} />
         )}
         <primitive object={effects.flare} />
+        <primitive object={effects.haze} />
         {QUALITY_FLAGS.has('nobloom') ? (
           <></>
         ) : (

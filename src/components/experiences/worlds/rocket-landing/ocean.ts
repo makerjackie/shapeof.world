@@ -458,8 +458,14 @@ void main() {
   vec3 skyIrradiance = skyBase * (1.0 + dot(N, up)) * 0.5;
 
   // Deep water seen from above: a dark blue-green body colour, plus light scattered through
-  // thin wave crests on the side away from the sun.
-  vec3 body = vec3(0.0035, 0.012, 0.018) * (sunIrradiance + skyIrradiance) / PI;
+  // thin wave crests on the side away from the sun. The light that comes back out of the water
+  // does not follow the slope of each facet: looking down from the stage a few hundred metres
+  // up, shading the body by the facets drew the sea as brown wrinkled leather. Steep views use
+  // the level surface; low views keep the facets (the deck cameras' sea is unchanged).
+  float steep = smoothstep(0.25, 0.75, dot(V, up));
+  vec3 Nb = normalize(mix(N, up, steep));
+  vec3 bodyLight = sunPerp * max(dot(Nb, sunWorld), 0.0) + skyBase * (1.0 + dot(Nb, up)) * 0.5;
+  vec3 body = mix(vec3(0.0035, 0.012, 0.018), vec3(0.003, 0.011, 0.02), steep) * bodyLight / PI;
   float crest = clamp(s1.z * 0.9 + 0.2, 0.0, 1.0);
   float through = pow(clamp(dot(V, -sunWorld) * 0.5 + 0.5, 0.0, 1.0), 4.0);
   body += vec3(0.003, 0.022, 0.02) * crest * through * dot(sunPerp, vec3(0.3333)) / PI * 0.35 * (1.0 - far);
