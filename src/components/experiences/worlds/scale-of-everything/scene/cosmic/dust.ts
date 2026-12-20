@@ -129,7 +129,7 @@ uniform float uExposure;
 uniform float uGain;
 varying vec2 vNdc;
 const vec3 DUST = vec3(1.0, 0.86, 0.70);
-const float DUST_LIN = 0.035; // linear brightness per doubling of 1 + 3x around the frame mean x = 1
+const float DUST_LIN = 0.009; // linear brightness per doubling of 1 + 3x around the frame mean x = 1
 void main() {
   vec3 dv = normalize(vec3(vNdc.x * uTanHalf.x, vNdc.y * uTanHalf.y, -1.0));
   vec3 d = normalize(uViewToNode * dv);
