@@ -230,7 +230,9 @@ function StageFraming({selected, assembled}: {selected: boolean; assembled: bool
 			camera.clearViewOffset()
 			camera.updateProjectionMatrix()
 		}
-	}, [camera, width, height, selected, assembled])
+		// `assembled` is read by goal() each frame; leaving it out of the deps eases the poster crop
+		// into the exploded framing instead of jumping.
+	}, [camera, width, height, selected])
 	useFrame((_, delta) => {
 		const now = performance.now()
 		if (mobile && selected && now - lastMeasure.current > 200) {
