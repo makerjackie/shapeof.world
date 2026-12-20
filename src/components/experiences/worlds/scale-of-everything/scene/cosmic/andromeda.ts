@@ -18,6 +18,7 @@ import { pointSprite } from '../cosmos'
 import type { FrameContext, VisualContext, VisualFactory, VisualInstance } from '../visual-types'
 import { eyeInNode, GALAXY_GLSL, galaxyExposure, galaxyMap, galaxyMapMix, MAP_LEVELS, smallGalaxyBoost } from './galaxy'
 import { diskAxes } from './satellites'
+import { loadGalaxies } from './universe'
 
 /** M31 disc axes in galactic coordinates: x = major axis, y = minor axis, z = disc normal. */
 export const m31Axes = () => diskAxes(10.6847, 41.269, 38, 77)
@@ -52,6 +53,8 @@ void main() {
 `
 
 export const andromedaVisual: VisualFactory = (draw: FrameDraw, ctx: VisualContext): VisualInstance | null => {
+  // The galaxy catalogue is needed from s ≈ 21.5 (the Local Group's background): fetch it now.
+  loadGalaxies()
   if (draw.rep === 'point') return pointSprite(ctx, [0.85, 0.82, 0.78], 2.4, draw.id)
   const node = getNode(ctx.graph, draw.id)
   const kpcPerUnit = node.unitM / KPC_M

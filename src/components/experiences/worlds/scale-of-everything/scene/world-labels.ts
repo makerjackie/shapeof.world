@@ -100,7 +100,8 @@ export function placeLabels(graph: ScaleGraph, frame: Frame, vp: Viewport, dpr: 
     const cx = vp.width / 2 + (f * tr.t[0]) / z
     const cy = vp.height / 2 - (f * tr.t[1]) / z
     // A place with an outline (lake, ring, orbit) is named on its rim; a point gets a small gap.
-    const rimPx = lm.key.startsWith('planet-') || lm.key === 'alpha-cen' || lm.key === 'sirius' || lm.key === 'dna' ? 0 : r
+    // Galaxies name their drawn disc (rimM), not the larger size that times the name (C1 review round 2).
+    const rimPx = lm.key.startsWith('planet-') || lm.key === 'alpha-cen' || lm.key === 'sirius' || lm.key === 'dna' ? 0 : lm.rimM !== undefined ? (r * lm.rimM) / lm.sizeM : r
     const k = Math.max(rimPx, 5 * dpr) * Math.SQRT1_2 + 6 * dpr
     const x = (cx + k) / dpr
     const y = (cy + k) / dpr

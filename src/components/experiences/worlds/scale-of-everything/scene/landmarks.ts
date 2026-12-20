@@ -24,6 +24,8 @@ export interface Landmark {
   at: Vec3
   /** Size that sets the name's window (radius-like, metres). */
   sizeM: number
+  /** Radius of what is drawn, where the name sits (metres); default sizeM. */
+  rimM?: number
   /** log10(size on screen / screen height) window (0.3-wide fades at both ends). */
   window: readonly [number, number]
   zh: string
@@ -69,9 +71,9 @@ export function landmarks(): Landmark[] {
     { key: 'alpha-cen', node: 'solar-neighbourhood', at: starAt(219.902, -60.834, 1.3319), sizeM: 1.3319 * PARSEC_M, window: [-1.5, 0.1], zh: '半人马座 α（含比邻星）', en: 'Alpha Centauri (with Proxima)' },
     { key: 'sirius', node: 'solar-neighbourhood', at: starAt(101.287, -16.716, 2.637), sizeM: 2.637 * PARSEC_M, window: [-1.5, 0.1], zh: '天狼星', en: 'Sirius' },
     // The Local Group's satellites (galactocentric).
-    { key: 'lmc', node: 'milky-way', at: kpc(galactocentricKpc(80.894, -69.756, 49.6)), sizeM: 50 * KPC_M, window: [-1.1, -0.3], zh: '大麦哲伦云', en: 'Large Magellanic Cloud' },
-    { key: 'smc', node: 'milky-way', at: kpc(galactocentricKpc(13.187, -72.829, 62.4)), sizeM: 60 * KPC_M, window: [-0.8, -0.3], zh: '小麦哲伦云', en: 'Small Magellanic Cloud' },
-    { key: 'm33', node: 'milky-way', at: kpc(galactocentricKpc(23.462, 30.66, 840)), sizeM: 700 * KPC_M, window: [-1.5, -0.2], zh: '三角座星系（示意）', en: 'Triangulum Galaxy (schematic)' },
+    { key: 'lmc', node: 'milky-way', at: kpc(galactocentricKpc(80.894, -69.756, 49.6)), sizeM: 50 * KPC_M, rimM: 4 * KPC_M, window: [-1.1, -0.3], zh: '大麦哲伦云', en: 'Large Magellanic Cloud' },
+    { key: 'smc', node: 'milky-way', at: kpc(galactocentricKpc(13.187, -72.829, 62.4)), sizeM: 60 * KPC_M, rimM: 2.5 * KPC_M, window: [-0.8, -0.3], zh: '小麦哲伦云', en: 'Small Magellanic Cloud' },
+    { key: 'm33', node: 'milky-way', at: kpc(galactocentricKpc(23.462, 30.66, 840)), sizeM: 700 * KPC_M, rimM: 7 * KPC_M, window: [-1.5, -0.2], zh: '三角座星系（示意）', en: 'Triangulum Galaxy (schematic)' },
     // The double helix under HOME (the followed carbon is on its backbone).
     { key: 'dna', node: 'carbon', at: [0, 0, 0], sizeM: 1e-9, window: [-0.95, -0.3], zh: 'DNA 双螺旋', en: 'DNA double helix' },
     // The edge of the observable universe, once the eye is outside it.

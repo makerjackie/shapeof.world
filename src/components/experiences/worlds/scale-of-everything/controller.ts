@@ -37,7 +37,8 @@ export const TOUR: AutopilotKey[] = [
   { s: 7.3, dwell: 2.5 },
   { s: 12.5, dwell: 2 },
   { s: 21.3, dwell: 2.5 },
-  { s: 26.5, dwell: 2.5 },
+  // The end: the whole observable universe, its edge (the CMB) seen from outside (sMax).
+  { s: 27.05, dwell: 3 },
   { s: 0.35, dwell: 2, fast: true },
   { s: -1.0, dwell: 1.5 },
   { s: -3.0, dwell: 2 },

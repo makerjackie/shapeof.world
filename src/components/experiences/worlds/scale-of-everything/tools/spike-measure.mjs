@@ -689,7 +689,7 @@ async function clip() {
     ? '.soe-debug{display:none!important}'
     : '.soe-debug,body *:not(canvas):not(:has(canvas)):not(.soe-labels):not(.soe-label){visibility:hidden!important}'
   await page.addStyleTag({ content: hide })
-  for (const s of [-6, -13.7, 3.3, 7.3, 21.3, 25, 26.5, 0.35]) {
+  for (const s of [-6, -13.7, 3.3, 7.3, 21.3, 25, 27.05, 0.35]) {
     await setS(page, s)
     if (s < -5) await page.waitForFunction(() => window.__soeInwardReady === true, undefined, { timeout: 120_000 })
     await page.waitForLoadState('networkidle').catch(() => {})

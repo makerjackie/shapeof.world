@@ -36,7 +36,8 @@ interface Galaxies {
 let galaxies: Galaxies | null = null
 let galaxiesAt = -1
 let loading = false
-function loadGalaxies() {
+/** Starts fetching the galaxy catalogue (also called from the Andromeda visual, ~2 decades early). */
+export function loadGalaxies() {
   if (loading) return
   loading = true
   fetch(galaxiesUrl)
@@ -196,7 +197,7 @@ export function webWeight(eyeMpc: number): number {
  */
 export function glowWeight(eyeMpc: number): number {
   if (!(eyeMpc > 0)) return 0
-  return 0.42 * smoothstep(Math.log10(250), Math.log10(2500), Math.log10(eyeMpc))
+  return 0.3 * smoothstep(Math.log10(250), Math.log10(2500), Math.log10(eyeMpc))
 }
 
 /** The CMB wall's weight from the eye's distance (Mpc) and the sphere's radius (Mpc). */
@@ -205,7 +206,9 @@ export function cmbWeight(eyeMpc: number, rMpc: number): number {
   // From inside: the far wall rises behind the web as the survey shrinks (0.3 → 3 Gpc), so the
   // frame goes from the web to the web against the wall, then to the wall seen from outside.
   const ramp = smoothstep(Math.log10(300), Math.log10(3000), Math.log10(eyeMpc))
-  const inside = 0.25 * ramp
+  // Kept low: from inside, the wall is seen through the galaxies' summed light, and a strong
+  // mottle read as camouflage over the whole frame (C1 review round 2).
+  const inside = 0.1 * ramp
   return inside + (1 - inside) * smoothstep(0.8, 1.6, eyeMpc / rMpc)
 }
 
