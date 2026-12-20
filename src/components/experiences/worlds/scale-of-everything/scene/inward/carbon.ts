@@ -41,7 +41,7 @@ export function edgeMorph(s: number): number {
  * starts falling as the atom grows to fill the frame (s ≈ −9.2), so what fills it is the radial
  * fall-off of the density (dense core, faint shell), never a flat wall.
  */
-export function kappa(s: number): number {
+export function kappaCurve(s: number): number {
   const t = smooth(-8.8, -10.8, s)
   return 10 ** (-4.8 * t)
 }
@@ -170,7 +170,9 @@ void main() {
     vec3 n = normalize(hit - vCentre);
     float lit = 0.74 + 0.16 * max(0.0, dot(n, uSunDir)) + 0.10 * max(0.0, -dot(n, dir));
     float a = clamp(edge + 0.5, 0.0, 1.0);
-    hard = vec4(mix(OUTLINE, vColor * lit, a), 1.0);
+    // Antialiased edge to transparent: an atom's own rim is never outlined (outlines are only the
+    // rings behind, at molecule silhouettes: Goodsell, not bubble-wrap).
+    hard = vec4(vColor * lit, a);
     vec4 clip = projectionMatrix * vec4(hit, 1.0);
     depth = 0.5 * clip.z / clip.w + 0.5;
   } else if (b > 0.0) {
@@ -190,7 +192,8 @@ void main() {
     float zz = b * uBohrPerView * scale;
     float F = columnFromEye(bb, zz) / scale;
     float a = 1.0 - exp(-uKappa * F / uF0);
-    vec3 cloud = mix(vColor, vec3(0.62, 0.58, 0.54), 0.5 * uSoft);
+    // The cloud keeps a warm cast (the electron density is drawn in the world's warm light).
+    vec3 cloud = mix(vColor, vec3(0.80, 0.62, 0.46), 0.5 * uSoft);
     soft = vec4(cloud * a, a);
   }
   vec4 o = mix(hard, soft, uSoft);
@@ -306,7 +309,7 @@ export const carbonVisual: VisualFactory = (draw: FrameDraw, ctx: VisualContext)
     u.uFogLength.value = look.fogLength
     u.uSat.value = look.sat
     u.uSoft.value = g
-    u.uKappa.value = kappa(s)
+    u.uKappa.value = kappa(s, Math.tan(fc.vp.fovY / 2) * fc.view.U)
     const M = d.matrix
     const k = Math.hypot(M[0], M[1], M[2])
     // bohr per view unit: view units are U metres.
@@ -331,4 +334,19 @@ export const carbonVisual: VisualFactory = (draw: FrameDraw, ctx: VisualContext)
   }
 
   return { object: mesh, update, dispose: () => (geom.dispose(), mat.dispose()) }
+}
+
+/**
+ * The exposure actually used: the curve above, but never so low that the frame's edge (0.6 of the
+ * half-height from HOME) shows less than α ≈ 0.35 while the eye closes on the atom: what fills the
+ * frame is the density's own fall-off, brightest where it is highest (C1 review: the interior was
+ * black). Deeper than the 1s shell (s < −10.6 → −11.8) the floor eases off, and the atom reads as
+ * what it mostly is at that magnification: a faint, nearly even cloud around one bright point.
+ */
+export function kappa(s: number, halfHeightM = 0.364 * 10 ** s): number {
+  const bEdge = (0.6 * halfHeightM) / BOHR_M
+  const F = slabColumn(Math.max(bEdge, 1e-4), 30, 120)
+  const auto = F > 0 ? (0.43 * F0) / F : 1
+  const floor = Math.min(1, auto) * (1 - 0.8 * smooth(-10.6, -11.8, s))
+  return Math.max(kappaCurve(s), floor)
 }

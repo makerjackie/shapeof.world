@@ -54,7 +54,15 @@ import type { FrameContext, ObjectState, VisualContext, VisualFactory, VisualIns
 
 export type { SinkState }
 
+const BG_COOL = new Color(0x07090b)
+/** Below the chromatin (s < −8.5 → −10) the empty ground is a warm near-black, not the cold sky
+ * (the micro scenes keep their warmth down to the nucleus, C1 review). */
+const BG_WARM = new Color(0x1a110e)
 const BG = new Color(0x07090b)
+export function bgAt(s: number, out: Color = new Color()): Color {
+  const t = Math.min(1, Math.max(0, (s + 8.5) / -1.5))
+  return out.copy(BG_COOL).lerp(BG_WARM, t * t * (3 - 2 * t))
+}
 
 interface Entry {
   inst: VisualInstance
@@ -412,6 +420,7 @@ export class ScaleRenderer {
   /** Main path. */
   render(frame: Frame, vp: Viewport, opts: RenderOptions) {
     const gl = this.gl
+    bgAt(frame.view.s, BG)
     this.frameNo++
     gl.info.autoReset = false
     gl.info.reset()

@@ -122,11 +122,9 @@ void main() {
     float lit = 0.74 + 0.16 * max(0.0, dot(n, uSunDir)) + 0.10 * max(0.0, -dot(n, dir));
     col = vColor * lit;
     alpha = clamp(edge + 0.5, 0.0, 1.0);
-    if (alpha < 1.0) {
-      // Silhouette pixel: blend toward the outline colour rather than toward nothing.
-      col = mix(OUTLINE, col, alpha);
-      alpha = 1.0;
-    }
+    // Edge pixel: partial coverage of the atom's own colour (alpha to coverage). Darkening every
+    // atom's rim drew each atom as a ring (bubble-wrap, C1 review); the depth-offset outline ring
+    // behind still shows where the molecule meets what is behind it (Goodsell silhouettes).
   } else {
     float ow = uOutlineView * uPxPerView; // outline width in px
     float oe = (vRadius - perp) * pxPer + ow;

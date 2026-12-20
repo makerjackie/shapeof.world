@@ -169,11 +169,13 @@ const smooth = (a: number, b: number, x: number) => {
 }
 
 /** renderer.ts's clear colour 0x07090b in linear RGB. */
-const BG_LINEAR = [0x07, 0x09, 0x0b].map((c) => ((c / 255 + 0.055) / 1.055) ** 2.4)
+// The warm ground below the chromatin (renderer.ts bgAt, BG_WARM), linear.
+const BG_LINEAR = [0x1a, 0x11, 0x0e].map((c) => ((c / 255 + 0.055) / 1.055) ** 2.4)
 
 /** Look parameters shared by every molecular visual (functions of s). */
 export function inwardLook(s: number) {
-  const sat = 1 - 0.75 * smooth(-6.7, -10.5, s)
+  // The warmth fades slowly (C1 review: never to grey): at most a third of the saturation goes.
+  const sat = 1 - 0.3 * smooth(-6.7, -11, s)
   // The depth cue's colour goes from the nucleoplasm to the empty background (renderer.ts BG,
   // linear), so when the chromatin leaves (s = −10.4) nothing is left that differs from it.
   const t = smooth(-8.5, -10.2, s)

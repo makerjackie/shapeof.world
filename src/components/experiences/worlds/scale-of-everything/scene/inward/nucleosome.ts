@@ -25,8 +25,9 @@ const srgb = (hex: number): [number, number, number] =>
     return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4
   }) as [number, number, number]
 
-/** Group colours: DNA backbone, DNA bases, H3, H4, H2A, H2B (sRGB hex → linear). */
-export const GROUP_COLOURS = [0xe8d3b0, 0xd9b98a, 0xc98d7a, 0xb8786b, 0xd1a089, 0xbf8f84].map(srgb)
+/** Group colours: DNA backbone, DNA bases, H3, H4, H2A, H2B (sRGB hex → linear). The backbone is
+ * ochre and the bases pale cream (Goodsell's DNA), so the two grooves of the helix read at a glance. */
+export const GROUP_COLOURS = [0xd38a4c, 0xf1e0bd, 0xc98d7a, 0xb8786b, 0xd1a089, 0xbf8f84].map(srgb)
 /** Nucleoplasm behind the chromatin (dark plum-brown). */
 export const NUCLEOPLASM = srgb(0x2a1c1c)
 
