@@ -344,9 +344,11 @@
 	font-size: 16px;
 	width: 100%;
 }
+/* Tight cells: the acceleration column stays inside the panel in English and at 150 % zoom
+ * (r4 play review: "−35.7" and "m/s²" were cut off). */
 .rl-forces th,
 .rl-forces td {
-	padding: 3px 6px;
+	padding: 3px 4px;
 	text-align: right;
 	font-weight: 400;
 	white-space: nowrap;
@@ -1578,12 +1580,17 @@
 	.rl-world.is-guided .rl-hud {
 		padding-bottom: 64px;
 	}
-	/* The tour caption stands where the readouts strip would run into it. */
-	.rl-world.is-guided .rl-readouts {
-		display: none;
+	/* The tour sideways (r4 play review: act 7 printed over the window panel and the readouts):
+	 * a wider, higher caption, so a 390 px tall screen holds it in fewer lines, and nothing of the
+	 * world's under it; the caption carries the words, the panels wait for after the tour. */
+	.rl-world .guide-tour .guide-stage-copy {
+		--guide-stage-width: min(660px, 74vw);
+		--guide-stage-top: calc(var(--rl-top) - 6px);
 	}
-	.rl-world.is-guided .rl-panel {
-		max-height: var(--rl-guide-room, calc(100vh - var(--rl-top) - var(--rl-hud-h, 150px) - 12px));
+	.rl-world.is-guided .rl-readouts,
+	.rl-world.is-guided .rl-panel,
+	.rl-world.is-guided .rl-scroll-extras {
+		display: none;
 	}
 	/* Sideways the classroom card sits at the top left and scrolls under its own header; an open
 	 * panel takes the rest of the width beside it. */

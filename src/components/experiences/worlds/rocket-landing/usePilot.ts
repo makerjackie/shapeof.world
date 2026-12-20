@@ -363,7 +363,10 @@ export function usePilot(host: PilotHost) {
           s.resultShown
             ? null
             : run.level === 2
-              ? s.percent
+              ? // A replayed attempt shows its own throttle; a live one shows the setting at once.
+                run.outcome !== null && point.firing
+                ? point.throttle * 100
+                : s.percent
               : point.firing
                 ? point.throttle * 100
                 : run.level === 1 && run.ignition === null
@@ -419,7 +422,20 @@ export function usePilot(host: PilotHost) {
       },
       state: () => {
         const s = session.current
-        return s && { clock: s.clock, level: s.level, ignition: s.run.ignition, outcome: s.run.outcome, end: s.run.end, percent: s.percent, paused: s.paused }
+        return (
+          s && {
+            clock: s.clock,
+            level: s.level,
+            ignition: s.run.ignition,
+            outcome: s.run.outcome,
+            outcomeTime: s.run.outcomeTime,
+            touchdown: s.run.touchdown,
+            stop: s.run.stop,
+            end: s.run.end,
+            percent: s.percent,
+            paused: s.paused,
+          }
+        )
       },
       ignite: (t: number) => {
         const s = session.current
@@ -429,6 +445,11 @@ export function usePilot(host: PilotHost) {
         }
       },
       percent: (value: number) => setPercent(value),
+      /** The link the copy button would give (to test that it restores the attempt). */
+      link: () => {
+        const state = shareState()
+        return state ? withShareState(window.location.href, encodeShareState(state)) : null
+      },
       play: () => {
         const s = session.current
         if (!s) return
@@ -454,7 +475,7 @@ export function usePilot(host: PilotHost) {
     return () => {
       delete (window as unknown as { __rlPilot?: typeof handle }).__rlPilot
     }
-  }, [active, publish, setPercent])
+  }, [active, publish, setPercent, shareState])
 
   // Keys while playing: capture phase, ahead of the world's other keys and the shell's.
   useEffect(() => {
