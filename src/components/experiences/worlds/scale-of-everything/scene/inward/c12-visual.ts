@@ -113,7 +113,8 @@ export const c12Visual: VisualFactory = (_draw: FrameDraw, ctx: VisualContext) =
     // Front to back.
     const view = nucleons.map((n) => {
       const p = n.p
-      const v: [number, number, number] = [M[0] * p[0] + M[4] * p[1] + M[8] * p[2] + M[12], M[1] * p[0] + M[5] * p[1] + M[9] * p[2] + M[13], M[2] * p[0] + M[6] * p[1] + M[10] * p[2] + M[14]]
+      // Laid out in view axes (schematic: the model faces the viewer, c12.ts).
+      const v: [number, number, number] = [M[12] + k * p[0], M[13] + k * p[1], M[14] + k * p[2]]
       return { v, proton: n.proton }
     })
     view.sort((a, b) => b.v[2] - a.v[2])

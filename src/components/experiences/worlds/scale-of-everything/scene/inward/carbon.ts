@@ -191,7 +191,11 @@ void main() {
     float bb = perp * uBohrPerView * scale;
     float zz = b * uBohrPerView * scale;
     float F = columnFromEye(bb, zz) / scale;
-    float a = 1.0 - exp(-uKappa * F / uF0);
+    // 1 − (1 + c·x)^−0.6 (α = ½ at the van der Waals column when κ = 1, as 1 − e^−x·ln2 was): it
+    // saturates slowly, so the dense core keeps its gradient instead of a flat bright disc.
+    float a = 1.0 - pow(1.0 + 3.1375 * uKappa * F / uF0, -0.6);
+    // Dither (the column comes from a 64² table; 8-bit output bands without it).
+    a = clamp(a + (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) / 255.0, 0.0, 1.0);
     // The cloud keeps a warm cast (the electron density is drawn in the world's warm light).
     vec3 cloud = mix(vColor, vec3(0.80, 0.62, 0.46), 0.5 * uSoft);
     soft = vec4(cloud * a, a);
@@ -200,7 +204,11 @@ void main() {
   if (o.a < 0.002) discard;
   vec3 col = o.rgb / o.a;
   float fog = exp(-max(0.0, max(b, 0.0) - 1.0) / uFogLength);
-  col = mix(uFogColor, col, fog);
+  // Hard atoms take the depth cue's colour; clouds fade into the ground instead (a far cloud seen
+  // through the near one must not turn into a dark speck).
+  col = mix(uFogColor, col, mix(fog, 1.0, uSoft));
+  o *= mix(1.0, fog, uSoft);
+  if (o.a < 0.002) discard;
   float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
   col = mix(vec3(lum), col, uSat);
   gl_FragDepth = depth;

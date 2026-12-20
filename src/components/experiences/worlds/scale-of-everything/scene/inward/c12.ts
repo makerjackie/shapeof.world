@@ -8,7 +8,8 @@
  * al., PRL 109, 252501 (2012) for the cluster structure). The cluster size is the ⁴He
  * point-proton rms radius √(1.6755² − 0.84075²) ≈ 1.449 fm; the triangle is then scaled so
  * the charge radius √(⟨R²⟩ₚ + rₚ²) equals the measured 2.4702 fm (Angeli & Marinova 2013).
- * Labelled 示意 (schematic) in the world.
+ * Labelled 示意 (schematic) in the world. The model is laid out facing the viewer (its z axis is
+ * the view axis, c12-visual.ts), each cluster turned about z only, so the twelve can be counted.
  */
 import { C12_CHARGE_RADIUS_M, PROTON_CHARGE_RADIUS_M } from '../../engine/inward-graph'
 import { rng } from '../../engine/probes'
@@ -55,10 +56,11 @@ export function c12Nucleons(): Nucleon[] {
     for (let k = 0; k < 3; k++) {
       const ang = (k * 2 * Math.PI) / 3 + 0.3
       const c: [number, number, number] = [d * Math.cos(ang), d * Math.sin(ang), (k - 1) * 0.12]
-      const axis = [rr() - 0.5, rr() - 0.5, rr() - 0.5]
-      const al = Math.hypot(axis[0], axis[1], axis[2])
-      const th = rr() * Math.PI
-      const q: [number, number, number, number] = [(axis[0] / al) * Math.sin(th / 2), (axis[1] / al) * Math.sin(th / 2), (axis[2] / al) * Math.sin(th / 2), Math.cos(th / 2)]
+      // Each cluster turned only about the view axis (z), so its tetrahedron projects to a square:
+      // the four nucleons stay apart on screen and all twelve can be counted (C1 review). The
+      // square's sides face the centre, which keeps the clusters' inner nucleons apart too.
+      const th = ang + 0.08 * (rr() - 0.5)
+      const q: [number, number, number, number] = [0, 0, Math.sin(th / 2), Math.cos(th / 2)]
       tet.forEach((v, i) => {
         const w = rotate(v, q)
         out.push({ p: [c[0] + w[0], c[1] + w[1], c[2] + w[2]], proton: i % 2 === 0 })
