@@ -547,9 +547,14 @@
 		top: calc(var(--rl-top) - 6px);
 		right: var(--rl-edge);
 		width: min(450px, 50vw);
-		max-height: calc(100vh - var(--rl-top) - 8px);
+		/* Down to the row of buttons, clear of the footnote line. */
+		max-height: calc(100% - var(--rl-top) - 24px);
 	}
-	.rl-world.has-result .rl-pilot-stick {
+	/* With the result open the card takes the right half: the readouts (the card has the
+	 * numbers), the stick and the camera buttons step aside; play, speeds and restart stay. */
+	.rl-world.has-result .rl-pilot-stick,
+	.rl-world.has-result .rl-pilot-readouts,
+	.rl-world.has-result .rl-pilot-cams {
 		visibility: hidden;
 	}
 	/* Sideways the world's panels hang above the readouts; the result card keeps its own box. */
