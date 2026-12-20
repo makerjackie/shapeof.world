@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import type { StackFile } from './czs'
 import { isNoHit, pickScene, pickStack, topOf, traceRay } from './pick'
 import { STACK } from './sky130'
-import { STACK_TOP } from './StackRuler'
+import { CONDUCTOR_TOTAL, HOLE_TOTAL, STACK_TOP } from './StackRuler'
 import { keepTogether } from './copy'
 
 /** The scene's own answer to "where does the tap's ray cross this height": world y = height × exag,
@@ -64,11 +64,29 @@ describe('tap to identify', () => {
     Object.assign(pickScene, { phase: 'card' })
     expect(pickStack(files, rayAt([105, 60, -100.5], [0, -1, 0], 3), all).id).toBe('outside')
   })
+  it('a tap on the mask strip also says what is seen through it (the latent image under the slit)', () => {
+    // Straight down 2 µm behind the slit at x 250: through the mask strip onto exposed resist.
+    Object.assign(pickScene, { shot: 'scan', exag: 3, phase: 'sweep', layer: 'met1', slit: 250 })
+    const hit = pickStack(files, rayAt([248, 60, -520], [0, -1, 0], 3), all)
+    expect(hit.id).toBe('mask')
+    expect(hit.note).toContain('潜像')
+    expect(hit.en?.note).toContain('latent image')
+  })
+  it('a contact on active area names both heights, each with its source', () => {
+    Object.assign(pickScene, { shot: 'cells', exag: 1 })
+    const hit = pickStack(files, rayAt([249, 0.75, -510.085], [1, -0.05, 0], 1), all)
+    expect(hit.note).toContain('0.61 µm')
+    expect(hit.note).toContain('0.936 µm')
+    expect(hit.en?.note).toContain('extraction model')
+  })
 })
 
 describe('height ruler and text', () => {
-  it('stands 6.63 µm from the silicon to the top of metal 5, 3.77 µm of it conductors', () => {
+  it('stands 6.63 µm from the silicon to the top of metal 5: 3.77 µm of wires, 2.86 µm of contacts and vias', () => {
     expect(STACK_TOP).toBeCloseTo(6.6311, 4)
+    expect(CONDUCTOR_TOTAL).toBeCloseTo(3.77, 6)
+    expect(HOLE_TOTAL).toBeCloseTo(2.8611, 4)
+    expect(Math.round(3600 / STACK_TOP / 10) * 10).toBe(540)
     const conductors = (['li1', 'met1', 'met2', 'met3', 'met4', 'met5'] as const).reduce((sum, id) => sum + STACK[id].z1 - STACK[id].z0, 0)
     expect(conductors).toBeCloseTo(3.77, 6)
   })
