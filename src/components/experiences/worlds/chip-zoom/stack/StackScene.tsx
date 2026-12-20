@@ -8,7 +8,8 @@ import {
   HalfFloatType, Sphere, SphereGeometry, SRGBColorSpace, Vector2, Vector3, Vector4, WebGLRenderTarget, type Material, type WebGLRenderer,
 } from 'three'
 import type { StackFile } from './czs'
-import { createStudio, DIE_BODY, DIE_PADS, DIE_RECT, dieGeometry, dieSideMaterial, dieTopMaterial, GLASS_TOP, placeBox, type DieTextures, type Studio as StudioLights } from './die'
+import { createStudio, DIE_BODY, DIE_PADS, DIE_RECT, dieGeometry, dieSideMaterial, dieTopMaterial, filmBlocks, GLASS_TOP, placeBox, type DieTextures, type Studio as StudioLights } from './die'
+import { FILM_GLSL } from './film'
 import { builtLayers, pickDie, pickStack, topOf, type PickHit } from './pick'
 import { createStackUniforms, prismGeometry, prismMaterials, rectTrap, sectionTraps, type GrowMode, type LayerLook, type StackUniforms } from './prism'
 import { cameraPath, coverFov, FIELD, flightSeconds, LIMITS, MASK, OPENING_MOVE, OPENING_SHOT, pathLift, poseFor, POSES, scanState, SCAN, SCAN_DISTANCE, SCAN_LAYER, SCAN_PREP, SCAN_STILL, windowOpen, ZOOM, zoomNeighbour, type CameraPath, type ScanPhase, type Shot, type ShotPose } from './shots'
@@ -371,55 +372,44 @@ function Studio({ view, shot }: { view: MutableRefObject<View>; shot: Shot }) {
   return null
 }
 
-/** Developer aid: ?czfilm=d0,amp,glow,sat for the field's film colour. */
+/** Developer aid: ?czfilm=glow,sat for the field's film colour. */
 const FILM_OVERRIDE = (() => {
   if (typeof window === 'undefined') return null
   const v = new URLSearchParams(window.location.search).get('czfilm')?.split(',').map(Number)
-  return v && v.length === 4 && v.every(Number.isFinite) ? v : null
+  return v && v.length === 2 && v.every(Number.isFinite) ? v : null
 })()
-/** The empty field between the wiring: silicon under its stack of glass. Its colour is the glass's
- * thin-film interference over silicon (one oxide film, n 1.46, over silicon, n ≈ 3.9: the classic
- * oxide colour chart), with a thickness that drifts slowly across the die, seen as a microscope's
- * light from above would show it (illustrative: the real stack is several films and much thicker).
- * Only its top: the sides are the die's own sawn faces. */
+/** The empty field between the wiring: silicon under its stack of glass, coloured by the glass's
+ * thin-film interference (film.ts: the same colours, block by block, as the whole-die picture around
+ * the window), seen as a microscope's light from above would show it. Only its top: the sides are the
+ * die's own sawn faces. */
 function Substrate({ uniforms, view }: { uniforms: StackUniforms; view: MutableRefObject<View> }) {
   const mesh = useMemo(() => {
     const geometry = new PlaneGeometry(640, 640)
     geometry.rotateX(-Math.PI / 2)
     geometry.translate(320, 0, -320)
-    const film = FILM_OVERRIDE ?? [360, 18, 0.6, 1.0]
+    const film = FILM_OVERRIDE ?? [0.6, 1.0]
     const material = new MeshStandardMaterial({ color: '#141a20', metalness: 0, roughness: 0.3, envMapIntensity: 0.6 })
     material.onBeforeCompile = (shader) => {
-      Object.assign(shader.uniforms, { uPool: uniforms.uFocus, uPoolDim: uniforms.uFocusDim, uFilm: { value: film }, uGlintPos: uniforms.uGlintPos, uGlintColor: uniforms.uGlintColor })
+      Object.assign(shader.uniforms, {
+        uPool: uniforms.uFocus, uPoolDim: uniforms.uFocusDim, uFilmLook: { value: film }, uBlocks: { value: filmBlocks() },
+        uGlintPos: uniforms.uGlintPos, uGlintColor: uniforms.uGlintColor,
+      })
       shader.vertexShader = 'varying vec2 vCzXY; varying vec3 vCzWorld;\n' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vCzXY = vec2(position.x, -position.z);')
         .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n vCzWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;')
-      shader.fragmentShader = /* glsl */`
+      shader.fragmentShader = FILM_GLSL + /* glsl */`
         varying vec2 vCzXY; varying vec3 vCzWorld;
-        uniform vec4 uPool; uniform float uPoolDim; uniform float uFilm[4]; uniform vec3 uGlintPos, uGlintColor;
-        float czH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-        float czN(vec2 p) { vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f);
-          return mix(mix(czH(i), czH(i + vec2(1, 0)), u.x), mix(czH(i + vec2(0, 1)), czH(i + vec2(1, 1)), u.x), u.y); }
-        // Reflectance of one oxide film on silicon at wavelength l (nm): Airy sum of two interfaces.
-        float czOxide(float d, float ct, float l) {
-          const float r1 = -0.187, r2 = -0.455;
-          float c = cos(12.566 * 1.46 * d * ct / l);
-          return (r1 * r1 + r2 * r2 + 2.0 * r1 * r2 * c) / (1.0 + r1 * r1 * r2 * r2 + 2.0 * r1 * r2 * c);
-        }
+        uniform vec4 uPool; uniform float uPoolDim; uniform float uFilmLook[2]; uniform vec3 uGlintPos, uGlintColor;
       ` + shader.fragmentShader.replace('#include <emissivemap_fragment>', /* glsl */`
         #include <emissivemap_fragment>
         {
           float ci = clamp(dot(normal, normalize(vViewPosition)), 0.05, 1.0);
-          float ct = sqrt(1.0 - (1.0 - ci * ci) / 2.13);
-          // Thickness drifts over hundreds of micrometres: broad bands of colour, never a speckle.
-          float d = uFilm[0] + uFilm[1] * (czN(vCzXY / 210.0) * 1.4 - 0.7) + 9.0 * sin(vCzXY.x / 260.0 + vCzXY.y / 330.0);
-          vec3 R = vec3(czOxide(d, ct, 640.0), czOxide(d, ct, 540.0), czOxide(d, ct, 455.0));
-          float grey = dot(R, vec3(0.333));
-          R = max(vec3(0.0), mix(vec3(grey), R, uFilm[3]));
+          vec3 R = czOxide(czThick(vCzXY), czInside(ci));
+          R = max(vec3(0.0), mix(vec3(dot(R, vec3(0.3333))), R, uFilmLook[1]));
           float away = smoothstep(uPool.z, uPool.w, distance(vCzXY, uPool.xy));
           float lit = 1.0 - away * uPoolDim;
           diffuseColor.rgb = R * 0.55;
           // The microscope's light from straight above: what makes the field read as coloured glass.
-          totalEmissiveRadiance += R * uFilm[2] * 0.42 * lit;
+          totalEmissiveRadiance += R * uFilmLook[0] * 0.42 * lit;
           // The glint's sheen on the glass (a broad, faint mirror image of it).
           if (uGlintColor.r > 0.0) {
             vec3 gv = normalize(cameraPosition - vCzWorld), gl = normalize(uGlintPos - vCzWorld), gh = normalize(gl + gv);
@@ -430,7 +420,7 @@ function Substrate({ uniforms, view }: { uniforms: StackUniforms; view: MutableR
         }
       `)
     }
-    material.customProgramCacheKey = () => 'cz-field-film-1'
+    material.customProgramCacheKey = () => 'cz-field-film-2'
     const m = new Mesh(geometry, material)
     // Metal hangs in (undrawn) dielectric at ×5: its shadow on the silicon would read as a mirror image.
     m.receiveShadow = false
@@ -1034,23 +1024,27 @@ type DieLook = {
   sweep: number; glass: number
   /** How much the boxes rise with the camera (0–1): the band stays on the die as the push climbs. */
   lift: number
+  /** Bright field (the microscope's light from above): top metal, deeper metal, glass over silicon. */
+  coax: [number, number, number]
 }
 const DIE_LOOK: DieLook = {
-  boxes: [[16, 28, 40, 1.4, 2.6, '#ffe3bf'], [74, 14, 7, 24, 1.2, '#afc6ff'], [-50, 48, 10, 5, 3, '#eaf1ff']],
-  key: [-52, 47, 1.6], rim: [112, 20, 1.1], ridge: 1, film: 1.6, bright: 1, sheen: 1, amb: 2, diff: 1, glint: 1, lod: 0.6, fine: 0.6, edge: 1, fall: 0.65,
-  sweep: 16, glass: 0.4, lift: 1,
+  // A narrow, dim sheen at the far edge (it no longer lies over the management area), a cool strip at
+  // the side, and the small box the met5 shoulders mirror, sweeping.
+  boxes: [[10, 21, 30, 0.9, 1.1, '#ffe3bf'], [74, 14, 7, 24, 1.2, '#afc6ff'], [-50, 48, 10, 5, 3, '#eaf1ff']],
+  key: [-52, 47, 1.6], rim: [112, 20, 1.1], ridge: 1, film: 1, bright: 1, sheen: 1, amb: 2, diff: 1, glint: 1, lod: 0.6, fine: 0.6, edge: 1, fall: 0.8,
+  sweep: 16, glass: 0.4, lift: 1, coax: [0.42, 0.2, 0.252],
 }
 const DIE_OVERRIDE = (() => {
   if (typeof window === 'undefined') return DIE_LOOK
   const raw = new URLSearchParams(window.location.search).get('czs')
   if (!raw) return DIE_LOOK
-  const look: DieLook = { ...DIE_LOOK, boxes: DIE_LOOK.boxes.map((b) => [...b] as DieLook['boxes'][number]) }
+  const look: DieLook = { ...DIE_LOOK, boxes: DIE_LOOK.boxes.map((b) => [...b] as DieLook['boxes'][number]), coax: [...DIE_LOOK.coax] }
   for (const part of raw.split('|')) {
     const [name, values] = part.split(':')
     const v = (values ?? '').split(',').map(Number)
     if (v.some((n) => !Number.isFinite(n))) continue
     if (/^b[012]$/.test(name) && v.length === 5) { const i = Number(name[1]); look.boxes[i] = [v[0], v[1], v[2], v[3], v[4], look.boxes[i][5]] }
-    else if ((name === 'key' || name === 'rim') && v.length === 3) look[name] = [v[0], v[1], v[2]]
+    else if ((name === 'key' || name === 'rim' || name === 'coax') && v.length === 3) look[name] = [v[0], v[1], v[2]]
     else if ((name === 'ridge' || name === 'film' || name === 'bright' || name === 'sheen' || name === 'amb' || name === 'diff' || name === 'glint' || name === 'lod' || name === 'fine' || name === 'edge' || name === 'fall' || name === 'sweep' || name === 'glass' || name === 'lift') && v.length === 1) look[name] = v[0]
   }
   return look
@@ -1111,6 +1105,7 @@ function Die({ textures, uniforms, view, moving }: { textures: DieTextures; unif
     top.uniforms.uDiffuse.value = look.diff
     top.uniforms.uGlint.value = look.glint
     top.uniforms.uLodBias.value = look.lod
+    ;(top.uniforms.uCoax.value as Vector3).set(look.coax[0], look.coax[1], look.coax[2])
     ;(top.uniforms.uAmbient.value as Color).setRGB(0.035 * look.amb, 0.05 * look.amb, 0.06 * look.amb)
     side.uniforms.uBright.value = look.bright
     const fog = scene.fog as Fog | null

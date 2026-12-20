@@ -88,7 +88,7 @@ export function fitPose(pose: ShotPose, aspect: number): ShotPose {
 export const LIMITS = { minElevation: 16, maxElevation: 74, minZoom: 0.5, maxZoom: 1.9 }
 /** Zoom range per shot (multiples of the shot's distance). Zooming on past either end moves
  * along the chain: the whole die, its corner, a standard cell. */
-export const ZOOM: Record<Shot, [number, number]> = { die: [0.42, 1.6], corner: [0.35, 2.2], cells: [0.4, 1.9], scan: [0.5, 1.9] }
+export const ZOOM: Record<Shot, [number, number]> = { die: [0.42, 1.15], corner: [0.35, 2.2], cells: [0.4, 1.9], scan: [0.5, 1.9] }
 export const ZOOM_CHAIN: Shot[] = ['die', 'corner', 'cells']
 export function zoomNeighbour(shot: Shot, direction: 1 | -1): Shot | null {
   const i = ZOOM_CHAIN.indexOf(shot)

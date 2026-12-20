@@ -7,12 +7,12 @@ import type { Shot } from './shots'
  * so a near-white highlight slides along the power ring's wires (window frame, µm). It rides the
  * centre line of the ring's bundle: along the bottom edge, round the 45° chamfer, up the right side,
  * and back, slowing at both ends like a pendulum. */
-export const GLINT_PATH: [number, number][] = [[250, 151], [455, 151], [487, 183], [487, 360]]
+export const GLINT_PATH: [number, number][] = [[215, 151], [455, 151], [487, 183], [487, 250]]
 /** Seconds for one swing there and back; light height above the tops (µm, as drawn); intensity. */
-export const GLINT = { period: 28, height: 400, intensity: 0.2, color: '#fff1dc' }
+export const GLINT = { period: 24, height: 420, intensity: 0.26, color: '#ffeccf' }
 /** Where the glint starts (seconds into its swing): approaching the chamfer, so the opening's
  * first frame (the poster) already has it there. */
-export const GLINT_T0 = 0.2 * GLINT.period
+export const GLINT_T0 = 0.24 * GLINT.period
 
 export function pathLength(path: [number, number][]) {
   let length = 0

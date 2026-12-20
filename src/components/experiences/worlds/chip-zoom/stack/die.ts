@@ -3,6 +3,7 @@ import {
   ShaderMaterial, Texture, UnsignedByteType, Vector2, Vector3, Vector4, type IUniform,
 } from 'three'
 import dieInfo from './data/die/die.json'
+import { FILM_GLSL } from './film'
 import { STACK, SURFACE } from './sky130'
 
 /** The whole Caravel die (3588 × 5188 µm) seen from above, as greyscale images written
@@ -48,6 +49,10 @@ export const DIE_BLOCKS = {
   user: shift(INFO.blocksUm.user[0]),
   ram: INFO.blocksUm.ram.map(shift),
   housekeeping: shift(INFO.blocksUm.housekeeping[0]),
+}
+/** The blocks' rectangles in the order the film shader reads them: user, three RAMs, housekeeping, core. */
+export function filmBlocks() {
+  return [DIE_BLOCKS.user, ...DIE_BLOCKS.ram, DIE_BLOCKS.housekeeping, DIE_BLOCKS.core].map((r) => new Vector4(...r))
 }
 /** Top of the passivation, drawn about 1 µm above metal 5 (illustrative; see SOURCES.md). */
 export const GLASS_TOP = STACK.met5.z1 + 1.0
@@ -188,7 +193,7 @@ export function dieTopMaterial(textures: DieTextures, studio: Studio, shared: { 
   const pads = DIE_PADS.slice(0, 64).map(([x0, y0, x1, y1]) => new Vector4(x0, y0, x1, y1))
   while (pads.length < 64) pads.push(new Vector4(1e9, 1e9, 1e9, 1e9))
   const [w, h] = [textures.size[0] * textures.texel, textures.size[1] * textures.texel]
-  const blocks = [DIE_BLOCKS.user, ...DIE_BLOCKS.ram, DIE_BLOCKS.housekeeping, DIE_BLOCKS.core].map((r) => new Vector4(...r))
+  const blocks = filmBlocks()
   const uniforms: DieUniforms = {
     tM5: { value: textures.maps.m5 }, tM4: { value: textures.maps.m4 }, tM3: { value: textures.maps.m3 },
     tM2: { value: textures.maps.m2 }, tM1: { value: textures.maps.m1 }, tFE: { value: textures.maps.fe },
@@ -211,6 +216,8 @@ export function dieTopMaterial(textures: DieTextures, studio: Studio, shared: { 
     uRidge: { value: 1 }, uFilm: { value: 1 }, uBright: { value: 1 }, uFogColor: { value: new Color('#0b1116') }, uFog: { value: new Vector2(1e9, 2e9) },
     uSheen: { value: 1 }, uAmbient: { value: new Color(0.035, 0.05, 0.06) }, uDiffuse: { value: 1 }, uGlint: { value: 1 }, uLodBias: { value: 0.6 },
     uFine: { value: 0.6 }, uEdge: { value: 1 }, uGlass: { value: 0.4 },
+    // The microscope's light from straight above (bright field): top metal, deeper metal, glass over silicon.
+    uCoax: { value: new Vector3(0.42, 0.2, 0.252) },
     // Far-end falloff: from (distance) to (distance), down to a factor.
     uFall: { value: new Vector3(1e9, 2e9, 1) },
   }
@@ -226,12 +233,12 @@ export function dieTopMaterial(textures: DieTextures, studio: Studio, shared: { 
         vec4 w = modelMatrix * vec4(p, 1.0); vWorld = w.xyz;
         gl_Position = projectionMatrix * viewMatrix * w;
       }`,
-    fragmentShader: ENV_GLSL + /* glsl */`
+    fragmentShader: ENV_GLSL + FILM_GLSL + /* glsl */`
       uniform sampler2D tM5, tM4, tM3, tM2, tM1, tFE, tRX, tRY;
       uniform vec4 uTex, uDie, uWindow;
       uniform vec2 uTexSize, uL0Size;
       uniform vec4 uPads[64];
-      uniform vec4 uBlocks[6];
+      uniform vec3 uCoax;
       uniform int uPadCount;
       uniform float uWindowOpen, uFeather, uRidge, uFilm, uBright, uSheen, uDiffuse, uGlint, uLodBias, uFine, uDensLod, uEdge, uGlass;
       uniform vec3 uKeyDir, uKeyColor, uRimDir, uRimColor, uFogColor, uAmbient, uFall;
@@ -298,32 +305,19 @@ export function dieTopMaterial(textures: DieTextures, studio: Studio, shared: { 
         float NoV = max(V.y, 0.02);
         vec3 R = reflect(-V, N);
         float cosT = sqrt(max(0.0, 1.0 - (1.0 - NoV * NoV) / 2.56));
-        // Blocks of the layout (illustrative film thicknesses, nm): the user area is quiet glass over an
-        // empty die with its power grid; the management logic, its RAM and housekeeping each get a tint.
-        float user = czIn(vXY, uBlocks[0], 10.0);
-        float ram = max(max(czIn(vXY, uBlocks[1], 6.0), czIn(vXY, uBlocks[2], 6.0)), czIn(vXY, uBlocks[3], 6.0));
-        float hk = czIn(vXY, uBlocks[4], 6.0);
-        float core = czIn(vXY, uBlocks[5], 12.0);
-        float logic = core * (1.0 - user) * (1.0 - ram) * (1.0 - hk);
-        float ring = 1.0 - core;
-        float base = 470.0 * user + 720.0 * ram + 660.0 * hk + 600.0 * logic + 540.0 * ring;
-        float strength = 0.7 * user + 1.2 * ram + 1.0 * hk + 1.0 * logic + 0.7 * ring;
-        // Polishing leaves the glass thinner over dense wiring (sampled ~56 µm wide), plus a slow
-        // change across the die, so the colours sweep (illustrative).
-        float dens = textureLod(tM5, uv, uDensLod).r * 0.5 + textureLod(tM4, uv, uDensLod).r
-          + (textureLod(tM3, uv, uDensLod).r + textureLod(tM2, uv, uDensLod).r + textureLod(tM1, uv, uDensLod).r) * 0.8
-          + textureLod(tFE, uv, uDensLod).r * 0.5;
-        vec2 q = (vXY - uDie.xy) / (uDie.zw - uDie.xy);
-        float dd = (0.45 - dens) * 220.0 + 60.0 * sin(q.x * 2.2 + q.y * 3.1 + 0.6) + 30.0 * sin(q.y * 7.0 - q.x * 1.3);
-        float fs = uFilm * strength;
+        // The glass's colour, by block of the layout (see film.ts): the same function as the corner's
+        // real 3D window, so the two meet without a seam. Deeper metal is seen through more of it.
+        vec3 film = czOxide(czThick(vXY), cosT);
+        vec3 tint = film / max(dot(film, vec3(0.3333)), 1e-3);
+        float fs = uFilm;
         vec3 al = vec3(0.92, 0.91, 0.88);
-        vec3 k5 = al * czFilm(base * 0.5 + dd * 0.2, cosT, 0.06 * fs);
-        vec3 k4 = al * 0.86 * czFilm(base * 0.9 + dd * 0.5, cosT, 0.14 * fs);
-        vec3 k3 = al * 0.74 * czFilm(base * 1.05 + dd * 0.6, cosT, 0.22 * fs);
-        vec3 k2 = al * 0.66 * czFilm(base * 1.2 + dd * 0.7, cosT, 0.26 * fs);
-        vec3 k1 = al * 0.60 * czFilm(base * 1.3 + dd * 0.8, cosT, 0.28 * fs);
-        vec3 kfe = vec3(0.24, 0.20, 0.18) * czFilm(base + dd, cosT, 0.50 * fs);
-        vec3 kf = vec3(0.13, 0.16, 0.19) * czFilm(base + dd, cosT, 0.42 * fs);
+        vec3 k5 = al * mix(vec3(1.0), tint, 0.10 * fs);
+        vec3 k4 = al * 0.9 * mix(vec3(1.0), tint, 0.2 * fs);
+        vec3 k3 = al * 0.76 * mix(vec3(1.0), tint, 0.38 * fs);
+        vec3 k2 = al * 0.68 * mix(vec3(1.0), tint, 0.48 * fs);
+        vec3 k1 = al * 0.62 * mix(vec3(1.0), tint, 0.55 * fs);
+        vec3 kfe = film * 1.15;
+        vec3 kf = film;
         // One reflected ray for everything flat: the buried metal mirrors the studio through the glass.
         vec3 sharp = czEnv(R, 0.05), soft = czEnv(R, 0.3), rough = czEnv(R, 0.7);
         vec3 metal = (c5 * k5 + c4 * k4) * sharp + (c3 * k3 + c2 * k2 + c1 * k1) * soft;
@@ -339,15 +333,21 @@ export function dieTopMaterial(textures: DieTextures, studio: Studio, shared: { 
         col += ((1.0 - slope) * glass + rx * sx + ry * sy) * uSheen;
         // A little light from everywhere, so the parts that mirror the dark studio still read.
         col += uAmbient * (c5 * k5 + c4 * k4 + c3 * k3 + c2 * k2 + c1 * k1 + cfe * kfe * 1.6 + cf * kf * 1.4);
+        // Bright field: the microscope's light from straight above makes the top aluminium silver
+        // everywhere (not only where it mirrors a lamp) and the glass show its colour.
+        col += (c5 * k5 + c4 * k4) * uCoax.x + (c3 * k3 + c2 * k2 + c1 * k1) * uCoax.y + (cfe * kfe + cf * kf) * uCoax.z;
         // The key light skims the surface: diffuse on the rough front end.
         float NoL = max(uKeyDir.y, 0.0);
         col += uKeyColor * NoL * (cfe * 0.10 + cf * 0.03 + (c3 + c2 + c1) * 0.05) * uDiffuse;
         // Pads: bare aluminium in the glass cut, satin, with a bright step at the edge of the opening.
         if (pad > 0.5) {
           vec3 bare = vec3(0.80, 0.79, 0.76);
-          col = bare * (czEnv(R, 0.42) * 0.95 + uKeyColor * NoL * 0.3 + 0.03);
+          col = bare * (czEnv(R, 0.42) * 0.95 + uKeyColor * NoL * 0.3 + uCoax.x * 1.1 + 0.03);
           float px = max(fwidth(vXY.x), 1e-3);
-          col += (uKeyColor * 0.5 + uRimColor * 0.3) * (1.0 - smoothstep(0.0, 1.5 * px + 0.8, padEdge)) * 0.45;
+          // The opening is a step down through the glass: a shaded band just inside its edge, then the
+          // bright lip of the cut.
+          col *= mix(0.55, 1.0, smoothstep(0.0, 3.5 + 2.0 * px, padEdge));
+          col += (uKeyColor * 0.5 + uRimColor * 0.3) * (1.0 - smoothstep(0.0, 1.5 * px + 0.8, padEdge)) * 0.6;
         }
         // The die's rim: a crisp line about a pixel wide, only where an edge faces the key or the rim light.
         {
