@@ -383,27 +383,42 @@ export function ignitionWindow(
 }
 
 /**
- * One landing burn flown by the guidance of the reference flight (mission.ts, vertical part):
- * every step it asks for the deceleration that reaches `touchdownSpeed` exactly at the deck,
- * a = (v² − v_td²) / 2h, and sets the throttle for it within the engine's range. The real
- * stage, propellant included.
+ * The throttle the guidance of the reference flight (mission.ts, vertical part) asks for in
+ * state `s`: the deceleration that reaches `touchdownSpeed` exactly at the deck,
+ * a = (v² − v_td²) / 2h, turned into a throttle within the engine's range.
  */
-export function guidedBurn(initial: Vertical, setup: LandingSetup = DEFAULT_LANDING, touchdownSpeed = MISSION.touchdownSpeed): LandingResult {
+export function guidanceThrottle(s: Vertical, setup: LandingSetup = DEFAULT_LANDING, touchdownSpeed = MISSION.touchdownSpeed): number {
   const vehicle = setup.vehicle
   const { propulsion } = vehicle
+  const sink = Math.max(0, -s.v)
+  const need = Math.min(40, Math.max(0, (sink * sink - touchdownSpeed * touchdownSpeed) / (2 * Math.max(s.h, 0.02))))
+  const drag = sink > 0 ? aeroAt(vehicle, s.h, sink).dragForce * (vehicle.retroDragFactor ?? 1) : 0
+  const thrust = s.m * (need + gravityAt(s.h)) - drag
+  const kappa = (thrust / setup.engines + ambientPressure(Math.max(0, s.h)) * propulsion.exitArea) / propulsion.thrustVacuum
+  return Math.min(1, Math.max(propulsion.minThrottle, kappa))
+}
+
+/**
+ * One landing burn flown by the guidance of the reference flight (`guidanceThrottle`): every step
+ * it asks for the deceleration that reaches `touchdownSpeed` exactly at the deck and sets the
+ * throttle for it within the engine's range. The real stage, propellant included. `onStep` sees
+ * every step's starting state, the throttle held over it and the time since ignition.
+ */
+export function guidedBurn(
+  initial: Vertical,
+  setup: LandingSetup = DEFAULT_LANDING,
+  touchdownSpeed = MISSION.touchdownSpeed,
+  onStep?: (state: Vertical, throttle: number, time: number) => void,
+): LandingResult {
+  const vehicle = setup.vehicle
   let state = initial
   let time = 0
-  const commanded = (s: Vertical): Burn => {
-    const sink = Math.max(0, -s.v)
-    const need = Math.min(40, Math.max(0, (sink * sink - touchdownSpeed * touchdownSpeed) / (2 * Math.max(s.h, 0.02))))
-    const drag = sink > 0 ? aeroAt(vehicle, s.h, sink).dragForce * (vehicle.retroDragFactor ?? 1) : 0
-    const thrust = s.m * (need + gravityAt(s.h)) - drag
-    const kappa = (thrust / setup.engines + ambientPressure(Math.max(0, s.h)) * propulsion.exitArea) / propulsion.thrustVacuum
-    return { engines: setup.engines, throttle: Math.min(1, Math.max(propulsion.minThrottle, kappa)) }
-  }
+  const commanded = (s: Vertical): Burn => ({ engines: setup.engines, throttle: guidanceThrottle(s, setup, touchdownSpeed) })
   for (let i = 0; i < 1e6; i++) {
     // Hold each command for the whole step, as the reference flight does.
-    const next = stepVertical(state, setup.dt, commanded(state), vehicle)
+    const command = commanded(state)
+    onStep?.(state, command.throttle, time)
+    const next = stepVertical(state, setup.dt, command, vehicle)
     const groundK = next.h <= 0 ? state.h / (state.h - next.h) : Infinity
     const stopK = next.v >= 0 ? -state.v / (next.v - state.v) : Infinity
     if (groundK <= 1 || stopK <= 1) {
