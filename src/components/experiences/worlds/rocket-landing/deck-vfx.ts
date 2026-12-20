@@ -383,9 +383,15 @@ const TUNE = (() => {
 })()
 const DEBUG = typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('rlvfxdebug')
 /** Flame light of the books at full fire, relative to the sun's light. */
-const FLAME_GAIN = { side: 1.5, top: 1.2 }
+const FLAME_GAIN = { side: 2.4, top: 1.9 }
+/**
+ * The sheet's size against deckFireReach: 1.3 x reach / the simulated reach, so at touchdown the
+ * bright sheet is about 10 m in radius (the photographs: three to four stage diameters for the
+ * bright pool, licks and glowing steam further out).
+ */
+export const SHEET_SCALE = { gain: 1.3, min: 0.6, max: 3.4 }
 
-export function buildDeckVfx(quality: DeckVfxQuality) {
+export function buildDeckVfx(quality: DeckVfxQuality, renderer?: T.WebGLRenderer) {
   const high = quality === 'high'
   const off = quality === 'off'
   const base = `${VFX_ASSET_BASE}${high ? '' : '1k/'}`
@@ -506,6 +512,7 @@ export function buildDeckVfx(quality: DeckVfxQuality) {
   // dispose it once while it is still in use): the next update() loads them again.
   let loading = false
   let generation = 0
+  const pending: Array<T.Texture> = []
   function startLoading() {
     if (loading || off) return
     loading = true
@@ -528,7 +535,10 @@ export function buildDeckVfx(quality: DeckVfxQuality) {
         puffMaterial.uniforms.fbA.value = p.a
         puffMaterial.uniforms.fbB.value = p.b
         puffMaterial.uniforms.lightScale.value = PUFF.lightScale
-        ready = true
+        // Upload to the GPU one atlas a frame before switching over (all six at once, with their
+        // mipmaps, held one frame for about 80 ms where the fire first appeared).
+        pending.push(s.a, s.b, t.a, t.b, p.a, p.b)
+        if (!renderer) ready = true
       })
       .catch((error: unknown) => {
         if (mine !== generation) return
@@ -745,7 +755,7 @@ export function buildDeckVfx(quality: DeckVfxQuality) {
       dataArray[n * 4] = size
       dataArray[n * 4 + 1] = p.rot
       // Thinner as it grows old and spreads (a haze, not a cloud bank).
-      dataArray[n * 4 + 2] = Math.min(1, p.opacity * fadeIn * fadeOut * (1 - 0.5 * u) * TUNE.puff)
+      dataArray[n * 4 + 2] = Math.min(1, 1.15 * p.opacity * fadeIn * fadeOut * (1 - 0.5 * u) * TUNE.puff)
       // The billow plays over the life (a little faster for some).
       dataArray[n * 4 + 3] = Math.min(PUFF.frames - 1.001, (p.start + (1 - p.start) * u * p.rate) * (PUFF.frames - 1))
       const dx = p.x - input.emitter.center.x
@@ -790,6 +800,10 @@ export function buildDeckVfx(quality: DeckVfxQuality) {
 
   function update(input: DeckVfxInput) {
     startLoading()
+    if (pending.length > 0 && renderer) {
+      renderer.initTexture(pending.shift() as T.Texture)
+      if (pending.length === 0) ready = true
+    }
     if (DEBUG) {
       const w = window as unknown as { __rlvfxState: unknown }
       w.__rlvfxState = { loading, ready, failed, off, nearShip: input.nearShip, fire: input.deckFire }
@@ -818,7 +832,7 @@ export function buildDeckVfx(quality: DeckVfxQuality) {
     top.visible = showFire
     if (showFire) {
       // The sheet grows as the stage comes down: the simulated sheet at its reach, scaled.
-      const scale = Math.max(0.6, Math.min(2.6, input.emitter.reach / FIRE_SIDE.reach)) * TUNE.sheet
+      const scale = Math.max(SHEET_SCALE.min, Math.min(SHEET_SCALE.max, (SHEET_SCALE.gain * input.emitter.reach) / FIRE_SIDE.reach)) * TUNE.sheet
       const frame = (input.fxTime * FIRE_SIDE.fps) % FIRE_SIDE.frames
       fireLight = emitMeanAt(FIRE_SIDE, frame)
       const dx = camLocal.x - center.x
@@ -841,7 +855,7 @@ export function buildDeckVfx(quality: DeckVfxQuality) {
         u.sunDir.value.copy(sunShip)
         u.sunColor.value.set(input.sunColor.r, input.sunColor.g, input.sunColor.b)
         u.skyColor.value.copy(sky)
-        u.glowColor.value.set(1, 0.42, 0.12).multiplyScalar(0.9 * sunE * fire * gain * TUNE.glow)
+        u.glowColor.value.set(1, 0.42, 0.12).multiplyScalar(2 * sunE * fire * gain * TUNE.glow)
         u.emitGain.value = flameGain * sunE * gain * TUNE.flame
         u.sunColor.value.multiplyScalar(TUNE.smoke)
         u.skyColor.value.multiplyScalar(TUNE.smoke)
@@ -872,7 +886,7 @@ export function buildDeckVfx(quality: DeckVfxQuality) {
       u.upView.value.set(0, 1, 0).transformDirection(group.matrixWorld).transformDirection(view)
       u.sunColor.value.set(input.sunColor.r, input.sunColor.g, input.sunColor.b).multiplyScalar(TUNE.smoke)
       u.skyColor.value.copy(sky).multiplyScalar(TUNE.smoke)
-      u.fireColor.value.set(1, 0.5, 0.2).multiplyScalar(2.2 * sunE * fire * gain * TUNE.glow)
+      u.fireColor.value.set(1, 0.5, 0.2).multiplyScalar(4.8 * sunE * fire * gain * TUNE.glow)
       fireWorld.set(center.x, 1.5, center.z).applyMatrix4(group.matrixWorld).applyMatrix4(view)
       u.fireView.value.copy(fireWorld)
       setOccluders(u, input)
@@ -901,6 +915,7 @@ export function buildDeckVfx(quality: DeckVfxQuality) {
       generation++
       ready = false
       loading = false
+      pending.length = 0
       disposeFlipbook(books.side)
       disposeFlipbook(books.top)
       disposeFlipbook(books.puff)
