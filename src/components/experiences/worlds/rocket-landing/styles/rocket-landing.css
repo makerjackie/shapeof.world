@@ -149,6 +149,18 @@
 .rl-heading .rl-note-top {
 	display: none;
 }
+/* The opening film's first shot is a drone that does not exist: said on the picture. */
+.rl-shot-tag {
+	display: block;
+	width: fit-content;
+	margin: 0 0 5px;
+	padding: 1px 8px;
+	border: 1px solid rgba(255, 209, 102, 0.6);
+	border-radius: 6px;
+	font-size: 16px;
+	line-height: 1.4;
+	color: var(--rl-gold);
+}
 
 /* The instrument column. */
 .rl-hud {
@@ -427,6 +439,35 @@
 	fill: rgba(185, 240, 194, 0.12);
 	stroke: rgba(185, 240, 194, 0.45);
 	stroke-dasharray: 3 3;
+}
+/* The window with half the drag kept (sensitivity): an outline only. */
+.rl-window-alt {
+	fill: none;
+	stroke: rgba(143, 211, 255, 0.75);
+	stroke-width: 1.5;
+	stroke-dasharray: 5 4;
+}
+/* Before the early end the limit is the propellant, not the 60 % line: grey, not blue. */
+.rl-chart-out {
+	fill: none;
+	stroke: rgba(244, 240, 232, 0.4);
+	stroke-width: 2;
+	stroke-dasharray: 5 4;
+}
+.rl-chart-label.rl-chart-end {
+	fill: #e4e0d7;
+}
+.rl-compare-sensitive {
+	margin: 6px 0 0;
+	color: #e4e0d7;
+}
+.rl-compare-sensitive b {
+	font-family: var(--rl-num);
+	font-weight: 600;
+}
+/* The close button stays at the right even if the title row wraps. */
+.rl-world .rl-compare .rl-panel-head .rl-panel-close {
+	margin-left: auto;
 }
 .rl-chart-limit {
 	stroke: rgba(244, 240, 232, 0.42);
@@ -768,20 +809,27 @@
 .rl-extras > button {
 	flex: 0 0 auto;
 }
+/* The row itself fades out at its end (no plate laid over the words), and the arrow sits in the
+ * faded part: no "看整个›行" (r4 visual and play reviews). */
+.rl-scroll[data-more='true'] > .rl-phases,
+.rl-scroll[data-more='true'] > .rl-cams,
+.rl-scroll[data-more='true'] > .rl-extras {
+	-webkit-mask-image: linear-gradient(to right, #000 calc(100% - 64px), transparent calc(100% - 22px));
+	mask-image: linear-gradient(to right, #000 calc(100% - 64px), transparent calc(100% - 22px));
+}
 .rl-scroll[data-more='true']::after {
 	content: '›';
 	position: absolute;
 	top: 0;
 	right: 0;
 	bottom: 0;
-	width: 44px;
+	width: 22px;
 	display: grid;
-	place-items: center end;
-	padding-right: 4px;
-	font-size: 24px;
+	place-items: center;
+	font-size: 26px;
 	line-height: 1;
 	color: #f4f0e8;
-	background: linear-gradient(to right, rgba(7, 9, 11, 0), rgba(7, 9, 11, 0.92) 55%);
+	text-shadow: var(--rl-shadow);
 	pointer-events: none;
 }
 .rl-dock-sub {
@@ -1074,9 +1122,6 @@
 	}
 	.rl-panel {
 		padding: 6px 12px 8px;
-	}
-	.rl-class-note {
-		display: none;
 	}
 }
 
@@ -1377,6 +1422,15 @@
 	}
 	.rl-world .rl-mobile-speed {
 		display: inline-block;
+		flex: 0 0 auto;
+		min-width: 48px;
+		padding: 6px 8px;
+		font-family: var(--rl-num);
+	}
+	/* Phones: the tour caption keeps its place; an open panel takes what is left above the
+	 * timeline (measured in RocketLanding.tsx). */
+	.rl-world.is-guided .rl-hud-row .rl-panel {
+		max-height: var(--rl-guide-room, 46vh);
 	}
 	.rl-footer {
 		justify-content: flex-start;
@@ -1523,6 +1577,13 @@
 	}
 	.rl-world.is-guided .rl-hud {
 		padding-bottom: 64px;
+	}
+	/* The tour caption stands where the readouts strip would run into it. */
+	.rl-world.is-guided .rl-readouts {
+		display: none;
+	}
+	.rl-world.is-guided .rl-panel {
+		max-height: var(--rl-guide-room, calc(100vh - var(--rl-top) - var(--rl-hud-h, 150px) - 12px));
 	}
 	/* Sideways the classroom card sits at the top left and scrolls under its own header; an open
 	 * panel takes the rest of the width beside it. */

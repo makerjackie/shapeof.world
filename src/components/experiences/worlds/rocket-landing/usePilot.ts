@@ -31,8 +31,18 @@ import type { ChartAttempt } from './PilotChart'
 import type { CameraMode } from './shots'
 import { STAGE1 } from './vehicle-spec'
 
-/** What a link can carry about an attempt (`pl`, `ig`, `th0`…, `res`, `ap`). */
-export type PilotLink = { level: PilotLevel; ignition: number | null; throttle: Array<ThrottleStep>; result: boolean; mine: boolean }
+/**
+ * What a link can carry about an attempt (`pl`, `ig`, `th0`…, `res`, `ap`); `atOutcome` (the
+ * classroom card) opens it paused where it stops or touches down rather than at its end.
+ */
+export type PilotLink = {
+  level: PilotLevel
+  ignition: number | null
+  throttle: Array<ThrottleStep>
+  result: boolean
+  mine: boolean
+  atOutcome?: boolean
+}
 
 const THROTTLE_KEYS = 8
 const THROTTLE_CHUNK = 60
@@ -142,7 +152,7 @@ export function usePilot(host: PilotHost) {
       s.percent = LEVEL2_START_PERCENT
       s.hold = 0
       s.resultShown = Boolean(link?.result && run.outcome !== null)
-      s.clock = link?.result && run.outcome !== null ? run.end : 0
+      s.clock = link?.result && run.outcome !== null ? (link.atOutcome ? (run.outcomeTime ?? run.end) : run.end) : 0
       s.last = performance.now()
       // A shared attempt and reduced motion wait for a press; otherwise the fall starts at once.
       s.paused = Boolean(link) || h.reducedMotion

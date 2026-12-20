@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { signed } from './format'
+import { fixed, signed } from './format'
 import { forceTable, kiloNewtons, thrustLean } from './force-panel'
 import { buildReferenceMission, forcesAt } from './mission'
 
@@ -105,5 +105,22 @@ describe('numbers written into the panel notes', () => {
     expect(curvature).toBeLessThan(0.45)
     const late = forcesAt(mission, mission.events.touchdown - 20)
     expect(Math.abs(late.velocityEast)).toBeLessThan(500)
+  })
+})
+
+describe('ratios on screen', () => {
+  it('divide the numbers as shown, to the last digit (r4 science review: 514 ÷ 326 showed 1.57)', () => {
+    for (let n = 0; n <= 400; n++) {
+      const t = (mission.events.touchdown * n) / 400
+      const f = forcesAt(mission, t)
+      const table = forceTable(f)
+      if (table.weight <= 0) continue
+      expect(fixed(table.minThrustToWeight, 2)).toBe(fixed(table.minThrust / table.weight, 2))
+      expect(Math.abs(table.minThrustToWeight - f.minThrustToWeight)).toBeLessThan(0.01)
+      const thrust = table.rows.find((row) => row.id === 'thrust')!
+      expect(table.totalThrust, `t=${t.toFixed(1)}`).toBe(Math.round(Math.hypot(thrust.up, thrust.along)))
+      expect(Math.abs(table.totalThrust - f.thrust / 1000)).toBeLessThanOrEqual(1.5)
+      if (table.totalThrust > 0) expect(fixed(table.thrustToWeight, 2)).toBe(fixed(table.totalThrust / table.weight, 2))
+    }
   })
 })

@@ -1,10 +1,9 @@
 import { useRef, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from 'react'
 
-import { useExperienceI18n } from '~/i18n/experience'
-
 import { engineThrust, gravityAt, RETURNING_STAGE } from './flight-model'
 import { ambientPressure } from './atmosphere'
 import { fixed, MINUS, templateParts, thousands } from './format'
+import { usePilotText } from './pilot-copy'
 import { PilotChart, ThrottleChart, type ChartAttempt } from './PilotChart'
 import { TOPPLE_SPEED } from './play-display'
 import {
@@ -122,7 +121,7 @@ export function PilotBrief({
   onLevel: (level: PilotLevel) => void
   onExit: () => void
 }) {
-  const tx = useExperienceI18n()
+  const tx = usePilotText()
   const values = { k: `${Math.round(setup.heldThrottle * 100)}%`, alt: fixed(heldMoment(setup).altitude / 1000, 1) }
   return (
     <section className="rl-pilot-brief" aria-label={tx('你来点火')}>
@@ -250,7 +249,7 @@ export function PilotControls({
   onRestart: () => void
   cameras: ReactNode
 }) {
-  const tx = useExperienceI18n()
+  const tx = usePilotText()
   const bind = (key: keyof PilotReadoutRefs) => (element: HTMLElement | null) => {
     if (refs.current) refs.current[key] = element
   }
@@ -389,7 +388,7 @@ export function PilotResult({
   copied: boolean
   onClose: () => void
 }) {
-  const tx = useExperienceI18n()
+  const tx = usePilotText()
   const s = summary
   const moment = heldMoment(setup)
   const window = windowInGame(setup)

@@ -50,7 +50,7 @@ export const GUIDE_STOPS: ReadonlyArray<GuideStop> = [
   {
     phase: 'boostback',
     title: '返航点火',
-    body: '三台发动机水平往回推：受力面板里，推力全在“向下游”那一行（是负的），“向上”那一行是零。水平速度从正变成负，就是掉头往回飞了一点。这里的平台只在下游 82 千米；真实的海上回收多半只减速、不掉头。（这一幕按 5 倍速播放。）',
+    body: '三台发动机往回推（推力方向取水平，示意）：受力面板里，推力全在“向下游”那一行（是负的），“向上”那一行是零。水平速度从正变成负，就是掉头往回飞了一点。这里的平台只在下游 82 千米；真实的海上回收多半只减速、不掉头，有的根本不做返航点火。（这一幕按 5 倍速播放。）',
     durationMs: 10000,
     camera: 'orbit',
     at: { event: 'boostback', offset: 0.25 },
@@ -60,7 +60,7 @@ export const GUIDE_STOPS: ReadonlyArray<GuideStop> = [
   {
     phase: 'entry',
     title: '再入点火',
-    body: '落回稠密大气之前再点三台，把速度降下来。',
+    body: '落回稠密大气之前再点三台，把速度降下来（这里烧的时长和猛烈程度是示意）。',
     durationMs: 8000,
     camera: 'top',
     at: { event: 'entry', offset: 0.25 },
@@ -72,7 +72,9 @@ export const GUIDE_STOPS: ReadonlyArray<GuideStop> = [
     title: '栅格舵',
     body: '四片栅格舵打开，靠气流控制姿态和落点（舵面的摆动是示意）。',
     durationMs: 7000,
-    camera: 'top',
+    // The free camera sees the whole stage with the fins at its top; the onboard camera sat
+    // beside them with the fins behind it (r4 play review). A camera on the fins is the scene's.
+    camera: 'orbit',
     at: { event: 'gridfins', offset: 3 },
     speed: 1,
     panel: 'none',
@@ -90,7 +92,7 @@ export const GUIDE_STOPS: ReadonlyArray<GuideStop> = [
   {
     phase: 'legs',
     title: '有一个点火窗口',
-    body: '悬停不了，但点火时刻不止一个：油门能在 60% 到 100% 之间调，提前约 9 秒到推迟约 10 秒点火都还能落稳。太早，烧得久，推进剂不够；太晚，开到满油门也减不下来。窗口里每个时刻要的油门都不一样，所以制导要边烧边算，让速度和高度同时到零。',
+    body: '悬停不了，但点火时刻不止一个：油门能在 60% 到 100% 之间调，提前约 9 秒到推迟约 10 秒点火都还能落稳。太早，烧得久，点着后空气的刹车也丢了大半，推进剂不够（早端取决于模型的示意数）；太晚，开到满油门也减不下来。窗口里每个时刻要的油门都不一样，所以制导要边烧边算。想自己试，点“你来点火”。',
     durationMs: 11000,
     camera: 'deck',
     at: { event: 'touchdown', offset: -5 },

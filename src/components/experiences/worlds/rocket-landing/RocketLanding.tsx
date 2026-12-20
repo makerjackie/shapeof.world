@@ -22,17 +22,20 @@ import { ClassroomCard } from './ClassroomCard'
 import { classroomQuestions, type ClassroomMoment, type ClassroomQuestion } from './classroom'
 import { fixed, missionClock, signed, thousands } from './format'
 import { ForcesPanel } from './ForcesPanel'
+import { forceTable } from './force-panel'
 import { COMPARE_OFFSETS, type CompareOffset } from './ignition-compare'
 import { IgnitionCompare, type CompareView } from './IgnitionCompare'
 import { forcesAt, PHASE_IDS, phaseAt, referenceMission, referenceMissionBuildMs, sampleMission, type PhaseId } from './mission'
 import { PHASE_COPY } from './phases'
 import { createDisplayMission } from './play-display'
-import type { PilotLevel } from './play-mode'
+import { heldMoment, pilotSetup, type PilotLevel } from './play-mode'
+import { usePilotText } from './pilot-copy'
 import { PilotBrief, PilotControls, PilotResult } from './PilotPanel'
-import { readPilotLink, usePilot } from './usePilot'
+import { readPilotLink, usePilot, type PilotLink } from './usePilot'
 import { RocketGuide, type GuidePanel, type GuideStop } from './RocketGuide'
 import { FlightScene, type LoopWindow, type SceneHandle } from './Scene'
-import { OPENING, SHOT_IDS, type CameraMode } from './shots'
+import { cutList, OPENING, SHOT_IDS, shotAt, type CameraMode } from './shots'
+import { MISSION } from './vehicle-spec'
 import './styles/rocket-landing.css'
 
 const WORLD_ID = 'rocket-landing'
@@ -225,6 +228,8 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
   const autoCutRef = useRef(initialAuto && initialLoop)
   const [autoCut, setAutoCutState] = useState(initialAuto && initialLoop)
   const [activeShot, setActiveShot] = useState<CameraMode>(initialCamera)
+  /** The opening film is on its chase-drone shot (示意: no such drone flies at a landing). */
+  const [chase, setChase] = useState(false)
   const [captureMode, setCaptureMode] = useState(false)
   const [reducedMotion, setReducedMotion] = useState(false)
   const [atmosphereMs, setAtmosphereMs] = useState<number | null>(null)
@@ -313,6 +318,15 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
     setStage('full')
     showHint(false)
   }, [showHint])
+  /** End the tour from outside (Esc, the game) with its own exit control, after pausing autoplay. */
+  const exitGuide = useCallback(() => {
+    const selector = `.guide-tour[data-guide-world="${WORLD_ID}"]`
+    const guide = document.querySelector<HTMLElement>(selector)
+    if (!guide) return false
+    if (guide.dataset.guideAutoplay === 'true') flushSync(() => setGuideAutoplay(WORLD_ID, false))
+    document.querySelector<HTMLButtonElement>(`${selector} .guide-stage-exit, ${selector} .guide-close, ${selector} .guide-skip`)?.click()
+    return true
+  }, [])
 
   useEffect(() => {
     const query = new URLSearchParams(window.location.search)
@@ -331,17 +345,9 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
       // moments do not.
       if (!capture && !shared && !hintSeen()) showHint(true)
     } else {
+      // The fewest controls come with the first frame (onFirstFrame); this is the backstop.
       const since = performance.now()
-      timers.push(
-        window.setTimeout(
-          () => {
-            setStage((current) => (current === 'title' ? 'minimal' : current))
-            if (!tookControlRef.current && !hintSeen()) showHint(true)
-          },
-          Math.max(0, TITLE_ONLY_MS - since),
-        ),
-        window.setTimeout(() => setStage('full'), Math.max(0, MINIMAL_UNTIL_MS - since)),
-      )
+      timers.push(window.setTimeout(() => setStage('full'), Math.max(0, MINIMAL_UNTIL_MS - since)))
     }
     const sync = () => {
       setReducedMotion(media.matches)
@@ -386,13 +392,35 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
   const onEnded = useCallback(() => {
     if (!pilotActiveRef.current) setPlay(false)
   }, [setPlay])
+  const cuts = useMemo(() => cutList(MISSION.legsLead), [])
+  // The scene names the public camera for each film shot ("远观" for the chase drone): tell the
+  // chase apart from the cut list itself, at the moment the scene cuts.
+  const onShotChange = useCallback(
+    (shot: CameraMode) => {
+      setActiveShot(shot)
+      setChase(!pilotActiveRef.current && autoCutRef.current && loopRef.current !== null && shotAt(cuts, timeRef.current - touchdown) === 'chase')
+    },
+    [cuts, touchdown],
+  )
   const onFirstFrame = useCallback(() => {
-    setFirstFrameMs(performance.now())
+    const now = performance.now()
+    setFirstFrameMs(now)
     // Start once the poster has faded, so the two never show different moments at once.
     window.setTimeout(() => {
       if (autoplayRef.current && !tookControlRef.current) setPlay(true)
     }, POSTER_FADE_MS)
-  }, [setPlay])
+    // The fewest controls come in once the live picture is up (not before it on a slow phone:
+    // r4 play review, 4x CPU), and no earlier than TITLE_ONLY_MS into the page.
+    if (autoplayRef.current) {
+      window.setTimeout(
+        () => {
+          setStage((current) => (current === 'title' ? 'minimal' : current))
+          if (!tookControlRef.current && !hintSeen()) showHint(true)
+        },
+        Math.max(POSTER_FADE_MS + 600, TITLE_ONLY_MS - now),
+      )
+    }
+  }, [setPlay, showHint])
 
   // A shared free view, once the scene can take it.
   useEffect(() => {
@@ -415,6 +443,50 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
     window.addEventListener(GUIDE_AUTOPLAY_STATE_EVENT, onState)
     return () => window.removeEventListener(GUIDE_AUTOPLAY_STATE_EVENT, onState)
   }, [])
+  // After the tour: back to real time (an act may have left 5x), and with reduced motion, still.
+  useEffect(() => {
+    if (looping && speedRef.current === 20) setPlaybackSpeed(5)
+  }, [looping, setPlaybackSpeed])
+  const wasGuided = useRef(false)
+  useEffect(() => {
+    if (wasGuided.current && !guideActive) {
+      setPlaybackSpeed(1)
+      if (reducedMotion) setPlay(false)
+    }
+    wasGuided.current = guideActive
+  }, [guideActive, reducedMotion, setPlaybackSpeed, setPlay])
+  // Phones: the tour caption and an open panel share the screen; the panel gets what the caption
+  // leaves above the timeline (r4 play review: act 7 printed over the window panel).
+  useEffect(() => {
+    const root = rootRef.current
+    if (!guideActive || !compact || !root) return
+    const update = () => {
+      const caption = root.querySelector('.guide-stage-copy')
+      const dock = root.querySelector('.rl-dock')
+      if (!caption || !dock) return
+      const room = dock.getBoundingClientRect().top - caption.getBoundingClientRect().bottom - 16
+      root.style.setProperty('--rl-guide-room', `${Math.max(96, Math.floor(room))}px`)
+    }
+    update()
+    const observer = new ResizeObserver(update)
+    const watch = () => {
+      observer.disconnect()
+      const caption = root.querySelector('.guide-stage-copy')
+      const dock = root.querySelector('.rl-dock')
+      if (caption) observer.observe(caption)
+      if (dock) observer.observe(dock)
+      update()
+    }
+    // The caption is a new element every act.
+    const mutations = new MutationObserver(watch)
+    mutations.observe(root, { childList: true, subtree: true })
+    watch()
+    return () => {
+      observer.disconnect()
+      mutations.disconnect()
+      root.style.removeProperty('--rl-guide-room')
+    }
+  }, [guideActive, compact])
 
   // Heights for the panels: the classroom card (left) stops above the instruments; the side
   // panel (right, beside the readouts) may come down to the timeline.
@@ -451,6 +523,8 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
   const sample = sampleMission(mission, time)
   const phase = phaseAt(mission, time)
   const forces = forcesAt(mission, time)
+  // The golden line divides the numbers as shown (the same rounding as the forces panel).
+  const shownForces = forceTable(forces)
 
   const jumpTo = useCallback(
     (id: PhaseId) => {
@@ -549,17 +623,27 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
     (stop: GuideStop) => {
       setQuestion(null)
       if (stop.panel === 'compare') setCompareView('window')
-      goTo(mission.events[stop.at.event] + stop.at.offset, stop.camera, stop.panel, true)
-      setPlaybackSpeed(stop.speed)
+      // Reduced motion: every act holds still on its first frame; the viewer presses play.
+      goTo(mission.events[stop.at.event] + stop.at.offset, stop.camera, stop.panel, !reducedMotion)
+      setPlaybackSpeed(reducedMotion ? 1 : stop.speed)
     },
-    [mission, goTo, setPlaybackSpeed],
+    [mission, goTo, setPlaybackSpeed, reducedMotion],
   )
+  /** The game's entry, filled in once usePilot has run below (the classroom card opens it too). */
+  const pilotEnterRef = useRef<((level: PilotLevel, link?: PilotLink) => void) | null>(null)
   const goToMoment = useCallback(
     (moment: ClassroomMoment) => {
       interact()
+      if (moment.play) {
+        // An attempt in the game, paused where it stops in the air (or touches down).
+        const setup = pilotSetup(mission)
+        const ignition = heldMoment(setup).best + moment.play.fromBest
+        pilotEnterRef.current?.(moment.play.level, { level: moment.play.level, ignition, throttle: [], result: true, mine: false, atOutcome: true })
+        return
+      }
       goTo(moment.t, moment.camera, 'forces', false)
     },
-    [interact, goTo],
+    [interact, goTo, mission],
   )
   const togglePlay = useCallback(() => {
     if (!playingRef.current && !loopRef.current && timeRef.current >= mission.duration - 0.05) seek(0)
@@ -603,25 +687,40 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
     return () => window.removeEventListener('keydown', onKey)
   }, [interact, jumpBy, seek, togglePlay, chooseCamera, chooseAuto, startLanding, loopWindow])
 
-  // Esc closes the world's own layers first (prompt, then panel, then the classroom card), as
-  // the tour does: capture phase, and preventDefault so the shell leaves this Esc alone.
+  // Esc closes one layer at a time: the world's own (prompt, panel, classroom card, hint), then
+  // the tour, then the shell's immersive view, as the tour does it: capture phase, and
+  // preventDefault so the shell leaves this Esc alone. (The tour's own Esc is skipped while a
+  // button has the focus, and the shell never leaves immersive on Esc: r4 play review.)
   useEffect(() => {
-    if (!cameraPrompt && panel === 'none' && question === null && !hint) return
     const onEscape = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.defaultPrevented || pilotActiveRef.current) return
       const host = rootRef.current?.closest('.experience-stage') ?? rootRef.current
       if (!host || host.closest('[inert]')) return
-      // In the shell's immersive view these layers are hidden: leave Esc to the shell.
-      if (host.closest('[data-overlays-hidden="true"]')) return
-      event.preventDefault()
-      if (cameraPrompt) setCameraPrompt(null)
-      else if (panel !== 'none') setPanel('none')
-      else if (question !== null) setQuestion(null)
-      else showHint(false)
+      const immersive = Boolean(host.closest('[data-overlays-hidden="true"]'))
+      if (!immersive && (cameraPrompt || panel !== 'none' || question !== null || hint)) {
+        event.preventDefault()
+        if (cameraPrompt) setCameraPrompt(null)
+        else if (panel !== 'none') setPanel('none')
+        else if (question !== null) {
+          setQuestion(null)
+          rootRef.current?.querySelector<HTMLElement>('.rl-class-toggle')?.focus({ preventScroll: true })
+        } else showHint(false)
+        return
+      }
+      if (guideActive) {
+        event.preventDefault()
+        exitGuide()
+        rootRef.current?.querySelector<HTMLElement>('.rl-guide')?.focus({ preventScroll: true })
+        return
+      }
+      if (immersive) {
+        event.preventDefault()
+        document.querySelector<HTMLButtonElement>('.experience-overlay-toggle[aria-pressed="true"]')?.click()
+      }
     }
     window.addEventListener('keydown', onEscape, true)
     return () => window.removeEventListener('keydown', onEscape, true)
-  }, [cameraPrompt, panel, question, hint, showHint])
+  }, [cameraPrompt, panel, question, hint, showHint, guideActive, exitGuide])
 
   const toTouchdown = touchdown - time
   // The last twentieth of a second reads as touchdown, not "0.0 s to touchdown · legs".
@@ -638,17 +737,18 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
     shareState.vd = Math.round(view.distance)
   }
   // --- "你来点火": the game (usePilot.ts, play-mode.ts) ------------------------------------------
+  const px = usePilotText()
   const pilotLabels = useMemo(
     () => ({
-      down: tx('下降速度'),
-      up: tx('上升速度'),
-      still: tx('竖直速度'),
-      stop: tx('照现在的油门：会在 {h} 米高处停住，又往上飞'),
-      hit: tx('照现在的油门：会以 {v} 米每秒撞上甲板'),
-      dry: tx('照现在的油门：推进剂会在半空用完'),
-      land: tx('照现在的油门：能落稳'),
+      down: px('下降速度'),
+      up: px('上升速度'),
+      still: px('竖直速度'),
+      stop: px('照现在的油门：会在 {h} 米高处停住，又往上飞'),
+      hit: px('照现在的油门：会以 {v} 米每秒撞上甲板'),
+      dry: px('照现在的油门：推进剂会在半空用完'),
+      land: px('照现在的油门：能落稳'),
     }),
-    [tx],
+    [px],
   )
   const takeView = useCallback(
     () => ({
@@ -685,18 +785,9 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
     },
     [setLoop, setAutoCut, setCameraMode, setPlaybackSpeed, setPlay],
   )
-  /** End the tour from outside (Esc, the game) with its own exit control, after pausing autoplay. */
-  const exitGuide = useCallback(() => {
-    const selector = `.guide-tour[data-guide-world="${WORLD_ID}"]`
-    const guide = document.querySelector<HTMLElement>(selector)
-    if (!guide) return false
-    if (guide.dataset.guideAutoplay === 'true') flushSync(() => setGuideAutoplay(WORLD_ID, false))
-    document.querySelector<HTMLButtonElement>(`${selector} .guide-stage-exit, ${selector} .guide-close, ${selector} .guide-skip`)?.click()
-    return true
-  }, [])
+  // The classroom card stays chosen (hidden while the game runs, back afterwards).
   const clearLayers = useCallback(() => {
     setPanel('none')
-    setQuestion(null)
     setCameraPrompt(null)
     setDetailsOpen(false)
     showHint(false)
@@ -721,13 +812,15 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
     interact,
   })
   pilotActiveRef.current = pilot.active
+  pilotEnterRef.current = pilot.enter
   const pilotUi = pilot.ui
   const pilotSetupNow = pilot.session.current?.setup ?? null
-  const pilotLevelTitle = pilotUi ? tx(pilotUi.level === 1 ? '第一关' : pilotUi.level === 2 ? '第二关' : '自动控制') : ''
-  const pilotShare = pilot.active ? pilot.shareState() : null
+  const pilotLevelTitle = pilotUi ? px(pilotUi.level === 1 ? '第一关' : pilotUi.level === 2 ? '第二关' : '自动控制') : ''
+  const pilotState = pilot.active ? pilot.shareState() : null
+  const pilotShare = pilotState && question !== null ? { ...pilotState, q: question } : pilotState
   useShareableState({
     state: pilotShare ?? shareState,
-    summary: pilotShare ? `${tx('火箭回收')} · ${tx('你来点火')} · ${pilotLevelTitle}` : `${tx('火箭回收')} · ${phaseLabel} · ${missionClock(time)}`,
+    summary: pilotShare ? `${tx('火箭回收')} · ${px('你来点火')} · ${pilotLevelTitle}` : `${tx('火箭回收')} · ${phaseLabel} · ${missionClock(time)}`,
   })
   const enterPilot = (level: PilotLevel = 1) => {
     interact()
@@ -763,7 +856,11 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
   const scope = looping ? loopWindow : { start: 0, end: mission.duration }
   const span = scope.end - scope.start
   const at = (t: number) => `${(((t - scope.start) / span) * 100).toFixed(3)}%`
-  const shownShot = autoCut && looping ? activeShot : cameraMode
+  // While the opening's chase drone flies no camera button lights up (it is none of them).
+  // 20x only for the whole flight: the landing loop is 24 s long (r4 play review).
+  const speeds: ReadonlyArray<number> = looping ? SPEEDS.filter((value) => value !== 20) : SPEEDS
+  const filmChase = chase && autoCut && looping && !pilot.active
+  const shownShot = autoCut && looping ? (filmChase ? null : activeShot) : cameraMode
   const throttlePercent = sample.engines > 0 ? Math.round(sample.throttle * 100) : null
   const horizontal = sample.horizontalSpeed
   const colon = english ? ': ' : '：'
@@ -813,14 +910,14 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
           handle={sceneHandle}
           onInteract={interact}
           onTakeCamera={onTakeCamera}
-          onShotChange={setActiveShot}
+          onShotChange={onShotChange}
           onEnded={onEnded}
           onAtmosphereReady={setAtmosphereMs}
           onFirstFrame={onFirstFrame}
         />
       </SceneBoundary>
     ),
-    [sceneError, display, reducedMotion, interact, onTakeCamera, onEnded, onFirstFrame],
+    [sceneError, display, reducedMotion, interact, onTakeCamera, onShotChange, onEnded, onFirstFrame],
   )
 
   const onRangeKey = (event: ReactKeyboardEvent<HTMLInputElement>) => {
@@ -894,6 +991,7 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
         <PilotBrief setup={pilotSetupNow} ui={pilotUi} reducedMotion={reducedMotion} onLevel={pilot.chooseLevel} onExit={pilot.exit} />
       ) : null}
       <header className="rl-heading" aria-live="polite" hidden={pilot.active}>
+        {filmChase ? <span className="rl-shot-tag">{tx('伴飞镜头（示意）')}</span> : null}
         <span className="rl-kicker">
           {tx('火箭回收')} · {missionClock(time)}
           {landingPhase && toTouchdown >= 0.05 ? ` · ${tx('距触地')} ${toTouchdown.toFixed(1)} s` : ''}
@@ -911,7 +1009,7 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
           </button>
         </h2>
         <p className={detailsOpen ? 'is-open' : ''}>{tx(PHASE_COPY[shownPhase].line)}</p>
-        <p className="rl-note rl-note-top">{tx('示意：飞行剖面、落腿时刻、火焰和烟、平台外形、海况、积碳')}</p>
+        <p className="rl-note rl-note-top">{tx('示意：伴飞镜头、飞行剖面、落腿时刻、火焰和烟、平台外形、海况、积碳')}</p>
       </header>
 
       <div className="rl-hud" ref={hudRef}>
@@ -985,12 +1083,12 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
               </p>
             ) : null}
             {touchedDown ? (
-              <p className="rl-callout is-quiet">{tx('触地时竖直 1.4 m/s（连水平漂移合起来 1.5 m/s）是制导设定的目标（示意）。')}</p>
+              <p className="rl-callout is-quiet">{tx('触地时竖直 1.4 m/s 是制导设定的目标（示意）；连水平漂移合起来是 1.5 m/s。')}</p>
             ) : landingPhase ? (
               <p className="rl-callout">
                 {tx('最小推力')}
-                <span className="rl-kn"> {thousands(forces.minThrust / 1000)} kN</span> ÷ {tx('重力')}
-                <span className="rl-kn"> {thousands(forces.weight / 1000)} kN</span> = <strong>{fixed(forces.minThrustToWeight, 2)}</strong> &gt; 1
+                <span className="rl-kn"> {thousands(shownForces.minThrust)} kN</span> ÷ {tx('重力')}
+                <span className="rl-kn"> {thousands(shownForces.weight)} kN</span> = <strong>{fixed(shownForces.minThrustToWeight, 2)}</strong> &gt; 1
                 {tx('：它悬停不了')}
               </p>
             ) : null}
@@ -1098,7 +1196,7 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
               />
             </div>
             <div className="rl-speeds" role="group" aria-label={tx('倍速')}>
-              {SPEEDS.map((value) => (
+              {speeds.map((value) => (
                 <button
                   key={value}
                   type="button"
@@ -1112,10 +1210,23 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
                 </button>
               ))}
             </div>
+            {/* Phones: one button cycles the speed, in this row so it is always on screen. */}
+            <button
+              type="button"
+              className="rl-mobile-speed"
+              aria-label={`${tx('倍速')} ${speed === 0.25 ? '¼×' : `${speed}×`}`}
+              onClick={() => {
+                interact()
+                const index = speeds.indexOf(speed)
+                setPlaybackSpeed(speeds[(index + 1) % speeds.length])
+              }}
+            >
+              {speed === 0.25 ? '¼×' : `${speed}×`}
+            </button>
             {/* Phones: the throttle dial sits at the end of the timeline, out of the picture. */}
-            <button type="button" className={`rl-ignite ${sample.engines > 0 ? 'is-lit' : ''}`} aria-label={tx('你来点火')} onClick={() => enterPilot(1)}>
+            <button type="button" className={`rl-ignite ${sample.engines > 0 ? 'is-lit' : ''}`} aria-label={px('你来点火')} onClick={() => enterPilot(1)}>
               <strong>{throttlePercent === null ? tx('点火') : `${throttlePercent}%`}</strong>
-              <small>{throttlePercent === null ? tx('你来点火') : tx('油门')}</small>
+              <small>{throttlePercent === null ? px('你来点火') : tx('油门')}</small>
             </button>
           </div>
           {looping ? null : (
@@ -1188,7 +1299,7 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
             <div className="rl-scroll rl-scroll-extras">
               <div className="rl-extras" ref={extrasRef}>
                 <button type="button" className="rl-pilot-toggle" onClick={() => enterPilot(1)}>
-                  {tx('你来点火')}
+                  {px('你来点火')}
                 </button>
                 <button
                   type="button"
@@ -1208,6 +1319,8 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
                   aria-pressed={panel === 'compare'}
                   onClick={() => {
                     interact()
+                    // Phones: the window panel and the classroom card do not share the screen.
+                    if (compact && panel !== 'compare') setQuestion(null)
                     setPanel(panel === 'compare' ? 'none' : 'compare')
                   }}
                 >
@@ -1219,7 +1332,14 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
                   aria-pressed={question !== null}
                   onClick={() => {
                     interact()
-                    setQuestion(question === null ? 1 : null)
+                    if (question === null) {
+                      if (compact && panel === 'compare') setPanel('none')
+                      setQuestion(1)
+                      // The focus goes into the card (its first tab), so Tab walks the card next.
+                      window.requestAnimationFrame(() =>
+                        rootRef.current?.querySelector<HTMLElement>('.rl-class-tabs button[aria-pressed="true"]')?.focus({ preventScroll: true }),
+                      )
+                    } else setQuestion(null)
                   }}
                 >
                   {tx('课堂')}
@@ -1245,21 +1365,11 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
                     interact()
                     setCameraPrompt(null)
                     replayGuide(WORLD_ID)
+                    // The focus goes to the tour's "next" control (r4 play review: a dozen Tabs).
+                    window.setTimeout(() => document.querySelector<HTMLElement>(`.guide-tour[data-guide-world="${WORLD_ID}"] .guide-stage-continue`)?.focus({ preventScroll: true }), 120)
                   }}
                 >
                   {tx('导览')}
-                </button>
-                <button
-                  type="button"
-                  className="rl-mobile-speed"
-                  aria-label={tx('倍速')}
-                  onClick={() => {
-                    interact()
-                    const index = SPEEDS.indexOf(speed as (typeof SPEEDS)[number])
-                    setPlaybackSpeed(SPEEDS[(index + 1) % SPEEDS.length])
-                  }}
-                >
-                  {speed === 0.25 ? '¼×' : `${speed}×`}
                 </button>
               </div>
             </div>
@@ -1271,7 +1381,7 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
 
         <footer className="rl-footer">
           <p className="rl-disclaimer">{tx('教学模型 · 按公开尺寸自建 · 不是厂商图纸 · 无厂商标志')}</p>
-          <p className="rl-note rl-note-foot">{tx('示意：飞行剖面、落腿时刻、火焰和烟、平台外形、海况、积碳')}</p>
+          <p className="rl-note rl-note-foot">{tx('示意：伴飞镜头、飞行剖面、落腿时刻、火焰和烟、平台外形、海况、积碳')}</p>
         </footer>
       </div>
 
