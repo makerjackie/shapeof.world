@@ -96,7 +96,7 @@ void main() {
   // Neighbours dissolve as the eye comes within ~3 of their radii (eye distance, closed form):
   // the eye ends inside the followed atom's cloud, which the bonded neighbours' van der Waals
   // spheres overlap; drawn hard, they swept past the eye as huge flat walls (C1 review round 2).
-  vFade = mix(1.0, smoothstep(1.5 * rv, 3.2 * rv, d), uNearFade);
+  vFade = mix(1.0, smoothstep(1.3 * rv, 2.2 * rv, d), uNearFade);
   vec4 mvPosition;
   if (d < re * 1.3) {
     // Eye inside the cloud: cover the screen just beyond the near plane.
@@ -219,7 +219,10 @@ void main() {
   // Hard atoms take the depth cue's colour; clouds fade into the ground instead (a far cloud seen
   // through the near one must not turn into a dark speck).
   col = mix(uFogColor, col, mix(fog, 1.0, uSoft));
-  o *= mix(1.0, fog, uSoft);
+  // Neighbours also lose opacity with the depth cue: once the eye has all but stopped (deep in
+  // the one atom) they sit at a fixed angle, and fog-coloured but opaque they stayed on screen
+  // as pale shards in front of the cloud (C1 review round 2).
+  o *= mix(mix(1.0, fog, uSoft), fog, uNearFade);
   if (o.a < 0.002) discard;
   float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
   col = mix(vec3(lum), col, uSat);
