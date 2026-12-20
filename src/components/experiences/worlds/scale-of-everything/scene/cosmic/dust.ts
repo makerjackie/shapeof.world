@@ -202,6 +202,7 @@ export function dustPass(): DustPass {
       // Auto exposure: the mean of 5 × 5 rays across the frame.
       let sum = 0
       let n = 0
+      const cols: number[] = []
       let lo = Infinity
       let hi = 0
       for (let iy = -2; iy <= 2; iy++)
@@ -213,12 +214,15 @@ export function dustPass(): DustPass {
           // R is row-major (as handed to Matrix3.set): d = R · dv.
           const d = [R[0] * dv[0] + R[1] * dv[1] + R[2] * dv[2], R[3] * dv[0] + R[4] * dv[1] + R[5] * dv[2], R[6] * dv[0] + R[7] * dv[1] + R[8] * dv[2]]
           const c = dustColumn(eye, d, 48)
+          cols.push(c)
           sum += c
           lo = Math.min(lo, c)
           hi = Math.max(hi, c)
           n++
         }
-      const mean = sum / n
+      // The median, not the mean: one ray through the bright inner cloud must not set the whole frame.
+      cols.sort((a, b) => a - b)
+      const mean = Math.max(cols[cols.length >> 1], sum / n / 50)
       exposure = mean > 0 ? 1 / mean : 0
       u.uExposure.value = exposure
       // A frame of uniform glow (deep inside the zodiacal cloud, near the Earth) carries no shape:

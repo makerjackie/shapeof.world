@@ -122,7 +122,12 @@ void galaxyAt(vec3 p, float fw, out vec3 emit, out vec3 ext) {
   float w2 = smoothstep(1.5, 4.0, 0.008 / max(fw, 1e-9));
   if (w1 > 0.0) {
     float n1 = gnoise3(p * 33.0) * 0.65 + gnoise3(p * 71.0 + 7.1) * 0.35;
-    dust *= mix(1.0, 0.25 + 1.5 * n1 * n1, w1);
+    // Ridged noise: dust gathers in filaments and sheets (as in the 3D dust maps of the solar
+    // neighbourhood), not in round lumps.
+    float r1 = 1.0 - abs(2.0 * gnoise3(p * 26.0) - 1.0);
+    float r2 = 1.0 - abs(2.0 * gnoise3(p * 63.0 + 7.1) - 1.0);
+    float fil = 0.75 * pow(r1, 6.0) + 0.45 * pow(r2, 6.0) + 0.15 * n1;
+    dust *= mix(1.0, 0.12 + 3.2 * fil, w1);
     young *= mix(1.0, 0.5 + 1.0 * gnoise3(p * 47.0 + 3.3), w1);
   }
   if (w2 > 0.0) {
@@ -259,11 +264,11 @@ export function galaxyExposure(heightKpc: number, sunDistKpc = 0): number {
   const h = Math.abs(heightKpc)
   const t = Math.min(1, Math.max(0, (h - 0.25) / (1.6 - 0.25)))
   const w = t * t * (3 - 2 * t)
-  // As the eye leaves the Sun (60 → 400 pc) the resolved stars it passes merge into the disc's
+  // As the eye leaves the Sun (40 → 300 pc) the resolved stars it passes merge into the disc's
   // integrated light (stars.ts starExposure fades them over 150 → 700 pc): the exposure that sees
   // them as points rises to see their sum, so the frame never drops to black between the two.
   const l = Math.log10(Math.max(sunDistKpc, 1e-9))
-  const m = Math.min(1, Math.max(0, (l - Math.log10(0.06)) / (Math.log10(0.4) - Math.log10(0.06))))
+  const m = Math.min(1, Math.max(0, (l - Math.log10(0.04)) / (Math.log10(0.3) - Math.log10(0.04))))
   const merge = 0.7 * m * m * (3 - 2 * m)
   return GALAXY_EXPOSURE * (0.03 + 0.97 * Math.max(w, merge))
 }

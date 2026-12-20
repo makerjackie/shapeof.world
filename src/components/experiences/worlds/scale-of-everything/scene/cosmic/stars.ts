@@ -169,7 +169,7 @@ export function starExposure(dPc: number): { magRef: number; weight: number } {
   const l = Math.log10(Math.max(dPc, 1e-6))
   // The resolved stars give way while the Galaxy's integrated light rises (galaxy.ts
   // galaxyExposure, 60 → 400 pc): they merge into the disc's surface brightness, never into black.
-  return { magRef: STAR_MAG_REF + 3 * Math.max(0, l), weight: 1 - smoothstep(Math.log10(150), Math.log10(700), l) }
+  return { magRef: STAR_MAG_REF + 3 * Math.min(Math.max(0, l), 1.3) + 1.2 * Math.max(0, l - 1.3), weight: 1 - smoothstep(Math.log10(120), Math.log10(500), l) }
 }
 
 const AU_M = 1.495978707e11
@@ -219,9 +219,9 @@ export const starsVisual: VisualFactory = (draw: FrameDraw, ctx: VisualContext) 
         const U = fc.view.U
         const earthPx = fc.pxOf('earth')
         // Shown once the Earth is a point, the cloud's own extent is in the frame (the frame
-        // 0.15 → 0.6 au tall), and merged into the star field as the Oort cloud shrinks to a few px.
+        // 0.3 → 1.2 au tall), and merged into the star field as the Oort cloud shrinks to a few px.
         const pointEarth = Number.isFinite(earthPx) ? 1 - smoothstep(Math.log10(1.5), Math.log10(10), Math.log10(Math.max(earthPx, 1e-9))) : 1
-        const extent = smoothstep(Math.log10(0.15), Math.log10(0.6), Math.log10((2 * tanY * U) / AU_M))
+        const extent = smoothstep(Math.log10(0.3), Math.log10(1.2), Math.log10((2 * tanY * U) / AU_M))
         const oortPx = (focalLengthPx(fc.vp) * 1e5 * AU_M) / Math.max(fc.distOf('sun') * U, 1)
         dust.update([eh[0] / AU_M, eh[1] / AU_M, eh[2] / AU_M], Vh, tanY * (fc.vp.width / fc.vp.height), tanY, pointEarth * extent * mergeWeight(oortPx))
       }
