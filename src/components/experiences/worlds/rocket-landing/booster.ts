@@ -18,6 +18,7 @@ import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
 import { bakeTextures, canvasTexture } from './bake'
+import { NOISE_GLSL } from './glsl'
 import {
   BODY_RADIUS,
   BOOSTER_LENGTH,
@@ -721,6 +722,36 @@ export function buildBooster(renderer: T.WebGLRenderer, quality: BoosterQuality)
       envMapIntensity: 1.2,
     }),
   )
+  // Close up (a free camera 8 m off the body) the baked skin, about 1 cm a texel, magnifies into
+  // soft streaks: a fine procedural layer (paint grain, soot flecks and fine runs, 0.6-1.6 cm)
+  // takes over once a pixel covers less than about 2 cm, and fades out further away.
+  skin.onBeforeCompile = (shader) => {
+    shader.uniforms.skinSize = { value: new T.Vector2(CIRCUMFERENCE, TANK_LENGTH) }
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>\nuniform vec2 skinSize;\n${NOISE_GLSL}`)
+      .replace(
+        '#include <map_fragment>',
+        `#include <map_fragment>
+#ifdef USE_MAP
+  vec2 skinM = vMapUv * skinSize;
+  float skinFw = max(length(fwidth(skinM)), 1e-5);
+  float skinNear = 1.0 - smoothstep(0.006, 0.022, skinFw);
+  float skinN = 0.55 * rlNoise2(skinM * vec2(60.0, 22.0)) + 0.45 * rlNoise2(skinM * vec2(160.0, 70.0));
+  float skinDark = 1.0 - smoothstep(0.08, 0.2, dot(diffuseColor.rgb, vec3(0.333)));
+  // Paint: a faint grain; soot: flecks and fine vertical runs, lighter and darker.
+  float skinRuns = rlNoise2(skinM * vec2(90.0, 3.0));
+  diffuseColor.rgb *= mix(1.0, mix(0.93 + 0.14 * skinN, 0.7 + 0.55 * skinN + 0.25 * (skinRuns - 0.5), skinDark), skinNear);
+#endif`,
+      )
+      .replace(
+        '#include <roughnessmap_fragment>',
+        `#include <roughnessmap_fragment>
+#ifdef USE_MAP
+  roughnessFactor = clamp(roughnessFactor * mix(1.0, 0.88 + 0.24 * skinN, skinNear), 0.04, 1.0);
+#endif`,
+      )
+  }
+  skin.customProgramCacheKey = () => 'rl-skin-detail'
   const interstage = keep(
     new T.MeshPhysicalMaterial({
       map: interAlbedo,
