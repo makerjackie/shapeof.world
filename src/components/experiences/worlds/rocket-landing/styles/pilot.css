@@ -129,6 +129,8 @@
 	touch-action: manipulation;
 	user-select: none;
 	-webkit-user-select: none;
+	/* "Try again" wraps inside the circle instead of spilling over its rim. */
+	white-space: normal;
 }
 .rl-world .rl-pilot-ignite:hover {
 	background: radial-gradient(circle at 50% 42%, rgba(150, 66, 16, 0.86), rgba(36, 18, 8, 0.9) 72%);
@@ -477,8 +479,46 @@
 	}
 }
 
+/* Narrow phones (360 px, English): the level tabs and the close button keep one row; the title
+ * steps aside (the button that opened the game said it). */
+@media (max-width: 400px) {
+	.rl-pilot-brief-head h2 {
+		display: none;
+	}
+	.rl-pilot-levels {
+		flex: 1 1 auto;
+		min-width: 0;
+	}
+	.rl-world .rl-pilot-levels button {
+		padding: 2px 7px;
+	}
+	.rl-world .rl-pilot-brief-head .rl-panel-close {
+		margin-left: auto;
+		flex: 0 0 auto;
+	}
+	/* The two readout columns ("Propellant left", "Thrust/weight") and the round button share
+	 * the row. */
+	.rl-world .rl-pilot-readouts dl {
+		column-gap: 10px;
+	}
+	.rl-world .rl-pilot-readouts dt {
+		font-size: 15px;
+	}
+	.rl-world .rl-pilot-ignite {
+		width: 80px;
+		height: 80px;
+	}
+	.rl-pilot-ignite strong {
+		font-size: 18px;
+	}
+}
+
 /* Phones held sideways: one strip at the bottom, the brief and the result at the top. */
 @media (orientation: landscape) and (max-height: 500px) {
+	/* The world hides the propellant readout sideways; in the game it is one of the four. */
+	.rl-world .rl-readouts.rl-pilot-readouts [data-readout='prop'] {
+		display: flex;
+	}
 	.rl-pilot-brief {
 		width: min(430px, 46vw);
 		padding: 5px 10px 6px;
@@ -511,6 +551,12 @@
 	}
 	.rl-world.has-result .rl-pilot-stick {
 		visibility: hidden;
+	}
+	/* Sideways the world's panels hang above the readouts; the result card keeps its own box. */
+	.rl-side.rl-pilot-side .rl-panel {
+		position: static;
+		width: auto;
+		max-height: none;
 	}
 	.rl-pilot-chart {
 		max-height: 150px;
