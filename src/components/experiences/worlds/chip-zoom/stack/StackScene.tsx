@@ -838,7 +838,8 @@ function Rig({ shot, playing, reduced, uniforms, revision, onInteract, onZoomPas
     v.baseDistance = c.distance
     v.elevation = c.elevation
     // Fog reach follows the distance smoothly: far for the whole die, near for the close shots.
-    const near = shot === 'cells' ? 4 : shot === 'scan' ? 2.6 : 2.4
+    // The corner's far side sinks into the dark sooner: depth, and a quieter field behind the title.
+    const near = shot === 'cells' ? 4 : shot === 'scan' ? 2.6 : 1.9
     v.fogFar = near + (60 - near) * (1 - windowOpen(c.distance))
     v.windowOpen = windowOpen(c.distance)
     v.flying = !!rail.current || !!flight.current
@@ -983,33 +984,37 @@ function Die({ textures, uniforms, view, moving }: { textures: DieTextures; unif
       if (fog) { (u.uFog.value as Vector2).set(fog.near, fog.far); (u.uFogColor.value as Color).copy(fog.color) }
     }
   })
-  // Desktops: the finest level of the pyramid arrives once the page is idle (the opening's distance
-  // never uses it; the push into the corner does).
+  // Desktops: the finest level of the pyramid is fetched only when it can matter (the camera heads
+  // in, another shot is chosen, or after a while on the page): the opening's distance never uses it.
+  const upgrade = useRef<{ started: boolean; age: number; live: boolean }>({ started: false, age: 0, live: true })
   useEffect(() => {
-    const upgrade = textures.upgrade
-    if (!upgrade) return
-    let live = true
+    const state = { started: false, age: 0, live: true }
+    upgrade.current = state
+    return () => { state.live = false }
+  }, [textures, top])
+  useFrame((_, dt) => {
+    const state = upgrade.current
+    const load = textures.upgrade
+    if (!load || state.started) return
+    state.age += Math.min(dt, 0.1)
+    if (view.current.distance > 6500 && state.age < 20) return
+    state.started = true
     const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }
-    const start = () => {
-      upgrade().then(async (full) => {
-        if (!live) return
-        // Upload one map per idle slice (each is several megabytes with its pyramid), then swap.
-        for (const texture of Object.values(full.maps)) {
-          await new Promise<void>((resolve) => { if (w.requestIdleCallback) w.requestIdleCallback(() => resolve(), { timeout: 600 }); else window.setTimeout(resolve, 30) })
-          if (!live) return
-          gl.initTexture(texture)
-        }
-        const u = top.uniforms
-        u.tM5.value = full.maps.m5; u.tM4.value = full.maps.m4; u.tM3.value = full.maps.m3
-        u.tM2.value = full.maps.m2; u.tM1.value = full.maps.m1; u.tFE.value = full.maps.fe
-        u.tRX.value = full.maps.rx; u.tRY.value = full.maps.ry
-        ;(u.uTexSize.value as Vector2).set(full.size[0], full.size[1])
-        u.uDensLod.value = Math.log2(56 / full.texel)
-      }).catch(() => undefined)
-    }
-    const timer = window.setTimeout(() => { if (w.requestIdleCallback) w.requestIdleCallback(start, { timeout: 3000 }); else start() }, 2500)
-    return () => { live = false; window.clearTimeout(timer) }
-  }, [textures, top, gl])
+    load().then(async (full) => {
+      // Upload one map per idle slice (each is several megabytes with its pyramid), then swap.
+      for (const texture of Object.values(full.maps)) {
+        await new Promise<void>((resolve) => { if (w.requestIdleCallback) w.requestIdleCallback(() => resolve(), { timeout: 300 }); else window.setTimeout(resolve, 20) })
+        if (!state.live) return
+        gl.initTexture(texture)
+      }
+      const u = top.uniforms
+      u.tM5.value = full.maps.m5; u.tM4.value = full.maps.m4; u.tM3.value = full.maps.m3
+      u.tM2.value = full.maps.m2; u.tM1.value = full.maps.m1; u.tFE.value = full.maps.fe
+      u.tRX.value = full.maps.rx; u.tRY.value = full.maps.ry
+      ;(u.uTexSize.value as Vector2).set(full.size[0], full.size[1])
+      u.uDensLod.value = Math.log2(56 / full.texel)
+    }).catch(() => undefined)
+  })
   useEffect(() => () => { top.material.dispose(); side.material.dispose() }, [top, side])
   useEffect(() => () => { geometry.top.dispose(); geometry.sides.dispose() }, [geometry])
   return <><primitive object={meshes.t} /><primitive object={meshes.s} /></>
@@ -1582,9 +1587,10 @@ export const StackScene = memo(function StackScene(props: StackSceneProps) {
   const deviceRatio = typeof window === 'undefined' ? 1 : window.devicePixelRatio || 1
   // At most 1.5× on desktops and 1.6× on phones held either way (then adapts down if frames run
   // long): Retina at a full 2× halved the frame rate.
-  // The scan and the corner draw the most (every level, the films, the slit): on a Retina desktop
-  // they start a step lower, so 1920 × 1080 at 2× holds 60 frames; the rest start at 1.5×.
-  const shotCap = props.shot === 'scan' || props.shot === 'corner' ? 1.3 : 1.5
+  // The 3D shots draw the most (every level, the films, the slit, the close-up's depth of field):
+  // on a Retina desktop they start a step lower, so 1920 × 1080 at 2× holds 60 frames; the opening,
+  // one textured slab, starts at 1.5×.
+  const shotCap = props.shot === 'die' ? 1.5 : 1.3
   const maxDpr = DPR_OVERRIDE ?? Math.min(deviceRatio, mobile ? 1.6 : shotCap)
   const [dpr, setDpr] = useState(maxDpr)
   const [focus, setFocus] = useState({ mounted: false, blur: false })
