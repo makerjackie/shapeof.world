@@ -151,6 +151,14 @@ const BLOOM = (() => {
   return base
 })()
 
+/** `?rlshot=hero` holds one film shot (chase, hero, foot, wide or a public one) in place of the cuts (development). */
+const FORCE_SHOT = (() => {
+  if (typeof window === 'undefined') return null
+  const v = new URLSearchParams(window.location.search).get('rlshot')
+  const shots: ReadonlyArray<FilmShot> = ['top', 'legs', 'deck', 'phone', 'chase', 'hero', 'foot', 'wide']
+  return shots.find((shot) => shot === v) ?? null
+})()
+
 /** `?rlsun=azimuth,elevation` tries another sun (development). */
 const SUN = (() => {
   if (typeof window === 'undefined') return SCENE_SUN
@@ -283,7 +291,7 @@ function emitterAt(mission: Mission, t: number, out: EmitterState): EmitterState
 
 /** `?rlhaze=density,fire,sun,sky,size` tries other haze settings (development). */
 const HAZE = (() => {
-  const base = { density: 1, fire: 0.8, sun: 0.55, sky: 1, size: 0.8 }
+  const base = { density: 1.3, fire: 2, sun: 0.35, sky: 1, size: 0.8 }
   if (typeof window === 'undefined') return base
   const raw = (new URLSearchParams(window.location.search).get('rlhaze') ?? '').split(',')
   ;(Object.keys(base) as Array<keyof typeof base>).forEach((key, i) => {
@@ -856,6 +864,7 @@ function LandingRig(props: RigProps) {
     const looping = Boolean(loopRef.current)
     let mode: FilmShot | 'orbit' = cameraModeRef.current
     if (autoCutRef.current && looping && mode !== 'orbit') mode = shotAt(cuts, time - mission.events.touchdown)
+    if (FORCE_SHOT && mode !== 'orbit') mode = FORCE_SHOT
     if (mode !== lastShot.current) {
       const previous = lastShot.current
       const fromOrbit = previous === 'orbit'
@@ -871,18 +880,16 @@ function LandingRig(props: RigProps) {
       }
     }
     // Where the loop wraps: the film fades out on its closing aerial and fades in on the opening
-    // frame (a short dip for the single cameras, so a shot does not jump-cut to itself).
+    // frame (a short dip for the single cameras, so a shot does not jump-cut to itself). The
+    // picture is dimmed after tone mapping (the lens pass), on an eased ramp of screen brightness.
     const loop = loopRef.current
     const running = playingRef.current && !isWorldPaused() && opening.current.released
     const film = autoCutRef.current && mode !== 'orbit'
     const fadeIn = film ? 0.75 : 0.45
     const fadeOut = film ? 0.9 : 0.3
-    let dip = Math.max(0, 1 - (state.clock.elapsedTime - scratch.wrappedAt) / fadeIn)
-    dip *= dip
-    if (loop && running && speedRef.current <= 1.01) {
-      const out = 1 - Math.min(1, Math.max(0, loop.end - time) / fadeOut)
-      dip = Math.max(dip, out * out)
-    }
+    let shown = T.MathUtils.smoothstep(state.clock.elapsedTime - scratch.wrappedAt, 0, fadeIn)
+    if (loop && running && speedRef.current <= 1.01) shown = Math.min(shown, T.MathUtils.smoothstep(loop.end - time, 0, fadeOut))
+    props.lens.fade = shown
     if (mode !== 'orbit' && rocket.current && ship.current) {
       rocket.current.updateMatrixWorld()
       ship.current.updateMatrixWorld()
@@ -942,9 +949,9 @@ function LandingRig(props: RigProps) {
       applyLensShift(camera, frame.shift)
       camera.updateMatrixWorld()
       props.lens.strength = frame.lens
-      props.flare.exposureScale = frame.exposure * FX.exposure * (1 - dip)
+      props.flare.exposureScale = frame.exposure * FX.exposure
       props.flare.warmth = frame.warm
-      props.haze.uniform<number>('hazeExposure').value = frame.exposure * FX.exposure * (1 - dip)
+      props.haze.uniform<number>('hazeExposure').value = frame.exposure * FX.exposure
       if (props.aerialRef.current) props.aerialRef.current.blendMode.opacity.value = frame.haze
       // Keep the orbit controls where the shot is, so a drag starts from here without a jump.
       if (ctl) {
@@ -954,9 +961,9 @@ function LandingRig(props: RigProps) {
     } else {
       scratch.smooth.mode = 'orbit'
       props.lens.strength = 0
-      props.flare.exposureScale = FX.exposure * (1 - dip)
+      props.flare.exposureScale = FX.exposure
       props.flare.warmth = 0
-      props.haze.uniform<number>('hazeExposure').value = FX.exposure * (1 - dip)
+      props.haze.uniform<number>('hazeExposure').value = FX.exposure
       if (props.aerialRef.current) props.aerialRef.current.blendMode.opacity.value = 1
       const portrait = size.width < size.height
       const fov = portrait ? 55 : 38

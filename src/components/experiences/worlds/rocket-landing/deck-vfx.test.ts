@@ -28,17 +28,18 @@ describe('deck fire and smoke flipbooks', () => {
     expect(Math.min(...list)).toBeGreaterThan(0.4)
   })
 
-  it('grow the sheet of fire to about 10 m in radius at touchdown', () => {
+  it('grow the sheet of fire to about 13 m in radius at touchdown', () => {
     // The page scales the simulated sheet (FIRE_SIDE.reach) by SHEET_SCALE.gain x deckFireReach;
     // at touchdown (nozzle about 1.8 m up) deckFireReach is 7-8 m, three to four stage diameters
-    // across, and the bright sheet about 10 m in radius, inside the allowed scale range.
+    // across, and the sheet with its licks about 13 m in radius (CRS-8 from the deck: the fire
+    // runs out about three stage diameters each side), inside the allowed scale range.
     const reach = deckFireReach(1.8)
     expect(2 * reach).toBeGreaterThan(3 * 3.66)
     expect(2 * reach).toBeLessThan(4.5 * 3.66)
     const scale = (SHEET_SCALE.gain * reach) / FIRE_SIDE.reach
     expect(scale).toBeLessThanOrEqual(SHEET_SCALE.max)
-    expect(FIRE_SIDE.reach * scale).toBeGreaterThan(9)
-    expect(FIRE_SIDE.reach * scale).toBeLessThan(11)
+    expect(FIRE_SIDE.reach * scale).toBeGreaterThan(11.5)
+    expect(FIRE_SIDE.reach * scale).toBeLessThan(14)
     expect((SHEET_SCALE.gain * deckFireReach(20)) / FIRE_SIDE.reach).toBeGreaterThanOrEqual(SHEET_SCALE.min)
   })
 })

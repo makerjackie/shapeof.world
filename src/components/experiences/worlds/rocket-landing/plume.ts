@@ -175,8 +175,9 @@ void sampleJet(vec3 p, out vec3 emit, out float absorb) {
   // The far, cooling part of the jet is thin and dim (an end-on view used to stack it into a
   // fluffy ball round the engines).
   float farFade = mix(1.0, 0.12, smoothstep(8.0, 20.0, z));
-  // About 1.3 m across at the exit, near 2 m at 10 m, then widening to about 4 m at 25 m.
-  float R = uExitRadius * 1.1 + 0.035 * min(max(z, 0.0), 10.0) + 0.045 * max(z - 10.0, 0.0);
+  // About 1.4 m across at the exit, 2.6 m by 6 m down, then widening to about 4 m at 25 m (the
+  // photographs of landing burns: a column most of a stage diameter wide).
+  float R = uExitRadius * 1.5 + 0.1 * min(max(z, 0.0), 6.0) + 0.04 * max(z - 6.0, 0.0);
   R *= 1.0 + 0.25 * uSqueeze;
   float soft = mix(0.1, 0.55, grow);
   float shell = (1.0 - smoothstep(1.0 - soft - 0.2 * grow * edge, 1.0 + 0.06 * edge, r / R)) * farFade;
@@ -188,14 +189,16 @@ void sampleJet(vec3 p, out vec3 emit, out float absorb) {
   core *= 1.0 + 0.38 * cos(6.2831853 * z / 1.3) * exp(-max(z, 0.0) / 4.5);
   float rim = smoothstep(0.5, 1.0, r / R);
   float t = clamp(0.34 * shell + 0.36 * shell * cool - 0.3 * rim * shell + 1.0 * core, 0.0, 1.0);
-  float density = shell * (0.3 + 0.7 * cool) * (0.75 + 0.5 * edge) + core * 2.0;
+  // The body is dimmer than the core (wider than before, at the old brightness it burned out to
+  // white on screen): yellow-orange round a white core that ends a few metres down.
+  float density = shell * (0.3 + 0.7 * cool) * (0.75 + 0.5 * edge) * 0.55 + core * 2.0;
   density *= smoothstep(-0.05, 0.25, z) * smoothstep(len, len * 0.45, z + 4.0 * (edge - 0.5));
   // Near the deck the jet slows, piles up and brightens before turning.
   float deckDist = dot(uDeck.xyz, p) + uDeck.w;
   density += uImpinge * 2.2 * exp(-max(deckDist, 0.0) / 1.6) * (1.0 - smoothstep(0.3, 1.8, r / R));
   // A thin glowing sheath round the column (hot gas mixing into the air).
   float sheath = exp(-pow(max(r / R - 0.85, 0.0) / 0.45, 2.0)) * (1.0 - shell) * smoothstep(0.2, 2.0, z) * (0.35 + 0.65 * cool) * farFade;
-  emit = flameRamp(t) * density * (0.3 + 0.9 * t * t) * 1.6 + flameRamp(0.3) * sheath * 0.18;
+  emit = flameRamp(t) * density * (0.3 + 0.9 * t * t) * 1.6 + flameRamp(0.3) * sheath * 0.14;
   // Far down the cooled exhaust is orange-brown smoke (#7A4A2A).
   float smoke = shell * (1.0 - cool) * smoothstep(0.45, 0.75, edge);
   absorb = uSoot * smoke * 0.05;

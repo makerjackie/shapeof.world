@@ -269,6 +269,7 @@ export class FireHazeEffect extends Effect {
 
 const LENS_FRAG = /* glsl */ `
 uniform float strength;
+uniform float fade;
 vec2 rlDistort(vec2 uv, float k) {
   vec2 p = (uv - 0.5) * vec2(aspect, 1.0);
   float r2 = dot(p, p);
@@ -277,7 +278,7 @@ vec2 rlDistort(vec2 uv, float k) {
   return p / vec2(aspect, 1.0) + 0.5;
 }
 void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor) {
-  if (strength <= 0.0) { outputColor = inputColor; return; }
+  if (strength <= 0.0) { outputColor = vec4(inputColor.rgb * fade, inputColor.a); return; }
   vec2 du = rlDistort(uv, 0.11 * strength);
   vec2 fromCentre = (du - 0.5) * vec2(aspect, 1.0);
   float edge = dot(fromCentre, fromCentre) * 2.0;
@@ -287,19 +288,31 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor)
   vec4 g = texture2D(inputBuffer, du);
   float r = texture2D(inputBuffer, du + shift).r;
   float b = texture2D(inputBuffer, du - shift).b;
-  outputColor = vec4(r, g.g, b, g.a);
+  outputColor = vec4(vec3(r, g.g, b) * fade, g.a);
 }
 `
 
+/**
+ * The onboard lens (strength), and the fade to black where the opening loop wraps (fade: 1 shows
+ * the picture). The fade is applied here, after tone mapping, so the picture dims evenly: scaled
+ * before it, the sun and its glitter (thousands of times the sky) stayed as glowing blobs on a
+ * black frame.
+ */
 export class OnboardLensEffect extends Effect {
   constructor() {
     super('RocketOnboardLens', LENS_FRAG, {
       blendFunction: BlendFunction.SET,
       attributes: EffectAttribute.CONVOLUTION,
-      uniforms: new Map<string, T.Uniform>([['strength', new T.Uniform(0)]]),
+      uniforms: new Map<string, T.Uniform>([
+        ['strength', new T.Uniform(0)],
+        ['fade', new T.Uniform(1)],
+      ]),
     })
   }
   set strength(value: number) {
     ;(this.uniforms.get('strength') as T.Uniform<number>).value = value
+  }
+  set fade(value: number) {
+    ;(this.uniforms.get('fade') as T.Uniform<number>).value = value
   }
 }

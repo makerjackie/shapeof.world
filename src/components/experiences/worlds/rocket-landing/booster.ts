@@ -224,82 +224,76 @@ void bake(vec2 uv, out vec4 c[3]) {
   paint = mix(paint, vec3(0.022, 0.022, 0.024), mk.r);
   paint = mix(paint, vec3(0.55, 0.12, 0.08), mk.g);
 
-  // Re-entry soot (示意, after photographs of recovered first stages). The entry burn's plume
-  // wraps the stage and streams up the body: the soot is densest low down and runs out upward in
-  // vertical streaks with tapered, drip-like top ends; above them the paint stays white with a
-  // few thin runs and a faint grey film. The stowed legs shielded the paint under them: four clean
-  // white tapered stripes in the dark lower band (the most recognisable mark of a flown stage).
-  // The engine section is the darkest. Every function of the circumference is periodic (no seam).
+  // Re-entry soot (示意, after photographs of recovered first stages, e.g. CRS-8 on the droneship).
+  // The entry burn's plume wraps the stage: the lower third is a dark charcoal, matte, nearly even
+  // (it still shows the light and the form of the body, not a mirror black). Its top edge is
+  // mostly level with gentle lobes, a little ragged in both directions, with a thin grey fringe
+  // and a few thin runs above; never tall vertical fingers or bands of different grey round the
+  // body: on a cylinder those read as the reflections of a polished tube. The stowed legs
+  // shielded the paint under them: four clean tapered stripes in the dark band. The engine
+  // section is the darkest. Every function of the circumference is periodic (no seam).
   float u = uv.x;
   float side = 0.5 + 0.5 * cos(6.2831853 * (u - 0.30));
-  float broad = rlRingFbm(u, 4.0, 1.0);
-  float mid = rlRingNoise(u, 29.0, 2.0);
-  float fineN = rlRingNoise(u, 61.0, 3.0);
-  float hair = rlRingNoise(u, 151.0, 4.0);
-  // Where the dense soot ends, m above the nozzle exit: bays a few metres across, streaks of a
-  // few decimetres reaching further up, the end a little ragged.
-  // A ragged but mostly level top edge (tall spikes all round read as flames or reflections).
-  float top = 17.5 + 3.0 * (broad - 0.5) + 2.0 * (side - 0.5) + 2.6 * mid * mid + 1.6 * (fineN - 0.5) + 0.8 * (hair - 0.5);
-  float taper = 0.08 + 0.25 * mid;
-  float band = smoothstep(top + taper, top - taper, y);
-  // Thin runs (a few centimetres to a decimetre across) reaching higher, fading out at their ends.
-  float runLine = clamp(smoothstep(0.7, 0.88, rlRingNoise(u, 97.0, 5.0)) + 0.7 * smoothstep(0.78, 0.94, hair), 0.0, 1.0);
-  float runTop = top + 2.0 + 15.0 * pow(rlRingNoise(u, 43.0, 6.0), 2.0);
-  float runs = runLine * smoothstep(runTop + 1.5, runTop - 0.5, y) * smoothstep(top - 3.0, top + 0.5, y);
-  // Density along the flow: streaks of dense black and thinner grey, crisp-edged, thinner toward
-  // the top of the band, with flecks where the soot came away.
-  float flow = 0.6 * rlRingNoise2(u, 37.0, y * 0.06, 7.0) + 0.4 * rlRingNoise2(u, 113.0, y * 0.12, 8.0);
-  // Dense and nearly even inside the band (soft grey-to-black stripes here read as a polished
-  // tube's reflections), thinner only toward its top end.
-  float streaky = smoothstep(0.38, 0.5, flow);
-  float fleck = smoothstep(0.86, 0.93, rlRingNoise2(u, 331.0, y * 3.2, 14.0)) * 0.22;
-  float mottleD = smoothstep(0.3, 0.7, rlRingNoise2(u, 89.0, y * 0.5, 21.0));
-  float dens = mix(0.84, 1.0, streaky) * mix(0.8, 1.0, mottleD) * mix(0.62, 1.0, smoothstep(top - 0.5, top - 4.5, y)) - fleck;
-  float soot = max(band * dens, runs * mix(0.35, 0.8, fineN));
-  // A faint grey wash in patches over the paint just above the band.
-  float wash = smoothstep(0.62, 0.84, rlRingNoise2(u, 23.0, y * 0.9, 15.0)) * smoothstep(top + 7.0, top + 0.5, y) * 0.14;
-  soot = max(soot, wash);
-  // Soot gathers at the weld seams and beside the raceway, below the clean paint.
+  float broad = rlRingFbm(u, 5.0, 1.0);
+  float lobes = rlRingNoise(u, 17.0, 2.0);
+  float top = 17.2 + 2.0 * (broad - 0.5) + 1.2 * (side - 0.5) + 0.8 * (lobes - 0.5);
+  // The edge, displaced a little by 2D noise (cells of about 0.25 m and 0.12 m).
+  float edgeN = 0.6 * rlRingNoise2(u, 46.0, y * 4.0, 31.0) + 0.4 * rlRingNoise2(u, 97.0, y * 8.0, 32.0);
+  float yy = y + 0.7 * (edgeN - 0.5);
+  float band = smoothstep(top + 0.16, top - 0.16, yy);
+  // A thin grey fringe up to a metre or so above the edge, in patches.
+  float fringeN = 0.6 * rlRingNoise2(u, 31.0, y * 2.6, 36.0) + 0.4 * rlRingNoise2(u, 73.0, y * 6.0, 37.0);
+  float fringe = smoothstep(top + 1.6, top + 0.05, yy) * smoothstep(0.4, 0.8, fringeN) * 0.32;
+  // A few thin runs (3-8 cm wide) above the band, fading out over one to five metres.
+  float runLine = smoothstep(0.9, 0.97, rlRingNoise(u, 211.0, 5.0));
+  float runLen = 0.8 + 4.2 * rlRingNoise(u, 67.0, 6.0);
+  float runs = runLine * smoothstep(top + runLen, top - 0.2, y) * smoothstep(top - 1.5, top + 0.2, y) * mix(0.18, 0.4, rlRingNoise(u, 29.0, 7.0));
+  // Coverage: how much of the paint the soot hides.
+  float soot = max(max(band, fringe), runs);
+  // Soot gathers at the weld seams below the clean paint (a darker line in the fringe).
   float weld = 0.0;
   for (int i = 0; i < 7; i++) {
     float yk = float(i) == 0.0 ? 4.6 : (float(i) == 1.0 ? 10.9 : (float(i) == 2.0 ? 17.1 : (float(i) == 3.0 ? 23.3 : (float(i) == 4.0 ? 28.4 : (float(i) == 5.0 ? 34.6 : 39.9)))));
-    weld = max(weld, exp(-pow((y - yk) / 0.06, 2.0)));
+    weld = max(weld, exp(-pow((y - yk) / 0.05, 2.0)));
   }
   float race = exp(-pow(wrapDist(x, raceX) / 0.35, 2.0));
-  soot = max(soot, (0.55 * weld + 0.4 * race) * smoothstep(top + 5.0, top - 1.0, y));
+  soot = max(soot, (0.4 * weld + 0.3 * race) * smoothstep(top + 2.0, top - 1.0, y));
   // The engine section: dense, near black.
   soot = max(soot, smoothstep(3.6, 2.3, y));
-  // Leg shadows: clean paint where the legs lay, the edges a little ragged.
+  // Leg shadows: clean paint where the legs lay, tapering to a point, the edges a little ragged.
   float legShade = 0.0;
   for (int i = 0; i < 4; i++) {
     float lx = legX[i];
     float tt = clamp((y - legSpan.x) / (legSpan.y - legSpan.x), 0.0, 1.0);
-    float halfW = 0.5 * legSpan.z * (1.0 - 0.55 * tt) + 0.04;
-    float ragged = 0.06 * (rlRingNoise2(u, 211.0, y * 1.5, 11.0 + float(i)) - 0.5);
-    float inside = smoothstep(halfW + 0.04, halfW - 0.06, wrapDist(x, lx) + ragged);
+    float halfW = 0.5 * legSpan.z * (1.0 - 0.8 * tt * tt) + 0.03;
+    float ragged = 0.06 * (rlRingNoise2(u, 211.0, y * 5.0, 11.0 + float(i)) - 0.5);
+    float inside = smoothstep(halfW + 0.03, halfW - 0.05, wrapDist(x, lx) + ragged);
     inside *= smoothstep(legSpan.x - 0.2, legSpan.x + 0.3, y) * smoothstep(legSpan.y + 0.1, legSpan.y - 0.5, y);
     legShade = max(legShade, inside);
   }
   // The stripes are clean paint, not new paint: a light grey film in them.
-  soot *= 1.0 - 0.92 * legShade;
-  soot = max(soot, legShade * 0.14 * smoothstep(0.3, 0.8, rlRingNoise2(u, 67.0, y * 0.7, 23.0)));
-  // Soot: near black where dense (linear about 0.022-0.035), a warm grey-brown where thin. Every
-  // value in these bakes is linear: the render targets are plain RGBA8 and three.js does not
-  // decode them.
-  float mottle = smoothstep(0.3, 0.8, rlRingNoise2(u, 53.0, y * 0.4, 12.0));
-  vec3 sootDense = mix(vec3(0.035, 0.032, 0.029), vec3(0.022, 0.02, 0.019), mottle);
-  vec3 sootThin = vec3(0.2, 0.17, 0.14);
-  // Above the soot, a faint patchy grey film.
-  // Above the soot, a faint grey film in blotches (long vertical bands of it read as the
-  // reflections of a polished tube).
+  soot *= 1.0 - 0.9 * legShade;
+  soot = max(soot, legShade * 0.14 * smoothstep(0.3, 0.8, rlRingNoise2(u, 67.0, y * 2.0, 23.0)));
+  // The soot's own tone: a dark charcoal (linear about 0.045-0.075), with soft blotches of about
+  // 0.5 m and 0.2 m only a little lighter or darker, a faint grain along the flow and flecks where
+  // it came away; heavier low down. Every value in these bakes is linear: the render targets are
+  // plain RGBA8 and three.js does not decode them.
+  float blot = 0.55 * rlRingNoise2(u, 23.0, y * 2.0, 33.0) + 0.45 * rlRingNoise2(u, 53.0, y * 4.6, 34.0);
+  float grain = rlRingNoise2(u, 181.0, y * 1.1, 35.0);
+  float fleck = smoothstep(0.9, 0.96, rlRingNoise2(u, 331.0, y * 28.0, 14.0));
+  float tone = (0.84 + 0.32 * smoothstep(0.2, 0.8, blot)) * (0.94 + 0.12 * grain) * mix(1.25, 0.85, smoothstep(top - 5.0, 3.0, y));
+  vec3 sootColor = vec3(0.052, 0.05, 0.047) * tone;
+  sootColor = mix(sootColor, vec3(0.16, 0.155, 0.15), fleck * 0.5);
+  // Above the soot, a faint grey film in blotches (isotropic: long vertical bands of it read as
+  // the reflections of a polished tube).
   float film = smoothstep(20.0, 30.0, y) * smoothstep(0.5, 0.8, rlRingNoise2(u, 13.0, y * 1.1, 13.0)) * (1.0 - legShade);
   vec3 albedo = mix(paint, vec3(0.6, 0.59, 0.57), film * 0.3);
-  albedo = mix(albedo, sootThin, smoothstep(0.0, 0.3, soot));
-  albedo = mix(albedo, sootDense, smoothstep(0.3, 0.8, soot));
+  albedo = mix(albedo, sootColor, soot);
 
-  // Matte paint 0.5, dry soot 0.9; the soot also reflects much less (alpha: specular strength).
-  float rough = mix(0.55, 0.9, smoothstep(0.1, 0.7, soot)) + film * 0.04 - legShade * 0.03;
-  float spec = mix(1.0, 0.2, smoothstep(0.1, 0.7, soot)) * (1.0 - 0.3 * film);
+  // Matte paint about 0.55, dry soot about 0.93; the soot also reflects much less (alpha:
+  // specular strength).
+  float rough = mix(0.56, 0.93, smoothstep(0.08, 0.6, soot)) + film * 0.04 - legShade * 0.03;
+  float spec = mix(1.0, 0.22, smoothstep(0.08, 0.6, soot)) * (1.0 - 0.3 * film);
   float fine = rlFbm2(m * 3.0 + 13.0, 3);
 
   float h0 = heightAt(m);

@@ -383,7 +383,7 @@ const WIND = new T.Vector3(-5.6, 0, 2.6)
  * opacity, the fire's lamp, and the size of the sheet.
  */
 const TUNE = (() => {
-  const base = { flame: 0.32, smoke: 0.5, glow: 0.6, puff: 1, fireLight: 1, sheet: 1 }
+  const base = { flame: 0.42, smoke: 0.5, glow: 0.6, puff: 1, fireLight: 1, sheet: 1 }
   if (typeof window === 'undefined') return base
   const raw = (new URLSearchParams(window.location.search).get('rlvfx') ?? '').split(',')
   ;(Object.keys(base) as Array<keyof typeof base>).forEach((key, i) => {
@@ -400,7 +400,9 @@ const FLAME_GAIN = { side: 2.4, top: 1.9 }
  * bright sheet is about 10 m in radius (the photographs: three to four stage diameters for the
  * bright pool, licks and glowing steam further out).
  */
-export const SHEET_SCALE = { gain: 1.3, min: 0.6, max: 3.4 }
+export const SHEET_SCALE = { gain: 1.65, min: 0.6, max: 4.4 }
+/** The sheet grows wider faster than it grows taller (a thin layer of fire, not a wall). */
+const SHEET_RISE = 0.72
 
 export function buildDeckVfx(quality: DeckVfxQuality, renderer?: T.WebGLRenderer) {
   const high = quality === 'high'
@@ -877,8 +879,9 @@ export function buildDeckVfx(quality: DeckVfxQuality, renderer?: T.WebGLRenderer
       // A camera inside the sheet sees it from within: the side card fades out there.
       const inside = T.MathUtils.smoothstep(Math.hypot(dx, dz), FIRE_SIDE.reach * scale * 0.9, FIRE_SIDE.reach * scale * 1.7)
       sideMaterial.uniforms.weight.value = sideWeight * inside
-      sideMaterial.uniforms.size.value.set(FIRE_SIDE.width * scale, FIRE_SIDE.height * scale)
-      sideMaterial.uniforms.below.value = FIRE_SIDE.below * scale
+      const scaleUp = scale ** SHEET_RISE
+      sideMaterial.uniforms.size.value.set(FIRE_SIDE.width * scale, FIRE_SIDE.height * scaleUp)
+      sideMaterial.uniforms.below.value = FIRE_SIDE.below * scaleUp
       sideMaterial.uniforms.bias.value = 1.15 * FIRE_SIDE.reach * scale + 2
       topMaterial.uniforms.weight.value = topWeight
       topMaterial.uniforms.width.value = FIRE_TOP.width * scale
