@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from 'react'
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { Html, Line, RoundedBox } from '@react-three/drei'
 import { BoxGeometry, Color, ExtrudeGeometry, Group, InstancedMesh, Matrix4, Shape, SphereGeometry, type Texture } from 'three'
@@ -36,11 +36,14 @@ function Shadow({ position, width, length, opacity = .75 }: { position: Vec3; wi
 }
 /** A rounded slab extruded upward from y, with a small bevel that catches the rim light. */
 function Slab({ width, length, radius, height, position = [0, 0, 0], bevel = 0, hole, children }: { width: number; length: number; radius: number; height: number; position?: Vec3; bevel?: number; hole?: [number, number, number]; children: ReactNode }) {
+ // Keyed by the hole's numbers, not the array: an inline hole array is new on every render, and a new
+ // shape makes the bevelled extrusion rebuild every frame of a zoom.
+ const [hw, hl, hr] = hole ?? [0, 0, 0], holed = !!hole
  const args = useMemo(() => {
   const shape = roundedRect(width - 2 * bevel, length - 2 * bevel, Math.max(.02, radius - bevel))
-  if (hole) shape.holes.push(roundedRect(hole[0] + 2 * bevel, hole[1] + 2 * bevel, hole[2] + bevel, new Shape()))
+  if (holed) shape.holes.push(roundedRect(hw + 2 * bevel, hl + 2 * bevel, hr + bevel, new Shape()))
   return [shape, { depth: Math.max(.001, height - 2 * bevel), bevelEnabled: bevel > 0, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 3, curveSegments: 14 }] as const
- }, [width, length, radius, height, bevel, hole])
+ }, [width, length, radius, height, bevel, holed, hw, hl, hr])
  return <mesh rotation={[-Math.PI / 2, 0, 0]} position={[position[0], position[1] + bevel, position[2]]}><extrudeGeometry args={args as unknown as ConstructorParameters<typeof ExtrudeGeometry>}/>{children}</mesh>
 }
 /** A thin flat strip between two points, used for flex cables. */
@@ -107,7 +110,8 @@ function Lens({ x, z, y }: { x: number; z: number; y: number }) {
   <mesh position={[0, .425, 0]}><cylinderGeometry args={[.24, .24, .01, 32]}/><meshStandardMaterial color="#1f3550" metalness={.6} roughness={.12}/></mesh>
  </group>
 }
-export function Phone({ open, onChip, labels }: { open: number; onChip: () => void; labels: boolean }) {
+/** The specimens re-render only when their own props change, not on every frame of a zoom. */
+export const Phone = memo(function Phone({ open, onChip, labels }: { open: number; onChip: () => void; labels: boolean }) {
  const tx = useExperienceI18n()
  const hinge = phoneHinge(open), settle = ease((hinge - .55) / .45), explode = ease((open - .75) / .25)
  const boardLift = explode * .55, batteryLift = explode * 1.35, chipLift = explode * .55
@@ -185,10 +189,10 @@ export function Phone({ open, onChip, labels }: { open: number; onChip: () => vo
    </group>
   </group>
  </group>
-}
+})
 
 /* ------------------------------------------------------------------ package */
-export function Package({ open, labels }: { open: number; labels: boolean }) {
+export const Package = memo(function Package({ open, labels }: { open: number; labels: boolean }) {
  const tx = useExperienceI18n()
  const substrate = useOwnedTexture(() => boardTexture(23, 512)), silicon = useOwnedTexture(dieTexture)
  const balls = useMemo(() => { const out: { position: Vec3; size: Vec3 }[] = []; for (let i = 0; i < 11; i++) for (let j = 0; j < 11; j++) out.push({ position: [(i - 5) * .86, -.98, (j - 5) * .86], size: [.5, .5, .5] }); return out }, [])
@@ -203,7 +207,7 @@ export function Package({ open, labels }: { open: number; labels: boolean }) {
   <RoundedBox args={[9.2, .5, 9.2]} radius={.12} smoothness={3} position={[0, .62 + open * 4, 0]}><meshStandardMaterial color="#8a939d" metalness={1} roughness={.4}/></RoundedBox>
   {labels && <><Label position={[0, .9, 0]}>{tx('硅片')}</Label><Label position={[-4, -.5, 4]}>{tx('封装基板与焊球')}</Label></>}
  </group>
-}
+})
 function SphereScatter({ items }: { items: { position: Vec3; size: Vec3 }[] }) {
  const mesh = useRef<InstancedMesh>(null!)
  const geometry = useMemo(() => new SphereGeometry(.66, 16, 12), [])
@@ -214,7 +218,7 @@ function SphereScatter({ items }: { items: { position: Vec3; size: Vec3 }[] }) {
 
 /* ------------------------------------------------------------------ die */
 const regions = [{ id: 'cpu', name: 'CPU', x: -2.9, z: -2.2, w: 3.5, h: 4.3, color: '#1f6e68' }, { id: 'gpu', name: 'GPU', x: 1.4, z: -2.2, w: 4.5, h: 4.3, color: '#4a4489' }, { id: 'cache', name: '缓存', x: -2, z: 2.7, w: 5.3, h: 3.5, color: '#29507a' }, { id: 'npu', name: 'NPU', x: 2.8, z: 2.7, w: 3.2, h: 3.5, color: '#7a3e6c' }] as const
-export function Die({ labels, selected, onRegion }: { labels: boolean; selected: string; onRegion: (id: string) => void }) {
+export const Die = memo(function Die({ labels, selected, onRegion }: { labels: boolean; selected: string; onRegion: (id: string) => void }) {
  const tx = useExperienceI18n()
  return <group>
   <Floor y={-.42} size={40}/>
@@ -230,7 +234,7 @@ export function Die({ labels, selected, onRegion }: { labels: boolean; selected:
   })}
   {Array.from({ length: 40 }, (_, i) => <Block key={i} position={[-4.8 + (i % 10) * 1.05, .12, i < 10 ? -4.85 : i < 20 ? 4.85 : -4.85]} size={[.25, .08, .18]} color="#d3d8de" metal roughness={.3}/>)}
  </group>
-}
+})
 
 /* ------------------------------------------------------------------ transistor */
 function Electrons({ flowing, current, playing, speed, kind }: { flowing: boolean; current: number; playing: boolean; speed: number; kind: TransistorKind }) {
@@ -277,7 +281,7 @@ export function Transistor({ gate, drain, playing, speed, kind, cutaway, labels 
 }
 
 /* ------------------------------------------------------------------ atoms */
-export function Atoms({ labels }: { labels: boolean }) {
+export const Atoms = memo(function Atoms({ labels }: { labels: boolean }) {
  const tx = useExperienceI18n(), lattice = useMemo(() => siliconLattice(), [])
  return <group>
   <Floor y={-5.6} size={44}/>
@@ -285,4 +289,4 @@ export function Atoms({ labels }: { labels: boolean }) {
   <Line segments points={lattice.bonds.flatMap(([a, b]) => [lattice.atoms[a], lattice.atoms[b]])} color="#6f8ea3" lineWidth={1.3}/>
   {labels && <Label position={[0, 6, 0]}>{tx('金刚石型硅晶格')}<span>a ≈ 0.543 nm</span></Label>}
  </group>
-}
+})

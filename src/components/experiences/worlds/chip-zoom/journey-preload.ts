@@ -13,6 +13,11 @@ export function loadJourneyLayout(): Promise<Layout> {
   }
   return layout
 }
+/** Back on the opening for a while: let the parsed layout go (and with it every mask geometry
+ * cached on its polygon arrays). Coming back fetches it from the HTTP cache and parses it again. */
+export function releaseJourneyLayout() {
+  layout = null
+}
 
 let journeyModule: Promise<unknown> | null = null
 /** Warm the journey's code and data before the click. */

@@ -1,12 +1,12 @@
 import type { StackFile } from './czs'
 import { DIE_PADS, GLASS_TOP } from './die'
 import { FIELD, MASK, SCAN, type ScanPhase, type Shot } from './shots'
-import { LICON_ON_POLY_Z0, RESIST_THICKNESS, STACK, SURFACE, type BuildLayer, type LayerId } from './sky130'
+import { LICON_ON_ACTIVE_SECTION, LICON_ON_POLY_Z0, RESIST_THICKNESS, STACK, SURFACE, type BuildLayer, type LayerId } from './sky130'
 import { liveView } from './view'
 
 /** What a tap on the scene found. `title` and `note` are Chinese source strings (the act translates
  * them); `en` carries the English of copy that is not in the dictionary. */
-export type PickHit = { id: string; title: string; note?: string; en?: { title?: string; note?: string } }
+export type PickHit = { id: string; title: string; note?: string; en?: { title?: string; note?: string }; at?: [number, number, number] }
 /** The tap found nothing, so no tag is shown. Not null: the scene would fall back to "the silicon". */
 export const NO_HIT: PickHit = { id: 'none', title: '' }
 export const isNoHit = (hit: PickHit | null | undefined) => !hit || hit.id === 'none'
@@ -32,13 +32,15 @@ const inside = (x: number, y: number, r: readonly number[]) => x >= r[0] && x <=
 export function pickDie(x: number, y: number, pads: [number, number, number, number][]): PickHit | null {
   if (!inside(x, y, DIE_BLOCKS.die)) return null
   if (pads.some((p) => inside(x, y, p))) return { id: 'pad', title: '焊盘', note: '钝化层开窗，露出铝；引线焊在这里' }
-  if (inside(x, y, DIE_BLOCKS.user)) return { id: 'user', title: '用户项目区', note: '留给用户的电路；这一版只有电源网格（第四、五层金属）' }
+  if (inside(x, y, DIE_BLOCKS.user)) return { id: 'user', title: '用户项目区', note: USER_NOTE[0], en: { title: 'User project area', note: USER_NOTE[1] } }
   if (inside(x, y, DIE_BLOCKS.housekeeping)) return { id: 'hk', title: '内务管理逻辑 housekeeping', note: '约 7,600 个逻辑单元' }
   if (DIE_BLOCKS.ram.some((r) => inside(x, y, r))) return { id: 'ram', title: 'RAM128 存储块', note: '管理处理器的存储' }
   if (inside(x, y, DIE_BLOCKS.core) && y < 1209.2) return { id: 'mgmt', title: '管理区', note: '一颗 RISC-V 管理处理器和它的存储' }
   return { id: 'io', title: '输入输出环', note: '焊盘、输入输出电路和外圈电源环' }
 }
 
+/** The user area in this tape-out: pins along its edges, otherwise only the power grid. */
+export const USER_NOTE: [string, string] = ['留给用户的电路；这一版除了边上的引脚，只有电源网格（第四、五层金属）', 'Left for the user’s circuit; in this tape-out only pins along its edges and the power grid (metals 4 and 5)']
 const NAMES: Partial<Record<string, [string, string]>> = {
   pad: ['焊盘', '钝化层开窗，露出铝；引线焊在这里'],
   met5: ['第五层金属 met5', '铝 · 厚 1.26 µm'], met4: ['第四层金属 met4', '铝 · 厚 0.845 µm'], met3: ['第三层金属 met3', '铝 · 厚 0.845 µm'],
@@ -56,9 +58,17 @@ const um = (v: number) => `${Number(v.toFixed(3))} µm`
 function named(id: string): PickHit {
   const [title, note] = NAMES[id] ?? [id, '']
   const span = HOLE_SPAN[id]
+  if (id === 'licon') {
+    // Drawn after the extraction model (from the field-oxide top); the ruler and SkyWater's
+    // cross-section measure it from the silicon surface. The tag gives both, each with its source.
+    const drawn = um(STACK.licon.z1 - STACK.licon.z0), section = um(LICON_ON_ACTIVE_SECTION)
+    return {
+      id, title, note: `画面里高 ${drawn}（提取模型）；SkyWater 剖面图从硅表面量到 li1 是 ${section}`,
+      en: { note: `Drawn ${drawn} tall (extraction model); SkyWater’s cross-section has ${section} from the silicon to li1` },
+    }
+  }
   if (span) {
-    // A contact on active area rises from the silicon surface (metal_stack.svg), as on the ruler.
-    const [z0, z1] = id === 'licon' ? [0, STACK.li1.z0] : bounds(id)
+    const [z0, z1] = bounds(id)
     const [from, to] = span
     const word = (w: string) => (/^[a-z]/.test(w) ? ` ${w} ` : w)
     return {
@@ -237,7 +247,8 @@ export function pickStack(files: { corner: StackFile; cells: StackFile }, pointA
   }
   if (found) {
     if (scene.shot === 'scan' && !inside(found.x, found.y, FIELD)) return outsideField(found.id)
-    return named(found.id)
+    // Where along the ray (layout µm, true height): handy for placing a label on what was tapped.
+    return { ...named(found.id), at: [found.x, found.y, ray.o[2] - found.t] }
   }
   const tSurface = Math.max(0, ray.o[2] - SURFACE)
   const surface = at(ray, tSurface)
@@ -270,18 +281,30 @@ function scanCover(files: { corner: StackFile; cells: StackFile }, ray: Ray, fou
   const { phase, layer, slit } = pickScene
   if (!layer || !phase || phase === 'rise' || phase === 'card' || phase === 'pull' || phase === 'rewind') return null
   const level = STACK[layer]
-  const field: Plane[] = [[-1, 0, -FIELD[0]], [1, 0, FIELD[2]], [0, -1, -FIELD[1]], [0, 1, FIELD[3]]]
   const first = (t: number) => !found || t <= found.t + 1e-6
-  // The mask strip, high over the slit while it sweeps.
+  // The mask strip, high over the slit while it sweeps. It hangs over the latent image the slit has
+  // just left, so a tap on it also says what is seen through it.
+  let mask: PickHit | null = null
   if (phase === 'sweep') {
     const z = level.z1 + MASK.height
     const strip: Plane[] = [[-1, 0, -(slit - MASK.half - 1)], [1, 0, slit + MASK.half + 1], [0, -1, -(FIELD[1] - 2)], [0, 1, FIELD[3] + 2]]
     const hit = enter(ray, strip, z - 0.45, z, 0)
-    if (hit && first(hit.t)) return {
+    if (hit && first(hit.t)) mask = {
       id: 'mask', title: '掩模（示意）', note: '铬挡光的地方 = 将来的导线',
       en: { title: 'Mask (illustrative)', note: 'Where the chrome blocks the light = the future wires' },
     }
   }
+  const under = resistBelow(files, ray, found, level, layer, phase, slit)
+  if (mask) {
+    if (!under || under.id !== 'resist' || !under.note) return mask
+    return { ...mask, note: `${mask.note}。透过它看到：${under.note}`, en: { ...mask.en, note: `${mask.en?.note}. Seen through it: ${under.en?.note ?? ''}` } }
+  }
+  return under
+}
+/** What the scan has left on the field under the ray: the film, the resist and what each step behind the slit did to it. */
+function resistBelow(files: { corner: StackFile; cells: StackFile }, ray: Ray, found: Found | null, level: { z0: number; z1: number }, layer: BuildLayer, phase: ScanPhase, slit: number): PickHit | null {
+  const field: Plane[] = [[-1, 0, -FIELD[0]], [1, 0, FIELD[2]], [0, -1, -FIELD[1]], [0, 1, FIELD[3]]]
+  const first = (t: number) => !found || t <= found.t + 1e-6
   const aluminium = layer !== 'li1'
   const film = aluminium
     ? { title: '铝膜', note: '整片铺上的铝，还没有图形', en: { title: 'Aluminum film', note: 'A continuous film, not yet patterned' } }

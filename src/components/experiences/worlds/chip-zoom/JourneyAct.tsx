@@ -47,7 +47,10 @@ export function JourneyAct({controls,initialLogic=false,onOpening,backdrop=null}
   return()=>cancelAnimationFrame(opening.current)
  },[ready])
  const onReady=useCallback(()=>setReady(true),[])
- const next=()=>fly(STAGES[Math.min(index+1,6)].id)
+ // Stable callbacks: the specimens skip the re-render every frame of a zoom brings.
+ const indexRef=useRef(index);indexRef.current=index
+ const next=useCallback(()=>fly(STAGES[Math.min(indexRef.current+1,6)].id),[fly])
+ const onRegion=useCallback((id:string)=>{interact();setRegion(id)},[interact])
  const choose=(id:Stage)=>{setLogic(false);if(id==='cell')setPeeled(5);fly(id)}
  const layerNames=[tx('第四层金属'),tx('第三层金属'),tx('第二层金属'),tx('第一层金属'),tx('局部互连')]
  const titles=[tx('从手里，走进硅里。'),tx('拆开封装，找到硅片。'),tx('一小片硅，各有分工。'),tx('先看花纹，再剥开。'),tx('看清一个逻辑单元。'),tx('电压，让硅成为开关。'),tx('最后，是排列整齐的原子。')]
@@ -64,7 +67,7 @@ export function JourneyAct({controls,initialLogic=false,onOpening,backdrop=null}
  return <div className="cz-world" style={{'--cz-panel-height':`${panelHeight}px`} as CSSProperties} data-view={stage} data-scale={scale.toFixed(5)} data-flying={flying} data-peeled={peeled} data-ready={ready} data-flowing={state.flowing} data-kind={kind} data-capture={query('capture')==='1'} data-mode={logic?'logic':'journey'}>
   <div className="cz-frame" ref={frameElement} aria-hidden="true"/>
   <div className="cz-scene" ref={sceneElement} style={{'--fl':`${frame.left}px`,'--ft':`${frame.top}px`,'--fr':`${frame.right}px`,'--fb':`${frame.bottom}px`} as CSSProperties} aria-label={tx('可旋转和连续缩放的芯片旅程')}>
-   {layout&&<ChipScene layout={layout} scale={scale} fieldScale={fieldScale} peeled={peeled} spacing={spacing} frame={frame} gate={gate} drain={drain} playing={playing} speed={speed} tilt={tilt} revision={revision} kind={kind} cutaway={cutaway} phoneOpen={phoneOpen} packageOpen={packageOpen} region={region} onRegion={id=>{interact();setRegion(id)}} onInteract={interact} onReady={onReady} onNext={next}/>}
+   {layout&&<ChipScene layout={layout} scale={scale} fieldScale={fieldScale} peeled={peeled} spacing={spacing} frame={frame} gate={gate} drain={drain} playing={playing} speed={speed} tilt={tilt} revision={revision} kind={kind} cutaway={cutaway} phoneOpen={phoneOpen} packageOpen={packageOpen} region={region} onRegion={onRegion} onInteract={interact} onReady={onReady} onNext={next}/>}
    {!ready&&<div className="cz-loading" role="status" style={backdrop?{backgroundImage:`url(${backdrop})`,backgroundSize:'cover',backgroundPosition:'center'}:undefined}>{failed?<>{tx('版图加载失败')}<button onClick={()=>setRetry(v=>v+1)}>{tx('重新加载')}</button></>:tx('正在展开真实版图')}</div>}
   </div>
   <div className="cz-heading"><p>{stage==='layers'||stage==='cell'?tx('真实开放版图'):stage==='atoms'?tx('硅晶格模型'):tx('结构示意')}</p><h1>{titles[index]}</h1><span>{subtitles[index]}</span></div>

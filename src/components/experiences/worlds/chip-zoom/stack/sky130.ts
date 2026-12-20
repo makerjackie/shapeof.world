@@ -1,10 +1,14 @@
-/** SKY130 vertical stack, in micrometres above the substrate reference.
+/** SKY130 vertical stack, in micrometres above the silicon surface of SkyWater's cross-section.
  *
- * Metals, vias, li1 and poly: SkyWater `docs/_static/metal_stack.svg` (the figure says
- * "not to scale" but labels these values). The same numbers appear in open_pdks
- * `sky130/magic/sky130-extract.tech` (`height` lines, non-ReRAM branch), which also
- * gives the contact heights. The silicon surface is drawn at the field-poly height
- * 0.3262 µm, with active area as an inlay flush with it (see SOURCES.md).
+ * Metals, vias and li1: SkyWater `docs/_static/metal_stack.svg` (the figure says "not to
+ * scale" but labels these values; its 0.0 is the top of the diffusion). The same numbers
+ * appear in open_pdks `sky130/magic/sky130-extract.tech` (`height` lines, non-ReRAM branch).
+ *
+ * The front end is drawn after the extraction model instead: active area, poly and the
+ * contacts on them start at the field-oxide top 0.3262 µm (`height alldiffcont 0.3262 0.61`,
+ * `height pc 0.5062 0.43`), with active area as an inlay flush with it. So in the 3D close-up a
+ * contact on active area is 0.61 µm tall where the cross-section (and the height ruler) has
+ * 0.9361 µm from the silicon surface; the screen says which is which (see SOURCES.md).
  */
 export type LayerId =
   | 'nwell' | 'diff' | 'tap' | 'poly' | 'licon' | 'li1' | 'mcon'
@@ -51,6 +55,13 @@ export const STACK: Record<LayerId, StackLayer> = {
 
 /** Contacts on poly start at the poly top (open_pdks `pc` 0.5062 + 0.43). */
 export const LICON_ON_POLY_Z0 = 0.5062
+
+/** A contact on active area in SkyWater's cross-section: from the silicon surface (0.0) to li1. */
+export const LICON_ON_ACTIVE_SECTION = STACK.li1.z0
+
+/** Top of the passivation above metal 5 (polyimide over nitride and oxide): metal_stack.svg,
+ * 11.8834 µm, that is 5.2523 µm above the top of metal 5. Not drawn; the ruler names it. */
+export const PASSIVATION_TOP = 11.8834
 
 /** Photoresist thickness, µm: SkyWater process criteria, Physical Criteria table, PRTHICKN. */
 export const RESIST_THICKNESS = 1.14

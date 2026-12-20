@@ -55,10 +55,15 @@ export function LogicLab({ onClose, onInteract, initialLesson='not' }: {onClose:
   const lessons=[{id:'not',label:tx('反相器')},{id:'nand',label:tx('与非门')},{id:'full',label:tx('一位全加器')},{id:'four',label:tx('四位加法器')}] as const
   const chosen=circuit.gates.find(g=>g.id===selected)
   const enter=(id:LogicLesson)=>{onInteract();if(id==='full'){setA('1');setB('1')}setLesson(id)}
+  const run=()=>{onInteract();if(done)setStep(0);setRunning(r=>done?true:!r)}
+  const runLabel=running&&!done?tx('暂停信号'):done?tx('再算一次'):tx('运行信号')
+  const nextBeat=()=>{onInteract();setRunning(false);setStep(s=>Math.min(circuit.maxDepth,s+1))}
   return <section className="cz-logic" data-lesson={lesson} data-step={step} data-done={done} aria-label={tx('算一次加法')}>
     <div className="cz-logic-main">
       <div className="cz-logic-head"><div><p>{tx('门级教学模型 · 非真实 ALU 网表')}</p><h1>{tx('把开关，连成计算。')}</h1></div><button className="cz-back" onClick={onClose}>{tx('返回尺度旅程')}</button></div>
       <nav className="cz-lessons" aria-label={tx('从开关到加法')}>{lessons.map(l=><button key={l.id} aria-pressed={lesson===l.id} onClick={()=>enter(l.id)}>{l.label}</button>)}</nav>
+      {/* Phones: the run controls in the first screen too (the full panel is further down). */}
+      <div className="cz-logic-quick"><button className="cz-primary" onClick={run}>{runLabel}</button><button onClick={nextBeat} disabled={done}>{tx('下一拍')}</button><output>{step} / {circuit.maxDepth}</output></div>
       <div className="cz-logic-message">{lesson==='not'?tx('一个输入翻过来：0 变 1，1 变 0。'):lesson==='nand'?tx('只有两个输入都为 1，与非门才输出 0。'):lesson==='full'?tx('两个数位加一个进位，得到一个和、一个新进位。'):tx('从最低位开始，进位依次传给下一位。')}</div>
       {lesson==='four'&&<div className="cz-bit-chain" aria-label={tx('四位进位链')}>
         {[0,1,2,3].map(i=><button key={i} aria-pressed={bit===i} onClick={()=>{onInteract();setBit(i)}}><small>{tx('第')} {i} {tx('位')}</small><span>{Number(a)>>i&1} + {Number(b)>>i&1} + <b data-value={circuit.depths[`C${i}`]<=step?Number(circuit.values[`C${i}`]):'pending'}>{circuit.depths[`C${i}`]<=step?Number(circuit.values[`C${i}`]):'·'}</b></span><strong>S{i} = {step>=circuit.depths[`S${i}`]?Number(circuit.values[`S${i}`]):'·'}</strong><em>C{i+1} {step>=circuit.depths[`C${i+1}`]?Number(circuit.values[`C${i+1}`]):'·'}</em></button>)}
@@ -76,8 +81,8 @@ export function LogicLab({ onClose, onInteract, initialLesson='not' }: {onClose:
       {lesson==='full'&&<button className="cz-carry-input" onClick={()=>{onInteract();setCarryIn(v=>!v)}}>{tx('输入进位')} C0 = {Number(carryIn)}</button>}
       <div className="cz-logic-result" aria-live="polite" data-result={done?circuit.result:'pending'}><small>{tx('输出')}</small><output>{done?lesson==='four'||lesson==='full'?`${lesson==='full'?Number(a)&1:Number(a)} + ${lesson==='full'?Number(b)&1:Number(b)}${lesson==='full'?` + ${Number(carryIn)}`:''} = ${circuit.result}`:`Y = ${circuit.result}`:tx('等待信号')}</output>{(lesson==='four'||lesson==='full')&&<span>{done?circuit.result.toString(2).padStart(lesson==='four'?5:2,'0'):'·····'} <small>{tx('二进制')}</small></span>}</div>
       <div className="cz-signal-legend"><i data-value="1"/>1 <i data-value="0"/>0 <i data-value="pending"/>{tx('未到达')}</div>
-      <button className="cz-primary" onClick={()=>{onInteract();if(done)setStep(0);setRunning(r=>done?true:!r)}}>{running&&!done?tx('暂停信号'):done?tx('再算一次'):tx('运行信号')}</button>
-      <div className="cz-logic-stepping"><button onClick={()=>{onInteract();setRunning(false);setStep(s=>Math.min(circuit.maxDepth,s+1))}} disabled={done}>{tx('下一拍')}</button><output>{step} / {circuit.maxDepth}</output><button onClick={()=>{onInteract();setSlow(v=>!v)}}>{slow?'0.4×':'1×'}</button></div>
+      <button className="cz-primary" onClick={run}>{runLabel}</button>
+      <div className="cz-logic-stepping"><button onClick={nextBeat} disabled={done}>{tx('下一拍')}</button><output>{step} / {circuit.maxDepth}</output><button onClick={()=>{onInteract();setSlow(v=>!v)}}>{slow?'0.4×':'1×'}</button></div>
       <p className="cz-logic-explain">{tx('先经过反相器理解“非”，再把与非门组成异或与进位。这里的 36 门模型只用与非门完成四位加法。')}</p>
       <p className="cz-logic-footnote">{tx('信号按逻辑依赖逐拍展开；这是教学顺序，不是芯片的真实传播时间。')}</p>
     </aside>

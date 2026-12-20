@@ -1,11 +1,13 @@
 import './styles/ChipZoom.css'
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import type { ExperienceControls } from '~/components/ExperienceShell'
 import { useIncomingShareState, useShareableState } from '~/components/experiences/useShareableState'
 import { useExperienceI18n } from '~/i18n/experience'
 import { encodeShareState, readBoolean, readNumber, readOption, withShareState } from '~/lib/share-state'
-import { preloadJourney } from './journey-preload'
+import { preloadJourney, releaseJourneyLayout } from './journey-preload'
+import { useBilingual } from './stack/copy'
 import { StackAct, type ReturnPoint } from './stack/StackAct'
+import { OPENING_SHOT } from './stack/opening'
 import { SHOTS } from './stack/shots'
 import { BUILD_ORDER } from './stack/sky130'
 
@@ -14,7 +16,8 @@ const JourneyAct = lazy(() => import('./JourneyAct').then((m) => ({ default: m.J
 /**
  * The world is a sequence of acts sharing one serialisable state (`s=a:…,v:…,l:…`).
  *
- *   stack    opening: a real chip, whole die → wiring stack     v = shot, l = level being patterned,
+ *   stack    opening: a corner of a real chip, out to the whole   v = shot, l = level being patterned,
+ *            die, in to the cells and the scan                   (no v: the opening, the corner)
  *                                                              t = progress 0–1 within the level, p = paused,
  *                                                              ca, ce, cz = the user's turn, tilt (degrees) and zoom (log)
  *   journey  continuous zoom, phone → atoms (C0 version, to be rebuilt)
@@ -57,7 +60,7 @@ function PublishAct({ act }: { act: Away }) {
 }
 
 export function ChipZoom({ controls }: { controls: ExperienceControls }) {
-  const tx = useExperienceI18n()
+  const bi = useBilingual()
   const incoming = useIncomingShareState()
   const [act, setAct] = useState<Act>(() => {
     // Older direct links (?stage=…, ?mode=logic) still open the journey they pointed at.
@@ -65,7 +68,7 @@ export function ChipZoom({ controls }: { controls: ExperienceControls }) {
     if (queryParam('stage') || queryParam('view')) return 'journey'
     return readOption(incoming, 'a', ACTS, 'stack')
   })
-  const [shot] = useState(() => readOption(incoming, 'v', SHOTS, 'die'))
+  const [shot] = useState(() => readOption(incoming, 'v', SHOTS, OPENING_SHOT))
   const [layer] = useState(() => readOption(incoming, 'l', BUILD_ORDER, 'li1'))
   const [progress] = useState(() => readNumber(incoming, 't', 0, { min: 0, max: 1 }))
   const [paused] = useState(() => readBoolean(incoming, 'p', false))
@@ -89,6 +92,14 @@ export function ChipZoom({ controls }: { controls: ExperienceControls }) {
     window.addEventListener('popstate', pop)
     return () => window.removeEventListener('popstate', pop)
   }, [])
+  // Back on the opening (and staying there), the journey's layout and its geometry are released.
+  const visited = useRef(false)
+  useEffect(() => {
+    if (act !== 'stack') { visited.current = true; return }
+    if (!visited.current) return
+    const timer = window.setTimeout(releaseJourneyLayout, 8000)
+    return () => window.clearTimeout(timer)
+  }, [act])
   const toOpening = useCallback(() => {
     // Our own history entry: step back over it, so Back later does not land on the journey again.
     if (awayInHistory()) window.history.back()
@@ -110,7 +121,7 @@ export function ChipZoom({ controls }: { controls: ExperienceControls }) {
     return () => window.removeEventListener('keydown', key, true)
   }, [])
   const loading = <div className="cz-stack-loading cz-stack-loading-act" role="status" style={frame ? { backgroundImage: `url(${frame})` } : undefined}>
-    <span>{tx('正在展开真实版图')}</span>
+    <span>{act === 'logic' ? bi('正在打开加法实验', 'Opening the adder') : bi('正在打开尺度旅程：从手机到原子', 'Opening the journey from a phone to atoms')}</span>
   </div>
   return <div className="cz-root" data-act={act}>
     {act === 'stack'
