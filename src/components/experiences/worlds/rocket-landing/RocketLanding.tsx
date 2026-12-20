@@ -885,7 +885,7 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
                     { id: 'legs', time: mission.events.legs, label: tx('落腿') },
                     { id: 'touchdown', time: touchdown, label: tx('着陆') },
                   ].map((mark) => (
-                    <li key={mark.id} style={{ left: at(mark.time) }}>
+                    <li key={mark.id} data-mark={mark.id} style={{ left: at(mark.time) }}>
                       <button
                         type="button"
                         data-phase={mark.id}
