@@ -16,7 +16,7 @@
  *
  * One sky pass from the eye's true place in this frame (doubles → Mpc floats): no swap.
  */
-import { AdditiveBlending, BufferAttribute, BufferGeometry, Data3DTexture, Group, InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter, LinearMipmapLinearFilter, Matrix3, Mesh, NoColorSpace, Points, RedFormat, RepeatWrapping, ShaderMaterial, TextureLoader, UnsignedByteType, Vector2, Vector3, type Texture } from 'three'
+import { AdditiveBlending, BufferAttribute, BufferGeometry, Group, InstancedBufferAttribute, InstancedBufferGeometry, LinearMipmapLinearFilter, Matrix3, Mesh, NoColorSpace, Points, RepeatWrapping, ShaderMaterial, TextureLoader, Vector2, Vector3, type Texture } from 'three'
 import type { FrameDraw } from '../../engine/frame'
 import { getNode } from '../../engine/scale-graph'
 import { MPC_M, R_OBSERVABLE_UNIVERSE_M } from '../../engine/spike-graph'
@@ -67,65 +67,6 @@ function cmbTexture(): Texture {
     cmbTex.minFilter = LinearMipmapLinearFilter
   }
   return cmbTex
-}
-
-/**
- * The galaxies' density on the box's grid (mean 1), for the glow beyond the points: a 32³ grid
- * (8 Mpc cells, cloud-in-cell) and an 8³ average of it (32 Mpc), stored as √ρ / 3 in bytes.
- */
-function webTextures(g: Galaxies): { fine: Data3DTexture; coarse: Data3DTexture } {
-  const N = 32
-  const rho = new Float32Array(N * N * N)
-  const cell = BOX_MPC / N
-  let total = 0
-  for (let i = 0; i < g.count; i++) {
-    const L = g.lum[i]
-    total += L
-    const fx = g.pos[3 * i] / cell - 0.5
-    const fy = g.pos[3 * i + 1] / cell - 0.5
-    const fz = g.pos[3 * i + 2] / cell - 0.5
-    const x0 = Math.floor(fx)
-    const y0 = Math.floor(fy)
-    const z0 = Math.floor(fz)
-    const ax = fx - x0
-    const ay = fy - y0
-    const az = fz - z0
-    for (let dz = 0; dz < 2; dz++)
-      for (let dy = 0; dy < 2; dy++)
-        for (let dx = 0; dx < 2; dx++) {
-          const w = (dx ? ax : 1 - ax) * (dy ? ay : 1 - ay) * (dz ? az : 1 - az)
-          const x = (x0 + dx + N) % N
-          const y = (y0 + dy + N) % N
-          const z = (z0 + dz + N) % N
-          rho[(z * N + y) * N + x] += L * w
-        }
-  }
-  const mean = total / rho.length
-  const enc = (v: number) => Math.round(255 * Math.min(1, Math.sqrt(Math.max(v, 0)) / 3))
-  const fineData = new Uint8Array(N * N * N)
-  for (let i = 0; i < rho.length; i++) fineData[i] = enc(rho[i] / mean)
-  const M = 8
-  const s = N / M
-  const coarseData = new Uint8Array(M * M * M)
-  for (let z = 0; z < M; z++)
-    for (let y = 0; y < M; y++)
-      for (let x = 0; x < M; x++) {
-        let sum = 0
-        for (let k = 0; k < s; k++) for (let j = 0; j < s; j++) for (let i = 0; i < s; i++) sum += rho[((z * s + k) * N + y * s + j) * N + x * s + i]
-        coarseData[(z * M + y) * M + x] = enc(sum / (s * s * s) / mean)
-      }
-  const make = (data: Uint8Array, n: number) => {
-    const t = new Data3DTexture(data, n, n, n)
-    t.format = RedFormat
-    t.type = UnsignedByteType
-    t.minFilter = LinearFilter
-    t.magFilter = LinearFilter
-    t.wrapS = t.wrapT = t.wrapR = RepeatWrapping
-    t.unpackAlignment = 1
-    t.needsUpdate = true
-    return t
-  }
-  return { fine: make(fineData, N), coarse: make(coarseData, M) }
 }
 
 const GAL_VERT = /* glsl */ `
@@ -181,31 +122,14 @@ void main() {
 }
 `
 const CMB_FRAG = /* glsl */ `
-precision highp sampler3D;
 uniform sampler2D uCmb;
-uniform sampler3D uWebFine;
-uniform sampler3D uWebCoarse;
 uniform mat3 uViewToNode;
 uniform vec3 uEye;
 uniform vec2 uTanHalf;
 uniform float uPxAngle;
 uniform float uCmbMix;
-uniform float uGlow;     // web glow gain (0 before the density field is built)
-uniform float uGlowK;    // 1 / (the chord that maps to the glow's reference brightness), per Mpc
 uniform float uR;
 varying vec2 vNdc;
-float jit(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
-// The galaxies' smoothed density (mean 1) at p (Mpc, origin at us), the box repeated; fw is the
-// pixel's footprint (Mpc): structure finer than the pixel averages away, as it does in a survey.
-float webDensity(vec3 p, float fw) {
-  vec3 uv = p / ${BOX_MPC.toFixed(1)} + 0.5;
-  float f = texture(uWebFine, uv).r;
-  float c = texture(uWebCoarse, uv).r;
-  f = 9.0 * f * f;
-  c = 9.0 * c * c;
-  float rho = mix(f, c, smoothstep(6.0, 20.0, fw));
-  return mix(rho, 1.0, smoothstep(30.0, 90.0, fw));
-}
 void main() {
   vec3 dv = normalize(vec3(vNdc.x * uTanHalf.x, vNdc.y * uTanHalf.y, -1.0));
   vec3 d = normalize(uViewToNode * dv);
@@ -213,37 +137,17 @@ void main() {
   float c = dot(uEye, uEye) - uR * uR;
   float h = b * b - c;
   if (h < 0.0) discard;
-  float sq = sqrt(h);
-  float tFar = -b + sq;
+  float tFar = -b + sqrt(h);
   if (tFar <= 0.0) discard;
-  float tNear = max(-b - sq, 0.0);
   vec3 n = normalize(uEye + d * tFar);
   vec2 uv = vec2((atan(n.y, n.x) + 3.14159265) / 6.2831853, (asin(clamp(n.z, -1.0, 1.0)) + 1.5707963) / 3.14159265);
   float g = texture2D(uCmb, uv).r;
   // A restrained ramp around a dim mean (art; the pattern is the data).
-  vec3 col = mix(vec3(0.07, 0.09, 0.15), vec3(0.24, 0.17, 0.11), smoothstep(0.2, 0.8, g)) * uCmbMix;
-  // The web beyond the survey's ~300 Mpc (where the galaxy points fade, their depth term), as the
-  // light of the galaxies summed along the ray: space-filling out to the wall, never a ball.
-  if (uGlow > 0.0) {
-    const int N = 40;
-    float dt = (tFar - tNear) / float(N);
-    float j = jit(gl_FragCoord.xy);
-    float sum = 0.0;
-    for (int i = 0; i < N; i++) {
-      float t = tNear + (float(i) + j) * dt;
-      vec3 p = uEye + d * t;
-      float r = length(p);
-      float far = 1.0 - exp(-(r / 220.0) * (r / 220.0));
-      sum += webDensity(p, t * uPxAngle) * far * dt;
-    }
-    float x = sum * uGlowK;
-    vec3 glow = vec3(0.86, 0.86, 0.88) * (0.05 * x / (1.0 + 0.5 * x));
-    col += glow * uGlow;
-  }
+  vec3 col = mix(vec3(0.07, 0.09, 0.15), vec3(0.24, 0.17, 0.11), smoothstep(0.2, 0.8, g));
   // Antialiased silhouette (the ray's distance from the centre against the sphere, in px).
   float bperp = sqrt(max(dot(uEye, uEye) - b * b, 0.0));
   float edge = clamp((uR - bperp) / max(length(uEye) * uPxAngle, 1e-6), 0.0, 1.0);
-  gl_FragColor = vec4(col * edge, 1.0);
+  gl_FragColor = vec4(col * uCmbMix * edge, 1.0);
   #include <colorspace_fragment>
 }
 `
@@ -275,8 +179,10 @@ export function webWeight(eyeMpc: number): number {
 /** The CMB wall's weight from the eye's distance (Mpc) and the sphere's radius (Mpc). */
 export function cmbWeight(eyeMpc: number, rMpc: number): number {
   if (!(eyeMpc > 0)) return 0
-  const ramp = smoothstep(Math.log10(1500), Math.log10(8000), Math.log10(eyeMpc))
-  const inside = 0.18 * ramp * ramp
+  // From inside: the far wall rises behind the web as the survey shrinks (0.3 → 3 Gpc), so the
+  // frame goes from the web to the web against the wall, then to the wall seen from outside.
+  const ramp = smoothstep(Math.log10(300), Math.log10(3000), Math.log10(eyeMpc))
+  const inside = 0.45 * ramp
   return inside + (1 - inside) * smoothstep(0.8, 1.6, eyeMpc / rMpc)
 }
 
@@ -301,10 +207,6 @@ export const universeVisual: VisualFactory = (draw: FrameDraw, ctx: VisualContex
       uTanHalf: { value: new Vector2(1, 1) },
       uPxAngle: { value: 1e-3 },
       uCmbMix: { value: 0 },
-      uWebFine: { value: placeholder3D() },
-      uWebCoarse: { value: placeholder3D() },
-      uGlow: { value: 0 },
-      uGlowK: { value: 1 },
       uR: { value: rMpc },
     },
     depthTest: false,
@@ -343,7 +245,6 @@ export const universeVisual: VisualFactory = (draw: FrameDraw, ctx: VisualContex
   pts.renderOrder = 2
   pts.visible = false
   let filled = false
-  let webTex: { fine: Data3DTexture; coarse: Data3DTexture } | null = null
   group.add(pts)
 
   return {
@@ -362,19 +263,11 @@ export const universeVisual: VisualFactory = (draw: FrameDraw, ctx: VisualContex
       ;(cu.uTanHalf.value as Vector2).set(tanY * (fc.vp.width / fc.vp.height), tanY)
       cu.uPxAngle.value = (2 * tanY) / fc.vp.height
       cu.uCmbMix.value = cmbWeight(eyeMpc, rMpc)
-      // The web glow: beyond the points (their depth term) once the eye is far enough out that the
-      // survey has shrunk to a ball (0.3 → 1.5 Gpc), closing with the points into the wall.
-      const glowOn = smoothstep(Math.log10(300), Math.log10(1500), Math.log10(Math.max(eyeMpc, 1)))
-      cu.uGlow.value = webTex ? glowOn * Math.min(1, (performance.now() - galaxiesAt) / 1000) : 0
-      cu.uGlowK.value = 1 / Math.min(2 * rMpc, rMpc + eyeMpc)
-      cmb.visible = cu.uCmbMix.value > 0 || cu.uGlow.value > 0
+      cmb.visible = cu.uCmbMix.value > 0
       if (!filled && galaxies) {
         gg.setAttribute('position', new BufferAttribute(galaxies.pos, 3))
         gg.setAttribute('aLum', new BufferAttribute(galaxies.lum, 1))
         filled = true
-        webTex = webTextures(galaxies)
-        cu.uWebFine.value = webTex.fine
-        cu.uWebCoarse.value = webTex.coarse
       }
       const t = galaxies ? Math.min(1, (performance.now() - galaxiesAt) / 1000) : 0
       const w = t * t * (3 - 2 * t) * webWeight(eyeMpc)
@@ -391,21 +284,6 @@ export const universeVisual: VisualFactory = (draw: FrameDraw, ctx: VisualContex
       cm.dispose()
       gg.dispose()
       gm.dispose()
-      webTex?.fine.dispose()
-      webTex?.coarse.dispose()
     },
   }
-}
-
-let placeholder: Data3DTexture | null = null
-/** Mean density (ρ = 1) until the galaxies arrive. */
-function placeholder3D(): Data3DTexture {
-  if (!placeholder) {
-    placeholder = new Data3DTexture(new Uint8Array([85]), 1, 1, 1)
-    placeholder.format = RedFormat
-    placeholder.type = UnsignedByteType
-    placeholder.unpackAlignment = 1
-    placeholder.needsUpdate = true
-  }
-  return placeholder
 }

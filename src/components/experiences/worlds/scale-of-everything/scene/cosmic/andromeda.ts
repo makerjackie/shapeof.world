@@ -8,7 +8,8 @@
  * Exposure follows the Milky Way pass (the eye's height above our disc), so seen from inside
  * our disc it is the faint smudge of the night sky and from outside it is a galaxy.
  */
-import { AdditiveBlending, BackSide, Matrix3, Mesh, ShaderMaterial, SphereGeometry, Vector3 } from 'three'
+import { AdditiveBlending, BackSide, Group, Matrix3, Mesh, Points, ShaderMaterial, SphereGeometry, Vector3 } from 'three'
+import { smoothstep } from '../weights'
 import type { FrameDraw } from '../../engine/frame'
 import { convertPoint } from '../../engine/relative'
 import { getNode } from '../../engine/scale-graph'
@@ -80,9 +81,15 @@ export const andromedaVisual: VisualFactory = (draw: FrameDraw, ctx: VisualConte
     blending: AdditiveBlending,
   })
   const mesh = new Mesh(new SphereGeometry(r, 48, 24), m)
+  // Under ~30 px the ray-marched disc is a few faint pixels: a soft glow of its integrated light
+  // keeps it findable beside its label (示意), gone by 60 px.
+  const glow = pointSprite(ctx, [0.95, 0.88, 0.78], 7)
+  const glowMat = (glow.object as Points).material as ShaderMaterial
+  const group = new Group()
+  group.add(mesh, glow.object)
   mesh.frustumCulled = false
   return {
-    object: mesh,
+    object: group,
     update: (d: FrameDraw, fc: FrameContext) => {
       const { eye } = eyeInNode(d)
       ;(m.uniforms.uEyeNode.value as Vector3).set(eye[0], eye[1], eye[2])
@@ -97,9 +104,12 @@ export const andromedaVisual: VisualFactory = (draw: FrameDraw, ctx: VisualConte
       // Our eye's height above our own disc (Milky Way frame, kpc), as in the Milky Way pass.
       const eyeMwZ = (eye[2] * node.unitM) / mwNode.unitM + m31InMw[2]
       m.uniforms.uExposure.value = galaxyExposure((eyeMwZ * mwNode.unitM) / KPC_M) * smallGalaxyBoost(fc.pxOf(d.id))
+      const px = fc.pxOf(d.id)
+      glowMat.uniforms.uGain.value = Number.isFinite(px) ? 0.8 * (1 - smoothstep(30, 60, px)) : 0
     },
     dispose: () => {
       mesh.geometry.dispose()
+      glow.dispose()
       m.dispose()
     },
   }
