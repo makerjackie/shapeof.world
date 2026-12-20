@@ -600,6 +600,30 @@ export function encodeThrottle(steps: ReadonlyArray<ThrottleStep>): string {
   return text
 }
 
+/**
+ * The throttle steps as text no longer than `maxChars`. Most attempts fit as they are (exact:
+ * true). A hand that moved the throttle very often is thinned: each change moves to the nearest
+ * multiple of a coarser step count (0.1 s, then 0.2 s, …) and the last one at a place wins; the
+ * replay then flies close to, not exactly, the same burn (exact: false; the link says so).
+ */
+export function encodeThrottleWithin(steps: ReadonlyArray<ThrottleStep>, maxChars: number): { text: string; exact: boolean } {
+  const text = encodeThrottle(steps)
+  if (text.length <= maxChars) return { text, exact: true }
+  for (const grid of [5, 10, 25, 50, 100, 250, 500]) {
+    const thinned: Array<ThrottleStep> = []
+    for (const step of steps) {
+      const at = step.at === 0 ? 0 : Math.max(1, Math.round(step.at / grid)) * grid
+      const last = thinned[thinned.length - 1]
+      if (last && last.at === at) last.percent = step.percent
+      else thinned.push({ at, percent: step.percent })
+    }
+    const merged = thinned.filter((step, index) => index === 0 || step.percent !== thinned[index - 1].percent)
+    const coarse = encodeThrottle(merged)
+    if (coarse.length <= maxChars) return { text: coarse, exact: false }
+  }
+  return { text: text.slice(0, 1), exact: false }
+}
+
 export function decodeThrottle(text: string): Array<ThrottleStep> {
   const start = PERCENT_DIGITS.indexOf(text[0] ?? '')
   if (start < 0) return []

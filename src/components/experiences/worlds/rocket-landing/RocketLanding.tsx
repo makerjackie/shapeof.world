@@ -1410,6 +1410,7 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
             summary={pilot.summary}
             attempts={pilot.attempts}
             autopilotFrom={pilot.session.current.autopilotFrom}
+            approximate={pilot.session.current.approximate}
             onRestart={pilot.restart}
             onNext={pilotUi.level < 3 ? pilot.next : null}
             onAutopilot={pilotUi.level < 3 ? pilot.autopilot : null}

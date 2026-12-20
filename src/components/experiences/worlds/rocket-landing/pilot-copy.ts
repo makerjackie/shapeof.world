@@ -99,6 +99,8 @@ export const PILOT_EN: Readonly<Record<string, string>> = {
   '横轴是下降速度，纵轴是高度（按 √高度 画，匀减速是一条直线）。': 'Across: descent speed. Up: height, drawn as √height so that a steady deceleration is a straight line.',
   '示意：只算竖直方向；点火后保留的阻力（25%）和点火时剩的推进剂（7.75 吨）是模型的示意数，窗口的早端取决于它们。':
     'Illustrative: vertical motion only. The drag kept after ignition (25%) and the propellant left at ignition (7.75 t) are illustrative figures of the model, and the early end of the window depends on them.',
+  '这个链接里的油门记录简化过（原来那次调得太勤，链接装不下），结果和原来可能差一点。':
+    'This link carries a simplified throttle record (the original changed it too often to fit), so the result may differ slightly from the original.',
   下一关: 'Next level',
   看自动控制: 'Watch the autopilot',
   让自动控制从你的点火时刻接手: 'Let the autopilot take over from your moment',

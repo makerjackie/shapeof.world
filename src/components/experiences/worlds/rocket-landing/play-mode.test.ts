@@ -6,6 +6,7 @@ import { buildReferenceMission, sampleMission } from './mission'
 import {
   decodeThrottle,
   encodeThrottle,
+  encodeThrottleWithin,
   heldMoment,
   LEVEL2_START_PERCENT,
   PilotRun,
@@ -169,6 +170,20 @@ describe('level 2: the throttle moves between 60 % and 100 %', () => {
     expect(again.outcome).toBe(run.outcome)
     expect(again.touchdown?.speed).toBe(run.touchdown?.speed)
     expect(again.stop?.h).toBe(run.stop?.h)
+  })
+
+  it('thins a record too long for a link, and the replay still lands close to the original', () => {
+    const run = botFlight(setup.referenceIgnition - 5)
+    expect(run.outcome).toBe('landed')
+    const exact = encodeThrottle(run.throttleSteps)
+    expect(exact.length).toBeGreaterThan(200)
+    const { text, exact: kept } = encodeThrottleWithin(run.throttleSteps, 200)
+    expect(text.length).toBeLessThanOrEqual(200)
+    expect(kept).toBe(false)
+    const again = replay(setup, 2, run.ignition, decodeThrottle(text))
+    expect(again.outcome).toBe('landed')
+    expect(Math.abs((again.touchdown?.speed ?? 99) - (run.touchdown?.speed ?? 0))).toBeLessThan(1.5)
+    expect(encodeThrottleWithin(run.throttleSteps, 10_000)).toEqual({ text: exact, exact: true })
   })
 
   it('keeps a held key short in a link', () => {
