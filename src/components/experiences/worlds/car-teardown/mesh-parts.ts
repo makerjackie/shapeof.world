@@ -148,13 +148,15 @@ const ENGINE_NODE_GROUPS: [RegExp, string][] = [
 	[/Hollow cast oil sump|Sump flange fastener|Oil drain/, 'oil-pan'],
 	[/Curved intake runner|Intake plenum|Throttle inlet|Manifold (port flange|flange bolt) -1 /, 'intake-manifold'],
 	[/Curved exhaust runner|Exhaust collector|Exhaust outlet|Manifold (port flange|flange bolt) 1 /, 'exhaust-manifold'],
-	[/Closed timing or rear end housing 1$|End housing bolt 1 /, 'timing-cover'],
-	[/Closed timing or rear end housing -1$|End housing bolt -1 /, 'engine-block'],
+	// Measured: end housing "-1" sits at x = +226…+244 mm (front, timing side); "1" at the flywheel end.
+	[/Closed timing or rear end housing -1$|End housing bolt -1 /, 'timing-cover'],
+	[/Closed timing or rear end housing 1$|End housing bolt 1 /, 'engine-block'],
 	[/Flywheel/, 'flywheel'],
 	[/crank accessory pulley|Crank pulley|[Aa]lternator/, 'accessory-drive'],
 	[/[Oo]il filter/, 'oil-filter'],
 ]
 export function engineGroupOf(nodeName: string) {
-	const name = nodeName.replace(/^\d{3}_/, '')
+	// GLTFLoader sanitizes node names (spaces become underscores); match the source part names.
+	const name = nodeName.replace(/^\d{3}_/, '').replace(/_/g, ' ')
 	return ENGINE_NODE_GROUPS.find(([pattern]) => pattern.test(name))?.[1] ?? null
 }

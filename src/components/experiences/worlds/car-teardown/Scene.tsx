@@ -21,6 +21,7 @@ import {Studio, STAGE} from './Studio'
 import {AnimationScope} from './animation'
 import {guardHiddenGroup} from './visibility'
 import {inspectionEvents} from './pointer-events'
+import {posterFraming} from './poster-framing'
 const CadEngine = lazy(() => import('./CadEngine').then((m) => ({default: m.CadEngine})))
 const MechanismsScene = lazy(() => import('./MechanismScene'))
 export type ProjectedAnchor = {x: number; y: number; visible: boolean}
@@ -60,19 +61,7 @@ export type SceneProps = {
 	/** performance.now() when the idle turntable may start; null holds the poster pose. */
 	spinFromRef: RefObject<number | null>
 }
-/** The posters are captured from this world's own first frame (`?capture=1&explode=0`): desktop at
- * 1600×1000 CSS px, phones at 390×844. The shell shows them with `object-fit: cover`, so the idle,
- * assembled view reproduces that crop at any aspect ratio and the poster dissolves into the live car
- * without a jump. */
-export const POSTER_FRAME = {
-	desktop: {width: 1600, height: 1000, dx: -60, dy: 20},
-	mobile: {width: 390, height: 844, dx: 0, dy: 40},
-} as const
-export function posterFraming(width: number, height: number, mobile: boolean) {
-	const f = mobile ? POSTER_FRAME.mobile : POSTER_FRAME.desktop
-	const cover = Math.max(width / f.width, height / f.height)
-	return {cx: width / 2 + f.dx * cover, cy: height / 2 + f.dy * cover, scale: Math.max(1, (cover * f.height) / height)}
-}
+
 
 function ViewCamera(p: SceneProps) {
 	const controls = useRef<CameraControls>(null)
@@ -154,11 +143,21 @@ function ViewCamera(p: SceneProps) {
 		p.partsExplode > 0.1,
 		mobile,
 	])
+	// Each view's orbit target sits inside its subject. Keep the camera outside the subject's envelope:
+	// half the car length plus margin; engine target to cover, pulley and flywheel is under 0.45 m.
+	const minDistance =
+		p.selected === null || p.selected === 'body'
+			? 2.6
+			: p.selected === 'powertrain'
+				? 0.5
+				: p.selected === 'chassis'
+					? 0.4
+					: 0.3
 	return (
 		<CameraControls
 			ref={controls}
 			makeDefault
-			minDistance={0.25}
+			minDistance={minDistance}
 			maxDistance={30}
 			maxPolarAngle={Math.PI * 0.49}
 			smoothTime={0.4}
