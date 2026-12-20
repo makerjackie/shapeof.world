@@ -32,17 +32,24 @@ export type ReferenceFall = {
   stateAt: (offset: number) => Vertical
 }
 
-/** Where the stage is around the reference ignition with the engine off. */
+/**
+ * Where the stage is around the reference ignition with the engine off. Up to the last recorded
+ * sample before the ignition it is the reference flight itself (engine off); from that sample on
+ * it keeps falling in the vertical model. (Between that sample and the next, the recorded flight
+ * already blends toward the burning stage, so it is not used there.)
+ */
 export function referenceFall(mission: Mission, dt = 0.02): ReferenceFall {
   const ignition = mission.landing.ignition
-  const at = sampleMission(mission, ignition)
+  const lastCoast = Math.floor(ignition / mission.sampleInterval + 1e-9) * mission.sampleInterval
+  const at = sampleMission(mission, lastCoast)
   const after: Array<Vertical> = [{ h: at.altitude, v: at.verticalSpeed, m: at.mass }]
   const stateAt = (offset: number): Vertical => {
-    if (offset <= 0) {
-      const s = sampleMission(mission, ignition + offset)
+    const time = ignition + offset
+    if (time <= lastCoast) {
+      const s = sampleMission(mission, time)
       return { h: s.altitude, v: s.verticalSpeed, m: s.mass }
     }
-    const steps = offset / dt
+    const steps = (time - lastCoast) / dt
     const whole = Math.floor(steps + 1e-9)
     while (after.length <= whole + 1) after.push(stepVertical(after[after.length - 1], dt, COAST, RETURNING_STAGE))
     const k = steps - whole
