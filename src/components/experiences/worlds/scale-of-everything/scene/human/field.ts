@@ -216,7 +216,9 @@ vec4 ringTrees(vec2 q, float fw) {
 }
 float ringShadow(vec2 q, float fw) {
   vec4 t = ringTrees(q - uShadowV * 8.0, fw);
-  return t.a * (0.72 + 0.25 * vnoise(q / 0.9));
+  // Daylight shadow under a crown: the sky still lights it (about half the sun-lit ground), and
+  // leaves let light through; the shadows read as shade, not as dark red crowns (C1 review).
+  return t.a * (0.42 + 0.16 * vnoise(q / 0.9));
 }
 
 // Free-standing canopy (lawns, parks, courtyards): crowns from a noise field, density in [0, 1].
@@ -659,7 +661,15 @@ void main() {
   gUrban = urbanMask(pM + uPersonM);
   vec3 albedo = fieldAlbedo(pM, fw, vis);
   if (albedo.r < 0.0) { albedo = farDetailed(pM, fw); vis = 1.0; }
-  else if (gTownW < 1.0) { albedo = mix(farDetailed(pM, fw), albedo, gTownW); vis = mix(1.0, vis, gTownW); }
+  else {
+    // Seen from a few hundred metres up, the procedural campus takes on the regional imagery's
+    // muted tone (darker, less saturated) so it sits in the photograph instead of on it (C1 review:
+    // "a sticker"). Smooth in s; the track and pitch stay readable.
+    float kz = smoothstep(2.2, 3.3, -log(max(uInvU, 1e-30)) / log(10.0));
+    float lz = dot(albedo, vec3(0.2126, 0.7152, 0.0722));
+    albedo = mix(albedo, vec3(lz) * vec3(0.96, 1.0, 0.9), 0.4 * kz) * (1.0 - 0.32 * kz);
+    if (gTownW < 1.0) { albedo = mix(farDetailed(pM, fw), albedo, gTownW); vis = mix(1.0, vis, gTownW); }
+  }
   float ao = 1.0;
   if (uHasMaps > 0.5) {
     vec2 uv = (pM - uGroundRect.xz) / (uGroundRect.yw - uGroundRect.xz);

@@ -67,7 +67,9 @@ void main() {
   float water = (1.0 - clamp(base.a / 0.3, 0.0, 1.0)) * uImageryMix;
   vec3 h = normalize(uSunDir + v);
   float nh = max(dot(n, h), 0.0);
-  float spec = pow(nh, 220.0) * 1.6 + pow(nh, 22.0) * 0.04;
+  // A wind-roughened sea (Cox & Munk 1954: slopes of ~0.2) spreads the glint into a broad sheen;
+  // the tight, bright lobe read as a blob from orbit (C1 review).
+  float spec = pow(nh, 60.0) * 0.3 + pow(nh, 12.0) * 0.03;
   col += vec3(1.0, 0.95, 0.85) * spec * water * smoothstep(0.0, 0.1, mu) * EI_SUN_E;
   // Clouds: thinned over East China (a clear day at the field); a bright diffuse layer.
   float cl = eiClouds(dir, fwRad) * uImageryMix;
