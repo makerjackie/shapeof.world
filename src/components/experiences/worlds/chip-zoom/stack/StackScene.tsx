@@ -50,7 +50,7 @@ export type RigApi = { nudge: (azimuth: number, elevation: number, zoom: number)
  * a steel grey; polysilicon a dark satin slate; active area a blue-grey silicon. */
 const ALUMINIUM: LayerLook = { color: '#e6e8eb', metalness: 1, roughness: 0.22 }
 // Tungsten-grey plugs, satin rather than mirror: lit from the side they stay grey, never black silhouettes.
-const PLUG: LayerLook = { color: '#b4b1ab', metalness: 0.55, roughness: 0.38, fades: true, edge: 0.14, envMapIntensity: 1.2 }
+const PLUG: LayerLook = { color: '#9c9a95', metalness: 0.55, roughness: 0.4, fades: true, edge: 0.12, envMapIntensity: 1.0 }
 const LOOKS: Record<string, LayerLook> = {
   nwell: { color: '#1d232b', metalness: 0, roughness: 0.5, fades: true, edge: 0 },
   // Textbook layout colours (illustrative): active area green, polysilicon red-brown.
@@ -1469,7 +1469,7 @@ function Layers({ data, uniforms, shot, playing, reduced, startLayer, startProgr
     }
     // The scan looks at the tops from where the studio is dark between its strips: a dim even light
     // keeps the aluminium silver there (as in the corner), not charcoal.
-    uniforms.uMetalLift.value += ((shot === 'scan' ? 0.16 : shot === 'corner' ? 0.03 : 0.05) - uniforms.uMetalLift.value) * 0.08
+    uniforms.uMetalLift.value += ((shot === 'scan' ? 0.16 : shot === 'corner' ? 0.03 : shot === 'cells' ? 0.12 : 0.05) - uniforms.uMetalLift.value) * 0.08
     // Textbook colours fade in over the last stretch down to the transistors (and stay for the scan).
     const tb = shot === 'scan' ? 1 : 1 - Math.min(1, Math.max(0, (view.current.distance - 6) / 19))
     uniforms.uTextbook.value += (tb - uniforms.uTextbook.value) * (view.current.flying ? 1 : 0.1)

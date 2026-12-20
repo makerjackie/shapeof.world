@@ -371,7 +371,7 @@ export function prismMaterials(uniforms: StackUniforms, axis: 'h' | 'v', z0: num
             float slit = (exp(-sx * sx) * 2.2 + exp(-sx * sx * 0.05) * 0.18) * uSlitPower * inField;
             totalEmissiveRadiance += uSlit * slit * (0.35 + 0.65 * diffuseColor.rgb);
             // Metal facing a dark part of the studio still reads as metal, not soot.
-            totalEmissiveRadiance += diffuseColor.rgb * uMetalLift * metalnessFactor;
+            totalEmissiveRadiance += diffuseColor.rgb * uMetalLift * step(0.9, metalnessFactor);
             // The glint: a small light where the flat tops mirror it to the eye (GGX, this surface's own
             // roughness), on the tops only, so it slides along the wires as the light moves.
             if (uGlintColor.r > 0.0 && vRel > 0.999 && gl_FrontFacing) {
