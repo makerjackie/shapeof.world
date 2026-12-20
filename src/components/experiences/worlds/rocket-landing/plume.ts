@@ -258,11 +258,11 @@ void sampleFire(vec3 p, float dt, inout vec3 color, inout float transmittance) {
   vec4 s = flowNoise(p * vec3(1.0, 0.8, 1.0), vec3(dir.x * 0.45 * out1, 3.5 + 2.5 * uRise, dir.y * 0.45 * out1), 0.9, 22.0);
   float billow = s.r * 0.5 + s.g * 0.3 + s.b * 0.2;
   // Low and wide: a lit layer 2-6 m deep spreading 20 m and more, translucent.
-  float sTop = (2.2 + 3.6 * uRise) * (1.15 - 0.4 * smoothstep(0.0, 2.5 * R, r));
+  float sTop = (2.6 + 4.2 * uRise) * (1.15 - 0.4 * smoothstep(0.0, 2.5 * R, r));
   float envelope = smoothstep(sTop, sTop * 0.2, y) * smoothstep(2.6 * R, 0.7 * R, r) * smoothstep(0.0, 1.0, y + 0.5);
-  float smoke = envelope * smoothstep(0.46, 0.66, billow + 0.1 * fierce) * uSmoke;
-  float steamy = smoothstep(0.45, 0.7, s.a);
-  float sigmaS = smoke * mix(0.075, 0.04, steamy);
+  float smoke = envelope * smoothstep(0.44, 0.66, billow + 0.1 * fierce) * uSmoke;
+  float steamy = smoothstep(0.42, 0.68, s.a);
+  float sigmaS = smoke * mix(0.08, 0.055, steamy);
   // Light on the smoke: the fire below (falls off with distance and is shaded inside dense
   // billows, so they have lit undersides and dark cores), the low sun on their tops, and the sky.
   vec3 toFire = vec3(-p.x, 1.4 - p.y, -p.z);
@@ -276,7 +276,7 @@ void sampleFire(vec3 p, float dt, inout vec3 color, inout float transmittance) {
   float g = 0.65;
   float cosT = dot(normalize(p - vCameraLocal), uSunDir);
   float hg = (1.0 - g * g) / pow(1.0 + g * g - 2.0 * g * cosT, 1.5);
-  vec3 sunLit = uSunColor * (0.1 + 0.3 * hg) * mix(1.0, 0.5, core);
+  vec3 sunLit = uSunColor * (0.1 + 0.42 * hg) * mix(1.0, 0.5, core);
   vec3 lit = albedo * (fireLight + sunLit + uAmbient * mix(1.0, 0.7, core));
   float sigma = sigmaF + sigmaS;
   if (sigma < 1e-5) return;

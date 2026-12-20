@@ -172,7 +172,7 @@ void main() {
   } else {
     // Burning gas: light of its own.
     float core = smoothstep(0.25, 0.95, t.a);
-    color = fireColor * (0.6 + 1.6 * core) * vData.z * 2.2;
+    color = fireColor * (0.5 + 1.2 * core) * vData.z * 1.6;
     gl_FragColor = vec4(color * alpha, alpha * 0.25);
     return;
   }
@@ -323,12 +323,13 @@ export function buildParticles(renderer: T.WebGLRenderer, quality: 'high' | 'low
       p.vx = Math.cos(a) * speed
       p.vz = Math.sin(a) * speed
       p.vy = 0.5 + random() * 1.5
-      p.life = 0.3 + random() * 0.4
-      p.size0 = logNormal(2.2, 0.35, 1.2, 4)
-      p.size1 = p.size0 * (1.8 + random())
+      // Small, short and thin: tongues licking past the rim, not balls of fire.
+      p.life = 0.25 + random() * 0.3
+      p.size0 = logNormal(1.4, 0.3, 0.8, 2.6)
+      p.size1 = p.size0 * (1.5 + 0.6 * random())
       p.drag = 2.2
-      p.buoyancy = 1.5
-      p.opacity = 0.6
+      p.buoyancy = 0.8
+      p.opacity = 0.28
     } else if (kind === KIND_SMOKE) {
       // Larger, fewer and thinner than before: a low layer 2-6 m deep that the wind leans over
       // and thins out within a few seconds, not a field of separate puffs.
