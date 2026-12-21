@@ -24,6 +24,15 @@ export type ChangelogRelease = {
 
 export const changelogReleases: readonly ChangelogRelease[] = [
   {
+    id: '2026-12-21-earth-local-time',
+    date: '2026-12-21',
+    title: '交互地球仪按当地时间显示昼夜',
+    titleEn: 'Local time on the interactive globe',
+    body: '打开地球仪时，昼夜跟随当前时间。选中城市后，日期设置和时间轴默认使用当地时间，也可以切换到 UTC。',
+    bodyEn: 'The globe opens in real time. The calendar and timeline use the selected city’s local time by default, with an option to switch to UTC.',
+    worldIds: ['earth-spin-orbit'],
+  },
+  {
     id: '2026-12-08-film-sync',
     date: '2026-12-08',
     title: '中英文短片列表更新',

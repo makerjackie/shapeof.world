@@ -9,7 +9,7 @@ import { GhostHint } from '~/components/experiences/GhostHint'
 import { useI18n } from '~/i18n'
 import { useExperienceI18n } from '~/i18n/experience'
 import { DEFAULT_LAYERS, LAYER_CHIPS, SPEEDS, WorldScene, placeFromLatLon, type Picked, type SceneState, type SpeedId, type Tween, type ViewMode } from './earth-scene'
-import { SAN_FRANCISCO, PLACES, daylightAt, formatHHMM, formatLatLon, globePoseFacingLatLon, isDayAt, simTimeAt, solarCoordsAt, timezoneLabel, timezoneOffsetAt, type Place } from './earth-spin-orbit-model'
+import { SAN_FRANCISCO, PLACES, civilTimeAt, civilTimeRange, epochFromCivilTime, daylightAt, formatHHMM, formatLatLon, globePoseFacingLatLon, isDayAt, simTimeAt, solarCoordsAt, timezoneLabel, timezoneOffsetAt, type Place } from './earth-spin-orbit-model'
 import { earthSunAt, SUN_RADIUS } from './earth-sun-model'
 import { earthMoonAt, phaseName } from './earth-moon-model'
 import { getApproximateEarthLocation } from '~/lib/earth-location'
@@ -17,7 +17,7 @@ import { TOPICS, LESSONS, geometricDayHours, latitudeZone, localSun, parseSavedS
 
 const WORLD_ID = 'earth-spin-orbit'
 const HOUR = 3_600_000
-const DAY = HOUR * 24
+const UTC = { tz: 0 }
 const SEASONS = ['春分', '夏至', '秋分', '冬至']
 
 export function EarthSpinOrbit({ controls }: { controls: ExperienceControls }) {
@@ -33,15 +33,15 @@ export function EarthSpinOrbit({ controls }: { controls: ExperienceControls }) {
   const [toolTab, setToolTab] = useState<'time' | 'place' | 'lesson' | 'layers' | 'appearance' | 'camera'>('time')
   const [answers, setAnswers] = useState(true)
   const [lessonId, setLessonId] = useState<LessonId | null>(null)
-  const [draftDate, setDraftDate] = useState('')
-  const [draftTime, setDraftTime] = useState('')
+  const [utcTimeline, setUtcTimeline] = useState(false)
+  const [draft, setDraft] = useState({ date: '', time: '', utc: false, offset: 0 })
   const [details, setDetails] = useState(() => typeof window !== 'undefined' && window.innerWidth >= 1100)
   const [range, setRange] = useState<'day' | 'month' | 'year'>('day')
   const interacted = useRef(false)
   const initialEpoch = useRef(Date.now())
   const openingSun = solarCoordsAt(initialEpoch.current)
   const pose = globePoseFacingLatLon(15, openingSun.subsolarLon + 40)
-  const scene = useRef<SceneState>({ epoch: initialEpoch.current, rotationEpoch: initialEpoch.current, time: simTimeAt(initialEpoch.current, false), playing: !reducedMotion, topic: 'explore', skin: 'satellite', nightShade: true, labels: true, projection: false, compareId: '', speedId: 'hour', direction: 1, view: 'earth', yaw: pose.yaw, pitch: pose.pitch, radius: 4.3, velYaw: 0, velPitch: 0, sunAz: 0.62, sunEl: 0.65, sunRadius: 16, lastUserInput: 0, layers: { ...DEFAULT_LAYERS }, picked: { ...SAN_FRANCISCO } })
+  const scene = useRef<SceneState>({ epoch: initialEpoch.current, rotationEpoch: initialEpoch.current, time: simTimeAt(initialEpoch.current, !reducedMotion), playing: !reducedMotion, topic: 'explore', skin: 'satellite', nightShade: true, labels: true, projection: false, compareId: '', speedId: 'live', direction: 1, view: 'earth', yaw: pose.yaw, pitch: pose.pitch, radius: 4.3, velYaw: 0, velPitch: 0, sunAz: 0.62, sunEl: 0.65, sunRadius: 16, lastUserInput: 0, layers: { ...DEFAULT_LAYERS }, picked: { ...SAN_FRANCISCO } })
   const tweens = useRef<Array<Tween>>([])
   const lessonStart = useRef<{ epoch: number; picked: Picked; topic: Topic; layers: SceneState['layers']; compareId: string } | null>(null)
   const [ui, setUi] = useState(() => ({ ...scene.current, layers: { ...scene.current.layers }, time: { ...scene.current.time } }))
@@ -171,6 +171,11 @@ export function EarthSpinOrbit({ controls }: { controls: ExperienceControls }) {
     scene.current.time = simTimeAt(scene.current.epoch, true)
     scene.current.playing = true
     scene.current.direction = 1
+    scene.current.speedId = 'live'
+    if (scene.current.view === 'earth') {
+      setRange('day')
+      animateCamera(scene.current.picked.lat, scene.current.picked.lon, scene.current.radius)
+    }
     sync()
   }
   const screenshot = () => {
@@ -217,7 +222,7 @@ export function EarthSpinOrbit({ controls }: { controls: ExperienceControls }) {
     s.picked = placeFromLatLon(lesson.lat, lesson.lon)
     if (lesson.season !== undefined) s.epoch = seasonEpochs(new Date(s.epoch).getUTCFullYear())[lesson.season]
     if (id === 'sunrise') s.epoch = daylightAt(s.epoch, { ...s.picked, id: 'lesson' }).sunriseEpoch ?? s.epoch
-    if (id === 'noon') s.epoch = solarNoonEpoch(s.epoch, s.picked.lon)
+    if (id === 'noon') s.epoch = solarNoonEpoch(s.epoch, s.picked)
     s.time = simTimeAt(s.epoch, false)
     animateCamera(id === 'polar' ? 80 : s.picked.lat, s.picked.lon, 4.3)
     lessonStart.current = { epoch: s.epoch, picked: { ...s.picked }, topic: lesson.topic, layers: { ...s.layers }, compareId: s.compareId ?? '' }
@@ -298,7 +303,13 @@ export function EarthSpinOrbit({ controls }: { controls: ExperienceControls }) {
   const dateFormat = useMemo(() => new Intl.DateTimeFormat(locale === 'zh' ? 'zh-CN' : 'en-GB', { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' }), [locale])
   const clock = formatHHMM(date.getUTCHours() + date.getUTCMinutes() / 60)
   const eventClock = (value: number | null) => value === null ? '—' : formatHHMM(new Date(value).getUTCHours() + new Date(value).getUTCMinutes() / 60 + timezoneOffsetAt(value, selected))
-  const year = new Date(epoch).getUTCFullYear()
+  const timelineZone = useMemo(() => utcTimeline ? UTC : { tz: selected.tz, timeZone: selected.timeZone }, [utcTimeline, selected.tz, selected.timeZone])
+  const timeline = civilTimeAt(epoch, timelineZone)
+  const timelineDate = timeline.slice(0, 10)
+  const timelineLabel = timeline.replace('T', ' ')
+  const timelineOffset = utcTimeline ? 0 : offset
+  const zoneLabel = timezoneLabel(timelineOffset)
+  const year = Number(timeline.slice(0, 4))
   const topic = ui.topic ?? 'explore'
   const teaching = TOPICS.find(t => t.id === topic)!
   const sunHere = localSun(selected.lat, selected.lon, solar)
@@ -308,16 +319,27 @@ export function EarthSpinOrbit({ controls }: { controls: ExperienceControls }) {
   const geometryMinutes = Math.round(geometryHours * 60)
   const dates = useMemo(() => seasonEpochs(year), [year])
 
-  const rangeStart = range === 'year' ? Date.UTC(year, 0, 1) : range === 'month' ? Date.UTC(year, new Date(epoch).getUTCMonth(), 1) : Math.floor(epoch / DAY) * DAY
-  const rangeEnd = range === 'year' ? Date.UTC(year + 1, 0, 1) - 60_000 : range === 'month' ? Date.UTC(year, new Date(epoch).getUTCMonth() + 1, 1) - 60_000 : rangeStart + DAY - 60_000
+  const { start: rangeStart, end: rangeEnd } = useMemo(
+    () => civilTimeRange(timelineDate, range, timelineZone), [timelineDate, range, timelineZone],
+  )
+  const showDraft = (instant: number, utc: boolean) => {
+    const zone = utc ? UTC : selected
+    const [date, time] = civilTimeAt(instant, zone).split('T')
+    setDraft({ date, time, utc, offset: timezoneOffsetAt(instant, zone) })
+  }
+  const draftEpoch = () => epochFromCivilTime(draft.date + 'T' + draft.time, draft.utc ? UTC : selected, draft.offset)
+  const chooseRange = (value: typeof range) => {
+    gesture()
+    setRange(value)
+    const s = scene.current
+    if (s.time.live) { s.playing = false; s.time.live = false }
+    s.speedId = value === 'day' ? 'hour' : value === 'month' ? 'day' : 'year'
+    sync()
+  }
   const changePanel = (next: typeof panel) => {
     gesture()
     panelTrigger.current = document.activeElement as HTMLElement | null
-    if (next === 'time') {
-      const value = new Date(scene.current.epoch).toISOString()
-      setDraftDate(value.slice(0, 10))
-      setDraftTime(value.slice(11, 16))
-    }
+    if (next === 'time') showDraft(scene.current.epoch, utcTimeline)
     setPanel(panel === next ? null : next)
   }
   const panelTitle = panel === 'time' ? '日期与时间' : '操作帮助'
@@ -394,13 +416,21 @@ export function EarthSpinOrbit({ controls }: { controls: ExperienceControls }) {
         <div className="eso-panel-heading"><strong>{tx(panelTitle)}</strong><button aria-label={tx('关闭')} onClick={() => setPanel(null)}><X /></button></div>
         {panel === 'time' && <form className="eso-date-form" onSubmit={(event) => {
           event.preventDefault()
-          const form = new FormData(event.currentTarget)
-          const next = Date.parse(`${form.get('date')}T${form.get('time')}:00Z`)
-          if (!Number.isFinite(next)) return
-          gesture(); setEpoch(next); setPanel(null)
+          const next = draftEpoch()
+          if (next === null) { setNotice('当地时钟跳过了这个时间，请选择其他时间。'); return }
+          gesture(); setUtcTimeline(draft.utc); setEpoch(next); setPanel(null)
+          if (scene.current.view === 'earth') animateCamera(selected.lat, selected.lon, scene.current.radius)
         }}>
-          <label>{tx('日期')}<input name="date" type="date" min="1900-01-01" max="2100-12-31" required defaultValue={draftDate} /></label>
-          <label>{tx('时间（UTC）')}<input name="time" type="time" required defaultValue={draftTime} /></label>
+          <label>{tx('时区')}
+            <select value={draft.utc ? 'utc' : 'place'} onChange={event => {
+              showDraft(draftEpoch() ?? scene.current.epoch, event.target.value === 'utc')
+            }}>
+              <option value="place">{tx(selected.name)} · {tx(selected.timeZone ? '当地钟表' : '估算时区')}</option>
+              <option value="utc">UTC</option>
+            </select>
+          </label>
+          <label>{tx('日期')}<input name="date" type="date" min="1900-01-01" max="2100-12-31" required value={draft.date} onChange={e => setDraft({ ...draft, date: e.target.value })} /></label>
+          <label>{tx('时间')}<input name="time" type="time" required value={draft.time} onChange={e => setDraft({ ...draft, time: e.target.value })} /></label>
           <button type="submit">{tx('应用时间')}</button>
           <div className="eso-calendar-seasons" role="group" aria-label={tx('四季定位')}>{SEASONS.map((season, i) => <button type="button" key={season} onClick={() => { gesture(); setEpoch(dates[i]); setRange('year'); setPanel(null) }}>{tx(season)}</button>)}</div>
         </form>}
@@ -461,12 +491,12 @@ export function EarthSpinOrbit({ controls }: { controls: ExperienceControls }) {
         </div>
           <div className="eso-control-rail">
             {toolTab === 'time' && <>
-              <div className="eso-period-tabs experience-freebar-seg" role="group" aria-label={tx('时间范围')}>{(['day', 'month', 'year'] as const).map(value => <button key={value} className={range === value ? 'is-active' : ''} aria-pressed={range === value} onClick={() => { gesture(); setRange(value); scene.current.speedId = value === 'day' ? 'hour' : value === 'month' ? 'day' : 'year'; sync() }}>{tx(value === 'day' ? '一天' : value === 'month' ? '一月' : '一年')}</button>)}</div>
+              <div className="eso-period-tabs experience-freebar-seg" role="group" aria-label={tx('时间范围')}>{(['day', 'month', 'year'] as const).map(value => <button key={value} className={range === value ? 'is-active' : ''} aria-pressed={range === value} onClick={() => chooseRange(value)}>{tx(value === 'day' ? '一天' : value === 'month' ? '一月' : '一年')}</button>)}</div>
               <button aria-label={tx('倒退一小时')} title={tx('倒退一小时')} onClick={() => { gesture(); setEpoch(scene.current.epoch - HOUR) }}><SkipBack /></button>
-              <button className="eso-calendar-value" aria-label={tx('选择日期与时间')} aria-expanded={panel === 'time'} onClick={() => changePanel('time')}><time>{new Date(epoch).toISOString().slice(0, 16).replace('T', ' ')}</time><small>UTC</small></button>
+              <button className="eso-calendar-value" aria-label={tx('选择日期与时间')} aria-expanded={panel === 'time'} onClick={() => changePanel('time')}><time>{timelineLabel}</time><small>{zoneLabel}</small></button>
               <button aria-label={tx('前进一小时')} title={tx('前进一小时')} onClick={() => { gesture(); setEpoch(scene.current.epoch + HOUR) }}><SkipForward /></button>
-              {range === 'year' ? <select aria-label={tx('二分二至')} value="" onChange={e => { gesture(); setEpoch(dates[Number(e.target.value)]) }}><option value="" disabled>{tx('二分二至')}</option>{SEASONS.map((name, i) => <option key={name} value={i}>{tx(name)}</option>)}</select> : <select value={ui.speedId} aria-label={tx('模拟速度')} onChange={e => { gesture(); scene.current.speedId = e.target.value as SpeedId; scene.current.time.live = false; sync() }}>{SPEEDS.map(speed => <option key={speed.id} value={speed.id}>{tx(speed.id === 'live' ? '1×' : speed.label)}</option>)}</select>}
-              {topic === 'solar' && <button onClick={() => { gesture(); setEpoch(solarNoonEpoch(epoch, selected.lon)) }}>{tx('当地正午')}</button>}
+              {range === 'year' ? <select aria-label={tx('二分二至')} value="" onChange={e => { gesture(); setEpoch(dates[Number(e.target.value)]) }}><option value="" disabled>{tx('二分二至')}</option>{SEASONS.map((name, i) => <option key={name} value={i}>{tx(name)}</option>)}</select> : <select value={ui.speedId} aria-label={tx('模拟速度')} onChange={e => { gesture(); scene.current.speedId = e.target.value as SpeedId; scene.current.time.live = false; sync() }}>{SPEEDS.map(speed => <option key={speed.id} value={speed.id}>{tx(speed.id === 'live' && !ui.time.live ? '1×' : speed.label)}</option>)}</select>}
+              {topic === 'solar' && <button onClick={() => goToSunEvent(solarNoonEpoch(epoch, selected))}>{tx('当地正午')}</button>}
               <button aria-label={tx('回到现在')} title={tx('回到现在')} onClick={now}><Clock /></button>
             </>}
             {toolTab === 'lesson' && <>
@@ -513,9 +543,14 @@ export function EarthSpinOrbit({ controls }: { controls: ExperienceControls }) {
           {ui.nightShade !== false ? <Moon /> : <Sun />}<span>{tx(ui.nightShade !== false ? '昼夜' : '全亮')}</span>
         </button>
         <div className="eso-scrubber">
-          <div className="eso-time-label"><span>{range === 'day' ? '00:00' : new Date(rangeStart).toISOString().slice(5, 10)}</span><time>{new Date(epoch).toISOString().slice(0, 16).replace('T', ' ')} UTC</time><span>{range === 'day' ? '24:00' : new Date(rangeEnd).toISOString().slice(5, 10)}</span></div>
+          <div className="eso-time-label">
+            <span>{range === 'day' ? civilTimeAt(rangeStart, timelineZone).slice(11) : civilTimeAt(rangeStart, timelineZone).slice(5, 10)}</span>
+            <time>{ui.time.live && tx('实时') + ' · '}{timelineLabel} {zoneLabel}</time>
+            <span>{range === 'day' ? '24:00' : civilTimeAt(rangeEnd, timelineZone).slice(5, 10)}</span>
+          </div>
         <input
-          aria-label={tx(range === 'day' ? '一天中的时刻（UTC）' : range === 'month' ? '一月中的时刻（UTC）' : '一年中的时刻（UTC）')}
+          aria-label={tx('时间轴') + ' · ' + zoneLabel}
+          aria-valuetext={timelineLabel + ' ' + zoneLabel}
           type="range"
           min={rangeStart}
           max={rangeEnd}

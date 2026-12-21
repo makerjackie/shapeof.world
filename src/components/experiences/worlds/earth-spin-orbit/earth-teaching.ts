@@ -1,6 +1,6 @@
 import type { EarthSkin } from './earth-appearance'
 import { Seasons } from 'astronomy-engine'
-import { OBLIQUITY_DEG, POLAR_CIRCLE_LAT_DEG, solarCoordsAt, wrapHours, type SolarCoords } from './earth-spin-orbit-model'
+import { OBLIQUITY_DEG, POLAR_CIRCLE_LAT_DEG, solarCoordsAt, solarDayAt, wrapHours, type Place, type SolarCoords } from './earth-spin-orbit-model'
 
 export const TOPICS = [
   { id: 'explore', label: '自由观察', question: '一颗地球，许多看世界的方式。', hint: '拖动观察，点击大陆选择地点。时间停下时，仍然可以转动视角。' },
@@ -50,10 +50,10 @@ export function latitudeZone(lat: number) {
   if (lat <= -POLAR_CIRCLE_LAT_DEG) return '南寒带'
   return lat > 0 ? '北温带' : '南温带'
 }
-export function solarNoonEpoch(epoch: number, lon: number) {
-  const midnight = Math.floor(epoch / 86400000) * 86400000
-  let noon = midnight + (12 - lon / 15) * 3600000
-  for (let i = 0; i < 3; i++) noon = midnight + (12 - lon / 15 - solarCoordsAt(noon).eqtimeMin / 60) * 3600000
+export function solarNoonEpoch(epoch: number, place: Pick<Place, 'lon' | 'tz' | 'timeZone'>) {
+  const { solarNoon } = solarDayAt(epoch, place)
+  let noon = solarNoon
+  for (let i = 0; i < 3; i++) noon = solarNoon - solarCoordsAt(noon).eqtimeMin * 60_000
   return noon
 }
 export type SavedScene = { version: 1; skin?: EarthSkin; nightShade?: boolean; topic: Topic; epoch: number; lat: number; lon: number; compare: string; yaw: number; pitch: number; radius: number; layers: Record<string, boolean>; labels: boolean; projection: boolean; answers: boolean }

@@ -186,22 +186,67 @@ export function timezoneOffsetAt(epoch: number, place: Pick<Place, 'tz' | 'timeZ
   return place.tz
 }
 
+type ClockZone = Pick<Place, 'tz' | 'timeZone'>
+const HOUR_MS = 3_600_000
+const DAY_MS = 24 * HOUR_MS
+
+/** UTC fields of this shifted timestamp encode the selected place's wall clock. */
+export function civilTimeAt(epoch: number, zone: ClockZone) {
+  return new Date(epoch + timezoneOffsetAt(epoch, zone) * HOUR_MS).toISOString().slice(0, 16)
+}
+
+/**
+ * Invert a civil clock without using the browser's timezone. Try the displayed
+ * offset first to keep the same occurrence of a repeated autumn hour. A spring
+ * gap has no matching instant and must not silently move the user's input.
+ */
+export function epochFromCivilTime(value: string, zone: ClockZone, preferredOffset?: number) {
+  const wall = Date.parse(value + ':00Z')
+  if (!Number.isFinite(wall) || new Date(wall).toISOString().slice(0, 16) !== value) return null
+  const offsets = new Set([preferredOffset, timezoneOffsetAt(wall - DAY_MS, zone), timezoneOffsetAt(wall + DAY_MS, zone)])
+  for (const offset of offsets) {
+    if (offset === undefined) continue
+    const epoch = wall - offset * HOUR_MS
+    if (timezoneOffsetAt(epoch, zone) === offset) return epoch
+  }
+  return null
+}
+
+/** Resolve the two midnights independently. A civil day can last 23 or 25 hours. */
+export function civilTimeRange(date: string, range: 'day' | 'month' | 'year', zone: ClockZone) {
+  const [year, month, day] = date.split('-').map(Number)
+  const m = range === 'year' ? 0 : month - 1
+  const d = range === 'day' ? day : 1
+  const boundary = (wall: number) => {
+    const midnight = new Date(wall).toISOString().slice(0, 10) + 'T00:00'
+    // Some zones skip midnight. Using the pre-transition offset reaches the first valid hour.
+    return epochFromCivilTime(midnight, zone) ?? wall - timezoneOffsetAt(wall - DAY_MS, zone) * HOUR_MS
+  }
+  const start = boundary(Date.UTC(year, m, d))
+  const end = boundary(Date.UTC(year + Number(range === 'year'), m + Number(range === 'month'), d + Number(range === 'day')))
+  return { start, end: end - 60_000 }
+}
+
 export type LocalDayInfo = DayInfo & {
   localDate: string
   sunriseEpoch: number | null
   sunsetEpoch: number | null
 }
 
-/** Events for the selected place's civil date, not the UTC date of the clock. */
-export function daylightAt(epoch: number, place: Place): LocalDayInfo {
+/** UTC base for solar events on the selected civil date, including across the date line. */
+export function solarDayAt(epoch: number, place: ClockZone & { lon: number }) {
   const local = new Date(epoch + timezoneOffsetAt(epoch, place) * 3_600_000)
   const midnight = Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate())
   const localDate = new Date(midnight).toISOString().slice(0, 10)
-  let solarNoon = midnight + (12 - place.lon / 15) * 3_600_000
+  const solarNoon = midnight + (12 - place.lon / 15) * 3_600_000
   // Political zones can put the civil date on the other side of the date line.
   const noonLocalDay = Math.floor((solarNoon + timezoneOffsetAt(solarNoon, place) * 3_600_000) / 86_400_000)
   const solarDayBase = midnight + (Math.floor(midnight / 86_400_000) - noonLocalDay) * 86_400_000
-  solarNoon += solarDayBase - midnight
+  return { localDate, midnight, solarDayBase, solarNoon: solarNoon + (solarDayBase - midnight) }
+}
+
+export function daylightAt(epoch: number, place: Place): LocalDayInfo {
+  const { localDate, midnight, solarDayBase, solarNoon } = solarDayAt(epoch, place)
   const solar = solarCoordsAt(solarNoon)
   const noonInfo = dayInfo(place.lat, place.lon, solar.declDeg, solar.eqtimeMin)
   if (noonInfo.polar) return { ...noonInfo, localDate, sunriseEpoch: null, sunsetEpoch: null }

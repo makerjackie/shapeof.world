@@ -4,6 +4,9 @@ import {
   BEIJING,
   SAN_FRANCISCO,
   PLACES,
+  civilTimeAt,
+  civilTimeRange,
+  epochFromCivilTime,
   daylightAt,
   isLeapYear,
   simTimeAt,
@@ -164,6 +167,47 @@ describe('earth spin/orbit model', () => {
 
 
 describe('calendar-backed Earth simulation', () => {
+  it('keeps Beijing in sunlight at 14:45 local on December 15, 2026', () => {
+    const epoch = epochFromCivilTime('2026-12-15T14:45', BEIJING)!
+    expect(epoch).toBe(Date.UTC(2026, 11, 15, 6, 45))
+    expect(civilTimeAt(epoch, BEIJING)).toBe('2026-12-15T14:45')
+    expect(civilTimeAt(epoch, SAN_FRANCISCO)).toBe('2026-12-14T22:45')
+    const solar = solarCoordsAt(epoch)
+    expect(isDayAt(BEIJING.lat, BEIJING.lon, solar)).toBe(true)
+    // The shader uses the surface normal dotted with the Sun direction.
+    const n = latLonToVec3(BEIJING.lat, BEIJING.lon)
+    const sun = latLonToVec3(solar.subsolarLat, solar.subsolarLon)
+    const altitude = Math.asin(n.x * sun.x + n.y * sun.y + n.z * sun.z) * 180 / Math.PI
+    expect(altitude).toBeCloseTo(17.2, 0)
+    const info = daylightAt(epoch, BEIJING)
+    expect(civilTimeAt(info.sunsetEpoch!, BEIJING)).toBe('2026-12-15T16:50')
+    const night = epochFromCivilTime('2026-12-15T22:45', BEIJING)!
+    expect(night).toBe(epochFromCivilTime('2026-12-15T14:45', { tz: 0 }))
+    expect(isDayAt(BEIJING.lat, BEIJING.lon, solarCoordsAt(night))).toBe(false)
+  })
+
+  it('uses local calendar boundaries for the timeline across UTC midnight and New Year', () => {
+    const start = Date.UTC(2025, 11, 31, 16)
+    for (const range of ['day', 'month', 'year'] as const) {
+      const bounds = civilTimeRange('2026-01-01', range, BEIJING)
+      expect(bounds.start).toBe(start)
+      const last = range === 'day' ? '01-01' : range === 'month' ? '01-31' : '12-31'
+      expect(civilTimeAt(bounds.end, BEIJING)).toBe('2026-' + last + 'T23:59')
+    }
+    expect(epochFromCivilTime('2026-01-01T00:15', { tz: 5.75 })).toBe(Date.UTC(2025, 11, 31, 18, 30))
+  })
+
+  it('resolves the date being entered, rejects skipped hours and preserves repeated hours', () => {
+    expect(epochFromCivilTime('2026-07-10T14:45', SAN_FRANCISCO, -8)).toBe(Date.UTC(2026, 6, 10, 21, 45))
+    expect(epochFromCivilTime('2026-03-08T02:30', SAN_FRANCISCO)).toBeNull()
+    expect(epochFromCivilTime('2026-11-01T01:30', SAN_FRANCISCO, -7)).toBe(Date.UTC(2026, 10, 1, 8, 30))
+    expect(epochFromCivilTime('2026-11-01T01:30', SAN_FRANCISCO, -8)).toBe(Date.UTC(2026, 10, 1, 9, 30))
+    for (const [date, hours] of [['2026-03-08', 23], ['2026-11-01', 25]] as const) {
+      const { start, end } = civilTimeRange(date, 'day', SAN_FRANCISCO)
+      expect(end + 60_000 - start).toBe(hours * 3_600_000)
+    }
+  })
+
   it('preserves leap days and year boundaries instead of wrapping a fixed 365-day year', () => {
     expect(isLeapYear(2024)).toBe(true)
     expect(isLeapYear(2100)).toBe(false)
