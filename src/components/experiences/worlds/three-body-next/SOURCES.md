@@ -16,7 +16,7 @@ All numerical initial conditions, orbital parameters, and physical equations in 
 
 8. **Kervella, Mignard, Mérand & Thévenin (2016)** — *"Close stellar conjunctions of α Centauri A and B until 2050"*, *A&A* **594**, A107.
 9. **Pourbaix & Boffin (2016)** — *"Parallax and masses of α Centauri revisited"*, *A&A* **586**, A90.
-   - Inner binary: `M_A = 1.10 M☉`, `M_B = 0.907 M☉`, `a_in = 23.4 AU`, `e_in = 0.52`, `P_in = 79.9 yr`.
+   - Inner binary (classic Thévenin/Kervella parameters satisfying `23.4³ / 79.9² = 2.007 = M_A + M_B`): `M_A = 1.10 M☉`, `M_B = 0.907 M☉`, `a_in = 23.4 AU`, `e_in = 0.52`, `P_in = 79.9 yr`. (Pourbaix & Boffin 2016 report revised slightly higher masses ~`1.13 / 0.97 M☉`.)
 10. **Kervella, Thévenin & Lovis (2017)** — *"Proxima's orbit around α Centauri"*, *A&A* **598**, L7.
     - Outer companion: `M_Proxima = 0.1221 M☉`, `a_out ≈ 8,700 AU`, `e_out ≈ 0.50`, `P_out ≈ 547,000 yr`.
 

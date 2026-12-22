@@ -99,7 +99,7 @@ export default {
       {
         label: 'Kervella 等：南门二 A/B 与比邻星轨道参数（2016/2017）',
         labelEn: 'Kervella et al.: orbital parameters of α Centauri A/B and Proxima (2016/2017)',
-        url: 'https://arxiv.org/abs/1612.01955',
+        url: 'https://arxiv.org/abs/1611.03495',
         note: '比邻星约 8,700 AU 外轨道与层级尺度来源。',
         noteEn: 'Source for Proxima Centauri\'s ~8,700 AU outer orbit and hierarchical scale.',
       },

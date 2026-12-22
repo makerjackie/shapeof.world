@@ -1082,6 +1082,7 @@
   box-shadow: 0 0 18px rgb(92 225 230 / 28%);
 }
 
+.tb-experience.is-alpha-centauri .tb-plaque { width: min(440px, 46vw); }
 .tb-experience.is-planet-sky .tb-plaque {
   text-shadow: 0 2px 16px rgb(0 0 0 / 88%);
 }

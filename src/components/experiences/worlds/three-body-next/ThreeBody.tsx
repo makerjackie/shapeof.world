@@ -50,6 +50,7 @@ import {
   CHAOS_PRESETS,
   TRIPLE_SUN_SPECS,
   createDualSim,
+  stepDualSim,
   createPlanetSkySim,
   hierarchicalPerturbationRatio,
   relativeEnergyError,
@@ -749,7 +750,13 @@ export function ThreeBody({ controls }: { controls: ExperienceControls }) {
     chaosLoop.current = {
       playing: true,
       speed: 2,
-      sim: createDualSim(initial.preset, 1e-9),
+      sim: (() => {
+        const s = createDualSim(initial.preset, 1e-9)
+        if (initial.preset === 'chaotic-drop') {
+          for (let k = 0; k < 56; k += 1) stepDualSim(s, 0.22)
+        }
+        return s
+      })(),
       hudAt: 0,
     }
   }

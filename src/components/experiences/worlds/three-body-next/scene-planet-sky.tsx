@@ -74,8 +74,8 @@ const SKY_FRAG = /* glsl */ `
 
     // Crisp solar disc + tight limb glow
     float ang = acos(clamp(dot(d, sunDir), -1.0, 1.0));
-    float disc = smoothstep(rad, rad * 0.72, ang);
-    float corona = exp(-ang / (rad * 1.85)) * 0.52;
+    float disc = smoothstep(rad * 1.18, rad * 0.56, ang);
+    float corona = exp(-ang / (rad * 2.2)) * 0.58 + exp(-ang / (rad * 5.2)) * 0.18;
     float above = smoothstep(-0.08, 0.01, d.y);
     vec3 sunLight = (mix(sunCol, vec3(1.0, 0.99, 0.96), 0.42) * disc * 3.1 + sunCol * corona * 0.9) * above;
 
@@ -148,15 +148,21 @@ const TERRAIN_FRAG = /* glsl */ `
   }
 
   void main() {
-    vec3 n = normalize(vNormalW);
+    // Micro-relief basalt rock bump derived procedurally from world XZ
+    float rx = vWorldPos.x * 1.15;
+    float rz = vWorldPos.z * 1.15;
+    float bx = cos(rx * 2.1 + sin(rz * 1.7)) * 0.12 + cos(rx * 5.3 - rz * 4.1) * 0.05;
+    float bz = sin(rz * 2.3 + cos(rx * 1.9)) * 0.12 + sin(rz * 4.9 + rx * 3.7) * 0.05;
+    vec3 n = normalize(vNormalW + vec3(bx, 0.0, bz));
     vec3 v = normalize(cameraPosition - vWorldPos);
     float dist = length(vWorldPos.xz);
 
     // Basalt-ochre rocky stratification
     float strata = 0.5 + 0.5 * sin(vWorldPos.y * 5.2 + sin(vWorldPos.x * 0.25) * 1.8);
     float slope = clamp(n.y, 0.0, 1.0);
-    vec3 sand = vec3(0.46, 0.29, 0.19);
-    vec3 rock = vec3(0.22, 0.15, 0.13);
+    float grit = 0.88 + 0.24 * sin(vWorldPos.x * 3.7 + vWorldPos.z * 2.9) * cos(vWorldPos.z * 4.3 - vWorldPos.x * 2.1);
+    vec3 sand = vec3(0.42, 0.26, 0.18) * grit;
+    vec3 rock = vec3(0.18, 0.13, 0.12) * grit;
     vec3 albedo = mix(rock, sand, smoothstep(0.55, 0.9, slope)) * (0.85 + 0.28 * strata);
 
     vec3 light = albedo * vec3(0.24, 0.22, 0.30);
@@ -165,7 +171,7 @@ const TERRAIN_FRAG = /* glsl */ `
     light += shadeFromSun(n, v, normalize(uSun2), uCol2, uLum2, albedo);
 
     // Aerial perspective haze matching sky horizon
-    float fog = 1.0 - exp(-dist * 0.018);
+    float fog = 1.0 - exp(-dist * 0.024);
     vec3 hazeCol = (uCol0 * max(uSun0.y + 0.15, 0.0) * uLum0
       + uCol1 * max(uSun1.y + 0.15, 0.0) * uLum1
       + uCol2 * max(uSun2.y + 0.15, 0.0) * uLum2) * 0.18 + vec3(0.025, 0.032, 0.058);

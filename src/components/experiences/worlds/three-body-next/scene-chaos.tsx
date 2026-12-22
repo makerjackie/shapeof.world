@@ -66,8 +66,9 @@ function makeGlowTexture(innerHex: string, midHex: string) {
   const ctx = canvas.getContext('2d')!
   const g = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2)
   g.addColorStop(0, 'rgba(255,255,255,1.0)')
-  g.addColorStop(0.11, innerHex)
-  g.addColorStop(0.32, midHex)
+  g.addColorStop(0.06, 'rgba(255,255,255,0.92)')
+  g.addColorStop(0.14, innerHex)
+  g.addColorStop(0.30, midHex)
   g.addColorStop(0.68, 'rgba(0,0,0,0.08)')
   g.addColorStop(1, 'rgba(0,0,0,0)')
   ctx.fillStyle = g
@@ -226,6 +227,7 @@ export function ChaosScene({
   onInteract: () => void
 }) {
   const controlsRef = useRef<ComponentRef<typeof OrbitControls>>(null)
+  const userDraggingRef = useRef(false)
   const { camera, size } = useThree()
   const aspect = size.width / Math.max(size.height, 1)
   const zoom = aspect < 0.92 ? 1.7 : aspect < 1.2 ? 1.2 : 1
@@ -315,8 +317,8 @@ export function ChaosScene({
       rig.starsA[i].group.position.set(pa[0], pa[1], pa[2])
       rig.starsB[i].group.position.set(pb[0], pb[1], pb[2])
       const mScale = Math.pow(sim.starsA[i].m, 0.35)
-      rig.starsA[i].sprite.scale.setScalar(0.84 * mScale * pulse)
-      rig.starsB[i].sprite.scale.setScalar(0.88 * mScale * pulse)
+      rig.starsA[i].sprite.scale.setScalar(0.62 * mScale * pulse)
+      rig.starsB[i].sprite.scale.setScalar(0.66 * mScale * pulse)
       writeRibbon(rig.ribbonsA[i], sim.trailsA[i], 0.92)
       writeRibbon(rig.ribbonsB[i], sim.trailsB[i], 0.95)
 
@@ -334,6 +336,21 @@ export function ChaosScene({
     }
     rig.bridgeGeo.setDrawRange(0, bridgeOut)
     bAttr.needsUpdate = true
+
+    // Dynamic gentle pullback when chaotic ejection expands beyond core viewport
+    if (!userDraggingRef.current) {
+      let maxR = 1.8
+      for (let i = 0; i < 3; i += 1) {
+        const pa = worldPosition(sim.starsA[i], WORLD_SCALE)
+        const pb = worldPosition(sim.starsB[i], WORLD_SCALE)
+        maxR = Math.max(maxR, Math.hypot(pa[0], pa[1], pa[2]), Math.hypot(pb[0], pb[1], pb[2]))
+      }
+      const desiredDist = Math.min(13.5, Math.max(5.8, maxR * 1.48)) * zoom
+      const curDist = camera.position.length()
+      if (desiredDist > curDist + 0.15) {
+        camera.position.setLength(curDist + (desiredDist - curDist) * 0.035)
+      }
+    }
 
     const now = performance.now()
     if (now - state.hudAt > 140) {
@@ -368,7 +385,7 @@ export function ChaosScene({
         maxDistance={18 * zoom}
         autoRotate={!reducedMotion}
         autoRotateSpeed={0.28}
-        onStart={onInteract}
+        onStart={() => { userDraggingRef.current = true; onInteract() }}
       />
     </>
   )

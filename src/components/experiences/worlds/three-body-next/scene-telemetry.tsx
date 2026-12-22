@@ -36,7 +36,7 @@ export function DivergenceSparkline({
     <svg viewBox={`0 0 ${w} ${h}`} className="tb-sparkline" aria-hidden="true">
       <line x1={padX} y1={yZero} x2={w - padX} y2={yZero} className="tb-spark-threshold" />
       <text x={w - padX} y={yZero - 3} textAnchor="end" className="tb-spark-label">10⁻¹</text>
-      <text x={padX} y={h - 2} className="tb-spark-label">10⁻⁹</text>
+      <text x={padX + 2} y={h - 2} className="tb-spark-label">10⁻⁹</text>
       {path ? <path d={path} className="tb-spark-path is-chaos" /> : null}
     </svg>
   )
