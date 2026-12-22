@@ -182,6 +182,70 @@ export function createPaths(random: () => number): Path[] {
   return paths
 }
 
+/** How long it backs up, turns and picks up speed again after it runs into something, in seconds. */
+export const dodge = { back: 0.2, turn: 0.26, go: 0.16 }
+/** The one the lens follows. It swims along its path; when it is touched it backs up, swings its front around and leaves another way. */
+function createHero(path: Path, random: () => number) {
+  const front = new Vector3(), place = new Vector3(), from = new Vector3(), to = new Vector3(), pivot = new Vector3(), reach = paramecium.length * 0.42
+  let spent = -1, next = path
+  const heading = (of: Path, out: Vector3) => onPath(of, of.at + 0.004, out).sub(onPath(of, of.at, place)).normalize()
+  /** Another closed path that starts here, in this direction, and never touches the edge of the drop. */
+  const leave = (at: Vector3, way: Vector3) => {
+    for (let i = 0; i < 60; i++) {
+      const made: Path = { centre: new Vector3(), size: new Vector3(420 + random() * 560, 90 + random() * 130, 300 + random() * 330), phase: new Vector3(), tilt: new Quaternion(), at: random() * Math.PI * 2, speed: path.speed }
+      made.tilt.setFromUnitVectors(heading(made, new Vector3()), way)
+      made.tilt.premultiply(new Quaternion().setFromAxisAngle(way, (random() - 0.5) * 1.2))
+      onPath(made, made.at, place)
+      made.centre.copy(at).sub(place)
+      if (staysInside(made)) return made
+    }
+    return null
+  }
+  return {
+    /** 0 pushing forward, 1 with all cilia turned the other way. */
+    reverse: 0,
+    get busy() { return spent >= 0 },
+    startle() { if (spent < 0) spent = 0 },
+    pose(at: Vector3, ahead: Vector3) {
+      if (spent >= dodge.back && spent < dodge.back + dodge.turn) {
+        const x = (spent - dodge.back) / dodge.turn
+        ahead.copy(from).lerp(to, x * x * (3 - 2 * x)).normalize()
+        return at.copy(pivot).addScaledVector(ahead, reach)
+      }
+      heading(path, ahead)
+      return onPath(path, path.at, at)
+    },
+    move(seconds: number) {
+      const ramp = (time: number) => Math.min(1, Math.max(0, time))
+      if (spent < 0) { this.reverse = 0; swim(path, path.speed * seconds); return }
+      const before = spent
+      spent += seconds
+      if (spent < dodge.back) {
+        this.reverse = ramp(spent / 0.03)
+        swim(path, path.speed * seconds * (1 - 1.8 * ramp(spent / 0.04)) * ramp((dodge.back - spent) / 0.04))
+      } else if (spent < dodge.back + dodge.turn) {
+        if (before < dodge.back) {
+          onPath(path, path.at, place); heading(path, from)
+          onPath(path, path.at, pivot).addScaledVector(from, -reach)
+          // Sideways by a good part of a right angle, whichever way there is room for.
+          for (const angle of [1.25, -1.25, 0.9, -0.9, 1.6, -1.6, 0.6, -0.6, 2.1, -2.1, 2.7]) {
+            to.copy(from).applyAxisAngle(front.set(0, 1, 0), angle); to.y = to.y * 0.5 + (random() - 0.5) * 0.25; to.normalize()
+            const found = leave(front.copy(pivot).addScaledVector(to, reach), to)
+            if (found) { next = found; break }
+            to.copy(from); next = path
+          }
+        }
+        this.reverse = 1 - ramp((spent - dodge.back) / (dodge.turn * 0.7))
+      } else {
+        if (before < dodge.back + dodge.turn && next !== path) Object.assign(path, next)
+        this.reverse = 0
+        swim(path, path.speed * seconds * ramp((spent - dodge.back - dodge.turn) / dodge.go + 0.05))
+        if (spent > dodge.back + dodge.turn + dodge.go) spent = -1
+      }
+    },
+  }
+}
+
 export function createWater(shared: Optics, detail: number) {
   const random = seeded(77)
   const group = new Group()
@@ -229,10 +293,10 @@ export function createWater(shared: Optics, detail: number) {
   swimmers.renderOrder = 6
   swimmers.frustumCulled = false
 
-  const place = new Vector3(), ahead = new Vector3()
+  const place = new Vector3(), ahead = new Vector3(), hero = createHero(others[0]!, seeded(19))
   return {
     /** Specks are placed relative to the point in focus. */
-    group, swimmers, portrait, hero: others[0]!, toCell: toCell.value, fromCell: fromCell.value,
+    group, swimmers, portrait, hero, toCell: toCell.value, fromCell: fromCell.value,
     update(seconds: number, drift: Vector3, focus: Vector3, halfHeight: number, heroAsSpeck: number) {
       for (const { layer, shift, show } of meshes) {
         shift.set(((drift.x / layer.box) % 1 + 1) % 1, ((drift.y / layer.box) % 1 + 1) % 1, ((drift.z / layer.box) % 1 + 1) % 1)
@@ -243,9 +307,8 @@ export function createWater(shared: Optics, detail: number) {
       still.value.copy(focus)
       stillShow.value = 0.3 + 0.7 * heroAsSpeck
       others.forEach((path, i) => {
-        swim(path, path.speed * seconds)
-        onPath(path, path.at, place).toArray(from, i * 3)
-        onPath(path, path.at + 0.01, ahead).sub(place).normalize().toArray(aim, i * 4)
+        if (i === 0) { hero.move(seconds); hero.pose(place, ahead) } else { swim(path, path.speed * seconds); onPath(path, path.at, place); onPath(path, path.at + 0.01, ahead).sub(place).normalize() }
+        place.toArray(from, i * 3); ahead.toArray(aim, i * 4)
         aim[i * 4 + 3] = i === 0 ? heroAsSpeck : (0.45 + 0.4 * heroAsSpeck) * (i % 2 ? 1 : -1)
       })
       fromAttribute.needsUpdate = true

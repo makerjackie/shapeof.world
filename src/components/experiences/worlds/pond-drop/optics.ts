@@ -48,10 +48,10 @@ export const optics = /* glsl */ `
 `
 
 /** Everything is glass and light: colour adds up, and alpha dims what lies behind. */
-export function glow(shared: Optics, options: { vertexShader: string; fragmentShader: string; uniforms?: Record<string, IUniform>; side?: Side; depthWrite?: boolean; depthTest?: boolean }) {
+export function glow(shared: Optics, options: { /** Not in the drop seen from outside; it appears on the way in. */ late?: boolean;  vertexShader: string; fragmentShader: string; uniforms?: Record<string, IUniform>; side?: Side; depthWrite?: boolean; depthTest?: boolean }) {
   return new ShaderMaterial({
     vertexShader: `${optics}\n${options.vertexShader}`,
-    fragmentShader: `${optics}\n${options.fragmentShader}`,
+    fragmentShader: `${optics}\n${options.late ? `${options.fragmentShader.replace('void main()', 'void paint()')}\nvoid main() { paint(); gl_FragColor *= smoothstep(.1, .55, uInside); }` : options.fragmentShader}`,
     uniforms: { ...options.uniforms, ...shared },
     transparent: true,
     depthWrite: options.depthWrite ?? false,

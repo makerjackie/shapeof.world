@@ -13,6 +13,7 @@ import { spriteVertex } from './Cell'
 import { seeded } from './body'
 import { bacterium, mix, smooth } from './model'
 import { glow, type Optics } from './optics'
+import { createPhages } from './Phage'
 
 const radius = bacterium.width / 2, straight = bacterium.length / 2 - radius
 /** Where the flagella stand: along the body, and around it. The first carries the motor the lens visits. */
@@ -86,7 +87,9 @@ const bodyFragment = /* glsl */ `
     color += vec3(.18, .62, .60) * strands * core * smoothstep(.35, .95, facing) * uFront * .95;
     // Up close the outer skin is paved with proteins.
     float near = smoothstep(.006, .0012, pixel);
-    float bumps = noise(vLocal * 95.) * .55 + noise(vLocal * 210. + 9.) * .45;
+    float bumps = noise(vLocal * 95.) * .55 + noise(vLocal * 210. + 9.) * .45, closer = smoothstep(.0016, .0006, pixel);
+    // Closer still, every patch turns out to be knobs a few millionths of a millimetre across.
+    if (closer > 0.) bumps = mix(bumps, bumps * .45 + noise(vLocal * 430. + 3.) * .55 * smoothstep(.1, .5, noise(vLocal * 150.)) + .06, closer);
     color += light * near * uFront * (smoothstep(.45, .8, bumps) * .20 + .02) * (.35 + edge);
     float show = 1. - uOpen;
     gl_FragColor = vec4(color * show, mix(.34, .93, near) * uFront * show);
@@ -254,10 +257,15 @@ export function createBacterium(shared: Optics, detail: number) {
   tube.instanceCount = roots.length
   add(tube, glow(shared, { vertexShader: tubeVertex, fragmentShader: tubeFragment, side: FrontSide, uniforms: { uOpen: open, uLines: { value: lines }, uThick: { value: 0.0103 }, uMotor: motor, uTurned: turned } }), 42)
 
+  const phages = createPhages(shared, twist)
+  group.add(phages.mesh)
+
   const point = new Vector3(), before = new Vector3(), after = new Vector3(), tangent = new Vector3(), across = new Vector3(), other = new Vector3()
   /** Lays out all the middle lines for this moment, each with a frame that does not twist. */
   function bend(roll: number, turn: number, loose: number) {
     roots.forEach((_, row) => {
+      // Down at the motor only its own flagellum is drawn.
+      if (row > 0 && open.value >= 1) return
       across.set(1, 0, 0)
       for (let k = 0; k < columns; k++) {
         const s = alongAt(k), step = Math.max(0.0008, s * 0.004)
@@ -298,10 +306,10 @@ export function createBacterium(shared: Optics, detail: number) {
   const tails = new Mesh(farTails, glow(shared, { vertexShader: farTail, fragmentShader: farTailFragment, side: DoubleSide, depthTest: false, uniforms: { uShow: show, uTurned: turned } }))
   for (const mesh of [rods, tails]) { mesh.renderOrder = 21; mesh.frustumCulled = false; crowd.add(mesh) }
   const ahead = new Vector3()
-  const spots = { tail: new Vector3(-4, 0, 0), shell: new Vector3(0.62, 0.1, radius * 0.9), root: new Vector3() }, unused = new Quaternion()
+  const spots = { tail: new Vector3(-4, 0, 0), shell: new Vector3(0.62, 0.1, radius * 0.9), root: new Vector3(), phage: phages.spot }, unused = new Quaternion()
 
   return {
-    spots, group, crowd, twist, open, motor, show, gain, bend, turned,
+    spots, phages, group, crowd, twist, open, motor, show, gain, bend, turned,
     /** Moves the neighbours: `drift` is how far the water has gone by, `seconds` how long they have swum. */
     carry(drift: Vector3, seconds: number) {
       others.forEach(({ at, face: q }, i) => {

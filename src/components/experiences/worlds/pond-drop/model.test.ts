@@ -1,9 +1,16 @@
+import { readFileSync } from 'node:fs'
+import { gunzipSync } from 'node:zlib'
 import { expect, it } from 'vitest'
 import { Quaternion, Vector3 } from 'three'
 import { arcAt, arcLength, bodyFrame, bodyPoint, girth, plantCilia, seeded, tAtArc } from './body'
-import { bacterium, between, bodyLengthsPerSecond, euglena, halfHeights, hangingDrop, paramecium, ringSlices, scaleBar, slowdown, stations, statorTeeth, statorTurn, volvox } from './model'
+import { bacterium, between, bodyLengthsPerSecond, euglena, guestHalfHeight, halfHeights, hangingDrop, paramecium, phage, residents, ringSlices, scaleBar, slowdown, stations, statorTeeth, statorTurn, tardigrade, volvox, vorticella } from './model'
 import { middleLine, motorSeat, roots } from './Bacterium'
+import { fullness } from './Cell'
+import { plastidShare } from './Chloroplast'
+import { unpack } from './protein'
+import { stalk } from './Vorticella'
 import { createPaths, onPath, wallAt } from './Water'
+import { onLoop, weed } from './Weed'
 
 it('swims six body lengths a second', () => {
   expect(Math.round(bodyLengthsPerSecond)).toBe(6)
@@ -93,4 +100,56 @@ it('keeps the sizes of the neighbours in proportion', () => {
   expect(volvox.length).toBeGreaterThan(paramecium.length)
   expect(euglena.length).toBeLessThan(paramecium.length / 4)
   expect(euglena.whip / euglena.length).toBeCloseTo(0.95, 1)
+})
+
+it('fills the right share of a Euglena with chloroplasts', () => {
+  expect(plastidShare()).toBeGreaterThan(0.15)
+  expect(plastidShare()).toBeLessThan(0.18)
+})
+
+it('fills a vacuole slowly and empties it at once', () => {
+  const round = Array.from({ length: 101 }, (_, i) => fullness(i / 100)), fullest = round.indexOf(Math.max(...round))
+  expect(Math.max(...round) - Math.min(...round)).toBeGreaterThan(0.7)
+  expect(fullest).toBeGreaterThan(60)
+})
+
+it('winds up the stalk of the Vorticella without stretching it', () => {
+  for (const coil of [0, 0.4, 1]) {
+    const { radius, height } = stalk(coil)
+    expect(Math.hypot(height, Math.PI * 2 * 5 * radius)).toBeCloseTo(vorticella.stalk, 3)
+  }
+  expect(stalk(1).height).toBeLessThan(stalk(0).height * 0.35)
+})
+
+it('keeps the weed in the water and the water bear on it', () => {
+  const at = new Vector3(), ahead = new Vector3()
+  for (let angle = 0; angle < 6.3; angle += 0.3) {
+    onLoop(angle, at, ahead)
+    expect(Math.hypot(at.x, at.z) + tardigrade.length / 2).toBeLessThan(wallAt(at.y))
+    expect(Math.abs(at.dot(ahead) - at.y * ahead.y)).toBeLessThan(1e-6)
+  }
+  const end = weed.bar.cells * weed.cell / 2 + Math.abs(weed.bar.at.x)
+  expect(Math.hypot(end, weed.bar.at.z)).toBeLessThan(wallAt(weed.bar.at.y))
+})
+
+it('shows every neighbour whole, upright and sideways', () => {
+  for (const id of residents) for (const aspect of [0.46, 1.6, 2.2]) {
+    const half = guestHalfHeight(id, aspect, { width: 0.9, height: 0.7 }, 0.31, aspect < 0.9 ? 1 : 0)
+    expect(half).toBeGreaterThan(10)
+    expect(half).toBeLessThan(700)
+  }
+})
+
+it('shortens the tail of the virus enough to push its tube through the skin', () => {
+  expect(phage.sheath + 1.5 - phage.short).toBeGreaterThan(phage.plate)
+  expect(phage.long + phage.sheath + phage.plate).toBeLessThan(bacterium.width * 1000 / 3)
+})
+
+it('unpacks the motor from its small file', () => {
+  const { slices, parts } = unpack(new Uint8Array(gunzipSync(readFileSync('public/assets/pond-drop/motor.bin.gz'))))
+  expect(slices).toBe(ringSlices)
+  for (const { at, index } of parts) {
+    expect(index.length % 3).toBe(0)
+    expect(index.reduce((most, corner) => Math.max(most, corner), 0)).toBeLessThan(at.length / 4)
+  }
 })

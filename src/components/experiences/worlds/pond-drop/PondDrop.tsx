@@ -1,21 +1,24 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ArrowCounterClockwise, ArrowsIn, Drop, GearSix, Pause, Pill, Play, Waves } from '@phosphor-icons/react'
+import { ArrowCounterClockwise, ArrowsIn, ArrowsOut, Drop, HandPointing, GearSix, Pause, Pill, Play, Sun, Waves } from '@phosphor-icons/react'
 import type { ExperienceControls } from '~/components/ExperienceShell'
 import { useIncomingShareState, useShareableState } from '~/components/experiences/useShareableState'
 import { Action, Card, Hint, ModeBar, Tabs, Tool, Tools, Transport, WorldStage, WorldTitle } from '~/components/experiences/world-kit'
 import { useExperienceI18n } from '~/i18n/experience'
 import { readBoolean, readNumber, readOption } from '~/lib/share-state'
 import { lastStation, nearestStation, roundly, scaleBar, stations, subjects, type StationId, type Subject } from './model'
-import { createLens, Scene, travel, visit, zoomBy, zoomTo, type Reading } from './Scene'
+import { createLens, enter, Scene, travel, visit, zoomBy, zoomTo, type Reading } from './Scene'
 import './styles/pond-drop.css'
 
 /** What can be tapped at each place, in the order the arrows go through it. */
-const order: Record<Subject | 'bacterium' | 'motor', readonly string[]> = {
+const order: Record<Subject | 'chloroplast' | 'bacterium' | 'motor', readonly string[]> = {
   paramecium: ['cilia', 'mouth', 'food', 'frontVacuole', 'nucleus'],
   volvox: ['member', 'daughter'],
-  euglena: ['eye', 'leaf', 'lash'],
+  euglena: ['leaf', 'eye', 'lash'],
+  chloroplast: ['sheet', 'enzymes', 'sugar', 'skins'],
   diatom: ['glass', 'star', 'drum'],
-  bacterium: ['tail', 'root', 'shell'],
+  vorticella: ['whirl', 'stalk', 'thread'],
+  tardigrade: ['needles', 'belly', 'claws', 'ribbon'],
+  bacterium: ['tail', 'root', 'shell', 'phage'],
   motor: ['stator', 'ring', 'signal', 'rod', 'bearing', 'hook'],
 }
 
@@ -23,18 +26,18 @@ export function PondDrop({ controls }: { controls: ExperienceControls }) {
   const tx = useExperienceI18n()
   // A shared link opens where the sender was.
   const incoming = useIncomingShareState()
-  const lens = useRef(createLens(readNumber(incoming, 'zoom', 0, { min: 0, max: lastStation }), readBoolean(incoming, 'back', false), readOption(incoming, 'visit', subjects, 'paramecium')))
-  const [reading, setReading] = useState<Reading>({ zoom: lens.current.zoom, visit: lens.current.visit, still: true, pixelsPerMicrometre: 0.13, slow: 1, times: 40 })
+  const lens = useRef(createLens(readNumber(incoming, 'zoom', 0, { min: 0, max: lastStation }), readBoolean(incoming, 'back', false), readOption(incoming, 'visit', subjects, 'paramecium'), readBoolean(incoming, 'inside', false)))
+  const [reading, setReading] = useState<Reading>({ zoom: lens.current.zoom, visit: lens.current.visit, inside: lens.current.inside, still: true, busy: false, pixelsPerMicrometre: 0.13, slow: 1, times: 40 })
   const [paused, setPaused] = useState(false)
   const [back, setBack] = useState(lens.current.back)
   const [picked, setPicked] = useState<string | null>(null)
   const stage = useRef<HTMLDivElement>(null)
-  useShareableState({ state: { zoom: reading.zoom, ...(reading.visit === 'paramecium' ? {} : { visit: reading.visit }), ...(back ? { back } : {}) } })
+  useShareableState({ state: { zoom: reading.zoom, ...(reading.visit === 'paramecium' ? {} : { visit: reading.visit }), ...(reading.inside ? { inside: true } : {}), ...(back ? { back } : {}) } })
 
   const opening = reading.zoom < 0.1
   const station = nearestStation(reading.zoom)
   const still = reading.still && Math.abs(reading.zoom - Math.round(reading.zoom)) < 0.22
-  const place = !still ? null : station === 'paramecium' ? reading.visit : station === 'bacterium' || station === 'motor' ? station : null
+  const place = !still ? null : station === 'paramecium' ? (reading.inside ? 'chloroplast' : reading.visit) : station === 'bacterium' || station === 'motor' ? station : null
   useEffect(() => setPicked(null), [place])
 
   const go = useCallback((id: StationId, seconds?: number) => {
@@ -49,6 +52,13 @@ export function PondDrop({ controls }: { controls: ExperienceControls }) {
     lens.current.back = value
     setBack(value)
   }
+  // On a narrow screen the row of names scrolls; the one being visited should be in sight.
+  useEffect(() => { stage.current?.parentElement?.querySelector('.wk-tabs [aria-pressed="true"]')?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' }) }, [reading.visit, station])
+  const touch = () => {
+    setPicked(null)
+    if (paused) hold()
+    lens.current.poke = true
+  }
   useLens(stage, lens)
 
   const parts: Record<string, { title: string; text: string }> = {
@@ -61,14 +71,26 @@ export function PondDrop({ controls }: { controls: ExperienceControls }) {
     daughter: { title: tx('球里的小球'), text: tx('这是它的下一代。小球在里面长大，最后从母球里钻出来，自己去游。') },
     eye: { title: tx('红色的眼点'), text: tx('它不是眼睛。多数人认为它像一块遮光板，替旁边感光的地方挡住一侧的光。身体边转边游，光一明一暗，它就知道光从哪边来。') },
     leaf: { title: tx('叶绿体'), text: tx('和树叶里的一样，用阳光造养分。没有光的时候，它也能靠吸收水里的养料活下去。') },
+    sheet: { title: tx('接住光的薄片'), text: tx('薄片三张一叠，叶绿素就嵌在上面。光打过来，它们把水拆开，放出氧气。你吸的氧气，大多就是这样来的。') },
+    enzymes: { title: tx('造糖的小球'), text: tx('这里挤满了抓二氧化碳的蛋白质，叫蛋白核。薄片送来力气，它就把二氧化碳变成糖。') },
+    sugar: { title: tx('糖做的盖子'), text: tx('用不完的糖存成硬硬的颗粒，像两片表玻璃，一里一外扣在小球上。') },
+    skins: { title: tx('三层皮'), text: tx('树叶的叶绿体只包两层皮，它有三层。因为眼虫的祖先吞下过一颗绿藻，没有消化，留在身体里替自己晒太阳。') },
     lash: { title: tx('鞭毛'), text: tx('一根和身体差不多长的细鞭，每秒甩动约 41 次，带着身体边转边往前走。') },
     glass: { title: tx('玻璃壳'), text: tx('硅藻给自己造一个玻璃盒子，上面开满细细的孔和纹，水和养分从这里进出。金褐色的是它造养分的地方。') },
     star: { title: tx('星杆藻'), text: tx('每一根都是一个单独的细胞。它们头挨着头粘在一起，就成了一颗星。') },
     drum: { title: tx('小环藻'), text: tx('圆圆的像个药盒，盖子套着盒子。边上一圈细纹是它的花边。') },
+    whirl: { title: tx('卷吃的漩涡'), text: tx('钟口有一圈纤毛，每秒划约 50 下，把水搅成一个漩涡。细菌顺着水流被卷进来，落进嘴里。') },
+    stalk: { title: tx('会弹的柄'), text: tx('柄里有一根拧着的细丝。平时松开，碰到动静一收，整根柄就卷成弹簧。') },
+    thread: { title: tx('刚毛藻'), text: tx('一种粗糙的绿丝，一节就是一个细胞，叶绿体像网一样铺在里面。它身上没有黏液，小硅藻爱在上面安家，钟虫也会来。') },
+    ribbon: { title: tx('水绵'), text: tx('池塘里滑溜溜的绿丝就是它。一节就是一个细胞，里面绕着一条绿带子，那是它的叶绿体。') },
+    needles: { title: tx('嘴里的两根针'), text: tx('它用两根硬针刺破藻的细胞，再用喉咙里圆圆的泵把汁水吸进去。') },
+    belly: { title: tx('一肚子绿色'), text: tx('那是刚吃下的藻。身体是透明的，吃了什么一眼就看得见。旁边漂着的小圆球是存养分的细胞。') },
+    claws: { title: tx('带爪的脚'), text: tx('八条短腿，每只脚上都有小爪子，抓住绿丝才不会漂走。前三对用来走路，最后一对用来抓牢。') },
     tail: back ? { title: tx('散开的鞭毛'), text: tx('马达一倒转，拧成一股的鞭毛就松开，各甩各的。细菌原地打滚，停下时已经换了方向。') }
       : { title: tx('鞭毛束'), text: tx('每根都是硬硬的螺旋，自己不会弯来弯去。根部的马达带着它们一起转，拧成一股，就成了螺旋桨。') },
     root: { title: tx('鞭毛的根'), text: tx('纤毛靠整根弯曲来划水，细菌的鞭毛却是从根上转。转动它的机器就嵌在细胞的皮里，只有约 50 纳米宽。') },
     shell: { title: tx('细菌的身体'), text: tx('长约 2.5 微米，草履虫一口能吞下很多个。里面的小颗粒在造蛋白质，中间蓬松的一团是它的 DNA。') },
+    phage: { title: tx('噬菌体'), text: tx('专门感染细菌的病毒，只有约 0.2 微米高。六条细腿站稳，金色的尾巴猛地一缩，管子扎穿细菌的皮，头里的 DNA 就顺着流了进去。') },
     stator: { title: tx('十一个小轮子'), text: tx('它们嵌在膜里不动窝，只在原地打转。外面的质子挤进来时推着它转，像水推水车。小轮只会朝一个方向转。') },
     ring: { title: tx('大轮'), text: tx('三十四片蛋白质围成一圈，边沿像齿轮。小轮咬着它的边，把它带着转。') },
     signal: { title: tx('倒车的信号'), text: tx('细菌觉得方向不对，就派出这种粉色的小蛋白质。它们贴到大轮上，大轮收拢变形，小轮从外沿换到了内沿，大轮就倒着转。') },
@@ -76,7 +98,7 @@ export function PondDrop({ controls }: { controls: ExperienceControls }) {
     bearing: { title: tx('轴承'), text: tx('蓝色的圈固定在外膜和细胞壁上，自己不动，让轴在中间转。朝着你的一侧画成了透明的。') },
     hook: { title: tx('挂钩'), text: tx('一段能弯的软管。轴是竖着转的，经过它拐个弯，外面的鞭毛就能朝后面转。') },
   }
-  const list = place ? order[place].filter(id => id !== 'signal' || back) : []
+  const list = place && !reading.busy ? order[place].filter(id => id !== 'signal' || back) : []
   const shown = picked && list.includes(picked) ? picked : null
   const step = (by: number) => setPicked(list[(list.indexOf(shown ?? list[0]!) + by + list.length) % list.length]!)
   const names: Record<Subject, { title: string; text: string }> = {
@@ -84,6 +106,15 @@ export function PondDrop({ controls }: { controls: ExperienceControls }) {
     volvox: { title: tx('团藻'), text: tx('约两千个小细胞手拉手，围成一个透明的球，一边滚一边游。里面的小球是它的孩子。') },
     euglena: { title: tx('眼虫'), text: tx('有叶绿体，能像植物一样晒太阳；又有鞭毛，能像动物一样到处游。') },
     diatom: { title: tx('硅藻'), text: tx('住在玻璃盒子里的藻类。地球上的光合作用，大约五分之一是硅藻做的。') },
+    vorticella: { title: tx('钟虫'), text: tx('一个细胞长成一口钟，用一根柄站在绿丝上。钟口的纤毛一直转着圈划水，等吃的自己送上门。') },
+    tardigrade: { title: tx('水熊虫'), text: tx('真正的动物，有脚有爪有肚子，由许多细胞组成。可它和草履虫差不多长，草履虫只有一个细胞。') },
+  }
+
+  /** What the title says while it reacts to a touch. */
+  const reacts: Partial<Record<Subject, { title: string; text: string }>> = {
+    paramecium: { title: tx('倒车，换个方向'), text: tx('碰到东西，全身的纤毛一起反着划。它倒退一小段，甩一甩头，再朝新的方向走。没有大脑，也会躲。') },
+    vorticella: { title: tx('嗖地缩回去'), text: tx('只用约 7 毫秒，柄就卷成了弹簧，一秒钟够它缩一百多次。重新伸直却要好几秒。') },
+    tardigrade: { title: tx('缩成一个小桶'), text: tx('池塘干了，它就收起腿，丢掉身上的水，缩成一半长，像睡着一样等着。等水回来，它又站起来走。') },
   }
 
   return (
@@ -99,7 +130,9 @@ export function PondDrop({ controls }: { controls: ExperienceControls }) {
       ) : (
         <>
           {station === 'drop' && <WorldTitle title={tx('水面以下')} text={tx('小点是草履虫，绿色的球是团藻。越往里钻，时间就放得越慢，不然它们一眨眼就游走了。')} />}
-          {station === 'paramecium' && <WorldTitle {...names[reading.visit]} />}
+          {station === 'paramecium' && (reading.inside
+            ? <WorldTitle title={tx('叶绿体里面')} text={tx('一层层绿色的薄片叠得像书页，光一落上去就被接住，变成造糖的力气。')}><Action icon={ArrowsOut} onClick={() => enter(lens.current, false)}>{tx('退出来')}</Action></WorldTitle>
+            : <WorldTitle {...names[reading.visit]} {...(reading.busy ? reacts[reading.visit] : {})}>{reading.visit === 'paramecium' && <Action icon={HandPointing} onClick={touch}>{tx('碰它一下')}</Action>}{reading.visit === 'vorticella' && <Action icon={HandPointing} onClick={touch}>{tx('碰它一下')}</Action>}{reading.visit === 'tardigrade' && <Action icon={reading.busy ? Drop : Sun} onClick={touch}>{reading.busy ? tx('把水加回来') : tx('要是水干了')}</Action>}{reading.visit === 'euglena' && <Action icon={ArrowsIn} onClick={() => enter(lens.current, true)}>{tx('钻进叶绿体')}</Action>}</WorldTitle>)}
           {station === 'cilia' && <WorldTitle title={tx('纤毛在划水')} text={tx('金色的正伸直了往后划，蓝色的正弯下身收回来，每秒约 31 次。每一根都比前一根晚一点点，连起来就是滚动的波。')} />}
           {station === 'bacterium' && (back
             ? <WorldTitle title={tx('散开，打个滚')} text={tx('根部的马达一倒转，拧成一股的鞭毛就散了。细菌原地翻滚，换个方向再走。')} />
@@ -123,6 +156,7 @@ export function PondDrop({ controls }: { controls: ExperienceControls }) {
         <Card title={parts[shown]!.title} onClose={() => setPicked(null)} closeLabel={tx('关闭')}
           onPrevious={() => step(-1)} onNext={() => step(1)} previousLabel={tx('上一个')} nextLabel={tx('下一个')}>
           <p>{parts[shown]!.text}</p>
+          {shown === 'leaf' && <Action icon={ArrowsIn} onClick={() => { setPicked(null); enter(lens.current, true) }}>{tx('钻进叶绿体')}</Action>}
           {shown === 'root' && <Action icon={ArrowsIn} onClick={() => go('motor')}>{tx('钻进去看马达')}</Action>}
         </Card>
       )}
@@ -150,7 +184,7 @@ export function PondDrop({ controls }: { controls: ExperienceControls }) {
         <span className="pond-bar" style={{ width: pixels }} />
         <b>{Math.round(length)} {unit}</b>
         <span>{tx('放大约')} {roundly(times).toLocaleString('en-US')} {tx('倍')}</span>
-        <span>{slow < 1.25 ? tx('真实速度') : `${tx('放慢')} ${roundly(slow)} ${tx('倍')}`}</span>
+        <span>{slow < 0.8 ? `${tx('快进')} ${roundly(1 / slow).toLocaleString('en-US')} ${tx('倍')}` : slow < 1.25 ? tx('真实速度') : `${tx('放慢')} ${roundly(slow)} ${tx('倍')}`}</span>
       </div>
     )
   }

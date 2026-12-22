@@ -27,6 +27,8 @@ export const ciliumWidth = 0.27
 
 /** Escherichia coli, same tables. Turns are per second: the bundle against the water, the body the other way, the motor in the skin. */
 export const bacterium = { length: 2.5, width: 0.88, flagellum: 7.6, pitch: 2.37, speed: 24.1, bundle: 131, roll: 23, motor: 154 }
+/** Bacteriophage T4, in nanometres: the head, the sheath of the tail long and short with its width each time, and the plate under it (Rao & Black 2010; Leiman et al. 2010). */
+export const phage = { long: 120, wide: 86, sheath: 92.5, thin: 24, short: 42, fat: 33, plate: 27, leg: 144 }
 /** Stators around the motor when all places are taken (Tan et al. 2024). */
 export const stators = 11
 /** Slices in the big ring, and teeth on each stator (Tan et al. 2024). */
@@ -51,13 +53,24 @@ export const volvox = { length: 400, cells: 2000, whip: 20, beat: 32.3, turn: 0.
 /** Euglena gracilis, BOSO-Micro tables. */
 export const euglena = { length: 47.5, width: 10.5, whip: 45, beat: 41.15, speed: 100.9, roll: 1.25 }
 
+/**
+ * Vorticella convallaria (Ryu, Pepper, Nagai & France 2017): cilia 17 µm long that beat about 50 times
+ * a second, a current of up to 360 µm/s, and a stalk about 100 µm long that winds up in 4 to 9 ms and
+ * takes a few seconds to let go. `slow` and `snapSlow` are how it is shown at rest and while it snaps.
+ */
+export const vorticella = { stalk: 105, thick: 3.6, cilium: 17, beat: 50, current: 300, snap: 0.007, release: 3.6, slow: 14, snapSlow: 60 }
+/** Hypsibius exemplaris, a water bear: 112 to 293 µm long, 0.23 body lengths a second, a leg starts a third of a step after the one behind it (PLOS ONE 2024). Dried up it is about half as long. Drying takes hours and waking minutes, so both are shown that many times faster than life. */
+export const tardigrade = { length: 220, speed: 0.23 * 220, step: 0.9, tun: 115, drying: 1000, waking: 100 }
+
 /** The neighbours the lens can fly to instead of the Paramecium. */
-export const residents = ['volvox', 'euglena', 'diatom'] as const
+export const residents = ['volvox', 'euglena', 'diatom', 'vorticella', 'tardigrade'] as const
 export type ResidentId = (typeof residents)[number]
 export type Subject = 'paramecium' | ResidentId
 export const subjects: readonly Subject[] = ['paramecium', ...residents]
 /** How many times slower than life each neighbour is shown, whole and from close by. */
-export const guestSlow: Record<ResidentId, readonly [number, number]> = { volvox: [2, 10], euglena: [16, 24], diatom: [1, 1] }
+export const guestSlow: Record<ResidentId, readonly [number, number]> = { volvox: [2, 10], euglena: [16, 24], diatom: [1, 1], vorticella: [vorticella.slow, vorticella.slow], tardigrade: [1, 1] }
+/** The same while the lens is inside a part of a neighbour. */
+export const innerSlow = 100
 
 export const bodyLengthsPerSecond = paramecium.speed / paramecium.length
 
@@ -111,6 +124,8 @@ export function halfHeights(aspect: number, room: { width: number; height: numbe
 export function guestHalfHeight(id: ResidentId, aspect: number, room: { width: number; height: number }, tilt: number, tall: number) {
   const fit = (halfWidth: number, halfHeight: number) => Math.max(halfWidth / (room.width * aspect), halfHeight / room.height)
   if (id === 'volvox') return fit(240, 298)
+  if (id === 'vorticella') return fit(118, aspect > 1 && room.height < 0.7 ? 120 : 136)
+  if (id === 'tardigrade') return fit(122, 84)
   if (id === 'diatom') return mix(fit(92, 78), fit(66, 104), tall)
   return fit(33 * Math.cos(tilt) + 9, 33 * Math.sin(tilt) + 13)
 }

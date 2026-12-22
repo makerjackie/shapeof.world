@@ -16,6 +16,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { gunzipSync, gzipSync } from 'node:zlib'
+import { across, before, facing, fold, halfway, net, steps, unpack } from '../protein.ts'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const cache = resolve(process.argv[2] ?? 'node_modules/.cache/pond-drop-pdb')
@@ -96,7 +97,7 @@ function skin(chains, { grid = 0.42, blur = 0.33, level = 5.2 } = {}) {
       density[at(x, y, z)] += Math.exp(-d / (2 * blur * blur))
     }
   }
-  const positions = [], normals = [], index = [], cell = new Int32Array(density.length).fill(-1)
+  const inside = Uint8Array.from(density, value => +(value > level)), { cells, index, box } = net(inside, size)
   const sample = p => {
     const g = p.map((v, k) => Math.min(size[k] - 1.001, Math.max(0, (v - low[k]) / grid))), f = g.map(Math.floor), t = g.map((v, k) => v - f[k])
     let sum = 0
@@ -104,41 +105,21 @@ function skin(chains, { grid = 0.42, blur = 0.33, level = 5.2 } = {}) {
     return sum
   }
   const slope = p => unit([0, 1, 2].map(k => { const a = [...p], b = [...p]; a[k] -= grid * 0.8; b[k] += grid * 0.8; return sample(a) - sample(b) }))
-  for (let z = 0; z < nz - 1; z++) for (let y = 0; y < ny - 1; y++) for (let x = 0; x < nx - 1; x++) {
-    let crossings = 0; const sum = [0, 0, 0]
+  const positions = cells.map(cell => {
+    const x = cell % nx, y = Math.floor(cell / nx) % ny, z = Math.floor(cell / nx / ny), sum = [0, 0, 0]
+    let crossings = 0
     for (let a = 0; a < 8; a++) for (let k = 0; k < 3; k++) {
       if (a >> k & 1) continue
       const b = a | 1 << k, da = density[at(x + (a & 1), y + (a >> 1 & 1), z + (a >> 2))], db = density[at(x + (b & 1), y + (b >> 1 & 1), z + (b >> 2))]
       if (da > level === db > level) continue
       const t = (level - da) / (db - da)
-      sum[0] += (a & 1) + (k === 0 ? t : 0); sum[1] += (a >> 1 & 1) + (k === 1 ? t : 0); sum[2] += (a >> 2) + (k === 2 ? t : 0)
+      for (let i = 0; i < 3; i++) sum[i] += (a >> i & 1) + (i === k ? t : 0)
       crossings++
     }
-    if (!crossings) continue
-    const p = [low[0] + (x + sum[0] / crossings) * grid, low[1] + (y + sum[1] / crossings) * grid, low[2] + (z + sum[2] / crossings) * grid]
-    cell[at(x, y, z)] = positions.length
-    positions.push(p); normals.push(slope(p))
-  }
-  for (let z = 1; z < nz - 1; z++) for (let y = 1; y < ny - 1; y++) for (let x = 1; x < nx - 1; x++) for (let k = 0; k < 3; k++) {
-    const a = density[at(x, y, z)] > level, b = density[at(x + (k === 0), y + (k === 1), z + (k === 2))] > level
-    if (a === b) continue
-    const u = k === 0 ? [0, 1, 0] : [0, 0, 1].map((v, i) => k === 1 ? v : +(i === 0)), v = k === 0 ? [0, 0, 1] : k === 1 ? [1, 0, 0] : [0, 1, 0]
-    const quad = [[0, 0], [1, 0], [1, 1], [0, 1]].map(([s, t]) => cell[at(x - u[0] * s - v[0] * t, y - u[1] * s - v[1] * t, z - u[2] * s - v[2] * t)])
-    if (quad.some(value => value < 0)) continue
-    if (!a) quad.reverse()
-    index.push(quad[0], quad[1], quad[2], quad[0], quad[2], quad[3])
-  }
-  return { positions, normals, index, atoms }
-}
-
-/** Which way the skin faces, from its triangles. */
-function facing(points, index) {
-  const sum = points.map(() => [0, 0, 0])
-  for (let i = 0; i < index.length; i += 3) {
-    const [a, b, c] = index.slice(i, i + 3), n = cross(add(points[b], points[a], -1), add(points[c], points[a], -1))
-    for (const k of [a, b, c]) sum[k] = add(sum[k], n)
-  }
-  return sum.map(unit)
+    // Rounded here to what the file can hold, so that everything measured on the skin belongs to the skin that is drawn.
+    return [x, y, z].map((v, k) => low[k] + (v + Math.round(sum[k] / crossings * steps.fine) / steps.fine) * grid)
+  })
+  return { positions, normals: positions.map(slope), index, atoms, inside, cells, box, size, low, grid }
 }
 
 /** How much each point of a skin moves when its atoms move. */
@@ -249,24 +230,34 @@ const openness = (p, n) => {
   return seen / weight
 }
 
-const parts = [], buffers = []
-let offset = 0
-const put = array => { const bytes = Buffer.from(array.buffer, array.byteOffset, array.byteLength), pad = (4 - bytes.length % 4) % 4, at = offset; buffers.push(bytes, Buffer.alloc(pad)); offset += bytes.length + pad; return at }
+const parts = [], streams = { runs: [], fine: [], lean: [], light: [], shift: [], places: [] }, made = []
 const quantum = 0.004
-function write(name, surface, extra) {
-  const count = surface.positions.length
-  const position = new Int16Array(count * 4), normal = new Int8Array(count * 4)
-  surface.positions.forEach((p, i) => { position.set(p.map(v => Math.round(v / quantum)), i * 4); normal.set([...surface.normals[i].map(v => Math.round(v * 127)), Math.round((surface.light?.[i] ?? 1) * 127)], i * 4) })
-  const part = { name, vertices: count, indices: surface.index.length, wide: count > 65535, position: put(position), normal: put(normal), index: put(count > 65535 ? new Uint32Array(surface.index) : new Uint16Array(surface.index)), ...extra }
-  if (surface.shift) {
-    const shift = new Int16Array(count * 4), turned = new Int8Array(count * 4)
-    const outward = Math.sign(facing(surface.positions, surface.index).reduce((sum, n, i) => sum + dot(n, surface.normals[i]), 0))
-    const after = facing(surface.positions.map((p, i) => add(p, surface.shift[i])), surface.index)
-    surface.shift.forEach((p, i) => { shift.set(p.map(v => Math.round(v / quantum)), i * 4); turned.set(after[i].map(v => Math.round(v * outward * 127)), i * 4) })
-    part.shift = put(shift); part.turned = put(turned)
+const long = (stream, value) => { for (; value > 127; value = Math.floor(value / 128)) streams[stream].push(value & 127 | 128); streams[stream].push(value) }
+const small = (stream, value) => { const byte = fold(value); if (byte > 255) throw new Error(`${stream}: ${value} does not fit`); streams[stream].push(byte) }
+const word = value => { if (Math.abs(value) > 32767) throw new Error(`places: ${value} does not fit`); streams.places.push(value & 255, value >> 8 & 255) }
+function write(name, surface, { ring, places } = {}) {
+  const { inside, cells, box, size, low, grid, index } = surface, count = cells.length, points = surface.positions.flat()
+  if (count > 65535) throw new Error(`${name}: too many points`)
+  for (let at = 0, flip = 0; at < inside.length; flip ^= 1) { let run = 0; while (at < inside.length && (inside[at] ^ (inside[at - size[0]] ?? 0)) === flip) { run++; at++ } long('runs', run) }
+  const plain = facing(points, index), light = surface.normals.map((_, i) => Math.round((surface.light?.[i] ?? 1) * steps.light))
+  const guess = (list, i) => { const near = before(box, cells[i], size); return near.length ? Math.round(near.reduce((sum, j) => sum + list[j], 0) / near.length) : 0 }
+  let sideways = 0
+  for (let i = 0; i < count; i++) {
+    const first = halfway(inside, cells[i], size), cell = [cells[i] % size[0], Math.floor(cells[i] / size[0]) % size[1], Math.floor(cells[i] / size[0] / size[1])]
+    for (let k = 0; k < 3; k++) small('fine', Math.round(((points[i * 3 + k] - low[k]) / grid - cell[k]) * steps.fine) - first[k])
+    const n = [...plain.slice(i * 3, i * 3 + 3)], straight = dot(n, surface.normals[i]); if (straight < 0.2) sideways++
+    for (const side of across(...n)) small('lean', Math.round(Math.max(-3, Math.min(3, dot(side, surface.normals[i]) / Math.max(0.2, straight))) * steps.lean))
+    small('light', light[i] - guess(light, i))
   }
-  parts.push(part)
-  console.log(name.padEnd(11), 'points', count, 'triangles', surface.index.length / 3, 'copies', part.places ? part.places.length / 7 : 1)
+  if (sideways > count * 0.01) throw new Error(`${name}: ${sideways} of ${count} points face away from their triangles`)
+  if (surface.shift) {
+    const moved = [0, 1, 2].map(k => surface.shift.map(p => Math.round(p[k] / steps.shift)))
+    for (let i = 0; i < count; i++) for (let k = 0; k < 3; k++) long('shift', fold(moved[k][i] - guess(moved[k], i)))
+  }
+  for (let i = 0; i < (places?.length ?? 0); i++) word(Math.round(places[i] / (i % 7 < 4 ? 1 / steps.face : steps.move)))
+  parts.push({ name, size, low: low.map(v => +v.toFixed(5)), grid, ...(ring ? { ring } : {}), ...(surface.shift ? { shift: true } : {}), ...(places ? { copies: places.length / 7 } : {}) })
+  made.push(surface)
+  console.log(name.padEnd(11), 'points', count, 'triangles', index.length / 3, 'copies', places ? places.length / 7 : 1)
 }
 for (const [name, { chains, ring, moved, ...options }] of kinds) {
   // The chain closest to the average of its kind stands for all of them.
@@ -289,7 +280,7 @@ for (const [name, { chains, ring, moved, ...options }] of kinds) {
     }
   }
   if (worst > 0.6) console.log('  ', name, 'copies differ by up to', worst.toFixed(2), 'nm')
-  write(name, surface, { places: places.map(v => +v.toFixed(5)) })
+  write(name, surface, { places })
 }
 
 // The stator unit: five MotA around two MotB, stood upright with its cell-inside end down.
@@ -315,16 +306,21 @@ for (const [name, { chains, ring, moved, ...options }] of kinds) {
 }
 
 const g = kinds.get('fliG'), torque = [281, 288, 289, 297]
-const facts = {
-  slices, quantum,
-  torque: {
-    ccw: mean(torque.map(k => g.chains[0].ca.get(k)).filter(Boolean)), cw: mean(torque.map(k => g.moved.get(k)).filter(Boolean)),
-  },
-}
-console.log(JSON.stringify(facts))
-const head = Buffer.from(JSON.stringify({ ...facts, parts })), pad = Buffer.alloc((4 - (head.length + 4) % 4) % 4, 32)
-const length = Buffer.alloc(4); length.writeUInt32LE(head.length + pad.length)
-const file = gzipSync(Buffer.concat([length, head, pad, ...buffers]), { level: 9 })
+console.log('the rim meets the stators at', JSON.stringify([g.chains[0].ca, g.moved].map(ca => mean(torque.map(k => ca.get(k)).filter(Boolean)).map(v => +v.toFixed(2)))))
+const offsets = {}, body = []
+let offset = 0
+for (const [name, bytes] of Object.entries(streams)) { offsets[name] = offset; offset += bytes.length; body.push(Buffer.from(bytes)); console.log(name.padEnd(7), (gzipSync(body.at(-1), { level: 9 }).length / 1024).toFixed(1), 'KB') }
+const head = Buffer.from(JSON.stringify({ slices, quantum, streams: offsets, parts })), length = Buffer.alloc(4); length.writeUInt32LE(head.length)
+const file = gzipSync(Buffer.concat([length, head, ...body]), { level: 9 })
+
+// Read it back the way the browser will, and compare with what was measured.
+const degrees = [], off = []
+unpack(gunzipSync(file)).parts.forEach((part, p) => made[p].normals.forEach((n, i) => {
+  degrees.push(Math.acos(Math.min(1, dot(unit([...part.out.slice(i * 4, i * 4 + 3)]), n))) * 180 / Math.PI)
+  off.push(Math.hypot(...made[p].positions[i].map((v, k) => v - part.at[i * 4 + k] * quantum)))
+}))
+const worst = (list, share) => list.sort((a, b) => a - b)[Math.floor((list.length - 1) * share)]
+console.log('after unpacking: facing off by', worst(degrees, 0.5).toFixed(2), 'degrees, 99 of 100 below', worst(degrees, 0.99).toFixed(1), '; places off by at most', worst(off, 1).toFixed(4), 'nm')
 mkdirSync(dirname(target), { recursive: true })
 writeFileSync(target, file)
-console.log(target, (file.length / 1024).toFixed(0), 'KB; triangles on screen', parts.reduce((sum, p) => sum + p.indices / 3 * (p.ring ? slices : p.places ? p.places.length / 7 : 11), 0))
+console.log(target, (file.length / 1024).toFixed(1), 'KB')

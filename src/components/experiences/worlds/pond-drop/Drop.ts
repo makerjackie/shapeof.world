@@ -45,22 +45,25 @@ const backdropFragment = /* glsl */ `
   uniform mat3 uTurn; uniform vec2 uSpread;
   varying vec2 vAt;
   void main() {
-    vec3 d = normalize(uTurn * vec3(vAt * uSpread, -1.));
     vec3 color = vec3(0.);
-    for (int i = 0; i < 5; i++) {
-      float a = float(i) * 2.4, r = .06 * sqrt(float(i));
-      color += pond(normalize(d + vec3(cos(a) * r, sin(a) * r, 0.)), 0.) * .2;
-    }
-    color = color * sqrt(color) * vec3(.050, .066, .064);
-    // Lights on the water, far out of focus.
-    for (int i = 0; i < 3; i++) {
-      float n = float(i);
-      vec2 grid = vAt * uSpread * (5.2 + n * 3.6) + n * 11.3, id = floor(grid);
-      float r = hash(vec3(id, n)), wide = .16 + .20 * hash(vec3(id, n + 7.));
-      vec2 off = fract(grid) - .5 - (vec2(hash(vec3(id, 5.)), hash(vec3(id, 9.))) - .5) * (1. - 2. * wide);
-      float disc = smoothstep(wide, wide - .05, length(off)) * (.55 + .45 * smoothstep(.3, 1., length(off) / wide));
-      float low = smoothstep(.22, -.06, d.y) * smoothstep(-.40, -.06, d.y);
-      color += mix(vec3(.24, .60, .30), vec3(.95, .80, .36), step(.80, hash(vec3(id, 3.)))) * disc * step(.55, r) * low * (.012 + .050 * r * r * r);
+    // Once under the microscope nothing of the pond is left to see, so none of it is worked out.
+    if (uInside < .75) {
+      vec3 d = normalize(uTurn * vec3(vAt * uSpread, -1.));
+      for (int i = 0; i < 5; i++) {
+        float a = float(i) * 2.4, r = .06 * sqrt(float(i));
+        color += pond(normalize(d + vec3(cos(a) * r, sin(a) * r, 0.)), 0.) * .2;
+      }
+      color = color * sqrt(color) * vec3(.050, .066, .064);
+      // Lights on the water, far out of focus.
+      for (int i = 0; i < 3; i++) {
+        float n = float(i);
+        vec2 grid = vAt * uSpread * (5.2 + n * 3.6) + n * 11.3, id = floor(grid);
+        float r = hash(vec3(id, n)), wide = .16 + .20 * hash(vec3(id, n + 7.));
+        vec2 off = fract(grid) - .5 - (vec2(hash(vec3(id, 5.)), hash(vec3(id, 9.))) - .5) * (1. - 2. * wide);
+        float disc = smoothstep(wide, wide - .05, length(off)) * (.55 + .45 * smoothstep(.3, 1., length(off) / wide));
+        float low = smoothstep(.22, -.06, d.y) * smoothstep(-.40, -.06, d.y);
+        color += mix(vec3(.24, .60, .30), vec3(.95, .80, .36), step(.80, hash(vec3(id, 3.)))) * disc * step(.55, r) * low * (.012 + .050 * r * r * r);
+      }
     }
     // Under the microscope: black, with the faintest blue where the lens gathers light.
     vec3 field = vec3(.0009, .0021, .0056) * (1.25 - .95 * smoothstep(.0, 1.35, length(vAt * vec2(.82, 1.))));

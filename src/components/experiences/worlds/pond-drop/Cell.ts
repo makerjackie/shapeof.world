@@ -1,11 +1,11 @@
 /** A living Paramecium: clear skin, grainy inside, organelles, and about five thousand beating cilia. */
 import {
   BackSide, BufferAttribute, BufferGeometry, CatmullRomCurve3, FrontSide, Group, InstancedBufferAttribute, InstancedBufferGeometry,
-  Mesh, Quaternion, SphereGeometry, Vector3,
+  Mesh, Quaternion, SphereGeometry, Vector2, Vector3,
 } from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { arcAt, bodyFrame, bodyPoint, girth, inGroove, kineties, plantCilia, seeded, waveLag } from './body'
-import { ciliumSpacing, ciliumWidth, paramecium, powerShare } from './model'
+import { ciliumSpacing, ciliumWidth, mix, paramecium, powerShare, smooth } from './model'
 import { glow, type Optics } from './optics'
 
 export const parts = {
@@ -29,7 +29,7 @@ const quad = () => {
 }
 
 function skin(detail: number) {
-  const columns = Math.round(260 * detail), around = Math.round(150 * detail)
+  const columns = Math.round(220 * detail), around = Math.round(126 * detail)
   const positions: number[] = [], normals: number[] = [], grid: number[] = [], index: number[] = []
   const point = new Vector3(), normal = new Vector3(), back = new Vector3()
   for (let i = 0; i <= columns; i++) {
@@ -248,18 +248,33 @@ function canal(from: Vector3, path: Vector3[], widest: number) {
   return geometry
 }
 
-function bubbles(random: () => number) {
-  const clear: BufferGeometry[] = [], meals: BufferGeometry[] = []
-  const ball = (at: Vector3, radius: number, stretch = 1) => {
-    const geometry = new SphereGeometry(radius, 36, 24)
-    geometry.scale(stretch, 1, 1)
-    geometry.translate(at.x, at.y, at.z)
-    return geometry
+/** Two bubbles that fill with water and squeeze it out. Their canals swell while the bubble is small, and empty into it. */
+const pumpVertex = /* glsl */ `
+  attribute vec3 aColor, aHeart; attribute float aKind; attribute vec2 aPump; // which of the two, canal or not
+  uniform vec2 uFull;
+  varying vec3 vNormal, vView, vLocal, vColor; varying float vKind;
+  void main() {
+    float full = aPump.x < .5 ? uFull.x : uFull.y;
+    vec3 p = aPump.y < .5 ? aHeart + (position - aHeart) * mix(.10, 1., pow(max(full, 0.), .42)) : position + normal * mix(.62, -.42, smoothstep(0., 1., full));
+    vec4 view = modelViewMatrix * vec4(p, 1.);
+    vNormal = normalMatrix * normal; vView = view.xyz; vLocal = position; vColor = aColor; vKind = aKind;
+    gl_Position = projectionMatrix * view;
   }
-  // One vacuole is full while the other is still being filled by its canals.
-  for (const [part, radius, canals] of [[parts.frontVacuole, 6.4, 7], [parts.backVacuole, 3.7, 7]] as const) {
-    const centre = bodyPoint(part.t, part.turn, part.depth)
-    clear.push(tint(ball(centre, radius), [0.7, 0.9, 1], 0))
+`
+function pumps(random: () => number) {
+  const made: BufferGeometry[] = []
+  const add = (geometry: BufferGeometry, heart: Vector3, which: number, canal: number) => {
+    const count = geometry.getAttribute('position').count
+    tint(geometry, [0.7, 0.9, 1], 0)
+    geometry.setAttribute('aHeart', new BufferAttribute(Float32Array.from({ length: count * 3 }, (_, i) => heart.getComponent(i % 3)), 3))
+    geometry.setAttribute('aPump', new BufferAttribute(Float32Array.from({ length: count * 2 }, (_, i) => i % 2 ? canal : which), 2))
+    made.push(geometry)
+  }
+  ;[parts.frontVacuole, parts.backVacuole].forEach((part, which) => {
+    const centre = bodyPoint(part.t, part.turn, part.depth), radius = 6.6, canals = 7
+    const bubble = new SphereGeometry(radius, 36, 24)
+    bubble.translate(centre.x, centre.y, centre.z)
+    add(bubble, centre, which, 0)
     for (let i = 0; i < canals; i++) {
       const angle = (i + 0.3 + random() * 0.4) / canals * Math.PI * 2, reach = 19 + random() * 9
       const path = [0.3, 0.52, 0.76, 1].map((share, step) => {
@@ -267,17 +282,52 @@ function bubbles(random: () => number) {
         const away = radius * 0.8 + (reach - radius * 0.8) * share
         return bodyPoint(part.t + Math.cos(bend) * away / paramecium.length, part.turn + Math.sin(bend) * away / Math.max(12, girth(part.t)), 0.86 + share * 0.05)
       })
-      clear.push(tint(canal(centre, path, radius > 5 ? 0.75 : 1.5), [0.7, 0.9, 1], 0))
+      add(canal(centre, path, 1.05), centre, which, 1)
     }
-  }
-  const colors = [[1, 0.62, 0.16], [0.72, 0.86, 0.2], [0.95, 0.46, 0.12], [0.42, 0.78, 0.26], [1, 0.78, 0.34], [0.82, 0.68, 0.2]] as const
-  // Food is swallowed at the mouth and carried round the cell as it is digested.
-  const loop = [[0.6, 1.25, 0.42], [0.665, 0.4, 0.5], [0.71, 1.0, 0.42], [0.77, 2.2, 0.36], [0.83, 0.8, 0.3], [0.885, 2.6, 0.16], [0.6, 2.7, 0.52], [0.665, 3.3, 0.45], [0.38, 3.5, 0.5], [0.3, 0.3, 0.42], [0.2, 2.6, 0.3], [0.15, 0.9, 0.2], [0.35, -0.2, 0.55]] as const
-  loop.forEach(([t, turn, depth], i) => {
-    const radius = 3 + ((i * 37) % 11) / 11 * 2.6
-    meals.push(tint(ball(bodyPoint(t, turn, depth), radius, 1 + random() * 0.16), colors[i % colors.length]!, 1))
   })
-  return { clear: mergeGeometries(clear)!, meals: mergeGeometries(meals)! }
+  return mergeGeometries(made)!
+}
+/** How full a bubble is during its round: it fills slowly and empties at once. */
+export const fullness = (round: number) => { const at = round - Math.floor(round); return at < 0.9 ? (at / 0.9) ** 0.8 : 1 - ((at - 0.9) / 0.1) ** 0.7 }
+
+/** Food is swallowed at the mouth, carried once around the cell while it is digested, and let out again. */
+const route = new CatmullRomCurve3(([
+  [0.55, 1.5, 0.52], [0.62, 1.35, 0.48], [0.71, 1.0, 0.42], [0.80, 0.9, 0.36], [0.875, 2.2, 0.22], [0.84, 3.5, 0.36], [0.74, 3.7, 0.48], [0.62, 3.4, 0.55], [0.50, 3.1, 0.60],
+  [0.39, 3.2, 0.55], [0.28, 3.1, 0.46], [0.19, 2.5, 0.30], [0.135, 1.2, 0.20], [0.20, 0.1, 0.32], [0.30, 0.25, 0.46], [0.40, 0.25, 0.55], [0.50, 0.15, 0.58], [0.60, 0.1, 0.60], [0.70, -0.05, 0.62],
+] as const).map(([t, turn, depth]) => bodyPoint(t, turn, depth)))
+const mealVertex = /* glsl */ `
+  attribute vec3 aAt, aColor; attribute vec2 aSize; // radius, seed
+  varying vec3 vNormal, vView, vLocal, vColor; varying float vKind;
+  void main() {
+    vec4 view = modelViewMatrix * vec4(aAt + position * aSize.x * vec3(1. + .14 * aSize.y, 1., 1.), 1.);
+    vNormal = normalMatrix * normal; vView = view.xyz; vLocal = position * aSize.x + aSize.y * 40.; vColor = aColor; vKind = 1.;
+    gl_Position = projectionMatrix * view;
+  }
+`
+const fresh = [0.42, 0.80, 0.24], ripe = [1, 0.66, 0.18], spent = [0.95, 0.42, 0.12]
+function meals(random: () => number) {
+  const count = 14, ball = new SphereGeometry(1, 32, 22), geometry = new InstancedBufferGeometry()
+  geometry.setIndex(ball.index); geometry.setAttribute('position', ball.getAttribute('position')); geometry.setAttribute('normal', ball.getAttribute('normal'))
+  const at = new InstancedBufferAttribute(new Float32Array(count * 3), 3), color = new InstancedBufferAttribute(new Float32Array(count * 3), 3), size = new InstancedBufferAttribute(new Float32Array(count * 2), 2)
+  geometry.setAttribute('aAt', at); geometry.setAttribute('aColor', color); geometry.setAttribute('aSize', size)
+  geometry.instanceCount = count
+  const each = Array.from({ length: count }, (_, i) => ({ start: (i + 0.25 + random() * 0.5) / count, radius: 3 + ((i * 37) % 11) / 11 * 2.6, seed: random() }))
+  const place = new Vector3()
+  return {
+    geometry, food: new Vector3(),
+    move(round: number) {
+      each.forEach(({ start, radius, seed }, i) => {
+        const share = (start + round) % 1
+        route.getPointAt(share, place)
+        at.setXYZ(i, place.x, place.y, place.z)
+        size.setXY(i, radius * smooth(0, 0.03, share) * (1 - 0.35 * smooth(0.5, 0.95, share)) * smooth(1, 0.975, share), seed)
+        color.setXYZ(i, ...[0, 1, 2].map(k => mix(mix(fresh[k]!, ripe[k]!, smooth(0.05, 0.4, share)), spent[k]!, smooth(0.5, 0.95, share))) as [number, number, number])
+        // The dot rides on whichever of them has just left the mouth.
+        if (Math.abs(share - 0.13) <= 0.5 / count) this.food.copy(place)
+      })
+      at.needsUpdate = color.needsUpdate = size.needsUpdate = true
+    },
+  }
 }
 
 const nucleusFragment = /* glsl */ `
@@ -309,14 +359,14 @@ export const plainVertex = /* glsl */ `
 const ciliaVertex = /* glsl */ `
   attribute vec3 aRoot, aNormal, aBack;
   attribute vec4 aBeat; // lag, length, seed, in the groove
-  uniform float uWidth, uGain;
+  uniform float uWidth, uGain, uReverse;
   varying float vAcross, vLength, vSharp, vPower, vGlow, vPixels, vEdge;
   const float POWER = ${powerShare.toFixed(4)};
   const float BACK = -1.02, AHEAD = 1.08;
   void main() {
     float beat = fract(uBeat - aBeat.x + (aBeat.z - .5) * .03);
     vec3 right = cross(aNormal, aBack); // seen from outside with the front up
-    vec3 stroke = normalize(aBack * .94 + right * .34);
+    vec3 stroke = normalize(aBack * .94 * (1. - 2. * uReverse) + right * .34); // backing up, they push the other way
     vec3 aside = cross(aNormal, stroke);
     float q, lean = 0.;
     float push = step(beat, POWER);
@@ -411,12 +461,14 @@ function cilia(random: () => number) {
     towardsBack.toArray(back, i * 3)
     beat.set([waveLag(arc, turn), length, random(), inGroove(t, turn)], i * 4)
   })
-  const geometry = strip(14)
-  geometry.setAttribute('aRoot', new InstancedBufferAttribute(root, 3))
-  geometry.setAttribute('aNormal', new InstancedBufferAttribute(out, 3))
-  geometry.setAttribute('aBack', new InstancedBufferAttribute(back, 3))
-  geometry.setAttribute('aBeat', new InstancedBufferAttribute(beat, 4))
-  geometry.instanceCount = planted.length
+  // With the whole cell in view a cilium is short, and half as many joints draw the same curve.
+  const geometry = strip(14), simple = strip(7)
+  for (const [name, values, size] of [['aRoot', root, 3], ['aNormal', out, 3], ['aBack', back, 3], ['aBeat', beat, 4]] as const) {
+    const attribute = new InstancedBufferAttribute(values, size)
+    geometry.setAttribute(name, attribute)
+    simple.setAttribute(name, attribute)
+  }
+  geometry.instanceCount = simple.instanceCount = planted.length
 
   // Drawn from the far side forward, so that near cilia cover those behind them.
   const parts = [[root, 3, 'aRoot'], [out, 3, 'aNormal'], [back, 3, 'aBack'], [beat, 4, 'aBeat']] as const
@@ -430,7 +482,7 @@ function cilia(random: () => number) {
       geometry.getAttribute(name).needsUpdate = true
     })
   }
-  return { geometry, sort }
+  return { geometry, simple, sort }
 }
 
 /** Trichocysts: short rods packed upright under the skin. They give the edge its fine comb. */
@@ -478,7 +530,7 @@ function rods(random: () => number) {
 export function createCell(shared: Optics, detail: number) {
   const random = seeded(20261222)
   const group = new Group()
-  const gain = { value: 1 }, ciliaGain = { value: 1 }
+  const gain = { value: 1 }, ciliaGain = { value: 1 }, reverse = { value: 0 }
   const add = (geometry: BufferGeometry, material: ReturnType<typeof glow>, order: number) => {
     const mesh = new Mesh(geometry, material)
     mesh.renderOrder = order
@@ -505,20 +557,32 @@ export function createCell(shared: Optics, detail: number) {
   nucleus.translate(middle.x, middle.y, middle.z)
   add(nucleus, glow(shared, { vertexShader: plainVertex, fragmentShader: nucleusFragment, depthWrite: true }), 11)
 
-  const { clear, meals } = bubbles(random)
+  const full = { value: new Vector2() }, menu = meals(random), rounds = { pump: 0.62, food: 0 }
   add(grains(Math.round(9500 * detail), random), glow(shared, { vertexShader: spriteVertex, fragmentShader: grainFragment, uniforms: { uGain: gain } }), 12)
-  add(meals, glow(shared, { vertexShader: bubbleVertex, fragmentShader: bubbleFragment }), 13)
-  add(clear, glow(shared, { vertexShader: bubbleVertex, fragmentShader: bubbleFragment }), 14)
+  add(menu.geometry, glow(shared, { vertexShader: mealVertex, fragmentShader: bubbleFragment }), 13)
+  add(pumps(random), glow(shared, { vertexShader: pumpVertex, fragmentShader: bubbleFragment, uniforms: { uFull: full } }), 14)
   add(rods(random), glow(shared, { vertexShader: rodVertex, fragmentShader: rodFragment, uniforms: { uGain: { value: 0.34 } } }), 15)
   const inside = [...group.children]
   add(surface, glow(shared, { vertexShader: skinVertex, fragmentShader: skinFragment, side: FrontSide, uniforms: { uFar: { value: 1 } } }), 16)
   const hair = cilia(random)
-  add(hair.geometry, glow(shared, { vertexShader: ciliaVertex, fragmentShader: ciliaFragment, uniforms: { uWidth: { value: ciliumWidth }, uGain: ciliaGain } }), 17)
+  const cover = add(hair.simple, glow(shared, { vertexShader: ciliaVertex, fragmentShader: ciliaFragment, uniforms: { uWidth: { value: ciliumWidth }, uGain: ciliaGain, uReverse: reverse } }), 17)
 
   return {
-    group, gain, ciliaGain, sortCilia: hair.sort,
+    group, gain, ciliaGain, reverse, sortCilia: hair.sort,
+    /** Where the food that was swallowed last is now. */
+    food: menu.food,
+    /** The bubbles and the food go at their own pace; they are slow enough to watch as they are. */
+    live(seconds: number) {
+      rounds.pump = (rounds.pump + seconds / 9) % 1
+      rounds.food = (rounds.food + seconds / 130) % 1
+      full.value.set(fullness(rounds.pump), fullness(rounds.pump + 0.5))
+      menu.move(rounds.food)
+    },
     showInside(shown: boolean) { for (const mesh of inside) mesh.visible = shown },
+    fineCilia(fine: boolean) { cover.geometry = fine ? hair.geometry : hair.simple },
     dispose() {
+      hair.geometry.dispose()
+      hair.simple.dispose()
       group.traverse(object => {
         if (!(object instanceof Mesh)) return
         object.geometry.dispose()

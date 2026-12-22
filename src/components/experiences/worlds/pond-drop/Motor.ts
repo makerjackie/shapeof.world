@@ -9,7 +9,6 @@
  * Lengths are nanometres. The shaft is the y axis and out of the cell is up.
  * The structures and how they are laid together are described in SOURCE.md.
  */
-import { gunzipSync } from 'fflate'
 import {
   BufferAttribute, DataTexture, DoubleSide, FloatType, FrontSide, Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, NearestFilter,
   PlaneGeometry, Quaternion, RGBAFormat, Vector3, type BufferGeometry, type IUniform,
@@ -19,9 +18,7 @@ import { crumbFragment, middleLine, motorSeat } from './Bacterium'
 import { spriteVertex } from './Cell'
 import { bacterium, mix, smooth, stators, statorTurn } from './model'
 import { glow, type Optics } from './optics'
-
-type Part = { name: string; vertices: number; indices: number; wide: boolean; position: number; normal: number; index: number; shift?: number; turned?: number; ring?: boolean; places?: number[] }
-type Header = { slices: number; quantum: number; parts: Part[] }
+import { unpack } from './protein'
 
 /** Heights of the three layers of the cell's envelope. */
 export const layers = { outer: 20.4, wall: 11.5, inner: -7.2 }
@@ -259,11 +256,10 @@ async function load(url: string) {
   if (!answer.ok) throw new Error(`${url}: ${answer.status}`)
   const bytes = new Uint8Array(await answer.arrayBuffer())
   // Some servers unpack .gz files on the way, others do not.
-  const raw = bytes[0] === 0x1f && bytes[1] === 0x8b ? gunzipSync(bytes) : bytes
-  const file = raw.byteOffset % 4 ? raw.slice() : raw
-  const length = new DataView(file.buffer, file.byteOffset).getUint32(0, true)
-  const start = file.byteOffset + 4 + length
-  return { header: JSON.parse(new TextDecoder().decode(file.subarray(4, 4 + length))) as Header, buffer: file.buffer as ArrayBuffer, start }
+  if (bytes[0] !== 0x1f || bytes[1] !== 0x8b) return unpack(bytes)
+  // Browsers from before 2023 cannot unpack by themselves.
+  if (!('DecompressionStream' in window)) return unpack((await import('fflate')).gunzipSync(bytes))
+  return unpack(new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()))
 }
 
 const curvePoints = 64
@@ -278,48 +274,50 @@ export function createMotor(shared: Optics, detail: number) {
   const wheelRadius = { value: 25.4 }, wheelHeight = { value: -9.8 }, spins = { value: new Float32Array(stators) }
   const curveData = new Float32Array(curvePoints * 3 * 4), curve = new DataTexture(curveData, curvePoints, 3, RGBAFormat, FloatType)
   curve.minFilter = curve.magFilter = NearestFilter
-  const add = (geometry: BufferGeometry, material: ReturnType<typeof glow>, order: number) => {
+  const add = (geometry: BufferGeometry, material: ReturnType<typeof glow>, order: number, to = group) => {
     const mesh = new Mesh(geometry, material)
     mesh.renderOrder = order
     mesh.frustumCulled = false
-    group.add(mesh)
+    to.add(mesh)
     return mesh
   }
+  const drop = (from: Group) => from.traverse(mesh => { if (mesh instanceof Mesh) { mesh.geometry.dispose(); (mesh.material as ReturnType<typeof glow>).dispose() } })
   const solid = (vertexShader: string, color: readonly number[], uniforms: Record<string, IUniform>, quantum: number) => glow(optics, {
     vertexShader, fragmentShader: shade, side: FrontSide, depthWrite: true, uniforms: { uQuantum: { value: quantum }, uTurn: turn, uColor: { value: new Vector3(...color) }, ...uniforms },
   })
 
   let gone = false
   const status = { ready: false, failed: false }
-  const fetchParts = () => load('/assets/pond-drop/motor.bin.gz').then(({ header, buffer, start }) => {
+  const fetchParts = (prepare: (proteins: Group) => Promise<unknown>) => load('/assets/pond-drop/motor.bin.gz').then(async ({ slices, quantum, parts }) => {
     if (gone) return
-    for (const part of header.parts) {
-      const geometry = new InstancedBufferGeometry(), vectors = (at: number) => new BufferAttribute(new Int16Array(buffer, start + at, part.vertices * 4), 4)
-      const directions = (at: number) => new BufferAttribute(new Int8Array(buffer, start + at, part.vertices * 4), 4, true)
-      geometry.setAttribute('aAt', vectors(part.position))
-      geometry.setAttribute('aOut', directions(part.normal))
-      geometry.setIndex(new BufferAttribute(part.wide ? new Uint32Array(buffer, start + part.index, part.indices) : new Uint16Array(buffer, start + part.index, part.indices), 1))
+    const proteins = new Group()
+    for (const part of parts) {
+      const geometry = new InstancedBufferGeometry()
+      geometry.setAttribute('aAt', new BufferAttribute(part.at, 4))
+      geometry.setAttribute('aOut', new BufferAttribute(part.out, 4, true))
+      geometry.setIndex(new BufferAttribute(part.index, 1))
       const numbered = (name: string, count: number) => { geometry.setAttribute(name, new InstancedBufferAttribute(Float32Array.from({ length: count }, (_, i) => i), 1)); geometry.instanceCount = count }
       if (part.name === 'motA' || part.name === 'motB') {
         numbered('aWheel', stators)
         const turning = part.name === 'motA'
-        add(geometry, solid(wheel, turning ? [0.12, 0.70, 0.60] : [0.55, 0.72, 1], { uSpins: spins, uRadius: wheelRadius, uHeight: wheelHeight, uSpinning: { value: turning ? 1 : 0 } }, header.quantum), 33)
+        add(geometry, solid(wheel, turning ? [0.12, 0.70, 0.60] : [0.55, 0.72, 1], { uSpins: spins, uRadius: wheelRadius, uHeight: wheelHeight, uSpinning: { value: turning ? 1 : 0 } }, quantum), 33, proteins)
       } else if (part.ring) {
-        numbered('aSlice', header.slices)
+        numbered('aSlice', slices)
         const signal = part.name === 'cheY'
-        if (part.shift !== undefined && part.turned !== undefined) { geometry.setAttribute('aShift', vectors(part.shift)); geometry.setAttribute('aTurned', directions(part.turned)) }
-        add(geometry, solid(ring, signal ? [1, 0.28, 0.42] : gold[part.name]!, { uShape: shape, uSignal: { value: signal ? 1 : 0 } }, header.quantum), 32)
+        if (part.shift && part.turned) { geometry.setAttribute('aShift', new BufferAttribute(part.shift, 4)); geometry.setAttribute('aTurned', new BufferAttribute(part.turned, 4, true)) }
+        add(geometry, solid(ring, signal ? [1, 0.28, 0.42] : gold[part.name]!, { uShape: shape, uSignal: { value: signal ? 1 : 0 } }, quantum), 32, proteins)
       } else {
-        const places = part.places!, count = places.length / 7, face = new Float32Array(count * 4), move = new Float32Array(count * 3)
-        for (let i = 0; i < count; i++) { face.set(places.slice(i * 7, i * 7 + 4), i * 4); move.set(places.slice(i * 7 + 4, i * 7 + 7), i * 3) }
-        geometry.setAttribute('aFace', new InstancedBufferAttribute(face, 4))
-        geometry.setAttribute('aMove', new InstancedBufferAttribute(move, 3))
-        geometry.instanceCount = count
+        geometry.setAttribute('aFace', new InstancedBufferAttribute(part.faces!, 4))
+        geometry.setAttribute('aMove', new InstancedBufferAttribute(part.moves!, 3))
+        geometry.instanceCount = part.moves!.length / 3
         const still = part.name in blue
-        if (part.name === 'hook') add(geometry, solid(bent, gold.hook!, { uCurve: { value: curve } }, header.quantum), 32)
-        else add(geometry, solid(copies, still ? blue[part.name]! : gold[part.name]!, { uRound: { value: still ? 0 : 1 }, uSee: { value: still ? 1 : 0 }, uToEye: toEye }, header.quantum), still ? 36 : 32)
+        if (part.name === 'hook') add(geometry, solid(bent, gold.hook!, { uCurve: { value: curve } }, quantum), 32, proteins)
+        else add(geometry, solid(copies, still ? blue[part.name]! : gold[part.name]!, { uRound: { value: still ? 0 : 1 }, uSee: { value: still ? 1 : 0 }, uToEye: toEye }, quantum), still ? 36 : 32, proteins)
       }
     }
+    await prepare(proteins)
+    if (gone) { drop(proteins); return }
+    group.add(proteins)
     status.ready = true
   }).catch(() => { status.failed = true })
 
@@ -376,7 +374,7 @@ export function createMotor(shared: Optics, detail: number) {
   return {
     spots, group, show, flow, toEye, status,
     /** Starts fetching the proteins; called when the visitor gets near. */
-    fetch() { this.fetch = () => {}; void fetchParts() },
+    fetch(prepare: (proteins: Group) => Promise<unknown>) { this.fetch = () => {}; void fetchParts(prepare) },
     /** `unit` is view units per nanometre. */
     pose({ unit, roll, turned, loose, round, back }: { unit: number; roll: number; turned: number; loose: number; round: number; back: number }) {
       optics.uScale.value = unit
@@ -416,7 +414,7 @@ export function createMotor(shared: Optics, detail: number) {
     dispose() {
       gone = true
       curve.dispose()
-      for (const mesh of group.children) if (mesh instanceof Mesh) { mesh.geometry.dispose(); (mesh.material as ReturnType<typeof glow>).dispose() }
+      drop(group)
     },
   }
 }
