@@ -1,0 +1,9 @@
+/* Only what the shared controls do not cover: the stage that takes gestures, and the microscope's scale bar. */
+.pond-stage { position: absolute; inset: 0; background: #020408; cursor: grab; touch-action: none; }
+.pond-stage:active { cursor: grabbing; }
+.pond-ruler { position: absolute; left: 50%; bottom: calc(var(--wk-rail) + 142px); display: flex; align-items: center; gap: 14px; color: var(--wk-soft); font-size: 12.5px; line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums; pointer-events: none; text-shadow: 0 1px 6px #000; transform: translateX(-50%); }
+.pond-ruler b { margin-left: -5px; color: var(--wk-ink); font-weight: 560; }
+.pond-bar { height: 7px; border: solid #fbfbf8; border-width: 0 1.5px 1.5px; }
+@container (max-height: 660px) and (min-width: 721px) { .pond-ruler { bottom: calc(var(--wk-rail) + 126px); } }
+@container (max-width: 720px) or (max-aspect-ratio: 9/10) { .pond-ruler { bottom: calc(var(--wk-rail) + 150px); gap: 11px; font-size: 12px; } .wk:has(.wk-card) .pond-ruler { display: none; } }
+@container (max-height: 510px) and (orientation: landscape) { .pond-ruler { bottom: 102px; font-size: 11px; } .wk:has(.wk-card) .pond-ruler { display: none; } }
