@@ -11,13 +11,13 @@ export type ModeId = 'look' | 'fly' | 'cut' | 'tune'
 /** Values that change every frame. The controls write targets, the scene moves toward them. */
 export type Live = { flight: number; loop: number; sea: number; wind: number; hours: number }
 
-const files = ['storm', 'land', 'near', 'wide'].map(name => `/assets/typhoon-eye/v1/${name}.webp`)
-export const cutTall = 4
+const files = ['storm', 'relief', 'land', 'near', 'wide'].map(name => `/assets/typhoon-eye/v1/${name}.webp`)
+export const cutTall = 3
 
 type View = { target: [number, number, number]; radius: number; yaw: number; pitch: number; sun: [number, number, number]; exposure: number }
 const views: Record<Exclude<ModeId, 'fly'>, View> = {
-  look: { target: [0, 0, 20], radius: 470, yaw: 0.42, pitch: 0.8, sun: [-0.86, 0.36, -0.36], exposure: 0.92 },
-  cut: { target: [0, 26, 0], radius: 100, yaw: 0.14, pitch: 0.15, sun: [-0.5, 0.62, 0.6], exposure: 0.92 },
+  look: { target: [0, 0, 20], radius: 470, yaw: 0.42, pitch: 0.8, sun: [-0.9, 0.3, -0.3], exposure: 0.92 },
+  cut: { target: [0, 13, 8], radius: 112, yaw: 0.22, pitch: 0.4, sun: [-0.75, 0.55, 0.36], exposure: 0.92 },
   tune: { target: [0, 0, 0], radius: 430, yaw: 0.2, pitch: 1.02, sun: [-0.86, 0.38, -0.34], exposure: 0.92 },
 }
 
@@ -31,16 +31,16 @@ export function Scene({ mode, live, view, onTick }: { mode: ModeId; live: RefObj
 
 function Storm({ mode, live, view, onTick }: { mode: ModeId; live: RefObject<Live>; view: number; onTick: (delta: number) => void }) {
   const { gl, camera, size, scene } = useThree()
-  const [storm, land, near, wide] = useLoader(TextureLoader, files)
+  const [storm, relief, land, near, wide] = useLoader(TextureLoader, files)
   const light = Math.min(size.width, size.height) < 520
   const renderer = useRef<StormRenderer | null>(null)
   useLayoutEffect(() => {
-    const made = new StormRenderer(gl, { storm, land, near, wide }, light)
+    const made = new StormRenderer(gl, { storm, relief, land, near, wide }, light)
     renderer.current = made
     return () => { made.dispose(); renderer.current = null }
     // Quality is chosen once; it then follows the frame rate.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [gl, storm, land, near, wide])
+  }, [gl, storm, relief, land, near, wide])
 
   const calm = useMemo(() => worldPrefersReducedMotion(), [])
   const drag = useRef({ yaw: 0, pitch: 0, zoom: 1, vyaw: 0, vpitch: 0, held: false, still: 0 })
@@ -125,8 +125,8 @@ function Storm({ mode, live, view, onTick }: { mode: ModeId; live: RefObject<Liv
       helper.position.set(0, 0, 0); helper.up.set(Math.sin(t * 7) * rough * 0.03, 1, 0); helper.lookAt(aim)
       turn.copy(helper.quaternion)
       const s = values.flight
-      sun.set(-0.62, 0.42 + 0.56 * smooth(0.25, 0.6, s), -0.38)
-      exposure = MathUtils.lerp(0.95, 2.5, smooth(0.31, 0.42, s))
+      sun.set(-0.9, 0.3 + 1.0 * smooth(0.25, 0.72, s), -0.3)
+      exposure = MathUtils.lerp(0.92 - 0.14 * smooth(0.04, 0.2, s), 2.5, smooth(0.31, 0.42, s))
       exposure = MathUtils.lerp(exposure, 2.9, smooth(0.6, 0.72, s))
       exposure = MathUtils.lerp(exposure, 1.25, smooth(0.79, 0.82, s))
       rain = smooth(0.42, 0.5, s) * 0.45 + smooth(0.6, 0.68, s) * 0.55
@@ -141,7 +141,7 @@ function Storm({ mode, live, view, onTick }: { mode: ModeId; live: RefObject<Liv
       const yaw = base.yaw + dragged.yaw, pitch = base.pitch + dragged.pitch
       const half = Math.tan(MathUtils.degToRad(17))
       const tallness = mode === 'cut' ? 0.42 : 0.72
-      const distance = Math.max((base.radius * tallness) / (half * room.height), base.radius / (half * (size.width / size.height) * room.width)) * dragged.zoom
+      const distance = Math.max((base.radius * tallness) / (half * room.height), (base.radius * (mode === 'cut' && upright ? 0.74 : 1)) / (half * (size.width / size.height) * room.width)) * dragged.zoom
       aim.set(...base.target)
       want.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)).multiplyScalar(distance).add(aim)
       helper.up.set(0, 1, 0); helper.position.copy(want); helper.lookAt(aim); turn.copy(helper.quaternion)

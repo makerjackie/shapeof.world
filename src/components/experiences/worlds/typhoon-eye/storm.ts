@@ -34,12 +34,6 @@ export type StormLook = {
 
 const noiseSize = 128
 const triangle = new BufferGeometry().setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3))
-const halton = (index: number, base: number) => {
-  let f = 1, r = 0
-  for (let i = index; i > 0; i = Math.floor(i / base)) { f /= base; r += f * (i % base) }
-  return r
-}
-
 /** Draws the storm, sea and sky in full-screen passes. One per canvas. */
 export class StormRenderer {
   private scene = new Scene()
@@ -56,14 +50,14 @@ export class StormRenderer {
   private lastCam = new Vector3()
   private view = new Matrix4()
   private size = new Vector2()
-  /** How many pixels the clouds are drawn at; the rest is filled in from earlier frames. */
+  /** Pixels in the cloud picture. A quarter of them are traced each frame, the rest are carried over. */
   budget: number
   private steps: number
   private pace = { time: 0, frames: 0, settled: 0 }
 
-  constructor(private gl: WebGLRenderer, textures: { storm: Texture; land: Texture; near: Texture; wide: Texture }, private light: boolean) {
-    this.budget = light ? 170_000 : 560_000
-    this.steps = light ? 52 : 84
+  constructor(private gl: WebGLRenderer, textures: { storm: Texture; relief: Texture; land: Texture; near: Texture; wide: Texture }, private light: boolean) {
+    this.budget = light ? 500_000 : 1_300_000
+    this.steps = light ? 88 : 128
     for (const texture of Object.values(textures)) {
       texture.flipY = false
       texture.colorSpace = NoColorSpace
@@ -74,7 +68,7 @@ export class StormRenderer {
     }
     const u = (value: unknown): IUniform => ({ value })
     this.uniforms = {
-      uSlice: u(0), uStorm: u(textures.storm), uLand: u(textures.land), uNear: u(textures.near), uWide: u(textures.wide),
+      uSlice: u(0), uStorm: u(textures.storm), uRelief: u(textures.relief), uSpin: u(0), uTurned: u(0), uSlot: { value: new Vector2() }, uFull: u(new Vector2()), uLand: u(textures.land), uNear: u(textures.near), uWide: u(textures.wide),
       uNoise: u(null), uWeather: u(null), uClouds: u(null), uNow: u(null), uDepth: u(null), uBefore: u(null),
       uPhase: u(0.2), uTwist: u(2.6), uRot: u(0), uTime: u(0), uFrame: u(0), uWind: u(75), uEye: u(1), uWall: u(9.5), uTall: u(1), uCut: u(1e5), uTint: u(0), uAir: u(1), uHaze: u(1), uWarm: u(0.012),
       uSun: u(new Vector3(0, 1, 0)), uSunPower: u(3), uLight: u(1), uRain: u(0), uGlow: u(0), uSea: u(29), uSeaShow: u(0), uFlash: u(new Vector4()),
@@ -87,7 +81,7 @@ export class StormRenderer {
     this.quad.frustumCulled = false
     this.scene.add(this.quad)
     const target = (width: number, height: number, count = 1) => new WebGLRenderTarget(width, height, { type: HalfFloatType, format: RGBAFormat, minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: false, count })
-    this.weather = target(1024, 1024)
+    this.weather = target(light ? 1024 : 1536, light ? 1024 : 1536)
     this.clouds = target(2, 2, 2)
     this.clouds.textures[1].minFilter = this.clouds.textures[1].magFilter = NearestFilter
     this.history = [target(2, 2), target(2, 2)]
@@ -126,16 +120,18 @@ export class StormRenderer {
     gl.getDrawingBufferSize(this.size)
     this.keepPace(delta)
     const share = Math.min(1, Math.sqrt(this.budget / Math.max(1, this.size.x * this.size.y)))
-    const width = Math.max(2, Math.round(this.size.x * share)), height = Math.max(2, Math.round(this.size.y * share))
+    const width = Math.max(2, Math.round((this.size.x * share) / 2)), height = Math.max(2, Math.round((this.size.y * share) / 2))
     if (this.clouds.width !== width || this.clouds.height !== height) {
       this.clouds.setSize(width, height)
-      this.history.forEach(target => target.setSize(width, height))
+      this.history.forEach(target => target.setSize(width * 2, height * 2))
       this.frame = 0
     }
     const time = Math.min(delta, 0.1)
     u.uTime.value = (u.uTime.value + time) % 1000
     u.uPhase.value = (u.uPhase.value + time * 0.085 * look.speed) % 1
     u.uRot.value += time * 0.05 * look.speed
+    const spun = time * 0.22 * look.speed
+    u.uSpin.value = (u.uSpin.value + spun) % (Math.PI * 2); u.uTurned.value = spun
     u.uWind.value = look.wind; u.uEye.value = look.eye; u.uWall.value = look.wall; u.uTall.value = look.tall; u.uCut.value = look.cut; u.uTint.value = look.tint; u.uAir.value = look.air; u.uHaze.value = look.haze
     u.uSun.value.copy(look.sun).normalize(); u.uSunPower.value = look.sunPower; u.uLight.value = look.exposure; u.uRain.value = look.rain; u.uGlow.value = look.glow
     u.uSea.value = look.sea; u.uSeaShow.value = look.seaShow; u.uFlash.value.copy(look.flash)
@@ -144,18 +140,18 @@ export class StormRenderer {
     u.uUnproject.value.copy(this.view).invert()
     u.uCam.value.copy(camera.position)
     u.uLastView.value.copy(this.lastView); u.uLastCam.value.copy(this.lastCam)
-    u.uPixel.value = (2 * Math.tan((camera.fov * Math.PI) / 360)) / height
+    u.uPixel.value = (2 * Math.tan((camera.fov * Math.PI) / 360)) / (height * 2)
     u.uTexel.value.set(1 / width, 1 / height)
     u.uFrame.value = this.frame
     const auto = gl.autoClear
     gl.autoClear = false
     this.draw(this.passes.weather, this.weather)
-    const n = (this.frame % 16) + 1
-    u.uNudge.value.set((halton(n, 2) - 0.5) / width, (halton(n, 3) - 0.5) / height)
+    const slot = [[0, 0], [1, 1], [1, 0], [0, 1]][this.frame % 4]
+    u.uSlot.value.set(slot[0], slot[1]); u.uFull.value.set(width * 2, height * 2)
+    u.uNudge.value.set((slot[0] - 0.5) / (width * 2), (slot[1] - 0.5) / (height * 2))
     this.draw(this.passes.clouds, this.clouds)
     u.uNudge.value.set(0, 0)
-    const moved = this.lastCam.distanceTo(camera.position) / Math.max(1, camera.position.y)
-    u.uKeep.value = this.frame === 0 ? 0 : moved > 0.02 ? 0.82 : 0.92
+    u.uKeep.value = this.frame === 0 ? 0 : 0.72
     u.uNow.value = this.clouds.textures[0]; u.uDepth.value = this.clouds.textures[1]; u.uBefore.value = this.history[0].texture
     this.draw(this.passes.history, this.history[1])
     this.history.reverse()
@@ -175,7 +171,7 @@ export class StormRenderer {
     const mean = pace.time / pace.frames
     pace.time = 0; pace.frames = 0
     if (pace.settled++ < 1) return
-    const [least, most] = this.light ? [70_000, 240_000] : [130_000, 760_000]
+    const [least, most] = this.light ? [220_000, 760_000] : [420_000, 2_400_000]
     if (mean > 1 / 34 && this.budget > least) this.budget = Math.max(least, this.budget * 0.72)
     else if (mean < 1 / 57 && this.budget < most && pace.settled < 12) this.budget = Math.min(most, this.budget * 1.15)
   }

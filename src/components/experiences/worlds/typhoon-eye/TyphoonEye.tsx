@@ -141,7 +141,7 @@ export function TyphoonEye({ controls }: { controls: ExperienceControls }) {
             ]} />
           </WorldTitle>
           <Tabs label={tx('空气走到哪里')} value={air.stage} onChange={id => jump(loopStarts[id])} tabs={loopStages.map(id => ({ id, label: tx(loopWords[id].tab) }))} />
-          <Transport label={tx('跟着一团空气走')} value={loop} onChange={slide} playing={playing} onPlay={play} playLabel={playing ? tx('暂停') : tx('继续走')} start={tx('跟着一团空气走')} note={tx('高度放大 4 倍 · 橙色暖，蓝色冷')} />
+          <Transport label={tx('跟着一团空气走')} value={loop} onChange={slide} playing={playing} onPlay={play} playLabel={playing ? tx('暂停') : tx('继续走')} start={tx('跟着一团空气走')} note={tx('高度放大 3 倍 · 橙色暖，蓝色冷')} />
         </>
       )}
 

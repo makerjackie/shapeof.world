@@ -105,6 +105,21 @@ export const loopStages = ['sea', 'wall', 'out', 'sink'] as const
 export type LoopStage = (typeof loopStages)[number]
 export const loopStarts: Record<LoopStage, number> = { sea: 0.04, wall: 0.45, out: 0.68, sink: 0.88 }
 
+/** Where each leg of the loop ends. */
+export const loopLeg = { sea: 0.36, wall: 0.62, out: 0.82 }
+
+/**
+ * How far around the eye the followed air has gone. Real air circles many times on
+ * the way in and up; here it turns less than half a circle, so it stays in view.
+ */
+export function parcelTurn(at: number) {
+  const s = clamp(at)
+  if (s < loopLeg.sea) return mix(-2.75, -1.95, (s / loopLeg.sea) ** 1.4)
+  if (s < loopLeg.wall) return mix(-1.95, -0.62, (s - loopLeg.sea) / (loopLeg.wall - loopLeg.sea))
+  if (s < loopLeg.out) return mix(-0.62, -0.22, 1 - (1 - (s - loopLeg.wall) / (loopLeg.out - loopLeg.wall)) ** 2)
+  return -1.2
+}
+
 /** Inner edge of the eyewall: nearly upright low down, leaning out higher up. */
 export const wallRadius = (height: number) => 9.5 + 0.1 * height + 0.018 * height * height
 
@@ -151,15 +166,16 @@ const route = [
   [0.12, 560, 210, 0.05, -25],
   [0.24, 250, 78, 0.14, -20],
   [0.33, 195, 18.5, 0.24, -9],
-  [0.39, 165, 8, 0.32, -5],
+  [0.36, 178, 10.5, 0.28, -8],
+  [0.39, 160, 4.9, 0.32, -4],
   [0.45, 128, 3.2, 0.42, 2],
   [0.55, 76, 2.4, 0.66, 3],
   [0.64, 36, 2.7, 1.0, 3],
   [0.72, 20, 3, 1.35, 2],
   [0.79, 11.5, 3.1, 1.75, 2],
   [0.85, 7.4, 3.2, 2.05, 4],
-  [0.93, 5, 3.5, 2.25, 13],
-  [1, 4, 4, 2.4, 25],
+  [0.93, 5, 3.6, 2.25, 6],
+  [1, 4, 4.4, 2.4, 10],
 ] as const
 
 /** A curve through the stops without overshoot (Fritsch-Carlson). */

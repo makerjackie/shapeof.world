@@ -49,8 +49,8 @@ export default {
     {
       label: '哪些是真的，哪些是示意',
       labelEn: 'What is real, what is illustrative',
-      body: '云盘的形状、云顶高度和风眼大小，来自 NASA 卫星 2010 年 10 月 17 日的观测，风速和气压来自公开的研究与年报。云里面的雨带、眼墙厚薄、闪电和海浪是模型画的。光从低处照来，是为了看清起伏。云转动的速度比真实快几十倍。切开以后，高度放大 4 倍。',
-      bodyEn: 'The shape of the cloud disc, the height of its top and the size of the eye come from NASA satellite data of 17 October 2010. Wind and pressure come from published studies and reports. The rain bands, the thickness of the eyewall, the lightning and the waves are modelled. The sun is set low to show the relief. The clouds turn tens of times faster than life. In the cut, height is drawn four times taller.',
+      body: '云盘的形状、云顶高度和风眼大小，来自 NASA 卫星 2010 年 10 月 17 日的观测，风速和气压来自公开的研究与年报。云里面的雨带、眼墙厚薄、闪电和海浪是模型画的。从太空看时光从低处照来，是为了看清起伏。云转动的速度比真实快几十倍。切开以后，高度放大 3 倍，空气绕的圈数也画少了。',
+      bodyEn: 'The shape of the cloud disc, the height of its top and the size of the eye come from NASA satellite data of 17 October 2010. Wind and pressure come from published studies and reports. The rain bands, the thickness of the eyewall, the lightning and the waves are modelled. From space the sun is set low to show the relief. The clouds turn tens of times faster than life. In the cut, height is drawn three times taller and the air circles fewer times than it really does.',
     },
     {
       label: '调海温用的是什么规则',
