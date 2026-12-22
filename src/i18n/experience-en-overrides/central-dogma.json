@@ -58,7 +58,6 @@
   "三个课堂讨论题": "Three discussion prompts",
   "为什么 DNA 复制时前导链能连续合成，滞后链却必须倒退着一段段合成冈崎片段？": "Why is the leading strand built continuously while the lagging strand must stitch Okazaki fragments?",
   "DNA 双链反向平行，而 DNA 聚合酶只能沿 5′→3′ 方向延伸新链。": "DNA strands are antiparallel, and DNA polymerases only extend nucleotides in the 5′→3′ direction.",
-  "把 HBB 第 7 位密码子 GAG 改成 GAA 和改成 GTG，都是只改 1 个碱基，为什么结果截然不同？": "Both GAG→GAA and GAG→GTG flip a single base at codon 7—why are the outcomes radically different?",
   "GAG 与 GAA 都编码亲水谷氨酸（简并性/同义突变）；GTG 改为疏水缬氨酸，诱发血红蛋白聚合成纤维。": "GAG and GAA both encode hydrophilic Glu (silent); GTG installs hydrophobic Val, triggering HbS polymerization.",
   "驱动蛋白每秒能走 ~100 步，动画里画得这么丝滑，真实细胞质里它其实是怎样运动的？": "Kinesin takes ~100 steps/s. How does its real motion in cytoplasm differ from this smooth animation?",
   "真实细胞极度拥挤，分子不断遭受水分子的随机热碰撞，向前迈步是由 ATP 水解偏置的布朗棘轮。": "Crowded cytoplasm bombards proteins with random thermal collisions; ATP hydrolysis biases forward stepping.",
@@ -73,7 +72,7 @@
   "热颤动": "Thermal jitter",
   "重置视角": "Reset view",
   "导览": "Tour",
-  "分子真实运动为随机热碰撞，动画为理想化呈现": "Real molecular motion is random thermal collision; animation is idealized",
+  "分子真实运动为随机热碰撞，动画为理想化呈现": "Real molecules undergo random thermal collisions; motion here is idealized.",
   "从 DNA 到蛋白质": "From DNA to Protein",
   "结束导览": "Exit tour",
   "先看一台会走路的机器": "A machine that walks",
@@ -87,5 +86,8 @@
   "核糖体：把密码子变成链": "Translation & folding",
   "人 80S 核糖体（PDB 4V6X）逐个读取三联密码子，配对 tRNA 送来氨基酸，长出的多肽链随即折叠成形。": "The human 80S ribosome (PDB 4V6X) pairs tRNAs to codons as the nascent polypeptide emerges and folds.",
   "只改一个字母：镰状细胞": "One letter: sickle-cell",
-  "把 HBB 第 20 位 A 改成 T（GAG→GTG），谷氨酸变成疏水缬氨酸，脱氧 HbS（2HBS）立即粘连成硬纤维。": "Changing HBB c.20A>T (GAG→GTG) turns Glu into hydrophobic Val, causing deoxy-HbS (2HBS) to polymerize into fibers."
+  "把 HBB 第 20 位 A 改成 T（GAG→GTG），谷氨酸变成疏水缬氨酸，脱氧 HbS（2HBS）立即粘连成硬纤维。": "Changing HBB c.20A>T (GAG→GTG) turns Glu into hydrophobic Val, causing deoxy-HbS (2HBS) to polymerize into fibers.",
+  "DNA 模板链 (3′→5′)": "DNA template strand (3′→5′)",
+  "把 HBB 第 7 位密码子（成熟链第 6 位）GAG 改成 GAA 和改成 GTG，都是只改 1 个碱基，为什么结果截然不同？": "Both GAG→GAA and GAG→GTG flip a single base at codon 7 (mature residue 6)—why are the outcomes radically different?",
+  "更多": "More"
 }

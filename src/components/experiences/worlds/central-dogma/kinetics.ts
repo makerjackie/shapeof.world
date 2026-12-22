@@ -39,8 +39,8 @@ export const STAGES: StageDefinition[] = [
     rateValueZh: '~800 nm/s · 8 nm/步 · ~100 ATP/s',
     rateValueEn: '~800 nm/s · 8 nm/step · ~100 ATP/s',
     rateSource: 'Svoboda et al. 1993, Nature; Visscher et al. 1999, Nature; Shang et al. 2014, eLife (PDB 3J8Y)',
-    cameraPos: [0.4, 2.65, 12.6],
-    cameraTarget: [0, 1.35, 0],
+    cameraPos: [-3.1, 1.55, 11.8],
+    cameraTarget: [0.25, 1.25, 0],
   },
   {
     id: 'replication',
@@ -154,8 +154,8 @@ export const CLASSROOM_QUESTIONS: Array<{ qZh: string; qEn: string; hintZh: stri
     hintEn: 'Strands are antiparallel, and DNA polymerases only add nucleotides in the 5′->3′ direction.',
   },
   {
-    qZh: '把 HBB 第 7 位密码子 GAG 改成 GAA 和改成 GTG，都是只改 1 个碱基，为什么结果截然不同？',
-    qEn: 'Changing codon 7 from GAG to GAA vs GTG both alter a single nucleotide—why are the outcomes so different?',
+    qZh: '把 HBB 第 7 位密码子（成熟链第 6 位）GAG 改成 GAA 和改成 GTG，都是只改 1 个碱基，为什么结果截然不同？',
+    qEn: 'Changing codon 7 (mature residue 6) from GAG to GAA vs GTG both alter a single nucleotide—why are the outcomes so different?',
     hintZh: 'GAG 与 GAA 都编码亲水谷氨酸（简并性/同义突变）；GTG 改为疏水缬氨酸，诱发血红蛋白聚合成纤维。',
     hintEn: 'GAG and GAA both encode Glu (silent); GTG installs hydrophobic Val, triggering HbS polymerization.',
   },

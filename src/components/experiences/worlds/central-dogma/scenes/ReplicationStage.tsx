@@ -222,12 +222,14 @@ export function ReplicationStage({ playing, speedFactor, jitter, reducedMotion }
       dummy.updateMatrix()
       lN.setMatrixAt(i, dummy.matrix)
 
-      // Newly synthesized lagging strand (discontinuous Okazaki fragments with gaps + trombone pulse)
-      const fragPhase = ((xBase - forkX - 0.2) + 8.0) % 1.65
-      const inGap = fragPhase < 0.26
+      // Newly synthesized lagging strand (discontinuous Okazaki fragments moving with fork flow)
+      const okPeriod = 1.65
+      const fragOffset = (flow * 0.45) % okPeriod
+      const fragPhase = (((xBase - forkX - 0.2 - fragOffset) % okPeriod) + okPeriod) % okPeriod
+      const inGap = fragPhase < 0.24
       const growWindow = ((t * 0.8) % 1.0)
       const nearFork = xBase > forkX + 0.1 && xBase < forkX + 1.5
-      const showLag = xBase > forkX + 0.25 && !inGap && (!nearFork || fragPhase < 0.26 + growWindow * 1.4)
+      const showLag = xBase > forkX + 0.25 && !inGap && (!nearFork || fragPhase < 0.24 + growWindow * 1.41)
       if (showLag) {
         const loopArch = nearFork ? Math.sin(((xBase - forkX) / 1.5) * Math.PI) * 0.48 : 0
         dummy.position.set(bx, by + 0.36 - loopArch, -bz * 0.8)
@@ -239,11 +241,15 @@ export function ReplicationStage({ playing, speedFactor, jitter, reducedMotion }
       gN.setMatrixAt(i, dummy.matrix)
     }
 
-    // Glowing RNA primer ticks marking start of each Okazaki fragment
+    // Glowing RNA primer capsules locked to the EXACT leading edge of each Okazaki fragment gap
+    const okPeriod = 1.65
+    const fragOffset = (flow * 0.45) % okPeriod
     for (let f = 0; f < fragCount; f += 1) {
-      const px = forkX + 0.85 + f * 1.42 + (flow * 0.4)
-      if (px < 5.6) {
-        dummy.position.set(px, -1.42, 0.18)
+      const px = forkX + 0.34 + fragOffset + f * okPeriod
+      if (px > forkX + 0.25 && px < 5.75) {
+        const nearFork = px < forkX + 1.5
+        const loopArch = nearFork ? Math.sin(((px - forkX) / 1.5) * Math.PI) * 0.48 : 0
+        dummy.position.set(px, -1.4 - loopArch * 0.7, 0.16)
         dummy.rotation.set(0, 0, Math.PI / 2)
         dummy.scale.set(1, 1, 1)
       } else {

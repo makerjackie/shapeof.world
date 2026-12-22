@@ -30,12 +30,10 @@
 }
 
 .cd-stage-badge {
-  pointer-events: auto;
+  pointer-events: none;
   max-width: min(460px, 66vw);
-  padding: 10px 14px;
-  border-radius: 6px;
-  background: rgba(7, 9, 11, 0.72);
-  border: 1px solid rgba(244, 240, 232, 0.12);
+  padding: 2px 0;
+  text-shadow: 0 2px 18px rgba(0, 0, 0, 0.78);
 }
 
 .cd-kicker {
@@ -49,8 +47,9 @@
 
 .cd-title {
   margin: 0;
-  font-size: clamp(16px, 2vw, 22px);
+  font-size: clamp(19px, 2.3vw, 27px);
   font-weight: 600;
+  letter-spacing: -0.015em;
   line-height: 1.2;
   color: #f4f0e8;
 }
@@ -658,5 +657,32 @@
     right: 10px;
     width: auto;
     bottom: 114px;
+  }
+}
+
+.cd-mobile-more {
+  display: none;
+}
+
+.cd-secondary-ctrls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+@media (max-width: 560px) {
+  .cd-mobile-more {
+    display: inline-flex;
+  }
+
+  .cd-secondary-ctrls {
+    display: none;
+  }
+
+  .cd-secondary-ctrls.open {
+    display: flex;
+    width: 100%;
+    padding-top: 2px;
   }
 }

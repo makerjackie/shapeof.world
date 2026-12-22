@@ -4,7 +4,7 @@ import { OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
 import type { CodonTranslation } from './codonEngine'
 import { STAGES, type StageId } from './kinetics'
-import { createBokehPointsMaterial } from './shaders'
+import { createBokehPointsMaterial, createCytoplasmBackdropMaterial } from './shaders'
 import { KinesinStage } from './scenes/KinesinStage'
 import { ReplicationStage } from './scenes/ReplicationStage'
 import { TranscriptionStage } from './scenes/TranscriptionStage'
@@ -26,10 +26,54 @@ type SceneProps = {
   onActiveCodonChange?: (index: number) => void
 }
 
+
+function CytoplasmAtmosphere({ reducedMotion }: { reducedMotion: boolean }) {
+  const domeMat = useMemo(() => createCytoplasmBackdropMaterial(), [])
+  const filamentGeos = useMemo(() => {
+    const specs: Array<[number, number, number, number, number]> = [
+      [-10, 4.5, -13, 0.14, 0.35],
+      [9.5, 5.2, -15, 0.18, -0.45],
+      [-7.5, -4.2, -12, 0.16, -0.25],
+      [8.0, -3.5, -14, 0.12, 0.28],
+    ]
+    return specs.map(([x, y, z, r, rot], i) => {
+      const curve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-8, -2, 0),
+        new THREE.Vector3(-2, 0.8 * (i % 2 ? 1 : -1), 0.6),
+        new THREE.Vector3(3, -0.6 * (i % 2 ? 1 : -1), -0.4),
+        new THREE.Vector3(8, 2.2, 0),
+      ])
+      return { geo: new THREE.TubeGeometry(curve, 24, r, 6, false), pos: [x, y, z] as [number, number, number], rot }
+    })
+  }, [])
+
+  useEffect(() => () => {
+    domeMat.dispose()
+    filamentGeos.forEach(f => f.geo.dispose())
+  }, [domeMat, filamentGeos])
+
+  useFrame((_, rawDelta) => {
+    if (!reducedMotion) domeMat.uniforms.uTime.value += Math.min(rawDelta, 0.05)
+  })
+
+  return (
+    <group>
+      <mesh material={domeMat}>
+        <sphereGeometry args={[34, 32, 24]} />
+      </mesh>
+      {filamentGeos.map((f, i) => (
+        <mesh key={i} geometry={f.geo} position={f.pos} rotation={[0.1, 0.15 * i, f.rot]}>
+          <meshBasicMaterial color="#1f3b4d" transparent opacity={0.18} depthWrite={false} />
+        </mesh>
+      ))}
+    </group>
+  )
+}
+
 function CytoplasmBokeh({ reducedMotion }: { reducedMotion: boolean }) {
   const mat = useMemo(() => createBokehPointsMaterial(), [])
   const geo = useMemo(() => {
-    const count = 260
+    const count = 420
     const positions = new Float32Array(count * 3)
     const sizes = new Float32Array(count)
     const phases = new Float32Array(count)
@@ -48,8 +92,8 @@ function CytoplasmBokeh({ reducedMotion }: { reducedMotion: boolean }) {
       const r3 = s3 - Math.floor(s3)
       positions[i * 3] = (r1 - 0.5) * 26
       positions[i * 3 + 1] = (r2 - 0.5) * 15
-      positions[i * 3 + 2] = -14 + r3 * 18
-      sizes[i] = 1.6 + r1 * 5.2
+      positions[i * 3 + 2] = -17 + r3 * 22
+      sizes[i] = 2.4 + r1 * 8.5
       phases[i] = r2 * Math.PI * 2
       const pick = i % 11 === 0 ? cWarm : i % 3 === 0 ? cSoft : cCool
       colors[i * 3] = pick.r
@@ -86,8 +130,8 @@ function CytoplasmBokeh({ reducedMotion }: { reducedMotion: boolean }) {
 function CameraRig({ stage, resetSignal, onInteract }: { stage: StageId; resetSignal: number; onInteract: () => void }) {
   const controlsRef = useRef<ComponentRef<typeof OrbitControls>>(null)
   const { camera, size } = useThree()
-  const goalPos = useRef(new THREE.Vector3(0.4, 2.65, 12.6))
-  const goalTarget = useRef(new THREE.Vector3(0, 1.35, 0))
+  const goalPos = useRef(new THREE.Vector3(-3.1, 1.55, 11.8))
+  const goalTarget = useRef(new THREE.Vector3(0.25, 1.25, 0))
   const transitioning = useRef(true)
 
   useEffect(() => {
@@ -134,7 +178,7 @@ export function CentralDogmaScene(props: SceneProps) {
   return (
     <Canvas
       dpr={[1, 1.75]}
-      camera={{ position: [0.4, 2.65, 12.6], fov: 38, near: 0.1, far: 60 }}
+      camera={{ position: [-3.1, 1.55, 11.8], fov: 38, near: 0.1, far: 70 }}
       gl={{
         antialias: true,
         powerPreference: 'high-performance',
@@ -145,7 +189,7 @@ export function CentralDogmaScene(props: SceneProps) {
       style={{ width: '100%', height: '100%', background: '#07090b' }}
     >
       <color attach="background" args={['#07090b']} />
-      <fog attach="fog" args={['#07090b', 11.5, 29]} />
+      <fog attach="fog" args={['#091117', 12.5, 32]} />
 
       {/* Drew Berry dark-field 3-point molecular lighting rig */}
       <hemisphereLight args={['#a9d2e4', '#162028', 0.58]} />
@@ -153,6 +197,7 @@ export function CentralDogmaScene(props: SceneProps) {
       <directionalLight position={[-8, 2, -6]} intensity={0.92} color="#66a7c7" />
       <directionalLight position={[0, -6, 6]} intensity={0.34} color="#3a5368" />
 
+      <CytoplasmAtmosphere reducedMotion={props.reducedMotion} />
       <CytoplasmBokeh reducedMotion={props.reducedMotion} />
 
       {props.stage === 'kinesin' && (

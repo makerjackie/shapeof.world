@@ -64,6 +64,7 @@ export function CentralDogma({ controls }: { controls: ExperienceControls }) {
   const [panelOpen, setPanelOpen] = useState<boolean>(false)
   const [classroomOpen, setClassroomOpen] = useState<boolean>(false)
   const [cleanView, setCleanView] = useState<boolean>(false)
+  const [moreOpen, setMoreOpen] = useState<boolean>(false)
   const [copied, setCopied] = useState<boolean>(false)
   const [resetSignal, setResetSignal] = useState<number>(0)
   const [activeCodon, setActiveCodon] = useState<number>(0)
@@ -342,6 +343,10 @@ export function CentralDogma({ controls }: { controls: ExperienceControls }) {
                 )
               })}
             </div>
+            <div className="cd-seq-label">
+              <span>{tx('DNA 模板链 (3′→5′)')}</span>
+              <span className="cd-seq-mono">{translation.templateDna.slice(0, 18)}{translation.templateDna.length > 18 ? '…' : ''}</span>
+            </div>
           </div>
 
           <label className="cd-raw-input-wrap">
@@ -359,7 +364,7 @@ export function CentralDogma({ controls }: { controls: ExperienceControls }) {
           <div className="cd-seq-block">
             <div className="cd-seq-label">
               <span>{tx('mRNA 密码子 (5′→3′)')}</span>
-              <span className="cd-seq-mono">{translation.templateDna.slice(0, 12)}…</span>
+              <span className="cd-seq-mono">{translation.mrna.slice(0, 18)}{translation.mrna.length > 18 ? '…' : ''}</span>
             </div>
             <div className="cd-codon-strip">
               {translation.codons.map(c => {
@@ -444,6 +449,17 @@ export function CentralDogma({ controls }: { controls: ExperienceControls }) {
               <span>{playing ? tx('暂停') : tx('播放')}</span>
             </button>
 
+            <button
+              type="button"
+              className={`cd-pill-btn cd-mobile-more${moreOpen ? ' active' : ''}`}
+              aria-expanded={moreOpen}
+              onClick={() => { setMoreOpen(m => !m); interact() }}
+            >
+              <SlidersHorizontal size={14} />
+              <span>{tx('更多')}</span>
+            </button>
+
+            <div className={`cd-secondary-ctrls${moreOpen ? ' open' : ''}`}>
             <div className="cd-speed-group" role="group" aria-label={tx('速度控制')}>
               {(['slow', 'teaching', 'literature'] as SpeedMode[]).map(m => (
                 <button
@@ -487,6 +503,7 @@ export function CentralDogma({ controls }: { controls: ExperienceControls }) {
             >
               <span>{tx('导览')}</span>
             </button>
+            </div>
           </div>
 
           <p className="cd-disclaimer">
