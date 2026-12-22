@@ -1,26 +1,25 @@
 import { useFrame, useLoader, useThree, type ThreeEvent } from '@react-three/fiber'
 import { useEffect, useMemo, useRef, type MutableRefObject, type ReactNode, type RefObject } from 'react'
 import * as T from 'three'
-import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import type { PieceId } from './content'
 import { makeFinish, makeStudio, toneOf } from './finish'
 import { Hairspring } from './hairspring'
+import { PackedLoader } from './load'
 import { Mainspring } from './mainspring'
-import { arborAngle, BALANCE, balanceAngle, ESCAPEMENT_TURN, forkAngle, handSeconds, TAU, wheel, wheelAngle, WHEELS, type Settings, type WatchState } from './model'
+import { arborAngle, BALANCE, balanceAngle, ESCAPEMENT_TURN, forkAngle, handSeconds, smallSeconds, TAU, wheel, wheelAngle, WHEELS, type Settings, type WatchState } from './model'
 import { pieceOf, placeOf, TALL_REACH, type Stage } from './stages'
 import { Strap } from './strap'
 
-export const MODEL_URL = '/assets/watch-movement/v1/movement.glb'
+export const MODEL_URL = '/assets/watch-movement/v1/movement.bin'
 /** What the scene is showing. The UI writes it, every frame reads it. */
-export type View = { stage: Stage; open: number; loose: boolean; settings: Settings; picked: PieceId | null
+export type View = { stage: Stage; open: number; loose: boolean; settings: Settings; picked: PieceId | null; hover: PieceId | null
   /** The hands are being run forward: too fast for the small seconds to be read. */
   rush: boolean }
 type Part = { name: string; body: T.Object3D; home: T.Vector3; away: T.Vector3; fade: number; dim: number; glow: number; skins: T.Material[] }
 export type Parts = Map<string, Part>
 
 /** Overall light for each picture. */
-const POWER: Record<Stage, number> = { worn: 1.12, held: 1.25, apart: .98, spring: 1.25, train: 1.2, escape: .92, balance: 1.05, hands: 1.2 }
+const POWER: Record<Stage, number> = { worn: 1.3, held: 1.45, apart: 1.15, spring: 1.45, train: 1.4, escape: 1.05, balance: 1.22, seconds: 1.05, minutes: 1.1, hours: 1.35, hands: 1.4, part: 1.35 }
 
 function collect(root: T.Object3D): Parts {
   const parts: Parts = new Map()
@@ -38,14 +37,16 @@ function collect(root: T.Object3D): Parts {
   return parts
 }
 
-export function Watch({ state, view, parts: shared, watch, arm, onPick, children }: {
+export function Watch({ state, view, parts: shared, watch, arm, onPick, onHover, onTurn, children }: {
   state: MutableRefObject<WatchState>; view: MutableRefObject<View>; parts: MutableRefObject<Parts>
   /** The group that turns with the watch, and the one that stays with the wrist. */
   watch: RefObject<T.Group | null>; arm: RefObject<T.Group | null>
-  onPick: (piece: PieceId) => void; children?: ReactNode
+  onPick: (piece: PieceId) => void; onHover: (piece: PieceId | null) => void
+  /** The visitor is turning a hand, by this many seconds. */
+  onTurn: (seconds: number) => void; children?: ReactNode
 }) {
-  const gltf = useLoader(GLTFLoader, MODEL_URL, loader => { loader.setMeshoptDecoder(MeshoptDecoder) })
-  const { gl, scene, size } = useThree()
+  const gltf = useLoader(PackedLoader, MODEL_URL)
+  const { gl, scene, size } = useThree(), get = useThree(s => s.get)
   const dawn = useRef(0), worn = useRef(view.current.stage === 'worn' ? 0 : 1), power = useRef(POWER[view.current.stage]), pointer = useRef(0)
 
   const kit = useMemo(() => {
@@ -57,6 +58,11 @@ export function Watch({ state, view, parts: shared, watch, arm, onPick, children
     }
     const blue = makeFinish('spring'), steel = makeFinish('steelPolish'), hair = new Hairspring(blue), main = new Mainspring(steel)
     add('hairspring', hair.mesh, [BALANCE[0], BALANCE[1], 0], blue); add('mainspring', main.mesh, [wheel('barrel').x, wheel('barrel').y, 0], steel)
+    // The hands are thin, so each gets a wider invisible handle to be caught by.
+    for (const [name, long, z] of [['minuteHand', 14, -3.6], ['hourHand', 8.8, -3.1]] as const) {
+      const grip = new T.Mesh(new T.PlaneGeometry(3.6, long).translate(0, -long / 2, z), new T.MeshBasicMaterial({ side: T.DoubleSide })); grip.visible = false; grip.userData.grip = name
+      parts.get(name)?.body.add(grip)
+    }
     // A strap half is many meshes, one per material; each bends the same way.
     const straps = (['six', 'twelve'] as const).flatMap(half => {
       const out: Strap[] = []; parts.get(half === 'six' ? 'strapSix' : 'strapTwelve')?.body.traverse(o => { if (o instanceof T.Mesh) out.push(new Strap(o, half)) }); return out
@@ -82,7 +88,7 @@ export function Watch({ state, view, parts: shared, watch, arm, onPick, children
   }, [kit])
 
   useFrame((_, delta) => {
-    const dt = Math.min(delta, .05), { stage, open, loose, settings, picked, rush } = view.current, s = state.current
+    const dt = Math.min(delta, .05), { stage, open, loose, settings, picked, hover, rush } = view.current, s = state.current
     const damp = T.MathUtils.damp
     // The lamps come up once the parts are there.
     dawn.current = damp(dawn.current, 1, 1.7, dt); power.current = damp(power.current, POWER[stage], 2.5, dt)
@@ -97,26 +103,68 @@ export function Watch({ state, view, parts: shared, watch, arm, onPick, children
     turn('arbor', arbor); turn('ratchet', arbor); turn('crownWheel', -arbor * 80 / 62); turn('mainspring', barrel); turn('barrelLid', barrel); kit.main.set(s.reserve)
     const crown = kit.parts.get('crown'); if (crown) crown.body.rotation.x = arbor * 4
     const minutes = handSeconds(s, settings) / 3600 * TAU
-    turn('cannon', minutes); turn('minuteHand', minutes); turn('minuteWheel', -minutes / 3); turn('hourWheel', minutes / 12); turn('hourHand', minutes / 12); turn('secondHand', minutes * 60)
+    turn('cannon', minutes); turn('minuteHand', minutes); turn('minuteWheel', -minutes / 3); turn('hourWheel', minutes / 12); turn('hourHand', minutes / 12); turn('secondHand', smallSeconds(s, settings) / 60 * TAU)
 
-    const quick = stage === 'apart' ? 11 : 3.6, family = stage === 'apart' ? picked : null
+    const quick = stage === 'apart' ? 11 : stage === 'part' ? 6 : 3.6, family = stage === 'apart' ? hover : null
     for (const p of kit.parts.values()) {
-      const to = placeOf(stage, p.name, open, loose, size.width / size.height < .9 || size.width <= 720 ? TALL_REACH : 1), mine = pieceOf(p.name) === family
+      const to = placeOf(stage, p.name, open, loose, size.width / size.height < .9 || size.width <= 720 ? TALL_REACH : 1, picked), mine = pieceOf(p.name) === family
       p.away.set(damp(p.away.x, to.x, quick, dt), damp(p.away.y, to.y, quick, dt), damp(p.away.z, to.z, quick, dt)); p.body.position.copy(p.home).add(p.away)
-      const fade = rush && p.name === 'secondHand' ? .7 : to.fade; p.fade = damp(p.fade, fade, fade > p.fade ? 5.5 : 4, dt); p.dim = damp(p.dim, family && !mine ? .72 : to.dim, 5, dt); p.glow = damp(p.glow, family && mine ? .55 : to.glow * .5, 5, dt)
+      const fade = rush && p.name === 'secondHand' ? .7 : to.fade; p.fade = damp(p.fade, fade, fade > p.fade ? 5.5 : 4, dt); p.dim = damp(p.dim, family && !mine ? .3 : to.dim, 5, dt); p.glow = damp(p.glow, family && mine ? .55 : to.glow * .5, 5, dt)
       show(p)
     }
     worn.current = damp(worn.current, stage === 'worn' ? 0 : 1, 2.6, dt)
     for (const strap of kit.straps) strap.bend(worn.current < .003 ? 0 : worn.current > .997 ? 1 : worn.current)
     for (const p of kit.wrist) { p.fade = damp(p.fade, stage === 'worn' ? 0 : 1, stage === 'worn' ? 2.2 : 4.5, dt); p.body.position.z = p.home.z + worn.current * 46; show(p) }
   })
+  /** The first part under the pointer that is really there. */
+  const under = (e: ThreeEvent<PointerEvent | MouseEvent>): PieceId | undefined => {
+    for (const hit of e.intersections) {
+      let o: T.Object3D | null = hit.object
+      if (o.userData.grip) continue
+      while (o && !kit.parts.has(o.name)) o = o.parent
+      if (o && kit.parts.get(o.name)!.fade < .5) return pieceOf(o.name)
+    }
+  }
   const pick = (e: ThreeEvent<MouseEvent>) => {
     if (view.current.stage !== 'apart' || e.delta > 6) return
-    let o: T.Object3D | null = e.object
-    while (o && !kit.parts.has(o.name)) o = o.parent
-    const piece = o && pieceOf(o.name); if (piece) { e.stopPropagation(); onPick(piece) }
+    const piece = under(e); if (piece) { e.stopPropagation(); onPick(piece) }
   }
-  return <group ref={watch}><primitive object={kit.root} onClick={pick} />{children}</group>
+  const hovering = useRef<PieceId | null>(null)
+  const point = (piece: PieceId | null) => { if (hovering.current !== piece) { hovering.current = piece; onHover(piece) } }
+  const move = (e: ThreeEvent<PointerEvent>) => {
+    const { stage } = view.current, grip = (stage === 'hours' || stage === 'hands') && e.intersections.some(h => h.object.userData.grip)
+    gl.domElement.style.cursor = grip ? 'grab' : ''
+    if (stage !== 'apart' || e.pointerType !== 'mouse' || e.buttons) return point(null)
+    const piece = under(e) ?? null; if (piece) gl.domElement.style.cursor = 'pointer'
+    point(piece)
+  }
+  const leave = () => { gl.domElement.style.cursor = ''; point(null) }
+  const grab = (e: ThreeEvent<PointerEvent>) => {
+    const { stage } = view.current, grip = e.intersections.find(h => h.object.userData.grip)?.object
+    if ((stage !== 'hours' && stage !== 'hands') || !grip || !watch.current) return
+    const orbit = get().controls as unknown as { enabled: boolean } | null, ray = new T.Raycaster(), at = new T.Vector3(), plane = new T.Plane(), hour = grip.userData.grip === 'hourHand', frame = watch.current
+    const angle = (x: number, y: number) => {
+      const box = gl.domElement.getBoundingClientRect()
+      ray.setFromCamera(new T.Vector2((x - box.left) / box.width * 2 - 1, 1 - (y - box.top) / box.height * 2), get().camera)
+      plane.set(new T.Vector3(0, 0, 1), 3.4).applyMatrix4(frame.matrixWorld)
+      return ray.ray.intersectPlane(plane, at) ? (frame.worldToLocal(at), Math.atan2(at.x, -at.y)) : null
+    }
+    let last = angle(e.nativeEvent.clientX, e.nativeEvent.clientY); const id = e.pointerId
+    e.stopPropagation(); if (orbit) orbit.enabled = false
+    const drag = (m: PointerEvent) => {
+      if (m.pointerId !== id) return
+      const now = angle(m.clientX, m.clientY); gl.domElement.style.cursor = 'grabbing'
+      if (now !== null && last !== null) onTurn(Math.atan2(Math.sin(now - last), Math.cos(now - last)) / TAU * 3600 * (hour ? 12 : 1))
+      last = now
+    }
+    const end = (m: PointerEvent) => {
+      if (m.pointerId !== id) return
+      if (orbit) orbit.enabled = true
+      gl.domElement.style.cursor = ''; window.removeEventListener('pointermove', drag); window.removeEventListener('pointerup', end); window.removeEventListener('pointercancel', end)
+    }
+    window.addEventListener('pointermove', drag); window.addEventListener('pointerup', end); window.addEventListener('pointercancel', end)
+  }
+  return <group ref={watch}><primitive object={kit.root} onClick={pick} onPointerMove={move} onPointerOut={leave} onPointerDown={grab} />{children}</group>
 }
 function show(p: Part) {
   p.body.visible = p.fade < .985
@@ -133,3 +181,17 @@ export function follow(parts: Parts, part: string, at: readonly number[], turns:
   return out.add(p.away)
 }
 const AXIS = new T.Vector3(0, 0, 1)
+/** The space a piece takes up on its own, in the watch's frame. */
+export function extent(parts: Parts, names: string[], place: (name: string) => { x: number; y: number; z: number }, round = false) {
+  const all = new T.Box3(), one = new T.Box3(), by = new T.Vector3(), turn = new T.Matrix4()
+  for (const name of names) {
+    const p = parts.get(name); if (!p) continue
+    const to = place(name); by.copy(p.home).add(to as T.Vector3)
+    p.body.traverse(o => { if (o instanceof T.Mesh && !o.userData.grip) {
+      // Hands sweep a whole circle; everything else is measured the way it stands now.
+      const at = o.geometry.getAttribute('position') as T.BufferAttribute
+      for (let k = 0; k < (round ? 4 : 1); k++) { turn.makeRotationFromEuler(p.body.rotation); if (round) turn.makeRotationZ(k * Math.PI / 2); all.union(one.setFromBufferAttribute(at.clone().applyMatrix4(turn)).translate(by)) }
+    } })
+  }
+  return all
+}

@@ -5,7 +5,7 @@
  */
 import type { PieceId } from './content'
 
-export type Stage = 'worn' | 'held' | 'apart' | 'spring' | 'train' | 'escape' | 'balance' | 'hands'
+export type Stage = 'worn' | 'held' | 'apart' | 'spring' | 'train' | 'escape' | 'balance' | 'seconds' | 'minutes' | 'hours' | 'hands' | 'part'
 export type Place = { x: number; y: number; z: number; fade: number; dim: number; glow: number }
 
 /** How far each part travels when the watch is fully open, and which piece it belongs to. */
@@ -25,6 +25,10 @@ const OUT: Record<string, { piece: PieceId; z: number; x?: number; y?: number }>
 }
 export const PARTS = Object.keys(OUT)
 export const pieceOf = (part: string): PieceId | undefined => OUT[part]?.piece
+/** Every piece that can be picked up, from the dial to the back. */
+export const SHELF: PieceId[] = ['crystal', 'hands', 'dial', 'motion', 'plate', 'barrel', 'mainspring', 'train', 'escape', 'fork', 'balance', 'hairspring', 'regulator', 'bridges', 'winding', 'crown', 'case', 'back']
+/** Pieces that are looked at from the dial side. */
+export const FACING = new Set<PieceId>(['crystal', 'hands', 'dial', 'motion', 'case'])
 export const partsOf = (piece: PieceId) => PARTS.filter(name => OUT[name].piece === piece)
 const FAR = 63
 const ease = (t: number) => { const x = Math.max(0, Math.min(1, t)); return x * x * (3 - 2 * x) }
@@ -42,23 +46,36 @@ export function opened(part: string, open: number, reach = 1): Place {
 /** On an upright screen the layers stand on top of each other and have less room. */
 export const TALL_REACH = .64
 
+/** How far the parts of one piece stand apart when it is picked up. */
+const T_AIR = 1.6
+
 type Cast = { parts: string[]; lift?: Record<string, number>; dim?: Record<string, number>; glow?: string[] }
 const TRAIN = ['barrel', 'mainspring', 'arbor', 'center', 'third', 'fourth', 'escape']
 /** Who is on stage in each chapter. Everyone else dissolves on the way out. */
-const CASTS: Record<'spring' | 'train' | 'escape' | 'balance' | 'hands', Cast> = {
+const CASTS: Record<Exclude<Stage, 'worn' | 'held' | 'apart' | 'part'>, Cast> = {
   spring: {
     parts: ['plate', 'barrel', 'mainspring', 'arbor', 'ratchet', 'crownWheel', 'click', 'crown'],
     lift: { ratchet: 8.5, crownWheel: 8.5, click: 8.5, crown: 8.5 },
-    dim: { plate: .76 }, glow: ['mainspring'],
+    dim: { plate: .5 }, glow: ['mainspring'],
   },
-  train: { parts: ['plate', ...TRAIN, 'fork', 'balance'], dim: { plate: .74, balance: .5 } },
+  train: { parts: ['plate', ...TRAIN, 'fork', 'balance'], dim: { plate: .5, balance: .4 } },
   escape: { parts: ['plate', 'barrel', 'mainspring', 'arbor', 'barrelLid', 'escape', 'fork', 'balance', 'barrelBridge', 'ratchet', 'crownWheel', 'click', 'crown', 'screws'], dim: { barrel: .3, plate: .25 } },
-  balance: { parts: ['plate', 'escape', 'fork', 'balance', 'hairspring', 'collet', 'regulator'], dim: { plate: .74, escape: .35, fork: .2 }, lift: { regulator: 1.2 } },
-  hands: { parts: ['plate', 'cannon', 'minuteWheel', 'hourWheel', 'hourHand', 'minuteHand', 'secondHand', 'markers', 'fourth', 'center', 'balance', 'escape', 'fork'], dim: { plate: .42, balance: .3 } },
+  balance: { parts: ['plate', 'escape', 'fork', 'balance', 'hairspring', 'collet', 'regulator'], dim: { plate: .5, escape: .3, fork: .2 }, lift: { regulator: 1.2 } },
+  // The hands one at a time, each with only the wheels that carry it.
+  seconds: { parts: ['secondHand', 'fourth', 'escape', 'fork'], dim: { fourth: .4 }, glow: ['secondHand'] },
+  minutes: { parts: ['secondHand', 'fourth', 'third', 'center', 'cannon', 'minuteHand'], dim: { fourth: .22 } },
+  hours: { parts: ['center', 'cannon', 'minuteWheel', 'hourWheel', 'minuteHand', 'hourHand'], dim: { center: .25 } },
+  hands: { parts: ['plate', 'dial', 'markers', 'cannon', 'minuteWheel', 'hourWheel', 'hourHand', 'minuteHand', 'secondHand', 'balance', 'bezel', 'caseBody', 'crown'] },
 }
-export function placeOf(stage: Stage, part: string, open: number, loose: boolean, reach = 1): Place {
+export function placeOf(stage: Stage, part: string, open: number, loose: boolean, reach = 1, piece: PieceId | null = null): Place {
   if (stage === 'worn' || stage === 'held') return { x: 0, y: 0, z: 0, fade: 0, dim: 0, glow: 0 }
   if (stage === 'apart') return opened(part, open, reach)
+  if (stage === 'part') {
+    if (pieceOf(part) !== piece || !piece) return { ...opened(part, 1, reach), fade: 1 }
+    // On its own a piece sits at the centre; what belongs together moves close, with just enough air to tell it apart.
+    const all = partsOf(piece).map(name => OUT[name].z), middle = (Math.min(...all) + Math.max(...all)) / 2
+    return { x: 0, y: 0, z: T_AIR * Math.max(-1, Math.min(1, (OUT[part].z - middle) / 12)), fade: 0, dim: 0, glow: 0 }
+  }
   const cast = CASTS[stage], gone = !cast.parts.includes(part) || (loose && (part === 'fork' || part === 'balance'))
   if (gone) { const far = opened(part, 1); return { x: far.x * .5, y: 0, z: far.z * .42 + (loose && part === 'fork' ? 9 : 0), fade: 1, dim: 0, glow: 0 } }
   return { x: 0, y: 0, z: cast.lift?.[part] ?? 0, fade: 0, dim: cast.dim?.[part] ?? 0, glow: cast.glow?.includes(part) ? 1 : 0 }

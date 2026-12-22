@@ -13,7 +13,7 @@ type Look = { color: string; rough: number; grain?: Grain; spread?: number; scra
 export type Tone = { fade: { value: number }; dim: { value: number }; glow: { value: number } }
 
 const LOOKS: Record<string, Look> = {
-  plate: { color: '#565962', rough: .25, grain: 'perlage', spread: .18, scratch: .5 },
+  plate: { color: '#7d818b', rough: .25, grain: 'perlage', spread: .18, scratch: .5 },
   under: { color: '#9b9da2', rough: .25, grain: 'perlage', spread: .2, scratch: .5 },
   bridge: { color: '#d3d1cd', rough: .17, grain: 'stripes', spread: .3, scratch: .5 },
   bevel: { color: '#e4e2de', rough: .075 },
@@ -207,7 +207,7 @@ export const toneOf = (material: T.Material) => material.userData.tone as Tone
 
 /** A dark room with soft lamps, drawn once and reflected by every surface. */
 export function makeStudio(renderer: T.WebGLRenderer): T.WebGLRenderTarget {
-  const room = new T.Scene(); room.background = new T.Color(.012, .014, .018)
+  const room = new T.Scene(); room.background = new T.Color(.048, .054, .066)
   const lamp = (w: number, h: number, at: T.Vector3Tuple, power: number, tint = '#ffffff', soft = .35) => {
     const material = new T.ShaderMaterial({
       side: T.DoubleSide, transparent: true, depthWrite: false, blending: T.AdditiveBlending,
@@ -224,6 +224,7 @@ export function makeStudio(renderer: T.WebGLRenderer): T.WebGLRenderTarget {
   lamp(9, 2, [1, 5, 9.5], 1.9, '#ffe9cf', .8)          // fill, front
   lamp(7, 6, [1, 11.5, -3], 1.7, '#ffffff', .95)       // overhead, keeps mirror tops from going black
   lamp(16, 4, [-2, .6, 10], 1.1, '#e9efff', .9)        // low and wide in front, so the sides of the case are not black
+  lamp(16, 16, [0, -9, .5], .55, '#dfe8f6', .9)         // soft floor, for whoever looks from below
   const pmrem = new T.PMREMGenerator(renderer), target = pmrem.fromScene(room, 0, .1, 60, { size: 512 })
   pmrem.dispose()
   room.traverse(o => { if (o instanceof T.Mesh) { o.geometry.dispose(); (o.material as T.Material).dispose() } })

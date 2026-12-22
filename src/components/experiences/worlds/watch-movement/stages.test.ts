@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { opened, PARTS, partsOf, pieceOf, placeOf, TALL_REACH } from './stages'
+import { opened, PARTS, partsOf, pieceOf, placeOf, SHELF, TALL_REACH } from './stages'
 
 /** Whole rings and discs that would cut through each other if they changed places, from the dial side to the back. */
 const STACK = ['crystal', 'bezel', 'minuteHand', 'hourHand', 'secondHand', 'markers', 'dial', 'hourWheel', 'minuteWheel', 'cannon', 'plate', 'barrelBridge', 'balanceCock', 'caseBody', 'caseBack']
@@ -21,6 +21,12 @@ describe('taking the watch apart', () => {
   it('keeps the brake in place until it is taken off', () => {
     expect(placeOf('train', 'fork', 0, false).fade).toBe(0)
     expect(placeOf('train', 'fork', 0, true).fade).toBe(1)
-    expect(placeOf('hands', 'dial', 0, false).fade).toBe(1)
+    expect(placeOf('seconds', 'dial', 0, false).fade).toBe(1)
+  })
+  it('leaves only the chosen piece when one is picked up', () => {
+    for (const piece of SHELF) for (const part of PARTS) {
+      const { z, fade } = placeOf('part', part, 1, false, 1, piece); expect(fade).toBe(pieceOf(part) === piece ? 0 : 1)
+      if (!fade) expect(Math.abs(z)).toBeLessThan(2)
+    }
   })
 })

@@ -68,11 +68,13 @@ export type WatchState = {
   slip: number
   /** Seconds the hands were moved by setting the watch. */
   set: number
+  /** The part of `set` that came from pulling the big hands, which leaves the small seconds where it is. */
+  pulled: number
 }
 /** 8:18, which leaves the small seconds and the balance window uncovered. */
 const START = 8 * 3600 + 18 * 60 + 24
 export function initialState(): WatchState {
-  return { elapsed: 0, beats: 0, phase: .5, reserve: .76, indicated: 0, slip: 0, set: START }
+  return { elapsed: 0, beats: 0, phase: .5, reserve: .76, indicated: 0, slip: 0, set: START, pulled: 0 }
 }
 export function frequency(s: Settings): number {
   return REFERENCE_HZ / Math.sqrt(Math.max(.1, s.length) * Math.max(.1, s.inertia))
@@ -135,7 +137,13 @@ export function wheelAngle(w: Wheel, state: WatchState, s: Settings = DEFAULT_SE
 /** What the dial shows, in seconds since twelve; it keeps counting past a full turn. */
 export function handSeconds(state: WatchState, s: Settings = DEFAULT_SETTINGS): number { return state.set + indicationSeconds(state, s) + state.slip }
 /** Sets the hands without touching the movement. */
-export function setHands(state: WatchState, seconds: number, s: Settings = DEFAULT_SETTINGS): WatchState { return { ...state, set: state.set + seconds - handSeconds(state, s) } }
+export function setHands(state: WatchState, seconds: number, s: Settings = DEFAULT_SETTINGS): WatchState { return { ...state, set: state.set + seconds - handSeconds(state, s), pulled: 0 } }
+/** Runs the whole train forward without touching the spring. */
+export function carry(state: WatchState, seconds: number): WatchState { return { ...state, slip: state.slip + seconds } }
+/** Turns the minute and hour hands by hand: they slip on the centre wheel's arbor, so the train does not notice. */
+export function pull(state: WatchState, seconds: number): WatchState { return { ...state, set: state.set + seconds, pulled: state.pulled + seconds } }
+/** The small seconds, which sits straight on the fourth wheel. */
+export function smallSeconds(state: WatchState, s: Settings = DEFAULT_SETTINGS): number { return handSeconds(state, s) - state.pulled }
 /** The arbor stands still while the watch runs and only turns with the crown; the difference to the barrel is what the spring holds. */
 export function arborAngle(state: WatchState, s: Settings = DEFAULT_SETTINGS): number {
   return wheelAngle(wheel('barrel'), state, s) - wheel('barrel').phase - state.reserve * SPRING_TURNS * TAU

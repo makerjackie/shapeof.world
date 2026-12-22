@@ -18,7 +18,7 @@ python -I arm_cut.py human_base_meshes_bundle.blend /tmp/watch/arm-raw.npz
 
 node layout.mjs > /tmp/watch/layout.json                 # positions and escapement outlines from the world itself
 /tmp/watch/bin/python build.py /tmp/watch/layout.json /tmp/watch/movement.glb /tmp/watch/engraving.ttf
-cp pack.mjs /tmp/watch/ && node /tmp/watch/pack.mjs /tmp/watch/movement.glb ../../public/assets/watch-movement/v1/movement.glb
+cp pack.mjs /tmp/watch/ && node /tmp/watch/pack.mjs /tmp/watch/movement.glb ../../public/assets/watch-movement/v1/movement.bin
 ```
 
 - `solid.py` turns flat outlines into parts with polished bevels.
@@ -28,3 +28,8 @@ cp pack.mjs /tmp/watch/ && node /tmp/watch/pack.mjs /tmp/watch/movement.glb ../.
 
 Change tooth counts, positions or the escapement in the world's `model.ts` and
 `escapement.ts`, then build again: the picture and the motion use the same numbers.
+
+`pack.mjs` stores positions as whole steps of 1/1024 mm (1/256 or 1/128 mm for the
+wrist and strap), compresses them with meshopt and gzips the result, which takes the
+file from 3.5 MB to 1.1 MB without removing an edge. `load.ts` in the world folder
+turns it back into millimetres.

@@ -102,6 +102,10 @@ figure.
 - The regulator moves the rate by hours a day; a real one by minutes. The rate
   follows from period ∝ √length.
 - Amplitude follows the reserve by a simple mapping.
+- Fast-forwarding a hand hides the fork, or lets the small seconds fade, because
+  neither could be followed at that speed. The rings around the hands are a
+  teaching aid, not part of a watch. A piece shown on its own has its parts moved
+  slightly apart.
 
 ## Checks
 

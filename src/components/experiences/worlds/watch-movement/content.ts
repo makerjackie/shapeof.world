@@ -63,11 +63,25 @@ export const MARKS: Partial<Record<Stage, Mark[]>> = {
     { piece: 'hairspring', part: 'hairspring', at: [3, -5.8, 3.4], always: true },
     { piece: 'regulator', part: 'regulator', at: [2.9, -11, 4.7], always: true },
   ],
-  hands: [
-    { piece: 'hands', part: 'secondHand', at: [0, -3.2, -2.8], name: '秒针', label: '1 分钟一圈', always: true, turns: true },
+  seconds: [
+    { piece: 'hands', part: 'secondHand', at: [0, -5.1, -2.8], name: '秒针', label: '1 分钟一圈', always: true, turns: true },
+    { piece: 'train', part: 'fourth', at: [-7.9, -1.4, 1], name: '和秒针同一根轴', always: true },
+    { piece: 'fork', part: 'fork', at: [-1.2, -6.8, 1.6], name: '1 秒放行 8 次', always: true },
+  ],
+  minutes: [
     { piece: 'hands', part: 'minuteHand', at: [0, -10.6, -3.6], name: '分针', label: '1 小时一圈', always: true, turns: true },
+    { piece: 'hands', part: 'secondHand', at: [0, -3.2, -2.8], name: '秒针', label: '1 分钟一圈', always: true, turns: true },
+    { piece: 'train', part: 'center', at: [2.6, 2.2, 1], name: '和分针同一根轴', always: true },
+  ],
+  hours: [
+    { piece: 'hands', part: 'minuteHand', at: [0, -9.2, -3.6], name: '分针', label: '1 小时一圈', always: true, turns: true },
     { piece: 'hands', part: 'hourHand', at: [0, -7.1, -3.2], name: '时针', label: '12 小时一圈', always: true, turns: true },
-    { piece: 'motion', part: 'minuteWheel', at: [1.2, 2.1, -1.8] },
+    { piece: 'motion', part: 'minuteWheel', at: [2.4, 4.4, -1.8], name: '在这里放慢 12 倍', always: true },
+  ],
+  hands: [
+    { piece: 'hands', part: 'secondHand', at: [0, -3.2, -2.8], name: '秒针', always: true, turns: true },
+    { piece: 'hands', part: 'minuteHand', at: [0, -10.6, -3.6], name: '分针', always: true, turns: true },
+    { piece: 'hands', part: 'hourHand', at: [0, -7.1, -3.2], name: '时针', always: true, turns: true },
   ],
 }
 
@@ -92,7 +106,7 @@ export type Chapter = (typeof CHAPTERS)[number]
 export const CHAPTER_NAMES: Record<Chapter, string> = { spring: '动力', train: '传力', escape: '守门', balance: '节拍', hands: '报时' }
 
 /** One stop of the tour: what to read, and the one thing to do. `after` replaces the text once it is done. */
-export const STEPS = ['spring', 'train', 'gate', 'push', 'kick', 'lock', 'balance', 'hands'] as const
+export const STEPS = ['spring', 'train', 'gate', 'push', 'kick', 'lock', 'balance', 'seconds', 'minutes', 'hours', 'hands'] as const
 export type StepId = (typeof STEPS)[number]
 export const TOUR: Record<StepId, { chapter: Chapter; title: string; text: string; act?: string; after?: { title: string; text: string }; next: string }> = {
   spring: {
@@ -111,8 +125,33 @@ export const TOUR: Record<StepId, { chapter: Chapter; title: string; text: strin
     chapter: 'balance', title: '打拍子的是摆轮', text: '摆轮连着一圈细弹簧，叫游丝。它停着，门就不开，整块表都停着。', act: '拨它一下',
     after: { title: '一来一回，四分之一秒', text: '荡得大一点小一点，用的时间都几乎一样，表就靠它数时间。拖动滑块，换个快慢试试。' }, next: '最后变成时间',
   },
+  seconds: {
+    chapter: 'hands', title: '秒针：把滴答攒起来', text: '小叉子每响 8 下，正好一秒。齿轮把这些小步一下下攒起来，带着小小的秒针走。', act: '快进一分钟',
+    after: { title: '走满一圈，一分钟', text: '秒针就插在这个齿轮的轴上。齿轮转一圈，针也转一圈，中间什么都不用换算。' }, next: '分针怎么走',
+  },
+  minutes: {
+    chapter: 'hands', title: '分针：慢 60 倍', text: '秒针的齿轮，是被正中间的大轮隔着一级推动的。大轮一小时才转一圈，分针就套在它的轴上。', act: '快进一小时',
+    after: { title: '秒针 60 圈，分针 1 圈', text: '齿数早就配好了，两根针永远差 60 倍。金色的弧线，就是分针走过的时间。' }, next: '时针怎么走',
+  },
+  hours: {
+    chapter: 'hands', title: '时针：再慢 12 倍', text: '分针轴上的小齿轮，先推旁边的轮子，再由它推回中间。这么绕一下，就慢了 12 倍，带着时针走。', act: '让分针走一圈',
+    after: { title: '分针一圈，时针一格', text: '一格就是一小时。抓住分针拨一拨，时针会跟着慢慢挪。给手表对时间，拨的就是这里。' }, next: '合起来看时间',
+  },
   hands: {
-    chapter: 'hands', title: '数出来的，就是时间', text: '中间的轴一小时转一圈，带着分针。旁边几个小齿轮再放慢 12 倍，带着时针。', act: '让时间跑起来',
+    chapter: 'hands', title: '合起来，就是时间', text: '短的时针走过了几，就是几点；长的分针指着多少分；小的秒针在数秒。拖动指针，拨到你想要的时间。', act: '让时间跑起来',
     after: { title: '整块表就这样走起来', text: '发条出力，齿轮传力，叉子一格一格放，摆轮打拍子，指针把数好的时间指给你看。' }, next: '合上，戴回手上',
   },
 }
+
+/** What a piece can do when it is picked up on its own. */
+export const PIECE_ACT: Partial<Record<PieceId, { act: string; kind: 'run' | 'wind' | 'spend'; amount: number; seconds: number }>> = {
+  hands: { act: '快进 12 小时', kind: 'run', amount: 12 * 3600, seconds: 12 },
+  motion: { act: '快进 12 小时', kind: 'run', amount: 12 * 3600, seconds: 12 },
+  barrel: { act: '快进 8 小时', kind: 'spend', amount: .2, seconds: 6 },
+  mainspring: { act: '把它卷紧', kind: 'wind', amount: 1, seconds: 5 },
+  train: { act: '快进 5 分钟', kind: 'run', amount: 300, seconds: 10 },
+  winding: { act: '上弦', kind: 'wind', amount: 1, seconds: 6 },
+  crown: { act: '拧一拧', kind: 'wind', amount: 1, seconds: 6 },
+}
+/** These swing by themselves, five times slower than life. */
+export const BEATING = new Set<PieceId>(['escape', 'fork', 'balance', 'hairspring'])
