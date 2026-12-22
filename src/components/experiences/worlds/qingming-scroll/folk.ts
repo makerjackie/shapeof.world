@@ -22,7 +22,7 @@ function person(b: Builder, p: Pose): void {
     if (!p.robe && !p.skirt) for (const s of [1, -1]) {
       const x = s * 0.08; b.ink('#bfae86', Kind.Cloth, 0.9)
       if (p.sit) { b.tube([[x, hip, 0], [x, hip, 0.36], [x, 0.08, 0.4]], 0.075, 0.055, 6); shoe(b, x, 0.44) }
-      else { b.swing = [0.55 * s, hip, 0, 0]; b.loft([[0.07, 0.042, 0.046, x], [0.2, 0.058, 0.062, x], [0.44, 0.09, 0.096, x], [hip, 0.096, 0.108, x]], 8); shoe(b, x, 0); b.swing = [0, 0, 0, 0] }
+      else { b.swing = [0.46 * s, hip, 0, 0]; b.loft([[0.07, 0.042, 0.046, x], [0.2, 0.058, 0.062, x], [0.44, 0.09, 0.096, x], [hip, 0.096, 0.108, x]], 8); shoe(b, x, 0); b.swing = [0, 0, 0, 0] }
     } else if (!p.sit) for (const s of [1, -1]) { b.swing = [0.4 * s, 0.86, 0, 0]; shoe(b, s * 0.08, 0.02); b.swing = [0, 0, 0, 0] }
     // Arms.
     const y = up + 0.44, arm = (s: number, path: XYZ[], swing = 0) => { b.swing = [swing * s, y, 0, 1]; b.ink('#929292', Kind.Cloth); b.tube(path, 0.062, p.robe || p.skirt ? 0.095 : 0.055, 6); b.swing = [swing * s, y, 0, 0]; const e = path[path.length - 1]!; b.ink(SKIN, Kind.Skin); b.loft([[e[1] - 0.05, 0.02, 0.02, e[0], e[2]], [e[1], 0.04, 0.04, e[0], e[2] + 0.02], [e[1] + 0.05, 0.02, 0.02, e[0], e[2] + 0.02]], 6) }
@@ -67,7 +67,7 @@ type Animal = { L: number; H: number; W: number; tone: string; neck: XYZ; head: 
 function beast(b: Builder, a: Animal): void {
   const { L, H, W } = a, leg = H * 0.52
   b.swing = [0, 0, 0, 0]; b.ink(a.tone, Kind.Skin)
-  b.skin(10, 10, (u, w) => { const t = u * TAU, k = Math.sin((0.004 + w * 0.992) * Math.PI) ** 0.4 * (1 - 0.1 * Math.sin(w * Math.PI)), h = a.hump ? 1 + 0.55 * Math.max(0, Math.sin(w * Math.PI * 3.4 - 1)) * Math.max(0, Math.sin(t)) : 1; return [-Math.cos(t) * W / 2 * k, leg + H * 0.23 + Math.sin(t) * H * 0.24 * k * h, (w - 0.5) * L] }, undefined, undefined, true)
+  b.skin(10, 10, (u, w) => { const t = u * TAU, k = Math.max(0, Math.sin(w * Math.PI)) ** 0.4 * (1 - 0.1 * Math.sin(w * Math.PI)), h = a.hump ? 1 + 0.55 * Math.max(0, Math.sin(w * Math.PI * 3.4 - 1)) * Math.max(0, Math.sin(t)) : 1; return [-Math.cos(t) * W / 2 * k, leg + H * 0.23 + Math.sin(t) * H * 0.24 * k * h, (w - 0.5) * L] }, undefined, undefined, true)
   const n0: XYZ = [0, leg + H * 0.32, L * 0.42], n1: XYZ = [0, n0[1] + a.neck[1], n0[2] + a.neck[2]], mid: XYZ = [0, (n0[1] + n1[1]) / 2 + a.neck[0], (n0[2] + n1[2]) / 2 + (a.hump ? 0.16 : 0)]
   b.tube([n0, mid, n1], W * 0.33, W * 0.2, 7); b.tube([[0, n1[1] + 0.02, n1[2] - 0.05], [0, n1[1] - 0.02, n1[2] + a.head * 0.5], [0, n1[1] - 0.12, n1[2] + a.head]], W * 0.23, W * (a.snout ?? 0.13), 7)
   for (const s of [1, -1]) { b.beam([s * W * 0.13, n1[1] + 0.06, n1[2]], [s * W * 0.24, n1[1] + 0.06 + a.ears, n1[2] - 0.04], 0.05, 0.09); if (a.horns) { b.ink(HUE.dark); b.tube([[s * W * 0.12, n1[1] + 0.12, n1[2]], [s * W * 0.42, n1[1] + 0.26, n1[2] - 0.05], [s * W * 0.36, n1[1] + 0.46, n1[2] - 0.12]], 0.04, 0.012, 5); b.ink(a.tone, Kind.Skin) } }
