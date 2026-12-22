@@ -3,7 +3,7 @@ import { createServerFn } from '@tanstack/react-start'
 import { HomeDiscovery } from '~/components/HomeDiscovery'
 import { HOME_FILM_LIMIT } from '~/data/films'
 import type { Locale } from '~/i18n'
-import { HERO_WORLD_IDS, heroPoster } from '~/lib/home-hero'
+import { HERO_TALL_MEDIA, HERO_WIDE_MEDIA, HERO_WORLD_IDS, heroPoster } from '~/lib/home-hero'
 import { languageDiscoveryLinks, localeFromRouteMatches } from '~/i18n/seo'
 import { homeStructuredData, jsonLdScript } from '~/lib/structured-data'
 
@@ -33,7 +33,9 @@ export const Route = createFileRoute('/')({
     return {
       links: [
         ...languageDiscoveryLinks('https://shapeof.world/', locale),
-        { rel: 'preload', as: 'image', href: heroPoster(HERO_WORLD_IDS[0]), fetchPriority: 'high' },
+        // One of the two, never both: the media queries exclude each other.
+        { rel: 'preload', as: 'image', href: heroPoster(HERO_WORLD_IDS[0]), media: HERO_WIDE_MEDIA, fetchPriority: 'high' },
+        { rel: 'preload', as: 'image', href: heroPoster(HERO_WORLD_IDS[0], true), media: HERO_TALL_MEDIA, fetchPriority: 'high' },
       ],
       scripts: [jsonLdScript(homeStructuredData(locale))],
     }

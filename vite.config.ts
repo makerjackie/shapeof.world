@@ -1,11 +1,13 @@
 import { execFileSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
+import { existsSync } from 'node:fs'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { worldLoadManifest } from './scripts/lib/world-load-manifest.mjs'
 import release from './src/data/web-release.json'
 import { paraglideVitePlugin } from '@inlang/paraglide-js'
-import { defineConfig } from 'vite'
+import { defineConfig, type Plugin } from 'vite'
 import { cloudflare } from '@cloudflare/vite-plugin'
 import { tanstackStart } from '@tanstack/react-start/plugin/vite'
 import viteReact from '@vitejs/plugin-react'
@@ -20,6 +22,34 @@ const ownClaudeDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), 
 function isOwnClaudeDir(file: string) {
   const resolved = path.resolve(file)
   return resolved === ownClaudeDir || resolved.startsWith(ownClaudeDir + path.sep)
+}
+
+/**
+ * Large world files live in R2, not in Git. A checkout that does not have them in
+ * public/assets/<world>/v<n>/ downloads the published ones once into .local/, so
+ * every world runs locally.
+ */
+const publishedWorldFiles: Plugin = {
+  name: 'published-world-files',
+  apply: 'serve',
+  configureServer(server) {
+    server.middlewares.use(async (request, response, next) => {
+      const file = request.url?.match(/^\/assets\/([a-z0-9-]+\/v\d+\/[A-Za-z0-9/_-][A-Za-z0-9/._-]*)(?:\?|$)/)?.[1]
+      if (!file || file.includes('..') || existsSync(path.join(server.config.publicDir, 'assets', file))) return next()
+      const saved = path.join(server.config.root, '.local/world-files', file)
+      try {
+        if (!existsSync(saved)) {
+          const published = await fetch(`https://shapeof.world/assets/${file}`)
+          if (!published.ok) return next()
+          await mkdir(path.dirname(saved), { recursive: true })
+          await writeFile(saved, Buffer.from(await published.arrayBuffer()))
+        }
+        const type = { glb: 'model/gltf-binary', json: 'application/json', mp3: 'audio/mpeg', png: 'image/png', jpg: 'image/jpeg', svg: 'image/svg+xml', webp: 'image/webp', wasm: 'application/wasm' }[path.extname(file).slice(1)]
+        response.setHeader('content-type', type ?? 'application/octet-stream')
+        response.end(await readFile(saved))
+      } catch { next() }
+    })
+  },
 }
 
 export default defineConfig(({ command }) => ({
@@ -64,6 +94,7 @@ export default defineConfig(({ command }) => ({
     },
   },
   plugins: [
+    publishedWorldFiles,
     paraglideVitePlugin({
       project: './project.inlang',
       outdir: './src/paraglide',

@@ -91,4 +91,4 @@ infra/press/kits/*/covers/
 /private/
 
 # Large world files live in R2; put copies here for local development (see src/worker/world-assets.ts).
-/public/assets/tiangong/v1
+/public/assets/*/v[0-9]*/

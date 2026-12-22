@@ -32,7 +32,7 @@ import { formatCompactMonthDay, HOME_FRESH_LIMIT } from '~/lib/path-progress'
 import { useResumeWorld } from '~/lib/use-resume-world'
 import { loadExplorationIds, selectUnvisitedId } from '~/lib/exploration'
 import { worldThumbnail } from '~/lib/posters'
-import { HERO_WORLD_IDS, heroPoster } from '~/lib/home-hero'
+import { HERO_TALL_MEDIA, HERO_WORLD_IDS, heroPoster } from '~/lib/home-hero'
 import { safeLocalStorage, safeSessionStorage } from '~/lib/storage'
 import { normalizeWorldSearch, worldMatchesSearch } from '~/lib/world-search'
 import { useWorldSearchIndex } from '~/lib/world-search-index'
@@ -120,7 +120,7 @@ export function HomeDiscovery({ bootstrap, films }: { bootstrap: HomeBootstrapAr
   const [newWorldCount, setNewWorldCount] = useState(0)
   const featuredPoolIds = useMemo(() => recommendedWorldIds.filter((id) => bootstrapWorldById.has(id)), [bootstrapWorldById])
   const heroWorld = bootstrapWorldById.get(HERO_WORLD_IDS[0])
-  const heroWorlds = HERO_WORLD_IDS.flatMap((id) => {
+  const doorWorlds = HERO_WORLD_IDS.slice(1).flatMap((id) => {
     const world = bootstrapWorldById.get(id)
     return world ? [world] : []
   })
@@ -360,6 +360,10 @@ export function HomeDiscovery({ bootstrap, films }: { bootstrap: HomeBootstrapAr
       }
     }}>
       <section className="home-hero" aria-labelledby="home-hero-title">
+        {heroWorld && <picture className="home-hero-picture">
+          <source media={HERO_TALL_MEDIA} srcSet={heroPoster(heroWorld.id, true)} width={1170} height={2532} />
+          <img src={heroPoster(heroWorld.id)} alt="" width={2560} height={1600} fetchPriority="high" decoding="async" />
+        </picture>}
         <SiteHeader />
 
         <div className="home-hero-copy">
@@ -371,7 +375,7 @@ export function HomeDiscovery({ bootstrap, films }: { bootstrap: HomeBootstrapAr
           <div className="home-hero-actions">
             {heroWorld && <Link to={worldRoute} params={{ worldId: heroWorld.id }} search={{ collection: 'featured' }}
               className="btn-primary home-hero-primary" {...worldIntentHandlers(heroWorld.id)}>
-              {t('home.hero.enter')} <ArrowRight aria-hidden="true" />
+              {t('home.hero.enter', { value: worldText(heroWorld, 'title') })} <ArrowRight aria-hidden="true" />
             </Link>}
             <button type="button" className="home-hero-random" onClick={visitRandomWorld} disabled={explorationBusy || !atlasReady}>
               <Shuffle aria-hidden="true" /> {t(explorationBusy ? 'home.collection.loading' : 'home.random')}
@@ -388,25 +392,19 @@ export function HomeDiscovery({ bootstrap, films }: { bootstrap: HomeBootstrapAr
           {newWorldCount > 0 && <p className="home-new-worlds">{t('home.newWorlds', { value: newWorldCount })}</p>}
         </div>
 
-        <ul className="home-hero-media" aria-label={t('home.hero.fields')}>
-          {heroWorlds.map((world) => {
-            const category = getRootCategory(world.primaryCategoryId)
-            const featured = world.id === HERO_WORLD_IDS[0]
-            return (
-              <li key={world.id}>
-                <Link to={worldRoute} params={{ worldId: world.id }} search={{ collection: 'featured' }}
-                  className="home-hero-poster" {...worldIntentHandlers(world.id)}>
-                  <img src={featured ? heroPoster(world.id) : worldThumbnail(world)} alt=""
-                    width={featured ? 2560 : 384} height={featured ? 1600 : 256}
-                    fetchPriority={featured ? 'high' : undefined} decoding="async" />
-                  <span className="home-hero-tile-copy">
-                    <small>{categoryText(category, 'title')}</small>
-                    <strong>{worldText(world, 'title')}</strong>
-                  </span>
-                </Link>
-              </li>
-            )
-          })}
+        <ul className="home-hero-doors" aria-label={t('home.hero.fields')}>
+          {doorWorlds.map((world) => (
+            <li key={world.id}>
+              <Link to={worldRoute} params={{ worldId: world.id }} search={{ collection: 'featured' }}
+                className="home-hero-door" {...worldIntentHandlers(world.id)}>
+                <img src={worldThumbnail(world)} alt="" width={384} height={256} decoding="async" />
+                <span>
+                  <small>{categoryText(getRootCategory(world.primaryCategoryId), 'title')}</small>
+                  <strong>{worldText(world, 'title')}</strong>
+                </span>
+              </Link>
+            </li>
+          ))}
         </ul>
       </section>
 

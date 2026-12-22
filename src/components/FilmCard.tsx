@@ -4,13 +4,18 @@ import { Play } from '@phosphor-icons/react'
 import { filmCopy, type BilibiliVideo, type FilmCatalogItem, type FilmSummary, type YoutubeVideo } from '~/data/films'
 import { useI18n } from '~/i18n'
 
+/** Bilibili resizes covers on request: about 20 KB instead of the 300 KB original. */
+function cardPoster(poster: string) {
+  return /^https:\/\/i\d\.hdslb\.com\/[^@]+$/u.test(poster) ? `${poster}@800w_450h_1c.webp` : poster
+}
+
 function FilmCardContent({
   poster, duration, title, subtitle, eager,
 }: Pick<FilmSummary, 'poster'> & { duration?: string; title: string; subtitle: string; eager: boolean }) {
   return (
     <>
       <span className="work-card-media">
-        <img src={poster} alt="" width={1920} height={1080} loading={eager ? 'eager' : 'lazy'} decoding="async" referrerPolicy="no-referrer" />
+        <img src={cardPoster(poster)} alt="" width={1920} height={1080} loading={eager ? 'eager' : 'lazy'} decoding="async" referrerPolicy="no-referrer" />
         {duration && <span className="film-card-duration"><Play aria-hidden="true" weight="fill" />{duration}</span>}
       </span>
       <span className="work-card-body">

@@ -11,7 +11,7 @@ const stored = {
 }
 
 describe('world assets from R2', () => {
-  it('serves files under a listed versioned prefix with long-lived caching', async () => {
+  it('serves versioned files of a registered world with long-lived caching', async () => {
     const bucket = bucketWith(stored)
     const result = await handleWorldAsset(new Request('https://shapeof.world/assets/car-teardown/v2/car.glb'), bucket)
     expect(bucket.get.mock.calls[0][0]).toBe('car-teardown/v2/car.glb')
@@ -20,8 +20,8 @@ describe('world assets from R2', () => {
     expect(result.headers.get('cache-control')).toContain('immutable')
     expect(await result.text()).toBe('glb!')
   })
-  it.each(['/assets/car-teardown/v1/car.glb', '/assets/human-atlas/v2/a.json', '/assets/car-teardown/v2/../secret', '/assets/posters/x.png'])(
-    'rejects paths outside the listed prefixes: %s', async path => {
+  it.each(['/assets/not-a-world/v2/a.json', '/assets/constructor/v1/a.json', '/assets/car-teardown/car.glb', '/assets/car-teardown/v2/../secret', '/assets/posters/x.png'])(
+    'rejects anything but versioned files of a registered world: %s', async path => {
       const bucket = bucketWith(stored)
       expect((await handleWorldAsset(new Request(`https://shapeof.world${path}`), bucket)).status).toBe(404)
       expect(bucket.get).not.toHaveBeenCalled()
@@ -31,6 +31,13 @@ describe('world assets from R2', () => {
     const { body: _body, ...metadataOnly } = stored
     expect((await handleWorldAsset(new Request('https://shapeof.world/assets/car-teardown/v2/car.glb'), bucketWith(metadataOnly))).status).toBe(304)
     expect((await handleWorldAsset(new Request('https://shapeof.world/assets/car-teardown/v2/none.glb'), bucketWith(null))).status).toBe(404)
+  })
+  it('sends part of a file, as sound and video players ask for', async () => {
+    const bucket = bucketWith({ ...stored, body: new Response('lb').body!, range: { offset: 1, length: 2 } })
+    const result = await handleWorldAsset(new Request('https://shapeof.world/assets/tiangong/v1/a.mp3', { headers: { range: 'bytes=1-2' } }), bucket)
+    expect(result.status).toBe(206)
+    expect(result.headers.get('content-range')).toBe('bytes 1-2/4')
+    expect(result.headers.get('content-length')).toBe('2')
   })
   it('refuses writes', async () => {
     expect((await handleWorldAsset(new Request('https://shapeof.world/assets/car-teardown/v2/car.glb', { method: 'PUT' }), bucketWith(stored))).status).toBe(405)

@@ -352,6 +352,8 @@ describe('asset loading policy', () => {
 
   it('preloads only the one hero poster on the homepage', () => {
     const route = readFileSync(resolve(root, 'src/routes/index.tsx'), 'utf8')
-    expect(route).toContain('heroPoster(HERO_WORLD_IDS[0])')
+    expect(route.match(/rel: 'preload'/g)).toHaveLength(2)
+    expect(route).toContain('heroPoster(HERO_WORLD_IDS[0]), media: HERO_WIDE_MEDIA')
+    expect(route).toContain('heroPoster(HERO_WORLD_IDS[0], true), media: HERO_TALL_MEDIA')
   })
 })

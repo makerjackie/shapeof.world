@@ -164,19 +164,45 @@ html[lang^='zh'] .home-page {
 }
 
 /* ------------------------------------------------------------------
- * Hero: introduction and four science exhibits
+ * Hero: one world fills the screen, three more wait along the bottom
  * ---------------------------------------------------------------- */
 .home-page .home-hero {
-  display: grid;
-  grid-template-columns: minmax(0, .9fr) minmax(0, 1.25fr);
-  align-items: center;
-  column-gap: clamp(32px, 5vw, 88px);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 40px;
   block-size: auto;
-  min-block-size: min(76svh, 700px);
-  padding: clamp(104px, 14vh, 140px) 7.5vw clamp(56px, 9vh, 104px);
+  min-block-size: min(100svh, 1240px);
+  padding: clamp(120px, 21vh, 210px) 7.5vw 40px;
+  background: #02040a;
+}
+
+.home-page .home-hero::before,
+.home-page .home-hero::after {
+  content: none;
+}
+
+.home-hero-picture,
+.home-hero-picture img {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+.home-hero-picture img {
+  object-fit: cover;
+  object-position: 72% 42%;
+}
+
+/* Keeps the words and the doors readable whichever world is on show. */
+.home-hero-picture::after {
+  position: absolute;
+  inset: 0;
   background:
-    radial-gradient(70% 60% at 72% 48%, rgb(64 82 120 / 0.22) 0%, transparent 70%),
-    var(--home-stage);
+    linear-gradient(90deg, rgb(2 4 10 / .62), transparent 52%),
+    linear-gradient(transparent 58%, rgb(2 4 10 / .78));
+  content: '';
 }
 
 .home-page .home-hero-copy {
@@ -193,24 +219,24 @@ html[lang^='zh'] .home-page {
   text-wrap: balance;
 }
 
-/* The nine-character Chinese headline stays on one line beside the poster. */
+/* The Chinese headline stays on one line. */
 @media (min-width: 901px) {
   html[lang^='zh'] .home-page .home-hero-copy h1 {
     max-inline-size: none;
-    font-size: min(var(--home-type-display), 3.7vw);
+    font-size: min(var(--home-type-display), 5.4vw);
     white-space: nowrap;
   }
 }
 
-/* The second slogan sits under the first, quieter, in the same serif. */
+/* One quiet line under the headline. */
 .home-page .home-hero-lead {
-  max-inline-size: 28em;
-  margin: 18px 0 32px;
-  color: var(--home-muted);
-  font-family: var(--home-face-title, var(--serif, 'Noto Serif SC', serif));
-  font-size: var(--home-type-section-title);
+  max-inline-size: 30em;
+  margin: 20px 0 34px;
+  color: var(--site-on-dark-muted);
+  font-family: var(--home-font-ui);
+  font-size: var(--home-type-lead);
   font-weight: 400;
-  line-height: 1.35;
+  line-height: 1.6;
 }
 
 .home-page .home-hero-actions {
@@ -251,7 +277,7 @@ html[lang^='zh'] .home-page {
   padding-inline: 0;
   border: none;
   background: none;
-  color: var(--site-on-dark-muted);
+  color: var(--site-on-dark);
   font-family: var(--home-font-ui);
   font-size: var(--home-type-support);
   cursor: pointer;
@@ -332,62 +358,45 @@ html[lang^='zh'] .home-page {
   }
 }
 
-.home-hero-media {
+.home-hero-doors {
   position: relative;
   z-index: 2;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-3);
-  min-inline-size: 0;
+  display: flex;
+  gap: clamp(20px, 3vw, 44px);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.home-hero-poster {
-  position: relative;
+.home-hero-door {
   display: flex;
-  align-items: end;
-  overflow: hidden;
-  inline-size: 100%;
-  min-block-size: 112px;
-  aspect-ratio: 16 / 10;
-  isolation: isolate;
-  border: 1px solid var(--home-line);
-  border-radius: var(--radius-card);
-  background: #0a0d10;
-  color: #fff;
+  align-items: center;
+  gap: 14px;
+  color: var(--site-on-dark);
+  font-family: var(--home-font-ui);
   text-decoration: none;
 }
 
-.home-hero-poster img {
-  position: absolute;
-  inset: 0;
-  inline-size: 100%;
-  block-size: 100%;
+.home-hero-door img {
+  flex: none;
+  inline-size: 84px;
+  block-size: 56px;
   object-fit: cover;
-  transition: transform 420ms ease-out;
+  border-radius: var(--radius-card);
 }
 
-.home-hero-poster::after {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(transparent 28%, rgb(3 6 10 / .88) 94%);
-  content: '';
-}
-
-.home-hero-poster:is(:hover, :focus-visible) img { transform: scale(1.045); }
-.home-hero-poster:focus-visible { outline: 2px solid var(--home-gold); outline-offset: 3px; }
-
-.home-hero-tile-copy {
-  z-index: 1;
+.home-hero-door > span {
   display: grid;
   gap: 2px;
-  padding: var(--space-3);
 }
 
-.home-hero-tile-copy small { color: var(--home-gold); font-size: var(--home-type-label); }
-.home-hero-tile-copy strong { font-size: var(--home-type-support); font-weight: 600; line-height: 1.35; }
+.home-hero-door small { color: var(--home-gold); font-size: var(--home-type-label); }
+.home-hero-door strong { max-inline-size: 13em; font-size: var(--home-type-support); font-weight: 500; line-height: 1.35; }
+.home-hero-door:focus-visible { outline: 2px solid var(--home-gold); outline-offset: 5px; }
+
+@media (hover: hover) {
+  .home-hero-door:hover strong { color: var(--home-gold); }
+}
 
 .home-story-grid {
   display: grid;
@@ -408,22 +417,49 @@ html[lang^='zh'] .home-page {
   .home-story-grid { grid-template-columns: minmax(0, 1fr); }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .home-hero-poster img { transition: none; }
-  .home-hero-poster:is(:hover, :focus-visible) img { transform: none; }
-}
-
 @media (max-width: 900px) {
   .home-page .home-hero {
-    grid-template-columns: 1fr;
-    row-gap: 28px;
-    min-block-size: 0;
-    padding: 84px 6vw 44px;
+    padding: 112px 6vw 28px;
+  }
+}
+
+/* Phones on their side: the words keep to the left half. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .home-page .home-hero {
+    gap: 24px;
+    padding-block: 84px 20px;
   }
 
-  .home-page .home-hero-copy {
-    max-inline-size: none;
+  html[lang] .home-page .home-hero-copy h1 { font-size: 34px; }
+  .home-page .home-hero-copy { max-inline-size: 44vw; }
+  .home-page .home-hero-lead { margin: 10px 0 18px; font-size: var(--home-type-support); }
+  .home-hero-picture img { object-position: 100% 46%; }
+}
+
+/* Upright phones: words in the sky, the subject below them, doors that slide sideways. */
+@media (max-width: 720px) and (orientation: portrait) {
+  .home-page .home-hero {
+    min-block-size: min(100svh, 860px);
+    padding-block-start: 96px;
   }
+
+  .home-hero-picture img { object-position: 50% 62%; }
+
+  .home-hero-picture::after {
+    background: linear-gradient(rgb(2 4 10 / .5), transparent 46%, transparent 74%, rgb(2 4 10 / .82));
+  }
+
+  .home-hero-doors {
+    gap: 22px;
+    margin-inline: -6vw;
+    padding-inline: 6vw;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .home-hero-doors li { flex: none; }
+  .home-hero-door img { inline-size: 66px; block-size: 44px; }
+  .home-hero-door strong { max-inline-size: 9em; }
 }
 
 @media (max-width: 720px) {

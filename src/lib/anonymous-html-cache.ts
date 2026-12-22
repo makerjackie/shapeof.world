@@ -1,4 +1,4 @@
-const HTML_CACHE_CONTROL = 'public, s-maxage=120, stale-while-revalidate=600'
+const HTML_CACHE_CONTROL = 'public, s-maxage=3600, stale-while-revalidate=86400'
 
 export function shouldCacheAnonymousHtml(request: Request): boolean {
   if (request.method !== 'GET' && request.method !== 'HEAD') return false

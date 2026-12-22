@@ -5,6 +5,7 @@
 ## 常用命令
 
 - 开发：`pnpm dev`；单个世界检查：`pnpm world:check --id <world-id>`
+- 做一个新世界，或大改一个旧世界：先读 `WORLDS.md`（界面标准、素材、封面、上架）；`pnpm world:new` 直接生成能跑的骨架。
 - 检查：`pnpm check`
 - 部署主站：`pnpm build && npx wrangler deploy`。用环境变量 `CLOUDFLARE_API_TOKEN` 和 `CLOUDFLARE_ACCOUNT_ID`，不要让作者跑 `wrangler login`。
 - 把工作区分支合进 main：`pnpm land`（见下）。

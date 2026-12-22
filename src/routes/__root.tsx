@@ -88,7 +88,8 @@ const setDocumentCachePolicy = createServerFn({ method: 'GET' })
   }
   // First-time video visitors have no locale cookie. Caching that HTML at the
   // edge is the cheapest TTFB cut for the traffic that currently bounces.
-  setResponseHeader('cache-control', 'public, s-maxage=120, stale-while-revalidate=600')
+  // The cache key carries the build, so a release never meets an older page.
+  setResponseHeader('cache-control', 'public, s-maxage=3600, stale-while-revalidate=86400')
   setResponseHeader('vary', 'Cookie')
 })
 
