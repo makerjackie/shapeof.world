@@ -1,0 +1,291 @@
+{
+  "schema_version": "1.0",
+  "title_zh": "人类心脏电传导与心动周期生理时序（教科书参考基准）",
+  "title_en": "Human Cardiac Electrical Conduction and Cardiac Cycle Timings (Textbook Reference)",
+  "reference_hr_bpm": 75,
+  "reference_cycle_ms": 800,
+  "disclaimer": "Representative textbook timing values at resting heart rate (~75 bpm, 800 ms cycle). Individual physiological variation is normal. Animation paths are idealized educational representations; not medical advice.",
+  "sources": [
+    "Hall, J. E. & Hall, M. E. (2020). Guyton and Hall Textbook of Medical Physiology (14th ed.). Elsevier. Chapters 9 & 10 (Rhythmical Excitation of the Heart; Cardiac Cycle).",
+    "Klabunde, R. E. (2021). Cardiovascular Physiology Concepts (3rd ed.). Wolters Kluwer. Electrical Conduction System & Wiggers Diagram.",
+    "Katz, A. M. (2011). Physiology of the Heart (5th ed.). Lippincott Williams & Wilkins."
+  ],
+  "conduction_pathway": [
+    {
+      "id": "sa_node",
+      "name_zh": "窦房结（SA Node）",
+      "name_en": "Sinoatrial (SA) Node",
+      "arrival_ms": 0,
+      "conduction_velocity_m_s": 0.05,
+      "intrinsic_rate_bpm": [
+        60,
+        100
+      ],
+      "role_zh": "自然起搏点，启动每一次正常心搏",
+      "role_en": "Primary natural pacemaker initiating each normal beat"
+    },
+    {
+      "id": "atrial_pathways_ra",
+      "name_zh": "结间束 / 右心房肌",
+      "name_en": "Internodal Pathways / Right Atrium",
+      "arrival_ms": 30,
+      "duration_range_ms": [
+        0,
+        70
+      ],
+      "conduction_velocity_m_s": 0.8,
+      "ecg_correlate": "P wave (first half)",
+      "role_zh": "电冲动迅速扩散至右心房壁",
+      "role_en": "Rapid depolarization spread across the right atrium"
+    },
+    {
+      "id": "atrial_la_bachmann",
+      "name_zh": "巴赫曼束 / 左心房肌",
+      "name_en": "Bachmann Bundle / Left Atrium",
+      "arrival_ms": 50,
+      "duration_range_ms": [
+        20,
+        90
+      ],
+      "conduction_velocity_m_s": 1.0,
+      "ecg_correlate": "P wave (second half; total P duration ~80-100 ms)",
+      "role_zh": "通过房间束同步激动左心房",
+      "role_en": "Synchronizes left atrial depolarization via Bachmann bundle"
+    },
+    {
+      "id": "av_node",
+      "name_zh": "房室结（AV Node）",
+      "name_en": "Atrioventricular (AV) Node",
+      "arrival_ms": 40,
+      "exit_ms": 130,
+      "nodal_delay_ms": 90,
+      "conduction_velocity_m_s": 0.05,
+      "intrinsic_rate_bpm": [
+        40,
+        60
+      ],
+      "ecg_correlate": "PR segment (isoelectric pause)",
+      "role_zh": "关键生理延搁约 90 ms（总 PR 间期 120-200 ms），让心房先完成充盈泵血再启动心室收缩",
+      "role_en": "Physiological delay (~90 ms; total PR interval 120-200 ms) allowing ventricles to fill before contracting"
+    },
+    {
+      "id": "bundle_of_his",
+      "name_zh": "希氏束（房室束）",
+      "name_en": "Bundle of His (AV Bundle)",
+      "arrival_ms": 130,
+      "exit_ms": 160,
+      "conduction_velocity_m_s": 1.5,
+      "ecg_correlate": "End of PR segment / QRS onset",
+      "role_zh": "正常生理情况下心房与心室之间唯一电传导通路",
+      "role_en": "Only normal electrical bridge across the fibrous skeleton between atria and ventricles"
+    },
+    {
+      "id": "bundle_branches",
+      "name_zh": "左、右束支（LBB / RBB）",
+      "name_en": "Left & Right Bundle Branches",
+      "arrival_ms": 160,
+      "exit_ms": 190,
+      "conduction_velocity_m_s": 2.0,
+      "ecg_correlate": "Q wave & early R wave (interventricular septum depolarizes left-to-right)",
+      "role_zh": "沿室间隔两侧快速下行，先激动室间隔再传至心尖",
+      "role_en": "Rapid descent along the septum; activates septum left-to-right then apex"
+    },
+    {
+      "id": "purkinje_network",
+      "name_zh": "浦肯野纤维网（Purkinje Fibers）",
+      "name_en": "Purkinje Fiber Network",
+      "arrival_ms": 190,
+      "exit_ms": 220,
+      "conduction_velocity_m_s": 4.0,
+      "intrinsic_rate_bpm": [
+        20,
+        40
+      ],
+      "ecg_correlate": "R & S waves (entire QRS complex ~60-100 ms)",
+      "role_zh": "极速（1.5-4.0 m/s）将冲动由心尖向上扩散至心室壁内膜，实现近同步强力射血",
+      "role_en": "Ultra-fast (1.5-4.0 m/s) spread from apex upward through subendocardium for synchronized ejection"
+    },
+    {
+      "id": "ventricular_repolarization",
+      "name_zh": "心室肌复极",
+      "name_en": "Ventricular Repolarization",
+      "arrival_ms": 350,
+      "exit_ms": 500,
+      "ecg_correlate": "T wave (ST segment is plateau phase)",
+      "role_zh": "心肌细胞恢复静息电位，准备下一次心搏；复极通常从心外膜向心内膜进行",
+      "role_en": "Restores resting membrane potential; generally progresses epicardium-to-endocardium"
+    }
+  ],
+  "ecg_intervals_normal_ms": {
+    "P_wave_duration": [
+      80,
+      100
+    ],
+    "PR_interval": [
+      120,
+      200
+    ],
+    "QRS_duration": [
+      60,
+      100
+    ],
+    "ST_segment": [
+      80,
+      120
+    ],
+    "T_wave_duration": [
+      120,
+      180
+    ],
+    "QT_interval_resting": [
+      350,
+      440
+    ],
+    "note_zh": "心率加快时 QT 间期与舒张期明显缩短，而 QRS 时程基本保持稳定。",
+    "note_en": "As heart rate rises, diastole and QT interval shorten markedly while QRS duration remains nearly constant."
+  },
+  "cardiac_cycle_phases_at_75bpm": [
+    {
+      "phase_id": "atrial_systole",
+      "name_zh": "心房收缩期",
+      "name_en": "Atrial Systole",
+      "start_ms": 700,
+      "end_ms": 800,
+      "av_valves": "open",
+      "semilunar_valves": "closed",
+      "heart_sound": null,
+      "ecg_event": "P wave -> PR segment",
+      "contribution_zh": "补充最后约 20% 心室舒张末期充盈量（房颤时此泵血贡献丧失）",
+      "contribution_en": "Completes the final ~20% of ventricular end-diastolic filling (lost during atrial fibrillation)",
+      "sa_node_relative_start_ms": 60,
+      "sa_node_relative_end_ms": 160,
+      "sa_node_relative_note": "within 0-800 ms cycle"
+    },
+    {
+      "phase_id": "isovolumetric_contraction",
+      "name_zh": "等容收缩期",
+      "name_en": "Isovolumetric Contraction",
+      "start_ms": 0,
+      "end_ms": 50,
+      "av_valves": "closing -> closed",
+      "semilunar_valves": "closed",
+      "heart_sound": "S1 (lub) — closure of mitral & tricuspid valves",
+      "ecg_event": "QRS peak",
+      "contribution_zh": "心室压急剧上升超过心房压关闭二尖瓣/三尖瓣（第一心音 S1），容积暂不变",
+      "contribution_en": "Ventricular pressure rises sharply above atrial pressure, closing mitral & tricuspid valves (S1 sound) while volume stays momentarily constant",
+      "sa_node_relative_start_ms": 160,
+      "sa_node_relative_end_ms": 210,
+      "sa_node_relative_note": "within 0-800 ms cycle"
+    },
+    {
+      "phase_id": "ventricular_ejection",
+      "name_zh": "心室射血期（快速+减慢）",
+      "name_en": "Ventricular Ejection (Rapid + Reduced)",
+      "start_ms": 50,
+      "end_ms": 300,
+      "av_valves": "closed",
+      "semilunar_valves": "open",
+      "heart_sound": null,
+      "ecg_event": "ST segment -> early T wave",
+      "contribution_zh": "左室压超过主动脉压（~80 mmHg）、右室压超过肺动脉压（~8 mmHg），半月瓣打开泵血",
+      "contribution_en": "LV pressure exceeds aortic (~80 mmHg) and RV exceeds pulmonary (~8 mmHg); semilunar valves open to eject blood",
+      "sa_node_relative_start_ms": 210,
+      "sa_node_relative_end_ms": 460,
+      "sa_node_relative_note": "within 0-800 ms cycle"
+    },
+    {
+      "phase_id": "isovolumetric_relaxation",
+      "name_zh": "等容舒张期",
+      "name_en": "Isovolumetric Relaxation",
+      "start_ms": 300,
+      "end_ms": 360,
+      "av_valves": "closed",
+      "semilunar_valves": "closing -> closed",
+      "heart_sound": "S2 (dub) — closure of aortic & pulmonary valves",
+      "ecg_event": "End of T wave",
+      "contribution_zh": "心室舒张压力骤降，主动脉瓣/肺动脉瓣关闭防止反流（第二心音 S2）",
+      "contribution_en": "Ventricular relaxation drops pressure rapidly; aortic & pulmonary valves close to prevent regurgitation (S2 sound)",
+      "sa_node_relative_start_ms": 460,
+      "sa_node_relative_end_ms": 520,
+      "sa_node_relative_note": "within 0-800 ms cycle"
+    },
+    {
+      "phase_id": "ventricular_filling",
+      "name_zh": "心室充盈期（快速+减慢）",
+      "name_en": "Ventricular Filling (Rapid + Reduced/Diastasis)",
+      "start_ms": 360,
+      "end_ms": 700,
+      "av_valves": "open",
+      "semilunar_valves": "closed",
+      "heart_sound": null,
+      "ecg_event": "Isoelectric TP segment",
+      "contribution_zh": "被动完成约 75%-80% 的心室充盈",
+      "contribution_en": "Passively delivers ~75%-80% of total ventricular filling",
+      "sa_node_relative_start_ms": 520,
+      "sa_node_relative_end_ms": 60,
+      "sa_node_relative_note": "wraps mod 800 ms"
+    }
+  ],
+  "arrhythmia_summary": {
+    "normal_sr": {
+      "typical_hr_bpm": [
+        60,
+        100
+      ],
+      "mechanism_zh": "窦房结规则起搏，1:1 经房室结传导至心室",
+      "ptbxl_ecg_id": 3,
+      "mechanism_en": "Regular SA node pacing with 1:1 AV conduction to the ventricles"
+    },
+    "afib": {
+      "typical_hr_bpm": [
+        60,
+        160
+      ],
+      "mechanism_zh": "心房多发折返波导致心房颤动无序颤动，无明显 P 波，房室结不规则滤过使 RR 间期绝对不齐",
+      "ptbxl_ecg_id": 330,
+      "mechanism_en": "Multiple re-entrant wavelets cause chaotic atrial fibrillation with absent P waves and irregularly irregular RR intervals"
+    },
+    "first_av_block": {
+      "typical_hr_bpm": [
+        60,
+        100
+      ],
+      "mechanism_zh": "房室结传导减慢，PR 间期 > 200 ms，但每个心房冲动仍可下传心室",
+      "ptbxl_ecg_id": 218,
+      "mechanism_en": "Slowed AV nodal conduction producing PR interval > 200 ms, while every atrial impulse still conducts to the ventricles"
+    },
+    "third_av_block": {
+      "typical_hr_bpm": [
+        30,
+        45
+      ],
+      "mechanism_zh": "心房与心室电活动完全脱节（房室分离），窦房结正常放电但无法下传，由慢速交界/室性逸搏维持心搏",
+      "ptbxl_ecg_id": 959,
+      "mechanism_en": "Complete AV dissociation: SA node fires normally without reaching ventricles; a slow junctional/ventricular escape rhythm maintains beats"
+    },
+    "pvc": {
+      "typical_hr_bpm": [
+        60,
+        100
+      ],
+      "mechanism_zh": "心室异位起搏点提前自发除极，绕过希-浦系统缓慢传导，形成宽大畸形 QRS 波群并常伴代偿间歇",
+      "ptbxl_ecg_id": 219,
+      "mechanism_en": "Premature ectopic ventricular depolarization bypasses the His-Purkinje system, producing a wide bizarre QRS often followed by a compensatory pause"
+    },
+    "svtac": {
+      "typical_hr_bpm": [
+        140,
+        220
+      ],
+      "mechanism_zh": "房室结或房室旁路折返导致规则快速的室上性心动过速，QRS 多窄而规整",
+      "ptbxl_ecg_id": 1919,
+      "mechanism_en": "Re-entry in the AV node or accessory pathway drives rapid, regular supraventricular tachycardia with narrow QRS complexes"
+    }
+  },
+  "time_origins": {
+    "conduction_pathway_time_origin": "sa_node_firing = 0 ms (AV exit ~130 ms, Purkinje activation ~190-220 ms)",
+    "cardiac_cycle_time_origin": "isovolumetric_contraction_onset (~R_peak) = 0 ms (approx. sa_node_firing + 160 ms at 75 bpm / 800 ms cycle)",
+    "alignment_note_zh": "驱动 3D 心脏动画时请统一使用同一时间基准：例如在每个 phase 上读取 sa_node_relative_start_ms / sa_node_relative_end_ms（0-800 ms，模 800），避免 P 波与第一心音 S1 / 瓣膜关闭错位 ~160 ms。",
+    "alignment_note_en": "Use one shared clock when animating: e.g., sa_node_relative_start_ms / sa_node_relative_end_ms (0-800 ms modulo 800) on each cardiac cycle phase, to prevent a ~160 ms offset between P-wave excitation and S1 / AV-valve closure."
+  }
+}
