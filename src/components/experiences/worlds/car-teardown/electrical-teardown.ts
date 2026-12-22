@@ -53,7 +53,7 @@ export const ELECTRICAL_TEARDOWN: readonly TeardownDefinition[] = [
 		E.alternator,
 		[engine.accessoryDriveX, engine.alternatorY, engine.alternatorZ],
 		['alternator', 'alternator-pulley'],
-		'2.7 × rpm',
+		'2.05 × rpm',
 	),
 	def(
 		'electrical-starter',

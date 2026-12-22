@@ -1,12 +1,14 @@
 import type {AssetProgress} from './asset-config'
 import {CarGuide} from './CarGuide'
 import {assemblyFor, assemblyParts, ASSEMBLIES} from './subassemblies'
-import {Component, useCallback, useEffect, useRef, useState, type ReactNode} from 'react'
+import {Component, useCallback, useContext, useEffect, useRef, useState, type ReactNode} from 'react'
+import {ShareStateContext, useIncomingShareState, useShareCapture} from '~/components/experiences/useShareableState'
+import {encodeShareState, readBoolean, readNumber, type ShareState} from '~/lib/share-state'
 import type {ExperienceControls} from '~/components/ExperienceShell'
 import {useExperienceI18n} from '~/i18n/experience'
 import {CarScene, type AnchorMap} from './Scene'
 import {EngineeringLabels, EngineInstruments} from './Instruments'
-import type {PartAnchors} from './EnginePartsUI'
+import {EnginePartCard, EnginePartLabels, EnginePartsList, type PartAnchors} from './EnginePartsUI'
 import {SYSTEMS, PARTS, partCount, type SystemId} from './parts'
 import {suggestedSlowdown} from './model'
 import {VEHICLE_SPEC as S, type Gear} from './vehicle-spec'
@@ -26,9 +28,23 @@ class SceneBoundary extends Component<{children: ReactNode; message: string}, {f
 		return this.state.failed ? <div className="ct-error">{this.props.message}</div> : this.props.children
 	}
 }
+const SLOWDOWNS = [1, 2, 5, 10, 40, 100, 400]
+const SYSTEM_LABEL: Record<SystemId, {zh: string; en: string}> = {
+	powertrain: {zh: '发动机', en: 'Engine'},
+	drivetrain: {zh: '变速箱', en: 'Gearbox'},
+	steering: {zh: '转向', en: 'Steering'},
+	brakes: {zh: '刹车', en: 'Brakes'},
+	chassis: {zh: '悬架', en: 'Suspension'},
+	body: {zh: '车身', en: 'Body'},
+	electrical: {zh: '电气', en: 'Electrical'},
+}
 export function CarTeardown({controls, label}: {controls: ExperienceControls; label?: string}) {
 	const tx = useExperienceI18n()
 	const partText = usePartText()
+	// A shared link restores the state it was made in (read once, before the first frame).
+	const incoming = useIncomingShareState()
+	const shareStore = useContext(ShareStateContext)
+	const captureRef = useRef<(() => string | null) | null>(null)
 	const [guideOpen, setGuideOpen] = useState(false)
 	const [guideActive, setGuideActive] = useState(false)
 	const [guideStep, setGuideStep] = useState(0)
@@ -39,6 +55,19 @@ export function CarTeardown({controls, label}: {controls: ExperienceControls; la
 	}, [])
 	useEffect(() => clearGuideTimers, [clearGuideTimers])
 	const [captureMode, setCaptureMode] = useState(false)
+	// The shell paints the poster while this renderer loads. Keep painting the same image (same box,
+	// same cover crop) until the car's first frame exists, then dissolve into it.
+	const [posterPhase, setPosterPhase] = useState<'hold' | 'fade' | 'done'>('hold')
+	const spinFromRef = useRef<number | null>(null)
+	const posterTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
+	useEffect(() => () => clearTimeout(posterTimer.current), [])
+	const onFirstFrame = useCallback(() => {
+		setPosterPhase('fade')
+		// The turntable eases in from rest; during the 0.5 s dissolve it turns less than 0.001 rad.
+		spinFromRef.current = performance.now()
+		const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+		posterTimer.current = setTimeout(() => setPosterPhase('done'), reduced ? 0 : 520)
+	}, [])
 	const [explode, setExplode] = useState(0)
 	const [partsExplode, setPartsExplode] = useState(0)
 	const [assemblyId, setAssemblyId] = useState('')
@@ -248,43 +277,179 @@ export function CarTeardown({controls, label}: {controls: ExperienceControls; la
 	const selectedSystem = SYSTEMS.find((s) => s.id === selected)
 	const assembly = partsExplode > 0.02 ? assemblyFor(selected, assemblyId) : undefined
 	const selectedParts = assembly ? assemblyParts(assembly) : teardownParts(selected)
+	const closePartCard = useCallback(() => setSelectedPart(null), [])
+	const pickPart = useCallback(
+		(id: string) => {
+			interact()
+			setSelectedPart(id)
+		},
+		[interact],
+	)
+	// The parts list sits under the heading card, whose height changes with the system and language.
+	const hudRef = useRef<HTMLElement>(null)
+	const [hudBottom, setHudBottom] = useState(0)
+	useEffect(() => {
+		const hud = hudRef.current
+		if (!hud) return
+		const observer = new ResizeObserver(() => setHudBottom(Math.round(hud.offsetTop + hud.offsetHeight)))
+		observer.observe(hud)
+		return () => observer.disconnect()
+	}, [])
 	useEffect(() => {
 		const query = new URLSearchParams(window.location.search)
 		const capture = query.get('capture') === '1'
-		setAssemblyId(query.get('assembly') ?? '')
+		// Legacy deep-link parameters, overlaid by the shell's packed share state (`?s=`).
+		const src: Record<string, string> = {}
+		for (const [legacy, key] of [
+			['system', 'sys'],
+			['view', 'view'],
+			['wheel', 'wheel'],
+			['pedal', 'pedal'],
+			['gear', 'gear'],
+			['explode', 'explode'],
+			['parts', 'parts'],
+			['xray', 'xray'],
+			['assembly', 'asm'],
+		] as const) {
+			const value = query.get(legacy)
+			if (value !== null) src[key] = value
+		}
+		Object.assign(src, incoming)
+		setAssemblyId(src.asm ?? '')
 		if (query.get('tour') === '1') setGuideOpen(true)
-		// The poster is the seven-system split: the most legible "layer by layer" frame at thumbnail size.
-		const requested = query.get('system')
+		const requested = src.sys
 		if (capture) {
 			setCaptureMode(true)
 			pausedRef.current = true
 			setPaused(true)
 		}
-		const view = query.get('view')
+		const view = src.view
 		if (view === 'bay' || view === 'section' || view === 'assembly') setEngineView(view)
 		if (view === 'side' || view === 'rear') interactionRef.current = true
 		if (['top', 'perspective', 'differential'].includes(view ?? ''))
 			mechanisms.setSteeringView(view as 'top' | 'perspective' | 'differential')
 		if (view === 'caliper' || view === 'overview') mechanisms.setBrakeView(view)
 		if (view === 'gearbox' || view === 'path') setTransmissionView(view)
-		if (query.has('wheel')) mechanisms.setWheelAngle(Math.max(-540, Math.min(540, Number(query.get('wheel')) || 0)))
-		if (query.has('pedal')) mechanisms.setPedalForce(Math.max(0, Math.min(400, Number(query.get('pedal')) || 0)))
-		const requestedGear = query.get('gear')
+		if (src.wheel !== undefined) mechanisms.setWheelAngle(readNumber(src, 'wheel', 360, {min: -540, max: 540}))
+		if (src.pedal !== undefined) mechanisms.setPedalForce(readNumber(src, 'pedal', 0, {min: 0, max: 400}))
+		if (src.sspd !== undefined) mechanisms.setSteeringSpeed(readNumber(src, 'sspd', 20, {min: 0, max: 120}))
+		if (src.bspd !== undefined) mechanisms.setBrakeSpeed(readNumber(src, 'bspd', 40, {min: 0, max: 120}))
+		if (src.vspd !== undefined) mechanisms.setSuspensionSpeed(readNumber(src, 'vspd', 30, {min: 5, max: 120}))
+		if (src.bump !== undefined) mechanisms.setBumpHeight(readNumber(src, 'bump', S.suspension.bumpHeight, {min: 0, max: 0.1}))
+		if (src.damp !== undefined) mechanisms.setDamping(readNumber(src, 'damp', S.suspension.damping, {min: 2000, max: 4500}))
+		const requestedGear = src.gear
 		if (['R', 'N', '1', '2', '3', '4', '5'].includes(requestedGear ?? ''))
 			setGear((requestedGear === 'R' || requestedGear === 'N' ? requestedGear : Number(requestedGear)) as Gear)
-		if (query.has('explode')) setExplode(Math.max(0, Math.min(1, Number(query.get('explode')) || 0)))
-		if (requested || (capture && !query.has('explode'))) {
+		if (src.explode !== undefined) setExplode(readNumber(src, 'explode', 0, {min: 0, max: 1}))
+		if (requested || (capture && src.explode === undefined)) {
 			interactionRef.current = true
 			setExplode(1)
 			if (SYSTEMS.some((system) => system.id === requested)) {
 				setSelected(requested as SystemId)
-				if (requested === 'powertrain' && query.get('xray') !== '0') setXray(true)
-				const amount = Number(query.get('parts') ?? 0)
-				setPartsExplode(Number.isFinite(amount) ? Math.max(0, Math.min(1, amount)) : 0)
+				if (requested === 'powertrain' && src.xray !== '0') setXray(true)
+				setPartsExplode(readNumber(src, 'parts', 0, {min: 0, max: 1}))
 				if (isRoadMechanism(requested as SystemId)) setSlowdown(10)
+				if (src.part && teardownParts(requested as SystemId).some((part) => part.id === src.part)) setSelectedPart(src.part)
 			}
 		}
+		if (src.rpm !== undefined) {
+			const value = readNumber(src, 'rpm', S.engine.idleRpm, {min: S.engine.idleRpm, max: S.engine.redlineRpm})
+			setRpm(value)
+			setSlowdown(suggestedSlowdown(value))
+		}
+		if (SLOWDOWNS.includes(Number(src.slow))) setSlowdown(Number(src.slow))
+		if (readBoolean(src, 'paused', false)) {
+			pausedRef.current = true
+			setPaused(true)
+			angleRef.current = readNumber(src, 'crank', angleRef.current, {min: 0, max: 720})
+		}
 	}, [])
+	// Publish the current state for the shell's share link; the crank angle changes without renders.
+	const sharedState = useRef<() => {packed: string; summary: string}>(() => ({packed: '', summary: ''}))
+	sharedState.current = () => {
+		const state: ShareState = {}
+		const words: {zh: string; en: string}[] = []
+		if (selected) {
+			state.sys = selected
+			words.push(SYSTEM_LABEL[selected])
+		} else words.push({zh: '整车', en: 'Whole car'})
+		if (!selected && explode > 0.5) {
+			state.explode = 1
+			words.push({zh: '七个系统拆开', en: 'seven systems apart'})
+		}
+		if (selected === 'powertrain') {
+			state.view = engineView
+			state.xray = xray
+		}
+		if (selected === 'drivetrain') {
+			state.view = transmissionView
+			state.gear = gear
+			// Bilingual pairs are joined by concatenation: each half is already in its own language.
+			words.push(
+				gear === 'R'
+					? {zh: '倒挡', en: 'reverse'}
+					: gear === 'N'
+						? {zh: '空挡', en: 'neutral'}
+						: {zh: String(gear) + ' 挡', en: 'gear ' + String(gear)},
+			)
+		}
+		if (selected === 'powertrain' || selected === 'drivetrain') {
+			state.rpm = rpm
+			const reading = rpm.toLocaleString('en-US')
+			words.push({zh: reading + ' 转/分', en: reading + ' rpm'})
+		}
+		if (selected && selected !== 'body' && selected !== 'electrical') {
+			state.slow = slowdown
+			if (slowdown > 1) words.push({zh: '慢放 1/' + slowdown, en: '1/' + slowdown + ' speed'})
+		}
+		if (selected === 'steering') {
+			state.view = mechanisms.steeringView
+			state.wheel = mechanisms.wheelAngle
+			state.sspd = mechanisms.steeringSpeed
+			words.push({zh: '方向盘 ' + mechanisms.wheelAngle + '°', en: 'steering ' + mechanisms.wheelAngle + '°'})
+		}
+		if (selected === 'brakes') {
+			state.view = mechanisms.brakeView
+			state.pedal = mechanisms.pedalForce
+			state.bspd = mechanisms.brakeSpeed
+			words.push({zh: '踏板 ' + mechanisms.pedalForce + ' N', en: 'pedal ' + mechanisms.pedalForce + ' N'})
+		}
+		if (selected === 'chassis') {
+			state.vspd = mechanisms.suspensionSpeed
+			state.bump = mechanisms.bumpHeight
+			state.damp = mechanisms.damping
+			const bump = Math.round(mechanisms.bumpHeight * 100)
+			words.push({zh: '路坎 ' + bump + ' cm', en: bump + ' cm bump'})
+		}
+		if (selected && partsExplode > 0.5) {
+			state.parts = 1
+			words.push({zh: '拆到零件', en: 'taken apart'})
+		}
+		if (assembly) state.asm = assembly.id
+		if (paused && selected && selected !== 'body' && selected !== 'electrical') {
+			state.paused = true
+			state.crank = Math.round(angleRef.current * 10) / 10
+			words.push({zh: '暂停', en: 'paused'})
+		}
+		if (selected && selectedPart) {
+			state.part = selectedPart
+			const part = selectedParts.find((p) => p.id === selectedPart)
+			if (part) words.push(part.name)
+		}
+		return {packed: encodeShareState(state), summary: partText({zh: words.map((w) => w.zh).join(' · '), en: words.map((w) => w.en).join(' · ')})}
+	}
+	useEffect(() => {
+		if (!shareStore) return
+		const publish = () => {
+			shareStore.current = sharedState.current()
+		}
+		publish()
+		const timer = setInterval(publish, 500)
+		return () => clearInterval(timer)
+	}, [shareStore])
+	// The WebGL canvas is not preserved between frames; the share card redraws and reads it in one task.
+	const captureFrame = useCallback(() => captureRef.current?.() ?? null, [])
+	useShareCapture(captureFrame)
 	return (
 		<div
 			className={`ct-world ${selected ? 'has-selection' : ''} ${isRoadMechanism(selected) ? 'is-mechanism' : ''} ${selected === 'powertrain' ? 'is-engine' : ''} ${partsExplode > 0.05 && selected ? 'is-parts' : ''} ${captureMode ? 'is-capture' : ''} ${guideActive ? 'is-guided' : ''}`}
@@ -301,6 +466,7 @@ export function CarTeardown({controls, label}: {controls: ExperienceControls; la
 			data-selected={selected ?? 'car'}
 			data-hovered-part={hoveredPart ?? ''}
 			data-selected-part={selectedPart ?? ''}
+			style={{'--ct-hud-bottom': `${hudBottom}px`} as React.CSSProperties}
 		>
 			<SceneBoundary message={tx('三维画面未能启动，请重新载入或开启浏览器硬件加速。')}>
 				<CarScene
@@ -333,15 +499,22 @@ export function CarTeardown({controls, label}: {controls: ExperienceControls; la
 					onHover={setHovered}
 					onInteract={interact}
 					onReady={onReady}
+					onFirstFrame={onFirstFrame}
+					spinFromRef={spinFromRef}
+					captureRef={captureRef}
 					onHoverPart={setHoveredPart}
-					onSelectPart={(id) => {
-						interact()
-						setSelectedPart(id)
-					}}
+					onSelectPart={pickPart}
 				/>
 			</SceneBoundary>
+			{posterPhase !== 'done' && !captureMode && !assetProgress.error && (
+				<picture className={`ct-poster-hold ${posterPhase === 'fade' ? 'is-fading' : ''}`} aria-hidden="true">
+					<source media="(max-width: 720px)" srcSet="/assets/posters/mobile/car-teardown.webp" type="image/webp" />
+					<source media="(min-width: 721px)" srcSet="/assets/posters/desktop/car-teardown.webp" type="image/webp" />
+					<img src="/assets/posters/car-teardown.webp" alt="" width={1280} height={800} decoding="sync" />
+				</picture>
+			)}
 			<CarGuide open={guideOpen} onStep={onGuideStep} onExit={exitGuide} />
-			<header className="ct-hud">
+			<header className="ct-hud" ref={hudRef} data-experience-overlay="true">
 				<div className="ct-hud-row">
 					<nav className="ct-breadcrumb" aria-label={tx('拆解导航')}>
 						<button
@@ -523,7 +696,32 @@ export function CarTeardown({controls, label}: {controls: ExperienceControls; la
 				onHover={setHovered}
 				onSelect={select}
 			/>
-			{selected === 'powertrain' ? (
+			{selected && (
+				<>
+					<EnginePartsList
+						key={selected + (assembly?.id ?? '')}
+						parts={selectedParts}
+						hovered={hoveredPart}
+						selected={selectedPart}
+						anchorsRef={partAnchorsRef}
+						exploded={partsExplode > 0.5}
+						onHover={setHoveredPart}
+						onSelect={pickPart}
+					/>
+					<EnginePartLabels
+						parts={selectedParts}
+						selected={selectedPart}
+						anchorsRef={partAnchorsRef}
+						exploded={partsExplode > 0.65}
+						hovered={hoveredPart}
+						onHover={setHoveredPart}
+						onSelect={pickPart}
+					/>
+				</>
+			)}
+			{selected && selectedPart ? (
+				<EnginePartCard parts={selectedParts} id={selectedPart} onClose={closePartCard} onSelect={pickPart} />
+			) : selected === 'powertrain' ? (
 				<EngineInstruments
 					{...{angleRef, rpm, slowdown, paused, xray}}
 					onRpm={(v) => {
@@ -592,7 +790,7 @@ export function CarTeardown({controls, label}: {controls: ExperienceControls; la
 					}}
 				/>
 			) : selectedSystem ? (
-				<aside className="ct-system-detail">
+				<aside className="ct-system-detail" data-experience-overlay="true">
 					<span>{tx(selectedSystem.name)}</span>
 					<strong>{tx(selectedSystem.id === 'body' ? '车身与内饰' : '供电与线束')}</strong>
 					<p>
@@ -612,7 +810,7 @@ export function CarTeardown({controls, label}: {controls: ExperienceControls; la
 				</aside>
 			) : (
 				explode < 0.7 && (
-					<aside className="ct-idle">
+					<aside className="ct-idle" data-experience-overlay="true">
 						<div>
 							<span className={`ct-live-dot ${paused ? 'is-paused' : ''}`} />
 							{tx('真实转速')}
@@ -628,7 +826,7 @@ export function CarTeardown({controls, label}: {controls: ExperienceControls; la
 				)
 			)}
 
-			<div className="ct-bottom">
+			<div className="ct-bottom" data-experience-overlay="true">
 				<div className="ct-orbit-hint">
 					{tx('拖动旋转 · 滚动缩放')}
 					<span>4.36 × 2.54 × 1.15 m</span>

@@ -12,7 +12,7 @@ export interface EnginePart {
 	description: EngineText
 	material: EngineText
 	count: number
-	data: { label: EngineText; value: string }[]
+	data: { label: EngineText; value: string | EngineText }[]
 	offset: readonly [number, number, number]
 	anchor: EnginePoint
 	partIds: string[]
@@ -50,8 +50,10 @@ const part = (
 	offset: ENGINE_EXPLOSION[id],
 })
 
-/** UI anchors and mesh wrappers read the same offsets. All anchors are in the
- * vehicle frame; the scene adds its powertrain system offset after this. */
+/** Card data come from the CAD parts as installed (bounding boxes measured in the engine frame,
+ * millimetres; see SOURCES.md) and from the calculated timing. Anchors are fallbacks only: the scene
+ * projects each group's own meshes. */
+const cad = (zh: string, en: string, value: string | EngineText) => ({ label: text(zh, en), value })
 export const ENGINE_PARTS: readonly EnginePart[] = [
 	part(
 		'ignition-coils',
@@ -77,13 +79,7 @@ export const ENGINE_PARTS: readonly EnginePart[] = [
 		1,
 		[centerX, C.coverValleyY + C.coverLobeHeight, 0],
 		['cam-cover'],
-		[
-			{ label: text('盖体长度', 'Cover length'), value: millimetres(C.coverLength) },
-			{
-				label: text('火花塞井内径', 'Plug-well diameter'),
-				value: millimetres(C.coverPlugWellRadius * 2),
-			},
-		],
+		[cad('盖体长 × 宽', 'Length × width', '447 × 231 mm'), cad('固定螺栓', 'Bolts', '10')],
 	),
 	part(
 		'intake-camshaft',
@@ -129,8 +125,8 @@ export const ENGINE_PARTS: readonly EnginePart[] = [
 		[centerX, G.camY - E.timing.camBaseRadius, G.camZ],
 		valveIds('valve-spring'),
 		[
-			{ label: text('弹簧圈数', 'Spring turns'), value: String(G.valveSpringTurns) },
-			{ label: text('线径', 'Wire diameter'), value: millimetres(G.valveSpringWire * 2) },
+			cad('弹簧（示意）', 'Spring (illustrative)', '6 圈 · Ø15 mm · 线径 2 mm'),
+			cad('自由长度', 'Free length', '25 mm'),
 		],
 	),
 	part(
@@ -144,7 +140,7 @@ export const ENGINE_PARTS: readonly EnginePart[] = [
 		16,
 		[centerX, G.valveSeatY + G.valveStemLength / 2, G.valveZOffset],
 		valveIds('valve'),
-		[{ label: text('气门重叠', 'Valve overlap'), value: '20°' }],
+		[cad('气门重叠', 'Valve overlap', '20°'), cad('气门头直径', 'Valve head diameter', '23 mm')],
 	),
 	part(
 		'cylinder-head',
@@ -157,7 +153,7 @@ export const ENGINE_PARTS: readonly EnginePart[] = [
 		1,
 		[centerX, G.deckY + G.headHeight / 2, G.headWidth / 2],
 		['cylinder-head'],
-		[{ label: text('结构', 'Layout'), value: 'DOHC · 16V' }],
+		[{ label: text('结构', 'Layout'), value: 'DOHC · 16V' }, cad('缸盖高', 'Head height', '96.5 mm')],
 	),
 	part(
 		'head-gasket',
@@ -170,7 +166,7 @@ export const ENGINE_PARTS: readonly EnginePart[] = [
 		1,
 		[centerX, G.deckY, 0],
 		['head-gasket'],
-		[{ label: text('垫片厚度', 'Gasket thickness'), value: millimetres(C.gasketThickness) }],
+		[cad('垫片厚度', 'Gasket thickness', '1.5 mm')],
 	),
 	part(
 		'piston-assemblies',
@@ -189,8 +185,9 @@ export const ENGINE_PARTS: readonly EnginePart[] = [
 			...numberIds('connecting-rod', 4),
 		],
 		[
-			{ label: text('缸径 × 行程', 'Bore × stroke'), value: '86 × 86 mm' },
-			{ label: text('连杆中心距', 'Rod length'), value: '145 mm' },
+			cad('缸径 × 行程', 'Bore × stroke', '89 × 100 mm'),
+			cad('连杆中心距', 'Rod centres', '175 mm'),
+			cad('活塞直径 × 高', 'Piston diameter × height', '88 × 54 mm'),
 		],
 	),
 	part(
@@ -205,8 +202,9 @@ export const ENGINE_PARTS: readonly EnginePart[] = [
 		[centerX, G.blockBottom + E.bore / 2, G.blockWidth / 2],
 		['engine-block'],
 		[
-			{ label: text('排量', 'Displacement'), value: '1,998 cc' },
-			{ label: text('压缩比', 'Compression ratio'), value: '10.5 : 1' },
+			cad('排量', 'Displacement', '2,488 cc'),
+			{ label: text('压缩比', 'Compression ratio'), value: text('10.5 : 1（代表值）', '10.5 : 1 (representative)') },
+			cad('缸体长 × 高 × 宽', 'Block length × height × width', '456 × 385 × 244 mm'),
 		],
 	),
 	part(
@@ -220,7 +218,7 @@ export const ENGINE_PARTS: readonly EnginePart[] = [
 		1,
 		[centerX, E.crankY, 0],
 		['crankshaft'],
-		[{ label: text('曲柄半径', 'Crank radius'), value: '43 mm' }],
+		[cad('曲柄半径', 'Crank throw', '50 mm'), cad('总长', 'Length', '588 mm')],
 	),
 	part(
 		'main-bearing-caps',
@@ -233,12 +231,7 @@ export const ENGINE_PARTS: readonly EnginePart[] = [
 		5,
 		[centerX, E.crankY - G.crankMainRadius, 0],
 		numberIds('main-bearing', 5),
-		[
-			{
-				label: text('主轴颈直径', 'Main-journal diameter'),
-				value: millimetres(G.crankMainRadius * 2),
-			},
-		],
+		[cad('螺栓', 'Bolts', '2 × 5')],
 	),
 	part(
 		'oil-pan',
@@ -248,7 +241,7 @@ export const ENGINE_PARTS: readonly EnginePart[] = [
 		1,
 		[centerX + C.sumpOffsetX, C.skirtBottomY - C.sumpDepth, 0],
 		['oil-pan'],
-		[{ label: text('集油槽深度', 'Sump depth'), value: millimetres(C.sumpDepth) }],
+		[cad('深度 × 长度', 'Depth × length', '≈ 100 × 468 mm'), cad('法兰螺栓', 'Flange bolts', '14')],
 	),
 	part(
 		'intake-manifold',
@@ -261,13 +254,7 @@ export const ENGINE_PARTS: readonly EnginePart[] = [
 		2,
 		[centerX, C.intakePlenumY, C.intakePlenumZ],
 		['intake-manifold', 'throttle-body'],
-		[
-			{
-				label: text('进气支管内径', 'Runner inside diameter'),
-				value: millimetres((C.intakeRunnerRadius - C.intakeRunnerWall) * 2),
-			},
-			{ label: text('节气门直径', 'Throttle diameter'), value: millimetres(C.throttleRadius * 2) },
-		],
+		[cad('稳压腔', 'Plenum', 'Ø72 × 384 mm'), cad('支管外径', 'Runner outside diameter', '40 mm')],
 	),
 	part(
 		'exhaust-manifold',
@@ -280,13 +267,7 @@ export const ENGINE_PARTS: readonly EnginePart[] = [
 		1,
 		[C.exhaustCollectorX, C.exhaustCollectorY, C.exhaustCollectorZ],
 		['exhaust-manifold'],
-		[
-			{
-				label: text('排气支管内径', 'Runner inside diameter'),
-				value: millimetres((C.exhaustRunnerRadius - C.exhaustRunnerWall) * 2),
-			},
-			{ label: text('汇集方式', 'Collector layout'), value: `${E.cylinders} → 1` },
-		],
+		[cad('支管外径', 'Runner outside diameter', '40 mm'), { label: text('汇集方式', 'Collector layout'), value: `${E.cylinders} → 1` }],
 	),
 	part(
 		'timing-cover',
@@ -296,25 +277,20 @@ export const ENGINE_PARTS: readonly EnginePart[] = [
 		1,
 		[G.timingFrontX + C.timingCoverDepth, (G.camY + E.crankY) / 2, 0],
 		['timing-cover'],
-		[
-			{
-				label: text('前盖壁厚', 'Front-cover wall'),
-				value: millimetres(C.timingCoverFaceThickness),
-			},
-		],
+		[cad('端盖厚度', 'Cover thickness', '18 mm'), cad('螺栓', 'Bolts', '6')],
 	),
 	part(
 		'timing-chain',
 		text('正时链与链轮', 'Timing chain & sprockets'),
 		text(
-			'20 齿曲轴轮带动两个 40 齿凸轮轴轮。',
-			'A 20-tooth crank sprocket drives two 40-tooth cam sprockets.',
+			'曲轴链轮带动两个半径大一倍的凸轮轴链轮。',
+			'The crank sprocket drives two cam sprockets of twice its radius.',
 		),
 		steel,
 		4,
 		[G.timingFrontX, G.camY, 0],
 		['timing-chain', 'crank-sprocket', 'intake-sprocket', 'exhaust-sprocket'],
-		[{ label: text('齿数', 'Teeth'), value: '20 : 40' }],
+		[cad('链轮半径', 'Sprocket radii', '10.5 / 21 mm'), cad('链节（示意）', 'Links (illustrative)', '128')],
 	),
 	part(
 		'flywheel',
@@ -327,10 +303,27 @@ export const ENGINE_PARTS: readonly EnginePart[] = [
 		1,
 		[centerX - G.blockLength / 2 - G.shaftEnd / 2, E.crankY, 0],
 		['flywheel'],
-		[
-			{ label: text('外径', 'Outside diameter'), value: millimetres(G.flywheelRadius * 2) },
-			{ label: text('厚度', 'Thickness'), value: millimetres(G.flywheelThickness) },
-		],
+		[cad('外径', 'Outside diameter', '255 mm'), cad('厚度', 'Thickness', '24 mm')],
+	),
+	part(
+		'accessory-drive',
+		text('附件皮带与发电机', 'Accessory belt & alternator'),
+		text('曲轴前端的皮带轮用皮带带动发电机。', 'The pulley on the crank nose drives the alternator by belt.'),
+		text('铝皮带轮、橡胶皮带与发电机壳', 'Aluminum pulleys, rubber belt, alternator housing'),
+		3,
+		[G.timingFrontX, E.crankY + 0.115, -0.17],
+		['accessory-belt-drive'],
+		[cad('皮带轮半径', 'Pulley radii', '78 / 38 mm'), cad('发电机转速', 'Alternator speed', '≈ 2.05 × rpm')],
+	),
+	part(
+		'oil-filter',
+		text('机油滤清器', 'Oil filter'),
+		text('滤掉机油里的颗粒，再送去润滑轴承。', 'Cleans particles out of the oil before it reaches the bearings.'),
+		text('钢壳与滤纸', 'Steel canister with a paper element'),
+		1,
+		[centerX - 0.155, E.crankY + 0.095, 0.19],
+		['oil-filter'],
+		[cad('安装', 'Mounting', text('斜置安装座', 'Angled boss'))],
 	),
 ]
 

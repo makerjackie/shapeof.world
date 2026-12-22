@@ -1,5 +1,5 @@
-import {useEffect, useMemo, useRef, type RefObject} from 'react'
-import {useFrame} from '@react-three/fiber'
+import {useCallback, useEffect, useMemo, useRef, useState, type RefObject} from 'react'
+import {useFrame} from './animation'
 import {RoundedBox, Html} from '@react-three/drei'
 import * as T from 'three'
 import type {GLTF} from 'three/addons/loaders/GLTFLoader.js'
@@ -9,6 +9,7 @@ import {VEHICLE_SPEC as S, type CylinderNumber, type ValveType} from './vehicle-
 import {useExperienceI18n} from '~/i18n/experience'
 import {ASSET_INSTALL as I} from './asset-config'
 import {createPitchLoop, createRibbonLoop} from './engine-geometry'
+import {engineGroupOf, useMeshPartInspection, type PartInspection} from './mesh-parts'
 const cylinders = [1, 2, 3, 4] as const
 const steel = {color: '#929fa3', metalness: 0.85, roughness: 0.28}
 type Mode = 'bay' | 'section' | 'assembly'
@@ -42,7 +43,12 @@ function Cam({side, angleRef, section}: {side: -1 | 1; angleRef: RefObject<numbe
 		if (group.current) group.current.rotation.x = (angleRef.current * Math.PI) / 360
 	})
 	return (
-		<group ref={group} position={[0, 0.355, side * 0.023]} name={`cam-${side}`}>
+		<group
+			ref={group}
+			position={[0, 0.355, side * 0.023]}
+			name={`cam-${side}`}
+			userData={{teardownId: side < 0 ? 'intake-camshaft' : 'exhaust-camshaft'}}
+		>
 			<mesh position-x={section ? 0.144 : 0} rotation-z={Math.PI / 2}>
 				<cylinderGeometry args={[0.009, 0.009, section ? 0.13 : 0.426, 32]} />
 				<meshStandardMaterial {...steel} />
@@ -73,6 +79,7 @@ function ValveSpring({cylinder, side, dx, angleRef}: {cylinder: CylinderNumber; 
 			)
 		}
 		m.customProgramCacheKey = () => 'cad-valve-spring'
+		m.userData.noHighlight = true
 		return m
 	}, [])
 	const geometry = useMemo(() => {
@@ -94,7 +101,15 @@ function ValveSpring({cylinder, side, dx, angleRef}: {cylinder: CylinderNumber; 
 		const lift = valveLift(cycleAngle(angleRef.current, cylinder), side < 0 ? 'intake' : 'exhaust')
 		if (material.userData.height) material.userData.height.value = 0.025 - lift
 	})
-	return <mesh ref={mesh} geometry={geometry} material={material} position={[0.144 - (cylinder - 1) * 0.096 + dx, 0.305, side * 0.023]} />
+	return (
+		<mesh
+			ref={mesh}
+			geometry={geometry}
+			material={material}
+			position={[0.144 - (cylinder - 1) * 0.096 + dx, 0.305, side * 0.023]}
+			userData={{teardownId: 'valve-springs'}}
+		/>
+	)
 }
 function Hose({points, radius = 0.008, color = '#242e32'}: {points: [number, number, number][]; radius?: number; color?: string}) {
 	const geometry = useMemo(
@@ -139,6 +154,7 @@ function EngineDress({section}: {section: boolean}) {
 				]}
 				radius={0.006}
 			/>
+			<group userData={{teardownId: 'ignition-coils'}}>
 			{cylinders.map((c) => (
 				<Hose
 					key={`wire-${c}`}
@@ -157,6 +173,7 @@ function EngineDress({section}: {section: boolean}) {
 					</RoundedBox>
 				</group>
 			))}
+			</group>
 			{[-1, 1].map((side) => (
 				<group key={side} position={[side * 0.19, -0.085, side * 0.145]}>
 					<RoundedBox args={[0.11, 0.025, 0.1]} radius={0.009}>
@@ -196,7 +213,7 @@ function CylinderContents({angleRef, rpm, section}: {angleRef: RefObject<number>
 					<meshStandardMaterial transparent opacity={0.18} depthWrite={false} />
 				</mesh>
 			</group>
-			<group position={[0.144, 0.272, 0]} rotation-z={Math.PI}>
+			<group position={[0.144, 0.272, 0]} rotation-z={Math.PI} userData={{teardownId: 'ignition-coils'}}>
 				<mesh position-y={-0.018}>
 					<cylinderGeometry args={[0.005, 0.005, 0.028, 24]} />
 					<meshStandardMaterial color="#e5e7df" roughness={0.28} />
@@ -251,9 +268,10 @@ function BeltDrive({angleRef}: {angleRef: RefObject<number>}) {
 	})
 	return (
 		<group name="timing-chain-and-accessory-belt">
-			<mesh geometry={assets.belt}>
+			<mesh geometry={assets.belt} userData={{teardownId: 'accessory-drive'}}>
 				<meshStandardMaterial color="#242d30" roughness={0.82} />
 			</mesh>
+			<group userData={{teardownId: 'timing-chain'}}>
 			<instancedMesh ref={chain} args={[undefined, undefined, 128]} frustumCulled={false}>
 				<boxGeometry args={[0.004, 0.004, 0.003]} />
 				<meshStandardMaterial {...steel} />
@@ -268,6 +286,7 @@ function BeltDrive({angleRef}: {angleRef: RefObject<number>}) {
 					<meshStandardMaterial {...steel} />
 				</mesh>
 			))}
+			</group>
 		</group>
 	)
 }
@@ -277,15 +296,27 @@ export function CadEngine({
 	rpm,
 	mode,
 	explode = 0,
+	inspection,
 }: {
 	asset: GLTF
 	angleRef: RefObject<number>
 	rpm: number
 	mode: Mode
 	explode?: number
+	inspection?: PartInspection
 }) {
-	const scene = useMemo(() => cloneAsset(asset.scene, true), [asset])
+	const scene = useMemo(() => {
+		const clone = cloneAsset(asset.scene, true)
+		// Every CAD node belongs to one inspectable engine group (engine-parts.ts).
+		for (const node of clone.children) node.userData.teardownId = engineGroupOf(node.name) ?? undefined
+		return clone
+	}, [asset])
 	const frame = useRef<T.Group>(null)
+	const [root, setRoot] = useState<T.Group | null>(null)
+	const bindRoot = useCallback((group: T.Group | null) => {
+		frame.current = group
+		setRoot(group)
+	}, [])
 	const planes = useMemo(() => [new T.Plane(new T.Vector3(0, 0, -1), 0), new T.Plane(new T.Vector3(1, 0, 0), -0.096)], [])
 	useEffect(() => () => disposeAssetMaterials(scene), [scene])
 	useEffect(() => {
@@ -301,6 +332,8 @@ export function CadEngine({
 				}
 		})
 	}, [mode, scene, planes])
+	// After the section effect above, so highlight copies inherit the current clipping planes.
+	const handlers = useMeshPartInspection(root, inspection ?? {active: false, hovered: null, selected: null}, mode)
 	useFrame(() => {
 		if (frame.current) {
 			planes[0].setFromNormalAndCoplanarPoint(
@@ -349,7 +382,7 @@ export function CadEngine({
 		scene.userData.crankAngle = angleRef.current
 	})
 	return (
-		<group ref={frame} name="cad-engine" position={[I.engineCenterX, S.engine.crankY, 0]}>
+		<group ref={bindRoot} name="cad-engine" position={[I.engineCenterX, S.engine.crankY, 0]} {...handlers}>
 			<primitive object={scene} />
 			<group position-y={explode * 0.22}>
 				{([-1, 1] as const).map((side) => (

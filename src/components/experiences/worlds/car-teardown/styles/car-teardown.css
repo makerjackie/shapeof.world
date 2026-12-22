@@ -12,7 +12,8 @@
 	background: #07090b;
 	color: #f4f0e8;
 	--ct-bg: #07090b;
-	--ct-glass: rgba(14, 17, 20, 0.82);
+	/* Opaque enough to read without backdrop blur: blurring over a live WebGL canvas re-blurs every frame. */
+	--ct-glass: rgba(14, 17, 20, 0.88);
 	--ct-panel: #0e1114;
 	--ct-panel-2: #151a1e;
 	--ct-line: rgba(244, 240, 232, 0.12);
@@ -43,6 +44,29 @@
 .ct-canvas canvas {
 	outline: none;
 }
+/* The shell's opening poster, held in the same box and crop until the live first frame replaces it. */
+.ct-poster-hold {
+	position: absolute;
+	inset: 0;
+	z-index: 1;
+	pointer-events: none;
+	transition: opacity 0.5s ease;
+}
+.ct-poster-hold img {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+.ct-poster-hold.is-fading {
+	opacity: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+	.ct-poster-hold {
+		transition: none;
+	}
+}
 
 /* Shared glass surface. */
 .ct-hud,
@@ -57,8 +81,6 @@
 	background: var(--ct-glass);
 	border: 1px solid var(--ct-line);
 	border-radius: 12px;
-	-webkit-backdrop-filter: blur(12px);
-	backdrop-filter: blur(12px);
 	color: var(--ct-text);
 }
 
@@ -1017,31 +1039,131 @@
 	flex: 1;
 }
 
-/* Parts lists, cards and the steel legend (dormant in the current journey; kept dark if re-enabled). */
+/* Part inspection: list under the heading card, numbered markers and leaders, card on the right. */
 .ct-parts-list {
 	position: absolute;
 	left: var(--ct-edge);
-	top: 300px;
-	width: 220px;
+	top: calc(var(--ct-hud-bottom, 260px) + 10px);
+	width: 236px;
 	z-index: 5;
-	padding: 4px 10px;
+	padding: 2px 10px;
 }
 .ct-world .ct-parts-heading {
 	display: flex;
-	justify-content: space-between;
+	align-items: baseline;
+	gap: 8px;
 	width: 100%;
-	padding: 10px 0;
+	padding: 9px 0;
 	border: 0;
 	background: none;
 	font-size: 12px;
 }
-.ct-parts-heading span {
+.ct-parts-heading small {
+	flex: 1;
+	text-align: left;
 	color: var(--ct-faint);
+	font-size: 11px;
+}
+.ct-parts-heading span:last-child {
+	color: var(--ct-muted);
 }
 .ct-parts-items {
-	max-height: calc(100vh - 460px);
+	max-height: calc(100vh - var(--ct-hud-bottom, 260px) - 190px);
 	overflow: auto;
 	scrollbar-width: thin;
+	padding-bottom: 6px;
+}
+.ct-world .ct-parts-items button[data-in-view='false'] strong {
+	color: var(--ct-faint);
+}
+.ct-parts-hint {
+	margin: 6px 4px 2px;
+	color: var(--ct-faint);
+	font-size: 11px;
+	line-height: 1.5;
+}
+.ct-part-marker {
+	pointer-events: auto;
+	cursor: pointer;
+}
+.ct-part-labels .ct-part-marker circle {
+	fill: rgba(14, 17, 20, 0.78);
+	stroke: rgba(244, 240, 232, 0.55);
+	stroke-width: 1;
+	opacity: 1;
+}
+.ct-part-labels .ct-part-marker text {
+	fill: var(--ct-text);
+	font-size: 10px;
+	font-weight: 600;
+	pointer-events: none;
+}
+.ct-part-labels .ct-part-marker.is-hovered circle {
+	fill: var(--ct-accent);
+	stroke: var(--ct-accent);
+}
+.ct-part-labels .ct-part-marker.is-hovered text {
+	fill: var(--ct-on-accent);
+}
+.ct-part-leader {
+	pointer-events: auto;
+	cursor: pointer;
+}
+.ct-part-labels .ct-part-leader path {
+	fill: none;
+	stroke: var(--ct-accent);
+	stroke-width: 1;
+	opacity: 0.8;
+}
+.ct-part-labels .ct-part-leader circle {
+	fill: var(--ct-accent);
+	stroke: none;
+	opacity: 1;
+}
+.ct-part-label-text.is-left {
+	text-align: right;
+}
+.ct-part-label-text span {
+	color: var(--ct-accent-ink);
+	font-variant-numeric: tabular-nums;
+}
+.ct-part-source {
+	display: inline-block;
+	margin: 0 0 10px !important;
+	padding: 3px 8px;
+	border: 1px solid var(--ct-line-strong);
+	border-radius: 999px;
+	color: var(--ct-muted) !important;
+	font-size: 11px !important;
+	line-height: 1.5 !important;
+}
+.ct-part-source.is-procedural {
+	border-style: dashed;
+}
+.ct-part-works h3 {
+	margin: 14px 0 4px;
+	color: var(--ct-faint);
+	font-size: 11px;
+	font-weight: 500;
+	letter-spacing: 0.04em;
+}
+.ct-part-mates {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	margin-top: 8px;
+}
+.ct-world .ct-part-mates button {
+	padding: 4px 9px;
+	font-size: 11px;
+	border-radius: 999px;
+}
+.ct-part-limit {
+	margin-top: 10px;
+	padding-left: 10px;
+	border-left: 2px solid var(--ct-accent-line);
+	font-size: 12px !important;
+	line-height: 1.6 !important;
 }
 .ct-world .ct-parts-items button {
 	display: flex;
@@ -1100,7 +1222,7 @@
 .ct-part-card h2 {
 	font-size: 22px;
 	font-weight: 500;
-	margin: 18px 0 10px;
+	margin: 14px 0 8px;
 }
 .ct-part-card p {
 	color: var(--ct-muted);
@@ -1171,6 +1293,10 @@
 	display: none;
 }
 
+/* Immersive view: the shell hides every [data-experience-overlay]; the 3D section labels go with them. */
+.experience-page[data-overlays-hidden='true'] .ct-section-label {
+	display: none !important;
+}
 /* Capture is local to this world and hides the shell's remaining immersion buttons. */
 .ct-world.is-capture > :not(.ct-canvas) {
 	display: none !important;
@@ -1372,13 +1498,17 @@
 		transform: translateX(18px);
 	}
 	.ct-parts-list {
-		left: var(--ct-edge);
-		top: 250px;
-		width: 160px;
+		left: auto;
+		right: var(--ct-edge);
+		top: calc(var(--ct-hud-bottom, 230px) + 6px);
+		width: 180px;
 	}
 	.ct-parts-items {
 		display: none;
-		max-height: 220px;
+		max-height: 34vh;
+	}
+	.ct-parts-hint {
+		display: none;
 	}
 	.ct-parts-list.is-open .ct-parts-items {
 		display: block;

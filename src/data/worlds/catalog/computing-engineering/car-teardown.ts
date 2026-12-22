@@ -100,6 +100,13 @@ export default {
 				'A fictional 2.5-liter front-engine, rear-wheel-drive concept coupe using CarConcept bodywork and Innerscene engine parts. The measured 89 mm bore and 100 mm stroke give 2,488 cc. Tooth counts and timing are representative choices; physical RPM and screen slowdown are separate.',
 		},
 		{
+			label: '课堂讨论',
+			labelEn: 'For the classroom',
+			body: '1. 发动机保持 800 转/分，在“变速箱”里先挂 1 挡、再挂 3 挡：后轮转速从 56.8 变成 137 转/分，快了 2.41 倍。用零件卡里的齿数（1 挡 15→39，3 挡 26→28，主减速 11→41）算一算，这个倍数从哪里来？代价是什么？\n2. 在“转向”里把方向盘打到 540°：内侧前轮转 36.0°，外侧只转 25.7°。为什么两个前轮的转角不一样？切到差速器特写，左右后轮的转速差又是怎样被行星齿轮“吃掉”的？\n3. 在“悬架”里保持路坎高度不变，把阻尼从“软”换成“硬”再过一次坎：轮心曲线和车身曲线各有什么变化？车速 30 公里/时，后轮为什么总比前轮晚 0.336 秒？舒适和贴地之间，阻尼在取舍什么？',
+			bodyEn:
+				'1. Hold the engine at 800 rpm and, in the Gearbox view, shift from first to third: the rear wheels go from 56.8 to 137 rpm, 2.41 times faster. Using the tooth counts in the part cards (first 15→39, third 26→28, final drive 11→41), where does that factor come from, and what do you give up for it?\n2. In the Steering view, turn the wheel to 540°: the inner front wheel turns 36.0° but the outer only 25.7°. Why do the two front wheels need different angles? Switch to the differential close-up: how do the spider gears absorb the speed difference between the rear wheels?\n3. In the Suspension view, keep the bump height fixed and change the damping from soft to firm, then cross the bump again. How do the wheel and body curves change? At 30 km/h, why does the rear wheel always meet the bump 0.336 s after the front? What is the damping trading between comfort and grip?',
+		},
+		{
 			label: '模型边界',
 			labelEn: 'Model limits',
 			body: '发动机使用精确曲柄滑块、固定气门正时和示意点火提前；不计算燃烧压力。同步器转速匹配为运动学示意，锥齿轮不是生产用齿面。转向为理想阿克曼，不计轮胎侧偏。制动采用固定摩擦和 1 g 附着上限，间隙放大 20 倍；不模拟 ABS 控制器。悬架为线性两自由度四分之一车，不计侧倾和轮胎离地。车身材质不代表实测材料强度；拆解路径是展示排布，不是维修步骤。',

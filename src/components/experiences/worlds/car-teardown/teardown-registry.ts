@@ -1,6 +1,6 @@
 import { DETAIL_PARTS } from './detail-parts'
 import { ENGINE_PARTS } from './engine-parts'
-import { BODY_TEARDOWN } from './body-teardown'
+import { CONCEPT_BODY_TEARDOWN } from './concept-body'
 import { BRAKE_TEARDOWN, STEERING_TEARDOWN, SUSPENSION_TEARDOWN } from './road-teardown'
 import { DRIVETRAIN_TEARDOWN } from './drivetrain-teardown'
 import { ELECTRICAL_TEARDOWN } from './electrical-teardown'
@@ -8,7 +8,7 @@ import type { TeardownDefinition } from './teardown-types'
 import type { SystemId } from './parts'
 
 export const TEARDOWN_PARTS: Record<SystemId, readonly TeardownDefinition[]> = {
-	body: BODY_TEARDOWN,
+	body: CONCEPT_BODY_TEARDOWN,
 	powertrain: ENGINE_PARTS,
 	drivetrain: [
 		...DRIVETRAIN_TEARDOWN.map((p) =>

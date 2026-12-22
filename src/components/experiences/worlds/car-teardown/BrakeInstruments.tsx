@@ -92,6 +92,7 @@ export function BrakeInstruments({
 	return (
 		<aside
 			className={`ct-instruments ct-brake-panel ${open ? 'is-open' : ''}`}
+			data-experience-overlay="true"
 			aria-label={tx('制动仪表')}>
 			<button className="ct-panel-heading" onClick={() => setOpen(!open)} aria-expanded={open}>
 				<span>{tx('一脚下去，两片夹紧。')}</span>

@@ -162,7 +162,8 @@ export const VEHICLE_SPEC = {
 	},
 	electrical: {
 		voltage: 12,
-		alternatorPulleyRatio: 2.7,
+		// Measured CAD pulleys: 78 mm crank pulley / 38 mm alternator pulley (SOURCES.md).
+		alternatorPulleyRatio: 0.078 / 0.038,
 		batteryPosition: [1.75, 0.48, 0.55] as const,
 	},
 	explosion: {
@@ -627,6 +628,8 @@ export const ENGINE_EXPLOSION = {
 	'timing-cover': [0.35, 0, 0],
 	'timing-chain': [0.25, 0, 0],
 	flywheel: [-0.3, 0, 0],
+	'accessory-drive': [0.3, 0, -0.2],
+	'oil-filter': [0, -0.2, 0.3],
 } as const
 /** Round-two gearbox: illustrative construction dimensions; all lengths are metres. */
 export const TRANSMISSION_GEOMETRY = {

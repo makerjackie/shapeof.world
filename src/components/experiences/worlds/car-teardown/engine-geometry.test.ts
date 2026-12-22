@@ -133,9 +133,10 @@ describe('round-two casting cavities and disassembly', () => {
 		material.dispose()
 	})
 
-	it('exposes eighteen complete groups with reversible anchors and independent hardware offsets', () => {
-		expect(ENGINE_PARTS).toHaveLength(18)
-		expect(new Set(ENGINE_PARTS.map((part) => part.id)).size).toBe(18)
+	it('exposes twenty complete groups with reversible anchors and independent hardware offsets', () => {
+		// 18 original groups plus the CAD accessory drive and oil filter, which the installed engine shows.
+		expect(ENGINE_PARTS).toHaveLength(20)
+		expect(new Set(ENGINE_PARTS.map((part) => part.id)).size).toBe(20)
 		const ids = ENGINE_PARTS.flatMap((part) => part.partIds)
 		expect(new Set(ids).size).toBe(ids.length)
 		for (const part of ENGINE_PARTS) {

@@ -17,6 +17,8 @@ export function inspectionEvents(store: RootStore) {
 			return hits.filter((hit) => {
 				if (seen.has(hit.object.id)) return false
 				seen.add(hit.object.id)
+				// Three raycasts invisible objects; a hidden cover must not swallow the part behind it.
+				for (let o: typeof hit.object | null = hit.object; o; o = o.parent) if (!o.visible) return false
 				return true
 			})
 		},

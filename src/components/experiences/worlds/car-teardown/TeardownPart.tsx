@@ -184,6 +184,15 @@ export function TeardownPart({
 	useLayoutEffect(() => {
 		centerReady.current = false
 	}, [compact?.id, id, Boolean(definition), representative, systemActive])
+	// A hidden or unmounted view stops projecting; do not leave its last screen position marked visible.
+	const anchorsRef = context.anchorsRef
+	useEffect(() => {
+		if (!representative || !anchorsRef) return
+		if (!systemActive && anchorsRef.current[id]) anchorsRef.current[id].visible = false
+		return () => {
+			if (anchorsRef.current[id]) anchorsRef.current[id].visible = false
+		}
+	}, [systemActive, representative, anchorsRef, id])
 	useFrame(({ clock }) => {
 		if (!definition || !coordinates.current || !context.anchorsRef || !representative) return
 		if (clock.elapsedTime < nextProjection.current) return
