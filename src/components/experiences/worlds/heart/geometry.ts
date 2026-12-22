@@ -253,7 +253,7 @@ export function buildHeartRig(): HeartRig {
   //   LA=[-0.54,0.32,-0.35], Mitral=[-0.16,0.01,-0.21], LV=[0.39,-0.13,-0.12]
   //   Septum=[0.21,-0.25,0.15], Aortic=[-0.40,0.33,0.08], Pulm=[-0.28,0.64,0.42]
   const hraConductionGroup = new THREE.Group()
-  hraSlot.add(hraConductionGroup)
+  heroGroup.add(hraConductionGroup)
 
   const makeCondMat = () =>
     new THREE.MeshStandardMaterial({
@@ -334,21 +334,37 @@ export function buildHeartRig(): HeartRig {
 
   // Intracavity RBC Blood Flow strictly INSIDE the real HRA chambers!
   const hraFlowGroup = new THREE.Group()
-  hraSlot.add(hraFlowGroup)
+  heroGroup.add(hraFlowGroup)
 
   const hraDeoxCurve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(-0.76, 0.06, 0.02),   // RA
-    new THREE.Vector3(-0.44, -0.26, 0.20),  // Tricuspid
-    new THREE.Vector3(-0.04, -0.16, 0.34),  // RV apex
-    new THREE.Vector3(0.02, 0.14, 0.36),    // RV outflow
-    new THREE.Vector3(-0.24, 0.58, 0.40),   // Pulmonary valve
+    new THREE.Vector3(-0.76, 0.06, 0.02),
+    new THREE.Vector3(-0.44, -0.26, 0.20),
+    new THREE.Vector3(-0.04, -0.16, 0.34),
+    new THREE.Vector3(0.02, 0.14, 0.36),
+    new THREE.Vector3(-0.24, 0.58, 0.40),
   ])
   const hraOxCurve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(-0.52, 0.30, -0.32),  // LA
-    new THREE.Vector3(-0.18, 0.02, -0.20),  // Mitral
-    new THREE.Vector3(0.32, -0.18, -0.10),  // LV cavity
-    new THREE.Vector3(0.24, 0.04, -0.04),   // LV outflow
-    new THREE.Vector3(-0.34, 0.32, 0.06),   // Aortic valve
+    new THREE.Vector3(-0.52, 0.30, -0.32),
+    new THREE.Vector3(-0.18, 0.02, -0.20),
+    new THREE.Vector3(0.32, -0.18, -0.10),
+    new THREE.Vector3(0.24, 0.04, -0.04),
+    new THREE.Vector3(-0.34, 0.32, 0.06),
+  ])
+  const procDeoxCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-0.56, 1.48, -0.06),  // SVC
+    new THREE.Vector3(-0.56, 0.58, 0.06),   // RA
+    new THREE.Vector3(-0.42, 0.20, 0.08),   // Tricuspid
+    new THREE.Vector3(-0.34, -0.36, 0.10),  // RV
+    new THREE.Vector3(-0.14, 0.30, 0.24),   // Pulmonary valve
+    new THREE.Vector3(0.08, 0.94, 0.14),    // Pulmonary trunk
+  ])
+  const procOxCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0.86, 0.68, -0.20),   // Pulmonary vein
+    new THREE.Vector3(0.46, 0.60, -0.10),   // LA
+    new THREE.Vector3(0.36, 0.22, -0.06),   // Mitral
+    new THREE.Vector3(0.36, -0.44, -0.04),  // LV
+    new THREE.Vector3(0.11, 0.32, -0.02),   // Aortic valve
+    new THREE.Vector3(0.18, 1.24, -0.08),   // Aortic arch
   ])
 
   const rbcCount = 180
@@ -514,15 +530,15 @@ export function buildHeartRig(): HeartRig {
   // Procedural Coronary Tree (only visible in procedural mode so ZERO floating tubes on HRA!)
   const procCoronaryGroup = new THREE.Group()
   proceduralGroup.add(procCoronaryGroup)
-  const makeCorMat = () => new THREE.MeshPhysicalMaterial({ color: 0xe24c4c, roughness: 0.44, clearcoat: 0.25, emissive: new THREE.Color(0x280508), emissiveIntensity: 0.35 })
+  const makeCorMat = () => new THREE.MeshPhysicalMaterial({ color: 0xd84646, roughness: 0.46, clearcoat: 0.2, emissive: new THREE.Color(0x280508), emissiveIntensity: 0.35, clippingPlanes: [clipPlane] })
   const ladMat = makeCorMat()
   const rcaMat = makeCorMat()
   const lcxMat = makeCorMat()
-  const ladMain = createTubeFromPoints([[0.06, 0.30, 0.46], [0.10, -0.02, 0.56], [0.16, -0.36, 0.50], [0.28, -0.74, 0.36]], 0.022, ladMat, 22, 7)
+  const ladMain = createTubeFromPoints([[0.02, 0.24, 0.36], [0.06, -0.06, 0.40], [0.12, -0.40, 0.34], [0.22, -0.76, 0.22]], 0.017, ladMat, 22, 7)
   tagPickable(ladMain, 'lad', pickables)
-  const rcaMain = createTubeFromPoints([[-0.08, 0.30, 0.44], [-0.42, 0.24, 0.46], [-0.70, 0.02, 0.32], [-0.62, -0.34, 0.24]], 0.022, rcaMat, 22, 7)
+  const rcaMain = createTubeFromPoints([[-0.10, 0.24, 0.34], [-0.44, 0.16, 0.36], [-0.66, -0.08, 0.24], [-0.56, -0.42, 0.16]], 0.017, rcaMat, 22, 7)
   tagPickable(rcaMain, 'rca', pickables)
-  const lcxMain = createTubeFromPoints([[0.08, 0.30, 0.40], [0.44, 0.22, 0.40], [0.76, 0.04, 0.24], [0.80, -0.22, 0.00]], 0.021, lcxMat, 22, 7)
+  const lcxMain = createTubeFromPoints([[0.08, 0.24, 0.32], [0.42, 0.18, 0.30], [0.68, -0.04, 0.16], [0.70, -0.28, -0.04]], 0.016, lcxMat, 22, 7)
   tagPickable(lcxMain, 'lcx', pickables)
   procCoronaryGroup.add(ladMain, rcaMain, lcxMain)
 
@@ -679,7 +695,7 @@ export function buildHeartRig(): HeartRig {
     updateValve(valves.aortic, frame.aorticOpen, frame.s2Flash, flags.selectedPart === 'aortic')
 
     // Electrical conduction wave inside real HRA heart
-    hraConductionGroup.visible = flags.showConduction
+    hraConductionGroup.visible = flags.showConduction && isHra
     if (flags.showConduction) {
       const c = frame.conduction
       condMats.sa.emissiveIntensity = 0.25 + c.sa * 2.5
@@ -715,7 +731,7 @@ export function buildHeartRig(): HeartRig {
       for (let i = 0; i < rbcCount; i++) {
         const isOx = i >= half
         const u = ((rbcPhases[i] + (isOx ? flowOffsets.ox : flowOffsets.deox)) % 1 + 1) % 1
-        const curve = isOx ? hraOxCurve : hraDeoxCurve
+        const curve = isHra ? (isOx ? hraOxCurve : hraDeoxCurve) : (isOx ? procOxCurve : procDeoxCurve)
         curve.getPointAt(u, tmpPos)
         curve.getTangentAt(u, tmpTan)
         tmpPos.x += rbcJitter[i * 3]

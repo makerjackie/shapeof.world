@@ -65,7 +65,7 @@ export function HeartWorld({ controls }: { controls: ExperienceControls }) {
   const [ecgSource, setEcgSource] = useState<'live' | 'ptbxl'>('live')
   const [panelOpen, setPanelOpen] = useState(() => (typeof window !== 'undefined' ? window.innerWidth >= 1340 : false))
   const [hudHidden, setHudHidden] = useState(false)
-  const [anatomyMode, setAnatomyMode] = useState<'hra' | 'procedural'>('hra')
+  const [anatomyMode, setAnatomyMode] = useState<'hra' | 'procedural'>('procedural')
   const [hraReady, setHraReady] = useState(false)
   const [resetNonce, setResetNonce] = useState(0)
   const [rbcT, setRbcT] = useState(0)
@@ -539,7 +539,16 @@ export function HeartWorld({ controls }: { controls: ExperienceControls }) {
                       style={{ width: '100%', marginBottom: 6 }}
                       aria-pressed={anatomyMode === 'hra'}
                       onClick={() => {
-                        setAnatomyMode((m) => (m === 'hra' ? 'procedural' : 'hra'))
+                        setAnatomyMode((m) => {
+                          const next = m === 'hra' ? 'procedural' : 'hra'
+                          setState((prev) => ({
+                            ...prev,
+                            cut: next === 'hra'
+                              ? { preset: 'whole', ...CUT_PRESET_ANGLES.whole }
+                              : { preset: 'coronal', ...CUT_PRESET_ANGLES.coronal },
+                          }))
+                          return next
+                        })
                         interact()
                       }}
                     >

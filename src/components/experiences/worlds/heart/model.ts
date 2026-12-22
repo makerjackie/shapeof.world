@@ -189,7 +189,7 @@ export const CUT_PRESETS: ReadonlyArray<CutPreset> = [
 ]
 
 export const CUT_PRESET_ANGLES: Record<Exclude<CutPreset, 'custom'>, Omit<CutPlaneState, 'preset'>> = {
-  coronal: { azimuthDeg: 10, tiltDeg: 4, depth: 0.36 },
+  coronal: { azimuthDeg: 10, tiltDeg: 4, depth: 0.22 },
   'four-chamber': { azimuthDeg: 24, tiltDeg: -14, depth: 0.22 },
   sagittal: { azimuthDeg: -78, tiltDeg: 4, depth: 0.0 },
   transverse: { azimuthDeg: 0, tiltDeg: 80, depth: 0.06 },

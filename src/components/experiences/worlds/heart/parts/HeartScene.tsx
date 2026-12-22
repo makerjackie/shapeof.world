@@ -25,8 +25,8 @@ interface HeartSceneProps {
   onHraReady: (ready: boolean) => void
 }
 
-const CUTAWAY_CAM = new THREE.Vector3(0.45, 0.28, 4.95)
-const CUTAWAY_TARGET = new THREE.Vector3(0.0, -0.02, 0.0)
+const CUTAWAY_CAM = new THREE.Vector3(0.55, 0.34, 7.15)
+const CUTAWAY_TARGET = new THREE.Vector3(0.0, 0.16, 0.0)
 const CIRC_CAM = new THREE.Vector3(0.2, 0.15, 10.6)
 const CIRC_TARGET = new THREE.Vector3(0.0, 0.0, 0.0)
 
@@ -123,7 +123,7 @@ export function HeartScene({
 
     const aspect = width / height
     const portraitScale = aspect < 0.85 ? Math.min(1.8, 0.96 / Math.max(0.45, aspect)) : 1
-    const camera = new THREE.PerspectiveCamera(35, aspect, 0.08, 60)
+    const camera = new THREE.PerspectiveCamera(35, aspect, 0.04, 60)
     camera.position.set(CUTAWAY_CAM.x * portraitScale, CUTAWAY_CAM.y, CUTAWAY_CAM.z * portraitScale)
 
     const orbit = new OrbitControls(camera, renderer.domElement)
@@ -345,8 +345,11 @@ export function HeartScene({
       if (st.view === 'rbc-ride') {
         orbit.enabled = false
         heart.rbcRideCurve.getPointAt(rbcLoopT, ridePos)
-        heart.rbcRideCurve.getPointAt((rbcLoopT + 0.035) % 1, rideAhead)
-        camera.position.lerp(ridePos, Math.min(1, dt * 6 + 0.08))
+        heart.rbcRideCurve.getPointAt((rbcLoopT + 0.05) % 1, rideAhead)
+        // Float slightly anterior-outward from the centerline so camera glides cleanly without clipping vessel walls
+        ridePos.z += 0.95
+        ridePos.y += 0.12
+        camera.position.lerp(ridePos, Math.min(1, dt * 5 + 0.08))
         camera.lookAt(rideAhead)
       } else {
         orbit.enabled = true
