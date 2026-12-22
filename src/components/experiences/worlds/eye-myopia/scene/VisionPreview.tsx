@@ -548,7 +548,7 @@ export function VisionPreview({
 
         <div className="eym-vision-badge eym-badge-right">
           <span className="eym-badge-kicker">
-            {tx(correction === 'none' ? '当前未矫正' : correction === 'glasses' ? '框架镜片矫正' : correction === 'orthok' ? 'OK 镜塑形后' : '激光切削后')}
+            {tx(correction === 'none' ? (splitVision ? '框架镜片矫正' : '当前未矫正') : correction === 'glasses' ? '框架镜片矫正' : correction === 'orthok' ? 'OK 镜塑形后' : '激光切削后')}
           </span>
           <strong>{active.acuity.snellen}</strong>
           <small>{formatDiopter(active.residualDefocusD)} · {active.blurArcmin.toFixed(0)}&prime;</small>

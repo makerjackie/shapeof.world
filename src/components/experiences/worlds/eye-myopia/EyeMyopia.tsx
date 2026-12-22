@@ -257,7 +257,7 @@ export function EyeMyopia({ controls }: { controls: ExperienceControls }) {
             correction={state.correction}
             axisDeg={state.axisDeg}
             uncorrected={result.uncorrectedSummary}
-            active={result.summary}
+            active={state.correction === 'none' && state.splitVision ? result.correctedSummary : result.summary}
             onSceneChange={(visionScene) => patch({ visionScene })}
             onSplitChange={(splitVision) => patch({ splitVision })}
             onCopyLink={copyShareLink}

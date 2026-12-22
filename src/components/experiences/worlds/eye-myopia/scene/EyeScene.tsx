@@ -36,9 +36,11 @@ interface EyeSceneProps {
   onDiveRetina: () => void
 }
 
+let _cachedFundusTex: THREE.CanvasTexture | null = null
 function createFundusTexture(): THREE.CanvasTexture {
-  const w = 1024
-  const h = 512
+  if (_cachedFundusTex) return _cachedFundusTex
+  const w = 512
+  const h = 256
   const canvas = document.createElement('canvas')
   canvas.width = w
   canvas.height = h
@@ -53,7 +55,7 @@ function createFundusTexture(): THREE.CanvasTexture {
   ctx.fillRect(0, 0, w, h)
 
   // Subtle choroidal vascular striations (organic marbled depth)
-  for (let i = 0; i < 90; i++) {
+  for (let i = 0; i < 42; i++) {
     const y0 = (i / 90) * h
     ctx.strokeStyle = i % 3 === 0 ? 'rgba(92, 34, 28, 0.28)' : 'rgba(20, 8, 10, 0.24)'
     ctx.lineWidth = 2 + (i % 5)
@@ -66,34 +68,34 @@ function createFundusTexture(): THREE.CanvasTexture {
   // Macula lutea warm amber glow near posterior pole
   const macX = w * 0.52
   const macY = h * 0.50
-  const macGlow = ctx.createRadialGradient(macX, macY, 6, macX, macY, 128)
+  const macGlow = ctx.createRadialGradient(macX, macY, 3, macX, macY, 64)
   macGlow.addColorStop(0, 'rgba(255, 198, 102, 0.38)')
   macGlow.addColorStop(0.32, 'rgba(186, 86, 48, 0.22)')
   macGlow.addColorStop(1, 'rgba(59, 21, 20, 0)')
   ctx.fillStyle = macGlow
   ctx.beginPath()
-  ctx.arc(macX, macY, 128, 0, Math.PI * 2)
+  ctx.arc(macX, macY, 64, 0, Math.PI * 2)
   ctx.fill()
 
   // Brighter fovea centralis pinpoint highlight
-  const fovGlow = ctx.createRadialGradient(macX, macY, 1, macX, macY, 18)
+  const fovGlow = ctx.createRadialGradient(macX, macY, 1, macX, macY, 10)
   fovGlow.addColorStop(0, 'rgba(255, 224, 150, 0.55)')
   fovGlow.addColorStop(1, 'rgba(255, 180, 90, 0)')
   ctx.fillStyle = fovGlow
   ctx.beginPath()
-  ctx.arc(macX, macY, 18, 0, Math.PI * 2)
+  ctx.arc(macX, macY, 10, 0, Math.PI * 2)
   ctx.fill()
 
   // Optic disc (pale warm cream glow slightly nasal)
   const discX = w * 0.36
   const discY = h * 0.52
-  const discGlow = ctx.createRadialGradient(discX, discY, 4, discX, discY, 42)
+  const discGlow = ctx.createRadialGradient(discX, discY, 2, discX, discY, 22)
   discGlow.addColorStop(0, 'rgba(245, 214, 156, 0.65)')
   discGlow.addColorStop(0.55, 'rgba(202, 134, 82, 0.28)')
   discGlow.addColorStop(1, 'rgba(120, 56, 36, 0)')
   ctx.fillStyle = discGlow
   ctx.beginPath()
-  ctx.arc(discX, discY, 42, 0, Math.PI * 2)
+  ctx.arc(discX, discY, 22, 0, Math.PI * 2)
   ctx.fill()
 
   // Recursive organic retinal vessel tree radiating from optic disc
@@ -119,23 +121,13 @@ function createFundusTexture(): THREE.CanvasTexture {
 
   const trunks = [-1.25, -0.78, -0.35, 0.35, 0.82, 1.32, 2.35, -2.4]
   trunks.forEach((a, i) => {
-    drawBranch(discX, discY, a, 86 + (i % 3) * 16, i % 2 === 0 ? 4.4 : 3.4, 4, i % 2 === 0)
+    drawBranch(discX, discY, a, 46 + (i % 3) * 8, i % 2 === 0 ? 2.6 : 2.0, 4, i % 2 === 0)
   })
 
-  // Micro grain so smooth bowl reads like a real biomedical image
-  const img = ctx.getImageData(0, 0, w, h)
-  const d = img.data
-  for (let i = 0; i < d.length; i += 4) {
-    const n = (((i * 2654435761) >>> 24) - 128) * 0.055
-    d[i] = Math.max(0, Math.min(255, d[i] + n))
-    d[i + 1] = Math.max(0, Math.min(255, d[i + 1] + n))
-    d[i + 2] = Math.max(0, Math.min(255, d[i + 2] + n))
-  }
-  ctx.putImageData(img, 0, 0)
-
-  const tex = new THREE.CanvasTexture(canvas)
+    const tex = new THREE.CanvasTexture(canvas)
   tex.colorSpace = THREE.SRGBColorSpace
   tex.needsUpdate = true
+  _cachedFundusTex = tex
   return tex
 }
 
@@ -265,12 +257,12 @@ function OpticalAxisRuler({
   axialLengthMm,
   focusZMm,
   focusOffsetMm,
-  cleanMode,
+  showTags,
 }: {
   axialLengthMm: number
   focusZMm: number
   focusOffsetMm: number
-  cleanMode: boolean
+  showTags: boolean
 }) {
   // Position neatly BELOW globe bottom with zero overlap against bottom-left telemetry pill!
   const y = -2.14
@@ -331,7 +323,7 @@ function OpticalAxisRuler({
       />
 
       {/* Minimal Swiss hairline callout labels (hidden in clean poster mode) */}
-      {!cleanMode && (
+      {showTags && (
         <>
           <Html position={[corneaX, y - 0.18, 0]} center distanceFactor={11} style={{ pointerEvents: 'none' }}>
             <div className="eym-3d-tag eym-3d-cyan">0 mm</div>
@@ -376,12 +368,6 @@ function EyeRig({
   const summary = result.summary
   const geom = useMemo(() => navarroAccommodationGeometry(summary.effectiveAccommodationD), [summary.effectiveAccommodationD])
   const fundusTex = useMemo(() => createFundusTexture(), [])
-
-  useEffect(() => {
-    return () => {
-      fundusTex.dispose()
-    }
-  }, [fundusTex])
 
   useEffect(() => {
     const cam = camera as THREE.PerspectiveCamera
@@ -647,7 +633,7 @@ function EyeRig({
         axialLengthMm={axialLengthMm}
         focusZMm={summary.imageFocusZMm}
         focusOffsetMm={summary.focusOffsetMm}
-        cleanMode={cleanMode}
+        showTags={!cleanMode && size.width >= 640}
       />
 
       {/* Primary Gold Ray Bundle (Y-Z camera plane) */}
@@ -754,9 +740,10 @@ function EyeRig({
 }
 
 export function EyeScene(props: EyeSceneProps) {
+  const isMobile = typeof window !== 'undefined' && window.innerWidth <= 768
   return (
     <Canvas
-      dpr={[1, 2]}
+      dpr={isMobile ? [1, 1.35] : [1, 2]}
       camera={{ fov: 36, near: 0.1, far: 80, position: [0.42, 0.72, 8.15] }}
       gl={{ antialias: true, alpha: false, powerPreference: 'high-performance', preserveDrawingBuffer: true }}
       style={{ width: '100%', height: '100%', display: 'block', background: '#07090b' }}
