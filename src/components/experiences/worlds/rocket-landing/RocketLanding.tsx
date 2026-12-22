@@ -16,7 +16,7 @@ import { ownsExperienceStageInput } from '~/components/experiences/experience-in
 import { useIncomingShareState, useShareableState, useShareCapture } from '~/components/experiences/useShareableState'
 import { useI18n } from '~/i18n/index'
 import { useExperienceI18n } from '~/i18n/experience'
-import { readBoolean, readNumber, type ShareState } from '~/lib/share-state'
+import { readBoolean, readNumber, readOption, type ShareState } from '~/lib/share-state'
 
 import { ClassroomCard } from './ClassroomCard'
 import { classroomQuestions, type ClassroomMoment, type ClassroomQuestion } from './classroom'
@@ -199,21 +199,25 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
   const loopWindow = useMemo<LoopWindow>(() => ({ start: touchdown - LOOP_BEFORE, end: touchdown + LOOP_AFTER }), [touchdown])
   const incoming = useIncomingShareState()
   const pilotLink = useMemo(() => readPilotLink(incoming), [incoming])
-  const shared = incoming.t !== undefined || pilotLink !== null
+  const shared = 't' in incoming || pilotLink !== null
   const [openingTime] = useState(() => touchdown + (isPortrait() ? OPENING_PORTRAIT : OPENING_LANDSCAPE))
   const initialTime = readNumber(incoming, 't', openingTime, { min: 0, max: mission.duration })
   const initialLoop = readBoolean(incoming, 'loop', !shared || initialTime >= loopWindow.start - 1e-6)
-  const camIn = incoming.cam ? CAMERA_ALIASES[incoming.cam] : undefined
+  // Through readOption: looking the raw string up directly would find `constructor` and friends too.
+  const camKey = readOption(incoming, 'cam', Object.keys(CAMERA_ALIASES), '')
+  const camIn = camKey ? CAMERA_ALIASES[camKey] : undefined
   const inLanding = initialTime >= loopWindow.start - 1e-6
   const initialAuto = camIn === 'auto' || (!camIn && !shared)
   // A ship camera asked for outside the landing seconds falls back to the free camera.
   const initialCamera: CameraMode =
     camIn && camIn !== 'auto' && (inLanding || !SHIP_SHOTS.has(camIn)) ? camIn : inLanding ? 'legs' : 'orbit'
-  const initialPanel: GuidePanel = readBoolean(incoming, 'f', false) ? 'forces' : incoming.cmp !== undefined ? 'compare' : 'none'
+  const compareIn = readOption(incoming, 'cmp', ['none', 'w', ...COMPARE_OFFSETS.map(String)], 'none')
+  const initialPanel: GuidePanel = readBoolean(incoming, 'f', false) ? 'forces' : compareIn !== 'none' ? 'compare' : 'none'
   // `cmp:w` opens the window page; `cmp:0.5/1/2` the held-throttle page with that offset.
-  const initialView: CompareView = incoming.cmp !== undefined && incoming.cmp !== 'w' ? 'fixed' : 'window'
-  const initialOffset: CompareOffset = COMPARE_OFFSETS.find((value) => value === Number(incoming.cmp)) ?? 1
-  const initialQuestion = questions.find((q) => String(q.id) === incoming.q)?.id ?? null
+  const initialView: CompareView = compareIn !== 'none' && compareIn !== 'w' ? 'fixed' : 'window'
+  const initialOffset: CompareOffset = COMPARE_OFFSETS.find((value) => String(value) === compareIn) ?? 1
+  const questionIn = readOption(incoming, 'q', questions.map((q) => String(q.id)), '')
+  const initialQuestion = questions.find((q) => String(q.id) === questionIn)?.id ?? null
 
   const timeRef = useRef(initialTime)
   const [time, setTime] = useState(initialTime)
@@ -425,9 +429,9 @@ export function RocketLanding({ controls, label }: { controls: ExperienceControl
   // A shared free view, once the scene can take it.
   useEffect(() => {
     if (firstFrameMs === null || initialCamera !== 'orbit') return
-    const azimuth = Number(incoming.va)
-    const elevation = Number(incoming.ve)
-    const distance = Number(incoming.vd)
+    const azimuth = readNumber(incoming, 'va', NaN, { min: -360, max: 360 })
+    const elevation = readNumber(incoming, 've', NaN, { min: -90, max: 90 })
+    const distance = readNumber(incoming, 'vd', NaN, { min: 8, max: 250_000 })
     if (![azimuth, elevation, distance].every(Number.isFinite)) return
     ;(sceneHandle.current as ViewHandle | null)?.setFreeView?.({ azimuth, elevation, distance })
     // Only once, when the first frame is up.
