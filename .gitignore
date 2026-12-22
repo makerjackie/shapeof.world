@@ -89,3 +89,6 @@ infra/press/kits/*/covers/
 # Local private folder (topic plans, internal notes, release records).
 # Never committed; see AGENTS.md.
 /private/
+
+# Large world files live in R2; put copies here for local development (see src/worker/world-assets.ts).
+/public/assets/tiangong/v1

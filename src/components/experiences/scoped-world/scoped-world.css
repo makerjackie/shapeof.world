@@ -1,2 +1,3 @@
 .scoped-world-stage { position: absolute; inset: var(--experience-safe-top, 78px) 0 0; overflow: hidden; contain: layout style; container-type: size; }
+.scoped-world-stage[data-full-bleed],
 .experience-page[data-overlays-hidden='true'] .scoped-world-stage { inset: 0; }

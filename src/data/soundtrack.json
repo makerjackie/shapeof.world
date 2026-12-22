@@ -102,6 +102,17 @@
       "bpm": 64,
       "version": "v1"
     },
+    "two-orbits": {
+      "code": "COS-C03",
+      "title": {
+        "zh": "两圈之后",
+        "en": "After Two Orbits"
+      },
+      "role": "world-theme",
+      "category": "cosmos",
+      "bpm": 100,
+      "version": "v1"
+    },
     "orbital-garden": {
       "code": "COS-B01",
       "title": {
@@ -656,6 +667,7 @@
     ]
   },
   "overrides": {
+    "tiangong": "two-orbits",
     "black-hole-flyby": "invisible-halo",
     "solar-system": "orbital-garden",
     "aurora": "bent-light",

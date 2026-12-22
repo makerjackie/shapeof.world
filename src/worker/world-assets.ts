@@ -1,5 +1,5 @@
 /** Versioned directories of large world files (models, HDRs, decoders) kept in R2 instead of Git. */
-const PREFIXES = ['car-teardown/v2/']
+const PREFIXES = ['car-teardown/v2/', 'tiangong/v1/']
 
 type AssetBucket = Pick<R2Bucket, 'get'>
 

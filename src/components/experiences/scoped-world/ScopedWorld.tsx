@@ -15,10 +15,12 @@ type Props = {
   mount: (environment: ReturnType<typeof createScopedRuntime>['environment']) => void
   audio?: boolean
   nativeLocale?: boolean
+  /** Let the picture run under the site header. Controls then start at --experience-safe-top. */
+  fullBleed?: boolean
   dictionary: Record<string, string>
 }
 
-export function ScopedWorld({ id, label, controls, html, css, mount, dictionary, audio = false, nativeLocale = false }: Props) {
+export function ScopedWorld({ id, label, controls, html, css, mount, dictionary, audio = false, nativeLocale = false, fullBleed = false }: Props) {
   const host = useRef<HTMLDivElement>(null)
   const interaction = useRef(controls.registerInteraction)
   interaction.current = controls.registerInteraction
@@ -64,5 +66,5 @@ export function ScopedWorld({ id, label, controls, html, css, mount, dictionary,
   useEffect(() => {
     if (nativeLocale) host.current?.shadowRoot?.dispatchEvent(new CustomEvent('host-language', { detail: locale }))
   }, [nativeLocale, locale])
-  return <div ref={host} className="scoped-world-stage" data-world={id} aria-label={label} />
+  return <div ref={host} className="scoped-world-stage" data-world={id} data-full-bleed={fullBleed || undefined} aria-label={label} />
 }

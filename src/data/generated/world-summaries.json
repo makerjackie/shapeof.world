@@ -1257,5 +1257,37 @@
     "evidence": "modeled",
     "accent": "#9ad9df",
     "posterPosition": "50% 55%"
+  },
+  {
+    "id": "tiangong",
+    "index": "44",
+    "poster": "/assets/posters/tiangong.webp",
+    "posterMobile": "/assets/posters/mobile/tiangong.webp",
+    "posterDesktop": "/assets/posters/desktop/tiangong.webp",
+    "title": "中国空间站",
+    "posterTitle": "中国空间站",
+    "posterHook": "飘进三个舱，拆开整座天宫，再给它拍一张全身照。",
+    "question": "住在天宫里是什么样？",
+    "topicLabel": "载人航天",
+    "translations": {
+      "en": {
+        "title": "Tiangong Space Station",
+        "posterTitle": "Tiangong Space Station",
+        "posterHook": "Float through three modules, take the whole station apart, then get it all in one photo.",
+        "question": "What is it like to live aboard Tiangong?",
+        "topicLabel": "human spaceflight"
+      }
+    },
+    "primaryCategoryId": "cosmos-motion",
+    "additionalCategoryIds": [
+      "machines-mechanisms"
+    ],
+    "renderer": "tiangong",
+    "runtime": "scene-3d",
+    "difficulty": "intro",
+    "duration": 600,
+    "evidence": "compiled",
+    "accent": "#ffb468",
+    "posterPosition": "58% 50%"
   }
 ]

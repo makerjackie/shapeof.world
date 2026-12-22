@@ -24,6 +24,15 @@ export type ChangelogRelease = {
 
 export const changelogReleases: readonly ChangelogRelease[] = [
   {
+    id: '2026-12-22-tiangong',
+    date: '2026-12-22',
+    title: '新世界：中国空间站',
+    titleEn: 'New world: Tiangong Space Station',
+    body: '绕着天宫转一圈，飘进天和、问天、梦天和节点舱，看跑台、太空厨房和实验柜，每件设备都能对照实拍。也可以拆开整座空间站，回看它怎样建成，或者像神舟十六号那样绕飞拍一张全身照。另外，隐藏界面后按 Esc 就能恢复。',
+    bodyEn: 'Circle the Chinese space station and float through Tianhe, Wentian, Mengtian and the node. See the treadmill, the galley and the science racks, each next to a real photo. Take the station apart, watch it being built, or fly around it and take the full photo as Shenzhou-16 did. Also, Esc now brings back hidden controls.',
+    worldIds: ['tiangong'],
+  },
+  {
     id: '2026-12-21-earth-local-time',
     date: '2026-12-21',
     title: '交互地球仪按当地时间显示昼夜',

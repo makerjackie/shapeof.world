@@ -1,0 +1,249 @@
+<div id="tg" data-view="0" class="first">
+<main id="space">
+ <div id="sky"></div>
+ <canvas id="world" tabindex="0" aria-label="中国空间站三维视图，拖动环绕，双指或滚轮缩放"></canvas>
+ <div id="shade"></div>
+ <div id="gates"></div>
+ <div id="beacons"></div>
+ <div id="loader" role="status"><span></span><b>正在进入轨道</b></div>
+ <div id="fail" hidden><b>三维视图暂时无法启动</b><p>请使用支持 WebGL 2 的浏览器。</p><button id="backupGallery">资料与影像</button><button id="reload">重新加载</button></div>
+ <div id="mast"></div>
+ <section id="intro" data-section="0">
+  <div class="kicker"><i></i> TIANGONG <span></span> 2023.10.30</div>
+  <h1>中国空间站</h1>
+  <p>回家前多飞两圈，回头拍下天宫。</p>
+  <div class="start"><button class="action" id="board" data-i="gate">进舱看看</button><button id="aim" data-i="camera">给天宫拍照</button></div>
+ </section>
+ <section id="inspect" hidden>
+  <div class="kicker"><i></i><span id="seq"></span></div>
+  <h2 id="itemName"></h2><span class="en" id="itemEn"></span>
+  <div class="measure"><strong id="number"></strong><span id="unit"></span></div>
+  <p id="bio"></p>
+  <div class="pager">
+   <button data-i="left" id="prev" aria-label="上一个部位"></button>
+   <button data-i="right" id="next" aria-label="下一个部位"></button>
+   <button id="enter" class="enter" data-i="gate">入舱</button>
+   <button id="see" class="enter" aria-label="查看实拍或构型图" title="实拍与构型图" data-i="book"></button>
+   <button id="back" data-i="x" aria-label="返回全景" title="返回全景"></button>
+  </div>
+  <button id="analyse" class="link-action" data-i="split">分段拆解</button>
+  <button hidden id="dispatch" class="link-action" data-i="play">演示货物出舱</button>
+ </section>
+ <section id="payload" hidden>
+  <div class="kicker"><i></i> 梦天货物出舱 <span id="cargoStep"></span></div>
+  <h2 id="phaseTitle"></h2>
+  <p id="phaseCopy"></p>
+  <div id="interlock"><span id="inner"></span><span id="outer"></span></div>
+  <div class="pager">
+   <button id="section" class="enter" data-i="gate">看外观</button>
+   <button id="cargoPhoto" data-i="book" aria-label="查看地面试验图"></button>
+   <button id="returnMT" data-i="x" aria-label="返回梦天"></button>
+  </div>
+  <small>机构简化演示，止于机械臂接手前。</small>
+ </section>
+ <div id="flow" class="card" hidden>
+  <button id="flowPlay" data-i="play" aria-label="演示货物出舱"></button>
+  <div class="track"><input type="range" min="0" max="1" step=".001" aria-label="货物出舱进度" id="payloadAt" value="0"></div>
+  <button id="flowNext" data-i="next" aria-label="下一步"></button>
+ </div>
+ <section id="history" data-section="1" hidden>
+  <div id="event">
+   <div class="kicker"><i></i><time></time><button id="diagram" data-i="book">对照组装图</button></div>
+   <h2></h2><p></p>
+  </div>
+  <div class="transport card">
+   <button id="animate" aria-label="播放建造历程" data-i="play"></button>
+   <div class="track">
+    <input type="range" id="build" aria-label="建造进度" min="0" max="5" step=".001" value="0">
+    <div id="stops"></div>
+   </div>
+   <button id="skip" aria-label="下一步" data-i="next"></button>
+  </div>
+  <div id="brief">仅示三舱建造，最后一幕还原绕飞时的来访飞船。</div>
+ </section>
+ <section id="inside" data-section="2" hidden>
+  <div id="room" class="card">
+   <div class="room-tabs" role="group" aria-label="切换舱段">
+    <button data-room="0">天和</button><button data-room="1">问天</button><button data-room="2">梦天</button><button data-room="3" aria-label="进入天和节点舱">节点舱</button>
+   </div>
+   <button data-i="info" id="roomInfo" aria-label="查看舱内介绍" aria-expanded="false"></button>
+   <button id="listGear" aria-label="舱内设备索引" aria-expanded="false" data-i="list">设备</button>
+   <button id="scope" aria-pressed="false" hidden><b>360°</b><span>精看</span></button>
+   <div id="roomText" hidden><b></b><p></p><button class="link-action" id="roomPhoto" data-i="book">查看在轨实拍</button><a class="link-action" id="nodePaper" hidden target="_blank" rel="noreferrer">构型论文 ↗</a></div>
+   <div id="gear" class="card" hidden></div>
+  </div>
+  <button id="cabinMark" title="对照舱内实拍与模型"><i></i>设备位置与外形为示意<span>看对照</span></button>
+  <div id="pedals">
+   <button id="joystick" aria-label="拖动摇杆移动" title="拖动移动"><i></i><i></i><i></i><i></i><em></em></button>
+   <div id="steer"><b>自由漫游</b><span>WASD 移动　Q 降 E 升</span><span>左手移动　右手环顾</span></div>
+  </div>
+  <button id="navMap" class="card" aria-label="沿通道回节点舱" title="舱内朝向示意 · 点此返回节点舱">
+   <svg viewBox="0 0 172 86" aria-hidden="true">
+    <g id="mapPath"><path d="M32 25H140M86 24V65" stroke="#a5b7c9" stroke-width="5"/>
+     <g fill="#26323f" stroke="#d2e0ed" stroke-width="1.1">
+      <rect x="30" y="20" width="40" height="10" rx="4"/><rect x="102" y="20" width="40" height="10" rx="4"/>
+      <path d="M82 37H90V46L93 50V67L91 69H81L79 67V50L82 46Z"/>
+      <circle cx="86" cy="25" r="7"/>
+     </g></g>
+    <g text-anchor="middle" stroke="none" fill="#e6ebef" font-size="11">
+     <text x="47" y="15">梦天</text><text x="125" y="15">问天</text><text x="112" y="64">天和</text>
+    </g>
+    <g id="mapEye" transform="translate(86 65)">
+     <path d="M0 0L-10 -14Q0 -21 10 -14Z" fill="#ffb46a" opacity=".53" stroke="none"/>
+     <path d="M0 -11V-3" stroke="#ffe1b5" stroke-width="1.6"/>
+     <circle r="4" stroke="#31180a" stroke-width="1.2" fill="#ffb565"/>
+    </g>
+   </svg>
+  </button>
+  <div id="rise" class="card">
+   <button id="raise" aria-label="上浮 E" title="上浮 E" data-i="up"></button>
+   <button id="lower" aria-label="下沉 Q" title="下沉 Q" data-i="down"></button>
+  </div>
+  <div id="focus" class="card" hidden>
+   <div class="meta"><small id="gearIndex"></small><button id="proof" title="把模型和资料并排看"></button>
+    <button id="leaveFocus" data-i="x" aria-label="继续漫游" title="继续漫游"></button>
+   </div>
+   <b id="gearName"></b><p id="gearFact"></p>
+   <div id="proofRow">
+    <button id="spotPhoto" aria-label="放大资料照片"><img alt="" draggable="false"><span></span></button>
+    <p id="gearLimit"></p>
+   </div>
+   <div class="more">
+    <a id="document" target="_blank" rel="noopener noreferrer">查阅原文 ↗</a>
+    <button id="openRack" data-i="split" hidden>拆开看</button><button id="also" hidden>另一张</button><button id="spotDemo" hidden>模拟出舱</button>
+    <button id="gearPrev" aria-label="上一件设备" data-i="left"></button><button id="gearNext" aria-label="下一件设备" data-i="right"></button>
+   </div>
+  </div>
+  <div class="transport card" id="nodeNav" hidden role="group" aria-label="从节点舱飞往所选方向">
+   <small>穿舱</small><button data-fly="2">梦天</button><button data-fly="0">天和</button><button data-fly="1">问天</button>
+  </div>
+  <div class="transport card" id="hallNav">
+   <button id="ride" data-i="play" title="自动漫游" aria-label="自动漫游"></button>
+   <div class="track"><input type="range" id="walk" min="0" max="1" value="0" step=".001" aria-label="沿走廊漫游"></div>
+   <span id="walkpct">0%</span>
+   <button id="swap" data-i="next" title="前往下一舱" aria-label="前往下一舱"></button>
+  </div>
+ </section>
+ <section data-section="3" id="shoot" hidden>
+  <div id="finder">
+   <i></i><i></i><i></i><i></i><div class="aim"></div><em></em><em></em><em></em><em></em>
+   <div class="filmtop"><b>神舟十六号</b><span>机位与地表示意</span></div>
+   <div class="filmbot"><span id="where">前方</span><b id="quality">寻找机位</b></div>
+  </div>
+  <div id="desk" class="card">
+   <div class="kicker"><i></i> PHOTO MISSION </div>
+   <h2>给天宫拍张全身照</h2>
+   <p id="tip" role="status"></p>
+   <div id="params">
+   <label>绕飞进度<input id="flight" type="range" aria-label="绕飞进度" min="0" max="100" value="35" step=".1"><output for="flight"></output></label>
+   <label>镜头焦距<input id="focal" type="range" aria-label="等效镜头焦距" min="65" max="255" value="198" step="1"><output for="focal"></output></label>
+   <label>画面旋转<input id="tilt" type="range" aria-label="模拟相机画面旋转" min="-180" max="180" value="38" step="1"><output for="tilt"></output></label>
+   </div>
+   <div id="actShot"><button data-i="camera" class="action" id="snap">按下快门</button>
+    <button id="retake" data-i="reset" title="重新绕飞" aria-label="重新绕飞"></button>
+   </div>
+  </div>
+ </section>
+ <section data-section="4" id="anatomy" hidden>
+  <svg id="leaders" aria-hidden="true"></svg>
+  <div id="callouts"></div>
+  <div id="partsHeader">
+   <div class="kicker"><i></i> <span id="partScope">结构拆解</span></div>
+   <h2 id="splitName">三舱两船</h2>
+   <p id="partLimit"></p>
+   <div class="more"><button id="partPhoto" data-i="book">对照构型图</button><button id="partCabin" data-i="gate">入舱</button></div>
+  </div>
+  <div class="card" id="partNav" role="group" aria-label="选择展开对象">
+   <button data-unit="-1">整站</button><button data-unit="0">天和</button><button data-unit="1">问天</button><button data-unit="2">梦天</button><button data-unit="3">神舟</button><button data-unit="4">天舟</button>
+  </div>
+  <div id="partLegend"><b></b><p></p><button id="unitMore" aria-label="进一步拆解" data-i="split">继续拆解</button></div>
+  <div id="partTransport" class="card transport">
+   <button id="assemble" data-i="play" aria-label="演示分解与合拢"></button>
+   <button id="collapse" type="button">合拢</button>
+   <div class="track"><input type="range" min="0" max="1" step=".001" value="1" id="spread" aria-label="分解间距"></div>
+   <button id="explode" type="button">展开</button>
+   <button id="fitPart" aria-label="结构复位" title="重置角度" data-i="reset"></button>
+  </div>
+ </section>
+ <div id="toast" role="status" aria-live="polite" hidden></div>
+ <div id="guide"><span data-i="drag"></span><span id="hint"></span></div>
+ <nav id="modes" aria-label="选择体验"></nav>
+ <div id="tools">
+  <button id="light" data-i="sun" title="切换日照" aria-label="切换日照"></button>
+  <button id="tags" data-i="pins" title="切换标注" aria-label="切换标注" aria-pressed="true"></button>
+  <button id="about" data-i="book" title="资料与影像" aria-label="资料与影像"></button>
+  <button id="reset" data-i="reset" aria-label="复位" title="复位"></button>
+ </div>
+ <div id="flash"></div>
+</main>
+<dialog id="library"><div class="din"><div class="dbar"><b>资料与影像</b><button data-i="x" data-close aria-label="关闭资料"></button></div><div id="references"></div></div></dialog>
+<dialog id="compare" aria-labelledby="twinTitle">
+ <div class="din">
+  <div class="dbar"><b id="twinTitle"></b><button data-i="x" data-close aria-label="返回漫游" title="返回漫游"></button></div>
+  <div id="twins">
+   <div class="twin">
+    <div><strong>三维示意</strong><span>拖动环顾</span><button id="twinReset" data-i="reset" title="重置视角" aria-label="重置视角"></button></div>
+    <canvas id="twinModel" tabindex="0" aria-label="三维示意，拖动或用方向键环顾，双击复位"></canvas>
+   </div>
+   <div class="twin">
+    <div><strong id="twinType"></strong><span id="twinBy"></span><a id="twinReal" target="_blank" rel="noopener noreferrer" hidden>查实物图 ↗</a><button id="twinEnlarge" data-i="plus" title="查看完整图版" aria-label="查看完整图版"></button></div>
+    <button id="twinOpen"><img id="twinPhoto" draggable="false" alt=""><i id="photoAim" aria-hidden="true" hidden></i></button>
+   </div>
+  </div>
+  <div id="clues" role="group" aria-label="照片与模型细节对照" hidden></div>
+  <div id="twinText" aria-live="polite">
+    <p><b id="twinGrade"></b><span id="twinEvidence"></span></p>
+    <p><b>复原范围</b><span id="twinLimit"></span></p>
+  </div>
+  <div class="dbar endbar"><a id="twinSource" target="_blank" rel="noopener noreferrer">阅读依据 ↗</a><button id="inspectRack" data-i="split" hidden>拆开看</button><button id="twinEnter" data-i="gate">在舱内查看</button><div><button id="twinBack" data-i="left" aria-label="上一处对照"></button><button id="twinNext" data-i="right" aria-label="下一处对照"></button></div></div>
+ </div>
+</dialog>
+<dialog id="schematic" aria-labelledby="rackTitle">
+ <div class="din">
+  <div class="dbar"><b id="rackTitle"></b><button data-i="x" data-close aria-label="退出机柜分解" title="退出机柜分解"></button></div>
+  <div id="rackBody">
+   <div id="rackView">
+    <div id="rackField">
+     <canvas id="rackModel" tabindex="0" aria-label="机柜分解示意，拖动或用方向键旋转，滚轮或双指缩放"></canvas>
+     <span id="rackMark">功能分解示意</span><button id="rackShell" hidden>看机柜外观</button>
+     <button id="rackReset" data-i="reset" aria-label="重置机柜视角" title="重置机柜视角"></button>
+     <i id="rackA">1</i><i id="rackB">2</i>
+     <span id="rackHelp">拖动旋转 · 滚轮或双指缩放</span>
+    </div>
+    <div id="rackControl"><button id="rackShut">合拢</button><input type="range" id="rackAt" min="0" max="1000" value="1000" aria-label="机柜分解程度"><button id="rackSpread">展开</button></div>
+   </div>
+   <div id="rackComment">
+    <div id="rackNav">
+     <span id="rackCount"></span>
+     <button id="rackPrev" data-i="left" aria-label="上一种机柜"></button>
+     <button id="rackNext" data-i="right" aria-label="下一种机柜"></button>
+    </div>
+    <div id="rackFunctions"><b><i>1</i><span id="rackUpper"></span></b><b><i>2</i><span id="rackLower"></span></b></div>
+    <p id="rackDetails"></p>
+    <div id="rackNotes">
+     <b id="rackLabel">设计资料 · 2019 年</b>
+     <p id="rackCaveat">按功能拆分。柜位、形状与间距为示意，实装细节可能有调整。</p>
+     <span>《中国空间站科学实验资源手册》2019</span>
+     <div id="caseLinks" hidden><a id="rackHardware" target="_blank" rel="noopener noreferrer"></a><a id="rackCulture" hidden target="_blank" rel="noopener noreferrer">双窗依据 ↗</a></div>
+     <div><span id="rackPage"></span><a id="rackRef" target="_blank" rel="noopener noreferrer">核对原图 ↗</a></div>
+    </div>
+   </div>
+  </div>
+ </div>
+</dialog>
+<dialog id="exhibit" aria-labelledby="plateTitle">
+ <div class="din">
+  <div class="dbar"><small id="plateInfo"></small><button id="toggleZoom" aria-label="放大照片" data-i="plus"></button><button data-i="x" data-close aria-label="关闭图版"></button></div>
+  <div id="plinth"><img id="plate" alt="" draggable="false"></div>
+  <div id="caption"><h3 id="plateTitle"></h3><p id="plateDesc"></p></div>
+  <div class="dbar endbar"><span id="byline"></span><div><button id="plateBack" data-i="left" aria-label="上一张"></button><button id="plateNext" data-i="right" aria-label="下一张"></button></div></div>
+ </div>
+</dialog>
+<dialog id="photo"><div class="din"><div class="dbar"><b id="result"></b><button data-i="x" data-close aria-label="关闭照片"></button></div>
+ <img id="print" alt="天宫绕飞三维取景">
+ <p id="feedback"></p>
+ <div class="dbar endbar"><button id="again" data-i="reset" data-close>重拍一张</button>
+  <a id="save" class="action" download="shapeof-world-tiangong.jpg" data-i="download">保存照片</a>
+ </div></div>
+</dialog>
+</div>

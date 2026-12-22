@@ -348,7 +348,7 @@ function ExperienceShellView({
         setShareOpen(false)
         return
       }
-      if (document.querySelector('dialog[open]')) return
+      if (overlaysHidden || document.querySelector('dialog[open]')) return
       event.preventDefault()
       const alreadyShown = visible
       reveal()
@@ -363,7 +363,19 @@ function ExperienceShellView({
       window.removeEventListener('pointerdown', reveal)
       window.removeEventListener('keydown', onKey)
     }
-  }, [experiencePolicy.shellMode, introOpen, moreOpen, shareOpen])
+  }, [experiencePolicy.shellMode, introOpen, moreOpen, overlaysHidden, shareOpen])
+
+  // Escape also brings the controls back after the picture-only view.
+  useEffect(() => {
+    if (!overlaysHidden) return
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented || document.querySelector('dialog[open]')) return
+      event.preventDefault()
+      toggleImmersive()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [overlaysHidden])
 
   // The follow chip sits over the bottom controls, so it waits until the visitor
   // has finished this world's story or has stayed for a few minutes.

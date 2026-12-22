@@ -19,6 +19,7 @@
     "data:world-summaries": "node scripts/generate-world-summaries.mjs",
     "data:world-artifacts": "pnpm data:world-summaries && node scripts/generate-world-artifacts.mjs",
     "i18n:experiences": "node scripts/generate-experience-dictionaries.mjs",
+    "posters": "node scripts/posters.mjs",
     "posters:mobile": "node scripts/generate-mobile-posters.mjs",
     "posters:desktop": "node scripts/generate-desktop-posters.mjs",
     "posters:thumb": "node scripts/generate-thumb-posters.mjs",

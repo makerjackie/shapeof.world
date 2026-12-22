@@ -1,0 +1,189 @@
+// The source photo and a second perspective of the same 3D object stay
+// separate. No overlay implies that different viewpoints are registered.
+import {observations} from './landmarks.js'
+import {guide,photographed} from './rack-guide.js'
+import {$} from './ui.js'
+import {equipment,roomLength} from './equipment.js'
+import {visit} from './roam.js'
+import {evidence} from './record.js'
+import {album} from './gallery.js'
+import {mediaPath,matchMedia,requestAnimationFrame,ResizeObserver} from './host.js'
+import {clamp,sin,cos,mix,map} from './kit.js'
+import copy from './copy.json'
+const overview=[
+ '天和进驻画面可见显示屏和白色物资包。卧铺、厨房等细节另参考国博展品。画面拍于不同阶段。',
+ '问天进驻画面提供柜门、蓝色固定条和橙色防护件的造型参考。机柜次序、睡眠区的位置未逐项核实。',
+ '进驻画面看向梦天的圆形入口。另一头货物气闸的内门是近方形。通道净宽、机柜次序和物资摆放均为推演。'
+]
+const places=equipment.flatMap((items,idx)=>[
+ {room:idx,i:-1,name:copy.cabins[idx].name,album:20+idx,ref:['layout','wt','mt'][idx],
+  proof:'在轨可见',limit:overview[idx]},...items])
+export function pairing(engine,room,gallery,restore,openRack){
+ const dialog=$('compare'),canvas=$('twinModel'),image=$('twinPhoto')
+ const ctx=canvas.getContext('2d',{alpha:false})
+ let index=0,current,origin,yaw,pitch,fov,queued=false,pointer,detail,tween
+ const clues=$('clues'),focus=$('photoAim'),reduced=matchMedia('(prefers-reduced-motion:reduce)')
+ function photo(){
+  const width=image.clientWidth,height=image.clientHeight
+  focus.hidden=true
+  if(!detail||!image.naturalWidth||!image.complete||!width||!height){
+   image.style.transform='';return
+  }
+  // Coordinates are relative to the original pixels, excluding bars added
+  // by object-fit. Keep an edge in view for off-centre details.
+  const {uv:[u,v]}=detail
+  const zoom=detail.zoom*clamp(width/height*.485,1,1.48)
+  const size=clamp(height*.139,16,54)
+  focus.style.width=size+'px'
+  const scale=Math.min(width/image.naturalWidth,height/image.naturalHeight)
+  function at(view,full,t){
+   const extent=full*scale,margin=(view-extent)*.5
+   const pos=(margin+extent*t)*zoom
+   const offset=extent*zoom<view?view*(1-zoom)*.5:
+    clamp(view*.5-pos,view-(margin+extent)*zoom,-margin*zoom)
+   const inset=size*.5+5
+   const centre=clamp(pos+offset,inset,view-inset)
+   return [centre-pos,centre]
+  }
+  const [dx,x]=at(width,image.naturalWidth,u),[dy,y]=at(height,image.naturalHeight,v)
+  image.style.transform='translate('+dx+'px,'+dy+'px) scale('+zoom+')'
+  focus.style.left=x+'px';focus.style.top=y+'px';focus.hidden=false
+ }
+ image.addEventListener('load',photo)
+ function crosshair(pt,w,h){
+  if(!pt.front||pt.z>1||pt.z< -1||pt.x<0||pt.x>1||pt.y<0||pt.y>1)return
+  const r=clamp(h*.066,8,44)
+  ctx.save()
+  ctx.translate(pt.x*w,pt.y*h)
+  ctx.beginPath();ctx.arc(0,0,r,0,2*Math.PI)
+  ctx.lineWidth=Math.max(3,r*.15);ctx.strokeStyle='#0509119e';ctx.stroke()
+  ctx.lineWidth=Math.max(1.6,r*.076);ctx.strokeStyle='#ffbf77';ctx.stroke()
+  ctx.fillStyle='#ffbf77'
+  const tick=Math.max(1.3,r*.066)
+  for(let n=0;n<4;n++){ctx.fillRect(-tick*.5,r*.76,tick,r*.49);ctx.rotate(Math.PI*.5)}
+  ctx.restore()
+ }
+ function draw(){
+  if(queued)return
+  queued=true
+  requestAnimationFrame(()=>{
+   queued=false
+   if(!dialog.open||$('schematic').open||engine.r.getContext().isContextLost())return
+   const ratio=Math.min(1.75,devicePixelRatio||1)
+   const width=Math.ceil(canvas.clientWidth*ratio),height=Math.ceil(canvas.clientHeight*ratio)
+   if(!(width&&height))return
+   if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height}
+   if(engine.r.domElement.width!==width||engine.r.domElement.height!==height)engine.size(width,height)
+   if(tween){
+    const u=map(performance.now()-tween.start,0,287)
+    yaw=mix(tween.from[0],tween.to[0],u);pitch=mix(tween.from[1],tween.to[1],u);fov=mix(tween.from[2],tween.to[2],u)
+    if(u<1)draw();else tween=null
+   }
+   const [x,y,z]=detail?.eye||origin.eye,eye=[x,y,z]
+   const to=[x+sin(yaw)*cos(pitch),y+sin(pitch),z-cos(yaw)*cos(pitch)]
+   const fit=detail?clamp(height/width*1.98,.68,1):1
+   engine.render({eye,to,inside:current.room,fov:fov*fit})
+   ctx.drawImage(engine.r.domElement,0,0,width,height)
+   if(detail)crosshair(engine.project(detail.xyz),width,height)
+  })
+ }
+ function select(n=0,animate=true){
+  const last=detail
+  detail=observations(current)[n-1]
+  const from=[yaw,pitch,fov]
+  yaw=origin.yaw;pitch=origin.pitch;fov=origin.fov||66
+  if(detail){
+   const eye=detail.eye||origin.eye,[x,y,z]=detail.xyz.map((v,i)=>v-eye[i])
+   yaw=Math.atan2(x,-z);pitch=Math.atan2(y,Math.hypot(x,z));fov=detail.fov
+  }
+  tween=null
+  if(animate&&!reduced.matches&&!detail?.eye&&!last?.eye){
+   const close=from[0]+Math.atan2(sin(yaw-from[0]),cos(yaw-from[0]))
+   tween={from,to:[close,pitch,fov],start:performance.now()}
+  }
+  $('twinEvidence').textContent=detail?.seen||current.fact||album[current.album][2]
+  $('twinLimit').textContent=detail?.limit||current.limit
+  for(const b of clues.children)b.setAttribute('aria-pressed',String(+b.dataset.look===n))
+  photo();draw()
+ }
+ function reset(){select(0)}
+ function controls(){
+  const points=observations(current)
+  clues.hidden=!points.length
+  clues.replaceChildren()
+  if(points.length)for(const [i,name] of ['全景',...points.map(a=>a.title)].entries()){
+   const b=document.createElement('button')
+   b.dataset.look=i;b.textContent=name;b.onclick=()=>select(i)
+   if(i)b.title='在两幅图中找「'+name+'」'
+   clues.append(b)
+  }
+ }
+ function inspect(i){
+  index=(i+places.length)%places.length;current=places[index]
+  const {name,room:idx,proof,album:key,ref,i:n}=current
+  const [file,title,,type,by,id]=album[key]
+  $('twinTitle').textContent=copy.cabins[idx].name.slice(0,2)+'　/　'+(n<0?'舱内全景':name)
+  $('twinGrade').textContent=proof
+  $('twinBy').textContent=id===undefined?'Wang 等 · 图 '+by:by
+  $('twinType').textContent=n>=0&&['文献确认','实物参考'].includes(proof)?'环境参考':type
+  const facade=photographed[current.type]
+  $('twinReal').hidden=!facade
+  if(facade){$('twinReal').href=facade.url;$('twinReal').title=facade.label}
+  image.alt=title;image.src=mediaPath(file+'.webp')
+  $('inspectRack').hidden=!guide[current.type]
+  $('twinSource').href=evidence[ref][1];$('twinSource').title=evidence[ref][0]
+  // The Mengtian arrival image looks back at the circular entrance.
+  origin=n<0?{eye:[0,.207,(idx===2?-1:1)*(roomLength[idx]/2-.78)],yaw:idx===2?Math.PI:0,pitch:-.039,fov:79}:visit(current)
+  if(current.type==='bike')origin.fov=58
+  if(current.type==='sleep')origin.fov=81
+  if(!dialog.open)dialog.showModal()
+  dialog.scrollTop=0;controls();select(0,false)
+ }
+ $('cabinMark').onclick=$('proof').onclick=()=>{
+  room.cruise(false);room.stopPad()
+  if(room.idx===3){$('roomInfo').click();return}
+  inspect(places.findIndex(item=>item.room===room.idx&&room.selected===item.i))
+ }
+ $('inspectRack').onclick=()=>openRack(current)
+ $('twinBack').onclick=()=>inspect(index-1)
+ $('twinNext').onclick=()=>inspect(index+1)
+ $('twinOpen').onclick=$('twinEnlarge').onclick=()=>gallery(current.album)
+ $('twinEnter').onclick=()=>{
+  dialog.close();room.choose(current.room)
+  if(current.i>=0)room.focus(current.i)
+ }
+ dialog.addEventListener('close',()=>{pointer=null;restore()})
+ dialog.addEventListener('keydown',e=>{
+  if(e.target===canvas)return
+  if(['ArrowLeft','ArrowRight'].includes(e.key)){
+   e.preventDefault();inspect(index+(e.key==='ArrowLeft'?-1:1))
+  }
+ })
+ $('twinReset').onclick=canvas.ondblclick=reset
+ canvas.onpointerdown=e=>{
+  if(pointer)return
+  tween=null
+  canvas.setPointerCapture(e.pointerId)
+  pointer={id:e.pointerId,x:e.clientX,y:e.clientY,yaw,pitch}
+ }
+ canvas.onpointermove=e=>{
+  if(e.pointerId!==pointer?.id)return
+  yaw=pointer.yaw+(pointer.x-e.clientX)*2.064/canvas.clientWidth
+  pitch=clamp(pointer.pitch+(e.clientY-pointer.y)*1.516/canvas.clientHeight,-1.47,1.47)
+  draw()
+ }
+ canvas.onpointerup=canvas.onlostpointercapture=canvas.onpointercancel=e=>{if(pointer?.id===e.pointerId)pointer=null}
+ canvas.onwheel=e=>{e.preventDefault();tween=null;fov=clamp(fov+e.deltaY*.035,29,105);draw()}
+ canvas.onkeydown=e=>{
+  if(!e.key.startsWith('Arrow'))return
+  e.preventDefault()
+  tween=null
+  const dir=e.key==='ArrowRight'||e.key==='ArrowUp'?1:-1
+  if(e.key==='ArrowLeft'||e.key==='ArrowRight')yaw+=dir*.106
+  else pitch=clamp(pitch+dir*.106,-1.47,1.47)
+  draw()
+ }
+ new ResizeObserver(()=>{if(dialog.open){photo();draw()}}).observe(canvas)
+ engine.r.domElement.addEventListener('webglcontextrestored',()=>{if(dialog.open)draw()})
+ return draw
+}
