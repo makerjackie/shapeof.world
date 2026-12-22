@@ -24,6 +24,14 @@ export type ChangelogRelease = {
 
 export const changelogReleases: readonly ChangelogRelease[] = [
   {
+    id: '2026-12-22-faster-home',
+    date: '2026-12-22',
+    title: '新首页，打开更快',
+    titleEn: 'A new home page, and faster loading',
+    body: '首页换成整屏的中国空间站，下面三个小入口直达黑洞、锋面和果蝇。在中国大陆打开网站快了很多：图片和模型改从国内节点加载，文件也更小。',
+    bodyEn: 'The home page opens on the Chinese space station, with quick ways in to the black hole, weather fronts and the fruit fly. The site loads much faster in mainland China: pictures and models now come from servers there, and files are smaller everywhere.',
+  },
+  {
     id: '2026-12-22-tiangong',
     date: '2026-12-22',
     title: '新世界：中国空间站',
