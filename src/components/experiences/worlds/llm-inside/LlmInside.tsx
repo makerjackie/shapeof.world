@@ -1,107 +1,712 @@
-import {Component,useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from 'react'
-import {ArrowCounterClockwise,ArrowLeft,ArrowRight,Info,Pause,Play,SkipForward,X} from '@phosphor-icons/react'
-import type {ExperienceControls} from '~/components/ExperienceShell'
-import {GuideTour} from '~/components/experiences/GuideTour'
-import {useWorldLoadProgress} from '~/components/experiences/WorldLoadProgress'
-import {useExperienceI18n} from '~/i18n/experience'
-import {isWorldPaused,subscribeWorldPlayback} from '~/lib/world-playback'
-import {encode,forward,lastLogits,LETTERS,sample,seededRandom,softmax,tensorRange,type Intervention,type Model,type Tensor} from './model'
-import {BLOCK_NAMES,MATRICES,matrixFor,tensorIndex,PHASES,type MatrixKey} from './inspection'
-import {cellCalculation} from './cell-calculation'
-import {LlmScene,type Selection,type View} from './Scene'
-import {loadModel} from './load-model'
-import './styles/LlmInside.css'
+import {
+  Component,
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react"
+import {
+  ArrowCounterClockwise,
+  CaretLeft,
+  CaretRight,
+  ChartBar,
+  Check,
+  Compass,
+  Cube,
+  Info,
+  Pause,
+  ShareNetwork,
+  X,
+} from "@phosphor-icons/react"
+import type {ExperienceControls} from "~/components/ExperienceShell"
+import {useWorldLoadProgress} from "~/components/experiences/WorldLoadProgress"
+import {useExperienceI18n} from "~/i18n/experience"
+import {useOptionalI18n} from "~/i18n/index"
+import {isWorldPaused, subscribeWorldPlayback} from "~/lib/world-playback"
+import {ProbabilityStage} from "./components/ProbabilityStage"
+import {getShellCopy} from "./copy"
+import {LLM_DATA} from "./data"
+import {decodeShareState, DEFAULT_SHARE_STATE, encodeShareState} from "./modelMath"
+import type {LlmLocale, LlmShareState} from "./types"
+import "./styles/LlmInside.css"
 
-const VIEWS:{id:View;label:string;en:string;caption:string;captionEn:string}[]=[
- {id:'network',label:'完整模型',en:'Whole model',caption:'一次真实的计算，从词元到下一个词元。',captionEn:'One real calculation, from tokens to the next token.'},
- {id:'attention',label:'注意力',en:'Attention',caption:'只看当前与过去，组合不同位置的信息。',captionEn:'Mix information from the present and past.'},
- {id:'ffn',label:'前馈网络',en:'Feed-forward',caption:'48 维展开到 192 维，再回到残差通路。',captionEn:'Expand 48 features to 192, then return to the residual stream.'},
- {id:'residual',label:'残差通路',en:'Residual stream',caption:'保留原来的表示，再把新结果加回来。',captionEn:'Keep the original representation and add the new result.'},
- {id:'matrix',label:'数值与权重',en:'Values and weights',caption:'每一个格子，都能查到它的实际数值。',captionEn:'Every cell has a real value you can inspect.'},
-]
-class SceneBoundary extends Component<{children:ReactNode;message:string},{failed:boolean}>{state={failed:false};static getDerivedStateFromError(){return {failed:true}}render(){return this.state.failed?<div className="li-failed" role="alert">{this.props.message}</div>:this.props.children}}
-const format=(v:number)=>Number.isFinite(v)?Math.abs(v)>=100?v.toFixed(2):v.toFixed(6):'−∞'
-function Slider({label,value,min=0,max=1,step=.01,onChange,output}:{label:string;value:number;min?:number;max?:number;step?:number;onChange:(n:number)=>void;output:string}){return <label className="li-slider"><span>{label}<output>{output}</output></span><input type="range" aria-label={label} {...{value,min,max,step}} onChange={e=>onChange(Number(e.target.value))}/></label>}
-function MiniMatrix({value,onPick,label,selected,probability=false}:{value:Tensor;probability?:boolean;onPick:(r:number,c:number)=>void;label:string;selected:[number,number]}){
- const canvas=useRef<HTMLCanvasElement>(null)
- useEffect(()=>{const c=canvas.current!.getContext('2d')!,[rows,cols]=value.shape,{absolute}=tensorRange(value);c.clearRect(0,0,560,240);for(let r=0;r<rows;r++)for(let col=0;col<cols;col++){const v=value.data[r*cols+col],t=Number.isFinite(v)?Math.min(1,probability?Math.max(0,v):Math.abs(v)/absolute):0,base=[30,46,58],end=probability?[161,197,169]:v>=0?[212,164,119]:[102,143,171];c.fillStyle=Number.isFinite(v)?`rgb(${base.map((n,i)=>Math.round(n+(end[i]-n)*t)).join(',')})`:'#0d1720';c.fillRect(col*560/cols,r*240/rows,Math.ceil(560/cols),Math.ceil(240/rows))}c.strokeStyle='#efcfa2';c.lineWidth=2;c.strokeRect(selected[1]*560/cols,selected[0]*240/rows,560/cols,240/rows)},[value,selected[0],selected[1],probability])
- return <canvas ref={canvas} width={560} height={240} className="li-mini-matrix" aria-label={label} role="img" onClick={e=>{const box=e.currentTarget.getBoundingClientRect();onPick(Math.min(value.shape[0]-1,Math.floor((e.clientY-box.top)/box.height*value.shape[0])),Math.min(value.shape[1]-1,Math.floor((e.clientX-box.left)/box.width*value.shape[1])))}}/>
+const GpuBandwidthScene = lazy(() =>
+  import("./components/GpuBandwidthScene").then((m) => ({default: m.GpuBandwidthScene})),
+)
+
+const DESKTOP_MEDIA = "(min-width: 768px)"
+
+const SHELL_CSS = `
+.li-world.li-shell{box-sizing:border-box;position:relative;inset:auto;width:100%;height:auto;min-height:100svh;overflow-x:clip;overflow-y:visible;background:radial-gradient(ellipse at 50% 0%,#121d2d 0%,#090f18 44%,#060a10 100%);color:#dce6f0;font-family:var(--font-sans,system-ui,-apple-system,sans-serif);font-variant-numeric:tabular-nums;display:flex;flex-direction:column}
+.li-shell *,.li-shell *::before,.li-shell *::after{box-sizing:border-box}
+.li-shell button,.li-shell a{font:inherit;color:inherit}
+.li-shell button:focus-visible,.li-shell a:focus-visible{outline:2px solid #89b4cf;outline-offset:2px}
+.li-shell-topbar{position:sticky;top:0;z-index:20;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 14px;padding:12px 18px;background:rgba(7,11,17,0.88);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-bottom:1px solid rgba(137,180,207,0.16)}
+.li-shell-brand{display:flex;flex-direction:column;gap:4px;min-width:0;flex:1 1 240px}
+.li-shell-title-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;min-width:0}
+.li-shell-title{margin:0;font-size:clamp(16px,2.2vw,20px);font-weight:600;letter-spacing:-0.02em;color:#f0f5fa;line-height:1.2}
+.li-shell-trace{display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border-radius:999px;background:rgba(82,183,136,0.14);border:1px solid rgba(82,183,136,0.42);color:#9de2bf;font-size:11px;font-weight:500;line-height:1.3;max-width:100%}
+.li-shell-trace-dot{width:6px;height:6px;border-radius:50%;background:#52b788;flex:0 0 auto;box-shadow:0 0 8px rgba(82,183,136,0.75)}
+.li-shell-meta{font-size:11px;color:#8aa0b5;line-height:1.35}
+.li-shell-paused{display:inline-flex;align-items:center;gap:4px;padding:2px 7px;border-radius:999px;background:rgba(229,152,102,0.16);border:1px solid rgba(229,152,102,0.42);color:#f2be98;font-size:11px}
+.li-shell-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-width:0}
+.li-shell-view-switch{display:inline-flex;align-items:center;padding:2px;border-radius:10px;background:rgba(14,21,32,0.92);border:1px solid rgba(137,180,207,0.2)}
+.li-world.li-shell .li-shell-view-btn{display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:0 11px;border:0;border-radius:8px;background:transparent;color:#9eb3c7;font-size:12px;font-weight:500;cursor:pointer;transition:background .16s ease,color .16s ease;white-space:nowrap}
+.li-shell-view-btn:hover{color:#eef4fa}
+.li-world.li-shell .li-shell-view-btn[aria-pressed="true"]{background:rgba(137,180,207,0.22);color:#f5f9fc;box-shadow:inset 0 0 0 1px rgba(137,180,207,0.38)}
+.li-world.li-shell .li-shell-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;padding:0 11px;border-radius:9px;border:1px solid rgba(137,180,207,0.22);background:rgba(14,21,32,0.86);color:#c7d7e6;font-size:12px;font-weight:500;cursor:pointer;transition:background .16s ease,border-color .16s ease,color .16s ease;white-space:nowrap}
+.li-world.li-shell .li-shell-btn:hover{background:rgba(28,42,61,0.92);border-color:rgba(137,180,207,0.45);color:#f2f7fc}
+.li-world.li-shell .li-shell-btn[aria-pressed="true"]{background:rgba(137,180,207,0.18);border-color:rgba(137,180,207,0.52);color:#f4f8fc}
+.li-shell-btn-icon{min-width:36px;padding:0 9px}
+.li-shell-mobile-note{margin:8px 14px 0;padding:8px 12px;border-radius:10px;border:1px solid rgba(137,180,207,0.16);background:rgba(14,21,32,0.68);color:#9bb0c4;font-size:12px;line-height:1.45}
+.li-shell-main{flex:1 1 auto;width:100%;min-width:0;max-width:1380px;margin:0 auto;padding:12px 16px 24px}
+.li-shell-stage-wrap{width:100%;min-width:0}
+.li-shell-gpu-wrap{width:100%;min-width:0;min-height:min(74svh,680px);border-radius:16px;overflow:hidden;border:1px solid rgba(137,180,207,0.18);background:#09101a}
+.li-shell-loading{display:flex;align-items:center;justify-content:center;min-height:420px;padding:24px;color:#9eb3c7;font-size:13px}
+.li-shell-error{margin:16px 0;padding:22px;border-radius:14px;border:1px solid rgba(217,107,107,0.4);background:rgba(28,16,20,0.72);color:#f2d6d6;display:flex;flex-direction:column;align-items:flex-start;gap:10px}
+.li-shell-error h2{margin:0;font-size:16px;color:#ffdede}
+.li-shell-error p{margin:0;font-size:13px;line-height:1.55;color:#dfb9b9}
+.li-shell-footer{width:100%;max-width:1380px;margin:0 auto;padding:0 16px 22px;font-size:11px;color:#74899e;line-height:1.5;display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px}
+.li-shell-toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:60;display:inline-flex;align-items:center;gap:7px;padding:9px 14px;border-radius:999px;background:rgba(14,27,36,0.96);border:1px solid rgba(82,183,136,0.55);color:#bcf0d4;font-size:12px;font-weight:500;box-shadow:0 10px 28px rgba(0,0,0,0.45);max-width:calc(100vw - 24px);text-align:center}
+.li-shell-tour{position:fixed;right:18px;bottom:18px;z-index:45;width:min(352px,calc(100vw - 24px));padding:14px 15px;border-radius:14px;background:rgba(11,18,29,0.94);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid rgba(137,180,207,0.34);box-shadow:0 18px 46px rgba(0,0,0,0.5);display:flex;flex-direction:column;gap:8px}
+.li-shell-tour-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.li-shell-tour-kicker{font-size:11px;letter-spacing:0.04em;color:#89b4cf;font-weight:600}
+.li-shell-tour-close{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border:0;border-radius:7px;background:transparent;color:#9eb3c7;cursor:pointer}
+.li-shell-tour-close:hover{background:rgba(137,180,207,0.14);color:#eef4fa}
+.li-shell-tour-title{margin:0;font-size:15px;font-weight:600;color:#f1f6fb}
+.li-shell-tour-body{margin:0;font-size:12.5px;line-height:1.58;color:#c2d2e2}
+.li-shell-tour-note{margin:0;font-size:11.5px;line-height:1.45;color:#e5b288}
+.li-shell-tour-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:4px}
+.li-shell-tour-dots{display:flex;align-items:center;gap:6px}
+.li-world.li-shell .li-shell-tour-dot{width:8px;height:8px;padding:0;border:0;border-radius:999px;background:rgba(137,180,207,0.28);cursor:pointer;transition:width .18s ease,background .18s ease}
+.li-world.li-shell .li-shell-tour-dot[aria-current="step"]{width:20px;background:#89b4cf}
+.li-shell-tour-nav{display:flex;align-items:center;gap:6px}
+.li-world.li-shell .li-shell-tour-nav button{min-height:32px;padding:0 10px;border-radius:8px;border:1px solid rgba(137,180,207,0.26);background:rgba(20,31,47,0.9);color:#d7e4f0;font-size:12px;cursor:pointer;display:inline-flex;align-items:center;gap:4px}
+.li-shell-tour-nav button:disabled{opacity:0.4;cursor:default}
+.li-world.li-shell .li-shell-tour-nav button.is-primary{background:rgba(82,183,136,0.22);border-color:rgba(82,183,136,0.5);color:#ccf5df}
+.li-shell-modal-shade{position:fixed;inset:0;z-index:70;background:rgba(4,7,12,0.72);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center;padding:16px}
+.li-shell-modal{position:relative;width:min(600px,100%);max-height:min(86svh,760px);overflow-y:auto;padding:22px 22px 20px;border-radius:16px;background:#0d1520;border:1px solid rgba(137,180,207,0.28);box-shadow:0 24px 64px rgba(0,0,0,0.6);color:#d4e1ed}
+.li-shell-modal h2{margin:6px 0 10px;font-size:19px;font-weight:600;color:#f3f8fc}
+.li-shell-modal p{margin:8px 0;font-size:13px;line-height:1.65;color:#b8cbdd}
+.li-world.li-shell .li-shell-modal-close{position:absolute;top:14px;right:14px;display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border:1px solid rgba(137,180,207,0.22);border-radius:9px;background:rgba(14,21,32,0.9);color:#b7c9db;cursor:pointer}
+.li-shell-modal-close:hover{color:#fff;border-color:rgba(137,180,207,0.5)}
+.li-shell-eyebrow{font-size:11px;letter-spacing:0.08em;color:#89b4cf;font-weight:600}
+.li-shell-spec-title{margin:16px 0 8px;font-size:12px;font-weight:600;color:#dce8f3}
+.li-shell-specs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0}
+.li-shell-spec{padding:9px 10px;border-radius:10px;background:rgba(137,180,207,0.06);border:1px solid rgba(137,180,207,0.14);min-width:0}
+.li-shell-spec dt{font-size:11px;color:#869db3;margin:0 0 2px}
+.li-shell-spec dd{margin:0;font-size:12.5px;color:#e7eff6;overflow-wrap:anywhere}
+.li-shell-links{display:flex;flex-direction:column;gap:7px;margin-top:14px}
+.li-shell-links a{font-size:12.5px;color:#9cc7e3;text-decoration:none;border-bottom:1px solid rgba(137,180,207,0.22);padding-bottom:3px;align-self:flex-start}
+.li-shell-links a:hover{color:#d0e8f8;border-bottom-color:#9cc7e3}
+.li-shell-note{font-size:11.5px;color:#92a8be;line-height:1.55;margin-top:12px}
+@media (max-width: 767px){
+  .li-shell-topbar{padding:10px 12px;gap:8px}
+  .li-shell-actions{width:100%;justify-content:flex-start}
+  .li-world.li-shell .li-shell-btn{min-height:36px;padding:0 10px;font-size:12px}
+  .li-shell-main{padding:10px 10px 84px}
+  .li-shell-footer{padding:0 12px 24px}
+  .li-shell-tour{left:12px;right:12px;bottom:12px;width:auto}
+  .li-shell-specs{grid-template-columns:1fr}
+  .li-shell-trace{font-size:11px;padding:3px 8px}
 }
-export function LlmInside({controls}:{controls:ExperienceControls}){
- const tx=useExperienceI18n(),progress=useWorldLoadProgress(),[model,setModel]=useState<Model|null>(null),[failed,setFailed]=useState(false),[retry,setRetry]=useState(0),[worldPaused,setWorldPaused]=useState(isWorldPaused)
- const [prefix,setPrefix]=useState('CBABAC'),[draft,setDraft]=useState('CBABAC'),[generated,setGenerated]=useState<number[]>([]),[temperature,setTemperature]=useState(1),[topK,setTopK]=useState(3),[seed,setSeed]=useState(42)
- const [view,setView]=useState<View>('network'),[layer,setLayer]=useState(0),[head,setHead]=useState(0),[row,setRow]=useState(5),[column,setColumn]=useState(0),[matrix,setMatrix]=useState<MatrixKey>('embedding')
- const [phase,setPhase]=useState(0),[playing,setPlaying]=useState(true),[speed,setSpeed]=useState(1),[follow,setFollow]=useState(true),[labels,setLabels]=useState(true),[revision,setRevision]=useState(0),[panel,setPanel]=useState<'sample'|'inspect'|'experiment'>('sample'),[panelOpen,setPanelOpen]=useState(()=>typeof window==='undefined'||!matchMedia('(max-width:700px)').matches),[details,setDetails]=useState(false),[guide,setGuide]=useState(false),[expanded,setExpanded]=useState(false),[intervention,setIntervention]=useState<Intervention>({})
- const finished=useRef(false),modal=useRef<HTMLElement>(null)
- const interact=useCallback(()=>controls.registerInteraction(),[controls.registerInteraction])
- useEffect(()=>{const abort=new AbortController();setFailed(false);loadModel(abort.signal,(loaded,total)=>progress.report({loaded,total,label:tx('正在读取已训练权重')})).then(data=>{if(!abort.signal.aborted)setModel(data)}).catch(()=>{if(!abort.signal.aborted)setFailed(true)}).finally(()=>{if(!abort.signal.aborted)progress.finish()});return()=>{abort.abort();progress.finish()}},[retry,progress.report,progress.finish,tx])
- const contextKey=`${prefix}:${generated.slice(0,5).join('')}`
- const context=useMemo(()=>[...encode(prefix),...generated.slice(0,5)],[contextKey])
- const baseline=useMemo(()=>model?forward(model,context):null,[model,context]),trace=useMemo(()=>model&&baseline?(intervention.head||intervention.ffnLayer!==undefined?forward(model,context,intervention):baseline):null,[model,baseline,intervention,context])
- const probabilities=trace?softmax(lastLogits(trace),temperature,topK):[1/3,1/3,1/3],baseProb=baseline?Array.from(baseline.probabilities.data.subarray((context.length-1)*3)):probabilities
- const rawProb=trace?Array.from(trace.probabilities.data.subarray((context.length-1)*3)):probabilities
- const current=PHASES[Math.min(phase,PHASES.length-1)],info=MATRICES.find(m=>m.id===matrix)!,inspected=useMemo(()=>model&&trace?matrixFor(matrix,trace,model,layer,head):null,[model,trace,matrix,layer,head])
- const r=tensorIndex(row,inspected?.shape[0]??1),c=tensorIndex(column,inspected?.shape[1]??1),range=inspected?tensorRange(inspected):{min:0,max:0,absolute:0},cell=inspected?.data[r*inspected.shape[1]+c]??0
- const calculation=trace&&model?cellCalculation(matrix,trace,model,layer,head,r,c):null
- const resetGeneration=useCallback((value=prefix)=>{interact();setPrefix(value);setDraft(value);setGenerated([]);setPhase(0);setRow(5);setPlaying(true);setFollow(true);finished.current=false},[prefix,interact])
- const append=useCallback(()=>{if(!trace||generated.length>=6)return;const rng=seededRandom(seed+generated.length*104729),next=sample(softmax(lastLogits(trace),temperature,topK),rng());setGenerated(p=>p.length<6?[...p,next]:p);setPhase(generated.length===5?21:0);if(generated.length===5){setPlaying(false);if(!finished.current){finished.current=true;controls.finish()}}},[trace,generated.length,seed,temperature,topK,interact,controls.finish])
- useEffect(()=>{if(!model||!playing||worldPaused||generated.length>=6)return;const timer=setTimeout(()=>{if(isWorldPaused())return;if(phase<PHASES.length-1)setPhase(p=>p+1);else append()},850/speed);return()=>clearTimeout(timer)},[model,playing,worldPaused,phase,speed,generated.length,append])
- useEffect(()=>{if(!follow)return;setMatrix(current.matrix);if(current.layer>=0)setLayer(current.layer);setRow(context.length-1);setColumn(0)},[phase,follow,context.length])
- useEffect(()=>subscribeWorldPlayback({onPause:()=>setWorldPaused(true),onResume:()=>setWorldPaused(false)}),[])
- useEffect(()=>{const mq=matchMedia('(prefers-reduced-motion: reduce)');if(mq.matches)setPlaying(false);const handler=()=>{if(mq.matches)setPlaying(false)};mq.addEventListener('change',handler);return()=>mq.removeEventListener('change',handler)},[])
- useEffect(()=>{if(!details)return;const previous=document.activeElement as HTMLElement|null;modal.current?.querySelector('button')?.focus();return()=>{if(previous?.isConnected)previous.focus()}},[details])
- const chooseView=(next:View)=>{interact();setView(next);setFollow(false);setPlaying(false);if(next==='attention'){setMatrix('attention');setRow(context.length-1);setColumn(0)}if(next==='ffn'){setMatrix('gelu');setRow(context.length-1);setColumn(0)}if(next==='residual'){setMatrix('attentionResidual');setRow(context.length-1);setColumn(0)}if(next!=='network')setPanel('inspect')}
- const pick=(p:Selection)=>{interact();setMatrix(p.matrix);setLayer(p.layer);setHead(p.head);setRow(p.row);setColumn(p.column);setFollow(false);setPlaying(false);setPanel('inspect');setPanelOpen(true)}
- const selectMatrix=(value:MatrixKey)=>{interact();setMatrix(value);setRow(0);setColumn(0);setFollow(false);setPlaying(false)}
- const output=generated.map(id=>LETTERS[id]).join(''),expected=[...prefix].sort().join(''),complete=generated.length===6
- const viewInfo=VIEWS.find(v=>v.id===view)!
- const guideSteps=[
-  {title:tx('它已经学会排序'),body:tx('这份公开权重经过训练。给它六个 A、B、C，它逐个预测排序后的六个字母；本地运行，不调用聊天接口。'),action:()=>{if(matchMedia('(max-width:700px)').matches)setPanelOpen(false);setView('network');setPanel('sample');resetGeneration('CBABAC')}},
-  {title:tx('每一块，都是实际张量'),body:tx('点一个小格子，暂停演算并查看数值。也可以切到矩阵视图，把一张权重表放大到整个画面。'),action:()=>{setPlaying(false);setMatrix('wqkv');setView('matrix');setPanel('inspect');setFollow(false)}},
-  {title:tx('看看这个位置能看到谁'),body:tx('换一层、一个头或一个查询位置。未来位置的注意力为零，连线粗细来自实际权重。'),action:()=>chooseView('attention')},
-  {title:tx('展开，再收回来'),body:tx('每个位置的 48 个特征独立扩展到 192 个，经过 GELU，再收回 48 个。选择一个单元查看它的点积。'),action:()=>chooseView('ffn')},
-  {title:tx('动一次真正的干预'),body:tx('在实验面板关闭一个头或跳过一层前馈。后续数值与概率会真实重算，可以与完整模型比较。'),action:()=>{setPlaying(false);setView('network');setPanel('experiment')}},
-  {title:tx('最后，让概率作选择'),body:tx('恢复完整模型，改温度与 top-k，再生成一次。温度为零选最高分，较高温度会增加较低分选项的机会。'),action:()=>{setIntervention({});setView('network');setPanel('sample');resetGeneration()}},
- ]
- return <div className="li-world" data-view={view} data-phase={Math.min(phase,21)} data-generated={generated.length} data-playing={playing} data-panel-open={panelOpen} data-ready={!!model}>
-  <div className="li-stage" aria-label={tx('可以旋转放大的真实 Transformer 计算结构')}>{model&&trace?<SceneBoundary message={tx('三维场景无法启动，仍可使用右侧数值实验。')}><LlmScene {...{model,trace,view,layer,head,row:r,column:c,matrix,phase,playing,speed,revision,labels,tx}} onPick={pick} onInteract={interact}/></SceneBoundary>:<div className="li-loading" role="status">{failed?<>{tx('权重读取失败')}<button onClick={()=>setRetry(n=>n+1)}>{tx('重试')}</button></>:tx('正在展开已训练的小模型')}</div>}</div>
-  <div className="li-heading"><span className="li-eyebrow">{tx('计算的内部')}<i/> GPT / 85,728</span><h1>{view==='network'?tx('走进一次生成。'):tx(viewInfo.label)}</h1><p>{tx(viewInfo.caption)}</p><div className="li-trained" data-intervened={!!intervention.head||intervention.ffnLayer!==undefined}>{intervention.head||intervention.ffnLayer!==undefined?tx('已训练权重 · 干预中'):tx('真实已训练权重')}<span>{tx('三层')} · {tx('三个头')} · 48 {tx('维')}</span></div></div>
-  <nav className="li-views" aria-label={tx('探索计算结构')}>{VIEWS.map((v,i)=><button key={v.id} aria-pressed={view===v.id} onClick={()=>chooseView(v.id)}><small>{String(i+1).padStart(2,'0')}</small><span>{tx(v.label)}</span></button>)}</nav>
-  <div className="li-phase"><span>{tx('展示慢放')}<i/>{String(Math.min(phase,21)+1).padStart(2,'0')} / 22</span><p>{current.layer>=0?`${tx(BLOCK_NAMES[current.layer])} · `:''}{tx(current.label)}</p><input type="range" aria-label={tx('演算步骤')} min={0} max={21} step={1} value={Math.min(phase,21)} onChange={e=>{interact();setPlaying(false);setPhase(Number(e.target.value))}}/><label><input type="checkbox" checked={follow} onChange={e=>setFollow(e.target.checked)}/>{tx('跟随演算查看数值')}</label></div>
-  <aside className="li-panel" aria-label={tx('模型仪器面板')}><button className="li-panel-toggle" aria-controls="li-model-instruments" aria-expanded={panelOpen} onClick={()=>setPanelOpen(v=>!v)}>{tx('模型仪器')}<span>{panelOpen?'−':'+'}</span></button><div className="li-panel-inner" id="li-model-instruments"><div className="li-panel-tabs">{(['sample','inspect','experiment'] as const).map((id,i)=><button key={id} aria-pressed={panel===id} onClick={()=>{interact();setPanel(id)}}>{tx(['生成','检查','干预'][i])}</button>)}</div>
-   {panel==='sample'?<>
-    <div className="li-section-title">{tx('学会排序的微型 GPT')}<span>ABC / 6 → 6</span></div><p className="li-copy">{tx('这个模型的词表只有 A、B、C。六个输入之后，它预测排序输出；这里可以看见与 GPT 同类的实际计算结构。')}</p>
-    <form className="li-input-form" onSubmit={e=>{e.preventDefault();if(/^[ABC]{6}$/.test(draft))resetGeneration(draft)}}><label htmlFor="li-sequence">{tx('输入六个字母')}</label><div><input id="li-sequence" aria-label={tx('输入六个字母')} value={draft} maxLength={6} spellCheck={false} autoComplete="off" onChange={e=>setDraft(e.target.value.toUpperCase())}/><button disabled={!/^[ABC]{6}$/.test(draft)} type="submit" aria-label={tx('应用输入')}><ArrowRight size={16}/></button></div></form>
-    <div className="li-presets">{['CBABAC','ABCABC','CCCCCC'].map(value=><button key={value} onClick={()=>resetGeneration(value)}>{value}</button>)}</div>
-    <div className="li-section-title">{tx('下一个词元的采样分布')}</div><div className="li-probabilities">{LETTERS.map((letter,i)=><div key={letter}><span>{letter}</span><i><b style={{width:`${probabilities[i]*100}%`}}/></i><output>{(probabilities[i]*100).toFixed(2)}<small>%</small></output></div>)}</div>
-    <Slider label={tx('采样温度')} value={temperature} min={0} max={3} step={.05} output={temperature===0?tx('最高分'):temperature.toFixed(2)} onChange={n=>{interact();setTemperature(n)}}/>
-    <label className="li-select-label">top-k<select aria-label="top-k" value={topK} onChange={e=>{interact();setTopK(Number(e.target.value))}}>{[1,2,3].map(k=><option key={k} value={k}>{k} / 3</option>)}</select></label>
-    <label className="li-select-label">{tx('随机种子')}<input aria-label={tx('随机种子')} type="number" min={0} max={4294967295} value={seed} onChange={e=>{interact();setSeed(Number(e.target.value)||0)}}/></label>
-    <button className="li-line-action" disabled={!model||complete} onClick={()=>{interact();append()}}>{tx('直接生成下一个词元')}<SkipForward size={15}/></button>
-    {complete&&<p className="li-verdict" data-correct={output===expected}>{output===expected?tx('六个字母已正确排序。'):tx('这次采样没有得到正确排序。')}<small>{tx('目标')} {expected}</small></p>}
-    <p className="li-note">{tx('改变温度会改变采样分布，不会修改权重。每次新增词元，都重新计算当前上下文。')}</p>
-   </>:panel==='inspect'?<>
-    <div className="li-select-pair"><label>{tx('层')}<select aria-label={tx('选择层')} value={layer} onChange={e=>{setLayer(Number(e.target.value));setFollow(false);setPlaying(false);interact()}}>{[0,1,2].map(v=><option key={v} value={v}>{v+1} / 3</option>)}</select></label><label>{tx('头')}<select aria-label={tx('选择注意力头')} value={head} onChange={e=>{setHead(Number(e.target.value));setFollow(false);setPlaying(false);interact()}}>{[0,1,2].map(v=><option key={v} value={v}>{v+1} / 3</option>)}</select></label></div>
-    <label className="li-matrix-select">{tx('检查一张矩阵')}<select value={matrix} aria-label={tx('检查一张矩阵')} onChange={e=>selectMatrix(e.target.value as MatrixKey)}>{MATRICES.map(m=><option key={m.id} value={m.id}>{tx(m.label)}</option>)}</select></label>
-    {inspected&&<><div className="li-matrix-dim"><span>{inspected.shape.join(' × ')}</span><b>{info.kind==='weight'?tx('已训练参数'):tx('本次实际激活')}</b></div><MiniMatrix value={inspected} probability={info.kind==='probability'} selected={[r,c]} label={tx('可以点选单元的实际数值热图')} onPick={(row,column)=>pick({matrix,layer,head,row,column})}/><div className="li-cell-inputs"><label>{tx('行')}<input aria-label={tx('矩阵行')} type="number" min={0} max={inspected.shape[0]-1} value={r} onChange={e=>{interact();setRow(tensorIndex(e.target.value,inspected.shape[0]));setFollow(false);setPlaying(false)}}/></label><label>{tx('列')}<input aria-label={tx('矩阵列')} type="number" min={0} max={inspected.shape[1]-1} value={c} onChange={e=>{interact();setColumn(tensorIndex(e.target.value,inspected.shape[1]));setFollow(false);setPlaying(false)}}/></label></div><output className="li-cell-value">{format(cell)}</output><span className="li-cell-address">[{r}, {c}] · {tx('从零开始编号')}</span><div className="li-colour-scale" data-probability={info.kind==='probability'}><i/><span>{info.kind==='probability'?'0':`−${range.absolute.toFixed(3)}`}</span><span>{info.kind==='probability'?'0.5':'0'}</span><span>{info.kind==='probability'?'1':`+${range.absolute.toFixed(3)}`}</span></div></>}
-    <p className="li-formula">{info.formula}</p><p className="li-copy">{tx(info.description)}</p>
-    {matrix==='attentionResidual'&&trace&&<p className="li-equality">{format(trace.blocks[layer].input.data[r*48+c])} + {format(trace.blocks[layer].projection.data[r*48+c])} = {format(cell)}</p>}
-    {matrix==='gelu'&&trace&&<p className="li-equality">GELU({format(trace.blocks[layer].up.data[r*192+c])}) = {format(cell)}</p>}
-    {matrix==='scores'&&c>r&&<p className="li-note">{tx('这个点积随后被因果掩码替换为负无穷。')}</p>}{matrix==='down'&&intervention.ffnLayer===layer&&<p className="li-note">{tx('此层前馈输出已被干预置零；下方点积是置零之前的计算。')}</p>}{calculation&&<><button className="li-line-action" aria-expanded={expanded} onClick={()=>setExpanded(v=>!v)}>{tx('展开这一次点积')}<span>{calculation.terms.length}</span></button>{expanded&&<div className="li-calculation"><div className="li-calc-header">{tx('特征')}<span>{tx('输入 × 权重')}</span><b>{tx('贡献')}</b></div>{[...calculation.terms].sort((a,b)=>Math.abs(b.product)-Math.abs(a.product)).slice(0,8).map(term=><div key={term.index}><span>{term.index}</span><span>{term.a.toFixed(3)} × {term.b.toFixed(3)}</span><b>{term.product.toFixed(5)}</b></div>)}<p>Σ {calculation.terms.length} + {calculation.bias.toFixed(5)}{calculation.scale!==1?` / ${calculation.scale}`:''} = {calculation.sum.toFixed(6)}</p><small>{tx('只列绝对贡献最大的八项；总和包含全部项。')}</small></div>}</>}
-    <button className="li-line-action" onClick={()=>chooseView(view==='matrix'?'network':'matrix')}>{view==='matrix'?tx('回到完整模型'):tx('放大这张矩阵')}<ArrowRight size={15}/></button>
-    <p className="li-note">{tx('有符号数值按本矩阵归一化，概率固定为0到1；格子高度与空间距离为展示设计。')}</p>
-   </>:<>
-    <div className="li-section-title">{tx('给真实模型做一次干预')}</div><p className="li-copy">{tx('关闭一个注意力头，或跳过一层前馈。保留原始权重，临时改变计算通路，再与完整模型的同一上下文比较。')}</p>
-    <div className="li-select-pair"><label>{tx('层')}<select aria-label={tx('干预层')} value={layer} onChange={e=>{setLayer(Number(e.target.value));setFollow(false);setPlaying(false)}}>{[0,1,2].map(v=><option key={v} value={v}>{v+1} / 3</option>)}</select></label><label>{tx('头')}<select aria-label={tx('干预头')} value={head} onChange={e=>{setHead(Number(e.target.value));setFollow(false);setPlaying(false)}}>{[0,1,2].map(v=><option key={v} value={v}>{v+1} / 3</option>)}</select></label></div>
-    <button className="li-intervention" aria-pressed={intervention.head?.layer===layer&&intervention.head.head===head} onClick={()=>{interact();setFollow(false);setPlaying(false);setIntervention(p=>({...p,head:p.head?.layer===layer&&p.head.head===head?undefined:{layer,head}}))}}>{tx('关闭选中的注意力头')}<i/></button><button className="li-intervention" aria-pressed={intervention.ffnLayer===layer} onClick={()=>{interact();setFollow(false);setPlaying(false);setIntervention(p=>({...p,ffnLayer:p.ffnLayer===layer?undefined:layer}))}}>{tx('跳过选中层的前馈')}<i/></button>
-    {intervention.head&&<p className="li-intervention-status">{tx('已关闭')} {tx(BLOCK_NAMES[intervention.head.layer])} / {tx('头')} {intervention.head.head+1}</p>}{intervention.ffnLayer!==undefined&&<p className="li-intervention-status">{tx('已跳过')} {tx(BLOCK_NAMES[intervention.ffnLayer])} / FFN</p>}<div className="li-section-title">{tx('原始概率的变化')}<span>T = 1</span></div><div className="li-compare-header"><span>{tx('词元')}</span><span>{tx('完整模型')}</span><span>{tx('干预后')}</span></div>{LETTERS.map((letter,i)=><div key={letter} className="li-compare-row"><b>{letter}</b><span>{(baseProb[i]*100).toFixed(5)}%</span><span>{(rawProb[i]*100).toFixed(5)}%</span></div>)}
-    <p className="li-equality">Δp max = {Math.max(...rawProb.map((v,i)=>Math.abs(v-baseProb[i]))).toExponential(3)}</p><button className="li-line-action" onClick={()=>{interact();setIntervention({})}}>{tx('恢复完整计算')}<ArrowCounterClockwise size={15}/></button><p className="li-note">{tx('注意力连线不是完整的思想解释。干预显示这个小模型在这次输入上的变化，不能推广为所有模型的普遍分工。')}</p>
-   </>}
-  </div></aside>
-  <div className="li-token-strip"><div><span>{tx('输入')}</span>{[...prefix].map((letter,i)=><button key={i} aria-label={`${tx('输入位置')} ${i+1}`} onClick={()=>{const value=[...prefix];value[i]=LETTERS[(LETTERS.indexOf(letter as typeof LETTERS[number])+1)%3];resetGeneration(value.join(''))}}>{letter}<small>{i}</small></button>)}</div><ArrowRight size={15}/><div><span>{tx('生成')}</span>{Array.from({length:6},(_,i)=><span className="li-token-output" key={i} data-filled={i<generated.length}>{i<generated.length?LETTERS[generated[i]]:'·'}<small>{i+6}</small></span>)}</div></div>
-  <div className="li-bottom"><div className="li-playback"><button aria-label={playing?tx('暂停演算'):tx('继续演算')} onClick={()=>{interact();if(complete)resetGeneration();else setPlaying(v=>!v)}}>{playing?<Pause size={16} weight="fill"/>:<Play size={16} weight="fill"/>}</button><select aria-label={tx('展示速度')} value={speed} onChange={e=>{interact();setSpeed(Number(e.target.value))}}>{[.25,1,4].map(v=><option key={v} value={v}>{v}×</option>)}</select><button aria-label={tx('下一步演算')} disabled={!model||complete} onClick={()=>{interact();setPlaying(false);if(phase===21)append();else setPhase(p=>p+1)}}><SkipForward size={17}/></button><i/><button aria-label={tx('重置生成和镜头')} onClick={()=>{resetGeneration();setRevision(n=>n+1)}}><ArrowCounterClockwise size={17}/></button><button onClick={()=>{interact();setGuide(true)}}>{tx('导览')}</button><button aria-label={tx('模型事实与来源')} onClick={()=>setDetails(true)}><Info size={18}/></button></div><button className="li-label-toggle" aria-pressed={labels} onClick={()=>setLabels(v=>!v)}>{tx('结构标注')}</button></div>
-  <div className="li-corner"><span>{tx('拖动旋转 · 滚轮深入 · 点格子查数值')}</span><small>{model?`${model.parameters.toLocaleString('en')} ${tx('个已训练参数')} · ${trace?.milliseconds.toFixed(2)} ms ${tx('本次本机推理')} · ${((trace?.operations??0)/1e6).toFixed(2)}M MAC`:tx('本地读取权重')}</small></div>
-  {details&&<div className="li-modal-shade" onClick={()=>setDetails(false)}><section ref={modal} className="li-modal" role="dialog" aria-modal="true" aria-label={tx('模型事实与来源')} onClick={e=>e.stopPropagation()} onKeyDown={e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();setDetails(false);return}if(e.key!=='Tab')return;const nodes=modal.current?.querySelectorAll<HTMLElement>('button,a[href]');if(!nodes?.length)return;const first=nodes[0],last=nodes[nodes.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus()}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}}}><button className="li-close" aria-label={tx('关闭')} onClick={()=>setDetails(false)}><X size={21}/></button><span className="li-eyebrow">{tx('真实权重 · 实际计算')}</span><h2>{tx('这是什么模型？')}</h2><p>{tx('Brendan Bycroft 发布、来自 minGPT 排序任务的微型 GPT：3 层、每层 3 个头、48 维表示、192 维前馈、11 个上下文位置、3 个词元，共 85,728 个可训练参数。模型已经训练，不是随机权重。')}</p><p>{tx('六个输入字母之后，逐个生成六个排序字母。它没有聊天能力。最后一次预测使用 11 个上下文词元；生成完的第十二个字母不会再次送回模型。')}</p><p>{tx('完整 JavaScript 前向计算在浏览器 CPU 上运行，三维场景展示实际张量。显示慢放不等于计算耗时，伪彩、方格高度、流动光点与空间距离用于阅读。')}</p><p>{tx('与公开参考的三个样本、24 组中间张量逐元素对照，最大绝对误差低于 0.000003；温度为零时，729 种六字母输入全部正确排序。')}</p><div className="li-scale-table"><span/><b>{tx('本次实际运行')}</b><b>GPT-2 small</b><span>{tx('层')}</span><span>3</span><span>12</span><span>{tx('表示维度')}</span><span>48</span><span>768</span><span>{tx('注意力头')}</span><span>3</span><span>12</span><span>{tx('上下文')}</span><span>11</span><span>1024</span></div><small className="li-note">{tx('右列仅比较公开架构尺寸，没有下载或展示大模型权重。')}</small><a href="https://github.com/bbycroft/llm-viz" target="_blank" rel="noreferrer">Brendan Bycroft · LLM Visualization · MIT</a><a href="https://github.com/karpathy/minGPT" target="_blank" rel="noreferrer">Andrej Karpathy · minGPT · MIT</a><a href="https://arxiv.org/abs/1706.03762" target="_blank" rel="noreferrer">Attention Is All You Need</a><p className="li-note">{tx('权重、参考数值与许可随源码保留。三维画面和交互为本作品原创，不使用上游主页、字体或图像。')}</p></section></div>}
-  <GuideTour worldId="llm-inside" steps={guideSteps} defaultOpen={guide} placement="stage" stagePlan={[{position:'bottom-left',mobilePosition:'top-left',treatment:'caption',tone:'light',width:'narrow',motion:'fade'}]} onExit={()=>setGuide(false)} exitLabel={tx('自由探索')}/>
- </div>
+@media (min-width: 768px){
+  .li-shell-mobile-note{display:none}
+}
+`
+
+interface BoundaryProps {
+  children: ReactNode
+  title: string
+  body: string
+  retryLabel: string
+  resetKey: string
+  onFallback?: () => void
+  fallbackLabel?: string
+}
+
+class ModuleErrorBoundary extends Component<BoundaryProps, {failed: boolean}> {
+  state = {failed: false}
+
+  static getDerivedStateFromError() {
+    return {failed: true}
+  }
+
+  componentDidUpdate(prevProps: BoundaryProps) {
+    if (this.state.failed && prevProps.resetKey !== this.props.resetKey) {
+      this.setState({failed: false})
+    }
+  }
+
+  render() {
+    if (!this.state.failed) return this.props.children
+    return (
+      <div className="li-shell-error" role="alert">
+        <h2>{this.props.title}</h2>
+        <p>{this.props.body}</p>
+        <div style={{display: "flex", flexWrap: "wrap", gap: 8}}>
+          <button
+            type="button"
+            className="li-shell-btn"
+            onClick={() => this.setState({failed: false})}
+          >
+            {this.props.retryLabel}
+          </button>
+          {this.props.onFallback && this.props.fallbackLabel ? (
+            <button type="button" className="li-shell-btn" onClick={this.props.onFallback}>
+              {this.props.fallbackLabel}
+            </button>
+          ) : null}
+        </div>
+      </div>
+    )
+  }
+}
+
+function readIsDesktop(): boolean {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") return true
+  return window.matchMedia(DESKTOP_MEDIA).matches
+}
+
+function readInitialShareState(desktop: boolean): LlmShareState {
+  if (typeof window === "undefined") return {...DEFAULT_SHARE_STATE}
+  const raw = new URLSearchParams(window.location.search).get("s")
+  const decoded = decodeShareState(raw, DEFAULT_SHARE_STATE)
+  const validCal = LLM_DATA.calibration.some((c) => c.id === decoded.calId)
+    ? decoded.calId
+    : LLM_DATA.calibration[0]?.id ?? DEFAULT_SHARE_STATE.calId
+  const validTok = LLM_DATA.tokenization.examples.some((e) => e.id === decoded.tokId)
+    ? decoded.tokId
+    : LLM_DATA.tokenization.examples[0]?.id ?? DEFAULT_SHARE_STATE.tokId
+  const validDev = LLM_DATA.gpuHardware.devices.some((d) => d.id === decoded.gpuDeviceId)
+    ? decoded.gpuDeviceId
+    : LLM_DATA.gpuHardware.devices[0]?.id ?? DEFAULT_SHARE_STATE.gpuDeviceId
+  return {
+    ...DEFAULT_SHARE_STATE,
+    ...decoded,
+    calId: validCal,
+    tokId: validTok,
+    gpuDeviceId: validDev,
+    // Phones (<768px) always boot into pure 2D with zero WebGL overhead.
+    view: desktop ? decoded.view : "2d",
+  }
+}
+
+async function copyText(text: string): Promise<boolean> {
+  if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(text)
+      return true
+    } catch {
+      // Fallback below
+    }
+  }
+  if (typeof document === "undefined") return false
+  try {
+    const area = document.createElement("textarea")
+    area.value = text
+    area.setAttribute("readonly", "true")
+    area.style.position = "fixed"
+    area.style.opacity = "0"
+    document.body.appendChild(area)
+    area.select()
+    const ok = document.execCommand("copy")
+    document.body.removeChild(area)
+    return ok
+  } catch {
+    return false
+  }
+}
+
+export function LlmInside({controls}: {controls: ExperienceControls}) {
+  const tx = useExperienceI18n()
+  const i18n = useOptionalI18n()
+  const locale: LlmLocale = i18n?.locale === "en" ? "en" : "zh"
+  const copy = useMemo(() => getShellCopy(locale), [locale])
+  const progress = useWorldLoadProgress()
+
+  const [isDesktop, setIsDesktop] = useState<boolean>(readIsDesktop)
+  const [state, setState] = useState<LlmShareState>(() => readInitialShareState(readIsDesktop()))
+  const [worldPaused, setWorldPaused] = useState<boolean>(isWorldPaused)
+  const [tourStep, setTourStep] = useState<number>(0)
+  const [factsOpen, setFactsOpen] = useState<boolean>(false)
+  const [toast, setToast] = useState<string | null>(null)
+  const [hasInteracted, setHasInteracted] = useState<boolean>(false)
+
+  const toastTimerRef = useRef<number | null>(null)
+  const modalRef = useRef<HTMLElement | null>(null)
+  const interactedRef = useRef<boolean>(false)
+
+  // Static JSON bundle is ready synchronously: clear host loading gate immediately.
+  useEffect(() => {
+    progress.finish()
+  }, [progress])
+
+  useEffect(() => {
+    return subscribeWorldPlayback({
+      onPause: () => setWorldPaused(true),
+      onResume: () => setWorldPaused(false),
+    })
+  }, [])
+
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return
+    const mq = window.matchMedia(DESKTOP_MEDIA)
+    const onChange = (event: MediaQueryListEvent) => {
+      setIsDesktop(event.matches)
+      if (!event.matches) {
+        setState((prev) => (prev.view === "3d" ? {...prev, view: "2d"} : prev))
+      }
+    }
+    setIsDesktop(mq.matches)
+    mq.addEventListener("change", onChange)
+    return () => mq.removeEventListener("change", onChange)
+  }, [])
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!factsOpen) return
+    modalRef.current?.focus()
+  }, [factsOpen])
+
+  const markInteracted = useCallback(() => {
+    if (!interactedRef.current) {
+      interactedRef.current = true
+      setHasInteracted(true)
+      controls.registerInteraction()
+    }
+  }, [controls])
+
+  const showToast = useCallback((message: string) => {
+    if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current)
+    setToast(message)
+    toastTimerRef.current = window.setTimeout(() => {
+      setToast(null)
+      toastTimerRef.current = null
+    }, 2400)
+  }, [])
+
+  const updateState = useCallback(
+    (patch: Partial<LlmShareState>) => {
+      markInteracted()
+      setState((prev) => {
+        const nextView = patch.view
+          ? isDesktop
+            ? patch.view
+            : "2d"
+          : prev.view
+        return {
+          ...prev,
+          ...patch,
+          view: nextView,
+        }
+      })
+    },
+    [isDesktop, markInteracted],
+  )
+
+  const handleReset = useCallback(() => {
+    markInteracted()
+    const fresh: LlmShareState = {
+      ...DEFAULT_SHARE_STATE,
+      calId: LLM_DATA.calibration[0]?.id ?? DEFAULT_SHARE_STATE.calId,
+      tokId: LLM_DATA.tokenization.examples[0]?.id ?? DEFAULT_SHARE_STATE.tokId,
+      gpuDeviceId: LLM_DATA.gpuHardware.devices[0]?.id ?? DEFAULT_SHARE_STATE.gpuDeviceId,
+      view: "2d",
+      tourOpen: false,
+    }
+    setState(fresh)
+    setTourStep(0)
+    if (typeof window !== "undefined") {
+      const url = new URL(window.location.href)
+      url.searchParams.delete("s")
+      window.history.replaceState(null, "", url.toString())
+    }
+  }, [markInteracted])
+
+  const handleShare = useCallback(async () => {
+    markInteracted()
+    if (typeof window === "undefined") return
+    const encoded = encodeShareState(state)
+    const url = new URL(window.location.href)
+    url.searchParams.set("s", encoded)
+    const nextUrl = url.toString()
+    window.history.replaceState(null, "", nextUrl)
+    const ok = await copyText(nextUrl)
+    showToast(ok ? copy.shareCopied : copy.shareUrlOnly)
+  }, [copy.shareCopied, copy.shareUrlOnly, markInteracted, showToast, state])
+
+  const applyTourStep = useCallback(
+    (index: number) => {
+      const clamped = Math.max(0, Math.min(copy.tourSteps.length - 1, index))
+      const step = copy.tourSteps[clamped]
+      setTourStep(clamped)
+      if (!step) return
+      if (step.tab === "gpu") {
+        if (isDesktop) {
+          updateState({view: "3d", gpuMode: "decode", tourOpen: true})
+        } else {
+          updateState({view: "2d", tab: "dot", tourOpen: true})
+        }
+      } else {
+        updateState({view: "2d", tab: step.tab, tourOpen: true})
+      }
+    },
+    [copy.tourSteps, isDesktop, updateState],
+  )
+
+  const toggleTour = useCallback(() => {
+    markInteracted()
+    if (state.tourOpen) {
+      setState((prev) => ({...prev, tourOpen: false}))
+    } else {
+      applyTourStep(tourStep)
+    }
+  }, [applyTourStep, markInteracted, state.tourOpen, tourStep])
+
+  const hw = LLM_DATA.gpuHardware
+  const proof = LLM_DATA.poem.dotProductProof
+  const activeStep = copy.tourSteps[tourStep] ?? copy.tourSteps[0]
+  const show3D = isDesktop && state.view === "3d"
+
+  return (
+    <div
+      className="li-world li-shell"
+      data-locale={locale}
+      data-view={show3D ? "3d" : "2d"}
+      data-interacted={hasInteracted ? "true" : "false"}
+      data-world-paused={worldPaused ? "true" : "false"}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") {
+          if (factsOpen) {
+            e.stopPropagation()
+            setFactsOpen(false)
+          } else if (state.tourOpen) {
+            e.stopPropagation()
+            setState((prev) => ({...prev, tourOpen: false}))
+          }
+        }
+      }}
+    >
+      <style>{SHELL_CSS}</style>
+
+      <header className="li-shell-topbar">
+        <div className="li-shell-brand">
+          <div className="li-shell-title-row">
+            <h1 className="li-shell-title">{tx(copy.title)}</h1>
+            <span className="li-shell-trace" data-testid="precomputed-badge">
+              <span className="li-shell-trace-dot" aria-hidden="true" />
+              {tx(copy.traceBadge)}
+            </span>
+            {worldPaused ? (
+              <span className="li-shell-paused">
+                <Pause size={12} weight="fill" aria-hidden="true" />
+                {copy.pausedBadge}
+              </span>
+            ) : null}
+          </div>
+          <div className="li-shell-meta">{copy.traceMeta}</div>
+        </div>
+
+        <div className="li-shell-actions">
+          {isDesktop ? (
+            <div className="li-shell-view-switch" role="group" aria-label={copy.title}>
+              <button
+                type="button"
+                className="li-shell-view-btn"
+                aria-pressed={!show3D}
+                onClick={() => updateState({view: "2d"})}
+              >
+                <ChartBar size={15} aria-hidden="true" />
+                {copy.view2D}
+              </button>
+              <button
+                type="button"
+                className="li-shell-view-btn"
+                aria-pressed={show3D}
+                onClick={() => updateState({view: "3d"})}
+              >
+                <Cube size={15} aria-hidden="true" />
+                {copy.view3D}
+              </button>
+            </div>
+          ) : null}
+
+          <button
+            type="button"
+            className="li-shell-btn"
+            aria-pressed={state.tourOpen}
+            onClick={toggleTour}
+          >
+            <Compass size={15} aria-hidden="true" />
+            {state.tourOpen ? copy.tourHideLabel : copy.tourLabel}
+          </button>
+
+          <button type="button" className="li-shell-btn" onClick={handleShare}>
+            {toast ? <Check size={15} aria-hidden="true" /> : <ShareNetwork size={15} aria-hidden="true" />}
+            {copy.shareLabel}
+          </button>
+
+          <button
+            type="button"
+            className="li-shell-btn li-shell-btn-icon"
+            aria-label={copy.resetLabel}
+            title={copy.resetLabel}
+            onClick={handleReset}
+          >
+            <ArrowCounterClockwise size={15} aria-hidden="true" />
+          </button>
+
+          <button
+            type="button"
+            className="li-shell-btn li-shell-btn-icon"
+            aria-label={copy.factsLabel}
+            title={copy.factsLabel}
+            onClick={() => {
+              markInteracted()
+              setFactsOpen(true)
+            }}
+          >
+            <Info size={16} aria-hidden="true" />
+          </button>
+        </div>
+      </header>
+
+      {!isDesktop ? <p className="li-shell-mobile-note">{copy.mobile2DNote}</p> : null}
+
+      <main className="li-shell-main">
+        {show3D ? (
+          <ModuleErrorBoundary
+            title={copy.sceneErrorTitle}
+            body={copy.sceneErrorBody}
+            retryLabel={copy.retryLabel}
+            fallbackLabel={copy.view2D}
+            resetKey={`${state.view}-${state.gpuDeviceId}`}
+            onFallback={() => updateState({view: "2d"})}
+          >
+            <div className="li-shell-gpu-wrap">
+              <Suspense fallback={<div className="li-shell-loading">{copy.loading3D}</div>}>
+                <GpuBandwidthScene
+                  hardware={hw}
+                  locale={locale}
+                  mode={state.gpuMode}
+                  deviceId={state.gpuDeviceId}
+                  onModeChange={(mode) => updateState({gpuMode: mode})}
+                  onDeviceChange={(gpuDeviceId) => updateState({gpuDeviceId})}
+                />
+              </Suspense>
+            </div>
+          </ModuleErrorBoundary>
+        ) : (
+          <ModuleErrorBoundary
+            title={copy.stageErrorTitle}
+            body={copy.stageErrorBody}
+            retryLabel={copy.retryLabel}
+            resetKey={state.tab}
+          >
+            <div className="li-shell-stage-wrap">
+              <ProbabilityStage
+                data={LLM_DATA}
+                locale={locale}
+                state={state}
+                onStateChange={updateState}
+                canShow3D={isDesktop}
+                onOpen3D={isDesktop ? () => updateState({view: "3d"}) : undefined}
+              />
+            </div>
+          </ModuleErrorBoundary>
+        )}
+      </main>
+
+      <footer className="li-shell-footer">
+        <span>{copy.footerSource}</span>
+        <span>
+          {hw.params.toLocaleString("en-US")} params · {hw.bf16MB.toFixed(1)} MB bf16
+        </span>
+      </footer>
+
+      {state.tourOpen && activeStep ? (
+        <aside className="li-shell-tour" aria-label={copy.tourLabel}>
+          <div className="li-shell-tour-head">
+            <span className="li-shell-tour-kicker">
+              {copy.tourStepLabel(tourStep + 1, copy.tourSteps.length)} · {activeStep.kicker}
+            </span>
+            <button
+              type="button"
+              className="li-shell-tour-close"
+              aria-label={copy.closeLabel}
+              onClick={() => updateState({tourOpen: false})}
+            >
+              <X size={15} aria-hidden="true" />
+            </button>
+          </div>
+          <h2 className="li-shell-tour-title">{activeStep.title}</h2>
+          <p className="li-shell-tour-body">{activeStep.body}</p>
+          {!isDesktop && activeStep.mobileNote ? (
+            <p className="li-shell-tour-note">{activeStep.mobileNote}</p>
+          ) : null}
+          <div className="li-shell-tour-foot">
+            <div className="li-shell-tour-dots">
+              {copy.tourSteps.map((step, idx) => (
+                <button
+                  key={step.id}
+                  type="button"
+                  className="li-shell-tour-dot"
+                  aria-label={copy.tourStepLabel(idx + 1, copy.tourSteps.length)}
+                  aria-current={idx === tourStep ? "step" : undefined}
+                  onClick={() => applyTourStep(idx)}
+                />
+              ))}
+            </div>
+            <div className="li-shell-tour-nav">
+              <button
+                type="button"
+                disabled={tourStep === 0}
+                onClick={() => applyTourStep(tourStep - 1)}
+              >
+                <CaretLeft size={13} aria-hidden="true" />
+                {copy.tourPrev}
+              </button>
+              {tourStep < copy.tourSteps.length - 1 ? (
+                <button
+                  type="button"
+                  className="is-primary"
+                  onClick={() => applyTourStep(tourStep + 1)}
+                >
+                  {copy.tourNext}
+                  <CaretRight size={13} aria-hidden="true" />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="is-primary"
+                  onClick={() => updateState({tourOpen: false})}
+                >
+                  {copy.tourDone}
+                </button>
+              )}
+            </div>
+          </div>
+        </aside>
+      ) : null}
+
+      {factsOpen ? (
+        <div className="li-shell-modal-shade" onClick={() => setFactsOpen(false)}>
+          <section
+            ref={modalRef}
+            tabIndex={-1}
+            className="li-shell-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-label={copy.factsLabel}
+            onClick={(e) => e.stopPropagation()}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") {
+                e.preventDefault()
+                e.stopPropagation()
+                setFactsOpen(false)
+                return
+              }
+              if (e.key !== "Tab") return
+              const nodes = modalRef.current?.querySelectorAll<HTMLElement>("button,a[href]")
+              if (!nodes?.length) return
+              const first = nodes[0]
+              const last = nodes[nodes.length - 1]
+              if (e.shiftKey && document.activeElement === first) {
+                e.preventDefault()
+                last.focus()
+              } else if (!e.shiftKey && document.activeElement === last) {
+                e.preventDefault()
+                first.focus()
+              }
+            }}
+          >
+            <button
+              type="button"
+              className="li-shell-modal-close"
+              aria-label={copy.closeLabel}
+              onClick={() => setFactsOpen(false)}
+            >
+              <X size={17} aria-hidden="true" />
+            </button>
+            <span className="li-shell-eyebrow">{copy.factsEyebrow}</span>
+            <h2>{copy.factsTitle}</h2>
+            <p>{copy.factsIntro}</p>
+            <p>{copy.factsVerify}</p>
+            <div className="li-shell-spec-title">{copy.factsSpecHeading}</div>
+            <dl className="li-shell-specs">
+              <div className="li-shell-spec">
+                <dt>{copy.factsLabels.model}</dt>
+                <dd>{hw.modelName}</dd>
+              </div>
+              <div className="li-shell-spec">
+                <dt>{copy.factsLabels.license}</dt>
+                <dd>{LLM_DATA.meta.license}</dd>
+              </div>
+              <div className="li-shell-spec">
+                <dt>{copy.factsLabels.params}</dt>
+                <dd>{hw.params.toLocaleString("en-US")}</dd>
+              </div>
+              <div className="li-shell-spec">
+                <dt>{copy.factsLabels.layers}</dt>
+                <dd>
+                  {hw.layers} · {hw.numAttentionHeads}Q / {hw.numKeyValueHeads}KV
+                </dd>
+              </div>
+              <div className="li-shell-spec">
+                <dt>{copy.factsLabels.shape}</dt>
+                <dd>
+                  d={hw.hiddenSize} · FFN={hw.intermediateSize} · V={hw.vocabSize.toLocaleString("en-US")}
+                </dd>
+              </div>
+              <div className="li-shell-spec">
+                <dt>{copy.factsLabels.tied}</dt>
+                <dd>
+                  [{proof.embedShape[0]}, {proof.embedShape[1]}] ({((hw.embeddingParams / hw.params) * 100).toFixed(1)}%)
+                </dd>
+              </div>
+              <div className="li-shell-spec">
+                <dt>{copy.factsLabels.bf16}</dt>
+                <dd>{hw.bf16MB.toFixed(2)} MB</dd>
+              </div>
+              <div className="li-shell-spec">
+                <dt>{copy.factsLabels.dotCheck}</dt>
+                <dd>
+                  {proof.maxAbsDlogitFullVocab.toExponential(2)} (fp16 {proof.maxAbsDlogitTop50Fp16.toExponential(2)})
+                </dd>
+              </div>
+              <div className="li-shell-spec">
+                <dt>{copy.factsLabels.env}</dt>
+                <dd>{LLM_DATA.meta.runEnv}</dd>
+              </div>
+            </dl>
+            <div className="li-shell-links">
+              {copy.factsLinks.map((link) => (
+                <a key={link.href} href={link.href} target="_blank" rel="noreferrer">
+                  {link.label}
+                </a>
+              ))}
+            </div>
+            <p className="li-shell-note">{copy.factsCaveat}</p>
+          </section>
+        </div>
+      ) : null}
+
+      {toast ? (
+        <div className="li-shell-toast" role="status" aria-live="polite">
+          <Check size={14} aria-hidden="true" />
+          {toast}
+        </div>
+      ) : null}
+    </div>
+  )
 }

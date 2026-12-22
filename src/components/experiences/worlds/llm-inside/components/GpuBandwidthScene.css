@@ -1,0 +1,621 @@
+.li2-gpu-root {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-height: 540px;
+  box-sizing: border-box;
+  overflow: hidden;
+  color: #d6e0e6;
+  background: radial-gradient(ellipse 80% 65% at 50% 42%, #13212f 0%, #0a121b 55%, #060a0f 100%);
+  font-family: var(--font-sans, system-ui, -apple-system, sans-serif);
+  font-variant-numeric: tabular-nums;
+  border-radius: 14px;
+  border: 1px solid rgba(137, 180, 207, 0.16);
+}
+
+.li2-gpu-root *,
+.li2-gpu-root *::before,
+.li2-gpu-root *::after {
+  box-sizing: border-box;
+}
+
+.li2-gpu-root.is-compact {
+  min-height: 440px;
+}
+
+/* Top toolbar */
+.li2-gpu-topbar {
+  position: relative;
+  z-index: 4;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  padding: 12px 16px;
+  background: linear-gradient(180deg, rgba(7, 11, 17, 0.88) 0%, rgba(7, 11, 17, 0.42) 100%);
+  border-bottom: 1px solid rgba(137, 180, 207, 0.12);
+}
+
+.li2-gpu-mode-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgba(14, 21, 32, 0.82);
+  border: 1px solid rgba(137, 180, 207, 0.18);
+}
+
+.li2-gpu-mode-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #9bb1bf;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.2;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 160ms ease, color 160ms ease, box-shadow 160ms ease;
+}
+
+.li2-gpu-mode-btn:hover {
+  color: #e4edf2;
+}
+
+.li2-gpu-mode-btn:focus-visible,
+.li2-gpu-dev-btn:focus-visible,
+.li2-gpu-icon-btn:focus-visible {
+  outline: 2px solid #89b4cf;
+  outline-offset: 2px;
+}
+
+.li2-gpu-mode-btn.is-active[data-mode="decode"] {
+  background: rgba(229, 152, 102, 0.2);
+  color: #f6cfa9;
+  box-shadow: inset 0 0 0 1px rgba(229, 152, 102, 0.45);
+}
+
+.li2-gpu-mode-btn.is-active[data-mode="prefill"] {
+  background: rgba(82, 183, 136, 0.2);
+  color: #b7ebd1;
+  box-shadow: inset 0 0 0 1px rgba(82, 183, 136, 0.45);
+}
+
+.li2-gpu-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.78;
+}
+
+.li2-gpu-mode-tag {
+  font-size: 10px;
+  opacity: 0.76;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.li2-gpu-devices-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+  flex: 1 1 320px;
+  justify-content: flex-end;
+}
+
+.li2-gpu-devices {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(137, 180, 207, 0.25) transparent;
+  padding: 2px;
+  max-width: 100%;
+}
+
+.li2-gpu-dev-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(137, 180, 207, 0.14);
+  background: rgba(14, 21, 32, 0.74);
+  color: #a6b9c6;
+  font-size: 11px;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: border-color 160ms ease, background-color 160ms ease, color 160ms ease;
+}
+
+.li2-gpu-dev-btn:hover {
+  border-color: rgba(137, 180, 207, 0.34);
+  color: #e2ebf0;
+}
+
+.li2-gpu-dev-btn.is-active {
+  background: rgba(137, 180, 207, 0.18);
+  border-color: rgba(137, 180, 207, 0.56);
+  color: #f0f6fa;
+}
+
+.li2-gpu-kind-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.li2-gpu-kind-dot.is-measured {
+  background: #52b788;
+  box-shadow: 0 0 6px rgba(82, 183, 136, 0.7);
+}
+
+.li2-gpu-kind-dot.is-calculated {
+  background: #e59866;
+  box-shadow: 0 0 6px rgba(229, 152, 102, 0.65);
+}
+
+.li2-gpu-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+
+.li2-gpu-badge.is-measured {
+  color: #9de0bf;
+  background: rgba(82, 183, 136, 0.14);
+  border: 1px solid rgba(82, 183, 136, 0.35);
+}
+
+.li2-gpu-badge.is-calculated {
+  color: #f3c69d;
+  background: rgba(229, 152, 102, 0.14);
+  border: 1px solid rgba(229, 152, 102, 0.35);
+}
+
+/* Canvas viewport */
+.li2-gpu-viewport {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 290px;
+  width: 100%;
+  overflow: hidden;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.li2-gpu-viewport:active {
+  cursor: grabbing;
+}
+
+.li2-gpu-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Projected 3D labels */
+.li2-gpu-labels {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2;
+  overflow: hidden;
+}
+
+.li2-gpu-anchor {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: rgba(8, 14, 22, 0.8);
+  border: 1px solid rgba(137, 180, 207, 0.22);
+  backdrop-filter: blur(8px);
+  color: #dce7ed;
+  font-size: 11px;
+  line-height: 1.25;
+  white-space: nowrap;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.36);
+  transition: opacity 200ms ease;
+}
+
+.li2-gpu-anchor strong {
+  display: block;
+  font-size: 11px;
+  font-weight: 600;
+  color: #f2f7fa;
+}
+
+.li2-gpu-anchor span {
+  display: block;
+  font-size: 9.5px;
+  color: #8fa6b5;
+}
+
+.li2-gpu-anchor[data-tone="hbm"] {
+  border-left: 2px solid #e59866;
+}
+
+.li2-gpu-anchor[data-tone="bus-decode"] {
+  border-left: 2px solid #d96b6b;
+}
+
+.li2-gpu-anchor[data-tone="bus-prefill"] {
+  border-left: 2px solid #52b788;
+}
+
+.li2-gpu-anchor[data-tone="core"] {
+  border-left: 2px solid #89b4cf;
+}
+
+/* Viewport corner overlays */
+.li2-gpu-corner-tl {
+  position: absolute;
+  top: 10px;
+  left: 14px;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  max-width: min(360px, 65%);
+  pointer-events: none;
+}
+
+.li2-gpu-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  max-width: 100%;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  background: rgba(10, 17, 26, 0.78);
+  border: 1px solid rgba(137, 180, 207, 0.2);
+  backdrop-filter: blur(8px);
+}
+
+.li2-gpu-status-pill[data-mode="decode"] {
+  border-color: rgba(229, 152, 102, 0.38);
+  color: #f2c9a1;
+}
+
+.li2-gpu-status-pill[data-mode="prefill"] {
+  border-color: rgba(82, 183, 136, 0.4);
+  color: #aee6c9;
+}
+
+.li2-gpu-headline {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: #b7c8d3;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.7);
+}
+
+.li2-gpu-corner-tr {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.li2-gpu-engine-tag {
+  padding: 3px 8px;
+  border-radius: 6px;
+  font-size: 10px;
+  color: #8ea6b5;
+  background: rgba(10, 17, 26, 0.72);
+  border: 1px solid rgba(137, 180, 207, 0.14);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.li2-gpu-icon-btn {
+  padding: 4px 9px;
+  border-radius: 6px;
+  font-size: 10.5px;
+  color: #b8cbd7;
+  background: rgba(10, 17, 26, 0.76);
+  border: 1px solid rgba(137, 180, 207, 0.2);
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.li2-gpu-icon-btn:hover {
+  background: rgba(137, 180, 207, 0.18);
+  color: #f3f7fa;
+}
+
+.li2-gpu-drag-hint {
+  position: absolute;
+  bottom: 10px;
+  right: 12px;
+  z-index: 3;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 10px;
+  color: rgba(167, 189, 204, 0.72);
+  background: rgba(7, 12, 18, 0.56);
+  pointer-events: none;
+}
+
+.li2-gpu-legend {
+  position: absolute;
+  bottom: 10px;
+  left: 14px;
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  font-size: 10px;
+  color: #9bb1be;
+  pointer-events: none;
+}
+
+.li2-gpu-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.li2-gpu-swatch {
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+
+/* Bottom compact dashboard */
+.li2-gpu-hud {
+  position: relative;
+  z-index: 4;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  padding: 12px 16px 14px;
+  background: rgba(8, 13, 20, 0.9);
+  border-top: 1px solid rgba(137, 180, 207, 0.14);
+}
+
+.li2-gpu-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(14, 21, 32, 0.78);
+  border: 1px solid rgba(137, 180, 207, 0.13);
+}
+
+.li2-gpu-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.li2-gpu-card-title {
+  font-size: 11px;
+  font-weight: 600;
+  color: #9cb4c3;
+  letter-spacing: 0.02em;
+}
+
+.li2-gpu-metric-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.li2-gpu-metric-big {
+  font-size: 20px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  color: #eef4f7;
+  line-height: 1.1;
+}
+
+.li2-gpu-metric-big.is-decode {
+  color: #f3c69d;
+}
+
+.li2-gpu-metric-big.is-prefill {
+  color: #9de0bf;
+}
+
+.li2-gpu-metric-unit {
+  font-size: 11px;
+  font-weight: 400;
+  color: #8aa3b2;
+  margin-left: 3px;
+}
+
+.li2-gpu-sub {
+  margin: 0;
+  font-size: 10.5px;
+  line-height: 1.4;
+  color: #869eac;
+}
+
+.li2-gpu-sub strong {
+  color: #c8d8e1;
+  font-weight: 500;
+}
+
+/* Intensity bars */
+.li2-gpu-bar-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.li2-gpu-bar-row {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.li2-gpu-bar-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 10.5px;
+  color: #a8bcc8;
+}
+
+.li2-gpu-bar-label strong {
+  color: #e6eff4;
+  font-weight: 600;
+}
+
+.li2-gpu-bar-track {
+  position: relative;
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(137, 180, 207, 0.12);
+  overflow: hidden;
+}
+
+.li2-gpu-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.li2-gpu-bar-fill.is-decode {
+  background: linear-gradient(90deg, #e59866, #d96b6b);
+}
+
+.li2-gpu-bar-fill.is-prefill {
+  background: linear-gradient(90deg, #4b9c8c, #52b788);
+}
+
+/* Matrix shape chips */
+.li2-gpu-shapes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px 8px;
+}
+
+.li2-gpu-shape-item {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 4px 6px;
+  border-radius: 6px;
+  background: rgba(7, 12, 19, 0.56);
+  border: 1px solid rgba(137, 180, 207, 0.1);
+}
+
+.li2-gpu-shape-name {
+  font-size: 9.5px;
+  color: #88a2b2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.li2-gpu-shape-dim {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #dce7ed;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  white-space: nowrap;
+}
+
+.li2-gpu-shape-dim.is-embed {
+  color: #f2c496;
+}
+
+.li2-gpu-shape-dim.is-attn {
+  color: #93c4df;
+}
+
+.li2-gpu-shape-dim.is-ffn {
+  color: #8fd2b3;
+}
+
+.li2-gpu-measured-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin-top: 2px;
+  font-size: 10px;
+  color: #8ba5b5;
+}
+
+@media (max-width: 960px) {
+  .li2-gpu-hud {
+    grid-template-columns: 1fr;
+  }
+  .li2-gpu-devices-wrap {
+    justify-content: flex-start;
+    flex-basis: 100%;
+  }
+}
+
+@media (max-width: 560px) {
+  .li2-gpu-root {
+    min-height: 520px;
+    border-radius: 10px;
+  }
+  .li2-gpu-topbar {
+    padding: 10px 12px;
+  }
+  .li2-gpu-mode-btn {
+    padding: 6px 10px;
+    font-size: 11px;
+  }
+  .li2-gpu-viewport {
+    min-height: 250px;
+  }
+  .li2-gpu-hud {
+    padding: 10px 12px 12px;
+  }
+  .li2-gpu-shapes {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .li2-gpu-anchor {
+    font-size: 9.5px;
+    padding: 3px 6px;
+  }
+  .li2-gpu-anchor strong {
+    font-size: 10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .li2-gpu-bar-fill,
+  .li2-gpu-mode-btn,
+  .li2-gpu-dev-btn,
+  .li2-gpu-icon-btn {
+    transition: none;
+  }
+}
