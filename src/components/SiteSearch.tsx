@@ -150,13 +150,8 @@ export function SiteSearchProvider({ children }: { children: ReactNode }) {
     }
     closeSearch()
     void navigate({
-      to: '/',
-      search: (previous: Record<string, unknown>) => ({
-        ...previous,
-        issue: undefined,
-        q: normalized,
-      }),
-      hash: 'home-worlds',
+      to: '/worlds',
+      search: { q: normalized },
     })
   }, [closeSearch, navigate])
 
@@ -263,7 +258,7 @@ export function SiteSearchProvider({ children }: { children: ReactNode }) {
               <p className="site-search-empty">{t('worlds.empty')}</p>
               <div className="site-search-empty-actions">
                 <button type="button" className="btn-text" onClick={() => { setQuery(''); inputRef.current?.focus() }}>{t('worlds.clearSearch')}</button>
-                <Link className="btn-text" to="/" hash="home-worlds" search={{}} onClick={closeSearch}>{t('search.browse')}</Link>
+                <Link className="btn-text" to="/worlds" search={{}} onClick={closeSearch}>{t('search.browse')}</Link>
                 <Link className="btn-text" to="/feedback" search={{ kind: 'topic' }} onClick={closeSearch}>{t('search.suggest')}</Link>
               </div>
             </div>

@@ -87,6 +87,12 @@ export type HomeBootstrapArtifact = {
   freshWorldIds: ReadonlyArray<string>
 }
 
+/** Only the worlds the home page shows, so the page itself stays small. */
+export type HomeShelfArtifact = {
+  worlds: ReadonlyArray<WorldSummary>
+  addedOn: Readonly<Record<string, string>>
+}
+
 export type CuratedWorldArtifacts = {
   about: ReadonlyArray<WorldSummary>
 }

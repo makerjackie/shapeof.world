@@ -51,7 +51,7 @@ async function routeRequest(req: Request, env: LegacyEnv, ctx?: ExecutionContext
   if (pathname.startsWith('/media/music/')) return handleMusic(req)
   // Static files are served before the Worker runs, so only R2-backed world assets reach here.
   if (pathname.startsWith('/assets/')) return handleWorldAsset(req, env.WORLD_ASSETS)
-  const china = usesChinaAssets(req, webBuild.channel !== 'local')
+  const china = usesChinaAssets(req, webBuild.channel !== 'local' && url.hostname === 'shapeof.world')
   return paraglideMiddleware(req, () => cachedAnonymousHtmlFetch(
     req,
     async (request) => {

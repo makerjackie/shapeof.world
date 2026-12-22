@@ -589,7 +589,7 @@ function ExperienceShellView({
   function renderExplorationNext(mobile: boolean) {
     const className = mobile ? 'experience-mobile-next-link' : 'experience-next-link'
     if (!exploration.nextId && exploration.ready) {
-      return <Link to="/" hash="home-worlds" className={className} style={{ gridTemplateColumns: 'minmax(0, 1fr)' }}>{t('exploration.directory')}</Link>
+      return <Link to="/worlds" className={className} style={{ gridTemplateColumns: 'minmax(0, 1fr)' }}>{t('exploration.directory')}</Link>
     }
     if (!exploration.nextId) {
       return (
@@ -753,9 +753,9 @@ function ExperienceShellView({
     >
       <header className="experience-header" inert={moreOpen ? true : undefined}>
         <Link
-          to="/"
-          search={exploreFeatured ? {} : exploreAll ? { viewed: 'unviewed' } : issue ? { issue: issue.id } : {}}
-          hash={exploreAll && !exploreFeatured ? 'home-worlds' : undefined}
+          {...(exploreAll && !exploreFeatured
+            ? { to: '/worlds' as const, search: { viewed: 'unviewed' as const } }
+            : { to: '/' as const, search: issue ? { issue: issue.id } : {} })}
           className="experience-brand"
           aria-label={exploreAll ? t('exploration.directory') : t('experience.back')}
           title={exploreAll ? t('exploration.directory') : t('experience.back')}

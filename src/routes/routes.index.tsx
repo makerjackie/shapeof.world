@@ -86,7 +86,7 @@ function RoutesIndexPage() {
           <div className="series-empty"><p>{t('series.empty')}</p><button className="btn-secondary" onClick={() => setQuery('')}>{t('series.clear')}</button></div>}
 
         <div className="home-path-foot">
-          <Link to="/" hash="home-worlds" className="btn-text home-path-foot-cta">
+          <Link to="/worlds" className="btn-text home-path-foot-cta">
             {t('common.allWorlds')}
             <ArrowRight aria-hidden="true" />
           </Link>

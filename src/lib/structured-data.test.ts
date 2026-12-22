@@ -18,7 +18,7 @@ describe('site structured data', () => {
         potentialAction: expect.objectContaining({
           '@type': 'SearchAction',
           target: expect.objectContaining({
-            urlTemplate: 'https://shapeof.world/?q={search_term_string}',
+            urlTemplate: 'https://shapeof.world/worlds?q={search_term_string}',
           }),
         }),
       }),
@@ -32,7 +32,7 @@ describe('site structured data', () => {
     expect(websiteJsonLd('en').url).toBe('https://shapeof.world/en')
     expect(websiteJsonLd('en').potentialAction).toEqual(expect.objectContaining({
       target: expect.objectContaining({
-        urlTemplate: 'https://shapeof.world/en?q={search_term_string}',
+        urlTemplate: 'https://shapeof.world/en/worlds?q={search_term_string}',
       }),
     }))
   })

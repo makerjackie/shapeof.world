@@ -1,4 +1,4 @@
-import { createFileRoute, notFound } from '@tanstack/react-router'
+import { createFileRoute, notFound, redirect } from '@tanstack/react-router'
 import { createServerFn } from '@tanstack/react-start'
 import { HomeDiscovery } from '~/components/HomeDiscovery'
 import { HOME_FILM_LIMIT } from '~/data/films'
@@ -7,9 +7,9 @@ import { HERO_TALL_MEDIA, HERO_WIDE_MEDIA, HERO_WORLD_IDS, heroPoster } from '~/
 import { languageDiscoveryLinks, localeFromRouteMatches } from '~/i18n/seo'
 import { homeStructuredData, jsonLdScript } from '~/lib/structured-data'
 
-const getHomeBootstrap = createServerFn({ method: 'GET' }).handler(async () => {
-  const { loadHomeBootstrap } = await import('~/data/world-artifacts.server')
-  return loadHomeBootstrap()
+const getHomeShelf = createServerFn({ method: 'GET' }).handler(async () => {
+  const { loadHomeShelf } = await import('~/data/world-artifacts.server')
+  return loadHomeShelf()
 })
 
 const getHomeFilms = createServerFn({ method: 'GET' }).validator((locale: Locale) => locale).handler(async ({ data }) => {
@@ -23,10 +23,14 @@ export const Route = createFileRoute('/')({
     ...(typeof search.issue === 'string' ? { issue: search.issue } : {}),
     ...(typeof search.q === 'string' && search.q.trim() ? { q: search.q } : {}),
   }),
+  // Searches used to live on this page.
+  beforeLoad: ({ search }) => {
+    if (search.q || search.viewed) throw redirect({ to: '/worlds', search: { q: search.q, viewed: search.viewed }, statusCode: 301 })
+  },
   loader: async ({ context }) => {
-    const [bootstrap, films] = await Promise.all([getHomeBootstrap(), getHomeFilms({ data: context.locale })])
-    if (!bootstrap) throw notFound()
-    return { bootstrap, films, locale: context.locale }
+    const [shelf, films] = await Promise.all([getHomeShelf(), getHomeFilms({ data: context.locale })])
+    if (!shelf) throw notFound()
+    return { shelf, films, locale: context.locale }
   },
   head: ({ loaderData, matches }) => {
     const locale = loaderData?.locale ?? localeFromRouteMatches(matches)
@@ -44,6 +48,6 @@ export const Route = createFileRoute('/')({
 })
 
 function Home() {
-  const { bootstrap, films } = Route.useLoaderData()
-  return <HomeDiscovery bootstrap={bootstrap} films={films} />
+  const { shelf, films } = Route.useLoaderData()
+  return <HomeDiscovery shelf={shelf} films={films} />
 }

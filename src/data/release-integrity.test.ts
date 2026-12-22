@@ -74,7 +74,7 @@ describe('release integrity', () => {
   })
 
   it('keeps the catalogue image-led', () => {
-    const catalogue = readFileSync(resolve(root, 'src/components/HomeDiscovery.tsx'), 'utf8')
+    const catalogue = readFileSync(resolve(root, 'src/components/WorldsDirectory.tsx'), 'utf8')
     expect(catalogue).toContain('className="work-card-grid"')
     expect(catalogue).toContain('<WorldCard')
     const card = readFileSync(resolve(root, 'src/components/WorldCard.tsx'), 'utf8')

@@ -6,7 +6,7 @@ const OPT_OUT = 'sow.assets=origin'
 /**
  * Visitors in mainland China load /assets/ from the copy there.
  * `?assets=cn` and `?assets=origin` force either side for testing. A local
- * server always uses its own files: the copy only has what is published.
+ * server or preview uses its own files: the copy only has what is published.
  */
 export function usesChinaAssets(request: Request, live = true): boolean {
   const forced = new URL(request.url).searchParams.get('assets')

@@ -16,7 +16,7 @@ export function SiteFooter() {
       <nav className="footer-navigation" aria-label={t('nav.footer')}>
         <div className="footer-group">
           <h2>{t('footer.explore')}</h2>
-          <Link to="/" hash="home-worlds">{t('nav.worlds')}</Link>
+          <Link to="/worlds">{t('nav.worlds')}</Link>
           <Link to="/routes">{t('nav.routes')}</Link>
           <Link to="/films">{t('nav.films')}</Link>
           <a href="https://music.shapeof.world">{t('nav.music')}</a>

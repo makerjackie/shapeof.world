@@ -6,6 +6,7 @@ import {
   worldArtifactBucketPath,
   worldCatalogPagePath,
   type HomeBootstrapArtifact,
+  type HomeShelfArtifact,
   type CuratedWorldArtifacts,
   type MakingWorldArtifact,
   type WorldCatalogSort,
@@ -46,6 +47,10 @@ export async function loadWorldSummaryPage(
 export async function loadHomeBootstrap(): Promise<HomeBootstrapArtifact | undefined> {
   const home = await readArtifactJson<HomeBootstrapArtifact>('/generated/world-artifacts/home-bootstrap.json')
   return home ? { ...home, featuredWeek: homeFeaturedWeek() } : undefined
+}
+
+export async function loadHomeShelf(): Promise<HomeShelfArtifact | undefined> {
+  return readArtifactJson<HomeShelfArtifact>('/generated/world-artifacts/home-shelf.json')
 }
 
 export async function loadCuratedWorlds(): Promise<CuratedWorldArtifacts | undefined> {

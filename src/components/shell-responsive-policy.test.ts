@@ -7,7 +7,7 @@ const read = (path: string) => readFileSync(resolve(import.meta.dirname, path), 
 const appStyles = read('../styles/app.css')
 const shellStyles = read('../styles/shell-overrides.css')
 const freebarStyles = read('experiences/styles/Freebar.css')
-const homeSource = read('HomeDiscovery.tsx')
+const homeSource = read('WorldsDirectory.tsx')
 const footerSource = read('SiteFooter.tsx')
 const experienceShellSource = read('ExperienceShell.tsx')
 

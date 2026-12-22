@@ -19,7 +19,7 @@ export function organizationJsonLd(): JsonLd {
 
 export function websiteJsonLd(locale: Locale): JsonLd {
   const home = `${SITE_ORIGIN}/`
-  const searchUrl = localizedPublicUrl(home, locale)
+  const searchUrl = localizedPublicUrl(`${SITE_ORIGIN}/worlds`, locale)
   const searchTarget = searchUrl.includes('?')
     ? `${searchUrl}&q={search_term_string}`
     : `${searchUrl}?q={search_term_string}`

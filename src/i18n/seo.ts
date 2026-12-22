@@ -35,11 +35,11 @@ const routeSeo: Record<LocalizedSeoRoute, Record<Locale, SeoCopy>> = {
   worlds: {
     zh: {
       title: '全部互动世界 — 世界的形状',
-      description: '黑洞、星系、名画、钱的流向、数学与 AI——五十多个可以亲手玩的互动世界。',
+      description: '黑洞、星系、名画、钱的流向、数学与 AI——几十个可以亲手玩的互动世界。',
     },
     en: {
       title: 'All Interactive Worlds — Shape of the World',
-      description: 'Black holes, galaxies, paintings, where money goes, mathematics and AI: fifty-plus interactive worlds you can play with your own hands.',
+      description: 'Black holes, galaxies, paintings, where money goes, mathematics and AI: dozens of interactive worlds you can play with your own hands.',
     },
   },
   changelog: {

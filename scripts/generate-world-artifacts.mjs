@@ -12,6 +12,8 @@ import {
 } from './lib/compile-world.mjs'
 import officialWorldIndex from '../src/data/generated/official-world-index.json' with { type: 'json' }
 
+import { homeFields } from '../src/data/home-fields.ts'
+import { HERO_WORLD_IDS } from '../src/lib/home-hero.ts'
 import { readWorldCatalogFiles } from './lib/world-catalog-source.mjs'
 import { findStaticVariable, readStaticDefaultExport, staticLiteralValue } from './lib/static-typescript-data.mjs'
 import { isWorldDiscoverable, resolveWorldState } from './lib/world-lifecycle.mjs'
@@ -277,6 +279,12 @@ for (const category of categories.filter((item) => !item.primaryParentId && (ite
   ))
   for (const world of rootWorlds.slice(0, 6)) bootstrapIds.add(world.id)
 }
+function slimHomeShelfWorld({ id, posterTitle, posterHook, posterPosition, accent, primaryCategoryId, translations: { en } }) {
+  return {
+    id, posterTitle, posterHook, posterPosition, accent, primaryCategoryId,
+    translations: { en: { posterTitle: en.posterTitle, posterHook: en.posterHook } },
+  }
+}
 function slimHomeBootstrapWorld(world) {
   if (!world) return world
   const english = world.translations?.en ?? {}
@@ -306,6 +314,13 @@ writeJson(join(artifactDirectory, 'home-bootstrap.json'), {
   worlds: [...bootstrapIds].map((worldId) => slimHomeBootstrapWorld(summaryById.get(worldId))).filter(Boolean),
   initialPageIds: paginate(sortedSummaries.recommended)[0].map((world) => world.id),
   freshWorldIds,
+})
+
+const homeWorldIds = [...new Set([...HERO_WORLD_IDS, ...homeFields.flatMap((field) => field.worldIds)])]
+  .filter((id) => publicIds.has(id))
+writeJson(join(artifactDirectory, 'home-shelf.json'), {
+  worlds: homeWorldIds.map((worldId) => slimHomeShelfWorld(summaryById.get(worldId))),
+  addedOn: Object.fromEntries(homeWorldIds.map((id) => [id, releaseDates[id]]).filter(([, date]) => date)),
 })
 
 writeJson(join(artifactDirectory, 'curated.json'), {

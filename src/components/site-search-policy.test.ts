@@ -36,8 +36,8 @@ describe('site search policy', () => {
     expect(source).toContain("event.key !== 'Escape'")
   })
 
-  it('routes full searches back to the complete home catalogue', () => {
-    expect(source).toContain("hash: 'home-worlds'")
+  it('routes full searches back to the complete catalogue', () => {
+    expect(source).toContain("to: '/worlds'")
     expect(source).toContain('q: normalized')
     expect(source).toContain("event.key !== 'Enter' || event.nativeEvent.isComposing")
   })

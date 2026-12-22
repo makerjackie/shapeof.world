@@ -108,7 +108,7 @@ export function SiteHeader() {
             if (!event.currentTarget.contains(event.relatedTarget as Node | null)) closeNavigation()
           }}
         >
-          <Link to="/" hash="home-worlds" activeOptions={{ exact: true }} onClick={closeNavigation}>
+          <Link to="/worlds" onClick={closeNavigation}>
             {t('nav.worlds')}
           </Link>
           <Link to="/routes" onClick={closeNavigation}>{t('nav.routes')}</Link>
@@ -178,7 +178,7 @@ export function SiteHeader() {
           </button>
           <div id={navigationId} ref={navigationPanelRef} popover="manual" className="site-navigation-links" data-open={navigationOpen}>
             <div className="site-navigation-mobile-primary">
-              <Link to="/" hash="home-worlds" activeOptions={{ exact: true }} onClick={closeNavigation}>{t('nav.worlds')}</Link>
+              <Link to="/worlds" onClick={closeNavigation}>{t('nav.worlds')}</Link>
               <Link to="/routes" onClick={closeNavigation}>{t('nav.routes')}</Link>
               <Link to="/films" onClick={closeNavigation}>{t('nav.films')}</Link>
             </div>

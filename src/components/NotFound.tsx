@@ -97,7 +97,7 @@ export function NotFound({ children }: { children?: ReactNode }) {
             </Link>
             {i18n && (
               <>
-                <Link to="/" hash="home-worlds" className="btn-secondary">{t('home.browseAll')}</Link>
+                <Link to="/worlds" className="btn-secondary">{t('home.browseAll')}</Link>
                 <Link to="/routes" className="btn-secondary">{t('nav.routes')}</Link>
               </>
             )}

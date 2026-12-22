@@ -2,7 +2,13 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
-const source = readFileSync(resolve(import.meta.dirname, 'HomeDiscovery.tsx'), 'utf8')
+import { rootCategories } from '~/data/content-graph'
+import { homeFields } from '~/data/home-fields'
+import { worldSummaries } from '~/data/world-summaries'
+import { HERO_WORLD_IDS } from '~/lib/home-hero'
+
+const source = readFileSync(resolve(import.meta.dirname, 'WorldsDirectory.tsx'), 'utf8')
+const home = readFileSync(resolve(import.meta.dirname, 'HomeDiscovery.tsx'), 'utf8')
 const journey = readFileSync(resolve(import.meta.dirname, 'PathJourney.tsx'), 'utf8')
 const styles = readFileSync(resolve(import.meta.dirname, 'HomeDiscovery.css'), 'utf8')
 
@@ -31,15 +37,19 @@ describe('home world directory policy', () => {
     expect(source).not.toContain('srcSet={`${worldThumbnail(world)} 1x')
   })
 
-  it('goes from the hero to the series and then the full catalogue, with no picked-works rail', () => {
-    expect(source).not.toContain('<HomeFeatured')
-    expect(source).not.toContain('home-fresh-section')
-    expect(source.indexOf('<HomeSeries')).toBeLessThan(source.indexOf('id="home-worlds"'))
-    expect(source).not.toContain('<HomeTopics')
-    expect(source).not.toContain('<PathJourney')
-    expect(source).not.toContain('PathShowcase')
-    expect(source).not.toContain('worldOfTheWeek')
-    expect(source).not.toContain('home-recommendation-tabs')
+  it('shows a selection by field on the home page and keeps the full list on its own page', () => {
+    expect(home.indexOf('<HomeHero')).toBeLessThan(home.indexOf('<HomeShelf'))
+    expect(home.indexOf('<HomeShelf')).toBeLessThan(home.indexOf('<HomeFilms'))
+    expect(home).toContain('to="/worlds"')
+    expect(home).not.toContain('home-filter')
+    expect(source).toContain('id="home-worlds"')
+  })
+
+  it('gives every shelf public worlds that no other shelf repeats', () => {
+    const ids = homeFields.flatMap((field) => field.worldIds)
+    expect(new Set(ids).size).toBe(ids.length)
+    for (const id of [...ids, ...HERO_WORLD_IDS]) expect(worldSummaries.some((world) => world.id === id), id).toBe(true)
+    for (const field of homeFields) expect(rootCategories.some((item) => item.id === field.categoryId), field.id).toBe(true)
   })
 
   it('lets accordion storyboards follow pointer intent while standalone routes keep stable cards', () => {
@@ -124,10 +134,10 @@ describe('home world directory policy', () => {
   })
 
   it('restricts homepage random discovery to public approved works', () => {
-    expect(source).toContain('await loadExplorationIds()')
-    expect(source).toContain('recommendedWorldIds.filter((id) => ids.includes(id))')
-    expect(source).toContain('selectUnvisitedId(candidates, visited)')
-    expect(source).toContain("collection: 'featured'")
+    expect(home).toContain('await loadExplorationIds()')
+    expect(home).toContain('recommendedWorldIds.filter((id) => ids.includes(id))')
+    expect(home).toContain('selectUnvisitedId(candidates, visited)')
+    expect(home).toContain("collection: 'featured'")
   })
 
   it('opens route pages at the first unexplored world in path order', () => {
@@ -153,7 +163,7 @@ describe('home world directory policy', () => {
       expect(valueOf('.home-page', token), token).toBe(target)
     }
     // Headlines draw from the scale rather than literal sizes.
-    expect(valueOf('.home-page .home-hero-copy h1', 'font-size')).toBe('var(--home-type-display)')
+    expect(valueOf('.home-page .home-hero-world h2', 'font-size')).toBe('var(--home-type-display)')
     expect(valueOf('.home-page > .home-section .home-section-head h2', 'font-size')).toBe('var(--home-type-section-title)')
     expect(valueOf('.path-accordion-name strong', 'font-size')).toBe('var(--home-type-feature-title)')
     expect(valueOf('.path-storyboard-copy strong', 'font-size')).toBe('var(--home-type-card-title)')
