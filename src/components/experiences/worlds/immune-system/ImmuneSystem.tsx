@@ -5,7 +5,6 @@ import { useI18n } from '~/i18n/index'
 import { useExperienceI18n } from '~/i18n/experience'
 import { isWorldPaused } from '~/lib/world-playback'
 import {
-  advanceHour,
   DEFAULT_IMMUNE_STATE,
   formatDayHour,
   readImmuneStateFromSearch,
@@ -108,6 +107,7 @@ export function ImmuneSystem({ controls }: { controls: ExperienceControls }) {
   const [copied, setCopied] = useState<boolean>(false)
   const [resetSignal, setResetSignal] = useState<number>(0)
   const [reducedMotion, setReducedMotion] = useState<boolean>(false)
+  const [cleanMode] = useState<boolean>(() => typeof window !== "undefined" && new URLSearchParams(window.location.search).get("clean") === "1")
   const [molecularBundle, setMolecularBundle] = useState<LoadedMolecularBundle>({
     igg1Hzh: null,
     rbd7Knb: null,
@@ -151,15 +151,24 @@ export function ImmuneSystem({ controls }: { controls: ExperienceControls }) {
     if (!playing || reducedMotion || isWorldPaused()) return
     let raf = 0
     let last = performance.now()
+    let accum = 0
+    let pending = 0
     const tick = (now: number) => {
       const dt = (now - last) / 1000
       last = now
       if (!isWorldPaused()) {
-        setHour((prev) => {
-          const next = advanceHour(prev, dt, speed)
-          if (next >= TOTAL_HOURS) return 0
-          return next
-        })
+        accum += dt
+        pending += dt
+        if (accum >= 0.1) {
+          const step = pending
+          accum = 0
+          pending = 0
+          setHour((prev) => {
+            const next = (prev + Math.min(step, 0.25) * speed * 4.0) >= TOTAL_HOURS ? 0 : (prev + Math.min(step, 0.25) * speed * 4.0)
+            if (next >= TOTAL_HOURS) return 0
+            return next
+          })
+        }
       }
       raf = requestAnimationFrame(tick)
     }
@@ -238,13 +247,11 @@ export function ImmuneSystem({ controls }: { controls: ExperienceControls }) {
   }, [scale, hour, dose, vaccinated, speed, playing, interact])
 
   const phaseMeta = PHASE_COPY[sample.phase]
-  const peakReductionPct = Math.max(
-    0,
-    Math.round(((compareTimeline.peakViralLog10 - timeline.peakViralLog10) / Math.max(0.1, compareTimeline.peakViralLog10)) * 100),
-  )
+  const peakDeltaLog10 = Math.max(0, compareTimeline.peakViralLog10 - timeline.peakViralLog10)
+  const peakFoldLower = peakDeltaLog10 > 0.05 ? Math.round(Math.pow(10, peakDeltaLog10)) : 0
 
   return (
-    <div className="im-world" data-scale={scale} data-phase={sample.phase}>
+    <div className="im-world" data-scale={scale} data-phase={sample.phase} data-clean={cleanMode ? "true" : undefined}>
       <div className="im-stage">
         <ImmuneScene
           scale={scale}
@@ -254,6 +261,8 @@ export function ImmuneSystem({ controls }: { controls: ExperienceControls }) {
           reducedMotion={reducedMotion}
           resetSignal={resetSignal}
           molecularBundle={molecularBundle}
+          showLabels={!cleanMode}
+          english={english}
           onInteract={interact}
         />
       </div>
@@ -363,11 +372,11 @@ export function ImmuneSystem({ controls }: { controls: ExperienceControls }) {
                 {tx('已接种疫苗')}
               </button>
             </div>
-            {vaccinated && peakReductionPct > 0 && (
+            {vaccinated && peakDeltaLog10 > 0.05 && (
               <p className="im-delta-note">
                 {english
-                  ? `Recall cuts illustrative peak load by ~${peakReductionPct}% vs naive (dashed).`
-                  : `回忆免疫较未接种虚线压低约 ${peakReductionPct}% 示意峰值`}
+                  ? `Recall lowers illustrative peak by −${peakDeltaLog10.toFixed(1)} log₁₀ (~${peakFoldLower}× lower) vs naive (dashed).`
+                  : `回忆免疫较未接种虚线降低 ${peakDeltaLog10.toFixed(1)} log₁₀（约 ${peakFoldLower}× 更低）` }
               </p>
             )}
           </div>
@@ -407,42 +416,46 @@ export function ImmuneSystem({ controls }: { controls: ExperienceControls }) {
             english={english}
           />
 
-          <div className="im-sub-note">
-            <strong>{tx('第 0 天序幕（膜融合/内吞）')}</strong>
-            <p>{tx('病毒跨过呼吸道黏膜上皮细胞膜进入胞质是这场七天攻防的起点。本世界为独立重建，概念与站内细胞膜进入示意相衔接。')}</p>
-          </div>
-
-          <div className="im-actions-row">
-            <button type="button" onClick={copyShareLink}>
-              {copied ? tx('已复制分享链接') : tx('复制当前状态链接')}
-            </button>
-            <button
-              type="button"
-              aria-expanded={showQuestions}
-              onClick={() => {
-                setShowQuestions((s) => !s)
-                interact()
-              }}
-            >
-              {tx('课堂讨论题 (3)')}
-            </button>
-          </div>
-
-          {showQuestions && (
-            <div className="im-questions">
-              {DISCUSSION_QUESTIONS.map((item, idx) => (
-                <article key={idx}>
-                  <h4>0{idx + 1}. {tx(item.q)}</h4>
-                  <p>{tx(item.note)}</p>
-                </article>
-              ))}
+          <details className="im-more">
+            <summary>{tx("说明与课堂")}</summary>
+            <div className="im-sub-note">
+              <strong>{tx("第 0 天序幕（膜融合/内吞）")}</strong>
+              <p>{tx("病毒跨过呼吸道黏膜上皮细胞膜进入胞质是这场七天攻防的起点。本世界为独立重建，概念与站内细胞膜进入示意相衔接。")}</p>
             </div>
-          )}
+            <div className="im-actions-row">
+              <button type="button" onClick={copyShareLink}>
+                {copied ? tx("已复制分享链接") : tx("复制当前状态链接")}
+              </button>
+              <button
+                type="button"
+                aria-expanded={showQuestions}
+                onClick={() => {
+                  setShowQuestions((prev) => !prev)
+                  interact()
+                }}
+              >
+                {tx("课堂讨论题 (3)")}
+              </button>
+            </div>
+            {showQuestions && (
+              <div className="im-questions">
+                {DISCUSSION_QUESTIONS.map((item, idx) => (
+                  <article key={idx}>
+                    <h4>0{idx + 1}. {tx(item.q)}</h4>
+                    <p>{tx(item.note)}</p>
+                  </article>
+                ))}
+              </div>
+            )}
+            <p className="im-disclaimer">
+              {molecularBundle.isRealPdb
+                ? tx("典型急性呼吸道病毒教学示意，不构成医疗建议（动力学参考甲流模型，非个体临床拟合）；分子尺度渲染真实 PDB 1HZH（抗 HIV-1 b12 典型人 IgG1 模板）配对 7KNB 刺突 RBD/ACE2（CC0），非特异中和克隆。")
+                : tx("典型急性呼吸道病毒教学示意，不构成医疗建议（动力学参考甲流模型，非个体临床拟合）；真实 PDB 1HZH / 7KNB 骨架数据加载中。")}
+            </p>
+          </details>
 
-          <p className="im-disclaimer">
-            {molecularBundle.isRealPdb
-              ? tx('典型急性呼吸道病毒教学示意（动力学参考甲流模型，非个体临床拟合）；分子尺度用 1HZH（抗 HIV-1 b12 作为人 IgG1 典型 Y 形结构模板）配对 7KNB 刺突 RBD/ACE2（CC0），非特异中和克隆。')
-              : tx('典型急性呼吸道病毒教学示意（动力学参考甲流模型，非个体临床拟合）；分子尺度用 1HZH（抗 HIV-1 b12 作为人 IgG1 典型 Y 形结构模板）配对 7KNB 刺突 RBD/ACE2（CC0），非特异中和克隆。')}
+          <p className="im-micro-caveat">
+            {tx("非医疗建议 · 示意模型 · PDB 1HZH/7KNB (CC0)")}
           </p>
         </div>
       </aside>

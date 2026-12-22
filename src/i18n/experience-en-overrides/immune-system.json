@@ -66,5 +66,8 @@
   "观察已接种模式下虚线与实线抗体斜率，联系记忆 B/T 细胞的快速二次激活。": "Inspect the solid vs dashed antibody slope in vaccinated mode and connect it to rapid memory B/T recall.",
   "为什么清除细胞内病毒既需要抗体，也需要杀伤性 T 细胞？": "Why does clearing an intracellular virus require both antibodies and cytotoxic T cells?",
   "抗体主要在细胞外液中和游离颗粒，已跨膜进入胞质的病毒工厂需要 CD8+ T 细胞识别并清除。": "Antibodies neutralize free extracellular virions, whereas CD8+ T cells detect and eliminate infected cells running viral factories inside.",
-  "典型急性呼吸道病毒教学示意（动力学参考甲流模型，非个体临床拟合）；分子尺度用 1HZH（抗 HIV-1 b12 作为人 IgG1 典型 Y 形结构模板）配对 7KNB 刺突 RBD/ACE2（CC0），非特异中和克隆。": "Illustrative acute respiratory virus model (kinetics anchored to influenza literature, not clinical fitting). Molecular scale pairs canonical human IgG1 template 1HZH (anti-HIV-1 b12) with spike RBD/ACE2 7KNB (CC0), not a cognate neutralizing clone."
+  "典型急性呼吸道病毒教学示意，不构成医疗建议（动力学参考甲流模型，非个体临床拟合）；分子尺度渲染真实 PDB 1HZH（抗 HIV-1 b12 典型人 IgG1 模板）配对 7KNB 刺突 RBD/ACE2（CC0），非特异中和克隆。": "Illustrative acute respiratory virus model — not medical advice (kinetics anchored to influenza literature, not clinical fitting). Molecular scale renders real PDB 1HZH (canonical anti-HIV-1 b12 IgG1 template) paired with spike RBD/ACE2 7KNB (CC0), not a cognate clone.",
+  "典型急性呼吸道病毒教学示意，不构成医疗建议（动力学参考甲流模型，非个体临床拟合）；真实 PDB 1HZH / 7KNB 骨架数据加载中。": "Illustrative acute respiratory virus model — not medical advice (kinetics anchored to influenza literature, not clinical fitting). Loading real PDB 1HZH / 7KNB backbone coordinates.",
+  "说明与课堂": "Notes & class",
+  "非医疗建议 · 示意模型 · PDB 1HZH/7KNB (CC0)": "Not medical advice · Schematic model · PDB 1HZH/7KNB (CC0)"
 }

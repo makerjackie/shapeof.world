@@ -17,8 +17,8 @@ export default {
   topicLabel: '免疫系统',
   translations: {
     en: {
-      title: 'The seven-day immune battle',
-      posterTitle: 'The seven-day immune battle',
+      title: 'The 7-day immune battle',
+      posterTitle: 'The 7-day immune battle',
       posterHook: 'Move from mucosal epithelium and lymph-node clonal expansion to antibodies locking onto spike RBD. Compare viral dose and vaccination.',
       posterSource: 'RCSB PDB 1HZH / 7KNB (CC0) · Simplified ODE kinetics model',
       question: 'Over the first seven days after viral entry, how do innate and adaptive immunity hand off the fight?',
@@ -42,15 +42,15 @@ export default {
       label: 'RCSB PDB 1HZH（完整人类 IgG1 抗体，CC0）',
       labelEn: 'RCSB PDB 1HZH (Intact human IgG1 antibody, CC0)',
       url: 'https://www.rcsb.org/structure/1HZH',
-      note: '用于分子尺度 IgG1 抗体骨架采样示意。',
-      noteEn: 'Used for coarse-grained IgG1 antibody backbone coordinates at molecular scale.',
+      note: '实为抗 HIV-1 b12 单克隆抗体，此处用作完整人类 IgG1 典型 Y 形结构模板，非针对 7KNB 的特异克隆。',
+      noteEn: 'Actually anti-HIV-1 b12; used here as a canonical intact human IgG1 Y-fold template, not a cognate clone for 7KNB.',
     },
     {
       label: 'RCSB PDB 7KNB（刺突蛋白 RBD 与 ACE2 复合物，CC0）',
       labelEn: 'RCSB PDB 7KNB (Spike RBD bound to human ACE2, CC0)',
       url: 'https://www.rcsb.org/structure/7KNB',
-      note: '用于展示抗体中和位点与受体结合界面。',
-      noteEn: 'Used to depict neutralizing epitopes and the ACE2 receptor-binding interface.',
+      note: '代表性包膜病毒刺突与宿主受体 ACE2 界面；与 1HZH 为跨病毒模板配对示意。',
+      noteEn: 'Representative enveloped-virus spike/ACE2 interface paired conceptually with the 1HZH canonical IgG1 template.',
     },
     {
       label: 'Baccam 等，2006（宿主体内病毒动力学模型）',
@@ -62,7 +62,7 @@ export default {
     {
       label: 'Miao 等，2010（先天与适应性免疫动力学）',
       labelEn: 'Miao et al., 2010 (Innate and adaptive immune kinetics)',
-      url: 'https://doi.org/10.1128/JVI.00222-10',
+      url: 'https://doi.org/10.1128/JVI.00266-10',
       note: '分阶段 T 细胞与抗体响应的时间尺度参考。',
       noteEn: 'Reference for phased T-cell and antibody timing across infection.',
     },

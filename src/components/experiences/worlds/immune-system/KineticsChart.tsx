@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef } from 'react'
+import { memo, useCallback, useMemo, useRef } from 'react'
 import { clamp, TOTAL_HOURS, type ImmuneTimeline } from './kinetics'
 
 interface KineticsChartProps {
@@ -31,7 +31,7 @@ function toPath(timeline: ImmuneTimeline, pick: (s: ImmuneTimeline['samples'][nu
     .join(' ')
 }
 
-export function KineticsChart({
+export const KineticsChart = memo(function KineticsChart({
   timeline,
   compareTimeline,
   hour,
@@ -179,4 +179,4 @@ export function KineticsChart({
       </svg>
     </div>
   )
-}
+})
