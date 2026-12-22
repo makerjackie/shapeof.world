@@ -1,0 +1,85 @@
+import type { WorldExperience } from '../../types'
+
+export default {
+  id: 'black-hole-flyby-next',
+  publication: 'making',
+  title: '自旋黑洞测地线光影实验室',
+  poster: '/assets/posters/black-hole-flyby-next.webp',
+  posterMobile: '/assets/posters/mobile/black-hole-flyby-next.webp',
+  posterDesktop: '/assets/posters/desktop/black-hole-flyby-next.webp',
+  posterTitle: '弯折的星光与 D 形阴影',
+  posterHook: '原生 WebGL2 实时追踪弯曲光线：看吸积盘背面如何从上下翻卷，看自旋怎样削平阴影，再把锋利光子环模糊成 EHT 的那枚橘色月牙。',
+  posterSource: '原生 WebGL2 克尔测地线光线追踪 · Bardeen–Press–Teukolsky 1972 · EHT 2019/2022',
+  posterPosition: '50% 50%',
+  question: '如果亲眼凝视一颗高速旋转的黑洞，光、时间与尺度会怎样扭曲？',
+  hook: '不靠贴图与视频，直接在你的显卡里逐像素弯曲光线：自由飞掠视界、切换四颗真实黑洞比对尺度，再亲手打开 EHT 射电望远镜的衍射模糊。',
+  payoff: '黑洞不是一个黑色的洞，而是时空把宇宙折成的镜面。自旋越快，ISCO 内缘越贴近视界、阴影越偏向 D 形；质量越大，视界处的潮汐力反而越温柔。',
+  topicLabel: '引力',
+  translations: {
+    en: {
+      title: 'Spinning Black Hole Geodesic Raytracer',
+      posterTitle: 'Bent starlight and the D-shaped shadow',
+      posterHook: 'Real-time native WebGL2 null-geodesic raytracing: watch the far disk arch overhead, spin flatten the shadow into a D, and blur the photon ring into the iconic EHT crescent.',
+      posterSource: 'Native WebGL2 Kerr geodesic raytracer · Bardeen–Press–Teukolsky 1972 · EHT 2019/2022',
+      question: 'If you stared directly at a fast-spinning black hole, how would light, time, and scale bend?',
+      hook: 'Zero textures or videos — bend rays pixel by pixel on your GPU. Fly toward the horizon, compare four real black holes side by side, and toggle EHT diffraction blur.',
+      payoff: 'A black hole is not an empty hole, but spacetime folded into a mirror. Higher spin pulls the ISCO close and flattens the shadow into a D; larger mass makes horizon tides whisper-calm.',
+      topicLabel: 'Gravity',
+    },
+  },
+  primaryCategoryId: 'deep-cosmos',
+  provenance: {
+    origin: 'multi-model',
+  },
+  runtime: 'scene-3d',
+  difficulty: 'advanced',
+  lane: 'structure',
+  renderer: 'black-hole-flyby-next',
+  experiencePolicy: {
+    entryMode: 'direct',
+    guideStyle: 'story',
+    shellMode: 'standard',
+  },
+  duration: 420,
+  evidence: 'modeled',
+  accent: '#ffd166',
+  related: ['black-hole-flyby', 'solar-system'],
+  sources: [
+    {
+      label: 'Bardeen, Press & Teukolsky 1972：克尔黑洞 ISCO 与圆轨道',
+      labelEn: 'Bardeen, Press & Teukolsky 1972: Kerr ISCO and circular orbits',
+      url: 'https://ui.adsabs.harvard.edu/abs/1972ApJ...178..347B/abstract',
+    },
+    {
+      label: 'Luminet 1979：黑洞薄吸积盘的首张计算图像',
+      labelEn: 'Luminet 1979: First computed image of a black-hole thin accretion disk',
+      url: 'https://ui.adsabs.harvard.edu/abs/1979A%26A....75..228L/abstract',
+    },
+    {
+      label: 'James 等 2015：《星际穿越》中的自旋黑洞引力透镜',
+      labelEn: 'James et al. 2015: Gravitational lensing by spinning black holes in Interstellar',
+      url: 'https://arxiv.org/abs/1502.03808',
+    },
+    {
+      label: 'EHT 合作组 2019：M87* 黑洞阴影首张成像',
+      labelEn: 'EHT Collaboration 2019: First M87* black-hole shadow image',
+      url: 'https://arxiv.org/abs/1906.11238',
+    },
+    {
+      label: 'EHT 合作组 2022：银河系中心人马座 A* 黑洞成像',
+      labelEn: 'EHT Collaboration 2022: First Sagittarius A* Event Horizon Telescope results',
+      url: 'https://iopscience.iop.org/article/10.3847/2041-8213/ac6674',
+    },
+  ],
+  fieldNotes: [
+    {
+      label: '课堂讨论',
+      labelEn: 'For the classroom',
+      body: '1. 为什么在“光学”模式里关掉光线弯折后，吸积盘上下两道光弧会立刻消失？它们究竟是盘的哪个部分？\n2. 为什么掉进 21 倍太阳质量的天鹅座 X-1 会瞬间“面条化”，而穿越 407 亿倍太阳质量的 TON 618 视界时几乎毫无感觉？（提示：检查潮汐力随质量 1/M² 的标度律。）\n3. 开启 EHT 1.3 mm 衍射模糊前后，黑洞阴影和吸积盘发生了怎样的变化？这说明射电望远镜分辨角极限如何塑造了人类首张黑洞照片？',
+      bodyEn: '1. When light bending is turned off in Optics mode, why do both the upper and lower luminous arches vanish immediately? Which part of the disk are they?\n2. Why does falling into 21-solar-mass Cygnus X-1 shred a human instantly, while crossing the horizon of 40.7-billion-solar-mass TON 618 feels whisper-calm? (Hint: check the 1/M^2 tidal scaling law at the horizon.)\n3. How does toggling the EHT 1.3 mm diffraction PSF transform the sharp raytraced disk into the iconic orange crescent? What does that reveal about telescope angular resolution?',
+    },
+  ],
+  presentation: 'full-bleed',
+  transferBudgetMb: 2,
+  fallback: 'poster',
+} satisfies WorldExperience
