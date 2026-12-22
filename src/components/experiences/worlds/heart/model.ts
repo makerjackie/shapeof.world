@@ -189,7 +189,7 @@ export const CUT_PRESETS: ReadonlyArray<CutPreset> = [
 ]
 
 export const CUT_PRESET_ANGLES: Record<Exclude<CutPreset, 'custom'>, Omit<CutPlaneState, 'preset'>> = {
-  coronal: { azimuthDeg: 10, tiltDeg: 4, depth: 0.28 },
+  coronal: { azimuthDeg: 10, tiltDeg: 4, depth: 0.36 },
   'four-chamber': { azimuthDeg: 24, tiltDeg: -14, depth: 0.22 },
   sagittal: { azimuthDeg: -78, tiltDeg: 4, depth: 0.0 },
   transverse: { azimuthDeg: 0, tiltDeg: 80, depth: 0.06 },
@@ -903,5 +903,6 @@ export function describeRbcLoopStop(t: number): { label: string; oxygen: 'oxygen
   if (u < 0.56) return { label: '肺静脉 → 左心房', oxygen: 'oxygenated' }
   if (u < 0.67) return { label: '二尖瓣 → 左心室', oxygen: 'oxygenated' }
   if (u < 0.80) return { label: '主动脉瓣 → 主动脉弓', oxygen: 'oxygenated' }
-  return { label: '体循环动脉 → 组织与静脉回流', oxygen: 'oxygenated' }
+  if (u < 0.90) return { label: '体循环动脉 → 全身毛细血管', oxygen: 'oxygenated' }
+  return { label: '体静脉回流 → 上下腔静脉', oxygen: 'deoxygenated' }
 }

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ExperienceControls } from '~/components/ExperienceShell'
 import { GuideTour, GUIDE_REPLAY_EVENT } from '~/components/experiences/GuideTour'
 import { useIncomingShareState, useShareableState } from '~/components/experiences/useShareableState'
+import { withShareState } from '~/lib/share-state'
 import { useExperienceI18n } from '~/i18n/experience'
 import { HeartAudio } from './audio'
 import { EcgStrip } from './parts/EcgStrip'
@@ -62,7 +63,7 @@ export function HeartWorld({ controls }: { controls: ExperienceControls }) {
   )
   const [soundOn, setSoundOn] = useState(false)
   const [ecgSource, setEcgSource] = useState<'live' | 'ptbxl'>('live')
-  const [panelOpen, setPanelOpen] = useState(() => (typeof window !== 'undefined' ? window.innerWidth >= 1100 : false))
+  const [panelOpen, setPanelOpen] = useState(() => (typeof window !== 'undefined' ? window.innerWidth >= 1340 : false))
   const [hudHidden, setHudHidden] = useState(false)
   const [anatomyMode, setAnatomyMode] = useState<'hra' | 'procedural'>('hra')
   const [hraReady, setHraReady] = useState(false)
@@ -78,10 +79,22 @@ export function HeartWorld({ controls }: { controls: ExperienceControls }) {
   const [hudFrame, setHudFrame] = useState<CardiacFrame>(initialFrame)
   const audioRef = useRef<HeartAudio | null>(null)
 
-  useShareableState({
+  const packedShare = useShareableState({
     state: buildShareState(state),
     summary: `${state.heartRate} bpm · ${state.rhythm} · ${state.occlusion}`,
   })
+
+  // Keep browser URL bar in sync so copying the link shares the exact state
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    const timer = window.setTimeout(() => {
+      const nextUrl = withShareState(window.location.href, packedShare)
+      if (nextUrl !== window.location.href) {
+        window.history.replaceState(window.history.state, '', nextUrl)
+      }
+    }, 120)
+    return () => window.clearTimeout(timer)
+  }, [packedShare])
 
   useEffect(() => {
     const audio = new HeartAudio()
@@ -177,13 +190,19 @@ export function HeartWorld({ controls }: { controls: ExperienceControls }) {
         setResetNonce((n) => n + 1)
       } else if (e.key === 'h' || e.key === 'H') {
         setHudHidden((h) => !h)
+      } else if (e.key === 'ArrowRight') {
+        setState((prev) => ({ ...prev, heartRate: Math.min(175, prev.heartRate + 5) }))
+        interact()
+      } else if (e.key === 'ArrowLeft') {
+        setState((prev) => ({ ...prev, heartRate: Math.max(50, prev.heartRate - 5) }))
+        interact()
       } else if (e.key === 'g' || e.key === 'G') {
         window.dispatchEvent(new CustomEvent(GUIDE_REPLAY_EVENT, { detail: { worldId: 'heart' } }))
       }
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [setView])
+  }, [setView, interact])
 
   const selectedPartInfo = state.selectedPart ? CARDIAC_PARTS[state.selectedPart] : null
   const rbcStop = describeRbcLoopStop(rbcT)
@@ -411,6 +430,8 @@ export function HeartWorld({ controls }: { controls: ExperienceControls }) {
                       </button>
                     ))}
                   </div>
+                  <details className="heart-details" style={{ marginTop: 6, borderTop: 0, paddingTop: 2 }}>
+                    <summary>{tx('微调剖切角度')}</summary>
                   <div className="heart-slider-sub">
                     <span>{tx('深度')}</span>
                     <input
@@ -468,6 +489,7 @@ export function HeartWorld({ controls }: { controls: ExperienceControls }) {
                       }}
                     />
                   </div>
+                  </details>
                 </section>
 
                 <section className="heart-ctrl-group">

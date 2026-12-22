@@ -25,10 +25,10 @@ interface HeartSceneProps {
   onHraReady: (ready: boolean) => void
 }
 
-const CUTAWAY_CAM = new THREE.Vector3(0.55, 0.35, 6.25)
-const CUTAWAY_TARGET = new THREE.Vector3(0.0, 0.18, 0.0)
-const CIRC_CAM = new THREE.Vector3(0.2, 0.2, 11.4)
-const CIRC_TARGET = new THREE.Vector3(0.0, 0.05, 0.0)
+const CUTAWAY_CAM = new THREE.Vector3(0.45, 0.28, 4.95)
+const CUTAWAY_TARGET = new THREE.Vector3(0.0, -0.02, 0.0)
+const CIRC_CAM = new THREE.Vector3(0.2, 0.15, 10.6)
+const CIRC_TARGET = new THREE.Vector3(0.0, 0.0, 0.0)
 
 export function HeartScene({
   state,
@@ -62,7 +62,7 @@ export function HeartScene({
       const w = containerRef.current?.clientWidth || window.innerWidth
       const h = containerRef.current?.clientHeight || window.innerHeight
       const asp = w / Math.max(1, h)
-      const ps = asp < 0.85 ? Math.min(1.85, 0.92 / Math.max(0.45, asp)) : 1
+      const ps = asp < 0.85 ? Math.min(1.8, 0.96 / Math.max(0.45, asp)) : 1
       camTransitionRef.current = {
         active: true,
         pos: new THREE.Vector3(CUTAWAY_CAM.x * ps, CUTAWAY_CAM.y, CUTAWAY_CAM.z * ps),
@@ -94,17 +94,36 @@ export function HeartScene({
     renderer.setClearColor(0x07090b, 1)
     renderer.localClippingEnabled = true
     renderer.toneMapping = THREE.ACESFilmicToneMapping
-    renderer.toneMappingExposure = 1.32
+    renderer.toneMappingExposure = 1.24
     renderer.outputColorSpace = THREE.SRGBColorSpace
     container.innerHTML = ''
     container.appendChild(renderer.domElement)
 
     const scene = new THREE.Scene()
-    scene.fog = new THREE.FogExp2(0x07090b, 0.036)
+    scene.fog = new THREE.FogExp2(0x07090b, 0.032)
+
+    // Subtle dark-crimson radial vignette backdrop dome (eliminates flat dead black!)
+    const bgCanvas = document.createElement('canvas')
+    bgCanvas.width = 512
+    bgCanvas.height = 512
+    const bctx = bgCanvas.getContext('2d')!
+    const bgGrad = bctx.createRadialGradient(256, 256, 20, 256, 256, 256)
+    bgGrad.addColorStop(0, '#1e1014')
+    bgGrad.addColorStop(0.55, '#0c0b0e')
+    bgGrad.addColorStop(1, '#07090b')
+    bctx.fillStyle = bgGrad
+    bctx.fillRect(0, 0, 512, 512)
+    const bgTex = new THREE.CanvasTexture(bgCanvas)
+    bgTex.colorSpace = THREE.SRGBColorSpace
+    const bgDome = new THREE.Mesh(
+      new THREE.SphereGeometry(28, 24, 16),
+      new THREE.MeshBasicMaterial({ map: bgTex, side: THREE.BackSide, depthWrite: false }),
+    )
+    scene.add(bgDome)
 
     const aspect = width / height
-    const portraitScale = aspect < 0.85 ? Math.min(1.85, 0.92 / Math.max(0.45, aspect)) : 1
-    const camera = new THREE.PerspectiveCamera(36, aspect, 0.08, 60)
+    const portraitScale = aspect < 0.85 ? Math.min(1.8, 0.96 / Math.max(0.45, aspect)) : 1
+    const camera = new THREE.PerspectiveCamera(35, aspect, 0.08, 60)
     camera.position.set(CUTAWAY_CAM.x * portraitScale, CUTAWAY_CAM.y, CUTAWAY_CAM.z * portraitScale)
 
     const orbit = new OrbitControls(camera, renderer.domElement)
@@ -121,64 +140,65 @@ export function HeartScene({
     }
     orbit.addEventListener('start', stopCamTransition)
 
-    // Studio medical dark-field lighting: warm sculpted key, cool cyan-steel rim, crimson bounce
-    const hemi = new THREE.HemisphereLight(0xeef3fa, 0x6b2630, 1.45)
+    // Cinematic museum-specimen lighting: sculpted key, cool cyan-steel rim, deep oxblood bounce
+    const hemi = new THREE.HemisphereLight(0xd8e4f0, 0x46121b, 1.15)
     scene.add(hemi)
 
-    const key = new THREE.DirectionalLight(0xfff3e2, 2.6)
-    key.position.set(4.5, 5.5, 6.2)
+    const key = new THREE.DirectionalLight(0xfff0d8, 2.55)
+    key.position.set(4.5, 5.2, 5.8)
     scene.add(key)
 
-    const fillFront = new THREE.DirectionalLight(0xffece4, 1.25)
-    fillFront.position.set(-1.6, 1.2, 6.4)
+    const fillFront = new THREE.DirectionalLight(0xf6dcd6, 0.95)
+    fillFront.position.set(-1.8, 1.0, 6.2)
     scene.add(fillFront)
 
-    const rimLeft = new THREE.DirectionalLight(0xa6cde8, 1.85)
-    rimLeft.position.set(-5.4, 3.0, -3.2)
+    const rimLeft = new THREE.DirectionalLight(0x9ac6e2, 2.0)
+    rimLeft.position.set(-5.2, 3.0, -3.2)
     scene.add(rimLeft)
 
-    const rimBack = new THREE.DirectionalLight(0xffd4ae, 1.15)
-    rimBack.position.set(2.4, -2.2, -5.4)
+    const rimBack = new THREE.DirectionalLight(0xffcf9e, 1.1)
+    rimBack.position.set(2.4, -2.0, -5.4)
     scene.add(rimBack)
 
-    const bounce = new THREE.PointLight(0xc84a54, 2.2, 11)
-    bounce.position.set(0.2, -2.1, 2.8)
+    const bounce = new THREE.PointLight(0x9a2632, 1.9, 10)
+    bounce.position.set(0.1, -2.0, 2.6)
     scene.add(bounce)
 
     const heart = buildHeartRig()
     scene.add(heart.root)
 
-    // Load real HuBMAP HRA Visible Human Female Heart GLB (1.04 MB, CC BY 4.0)
+    // Rich deep oxblood-crimson biological tissue materials for HuBMAP HRA (zero plastic pink!)
     const makeHraTissue = (color: number, sheenColor: number) =>
       new THREE.MeshPhysicalMaterial({
         color,
-        roughness: 0.68,
-        metalness: 0.0,
-        clearcoat: 0.14,
-        clearcoatRoughness: 0.58,
-        sheen: 0.42,
+        roughness: 0.44,
+        metalness: 0.02,
+        clearcoat: 0.24,
+        clearcoatRoughness: 0.36,
+        sheen: 0.28,
         sheenColor: new THREE.Color(sheenColor),
-        sheenRoughness: 0.78,
-        emissive: new THREE.Color(0x280c12),
-        emissiveIntensity: 0.32,
+        sheenRoughness: 0.68,
+        emissive: new THREE.Color(0x1e060b),
+        emissiveIntensity: 0.28,
         side: THREE.DoubleSide,
         clippingPlanes: [heart.clipPlane],
       })
-    const hraLvMat = makeHraTissue(0xb8464c, 0xeb9a94)
-    const hraRvMat = makeHraTissue(0x9a4658, 0xd88ea0)
-    const hraSepMat = makeHraTissue(0xad424a, 0xe4928c)
-    const hraRaMat = makeHraTissue(0x8e4a60, 0xcd8ea4)
-    const hraLaMat = makeHraTissue(0xb24a56, 0xe6949a)
+    const hraLvMat = makeHraTissue(0x881f29, 0xc86464)
+    const hraRvMat = makeHraTissue(0x6e2436, 0xb06478)
+    const hraSepMat = makeHraTissue(0x7c1c28, 0xbe5a5c)
+    const hraRaMat = makeHraTissue(0x642235, 0xa66276)
+    const hraLaMat = makeHraTissue(0x82202e, 0xc46068)
     const hraValveMat = new THREE.MeshPhysicalMaterial({
-      color: 0xe6dcca,
-      roughness: 0.58,
+      color: 0xdccfb8,
+      roughness: 0.46,
       metalness: 0.0,
-      clearcoat: 0.12,
-      sheen: 0.25,
+      clearcoat: 0.2,
+      sheen: 0.22,
       sheenColor: new THREE.Color(0xfff4e0),
       side: THREE.DoubleSide,
       clippingPlanes: [heart.clipPlane],
     })
+
     let hraMount: HraHeartMount | null = null
     const hraTask = loadHraHeart(
       {
@@ -191,8 +211,7 @@ export function HeartScene({
       },
       (mount) => {
         hraMount = mount
-        mount.group.visible = anatomyModeRef.current === 'hra'
-        heart.ventriclesGroup.add(mount.group)
+        heart.hraSlot.add(mount.group)
         cbRef.current.onHraReady(true)
       },
       () => {
@@ -201,29 +220,29 @@ export function HeartScene({
     )
 
     // Subtle atmospheric dark-field micro-motes
-    const dustCount = 150
+    const dustCount = 180
     const dustPos = new Float32Array(dustCount * 3)
     for (let i = 0; i < dustCount; i++) {
       const r = 3.2 + Math.random() * 6.5
       const theta = Math.random() * Math.PI * 2
       const phi = Math.acos(2 * Math.random() - 1)
       dustPos[i * 3] = r * Math.sin(phi) * Math.cos(theta)
-      dustPos[i * 3 + 1] = r * Math.cos(phi) * 0.8
+      dustPos[i * 3 + 1] = r * Math.cos(phi) * 0.85
       dustPos[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta)
     }
     const dustGeo = new THREE.BufferGeometry()
     dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos, 3))
     const dustMat = new THREE.PointsMaterial({
-      color: 0xd4c8b8,
+      color: 0xd8c8b8,
       size: 0.032,
       transparent: true,
-      opacity: 0.24,
+      opacity: 0.26,
       depthWrite: false,
     })
     const dust = new THREE.Points(dustGeo, dustMat)
     scene.add(dust)
 
-    // Direct 3D anatomical part picking (checks HRA meshes too when active)
+    // Direct 3D anatomical part picking
     const raycaster = new THREE.Raycaster()
     const pointer = new THREE.Vector2()
     let downX = 0
@@ -240,7 +259,7 @@ export function HeartScene({
       raycaster.setFromCamera(pointer, camera)
       const targets =
         hraMount && anatomyModeRef.current === 'hra'
-          ? [...heart.pickables, ...hraMount.pickables]
+          ? [...hraMount.pickables, ...heart.pickables]
           : heart.pickables
       const hits = raycaster.intersectObjects(targets, true)
       if (hits.length > 0) {
@@ -277,6 +296,7 @@ export function HeartScene({
     let clock: CardiacClock = { phase: 0.22, beatIndex: 0 }
     const ridePos = new THREE.Vector3()
     const rideAhead = new THREE.Vector3()
+    const ischemicTint = new THREE.Color(0x280d22)
 
     const tick = (ts: number) => {
       raf = requestAnimationFrame(tick)
@@ -296,36 +316,24 @@ export function HeartScene({
       const frame = evaluateCardiacFrame(clock.phase, clock.beatIndex, st.heartRate, st.rhythm, st.occlusion)
       frameRef.current = frame
 
-      if (hraMount) {
-        const useHra = anatomyModeRef.current === 'hra'
-        hraMount.group.visible = useHra
-        const showProc = !useHra
-        heart.ventriclesGroup.children.forEach((child) => {
-          if (child !== hraMount?.group) child.visible = showProc
-        })
-        heart.atriaGroup.visible = showProc
-        heart.valves.tricuspid.group.visible = showProc
-        heart.valves.mitral.group.visible = showProc
-        heart.valves.pulmonary.group.visible = showProc
-        heart.valves.aortic.group.visible = showProc
-        // Sync ischemia & selection colors onto HRA materials dynamically
-        const isch = frame.ischemia
-        hraLvMat.color.setHex(0xb8464c).lerp(new THREE.Color(0x3a1432), Math.max(isch.anteriorLv * 0.85, isch.lateralLv * 0.72))
-        hraRvMat.color.setHex(0x9a4658).lerp(new THREE.Color(0x3a1432), isch.inferiorRv * 0.82)
-        hraSepMat.color.setHex(0xad424a).lerp(new THREE.Color(0x3a1432), isch.septum * 0.78)
-        hraLvMat.emissiveIntensity = st.selectedPart === 'lv' ? 0.95 : 0.32
-        hraRvMat.emissiveIntensity = st.selectedPart === 'rv' ? 0.95 : 0.32
-        hraSepMat.emissiveIntensity = st.selectedPart === 'septum' ? 0.95 : 0.32
-        hraRaMat.emissiveIntensity = st.selectedPart === 'ra' ? 0.95 : 0.32
-        hraLaMat.emissiveIntensity = st.selectedPart === 'la' ? 0.95 : 0.32
-        hraLvMat.emissive.setHex(st.selectedPart === 'lv' ? 0xffb838 : 0x280c12)
-        hraRvMat.emissive.setHex(st.selectedPart === 'rv' ? 0xffb838 : 0x280c12)
-        hraSepMat.emissive.setHex(st.selectedPart === 'septum' ? 0xffb838 : 0x280c12)
-        hraRaMat.emissive.setHex(st.selectedPart === 'ra' ? 0xffb838 : 0x280c12)
-        hraLaMat.emissive.setHex(st.selectedPart === 'la' ? 0xffb838 : 0x280c12)
-      }
+      // Live ischemia + selection feedback on real HRA chambers
+      const isch = frame.ischemia
+      hraLvMat.color.setHex(0x881f29).lerp(ischemicTint, Math.max(isch.anteriorLv * 0.85, isch.lateralLv * 0.72))
+      hraRvMat.color.setHex(0x6e2436).lerp(ischemicTint, isch.inferiorRv * 0.82)
+      hraSepMat.color.setHex(0x7c1c28).lerp(ischemicTint, isch.septum * 0.78)
 
-      heart.update(frame, elapsedSec, st.cut, st.view, {
+      const sel = st.selectedPart
+      const tintSel = (m: THREE.MeshPhysicalMaterial, id: CardiacPartId) => {
+        m.emissive.setHex(sel === id ? 0xffb838 : 0x1e060b)
+        m.emissiveIntensity = sel === id ? 0.65 : 0.28
+      }
+      tintSel(hraLvMat, 'lv')
+      tintSel(hraRvMat, 'rv')
+      tintSel(hraSepMat, 'septum')
+      tintSel(hraRaMat, 'ra')
+      tintSel(hraLaMat, 'la')
+
+      heart.update(frame, elapsedSec, st.cut, st.view, hraMount ? anatomyModeRef.current : 'procedural', {
         showConduction: st.showConduction,
         showFlow: st.showFlow,
         showCoronary: st.showCoronary,
@@ -371,6 +379,9 @@ export function HeartScene({
       orbit.dispose()
       renderer.domElement.removeEventListener('pointerdown', onPointerDown)
       renderer.domElement.removeEventListener('pointerup', onPointerUp)
+      bgTex.dispose()
+      bgDome.geometry.dispose()
+      ;(bgDome.material as THREE.Material).dispose()
       dustGeo.dispose()
       dustMat.dispose()
       hraLvMat.dispose()

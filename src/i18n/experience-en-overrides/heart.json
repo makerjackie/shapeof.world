@@ -63,7 +63,6 @@
   "真实 PTB-XL": "PTB-XL",
   "实时心电图波形": "Live electrocardiogram trace",
   "注：真实参考为三度阻滞记录 #959，仅作波形对照；动画演示为二度 2:1。": "Note: Clinical reference is 3rd-degree block #959 for comparison; animation shows 2:1 block.",
-  "注：真实参考为室上速记录 #1919（170.5 bpm），仅作快速波形对照。": "Note: Clinical reference is SVT #1919 (170.5 bpm) for rapid-rhythm comparison.",
   "心房收缩": "Atrial systole",
   "心房颤动": "Atrial fibrillation",
   "房室结延搁": "AV nodal delay",
@@ -79,7 +78,6 @@
   "肺静脉 → 左心房": "Pulmonary veins → Left atrium",
   "二尖瓣 → 左心室": "Mitral → Left ventricle",
   "主动脉瓣 → 主动脉弓": "Aortic valve → Aortic arch",
-  "体循环动脉 → 组织与静脉回流": "Systemic arteries → Tissues & return",
   "右心房": "Right atrium",
   "接收上下腔静脉回流的脱氧血，壁内窦房结发起每一次心跳。": "Receives deoxygenated blood from the venae cavae and houses the SA node pacemaker.",
   "壁厚约 2 mm · 压力 2–8 mmHg": "Wall ~2 mm · Pressure 2–8 mmHg",
@@ -154,5 +152,9 @@
   "动脉和静脉按血流离开还是回到心脏定义——肺动脉携带的是脱氧血，肺静脉送回的是富氧血。": "Arteries and veins are defined by flow direction—pulmonary arteries carry deoxygenated blood.",
   "模型：HuBMAP HRA 真实解剖": "Mesh: HuBMAP HRA anatomy",
   "模型：教学厚壁剖面示意": "Mesh: Thick-wall cutaway",
-  "真实心脏腔室与瓣膜网格源自 HuBMAP Human Reference Atlas（CC BY 4.0，已减面优化）。": "Chamber and valve meshes adapted from HuBMAP Human Reference Atlas (CC BY 4.0, decimated)."
+  "真实心脏腔室与瓣膜网格源自 HuBMAP Human Reference Atlas（CC BY 4.0，已减面优化）。": "Chamber and valve meshes adapted from HuBMAP Human Reference Atlas (CC BY 4.0, decimated).",
+  "体循环动脉 → 全身毛细血管": "Systemic arteries → Capillary beds",
+  "体静脉回流 → 上下腔静脉": "Systemic venous return → Venae cavae",
+  "注：真实参考为室上速记录 #1919（170.5 bpm，窄 QRS），仅作快速节律对照，动画为宽 QRS 室速。": "Note: Clinical reference is narrow-QRS SVT #1919 (170.5 bpm) for rapid-rhythm comparison; animation depicts wide-QRS VTach.",
+  "微调剖切角度": "Fine-tune cut angle"
 }

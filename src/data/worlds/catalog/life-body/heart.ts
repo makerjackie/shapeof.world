@@ -70,8 +70,8 @@ export default {
     {
       label: '生理时序动画演示',
       labelEn: 'Textbook timing animation',
-      body: '心脏几何、心肌纤维质感、电传导光波及冠脉缺血色变为基于解剖和生理规律的程序化三维动画演示；真实心电参考波形来自 PTB-XL 临床数据集。',
-      bodyEn: 'Heart geometry, myocardial textures, conduction light waves, and ischemic tinting are procedural 3D animations driven by textbook timing. Reference ECG traces come from PTB-XL.',
+      body: '默认加载 HuBMAP HRA 真实解剖网格（heart-hra.glb, CC BY 4.0，四腔室/室间隔/乳头肌/四瓣膜）；跳动、电传导光波与缺血色变按教科书生理时序驱动，真实心电参考波形来自 PTB-XL 临床数据集。',
+      bodyEn: 'Default chambers, septum, papillary muscles, and valves load from HuBMAP HRA (heart-hra.glb, CC BY 4.0). Beat motion, conduction waves, and ischemic tinting follow textbook timing; reference ECG traces come from PTB-XL.',
     },
     {
       label: '红蓝惯例配色',

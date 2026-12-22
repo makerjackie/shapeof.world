@@ -26,8 +26,7 @@ function mapHraNodeToPart(name: string): CardiacPartId | null {
 /**
  * Loads the real HuBMAP Human Reference Atlas Visible Human Female Heart GLB
  * (CC BY 4.0, 1.04 MB, 59,163 triangles, plain glTF 2.0 with zero decoder).
- * Normalizes scale FIRST, then translates by -center * scale so the real organ
- * lands dead-center inside our hero space.
+ * Translates by -center inside an inner group before scaling to 2.45 hero units.
  */
 export function loadHraHeart(
   materials: {
@@ -63,9 +62,8 @@ export function loadHraHeart(
       box.getCenter(center)
 
       const maxDim = Math.max(size.x, size.y, size.z, 1e-4)
-      const scale = 2.02 / maxDim
+      const scale = 2.45 / maxDim
 
-      // Put raw model inside an inner offset group (translate BEFORE parent scales!)
       const inner = new THREE.Group()
       root.position.set(-center.x, -center.y, -center.z)
       inner.add(root)
@@ -74,7 +72,6 @@ export function loadHraHeart(
       const wrapper = new THREE.Group()
       wrapper.name = 'hra-heart-normalized'
       wrapper.add(inner)
-      wrapper.position.set(-0.04, 0.02, 0.02)
 
       const pickables: THREE.Object3D[] = []
       root.traverse((obj) => {

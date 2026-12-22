@@ -211,7 +211,7 @@ export function EcgStrip({ frameRef, rhythm, sourceMode, onToggleSource, playing
         <div className="heart-ecg-note">
           {rhythm === 'avblock'
             ? tx('注：真实参考为三度阻滞记录 #959，仅作波形对照；动画演示为二度 2:1。')
-            : tx('注：真实参考为室上速记录 #1919（170.5 bpm），仅作快速波形对照。')}
+            : tx('注：真实参考为室上速记录 #1919（170.5 bpm，窄 QRS），仅作快速节律对照，动画为宽 QRS 室速。')}
         </div>
       )}
     </div>
