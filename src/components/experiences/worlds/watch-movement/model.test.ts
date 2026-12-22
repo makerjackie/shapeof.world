@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { advance, amplitude, dailyRate, DEFAULT_SETTINGS, escapeAdvance, frequency, indicationSeconds, initialState, TRAIN_MESHES, wheelAngle, WHEELS, wind } from './model'
+import { advance, amplitude, dailyRate, DEFAULT_SETTINGS, escapeAdvance, ESCAPE_PINION_PHASE, frequency, indicationSeconds, initialState, TRAIN_MESHES, wheelAngle, WHEELS, wind } from './model'
 
 describe('original 4 Hz hand-wound movement', () => {
   it('satisfies every signed gear ratio and pitch-center distance', () => {
@@ -11,25 +11,37 @@ describe('original 4 Hz hand-wound movement', () => {
     }
   })
   it('counts 28,800 half-swings per hour, 16 escape turns per minute, one fourth-wheel turn per minute', () => {
-    const state = advance(initialState(), 60, DEFAULT_SETTINGS)
+    const from = initialState(), state = advance(from, 60, DEFAULT_SETTINGS)
     expect(state.beats).toBe(480)
     expect(state.indicated).toBe(60)
     const fourth = WHEELS.find(w => w.id === 'fourth')!
     const escape = WHEELS.find(w => w.id === 'escape')!
-    expect((wheelAngle(fourth, state) - fourth.phase) / (Math.PI * 2)).toBeCloseTo(-1)
-    expect((wheelAngle(escape, state) - escape.phase) / (Math.PI * 2)).toBeCloseTo(16)
+    // Seen from the bridges: seconds run counter-clockwise, the escape wheel clockwise.
+    expect((wheelAngle(fourth, state) - wheelAngle(fourth, from)) / (Math.PI * 2)).toBeCloseTo(1)
+    expect((wheelAngle(escape, state) - wheelAngle(escape, from)) / (Math.PI * 2)).toBeCloseTo(-16)
     expect(advance(initialState(), 3600, DEFAULT_SETTINGS).beats).toBe(28800)
   })
   it('holds the train while a pallet locks and releases exactly one half-tooth per beat', () => {
     const state = initialState()
-    expect(escapeAdvance({ ...state, beats: 17, phase: .3 })).toBe(18)
-    expect(escapeAdvance({ ...state, beats: 17, phase: .9 })).toBe(18)
-    expect(escapeAdvance({ ...state, beats: 18, phase: 0 })).toBe(18)
+    // Beat 17 is over at .3 and beat 18 has not begun at .9.
+    expect(escapeAdvance({ ...state, beats: 17, phase: .3 })).toBeCloseTo(18, 2)
+    expect(escapeAdvance({ ...state, beats: 17, phase: .9 })).toBeCloseTo(escapeAdvance({ ...state, beats: 17, phase: .3 }), 10)
+    expect(escapeAdvance({ ...state, beats: 18, phase: .3 })).toBeCloseTo(19, 2)
+    expect(escapeAdvance({ ...state, beats: 19, phase: .3 }) - escapeAdvance({ ...state, beats: 17, phase: .3 })).toBeCloseTo(2, 5)
+  })
+  it('sets every tooth opposite a gap at each mesh', () => {
+    TRAIN_MESHES.forEach(mesh => {
+      const a = WHEELS.find(w => w.id === mesh.driver)!, b = WHEELS.find(w => w.id === mesh.driven)!
+      const toward = Math.atan2(b.y - a.y, b.x - a.x), own = b.id === 'escape' ? ESCAPE_PINION_PHASE : 0
+      const tooth = (toward - a.phase) * mesh.driving / (Math.PI * 2), leaf = (toward + Math.PI - b.phase - own) * mesh.pinion / (Math.PI * 2)
+      const sum = tooth + leaf - .5
+      expect(Math.abs(sum - Math.round(sum))).toBeLessThan(1e-6)
+    })
   })
   it('drives hands and center wheel from the same release interpolation', () => {
     const center = WHEELS.find(w => w.id === 'center')!
     const state = { ...initialState(), beats: 331, phase: .09 }
-    expect(wheelAngle(center, state) - center.phase).toBeCloseTo(-indicationSeconds(state) / 3600 * Math.PI * 2, 12)
+    expect(wheelAngle(center, state) - center.phase).toBeCloseTo(indicationSeconds(state) / 3600 * Math.PI * 2, 12)
   })
   it('slows down as the effective spring length or balance inertia increases', () => {
     expect(frequency(DEFAULT_SETTINGS)).toBe(4)
