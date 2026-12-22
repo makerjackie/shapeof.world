@@ -105,9 +105,36 @@ const sitemap = [
   '',
 ].join('\n')
 
+// llmstxt.org: one page an AI assistant can read to know what is here.
+const worldLine = (world) => {
+  const { en } = world.translations
+  return `- [${world.posterTitle} / ${en.posterTitle}](${origin}${worldPath(world.id)}): ${en.posterHook}`
+}
+const llms = [
+  '# Shape of the World (世界的形状)',
+  '',
+  '> Free, open-source interactive 3D worlds that show how things work: turn them, take them apart, change a value and watch what happens. Every world runs in the browser, in Chinese and English, and lists its sources.',
+  '',
+  'English pages add /en before the path, for example /en/tiangong. Pages may be quoted and linked in answers; they may not be used for training.',
+  '',
+  '## Worlds',
+  '',
+  ...publicCatalogWorlds.toSorted((a, b) => a.id < b.id ? -1 : 1).map(worldLine),
+  '',
+  '## More',
+  '',
+  `- [Sources](${origin}/sources): the papers, data and documents behind every world`,
+  `- [Series](${origin}/routes): worlds in an order worth following`,
+  `- [Films](${origin}/films): short data films`,
+  `- [About](${origin}/about): who makes this and why`,
+  '- [Source code](https://github.com/makerjackie/shapeof.world)',
+  '',
+].join('\n')
+
 if (process.argv.includes('--stdout')) {
   process.stdout.write(sitemap)
 } else {
   await writeFile(new URL('../public/sitemap.xml', import.meta.url), sitemap)
+  await writeFile(new URL('../public/llms.txt', import.meta.url), llms)
   console.log(`[sitemap] wrote ${urls.length} URL records for ${worldIds.length} worlds and ${categoryIds.length} categories`)
 }

@@ -1,0 +1,61 @@
+# Shape of the World (世界的形状)
+
+> Free, open-source interactive 3D worlds that show how things work: turn them, take them apart, change a value and watch what happens. Every world runs in the browser, in Chinese and English, and lists its sources.
+
+English pages add /en before the path, for example /en/tiangong. Pages may be quoted and linked in answers; they may not be used for training.
+
+## Worlds
+
+- [太阳喷出的粒子，为什么在两极变成光帘？ / Why do particles from the Sun turn into curtains of light at the poles?](https://shapeof.world/aurora): Watch the solar wind hit Earth’s magnetosphere: particles pour along field lines into the poles and light up a rippling green curtain.
+- [掠过黑洞边缘的星空 / The sky on a flyby past a black hole](https://shapeof.world/black-hole-flyby): Approach through a sea of stars, hover by a blazing ring, then fly past and watch the black hole recede to a golden point.
+- [三条局部规则形成鸟群运动 / Three local rules produce flocking behavior](https://shapeof.world/boids-flocking): Each bird does just three things: avoid collisions, follow the flow, and stay with the group. The whole flock turns together.
+- [蝴蝶效应：吸引子的美妙 / Butterfly Effect: The Beauty of Attractors](https://shapeof.world/butterfly-effect): A gold and a cyan light follow the very same equations, starting only 0.000001 apart—watch them tear into two futures on glowing butterfly wings.
+- [梵高画框外的街道，通向哪里？ / Where does the street beyond Van Gogh’s frame lead?](https://shapeof.world/cafe-terrace): Walk among tables in warm lamplight, turn into an alley and look back over the rooftops.
+- [一团火，里面有什么？ / What is inside a fire?](https://shapeof.world/campfire): Walk around a campfire, then slice through temperature, soot and reactions.
+- [28×28 像素经过卷积与池化完成分类 / Convolution and pooling classify a 28×28-pixel image](https://shapeof.world/cnn-vision): In 3D, follow a handwritten digit through convolution, pooling, and Softmax—each cube is a neuron lighting up.
+- [复指数，也有波峰与波谷 / The exponential has peaks and valleys](https://shapeof.world/complex-mapping): Along the imaginary direction, the real part of the exponential oscillates. Along the real direction, its amplitude grows exponentially, lifting a shallow mesh into tall peaks and deep valleys.
+- [一头牛，能变成多少肉？ / How much of a cow ends up as meat?](https://shapeof.world/cow-anatomy): Less than half of a cow becomes meat.
+- [把一块地推成山，再下一百万年雨，它会变成什么样？ / Push up a mountain and let it rain for a million years. What does it become?](https://shapeof.world/earth-and-nature): Hold the ground to push it up, and watch the rain carve valleys that branch like a tree.
+- [同一颗地球，不同的白天 / One Earth, different days](https://shapeof.world/earth-spin-orbit): Up close, a realistic Earth is half lit and half dark. Pull back, and the same globe leans around the Sun with its axis still pointing the same way.
+- [为什么不是每个月都有日食或月食？ / Why isn't there a solar or lunar eclipse every month?](https://shapeof.world/eclipses): Control the time, switch perspectives, and observe when the sun, earth, and moon are truly aligned, and how the moon's orbital inclination blocks most eclipse opportunities.
+- [钻进一条由公式铺成的隧道 / Dive into a tunnel built of equations](https://shapeof.world/equation-wormhole): White-hot typeset equations spiral toward a black mouth. Tap any one of them to read the problem it once solved.
+- [搅动流体时形成的涡旋 / The vortices formed by stirring a fluid](https://shapeof.world/fluid-sim): Drag your mouse or finger across the canvas to stir GPU fluid in real time—colorful dye stretches, curls, and diffuses in vortices.
+- [果蝇的脑内世界 / Inside a Fly’s Brain](https://shapeof.world/flybody): From a wiring diagram to sensation and action.
+- [你花掉的 100 元，最后去了哪？ / Where does the money you spend end up?](https://shapeof.world/follow-the-money): One banknote is cut again and again up the supply chain: wages, profit, tax and imports, adding back to every cent.
+- [一条公式，为什么看起来像在呼吸？ / Why does a formula look as though it is breathing?](https://shapeof.world/formula-bloom): Their positions come from formulas, yet the points move like a jellyfish, a spine or a ribbon. Switch shapes to see what else the same rules can draw.
+- [傅里叶级数把周期信号分解为正弦波 / Fourier series decompose periodic signals into sine waves](https://shapeof.world/fourier): Increase or decrease the number of harmonic terms to see how the end of the circular chain draws a square wave step by step; you can also draw a line and have it decomposed on the spot.
+- [天气，沿着冷暖交界改变 / Weather changes at the boundary](https://shapeof.world/frontscope): Move a front across a landscape and watch clouds, rain, temperature and pressure change.
+- [40 亿年后，银河系会撞上仙女座吗？ / Will the Milky Way crash into Andromeda in 4 billion years?](https://shapeof.world/galaxy-collision): Scrub 6 billion years: two spirals approach, distort, fling out tidal tails, and merge into one elliptical galaxy.
+- [全球航线由少数枢纽城市连接 / A few hub cities connect the global flight network](https://shapeof.world/global-flight-network): Screening 216 high-connectivity airports from a 2014 historical snapshot, comparing four completely different hub structures.
+- [把人体拆成两千多个零件 / A body taken apart into two thousand pieces](https://shapeof.world/human-atlas): Tap a structure and lift it out of the assembled body, then drag the slider all the way and watch more than two thousand pieces spread into an inventory.
+- [如果飞进水墨，留白里有什么？ / What lies in the empty space of an ink landscape?](https://shapeof.world/ink-landscape): Sweep over a fishing boat, through bridges and village lanes, then rise into the mountains and look back over Songxi.
+- [一根针掉头，最少需要多大地方？ / How little room does a needle need to turn around?](https://shapeof.world/kakeya-needle): Turning on the spot takes space. Could moving the needle as it turns use less area?
+- [为什么追不上光？ / Why can’t you catch light?](https://shapeof.world/light-speed): The ship gets faster. Its measured speed of light stays the same.
+- [分形里，还有分形 / Fractals within fractals](https://shapeof.world/mandelbrot-zoom): Follow the edge between black and color. Tiny tendrils unfold into whole new valleys.
+- [如果月球只有一个像素？ / What if the moon only has one pixel?](https://shapeof.world/moon-pixel): Moon = 1 pixel, same scale for all celestial bodies. Scroll right through 1.36 million pixels, through a solar system of almost nothing.
+- [四天抵达月球 / Four Days to the Moon](https://shapeof.world/moon-voyage): Press ignite: follow a spacecraft from launch through Earth orbit, coasting and braking behind the Moon.
+- [神经网络怎样学会分类？ / How does a neural network learn to classify?](https://shapeof.world/neural-playground): Two colors of dots are mixed together. How can a network separate them? Change the data and learning rate to see the boundary respond.
+- [元素周期表 / Periodic table](https://shapeof.world/periodic-table): Lift an exhibit. Discover a transformation.
+- [一部手机的元素来自许多国家 / The elements in one phone come from many countries](https://shapeof.world/phone-elements): Strip it down and 53 metals are left. Cobalt is 76% one country, gallium 98% another—supply-chain risk you can draw on a map.
+- [光子，一次一粒 / Photons, one at a time](https://shapeof.world/photon): Single detections build stripes. Color sets each photon’s energy, and motion lengthens a light clock’s round trip.
+- [为什么 2.4G 穿得过墙，5G 更快？ / Why does 2.4 GHz get through walls while 5 GHz is faster?](https://shapeof.world/radio-spectrum): An infinitely zoomable spectrum street: fly from longwave broadcasting all the way to visible light and see where each wave lives, how long it is, and why some bend around corners.
+- [彩虹为什么会有两道？ / Why are there two rainbows?](https://shapeof.world/rainbow): The outer bow is fainter, and its colours run backwards. Follow sunlight into a drop to see what one extra reflection changes.
+- [太阳系模拟 / Solar System Simulator](https://shapeof.world/solar-system): How much empty space lies between the planets?
+- [你的体重是从哪儿来的？ / Where does your weight come from?](https://shapeof.world/standard-model): Only about 1% of it is the quarks themselves.
+- [如果能走进《星月夜》，笔触会有多深？ / What lies behind the brushstrokes of The Starry Night?](https://shapeof.world/starry-night): Launch from the cypress lookout, skim the lanes, pass under the bridge and enter the painted sky.
+- [公式迭代出的奇异吸引子 / Strange attractors generated by iterated equations](https://shapeof.world/strange-attractors): Six equation families each say where the state goes next; points follow the rules and leave wings, spirals, and hollow shells.
+- [三颗星，能跳出这么多完美的舞吗？ / Can three stars dance in so many perfect patterns?](https://shapeof.world/three-body): Spatial periodic orbits leave the plane first. Named dances, butterflies, and the figure-eight stay flat; the 2025 three-dimensional solutions lift off. Open one, or nudge it until it falls apart.
+- [中国空间站 / Tiangong Space Station](https://shapeof.world/tiangong): Float through three modules, take the whole station apart, then get it all in one photo.
+- [关掉一条海峡，世界要多绕多远？ / Close one strait — how much farther must the world sail?](https://shapeof.world/trade-chokepoints): Four fifths of world trade by volume goes by sea, through just seven needle eyes. Swing the Suez gates shut and the Asia–Europe lane slides to the Cape of Good Hope.
+- [买一件 T 恤，钱去了哪里？ / Buy a T-shirt. Where does the money go?](https://shapeof.world/tshirt-world): Begin with one shirt. Gradually reveal the shops, factories and economic town behind it.
+- [尤克里里的四根弦，怎么弹出一首歌？ / How do four ukulele strings play a whole song?](https://shapeof.world/ukulele): One fret higher: 5.6% shorter string, one semitone up.
+- [树冠之下，还有一片世界 / A world beneath the canopy](https://shapeof.world/vegetation-atlas): Explore canopy, undergrowth and roots; compare six vegetation scenes and seasonal change.
+- [时间的机芯 / The machinery of time](https://shapeof.world/watch-movement): No battery, no chip. Take a mechanical watch off the wrist and apart, layer by layer.
+
+## More
+
+- [Sources](https://shapeof.world/sources): the papers, data and documents behind every world
+- [Series](https://shapeof.world/routes): worlds in an order worth following
+- [Films](https://shapeof.world/films): short data films
+- [About](https://shapeof.world/about): who makes this and why
+- [Source code](https://github.com/makerjackie/shapeof.world)
