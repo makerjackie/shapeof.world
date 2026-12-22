@@ -1,11 +1,11 @@
 import './styles/ThreeBody.css'
 
-import { useEffect, useMemo, useRef, useState, type ComponentRef, type MutableRefObject } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type MutableRefObject } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { Html, OrbitControls, Stars } from '@react-three/drei'
 import { Bloom, EffectComposer } from '@react-three/postprocessing'
 import * as THREE from 'three'
-import { ArrowCounterClockwise, CaretLeft, Pause, Play, Question, X, FilmStrip } from '@phosphor-icons/react'
+import { ArrowCounterClockwise, CaretLeft, FilmStrip, Pause, Play, Question, X } from '@phosphor-icons/react'
 
 import type { ExperienceControls } from '~/components/ExperienceShell'
 import { Freebar } from '~/components/experiences/Freebar'
@@ -23,6 +23,7 @@ import {
   clamp,
   makeSim,
   maxAbsZ,
+  mechanicalEnergy,
   minPair,
   simulate,
   trailPairConnected,
@@ -44,6 +45,22 @@ import {
   type OrbitFamily,
   type PeriodicOrbit,
 } from './three-body-orbits'
+import {
+  ALPHA_CEN_PARAMS,
+  CHAOS_PRESETS,
+  TRIPLE_SUN_SPECS,
+  createDualSim,
+  createPlanetSkySim,
+  hierarchicalPerturbationRatio,
+  relativeEnergyError,
+  thermalBandLabel,
+  type ChaosPresetId,
+  type SkyScenarioId,
+} from './three-body-extra'
+import { ChaosScene, type ChaosHudSample, type ChaosLoopState } from './scene-chaos'
+import { PlanetSkyScene, type PlanetSkyHudSample, type PlanetSkyLoopState } from './scene-planet-sky'
+import { AlphaCenScene, type AlphaCenHudSample, type AlphaCenLoopState } from './scene-alpha-cen'
+import { AlphaCenMiniRadar, DivergenceSparkline, TempSparkline, formatSci } from './scene-telemetry'
 
 const WORLD = 1.35
 const HANDLE = 0.72
@@ -54,8 +71,50 @@ type Speed = (typeof SPEED_OPTIONS)[number]
 const WORLD_ID = 'three-body-next'
 const CELL = 4.35
 
-type View = 'atlas' | 'watch' | 'perturb'
-type Scene = 'wall' | 'dance' | 'flower' | 'break' | 'free'
+type View = 'chaos' | 'planet-sky' | 'alpha-centauri' | 'atlas' | 'watch' | 'perturb'
+type Scene = 'chaos' | 'sky' | 'alpha' | 'wall' | 'free'
+
+const TOP_MODES: Array<{ id: 'chaos' | 'planet-sky' | 'alpha-centauri' | 'atlas'; labelZh: string; labelEn: string }> = [
+  { id: 'chaos', labelZh: '双宇宙分叉', labelEn: '10⁻⁹ Chaos' },
+  { id: 'planet-sky', labelZh: '三星天穹', labelEn: 'Planet Sky' },
+  { id: 'alpha-centauri', labelZh: '南门二', labelEn: 'α Centauri' },
+  { id: 'atlas', labelZh: '2,416 轨道', labelEn: 'Atlas' },
+]
+
+const SKY_SCENARIOS: Array<{ id: SkyScenarioId; labelZh: string; labelEn: string }> = [
+  { id: 'three-sun-dance', labelZh: '三星共舞', labelEn: 'Triple Dance' },
+  { id: 'eccentric-drift', labelZh: '偏心漂移', labelEn: 'Chaotic Drift' },
+  { id: 'hierarchical-sky', labelZh: '层级双星', labelEn: 'Hierarchical' },
+]
+
+const VALID_VIEWS = new Set<View>(['chaos', 'planet-sky', 'alpha-centauri', 'atlas', 'watch', 'perturb'])
+const VALID_PRESETS = new Set<ChaosPresetId>(['chaotic-drop', 'butterfly-i', 'figure-8'])
+
+function readInitialParams(): { view: View; orbitId: string; preset: ChaosPresetId } {
+  if (typeof window === 'undefined') {
+    return { view: 'chaos', orbitId: DEFAULT_ORBIT_ID, preset: 'chaotic-drop' }
+  }
+  const params = new URLSearchParams(window.location.search)
+  const rawMode = params.get('mode') as View | null
+  const view: View = rawMode && VALID_VIEWS.has(rawMode) ? rawMode : 'chaos'
+  const orbitId = params.get('orbit') || DEFAULT_ORBIT_ID
+  const rawPreset = params.get('preset') as ChaosPresetId | null
+  const preset: ChaosPresetId = rawPreset && VALID_PRESETS.has(rawPreset) ? rawPreset : 'chaotic-drop'
+  return { view, orbitId, preset }
+}
+
+function usePrefersReducedMotion(): boolean {
+  const [reduced, setReduced] = useState(false)
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)')
+    setReduced(mq.matches)
+    const onChange = (e: MediaQueryListEvent) => setReduced(e.matches)
+    mq.addEventListener('change', onChange)
+    return () => mq.removeEventListener('change', onChange)
+  }, [])
+  return reduced
+}
 
 let haloTexture: THREE.CanvasTexture | null = null
 
@@ -67,9 +126,9 @@ function getHaloTexture() {
   canvas.height = size
   const context = canvas.getContext('2d')!
   const gradient = context.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2)
-  gradient.addColorStop(0, 'rgba(255, 255, 255, 0.95)')
-  gradient.addColorStop(0.16, 'rgba(255, 255, 255, 0.5)')
-  gradient.addColorStop(0.45, 'rgba(255, 255, 255, 0.13)')
+  gradient.addColorStop(0, 'rgba(255, 255, 255, 0.96)')
+  gradient.addColorStop(0.16, 'rgba(255, 255, 255, 0.54)')
+  gradient.addColorStop(0.45, 'rgba(255, 255, 255, 0.14)')
   gradient.addColorStop(1, 'rgba(255, 255, 255, 0)')
   context.fillStyle = gradient
   context.fillRect(0, 0, size, size)
@@ -77,11 +136,11 @@ function getHaloTexture() {
   return haloTexture
 }
 
-type LiveSystem = { id: string; label: string; sim: Sim }
+type LiveSystem = { id: string; label: string; sim: Sim; energy0: number }
 
 type LoopState = {
   playing: boolean
-  view: View
+  view: 'atlas' | 'watch' | 'perturb'
   systems: Array<LiveSystem>
   hudAt: number
   dragging: null | 'pos' | 'vel'
@@ -90,7 +149,7 @@ type LoopState = {
   showAxes: boolean
 }
 
-type HudSample = { t: number; minD: number; escaped: number | null; maxAbsZ: number }
+type HudSample = { t: number; minD: number; escaped: number | null; maxAbsZ: number; relErr: number }
 
 type TrailMesh = {
   line: THREE.LineSegments
@@ -144,7 +203,7 @@ function makeTrail(color: string): TrailMesh {
     new THREE.LineBasicMaterial({
       vertexColors: true,
       transparent: true,
-      opacity: 0.95,
+      opacity: 0.96,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
       toneMapped: false,
@@ -275,7 +334,7 @@ function watchCameraPosition(zoom: number): [number, number, number] {
   return [3.28 * zoom, 0.92 * zoom, 2.48 * zoom]
 }
 
-function createSim(orbit: PeriodicOrbit, view: View, nudge = 0, keepTrail = false): Sim {
+function createSim(orbit: PeriodicOrbit, view: 'atlas' | 'watch' | 'perturb', nudge = 0, keepTrail = false): Sim {
   return makeSim(starsForOrbit(orbit, nudge), {
     epsilon: view === 'perturb' ? CHAOS_EPSILON : PERIODIC_EPSILON,
     trailMax: view === 'atlas' ? 280 : keepTrail ? TRAIL_KEEP : TRAIL_SHORT,
@@ -294,7 +353,7 @@ function ThreeBodyScene({
   onPick,
 }: {
   loop: MutableRefObject<LoopState>
-  view: View
+  view: 'atlas' | 'watch' | 'perturb'
   reducedMotion: boolean
   onHud: (sample: HudSample) => void
   onInteract: () => void
@@ -325,13 +384,13 @@ function ThreeBodyScene({
       const stars = STAR_COLORS.map((color) => {
         const starGroup = new THREE.Group()
         const core = new THREE.Mesh(
-          new THREE.SphereGeometry(0.055, 24, 24),
-          new THREE.MeshBasicMaterial({ color: new THREE.Color(color).lerp(new THREE.Color('#ffffff'), 0.62), toneMapped: false }),
+          new THREE.SphereGeometry(0.056, 24, 24),
+          new THREE.MeshBasicMaterial({ color: new THREE.Color(color).lerp(new THREE.Color('#ffffff'), 0.65), toneMapped: false }),
         )
         const sprite = new THREE.Sprite(
-          new THREE.SpriteMaterial({ map: halo, color, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }),
+          new THREE.SpriteMaterial({ map: halo, color, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }),
         )
-        sprite.scale.setScalar(0.7)
+        sprite.scale.setScalar(0.75)
         starGroup.add(core, sprite)
         group.add(starGroup)
         return { group: starGroup, sprite, core }
@@ -425,6 +484,7 @@ function ThreeBodyScene({
       state.systems[0].sim.acc = accelerations(state.systems[0].sim.stars, state.systems[0].sim.epsilon)
       state.systems[0].sim.minD = minPair(state.systems[0].sim.stars).d
       state.systems[0].sim.period = null
+      state.systems[0].energy0 = mechanicalEnergy(state.systems[0].sim.stars)
     }
     const onUp = () => {
       const state = loop.current
@@ -486,7 +546,7 @@ function ThreeBodyScene({
       system.sim.stars.forEach((star, starIndex) => {
         const [x, y, z] = worldPosition(star, scale)
         rig.stars[starIndex].group.position.set(x, y, z)
-        const glow = (atlas ? 0.5 : 0.78) + 0.22 * Math.sqrt(star.m)
+        const glow = (atlas ? 0.52 : 0.8) + 0.22 * Math.sqrt(star.m)
         rig.stars[starIndex].sprite.scale.setScalar(glow)
         const drop = rig.drops[starIndex]
         drop.positions[0] = x
@@ -500,7 +560,7 @@ function ThreeBodyScene({
         drop.line.computeLineDistances()
       })
       rig.trails.forEach((trail, trailIndex) =>
-        writeTrail(trail, system.sim.trails[trailIndex], scale, atlas ? 0.85 : 1, state.keepTrail && !atlas),
+        writeTrail(trail, system.sim.trails[trailIndex], scale, atlas ? 0.88 : 1.05, state.keepTrail && !atlas),
       )
     })
 
@@ -522,16 +582,22 @@ function ThreeBodyScene({
     }
 
     const stamp = performance.now()
-    if (stamp - state.hudAt > 220 && focused) {
+    if (stamp - state.hudAt > 200 && focused) {
       state.hudAt = stamp
-      onHud({ t: focused.sim.t, minD: focused.sim.minD, escaped: focused.sim.escaped, maxAbsZ: maxAbsZ(focused.sim.stars) })
+      onHud({
+        t: focused.sim.t,
+        minD: focused.sim.minD,
+        escaped: focused.sim.escaped,
+        maxAbsZ: maxAbsZ(focused.sim.stars),
+        relErr: relativeEnergyError(focused.energy0, focused.sim.stars, focused.sim.epsilon),
+      })
     }
   })
 
   return (
     <>
       <color attach="background" args={['#04060c']} />
-      <Stars radius={100} depth={55} count={reducedMotion ? 1800 : 3600} factor={3.3} saturation={0.06} fade speed={reducedMotion ? 0 : 0.12} />
+      <Stars radius={100} depth={55} count={reducedMotion ? 1800 : 3600} factor={3.3} saturation={0.08} fade speed={reducedMotion ? 0 : 0.12} />
       <primitive object={objects.root} />
       {objects.rigs.map((rig, index) => (
         <primitive
@@ -589,43 +655,77 @@ export function ThreeBody({ controls }: { controls: ExperienceControls }) {
   const tx = useExperienceI18n()
   const { locale } = useI18n()
   const english = locale === 'en'
-  const reducedMotion = false
+  const reducedMotion = usePrefersReducedMotion()
+  const initial = useMemo(readInitialParams, [])
   const { storyMode, enterFree, enterStory } = useStoryFreeMode(WORLD_ID, { firstVisit: 'free' })
-  const [view, setView] = useState<View>('atlas')
+
+  const [view, setView] = useState<View>(initial.view)
   const [family, setFamily] = useState<OrbitFamily>(DEFAULT_FAMILY)
   const [massFilter, setMassFilter] = useState<number>(0.5)
   const [spatialMass, setSpatialMass] = useState<number>(DEFAULT_SPATIAL_MASS)
   const [page, setPage] = useState(0)
-  const [orbitId, setOrbitId] = useState(DEFAULT_ORBIT_ID)
+  const [orbitId, setOrbitId] = useState(initial.orbitId)
   const [playing, setPlaying] = useState(true)
   const [speed, setSpeed] = useState<Speed>(2)
   const [keepTrail, setKeepTrail] = useState(false)
   const [showAxes, setShowAxes] = useState(false)
   const [whyOpen, setWhyOpen] = useState(false)
   const [legendOpen, setLegendOpen] = useState(false)
-  const [hud, setHud] = useState<HudSample>({ t: 0, minD: 9, escaped: null, maxAbsZ: 0 })
+  const [chaosPreset, setChaosPreset] = useState<ChaosPresetId>(initial.preset)
+  const [skyScenario, setSkyScenario] = useState<SkyScenarioId>('three-sun-dance')
+  const [trueScale, setTrueScale] = useState(false)
   const [scene, setScene] = useState<Scene>('free')
 
+  const [hud, setHud] = useState<HudSample>({ t: 0, minD: 9, escaped: null, maxAbsZ: 0, relErr: 0 })
+  const [chaosHud, setChaosHud] = useState<ChaosHudSample>({
+    t: 0,
+    periods: 0,
+    sep: 1e-9,
+    log10Sep: -9,
+    maxLog10Sep: -9,
+    relErrA: 0,
+    relErrB: 0,
+    minD: 1,
+    history: [{ t: 0, log10d: -9 }],
+    diverged: false,
+  })
+  const [skyHud, setSkyHud] = useState<PlanetSkyHudSample>({
+    t: 0,
+    tempK: 282,
+    tempEqK: 282,
+    totalFluxWm2: 1361,
+    band: 'temperate',
+    suns: [],
+    tempHistory: [],
+    relErr: 0,
+  })
+  const [alphaHud, setAlphaHud] = useState<AlphaCenHudSample>({
+    timeYr: 0,
+    sepAB: 11.2,
+    distProximaAu: 8700,
+    posA: [-5, 0, 0],
+    posB: [6, 0, 0],
+  })
+
   const orbit = getOrbit(orbitId)
-  const catalog = listOrbits(
+  const familyList = listOrbits(
     family,
     family === 'unequal' ? massFilter : family === 'spatial' ? spatialMass : undefined,
   )
-  const pageCount = Math.max(1, Math.ceil(catalog.length / PAGE_SIZE))
+  const pageCount = Math.max(1, Math.ceil(familyList.length / PAGE_SIZE))
   const safePage = Math.min(page, pageCount - 1)
-  const pageOrbits = catalog.slice(safePage * PAGE_SIZE, safePage * PAGE_SIZE + PAGE_SIZE)
+  const pageOrbits = familyList.slice(safePage * PAGE_SIZE, safePage * PAGE_SIZE + PAGE_SIZE)
 
-  const loop = useRef<LoopState | null>(null)
-  if (!loop.current) {
+  const atlasLoop = useRef<LoopState | null>(null)
+  if (!atlasLoop.current) {
     const opening = listOrbits(DEFAULT_FAMILY, DEFAULT_SPATIAL_MASS).slice(0, PAGE_SIZE)
-    loop.current = {
+    atlasLoop.current = {
       playing,
-      view,
-      systems: opening.map((item) => ({
-        id: item.id,
-        label: displayName(item, english),
-        sim: createSim(item, 'atlas'),
-      })),
+      view: 'atlas',
+      systems: opening.map((item) => {
+        const sim = createSim(item, 'atlas')
+        return { id: item.id, label: displayName(item, english), sim, energy0: mechanicalEnergy(sim.stars) }
+      }),
       hudAt: 0,
       dragging: null,
       speed: 2,
@@ -633,63 +733,243 @@ export function ThreeBody({ controls }: { controls: ExperienceControls }) {
       showAxes: false,
     }
   }
-  loop.current.playing = playing
-  loop.current.view = view
-  loop.current.speed = speed
-  loop.current.keepTrail = keepTrail
-  loop.current.showAxes = showAxes
-  loop.current.systems.forEach((system) => {
+  atlasLoop.current.playing = playing
+  atlasLoop.current.speed = speed
+  atlasLoop.current.keepTrail = keepTrail
+  atlasLoop.current.showAxes = showAxes
+  if (view === 'atlas' || view === 'watch' || view === 'perturb') {
+    atlasLoop.current.view = view
+  }
+  atlasLoop.current.systems.forEach((system) => {
     system.label = displayName(getOrbit(system.id), english)
   })
+
+  const chaosLoop = useRef<ChaosLoopState | null>(null)
+  if (!chaosLoop.current) {
+    chaosLoop.current = {
+      playing: true,
+      speed: 2,
+      sim: createDualSim(initial.preset, 1e-9),
+      hudAt: 0,
+    }
+  }
+  chaosLoop.current.playing = playing
+  chaosLoop.current.speed = speed
+
+  const skyLoop = useRef<PlanetSkyLoopState | null>(null)
+  if (!skyLoop.current) {
+    skyLoop.current = {
+      playing: true,
+      speed: 2,
+      sim: createPlanetSkySim('three-sun-dance'),
+      hudAt: 0,
+    }
+  }
+  skyLoop.current.playing = playing
+  skyLoop.current.speed = speed
+
+  const alphaLoop = useRef<AlphaCenLoopState | null>(null)
+  if (!alphaLoop.current) {
+    alphaLoop.current = {
+      playing: true,
+      speed: 2,
+      timeYr: 0,
+      trueScale: false,
+      hudAt: 0,
+    }
+  }
+  alphaLoop.current.playing = playing
+  alphaLoop.current.speed = speed
+  alphaLoop.current.trueScale = trueScale
 
   useEffect(() => {
     controls.completeOnboarding()
   }, [controls])
 
-  const loadPage = (orbits: Array<PeriodicOrbit>, nextView: View) => {
+  // Sync shareable URL state cleanly
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    const url = new URL(window.location.href)
+    url.searchParams.set('mode', view)
+    if (view === 'watch' || view === 'perturb') {
+      url.searchParams.set('orbit', orbitId)
+    } else {
+      url.searchParams.delete('orbit')
+    }
+    if (view === 'chaos') {
+      url.searchParams.set('preset', chaosPreset)
+    } else {
+      url.searchParams.delete('preset')
+    }
+    window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`)
+  }, [view, orbitId, chaosPreset])
+
+  const loadPage = useCallback((orbits: Array<PeriodicOrbit>, nextView: 'atlas') => {
     setView(nextView)
-    loop.current!.view = nextView
-    loop.current!.systems = orbits.map((item) => ({
-      id: item.id,
-      label: displayName(item, english),
-      sim: createSim(item, nextView, 0, keepTrail),
-    }))
-    loop.current!.dragging = null
+    atlasLoop.current!.view = nextView
+    atlasLoop.current!.systems = orbits.map((item) => {
+      const sim = createSim(item, nextView, 0, keepTrail)
+      return { id: item.id, label: displayName(item, english), sim, energy0: mechanicalEnergy(sim.stars) }
+    })
+    atlasLoop.current!.dragging = null
     if (orbits[0]) {
       setOrbitId(orbits[0].id)
+      const first = atlasLoop.current!.systems[0]
       setHud({
         t: 0,
-        minD: loop.current!.systems[0].sim.minD,
+        minD: first.sim.minD,
         escaped: null,
-        maxAbsZ: maxAbsZ(loop.current!.systems[0].sim.stars),
+        maxAbsZ: maxAbsZ(first.sim.stars),
+        relErr: 0,
       })
     }
     setPlaying(true)
-  }
+  }, [english, keepTrail])
 
-  const loadOrbit = (id: string, nextView: View) => {
+  const loadOrbit = useCallback((id: string, nextView: 'watch' | 'perturb') => {
     const next = getOrbit(id)
     setOrbitId(id)
     setView(nextView)
-    loop.current!.view = nextView
+    atlasLoop.current!.view = nextView
     const sim = createSim(next, nextView, nextView === 'perturb' ? 0.05 : 0, keepTrail)
-    loop.current!.systems = [{ id: next.id, label: displayName(next, english), sim }]
-    loop.current!.dragging = null
-    setHud({ t: 0, minD: sim.minD, escaped: null, maxAbsZ: maxAbsZ(sim.stars) })
+    atlasLoop.current!.systems = [
+      { id: next.id, label: displayName(next, english), sim, energy0: mechanicalEnergy(sim.stars) },
+    ]
+    atlasLoop.current!.dragging = null
+    setHud({ t: 0, minD: sim.minD, escaped: null, maxAbsZ: maxAbsZ(sim.stars), relErr: 0 })
     setPlaying(true)
-  }
+  }, [english, keepTrail])
+
+  const resetChaos = useCallback((presetId: ChaosPresetId) => {
+    setChaosPreset(presetId)
+    const sim = createDualSim(presetId, 1e-9)
+    chaosLoop.current!.sim = sim
+    chaosLoop.current!.hudAt = 0
+    setChaosHud({
+      t: 0,
+      periods: 0,
+      sep: sim.sep,
+      log10Sep: sim.log10Sep,
+      maxLog10Sep: sim.maxLog10Sep,
+      relErrA: 0,
+      relErrB: 0,
+      minD: sim.minD,
+      history: [{ t: 0, log10d: sim.log10Sep }],
+      diverged: false,
+    })
+    setPlaying(true)
+  }, [])
+
+  const resetSky = useCallback((scenarioId: SkyScenarioId) => {
+    setSkyScenario(scenarioId)
+    const sim = createPlanetSkySim(scenarioId)
+    skyLoop.current!.sim = sim
+    skyLoop.current!.hudAt = 0
+    setSkyHud({
+      t: 0,
+      tempK: sim.tempK,
+      tempEqK: sim.tempEqK,
+      totalFluxWm2: sim.totalFluxWm2,
+      band: sim.band,
+      suns: sim.suns.map((s) => ({ elevation: s.elevation, distanceAu: s.distanceAu, fluxWm2: s.fluxWm2 })),
+      tempHistory: [],
+      relErr: 0,
+    })
+    setPlaying(true)
+  }, [])
+
+  const resetAlpha = useCallback(() => {
+    alphaLoop.current!.timeYr = 0
+    alphaLoop.current!.hudAt = 0
+    setPlaying(true)
+  }, [])
+
+  const resetActive = useCallback(() => {
+    if (view === 'chaos') resetChaos(chaosPreset)
+    else if (view === 'planet-sky') resetSky(skyScenario)
+    else if (view === 'alpha-centauri') resetAlpha()
+    else if (view === 'atlas') loadPage(pageOrbits, 'atlas')
+    else loadOrbit(orbitId, view)
+  }, [view, chaosPreset, skyScenario, orbitId, pageOrbits, resetChaos, resetSky, resetAlpha, loadPage, loadOrbit])
 
   useEffect(() => {
     if (view !== 'atlas') return
     loadPage(pageOrbits, 'atlas')
-    // pageOrbits identity changes every render; key by family/page/filter
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [family, massFilter, spatialMass, safePage, view])
 
+  // Keyboard shortcuts: Space pause, R reset, Esc (capture phase) closes dialogs without leaving world
+  useEffect(() => {
+    const onKeyCapture = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && (whyOpen || legendOpen)) {
+        event.stopPropagation()
+        event.preventDefault()
+        setWhyOpen(false)
+        setLegendOpen(false)
+      }
+    }
+    const onKey = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null
+      if (target?.closest('input, textarea, select, [contenteditable="true"]')) return
+      if (event.key === ' ') {
+        event.preventDefault()
+        setPlaying((p) => !p)
+      } else if (event.key === 'r' || event.key === 'R') {
+        event.preventDefault()
+        resetActive()
+      } else if (view === 'atlas' && !storyMode && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
+        if (event.key === 'ArrowLeft' && safePage > 0) {
+          setPage(safePage - 1)
+          setView('atlas')
+        }
+        if (event.key === 'ArrowRight' && safePage < pageCount - 1) {
+          setPage(safePage + 1)
+          setView('atlas')
+        }
+      }
+    }
+    window.addEventListener('keydown', onKeyCapture, true)
+    window.addEventListener('keydown', onKey)
+    return () => {
+      window.removeEventListener('keydown', onKeyCapture, true)
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [whyOpen, legendOpen, resetActive, view, storyMode, safePage, pageCount])
+
   const guideSteps: Array<GuideStep> = [
     {
-      title: tx('八组恒星在三维空间里跳'),
-      body: tx('这些不是贴图。每一格都在用牛顿引力当场积分。虚线垂线标出离地高度：它们会离开水平面。'),
+      title: tx('十亿分之一的差异，分裂两个宇宙'),
+      body: tx('青色与金色三体仅在 1 号星位置相差 10⁻⁹。自适应 RK4(5) 同时积分两条轨迹，看微小误差如何指数放大。'),
+      action: () => {
+        setScene('chaos')
+        setView('chaos')
+        resetChaos('chaotic-drop')
+      },
+      durationMs: 8200,
+    },
+    {
+      title: tx('站在三星天穹下的行星表面'),
+      body: tx('三颗真实引力积分的恒星在头顶升落、交错与食相。右栏按平方反比辐射平衡计算地表温度 T_eq。'),
+      action: () => {
+        setScene('sky')
+        setView('planet-sky')
+        resetSky('three-sun-dance')
+      },
+      durationMs: 8400,
+    },
+    {
+      title: tx('真实三星为什么能稳定？'),
+      body: tx('南门二 A、B 紧邻绕转（23.4 AU），比邻星远在 8,700 AU 外。切换真比例，直观感受 372 倍尺度层级。'),
+      action: () => {
+        setScene('alpha')
+        setView('alpha-centauri')
+        setTrueScale(false)
+      },
+      durationMs: 8200,
+    },
+    {
+      title: tx('混沌海里的 2,416 座稳定岛'),
+      body: tx('翻阅 2013–2025 年发表的平面与三维空间周期解。点进任意一簇，拖金色星体就能亲手破坏周期舞。'),
       action: () => {
         setScene('wall')
         setFamily('spatial')
@@ -697,136 +977,265 @@ export function ThreeBody({ controls }: { controls: ExperienceControls }) {
         setPage(0)
         setView('atlas')
       },
-      durationMs: 7800,
-    },
-    {
-      title: tx('点进一组，看它离开地面'),
-      body: tx('这是 2025 年李晓明、廖世俊发表的空间周期解。三颗星不在同一个平面里走。拖动画面可以绕着舞转。'),
-      action: () => {
-        setScene('dance')
-        loadOrbit(DEFAULT_ORBIT_ID, 'watch')
-      },
-      durationMs: 8200,
-    },
-    {
-      title: tx('有些发表解其实是平面的'),
-      body: tx('8 字舞始终贴在一个平面上。转镜头会看出它像一张纸。名解、695 族、1349 族都是平面解；三维空间页才离开地面。'),
-      action: () => {
-        setScene('flower')
-        loadOrbit('named-figure-eight', 'watch')
-      },
-      durationMs: 8000,
-    },
-    {
-      title: tx('轻轻一碰，舞就会散'),
-      body: tx('周期解是混沌海里的小岛。退出故事后，可以翻空间解、695 族和 1349 族，也可以自己拧乱一条。'),
-      action: () => {
-        setScene('break')
-        loadOrbit(DEFAULT_ORBIT_ID, 'perturb')
-      },
-      durationMs: 9000,
+      durationMs: 8500,
     },
   ]
 
   const leaveStory = () => {
     setScene('free')
-    setFamily(DEFAULT_FAMILY)
-    setSpatialMass(DEFAULT_SPATIAL_MASS)
-    setPage(0)
-    setView('atlas')
+    setView('chaos')
     enterFree()
   }
 
   const massButtons = family === 'spatial' ? SPATIAL_MASSES : UNEQUAL_MASSES
   const massValue = family === 'spatial' ? spatialMass : massFilter
   const familyMeta = FAMILY_OPTIONS.find((item) => item.id === family) ?? FAMILY_OPTIONS[0]
+  const activeTop = view === 'watch' || view === 'perturb' ? 'atlas' : view
+  const perturbationRatio = hierarchicalPerturbationRatio(ALPHA_CEN_PARAMS.aInnerAu, ALPHA_CEN_PARAMS.aOuterAu)
+  const tempC = skyHud.tempK - 273.15
 
-  const goAtlas = () => {
+  const switchTopMode = (next: 'chaos' | 'planet-sky' | 'alpha-centauri' | 'atlas') => {
     controls.registerInteraction()
-    setView('atlas')
-    loadPage(pageOrbits, 'atlas')
+    setLegendOpen(false)
+    setView(next)
+    setPlaying(true)
   }
 
-  const turnPage = (next: number) => {
-    controls.registerInteraction()
-    setPage(next)
-    setView('atlas')
-  }
-
-  useEffect(() => {
-    if (view !== 'atlas' || storyMode) return
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
-      const target = event.target as HTMLElement | null
-      if (target?.closest('input, textarea, select, [contenteditable="true"]')) return
-      if (event.key === 'ArrowLeft' && safePage > 0) turnPage(safePage - 1)
-      if (event.key === 'ArrowRight' && safePage < pageCount - 1) turnPage(safePage + 1)
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [view, storyMode, safePage, pageCount])
+  const isAtlasMode = view === 'atlas' || view === 'watch' || view === 'perturb'
 
   return (
-    <div className={`oss-experience tb-experience${storyMode ? ' is-story' : ' is-free'} is-${view}${legendOpen ? ' is-legend' : ''}`}>
+    <div
+      className={`oss-experience tb-experience${storyMode ? ' is-story' : ' is-free'} is-${view}${legendOpen ? ' is-legend' : ''}`}
+      data-scene={scene}
+    >
       <div
         className="tb-stage"
         style={{ touchAction: 'none', cursor: view === 'perturb' ? 'grab' : 'default' }}
         role="img"
-        aria-label={tx('三体周期轨道三维模拟：恒星在牛顿引力下当场积分并留下轨迹')}
+        aria-label={tx('三体引力交互舞台：双宇宙分叉、三星天穹、南门二与周期轨道')}
       >
         <Canvas
           dpr={[1, 2]}
           gl={{ antialias: true, alpha: false, powerPreference: 'high-performance' }}
-          camera={{ position: atlasCameraPosition(1), fov: 42, near: 0.05, far: 280 }}
+          camera={{ position: [4.15, 2.55, 5.15], fov: 44, near: 0.05, far: 360 }}
         >
-          <ThreeBodyScene
-            loop={loop as MutableRefObject<LoopState>}
-            view={view}
-            reducedMotion={reducedMotion}
-            onHud={setHud}
-            onInteract={() => controls.registerInteraction()}
-            onPick={(id) => {
-              controls.registerInteraction()
-              loadOrbit(id, 'watch')
-            }}
-          />
-          <EffectComposer multisampling={0} enableNormalPass={false}>
-            <Bloom mipmapBlur intensity={1.12} luminanceThreshold={0.28} luminanceSmoothing={0.3} />
-          </EffectComposer>
+          {view === 'chaos' && (
+            <ChaosScene
+              loop={chaosLoop as MutableRefObject<ChaosLoopState>}
+              reducedMotion={reducedMotion}
+              onHud={setChaosHud}
+              onInteract={() => controls.registerInteraction()}
+            />
+          )}
+          {view === 'planet-sky' && (
+            <PlanetSkyScene
+              loop={skyLoop as MutableRefObject<PlanetSkyLoopState>}
+              reducedMotion={reducedMotion}
+              onHud={setSkyHud}
+              onInteract={() => controls.registerInteraction()}
+            />
+          )}
+          {view === 'alpha-centauri' && (
+            <AlphaCenScene
+              loop={alphaLoop as MutableRefObject<AlphaCenLoopState>}
+              trueScale={trueScale}
+              reducedMotion={reducedMotion}
+              english={english}
+              onHud={setAlphaHud}
+              onInteract={() => controls.registerInteraction()}
+            />
+          )}
+          {isAtlasMode && (
+            <ThreeBodyScene
+              loop={atlasLoop as MutableRefObject<LoopState>}
+              view={view}
+              reducedMotion={reducedMotion}
+              onHud={setHud}
+              onInteract={() => controls.registerInteraction()}
+              onPick={(id) => {
+                controls.registerInteraction()
+                loadOrbit(id, 'watch')
+              }}
+            />
+          )}
+          {view !== 'planet-sky' && (
+            <EffectComposer multisampling={0} enableNormalPass={false}>
+              <Bloom mipmapBlur intensity={view === 'chaos' ? 0.85 : 0.95} luminanceThreshold={0.38} luminanceSmoothing={0.32} />
+            </EffectComposer>
+          )}
         </Canvas>
       </div>
-      <div className="tb-vignette" aria-hidden="true" />
+      {view !== 'planet-sky' && <div className="tb-vignette" aria-hidden="true" />}
+
+      {!storyMode && (
+        <nav className="tb-mode-pills" aria-label={tx('体验模式')} data-experience-overlay="true">
+          {TOP_MODES.map((m) => (
+            <button
+              key={m.id}
+              type="button"
+              className={activeTop === m.id ? 'is-active' : ''}
+              onClick={() => switchTopMode(m.id)}
+            >
+              {english ? m.labelEn : m.labelZh}
+            </button>
+          ))}
+        </nav>
+      )}
 
       {!storyMode && (
         <header className="tb-plaque" data-experience-overlay="true">
-          <p>{view === 'atlas' ? tx(familyMeta.label) : displayName(orbit, english)}</p>
-          <h1>{view === 'atlas' ? tx('三颗星，能跳出这么多完美的舞吗？') : displayName(orbit, english)}</h1>
-          <strong>
-            {tx(
-              view === 'atlas'
-                ? family === 'named'
-                  ? '8 字、蝴蝶、蛾这些有名字的平面周期解。点一簇恒星进入这一组，空白处可以转动镜头。'
-                  : family === 'equal'
-                    ? '三颗质量相同的平面周期解，一共 695 族。点一簇恒星细看。'
-                    : family === 'unequal'
-                      ? '前两颗质量为 1，第三颗更重或更轻。点一簇恒星细看。'
-                      : '3D 空间周期解。虚线是离地高度。点一簇恒星细看。'
-                : view === 'perturb'
-                  ? '拖金色那颗，或拖它前面的速度手柄。周期解极脆，位置一变，舞就会散。'
-                  : orbit.kind === 'spatial'
-                    ? '三个点质量只受牛顿引力。这条空间周期解会离开水平面，虚线标出高度。'
-                    : '三个点质量只受牛顿引力。这是平面周期解：转镜头会看出轨迹贴在一张纸上。',
-            )}
-          </strong>
+          {view === 'chaos' && (
+            <>
+              <p>{tx('自适应 RK4(5) · Δx = 10⁻⁹')}</p>
+              <h1>{tx('差之毫厘，两个宇宙怎样分道扬镳？')}</h1>
+              <strong>{tx('青色与金色三体初始几乎重合，仅 1 号星相差 10⁻⁹。看指数混沌怎样撕开轨迹。')}</strong>
+            </>
+          )}
+          {view === 'planet-sky' && (
+            <>
+              <p>{tx('辐射平衡 · 三恒星天穹')}</p>
+              <h1>{tx('三颗太阳同时升落，天空会怎样？')}</h1>
+              <strong>{tx('三颗恒星按真实引力运动。地表温度随距离平方反比与仰角实时起伏。')}</strong>
+            </>
+          )}
+          {view === 'alpha-centauri' && (
+            <>
+              <p>{tx('真实三星 · 层级稳定')}</p>
+              <h1>{tx('南门二为何不会失控？')}</h1>
+              <strong>
+                {trueScale
+                  ? tx('真实 372 倍尺度：内双星缩成亮点，比邻星在 8,700 AU 外安静绕行。')
+                  : tx('示意图缩放：内双星按真实偏心率 e=0.52 互绕，比邻星虚线环非等比。')}
+              </strong>
+            </>
+          )}
+          {isAtlasMode && (
+            <>
+              <p>{view === 'atlas' ? tx(familyMeta.label) : displayName(orbit, english)}</p>
+              <h1>{view === 'atlas' ? tx('三颗星，能跳出这么多完美的舞吗？') : displayName(orbit, english)}</h1>
+              <strong>
+                {tx(
+                  view === 'atlas'
+                    ? family === 'named'
+                      ? '8 字、蝴蝶、蛾这些有名字的平面周期解。点一簇恒星进入这一组。'
+                      : family === 'equal'
+                        ? '等质量平面周期解 695 族。点一簇恒星细看。'
+                        : family === 'unequal'
+                          ? '第三颗质量不同的平面解 1,349 族。点一簇细看。'
+                          : '2025 年 3D 空间周期解。虚线标出离地高度。'
+                    : view === 'perturb'
+                      ? '拖金色星体或速度手柄，看周期舞散场。'
+                      : orbit.kind === 'spatial'
+                        ? '三维空间周期解，恒星离开水平面。'
+                        : '平面周期解，转镜头看它贴在一张纸上。',
+                )}
+              </strong>
+            </>
+          )}
           <button type="button" className="tb-why-btn" onClick={() => setWhyOpen(true)}>
             <Question weight="bold" /> {tx('看懂它')}
           </button>
         </header>
       )}
 
-      {!storyMode && view !== 'atlas' && (
-        <aside className="tb-readout" data-experience-overlay="true" data-freebar-clearance="true" aria-live="polite">
+      {!storyMode && view === 'chaos' && (
+        <aside className="tb-readout tb-readout-card" data-experience-overlay="true" data-freebar-clearance="true" aria-live="polite">
+          <div className="tb-readout-head">
+            <span className="tb-dot is-cyan" /> A
+            <span className="tb-dot is-gold" /> B (Δx = 10⁻⁹)
+          </div>
+          <DivergenceSparkline history={chaosHud.history} maxTime={chaosLoop.current.sim.preset.maxTime} />
+          <div className="tb-readout-row">
+            <small>log₁₀ ‖Δr‖</small>
+            <strong className={chaosHud.diverged ? 'is-danger' : ''}>{chaosHud.log10Sep.toFixed(2)}</strong>
+          </div>
+          <div className="tb-readout-row">
+            <small>{tx('周期数')}</small>
+            <strong>{chaosHud.periods.toFixed(2)}</strong>
+          </div>
+          <div className="tb-readout-row">
+            <small>|ΔE/E₀|</small>
+            <strong>{formatSci(Math.max(chaosHud.relErrA, chaosHud.relErrB))}</strong>
+          </div>
+          <div className="tb-readout-row">
+            <small>{tx('状态')}</small>
+            <strong className={chaosHud.diverged ? 'is-danger' : ''}>
+              {chaosHud.diverged ? tx('已分叉') : tx('几乎重合')}
+            </strong>
+          </div>
+          <a className="tb-cross-link" href="/butterfly-effect">
+            {tx('更多混沌理论 → 蝴蝶效应')}
+          </a>
+        </aside>
+      )}
+
+      {!storyMode && view === 'planet-sky' && (
+        <aside className="tb-readout tb-readout-card" data-experience-overlay="true" data-freebar-clearance="true" aria-live="polite">
+          <div className="tb-temp-hero">
+            <span className={`tb-band-pill is-${skyHud.band}`}>
+              {thermalBandLabel(skyHud.band, english)}
+            </span>
+            <strong className="tb-temp-value">{Math.round(skyHud.tempK)} K</strong>
+            <small className="tb-temp-sub">{tempC >= 0 ? `+${tempC.toFixed(0)}` : tempC.toFixed(0)} °C · T_eq</small>
+          </div>
+          <TempSparkline history={skyHud.tempHistory} band={skyHud.band} />
+          <div className="tb-sun-bars">
+            {TRIPLE_SUN_SPECS.map((spec, idx) => {
+              const s = skyHud.suns[idx]
+              const elevPct = s ? Math.max(0, Math.min(100, (s.elevation + 0.2) * 85)) : 0
+              return (
+                <div key={spec.id} className="tb-sun-bar-row">
+                  <span style={{ color: spec.colorHex }}>{spec.spectral}</span>
+                  <div className="tb-sun-bar-track">
+                    <div className="tb-sun-bar-fill" style={{ width: `${elevPct}%`, background: spec.colorHex }} />
+                  </div>
+                  <small>{s ? `${Math.round(s.fluxWm2)} W` : '—'}</small>
+                </div>
+              )
+            })}
+          </div>
+          <div className="tb-readout-row">
+            <small>|ΔE/E₀|</small>
+            <strong>{formatSci(skyHud.relErr)}</strong>
+          </div>
+        </aside>
+      )}
+
+      {!storyMode && view === 'alpha-centauri' && (
+        <aside className="tb-readout tb-readout-card" data-experience-overlay="true" data-freebar-clearance="true" aria-live="polite">
+          <div className="tb-ac-badge">
+            {trueScale ? tx('真比例 · 1:1') : tx('示意图 · 比邻星未按比例')}
+          </div>
+          {trueScale && <AlphaCenMiniRadar posA={alphaHud.posA} posB={alphaHud.posB} />}
+          <div className="tb-readout-row">
+            <small>{tx('内双星间距')}</small>
+            <strong>{alphaHud.sepAB.toFixed(1)} AU</strong>
+          </div>
+          <div className="tb-readout-row">
+            <small>{tx('内轨道周期')}</small>
+            <strong>{ALPHA_CEN_PARAMS.pInnerYr} yr</strong>
+          </div>
+          <div className="tb-readout-row">
+            <small>{tx('比邻星轨道')}</small>
+            <strong>≈ 8,700 AU</strong>
+          </div>
+          <div className="tb-readout-row">
+            <small>a_out / a_in</small>
+            <strong>372×</strong>
+          </div>
+          <div className="tb-readout-row">
+            <small>(a_in/a_out)³</small>
+            <strong>{formatSci(perturbationRatio)}</strong>
+          </div>
+          <div className="tb-readout-row">
+            <small>{tx('模拟年份')}</small>
+            <strong>{alphaHud.timeYr.toFixed(1)} yr</strong>
+          </div>
+        </aside>
+      )}
+
+      {!storyMode && (view === 'watch' || view === 'perturb') && (
+        <aside className="tb-readout tb-readout-card" data-experience-overlay="true" data-freebar-clearance="true" aria-live="polite">
           <div className="tb-readout-row">
             <small>{tx('周期 T')}</small>
             <strong>{orbit.period.toFixed(2)}</strong>
@@ -844,6 +1253,10 @@ export function ThreeBody({ controls }: { controls: ExperienceControls }) {
             <strong>{hud.maxAbsZ.toFixed(2)}</strong>
           </div>
           <div className="tb-readout-row">
+            <small>|ΔE/E₀|</small>
+            <strong>{formatSci(hud.relErr)}</strong>
+          </div>
+          <div className="tb-readout-row">
             <small>{tx('命运')}</small>
             <strong className={hud.escaped !== null ? 'is-danger' : ''}>
               {hud.escaped === null ? tx('仍在共舞') : tx('已逃逸')}
@@ -856,7 +1269,7 @@ export function ThreeBody({ controls }: { controls: ExperienceControls }) {
         <Freebar
           className="tb-freebar"
           mainClassName="tb-freebar-main"
-          ariaLabel={tx('三体轨道控制')}
+          ariaLabel={tx('三体控制栏')}
           primaryControlBudget={view === 'atlas' ? 1 : 4}
           secondaryDefault="closed"
           secondary={
@@ -888,39 +1301,9 @@ export function ThreeBody({ controls }: { controls: ExperienceControls }) {
                         className={`tb-legend-btn${legendOpen ? ' is-open' : ''}`}
                         aria-label={tx('这四栏是什么')}
                         aria-expanded={legendOpen}
-                        onClick={() => {
-                          controls.registerInteraction()
-                          setLegendOpen((current) => !current)
-                        }}
+                        onClick={() => setLegendOpen((c) => !c)}
                       >
                         ?
-                      </button>
-                    </div>
-                    <div className="tb-corner-actions">
-                      <button
-                        type="button"
-                        className="experience-freebar-reset"
-                        aria-label={tx('重置')}
-                        onClick={() => {
-                          controls.registerInteraction()
-                          loadPage(pageOrbits, 'atlas')
-                        }}
-                      >
-                        <ArrowCounterClockwise weight="bold" aria-hidden="true" />
-                        <span>{tx('重置')}</span>
-                      </button>
-                      <button
-                        type="button"
-                        className="tb-freebar-replay experience-freebar-story"
-                        onClick={() => {
-                          controls.registerInteraction()
-                          enterStory()
-                          replayGuide(WORLD_ID)
-                        }}
-                        aria-label={tx('重播故事')}
-                      >
-                        <FilmStrip weight="fill" aria-hidden="true" />
-                        <span>{tx('故事')}</span>
                       </button>
                     </div>
                   </div>
@@ -935,7 +1318,6 @@ export function ThreeBody({ controls }: { controls: ExperienceControls }) {
                               type="button"
                               className={massValue === mass ? 'is-active' : ''}
                               onClick={() => {
-                                controls.registerInteraction()
                                 if (family === 'spatial') setSpatialMass(mass)
                                 else setMassFilter(mass)
                                 setPage(0)
@@ -949,68 +1331,16 @@ export function ThreeBody({ controls }: { controls: ExperienceControls }) {
                       </div>
                     )}
                     {pageCount > 1 && (
-                      <div className="tb-pager" role="navigation" aria-label={tx('翻到下一批')}>
-                        <button
-                          type="button"
-                          aria-label={tx('上一页')}
-                          disabled={safePage <= 0}
-                          onClick={() => turnPage(Math.max(0, safePage - 1))}
-                        >
-                          ‹
-                        </button>
-                        <span>
-                          {safePage + 1}/{pageCount}
-                        </span>
-                        <button
-                          type="button"
-                          aria-label={tx('下一页')}
-                          disabled={safePage >= pageCount - 1}
-                          onClick={() => turnPage(Math.min(pageCount - 1, safePage + 1))}
-                        >
-                          ›
-                        </button>
+                      <div className="tb-pager" role="navigation" aria-label={tx('翻页')}>
+                        <button type="button" aria-label={tx('上一页')} disabled={safePage <= 0} onClick={() => setPage(Math.max(0, safePage - 1))}>‹</button>
+                        <span>{safePage + 1}/{pageCount}</span>
+                        <button type="button" aria-label={tx('下一页')} disabled={safePage >= pageCount - 1} onClick={() => setPage(Math.min(pageCount - 1, safePage + 1))}>›</button>
                       </div>
                     )}
-                    <div className="tb-speed">
-                      <span>{tx('速度')}</span>
-                      <div className="tb-presets experience-freebar-seg" role="group" aria-label={tx('播放速度')}>
-                        {SPEED_OPTIONS.map((option) => (
-                          <button
-                            key={option}
-                            type="button"
-                            className={speed === option ? 'is-active' : ''}
-                            onClick={() => {
-                              controls.registerInteraction()
-                              setSpeed(option)
-                            }}
-                          >
-                            {option}×
-                          </button>
-                        ))}
-                      </div>
-                    </div>
                   </div>
                   {legendOpen && (
                     <div className="tb-legend" role="region" aria-label={tx('这四栏是什么')}>
-                      <p>{tx('这是四类发表过的周期轨道，不是四种不同的物理。')}</p>
-                      <dl>
-                        <div>
-                          <dt>{tx('经典舞')}</dt>
-                          <dd>{tx('8 字、蝴蝶、蛾这些有名字的平面解。')}</dd>
-                        </div>
-                        <div>
-                          <dt>{tx('三颗一样重')}</dt>
-                          <dd>{tx('三颗质量相同，695 族平面周期解。')}</dd>
-                        </div>
-                        <div>
-                          <dt>{tx('第三颗不同')}</dt>
-                          <dd>{tx('前两颗质量为 1，第三颗更重或更轻。下面的数字就是第三颗的质量。')}</dd>
-                        </div>
-                        <div>
-                          <dt>{tx('3D空间解')}</dt>
-                          <dd>{tx('2025 年找到的空间周期解，会离开地面。')}</dd>
-                        </div>
-                      </dl>
+                      <p>{tx('四类发表过的周期轨道：经典舞（名解）、等质量 695 族、不等质量 1,349 族与 2025 空间解。')}</p>
                     </div>
                   )}
                 </>
@@ -1024,48 +1354,25 @@ export function ThreeBody({ controls }: { controls: ExperienceControls }) {
                           key={option}
                           type="button"
                           className={speed === option ? 'is-active' : ''}
-                          onClick={() => {
-                            controls.registerInteraction()
-                            setSpeed(option)
-                          }}
+                          onClick={() => setSpeed(option)}
                         >
                           {option}×
                         </button>
                       ))}
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    className={`tb-adv-toggle${showAxes ? ' is-active' : ''}`}
-                    aria-pressed={showAxes}
-                    onClick={() => {
-                      controls.registerInteraction()
-                      setShowAxes((current) => !current)
-                    }}
-                  >
-                    {tx('坐标轴')}
-                  </button>
-                  <button
-                    type="button"
-                    className={`tb-adv-toggle${keepTrail ? ' is-active' : ''}`}
-                    aria-pressed={keepTrail}
-                    onClick={() => {
-                      controls.registerInteraction()
-                      setKeepTrail((current) => !current)
-                    }}
-                  >
-                    {tx('轨迹全貌')}
-                  </button>
+                  {(view === 'watch' || view === 'perturb') && (
+                    <>
+                      <button type="button" className={`tb-adv-toggle${showAxes ? ' is-active' : ''}`} onClick={() => setShowAxes((c) => !c)}>
+                        {tx('坐标轴')}
+                      </button>
+                      <button type="button" className={`tb-adv-toggle${keepTrail ? ' is-active' : ''}`} onClick={() => setKeepTrail((c) => !c)}>
+                        {tx('轨迹全貌')}
+                      </button>
+                    </>
+                  )}
                   <div className="tb-corner-actions">
-                    <button
-                      type="button"
-                      className="experience-freebar-reset"
-                      aria-label={tx('重置')}
-                      onClick={() => {
-                        controls.registerInteraction()
-                        loadOrbit(orbitId, view)
-                      }}
-                    >
+                    <button type="button" className="experience-freebar-reset" aria-label={tx('重置')} onClick={resetActive}>
                       <ArrowCounterClockwise weight="bold" aria-hidden="true" />
                       <span>{tx('重置')}</span>
                     </button>
@@ -1073,7 +1380,6 @@ export function ThreeBody({ controls }: { controls: ExperienceControls }) {
                       type="button"
                       className="tb-freebar-replay experience-freebar-story"
                       onClick={() => {
-                        controls.registerInteraction()
                         enterStory()
                         replayGuide(WORLD_ID)
                       }}
@@ -1090,46 +1396,90 @@ export function ThreeBody({ controls }: { controls: ExperienceControls }) {
         >
           <button
             type="button"
-            className="experience-freebar-play"
-            data-playing={playing ? 'true' : 'false'}
-            aria-label={tx(playing ? '暂停轨道' : '播放轨道')}
-            onClick={() => {
-              controls.registerInteraction()
-              setPlaying((current) => !current)
-            }}
+            className="tb-freebar-icon"
+            aria-label={playing ? tx('暂停') : tx('播放')}
+            onClick={() => setPlaying((p) => !p)}
           >
-            {playing ? <Pause weight="fill" aria-hidden="true" /> : <Play weight="fill" aria-hidden="true" />}
+            {playing ? <Pause weight="fill" size={15} /> : <Play weight="fill" size={15} />}
           </button>
-          {view !== 'atlas' && (
-            <>
+          <button
+            type="button"
+            className="tb-freebar-icon"
+            aria-label={tx('重置')}
+            onClick={resetActive}
+          >
+            <ArrowCounterClockwise weight="bold" size={15} />
+          </button>
+
+          {view === 'chaos' && (
+            <div className="tb-presets experience-freebar-seg" role="group" aria-label={tx('混沌预设')}>
+              {CHAOS_PRESETS.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  className={chaosPreset === p.id ? 'is-active' : ''}
+                  onClick={() => resetChaos(p.id)}
+                >
+                  {english ? p.labelEn : p.labelZh}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {view === 'planet-sky' && (
+            <div className="tb-presets experience-freebar-seg" role="group" aria-label={tx('天穹场景')}>
+              {SKY_SCENARIOS.map((sc) => (
+                <button
+                  key={sc.id}
+                  type="button"
+                  className={skyScenario === sc.id ? 'is-active' : ''}
+                  onClick={() => resetSky(sc.id)}
+                >
+                  {english ? sc.labelEn : sc.labelZh}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {view === 'alpha-centauri' && (
+            <div className="tb-presets experience-freebar-seg" role="group" aria-label={tx('尺度切换')}>
               <button
                 type="button"
-                className="tb-panel-back"
-                onClick={goAtlas}
-                aria-label={tx('返回八组')}
+                className={!trueScale ? 'is-active' : ''}
+                onClick={() => setTrueScale(false)}
               >
-                <CaretLeft weight="bold" />
-                {tx('返回')}
+                {tx('示意图缩放')}
+              </button>
+              <button
+                type="button"
+                className={trueScale ? 'is-active' : ''}
+                onClick={() => setTrueScale(true)}
+              >
+                {tx('真实 372× 比例')}
+              </button>
+            </div>
+          )}
+
+          {view === 'atlas' && (
+            <button
+              type="button"
+              className="tb-freebar-more"
+              onClick={() => loadOrbit(orbitId, 'watch')}
+            >
+              {tx('打开这一组')}
+            </button>
+          )}
+
+          {(view === 'watch' || view === 'perturb') && (
+            <>
+              <button type="button" className="tb-back-btn" onClick={() => loadPage(pageOrbits, 'atlas')}>
+                <CaretLeft weight="bold" /> {tx('全部')}
               </button>
               <div className="tb-presets experience-freebar-seg" role="group" aria-label={tx('三体视图')}>
-                <button
-                  type="button"
-                  className={view === 'watch' ? 'is-active' : ''}
-                  onClick={() => {
-                    controls.registerInteraction()
-                    loadOrbit(orbitId, 'watch')
-                  }}
-                >
+                <button type="button" className={view === 'watch' ? 'is-active' : ''} onClick={() => loadOrbit(orbitId, 'watch')}>
                   {tx('这一组')}
                 </button>
-                <button
-                  type="button"
-                  className={`tb-preset-chaos${view === 'perturb' ? ' is-active' : ''}`}
-                  onClick={() => {
-                    controls.registerInteraction()
-                    loadOrbit(orbitId, 'perturb')
-                  }}
-                >
+                <button type="button" className={`tb-preset-chaos${view === 'perturb' ? ' is-active' : ''}`} onClick={() => loadOrbit(orbitId, 'perturb')}>
                   {tx('拧乱')}
                 </button>
               </div>
@@ -1144,29 +1494,14 @@ export function ThreeBody({ controls }: { controls: ExperienceControls }) {
             <button type="button" className="tb-why-close" onClick={() => setWhyOpen(false)} aria-label={tx('关闭')}>
               <X weight="bold" />
             </button>
-            <span className="tb-why-kicker">{tx('从圆锥曲线到三维周期之舞')}</span>
+            <span className="tb-why-kicker">{tx('牛顿引力 · 数值积分 · 真实天体')}</span>
             <h2>{tx('为什么三颗星会失控，又能共舞？')}</h2>
-            <p>
-              {tx('两个天体的轨迹是圆锥曲线。再加一颗星，微分方程仍然简洁，却没有同样能直接代入的通用公式。1890 年庞加莱证明一般三体问题不存在封闭解析解——不可解指的是没有通解，不是没有特解。')}
-            </p>
-            <h3>{tx('平面解和空间解不是一回事')}</h3>
-            <p>
-              {tx('三体问题本身在三维空间里。如果三颗星的起点和速度都贴在同一个平面，它们会一直走在这张纸上，这叫平面周期解。给一个离面的高度或离面速度，一般会离开这个平面。名解、等质量 695、不等质量 1349 都是平面族；打开「三维空间」才是 2025 年李晓明、廖世俊找到的空间周期解。')}
-            </p>
-            <h3>{tx('每一格都在积分，不是贴图')}</h3>
-            <p>
-              {tx('本页没有复制论文的图、动画或程序。每一格都用牛顿引力和三维自适应 RK4，对发表过的初值当场积分。恒星在动，轨迹是它们走出来的。空间页从 2025 年发现的 10059 条里收录全部线性稳定解、钢琴三重奏解和各质量最短轨道，共 2416 条。')}
-            </p>
-            <h3>{tx('底栏四族对应哪组文献')}</h3>
-            <p>
-              {tx('「名解」主要来自 Šuvakov 2013 的平面命名轨道，加上欧拉直线、拉格朗日正三角和摩尔的 8 字舞。「等质量 · 695」来自李、廖 2017；「不等质量 · 1349」来自李、井、廖 2018，都是平面表格。「三维空间」才是 2025 年的空间解：第三颗星有离面坐标 z₀，前两颗有相反的离面速度。')}
-            </p>
-            <p className="tb-why-more">
-              {tx('论文链接和每一条在本页的用途，在 ⓘ 资料里。')}
-            </p>
-            <div className="tb-model-note">
-              {tx('模型：三个点质量、牛顿引力、三维自适应 RK4。一个周期结束后回到发表的初值，轨迹在此处断开，不会拉出穿过空旷空间的直线。微扰模式关闭复位。真实恒星还有潮汐、质量损失与相对论修正。')}
-            </div>
+            <p>{tx('两个天体沿圆锥曲线运动；加入第三颗后一般无封闭通解，且对初值指数敏感。本页用自适应 RK4(5) 实时积分并公开相对能量误差 |ΔE/E₀|。')}</p>
+            <h3>{tx('三个新视角')}</h3>
+            <p>{tx('双宇宙分叉对比 10⁻⁹ 初值扰动在混沌与稳定轨道上的命运差异；三星天穹按平方反比辐射平衡计算 T_eq；南门二展示层级三星（372× 间距比）如何压制潮汐摄动。')}</p>
+            <h3>{tx('2,416 条发表周期解')}</h3>
+            <p>{tx('收录 Šuvakov 2013 名解、李与廖 2017/2018 平面族及 2025 年三维空间解。周期模式一周期后按发表初值重播并断笔，微扰模式关闭复位。')}</p>
+            <div className="tb-model-note">{tx('模型仅含牛顿引力与辐射平衡近似，未计入潮汐耗散、质量损失与广义相对论。文献链接见 ⓘ 资料。')}</div>
           </div>
         </div>
       )}
@@ -1187,18 +1522,10 @@ export function ThreeBody({ controls }: { controls: ExperienceControls }) {
         onExit={leaveStory}
       />
       {!storyMode && view === 'atlas' && (
-        <GhostHint
-          worldId={WORLD_ID}
-          delay={1600}
-          gesture={{ type: 'tap', target: '.tb-stage', label: tx('点一簇恒星或它的名字') }}
-        />
+        <GhostHint worldId={WORLD_ID} delay={1600} gesture={{ type: 'tap', target: '.tb-stage', label: tx('点一簇恒星') }} />
       )}
       {!storyMode && view === 'perturb' && (
-        <GhostHint
-          worldId={`${WORLD_ID}-nudge`}
-          delay={700}
-          gesture={{ type: 'drag', target: '.tb-stage', dx: 70, dy: -40, label: tx('拖金色那颗，看舞怎样散开') }}
-        />
+        <GhostHint worldId={`${WORLD_ID}-nudge`} delay={700} gesture={{ type: 'drag', target: '.tb-stage', dx: 70, dy: -40, label: tx('拖金色星体') }} />
       )}
     </div>
   )
