@@ -91,6 +91,7 @@ export function BlindSpotTest({ eye, onEyeChange }: BlindSpotTestProps) {
             min={30}
             max={65}
             step={1}
+            aria-label={tx('屏幕距离（近似参考）')}
             value={distanceCm}
             onChange={(e) => setDistanceCm(Number(e.target.value))}
           />

@@ -53,6 +53,7 @@ export function EyeMyopia({ controls }: { controls: ExperienceControls }) {
   const [drawerTab, setDrawerTab] = useState<'controls' | 'facts' | 'class'>('controls')
   const [retinaZone, setRetinaZone] = useState<RetinaZone>('fovea')
   const [copied, setCopied] = useState(false)
+  const cleanMode = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('clean') === '1'
 
   const interact = useCallback(() => {
     controls.registerInteraction()
@@ -243,6 +244,7 @@ export function EyeMyopia({ controls }: { controls: ExperienceControls }) {
             showCutaway={state.showCutaway}
             playing={state.playing}
             resetToken={resetToken}
+            cleanMode={cleanMode}
             onInteraction={interact}
             onDiveRetina={() => patch({ mode: 'retina' })}
           />
@@ -275,6 +277,8 @@ export function EyeMyopia({ controls }: { controls: ExperienceControls }) {
         )}
       </div>
 
+      {!cleanMode && (
+        <>
       {/* Minimal Top Brand & Disclaimer Title (no duplicate header!) */}
       <div className="eym-title-block">
         <p className="eym-kicker">NAVARRO (1985) OPTICAL LAB · {tx('非医疗建议')}</p>
@@ -410,6 +414,7 @@ export function EyeMyopia({ controls }: { controls: ExperienceControls }) {
                   min={21.0}
                   max={28.0}
                   step={0.05}
+                  aria-label={tx('眼轴长度')}
                   value={state.axialLengthMm}
                   onChange={(e) => patch({ axialLengthMm: Number(e.target.value) })}
                 />
@@ -427,6 +432,9 @@ export function EyeMyopia({ controls }: { controls: ExperienceControls }) {
                 ))}
               </div>
 
+              <details className="eym-adv">
+                <summary>{tx('进阶：调节 · 老花 · 散光 · 瞳孔')}</summary>
+                <div className="eym-adv-body">
               <label className="eym-slider">
                 <div>
                   <span>{tx('晶状体调节力')}</span>
@@ -439,6 +447,7 @@ export function EyeMyopia({ controls }: { controls: ExperienceControls }) {
                   min={0}
                   max={10}
                   step={0.1}
+                  aria-label={tx('晶状体调节力')}
                   value={state.accommodationD}
                   onChange={(e) => patch({ accommodationD: Number(e.target.value), autoFocus: false })}
                 />
@@ -454,6 +463,7 @@ export function EyeMyopia({ controls }: { controls: ExperienceControls }) {
                   min={10}
                   max={75}
                   step={1}
+                  aria-label={tx('年龄（老花上限）')}
                   value={state.ageYears}
                   onChange={(e) => patch({ ageYears: Number(e.target.value) })}
                 />
@@ -469,6 +479,7 @@ export function EyeMyopia({ controls }: { controls: ExperienceControls }) {
                   min={2.5}
                   max={7.5}
                   step={0.1}
+                  aria-label={tx('瞳孔直径')}
                   value={state.pupilMm}
                   onChange={(e) => patch({ pupilMm: Number(e.target.value) })}
                 />
@@ -481,11 +492,12 @@ export function EyeMyopia({ controls }: { controls: ExperienceControls }) {
                 </div>
                 <input
                   type="range"
-                  min={-4.0}
-                  max={0}
+                  min={0}
+                  max={4.0}
                   step={0.25}
-                  value={state.cylinderD}
-                  onChange={(e) => patch({ cylinderD: Number(e.target.value) })}
+                  aria-label={tx('散光柱镜')}
+                  value={Math.abs(state.cylinderD)}
+                  onChange={(e) => patch({ cylinderD: -Number(e.target.value) })}
                 />
               </label>
 
@@ -500,11 +512,14 @@ export function EyeMyopia({ controls }: { controls: ExperienceControls }) {
                     min={0}
                     max={180}
                     step={5}
+                    aria-label={tx('散光轴位')}
                     value={state.axisDeg}
                     onChange={(e) => patch({ axisDeg: Number(e.target.value) })}
                   />
                 </label>
               )}
+                </div>
+              </details>
             </section>
 
             {/* Three Corrections Comparison */}
@@ -632,8 +647,11 @@ export function EyeMyopia({ controls }: { controls: ExperienceControls }) {
         {tx('非医疗建议，不替人判断该不该做手术 · 解剖结构与视网膜细胞为示意与真实光学模型结合')}
       </div>
 
+        </>
+      )}
+
       {/* Optional 7-Step GuideTour */}
-      <GuideTour
+      {!cleanMode && <GuideTour
         worldId="eye-myopia"
         steps={guideSteps}
         placement="stage"
@@ -642,7 +660,7 @@ export function EyeMyopia({ controls }: { controls: ExperienceControls }) {
         stagePlan={[
           { position: 'bottom-left', mobilePosition: 'top-left', tone: 'light', treatment: 'caption', width: 'narrow' },
         ]}
-      />
+      />}
     </div>
   )
 }

@@ -1,6 +1,6 @@
 import { type ComponentRef, useEffect, useMemo, useRef } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
-import { Line, OrbitControls } from '@react-three/drei'
+import { Html, Line, OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
 import {
   NAVARRO_1985,
@@ -11,11 +11,9 @@ import {
   type RayPath,
 } from '../model/optics'
 
-/** Scene scale: 1 mm = 0.16 world units; optical axis along +X in Three.js view space for classic horizontal optical bench layout. */
 const MM = 0.16
 const CENTER_Z_MM = 11.8
 
-/** Map optical (x_mm, y_mm, z_mm) -> Three.js (X, Y, Z). Light enters from LEFT (-X) and focuses RIGHT (+X). */
 function optToWorld(xMm: number, yMm: number, zMm: number): [number, number, number] {
   return [(zMm - CENTER_Z_MM) * MM, yMm * MM, xMm * MM]
 }
@@ -33,11 +31,114 @@ interface EyeSceneProps {
   showCutaway: boolean
   playing: boolean
   resetToken: number
+  cleanMode?: boolean
   onInteraction: () => void
   onDiveRetina: () => void
 }
 
-/** Build a LatheGeometry rotated so axis lies along +X (optical axis). */
+function createFundusTexture(): THREE.CanvasTexture {
+  const w = 1024
+  const h = 512
+  const canvas = document.createElement('canvas')
+  canvas.width = w
+  canvas.height = h
+  const ctx = canvas.getContext('2d')!
+
+  // Deep velvet dark-field retinal pigment epithelium base
+  const bg = ctx.createLinearGradient(0, 0, w, h)
+  bg.addColorStop(0, '#1e0b0d')
+  bg.addColorStop(0.5, '#3b1514')
+  bg.addColorStop(1, '#260d0f')
+  ctx.fillStyle = bg
+  ctx.fillRect(0, 0, w, h)
+
+  // Subtle choroidal vascular striations (organic marbled depth)
+  for (let i = 0; i < 90; i++) {
+    const y0 = (i / 90) * h
+    ctx.strokeStyle = i % 3 === 0 ? 'rgba(92, 34, 28, 0.28)' : 'rgba(20, 8, 10, 0.24)'
+    ctx.lineWidth = 2 + (i % 5)
+    ctx.beginPath()
+    ctx.moveTo(0, y0)
+    ctx.bezierCurveTo(w * 0.33, y0 + Math.sin(i * 0.7) * 28, w * 0.66, y0 - Math.cos(i * 0.5) * 24, w, y0 + Math.sin(i * 0.3) * 18)
+    ctx.stroke()
+  }
+
+  // Macula lutea warm amber glow near posterior pole
+  const macX = w * 0.52
+  const macY = h * 0.50
+  const macGlow = ctx.createRadialGradient(macX, macY, 6, macX, macY, 128)
+  macGlow.addColorStop(0, 'rgba(255, 198, 102, 0.38)')
+  macGlow.addColorStop(0.32, 'rgba(186, 86, 48, 0.22)')
+  macGlow.addColorStop(1, 'rgba(59, 21, 20, 0)')
+  ctx.fillStyle = macGlow
+  ctx.beginPath()
+  ctx.arc(macX, macY, 128, 0, Math.PI * 2)
+  ctx.fill()
+
+  // Brighter fovea centralis pinpoint highlight
+  const fovGlow = ctx.createRadialGradient(macX, macY, 1, macX, macY, 18)
+  fovGlow.addColorStop(0, 'rgba(255, 224, 150, 0.55)')
+  fovGlow.addColorStop(1, 'rgba(255, 180, 90, 0)')
+  ctx.fillStyle = fovGlow
+  ctx.beginPath()
+  ctx.arc(macX, macY, 18, 0, Math.PI * 2)
+  ctx.fill()
+
+  // Optic disc (pale warm cream glow slightly nasal)
+  const discX = w * 0.36
+  const discY = h * 0.52
+  const discGlow = ctx.createRadialGradient(discX, discY, 4, discX, discY, 42)
+  discGlow.addColorStop(0, 'rgba(245, 214, 156, 0.65)')
+  discGlow.addColorStop(0.55, 'rgba(202, 134, 82, 0.28)')
+  discGlow.addColorStop(1, 'rgba(120, 56, 36, 0)')
+  ctx.fillStyle = discGlow
+  ctx.beginPath()
+  ctx.arc(discX, discY, 42, 0, Math.PI * 2)
+  ctx.fill()
+
+  // Recursive organic retinal vessel tree radiating from optic disc
+  const drawBranch = (x: number, y: number, angle: number, len: number, width: number, depth: number, isVein: boolean) => {
+    if (depth <= 0 || len < 10) return
+    const ctrlAng = angle + (depth % 2 === 0 ? 0.18 : -0.16)
+    const cx = x + Math.cos(ctrlAng) * len * 0.55
+    const cy = y + Math.sin(ctrlAng) * len * 0.55
+    const nx = x + Math.cos(angle) * len
+    const ny = y + Math.sin(angle) * len
+    ctx.strokeStyle = isVein ? 'rgba(64, 14, 20, 0.72)' : 'rgba(168, 42, 42, 0.78)'
+    ctx.lineWidth = width
+    ctx.lineCap = 'round'
+    ctx.beginPath()
+    ctx.moveTo(x, y)
+    ctx.quadraticCurveTo(cx, cy, nx, ny)
+    ctx.stroke()
+
+    const spread = 0.28 + (depth * 0.05)
+    drawBranch(nx, ny, angle - spread, len * 0.74, width * 0.68, depth - 1, isVein)
+    drawBranch(nx, ny, angle + spread, len * 0.70, width * 0.66, depth - 1, isVein)
+  }
+
+  const trunks = [-1.25, -0.78, -0.35, 0.35, 0.82, 1.32, 2.35, -2.4]
+  trunks.forEach((a, i) => {
+    drawBranch(discX, discY, a, 86 + (i % 3) * 16, i % 2 === 0 ? 4.4 : 3.4, 4, i % 2 === 0)
+  })
+
+  // Micro grain so smooth bowl reads like a real biomedical image
+  const img = ctx.getImageData(0, 0, w, h)
+  const d = img.data
+  for (let i = 0; i < d.length; i += 4) {
+    const n = (((i * 2654435761) >>> 24) - 128) * 0.055
+    d[i] = Math.max(0, Math.min(255, d[i] + n))
+    d[i + 1] = Math.max(0, Math.min(255, d[i + 1] + n))
+    d[i + 2] = Math.max(0, Math.min(255, d[i + 2] + n))
+  }
+  ctx.putImageData(img, 0, 0)
+
+  const tex = new THREE.CanvasTexture(canvas)
+  tex.colorSpace = THREE.SRGBColorSpace
+  tex.needsUpdate = true
+  return tex
+}
+
 function buildConicProfilePoints(
   radiusMm: number,
   conicQ: number,
@@ -52,13 +153,11 @@ function buildConicProfilePoints(
     const r = (semiDiameterMm * i) / steps
     const disc = Math.max(0.02, 1 - k * c * c * r * r)
     const sag = (c * r * r) / (1 + Math.sqrt(disc))
-    // LatheGeometry rotates around Y; we rotate mesh -PI/2 around Z so local +Y -> world +X
     pts.push(new THREE.Vector2(r * MM, (zVertexMm + sag - CENTER_Z_MM) * MM))
   }
   return pts
 }
 
-/** Closed lens solid LatheGeometry built from anterior + posterior conic profiles. */
 function buildLensGeometry(
   zAntMm: number,
   rAntMm: number,
@@ -79,7 +178,6 @@ function buildLensGeometry(
   return geo
 }
 
-/** Thin curved shell (e.g. cornea or sclera cutaway wall). */
 function buildShellGeometry(
   innerR: number,
   outerR: number,
@@ -108,7 +206,7 @@ function PhotonPulses({
   rays,
   playing,
   color,
-  speed = 0.42,
+  speed = 0.34,
 }: {
   rays: RayPath[]
   playing: boolean
@@ -121,12 +219,13 @@ function PhotonPulses({
     () =>
       rays.map((ray) => {
         const pts = ray.points.map((p) => new THREE.Vector3(...optToWorld(p.x, p.y, p.z)))
-        return { pts, cumLen: pts.reduce<number[]>((acc, p, i) => [...acc, i === 0 ? 0 : acc[i - 1] + p.distanceTo(pts[i - 1])], []) }
+        const cumLen = pts.reduce<number[]>((acc, p, i) => [...acc, i === 0 ? 0 : acc[i - 1] + p.distanceTo(pts[i - 1])], [])
+        return { pts, cumLen }
       }),
     [rays],
   )
   const phaseRef = useRef(0)
-  const count = rays.length * 2
+  const count = rays.length * 3
 
   useFrame((_, delta) => {
     const mesh = instRef.current
@@ -136,17 +235,16 @@ function PhotonPulses({
     for (let r = 0; r < curves.length; r++) {
       const { pts, cumLen } = curves[r]
       const total = cumLen[cumLen.length - 1] || 1
-      for (let k = 0; k < 2; k++) {
-        const u = (phaseRef.current + k * 0.5 + r * 0.07) % 1
+      for (let k = 0; k < 3; k++) {
+        const u = (phaseRef.current + k / 3 + r * 0.09) % 1
         const target = u * total
         let seg = 0
         while (seg < cumLen.length - 2 && cumLen[seg + 1] < target) seg++
         const segLen = Math.max(1e-5, cumLen[seg + 1] - cumLen[seg])
         const alpha = (target - cumLen[seg]) / segLen
-        const p = dummy.position
-        p.lerpVectors(pts[seg], pts[seg + 1], alpha)
+        dummy.position.lerpVectors(pts[seg], pts[seg + 1], alpha)
         const fade = Math.sin(u * Math.PI)
-        const s = 0.022 + 0.018 * fade
+        const s = 0.028 + 0.024 * fade
         dummy.scale.set(s, s, s)
         dummy.updateMatrix()
         mesh.setMatrixAt(idx++, dummy.matrix)
@@ -163,17 +261,28 @@ function PhotonPulses({
   )
 }
 
-function OpticalAxisRuler({ axialLengthMm, focusZMm }: { axialLengthMm: number; focusZMm: number }) {
-  const y = -2.25
-  const startX = optToWorld(0, 0, -16)[0]
-  const endX = optToWorld(0, 0, Math.max(28, axialLengthMm + 2))[0]
+function OpticalAxisRuler({
+  axialLengthMm,
+  focusZMm,
+  focusOffsetMm,
+  cleanMode,
+}: {
+  axialLengthMm: number
+  focusZMm: number
+  focusOffsetMm: number
+  cleanMode: boolean
+}) {
+  // Position neatly BELOW globe bottom with zero overlap against bottom-left telemetry pill!
+  const y = -2.14
+  const startX = optToWorld(0, 0, -14)[0]
+  const endX = optToWorld(0, 0, Math.max(27.5, axialLengthMm + 1.5))[0]
   const corneaX = optToWorld(0, 0, 0)[0]
   const retinaX = optToWorld(0, 0, axialLengthMm)[0]
-  const clampedFocusX = optToWorld(0, 0, Math.min(31, Math.max(-5, focusZMm)))[0]
+  const clampedFocusX = optToWorld(0, 0, Math.min(30, Math.max(-4, focusZMm)))[0]
 
   const ticks = useMemo(() => {
     const arr: { x: number; tall: boolean }[] = []
-    for (let mm = -15; mm <= 29; mm += 1) {
+    for (let mm = -10; mm <= 28; mm += 1) {
       arr.push({ x: optToWorld(0, 0, mm)[0], tall: mm % 5 === 0 })
     }
     return arr
@@ -181,47 +290,63 @@ function OpticalAxisRuler({ axialLengthMm, focusZMm }: { axialLengthMm: number; 
 
   return (
     <group>
-      <Line points={[[startX, y, 0], [endX, y, 0]]} color="#3a4552" lineWidth={1} transparent opacity={0.65} />
-      {/* Subtle optical centerline inside eye */}
+      <Line points={[[startX, y, 0], [endX, y, 0]]} color="#3a4552" lineWidth={1} transparent opacity={0.62} />
       <Line
-        points={[[optToWorld(0, 0, -21)[0], 0, 0], [optToWorld(0, 0, axialLengthMm + 0.6)[0], 0, 0]]}
+        points={[[optToWorld(0, 0, -34)[0], 0, 0], [optToWorld(0, 0, axialLengthMm + 0.5)[0], 0, 0]]}
         color="#6a7a8a"
-        lineWidth={0.8}
+        lineWidth={0.75}
         dashed
         dashSize={0.12}
         gapSize={0.12}
         transparent
-        opacity={0.4}
+        opacity={0.34}
       />
       {ticks.map((t, i) => (
         <Line
           key={i}
-          points={[[t.x, y, 0], [t.x, y + (t.tall ? 0.14 : 0.06), 0]]}
-          color={t.tall ? '#9aa6b4' : '#3a4552'}
-          lineWidth={t.tall ? 1.2 : 0.8}
+          points={[[t.x, y, 0], [t.x, y + (t.tall ? 0.13 : 0.055), 0]]}
+          color={t.tall ? '#8e9cad' : '#333d49'}
+          lineWidth={t.tall ? 1.1 : 0.75}
           transparent
-          opacity={t.tall ? 0.8 : 0.45}
+          opacity={t.tall ? 0.75 : 0.42}
         />
       ))}
-      {/* Cornea apex marker */}
-      <Line points={[[corneaX, y, 0], [corneaX, y + 0.34, 0]]} color="#7dd3fc" lineWidth={1.6} transparent opacity={0.85} />
-      {/* Retina apex marker */}
-      <Line points={[[retinaX, y, 0], [retinaX, y + 0.34, 0]]} color="#f4f0e8" lineWidth={1.8} transparent opacity={0.9} />
-      {/* Focal point marker */}
-      <mesh position={[clampedFocusX, y + 0.22, 0]}>
-        <octahedronGeometry args={[0.065, 0]} />
+      <Line points={[[corneaX, y, 0], [corneaX, y + 0.24, 0]]} color="#7dd3fc" lineWidth={1.6} transparent opacity={0.85} />
+      <Line points={[[retinaX, y, 0], [retinaX, y + 0.24, 0]]} color="#f4f0e8" lineWidth={1.7} transparent opacity={0.88} />
+
+      {/* Focal diamond snapped directly onto the ruler axis line */}
+      <mesh position={[clampedFocusX, y, 0]}>
+        <octahedronGeometry args={[0.058, 0]} />
         <meshBasicMaterial color="#ffd166" />
       </mesh>
       <Line
-        points={[[clampedFocusX, y + 0.28, 0], [clampedFocusX, -0.05, 0]]}
+        points={[[clampedFocusX, y + 0.07, 0], [clampedFocusX, -0.06, 0]]}
         color="#ffd166"
-        lineWidth={1}
+        lineWidth={0.95}
         dashed
         dashSize={0.08}
-        gapSize={0.1}
+        gapSize={0.11}
         transparent
         opacity={0.35}
       />
+
+      {/* Minimal Swiss hairline callout labels (hidden in clean poster mode) */}
+      {!cleanMode && (
+        <>
+          <Html position={[corneaX, y - 0.18, 0]} center distanceFactor={11} style={{ pointerEvents: 'none' }}>
+            <div className="eym-3d-tag eym-3d-cyan">0 mm</div>
+          </Html>
+          <Html position={[clampedFocusX, y - 0.18, 0]} center distanceFactor={11} style={{ pointerEvents: 'none' }}>
+            <div className="eym-3d-tag eym-3d-gold">
+              {focusOffsetMm >= 0 ? '+' : ''}
+              {focusOffsetMm.toFixed(2)} mm
+            </div>
+          </Html>
+          <Html position={[retinaX + 0.34, y - 0.18, 0]} center distanceFactor={11} style={{ pointerEvents: 'none' }}>
+            <div className="eym-3d-tag">L {axialLengthMm.toFixed(1)}</div>
+          </Html>
+        </>
+      )}
     </group>
   )
 }
@@ -239,9 +364,10 @@ function EyeRig({
   showCutaway,
   playing,
   resetToken,
+  cleanMode = false,
   onInteraction,
 }: EyeSceneProps) {
-  const { camera } = useThree()
+  const { camera, size } = useThree()
   const controlsRef = useRef<ComponentRef<typeof OrbitControls>>(null)
   const laserRef = useRef<THREE.Group>(null)
   const laserBeamRef = useRef<THREE.Mesh>(null)
@@ -249,27 +375,31 @@ function EyeRig({
 
   const summary = result.summary
   const geom = useMemo(() => navarroAccommodationGeometry(summary.effectiveAccommodationD), [summary.effectiveAccommodationD])
+  const fundusTex = useMemo(() => createFundusTexture(), [])
 
-  // Camera reset to refined hero 3/4 lateral cutaway view
-  const { size } = useThree()
+  useEffect(() => {
+    return () => {
+      fundusTex.dispose()
+    }
+  }, [fundusTex])
+
   useEffect(() => {
     const cam = camera as THREE.PerspectiveCamera
     const aspect = size.width / Math.max(1, size.height)
-    const dist = aspect < 0.85 ? 19.5 : aspect < 1.2 ? 10.8 : 7.6
-    const xOff = aspect < 0.85 ? 0.0 : 0.72
-    cam.position.set(xOff, 0.95, dist)
-    cam.lookAt(xOff * 0.65, -0.05, 0.0)
+    const dist = aspect < 0.85 ? 19.5 : aspect < 1.2 ? 11.2 : cleanMode ? 7.2 : 8.15
+    const xOff = aspect < 0.85 ? 0.0 : cleanMode ? 0.18 : 0.42
+    const yTarget = aspect < 0.85 ? -0.1 : -0.32
+    cam.position.set(xOff, 0.72, dist)
+    cam.lookAt(xOff * 0.65, yTarget, 0.0)
     if (controlsRef.current) {
-      controlsRef.current.target.set(xOff * 0.65, -0.05, 0.0)
+      controlsRef.current.target.set(xOff * 0.65, yTarget, 0.0)
       controlsRef.current.update()
     }
-  }, [camera, resetToken, size.width, size.height])
+  }, [camera, resetToken, size.width, size.height, cleanMode])
 
-  // Axial scaling maps naturally around globe center so elongating the eye stretches posteriorly toward retina!
   const globeRadiusMm = 11.85
   const retinaInnerR = globeRadiusMm - 1.08
   const eyeCenterZMm = axialLengthMm - retinaInnerR
-  const eyeScaleZ = (axialLengthMm - 0.5) / 23.5
   const cutawayPhiStart = showCutaway ? Math.PI * 0.5 : 0
   const cutawayPhiLength = showCutaway ? Math.PI : Math.PI * 2
 
@@ -289,16 +419,15 @@ function EyeRig({
   const corneaR = summary.corneaAntEffectiveR
   const corneaGeo = useMemo(
     () => buildLensGeometry(0.0, corneaR, NAVARRO_1985.corneaAntQ, 0.55, NAVARRO_1985.corneaPostR, 0, 5.75, 48, cutawayPhiLength, cutawayPhiStart),
-    [corneaR, showCutaway],
+    [corneaR, cutawayPhiLength, cutawayPhiStart],
   )
   const lensAntZ = 0.55 + geom.d2
   const lensPostZ = lensAntZ + geom.d3
   const lensGeo = useMemo(
     () => buildLensGeometry(lensAntZ, geom.R3, geom.Q3, lensPostZ, geom.R4, geom.Q4, 4.55, 48, cutawayPhiLength, cutawayPhiStart),
-    [lensAntZ, lensPostZ, geom.R3, geom.R4, geom.Q3, geom.Q4, showCutaway],
+    [lensAntZ, lensPostZ, geom.R3, geom.R4, geom.Q3, geom.Q4, cutawayPhiLength, cutawayPhiStart],
   )
 
-  // Spectacle meniscus lens geometry at z = -12 mm
   const specPowerD = summary.spectacleRxSphereD + 0.5 * summary.spectacleRxCylD
   const specGeo = useMemo(() => {
     const rFront = Math.abs(specPowerD) < 0.05 ? 1e4 : 180 / Math.max(-10, Math.min(10, specPowerD))
@@ -321,36 +450,11 @@ function EyeRig({
     return geo
   }, [specPowerD])
 
-  // Ortho-K contact lens geometry hugging cornea anterior surface
   const orthokGeo = useMemo(
     () => buildLensGeometry(-0.18, Math.max(7.8, corneaR + 0.35), -0.1, -0.02, Math.max(7.5, corneaR + 0.22), -0.1, 5.2, 48, cutawayPhiLength, cutawayPhiStart),
-    [corneaR, showCutaway],
+    [corneaR, cutawayPhiLength, cutawayPhiStart],
   )
 
-  // Retinal vessels (subtle procedural branching splines on inner back shell)
-  const vesselLines = useMemo(() => {
-    const discZ = eyeCenterZMm + globeRadiusMm * 0.94 * Math.cos(0.26)
-    const discX = -globeRadiusMm * 0.94 * Math.sin(0.26)
-    const lines: [number, number, number][][] = []
-    const angles = [-1.15, -0.7, -0.25, 0.28, 0.85, 1.35]
-    angles.forEach((ang, idx) => {
-      const pts: [number, number, number][] = []
-      for (let s = 0; s <= 12; s++) {
-        const t = s / 12
-        const theta = 0.26 + t * 1.15
-        const phi = ang + Math.sin(t * 4.5 + idx) * 0.14
-        const r = globeRadiusMm - 1.04
-        const xMm = Math.cos(phi) * Math.sin(theta) * r * (idx % 2 === 0 ? 1 : -1) * 0.65 + discX * (1 - t)
-        const yMm = Math.sin(phi) * Math.sin(theta) * r * 0.72
-        const zMm = eyeCenterZMm + Math.cos(theta) * r
-        if (xMm <= 0.1 || !showCutaway) pts.push(optToWorld(xMm, yMm, zMm))
-      }
-      if (pts.length > 2) lines.push(pts)
-    })
-    return lines
-  }, [eyeCenterZMm, showCutaway])
-
-  // Ciliary zonular fibers connecting ciliary ring to crystalline lens equator
   const zonules = useMemo(() => {
     const arr: [[number, number, number], [number, number, number]][] = []
     const zLensEq = 0.55 + geom.d2 + geom.d3 * 0.48
@@ -366,10 +470,8 @@ function EyeRig({
     return arr
   }, [geom.d2, geom.d3, showCutaway])
 
-  // Optic nerve trunk exiting ~15 deg nasal (back-left in cutaway Z)
   const opticNervePos = optToWorld(-3.1, -0.35, axialLengthMm + 1.5)
 
-  // Disposal cleanup
   useEffect(() => {
     return () => {
       scleraGeo.dispose()
@@ -382,7 +484,6 @@ function EyeRig({
     }
   }, [scleraGeo, choroidGeo, retinaGeo, corneaGeo, lensGeo, specGeo, orthokGeo])
 
-  // Subtle living animations (LASIK excimer beam sweep, focal plane pulse)
   useFrame((state) => {
     const t = state.clock.elapsedTime
     if (laserRef.current && correction === 'lasik') {
@@ -402,9 +503,10 @@ function EyeRig({
     }
   })
 
-  const horizontalRays = result.rays.filter((r) => r.meridian === 'vertical')
-  const verticalRays = result.rays.filter((r) => r.meridian === 'horizontal')
-  const showVerticalMeridian = Math.abs(cylinderD) > 0.05
+  // Primary golden rays lie in the visible Y-Z camera plane; cyan rays show orthogonal meridian!
+  const primaryRays = result.rays.filter((r) => r.meridian === 'vertical')
+  const orthoRays = result.rays.filter((r) => r.meridian === 'horizontal')
+  const showOrthoMeridian = Math.abs(cylinderD) > 0.05
   const focusWorldX = optToWorld(0, 0, Math.min(31, Math.max(-4, summary.imageFocusZMm)))[0]
   const retinaWorldX = optToWorld(0, 0, axialLengthMm - 0.08)[0]
   const blurRadiusWorld = Math.max(0.04, Math.min(0.75, summary.blurCircleMm * MM * 0.85))
@@ -414,21 +516,17 @@ function EyeRig({
   const irisX = optToWorld(0, 0, 3.2)[0]
   const corneaApexX = optToWorld(0, 0, 0)[0]
 
-  // Keep reference to eyeScaleZ cleanly documented for future anatomical GLB morphing
-  void eyeScaleZ
-
   return (
     <>
       <color attach="background" args={['#07090b']} />
       <fog attach="fog" args={['#07090b', 24, 52]} />
 
-      {/* Precision dark-field optical studio lighting */}
-      <ambientLight intensity={0.28} color="#c9d6e5" />
-      <directionalLight position={[-4.5, 5.5, 6.0]} intensity={1.8} color="#f6efe2" />
-      <directionalLight position={[5.0, -2.5, 3.5]} intensity={0.75} color="#7db8e8" />
+      <ambientLight intensity={0.30} color="#c9d6e5" />
+      <directionalLight position={[-4.5, 5.5, 6.0]} intensity={1.85} color="#f6efe2" />
+      <directionalLight position={[5.0, -2.5, 3.5]} intensity={0.85} color="#7db8e8" />
       <pointLight position={[corneaApexX - 1.5, 0.9, 2.6]} intensity={5.2} distance={10} color="#c4e6ff" />
       <pointLight position={[0.6, 0.8, 3.8]} intensity={3.2} distance={10} color="#fff2d6" />
-      <pointLight position={[retinaWorldX - 0.4, 0.1, 0.2]} intensity={isSharp ? 2.4 : 1.1} distance={4} color="#ffd166" />
+      <pointLight position={[retinaWorldX - 0.4, 0.1, 0.2]} intensity={isSharp ? 2.6 : 1.3} distance={4.5} color="#ffd166" />
 
       <OrbitControls
         ref={controlsRef}
@@ -440,28 +538,25 @@ function EyeRig({
         onStart={onInteraction}
       />
 
-      {/* Eyeball Optical Assembly (rotated so Lathe +Y axis aligns with World +X optical axis) */}
+      {/* Eyeball Optical Assembly */}
       <group rotation={[0, 0, -Math.PI / 2]}>
-        {/* Outer Sclera */}
         <mesh geometry={scleraGeo}>
           <meshStandardMaterial color="#d6cec2" roughness={0.56} metalness={0.08} side={THREE.DoubleSide} />
         </mesh>
-        {/* Choroid / Vascular dark wall */}
         <mesh geometry={choroidGeo}>
           <meshStandardMaterial color="#3c1f24" roughness={0.78} metalness={0.05} side={THREE.DoubleSide} />
         </mesh>
-        {/* Inner Retina membrane */}
+        {/* Inner Retina membrane with rich procedural vascular & macula fundus texture */}
         <mesh geometry={retinaGeo}>
           <meshStandardMaterial
-            color="#5c2f26"
-            emissive="#2a100c"
-            emissiveIntensity={0.45}
-            roughness={0.55}
+            map={fundusTex}
+            emissive="#2b0f0e"
+            emissiveIntensity={0.32}
+            roughness={0.52}
             metalness={0.04}
             side={THREE.DoubleSide}
           />
         </mesh>
-        {/* Glass Anterior Cornea (Navarro conic surface) */}
         <mesh geometry={corneaGeo}>
           <meshPhysicalMaterial
             color="#a8dbff"
@@ -478,7 +573,6 @@ function EyeRig({
             depthWrite={false}
           />
         </mesh>
-        {/* Crystalline Lens (accommodating Navarro conic lens) */}
         <mesh geometry={lensGeo}>
           <meshPhysicalMaterial
             color="#ffe2a3"
@@ -494,26 +588,24 @@ function EyeRig({
             side={THREE.DoubleSide}
           />
         </mesh>
-        {/* Optional Spectacle Corrective Lens (12 mm anterior vertex distance) */}
         {correction === 'glasses' && (
           <mesh geometry={specGeo}>
             <meshPhysicalMaterial
               color="#9be0ff"
-              roughness={0.04}
-              metalness={0.05}
+              emissive="#1d4f73"
+              emissiveIntensity={0.26}
+              roughness={0.05}
+              metalness={0.15}
               clearcoat={1.0}
-            clearcoatRoughness={0.03}
-              ior={1.5}
-              thickness={0.35}
+              clearcoatRoughness={0.03}
               transparent
-              opacity={0.48}
+              opacity={0.32}
               reflectivity={0.95}
               side={THREE.DoubleSide}
               depthWrite={false}
             />
           </mesh>
         )}
-        {/* Optional Ortho-K overnight molding lens */}
         {correction === 'orthok' && (
           <mesh geometry={orthokGeo}>
             <meshPhysicalMaterial
@@ -530,68 +622,66 @@ function EyeRig({
         )}
       </group>
 
-      {/* Dynamic Iris & Pupil aperture */}
+      {/* Iris & Pupil */}
       <mesh position={[irisX, 0, 0]} rotation={[0, Math.PI / 2, 0]}>
         <ringGeometry args={[irisInner, irisOuter, 48, 1, showCutaway ? Math.PI * 0.5 : 0, showCutaway ? Math.PI : Math.PI * 2]} />
         <meshStandardMaterial color="#3c4c57" roughness={0.68} metalness={0.18} side={THREE.DoubleSide} />
       </mesh>
-      {/* Subtle iris inner rim highlight */}
       <mesh position={[irisX - 0.01, 0, 0]} rotation={[0, Math.PI / 2, 0]}>
         <ringGeometry args={[irisInner, irisInner + 0.025, 48, 1, showCutaway ? Math.PI * 0.5 : 0, showCutaway ? Math.PI : Math.PI * 2]} />
         <meshBasicMaterial color="#9fb6c7" transparent opacity={0.55} side={THREE.DoubleSide} />
       </mesh>
 
-      {/* Ciliary zonular fibers */}
+      {/* Ciliary zonules */}
       {zonules.map(([a, b], i) => (
         <Line key={`z-${i}`} points={[a, b]} color="#c9c2b2" lineWidth={0.9} transparent opacity={0.35} />
       ))}
 
-      {/* Subtle Retinal Blood Vessels */}
-      {vesselLines.map((pts, i) => (
-        <Line key={`v-${i}`} points={pts} color="#9e3c3c" lineWidth={1.1} transparent opacity={0.45} />
-      ))}
-
-      {/* Optic Nerve Trunk exiting nasally (~15° off optical axis) */}
+      {/* Optic Nerve Trunk */}
       <mesh position={opticNervePos} rotation={[0.04, 0.25, -Math.PI / 2]}>
         <cylinderGeometry args={[0.24, 0.30, 0.72, 24]} />
         <meshStandardMaterial color="#b9a993" roughness={0.72} metalness={0.04} />
       </mesh>
 
-      {/* Optical axis calibrated ruler */}
-      <OpticalAxisRuler axialLengthMm={axialLengthMm} focusZMm={summary.imageFocusZMm} />
+      <OpticalAxisRuler
+        axialLengthMm={axialLengthMm}
+        focusZMm={summary.imageFocusZMm}
+        focusOffsetMm={summary.focusOffsetMm}
+        cleanMode={cleanMode}
+      />
 
-      {/* Horizontal meridian rays (warm optical gold) */}
-      {horizontalRays.map((ray, i) => {
+      {/* Primary Gold Ray Bundle (Y-Z camera plane) */}
+      {primaryRays.map((ray, i) => {
         const pts = ray.points.map((p) => optToWorld(p.x, p.y, p.z))
         const isAxis = Math.abs(ray.pupilOffsetMm) < 0.01
         return (
           <Line
-            key={`rh-${i}`}
+            key={`rp-${i}`}
             points={pts}
             color={isAxis ? '#f4f0e8' : '#ffd166'}
-            lineWidth={isAxis ? 1.2 : 2.35}
+            lineWidth={isAxis ? 1.1 : 2.15}
             transparent
-            opacity={isAxis ? 0.5 : 0.88}
+            opacity={isAxis ? 0.48 : 0.9}
           />
         )
       })}
 
-      {/* Vertical meridian rays (cool optical cyan — crucial for astigmatism dual focal lines!) */}
-      {verticalRays.map((ray, i) => {
+      {/* Orthogonal Cyan Meridian Bundle (astigmatism focal line split) */}
+      {orthoRays.map((ray, i) => {
         const pts = ray.points.map((p) => optToWorld(p.x, p.y, p.z))
         return (
           <Line
-            key={`rv-${i}`}
+            key={`ro-${i}`}
             points={pts}
             color="#63c5ff"
-            lineWidth={showVerticalMeridian ? 1.8 : 0.9}
+            lineWidth={showOrthoMeridian ? 1.8 : 0.85}
             transparent
-            opacity={showVerticalMeridian ? 0.88 : 0.22}
+            opacity={showOrthoMeridian ? 0.85 : 0.2}
           />
         )
       })}
 
-      {/* Chromatic dispersion bundle (C=red, d=gold, F=blue) */}
+      {/* Chromatic dispersion bundle */}
       {showChromatic &&
         result.chromaticRays.map((ray, i) => {
           const pts = ray.points.map((p) => optToWorld(p.x, p.y, p.z))
@@ -607,11 +697,10 @@ function EyeRig({
           )
         })}
 
-      {/* Travelling Photon Pulses along real traced paths */}
-      <PhotonPulses rays={horizontalRays} playing={playing} color="#fff2c2" speed={0.34} />
-      {showVerticalMeridian && <PhotonPulses rays={verticalRays} playing={playing} color="#9be2ff" speed={0.38} />}
+      <PhotonPulses rays={primaryRays} playing={playing} color="#fff2c2" speed={0.52} />
+      {showOrthoMeridian && <PhotonPulses rays={orthoRays} playing={playing} color="#9be2ff" speed={0.56} />}
 
-      {/* Live Focus Marker Ring at computed focal plane */}
+      {/* Live Focus Marker */}
       <mesh position={[focusWorldX, 0, 0]} rotation={[0, Math.PI / 2, 0]} ref={focalRingRef}>
         <ringGeometry args={[0.045, 0.085, 32]} />
         <meshBasicMaterial color={isSharp ? '#ffd166' : '#ff8a5b'} transparent opacity={0.92} side={THREE.DoubleSide} />
@@ -621,7 +710,7 @@ function EyeRig({
         <meshBasicMaterial color={isSharp ? '#fff4cc' : '#ff8a5b'} blending={THREE.AdditiveBlending} depthWrite={false} />
       </mesh>
 
-      {/* Retinal Blur Circle / Ellipse visualization directly on the fundus apex */}
+      {/* Retinal Blur Circle */}
       <group position={[retinaWorldX, 0, 0]} rotation={[0, Math.PI / 2, (axisDeg * Math.PI) / 180]}>
         <mesh>
           <circleGeometry args={[blurRadiusWorld, 40]} />
@@ -645,7 +734,7 @@ function EyeRig({
         </mesh>
       </group>
 
-      {/* Animated LASIK / SMILE Excimer Laser Reshaping Beam */}
+      {/* Animated LASIK Excimer Laser Beam */}
       {correction === 'lasik' && (
         <group position={[corneaApexX - 0.04, 0, 0]}>
           <group ref={laserRef}>
@@ -668,7 +757,7 @@ export function EyeScene(props: EyeSceneProps) {
   return (
     <Canvas
       dpr={[1, 2]}
-      camera={{ fov: 36, near: 0.1, far: 60, position: [0.72, 0.95, 7.5] }}
+      camera={{ fov: 36, near: 0.1, far: 80, position: [0.42, 0.72, 8.15] }}
       gl={{ antialias: true, alpha: false, powerPreference: 'high-performance', preserveDrawingBuffer: true }}
       style={{ width: '100%', height: '100%', display: 'block', background: '#07090b' }}
     >

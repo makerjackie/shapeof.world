@@ -463,7 +463,7 @@ function traceSingleRay(
   meridian: 'horizontal' | 'vertical',
   objectDistanceM: number,
   wavelength: WavelengthBand,
-  startZMm = -22,
+  startZMm = -42,
 ): RayPath {
   const isHoriz = meridian === 'horizontal'
   const target: Vec3 = isHoriz ? { x: pupilOffsetMm, y: 0, z: 0 } : { x: 0, y: pupilOffsetMm, z: 0 }
