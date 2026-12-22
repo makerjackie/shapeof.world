@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { AirplaneTilt, ArrowCounterClockwise, Knife, Planet, ThermometerHot } from '@phosphor-icons/react'
 import type { ExperienceControls } from '~/components/ExperienceShell'
-import { useIncomingShareState, useShareableState } from '~/components/experiences/useShareableState'
+import { useArrivedFromShare, useIncomingShareState, useShareableState } from '~/components/experiences/useShareableState'
 import { Action, Hint, ModeBar, Tabs, Tool, Tools, Transport, WorldStage, WorldTitle } from '~/components/experiences/world-kit'
 import { useExperienceI18n } from '~/i18n/experience'
 import { readNumber, readOption } from '~/lib/share-state'
@@ -29,13 +29,14 @@ const loopWords: Record<LoopStage, { tab: string; title: string; text: string }>
 export function TyphoonEye({ controls }: { controls: ExperienceControls }) {
   const tx = useExperienceI18n()
   const incoming = useIncomingShareState()
+  const arrived = useArrivedFromShare()
   const calm = useMemo(() => worldPrefersReducedMotion(), [])
   const [mode, setMode] = useState<ModeId>(() => readOption(incoming, 'mode', modes, 'look'))
   const [at, setAt] = useState(() => readNumber(incoming, 'at', 0, { min: 0, max: 1 }))
   const [loop, setLoop] = useState(() => readNumber(incoming, 'air', 0.04, { min: 0, max: 1 }))
   const [sea, setSea] = useState(() => readNumber(incoming, 'sea', megi.sea, { min: 20, max: 30 }))
   const [wind, setWind] = useState(() => readNumber(incoming, 'wind', megi.wind, { min: 8, max: 110 }))
-  const [playing, setPlaying] = useState(() => !calm && incoming.at === undefined && incoming.air === undefined)
+  const [playing, setPlaying] = useState(() => !calm && !arrived)
   const [view, setView] = useState(0)
   const [trace, setTrace] = useState<number[]>([])
   useShareableState({ state: { mode, ...(mode === 'fly' ? { at: Math.round(at * 200) / 200 } : mode === 'cut' ? { air: Math.round(loop * 200) / 200 } : mode === 'tune' ? { sea, wind: Math.round(wind) } : {}) } })
