@@ -8,6 +8,7 @@ import {
   useShareCapture,
 } from '~/components/experiences/useShareableState'
 import { useExperienceI18n } from '~/i18n/experience'
+import { readBoolean, readNumber, readOption } from '~/lib/share-state'
 
 import { EvidenceLab } from './RelativityEvidenceLab'
 import {
@@ -34,22 +35,6 @@ type ViewMode = 'flight' | 'twins' | 'evidence'
 
 const SPEED_PRESETS = [0, 0.5, 0.85, 0.95, 0.995] as const
 
-function parseMode(value: string | undefined): ViewMode {
-  if (value === 'twins' || value === 'evidence') return value
-  return 'flight'
-}
-
-function parseDest(value: string | undefined): TwinDestinationId {
-  if (value === 'vega' || value === 'galactic' || value === 'andromeda') return value
-  return 'proxima'
-}
-
-function parseBeta(value: string | undefined): number {
-  const n = Number(value)
-  if (!Number.isFinite(n)) return DEFAULT_BETA
-  return Math.max(0, Math.min(0.995, n))
-}
-
 function usePrefersReducedMotion(): boolean {
   const [reduced, setReduced] = useState(false)
   useEffect(() => {
@@ -68,12 +53,20 @@ export function LightSpeedNext({ controls }: { controls: ExperienceControls }) {
   const incoming = useIncomingShareState()
   const reducedMotion = usePrefersReducedMotion()
 
-  const [mode, setMode] = useState<ViewMode>(() => parseMode(incoming.mode))
-  const [beta, setBeta] = useState<number>(() => parseBeta(incoming.beta))
-  const [relativistic, setRelativistic] = useState<boolean>(() => incoming.rel !== '0')
+  const [mode, setMode] = useState<ViewMode>(() =>
+    readOption(incoming, 'mode', ['flight', 'twins', 'evidence'] as const, 'flight'),
+  )
+  const [beta, setBeta] = useState<number>(() =>
+    readNumber(incoming, 'beta', DEFAULT_BETA, { min: 0, max: 0.995 }),
+  )
+  const [relativistic, setRelativistic] = useState<boolean>(() =>
+    readBoolean(incoming, 'rel', true),
+  )
   const [doppler, setDoppler] = useState<boolean>(true)
   const [cameraPreset, setCameraPreset] = useState<FlightCameraPreset>('cockpit')
-  const [destId, setDestId] = useState<TwinDestinationId>(() => parseDest(incoming.dest))
+  const [destId, setDestId] = useState<TwinDestinationId>(() =>
+    readOption(incoming, 'dest', ['proxima', 'vega', 'galactic', 'andromeda'] as const, 'proxima'),
+  )
   const [paused, setPaused] = useState<boolean>(false)
   const [renderError, setRenderError] = useState<string | null>(null)
   const [hudCompactOpen, setHudCompactOpen] = useState<boolean>(false)
@@ -547,6 +540,7 @@ export function LightSpeedNext({ controls }: { controls: ExperienceControls }) {
       <GuideTour
         key={guideKey}
         worldId={WORLD_ID}
+        placement="stage"
         steps={guideSteps}
         defaultOpen={guideDefaultOpen}
         kicker={tx('相对论导览')}

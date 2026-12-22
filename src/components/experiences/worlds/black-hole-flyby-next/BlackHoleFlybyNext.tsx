@@ -61,21 +61,27 @@ const DEFAULT_YAW = 0.0
 const DEFAULT_PITCH = 0.175
 
 function readInitialParams(incoming: Record<string, string>) {
-  const merged: Record<string, string> = {}
+  const qsRecord: Record<string, string> = {}
   if (typeof window !== "undefined") {
     const qs = new URLSearchParams(window.location.search)
-    for (const [k, v] of qs.entries()) merged[k] = v
+    for (const [k, v] of qs.entries()) qsRecord[k] = v
   }
-  Object.assign(merged, incoming)
 
-  const mode = readOption<ModeId>(merged, "mode", MODE_LIST, "flyby")
-  const bh = readOption<BlackHoleId>(merged, "bh", BH_ID_LIST, "m87")
+  const modeDefault = readOption<ModeId>(qsRecord, "mode", MODE_LIST, "flyby")
+  const mode = readOption<ModeId>(incoming, "mode", MODE_LIST, modeDefault)
+  const bhDefault = readOption<BlackHoleId>(qsRecord, "bh", BH_ID_LIST, "m87")
+  const bh = readOption<BlackHoleId>(incoming, "bh", BH_ID_LIST, bhDefault)
   const bhEntry = getBlackHoleById(bh)
-  const spin = readNumber(merged, "spin", bhEntry.defaultSpin, { min: 0, max: 0.998 })
-  const radiusRs = readNumber(merged, "r", DEFAULT_HERO_RADIUS_RS, { min: 1.01, max: 30 })
-  const ehtBlur = readNumber(merged, "eht", 0, { min: 0, max: 1 })
-  const lensing = readBoolean(merged, "lens", true)
-  const doppler = readBoolean(merged, "dop", true)
+  const spinDefault = readNumber(qsRecord, "spin", bhEntry.defaultSpin, { min: 0, max: 0.998 })
+  const spin = readNumber(incoming, "spin", spinDefault, { min: 0, max: 0.998 })
+  const radiusDefault = readNumber(qsRecord, "r", DEFAULT_HERO_RADIUS_RS, { min: 1.01, max: 30 })
+  const radiusRs = readNumber(incoming, "r", radiusDefault, { min: 1.01, max: 30 })
+  const ehtDefault = readNumber(qsRecord, "eht", 0, { min: 0, max: 1 })
+  const ehtBlur = readNumber(incoming, "eht", ehtDefault, { min: 0, max: 1 })
+  const lensingDefault = readBoolean(qsRecord, "lens", true)
+  const lensing = readBoolean(incoming, "lens", lensingDefault)
+  const dopplerDefault = readBoolean(qsRecord, "dop", true)
+  const doppler = readBoolean(incoming, "dop", dopplerDefault)
   return { mode, bh, spin, radiusRs, ehtBlur, lensing, doppler }
 }
 
@@ -1023,6 +1029,7 @@ export function BlackHoleFlybyNext({
 
       <GuideTour
         worldId="black-hole-flyby-next"
+        placement="stage"
         steps={guideSteps}
         stagePlan={guideStagePlan}
         defaultOpen={false}

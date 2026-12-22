@@ -21,7 +21,7 @@ export default {
       posterTitle: 'How does one quantum wave pass through both slits?',
       posterHook: 'Live 2D time-dependent Schrödinger evolution: diffract through slits, tunnel through a barrier, and slice 3D Hydrogen probability clouds.',
       posterSource: 'WebGL · Live 2D TDSE solver · Volumetric Hydrogen orbitals',
-      question: 'How does a wavefunction evolve, interfere, and tunnel through a wall—and why is an atom not a mini solar system?',
+      question: 'How does a wavefunction evolve, interfere, and tunnel through a wall — and why is an atom not a mini solar system?',
       hook: 'Watch a live 2D probability wave pass through both slits and paint interference fringes on a curved detector screen. Switch to tunneling to watch exponential decay inside a barrier taller than the packet energy, or explore ray-marched Hydrogen orbitals and oscillating superpositions.',
       payoff: 'Quantum mechanics evolves a complex wavefunction ψ unitarily under the Schrödinger equation, while |ψ|² governs interference fringes, tunneling transmission, and atomic orbitals. Hydrogen eigenstates are 3D clouds rather than planetary loops, and superpositions breathe at energy-difference frequencies.',
       topicLabel: 'Wavefunctions',

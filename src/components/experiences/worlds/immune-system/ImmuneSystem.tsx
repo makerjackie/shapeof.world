@@ -374,9 +374,9 @@ export function ImmuneSystem({ controls }: { controls: ExperienceControls }) {
             </div>
             {vaccinated && peakDeltaLog10 > 0.05 && (
               <p className="im-delta-note">
-                {english
-                  ? `Recall lowers illustrative peak by −${peakDeltaLog10.toFixed(1)} log₁₀ (~${peakFoldLower}× lower) vs naive (dashed).`
-                  : `回忆免疫较未接种虚线降低 ${peakDeltaLog10.toFixed(1)} log₁₀（约 ${peakFoldLower}× 更低）` }
+                {tx('回忆免疫较未接种虚线降低 {delta} log₁₀（约 {fold}× 更低）')
+                  .replace('{delta}', peakDeltaLog10.toFixed(1))
+                  .replace('{fold}', String(peakFoldLower))}
               </p>
             )}
           </div>

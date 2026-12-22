@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ExperienceControls } from '~/components/ExperienceShell'
 import { GuideTour, GUIDE_REPLAY_EVENT } from '~/components/experiences/GuideTour'
 import { useIncomingShareState, useShareableState } from '~/components/experiences/useShareableState'
-import { withShareState } from '~/lib/share-state'
+import { readBoolean, readNumber, readOption, withShareState } from '~/lib/share-state'
 import { useExperienceI18n } from '~/i18n/experience'
 import { HeartAudio } from './audio'
 import { EcgStrip } from './parts/EcgStrip'
@@ -15,6 +15,7 @@ import {
   DISCUSSION_QUESTIONS,
   evaluateCardiacFrame,
   parseHeartShareState,
+  RHYTHM_MODES,
   TOUR_STEPS,
   type CardiacFrame,
   type CardiacPartId,
@@ -57,7 +58,17 @@ const VIEW_OPTIONS: { id: ViewMode; label: string }[] = [
 export function HeartWorld({ controls }: { controls: ExperienceControls }) {
   const tx = useExperienceI18n()
   const incoming = useIncomingShareState()
-  const [state, setState] = useState<HeartState>(() => parseHeartShareState(incoming))
+  const [state, setState] = useState<HeartState>(() => {
+    const base = parseHeartShareState(incoming)
+    return {
+      ...base,
+      heartRate: Math.round(readNumber(incoming, 'hr', base.heartRate, { min: 45, max: 180 })),
+      showConduction: readBoolean(incoming, 'sc', base.showConduction),
+      showFlow: readBoolean(incoming, 'sf', base.showFlow),
+      showCoronary: readBoolean(incoming, 'co', base.showCoronary),
+      rhythm: readOption(incoming, 'rh', RHYTHM_MODES, base.rhythm),
+    }
+  })
   const [playing, setPlaying] = useState(
     () => !(typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches),
   )
