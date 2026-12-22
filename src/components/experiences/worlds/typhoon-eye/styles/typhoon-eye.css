@@ -1,0 +1,24 @@
+/* Only what the shared controls do not cover. */
+.typhoon-facts { display: flex; flex-wrap: wrap; gap: 8px 26px; margin: 0; }
+.typhoon-facts dt { color: var(--wk-soft); font-size: 12px; line-height: 1.5; }
+.typhoon-facts dd { min-width: 68px; margin: 0; font-size: 27px; font-weight: 580; line-height: 1.25; letter-spacing: -.02em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.typhoon-facts small { margin-left: 5px; color: var(--wk-soft); font-size: 12px; font-weight: 450; letter-spacing: 0; }
+.typhoon-trace { flex: 0 0 100%; margin: 0; }
+.typhoon-trace svg { display: block; width: 200px; overflow: visible; }
+.typhoon-trace polyline { fill: none; stroke: var(--wk-accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.typhoon-trace path { stroke: var(--wk-rule); }
+.typhoon-trace figcaption { margin-top: 4px; color: var(--wk-soft); font-size: 12px; }
+
+@container (max-width: 720px) or (max-aspect-ratio: 9/10) {
+  .wk-title:has(.typhoon-facts) .wk-actions { margin-top: 10px; }
+  .typhoon-facts dd { min-width: 60px; font-size: 21px; }
+  .typhoon-trace svg { width: 130px; }
+}
+@container (max-height: 510px) and (orientation: landscape) {
+  .wk-title:has(.typhoon-facts) { max-width: 27cqw; }
+  .wk-title:has(.typhoon-facts) .wk-actions { gap: 4px 12px; margin-top: 8px; }
+  .typhoon-facts { gap: 4px 12px; }
+  .typhoon-facts dt { font-size: 10px; }
+  .typhoon-facts dd { min-width: 0; font-size: 17px; }
+  .typhoon-trace svg { width: 110px; }
+}
