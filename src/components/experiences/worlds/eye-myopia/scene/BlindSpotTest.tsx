@@ -65,13 +65,13 @@ export function BlindSpotTest({ eye, onEyeChange }: BlindSpotTestProps) {
 
   // Convert visual angle (deg) to % position inside test strip calibrated to 40 cm baseline
   const maxSpanDeg = 24
-  const crossPct = eye === 'OD' ? 14 : 86
-  const degToPct = (deg: number) => crossPct + (deg / maxSpanDeg) * 72
-  const dotPct = Math.max(4, Math.min(96, degToPct(dotDeg)))
   const scaleFactor = distanceCm / 40
+  const crossPct = eye === 'OD' ? 14 : 86
+  const degToPct = (deg: number) => crossPct + (deg / maxSpanDeg) * 72 * scaleFactor
+  const dotPct = Math.max(4, Math.min(96, degToPct(dotDeg)))
 
   const zoneLeftPct = degToPct(target.xDeg - target.halfWidthDeg)
-  const zoneWidthPct = (target.halfWidthDeg * 2 / maxSpanDeg) * 72
+  const zoneWidthPct = (target.halfWidthDeg * 2 / maxSpanDeg) * 72 * scaleFactor
 
   return (
     <div className="eym-blind-wrap">
@@ -85,7 +85,7 @@ export function BlindSpotTest({ eye, onEyeChange }: BlindSpotTestProps) {
           </button>
         </div>
         <div className="eym-blind-dist">
-          <span>{tx('屏幕距离')}</span>
+          <span>{tx('屏幕距离（近似参考）')}</span>
           <input
             type="range"
             min={30}
@@ -123,7 +123,7 @@ export function BlindSpotTest({ eye, onEyeChange }: BlindSpotTestProps) {
           {[0, 5, 10, 15, 20].map((d) => {
             const signed = eye === 'OD' ? d : -d
             return (
-              <span key={d} className="eym-blind-tick" style={{ left: `${degToPct(signed)}%` }}>
+              <span key={d} className="eym-blind-tick" style={{ left: `${degToPct(signed)}%`, display: degToPct(signed) > 96 || degToPct(signed) < 4 ? 'none' : undefined }}>
                 {d}°
               </span>
             )

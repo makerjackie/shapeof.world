@@ -9,7 +9,7 @@ export default {
   posterDesktop: '/assets/posters/desktop/eye-myopia.webp',
   posterPosition: '50% 50%',
   posterTitle: '眼睛与近视',
-  posterHook: '拉长眼轴 1 mm，焦点立刻前移约 2.7 D。实时追踪光线穿过角膜与晶状体，对比眼镜、OK 镜与激光切削，并亲自体验盲点实测。',
+  posterHook: '拉长眼轴 1 mm，焦点立刻前移约 2.6 D。实时追踪光线穿过角膜与晶状体，对比眼镜、OK 镜与激光切削，并亲自体验盲点实测。',
   posterSource: 'Navarro (1985) & Gullstrand 模型眼 · 实时光线追迹示意',
   question: '为什么大多数近视不是“晶状体坏了”，而是眼球本身变长了？',
   hook: '一只按 Navarro (1985) 四面非球面参数实时追迹的精密模型眼。亲手拉长眼轴、切换远近视距与老花调节、散光双焦线，并分享“我不戴眼镜看到的世界”。',
@@ -18,7 +18,7 @@ export default {
   translations: { en: {
     title: 'The Eye & Myopia: Why Does Focus Drift in Front of the Retina?',
     posterTitle: 'The Eye & Myopia',
-    posterHook: 'Add 1 mm of axial length and focus shifts ~2.7 D forward. Trace real rays through cornea and lens, compare corrections, and test your blind spot.',
+    posterHook: 'Add 1 mm of axial length and focus shifts ~2.6 D forward. Trace real rays through cornea and lens, compare corrections, and test your blind spot.',
     posterSource: 'Navarro (1985) & Gullstrand schematic eyes · Real-time ray tracing',
     question: 'Why does most myopia come from axial elongation rather than a broken lens?',
     hook: 'A precision schematic eye driven by Navarro (1985) aspheric ray tracing. Adjust axial length, accommodation, presbyopia and astigmatism, and share an uncorrected-vision simulation.',

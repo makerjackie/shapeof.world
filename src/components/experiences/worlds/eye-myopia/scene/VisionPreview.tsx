@@ -219,7 +219,7 @@ function drawClassroomScene(ctx: CanvasRenderingContext2D) {
   ctx.fillStyle = 'rgba(244, 240, 232, 0.9)'
   ctx.font = '18px "Noto Sans SC", Inter, sans-serif'
   ctx.fillText('眼轴基准 L₀ ≈ 24.0 mm', 108, 212)
-  ctx.fillText('ΔL = +1 mm  →  ≈ -2.7 D', 108, 248)
+  ctx.fillText('ΔL = +1 mm  →  ≈ -2.6 D', 108, 248)
   ctx.fillStyle = '#9be0ff'
   ctx.font = '15px Inter, monospace'
   ctx.fillText('Navarro (1985) Schematic Eye', 108, 286)

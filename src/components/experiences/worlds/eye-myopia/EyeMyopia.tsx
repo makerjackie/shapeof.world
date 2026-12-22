@@ -546,7 +546,7 @@ export function EyeMyopia({ controls }: { controls: ExperienceControls }) {
                   ['normal', '正常'],
                   ['protanopia', '红盲'],
                   ['deuteranopia', '绿盲'],
-                  ['tritanopia', '蓝盲'],
+                  ['tritanopia', '蓝黄盲'],
                 ] as [ColorVisionMode, string][]).map(([id, label]) => (
                   <button
                     key={id}
@@ -596,7 +596,7 @@ export function EyeMyopia({ controls }: { controls: ExperienceControls }) {
           <div className="eym-rail-body">
             {MYOPIA_FACTS.map((f) => (
               <div key={f.id} className="eym-fact-card">
-                <div className="eym-fact-stat">{f.stat}</div>
+                <div className="eym-fact-stat">{isEn && f.statEn ? f.statEn : f.stat}</div>
                 <div className="eym-fact-title">{isEn ? f.labelEn : f.labelZh}</div>
                 <p>{isEn ? f.detailEn : f.detailZh}</p>
                 <a href={f.sourceUrl} target="_blank" rel="noreferrer">
