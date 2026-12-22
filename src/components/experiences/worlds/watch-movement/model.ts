@@ -8,7 +8,6 @@ export const TAU = Math.PI * 2
 const RAD = Math.PI / 180
 export type Point = [number, number]
 export type WheelId = 'barrel' | 'center' | 'third' | 'fourth' | 'escape'
-export type PartId = WheelId | 'balance' | 'fork' | 'spring' | 'crown' | 'motion' | 'bridge' | 'jewel'
 export type Wheel = { id: WheelId; teeth: number; pinion: number; module: number; x: number; y: number; ratio: number; phase: number }
 function beside(at: Point, distance: number, degrees: number): Point {
   return [at[0] + Math.cos(degrees * RAD) * distance, at[1] + Math.sin(degrees * RAD) * distance]
@@ -63,9 +62,17 @@ export const BEATS_PER_ESCAPE_TURN = TEETH * 2
 export type Settings = { length: number; inertia: number; friction: number }
 export const DEFAULT_SETTINGS: Settings = { length: 1, inertia: 1, friction: 1 }
 /** `beats` counts crossings of the centre; `phase` runs 0–1 from one crossing to the next. */
-export type WatchState = { elapsed: number; beats: number; phase: number; reserve: number; indicated: number; winding: number }
+export type WatchState = {
+  elapsed: number; beats: number; phase: number; reserve: number; indicated: number
+  /** Seconds of train motion that did not pass through the escapement: the train running free. */
+  slip: number
+  /** Seconds the hands were moved by setting the watch. */
+  set: number
+}
+/** 8:18, which leaves the small seconds and the balance window uncovered. */
+const START = 8 * 3600 + 18 * 60 + 24
 export function initialState(): WatchState {
-  return { elapsed: 0, beats: 0, phase: .5, reserve: .76, indicated: 0, winding: 0 }
+  return { elapsed: 0, beats: 0, phase: .5, reserve: .76, indicated: 0, slip: 0, set: START }
 }
 export function frequency(s: Settings): number {
   return REFERENCE_HZ / Math.sqrt(Math.max(.1, s.length) * Math.max(.1, s.inertia))
@@ -84,9 +91,19 @@ export function advance(state: WatchState, dt: number, settings: Settings): Watc
     indicated: beats / (REFERENCE_HZ * 2),
   }
 }
-export function wind(state: WatchState, turns = 1): WatchState {
-  return { ...state, reserve: Math.min(1, state.reserve + Math.max(0, turns) / 24), winding: state.winding + Math.max(0, turns) }
+/** Turns of the ratchet wheel from slack to tight; the crown turns four times as often. */
+export const SPRING_TURNS = 5
+export const CROWN_TURNS = SPRING_TURNS * 80 / 20
+export function wind(state: WatchState, crownTurns = 1): WatchState {
+  return { ...state, reserve: Math.max(0, Math.min(1, state.reserve + crownTurns / CROWN_TURNS)) }
 }
+/** Lets the train run without the escapement until this much is left. */
+export function runFree(state: WatchState, reserve: number): WatchState {
+  const spent = Math.max(0, state.reserve - Math.max(0, reserve))
+  return { ...state, reserve: state.reserve - spent, slip: state.slip + spent * RESERVE_HOURS * 3600 }
+}
+/** The fork can only come back between two teeth, a quarter of a second apart on the dial. */
+export function settle(state: WatchState): WatchState { return { ...state, slip: Math.round(state.slip * REFERENCE_HZ) / REFERENCE_HZ } }
 /** Half-swing in radians. */
 export function amplitude(state: WatchState, s: Settings): number {
   if (state.reserve <= 0) return 0
@@ -113,11 +130,13 @@ export function escapeAdvance(state: WatchState, s: Settings = DEFAULT_SETTINGS)
 /** The hands share the train's motion instead of a clock of their own. */
 export function indicationSeconds(state: WatchState, s: Settings = DEFAULT_SETTINGS): number { return escapeAdvance(state, s) / (REFERENCE_HZ * 2) }
 export function wheelAngle(w: Wheel, state: WatchState, s: Settings = DEFAULT_SETTINGS): number {
-  return w.phase + indicationSeconds(state, s) / 3600 * TAU * w.ratio
+  return w.phase + (indicationSeconds(state, s) + state.slip) / 3600 * TAU * w.ratio
 }
-export function formatTime(seconds: number): string {
-  const value = ((seconds + 10 * 3600 + 8 * 60) % 86400 + 86400) % 86400
-  return [Math.floor(value / 3600), Math.floor(value / 60) % 60, Math.floor(value) % 60].map(v => String(v).padStart(2, '0')).join(':')
+/** What the dial shows, in seconds since twelve; it keeps counting past a full turn. */
+export function handSeconds(state: WatchState, s: Settings = DEFAULT_SETTINGS): number { return state.set + indicationSeconds(state, s) + state.slip }
+/** Sets the hands without touching the movement. */
+export function setHands(state: WatchState, seconds: number, s: Settings = DEFAULT_SETTINGS): WatchState { return { ...state, set: state.set + seconds - handSeconds(state, s) } }
+/** The arbor stands still while the watch runs and only turns with the crown; the difference to the barrel is what the spring holds. */
+export function arborAngle(state: WatchState, s: Settings = DEFAULT_SETTINGS): number {
+  return wheelAngle(wheel('barrel'), state, s) - wheel('barrel').phase - state.reserve * SPRING_TURNS * TAU
 }
-export function remainingHours(state: WatchState, s: Settings): number { return state.reserve * RESERVE_HOURS / Math.max(.25, s.friction) }
-export function ratioFor(id: WheelId): number { return wheel(id).ratio }

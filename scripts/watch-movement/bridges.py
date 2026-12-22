@@ -1,13 +1,13 @@
 # ---- bridges (run inside build.py) -----------------------------------------
-edge = circle(0, 0, 14.35, 360)
+edge = circle(0, 0, 14.35, 360); SCREWS = Mesh()       # screws stay loose, so they can be drawn out first
 def bridge(shape, holes, screws, z0=DECK, z1=TOP, feet=None, bevel=.2, name='bridge'):
     """Striped top, wide polished bevel, sunk jewels and blued screws, on feet that reach the plate."""
     m = Mesh(); cut = unary_union([C(p, r) for p, r in holes] + [C(p, .66) for p in screws]) if holes or screws else Polygon()
-    m.prism(shape.difference(cut), z0, z1, 'bridge', 'satin', 'bevel', b=bevel, drop=bevel * .8)
+    m.prism(shape.difference(cut), z0, z1, 'bridge', 'satin', 'bevel', b=bevel, drop=bevel * .8, bottom='under')
     if feet is not None:
         for poly in polys(feet): m.wall(poly, 0, z0, 'satin'); m.cap(poly, z1 - .3, 'bridge')
     for p in screws:
-        m.cap(C(p, .7), z1 - .3, 'bevel'); m.merge(screw(Mesh(), 0, 0, 0, .56, math.atan2(p[1], p[0]) * 3.1 + .5, .24), (p[0], p[1], z1 - .26))
+        m.cap(C(p, .7), z1 - .3, 'bevel'); SCREWS.merge(screw(Mesh(), 0, 0, 0, .56, math.atan2(p[1], p[0]) * 3.1 + .5, .24), (p[0], p[1], z1 - .26)); SCREWS.lathe([(0, z1 - 2.1), (.26, z1 - 2.1), (.28, z1 - 2.05), (.28, z1 - .26)], 'steelPolish', 20, p)
     return m
 
 # barrel bridge: carries the barrel, the center wheel's edge and the winding wheels
@@ -17,9 +17,9 @@ barrel_bridge = smooth(barrel_bridge, .9, 24)
 at_deg = lambda r, a: (r * math.cos(math.radians(a)), r * math.sin(math.radians(a)))
 bb_screws = [at_deg(12.6, 118), at_deg(12.9, 25), at_deg(12.3, -8)]
 bb_feet = sector(11.2, 14.1, -9, 16).union(sector(11.2, 14.1, 24, 120)).difference(C(BAR, 5.8))
-m = bridge(barrel_bridge, [(BAR, 1.1)], bb_screws, feet=None)
+m = bridge(barrel_bridge.difference(smooth(box(KX + CROWN_R - .55, -1.75, KX + CROWN_R + 1.0, 1.75), .3)), [(BAR, 1.1)], bb_screws, feet=None); BARREL_SCREWS, SCREWS = SCREWS, Mesh()
 m.wall(bb_feet, 0, DECK, 'satin')
-def engrave(m, text, r, middle, size, z, spacing=.0):
+def engrave(m, text, r, middle, size, z, mat='gold', spacing=.0):
     """Gold-filled lettering along an arc, read from the centre outwards."""
     from matplotlib.textpath import TextPath
     from matplotlib.font_manager import FontProperties
@@ -34,9 +34,9 @@ def engrave(m, text, r, middle, size, z, spacing=.0):
         x += wide + spacing
     for g, c, half in glyphs:
         a = math.radians(middle) + (x / 2 - c) / r
-        m.cap(affinity.translate(affinity.rotate(affinity.translate(g, -half, 0), a - math.pi / 2, origin=(0, 0), use_radians=True), r * math.cos(a), r * math.sin(a)), z, 'gold')
-engrave(m, 'SHAPE OF THE WORLD', 12.75, 86.5, 1.0, TOP + .006, .1)
-engrave(m, '28,800 A/H', 12.85, 46, .62, TOP + .006, .07)
+        m.cap(affinity.translate(affinity.rotate(affinity.translate(g, -half, 0), a - math.pi / 2, origin=(0, 0), use_radians=True), r * math.cos(a), r * math.sin(a)), z, mat)
+engrave(m, 'SHAPE OF THE WORLD', 12.75, 86.5, 1.0, TOP + .006, spacing=.1)
+engrave(m, '28,800 A/H', 12.85, 46, .62, TOP + .006, spacing=.07)
 node('barrelBridge', (0, 0), m)
 
 # train bridge: two fingers from one anchor
@@ -80,8 +80,8 @@ ring.prism(lyre, .03, .075, 'gold', 'gold')
 m.merge(ring, (*BAL, CT1))
 # regulator arm and stud for the hairspring
 away = math.radians(L['line'] + 118); reg = fillet(unary_union([ring_poly(0, 0, 1.08, 1.36, 80), stroke([(1.2 * math.cos(away), 1.2 * math.sin(away)), (2.95 * math.cos(away), 2.95 * math.sin(away))], .26), circle(2.95 * math.cos(away), 2.95 * math.sin(away), .24)]), .2).difference(circle(0, 0, 1.08, 80))
-s = Mesh(); s.prism(reg, CT1 + .02, CT1 + .2, 'steelPolish', 'steelPolish', b=.04); m.merge(s, (*BAL, 0))
-node('balanceCock', (0, 0), m)
+s = Mesh(); s.prism(reg, CT1 + .02, CT1 + .2, 'steelPolish', 'steelPolish', b=.04); node('regulator', BAL, s)
+node('balanceCock', (0, 0), m); node('screws', (0, 0), BARREL_SCREWS); node('screwsTrain', (0, 0), SCREWS)
 
 # ---- keyless works on top of the barrel bridge -----------------------------
 def saw(z, r, m):
@@ -103,14 +103,14 @@ k = Mesh(); k.prism(click, TOP + .06, TOP + .34, 'steel', 'steelPolish', 'steelP
 
 # stem, winding pinion, crown (built along z, then laid along +x)
 LAY = [[0, 0, 1], [1, 0, 0], [0, 1, 0]]
-s = Mesh(); s.lathe([(0, 9.2), (.32, 9.2), (.42, 9.3), (.42, 17.2), (0, 17.2)], 'steelPolish', 40)
-s.prism(gear_outline(20, .085, True), KX + CROWN_R - .3, KX + CROWN_R + .9, 'steelPolish', 'steelPolish', b=.08, under=.08)
-s.lathe([(.62, 14.7), (.8, 14.8), (.8, 16.9), (.62, 17)], 'steelPolish', 48)
+s = Mesh(); s.lathe([(0, 9.2), (.32, 9.2), (.42, 9.3), (.42, 19.2), (0, 19.2)], 'steelPolish', 40)
+s.prism(gear_outline(20, .15, True), KX + CROWN_R - .35, KX + CROWN_R + .75, 'steelPolish', 'steelPolish', b=.08, under=.08)
+s.lathe([(.62, 14.7), (.8, 14.8), (.8, 17.4), (.62, 17.5)], 'steelPolish', 48)
 CR = 2.35; pts = []
 for i in range(48):
     a = 2 * math.pi * i / 48
     for j in range(8):
         t = j / 8; pts.append(((CR - .13 * abs(math.cos(math.pi * t)) ** 1.6) * math.cos(a + t * 2 * math.pi / 48), (CR - .13 * abs(math.cos(math.pi * t)) ** 1.6) * math.sin(a + t * 2 * math.pi / 48)))
-grip = Polygon(pts); s.prism(grip, 16.9, 19.6, 'crown', 'crown', 'crown', b=.2, under=.2)
-s.lathe([(2.12, 19.58), (2.05, 19.72), (1.6, 19.86), (.8, 19.95), (0, 19.98)], 'crown', 96)
+grip = Polygon(pts); s.prism(grip, 18.95, 21.85, 'crown', 'crown', 'crown', b=.2, under=.2)
+s.lathe([(2.12, 21.83), (2.05, 21.97), (1.6, 22.11), (.8, 22.2), (0, 22.23)], 'crown', 96)
 s.tilt(LAY); node('crown', (0, 0), s, 1.55)

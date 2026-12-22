@@ -118,6 +118,12 @@ class Mesh:
                 if r0 > 1e-9: self.add(mat, [P(r0, z0, k), P(r0, z0, k + 1), P(r1, z1, k + 1)], [N(n0, k), N(n0, k + 1), N(n1, k + 1)])
                 if r1 > 1e-9: self.add(mat, [P(r0, z0, k), P(r1, z1, k + 1), P(r1, z1, k)], [N(n0, k), N(n1, k + 1), N(n1, k)])
         return self
+    def _mirror(self, other):
+        """The same part for the other side: x reversed, faces turned back outwards."""
+        flip = np.array([-1, 1, 1], np.float32)
+        for mat, parts in other.tris.items():
+            for p, n in parts: self.add(mat, (p * flip).reshape(-1, 3, 3)[:, ::-1].reshape(-1, 3), (n * flip).reshape(-1, 3, 3)[:, ::-1].reshape(-1, 3))
+        return self
     def tilt(self, matrix):
         m = np.array(matrix, np.float32).T
         for mat in self.tris: self.tris[mat] = [(p @ m, n @ m) for p, n in self.tris[mat]]
@@ -150,7 +156,7 @@ def write(path, nodes):
         for mat, parts in sorted(mesh.tris.items()):
             pos = np.concatenate([p for p, _ in parts]); nor = np.concatenate([n for _, n in parts])
             nor /= np.maximum(np.linalg.norm(nor, axis=1), 1e-9)[:, None]
-            key = np.concatenate([np.round(pos * 1e4), np.round(nor * 60)], 1).astype(np.int32)
+            key = np.concatenate([np.round(pos * 1e4), np.round(nor * 60)], 1).astype(np.int32); tint = getattr(mesh, 'color', None)
             _, first, inv = np.unique(key, axis=0, return_index=True, return_inverse=True); inv = inv.reshape(-1, 3)
             bad = (inv[:, 0] == inv[:, 1]) | (inv[:, 1] == inv[:, 2]) | (inv[:, 0] == inv[:, 2]); inv = inv[~bad]
             pos, nor = pos[first].astype(np.float32), nor[first].astype(np.float32); total += len(inv)
@@ -161,8 +167,11 @@ def write(path, nodes):
                 gl.Accessor(bufferView=view(pos.tobytes(), 34962), componentType=5126, count=len(pos), type='VEC3', min=pos.min(0).tolist(), max=pos.max(0).tolist()),
                 gl.Accessor(bufferView=view(nor.tobytes(), 34962), componentType=5126, count=len(nor), type='VEC3'),
                 gl.Accessor(bufferView=view(inv.astype(kind).tobytes(), 34963), componentType=5123 if kind is np.uint16 else 5125, count=inv.size, type='SCALAR')]
-            k = len(doc.accessors)
-            prims.append(gl.Primitive(attributes=gl.Attributes(POSITION=k - 3, NORMAL=k - 2), indices=k - 1, material=mats[mat]))
+            k = len(doc.accessors); look = gl.Attributes(POSITION=k - 3, NORMAL=k - 2)
+            if tint is not None:
+                rgba = np.concatenate([np.round(np.clip(tint[first], 0, 1) * 255), np.full((len(first), 1), 255)], 1).astype(np.uint8)
+                doc.accessors.append(gl.Accessor(bufferView=view(rgba.tobytes(), 34962), componentType=5121, normalized=True, count=len(first), type='VEC4')); look.COLOR_0 = k
+            prims.append(gl.Primitive(attributes=look, indices=k - 1, material=mats[mat]))
         doc.meshes.append(gl.Mesh(name=name, primitives=prims))
         doc.nodes.append(gl.Node(name=name, mesh=len(doc.meshes) - 1, translation=list(map(float, at)))); doc.scenes[0].nodes.append(len(doc.nodes) - 1)
     doc.buffers = [gl.Buffer(byteLength=len(blob))]; doc.set_binary_blob(bytes(blob)); doc.save_binary(path)

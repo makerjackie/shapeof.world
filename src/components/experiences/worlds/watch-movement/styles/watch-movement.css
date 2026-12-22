@@ -3,3 +3,45 @@
 /* Names float beside moving parts, so they stay quiet until pointed at. */
 .wk[aria-label] .wk-pin::before { width: 13px; height: 13px; }
 .wk[aria-label] .wk-pin::after { width: 5px; height: 5px; }
+/* This world is read by people new to watches: larger words than the shared default. */
+.wk[aria-label] .wk-title:not(.is-opening) { max-width: min(33cqw, 640px); }
+.wk[aria-label] .wk-title h2 { font-size: clamp(32px, 3.1cqw, 54px); line-height: 1.22; margin: 10px 0 12px; }
+.wk[aria-label] .wk-title > p:not(.wk-kicker) { font-size: clamp(17px, 1.32cqw, 23px); line-height: 1.75; }
+.wk[aria-label] .wk-title .wk-kicker { font-size: 14px; }
+.wk[aria-label] .wk-title.is-opening > p:not(.wk-kicker) { max-width: 25em; font-size: clamp(18px, 1.45cqw, 25px); }
+.wk[aria-label] .wk-action { font-size: 16px; }
+.wk[aria-label] .wk-card-body { font-size: 16px; }
+.wk[aria-label] .wk-card h3 { font-size: 22px; }
+.wk[aria-label] .wk-transport > p { font-size: 13px; }
+.wk[aria-label] .wk-pin span { font-size: 14px; }
+@container (max-width: 720px) or (max-aspect-ratio: 9/10) {
+  .wk[aria-label] .wk-title:not(.is-opening) { max-width: 87cqw; }
+  .wk[aria-label] .wk-title h2 { margin: 4px 0 6px; font-size: clamp(27px, 7.4cqw, 48px); }
+  .wk[aria-label] .wk-title > p:not(.wk-kicker), .wk[aria-label] .wk-title.is-opening > p:not(.wk-kicker) { font-size: clamp(16px, 4.1cqw, 22px); line-height: 1.6; }
+  .wk[aria-label] .wk-title .wk-kicker { font-size: 13px; }
+  .wk[aria-label] .wk-actions { gap: 8px 18px; margin-top: 12px; }
+}
+@container (max-height: 510px) and (orientation: landscape) {
+  .wk[aria-label] .wk-title:not(.is-opening) { max-width: 40cqw; }
+  .wk[aria-label] .wk-title h2 { margin: 2px 0 4px; font-size: 24px; }
+  .wk[aria-label] .wk-title > p:not(.wk-kicker), .wk[aria-label] .wk-title.is-opening > p:not(.wk-kicker) { font-size: 14px; line-height: 1.5; }
+  .wk[aria-label] .wk-actions { gap: 4px 16px; margin-top: 8px; }
+  .wk[aria-label] .wk-action { min-height: 38px; font-size: 14px; }
+}
+/* Bright steel fills the close-ups, so the words get a deeper shade behind them. */
+@container (min-width: 721px) and (min-aspect-ratio: 9/10) {
+  .wk[aria-label]:has(.wk-tabs)::before { background: linear-gradient(90deg, rgba(2, 5, 10, .93), rgba(3, 7, 12, .8) 24%, rgba(3, 7, 12, .34) 37%, transparent 52%), linear-gradient(0deg, rgba(1, 5, 10, .82), transparent 34%); }
+}
+@container (max-width: 720px) or (max-aspect-ratio: 9/10) {
+  .wk[aria-label]::before { background: linear-gradient(180deg, rgba(2, 6, 12, .9), rgba(2, 6, 12, .74) 22%, transparent 42%, transparent 66%, rgba(2, 6, 14, .88) 93%); }
+  .wk[aria-label]:has(.wk-tabs)::before { background: linear-gradient(180deg, rgba(2, 6, 12, .94), rgba(2, 6, 12, .84) 30%, transparent 47%, transparent 68%, rgba(2, 6, 14, .88) 90%); }
+}
+/* The larger title would meet the chapter tabs, so it starts below them. */
+@container (min-width: 721px) and (min-height: 511px) and (min-aspect-ratio: 9/10) {
+  .wk[aria-label]:has(.wk-tabs) .wk-title { top: calc(var(--wk-top) + 84px); }
+}
+@container (max-height: 510px) and (orientation: landscape) {
+  .wk[aria-label] .wk-tabs { left: auto; right: 18px; transform: none; }
+  .wk[aria-label] .wk-tabs button { padding: 0 12px; }
+}
+@container (max-height: 510px) and (orientation: landscape) { .wk[aria-label] .wk-pin span { padding: 4px 7px; font-size: 11px; } }

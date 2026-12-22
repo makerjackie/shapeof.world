@@ -33,27 +33,36 @@ recess = unary_union([pocket, well, barrel_sink])
 plate = Mesh()
 upper = disc.difference(recess).difference(bores)
 plate.prism(upper, -.3, 0, 'plate', 'satin', 'bevel', b=.07)
-lower = disc.difference(bores)
+# A window under the balance, so it can be seen beating from the dial side too; one bar carries its lower bearing.
+spine = math.atan2(BAL[1], BAL[0]); bar = LineString([(BAL[0] - 6 * math.cos(spine), BAL[1] - 6 * math.sin(spine)), (BAL[0] + 6 * math.cos(spine), BAL[1] + 6 * math.sin(spine))]).buffer(1.0)
+window = smooth(C(BAL, 4.7).difference(fillet(unary_union([bar, C(BAL, 1.35)]), .7)).difference(C(FORK, 2.0)), .35)
+lower = disc.difference(bores).difference(window)
 plate.cap(recess.intersection(lower), -.3, 'plate')
-plate.wall(lower, -1.15, -.3, 'satin'); plate.cap(circle(0, 0, R + .0, 360).difference(bores), -1.15, 'satin', up=False)
+plate.prism(lower, -1.15, -.3, 'plate', 'satin', 'bevel', under=.1, bottom='plate')
 plate.prism(ring_poly(0, 0, R - .02, R + .32, 360), -.95, -.42, 'bevel', 'bevel', b=.05, under=.05)
 for p in (THI, FOU, ESC, FORK): plate.merge(jewel(Mesh(), 0, 0, 0, .4, 0), (p[0], p[1], 0 if p in (THI, FOU) else -.3))
 plate.merge(jewel(Mesh(), 0, 0, 0, .5, .2), (*CEN, 0)); plate.merge(jewel(Mesh(), 0, 0, 0, .5, .25), (*BAL, -.3))
 for a in (-127,): plate.merge(screw(sink(Mesh(), 0, 0, 0, .62, .12), 0, 0, -.12, .5, a, .17), (13.4 * math.cos(math.radians(a)), 13.4 * math.sin(math.radians(a)), 0))
+under = Mesh()                    # what the dial side of the plate shows
+for p in (THI, FOU, ESC, FORK, BAL): under.merge(jewel(Mesh(), 0, 0, 1.15, .4, .22), (p[0], -p[1], 0))
+under.merge(jewel(Mesh(), 0, 0, 1.15, .5, .26, .2), (CEN[0], -CEN[1], 0)); under.lathe([(1.05, 1.13), (1.05, 1.22), (1.0, 1.27), (.6, 1.27), (.56, 1.0)], 'brassPolish', 48, (BAR[0], -BAR[1]))
+under.lathe([(.2, 1.1), (.2, 2.08), (.15, 2.12), (0, 2.12)], 'steelPolish', 24, (2.4 * math.cos(math.radians(-62)), 2.4 * math.sin(math.radians(-62))))
+for a in (18, 128, 205, 292): under.merge(screw(sink(Mesh(), 0, 0, 1.15, .66, .12), 0, 0, 1.03, .52, a, .16), (13.3 * math.cos(math.radians(a)), 13.3 * math.sin(math.radians(a)), 0))
+plate.merge(under.tilt([[1, 0, 0], [0, -1, 0], [0, 0, -1]]))
 node('plate', (0, 0), plate)
 
 # ---- barrel ----------------------------------------------------------------
 b = Mesh(); g = gear_outline(96, W['barrel']['module'])
 b.prism(g.difference(circle(0, 0, .5)), *Z['barrel'], 'brass', 'brassPolish', 'brassPolish', b=.035, under=.03)
-b.lathe([(4.86, .62), (4.86, 1.3), (4.78, 1.38), (4.5, 1.38), (4.46, 1.35), (.95, 1.35), (.92, 1.42), (.6, 1.42)], 'brass', 144)
-b.lathe([(.52, .1), (.52, 1.46), (.46, 1.52), (.3, 1.52)], 'steelPolish', 40)
-node('barrel', BAR, b)
+b.lathe([(4.86, .62), (4.86, 1.26), (4.82, 1.3), (4.64, 1.3), (4.6, 1.26), (4.6, .62)], 'brassPolish', 144); node('barrel', BAR, b)
+b = Mesh(); b.prism(ring_poly(0, 0, .66, 4.78, 144), 1.3, 1.42, 'brass', 'brassPolish', 'brassPolish', b=.04); b.lathe([(1.05, 1.42), (1.05, 1.48), (1.0, 1.52), (.66, 1.52)], 'brassPolish', 48); node('barrelLid', BAR, b)
+b = Mesh(); b.lathe([(0, -1.4), (.5, -1.4), (.5, .56), (.72, .6), (.72, 1.22), (.5, 1.27), (.5, 1.7), (.42, 1.76)], 'steelPolish', 40); b.prism(box(-.3, -.3, .3, .3), 1.7, 3.2, 'steelPolish', 'steelPolish', b=.04); node('arbor', BAR, b)
 
 # ---- going train -----------------------------------------------------------
 w = train_wheel(Mesh(), 80, W['center']['module'], *Z['center'], hub=.8, phase=0)
-pinion(w, 12, .11, .14, .74); arbor(w, .0, DECK + .0, .3, .14, .5); node('center', CEN, w)
+pinion(w, 12, .11, .14, .74); arbor(w, .0, DECK + .0, .3, .14, .5); w.lathe([(0, -3.75), (.13, -3.75), (.15, -3.7), (.15, 0)], 'steelPolish', 24); node('center', CEN, w)
 w = train_wheel(Mesh(), 75, W['third']['module'], *Z['third'], hub=.56); pinion(w, 10, .09, 1.36, 1.9); arbor(w, .05, DECK - .05, .17); node('third', THI, w)
-w = train_wheel(Mesh(), 96, W['fourth']['module'], *Z['fourth'], hub=.5); pinion(w, 10, .08, .62, 1.12); arbor(w, .05, DECK - .05, .16); node('fourth', FOU, w)
+w = train_wheel(Mesh(), 96, W['fourth']['module'], *Z['fourth'], hub=.5); pinion(w, 10, .08, .62, 1.12); arbor(w, .05, DECK - .05, .16); w.lathe([(0, -2.76), (.05, -2.76), (.06, -2.72), (.06, 0)], 'steelPolish', 16); node('fourth', FOU, w)
 
 # ---- escape wheel ----------------------------------------------------------
 tooth = Polygon(L['tooth']); teeth = [affinity.rotate(tooth, i * 360 / L['teeth'], origin=(0, 0)) for i in range(L['teeth'])]
@@ -117,4 +126,5 @@ q.lathe([(0, -.46), (.075, -.44), (.075, -.2), (.2, -.12), (.2, 1.5)], 'steelPol
 node('balance', BAL, q)
 q = Mesh(); q.prism(ring_poly(0, 0, .2, .5, 60).difference(box(0, -.03, .6, .03)), 3.2, 3.42, 'brass', 'brassPolish', b=.03, under=.03); node('collet', BAL, q)
 exec(open(__file__.replace('build.py', 'bridges.py')).read())
+exec(open(__file__.replace('build.py', 'case.py')).read())
 write(sys.argv[2], nodes)
