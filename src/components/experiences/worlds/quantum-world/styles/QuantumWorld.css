@@ -470,3 +470,18 @@
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
 }
+
+.qw-root .guide-stage-copy,
+.qw-root .guide-stage-copy .guide-stage-title {
+  color: #f4f0e8 !important;
+}
+.qw-root .guide-stage-copy .guide-stage-kicker {
+  color: #38bdf8 !important;
+}
+.qw-root .guide-stage-copy .guide-stage-body {
+  color: rgba(244, 240, 232, 0.84) !important;
+}
+.qw-root .guide-stage-nav button,
+.qw-root .guide-stage-nav span {
+  color: #f4f0e8;
+}

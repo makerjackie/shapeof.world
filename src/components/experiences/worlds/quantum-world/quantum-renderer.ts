@@ -444,25 +444,26 @@ const HYDROGEN_FRAG = /* glsl */ `
             vec3 cutW = rayOrig + rayDir * tSlice;
             vec3 cutB = cutW * worldToBohr;
             vec2 cPsi = evalPsi(cutB);
-            float cAmp = length(cPsi) * uGain;
+            float radialBoost = (uOrbital == 1) ? (1.0 + 0.42 * length(cutB)) : (uOrbital == 3 ? 1.0 + 0.14 * length(cutB) : 1.0);
+            float cAmp = length(cPsi) * uGain * radialBoost * 1.65;
             // Strict zero at exact nodes — sharp CT-scan contrast!
-            float cVal = cAmp / (1.0 + cAmp * 0.85);
-            float cDens = pow(cVal, 0.92);
+            float cVal = cAmp / (1.0 + cAmp * 0.65);
+            float cDens = pow(cVal, 0.78);
             vec3 cCol = colorForPsi(cPsi, cDens);
             // Crisp dark radial gap for nodes (e.g. 2s at r = 2a₀)
-            float mask = smoothstep(0.04, 0.16, cAmp);
+            float mask = smoothstep(0.05, 0.22, cAmp);
             // Faint iso-density contour lines on slice face
             float iso = 1.0 - smoothstep(0.0, 0.06, abs(fract(cVal * 6.0) - 0.5));
             cCol += vec3(0.85, 0.92, 0.98) * iso * 0.16 * mask;
             // Explicit hairline circle on 2s radial node r = 2a₀
             float nodeRing = 0.0;
             if (uOrbital == 1) {
-              nodeRing = (1.0 - smoothstep(0.04, 0.18, abs(length(cutB) - 2.0))) * 0.52;
+              nodeRing = (1.0 - smoothstep(0.02, 0.12, abs(length(cutB) - 2.0))) * 0.36;
             }
             float cutA = clamp(cDens * 0.92 * mask + nodeRing, 0.0, 0.94);
             // Solid dark backing inside clipped disk so background haze never fills the radial node!
             float bgMask = smoothstep(uExtent * 0.95, uExtent * 0.25, length(cutB));
-            vec3 sliceFinal = mix(vec3(0.015, 0.022, 0.036), cCol * 1.15, clamp(cDens * 1.25, 0.0, 1.0) * mask);
+            vec3 sliceFinal = mix(vec3(0.012, 0.018, 0.030), cCol * 1.38, clamp(cDens * 1.35, 0.0, 1.0) * mask);
             sliceFinal += vec3(0.95, 0.92, 0.84) * nodeRing;
             accumCol += sliceFinal * max(cutA, bgMask * 0.12);
             alphaAcc = max(cutA, bgMask * 0.42);
