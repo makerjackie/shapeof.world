@@ -419,7 +419,7 @@ if (!usesWorldDirectory) {
     .filter((name) => name.endsWith('.tsx') && name !== 'index.tsx')
     .map((name) => resolve(worldDir, name))
   const componentPath = siblingComponents[0] ?? worldEntrypoint
-  const componentSource = readFileSync(componentPath, 'utf8')
+  const componentSource = (siblingComponents.length ? siblingComponents : [componentPath]).map((file) => readFileSync(file, 'utf8')).join('\n')
   pass(`renderer: ${componentPath.slice(repositoryRoot.length + 1)}`)
   if (!componentSource.includes('ExperienceControls') && !entrySource.includes('ExperienceControls')) {
     fail('renderer: missing ExperienceControls contract')

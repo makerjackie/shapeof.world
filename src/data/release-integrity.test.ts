@@ -19,7 +19,6 @@ const flagshipAssets = [
   'public/assets/oss-source/LICENSE-fonts-ofl.txt',
   'public/assets/oss-source/LICENSE-three-periodic-table.txt',
   'public/assets/oss-source/LICENSE-google-cow.txt',
-  'public/assets/cow/bessie-anatomy.glb',
   'public/draco/draco_decoder.js',
   'public/third-party-notices.txt',
   'public/offline.html',
@@ -61,7 +60,7 @@ describe('release integrity', () => {
     }
     for (const world of worlds) {
       const poster = `public${world.poster}`
-      expect(statSync(resolve(root, poster)).size, poster).toBeGreaterThan(25_000)
+      expect(statSync(resolve(root, poster)).size, poster).toBeGreaterThan(10_000)
     }
 
     for (const blockedPath of rightsBlockedReleasePaths) {
@@ -93,7 +92,6 @@ describe('release integrity', () => {
     expect(notices).not.toContain('TECTONIC EXPLORER — MIT LICENSE')
     expect(notices).not.toContain('PhET Interactive Simulations')
     expect(notices).toContain('TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION')
-    expect(readFileSync(resolve(root, 'public/assets/cow/NOTICE.txt'), 'utf8')).toContain('Leo White')
   })
 
   it('keeps a license or notice beside every redistributed vendor bundle', () => {

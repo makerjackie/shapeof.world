@@ -1,8 +1,8 @@
 # 中国空间站
 
 - 代码由本项目的影片工程整理而来。三维模型、舱内光照和 360° 视点都是自己做的，尺寸和构型的依据见 `record.js`，页面里点「资料」可以看到全部出处。
-- 大文件放在 R2 的 `tiangong/v1/`，以 `/assets/tiangong/v1/` 提供。换文件要用新的版本目录，并改 `host.js` 和 `src/worker/world-assets.ts`。
-- 本地开发时，把同名文件放进 `public/assets/tiangong/v1/`（已在 `.gitignore` 里）。
+- 大文件放在 R2 的 `tiangong/v2/`，以 `/assets/tiangong/v2/` 提供。换文件要用新的版本目录，并改 `host.js`。
+- 本地开发时，把同名文件放进 `public/assets/tiangong/v2/`（已在 `.gitignore` 里）。
 
 ## 第三方素材
 

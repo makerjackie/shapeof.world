@@ -2,7 +2,7 @@
 <html>
   <head>
     <meta charset="utf-8">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://sow-assets.01mvp.cn; object-src 'none'; base-uri 'none'">
 <!--
  * Copyright (c) 2020 Eric Bruneton
  * All rights reserved.
@@ -380,6 +380,38 @@ html, body {
     <script>
 
 BlackHoleShaderDemoApp = {};
+// The tables are in /assets/black-hole/, packed without loss by scripts/pack-black-hole.mjs.
+// The page around this frame may name a nearer host for them.
+const assetHost = (() => {
+  try { return window.parent.__assets || ''; } catch (error) { return ''; }
+})();
+const loadPacked = async function(name) {
+  const path = `/assets/black-hole/${name}.gz`;
+  const get = async (url) => {
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(`${response.status} ${url}`);
+    return new Uint8Array(await response.arrayBuffer());
+  };
+  let bytes = await get(assetHost + path).catch((error) => {
+    if (assetHost) return get(path);
+    throw error;
+  });
+  // Some servers unpack .gz files on the way.
+  if (bytes[0] === 0x1f && bytes[1] === 0x8b) {
+    const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+    bytes = new Uint8Array(await new Response(stream).arrayBuffer());
+  }
+  const stride = bytes[0];
+  const count = (bytes.length - 1) / 4;
+  const values = new Uint32Array(count);
+  for (let i = 0; i < count; ++i) {
+    const step = bytes[1 + i] | bytes[1 + count + i] << 8 |
+        bytes[1 + 2 * count + i] << 16 | bytes[1 + 3 * count + i] << 24;
+    values[i] = step + (i >= stride ? values[i - stride] : 0);
+  }
+  return values;
+};
+
 (function() {
 
 // The speed of light.
@@ -1517,31 +1549,12 @@ const createShader = function(gl, type, source) {
   return shader;
 };
 
-const loadRocketMesh = function(rocketDataUrl, callback) {
-  const xhr = new XMLHttpRequest();
-  xhr.open('GET', rocketDataUrl);
-  xhr.responseType = 'arraybuffer';
-  xhr.onload = (event) => {
-    const data = new DataView(xhr.response);
-    const numVertexFloats = data.getUint32(0, true);
-    const numIndices = data.getUint32(Uint32Array.BYTES_PER_ELEMENT, true);
-
-    let offset = 2 * Uint32Array.BYTES_PER_ELEMENT;
-    const vertices = new Float32Array(numVertexFloats);
-    for (let i = 0; i < numVertexFloats; ++i) {
-      vertices[i] =
-          data.getFloat32(i * Float32Array.BYTES_PER_ELEMENT + offset, true);
-    }
-
-    offset += numVertexFloats * Float32Array.BYTES_PER_ELEMENT;
-    const indices = new Uint32Array(numIndices);
-    for (let i = 0; i < numIndices; ++i) {
-      indices[i] =
-          data.getUint32(i * Uint32Array.BYTES_PER_ELEMENT + offset, true);
-    }
-    callback(vertices, indices);
-  };
-  xhr.send();
+const loadRocketMesh = function(name, callback) {
+  loadPacked(name).then((data) => {
+    const numVertexFloats = data[0];
+    const vertices = new Float32Array(data.buffer, 8, numVertexFloats);
+    callback(vertices, data.subarray(2 + numVertexFloats, 2 + numVertexFloats + data[1]));
+  }).catch((error) => console.error(error));
 };
 
 const loadRocketTexture = function(gl, textureUrl) {
@@ -1586,7 +1599,7 @@ class RocketManager {
     this.createRocketProgram(gl);
     this.createExhaustProgram(gl);
     this.createEnvMap(gl);
-    loadRocketMesh('rocket.dat',
+    loadRocketMesh('rocket',
         (vertices, indices) => this.createRocketBuffers(vertices, indices));
     this.createExhaustBuffers(gl);
   }
@@ -2020,36 +2033,13 @@ const createTexture = function(gl, target) {
   return texture;
 };
 
-const loadTextureData = function(textureDataUrl, callback) {
-  const xhr = new XMLHttpRequest();
-  xhr.open('GET', textureDataUrl);
-  xhr.responseType = 'arraybuffer';
-  xhr.onload = (event) => {
-    const data = new DataView(xhr.response);
-    const array =
-        new Float32Array(data.byteLength / Float32Array.BYTES_PER_ELEMENT);
-    for (let i = 0; i < array.length; ++i) {
-      array[i] = data.getFloat32(i * Float32Array.BYTES_PER_ELEMENT, true);
-    }
-    callback(array);
-  };
-  xhr.send();
+const loadTextureData = function(name, callback) {
+  loadPacked(name).then((data) => callback(new Float32Array(data.buffer)))
+      .catch((error) => console.error(error));
 };
 
-const loadIntTextureData = function(textureDataUrl, callback) {
-  const xhr = new XMLHttpRequest();
-  xhr.open('GET', textureDataUrl);
-  xhr.responseType = 'arraybuffer';
-  xhr.onload = (event) => {
-    const data = new DataView(xhr.response);
-    const array =
-        new Uint32Array(data.byteLength / Uint32Array.BYTES_PER_ELEMENT);
-    for (let i = 0; i < array.length; ++i) {
-      array[i] = data.getUint32(i * Uint32Array.BYTES_PER_ELEMENT, true);
-    }
-    callback(array);
-  };
-  xhr.send();
+const loadIntTextureData = function(name, callback) {
+  loadPacked(name).then(callback).catch((error) => console.error(error));
 };
 
 const loadNoiseTexture = function(gl, glExt, textureUrl) {
@@ -2107,7 +2097,7 @@ class TextureManager {
   loadTextures(ext) {
     const gl = this.gl;
 
-    loadTextureData('deflection.dat', (data) => {
+    loadTextureData('deflection', (data) => {
       this.rayDeflectionTexture = createTexture(gl, gl.TEXTURE_2D);
       this.rayDeflectionTexture.width = data[0];
       this.rayDeflectionTexture.height = data[1];
@@ -2116,7 +2106,7 @@ class TextureManager {
       this.markCoreTextureLoaded();
     });
 
-    loadTextureData('inverse_radius.dat', (data) => {
+    loadTextureData('inverse_radius', (data) => {
       this.rayInverseRadiusTexture = createTexture(gl, gl.TEXTURE_2D);
       this.rayInverseRadiusTexture.width = data[0];
       this.rayInverseRadiusTexture.height = data[1];
@@ -2129,7 +2119,7 @@ class TextureManager {
     gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_WRAP_R, gl.CLAMP_TO_EDGE);
-    loadTextureData('doppler.dat', (data) => {
+    loadTextureData('doppler', (data) => {
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_3D, this.dopplerTexture);
       gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGB32F, 64, 32, 64, 0,
@@ -2140,7 +2130,7 @@ class TextureManager {
     this.blackbodyTexture = createTexture(gl, gl.TEXTURE_2D);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    loadTextureData('black_body.dat', (data) => {
+    loadTextureData('black_body', (data) => {
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, this.blackbodyTexture);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB32F, 128, 1, 0,
@@ -2220,7 +2210,7 @@ class TextureManager {
         for (let tj = 0; tj < numTiles; ++tj) {
           for (let ti = 0; ti < numTiles; ++ti) {
             const target = targets[i];
-            const url = `${base}/${prefixes[i]}-${l}-${ti}-${tj}.dat`;
+            const url = `${base}/${prefixes[i]}-${l}-${ti}-${tj}`;
             this.tilesQueue.push({l, ti, tj, i, target, url});
           }
         }

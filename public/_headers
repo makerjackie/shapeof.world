@@ -37,11 +37,8 @@
 /generated/world-artifacts/*
   Cache-Control: public, max-age=60, stale-while-revalidate=300
 
-# Pinned flybody replay version and content-addressed real photograph.
+# Pinned flybody replay version and content-addressed picture.
 /assets/worlds/flybody/replay/v1/*
-  Cache-Control: public, max-age=31536000, immutable
-
-/assets/worlds/flybody/real-fly-451fa4816052.webp
   Cache-Control: public, max-age=31536000, immutable
 
 /assets/worlds/flybody/fly-render-404267a77b19.webp

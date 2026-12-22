@@ -75,12 +75,8 @@ in [the runtime notice](public/vendor/black-hole/NOTICE.md) and
 
 ## Open 3D Viewer Google Cow
 
-`public/assets/cow/bessie-anatomy.glb` is a format-converted and Meshopt-
-compressed derivative of `cow_anatomy/Bessie.obj`. The archive contains an
-Apache-2.0 license and a NOTICE crediting model artist Leo White (2010). Both
-are preserved in `public/assets/oss-source/LICENSE-google-cow.txt` and
-`public/assets/cow/NOTICE.txt`. OneWorld changed the format and compression,
-kept the seven named system groups, and added Chinese educational annotations.
+The model is no longer bundled. The Apache-2.0 license stays in
+`public/assets/oss-source/LICENSE-google-cow.txt` for the captures made from it.
 
 ## Three.js CSS3D Periodic Table
 
@@ -122,14 +118,6 @@ as `public/assets/audio/hidden-shapes.mp3`. Category tracks are assigned per wor
 and streamed from the music CDN. The previous uncleared `site-bgm.mp3` bed has
 been removed.
 
-## Hammond's 1917 New York map
-
-`public/assets/posters/manhattan-1917.webp` derives from Boston Public
-Library / Digital Commonwealth item `commonwealth:4m90f212r`. The public JSON
-record says “No known copyright restrictions” and “No known restrictions on
-use.” Allmaps' georeference annotations are CC0. The archived interactive page
-preserves provider links and runtime attribution.
-
 ## OpenFlights derived database
 
 `public/assets/flow/global-routes.json` is a dated derivative of the OpenFlights
@@ -142,29 +130,18 @@ country geometry is public domain.
 
 **Bundled files**
 
-- `public/assets/earth-blue-marble.jpg`
-- `public/assets/posters/living-earth.webp`
-- `public/assets/posters/living-earth-desktop.webp`
-- `public/assets/posters/earth-cutaway.webp`
-- `public/assets/posters/scale-portal.webp`
-- `public/assets/posters/epic-earth.webp`
-- `public/assets/posters/epic-earth-mobile.webp`
+- `public/assets/earth-blue-marble.webp`
 
-`earth-blue-marble.jpg` is a byte-for-byte copy of the NASA-derived
+`earth-blue-marble.webp` is a WebP conversion of the NASA-derived
 `earth_atmos_2048.jpg` in the
 [Three.js r185 example textures](https://github.com/mrdoob/three.js/blob/r185/examples/textures/planets/earth_atmos_2048.jpg).
 OneWorld links its scientific provenance to NASA Visible Earth's
 [Blue Marble collection](https://visibleearth.nasa.gov/collection/1484/blue-marble).
 
-The two EPIC posters are OneWorld-designed compositions derived from exact
-natural-color frame `epic_1b_20260708195604`, published by the NASA EPIC Team.
-Checksums and the archive URL are recorded in
-`public/assets/posters/PROVENANCE.md`. The live experience retrieves
-metadata and JPEGs from the [NASA EPIC API and
-archive](https://epic.gsfc.nasa.gov/about/api). EPIC's
-[Image Use Policy](https://epic.gsfc.nasa.gov/about) says EPIC Team materials,
-including imagery, are available for reproduction and reuse, including
-commercial purposes, and requests credit to the NASA EPIC Team.
+EPIC frames are not bundled. Experiences that show them retrieve metadata and
+JPEGs from the [NASA EPIC API and archive](https://epic.gsfc.nasa.gov/about/api).
+EPIC's [Image Use Policy](https://epic.gsfc.nasa.gov/about) allows reproduction and
+reuse, including commercial purposes, and requests credit to the NASA EPIC Team.
 
 NASA's broader media guidelines still apply: third-party material can have
 separate rights, NASA marks are protected, identifiable people can raise
@@ -200,42 +177,6 @@ citation does not imply endorsement. OneWorld is not sponsored or endorsed by
 the Smithsonian or the National Air and Space Museum. See the [Smithsonian Open
 Access FAQ](https://www.si.edu/openaccess/faq), [Smithsonian Terms of
 Use](https://www.si.edu/termsofuse), and [CC0 1.0 legal
-code](https://creativecommons.org/publicdomain/zero/1.0/legalcode).
-
-## RCSB Protein Data Bank structures
-
-The archived `molecular-breath` experience bundles 2DN1, 2DN2, and 2HBS data
-under `public/assets/flagships/`, plus a heme extraction from the 2DN1
-coordinates. Persistent records are available at
-[2DN1](https://doi.org/10.2210/pdb2dn1/pdb),
-[2DN2](https://doi.org/10.2210/pdb2dn2/pdb), and
-[2HBS](https://doi.org/10.2210/pdb2hbs/pdb). The Worldwide Protein Data Bank
-makes PDB archive data files available under CC0 1.0 Universal; see the
-[RCSB PDB usage policy](https://www.rcsb.org/pages/usage-policy).
-
-## SCI Institute CT_Electrodes volume
-
-The archived `cranial-volume` experience bundles
-`public/assets/volume/CT_Electrodes.nii.gz`. It originated in the Scientific
-Computing and Imaging Institute, University of Utah's Seg3DData repository and
-is distributed from the pinned NiiVue demo-images revision documented in
-`public/assets/volume/NOTICE.md`. That record identifies the volume as
-MIT-licensed SCI Institute data. SHA-256:
-`0566942708ff451458d0fdb1f61c4611187bb5cc0efa516c8500f1ff3c142e57`.
-The exact MIT license is preserved beside the volume.
-
-## Poly Haven HDRIs
-
-**Bundled files**
-
-| File | Source asset | Creator credit |
-| --- | --- | --- |
-| `public/assets/flagships/mars-sky.hdr` | [Kloppenheim 06 (Pure Sky)](https://polyhaven.com/a/kloppenheim_06_puresky) | Greg Zaal (original), Jarod Guest (sky edit) |
-
-Poly Haven releases its HDRIs, textures, and 3D models under **CC0 1.0
-Universal**. Attribution is not required, but it is appreciated and is included
-here. See the [Poly Haven Asset License](https://polyhaven.com/license) and
-[CC0 1.0 legal
 code](https://creativecommons.org/publicdomain/zero/1.0/legalcode).
 
 ## USGS observations and references

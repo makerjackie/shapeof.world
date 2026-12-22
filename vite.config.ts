@@ -4,6 +4,7 @@ import { existsSync } from 'node:fs'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { builtUrl, chinaAssets } from './scripts/lib/china-assets-plugin.mjs'
 import { worldLoadManifest } from './scripts/lib/world-load-manifest.mjs'
 import release from './src/data/web-release.json'
 import { paraglideVitePlugin } from '@inlang/paraglide-js'
@@ -73,6 +74,7 @@ export default defineConfig(({ command }) => ({
     // (whose path itself contains .claude/) must still watch its own files.
     watch: { ignored: ['**/.local/**', '**/.scratch/**', '**/private/**', '**/films/**', isOwnClaudeDir] },
   },
+  experimental: { renderBuiltUrl: builtUrl },
   resolve: {
     tsconfigPaths: true,
   },
@@ -125,6 +127,7 @@ export default defineConfig(({ command }) => ({
     cloudflare({ viteEnvironment: { name: 'ssr' } }),
     tanstackStart(),
     viteReact(),
+    chinaAssets(),
     worldLoadManifest(worldLoadDirectory),
   ],
 }))

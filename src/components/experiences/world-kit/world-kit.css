@@ -124,6 +124,7 @@
   .wk-transport { width: min(92cqw, 510px); bottom: calc(var(--wk-rail) + 84px); }
   .wk-card { left: 5cqw; right: 5cqw; top: auto; bottom: calc(var(--wk-rail) + 84px); width: auto; max-height: 40cqh; padding: 14px 16px; transform: none; }
   .wk:has(.wk-transport) .wk-card { bottom: calc(var(--wk-rail) + 148px); }
+  .wk:has(.wk-card) .wk-transport p { display: none; }
 }
 
 /* Phones held sideways. */

@@ -1,3 +1,4 @@
+import { assetUrl } from '~/lib/asset-host'
 import '@tanstack/react-start/client-only'
 
 import { Suspense, useEffect, useRef } from 'react'
@@ -33,7 +34,7 @@ export function ClientExperienceRenderer({
   if (!Renderer) {
     return (
       <div className={`renderer-error is-${world.fallback}`} role="status">
-        {world.fallback === 'poster' && world.poster && <img src={world.poster} alt="" />}
+        {world.fallback === 'poster' && world.poster && <img src={assetUrl(world.poster)} alt="" />}
         <div>
           <h2>{t('experience.archived.title')}</h2>
           <p>{t('experience.archived.body')}</p>

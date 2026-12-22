@@ -488,8 +488,8 @@ export function useEarthMaterials(onReady?: () => void, onError?: (message: stri
       }, undefined, () => reject(new Error(`Texture unavailable: ${url}`)))
     })
     void Promise.all([
-      load('/assets/solar-system/earth-bmng-4k.jpg'),
-      load(EARTH_NIGHT_TEXTURE_URL), load('/assets/earth-spin-orbit/clouds-nasa-2k.jpg', false), includeSun ? load(SUN_TEXTURE_URL) : Promise.resolve(null),
+      load('/assets/solar-system/earth-bmng-4k.webp'),
+      load(EARTH_NIGHT_TEXTURE_URL), load('/assets/earth-spin-orbit/clouds-nasa-2k.webp', false), includeSun ? load(SUN_TEXTURE_URL) : Promise.resolve(null),
       loadLandMask(abort.signal).then(texture => { if (!alive) texture.dispose(); else textures.push(texture); return texture }),
     ]).then(([day, night, clouds, sun, land]) => {
       if (!alive) return
@@ -677,7 +677,7 @@ export function WorldScene({
   useEffect(() => {
     let alive = true
     let loaded: THREE.Texture | undefined
-    new THREE.TextureLoader().load('/assets/solar-system/moon-lroc-2k.jpg', texture => {
+    new THREE.TextureLoader().load('/assets/solar-system/moon-lroc-2k.webp', texture => {
       if (!alive) { texture.dispose(); return }
       texture.colorSpace = THREE.SRGBColorSpace
       loaded = texture; moonMaterial.uniforms.uMap.value = texture

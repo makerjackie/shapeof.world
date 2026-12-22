@@ -25,4 +25,4 @@ OSCAR has 313,589 complete vectors. A complete vector requires **both** u and v;
 
 ## Earth image
 
-The existing `/assets/solar-system/earth-bmng-4k.jpg` is reused unchanged. Reto Stöckli / NASA Goddard Space Flight Center, Blue Marble land surface, shallow water and shaded topography. Original source and rights: [existing solar-system source record](../solar-system/SOURCES.md), [NASA media guidelines](https://www.nasa.gov/nasa-brand-center/images-and-media/). It is a cartographic base, not satellite imagery synchronous with these velocity fields. No NASA logo or endorsement is implied.
+The existing `/assets/solar-system/earth-bmng-4k.webp` is reused unchanged. Reto Stöckli / NASA Goddard Space Flight Center, Blue Marble land surface, shallow water and shaded topography. Original source and rights: [existing solar-system source record](../solar-system/SOURCES.md), [NASA media guidelines](https://www.nasa.gov/nasa-brand-center/images-and-media/). It is a cartographic base, not satellite imagery synchronous with these velocity fields. No NASA logo or endorsement is implied.

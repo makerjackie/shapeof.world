@@ -6,16 +6,16 @@ const loadWorldExperiencePrefetch = createClientOnlyFn(() =>
 
 const blackHoleWarmAssets = [
   '/vendor/black-hole/demo.html',
-  '/vendor/black-hole/deflection.dat',
-  '/vendor/black-hole/doppler.dat',
-  '/vendor/black-hole/inverse_radius.dat',
-  '/vendor/black-hole/black_body.dat',
-  '/vendor/black-hole/sky/pos-x-4-0-0.dat',
-  '/vendor/black-hole/sky/neg-x-4-0-0.dat',
-  '/vendor/black-hole/sky/pos-y-4-0-0.dat',
-  '/vendor/black-hole/sky/neg-y-4-0-0.dat',
-  '/vendor/black-hole/sky/pos-z-4-0-0.dat',
-  '/vendor/black-hole/sky/neg-z-4-0-0.dat',
+  '/assets/black-hole/deflection.gz',
+  '/assets/black-hole/doppler.gz',
+  '/assets/black-hole/inverse_radius.gz',
+  '/assets/black-hole/black_body.gz',
+  '/assets/black-hole/sky/pos-x-4-0-0.gz',
+  '/assets/black-hole/sky/neg-x-4-0-0.gz',
+  '/assets/black-hole/sky/pos-y-4-0-0.gz',
+  '/assets/black-hole/sky/neg-y-4-0-0.gz',
+  '/assets/black-hole/sky/pos-z-4-0-0.gz',
+  '/assets/black-hole/sky/neg-z-4-0-0.gz',
 ] as const
 
 let blackHoleWarmStarted = false

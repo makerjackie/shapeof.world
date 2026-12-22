@@ -18,7 +18,9 @@ is the source of `black_body.dat`, `deflection.dat`, `doppler.dat`,
 `rocket_occlusion_roughness_metallic.png`. The project first imported them on
 2026-07-17; on 2026-10-18 every restored file was checked byte for byte against
 the official hosted demo. Their SHA-256 values are in
-`src/components/experiences/worlds/black-hole-flyby/SOURCE.md`.
+`src/components/experiences/worlds/black-hole-flyby/SOURCE.md`. The `.dat` files are
+shipped as `/assets/black-hole/*.gz`: the same bits, packed by
+`scripts/pack-black-hole.mjs`, which also restores them.
 
 Local `demo.html` changes provide the same-origin host bridge, bilingual
 loading/status messages, touch support, flyby presets and the new `sky/`

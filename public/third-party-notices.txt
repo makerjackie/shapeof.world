@@ -12,22 +12,11 @@ earth.nullschool live Earth
   Data sources are declared per layer by earth.nullschool and include NOAA,
   NASA and Copernicus products. OneWorld does not redistribute those feeds.
 
-Boston Public Library / Digital Commonwealth — Hammond's complete map of
-New York City, 1917
-  https://www.digitalcommonwealth.org/search/commonwealth:4m90f212r
-  The item record states “No known copyright restrictions” and “No known
-  restrictions on use.” Allmaps georeference annotation data are CC0.
-
 NASA Earth imagery
-  Files: /assets/earth-blue-marble.jpg,
-         /assets/posters/living-earth.webp,
-         /assets/posters/living-earth-desktop.webp,
-         /assets/posters/earth-cutaway.webp,
-         /assets/posters/scale-portal.webp,
-         /assets/posters/epic-earth.webp, and epic-earth-mobile.webp
+  File: /assets/earth-blue-marble.webp
   Blue Marble provenance: NASA Visible Earth
   https://visibleearth.nasa.gov/collection/1484/blue-marble
-  earth-blue-marble.jpg is a byte-for-byte copy of earth_atmos_2048.jpg
+  earth-blue-marble.webp is a WebP conversion of earth_atmos_2048.jpg
   from the Three.js r185 example textures.
   https://github.com/mrdoob/three.js/blob/r185/examples/textures/planets/earth_atmos_2048.jpg
   EPIC source and API: NASA / NOAA DSCOVR EPIC
@@ -47,31 +36,6 @@ Smithsonian Apollo 11 Command Module
   Designated CC0 1.0 Universal by the Smithsonian.
   https://creativecommons.org/publicdomain/zero/1.0/legalcode
 
-RCSB Protein Data Bank structures
-  Files: /assets/flagships/2dn1.bcif, 2dn1-heme.pdb, 2dn2.bcif,
-         and 2hbs.bcif. The PDB file is a OneWorld extraction from 2DN1.
-  Records: https://www.rcsb.org/structure/2DN1
-           https://www.rcsb.org/structure/2DN2
-           https://www.rcsb.org/structure/2HBS
-  PDB archive data is made available under CC0 1.0 Universal.
-  https://www.rcsb.org/pages/usage-policy
-
-Poly Haven HDRIs
-  File: /assets/flagships/mars-sky.hdr
-  Source: Kloppenheim 06 (Pure Sky)
-  Creators: Greg Zaal and Jarod Guest
-  Released under CC0 1.0 Universal.
-  https://polyhaven.com/license
-
-SCI Institute CT_Electrodes volume
-  Files: /assets/volume/CT_Electrodes.nii.gz, LICENSE, NOTICE.md, and
-         /assets/posters/cranial-volume.webp (OneWorld NiiVue render)
-  Source: Scientific Computing and Imaging Institute, University of Utah
-  https://github.com/CIBC-Internal/Seg3DData
-  Pinned mirror and exact MIT terms: /assets/volume/NOTICE.md and LICENSE
-  SHA-256: 0566942708ff451458d0fdb1f61c4611187bb5cc0efa516c8500f1ff3c142e57
-
-
 USGS Earthquake Hazards Program
   Runtime feed:
   https://earthquake.usgs.gov/earthquakes/feed/v1.0/geojson.php
@@ -84,8 +48,6 @@ World Bank indicators
   Population, total (SP.POP.TOTL), 2023
   GDP, current US$ (NY.GDP.MKTP.CD), 2023
   Forest area, sq. km (AG.LND.FRST.K2), 2022
-  /assets/posters/world-treemap.webp is a OneWorld render of these stored
-  values and the d3-hierarchy layout.
   https://data.worldbank.org/indicator/SP.POP.TOTL
   https://data.worldbank.org/indicator/NY.GDP.MKTP.CD
   https://data.worldbank.org/indicator/AG.LND.FRST.K2

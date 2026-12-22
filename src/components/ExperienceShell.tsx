@@ -1,3 +1,4 @@
+import { assetUrl } from '~/lib/asset-host'
 import { worldRoute } from '~/lib/world-urls'
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
 import { Link } from '@tanstack/react-router'
@@ -1039,7 +1040,7 @@ function ExperienceShellView({
         url={shareOpen ? buildShareUrl() : ''}
         question={issueCopy?.question ?? worldText(world, 'question')}
         summary={shareStore.current.summary}
-        posterUrl={world.posterDesktop ?? world.poster}
+        posterUrl={assetUrl(world.posterDesktop ?? world.poster)}
         accent={world.accent}
         onShared={(method) => trackEvent({ event: method === 'download' ? 'share_download' : 'share', worldId: world.id, issueId: issue?.id, value: method })}
       />

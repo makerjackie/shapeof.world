@@ -13,7 +13,7 @@ export function TextureNotice({ id, onRetry }: { id: string; onRetry: () => void
 	const planet = PLANETS.find((p) => p.id === id)
 	const urls =
 		id === 'earth'
-			? ['/assets/solar-system/earth-bmng-4k.jpg', '/assets/earth-spin-orbit/clouds-nasa-2k.jpg', EARTH_NIGHT_TEXTURE_URL]
+			? ['/assets/solar-system/earth-bmng-4k.webp', '/assets/earth-spin-orbit/clouds-nasa-2k.webp', EARTH_NIGHT_TEXTURE_URL]
 			: id === 'moon'
 				? [MOON_TEXTURE_URL]
 				: planet

@@ -1,3 +1,4 @@
+import { assetUrl } from '~/lib/asset-host'
 import type { WorldExperience } from '~/data/worlds'
 
 export function PosterImage({
@@ -12,10 +13,10 @@ export function PosterImage({
   if (!world.poster) return null
   return (
     <picture className="poster-picture">
-      {world.posterMobile && <source media="(max-width: 720px)" srcSet={world.posterMobile} />}
-      {world.posterDesktop && <source media="(min-width: 721px)" srcSet={world.posterDesktop} />}
+      {world.posterMobile && <source media="(max-width: 720px)" srcSet={assetUrl(world.posterMobile)} />}
+      {world.posterDesktop && <source media="(min-width: 721px)" srcSet={assetUrl(world.posterDesktop)} />}
       <img
-        src={world.poster}
+        src={assetUrl(world.poster)}
         alt=""
         className={className}
         loading={priority ? 'eager' : 'lazy'}

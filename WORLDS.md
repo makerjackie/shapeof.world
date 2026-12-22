@@ -60,9 +60,21 @@ src/i18n/experience-en-overrides/<id>.json    英文
 ## 素材
 
 - 只用自己做的，或允许商用、不用申请授权的。来源和许可写进 `SOURCE.md` 和目录信息的 `sources`。
+- **看不出差别的前提下，文件越小越好。** 放进来之前先想要不要这么大：画面里最多占 800 像素的贴图，不用 4K。
+  - 图片：`pnpm assets:shrink`（或跟上文件、文件夹）。它逐张试到人眼对比看不出差别的最小体积，JPG、PNG 会转成 WebP 并改好代码里的名字。`pnpm check` 会拦下没压过的大图。
+  - 模型：先减面、删掉看不见的面，再用 Draco 或 Meshopt 压缩；贴图也用 WebP。
+  - 数据：只留用得到的列和小数位。大的用二进制，不用 JSON。
+  - 声音：背景音乐 128 kbps MP3，短音效 96 kbps。
+  - 首屏只下载打开时看得到的，其余进到那个模式再取。没人用的文件直接删。
 - 小于 300 KB 的放进世界文件夹。更大的放 R2，代码里写 `/assets/<id>/v1/文件名`；改了内容就用 `v2`，旧版不覆盖。
 - 本地要用还没上传的文件，放 `public/assets/<id>/v1/`（不进 Git）。已经上线的不用下载，开发服务器会自己去取。
 - 配乐在 `src/data/soundtrack.json` 指定；不写就用同类世界的默认曲子。
+
+### 国内加速
+
+中国大陆的访客，`/assets/` 下的文件自动改从国内节点 `sow-assets.01mvp.cn` 取，网页本身仍来自 shapeof.world。做世界时照常写 `/assets/…`，不用管它。只有一种情况要动手：路径是从数据里读出来的（比如 `world.poster`），用 `assetUrl()` 包一下。
+
+国内节点出问题时，页面会自己退回原来的地址。测试：网址后面加 `?assets=cn` 或 `?assets=origin`。相关代码在 `src/worker/china-assets.ts`。
 
 ## 上架
 

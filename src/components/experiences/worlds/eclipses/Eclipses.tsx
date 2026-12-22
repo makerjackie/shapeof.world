@@ -39,7 +39,7 @@ import {
 import { MOON_LROC_TEXTURE_URL } from '~/components/experiences/solar-system-textures'
 import { paintSky, projectMoonNearSide, type SkyFraming, type SkyView } from '~/components/experiences/worlds/eclipses/eclipses-sky'
 import { createEclipseAudio, type EclipseAudio } from '~/components/experiences/worlds/eclipses/eclipses-audio'
-const TIDES_NIGHT_MAP_URL = '/assets/tides/earth-night-black-marble.jpg'
+const TIDES_NIGHT_MAP_URL = '/assets/tides/earth-night-black-marble.webp'
 import {
   D_MOON_MAX,
   D_MOON_MEAN,
@@ -172,9 +172,9 @@ type EclipseFilmCue = {
 }
 
 const GROUND_SITES: Record<GroundSite, { lat: number; lon: number; label: string; city: string; day: string; night: string }> = {
-  china: { lat: 30.6, lon: 114.3, label: '中国', city: '武汉', day: '/assets/eclipses/ground-china-day.jpg', night: '/assets/eclipses/ground-china-night.jpg' },
-  europe: { lat: 40.4, lon: -3.7, label: '欧洲', city: '马德里', day: '/assets/eclipses/ground-europe-day.jpg', night: '/assets/eclipses/ground-europe-night.jpg' },
-  usa: { lat: 32.8, lon: -96.8, label: '美国', city: '达拉斯', day: '/assets/eclipses/ground-usa-day.jpg', night: '/assets/eclipses/ground-usa-night.jpg' },
+  china: { lat: 30.6, lon: 114.3, label: '中国', city: '武汉', day: '/assets/eclipses/ground-china-day.webp', night: '/assets/eclipses/ground-china-night.webp' },
+  europe: { lat: 40.4, lon: -3.7, label: '欧洲', city: '马德里', day: '/assets/eclipses/ground-europe-day.webp', night: '/assets/eclipses/ground-europe-night.webp' },
+  usa: { lat: 32.8, lon: -96.8, label: '美国', city: '达拉斯', day: '/assets/eclipses/ground-usa-day.webp', night: '/assets/eclipses/ground-usa-night.webp' },
 }
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
@@ -199,7 +199,7 @@ function useEarthTexture() {
   useEffect(() => {
     let alive = true
     new THREE.TextureLoader().load(
-      '/assets/earth-blue-marble.jpg',
+      '/assets/earth-blue-marble.webp',
       (loaded) => {
         if (!alive) {
           loaded.dispose()
@@ -981,6 +981,7 @@ function useGroundPlate(url: string | null) {
     }
     let alive = true
     const image = new Image()
+    image.crossOrigin = 'anonymous'
     image.decoding = 'async'
     image.onload = () => {
       if (alive) setImg(image)

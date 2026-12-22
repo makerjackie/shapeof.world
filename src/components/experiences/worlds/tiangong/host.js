@@ -7,7 +7,7 @@ export function bind(environment){
 }
 
 // Large files are kept in R2 under an immutable version. See SOURCE.md.
-const media='/assets/tiangong/v1/'
+const media='/assets/tiangong/v2/'
 export const mediaPath=name=>media+name
 
 // Pointer and element positions relative to the stage, which starts below

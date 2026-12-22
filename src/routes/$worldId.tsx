@@ -1,3 +1,4 @@
+import { assetUrl } from '~/lib/asset-host'
 import { worldPath } from '~/lib/world-urls'
 import { isReservedWorldName } from '~/lib/world-route-names'
 import { createFileRoute, notFound, redirect } from '@tanstack/react-router'
@@ -194,10 +195,10 @@ export const Route = createFileRoute('/$worldId')({
         ? [
         ...languageDiscoveryLinks(canonicalUrl ?? 'https://shapeof.world/', locale),
         ...(loaderData.world.posterMobile
-          ? [{ rel: 'preload', as: 'image', href: loaderData.world.posterMobile, media: '(max-width: 720px)' }]
+          ? [{ rel: 'preload', as: 'image', href: assetUrl(loaderData.world.posterMobile), media: '(max-width: 720px)' }]
           : []),
-        ...(loaderData.world.posterDesktop
-          ? [{ rel: 'preload', as: 'image', href: loaderData.world.posterDesktop, media: '(min-width: 721px)' }]
+        ...(loaderData.world.poster
+          ? [{ rel: 'preload', as: 'image', href: assetUrl(loaderData.world.poster), media: '(min-width: 721px)' }]
           : []),
         ...(experienceClientUrl
           ? [{ rel: 'modulepreload' as const, href: experienceClientUrl }]

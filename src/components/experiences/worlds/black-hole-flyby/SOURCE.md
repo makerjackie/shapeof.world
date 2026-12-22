@@ -43,13 +43,10 @@ renderer, runtime assets, generated background, audio and preview artwork.
 | `rocket_normal.png` | Rocket normal texture | `13d5a2f10c114d9e9d4ff17d76fe2cc1142a12a2e7704b6780f181c582e8684e` |
 | `rocket_occlusion_roughness_metallic.png` | Rocket material texture | `4389e1b86310c145dc3edd0e43e71f6ae6008970f8ab1842566941c71a22183e` |
 
-Storage/load budget: fixed runtime assets remain in Git + Static Assets so
-this small, deterministic shader input set is reproducible and same-origin.
-`deflection.dat` (2,097,160 bytes) and `doppler.dat` (1,572,864 bytes) exceed
-the media standard's 1 MiB review threshold; the twelve sky tiles total
-4,194,288 bytes. The complete runtime directory is about 8.3 MB, within the
-world's 10 MB transfer budget. The loader first makes L4 usable, then refines
-with L3. There is no remote media dependency or new R2 binding.
+The hashes are of the unpacked files. The `.dat` files are delivered as
+`public/assets/black-hole/*.gz`, the same bits in a smaller form (8.0 → 5.2 MB);
+`node scripts/pack-black-hole.mjs --unpack <folder>` restores them. The loader
+first makes sky level 4 usable, then refines with level 3.
 
 The project and its contributors are not endorsed by Eric Bruneton.
 
@@ -59,7 +56,7 @@ The project and its contributors are not endorsed by Eric Bruneton.
 - Generator: `scripts/generate-black-hole-sky.mjs`.
 - Seed: **`0x5eeda17c`**; integer **Mulberry32** pseudo-random sequence.
 - Output: twelve little-endian RGB9_E5 tiles in
-  `public/vendor/black-hole/sky/` (six cube faces, start levels 3 and 4).
+  `public/assets/black-hole/sky/` (six cube faces, start levels 3 and 4).
 - Method: independently sampled continuous spherical star positions; an
   authored tilted band with an off-axis bulge, multi-scale 3-D fractal clouds,
   and a domain-warped ridged-noise dust network. The dust is interrupted and

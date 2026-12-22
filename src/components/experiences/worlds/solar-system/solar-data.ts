@@ -1,3 +1,4 @@
+import type { PlanetTexture } from '~/components/experiences/solar-system-textures'
 import type { OrbitalElements } from './orbital-model'
 export type MoonData = {
 	id: string
@@ -21,7 +22,7 @@ export type PlanetData = {
 	rotationHours: number
 	obliquity: number
 	color: string
-	texture: string
+	texture: PlanetTexture
 	description: string
 	moons: MoonData[]
 	rings?: { inner: number; outer: number; opacity: number; color: string }

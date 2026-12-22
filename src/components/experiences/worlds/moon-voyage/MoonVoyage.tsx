@@ -54,7 +54,7 @@ const UP_Y = new THREE.Vector3(0, 1, 0)
 
 // 本世界专享的 4K 贴图（共享注册表不动；useLazyTexture 已设 anisotropy=16）：
 // NASA Blue Marble Next Generation 白昼 / LRO LROC 真彩 / LOLA 高程 bump
-const EARTH_DAY_4K_URL = '/assets/solar-system/earth-bmng-4k.jpg'
+const EARTH_DAY_4K_URL = '/assets/solar-system/earth-bmng-4k.webp'
 const MOON_LROC_4K_URL = '/assets/solar-system/moon-lroc-4k.jpg'
 const MOON_LDEM_BUMP_URL = '/assets/solar-system/moon-ldem-bump.jpg'
 

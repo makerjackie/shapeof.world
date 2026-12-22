@@ -5,8 +5,8 @@ import { useLazyTexture, EARTH_NIGHT_TEXTURE_URL } from '~/components/experience
 
 // Existing NASA assets: natural-color 4K surface and uncrushed historical cloud composite.
 // Source and rights: public/assets/solar-system/SOURCES.md and earth-spin-orbit/SOURCES.md.
-const DAY = '/assets/solar-system/earth-bmng-4k.jpg'
-const CLOUDS = '/assets/earth-spin-orbit/clouds-nasa-2k.jpg'
+const DAY = '/assets/solar-system/earth-bmng-4k.webp'
+const CLOUDS = '/assets/earth-spin-orbit/clouds-nasa-2k.webp'
 const vertexShader = `
   varying vec2 vUv;
   varying vec3 vNormal;

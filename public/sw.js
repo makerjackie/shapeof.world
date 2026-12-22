@@ -1,4 +1,6 @@
-const VERSION = 'v69'
+const VERSION = 'v70'
+// Same as src/lib/asset-host.ts.
+const CHINA_ASSET_HOST = 'https://sow-assets.01mvp.cn'
 const SHELL_CACHE = `oneworld-shell-${VERSION}`
 const STATIC_CACHE = `oneworld-static-${VERSION}`
 const WORLD_CACHE = `oneworld-worlds-${VERSION}`
@@ -127,7 +129,9 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return
 
   const url = new URL(request.url)
-  if (url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return
+  const ours = url.origin === self.location.origin
+    || (url.origin === CHINA_ASSET_HOST && url.pathname.startsWith('/assets/'))
+  if (!ours || url.pathname.startsWith('/api/')) return
   if (isRemovedWorldResource(url.pathname)) {
     event.respondWith(Promise.resolve(new Response('This theme is no longer available. / 此主题已下线。', {
       status: 410,

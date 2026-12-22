@@ -10,8 +10,8 @@ Regenerate with:
 BASE_URL=http://127.0.0.1:<port> node scripts/capture-eclipses-films.mjs
 ```
 
-`ground-china-day.jpg`, `ground-china-night.jpg`, `ground-europe-day.jpg`,
-`ground-europe-night.jpg`, `ground-usa-day.jpg`, and `ground-usa-night.jpg`
+`ground-china-day.webp`, `ground-china-night.webp`, `ground-europe-day.webp`,
+`ground-europe-night.webp`, `ground-usa-day.webp`, and `ground-usa-night.webp`
 are original stills generated with Grok imagegen for this world. They are
 illustrative city skylines, not observational photographs. The Sun and Moon
 in the experience are drawn by the renderer on top of these plates.

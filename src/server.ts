@@ -1,4 +1,5 @@
 import { webBuild } from './lib/web-build'
+import { usesChinaAssets, withChinaAssets } from './worker/china-assets'
 import { handleMusic } from './worker/music'
 import { handleWorldAsset } from './worker/world-assets'
 import { paraglideMiddleware } from './paraglide/server.js'
@@ -50,12 +51,16 @@ async function routeRequest(req: Request, env: LegacyEnv, ctx?: ExecutionContext
   if (pathname.startsWith('/media/music/')) return handleMusic(req)
   // Static files are served before the Worker runs, so only R2-backed world assets reach here.
   if (pathname.startsWith('/assets/')) return handleWorldAsset(req, env.WORLD_ASSETS)
+  const china = usesChinaAssets(req, webBuild.channel !== 'local')
   return paraglideMiddleware(req, () => cachedAnonymousHtmlFetch(
     req,
-    (request) => Promise.resolve(handler.fetch(request)),
+    async (request) => {
+      const response = await handler.fetch(request)
+      return china ? withChinaAssets(response) : response
+    },
     webBuild.channel === 'local' ? undefined : workerCache(),
     ctx?.waitUntil.bind(ctx),
-    webBuild.commit,
+    china ? `${webBuild.commit}-cn` : webBuild.commit,
   ))
 }
 

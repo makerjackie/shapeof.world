@@ -1,5 +1,6 @@
 import {describe, expect, it} from 'vitest'
 
+import {CHINA_ASSET_HOST} from './asset-host'
 import {contentSecurityPolicy, contentUsage} from './security'
 
 describe('content security policy', () => {
@@ -25,7 +26,7 @@ describe('content security policy', () => {
 
   it('allows device-local song playback without opening arbitrary remote media origins', () => {
     const media = contentSecurityPolicy.split('; ').find((directive) => directive.startsWith('media-src '))
-    expect(media?.split(' ').slice(1)).toEqual(["'self'", 'https://music-cdn.shapeof.world', 'https://press.shapeof.world', 'blob:'])
+    expect(media?.split(' ').slice(1)).toEqual(["'self'", 'https://music-cdn.shapeof.world', 'https://press.shapeof.world', 'blob:', CHINA_ASSET_HOST])
   })
 
   it('allows AI assistants to read pages while reserving training rights', () => {

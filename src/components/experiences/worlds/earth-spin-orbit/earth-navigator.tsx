@@ -20,6 +20,7 @@ export function EarthNavigator({ epoch, picked, onFocus, label }: { epoch: numbe
   useEffect(() => {
     let active = true
     const image = new Image()
+    image.crossOrigin = 'anonymous'
     image.onload = () => {
       if (!active) return
       const surface = document.createElement('canvas')
@@ -29,7 +30,7 @@ export function EarthNavigator({ epoch, picked, onFocus, label }: { epoch: numbe
       ctx.drawImage(image, 0, 0, 512, 256)
       setTexture(ctx.getImageData(0, 0, 512, 256))
     }
-    image.src = '/assets/solar-system/earth-day.jpg'
+    image.src = '/assets/solar-system/earth-day.webp'
     return () => { active = false }
   }, [])
   const surface = useMemo(() => {

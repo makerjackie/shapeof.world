@@ -8,8 +8,8 @@ import {dailyIssues} from './issues'
 
 const root = resolve(import.meta.dirname, '../..')
 const heavyweightAssetPattern = /(?:\.glb|\.gltf|\.hdr|\.bcif|\.pdb|\.wasm)(?:[?#'"\s]|$)|(?:from\s+|import\s+)['"][^'"]*molstar/i
-const minimumPosterBytes = 30_000
-const minimumMobilePosterBytes = 20_000
+const minimumPosterBytes = 10_000
+const minimumMobilePosterBytes = 8_000
 const maximumPosterBytes = 320_000
 const maximumMobilePosterBytes = 800_000
 const maximumDesktopPosterBytes = 1_600_000
@@ -233,7 +233,6 @@ describe('asset loading policy', () => {
 
   it('ships posters with a minimum usable file size and raster resolution', () => {
     const posters = [
-      {label: 'home cover', path: '/assets/posters/oneworld-cover.webp'},
       ...worlds.flatMap((world) => [
         ...(world.poster ? [{label: world.id, path: world.poster}] : []),
         ...(world.posterMobile ? [{label: `${world.id} mobile`, path: world.posterMobile}] : []),

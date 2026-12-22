@@ -1,8 +1,11 @@
+import {readFileSync} from 'node:fs'
+import {gunzipSync} from 'node:zlib'
 import {describe, expect, it} from 'vitest'
 
-import {FEATURED_CONCEPT_NAMES, SYSTEM_LABELS, SYSTEMS, structureNote, type Part} from './anatomy'
+import {FEATURED_CONCEPT_NAMES, SYSTEM_LABELS, SYSTEMS, structureNote, type Atlas, type Part} from './anatomy'
 import {translateAnatomyName} from './anatomy-names'
 import {createExplosionLayout} from './explosion-layout'
+import {unpackChunk} from './model-download'
 import {PointerTap} from './pointer-tap'
 
 function part(id: string, width: number, height: number): Part {
@@ -12,9 +15,9 @@ function part(id: string, width: number, height: number): Part {
     conceptId: id,
     system: 'skeletal',
     chunk: 0,
-    positions: 0,
-    normals: 0,
-    indices: 0,
+    step: 1e-5,
+    firstVertex: 0,
+    firstIndex: 0,
     vertexCount: 0,
     indexCount: 0,
     bounds: [[0, 0, 0], [width, height, 0.01]],
@@ -80,6 +83,26 @@ describe('human-atlas names', () => {
     }
     for (const name of FEATURED_CONCEPT_NAMES) {
       expect(structureNote(name, 'digestive') || structureNote(name, 'cardiac')).toBeTruthy()
+    }
+  })
+})
+
+describe('human-atlas models', () => {
+  it('unpacks every part of a file to whole triangles inside its bounds', async () => {
+    const read = (url: string) => readFileSync(`public${url}`)
+    const atlas = JSON.parse(read('/assets/human-atlas/models/atlas.json').toString()) as Atlas
+    expect(atlas.parts).toHaveLength(2234)
+    const number = atlas.chunks.length - 1
+    const chunk = atlas.chunks[number]
+    const data = await unpackChunk(new Response(new Uint8Array(gunzipSync(read(chunk.url)))), chunk)
+    for (const part of atlas.parts.filter(({chunk: at}) => at === number)) {
+      const corners = data.indices.subarray(part.firstIndex, part.firstIndex + part.indexCount)
+      expect(corners.every((corner) => corner >= part.firstVertex && corner < part.firstVertex + part.vertexCount), part.id).toBe(true)
+      for (let axis = 0; axis < 3; axis += 1) {
+        let high = 0
+        for (let vertex = part.firstVertex; vertex < part.firstVertex + part.vertexCount; vertex += 1) high = Math.max(high, data.positions[vertex * 4 + axis])
+        expect(Math.abs(high * part.step + part.bounds[0][axis] - part.bounds[1][axis]), part.id).toBeLessThan(1e-3)
+      }
     }
   })
 })

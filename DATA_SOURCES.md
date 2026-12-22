@@ -42,14 +42,6 @@ designed textures, not scientific or location recordings. 音频来源逐条记�
   Rebuild with `node scripts/generate-earth-land-mask.mjs`; provenance is
   recorded beside the asset.
 
-## 6. Cranial CT volume
-
-- Renderer: [NiiVue](https://github.com/niivue/niivue) 0.69.0, BSD-2-Clause.
-- Data: SCI Institute `CT_Electrodes`, distributed from the pinned NiiVue demo
-  dataset and identified there as MIT-licensed SCI Institute data.
-- Exact upstream license and provenance live beside the volume under
-  `public/assets/volume/`.
-
 ## 10. Manhattan 1917
 
 - Renderers: [Allmaps](https://github.com/allmaps/allmaps) MapLibre plugin
@@ -72,9 +64,8 @@ designed textures, not scientific or location recordings. 音频来源逐条记�
 ## 12. Google Cow anatomy
 
 - Source model: Open 3D Viewer `cow_anatomy`, originally released with Google Body and archived at [jah120/open-3d-viewer](https://github.com/jah120/open-3d-viewer/tree/master/web/models/cow_anatomy).
-- Model artist and notice: Leo White, 2010. Model, metadata and material files are Apache-2.0; the exact license and required notice are shipped beside the derived asset.
-- OneWorld converted `Bessie.obj` and its named body-system groups to glTF, then applied Meshopt compression. The resulting `public/assets/cow/bessie-anatomy.glb` is 4.16 MB and retains seven independently selectable systems.
-- SHA-256: `d86e6e9811a8a6bbd842a842fefe6d12076cb11f3063a2a72360baddb509aff4`.
+- Model artist and notice: Leo White, 2010. Model, metadata and material files are Apache-2.0; the exact license is in `public/assets/oss-source/LICENSE-google-cow.txt`.
+- The converted model is no longer bundled; the poster below was captured from it.
 - Poster: a 1440 × 1000 capture of the digestive-system view, WebP-compressed without synthesized anatomy.
 
 ## 15. The shape of elements

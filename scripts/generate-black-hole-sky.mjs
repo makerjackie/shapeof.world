@@ -25,6 +25,7 @@
  * writes a reference tile, reconstructed tile, image, or per-texel derivative.
  * Normal generation needs only the restored BSD black_body.dat lookup table.
  */
+import { unpack } from './pack-black-hole.mjs';
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -32,7 +33,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const OUTPUT = resolve(ROOT, 'public/vendor/black-hole/sky');
+const OUTPUT = resolve(ROOT, '.local/black-hole/sky');
 const STATS_FILE = resolve(ROOT, 'scripts/black-hole-sky-statistics.json');
 const FACES = ['pos-x', 'neg-x', 'pos-y', 'neg-y', 'pos-z', 'neg-z'];
 const SIZE = 256;
@@ -199,7 +200,7 @@ function unpackRgb9e5(value) {
   return [(value & 511) * step, ((value >>> 9) & 511) * step, ((value >>> 18) & 511) * step];
 }
 async function blackBodyColors() {
-  const data = await readFile(resolve(ROOT, 'public/vendor/black-hole/black_body.dat'));
+  const data = unpack(await readFile(resolve(ROOT, 'public/assets/black-hole/black_body.gz')));
   if (data.length !== 128 * 3 * 4) throw new Error('Unexpected BSD black_body.dat size');
   const colors = [];
   for (let i = 0; i < 128; i++) {
@@ -465,5 +466,6 @@ for (const level of report.generatedMipValidation) for (const kind of ['galaxy',
 await writeFile(STATS_FILE, `${JSON.stringify(report, null, 2)}\n`);
 console.log(`Generated ${files.length} original sky tiles (${files.reduce((n, f) => n + f.bytes, 0)} bytes); seed ${report.seed}; ${source.starCount} synthetic stars.`);
 console.log(`Statistics: ${STATS_FILE}`);
+console.log('Next: node scripts/pack-black-hole.mjs .local/black-hole');
 console.log('PASS: RGB9_E5 known-value vectors, finite nonnegative source, 12 exact layouts, and all L3..11 mip transitions (max relative error < 1%, mean < 0.2%).');
 for (const data of report.generated) console.log(`L${data.level}: galaxy mean ${data.galaxy.mean.toFixed(3)}, p50 ${data.galaxy.p50.toFixed(3)}, p90 ${data.galaxy.p90.toFixed(3)}; star nonzero ${(100 * data.star.nonzeroFraction).toFixed(4)}%, mean ${data.star.mean.toFixed(5)}, p50 ${data.star.p50.toFixed(5)}, p99 ${data.star.p99.toFixed(5)}`);

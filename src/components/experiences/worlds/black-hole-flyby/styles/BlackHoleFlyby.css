@@ -38,7 +38,7 @@
   text-align: center;
   background:
     radial-gradient(ellipse at 50% 50%, rgba(2, 2, 4, 0.2), rgba(2, 2, 4, 0.82) 70%),
-    url('/assets/posters/desktop/black-hole-flyby.webp') center / cover no-repeat,
+    url('/assets/posters/black-hole-flyby.webp') center / cover no-repeat,
     #020204;
   pointer-events: none;
   animation: bh-flyby-fade-in 420ms ease both;

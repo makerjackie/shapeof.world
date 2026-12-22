@@ -1,6 +1,6 @@
 # public/assets/tides 素材来源
 
-## earth-night-black-marble.jpg
+## earth-night-black-marble.webp
 
 - 内容：地球夜间城市灯光（Black Marble 2016，3600×1800 JPEG）
 - 来源：NASA Visible Earth —— https://visibleearth.nasa.gov/images/144898/earth-at-night-black-marble-2016-color-maps

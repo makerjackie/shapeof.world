@@ -1,5 +1,6 @@
 import {gunzipSync} from 'fflate'
 import * as T from 'three'
+import {assetUrl} from '~/lib/asset-host'
 import meta from './data-meta.json'
 import {decodeGrid,type Grid} from './model'
 export interface Fields {wind:Grid;ocean:Grid;texture:T.Texture}
@@ -18,10 +19,10 @@ export async function loadFields(signal:AbortSignal,onBytes:(loaded:number)=>voi
     const data=new Uint8Array(lengths.reduce((a,b)=>a+b,0));let offset=0
     for(const part of parts){data.set(part,offset);offset+=part.length}return data
   }
-  const [windBytes,oceanBytes,imageBytes]=await Promise.all([bytes(meta.fields[0].path),bytes(meta.fields[1].path),bytes('/assets/solar-system/earth-bmng-4k.jpg')])
+  const [windBytes,oceanBytes,imageBytes]=await Promise.all([bytes(assetUrl(meta.fields[0].path)),bytes(assetUrl(meta.fields[1].path)),bytes('/assets/solar-system/earth-bmng-4k.webp')])
   if(signal.aborted)throw new DOMException('Aborted','AbortError')
   const wind=unpackField('wind',windBytes),ocean=unpackField('ocean',oceanBytes)
-  const url=URL.createObjectURL(new Blob([imageBytes as BlobPart],{type:'image/jpeg'}))
+  const url=URL.createObjectURL(new Blob([imageBytes as BlobPart],{type:'image/webp'}))
   try{
     const texture=await new T.TextureLoader().loadAsync(url)
     texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4

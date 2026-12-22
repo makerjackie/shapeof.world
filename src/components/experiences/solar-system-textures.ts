@@ -7,18 +7,29 @@ import * as THREE from 'three'
  * 调用方在纹理返回 null 期间用低模色球占位，ready 后自行淡入。
  */
 
-const BASE = '/assets/solar-system'
+export const SUN_TEXTURE_URL = '/assets/solar-system/sun.webp'
+export const MOON_TEXTURE_URL = '/assets/solar-system/moon.webp'
+export const SATURN_RING_TEXTURE_URL = '/assets/solar-system/saturn-rings.webp'
+export const EARTH_DAY_TEXTURE_URL = '/assets/solar-system/earth-day.webp'
+export const EARTH_NIGHT_TEXTURE_URL = '/assets/solar-system/earth-night.webp'
+export const EARTH_CLOUDS_TEXTURE_URL = '/assets/solar-system/earth-clouds.webp'
+export const MOON_LROC_TEXTURE_URL = '/assets/solar-system/moon-lroc-2k.webp'
 
-export const SUN_TEXTURE_URL = `${BASE}/sun.jpg`
-export const MOON_TEXTURE_URL = `${BASE}/moon.jpg`
-export const SATURN_RING_TEXTURE_URL = `${BASE}/saturn-rings.webp`
-export const EARTH_DAY_TEXTURE_URL = `${BASE}/earth-day.jpg`
-export const EARTH_NIGHT_TEXTURE_URL = `${BASE}/earth-night.jpg`
-export const EARTH_CLOUDS_TEXTURE_URL = `${BASE}/earth-clouds.jpg`
-export const MOON_LROC_TEXTURE_URL = `${BASE}/moon-lroc-2k.jpg`
+const PLANET_TEXTURE_URLS = {
+	earth: EARTH_DAY_TEXTURE_URL,
+	mercury: '/assets/solar-system/mercury.webp',
+	venus: '/assets/solar-system/venus.webp',
+	mars: '/assets/solar-system/mars.jpg',
+	jupiter: '/assets/solar-system/jupiter.webp',
+	saturn: '/assets/solar-system/saturn.webp',
+	uranus: '/assets/solar-system/uranus.webp',
+	neptune: '/assets/solar-system/neptune.webp',
+}
 
-export function planetTextureUrl(id: string) {
-	return `${BASE}/${id}.jpg`
+export type PlanetTexture = keyof typeof PLANET_TEXTURE_URLS
+
+export function planetTextureUrl(id: PlanetTexture) {
+	return PLANET_TEXTURE_URLS[id]
 }
 
 type TextureStatus = 'loading' | 'ready' | 'error'

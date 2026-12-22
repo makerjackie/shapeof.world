@@ -1,3 +1,4 @@
+import { assetUrl } from './asset-host'
 import { WorldLoadMeter, type LoadProgress, type WorldLoadManifest } from './world-load-progress'
 
 declare const __WORLD_LOAD_BASE__: string
@@ -40,7 +41,7 @@ async function cacheAsset(url: string, meter: WorldLoadMeter) {
 }
 
 class WorldDownload {
-  readonly meter = new WorldLoadMeter(performance.now(), location.origin)
+  readonly meter = new WorldLoadMeter(performance.now(), globalThis.__assets ?? location.origin)
   private snapshot: LoadProgress = { loaded: 0 }
   private listeners = new Set<() => void>()
   private preparation?: Promise<void>
@@ -88,7 +89,7 @@ class WorldDownload {
     const observer = typeof PerformanceObserver === 'undefined' ? undefined : new PerformanceObserver((list) => this.refresh(list.getEntries()))
     observer?.observe({ type: 'resource', buffered: true })
     try {
-      const pending = manifest.files.map(([path]) => new URL(path, location.origin).href)
+      const pending = manifest.files.map(([path]) => new URL(assetUrl(path), location.origin).href)
         .filter((url) => this.meter.has(url) && !this.meter.complete(url))
       // Bound concurrency so large worlds do not saturate the browser's request queue.
       await Promise.all(Array.from({ length: Math.min(6, pending.length) }, async () => {

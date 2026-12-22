@@ -1,3 +1,4 @@
+import { assetUrl } from '~/lib/asset-host'
 import { worldRoute } from '~/lib/world-urls'
 import { MagnifyingGlass } from '@phosphor-icons/react'
 import { Link, createFileRoute, notFound, useNavigate } from '@tanstack/react-router'
@@ -222,7 +223,7 @@ function MakingPage() {
                   key={worldId}
                   world={{ id: worldId, posterTitle: title, translations: { en: { posterTitle: title } } }}
                   title={title}
-                  image={world ? world.posterMobile ?? world.poster : null}
+                  image={world ? assetUrl(world.posterMobile ?? world.poster) : null}
                   eager={index < 8}
                   label={(
                     <>

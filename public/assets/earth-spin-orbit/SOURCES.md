@@ -1,6 +1,6 @@
 # Earth spin and orbit assets
 
-## clouds-nasa-2k.jpg
+## clouds-nasa-2k.webp
 
 - Work: **Blue Marble: Clouds** (2002), NASA Visible Earth image 57747.
 - Credit: NASA Goddard Space Flight Center; cloud imagery by Reto Stöckli.

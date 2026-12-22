@@ -46,9 +46,10 @@ export interface Part {
   conceptId: string
   system: SystemId
   chunk: number
-  positions: number
-  normals: number
-  indices: number
+  /** Size of one position step, in metres; positions count from the low corner of `bounds`. */
+  step: number
+  firstVertex: number
+  firstIndex: number
   vertexCount: number
   indexCount: number
   bounds: [number[], number[]]
@@ -62,9 +63,12 @@ export interface Concept {
 
 export interface AtlasChunk {
   url: string
+  /** Size of the file. */
   bytes: number
-  gzip?: string
-  gzipBytes?: number
+  vertices: number
+  indices: number
+  /** Byte lengths of the packed positions, normals and triangles, in this order. */
+  streams: [number, number, number]
 }
 
 export interface Atlas {

@@ -166,6 +166,9 @@ importers:
       jsdom:
         specifier: ^26.1.0
         version: 26.1.0
+      meshoptimizer:
+        specifier: 1.0.1
+        version: 1.0.1
       playwright:
         specifier: ^1.61.1
         version: 1.61.1

@@ -6,7 +6,8 @@ import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 
 import {SYSTEMS, type Atlas, type SceneState} from './anatomy'
 import {createExplosionLayout} from './explosion-layout'
-import {decodeModelResponse} from './model-download'
+import {assetUrl} from '~/lib/asset-host'
+import {unpackChunk} from './model-download'
 import {PointerTap} from './pointer-tap'
 
 type Props = {
@@ -242,17 +243,27 @@ export function AnatomyScene({
     let loaded = 0
     const loadChunk = async (chunkIndex: number) => {
       const chunk = atlas.chunks[chunkIndex]
-      const compressed = Boolean(chunk.gzip) && typeof DecompressionStream !== 'undefined'
-      const response = await fetch(compressed ? chunk.gzip! : chunk.url, {signal: abort.signal})
-      const buffer = await decodeModelResponse(response, chunk.bytes, compressed)
+      const data = await unpackChunk(await fetch(assetUrl(chunk.url), {signal: abort.signal}), chunk)
       if (disposed) return
       const groups = new Map<string, T.BufferGeometry[]>()
       atlas.parts.forEach((part, index) => {
         if (part.chunk !== chunkIndex) return
         const geometry = new T.BufferGeometry()
-        geometry.setAttribute('position', new T.BufferAttribute(new Float32Array(buffer, part.positions, part.vertexCount * 3), 3))
-        geometry.setAttribute('normal', new T.BufferAttribute(new Int16Array(buffer, part.normals, part.vertexCount * 3), 3, true))
-        geometry.setIndex(new T.BufferAttribute(new Uint32Array(buffer, part.indices, part.indexCount), 1))
+        const low = part.bounds[0]
+        const positions = new Float32Array(part.vertexCount * 3)
+        const normals = new Int16Array(part.vertexCount * 3)
+        for (let vertex = 0; vertex < part.vertexCount; vertex += 1) {
+          for (let axis = 0; axis < 3; axis += 1) {
+            const from = (part.firstVertex + vertex) * 4 + axis
+            positions[vertex * 3 + axis] = data.positions[from] * part.step + low[axis]
+            normals[vertex * 3 + axis] = data.normals[from]
+          }
+        }
+        const indices = data.indices.slice(part.firstIndex, part.firstIndex + part.indexCount)
+        for (let corner = 0; corner < indices.length; corner += 1) indices[corner] -= part.firstVertex
+        geometry.setAttribute('position', new T.BufferAttribute(positions, 3))
+        geometry.setAttribute('normal', new T.BufferAttribute(normals, 3, true))
+        geometry.setIndex(new T.BufferAttribute(indices, 1))
         geometry.boundingBox = bounds[index].clone()
         geometry.computeBoundingSphere()
         const pick = new T.Mesh(geometry)
