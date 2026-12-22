@@ -1,7 +1,7 @@
 import type { WorldExperience } from '../../types'
 export default {
   id: 'watch-movement',
-  publication: 'making',
+  publication: 'public',
   title: '时间的机芯',
   poster: '/assets/posters/watch-movement.webp',
   posterMobile: '/assets/posters/mobile/watch-movement.webp',

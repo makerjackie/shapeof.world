@@ -24,6 +24,15 @@ export type ChangelogRelease = {
 
 export const changelogReleases: readonly ChangelogRelease[] = [
   {
+    id: '2026-12-23-watch-movement',
+    date: '2026-12-23',
+    title: '新世界：时间的机芯',
+    titleEn: 'New world: The machinery of time',
+    body: '把手腕上的机械表摘下来，从表镜到底盖一层层拆开，18 种零件都能单独拿近看。再跟着力气走一遍，看发条、齿轮、擒纵和摆轮怎样让指针走准。',
+    bodyEn: 'Take a mechanical watch off the wrist and open it layer by layer, from crystal to case back, with 18 kinds of parts to pick up. Then follow the power through mainspring, gears, escapement and balance to the hands.',
+    worldIds: ['watch-movement'],
+  },
+  {
     id: '2026-12-22-faster-home',
     date: '2026-12-22',
     title: '新首页，打开更快',

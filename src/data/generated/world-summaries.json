@@ -1259,8 +1259,37 @@
     "posterPosition": "50% 55%"
   },
   {
-    "id": "tiangong",
+    "id": "watch-movement",
     "index": "44",
+    "poster": "/assets/posters/watch-movement.webp",
+    "posterMobile": "/assets/posters/mobile/watch-movement.webp",
+    "posterDesktop": "/assets/posters/desktop/watch-movement.webp",
+    "title": "时间的机芯",
+    "posterTitle": "时间的机芯",
+    "posterHook": "没有电池，也没有芯片。把手上的机械表一层层拆开，看它怎么走。",
+    "question": "没有电池，机械表是怎么走的？",
+    "topicLabel": "机械钟表",
+    "translations": {
+      "en": {
+        "title": "The machinery of time",
+        "posterTitle": "The machinery of time",
+        "posterHook": "No battery, no chip. Take a mechanical watch off the wrist and apart, layer by layer.",
+        "question": "How does a mechanical watch run without a battery?",
+        "topicLabel": "Mechanical horology"
+      }
+    },
+    "primaryCategoryId": "machines-mechanisms",
+    "renderer": "watch-movement",
+    "runtime": "scene-3d",
+    "difficulty": "intro",
+    "duration": 300,
+    "evidence": "modeled",
+    "accent": "#bca16a",
+    "posterPosition": "50% 50%"
+  },
+  {
+    "id": "tiangong",
+    "index": "45",
     "poster": "/assets/posters/tiangong.webp",
     "posterMobile": "/assets/posters/mobile/tiangong.webp",
     "posterDesktop": "/assets/posters/desktop/tiangong.webp",

@@ -3,7 +3,7 @@
   "pageSize": 48,
   "tailAbsorb": 12,
   "bucketCount": 256,
-  "total": 44,
+  "total": 45,
   "pageCount": 1,
   "categories": [
     {
@@ -43,7 +43,7 @@
     },
     {
       "id": "computing-engineering",
-      "count": 2,
+      "count": 3,
       "pageCount": 1
     },
     {
@@ -108,7 +108,7 @@
     },
     {
       "id": "machines-mechanisms",
-      "count": 1,
+      "count": 2,
       "pageCount": 1
     },
     {

@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.22.2",
-  "date": "2026-12-22",
+  "version": "2026.12.23.1",
+  "date": "2026-12-23",
   "changelogIds": [
-    "2026-12-22-faster-home"
+    "2026-12-23-watch-movement"
   ]
 }
