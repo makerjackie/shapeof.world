@@ -442,6 +442,8 @@ export function CarTeardown({controls, label}: {controls: ExperienceControls; la
 		if (!shareStore) return
 		const publish = () => {
 			shareStore.current = sharedState.current()
+			// Development only: lets the evidence scripts read the packed link state.
+			if (import.meta.env.DEV) (window as unknown as {__carShare?: unknown}).__carShare = shareStore.current
 		}
 		publish()
 		const timer = setInterval(publish, 500)

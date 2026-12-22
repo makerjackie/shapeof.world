@@ -1503,9 +1503,25 @@
 		top: calc(var(--ct-hud-bottom, 230px) + 6px);
 		width: 180px;
 	}
+	/* Open, the list takes the drawer's place at the bottom so the subject stays visible. */
+	.ct-parts-list.is-open {
+		top: auto;
+		left: var(--ct-edge);
+		right: var(--ct-edge);
+		bottom: calc(var(--ct-edge) + var(--ct-bar) + 8px);
+		width: auto;
+		z-index: 8;
+	}
+	.ct-world:has(.ct-parts-list.is-open) .ct-instruments {
+		display: none;
+	}
+	/* A part card replaces both. */
+	.ct-world:has(.ct-part-card) .ct-parts-list {
+		display: none;
+	}
 	.ct-parts-items {
 		display: none;
-		max-height: 34vh;
+		max-height: min(30vh, 240px);
 	}
 	.ct-parts-hint {
 		display: none;
