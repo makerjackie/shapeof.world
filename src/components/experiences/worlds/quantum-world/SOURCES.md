@@ -29,6 +29,7 @@ $$I^{n+3/2} = I^{n+1/2} - \Delta t \, \hat{H} R^{n+1}$$
    - `V₀ > E`: `κ = √(2m(V₀ - E))/ħ`, `T = [1 + V₀² sinh²(κa) / (4 E (V₀ - E))]⁻¹`
    - `V₀ = E`: `T = [1 + m V₀ a² / (2 ħ²)]⁻¹`
    - `V₀ < E`: `k₂ = √(2m(E - V₀))/ħ`, `T = [1 + V₀² sin²(k₂a) / (4 E (E - V₀))]⁻¹`
+   - Note: this exact formula assumes a **1D monochromatic plane wave** of fixed energy `E`. Our live 2D Gaussian wavepacket carries a finite momentum spread `Δk`, so its integrated right-side transmission differs slightly from the single-energy curve (most noticeably near `V₀/E ≈ 1`).
 3. **2D infinite square well eigenvalues**:
    $$E_{n_x, n_y} = \frac{\pi^2 \hbar^2}{2 m} \left(\frac{n_x^2}{L_x^2} + \frac{n_y^2}{L_y^2}\right)$$
 4. **Hydrogen stationary orbitals** (`a₀ = 1`, Hartree energy `E_n = -1 / (2 n²)`):

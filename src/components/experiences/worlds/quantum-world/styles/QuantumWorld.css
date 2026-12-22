@@ -444,3 +444,29 @@
     font-size: 11px;
   }
 }
+
+/* Round-1 fix: crisp frosted scrim on GuideTour & prevent overlap with bottom dock/telemetry */
+.qw-root .guide-stage-copy {
+  background: rgba(6, 10, 18, 0.88);
+  border: 1px solid rgba(244, 240, 232, 0.16);
+  border-radius: 14px;
+  padding: 14px 16px;
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.65);
+}
+
+.qw-root:has(.guide-stage-nav) .qw-hud-telemetry,
+.qw-root:has(.guide-stage-nav) .qw-dock,
+.qw-root:has(.guide-stage-nav) .qw-drawer {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.18s ease;
+}
+
+.qw-root .guide-stage-nav {
+  background: rgba(8, 12, 22, 0.86);
+  border: 1px solid rgba(244, 240, 232, 0.16);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}

@@ -65,9 +65,9 @@ export default {
     {
       label: 'P. B. Visscher：含时薛定谔方程快速显式算法（1991）',
       labelEn: 'P. B. Visscher: A fast explicit algorithm for the time-dependent Schrödinger equation (1991)',
-      url: 'https://pubs.aip.org/aapt/ajp/article/59/7/607/1054032',
-      note: '本页二维 TDSE 求解器采用其交错时间蛙跳格式 R(t_n)、I(t_{n+1/2})。',
-      noteEn: 'The 2D TDSE solver uses Visscher’s staggered-time leapfrog scheme for R(t_n) and I(t_{n+1/2}).',
+      url: 'https://doi.org/10.1063/1.168415',
+      note: '发表于 Computers in Physics 5(6), 596–598；本页二维 TDSE 求解器采用其交错时间蛙跳格式 R(t_n)、I(t_{n+1/2})。',
+      noteEn: 'Computers in Physics 5(6), 596–598; the 2D TDSE solver uses Visscher’s staggered-time leapfrog scheme for R(t_n) and I(t_{n+1/2}).',
     },
     {
       label: 'Griffiths & Schroeter《量子力学概论》（第 3 版）',

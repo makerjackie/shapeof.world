@@ -75,32 +75,32 @@ const WAVE_SURFACE_FRAG = /* glsl */ `
   varying vec3 vNormalW;
   varying vec3 vWorldPos;
 
-  // Smooth C-infinity phase palette: electric cyan -> sapphire -> soft violet -> champagne gold
+  vec3 softShoulder(vec3 c) {
+    // Filmic shoulder prevents flat pure-white crest blowout while preserving crisp peaks
+    return c / (vec3(1.0) + c * 0.62);
+  }
+
+  // Restrained optical instrument palette: deep sapphire -> electric cyan -> champagne gold
   vec3 phasePalette(float angle) {
-    vec3 a = vec3(0.40, 0.56, 0.78);
-    vec3 b = vec3(0.36, 0.28, 0.26);
-    vec3 c = vec3(1.00, 1.00, 1.00);
-    vec3 d = vec3(0.55, 0.22, 0.04);
-    float t = angle / 6.28318530;
-    vec3 col = a + b * cos(6.28318530 * (c * t + d));
-    // Push gently toward electric cyan / gold instrument aesthetic
-    float warm = 0.5 + 0.5 * sin(angle - 0.8);
-    vec3 cyanGold = mix(vec3(0.08, 0.74, 0.96), vec3(0.99, 0.78, 0.34), warm);
-    return mix(col, cyanGold, 0.48);
+    float w = 0.5 + 0.5 * cos(angle);
+    float s = 0.5 + 0.5 * sin(angle - 0.5);
+    vec3 indigo = vec3(0.16, 0.30, 0.68);
+    vec3 cyan = vec3(0.08, 0.72, 0.92);
+    vec3 gold = vec3(0.95, 0.74, 0.34);
+    vec3 base = mix(indigo, cyan, smoothstep(0.05, 0.92, w));
+    return mix(base, gold, smoothstep(0.55, 1.0, s) * 0.62);
   }
 
   vec3 intensityPalette(float a) {
-    vec3 lo = vec3(0.04, 0.28, 0.56);
-    vec3 mid = vec3(0.14, 0.80, 0.96);
-    vec3 hi = vec3(1.0, 0.84, 0.46);
-    vec3 peak = vec3(0.98, 0.98, 0.96);
-    if (a < 0.40) return mix(lo, mid, a / 0.40);
-    if (a < 0.78) return mix(mid, hi, (a - 0.40) / 0.38);
-    return mix(hi, peak, (a - 0.78) / 0.22);
+    vec3 lo = vec3(0.04, 0.24, 0.50);
+    vec3 mid = vec3(0.12, 0.72, 0.90);
+    vec3 hi = vec3(0.96, 0.80, 0.42);
+    if (a < 0.45) return mix(lo, mid, a / 0.45);
+    return mix(mid, hi, (a - 0.45) / 0.55);
   }
 
   void main() {
-    float a = clamp(vAmp, 0.0, 1.4);
+    float a = clamp(vAmp, 0.0, 1.35);
     if (a < 0.02) discard;
 
     vec3 N = normalize(vNormalW);
@@ -109,31 +109,31 @@ const WAVE_SURFACE_FRAG = /* glsl */ `
     vec3 L1 = normalize(vec3(-0.32, 0.90, 0.45));
     vec3 L2 = normalize(vec3(0.65, 0.50, -0.45));
 
-    float diff = 0.48 + 0.52 * max(dot(N, L1), 0.0);
+    float diff = 0.44 + 0.56 * max(dot(N, L1), 0.0);
     vec3 H = normalize(L1 + V);
-    float spec = pow(max(dot(N, H), 0.0), 54.0) * 0.85;
-    float fresnel = pow(1.0 - max(dot(N, V), 0.0), 2.6);
-    float rim = max(dot(N, L2), 0.0) * 0.28;
+    float spec = pow(max(dot(N, H), 0.0), 60.0) * 0.55;
+    float fresnel = pow(1.0 - max(dot(N, V), 0.0), 2.8);
+    float rim = max(dot(N, L2), 0.0) * 0.24;
 
     float angle = atan(vPhaseVec.y, vPhaseVec.x);
     vec3 pCol = phasePalette(angle);
-    vec3 iCol = intensityPalette(clamp(a * 0.92, 0.0, 1.0));
-    vec3 crestLift = mix(pCol, vec3(0.96, 0.98, 1.0), smoothstep(0.62, 1.18, a) * 0.72);
-    vec3 baseCol = mix(iCol, crestLift, uShowPhase * 0.72);
+    vec3 iCol = intensityPalette(clamp(a * 0.88, 0.0, 1.0));
+    vec3 crestLift = mix(pCol, vec3(0.86, 0.92, 0.98), smoothstep(0.75, 1.32, a) * 0.45);
+    vec3 baseCol = mix(iCol, crestLift, uShowPhase * 0.80);
 
-    // Ultra-delicate laser-interferometry iso-height contours (anti-aliased, zero jaggedness)
-    float hPhase = abs(fract(vWorldPos.y * 1.45) - 0.5);
-    float contour = (1.0 - smoothstep(0.0, 0.045, hPhase)) * smoothstep(0.12, 0.35, a) * 0.22;
+    // Subtle anti-aliased interferometric contours
+    float hPhase = abs(fract(vWorldPos.y * 1.4) - 0.5);
+    float contour = (1.0 - smoothstep(0.0, 0.04, hPhase)) * smoothstep(0.14, 0.36, a) * 0.16;
 
     // Warm evanescent glow when inside a potential barrier
     float inBarrier = smoothstep(0.08, 0.42, vPot);
-    baseCol = mix(baseCol, mix(baseCol, vec3(1.0, 0.72, 0.24), 0.55), inBarrier * 0.75);
+    baseCol = mix(baseCol, mix(baseCol, vec3(1.0, 0.68, 0.20), 0.62), inBarrier * 0.78);
 
-    vec3 col = baseCol * (diff + 0.32 * a) + vec3(0.84, 0.94, 1.0) * (spec + fresnel * 0.48 + rim);
-    col += mix(vec3(0.42, 0.92, 1.0), vec3(1.0, 0.88, 0.52), clamp(a, 0.0, 1.0)) * contour;
-    col *= 0.96 + smoothstep(0.32, 1.08, a) * 0.62;
+    vec3 col = baseCol * (diff + 0.24 * a) + vec3(0.78, 0.90, 1.0) * (spec + fresnel * 0.34 + rim);
+    col += mix(vec3(0.36, 0.84, 0.96), vec3(0.98, 0.82, 0.42), clamp(a, 0.0, 1.0)) * contour;
+    col = softShoulder(col * (0.95 + smoothstep(0.35, 1.15, a) * 0.32)) * 1.24;
 
-    float alpha = smoothstep(0.02, 0.18, a) * mix(0.76, 0.97, smoothstep(0.20, 0.72, a));
+    float alpha = smoothstep(0.02, 0.18, a) * mix(0.74, 0.96, smoothstep(0.22, 0.75, a));
     gl_FragColor = vec4(col, alpha);
   }
 `
@@ -346,20 +346,19 @@ const HYDROGEN_FRAG = /* glsl */ `
 
   uniform vec3 uCameraPos;
   uniform float uTime;
-  uniform float uExtent;       // Bohr radii half-width of bounding cube
-  uniform float uGain;         // Visual density gain tuned per orbital
-  uniform float uBoxHalf;      // World half-size of cube
-  uniform int uOrbital;        // 0=1s,1=2s,2=2p0,3=3d0,4=4f0,5=dipole(1s+2p0),6=current(2p1+3d2)
-  uniform float uSliceEnabled; // 0 or 1
-  uniform float uSlicePos;     // -1 .. 1 along z-meridian cut (world Z axis)
-  uniform float uShowPhase;    // 0 or 1
+  uniform float uExtent;
+  uniform float uGain;
+  uniform float uBoxHalf;
+  uniform int uOrbital;
+  uniform float uSliceEnabled;
+  uniform float uSlicePos;
+  uniform float uShowPhase;
 
   varying vec3 vLocalPos;
   varying vec3 vWorldPos;
 
   const float PI = 3.14159265;
 
-  // Exact radial wavefunctions R_{n,l}(r) in atomic units (a0 = 1)
   float R10(float r) { return 2.0 * exp(-r); }
   float R20(float r) { return 0.70710678 * (1.0 - 0.5 * r) * exp(-0.5 * r); }
   float R21(float r) { return 0.20412415 * r * exp(-0.5 * r); }
@@ -396,14 +395,23 @@ const HYDROGEN_FRAG = /* glsl */ `
 
   vec3 phaseHue(float angle) {
     float t = fract((angle + PI) / (2.0 * PI));
-    vec3 c0 = vec3(0.10, 0.84, 1.00);
-    vec3 c1 = vec3(0.38, 0.48, 1.00);
-    vec3 c2 = vec3(0.84, 0.42, 0.96);
-    vec3 c3 = vec3(1.00, 0.80, 0.32);
+    vec3 c0 = vec3(0.10, 0.80, 0.96);
+    vec3 c1 = vec3(0.36, 0.46, 0.96);
+    vec3 c2 = vec3(0.78, 0.40, 0.90);
+    vec3 c3 = vec3(0.96, 0.76, 0.32);
     if (t < 0.25) return mix(c0, c1, t * 4.0);
     if (t < 0.5)  return mix(c1, c2, (t - 0.25) * 4.0);
     if (t < 0.75) return mix(c2, c3, (t - 0.5) * 4.0);
     return mix(c3, c0, (t - 0.75) * 4.0);
+  }
+
+  vec3 colorForPsi(vec2 psi, float density) {
+    if (uShowPhase > 0.5) {
+      if (uOrbital == 6) return phaseHue(atan(psi.y, psi.x));
+      float signBlend = smoothstep(-0.012, 0.012, psi.x);
+      return mix(vec3(0.96, 0.70, 0.24), vec3(0.10, 0.82, 0.98), signBlend);
+    }
+    return mix(vec3(0.12, 0.58, 0.92), vec3(0.92, 0.96, 1.0), clamp(density * 0.55, 0.0, 1.0));
   }
 
   vec2 intersectBox(vec3 orig, vec3 dir, vec3 boxMin, vec3 boxMax) {
@@ -421,12 +429,44 @@ const HYDROGEN_FRAG = /* glsl */ `
     vec2 hit = intersectBox(rayOrig, rayDir, vec3(-uBoxHalf), vec3(uBoxHalf));
     if (hit.x >= hit.y) discard;
 
+    float worldToBohr = uExtent / uBoxHalf;
     float sliceZ = uSlicePos * uBoxHalf * 0.65;
+    vec3 accumCol = vec3(0.0);
+    float alphaAcc = 0.0;
+
     if (uSliceEnabled > 0.5) {
+      // Exact planar cross-section face at z = sliceZ (exposes radial & angular nodes crystal-clear!)
       if (abs(rayDir.z) > 1e-5) {
         float tSlice = (sliceZ - rayOrig.z) / rayDir.z;
         if (rayOrig.z > sliceZ) {
           if (rayDir.z >= 0.0) discard;
+          if (tSlice >= hit.x && tSlice <= hit.y) {
+            vec3 cutW = rayOrig + rayDir * tSlice;
+            vec3 cutB = cutW * worldToBohr;
+            vec2 cPsi = evalPsi(cutB);
+            float cAmp = length(cPsi) * uGain;
+            // Strict zero at exact nodes — sharp CT-scan contrast!
+            float cVal = cAmp / (1.0 + cAmp * 0.85);
+            float cDens = pow(cVal, 0.92);
+            vec3 cCol = colorForPsi(cPsi, cDens);
+            // Crisp dark radial gap for nodes (e.g. 2s at r = 2a₀)
+            float mask = smoothstep(0.04, 0.16, cAmp);
+            // Faint iso-density contour lines on slice face
+            float iso = 1.0 - smoothstep(0.0, 0.06, abs(fract(cVal * 6.0) - 0.5));
+            cCol += vec3(0.85, 0.92, 0.98) * iso * 0.16 * mask;
+            // Explicit hairline circle on 2s radial node r = 2a₀
+            float nodeRing = 0.0;
+            if (uOrbital == 1) {
+              nodeRing = (1.0 - smoothstep(0.04, 0.18, abs(length(cutB) - 2.0))) * 0.52;
+            }
+            float cutA = clamp(cDens * 0.92 * mask + nodeRing, 0.0, 0.94);
+            // Solid dark backing inside clipped disk so background haze never fills the radial node!
+            float bgMask = smoothstep(uExtent * 0.95, uExtent * 0.25, length(cutB));
+            vec3 sliceFinal = mix(vec3(0.015, 0.022, 0.036), cCol * 1.15, clamp(cDens * 1.25, 0.0, 1.0) * mask);
+            sliceFinal += vec3(0.95, 0.92, 0.84) * nodeRing;
+            accumCol += sliceFinal * max(cutA, bgMask * 0.12);
+            alphaAcc = max(cutA, bgMask * 0.42);
+          }
           hit.x = max(hit.x, tSlice);
         } else {
           if (rayDir.z > 0.0) hit.y = min(hit.y, tSlice);
@@ -435,65 +475,37 @@ const HYDROGEN_FRAG = /* glsl */ `
         discard;
       }
     }
-    if (hit.x >= hit.y) discard;
 
-    const int STEPS = 84;
-    float dt = (hit.y - hit.x) / float(STEPS);
-    float jitter = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
-    float t = hit.x + dt * jitter;
+    if (hit.x < hit.y && alphaAcc < 0.94) {
+      const int STEPS = 72;
+      float dt = (hit.y - hit.x) / float(STEPS);
+      float jitter = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
+      float t = hit.x + dt * jitter;
+      float volScale = uSliceEnabled > 0.5 ? 0.16 : 0.34;
 
-    vec3 accumCol = vec3(0.0);
-    float alphaAcc = 0.0;
-    float worldToBohr = uExtent / uBoxHalf;
+      for (int i = 0; i < STEPS; i++) {
+        vec3 posW = rayOrig + rayDir * t;
+        vec3 posB = posW * worldToBohr;
+        vec2 psi = evalPsi(posB);
+        float amp = length(psi) * uGain;
+        float compressed = amp / (1.0 + amp * 0.45);
+        float density = pow(max(0.0, compressed), 1.32);
 
-    // Gentle edge vignette so outer shells fade softly into void
-    for (int i = 0; i < STEPS; i++) {
-      vec3 posW = rayOrig + rayDir * t;
-      vec3 posB = posW * worldToBohr;
-      vec2 psi = evalPsi(posB);
-      // Scale amplitude logarithmically/power-compressed so inner cores AND outer nodal shells both glow cleanly!
-      float amp = length(psi) * uGain;
-      // Extra boost for outer r region of 2s/3d/4f while keeping exact nodal zeros == 0
-      float rBoost = (uOrbital == 1 || uOrbital == 3 || uOrbital == 4) ? (1.0 + 0.08 * length(posB)) : 1.0;
-      float density = pow(max(0.0, amp * rBoost), 1.15);
-
-      if (density > 0.012) {
-        vec3 col;
-        if (uShowPhase > 0.5) {
-          if (uOrbital == 6) {
-            col = phaseHue(atan(psi.y, psi.x));
-          } else if (uOrbital == 5) {
-            float signBlend = smoothstep(-0.04, 0.04, psi.x);
-            col = mix(vec3(1.00, 0.72, 0.24), vec3(0.10, 0.84, 1.00), signBlend);
-          } else {
-            float signBlend = smoothstep(-0.015, 0.015, psi.x);
-            col = mix(vec3(1.00, 0.72, 0.22), vec3(0.12, 0.82, 1.00), signBlend);
-          }
-        } else {
-          col = mix(vec3(0.12, 0.64, 0.98), vec3(0.95, 0.98, 1.0), clamp(density * 0.55, 0.0, 1.0));
+        if (density > 0.014) {
+          vec3 col = colorForPsi(psi, density);
+          col = mix(col, vec3(0.96, 0.97, 1.0), smoothstep(0.55, 1.25, compressed) * 0.42);
+          float stepAlpha = 1.0 - exp(-density * dt * volScale);
+          accumCol += (1.0 - alphaAcc) * col * stepAlpha * 1.48;
+          alphaAcc += (1.0 - alphaAcc) * stepAlpha;
+          if (alphaAcc > 0.95) break;
         }
-
-        // Luminous warm-white peak
-        col = mix(col, vec3(1.0, 0.98, 0.94), smoothstep(0.65, 2.2, amp) * 0.62);
-
-        // Razor-crisp cross-section face highlight right at sliceZ to showcase radial nodes!
-        float cutBoost = 1.0;
-        if (uSliceEnabled > 0.5) {
-          float distCut = abs(posW.z - sliceZ);
-          float onCut = 1.0 - smoothstep(0.0, dt * 1.9, distCut);
-          cutBoost = 1.0 + onCut * 2.2;
-          col = mix(col, col * 1.35 + vec3(0.18, 0.2, 0.22), onCut * 0.55);
-        }
-
-        float stepAlpha = 1.0 - exp(-density * dt * 0.42 * cutBoost);
-        accumCol += (1.0 - alphaAcc) * col * stepAlpha * 1.85;
-        alphaAcc += (1.0 - alphaAcc) * stepAlpha;
-        if (alphaAcc > 0.97) break;
+        t += dt;
       }
-      t += dt;
     }
 
     if (alphaAcc < 0.01) discard;
+    // Soft shoulder avoids chalky whiteout in dense cores
+    accumCol = accumCol / (vec3(1.0) + accumCol * 0.35);
     gl_FragColor = vec4(accumCol, alphaAcc);
   }
 `
@@ -587,7 +599,7 @@ export class QuantumWorldRenderer {
       powerPreference: 'high-performance',
       preserveDrawingBuffer: true,
     })
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5))
     this.renderer.setSize(w, h)
     this.renderer.setClearColor(0x05070c, 1)
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping
@@ -873,8 +885,8 @@ export class QuantumWorldRenderer {
       transparent: true,
       opacity: 0.86,
     })
-    const capMat = new THREE.MeshBasicMaterial({ color: 0xffd166 })
-    const edgeGlowMat = new THREE.MeshBasicMaterial({ color: 0x52e0ff })
+    const capMat = new THREE.MeshStandardMaterial({ color: 0xc9a355, metalness: 0.9, roughness: 0.28, emissive: 0x3b2b0a, emissiveIntensity: 0.38 })
+    const edgeGlowMat = new THREE.MeshBasicMaterial({ color: 0x3ac2e8 })
 
     const segments: Array<[number, number]> = []
     if (this.solver.slitMode === 'double') {
@@ -900,7 +912,7 @@ export class QuantumWorldRenderer {
       this.slitGroup.add(mesh)
 
       // Gold top edge cap for unmistakable optical-bench precision silhouette
-      const capGeo = new THREE.BoxGeometry(g.wallThickness + 0.08, 0.09, len + 0.04)
+      const capGeo = new THREE.BoxGeometry(g.wallThickness + 0.04, 0.055, len + 0.02)
       const cap = new THREE.Mesh(capGeo, capMat)
       cap.position.set(g.wallX, plateH + 0.03, midZ)
       cap.userData.isBaffle = true
@@ -909,7 +921,7 @@ export class QuantumWorldRenderer {
       // Glowing cyan catchlight strips facing slit openings
       for (const side of [a, b]) {
         if (Math.abs(side - yMin) > 0.2 && Math.abs(side - yMax) > 0.2) {
-          const stripGeo = new THREE.BoxGeometry(g.wallThickness + 0.12, plateH, 0.07)
+          const stripGeo = new THREE.BoxGeometry(g.wallThickness + 0.06, plateH, 0.045)
           const strip = new THREE.Mesh(stripGeo, edgeGlowMat)
           strip.position.set(g.wallX, plateH * 0.5, side)
           strip.userData.isBaffle = true
@@ -1001,11 +1013,22 @@ export class QuantumWorldRenderer {
     this.hydrogenBox.renderOrder = 3
     this.hydrogenGroup.add(this.hydrogenBox)
 
-    // Tiny luminous proton nucleus marker
-    const nuc = new THREE.Mesh(
-      new THREE.SphereGeometry(0.18, 20, 20),
-      new THREE.MeshBasicMaterial({ color: 0xffe49a }),
-    )
+    // Delicate soft-glow proton nucleus marker
+    const nc = document.createElement('canvas')
+    nc.width = 64; nc.height = 64
+    const ng = nc.getContext('2d')!
+    const nGrad = ng.createRadialGradient(32, 32, 0, 32, 32, 32)
+    nGrad.addColorStop(0, 'rgba(255, 240, 198, 0.95)')
+    nGrad.addColorStop(0.28, 'rgba(255, 210, 120, 0.55)')
+    nGrad.addColorStop(1, 'rgba(255, 190, 90, 0)')
+    ng.fillStyle = nGrad; ng.fillRect(0, 0, 64, 64)
+    const nuc = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: new THREE.CanvasTexture(nc),
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    }))
+    nuc.scale.set(0.95, 0.95, 1)
     this.hydrogenGroup.add(nuc)
 
     // Faint precision reference reticle rings (x/y/z coordinate frame)
@@ -1017,12 +1040,12 @@ export class QuantumWorldRenderer {
     const ringMat = new THREE.LineBasicMaterial({
       color: 0x526b8f,
       transparent: true,
-      opacity: 0.28,
+      opacity: 0.16,
     })
     const goldRingMat = new THREE.LineBasicMaterial({
       color: 0xffd166,
       transparent: true,
-      opacity: 0.24,
+      opacity: 0.16,
     })
 
     for (const frac of [0.36, 0.72]) {
@@ -1039,7 +1062,7 @@ export class QuantumWorldRenderer {
 
     // Minimal axis crosshairs
     const axLen = boxHalf * 0.92
-    const axMat = new THREE.LineBasicMaterial({ color: 0x7a96bc, transparent: true, opacity: 0.22 })
+    const axMat = new THREE.LineBasicMaterial({ color: 0x6f8eb6, transparent: true, opacity: 0.13 })
     for (const dir of [
       [new THREE.Vector3(-axLen, 0, 0), new THREE.Vector3(axLen, 0, 0)],
       [new THREE.Vector3(0, -axLen, 0), new THREE.Vector3(0, axLen, 0)],
@@ -1088,26 +1111,26 @@ export class QuantumWorldRenderer {
 
   private setCameraForMode(mode: QuantumMode): void {
     const portrait = this.camera.aspect < 0.85
-    const zoom = portrait ? 1.45 : 1.0
+    const zoom = portrait ? 1.92 : 1.0
     if (mode === 'hydrogen') {
-      this.camera.position.set(11.5 * zoom, 7.6 * zoom, 15.8 * zoom)
+      this.camera.position.set(12.0 * (portrait ? 1.4 : 1.0), 7.8 * (portrait ? 1.4 : 1.0), 17.5 * (portrait ? 1.4 : 1.0))
       this.controls.target.set(0, 0, 0)
       this.controls.maxPolarAngle = Math.PI * 0.92
       this.controls.minDistance = 7
-      this.controls.maxDistance = 48
+      this.controls.maxDistance = 54
     } else if (mode === 'tunneling') {
-      this.camera.position.set(-11.5 * zoom, 13.8 * zoom, 27.5 * zoom)
-      this.controls.target.set(0.2, 1.1, 0)
+      this.camera.position.set(-12.5 * zoom, 15.6 * zoom, 32.5 * zoom)
+      this.controls.target.set(0.0, 0.8, 0)
       this.controls.maxPolarAngle = Math.PI * 0.48
       this.controls.minDistance = 12
-      this.controls.maxDistance = 76
+      this.controls.maxDistance = 96
     } else {
       // Hero 3/4 optical-bench view capturing slits + evolving wave + curved detector screen
-      this.camera.position.set(-15.5 * zoom, 16.5 * zoom, 29.5 * zoom)
-      this.controls.target.set(2.2, 1.3, 0)
+      this.camera.position.set(-15.5 * zoom, (portrait ? 24.0 : 16.5) * (portrait ? 1.15 : 1.0), 29.5 * zoom)
+      this.controls.target.set(portrait ? 0.4 : 2.2, portrait ? 0.2 : 1.3, 0)
       this.controls.maxPolarAngle = Math.PI * 0.48
       this.controls.minDistance = 12
-      this.controls.maxDistance = 78
+      this.controls.maxDistance = 96
     }
     this.controls.update()
   }
@@ -1187,13 +1210,13 @@ export class QuantumWorldRenderer {
     }
     this.hydrogenMat.uniforms.uOrbital!.value = orbitalIndexMap[meta.id]
     const gainBoostMap: Record<OrbitalId, number> = {
-      '1s': 4.8,
-      '2s': 19.5,
-      '2p0': 14.5,
-      '3d0': 29.0,
-      '4f0': 58.0,
-      dipole: 9.8,
-      current: 24.0,
+      '1s': 4.2,
+      '2s': 12.5,
+      '2p0': 12.0,
+      '3d0': 24.0,
+      '4f0': 46.0,
+      dipole: 8.6,
+      current: 20.0,
     }
     this.hydrogenMat.uniforms.uExtent!.value = meta.defaultExtent
     this.hydrogenMat.uniforms.uGain!.value = gainBoostMap[meta.id] ?? meta.defaultGain * 3.0
@@ -1325,7 +1348,7 @@ export class QuantumWorldRenderer {
         const pv = Math.min(1, pot[gIdx]! * vNormInv)
         const cpv = Math.min(1, cPot[gIdx]! * vNormInv)
 
-        posArr[vIdx * 3 + 1] = visualAmp * 4.65
+        posArr[vIdx * 3 + 1] = visualAmp * 3.85
         ampArr[vIdx] = visualAmp
         phaseVecArr[vIdx * 2] = Math.cos(ph)
         phaseVecArr[vIdx * 2 + 1] = Math.sin(ph)
@@ -1357,8 +1380,12 @@ export class QuantumWorldRenderer {
     }
     for (let j = 0; j < ny; j++) {
       const uIdx = j * 4
-      const accN = Math.pow(Math.min(1, this.solver.detectorAccum[j]! / accumMax), 0.78)
-      const insN = Math.min(1, this.solver.detectorInstant[j]! / instMax)
+      const jL = Math.max(0, j - 1)
+      const jR = Math.min(ny - 1, j + 1)
+      const smAcc = 0.25 * this.solver.detectorAccum[jL]! + 0.5 * this.solver.detectorAccum[j]! + 0.25 * this.solver.detectorAccum[jR]!
+      const accN = Math.pow(Math.min(1, smAcc / accumMax), 0.80)
+      const smIns = 0.25 * this.solver.detectorInstant[jL]! + 0.5 * this.solver.detectorInstant[j]! + 0.25 * this.solver.detectorInstant[jR]!
+      const insN = Math.min(1, smIns / instMax)
       this.detectorTexData[uIdx] = Math.round(accN * 255)
       this.detectorTexData[uIdx + 1] = Math.round(insN * 255)
       this.detectorTexData[uIdx + 2] = 0

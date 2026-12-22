@@ -43,6 +43,7 @@ function readInitialParams() {
       slitMode: 'double' as SlitMode,
       barrierRatio: 1.15,
       orbitalId: 'dipole' as OrbitalId,
+      sliceEnabled: false,
     }
   }
   const sp = new URLSearchParams(window.location.search)
@@ -55,7 +56,8 @@ function readInitialParams() {
     : 1.15
   const rawOrbital = sp.get('orbital') as OrbitalId | null
   const orbitalId: OrbitalId = rawOrbital && VALID_ORBITALS.has(rawOrbital) ? rawOrbital : 'dipole'
-  return { mode, slitMode, barrierRatio, orbitalId }
+  const sliceEnabled = sp.get('slice') === '1'
+  return { mode, slitMode, barrierRatio, orbitalId, sliceEnabled }
 }
 
 function writeUrlParams(
@@ -113,7 +115,7 @@ export function QuantumWorld({ controls }: { controls: ExperienceControls }) {
   const [barrierRatio, setBarrierRatio] = useState(initial.barrierRatio)
   const [barrierWidth, setBarrierWidth] = useState(1.0)
   const [orbitalId, setOrbitalId] = useState<OrbitalId>(initial.orbitalId)
-  const [sliceEnabled, setSliceEnabled] = useState(false)
+  const [sliceEnabled, setSliceEnabled] = useState(initial.sliceEnabled)
   const [slicePos, setSlicePos] = useState(0)
   const [showPhase, setShowPhase] = useState(true)
   const [drawMode, setDrawMode] = useState(false)
@@ -154,7 +156,7 @@ export function QuantumWorld({ controls }: { controls: ExperienceControls }) {
         barrierRatio: initial.barrierRatio,
         barrierWidth: 1.0,
         orbitalId: initial.orbitalId,
-        sliceEnabled: false,
+        sliceEnabled: initial.sliceEnabled,
         slicePos: 0,
         showPhase: true,
         drawMode: false,
@@ -357,7 +359,7 @@ export function QuantumWorld({ controls }: { controls: ExperienceControls }) {
               </span>
               <span className="qw-metric-sep" />
               <span className="qw-metric">
-                <span className="qw-metric-k">{tx('范数')}</span>
+                <span className="qw-metric-k">{tx(preset === 'well' ? '范数' : '存留')}</span>
                 <span className="qw-metric-v">{metrics.norm.toFixed(3)}</span>
               </span>
             </>
@@ -375,7 +377,7 @@ export function QuantumWorld({ controls }: { controls: ExperienceControls }) {
               </span>
               <span className="qw-metric-sep" />
               <span className="qw-metric">
-                <span className="qw-metric-k">{tx('解析 T')}</span>
+                <span className="qw-metric-k" title={tx('一维单色平面波公式；二维高斯波包存在动量展宽，V₀≈E 附近略有差异')}>{tx('1D解析 T')}</span>
                 <span className="qw-metric-v is-gold">{analyticalTPct}%</span>
               </span>
               <span className="qw-metric-sep" />
@@ -738,6 +740,7 @@ export function QuantumWorld({ controls }: { controls: ExperienceControls }) {
             className={`qw-tab${mode === 'hydrogen' ? ' is-active' : ''}`}
             onClick={() => switchMode('hydrogen')}
           >
+            <span className="qw-key">3</span>
             <Atom size={14} weight="bold" />
             <span>{tx('氢原子云')}</span>
           </button>
@@ -811,7 +814,7 @@ export function QuantumWorld({ controls }: { controls: ExperienceControls }) {
             className="qw-icon-btn"
             onClick={() => {
               register()
-              replayGuide(WORLD_ID)
+              setPanelOpen(false); replayGuide(WORLD_ID)
             }}
             title={tx('导览')}
             aria-label={tx('导览')}
@@ -827,12 +830,12 @@ export function QuantumWorld({ controls }: { controls: ExperienceControls }) {
         defaultOpen={false}
         placement="stage"
         stagePlan={[
-          { position: 'bottom-left', mobilePosition: 'bottom-center', tone: 'dark', width: 'narrow' },
-          { position: 'bottom-left', mobilePosition: 'bottom-center', tone: 'dark', width: 'narrow' },
-          { position: 'bottom-left', mobilePosition: 'bottom-center', tone: 'dark', width: 'narrow' },
-          { position: 'bottom-left', mobilePosition: 'bottom-center', tone: 'dark', width: 'narrow' },
-          { position: 'bottom-left', mobilePosition: 'bottom-center', tone: 'dark', width: 'narrow' },
-          { position: 'bottom-left', mobilePosition: 'bottom-center', tone: 'dark', width: 'narrow' },
+          { position: 'top-left', mobilePosition: 'bottom-center', tone: 'dark', width: 'narrow' },
+          { position: 'top-left', mobilePosition: 'bottom-center', tone: 'dark', width: 'narrow' },
+          { position: 'top-left', mobilePosition: 'bottom-center', tone: 'dark', width: 'narrow' },
+          { position: 'top-left', mobilePosition: 'bottom-center', tone: 'dark', width: 'narrow' },
+          { position: 'top-left', mobilePosition: 'bottom-center', tone: 'dark', width: 'narrow' },
+          { position: 'top-left', mobilePosition: 'bottom-center', tone: 'dark', width: 'narrow' },
         ]}
       />
     </div>

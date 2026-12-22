@@ -20,7 +20,6 @@
   "缝距": "Slit gap",
   "范数": "Norm",
   "实测透射": "Measured T",
-  "解析 T": "Exact T",
   "反射": "Reflected",
   "态": "State",
   "单位": "Units",
@@ -61,5 +60,8 @@
   "重发波包 (R)": "Relaunch (R)",
   "重发波包": "Relaunch",
   "参数": "Controls",
-  "导览": "Guide"
+  "导览": "Guide",
+  "存留": "Surviving",
+  "1D解析 T": "1D Exact T",
+  "一维单色平面波公式；二维高斯波包存在动量展宽，V₀≈E 附近略有差异": "1D monochromatic plane-wave formula; a 2D Gaussian packet has momentum spread Δk so values differ slightly near V₀ ≈ E"
 }
