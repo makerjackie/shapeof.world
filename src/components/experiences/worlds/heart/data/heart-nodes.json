@@ -1,0 +1,503 @@
+{
+  "source_name": "HuBMAP Human Reference Atlas — Visible Human Female Heart (v1.2)",
+  "source_url": "https://ccf-ontology.hubmapconsortium.org/objects/v1.2/VH_F_Heart.glb",
+  "library_page": "https://humanatlas.io/3d-reference-library",
+  "license": "CC BY 4.0",
+  "license_url": "https://creativecommons.org/licenses/by/4.0/legalcode",
+  "attribution": "Browne, K., Schlehlein, H., Herr, B. W. II, Quardokus, E. M., Bueckle, A., & Börner, K. HuBMAP CCF 3D Reference Object Library (Human Reference Atlas, CC BY 4.0), based on NLM Visible Human Project data (Ackerman 1998; Spitzer & Whitlock 2002).",
+  "coordinate_units": "meters (HRA CCF anatomical reference frame; heart size ~0.143 x 0.110 x 0.102 m)",
+  "anatomical_notes": "Includes 4 cardiac chambers, interventricular septum, 5 papillary muscle meshes, and all 4 valves. Outer pericardium/epicardial myocardium shell, great vessels, and coronary arteries are not separate meshes in this asset; pair with procedural epicardial shell, coronary overlay, and conduction pathway.",
+  "output_file": "heart-hra.glb",
+  "original_size_bytes": 1745284,
+  "original_size_mb": 1.66,
+  "optimized_size_bytes": 1093140,
+  "optimized_size_mb": 1.04,
+  "original_triangles": 85914,
+  "optimized_triangles": 59163,
+  "reduction_pct": 31.1,
+  "invalid_vertices": 0,
+  "compression_extensions_required": "none (standard glTF 2.0 binary; plain GLTFLoader ready, zero Draco/Meshopt decoder required)",
+  "processing_pipeline": "Position-only vertex weld (1e-6 m tolerance) -> adaptive meshoptimizer simplify (with simplifySloppy fallback for disconnected shells) -> smooth area-weighted vertex normal recomputation -> strip unused TEXCOORD/COLOR attributes (no textures) -> dedup + prune",
+  "global_bounds_meters": {
+    "min": [
+      -0.03495,
+      0.38906,
+      -0.10661
+    ],
+    "max": [
+      0.10758,
+      0.49905,
+      -0.00511
+    ],
+    "size": [
+      0.14253,
+      0.10998,
+      0.1015
+    ],
+    "center": [
+      0.03631,
+      0.44405,
+      -0.05586
+    ]
+  },
+  "nodes": [
+    {
+      "name": "VH_F_heart",
+      "is_group": true,
+      "label_zh": "心脏总组",
+      "label_en": "Heart (Root)"
+    },
+    {
+      "name": "VH_F_cardiac_chamber",
+      "is_group": true,
+      "label_zh": "心脏腔室组",
+      "label_en": "Cardiac Chambers"
+    },
+    {
+      "name": "VH_F_interventricular_septum",
+      "parent": "VH_F_cardiac_chamber",
+      "group": "chamber",
+      "label_zh": "室间隔",
+      "label_en": "Interventricular septum",
+      "original_triangles": 15566,
+      "optimized_triangles": 10116,
+      "bounds": {
+        "min": [
+          0.01438,
+          0.39634,
+          -0.0771
+        ],
+        "max": [
+          0.08258,
+          0.46242,
+          -0.01724
+        ],
+        "center": [
+          0.04848,
+          0.42938,
+          -0.04717
+        ],
+        "size": [
+          0.0682,
+          0.06608,
+          0.05985
+        ]
+      }
+    },
+    {
+      "name": "VH_F_left_cardiac_atrium",
+      "parent": "VH_F_cardiac_chamber",
+      "group": "chamber",
+      "label_zh": "左心房",
+      "label_en": "Left atrium",
+      "original_triangles": 9175,
+      "optimized_triangles": 5963,
+      "bounds": {
+        "min": [
+          -0.03232,
+          0.42981,
+          -0.10405
+        ],
+        "max": [
+          0.04177,
+          0.49513,
+          -0.04874
+        ],
+        "center": [
+          0.00472,
+          0.46247,
+          -0.07639
+        ],
+        "size": [
+          0.07409,
+          0.06533,
+          0.0553
+        ]
+      }
+    },
+    {
+      "name": "VH_F_left_ventricle",
+      "parent": "VH_F_cardiac_chamber",
+      "group": "chamber",
+      "label_zh": "左心室",
+      "label_en": "Left ventricle",
+      "original_triangles": 9822,
+      "optimized_triangles": 6384,
+      "bounds": {
+        "min": [
+          0.01033,
+          0.39519,
+          -0.10661
+        ],
+        "max": [
+          0.10758,
+          0.47812,
+          -0.01861
+        ],
+        "center": [
+          0.05896,
+          0.43666,
+          -0.06261
+        ],
+        "size": [
+          0.09725,
+          0.08293,
+          0.08799
+        ]
+      }
+    },
+    {
+      "name": "VH_F_right_cardiac_atrium",
+      "parent": "VH_F_cardiac_chamber",
+      "group": "chamber",
+      "label_zh": "右心房",
+      "label_en": "Right atrium",
+      "original_triangles": 9368,
+      "optimized_triangles": 6088,
+      "bounds": {
+        "min": [
+          -0.03495,
+          0.39786,
+          -0.09532
+        ],
+        "max": [
+          0.01561,
+          0.48132,
+          -0.01664
+        ],
+        "center": [
+          -0.00967,
+          0.43959,
+          -0.05598
+        ],
+        "size": [
+          0.05057,
+          0.08346,
+          0.07867
+        ]
+      }
+    },
+    {
+      "name": "VH_F_right_ventricle",
+      "parent": "VH_F_cardiac_chamber",
+      "group": "chamber",
+      "label_zh": "右心室",
+      "label_en": "Right ventricle",
+      "original_triangles": 17222,
+      "optimized_triangles": 11194,
+      "bounds": {
+        "min": [
+          -0.00642,
+          0.38906,
+          -0.06413
+        ],
+        "max": [
+          0.08641,
+          0.49905,
+          -0.00511
+        ],
+        "center": [
+          0.04,
+          0.44405,
+          -0.03462
+        ],
+        "size": [
+          0.09283,
+          0.10998,
+          0.05902
+        ]
+      }
+    },
+    {
+      "name": "VH_F_papillary_muscle_of_heart",
+      "is_group": true,
+      "label_zh": "乳头肌组",
+      "label_en": "Papillary Muscles"
+    },
+    {
+      "name": "VH_F_papillary_muscle_of_heart_ant",
+      "parent": "VH_F_papillary_muscle_of_heart",
+      "group": "papillary",
+      "label_zh": "前乳头肌",
+      "label_en": "Anterior papillary muscle",
+      "original_triangles": 709,
+      "optimized_triangles": 709,
+      "bounds": {
+        "min": [
+          0.02869,
+          0.41135,
+          -0.02194
+        ],
+        "max": [
+          0.05907,
+          0.42898,
+          -0.01288
+        ],
+        "center": [
+          0.04388,
+          0.42016,
+          -0.01741
+        ],
+        "size": [
+          0.03038,
+          0.01763,
+          0.00906
+        ]
+      }
+    },
+    {
+      "name": "VH_F_papillary_muscle_of_heart_antlat",
+      "parent": "VH_F_papillary_muscle_of_heart",
+      "group": "papillary",
+      "label_zh": "前外侧乳头肌",
+      "label_en": "Anterolateral papillary muscle",
+      "original_triangles": 3004,
+      "optimized_triangles": 1952,
+      "bounds": {
+        "min": [
+          0.04736,
+          0.4267,
+          -0.07759
+        ],
+        "max": [
+          0.08329,
+          0.45608,
+          -0.04904
+        ],
+        "center": [
+          0.06533,
+          0.44139,
+          -0.06331
+        ],
+        "size": [
+          0.03592,
+          0.02938,
+          0.02855
+        ]
+      }
+    },
+    {
+      "name": "VH_F_papillary_muscle_of_heart_med",
+      "parent": "VH_F_papillary_muscle_of_heart",
+      "group": "papillary",
+      "label_zh": "内侧乳头肌",
+      "label_en": "Medial papillary muscle",
+      "original_triangles": 82,
+      "optimized_triangles": 82,
+      "bounds": {
+        "min": [
+          0.03007,
+          0.41846,
+          -0.04167
+        ],
+        "max": [
+          0.03765,
+          0.42485,
+          -0.03407
+        ],
+        "center": [
+          0.03386,
+          0.42165,
+          -0.03787
+        ],
+        "size": [
+          0.00757,
+          0.00639,
+          0.0076
+        ]
+      }
+    },
+    {
+      "name": "VH_F_papillary_muscle_of_heart_pos",
+      "parent": "VH_F_papillary_muscle_of_heart",
+      "group": "papillary",
+      "label_zh": "后乳头肌",
+      "label_en": "Posterior papillary muscle",
+      "original_triangles": 76,
+      "optimized_triangles": 76,
+      "bounds": {
+        "min": [
+          0.02177,
+          0.4044,
+          -0.03585
+        ],
+        "max": [
+          0.02783,
+          0.40982,
+          -0.02962
+        ],
+        "center": [
+          0.0248,
+          0.40711,
+          -0.03274
+        ],
+        "size": [
+          0.00605,
+          0.00542,
+          0.00624
+        ]
+      }
+    },
+    {
+      "name": "VH_F_papillary_muscle_of_heart_posmed",
+      "parent": "VH_F_papillary_muscle_of_heart",
+      "group": "papillary",
+      "label_zh": "后内侧乳头肌",
+      "label_en": "Posteromedial papillary muscle",
+      "original_triangles": 1562,
+      "optimized_triangles": 1562,
+      "bounds": {
+        "min": [
+          0.04812,
+          0.41373,
+          -0.06973
+        ],
+        "max": [
+          0.07871,
+          0.43759,
+          -0.04209
+        ],
+        "center": [
+          0.06342,
+          0.42566,
+          -0.05591
+        ],
+        "size": [
+          0.0306,
+          0.02387,
+          0.02764
+        ]
+      }
+    },
+    {
+      "name": "VH_F_valve",
+      "is_group": true,
+      "label_zh": "心脏瓣膜组",
+      "label_en": "Heart Valves"
+    },
+    {
+      "name": "VH_F_aortic_valve",
+      "parent": "VH_F_valve",
+      "group": "valve",
+      "label_zh": "主动脉瓣",
+      "label_en": "Aortic valve",
+      "original_triangles": 4136,
+      "optimized_triangles": 3514,
+      "bounds": {
+        "min": [
+          0.00074,
+          0.44789,
+          -0.06386
+        ],
+        "max": [
+          0.02565,
+          0.47819,
+          -0.03889
+        ],
+        "center": [
+          0.01319,
+          0.46304,
+          -0.05138
+        ],
+        "size": [
+          0.02491,
+          0.03029,
+          0.02497
+        ]
+      }
+    },
+    {
+      "name": "VH_F_pulmonary_valve",
+      "parent": "VH_F_valve",
+      "group": "valve",
+      "label_zh": "肺动脉瓣",
+      "label_en": "Pulmonary valve",
+      "original_triangles": 1764,
+      "optimized_triangles": 1700,
+      "bounds": {
+        "min": [
+          0.00731,
+          0.46969,
+          -0.04053
+        ],
+        "max": [
+          0.03218,
+          0.49308,
+          -0.02223
+        ],
+        "center": [
+          0.01974,
+          0.48138,
+          -0.03138
+        ],
+        "size": [
+          0.02487,
+          0.0234,
+          0.0183
+        ]
+      }
+    },
+    {
+      "name": "VH_F_mitral_valve",
+      "parent": "VH_F_valve",
+      "group": "valve",
+      "label_zh": "二尖瓣（左房室瓣）",
+      "label_en": "Mitral valve",
+      "original_triangles": 1966,
+      "optimized_triangles": 1800,
+      "bounds": {
+        "min": [
+          0.01306,
+          0.42892,
+          -0.08321
+        ],
+        "max": [
+          0.04037,
+          0.46074,
+          -0.05331
+        ],
+        "center": [
+          0.02672,
+          0.44483,
+          -0.06826
+        ],
+        "size": [
+          0.02731,
+          0.03182,
+          0.0299
+        ]
+      }
+    },
+    {
+      "name": "VH_F_tricuspid_valve",
+      "parent": "VH_F_valve",
+      "group": "valve",
+      "label_zh": "三尖瓣（右房室瓣）",
+      "label_en": "Tricuspid valve",
+      "original_triangles": 11462,
+      "optimized_triangles": 8023,
+      "bounds": {
+        "min": [
+          -0.00429,
+          0.40272,
+          -0.06191
+        ],
+        "max": [
+          0.02657,
+          0.44963,
+          -0.02463
+        ],
+        "center": [
+          0.01114,
+          0.42618,
+          -0.04327
+        ],
+        "size": [
+          0.03086,
+          0.04691,
+          0.03727
+        ]
+      }
+    }
+  ]
+}
