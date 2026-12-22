@@ -3,7 +3,7 @@ import { Truss } from './bridge'
 import { BOATS } from './boats'
 import { Builder, Kind, seeded } from './builder'
 import { daylight } from './daylight'
-import { deckHeight, footing, halfWidth, onBridge, RIVER, TURN, walkable } from './land'
+import { blocked, deckHeight, footing, halfWidth, onBridge, RIVER, TURN, walkable } from './land'
 import { ALL, FOUR, holds, standing, step, THREE as ROW3, type Body, type P, type Rows } from './model'
 import { lampMap, look, noise, paint, twigTexture, waterMaterial } from './paint'
 import { Press } from './press'
@@ -16,6 +16,8 @@ export type LabStage = 'off' | 'gap' | 'three' | 'four' | 'woven' | 'pull' | 'lo
 export type LabReport = { settled: 'none' | 'held' | 'fell'; beams: boolean[] }
 const UP = new T.Vector3(0, 1, 0), DEG = Math.PI / 180, ease = (t: number) => t * t * t * (t * (t * 6 - 15) + 10)
 
+/** Animals need more room before they fill the view of someone on foot. */
+const BIG = new Set<string>(['horse', 'rider', 'ox', 'camel', 'donkey'])
 type Fly = { t: number; seconds: number; from: { at: T.Vector3; yaw: number; pitch: number; dist: number; fov: number } }
 /** Everything that lives in the picture: town, light, people, boats, the bridge experiment and the camera. */
 export class World {
@@ -132,7 +134,7 @@ export class World {
     }
     // While the timbers are bare, nobody is on the bridge and no boat is under it.
     const bare = this.lab !== 'off' && this.lab !== 'load', open = this.deck.position.y > 0.4
-    for (const a of crowd.list) { const o = onBridge(a.x, a.z), on = Math.abs(o.s) < 22 && Math.abs(o.t) < 6; if (on && !a.ride) a.size = bare || open ? 0 : this.lab === 'load' ? ((a.x * 7.3 + a.dress * 3.1 + 100) % 1 + 1) % 1 < this.heavy * 1.05 || a.pace === 0 ? 1 : 0 : 1; else if (a.size === 0) a.size = 1; if (this.foot && (a.x - this.camera.position.x) ** 2 + (a.z - this.camera.position.z) ** 2 < 1.1) a.size = 0; if (bare && a.ride) a.size = Math.abs(o.s) < 40 && Math.hypot(a.x, a.z) < 44 ? 0 : 1 }
+    for (const a of crowd.list) { const o = onBridge(a.x, a.z), on = Math.abs(o.s) < 22 && Math.abs(o.t) < 6; if (on && !a.ride) a.size = bare || open ? 0 : this.lab === 'load' ? ((a.x * 7.3 + a.dress * 3.1 + 100) % 1 + 1) % 1 < this.heavy * 1.05 || a.pace === 0 ? 1 : 0 : 1; else if (a.size === 0) a.size = 1; if (this.foot && (a.x - this.camera.position.x) ** 2 + (a.z - this.camera.position.z) ** 2 < (BIG.has(a.kind) ? 7 : 1.7)) a.size = 0; if (bare && a.ride) a.size = Math.abs(o.s) < 40 && Math.hypot(a.x, a.z) < 44 ? 0 : 1 }
     this.rope.visible = !bare; for (const b of this.boats) b.group.visible = !(bare && Math.hypot(b.group.position.x, b.group.position.z) < 44); for (const c of this.carts) { const o = onBridge(c.mesh.position.x, c.mesh.position.z); c.mesh.visible = !((bare || open) && Math.abs(o.s) < 24 && Math.abs(o.t) < 8) && !(this.foot && c.mesh.position.distanceTo(this.camera.position) < 3.4) }
     crowd.update(this.camera.position, 46 + 70 * this.quality.rich + (this.foot ? 0 : this.now.dist), this.quality.rich > 0.7 ? 20 : 11)
   }
@@ -219,11 +221,14 @@ export class World {
   private ray = new T.Raycaster()
   /** Whoever stands under the finger, or the spot on the ground. */
   touch(nx: number, ny: number): { actor?: { kind: string; index: number }; ground?: { x: number; z: number } } {
-    this.ray.setFromCamera(new T.Vector2(nx, ny), this.camera); const o = this.ray.ray.origin, d = this.ray.ray.direction; let best = Infinity, who = -1
-    this.town.crowd.list.forEach((a, i) => { if (!a.size) return; const t = ((a.x - o.x) * d.x + (a.y + 0.9 - o.y) * d.y + (a.z - o.z) * d.z); if (t < 0.4 || t > 70 || t > best) return; const px = o.x + d.x * t - a.x, py = o.y + d.y * t - a.y - 0.85, pz = o.z + d.z * t - a.z; if (Math.hypot(px, pz) < 0.42 + t * 0.006 && Math.abs(py) < 1) { best = t; who = i } })
+    this.ray.setFromCamera(new T.Vector2(nx, ny), this.camera); const o = this.ray.ray.origin, d = this.ray.ray.direction; let who = -1, end = 0, ground: { x: number; z: number } | undefined
+    // The finger stops at the first ground or house; nobody behind that is meant.
+    const reach = this.foot ? 70 : this.now.dist * 2.2, stride = reach / 350, houses = this.town.blocks.filter(b => b.w > 6)
+    for (end = 1; end < reach; end += stride) { const x = o.x + d.x * end, y = o.y + d.y * end, z = o.z + d.z * end; if (y < footing(x, z)) { ground = { x, z }; break } if (y < 5.4 && blocked(houses, x, z, 0)) break }
+    let best = end + 0.9
+    this.town.crowd.list.forEach((a, i) => { if (!a.size) return; const t = ((a.x - o.x) * d.x + (a.y + 0.9 - o.y) * d.y + (a.z - o.z) * d.z); if (t < 0.4 || t > best) return; const px = o.x + d.x * t - a.x, py = o.y + d.y * t - a.y - 0.85, pz = o.z + d.z * t - a.z; if (Math.hypot(px, pz) < 0.42 + t * 0.006 && Math.abs(py) < 1) { best = t; who = i } })
     if (who >= 0) return { actor: { kind: this.town.crowd.list[who]!.kind, index: who } }
-    for (let t = 1; t < 60; t += 0.2) { const x = o.x + d.x * t, y = o.y + d.y * t, z = o.z + d.z * t; if (y < footing(x, z)) return { ground: { x, z } } }
-    return {}
+    return { ground }
   }
   whereIs(i: number): { x: number; y: number; z: number } { const a = this.town.crowd.list[i]!; return { x: a.x, y: a.y + 2, z: a.z } }
   boatAt(i: number): T.Vector3 { return this.boats[i]!.group.position }
