@@ -184,11 +184,11 @@ export function EvidenceLab({ paused, reducedMotion }: Props) {
           <div className="lsn-evidence-side">
             <div className="lsn-stat-grid">
               <div className="lsn-stat-tile">
-                <span>{tx('狭义相对论（速度变慢）')}</span>
+                <span>{tx('狭义相对论（速度效应）')}</span>
                 <strong className="lsn-cyan lsn-mono">{gps.srDriftUsPerDay.toFixed(1)} μs/d</strong>
               </div>
               <div className="lsn-stat-tile">
-                <span>{tx('广义相对论（高处变快）')}</span>
+                <span>{tx('广义相对论（引力效应）')}</span>
                 <strong className="lsn-gold lsn-mono">+{gps.grDriftUsPerDay.toFixed(1)} μs/d</strong>
               </div>
               <div className="lsn-stat-tile lsn-stat-wide">

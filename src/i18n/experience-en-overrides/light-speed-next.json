@@ -37,7 +37,6 @@
   "双生子与折返同时面": "Twins & turnaround simultaneity",
   "选择比邻星或织女星，观察飞船掉头切换惯性系的一刻，它的「现在线」如何在地球世界线上扫过巨大时间跨度。": "Pick Proxima Centauri or Vega and watch the ship's line of simultaneity sweep across years on Earth the instant it turns around.",
   "真实世界的证据": "Evidence in the real world",
-  "从口袋里的 GPS 卫星（每日净快 +38.7 μs）到穿越 15 km 大气的宇宙线 μ 子，相对论每天都在真实运转。": "From GPS satellites (+38.7 μs/day net) to cosmic-ray muons crossing 15 km of atmosphere, relativity runs every day.",
   "闵可夫斯基时空图": "Minkowski spacetime diagram",
   "双生子佯谬闵可夫斯基时空世界线与同时面跳变图": "Twin Paradox Minkowski worldline and simultaneity jump diagram",
   "折返掉头": "Turnaround",
@@ -61,8 +60,6 @@
   "GPS 轨道与相对论累积定位误差示意": "GPS orbit and accumulated relativistic positioning drift diagram",
   "轨道高度": "Orbit altitude",
   "速度": "Speed",
-  "狭义相对论（速度变慢）": "Special relativity (motion slows)",
-  "广义相对论（高处变快）": "General relativity (altitude speeds)",
   "净钟差 · 未修正时": "Net drift · uncorrected",
   "运行": "Elapsed",
   "天": "days",
@@ -73,5 +70,8 @@
   "牛顿力学预测（无膨胀）": "Newtonian prediction (no dilation)",
   "洛伦兹因子": "Lorentz factor",
   "μ 子速度": "Muon speed",
-  "牛顿对照视野": "Newtonian baseline"
+  "牛顿对照视野": "Newtonian baseline",
+  "狭义相对论（速度效应）": "Special relativity (velocity)",
+  "广义相对论（引力效应）": "General relativity (gravity)",
+  "从口袋里的 GPS 卫星（每日净快 +38.6 μs）到穿越 15 km 大气的宇宙线 μ 子，相对论每天都在真实运转。": "From GPS satellites (+38.6 μs/day net) to cosmic-ray muons crossing 15 km of atmosphere, relativity runs every day."
 }

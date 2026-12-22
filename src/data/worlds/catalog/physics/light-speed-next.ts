@@ -13,7 +13,7 @@ export default {
   posterSource: 'Einstein 1905 · Terrell 1959 · Ashby 2003',
   question: '如果真的坐进 0.9c 的飞船向窗外看，世界到底长什么样？',
   hook: '推下油门穿过程序化 O–M 黑体星空与金属参照廊道：星光坍缩进蓝移光锥，飞掠身旁的立方体因为光行差与光程延迟，直接转出了原本看不见的背面。再切换到双生子时空图、GPS 卫星钟差与宇宙线 μ 子实验，亲眼验证相对论并非科幻修辞。',
-  payoff: '洛伦兹变换不仅改变时钟与尺子，也改变光子同时抵达眼睛的方式。特雷尔-彭罗斯转动、多普勒色移、双生子年龄差、GPS 每日 +38.7 μs 净钟差以及 μ 子大气穿透，都遵循同一套严密的时空几何。',
+  payoff: '洛伦兹变换不仅改变时钟与尺子，也改变光子同时抵达眼睛的方式。特雷尔-彭罗斯转动、多普勒色移、双生子年龄差、GPS 每日 +38.6 μs 净钟差以及 μ 子大气穿透，都遵循同一套严密的时空几何。',
   topicLabel: '相对论第一人称',
   translations: {
     en: {
@@ -23,7 +23,7 @@ export default {
       posterSource: 'Einstein 1905 · Terrell 1959 · Ashby 2003',
       question: 'If you actually flew a spacecraft at 0.9c and looked out the window, what would the universe look like?',
       hook: 'Push the throttle through a procedural Harvard O–M blackbody starfield and precision reference corridor: stars funnel into a blazing blue forward cone, and passing cubes reveal their hidden trailing face through light-travel delay. Then switch to the Twin Paradox Minkowski diagram, GPS orbital clock drift, and cosmic-ray muons.',
-      payoff: 'Lorentz transformations reshape not only clocks and rulers, but also which photons strike your eye simultaneously. Terrell-Penrose rotation, Doppler color shifts, twin age gaps, the +38.7 μs/day GPS clock offset, and muon survival all emerge from one unified spacetime geometry.',
+      payoff: 'Lorentz transformations reshape not only clocks and rulers, but also which photons strike your eye simultaneously. Terrell-Penrose rotation, Doppler color shifts, twin age gaps, the +38.6 μs/day GPS clock offset, and muon survival all emerge from one unified spacetime geometry.',
       topicLabel: 'First-person relativity',
     },
   },
@@ -60,8 +60,8 @@ export default {
       label: 'Ashby (2003)：GPS 中的相对论效应（Living Reviews）',
       labelEn: 'Ashby (2003): Relativity in the Global Positioning System',
       url: 'https://link.springer.com/article/10.12942/lrr-2003-1',
-      note: '给出 SR −7.2 μs/日 与 GR +45.9 μs/日（净 +38.7 μs/日）的精确基准。',
-      noteEn: 'Exact benchmark for SR −7.2 μs/day and GR +45.9 μs/day (+38.7 μs/day net).',
+      note: '给出 SR −7.2 μs/日 与 GR +45.8 μs/日（净 +38.6 μs/日）的精确基准。',
+      noteEn: 'Exact benchmark for SR −7.2 μs/day and GR +45.8 μs/day (+38.6 μs/day net).',
     },
     {
       label: 'MIT Game Lab：OpenRelativity（A Slower Speed of Light）',

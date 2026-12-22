@@ -737,8 +737,39 @@
   }
 
   .lsn-subview {
-    inset: 102px 10px 108px 10px;
+    inset: 98px 10px 84px 10px;
     justify-content: flex-start;
+    padding-bottom: 18px;
+    -webkit-overflow-scrolling: touch;
+  }
+  .lsn-root[data-mode='twins'] .lsn-dock,
+  .lsn-root[data-mode='evidence'] .lsn-dock {
+    bottom: 12px;
+    padding: 7px 10px;
+  }
+  .lsn-minkowski-card,
+  .lsn-twins-side {
+    padding: 10px 12px;
+  }
+  .lsn-analog-clock {
+    width: 52px;
+    height: 52px;
+  }
+  .lsn-clock-card {
+    padding: 8px 6px;
+  }
+  .lsn-clock-value {
+    font-size: 16px;
+  }
+  .lsn-dest-grid {
+    gap: 6px;
+  }
+  .lsn-dest-chip {
+    padding: 6px 8px;
+  }
+  .lsn-micro-note {
+    font-size: 10.5px;
+    line-height: 1.38;
   }
 
   .lsn-twins-layout,

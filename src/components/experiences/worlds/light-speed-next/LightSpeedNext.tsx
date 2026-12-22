@@ -267,7 +267,7 @@ export function LightSpeedNext({ controls }: { controls: ExperienceControls }) {
       },
       {
         title: tx('真实世界的证据'),
-        body: tx('从口袋里的 GPS 卫星（每日净快 +38.7 μs）到穿越 15 km 大气的宇宙线 μ 子，相对论每天都在真实运转。'),
+        body: tx('从口袋里的 GPS 卫星（每日净快 +38.6 μs）到穿越 15 km 大气的宇宙线 μ 子，相对论每天都在真实运转。'),
         action: () => {
           setMode('evidence')
         },

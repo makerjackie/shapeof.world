@@ -269,7 +269,7 @@ function buildRelativisticCubeMaterial(
 
         float diffKey = max(0.0, dot(geomNormal, keyLight));
         float diffFill = max(0.0, dot(geomNormal, fillLight));
-        float rim = pow(1.0 - max(0.0, dot(geomNormal, viewDir)), 2.4);
+        float rim = pow(max(0.0, 1.0 - max(0.0, dot(geomNormal, viewDir))), 2.4);
 
         vec3 lit = tex * (0.48 + 0.62 * diffKey + 0.22 * diffFill);
         lit += vec3(0.95, 0.85, 0.68) * rim * (uFaceKind == 1.0 ? 0.34 : 0.22);
@@ -288,19 +288,21 @@ function buildRelativisticCubeMaterial(
           vec3 shiftCol = blackbodyColor(tempK, 0.55);
           // Blend gently on face colors so REAR amber / FRONT cyan stay distinguishable!
           lit *= mix(vec3(1.0), shiftCol * 1.18, dMix * 0.48);
-          float beam = clamp(pow(vDoppler, 0.52), 0.32, 1.85);
+          float beam = clamp(pow(max(0.02, vDoppler), 0.52), 0.32, 1.85);
           lit *= mix(1.0, beam, dMix * 0.65);
         }
 
-        // Subtle atmospheric depth fade into obsidian void
+        // Fade distant cubes smoothly into transparency so they never occlude bright cone stars as dark silhouettes
         float dist = length(vApparentPos);
-        float fog = exp(-pow(dist * 0.011, 2.0));
-        lit = mix(vec3(0.02, 0.028, 0.048), lit, fog);
+        float alpha = smoothstep(230.0, 52.0, dist);
+        if (alpha < 0.015) discard;
+        lit *= mix(0.35, 1.0, smoothstep(210.0, 65.0, dist));
 
-        gl_FragColor = vec4(lit, 1.0);
+        gl_FragColor = vec4(lit, alpha);
       }
     `,
     side: THREE.FrontSide,
+    transparent: true,
   })
 }
 
@@ -360,7 +362,7 @@ function buildRelativisticCorridorMaterial(
         // Strong readable Doppler color shift on luminous navigation rings & guide rails
         col = mix(col, col * shiftCol * 1.45 + shiftCol * 0.28 * uEmissive, dMix * 0.82);
 
-        float beam = clamp(pow(vDoppler, 0.85), 0.16, 2.25);
+        float beam = clamp(pow(max(0.02, vDoppler), 0.85), 0.16, 2.25);
         col *= mix(1.0, beam, dMix * 0.72);
 
         float dist = length(vApparentPos);
