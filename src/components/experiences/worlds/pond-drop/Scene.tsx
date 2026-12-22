@@ -1,21 +1,24 @@
 /**
- * One picture from the whole drop to a single cilium. The lens never cuts: the
+ * One picture from the whole drop to a single molecular motor. The lens never cuts: the
  * world is scaled around the point in focus, so the picture stays exact however
  * far in it goes, and time slows as things get smaller.
  */
 import { Html } from '@react-three/drei'
 import { Canvas, createPortal, useFrame, useThree } from '@react-three/fiber'
 import { BloomEffect, Effect, EffectComposer, EffectPass, RenderPass } from 'postprocessing'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { Color, Group, HalfFloatType, LinearMipmapLinearFilter, MathUtils, Matrix3, Matrix4, PerspectiveCamera, Quaternion, Uniform, Vector3, WebGLRenderTarget, type WebGLRenderer } from 'three'
 import { freeRoom } from '~/components/experiences/world-kit/FitView'
 import { Pin } from '~/components/experiences/world-kit'
 import { bodyFrame, bodyPoint, grooveTurn } from './body'
 import { createCell, partPlace, parts, type PartId } from './Cell'
 import { createBackdrop, createDrop } from './Drop'
-import { between, clamp, halfHeights, lastStation, magnification, mix, paramecium, slowdown, smooth } from './model'
+import { bacterium, between, clamp, guestHalfHeight, guestSlow, halfHeights, lastStation, magnification, mix, paramecium, slowdown, smooth, type Subject } from './model'
 import { createOptics } from './optics'
 import { createWater, onPath, portraitHalf } from './Water'
+import { createBacterium, motorSeat, roots } from './Bacterium'
+import { createMotor, layers } from './Motor'
+import { createResidents } from './Residents'
 
 /** What the controls ask of the lens, and what it reports back. */
 export type Lens = {
@@ -23,27 +26,59 @@ export type Lens = {
   /** How much one step of zoom enlarges here, as a natural logarithm. */
   reach: number
   trip: { from: number; to: number; seconds: number; spent: number } | null
+  /** Who the lens looks at one step into the drop, and how much closer than the whole of it, 0 to 1. */
+  visit: Subject
+  near: number
   yaw: number
   pitch: number
   aimYaw: number
   aimPitch: number
   paused: boolean
+  /** True while the motors turn back and the bacterium tumbles. */
+  back: boolean
 }
-export const createLens = (zoom: number): Lens => ({ zoom, reach: 3, trip: null, yaw: 0, pitch: 0, aimYaw: 0, aimPitch: 0, paused: false })
+export const createLens = (zoom: number, back = false, visit: Subject = 'paramecium'): Lens => ({ zoom, visit: zoom > 1 ? 'paramecium' : visit, near: 0, reach: 3, trip: null, yaw: 0, pitch: 0, aimYaw: 0, aimPitch: 0, paused: false, back })
 
 /** Travels to a station; longer trips take longer, but never drag. */
 export function travel(lens: Lens, to: number, seconds?: number) {
   const distance = Math.abs(to - lens.zoom)
-  lens.trip = { from: lens.zoom, to, seconds: seconds ?? 1.2 + 3.2 * distance ** 0.7, spent: 0 }
+  lens.near = 0
+  // The way down starts at the Paramecium, so a visitor elsewhere flies back to it first.
+  const wait = to > 1 && lens.visit !== 'paramecium' ? flight * 0.8 : 0
+  if (wait) lens.visit = 'paramecium'
+  lens.trip = { from: lens.zoom, to, seconds: seconds ?? 1.2 + 3.2 * distance ** 0.7, spent: -wait }
   lens.aimYaw = 0
   lens.aimPitch = 0
 }
+/** Wheel and pinch. At a neighbour they go closer to it instead of further down. */
 export function zoomBy(lens: Lens, amount: number) {
   lens.trip = null
-  lens.zoom = clamp(lens.zoom + amount, 0, lastStation)
+  if (lens.visit === 'paramecium') lens.zoom = clamp(lens.zoom + amount, 0, lastStation)
+  else if (lens.zoom >= 1 && (amount > 0 || lens.near > 0)) lens.near = clamp(lens.near + amount * 2)
+  else lens.zoom = clamp(lens.zoom + amount, 0, 1)
 }
+/** The slider always means the way down. */
+export function zoomTo(lens: Lens, zoom: number) {
+  lens.trip = null
+  lens.near = 0
+  if (zoom > 1.02) lens.visit = 'paramecium'
+  lens.zoom = clamp(zoom, 0, lastStation)
+}
+/** Flies to someone else in the drop. */
+export function visit(lens: Lens, who: Subject) {
+  lens.visit = who
+  lens.near = 0
+  lens.aimYaw = 0
+  lens.aimPitch = 0
+  if (Math.abs(lens.zoom - 1) > 0.02) travel(lens, 1)
+}
+/** Seconds a flight from one to another takes. */
+const flight = 3
 
-export type Reading = { zoom: number; pixelsPerMicrometre: number; slow: number; times: number }
+/** Where the lens is and what it sees. */
+type View = { focus: Vector3; turn: Quaternion; half: number; slow: number }
+
+export type Reading = { zoom: number; visit: Subject; /** False while the lens is on its way somewhere. */ still: boolean; pixelsPerMicrometre: number; slow: number; times: number }
 
 class Grade extends Effect {
   constructor() {
@@ -122,25 +157,30 @@ type Props = {
   lens: RefObject<Lens>
   opening: boolean
   onRead: (reading: Reading) => void
-  pins: readonly { id: PartId; label: string }[]
-  picked: PartId | null
-  onPick: (id: PartId) => void
+  pins: readonly { id: string; label: string }[]
+  picked: string | null
+  onPick: (id: string) => void
 }
 
-function Lab({ lens, opening, onRead, pins, picked, onPick }: Props) {
-  const { gl, scene, camera, size, viewport, setDpr } = useThree()
+function Lab({ lens, opening, onRead, pins, picked, onPick, onSlow }: Props & { onSlow: (dpr: number) => void }) {
+  const { gl, scene, camera, size, viewport } = useThree()
   const detail = size.width * size.height < 420_000 ? 0.62 : 1
   const world = useMemo(() => {
     const shared = createOptics()
     const cell = createCell(shared, detail), water = createWater(shared, detail), root = new Group()
-    return { shared, cell, water, root, portrait: createPortrait({ shared, cell, water, root }), drop: createDrop(shared), backdrop: createBackdrop(shared), near: new Group() }
+    const germ = createBacterium(shared, detail), motor = createMotor(shared, detail), guests = createResidents(shared, detail)
+    // Where the dots sit, each in the space of the thing it belongs to.
+    const spots: Record<string, Spot> = {}
+    for (const id of Object.keys(parts) as PartId[]) spots[id] = { group: cell.group, at: id === 'cilia' ? edge : partPlace(id) }
+    for (const { group, spots: own } of [...guests.all, germ, motor]) for (const [id, at] of Object.entries(own)) spots[id] = { group, at }
+    return { shared, guests, spots, cell, water, root, germ, motor, portrait: createPortrait({ shared, cell, water, root }), drop: createDrop(shared), backdrop: createBackdrop(shared), near: new Group() }
   }, [detail])
   useLayoutEffect(() => {
-    const { root, near, cell, drop, water, backdrop, portrait } = world
-    root.add(drop.group, water.swimmers, cell.group)
-    near.add(water.group)
+    const { root, near, cell, drop, water, backdrop, portrait, germ, motor, guests } = world
+    root.add(drop.group, water.swimmers, cell.group, germ.group, motor.group, ...guests.all.map(({ group }) => group))
+    near.add(water.group, germ.crowd)
     root.matrixAutoUpdate = near.matrixAutoUpdate = cell.group.matrixAutoUpdate = false
-    return () => { cell.dispose(); drop.dispose(); water.dispose(); backdrop.dispose(); portrait.dispose() }
+    return () => { cell.dispose(); drop.dispose(); water.dispose(); backdrop.dispose(); portrait.dispose(); germ.dispose(); motor.dispose(); guests.dispose() }
   }, [world])
 
   const composer = useMemo(() => {
@@ -152,7 +192,8 @@ function Lab({ lens, opening, onRead, pins, picked, onPick }: Props) {
   useEffect(() => () => composer.dispose(), [composer])
   useEffect(() => { composer.setSize(size.width, size.height) }, [composer, size, viewport.dpr])
 
-  const state = useRef({ open: 0, frames: 0, waited: -2.5, beat: 0, roll: 0.25, ride: 0, anchor: 0, yaw: 0, lastYaw: 0, room: null as null | { x: number; y: number; heights: number[] }, focus: new Vector3(), read: 0, sorted: 0, posed: 0 })
+  const state = useRef({ flight: { from: lens.current.visit as Subject | View, to: lens.current.visit, t: 1 }, seen: null as View | null, near: 0, tumble: 0,
+    open: 0, frames: 0, waited: -2.5, back: 0, sway: 0, round: 0, germRoll: 0, germRide: 0, drift: new Vector3(), lastFocus: null as null | Vector3, beat: 0, roll: 0.25, ride: 0, anchor: 0, yaw: 0, lastYaw: 0, room: null as null | { x: number; y: number; heights: number[] }, focus: new Vector3(), read: 0, sorted: 0, posed: 0 })
 
   useFrame((_, rawDelta) => {
     const delta = Math.min(rawDelta, 0.05)
@@ -161,21 +202,27 @@ function Lab({ lens, opening, onRead, pins, picked, onPick }: Props) {
     // The count starts below zero because the first seconds are spent loading.
     if (rawDelta < 0.2) { now.frames++; now.waited += rawDelta }
     if (now.waited > 1.5) {
-      if (now.frames / now.waited < 50 && viewport.dpr > 0.9) setDpr(Math.max(0.9, viewport.dpr * 0.84))
+      if (now.frames / now.waited < 50 && viewport.dpr > 0.9) onSlow(Math.max(0.9, viewport.dpr * 0.84))
       now.frames = now.waited = 0
     }
-    const { shared, cell, drop, backdrop, water, root, near } = world
+    const { shared, cell, drop, backdrop, water, root, near, germ, motor, guests } = world
 
     if (view.trip) {
       const trip = view.trip
       trip.spent = Math.min(trip.seconds, trip.spent + delta)
-      const x = trip.spent / trip.seconds
+      const x = Math.max(0, trip.spent) / trip.seconds
       view.zoom = mix(trip.from, trip.to, x * x * x * (x * (x * 6 - 15) + 10))
       if (x >= 1) view.trip = null
     }
     view.yaw = MathUtils.damp(view.yaw, view.aimYaw, 7, delta)
     view.pitch = MathUtils.damp(view.pitch, view.aimPitch, 7, delta)
     const zoom = view.zoom
+    // From the whole drop every way in starts afresh.
+    if (zoom <= 0 && view.visit !== 'paramecium') { view.visit = 'paramecium'; now.flight = { from: view.visit, to: view.visit, t: 1 } }
+    if (view.visit !== now.flight.to) now.flight = { from: now.flight.t < 1 && now.seen ? now.seen : now.flight.to, to: view.visit, t: 0 }
+    now.flight.t = Math.min(1, now.flight.t + delta / flight)
+    now.near = MathUtils.damp(now.near, view.near, 6, delta)
+    const { from, to, t } = now.flight, arrived = t * t * t * (t * (t * 6 - 15) + 10)
 
     // Room left by the controls; the cell lies flatter on a wide screen and climbs on a tall one.
     const aspect = size.width / size.height, upright = aspect < 0.9
@@ -186,8 +233,10 @@ function Lab({ lens, opening, onRead, pins, picked, onPick }: Props) {
     // A phone on its side has little height: the cell sits beside the words, the cilia below them.
     const low = !upright && size.height < 510, deep = smooth(1.1, 1.9, zoom)
     const wide = upright ? { width: 0.98, height: mix(0.6, 0.3, now.open) } : low ? { width: mix(0.7, 0.58, now.open), height: 0.62 } : { width: mix(0.76, 0.62, now.open), height: 0.86 }
+    // There the tabs sit on top of anything round, so a neighbour moves out to the side of them.
+    const aside = low ? (to === 'paramecium' ? 0 : arrived) + (from === 'paramecium' ? 0 : 1 - arrived) : 0
     const wanted = {
-      x: mix(outside.x, upright ? 0.5 : mix(mix(low ? 0.57 : 0.5, 0.34, now.open), 0.5, deep), smooth(0, 0.6, zoom)),
+      x: mix(outside.x, upright ? 0.5 : mix(mix(low ? mix(0.57, 0.79, aside) : 0.5, to === 'volvox' ? 0.51 : to === 'diatom' ? 0.43 : 0.34, now.open), 0.5, deep), smooth(0, 0.6, zoom)),
       y: mix(outside.y, low ? mix(mix(0.4, 0.45, now.open), 0.52, deep) : mix(inside.y, 0.36, upright ? now.open : 0), smooth(0, 0.6, zoom)),
       heights: halfHeights(aspect, outside, tilt).map((height, i) => i === 0 ? height : halfHeights(aspect, wide, tilt)[i]!),
     }
@@ -195,17 +244,18 @@ function Lab({ lens, opening, onRead, pins, picked, onPick }: Props) {
     now.room.x = MathUtils.damp(now.room.x, wanted.x, 5, delta)
     now.room.y = MathUtils.damp(now.room.y, wanted.y, 5, delta)
     now.room.heights = wanted.heights
-    const halfHeight = between(now.room.heights, zoom), leg = Math.min(lastStation - 1, Math.floor(zoom))
+    const half = between(now.room.heights, zoom), leg = Math.min(lastStation - 1, Math.floor(zoom))
     view.reach = Math.log(wanted.heights[leg]! / wanted.heights[leg + 1]!)
 
     // Time: the closer the lens, the slower the clock.
-    const slow = slowdown(zoom)
+    const slowFor = (who: Subject | View) => typeof who !== 'string' ? who.slow : who === 'paramecium' ? slowdown(zoom)
+      : between([1, between(guestSlow[who], now.near)], zoom)
+    const slow = Math.exp(mix(Math.log(slowFor(from)), Math.log(slowFor(to)), arrived))
     const seconds = view.paused ? 0 : delta / slow
     now.beat = (now.beat + seconds * paramecium.beat) % 1024
     const rolled = -seconds * paramecium.roll * Math.PI * 2
     now.roll = wrap(now.roll + rolled)
 
-    water.update(seconds, now.focus, halfHeight, 1 - smooth(1500, 620, halfHeight))
     const hero = onPath(water.hero, water.hero.at, new Vector3())
     const ahead = onPath(water.hero, water.hero.at + 0.004, new Vector3()).sub(hero).normalize()
     const heading = Math.atan2(-ahead.z, ahead.x), climb = Math.asin(clamp(ahead.y, -1, 1))
@@ -231,42 +281,128 @@ function Lab({ lens, opening, onRead, pins, picked, onPick }: Props) {
       .multiply(turned(Z, -mix(tilt, upright ? 0.35 : low ? 0.2 : 0.16, land) * follow))
       .multiply(turned(X, -0.2 * land))
 
+    // Beside the cilia swims a bacterium. It keeps its place next to the big cell while the lens comes over.
+    const reachGerm = smooth(2.06, 2.72, zoom), reachMotor = smooth(3.03, 3.62, zoom)
+    now.back += clamp((view.back ? 1 : 0) - now.back, -seconds * slow / 1.5, seconds * slow / 1.5)
+    const way = 1 - 2 * smooth(0.3, 0.9, now.back), loose = smooth(0.45, 1, now.back)
+    now.round = (now.round + seconds * bacterium.motor * Math.PI * 2 * way) % (Math.PI * 10)
+    const germRolled = seconds * bacterium.roll * Math.PI * 2 * way
+    now.germRoll = wrap(now.germRoll + germRolled)
+    if (reachMotor <= 0) now.germRide = wrap(now.germRoll + roots[0]!.turn)
+    else now.germRide += germRolled
+    // While the bundle is apart the cell turns on the spot: about 68 degrees in a tenth of a second.
+    now.tumble = loose > 0.01 ? wrap(now.tumble + seconds * 11.9 * loose) : MathUtils.damp(now.tumble, 0, 1.5, delta)
+    const landed = heads.clone().multiply(turned(X, now.ride)), lean = (upright ? 1.02 : 0.2) + now.tumble
+    const cellSide = landed.clone().multiply(turned(Z, -(upright ? 0.35 : low ? 0.2 : 0.16))).multiply(turned(X, -0.2))
+    const germFace = cellSide.clone().multiply(turned(Z, lean))
+    if (!view.paused) now.sway += delta
+    const germAt = new Vector3(upright ? 3 : 10.5, upright ? 13.5 : 10.6, 1.5).add(new Vector3(Math.sin(now.sway * 0.7) * 0.5, Math.sin(now.sway * 0.9 + 1) * 0.35, 0).multiplyScalar(1 - reachGerm)).applyQuaternion(cellSide)
+    // Down at the motor the shaft stands upright in the picture, seen from a little above.
+    const motorTurn = germFace.clone().multiply(turned(X, now.germRide)).multiply(turned(X, -0.24))
+    if (reachMotor > 0) lensTurn.slerp(motorTurn, reachMotor)
+
     // The point in focus slides from the middle of the drop to the swimmer, then to its skin.
-    const ratio = halfHeight / now.room.heights[0]!
+    const ratio = half / now.room.heights[0]!
     const close = 1 - ratio ** 1.5 * (1 - smooth(0.7, 1, zoom))
     const focus = now.focus.copy(dropMiddle).lerp(hero, zoom <= 0 ? 0 : close)
+    const germPlace = new Vector3(), seatAt = new Vector3(), seatFace = new Quaternion()
     if (land > 0) {
       const normal = new Vector3(), back = new Vector3()
       bodyFrame(anchorT, now.anchor, normal, back)
       focus.addScaledVector(bodyPoint(anchorT, now.anchor).addScaledVector(normal, 4).applyQuaternion(spin).applyQuaternion(heads), land)
+      // From here on the way is measured from the skin, so it stays exact however small things get.
+      germPlace.copy(focus).add(germAt)
+      motorSeat(now.germRoll, seatAt, seatFace)
+      const out = new Vector3(0, 1, 0).applyQuaternion(seatFace)
+      seatAt.addScaledVector(out, -layers.outer / 1000)
+      const toGerm = 1 - (half / now.room.heights[2]!) ** 1.4 * (1 - smooth(2.55, 2.95, zoom))
+      const toMotor = 1 - (half / now.room.heights[3]!) ** 1.2 * (1 - smooth(3.6, 3.95, zoom))
+      if (reachGerm > 0) focus.lerp(germPlace.clone().add(new Vector3(-0.9 * (1 - reachMotor) * (1 - loose), 0, 0).applyQuaternion(germFace)), clamp(toGerm) * smooth(2, 2.1, zoom))
+      if (reachMotor > 0) focus.lerp(seatAt.clone().addScaledVector(out, -0.004).applyQuaternion(germFace).add(germPlace), clamp(toMotor))
     }
+
+    // The same way in ends at whichever neighbour is being visited, and flights go from one to the other.
+    const tall = upright ? 1 - now.open : 0
+    guests.all.forEach(guest => guest.update(seconds, tall))
+    const main: View = { focus: focus.clone(), turn: lensTurn.clone(), half, slow }
+    const look = (who: Subject | View): View => {
+      if (typeof who !== 'string') return who
+      if (who === 'paramecium') return main
+      const guest = guests.find(who)!, lie = turned(Z, who === 'euglena' ? -tilt : 0), face = guest.face.clone().multiply(lie)
+      const whole = guestHalfHeight(who, aspect, wide, tilt, tall) * (who === 'volvox' ? 1 + 0.16 * now.open : 1), start = now.room!.heights[0]!
+      const size = between([start, whole], Math.min(1, zoom)) * Math.exp(-now.near * (who === 'volvox' ? 1.75 : 1.2))
+      const share = zoom <= 0 ? 0 : 1 - (size / start) ** 1.5 * (1 - smooth(0.7, 1, zoom)), turn = new Quaternion().slerp(face, follow)
+      return { focus: dropMiddle.clone().lerp(guest.at, share).addScaledVector(new Vector3(0, 0, 1).applyQuaternion(turn), guest.front * now.near), turn, half: size, slow }
+    }
+    const here = look(from), there = look(to), apart = here.focus.distanceTo(there.focus)
+    const middle = (Math.log(here.half) + Math.log(there.half)) / 2
+    focus.copy(here.focus).lerp(there.focus, arrived)
+    lensTurn.copy(here.turn).slerp(there.turn, arrived)
+    // On the way the lens backs off far enough to see where it is going.
+    const halfHeight = Math.exp(mix(Math.log(here.half), Math.log(there.half), arrived) + Math.max(0, Math.log(apart * 0.42 + 1e-6) - middle) * 4 * arrived * (1 - arrived))
+    now.seen = { focus: focus.clone(), turn: lensTurn.clone(), half: halfHeight, slow }
+    const at = (who: Subject) => (to === who ? arrived : 0) + (from === who ? 1 - arrived : 0)
+    const roller = at('volvox') * follow, visiting = (1 - at('paramecium')) * follow
+
+    // Water slides by as fast as whoever the lens travels with.
+    now.lastFocus ??= focus.clone()
+    now.drift.addScaledVector(focus.clone().sub(now.lastFocus), 1 - reachGerm)
+    if (reachGerm > 0) now.drift.addScaledVector(new Vector3(1, 0, 0).applyQuaternion(germFace), bacterium.speed * seconds * reachGerm * Math.max(0, way))
+    now.lastFocus.copy(focus)
+    water.update(seconds, now.drift, focus, halfHeight, 1 - smooth(1500, 620, halfHeight))
 
     const back = lensTurn.clone().invert(), scale = 1 / halfHeight
     near.matrix.compose(new Vector3(), back, new Vector3(scale, scale, scale))
     root.matrix.copy(near.matrix).multiply(new Matrix4().makeTranslation(-focus.x, -focus.y, -focus.z))
     root.matrixWorldNeedsUpdate = near.matrixWorldNeedsUpdate = true
     cell.group.matrix.compose(hero, heads.clone().multiply(spin), new Vector3(1, 1, 1))
-    cell.group.visible = halfHeight < 1500
+    cell.group.visible = halfHeight < 1500 && halfHeight > 1.2 && (visiting < 0.99 || hero.distanceTo(focus) < halfHeight * 4)
+    for (const guest of guests.all) guest.group.visible = zoom < 1.5 && guest.at.distanceTo(focus) < halfHeight * 14 + 250
     // Cilia are plainest where they stand out against the dark, so their dot stays on the upper edge as the cell rolls.
     bodyPoint(parts.cilia.t, -now.roll, parts.cilia.depth, edge)
     water.fromCell.compose(hero.clone().sub(focus), heads, new Vector3(1, 1, 1))
     water.toCell.copy(water.fromCell).invert()
 
-    const half = Math.tan(MathUtils.degToRad(eye.fov / 2)), distance = 1 / half
+    const micro = halfHeight < 40, open = smooth(0.62, 0.17, halfHeight)
+    germ.group.visible = germ.crowd.visible = micro && land > 0
+    motor.group.visible = halfHeight < 0.7
+    if (zoom > 2.3) motor.fetch()
+    if (germ.group.visible) {
+      germ.group.matrix.compose(germPlace, germFace, new Vector3(1, 1, 1))
+      germ.group.matrixWorldNeedsUpdate = true
+      germ.twist.value = now.germRoll
+      germ.open.value = open
+      germ.gain.value = 1 - open
+      germ.turned.value = now.round
+      germ.motor.value = motor.group.visible && motor.status.ready ? 1 : 0
+      germ.show.value = smooth(40, 26, halfHeight) * smooth(0.5, 1.4, halfHeight)
+      germ.bend(now.germRoll, now.round, loose)
+      germ.carry(now.drift, seconds)
+    }
+    if (motor.group.visible) {
+      motor.group.matrix.compose(seatAt.clone().applyQuaternion(germFace).add(germPlace), germFace.clone().multiply(seatFace), new Vector3(0.001, 0.001, 0.001))
+      motor.group.matrixWorldNeedsUpdate = true
+      motor.show.value = smooth(0.34, 0.15, halfHeight)
+      motor.flow.value = (motor.flow.value + seconds * slow * 0.11) % 1
+      motor.pose({ unit: scale / 1000, roll: now.germRoll, turned: now.round, loose, round: now.round, back: now.back })
+    }
+
+    const cone = Math.tan(MathUtils.degToRad(eye.fov / 2)), distance = 1 / cone
     const orbit = turned(Y, view.yaw).multiply(turned(X, view.pitch))
     eye.position.copy(Z).multiplyScalar(distance).applyQuaternion(orbit)
     eye.quaternion.copy(orbit)
     eye.setViewOffset(size.width, size.height, -(now.room.x - 0.5) * size.width, -(now.room.y - 0.5) * size.height, size.width, size.height)
     eye.updateMatrixWorld()
+    motor.toEye.value.copy(eye.position).applyQuaternion(lensTurn).applyQuaternion(germFace.clone().multiply(seatFace).invert()).setY(0).normalize()
 
     shared.uViewport.value.set(size.width * viewport.dpr, size.height * viewport.dpr)
-    shared.uPixels.value = size.height * viewport.dpr / 2 / half
+    shared.uPixels.value = size.height * viewport.dpr / 2 / cone
     shared.uScale.value = scale
     shared.uBeat.value = now.beat
     shared.uClose.value = smooth(1.15, 1.85, zoom)
     shared.uInside.value = smooth(0.12, 0.6, zoom)
-    shared.uFocus.value = distance - mix(0.0, 0.1, smooth(0.6, 1, zoom)) * (1 - land)
-    shared.uAperture.value = mix(mix(0.012, 0.022, smooth(0.3, 1, zoom)), 0.05, land)
+    shared.uFocus.value = distance - mix(0.0, 0.1, smooth(0.6, 1, zoom)) * (1 - land) * (1 - visiting) - guests.find('volvox')!.front * scale * 0.22 * (1 - now.near) * roller
+    shared.uAperture.value = mix(mix(mix(mix(0.012, 0.022, smooth(0.3, 1, zoom)), 0.05, land), 0.034, reachGerm), 0.02, reachMotor) * mix(1, mix(0.7, 1.15, roller), visiting)
     // Down among the cilia the near skin hides everything inside, so none of it needs drawing.
     cell.showInside(shared.uClose.value < 0.999)
     cell.gain.value = mix(1, 0.75, land)
@@ -279,7 +415,7 @@ function Lab({ lens, opening, onRead, pins, picked, onPick }: Props) {
       cell.sortCilia(new Vector3(0, 0, 1).applyQuaternion(orbit).applyQuaternion(lensTurn).applyQuaternion(heads.clone().multiply(spin).invert()))
     }
     backdrop.uniforms.uTurn.value = new Matrix3().setFromMatrix4(new Matrix4().makeRotationFromQuaternion(lensTurn.clone().multiply(orbit)))
-    backdrop.uniforms.uSpread.value.set(half * aspect, half)
+    backdrop.uniforms.uSpread.value.set(cone * aspect, cone)
 
     if (--now.posed < 0 && zoom < 1.3) {
       now.posed = detail < 1 ? 40 : 8
@@ -291,7 +427,7 @@ function Lab({ lens, opening, onRead, pins, picked, onPick }: Props) {
     if (now.read <= 0) {
       now.read = 0.08
       const pixelsPerMicrometre = size.height / 2 / halfHeight
-      onRead({ zoom, pixelsPerMicrometre, slow, times: magnification(pixelsPerMicrometre) })
+      onRead({ zoom, visit: view.visit, still: now.flight.t > 0.92 && !view.trip, pixelsPerMicrometre, slow, times: magnification(pixelsPerMicrometre) })
     }
   }, 1)
 
@@ -300,35 +436,33 @@ function Lab({ lens, opening, onRead, pins, picked, onPick }: Props) {
       <primitive object={world.backdrop.mesh} />
       <primitive object={world.near} />
       <primitive object={world.root} />
-      {createPortal(<Pins pins={pins} picked={picked} onPick={onPick} />, world.cell.group)}
+      {pins.map(({ id, label }) => {
+        const spot = world.spots[id]
+        return spot && <Fragment key={id}>{createPortal(<Dot at={spot.at} label={label} always={picked === id} onClick={() => onPick(id)} />, spot.group)}</Fragment>
+      })}
     </>
   )
 }
 
+type Spot = { group: Group; at: Vector3 }
 /** Where the dot for the cilia is now, in the cell's own space. */
 const edge = new Vector3()
 
-/** Dots on the parts that can be opened. They ride on the cell. */
-function Pins({ pins, picked, onPick }: Pick<Props, 'pins' | 'picked' | 'onPick'>) {
-  const cilia = useRef<Group>(null)
-  useFrame(() => { cilia.current?.position.copy(edge) })
-  return pins.map(({ id, label }) => (
-    <group key={id} ref={id === 'cilia' ? cilia : undefined} position={id === 'cilia' ? undefined : partPlace(id)}>
-      <Html center zIndexRange={[2, 2]}>
-        <Pin label={label} always={picked === id} onClick={() => onPick(id)} />
-      </Html>
-    </group>
-  ))
+/** A dot on a part that can be opened. It rides on the thing it belongs to. */
+function Dot({ at, ...pin }: { at: Vector3; label: string; always: boolean; onClick: () => void }) {
+  const place = useRef<Group>(null)
+  useFrame(() => { place.current?.position.copy(at) })
+  return <group ref={place}><Html center zIndexRange={[2, 2]}><Pin {...pin} /></Html></group>
 }
 
 /** Past this many pixels the picture gets slower, not better. */
 const mostPixels = 3_400_000
 
 export function Scene(props: Props) {
-  const [dpr] = useState(() => Math.min(window.devicePixelRatio, 2, Math.max(1, Math.sqrt(mostPixels / (window.innerWidth * window.innerHeight)))))
+  const [dpr, setDpr] = useState(() => Math.min(window.devicePixelRatio, 2, Math.max(1, Math.sqrt(mostPixels / (window.innerWidth * window.innerHeight)))))
   return (
     <Canvas flat dpr={dpr} camera={{ fov: 34, near: 0.05, far: 200 }} gl={{ antialias: false, alpha: false, powerPreference: 'high-performance' }}>
-      <Lab {...props} />
+      <Lab {...props} onSlow={setDpr} />
     </Canvas>
   )
 }

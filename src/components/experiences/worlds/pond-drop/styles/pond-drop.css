@@ -5,5 +5,7 @@
 .pond-ruler b { margin-left: -5px; color: var(--wk-ink); font-weight: 560; }
 .pond-bar { height: 7px; border: solid #fbfbf8; border-width: 0 1.5px 1.5px; }
 @container (max-height: 660px) and (min-width: 721px) { .pond-ruler { bottom: calc(var(--wk-rail) + 126px); } }
-@container (max-width: 720px) or (max-aspect-ratio: 9/10) { .pond-ruler { bottom: calc(var(--wk-rail) + 150px); gap: 11px; font-size: 12px; } .wk:has(.wk-card) .pond-ruler { display: none; } }
+@container (max-width: 720px) or (max-aspect-ratio: 9/10) { .pond-ruler { bottom: calc(var(--wk-rail) + 150px); gap: 11px; font-size: 12px; } .wk:has(.wk-card) :is(.pond-ruler, .wk-title > p) { display: none; } }
 @container (max-height: 510px) and (orientation: landscape) { .pond-ruler { bottom: 102px; font-size: 11px; } .wk:has(.wk-card) .pond-ruler { display: none; } }
+/* On an upright phone the shaft of the motor runs up behind the words. */
+@container (max-width: 720px) or (max-aspect-ratio: 9/10) { .pond-stage::after { content: ''; position: absolute; inset: 0 0 auto; height: 42%; background: linear-gradient(180deg, #03060cf2 55%, transparent); opacity: 0; pointer-events: none; transition: opacity .8s; } .pond-stage[data-place='motor']::after { opacity: 1; } .wk:has(.wk-card) .pond-stage::after { height: 25%; } }

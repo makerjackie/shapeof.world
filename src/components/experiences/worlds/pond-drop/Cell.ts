@@ -129,7 +129,7 @@ export const spriteVertex = /* glsl */ `
     gl_Position.xy += position.xy * 1.5 * size * 2. / uViewport * gl_Position.w;
   }
 `
-const grainFragment = /* glsl */ `
+export const grainFragment = /* glsl */ `
   varying vec2 vAt; varying vec3 vColor; varying float vSharp, vPixels, vSeed;
   void main() {
     float r = length(vAt);
@@ -185,7 +185,7 @@ function grains(count: number, random: () => number) {
   return geometry
 }
 
-const bubbleVertex = /* glsl */ `
+export const bubbleVertex = /* glsl */ `
   attribute vec3 aColor; attribute float aKind;
   varying vec3 vNormal, vView, vLocal, vColor; varying float vKind;
   void main() {
@@ -195,7 +195,7 @@ const bubbleVertex = /* glsl */ `
   }
 `
 /** Kind 0: clear water in a contractile vacuole. Kind 1: a food vacuole packed with bacteria. */
-const bubbleFragment = /* glsl */ `
+export const bubbleFragment = /* glsl */ `
   varying vec3 vNormal, vView, vLocal, vColor; varying float vKind;
   void main() {
     vec3 n = normalize(vNormal), v = normalize(-vView);
@@ -210,7 +210,7 @@ const bubbleFragment = /* glsl */ `
   }
 `
 
-function tint(geometry: BufferGeometry, color: readonly [number, number, number], kind: number) {
+export function tint(geometry: BufferGeometry, color: readonly [number, number, number], kind: number) {
   const count = geometry.getAttribute('position').count
   const colors = new Float32Array(count * 3), kinds = new Float32Array(count).fill(kind)
   for (let i = 0; i < count; i++) colors.set(color, i * 3)
@@ -291,7 +291,7 @@ const nucleusFragment = /* glsl */ `
     gl_FragColor = vec4(color, .9 - .5 * pow(edge, 3.));
   }
 `
-const plainVertex = /* glsl */ `
+export const plainVertex = /* glsl */ `
   varying vec3 vNormal, vView, vLocal;
   void main() {
     vec4 view = modelViewMatrix * vec4(position, 1.);

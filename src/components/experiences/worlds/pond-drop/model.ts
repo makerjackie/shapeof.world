@@ -25,6 +25,40 @@ export const powerShare = 9 / 35
 export const ciliumSpacing = 2.5
 export const ciliumWidth = 0.27
 
+/** Escherichia coli, same tables. Turns are per second: the bundle against the water, the body the other way, the motor in the skin. */
+export const bacterium = { length: 2.5, width: 0.88, flagellum: 7.6, pitch: 2.37, speed: 24.1, bundle: 131, roll: 23, motor: 154 }
+/** Stators around the motor when all places are taken (Tan et al. 2024). */
+export const stators = 11
+/** Slices in the big ring, and teeth on each stator (Tan et al. 2024). */
+export const ringSlices = 34
+export const statorTeeth = 5
+/**
+ * How far a stator has turned when the big ring has turned by `round`. Two gears
+ * that touch from outside turn opposite ways; a small one inside a big one turns
+ * the same way. So the ring can reverse while the stators never do.
+ * `at` is where the stator stands around the ring, `inward` 0 outside and 1 inside.
+ */
+export function statorTurn(round: number, at: number, inward: number) {
+  const gear = ringSlices / statorTeeth, tooth = Math.PI * 2 / statorTeeth
+  const outside = -gear * (round - at) + at, within = gear * (round - at) + at
+  // Moving from one side to the other it slips by less than one tooth.
+  const gap = within - outside - Math.round((within - outside) / tooth) * tooth
+  return outside + gap * inward
+}
+
+/** Volvox carteri (Pedley, Brumley & Goldstein 2016). It turns once in about six seconds; `whip` is the length of a flagellum. */
+export const volvox = { length: 400, cells: 2000, whip: 20, beat: 32.3, turn: 0.16 }
+/** Euglena gracilis, BOSO-Micro tables. */
+export const euglena = { length: 47.5, width: 10.5, whip: 45, beat: 41.15, speed: 100.9, roll: 1.25 }
+
+/** The neighbours the lens can fly to instead of the Paramecium. */
+export const residents = ['volvox', 'euglena', 'diatom'] as const
+export type ResidentId = (typeof residents)[number]
+export type Subject = 'paramecium' | ResidentId
+export const subjects: readonly Subject[] = ['paramecium', ...residents]
+/** How many times slower than life each neighbour is shown, whole and from close by. */
+export const guestSlow: Record<ResidentId, readonly [number, number]> = { volvox: [2, 10], euglena: [16, 24], diatom: [1, 1] }
+
 export const bodyLengthsPerSecond = paramecium.speed / paramecium.length
 
 /**
@@ -36,6 +70,8 @@ export const stations = [
   { id: 'drop', slow: 1 },
   { id: 'paramecium', slow: 16 },
   { id: 'cilia', slow: 80 },
+  { id: 'bacterium', slow: 120 },
+  { id: 'motor', slow: 600 },
 ] as const
 export type StationId = (typeof stations)[number]['id']
 export const lastStation = stations.length - 1
@@ -66,7 +102,17 @@ export function halfHeights(aspect: number, room: { width: number; height: numbe
     fit(1800, 2400),
     fit(reach * Math.cos(tilt) + girth * Math.sin(tilt) * 0.5, reach * Math.sin(tilt) + girth * Math.cos(tilt)),
     fit(19, 13.5),
+    fit(tilt > 0.8 ? 2.9 : 4.7, tilt > 0.8 ? 4.4 : 2.2),
+    fit(0.036, 0.044),
   ]
+}
+
+/** The same for a neighbour: how much room it takes across and up the picture. `tall` is 1 where the diatoms are stacked for an upright phone. */
+export function guestHalfHeight(id: ResidentId, aspect: number, room: { width: number; height: number }, tilt: number, tall: number) {
+  const fit = (halfWidth: number, halfHeight: number) => Math.max(halfWidth / (room.width * aspect), halfHeight / room.height)
+  if (id === 'volvox') return fit(240, 298)
+  if (id === 'diatom') return mix(fit(92, 78), fit(66, 104), tall)
+  return fit(33 * Math.cos(tilt) + 9, 33 * Math.sin(tilt) + 13)
 }
 
 /** A CSS pixel is 1/96 inch by definition, so this is how much larger than life the picture is on an ordinary screen. */

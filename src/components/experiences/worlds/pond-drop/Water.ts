@@ -75,6 +75,7 @@ const layers: Layer[] = [
   { box: 1500, count: 260, radius: [0.8, 3.6], ideal: 300, green: 0.05, gain: 0.8 },
   { box: 460, count: 460, radius: [0.3, 1.1], ideal: 80, green: 0.008, gain: 0.85 },
   { box: 120, count: 130, radius: [0.2, 0.5], ideal: 16, green: 0, gain: 0.6 },
+  { box: 26, count: 170, radius: [0.02, 0.09], ideal: 2.6, green: 0, gain: 0.6 },
 ]
 
 function specks(seeds: number[], random: () => number, radius: [number, number], green: number, gain: number) {
@@ -133,6 +134,8 @@ const swimmerFragment = /* glsl */ `
     seen /= 9.;
     vec2 past = max(abs(vAt) - 1., 0.) / max(vBlur, 1e-3);
     float fade = smoothstep(1., .2, max(past.x, past.y));
+    // Far out of focus only a soft round patch is left, never the edge of the picture.
+    fade *= mix(1., smoothstep(1., .1, length(vAt) / (1. + vBlur)), smoothstep(.25, 1.1, vBlur));
     // As a speck to the naked eye it is simply a pale glint.
     vec3 color = mix(seen.rgb, vec3(.70, .88, 1.) * min(1., dot(seen.rgb, vec3(1.1))) * 1.25, vSmall);
     gl_FragColor = vec4(color, seen.a * .8) * fade * vGlow;
@@ -230,9 +233,9 @@ export function createWater(shared: Optics, detail: number) {
   return {
     /** Specks are placed relative to the point in focus. */
     group, swimmers, portrait, hero: others[0]!, toCell: toCell.value, fromCell: fromCell.value,
-    update(seconds: number, focus: Vector3, halfHeight: number, heroAsSpeck: number) {
+    update(seconds: number, drift: Vector3, focus: Vector3, halfHeight: number, heroAsSpeck: number) {
       for (const { layer, shift, show } of meshes) {
-        shift.set(((focus.x / layer.box) % 1 + 1) % 1, ((focus.y / layer.box) % 1 + 1) % 1, ((focus.z / layer.box) % 1 + 1) % 1)
+        shift.set(((drift.x / layer.box) % 1 + 1) % 1, ((drift.y / layer.box) % 1 + 1) % 1, ((drift.z / layer.box) % 1 + 1) % 1)
         const away = Math.log(halfHeight / layer.ideal)
         show.value = Math.exp(-((away / (away > 0 ? 0.62 : 1.5)) ** 2))
       }

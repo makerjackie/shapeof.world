@@ -1,32 +1,41 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ArrowCounterClockwise, ArrowsIn, Drop, Pause, Play, Waves } from '@phosphor-icons/react'
+import { ArrowCounterClockwise, ArrowsIn, Drop, GearSix, Pause, Pill, Play, Waves } from '@phosphor-icons/react'
 import type { ExperienceControls } from '~/components/ExperienceShell'
 import { useIncomingShareState, useShareableState } from '~/components/experiences/useShareableState'
-import { Action, Card, Hint, ModeBar, Tool, Tools, Transport, WorldStage, WorldTitle } from '~/components/experiences/world-kit'
+import { Action, Card, Hint, ModeBar, Tabs, Tool, Tools, Transport, WorldStage, WorldTitle } from '~/components/experiences/world-kit'
 import { useExperienceI18n } from '~/i18n/experience'
-import { readNumber } from '~/lib/share-state'
-import type { PartId } from './Cell'
-import { lastStation, nearestStation, roundly, scaleBar, stations, type StationId } from './model'
-import { createLens, Scene, travel, zoomBy, type Reading } from './Scene'
+import { readBoolean, readNumber, readOption } from '~/lib/share-state'
+import { lastStation, nearestStation, roundly, scaleBar, stations, subjects, type StationId, type Subject } from './model'
+import { createLens, Scene, travel, visit, zoomBy, zoomTo, type Reading } from './Scene'
 import './styles/pond-drop.css'
 
-const order: readonly PartId[] = ['cilia', 'mouth', 'food', 'frontVacuole', 'nucleus']
+/** What can be tapped at each place, in the order the arrows go through it. */
+const order: Record<Subject | 'bacterium' | 'motor', readonly string[]> = {
+  paramecium: ['cilia', 'mouth', 'food', 'frontVacuole', 'nucleus'],
+  volvox: ['member', 'daughter'],
+  euglena: ['eye', 'leaf', 'lash'],
+  diatom: ['glass', 'star', 'drum'],
+  bacterium: ['tail', 'root', 'shell'],
+  motor: ['stator', 'ring', 'signal', 'rod', 'bearing', 'hook'],
+}
 
 export function PondDrop({ controls }: { controls: ExperienceControls }) {
   const tx = useExperienceI18n()
   // A shared link opens where the sender was.
   const incoming = useIncomingShareState()
-  const lens = useRef(createLens(readNumber(incoming, 'zoom', 0, { min: 0, max: lastStation })))
-  const [reading, setReading] = useState<Reading>({ zoom: lens.current.zoom, pixelsPerMicrometre: 0.13, slow: 1, times: 40 })
+  const lens = useRef(createLens(readNumber(incoming, 'zoom', 0, { min: 0, max: lastStation }), readBoolean(incoming, 'back', false), readOption(incoming, 'visit', subjects, 'paramecium')))
+  const [reading, setReading] = useState<Reading>({ zoom: lens.current.zoom, visit: lens.current.visit, still: true, pixelsPerMicrometre: 0.13, slow: 1, times: 40 })
   const [paused, setPaused] = useState(false)
-  const [picked, setPicked] = useState<PartId | null>(null)
+  const [back, setBack] = useState(lens.current.back)
+  const [picked, setPicked] = useState<string | null>(null)
   const stage = useRef<HTMLDivElement>(null)
-  useShareableState({ state: { zoom: reading.zoom } })
+  useShareableState({ state: { zoom: reading.zoom, ...(reading.visit === 'paramecium' ? {} : { visit: reading.visit }), ...(back ? { back } : {}) } })
 
   const opening = reading.zoom < 0.1
   const station = nearestStation(reading.zoom)
-  const atCell = Math.abs(reading.zoom - 1) < 0.22
-  useEffect(() => { if (!atCell) setPicked(null) }, [atCell])
+  const still = reading.still && Math.abs(reading.zoom - Math.round(reading.zoom)) < 0.22
+  const place = !still ? null : station === 'paramecium' ? reading.visit : station === 'bacterium' || station === 'motor' ? station : null
+  useEffect(() => setPicked(null), [place])
 
   const go = useCallback((id: StationId, seconds?: number) => {
     setPicked(null)
@@ -36,6 +45,10 @@ export function PondDrop({ controls }: { controls: ExperienceControls }) {
     lens.current.paused = !paused
     setPaused(!paused)
   }
+  const turn = (value: boolean) => {
+    lens.current.back = value
+    setBack(value)
+  }
   useLens(stage, lens)
 
   const parts: Record<string, { title: string; text: string }> = {
@@ -44,14 +57,40 @@ export function PondDrop({ controls }: { controls: ExperienceControls }) {
     food: { title: tx('食物泡'), text: tx('吞下的细菌被包成一个个小泡，在身体里绕着走，边走边消化。颜色是为了看清加上去的。') },
     frontVacuole: { title: tx('伸缩泡'), text: tx('池水会不停渗进身体。它把多余的水收集起来，鼓满后一下子挤出体外，不然细胞会胀破。四周的细管是进水道。') },
     nucleus: { title: tx('大核'), text: tx('细胞日常的事由它管。草履虫有两种核：大核负责干活，旁边的小核留着繁殖用。') },
+    member: { title: tx('球面上的小细胞'), text: tx('每个小绿点都是一个细胞，带着两根鞭毛。大家一起往后划，整个球就一边滚一边往前走。') },
+    daughter: { title: tx('球里的小球'), text: tx('这是它的下一代。小球在里面长大，最后从母球里钻出来，自己去游。') },
+    eye: { title: tx('红色的眼点'), text: tx('它不是眼睛。多数人认为它像一块遮光板，替旁边感光的地方挡住一侧的光。身体边转边游，光一明一暗，它就知道光从哪边来。') },
+    leaf: { title: tx('叶绿体'), text: tx('和树叶里的一样，用阳光造养分。没有光的时候，它也能靠吸收水里的养料活下去。') },
+    lash: { title: tx('鞭毛'), text: tx('一根和身体差不多长的细鞭，每秒甩动约 41 次，带着身体边转边往前走。') },
+    glass: { title: tx('玻璃壳'), text: tx('硅藻给自己造一个玻璃盒子，上面开满细细的孔和纹，水和养分从这里进出。金褐色的是它造养分的地方。') },
+    star: { title: tx('星杆藻'), text: tx('每一根都是一个单独的细胞。它们头挨着头粘在一起，就成了一颗星。') },
+    drum: { title: tx('小环藻'), text: tx('圆圆的像个药盒，盖子套着盒子。边上一圈细纹是它的花边。') },
+    tail: back ? { title: tx('散开的鞭毛'), text: tx('马达一倒转，拧成一股的鞭毛就松开，各甩各的。细菌原地打滚，停下时已经换了方向。') }
+      : { title: tx('鞭毛束'), text: tx('每根都是硬硬的螺旋，自己不会弯来弯去。根部的马达带着它们一起转，拧成一股，就成了螺旋桨。') },
+    root: { title: tx('鞭毛的根'), text: tx('纤毛靠整根弯曲来划水，细菌的鞭毛却是从根上转。转动它的机器就嵌在细胞的皮里，只有约 50 纳米宽。') },
+    shell: { title: tx('细菌的身体'), text: tx('长约 2.5 微米，草履虫一口能吞下很多个。里面的小颗粒在造蛋白质，中间蓬松的一团是它的 DNA。') },
+    stator: { title: tx('十一个小轮子'), text: tx('它们嵌在膜里不动窝，只在原地打转。外面的质子挤进来时推着它转，像水推水车。小轮只会朝一个方向转。') },
+    ring: { title: tx('大轮'), text: tx('三十四片蛋白质围成一圈，边沿像齿轮。小轮咬着它的边，把它带着转。') },
+    signal: { title: tx('倒车的信号'), text: tx('细菌觉得方向不对，就派出这种粉色的小蛋白质。它们贴到大轮上，大轮收拢变形，小轮从外沿换到了内沿，大轮就倒着转。') },
+    rod: { title: tx('转轴'), text: tx('它和大轮连在一起，穿过两层膜和中间的细胞壁，把转动送到外面。') },
+    bearing: { title: tx('轴承'), text: tx('蓝色的圈固定在外膜和细胞壁上，自己不动，让轴在中间转。朝着你的一侧画成了透明的。') },
+    hook: { title: tx('挂钩'), text: tx('一段能弯的软管。轴是竖着转的，经过它拐个弯，外面的鞭毛就能朝后面转。') },
   }
-  const step = (by: number) => setPicked(order[(order.indexOf(picked ?? order[0]!) + by + order.length) % order.length]!)
+  const list = place ? order[place].filter(id => id !== 'signal' || back) : []
+  const shown = picked && list.includes(picked) ? picked : null
+  const step = (by: number) => setPicked(list[(list.indexOf(shown ?? list[0]!) + by + list.length) % list.length]!)
+  const names: Record<Subject, { title: string; text: string }> = {
+    paramecium: { title: tx('草履虫'), text: tx('只有一个细胞，长约 0.24 毫米，一秒能游 6 个身长。') },
+    volvox: { title: tx('团藻'), text: tx('约两千个小细胞手拉手，围成一个透明的球，一边滚一边游。里面的小球是它的孩子。') },
+    euglena: { title: tx('眼虫'), text: tx('有叶绿体，能像植物一样晒太阳；又有鞭毛，能像动物一样到处游。') },
+    diatom: { title: tx('硅藻'), text: tx('住在玻璃盒子里的藻类。地球上的光合作用，大约五分之一是硅藻做的。') },
+  }
 
   return (
-    <WorldStage id="pond-drop" label={tx('池塘一滴水')} controls={controls} shade={opening ? 'side' : 'ends'}>
-      <div ref={stage} className="pond-stage">
-        <Scene lens={lens} opening={opening} onRead={setReading} picked={picked} onPick={setPicked}
-          pins={atCell ? order.map(id => ({ id, label: parts[id]!.title })) : []} />
+    <WorldStage id="pond-drop" label={tx('池塘一滴水')} controls={controls} shade={opening || station === 'motor' ? 'side' : 'ends'}>
+      <div ref={stage} className="pond-stage" data-place={station}>
+        <Scene lens={lens} opening={opening} onRead={setReading} picked={shown} onPick={setPicked}
+          pins={list.map(id => ({ id, label: parts[id]!.title }))} />
       </div>
       {opening ? (
         <WorldTitle opening title={tx('池塘一滴水')} text={tx('水里那些一闪一闪的小点，是活的。')}>
@@ -59,42 +98,57 @@ export function PondDrop({ controls }: { controls: ExperienceControls }) {
         </WorldTitle>
       ) : (
         <>
-          {station === 'drop' && <WorldTitle title={tx('水面以下')} text={tx('小点是草履虫。越往里钻，时间就放得越慢，不然它们一眨眼就游走了。')} />}
-          {station === 'paramecium' && <WorldTitle title={tx('草履虫')} text={tx('只有一个细胞，长约 0.24 毫米，一秒能游 6 个身长。')} />}
+          {station === 'drop' && <WorldTitle title={tx('水面以下')} text={tx('小点是草履虫，绿色的球是团藻。越往里钻，时间就放得越慢，不然它们一眨眼就游走了。')} />}
+          {station === 'paramecium' && <WorldTitle {...names[reading.visit]} />}
           {station === 'cilia' && <WorldTitle title={tx('纤毛在划水')} text={tx('金色的正伸直了往后划，蓝色的正弯下身收回来，每秒约 31 次。每一根都比前一根晚一点点，连起来就是滚动的波。')} />}
+          {station === 'bacterium' && (back
+            ? <WorldTitle title={tx('散开，打个滚')} text={tx('根部的马达一倒转，拧成一股的鞭毛就散了。细菌原地翻滚，换个方向再走。')} />
+            : <WorldTitle title={tx('细菌带着螺旋桨')} text={tx('六根螺旋形的鞭毛拧成一股，每秒转约 130 圈，推着它往前走。纤毛靠弯，鞭毛靠转。')} />)}
+          {station === 'motor' && (back
+            ? <WorldTitle kicker={tx('由三份实测结构拼成')} title={tx('大轮倒着转了')} text={tx('小轮的转向一点没变。只是粉色的信号一到，大轮收拢，小轮从它的外沿换到了内沿。')} />
+            : <WorldTitle kicker={tx('由三份实测结构拼成')} title={tx('一台真的马达')} text={tx('十一个小轮咬着大轮的外沿，一起带着它转，每秒约 154 圈。金色的在转，蓝色的不动。')} />)}
           <Ruler reading={reading} />
-          <Transport label={tx('放大')} value={reading.zoom} min={0} max={lastStation} start={tx('水滴')} end={tx('纤毛')}
-            onChange={value => { zoomBy(lens.current, value - lens.current.zoom) }}
+          {station === 'paramecium' && <Tabs label={tx('看哪一种')} value={reading.visit} onChange={id => { setPicked(null); visit(lens.current, id) }} tabs={subjects.map(id => ({ id, label: names[id].title }))} />}
+          {(station === 'bacterium' || station === 'motor') && (
+            <Tabs label={tx('马达往哪边转')} value={back ? 'back' : 'on'} onChange={id => turn(id === 'back')} tabs={station === 'motor'
+              ? [{ id: 'on', label: tx('正转') }, { id: 'back', label: tx('倒转') }]
+              : [{ id: 'on', label: tx('前进') }, { id: 'back', label: tx('翻滚') }]} />
+          )}
+          <Transport label={tx('放大')} value={reading.zoom} min={0} max={lastStation} start={tx('水滴')} end={tx('马达')}
+            onChange={value => zoomTo(lens.current, value)}
             playing={!paused} onPlay={hold} playLabel={paused ? tx('继续') : tx('定格')} />
         </>
       )}
-      {picked && (
-        <Card title={parts[picked]!.title} onClose={() => setPicked(null)} closeLabel={tx('关闭')}
+      {shown && (
+        <Card title={parts[shown]!.title} onClose={() => setPicked(null)} closeLabel={tx('关闭')}
           onPrevious={() => step(-1)} onNext={() => step(1)} previousLabel={tx('上一个')} nextLabel={tx('下一个')}>
-          <p>{parts[picked]!.text}</p>
+          <p>{parts[shown]!.text}</p>
+          {shown === 'root' && <Action icon={ArrowsIn} onClick={() => go('motor')}>{tx('钻进去看马达')}</Action>}
         </Card>
       )}
       <ModeBar label={tx('放大到哪里')} value={station} onChange={id => go(id)} modes={[
         { id: 'drop', label: tx('水滴'), icon: Drop },
-        { id: 'paramecium', label: tx('草履虫'), icon: Slipper },
+        { id: 'paramecium', label: tx('住户'), icon: Slipper },
         { id: 'cilia', label: tx('纤毛'), icon: Waves },
+        { id: 'bacterium', label: tx('细菌'), icon: Pill },
+        { id: 'motor', label: tx('马达'), icon: GearSix },
       ]} />
       <Hint>{tx('拖动旋转 · 滚轮或双指放大')}</Hint>
       <Tools>
         {opening && <Tool icon={paused ? Play : Pause} label={paused ? tx('继续') : tx('定格')} onClick={hold} />}
-        <Tool icon={ArrowCounterClockwise} label={tx('转回来')} onClick={() => { lens.current.aimYaw = 0; lens.current.aimPitch = 0 }} />
+        <Tool icon={ArrowCounterClockwise} label={tx('转回来')} onClick={() => { lens.current.aimYaw = 0; lens.current.aimPitch = 0; lens.current.near = 0 }} />
       </Tools>
     </WorldStage>
   )
 
   /** The bar a microscope draws, with how much the picture is enlarged and slowed. */
   function Ruler({ reading: { pixelsPerMicrometre, times, slow } }: { reading: Reading }) {
-    const { micrometres, pixels } = scaleBar(pixelsPerMicrometre, 132)
-    const long = micrometres >= 1000
+    const { micrometres, pixels } = scaleBar(pixelsPerMicrometre, window.innerWidth < 480 ? 88 : 132)
+    const [length, unit] = micrometres >= 1000 ? [micrometres / 1000, tx('毫米')] : micrometres < 1 ? [micrometres * 1000, tx('纳米')] : [micrometres, tx('微米')]
     return (
       <div className="pond-ruler" data-experience-overlay="true">
         <span className="pond-bar" style={{ width: pixels }} />
-        <b>{long ? micrometres / 1000 : micrometres} {long ? tx('毫米') : tx('微米')}</b>
+        <b>{Math.round(length)} {unit}</b>
         <span>{tx('放大约')} {roundly(times).toLocaleString('en-US')} {tx('倍')}</span>
         <span>{slow < 1.25 ? tx('真实速度') : `${tx('放慢')} ${roundly(slow)} ${tx('倍')}`}</span>
       </div>
