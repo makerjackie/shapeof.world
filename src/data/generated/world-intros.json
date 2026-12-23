@@ -1465,8 +1465,8 @@
           },
           "url": "https://doi.org/10.34133/space.0035",
           "note": {
-            "zh": "舱段尺寸，还有构型图和部分照片。CC BY 4.0，画面没有改动。",
-            "en": "Module dimensions, configuration drawings and some photos. CC BY 4.0, unaltered."
+            "zh": "舱段尺寸、构型图与部分配图，CC BY 4.0。",
+            "en": "Module dimensions, configuration drawings and some figures, CC BY 4.0."
           }
         },
         {
@@ -1514,200 +1514,13 @@
         },
         {
           "label": {
-            "zh": "地球表面图：NASA「Blue Marble Next Generation」（2004 年 7 月）",
-            "en": "Earth surface: NASA Blue Marble Next Generation (July 2004)"
+            "zh": "NASA Earth Observatory — Blue Marble",
+            "en": "NASA Earth Observatory — Blue Marble"
           },
           "url": "https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/",
           "note": {
-            "zh": "Reto Stöckli 制作，NASA 地球观测站。NASA 影像，注明来源即可使用。",
-            "en": "By Reto Stöckli, NASA Earth Observatory. NASA imagery, free to use with credit."
-          }
-        },
-        {
-          "label": {
-            "zh": "全球云图：NASA「Blue Marble」（2002）",
-            "en": "Global clouds: NASA Blue Marble (2002)"
-          },
-          "url": "https://science.nasa.gov/earth/earth-observatory/the-blue-marble-true-color-global-imagery-at-1km-resolution/",
-          "note": {
-            "zh": "Reto Stöckli、Robert Simmon 制作，NASA 戈达德航天中心。NASA 影像，注明来源即可使用。不是当天的云。",
-            "en": "By Reto Stöckli and Robert Simmon, NASA Goddard. NASA imagery, free to use with credit. Not the clouds of that day."
-          }
-        },
-        {
-          "label": {
-            "zh": "近处的云：加那利群岛的云涡，NASA",
-            "en": "Nearby clouds: swirls by the Canary Islands, NASA"
-          },
-          "url": "https://science.nasa.gov/earth/earth-observatory/swirly-clouds-in-the-canaries-151216/",
-          "note": {
-            "zh": "Allison Nussbaum 制作，数据来自 VIIRS。NASA 影像，注明来源即可使用。",
-            "en": "By Allison Nussbaum, NASA Earth Observatory, using VIIRS data. NASA imagery, free to use with credit."
-          }
-        },
-        {
-          "label": {
-            "zh": "绕飞时的地面：红海海岸，国际空间站航天员拍摄",
-            "en": "Ground during the fly-around: Red Sea coast, by an ISS astronaut"
-          },
-          "url": "https://science.nasa.gov/earth/earth-observatory/red-sea-rainforests-148104/",
-          "note": {
-            "zh": "照片编号 ISS064-E-6296，NASA 约翰逊航天中心。NASA 影像，注明来源即可使用。",
-            "en": "Photograph ISS064-E-6296, NASA Johnson Space Center. NASA imagery, free to use with credit."
-          }
-        },
-        {
-          "label": {
-            "zh": "照片：从后方看空间站",
-            "en": "Photo: the station from behind"
-          },
-          "url": "https://commons.wikimedia.org/wiki/File:Rear_view_of_Tiangong_Space_Station.jpg",
-          "note": {
-            "zh": "中国载人航天工程办公室。CC BY 4.0，已缩小。",
-            "en": "China Manned Space Engineering Office. CC BY 4.0, resized."
-          }
-        },
-        {
-          "label": {
-            "zh": "照片：聂海胜在舱内锻炼",
-            "en": "Photo: Nie Haisheng exercising"
-          },
-          "url": "https://commons.wikimedia.org/wiki/File:Exercise_on_Tiangong.jpg",
-          "note": {
-            "zh": "中国载人航天工程办公室。CC BY 4.0，已缩小。",
-            "en": "China Manned Space Engineering Office. CC BY 4.0, resized."
-          }
-        },
-        {
-          "label": {
-            "zh": "照片：问天舱的柔性太阳翼",
-            "en": "Photo: the flexible solar array of Wentian"
-          },
-          "url": "https://commons.wikimedia.org/wiki/File:Wentian_solar_array.jpg",
-          "note": {
-            "zh": "中国载人航天工程办公室。CC BY 4.0，已缩小。",
-            "en": "China Manned Space Engineering Office. CC BY 4.0, resized."
-          }
-        },
-        {
-          "label": {
-            "zh": "照片：两个乘组在轨会师",
-            "en": "Photo: two crews meet in orbit"
-          },
-          "url": "https://commons.wikimedia.org/wiki/File:First_gathering_on_Tiangong.jpg",
-          "note": {
-            "zh": "中国载人航天工程办公室。CC BY 4.0，已缩小。",
-            "en": "China Manned Space Engineering Office. CC BY 4.0, resized."
-          }
-        },
-        {
-          "label": {
-            "zh": "照片：问天舱内",
-            "en": "Photo: inside Wentian"
-          },
-          "url": "https://commons.wikimedia.org/wiki/File:Interior_of_Wentian.jpg",
-          "note": {
-            "zh": "中国载人航天工程办公室。CC BY 4.0，已缩小。",
-            "en": "China Manned Space Engineering Office. CC BY 4.0, resized."
-          }
-        },
-        {
-          "label": {
-            "zh": "照片：天和舱展品的睡眠区",
-            "en": "Photo: sleeping quarters, Tianhe mock-up"
-          },
-          "url": "https://commons.wikimedia.org/wiki/File:Tianhe_core_module_mockup_interior_at_NMC_04.jpg",
-          "note": {
-            "zh": "Shujianyang 摄于中国国家博物馆。CC0。",
-            "en": "By Shujianyang at the National Museum of China. CC0."
-          }
-        },
-        {
-          "label": {
-            "zh": "照片：太空厨房展品",
-            "en": "Photo: space kitchen exhibit"
-          },
-          "url": "https://commons.wikimedia.org/wiki/File:Tianhe_core_module_interior_at_NMC_03.jpg",
-          "note": {
-            "zh": "Shujianyang 摄于中国国家博物馆。CC0。",
-            "en": "By Shujianyang at the National Museum of China. CC0."
-          }
-        },
-        {
-          "label": {
-            "zh": "照片：人系统研究机柜展品",
-            "en": "Photo: human-system research rack exhibit"
-          },
-          "url": "https://commons.wikimedia.org/wiki/File:Tianhe_core_module_interior_at_NMC_02.jpg",
-          "note": {
-            "zh": "Shujianyang 摄于中国国家博物馆。CC0。",
-            "en": "By Shujianyang at the National Museum of China. CC0."
-          }
-        },
-        {
-          "label": {
-            "zh": "照片：天和舱显示屏展品",
-            "en": "Photo: Tianhe display exhibit"
-          },
-          "url": "https://commons.wikimedia.org/wiki/File:Tianhe_core_module_interior_at_NMC_01.jpg",
-          "note": {
-            "zh": "Shujianyang 摄于中国国家博物馆。CC0。",
-            "en": "By Shujianyang at the National Museum of China. CC0."
-          }
-        },
-        {
-          "label": {
-            "zh": "视频截图：天和舱在地面",
-            "en": "Video still: Tianhe on the ground"
-          },
-          "url": "https://commons.wikimedia.org/wiki/File:Review_the_wonderful_moments_of_Tianhe_core_cabin_mission_in_120_seconds.webm",
-          "note": {
-            "zh": "中国新闻社。CC BY 3.0，已缩小。",
-            "en": "China News Service. CC BY 3.0, resized."
-          }
-        },
-        {
-          "label": {
-            "zh": "视频截图：神舟十二号乘组进入天和舱",
-            "en": "Video still: the Shenzhou-12 crew enters Tianhe"
-          },
-          "url": "https://commons.wikimedia.org/wiki/File:%E7%A5%9E%E8%88%9F%E5%8D%81%E4%BA%8C%E5%8F%B73%E5%90%8D%E8%88%AA%E5%A4%A9%E5%91%98%E9%A1%BA%E5%88%A9%E8%BF%9B%E9%A9%BB%E5%A4%A9%E5%92%8C%E6%A0%B8%E5%BF%83%E8%88%B11.png",
-          "note": {
-            "zh": "中国新闻社。CC BY 3.0，已缩小。",
-            "en": "China News Service. CC BY 3.0, resized."
-          }
-        },
-        {
-          "label": {
-            "zh": "视频截图：神舟十四号乘组进入问天舱",
-            "en": "Video still: the Shenzhou-14 crew enters Wentian"
-          },
-          "url": "https://commons.wikimedia.org/wiki/File:%E7%A5%9E%E8%88%9F%E5%8D%81%E5%9B%9B%E5%8F%B7%E8%88%AA%E5%A4%A9%E5%91%98%E4%B9%98%E7%BB%84%E9%A1%BA%E5%88%A9%E8%BF%9B%E5%85%A5%E9%97%AE%E5%A4%A9%E5%AE%9E%E9%AA%8C%E8%88%B12.png",
-          "note": {
-            "zh": "中国新闻社。CC BY 3.0，已缩小。",
-            "en": "China News Service. CC BY 3.0, resized."
-          }
-        },
-        {
-          "label": {
-            "zh": "视频截图：神舟十四号乘组进入梦天舱",
-            "en": "Video still: the Shenzhou-14 crew enters Mengtian"
-          },
-          "url": "https://commons.wikimedia.org/wiki/File:%E2%80%9C%E6%A2%A6%E5%A4%A9%E3%80%81%E9%97%AE%E5%A4%A9%EF%BC%8C%E5%A4%A9%E5%AE%AB%E6%A2%A6%E5%9C%86%EF%BC%81%E2%80%9D%E7%82%B9%E8%B5%9E%E7%A5%9D%E8%B4%BA%E7%A5%9E%E8%88%9F%E5%8D%81%E5%9B%9B%E5%8F%B7%E8%88%AA%E5%A4%A9%E5%91%98%E8%BF%9B%E5%85%A5%E6%A2%A6%E5%A4%A9%E8%88%B1%EF%BC%812.png",
-          "note": {
-            "zh": "中国新闻社。CC BY 3.0，已缩小。",
-            "en": "China News Service. CC BY 3.0, resized."
-          }
-        },
-        {
-          "label": {
-            "zh": "视频截图：梦天舱内",
-            "en": "Video still: inside Mengtian"
-          },
-          "url": "https://commons.wikimedia.org/wiki/File:%E2%80%9C%E6%A2%A6%E5%A4%A9%E2%80%9D%E6%9D%A5%E5%95%A6%EF%BC%81%E9%99%A4%E4%BA%86%E5%AE%9E%E9%AA%8C%E6%9F%9C%E8%BF%98%E5%B8%A6%E4%BA%86%E2%80%9C%E5%88%92%E8%88%B9%E6%9C%BA%E2%80%9D1.png",
-          "note": {
-            "zh": "中国新闻社。CC BY 3.0，已缩小。画面上标有中国载人航天工程办公室。",
-            "en": "China News Service. CC BY 3.0, resized. The picture carries the name of the China Manned Space Engineering Office."
+            "zh": "地球贴图。云层和大气为示意。",
+            "en": "Earth texture. Clouds and atmosphere are illustrative."
           }
         }
       ],
@@ -1915,8 +1728,8 @@
             "en": "What is illustrative"
           },
           "body": {
-            "zh": "陨石的样子、云、火球和尘柱的外形、天空的红光、每个地点的地貌和植物，都是画出来的。恐龙模型是通用低面数模型，只代表大致类群。坑的起伏、光照和降温曲线在论文给的数值之间拟合。当天几点钟、有没有月亮，没有人知道。声音也是示意：太空里本来没有声音，恐龙怎么叫也没有人知道。",
-            "en": "The look of the asteroid, clouds, fireball and debris, the red sky, and the scenery and plants at each place are drawn. The dinosaurs are generic low-detail models that stand for broad groups only. Crater shape, light and cooling are fitted between published values. Nobody knows the hour, or whether there was a moon. The sounds are illustrative too: space is silent, and nobody knows how dinosaurs called."
+            "zh": "陨石的样子、云、火球和尘柱的外形、天空的红光、每个地点的地貌和植物，都是画出来的。恐龙模型是通用低面数模型，只代表大致类群。坑的起伏、光照和降温曲线在论文给的数值之间拟合。当天几点钟、有没有月亮，没有人知道。声音多数由 AI 生成，不是现场录音：太空里本来没有声音，恐龙怎么叫也没有人知道。",
+            "en": "The look of the asteroid, clouds, fireball and debris, the red sky, and the scenery and plants at each place are drawn. The dinosaurs are generic low-detail models that stand for broad groups only. Crater shape, light and cooling are fitted between published values. Nobody knows the hour, or whether there was a moon. Most of the sounds are AI-generated, not recordings: space is silent, and nobody knows how dinosaurs called."
           }
         }
       ],

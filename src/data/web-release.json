@@ -1,9 +1,8 @@
 {
-  "version": "2026.12.23.3",
+  "version": "2026.12.23.4",
   "date": "2026-12-23",
   "changelogIds": [
-    "2026-12-23-solar-system",
-    "2026-12-23-typhoon-sea",
-    "2026-12-23-header"
+    "2026-12-23-black-hole",
+    "2026-12-23-credits"
   ]
 }

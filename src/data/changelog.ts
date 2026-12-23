@@ -24,6 +24,24 @@ export type ChangelogRelease = {
 
 export const changelogReleases: readonly ChangelogRelease[] = [
   {
+    id: '2026-12-23-black-hole',
+    date: '2026-12-23',
+    title: '黑洞翻新：从一团模糊的光里，看清它',
+    titleEn: 'Black hole rebuilt: from a blur of light to a clear view',
+    body: '先看见 2019 年第一张黑洞照片那样模糊的光，再一点点看清。让光走直线，光环当场倒成一张平盘。拿掉气体，看银河怎样被它弯成一圈。最后坐飞船靠近，看你的时间慢了多少。',
+    bodyEn: 'Start with a glow as blurred as the first black hole picture of 2019, then watch it sharpen. Make light travel straight and the arch falls into a flat disc. Take the gas away and see the Milky Way bent into a ring. Then fly close and see how much your clock slows.',
+    worldIds: ['black-hole-flyby'],
+    majorUpdateWorldIds: ['black-hole-flyby'],
+  },
+  {
+    id: '2026-12-23-credits',
+    date: '2026-12-23',
+    title: '照片都写明了作者和许可',
+    titleEn: 'Every photo now names its author and licence',
+    body: '重新核对了一百多张别人拍的照片和地图，补全作者、许可和原始链接，改正了几处写错的地方。在每个世界的「内容与资料」里能看到。',
+    bodyEn: 'We checked more than a hundred borrowed photos and maps, filled in authors, licences and links to the originals, and corrected a few mistakes. Open the sources of any world to see them.',
+  },
+  {
     id: '2026-12-23-solar-system',
     date: '2026-12-23',
     title: '太阳系翻新：全家福，真距离，谁离地球最近',
