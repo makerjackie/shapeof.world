@@ -1,0 +1,141 @@
+olfactory_bulb|olfactory bulb|嗅球|lobe
+anterior_olfactory_nucleus|anterior olfactory nucleus|前嗅核|lobe
+piriform_region|piriform region|梨状区|limbic
+frontal_agranular_insular_cortex_area_Fl|frontal agranular insular cortex|额无颗粒岛叶皮质|insula
+temporal_agranular_insular_cortex_area_Tl|temporal agranular insular cortex|颞无颗粒岛叶皮质|insula
+head_of_caudate|head of caudate nucleus|尾状核头|basal
+body_of_caudate|body of caudate nucleus|尾状核体|basal
+tail_of_caudate|tail of caudate nucleus|尾状核尾|basal
+putamen|putamen|壳核|basal
+posteroventral_putamen|posteroventral putamen|壳核后腹部|basal
+nucleus_accumbens|nucleus accumbens|伏隔核|basal
+external_segment_of_globus_pallidus|external globus pallidus|苍白球外侧部|basal
+internal_segment_of_globus_pallidus|internal globus pallidus|苍白球内侧部|basal
+claustrum|claustrum|屏状核|basal
+basal_forebrain|basal forebrain|基底前脑|basal
+septal_nuclei|septal nuclei|隔核|limbic
+amygdaloid_complex|amygdaloid complex|杏仁复合体|limbic
+anterior_amygdaloid_area|anterior amygdaloid area|杏仁前区|limbic
+central_nuclear_group|central nuclei of amygdala|杏仁中央核群|limbic
+lateral_nucleus|lateral nucleus of amygdala|杏仁外侧核|limbic
+basolateral_nucleus_basal_nucleus|basolateral nucleus of amygdala|杏仁基底外侧核|limbic
+basomedial_nucleus_accessory_basal_nucleus|basomedial nucleus of amygdala|杏仁基底内侧核|limbic
+anterior_cortical_nucleus|anterior cortical nucleus of amygdala|杏仁前皮质核|limbic
+posterior_cortical_nucleus|posterior cortical nucleus of amygdala|杏仁后皮质核|limbic
+medial_nucleus|medial nucleus of amygdala|杏仁内侧核|limbic
+amygdalohippocampal_area|amygdalohippocampal area|杏仁海马区|limbic
+bed_nucleus_of_stria_terminalis|bed nucleus of stria terminalis|终纹床核|limbic
+thalamus|thalamus|丘脑|thalamus
+anterior_nuclear_complex_of_thalamus|anterior nuclei of thalamus|丘脑前核群|thalamus
+lateral_dorsal_nucleus_of_thalamus|lateral dorsal nucleus of thalamus|丘脑背外侧核|thalamus
+mediodorsal_nucleus_of_thalamus|mediodorsal nucleus of thalamus|丘脑背内侧核|thalamus
+reuniens_nucleus_medioventral_nucleus_of_thalamus|nucleus reuniens of thalamus|丘脑连结核|thalamus
+lateral_posterior_nucleus_of_thalamus|lateral posterior nucleus of thalamus|丘脑外侧后核|thalamus
+pulvinar_of_thalamus|pulvinar|丘脑枕|thalamus
+ventral_anterior_nucleus_of_thalamus|ventral anterior nucleus of thalamus|丘脑腹前核|thalamus
+ventral_lateral_nucleus_of_thalamus|ventral lateral nucleus of thalamus|丘脑腹外侧核|thalamus
+ventral_posterior_lateral_nucleus|ventral posterolateral nucleus of thalamus|丘脑腹后外侧核|thalamus
+ventral_posterior_medial_nucleus|ventral posteromedial nucleus of thalamus|丘脑腹后内侧核|thalamus
+dorsal_lateral_geniculate_nucleus|lateral geniculate nucleus|外侧膝状体核|thalamus
+medial_geniculate_nuclei|medial geniculate nuclei|内侧膝状体核|thalamus
+centromedian_nucleus_of_thalamus|centromedian nucleus of thalamus|丘脑中央中核|thalamus
+parafascicular_nucleus_of_thalamus|parafascicular nucleus of thalamus|丘脑束旁核|thalamus
+midline_nuclear_complex|midline nuclei of thalamus|丘脑中线核群|thalamus
+habenular_nuclei|habenular nuclei|缰核|thalamus
+pineal_body|pineal gland|松果体|gland
+zona_incerta|zona incerta|未定带|thalamus
+supraoptic_region_of_HTH|supraoptic region of hypothalamus|下丘脑视上区|hypo
+preoptic_region_of_HTH|preoptic region of hypothalamus|下丘脑视前区|hypo
+tuberal_region_of_HTH|tuberal region of hypothalamus|下丘脑结节区|hypo
+mammillary_region_of_HTH|mammillary region of hypothalamus|下丘脑乳头体区|hypo
+hypothalamus|hypothalamus|下丘脑|hypo
+subthalamic_nucleus|subthalamic nucleus|底丘脑核|basal
+white_matter_of_forebrain|white matter of forebrain|前脑白质|white
+anterior_commissure|anterior commissure|前连合|white
+corpus_callosum|corpus callosum|胼胝体|white
+fornix|fornix|穹窿|white
+mammillothalamic_tract|mammillothalamic tract|乳头丘脑束|white
+optic_tract|optic tract|视束|white
+optic_radiation|optic radiation|视辐射|white
+olfactory_tract|olfactory tract|嗅束|white
+anterior_horn_of_lateral_ventricle|anterior horn of lateral ventricle|侧脑室前角|water
+body_of_lateral_ventricle|body of lateral ventricle|侧脑室体部|water
+atrium_of_lateral_ventricle|atrium of lateral ventricle|侧脑室三角区|water
+posterior_horn_of_lateral_ventricle|posterior horn of lateral ventricle|侧脑室后角|water
+inferior_horn_of_lateral_ventricle|inferior horn of lateral ventricle|侧脑室下角|water
+third_ventricle|third ventricle|第三脑室|water
+cerebral_aqueduct|cerebral aqueduct|中脑水管|water
+fourth_ventricle|fourth ventricle|第四脑室|water
+central_canal_of_medulla_oblongata|central canal of medulla|延髓中央管|water
+cerebellar_vermis|vermis of cerebellum|小脑蚓|cerebellum
+paravermis_of_cerebellum|paravermis of cerebellum|小脑蚓旁区|cerebellum
+lateral_hemisphere_of_cerebellum|hemisphere of cerebellum|小脑半球|cerebellum
+cerebellar_deep_nuclei|deep cerebellar nuclei|小脑深部核团|cerebellum
+white_matter_of_hindbrain|white matter of hindbrain|后脑白质|white
+primary_motor_cortex|precentral gyrus|中央前回|frontal
+superior_frontal_gyrus|superior frontal gyrus|额上回|frontal
+middle_frontal_gyrus|middle frontal gyrus|额中回|frontal
+inferior_frontal_gyrus_triangular_part|inferior frontal gyrus, triangular part|额下回三角部|frontal
+inferior_frontal_gyrus_opercular_part|inferior frontal gyrus, opercular part|额下回岛盖部|frontal
+gyrus_rectus_straight_gyrus|straight gyrus|直回|frontal
+medial_orbital_gyrus|medial orbital gyrus|眶内侧回|frontal
+anterior_intermediate_orbital_gyrus|anterior orbital gyrus|眶前回|frontal
+posterior_intermediate_orbital_gyrus|posterior orbital gyrus|眶后回|frontal
+lateral_orbital_gyrus|lateral orbital gyrus|眶外侧回|frontal
+paracentral_lobule_rostral_part|paracentral lobule, front part|中央旁小叶前部|frontal
+frontal_operculum|frontal operculum|额叶岛盖|frontal
+rostral_gyrus|rostral gyrus|吻侧回|frontal
+frontomarginal_gyrus|frontomarginal gyrus|额缘回|frontal
+frontal_pole|frontal pole|额极|frontal
+paracingulate_gyrus|paracingulate gyrus|旁扣带回|frontal
+postcentral_gyrus|postcentral gyrus|中央后回|parietal
+supraparietal_lobule|superior parietal lobule|顶上小叶|parietal
+supramarginal_gyrus|supramarginal gyrus|缘上回|parietal
+angular_gyrus|angular gyrus|角回|parietal
+precuneus|precuneus|楔前叶|parietal
+paracentral_lobule_caudal_part|paracentral lobule, rear part|中央旁小叶后部|parietal
+parietal_operculum|parietal operculum|顶叶岛盖|parietal
+superior_temporal_gyrus|superior temporal gyrus|颞上回|temporal
+middle_temporal_gyrus|middle temporal gyrus|颞中回|temporal
+inferior_temporal_gyrus|inferior temporal gyrus|颞下回|temporal
+occipitotemporal_fusiform_gyrus_temporal_part|fusiform gyrus, temporal part|梭状回颞部|temporal
+transverse_temporal_gyrus_Heschls_gyrus|transverse temporal gyrus|颞横回|temporal
+planum_temporale|planum temporale|颞平面|temporal
+temporal_pole|temporal pole|颞极|temporal
+planum_polare|planum polare|极平面|temporal
+perirhinal_gyrus_rostral_part_of_FuGt|perirhinal gyrus|嗅周回|temporal
+occipital_pole|occipital pole|枕极|occipital
+cuneus|cuneus|楔叶|occipital
+lingual_gyrus_medial_occipitotemporal_gyrus|lingual gyrus|舌回|occipital
+lateral_occipitotemporal_fusiform_gyrus_occipital_part|fusiform gyrus, occipital part|梭状回枕部|occipital
+inferior_occipital_gyrus|inferior occipital gyrus|枕下回|occipital
+superior_occipital_gyrus|superior occipital gyrus|枕上回|occipital
+cingulate_gyrus_rostral_anterior_part|cingulate gyrus, front part|扣带回前部|limbic
+cingulate_gyrus_caudal_posterior_part|cingulate gyrus, rear part|扣带回后部|limbic
+ingulo_parahippocampal_isthmus|isthmus of cingulate gyrus|扣带回峡|limbic
+subcallosal_gyrus_parolfactory_gyrus|subcallosal gyrus|胼胝体下回|limbic
+anterior_parahippocampal_gyrus|parahippocampal gyrus, front part|海马旁回前部|limbic
+posterior_parahippocampal_gyrus|parahippocampal gyrus, rear part|海马旁回后部|limbic
+gyrus_ambiens|gyrus ambiens|环周回|limbic
+lateral_olfactory_gyrus|lateral olfactory gyrus|外侧嗅回|limbic
+head_of_hippocampus|head of hippocampus|海马头|hippo
+body_of_hippocampus|body of hippocampus|海马体|hippo
+tail_of_hippocampus|tail of hippocampus|海马尾|hippo
+long_insular_gyri|long insular gyri|岛长回|insula
+short_insular_gyri|short insular gyri|岛短回|insula
+limen_insula|limen insulae|岛阈|insula
+pretectal_region|pretectal region|顶盖前区|stem
+substantia_nigra|substantia nigra|黑质|nigra
+red_nucleus|red nucleus|红核|nigra
+superior_colliculus|superior colliculus|上丘|stem
+inferior_colliculus|inferior colliculus|下丘|stem
+midbrain_tegmentum|tegmentum of midbrain|中脑被盖|stem
+cerebral_peduncle_crus_cerebri|cerebral peduncle|大脑脚|stem
+superior_cerebellar_peduncle_brachium_conjunctivum|superior cerebellar peduncle|小脑上脚|white
+middle_cerebellar_peduncle|middle cerebellar peduncle|小脑中脚|white
+inferior_cerebellar_peduncle|inferior cerebellar peduncle|小脑下脚|white
+basilar_part_of_pons|basilar part of pons|脑桥基底部|stem
+pontine_tegmentum|tegmentum of pons|脑桥被盖|stem
+pyramidal_part_of_medulla_oblongata|pyramid of medulla|延髓锥体|stem
+tegmentum_of_medulla_oblongata|tegmentum of medulla|延髓被盖|stem
+inferior_olive|inferior olive|下橄榄核|stem

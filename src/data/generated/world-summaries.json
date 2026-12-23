@@ -830,16 +830,16 @@
     "posterMobile": "/assets/posters/mobile/human-atlas.webp",
     "posterDesktop": "/assets/posters/desktop/human-atlas.webp",
     "title": "人体可以一件一件拆开",
-    "posterTitle": "把人体拆成两千多个零件",
-    "posterHook": "皮肤、肌肉、血管、内脏、骨骼，一层层脱开；再把两千多件全部摊平，点一件就知道它是谁。",
-    "question": "身体里的器官、骨骼和血管，究竟怎样叠在一起？",
+    "posterTitle": "一女一男，拆成四千多件",
+    "posterHook": "皮肤、肌肉、血管、内脏、骨骼，一层层脱开；横着切、竖着切，看见里面；再把心脏、大脑、子宫拿到眼前剖开。",
+    "question": "身体里的器官、骨骼和血管，究竟怎样叠在一起？女性和男性，差别在哪里？",
     "topicLabel": "人体",
     "translations": {
       "en": {
         "title": "The body can be taken apart, piece by piece",
-        "posterTitle": "A body taken apart into two thousand pieces",
-        "posterHook": "Peel away skin, muscle, vessels and organs down to the bones, then lay out more than two thousand pieces and tap any of them for its name.",
-        "question": "How do organs, bones, and vessels actually stack inside the body?",
+        "posterTitle": "A woman and a man, taken apart into nearly 4,500 pieces",
+        "posterHook": "Peel away skin, muscle, vessels and organs down to the bones. Slice level or lengthwise and look inside. Then open a heart, a brain or a uterus up close.",
+        "question": "How do organs, bones and vessels actually stack inside the body? And where do women and men differ?",
         "topicLabel": "Human body"
       }
     },
