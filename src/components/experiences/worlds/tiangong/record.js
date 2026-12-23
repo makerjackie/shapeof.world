@@ -1,11 +1,12 @@
 // One shared register for interactive references and the production notes.
-import {manual,hardwarePaper,lifeSource,imechSource,siaSource} from './rack-guide.js'
+import {manual,deckSource,hardwarePaper,lifeSource,imechSource,siaSource} from './rack-guide.js'
 const cm='https://www.cmse.gov.cn/'
 const repo='https://commons.wikimedia.org/wiki/File:'
 export const original=cm+'dmt/tj/tkyxz/202311/t20231127_54721.html'
 // Each stop is tied to text evidence as well as a separately qualified
 // image. Hardware existence never proves its coordinates in orbit.
 export const evidence={
+ technology:['中国载人航天 · 梦天地板侧的航天基础试验机柜与斯特林装置',deckSource],
  junction:['中国科学 · 天宫空间站，图 1 和 5。节点舱位置与两侧停泊口','https://dds.sciengine.com/cfs/files/pdfs/view/1674-7259/0E800D939FA94C6D9C1DCE3EA6D73701.pdf#page=3'],
  connections:['人民网 · 天和对接口、停泊口和出舱口的用途','https://finance.people.com.cn/n1/2018/1024/c1004-30358912.html'],
  layout:['天和的五个组成部分与六个功能区',cm+'xwzx/202604/t20260429_57436.html'],
@@ -112,6 +113,7 @@ export function records(){
  return '<p>还原 2023 年 10 月 30 日神舟十六号撤离后的三舱两船。神舟十七号在前方，天舟六号在后方。多飞的两圈指绕地球飞行的圈次。</p>'+
  '<p>问天的 22 个标准载荷接口和梦天的 37 个舱外载荷安装工位见发射时的公开资料。图中按 2019 年方案示意接口分布，未画全梦天的工位。载荷转移机构的转向范围有记录，转轴、导轨、舱门滑动方向和各动作的时间为示意。</p>'+
  '<p>神舟十六号的公开资料记载了 12 把对接锁和直径约 80 厘米的通道。图中以此说明主动和被动两侧怎样接合。对接环外径、锁具、导向件和密封圈形状均为示意。实验舱转位后接在侧向停泊口，模型简化了两类接口的差别。</p>'+
+ '<p>梦天的航天基础试验机柜位于靠近节点舱一端的地板侧。漫游时点选才显示柜面剖视。载荷单元的宽度、高度和深度取自 2019 年手册。柜体朝向、管线和盖板为示意。实物照与在轨装载可能不同。</p>'+
  '<p>天舟系列设计图标注的翼展为 14.919 米，每侧有三块半刚性翼板。天舟六号改动了货物舱后锥段和推进舱，模型沿用系列太阳翼尺寸。神舟十七号翼展按约 17 米绘制，参考神舟十一号数据和绕飞照片。两艘飞船的发动机及附件未逐件核实。</p>'+
  '<p>三舱的长度和最大直径取自公开资料。太阳翼的安装位置、机械臂姿态、天线、舱体标识和材质按照片估算。看不清的部件可能省略。建造历程只展示几个关键时刻，省略部分来访飞船和姿态机动。拆分间距、切面、轨迹、光照和摄影参数均为示意。</p><p>舱内汇集不同时期的记录。照片可核实局部外观，展品仅作造型参考，文献可核实用途。模型中的设备位置、外形细节、屏幕读数、布线和物资摆放均为推演。照片的证据范围标在各设备卡上。</p>'+
  '<p>天和、问天、梦天和节点舱的 360° 固定视点均为三维复原。光照为示意。绕飞摄影使用国际空间站拍摄的红海图像作为合成背景，不能据此判断神舟十六号拍照时飞经的地点。</p>'+

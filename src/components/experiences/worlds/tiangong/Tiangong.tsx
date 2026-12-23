@@ -21,7 +21,7 @@ export function Tiangong({ controls }: { controls: ExperienceControls }) {
     part: readNumber(incoming, 'part', -1, { min: -1, max: 6 }),
     step: readNumber(incoming, 'step', 0, { min: 0, max: 5 }),
     room: readNumber(incoming, 'room', 0, { min: 0, max: 3 }),
-    item: readNumber(incoming, 'item', -1, { min: -1, max: 8 }),
+    item: readNumber(incoming, 'item', -1, { min: -1, max: 9 }),
     unit: readNumber(incoming, 'unit', -1, { min: -1, max: 4 }),
   }))
   // A language change mounts the stage again and returns to the same place.

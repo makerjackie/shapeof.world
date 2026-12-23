@@ -1,6 +1,6 @@
 import {Matrix3,Matrix4,Quaternion,Vector3} from 'three'
 
-// Reference views for two uncropped images in the gallery. Fit a perspective
+// Reference views for uncropped images in the gallery. Fit a perspective
 // camera to visible contours only. The rotations are local viewing aids,
 // never attitude records or recovered flight-camera intrinsics.
 function frame(eye,aim,vertical,width,height,focal){
@@ -11,6 +11,9 @@ function frame(eye,aim,vertical,width,height,focal){
  }
 }
 export const referenceViews={
+ // Figure 17 is a portrait of the rack, not a shot of the installed bay.
+ // Fit the front plate seams in the separate +Z-facing inspection view.
+ technology:frame([.0252,.315,1.7436],[.0275,.0107,0],[-.00143,.98510,-.17196],453,660,649.1),
  // CMSEO Wentian solar array. Roots, tips, transverse bands and the canister.
  array:frame([15.394,5.465,-3.177],[18.836,-2.177,-9],[.852,.501,-.153],1500,712,725.5),
  // CNS Mengtian footage. Door frame, circular window and low stowage.

@@ -4,7 +4,9 @@ export const manual='https://www.cmse.gov.cn/gfgg/201904/P020200225328481496691.
 function model(page,figure,upper,lower,description){
  return {page,figure:'5.'+figure,url:manual+'#page='+page,upper,lower,description}
 }
+export const deckSource='https://www.cmse.gov.cn/xwzx/202304/t20230403_53217.html'
 export const guide={
+ technology:model(46,13,'基础型单元 · 高 160 毫米','两倍型单元 · 高 331 毫米','每个单元宽 440 毫米、深 600 毫米。拉出一高一矮两只抽屉，看看它们各占几格。手册还列有 502 毫米高的三倍型，实物照中未辨认出这种单元。'),
  human:model(19,1,'医学样本与信息管理','运动与视功能测量','展品与手册均采用两列布局。手册还画有展开的工作台和外接屏。这里以柜门合拢时的展品为主要参考。'),
  levitate:model(39,10,'无容器实验平台','真空加压与控制模块','电场可把样品托在实验区中央。上部圆形实验平台与下部模块的组合参考手册，省略内部电极。'),
  sample:model(51,15,'样本处理与离心机','悬浮实验台','柜子上部处理医学样本，下部的悬浮实验台减小振动干扰。两项功能装在同一台柜内。'),
@@ -31,6 +33,7 @@ function casing(part,description){
  return {url:hardwarePaper,label:'图 1'+part+' · 机柜实物',description,alternate:true}
 }
 export const photographed={
+ technology:{url:deckSource,label:'工程办 · 安装区域与用途',description:'看两列抽屉的高度和成对的把手。左下角标有斯特林热电转换试验装置。图中排列只代表这个实物样例。'},
  bio:casing('a','按柜顶铭牌和手册识别。有多列单元与管线。2026 年论文图 1a、1b 的图注与铭牌疑似对调。'),
  plant:casing('b','双窗对应通用生物培养模块。论文图注与铭牌冲突，按铭牌、手册和央视画面归入生命生态柜。'),
  fluid:casing('c','面板中间有两只横向拉手，管线集中在下部。以力学所和论文两处实物照共同核对。'),

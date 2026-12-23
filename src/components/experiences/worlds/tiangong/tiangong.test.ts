@@ -12,6 +12,10 @@ import { lockCount, passageDiameter, port } from './docking.js'
 import { wentianSites } from './wentian.js'
 import { cropProjection, referenceViews } from './reference-views.js'
 import { landmarks } from './landmarks.js'
+import { deckStudy, payloadSize, payloadUnits, technologyRack } from './technology-rack.js'
+import { album } from './album.js'
+import { equipment } from './equipment.js'
+import { guide } from './rack-guide.js'
 
 const chinese = /[一-鿿]/
 const materials = {
@@ -246,6 +250,68 @@ describe('Tiangong', () => {
     expect(at(1).max.y).toBeLessThan(-2.1)
   })
 
+  it('uses the handbook payload dimensions and the photographed drawer combination', () => {
+    expect(payloadSize).toEqual({ width: .44, depth: .6, heights: [.16, .331, .502] })
+    for (const side of [-1, 1]) {
+      const column = payloadUnits.filter(p => p.x * side > 0)
+      expect(column.map(p => p.size)).toEqual(side < 0 ? [1, 1, 2, 1, 2] : [1, 2, 2, 1, 1])
+      expect(column.reduce((s, p) => s + p.size, 0)).toBe(7)
+      for (const [i, p] of column.entries()) {
+        expect(p.height).toBeCloseTo(payloadSize.heights[p.size - 1])
+        if (i > 0) {
+          const prev = column[i - 1]
+          expect(prev.y - p.y - (prev.height + p.height) / 2).toBeCloseTo(.011)
+        }
+      }
+    }
+    const stirling = payloadUnits.filter(p => p.stirling)
+    expect(stirling).toHaveLength(1)
+    expect(stirling[0].x).toBeLessThan(0)
+    expect(stirling[0].y).toBeLessThan(-.42)
+    expect(stirling[0].draw).toBe(0)
+  })
+
+  it('leaves older share links intact and reveals the test rack only on the node end of the deck', () => {
+    const item = equipment[2][9]
+    expect(equipment[2][8].type).toBe('freight')
+    expect(item.type).toBe('technology')
+    expect(album[item.album][0]).toBe('fig17')
+    expect(guide.technology.page).toBe(46)
+    const m = { ...materials, ivory: [16, 17], frame: 18, shell: 19, brass: 20, mat: 21, line: 22 }
+    const panel = deckStudy(new Group(), m, () => {}, item)
+    const b = new Box3().setFromObject(panel, true)
+    expect(b.min.z).toBeGreaterThan(2.16)
+    expect(b.max.z).toBeLessThan(3.24)
+    expect(b.min.y).toBeGreaterThan(-1.082)
+    expect(b.max.y).toBeLessThan(-.85)
+    expect(Math.max(-b.min.x, b.max.x)).toBeLessThan(.85)
+    expect(panel.children[0].getWorldDirection(new Vector3()).y).toBeCloseTo(1, 6)
+
+    const scene = technologyRack(new Group(), m, () => {}, item.name, true)
+    if (!('stage' in scene)) throw Error('Missing test-rack study')
+    for (const f of [0, .2, .5, .8, 1, 0]) {
+      scene.stage(f)
+      const [frame, single, double] = scene.pieces
+      const a = new Box3().setFromObject(single, true)
+      const b = new Box3().setFromObject(double, true)
+      for (const [index, part] of [a, b].entries()) {
+        expect(part.max.x - part.min.x).toBeCloseTo(.44, 5)
+        expect(part.max.y - part.min.y).toBeCloseTo(index ? .331 : .16, 5)
+        expect(part.min.z).toBeCloseTo(scene.pieces[index + 1].position.z - .6, 5)
+        const marks = scene.guides[index]
+        expect(marks.visible).toBe(part.min.z - frame.position.z > .002)
+        if (marks.visible) {
+          const bounds = new Box3().setFromObject(marks, true)
+          expect(bounds.min.z).toBeGreaterThan(frame.position.z)
+          expect(bounds.max.z).toBeLessThan(part.min.z)
+        }
+        if (f === 1) expect(part.min.z).toBeGreaterThan(frame.position.z)
+        if (f === 0) expect(part.min.z).toBeCloseTo(-.6, 5)
+      }
+      expect(a.intersectsBox(b)).toBe(false)
+    }
+  })
+
   it('tells the assembly in date order', () => {
     const dates = stops.map(([date]) => date)
     expect(dates).toEqual([...dates].sort())
@@ -265,9 +331,12 @@ describe('Tiangong', () => {
       ...[...html.matchAll(/(?:aria-label|title|alt)="([^"]+)"/g)].map(match => match[1]),
     ].filter(text => chinese.test(text))
     written.push(...copy.items.flatMap(item => [item.name, item.text, item.stat]).filter(s => chinese.test(s)))
-    for (const clue of [...landmarks.array, ...landmarks.freight]) {
+    for (const clue of [...landmarks.array, ...landmarks.freight, ...landmarks.technology]) {
       written.push(clue.title, clue.seen, clue.limit)
     }
+    const tech = equipment[2][9]
+    const unit = guide.technology
+    written.push(tech.name, tech.fact, tech.limit, tech.proof, tech.label, unit.upper, unit.lower, unit.description)
     const dictionary: Record<string, string> = english
     expect(written.filter(text => !dictionary[text])).toEqual([])
     expect(Object.values(dictionary).filter(text => chinese.test(text))).toEqual([])

@@ -96,7 +96,8 @@ export function pairing(engine,room,gallery,restore,openRack){
    const to=direction.add(v(x,y,z)).toArray()
    const lens=crop?cropProjection(fov,origin.aspect,crop.width,crop.height,crop.zoom,crop.dx,crop.dy):
     {fov:detail?fov*clamp(height/width*1.98,.68,1):fov}
-   engine.render({eye,to,up:origin.up,inside:current.room,...lens,...(current===wing?wingLight:{})})
+   const cabinet=current.type==='technology'?{type:current.type,name:current.name,fraction:0}:undefined
+   engine.render({eye,to,up:origin.up,inside:current.room,cabinet,...lens,...(current===wing?wingLight:{})})
    if(aspect){ctx.fillStyle='#030609';ctx.fillRect(0,0,w,h)}
    ctx.drawImage(engine.r.domElement,Math.floor((w-width)/2),Math.floor((h-height)/2),width,height)
    if(detail)crosshair(engine.project(detail.xyz),width,height)
@@ -152,7 +153,8 @@ export function pairing(engine,room,gallery,restore,openRack){
   $('twinBy').textContent=id===undefined?'Wang 等 · 图 '+by:by
   $('twinType').textContent=n>=0&&['文献确认','实物参考'].includes(proof)?'环境参考':type
   const facade=photographed[current.type]
-  $('twinReal').hidden=!facade
+  // The technology article is already the primary evidence link.
+  $('twinReal').hidden=!facade||facade.url===evidence[ref][1]
   if(facade){$('twinReal').href=facade.url;$('twinReal').title=facade.label}
   image.alt=title;image.src=mediaPath(file+'.webp')
   $('inspectRack').hidden=!guide[current.type]

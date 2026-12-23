@@ -5,6 +5,7 @@ import {requestAnimationFrame,ResizeObserver} from './host.js'
 import {cameraFrom} from './engine.js'
 import {clamp,mix,smooth} from './kit.js'
 import {guide,photographed,lifeSource} from './rack-guide.js'
+import {trialPositions} from './technology-rack.js'
 import {equipment} from './equipment.js'
 import copy from './copy.json'
 
@@ -45,11 +46,13 @@ export function cabinetViewer(engine,reduced,resume){
    if(output.width!==w||output.height!==h)engine.size(w,h)
    const {type,name}=collection[index]
    const u=smooth(fraction),target=[0,-.071-.057*u,-.298+.269*u]
-   const distance=(4.66+u*1.16)*Math.max(1,.94*h/w)/zoom
+   const distance=(type==='technology'?3.68+u*.94:4.66+u*1.16)*Math.max(1,.94*h/w)/zoom
    engine.render({eye:cameraFrom(yaw,pitch,distance,target),to:target,fov:33,cabinet:{type,name,fraction,outer}})
    ctx.drawImage(output,0,0,w,h)
-   // Extension guides in the actual projected frame; no flat translations
-   // of the model when the camera or the slider moves.
+   if(type==='technology'){
+    trialPositions(u).panels.forEach(({x,y,z},i)=>pin(i?'rackB':'rackA',[x,y,z+.003]))
+    return
+   }
    if(fraction>.02){
     ctx.save();ctx.strokeStyle='rgba(255,202,144,'+(.68*u)+')'
     ctx.setLineDash([4*ratio,5*ratio]);ctx.lineWidth=ratio
@@ -80,7 +83,7 @@ export function cabinetViewer(engine,reduced,resume){
   $('rackMark').textContent=outer?'外观示意':'功能分解示意'
   $('rackDetails').textContent=outer?device.description:guide[type].description
   $('rackLabel').textContent=outer?'外观参考 · 设备照片':device?'2019 年手册与实物资料':'设计资料 · 2019 年'
-  $('rackCaveat').textContent=outer?'对照公开照片建模。柜位、尺寸和线缆为示意。实际设备可能有调整。':'按功能拆分。柜位、形状与间距为示意，实装细节可能有调整。'
+  $('rackCaveat').textContent=type==='technology'?'尺寸取自 2019 年手册表 5.12。只按照片示意一种组合。导轨、面板附件和拉出的距离为示意。':outer?'对照公开照片建模。柜位、尺寸和线缆为示意。实际设备可能有调整。':'按功能拆分。柜位、形状与间距为示意，实装细节可能有调整。'
   $('caseLinks').hidden=!device
   $('rackCulture').hidden=!['bio','plant'].includes(type)
   $('rackFunctions').hidden=outer

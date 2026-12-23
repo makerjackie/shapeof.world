@@ -32,7 +32,7 @@ export function bounds(idx,x,y,z){
 export function visit(item,portrait=false){
  const {side,pin:[x,y,z],room,type,distance}=item
  const depth=distance??(type==='bike'?1.01:type==='sleep'||type==='upright'?.64:.308)
- const eye=bounds(room,side*-(portrait?.38:.31),side?type==='sleep'?.29:.092:.322,z+depth)
+ const eye=type==='technology'?bounds(room,.49,.434,z):bounds(room,side*-(portrait?.38:.31),side?type==='sleep'?.29:.092:.322,z+depth)
  const dx=x-eye[0],dy=y-eye[1],dz=z-eye[2]
  return {eye,yaw:Math.atan2(dx,-dz),pitch:Math.atan2(dy,Math.hypot(dx,dz))}
 }
@@ -251,7 +251,7 @@ export function cabins(wake,show,reduced){
  }
  function camera(small){
   const eye=[x,y,z],to=[x+sin(yaw)*cos(pitch),y+sin(pitch),z-cos(yaw)*cos(pitch)]
-  return {eye,to,fov:idx===hub?(small?103:85):small?mix(94,103,blend):mix(72,67,blend),inside:idx,linked:true,
+  return {eye,to,fov:idx===hub?(small?103:85):small?mix(94,103,blend):mix(72,67,blend),inside:idx,linked:true,deckStudy:current()?.type==='technology',
    shift:small?0:-clamp(386/$('space').clientWidth,.21,.391)*blend,
    rise:small?.28*blend:0,roll:auto?.041*sin(progress()*7.01):0}
  }

@@ -1,11 +1,21 @@
 // Two independent spaces: normalised (u,v) in an uncropped source image
-// and local (x,y,z) in each room. Neither is a survey or camera solution.
+// and local (x,y,z) in the room or equipment study. Neither is a survey or camera solution.
 // Anchor points refer to a visible surface, never a hidden instrument.
 // The raised binding is the first visible surface in the detailed mesh.
 const parcel=[.7642,.4684,3.8144]
 const duvet=[.6611,.3149,-2.9649]
 const point=(title,uv,xyz,fov,zoom,seen,limit,eye)=>({title,uv,xyz,fov,zoom,seen,limit,eye})
 export const landmarks={
+ technology:[
+  point('两种高度',[.665,.365],[.229,.2565,0],26,2.03,
+   '右列第二块面板跨了两格。它旁边的左列有一条横缝，两边的高度组合不同。',
+   '高 160 和 331 毫米对应手册的两种规格。分格按图 17 辨认，装载会变。'),
+  point('成对把手',[.183,.216],[-.342,.513,.052],15,3.17,
+   '每块面板上有两只竖向把手。看左上方，把手两端的金属件比中间的握柄亮。',
+   '只能从照片估算把手和紧固件的尺寸。'),
+  point('斯特林装置',[.222,.783],[-.331,-.5245,.0565],23,2.52,
+   '柜面左下方的装置利用温差发电。正面下缘有两处圆形接口，连着弯曲的管线。',
+   '设备和所在分区有记录。管路走向按照片近似绘制，内部未还原。')],
  room0:[
   point('监控屏',[.335,.32],[-1.0961,0.2708,0.5332],43,2.1,
    '神舟十二号进驻时，监控屏在画面左侧。顺着黑色边框，可以分出上下两排。',

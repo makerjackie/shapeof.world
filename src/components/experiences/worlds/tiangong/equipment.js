@@ -85,7 +85,11 @@ const mt=[
  '用飞轮和拉带说明原理。安装姿态、外壳、拉带外形未核实。',{x:.86,y:-.32}),
  spec('freight','货物气闸内舱门',0,7.5,'port',23,'资料画面',
  '载荷从这里送入货物气闸舱。关好内舱门、泄压、再开外舱门，机械臂在舱外接手。',
- '近方形内门与圆窗有图可对。门框尺寸、锁紧机构及管线简化。',{x:0,y:0,also:12,distance:2.36,short:'货物气闸'})
+ '近方形内门与圆窗有图可对。门框尺寸、锁紧机构及管线简化。',{x:0,y:0,also:12,distance:2.36,short:'货物气闸'}),
+ // Append to keep existing room/item links stable. Only the section of the deck is documented.
+ spec('technology','航天基础试验机柜',0,1,'technology',13,'区域确认',
+ '靠近节点舱，航天员脚下也有机柜。里面装着可更换的试验单元，左下角的一台装置曾用温差发电。',
+ '点选时显示柜面剖视。所在区域有记录，朝向、盖板和具体工位为示意。抽屉排列参考论文图 17。',{x:0,y:-.971,short:'地板侧机柜'})
 ]
 export const equipment=[th,wt,mt].map((row,room)=>row.map((s,i)=>{
  const x=s.x??s.side*(wallX(room,s.bay)-.15),z=bayZ(room,s.bay)

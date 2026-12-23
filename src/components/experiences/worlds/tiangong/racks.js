@@ -1,6 +1,7 @@
 // Original illustrative geometry. For structural groupings see rack-guide.js.
 // Coordinates are normalized to the visual envelope, not engineering data.
 import {box,cyl,plane,rod,group,pi,random,torus,cable,cos,sin,tau,weld,map} from './kit.js'
+import {technologyRack} from './technology-rack.js'
 import {fascia,glovebox} from './casings.js'
 import {guide,photographed} from './rack-guide.js'
 
@@ -302,6 +303,7 @@ function rotor(b,m){
 // Room and detail engines call the same geometry constructor. The
 // isolation view keeps groups independent and adds the removable shell.
 export function scienceRack(parent,m,type,tag,label,study=false,partner=false){
+ if(type==='technology')return technologyRack(parent,m,tag,label,study)
  if(!guide[type])throw Error('Unknown fixture '+type)
  const rack=group(parent),frame=group(rack),top=group(rack),low=group(rack),base=group(rack)
  housing(frame,m,type==='human')

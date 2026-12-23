@@ -4,6 +4,7 @@ import {trimBay} from './cabin-detail.js'
 import {bedding,restraint} from './soft-goods.js'
 import {baked,lightRoom} from './irradiance.js'
 import {box,cyl,plane,ball,rod,metal,glow,group,pi,random,weld,banner,canvasTex,fineGrain,labelTex,torus,cable,v,tau,cos,sin,map} from './kit.js'
+import {deckStudy} from './technology-rack.js'
 import {scienceRack} from './racks.js'
 import {fittings,tag,pack,drawer,shutBunk,ergometer,resistance,wentianLining} from './fittings.js'
 import {innerDoor} from './pressure-door.js'
@@ -479,7 +480,7 @@ export function interiors(reflections=false){
   }
   sources.push({position:pointInStation(i,[0,.16,(i===0?-5.69:4.92)]),color:0xf5f9ff,power:.351,d:2.382})
  }
- let chamber
+ let chamber,deckPanel
  function lighting(eye,linked){
   let order=reference,range=100
   if(linked){
@@ -524,7 +525,7 @@ export function interiors(reflections=false){
   fixture.stage(fraction,outer)
   return studio
  }
- return {scene,inspect,select(idx,linked=false,eye){
+ return {scene,inspect,select(idx,linked=false,eye,reveal=false){
   if(linked&&!chamber){chamber=junction(m);scene.add(chamber)}
   if(chamber)chamber.visible=!!linked
   lighting(eye,linked)
@@ -535,6 +536,14 @@ export function interiors(reflections=false){
    if(visible&&!rooms[i]){rooms[i]=cabin(i,m);scene.add(rooms[i])}
    const g=rooms[i]
    if(!g)continue
+   // The inspection surface is dynamic and deliberately added after the
+   // static meshes have received their baked UVs. Normal roaming and the
+   // panorama both show the covered deck.
+   if(i===2){
+    const show=reveal&&idx===i
+    if(show&&!deckPanel)deckPanel=deckStudy(g,m,tag,findEquipment(2,'technology'))
+    if(deckPanel)deckPanel.visible=show
+   }
    g.visible=visible
    if(visible){
     g.userData.cover.visible=!linked
