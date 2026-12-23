@@ -26,7 +26,7 @@ export default {
     topicLabel: 'Fly brain & neural connections',
   } },
   primaryCategoryId: 'life-body',
-  experiencePolicy: { entryMode: 'autoplay', shellMode: 'cinematic' },
+  experiencePolicy: { entryMode: 'autoplay', shellMode: 'minimal' },
   runtime: 'scene-3d', difficulty: 'intro', lane: 'structure', renderer: 'flybody',
   duration: 150, evidence: 'modeled', accent: '#ddc48a', related: [],
   sources: [

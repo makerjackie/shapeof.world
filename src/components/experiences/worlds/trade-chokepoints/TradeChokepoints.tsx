@@ -8,6 +8,7 @@ import { Freebar } from '~/components/experiences/Freebar'
 import { GhostHint } from '~/components/experiences/GhostHint'
 import { GuideTour, replayGuide, type GuideStep } from '~/components/experiences/GuideTour'
 import { useStoryFreeMode } from '~/components/experiences/useStoryFreeMode'
+import { Readout, WorldTitle } from '~/components/experiences/world-ui'
 import { useExperienceI18n } from '~/i18n/experience'
 import {
   SAMPLES,
@@ -125,11 +126,11 @@ function computeView(
   h: number,
   storyMode: boolean,
   reserve: number,
-  plateShown: boolean,
+  plateBottom: number,
   camera: Camera,
 ): View {
   const mobile = w < 720
-  const stageTop = storyMode ? (mobile ? PHONE_STORY_CAPTION_RESERVE : 68) : mobile ? (plateShown ? 126 : 58) : 86
+  const stageTop = storyMode ? (mobile ? PHONE_STORY_CAPTION_RESERVE : 68) : mobile ? Math.max(58, plateBottom + 6) : 86
   const bottomReserve = clamp(reserve, 22, h * 0.5)
   const stageBottom = Math.max(stageTop + 180, h - bottomReserve)
   const stageH = stageBottom - stageTop
@@ -505,7 +506,7 @@ function drawPipelines(
     ctx.stroke()
   }
   ctx.setLineDash([])
-  ctx.font = '500 9.5px system-ui, sans-serif'
+  ctx.font = '500 12px system-ui, sans-serif'
   ctx.textBaseline = 'middle'
   if (!view.mobile) {
     ctx.fillStyle = rgba(INK.brass, 0.66)
@@ -556,7 +557,7 @@ function drawCape(
   ctx.arc(x, y, 2.4, 0, TAU)
   ctx.fill()
 
-  ctx.font = `500 ${view.mobile ? 9 : 10}px system-ui, sans-serif`
+  ctx.font = '500 12px system-ui, sans-serif'
   ctx.textAlign = 'center'
   ctx.textBaseline = 'top'
   ctx.shadowColor = 'rgba(0, 0, 0, 0.8)'
@@ -572,7 +573,7 @@ function drawCape(
     ctx.font = `600 ${view.mobile ? 12 : 14}px ui-monospace, "SF Mono", monospace`
     ctx.fillStyle = rgba(INK.cape, 0.96)
     ctx.fillText(`${before.toFixed(1)} → ${after.toFixed(1)} ${labels.mbd}`, x, y + (view.mobile ? 20 : 23))
-    ctx.font = `500 ${view.mobile ? 8.5 : 9.5}px system-ui, sans-serif`
+    ctx.font = '500 12px system-ui, sans-serif'
     ctx.fillStyle = 'rgba(255, 255, 255, 0.5)'
     ctx.fillText(labels.capeShift, x, y + (view.mobile ? 35 : 41))
     ctx.globalAlpha = 1
@@ -706,19 +707,19 @@ function drawGates(
     const rows: Array<{ text: string; font: string; fill: string }> = [
       {
         text: view.mobile ? labels.gatesShort[gate.id] : labels.gates[gate.id],
-        font: `600 ${view.mobile ? 11 : 12}px system-ui, sans-serif`,
+        font: '600 12px system-ui, sans-serif',
         fill: rgba(channel, 0.98),
       },
       {
         text: `${volume.toFixed(1)} ${labels.mbd}`,
-        font: `500 ${view.mobile ? 9.5 : 10.5}px ui-monospace, "SF Mono", monospace`,
+        font: '500 12px ui-monospace, "SF Mono", monospace',
         fill: 'rgba(255, 255, 255, 0.62)',
       },
     ]
     if (shut > 0.3) {
       rows.push({
         text: `${labels.alternative} · ${labels.detour[gate.detour]}`,
-        font: `500 ${view.mobile ? 8.5 : 9.5}px system-ui, sans-serif`,
+        font: '500 12px system-ui, sans-serif',
         fill: rgba(INK.closed, 0.92),
       })
     }
@@ -824,10 +825,10 @@ function drawEverGiven(
   ctx.textBaseline = 'top'
   ctx.shadowColor = 'rgba(0, 0, 0, 0.92)'
   ctx.shadowBlur = 9
-  ctx.font = `600 ${view.mobile ? 11.5 : 14}px system-ui, sans-serif`
+  ctx.font = `600 ${view.mobile ? 12 : 14}px system-ui, sans-serif`
   ctx.fillStyle = rgba(INK.closed, 0.96)
   ctx.fillText(labels.everGivenTitle, boxX, boxY)
-  ctx.font = `600 ${view.mobile ? 10 : 11.5}px ui-monospace, "SF Mono", monospace`
+  ctx.font = '600 12px ui-monospace, "SF Mono", monospace'
   ctx.fillStyle = 'rgba(255, 240, 220, 0.88)'
   ctx.fillText(
     `${model.meta.everGiven.days} ${labels.everGivenDays} · ${labels.everGivenValue}`,
@@ -886,7 +887,7 @@ function drawVignette(ctx: CanvasRenderingContext2D, view: View, dpr: number) {
 
 function drawFootnote(ctx: CanvasRenderingContext2D, view: View, labels: CanvasLabels) {
   ctx.save()
-  ctx.font = '500 9px system-ui, sans-serif'
+  ctx.font = '500 12px system-ui, sans-serif'
   ctx.fillStyle = 'rgba(255, 255, 255, 0.2)'
   ctx.textAlign = 'right'
   ctx.textBaseline = 'bottom'
@@ -1000,18 +1001,6 @@ export function TradeChokepoints({ controls }: { controls: ExperienceControls })
     () => (model ? summarise(model, laneStates, closed) : null),
     [model, laneStates, closed],
   )
-  const worstLane = useMemo(() => {
-    if (!model) return null
-    let best: { name: string; km: number } | null = null
-    for (let index = 0; index < laneStates.length; index += 1) {
-      const state = laneStates[index]
-      if (state.severed || state.extraKm <= 0) continue
-      if (!best || state.extraKm > best.km) {
-        best = { name: laneNames[model.lanes[index].id] ?? model.lanes[index].id, km: state.extraKm }
-      }
-    }
-    return best
-  }, [model, laneStates, laneNames])
   /**
    * The one ship the readout follows: the busiest lane the reader's closures touch.
    * Its own before/after voyage in days is the number people actually feel —
@@ -1094,7 +1083,7 @@ export function TradeChokepoints({ controls }: { controls: ExperienceControls })
   })
   const timersRef = useRef<Array<number>>([])
   const reserveRef = useRef(180)
-  const plateRef = useRef(true)
+  const plateRef = useRef(126)
   const reducedMotionRef = useRef(false)
 
   useEffect(() => {
@@ -1193,7 +1182,8 @@ export function TradeChokepoints({ controls }: { controls: ExperienceControls })
     const readout = readoutRef.current
     const readoutHeight = readout && readout.offsetHeight > 0 && isVisible(readout) ? readout.offsetHeight + 14 : 0
     reserveRef.current = dockHeight + readoutHeight
-    plateRef.current = !storyRef.current && isVisible(root.querySelector('.choke-plate'))
+    const plate = root.querySelector('.wk-title')
+    plateRef.current = !storyRef.current && plate && isVisible(plate) ? plate.getBoundingClientRect().bottom - rootRect.top : 0
   }
 
   useEffect(() => {
@@ -1505,95 +1495,40 @@ export function TradeChokepoints({ controls }: { controls: ExperienceControls })
       {failed && <p className="choke-status" data-experience-overlay="true">{tx('航道数据没有加载成功')}</p>}
       {!failed && !model && <p className="choke-status is-loading" data-experience-overlay="true">{tx('正在载入全球航道…')}</p>}
 
-      {!storyMode && (
-        <header className="choke-plate" data-experience-overlay="true">
-          <span>{tx('海运与咽喉要道')}</span>
-          <h1>{tx('关掉一条海峡，世界要多绕多远？')}</h1>
-        </header>
-      )}
+      {!storyMode && <WorldTitle kicker={tx('海运与咽喉要道')} title={tx('关掉一条海峡，世界要多绕多远？')} />}
 
-      <aside
+      <Readout
         ref={readoutRef}
-        className={`choke-readout${closed.size === 0 ? ' is-idle' : ''}${headline?.severed ? ' is-severed' : ''}`}
-        data-experience-overlay="true"
-        aria-live="polite"
+        className="choke-readout"
+        note={closed.size > 0 && <>{tx('通过量为 EIA 2023 石油海运量 · 同时关闭多处会重复计入')}<br />{tx('天数按 14 节均速估算 · 不含排队与靠港')}</>}
+        rows={closed.size > 0 && summary ? [
+          [tx('受影响干线'), `${summary.affected} / ${summary.laneTotal}`],
+          [tx('被卡住的石油'), `${summary.blockedMbd.toFixed(1)} ${labels.mbd}`],
+          summary.severed > 0 && [tx('断航'), `${summary.severed} ${tx('条')}`],
+          capeExtra > 0 && [tx('挤去好望角'), `+${capeExtra} ${tx('条')}`],
+        ] : []}
       >
         {closed.size === 0 || !headline ? (
-          <div className="choke-hero is-idle">
-            <span className="choke-hero-dot" aria-hidden="true" />
-            <div>
-              <strong>{tx('点一处闸门，把它关上')}</strong>
-              <small>
-                {tx('七处咽喉')} · {model ? model.lanes.length : 19} {tx('条干线')}
-                <span className="choke-wide-only"> · {tx('所有船按同一速度航行')}</span>
-              </small>
-            </div>
-          </div>
+          !storyMode && <strong>{tx('点一处闸门，把它关上')}</strong>
         ) : (
           <div className="choke-hero" key={`${headline.name}-${headline.afterDays ?? 'cut'}`}>
-            <small className="choke-hero-kicker">
-              {headline.name} · {shipLabel(headline.cargo)}
-            </small>
+            <small>{headline.name} · {shipLabel(headline.cargo)}</small>
             {headline.severed ? (
-              <>
-                <b className="choke-hero-value is-cut">{tx('没有海上替代')}</b>
-                <span className="choke-hero-sub">{tx('船只能停在门外排队')}</span>
-              </>
+              <b className="is-cut">{tx('没有海上替代')}</b>
             ) : (
               <>
-                <b className="choke-hero-value">
+                <b>
                   <s>{Math.round(headline.beforeDays)}</s>
                   <i aria-hidden="true">→</i>
                   {Math.round(headline.afterDays ?? headline.beforeDays)}
                   <em>{tx('天')}</em>
                 </b>
-                <span className="choke-hero-sub">
-                  {tx('多走')} <mark>+{headline.extraDays.toFixed(1)} {tx('天')}</mark> · {tx('多绕')} +{formatKm(headline.extraKm)} km
-                </span>
+                <small>{tx('多绕')} +{formatKm(headline.extraKm)} km</small>
               </>
             )}
           </div>
         )}
-
-        {closed.size > 0 && summary && (
-          <div className="choke-stats">
-            <div className="choke-stat">
-              <small>{tx('受影响干线')}</small>
-              <b>{summary.affected}<i>/ {summary.laneTotal}</i></b>
-            </div>
-            {summary.affected > summary.severed && (
-              <div className="choke-stat">
-                <small>{tx('平均多走')}</small>
-                <b>+{summary.averageExtraDays.toFixed(1)}<i>{tx('天')}</i></b>
-              </div>
-            )}
-            <div className="choke-stat is-wide">
-              <small>{tx('被卡住的石油')}</small>
-              <b>
-                {summary.blockedMbd.toFixed(1)}<i>{labels.mbd}</i>
-              </b>
-            </div>
-            {summary.severed > 0 && (
-              <div className="choke-stat is-cut">
-                <small>{tx('断航')}</small>
-                <b>{summary.severed}<i>{tx('条')}</i></b>
-              </div>
-            )}
-            {capeExtra > 0 && (
-              <div className="choke-stat is-cape">
-                <small>{tx('挤去好望角')}</small>
-                <b>+{capeExtra}<i>{tx('条')}</i></b>
-              </div>
-            )}
-          </div>
-        )}
-
-        <p className="choke-notes">
-          {worstLane && <span>{tx('最长绕行')} {worstLane.name} +{formatKm(worstLane.km)} km</span>}
-          <span>{tx('通过量为 EIA 2023 石油海运量 · 同时关闭多处会重复计入')}</span>
-          <span>{tx('天数按 14 节均速估算 · 不含排队与靠港')}</span>
-        </p>
-      </aside>
+      </Readout>
 
       {!storyMode && (
         <Freebar

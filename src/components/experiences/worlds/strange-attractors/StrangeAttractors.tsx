@@ -1,13 +1,14 @@
 import './styles/StrangeAttractors.css'
 
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
-import { Question, X, FilmStrip } from '@phosphor-icons/react'
+import { Question, FilmStrip } from '@phosphor-icons/react'
 
 import type { ExperienceControls } from '~/components/ExperienceShell'
 import { Freebar } from '~/components/experiences/Freebar'
 import { GhostHint } from '~/components/experiences/GhostHint'
 import { GuideTour, replayGuide, type GuideStep } from '~/components/experiences/GuideTour'
 import { useStoryFreeMode } from '~/components/experiences/useStoryFreeMode'
+import { Explain, Readout, WorldTitle } from '~/components/experiences/world-ui'
 import { useI18n } from '~/i18n/index'
 import { useExperienceI18n } from '~/i18n/experience'
 
@@ -734,24 +735,12 @@ export function StrangeAttractors({ controls }: { controls: ExperienceControls }
         onPointerCancel={onPointerUp}
       />
 
-      {!storyMode && (
-        <header className="sa-header" data-experience-overlay="true">
-          <h1>{tx('这些发光的形状从哪来？')}</h1>
-          <p>{tx('每套公式规定状态如何更新；光点跟着跑，久了就织成永不重复的几何肖像。点底部名字切换方程，拖动画布旋转。')}</p>
-        </header>
-      )}
+      {!storyMode && <WorldTitle title={tx('这些发光的形状从哪来？')} text={tx('每套公式规定状态如何更新；光点跟着跑，久了就织成永不重复的几何肖像。点底部名字切换方程，拖动画布旋转。')} />}
 
-      <div className="sa-name-display" data-experience-overlay="true">
-        <div className="sa-name-main">{isEnglish ? activeDef.nameEn : activeDef.name}</div>
-        <div className="sa-name-sub">{isEnglish ? activeDef.name : activeDef.nameEn}</div>
-        <div className="sa-name-note">{isEnglish ? activeDef.noteEn : activeDef.note}</div>
-        <div className="sa-equation" aria-label={tx('当前吸引子的微分方程')}>
-          {activeDef.equations.map((equation) => (
-            <span key={equation}>{equation}</span>
-          ))}
-          <small>{tx('ẋ 表示 x 此刻变化得有多快')}</small>
-        </div>
-      </div>
+      <Readout note={isEnglish ? activeDef.noteEn : activeDef.note}>
+        <strong>{isEnglish ? activeDef.nameEn : activeDef.name}</strong>
+        {activeDef.equations.map((equation) => <code key={equation}>{equation}</code>)}
+      </Readout>
 
       {!storyMode && (
         <Freebar
@@ -821,40 +810,32 @@ export function StrangeAttractors({ controls }: { controls: ExperienceControls }
       )}
 
       {whyOpen && (
-        <div className="sa-why" role="dialog" aria-label={tx('奇异吸引子原理解释')} data-experience-overlay="true">
-          <div className="sa-why-card">
-            <button type="button" className="sa-why-close" onClick={() => setWhyOpen(false)} aria-label={tx('关闭')}>
-              <X weight="bold" />
-            </button>
-            <h2>{tx('图形是怎么画出来的？')}</h2>
-            <p>
-              {tx('先选一套微分方程——它只回答「状态下一刻往哪走」。从某个起点开始，按公式一小步一小步往前算，把经过的状态连成轨迹。跑够久，轨迹就会被吸进一片有限区域，留下你看到的双翼、螺旋或球壳。')}
-            </p>
-            <p>
-              <strong>{tx('为什么叫「吸引子」？')}</strong>
-              {tx('许多不同的起点经过一段时间后，都会被带到同一片区域附近。轨迹被它吸住，却不会停下，也不会画出完全相同的一圈。')}
-            </p>
-            <p>
-              <strong>{tx('为什么又叫「奇异」？')}</strong>
-              {tx('方程会把靠得很近的状态拉开，再把它们折回有限区域——像揉面。两条起初几乎重合的轨迹，后来可能去往双翼的不同一侧。规则没有随机数，长期结果却难以精确预测。')}
-            </p>
-            <p>
-              {tx('1963 年，气象学家爱德华·洛伦兹用简化的大气对流方程展示了这种「确定但难以预测」的运动。相邻轨迹的快速分离，数学上可用正的李雅普诺夫指数描述；反复拉伸与折回留下的集合则具有分形结构。')}
-            </p>
-            <div className="sa-why-equation">
-              <strong>{isEnglish ? activeDef.nameEn : activeDef.name}</strong>
-              {activeDef.equations.map((equation) => (
-                <code key={equation}>{equation}</code>
-              ))}
-              <small>{tx('圆点不是装饰：每一帧都在按这三行规则向前走。')}</small>
-            </div>
-            <p>
-              <span className="is-red">{tx('边界条件：')}</span>
-              {tx('本页用有限粒子和欧拉法近似计算，再把三维状态投影到屏幕。它展示的是方程的几何行为，不是天气预报器；经典参数下洛伦兹吸引子的分形维数约为 2.06。')}
-            </p>
-            <small>{tx('继续探索：切换六种方程，再轻轻拖动参数，观察稳定形状如何变形或消失。')}</small>
-          </div>
-        </div>
+        <Explain title={tx('图形是怎么画出来的？')} closeLabel={tx('关闭')} onClose={() => setWhyOpen(false)}>
+          <p>
+            {tx('先选一套微分方程——它只回答「状态下一刻往哪走」。从某个起点开始，按公式一小步一小步往前算，把经过的状态连成轨迹。跑够久，轨迹就会被吸进一片有限区域，留下你看到的双翼、螺旋或球壳。')}
+          </p>
+          <p>
+            <strong>{tx('为什么叫「吸引子」？')}</strong>
+            {tx('许多不同的起点经过一段时间后，都会被带到同一片区域附近。轨迹被它吸住，却不会停下，也不会画出完全相同的一圈。')}
+          </p>
+          <p>
+            <strong>{tx('为什么又叫「奇异」？')}</strong>
+            {tx('方程会把靠得很近的状态拉开，再把它们折回有限区域——像揉面。两条起初几乎重合的轨迹，后来可能去往双翼的不同一侧。规则没有随机数，长期结果却难以精确预测。')}
+          </p>
+          <p>
+            {tx('1963 年，气象学家爱德华·洛伦兹用简化的大气对流方程展示了这种「确定但难以预测」的运动。相邻轨迹的快速分离，数学上可用正的李雅普诺夫指数描述；反复拉伸与折回留下的集合则具有分形结构。')}
+          </p>
+          <p>
+            <strong>{isEnglish ? activeDef.nameEn : activeDef.name}</strong>
+            {activeDef.equations.map((equation) => <code key={equation}>{equation}</code>)}
+            <small>{tx('圆点不是装饰：每一帧都在按这三行规则向前走。')}</small>
+          </p>
+          <p>
+            <strong>{tx('边界条件：')}</strong>
+            {tx('本页用有限粒子和欧拉法近似计算，再把三维状态投影到屏幕。它展示的是方程的几何行为，不是天气预报器；经典参数下洛伦兹吸引子的分形维数约为 2.06。')}
+          </p>
+          <small>{tx('继续探索：切换六种方程，再轻轻拖动参数，观察稳定形状如何变形或消失。')}</small>
+        </Explain>
       )}
 
       <GuideTour

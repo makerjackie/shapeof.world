@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ExperienceControls } from '~/components/ExperienceShell';
 import { Freebar } from '~/components/experiences/Freebar';
 import { GhostHint } from '~/components/experiences/GhostHint';
+import { WorldTitle } from '~/components/experiences/world-ui';
 import { useI18n } from '~/i18n';
 import { useExperienceI18n } from '~/i18n/experience';
 
@@ -473,38 +474,29 @@ export function CutawayView({
 			/>
 			<div className="nb-vignette" aria-hidden="true" />
 
-			<header className="nb-heading" data-experience-overlay="true">
-				<p>
-					<span className="nb-live-dot" />
-					{tx(showCompletion ? '时间停止在这里' : microscopyVisible ? '微观视图' : reactionActive ? '返回剖面' : '内爆式装置')}
-					<i />
-					01 / 03
-				</p>
-				<h1>
-					{tx(
-						showCompletion
-							? '不到一微秒。'
+			<WorldTitle
+				kicker={tx(showCompletion ? '时间停止在这里' : microscopyVisible ? '微观视图' : reactionActive ? '返回剖面' : '内爆式装置')}
+				title={tx(
+					showCompletion
+						? '不到一微秒。'
+						: microscopyVisible
+							? '一颗，再到下一颗。'
+							: reactionActive
+								? '能量，在最后几代显现。'
+								: '原子弹，一层一层。',
+				)}
+				text={tx(
+					showCompletion
+						? '拖回时间轴，可以再看一次。'
+						: forceMicro && time >= 120
+							? '微观示意停在前 12 代，读数对应主时间轴。'
 							: microscopyVisible
-								? '一颗，再到下一颗。'
+								? '一颗原子核裂开，放出两三个中子。'
 								: reactionActive
-									? '能量，在最后几代显现。'
-									: '原子弹，一层一层。',
-					)}
-				</h1>
-				<span>
-					{tx(
-						showCompletion
-							? '拖回时间轴，可以再看一次。'
-							: forceMicro && time >= 120
-								? '微观示意停在前 12 代，读数对应主时间轴。'
-								: microscopyVisible
-									? '一颗原子核裂开，放出两三个中子。'
-									: reactionActive
-										? '从微观回到整体。亮度表示累计能量。'
-										: '「胖子」外形 · 结构示意',
-					)}
-				</span>
-			</header>
+									? '从微观回到整体。亮度表示累计能量。'
+									: '「胖子」外形 · 结构示意',
+				)}
+			/>
 
 			{!mobile && time <= CHEMICAL_START && !micro && !selected && (
 				<aside className="nb-section-controls" data-experience-overlay="true" aria-label={tx('剖面控制')}>

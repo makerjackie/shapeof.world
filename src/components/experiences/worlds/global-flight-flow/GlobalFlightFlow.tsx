@@ -1,4 +1,4 @@
-import {ArrowLeft, ArrowRight} from '@phosphor-icons/react'
+import {ArrowRight} from '@phosphor-icons/react'
 import {useEffect, useMemo, useState} from 'react'
 import {FlyToInterpolator} from '@deck.gl/core'
 import DeckGL from '@deck.gl/react'
@@ -7,6 +7,7 @@ import {FlowmapLayer, PickingType, type FlowmapLayerPickingInfo} from '@flowmap.
 
 import type {ExperienceControls} from '~/components/ExperienceShell'
 import {Freebar} from '~/components/experiences/Freebar'
+import {Readout, WorldTitle} from '~/components/experiences/world-ui'
 import {
   clampFlightJourneyIndex,
   flightJourney,
@@ -76,7 +77,7 @@ export function GlobalFlightFlow({controls}: {controls: ExperienceControls}) {
 
   const journeySummary = useMemo(() => data ? summarizeFlightNetwork(data, journeyStage.hubId) : undefined, [data, journeyStage.hubId])
   const story = selection ?? {
-    eyebrow: `${String(journeyIndex + 1).padStart(2, '0')} / ${String(flightJourney.length).padStart(2, '0')} · ${journeyStage.label}`,
+    eyebrow: `${journeyIndex + 1} / ${flightJourney.length} · ${tx(journeyStage.label)}`,
     title: journeyStage.title,
     detail: journeySummary ? flightJourneyBody(journeyStage, journeySummary) : '正在读取这份历史网络切片……',
     clue: journeyStage.clue,
@@ -155,12 +156,12 @@ export function GlobalFlightFlow({controls}: {controls: ExperienceControls}) {
       setViewState({longitude: airport.lon, latitude: airport.lat, zoom: 2.7, pitch: 0, bearing: 0, transitionDuration: 900, transitionInterpolator: new FlyToInterpolator()})
       const summary = data ? summarizeFlightNetwork(data, airport.id) : undefined
       setSelection({
-        eyebrow: `自由探索 · ${airport.country}`,
+        eyebrow: tx('自由探索'),
         title: `${airport.city} · ${airport.code}`,
         detail: summary
-          ? `当前主要连接切片收束为 ${summary.airports} 座直连机场、${summary.countries} 个国家；原始历史数据库为这座机场记录了 ${airport.routes.toLocaleString('zh-CN')} 条有向航线。`
+          ? `当前主要连接切片收束为 ${summary.airports} 座直连机场、${summary.countries} 个国家和地区；原始历史数据库为这座机场记录了 ${airport.routes.toLocaleString('zh-CN')} 条有向航线。`
           : '正在读取这座机场的网络位置……',
-        clue: '继续点击一条弧线读出城市对，或用下方箭头回到五站导览。',
+        clue: '继续点一条弧线，看是哪两座城市；点下面的站名回到导览。',
         metrics: summary ? flightJourneyMetrics({...journeyStage, hubId: airport.id}, summary) : [],
         hubId: airport.id,
       })
@@ -169,10 +170,10 @@ export function GlobalFlightFlow({controls}: {controls: ExperienceControls}) {
       const originName = 'name' in info.object.origin ? info.object.origin.name : info.object.origin.id
       const destinationName = 'name' in info.object.dest ? info.object.dest.name : info.object.dest.id
       setSelection({
-        eyebrow: '自由探索 · 一组城市连接',
+        eyebrow: tx('自由探索'),
         title: `${originName} → ${destinationName}`,
         detail: `这对城市之间记录了 ${info.object.count} 条航空公司航线记录。它表示历史数据库里的连接丰富度，不是班次、座位数或客流量。`,
-        clue: '点击另一条弧线继续比较，或用下方箭头返回枢纽导览。',
+        clue: '再点一条弧线比一比；点下面的站名回到导览。',
         metrics: [
           {label: '航线记录', value: info.object.count.toLocaleString('zh-CN')},
           {label: '数据时间', value: '2014'},
@@ -185,7 +186,7 @@ export function GlobalFlightFlow({controls}: {controls: ExperienceControls}) {
 
   return (
     <div className="oss-experience flowmap-experience">
-      {!data && <div className="oss-loading">{tx("正在展开 1,800 组主要城市连接……")}</div>}
+      {!data && <div className="world-note wk-glass is-inside" role="status">{tx('正在展开 1,800 组主要城市连接……')}</div>}
       <DeckGL
         viewState={viewState}
         controller
@@ -196,42 +197,18 @@ export function GlobalFlightFlow({controls}: {controls: ExperienceControls}) {
         }}
       />
       <div className="flowmap-grid" aria-hidden="true" />
-      <Freebar
-        className="flowmap-freebar"
-        ariaLabel={tx("全球航线探索")}
-        primaryControlBudget={2}
-        secondaryDefault="closed"
-        mobileDensity="comfortable"
-        secondary={(
-          <div className="oss-freebar-copy flowmap-story" aria-live="polite">
-            <div className="flowmap-meta">
-              <p>{tx(story.eyebrow)}</p>
-              <span>{tx(selection ? '点击箭头返回导览' : '拖动地图也可自由探索')}</span>
-            </div>
-            <strong>{tx(story.title)}</strong>
-            <div className="flowmap-metrics">
-              {story.metrics.map((metric) => (
-                <div key={metric.label}>
-                  <small>{tx(metric.label)}</small>
-                  <b>{tx(metric.value)}</b>
-                </div>
-              ))}
-            </div>
-            <div className="flowmap-clue">
-              <small>{tx("在图里找")}</small>
-              <p>{tx(story.clue)}</p>
-            </div>
-            <div className="flowmap-progress" role="progressbar" aria-label={tx("全球航线枢纽导览进度")} aria-valuemin={1} aria-valuemax={flightJourney.length} aria-valuenow={journeyIndex + 1}>
-              {flightJourney.map((stage, index) => <i key={stage.id} className={index <= journeyIndex ? 'is-active' : undefined} />)}
-            </div>
-          </div>
-        )}
-      >
-        <button type="button" disabled={journeyIndex === 0 && !selection} onClick={() => focusJourney(selection ? journeyIndex : journeyIndex - 1)} aria-label={tx(selection ? '返回当前导览' : '上一个枢纽')}>
-          <ArrowLeft aria-hidden="true" />
-        </button>
-        <button type="button" className="is-accent" disabled={journeyIndex === flightJourney.length - 1} onClick={() => focusJourney(journeyIndex + 1)} aria-label={tx("下一个枢纽")}>
-          <span>{tx("下一站")}</span>
+      <WorldTitle kicker={story.eyebrow} title={tx(story.title)} text={tx(story.detail)} />
+      <Readout rows={story.metrics.map((metric) => [tx(metric.label), tx(metric.value)] as const)} note={tx(story.clue)} />
+      <Freebar className="flowmap-freebar" ariaLabel={tx('全球航线探索')} primaryControlBudget={2} mobileDensity="comfortable">
+        <div className="experience-freebar-chips" role="group" aria-label={tx('全球航线枢纽导览进度')}>
+          {flightJourney.map((stage, index) => (
+            <button key={stage.id} type="button" className={!selection && index === journeyIndex ? 'is-active' : undefined} aria-pressed={!selection && index === journeyIndex} onClick={() => focusJourney(index)}>
+              {tx(stage.label)}
+            </button>
+          ))}
+        </div>
+        <button type="button" className="is-accent" disabled={journeyIndex === flightJourney.length - 1} onClick={() => focusJourney(journeyIndex + 1)} aria-label={tx('下一个枢纽')}>
+          <span>{tx('下一站')}</span>
           <ArrowRight aria-hidden="true" />
         </button>
       </Freebar>

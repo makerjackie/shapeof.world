@@ -6,6 +6,7 @@ import { Freebar } from '~/components/experiences/Freebar'
 import { GhostHint } from '~/components/experiences/GhostHint'
 import { GuideTour, replayGuide, type GuideStep } from '~/components/experiences/GuideTour'
 import { useStoryFreeMode } from '~/components/experiences/useStoryFreeMode'
+import { Readout, WorldTitle } from '~/components/experiences/world-ui'
 import { useExperienceI18n } from '~/i18n/experience'
 import { FRAGMENT_SRC, VERTEX_SRC } from './mandelbrot-shader'
 import { INITIAL_CAMERA, LANDMARKS, MAX_ZOOM, OVERVIEW, clampZoom, interpolateCamera, pan, readCamera, zoomAt, type Camera, type Point } from './mandelbrot-model'
@@ -292,15 +293,8 @@ export function MandelbrotZoom({ controls }: { controls: ExperienceControls }) {
         {glStatus === 'error' && <button type="button" onClick={() => { setGlStatus('loading'); setContextVersion((n) => n + 1) }}>{tx('重试')}</button>}
       </div>}
       {!storyMode && <>
-        <header className="mb-question" data-experience-overlay="true">
-          <span className="mb-eyebrow">{tx(julia ? 'Julia 集' : '曼德勃罗集')}</span>
-          <h1>{tx('分形里，还有分形')}</h1>
-          <p>{tx('沿着边界，继续靠近。')}</p>
-        </header>
-        <aside className="mb-readout" data-experience-overlay="true" data-freebar-clearance="true">
-          <strong>{formatZoom(hud.zoom)}</strong>
-          <span>{tx(julia ? 'Julia 集' : place === null ? '自由探索' : LANDMARKS[place].label)}</span>
-        </aside>
+        <WorldTitle kicker={tx(julia ? 'Julia 集' : '曼德勃罗集')} title={tx('分形里，还有分形')} text={tx('沿着边界，继续靠近。')} />
+        <Readout rows={[[tx(julia ? 'Julia 集' : place === null ? '自由探索' : LANDMARKS[place].label), formatZoom(hud.zoom)]]} />
         <Freebar ariaLabel={tx('探索分形')} className="mb-freebar" primaryControlBudget={3} secondaryDefault="closed"
           secondary={<div className="mb-secondary">
             <div className="mb-rail" role="group" aria-label={tx('边界地点')}>

@@ -8,6 +8,7 @@ import { Freebar } from '~/components/experiences/Freebar'
 import { GhostHint } from '~/components/experiences/GhostHint'
 import { GuideTour, replayGuide, type GuideStep } from '~/components/experiences/GuideTour'
 import { useStoryFreeMode } from '~/components/experiences/useStoryFreeMode'
+import { Readout, WorldTitle } from '~/components/experiences/world-ui'
 import { useExperienceI18n } from '~/i18n/experience'
 import { useI18n } from '~/i18n/index'
 import {
@@ -21,7 +22,6 @@ import {
   clamp,
   countSourceCountries,
   feltMass,
-  formatCrust,
   formatMass,
   tableRowOffset,
   topThreeShare,
@@ -127,14 +127,14 @@ function computeLayout(
   h: number,
   storyMode: boolean,
   reserve: number,
-  plateShown: boolean,
+  plateBottom: number,
   mapReveal: number,
   tableReveal: number,
 ): Layout {
   const mobile = w < 760
   const padX = mobile ? 14 : 30
   // 故事模式下读数带贴在顶部，主体要从它下面开始，否则手机会压在读数上；手机上读数落到底部，顶部整段留给章节文字
-  const stageTop = storyMode ? (mobile ? PHONE_STORY_CAPTION_RESERVE : 112) : mobile ? (plateShown ? 128 : 62) : 172
+  const stageTop = storyMode ? (mobile ? PHONE_STORY_CAPTION_RESERVE : 112) : mobile ? Math.max(62, plateBottom + 8) : Math.max(172, plateBottom + 8)
   const bottomReserve = clamp(reserve, 24, h * 0.5)
   const stageBottom = Math.max(stageTop + 200, h - bottomReserve)
   const stageH = stageBottom - stageTop
@@ -274,7 +274,7 @@ function drawPanelCaption(
   if (alpha <= 0.02) return
   ctx.save()
   ctx.globalAlpha = alpha
-  ctx.font = `600 ${mobile ? 10 : 11}px system-ui, sans-serif`
+  ctx.font = '600 12px system-ui, sans-serif'
   ctx.fillStyle = 'rgba(236, 190, 108, 0.62)'
   ctx.textAlign = 'left'
   ctx.textBaseline = 'top'
@@ -445,7 +445,7 @@ function drawPhone(ctx: CanvasRenderingContext2D, panel: Panel, view: ViewState,
     const edgeX = glassHit.e + glassHit.halfU * glassHit.a
     const edgeY = glassHit.f + glassHit.halfU * glassHit.b - glassHit.halfV * glassHit.d * 0.25
     const titleFont = `600 ${mobile ? 12 : 15}px system-ui, sans-serif`
-    const subFont = `500 ${mobile ? 10 : 12}px system-ui, sans-serif`
+    const subFont = '500 12px system-ui, sans-serif'
     ctx.font = titleFont
     let labelW = ctx.measureText(view.labels.holding).width
     ctx.font = subFont
@@ -483,7 +483,7 @@ function drawPhone(ctx: CanvasRenderingContext2D, panel: Panel, view: ViewState,
     }
     const overflow = callouts[callouts.length - 1].y - (panel.y + panel.h - 6)
     if (overflow > 0) for (const callout of callouts) callout.y -= overflow
-    ctx.font = `500 ${mobile ? 9.5 : 11}px system-ui, sans-serif`
+    ctx.font = '500 12px system-ui, sans-serif'
     for (const callout of callouts) {
       ctx.globalAlpha = callout.alpha
       ctx.strokeStyle = rgba(callout.active ? INK.accent : INK.paper, callout.active ? 0.5 : 0.15)
@@ -744,7 +744,7 @@ function drawTable(ctx: CanvasRenderingContext2D, panel: Panel, view: ViewState,
       ctx.restore()
     }
     if (size > 8.5) {
-      ctx.font = `600 ${clamp(size * 0.56, 6, 13)}px ui-monospace, "SF Mono", monospace`
+      ctx.font = `600 ${clamp(size * 0.6, 10, 14)}px ui-monospace, "SF Mono", monospace`
       const dark = strength > 0.42
       ctx.fillStyle = rgba(dark ? '10, 13, 19' : INK.paper, dark ? 0.9 : 0.36 + lit * 0.5)
       ctx.fillText(element.sym, x + size / 2, y + size / 2 + 0.5)
@@ -861,7 +861,7 @@ function drawMap(ctx: CanvasRenderingContext2D, panel: Panel, view: ViewState, h
   }
 
   // 名字只给最大的几个产地，并且彼此不许压在一起：一锅粥的标签等于没有标签
-  const fontSize = mobile ? 9.5 : 11
+  const fontSize = 12
   ctx.font = `600 ${fontSize}px system-ui, sans-serif`
   const placed: Array<{ x: number; y: number; w: number; h: number }> = []
   const limit = view.activeElement ? 3 : mobile ? 5 : 9
@@ -960,7 +960,7 @@ export function PhoneElements({ controls }: { controls: ExperienceControls }) {
   const hitsRef = useRef<HitMap>({ plates: [], cells: [], pins: [], phoneAnchor: { x: 0, y: 0 } })
   const timersRef = useRef<Array<number>>([])
   const reserveRef = useRef(190)
-  const plateRef = useRef(true)
+  const plateRef = useRef(128)
   const storyRef = useRef(storyMode)
   storyRef.current = storyMode
 
@@ -1072,8 +1072,10 @@ export function PhoneElements({ controls }: { controls: ExperienceControls }) {
     const readoutHeight = readout && readout.offsetHeight > 0 && isVisible(readout)
       ? readout.offsetHeight + 14
       : 0
-    reserveRef.current = dockHeight + readoutHeight
-    plateRef.current = !storyRef.current && isVisible(root.querySelector('.elem-plate'))
+    // 桌面故事：读数和故事条并排，取两者里高的那个
+    reserveRef.current = deskStory ? Math.max(dockHeight, readoutHeight + 40) : dockHeight + readoutHeight
+    const plate = root.querySelector('.wk-title')
+    plateRef.current = !storyRef.current && plate && isVisible(plate) ? plate.getBoundingClientRect().bottom - rootRect.top : 0
   }
 
   /* ----------------------------------------------------------- frame loop */
@@ -1338,86 +1340,20 @@ export function PhoneElements({ controls }: { controls: ExperienceControls }) {
         aria-label={tx('手机部件、元素周期表与全球产地地图')}
       />
 
-      {!storyMode && (
-        <header className="elem-plate" data-experience-overlay="true">
-          <span>{tx('材料与供应链')}</span>
-          <h1>{tx('你手里这块玻璃，挖自多少个国家？')}</h1>
-          {atlas && (
-            <p>
-              {tx('拆开数：至少')} <b>{allCountries}</b> {tx('个国家')}
-            </p>
-          )}
-        </header>
-      )}
+      {!storyMode && <WorldTitle
+        kicker={tx('材料与供应链')}
+        title={tx('你手里这块玻璃，挖自多少个国家？')}
+        text={atlas && <>{tx('拆开数：至少')} <b>{allCountries}</b> {tx('个国家')}</>}
+      />}
 
-      <aside ref={readoutRef} className="elem-readout" data-experience-overlay="true">
-        {failed && <div className="elem-readout-row"><b>{tx('数据没能载入')}</b></div>}
-        {!failed && !atlas && (
-          <div className="elem-readout-row elem-loading">
-            <i aria-hidden="true" />
-            <b>{tx('正在取出这台手机的成分表……')}</b>
-          </div>
-        )}
-        {atlas && (
-          <>
-            <div className="elem-readout-row is-key">
-              <small>{selected ? `${selected.sym} · ${pick(selected)}` : tx('当前部件')}</small>
-              <b>
-                {selected ? formatMass(totalMg(selected)) : activePartRecord ? pick(activePartRecord) : tx('整机')}
-                {selected?.batteryMg !== undefined && <i>{tx('含电池推算值')}</i>}
-              </b>
-            </div>
-            {felt && (
-              <div className="elem-readout-row is-key is-felt">
-                <small>{tx('换个说法')}</small>
-                <b>{felt}</b>
-              </div>
-            )}
-            {focusCountries > 0 && (
-              <div className="elem-readout-row is-key is-hero">
-                <small>{tx('主要产地')}</small>
-                <b>{countriesText}</b>
-              </div>
-            )}
-            {selected && concentration !== null && (
-              <div className="elem-readout-row is-key">
-                <small>{tx('最大三国占全球')}</small>
-                <b>{concentration.toFixed(0)}%</b>
-              </div>
-            )}
-            {!selected && (
-              <div className="elem-readout-row">
-                <small>{tx('涉及元素')}</small>
-                <b>{partElements.length}<i>/ {atlas.elements.length}</i></b>
-              </div>
-            )}
-            {!selected && (
-              <div className="elem-readout-row">
-                <small>{tx('这些元素合计')}</small>
-                <b>{formatMass(totalMass)}</b>
-              </div>
-            )}
-            {selected?.crust !== undefined && (
-              <div className="elem-readout-row">
-                <small>{tx('地壳里的含量')}</small>
-                <b>{formatCrust(selected.crust)}</b>
-              </div>
-            )}
-            {selected && producerLine && (
-              <div className="elem-readout-row is-wide">
-                <small>{tx('主要产出国')}</small>
-                <b>{producerLine}</b>
-              </div>
-            )}
-            <p>
-              <span>{layerNote[layerId]}</span>
-              {selected?.roleZh && selected.roleEn && <span>{pick({ zh: selected.roleZh, en: selected.roleEn })}</span>}
-              <span>{tx('实验室从整机测出')} {atlas.meta.measuredMetals} {tx('种金属')}</span>
-              <span>{tx('这里画出用量与产地可查的')} {atlas.elements.length}</span>
-            </p>
-          </>
-        )}
-      </aside>
+      <Readout line ref={readoutRef} className="elem-readout" note={failed ? tx('数据没能载入') : !atlas ? tx('正在取出这台手机的成分表……') : <>{selected?.roleZh && selected.roleEn ? pick({ zh: selected.roleZh, en: selected.roleEn }) : layerNote[layerId]}{selected?.batteryMg !== undefined && ` · ${tx('含电池推算值')}`}</>} rows={atlas ? [
+        [selected ? `${selected.sym} · ${pick(selected)}` : tx('当前部件'), selected ? formatMass(totalMg(selected)) : activePartRecord ? pick(activePartRecord) : tx('整机')],
+        felt && [tx('换个说法'), felt],
+        focusCountries > 0 && [tx('主要产地'), producerLine ?? countriesText],
+        selected && concentration !== null && [tx('最大三国占全球'), `${concentration.toFixed(0)}%`],
+        !selected && [tx('涉及元素'), `${partElements.length} / ${atlas.elements.length}`],
+        !selected && [tx('这些元素合计'), formatMass(totalMass)],
+      ] : []} />
 
       {!storyMode && atlas && (
         <Freebar

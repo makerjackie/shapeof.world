@@ -47,31 +47,11 @@
 	background: radial-gradient(ellipse at 48% 45%, #477f6e12, transparent 65%), linear-gradient(145deg, #07172180, transparent 60%);
 	z-index: -1;
 }
-.et-heading {
-	position: absolute;
-	top: 24px;
-	left: 36px;
-	right: 36px;
-	z-index: 4;
-	display: flex;
-	justify-content: space-between;
-	gap: 20px;
-	align-items: flex-start;
-	pointer-events: none;
-}
-.et-heading p {
-	font-size: 10px;
-	letter-spacing: 0.2em;
-	color: var(--et-gold);
-	margin-bottom: 10px;
-}
-.et-heading h1 {
-	font-size: clamp(20px, 2.1vw, 33px);
-	font-weight: 450;
-	letter-spacing: 0.025em;
-	line-height: 1.35;
-}
 .et-top-actions {
+	position: absolute;
+	top: calc(var(--wk-top) + 8px);
+	right: var(--wk-edge);
+	z-index: 4;
 	display: flex;
 	align-items: flex-end;
 	flex-direction: column;
@@ -82,7 +62,7 @@
 	display: flex;
 	align-items: center;
 	gap: 6px;
-	font-size: 10px !important;
+	font-size: 12px !important;
 	color: var(--et-muted) !important;
 }
 .et-scale {
@@ -97,7 +77,7 @@
 .et-scale button {
 	padding: 6px 11px;
 	border-radius: 3px;
-	font-size: 11px;
+	font-size: 12px;
 	line-height: 1.5;
 	color: var(--et-muted);
 }
@@ -144,7 +124,7 @@
 	display: flex;
 	align-items: center;
 	gap: 5px;
-	font-size: 11px !important;
+	font-size: 12px !important;
 	color: var(--et-muted) !important;
 	padding: 0 10px !important;
 	min-height: 38px;
@@ -208,7 +188,7 @@
 }
 .et-node-detail {
 	fill: #8da6a7;
-	font-size: 11px;
+	font-size: 12px;
 	text-anchor: middle;
 	paint-order: stroke;
 	stroke: #10242e;
@@ -223,7 +203,7 @@
 .et-flow-label {
 	text-anchor: middle;
 	fill: #b5b9aa;
-	font-size: 10px;
+	font-size: 12px;
 	paint-order: stroke;
 	stroke: #10242e;
 	stroke-width: 5px;
@@ -244,7 +224,7 @@
 .et-legend {
 	position: absolute;
 	top: 109px;
-	left: 36px;
+	left: var(--wk-edge);
 	display: flex;
 	align-items: center;
 	gap: 18px;
@@ -254,7 +234,7 @@
 	display: flex;
 	align-items: center;
 	gap: 7px;
-	font-size: 11px;
+	font-size: 12px;
 	color: #8aa2a3;
 	padding: 3px 0;
 }
@@ -312,7 +292,7 @@
 	justify-content: space-between;
 	align-items: center;
 	gap: 15px;
-	font-size: 11px;
+	font-size: 12px;
 	color: var(--et-muted);
 	margin-bottom: 10px;
 }
@@ -470,7 +450,7 @@
 	color: var(--et-muted);
 }
 .et-plant-total span {
-	font-size: 11px;
+	font-size: 12px;
 	color: var(--et-muted);
 }
 .et-plant-total > div:last-child {
@@ -494,7 +474,7 @@
 	margin-top: 14px;
 }
 .et-plant-profit span {
-	font-size: 10px;
+	font-size: 12px;
 	color: var(--et-muted);
 }
 .et-plant-profit b {
@@ -516,7 +496,7 @@
 	gap: 12px;
 	align-items: center;
 	color: var(--et-gold) !important;
-	font-size: 11px !important;
+	font-size: 12px !important;
 	margin-top: 22px;
 	padding: 0;
 }
@@ -534,7 +514,7 @@
 	font-weight: 450;
 }
 .et-chart-unit {
-	font-size: 10px;
+	font-size: 12px;
 	color: #829b9e;
 	margin: 12px 0 10px !important;
 }
@@ -576,7 +556,7 @@
 	flex-shrink: 0;
 }
 .et-wage-label small {
-	font-size: 10px;
+	font-size: 12px;
 	color: var(--et-muted);
 	margin-left: 4px;
 }
@@ -622,7 +602,7 @@
 .et-wage-math {
 	display: block;
 	margin-top: 5px;
-	font-size: 10px;
+	font-size: 12px;
 	color: #849c9e;
 	letter-spacing: 0.02em;
 }
@@ -635,7 +615,7 @@
 	flex-wrap: wrap;
 	align-items: baseline;
 	margin-top: 20px;
-	font-size: 11px;
+	font-size: 12px;
 	color: var(--et-muted);
 }
 .et-inline-fact b {
@@ -646,7 +626,7 @@
 }
 .et-inline-fact small {
 	flex-basis: 100%;
-	font-size: 10px;
+	font-size: 12px;
 	line-height: 1.5;
 }
 .et-cost-waterfall {
@@ -659,7 +639,7 @@
 	align-items: center;
 	min-height: 43px;
 	border-bottom: 1px solid #98b7a515;
-	font-size: 11px;
+	font-size: 12px;
 }
 .et-cost-row > span {
 	display: flex;
@@ -684,7 +664,7 @@
 	color: var(--et-ink);
 }
 .et-cost-waterfall p {
-	font-size: 10px;
+	font-size: 12px;
 	line-height: 1.6;
 	color: var(--et-muted);
 	margin-top: 18px;
@@ -730,7 +710,7 @@
 	font-weight: 450;
 }
 .et-node-account > span {
-	font-size: 10px;
+	font-size: 12px;
 	color: var(--et-muted);
 }
 .et-mini-ledger {
@@ -741,7 +721,7 @@
 	justify-content: space-between;
 	gap: 12px;
 	padding: 7px 0;
-	font-size: 11px;
+	font-size: 12px;
 	color: var(--et-muted);
 }
 .et-mini-ledger b {
@@ -757,7 +737,7 @@
 .et-building-fund > small,
 .et-owner-pay > small {
 	display: block;
-	font-size: 10px;
+	font-size: 12px;
 	line-height: 1.65;
 	color: var(--et-muted);
 	margin-top: 18px;
@@ -772,7 +752,7 @@
 	align-items: baseline;
 	justify-content: center;
 	gap: 12px;
-	font-size: 11px;
+	font-size: 12px;
 	color: var(--et-muted);
 }
 .et-order-heading strong {
@@ -816,7 +796,7 @@
 	margin: 15px 0;
 }
 .et-cash-figure > span {
-	font-size: 10px;
+	font-size: 12px;
 	color: var(--et-muted);
 }
 .et-cash-figure strong {
@@ -853,7 +833,7 @@
 .et-cash-route {
 	text-align: center;
 	margin-top: 6px;
-	font-size: 10px;
+	font-size: 12px;
 	color: var(--et-muted);
 }
 .et-cash-route > div {
@@ -873,7 +853,7 @@
 	position: absolute;
 }
 .et-cash-route small {
-	font-size: 10px;
+	font-size: 12px;
 	color: var(--et-gold);
 }
 .et-cash-route.is-arrived {
@@ -910,7 +890,7 @@
 	opacity: 1;
 }
 .et-payment-events b {
-	font-size: 10px;
+	font-size: 12px;
 	font-weight: 400;
 }
 .et-payment-events span {
@@ -947,7 +927,7 @@
 	gap: 10px;
 }
 .et-event-buttons > button {
-	font-size: 10px;
+	font-size: 12px;
 	color: var(--et-muted);
 	padding: 6px 0;
 	border-bottom: 1px solid var(--et-line);
@@ -980,7 +960,7 @@
 	margin-bottom: -19px;
 }
 .et-profit-origin > span {
-	font-size: 11px;
+	font-size: 12px;
 	color: var(--et-muted);
 }
 .et-profit-origin > strong {
@@ -1006,7 +986,7 @@
 	gap: 8px;
 }
 .et-profit-destinations span {
-	font-size: 11px;
+	font-size: 12px;
 	color: var(--et-muted);
 }
 .et-profit-destinations strong {
@@ -1037,7 +1017,7 @@
 	display: flex;
 	justify-content: space-between;
 	gap: 15px;
-	font-size: 11px;
+	font-size: 12px;
 	color: var(--et-muted);
 	margin-top: 12px;
 }
@@ -1087,7 +1067,7 @@
 	text-align: right;
 }
 .et-building-sources span {
-	font-size: 10px;
+	font-size: 12px;
 	color: var(--et-muted);
 }
 .et-building-sources strong {
@@ -1106,7 +1086,7 @@
 	gap: 10px;
 }
 .et-building-time > span {
-	font-size: 11px;
+	font-size: 12px;
 	color: var(--et-muted);
 }
 .et-building-time > strong {
@@ -1164,7 +1144,7 @@
 	margin-top: 20px;
 }
 .et-notes dd {
-	font-size: 11px;
+	font-size: 12px;
 	line-height: 1.8;
 	color: var(--et-muted);
 	margin: 7px 0 0;
@@ -1192,12 +1172,6 @@
 	}
 }
 @media (min-width: 741px) and (max-height: 760px) {
-	.et-heading {
-		top: 20px;
-	}
-	.et-heading h1 {
-		font-size: 24px;
-	}
 	.et-detail {
 		top: 99px;
 		bottom: 78px;
@@ -1242,27 +1216,9 @@
 	.tshirt-economy {
 		min-height: 520px;
 	}
-	.et-heading {
-		left: 19px;
-		right: 19px;
-		top: 18px;
-		gap: 10px;
-		display: block;
-	}
-	.et-heading p {
-		font-size: 9px;
-		margin-bottom: 6px;
-		letter-spacing: 0.12em;
-	}
-	.et-heading h1 {
-		font-size: 22px;
-		letter-spacing: 0;
-		max-width: 100%;
-	}
 	.et-top-actions {
 		position: absolute;
-		top: 0;
-		right: 0;
+		right: 18px;
 		gap: 0;
 	}
 	.et-top-actions > .et-scale {
@@ -1272,11 +1228,8 @@
 		transform: none;
 	}
 	.et-top-actions > .et-scale button {
-		font-size: 9px;
+		font-size: 12px;
 		padding: 4px 7px;
-	}
-	.et-assumptions {
-		font-size: 9px !important;
 	}
 	.et-map-layer {
 		inset: 120px 0 109px;
@@ -1286,28 +1239,18 @@
 		height: 100%;
 		overflow: visible;
 	}
-	.et-node-title {
-		font-size: 13px;
-	}
-	.et-node-detail {
-		font-size: 10px;
-	}
-	.et-flow-label {
-		font-size: 10px;
-		stroke-width: 5px;
-	}
+	.et-node-title,
+	.et-node-detail,
+	.et-flow-label,
 	.et-flow-value {
-		font-size: 12px;
+		font-size: 14.2px;
 	}
 	.et-legend {
 		top: 88px;
-		left: 19px;
+		left: var(--wk-edge);
 		gap: 12px;
 		max-width: 195px;
 		flex-wrap: wrap;
-	}
-	.et-legend button {
-		font-size: 10px;
 	}
 	.et-legend .et-pause {
 		padding: 0;
@@ -1323,10 +1266,9 @@
 		flex-shrink: 0;
 	}
 	.et-map-control .et-slider > span {
-		font-size: 10px;
+		font-size: 12px;
 	}
 	.et-enter-factory {
-		font-size: 11px !important;
 		padding: 10px 11px !important;
 		gap: 9px;
 	}
@@ -1344,7 +1286,6 @@
 		gap: 0;
 	}
 	.et-view-tabs button {
-		font-size: 11px;
 		padding: 11px 8px;
 		flex: 1;
 	}
@@ -1403,7 +1344,7 @@
 		font-size: 17px;
 	}
 	.et-panel-title .et-scale button {
-		font-size: 10px;
+		font-size: 12px;
 		padding: 5px 9px;
 	}
 	.et-wage-row {
@@ -1412,14 +1353,8 @@
 	.et-wage-label strong {
 		font-size: 22px;
 	}
-	.et-wage-label > span {
-		font-size: 11px;
-	}
 	.et-wage-label small {
 		margin-left: 0;
-	}
-	.et-wage-math {
-		font-size: 10px;
 	}
 	.et-wage-adjust {
 		margin-top: 23px;
@@ -1433,7 +1368,7 @@
 		min-height: 44px;
 	}
 	.et-cost-row > span {
-		font-size: 10px;
+		font-size: 12px;
 	}
 	.et-node-account {
 		top: 131px;
@@ -1453,7 +1388,6 @@
 	.et-order-heading {
 		gap: 7px;
 		flex-wrap: wrap;
-		font-size: 10px;
 		justify-content: flex-start;
 	}
 	.et-order-heading strong {
@@ -1479,9 +1413,6 @@
 		margin: 14px 0 12px;
 		gap: 7px;
 	}
-	.et-cash-figure > span {
-		font-size: 9px;
-	}
 	.et-cash-figure strong {
 		font-size: 20px;
 	}
@@ -1506,15 +1437,12 @@
 		left: 50%;
 		width: 40px;
 		transform: translateX(-50%);
-		font-size: 8px;
+		font-size: 12px;
 	}
 	.et-payment-events {
 		gap: 15px;
 		justify-content: space-between;
 		margin: 22px 0;
-	}
-	.et-payment-events b {
-		font-size: 9px;
 	}
 	.et-payment-events span {
 		font-size: 13px;
@@ -1532,7 +1460,6 @@
 		margin-bottom: 25px;
 	}
 	.et-event-buttons > button {
-		font-size: 9px;
 		line-height: 1.6;
 		text-align: left;
 		max-width: 33%;
@@ -1575,9 +1502,6 @@
 		font-size: 22px;
 		margin-top: -5px;
 	}
-	.et-building-time p {
-		font-size: 11px;
-	}
 	.et-notes {
 		inset: 20px 16px 79px;
 		width: calc(100% - 32px);
@@ -1586,9 +1510,6 @@
 	}
 	.et-notes h2 {
 		font-size: 21px;
-	}
-	.et-notes p {
-		font-size: 11px;
 	}
 }
 @media (prefers-reduced-motion: reduce) {
@@ -1600,14 +1521,11 @@
 }
 
 /* Keep world controls below the shared top bar. */
-.et-heading {
-	top: 66px;
-}
 .et-map-layer {
 	top: 120px;
 }
 .et-legend {
-	top: 157px;
+	top: calc(var(--wk-top) + 116px);
 }
 .et-detail {
 	top: 158px;
@@ -1616,9 +1534,6 @@
 	top: 168px;
 }
 @media (min-width: 741px) and (max-height: 760px) {
-	.et-heading {
-		top: 58px;
-	}
 	.et-detail {
 		top: 139px;
 	}
@@ -1629,21 +1544,18 @@
 		top: 108px;
 	}
 	.et-legend {
-		top: 139px;
+		top: calc(var(--wk-top) + 110px);
 	}
 }
 @media (max-width: 740px) {
-	.et-heading {
-		top: 64px;
-	}
 	.et-map-layer {
-		top: 149px;
+		top: calc(var(--wk-top) + 106px);
 	}
 	.et-legend {
-		top: 127px;
+		top: calc(var(--wk-top) + 80px);
 	}
 	.et-top-actions > .et-scale {
-		top: 59px;
+		top: 66px;
 	}
 	.et-detail {
 		top: 157px;
@@ -1683,7 +1595,7 @@
 
 .et-cash-scale {
 	text-align: center;
-	font-size: 9px;
+	font-size: 12px;
 	color: var(--et-muted);
 	margin-top: 10px !important;
 }
@@ -1707,37 +1619,28 @@
 }
 
 @media (max-width: 740px) {
-	.tshirt-economy:lang(en) .et-heading h1 {
-		font-size: 19px;
-	}
 	.tshirt-economy:lang(en) .et-node-title {
-		font-size: 11px;
+		font-size: 12px;
 	}
 	.tshirt-economy:lang(en) .et-node-detail {
-		font-size: 8px;
-	}
-	.tshirt-economy:lang(en) .et-flow-label {
-		font-size: 9px;
-	}
-	.tshirt-economy:lang(en) .et-flow-value {
-		font-size: 11px;
+		font-size: 12px;
 	}
 	.tshirt-economy:lang(en) .et-top-actions > .et-scale button {
-		font-size: 8px;
+		font-size: 12px;
 		padding: 4px 5px;
 	}
 	.tshirt-economy:lang(en) .et-legend {
 		gap: 10px;
 	}
 	.tshirt-economy:lang(en) .et-legend button {
-		font-size: 8px;
+		font-size: 12px;
 	}
 	.tshirt-economy:lang(en) .et-view-tabs button {
-		font-size: 10px;
+		font-size: 12px;
 		padding: 11px 5px;
 	}
 	.tshirt-economy:lang(en) .et-wage-label > span {
-		font-size: 10px;
+		font-size: 12px;
 	}
 	.tshirt-economy:lang(en) .et-cost-row {
 		grid-template-columns: 128px 1fr 66px;
@@ -1778,5 +1681,18 @@
 	.tshirt-economy:lang(en) .et-order-heading > div:last-child {
 		flex-basis: 100%;
 		justify-content: flex-end;
+	}
+}
+
+/* The map sits right under the title, so no shade over it. */
+.tshirt-economy .wk-title { --guide-stage-shade: none; }
+/* The legend and the factory tabs sit right under a one line title. */
+@media (min-width: 741px) {
+	.tshirt-economy .wk-title {
+		max-width: 520px;
+	}
+	.tshirt-economy .wk-title h2 {
+		max-width: none;
+		white-space: nowrap;
 	}
 }

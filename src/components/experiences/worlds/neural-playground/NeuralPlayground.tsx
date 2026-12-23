@@ -1,17 +1,14 @@
-import './styles/ExperienceHud.css'
 import './styles/NeuralPlayground.css'
 
 import { useEffect, useRef, useState } from 'react'
 import {
   ArrowCounterClockwise,
   ChartLine,
-  DiceFive,
   Minus,
   Pause,
   Play,
   Plus,
   SkipForward,
-  Sparkle,
   FilmStrip,
 } from '@phosphor-icons/react'
 
@@ -20,6 +17,7 @@ import { Freebar, FreebarTabs } from '~/components/experiences/Freebar'
 import { GhostHint } from '~/components/experiences/GhostHint'
 import { GuideTour, replayGuide, type GuideStep } from '~/components/experiences/GuideTour'
 import { useStoryFreeMode } from '~/components/experiences/useStoryFreeMode'
+import { WorldTitle } from '~/components/experiences/world-ui'
 import { useExperienceI18n, type ExperienceTextTranslator } from '~/i18n/experience'
 
 /* ------------------------------------------------------------------ */
@@ -538,7 +536,7 @@ function drawGraph(
   const { pos, gaps } = layoutGraph(net, w, h)
   const L = net.layers.length
 
-  ctx.font = `10px ${SANS_FONT}`
+  ctx.font = `12px ${SANS_FONT}`
   ctx.textAlign = 'center'
   ctx.fillStyle = 'rgba(255,255,255,0.38)'
   for (let l = 0; l < L; l++) {
@@ -614,13 +612,13 @@ function drawGraph(
       ctx.stroke()
 
       if (l === 0 && featLabels[j]) {
-        ctx.font = `10px ${MONO_FONT}`
+        ctx.font = `12px ${MONO_FONT}`
         ctx.textAlign = 'center'
         ctx.fillStyle = 'rgba(255,255,255,0.55)'
         ctx.fillText(tx(featLabels[j]), x, y + R + 14)
       }
       if (isOut) {
-        ctx.font = `11px ${SANS_FONT}`
+        ctx.font = `12px ${SANS_FONT}`
         ctx.textAlign = 'center'
         ctx.fillStyle = 'rgba(255,255,255,0.7)'
         ctx.fillText(tx('ŷ'), x, y - R - 7)
@@ -638,7 +636,7 @@ function drawGraph(
       `激活 ${aVal.toFixed(3)}`,
       selected.l > 0 ? `偏置 ${bias.toFixed(3)}` : '原始输入特征',
     ]
-    ctx.font = `10px ${MONO_FONT}`
+    ctx.font = `12px ${MONO_FONT}`
     const tw = Math.max(...lines.map((t) => ctx.measureText(t).width))
     const bw = tw + 20
     const bh = lines.length * 15 + 14
@@ -677,7 +675,7 @@ function drawLossChart(canvas: HTMLCanvasElement, history: History, tx: Experien
   for (const v of history.test) if (v > maxV) maxV = v
   maxV *= 1.15
 
-  ctx.font = `9px ${MONO_FONT}`
+  ctx.font = `12px ${MONO_FONT}`
   ctx.textAlign = 'right'
   for (let g = 0; g <= 2; g++) {
     const y = padT + (ih * g) / 2
@@ -694,7 +692,7 @@ function drawLossChart(canvas: HTMLCanvasElement, history: History, tx: Experien
   if (history.train.length < 2) {
     ctx.textAlign = 'center'
     ctx.fillStyle = 'rgba(255,255,255,0.38)'
-    ctx.font = `11px ${SANS_FONT}`
+    ctx.font = `12px ${SANS_FONT}`
     ctx.fillText(tx('点击「训练」，观察损失曲线实时下降'), padL + iw / 2, padT + ih * 0.68)
     return
   }
@@ -1151,20 +1149,7 @@ export function NeuralPlayground({ controls }: { controls: ExperienceControls })
       <canvas ref={starsRef} className="neural-stars" aria-hidden="true" />
       <div className="neural-nebula" aria-hidden="true" />
 
-      {!storyMode && (
-        <header className="neural-plaque" data-experience-overlay="true">
-          <h1>{tx('网络怎样学会「分开两类点」？')}</h1>
-          <p>{tx('看决策边界慢慢贴合数据——训练是在拧无数个小旋钮。')}</p>
-        </header>
-      )}
-
-      {!storyMode && (
-        <aside className="neural-readout" data-experience-overlay="true" aria-live="polite">
-          <div><small>{tx('轮次')}</small><strong>{stats.epoch}</strong></div>
-          <div><small>{tx('训练')}</small><strong>{stats.trainAcc > 0 ? `${Math.round(stats.trainAcc * 100)}%` : '—'}</strong></div>
-          <div><small>{tx('测试')}</small><strong>{stats.testAcc > 0 ? `${Math.round(stats.testAcc * 100)}%` : '—'}</strong></div>
-        </aside>
-      )}
+      {!storyMode && <WorldTitle title={tx('网络怎样学会「分开两类点」？')} text={tx('看决策边界慢慢贴合数据——训练是在拧无数个小旋钮。')} />}
 
       <div className="neural-main">
           <div className="neural-stage">

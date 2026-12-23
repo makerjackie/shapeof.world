@@ -1,13 +1,14 @@
 import './styles/BoidsFlocking.css'
 
 import { useEffect, useRef, useState, useCallback } from 'react'
-import { Question, X, Lightning, Spiral, FilmStrip } from '@phosphor-icons/react'
+import { Question, Lightning, Spiral, FilmStrip } from '@phosphor-icons/react'
 
 import type { ExperienceControls } from '~/components/ExperienceShell'
 import { Freebar } from '~/components/experiences/Freebar'
 import { GhostHint } from '~/components/experiences/GhostHint'
 import { GuideTour, replayGuide, type GuideStep } from '~/components/experiences/GuideTour'
 import { useStoryFreeMode } from '~/components/experiences/useStoryFreeMode'
+import { Action, Explain, Readout, WorldTitle } from '~/components/experiences/world-ui'
 import { useExperienceI18n } from '~/i18n/experience'
 
 /* ---------- constants ---------- */
@@ -528,32 +529,15 @@ export function BoidsFlocking({ controls }: { controls: ExperienceControls }) {
         style={{ cursor: 'crosshair', touchAction: 'none' }}
       />
 
-      {!storyMode && (
-      <header className="bf-plaque" data-experience-overlay="true">
-        <h1>{tx('没有领袖，鸟群如何飞出统一的形状？')}</h1>
-        <p>{tx('每只鸟只做三件小事：别撞上、跟着飞、别掉队。')}</p>
-        <button type="button" className="bf-why-btn" onClick={() => setWhyOpen(true)}>
-          <Question weight="bold" /> {tx('为什么')}
-        </button>
-      </header>
-      )}
+      {!storyMode && <WorldTitle title={tx('没有领袖，鸟群如何飞出统一的形状？')} text={tx('每只鸟只做三件小事：别撞上、跟着飞、别掉队。')}>
+        <Action icon={Question} onClick={() => setWhyOpen(true)}>{tx('为什么')}</Action>
+      </WorldTitle>}
 
-      {!storyMode && (
-      <aside className="bf-stats" data-experience-overlay="true" data-freebar-clearance="true">
-        <div className="bf-stats-row">
-          <small>{tx('个体数量')}</small>
-          <strong>{hud.count}</strong>
-        </div>
-        <div className="bf-stats-row">
-          <small>{tx('平均速度')}</small>
-          <strong className="is-cyan">{hud.avgSpeed.toFixed(2)}</strong>
-        </div>
-        <div className="bf-stats-row">
-          <small>{tx('秩序参数')}</small>
-          <strong className="is-purple">{hud.order.toFixed(3)}</strong>
-        </div>
-      </aside>
-      )}
+      {!storyMode && <Readout rows={[
+        [tx('个体数量'), hud.count],
+        [tx('平均速度'), hud.avgSpeed.toFixed(2)],
+        [tx('秩序参数'), hud.order.toFixed(3)],
+      ]} />}
 
       {!storyMode && (
         <Freebar
@@ -620,27 +604,21 @@ export function BoidsFlocking({ controls }: { controls: ExperienceControls }) {
       )}
 
       {whyOpen && (
-        <div className="bf-why" role="dialog" aria-label={tx('Boids 群体智能原理解释')} data-experience-overlay="true">
-          <div className="bf-why-card">
-            <button type="button" className="bf-why-close" onClick={() => setWhyOpen(false)} aria-label={tx('关闭')}>
-              <X weight="bold" />
-            </button>
-            <h2>{tx('没有领袖，秩序从何而来？')}</h2>
-            <p>
-              {tx('1986 年，Craig Reynolds 提出 Boids 模型，用三条极简规则模拟鸟群运动：')}<span className="is-yellow">{tx('分离')}</span>{tx('（避免拥挤）、')}<span className="is-cyan">{tx('对齐')}</span>{tx('（匹配邻居方向）、')}<span className="is-purple">{tx('聚合')}</span>{tx('（靠近群体中心）。没有任何个体拥有全局视野，也没有领导者发号施令。')}
-            </p>
-            <p>
-              {tx('复杂而优美的集体行为——分流、合流、漩涡、编队——完全从局部交互中')}<strong>{tx('涌现')}</strong>{tx('。这与统计物理中的相变、自组织临界性一脉相承：简单规则 + 大量个体 = 不可还原为个体的整体性质。')}
-            </p>
-            <p>
-              {tx('秩序参数（order parameter）衡量所有个体运动方向的一致性：0 表示完全随机，1 表示完美对齐。当对齐力超过噪声时，系统发生「有序化相变」，类似铁磁体中自旋的自发排列。')}
-            </p>
-            <p>
-              <span className="is-red">{tx('边界条件：')}</span>{tx('本模拟使用 2500 个二维粒子、空间哈希加速邻居查询，忽略三维深度、风场和个体差异。真实鸟群还受视觉遮挡、反应延迟和捕食压力影响。')}
-            </p>
-            <small>{tx('延伸阅读：Reynolds 1987 "Flocks, Herds, and Schools" · Vicsek 模型 · 自组织与涌现')}</small>
-          </div>
-        </div>
+        <Explain title={tx('没有领袖，秩序从何而来？')} closeLabel={tx('关闭')} onClose={() => setWhyOpen(false)}>
+          <p>
+            {tx('1986 年，Craig Reynolds 提出 Boids 模型，用三条极简规则模拟鸟群运动：')}<strong>{tx('分离')}</strong>{tx('（避免拥挤）、')}<strong>{tx('对齐')}</strong>{tx('（匹配邻居方向）、')}<strong>{tx('聚合')}</strong>{tx('（靠近群体中心）。没有任何个体拥有全局视野，也没有领导者发号施令。')}
+          </p>
+          <p>
+            {tx('复杂而优美的集体行为——分流、合流、漩涡、编队——完全从局部交互中')}<strong>{tx('涌现')}</strong>{tx('。这与统计物理中的相变、自组织临界性一脉相承：简单规则 + 大量个体 = 不可还原为个体的整体性质。')}
+          </p>
+          <p>
+            {tx('秩序参数（order parameter）衡量所有个体运动方向的一致性：0 表示完全随机，1 表示完美对齐。当对齐力超过噪声时，系统发生「有序化相变」，类似铁磁体中自旋的自发排列。')}
+          </p>
+          <p>
+            <strong>{tx('边界条件：')}</strong>{tx('本模拟使用 2500 个二维粒子、空间哈希加速邻居查询，忽略三维深度、风场和个体差异。真实鸟群还受视觉遮挡、反应延迟和捕食压力影响。')}
+          </p>
+          <small>{tx('延伸阅读：Reynolds 1987 "Flocks, Herds, and Schools" · Vicsek 模型 · 自组织与涌现')}</small>
+        </Explain>
       )}
 
       <GuideTour worldId="boids-flocking" steps={guideSteps} defaultOpen={storyMode} placement="stage" stagePlan={[

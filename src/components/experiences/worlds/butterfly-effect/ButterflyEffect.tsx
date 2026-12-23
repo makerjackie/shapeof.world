@@ -6,13 +6,14 @@ import { Canvas, useFrame } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 import { Bloom, EffectComposer } from '@react-three/postprocessing'
 import * as THREE from 'three'
-import { Butterfly, Check, DiceFive, FilmStrip, Link as LinkIcon, Pause, Play, Question, X } from '@phosphor-icons/react'
+import { Butterfly, Check, DiceFive, FilmStrip, Link as LinkIcon, Pause, Play, Question } from '@phosphor-icons/react'
 
 import type { ExperienceControls } from '~/components/ExperienceShell'
 import { Freebar } from '~/components/experiences/Freebar'
 import { GhostHint } from '~/components/experiences/GhostHint'
 import { GuideTour, replayGuide, type GuideStep } from '~/components/experiences/GuideTour'
 import { useStoryFreeMode } from '~/components/experiences/useStoryFreeMode'
+import { Action, Explain, Readout, WorldTitle } from '~/components/experiences/world-ui'
 import { useExperienceI18n } from '~/i18n/experience'
 
 import {
@@ -743,7 +744,7 @@ function drawSpark(canvas: HTMLCanvasElement, samples: Array<{ at: number; sep: 
   }
 
   // 十进位网格线：10⁻⁶ … 10⁰
-  ctx.font = '600 7px ui-monospace, monospace'
+  ctx.font = '600 12px ui-monospace, monospace'
   ctx.textAlign = 'left'
   for (let e = -6; e <= 0; e += 1) {
     const y = yOf(Math.pow(10, e))
@@ -1078,44 +1079,21 @@ export function ButterflyEffect({ controls }: { controls: ExperienceControls }) 
       </div>
       <div className="bf-vignette" aria-hidden="true" />
 
-      {!storyMode && (
-        <header className="bf-plaque" data-experience-overlay="true">
-          <p>{tx('混沌 · 对初值的敏感依赖')}</p>
-          <h1>{tx('蝴蝶效应')}</h1>
-          <strong>{tx('两个光点，起点只差 0.000001，未来能差多远？')}</strong>
-          <button type="button" className="bf-why-btn" onClick={() => setWhyOpen(true)}>
-            <Question weight="bold" /> {tx('看懂它')}
-          </button>
-        </header>
-      )}
+      {!storyMode && <WorldTitle kicker={tx('混沌 · 对初值的敏感依赖')} title={tx('蝴蝶效应')} text={tx('两个光点，起点只差 0.000001，未来能差多远？')}>
+        <Action icon={Question} onClick={() => setWhyOpen(true)}>{tx('看懂它')}</Action>
+      </WorldTitle>}
 
-      {readoutVisible && (
-        <aside className="bf-readout" data-experience-overlay="true" data-freebar-clearance="true" aria-live="polite">          <div className="bf-readout-row">
-            <small>{tx('吸引子')}</small>
-            <strong>{def.id === 'custom' ? def.name : tx(def.name)}</strong>
-          </div>
-          <div className="bf-readout-row">
-            <small>{tx('模型时间')}</small>
-            <strong>{hud.t.toFixed(1)}</strong>
-          </div>
-          <div className="bf-readout-row">
-            <small>{tx('Lyapunov λ')}</small>
-            <strong>{tx(`≈ +${def.lyapunov.toFixed(2)}`)}</strong>
-          </div>
-          <div className="bf-readout-row">
-            <small>{tx('双胞胎间距（对数标尺）')}</small>
-            <strong className={saturated ? 'is-hot' : ''}>
-              {hud.bActive ? tx(formatSep(hud.sep)) : tx('等待出发')}
-            </strong>
-          </div>
-          <canvas ref={sparkRef} className="bf-spark" aria-hidden="true" />
-          <div className="bf-readout-note">
-            {!hud.bActive && tx('第二个光点还未出发。')}
-            {hud.bActive && !saturated && tx('间距每一步都在被放大。')}
-            {saturated && tx('两种未来已完全不同。')}
-          </div>
-        </aside>
-      )}
+      {readoutVisible && <Readout
+        rows={[
+          [tx('吸引子'), def.id === 'custom' ? def.name : tx(def.name)],
+          [tx('模型时间'), hud.t.toFixed(1)],
+          [tx('Lyapunov λ'), tx(`≈ +${def.lyapunov.toFixed(2)}`)],
+          [tx('双胞胎间距（对数标尺）'), hud.bActive ? tx(formatSep(hud.sep)) : tx('等待出发')],
+        ]}
+        note={tx(!hud.bActive ? '第二个光点还未出发。' : saturated ? '两种未来已完全不同。' : '间距每一步都在被放大。')}
+      >
+        <canvas ref={sparkRef} className="bf-spark" aria-hidden="true" />
+      </Readout>}
 
       {!storyMode && (
         <aside
@@ -1262,42 +1240,36 @@ export function ButterflyEffect({ controls }: { controls: ExperienceControls }) 
       )}
 
       {whyOpen && (
-        <div className="bf-why" role="dialog" aria-label={tx('蝴蝶效应原理解释')} data-experience-overlay="true">
-          <div className="bf-why-card">
-            <button type="button" className="bf-why-close" onClick={() => setWhyOpen(false)} aria-label={tx('关闭')}>
-              <X weight="bold" />
-            </button>
-            <h2>{tx('确定的规则，为什么算不准未来？')}</h2>
-            <p className="bf-why-eq">
-              {def.equations.map((eq) => (
-                <span key={eq} className="bf-eq-line">{eq}</span>
-              ))}
-              <small>{tx(def.paramsNote)}</small>
-            </p>
+        <Explain title={tx('确定的规则，为什么算不准未来？')} closeLabel={tx('关闭')} onClose={() => setWhyOpen(false)}>
+          <p>
+            {def.equations.map((eq) => (
+              <span key={eq} className="bf-eq-line">{eq}</span>
+            ))}
+            <small>{tx(def.paramsNote)}</small>
+          </p>
+          <p>
+            {tx('两个光点从相差 0.000001 出发。在混沌系统里，间距大约按 e 的 λt 次方增长：')}
+            <strong>λ ≈ {def.lyapunov.toFixed(2)}</strong>
+            {paramsModified(def) ? tx('（当前参数已被你拧动，实际 λ 随之改变）。') : tx('（当前系统）。')}
+            {tx('0.000001 的差别，十几个时间单位后就会长成整个翅膀的尺度——这叫「对初值的敏感依赖」，是混沌的定义性特征。')}
+          </p>
+          <p>
+            {tx('1963 年，气象学家洛伦兹正是用这样的玩具方程做天气实验时意外发现：哪怕规则完全确定、没有任何随机，长期精确预报仍然不可能。')}
+            {tx('真实的大气也是混沌系统——两周后的天气报不准，不是算力不够，是原理不许。')}
+          </p>
+          <p>
+            {tx('这样的吸引子有无穷多只：方程的每个系数都能连续变化，系数一变，形状和性格就跟着变。数学家 Sprott 曾让程序自动搜索随机多项式系统，一口气找到成千上万个混沌吸引子——这里的骰子用的就是同一类办法：随机生成 30 个系数，用 Lyapunov 指数验证「真的是混沌」才端出来。')}
+          </p>
+          {def.id === 'custom' && def.paramDefs && (
             <p>
-              {tx('两个光点从相差 0.000001 出发。在混沌系统里，间距大约按 e 的 λt 次方增长：')}
-              <strong>λ ≈ {def.lyapunov.toFixed(2)}</strong>
-              {paramsModified(def) ? tx('（当前参数已被你拧动，实际 λ 随之改变）。') : tx('（当前系统）。')}
-              {tx('0.000001 的差别，十几个时间单位后就会长成整个翅膀的尺度——这叫「对初值的敏感依赖」，是混沌的定义性特征。')}
+              {tx('底栏这三个滑杆，是 30 个系数里对形状影响最大的三个（标签就是它在方程里的项）。行程已经截到这只吸引子能存活的区间：从一端拧到另一端，看它折叠、拉伸、近乎散开，却始终活着。「分享」会把种子和你拧过的参数一起编码进链接，别人打开就能复原你手里这一只。')}
             </p>
-            <p>
-              {tx('1963 年，气象学家洛伦兹正是用这样的玩具方程做天气实验时意外发现：哪怕规则完全确定、没有任何随机，长期精确预报仍然不可能。')}
-              {tx('真实的大气也是混沌系统——两周后的天气报不准，不是算力不够，是原理不许。')}
-            </p>
-            <p>
-              {tx('这样的吸引子有无穷多只：方程的每个系数都能连续变化，系数一变，形状和性格就跟着变。数学家 Sprott 曾让程序自动搜索随机多项式系统，一口气找到成千上万个混沌吸引子——这里的骰子用的就是同一类办法：随机生成 30 个系数，用 Lyapunov 指数验证「真的是混沌」才端出来。')}
-            </p>
-            {def.id === 'custom' && def.paramDefs && (
-              <p>
-                {tx('底栏这三个滑杆，是 30 个系数里对形状影响最大的三个（标签就是它在方程里的项）。行程已经截到这只吸引子能存活的区间：从一端拧到另一端，看它折叠、拉伸、近乎散开，却始终活着。「分享」会把种子和你拧过的参数一起编码进链接，别人打开就能复原你手里这一只。')}
-              </p>
-            )}
-            <p>
-              {tx('边界：这是三维理想化模型，真实大气有无穷多个自由度。吸引子本身是分形（洛伦兹的维数约 2.06），屏幕上的光点是它在三维空间里的投影。')}
-            </p>
-            <small>{tx('来源与延伸阅读见顶栏 ⓘ。')}</small>
-          </div>
-        </div>
+          )}
+          <p>
+            {tx('边界：这是三维理想化模型，真实大气有无穷多个自由度。吸引子本身是分形（洛伦兹的维数约 2.06），屏幕上的光点是它在三维空间里的投影。')}
+          </p>
+          <small>{tx('来源与延伸阅读见顶栏 ⓘ。')}</small>
+        </Explain>
       )}
 
       <GuideTour

@@ -30,32 +30,6 @@
   background: radial-gradient(ellipse 78% 68% at 44% 46%, transparent 58%, rgba(3, 4, 10, 0.42) 100%);
 }
 
-/* ===== 顶左铭牌 ===== */
-.ew-plaque {
-  position: absolute;
-  z-index: 10;
-  top: var(--experience-safe-top);
-  left: 22px;
-  max-width: 320px;
-  pointer-events: none;
-}
-.ew-plaque h1 {
-  margin: 0;
-  font-family: var(--serif, 'Noto Serif SC', serif);
-  font-size: clamp(18px, 2.3vw, 26px);
-  font-weight: 500;
-  color: #fdf6ec;
-  text-shadow: 0 2px 18px rgba(0, 0, 0, 0.7);
-  letter-spacing: 0.02em;
-}
-.ew-plaque p {
-  margin: 7px 0 0;
-  color: rgba(255, 240, 222, 0.62);
-  font-size: 12px;
-  line-height: 1.6;
-  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.6);
-}
-
 /* ===== 公式卡片 ===== */
 .ew-card-wrap {
   position: absolute;
@@ -130,7 +104,7 @@
 }
 .ew-card-name {
   margin: 4px 0 0;
-  font-family: var(--serif, 'Noto Serif SC', serif);
+  font-family: var(--wk-font);
   font-size: 21px;
   font-weight: 600;
   color: #fff4e4;
@@ -201,7 +175,7 @@
   grid-column: 2;
   grid-row: 1;
   color: var(--ew-amber-hot);
-  font-size: 11px;
+  font-size: 12px;
 }
 .ew-freebar .ew-chip-rail {
   flex-wrap: nowrap;
@@ -254,10 +228,6 @@
 }
 
 @media (max-width: 720px) {
-  .ew-plaque {
-    left: 16px;
-    max-width: 240px;
-  }
   .ew-card-wrap {
     align-items: flex-end;
     padding: 12px;

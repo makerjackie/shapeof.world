@@ -19,103 +19,6 @@
   touch-action: manipulation;
 }
 
-/* —— 点题铭牌 —— */
-.elem-plate {
-  position: absolute;
-  z-index: 9;
-  top: max(76px, var(--experience-safe-top, 78px));
-  left: 30px;
-  width: min(720px, calc(100% - 190px));
-  pointer-events: none;
-}
-
-.elem-plate > span {
-  color: var(--elem-accent);
-  font-size: 10px;
-  letter-spacing: 0.17em;
-  text-transform: uppercase;
-}
-
-.elem-plate h1 {
-  margin: 8px 0 0;
-  color: var(--elem-ink);
-  font-family: var(--serif);
-  font-size: clamp(22px, 2.2vw, 32px);
-  font-weight: 400;
-  letter-spacing: -0.035em;
-  line-height: 1.08;
-  text-shadow: 0 3px 26px rgba(0, 0, 0, 0.8);
-}
-
-/* —— 被动读数：只读数据带，不是控件坞 —— */
-.elem-readout {
-  position: absolute;
-  z-index: 9;
-  bottom: calc(var(--elem-dock, 132px) + 4px);
-  left: 26px;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 18px;
-  align-items: flex-end;
-  width: min(680px, calc(100% - 52px));
-  pointer-events: none;
-}
-
-.elem-readout-row {
-  display: grid;
-  gap: 1px;
-}
-
-.elem-readout-row.is-wide {
-  flex: 0 1 auto;
-  max-width: 100%;
-}
-
-.elem-readout-row small {
-  color: rgba(255, 255, 255, 0.4);
-  font-size: 9.5px;
-  letter-spacing: 0.06em;
-  white-space: nowrap;
-}
-
-.elem-readout-row b {
-  display: flex;
-  gap: 5px;
-  align-items: baseline;
-  color: var(--elem-ink);
-  font-size: 13px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.elem-readout-row.is-key b {
-  color: var(--elem-gold);
-}
-
-.elem-readout-row b i {
-  color: rgba(255, 255, 255, 0.42);
-  font-size: 9.5px;
-  font-style: normal;
-  font-weight: 500;
-}
-
-.elem-readout > p {
-  display: flex;
-  flex: 1 1 100%;
-  flex-wrap: wrap;
-  gap: 4px 12px;
-  margin: 2px 0 0;
-  color: rgba(255, 255, 255, 0.3);
-  font-size: 9.5px;
-  line-height: 1.5;
-}
-
-/* 故事进行时：铭牌收起，读数留在左下 */
-.elem-experience.is-story .elem-readout {
-  width: min(520px, calc(50% - 80px));
-}
-
 /* 手机摊开后占满左半边，讲解放到周期表下面那块空地。 */
 @media (min-width: 1100px) {
   .elem-experience .guide-stage-copy[data-stage-position='bottom-right'] {
@@ -175,7 +78,7 @@
   border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.04);
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 500;
   cursor: pointer;
   white-space: nowrap;
@@ -212,37 +115,6 @@
 }
 
 @media (max-width: 760px) {
-  .elem-plate {
-    top: max(62px, var(--experience-safe-top, 66px));
-    left: 16px;
-    width: calc(100% - 112px);
-  }
-
-  .elem-plate h1 {
-    font-size: 17px;
-    line-height: 1.16;
-  }
-
-  .elem-readout {
-    left: 16px;
-    gap: 4px 12px;
-    width: calc(100% - 32px);
-  }
-
-  .elem-readout-row:not(.is-key) {
-    display: none;
-  }
-
-  .elem-readout > p {
-    display: none;
-  }
-
-  /* Story chapters keep their caption in the top band, so the readout stays above the story bar. */
-  .elem-experience.is-story .elem-readout {
-    top: auto;
-    bottom: calc(var(--elem-dock, 72px) + 4px);
-    width: calc(100% - 32px);
-  }
 
   .elem-chip-rail,
   .elem-freebar-chips,
@@ -252,100 +124,7 @@
 
   .elem-chip {
     padding: 0 10px;
-    font-size: 11px;
   }
-}
-
-/* —— 打磨：开场问题 + 一个数字答案 —— */
-.elem-plate > span {
-  font-weight: 600;
-}
-
-.elem-plate > p {
-  margin: 10px 0 0;
-  color: rgba(238, 243, 248, 0.66);
-  font-size: 13px;
-  letter-spacing: 0.02em;
-}
-
-.elem-plate > p b {
-  color: var(--elem-gold);
-  font-size: 1.55em;
-  font-weight: 650;
-  font-variant-numeric: tabular-nums;
-  text-shadow: 0 0 22px rgba(236, 190, 108, 0.35);
-}
-
-/* 读数：标签小而淡，数字大而亮；英雄数字（产地国家数）再大一号 */
-.elem-readout-row small {
-  font-size: 10px;
-  color: rgba(255, 255, 255, 0.48);
-}
-
-.elem-readout-row b {
-  font-size: 15px;
-}
-
-.elem-readout-row.is-hero b {
-  color: var(--elem-gold);
-  font-size: 20px;
-  letter-spacing: -0.01em;
-  text-shadow: 0 0 18px rgba(236, 190, 108, 0.3);
-}
-
-.elem-readout-row.is-felt b {
-  color: var(--elem-ink);
-  font-weight: 500;
-}
-
-.elem-readout-row b,
-.elem-readout-row small {
-  transition: color 240ms ease;
-}
-
-.elem-readout > * {
-  animation: elem-rise 360ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
-}
-
-@keyframes elem-rise {
-  from { opacity: 0; transform: translateY(6px); }
-  to { opacity: 1; transform: none; }
-}
-
-/* 载入：一圈细细的金色转环，而不是一行孤零零的字 */
-.elem-loading {
-  display: flex !important;
-  gap: 10px;
-  align-items: center;
-}
-
-.elem-loading > i {
-  width: 14px;
-  height: 14px;
-  border: 1.5px solid rgba(236, 190, 108, 0.25);
-  border-top-color: var(--elem-gold);
-  border-radius: 50%;
-  animation: elem-spin 900ms linear infinite;
-}
-
-@keyframes elem-spin {
-  to { transform: rotate(360deg); }
-}
-
-.elem-experience.is-loading .elem-readout {
-  bottom: 50%;
-  left: 50%;
-  width: auto;
-  transform: translate(-50%, 50%);
-}
-
-/* 故事前两拍只看手机，读数暂时退场 */
-.elem-readout {
-  transition: opacity 420ms ease;
-}
-
-.elem-experience.is-quiet .elem-readout {
-  opacity: 0 !important;
 }
 
 .elem-chip {
@@ -355,31 +134,6 @@
 }
 
 @media (max-width: 760px) {
-  .elem-plate {
-    width: calc(100% - 32px);
-  }
-
-  .elem-plate h1 {
-    font-size: 19px;
-    line-height: 1.22;
-  }
-
-  .elem-plate > p {
-    margin-top: 6px;
-    font-size: 12px;
-  }
-
-  .elem-readout {
-    gap: 4px 16px;
-  }
-
-  .elem-readout-row b {
-    font-size: 14px;
-  }
-
-  .elem-readout-row.is-hero b {
-    font-size: 17px;
-  }
 
   .elem-chip {
     min-height: 34px;
@@ -388,16 +142,10 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .elem-readout > *,
-  .elem-loading > i {
-    animation: none;
-  }
-}
+/* The first two scenes show the phone alone. */
+.elem-experience.is-quiet .elem-readout { display: none; }
 
-@media (max-width: 760px) {
-  /* 窄屏上「至少 28 个国家」由底部读数来说，铭牌只留一句问题 */
-  .elem-plate > p {
-    display: none;
-  }
+/* English names are longer: the row wraps inside the bar instead of running out of it. */
+@media (min-width: 721px) {
+  .elem-chip-rail { flex-wrap: wrap !important; justify-content: center; }
 }

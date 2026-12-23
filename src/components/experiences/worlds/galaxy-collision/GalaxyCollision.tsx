@@ -4,13 +4,14 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties }
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { Stars } from '@react-three/drei'
 import * as THREE from 'three'
-import { ArrowCounterClockwise, Pause, Play, X, FilmStrip } from '@phosphor-icons/react'
+import { ArrowCounterClockwise, Pause, Play, FilmStrip } from '@phosphor-icons/react'
 
 import type { ExperienceControls } from '~/components/ExperienceShell'
 import { Freebar } from '~/components/experiences/Freebar'
 import { GhostHint } from '~/components/experiences/GhostHint'
 import { GuideTour, replayGuide, type GuideStep } from '~/components/experiences/GuideTour'
 import { useStoryFreeMode } from '~/components/experiences/useStoryFreeMode'
+import { Explain, Readout, WorldTitle } from '~/components/experiences/world-ui'
 import { useExperienceI18n } from '~/i18n/experience'
 import {
   DEFAULT_CONFIG,
@@ -925,42 +926,19 @@ export function GalaxyCollision({ controls }: { controls: ExperienceControls }) 
       </div>
       <div className="gcx-vignette" aria-hidden="true" />
 
-      {!storyMode && (
-        <header className="gcx-plate" data-experience-overlay="true">
-          <strong>{tx('把银河系推向仙女座')}</strong>
-          <span>{tx('拖时间轴看 70 亿年：靠近、擦身、甩出潮汐尾，最后并成一个椭圆星系。拖动画面可以换视角。')}</span>
-        </header>
-      )}
+      {!storyMode && <WorldTitle title={tx('把银河系推向仙女座')} text={tx('拖时间轴看 70 亿年：靠近、擦身、甩出潮汐尾，最后并成一个椭圆星系。拖动画面可以换视角。')} />}
 
-      <aside className="gcx-readout" data-experience-overlay="true" aria-label={tx('星系碰撞读数')}>
-        <div className="gcx-readout-row">
-          <small>{tx('距今')}</small>
-          <strong className="is-accent">{tx(formatGyr(timeGyr))}</strong>
-        </div>
-        <div className="gcx-readout-row">
-          <small>{tx('两核间距')}</small>
-          <strong>{sepText}</strong>
-        </div>
-        {showApproach && (
-          <div className="gcx-readout-row">
-            <small>{tx('接近速度')}</small>
-            <strong>{Math.round(hud.approachKmS)} {tx('km/s')}</strong>
-          </div>
-        )}
-        <div className="gcx-readout-row">
-          <small>{tx('恒星相撞')}</small>
-          <strong>{tx('0 次')}</strong>
-        </div>
-        <div className="gcx-readout-row">
-          <small>{tx('新生星团')}</small>
-          <strong className="is-burst">{hud.clusters}</strong>
-        </div>
-        <div className="gcx-readout-row">
-          <small>{tx('太阳距中心')}</small>
-          <strong className="is-sun">{hud.sunKpc.toFixed(0)} {tx('kpc')}</strong>
-        </div>
-        <p className="gcx-readout-phase">{tx(hud.phase)}</p>
-      </aside>
+      <Readout
+        rows={[
+          [tx('距今'), tx(formatGyr(timeGyr))],
+          [tx('两核间距'), sepText],
+          showApproach && [tx('接近速度'), `${Math.round(hud.approachKmS)} ${tx('km/s')}`],
+          [tx('恒星相撞'), tx('0 次')],
+          [tx('新生星团'), hud.clusters],
+          [tx('太阳距中心'), `${hud.sunKpc.toFixed(0)} ${tx('kpc')}`],
+        ]}
+        note={tx(hud.phase)}
+      />
 
       {!storyMode && (
         <Freebar
@@ -1097,26 +1075,22 @@ export function GalaxyCollision({ controls }: { controls: ExperienceControls }) 
       )}
 
       {noteOpen && (
-        <div className="gcx-note" role="dialog" aria-label={tx('模型说明')} data-experience-overlay="true">
-          <article>
-            <button type="button" onClick={() => setNoteOpen(false)} aria-label={tx('关闭')}><X weight="bold" /></button>
-            <h2>{tx('这是一台 1972 年的机器：限制性 N 体')}</h2>
-            <p>
-              {tx('阿拉尔·图姆雷与尤里·图姆雷兄弟在 1972 年那篇《Galactic Bridges and Tails》里做了一件很聪明的简化：只把两个星系的核当作')}
-              <strong>{tx('质点')}</strong>
-              {tx('，几千颗盘星当作只受这两个质点引力、彼此不互相吸引的「试验粒子」。当时的计算机跑不了真正的 N 体，但这台简化机器一次就复现了天文照片上那些桥与潮尾——潮汐尾的形状，几乎只取决于交会的几何。这个世界跑的就是同一套算法。')}
-            </p>
-            <p>
-              {tx('时间轴按 NASA 与 Cox & Loeb (2008) 的结论标定：仙女座今天以约 110 km/s 靠近，40 亿年后第一次擦身，约 60 亿年后并合完成。仙女座的横向速度测量不确定度很大，所以「正撞 / 擦边」都在合理范围内——这也是三个交会方式都值得试的原因。')}
-            </p>
-            <p>
-              {tx('恒星几乎不可能相撞不是艺术处理：太阳附近恒星的平均间距约 4 光年，是太阳直径的三千万倍。把太阳缩成一粒沙，最近的邻居在几十公里以外。而气体云的尺度是恒星的上亿倍，所以云会真的撞上、被压缩，点亮星暴。')}
-            </p>
-            <small>
-              {tx('模型边界：质点势没有暗物质晕的延展结构，所以近距交会时的相对速度被高估，读数里只在两核相距 90 kpc 以上时显示接近速度；并合靠一项示意性的动力学摩擦项完成，不是自洽的 N 体计算；气体点火用的是两团气体在同一网格里相遇的判据，不是流体力学；粒子数、盘的厚度与颜色都做了可读性处理。轨道周期与真实值不成比例，只有时间轴上的关键时刻是标定过的。')}
-            </small>
-          </article>
-        </div>
+        <Explain title={tx('这是一台 1972 年的机器：限制性 N 体')} closeLabel={tx('关闭')} onClose={() => setNoteOpen(false)}>
+          <p>
+            {tx('阿拉尔·图姆雷与尤里·图姆雷兄弟在 1972 年那篇《Galactic Bridges and Tails》里做了一件很聪明的简化：只把两个星系的核当作')}
+            <strong>{tx('质点')}</strong>
+            {tx('，几千颗盘星当作只受这两个质点引力、彼此不互相吸引的「试验粒子」。当时的计算机跑不了真正的 N 体，但这台简化机器一次就复现了天文照片上那些桥与潮尾——潮汐尾的形状，几乎只取决于交会的几何。这个世界跑的就是同一套算法。')}
+          </p>
+          <p>
+            {tx('时间轴按 NASA 与 Cox & Loeb (2008) 的结论标定：仙女座今天以约 110 km/s 靠近，40 亿年后第一次擦身，约 60 亿年后并合完成。仙女座的横向速度测量不确定度很大，所以「正撞 / 擦边」都在合理范围内——这也是三个交会方式都值得试的原因。')}
+          </p>
+          <p>
+            {tx('恒星几乎不可能相撞不是艺术处理：太阳附近恒星的平均间距约 4 光年，是太阳直径的三千万倍。把太阳缩成一粒沙，最近的邻居在几十公里以外。而气体云的尺度是恒星的上亿倍，所以云会真的撞上、被压缩，点亮星暴。')}
+          </p>
+          <small>
+            {tx('模型边界：质点势没有暗物质晕的延展结构，所以近距交会时的相对速度被高估，读数里只在两核相距 90 kpc 以上时显示接近速度；并合靠一项示意性的动力学摩擦项完成，不是自洽的 N 体计算；气体点火用的是两团气体在同一网格里相遇的判据，不是流体力学；粒子数、盘的厚度与颜色都做了可读性处理。轨道周期与真实值不成比例，只有时间轴上的关键时刻是标定过的。')}
+          </small>
+        </Explain>
       )}
 
       <GuideTour

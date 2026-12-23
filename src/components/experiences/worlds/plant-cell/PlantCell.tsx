@@ -5,6 +5,7 @@ import type { ExperienceControls } from '~/components/ExperienceShell'
 import { Freebar } from '~/components/experiences/Freebar'
 import { GuideTour } from '~/components/experiences/GuideTour'
 import { GhostHint } from '~/components/experiences/GhostHint'
+import { WorldTitle } from '~/components/experiences/world-ui'
 import { useExperienceI18n } from '~/i18n/experience'
 import { DEFAULT_INPUTS, createPhysiology, getPhysiologySnapshot, type PlantInputs, type PhysiologyState } from './model'
 import { PlantScene, flyToScale, type ScaleController } from './scene'
@@ -110,11 +111,7 @@ export function PlantCell({ controls }: { controls: ExperienceControls }) {
   return <div className="pc-experience" data-plant-cell-layer={active} data-capture={capture}>
     {ready && <PlantScene capture={capture} controller={controller} viewScale={reading.scale} inputs={inputs} physiology={physiology} onPhysiology={setSnapshot} mobile={mobile} reducedMotion={reducedMotion} onScale={updateReading} onInteract={interact} />}
     <div className="pc-atmosphere" aria-hidden="true" />
-    <header className="pc-heading" data-experience-overlay="true">
-      <p><i />{tx('菠菜')} <em>Spinacia oleracea</em></p>
-      <h1>{tx(LAYERS.find((layer) => layer.id === active)!.label)}</h1>
-      <span>{captions[active]}</span>
-    </header>
+    {!guide && <WorldTitle kicker={<>{tx('菠菜')} <i>Spinacia oleracea</i></>} title={tx(LAYERS.find((layer) => layer.id === active)!.label)} text={captions[active]} />}
     <p className="pc-process" data-experience-overlay="true" role="status">{process}{autoWater.current && <small>{tx('过程快进')} ×{inputs.timeScale}</small>}</p>
     <aside className={`pc-readout ${expandedReadouts ? 'is-expanded' : ''}`} data-experience-overlay="true" aria-label={tx('读数')}>
       <div><span>{tx('视野宽度')}</span><strong>{formatLength(10 ** getFramedScale(reading.scale, mobile))}</strong></div>

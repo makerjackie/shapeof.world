@@ -2,9 +2,11 @@
   "。": ".",
   "白矮星": "white dwarf",
   "半径": "radius",
+  "背后": "Back",
   "边界": "Boundary",
   "波": "wave",
   "波长": "Wavelength",
+  "玻璃": "Glass",
   "播放": "Play",
   "播放速度": "play speed",
   "步": "steps",
@@ -102,6 +104,7 @@
   "与": "with",
   "预测": "Prediction",
   "阈值": "Threshold",
+  "圆": "round",
   "运行": "Run",
   "暂停": "Pause",
   "噪声": "noise",
@@ -129,6 +132,7 @@
   "点": "pts",
   "动作": "Action",
   "对照": "Compare",
+  "放不下": "Does not fit",
   "分层": "Layers",
   "辐射": "Radiation",
   "高度": "Altitude",
@@ -278,5 +282,6 @@
   "包围质量": "Enclosed mass",
   "回到开场": "Reset opening",
   "源记录总核功率": "Source total nuclear power",
-  "与光子光度之比": "Ratio to photon luminosity"
+  "与光子光度之比": "Ratio to photon luminosity",
+  "对照按同一真实年龄；† 表示该轨迹已经结束，只保留终点。": "Compared at the same real age. † marks a track that has ended; only its last point is kept."
 }

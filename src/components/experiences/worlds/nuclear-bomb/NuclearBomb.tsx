@@ -35,7 +35,7 @@ export function NuclearBomb({ controls }: { controls: ExperienceControls }) {
 			},
 			{
 				title: '回到一瞬。',
-				body: '剖面展品保留已有的示意。拖动旋转，或查看链式反应。',
+				body: '拖动转一转，再看链式反应怎么一步步放大。',
 				durationMs: 10000,
 				action: () => changeView('cutaway'),
 			},

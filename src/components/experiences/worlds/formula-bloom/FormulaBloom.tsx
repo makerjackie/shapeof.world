@@ -29,6 +29,7 @@ import { Freebar } from '~/components/experiences/Freebar'
 import { GhostHint } from '~/components/experiences/GhostHint'
 import { GuideTour, replayGuide, type GuideStep } from '~/components/experiences/GuideTour'
 import { useStoryFreeMode } from '~/components/experiences/useStoryFreeMode'
+import { WorldTitle } from '~/components/experiences/world-ui'
 import { useExperienceI18n } from '~/i18n/experience'
 import { cancelWorldFrame, requestWorldFrame } from '~/lib/world-playback'
 
@@ -271,6 +272,8 @@ export function FormulaBloom({ controls }: { controls: ExperienceControls }) {
    */
   const [showDetailedFormula, setShowDetailedFormula] = useState(false)
   const detailedFormulaVisible = storyMode || showDetailedFormula
+  const storyRef = useRef(storyMode)
+  storyRef.current = storyMode
   /** 故事分镜：控制粒子预算，用来演示「点如何堆出形」 */
   const [storyCap, setStoryCap] = useState(0) // 0 = 不限
   const [formulaStage, setFormulaStage] = useState(0) // 0..3 公式高亮步骤
@@ -695,12 +698,7 @@ export function FormulaBloom({ controls }: { controls: ExperienceControls }) {
         onPointerCancel={onPointerUp}
       />
 
-      {!storyMode && (
-        <header className="fb-plaque" data-experience-overlay="true">
-          <h1>{tx('一万个点被一条公式唤醒')}</h1>
-          <p>{tx('参数方程把索引 i 与时间 t 映射成平面上的白影')}</p>
-        </header>
-      )}
+      {!storyMode && <WorldTitle title={tx('一万个点被一条公式唤醒')} text={tx('参数方程把索引 i 与时间 t 映射成平面上的白影')} />}
 
       {detailedFormulaVisible && probe.ready && (
         <div

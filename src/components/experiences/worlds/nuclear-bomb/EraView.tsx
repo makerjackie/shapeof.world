@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { ExperienceControls } from '~/components/ExperienceShell';
+import { WorldTitle } from '~/components/experiences/world-ui';
 import { useExperienceI18n } from '~/i18n/experience';
 import { useI18n } from '~/i18n';
 import { annualTotal, HISTORY_DATA, observationAt, STOCKPILE_PEAK, TEST_PEAK } from './history-data';
@@ -90,11 +91,7 @@ export function EraView({ controls, active = true }: { controls: ExperienceContr
 					controls.registerInteraction();
 				}}
 			/>
-			<header className="na-heading">
-				<p>1945 — 2026</p>
-				<h1>{tx('一瞬，累积成一个时代。')}</h1>
-				<span>{tx('拖动地球。沿同一根年份轴，看试验与库存。')}</span>
-			</header>
+			<WorldTitle kicker="1945 — 2026" title={tx('一瞬，累积成一个时代。')} text={tx('拖动地球。沿同一根年份轴，看试验与库存。')} />
 			<aside className="na-era-reading" aria-live="polite">
 				<strong className="na-era-year">{year}</strong>
 				<div className="na-era-totals">

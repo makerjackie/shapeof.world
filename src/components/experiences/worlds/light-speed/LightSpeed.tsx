@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowCounterClockwise, ArrowRight, FilmStrip, Pause, Play, Swap, Triangle } from '@phosphor-icons/react'
+import { ArrowCounterClockwise, FilmStrip, Pause, Play, Swap, Triangle } from '@phosphor-icons/react'
 import type { ExperienceControls } from '~/components/ExperienceShell'
 import { Freebar } from '~/components/experiences/Freebar'
 import { GhostHint } from '~/components/experiences/GhostHint'
 import { useRegisterExperienceCapabilities } from '~/components/experiences/ExperienceCapabilities'
+import { FilmBar, Readout, WorldTitle } from '~/components/experiences/world-ui'
 import { useExperienceI18n } from '~/i18n/experience'
 import { useWorldReducedMotion } from '~/lib/world-motion'
 import { subscribeWorldPlayback } from '~/lib/world-playback'
@@ -279,7 +280,7 @@ export function LightSpeed({ controls }: { controls: ExperienceControls }) {
   const ended = position >= FILM_DURATION
 
   useEffect(() => {
-    const copy = root.current?.querySelector('.ls-copy')
+    const copy = root.current?.querySelector('.wk-title')
     const stage = canvas.current
     if (!copy || !stage) return
     const measure = () => {
@@ -326,54 +327,43 @@ export function LightSpeed({ controls }: { controls: ExperienceControls }) {
     {renderError && <div className="ls-error" role="alert">{tx('画面未能绘制，请重新载入。')}<button onClick={() => window.location.reload()}>{tx('重新载入')}</button></div>}
 
     {mode === 'film' ? <>
-      <article className="ls-copy" data-experience-overlay="true" key={beatIndex}>
-        <span className="ls-kicker">{String(chapter + 1).padStart(2, '0')} / {String(chapters.length).padStart(2, '0')} <i /> {tx(chapters[chapter].label)}</span>
-        <h1>{tx(beat.title)}</h1>
-        <p>{tx(beat.body)}</p>
+      <WorldTitle key={beatIndex} kicker={`${chapter + 1} / ${chapters.length} · ${tx(chapters[chapter].label)}`} title={tx(beat.title)} text={tx(beat.body)} more={<>
         {filmGeometry ? <ClockGeometry beta={filmState.beta} tx={tx}/> : filmMeasurements ? <LightMeasurements beta={filmState.beta} frame="ship" tx={tx}/> : beat.equation && <div className="ls-equation">{tx(beat.equation)}</div>}
         {beat.math && <details className="ls-math" onToggle={event => {
           if (event.currentTarget.open) { markInteraction(); updatePlay(false) }
         }}><summary>{tx('也可以用公式表示')}</summary><p>{tx(beat.math)}</p></details>}
-      </article>
-      <p className="ls-footnote" data-experience-overlay="true">{tx(beat.detail)}</p>
-      <nav className="ls-film" aria-label={tx('光速短片')} data-experience-overlay="true">
-        <div className="ls-chapters" role="group" aria-label={tx('章节定位')}>
-          {chapters.map((item, index) => <button key={item.start} aria-current={chapter === index ? 'step' : undefined} onClick={() => seek(item.start)}>{tx(item.label)}</button>)}
-        </div>
-        <div className="ls-transport">
-          <button className="ls-transport-button" aria-label={tx(ended ? '重播短片' : playing ? '暂停短片' : '播放短片')} onClick={togglePlay}>
-            {ended ? <ArrowCounterClockwise size={19} /> : playing ? <Pause size={19} weight="fill" /> : <Play size={19} weight="fill" />}
-          </button>
-          <button className="ls-pace" aria-label={tx(pace === 1 ? '放慢播放' : '恢复正常速度')} aria-pressed={pace !== 1} onClick={() => {
-            markInteraction()
-            const next = runtime.current.pace === 1 ? .75 : 1
-            runtime.current.pace = next
-            setPace(next)
-          }}>{pace === 1 ? '1×' : '0.75×'}</button>
-          <input className="ls-progress" type="range" min="0" max={FILM_DURATION} step=".1" value={position} onChange={event => seek(Number(event.target.value))} aria-label={tx('短片进度')} aria-valuetext={`${formatTime(position)} / ${formatTime(FILM_DURATION)}`} />
-          <span className="ls-time">{formatTime(position)} <i>/ {formatTime(FILM_DURATION)}</i></span>
-          <button className="ls-experiment-link" onClick={enterExperiment}>{tx('亲手试试')}<ArrowRight size={16} /></button>
-        </div>
-      </nav>
+      </>} />
+      <Readout note={tx(beat.detail)} />
+      <FilmBar label={tx('光速短片')} chapters={chapters.map(item => tx(item.label))} chapter={chapter} onChapter={index => seek(chapters[index].start)}
+        playing={playing} ended={ended} playLabel={tx(ended ? '重播短片' : playing ? '暂停短片' : '播放短片')} onPlay={togglePlay}
+        seekLabel={tx('短片进度')} value={position} max={FILM_DURATION} step={.1} valueText={`${formatTime(position)} / ${formatTime(FILM_DURATION)}`} onSeek={seek}
+        leaveLabel={tx('亲手试试')} onLeave={enterExperiment}>
+        <button type="button" aria-label={tx(pace === 1 ? '放慢播放' : '恢复正常速度')} aria-pressed={pace !== 1} onClick={() => {
+          markInteraction()
+          const next = runtime.current.pace === 1 ? .75 : 1
+          runtime.current.pace = next
+          setPace(next)
+        }}>{pace === 1 ? '1×' : '0.75×'}</button>
+      </FilmBar>
     </> : <>
-      <article className="ls-copy ls-copy-lab" data-experience-overlay="true">
-        <span className="ls-kicker">{tx('亲手比较')} <i /> {tx(frame === 'lab' ? '实验室参考系' : '飞船参考系')}</span>
-        <h1>{tx(experiment === 'clock' ? `光速一样，
+      <WorldTitle kicker={`${tx('亲手比较')} · ${tx(frame === 'lab' ? '实验室参考系' : '飞船参考系')}`}
+        title={tx(experiment === 'clock' ? `光速一样，
 滴答不同。` : `同一束光，
-两种测量。`)}</h1>
-        <p>{tx(experiment === 'clock' ? geometry ? '展开从下镜到上镜的半程。镜距、镜子位移与斜光路组成直角三角形；光走得越远，用时就越长。' : '提高相对速度，运动钟的斜路变长、滴答变慢。换到另一艘船，每个人自己的钟都照常走。' : '比较同一次发射与接收。换参考系，光走过的距离和用去的时间一起变，二者相除仍是 c。')}</p>
-        {experiment === 'clock' && geometry ? <ClockGeometry beta={beta} tx={tx}/> : experiment === 'clock' ? <div className="ls-comparison">
-          <span className={frame === 'ship' ? 'ls-warm' : undefined}><b>1.00</b><small>{tx('本参考系的秒')}</small></span><span className="ls-comparison-sign">→</span>
-          <span className={frame === 'lab' ? 'ls-warm' : undefined}><b>{ratio.toFixed(2)}</b><small>{tx('运动钟的秒')}</small></span>
-        </div> : <LightMeasurements beta={beta} frame={frame} tx={tx}/>}
-        {!(experiment === 'clock' && geometry) && <div className="ls-equation">{experiment === 'clock' ? 'Δτ / Δt = √(1 − v²/c²)' : tx('距离 / 时间 = 1 光秒/秒 = c')}</div>}
-      </article>
-      <p className="ls-footnote" data-experience-overlay="true" data-freebar-clearance="true">{tx('每个速度对应一个匀速实验')} · γ = {gamma.toFixed(2)} · {tx('测得光速始终为 c')}</p>
+两种测量。`)}
+        text={tx(experiment === 'clock' ? geometry ? '展开从下镜到上镜的半程。镜距、镜子位移与斜光路组成直角三角形；光走得越远，用时就越长。' : '提高相对速度，运动钟的斜路变长、滴答变慢。换到另一艘船，每个人自己的钟都照常走。' : '比较同一次发射与接收。换参考系，光走过的距离和用去的时间一起变，二者相除仍是 c。')}
+        more={experiment === 'clock' && geometry ? <ClockGeometry beta={beta} tx={tx}/> : <>
+          {experiment === 'clock' ? <div className="ls-comparison">
+            <span className={frame === 'ship' ? 'ls-warm' : undefined}><b>1.00</b><small>{tx('本参考系的秒')}</small></span><span className="ls-comparison-sign">→</span>
+            <span className={frame === 'lab' ? 'ls-warm' : undefined}><b>{ratio.toFixed(2)}</b><small>{tx('运动钟的秒')}</small></span>
+          </div> : <LightMeasurements beta={beta} frame={frame} tx={tx}/>}
+          <div className="ls-equation">{experiment === 'clock' ? 'Δτ / Δt = √(1 − v²/c²)' : tx('距离 / 时间 = 1 光秒/秒 = c')}</div>
+        </>} />
+      <Readout rows={[['γ', gamma.toFixed(2)]]} note={tx('测得光速始终为 c')} />
       <Freebar ariaLabel={tx('光速实验')} className="ls-freebar" primaryControlBudget={3} secondaryDefault="closed"
         secondary={<div className="ls-secondary">
           <button className="experience-freebar-play" aria-label={tx(playing ? '暂停实验' : '播放实验')} onClick={togglePlay}>{playing ? <Pause size={18} weight="fill" /> : <Play size={18} weight="fill" />}</button>
-          <button className="ls-switch-frame" onClick={switchFrame}><Swap size={17}/>{tx(frame === 'lab' ? '换到飞船' : '换到实验室')}</button>
-          {experiment === 'clock' && <button className="ls-geometry-toggle" aria-pressed={geometry} onClick={toggleGeometry}><Triangle size={17}/><span>{tx('拆开光路')}</span></button>}
+          <button onClick={switchFrame}><Swap size={17}/>{tx(frame === 'lab' ? '换到飞船' : '换到实验室')}</button>
+          {experiment === 'clock' && <button aria-pressed={geometry} onClick={toggleGeometry}><Triangle size={17}/><span>{tx('拆开光路')}</span></button>}
           <button className="experience-freebar-reset" aria-label={tx('重置实验')} onClick={() => { changeBeta(.6); runtime.current.orbit = 0; runtime.current.time = 0; drawRef.current?.() }}><ArrowCounterClockwise size={18}/><span>{tx('重置')}</span></button>
           <button className="experience-freebar-story" aria-label={tx('重播短片')} onClick={replay}><FilmStrip size={18}/><span>{tx('故事')}</span></button>
         </div>}>
@@ -381,7 +371,7 @@ export function LightSpeed({ controls }: { controls: ExperienceControls }) {
           <button aria-pressed={experiment === 'clock'} className={experiment === 'clock' ? 'is-active' : undefined} onClick={() => chooseExperiment('clock')}>{tx('光钟')}</button>
           <button aria-pressed={experiment === 'spacetime'} className={experiment === 'spacetime' ? 'is-active' : undefined} onClick={() => chooseExperiment('spacetime')}>{tx('时空')}</button>
         </div>
-        <label className="ls-speed"><span>{tx('相对速度')} <b>{beta.toFixed(2)}c</b></span><input id="ls-beta" type="range" min="0" max=".98" step=".01" value={beta} onChange={event => changeBeta(Number(event.target.value))} aria-label={tx('相对速度')} /></label>
+        <label className="experience-freebar-field"><span>{tx('相对速度')}</span><input id="ls-beta" type="range" min="0" max=".98" step=".01" value={beta} onChange={event => changeBeta(Number(event.target.value))} aria-label={tx('相对速度')} /><output>{beta.toFixed(2)}c</output></label>
       </Freebar>
       {!reduced && <GhostHint worldId="light-speed" gesture={{ type: 'scrub', target: '#ls-beta', label: tx('提高速度，看光钟变慢') }} />}
     </>}

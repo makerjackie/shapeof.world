@@ -7,12 +7,15 @@
  * handles phones, phones held sideways, keyboards and the picture-only view.
  * Pass text that is already translated: tx('中文').
  */
-import { useId, type CSSProperties, type ReactNode } from 'react'
+import { useId, type ReactNode } from 'react'
 import { CaretLeft, CaretRight, Pause, Play, X, type Icon } from '@phosphor-icons/react'
 
 import type { ExperienceControls } from '~/components/ExperienceShell'
 import { useRegisterExperienceCapabilities } from '../ExperienceCapabilities'
+import { Action, Slider, WorldTitle } from '../world-ui'
 import './world-kit.css'
+
+export { Action, Slider, WorldTitle }
 
 type Overlay = { children?: ReactNode; className?: string }
 
@@ -33,40 +36,6 @@ export function WorldStage({ id, label, controls, shade = 'side', children }: {
         {children}
       </section>
     </div>
-  )
-}
-
-/**
- * The one title on screen. `opening` is the large first view with its actions;
- * inside a mode leave it off and the title moves to the top left.
- */
-export function WorldTitle({ kicker, title, text, opening = false, children }: Overlay & {
-  kicker?: string
-  title: string
-  text?: ReactNode
-  opening?: boolean
-}) {
-  return (
-    <header className={opening ? 'wk-title is-opening' : 'wk-title'} data-experience-overlay="true">
-      {kicker && <p className="wk-kicker">{kicker}</p>}
-      {opening ? <h1>{title}</h1> : <h2>{title}</h2>}
-      {text && <p>{text}</p>}
-      {children && <div className="wk-actions">{children}</div>}
-    </header>
-  )
-}
-
-/** `primary` is the single filled button of a screen. */
-export function Action({ icon: Glyph, primary = false, onClick, children }: {
-  icon?: Icon
-  primary?: boolean
-  onClick: () => void
-  children: ReactNode
-}) {
-  return (
-    <button type="button" className={primary ? 'wk-action is-primary' : 'wk-action'} onClick={onClick}>
-      {Glyph && <Glyph aria-hidden="true" />}{children}
-    </button>
   )
 }
 
@@ -187,20 +156,6 @@ export function Transport({ label, value, min = 0, max = 1, step = 0.001, onChan
       </div>
     </div>
   )
-}
-
-export function Slider({ label, value, min = 0, max = 1, step = 0.001, readout, onChange }: {
-  label: string
-  value: number
-  min?: number
-  max?: number
-  step?: number
-  readout?: string
-  onChange: (value: number) => void
-}) {
-  const filled = `${((value - min) / (max - min || 1)) * 100}%`
-  return <input className="wk-slider" type="range" aria-label={label} aria-valuetext={readout} min={min} max={max} step={step} value={value}
-    style={{ '--filled': filled } as CSSProperties} onChange={event => onChange(Number(event.currentTarget.value))} />
 }
 
 /** A dot on the thing itself. Set `x` and `y` in pixels, or place it with drei's <Html center>. */

@@ -8,13 +8,6 @@
 .mb-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
 .mb-canvas:active { cursor: grabbing; }
 .mb-canvas:focus-visible { outline: 1px solid #a9d6cd; outline-offset: -4px; }
-.mb-question { position: absolute; top: var(--experience-safe-top, 78px); left: max(24px, env(safe-area-inset-left, 0px)); pointer-events: none; color: #edf4ee; text-shadow: 0 2px 18px #020509; }
-.mb-eyebrow { font-size: 10px; letter-spacing: .15em; color: #b6cbc5; }
-.mb-question h1 { margin: 8px 0 0; font-size: clamp(20px, 2.4vw, 30px); font-weight: 500; letter-spacing: .025em; }
-.mb-question p { margin: 8px 0 0; font-size: 12px; color: #ced8d0; }
-.mb-readout { position: absolute; left: max(24px, env(safe-area-inset-left, 0px)); bottom: 116px; display: flex; flex-direction: column; gap: 5px; pointer-events: none; text-shadow: 0 2px 12px #000; }
-.mb-readout strong { color: #f3e5d0; font-size: 24px; font-weight: 400; font-variant-numeric: tabular-nums; }
-.mb-readout span { color: #b6cbc5; font-size: 11px; letter-spacing: .08em; }
 .mb-secondary { display: flex; flex-direction: column; gap: 9px; min-width: 0; }
 .mb-rail { display: flex; flex-wrap: nowrap; align-items: center; gap: 5px; overflow-x: auto; scrollbar-width: none; min-width: 0; max-width: 100%; }
 .mb-rail::-webkit-scrollbar { display: none; }
@@ -23,15 +16,11 @@
 .mb-chip:hover, .mb-chip[aria-pressed="true"] { color: #e2f5ef; background: rgba(169,214,205,.1); border-color: rgba(169,214,205,.2); }
 .mb-palette { display: inline-flex; align-items: center; gap: 6px; }
 .mb-modes button { min-height: 40px; }
-.mb-zoom-field { display: flex; align-items: center; gap: 14px; width: 100%; padding: 0 6px; color: #b6cbc5; font-size: 11px; }
+.mb-zoom-field { display: flex; align-items: center; gap: 14px; width: 100%; padding: 0 6px; color: #b6cbc5; font-size: 12px; }
 .mb-zoom-field input { flex: 1; min-width: 100px; accent-color: #a9d6cd; cursor: ew-resize; }
 .mb-loading { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 30px; background: #020509; color: #b6cbc5; font-size: 14px; text-align: center; }
 .mb-loading button { padding: 10px 22px; border: 1px solid #667c77; border-radius: 22px; background: transparent; color: #edf4ee; cursor: pointer; }
 @media (max-width: 720px) {
-  .mb-question { left: 18px; }
-  .mb-question h1 { font-size: 22px; }
-  .mb-readout { left: 18px; }
-  .mb-readout strong { font-size: 21px; }
   .mb-chip { padding: 8px 10px; }
 }
 /* Keep preset chips in one locally scrollable rail, including narrow English labels. */

@@ -2,6 +2,7 @@ import { ArrowLeft, ArrowRight, Pause, Play } from '@phosphor-icons/react';
 import { useEffect, useState } from 'react';
 
 import { useExperienceI18n } from '~/i18n/experience';
+import { WorldTitle } from '~/components/experiences/world-ui';
 
 // 枪式与两级热核：只画公开百科、博物馆层面的部件和先后顺序。
 // 不含尺寸、材料用量、几何形状或任何工程参数；比例只为看得懂。
@@ -226,11 +227,7 @@ export function DeviceSchematic({ kind, active, onReturnCity }: { kind: Exclude<
 
 	return (
 		<section className="na-schematic" data-device={kind} aria-live="polite">
-			<header className="na-schem-heading">
-				<p>{tx(device.eyebrow)}</p>
-				<h1>{tx(device.title)}</h1>
-				<span>{tx(device.subtitle)}</span>
-			</header>
+			<WorldTitle kicker={tx(device.eyebrow)} title={tx(device.title)} text={tx(device.subtitle)} />
 			<div className="na-schem-stage">{kind === 'gun' ? <GunFigure step={step} /> : <StagedFigure step={step} />}</div>
 			<div className="na-schem-panel">
 				<ol className="na-schem-steps">

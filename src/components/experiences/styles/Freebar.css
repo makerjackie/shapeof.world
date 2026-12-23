@@ -951,3 +951,26 @@
     padding-inline: 8px !important;
   }
 }
+
+/* A row that goes on past the edge fades out there, so its last button never looks
+ * half hidden behind the disclosure. The fade ends when the row is at its end. */
+@property --rail-fade { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@keyframes freebar-rail-fade { 0%, 80% { --rail-fade: 34px; } 100% { --rail-fade: 0px; } }
+
+@media (max-width: 720px) {
+  .experience-freebar-primary > :is(.experience-freebar-seg, .experience-freebar-rail, [class*='chips'], [class*='modes'], [class*='presets']) {
+    mask-image: linear-gradient(90deg, #000 calc(100% - var(--rail-fade)), transparent);
+    animation: freebar-rail-fade linear both;
+    animation-timeline: scroll(self inline);
+  }
+
+  /* Fingers get 44px: a button reaches a little further than it is drawn. */
+  .experience-freebar button { position: relative; }
+  .experience-freebar button::after { content: ''; position: absolute; inset: -3px -1px; }
+  .experience-freebar-seg button::after { inset: -5px 0; }
+  .experience-freebar-primary,
+  .experience-freebar-main :is(.experience-freebar-rail, .experience-freebar-tabs, [class*='chips'], [class*='modes'], [class*='presets']):not(.experience-freebar-seg) {
+    padding-block: 3px;
+    margin-block: -3px;
+  }
+}

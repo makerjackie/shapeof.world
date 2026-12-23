@@ -11,8 +11,6 @@
   "三维空间": "Spatial 3D",
   "上一页": "Previous page",
   "下一页": "Next page",
-  "从圆锥曲线到三维周期之舞": "From conic sections to 3D periodic dances",
-
   "三体周期轨道三维模拟：恒星在牛顿引力下当场积分并留下轨迹": "3D three-body periodic-orbit simulation: stars integrate under Newtonian gravity and leave trails",
   "八组恒星在三维空间里跳": "Eight trios dancing in 3D space",
   "这些不是贴图。每一格都在用牛顿引力当场积分。虚线垂线标出离地高度：它们会离开水平面。": "These are not pasted pictures. Each cell integrates Newtonian gravity live. The dashed drop lines mark height off the floor: the stars leave the horizontal plane.",
@@ -55,7 +53,6 @@
   "8 字、蝴蝶、蛾这些有名字的平面周期解。点一簇恒星进入这一组，空白处可以转动镜头。": "Named planar periodic orbits such as the figure-eight, butterfly, and moth. Tap a cluster of stars to open one; empty space turns the camera.",
   "三颗质量相同的平面周期解，一共 695 族。点一簇恒星细看。": "Planar periodic orbits with three equal masses, 695 families. Tap a cluster to look closer.",
   "前两颗质量为 1，第三颗更重或更轻。点一簇恒星细看。": "The first two masses are 1; the third is heavier or lighter. Tap a cluster to look closer.",
-
   "点一簇恒星或它的名字": "Tap a cluster of stars or its name",
   "速度": "Speed",
   "播放速度": "Playback speed",

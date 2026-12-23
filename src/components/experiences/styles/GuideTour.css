@@ -469,10 +469,7 @@
   .guide-card.is-cinema {
     max-height: min(24vh, 180px);
   }
-  .guide-tour.is-stage {
-    --wk-edge: 6.6vw;
-    --wk-rail: calc(15px + env(safe-area-inset-bottom, 0px));
-  }
+  .guide-tour.is-stage { --wk-rail: calc(15px + env(safe-area-inset-bottom, 0px)); }
   .guide-tour.is-stage::before {
     width: 100vw;
     height: 52vh;
@@ -489,7 +486,6 @@
   .guide-stage-title { margin: 8px 0 5px; font-size: var(--guide-stage-title-size, 24px); }
   .guide-stage-copy[data-stage-long-title='true'] .guide-stage-title { font-size: 20px; }
   .guide-stage-body { line-height: 1.65; }
-  .guide-tour .guide-stage-kicker { font-size: 11px; }
   .guide-tour.is-stage .guide-card {
     right: auto;
     left: 50%;

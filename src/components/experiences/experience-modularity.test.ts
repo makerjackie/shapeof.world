@@ -12,7 +12,6 @@ const sharedStyleOwners: Record<string, Array<string>> = {
   'GhostHint.css': ['GhostHint'],
   'GuideTour.css': ['GuideTour'],
   'OpenSourceAdapters.css': ['ExperienceRenderer.client'],
-  'OrbitalExperiences.css': [],
 }
 
 describe('experience module boundaries', () => {

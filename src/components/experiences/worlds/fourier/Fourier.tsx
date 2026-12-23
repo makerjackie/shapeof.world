@@ -1,13 +1,14 @@
 import './styles/Fourier.css'
 
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
-import { Pause, Play, ArrowCounterClockwise, Question, X, PencilLine, FilmStrip } from '@phosphor-icons/react'
+import { Pause, Play, ArrowCounterClockwise, Question, PencilLine, FilmStrip } from '@phosphor-icons/react'
 
 import type { ExperienceControls } from '~/components/ExperienceShell'
 import { Freebar } from '~/components/experiences/Freebar'
 import { GhostHint } from '~/components/experiences/GhostHint'
 import { GuideTour, replayGuide, type GuideStep } from '~/components/experiences/GuideTour'
 import { useStoryFreeMode } from '~/components/experiences/useStoryFreeMode'
+import { Action, Explain, Readout, WorldTitle } from '~/components/experiences/world-ui'
 import { useExperienceI18n } from '~/i18n/experience'
 
 type Harmonic = { freq: number; amp: number; phase: number }
@@ -76,8 +77,6 @@ export function Fourier({ controls }: { controls: ExperienceControls }) {
   const tx = useExperienceI18n()
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const { storyMode, enterFree, enterStory } = useStoryFreeMode('fourier')
-  const storyRef = useRef(storyMode)
-  storyRef.current = storyMode
   const [terms, setTerms] = useState(3)
   const [kind, setKind] = useState<WaveKind>('square')
   const [playing, setPlaying] = useState(true)
@@ -174,13 +173,12 @@ export function Fourier({ controls }: { controls: ExperienceControls }) {
 
       const mobile = w < 720
       // Phone story chapters keep their caption in the top band, so the circle chain sits lower and a little smaller.
-      const phoneStory = mobile && storyRef.current
       const cycX = mobile ? w * 0.5 : w * 0.23
-      const cycY = mobile ? h * (phoneStory ? 0.4 : 0.28) : h * 0.46
-      const baseR = mobile ? (phoneStory ? Math.min(w * 0.2, h * 0.09) : Math.min(w * 0.3, h * 0.13)) : Math.min(w * 0.14, h * 0.16)
+      const cycY = mobile ? h * 0.4 : h * 0.46
+      const baseR = mobile ? Math.min(w * 0.2, h * 0.09) : Math.min(w * 0.14, h * 0.16)
       const waveLeft = mobile ? w * 0.07 : w * 0.46
       const waveRight = w * 0.96
-      const waveMidY = mobile ? h * (phoneStory ? 0.69 : 0.66) : h * 0.46 // 桌面端与圆链同一条水平基线
+      const waveMidY = mobile ? h * 0.69 : h * 0.46 // 桌面端与圆链同一条水平基线
       const waveAmpPx = baseR // 振幅像素严格 1:1 —— 圆的高度就是波的高度
       const hs = harmonicsRef.current
       const target = targetRef.current
@@ -308,7 +306,7 @@ export function Fourier({ controls }: { controls: ExperienceControls }) {
       if (isDiscontinuous && st.terms >= 8) {
         const jumpPhases = st.kind === 'square' ? [0, Math.PI] : [0]
         ctx.fillStyle = RED
-        ctx.font = '10px sans-serif'
+        ctx.font = '12px sans-serif'
         for (const jp of jumpPhases) {
           const px = waveLeft + ((jp + 0.06) / (Math.PI * 2)) * waveWidth
           const over = waveMidY - 1.09 * waveAmpPx * (st.kind === 'square' ? 1 : 0.98)
@@ -322,8 +320,11 @@ export function Fourier({ controls }: { controls: ExperienceControls }) {
 
       // 高度标注：两侧同一条基线的含义
       ctx.fillStyle = 'rgba(255,255,255,0.4)'
-      ctx.font = '11px sans-serif'
-      ctx.fillText(tx('圆链末端的高度'), cycX - baseR * 1.6, cycY + baseR * 1.75 + 16)
+      ctx.font = '12px sans-serif'
+      // The readings stand at the left edge, so the note stands under the middle of the circle.
+      if (!mobile) ctx.textAlign = 'center'
+      ctx.fillText(tx('圆链末端的高度'), mobile ? cycX - baseR * 1.6 : cycX, cycY + baseR * 1.75 + 16)
+      ctx.textAlign = 'left'
       ctx.fillText(tx('= 波形前沿的高度'), waveLeft + 10, waveMidY + (mobile ? 90 : baseR * 1.75 + 16))
 
       raf = requestAnimationFrame(frame)
@@ -345,7 +346,7 @@ export function Fourier({ controls }: { controls: ExperienceControls }) {
     const mobile = w < 720
     const waveLeft = mobile ? w * 0.07 : w * 0.5
     const waveRight = w * 0.95
-    const waveMidY = mobile ? h * 0.68 : h * 0.46
+    const waveMidY = mobile ? h * 0.69 : h * 0.46
     const waveAmpPx = Math.min(h * 0.2, 130)
     const x = e.clientX - rect.left
     const y = e.clientY - rect.top
@@ -430,33 +431,17 @@ export function Fourier({ controls }: { controls: ExperienceControls }) {
         onPointerDown={onDrawStart}
       />
 
-      {!storyMode && (
-        <header className="fourier-question" data-experience-overlay="true">
-          <h1>{tx("一串旋转的圆，能画出任何曲线？")}</h1>
-          <p>{tx("每个圆是一个频率不同的正弦分量，首尾相接，末端就能描出方波、锯齿——甚至你随手画的线。")}</p>
-          <button type="button" className="fourier-why-btn" onClick={() => setWhyOpen(true)}>
-            <Question weight="bold" /> {tx("为什么")}</button>
-        </header>
-      )}
+      {!storyMode && <WorldTitle
+        title={tx('一串旋转的圆，能画出任何曲线？')}
+        text={tx('每个圆是一个频率不同的正弦分量，首尾相接，末端就能描出方波、锯齿——甚至你随手画的线。')}
+      >
+        <Action icon={Question} onClick={() => setWhyOpen(true)}>{tx('为什么')}</Action>
+      </WorldTitle>}
 
-      <aside className="fourier-readout" data-experience-overlay="true">
-        <div className="fourier-readout-row">
-          <small>{tx("谐波项数")}</small>
-          <strong className="is-yellow">{tx(terms)}</strong>
-        </div>
-        <div className="fourier-readout-row">
-          <small>{tx("拟合误差")}</small>
-          <strong className="is-cyan">{tx(errorPct.toFixed(1))}%</strong>
-        </div>
-        <div className="fourier-error-bar">
-          <div style={{ width: `${Math.min(100, errorPct)}%` }} />
-        </div>
-        {errorPct > 0 && errorPct < 5 && (
-          <div className="fourier-success">
-            {tx("误差低于 5%，肉眼几乎分不出差别")}
-          </div>
-        )}
-      </aside>
+      <Readout
+        rows={[[tx('谐波项数'), terms], [tx('拟合误差'), `${errorPct.toFixed(1)}%`]]}
+        note={errorPct > 0 && errorPct < 5 && tx('误差低于 5%，肉眼几乎分不出差别')}
+      />
 
       {kind === 'custom' && !customSamples && (
         <div className="fourier-draw-hint" data-experience-overlay="true">
@@ -554,23 +539,17 @@ export function Fourier({ controls }: { controls: ExperienceControls }) {
       )}
 
       {whyOpen && (
-        <div className="fourier-why" role="dialog" aria-label={tx("傅里叶级数解释")} data-experience-overlay="true">
-          <div className="fourier-why-card">
-            <button type="button" className="fourier-why-close" onClick={() => setWhyOpen(false)} aria-label={tx("关闭")}>
-              <X weight="bold" />
-            </button>
-            <h2>{tx("圆为什么会画画？")}</h2>
-            <p>
-              {tx("一个匀速转动的圆，它的末端在纵轴上的投影就是正弦波。把第 2 个圆架在第 1 个圆的末端、转速加倍， 第 3 个再架上去、转速 3 倍……末端点的轨迹就是一串正弦波的叠加：")}<strong> f(x) ≈ Σ Aₖ·sin(kx + φₖ)</strong>。
-            </p>
-            <p>
-              {tx("傅里叶在 1822 年指出：")}<strong>{tx("任何周期曲线都能唯一分解成这样的正弦分量")}</strong>（
-              <span className="is-purple">{tx("紫色圆")}</span>{tx("），每个分量的频率是基波的整数倍，幅度 Aₖ 由曲线形状决定。 方波只含奇次谐波、幅度按 1/k 衰减——所以前几个圆就搭出了轮廓，后面的圆只负责修棱角。")}</p>
-            <p>
-              {tx("项数再多，跳变处仍会出现约 9% 的过冲（")}<span className="is-red">{tx("吉布斯现象")}</span>{tx("）： 它不会消失，只会被挤到越来越窄的区间里。这不是画错了，而是无穷级数在不连续点的本性。")}</p>
-            <small>{tx("假设：周期信号满足 Dirichlet 条件；手绘曲线经 256 点 DFT 分解。吉布斯过冲幅度约为跳变量的 8.95%。")}</small>
-          </div>
-        </div>
+        <Explain title={tx("圆为什么会画画？")} closeLabel={tx('关闭')} onClose={() => setWhyOpen(false)}>
+          <p>
+            {tx("一个匀速转动的圆，它的末端在纵轴上的投影就是正弦波。把第 2 个圆架在第 1 个圆的末端、转速加倍， 第 3 个再架上去、转速 3 倍……末端点的轨迹就是一串正弦波的叠加：")}<strong> f(x) ≈ Σ Aₖ·sin(kx + φₖ)</strong>。
+          </p>
+          <p>
+            {tx("傅里叶在 1822 年指出：")}<strong>{tx("任何周期曲线都能唯一分解成这样的正弦分量")}</strong>（
+            <strong>{tx("紫色圆")}</strong>{tx("），每个分量的频率是基波的整数倍，幅度 Aₖ 由曲线形状决定。 方波只含奇次谐波、幅度按 1/k 衰减——所以前几个圆就搭出了轮廓，后面的圆只负责修棱角。")}</p>
+          <p>
+            {tx("项数再多，跳变处仍会出现约 9% 的过冲（")}<strong>{tx("吉布斯现象")}</strong>{tx("）： 它不会消失，只会被挤到越来越窄的区间里。这不是画错了，而是无穷级数在不连续点的本性。")}</p>
+          <small>{tx("假设：周期信号满足 Dirichlet 条件；手绘曲线经 256 点 DFT 分解。吉布斯过冲幅度约为跳变量的 8.95%。")}</small>
+        </Explain>
       )}
 
       <GuideTour

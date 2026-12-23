@@ -1,7 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useId, useMemo, useState, type ReactNode } from 'react'
 import { useI18n } from '~/i18n/index'
 import { PROGRESS_DELAY_MS, type LoadProgress } from '~/lib/world-load-progress'
-import './WorldLoadProgress.css'
 
 export function useProgressVisible(active = true) {
   const [visible, setVisible] = useState(false)

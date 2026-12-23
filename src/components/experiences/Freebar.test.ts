@@ -330,7 +330,7 @@ describe('Freebar', () => {
       expect(source, world).toContain("from '~/components/experiences/Freebar'")
       expect(source, world).toContain('<Freebar')
       expect(source, world).toContain('secondary={')
-      expect(source, world).toContain('data-freebar-clearance="true"')
+      expect(source, world).toMatch(/data-freebar-clearance="true"|<Readout/)
     }
   })
 

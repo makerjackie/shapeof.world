@@ -3,6 +3,7 @@ import { Pause, Play } from '@phosphor-icons/react'
 import { useExperienceI18n } from '~/i18n/experience'
 import { CANDLE_REGIONS, FRAME, type CandleRegion } from './model'
 import { CandleStage } from './CandleStage'
+import { WorldTitle } from '~/components/experiences/world-ui'
 export default function CandleScene({ onInteract }: {onInteract():void}) {
   const tx=useExperienceI18n(),[region,setRegion]=useState<CandleRegion>('whole'),[micro,setMicro]=useState(false),[paused,setPaused]=useState(false),[ready,setReady]=useState(false),[failed,setFailed]=useState(false)
   const stage=useRef<HTMLDivElement>(null),[size,setSize]=useState({w:0,h:0})
@@ -12,7 +13,7 @@ export default function CandleScene({ onInteract }: {onInteract():void}) {
   const select=(id:CandleRegion)=>{onInteract();setMicro(false);setRegion(id)}
   const project=(x:number,y:number)=>({x:size.w/2+x/FRAME.scale*size.h,y:size.h/2-(y-FRAME.offset)/FRAME.scale*size.h})
   return <div className="cf-world cf-candle" data-ready={ready} data-microgravity={micro}>
-    <header className="cf-heading"><h1>{tx('蜡烛')}</h1><p>{tx('层流烛火，放大观察')}</p></header>
+    <WorldTitle title={tx('蜡烛')} text={tx('层流烛火，放大观察')} />
     <p className="cf-candle-disclosure">{tx(micro?'示意，依据 NASA 实验观察':'示意，不是模拟')}</p>
     <div className="cf-candle-stage" ref={stage}><CandleStage gravity={micro?0:1} peel={!micro&&region!=='whole'?1:0} focus={data.focus} transport={region==='core'||region==='outer'||micro} paused={paused} label={tx('烛火光学示意：点选焰心、内焰和外焰')} onReady={()=>setReady(true)} onError={()=>setFailed(true)}/>
       {!micro&&ready&&region!=='whole'&&<div className="cf-candle-pins"><svg aria-hidden="true">{pins.map((r,i)=>{const p=project(r.x,r.y),x=Math.min(size.w-100,size.w/2+70),y=project(0,1.15-i*.45).y;return <path key={r.id} d={`M${p.x} ${p.y} L${x} ${y+18}`}/>})}</svg>{pins.map((r,i)=>{const x=Math.min(size.w-100,size.w/2+70),y=project(0,1.15-i*.45).y;return <button key={r.id} style={{left:x,top:y}} aria-pressed={region===r.id} onClick={()=>select(r.id)}>{tx(r.label)}</button>})}</div>}

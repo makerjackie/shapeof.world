@@ -1,0 +1,10 @@
+{
+  "输入层 · Input": "Input",
+  "卷积1 · Conv1": "Convolution 1",
+  "池化1 · Pool1": "Pooling 1",
+  "卷积2 · Conv2": "Convolution 2",
+  "池化2 · Pool2": "Pooling 2",
+  "输出 · Softmax": "Output (softmax)",
+  "输出": "Output",
+  "输入": "Input"
+}

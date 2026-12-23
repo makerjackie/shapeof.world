@@ -396,7 +396,7 @@ export const BANDS: Array<SpectrumBand> = [
     nameZh: '2.4 GHz 免许可频段',
     nameEn: '2.4 GHz licence-free band',
     useZh: 'WiFi、蓝牙、微波炉同住',
-    useEn: 'Wi-Fi, Bluetooth and the microwave oven share one street',
+    useEn: 'Wi-Fi, Bluetooth, microwave ovens',
     service: 'short',
     rank: 2,
     channels: {

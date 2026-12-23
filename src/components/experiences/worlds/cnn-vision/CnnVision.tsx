@@ -30,6 +30,7 @@ import {
   type LayerId,
 } from '~/components/experiences/worlds/cnn-vision/cnn-vision/network'
 import { getSampleDigit, normalizeDigit } from '~/components/experiences/worlds/cnn-vision/cnn-vision/sampleDigits'
+import { Readout, WorldTitle } from '~/components/experiences/world-ui'
 import { useExperienceI18n } from '~/i18n/experience'
 type CnnBeat = 0 | 1 | 2 | 3 | 4 | 5 | 6
 type CnnDemoMode = 'overview' | 'input' | 'conv' | 'feature' | 'pool' | 'conv2' | 'output'
@@ -1498,47 +1499,22 @@ export function CnnVision({ controls }: { controls: ExperienceControls }) {
         </div>
       )}
 
-      {!storyMode && (
-        <header className="cv-plaque" data-experience-overlay="true">
-          <span>{tx('卷积神经网络')}</span>
-          <h1>{tx('手写数字的旅程')}</h1>
-          <p>{plaqueLine}</p>
-        </header>
-      )}
+      {!storyMode && <WorldTitle kicker={tx('卷积神经网络')} title={tx('手写数字的旅程')} text={plaqueLine} />}
 
-      {!storyMode && (
-        <div className="cv-readout" data-experience-overlay="true" aria-live="polite">
-          <div>
-            <span>{tx('预测')}</span>
-            <strong>{prediction ? prediction.digit : '—'}</strong>
-          </div>
-          <div>
-            <span>{tx('置信度')}</span>
-            <strong>{prediction ? `${Math.round(prediction.prob * 100)}%` : '—'}</strong>
-          </div>
-          {(hoverInfo || (inspectId && inspectId !== 'overview')) && (
-            <div className="cv-inspect-tag">
-              <span>{tx('正在看')}</span>
-              <strong>
-                {hoverInfo ??
-                  (inspectId && inspectId !== 'overview' ? layerLabelStatic(inspectId) : '')}
-              </strong>
+      {!storyMode && <Readout rows={[
+        [tx('预测'), prediction ? prediction.digit : '—'],
+        [tx('置信度'), prediction ? `${Math.round(prediction.prob * 100)}%` : '—'],
+        (hoverInfo || (inspectId && inspectId !== 'overview')) && [tx('正在看'), tx(hoverInfo ?? layerLabelStatic(inspectId as LayerId))],
+      ]}>
+        <div className="cv-prob-bars" aria-hidden>
+          {probs.map((p, i) => (
+            <div key={i} className={`cv-prob-bar${prediction && prediction.digit === i ? ' is-top' : ''}`}>
+              <i style={{ height: `${Math.max(4, p * 100)}%` }} />
+              <em>{i}</em>
             </div>
-          )}
-          <div className="cv-prob-bars" aria-hidden>
-            {probs.map((p, i) => (
-              <div
-                key={i}
-                className={`cv-prob-bar${prediction && prediction.digit === i ? ' is-top' : ''}`}
-                title={`${i}`}
-              >
-                <i style={{ height: `${Math.max(4, p * 100)}%` }} />
-                <em>{i}</em>
-              </div>
-            ))}
-          </div>
+          ))}
         </div>
-      )}
+      </Readout>}
 
       {!storyMode && (
         <Freebar

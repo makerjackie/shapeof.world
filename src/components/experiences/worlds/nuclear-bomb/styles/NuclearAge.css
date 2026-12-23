@@ -42,7 +42,7 @@
 	top: 0;
 	left: 0;
 	visibility: hidden;
-	font-size: 11px;
+	font-size: 12px;
 	padding: 5px 8px;
 	color: var(--na-ink);
 	border: 1px solid rgba(127, 189, 230, 0.4);
@@ -67,7 +67,7 @@
 	gap: 5px;
 }
 .na-site-counts dt {
-	font-size: 11px;
+	font-size: 12px;
 	color: var(--na-faint);
 }
 .na-site-counts dd {
@@ -77,7 +77,7 @@
 .na-camera-note {
 	display: block;
 	margin: 10px 0;
-	font-size: 10px;
+	font-size: 12px;
 	line-height: 1.6;
 	color: var(--na-faint);
 }
@@ -121,38 +121,6 @@
 	position: absolute;
 	inset: 0;
 }
-.na-heading {
-	position: absolute;
-	top: calc(var(--experience-safe-top, 76px) + 24px);
-	left: 40px;
-	pointer-events: none;
-	z-index: 3;
-	max-width: 650px;
-}
-.na-heading {
-	text-shadow:
-		0 1px 2px var(--na-bg),
-		0 0 18px rgba(7, 9, 11, 0.9);
-}
-.na-heading p {
-	font-family: var(--mono, ui-monospace, monospace);
-	font-size: 11px;
-	color: var(--na-accent);
-	margin: 0 0 10px;
-	letter-spacing: 0.06em;
-}
-.na-heading h1 {
-	font-family: 'Songti SC', 'Noto Serif SC', Georgia, serif;
-	font-size: 38px;
-	font-weight: 500;
-	letter-spacing: 0.02em;
-	line-height: 1.2;
-	margin: 0 0 10px;
-}
-.na-heading > span {
-	font-size: 12px;
-	color: var(--na-muted);
-}
 .na-city-reading,
 .na-era-reading {
 	position: absolute;
@@ -177,7 +145,7 @@
 	margin-left: auto;
 	color: var(--na-faint);
 	font-family: var(--mono, ui-monospace, monospace);
-	font-size: 11px;
+	font-size: 12px;
 	letter-spacing: 0.06em;
 }
 .na-hatch {
@@ -192,11 +160,12 @@
 }
 .na-fire-distance {
 	display: block;
-	font-family: 'Songti SC', Georgia, serif;
+	font-family: var(--wk-font);
 	color: var(--na-fire);
-	font-size: 22px;
+	font-size: 19px;
 	font-weight: 500;
 	margin: 13px 0;
+	text-wrap: balance;
 }
 .na-city-reading p {
 	font-size: 12px;
@@ -221,7 +190,7 @@
 }
 .na-range small {
 	display: block;
-	font-size: 10px;
+	font-size: 12px;
 	font-weight: 400;
 	margin-top: 5px;
 	color: var(--na-faint);
@@ -249,12 +218,12 @@
 	font-size: 15px;
 }
 .na-city-reading .na-model-status {
-	font-size: 10px;
+	font-size: 12px;
 	margin: 0 0 14px;
 	color: var(--na-faint);
 }
 .na-city-reading .na-compare-scale {
-	font-size: 11px;
+	font-size: 12px;
 	min-height: 30px;
 	margin-top: 10px;
 	padding: 4px 10px;
@@ -265,7 +234,7 @@
 	gap: 6px;
 }
 .na-layer-buttons button {
-	font-size: 11px;
+	font-size: 12px;
 	min-height: 34px;
 	padding: 5px 10px;
 }
@@ -320,26 +289,12 @@
 	color: var(--na-accent-soft);
 }
 .na-city-bottom > p {
-	font-size: 10px;
+	font-size: 12px;
 	color: var(--na-faint);
 	text-shadow: 0 0 6px var(--na-bg);
 	text-align: center;
 	margin: 8px 0 0;
 	min-height: 16px;
-}
-.na-attribution {
-	position: absolute;
-	bottom: 42px;
-	left: 18px;
-	z-index: 4;
-	background: rgba(7, 9, 11, 0.72);
-	border-radius: 4px;
-	padding: 3px 5px;
-	font-size: 9px;
-	color: var(--na-faint);
-}
-.na-attribution a {
-	color: inherit;
 }
 .na-map .maplibregl-ctrl-bottom-left {
 	bottom: 70px;
@@ -349,11 +304,11 @@
 	background: rgba(7, 9, 11, 0.72);
 	border-color: var(--na-muted);
 	color: var(--na-muted);
-	font-size: 11px;
+	font-size: 12px;
 }
 .na-map-label {
 	color: var(--na-muted);
-	font-size: 11px;
+	font-size: 12px;
 	padding: 2px 6px;
 	text-shadow:
 		0 0 2px var(--na-bg),
@@ -430,10 +385,7 @@
 	border-radius: 12px;
 }
 .na-evidence h2 {
-	font:
-		500 24px 'Songti SC',
-		Georgia,
-		serif;
+	font: 600 21px/1.4 var(--wk-font);
 	margin: 0 0 22px;
 }
 .na-evidence h3 {
@@ -540,7 +492,7 @@
 	color: var(--na-muted);
 	background: transparent;
 	border: 0;
-	font-size: 11px;
+	font-size: 12px;
 	z-index: 8;
 }
 .na-experience .nb-world {
@@ -628,7 +580,7 @@
 	padding: 20px 22px;
 }
 .na-era-year {
-	font-family: Georgia, serif;
+	font-family: var(--wk-font);
 	font-size: 50px;
 	line-height: 1;
 	font-weight: 400;
@@ -638,7 +590,7 @@
 	display: flex;
 	justify-content: space-between;
 	margin: 20px 0;
-	font-size: 11px;
+	font-size: 12px;
 	color: var(--na-muted);
 	gap: 12px;
 }
@@ -650,7 +602,7 @@
 	margin-top: 8px;
 }
 .na-era-totals small {
-	font-size: 10px;
+	font-size: 12px;
 	margin-left: 4px;
 }
 .na-test-countries {
@@ -663,7 +615,7 @@
 	grid-template-columns: 100px 1fr 30px;
 	align-items: center;
 	gap: 5px;
-	font-size: 11px;
+	font-size: 12px;
 	color: var(--na-muted);
 }
 .na-test-countries i {
@@ -681,7 +633,7 @@
 	margin-top: 22px;
 }
 .na-peak-buttons button {
-	font-size: 10px;
+	font-size: 12px;
 	padding: 10px 8px;
 	text-align: left;
 	flex: 1;
@@ -695,7 +647,7 @@
 	color: var(--na-ink);
 }
 .na-sites-entry {
-	font-size: 11px;
+	font-size: 12px;
 	padding: 8px 0;
 	border: 0 !important;
 	background: none !important;
@@ -710,7 +662,7 @@
 }
 .na-data-scope {
 	display: block;
-	font-size: 10px;
+	font-size: 12px;
 	line-height: 1.7;
 	color: var(--na-faint);
 }
@@ -767,7 +719,7 @@
 	color: var(--na-muted);
 }
 .na-year-control > span {
-	font-size: 11px;
+	font-size: 12px;
 	color: var(--na-faint);
 }
 .na-era-charts {
@@ -780,14 +732,14 @@
 	touch-action: pan-y;
 }
 .na-era-charts text {
-	font-size: 10px;
+	font-size: 12px;
 	fill: var(--na-faint);
 }
 .na-chart-caption {
 	display: flex;
 	justify-content: space-between;
 	gap: 15px;
-	font-size: 10px;
+	font-size: 12px;
 	color: var(--na-faint);
 }
 .na-site-panel {
@@ -795,7 +747,7 @@
 }
 .na-event-list {
 	padding-left: 18px;
-	font-size: 11px;
+	font-size: 12px;
 	line-height: 1.8;
 }
 .na-event-list {
@@ -812,13 +764,6 @@
 	margin: 10px 0;
 }
 @media (max-width: 1000px) and (min-width: 721px) {
-	.na-heading h1 {
-		font-size: 30px;
-	}
-	.na-heading {
-		left: 25px;
-		max-width: 50%;
-	}
 	.na-city-reading,
 	.na-era-reading {
 		right: 22px;
@@ -843,23 +788,6 @@
 	}
 }
 @media (max-width: 720px) {
-	.na-heading {
-		left: 20px;
-		right: 20px;
-		top: calc(var(--experience-safe-top, 76px) + 10px);
-		max-width: none;
-	}
-	.na-heading p {
-		font-size: 10px;
-		margin-bottom: 8px;
-	}
-	.na-heading h1 {
-		font-size: 27px;
-		margin-bottom: 8px;
-	}
-	.na-heading > span {
-		font-size: 10px;
-	}
 	.na-city-reading {
 		top: auto;
 		bottom: 174px;
@@ -877,9 +805,6 @@
 		font-size: 12px;
 		grid-column: 1/-1;
 	}
-	.na-record-title > span {
-		font-size: 9px;
-	}
 	.na-hatch {
 		width: 20px;
 		height: 12px;
@@ -891,7 +816,6 @@
 	}
 	.na-city-reading p {
 		grid-column: 1/-1;
-		font-size: 10px;
 		line-height: 1.6;
 		margin: 0 0 5px;
 	}
@@ -902,12 +826,6 @@
 	.na-range > i {
 		width: 13px;
 	}
-	.na-range > span {
-		font-size: 10px;
-	}
-	.na-range small {
-		font-size: 8px;
-	}
 	.na-range > b {
 		font-size: 16px;
 	}
@@ -916,13 +834,12 @@
 		gap: 5px;
 	}
 	.na-layer-buttons button {
-		font-size: 10px;
 		min-height: 32px;
 		flex: 1;
 		padding: 5px;
 	}
 	.na-city-reading .na-ratio {
-		font-size: 10px;
+		font-size: 12px;
 		margin-bottom: 3px;
 	}
 	.na-ratio b {
@@ -940,35 +857,26 @@
 		gap: 5px;
 	}
 	.na-presets span {
-		font-size: 10px;
 		white-space: nowrap;
 	}
 	.na-presets b {
 		font-size: 16px;
 	}
 	.na-city-bottom > p {
-		font-size: 8px;
 		line-height: 1.5;
 		margin: 5px 0 0;
 		min-height: 22px;
 		text-align: left;
-	}
-	.na-attribution {
-		left: 12px;
-		bottom: 62px;
-		font-size: 8px;
-		padding: 0;
 	}
 	.na-map .maplibregl-ctrl-bottom-left {
 		bottom: 422px;
 		left: 15px;
 	}
 	.na-map-label {
-		font-size: 9px;
 		padding: 2px 3px;
 	}
 	.na-map-label.is-hypocentre {
-		font-size: 9px;
+		font-size: 12px;
 	}
 	.na-navigation.nb-view-navigation {
 		bottom: 12px;
@@ -976,7 +884,6 @@
 		padding: 2px;
 	}
 	.na-navigation button {
-		font-size: 11px;
 		padding: 6px 20px;
 		min-height: 34px;
 	}
@@ -985,7 +892,6 @@
 		top: calc(var(--experience-safe-top, 76px) + 2px);
 		right: 15px;
 		min-height: 24px;
-		font-size: 9px;
 		padding: 3px 8px;
 		border-radius: 6px;
 		background: var(--na-float);
@@ -1000,7 +906,6 @@
 	}
 	.na-return-city {
 		bottom: 244px;
-		font-size: 9px;
 		max-width: 95%;
 		padding: 7px 9px;
 		white-space: normal;
@@ -1029,15 +934,11 @@
 	}
 	.na-era-totals {
 		margin: 0;
-		font-size: 9px;
 		justify-content: space-around;
 	}
 	.na-era-totals b {
 		font-size: 18px;
 		margin-top: 3px;
-	}
-	.na-era-totals small {
-		font-size: 9px;
 	}
 	.na-test-countries {
 		grid-column: 1/-1;
@@ -1046,7 +947,6 @@
 	}
 	.na-test-countries > div {
 		grid-template-columns: 100px 1fr 30px;
-		font-size: 9px;
 	}
 	.na-peak-buttons {
 		grid-column: 1/-1;
@@ -1054,24 +954,19 @@
 		gap: 5px;
 	}
 	.na-peak-buttons button {
-		font-size: 9px;
 		padding: 7px;
 	}
 	.na-peak-buttons b {
-		font-size: 10px;
 		margin-top: 3px;
 	}
 	.na-data-scope {
 		grid-column: 1/-1;
-		font-size: 8px;
 	}
 	.na-camera-note {
 		grid-column: 1/-1;
-		font-size: 8px;
 		margin: 0;
 	}
 	.na-sites-entry {
-		font-size: 9px;
 		margin: 0;
 		grid-column: 1/-1;
 		text-align: left;
@@ -1088,10 +983,8 @@
 	}
 	.na-year-control > button {
 		padding: 7px 11px;
-		font-size: 10px;
 	}
 	.na-year-control > label {
-		font-size: 10px;
 		gap: 8px;
 	}
 	.na-year-control > span {
@@ -1105,7 +998,6 @@
 		font-size: 16px;
 	}
 	.na-chart-caption {
-		font-size: 8px;
 		line-height: 1.6;
 		flex-wrap: wrap;
 		gap: 2px;
@@ -1200,29 +1092,19 @@
 @media (max-width: 720px) {
 	.na-city-reading .na-model-status {
 		grid-column: 1/-1;
-		font-size: 9px;
 		margin: 0 0 5px;
 	}
 	.na-city-reading .na-compare-scale {
 		grid-column: 1/-1;
 		min-height: 28px;
-		font-size: 10px;
 		margin-top: 2px;
 	}
 	.na-era {
 		display: grid;
-		grid-template-rows: auto minmax(125px, 1fr) auto 168px;
+		grid-template-rows: 80px minmax(90px, 1fr) auto auto;
 		gap: 8px;
 		padding: calc(var(--experience-safe-top, 76px) + 8px) 14px 62px;
 		box-sizing: border-box;
-	}
-	.na-era > .na-heading {
-		position: static;
-		grid-row: 1;
-		max-width: none;
-	}
-	.na-era > .na-heading h1 {
-		font-size: 25px;
 	}
 	.na-era > .na-globe {
 		position: relative;
@@ -1231,6 +1113,9 @@
 		min-height: 0;
 		width: 100%;
 		height: 100%;
+	}
+	.na-era > .na-era-reading .na-camera-note {
+		display: none;
 	}
 	.na-era > .na-era-reading {
 		position: relative;
@@ -1252,10 +1137,13 @@
 		margin-top: 2px;
 	}
 	.na-era-charts text {
-		font-size: 25px;
+		font-size: 35px;
+	}
+	/* At this size the two zeros would touch; the lower axis keeps its own. */
+	.na-era-charts g:first-of-type text {
+		display: none;
 	}
 	.na-chart-caption {
-		font-size: 8px;
 		gap: 2px;
 	}
 	.na-peak-buttons button {
@@ -1292,15 +1180,21 @@
 	background: transparent !important;
 }
 @media (max-width: 720px) {
-	.na-city-reading .na-compare-scale {
+	.na-city-reading .na-layer-buttons {
+		display: flex;
+		flex-wrap: wrap;
+	}
+	.na-city-reading .na-layer-buttons button {
+		flex: 1 1 auto;
 		min-height: 32px;
+		padding: 5px 4px;
 	}
 }
 .na-experience .nb-world.is-micro .nb-heading {background:var(--na-float);padding:14px 18px;border:1px solid var(--na-line);border-radius:10px;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
 @media(max-width:720px){.na-experience .nb-world.is-micro .nb-heading {padding:10px 12px;max-width:calc(100% - 40px)}}
 @media(max-width:720px){
- .na-return-city {top:calc(var(--experience-safe-top,76px) + 140px);bottom:auto;width:calc(100% - 40px);max-width:none;min-height:32px;font-size:10px;white-space:normal}
- .na-experience .nb-world.is-micro .nb-caption {top:calc(var(--experience-safe-top,76px) + 182px);bottom:auto;background:var(--na-float);border-radius:6px;padding:5px 8px}
+ .na-return-city {top:calc(var(--wk-top) + 198px);bottom:auto;width:calc(100% - 40px);max-width:none;min-height:32px;white-space:normal}
+ .na-experience .nb-world.is-micro .nb-caption {top:calc(var(--wk-top) + 246px);bottom:auto;background:var(--na-float);border-radius:6px;padding:5px 8px}
 }
 
 /* 三种装置：内爆式（三维剖面）、枪式与两级热核（平面示意） */
@@ -1346,7 +1240,8 @@
 	inset: 0;
 	display: grid;
 	grid-template-columns: minmax(0, 1fr) minmax(300px, 360px);
-	grid-template-rows: auto minmax(0, 1fr);
+	/* The title stands above the drawing, outside this grid. */
+	grid-template-rows: 104px minmax(0, 1fr);
 	gap: 8px 40px;
 	padding: 140px 40px 96px;
 	background:
@@ -1354,25 +1249,9 @@
 		var(--na-bg);
 	color: var(--na-ink);
 }
-.na-schem-heading p {
-	margin: 0 0 12px;
-	font-size: 11px;
-	letter-spacing: 0.12em;
-	color: var(--na-accent);
-}
-.na-schem-heading h1 {
-	margin: 0 0 10px;
-	font-family: 'Noto Serif SC', 'Songti SC', serif;
-	font-size: 40px;
-	font-weight: 500;
-	line-height: 1.15;
-}
-.na-schem-heading span {
-	font-size: 13px;
-	color: var(--na-muted);
-}
 .na-schem-stage {
 	grid-column: 1;
+	grid-row: 2;
 	min-height: 0;
 	display: flex;
 	align-items: center;
@@ -1455,7 +1334,7 @@
 	height: 22px;
 	border: 1px solid var(--na-line);
 	border-radius: 50%;
-	font-size: 11px;
+	font-size: 12px;
 	line-height: 20px;
 	text-align: center;
 	color: var(--na-faint);
@@ -1498,7 +1377,7 @@
 }
 .na-schem-disclaimer {
 	margin: 0;
-	font-size: 11px;
+	font-size: 12px;
 	line-height: 1.6;
 	color: var(--na-faint);
 }
@@ -1613,11 +1492,17 @@
 	}
 }
 @media (max-width: 720px) {
-	/* Left-aligned so the tour button at top right has room (wider in English). */
+	/* Rows on a phone: tour button, device tabs, title, then the picture. */
 	.na-device-switch {
-		top: 60px;
+		top: calc(var(--wk-top) + 38px);
 		left: 16px;
 		transform: none;
+	}
+	.nb-view-layer:has(> .na-device-switch) .wk-title {
+		top: calc(var(--wk-top) + 88px);
+	}
+	.nb-experience:has(.guide-tour) .na-device-switch {
+		visibility: hidden;
 	}
 	.na-device-switch button {
 		padding: 6px 10px;
@@ -1627,17 +1512,7 @@
 		grid-template-columns: 1fr;
 		grid-template-rows: auto minmax(120px, 1fr) auto;
 		gap: 6px;
-		padding: 108px 16px 68px;
-	}
-	.na-schem-heading p {
-		margin-bottom: 8px;
-	}
-	.na-schem-heading h1 {
-		margin-bottom: 6px;
-		font-size: 26px;
-	}
-	.na-schem-heading span {
-		font-size: 12px;
+		padding: calc(var(--wk-top) + 196px) 16px 68px;
 	}
 	.na-schem-stage {
 		grid-row: 2;
@@ -1728,7 +1603,6 @@
 	}
 	.na-schem-disclaimer {
 		margin-top: -4px;
-		font-size: 10.5px;
 		line-height: 1.5;
 	}
 	.na-schematic .na-schem-return {
@@ -1747,4 +1621,12 @@
 		transition: none;
 		animation: none;
 	}
+}
+
+/* The tour stands where the view tabs stand, so the presets move up above its bar. */
+.nb-experience:has(.guide-tour) .na-city-bottom { bottom: calc(var(--wk-rail) + 70px); }
+.na-city-bottom a { color: inherit; }
+@media (max-width: 720px) {
+	.nb-experience:has(.guide-tour) .na-city-bottom { bottom: calc(env(safe-area-inset-bottom, 0px) + 84px); }
+	.nb-experience:has(.guide-tour) .na-city-reading > p, .nb-experience:has(.guide-tour) .na-layer-buttons { display: none; }
 }

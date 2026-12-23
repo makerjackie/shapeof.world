@@ -1,7 +1,7 @@
-/* What every world shares: ink, accent, glass, the kicker line and the main button.
-   New worlds get it from `.wk`; world-kit.css adds their layout. Older worlds get it
-   from the story (GuideTour), the control bar (Freebar) and the loading note, and can
-   use the --wk-* colours for panels of their own.
+/* What every world shares: ink, accent, glass, the title, the main button, the readings
+   and the longer explanation. New worlds get it from `.wk`; world-kit.css adds their
+   layout. Older worlds use WorldTitle, GuideTour, Freebar and `.wk-readout`, and can
+   use the --wk-* colours for panels of their own. No text here is under 12px.
    Lengths in cqw / cqh follow the stage, or the window where there is no stage frame. */
 :is(.experience-page, .wk, .guide-tour, .experience-freebar, .world-note) {
   --wk-ink: #fbfbf8;
@@ -15,11 +15,105 @@
   --wk-edge: clamp(24px, 3.9cqw, 92px);
   --wk-rail: calc(env(safe-area-inset-bottom, 0px) + clamp(22px, 4.1cqh, 58px));
 }
+/* A world may set its own --world-accent further in than .experience-page. */
+:is(.wk-readout, .wk-film, .wk-explain), .wk-title:not(.wk *) { --wk-accent: var(--world-accent, #ffb468); }
 .wk-glass { background: var(--wk-glass); border: 1px solid var(--wk-rule); box-shadow: var(--wk-glass-shadow); backdrop-filter: blur(22px) saturate(135%); }
-:is(.wk, .guide-tour) .wk-kicker { display: flex; align-items: center; gap: 13px; color: var(--wk-accent); font-size: 12px; font-weight: 580; letter-spacing: .12em; line-height: 1.2; font-variant-numeric: tabular-nums; }
+:is(.wk, .guide-tour, .wk-title) .wk-kicker { display: flex; align-items: center; gap: 13px; color: var(--wk-accent); font-size: 12px; font-weight: 580; letter-spacing: .12em; line-height: 1.2; font-variant-numeric: tabular-nums; }
 .wk-kicker::before { content: ''; width: 30px; height: 2px; flex: none; background: currentColor; }
-:is(.wk, .guide-tour) .wk-action { min-height: 44px; }
-:is(.wk, .guide-tour) .wk-action svg { color: var(--wk-accent); }
-:is(.wk, .guide-tour) .wk-action.is-primary { min-height: 48px; padding: 0 23px; border-radius: 30px; background: var(--wk-accent); color: #15110e; font-weight: 620; text-shadow: none; }
-:is(.wk, .guide-tour) .wk-action.is-primary svg { color: inherit; }
-:is(.wk, .guide-tour) .wk-round { width: 41px; height: 41px; flex: none; border-radius: 50%; }
+:is(.wk, .guide-tour, .wk-title) .wk-action { min-height: 44px; }
+:is(.wk, .guide-tour, .wk-title) .wk-action svg { color: var(--wk-accent); }
+:is(.wk, .guide-tour, .wk-title) .wk-action.is-primary { min-height: 48px; padding: 0 23px; border-radius: 30px; background: var(--wk-accent); color: #15110e; font-weight: 620; text-shadow: none; }
+:is(.wk, .guide-tour, .wk-title) .wk-action.is-primary svg { color: inherit; }
+:is(.wk, .guide-tour, .wk-explain) .wk-round { width: 41px; height: 41px; flex: none; border-radius: 50%; }
+
+/* The title: same place and type as the story text. */
+.wk-title { position: absolute; left: var(--wk-edge); top: calc(var(--wk-top) + 30px); max-width: min(30cqw, 400px); pointer-events: none; text-shadow: 0 2px 14px #020911; }
+.wk-title :is(h2, p) { margin: 0; }
+.wk-title h2 { margin: 12px 0 8px; font: 630 clamp(24px, 2.4cqw, 40px)/1.3 var(--wk-font); letter-spacing: -.015em; text-wrap: balance; }
+.wk-title > p:not(.wk-kicker) { color: #e5ebf1; font-size: 14px; line-height: 1.8; text-wrap: pretty; }
+:is(.wk-title, .wk-readout) :is(button, a, input, select) { pointer-events: auto; }
+.wk-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 26px; margin-top: 18px; }
+/* Outside a .wk stage the title brings its own ink and a shade behind it. */
+.wk-title:not(.wk *) { z-index: 6; color: var(--wk-ink); font: 15px/1.5 var(--wk-font); -webkit-font-smoothing: antialiased; }
+.wk-title:not(.wk *)::before { content: ''; position: fixed; z-index: -1; inset: 0 auto auto 0; width: 60vw; height: 80vh; background: var(--guide-stage-shade, radial-gradient(100% 100% at 0 0, rgba(2, 6, 13, .8), rgba(4, 9, 15, .56) 46%, transparent 76%)); pointer-events: none; }
+.wk-title:not(.wk *) h2 { white-space: pre-line; }
+.wk-title:not(.wk *) h2:lang(zh) { word-break: keep-all; overflow-wrap: anywhere; line-break: strict; }
+.wk-title:not(.wk *) button:not(.is-primary) { display: inline-flex; align-items: center; gap: 9px; padding: 0; border: 0; background: none; color: inherit; font: 530 14px/1.2 var(--wk-font); cursor: pointer; }
+.wk-title:not(.wk *) small { display: block; margin-top: 10px; color: var(--wk-soft); font-size: 12px; }
+.wk-title:not(.wk *) button svg { width: 19px; height: 19px; flex: none; }
+.wk-title:not(.wk *) .wk-round { justify-content: center; width: 44px; height: 44px; border-radius: 50%; background: #e7f2ff1c; color: var(--wk-accent); }
+.wk-title:not(.wk *) button:not(.is-primary):hover { color: var(--wk-accent); }
+
+/* Readings beside the picture: a small name and its value on each line, no box.
+   They stand on the control bar, or on the story bar while the story is running. */
+.wk-readout { position: absolute; z-index: 5; left: var(--wk-edge); bottom: calc(var(--experience-freebar-height, 120px) + 34px); display: grid; gap: 5px; min-width: 176px; max-width: 300px; color: var(--wk-ink); font: 14px/1.5 var(--wk-font); font-variant-numeric: tabular-nums; text-shadow: 0 1px 3px #02060a, 0 0 14px #02060acc; pointer-events: none; }
+.wk-readout::before { content: ''; position: absolute; z-index: -1; inset: -8px -14px; border-radius: 24px; background: rgba(2, 6, 10, .46); filter: blur(13px); }
+.wk-readout > div { display: flex; align-items: baseline; justify-content: space-between; gap: 18px; }
+.wk-readout :is(small, p) { margin: 0; color: var(--wk-soft); font-size: 12px; font-weight: 450; }
+.wk-readout small { flex: none; }
+.wk-readout :is(strong, b) { font-weight: 600; text-align: right; }
+.wk-readout > p { text-align: left; text-wrap: pretty; }
+.wk-readout > strong { font-size: 16px; text-align: left; }
+.wk-readout.is-line { right: var(--wk-edge); display: flex; flex-wrap: wrap; gap: 3px 28px; max-width: none; }
+.wk-readout.is-line > div { gap: 9px; }
+.wk-readout.is-line > p { flex-basis: 100%; }
+:has(> .guide-tour) > .wk-readout.is-line { right: auto; max-width: calc(50vw - 200px - var(--wk-edge)); }
+.wk-readout code { color: var(--wk-soft); font: 12px/1.6 ui-monospace, Menlo, monospace; white-space: nowrap; }
+:has(> :is(.guide-tour, .wk-film)) > .wk-readout { bottom: calc(var(--wk-rail) + var(--wk-film-height, 0px)); }
+
+.wk-slider { flex: 1; min-width: 0; width: 100%; height: 24px; margin: 0; appearance: none; background: transparent; cursor: pointer; touch-action: none; }
+.wk-slider::-webkit-slider-runnable-track { height: 3px; border-radius: 5px; background: linear-gradient(90deg, var(--wk-accent) var(--filled), #a0b5d14d var(--filled)); }
+.wk-slider::-moz-range-track { height: 3px; border-radius: 5px; background: linear-gradient(90deg, var(--wk-accent) var(--filled), #a0b5d14d var(--filled)); }
+.wk-slider::-webkit-slider-thumb { width: 14px; height: 14px; margin-top: -5.5px; appearance: none; border-radius: 50%; background: var(--wk-accent); box-shadow: 0 0 0 5px #ffffff1c; }
+.wk-slider::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 50%; background: var(--wk-accent); }
+
+/* The bar of a story that plays as one film: chapters above, play and position below. */
+.wk-film { position: absolute; z-index: 6; left: 50%; bottom: var(--wk-rail); box-sizing: border-box; width: min(700px, 92vw); padding: 6px; border-radius: 28px; color: var(--wk-ink); font: 14px/1.3 var(--wk-font); -webkit-font-smoothing: antialiased; transform: translateX(-50%); pointer-events: auto; }
+:has(> .wk-film) { --wk-film-height: 130px; }
+.wk-film > div { display: flex; align-items: center; gap: 10px; }
+.wk-film .wk-film-chapters { position: relative; justify-content: space-between; gap: 2px; overflow-x: auto; scrollbar-width: none; touch-action: pan-x; }
+.wk-film button { display: inline-flex; align-items: center; justify-content: center; flex: none; gap: 8px; min-height: 38px; padding: 0 14px; border: 0; border-radius: 30px; background: none; color: var(--wk-soft); font: inherit; font-weight: 530; white-space: nowrap; cursor: pointer; transition: background .19s, color .19s; }
+.wk-film button:hover { background: #f6f9ff1f; color: var(--wk-ink); }
+.wk-film button[aria-current] { background: #f6f9ff1f; color: var(--wk-accent); }
+.wk-film .wk-round { width: 44px; height: 44px; padding: 0; background: #e7f2ff1c; color: var(--wk-accent); }
+.wk-film .wk-action.is-primary { min-height: 44px; padding: 0 18px; border-radius: 30px; background: var(--wk-accent); color: #15110e; font-weight: 620; }
+.wk-film svg { width: 17px; height: 17px; flex: none; }
+.wk-film :focus-visible { outline: 2px solid var(--wk-accent); outline-offset: 2px; }
+
+/* A longer explanation, opened from the title. */
+.wk-explain { position: absolute; z-index: 30; inset: 0; display: grid; place-items: center; padding: calc(var(--wk-top) + 6px) 20px 20px; background: rgba(2, 5, 10, .6); }
+.wk-explain-card { position: relative; box-sizing: border-box; width: min(600px, 100%); max-height: 100%; overflow-y: auto; padding: 26px 28px; border-radius: 18px; background: #0c141ef5; color: #dfe6ec; font: 14px/1.8 var(--wk-font); }
+.wk-explain-card h2 { margin: 0 40px 14px 0; color: var(--wk-ink); font: 600 21px/1.4 var(--wk-font); text-wrap: balance; }
+.wk-explain-card h3 { margin: 20px 0 6px; color: var(--wk-accent); font: 600 14px/1.5 var(--wk-font); }
+.wk-explain-card p { margin: 0 0 12px; }
+.wk-explain-card strong { color: var(--wk-ink); font-weight: 620; }
+.wk-explain-card small { display: block; color: var(--wk-soft); font-size: 12px; line-height: 1.6; }
+.wk-explain-card code { display: block; color: var(--wk-accent); font: 13px/1.8 ui-monospace, Menlo, monospace; }
+.wk-explain .wk-round { position: absolute; top: 14px; right: 14px; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; background: none; color: var(--wk-soft); cursor: pointer; }
+.wk-explain .wk-round:hover { background: #f6f9ff1f; color: var(--wk-ink); }
+.wk-explain .wk-round svg { width: 18px; height: 18px; }
+:is(.wk-title, .wk-explain) :focus-visible { outline: 2px solid var(--wk-accent); outline-offset: 3px; }
+
+@media (max-width: 720px) {
+  :is(.experience-page, .guide-tour, .world-note) { --wk-edge: 6.6vw; }
+  .wk-title:not(.wk *) { top: calc(var(--wk-top) + 14px); max-width: 87vw; }
+  .wk-title:not(.wk *) h2 { margin: 8px 0 5px; font-size: 24px; }
+  .wk-title:not(.wk *) > p:not(.wk-kicker) { line-height: 1.65; }
+  .wk-title:not(.wk *) .wk-actions { margin-top: 6px; }
+  .wk-title:not(.wk *)::before { width: 100vw; height: 52vh; background: var(--guide-stage-shade, linear-gradient(180deg, rgba(3, 9, 17, .78), rgba(3, 9, 18, .46) 52%, transparent)); }
+  /* On a phone the readings run on in one or two lines instead of a column. */
+  .wk-readout { right: var(--wk-edge); bottom: calc(var(--experience-freebar-height, 120px) + 14px); display: flex; flex-wrap: wrap; gap: 3px 18px; min-width: 0; max-width: none; }
+  .wk-readout > div { gap: 7px; }
+  .wk-readout > p { flex-basis: 100%; }
+  :has(> .guide-tour) > .wk-readout.is-line { right: var(--wk-edge); max-width: none; }
+  :has(> .guide-tour) > .wk-readout { bottom: calc(env(safe-area-inset-bottom, 0px) + 86px); }
+  .wk-film { bottom: calc(env(safe-area-inset-bottom, 0px) + 12px); width: 94vw; border-radius: 24px; }
+  .wk-film .wk-film-chapters button { min-height: 44px; padding: 0 10px; font-size: 13px; }
+  .wk-explain { padding: calc(var(--wk-top) + 6px) 12px 12px; }
+  .wk-explain-card { padding: 20px 18px; }
+}
+@media (max-height: 510px) and (orientation: landscape) {
+  .wk-title:not(.wk *) { top: calc(var(--wk-top) - 4px); }
+  .wk-title:not(.wk *) h2 { margin: 4px 0; font-size: 18px; }
+  .wk-title:not(.wk *) > p:not(.wk-kicker) { font-size: 12px; line-height: 1.5; }
+}

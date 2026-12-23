@@ -1,98 +1,16 @@
 .mv-experience {
-  --mv-ice: #9fdcff;
-  --mv-gold: #ffd27a;
-  /* GuideTour / Freebar 共用同一块深夜玻璃（仅在此换肤一次）。 */
-  --world-accent: var(--mv-ice);
-  --freebar-accent: var(--mv-gold);
+  --world-accent: #ffd27a;
+  --freebar-accent: #ffd27a;
   position: absolute;
   inset: 0;
   overflow: hidden;
   background: #04070f;
 }
-
-.mv-canvas {
-  position: absolute !important;
-  inset: 0;
-  outline: none;
+.mv-stage, .mv-canvas { position: absolute !important; inset: 0; outline: none; }
+.mv-speed { flex: none; width: 62px; height: 40px; padding: 0 5px; border: 1px solid var(--wk-rule); border-radius: 12px; background: #08111dcc; color: var(--wk-soft); font: 13px var(--wk-font); color-scheme: dark; cursor: pointer; }
+.mv-speed:focus-visible { outline: 2px solid var(--wk-accent); outline-offset: 3px; }
+.mv-experience .experience-freebar-field { width: 280px; }
+/* The row swipes sideways on a phone; the way back to the story comes first so it is never past the edge. */
+@media (max-width: 720px) {
+  .mv-experience .experience-freebar-story { order: -1; }
 }
-
-.mv-secondary button { display:inline-flex; align-items:center; min-height:38px; padding:0 10px; border:1px solid #9fdcff29; border-radius:8px; color:#b6c5d4; background:transparent; font-size:12px; cursor:pointer; white-space:nowrap; }
-.mv-secondary button[aria-pressed="true"] { color:#e5bb79; border-color:#e5bb7966; background:#e5bb7910; }
-/* One continuous film. Copy occupies real space, never the spacecraft's silhouette. */
-.mv-stage { position:absolute; inset:0 0 0 34%; }
-.mv-narrative { position:absolute; left:5%; top:25%; width:27%; z-index:2; color:#f4f1e8; pointer-events:none; }
-.mv-kicker { color:#a5b5c5; font-size:12px; letter-spacing:.12em; display:flex; justify-content:space-between; }
-.mv-kicker span {color:#657789; font-variant-numeric:tabular-nums;}
-.mv-narrative h1 {font-size:clamp(28px,3.1vw,48px);line-height:1.2;letter-spacing:-.035em;margin:22px 0; text-wrap:balance; font-weight:500;}
-.mv-narrative p {font-size:16px;line-height:1.9;color:#b8c4d0;max-width:30em;}
-.mv-readout {margin-top:30px;display:flex;flex-direction:column;gap:8px;}
-.mv-readout strong {font:20px ui-monospace,monospace;color:#e5bb79; font-variant-numeric:tabular-nums;}
-.mv-readout span {font-size:12px;color:#8294a6;}
-.mv-narrative small {display:block;margin-top:22px;font-size:10px;line-height:1.7;color:#758697;}
-.mv-story-controls {position:absolute;z-index:10;bottom:max(24px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(750px,90%);color:#d4dfeb;}
-.mv-story-controls nav {display:flex;justify-content:space-between;gap:4px;margin-bottom:12px;border-bottom:1px solid #ffffff19;}
-.mv-story-controls nav button {min-height:40px;border:0;background:none;color:#8193a6;padding:8px;font-size:12px;cursor:pointer;}
-.mv-story-controls nav button[aria-current] {color:#f0c181;border-bottom:2px solid #e3b77a;}
-.mv-transport {display:flex;gap:14px;align-items:center;}
-.mv-scrub {display:flex;flex:1;min-width:120px;flex-direction:column;gap:5px;font-size:10px;color:#8294a6;}
-.mv-scrub span {display:flex;justify-content:space-between;gap:10px;}
-.mv-scrub output {font-variant-numeric:tabular-nums;}
-.mv-scrub input {width:100%;height:24px;accent-color:#e9bf83;cursor:ew-resize;}
-.mv-replay,.mv-handoff {min-height:40px;border:0;background:none;color:#b6c5d4;cursor:pointer;font-size:12px;}
-.mv-replay {width:40px;} .mv-replay svg {width:19px;height:19px;}
-.mv-freebar {--freebar-accent:#e5bb79;}
-[data-overlays-hidden="true"] .mv-stage {inset:0;}
-@media(max-width:720px) {
-  .mv-stage {inset:36% 0 17%;}
-  .mv-narrative {left:7%;top:11%;width:86%;}
-  .mv-kicker {font-size:10px;}
-  .mv-narrative h1 {font-size:27px;margin:10px 0;}
-  .mv-narrative p {font-size:13px;line-height:1.65;margin:0;}
-  .mv-readout {margin-top:10px;flex-direction:row;align-items:center;justify-content:space-between;gap:6px;}
-  .mv-readout strong {font-size:13px;} .mv-readout span{font-size:9px;}
-  .mv-narrative small {font-size:9px;margin-top:7px;}
-  .mv-story-controls {bottom:24px;width:92%;}
-  .mv-story-controls nav {gap:0;margin-bottom:5px;}
-  .mv-story-controls nav button {font-size:10px;padding:4px;min-height:40px;}
-  .mv-transport{gap:7px;} .mv-handoff{font-size:10px;}
-  .is-free .mv-narrative p,.is-free .mv-narrative small {display:none;}
-  .is-free .mv-stage {inset:27% 0 15%;}
-}
-
-/* Full-bleed scenery, with text floating directly over it. */
-.mv-stage,.is-free .mv-stage {inset:0;mask-image:none;}
-.mv-narrative {left:4%;width:23%;background:transparent;text-shadow:0 2px 10px #04070f;}
-.mv-narrative h1 {font-size:clamp(26px,2.6vw,38px);}
-.mv-narrative p {font-size:14px;line-height:1.8;}
-.mv-transport {padding:8px 10px;border:1px solid #ffffff14;border-radius:16px;background:#07101b55;backdrop-filter:blur(8px);}
-.mv-scrub {min-width:0;}
-.mv-experience .experience-freebar-play.mv-play {
-  display:flex !important;align-items:center;justify-content:center;gap:7px;
-  width:auto !important;min-width:76px !important;max-width:none !important;
-  padding:0 12px !important;border:1px solid #ffffff30 !important;border-radius:22px !important;
-  color:#e8eef5 !important;background:#ffffff0a !important;box-shadow:none;
-  font-size:12px !important;line-height:1 !important;
-}
-.mv-experience .experience-freebar-play.mv-play:hover {background:#ffffff18 !important;}
-.mv-experience .experience-freebar-play.mv-play svg {width:15px !important;height:15px !important;}
-.mv-play span {white-space:nowrap;}
-.mv-speed {flex:0 0 auto;width:62px;height:40px;padding:0 5px;color:#c9d5e1;background:#08111dcc;border:1px solid #ffffff24;border-radius:10px;font:inherit;font-size:12px;cursor:pointer;color-scheme:dark;}
-.mv-play:focus-visible,.mv-speed:focus-visible {outline:2px solid #9fdcff;outline-offset:3px;}
-@media(max-width:720px) {
-  .mv-narrative {left:7%;width:86%;top:11%;}
-  .mv-narrative h1 {font-size:25px;margin:8px 0;}
-  .mv-narrative p {font-size:12px;line-height:1.6;}
-  .mv-transport {gap:6px;padding:6px;}
-  .mv-experience .experience-freebar-play.mv-play {min-width:64px !important;padding:0 8px !important;font-size:11px !important;gap:5px;}
-  .mv-speed {width:54px;}
-  .mv-scrub span {font-size:9px;}
-  .mv-scrub span output {display:none;}
-  .mv-replay {width:30px;flex:0 0 30px;}
-}
-
-/* Keep transparent copy readable over the bright launch sky. */
-.is-atmosphere .mv-narrative {color:#122637;text-shadow:0 1px 8px #ffffff66;}
-.is-atmosphere .mv-narrative p,.is-atmosphere .mv-kicker,.is-atmosphere .mv-kicker span {color:#263e51;}
-.is-atmosphere .mv-readout,.is-atmosphere .mv-narrative small {color:#eef5ff;text-shadow:0 1px 5px #102030;}
-.is-atmosphere .mv-readout span {color:#eef5ff;}
-.is-atmosphere .mv-readout strong {color:#ffda91;}

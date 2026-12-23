@@ -39,6 +39,7 @@ import {
   type MissionPhase,
   type MissionSample,
 } from '~/components/experiences/worlds/moon-voyage/moon-voyage/mission'
+import { FilmBar, Readout, WorldTitle } from '~/components/experiences/world-ui'
 
 const WORLD_ID = 'moon-voyage'
 const EARTH_R = R_E / KM_PER_UNIT // 63.71
@@ -1571,28 +1572,20 @@ export function MoonVoyage({ controls }: { controls: ExperienceControls }) {
     w.__mv={ jump:(t:number)=>seek(journeyPositionAt(t)), state:()=>simRef.current }
     return()=>{delete w.__mv}
   },[seek])
-  const playLabel=tx(position>=JOURNEY_DURATION?'重播故事':playing?'暂停':'播放')
-  const transport=<>
-    <button type="button" className="experience-freebar-play mv-play" data-playing={playing} aria-label={playLabel} title={playLabel} onClick={toggle}>
-      {position>=JOURNEY_DURATION?<ArrowCounterClockwise/>:playing?<Pause weight="fill"/>:<Play weight="fill"/>}<span>{tx(position>=JOURNEY_DURATION?'重播':playing?'暂停':'播放')}</span>
-    </button>
-    <label className="mv-scrub"><span>{tx('航程定位')} <output>{formatGet(hud.t)}</output></span>
-      <input type="range" min="0" max={JOURNEY_DURATION} step="0.05" value={position} aria-label={tx('航程定位')}
-        aria-valuetext={`${tx(CHAPTERS[chapter].label)} ${formatGet(hud.t)}`} onChange={event=>{seek(Number(event.target.value));controls.registerInteraction()}} />
-    </label>
-    <select className="mv-speed" aria-label={tx('播放速度')} title={tx('播放速度')} value={playbackSpeed} onChange={event=>{
-      const speed=Number(event.target.value);setPlaybackSpeed(speed);simRef.current.speed=speed;controls.registerInteraction()
-    }}>
-      {[.25,.5,1,2,4].map(speed=><option key={speed} value={speed}>{speed}×</option>)}
-    </select>
-  </>
-  const secondary=<div className="mv-secondary experience-freebar-chips">
+  const ended=position>=JOURNEY_DURATION
+  const playLabel=tx(ended?'重播故事':playing?'暂停':'播放')
+  const speed=<select className="mv-speed" aria-label={tx('播放速度')} title={tx('播放速度')} value={playbackSpeed} onChange={event=>{
+    const speed=Number(event.target.value);setPlaybackSpeed(speed);simRef.current.speed=speed;controls.registerInteraction()
+  }}>
+    {[.25,.5,1,2,4].map(speed=><option key={speed} value={speed}>{speed}×</option>)}
+  </select>
+  const secondary=<div className="experience-freebar-chips">
     {(['journey','craft','earth','moon','wide'] as const).map((mode,i)=><button type="button" key={mode} aria-pressed={cameraMode===mode} className={cameraMode===mode?'is-active':''} onClick={()=>{setCameraMode(mode);simRef.current.revision++;controls.registerInteraction()}}>{tx(['旅程镜头','跟随飞船','地球','月球','全程'][i])}</button>)}
     <button type="button" aria-pressed={showTraj} onClick={()=>{setShowTraj(!showTraj);controls.registerInteraction()}}>{tx('轨迹线')}</button>
     <button type="button" aria-pressed={trueScale} onClick={()=>{setTrueScale(!trueScale);controls.registerInteraction()}}>{tx(trueScale?'飞船原尺寸':'飞船放大')}</button>
     <button type="button" className="experience-freebar-story" onClick={replay} aria-label={tx('重播故事')}><FilmStrip/><span>{tx('故事')}</span></button>
   </div>
-  return <div className={`mv-experience ${storyMode?'is-story':'is-free'} ${hud.nearBody==='earth' && hud.t>20 && hud.t<150?'is-atmosphere':''}`} >
+  return <div className="mv-experience">
     <div className="mv-stage">
       <Canvas className="mv-canvas" role="img" aria-label={tx('奔月三维场景')}
         camera={{position:[EARTH_R+.00178,.00746,.00923],up:[1,0,0],fov:55,near:.00002,far:300000}}
@@ -1606,17 +1599,25 @@ export function MoonVoyage({ controls }: { controls: ExperienceControls }) {
         <CameraRig simRef={simRef} mode={cameraMode} storyMode={storyMode} onUserControl={()=>{setStoryMode(false);controls.registerInteraction()}}/>
       </Canvas>
     </div>
-    <section className="mv-narrative" data-experience-overlay="true">
-      <div className="mv-kicker">{tx('四天抵达月球')} <span>{String(chapter+1).padStart(2,'0')} / 07</span></div>
-      <h1>{tx(CHAPTERS[chapter].title)}</h1>
-      <p>{tx(CHAPTERS[chapter].body)}</p>
-      <div className="mv-readout"><strong>{formatGet(hud.t)}</strong><span>{tx(hud.nearBody==='earth'?'相对地球速度':'相对月球速度')} · {hud.speed.toFixed(2)} km/s</span></div>
-      <small>{tx('时间分段压缩 · 天体与间距同比例 · 飞船放大示意')}</small>
-    </section>
-    {storyMode?<div className="mv-story-controls" data-experience-overlay="true">
-      <nav aria-label={tx('航程章节')}>{CHAPTERS.map((item,i)=><button type="button" key={item.at} aria-current={i===chapter?'step':undefined} onClick={()=>{seek(item.at);controls.registerInteraction()}}>{tx(item.label)}</button>)}</nav>
-      <div className="mv-transport">{transport}<button type="button" className="mv-replay" aria-label={tx('重播故事')} onClick={replay}><ArrowCounterClockwise/></button>
-      <button type="button" className="mv-handoff" onClick={()=>{setStoryMode(false);controls.registerInteraction()}}>{tx('自由探索')}</button></div>
-    </div>:<Freebar className="mv-freebar" ariaLabel={tx('航程控制')} primaryControlBudget={3} secondaryDefault="closed" secondary={secondary}>{transport}</Freebar>}
+    <WorldTitle kicker={`${tx('四天抵达月球')} · ${chapter+1} / ${CHAPTERS.length}`} title={tx(CHAPTERS[chapter].title)} text={tx(CHAPTERS[chapter].body)} />
+    <Readout
+      rows={[[tx('飞行时间'), formatGet(hud.t)], [tx(hud.nearBody==='earth'?'相对地球速度':'相对月球速度'), `${hud.speed.toFixed(2)} km/s`]]}
+      note={tx('时间分段压缩 · 天体与间距同比例 · 飞船放大示意')}
+    />
+    {storyMode?<FilmBar label={tx('航程章节')} chapters={CHAPTERS.map(item=>tx(item.label))} chapter={chapter}
+      onChapter={i=>{seek(CHAPTERS[i].at);controls.registerInteraction()}} playing={playing} ended={ended} playLabel={playLabel} onPlay={toggle}
+      seekLabel={tx('航程定位')} value={position} max={JOURNEY_DURATION} valueText={`${tx(CHAPTERS[chapter].label)} ${formatGet(hud.t)}`}
+      onSeek={t=>{seek(t);controls.registerInteraction()}} leaveLabel={tx('自由探索')} onLeave={()=>{setStoryMode(false);controls.registerInteraction()}}>
+      {speed}
+    </FilmBar>:<Freebar ariaLabel={tx('航程控制')} primaryControlBudget={3} secondaryDefault="closed" secondary={secondary}>
+      <button type="button" className="experience-freebar-play" aria-label={playLabel} title={playLabel} onClick={toggle}>
+        {ended?<ArrowCounterClockwise/>:playing?<Pause weight="fill"/>:<Play weight="fill"/>}
+      </button>
+      <label className="experience-freebar-field"><span>{tx('航程')}</span>
+        <input type="range" min="0" max={JOURNEY_DURATION} step="0.05" value={position} aria-label={tx('航程定位')}
+          aria-valuetext={`${tx(CHAPTERS[chapter].label)} ${formatGet(hud.t)}`} onChange={event=>{seek(Number(event.target.value));controls.registerInteraction()}} />
+      </label>
+      {speed}
+    </Freebar>}
   </div>
 }

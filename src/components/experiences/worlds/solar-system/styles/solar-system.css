@@ -24,7 +24,7 @@
 .ss-failed { position: absolute; left: 50%; bottom: calc(var(--wk-rail) + 76px); display: flex; align-items: center; gap: 12px; transform: translateX(-50%); }
 
 @container (max-width: 720px) or (max-aspect-ratio: 9/10) {
-  .wk .ss-name .wk-pin span { font-size: 11.5px; }
+  .wk .ss-name .wk-pin span { font-size: 12px; }
   .ss-name small { font-size: 10px; }
   .wk-tabs { justify-content: flex-start; }
   /* Here the row stands upright, so names go left and right. */

@@ -1,7 +1,7 @@
 .ink-landscape{position:absolute;inset:0;overflow:hidden;background:#efeee5;color:#293c37;--freebar-accent:#294e40;--freebar-ink:#293c37;--experience-panel-surface:rgba(239,238,229,.94);--experience-panel-border:rgba(43,63,55,.18);--experience-panel-shadow:0 8px 28px #293c3715}
 .ink-landscape canvas{display:block;width:100%;height:100%;touch-action:none;outline-offset:-4px}
 .ink-title{position:absolute;top:calc(var(--experience-safe-top) + 12px);left:clamp(20px,4vw,56px);pointer-events:none;text-shadow:0 1px 10px #efeee5;padding:12px 16px;background:linear-gradient(110deg,#eee4cee8,#eee4ce55);border-radius:3px}
-.ink-title p{font-size:11px;letter-spacing:.12em;margin:0 0 6px;color:#65716a}
+.ink-title p{font-size:12px;letter-spacing:.12em;margin:0 0 6px;color:#65716a}
 .ink-title h1{font-family:'Songti SC','Noto Serif SC',serif;font-weight:500;font-size:clamp(25px,2.8vw,38px);letter-spacing:.08em;margin:0 0 12px}
 .ink-title span{font-size:13px}
 .ink-original{width:min(1100px,94vw);max-height:90dvh;border:1px solid #9c927c;padding:28px 14px 10px;background:#eee3cd;color:#463f32}

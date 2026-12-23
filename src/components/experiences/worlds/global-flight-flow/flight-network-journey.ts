@@ -155,12 +155,12 @@ export function flightJourneyBody(stage: FlightJourneyStage, summary: FlightNetw
     return `在当前切片里，${summary.airports} 座直连机场中有 ${summary.domesticAirports} 座位于美国、${summary.internationalAirports} 座在境外。枢纽首先是一台把分散需求汇拢起来的中转机器。`
   }
   if (stage.id === 'london') {
-    return `${summary.airports} 座直连机场中有 ${summary.internationalAirports} 座位于英国之外，覆盖 ${summary.countries} 个国家。伦敦的连接不是向一侧辐射，而是同时穿过多个区域。`
+    return `${summary.airports} 座直连机场中有 ${summary.internationalAirports} 座位于英国之外，覆盖 ${summary.countries} 个国家和地区。伦敦的连接不是向一侧辐射，而是同时穿过多个区域。`
   }
   if (stage.id === 'beijing') {
     return `${summary.airports} 座直连机场中有 ${summary.domesticAirports} 座在中国、${summary.internationalAirports} 座在境外。国内网络提供密度，洲际航线把半径拉到一万公里之外。`
   }
-  return `${summary.airports} 座直连机场全部位于境外，却覆盖 ${summary.countries} 个国家。国土大小没有限制它成为横跨亚洲、澳洲与欧洲的转机节点。`
+  return `${summary.airports} 座直连机场全部位于境外，却覆盖 ${summary.countries} 个国家和地区。国土大小没有限制它成为横跨亚洲、澳洲与欧洲的转机节点。`
 }
 
 export function flightJourneyMetrics(stage: FlightJourneyStage, summary: FlightNetworkSummary): Array<{label: string; value: string}> {
@@ -173,7 +173,7 @@ export function flightJourneyMetrics(stage: FlightJourneyStage, summary: FlightN
   }
   return [
     {label: '直连机场', value: formatCount(summary.airports)},
-    {label: '覆盖国家', value: formatCount(summary.countries)},
+    {label: '国家 / 地区', value: formatCount(summary.countries)},
     {
       label: '最远连接',
       value: summary.longest

@@ -675,7 +675,7 @@ export function MoonPixel({ controls }: { controls: ExperienceControls }) {
       </div>
 
       {/* 距离 / 天体读数 */}
-      <div className="pixel-hud" data-freebar-clearance="true">
+      <div className="pixel-hud">
         <span className="pixel-hud-block">
           <small>{journey ? tx("距太阳") : tx("当前天体")}</small>
           <span ref={kmRef} className="pixel-hud-km">{tx("0 公里")}</span>
@@ -739,7 +739,7 @@ export function MoonPixel({ controls }: { controls: ExperienceControls }) {
         primaryControlBudget={1}
         mobileDensity="comfortable"
       >
-        <button type="button" className="pixel-cruise is-accent" onClick={() => step(1)}>
+        <button type="button" className="is-accent" onClick={() => step(1)}>
           <span>{tx("下一站：")}{tx(nextStopName)}</span>
           <ArrowRight aria-hidden="true" />
         </button>

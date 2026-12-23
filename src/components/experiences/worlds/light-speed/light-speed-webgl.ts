@@ -503,14 +503,14 @@ void main(){vec3 c=texture2D(uFrame,vUv).rgb+texture2D(uBloom,vUv).rgb*0.46;floa
     if (state.immersive) return
     const mobile = width < 760
     const top = mobile ? (state.contentBottom ?? height * 0.32) + 12 : 70
-    ink.font = `400 ${mobile ? 10 : 12}px "Inter","PingFang SC",sans-serif`
+    ink.font = '400 12px "Inter","PingFang SC",sans-serif'
     ink.textAlign = 'center'; ink.textBaseline = 'middle'
     for (const item of queuedLabels) {
       projected.copy(item.at).applyMatrix4(world.matrixWorld).project(camera)
       const y = (1 - projected.y) * height / 2 + item.dy
       if (y < top || y > height - (mobile ? 163 : 92) || projected.z > 1) continue
       const text = state.tx(item.text)
-      ink.font = `${item.emphasis ? 500 : 400} ${item.emphasis ? mobile ? 12 : 16 : mobile ? 10 : 12}px "Inter","PingFang SC",sans-serif`
+      ink.font = `${item.emphasis ? 500 : 400} ${item.emphasis && !mobile ? 16 : 12}px "Inter","PingFang SC",sans-serif`
       const half = ink.measureText(text).width / 2
       const alignment = item.align === 'right' ? -half : item.align === 'left' ? half : 0
       const x = clamp((projected.x + 1) * width / 2 + item.dx + alignment, half + 12, width - half - 12)

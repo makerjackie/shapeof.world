@@ -7,6 +7,7 @@ import type { ExperienceControls } from '~/components/ExperienceShell'
 import { Freebar } from '~/components/experiences/Freebar'
 import { GuideTour, replayGuide, type GuideStep } from '~/components/experiences/GuideTour'
 import { useStoryFreeMode } from '~/components/experiences/useStoryFreeMode'
+import { WorldTitle } from '~/components/experiences/world-ui'
 import { useExperienceI18n } from '~/i18n/experience'
 import {
   FORMULA_SUBJECTS,
@@ -365,12 +366,10 @@ export function EquationWormhole({ controls }: { controls: ExperienceControls })
       <canvas ref={canvasRef} className="ew-canvas" />
       <div className="ew-vignette" aria-hidden="true" />
 
-      {!storyMode && (
-        <header className="ew-plaque" data-experience-overlay="true" data-experience-plaque="true">
-          <h1>{sceneId === 'portrait' ? tx(PORTRAITS[subjectId]?.name ?? '') : tx(SCENE_DEFS.find((s) => s.id === sceneId)?.label ?? '公式虫洞')}</h1>
-          <p>{sceneId === 'portrait' ? tx('由不同学科的公式混合组成') : tx('拖动转视角，点一条公式停住它')}</p>
-        </header>
-      )}
+      {!storyMode && <WorldTitle
+        title={sceneId === 'portrait' ? tx(PORTRAITS[subjectId]?.name ?? '') : tx(SCENE_DEFS.find((s) => s.id === sceneId)?.label ?? '公式虫洞')}
+        text={sceneId === 'portrait' ? tx('由不同学科的公式混合组成') : tx('拖动转视角，点一条公式停住它')}
+      />}
 
       {fly && !reducedMotion && (
         <img

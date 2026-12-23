@@ -38,6 +38,7 @@ import {
   type Camera,
   type Vec3,
 } from '~/components/experiences/worlds/rainbow/rainbow-scene'
+import { Readout, WorldTitle } from '~/components/experiences/world-ui'
 import { useExperienceI18n } from '~/i18n/experience'
 
 const WORLD_ID = 'rainbow'
@@ -1109,7 +1110,7 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
       context.stroke()
 
       // Ticks.
-      context.font = '500 11px Manrope, system-ui, sans-serif'
+      context.font = '500 12px Manrope, system-ui, sans-serif'
       context.fillStyle = 'rgba(186, 205, 226, 0.7)'
       context.textAlign = 'center'
       context.textBaseline = 'middle'
@@ -1143,7 +1144,7 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
         context.font = '700 14px Manrope, system-ui, sans-serif'
         context.fillStyle = 'rgba(255, 226, 170, 0.98)'
         context.fillText(`${PRIMARY_DEG.toFixed(1)}°`, causticLabel[0], causticLabel[1])
-        context.font = '500 11.5px Manrope, system-ui, sans-serif'
+        context.font = '500 12px Manrope, system-ui, sans-serif'
         context.fillStyle = 'rgba(255, 226, 170, 0.8)'
         context.fillText(tx('主虹 · 一次反射'), causticLabel[0], causticLabel[1] + 16)
       }
@@ -1164,7 +1165,7 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
         context.font = '700 13px Manrope, system-ui, sans-serif'
         context.fillStyle = 'rgba(190, 216, 248, 0.98)'
         context.fillText(`${SECONDARY_DEG.toFixed(1)}°`, label[0], label[1])
-        context.font = '500 11px Manrope, system-ui, sans-serif'
+        context.font = '500 12px Manrope, system-ui, sans-serif'
         context.fillStyle = 'rgba(190, 216, 248, 0.8)'
         context.fillText(tx('副虹 · 两次反射'), label[0], label[1] + 15)
       }
@@ -1251,7 +1252,7 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
         ] as Array<[number, number, string, number]> : []),
       ]
       nc.globalAlpha = alpha
-      nc.font = `${portrait ? 11 : 12}px Manrope, system-ui, sans-serif`
+      nc.font = '12px Manrope, system-ui, sans-serif'
       nc.textAlign = 'center'
       nc.textBaseline = 'middle'
       for (const [theta, phi, label, offset] of notes) {
@@ -1297,7 +1298,7 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
           nc.font = `600 ${portrait ? 12 : 13}px Manrope, system-ui, sans-serif`
           nc.fillStyle = 'rgba(255, 228, 182, 0.95)'
           nc.fillText(tx('你的影子'), x, y)
-          nc.font = `${portrait ? 11 : 12}px Manrope, system-ui, sans-serif`
+          nc.font = '12px Manrope, system-ui, sans-serif'
           nc.fillStyle = 'rgba(214, 224, 238, 0.7)'
           nc.fillText(tx('太阳在你身后'), x, y + 16)
           nc.shadowBlur = 0
@@ -1691,10 +1692,9 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
 
       <canvas ref={notesRef} className="rb-notes" data-experience-overlay="true" aria-hidden="true" />
 
-      {!storyMode && (
-        <header className="rb-plaque" data-experience-overlay="true">
-          <h1>{view === 'sky' ? tx('彩虹为什么会有两道？') : inspectOrder === 2 ? tx('副虹：水滴里反射两次') : tx('主虹：水滴里反射一次')}</h1>
-          <p>{view === 'drop'
+      {!storyMode && <WorldTitle
+        title={view === 'sky' ? tx('彩虹为什么会有两道？') : inspectOrder === 2 ? tx('副虹：水滴里反射两次') : tx('主虹：水滴里反射一次')}
+        text={view === 'drop'
             ? tx('跟着亮点数反射；拖动光线，看出射方向怎样改变。')
             : dropRadiusMm < 0.04
               ? tx('雾滴让色带变宽、重叠，形成近乎白色的雾虹。')
@@ -1704,55 +1704,22 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
                   ? tx('主虹外红内紫。打开第二道彩虹，比较相反的颜色顺序。')
               : sunElevation > 43
                 ? tx('主虹已在地平线下；副虹要到太阳更高时才消失。')
-                : tx('外圈更淡、颜色反过来，两圈之间的天空更暗。')}</p>
-        </header>
-      )}
+                : tx('外圈更淡、颜色反过来，两圈之间的天空更暗。')}
+      />}
 
-      {!storyMode && (
-        <aside className="rb-hud" data-experience-overlay="true" data-freebar-clearance="true">
-          {view === 'sky' ? (
-            <>
-              <div className="rb-hud-row">
-                <small>{tx('太阳高度')}</small>
-                <strong className="is-warm">{sunElevation}°</strong>
-              </div>
-              {dropRadiusMm >= 0.04 && <div className="rb-hud-row">
-                <small>{tx('彩虹顶')}</small>
-                <strong className="is-cool">{bowTop > 0 ? `${bowTop.toFixed(0)}°` : tx('地平线下')}</strong>
-              </div>}
-              <div className="rb-hud-row">
-                <small>{tx('到雨幕')}</small>
-                <strong>{beyondRain ? tx('已走出雨') : insideRain ? tx('雨里') : `${Math.round(rainDistance)} m`}</strong>
-              </div>
-              {Math.abs(position[1]) > 0.5 && (
-                <div className="rb-hud-row">
-                  <small>{tx('偏离起点')}</small>
-                  <strong>{position[1] > 0 ? tx('右') : tx('左')} {Math.round(Math.abs(position[1]))} m</strong>
-                </div>
-              )}
-            </>
-          ) : (
-            <>
-              <div className="rb-hud-row">
-                <small>{tx('光打在离中心')}</small>
-                <strong className="is-cool">{Math.round(Math.abs(impact) * 100)}%</strong>
-              </div>
-              <div className="rb-hud-row">
-                <small>{tx('偏离回头方向')}</small>
-                <strong>{exitDeg.toFixed(1)}°</strong>
-              </div>
-              <div className="rb-hud-row">
-                <small>{inspectOrder === 2 ? tx('副虹亮边') : tx('主虹亮边')}</small>
-                <strong className="is-warm">{(inspectOrder === 2 ? SECONDARY_DEG : PRIMARY_DEG).toFixed(1)}°</strong>
-              </div>
-            </>
-          )}
-          <div className="rb-hud-row">
-            <small>{tx('水滴')}</small>
-            <strong>{dropLabel}</strong>
-          </div>
-        </aside>
-      )}
+      {!storyMode && <Readout rows={[
+        ...(view === 'sky' ? [
+          [tx('太阳高度'), `${sunElevation}°`] as const,
+          dropRadiusMm >= 0.04 && [tx('彩虹顶'), bowTop > 0 ? `${bowTop.toFixed(0)}°` : tx('地平线下')] as const,
+          [tx('到雨幕'), beyondRain ? tx('已走出雨') : insideRain ? tx('雨里') : `${Math.round(rainDistance)} m`] as const,
+          Math.abs(position[1]) > 0.5 && [tx('偏离起点'), `${position[1] > 0 ? tx('右') : tx('左')} ${Math.round(Math.abs(position[1]))} m`] as const,
+        ] : [
+          [tx('光打在离中心'), `${Math.round(Math.abs(impact) * 100)}%`] as const,
+          [tx('偏离回头方向'), `${exitDeg.toFixed(1)}°`] as const,
+          [inspectOrder === 2 ? tx('副虹亮边') : tx('主虹亮边'), `${(inspectOrder === 2 ? SECONDARY_DEG : PRIMARY_DEG).toFixed(1)}°`] as const,
+        ]),
+        [tx('水滴'), dropLabel],
+      ]} />}
 
       {!storyMode && (
         <Freebar

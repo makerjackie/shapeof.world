@@ -97,6 +97,6 @@ export function PowerGrid({ controls }: { controls: ExperienceControls }) {
       </section>
     </main>:<section className="pg-placeholder"><span>{tx('正在准备这一视图')}</span><h2>{tx(chapter==='balance'?'太阳落山以后，谁来接班？':'从西部的电站，到东部的城市。')}</h2><p>{tx(chapter==='balance'?'将在一天的负荷曲线上调节风、光、水、煤与储能，观察净负荷和爬坡。':'将用电站、特高压主干线与年份，观察西电东送的网络生长。')}</p><button onClick={()=>setChapter('frequency')}>{tx('先玩频率实验')}</button></section>}
     <footer className="pg-footer"><span>{tx('教学模型，非实时电网')}</span><button onClick={()=>{setWire(v=>!v);register()}}>{wire?tx('模型台'):tx('工程图')}</button></footer>
-    <GuideTour worldId="power-grid" steps={steps} placement="stage" stagePlan={steps.map(()=>({position:'center-left',mobilePosition:'bottom-center',tone:'light',width:'narrow',treatment:'caption'}))} />
+    <GuideTour worldId="power-grid" showReplayChip replayLabel={tx('导览')} steps={steps} placement="stage" stagePlan={steps.map(()=>({position:'center-left',mobilePosition:'bottom-center',tone:'light',width:'narrow',treatment:'caption'}))} />
   </div>
 }

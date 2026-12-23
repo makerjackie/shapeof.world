@@ -191,7 +191,7 @@ export class StackView {
       ctx.save()
       ctx.globalAlpha = alpha * a
       ctx.fillStyle = rgba(INK.cream, 0.72)
-      ctx.font = `500 ${Math.round(12 * ui)}px ${labels.sans}`
+      ctx.font = `500 ${Math.max(12, Math.round(12 * ui))}px ${labels.sans}`
       ctx.textAlign = align
       ctx.fillText(text, x, y)
       ctx.restore()
@@ -429,11 +429,11 @@ export class StackView {
         ctx.lineTo(labelX - 6, y)
         ctx.stroke()
         ctx.fillStyle = band.ink
-        ctx.font = `600 ${Math.round(13 * ui)}px ${labels.sans}`
+        ctx.font = `600 ${Math.max(12, Math.round(13 * ui))}px ${labels.sans}`
         ctx.textAlign = 'left'
         ctx.fillText(band.label, labelX, y - 3 * ui)
         ctx.fillStyle = rgba(INK.cream, 0.85)
-        ctx.font = `500 ${Math.round(13 * ui)}px ${labels.sans}`
+        ctx.font = `500 ${Math.max(12, Math.round(13 * ui))}px ${labels.sans}`
         const metres = stackHeight(band.amount)
         ctx.fillText(`${formatMoney(band.amount, this.profile, locale)} · ${formatLength(metres, locale)}`, labelX, y + 14 * ui)
       })
@@ -460,15 +460,15 @@ export class StackView {
         ctx.stroke()
         ctx.textAlign = 'right'
         const amountText = `${formatMoney(tax.defenseFromHiddenTax, this.profile, locale)} · ${formatLength(stackHeight(tax.defenseFromHiddenTax), locale)}`
-        ctx.font = `500 ${Math.round(13 * ui)}px ${labels.sans}`
+        ctx.font = `500 ${Math.max(12, Math.round(13 * ui))}px ${labels.sans}`
         const widest = Math.max(ctx.measureText(amountText).width, ctx.measureText(labels.defense).width + 4)
         // Keep the label on screen on narrow phones.
         const rightEdge = Math.max(colX - hw - 44, focus.x + 6 + widest)
         ctx.fillStyle = '#ffdf9a'
-        ctx.font = `600 ${Math.round(13 * ui)}px ${labels.sans}`
+        ctx.font = `600 ${Math.max(12, Math.round(13 * ui))}px ${labels.sans}`
         ctx.fillText(labels.defense, rightEdge, yTop - 30)
         ctx.fillStyle = rgba(INK.cream, 0.9)
-        ctx.font = `500 ${Math.round(13 * ui)}px ${labels.sans}`
+        ctx.font = `500 ${Math.max(12, Math.round(13 * ui))}px ${labels.sans}`
         ctx.fillText(amountText, rightEdge, yTop - 14)
         ctx.restore()
       }
@@ -491,7 +491,7 @@ export class StackView {
       ctx.font = `500 ${Math.round(Math.min(34, Math.max(22, focus.h * 0.045)))}px ${NUMERAL_FONT}`
       ctx.fillText(formatMoney(lifetimeSpend(this.profile) * this.build.value(t), this.profile, locale), x, top + dy / 2 + 8)
       ctx.fillStyle = rgba(INK.gold, 0.9)
-      ctx.font = `600 ${Math.round(12 * ui)}px ${labels.sans}`
+      ctx.font = `600 ${Math.max(12, Math.round(12 * ui))}px ${labels.sans}`
       ctx.fillText(`${labels.year(Math.round(years))} · ${formatLength(h, locale)}`, x, top + dy / 2 + 28)
       ctx.restore()
     }
@@ -539,15 +539,15 @@ export class StackView {
       ctx.font = `600 ${Math.round(14 * ui)}px ${labels.sans}`
       ctx.fillText(company.name[locale], x, groundY + 20 * ui)
       ctx.fillStyle = rgba(INK.cream, 0.72)
-      ctx.font = `500 ${Math.round(12 * ui)}px ${labels.sans}`
+      ctx.font = `500 ${Math.max(12, Math.round(12 * ui))}px ${labels.sans}`
       ctx.fillText(`${labels.revenue} ${formatMoney(company.revenue, this.profile, locale)}${revTop <= focus.y - 39 ? ' ↑' : ''}`, x, groundY + 37 * ui)
       ctx.fillStyle = '#ffe2a0'
-      ctx.font = `600 ${Math.round(12 * ui)}px ${labels.sans}`
+      ctx.font = `600 ${Math.max(12, Math.round(12 * ui))}px ${labels.sans}`
       ctx.fillText(`${labels.profit} ${formatMoney(company.profit, this.profile, locale)}`, x, groundY + 53 * ui)
     })
     ctx.textAlign = 'center'
     ctx.fillStyle = INK.gold
-    ctx.font = `600 ${Math.round(12 * ui)}px ${labels.sans}`
+    ctx.font = `600 ${Math.max(12, Math.round(12 * ui))}px ${labels.sans}`
     ctx.fillText(pair.label[locale].toUpperCase(), centre, groundY + 74 * ui)
     ctx.restore()
   }
@@ -624,7 +624,7 @@ export class StackView {
     ctx.stroke()
     ctx.textAlign = 'left'
     ctx.fillStyle = INK.gold
-    ctx.font = `600 ${Math.round(12 * ui)}px ${labels.sans}`
+    ctx.font = `600 ${Math.max(12, Math.round(12 * ui))}px ${labels.sans}`
     ctx.fillText(target.label[locale].toUpperCase(), x + 12, y - 40)
     ctx.fillStyle = INK.cream
     ctx.font = `500 ${Math.round(Math.min(40, Math.max(26, focus.h * 0.05)))}px ${NUMERAL_FONT}`

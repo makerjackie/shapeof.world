@@ -41,5 +41,13 @@
   "时间分段压缩 · 天体与间距同比例 · 飞船放大示意": "Nonuniform time · Bodies and spacing to scale · Craft enlarged",
   "跟随飞船": "Follow spacecraft",
   "播放速度": "Playback speed",
-  "重播": "Replay"
+  "重播": "Replay",
+  "航程": "Flight",
+  "最大动压": "Maximum dynamic pressure",
+  "TLI 关机": "TLI cutoff",
+  "S-IVB 分离": "S-IVB separation",
+  "接近月球轨道": "Nearing the Moon’s orbit",
+  "近月接近段": "Lunar approach",
+  "稳定环月轨道": "Stable lunar orbit",
+  "飞行时间": "Flight time"
 }

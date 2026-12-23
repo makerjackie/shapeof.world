@@ -12,6 +12,7 @@ import {
   type GuideStep,
 } from '~/components/experiences/GuideTour'
 import { useStoryFreeMode } from '~/components/experiences/useStoryFreeMode'
+import { Readout, WorldTitle } from '~/components/experiences/world-ui'
 import { useExperienceI18n } from '~/i18n/experience'
 /**
  * 挂谷问题：一根针掉头，到底要多大地方？
@@ -1086,7 +1087,7 @@ export function KakeyaNeedle({ controls }: { controls: ExperienceControls }) {
       ctx.fillStyle = 'rgba(255, 232, 190, 0.82)'
       ctx.textAlign = 'center'
       ctx.textBaseline = 'middle'
-      ctx.font = `${Math.max(11, view.k * 0.1).toFixed(0)}px ui-monospace, Menlo, monospace`
+      ctx.font = `${Math.max(12, view.k * 0.1).toFixed(0)}px ui-monospace, Menlo, monospace`
       ctx.fillText('4r', mid.x, mid.y)
 
       const point = project(view, touch)
@@ -1169,7 +1170,7 @@ export function KakeyaNeedle({ controls }: { controls: ExperienceControls }) {
       ctx.shadowColor = 'rgba(3, 10, 20, 0.9)'
       ctx.shadowBlur = 14
       ctx.fillStyle = 'rgba(226, 240, 255, 0.66)'
-      ctx.font = `${Math.max(11, view.k * 0.115).toFixed(0)}px ui-monospace, Menlo, monospace`
+      ctx.font = `${Math.max(12, view.k * 0.115).toFixed(0)}px ui-monospace, Menlo, monospace`
       ctx.fillText(tx('扫过面积'), screen.x, screen.y - view.k * 0.42)
       ctx.fillStyle = 'rgba(255, 226, 178, 0.98)'
       ctx.font = `600 ${(view.k * 0.44).toFixed(0)}px "Cormorant Garamond", Georgia, serif`
@@ -1615,95 +1616,45 @@ export function KakeyaNeedle({ controls }: { controls: ExperienceControls }) {
         }}
       />
 
-      {!storyMode && (
-        <header className="kak-plaque" data-experience-overlay="true">
-          <h1>{tx(plaque.title)}</h1>
-          <strong>{tx(plaque.strong)}</strong>
-          <p className="kak-plaque-takeaway">{tx(plaque.takeaway)}</p>
-        </header>
-      )}
+      {!storyMode && <WorldTitle title={tx(plaque.title)} text={<>{tx(plaque.strong)}<br />{tx(plaque.takeaway)}</>} />}
 
-      {storyMode && beat === 0 && (
-        <header className="kak-plaque kak-plaque-story" data-experience-overlay="true">
-          <h1>{tx('一根针掉头')}</h1>
-          <p>{tx('最少需要多大地方？')}</p>
-        </header>
-      )}
+      {storyMode && beat === 0 && <WorldTitle title={tx('一根针掉头')} text={tx('最少需要多大地方？')} />}
 
-      {!storyMode && !isPerron && regionMethod && (
-        <aside className="kak-readout" data-experience-overlay="true" data-freebar-clearance="true" aria-live="polite">
-          <div className={`kak-readout-status${hud.done ? ' is-done' : ''}`}>{tx(status)}</div>
-          <div className="kak-readout-row">
-            <small>{tx('已转过')}</small>
-            <strong>{hud.degrees}°</strong>
-          </div>
-          <div className="kak-readout-row">
-            <small>{tx('已扫过')}</small>
-            <strong>{hud.done ? METHOD_AREA[regionMethod].toFixed(3) : `≈ ${hud.swept.toFixed(3)}`}</strong>
-          </div>
-          <div className="kak-readout-row is-area">
-            <small>{tx('区域面积')}</small>
-            <strong>{METHOD_FORMULA[regionMethod]} ≈ {METHOD_AREA[regionMethod].toFixed(3)}</strong>
-          </div>
-          <div className="kak-compare" role="presentation">
-            <small>{tx('面积对照 · 针长 = 1')}</small>
-            {COMPARE_ROWS.map((row) => (
-              <div
-                key={row.key}
-                className={`kak-compare-row${method === row.key ? ' is-on' : ''}`}
-              >
-                <span>{tx(row.label)}</span>
-                <i style={{ width: `${(row.area / AREA_DISK) * 100}%` }} />
-                <b>{row.area.toFixed(3)}</b>
-              </div>
-            ))}
-            <div className="kak-compare-row">
-              <span>{tx('细条')}</span>
-              <i style={{ width: '3%' }} />
-              <b>→ 0</b>
+      {!storyMode && !isPerron && regionMethod && <Readout rows={[
+        [tx(status), `${hud.degrees}°`],
+        [tx('已扫过'), hud.done ? METHOD_AREA[regionMethod].toFixed(3) : `≈ ${hud.swept.toFixed(3)}`],
+        [tx('区域面积'), `${METHOD_FORMULA[regionMethod]} ≈ ${METHOD_AREA[regionMethod].toFixed(3)}`],
+      ]}>
+        <div className="kak-compare">
+          <small>{tx('面积对照 · 针长 = 1')}</small>
+          {[...COMPARE_ROWS, { key: 'perron', label: '细条', area: 0 }].map((row) => (
+            <div key={row.key} className={method === row.key ? 'is-on' : undefined}>
+              <span>{tx(row.label)}</span>
+              <i style={{ width: `${Math.max(3, (row.area / AREA_DISK) * 100)}%` }} />
+              <b>{row.area ? row.area.toFixed(3) : '→ 0'}</b>
             </div>
-          </div>
-        </aside>
-      )}
+          ))}
+        </div>
+      </Readout>}
 
-      {!storyMode && isPerron && (
-        <aside className="kak-readout" data-experience-overlay="true" data-freebar-clearance="true" aria-live="polite">
-          <div className="kak-readout-status">
-            {hud.demoPhase === 'build' ? tx(`第 ${hud.round + 1} 轮`) : tx(perronStatus)}
-          </div>
-          <div className="kak-readout-row">
-            <small>{tx('已转过')}</small>
-            <strong>{hud.degrees}°</strong>
-          </div>
-          <div className="kak-readout-row is-area">
-            <small>{tx('这片树林')}</small>
-            <strong>{hud.treeArea.toFixed(3)}</strong>
-          </div>
-          <div className="kak-readout-row">
-            <small>{tx('掉头要 3 片')}</small>
-            <strong>≈ {(hud.treeArea * 3).toFixed(3)}</strong>
-          </div>
-          <p className="kak-readout-note">{tx('切得越细，这个数越小——没有下限。')}</p>
-        </aside>
-      )}
+      {!storyMode && isPerron && <Readout
+        rows={[
+          [hud.demoPhase === 'build' ? tx(`第 ${hud.round + 1} 轮`) : tx(perronStatus), `${hud.degrees}°`],
+          [tx('这片树林'), hud.treeArea.toFixed(3)],
+          [tx('掉头要 3 片'), `≈ ${(hud.treeArea * 3).toFixed(3)}`],
+        ]}
+        note={tx('切得越细，这个数越小——没有下限。')}
+      />}
 
-      {storyMode && regionMethod && (beat === 1 || beat === 2 || beat === 4) && (
-        <aside className="kak-coda-readout" data-experience-overlay="true" aria-live="polite">
-          <small>{tx('已扫过')}</small>
-          <strong>{hud.done ? METHOD_AREA[regionMethod].toFixed(3) : `≈ ${hud.swept.toFixed(3)}`}</strong>
-          <p>{`${METHOD_FORMULA[regionMethod]} ≈ ${METHOD_AREA[regionMethod].toFixed(3)}`}</p>
-        </aside>
-      )}
+      {storyMode && regionMethod && (beat === 1 || beat === 2 || beat === 4) && <Readout rows={[
+        [tx('已扫过'), hud.done ? METHOD_AREA[regionMethod].toFixed(3) : `≈ ${hud.swept.toFixed(3)}`],
+        [tx('区域面积'), `${METHOD_FORMULA[regionMethod]} ≈ ${METHOD_AREA[regionMethod].toFixed(3)}`],
+      ]} />}
 
-      {storyMode && (beat === 5 || beat === 6) && (
-        <aside className="kak-coda-readout" data-experience-overlay="true" aria-live="polite">
-          <small>{tx('这片树林')}</small>
-          <strong>{hud.treeArea.toFixed(3)}</strong>
-          <em>{tx(`从 ${AREA_TRIANGLE.toFixed(3)} 往下掉`)}</em>
-          <p>{tx('掉头要 3 片')} ≈ {(hud.treeArea * 3).toFixed(2)}</p>
-          <p className="kak-coda-claim">{tx('切得越细，面积越小——没有下限')}</p>
-        </aside>
-      )}
+      {storyMode && (beat === 5 || beat === 6) && <Readout
+        rows={[[tx('这片树林'), hud.treeArea.toFixed(3)], [tx('掉头要 3 片'), `≈ ${(hud.treeArea * 3).toFixed(2)}`]]}
+        note={tx('切得越细，面积越小——没有下限')}
+      />}
 
       {!storyMode && (
         <Freebar

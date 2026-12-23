@@ -199,7 +199,7 @@ export function createLightScene(canvas: HTMLCanvasElement): {
     const textBottom = state.contentBottom ?? height * 0.32
     if (mobile && (pos.y < textBottom + 12 || pos.y > height - 175)) return
     ctx.save()
-    ctx.font = `${emphasis ? 500 : 400} ${emphasis ? mobile ? 12 : 16 : mobile ? 10 : 11}px "Inter", "PingFang SC", sans-serif`
+    ctx.font = `${emphasis ? 500 : 400} ${emphasis && !mobile ? 16 : 12}px "Inter", "PingFang SC", sans-serif`
     ctx.textAlign = align
     ctx.textBaseline = 'middle'
     ctx.globalAlpha = clamp(alpha * 0.78)
@@ -681,7 +681,7 @@ export function createLightScene(canvas: HTMLCanvasElement): {
         if (!mobile || valueY < height - 175) {
           ctx.save()
           ctx.globalAlpha = elapsedOpacity * 0.8
-          ctx.font = `400 ${mobile ? 11 : 13}px "IBM Plex Mono", monospace`
+          ctx.font = `400 ${mobile ? 12 : 13}px "IBM Plex Mono", monospace`
           ctx.textAlign = 'center'
           ctx.fillStyle = COLORS[clock.color]
           ctx.fillText(`${(time * clock.rate).toFixed(1)} s`, center.x, valueY)
@@ -780,7 +780,7 @@ export function createLightScene(canvas: HTMLCanvasElement): {
           ctx.save()
           ctx.globalAlpha = opacity * simultaneity * 0.88
           ctx.fillStyle = COLORS[movingColor]
-          ctx.font = `400 ${mobile ? 10 : 12}px "IBM Plex Mono", monospace`
+          ctx.font = '400 12px "IBM Plex Mono", monospace'
           ctx.textAlign = mobile ? 'center' : i === 0 ? 'right' : 'left'
           ctx.textBaseline = 'middle'
           const value = Math.abs(transformed.ct) < 0.005 ? 0 : transformed.ct

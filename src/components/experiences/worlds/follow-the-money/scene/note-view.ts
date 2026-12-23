@@ -442,7 +442,7 @@ export class NoteView {
         ctx.save()
         ctx.globalAlpha *= tag
         ctx.fillStyle = ink
-        ctx.font = `600 ${Math.round(13 * L.ui)}px ${labels.sans}`
+        ctx.font = `600 ${Math.max(12, Math.round(13 * L.ui))}px ${labels.sans}`
         const tagText = `${labels.dest[this.profile.dests[s.dest]]} ${formatPer100(s.amount, this.profile)}`
         const offset = Math.max(12, width * scale * 0.5 + 8)
         const fitsRight = x + offset + ctx.measureText(tagText).width < ctx.canvas.width / Math.max(1, dpr) - 8
@@ -519,7 +519,7 @@ export class NoteView {
       ctx.globalAlpha *= entry
       ctx.textAlign = 'center'
       ctx.fillStyle = rgba(ink, 0.95)
-      ctx.font = `600 ${Math.round(12 * L.ui)}px ${labels.sans}`
+      ctx.font = `600 ${Math.max(12, Math.round(12 * L.ui))}px ${labels.sans}`
       ctx.fillText(labels.dest[dest], x, y + L.rosetteR + 18 * L.ui)
       ctx.fillStyle = INK.cream
       ctx.font = `500 ${Math.round(Math.max(18, Math.min(28, L.rosetteR * 0.5)))}px ${NUMERAL_FONT}`
@@ -553,7 +553,7 @@ export class NoteView {
     const maxWidth = Math.min(L.w * 1.15, L.cx * 2 - 24)
     while (who.length > 1 && ctx.measureText(who.join('  ·  ')).width > maxWidth) who.pop()
     ctx.fillStyle = rgba(INK.gold, 0.9)
-    ctx.font = `600 ${Math.round(11 * L.ui)}px ${labels.sans}`
+    ctx.font = `600 ${Math.max(12, Math.round(11 * L.ui))}px ${labels.sans}`
     const kicker = k === 0 ? labels.firstHop : labels.hop(k + 1)
     ctx.fillText(kicker.toUpperCase(), L.cx, L.labelY - 24 * L.ui)
     ctx.fillStyle = INK.cream
@@ -617,7 +617,7 @@ export class NoteView {
         const dest = this.profile.dests[band.dest]
         const centre = left + (band.offset + band.share / 2) * L.w
         const text = `${labels.dest[dest]} ${formatPer100(flow.total[band.dest], this.profile)}`
-        ctx.font = `600 ${Math.round(13 * L.ui)}px ${labels.sans}`
+        ctx.font = `600 ${Math.max(12, Math.round(13 * L.ui))}px ${labels.sans}`
         const tw = ctx.measureText(text).width
         row = centre - tw / 2 < lastRight + 6 ? row + 1 : 0
         lastRight = centre + tw / 2
@@ -632,7 +632,7 @@ export class NoteView {
       })
       if (settled) {
         ctx.fillStyle = INK.cream
-        ctx.font = `600 ${Math.round(12 * L.ui)}px ${labels.sans}`
+        ctx.font = `600 ${Math.max(12, Math.round(12 * L.ui))}px ${labels.sans}`
         ctx.fillText(labels.everyCent.toUpperCase(), L.cx, L.cy - L.h / 2 - 16)
       }
       ctx.restore()

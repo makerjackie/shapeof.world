@@ -585,7 +585,7 @@ export class PhotonScene {
     const ctx = this.ctx
     if (now - this.readoutAt > 180 && this.width < 720 && !this.immersive) {
       const root = this.canvas.parentElement
-      const copy = root?.querySelector('.guide-stage-copy, .photon-nameplate')?.getBoundingClientRect()
+      const copy = root?.querySelector('.guide-stage-copy, .wk-title')?.getBoundingClientRect()
       const readout = root?.querySelector('.photon-readout')?.getBoundingClientRect()
       this.safeTop = (copy?.bottom ?? 190) + 28
       this.safeBottom = (readout?.top ?? this.height - 120) - 24

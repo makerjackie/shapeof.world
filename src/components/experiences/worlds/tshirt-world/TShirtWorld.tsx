@@ -8,6 +8,7 @@ import { GhostHint } from '~/components/experiences/GhostHint';
 import { GuideTour, type GuideStagePlan } from '~/components/experiences/GuideTour';
 import { useStoryFreeMode } from '~/components/experiences/useStoryFreeMode';
 import { useRegisterExperienceCapabilities } from '~/components/experiences/ExperienceCapabilities';
+import { WorldTitle } from '~/components/experiences/world-ui';
 import {
 	BATCH,
 	DEFAULT_ECONOMY,
@@ -214,26 +215,24 @@ export function TShirtWorld({ controls }: { controls: ExperienceControls }) {
 				<GhostHint worldId="tshirt-world" gesture={{ type: 'tap', target: '[data-town-node="factory"]', label: '点开工厂，看钱怎么分' }} />
 			)}
 			{!storyMode && (
-				<header className="et-heading" data-experience-overlay="true">
-					<div>
-						<p>{tx('一件 T 恤里的经济')}</p>
-						<h1>
-							{tx(
-								view === 'network'
-									? '买件 T 恤，钱去哪了？'
-									: view === 'factory'
-										? '同一家工厂，不同的收入。'
-										: view === 'cash'
-											? !cash.produced
-												? '先买面料，再等货款。'
-												: cash.settled
-													? '货款到账，还剩多少？'
-													: '衣服已交，钱还在路上。'
-											: '留下的钱，变成什么？',
-							)}
-						</h1>
-					</div>
-					<div className="et-top-actions">
+				<>
+					<WorldTitle
+						kicker={tx('一件 T 恤里的经济')}
+						title={tx(
+							view === 'network'
+								? '买件 T 恤，钱去哪了？'
+								: view === 'factory'
+									? '同一家工厂，不同的收入。'
+									: view === 'cash'
+										? !cash.produced
+											? '先买面料，再等货款。'
+											: cash.settled
+												? '货款到账，还剩多少？'
+												: '衣服已交，钱还在路上。'
+										: '留下的钱，变成什么？',
+						)}
+					/>
+					<div className="et-top-actions" data-experience-overlay="true">
 						<button
 							className="et-assumptions"
 							onClick={() => {
@@ -267,7 +266,7 @@ export function TShirtWorld({ controls }: { controls: ExperienceControls }) {
 							</div>
 						)}
 					</div>
-				</header>
+				</>
 			)}
 
 			<div inert={view !== 'network'} className={`et-map-layer${view !== 'network' ? ' is-background' : ''}`}>

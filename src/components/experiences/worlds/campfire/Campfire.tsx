@@ -1,9 +1,10 @@
 import './styles/Campfire.css'
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
-import { Pause, Play, SpeakerHigh, SpeakerSlash, Fire, Scan, CirclesThree, Hand, X } from '@phosphor-icons/react'
+import { Pause, Play, SpeakerHigh, SpeakerSlash, Fire, Scan, CirclesThree, FilmStrip, Hand } from '@phosphor-icons/react'
 import type { ExperienceControls } from '~/components/ExperienceShell'
 import { GuideTour } from '~/components/experiences/GuideTour'
 import { Freebar } from '~/components/experiences/Freebar'
+import { Explain, Slider, WorldTitle } from '~/components/experiences/world-ui'
 import { useExperienceI18n } from '~/i18n/experience'
 import { INITIAL_SLICE, type Reading, type Slice } from './fields'
 import { ANATOMY, type AnatomyId } from './anatomy'
@@ -79,11 +80,11 @@ function CampfireFlame({ controls }: { controls: ExperienceControls }) {
       {annotations&&!failure&&<AnatomyPins active={station} onSelect={selectStation}/>}
     </div>
     {failure&&<video ref={video} className="cf-fallback-video" src={FALLBACK_URL} autoPlay muted loop playsInline poster="/assets/posters/campfire.webp" onError={()=>setVideoFailed(true)}/>}
-    <header className="cf-heading" inert={!!molecule} data-experience-overlay="true"><h1>{tx('篝火')}</h1><p>{tx('一团火，里面有什么？')}</p>
-      <div className="cf-time-controls"><button aria-label={tx(paused?'继续燃烧':'暂停燃烧')} onClick={()=>{interact.current();setPaused(!paused)}}>{paused?<Play size={16}/>:<Pause size={16}/>}</button><div className="cf-speed"><label htmlFor="cf-speed">{tx('时间')} <output>{speed.toFixed(1)}×</output></label><input id="cf-speed" type="range" min={.1} max={1} step={.1} value={speed} onChange={e=>{interact.current();setSpeed(Number(e.target.value))}}/></div></div>
-    </header>
+    {!molecule&&!guide&&<WorldTitle title={tx('篝火')} text={tx('一团火，里面有什么？')}>
+      <button type="button" className="wk-round" aria-label={tx(paused?'继续燃烧':'暂停燃烧')} onClick={()=>{interact.current();setPaused(!paused)}}>{paused?<Play weight="fill"/>:<Pause weight="fill"/>}</button>
+      <label className="cf-speed">{tx('时间')}<Slider label={tx('时间')} min={.1} step={.1} value={speed} onChange={value=>{interact.current();setSpeed(value)}}/><output>{speed.toFixed(1)}×</output></label>
+    </WorldTitle>}
     <details ref={menu} inert={!!molecule} className="cf-more" data-experience-overlay="true"><summary>{tx('更多')}</summary><div>
-      <button disabled={failure||stage!==3} onClick={()=>{setGuide(true);closeMenu()}}>{tx('八站导览')}</button>
       <button onClick={()=>{showFire();setInstrumentOpen(true);closeMenu()}} disabled={failure||stage!==3}>{tx('仪器面板')}</button>
       <button onClick={()=>{setBounds(true);closeMenu()}}>{tx('模型与读数')}</button>
       <button disabled={failure||stage!==3||soundBusy} aria-pressed={sound} aria-label={tx(sound?'关闭声音':'打开声音')} onClick={toggleSound}>{sound?<SpeakerHigh size={16}/>:<SpeakerSlash size={16}/>} {tx(sound?'声音开':'声音关')}</button>
@@ -96,7 +97,7 @@ function CampfireFlame({ controls }: { controls: ExperienceControls }) {
     {hands&&!failure&&<ExperimentPanel value={experiment} data={meters} reading={reading} onFuel={setFuel} onGust={gust} onGravity={setGravity} onAir={showAir} onMeters={()=>{showFire();setInstrumentOpen(true)}}/>}
     {instrumentOpen&&!failure&&<InstrumentPanel data={meters} onClose={()=>setInstrumentOpen(false)}/>}
     {blue&&!failure&&<p className="cf-blue-badge">{tx('蓝光增强显示')} ×40</p>}
-    {bounds && <aside className="cf-boundaries" data-experience-overlay="true" aria-label={tx('模型与读数')}><button className="cf-close" aria-label={tx('关闭')} onClick={()=>setBounds(false)}><X/></button><h2>{tx('模型与读数')}</h2>
+    {bounds&&<Explain title={tx('模型与读数')} closeLabel={tx('关闭')} onClose={()=>setBounds(false)}>
       <p>{tx('温度、燃料、烟炱、速度来自网格插值；木柴内部没有气体读数。')}</p>
       <p>{tx('可用空气 = 1 − 燃料 − 产物与惰性气体。乘23.2%可估算氧质量分数，不是独立求解的氧浓度。')}</p>
       <p>{tx('放热图是燃烧升温率K/s，不是温度或整团火的kW；气体还会辐射、混合冷却。')}</p>
@@ -105,13 +106,14 @@ function CampfireFlame({ controls }: { controls: ExperienceControls }) {
       <p>{tx('固定木柴表面供气，未算木柴传热、消耗、水或分子扩散，不能作灭火或微重力预测。')}</p>
       <p>{tx('涡量由投影前的速度差分换算；它和最终速度的采样时刻相差一个求解步骤。')}</p>
       <a href="https://github.com/Leonxlnx/procedural-fire/tree/95ab0a9003e20f1b0a5556ac14b401dfa0a37596" target="_blank" rel="noreferrer">Leon Lin · procedural-fire · MIT</a>
-    </aside>}
+    </Explain>}
     {!failure&&!annotations&&!guide&&<p className="cf-gesture" data-experience-overlay="true">{tx(slice.enabled?'点剖面读数 · 拖动旋转 · 双指缩放':'拖动旋转 · 滚动或双指缩放')}</p>}
-    {!guide&&!molecule&&<Freebar className="cf-freebar" ariaLabel={tx('看火、切开、解剖与动手')} primaryControlBudget={4} mobileDensity="comfortable">
+    {!guide&&!molecule&&<Freebar className="cf-freebar" ariaLabel={tx('看火、切开、解剖与动手')} primaryControlBudget={5} mobileDensity="comfortable">
       <button aria-pressed={!slice.enabled&&!annotations&&!hands} onClick={showFire}><Fire size={19}/>{tx('看火')}</button>
       <button disabled={failure||stage!==3} aria-pressed={slice.enabled&&!hands} aria-label={tx('切开看温度')} onClick={openSlice}><Scan size={19}/>{tx('切开')}</button>
       <button disabled={failure||stage!==3} aria-pressed={annotations} onClick={showAnatomy}><CirclesThree size={19}/>{tx('解剖')}</button>
       <button disabled={failure||stage!==3} aria-pressed={hands} onClick={showHands}><Hand size={19}/>{tx('动手')}</button>
+      <button className="experience-freebar-story" disabled={failure||stage!==3} aria-label={tx('重播故事')} onClick={()=>setGuide(true)}><FilmStrip size={19}/><span>{tx('故事')}</span></button>
     </Freebar>}
     {molecule&&<MoleculePanel initial={molecule.station} reading={molecule.reading} onClose={closeMolecules}/>}
     {soundError&&<p className="cf-audio-error" role="status">{tx('声音未能开启，请再点一次。')}</p>}

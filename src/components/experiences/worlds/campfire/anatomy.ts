@@ -21,7 +21,7 @@ export function containAnchor(point: LabelPoint, width: number, height: number) 
 // Two sorted rails give 44 px touch targets without pairwise label overlaps.
 export function layoutLabels(points: LabelPoint[], width: number, height: number) {
   const mobile=width<721, labelWidth=mobile?124:142, gap=mobile?46:50
-  const top=mobile?(height>600?210:150):160, bottom=height-(mobile?145:155), sorted=[...points].sort((a,b)=>a.x-b.x)
+  const top=mobile?(height>600?250:190):160, bottom=height-(mobile?145:155), sorted=[...points].sort((a,b)=>a.x-b.x)
   return [sorted.slice(0,4),sorted.slice(4)].flatMap((column,side)=>{
     const list=column.sort((a,b)=>a.y-b.y), ys:number[]=[]
     for(let i=0;i<list.length;i++)ys.push(Math.max(top,Math.min(bottom,list[i].y),i?ys[i-1]+gap:top))

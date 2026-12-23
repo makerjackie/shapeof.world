@@ -1,13 +1,14 @@
 import './styles/FluidSim.css'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ArrowClockwise, ArrowRight, Coffee, FilmStrip, Question, X } from '@phosphor-icons/react'
+import { ArrowClockwise, ArrowRight, Coffee, FilmStrip, Question } from '@phosphor-icons/react'
 
 import type { ExperienceControls } from '~/components/ExperienceShell'
 import { Freebar } from '~/components/experiences/Freebar'
 import { GhostHint } from '~/components/experiences/GhostHint'
 import { GuideTour, replayGuide, type GuideStep } from '~/components/experiences/GuideTour'
 import { useStoryFreeMode } from '~/components/experiences/useStoryFreeMode'
+import { Action, Explain, WorldTitle } from '~/components/experiences/world-ui'
 import { useExperienceI18n } from '~/i18n/experience'
 
 import { cupGeometry, type Cup, insideCup, liquidKind, type SpoonMode, type SpoonPoint, spoonPosition, SPOON_DURATION } from './cup-model'
@@ -1049,16 +1050,9 @@ export function FluidSim({ controls }: { controls: ExperienceControls }) {
         </div>
       )}
 
-      {!storyMode && (
-        <header className="fl-header" data-experience-overlay="true" data-experience-plaque="true">
-          <p className="fl-eyebrow">{tx('一杯咖啡 · 从上往下看')}</p>
-          <h1 className="fl-title">{tx('搅一杯咖啡，为什么会出现旋涡？')}</h1>
-          <p className="fl-caption" key={caption} aria-live="polite">{captionText[caption]}</p>
-          <button type="button" className="fl-why-btn" onClick={() => setWhyOpen(true)}>
-            <Question weight="bold" aria-hidden="true" /> {tx('为什么')}
-          </button>
-        </header>
-      )}
+      {!storyMode && <WorldTitle kicker={tx('一杯咖啡 · 从上往下看')} title={tx('搅一杯咖啡，为什么会出现旋涡？')} text={captionText[caption]}>
+        <Action icon={Question} onClick={() => setWhyOpen(true)}>{tx('为什么')}</Action>
+      </WorldTitle>}
 
       {glStatus === 'ready' && legendStyle && (
         <ul className={`fl-legend${wide ? ' is-side' : ''}`} style={legendStyle} aria-label={tx('图例')} data-experience-overlay="true">
@@ -1178,36 +1172,22 @@ export function FluidSim({ controls }: { controls: ExperienceControls }) {
       )}
 
       {whyOpen && (
-        <div
-          className="fl-why"
-          role="dialog"
-          aria-modal="true"
-          aria-label={tx('为什么搅一下就有旋涡？')}
-          data-experience-overlay="true"
-          onClick={(e) => { if (e.target === e.currentTarget) setWhyOpen(false) }}
-        >
-          <div className="fl-why-card">
-            <button type="button" className="fl-why-close" onClick={() => setWhyOpen(false)} aria-label={tx('关闭')}>
-              <X weight="bold" />
-            </button>
-            <p className="fl-eyebrow">{tx('为什么搅一下就有旋涡？')}</p>
-            <h2>{tx('快水擦过慢水，就会卷起来。')}</h2>
-            <p>{tx('勺子推着一股水往前跑，旁边的水还没动。两股速度不同的水贴在一起，交界处就被搓成一个个旋转的卷，就像手掌在桌上搓一根面条。')}</p>
-            <p>{tx('杯壁也在帮忙：贴着杯壁的水被拖住，中间的水还在转，那里又是一道快慢交界。')}</p>
-            <p>{tx('黏性会把快慢的差别慢慢抹平，所以细小的旋涡先消失，最后整杯咖啡停下来。液体越黏，停得越快。画面里的奶只是被水带着走，它不改变水怎么流。')}</p>
-            <h3>{tx('画面背后的方程')}</h3>
-            <p>
-              {tx('每一帧画面都在求解')}<strong>{tx('纳维-斯托克斯方程')}</strong>{tx('——描述黏性流体运动的偏微分方程。它同时守恒质量（不可压缩）和动量（牛顿第二定律的流体版本），是千禧年七大数学难题之一：我们至今无法证明其三维解是否总存在。')}
-            </p>
-            <p>
-              {tx('本页使用 Jos Stam 的')}<span className="fl-is-purple">{tx('稳定流体法')}</span>{tx('：先平流（把速度场沿自身搬运），再扩散（黏度耗散），最后投影（用压力泊松方程去除散度，保证不可压缩）。涡度约束则把数值耗散丢失的小旋涡补回来，让画面保持丝绸般的卷曲细节。')}
-            </p>
-            <p>
-              <span className="fl-is-red">{tx('边界与假设：')}</span>{tx('本模拟是二维、不可压缩、无重力。真实三维流体还有拉伸涡管、能量级联（Kolmogorov -5/3 律）等丰富结构。这里的“液体有多黏”滑块用速度衰减来近似黏性，“细碎旋涡”滑块对应涡度约束强度 ε。')}
-            </p>
-            <small>{tx('延伸阅读：Stam 1999 "Stable Fluids" · Fedkiw 2002 涡度约束 · Wikipedia Navier-Stokes existence and smoothness')}</small>
-          </div>
-        </div>
+        <Explain title={tx('快水擦过慢水，就会卷起来。')} closeLabel={tx('关闭')} onClose={() => setWhyOpen(false)}>
+          <p>{tx('勺子推着一股水往前跑，旁边的水还没动。两股速度不同的水贴在一起，交界处就被搓成一个个旋转的卷，就像手掌在桌上搓一根面条。')}</p>
+          <p>{tx('杯壁也在帮忙：贴着杯壁的水被拖住，中间的水还在转，那里又是一道快慢交界。')}</p>
+          <p>{tx('黏性会把快慢的差别慢慢抹平，所以细小的旋涡先消失，最后整杯咖啡停下来。液体越黏，停得越快。画面里的奶只是被水带着走，它不改变水怎么流。')}</p>
+          <h3>{tx('画面背后的方程')}</h3>
+          <p>
+            {tx('每一帧画面都在求解')}<strong>{tx('纳维-斯托克斯方程')}</strong>{tx('——描述黏性流体运动的偏微分方程。它同时守恒质量（不可压缩）和动量（牛顿第二定律的流体版本），是千禧年七大数学难题之一：我们至今无法证明其三维解是否总存在。')}
+          </p>
+          <p>
+            {tx('本页使用 Jos Stam 的')}<strong>{tx('稳定流体法')}</strong>{tx('：先平流（把速度场沿自身搬运），再扩散（黏度耗散），最后投影（用压力泊松方程去除散度，保证不可压缩）。涡度约束则把数值耗散丢失的小旋涡补回来，让画面保持丝绸般的卷曲细节。')}
+          </p>
+          <p>
+            <strong>{tx('边界与假设：')}</strong>{tx('本模拟是二维、不可压缩、无重力。真实三维流体还有拉伸涡管、能量级联（Kolmogorov -5/3 律）等丰富结构。这里的“液体有多黏”滑块用速度衰减来近似黏性，“细碎旋涡”滑块对应涡度约束强度 ε。')}
+          </p>
+          <small>{tx('延伸阅读：Stam 1999 "Stable Fluids" · Fedkiw 2002 涡度约束 · Wikipedia Navier-Stokes existence and smoothness')}</small>
+        </Explain>
       )}
 
       <GuideTour

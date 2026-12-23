@@ -1,0 +1,13 @@
+{
+  "此刻有几十种电波穿过你": "Dozens of radio waves are passing through you",
+  "广播、手机、WiFi、GPS、遥控器同时穿过你的身体，却互不覆盖——因为每一种都被分到了频谱上一小段固定的地址。": "Radio, phones, WiFi, GPS and remote controls all pass through you at once without drowning each other out. Each has its own small, fixed address on the spectrum.",
+  "频率越高，波长越短": "Higher frequency, shorter wave",
+  "波长 = 光速 ÷ 频率。频率翻十倍，波长就短十倍。看下面这条真波：从比一栋楼还长，一路缩到比米粒还小。": "Wavelength = speed of light ÷ frequency. Ten times the frequency, a tenth of the length. Watch the wave below shrink from longer than a building to smaller than a grain of rice.",
+  "WiFi 的两条路": "Two roads for WiFi",
+  "2.4 GHz 波长 12 cm，绕得过墙角、穿墙损耗小；5 GHz 波长 6 cm，路更直、衰减更快，但地皮更宽，所以更快。": "At 2.4 GHz a wave is 12 cm long: it bends around corners and loses little in walls. At 5 GHz it is 6 cm: it goes straighter and fades sooner, but it has more room, so it is faster.",
+  "这条街是被卖掉的": "This street was sold",
+  "频谱是有限的地产，各国用拍卖分配。2021 年美国把 3.7–3.98 GHz 拍给运营商，成交 811.7 亿美元——买的只是一段空气。": "Spectrum is limited land, and many countries auction it. In 2021 the US sold 3.7–3.98 GHz to phone companies for $81.17 billion. All they bought was a stretch of air.",
+  "一直飞到可见光": "All the way up to visible light",
+  "继续往高处飞：毫米波、太赫兹、红外……标尺尽头这不到一个数量级的一小段，就是你眼睛唯一看得见的颜色。": "Keep climbing: millimetre waves, terahertz, infrared. The last short stretch, less than a factor of ten, holds every colour your eyes can see.",
+  "拖动频率": "Drag the frequency"
+}

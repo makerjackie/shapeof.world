@@ -7,6 +7,7 @@ import { Freebar } from '~/components/experiences/Freebar'
 import { GhostHint } from '~/components/experiences/GhostHint'
 import { GuideTour, replayGuide, type GuideStep } from '~/components/experiences/GuideTour'
 import { useStoryFreeMode } from '~/components/experiences/useStoryFreeMode'
+import { WorldTitle } from '~/components/experiences/world-ui'
 import { useExperienceI18n } from '~/i18n/experience'
 import { createComplexScene, type SceneSettings } from './complex-scene'
 import { type ComplexFnId } from './complex-mapping-model'
@@ -96,11 +97,7 @@ export function ComplexMapping({ controls }: { controls: ExperienceControls }) {
     />
     {failure && <p className="cm-failure" role="alert">{tx('三维画面暂时无法显示，请刷新页面重试。')}</p>}
     {!storyMode && <>
-      <header className="cm-plate" data-experience-overlay="true" data-experience-plaque="true">
-        <span>{tx('复变函数')}</span>
-        <h1>{names[settings.fn]}</h1>
-        <div className="cm-equation">f(z) = <strong>{expression}</strong></div>
-      </header>
+      <WorldTitle kicker={tx('复变函数')} title={names[settings.fn]} text={<>f(z) = <strong>{expression}</strong></>} />
       <aside className="cm-legend" data-experience-overlay="true" data-freebar-clearance="true">
         <p>{settings.mapping ? <>{settings.amount === 0 ? tx('原像网格') : settings.amount === 1 ? tx('映射后的网格') : tx('网格变换过程')} <b>z → f(z)</b></> : <>{tx('高度')} <b>{height}</b></>}</p>
         {settings.fn === 'zeta' && <p className="cm-zeta-note">{tx('白线：Re z = ½')}<br />Re z ∈ [−4, 4] · Im z ∈ [−18, 18]</p>}

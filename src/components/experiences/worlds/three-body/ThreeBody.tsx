@@ -5,13 +5,14 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { Html, OrbitControls, Stars } from '@react-three/drei'
 import { Bloom, EffectComposer } from '@react-three/postprocessing'
 import * as THREE from 'three'
-import { ArrowCounterClockwise, CaretLeft, Pause, Play, Question, X, FilmStrip } from '@phosphor-icons/react'
+import { ArrowCounterClockwise, CaretLeft, Pause, Play, Question, FilmStrip } from '@phosphor-icons/react'
 
 import type { ExperienceControls } from '~/components/ExperienceShell'
 import { Freebar } from '~/components/experiences/Freebar'
 import { GhostHint } from '~/components/experiences/GhostHint'
 import { GuideTour, replayGuide, type GuideStep } from '~/components/experiences/GuideTour'
 import { useStoryFreeMode } from '~/components/experiences/useStoryFreeMode'
+import { Action, Explain, Readout, WorldTitle } from '~/components/experiences/world-ui'
 import { useExperienceI18n } from '~/i18n/experience'
 import { useI18n } from '~/i18n/index'
 
@@ -549,7 +550,7 @@ function ThreeBodyScene({
           }}
         >
           {view === 'atlas' && loop.current.systems[index] ? (
-            <Html position={[0, 1.22, 0]} center sprite distanceFactor={14} zIndexRange={[20, 0]} className="tb-atlas-html">
+            <Html position={[0, 1.22, 0]} center zIndexRange={[20, 0]} className="tb-atlas-html">
               <button
                 type="button"
                 className="tb-atlas-label"
@@ -798,59 +799,35 @@ export function ThreeBody({ controls }: { controls: ExperienceControls }) {
       </div>
       <div className="tb-vignette" aria-hidden="true" />
 
-      {!storyMode && (
-        <header className="tb-plaque" data-experience-overlay="true">
-          <p>{view === 'atlas' ? tx(familyMeta.label) : displayName(orbit, english)}</p>
-          <h1>{view === 'atlas' ? tx('三颗星，能跳出这么多完美的舞吗？') : displayName(orbit, english)}</h1>
-          <strong>
-            {tx(
-              view === 'atlas'
-                ? family === 'named'
-                  ? '8 字、蝴蝶、蛾这些有名字的平面周期解。点一簇恒星进入这一组，空白处可以转动镜头。'
-                  : family === 'equal'
-                    ? '三颗质量相同的平面周期解，一共 695 族。点一簇恒星细看。'
-                    : family === 'unequal'
-                      ? '前两颗质量为 1，第三颗更重或更轻。点一簇恒星细看。'
-                      : '3D 空间周期解。虚线是离地高度。点一簇恒星细看。'
-                : view === 'perturb'
-                  ? '拖金色那颗，或拖它前面的速度手柄。周期解极脆，位置一变，舞就会散。'
-                  : orbit.kind === 'spatial'
-                    ? '三个点质量只受牛顿引力。这条空间周期解会离开水平面，虚线标出高度。'
-                    : '三个点质量只受牛顿引力。这是平面周期解：转镜头会看出轨迹贴在一张纸上。',
-            )}
-          </strong>
-          <button type="button" className="tb-why-btn" onClick={() => setWhyOpen(true)}>
-            <Question weight="bold" /> {tx('看懂它')}
-          </button>
-        </header>
-      )}
+      {!storyMode && <WorldTitle
+        kicker={tx(familyMeta.label)}
+        title={view === 'atlas' ? tx('三颗星，能跳出这么多完美的舞吗？') : displayName(orbit, english)}
+        text={tx(
+          view === 'atlas'
+            ? family === 'named'
+              ? '8 字、蝴蝶、蛾这些有名字的平面周期解。点一簇恒星进入这一组，空白处可以转动镜头。'
+              : family === 'equal'
+                ? '三颗质量相同的平面周期解，一共 695 族。点一簇恒星细看。'
+                : family === 'unequal'
+                  ? '前两颗质量为 1，第三颗更重或更轻。点一簇恒星细看。'
+                  : '3D 空间周期解。虚线是离地高度。点一簇恒星细看。'
+            : view === 'perturb'
+              ? '拖金色那颗，或拖它前面的速度手柄。周期解极脆，位置一变，舞就会散。'
+              : orbit.kind === 'spatial'
+                ? '三个点质量只受牛顿引力。这条空间周期解会离开水平面，虚线标出高度。'
+                : '三个点质量只受牛顿引力。这是平面周期解：转镜头会看出轨迹贴在一张纸上。',
+        )}
+      >
+        <Action icon={Question} onClick={() => setWhyOpen(true)}>{tx('看懂它')}</Action>
+      </WorldTitle>}
 
-      {!storyMode && view !== 'atlas' && (
-        <aside className="tb-readout" data-experience-overlay="true" data-freebar-clearance="true" aria-live="polite">
-          <div className="tb-readout-row">
-            <small>{tx('周期 T')}</small>
-            <strong>{orbit.period.toFixed(2)}</strong>
-          </div>
-          <div className="tb-readout-row">
-            <small>{tx('模型时间')}</small>
-            <strong>{hud.t.toFixed(1)}</strong>
-          </div>
-          <div className="tb-readout-row">
-            <small>{tx('质量')}</small>
-            <strong>1 : 1 : {orbit.m3}</strong>
-          </div>
-          <div className="tb-readout-row">
-            <small>{tx('离面 |z|')}</small>
-            <strong>{hud.maxAbsZ.toFixed(2)}</strong>
-          </div>
-          <div className="tb-readout-row">
-            <small>{tx('命运')}</small>
-            <strong className={hud.escaped !== null ? 'is-danger' : ''}>
-              {hud.escaped === null ? tx('仍在共舞') : tx('已逃逸')}
-            </strong>
-          </div>
-        </aside>
-      )}
+      {!storyMode && view !== 'atlas' && <Readout rows={[
+        [tx('周期 T'), orbit.period.toFixed(2)],
+        [tx('模型时间'), hud.t.toFixed(1)],
+        [tx('质量'), `1 : 1 : ${orbit.m3}`],
+        [tx('离面 |z|'), hud.maxAbsZ.toFixed(2)],
+        [tx('命运'), hud.escaped === null ? tx('仍在共舞') : tx('已逃逸')],
+      ]} />}
 
       {!storyMode && (
         <Freebar
@@ -1139,36 +1116,29 @@ export function ThreeBody({ controls }: { controls: ExperienceControls }) {
       )}
 
       {whyOpen && (
-        <div className="tb-why" role="dialog" aria-modal="true" aria-label={tx('三体问题原理解释')} data-experience-overlay="true">
-          <div className="tb-why-card">
-            <button type="button" className="tb-why-close" onClick={() => setWhyOpen(false)} aria-label={tx('关闭')}>
-              <X weight="bold" />
-            </button>
-            <span className="tb-why-kicker">{tx('从圆锥曲线到三维周期之舞')}</span>
-            <h2>{tx('为什么三颗星会失控，又能共舞？')}</h2>
-            <p>
-              {tx('两个天体的轨迹是圆锥曲线。再加一颗星，微分方程仍然简洁，却没有同样能直接代入的通用公式。1890 年庞加莱证明一般三体问题不存在封闭解析解——不可解指的是没有通解，不是没有特解。')}
-            </p>
-            <h3>{tx('平面解和空间解不是一回事')}</h3>
-            <p>
-              {tx('三体问题本身在三维空间里。如果三颗星的起点和速度都贴在同一个平面，它们会一直走在这张纸上，这叫平面周期解。给一个离面的高度或离面速度，一般会离开这个平面。名解、等质量 695、不等质量 1349 都是平面族；打开「三维空间」才是 2025 年李晓明、廖世俊找到的空间周期解。')}
-            </p>
-            <h3>{tx('每一格都在积分，不是贴图')}</h3>
-            <p>
-              {tx('本页没有复制论文的图、动画或程序。每一格都用牛顿引力和三维自适应 RK4，对发表过的初值当场积分。恒星在动，轨迹是它们走出来的。空间页从 2025 年发现的 10059 条里收录全部线性稳定解、钢琴三重奏解和各质量最短轨道，共 2416 条。')}
-            </p>
-            <h3>{tx('底栏四族对应哪组文献')}</h3>
-            <p>
-              {tx('「名解」主要来自 Šuvakov 2013 的平面命名轨道，加上欧拉直线、拉格朗日正三角和摩尔的 8 字舞。「等质量 · 695」来自李、廖 2017；「不等质量 · 1349」来自李、井、廖 2018，都是平面表格。「三维空间」才是 2025 年的空间解：第三颗星有离面坐标 z₀，前两颗有相反的离面速度。')}
-            </p>
-            <p className="tb-why-more">
-              {tx('论文链接和每一条在本页的用途，在 ⓘ 资料里。')}
-            </p>
-            <div className="tb-model-note">
-              {tx('模型：三个点质量、牛顿引力、三维自适应 RK4。一个周期结束后回到发表的初值，轨迹在此处断开，不会拉出穿过空旷空间的直线。微扰模式关闭复位。真实恒星还有潮汐、质量损失与相对论修正。')}
-            </div>
-          </div>
-        </div>
+        <Explain title={tx('为什么三颗星会失控，又能共舞？')} closeLabel={tx('关闭')} onClose={() => setWhyOpen(false)}>
+          <p>
+            {tx('两个天体的轨迹是圆锥曲线。再加一颗星，微分方程仍然简洁，却没有同样能直接代入的通用公式。1890 年庞加莱证明一般三体问题不存在封闭解析解——不可解指的是没有通解，不是没有特解。')}
+          </p>
+          <h3>{tx('平面解和空间解不是一回事')}</h3>
+          <p>
+            {tx('三体问题本身在三维空间里。如果三颗星的起点和速度都贴在同一个平面，它们会一直走在这张纸上，这叫平面周期解。给一个离面的高度或离面速度，一般会离开这个平面。名解、等质量 695、不等质量 1349 都是平面族；打开「三维空间」才是 2025 年李晓明、廖世俊找到的空间周期解。')}
+          </p>
+          <h3>{tx('每一格都在积分，不是贴图')}</h3>
+          <p>
+            {tx('本页没有复制论文的图、动画或程序。每一格都用牛顿引力和三维自适应 RK4，对发表过的初值当场积分。恒星在动，轨迹是它们走出来的。空间页从 2025 年发现的 10059 条里收录全部线性稳定解、钢琴三重奏解和各质量最短轨道，共 2416 条。')}
+          </p>
+          <h3>{tx('底栏四族对应哪组文献')}</h3>
+          <p>
+            {tx('「名解」主要来自 Šuvakov 2013 的平面命名轨道，加上欧拉直线、拉格朗日正三角和摩尔的 8 字舞。「等质量 · 695」来自李、廖 2017；「不等质量 · 1349」来自李、井、廖 2018，都是平面表格。「三维空间」才是 2025 年的空间解：第三颗星有离面坐标 z₀，前两颗有相反的离面速度。')}
+          </p>
+          <p>
+            {tx('论文链接和每一条在本页的用途，在 ⓘ 资料里。')}
+          </p>
+          <small>
+            {tx('模型：三个点质量、牛顿引力、三维自适应 RK4。一个周期结束后回到发表的初值，轨迹在此处断开，不会拉出穿过空旷空间的直线。微扰模式关闭复位。真实恒星还有潮汐、质量损失与相对论修正。')}
+          </small>
+        </Explain>
       )}
 
       <GuideTour

@@ -35,7 +35,7 @@ describe('selective high-density Freebar migrations', () => {
       expect(source, world).toContain('<Freebar')
       expect(source, world).toContain('secondary={')
       expect(source, world).toContain(`primaryControlBudget={${primaryCount}}`)
-      expect(source, world).toContain('data-freebar-clearance="true"')
+      expect(source, world).toMatch(/data-freebar-clearance="true"|<Readout/)
     }
   })
 

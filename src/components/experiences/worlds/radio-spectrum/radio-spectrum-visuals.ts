@@ -280,7 +280,7 @@ export type PanelBox = {
 
 function panelTitle(ctx: CanvasRenderingContext2D, box: PanelBox, text: string, right?: string) {
   ctx.save()
-  ctx.font = `500 ${box.mobile ? 9 : 10}px ${SANS}`
+  ctx.font = `500 12px ${SANS}`
   ctx.textAlign = 'left'
   ctx.textBaseline = 'top'
   ctx.fillStyle = INK.faint
@@ -384,7 +384,7 @@ export function drawWavePanel(
     ctx.lineTo(x1, barY + 4)
     ctx.stroke()
     const reading = formatLength(lambda)
-    ctx.font = `600 ${box.mobile ? 10 : 11.5}px ${MONO}`
+    ctx.font = `600 12px ${MONO}`
     ctx.fillStyle = `rgba(${INK.beam}, 0.95)`
     ctx.textAlign = 'center'
     ctx.textBaseline = 'bottom'
@@ -403,7 +403,7 @@ export function drawWavePanel(
     ctx.fillStyle = shadow
     ctx.fillRect(anchorX - objectPx, groundY - 8, objectPx * 2, 20)
     drawShape(ctx, object.shape, anchorX, groundY, objectPx, reveal * 0.92)
-    ctx.font = `500 ${box.mobile ? 9.5 : 10.5}px ${SANS}`
+    ctx.font = `500 12px ${SANS}`
     ctx.fillStyle = INK.soft
     ctx.textAlign = 'center'
     ctx.textBaseline = 'top'
@@ -411,7 +411,7 @@ export function drawWavePanel(
   }
 
   // 比例尺
-  ctx.font = `500 ${box.mobile ? 9 : 10}px ${MONO}`
+  ctx.font = `500 12px ${MONO}`
   ctx.textAlign = 'right'
   ctx.textBaseline = 'bottom'
   ctx.fillStyle = INK.faint
@@ -467,7 +467,7 @@ export function drawWallPanel(
   ctx.moveTo(box.x0, curveBottom)
   ctx.lineTo(box.x1, curveBottom)
   ctx.stroke()
-  ctx.font = `500 ${box.mobile ? 8.5 : 9}px ${MONO}`
+  ctx.font = `500 12px ${MONO}`
   ctx.fillStyle = INK.faint
   ctx.textAlign = 'left'
   ctx.textBaseline = 'top'
@@ -527,7 +527,7 @@ export function drawWallPanel(
     material.validGHz[1] * 1e9,
   )
 
-  ctx.font = `500 ${box.mobile ? 9 : 9.5}px ${SANS}`
+  ctx.font = `500 12px ${SANS}`
   ctx.textAlign = 'right'
   ctx.textBaseline = 'top'
   ctx.fillStyle = 'rgba(255, 168, 108, 0.92)'
@@ -670,7 +670,7 @@ export function drawWallPanel(
   ctx.fill()
   ctx.restore()
 
-  ctx.font = `500 ${box.mobile ? 8.5 : 9.5}px ${SANS}`
+  ctx.font = `500 12px ${SANS}`
   ctx.textBaseline = 'top'
   ctx.fillStyle = INK.faint
   ctx.textAlign = 'right'
@@ -679,7 +679,7 @@ export function drawWallPanel(
   ctx.fillText(labels.shadow, box.x1, groundY - (box.mobile ? 13 : 15))
 
   // 两个读数贴着各自那条路，谁掉了多少一眼看得出来
-  ctx.font = `600 ${box.mobile ? 10 : 11.5}px ${MONO}`
+  ctx.font = `600 12px ${MONO}`
   ctx.textAlign = 'left'
   ctx.fillStyle = 'rgba(255, 178, 118, 0.95)'
   ctx.fillText(`−${throughDb.toFixed(0)} dB`, wallX + wallW + 7, axisY + (box.mobile ? 4 : 6))
@@ -738,7 +738,7 @@ export function drawLotPanel(
     ctx.fillStyle = `rgba(255, 216, 150, ${active ? 1 : 0.55})`
     ctx.fillRect(left, baseline - h - 1.4, w, 1.4)
     if (w > 24 || active) {
-      ctx.font = `600 ${box.mobile ? 9 : 10}px ${MONO}`
+      ctx.font = `600 12px ${MONO}`
       ctx.textAlign = 'center'
       ctx.textBaseline = 'bottom'
       ctx.fillStyle = `rgba(255, 226, 172, ${active ? 0.98 : 0.5})`
@@ -754,7 +754,7 @@ export function drawLotPanel(
     ctx.fillStyle = 'rgba(255, 226, 172, 0.96)'
     ctx.fillText(focusText[0] ?? '', box.x0, y)
     y += box.mobile ? 15 : 18
-    ctx.font = `500 ${box.mobile ? 9.5 : 10.5}px ${SANS}`
+    ctx.font = `500 12px ${SANS}`
     ctx.fillStyle = INK.soft
     ctx.fillText(focusText[1] ?? '', box.x0, y)
   }
@@ -797,7 +797,7 @@ export function drawChannelPanel(
   ctx.strokeRect(box.x0 + 0.5, stripTop + 0.5, width - 1, stripH)
 
   if (edges.length === 0) {
-    ctx.font = `500 ${box.mobile ? 10 : 11}px ${SANS}`
+    ctx.font = `500 12px ${SANS}`
     ctx.fillStyle = INK.faint
     ctx.textAlign = 'left'
     ctx.textBaseline = 'middle'
@@ -818,7 +818,7 @@ export function drawChannelPanel(
     ctx.lineTo(left + 0.5, stripTop + stripH - 1)
     ctx.stroke()
     if (edge.tag && w > 34) {
-      ctx.font = `600 ${box.mobile ? 8.5 : 9.5}px ${MONO}`
+      ctx.font = `600 12px ${MONO}`
       ctx.fillStyle = active ? 'rgba(255, 232, 190, 0.98)' : INK.faint
       ctx.textAlign = 'center'
       ctx.textBaseline = 'middle'
@@ -833,7 +833,7 @@ export function drawChannelPanel(
   ctx.fillStyle = 'rgba(255, 232, 190, 0.95)'
   ctx.fillText(headline, box.x0, y)
   y += box.mobile ? 16 : 20
-  ctx.font = `400 ${box.mobile ? 10.5 : 12}px ${SANS}`
+  ctx.font = `400 12px ${SANS}`
   ctx.fillStyle = INK.soft
   for (const line of body) {
     if (y > box.bottom - 6) break

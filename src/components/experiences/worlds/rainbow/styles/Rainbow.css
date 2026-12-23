@@ -30,76 +30,6 @@
   cursor: grabbing;
 }
 
-/* ---------- 点题铭牌（顶左） ---------- */
-.rb-plaque {
-  position: absolute;
-  top: var(--experience-safe-top, 78px);
-  left: max(16px, env(safe-area-inset-left, 0px));
-  z-index: 10;
-  max-width: min(410px, 44vw);
-  pointer-events: none;
-}
-.rb-plaque h1 {
-  margin: 0;
-  font-size: 20px;
-  font-weight: 800;
-  line-height: 1.35;
-  color: #f4f7fb;
-  text-shadow: 0 2px 16px rgba(0, 0, 0, 0.8);
-}
-.rb-plaque p {
-  margin: 6px 0 0;
-  font-size: 12.5px;
-  line-height: 1.6;
-  color: rgba(206, 218, 232, 0.86);
-  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.72);
-}
-
-/* ---------- 被动读数（底左 · 非交互） ---------- */
-.rb-hud {
-  position: absolute;
-  /* Clears the two-row freebar; the readout must never slide under it. */
-  bottom: max(168px, calc(env(safe-area-inset-bottom, 0px) + 156px));
-  left: max(14px, env(safe-area-inset-left, 0px));
-  z-index: 10;
-  width: min(182px, 42vw);
-  padding: 11px 14px;
-  border-radius: 14px;
-  border: 1px solid rgba(255, 255, 255, 0.13);
-  background: var(--rb-panel);
-  backdrop-filter: blur(12px);
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-  pointer-events: none;
-}
-.rb-hud-row {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 10px;
-}
-.rb-hud-row small {
-  font-size: 11px;
-  color: rgba(150, 168, 188, 0.92);
-}
-.rb-hud-row strong {
-  font-size: 16px;
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-  color: #eaf0f7;
-}
-.rb-hud-row .is-warm { color: var(--rb-warm); }
-.rb-hud-row .is-cool { color: var(--rb-cool); }
-
-/*
- * An expanded control tray must never cover the readout. The shared rule in
- * Freebar.css only covers narrow screens, so wide screens need their own.
- */
-.rb-experience:has(.experience-freebar[data-freebar-open='true']) .rb-hud {
-  bottom: min(48dvh, 402px);
-}
-
 /* ---------- Freebar 内容 ---------- */
 .rb-freebar {
   z-index: 12;
@@ -232,24 +162,6 @@
 
 /* ---------- 手机 ---------- */
 @media (max-width: 720px) {
-  .rb-plaque {
-    top: var(--experience-safe-top, 78px);
-    left: 14px;
-    right: auto;
-    width: min(150px, 40vw);
-    max-width: none;
-  }
-  .rb-plaque h1 { font-size: 17px; }
-  .rb-plaque p { display: none; }
-  .rb-hud {
-    /* 实际避让由共享 --experience-freebar-height 接管；这里只保留首帧回退。 */
-    bottom: max(238px, calc(env(safe-area-inset-bottom, 0px) + 226px));
-    left: 12px;
-    width: min(158px, calc(100vw - 24px));
-    padding: 9px 11px;
-    gap: 5px;
-  }
-  .rb-hud-row strong { font-size: 13.5px; }
   .rb-walk-btn { width: 34px; height: 34px; }
   .rb-field {
     flex: 1 1 100%;
@@ -285,28 +197,9 @@
 }
 
 /* A small typographic readout, leaving the arcs as the only large shapes. */
-.rb-hud {
-  border: 0;
-  background: none;
-  backdrop-filter: none;
-  padding: 0;
-  gap: 5px;
-  width: 168px;
-  bottom: calc(var(--experience-freebar-height, 156px) + 30px);
-  text-shadow: 0 2px 8px #07101b;
-}
-.rb-experience:has(.experience-freebar[data-freebar-open='true']) .rb-hud {
-  bottom: calc(var(--experience-freebar-height, 156px) + 30px);
-}
-.rb-hud-row strong { font-size: 13px; font-weight: 600; }
-.rb-plaque h1 { font-weight: 600; }
 .rb-tray .rb-field { flex: 1 1 190px; max-width: 300px; }
 
 @media (max-width: 720px) {
-  .rb-plaque { width: calc(100% - 28px); }
-  .rb-plaque h1 { font-size: 20px; }
-  .rb-plaque p { display: block; max-width: 32ch; }
-  .rb-hud { width: 154px; }
   .rb-tray .rb-field { flex: 1 1 100%; max-width: none; }
 }
 
@@ -324,9 +217,9 @@
     grid-template-columns: auto 1fr;
     gap: 2px 6px;
   }
-  .rb-tray .rb-field > span { font-size: 11px; }
+  .rb-tray .rb-field > span { font-size: 12px; }
   .rb-tray .rb-field > input { grid-row: 2; grid-column: 1 / -1; }
-  .rb-tray .rb-field > b { grid-row: 1; grid-column: 2; text-align: right; font-size: 11px; }
+  .rb-tray .rb-field > b { grid-row: 1; grid-column: 2; text-align: right; font-size: 12px; }
 }
 
 /* ---------- 电影感：暗角 ---------- */
@@ -338,42 +231,7 @@
   pointer-events: none;
   background: radial-gradient(130% 90% at 50% 38%, transparent 58%, rgba(2, 3, 6, 0.5) 100%);
 }
-
-/* ---------- 自由模式铭牌与读数：和故事字幕同一套字体层级 ---------- */
-.rb-plaque {
-  left: max(24px, env(safe-area-inset-left, 0px));
-  max-width: min(520px, 46vw);
-}
-.rb-plaque h1 {
-  font-family: var(--serif, 'Noto Serif SC', serif);
-  font-size: clamp(26px, 2.3vw, 34px);
-  font-weight: 400;
-  line-height: 1.12;
-  letter-spacing: -0.02em;
-  text-wrap: balance;
-}
-.rb-plaque p {
-  margin-top: 10px;
-  font-size: 13.5px;
-  color: rgba(222, 230, 240, 0.86);
-  text-wrap: pretty;
-}
-.rb-hud {
-  left: max(24px, env(safe-area-inset-left, 0px));
-  gap: 7px;
-}
-.rb-hud-row small {
-  font-size: 11.5px;
-  letter-spacing: 0.02em;
-  color: rgba(186, 200, 218, 0.82);
-}
-.rb-hud-row strong { font-size: 14px; }
 @media (max-width: 720px) {
-  .rb-plaque { left: 16px; width: calc(100% - 32px); max-width: none; }
-  .rb-plaque h1 { font-size: 24px; }
-  .rb-plaque p { max-width: none; font-size: 13px; margin-top: 6px; }
-  .rb-hud { left: 16px; gap: 5px; }
-  .rb-hud-row strong { font-size: 13.5px; }
   /* Walking arrows are tapped repeatedly; keep them a full finger wide. */
   .rb-walk-btn { width: 40px; height: 40px; }
 }

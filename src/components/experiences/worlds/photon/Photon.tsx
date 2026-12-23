@@ -5,6 +5,7 @@ import { Freebar } from '~/components/experiences/Freebar'
 import { GhostHint } from '~/components/experiences/GhostHint'
 import { GuideTour, type GuideStagePlan, type GuideStep } from '~/components/experiences/GuideTour'
 import { useStoryFreeMode } from '~/components/experiences/useStoryFreeMode'
+import { Readout, WorldTitle } from '~/components/experiences/world-ui'
 import { useExperienceI18n } from '~/i18n/experience'
 import { photonProperties, polarizationVisibility, properTimeRatio, simultaneousClockEvents, type ClockObserver } from './photon-model'
 import { PhotonScene, type PhotonMode, type SceneReadout, type SceneSettings } from './photon-scene'
@@ -152,10 +153,7 @@ export function Photon({ controls }: { controls: ExperienceControls }) {
       />
       {error && <div className="photon-error" role="alert" data-experience-overlay="true">{tx('当前设备无法绘制光的场景，请刷新后重试。')}</div>}
       {!storyMode && <>
-        <div className="photon-nameplate" data-experience-overlay="true">
-          <div className="photon-eyebrow">{tx('光子 · 光 · 时间')}</div>
-          <h1>{title}</h1><p>{description}</p>
-        </div>
+        <WorldTitle kicker={tx('光子 · 光 · 时间')} title={title} text={description} />
         {mode === 'detect' && <button
           type="button" className="photon-source-hit" style={{ left: readout.sourceX, top: readout.sourceY }}
           data-experience-overlay="true" aria-label={tx('按住光源连续曝光')}
@@ -169,51 +167,51 @@ export function Photon({ controls }: { controls: ExperienceControls }) {
           : { type: 'drag', target: '.photon-canvas', dx: 100, dy: 0, label: mode === 'color' ? tx('左右拖动，改变颜色') : tx('左右拖动，改变速度') }} />
       </>}
 
-      <div className={`photon-readout ${storyMode ? 'photon-readout-story' : ''}`} data-experience-overlay="true" data-freebar-clearance={storyMode ? undefined : 'true'} aria-live="off">
-        {mode === 'detect' && <>
-          <div className="photon-readout-top"><span className="photon-live-dot" /><span>{tx('探测记录')}</span><strong>{readout.detections.toLocaleString()}</strong></div>
-          <p>{!twoSlits ? tx('单缝开放 · 宽光斑仍有衍射') : whichPath ? markerAngle === 90 ? tx('双缝开放 · 路径记录无需被人读取') : tx('偏振方向逐渐分开，条纹逐渐变淡') : held ? tx('光子更多，每个光子的能量不变') : tx('两缝开放 · 明暗条纹正在累积')}</p>
-          {readout.previousCount > 0 && <div className="photon-exposure-comparison">
-            <svg viewBox="0 0 240 32" role="img" aria-label={tx('前次曝光与本次曝光的落点分布，各自按峰值缩放')}>
-              <path d={histogramPath(readout.previousBins)} className="photon-old-exposure" />
-              <path d={histogramPath(readout.currentBins)} className="photon-new-exposure" />
-            </svg>
-            <span>{tx('虚线：前次曝光')} · {readout.previousCount.toLocaleString()}　{tx('实线：本次曝光')}</span>
-          </div>}
-          {!storyMode && <div className="photon-equation">{whichPath && twoSlits ? <>{markerAngle === 90 ? tx('路径可区分，概率分别相加') : tx('干涉项随偏振重合程度减小')}<span>V = cos θ = {polarizationVisibility(markerAngle).toFixed(2)}</span></> : !twoSlits ? <>{tx('只保留一条通路')}<span>P ∝ |A₁|²</span></> : <>{tx('先叠加振幅，再求概率')}<span>P ∝ |A₁ + A₂|²</span></>}</div>}
-        </>}
-        {mode === 'color' && !compareColors && <>
-          <div className="photon-energy"><div><span>{tx('每个光子')}</span><strong>{energyEv.toFixed(2)} <small>eV</small></strong></div><div><span>{tx('波长')}</span><strong>{wavelength} <small>nm</small></strong></div></div>
-          <p>{tx('频率')} {frequencyTHz.toFixed(0)} THz <span className="photon-times">·</span> E = hf = hc / λ</p>
-          {!storyMode && <div className="photon-equation">{tx('真空光速始终相同')}<span>c = 299,792,458 m/s</span></div>}
-        </>}
-        {mode === 'color' && compareColors && <>
-          <div className="photon-energy photon-paired-readings"><div><span>{tx('红光')} · 650 nm</span><strong>≈{photonProperties(650).energyEv.toFixed(2)} <small>eV</small></strong></div><div><span>{tx('蓝光')} · 450 nm</span><strong>≈{photonProperties(450).energyEv.toFixed(2)} <small>eV</small></strong></div></div>
-          <p className="photon-arrival" data-arrived={readout.pulseProgress >= 1 ? 'true' : 'false'}>{readout.pulseProgress >= 1 ? tx('同时抵达 · 能量不同，速度相同') : tx('同时出发 · 经过相同的真空距离')}</p>
-          {!storyMode && <div className="photon-equation">{tx('两束光的速度')}<span>c = 299,792,458 m/s</span></div>}
-        </>}
-        {mode === 'clock' && <>
-          <div className="photon-clock-readings"><div><span>{tx('地面钟')} · {clockObserver === 'ground' ? tx('静止') : `${beta.toFixed(2)} c`}</span><strong>{readout.groundTime.toFixed(2)} <small>s</small><small className="photon-ticks">{tx('拍数')} {readout.groundTicks}</small></strong></div><div><span>{tx('飞船钟')} · {clockObserver === 'moving' ? tx('静止') : `${beta.toFixed(2)} c`}</span><strong>{readout.movingTime.toFixed(2)} <small>s</small><small className="photon-ticks">{tx('拍数')} {readout.movingTicks}</small></strong></div></div>
-          <div className="photon-simultaneity">
-            <svg viewBox="0 0 240 120" role="img" aria-label={tx('固定地面坐标的时空图：两条钟的历史与两种同时线')}>
-              <path d="M35 8V105H226" className="photon-diagram-axis" />
-              <text x="5" y="15">t</text><text x="208" y="118">x/c</text>
-              <path d="M35 105V15" className="photon-ground-history" />
-              <path d={`M35 105L${plotX(beta * horizon)} 15`} className="photon-ship-history" />
-              <path d={`M35 ${plotY(events.ship.t)}H${plotX(events.ship.x)}`} className={clockObserver === 'ground' ? 'photon-now' : 'photon-other-now'} />
-              <path d={`M35 ${plotY(readout.movingTime * ratio)}L${plotX(events.ship.x)} ${plotY(events.ship.t)}`} className={clockObserver === 'moving' ? 'photon-now' : 'photon-other-now'} />
-              <circle cx="35" cy={plotY(events.ground.t)} r="3.8" className="photon-ground-event" />
-              <circle cx={plotX(events.ship.x)} cy={plotY(events.ship.t)} r="3.8" className="photon-ship-event" />
-              <text x="43" y="14">{tx('地面')}</text><text x={Math.min(205, plotX(beta * horizon) + 8)} y={beta < 0.2 ? 29 : 14}>{tx('飞船')}</text>
-            </svg>
-            <span>{tx('地面坐标 · 实线为当前的“现在”')}</span>
-          </div>
-          <p>{clockObserver === 'ground' ? tx('地面参考系 · 同一时刻比较两只钟') : tx('飞船参考系 · 同一时刻比较两只钟')}</p>
-          <p className="photon-model-note">{tx('光路局部窗口循环 · 累计时间不归零')}</p>
-          {!storyMode && <div className="photon-equation">{tx('运动钟与静止钟的时间比')}<span>√(1 − v²/c²) = {ratio.toFixed(2)}</span></div>}
-        </>}
-        {mode !== 'clock' && <p className="photon-model-note">{tx('光幕示意场与相位，光点表示探测事件')}</p>}
-      </div>
+      {mode === 'detect' && <Readout className="photon-readout" rows={[[tx('探测记录'), readout.detections.toLocaleString()]]}
+        note={!twoSlits ? tx('单缝开放 · 宽光斑仍有衍射') : whichPath ? markerAngle === 90 ? tx('双缝开放 · 路径记录无需被人读取') : tx('偏振方向逐渐分开，条纹逐渐变淡') : held ? tx('光子更多，每个光子的能量不变') : tx('两缝开放 · 明暗条纹正在累积')}>
+        {!storyMode && <code>{whichPath && twoSlits ? `V = cos θ = ${polarizationVisibility(markerAngle).toFixed(2)}` : !twoSlits ? 'P ∝ |A₁|²' : 'P ∝ |A₁ + A₂|²'}</code>}
+        {readout.previousCount > 0 && <figure className="photon-exposure-comparison">
+          <svg viewBox="0 0 240 32" role="img" aria-label={tx('前次曝光与本次曝光的落点分布，各自按峰值缩放')}>
+            <path d={histogramPath(readout.previousBins)} className="photon-old-exposure" />
+            <path d={histogramPath(readout.currentBins)} className="photon-new-exposure" />
+          </svg>
+          <small>{tx('虚线：前次曝光')} · {tx('实线：本次曝光')}</small>
+        </figure>}
+      </Readout>}
+      {mode === 'color' && <Readout className="photon-readout"
+        rows={compareColors ? [
+          [`${tx('红光')} · 650 nm`, <span className="photon-red">≈{photonProperties(650).energyEv.toFixed(2)} eV</span>],
+          [`${tx('蓝光')} · 450 nm`, <span className="photon-blue">≈{photonProperties(450).energyEv.toFixed(2)} eV</span>],
+        ] : [
+          [tx('每个光子'), `${energyEv.toFixed(2)} eV`],
+          [tx('波长'), `${wavelength} nm`],
+          [tx('频率'), `${frequencyTHz.toFixed(0)} THz`],
+        ]}
+        note={!compareColors ? tx('真空光速始终相同') : readout.pulseProgress >= 1 ? tx('同时抵达 · 能量不同，速度相同') : tx('同时出发 · 经过相同的真空距离')}>
+        {!storyMode && <code>{compareColors ? 'c = 299,792,458 m/s' : 'E = hf = hc / λ'}</code>}
+      </Readout>}
+      {mode === 'clock' && <Readout className="photon-readout"
+        rows={[
+          [`${tx('地面钟')} · ${clockObserver === 'ground' ? tx('静止') : `${beta.toFixed(2)} c`}`, `${readout.groundTime.toFixed(2)} s`],
+          [`${tx('飞船钟')} · ${clockObserver === 'moving' ? tx('静止') : `${beta.toFixed(2)} c`}`, <span className="photon-ship">{readout.movingTime.toFixed(2)} s</span>],
+        ]}
+        note={clockObserver === 'ground' ? tx('地面参考系 · 同一时刻比较两只钟') : tx('飞船参考系 · 同一时刻比较两只钟')}>
+        {!storyMode && <code>√(1 − v²/c²) = {ratio.toFixed(2)}</code>}
+        <figure className="photon-simultaneity">
+          <svg viewBox="0 0 240 120" role="img" aria-label={tx('固定地面坐标的时空图：两条钟的历史与两种同时线')}>
+            <path d="M35 8V105H226" className="photon-diagram-axis" />
+            <text x="5" y="15">t</text><text x="208" y="118">x/c</text>
+            <path d="M35 105V15" className="photon-ground-history" />
+            <path d={`M35 105L${plotX(beta * horizon)} 15`} className="photon-ship-history" />
+            <path d={`M35 ${plotY(events.ship.t)}H${plotX(events.ship.x)}`} className={clockObserver === 'ground' ? 'photon-now' : 'photon-other-now'} />
+            <path d={`M35 ${plotY(readout.movingTime * ratio)}L${plotX(events.ship.x)} ${plotY(events.ship.t)}`} className={clockObserver === 'moving' ? 'photon-now' : 'photon-other-now'} />
+            <circle cx="35" cy={plotY(events.ground.t)} r="3.8" className="photon-ground-event" />
+            <circle cx={plotX(events.ship.x)} cy={plotY(events.ship.t)} r="3.8" className="photon-ship-event" />
+            <text x="43" y="14">{tx('地面')}</text><text x={Math.min(205, plotX(beta * horizon) + 8)} y={beta < 0.2 ? 29 : 14}>{tx('飞船')}</text>
+          </svg>
+          <small>{tx('地面坐标 · 实线为当前的“现在”')}</small>
+        </figure>
+      </Readout>}
 
       {!storyMode && <Freebar
         ariaLabel={tx('光子探索控件')} className="photon-freebar" primaryControlBudget={3}

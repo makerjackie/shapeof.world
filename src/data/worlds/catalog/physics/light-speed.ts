@@ -38,7 +38,7 @@ export default {
   related: ['photon'],
   experiencePolicy: {
     entryMode: 'autoplay',
-    shellMode: 'cinematic',
+    shellMode: 'minimal',
   },
   provenance: { origin: 'ai-prototype', initialModel: 'gpt-6' },
   sources: [

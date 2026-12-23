@@ -8,6 +8,7 @@ import { Freebar, FreebarTabs } from '~/components/experiences/Freebar'
 import { GhostHint } from '~/components/experiences/GhostHint'
 import { GuideTour, replayGuide, type GuideStep } from '~/components/experiences/GuideTour'
 import { useStoryFreeMode } from '~/components/experiences/useStoryFreeMode'
+import { Readout, WorldTitle } from '~/components/experiences/world-ui'
 import { useExperienceI18n } from '~/i18n/experience'
 import { useI18n } from '~/i18n/index'
 import {
@@ -340,16 +341,16 @@ export function RadioSpectrum({ controls }: { controls: ExperienceControls }) {
     root.style.setProperty('--spec-dock', `${Math.round(dockHeight)}px`)
     const readout = readoutRef.current
     const readoutShown = Boolean(readout) && readout!.offsetHeight > 0 && isVisible(readout)
-    // 故事模式把读数带挪到了顶上，它占的是天空而不是底区
-    const readoutAtTop = readoutShown && storyRef.current && !phoneStory
-    reserveRef.current = dockHeight + (readoutShown && !readoutAtTop ? readout!.offsetHeight + 14 : 0)
+    const readoutHeight = readoutShown ? readout!.offsetHeight + 14 : 0
+    // 桌面故事：读数在故事条左边，和它并排，取两者里高的那个
+    const deskStory = storyRef.current && !phoneStory
+    reserveRef.current = deskStory ? Math.max(100, readoutHeight + 40) : dockHeight + readoutHeight
 
-    const plate = root.querySelector('.spec-plate')
-    const topElement = readoutAtTop ? readout : isVisible(plate) ? plate : null
-    const topRect = topElement?.getBoundingClientRect()
+    const plate = root.querySelector('.wk-title')
+    const topRect = isVisible(plate) ? plate?.getBoundingClientRect() : undefined
     topReserveRef.current = phoneStory
       ? PHONE_STORY_CAPTION_RESERVE
-      : topRect && topRect.height > 4 ? topRect.bottom - rootRect.top + 12 : 0
+      : deskStory ? 150 : topRect && topRect.height > 4 ? topRect.bottom - rootRect.top + 12 : 0
   }
 
   /* ── 主循环 ─────────────────────────────────────────────── */
@@ -645,14 +646,14 @@ export function RadioSpectrum({ controls }: { controls: ExperienceControls }) {
       ctx.lineTo(x + 0.5, railY + (tick.major ? 7 : 3))
       ctx.stroke()
       if (tick.label) {
-        ctx.font = `500 ${mobile ? 9 : 10}px ${MONO}`
+        ctx.font = `500 12px ${MONO}`
         ctx.fillStyle = 'rgba(226, 220, 208, 0.46)'
         ctx.fillText(tick.label, x, railY + 10)
       }
     }
     if (unit) {
       ctx.textAlign = 'right'
-      ctx.font = `500 ${mobile ? 9 : 10}px ${MONO}`
+      ctx.font = `500 12px ${MONO}`
       ctx.fillStyle = 'rgba(226, 220, 208, 0.32)'
       ctx.fillText(unit, width - padX, railY + 10)
     }
@@ -868,7 +869,7 @@ export function RadioSpectrum({ controls }: { controls: ExperienceControls }) {
     // 手机屏窄，只留一行，宁可少写几个名字也不叠字
     const rows: Array<Array<[number, number]>> = mobile ? [[]] : [[], []]
     const ordered = [...placements].sort((a, b) => (b.focus + b.band.rank * 0.22) - (a.focus + a.band.rank * 0.22))
-    const nameSize = mobile ? 11 : 13
+    const nameSize = mobile ? 12 : 13
     const budget = speed > 1.5 ? (mobile ? 2 : 3) : mobile ? 3 : 5
     let placed = 0
 
@@ -920,7 +921,7 @@ export function RadioSpectrum({ controls }: { controls: ExperienceControls }) {
       if (rowIndex === 0 && item.focus > 0.75 && !mobile) {
         const low = formatFrequency(item.band.f0, item.band.f0 >= 1e9 ? 2 : 1)
         const high = formatFrequency(item.band.f1, item.band.f1 >= 1e9 ? 2 : 1)
-        ctx.font = `500 9.5px ${MONO}`
+        ctx.font = `500 12px ${MONO}`
         ctx.fillStyle = `rgba(226, 220, 208, ${0.34 * item.focus})`
         ctx.fillText(`${low.value} ${low.unit} – ${high.value} ${high.unit}`, centerX, y - nameSize - 3)
       }
@@ -945,7 +946,7 @@ export function RadioSpectrum({ controls }: { controls: ExperienceControls }) {
     ctx.globalAlpha = strength
     ctx.textAlign = 'center'
     ctx.textBaseline = 'bottom'
-    ctx.font = `500 ${mobile ? 8.5 : 9.5}px ${MONO}`
+    ctx.font = `500 12px ${MONO}`
     for (const landmark of LANDMARKS) {
       const x = xOf(landmark.f)
       if (x < padX + 14 || x > width - padX - 14) continue
@@ -1024,7 +1025,7 @@ export function RadioSpectrum({ controls }: { controls: ExperienceControls }) {
     ctx.fillText(`${reading.value} ${reading.unit}`, x, signTop)
     ctx.shadowBlur = 0
 
-    ctx.font = `500 ${mobile ? 8.5 : 9.5}px ${SANS}`
+    ctx.font = `500 12px ${SANS}`
     ctx.fillStyle = 'rgba(226, 220, 208, 0.44)'
     const service = band ? (localeRef.current ? SERVICE_NAMES[band.service].zh : SERVICE_NAMES[band.service].en) : ''
     const ituName = localeRef.current ? itu.zh : itu.en
@@ -1111,7 +1112,7 @@ export function RadioSpectrum({ controls }: { controls: ExperienceControls }) {
           (localeRef.current ? band.regionZh : band.regionEn) ?? '',
         ]
       : []
-    ctx.font = `400 ${mobile ? 10.5 : 12}px ${SANS}`
+    ctx.font = `400 12px ${SANS}`
     const lines = bodyText
       .filter(Boolean)
       .flatMap((text) => wrapText(ctx, text, box.x1 - box.x0, mobile ? 2 : 3))
@@ -1315,7 +1316,6 @@ export function RadioSpectrum({ controls }: { controls: ExperienceControls }) {
   const lambda = wavelength(cursorF)
   const frequencyReading = formatFrequency(cursorF)
   const lengthReading = formatLength(lambda)
-  const itu = ituBandAt(cursorF)
   const band = bandAt(cursorF)
   const object = nearestObject(lambda)
   const magnification = SPAN_MAX / tuned.span
@@ -1362,38 +1362,13 @@ export function RadioSpectrum({ controls }: { controls: ExperienceControls }) {
         onPointerCancel={handlePointerUp}
       />
 
-      {!storyMode && (
-        <header className="spec-plate" data-experience-overlay="true">
-          <span>{tx('电磁频谱')}</span>
-          <h1>{tx('电波都住在哪一段？')}</h1>
-        </header>
-      )}
+      {!storyMode && <WorldTitle kicker={tx('电磁频谱')} title={tx('电波都住在哪一段？')} />}
 
-      <aside ref={readoutRef} className="spec-readout" data-experience-overlay="true">
-        <div className="spec-readout-row is-key">
-          <small>{tx('频率')}</small>
-          <b>{frequencyReading.value} {frequencyReading.unit}</b>
-        </div>
-        <div className="spec-readout-row is-key">
-          <small>{tx('波长')}</small>
-          <b>{lengthReading.value} {lengthReading.unit}</b>
-        </div>
-        <div className="spec-readout-row">
-          <small>{tx('ITU 频段')}</small>
-          <b>{itu.code}<i>{zh ? itu.zh : itu.en}</i></b>
-        </div>
-        <div className="spec-readout-row is-wide">
-          <small>{tx('典型用途')}</small>
-          <b>{band ? (zh ? band.useZh : band.useEn) : '—'}</b>
-        </div>
-        <div className="spec-readout-row is-wide">
-          <small>{tx('一个波长约等于')}</small>
-          <b>{zh ? object.nameZh : object.nameEn}</b>
-        </div>
-        <p>
-          <span>{labels.scope}</span>
-        </p>
-      </aside>
+      <Readout line ref={readoutRef} note={labels.scope} rows={[
+        [tx('波长'), `${lengthReading.value} ${lengthReading.unit}`],
+        [tx('一个波长约等于'), zh ? object.nameZh : object.nameEn],
+        band && [tx('典型用途'), zh ? band.useZh : band.useEn],
+      ]} />
 
       {!storyMode && (
         <Freebar

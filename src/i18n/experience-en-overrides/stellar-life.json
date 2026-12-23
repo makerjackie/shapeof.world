@@ -119,5 +119,6 @@
   "回到开场": "Reset opening",
   "拖动旋转 · 滚轮或双指缩放": "Drag to orbit · wheel or pinch to zoom",
   "源记录总核功率": "Source total nuclear power",
-  "与光子光度之比": "Ratio to photon luminosity"
+  "与光子光度之比": "Ratio to photon luminosity",
+  "对照按同一真实年龄；† 表示该轨迹已经结束，只保留终点。": "Compared at the same real age. † marks a track that has ended; only its last point is kept."
 }

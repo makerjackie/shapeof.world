@@ -3,6 +3,7 @@ import type { GeoJSONSource, Map as LibreMap } from 'maplibre-gl';
 import { unzipSync } from 'fflate';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import type { ExperienceControls } from '~/components/ExperienceShell';
+import { WorldTitle } from '~/components/experiences/world-ui';
 import { useExperienceI18n } from '~/i18n/experience';
 import { useI18n } from '~/i18n';
 import { CITY_PRESETS, cityEffects, HIROSHIMA } from './city-effects';
@@ -274,11 +275,7 @@ export function CityView({ controls, active = true }: { controls: ExperienceCont
 	return (
 		<section className="na-city" data-city-preset={presetId}>
 			<div className="na-map" ref={host} aria-label={tx('广岛历史与模型地图')} />
-			<header className="na-heading">
-				<p>Hiroshima · 6 August 1945</p>
-				<h1>{tx('广岛，8时15分。')}</h1>
-				<span>{tx('河道还在。街区已经改变。')}</span>
-			</header>
+			<WorldTitle kicker={tx('广岛 · 1945 年 8 月 6 日')} title={tx('广岛，8时15分。')} text={tx('河道还在。街区已经改变。')} />
 			<aside className="na-city-reading" aria-live="polite">
 				<div className="na-record-title">
 					<i className="na-hatch" />
@@ -354,17 +351,15 @@ export function CityView({ controls, active = true }: { controls: ExperienceCont
 					))}
 				</div>
 				<p>
-					{tx('底图：今日广岛。历史情景：RERF DS02，16 kt / 600 m。')} {presetId !== 'hiroshima' && tx('其余情景按历史高度作相似缩放。')}
+					{tx('底图：今日广岛。历史情景：RERF DS02，16 kt / 600 m。')} {presetId !== 'hiroshima' && tx('其余情景按历史高度作相似缩放。')}{' '}
+					<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">
+						© OpenStreetMap contributors
+					</a>{' '}
+					·{' '}
+					<a href={tilesUrl} download>
+						ODbL · {tx('地图数据')}
+					</a>
 				</p>
-			</div>
-			<div className="na-attribution">
-				<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">
-					© OpenStreetMap contributors
-				</a>{' '}
-				·{' '}
-				<a href={tilesUrl} download>
-					ODbL · {tx('地图数据')}
-				</a>
 			</div>
 			{error && (
 				<p className="na-map-status" role="alert">

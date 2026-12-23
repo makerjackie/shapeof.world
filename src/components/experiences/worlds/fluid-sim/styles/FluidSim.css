@@ -83,74 +83,7 @@
 .fl-fallback p {
   margin: 8px 0 0;
 }
-
-/* Question layer */
-.fl-header {
-  position: absolute;
-  top: var(--experience-safe-top, 78px);
-  left: 28px;
-  z-index: 10;
-  width: min(460px, 34vw);
-  pointer-events: none;
-}
-.fl-eyebrow {
-  margin: 0 0 10px;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: var(--fl-warm);
-}
-.fl-title {
-  margin: 0;
-  font-family: var(--serif, serif);
-  font-size: 30px;
-  font-weight: 400;
-  line-height: 1.2;
-  letter-spacing: -0.01em;
-  color: var(--fl-ink);
-  text-wrap: balance;
-  text-shadow: 0 2px 24px rgba(0, 0, 0, 0.8);
-}
-.fl-caption {
-  margin: 14px 0 0;
-  font-size: 14.5px;
-  line-height: 1.65;
-  color: var(--fl-ink-2);
-  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.8);
-  animation: fl-caption-in 0.6s var(--fl-ease);
-}
-@keyframes fl-caption-in {
-  from { opacity: 0; transform: translateY(6px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-.fl-why-btn {
-  pointer-events: auto;
-  margin-top: 16px;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 40px;
-  padding: 0 16px;
-  border-radius: 999px;
-  border: 1px solid var(--fl-glass-border);
-  background: var(--fl-glass-bg);
-  backdrop-filter: var(--fl-glass-blur);
-  -webkit-backdrop-filter: var(--fl-glass-blur);
-  color: var(--fl-ink);
-  font-size: 13px;
-  font-weight: 700;
-  cursor: pointer;
-  transition: border-color 0.25s var(--fl-ease), color 0.25s var(--fl-ease), transform 0.25s var(--fl-ease);
-}
-.fl-why-btn:hover {
-  border-color: var(--fl-warm);
-  color: var(--fl-warm);
-  transform: translateY(-1px);
-}
-.fl-why-btn:focus-visible,
-.fl-preset-btn:focus-visible,
-.fl-why-close:focus-visible {
+.fl-preset-btn:focus-visible {
   outline: 2px solid var(--fl-warm);
   outline-offset: 2px;
 }
@@ -304,145 +237,13 @@
 }
 .fl-slider-value.is-yellow { color: var(--fl-yellow); }
 .fl-slider-value.is-purple { color: var(--fl-purple); }
-
-/* "Why" sheet */
-.fl-why {
-  position: absolute;
-  inset: 0;
-  z-index: 30;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 20px;
-  background: rgba(4, 3, 3, 0.74);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  animation: fl-fade-in 0.2s ease;
-}
 @keyframes fl-fade-in {
   from { opacity: 0; }
   to { opacity: 1; }
 }
-.fl-why-card {
-  position: relative;
-  max-width: 600px;
-  max-height: 84vh;
-  overflow-y: auto;
-  padding: 30px 32px 26px;
-  border-radius: 20px;
-  border: 1px solid var(--fl-glass-border);
-  background: rgba(14, 11, 10, 0.96);
-  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6);
-  animation: fl-slide-up 0.35s var(--fl-ease);
-}
-@keyframes fl-slide-up {
-  from { opacity: 0; transform: translateY(14px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-.fl-why-card h2 {
-  margin: 0 0 16px;
-  padding-right: 36px;
-  font-family: var(--serif, serif);
-  text-wrap: balance;
-  font-size: 26px;
-  font-weight: 400;
-  line-height: 1.25;
-  color: var(--fl-ink);
-}
-.fl-why-card h3 {
-  margin: 22px 0 10px;
-  padding-top: 18px;
-  border-top: 1px solid rgba(255, 240, 220, 0.1);
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--fl-ink-3);
-}
-.fl-why-card p {
-  margin: 0 0 12px;
-  font-size: 14px;
-  line-height: 1.8;
-  color: var(--fl-ink-2);
-}
-.fl-why-card h3 ~ p {
-  font-size: 13px;
-  color: var(--fl-ink-3);
-}
-.fl-why-card strong {
-  color: var(--fl-ink);
-}
-.fl-is-purple {
-  color: var(--fl-purple);
-  font-weight: 700;
-}
-.fl-is-red {
-  color: var(--fl-red);
-  font-weight: 700;
-}
-.fl-why-card small {
-  display: block;
-  margin-top: 10px;
-  font-size: 11px;
-  color: var(--fl-ink-3);
-  line-height: 1.6;
-}
-.fl-why-close {
-  position: absolute;
-  top: 14px;
-  right: 14px;
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  border: 1px solid rgba(255, 240, 220, 0.16);
-  background: rgba(255, 240, 220, 0.05);
-  color: var(--fl-ink);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  transition: border-color 0.2s ease, color 0.2s ease;
-}
-.fl-why-close:hover {
-  border-color: var(--fl-warm);
-  color: var(--fl-warm);
-}
 
 /* Portrait phones */
 @media (max-width: 720px) {
-  .fl-header {
-    left: 16px;
-    right: 16px;
-    width: auto;
-  }
-  .fl-eyebrow {
-    margin: 0;
-    padding-right: 96px;
-    font-size: 10.5px;
-    line-height: 36px;
-  }
-  .fl-title {
-    font-size: 23px;
-    line-height: 1.22;
-  }
-  .fl-caption {
-    margin-top: 8px;
-    font-size: 13px;
-    line-height: 1.55;
-    display: -webkit-box;
-    -webkit-line-clamp: 3;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-  }
-  .fl-why-btn {
-    position: absolute;
-    top: 0;
-    right: 0;
-    margin: 0;
-    min-height: 36px;
-    padding: 0 12px;
-    font-size: 12px;
-  }
   .fl-secondary-fields {
     flex-direction: column;
     align-items: stretch;
@@ -453,25 +254,12 @@
   .fl-preset-btn {
     padding: 0 14px;
   }
-  .fl-why-card {
-    padding: 24px 20px 20px;
-    max-height: 80vh;
-  }
-  .fl-why-card h2 {
-    font-size: 21px;
-  }
-  .fl-why-card p {
-    font-size: 13.5px;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .fl-canvas,
-  .fl-caption,
   .fl-legend,
-  .fl-loading-cup,
-  .fl-why,
-  .fl-why-card {
+  .fl-loading-cup {
     animation: none;
     transition: none;
   }

@@ -1,6 +1,7 @@
 /* 所有世界共用的墨色、玻璃和主按钮；世界自己的布局在 world-kit.css */
 @import '../components/experiences/world-kit/shared.css';
 /* GuideTour / Freebar 共享材质；Freebar 再补布局与滑块基线 */
+@import '../components/experiences/WorldLoadProgress.css';
 @import '../components/experiences/styles/ExperiencePanel.css';
 @import '../components/experiences/styles/Freebar.css';
 @import '@fontsource/cormorant-garamond/latin-400.css';
@@ -830,12 +831,11 @@ html[lang^='zh'] .experience-copy h1 {
   color: var(--text);
   border-right: 1px solid var(--line);
   background: var(--surface);
-  box-shadow: 30px 0 90px rgba(0,0,0,.5);
   pointer-events: none;
   transform: translateX(-104%);
   transition: transform 650ms cubic-bezier(.2,.8,.2,1);
 }
-.experience-intro.is-open { pointer-events: auto; transform: translateX(0); }
+.experience-intro.is-open { box-shadow: 30px 0 90px rgba(0,0,0,.5); pointer-events: auto; transform: translateX(0); }
 /* Making worlds have no index rail: let their copy use the drawer width. */
 .experience-intro:not(:has(.experience-intro-index)) { grid-template-columns: minmax(0, 1fr); }
 .experience-intro-index { display: flex; flex-direction: column; align-items: center; padding: 50px 0 38px; border-right: 1px solid var(--line); font-family: var(--serif); font-size: var(--fs-lead); }

@@ -5,6 +5,7 @@ import { Freebar } from '~/components/experiences/Freebar'
 import { GhostHint } from '~/components/experiences/GhostHint'
 import { GuideTour, replayGuide, type GuideStagePlan, type GuideStep } from '~/components/experiences/GuideTour'
 import { useStoryFreeMode } from '~/components/experiences/useStoryFreeMode'
+import { WorldTitle } from '~/components/experiences/world-ui'
 import { useI18n } from '~/i18n/index'
 import { useExperienceI18n } from '~/i18n/experience'
 import { NOTE_INK, type ProfileId } from './art/palette'
@@ -89,7 +90,6 @@ export function FollowTheMoney({ controls }: { controls: ExperienceControls }) {
   const rootRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const probeRef = useRef<HTMLSpanElement>(null)
-  const plaqueRef = useRef<HTMLDivElement>(null)
   const sceneRef = useRef<MoneyScene | null>(null)
   const storyRef = useRef(storyMode)
   storyRef.current = storyMode
@@ -165,7 +165,7 @@ export function FollowTheMoney({ controls }: { controls: ExperienceControls }) {
         }
       } else {
         const bar = root.querySelector<HTMLElement>('.experience-freebar')?.getBoundingClientRect()
-        const plaque = plaqueRef.current?.getBoundingClientRect()
+        const plaque = root.querySelector('.wk-title')?.getBoundingClientRect()
         const top = Math.max(safeTop + 8, plaque && plaque.height > 0 && narrow ? plaque.bottom - r.top + 8 : safeTop + 8)
         const bottom = (bar && bar.height > 0 ? bar.top : r.bottom - 90) - r.top - 10
         const left = !narrow && plaque && plaque.width > 0 ? Math.min(r.width * 0.26, plaque.right - r.left + 12) : 12
@@ -337,13 +337,7 @@ export function FollowTheMoney({ controls }: { controls: ExperienceControls }) {
         }}
       />
 
-      {!storyMode && (
-        <div ref={plaqueRef} className="ftm-plaque" data-experience-overlay="true">
-          <span>{tx('跟着钱走')} · {pick(profile.name, locale)}</span>
-          <h1>{plaqueTitle}</h1>
-          <p>{plaqueLine}</p>
-        </div>
-      )}
+      {!storyMode && <WorldTitle kicker={`${tx('跟着钱走')} · ${pick(profile.name, locale)}`} title={plaqueTitle} text={plaqueLine} />}
 
       {!storyMode && (
         <Freebar
