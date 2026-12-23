@@ -57,17 +57,18 @@ into another posture, mirrored, borrowed from another body, drawn for this page.
 
 ## Facts
 
-All from [OpenStax Anatomy and Physiology 2e](https://openstax.org/books/anatomy-and-physiology-2e/pages/1-introduction):
+From [OpenStax Anatomy and Physiology 2e](https://openstax.org/books/anatomy-and-physiology-2e/pages/1-introduction) unless another source is named:
 
 | Claim | Section |
 | --- | --- |
 | 206 bones; hand 27, foot 26 (so 106 in hands and feet) | 7.1, 8.2, 8.4 |
-| Skin covers 1.5–2 m², a barrier against water loss | 5, 5.3 |
+| Skin covers 1.5–2 m², a barrier against water loss; the largest organ | 5, 5.3; [MedlinePlus](https://medlineplus.gov/skinconditions.html) |
 | Muscles pull on bones; opposing pairs | 10.2, 11.1 |
 | About 5 L of blood a minute at rest; 4–6 L in the body | 19.4, 18.1 |
 | Heart the size of a fist; both sides pump the same amount, the left wall is much thicker | 19.1 |
-| Cortex about 1 m² if flat; four lobes | 13.2 |
-| Six muscles move the eye; no receptors at the optic disc | 14.1 |
+| Cortex about 0.2 m² if flat (973 cm² per hemisphere). OpenStax says about 1 m², which is five times what is measured | [Van Essen et al. 2012](https://doi.org/10.1093/cercor/bhr291) |
+| Four lobes | 13.2 |
+| Cornea and lens together focus the light; six muscles move the eye; no receptors at the optic disc | 14.1 |
 | Right lung three lobes, left two with a notch for the heart; about 500 mL a breath; lungs are passive | 22.2, 22.3 |
 | Liver the largest gland, about 3 pounds, about 1 L of bile a day; bile kept in the gallbladder | 23.6 |
 | Small intestine about 3 m in life; an empty stomach the size of a fist, up to 4 L | 23.5, 23.4 |
@@ -79,8 +80,10 @@ All from [OpenStax Anatomy and Physiology 2e](https://openstax.org/books/anatomy
 | Ovaries and testes grow from the same group of cells | 27.3 |
 | Female pelvis wider and shallower, rounder inlet; angle over 80° against under 70° | 8.3 |
 | Hand muscles that start in the forearm | 11.5 |
-| Foot arch flattens and rebounds; femur the longest bone; tibia bears the weight | 8.4 |
+| Foot arch made of the 7 tarsal and 5 metatarsal bones; it flattens and rebounds; femur the longest bone; tibia bears the weight | 8.4 |
 | 24 vertebrae; only the mandible moves | 7.3, 7.2 |
+| Her sixth lumbar vertebra | [BoneHub](https://huggingface.co/datasets/BoneHub/visible-human-3d-models), label `VERTEBRA_L6`; a known variation, see [this study](https://pmc.ncbi.nlm.nih.gov/articles/PMC6745636/) |
+| She died at 59 | BoneHub, table of subjects |
 | 500–600 lymph nodes; they swell during an infection | 21.1 |
 
 The 106 bones lit up in the scene are counted from the model itself, without the

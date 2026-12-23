@@ -131,7 +131,7 @@ export function HumanAtlas({ controls }: { controls: ExperienceControls }) {
   const lonely = (() => { if (!alone || !chosen) return null; const b = new Box3(); for (const k of standing) { const q = boxOf(k, chosen[k] ?? []), p = places[k]; if (q && p) b.union(q.translate(new Vector3(p.x, p.y, p.z))) } return b.isEmpty() ? null : around(b, [.4, .12, 1]) })()
   const near = mode === 'close' && !alone ? around(frameBox, chapter.from, chapter.room) : null
   const shot: Shot = lonely ?? near ?? (mode === 'layers' ? stage === 'organs' ? { at: [0, who === 'her' ? 1.16 : 1.2, 0], from: [.14, .05, 1], radius: .52, wide: two ? .66 : .28 } : { ...full, from: [two ? .16 : .32, .06, 1] } : mode === 'cut' ? way === 'y' ? { at: [0, 1.65 * (1 - cut), 0], from: [0, 1.15, 1], radius: two ? .27 : .24, wide: two ? .63 : .33 } : { ...full, from: [.1, .05, 1], wide: way === 'x' ? two ? .5 : .24 : full.wide } : full)
-  const shotKey = lonely ? `lone-${chosen!.id}-${who}` : near ? `organ-${organ}` : mode === 'close' && !alone ? 'waiting' : `${mode}-${who}-${mode === 'layers' ? stage : mode === 'cut' ? way : ''}`
+  const shotKey = lonely ? `lone-${chosen!.id}-${who}` : near ? `organ-${organ}` : mode === 'close' && !alone ? 'waiting' : `${mode}-${who}-${mode === 'layers' ? stage + (answer ? '-lit' : '') : mode === 'cut' ? way : ''}`
 
   // The names around it.
   const level = LEVELS.find(l => 1 - cut > l.above) ?? LEVELS[LEVELS.length - 1], tidy = !!chosen || !!panel, bare = !systems && !chosen && !answer && named && !panel
@@ -155,7 +155,7 @@ export function HumanAtlas({ controls }: { controls: ExperienceControls }) {
       <Scene bodies={scene} view={view} lives={lives} mode={mode} shot={shot} shotKey={shotKey} reset={reset} spin={spin} card={tidy} label={tx('可以转动的人体模型。拖动旋转，点一件看名字。')} tags={tags} tagRefs={tagRefs} frame={frame} onPick={pick} onReady={useCallback((k: Key) => setReady(r => ({ ...r, [k]: true })), [])} onFine={setFine} onTick={tick} />
       {tags.length > 0 && <NameTags tags={tags} refs={tagRefs} label={tx('各部分的名字')} onPick={pick} />}
       {mode === 'whole' && !systems && !chosen && !panel && (
-        <WorldTitle opening kicker={tx('一女一男，4,500 多件，每一件都能点')} title={tx('人体可以一件一件拆开').replace('人体可以', '人体可以\n')} text={tx('皮肤、肌肉、骨骼，一层套着一层。可以脱开，可以切开，也可以全部摊在桌上。')}>
+        <WorldTitle opening kicker={tx('一女一男，近 4,500 件，每一件都能点')} title={tx('人体可以一件一件拆开').replace('人体可以', '人体可以\n')} text={tx('皮肤、肌肉、骨骼，一层套着一层。可以脱开，可以切开，也可以全部摊在桌上。')}>
           <Action primary icon={Stack} onClick={() => goStage('muscle')}>{tx('一层层脱开')}</Action>
           <Action icon={Knife} onClick={() => enter('cut')}>{tx('切开看')}</Action>
         </WorldTitle>

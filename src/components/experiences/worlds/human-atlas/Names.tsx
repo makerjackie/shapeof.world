@@ -2,7 +2,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo, useRef, type MutableRefObject } from 'react'
 import * as T from 'three'
 import type { Piece } from './atlas-file'
-import { along, spotOf, type Key, type Live, type Lives, type View } from './Body'
+import { along, spotOf, TRIES, type Key, type Live, type Lives, type View } from './Body'
 
 /** A name beside the body, with a thin line to the piece it belongs to. */
 export type Tag = { key: Key; text: string; /** the first of these that can be shown */ pieces: readonly Piece[]; /** only where the knife went through it */ onFace?: boolean; /** which side it stands on; 0: whichever is closer */ side: -1 | 0 | 1 }
@@ -14,11 +14,20 @@ export function NameTags({ tags, refs, label, onPick }: { tags: readonly Tag[]; 
     {tags.map((t, i) => <button key={`${t.key}${t.text}`} type="button" ref={e => { refs.current.box[i] = e }} onClick={() => onPick(t.key, Number(refs.current.box[i]?.dataset.piece ?? t.pieces[0].index))}>{t.text}</button>)}
   </div>
 }
+/** On a phone: where the words above end and the controls below begin, as shares of the height. */
+export type Band = { top: number; bottom: number }
+export const isUpright = ({ width, height }: { width: number; height: number }) => width <= 720 || width / height < .9
+export function bandOf(canvas: HTMLElement, { width, height }: { width: number; height: number }): Band | null {
+  const upright = isUpright({ width, height }), stage = canvas.closest('.wk'); if (!stage || !upright && height > 510) return null
+  const box = stage.getBoundingClientRect(), edges = (q: string, side: 'top' | 'bottom') => [...stage.querySelectorAll(q)].map(e => e.getBoundingClientRect()).filter(r => r.width > 0 && r.height > 0).map(r => (r[side] - box.top) / box.height)
+  const top = edges(upright ? '.wk-title' : '.wk-tabs', 'bottom'), bottom = edges('.ha-side, .wk-transport, .wk-tools, .wk-modes', 'top')
+  return top.length && bottom.length ? { top: Math.max(...top), bottom: Math.min(...bottom) } : null
+}
 const at = new T.Vector3(), way = new T.Vector3(), corner = new T.Vector3(), line = new T.Ray(), turned = new T.Quaternion()
 /** Moves the names with the picture. */
 export function NameMover({ tags, refs, lives, view, frame }: { tags: readonly Tag[]; refs: TagRefs; lives: Lives; view: MutableRefObject<View>; /** what the names stand around, in each body's own space */ frame: Partial<Record<Key, T.Box3>> }) {
-  const { camera, size } = useThree(), spots = useRef<{ at: T.Vector3; ok: boolean; seen: number; side: number; y: number; stamp: string; piece: Piece | null }[]>([]), turn = useRef(0), wait = useRef(0)
-  const fresh = useMemo(() => tags.map(() => ({ at: new T.Vector3(), ok: false, seen: 0, side: 0, y: NaN, stamp: '', piece: null as Piece | null })), [tags]); useEffect(() => { spots.current = fresh }, [fresh])
+  const { camera, size, gl } = useThree(), band = useRef<Band | null>(null), spots = useRef<{ at: T.Vector3; ok: boolean; seen: number; side: number; y: number; stamp: string; piece: Piece | null; nth: number; failed: number }[]>([]), turn = useRef(0), wait = useRef(0)
+  const fresh = useMemo(() => tags.map(() => ({ at: new T.Vector3(), ok: false, seen: 0, side: 0, y: NaN, stamp: '', piece: null as Piece | null, nth: 0, failed: 0 })), [tags]); useEffect(() => { spots.current = fresh; band.current = bandOf(gl.domElement, size) }, [fresh, gl, size])
   useFrame((_, delta) => {
     const v = view.current, list = spots.current, small = size.width <= 720 || size.height <= 510, gap = small ? 24 : 32, sides: Record<string, { i: number; x: number; y: number; want: number }[]> = {}; if (list.length !== tags.length) return
     const edges = new Map<Key, [number, number]>()
@@ -31,7 +40,10 @@ export function NameMover({ tags, refs, lives, view, frame }: { tags: readonly T
       const s = list[i], l = lives.current[t.key], e = edges.get(t.key), box = refs.current.box[i]; if (!l || !e || !l.on || !l.ready || l.atlas.pieces[t.pieces[0].index] !== t.pieces[0]) { s.ok = false; s.seen = 0; s.stamp = ''; return }
       const stamp = `${l.plane ? `${l.plane.normal.join()}${l.plane.distance.toFixed(4)}` : ''}|${l.face?.index.length ?? 0}`
       if (stamp !== s.stamp) {
-        s.stamp = stamp; let p: Piece | null = t.pieces[0]; if (t.onFace) { p = null; if (l.face) for (const i of l.face.spots.keys()) { const x = t.pieces.find(q => q.index === i); if (!x) continue; p ??= x; if (!t.side || Math.abs(x.center[0]) < .03 || x.center[0] * t.side > 0) { p = x; break } } }
+        s.stamp = stamp; s.nth = s.failed = 0; let p: Piece | null = t.pieces[0]
+        // Of a pair, the one on this side.
+        if (!t.side) for (const q of t.pieces) if (q.size > t.pieces[0].size * .7 && way.copy(camera.position).sub(l.root.position).dot(corner.fromArray(q.center).sub(at.fromArray(p.center))) > 0) p = q
+        if (t.onFace) { p = null; if (l.face) for (const i of l.face.spots.keys()) { const x = t.pieces.find(q => q.index === i); if (!x || !l.face.spots.get(i)) continue; p ??= x; if (!t.side || Math.abs(x.center[0]) < .03 || x.center[0] * t.side > 0) { p = x; break } } }
         s.piece = p; if (!p) { s.ok = false; return } if (box) box.dataset.piece = String(p.index)
         way.copy(camera.position).sub(l.root.position).applyQuaternion(turned.copy(l.root.quaternion).invert()).sub(corner.fromArray(p.center)).normalize(); s.ok = spotOf(l, p, way, s.at)
       }
@@ -40,13 +52,20 @@ export function NameMover({ tags, refs, lives, view, frame }: { tags: readonly T
       if (t.side) s.side = t.side; else if (!s.side || Math.abs(x - middle) > (e[1] - e[0]) * .12) s.side = x < middle ? -1 : 1;
       (sides[`${t.key}${s.side}`] ??= []).push({ i, x, y, want: y })
     })
-    // One name at a time is checked for whether its piece can be seen from here.
-    wait.current -= delta; if (wait.current < 0 && tags.length) {
+    // One name at a time is checked for whether its piece can be seen from here; if not, it looks for another spot on it. All of them quickly at first.
+    const hurry = list.some(s => s.ok && !s.seen && s.failed < TRIES); wait.current -= delta
+    for (let n = hurry ? 4 : wait.current < 0 ? 1 : 0; n > 0 && tags.length; n--) {
       wait.current = .05; const i = turn.current++ % tags.length, t = tags[i], s = list[i], l: Live | undefined = lives.current[t.key]
-      if (l && s.ok && s.piece) { at.copy(s.at).applyMatrix4(l.root.matrixWorld); line.origin.copy(camera.position); line.direction.copy(at).sub(camera.position).normalize(); const far = at.distanceTo(camera.position), first = along(l, v, line, 0); s.seen = !first || first.index === s.piece.index || first.distance > far - Math.max(.0012, s.piece.size * .06) ? 1 : 0 }
+      if (l && s.ok && s.piece) { at.copy(s.at).applyMatrix4(l.root.matrixWorld); line.origin.copy(camera.position); line.direction.copy(at).sub(camera.position).normalize(); const far = at.distanceTo(camera.position), first = along(l, v, line, 0)
+        if (!first || first.index === s.piece.index || first.distance > far - (l.table.isClear(s.piece.index) ? Math.max(.0012, s.piece.size * .06) : 1e-4)) { s.seen = 1; s.failed = 0 }
+        else {
+          s.seen = 0; s.failed++; if (t.onFace) continue
+          s.nth = (s.nth + 1) % TRIES; way.copy(camera.position).sub(l.root.position).applyQuaternion(turned.copy(l.root.quaternion).invert()).sub(corner.fromArray(s.piece.center)).normalize(); spotOf(l, s.piece, way, s.at, s.nth)
+        }
+      }
     }
     for (const list_ of Object.values(sides)) {
-      list_.sort((p, q) => p.want - q.want); const low = small ? size.height * .2 : 120, high = size.height * (small ? .82 : .86); let last = low - gap
+      list_.sort((p, q) => p.want - q.want); const free = band.current, low = free ? free.top * size.height + gap * .7 : small ? size.height * .2 : 120, high = free ? free.bottom * size.height - gap * .5 : size.height * (small ? .82 : .86); let last = low - gap
       for (const p of list_) { p.y = Math.max(p.want, last + gap); last = p.y } let next = high + gap; for (let k = list_.length - 1; k >= 0; k--) { list_[k].y = Math.min(list_[k].y, next - gap); next = list_[k].y }
       for (const p of list_) {
         const s = list[p.i], t = tags[p.i], box = refs.current.box[p.i]!, e = edges.get(t.key)!, w = box.offsetWidth, out = small ? 8 : 26, x = s.side < 0 ? Math.max(small ? 6 : 46 + Math.min(size.width * .33, 640), Math.min(e[0] - out - w, size.width - 2 * w)) : Math.min(size.width - w - 6, Math.max(e[1] + out, w)); s.y = Number.isNaN(s.y) || Math.abs(s.y - p.y) > 200 ? p.y : T.MathUtils.damp(s.y, p.y, 14, delta)

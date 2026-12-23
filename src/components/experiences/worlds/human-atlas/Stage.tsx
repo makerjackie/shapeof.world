@@ -8,31 +8,33 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { isWorldPaused } from '~/lib/world-playback'
 import type { Atlas } from './atlas-file'
 import { Body, onStage, pieceAt, type Key, type Lives, type Mode, type View } from './Body'
-import { NameMover, type Tag, type TagRefs } from './Names'
+import { bandOf, isUpright, NameMover, type Band, type Tag, type TagRefs } from './Names'
 
 export type Shot = { at: [number, number, number]; from: [number, number, number]; radius: number; wide: number }
 const UP = new T.Vector3(0, 1, 0), THIGHEST = 1.7
-export const isUpright = ({ width, height }: { width: number; height: number }) => width <= 720 || width / height < .9
-/** The part of the picture the words and controls leave free. */
-function roomFor(mode: Mode, upright: boolean, { width, height }: { width: number; height: number }, card: boolean, names: boolean) {
-  if (upright) return card ? { x: .5, y: .3, width: .9, height: .3 } : mode === 'whole' ? { x: .5, y: .62, width: .94, height: .46 } : mode === 'close' ? { x: .5, y: .585, width: names ? .62 : .84, height: .35 } : { x: .5, y: .585, width: names ? .8 : .92, height: mode === 'layers' ? .42 : .44 }
+/** The part of the picture the words and controls leave free. On a phone that depends on how long the words are, so there it is measured. */
+function roomFor(mode: Mode, upright: boolean, { width, height }: { width: number; height: number }, card: boolean, names: boolean, band: Band | null) {
+  const free = band && !card ? { y: (band.top + band.bottom) / 2, height: Math.max(upright ? .34 : .4, band.bottom - band.top - .02) } : null
+  if (upright) return card ? { x: .5, y: .3, width: .9, height: .3 } : { x: .5, y: .585, height: .4, ...free, width: mode === 'whole' ? .94 : mode === 'close' ? names ? .62 : .84 : names ? .8 : .92 }
+  if (height <= 510 && free && mode !== 'whole') return { x: mode === 'layers' || mode === 'cut' ? .64 : .68, width: names ? .38 : .56, ...free }
   if (height <= 510) return { x: card ? .5 : mode === 'layers' || mode === 'cut' ? .64 : .68, y: mode === 'layers' ? .49 : mode === 'apart' ? .43 : mode === 'close' ? .54 : .47, width: card ? .34 : names ? .38 : .56, height: mode === 'layers' || mode === 'cut' ? .52 : mode === 'apart' ? .58 : mode === 'close' ? .56 : .76 }
   return card ? { x: .53, y: .47, width: .4, height: .72 } : mode === 'whole' ? { x: .69, y: .455, width: .6, height: .82 } : mode === 'apart' ? { x: .675, y: .435, width: .61, height: .7 } : mode === 'close' ? { x: .665, y: .47, width: names ? .4 : .56, height: .6 } : { x: Math.min(.74, Math.max(.66, .5 + 235 / width)), y: .455, width: names ? .46 : .58, height: .69 } /* beside the tabs */
 }
 /** Flies to each view, then leaves the camera to the visitor. */
 function Rig({ mode, shot, shotKey, reset, lives, view, spin, card, names }: { mode: Mode; shot: Shot; shotKey: string; reset: number; lives: Lives; view: MutableRefObject<View>; spin: MutableRefObject<boolean>; card: boolean; names: boolean }) {
-  const { camera, size } = useThree(), controls = useRef<ComponentRef<typeof OrbitControls>>(null), upright = isUpright(size), room = roomFor(mode, upright, size, card && (mode !== 'apart' || shotKey.startsWith('lone')), names)
+  const { camera, size, gl } = useThree(), controls = useRef<ComponentRef<typeof OrbitControls>>(null), upright = isUpright(size), covered = card && (mode !== 'apart' || shotKey.startsWith('lone')), [band, setBand] = useState<Band | null>(null), room = roomFor(mode, upright, size, covered, names, band)
   const flight = useRef<{ t: number; from: T.Vector3; to: T.Vector3; a: T.Vector3; b: T.Vector3 } | null>(null), shift = useRef<{ x: number; y: number } | null>(null), first = useRef(true), hold = useRef(false), sway = useRef(0), last = useRef(-1), was = useRef(''), level = useRef<number | null>(null)
-  const fit = (radius: number, wide: number) => { const half = Math.tan(T.MathUtils.degToRad((camera as T.PerspectiveCamera).fov / 2)); return Math.max(radius / (half * room.height), wide / (half * size.width / size.height * room.width)) }
+  const fit = (radius: number, wide: number, room_ = room) => { const half = Math.tan(T.MathUtils.degToRad((camera as T.PerspectiveCamera).fov / 2)); return Math.max(radius / (half * room_.height), wide / (half * size.width / size.height * room_.width)) }
   useEffect(() => {
-    const to = new T.Vector3(...shot.from).normalize().multiplyScalar(fit(shot.radius, shot.wide)), orbit = controls.current, target = new T.Vector3(...shot.at); hold.current = false; level.current = null
+    const left = bandOf(gl.domElement, size); setBand(left)
+    const to = new T.Vector3(...shot.from).normalize().multiplyScalar(fit(shot.radius, shot.wide, roomFor(mode, upright, size, covered, names, left))), orbit = controls.current, target = new T.Vector3(...shot.at); hold.current = false; level.current = null
     // The laid-out pieces keep their place when one of them is picked.
     if (mode === 'apart' && !shotKey.startsWith('lone') && !first.current && was.current === `${shotKey}${reset}`) { hold.current = true; return }
     // A close-up still on its way: stay here until it is ready.
     if (shotKey === 'waiting') return
     const before = was.current, close = shotKey.startsWith('organ-'); was.current = `${shotKey}${reset}`
-    // A close-up and a body never stand here together: one replaces the other at once. Flying across would pass through a leg or empty air, so start near the goal.
-    if ((close || before.startsWith('organ-')) && orbit && !first.current) { shift.current = null; flight.current = { t: 0, from: to.clone().multiplyScalar(close ? 1.7 : 1.14).applyAxisAngle(UP, close ? -.5 : -.3), to, a: target, b: target }; return }
+    // A close-up and a body never stand here together: one replaces the other at once. Flying across would pass through a leg or empty air, so start near the goal. The same after one piece was looked at alone.
+    if ((close || /^(organ|lone)-/.test(before)) && orbit && !first.current) { shift.current = null; flight.current = { t: 0, from: to.clone().multiplyScalar(close ? 1.7 : 1.14).applyAxisAngle(UP, close ? -.5 : -.3), to, a: target, b: target }; return }
     if (first.current || !orbit) { camera.position.copy(target).add(to); orbit?.target.copy(target); camera.lookAt(target); orbit?.update(); first.current = false }
     else flight.current = { t: 0, from: camera.position.clone().sub(orbit.target), to, a: orbit.target.clone(), b: target }
     // Changing the size of the window keeps the picture; turning the phone sets it up again.

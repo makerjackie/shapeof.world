@@ -5,7 +5,7 @@ import type { Piece, Point, Surface } from './atlas-file'
 /** Everything on the side `dot(p, normal) > distance` is taken away. */
 export type Plane = { normal: Point; distance: number }
 export type Region = { owner: number; area: number; points: Float32Array; triangles: number[][]; /** where each closed outline ends */ rings: number[] }
-export type Face = { positions: Float32Array; owner: Float32Array; index: Uint32Array; /** pairs of points */ lines: Uint32Array; /** a point well inside the largest cut of each piece */ spots: Map<number, Point> }
+export type Face = { positions: Float32Array; owner: Float32Array; index: Uint32Array; /** pairs of points */ lines: Uint32Array; /** a point of the largest cut of each piece where nothing else is painted over it; worked out when asked for */ spots: { keys(): Iterable<number>; get(owner: number): Point | undefined } }
 type Loop = { points: Vector2[]; area: number; low: [number, number]; high: [number, number] }
 
 /** Two directions lying in the plane; seen from the side that was removed, they turn left. */
@@ -70,21 +70,38 @@ export function shrink(loops: Loop[], by: number): Loop[] {
     return { ...l, points, area: Math.max(l.area * .99, l.area - 1e-6) }
   })
 }
+const covers = ({ points: q, rings }: Region, x: number, y: number) => {
+  let odd = false, first = 0
+  for (const end of rings) { for (let i = first, j = end - 1; i < end; j = i++) if (q[i * 2 + 1] > y !== q[j * 2 + 1] > y && x < (q[j * 2] - q[i * 2]) * (y - q[i * 2 + 1]) / (q[j * 2 + 1] - q[i * 2 + 1]) + q[i * 2]) odd = !odd; first = end }
+  return odd
+}
+/** Where a name may point: in the middle of a wide part, else just inside the rim, but never where another piece lies on top. */
+function openSpot(r: Region, above: readonly Region[]): [number, number] | null {
+  const q = r.points, free = ([x, y]: [number, number]) => covers(r, x, y) && !above.some(o => o.owner !== r.owner && covers(o, x, y)), wide = Math.sqrt(r.area)
+  const middles = r.triangles.map(t => {
+    const [i, j, k] = t.map(x => x * 2), size = Math.abs((q[j] - q[i]) * (q[k + 1] - q[i + 1]) - (q[k] - q[i]) * (q[j + 1] - q[i + 1])), long = Math.max(Math.hypot(q[j] - q[i], q[j + 1] - q[i + 1]), Math.hypot(q[k] - q[j], q[k + 1] - q[j + 1]), Math.hypot(q[i] - q[k], q[i + 1] - q[k + 1])) || 1
+    return { at: [(q[i] + q[j] + q[k]) / 3, (q[i + 1] + q[j + 1] + q[k + 1]) / 3] as [number, number], fat: size / long * Math.sqrt(size) }
+  }).sort((a, b) => b.fat - a.fat)
+  for (const m of middles) if (free(m.at)) return m.at
+  for (const by of [.06, .03, .015, .007]) for (let i = 0, n = r.rings[0]; i < n; i++) {
+    const a = (i + n - 1) % n, b = (i + 1) % n, x = q[b * 2] - q[a * 2], y = q[b * 2 + 1] - q[a * 2 + 1], d = Math.hypot(x, y) || 1, at: [number, number] = [q[i * 2] - y / d * by * wide, q[i * 2 + 1] + x / d * by * wide]
+    if (free(at)) return at
+  }
+  return null
+}
 /** One mesh, largest regions first, so that what lies inside something else is painted over it. */
 export function stack(regions: Region[], { normal: n, distance }: Plane): Face {
   const [u, v] = axesOf(n), sorted = regions.slice().sort((a, b) => b.area - a.area), V = sorted.reduce((s, r) => s + r.points.length / 2, 0), T = sorted.reduce((s, r) => s + r.triangles.length, 0)
-  const positions = new Float32Array(V * 3), owner = new Float32Array(V), index = new Uint32Array(T * 3), lines = new Uint32Array(V * 2), spots: Face['spots'] = new Map(); let a = 0, b = 0, c = 0
-  for (const r of sorted) {
+  const positions = new Float32Array(V * 3), owner = new Float32Array(V), index = new Uint32Array(T * 3), lines = new Uint32Array(V * 2), largest = new Map<number, number>(), known = new Map<number, Point | undefined>(); let a = 0, b = 0, c = 0
+  sorted.forEach((r, order) => {
+    if (!largest.has(r.owner)) largest.set(r.owner, order)
     const base = a; for (let i = 0; i < r.points.length; i += 2) { for (let k = 0; k < 3; k++) positions[a * 3 + k] = u[k] * r.points[i] + v[k] * r.points[i + 1] + n[k] * distance; owner[a++] = r.owner }
     let first = 0; for (const end of r.rings) { for (let i = first; i < end; i++) { lines[c++] = base + i; lines[c++] = base + (i + 1 < end ? i + 1 : first) } first = end }
-    let best = -1; for (const t of r.triangles) {
-      index[b++] = base + t[0]; index[b++] = base + t[1]; index[b++] = base + t[2]
-      if (spots.has(r.owner)) continue
-      const q = r.points, [i, j, k] = t.map(x => x * 2), size = Math.abs((q[j] - q[i]) * (q[k + 1] - q[i + 1]) - (q[k] - q[i]) * (q[j + 1] - q[i + 1])), long = Math.max(Math.hypot(q[j] - q[i], q[j + 1] - q[i + 1]), Math.hypot(q[k] - q[j], q[k + 1] - q[j + 1]), Math.hypot(q[i] - q[k], q[i + 1] - q[k + 1])) || 1, fat = size / long * Math.sqrt(size)
-      if (fat > best) { best = fat; const x = (q[i] + q[j] + q[k]) / 3, y = (q[i + 1] + q[j + 1] + q[k + 1]) / 3; spot = [0, 1, 2].map(m => u[m] * x + v[m] * y + n[m] * distance) as Point }
-    }
-    if (best >= 0 && !spots.has(r.owner)) spots.set(r.owner, spot)
+    for (const t of r.triangles) { index[b++] = base + t[0]; index[b++] = base + t[1]; index[b++] = base + t[2] }
+  })
+  const get = (owner: number) => {
+    const order = largest.get(owner); if (order === undefined || known.has(owner)) return known.get(owner)
+    const at = openSpot(sorted[order], sorted.slice(order + 1)), spot = at ? [0, 1, 2].map(m => u[m] * at[0] + v[m] * at[1] + n[m] * distance) as Point : undefined; known.set(owner, spot); return spot
   }
-  return { positions, owner, index, lines, spots }
+  return { positions, owner, index, lines, spots: { keys: () => largest.keys(), get } }
 }
-let spot: Point = [0, 0, 0]

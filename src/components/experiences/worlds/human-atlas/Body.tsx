@@ -241,13 +241,17 @@ function visibleAt(look: Look, f: Flags, at: T.Vector3) {
   if (look.slices.value > .5) { const x = at.x + (at.y - .9) * -.11, s = f.slice.value; return (x < look.borders.value.x ? s.x : x < look.borders.value.y ? s.y : s.z) > .5 }
   return (at.y > look.front.value ? f.shown.value.x : f.shown.value.y) > .5
 }
-/** A good spot on a piece for its name to point at: on the cut face if it is cut, otherwise on the side turned to the viewer. */
-export function spotOf(l: Live, piece: Piece, toward: T.Vector3, out: T.Vector3): boolean {
-  const cut = l.plane, face = l.face?.spots.get(piece.index); if (face) { out.fromArray(face); return true }
-  const s = l.atlas.surfaces[piece.system]!, from = s.firstTriangle[piece.index - s.firstPart] * 3, to = (s.firstTriangle[piece.index - s.firstPart + 1] - s.lids[piece.index - s.firstPart]) * 3, step = Math.max(3, Math.floor((to - from) / 900) * 3), whole = l.table.isCut(piece.index); let best = -Infinity
+/** How many places on a piece are tried before its name gives up. */
+export const TRIES = 14
+/** A good spot on a piece for its name to point at: on the cut face if it is cut, otherwise on the side turned to the viewer. `nth` asks for another one, further from the middle, because something stands in front of the first. */
+export function spotOf(l: Live, piece: Piece, toward: T.Vector3, out: T.Vector3, nth = 0): boolean {
+  const cut = l.plane, face = nth ? undefined : l.face?.spots.get(piece.index); if (face) { out.fromArray(face); return true }
+  const s = l.atlas.surfaces[piece.system]!, from = s.firstTriangle[piece.index - s.firstPart] * 3, to = (s.firstTriangle[piece.index - s.firstPart + 1] - s.lids[piece.index - s.firstPart]) * 3, step = Math.max(3, Math.floor((to - from) / 900) * 3), whole = l.table.isCut(piece.index), found: { score: number; t: number }[] = []
+  const middle = (t: number) => a.fromArray(s.positions, s.index[t] * 3).add(b.fromArray(s.positions, s.index[t + 1] * 3)).add(b.fromArray(s.positions, s.index[t + 2] * 3)).divideScalar(3)
   for (let t = from; t < to; t += step) {
-    a.fromArray(s.positions, s.index[t] * 3); if (cut && whole && cut.normal[0] * a.x + cut.normal[1] * a.y + cut.normal[2] * a.z > cut.distance) continue
-    b.copy(a).sub(c.fromArray(piece.center)); const ahead = b.dot(toward), side = Math.sqrt(Math.max(0, b.lengthSq() - ahead * ahead)), score = ahead - side * 1.15; if (score > best) { best = score; out.copy(a) }
+    middle(t); if (cut && whole && cut.normal[0] * a.x + cut.normal[1] * a.y + cut.normal[2] * a.z > cut.distance) continue
+    b.copy(a).sub(c.fromArray(piece.center)); const ahead = b.dot(toward), side = Math.sqrt(Math.max(0, b.lengthSq() - ahead * ahead)), score = ahead - side * 1.15; found.push({ score, t })
   }
-  return best > -Infinity
+  if (!found.length) return false
+  found.sort((x, y) => y.score - x.score); out.copy(middle(found[Math.floor(nth / TRIES * found.length * .85)].t)); return true
 }

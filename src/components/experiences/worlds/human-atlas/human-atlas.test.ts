@@ -139,6 +139,13 @@ describe('human-atlas knife', () => {
     expect(spot[0]).toBeLessThan(0.06)
   })
 
+  it('never points a name at a place where another piece lies on top', () => {
+    // A core that leaves only a thin rim of the piece around it.
+    const shell = fill(1, outlines(surface(box([0, 0, 0], [0.1, 0.1, 0.1])), 0, level)), core = fill(2, outlines(surface(box([0.004, 0, 0.004], [0.096, 0.1, 0.096])), 0, level)), [x, , z] = stack([...core, ...shell], level).spots.get(1)!
+    expect(Math.min(x, z, 0.1 - x, 0.1 - z)).toBeGreaterThan(0)
+    expect(Math.min(x, z, 0.1 - x, 0.1 - z)).toBeLessThan(0.004)
+  })
+
   it('draws the skin in by the same amount all around', () => {
     const [inner] = shrink(outlines(surface(box([0, 0, 0], [0.1, 0.1, 0.1])), 0, level), 0.01), xs = inner.points.map((p) => p.x)
     expect(Math.max(...xs) - Math.min(...xs)).toBeLessThan(0.1)
