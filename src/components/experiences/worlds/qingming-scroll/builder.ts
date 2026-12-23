@@ -1,7 +1,7 @@
 import * as T from 'three'
 
 /** What the brush does on a surface; read by the shader in paint.ts. */
-export const enum Kind { Plain, Tile, Wood, Plaster, Mat, Lattice, Brick, Sign, Cloth, Glow, Bark, Oilpaper, Ground, Hatch, Skin }
+export const enum Kind { Plain, Tile, Wood, Plaster, Mat, Lattice, Brick, Sign, Cloth, Glow, Bark, Oilpaper, Ground, Hatch, Skin, /** The painted side of clothes, and faces: both read from a sheet. */ Drawn, Face, Hair, Patch, Gauze, /** Thin silk one can see through. */ Veil, /** One squared trunk, with checks along the grain. */ Timber, /** Thin boards laid close, a dark gap under each. */ Slats }
 
 export const seeded = (seed: number) => () => { seed = seed + 0x6d2b79f5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296 }
 const shades = new Map<string, [number, number, number]>()
@@ -14,6 +14,8 @@ const v = new T.Vector3(), nm = new T.Matrix3(), a = new T.Vector3(), b = new T.
 /** Collects painted shapes into one mesh. */
 export class Builder {
   pos: number[] = []; nor: number[] = []; col: number[] = []; kind: number[] = []; idx: number[] = []
+  /** Where in `idx` each separate piece begins: a wall, a post, a jar. cells.ts sorts them by size. */
+  marks: number[] = []; private inside = 0; private ended = false
   /** Moving limbs: swing, height of the joint, phase, and how much of the figure's own colour to take. */
   limb: number[] = []
   private stack: T.Matrix4[] = []; private at = new T.Matrix4(); private flips = false
@@ -22,7 +24,9 @@ export class Builder {
   /** `coarse` halves the sides of round things: for figures seen from far away. */
   constructor(private readonly figure = false, private readonly coarse = false) {}
   /** A new outline starts here. */
-  ink(color: string, kind: Kind = Kind.Plain, shade = 1): this { const [r, g, bl] = rgb(color); this.tone = [r * shade, g * shade, bl * shade]; this.what = kind; this.part = (this.part + 0.618034) % 1; return this }
+  ink(color: string, kind: Kind = Kind.Plain, shade = 1): this { const [r, g, bl] = rgb(color); this.tone = [r * shade, g * shade, bl * shade]; this.what = kind; this.part = (this.part + 0.618034) % 1; this.mark(); return this }
+  private mark(): void { if (this.marks[this.marks.length - 1] !== this.idx.length) this.marks.push(this.idx.length); this.ended = false }
+  private whole(draw: () => void): void { if (!this.inside) this.mark(); this.inside++; draw(); this.inside--; if (!this.inside) this.ended = true }
   place(x: number, y: number, z: number, turn: number, draw: () => void, scale = 1, tip = 0, roll = 0): void {
     this.stack.push(this.at.clone())
     this.at.multiply(new T.Matrix4().compose(new T.Vector3(x, y, z), new T.Quaternion().setFromEuler(new T.Euler(tip, turn, roll, 'YXZ')), new T.Vector3(scale, scale, scale)))
@@ -39,6 +43,7 @@ export class Builder {
     return this.pos.length / 3 - 1
   }
   quad(p: XYZ, q: XYZ, r: XYZ, s: XYZ, uv?: readonly [number, number, number, number], shade: readonly number[] = [1, 1, 1, 1]): void {
+    if (this.ended && !this.inside) this.mark()
     a.set(q[0] - p[0], q[1] - p[1], q[2] - p[2]); b.set(s[0] - p[0], s[1] - p[1], s[2] - p[2]); const w = a.length(), h = b.length(); c.crossVectors(a, b).normalize()
     const n: XYZ = [c.x, c.y, c.z], [u0, v0, u1, v1] = uv ?? [0, 0, w, h]
     const i = this.vertex(p, n, u0, v0, shade[0]); this.vertex(q, n, u1, v0, shade[1]); this.vertex(r, n, u1, v1, shade[2]); this.vertex(s, n, u0, v1, shade[3])
@@ -47,9 +52,11 @@ export class Builder {
   /** Centre, then size. Leaves out the bottom unless asked. */
   box(x: number, y: number, z: number, w: number, h: number, d: number, base = false): void {
     const X = w / 2, Y = h / 2, Z = d / 2, low = 0.82, p = (i: number, j: number, k: number): XYZ => [x + i * X, y + j * Y, z + k * Z]
-    this.quad(p(-1, -1, 1), p(1, -1, 1), p(1, 1, 1), p(-1, 1, 1), undefined, [low, low, 1, 1]); this.quad(p(1, -1, -1), p(-1, -1, -1), p(-1, 1, -1), p(1, 1, -1), undefined, [low, low, 1, 1])
-    this.quad(p(1, -1, 1), p(1, -1, -1), p(1, 1, -1), p(1, 1, 1), undefined, [low, low, 1, 1]); this.quad(p(-1, -1, -1), p(-1, -1, 1), p(-1, 1, 1), p(-1, 1, -1), undefined, [low, low, 1, 1])
-    this.quad(p(-1, 1, 1), p(1, 1, 1), p(1, 1, -1), p(-1, 1, -1)); if (base) this.quad(p(-1, -1, -1), p(1, -1, -1), p(1, -1, 1), p(-1, -1, 1), undefined, [0.6, 0.6, 0.6, 0.6])
+    this.whole(() => {
+      this.quad(p(-1, -1, 1), p(1, -1, 1), p(1, 1, 1), p(-1, 1, 1), undefined, [low, low, 1, 1]); this.quad(p(1, -1, -1), p(-1, -1, -1), p(-1, 1, -1), p(1, 1, -1), undefined, [low, low, 1, 1])
+      this.quad(p(1, -1, 1), p(1, -1, -1), p(1, 1, -1), p(1, 1, 1), undefined, [low, low, 1, 1]); this.quad(p(-1, -1, -1), p(-1, -1, 1), p(-1, 1, 1), p(-1, 1, -1), undefined, [low, low, 1, 1])
+      this.quad(p(-1, 1, 1), p(1, 1, 1), p(1, 1, -1), p(-1, 1, -1)); if (base) this.quad(p(-1, -1, -1), p(1, -1, -1), p(1, -1, 1), p(-1, -1, 1), undefined, [0.6, 0.6, 0.6, 0.6])
+    })
   }
   /** A squared timber from p to q. */
   beam(p: XYZ, q: XYZ, w: number, h = w): void {
@@ -58,7 +65,7 @@ export class Builder {
     const o = this.at.clone(); this.at.multiply(new T.Matrix4().makeBasis(dir, up, side).setPosition(from.add(to).multiplyScalar(0.5)))
     const X = len / 2, Y = h / 2, Z = w / 2, c8: XYZ[] = [[-X, -Y, Z], [X, -Y, Z], [X, Y, Z], [-X, Y, Z], [X, -Y, -Z], [-X, -Y, -Z], [-X, Y, -Z], [X, Y, -Z]]
     const f = (i: number, j: number, k: number, l: number) => this.quad(c8[i]!, c8[j]!, c8[k]!, c8[l]!)
-    f(0, 1, 2, 3); f(4, 5, 6, 7); f(3, 2, 7, 6); f(5, 4, 1, 0); f(1, 4, 7, 2); f(5, 0, 3, 6); this.at = o
+    this.whole(() => { f(0, 1, 2, 3); f(4, 5, 6, 7); f(3, 2, 7, 6); f(5, 4, 1, 0); f(1, 4, 7, 2); f(5, 0, 3, 6) }); this.at = o
   }
   /** Rings of points joined into a skin. fn(u, w) with u round and w along, both 0..1. */
   skin(nu: number, nw: number, fn: (u: number, w: number) => XYZ, uv: (u: number, w: number) => readonly [number, number] = (u, w) => [u, w], shade: (u: number, w: number) => number = () => 1, closed = false): void {
@@ -70,7 +77,7 @@ export class Builder {
       a.set(r[0] - l[0], r[1] - l[1], r[2] - l[2]); b.set(t[0] - d[0], t[1] - d[1], t[2] - d[2]); c.crossVectors(a, b); if (c.lengthSq() < 1e-14) c.set(0, 1, 0); c.normalize()
       this.vertex(P[j * (nu + 1) + i]!, [c.x, c.y, c.z], ...uv(i / nu, j / nw), shade(i / nu, j / nw))
     }
-    for (let j = 0; j < nw; j++) for (let i = 0; i < nu; i++) { const k = start + j * (nu + 1) + i; this.idx.push(k, k + 1, k + nu + 2, k, k + nu + 2, k + nu + 1) }
+    this.whole(() => { for (let j = 0; j < nw; j++) for (let i = 0; i < nu; i++) { const k = start + j * (nu + 1) + i; this.idx.push(k, k + 1, k + nu + 2, k, k + nu + 2, k + nu + 1) } })
   }
   /** A round stick through points, thinning from r0 to r1. */
   tube(path: readonly XYZ[], r0: number, r1 = r0, sides = 6): void {

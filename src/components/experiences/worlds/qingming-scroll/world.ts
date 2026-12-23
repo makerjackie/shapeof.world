@@ -1,17 +1,18 @@
 import * as T from 'three'
 import { Truss } from './bridge'
-import { BOATS, foredeck } from './boats'
+import { BOATS, foredeck, GRAND, sheerLegs } from './boats'
 import { Builder, Kind, seeded } from './builder'
 import { Eye, EYES, type Shot } from './camera'
 import { daylight } from './daylight'
 import { Ground, type Spot } from './ground'
-import { deckHeight, footing, halfWidth, onBridge, RIVER, TURN } from './land'
+import { deckHeight, footing, halfWidth, onBridge, RIVER, STREET, TURN } from './land'
 import { ALL, FOUR, holds, standing, step, THREE as ROW3, type Body, type P, type Rows } from './model'
 import { lampMap, look, noise, paint, twigTexture, waterMaterial } from './paint'
 import { Press } from './press'
 import { shy } from './shy'
+import { cut, hasHoles, type Cell } from './cells'
 import type { Actor } from './folk'
-import { buildTown, groundPiece, vesselPiece, waterPiece, type Mover, type Town, type Vessel } from './town'
+import { buildTown, giveWay, groundPiece, vesselPiece, waterPiece, type Mover, type Town, type Vessel } from './town'
 import { HUE } from './pieces'
 
 export type { Shot }
@@ -19,6 +20,8 @@ export type LabStage = 'off' | 'gap' | 'three' | 'four' | 'woven' | 'pull' | 'lo
 export type LabReport = { settled: 'none' | 'held' | 'fell'; beams: boolean[] }
 const UP = new T.Vector3(0, 1, 0), DEG = Math.PI / 180, ease = (t: number) => t * t * t * (t * (t * 6 - 15) + 10)
 
+/** Ropes of the falling mast: height on the mast and side, the other end (on the boat, or on the mast again), and how much too long they are. */
+const LINES: readonly (readonly [number, number, number, number, number, number, boolean?])[] = [[12.3, 0.1, 0.7, 2.05, 6.35, 1.01], [12.3, -0.1, -0.7, 2.05, 6.35, 1.01], [11.2, 0.2, 0.55, 4.55, -2.75, 1], [11.2, -0.2, -0.5, 4.55, -3.45, 1.02], [12.2, 0.1, 2.7, 2.85, -1.2, 1.08], [12.2, -0.1, -2.7, 2.85, -0.4, 1.06], [9.2, 0.3, 2.6, 2.85, -4.6, 1.1], [9.2, -0.3, -2.6, 2.85, -4.0, 1.12], [11.6, 0.16, 0.42, 6.2, 0, 1.4, true], [10.4, -0.2, -0.6, 4.4, 0, 1.3, true], [8.4, 0.35, 0.72, 2.2, 0, 1.5, true]]
 /** Animals need more room before they fill the view of someone on foot. */
 const BIG = new Set<string>(['horse', 'rider', 'ox', 'camel', 'donkey'])
 /** Everything that lives in the picture: town, light, people, boats, and the bridge experiment. The eye that looks at it is in camera.ts. */
@@ -37,13 +40,14 @@ export class World {
     L.uNoise.value = noise(r); L.uSigns.value = signs; signs.colorSpace = T.NoColorSpace; signs.anisotropy = 8
     this.town = buildTown(quality.rich); this.eye = new Eye(first, new Ground(this.town.blocks, [...this.town.chunks, this.town.deck])); this.eye.lively = (x, z, yaw) => this.lively(x, z, yaw); this.eye.seat = (i, p) => this.seat(i, p); this.eye.room = (i, p) => this.room(i, p); this.eye.busy = (x, z) => this.town.crowd.list.some(a => (a.x - x) ** 2 + (a.z - z) ** 2 < 2)
     { const go = new Set(this.town.walkers.map(w => w.actor)); this.aside = new Float32Array(this.town.walkers.length); this.rooted = this.town.crowd.list.filter(a => !a.ride && (!go.has(a) || BIG.has(a.kind))) } L.uLamps.value = lampMap(this.town.lamps, L.uLampBox.value)
-    const solid = paint(L), both = paint(L, { double: true }), folk = shy(paint(L, { figure: true, double: true })); this.trash.push(solid, both, folk)
+    const solid = paint(L), both = paint(L, { double: true }), open = paint(L, { double: true, holes: true }), folk = shy(paint(L, { figure: true, double: true, holes: true })), far = paint(L, { figure: true, double: true }); this.trash.push(solid, both, open, folk, far)
     const add = (g: T.BufferGeometry, m: T.Material, to: T.Object3D = this.scene, cast = true) => { const mesh = new T.Mesh(g, m); mesh.castShadow = cast; mesh.receiveShadow = true; to.add(mesh); this.trash.push(g); return mesh }
-    for (const c of this.town.chunks) if (c.size) add(c.geometry(), both)
-    add(this.town.deck.geometry(), both, this.deck); this.scene.add(this.deck)
-    for (let x = -340; x < 292; x += 79) { const g = groundPiece(x, x + 79, quality.rich > 0.7 ? 1.97 : 2.633); add(g.geometry(), solid, this.scene, false) }
-    for (const c of this.town.grass) if (c.size) add(c.geometry(), solid, this.blades, false); this.scene.add(this.blades)
-    this.truss = new Truss(both, both); this.scene.add(this.truss.group)
+    const cells = (b: Builder, across: readonly number[], m: T.Material, to: T.Object3D = this.scene, cast = true) => { if (b.size) for (const c of cut(b, across, m, open, cast)) { to.add(c.mesh); this.cells.push(c); this.trash.push(c.mesh.geometry) } }
+    for (const c of this.town.chunks) cells(c, [-34, 4, 52], both)
+    cells(this.town.deck, [], both, this.deck); this.scene.add(this.deck)
+    for (let x = -340; x < 292; x += 79) for (const [z0, z1] of [[-190, -56], [-56, 58], [58, 150]] as const) { const g = groundPiece(x, x + 79, quality.rich > 0.7 ? 1.97 : 2.633, z0, z1); add(g.geometry(), solid, this.scene, false) }
+    for (const c of this.town.grass) cells(c, [-6, 50], solid, this.blades, false); this.scene.add(this.blades)
+    this.truss = new Truss(both, both, quality.rich > 0.7); this.scene.add(this.truss.group)
     { const b = new Builder(); b.ink('#9d5d3c', Kind.Wood); b.box(0, 0, 0, 0.38, 0.3, 6.99, true); this.lone = add(b.geometry(), both); this.lone.visible = false }
     // Trees: one trunk mesh and one fan of cards for each of nine kinds.
     const leaves = twigTexture(seeded(3), 0.75), bare = twigTexture(seeded(5), 0.12), leafMat = paint(L, { twigs: leaves, double: true, sway: 0.16 }), bareMat = paint(L, { twigs: bare, double: true, sway: 0.1 }); this.trash.push(leaves, bare, leafMat, bareMat)
@@ -60,21 +64,21 @@ export class World {
         const mesh = new T.InstancedMesh(g, m, list.length); list.forEach((t, k) => mesh.setMatrixAt(k, new T.Matrix4().compose(new T.Vector3(t.x, t.y, t.z), new T.Quaternion().setFromAxisAngle(UP, t.turn), new T.Vector3(t.size, t.size * 1.04, t.size)))); mesh.castShadow = mesh.receiveShadow = true; mesh.computeBoundingSphere(); this.scene.add(mesh); this.trash.push(g, mesh)
       }
     })
-    this.town.crowd.build(folk); this.scene.add(this.town.crowd.group)
+    this.town.crowd.build(folk, far); this.scene.add(this.town.crowd.group)
     for (const v of this.town.vessels) {
-      const group = new T.Group(); add(vesselPiece(v).geometry(), both, group); let mast: T.Object3D | undefined
-      if (v.mast === 'tilt') { const b = new Builder(); b.ink(HUE.old); const H = 12.5; for (const i of [-1, 1]) b.tube([[i * 0.85, 0, 0], [i * 0.12, H, 0]], 0.13, 0.08, 6); for (let k = 1; k < 6; k++) { const q = k / 6; b.beam([-0.85 + 0.73 * q, H * q, 0], [0.85 - 0.73 * q, H * q, 0], 0.07) } mast = new T.Group(); mast.position.set(0, BOATS.grain.D * 0.62 + 0.1, -1); add(b.geometry(), both, mast); group.add(mast) }
+      const group = new T.Group(); const hull = vesselPiece(v); add(hull.geometry(), hasHoles(hull) ? open : both, group); let mast: T.Object3D | undefined
+      if (v.mast === 'tilt') { const b = new Builder(); sheerLegs(b, 12.5, quality.rich > 0.7); mast = new T.Group(); mast.position.set(0, GRAND.roof + 0.12, GRAND.foot); add(b.geometry(), both, mast); group.add(mast) }
       this.scene.add(group); this.boats.push({ v, group, mast, s: v.s })
     }
-    { const b = new Builder(); b.ink(HUE.dark); b.beam([0, 0, -0.5], [0, 0, 0.5], 1); this.rope = new T.InstancedMesh(b.geometry(), solid, 16); this.rope.frustumCulled = false; this.scene.add(this.rope); this.trash.push(this.rope.geometry, this.rope) }
-    for (const m of this.town.movers) { const b = new Builder(); m.build(b); this.carts.push({ m, mesh: add(b.geometry(), both), s: m.s }) }
+    { const b = new Builder(); b.ink('#7d6238'); b.beam([0, 0, -0.5], [0, 0, 0.5], 1); this.rope = new T.InstancedMesh(b.geometry(), solid, 16 + LINES.length * 8); this.rope.frustumCulled = false; this.scene.add(this.rope); this.trash.push(this.rope.geometry, this.rope) }
+    for (const m of this.town.movers) { const b = new Builder(); m.build(b); this.carts.push({ m, mesh: add(b.geometry(), hasHoles(b) ? open : both), s: m.s }) }
     const wg = waterPiece(), wm = waterMaterial(L, this.mirrorUniforms); this.water = new T.Mesh(wg, wm); this.water.frustumCulled = false; this.scene.add(this.water); this.trash.push(wg, wm)
     this.mirror = new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType, samples: 0 }); this.mirrorUniforms.uMirror.value = this.mirror.texture; this.mirrorUniforms.uMirrorOn.value = quality.mirror ? 1 : 0
     this.sun.castShadow = true; this.sun.shadow.mapSize.setScalar(quality.shadow); this.sun.shadow.bias = -0.0006; this.sun.shadow.normalBias = 0.06; this.sun.shadow.radius = 2.4; this.scene.add(this.sun, this.sun.target, this.sky)
-    renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFShadowMap; this.press = new Press(L, quality.samples)
+    renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFShadowMap; this.press = new Press(L, quality.samples, renderer.extensions.has('EXT_color_buffer_float'))
     this.live(0)
   }
-  resize(w: number, h: number, ratio: number): void { this.camera.aspect = w / h; this.press.size(w, h, ratio); this.mirror.setSize(Math.max(2, Math.round(w * ratio * this.quality.mirror)), Math.max(2, Math.round(h * ratio * this.quality.mirror))) }
+  resize(w: number, h: number, ratio: number): void { this.tall = h; this.camera.aspect = w / h; this.press.size(w, h, ratio); this.mirror.setSize(Math.max(2, Math.round(w * ratio * this.quality.mirror)), Math.max(2, Math.round(h * ratio * this.quality.mirror))) }
 
   // ---- What the visitor asks for.
   /** Lets colour spread through the painting from a point, or draws it back in. */
@@ -101,8 +105,8 @@ export class World {
   private live(dt: number): void {
     const { crowd, walkers } = this.town, me = this.eye.aboard === null ? this.foot : null
     for (const [i, w] of walkers.entries()) {
-      w.s += w.dir * w.speed * dt; const L = w.way.length; if (w.s > L - 1) w.s = 1; if (w.s < 1) w.s = L - 1
-      const p = w.way.point(w.s, w.side), a = w.actor; a.x = p.x; a.z = p.z; a.y = footing(p.x, p.z); a.turn = Math.atan2(p.dx * w.dir, p.dz * w.dir); a.phase += w.speed * dt * 4.6; a.pace = 0.9
+      const pace = w.speed * dt * (w.way === STREET && Math.abs(w.s - this.middle) < 24 && !BIG.has(w.actor.kind) ? giveWay(w, this.town.still, dt) : 1); w.s += w.dir * pace; const L = w.way.length; if (w.s > L - 1) w.s = 1; if (w.s < 1) w.s = L - 1
+      const p = w.way.point(w.s, w.side), a = w.actor; a.x = p.x; a.z = p.z; a.y = footing(p.x, p.z); a.turn = Math.atan2(p.dx * w.dir, p.dz * w.dir); a.phase += pace * 4.6; a.pace = 0.9
       // Passers-by step round the visitor instead of walking through.
       let room = 0; if (me && !BIG.has(a.kind)) { const dx = a.x - me.x, dz = a.z - me.z, along = dx * p.dx + dz * p.dz, off = dx * p.dz - dz * p.dx; if (Math.abs(along) < 2.2 && Math.abs(off) < 1.6) room = Math.max(0, 0.95 * Math.cos(along / 2.2 * Math.PI / 2) ** 0.5 - Math.abs(off)) * (off < 0 ? -1 : 1) }
       const k = this.aside[i] = Math.abs(room) < 1e-3 && Math.abs(this.aside[i]!) < 1e-3 ? 0 : T.MathUtils.damp(this.aside[i]!, room, 5, dt); if (k) { a.x += p.dz * k; a.z -= p.dx * k }
@@ -116,7 +120,8 @@ export class World {
       // The boat before the bridge swings a little across the current: she is in trouble.
       const fuss = b.v.mast === 'tilt' ? near * 0.2 * Math.sin(this.time * 0.23 + 1) + near * 0.1 : 0
       b.group.rotation.set(Math.sin(this.time * 0.6 + roll) * 0.006, Math.atan2(-p.dx * b.v.turn, -p.dz * b.v.turn) + fuss, Math.sin(this.time * 0.9 + roll) * 0.014, 'YXZ')
-      if (b.mast) b.mast.rotation.x = -1.42 * T.MathUtils.smoothstep(near, 0.02, 0.62); b.group.updateMatrixWorld()
+      // The mast comes down as she nears the arch and is flat before the bow is under it.
+      if (b.mast) b.mast.rotation.x = -1.42 * (1 - T.MathUtils.smoothstep(Math.abs(b.s - mid), 17, 41)); b.group.updateMatrixWorld(); if (b.mast) this.rig(b.group, b.mast)
       const q = new T.Vector3(); for (const c of b.v.crew) { q.set(c.x, c.y - 0.05, c.z).applyMatrix4(b.group.matrixWorld); c.actor.x = q.x; c.actor.y = q.y; c.actor.z = q.z; c.actor.turn = b.group.rotation.y + c.turn; c.actor.phase += dt * 2.2; c.actor.pace = 0.35 }
     }
     const towed = this.boats.find(b => b.v.tow)
@@ -133,7 +138,17 @@ export class World {
     this.rope.visible = !bare; for (const b of this.boats) b.group.visible = !(bare && Math.hypot(b.group.position.x, b.group.position.z) < 44); for (const c of this.carts) { const o = onBridge(c.mesh.position.x, c.mesh.position.z); c.mesh.visible = !((bare || open) && Math.abs(o.s) < 24 && Math.abs(o.t) < 8) && !(me && Math.hypot(c.mesh.position.x - me.x, c.mesh.position.z - me.z) < 0.9) }
     const round = this.eye.round; round.length = 0
     if (me) { for (const a of this.rooted) if (a.size && Math.abs(a.x - me.x) < 3 && Math.abs(a.z - me.z) < 3) round.push({ x: a.x, z: a.z, r: BIG.has(a.kind) ? 1.25 : a.kind === 'lean' ? 0.42 : 0.62 }); for (const c of this.carts) if (c.mesh.visible && c.mesh.position.distanceToSquared(this.camera.position) < 25) round.push({ x: c.mesh.position.x, z: c.mesh.position.z, r: c.m.speed > 0.7 ? 0.9 : 1.7 }) }
-    crowd.update(this.camera.position, 46 + 70 * this.quality.rich + (this.foot ? 0 : this.now.dist), this.quality.rich > 0.7 ? 20 : 11)
+    crowd.update(this.camera.position, 46 + 70 * this.quality.rich + (this.foot ? 0 : this.now.dist), this.quality.rich > 0.7 ? 6.5 : 4.5, this.camera)
+  }
+  /** The ropes of the falling mast: those ahead stay taut, those behind go slack and heap up on the roof. */
+  private rig(boat: T.Group, mast: T.Object3D): void {
+    const a = new T.Vector3(), e = new T.Vector3(), p = new T.Vector3(), q = new T.Vector3(), m = new T.Matrix4(), turn = new T.Quaternion(), ahead = new T.Vector3(0, 0, 1), sway = Math.sin(this.time * 0.9) * 0.06
+    LINES.forEach(([up, x0, x1, y1, z1, slack, aloft], i) => {
+      a.set(x0, up, 0).applyQuaternion(mast.quaternion).add(mast.position); if (aloft) e.set(x1, y1, z1).applyQuaternion(mast.quaternion).add(mast.position); else e.set(x1, y1, z1)
+      const stand = aloft ? Math.hypot(up - y1, x0 - x1) : Math.hypot(x0 - x1, mast.position.y + up - y1, mast.position.z - z1), d = a.distanceTo(e), long = Math.max(stand * slack, d * 1.004), sag = Math.min(Math.sqrt(0.375 * (long - d) * d), long * 0.42)
+      const at = (u: number, to: T.Vector3) => { to.lerpVectors(a, e, u); const k = 4 * u * (1 - u); to.y -= sag * k; to.x += (sway + (i % 3 - 1) * 0.16 * Math.min(1, sag)) * k; const floor = to.z < GRAND.z1 + 0.5 && to.z > GRAND.z0 - 0.3 && Math.abs(to.x) < GRAND.half + 0.3 ? GRAND.roof - (Math.abs(to.x) / 2.9) ** 3 * 0.6 + 0.03 : 1.1; if (to.y < floor) to.y = floor }
+      for (let k = 0; k < 8; k++) { at(k / 8, p); at((k + 1) / 8, q); p.applyMatrix4(boat.matrixWorld); q.applyMatrix4(boat.matrixWorld); const w = q.clone().sub(p), l = Math.max(0.001, w.length()); this.rope.setMatrixAt(16 + i * 8 + k, m.compose(p.clone().add(q).multiplyScalar(0.5), turn.setFromUnitVectors(ahead, w.divideScalar(l)), new T.Vector3(0.026, 0.026, l * 1.03))) }
+    }); this.rope.instanceMatrix.needsUpdate = true
   }
   private experiment(dt: number): void {
     const lab = this.lab, bare = lab !== 'off' && lab !== 'load'; this.labT += dt
@@ -172,25 +187,28 @@ export class World {
     for (let z = d.from + 0.3; z < d.to - 1; z += 0.4) for (let x = -1.2; x <= 1.2; x += 0.4) { if (!d.on(x, z)) continue; const far = Math.min(1.6, ...v.crew.map(c => Math.hypot(c.x - x, c.z - z))) - Math.abs(x) * 0.12; if (far > most) { most = far; best = { x, z } } }
     this.eye.ride(i, best, seconds)
   }
-  private tick = 0
+  private tick = 0; private readonly middle = STREET.near(0, 0).s
   private sunlight(): void {
     const at = this.foot ? this.camera.position : this.now.at, wide = this.foot ? 34 : T.MathUtils.clamp(this.now.dist * Math.tan(this.now.fov * DEG / 2) * Math.max(1, this.camera.aspect) * 1.5, 14, 105), c = this.sun.shadow.camera, texel = wide * 2 / this.quality.shadow
     const fx = this.foot ? at.x - Math.sin(this.foot.yaw) * wide * 0.7 : at.x, fz = this.foot ? at.z - Math.cos(this.foot.yaw) * wide * 0.7 : at.z
     this.sun.target.position.set(Math.round(fx / texel) * texel, 3, Math.round(fz / texel) * texel); this.sun.position.copy(this.sun.target.position).addScaledVector(this.look.uSun.value, 170); this.sun.target.updateMatrixWorld()
     if (Math.abs(c.right - wide) > 0.5) { c.left = c.bottom = -wide; c.right = c.top = wide; c.near = 20; c.far = 330; c.updateProjectionMatrix(); this.sun.shadow.normalBias = wide * 0.0022 }
   }
+  private cells: Cell[] = []; private tall = 900
+  /** Leaves out what would be smaller than so many points on the screen. */
+  private aim(points: number, reach: number): void { const per = points * 2 * Math.tan(this.camera.fov * DEG / 2) / this.tall, shadow = (this.sun.shadow.camera.right * 2 / this.quality.shadow) * (this.foot ? 3 : 5); for (const c of this.cells) c.look(this.camera.position, per, reach, shadow) }
   render(): void {
     const r = this.renderer, cam = this.camera
-    // Phones redraw shadows and reflections on alternate frames.
-    const turns = this.quality.rich < 0.7; this.tick++; r.shadowMap.autoUpdate = !turns || this.tick % 2 === 0 || this.tick < 4
-    if (this.quality.mirror && cam.position.y > 0 && (!turns || this.tick % 2 === 1 || this.tick < 4)) {
-      // The same town seen from below the water.
+    // Shadows and reflections are redrawn on alternate frames, shadows first: the reflection is lit through them.
+    this.tick++; r.shadowMap.autoUpdate = this.tick % 2 === 0 || this.tick < 4
+    if (this.quality.mirror && cam.position.y > 0 && this.tick > 1 && (this.tick % 2 === 1 || this.tick < 4)) {
+      // The same town seen from below the water. The ripples swallow small things, and what is far off is hidden by the banks.
       const m = this.mirrorEye, d = new T.Vector3(); cam.getWorldDirection(d); const up = new T.Vector3(0, 1, 0).applyQuaternion(cam.quaternion); m.position.set(cam.position.x, -cam.position.y, cam.position.z); m.up.set(up.x, -up.y, up.z); m.lookAt(cam.position.x + d.x, -cam.position.y - d.y, cam.position.z + d.z); m.projectionMatrix.copy(cam.projectionMatrix); m.updateMatrixWorld()
       this.mirrorUniforms.uMirrorAt.value.multiplyMatrices(m.projectionMatrix, m.matrixWorldInverse)
       const plane = new T.Plane(UP.clone(), 0.02).applyMatrix4(m.matrixWorldInverse), clip = new T.Vector4(plane.normal.x, plane.normal.y, plane.normal.z, plane.constant), e = m.projectionMatrix.elements, q = new T.Vector4((Math.sign(clip.x) + e[8]!) / e[0]!, (Math.sign(clip.y) + e[9]!) / e[5]!, -1, (1 + e[10]!) / e[14]!); clip.multiplyScalar(2 / clip.dot(q)); e[2] = clip.x; e[6] = clip.y; e[10] = clip.z + 1 - 0.0005; e[14] = clip.w
-      m.projectionMatrixInverse.copy(m.projectionMatrix).invert(); this.water.visible = false; const auto = r.shadowMap.autoUpdate; r.shadowMap.autoUpdate = false; this.blades.visible = false; r.setRenderTarget(this.mirror); r.setClearColor(0, 0); r.clear(); r.render(this.scene, m); r.shadowMap.autoUpdate = auto; this.water.visible = this.blades.visible = true
+      m.projectionMatrixInverse.copy(m.projectionMatrix).invert(); this.water.visible = false; const auto = r.shadowMap.autoUpdate; r.shadowMap.autoUpdate = false; this.blades.visible = false; r.setRenderTarget(this.mirror); r.setClearColor(0, 0); r.clear(); this.town.crowd.reflect(true); this.aim(5, 140); r.render(this.scene, m); this.town.crowd.reflect(false); r.shadowMap.autoUpdate = auto; this.water.visible = this.blades.visible = true
     }
-    this.press.mix.uniforms.uMoon!.value = T.MathUtils.smoothstep(this.hourNow, 18.9, 20); this.press.mix.uniforms.uAir!.value = this.foot ? 1.1 : T.MathUtils.clamp(70 / this.now.dist, 0.2, 1); this.press.render(r, this.scene, cam, this.look.uNight.value)
+    this.aim(1.5, Infinity); this.press.mix.uniforms.uMoon!.value = T.MathUtils.smoothstep(this.hourNow, 18.9, 20); this.press.mix.uniforms.uAir!.value = this.foot ? 1.1 : T.MathUtils.clamp(70 / this.now.dist, 0.2, 1); this.press.render(r, this.scene, cam, this.look.uNight.value)
   }
   /** For machines that still cannot keep up at the lowest sharpness: no reflections of the town, only of the sky. */
   relax(): void { this.quality.mirror = 0; this.mirrorUniforms.uMirrorOn.value = 0 }

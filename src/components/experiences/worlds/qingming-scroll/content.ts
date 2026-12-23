@@ -48,9 +48,11 @@ export const COVER: Shot = { at: [1, 3.6, 0], yaw: 1.24, pitch: 0.1, dist: 69, f
 export const LAB_SHOT: Shot = { at: [0, 3.6, 0], yaw: 1.02, pitch: 0.11, dist: 45, fov: 30, shift: [0.14, -0.01], sway: 0.03 }
 export const DAY_SHOT: Shot = { at: [-6, 4, 6], yaw: 1.15, pitch: 0.125, dist: 82, fov: 31, shift: [0.13, 0.03], sway: 0.07 }
 
-const eye = (s: Shot) => ({ at: s.at, eye: [s.at[0] + Math.sin(s.yaw) * Math.cos(s.pitch) * s.dist, s.at[1] + Math.sin(s.pitch) * s.dist, s.at[2] + Math.cos(s.yaw) * Math.cos(s.pitch) * s.dist] as const })
+const eye = (s: Shot) => ({ at: s.at, /** How far the view drifts to either side by itself. */ drift: (s.sway ?? 0.045) * s.dist, eye: [s.at[0] + Math.sin(s.yaw) * Math.cos(s.pitch) * s.dist, s.at[1] + Math.sin(s.pitch) * s.dist, s.at[2] + Math.cos(s.yaw) * Math.cos(s.pitch) * s.dist] as const })
 /** Lines of sight that trees and extra houses must leave open. */
 export const SIGHTS = [COVER, LAB_SHOT, DAY_SHOT, ...STOPS.map(s => s.shot)].map(eye)
+/** The same views on an upright phone, which stands about twice as far back and sees a narrower slice. */
+export const TALL_SIGHTS = [COVER, LAB_SHOT, DAY_SHOT, ...STOPS.map(s => ({ ...s.shot, ...s.tall }))].map(s => eye({ ...s, dist: s.dist * 2.1 }))
 
 export type PlaceId = 'top' | 'boat' | 'wharf' | 'market' | 'cross'
 export const PLACES: Record<PlaceId, { name: string; at?: readonly [number, number, number] }> = {

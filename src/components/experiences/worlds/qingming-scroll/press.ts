@@ -6,9 +6,10 @@ const full = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(posit
 export class Press {
   readonly target: T.WebGLRenderTarget; private glow: [T.WebGLRenderTarget, T.WebGLRenderTarget]; private quad: T.Mesh; private scene = new T.Scene(); private eye = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1)
   private lift: T.ShaderMaterial; private blur: T.ShaderMaterial; readonly mix: T.ShaderMaterial
-  constructor(look: Look, samples: number) {
-    this.target = new T.WebGLRenderTarget(4, 4, { count: 2, samples, type: T.HalfFloatType, depthTexture: new T.DepthTexture(4, 4, T.UnsignedIntType) })
-    const info = this.target.textures[1]!; info.type = T.UnsignedByteType; info.minFilter = info.magFilter = T.NearestFilter
+  /** `packed`: colour in 32 bits instead of 64, for machines that can draw to it. */
+  constructor(look: Look, samples: number, packed = false) {
+    this.target = new T.WebGLRenderTarget(4, 4, { count: 2, samples, ...(packed ? { type: T.UnsignedInt101111Type, format: T.RGBFormat } : { type: T.HalfFloatType }), depthTexture: new T.DepthTexture(4, 4, T.UnsignedIntType) })
+    const info = this.target.textures[1]!; info.type = T.UnsignedByteType; info.format = T.RGBAFormat; info.minFilter = info.magFilter = T.NearestFilter
     const small = () => new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType, depthBuffer: false }); this.glow = [small(), small()]
     this.lift = new T.ShaderMaterial({ uniforms: { uMap: { value: null }, uStep: { value: new T.Vector2() }, uCut: { value: 0.95 } }, vertexShader: full, depthTest: false, fragmentShader: `varying vec2 vUv; uniform sampler2D uMap; uniform vec2 uStep; uniform float uCut; void main() { vec3 c = vec3(0.); for (int i = 0; i < 4; i++) { vec2 o = vec2(float(i & 1) - .5, float(i >> 1) - .5) * uStep; vec3 s = min(texture2D(uMap, vUv + o).rgb, vec3(4.)); c += s * smoothstep(uCut, uCut + .5, max(s.r, s.g)); } gl_FragColor = vec4(c * .25, 1.); }` })
     this.blur = new T.ShaderMaterial({ uniforms: { uMap: { value: null }, uStep: { value: new T.Vector2() } }, vertexShader: full, depthTest: false, fragmentShader: `varying vec2 vUv; uniform sampler2D uMap; uniform vec2 uStep; void main() { vec3 c = texture2D(uMap, vUv).rgb * .2; float w[4] = float[4](.17, .12, .075, .035); for (int i = 0; i < 4; i++) { vec2 o = uStep * (float(i) * 1.7 + 1.2); c += (texture2D(uMap, vUv + o).rgb + texture2D(uMap, vUv - o).rgb) * w[i]; } gl_FragColor = vec4(c, 1.); }` })

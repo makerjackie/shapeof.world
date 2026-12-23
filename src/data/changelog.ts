@@ -24,6 +24,16 @@ export type ChangelogRelease = {
 
 export const changelogReleases: readonly ChangelogRelease[] = [
   {
+    id: '2026-12-24-qingming-people',
+    date: '2026-12-24',
+    title: '清明上河图重画：每个人都有眉眼，虹桥的铁钉都在',
+    titleEn: 'The Qingming scroll redrawn: faces on everyone, every iron cramp on the bridge',
+    body: '人物、牲口和货物都重做了。幞头、交领、腰带、草鞋、挑担的、骑驴的，走近了都看得清。虹桥一根木头一根木头照画搭，桥下那条船正在放倒桅杆。',
+    bodyEn: 'People, animals and goods are all new. Walk up and you can see the caps, crossed collars, sashes and straw sandals, the porters and the donkey riders. The bridge is built beam by beam after the painting, and the boat below is just lowering its mast.',
+    worldIds: ['qingming-scroll'],
+    majorUpdateWorldIds: ['qingming-scroll'],
+  },
+  {
     id: '2026-12-24-older-worlds',
     date: '2026-12-24',
     title: '三十多个老世界，换上了同一套界面',

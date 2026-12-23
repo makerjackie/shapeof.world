@@ -58,36 +58,11 @@ export function sack(b: Builder, x: number, y: number, z: number, turn = 0, tone
   b.place(x, y, z, turn, () => { b.ink(tone, Kind.Cloth); b.skin(8, 4, (u, w) => { const t = u * Math.PI * 2, k = Math.sin(Math.max(0.08, w) * Math.PI * 0.94) ** 0.5; return [(w - 0.5) * 0.92, 0.2 + Math.sin(t) * 0.19 * k, Math.cos(t) * 0.27 * k] }, undefined, undefined, true) })
 }
 export function jar(b: Builder, x: number, y: number, z: number, s = 1, tone: string = HUE.iron): void { b.ink(tone); b.place(x, y, z, 0, () => b.loft([[0, 0.12, 0.12], [0.18, 0.22, 0.22], [0.4, 0.2, 0.2], [0.5, 0.1, 0.1], [0.56, 0.13, 0.13]], 9, true), s) }
-export function umbrella(b: Builder, x: number, z: number, y = 0, r = 1.5, h = 2.5, tiers = 1, sign?: SignId): void {
-  b.place(x, y, z, x * 3.1, () => {
-    b.ink(HUE.old); b.tube([[0, 0, 0], [0, h + 0.35, 0]], 0.045, 0.04, 5)
-    for (let i = 0; i < tiers; i++) { b.ink(HUE.paper, Kind.Oilpaper, 0.92); b.cone(0, h - i * 0.52, 0, r * (1 - i * -0.12), 0.46, 18, 0.35); b.ink(HUE.old, Kind.Plain, 0.7); b.skin(18, 1, (u, w) => { const t = u * Math.PI * 2, q = r * (1 + i * 0.12) * (1 - w * 0.97); return [Math.cos(t) * q, h - i * 0.52 - 0.02 + w * 0.42, Math.sin(t) * q] }) }
-    if (sign) { b.ink(HUE.white, Kind.Sign); b.sign(r * 0.72, h - 0.55 - (tiers - 1) * 0.5, 0, 0.3, 0.72, SIGN[sign], 0.3) }
-  })
-}
 export function awning(b: Builder, x: number, z: number, turn: number, w = 3, d = 2.2, h = 2.4, tone: string = HUE.mat): void {
   b.place(x, 0, z, turn, () => {
     b.ink(HUE.old); for (const i of [-1, 1]) { b.tube([[i * w / 2, 0, d / 2], [i * w / 2, h - 0.2, d / 2]], 0.05, 0.045, 5); b.tube([[i * w / 2, 0, -d / 2], [i * w / 2, h + 0.35, -d / 2]], 0.05, 0.045, 5) }
     const fn = (s: number) => (u: number, v: number): XYZ => [s * (u - 0.5) * (w + 0.5), h + 0.3 - v * 0.62 - Math.sin(u * Math.PI) * 0.1 * Math.sin(v * Math.PI) + (s < 0 ? -0.05 : 0), (v - 0.5) * (d + 0.6)]
     b.ink(tone, Kind.Mat); b.skin(5, 4, (u, v) => fn(1)(u, 1 - v), (u, v) => [u * w, v * d]); b.ink(tone, Kind.Mat, 0.55); b.skin(5, 4, (u, v) => fn(-1)(u, 1 - v), (u, v) => [u * w, v * d])
-  })
-}
-export type Goods = 'fruit' | 'bun' | 'pot' | 'cloth' | 'tool' | 'fish' | 'medicine' | 'fan'
-export function stall(b: Builder, x: number, y: number, z: number, turn: number, goods: Goods, r: () => number, cover: 'awning' | 'umbrella' | 'none' = 'awning', sign?: SignId): void {
-  b.place(x, y, z, turn, () => {
-    if (cover === 'awning') awning(b, 0, -0.1, 0, 2.7, 1.9, 2.3)
-    if (cover === 'umbrella') umbrella(b, 0, -0.4, 0, 1.45, 2.35, r() < 0.4 ? 2 : 1, sign)
-    // A paper lamp for the evening trade; by day it is only a small pale drum.
-    if (cover !== 'none') { b.ink(HUE.old); b.beam([0.85, 1.72, 0.1], [0.85, 2.2, 0.1], 0.02); b.ink('#d8b87c', Kind.Glow); b.loft([[1.42, 0.09, 0.09, 0.85, 0.1], [1.5, 0.13, 0.13, 0.85, 0.1], [1.66, 0.13, 0.13, 0.85, 0.1], [1.74, 0.08, 0.08, 0.85, 0.1]], 8, true) }
-    b.ink(HUE.pale, Kind.Wood); b.box(0, 0.72, 0.2, 2.1, 0.06, 0.85); b.ink(HUE.old); for (const i of [-1, 1]) { b.beam([i * 0.9, 0, 0.5], [i * 0.9, 0.7, 0.5], 0.07); b.beam([i * 0.9, 0, -0.1], [i * 0.9, 0.7, -0.1], 0.07) }
-    const at = (i: number, n: number) => (i + 0.5) / n * 1.9 - 0.95
-    if (goods === 'fruit') for (let i = 0; i < 4; i++) basket(b, at(i, 4), 0.75, 0.25, 0.2, ['#b9542e', '#c79a3b', '#95935c', '#a8472f'][i])
-    if (goods === 'bun') for (let i = 0; i < 3; i++) { b.ink(HUE.mat, Kind.Mat); b.loft([[0.75, 0.27, 0.27, at(i, 3), 0.2], [0.9, 0.28, 0.28, at(i, 3), 0.2]], 10); b.ink(HUE.white); for (let k = 0; k < 6; k++) { const t = k / 6 * 6.28; b.loft([[0.9, 0.08, 0.08, at(i, 3) + Math.cos(t) * 0.16, 0.2 + Math.sin(t) * 0.16], [0.97, 0.06, 0.06, at(i, 3) + Math.cos(t) * 0.16, 0.2 + Math.sin(t) * 0.16], [0.99, 0.01, 0.01, at(i, 3) + Math.cos(t) * 0.16, 0.2 + Math.sin(t) * 0.16]], 6) } }
-    if (goods === 'pot' || goods === 'medicine') for (let i = 0; i < 6; i++) jar(b, at(i, 6), 0.75, 0.1 + (i % 2) * 0.25, 0.42 + r() * 0.2, ['#7e8a72', '#5b5446', '#b7a57d', '#6a4a35'][i % 4])
-    if (goods === 'cloth') for (let i = 0; i < 6; i++) { b.ink(['#8a4a38', '#67787a', '#c3ab78', '#7d8259', '#a58b63', '#55606a'][i]!, Kind.Cloth); b.tube([[at(i, 6), 0.83, -0.05], [at(i, 6), 0.83, 0.5]], 0.09, 0.09, 7) }
-    if (goods === 'tool') for (let i = 0; i < 9; i++) { b.ink(i % 2 ? HUE.iron : HUE.old); b.beam([at(i, 9), 0.79, -0.05 + r() * 0.1], [at(i, 9) + 0.05, 0.79, 0.45], 0.05, 0.04) }
-    if (goods === 'fish') for (let i = 0; i < 7; i++) { b.ink('#8c8f86'); b.skin(6, 4, (u, w) => { const t = u * 6.283, k = Math.sin((0.06 + w * 0.9) * Math.PI) * 0.06 + (w > 0.9 ? 0.05 : 0); return [at(i, 7) + Math.cos(t) * k * 0.5, 0.8 + Math.sin(t) * k, w * 0.42] }, undefined, undefined, true) }
-    if (goods === 'fan') for (let i = 0; i < 6; i++) { b.ink(HUE.white, Kind.Oilpaper); b.place(at(i, 6), 1, 0.1, 0.2, () => { b.loft([[0, 0.02, 0.01], [0.1, 0.11, 0.01], [0.2, 0.13, 0.01], [0.3, 0.09, 0.01], [0.34, 0.01, 0.01]], 9) }) }
   })
 }
 export function flag(b: Builder, x: number, y: number, z: number, h: number, sign: SignId, turn = 0, w = 0.75, tall = 2.2): void {
@@ -112,7 +87,7 @@ export function podLamp(b: Builder, x: number, y: number, z: number, lit: Lit): 
 }
 
 export type HouseOptions = {
-  w: number; d: number; h?: number; style?: RoofStyle; thatch?: boolean; open?: boolean; floors?: 1 | 2; tables?: number; board?: SignId; standing?: SignId; plinth?: number; rise?: number; tone?: string; shop?: Goods; awning?: boolean; stilts?: number
+  w: number; d: number; h?: number; style?: RoofStyle; thatch?: boolean; open?: boolean; floors?: 1 | 2; tables?: number; board?: SignId; standing?: SignId; plinth?: number; rise?: number; tone?: string; /** What lies on the counter. */ shop?: 'pot' | 'cloth' | 'tool' | 'medicine'; awning?: boolean; stilts?: number
 }
 /** One bay-built timber house. The front looks to +z. */
 export function house(b: Builder, o: HouseOptions, r: () => number, lit: Lit): void {
@@ -133,7 +108,11 @@ export function house(b: Builder, o: HouseOptions, r: () => number, lit: Lit): v
     if (open) for (const s of [1, -1]) { b.ink(HUE.inside, Kind.Glow, 0.85); const x = s * (w / 2 - 0.1), z0 = back + 0.12, z1 = d / 2 - 0.15; if (s > 0) b.quad([x, y0, z0], [x, y0, z1], [x, y0 + H - 0.1, z1], [x, y0 + H - 0.1, z0]); else b.quad([x, y0, z1], [x, y0, z0], [x, y0 + H - 0.1, z0], [x, y0 + H - 0.1, z1]) }
     for (let i = 0; i < bays; i++) {
       const x = -w / 2 + (i + 0.5) * step, door = !open && f === 0 && i === (bays >> 1)
-      if (open) { if (o.shop && r() < 0.8) { b.place(x, y0, d / 2 - 0.35, 0, () => { b.ink(HUE.wood, Kind.Wood); b.box(0, 0.45, 0, step - 0.5, 0.9, 0.5) ; for (let k = 0; k < 3; k++) jar(b, (k - 1) * 0.5, 0.9, 0, 0.45, ['#7e8a72', '#5b5446', '#b7a57d'][k]) }) } }
+      if (open) { if (o.shop && r() < 0.8) { b.place(x, y0, d / 2 - 0.35, 0, () => { b.ink(HUE.wood, Kind.Wood); b.box(0, 0.45, 0, step - 0.5, 0.9, 0.5) ; for (let k = 0; k < (o.shop === 'cloth' ? 5 : 3); k++) {
+        if (o.shop === 'cloth') { b.ink(['#a5674c', '#8aa0a8', '#c9b27a', '#6f7f5a', '#dccfae'][k]!, Kind.Cloth); b.beam([(k - 2) * 0.24, 0.97 + (k % 2) * 0.02, -0.2], [(k - 2) * 0.24, 0.97 + (k % 2) * 0.02, 0.2], 0.17, 0.13) }
+        else if (o.shop === 'tool') { b.ink(HUE.iron); b.beam([(k - 1) * 0.4 - 0.1, 0.915, -0.12], [(k - 1) * 0.4 + 0.08, 0.915, 0.1], 0.06, 0.012); b.ink(HUE.old, Kind.Wood); b.beam([(k - 1) * 0.4 + 0.08, 0.92, 0.1], [(k - 1) * 0.4 + 0.18, 0.92, 0.2], 0.032) }
+        else jar(b, (k - 1) * 0.5, 0.9, 0, 0.45, ['#7e8a72', '#5b5446', '#b7a57d'][k])
+      } }) } }
       else if (door) { b.ink(HUE.old, Kind.Wood); b.quad([x - step * 0.36, y0, d / 2 - 0.02], [x, y0, d / 2 - 0.02], [x, y0 + H * 0.78, d / 2 - 0.02], [x - step * 0.36, y0 + H * 0.78, d / 2 - 0.02], [0, 0, H, step]); b.ink(HUE.inside, Kind.Glow, 0.6); b.quad([x, y0, d / 2 - 0.04], [x + step * 0.36, y0, d / 2 - 0.04], [x + step * 0.36, y0 + H * 0.78, d / 2 - 0.04], [x, y0 + H * 0.78, d / 2 - 0.04]) }
       else {
         b.ink(HUE.plaster, Kind.Plaster); b.quad([x - step / 2, y0, d / 2 - 0.04], [x + step / 2, y0, d / 2 - 0.04], [x + step / 2, y0 + H * 0.34, d / 2 - 0.04], [x - step / 2, y0 + H * 0.34, d / 2 - 0.04], undefined, [0.8, 0.8, 1, 1])

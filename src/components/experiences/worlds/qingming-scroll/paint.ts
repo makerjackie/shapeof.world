@@ -34,6 +34,9 @@ vec3 skyAt(vec3 d) {
 const PATTERN = /* glsl */`
 ${COMMON}
 varying vec4 vKind; varying vec3 vAt; varying vec3 vFacing;
+#ifdef FOLK
+varying vec3 vTrim; uniform sampler2D uFaces, uCloth;
+#endif
 float rule(float x, float w) { float f = fwidth(x); float d = abs(fract(x - .5) - .5); return (1. - smoothstep(w, w + f * 1.3, d)) * (1. - smoothstep(.12, .36, f)); }
 /** One brush habit per material. Returns the wash; glow is light given off after dark. */
 vec3 brushwork(vec3 base, vec4 k, vec3 w, inout vec3 glow, inout float cut) {
@@ -45,7 +48,12 @@ vec3 brushwork(vec3 base, vec4 k, vec3 w, inout vec3 glow, inout float cut) {
     float arc = fract(row) - .22 * pow(abs(fract(col) - .5) * 2., 2.);
     float edge = fwidth(row); float lip = (1. - smoothstep(.0, .1 + edge, abs(arc - .06))) * (1. - smoothstep(.2, .55, edge));
     c *= .9 + .22 * grain(vec2(floor(col), floor(row)) * .117 + id); c *= 1. - .5 * lip - .28 * rule(col, .05); c *= .92 + .16 * smoothstep(.0, 1., fract(row));
-  } else if (kind == 2) { float g = grain(vec2(p.x * .05, p.y * 1.3) + id); c *= .78 + .42 * g; c *= 1. - .35 * rule(p.y / .27, .035); }
+  } else if (kind == 2) {
+    // Boards: each its own tone and grain, a dark seam, now and then a knot.
+    float row = floor(p.y / .27), own = fract(sin(row * 12.9898 + id * 78.233) * 43758.5453), near_ = 1. - smoothstep(.006, .03, fwidth(p.y)); float g = grain(vec2(p.x * .05 + own * 7., p.y * 1.3) + id), f = grain(vec2(p.x * .19 + own * 3., p.y * 5.1));
+    c *= (.78 + .4 * g) * mix(1., .84 + .3 * own, 1. - smoothstep(.08, .3, fwidth(p.y))) * (1. - .22 * smoothstep(.52, .8, f) * near_); c *= 1. - .4 * rule(p.y / .27, .035);
+    if (near_ > .01) { float at = p.x / 1.9 + own * 5., cell = floor(at), k = fract(sin(cell * 41.3 + row * 17.7 + id * 9.1) * 9631.7); if (k > .66) { vec2 q = vec2((fract(at) - .3 - .4 * fract(k * 7.)) * 1.9 / .075, (fract(p.y / .27) - .3 - .4 * fract(k * 13.)) * .27 / .032); float d = length(q); c *= 1. - near_ * (.5 * (1. - smoothstep(.35, .8, d)) + .22 * (1. - smoothstep(1., 2.1, d)) * (.5 + .5 * sin(d * 11.))); } }
+  }
   else if (kind == 3) { c *= .9 + .2 * cloudy(p * .09 + id); c = mix(c, c * vec3(.8, .74, .62), smoothstep(.55, .85, cloudy(vec2(p.x * .06, p.y * .02) + id)) * .7); }
   else if (kind == 4) { vec2 q = mat2(.707, .707, -.707, .707) * p / .16; float a = rule(q.x, .09), b = rule(q.y, .09), s = step(.5, fract((floor(q.x) + floor(q.y)) * .5)); c *= .86 + .2 * s * (1. - smoothstep(.2, .7, fwidth(q.x))); c *= 1. - .34 * max(a, b); c *= .85 + .3 * fine; }
   else if (kind == 5) {
@@ -65,29 +73,58 @@ vec3 brushwork(vec3 base, vec4 k, vec3 w, inout vec3 glow, inout float cut) {
     float off = p.x + (cloudy(vec2(p.y * .009, .3)) - .5) * 3.2, rut = 0.; for (int i = 0; i < 3; i++) { float at = float(i) * 1.9 - 2.4, d = min(abs(off - at), abs(off - at - 1.84)); rut = max(rut, (1. - smoothstep(.05, .2, d)) * smoothstep(.38, .6, cloudy(vec2(p.y * .013 + float(i) * .31, .7)))); }
     c *= 1. - .3 * rut * near_; c *= 1. + .1 * (1. - smoothstep(1., 4.5, abs(p.x))) * smoothstep(.4, .7, grain(w.xz * .05));
   } else if (kind == 13) { float l = (p.x * .78 + p.y) / .3; c *= 1. - .4 * rule(l, .06); c *= .9 + .2 * fine; }
+  else if (kind == 21) { float near_ = 1. - smoothstep(.006, .03, fwidth(p.y)); c *= .76 + .42 * grain(vec2(p.x * .045 + id * 3., p.y * .9 + id * 5.)); c *= 1. - .16 * smoothstep(.5, .8, grain(vec2(p.x * .15, p.y * 4.3 + id))) * near_; c *= 1. - .5 * smoothstep(.70, .76, grain(vec2(p.x * .017 + id, p.y * 1.9 + id * 9.))) * near_; }
+  else if (kind == 22) {
+    float row = p.y / .118, i = floor(row), t = fract(row), w_ = fwidth(row), show = 1. - smoothstep(.22, .6, w_), own = fract(sin(i * 12.9898 + floor(p.x / 2.62) * 4.1 + id * 78.233) * 43758.5453);
+    c *= .8 + .34 * grain(vec2(p.x * .05 + own * 7., p.y * 1.7) + id); c *= mix(.72, (.84 + .26 * own) * (.80 + .34 * smoothstep(.12, .95, t)) * (1. - .78 * (1. - smoothstep(.09, .15 + w_, t))), show);
+  }
+  #ifdef FOLK
+  else if (kind == 14) c = base * (.97 + .06 * fine);
+  else if (kind == 15) { vec3 s = texture2D(uCloth, p).rgb; c = mix(mix(base, vTrim, s.g), vec3(.70, .60, .42), s.b) * (.93 + .14 * cloudy(p * 1.7 + id)); c *= s.r * s.r * 1.17; }
+  else if (kind == 16) { vec3 s = texture2D(uFaces, p).rgb; c = s * s; }
+  else if (kind == 17) { float g = grain(vec2(p.x * 2.1, p.y * .12) + id); c = base * (.62 + .9 * g); }
+  else if (kind == 18) { vec2 q = p / vec2(.115, .15); q.x += .5 * mod(floor(q.y), 2.); c = base * (.82 + .3 * grain(floor(q) * .137 + id)); c *= 1. - .55 * max(rule(q.x, .03), rule(q.y, .03)); }
+  else if (kind == 19) { c = base * (.86 + .3 * fine); }
+  else if (kind == 20) { c = mix(base, vec3(.80, .74, .60), .45) * (.94 + .1 * sin(p.x * 60.)); float hole = fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(.06711056, .00583715)))); if (hole > .36 + .3 * smoothstep(.0, .25, abs(fract(p.x * 9.) - .5))) cut = 1.; }
+  #endif
   return c;
 }`
 const LAMPLIGHT = /* glsl */`
 vec3 lamplight(vec3 w, vec3 n) { vec3 l = texture2D(uLamps, (w.xz - uLampBox.xy) / uLampBox.zw).rgb; float lamp = l.r * l.r * 4.2; l = vec3(1., .5, .19) * lamp / (1. + .8 * lamp); return l * uNight * (exp(-pow(max(0., w.y - 4.4) * .3, 2.)) * (.72 + .28 * (1. - abs(n.y)))); }`
 
-export type PaintOptions = { figure?: boolean; twigs?: T.Texture; double?: boolean; sway?: number }
+/** Skeletons, sizes and places of the people: one row of numbers per moment of each act, one row of colours per person. */
+const FOLK_VERTEX = /* glsl */`
+attribute vec4 aTone, aJoint, aWeight, iA, iB, iC, iD; uniform highp sampler2D uBones, uLooks; varying vec3 vTrim;
+mat4 qmBones() {
+  int n = int(iB.w + .5), base = int(iB.z + .5); float f = iB.y * float(n); int a = int(f); float t = f - float(a); a = a % n; int b = base + (a + 1) % n; a += base; vec4 r0 = vec4(0.), r1 = vec4(0.), r2 = vec4(0.);
+  for (int i = 0; i < 4; i++) { float w = aWeight[i]; if (w < .004) continue; int j = int(aJoint[i] + .5) * 3; r0 += w * mix(texelFetch(uBones, ivec2(j, a), 0), texelFetch(uBones, ivec2(j, b), 0), t); r1 += w * mix(texelFetch(uBones, ivec2(j + 1, a), 0), texelFetch(uBones, ivec2(j + 1, b), 0), t); r2 += w * mix(texelFetch(uBones, ivec2(j + 2, a), 0), texelFetch(uBones, ivec2(j + 2, b), 0), t); }
+  return transpose(mat4(r0, r1, r2, vec4(0., 0., 0., 1.)));
+}
+vec3 qmPlace(vec3 p) { p *= iB.x; float low = 1. - smoothstep(.3, 1.1, p.y / iB.x); p.y += (iC.y * p.z + iC.z * p.x) * low; float c = cos(iA.w), s = sin(iA.w); return vec3(p.x * c + p.z * s, p.y, p.z * c - p.x * s) + iA.xyz; }
+vec3 qmTurn(vec3 n) { float c = cos(iA.w), s = sin(iA.w); return vec3(n.x * c + n.z * s, n.y, n.z * c - n.x * s); }`
+
+export type PaintOptions = { figure?: boolean; twigs?: T.Texture; double?: boolean; sway?: number; /** Signs and thin silk: painted edges cut out, at some cost. */ holes?: boolean }
 /** Lit by one sun, one sky and the lamps, then handed to the ink pass with its outline number. */
-export function paint(shared: Look, { figure, twigs, double, sway = 0 }: PaintOptions = {}): T.MeshLambertMaterial {
+export function paint(shared: Look, { figure, twigs, double, holes, sway = 0 }: PaintOptions = {}): T.MeshLambertMaterial {
   const m = new T.MeshLambertMaterial({ side: double ? T.DoubleSide : T.FrontSide })
   if (twigs) { m.map = twigs; m.alphaTest = 0.36; m.alphaToCoverage = true }
-  m.customProgramCacheKey = () => `qm-${!!figure}-${!!twigs}-${sway}`
+  const folk = { uBones: { value: null as T.Texture | null }, uLooks: { value: null as T.Texture | null }, uFaces: { value: null as T.Texture | null }, uCloth: { value: null as T.Texture | null } }
+  if (figure) {
+    m.defines = { ...m.defines, FOLK: 1 }; m.userData.folk = folk; const d = new T.MeshDepthMaterial({ side: T.DoubleSide }); m.userData.depth = d; m.addEventListener('dispose', () => d.dispose())
+    d.onBeforeCompile = s => { Object.assign(s.uniforms, folk); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${FOLK_VERTEX}`).replace('#include <begin_vertex>', // The plain figure that throws the shadow is kept inside the finer one that is seen, or it would spot it.
+      'vec3 transformed = qmPlace((qmBones() * vec4(position + iD.xyz - normal * (iD.w > .5 ? .024 : .01), 1.)).xyz); vTrim = vec3(0.);') }
+  }
+  m.customProgramCacheKey = () => `qm-${!!figure}-${!!twigs}-${!!holes}-${sway}`
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, shared)
+    Object.assign(s.uniforms, shared, figure ? folk : {})
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
-      attribute vec4 aKind; attribute vec3 color; varying vec4 vKind; varying vec3 vAt, vFacing, vTone; uniform float uTime;
-      ${figure ? 'attribute vec4 aLimb; attribute vec3 aDress; attribute vec2 aStep;' : ''}`)
+      attribute vec4 aKind; varying vec4 vKind; varying vec3 vAt, vFacing, vTone; uniform float uTime;
+      ${figure ? FOLK_VERTEX : 'attribute vec3 color;'}`)
       .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
-      ${figure ? 'float bend = aLimb.x * sin(aStep.x + aLimb.z) * aStep.y; float cb = cos(bend), sb = sin(bend); objectNormal.yz = mat2(cb, sb, -sb, cb) * objectNormal.yz;' : ''}`)
+      ${figure ? 'mat4 qmB = qmBones(); objectNormal = qmTurn(mat3(qmB) * objectNormal); if (dot(objectNormal, objectNormal) < 1e-4) objectNormal = vec3(0., 1., 0.);' : ''}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-      vTone = color * color;
-      ${figure ? `transformed.y -= aLimb.y; transformed.yz = mat2(cb, sb, -sb, cb) * transformed.yz; transformed.y += aLimb.y + abs(sin(aStep.x)) * .035 * aStep.y;
-      vTone = mix(vTone, aDress * (vTone.r * 1.6), aLimb.w);` : ''}
-      vKind = aKind;
+      ${figure ? `transformed = qmPlace((qmB * vec4(position + iD.xyz, 1.)).xyz); vTone = aTone.rgb / 255.; vTone *= vTone; int who = int(iC.x + .5); if (aTone.w < 8.) vTone *= texelFetch(uLooks, ivec2(int(aTone.w + .5), who), 0).rgb; vTrim = texelFetch(uLooks, ivec2(3, who), 0).rgb;` : 'vTone = color * color;'}
+      vKind = aKind;${figure ? ' vKind.w = fract(aKind.w + iC.w);' : ''}
       #ifdef USE_INSTANCING
         vec4 qmAt = modelMatrix * instanceMatrix * vec4(transformed, 1.); vKind.w = fract(vKind.w + float(gl_InstanceID) * .381966);
       #else
@@ -100,7 +137,7 @@ export function paint(shared: Look, { figure, twigs, double, sway = 0 }: PaintOp
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n layout(location = 1) out highp vec4 gInfo;\n varying vec3 vTone;\n ${PATTERN} ${LAMPLIGHT}`)
       .replace('#include <color_fragment>', `
       vec3 glow = vec3(0.); float cut = 0.;
-      ${twigs ? 'diffuseColor.rgb *= vTone * vec3(1.62, 1.6, 1.36) * (.8 + .4 * cloudy(vAt.xz * .05));' : 'diffuseColor.rgb = brushwork(vTone, vKind, vAt, glow, cut); if (cut > .5) discard;'}`)
+      ${twigs ? 'diffuseColor.rgb *= vTone * vec3(1.62, 1.6, 1.36) * (.8 + .4 * cloudy(vAt.xz * .05));' : 'diffuseColor.rgb = brushwork(vTone, vKind, vAt, glow, cut);'}${holes ? ' if (cut > .5) discard;' : ''}`)
       .replace('#include <opaque_fragment>', `
       vec3 facing = normalize(vFacing) * (gl_FrontFacing ? 1. : -1.);
       ${twigs ? 'outgoingLight = mix(outgoingLight, diffuseColor.rgb * (ambientLightColor * RECIPROCAL_PI + uSunColor * .42 * (1. - uNight)), .6);' : ''}

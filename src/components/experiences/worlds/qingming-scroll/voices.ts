@@ -24,7 +24,7 @@ export type Voice = {
   then?: ClipId
 }
 
-const DAY = [6.2, 19.4] as const, LATE = [6.2, 23.6] as const, SELLER = ['porter', 'worker', 'hat'] as const
+const DAY = [6.2, 19.4] as const, LATE = [6.2, 23.6] as const, SELLER = ['seller', 'porter', 'worker', 'hat'] as const
 export const VOICES: readonly Voice[] = [
   // Round the bridge and the square before it.
   { clip: 'alarm', x: 0, z: 0, boat: 0, near: 40, hours: DAY, rest: [34, 60], loud: 1, carry: 1.6 },
@@ -39,7 +39,7 @@ export const VOICES: readonly Voice[] = [
   { clip: 'look', x: 3.5, z: 3, who: ['child'], hours: DAY, rest: [45, 90], loud: 0.9 },
   { clip: 'steady', x: -40, z: -20, boat: 2, hours: DAY, rest: [22, 46], loud: 1 },
   // The street to the gate.
-  { clip: 'noodles', x: -38, z: 46, hours: LATE, rest: [30, 60], loud: 0.85 },
+  { clip: 'noodles', x: -39.4, z: 44.6, who: ['waiter'], hours: LATE, rest: [30, 60], loud: 0.85 },
   { clip: 'flowers', x: -62, z: 32, who: ['woman'], hours: DAY, rest: [16, 34], loud: 0.95 },
   { clip: 'festival', x: -98, z: 31, who: SELLER, hours: DAY, rest: [18, 38], loud: 0.95 },
   { clip: 'cakes', x: -128, z: 27, who: SELLER, hours: DAY, rest: [24, 48], loud: 0.95 },
@@ -48,10 +48,10 @@ export const VOICES: readonly Voice[] = [
   { clip: 'steady', x: 96, z: 18, boat: 3, hours: DAY, rest: [28, 56], loud: 0.9 },
   // Inside the gate.
   { clip: 'roses', x: -212, z: 25, who: ['woman'], hours: DAY, rest: [16, 34], loud: 0.95 },
-  { clip: 'welcome', x: -222, z: 19, hours: LATE, rest: [18, 36], loud: 1 },
+  { clip: 'welcome', x: -222.6, z: 19.4, who: ['waiter'], hours: LATE, rest: [18, 36], loud: 1 },
   { clip: 'order', x: -224, z: 16, hours: LATE, rest: [26, 52], loud: 0.8 },
   { clip: 'drinks', x: -231, z: 20.5, who: SELLER, hours: LATE, rest: [26, 50], loud: 0.9 },
-  { clip: 'tale', x: -239, z: 22.6, hours: LATE, rest: [16, 30], loud: 0.95, then: 'bravo' },
+  { clip: 'tale', x: -239, z: 22.6, who: ['teller'], hours: LATE, rest: [16, 30], loud: 0.95, then: 'bravo' },
   { clip: 'cakes', x: -252, z: 20, who: SELLER, hours: LATE, rest: [20, 40], loud: 0.95 },
   { clip: 'bones', x: -262, z: 22, who: ['child'], hours: [5, 10.5], rest: [18, 36], loud: 0.95 },
   { clip: 'scissors', x: -268, z: 33, who: SELLER, hours: DAY, rest: [24, 50], loud: 0.9 },
