@@ -1,0 +1,52 @@
+/* Only what the shared controls do not cover. */
+.nt-tag { display: grid; justify-items: center; gap: 1px; padding: 0 0 12px; color: #fff; line-height: 1.25; text-align: center; white-space: nowrap; text-shadow: 0 1px 3px #020911, 0 0 14px #020911; transform: translateY(-50%); }
+.nt-tag b { font-size: 21px; font-weight: 640; font-variant-numeric: tabular-nums; }
+.nt-tag span { font-size: 13px; }
+.nt-tag.is-now b { color: #8fd0ff; }
+.nt-tag.is-without b { color: #ffc689; }
+.nt-tag.is-other b { font-size: 16px; }
+.nt-chart { margin: 0; }
+.nt-chart svg { display: block; width: 100%; height: auto; }
+.nt-chart text { fill: #b9c6d3; font-size: 10px; }
+.nt-chart figcaption { display: flex; align-items: center; gap: 6px; color: #d6dee6; font-size: 12px; }
+.nt-chart i { width: 9px; height: 9px; border-radius: 3px; }
+.nt-chart i:not(:first-child) { margin-left: 10px; }
+.nt-pick { display: flex; gap: 6px; }
+.wk .nt-pick button { flex: 1; height: 32px; border: 1px solid var(--wk-rule); border-radius: 18px; font-size: 12px; }
+.wk .nt-pick [aria-pressed='true'] { border-color: var(--wk-accent); color: var(--wk-accent); }
+@container (max-width: 720px) or (max-aspect-ratio: 9/10) {
+  .nt-tag b { font-size: 17px; }
+  .nt-tag span { font-size: 12px; }
+  .nt-chart svg { max-height: 11cqh; }
+  /* The chart leaves the map visible above it. */
+  .nt .wk-card:has(.nt-chart) { padding: 8px 14px 10px; }
+  .nt .wk-card:has(.nt-chart) h3 { display: none; }
+  .nt .wk-card:has(.nt-chart) .wk-card-head { min-height: 24px; }
+  .nt .wk-card:has(.nt-chart) .wk-card-body { gap: 6px; }
+  .wk .nt-pick button { height: 30px; }
+}
+
+/* The title breaks at its comma, not inside a word. */
+.nt h1, .nt h2 { word-break: keep-all; overflow-wrap: anywhere; }
+.nt .wk-title h1 { font-size: clamp(38px, 4.15cqw, 84px); }
+.nt .wk-title.is-opening { max-width: 46cqw; }
+.nt .wk-title.is-opening > p { max-width: 27em; }
+.nt-name { color: #fff; font-size: 14px; font-weight: 560; letter-spacing: .06em; white-space: nowrap; text-shadow: 0 1px 3px #020911, 0 0 10px #020911; text-align: center; }
+.nt-name b { display: block; color: #9fd6ff; font-size: 13px; font-weight: 560; letter-spacing: 0; font-variant-numeric: tabular-nums; }
+@container (max-width: 720px) or (max-aspect-ratio: 9/10) {
+  .nt .wk-title h1 { font-size: clamp(28px, 8.3cqw, 60px); }
+  .nt .wk-title.is-opening { max-width: 87cqw; }
+}
+@container (max-height: 510px) and (orientation: landscape) {
+  .nt .wk-title h1 { font-size: 29px; }
+  .nt-tag b { font-size: 15px; }
+  .nt-tag.is-other { display: none; }
+  .nt-tag span, .nt-name b { font-size: 11px; }
+  .nt-name { font-size: 12px; }
+  .nt-chart svg { max-height: 84px; }
+  .nt .wk:has(.wk-tabs) .wk-card { top: calc(var(--wk-top) + 32px); max-height: calc(100cqh - var(--wk-top) - 84px); }
+  .nt .wk .wk-card:has(.nt-chart) { top: calc(var(--wk-top) - 4px); max-height: none; }
+  .nt .wk .wk-card:has(.nt-chart) h3 { display: none; }
+  .nt .wk .wk-card:has(.nt-chart) .wk-card-body { gap: 6px; }
+  .nt .wk:has(.nt-chart) .wk-transport { left: 33.5cqw; width: 58cqw; }
+}
