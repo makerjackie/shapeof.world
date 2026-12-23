@@ -24,6 +24,15 @@ export type ChangelogRelease = {
 
 export const changelogReleases: readonly ChangelogRelease[] = [
   {
+    id: '2026-12-23-human-atlas-pair',
+    date: '2026-12-23',
+    title: '人体再升级：一女一男，切开看，17 个部位拿近看',
+    titleEn: 'Human atlas, a big step on: a woman and a man, cut open, with 17 close-ups',
+    body: '两个人并排站着，近 4,500 件，每一件都能点。可以横着、竖着切开，看里面怎么排。心、脑、眼、肺、子宫、前列腺、手、脚等 17 个部位能拿近看，多数还能剖开。哪些部分借自别人的数据，打开开关就能在身上看到。',
+    bodyEn: 'Two bodies stand side by side with almost 4,500 parts, and you can tap every one. Slice them across, front to back or side to side. Bring 17 parts up close, among them the heart, brain, eye, lungs, womb, prostate, hand and foot, and open most of them. A switch colours the parts borrowed from other data.',
+    worldIds: ['human-atlas'],
+  },
+  {
     id: '2026-12-23-black-hole',
     date: '2026-12-23',
     title: '黑洞翻新：从一团模糊的光里，看清它',
