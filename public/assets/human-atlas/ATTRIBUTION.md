@@ -15,6 +15,10 @@ Source OBJ comments mention an older CC BY-SA 2.1 Japan license. The official cu
 
 BodyParts3D represents an adult male reference anatomy based on TARO MRI and anatomical illustration refinements. It is not a complete model of every possible human anatomical structure or variation. This interface is educational and is not a clinical tool.
 
+## Second edition of the files (`v2/`)
+
+Made from the files above by `scripts/human-atlas/pack.mjs`. Further changes: coincident vertices welded and normals left out; geometry simplified again (at most 0.1 mm for detailed files, 1 mm for the quick first file); some structures moved to the display system they belong to; plain shorts added by this project, and the skin under them left out. All 2,234 structures remain represented. BodyParts3D, © The Database Center for Life Science, CC BY 4.0.
+
 ## Historical assets (not included in the current release)
 
 Earlier repository revisions included female reference anatomy: Kristen Browne and Heidi Schlehlein, Human Reference Atlas / HuBMAP, *3D Reference Organ Set for Female v1.5* (2023). CC BY 4.0. Geometry adapted for this viewer.
