@@ -482,7 +482,8 @@ if (!existsSync(dictionaryPath)) {
 
 checkPoster('poster master', `public/assets/posters/${worldId}.webp`, 2560, 1600, 30_000, 320_000)
 checkPoster('poster desktop', `public/assets/posters/desktop/${worldId}.webp`, 3200, 2000, 30_000, 1_600_000)
-checkPoster('poster mobile', `public/assets/posters/mobile/${worldId}.webp`, 1170, 2532, 20_000, 800_000)
+// The floor only catches a blank capture (5–8 KB). A sharp poster on a dark sky can be as small as 13 KB.
+checkPoster('poster mobile', `public/assets/posters/mobile/${worldId}.webp`, 1170, 2532, 10_000, 800_000)
 checkPoster('poster thumbnail', `public/assets/posters/thumb/${worldId}.webp`, 384, 256, 1, 25_000)
 checkPoster('poster social', `public/assets/posters/social/${worldId}.jpg`, 1200, 630, 8_000, 200_000)
 

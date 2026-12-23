@@ -2,35 +2,14 @@ import { useEffect, useState, useSyncExternalStore } from 'react'
 import * as THREE from 'three'
 
 /**
- * 太阳系真实贴图懒加载。
- * 贴图均为 NASA / Björn Jónsson / CC BY 4.0 来源，见 public/assets/solar-system/SOURCES.md。
+ * 太阳、地球、月球真实贴图懒加载。
+ * 贴图均来自 NASA，见 public/assets/solar-system/SOURCES.md。
  * 调用方在纹理返回 null 期间用低模色球占位，ready 后自行淡入。
  */
 
 export const SUN_TEXTURE_URL = '/assets/solar-system/sun.webp'
-export const MOON_TEXTURE_URL = '/assets/solar-system/moon.webp'
-export const SATURN_RING_TEXTURE_URL = '/assets/solar-system/saturn-rings.webp'
-export const EARTH_DAY_TEXTURE_URL = '/assets/solar-system/earth-day.webp'
 export const EARTH_NIGHT_TEXTURE_URL = '/assets/solar-system/earth-night.webp'
-export const EARTH_CLOUDS_TEXTURE_URL = '/assets/solar-system/earth-clouds.webp'
 export const MOON_LROC_TEXTURE_URL = '/assets/solar-system/moon-lroc-2k.webp'
-
-const PLANET_TEXTURE_URLS = {
-	earth: EARTH_DAY_TEXTURE_URL,
-	mercury: '/assets/solar-system/mercury.webp',
-	venus: '/assets/solar-system/venus.webp',
-	mars: '/assets/solar-system/mars.jpg',
-	jupiter: '/assets/solar-system/jupiter.webp',
-	saturn: '/assets/solar-system/saturn.webp',
-	uranus: '/assets/solar-system/uranus.webp',
-	neptune: '/assets/solar-system/neptune.webp',
-}
-
-export type PlanetTexture = keyof typeof PLANET_TEXTURE_URLS
-
-export function planetTextureUrl(id: PlanetTexture) {
-	return PLANET_TEXTURE_URLS[id]
-}
 
 type TextureStatus = 'loading' | 'ready' | 'error'
 const statuses = new Map<string, TextureStatus>()

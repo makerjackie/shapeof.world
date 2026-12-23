@@ -73,6 +73,41 @@ export default {
       labelEn: "Euler's identity (Wikipedia)",
       url: 'https://zh.wikipedia.org/wiki/%E6%AC%A7%E6%8B%89%E6%81%92%E7%AD%89%E5%BC%8F',
     },
+    {
+      label: '牛顿画像',
+      labelEn: 'Portrait of Isaac Newton',
+      url: 'https://commons.wikimedia.org/wiki/File:Portrait_of_Sir_Isaac_Newton,_1689_(head_shot_crop).jpg',
+      note: 'Godfrey Kneller 绘，1689 年。公有领域。',
+      noteEn: 'Painted by Godfrey Kneller, 1689. Public domain.',
+    },
+    {
+      label: '麦克斯韦画像',
+      labelEn: 'Portrait of James Clerk Maxwell',
+      url: 'https://commons.wikimedia.org/wiki/File:James_Clerk_Maxwell_big.jpg',
+      note: 'G. J. Stodart 版画，依据 Fergus 拍的照片，1882 年出版。公有领域。',
+      noteEn: 'Engraving by G. J. Stodart after a photograph by Fergus of Greenock, published 1882. Public domain.',
+    },
+    {
+      label: '爱因斯坦照片',
+      labelEn: 'Photograph of Albert Einstein',
+      url: 'https://commons.wikimedia.org/wiki/File:Albert_Einstein_(Nobel).png',
+      note: '诺贝尔奖官方照片，约 1921 年，可能由 Herman Mishkin 拍摄。公有领域。',
+      noteEn: 'Official Nobel Prize photograph, about 1921, possibly by Herman Mishkin. Public domain.',
+    },
+    {
+      label: '玻尔照片',
+      labelEn: 'Photograph of Niels Bohr',
+      url: 'https://commons.wikimedia.org/wiki/File:Niels_Bohr.jpg',
+      note: 'AB Lagrelius & Westphal 拍摄，约 1922 年。公有领域。',
+      noteEn: 'By AB Lagrelius & Westphal, about 1922. Public domain.',
+    },
+    {
+      label: '欧拉画像',
+      labelEn: 'Portrait of Leonhard Euler',
+      url: 'https://commons.wikimedia.org/wiki/File:Leonhard_Euler.jpg',
+      note: 'Jakob Emanuel Handmann 绘，1753 年，巴塞尔美术馆藏。公有领域。',
+      noteEn: 'Painted by Jakob Emanuel Handmann, 1753, Kunstmuseum Basel. Public domain.',
+    },
   ],
   fieldNotes: [
     {
