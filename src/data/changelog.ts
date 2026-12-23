@@ -24,6 +24,34 @@ export type ChangelogRelease = {
 
 export const changelogReleases: readonly ChangelogRelease[] = [
   {
+    id: '2026-12-23-last-day',
+    date: '2026-12-23',
+    title: '新世界：恐龙灭绝那一天',
+    titleEn: 'New world: The day the dinosaurs died',
+    body: '从撞击前一分钟看起：石头落下，坑里弹起一座山，震动、石雨和海啸传遍全球，再看之后天黑的那些年。戴上耳机，声音跟着时间走。',
+    bodyEn: 'Start a minute before the impact. Watch a mountain rebound inside the crater, follow the shaking, the falling rock and the tsunami around the globe, then live through the dark years. The sound follows the clock.',
+    worldIds: ['last-day'],
+  },
+  {
+    id: '2026-12-23-human-atlas',
+    date: '2026-12-23',
+    title: '人体翻新：一层层脱开，全部摊开，拿近看',
+    titleEn: 'Human atlas rebuilt: peel it, lay it all out, hold a part up close',
+    body: '两千多件结构可以一层层脱开，也可以全部摊在桌上，或者挑一个器官拿近看。下载量减到原来的三分之一左右。',
+    bodyEn: 'Peel more than two thousand structures away layer by layer, lay them all out on a table, or hold one organ up close. The download is about a third of what it was.',
+    worldIds: ['human-atlas'],
+    majorUpdateWorldIds: ['human-atlas'],
+  },
+  {
+    id: '2026-12-23-music-and-speed',
+    date: '2026-12-23',
+    title: '配乐回来了，几个世界打开更顺',
+    titleEn: 'Music is back, and three worlds open more smoothly',
+    body: '没有自带声音的世界，点一下画面就会响起配乐，右上角可以关掉。水墨山水、星月夜和夜间咖啡座打开时的卡顿明显变短。',
+    bodyEn: 'Worlds without sound of their own play music after your first click, and the button at the top right turns it off. The ink landscape, The Starry Night and Café Terrace stall far less while opening.',
+    worldIds: ['ink-landscape', 'starry-night', 'cafe-terrace'],
+  },
+  {
     id: '2026-12-23-new-home',
     date: '2026-12-23',
     title: '首页重新排过',
