@@ -35,7 +35,7 @@ export default {
     renderer: 'earth-spin-orbit',
     experiencePolicy: {
       entryMode: 'direct',
-      shellMode: 'standard',
+      shellMode: 'minimal',
     },
     duration: 420,
     evidence: 'modeled',

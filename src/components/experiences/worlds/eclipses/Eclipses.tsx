@@ -41,7 +41,8 @@ export function Eclipses({ controls }: { controls: ExperienceControls }) {
   const live = useRef<State>(null as unknown as State)
   if (!live.current) {
     const quiet = worldPrefersReducedMotion(), mode = readOption(incoming, 'mode', MODES, 'under'), eclipse = readOption(incoming, 'eclipse', ECLIPSE_IDS, '2027')
-    const known = PLACES[eclipse].find(p => p.id === incoming.place), custom: Place | null = incoming.lat && incoming.lon ? { id: 'custom', name: '', lat: readNumber(incoming, 'lat', 0, { min: -90, max: 90 }), lon: readNumber(incoming, 'lon', 0, { min: -180, max: 180 }), ground: readOption(incoming, 'ground', ['sea', 'desert', 'land'] as const, 'land') } : null
+    const named = readOption<string>(incoming, 'place', PLACES[eclipse].map(p => p.id), ''), known = PLACES[eclipse].find(p => p.id === named)
+    const lat = readNumber(incoming, 'lat', NaN, { min: -90, max: 90 }), lon = readNumber(incoming, 'lon', NaN, { min: -180, max: 180 }), custom: Place | null = Number.isFinite(lat) && Number.isFinite(lon) ? { id: 'custom', name: '', lat, lon, ground: readOption(incoming, 'ground', ['sea', 'desert', 'land'] as const, 'land') } : null
     const opening = mode === 'under' && !readBoolean(incoming, 'told', false)
     live.current = {
       mode, opening, scope: readBoolean(incoming, 'scope', false), at: readNumber(incoming, 'at', quiet ? darkest() : opensAt(), { min: 0, max: 1 }),
