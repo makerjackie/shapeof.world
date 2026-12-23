@@ -47,7 +47,7 @@ export function LocaleToggle({ compact = false }: { compact?: boolean }) {
         aria-controls={menuId}
         title={t('header.language')}
       >
-        <Translate aria-hidden="true" weight="thin" />
+        <Translate aria-hidden="true" weight="regular" />
       </button>
       {open && (
         <span id={menuId} className="locale-menu" role="menu" aria-label={t('header.language')}>

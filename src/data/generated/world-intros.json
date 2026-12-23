@@ -1569,13 +1569,24 @@
         },
         {
           "label": {
-            "zh": "EarthDate：坑深 30 公里、中央隆起高过珠峰",
-            "en": "EarthDate: 30 km deep, uplift higher than Everest"
+            "zh": "Christeson 等 2009：坑挖到至少 30 公里深",
+            "en": "Christeson et al. 2009: the hole was at least 30 km deep"
           },
-          "url": "https://www.earthdate.org/files/000/001/700/EarthDate_081_C.pdf",
+          "url": "https://doi.org/10.1016/j.epsl.2009.04.033",
           "note": {
-            "zh": "科普资料，不是论文；坑深和隆起高度引自这里。",
-            "en": "An outreach sheet, not a paper; the depth and uplift height come from here."
+            "zh": "由坑下面地幔的变形推出；宽 90–105 公里。",
+            "en": "Worked out from the bent mantle under the crater; 90–105 km across."
+          }
+        },
+        {
+          "label": {
+            "zh": "Eos 2018：弹起的山一度高过珠峰",
+            "en": "Eos 2018: the rebound briefly stood higher than Everest"
+          },
+          "url": "https://eos.org/articles/new-simulation-supports-chicxulub-impact-scenario",
+          "note": {
+            "zh": "美国地球物理学会的报道，讲帝国理工学院的模拟。",
+            "en": "A report by the American Geophysical Union on simulations at Imperial College London."
           }
         },
         {
@@ -1908,8 +1919,8 @@
         "en": "Why is there blue sky right beside the wildest wind?"
       },
       "hook": {
-        "zh": "从太空飞向 2010 年的台风鲇鱼，穿过雨带和眼墙，进到安静的风眼。把台风切开，跟着一团空气走一圈，看海水的热怎样把风养大。再调一调海水温度，看台风变强，或者慢慢散掉。",
-        "en": "Fly down from space to Typhoon Megi of 2010, through the rain bands and the eyewall, into the calm eye. Cut the storm open and follow a lump of air around it to see how the sea’s heat feeds the wind. Then change the sea temperature and watch the storm grow or fall apart."
+        "zh": "从太空飞向 2010 年的台风鲇鱼，穿过雨带，贴着巨浪冲进眼墙，再进到安静的风眼。把台风切开，跟着一团空气走一圈，看海水的热怎样把风养大。再调一调海水温度，看台风变强，或者慢慢散掉。",
+        "en": "Fly down from space to Typhoon Megi of 2010, through the rain bands, low over huge waves and into the eyewall, then out into the calm eye. Cut the storm open and follow a lump of air around it to see how the sea’s heat feeds the wind. Then change the sea temperature and watch the storm grow or fall apart."
       },
       "payoff": {
         "zh": "风转得太快，反而挤不进中心，只能贴着眼墙冲上天，所以最狂的风旁边就是蓝天。云盘的形状和云顶高度来自 NASA 卫星当天的观测；云里面的样子、雨带和气流是按研究结果做的模型，时间加快了。",
@@ -1927,8 +1938,8 @@
             "en": "What is real, what is illustrative"
           },
           "body": {
-            "zh": "云盘的形状、云顶高度和风眼大小，来自 NASA 卫星 2010 年 10 月 17 日的观测，风速和气压来自公开的研究与年报。云里面的雨带、眼墙厚薄、闪电和海浪是模型画的。从太空看时光从低处照来，是为了看清起伏。云转动的速度比真实快几十倍。切开以后，高度放大 3 倍，空气绕的圈数也画少了。",
-            "en": "The shape of the cloud disc, the height of its top and the size of the eye come from NASA satellite data of 17 October 2010. Wind and pressure come from published studies and reports. The rain bands, the thickness of the eyewall, the lightning and the waves are modelled. From space the sun is set low to show the relief. The clouds turn tens of times faster than life. In the cut, height is drawn three times taller and the air circles fewer times than it really does."
+            "zh": "云盘的形状、云顶高度和风眼大小，来自 NASA 卫星 2010 年 10 月 17 日的观测，风速和气压来自公开的研究与年报。云里面的雨带、眼墙厚薄和闪电是模型画的。海浪按风速实时算出来，用的是有限风区的公式，真实的台风浪可能更高。风雨声、浪声和雷声由 AI 生成，不是现场录音；雷声按 1 公里约 3 秒晚到。从太空看时光从低处照来，是为了看清起伏。云转动的速度比真实快几十倍。切开以后，高度放大 3 倍，空气绕的圈数也画少了。",
+            "en": "The shape of the cloud disc, the height of its top and the size of the eye come from NASA satellite data of 17 October 2010. Wind and pressure come from published studies and reports. The rain bands, the thickness of the eyewall and the lightning are modelled. The waves are computed live from the wind speed with a formula for a limited stretch of sea, and real typhoon waves can be higher. Wind, rain, waves and thunder were made with AI and are not field recordings. Thunder arrives about three seconds late for each kilometre. From space the sun is set low to show the relief. The clouds turn tens of times faster than life. In the cut, height is drawn three times taller and the air circles fewer times than it really does."
           }
         },
         {
@@ -1999,6 +2010,17 @@
             "en": "Emanuel (2012) — How storms intensify"
           },
           "url": "https://doi.org/10.1175/JAS-D-11-0177.1"
+        },
+        {
+          "label": {
+            "zh": "Hasselmann 等（1973）— 北海海浪联合观测（JONSWAP）",
+            "en": "Hasselmann et al. (1973) — Joint North Sea Wave Project (JONSWAP)"
+          },
+          "url": "https://repository.tudelft.nl/record/uuid:f204e188-13b9-49d8-a6dc-4fb7c20562fc",
+          "note": {
+            "zh": "海浪的大小和长短按这套波谱计算。",
+            "en": "The size and length of the waves follow this spectrum."
+          }
         },
         {
           "label": {

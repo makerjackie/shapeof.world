@@ -73,7 +73,7 @@ describe('Insights analytics model', () => {
     const data = await buildDashboardData(query, 7)
 
     expect(data.worlds.map((world) => [world.id, world.title, world.retired])).toEqual([
-      ['solar-system', '太阳系模拟', false],
+      ['solar-system', '太阳系全家福', false],
       ['black-hole', expect.stringMatching(/黑洞/u), true],
       ['never-catalogued', 'never-catalogued', true],
     ])

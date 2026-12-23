@@ -127,7 +127,7 @@ export function SiteHeader() {
                 aria-controls={panelId}
                 onClick={() => { setNavigationOpen(false); setCommunityOpen((open) => !open) }}
               >
-                <UsersThree aria-hidden="true" weight="thin" />
+                <UsersThree aria-hidden="true" weight="regular" />
                 <span>{t('nav.community')}</span>
               </button>
               {communityOpen && (

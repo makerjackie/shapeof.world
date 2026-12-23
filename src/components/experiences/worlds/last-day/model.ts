@@ -125,7 +125,7 @@ export const unspread = (t: number, max: number, power = 3) => clamp(t / max) **
 // --- The crater -------------------------------------------------------------
 /**
  * Height of the ground (km) by distance from the middle, at moments after the impact. Drawn after the simulations in
- * Morgan 2016 and Collins 2020: a hole about 30 km deep and 100 km across in the first minute, a floor that
+ * Morgan 2016 and Collins 2020 (depth: Christeson 2009): a hole about 30 km deep and 100 km across in the first minute, a floor that
  * rebounds higher than Everest, and a wide, nearly flat basin with a ring of hills after ten. Heights between are fitted.
  */
 export const CRATER_R = [0, 9, 18, 28, 38, 48, 56, 70, 88, 110, 145] as const

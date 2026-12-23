@@ -511,7 +511,9 @@ html[lang^='zh'] .site-search-footer { letter-spacing: .04em; text-transform: no
 .footer-group { display: flex; flex-direction: column; align-items: flex-start; }
 .footer-group h2 { margin: 0 0 12px; font-family: var(--sans); font-size: var(--fs-support); font-weight: 600; line-height: 1.5; }
 .footer-group a { display: inline-flex; align-items: center; min-height: 44px; font-size: var(--fs-support); line-height: 1.5; color: var(--site-on-dark-muted); }
-.footer-social { display: flex; gap: 20px; }
+.footer-group .wechat-id { color: var(--site-on-dark-muted); font-size: var(--fs-support); line-height: 1.5; }
+.footer-group .wechat-id:hover { color: var(--site-on-dark); }
+.footer-group .wechat-id b { font-weight: inherit; }
 .site-footer a:hover { color: var(--site-on-dark); text-decoration: underline; text-underline-offset: 4px; }
 .site-footer a:focus-visible { outline: 2px solid var(--site-accent); outline-offset: 4px; }
 .site-footer .footer-meta { grid-column: 1 / -1; display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px 24px; padding-top: 20px; border-top: 1px solid rgba(255,255,255,.18); color: var(--site-on-dark-muted); font-size: var(--fs-support); }
@@ -967,12 +969,12 @@ html[lang^='zh'] .experience-copy h1 {
   align-items: center;
   justify-content: center;
   padding: 0;
-  color: rgba(246, 241, 232, 0.78);
+  color: rgba(246, 241, 232, 0.92);
   border: 0;
   border-radius: 50%;
   background: transparent;
   cursor: pointer;
-  opacity: 0.72;
+  opacity: 0.9;
   transition: opacity 160ms ease, background 160ms ease, color 160ms ease;
 }
 .experience-header-icon:hover,
@@ -991,6 +993,12 @@ html[lang^='zh'] .experience-copy h1 {
   width: 20px;
   height: 20px;
   flex: none;
+}
+/* Clouds and snow can sit right behind the bar, so the icons carry their own shade.
+   Worlds on light paper use dark icons and need none. */
+.experience-page:is([data-world-id='periodic-table'], [data-world-id='standard-model'], [data-world-id='ink-landscape']) { --experience-icon-shadow: 0 0 0 transparent; }
+.experience-header :is(.experience-header-icon, .locale-toggle) svg {
+  filter: drop-shadow(var(--experience-icon-shadow, 0 0 3px rgba(0, 0, 0, 0.7)));
 }
 /* 左上角 wordmark：Logo + 站名；右上角才是纯 icon 工具 */
 .experience-header .experience-brand {
@@ -1047,7 +1055,8 @@ html[lang^='zh'] .experience-copy h1 {
   border: 0;
   border-radius: 50%;
   background: transparent;
-  opacity: 0.72;
+  color: rgba(246, 241, 232, 0.92);
+  opacity: 0.9;
 }
 .experience-header .locale-toggle:hover,
 .experience-header .locale-toggle:focus-visible {

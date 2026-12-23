@@ -17,7 +17,6 @@ describe('ExperiencePanel material seam', () => {
   const panel = read('./styles/ExperiencePanel.css')
   const freebar = read('./styles/Freebar.css')
   const guide = read('./styles/GuideTour.css')
-  const solar = read('./worlds/solar-system/styles/SolarSystem.css')
   const blackHoleFlyby = read('./worlds/black-hole-flyby/styles/BlackHoleFlyby.css')
 
   it('loads one shared material module before the Freebar layout module', () => {
@@ -49,7 +48,7 @@ describe('ExperiencePanel material seam', () => {
   })
 
   it('themes each pilot once at the world root', () => {
-    for (const source of [solar, blackHoleFlyby]) {
+    for (const source of [blackHoleFlyby]) {
       expect(source).toContain('--experience-panel-surface:')
       expect(source).toContain('--experience-panel-border:')
       expect(source).toContain('--experience-panel-shadow:')
@@ -58,7 +57,7 @@ describe('ExperiencePanel material seam', () => {
   })
 
   it('keeps legacy high-opacity panel skins off the shared shell', () => {
-    for (const source of [solar, blackHoleFlyby]) {
+    for (const source of [blackHoleFlyby]) {
       expect(source).toContain('--experience-panel-surface:')
       expect(source).not.toContain('--freebar-surface:')
       expect(source).toContain('--experience-panel-border:')

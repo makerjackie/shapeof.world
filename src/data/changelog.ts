@@ -24,6 +24,33 @@ export type ChangelogRelease = {
 
 export const changelogReleases: readonly ChangelogRelease[] = [
   {
+    id: '2026-12-23-solar-system',
+    date: '2026-12-23',
+    title: '太阳系翻新：全家福，真距离，谁离地球最近',
+    titleEn: 'Solar System rebuilt: a family portrait, true distances, and the nearest planet',
+    body: '太阳和八颗行星按真实大小站在一起，可以逐颗飞近看地表和光环。换成真实距离，再用光速飞，就知道太阳系有多空。最后快进 8 年，数数平均离地球最近的是谁。',
+    bodyEn: 'The Sun and eight planets stand together at their real sizes, and you can fly up to each surface and ring. Switch to true distances and travel at light speed to feel how empty it is. Then run 8 years forward and count which planet is nearest to Earth on average.',
+    worldIds: ['solar-system'],
+    majorUpdateWorldIds: ['solar-system'],
+  },
+  {
+    id: '2026-12-23-typhoon-sea',
+    date: '2026-12-23',
+    title: '飞进台风眼：贴着巨浪冲进去，还有了风雨声',
+    titleEn: 'Into the eye of a typhoon: skim the waves, and hear the storm',
+    body: '多了一段贴着海面的飞行，浪随风速实时变化。戴上耳机，能听到风、雨、浪和雷，进到风眼就安静下来。',
+    bodyEn: 'The flight now drops low over the sea, where the waves grow with the wind. With headphones you hear wind, rain, sea and thunder, and then the quiet of the eye.',
+    worldIds: ['typhoon-eye'],
+  },
+  {
+    id: '2026-12-23-header',
+    date: '2026-12-23',
+    title: '资料来源一点就到，也更容易找到作者',
+    titleEn: 'Sources are one tap away, and so is the author',
+    body: '每个世界的顶栏都有了资料按钮，点开就能看到依据和出处。想合作或进交流群，在菜单和页脚都能找到联系方式。',
+    bodyEn: 'Every world now has a sources button in its top bar, showing what it is based on. The menu and the footer tell you how to reach the author on X.',
+  },
+  {
     id: '2026-12-23-last-day',
     date: '2026-12-23',
     title: '新世界：恐龙灭绝那一天',

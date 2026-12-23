@@ -16,7 +16,7 @@
 }
 .wk canvas { display: block; touch-action: none; }
 .wk::before { content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none; }
-.wk[data-shade='side']::before { background: linear-gradient(90deg, rgba(2, 6, 13, .7), rgba(4, 9, 15, .3) 26%, transparent 53%), linear-gradient(0deg, rgba(1, 5, 10, .82), transparent 34%); }
+.wk[data-shade='side']::before { background: linear-gradient(180deg, rgba(2, 6, 13, .5), transparent 104px), linear-gradient(90deg, rgba(2, 6, 13, .7), rgba(4, 9, 15, .3) 26%, transparent 53%), linear-gradient(0deg, rgba(1, 5, 10, .82), transparent 34%); }
 .wk[data-shade='ends']::before { background: linear-gradient(0deg, rgba(2, 8, 19, .76), transparent 31%, transparent 70%, rgba(2, 7, 20, .6)); }
 .experience-page[data-overlays-hidden='true'] .wk::before { display: none; }
 

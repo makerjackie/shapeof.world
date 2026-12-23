@@ -323,7 +323,6 @@ describe('Freebar', () => {
   it('keeps migrated high-density worlds on the shared disclosure policy', () => {
     const worlds = [
       'BoidsFlocking',
-      'SolarSystem',
     ]
 
     for (const world of worlds) {
@@ -335,16 +334,7 @@ describe('Freebar', () => {
     }
   })
 
-  it('declares no more than five primary controls for the four new migrations', () => {
-    /** SolarSystem keeps playback and both reference frames primary; the phone tray adapts to its measured height. */
-    const solar = worldSource('SolarSystem')
-    expect(solar).toContain('primaryControlBudget={3}')
-    expect(solar).toContain('secondaryDefault="auto"')
-    expect(solar).toContain('mobileDensity="comfortable"')
-    expect(solar).toContain('className="ss-tools-strip"')
-    expect(solar).not.toContain('className="ss-tools-utility"')
-    expect(solar).not.toContain('<FreebarTabs')
-
+  it('keeps the Rainbow pilot to a few primary controls and one plain tray', () => {
     /** Rainbow is the simple pilot: its secondary tray has no category rail. */
     const rainbow = worldSource('Rainbow')
     expect(rainbow).toContain('primaryControlBudget={3}')

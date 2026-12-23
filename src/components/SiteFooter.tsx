@@ -34,12 +34,10 @@ export function SiteFooter() {
           <Link to="/about">{t('nav.about')}</Link>
           <Link to="/collaborate">{t('collaborate.navLabel')}</Link>
           <Link to="/feedback">{t('feedback.title')}</Link>
-          <div className="footer-social">
-            <a href={SOURCE_REPOSITORY_URL} target="_blank" rel="noreferrer">GitHub</a>
-            {locale === 'zh'
-              ? <WechatId />
-              : <a href={AUTHOR_X_URL} aria-label={t('nav.authorX')} target="_blank" rel="noreferrer">X {AUTHOR_X_HANDLE}</a>}
-          </div>
+          {locale === 'zh'
+            ? <WechatId />
+            : <a href={AUTHOR_X_URL} aria-label={t('nav.authorX')} target="_blank" rel="noreferrer">X {AUTHOR_X_HANDLE}</a>}
+          <a href={SOURCE_REPOSITORY_URL} target="_blank" rel="noreferrer">GitHub</a>
         </div>
       </nav>
       <div className="footer-meta">

@@ -35,7 +35,7 @@ export default {
     renderer: 'solar-system',
     experiencePolicy: {
       entryMode: 'direct',
-      shellMode: 'standard',
+      shellMode: 'minimal',
     },
     duration: 600,
     evidence: 'modeled',
