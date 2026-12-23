@@ -24,6 +24,15 @@ export type ChangelogRelease = {
 
 export const changelogReleases: readonly ChangelogRelease[] = [
   {
+    id: '2026-12-24-older-worlds',
+    date: '2026-12-24',
+    title: '三十多个老世界，换上了同一套界面',
+    titleEn: 'Thirty older worlds now share one set of controls',
+    body: '标题、按钮、滑杆和读数都和新世界一个样，手机上不再互相压住。果蝇、月球旅行和光速有了同一条进度条，想看哪段就拖到哪段。',
+    bodyEn: 'Titles, buttons, sliders and readings now match the new worlds, and no longer cover each other on phones. The fly, the trip to the Moon and the speed of light share one timeline: drag it to any moment you like.',
+    worldIds: ['flybody', 'moon-voyage', 'light-speed'],
+  },
+  {
     id: '2026-12-23-qingming-sound',
     date: '2026-12-23',
     title: '清明上河图：河水静下来了，街上热闹起来了',
