@@ -7,7 +7,7 @@ English pages add /en before the path, for example /en/tiangong. Pages may be qu
 ## Worlds
 
 - [太阳喷出的粒子，为什么在两极变成光帘？ / Why do particles from the Sun turn into curtains of light at the poles?](https://shapeof.world/aurora): Watch the solar wind hit Earth’s magnetosphere: particles pour along field lines into the poles and light up a rippling green curtain.
-- [掠过黑洞边缘的星空 / The sky on a flyby past a black hole](https://shapeof.world/black-hole-flyby): Approach through a sea of stars, hover by a blazing ring, then fly past and watch the black hole recede to a golden point.
+- [看清一个黑洞 / A black hole, in focus](https://shapeof.world/black-hole-flyby): The light standing over it is really a flat disc. Make light go straight and watch it fall.
 - [三条局部规则形成鸟群运动 / Three local rules produce flocking behavior](https://shapeof.world/boids-flocking): Each bird does just three things: avoid collisions, follow the flow, and stay with the group. The whole flock turns together.
 - [蝴蝶效应：吸引子的美妙 / Butterfly Effect: The Beauty of Attractors](https://shapeof.world/butterfly-effect): A gold and a cyan light follow the very same equations, starting only 0.000001 apart—watch them tear into two futures on glowing butterfly wings.
 - [梵高画框外的街道，通向哪里？ / Where does the street beyond Van Gogh’s frame lead?](https://shapeof.world/cafe-terrace): Walk among tables in warm lamplight, turn into an alley and look back over the rooftops.

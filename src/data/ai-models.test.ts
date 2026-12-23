@@ -59,11 +59,9 @@ describe('AI model collections', () => {
     }
   })
 
-  it('keeps the vendored black-hole flyby credited to its open-source project', () => {
-    expect(getWorld('black-hole-flyby')?.provenance).toEqual({
-      origin: 'open-source-adaptation',
-      sourceProject: 'Eric Bruneton Black Hole Shader',
-      sourceUrl: 'https://github.com/ebruneton/black_hole_shader',
-    })
+  it('keeps Eric Bruneton credited for the spaceship near the black hole', () => {
+    // The black hole itself is drawn by our own renderer now; the ship is still his.
+    expect(getWorld('black-hole-flyby')?.provenance).toEqual({ origin: 'human-led' })
+    expect(getWorld('black-hole-flyby')?.sources.map((source) => source.url)).toContain('https://github.com/ebruneton/black_hole_shader')
   })
 })

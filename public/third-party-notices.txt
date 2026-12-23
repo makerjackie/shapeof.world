@@ -122,8 +122,7 @@ d3-hierarchy 3.1.2
   License: ISC (full text below)
 
 Eric Bruneton Black Hole Shader — BSD-3-Clause
-  Files: /vendor/black-hole/ (real-time relativistic black hole demo)
-  Renders the black hole flyby world; project-generated background sky (scripts/generate-black-hole-sky.mjs).
+  Spaceship mesh and textures of the black hole world.
   Source: https://github.com/ebruneton/black_hole_shader
   Full license: /assets/oss-source/LICENSE-black-hole-shader.txt
 

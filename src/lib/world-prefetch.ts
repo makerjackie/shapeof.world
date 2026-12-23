@@ -4,22 +4,6 @@ const loadWorldExperiencePrefetch = createClientOnlyFn(() =>
   import('~/lib/world-experience-prefetch.client'),
 )
 
-const blackHoleWarmAssets = [
-  '/vendor/black-hole/demo.html',
-  '/assets/black-hole/deflection.gz',
-  '/assets/black-hole/doppler.gz',
-  '/assets/black-hole/inverse_radius.gz',
-  '/assets/black-hole/black_body.gz',
-  '/assets/black-hole/sky/pos-x-4-0-0.gz',
-  '/assets/black-hole/sky/neg-x-4-0-0.gz',
-  '/assets/black-hole/sky/pos-y-4-0-0.gz',
-  '/assets/black-hole/sky/neg-y-4-0-0.gz',
-  '/assets/black-hole/sky/pos-z-4-0-0.gz',
-  '/assets/black-hole/sky/neg-z-4-0-0.gz',
-] as const
-
-let blackHoleWarmStarted = false
-
 type NavigatorWithConnection = Navigator & {
   connection?: {
     effectiveType?: string
@@ -113,13 +97,6 @@ function warmWorldNow(worldId: string): void {
     void loadWorldExperiencePrefetch()?.then((module) => {
       module.prefetchWorldExperience(worldId)
     }).catch(() => undefined)
-  }
-
-  if (worldId !== 'black-hole-flyby' || blackHoleWarmStarted || shouldAvoidWarmup()) return
-  blackHoleWarmStarted = true
-
-  for (const asset of blackHoleWarmAssets) {
-    void fetch(asset, { credentials: 'same-origin' }).catch(() => undefined)
   }
 }
 

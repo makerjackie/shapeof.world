@@ -86,12 +86,13 @@ designed textures, not scientific or location recordings. 音频来源逐条记�
 
 ## 18. Black-hole flyby
 
-- Renderer: [Eric Bruneton Black Hole Shader](https://github.com/ebruneton/black_hole_shader/tree/e72b3f293409893a6fa25528b29572c96fc57f57), BSD-3-Clause, with the local runtime in `public/vendor/black-hole/` and its source subset in `vendor/black-hole-shader/`.
-- Model: [Bruneton (2020), arXiv:2010.08735](https://arxiv.org/abs/2010.08735), a non-rotating Schwarzschild black hole with precomputed curved-ray tables, relativistic Doppler/beaming effects, and a simplified infinitely thin accretion disc. It is a visualization model, not a numerical magnetohydrodynamic disc simulation or an observation of a specific black hole.
-- Background sky: original procedural generation by `scripts/generate-black-hole-sky.mjs`, fixed seed `0x5eeda17c`. Stars are independently sampled spherical positions; a tilted galaxy band, bulge and fractal dust absorption are synthetic. Temperature colors use the upstream BSD `black_body.dat`. No third-party star catalogue, photograph, sky-map texture, real constellation or identified nebula is reproduced.
-- Calibration retains only global scalar radiance/occupancy/color statistics from the historical reference; no reference coordinates, tiles or spatially derived image are copied. The generator's ordinary run has no catalogue input or network dependency. Summary statistics and output hashes: `scripts/black-hole-sky-statistics.json`.
-- Audio: `black-hole-flyby-audio.ts` synthesizes oscillators and a generated-noise reverb with Web Audio; no recording, sample or downloaded audio is used by this module. It is an artistic soundtrack, not sound recorded in space.
-- Posters: captures and crops of this world's newly generated sky in the live renderer; the historical sky posters are not reused. Detailed asset origins, dates, checksums and limits: [SOURCE.md](src/components/experiences/worlds/black-hole-flyby/SOURCE.md) and [runtime NOTICE](public/vendor/black-hole/NOTICE.md).
+- Renderer: written for this project. Every light ray is integrated outside a non-rotating (Schwarzschild) black hole, [Carroll, chapter 7, gr-qc/9712019](https://arxiv.org/abs/gr-qc/9712019). The disc is idealized as thin, 3 to 12 black-hole radii; its colour, streaks and turning speed are illustrative. It is not a fluid simulation and not an observation.
+- Opening picture: the project's own render blurred to the 20 microarcsecond sharpness of the 2019 image of M87 ([Event Horizon Telescope, arXiv:1906.11238](https://arxiv.org/abs/1906.11238)). The published photograph is not used. The mass on board the ship, 6.5 billion suns, is from the same paper.
+- Milky Way (`/assets/black-hole-flyby/v1/`): derived from [ESO/S. Brunier `eso0932a`](https://www.eso.org/public/images/eso0932a/) and [ESO/S. Guisard (www.eso.org/~sguisard) `eso0934a`](https://www.eso.org/public/images/eso0934a/), both [CC BY 4.0](https://www.eso.org/public/outreach/copyright/), modified: bright stars separated into a list, the rest regraded, the two pictures aligned and joined. The full credit stays on screen in that view. This is not project-owned CC BY-NC content.
+- Spaceship: mesh and textures by [Eric Bruneton](https://github.com/ebruneton/black_hole_shader/tree/e72b3f293409893a6fa25528b29572c96fc57f57), BSD-3-Clause.
+- Shape checked against [NASA Goddard / Jeremy Schnittman's accretion disk visualization](https://science.nasa.gov/svs/black-hole-accretion-disk-visualization/); no NASA image is used.
+- Audio: `black-hole-flyby-audio.ts` synthesizes everything with Web Audio; no recording or sample. It is not sound recorded in space.
+- Posters: captures of this world. Details and limits: [SOURCE.md](src/components/experiences/worlds/black-hole-flyby/SOURCE.md).
 
 ## 18a. Cosmic scale stills
 

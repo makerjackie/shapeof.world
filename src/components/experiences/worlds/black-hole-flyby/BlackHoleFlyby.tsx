@@ -1,718 +1,331 @@
-import './styles/BlackHoleFlyby.css'
-
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { FilmStrip, Pause, Play, SpeakerHigh, SpeakerSlash } from '@phosphor-icons/react'
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
+import { Aperture, ArrowCounterClockwise, ArrowDown, ArrowRight, ArrowUp, Eye, Info, MagnifyingGlassMinus, PaintBrush, Planet, RocketLaunch, SlidersHorizontal, Sparkle } from '@phosphor-icons/react'
 
 import type { ExperienceControls } from '~/components/ExperienceShell'
-import { Freebar, FreebarTabs } from '~/components/experiences/Freebar'
-import { GhostHint } from '~/components/experiences/GhostHint'
-import {
-  GuideTour,
-  replayGuide,
-  type GuideStep,
-} from '~/components/experiences/GuideTour'
-import { useStoryFreeMode } from '~/components/experiences/useStoryFreeMode'
+import { useArrivedFromShare, useIncomingShareState, useShareableState, useShareCapture } from '~/components/experiences/useShareableState'
+import { Action, Card, Hint, ModeBar, Slider, Tabs, Tool, Tools, Transport, WorldStage, WorldTitle } from '~/components/experiences/world-kit'
+import { useI18n } from '~/i18n'
 import { useExperienceI18n } from '~/i18n/experience'
-
+import { readBoolean, readNumber, readOption } from '~/lib/share-state'
+import { useSiteBgm } from '~/lib/site-bgm'
+import { observeWorldReducedMotion, worldPrefersReducedMotion } from '~/lib/world-motion'
+import farStill from './assets/still-far.webp?url'
+import flatStill from './assets/still-flat.webp?url'
+import nearStill from './assets/still-near.webp?url'
+import skyStill from './assets/still-sky.webp?url'
 import { createFlybyAudio, type FlybyAudio } from './black-hole-flyby-audio'
+import { Director, GAS_RATE, HOVER, legs, looks, modes, passNearest, spots, type Dials, type Leg, type Look, type ModeId, type News, type Wish } from './director'
+import { hoverClock, SUNS, weightAt } from './orbit'
+import { extraPerHour, daysPerSecond, hoverAt, hoverShare, tidy } from './readout'
+import type { Spots } from './trace'
+import './styles/BlackHoleFlyby.css'
 
-type OrbitState = 'stopped' | 'playing' | 'paused'
-type JourneyPhase = 'approach' | 'periapsis' | 'departure'
-type FlybyToolTab = 'optics' | 'camera'
+/** Milky Way pictures and the star list. Large, so they come from the asset store and only when that view opens. */
+const FOLDER = '/assets/black-hole-flyby/v1/'
 
-type BlackHoleStats = {
-  radiusKm: number
-  distanceKm: number
-  speedC: number
-  timeDilation: number
-  localTime: number
-  earthTime: number
-  gForceG: number
-  discTemperature: number
-  lensing: boolean
-  doppler: boolean
-  rocket: boolean
-  timeScale: number
-  journeyPhase: JourneyPhase | null
-  journeyProgress: number | null
-  state: OrbitState
-  moving: boolean
-  viewIndex: number
-  cameraYaw: number
-  cameraPitch: number
-}
-
-type BlackHoleBridge = {
-  applyScene: (index: number) => BlackHoleStats
-  getStats: () => BlackHoleStats
-  pause: () => BlackHoleStats
-  play: () => BlackHoleStats
-  restart: () => BlackHoleStats
-  setDiscTemperature: (kelvin: number) => BlackHoleStats
-  setDoppler: (enabled: boolean) => BlackHoleStats
-  setLensing: (enabled: boolean) => BlackHoleStats
-  setRocket: (enabled: boolean) => BlackHoleStats
-  setTimeScale: (scale: number) => BlackHoleStats
-  setView: (index: number) => BlackHoleStats
-}
-
-type BlackHoleWindow = Window & {
-  OneWorldBlackHole?: BlackHoleBridge
-}
-
-/** demoIndex 对应 vendored Eric Bruneton demo 中的精选场景。 */
-const scenes = [
-  {
-    key: 'far',
-    demoIndex: 0,
-    baseIntensity: 0.14,
-    label: '远观',
-    title: '黑洞周围那圈光，是从哪来的？',
-    lead: '点“假如光走直线”，看盘本来的样子。',
-    body: '顶上和底下那两道光弧，都是盘的背面：它的光绕过黑洞，弯进了你的眼睛。盘没有弯，弯的是光。',
-    durationMs: 6_800,
-  },
-  {
-    key: 'near',
-    demoIndex: 3,
-    baseIntensity: 0.26,
-    label: '近看',
-    title: '越靠近黑洞，你的时间走得越慢',
-    lead: '看下方：你每过 1 小时，远方的钟会多走一截。',
-    body: '悬停在这里要一直开着发动机。你过 1 小时，远方的钟会多走一截；朝你转过来的那侧盘，也更亮、更偏蓝。',
-    durationMs: 6_800,
-  },
-  {
-    key: 'flyby',
-    demoIndex: 2,
-    baseIntensity: 0.34,
-    label: '掠过',
-    title: '关掉发动机，让黑洞把你甩过去',
-    lead: '熄火后自由下落。拖动画面，换个方向看。',
-    body: '熄火后飞船自由下落，沿着时空里最“直”的路滑过黑洞。拖动画面，可以换个方向追着看。',
-    durationMs: 7_000,
-  },
-  {
-    key: 'journey',
-    demoIndex: 4,
-    baseIntensity: 0.38,
-    label: '飞越',
-    title: '从深空飞来，转个弯，再飞回深空',
-    lead: '靠近、转弯、远去，直到黑洞缩成一点光。',
-    body: '这条路线不会被黑洞吞掉：先落向它，在最近处转弯，再一路远去，直到它缩成一点光。',
-    durationMs: 8_000,
-  }
-] as const
-
-const viewLabels = ['侧舷', '正视', '俯看', '前向', '回望'] as const
-const journeyPhaseLabels: Record<JourneyPhase, string> = {
-  approach: '飞近黑洞',
-  periapsis: '贴近掠过',
-  departure: '飞向深空',
-}
-
-const temperatureMin = 2_000
-const temperatureMax = 8_000
-/** 距离刻度：从视界（1 倍半径）到飞越终点（100 倍半径），对数刻度。 */
-const railMaxRadius = 100
-/** 正视镜头下黑洞中心在画面中的竖直位置（画面高度的比例）。 */
-const calloutCenterY = 0.495
-
-function compactNumber(value: number, locale: string) {
-  if (!Number.isFinite(value)) return '—'
-  return new Intl.NumberFormat(locale, {
-    notation: value >= 10_000 ? 'compact' : 'standard',
-    maximumFractionDigits: value >= 1000 ? 1 : 0,
-  }).format(value)
-}
-
-/**
- * 时间比 → “你过 1 小时，远方多过多久”。只是同一个模型数值换一种说法。
- * 中英文各自拼好（英文分支不经过词典）。
- */
-function extraPerHour(timeDilation: number, en: boolean) {
-  const seconds = Math.max(0, (timeDilation - 1) * 3_600)
-  if (!Number.isFinite(seconds)) return '—'
-  const units = en
-    ? { lt1: 'under 1 s', h: ' h ', min: ' min', minS: ' min ', s: ' s' }
-    : { lt1: '不到 1 秒', h: ' 小时 ', min: ' 分', minS: ' 分 ', s: ' 秒' }
-  if (seconds < 1) return units.lt1
-  const whole = Math.round(seconds)
-  if (whole < 60) return String(whole) + units.s
-  if (whole < 3_600) return String(Math.floor(whole / 60)) + units.minS + String(whole % 60) + units.s
-  const minutes = Math.round(whole / 60)
-  return String(Math.floor(minutes / 60)) + units.h + String(minutes % 60) + units.min
-}
-
-type Callout = {
-  key: string
-  /** 指向的点：相对黑洞中心，单位是画面高度。 */
-  ax: number
-  ay: number
-  /** 文字的位置：同上。 */
-  lx: number
-  ly: number
-  /** right：文字从锚点向右展开；center：文字居中压在锚点上。 */
-  side: 'right' | 'center'
-  title: string
-  note?: string
-}
-
-/**
- * 只在“远观”且镜头正对、未被拖动时显示。位置按 vendored demo 在正视镜头下
- * 的成像量出来（黑洞影子半径约为画面高度的 7%），镜头一动就隐藏。
- */
-const lensedCallouts: Array<Callout> = [
-  { key: 'top', ax: 0.035, ay: -0.112, lx: 0.1, ly: -0.2, side: 'right', title: '盘的背面', note: '光从黑洞上方绕过来' },
-  { key: 'bottom', ax: 0.03, ay: 0.104, lx: 0.09, ly: 0.175, side: 'right', title: '还是盘的背面', note: '这次从下方绕过来' },
-  { key: 'front', ax: -0.15, ay: 0.012, lx: -0.2, ly: 0.075, side: 'right', title: '盘的正面', note: '离你最近的一段' },
-  { key: 'shadow', ax: 0, ay: -0.036, lx: 0, ly: -0.036, side: 'center', title: '影子' },
-]
-const straightCallouts: Array<Callout> = [
-  { key: 'disc', ax: -0.13, ay: 0.004, lx: -0.21, ly: -0.1, side: 'right', title: '盘其实是一张薄薄的平盘', note: '背面被黑洞挡住了' },
-  { key: 'hole', ax: 0.02, ay: -0.02, lx: 0.08, ly: -0.15, side: 'right', title: '黑洞本身', note: '没有弯光，它只有这么大' },
-]
-
-function getBridge(frame: HTMLIFrameElement | null) {
-  return (frame?.contentWindow as BlackHoleWindow | null)?.OneWorldBlackHole
-}
+const legWords: Record<Leg, string> = { hover: '悬停', drift: '熄火', pass: '飞越' }
+const lookWords: Record<Look, string> = { front: '看黑洞', side: '侧舷', above: '俯看', ahead: '前方', behind: '回望' }
+const quiet = (value: number) => Math.round(value * 100) / 100
 
 export function BlackHoleFlyby({ controls }: { controls: ExperienceControls }) {
   const tx = useExperienceI18n()
-  const rootRef = useRef<HTMLDivElement>(null)
-  const frameRef = useRef<HTMLIFrameElement>(null)
-  const controlsRef = useRef(controls)
-  const audioRef = useRef<FlybyAudio | null>(null)
-  const musicTouchedRef = useRef(false)
-  const [ready, setReady] = useState(false)
-  const { storyMode, enterFree: returnToFree, enterStory } = useStoryFreeMode('black-hole-flyby')
-  const [sceneIndex, setSceneIndex] = useState(0)
-  const [viewIndex, setViewIndex] = useState(1)
-  const [toolTab, setToolTab] = useState<FlybyToolTab>('optics')
-  const [stats, setStats] = useState<BlackHoleStats>()
-  const [musicOn, setMusicOn] = useState(false)
-  const [stageSize, setStageSize] = useState({ width: 0, height: 0 })
-  controlsRef.current = controls
-
-  useEffect(() => {
-    const root = rootRef.current
-    if (!root || typeof ResizeObserver === 'undefined') return
-    const observer = new ResizeObserver(([entry]) => {
-      const { width, height } = entry.contentRect
-      setStageSize((prev) => (prev.width === width && prev.height === height ? prev : { width, height }))
-    })
-    observer.observe(root)
-    return () => observer.disconnect()
-  }, [])
-
-  function startMusicOnFirstGesture() {
-    if (musicTouchedRef.current) return
-    if (!audioRef.current) audioRef.current = createFlybyAudio()
-    if (!audioRef.current.running) setMusicOn(audioRef.current.toggle())
-  }
-
-  const applyScene = useCallback((index: number, registerInteraction = true) => {
-    const bridge = getBridge(frameRef.current)
-    const next = Math.max(0, Math.min(scenes.length - 1, index))
-    setSceneIndex(next)
-    setToolTab(next >= 2 ? 'camera' : 'optics')
-    if (bridge) {
-      const nextStats = bridge.applyScene(scenes[next].demoIndex)
-      setStats(nextStats)
-      setViewIndex(nextStats.viewIndex)
+  const en = useI18n().locale === 'en'
+  const incoming = useIncomingShareState()
+  const arrived = useArrivedFromShare()
+  const [calm, setCalm] = useState(worldPrefersReducedMotion)
+  const [wish, setWish] = useState<Wish>(() => {
+    const mode = readOption(incoming, 'mode', modes, 'photo')
+    return {
+      mode, spot: readOption(incoming, 'spot', spots, 'near'), tint: readBoolean(incoming, 'tint', false),
+      leg: readOption(incoming, 'leg', legs, 'hover'), hover: readNumber(incoming, 'r', 9.5, HOVER), playing: mode === 'ship' && readOption(incoming, 'leg', legs, 'hover') === 'drift' && !worldPrefersReducedMotion(), pace: 1,
+      look: readOption(incoming, 'look', looks, 'front'), rocket: readBoolean(incoming, 'ship', true), colourShift: readBoolean(incoming, 'shift', true), warmth: readNumber(incoming, 'warmth', 1, { min: .8, max: 2.4 }),
+      gone: false, opening: mode === 'photo' && readNumber(incoming, 'at', 0, { min: 0, max: 1 }) === 0,
     }
-    if (registerInteraction) {
-      controlsRef.current.registerInteraction()
-      startMusicOnFirstGesture()
+  })
+  const [dials, setDials] = useState<Dials>(() => ({ at: readNumber(incoming, 'at', 0, { min: 0, max: 1 }), bend: readNumber(incoming, 'bend', 1, { min: 0, max: 1 }), along: readNumber(incoming, 'along', 0, { min: 0, max: 1 }) }))
+  const [news, setNews] = useState<News | null>(null)
+  /** The visitor has seen the ring fall flat. */
+  const [flattened, setFlattened] = useState(dials.bend < .1)
+  /** Where the bending is heading by itself, after a press of the button. */
+  const [heading, setHeading] = useState<0 | 1 | null>(null)
+  const [panel, setPanel] = useState<'info' | 'tune' | null>(null)
+  const [sky, setSky] = useState<'waiting' | 'shown' | 'failed'>('waiting')
+  const [failed, setFailed] = useState(false)
+  const [size, setSize] = useState({ width: 0, height: 0 })
+  const box = useRef<HTMLDivElement>(null), gasCanvas = useRef<HTMLCanvasElement>(null), skyCanvas = useRef<HTMLCanvasElement>(null)
+  const director = useRef<Director | null>(null), sound = useRef<FlybyAudio | null>(null)
+  const first = useRef({ wish, dials }), touched = useRef(arrived)
+  const { mode, leg, spot } = wish
+
+  useShareableState({
+    state: {
+      mode,
+      ...(mode === 'photo' ? { at: quiet(dials.at) } : mode === 'ring' ? { spot, bend: quiet(dials.bend), tint: wish.tint } : {}),
+      ...(mode === 'ship' ? { leg, look: wish.look, ship: wish.rocket, shift: wish.colourShift, warmth: quiet(wish.warmth), ...(leg === 'hover' ? { r: quiet(wish.hover) } : leg === 'pass' ? { along: quiet(dials.along) } : {}) } : {}),
+    },
+  })
+  useShareCapture(useCallback(() => director.current?.snapshot() ?? null, []))
+
+  const ask = useCallback((next: Partial<Wish>) => setWish(was => ({ ...was, ...next })), [])
+  const dial = useCallback((next: Partial<Dials>) => { setHeading(null); director.current?.dial(next); setDials(was => ({ ...was, ...next })) }, [])
+
+  useEffect(() => observeWorldReducedMotion(() => setCalm(worldPrefersReducedMotion())), [])
+
+  useEffect(() => {
+    const small = window.matchMedia('(pointer: coarse)').matches || window.innerWidth <= 720
+    let made: Director
+    try { made = new Director(gasCanvas.current!, skyCanvas.current!, first.current.wish, first.current.dials, FOLDER, small) } catch (error) { console.warn('black hole', error); setFailed(true); return }
+    director.current = made
+    made.onNews = next => {
+      setNews(next)
+      setDials(was => was.at === next.at && was.bend === next.bend && was.along === next.along ? was : { at: next.at, bend: next.bend, along: next.along })
+      if (next.ended) setWish(was => was.playing ? { ...was, playing: false } : was)
     }
-  }, [])
-
-  const openStory = useCallback(() => {
-    controls.registerInteraction()
-    enterStory()
-    replayGuide('black-hole-flyby')
-  }, [controls, enterStory])
-
-  useEffect(() => {
-    function receiveMessage(event: MessageEvent<{ type?: string }>) {
-      if (event.origin !== window.location.origin || event.source !== frameRef.current?.contentWindow) return
-      if (event.data?.type === 'oneworld:black-hole:bridge-ready') {
-        const nextStats = getBridge(frameRef.current)?.applyScene(scenes[sceneIndex].demoIndex)
-        if (nextStats) {
-          setStats(nextStats)
-          setViewIndex(nextStats.viewIndex)
-        }
-      }
-      if (event.data?.type === 'oneworld:black-hole:interaction') {
-        returnToFree()
-        controlsRef.current.registerInteraction()
-        startMusicOnFirstGesture()
-        return
-      }
-      if (event.data?.type !== 'oneworld:black-hole:ready') return
-      window.dispatchEvent(new CustomEvent('shapeofworld:frame-ready', {
-        detail: { worldId: 'black-hole-flyby' },
-      }))
-      setReady(true)
-      setStats(getBridge(frameRef.current)?.getStats())
-      controlsRef.current.completeOnboarding()
+    made.onSky = setSky
+    const watch = new ResizeObserver(([entry]) => { const { width, height } = entry.contentRect; if (width && height) { made.resize(width, height); setSize({ width, height }) } })
+    watch.observe(box.current!)
+    let frame = 0, last = 0, seen = false
+    const draw = (now: number) => {
+      frame = requestAnimationFrame(draw)
+      if (document.hidden) { last = 0; return }
+      const ms = last ? now - last : 16
+      last = now
+      try { if (made.frame(ms) && !seen) { seen = true; box.current?.setAttribute('data-lit', 'true'); controls.completeOnboarding() } } catch (error) { console.warn('black hole', error); cancelAnimationFrame(frame); setFailed(true) }
     }
-
-    window.addEventListener('message', receiveMessage)
-    return () => window.removeEventListener('message', receiveMessage)
-  }, [returnToFree, sceneIndex])
-
-  useEffect(() => {
-    // Some embedded WebKit builds can render the scene but never complete the
-    // optional high-resolution sky tile readiness signal. Do not leave the
-    // branded loading veil over an otherwise interactive canvas forever; the
-    // vendor keeps its own progress/error UI underneath until it is usable.
-    const fallback = window.setTimeout(() => {
-      setReady(true)
-      controlsRef.current.completeOnboarding()
-    }, 3_000)
-    return () => window.clearTimeout(fallback)
+    frame = requestAnimationFrame(draw)
+    const lost = (event: Event) => { event.preventDefault(); cancelAnimationFrame(frame); setFailed(true) }
+    const canvases = [gasCanvas.current!, skyCanvas.current!]
+    canvases.forEach(canvas => canvas.addEventListener('webglcontextlost', lost))
+    return () => { canvases.forEach(canvas => canvas.removeEventListener('webglcontextlost', lost)); cancelAnimationFrame(frame); watch.disconnect(); made.dispose(); director.current = null }
+    // The picture is made once; wishes reach it through the effect below.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
+  useEffect(() => { if (director.current) { director.current.calm = calm; director.current.wake() } }, [calm])
+  useEffect(() => { director.current?.tell(wish) }, [wish])
+  useEffect(() => { if (mode === 'ring' && dials.bend < .03) setFlattened(true) }, [mode, dials.bend])
+
+  // The blurred ring clears by itself after a while, unless someone has started to play.
   useEffect(() => {
-    if (!ready) return
-    const timer = window.setInterval(() => {
-      const nextStats = getBridge(frameRef.current)?.getStats()
-      if (!nextStats) return
-      setStats(nextStats)
-      audioRef.current?.setIntensity(
-        scenes[sceneIndex].baseIntensity + nextStats.speedC * 1.1,
-      )
-    }, 400)
-    return () => window.clearInterval(timer)
-  }, [ready, sceneIndex])
+    if (calm || !wish.opening) return
+    const timer = window.setTimeout(() => { if (!touched.current) ask({ opening: false, playing: true }) }, 7000)
+    return () => window.clearTimeout(timer)
+  }, [calm, wish.opening, ask])
 
-  useEffect(() => () => {
-    audioRef.current?.dispose()
-    audioRef.current = null
-  }, [])
+  // Music starts with the first touch and obeys the speaker button in the header.
+  const { muted } = useSiteBgm()
+  useEffect(() => {
+    const start = () => { if (muted) return; sound.current ??= createFlybyAudio(); if (!sound.current.running) sound.current.toggle() }
+    if (muted) { if (sound.current?.running) sound.current.toggle(); return }
+    if (touched.current && sound.current) start()
+    document.addEventListener('pointerup', start); document.addEventListener('keydown', start)
+    return () => { document.removeEventListener('pointerup', start); document.removeEventListener('keydown', start) }
+  }, [muted])
+  useEffect(() => () => { sound.current?.dispose(); sound.current = null }, [])
+  const push = mode === 'ship' ? leg === 'hover' ? .2 + Math.min(.6, 1.6 / wish.hover) : .3 + (news?.speed ?? 0) * 1.1 : mode === 'ring' ? .28 : .16
+  useEffect(() => { sound.current?.setIntensity(push) }, [push])
 
-  function toggleMotion() {
-    const bridge = getBridge(frameRef.current)
-    if (!bridge || !stats) return
-    if (stats.state === 'playing') setStats(bridge.pause())
-    else if (stats.state === 'paused') setStats(bridge.play())
-    else setStats(bridge.restart())
-    controls.registerInteraction()
-    startMusicOnFirstGesture()
+  const enter = (next: ModeId) => {
+    if (next === mode && !wish.opening) return
+    setPanel(null)
+    if (next === 'photo') { dial({ at: 1 }); ask({ mode: next, opening: false, playing: false, gone: false }); return }
+    setHeading(null)
+    if (next === 'ring') { setFlattened(false); setDials(was => ({ ...was, bend: 1 })) }
+    ask({ mode: next, opening: false, playing: false, gone: false, spot: 'near', tint: false })
+  }
+  const clear = () => { if (calm) { dial({ at: 1 }); ask({ opening: false }) } else ask({ opening: false, playing: true }) }
+  const board = (next: Leg) => { setDials(was => ({ ...was, along: 0 })); ask({ leg: next, playing: next !== 'hover' && !calm, look: next === 'hover' && (wish.look === 'ahead' || wish.look === 'behind') ? 'front' : wish.look }) }
+  const play = () => {
+    if (mode === 'photo' && dials.at >= 1) dial({ at: 0 })
+    if (mode === 'ship' && leg === 'pass' && dials.along >= 1) dial({ along: 0 })
+    ask({ playing: !wish.playing })
+  }
+  const keys = (event: KeyboardEvent) => {
+    const step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key], made = director.current
+    if (!made) return
+    if (step) { if (mode === 'sky') { made.galaxy?.nudge(step[0] * 1.5, -step[1] * 1.5); made.wake() } else made.turn(step[0] * 5, step[1] * 3); event.preventDefault() }
+    if (event.key === '+' || event.key === '=') made.zoom(1.12)
+    if (event.key === '-') made.zoom(1 / 1.12)
   }
 
-  function toggleMusic() {
-    musicTouchedRef.current = true
-    if (!audioRef.current) audioRef.current = createFlybyAudio()
-    setMusicOn(audioRef.current.toggle())
-    controls.registerInteraction()
-  }
-
-  function toggleOptic(kind: 'lensing' | 'doppler') {
-    const bridge = getBridge(frameRef.current)
-    if (!bridge || !stats) return
-    setStats(kind === 'lensing'
-      ? bridge.setLensing(!stats.lensing)
-      : bridge.setDoppler(!stats.doppler))
-    controls.registerInteraction()
-  }
-
-  function changeTemperature(value: number) {
-    const bridge = getBridge(frameRef.current)
-    if (!bridge) return
-    setStats(bridge.setDiscTemperature(value))
-    controls.registerInteraction()
-  }
-
-  function toggleRocket() {
-    const bridge = getBridge(frameRef.current)
-    if (!bridge || !stats) return
-    setStats(bridge.setRocket(!stats.rocket))
-    controls.registerInteraction()
-  }
-
-  function changeTimeScale(value: number) {
-    const bridge = getBridge(frameRef.current)
-    if (!bridge) return
-    setStats(bridge.setTimeScale(value))
-    controls.registerInteraction()
-  }
-
-  function changeView(index: number) {
-    const bridge = getBridge(frameRef.current)
-    if (!bridge) return
-    setViewIndex(index)
-    setStats(bridge.setView(index))
-    controls.registerInteraction()
-  }
-
-  const scene = scenes[sceneIndex]
-  const guideSteps = useMemo<Array<GuideStep>>(() => [
-    ...scenes.map((item, index) => {
-      return {
-        title: item.title,
-        body: item.body,
-        durationMs: item.durationMs,
-        action: () => {
-          enterStory()
-          applyScene(index, false)
-          const nextStats = getBridge(frameRef.current)?.setRocket(false)
-          if (nextStats) setStats(nextStats)
-        },
-      }
-    })
-  ], [applyScene, enterStory])
-
-  const locale = typeof document !== 'undefined' && document.documentElement.lang === 'en'
-    ? 'en-US'
-    : 'zh-CN'
-  const en = locale === 'en-US'
-  const radii = stats && stats.radiusKm > 0 ? stats.distanceKm / stats.radiusKm : null
-  const railPosition = radii === null
-    ? 0
-    : Math.max(0, Math.min(1, Math.log(Math.max(1, radii)) / Math.log(railMaxRadius)))
-  const hovering = stats?.state === 'stopped' && (stats?.speedC ?? 0) < 1e-6
-  const cameraHome = Boolean(stats && stats.viewIndex === 1 &&
-    Math.abs(stats.cameraYaw) < 0.01 && Math.abs(stats.cameraPitch) < 0.01)
-  const showCallouts = ready && scene.key === 'far' && cameraHome && stageSize.height > 0
-  const callouts = stats?.lensing === false ? straightCallouts : lensedCallouts
-
-  function setLensingTo(enabled: boolean) {
-    const bridge = getBridge(frameRef.current)
-    if (!bridge || !stats || stats.lensing === enabled) return
-    setStats(bridge.setLensing(enabled))
-    controls.registerInteraction()
-    startMusicOnFirstGesture()
-  }
-
-  const motionLabel = stats?.state === 'playing'
-    ? '暂停'
-    : stats?.state === 'paused'
-      ? '继续'
-      : '重跑'
+  const story = tell({ tx, en, wish, dials, news, flattened, sky, clear, ask, enter, moving: heading !== null && Math.abs(dials.bend - heading) > .03, bend: goal => { if (calm) setDials(was => ({ ...was, bend: goal })); else setHeading(goal); director.current?.bendTo(goal) } })
+  const playWord = wish.playing ? tx('暂停') : tx('播放')
+  const days = tidy(daysPerSecond(news?.rate ?? GAS_RATE))
+  const pace = `${tx('画面里 1 秒约等于')} ${days} ${en && days === '1' ? 'day' : tx('天')} · ${tx('黑洞重')} ${en ? SUNS / 1e9 : SUNS / 1e8} ${tx('亿个太阳')}`
+  const shown = mode === 'sky' && sky === 'shown'
+  const still = mode === 'sky' ? skyStill : mode === 'ring' ? dials.bend < .5 ? flatStill : spot === 'near' ? nearStill : farStill : mode === 'ship' ? nearStill : farStill
 
   return (
-    <div
-      ref={rootRef}
-      className={`oss-experience bh-flyby black-hole-experience black-hole-flyby-experience${storyMode ? ' is-story' : ' is-free'}`}
-    >
-      {!ready && (
-        <div className="bh-flyby-loading" role="status">
-          <i aria-hidden="true" />
-          <span>{tx('黑洞掠过')}</span>
-          <strong>{tx('如果从深空掠过黑洞，你会看见怎样的宇宙？')}</strong>
-          <small>{tx('正在把星光弯成环…')}</small>
-        </div>
+    <WorldStage id="black-hole-flyby" label={tx('看清一个黑洞')} controls={controls} shade={mode === 'sky' ? 'ends' : wish.opening ? 'side' : 'ends'}>
+      <div ref={box} className="bh-stage" data-sky={shown || undefined} data-photo={(mode === 'photo' && dials.at < .3) || undefined} onPointerDown={() => { touched.current = true }} onKeyDown={keys}>
+        {failed ? <img src={still} alt={tx('黑洞和它周围发光的盘')} /> : (
+          <>
+            <canvas ref={gasCanvas} tabIndex={shown ? -1 : 0} role="img" aria-label={tx('黑洞和它周围发光的盘。拖动可以换个角度看。')} />
+            <canvas ref={skyCanvas} tabIndex={shown ? 0 : -1} role="img" aria-hidden={!shown} aria-label={tx('一个黑洞挡在银河前面，星光绕着它弯成一圈。拖动可以移动黑洞。')} />
+          </>
+        )}
+      </div>
+      {mode === 'ring' && spot === 'far' && !failed && news?.spots && !panel && <Labels spots={news.spots} size={size} bend={dials.bend} tint={wish.tint} tx={tx} />}
+
+      <WorldTitle opening={wish.opening} title={story.title} text={story.text}>{story.extra}</WorldTitle>
+
+      {mode === 'photo' && !wish.opening && !failed && (
+        <Transport label={tx('从模糊到清楚')} value={dials.at} onChange={at => { ask({ playing: false }); dial({ at }) }} playing={wish.playing} onPlay={play} playLabel={playWord} start={tx('照片那么糊')} end={tx('看清')} />
       )}
-
-      <iframe
-        ref={frameRef}
-        className="bh-flyby-frame"
-        src="/vendor/black-hole/demo.html"
-        title={tx('实时相对论黑洞飞掠')}
-        loading="eager"
-      >
-        {tx('你的浏览器无法显示 WebGL2 黑洞实验。')}
-      </iframe>
-
-      <div className="bh-flyby-vignette" aria-hidden="true" />
-
-      {showCallouts && (
-        <div
-          key={stats?.lensing === false ? 'straight' : 'lensed'}
-          className="bh-flyby-callouts"
-          data-experience-overlay="true"
-          aria-hidden="true"
-        >
-          <svg width={stageSize.width} height={stageSize.height}>
-            {callouts.filter((item) => item.side !== 'center').map((item, index) => {
-              const h = stageSize.height
-              const cx = stageSize.width / 2
-              const cy = h * calloutCenterY
-              return (
-                <g key={item.key} style={{ animationDelay: `${index * 140}ms` }}>
-                  <line x1={cx + item.ax * h} y1={cy + item.ay * h} x2={cx + item.lx * h} y2={cy + item.ly * h} />
-                  <circle cx={cx + item.ax * h} cy={cy + item.ay * h} r={3} />
-                </g>
-              )
-            })}
-          </svg>
-          {callouts.map((item, index) => {
-            const h = stageSize.height
-            const w = stageSize.width
-            const x = w / 2 + item.lx * h
-            const top = h * calloutCenterY + item.ly * h
-            const edge = 14
-            const style = item.side === 'center'
-              ? { left: x, top }
-              : { left: Math.max(edge, Math.min(x, w - edge - 150)), top }
-            return (
-              <div
-                key={item.key}
-                className={`bh-flyby-callout is-${item.side}`}
-                style={{ ...style, animationDelay: `${120 + index * 140}ms` }}
-              >
-                <strong>{tx(item.title)}</strong>
-                {item.note && <small>{tx(item.note)}</small>}
-              </div>
-            )
-          })}
-        </div>
+      {mode === 'ring' && (
+        <>
+          <Tabs label={tx('站在哪里看')} value={spot} onChange={next => ask({ spot: next })} tabs={[{ id: 'near', label: tx('贴着盘') }, { id: 'far', label: tx('退远看') }]} />
+          <Transport label={tx('光弯多少')} value={dials.bend} onChange={bend => dial({ bend })} start={tx('光走直线')} end={tx('光会弯')} note={tx('拖动改的是黑洞的质量，每一帧都重新算过')} />
+        </>
       )}
-
-      {!storyMode && (
-        <div className="bh-flyby-plaque" data-experience-overlay="true" data-experience-plaque="true" aria-live="polite">
-          <span>{tx('黑洞掠过')} · {sceneIndex + 1} / {scenes.length}</span>
-          <strong key={scene.key}>{tx(scene.title)}</strong>
-          {scene.key === 'far' ? (
-            <div className="bh-flyby-compare" role="group" aria-label={tx('光线弯折')}>
-              <button
-                type="button"
-                aria-pressed={stats?.lensing !== false}
-                className={stats?.lensing !== false ? 'is-active' : undefined}
-                onClick={() => setLensingTo(true)}
-              >
-                {tx('真实：光会弯')}
-              </button>
-              <button
-                type="button"
-                aria-pressed={stats?.lensing === false}
-                className={stats?.lensing === false ? 'is-active' : undefined}
-                onClick={() => setLensingTo(false)}
-              >
-                {tx('假如光走直线')}
-              </button>
-            </div>
+      {mode === 'ship' && !failed && (
+        <>
+          <Tabs label={tx('怎么飞')} value={leg} onChange={board} tabs={legs.map(id => ({ id, label: tx(legWords[id]) }))} />
+          {leg === 'hover' ? (
+            <Transport label={tx('离黑洞多远')} value={hoverShare(wish.hover)} onChange={share => ask({ hover: hoverAt(share) })} start={tx('贴近')} end={tx('远处')} note={pace} />
+          ) : leg === 'drift' ? (
+            <Transport label={tx('时间快慢')} value={wish.pace} min={.25} max={3} step={.05} onChange={pace => ask({ pace })} playing={wish.playing} onPlay={play} playLabel={playWord} start={tx('慢')} end={tx('快')} note={pace} />
           ) : (
-            <p key={`${scene.key}-lead`}>{tx(scene.lead)}</p>
+            <Transport label={tx('飞到哪里')} value={dials.along} onChange={along => { ask({ playing: false }); dial({ along }) }} playing={wish.playing} onPlay={play} playLabel={playWord} start={tx('飞来')} end={tx('飞走')} note={pace} />
           )}
-        </div>
+        </>
       )}
 
-      {!storyMode && stats && (
-        <div className={`bh-flyby-readout${scene.key === 'journey' ? ' is-journey' : ''}`} data-experience-overlay="true" data-freebar-clearance="true" aria-live="polite">
-          <div className="bh-flyby-readout-head">
-            <small>{tx('你离黑洞')}</small>
-            <strong>
-              {radii === null ? '—' : radii >= 10 ? Math.round(radii) : radii.toFixed(1)} {tx('个黑洞半径')}
-            </strong>
-            <em>{compactNumber(stats.distanceKm, locale)} km</em>
-            {scene.key === 'journey' && (
-              <b className={`bh-flyby-phase is-${stats.journeyPhase ?? 'approach'}`}>
-                {tx(journeyPhaseLabels[stats.journeyPhase ?? 'approach'])}
-              </b>
-            )}
-          </div>
-          <div className="bh-flyby-rail" aria-hidden="true">
-            <i className="bh-flyby-rail-hole" />
-            <span className="bh-flyby-rail-track">
-              <span className="bh-flyby-rail-you" style={{ left: `${railPosition * 100}%` }}>
-                <b>{tx('你')}</b>
-              </span>
-            </span>
-            <small>{tx('深空')}</small>
-          </div>
-          <div className="bh-flyby-readout-stats">
-            {hovering ? (
-              <span>
-                <small>{tx('悬停时你的体重')}</small>
-                <strong>×{compactNumber(stats.gForceG, locale)}</strong>
-              </span>
-            ) : (
-              <span>
-                <small>{tx('你的速度')}</small>
-                <strong>{Math.round(stats.speedC * 100)}% {tx('光速')}</strong>
-              </span>
-            )}
-            <span>
-              <small>{tx('你过 1 小时，远方多过')}</small>
-              <strong>{extraPerHour(stats.timeDilation, en)}</strong>
-            </span>
-          </div>
-        </div>
+      {panel === 'info' && (
+        <Card title={tx('哪些是真的')} onClose={() => setPanel(null)} closeLabel={tx('关闭')}>
+          <p>{tx('光线是按广义相对论一条条算的：怎样绕着黑洞拐弯，为什么一边亮一边暗，都算在里面。')}</p>
+          <p>{tx('这是一个不自转的黑洞。真实的黑洞都在转，影子和盘的样子会有些不同。')}</p>
+          <p>{tx('盘画得像纸一样薄。实际观测到的，更像厚厚的甜甜圈。')}</p>
+          <p>{tx('盘的颜色是示意。真正的盘热得多，主要发紫外线和 X 射线。气体转动也加快了。')}</p>
+          <p>{mode === 'sky' ? tx('这里的银河是真实照片，动手去掉了亮星，再一颗颗画回去。') : tx('背景里的星星是画的，不是真实星图。')}</p>
+          {mode === 'ship' && <p>{tx('船上的数字按 65 亿个太阳那么重的黑洞算，和 M87 星系中心的差不多。速度是跟悬停在原地的人比。')}</p>}
+          {mode === 'ship' && <p>{tx('飞船模型')} <a href="https://github.com/ebruneton/black_hole_shader" target="_blank" rel="noreferrer">Eric Bruneton</a> (BSD-3-Clause)</p>}
+        </Card>
+      )}
+      {panel === 'tune' && (
+        <Card title={tx('在船上')} onClose={() => setPanel(null)} closeLabel={tx('关闭')}>
+          <Choice label={tx('朝哪边看')} options={(leg === 'hover' ? looks.slice(0, 3) : looks).map(id => ({ id, label: tx(lookWords[id]) }))} value={wish.look} onChange={look => ask({ look })} />
+          <Choice label={tx('飞船')} options={[{ id: 'on', label: tx('显示') }, { id: 'off', label: tx('藏起来') }]} value={wish.rocket ? 'on' : 'off'} onChange={id => ask({ rocket: id === 'on' })} />
+          <Choice label={tx('一边亮一边暗')} options={[{ id: 'on', label: tx('真实') }, { id: 'off', label: tx('关掉') }]} value={wish.colourShift ? 'on' : 'off'} onChange={id => ask({ colourShift: id === 'on' })} />
+          <label className="bh-field"><span>{tx('盘的颜色（示意）')}</span><Slider label={tx('盘的颜色（示意）')} value={wish.warmth} min={.8} max={2.4} step={.02} onChange={warmth => ask({ warmth })} /></label>
+          {leg === 'pass' && <label className="bh-field"><span>{tx('时间快慢')}</span><Slider label={tx('时间快慢')} value={wish.pace} min={.25} max={3} step={.05} onChange={pace => ask({ pace })} /></label>}
+        </Card>
       )}
 
-      {!storyMode && (
-        <Freebar
-          className="bh-flyby-freebar"
-          mainClassName="bh-flyby-freebar-main"
-          ariaLabel={tx('飞掠控制')}
-          primaryControlBudget={scene.key === 'flyby' || scene.key === 'journey' ? 5 : 4}
-          secondaryDefault="closed"
-          secondaryClassName="bh-flyby-freebar-secondary"
-          secondary={(
-            <div className="bh-flyby-tray">
-              <div className="bh-flyby-tray-head">
-                <FreebarTabs
-                  activeId={toolTab}
-                  ariaLabel={tx('显示选项')}
-                  className="bh-flyby-tool-tabs"
-                  onChange={setToolTab}
-                  tabs={[
-                    { id: 'optics', label: tx('光学') },
-                    { id: 'camera', label: tx('镜头') },
-                  ]}
-                />
-                <div className="bh-flyby-tray-tools">
-                  <button
-                    type="button"
-                    className="bh-flyby-music"
-                    aria-pressed={musicOn}
-                    aria-label={tx(musicOn ? '关闭配乐' : '开启配乐')}
-                    title={tx(musicOn ? '关闭配乐' : '开启配乐')}
-                    onClick={toggleMusic}
-                  >
-                    {musicOn ? <SpeakerHigh aria-hidden="true" weight="fill" /> : <SpeakerSlash aria-hidden="true" weight="fill" />}
-                  </button>
-                  <button
-                    type="button"
-                    className="experience-freebar-story"
-                    onClick={openStory}
-                    aria-label={tx('重播故事')}
-                  >
-                    <FilmStrip weight="fill" aria-hidden="true" />
-                    <span>{tx('故事')}</span>
-                  </button>
-                </div>
-              </div>
-
-              <div className="bh-flyby-tool-row">
-                {toolTab === 'optics' ? (
-                  <>
-                    <div className="bh-flyby-toggle-group experience-freebar-chips" role="group" aria-label={tx('显示选项')}>
-                      <button
-                        type="button"
-                        aria-pressed={stats?.lensing ?? false}
-                        className={stats?.lensing ? 'is-active' : undefined}
-                        onClick={() => toggleOptic('lensing')}
-                      >
-                        {tx('光线弯折')}
-                      </button>
-                      <button
-                        type="button"
-                        aria-pressed={stats?.doppler ?? false}
-                        className={stats?.doppler ? 'is-active' : undefined}
-                        onClick={() => toggleOptic('doppler')}
-                      >
-                        {tx('明暗偏色')}
-                      </button>
-                    </div>
-                    <label className="bh-flyby-temperature experience-freebar-field">
-                      <div>
-                        <span>{tx('盘温')}</span>
-                        <strong>{Math.round(stats?.discTemperature ?? 2_700)} K</strong>
-                      </div>
-                      <input
-                        type="range"
-                        min={temperatureMin}
-                        max={temperatureMax}
-                        step={100}
-                        value={Math.round(stats?.discTemperature ?? 2_700)}
-                        onChange={(event) => changeTemperature(Number(event.target.value))}
-                        aria-label={tx('吸积盘温度')}
-                      />
-                    </label>
-                  </>
-                ) : (
-                  <>
-                    <div className="bh-flyby-view-group experience-freebar-seg" role="group" aria-label={tx('镜头')}>
-                      {viewLabels.map((label, index) => (
-                        <button
-                          key={label}
-                          type="button"
-                          aria-pressed={viewIndex === index}
-                          className={viewIndex === index ? 'is-active' : undefined}
-                          onClick={() => changeView(index)}
-                        >
-                          {tx(label)}
-                        </button>
-                      ))}
-                    </div>
-                    <button
-                      type="button"
-                      className={`bh-flyby-rocket${stats?.rocket ? ' is-active' : ''}`}
-                      aria-pressed={stats?.rocket ?? false}
-                      onClick={toggleRocket}
-                    >
-                      {tx('飞行器')}
-                    </button>
-                    {scene.key === 'journey' && (
-                      <label className="bh-flyby-timescale experience-freebar-field">
-                        <div>
-                          <span>{tx('飞越速度')}</span>
-                          <strong>{(stats?.timeScale ?? 4).toFixed(1)}×</strong>
-                        </div>
-                        <input
-                          type="range"
-                          min="0.5"
-                          max="6"
-                          step="0.5"
-                          value={stats?.timeScale ?? 4}
-                          onChange={(event) => changeTimeScale(Number(event.target.value))}
-                          aria-label={tx('飞越速度')}
-                        />
-                      </label>
-                    )}
-                  </>
-                )}
-              </div>
-            </div>
-          )}
-        >
-          <div className="bh-flyby-scenes experience-freebar-seg" role="tablist" aria-label={tx('选择旅程')}>
-            {scenes.map((item, index) => (
-              <button
-                key={item.key}
-                type="button"
-                role="tab"
-                data-scene={item.key}
-                aria-selected={sceneIndex === index}
-                className={`bh-flyby-scene-button${sceneIndex === index ? ' is-active' : ''}`}
-                onClick={() => applyScene(index)}
-              >
-                {tx(item.label)}
-              </button>
-            ))}
-          </div>
-
-          {(scene.key === 'flyby' || scene.key === 'journey') && (
-            <button
-              type="button"
-              className="experience-freebar-play"
-              data-playing={stats?.state === 'playing' ? 'true' : 'false'}
-              onClick={toggleMotion}
-              disabled={!stats}
-              aria-label={tx(motionLabel)}
-            >
-              {stats?.state === 'playing' ? <Pause aria-hidden="true" weight="fill" /> : <Play aria-hidden="true" weight="fill" />}
-            </button>
-          )}
-        </Freebar>
+      <ModeBar label={tx('选择视角')} value={mode} onChange={enter} modes={[
+        { id: 'photo', label: tx('看清'), icon: Aperture },
+        { id: 'ring', label: tx('光环'), icon: Planet },
+        { id: 'sky', label: tx('没有气体'), icon: Sparkle },
+        { id: 'ship', label: tx('飞船'), icon: RocketLaunch },
+      ]} />
+      {mode === 'sky' && <Credit tx={tx} />}
+      {!wish.opening && !failed && <Hint>{mode === 'sky' ? tx('拖着黑洞划过银河') : mode === 'ship' ? tx('拖动，朝四周看') : tx('拖动换个角度 · 滚轮或双指缩放')}</Hint>}
+      {!wish.opening && (
+        <Tools>
+          {mode === 'ring' && !failed && <Tool icon={PaintBrush} label={tx('两面涂成两种颜色')} pressed={wish.tint} onClick={() => ask({ tint: !wish.tint })} />}
+          {mode === 'ship' && !failed && <Tool icon={SlidersHorizontal} label={tx('船上的设置')} pressed={panel === 'tune'} onClick={() => setPanel(panel === 'tune' ? null : 'tune')} />}
+          <Tool icon={Info} label={tx('哪些是真的')} pressed={panel === 'info'} onClick={() => setPanel(panel === 'info' ? null : 'info')} />
+          {!failed && <Tool icon={ArrowCounterClockwise} label={tx('视角复位')} onClick={() => director.current?.home()} />}
+        </Tools>
       )}
+    </WorldStage>
+  )
+}
 
-      <GuideTour
-        worldId="black-hole-flyby"
-        steps={guideSteps}
-        placement="stage"
-        stagePlan={[
-          {position: 'top-left', mobilePosition: 'top-left', motion: 'rise', tone: 'light', width: 'wide', treatment: 'annotation'},
-          {position: 'top-right', mobilePosition: 'top-right', motion: 'drift-left', tone: 'light', width: 'normal', treatment: 'annotation'},
-          {position: 'bottom-left', mobilePosition: 'bottom-left', motion: 'drift-right', tone: 'light', width: 'wide', treatment: 'annotation'},
-          {position: 'bottom-right', mobilePosition: 'bottom-right', motion: 'fade', tone: 'light', width: 'normal', treatment: 'caption'},
-        ]}
-        defaultOpen={storyMode}
-        showReplayChip={false}
-        replayLabel={tx('重播故事')}
-        onExit={returnToFree}
-      />
+type Tx = (text: string) => string
+type Story = { title: string; text: ReactNode; extra?: ReactNode }
 
-      {!storyMode && (
-        <GhostHint
-          worldId="black-hole-flyby"
-          gesture={{ type: 'tap', target: '.bh-flyby-compare button:last-child', label: tx('点这里，看看光不弯时黑洞是什么样') }}
-        />
-      )}
+/** The one title, the one sentence and the one button for whatever is on screen. */
+function tell({ tx, en, wish, dials, news, flattened, moving, sky, clear, ask, enter, bend }: {
+  tx: Tx; en: boolean; wish: Wish; dials: Dials; news: News | null; flattened: boolean; moving: boolean; sky: 'waiting' | 'shown' | 'failed'
+  clear: () => void; ask: (next: Partial<Wish>) => void; enter: (mode: ModeId) => void; bend: (goal: 0 | 1) => void
+}): Story {
+  const { mode, spot, leg } = wish
+  if (mode === 'photo') {
+    if (wish.opening) return { title: tx('看清一个黑洞'), text: tx('我们算出一个黑洞，再把它模糊到 2019 年第一张黑洞照片的清晰度。'), extra: <Action primary icon={Eye} onClick={clear}>{tx('看清它')}</Action> }
+    if (dials.at < .38) return { title: tx('先去掉模糊'), text: tx('真实的望远镜还看不到这么细。这幅画面从头到尾都是算出来的，不是照片。') }
+    if (dials.at < .97) return { title: tx('再绕到侧面'), text: tx('从地球看 M87 的黑洞，几乎正对着盘。镜头往侧面绕，它就变了样子。') }
+    return { title: tx('这是算出来的，不是照片'), text: tx('朝你转来的左边更亮。可头顶为什么竖着一道光？'), extra: <Action primary icon={ArrowRight} onClick={() => enter('ring')}>{tx('看看那道光')}</Action> }
+  }
+  if (mode === 'ring') {
+    const flat = dials.bend < .03, full = dials.bend > .97
+    const lay = <Action primary icon={ArrowDown} onClick={() => bend(0)}>{tx('让光走直线')}</Action>, raise = <Action primary icon={ArrowUp} onClick={() => bend(1)}>{tx('让光弯回来')}</Action>
+    if (flat) return { title: tx('它原来是一张平盘'), text: spot === 'near' ? tx('盘没有弯，弯的是光。刚才竖在头顶的，就是盘的远端。') : tx('盘没有弯，弯的是光。头顶是盘的远端，脚下是它的肚皮。'), extra: raise }
+    if (!full) return { title: tx('黑洞越轻，光弯得越少'), text: tx('盘和镜头都没有动，变的只有黑洞的质量。'), extra: moving ? undefined : flattened ? raise : lay }
+    if (spot === 'far') return { title: tx('脚下那道，是盘的肚皮'), text: tx('光从黑洞底下绕过来，让你看见了盘朝下的一面。'), extra: lay }
+    if (flattened) return { title: tx('盘没有弯，弯的是光'), text: tx('盘的远端躺在后面，光从黑洞上方绕过来，像竖在头顶。'), extra: <Action primary icon={MagnifyingGlassMinus} onClick={() => ask({ spot: 'far', tint: true })}>{tx('退远看，脚下还有一道')}</Action> }
+    return { title: tx('头顶那道光是什么？'), text: tx('让光走直线，看它会变成什么。'), extra: lay }
+  }
+  if (mode === 'sky') {
+    if (sky === 'failed') return { title: tx('银河照片没有取到'), text: tx('检查一下网络，再试一次。'), extra: <Action primary icon={ArrowCounterClockwise} onClick={() => { ask({ mode: 'ring' }); window.setTimeout(() => ask({ mode: 'sky' }), 60) }}>{tx('再试一次')}</Action> }
+    if (sky === 'waiting') return { title: tx('如果它周围没有气体'), text: tx('正在取银河的照片…') }
+    return wish.gone
+      ? { title: tx('这才是银河本来的样子'), text: tx('刚才那圈光，全是这些星星。黑洞自己一点光也不发。'), extra: <Action primary icon={ArrowDown} onClick={() => ask({ gone: false })}>{tx('放回黑洞')}</Action> }
+      : { title: tx('如果它周围没有气体'), text: tx('它自己不发光。你看见的，是身后的银河被弯成了一圈。'), extra: <Action icon={ArrowUp} onClick={() => ask({ gone: true })}>{tx('把黑洞拿走')}</Action> }
+  }
+  const still = leg === 'hover', r = still ? wish.hover : news?.r ?? 18, far: [string, string, string] = [tx('离黑洞中心'), r < 10 ? r.toFixed(r < 2 ? 2 : 1) : String(Math.round(r)), tx('倍黑洞半径')]
+  const clock: [string, string, string] = [tx('你过 1 小时，远方多过'), extraPerHour(still ? hoverClock(r) : news?.clock ?? 1, en), '']
+  if (still) {
+    const weight = weightAt(r), heavy = weight > 9
+    return {
+      title: r < 1.65 ? tx('黑暗从四周合拢') : tx('越靠近黑洞，你的时间比远方走得越慢'),
+      text: r < 1.65 ? tx('整片星空缩成了头顶一小块。') : heavy ? tx('你感觉不到，对表才知道。可这样的体重，没有人受得了。') : tx('你感觉不到，对表才知道。停在这里，发动机得一直开着。'),
+      extra: <Facts items={[far, [tx('你的体重'), weight < 10 ? weight.toFixed(1) : String(Math.round(weight)), tx('倍')], clock]} />,
+    }
+  }
+  const speed: [string, string, string] = [tx('你的速度'), String(Math.round((news?.speed ?? 0) * 100)), tx('% 光速')]
+  if (leg === 'drift') return { title: tx('关掉发动机，你不会掉进去'), text: tx('不够快，飞不走；也不够慢，掉不下去。就一直绕着它转。'), extra: <Facts items={[far, speed, clock]} /> }
+  const { along } = dials
+  return {
+    title: along < passNearest - .07 ? tx('从远处飞来') : along < passNearest + .07 ? tx('在最近处转弯') : along < .97 ? tx('再飞回远处') : tx('它在身后越缩越小'),
+    text: tx('速度够快，又没有正对着它，转个弯就能逃向远处。'),
+    extra: <Facts items={[far, speed, clock]} />,
+  }
+}
+
+function Facts({ items }: { items: Array<[string, string, string]> }) {
+  return <dl className="bh-facts">{items.map(([name, value, unit]) => <div key={name}><dt>{name}</dt><dd>{value}{unit && <small>{unit}</small>}</dd></div>)}</dl>
+}
+
+function Choice<Id extends string>({ label, options, value, onChange }: { label: string; options: readonly { id: Id; label: string }[]; value: Id; onChange: (id: Id) => void }) {
+  return (
+    <div className="bh-field" role="group" aria-label={label}>
+      <span>{label}</span>
+      <div className="bh-choice">{options.map(option => <button key={option.id} type="button" aria-pressed={option.id === value} onClick={() => onChange(option.id)}>{option.label}</button>)}</div>
+    </div>
+  )
+}
+
+/** Who took the pictures of the Milky Way. Not marked as an overlay on purpose: it stays when the controls are hidden. */
+function Credit({ tx }: { tx: Tx }) {
+  const link = (href: string, text: string) => <a href={href} target="_blank" rel="noreferrer">{text}</a>
+  return (
+    <p className="bh-credit">
+      {tx('银河影像')} {link('https://www.eso.org/public/images/eso0932a/', 'ESO/S. Brunier')}{tx('、')}{link('https://www.eso.org/public/images/eso0934a/', 'ESO/S. Guisard')} ({link('https://www.eso.org/~sguisard', 'www.eso.org/~sguisard')}){tx('，')}{link('https://creativecommons.org/licenses/by/4.0/', 'CC BY 4.0')}{tx('，有改动')}
+    </p>
+  )
+}
+
+/** Names on the picture, with a thin line to the part they mean. */
+function Labels({ spots: found, size, bend, tint, tx }: { spots: Spots; size: { width: number; height: number }; bend: number; tint: boolean; tx: Tx }) {
+  const bent = bend > .9, flat = bend < .1, { width: w, height: h } = size, phone = w <= 720
+  if (!w || h <= 510 || (!bent && !flat)) return null
+  const at = (spot?: { x: number; y: number }) => spot && { x: (spot.x + 1) / 2 * w, y: (1 - spot.y) / 2 * h }
+  const over = at(found.over), under = at(found.under), near = at(found.near), shadow = at(found.shadow)
+  const reach = phone ? 58 : Math.min(150, w * .1), rise = phone ? 66 : 92
+  /** About how wide a line of words comes out. */
+  const wide = (words: string, size: number) => [...words].reduce((sum, letter) => sum + (letter > '\u2e80' ? 1 : .55), 0) * size
+  type Item = { key: string; from: { x: number; y: number }; to: { x: number; y: number }; title: string; note?: string; tone?: 'warm' | 'cool' }
+  const items: Item[] = []
+  if (over) items.push({ key: 'over', from: over, to: { x: over.x + reach, y: over.y - rise }, title: tx('盘的远端，朝上的一面'), note: bent ? tx('光从黑洞上方绕过来') : tx('就平躺在后面'), tone: tint ? 'warm' : undefined })
+  if (bent && under) items.push({ key: 'under', from: under, to: { x: under.x + reach, y: under.y + rise * .72 }, title: tx('盘的远端，朝下的一面'), note: tx('你看见了它的肚皮'), tone: tint ? 'cool' : undefined })
+  if (flat && near) items.push({ key: 'near', from: near, to: { x: near.x + reach, y: near.y + rise * .8 }, title: tx('盘的近端'), tone: tint ? 'warm' : undefined })
+  for (const item of items) item.to.x = Math.min(item.to.x, w - 20 - Math.max(wide(item.title, phone ? 13 : 14), wide(item.note ?? '', phone ? 11 : 12)))
+  return (
+    <div className="bh-labels" data-experience-overlay="true" aria-hidden="true">
+      <svg width={w} height={h}>{items.map(({ key, from, to }) => <g key={key}><line x1={from.x} y1={from.y} x2={to.x} y2={to.y} /><circle cx={from.x} cy={from.y} r={3.5} /></g>)}</svg>
+      {items.map(({ key, to, title, note, tone }) => <p key={key} data-tone={tone} style={{ left: to.x + 8, top: to.y } as CSSProperties}><b>{title}</b>{note && <span>{note}</span>}</p>)}
+      {bent && shadow && !phone && <p className="is-shadow" style={{ left: shadow.x, top: shadow.y } as CSSProperties}><b>{tx('影子')}</b><span>{tx('宽度约是黑洞本身的 2.6 倍')}</span></p>}
     </div>
   )
 }
