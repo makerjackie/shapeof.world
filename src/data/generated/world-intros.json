@@ -5638,6 +5638,16 @@
         },
         {
           "label": {
+            "zh": "这些声音从哪里来",
+            "en": "Where the sounds come from"
+          },
+          "body": {
+            "zh": "人声、叫卖、号子和街上的嘈杂都是 AI 生成的，不是实地录音。说的是今天的普通话，当时汴京话的口音不一样。水声、鸟叫和虫鸣由程序合成。查过的几卷《东京梦华录》里，记下原话的叫卖只有一句：卷三写瓠羹店门口坐着一个小孩，“叫饶骨头”。卖花、卖茶、清明卖麦糕乳饼、跑堂报菜、说三分、五更敲铁牌，书里都写了，但没写怎么喊，词是今天编的。牡丹、芍药、棣棠、木香、炊饼、生软羊面、桐皮面这些名字也来自书里，香饮子来自画里的招牌。卖剪刀、“里边请”、“借过”、船上和纤夫的喊声、打更的梆子和孩子说的话，都是今天补的。",
+            "en": "The voices, street cries, work songs and the bustle of the crowd are AI-generated, not field recordings. They speak modern Mandarin; the speech of Song Kaifeng sounded different. Water, birds and crickets are synthesised. In the books of Dreams of Splendour that we checked, only one cry is written down as it was called: in book 3 a child sits at the door of a soup shop calling “rao gutou”, bones. The same work describes flower sellers, tea sellers, wheat cakes and milk cakes at Qingming, waiters singing out orders, tellers of the Three Kingdoms and iron plates struck before dawn, but not their words, so those lines were written today. The names of the flowers, noodles and steamed buns are also from the book, and the spiced drinks from a sign in the painting. The scissors seller, “come in”, “let me through”, the shouts on the boats and the tow rope, the watchman’s clapper and what the children say were all added."
+          }
+        },
+        {
+          "label": {
             "zh": "课堂讨论",
             "en": "For the classroom"
           },
@@ -5690,6 +5700,50 @@
           "note": {
             "zh": "彩楼欢门、正店与脚店、州桥夜市。",
             "en": "Festooned gates, main and branch wine houses, the Zhou Bridge night market."
+          }
+        },
+        {
+          "label": {
+            "zh": "孟元老《东京梦华录》卷三",
+            "en": "Meng Yuanlao, Dreams of Splendour of the Eastern Capital, book 3"
+          },
+          "url": "https://zh.wikisource.org/wiki/東京夢華錄/卷三",
+          "note": {
+            "zh": "瓠羹店门口的小孩“叫饶骨头”，五更敲铁牌报晓，三更有提瓶卖茶的人。",
+            "en": "A child calling out bones at a soup shop door, iron plates struck before dawn, tea sellers at midnight."
+          }
+        },
+        {
+          "label": {
+            "zh": "孟元老《东京梦华录》卷四",
+            "en": "Meng Yuanlao, Dreams of Splendour of the Eastern Capital, book 4"
+          },
+          "url": "https://zh.wikisource.org/wiki/東京夢華錄/卷四",
+          "note": {
+            "zh": "跑堂把点的菜“从头唱念”，报给厨房；生软羊面、桐皮面。",
+            "en": "Waiters who sang the whole order out to the kitchen, and two of the noodle dishes."
+          }
+        },
+        {
+          "label": {
+            "zh": "孟元老《东京梦华录》卷五",
+            "en": "Meng Yuanlao, Dreams of Splendour of the Eastern Capital, book 5"
+          },
+          "url": "https://zh.wikisource.org/wiki/東京夢華錄/卷五",
+          "note": {
+            "zh": "瓦子里有专说《三分》的艺人。",
+            "en": "Entertainers known for telling the story of the Three Kingdoms."
+          }
+        },
+        {
+          "label": {
+            "zh": "孟元老《东京梦华录》卷七",
+            "en": "Meng Yuanlao, Dreams of Splendour of the Eastern Capital, book 7"
+          },
+          "url": "https://zh.wikisource.org/wiki/東京夢華錄/卷七",
+          "note": {
+            "zh": "清明节卖麦糕、乳饼；卖花人的叫声“清奇可听”。",
+            "en": "Wheat cakes and milk cakes sold at Qingming, and flower sellers whose calls were a pleasure to hear."
           }
         },
         {
