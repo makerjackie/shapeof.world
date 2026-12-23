@@ -4,8 +4,8 @@
 #
 # Do NOT add `X-Frame-Options` or a `frame-ancestors` directive to `/*`: worlds
 # embed same-origin vendor documents (`/vendor/ai-world/`,
-# `/vendor/black-hole/demo.html`, `/vendor/periodic-table/`) in an iframe, and
-# those documents must stay frameable.
+# `/vendor/periodic-table/`) in an iframe, and those documents must stay
+# frameable.
 /*
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
