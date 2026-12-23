@@ -1,0 +1,65 @@
+/* This world is read by people new to anatomy: larger words than the shared default. */
+.wk[aria-label] .wk-title:not(.is-opening) { max-width: min(33cqw, 640px); }
+.wk[aria-label] .wk-title h2 { font-size: clamp(32px, 3.1cqw, 54px); line-height: 1.22; margin: 10px 0 12px; }
+.wk[aria-label] .wk-title > p:not(.wk-kicker) { font-size: clamp(17px, 1.32cqw, 23px); line-height: 1.75; }
+.wk[aria-label] .wk-title .wk-kicker { font-size: 14px; }
+.wk[aria-label] .wk-title.is-opening > p:not(.wk-kicker) { max-width: 25em; font-size: clamp(18px, 1.45cqw, 25px); }
+.wk[aria-label] .wk-action { font-size: 16px; }
+.wk[aria-label] .wk-card-body { font-size: 16px; }
+.wk[aria-label] .wk-card h3 { font-size: 22px; }
+.wk[aria-label] .wk-transport > p { font-size: 13px; }
+.wk[aria-label] .wk-pin span { font-size: 14px; }
+@container (max-width: 720px) or (max-aspect-ratio: 9/10) {
+  .wk[aria-label] .wk-title:not(.is-opening) { max-width: 87cqw; }
+  .wk[aria-label] .wk-title h2 { margin: 4px 0 6px; font-size: clamp(27px, 7.4cqw, 48px); }
+  .wk[aria-label] .wk-title > p:not(.wk-kicker), .wk[aria-label] .wk-title.is-opening > p:not(.wk-kicker) { font-size: clamp(16px, 4.1cqw, 22px); line-height: 1.6; }
+  .wk[aria-label] .wk-title .wk-kicker { font-size: 13px; }
+  .wk[aria-label] .wk-actions { gap: 8px 18px; margin-top: 12px; }
+}
+@container (max-height: 510px) and (orientation: landscape) {
+  .wk[aria-label] .wk-title:not(.is-opening) { max-width: 40cqw; }
+  .wk[aria-label] .wk-title h2 { margin: 2px 0 4px; font-size: 24px; }
+  .wk[aria-label] .wk-title > p:not(.wk-kicker), .wk[aria-label] .wk-title.is-opening > p:not(.wk-kicker) { font-size: 14px; line-height: 1.5; }
+  .wk[aria-label] .wk-actions { gap: 4px 16px; margin-top: 8px; }
+  .wk[aria-label] .wk-action { min-height: 38px; font-size: 14px; }
+}
+@container (max-width: 720px) or (max-aspect-ratio: 9/10) {
+  .wk[aria-label]::before { background: linear-gradient(180deg, rgba(12, 17, 25, .78), rgba(12, 17, 25, .58) 22%, transparent 42%, transparent 66%, rgba(10, 15, 22, .66) 93%); }
+  .wk[aria-label]:has(.wk-tabs)::before { background: linear-gradient(180deg, rgba(12, 17, 25, .84), rgba(12, 17, 25, .7) 30%, transparent 47%, transparent 68%, rgba(10, 15, 22, .66) 90%); }
+}
+@container (max-height: 510px) and (orientation: landscape) {
+  .wk[aria-label] .wk-tabs { left: auto; right: 18px; transform: none; }
+  .wk[aria-label] .wk-tabs button { padding: 0 12px; }
+}
+@container (max-height: 510px) and (orientation: landscape) { .wk[aria-label] .wk-pin span { padding: 4px 7px; font-size: 11px; } }
+/* The larger title would meet the chapter tabs, so it starts below them. */
+@container (min-width: 721px) and (min-height: 511px) and (min-aspect-ratio: 9/10) {
+  .wk[aria-label]:has(.wk-tabs) .wk-title { top: calc(var(--wk-top) + 84px); }
+}
+.wk[aria-label] .wk-transport output { min-width: 96px; }
+/* The trace and the bar of one beat sit just above the slider. */
+.hb-trace, .hb-shares { position: absolute; z-index: 3; left: 57px; bottom: 214px; width: min(500px, 33cqw); margin: 0; padding: 12px 18px; box-sizing: border-box; border-radius: 18px; pointer-events: none; }
+.hb-trace canvas { display: block; width: 100%; height: 84px; }
+.hb-trace figcaption { display: flex; justify-content: space-between; font-size: 14px; }
+.hb-trace figcaption span { opacity: .65; }
+.hb-bar { display: flex; height: 26px; border-radius: 8px; overflow: hidden; background: rgba(255, 255, 255, .1); }
+.hb-bar i { transition: width .25s; }
+.hb-bar .is-work { background: #ff7a66; }
+.hb-bar .is-rest { background: #8fd6d0; }
+.hb-shares figcaption { display: flex; flex-wrap: wrap; gap: 4px 22px; margin-top: 10px; font-size: 16px; }
+.hb-shares figcaption .is-work { color: #ffa092; }
+.hb-shares figcaption .is-rest { color: #a5e6e0; }
+.hb-shares small { flex-basis: 100%; font-size: 13px; opacity: .75; }
+@container (max-height: 510px) and (orientation: landscape) {
+  .hb-trace, .hb-shares { left: 18px; bottom: 122px; width: 36cqw; padding: 6px 12px; }
+  .hb-trace canvas { height: 40px; }
+  .hb-trace figcaption, .hb-shares figcaption { font-size: 12px; }
+  .hb-bar { height: 14px; }
+  .hb-shares figcaption { margin-top: 5px; gap: 2px 12px; }
+  .hb-shares small { font-size: 11px; }
+}
+@container (max-width: 720px) or (max-aspect-ratio: 9/10) {
+  .hb-trace, .hb-shares { left: 50%; bottom: 190px; transform: translateX(-50%); width: 90cqw; padding: 9px 14px; }
+  .hb-trace canvas { height: 62px; }
+  .hb-shares figcaption { font-size: 15px; }
+}
