@@ -17,11 +17,11 @@ export const homeFields: readonly HomeField[] = [
   },
   {
     id: 'earth', categoryId: 'earth-climate', title: { zh: '地球', en: 'Earth' },
-    worldIds: ['frontscope', 'earth-and-nature', 'vegetation-atlas', 'aurora', 'earth-spin-orbit'],
+    worldIds: ['typhoon-eye', 'no-tibet', 'earth-and-nature', 'aurora', 'vegetation-atlas'],
   },
   {
     id: 'life', categoryId: 'life-body', title: { zh: '生命', en: 'Life' },
-    worldIds: ['flybody', 'human-atlas', 'boids-flocking', 'cow-anatomy', 'neural-playground'],
+    worldIds: ['pond-drop', 'heartbeat', 'human-atlas', 'flybody', 'boids-flocking'],
   },
   {
     id: 'matter', categoryId: 'chem-materials', title: { zh: '机器与物质', en: 'Machines & matter' },
@@ -33,6 +33,6 @@ export const homeFields: readonly HomeField[] = [
   },
   {
     id: 'art', categoryId: 'works', title: { zh: '名画', en: 'Paintings' },
-    worldIds: ['starry-night', 'ink-landscape', 'cafe-terrace'],
+    worldIds: ['qingming-scroll', 'starry-night', 'ink-landscape'],
   },
 ]

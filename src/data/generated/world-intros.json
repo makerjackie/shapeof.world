@@ -1490,6 +1490,161 @@
       ],
       "provenance": null
     },
+    "no-tibet": {
+      "question": {
+        "zh": "江南和撒哈拉在同一条纬线上。没有青藏高原，江南也会变成沙漠吗？",
+        "en": "Jiangnan, on the lower Yangtze, shares a latitude with the Sahara. Without the Tibetan Plateau, would it be a desert too?"
+      },
+      "hook": {
+        "zh": "从太空看亚洲，把青藏高原按下去、再抬起来，看风、云和雨带跟着变；再飞到江南，量一量还剩多少雨。",
+        "en": "See Asia from space, press the Tibetan Plateau down and lift it again, and watch wind, cloud and rain follow. Then fly to Jiangnan and measure the rain that is left."
+      },
+      "payoff": {
+        "zh": "不会。两个气候模式里，江南一年的雨都少了约三分之一，丢掉的主要是春雨和梅雨，剩下的仍接近今天北京的两倍。把全球的山都抹平的另一次模拟更干，江南变成半干旱。云和雨丝的样子是示意，浓淡按模拟的降水量画。",
+        "en": "No. In two climate models Jiangnan loses about a third of its yearly rain, mostly spring rain and Meiyu, and still gets nearly twice what Beijing gets today. Another run that flattens every mountain on Earth is drier and leaves Jiangnan semi-arid. The look of clouds and rain is illustrative; their density follows the simulated rainfall."
+      },
+      "topicLabel": {
+        "zh": "高原与季风",
+        "en": "Plateau and monsoon"
+      },
+      "evidence": "modeled",
+      "fieldNotes": [
+        {
+          "label": {
+            "zh": "数字怎么来的",
+            "en": "Where the numbers come from"
+          },
+          "body": {
+            "zh": "江南指北纬 27–32°、东经 113–122°。两个模式在“有山”和“压平”时的年雨量分别是 1544 → 1046 毫米、1150 → 759 毫米，由我们从公开的逐月数据算出。“还剩约 1000 毫米”是把减少的比例乘到实测的 1494 毫米上。",
+            "en": "Jiangnan here means 27-32° N, 113-122° E. Yearly rain with and without the mountains is 1544 → 1046 mm in one model and 1150 → 759 mm in the other, computed by us from the public monthly data. “About 1,000 mm left” applies the share that remains to the 1,494 mm measured today."
+          }
+        },
+        {
+          "label": {
+            "zh": "这个实验的局限",
+            "en": "Limits of the experiment"
+          },
+          "body": {
+            "zh": "实验同时压平了伊朗高原、天山、蒙古高原等亚洲高地，不只是青藏高原。海水温度固定为今天的观测值；如果海洋也跟着变，雨可能少得更多。滑块中间的位置没有模拟过，只是两头的过渡。",
+            "en": "The experiment also flattens the Iranian Plateau, the Tian Shan, the Mongolian Plateau and other Asian highlands, not Tibet alone. Sea temperature is held at today’s observations; if the ocean could respond, more rain might be lost. Positions between the slider’s ends were not simulated and are only a blend."
+          }
+        },
+        {
+          "label": {
+            "zh": "哪些是示意",
+            "en": "What is illustrative"
+          },
+          "body": {
+            "zh": "地形高度放大 11–26 倍。云和雨丝的形状是画的，浓淡按模拟降水量。风的线条按 850 hPa（约 1.5 公里高）的模拟风走，速度加快。压平后的地面颜色按新的雨量推算。“全球都没有山”的旱带范围照论文图 3c 目测描出。",
+            "en": "Terrain is drawn 11 to 26 times too tall. The shapes of cloud and rain are drawn; their density follows simulated rainfall. Wind threads follow simulated wind at 850 hPa, about 1.5 km up, sped up. Ground colour after flattening is estimated from the new rainfall. The dry belt in the no-mountain run is traced by eye from figure 3c of the paper."
+          }
+        }
+      ],
+      "sources": [
+        {
+          "label": {
+            "zh": "CMIP6 · FIO-ESM-2-0，amip 与 amip-TIP",
+            "en": "CMIP6 · FIO-ESM-2-0, amip and amip-TIP"
+          },
+          "url": "https://doi.org/10.1007/s00376-020-9288-2",
+          "note": {
+            "zh": "1979–2014 年逐月降水和 850 hPa 风，CC BY 4.0。界面里的“模拟一”。",
+            "en": "Monthly rainfall and 850 hPa wind, 1979-2014, CC BY 4.0. “Simulation 1” here."
+          }
+        },
+        {
+          "label": {
+            "zh": "CMIP6 · FGOALS-f3-L，amip 与 amip-TIP",
+            "en": "CMIP6 · FGOALS-f3-L, amip and amip-TIP"
+          },
+          "url": "https://doi.org/10.1016/j.fmre.2023.08.013",
+          "note": {
+            "zh": "同一实验的另一个模式，CC BY 4.0，界面里的“模拟二”。链接的论文用同系列模式得出：东亚夏季雨量少 20%，加上会变化的海洋后少 37.5%。",
+            "en": "Another model running the same experiment, CC BY 4.0, “Simulation 2” here. The linked paper, using the same model family, finds 20% less summer rain in East Asia, and 37.5% less once the ocean can respond."
+          }
+        },
+        {
+          "label": {
+            "zh": "Zhou 等 2016 · GMMIP 实验设计",
+            "en": "Zhou et al. 2016 · GMMIP experiment design"
+          },
+          "url": "https://doi.org/10.5194/gmd-9-3589-2016",
+          "note": {
+            "zh": "规定把亚洲 500 米以上的地形压到 500 米，以及压平的范围。",
+            "en": "Defines the cut to 500 m and the region it covers."
+          }
+        },
+        {
+          "label": {
+            "zh": "Liu 等 2015 · 高原隆起前的季风区和干旱区",
+            "en": "Liu et al. 2015 · Monsoon and arid zones before the uplift"
+          },
+          "url": "https://doi.org/10.1093/nsr/nwv068",
+          "note": {
+            "zh": "全球没有山的 FAMOUS 模拟，江南落在 200–400 毫米的半干旱区。",
+            "en": "The FAMOUS run with no mountains anywhere, which puts Jiangnan in the 200-400 mm semi-arid zone."
+          }
+        },
+        {
+          "label": {
+            "zh": "Chiang 等 2020 · 东亚夏季风的季节变化从哪来",
+            "en": "Chiang et al. 2020 · Origins of East Asian summer monsoon seasonality"
+          },
+          "url": "https://doi.org/10.1175/JCLI-D-19-0888.1",
+          "note": {
+            "zh": "第三个模式也得出：压低高原，春雨、梅雨、盛夏这几个阶段就消失，雨不再集中成带。",
+            "en": "A third model agrees: lower the plateau and the separate spring, Meiyu and midsummer stages disappear, and rain no longer gathers in a band."
+          }
+        },
+        {
+          "label": {
+            "zh": "Park 等 2012 · 高原的机械作用",
+            "en": "Park et al. 2012 · Mechanical effect of the plateau"
+          },
+          "url": "https://doi.org/10.1175/JCLI-D-11-00281.1",
+          "note": {
+            "zh": "高原怎样挡开西风，影响春末夏初的雨。",
+            "en": "How the plateau turns the westerlies and shapes rain in late spring and early summer."
+          }
+        },
+        {
+          "label": {
+            "zh": "DWD · GPCC 降水气候平均 v2022",
+            "en": "DWD · GPCC precipitation normals v2022"
+          },
+          "url": "https://opendata.dwd.de/climate_environment/GPCC/html/gpcc_normals_v2022_doi_download.html",
+          "note": {
+            "zh": "1981–2010 年雨量站实测，0.5° 网格，CC BY 4.0。",
+            "en": "Rain gauge normals 1981-2010 on a 0.5° grid, CC BY 4.0."
+          }
+        },
+        {
+          "label": {
+            "zh": "NASA · Blue Marble Next Generation",
+            "en": "NASA · Blue Marble Next Generation"
+          },
+          "url": "https://visibleearth.nasa.gov/collection/1484/blue-marble",
+          "note": {
+            "zh": "七月的地表颜色，经 NASA GIBS 取得，公有领域。",
+            "en": "July surface colour via NASA GIBS, public domain."
+          }
+        },
+        {
+          "label": {
+            "zh": "Terrain Tiles · Mapzen / AWS 开放数据",
+            "en": "Terrain Tiles · Mapzen / AWS Open Data"
+          },
+          "url": "https://registry.opendata.aws/terrain-tiles/",
+          "note": {
+            "zh": "真实地形高度，来自 SRTM、GMTED2010 和 ETOPO1 等。",
+            "en": "Real elevation from SRTM, GMTED2010, ETOPO1 and others."
+          }
+        }
+      ],
+      "provenance": {
+        "origin": "multi-model"
+      }
+    },
     "trade-chokepoints": {
       "question": {
         "zh": "关掉一条海峡，世界要多绕多远？",
@@ -1555,6 +1710,120 @@
       ],
       "provenance": {
         "origin": "ai-prototype"
+      }
+    },
+    "typhoon-eye": {
+      "question": {
+        "zh": "最狂的风旁边，为什么会有一块蓝天？",
+        "en": "Why is there blue sky right beside the wildest wind?"
+      },
+      "hook": {
+        "zh": "从太空飞向 2010 年的台风鲇鱼，穿过雨带和眼墙，进到安静的风眼。把台风切开，跟着一团空气走一圈，看海水的热怎样把风养大。再调一调海水温度，看台风变强，或者慢慢散掉。",
+        "en": "Fly down from space to Typhoon Megi of 2010, through the rain bands and the eyewall, into the calm eye. Cut the storm open and follow a lump of air around it to see how the sea’s heat feeds the wind. Then change the sea temperature and watch the storm grow or fall apart."
+      },
+      "payoff": {
+        "zh": "风转得太快，反而挤不进中心，只能贴着眼墙冲上天，所以最狂的风旁边就是蓝天。云盘的形状和云顶高度来自 NASA 卫星当天的观测；云里面的样子、雨带和气流是按研究结果做的模型，时间加快了。",
+        "en": "The air spins too fast to reach the centre, so it shoots up the eyewall instead. That is why blue sky sits right beside the wildest wind. The shape of the cloud disc and the height of its top come from NASA satellite data of that day. The inside, the rain bands and the airflow are modelled on published research, and time is sped up."
+      },
+      "topicLabel": {
+        "zh": "台风",
+        "en": "typhoons"
+      },
+      "evidence": "modeled",
+      "fieldNotes": [
+        {
+          "label": {
+            "zh": "哪些是真的，哪些是示意",
+            "en": "What is real, what is illustrative"
+          },
+          "body": {
+            "zh": "云盘的形状、云顶高度和风眼大小，来自 NASA 卫星 2010 年 10 月 17 日的观测，风速和气压来自公开的研究与年报。云里面的雨带、眼墙厚薄、闪电和海浪是模型画的。从太空看时光从低处照来，是为了看清起伏。云转动的速度比真实快几十倍。切开以后，高度放大 3 倍，空气绕的圈数也画少了。",
+            "en": "The shape of the cloud disc, the height of its top and the size of the eye come from NASA satellite data of 17 October 2010. Wind and pressure come from published studies and reports. The rain bands, the thickness of the eyewall, the lightning and the waves are modelled. From space the sun is set low to show the relief. The clouds turn tens of times faster than life. In the cut, height is drawn three times taller and the air circles fewer times than it really does."
+          }
+        },
+        {
+          "label": {
+            "zh": "调海温用的是什么规则",
+            "en": "The rule behind the sea slider"
+          },
+          "body": {
+            "zh": "每个海水温度，对应西北太平洋台风历史上能达到的强度上限。真实台风通常到不了上限，这里按比例调低，让 29 °C 正好养出鲇鱼。海水低于约 26.5 °C 时，雷雨云难以维持，这一段是示意。真实的台风还会受风切变、陆地和自己搅起的冷水影响，这里没有算。",
+            "en": "Each sea temperature has an upper limit on strength, taken from past typhoons in the western North Pacific. Real storms rarely reach it, so the value is scaled down until 29 °C gives Megi. Below about 26.5 °C thunderstorms struggle to survive, and that part is illustrative. Wind shear, land and the cold water a storm stirs up are left out."
+          }
+        },
+        {
+          "label": {
+            "zh": "课堂讨论",
+            "en": "For the classroom"
+          },
+          "body": {
+            "zh": "1. 花样滑冰选手收紧手臂会转得更快。空气往台风中心跑，为什么也越转越快？ 2. 台风登陆后很快变弱，它少了什么？ 3. 有人在风眼里以为台风已经过去了，出门会遇到什么？",
+            "en": "1. A skater spins faster when pulling in their arms. Why does air spin faster as it runs toward the centre of a typhoon? 2. Typhoons weaken quickly over land. What are they missing? 3. Someone in the eye thinks the storm has passed and goes outside. What happens next?"
+          }
+        }
+      ],
+      "sources": [
+        {
+          "label": {
+            "zh": "NASA Worldview / GIBS — 台风鲇鱼，2010 年 10 月 17 日（MODIS）",
+            "en": "NASA Worldview / GIBS — Typhoon Megi, 17 October 2010 (MODIS)"
+          },
+          "url": "https://worldview.earthdata.nasa.gov/?v=114,8,140,30&t=2010-10-17-T03%3A00%3A00Z&l=MODIS_Terra_CorrectedReflectance_TrueColor,Coastlines_15m",
+          "note": {
+            "zh": "云的厚薄来自可见光图，云顶高度由红外亮温换算。NASA 数据可自由使用。",
+            "en": "Cover comes from the visible image, cloud-top height from infrared temperature. NASA data are free to use."
+          }
+        },
+        {
+          "label": {
+            "zh": "日本气象厅 — 2010 年台风年报",
+            "en": "Japan Meteorological Agency — Annual Report on Typhoons 2010"
+          },
+          "url": "https://www.jma.go.jp/jma/jma-eng/jma-center/rsmc-hp-pub-eg/AnnualReport/2010/Text/Text2010.pdf",
+          "note": {
+            "zh": "鲇鱼最低中心气压 885 百帕。",
+            "en": "Megi’s lowest central pressure, 885 hPa."
+          }
+        },
+        {
+          "label": {
+            "zh": "Hsu 等（2019）— 五个热带气旋下的拖曳系数",
+            "en": "Hsu et al. (2019) — Drag coefficients under five tropical cyclones"
+          },
+          "url": "https://doi.org/10.1029/2018GL081574",
+          "note": {
+            "zh": "鲇鱼最大风速 75 米/秒，出现在离中心 14 公里处。",
+            "en": "Megi’s strongest wind, 75 m/s, 14 km from the centre."
+          }
+        },
+        {
+          "label": {
+            "zh": "Zeng、Wang、Wu（2007）— 海温与台风强度上限",
+            "en": "Zeng, Wang & Wu (2007) — Sea temperature and the upper limit of typhoons"
+          },
+          "url": "https://doi.org/10.1175/MWR3278.1"
+        },
+        {
+          "label": {
+            "zh": "Emanuel（2012）— 台风怎样增强",
+            "en": "Emanuel (2012) — How storms intensify"
+          },
+          "url": "https://doi.org/10.1175/JAS-D-11-0177.1"
+        },
+        {
+          "label": {
+            "zh": "NOAA OISST — 每日海面温度",
+            "en": "NOAA OISST — Daily sea surface temperature"
+          },
+          "url": "https://www.ncei.noaa.gov/products/optimum-interpolation-sst",
+          "note": {
+            "zh": "鲇鱼到来前两天，这片海约 29 °C。",
+            "en": "About 29 °C here two days before Megi arrived."
+          }
+        }
+      ],
+      "provenance": {
+        "origin": "human-led"
       }
     },
     "vegetation-atlas": {
@@ -2325,6 +2594,125 @@
         "origin": "open-source-adaptation",
         "sourceProject": "TuragaLab/flybody",
         "sourceUrl": "https://github.com/TuragaLab/flybody"
+      }
+    },
+    "heartbeat": {
+      "question": {
+        "zh": "心脏跳一下，里面发生了什么？",
+        "en": "What happens inside the heart in one beat?"
+      },
+      "hook": {
+        "zh": "把一颗正在跳的心脏剖开，看四个房间和一开一合的瓣膜；跟着一个红细胞走完一圈；放慢几十倍看电信号；再把心率从睡着调到冲刺。",
+        "en": "Cut open a beating heart to see its four rooms and their valves. Follow a red cell all the way round, slow the electrical signal dozens of times, then take the rate from sleep to sprint."
+      },
+      "payoff": {
+        "zh": "每一跳都是信号先跑、肌肉后动。信号还会在半路故意等约 0.1 秒，让心房把心室补满，心室再用力。心跳变快时，被压缩的主要是休息。",
+        "en": "In every beat the signal runs first and the muscle follows. Halfway, the signal waits about 0.1 seconds on purpose, so the atria can top up the ventricles before those squeeze. When the heart speeds up, it mostly gives up its rest."
+      },
+      "topicLabel": {
+        "zh": "心脏",
+        "en": "The heart"
+      },
+      "evidence": "modeled",
+      "fieldNotes": [
+        {
+          "label": {
+            "zh": "哪些有依据",
+            "en": "What has a basis"
+          },
+          "body": {
+            "zh": "心脏的外形、墙的厚薄和房间大小来自一位成年男性的扫描模型。各阶段的长短按公开的测量公式随心率变化，信号到达每一块肌肉的时间按公开的传导速度算出。每次送出 60 毫升是按这颗心脏的大小定的，比常见教材里的 70–80 毫升小一些。",
+            "en": "The outline, wall thickness and room sizes come from a scan-based model of an adult man. The length of each phase follows published measurements against heart rate, and the time the signal reaches each bit of muscle follows published speeds. The 60 ml stroke was set to suit this heart; textbooks often give 70–80 ml."
+          }
+        },
+        {
+          "label": {
+            "zh": "哪些是示意",
+            "en": "What is illustrative"
+          },
+          "body": {
+            "zh": "瓣膜、腱索和传导线路是按解剖位置重新画的。肌肉收缩是平滑的变形，没有计算扭转和血流的涡旋。血细胞放大了几百倍，数量少得多，红蓝两色也比真实的更分明。肺和全身的血管只是示意。心电图是示意曲线，不是某个人的记录。调心率时每次送出的血量保持不变，真人运动时会增加。超过每分钟 110 次的时间是顺着趋势外推的。这里不提供医疗建议。",
+            "en": "Valves, their cords and the wiring are redrawn at their anatomical positions. The squeeze is a smooth deformation, without twist or swirling flow. Blood cells are hundreds of times too large and far too few, and their red and blue are clearer than in life. Lung and body vessels are a sketch. The ECG is a schematic curve, not a recording. The stroke stays the same at every rate, while in real exercise it grows. Timing above 110 beats a minute is extrapolated. This is not medical advice."
+          }
+        }
+      ],
+      "sources": [
+        {
+          "label": {
+            "zh": "BodyParts3D 4.0（心脏形状，CC BY 4.0）",
+            "en": "BodyParts3D 4.0 (heart shape, CC BY 4.0)"
+          },
+          "url": "https://dbarchive.biosciencedbc.jp/en/bodyparts3d/download.html",
+          "note": {
+            "zh": "BodyParts3D，© 生命科学综合数据库中心，按 CC BY 4.0 授权。本项目把其中的心脏重新剖空、补上瓣膜并让它跳动。",
+            "en": "BodyParts3D, © The Database Center for Life Science, licensed under CC BY 4.0. Changed here: hollowed out, given valves and set in motion."
+          }
+        },
+        {
+          "label": {
+            "zh": "BodyParts3D 论文",
+            "en": "BodyParts3D paper"
+          },
+          "url": "https://doi.org/10.1093/nar/gkn613",
+          "note": {
+            "zh": "Mitsuhashi 等，2009。",
+            "en": "Mitsuhashi et al., 2009."
+          }
+        },
+        {
+          "label": {
+            "zh": "Lewis 等，Circulation 1977：收缩期各段时间",
+            "en": "Lewis et al., Circulation 1977: systolic time intervals"
+          },
+          "url": "https://circ.ahajournals.org/content/56/2/146.full.pdf",
+          "note": {
+            "zh": "射血和射血前时间随心率变化的回归式（Weissler，男性）。",
+            "en": "Regressions of ejection and pre-ejection time on heart rate (Weissler, men)."
+          }
+        },
+        {
+          "label": {
+            "zh": "OpenStax 解剖与生理学：心动周期",
+            "en": "OpenStax Anatomy and Physiology: cardiac cycle"
+          },
+          "url": "https://openstax.org/books/anatomy-and-physiology-2e/pages/19-3-cardiac-cycle",
+          "note": {
+            "zh": "心室约 70–80% 靠自己流满，心房收缩补上剩下的；两声心音来自瓣膜关闭。",
+            "en": "The ventricles fill to about 70–80% passively and the atria add the rest; the two sounds come from closing valves."
+          }
+        },
+        {
+          "label": {
+            "zh": "CVphysiology：心脏里的信号传导",
+            "en": "CVphysiology: conduction in the heart"
+          },
+          "url": "https://cvphysiology.com/arrhythmias/a003",
+          "note": {
+            "zh": "心房肌约 0.5 米/秒，房室结约 0.05 米/秒。",
+            "en": "About 0.5 m/s in atrial muscle and 0.05 m/s in the AV node."
+          }
+        },
+        {
+          "label": {
+            "zh": "Lange：希氏束和浦肯野纤维的速度",
+            "en": "Lange: speed in the His bundle and Purkinje fibres"
+          },
+          "url": "https://doctorlib.org/physiology/pathophysiology-disease-clinical-medicine-7/10.html",
+          "note": {
+            "zh": "希氏束约 1 米/秒，浦肯野纤维约 4 米/秒。",
+            "en": "About 1 m/s in the bundle of His and 4 m/s in Purkinje fibres."
+          }
+        },
+        {
+          "label": {
+            "zh": "Clinical Gate：红细胞一圈约一分钟",
+            "en": "Clinical Gate: about a minute per circuit"
+          },
+          "url": "https://clinicalgate.com/a-design-specification-for-the-cardiovascular-system/"
+        }
+      ],
+      "provenance": {
+        "origin": "multi-model"
       }
     },
     "human-atlas": {
@@ -4586,6 +4974,139 @@
       ],
       "provenance": {
         "origin": "ai-prototype"
+      }
+    },
+    "qingming-scroll": {
+      "question": {
+        "zh": "画里的那座桥，没有柱子，为什么不塌？",
+        "en": "The bridge in the painting has no posts. Why does it not fall?"
+      },
+      "hook": {
+        "zh": "先是一幅淡墨的画，颜色从虹桥慢慢漫开。跟着画卷从郊外、码头、虹桥一站站走进城门，每一站都能对照原画。也可以把虹桥拆成木头再搭起来，下到街上随便逛，或者看汴京从清早过到半夜。",
+        "en": "It opens as a pale ink painting, and colour spreads out from the bridge. Follow the scroll from the fields past the wharf and the bridge to the city gate, with the original beside each stop. Take the bridge apart and build it again, wander the streets, or watch Bianjing from before dawn to midnight."
+      },
+      "payoff": {
+        "zh": "七米的木头，跨过十八米的河：两排木头互相托着，中间一根柱子也不用。桥、店铺、船和招牌按原画做；桥的尺寸是学者的估算，街道缩短了，影子和夜里的灯是补上去的。",
+        "en": "Seven-metre timbers cross an eighteen-metre river because two rows hold each other up. There is not one post. The bridge, shops, boats and signs follow the painting. The sizes are scholars’ estimates, the streets are shortened, and we added the shadows and the lamps at night."
+      },
+      "topicLabel": {
+        "zh": "宋代绘画与木拱桥",
+        "en": "Song painting and timber arches"
+      },
+      "evidence": "modeled",
+      "fieldNotes": [
+        {
+          "label": {
+            "zh": "那座桥为什么不塌",
+            "en": "Why the bridge stands"
+          },
+          "body": {
+            "zh": "桥下有两排木头。一排三根，一排四根，单独放手都会塌。交错插在一起以后，一排的接头正好压在另一排木头的腰上，中间垫一根横木，谁也掉不下去。模型用同一套尺寸做了松手试验：两排都在，它站得住；五根横木抽掉任何一根，它就垮。",
+            "en": "There are two rows of timbers under the deck, one of three and one of four. Let go of either alone and it falls. Slotted together, each joint in one row rests against the middle of a timber in the other, with a crossbeam between them, so neither can drop. We ran a release test at the same sizes. With both rows it stands. Pull out any one of the five crossbeams and it collapses."
+          }
+        },
+        {
+          "label": {
+            "zh": "哪些照着画，哪些是补的",
+            "en": "What follows the painting, what we added"
+          },
+          "body": {
+            "zh": "各处的先后、桥的样子、船、招牌上的字和多数人物动作来自原画。桥长约 18.5 米、宽 9 米、高 4.5 米是按画推算的，绑扎的细节做了简化。街道缩短了，画里约五百到八百多人，这里没有全放，女人放得比原画多。影子、倒影、晨昏和灯火原画都没有。",
+            "en": "The order of places, the shape of the bridge, the boats, the words on the signs and most gestures come from the painting. A span of about 18.5 metres, a width of 9 and a rise of 4.5 are estimates made from it, and the lashings are simplified. Streets are shorter. Counts of people in the painting run from about five hundred to over eight hundred; we show fewer, with a larger share of women. Shadows, reflections, dawn, dusk and lamplight are not in the original."
+          }
+        },
+        {
+          "label": {
+            "zh": "课堂讨论",
+            "en": "For the classroom"
+          },
+          "body": {
+            "zh": "1. 用十几根筷子和几根橡皮筋，能不能搭出一座不用柱子的桥？ 2. 画里有两种桥，一种有柱子，一种没有。它们各自跨过什么样的河？ 3. 画家没有写下桥名，也没有写季节。要判断画的是春天还是秋天，你会找哪些证据？",
+            "en": "1. Can you build a bridge without posts from a dozen or so chopsticks and a few rubber bands? 2. The painting shows one bridge with posts and one without. What kind of water does each cross? 3. The painter wrote down neither the name of the bridge nor the season. What evidence would you look for to choose between spring and autumn?"
+          }
+        }
+      ],
+      "sources": [
+        {
+          "label": {
+            "zh": "故宫博物院 — 张择端清明上河图卷",
+            "en": "Palace Museum — Along the River During the Qingming Festival, Zhang Zeduan"
+          },
+          "url": "https://www.dpm.org.cn/collection/paint/228226.html",
+          "note": {
+            "zh": "绢本设色，纵 24.8 厘米，横 528.7 厘米。",
+            "en": "Ink and light colour on silk, 24.8 by 528.7 centimetres."
+          }
+        },
+        {
+          "label": {
+            "zh": "维基共享资源 — 清明上河图全卷扫描",
+            "en": "Wikimedia Commons — Full scan of the scroll"
+          },
+          "url": "https://commons.wikimedia.org/wiki/File:Alongtheriver_QingMing.jpg",
+          "note": {
+            "zh": "公有领域。「看原画」的局部和底部长条取自这张图。",
+            "en": "Public domain. The details and the strip shown here are cut from this scan."
+          }
+        },
+        {
+          "label": {
+            "zh": "孟元老《东京梦华录》卷一",
+            "en": "Meng Yuanlao, Dreams of Splendour of the Eastern Capital, book 1"
+          },
+          "url": "https://zh.wikisource.org/wiki/東京夢華錄/卷一",
+          "note": {
+            "zh": "虹桥“其桥无柱”、汴河运粮和扛米的袋家。",
+            "en": "The bridge without posts, grain on the Bian, and the sack carriers."
+          }
+        },
+        {
+          "label": {
+            "zh": "孟元老《东京梦华录》卷二",
+            "en": "Meng Yuanlao, Dreams of Splendour of the Eastern Capital, book 2"
+          },
+          "url": "https://zh.wikisource.org/wiki/東京夢華錄/卷二",
+          "note": {
+            "zh": "彩楼欢门、正店与脚店、州桥夜市。",
+            "en": "Festooned gates, main and branch wine houses, the Zhou Bridge night market."
+          }
+        },
+        {
+          "label": {
+            "zh": "刘妍《编木拱桥：技术与社会史》",
+            "en": "Liu Yan, Woven Timber Arch Bridges: A History of Technology and Society"
+          },
+          "url": "https://m.iwriter.qq.com/read/1041787991/18",
+          "note": {
+            "zh": "两组木拱怎样交织，以及两次复原实验。",
+            "en": "How the two sets of timbers interlock, and two rebuilding experiments."
+          }
+        },
+        {
+          "label": {
+            "zh": "J-STAGE — 虹桥结构研究",
+            "en": "J-STAGE — A structural study of the Rainbow Bridge"
+          },
+          "url": "https://www.jstage.jst.go.jp/article/journalofjsce/2/1/2_54/_pdf",
+          "note": {
+            "zh": "跨度、宽度和拱高的估算。各家数字不同。",
+            "en": "Estimated span, width and rise. Published figures differ."
+          }
+        },
+        {
+          "label": {
+            "zh": "维基百科 — 清明上河图的争议",
+            "en": "Wikipedia (Chinese) — Open questions about the scroll"
+          },
+          "url": "https://zh.wikipedia.org/wiki/清明上河圖",
+          "note": {
+            "zh": "画的季节、“清明”的意思、卷尾是否缺失。",
+            "en": "The season, the meaning of “qingming”, and whether the end is missing."
+          }
+        }
+      ],
+      "provenance": {
+        "origin": "human-led"
       }
     },
     "starry-night": {

@@ -2,7 +2,7 @@ import type { WorldExperience } from '../../types'
 
 export default {
   id: 'typhoon-eye',
-  publication: 'making',
+  publication: 'public',
   title: '飞进台风眼',
   poster: '/assets/posters/typhoon-eye.webp',
   posterMobile: '/assets/posters/mobile/typhoon-eye.webp',

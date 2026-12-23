@@ -2,7 +2,7 @@ import type { WorldExperience } from '../../types'
 
 export default {
   id: 'no-tibet',
-  publication: 'making',
+  publication: 'public',
   title: '没有青藏高原，江南会不会变成沙漠？',
   poster: '/assets/posters/no-tibet.webp',
   posterMobile: '/assets/posters/mobile/no-tibet.webp',

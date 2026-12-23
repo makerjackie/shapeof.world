@@ -2,7 +2,7 @@ import type { WorldExperience } from '../../types'
 
 export default {
   id: 'heartbeat',
-  publication: 'making',
+  publication: 'public',
   title: '心脏跳一下',
   poster: '/assets/posters/heartbeat.webp',
   posterMobile: '/assets/posters/mobile/heartbeat.webp',

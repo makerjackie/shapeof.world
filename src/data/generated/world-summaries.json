@@ -1320,8 +1320,66 @@
     "posterPosition": "58% 50%"
   },
   {
-    "id": "pond-drop",
+    "id": "heartbeat",
     "index": "46",
+    "poster": "/assets/posters/heartbeat.webp",
+    "posterMobile": "/assets/posters/mobile/heartbeat.webp",
+    "posterDesktop": "/assets/posters/desktop/heartbeat.webp",
+    "title": "心脏跳一下",
+    "posterTitle": "心脏跳一下",
+    "posterHook": "剖开一颗正在跳的心脏，跟着一个红细胞走一圈，看电信号怎样先到一步。",
+    "question": "心脏跳一下，里面发生了什么？",
+    "topicLabel": "心脏",
+    "translations": {
+      "en": {
+        "title": "One heartbeat",
+        "posterTitle": "One heartbeat",
+        "posterHook": "Open a beating heart, ride along with a red cell, and see the signal arrive before the squeeze.",
+        "question": "What happens inside the heart in one beat?",
+        "topicLabel": "The heart"
+      }
+    },
+    "primaryCategoryId": "life-body",
+    "renderer": "heartbeat",
+    "runtime": "scene-3d",
+    "difficulty": "intro",
+    "duration": 300,
+    "evidence": "modeled",
+    "accent": "#ff8d76",
+    "posterPosition": "50% 50%"
+  },
+  {
+    "id": "no-tibet",
+    "index": "47",
+    "poster": "/assets/posters/no-tibet.webp",
+    "posterMobile": "/assets/posters/mobile/no-tibet.webp",
+    "posterDesktop": "/assets/posters/desktop/no-tibet.webp",
+    "title": "没有青藏高原，江南会不会变成沙漠？",
+    "posterTitle": "没有青藏高原，江南会不会变成沙漠？",
+    "posterHook": "把青藏高原按下去，看季风和雨带怎么变。",
+    "question": "江南和撒哈拉在同一条纬线上。没有青藏高原，江南也会变成沙漠吗？",
+    "topicLabel": "高原与季风",
+    "translations": {
+      "en": {
+        "title": "Without Tibet, would Jiangnan be a desert?",
+        "posterTitle": "Without Tibet, would Jiangnan be a desert?",
+        "posterHook": "Press the Tibetan Plateau down and watch the monsoon and its rain change.",
+        "question": "Jiangnan, on the lower Yangtze, shares a latitude with the Sahara. Without the Tibetan Plateau, would it be a desert too?",
+        "topicLabel": "Plateau and monsoon"
+      }
+    },
+    "primaryCategoryId": "earth-climate",
+    "renderer": "no-tibet",
+    "runtime": "globe-3d",
+    "difficulty": "intro",
+    "duration": 300,
+    "evidence": "modeled",
+    "accent": "#ffb468",
+    "posterPosition": "50% 50%"
+  },
+  {
+    "id": "pond-drop",
+    "index": "48",
     "poster": "/assets/posters/pond-drop.webp",
     "posterMobile": "/assets/posters/mobile/pond-drop.webp",
     "posterDesktop": "/assets/posters/desktop/pond-drop.webp",
@@ -1347,5 +1405,63 @@
     "evidence": "modeled",
     "accent": "#ffb468",
     "posterPosition": "50% 50%"
+  },
+  {
+    "id": "qingming-scroll",
+    "index": "49",
+    "poster": "/assets/posters/qingming-scroll.webp",
+    "posterMobile": "/assets/posters/mobile/qingming-scroll.webp",
+    "posterDesktop": "/assets/posters/desktop/qingming-scroll.webp",
+    "title": "走进清明上河图",
+    "posterTitle": "走进清明上河图",
+    "posterHook": "从郊外走到城门，再把虹桥拆开，看它为什么不用柱子。",
+    "question": "画里的那座桥，没有柱子，为什么不塌？",
+    "topicLabel": "宋代绘画与木拱桥",
+    "translations": {
+      "en": {
+        "title": "Inside the Qingming Scroll",
+        "posterTitle": "Inside the Qingming Scroll",
+        "posterHook": "Walk from the fields to the city gate, then take the bridge apart to see why it needs no posts.",
+        "question": "The bridge in the painting has no posts. Why does it not fall?",
+        "topicLabel": "Song painting and timber arches"
+      }
+    },
+    "primaryCategoryId": "works",
+    "renderer": "qingming-scroll",
+    "runtime": "scene-3d",
+    "difficulty": "intro",
+    "duration": 480,
+    "evidence": "modeled",
+    "accent": "#ffb468",
+    "posterPosition": "62% 50%"
+  },
+  {
+    "id": "typhoon-eye",
+    "index": "50",
+    "poster": "/assets/posters/typhoon-eye.webp",
+    "posterMobile": "/assets/posters/mobile/typhoon-eye.webp",
+    "posterDesktop": "/assets/posters/desktop/typhoon-eye.webp",
+    "title": "飞进台风眼",
+    "posterTitle": "飞进台风眼",
+    "posterHook": "从太空飞下去，穿过最狂的眼墙，抬头就是蓝天。",
+    "question": "最狂的风旁边，为什么会有一块蓝天？",
+    "topicLabel": "台风",
+    "translations": {
+      "en": {
+        "title": "Into the eye of a typhoon",
+        "posterTitle": "Into the eye of a typhoon",
+        "posterHook": "Dive from space through the wildest wall of cloud, then look up at blue sky.",
+        "question": "Why is there blue sky right beside the wildest wind?",
+        "topicLabel": "typhoons"
+      }
+    },
+    "primaryCategoryId": "earth-climate",
+    "renderer": "typhoon-eye",
+    "runtime": "scene-3d",
+    "difficulty": "intro",
+    "duration": 300,
+    "evidence": "modeled",
+    "accent": "#ffb468",
+    "posterPosition": "62% 50%"
   }
 ]
