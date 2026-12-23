@@ -2,6 +2,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import { MathUtils, PerspectiveCamera, Vector3 } from 'three'
 import { isWorldPaused } from '~/lib/world-playback'
+import { film } from '~/components/experiences/world-kit/film'
 
 export type Pose = { eye: Vector3; target: Vector3; fov: number; /** where the subject sits, as a share of the picture from the middle */ x: number; y: number }
 export const newPose = (): Pose => ({ eye: new Vector3(0, 0, 5), target: new Vector3(), fov: 36, x: 0, y: 0 })
@@ -52,6 +53,7 @@ export function Rig({ pose, limits, look = false, resetKey, drift = 0 }: { pose:
     const fov = look ? MathUtils.clamp(base.fov * h.zoom, 14, 90) : base.fov
     camera.fov = fov
     camera.setViewOffset(size.width, size.height, -base.x * size.width, -base.y * size.height, size.width, size.height)
+    film({ camera, base, hand: h, delta })
     camera.updateMatrixWorld()
   }, -2)
   return null

@@ -20,6 +20,7 @@ import { createBacterium, motorSeat, roots } from './Bacterium'
 import { createMotor, layers } from './Motor'
 import { createResidents } from './Residents'
 import type { Resident } from './resident'
+import { film } from '~/components/experiences/world-kit/film'
 
 /** What the controls ask of the lens, and what it reports back. */
 export type Lens = {
@@ -237,6 +238,7 @@ function Lab({ lens, opening, onRead, pins, picked, onPick, onSlow }: Props & { 
   useFrame((_, rawDelta) => {
     const delta = Math.min(rawDelta, 0.05)
     const view = lens.current, now = state.current, eye = camera as PerspectiveCamera
+    film({ view, now, world, camera: eye, delta })
     // Smooth motion matters more than the last bit of sharpness: a machine that cannot keep up draws fewer pixels.
     // The count starts below zero because the first seconds are spent loading.
     if (rawDelta < 0.2) { now.frames++; now.waited += rawDelta }

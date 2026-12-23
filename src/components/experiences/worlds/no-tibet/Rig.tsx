@@ -4,6 +4,7 @@ import { MathUtils, PerspectiveCamera, Vector3 } from 'three'
 import { freeRoom } from '~/components/experiences/world-kit/FitView'
 import { FAR_TALL, NEAR_TALL, onGlobe, R, tallAt } from './geo'
 import type { Live } from './live'
+import { film } from '~/components/experiences/world-kit/film'
 
 /** Where the camera looks: a place on the ground, how far away, how far tipped over, and which way it faces (0 is north). */
 export type View = { lon: number; lat: number; distance: number; tilt: number; facing: number }
@@ -113,6 +114,7 @@ export function Rig({ shot, shotKey, live, beside, drift, onTap }: {
     const shift = offset.current ??= { x, y }
     shift.x = MathUtils.damp(shift.x, x, 3.5, delta); shift.y = MathUtils.damp(shift.y, y, 3.5, delta)
     camera.setViewOffset(size.width, size.height, -shift.x, -shift.y, size.width, size.height)
+    film({ camera, live, view: at, aim: aim.current, delta })
   })
   return null
 }

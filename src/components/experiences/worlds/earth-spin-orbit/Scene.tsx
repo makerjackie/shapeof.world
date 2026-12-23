@@ -11,6 +11,7 @@ import type { Spot } from './places'
 import type { ModeId } from './share'
 import { GroundView, skyDir, type SkyView } from './sky'
 import { FILES, Pictures } from './textures'
+import { film } from '~/components/experiences/world-kit/film'
 
 export type Live = { epoch: number; tilt: number }
 export type ClockFace = 'now' | 'west' | 'dates'
@@ -215,6 +216,7 @@ function Director({ view, live, labels, reset, still, words, onTick, onPick, onS
     camera.up.set(0, 1, 0); camera.lookAt(n.target)
     camera.near = Math.max(.02, (camera.position.length() - 1.7) * .5); camera.far = 1000
     camera.setViewOffset(size.width, size.height, -n.x * size.width, -n.y * size.height, size.width, size.height); camera.updateMatrixWorld()
+    film({ camera, view, mix: m, kit, live: live.current, shown: s, free: free.current, delta: dt })
 
     const space = m.sky < .995, ratio = gl.getPixelRatio()
     for (const o of [lean, night]) o.visible = space

@@ -12,6 +12,7 @@ import type { PinId, Shot } from './content'
 import { PINS } from './content'
 import { Blood, Heart, locked, Wires, type View } from './Heart'
 import { Tour, type Trip } from './Tour'
+import { film } from '~/components/experiences/world-kit/film'
 
 export type Mode = 'beat' | 'open' | 'follow' | 'signal' | 'rate'
 const UP = new T.Vector3(0, 1, 0)
@@ -52,6 +53,7 @@ function Rig({ mode, shot, shotKey, reset, trip, spin }: { mode: Mode; shot: Sho
     }
     const x = (room.x - .5) * size.width, y = (room.y - .5) * size.height, now = shift.current ??= { x, y }
     now.x = T.MathUtils.damp(now.x, x, 3.5, delta); now.y = T.MathUtils.damp(now.y, y, 3.5, delta); camera.setViewOffset(size.width, size.height, -now.x, -now.y, size.width, size.height)
+    film({ camera, orbit, trip: trip.current, delta })
   })
   return <OrbitControls ref={controls} makeDefault enablePan={false} enableDamping dampingFactor={.07} minDistance={90} maxDistance={1100} minPolarAngle={.1} maxPolarAngle={3.04} onStart={() => { flight.current = null; spin.current = false }} />
 }

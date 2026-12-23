@@ -6,6 +6,7 @@ import { isWorldPaused } from '~/lib/world-playback'
 import signs from './signs.webp'
 import { listen, type Taps } from './hands'
 import { World, type Shot } from './world'
+import { film } from '~/components/experiences/world-kit/film'
 
 export type Mark = { id: string; label: string; at: readonly [number, number, number]; always?: boolean }
 type Handlers = Taps & { onReady: (w: World) => void; onFrame: () => void }
@@ -22,7 +23,7 @@ function Stage({ first, engine, marks, layer, near, handlers }: { first: Shot; e
   useEffect(() => listen(gl.domElement, () => engine.current?.eye, () => handlers.current), [gl, engine, handlers])
   useFrame((_, delta) => {
     const w = engine.current; if (!w || document.hidden) return
-    if (!isWorldPaused()) w.update(Math.min(delta, 0.05)); w.render(); handlers.current.onFrame()
+    if (!isWorldPaused()) w.update(Math.min(delta, 0.05)); film({ world: w, camera: w.camera, delta }); w.render(); handlers.current.onFrame()
     const box = layer.current; if (!box) return
     const to = w.eye.goingTo, flag = box.lastElementChild as HTMLElement, spot = to && w.screen(to.x, w.eye.ground.floor(to.x, to.z), to.z); flag.style.opacity = spot?.front ? '1' : '0'; if (spot?.front) flag.style.transform = `translate(${Math.round(spot.x * size.width)}px, ${Math.round(spot.y * size.height)}px)`
     for (const node of box.children as unknown as HTMLElement[]) {

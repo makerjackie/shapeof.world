@@ -9,6 +9,7 @@ import { Sky, type Ground, type Star } from './sky'
 import { Space, type Camera } from './space'
 import { Stage, WHOLE, type Pane, type Shot } from './stage'
 import { lunarStory, solarStory, type Story } from './story'
+import { film } from '~/components/experiences/world-kit/film'
 
 export type ModeId = 'under' | 'chase' | 'tilt' | 'moon' | 'play'
 export type StepId = 'far' | 'new' | 'flat' | 'full'
@@ -255,6 +256,7 @@ export class Theatre {
       shot = [{ painter: space, pane: WHOLE }]; glow = l.mode === 'chase' ? .8 : 1
     }
     if (l.mode !== 'tilt') this.stepKey = ''
+    film({ theatre: this, live: l, shot, delta })
     this.stage.frame(shot, delta, glow)
     this.placeMarks()
   }

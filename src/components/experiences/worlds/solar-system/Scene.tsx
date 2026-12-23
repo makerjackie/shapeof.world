@@ -14,6 +14,7 @@ import { LIGHT, SAMPLES, type Watch } from './model'
 import { orbitPathPoints } from './orbital-model'
 import { Sky } from './Sky'
 import { Pictures } from './textures'
+import { film } from '~/components/experiences/world-kit/film'
 
 export type Flight = { throttle: number; target: BodyId | null; /** Times the speed of light. */ speed: number }
 export type Names = Map<BodyId, { holder: HTMLElement; note: HTMLElement | null }>
@@ -120,6 +121,7 @@ function Director({ view, live, flight, names, reset, still, watch, onTick, onPi
     lookFrom(look, d.baseNow[0] + d.yaw + sway, d.baseNow[1] + d.pitch)
     if (view.mode === 'real' && view.step === 'fly') fly(dt, awake)
     eye.set(0, 0, home.away * d.zoom).applyQuaternion(look).add(home.target)
+    film({ camera, eye, look, home, bodies: world, view, live: live.current, drag: d, delta: dt })
     inverse.copy(look).invert()
 
     // From the scene to the eye, blending from wherever the last mode left things.

@@ -11,6 +11,7 @@ import { BALANCE, FORK, handSeconds, LINE, smallSeconds, wheel, type Point, type
 import type { Step } from './slowmo'
 import { FACING, partsOf, placeOf, type Stage } from './stages'
 import { extent, follow, Watch, type Parts, type View } from './Watch'
+import { film } from '~/components/experiences/world-kit/film'
 
 export type Focus = { step: Step; exit: boolean } | null
 const line = -LINE * Math.PI / 180, X = new T.Vector3(1, 0, 0), UP = new T.Vector3(0, 1, 0), FORWARD = new T.Vector3(0, 0, 1)
@@ -166,6 +167,7 @@ function Rig({ stage, focus, back, reset, watch, spin, parts, piece }: { parts: 
     const x = (room.x - .5) * size.width, y = (room.y - .5) * size.height, now = shift.current ??= { x, y }
     now.x = T.MathUtils.damp(now.x, x, 3.5, delta); now.y = T.MathUtils.damp(now.y, y, 3.5, delta)
     camera.setViewOffset(size.width, size.height, -now.x, -now.y, size.width, size.height)
+    film({ camera, orbit, watch: watch.current, delta })
   })
   // On the wrist the view stays on this side of the arm; off it, the watch can be turned all the way round.
   const limits = stage === 'worn' ? { minAzimuthAngle: -1.5, maxAzimuthAngle: .7, minPolarAngle: .12, maxPolarAngle: 1.12, maxDistance: 210 } : { minAzimuthAngle: -Infinity, maxAzimuthAngle: Infinity, minPolarAngle: .05, maxPolarAngle: stage === 'held' || stage === 'apart' || stage === 'part' ? 3.05 : 1.45, maxDistance: 620 }

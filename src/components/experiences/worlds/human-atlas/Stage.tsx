@@ -9,6 +9,7 @@ import { isWorldPaused } from '~/lib/world-playback'
 import type { Atlas } from './atlas-file'
 import { Body, onStage, pieceAt, type Key, type Lives, type Mode, type View } from './Body'
 import { bandOf, isUpright, NameMover, type Band, type Tag, type TagRefs } from './Names'
+import { film } from '~/components/experiences/world-kit/film'
 
 export type Shot = { at: [number, number, number]; from: [number, number, number]; radius: number; wide: number }
 const UP = new T.Vector3(0, 1, 0), THIGHEST = 1.7
@@ -68,6 +69,7 @@ function Rig({ mode, shot, shotKey, reset, lives, view, spin, card, names }: { m
     const flat = mode === 'apart' && (l?.explode ?? 0) > .8; orbit.enableRotate = !flat; orbit.mouseButtons.LEFT = flat ? T.MOUSE.PAN : T.MOUSE.ROTATE; orbit.touches.ONE = flat ? T.TOUCH.PAN : T.TOUCH.ROTATE
     const x = (room.x - .5) * size.width, y = (room.y - .5) * size.height, now = shift.current ??= { x, y }; now.x = T.MathUtils.damp(now.x, x, 3.5, delta); now.y = T.MathUtils.damp(now.y, y, 3.5, delta)
     camera.setViewOffset(size.width, size.height, -now.x, -now.y, size.width, size.height)
+    film({ camera, orbit, view: v, lives: lives.current, delta })
   })
   return <OrbitControls ref={controls} makeDefault enableDamping zoomToCursor dampingFactor={.07} minDistance={.03} maxDistance={60} minPolarAngle={.1} maxPolarAngle={3} onStart={() => { flight.current = null; spin.current = false; hold.current = true }} />
 }

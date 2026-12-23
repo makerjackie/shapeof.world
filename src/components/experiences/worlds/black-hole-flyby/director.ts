@@ -4,6 +4,7 @@ import { GasRenderer, type GasView, type V3 } from './engine'
 import { Galaxy } from './galaxy'
 import { drift, fall, fallClock, hoverClock, inSpace, letGo, onTrack, pass, shadowAngle, speedOf, trackPass, weightAt, type Fall } from './orbit'
 import { findSpots, type Spots } from './trace'
+import { film } from '~/components/experiences/world-kit/film'
 
 export const modes = ['photo', 'ring', 'sky', 'ship'] as const
 export type ModeId = (typeof modes)[number]
@@ -262,6 +263,7 @@ export class Director {
       if (this.calm) soft.gone = wish.gone ? 1 : 0; else soft.gone = clamp(soft.gone + (wish.gone ? delta : -delta) / 2.4, 0, 1)
       galaxy.gone = soft.gone * soft.gone * (3 - 2 * soft.gone)
       galaxy.calm = this.calm
+      film({ director: this, galaxy, delta })
       galaxy.step(delta); galaxy.draw(); galaxy.pace(ms)
       return true
     }
@@ -289,6 +291,7 @@ export class Director {
     if (this.calm || this.newsAt === 0) this.shift = wanted
     else { const k = 1 - Math.exp(-delta * 2.2); this.shift = [mix(this.shift[0], wanted[0], k), mix(this.shift[1], wanted[1], k)] }
     const view = viewFrom(pose, { ...mixed, shift: this.shift, tint: soft.tint, colourShift: soft.colourShift, cloud: smooth(1.9, 3.8, pose.R) * (1 - smooth(17, 27, pose.R)), ship: soft.rocket })
+    film({ director: this, view, viewFrom, delta })
     gas.warmth = soft.warmth
     gas.streak = mix(1, .5, smooth(15, 60, Math.abs(pose.el)))
     this.last = view
