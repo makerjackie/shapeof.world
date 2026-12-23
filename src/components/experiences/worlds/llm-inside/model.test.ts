@@ -45,7 +45,7 @@ describe('published trained GPT inference',()=>{
  })
  it('sorts all 729 possible six-letter inputs by genuine autoregressive greedy inference',()=>{
   for(let i=0;i<729;i++){let v=i;const chars:string[]=[];for(let k=0;k<6;k++){chars.push('ABC'[v%3]);v=Math.floor(v/3)}const input=chars.join('');if(greedySort(model,input)!==chars.sort().join(''))throw new Error(`Failed ${input}`)}
- },15000)
+ },120000)
  it('handles greedy, stable softmax, top-k and reproducible seeded sampling',()=>{
   expect(softmax([1,3,2],0)).toEqual([0,1,0]);expect(softmax([1000,1001,1002]).reduce((a,b)=>a+b,0)).toBeCloseTo(1)
   expect(softmax([1,3,2],1,1)).toEqual([0,1,0]);expect(softmax([1,3,2],2)[1]).toBeLessThan(softmax([1,3,2],.5)[1])

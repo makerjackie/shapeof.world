@@ -4,6 +4,7 @@ import type { ExperienceControls } from '~/components/ExperienceShell'
 import { useIncomingShareState, useShareableState } from '~/components/experiences/useShareableState'
 import { Action, Card, Hint, ModeBar, Tabs, Tool, Tools, Transport, WorldStage, WorldTitle } from '~/components/experiences/world-kit'
 import { useExperienceI18n } from '~/i18n/experience'
+import { useSiteBgm } from '~/lib/site-bgm'
 import { readNumber, readOption } from '~/lib/share-state'
 import { COVER, DAY_SHOT, FOLK_NOTES, LAB_SHOT, NOTES, PLACES, SPOTS, STOPS, type Note, type NoteId, type PlaceId, type StopId } from './content'
 import type { View } from './camera'
@@ -66,11 +67,18 @@ export function QingmingScroll({ controls }: { controls: ExperienceControls }) {
   const [hour, setHour] = useState(() => readNumber(incoming, 'hour', MORNING, { min: 5, max: 23.5 })), [playing, setPlaying] = useState(false)
   const [place, setPlace] = useState<PlaceId | null>(() => readOption(incoming, 'place', Object.keys(PLACES) as PlaceId[], 'top'))
   const [report, setReport] = useState<LabReport>({ settled: 'none', beams: [true, true, true, true, true] }), [tried, setTried] = useState(false), [people, setPeople] = useState(120)
-  const [note, setNote] = useState<{ note: Note; key: string } | null>(null), [original, setOriginal] = useState(false), [ready, setReady] = useState(false), [sound, setSound] = useState(false)
+  const [note, setNote] = useState<{ note: Note; key: string } | null>(null), [original, setOriginal] = useState(false), [ready, setReady] = useState(false)
   const [seen, setSeen] = useState<{ view: View; free: boolean }>({ view: 'air', free: false }), [from, setFrom] = useState<From | null>(null), [known, setKnown] = useState<Partial<Record<View, boolean>>>({}), touch = useMemo(() => typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches, [])
   const engine = useRef<World | null>(null), air = useRef<Ambience | null>(null), still = useMemo(() => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches, []), stick = useRef<HTMLDivElement>(null)
   useShareableState({ state: mode === 'scroll' ? { mode, at: stop, hour } : mode === 'bridge' ? { mode, step: lesson } : mode === 'walk' ? { mode, place: place ?? 'top', hour } : { mode, hour } })
-  useEffect(() => () => air.current?.close(), [])
+  // Sound starts with the first tap or key and follows the visitor's choice in the other worlds: off there is off here.
+  const { muted, toggleMuted } = useSiteBgm()
+  useEffect(() => {
+    const a = air.current = new Ambience(), look = () => a.rest(document.hidden)
+    document.addEventListener('pointerup', a.wake); document.addEventListener('keydown', a.wake); document.addEventListener('visibilitychange', look)
+    return () => { document.removeEventListener('pointerup', a.wake); document.removeEventListener('keydown', a.wake); document.removeEventListener('visibilitychange', look); a.close(); air.current = null }
+  }, [])
+  useEffect(() => { air.current?.mute(muted) }, [muted])
   const index = stop === 'cover' ? -1 : STOPS.findIndex(s => s.id === stop), here = STOPS[index]
   const opening = useRef({ mode, stop, lesson, hour, place })
 
@@ -202,7 +210,7 @@ export function QingmingScroll({ controls }: { controls: ExperienceControls }) {
       <Tools>
         {mode === 'walk' && <Tool icon={seen.view === 'air' ? PersonSimpleWalk : Bird} label={tx(seen.view === 'air' ? '落到街上' : '升到空中')} onClick={() => { const e = engine.current?.eye; if (seen.view === 'air') e?.descend(); else e?.rise() }} />}
         {mode !== 'day' && mode !== 'bridge' && <Tool icon={dark ? Sun : Moon} label={tx(dark ? '回到白天' : '看看夜里')} pressed={dark} onClick={() => time(dark ? MORNING : NIGHT)} />}
-        <Tool icon={sound ? SpeakerHigh : SpeakerSlash} pressed={sound} label={tx('水声和人声')} onClick={() => setSound((air.current ??= new Ambience()).toggle())} />
+        <Tool icon={muted ? SpeakerSlash : SpeakerHigh} pressed={!muted} label={tx('水声和人声')} onClick={() => { toggleMuted() }} />
       </Tools>
     </WorldStage>
   )

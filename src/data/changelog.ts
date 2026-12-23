@@ -24,6 +24,35 @@ export type ChangelogRelease = {
 
 export const changelogReleases: readonly ChangelogRelease[] = [
   {
+    id: '2026-12-23-eclipses',
+    date: '2026-12-23',
+    title: '日食和月食重做：站进月亮的影子里',
+    titleEn: 'Eclipses rebuilt: stand in the Moon’s shadow',
+    body: '站到 2027 年的西班牙海边，看大白天几秒钟变黑，日冕亮起来。再跟着影子飞过北非，看看为什么不是每个月都有日食。最后站到月亮上，看全世界的日出日落连成一圈红光。',
+    bodyEn: 'Stand on the coast of Spain in 2027 as broad day turns dark within seconds and the corona appears. Follow the shadow across North Africa and see why it does not come every month. Then stand on the Moon and watch every sunrise and sunset on Earth join into one red ring.',
+    worldIds: ['eclipses'],
+    majorUpdateWorldIds: ['eclipses'],
+  },
+  {
+    id: '2026-12-23-leaning-earth',
+    date: '2026-12-23',
+    title: '地球仪重做：抓住地轴，把四季关掉',
+    titleEn: 'The globe rebuilt: grab the axis and switch the seasons off',
+    body: '一月初地球离太阳最近，北京却在过冬天。把歪着的地轴扶正，四季就没了；让它躺倒，北京会有不天黑的夏天。还能看喀什的正午为什么在下午快三点，太阳一年怎样在天上画出一个 8。',
+    bodyEn: 'The Earth is nearest the Sun in early January, in the middle of Beijing’s winter. Stand the leaning axis up and the seasons vanish; lay it flat and Beijing gets a summer without night. See why noon in Kashgar comes at almost three, and how the Sun draws a figure 8 in the sky over a year.',
+    worldIds: ['earth-spin-orbit'],
+    majorUpdateWorldIds: ['earth-spin-orbit'],
+  },
+  {
+    id: '2026-12-23-qingming-walk',
+    date: '2026-12-23',
+    title: '清明上河图：想去哪就走到哪',
+    titleEn: 'Qingming scroll: walk wherever you like',
+    body: '镜头重做了，往哪边拖，画面就跟着往哪边走。一直放大就落到街上，桥上、两岸、码头、城里都能走，点船就上船，再缩小又回到空中。',
+    bodyEn: 'The camera is new: the picture follows your hand. Keep zooming in and you land in the street. Walk the bridge, both banks, the wharf and the city, tap a boat to board it, and zoom out to rise into the air again.',
+    worldIds: ['qingming-scroll'],
+  },
+  {
     id: '2026-12-23-human-atlas-pair',
     date: '2026-12-23',
     title: '人体再升级：一女一男，切开看，17 个部位拿近看',
