@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { banksPiece, deckPiece } from './bridge'
-import { boat, GRAND, type BoatKind } from './boats'
+import { boat, foredeck, GRAND, type BoatKind } from './boats'
 import { Builder, Kind, seeded, type XYZ } from './builder'
 import { Crowd, type Actor, type BeastKind, type FolkKind, type Wear } from './folk'
 import { BANK, beforeWall, blocked, CROSS, deckHeight, earth, footing, fromBridge, GATE_X, groundHeight, halfWidth, MOAT, MOAT_X, onBridge, RIVER, smooth, STREET, TOWPATH, TURN, walkable, WHARF, type Block, type Way } from './land'
@@ -210,7 +210,7 @@ export function buildTown(rich: number): Town {
       hand('worker', 3.12, 1.03, 1.0, -W, 'squat:0.5', { outfit: 'vest', coat: EARTH, shoe: '#c99a72' }), hand('woman', 2.42, 1.0, -0.05, W, 'lean:0.4'), hand('child', 2.5, 1.12, 0.72, W, 'chin:-0.3'), hand('boatman', -3.1, 1.03, 2.4, 0.2, 'shout'),
       hand('worker', 0.62, GRAND.roof, -2.3, F, 'tug', { outfit: 'short', coat: ASH }), hand('worker', -0.55, GRAND.roof, -3.0, F, 'tug', { outfit: 'vest' }), hand('worker', 0.1, GRAND.roof, -5.4, 0.2, 'catch', { coat: DARK }), hand('worker', -0.42, bow(6.05), 5.72, 0, 'draw', { outfit: 'vest' }), hand('worker', 0.42, bow(6.05), 5.72, 0, 'draw', { coat: EARTH }),
       hand('boatman', 0.34, bow(-9.4), -9.9, 0.3, 'scull:1.15'), hand('worker', -0.34, bow(-9.4), -9.7, -0.3, 'scull:1.1'), hand('worker', 1.35, bow(-10.2), -10.2, F - 0.5, 'fend', { hat: CLOTH })] },
-    { kind: 'passenger', s: mid - 40, side: 3, turn: 1, speed: -0.42, mast: 'up', seed: 8, tow: Array.from({ length: 5 }, (_, i) => { const a = crowd.add('haul', 0, 0, 0, 0, i * 2, 1); a.ride = true; return a }), crew: crew([['worker', 1.2, 1.1, 8, 0], ['scholar', -0.9, 1.2, 8.8, 0.3], ['haul', 0.7, 1.4, -9.6, 0], ['haul', -0.7, 1.4, -9.6, 0]]) },
+    { kind: 'passenger', s: mid - 40, side: 3, turn: 1, speed: -0.42, mast: 'up', seed: 8, tow: Array.from({ length: 5 }, (_, i) => { const a = crowd.add('haul', 0, 0, 0, 0, i * 2, 1); a.ride = true; return a }), crew: [hand('worker', 1.05, 0, 9.6, 0.5, 'squat:0.5'), ...crew([['scholar', -0.9, 1.2, 8.8, 0.3], ['haul', 0.7, 1.4, -9.6, 0], ['haul', -0.7, 1.4, -9.6, 0]])] },
     // Just through and drawing away upstream: eight men on one great sweep.
     { kind: 'grain', s: mid - 27, side: -6, turn: 1, speed: -0.36, mast: 'none', load: true, crowded: true, seed: 11, crew: [...Array.from({ length: 8 }, (_, i) => { const k = i % 2 ? 1 : -1, z = 7.7 + (i / 2 | 0) * 0.68; return hand('worker', k * 0.5, bow(z), z, -k * 0.95, `scull:${(1.35 - (i / 2 | 0) * 0.09).toFixed(2)}`, { coat: [PALE, ASH, EARTH, '#b9a67c'][(i * 3 + 1) % 4]!, outfit: (['short', 'vest', 'vest', 'tunic'] as const)[i % 4]!, hat: CLOTH }) }), hand('worker', 1.6, bow(7), 7, 0.9, 'wait'), hand('boatman', 0.34, bow(-9.4), -9.7, 0.3, 'scull:1.15')] },
     { kind: 'grain', s: mid + 87, side: 11.4, turn: 1, speed: 0, mast: 'up', load: true, seed: 2, crew: crew([['sack', 0.4, 1.3, 7.2, 1.6], ['worker', -1, 1.3, 7.8, 1]]) }, { kind: 'grain', s: mid + 113, side: 11.6, turn: 1, speed: 0, mast: 'up', load: true, seed: 3, crew: crew([['worker', 0.4, 1.3, 7.6, 1.6]]) }, { kind: 'grain', s: mid + 99, side: 5.2, turn: 1, speed: 0, mast: 'none', seed: 4, crew: crew([['sit', 0.8, 1.2, 7.6, 2]]) },
@@ -218,6 +218,8 @@ export function buildTown(rich: number): Town {
     { kind: 'passenger', s: mid - 44, side: 11, turn: 1, speed: 0, mast: 'none', seed: 7, crew: crew([['woman', -1.2, 1.1, 7.4, 4]]) }, { kind: 'grain', s: mid - 74, side: -12, turn: 1, speed: 0, mast: 'none', load: true, seed: 9, crew: [] },
     { kind: 'skiff', s: mid + 40, side: -11.6, turn: 1, speed: 0, mast: 'none', seed: 12, crew: crew([['sit', 0, 0.5, 2.9, 0]]) }, { kind: 'skiff', s: mid + 58, side: -5, turn: 1, speed: -0.36, mast: 'none', seed: 13, crew: [hand('boatman', 0.2, 0.62, -3.6, 0.1, 'scull:1.0'), hand('hat', 0, 0.42, 2.6, 0.4, 'sit:0.3')] },
   )
+  // Whoever stands before the cabin stands on the boards, which rise towards the bow.
+  for (const v of vessels) if (!v.crowded && v.mast !== 'tilt') { const d = foredeck(v.kind, v.load); for (const c of v.crew) if (d.on(c.x, c.z)) c.y = d.y(c.z) }
   const still = crowd.list.filter(a => !a.pace && !a.ride && Math.hypot(a.x, a.z) < 28).map(a => { const q = STREET.near(a.x, a.z); return { s: q.s, side: q.d * q.side, r: a.kind === 'horse' || a.kind === 'donkey' || a.kind === 'mule' ? 1.0 : 0.55 } }).filter(q => Math.abs(q.side) < 3.4); { const q = STREET.near(...fromBridge(-6.4, 0.2)); for (const k of [-1.2, 0, 1.2]) still.push({ s: q.s + k, side: q.d * q.side, r: 1.0 }) }
   // Taken out at the very end, so that nothing else in the town moves.
   for (let i = trees.length; i--;) { const t = trees[i]!; if (!TALL_SIGHTS.some(v => fills(v, t.x, t.z, 0.7, 0.13)) && !SIGHTS.slice(0, 3).some(v => fills(v, t.x, t.z, 0.35, 0.2))) continue; trees.splice(i, 1); blocks.splice(blocks.findIndex(b => b.x === t.x && b.z === t.z), 1) }
