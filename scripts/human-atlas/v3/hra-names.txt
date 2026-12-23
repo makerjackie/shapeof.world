@@ -1,0 +1,291 @@
+fat|fatty tissue of the breast|乳房脂肪
+areolar_tubercles|areolar glands|乳晕腺
+nipple|nipple|乳头
+areola|areola|乳晕
+mammary_lobes|lobes of the mammary gland|乳腺小叶
+main_lactiferous_ducts|milk ducts|输乳管
+main_lactiferous_sinuses|lactiferous sinuses|输乳管窦
+suspensory_ligaments|suspensory ligaments of the breast|乳房悬韧带
+retina|retina|视网膜
+fovea|fovea centralis|中央凹
+macula_lutea|macula lutea|黄斑
+optic_disc|optic disc|视神经盘
+sclera|sclera|巩膜
+optic_choroid|choroid|脉络膜
+pupil|pupil|瞳孔
+ciliary_processes|ciliary processes|睫状突
+suspensory_ligament_of_lens|suspensory ligament of lens|晶状体悬韧带
+ora_serrata_of_retina|ora serrata|锯状缘
+corneo_scleral_junction|corneoscleral junction|角膜缘
+lens|lens|晶状体
+schlemms_canal|scleral venous sinus|巩膜静脉窦
+aqueous_humor|aqueous humor|房水
+ciliary_body|ciliary body|睫状体
+ciliary_muscle|ciliary muscle|睫状肌
+trabecular_meshwork|trabecular meshwork|小梁网
+iris|iris|虹膜
+bulbar_conjunctiva|bulbar conjunctiva|球结膜
+cornea|cornea|角膜
+vitreous_humor|vitreous body|玻璃体
+palpebral_conjunctiva_of_upper_eyelid|conjunctiva of upper eyelid|上睑结膜
+palpebral_conjunctiva_of_lower_eyelid|conjunctiva of lower eyelid|下睑结膜
+dura_mater|dural sheath of optic nerve|视神经硬膜鞘
+optic_nerve|optic nerve|视神经
+optic_chiasm|optic chiasm|视交叉
+medial_rectus_extraocular_muscle|medial rectus|内直肌
+inferior_rectus_extraocular_muscle|inferior rectus|下直肌
+superior_rectus_extraocular_muscle|superior rectus|上直肌
+inferior_oblique_extraocular_muscle|inferior oblique|下斜肌
+lateral_rectus_extraocular_muscle|lateral rectus|外直肌
+superior_oblique_extraocular_muscle|superior oblique|上斜肌
+basal_plate|basal plate of placenta|胎盘基板
+chorionic_plate|chorionic plate|绒毛膜板
+placenta_vessels|blood vessels of placenta|胎盘血管
+amnion|amnion|羊膜
+umbilical_cord|umbilical cord|脐带
+umbilical_artery_1|umbilical artery|脐动脉
+umbilical_artery_2|umbilical artery|脐动脉
+umbilical_vein|umbilical vein|脐静脉
+vagina|vagina|阴道
+cervicovaginal_junction|junction of cervix and vagina|宫颈与阴道交界处
+ampulla_of_uterine_tube|ampulla of uterine tube|输卵管壶腹
+isthmus_of_fallopian_tube|isthmus of uterine tube|输卵管峡
+fibria_of_uterine_tube|fimbriae of uterine tube|输卵管伞
+uterine_tube_infundibulum|infundibulum of uterine tube|输卵管漏斗
+uterovesical_pouch|uterovesical pouch|膀胱子宫陷凹
+round_ligament_of_uterus|round ligament of uterus|子宫圆韧带
+uterosacral_ligament|uterosacral ligament|子宫骶韧带
+cardinal_ligament_of_uterus|cardinal ligament of uterus|子宫主韧带
+suspensory_ligament_of_ovary|suspensory ligament of ovary|卵巢悬韧带
+ovarian_ligament|ovarian ligament|卵巢固有韧带
+broad_ligament|broad ligament of uterus|子宫阔韧带
+mesosalpinx|mesosalpinx|输卵管系膜
+mesovarium|mesovarium|卵巢系膜
+ovary|ovary|卵巢
+abdominal_ostium_of_uterine_tube|opening of uterine tube|输卵管口
+body_of_uterus|body of uterus|子宫体
+fundus_of_uterus|fundus of uterus|子宫底
+cornua|horns of uterus|子宫角
+lower_uterine_segment|lower segment of uterus|子宫下段
+posterior_wall_of_uterus|posterior wall of uterus|子宫后壁
+anterior_wall_of_uterus|anterior wall of uterus|子宫前壁
+cervix|cervix of uterus|子宫颈
+internal_cervical_os|internal opening of cervix|子宫颈内口
+external_cervical_os|external opening of cervix|子宫颈外口
+submandibular_gland|submandibular gland|下颌下腺
+parotid_gland|parotid gland|腮腺
+sublingual_gland|sublingual gland|舌下腺
+ginviva_of_upper_jaw|gum of upper jaw|上颌牙龈
+gingiva_of_lower_jaw|gum of lower jaw|下颌牙龈
+posterior_part_of_tongue|root of tongue|舌根
+dorsal_tongue|upper surface of tongue|舌背
+ventral_tongue|lower surface of tongue|舌腹
+fungiform_papillae|fungiform papillae|菌状乳头
+circumvallate_papillae|vallate papillae|轮廓乳头
+hard_palate|hard palate|硬腭
+mucosa_of_soft_palate|soft palate|软腭
+set_of_lower_jaw_teeth|lower teeth|下牙
+set_of_upper_jaw_teeth|upper teeth|上牙
+palatine_tonsil|palatine tonsil|腭扁桃体
+anterolateral_segment|anterolateral segment of liver|肝左外叶下段
+superomedial_segment|posterolateral segment of liver|肝左外叶上段
+superomedial_segment1|superior medial segment of liver|肝左内叶上段
+inferomedial_segment|inferior medial segment of liver|肝左内叶下段
+quadrate_lobe|quadrate lobe of liver|肝方叶
+anterosuperior_segment|anterosuperior segment of liver|肝右前叶上段
+posteroinferior_segment|posteroinferior segment of liver|肝右后叶下段
+posterosuperior_segment|posterosuperior segment of liver|肝右后叶上段
+anteroinferior_segment|anteroinferior segment of liver|肝右前叶下段
+caudate_lobe|caudate lobe of liver|肝尾状叶
+capsule_of_the_liver|capsule of liver|肝被膜
+falciform_ligament|falciform ligament|肝镰状韧带
+round_ligament_of_liver|round ligament of liver|肝圆韧带
+coronary_ligament_of_liver|coronary ligament of liver|肝冠状韧带
+tail_of_pancreas|tail of pancreas|胰尾
+body_of_pancreas|body of pancreas|胰体
+ucinate_process1|uncinate process of pancreas|胰钩突
+head_of_pancreas|head of pancreas|胰头
+neck_of_pancreas|neck of pancreas|胰颈
+hepatic_duct|hepatic duct|肝管
+common_hepatic_duct|common hepatic duct|肝总管
+hepatopancreatic_ampulla|hepatopancreatic ampulla|肝胰壶腹
+dorsal_pancreatic_duct|accessory pancreatic duct|副胰管
+common_bile_duct|common bile duct|胆总管
+ventral_pancreatic_duct|pancreatic duct|胰管
+cystic_duct|cystic duct|胆囊管
+duodenum_superior|superior part of duodenum|十二指肠上部
+duodenal_ampulla|duodenal bulb|十二指肠球部
+duodenum_descending|descending part of duodenum|十二指肠降部
+sphincter_of_heptopancreatic_ampulla|sphincter of hepatopancreatic ampulla|肝胰壶腹括约肌
+duodenum_ascending|ascending part of duodenum|十二指肠升部
+duodenum_horizontal|horizontal part of duodenum|十二指肠水平部
+jejenum|jejunum|空肠
+ileum|ileum|回肠
+ileum_terminal|end of ileum|回肠末段
+hepatic_flexure_of_colon|right colic flexure|结肠右曲
+transverse_colon|transverse colon|横结肠
+ascending_colon|ascending colon|升结肠
+vermiform_appendix|appendix|阑尾
+descending_colon|descending colon|降结肠
+ileocecal_valve|ileocecal valve|回盲瓣
+caecum|cecum|盲肠
+rectum|rectum|直肠
+sigmoid_colon|sigmoid colon|乙状结肠
+splenic_flexure_of_colon|left colic flexure|结肠左曲
+gallbladder|gallbladder|胆囊
+kidney_capsule|capsule of kidney|肾被膜
+hilum_of_kidney|hilum of kidney|肾门
+renal_papilla|renal papilla|肾乳头
+renal_pyramid|renal pyramid|肾锥体
+renal_column|renal columns|肾柱
+outer_cortex_of_kidney|renal cortex|肾皮质
+minor_calyx|minor calyx|肾小盏
+major_calyx|major calyx|肾大盏
+renal_pelvis|renal pelvis|肾盂
+ureter|ureter|输尿管
+fundus_of_urinary_bladder_dome|dome of bladder|膀胱顶
+fundus_of_urinary_bladder_base|body and base of bladder|膀胱体和底
+urinary_bladder_neck_smooth_muscle|neck of bladder|膀胱颈
+trigone_of_urinary_bladder|trigone of bladder|膀胱三角
+ureteral_orifice|ureteric orifice|输尿管口
+interventricular_septum|interventricular septum|室间隔
+cardiac_atrium|atrium of heart|心房
+ventricle|ventricle of heart|心室
+papillary_muscle_of_heart_ant|anterior papillary muscle of right ventricle|右心室前乳头肌
+papillary_muscle_of_heart_antlat|anterolateral papillary muscle of left ventricle|左心室前乳头肌
+papillary_muscle_of_heart_med|septal papillary muscle of right ventricle|右心室隔侧乳头肌
+papillary_muscle_of_heart_pos|posterior papillary muscle of right ventricle|右心室后乳头肌
+papillary_muscle_of_heart_posmed|posteromedial papillary muscle of left ventricle|左心室后乳头肌
+aortic_valve|aortic valve|主动脉瓣
+pulmonary_valve|pulmonary valve|肺动脉瓣
+mitral_valve|mitral valve|二尖瓣
+tricuspid_valve|tricuspid valve|三尖瓣
+uterine_artery|uterine artery|子宫动脉
+uterine_vein|uterine vein|子宫静脉
+ophthalmic_vein|ophthalmic vein|眼静脉
+superior_ophthalmic_vein|superior ophthalmic vein|眼上静脉
+inferior_ophthalmic_vein|inferior ophthalmic vein|眼下静脉
+central_retinal_vein|central retinal vein|视网膜中央静脉
+long_posterior_ciliary_artery|long posterior ciliary artery|睫后长动脉
+opthalmic_artery|ophthalmic artery|眼动脉
+central_retinal_artery|central retinal artery|视网膜中央动脉
+renal_artery|renal artery|肾动脉
+renal_vein|renal vein|肾静脉
+hepatic_portal_vein|hepatic portal vein|肝门静脉
+branch_of_portal_vein|branch of portal vein|门静脉支
+middle_hepatic_vein|middle hepatic vein|肝中静脉
+hepatic_vein|hepatic vein|肝静脉
+proper_hepatic_artery|hepatic artery proper|肝固有动脉
+common_hepatic_artery|common hepatic artery|肝总动脉
+hepatic_artery|hepatic artery|肝动脉支
+pulmonary_vein_sup|superior pulmonary vein|上肺静脉
+pulmonary_vein_inf|inferior pulmonary vein|下肺静脉
+coronary_sinus|coronary sinus|冠状窦
+great_cardiac_vein|great cardiac vein|心大静脉
+middle_cardiac_vein|middle cardiac vein|心中静脉
+oblique_vein_of_atrium|oblique vein of left atrium|左心房斜静脉
+marginal_vein|marginal vein|缘静脉
+posterior_vein_of_ventricle|posterior vein of left ventricle|左心室后静脉
+anterior_cardiac_vein|anterior cardiac vein|心前静脉
+small_cardiac_vein|small cardiac vein|心小静脉
+superior_vena_cava|superior vena cava|上腔静脉
+inferior_vena_cava_a|inferior vena cava|下腔静脉
+inferior_vena_cava_b|inferior vena cava|下腔静脉
+anterior_descending_artery|anterior descending branch|前降支
+circumflex_artery|circumflex branch|回旋支
+diagonal_branch_of_anterior_descending_artery|diagonal branch|对角支
+coronary_artery|coronary artery|冠状动脉
+marginal_branch|marginal branch|缘支
+posterior_descending_branch_of_circumflex_branch_of_coronary_artery|posterior descending branch|后降支
+posterior_ventricular_branch|posterior ventricular branch|左室后支
+marginal_artery|marginal branch|缘支
+pulmonary_artery|pulmonary artery|肺动脉
+pulmonary_trunk|pulmonary trunk|肺动脉干
+aortic_arch|arch of aorta|主动脉弓
+ascending_aorta|ascending aorta|升主动脉
+common_carotid_artery_a|common carotid artery|颈总动脉
+subclavian_artery_a|subclavian artery|锁骨下动脉
+brachiocephalic_artery_a|brachiocephalic trunk|头臂干
+hilum|root of lung|肺门
+lingula_superior_bronchopulmonary_segment|superior lingular segment of left lung|左肺上舌段
+lingula_inferior_bronchopulmonary_segment|inferior lingular segment of left lung|左肺下舌段
+anterior_bronchopulmonary_segment|anterior segment of upper lobe|肺上叶前段
+anterior_bronchopulmonary_segm|anterior segment of upper lobe|肺上叶前段
+apical_bronchopulmonary_segment|apical segment of upper lobe|肺上叶尖段
+posterior_bronchopulmonary_segment|posterior segment of upper lobe|肺上叶后段
+superior_bronchopulmonary_segment|superior segment of lower lobe|肺下叶上段
+posterior_basal_bronchopulmonary_segment|posterior basal segment of lower lobe|肺下叶后底段
+anterior_basal_bronchopulmonary_segment|anterior basal segment of lower lobe|肺下叶前底段
+lateral_basal_bronchopulmonary_segment|lateral basal segment of lower lobe|肺下叶外侧底段
+medial_basal_bronchopulmonary_segment|medial basal segment of lower lobe|肺下叶内侧底段
+medial_bronchopulmonary_segment|medial segment of middle lobe|肺中叶内侧段
+lateral_bronchopulmonary_segmennt|lateral segment of middle lobe|肺中叶外侧段
+arytenoid_cartilage|arytenoid cartilage|杓状软骨
+epiglotic_cartilage|epiglottis|会厌软骨
+cricoid_cartilage|cricoid cartilage|环状软骨
+thyroid_cartilage|thyroid cartilage|甲状软骨
+corniculate_cartilage|corniculate cartilage|小角软骨
+trachea|trachea|气管
+tracheal_cartilage|cartilage rings of trachea|气管软骨环
+carina|carina of trachea|气管隆嵴
+main_bronchus|main bronchus|主支气管
+cartilage_of_main_bronchus|cartilage of main bronchus|主支气管软骨
+cartilage_of_lobar_bronchus|cartilage of lobar bronchi|肺叶支气管软骨
+cartilage_of_tertiary_bronchus|cartilage of segmental bronchi|肺段支气管软骨
+superior_lobar_bronchus|upper lobe bronchus|上叶支气管
+inferior_lobar_bronchus|lower lobe bronchus|下叶支气管
+middle_lobar_bronchus|middle lobe bronchus|中叶支气管
+anterior_basal_bronchus|anterior basal bronchus|前底段支气管
+lingula_superior_bronchus|superior lingular bronchus|上舌段支气管
+lingula_inferior_bronchi|inferior lingular bronchus|下舌段支气管
+apical_bronchus|apical bronchus|尖段支气管
+posterior_basal_bronchus|posterior basal bronchus|后底段支气管
+medial_basal_bronchus|medial basal bronchus|内侧底段支气管
+superior_bronchus|superior bronchus of lower lobe|下叶上段支气管
+anterior_bronchus|anterior bronchus|前段支气管
+posterior_bronchus|posterior bronchus|后段支气管
+lateral_basal_bronchus|lateral basal bronchus|外侧底段支气管
+lateral_bronchus|lateral bronchus of middle lobe|中叶外侧段支气管
+medial_bronchus|medial bronchus of middle lobe|中叶内侧段支气管
+spleen|spleen|脾
+thymus_lobe|lobe of thymus|胸腺叶
+tibial_collateral_ligament|tibial collateral ligament|胫侧副韧带
+anterior_cruciate_ligament_of_knee|anterior cruciate ligament|前交叉韧带
+posterior_cruciate_ligament_of_knee|posterior cruciate ligament|后交叉韧带
+anterolateral_ligament_of_knee|anterolateral ligament of knee|膝前外侧韧带
+fibular_collateral_ligament|fibular collateral ligament|腓侧副韧带
+patellar_ligament|patellar ligament|髌韧带
+meniscus|menisci of knee|膝半月板
+articular_cartilage_of_knee|articular cartilage of knee|膝关节软骨
+Yao_afferent_lymphatic_vessel|incoming lymphatic vessels|输入淋巴管
+Yao_efferent_lymph_node|outgoing lymphatic vessel|输出淋巴管
+Yao_capsule_of_lymph_node|capsule of lymph node|淋巴结被膜
+Yao_follicles|lymphoid follicles|淋巴小结
+Yao_medulla_of_lymph_node|medulla of lymph node|淋巴结髓质
+Yao_paracortex|paracortex of lymph node|副皮质区
+Yao_blood_vasculature|blood vessels of lymph node|淋巴结血管
+vas_deferens|deferent duct|输精管
+seminal_vesicle|seminal vesicles|精囊
+ejaculatory_duct|ejaculatory ducts|射精管
+prostatic_utricle|prostatic utricle|前列腺小囊
+seminal_colliculus|seminal colliculus|精阜
+prostate_duct|prostatic ducts|前列腺管
+apex_of_prostate|apex of prostate|前列腺尖
+base_of_prostate|base of prostate|前列腺底
+peripheral_zone_of_prostate|peripheral zone of prostate|前列腺外周带
+transition_zone_of_prostate|transition zone of prostate|前列腺移行带
+transition_zone__of_prostate|transition zone of prostate|前列腺移行带
+central_zone_of_prostate|central zone of prostate|前列腺中央带
+anterior_fibromuscular_stroma|anterior fibromuscular stroma|前纤维肌肉基质
+prostatic_urethra|prostatic urethra|尿道前列腺部
+posetrior_basal_bronchopulmonary_segment|posterior basal segment of lower lobe|肺下叶后底段
+lateral_bronchopulmonary_segment|lateral segment of middle lobe|肺中叶外侧段
+descending_aorta_a|thoracic aorta|胸主动脉
+descending_aorta_b|abdominal aorta|腹主动脉
+common_carotid_artery_b|common carotid artery|颈总动脉
+subclavian_artery_b|subclavian artery|锁骨下动脉
+brachiocephalic_artery_b|brachiocephalic trunk|头臂干
+heart_ventricle|ventricle of heart|心室
+middle_hepatic_artery_branch_of_hepatic_artery|middle hepatic branch of left hepatic artery|肝左动脉中间支
+posterior_segmental_hepatic_artery|posterior segmental hepatic artery|肝右动脉后段支
+anterior_segmental_hepatic_artery|anterior segmental hepatic artery|肝右动脉前段支

@@ -5,7 +5,7 @@
 .wk[aria-label] .wk-title .wk-kicker { font-size: 14px; }
 .wk[aria-label] .wk-title.is-opening > p:not(.wk-kicker) { max-width: 25em; font-size: clamp(18px, 1.45cqw, 25px); }
 /* The Chinese title carries its own line break. */
-.wk[aria-label] .wk-title h1 { white-space: pre-line; }
+.wk[aria-label] .wk-title :is(h1, h2) { white-space: pre-line; }
 .wk[aria-label] .wk-action { font-size: 16px; }
 .wk[aria-label] .wk-card-body { font-size: 16px; }
 .wk[aria-label] .wk-card h3 { font-size: 22px; }
@@ -64,3 +64,57 @@
   .wk:has(.ha-panel) .wk-tools, .wk:has(.wk-card) .wk-title { display: none; }
 }
 @container (max-height: 510px) and (orientation: landscape) { .ha-panel { top: 56px; bottom: 58px; right: 12px; padding: 12px; } }
+/* Whom to look at, and the clothes. */
+.ha-side { position: absolute; left: var(--wk-edge); bottom: calc(var(--wk-rail) + 62px); display: flex; align-items: center; gap: 8px; }
+.ha-who { display: flex; padding: 4px; border-radius: 34px; }
+.wk .ha-who button { min-width: 48px; height: 37px; padding: 0 16px; border-radius: 32px; font-size: 14px; }
+.wk .ha-who [aria-pressed='true'] { background: #d2e5ff1c; color: var(--wk-accent); }
+.wk .ha-side > .wk-round { width: 45px; height: 45px; }
+/* Names with thin lines, standing beside the body. */
+.ha-names, .ha-names svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.ha-names line { stroke: rgba(255, 250, 240, .62); stroke-width: 1; }
+.ha-names circle { fill: #fff6e6; stroke: rgba(20, 16, 14, .55); stroke-width: 1; }
+.ha-names :is(line, circle, button) { transition: opacity .3s; }
+.wk .ha-names button { position: absolute; left: 0; top: 0; min-height: 30px; padding: 2px 6px; font-size: 16px; font-weight: 560; line-height: 1.2; color: #fffaf0; text-shadow: 0 1px 2px #10151d, 0 0 10px #10151d; will-change: transform; }
+.wk .ha-names button:active { transform: none; }
+.wk .ha-names button:hover { color: var(--wk-accent); }
+/* The organs to choose from. */
+.wk .ha-shelf { max-width: min(92cqw, 1180px); scroll-behavior: auto; mask-image: linear-gradient(90deg, transparent, #000 18px calc(100% - 18px), transparent); }
+.wk .ha-shelf button { flex: none; gap: 8px; height: 44px; padding: 0 14px 0 5px; }
+.ha-shelf img { width: 34px; height: 34px; border-radius: 50%; }
+.ha-credit { display: block; margin-top: 8px; font-size: 13px; opacity: .72; }
+.ha-sources { flex: 1; min-height: 0; overflow-y: auto; display: grid; gap: 16px; align-content: start; font-size: 15px; line-height: 1.65; }
+.ha-sources h4 { margin: 0 0 2px; font-size: 16px; font-weight: 620; }
+.ha-sources p { margin: 0; color: #dfe6ec; }
+.ha-sources a { color: var(--wk-accent, #e8c9a0); text-underline-offset: 3px; }
+.wk .ha-switch { justify-content: flex-start; width: 100%; min-height: 46px; padding: 0 12px; border-radius: 14px; background: rgba(255, 255, 255, .09); font-size: 15px; white-space: normal; text-align: left; }
+.ha-switch i { flex: none; width: 34px; height: 20px; border-radius: 12px; background: rgba(255, 255, 255, .25); position: relative; transition: background .2s; }
+.ha-switch i::after { content: ''; position: absolute; left: 3px; top: 3px; width: 14px; height: 14px; border-radius: 50%; background: #fff; transition: transform .2s; }
+.ha-switch[aria-pressed='true'] i { background: var(--wk-accent, #e8c9a0); }
+.ha-switch[aria-pressed='true'] i::after { transform: translateX(14px); }
+.ha-legend { margin: 0; padding: 0; list-style: none; font-size: 14px; }
+.ha-legend li { display: flex; align-items: center; gap: 9px; min-height: 28px; }
+.ha-legend i { flex: none; width: 14px; height: 14px; border-radius: 4px; }
+.ha-legend small { margin-left: auto; opacity: .65; }
+@container (min-width: 721px) and (min-height: 511px) and (min-aspect-ratio: 9/10) { .wk[aria-label] .wk-title:has(+ .wk-transport) { max-width: min(31cqw, 560px); } }
+@container (max-width: 720px) or (max-aspect-ratio: 9/10) {
+  .ha-side { top: auto; right: auto; left: var(--wk-edge); bottom: calc(var(--wk-rail) + 132px); }
+  .wk:has(.wk-transport) .ha-side { bottom: calc(var(--wk-rail) + 146px); }
+  .wk:has(.wk-transport > p) .ha-side { bottom: calc(var(--wk-rail) + 190px); }
+  .wk:has(:is(.wk-card, .ha-panel)) .ha-side { display: none; }
+  .wk .ha-who button { min-width: 44px; height: 34px; padding: 0 13px; }
+  .wk .ha-side > .wk-round { width: 42px; height: 42px; }
+  .wk .ha-names button { min-height: 24px; padding: 0 3px; font-size: 14px; }
+  .wk .ha-shelf button { height: 40px; }
+  .wk:has(.ha-side) .wk-hint { display: none; }
+}
+@container (max-height: 510px) and (orientation: landscape) {
+  .ha-side { top: auto; right: auto; left: 18px; bottom: 9px; }
+  .wk .ha-who button { min-width: 34px; height: 28px; padding: 0 9px; font-size: 12px; }
+  .wk .ha-side > .wk-round { width: 32px; height: 32px; }
+  .wk .ha-names button { min-height: 22px; padding: 0 3px; font-size: 13px; }
+  .wk .ha-shelf { max-width: 52cqw; }
+  .wk .ha-shelf button { height: 32px; padding-right: 10px; }
+  .ha-shelf img { width: 24px; height: 24px; }
+  .ha-credit { margin-top: 3px; font-size: 11px; }
+}

@@ -14,6 +14,8 @@ export type SystemId =
   | 'connective'
   | 'sensory'
   | 'cardiac'
+  | 'breast'
+  | 'clothing'
 
 export type SystemInfo = {
   id: SystemId
@@ -33,7 +35,8 @@ export const SYSTEMS: ReadonlyArray<SystemInfo> = [
   {id: 'urinary', color: '#b47961'},
   {id: 'lymphatic', color: '#879f7c'},
   {id: 'endocrine', color: '#c5a09a'},
-  {id: 'reproductive', color: '#bda098'},
+  {id: 'reproductive', color: '#c98083'},
+  {id: 'breast', color: '#d9a08c'},
   {id: 'integumentary', color: '#ba9b7d'},
   {id: 'connective', color: '#aec3bb'},
 ]
@@ -47,6 +50,9 @@ export const FEATURED_CONCEPT_NAMES = [
   'pancreas',
   'urinary bladder',
   'trachea',
+  'Uterus',
+  'Breast',
+  'Prostate',
 ] as const
 
 export const STRUCTURE_NOTES: Record<string, string> = {
@@ -58,11 +64,29 @@ export const STRUCTURE_NOTES: Record<string, string> = {
   pancreas: '同时有消化和内分泌功能。向小肠输送消化酶，并向血液释放胰岛素和胰高血糖素。',
   'urinary bladder': '骨盆里的肌性储袋。肾脏形成的尿液经输尿管到达这里。',
   trachea: '连接喉与支气管的主气道。软骨环让它在呼吸时保持开放。',
+  ovary: '像杏仁那么大。里面存着卵子，一般每个月放出一个，也制造雌激素和孕激素。',
+  uterus: '没怀孕时约 7 厘米长、5 厘米宽，墙是厚厚的肌肉。怀孕时，胎儿在这里长大。',
+  'uterine tube': '从子宫通向卵巢的细管。卵子顺着它走向子宫，精子和卵子通常在中途相遇。',
+  breast: '里面是制造奶水的乳腺，外面裹着脂肪。乳房大小看的是脂肪多少，和奶水多少没有关系。',
+  'body of uterus': '子宫的主要部分，墙是厚厚的肌肉。怀孕时，胎儿在这里长大。',
+  'fundus of uterus': '子宫最上面圆圆的部分，比两边输卵管的入口还高一点。',
+  'cervix of uterus': '子宫下端收窄的一段，伸进阴道。生孩子时会张开。',
+  vagina: '约 10 厘米长、有弹性的肌肉管道，通向子宫，也是孩子出生时经过的路。',
+  'ampulla of uterine tube': '输卵管最宽的一段。精子和卵子通常在这里相遇。',
+  'fimbriae of uterine tube': '像手指一样张开的边，把卵巢放出的卵子扫进输卵管。',
+  testis: '约 4 到 5 厘米长。制造精子和睾酮。比身体凉 2 到 4 度时，造精子才顺利。',
+  epididymis: '一根约 6 米长、盘得很紧的细管。精子平均花 12 天走完，边走边成熟。',
+  prostate: '核桃大小，在膀胱正下方，围着尿道。它分泌精液的一部分。',
+  'corpus cavernosum of penis': '像海绵一样的组织。充血时变硬，就是勃起。',
+  'glans penis': '阴茎最前端，尿道在这里开口。神经末梢很多。',
+  'lobes of the mammary gland': '制造奶水的腺体。成年女性都有，怀孕后才开始大量工作。',
   diaphragm: '分隔胸腔和腹腔的阔肌。收缩时胸腔容积增大，空气被吸入肺。',
 }
 
+/** The note for one structure; left and right share theirs. */
+export const noteFor = (name: string): string | undefined => STRUCTURE_NOTES[name.toLowerCase().replace(/^(left|right) /, '')]
 export function structureNote(name: string, system: SystemId): string | undefined {
-  return STRUCTURE_NOTES[name.toLowerCase()] ?? SYSTEM_NOTES[system]
+  return noteFor(name) ?? SYSTEM_NOTES[system]
 }
 
 export const SYSTEM_NOTES: Record<SystemId, string> = {
@@ -78,7 +102,9 @@ export const SYSTEM_NOTES: Record<SystemId, string> = {
   urinary: '肾脏过滤血液，调节体液、电解质和酸碱平衡。尿液经输尿管到膀胱，再经尿道排出。',
   lymphatic: '淋巴管把多余组织液送回循环。淋巴结等淋巴器官参与免疫监视。',
   endocrine: '内分泌器官把激素释放进血液，协调代谢、生长、应激和生殖。',
-  reproductive: '这里呈现的是男性生殖结构，参与精子的生成、成熟、输送和性激素分泌。',
+  reproductive: '生殖器官让人能够生育，也制造性激素。卵巢和睾丸样子不同，在胎儿早期却是从同一群细胞长出来的。',
+  breast: '乳腺在怀孕后制造奶水，细管把奶水送到乳头。脂肪裹在外面，决定乳房的大小。',
+  clothing: '这是本页自己画的，不属于人体。',
   integumentary: '体表提供外轮廓参照。皮肤构成屏障，并参与感觉和体温调节。',
   connective: '软骨、韧带和其他结缔组织支撑、连接并分隔结构，稳定关节并分散载荷。',
 }
@@ -97,6 +123,8 @@ export const SYSTEM_LABELS: Record<SystemId, string> = {
   lymphatic: '淋巴',
   endocrine: '内分泌',
   reproductive: '生殖',
+  breast: '乳房',
+  clothing: '衣服',
   integumentary: '体表',
   connective: '结缔组织',
 }
