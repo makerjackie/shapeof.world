@@ -44,6 +44,11 @@ export const aiModels = {
     provider: 'Anthropic',
     accent: '#e05a8f',
   },
+  'claude-opus-5-6': {
+    label: 'Claude Opus 5.6',
+    provider: 'Anthropic',
+    accent: '#e05a8f',
+  },
   'claude-sonnet-5-5': {
     label: 'Claude Sonnet 5.5',
     provider: 'Anthropic',

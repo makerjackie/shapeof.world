@@ -6,7 +6,7 @@ import { onCLS, onINP, onLCP, onTTFB, type Metric } from 'web-vitals'
 import { trackEvent } from '~/lib/analytics'
 import { getSiteBgmController } from '~/lib/site-bgm'
 import { createVisibleDurationTracker } from '~/lib/visible-duration'
-import { parseExploreWorldId, shouldPlayDefaultWorldMusic, soundtrackSrcForWorld } from '~/lib/world-music'
+import { shouldPlayDefaultWorldMusic, soundtrackSrcForWorld, worldIdFromPath } from '~/lib/world-music'
 import { installWorldPlaybackGuards, setWorldPaused } from '~/lib/world-playback'
 
 export function ClientRuntime() {
@@ -56,7 +56,7 @@ export function ClientRuntime() {
   useEffect(() => {
     const controller = getSiteBgmController()
     if (shouldPlayDefaultWorldMusic(pathname)) {
-      controller.requestPlay(soundtrackSrcForWorld(parseExploreWorldId(pathname)))
+      controller.requestPlay(soundtrackSrcForWorld(worldIdFromPath(pathname)))
     } else {
       controller.yieldPlayback()
     }
@@ -66,7 +66,7 @@ export function ClientRuntime() {
     let visibleSeconds = 0
     const emitted = new Set<number>()
     const thresholds = [5, 15, 30]
-    const worldId = parseExploreWorldId(pathname)
+    const worldId = worldIdFromPath(pathname)
     const timer = window.setInterval(() => {
       if (document.visibilityState !== 'visible') return
       visibleSeconds += 1
@@ -85,7 +85,7 @@ export function ClientRuntime() {
   }, [pathname])
 
   useEffect(() => {
-    const worldId = parseExploreWorldId(pathname)
+    const worldId = worldIdFromPath(pathname)
     if (!worldId) return
 
     const tracker = createVisibleDurationTracker({

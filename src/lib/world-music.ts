@@ -1,6 +1,7 @@
 import soundtrackCatalog from '~/data/soundtrack.json'
 import worldMusicIds from '~/data/generated/world-music.json'
 import worldSoundtrack from '~/data/generated/world-soundtrack.json'
+import { parseWorldPath } from './world-urls'
 
 /**
  * Default world-music policy.
@@ -12,14 +13,14 @@ import worldSoundtrack from '~/data/generated/world-soundtrack.json'
  * back to GLO-B01 hidden-shapes.
  */
 
-const EXPLORE_WORLD_PATH = /^\/explore\/([a-z0-9]+(?:-[a-z0-9]+)*)\/?$/
-
 export const WORLDS_WITH_OWN_MUSIC: ReadonlySet<string> = new Set(worldMusicIds)
 export const FALLBACK_SOUNDTRACK_ID = soundtrackCatalog.fallbackTrackId
 export const LOCAL_FALLBACK_SOUNDTRACK_SRC = '/assets/audio/hidden-shapes.mp3'
 
-export function parseExploreWorldId(pathname: string): string | undefined {
-  return pathname.match(EXPLORE_WORLD_PATH)?.[1]
+/** The catalogue world a path opens, in either language and at old or new URLs. */
+export function worldIdFromPath(pathname: string): string | undefined {
+  const worldId = parseWorldPath(pathname)?.worldId
+  return worldId && Object.hasOwn(worldSoundtrack.worlds, worldId) ? worldId : undefined
 }
 
 export function worldOwnsMusic(worldId: string | undefined): boolean {
@@ -27,7 +28,7 @@ export function worldOwnsMusic(worldId: string | undefined): boolean {
 }
 
 export function shouldPlayDefaultWorldMusic(pathname: string): boolean {
-  const worldId = parseExploreWorldId(pathname)
+  const worldId = worldIdFromPath(pathname)
   return Boolean(worldId && !worldOwnsMusic(worldId))
 }
 

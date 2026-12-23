@@ -3,6 +3,7 @@ import type { WorldExperience } from '../../types'
 export default {
   id: 'qingming-scroll',
   publication: 'public',
+  audioPolicy: 'world-owned',
   title: '走进清明上河图',
   poster: '/assets/posters/qingming-scroll.webp',
   posterMobile: '/assets/posters/mobile/qingming-scroll.webp',

@@ -15,11 +15,11 @@ import worldSoundtrack from '~/data/generated/world-soundtrack.json'
 
 import {
   FALLBACK_SOUNDTRACK_ID,
-  parseExploreWorldId,
   shouldPlayDefaultWorldMusic,
   soundtrackIdForWorld,
   soundtrackPreviewUrl,
   WORLDS_WITH_OWN_MUSIC,
+  worldIdFromPath,
   worldOwnsMusic,
 } from './world-music'
 
@@ -46,8 +46,12 @@ describe('default world-music policy', () => {
   })
 
   it('plays the default bed only inside worlds that do not own music', () => {
-    expect(parseExploreWorldId('/explore/solar-system')).toBe('solar-system')
-    expect(parseExploreWorldId('/about')).toBeUndefined()
+    for (const path of ['/solar-system', '/en/solar-system', '/solar-system/', '/explore/solar-system', '/en/explore/solar-system']) {
+      expect(worldIdFromPath(path), path).toBe('solar-system')
+    }
+    for (const path of ['/', '/en', '/about', '/en/about', '/worlds', '/not-a-real-world']) {
+      expect(worldIdFromPath(path), path).toBeUndefined()
+    }
     expect(worldOwnsMusic('eclipses')).toBe(true)
     expect(worldOwnsMusic('solar-system')).toBe(true)
     expect(shouldPlayDefaultWorldMusic('/')).toBe(false)
@@ -55,14 +59,17 @@ describe('default world-music policy', () => {
     expect(shouldPlayDefaultWorldMusic('/explore/solar-system')).toBe(false)
     expect(shouldPlayDefaultWorldMusic('/explore/eclipses')).toBe(false)
     expect(shouldPlayDefaultWorldMusic('/explore/black-hole-flyby')).toBe(false)
-    expect(shouldPlayDefaultWorldMusic('/explore/pi-collision')).toBe(true)
+    expect(shouldPlayDefaultWorldMusic('/explore/rainbow')).toBe(true)
+    expect(shouldPlayDefaultWorldMusic('/rainbow')).toBe(true)
+    expect(shouldPlayDefaultWorldMusic('/en/rainbow')).toBe(true)
+    expect(shouldPlayDefaultWorldMusic('/solar-system')).toBe(false)
   })
 
   it('yields the default bed for every generated world-owned id', () => {
     for (const worldId of worldMusicIds) {
       expect(getWorld(worldId), worldId).toBeDefined()
       expect(worldOwnsMusic(worldId), worldId).toBe(true)
-      expect(shouldPlayDefaultWorldMusic(`/explore/${worldId}`), worldId).toBe(false)
+      expect(shouldPlayDefaultWorldMusic(`/${worldId}`), worldId).toBe(false)
     }
   })
 

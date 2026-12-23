@@ -2,6 +2,7 @@ import type { WorldExperience } from '../../types'
 export default {
   id: 'watch-movement',
   publication: 'public',
+  audioPolicy: 'world-owned',
   title: '时间的机芯',
   poster: '/assets/posters/watch-movement.webp',
   posterMobile: '/assets/posters/mobile/watch-movement.webp',

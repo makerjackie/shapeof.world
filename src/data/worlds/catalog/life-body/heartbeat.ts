@@ -3,6 +3,7 @@ import type { WorldExperience } from '../../types'
 export default {
   id: 'heartbeat',
   publication: 'public',
+  audioPolicy: 'world-owned',
   title: '心脏跳一下',
   poster: '/assets/posters/heartbeat.webp',
   posterMobile: '/assets/posters/mobile/heartbeat.webp',
@@ -40,5 +41,5 @@ export default {
     { label: '哪些有依据', labelEn: 'What has a basis', body: '心脏的外形、墙的厚薄和房间大小来自一位成年男性的扫描模型。各阶段的长短按公开的测量公式随心率变化，信号到达每一块肌肉的时间按公开的传导速度算出。每次送出 60 毫升是按这颗心脏的大小定的，比常见教材里的 70–80 毫升小一些。', bodyEn: 'The outline, wall thickness and room sizes come from a scan-based model of an adult man. The length of each phase follows published measurements against heart rate, and the time the signal reaches each bit of muscle follows published speeds. The 60 ml stroke was set to suit this heart; textbooks often give 70–80 ml.' },
     { label: '哪些是示意', labelEn: 'What is illustrative', body: '瓣膜、腱索和传导线路是按解剖位置重新画的。肌肉收缩是平滑的变形，没有计算扭转和血流的涡旋。血细胞放大了几百倍，数量少得多，红蓝两色也比真实的更分明。肺和全身的血管只是示意。心电图是示意曲线，不是某个人的记录。调心率时每次送出的血量保持不变，真人运动时会增加。超过每分钟 110 次的时间是顺着趋势外推的。这里不提供医疗建议。', bodyEn: 'Valves, their cords and the wiring are redrawn at their anatomical positions. The squeeze is a smooth deformation, without twist or swirling flow. Blood cells are hundreds of times too large and far too few, and their red and blue are clearer than in life. Lung and body vessels are a sketch. The ECG is a schematic curve, not a recording. The stroke stays the same at every rate, while in real exercise it grows. Timing above 110 beats a minute is extrapolated. This is not medical advice.' },
   ],
-  provenance: { origin: 'multi-model' }, presentation: 'full-bleed', transferBudgetMb: 2, fallback: 'poster',
+  provenance: { origin: 'ai-prototype', initialModel: 'claude-opus-5-6' }, presentation: 'full-bleed', transferBudgetMb: 2, fallback: 'poster',
 } satisfies WorldExperience
