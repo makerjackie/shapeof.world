@@ -1,0 +1,44 @@
+.ld-tag { padding: 4px 9px; border-radius: 6px; background: #0a0d12b8; color: #f3f6fa; font-size: 13px; white-space: nowrap; pointer-events: none; }
+.ld-spot { transition: opacity .25s; }
+.ld-crater { position: relative; display: block; width: 0; height: 0; pointer-events: none; }
+.ld-crater i { position: absolute; left: -9px; top: -9px; width: 18px; height: 18px; border: 1.5px solid #ffd9a8; border-radius: 50%; box-shadow: 0 0 14px #ff8a3c; }
+.ld-crater b { position: absolute; right: 16px; top: -9px; color: #ffe3c2; font-size: 12px; font-weight: 600; line-height: 18px; white-space: nowrap; text-shadow: 0 1px 6px #000, 0 0 3px #000; }
+
+.ld-side .wk-card { width: 272px; padding: 15px 16px 13px; }
+.ld-side .wk-card-head { min-height: 20px; }
+.ld-times { display: grid; gap: 1px; margin: 0 -8px; padding: 0; list-style: none; }
+.wk .ld-times button { width: 100%; height: 36px; justify-content: flex-start; gap: 12px; padding: 0 8px; border-radius: 9px; color: #aeb9c5; font-size: 14px; font-weight: 450; }
+.ld-times b { min-width: 104px; font-weight: 560; font-variant-numeric: tabular-nums; text-align: left; }
+.wk .ld-times [data-past] { color: #dfe6ec; }
+.wk .ld-times [aria-current] { background: #ffffff17; color: var(--wk-accent); }
+@media (hover: hover) { .wk .ld-times button:hover { background: #ffffff12; } }
+.ld-notes { display: grid; gap: 11px; margin: 0; }
+.ld-notes dt { color: #fff; font-weight: 600; }
+.ld-notes dd { margin: 1px 0 0; }
+
+.ld-chart { display: grid; gap: 6px; }
+.ld-chart svg { width: 100%; height: auto; margin-bottom: 4px; overflow: visible; }
+.ld-chart path, .ld-chart line { fill: none; stroke-width: 1.6; vector-effect: non-scaling-stroke; }
+.ld-chart path.is-light { stroke: #ffd166; }
+.ld-chart path.is-cold { fill: #7fb8e652; stroke: #8fc4ef; stroke-width: 1; }
+.ld-chart line.is-zero { stroke: #ffffff30; }
+.ld-chart line.is-tick { stroke: #ffffff14; }
+.ld-chart line.is-now { stroke: #fff; stroke-width: 1.4; }
+.ld-chart text { fill: #9aa7b4; font-size: 10px; }
+.ld-chart[data-clear] path { opacity: .25; }
+.wk .ld-chart p { display: flex; align-items: center; gap: 8px; font-size: 13px; line-height: 1.5; }
+.ld-chart i { width: 12px; height: 3px; border-radius: 2px; background: #ffd166; }
+.ld-chart i.is-cold { background: #8fc4ef; }
+.ld-chart b { margin-left: auto; color: #fff; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* On a phone the picture needs the room; the next arrival is on the button instead. */
+@container (max-width: 720px) or (max-aspect-ratio: 9/10) { .ld-side { display: none; } .ld-spot .wk-pin span { padding: 4px 8px; font-size: 12px; } }
+@container (max-height: 510px) and (orientation: landscape) { .ld-side .wk-card { width: 232px; } .ld-side.is-times { display: none; } .ld-side .wk-card-head { display: none; } .ld-side .wk-card h3 { margin: 0 0 4px; font-size: 14px; } }
+/* Little height: the two American labels go left of their dots, one above the other. */
+@container (max-height: 510px) and (orientation: landscape) {
+  .ld-spot .wk-pin span { padding: 3px 8px; font-size: 12px; }
+  .wk .ld-spot:is([data-place=tanis], [data-place=gulf]) .wk-pin span { left: auto; right: 34px; bottom: 10px; transform: none; }
+  .wk .ld-spot[data-place=europe] .wk-pin span { left: 34px; bottom: 10px; transform: none; }
+}
+@container (max-aspect-ratio: 9/10) { .ld-crater b { right: auto; left: 16px; } }
+@container (max-height: 510px) and (orientation: landscape) { .wk .wk-title .wk-kicker { gap: 7px; font-size: 10px; letter-spacing: .02em; white-space: nowrap; } .wk-title .wk-kicker::before { width: 14px; } }
