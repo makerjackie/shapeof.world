@@ -102,7 +102,7 @@ export function HumanAtlas({ controls }: { controls: ExperienceControls }) {
     <WorldStage id="human-atlas" label={tx('人体可以一件一件拆开')} controls={controls} shade="side">
       <Scene atlas={atlas} view={view} live={live} mode={mode} shot={shot} shotKey={shotKey} reset={reset} spin={spin} card={tidy} label={tx('可以转动的人体模型。拖动旋转，点一件看名字。')} onPick={pick} onReady={useCallback(() => setReady(true), [])} onFine={setFine} onTick={tick} />
       {mode === 'whole' && !systems && !chosen && !panel && (
-        <WorldTitle opening kicker={tx('2,234 件，每一件都能点')} title={tx('人体可以一件一件拆开')} text={tx('皮肤、肌肉、骨骼，一层套着一层。脱开看看，再把它们全部摊在桌上。')}>
+        <WorldTitle opening kicker={tx('2,234 件，每一件都能点')} title={tx('人体可以一件一件拆开').replace('人体可以', '人体可以\n')} text={tx('皮肤、肌肉、骨骼，一层套着一层。脱开看看，再把它们全部摊在桌上。')}>
           <Action primary icon={Stack} onClick={() => goStage('muscle')}>{tx('一层层脱开')}</Action>
         </WorldTitle>
       )}

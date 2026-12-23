@@ -4,6 +4,8 @@
 .wk[aria-label] .wk-title > p:not(.wk-kicker) { font-size: clamp(17px, 1.32cqw, 23px); line-height: 1.75; }
 .wk[aria-label] .wk-title .wk-kicker { font-size: 14px; }
 .wk[aria-label] .wk-title.is-opening > p:not(.wk-kicker) { max-width: 25em; font-size: clamp(18px, 1.45cqw, 25px); }
+/* The Chinese title carries its own line break. */
+.wk[aria-label] .wk-title h1 { white-space: pre-line; }
 .wk[aria-label] .wk-action { font-size: 16px; }
 .wk[aria-label] .wk-card-body { font-size: 16px; }
 .wk[aria-label] .wk-card h3 { font-size: 22px; }
