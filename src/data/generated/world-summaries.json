@@ -237,28 +237,28 @@
     "poster": "/assets/posters/aurora.webp",
     "posterMobile": "/assets/posters/mobile/aurora.webp",
     "posterDesktop": "/assets/posters/desktop/aurora.webp",
-    "title": "太阳风增强时，极光向低纬扩展",
-    "posterTitle": "太阳喷出的粒子，为什么在两极变成光帘？",
-    "posterHook": "看太阳风撞上地球磁层：粒子沿磁力线灌进两极，点亮一层飘动的绿色光帘。",
-    "question": "太阳喷出的粒子，为什么在两极变成光帘？",
+    "title": "站在极光下面",
+    "posterTitle": "站在极光下面",
+    "posterHook": "挪威峡湾的冬夜，绿光在头顶流动。升上去，看看它有多高。",
+    "question": "同样是极光，为什么挪威看到绿的，北京看到红的？",
     "topicLabel": "空间天气",
     "translations": {
       "en": {
-        "title": "A stronger solar wind expands the aurora toward lower latitudes",
-        "posterTitle": "Why do particles from the Sun turn into curtains of light at the poles?",
-        "posterHook": "Watch the solar wind hit Earth’s magnetosphere: particles pour along field lines into the poles and light up a rippling green curtain.",
-        "question": "Why do particles from the Sun turn into curtains of light at the poles?",
+        "title": "Under the northern lights",
+        "posterTitle": "Under the northern lights",
+        "posterHook": "A winter night on a Norwegian fjord, green light moving overhead. Rise up and see how high it is.",
+        "question": "Why does Norway see green lights and Beijing see red ones?",
         "topicLabel": "space weather"
       }
     },
     "primaryCategoryId": "stellar-theatre",
     "renderer": "aurora",
     "runtime": "scene-3d",
-    "difficulty": "standard",
+    "difficulty": "intro",
     "duration": 300,
     "evidence": "modeled",
-    "accent": "#69f0ae",
-    "posterPosition": "50% 50%"
+    "accent": "#7ff0ae",
+    "posterPosition": "50% 40%"
   },
   {
     "id": "galaxy-collision",
