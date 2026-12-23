@@ -142,7 +142,7 @@ uniform vec3 uCam; uniform mat4 uUnproject; uniform vec2 uNudge;
 vec3 rayFor(vec2 uv){ vec4 q = uUnproject*vec4((uv+uNudge)*2.-1., .5, 1.); return normalize(q.xyz/q.w); }`
 
 export const cloudFragment = head + storm + phase + air + cameraRays + /* glsl */ `
-uniform int uSteps; uniform float uPixel, uFrame, uTint, uSunPower, uWarm; uniform vec4 uFlash;
+uniform int uSteps; uniform float uPixel, uTime, uFrame, uTint, uSunPower, uWarm; uniform vec4 uFlash;
 layout(location=0) out vec4 outColor; layout(location=1) out vec4 outDepth;
 /** The texture turns with the storm's core as one piece, so it stays crisp however long you watch. */
 vec4 noiseAt(vec2 q, float h, float scale, float lod){ return textureLod(uNoise, vec3(q.x,h,q.y)/scale, lod); }
@@ -164,7 +164,8 @@ float density(vec3 p, float t, int detail, out float body, out float h, out floa
   if(detail>1 && d>0. && lod<1.2){ float near = 1.-ss(-.8,1.2,lod);
     // Knobs of a few hundred metres, then crumbs on the ones close by.
     float knob = stretch(noiseAt(q, up*1.2, 5.6, max(lod+2.1,0.)).g,.26,.70); float e = (1.-knob)*mix(.62,.34,high)*near*(1.-d*.62); d = clamp((d-e)/(1.-e),0.,1.); hollowness += (1.-knob)*.75*near;
-    if(t<26.&&d>0.){ float crumb = stretch(noiseAt(q, up, 1.7, max(lod+3.8,0.)).g,.26,.70); e = (1.-crumb)*.42*(1.-ss(9.,26.,t))*(1.-d*.8); d = clamp((d-e)/(1.-e),0.,1.); } }
+    if(t<26.&&d>0.){ float crumb = stretch(noiseAt(q, up, 1.7, max(lod+3.8,0.)).g,.26,.70); e = (1.-crumb)*.42*(1.-ss(9.,26.,t))*(1.-d*.8); d = clamp((d-e)/(1.-e),0.,1.); }
+    if(t<6.&&d>0.){ float shred = stretch(noiseAt(q, up, .43, max(lod+5.8,0.)).g,.26,.70); float e2 = (1.-shred)*.40*(1.-ss(2.,6.,t))*(1.-d*.7); d = clamp((d-e2)/(1.-e2),0.,1.); } }
   return mix(min(1.,d*2.4), d*d, distant); }
 float dither(vec2 p, float f){ p += 5.588238*mod(f,64.); return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715)))); }
 void main(){
@@ -177,7 +178,7 @@ void main(){
   near = max(near, max(min(ta.x,tb.x),min(ta.y,tb.y))); far = min(far, min(max(ta.x,tb.x),max(ta.y,tb.y)));
   if(uCut<700.){ float tc = (uCut-o.z)/d.z; if(d.z<0.) near = max(near,tc); else far = min(far,tc); }
   far = min(far, near+1500.); if(far<=near) return;
-  bool roomy = near<=1.; float mu = dot(d,uSun), span = far-near; float grain = dither(gl_FragCoord.xy,uFrame);
+  float low = 1.-ss(.5,1.7,altitude(o)); bool roomy = near<=1.; float mu = dot(d,uSun), span = far-near; float grain = dither(gl_FragCoord.xy,uFrame);
   float tallness = mix(1.,uTall,.75); float coarse = roomy ? .16 : clamp(span/float(uSteps)*1.7, .3*uTall, 3.4*uTall);
   float t = near+coarse*grain; vec3 light = vec3(0.); float through = 1., depthSum = 0., weight = 0.;
   vec3 sunLit = sunColor(8.,uSun.y)*uSunPower; bool fine = false; int hollow = 0; float before = coarse;
@@ -185,9 +186,10 @@ void main(){
   for(int i=0;i<uSteps;i++){
     if(t>far||through<.015) break;
     vec3 p = o+d*t; float body,h,roof,wet; float den = density(p,t,2,body,h,roof,wet); float hole = min(hollowness,1.);
-    if(roomy) den *= ss(.25,3.2,t);
+    if(roomy) den *= ss(.12,mix(3.2,.9,low),t);
     float dt = roomy ? max(.16,t*.034) : coarse;
-    if(wet>0.&&roomy){ float ext = wet*.075*ss(.5,4.,t); float gone = 1.-exp(-ext*dt); light += through*gone*vec3(.070,.082,.092)*uSunPower; through *= 1.-gone; }
+    if(low>0.&&h<.8&&roof>0.) wet = max(wet, .34*low*ss(2.,8.,roof)*(1.-uEye*(1.-ss(uWall-.5,uWall+2.,length(p.xz)))));
+    if(wet>0.&&roomy){ float curtain = low>0. ? .36+ss(.28,.78,noiseAt(turnBy(p.xz,uSpin+.05*h),h*.35+uTime*.02,5.5,1.).r)*1.6 : 1.; float ext = wet*mix(.075*ss(.5,4.,t), .62*curtain*ss(.1,1.4,t), low); float gone = 1.-exp(-ext*dt); light += through*gone*vec3(.070,.082,.092)*mix(1.,.54,low)*uSunPower; float share = through*gone*ss(3.,9.,t); depthSum += t*share; weight += share; through *= 1.-gone; }
     // Rain falling out of the cut bands, lit by the warmth of the air it falls through.
     if(wet>0.&&uTint>0.){ float gone = 1.-exp(-wet*.075*uTint*dt); light += through*gone*vec3(.62,.30,.16)*.42; through *= 1.-gone; }
     if(uTint>0.){ float er = length(p.xz); light += through*vec3(1.,.36,.09)*uTint*uWarm*(1.-ss(uWall-1.,uWall+3.,er))*exp(-pow((h-7.)/4.5,2.))*dt*(den>.004?0.:1.); }
@@ -253,7 +255,8 @@ void main(){
   outColor = mix(old, now, mine ? 1.-uKeep : (1.-uKeep)*.08); }`
 
 export const pictureFragment = head + storm + phase + air + cameraRays + /* glsl */ `
-uniform sampler2D uClouds, uLand, uNear, uWide; uniform float uTint, uTime, uLight, uRain, uSea, uSeaShow, uGlow, uSunPower, uHide; uniform vec2 uSize; out vec4 outColor;
+uniform sampler2D uClouds, uLand, uCoast, uWide; uniform float uTint, uTime, uLight, uSea, uSeaShow, uGlow, uSunPower, uHide; uniform vec2 uSize; out vec4 outColor;
+uniform sampler2D uSurface; uniform float uNear, uGlass, uMist, uSpray, uGrain; uniform vec3 uGoing; uniform vec4 uFlash;
 const vec2 HOME = vec2(18.694,126.833);
 float hash(vec2 p){ p = fract(p*vec2(123.34,456.21)); p += dot(p,p+45.32); return fract(p.x*p.y); }
 float value(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y); }
@@ -264,7 +267,7 @@ vec3 seaHeat(float c){ float t = clamp((c-20.)/10.,0.,1.); vec3 cold = vec3(.030
   return t<.45 ? mix(cold,mild,t/.45) : t<.75 ? mix(mild,warm,(t-.45)/.3) : mix(warm,hot,(t-.75)/.25); }
 vec3 ground(vec3 p, vec3 d, float t){
   vec2 ll = latlon(p); vec2 uv = vec2((ll.y-82.)/90., (63.-ll.x)/90.); vec2 uvn = vec2((ll.y-118.)/18., (28.-ll.x)/18.);
-  vec3 land = texture(uLand,clamp(uv,.001,.999)).rgb; vec2 e = abs(uvn-.5); float nearBy = 1.-ss(.45,.495,max(e.x,e.y)); land = mix(land,texture(uNear,clamp(uvn,.001,.999)).rgb,nearBy);
+  vec3 land = texture(uLand,clamp(uv,.001,.999)).rgb; vec2 e = abs(uvn-.5); float nearBy = 1.-ss(.45,.495,max(e.x,e.y)); land = mix(land,texture(uCoast,clamp(uvn,.001,.999)).rgb,nearBy);
   land = land*land; float isLand = ss(.004,.022,max(land.r,land.g)); if(uTint>.5) isLand = 0.; 
   vec2 eu = abs(uv-.5); isLand *= 1.-ss(.47,.5,max(eu.x,eu.y));
   vec3 n = normalize(p+vec3(0.,R,0.)); float r = length(p.xz); float mu = max(dot(n,uSun),0.);
@@ -286,19 +289,76 @@ vec3 ground(vec3 p, vec3 d, float t){
   float veil = ss(700.,790.,max(abs(p.x),abs(p.z))); if(veil>0.){ float cl = texture(uWide,clamp(uv,.001,.999)).r*(1.-ss(.44,.5,max(eu.x,eu.y))); 
     float cs = texture(uWide,clamp(uv+vec2(-.0016,-.0010),.001,.999)).r; c = mix(c*(1.-.35*cs*veil), sunColor(8.,mu)*uSunPower*(.10+.40*mu)*(1.-.18*(cs-cl)), cl*veil*.95); }
   return c; }
+/** Light under the storm: dim grey below the shield, open sky inside the eye. */
+float insideEye(float r){ return uEye*(1.-ss(uWall-.5, uWall+4., r)); }
+vec3 dayBelow(vec3 p, float inside){ float cover = inside>.99 ? 0. : weatherAt(p.xz).x; vec3 flash = vec3(.72,.82,1.)*uFlash.w*exp(-length(p-uFlash.xyz)*.22)*1.6;
+  return mix(mix(vec3(.30,.38,.50), vec3(.105,.125,.145), cover), vec3(.36,.47,.62), inside) + flash; }
+/** What a wave facing this way mirrors: the grey shield, or the bright wall of cloud with blue above it. */
+vec3 mirrored(vec3 p, vec3 m, float inside, vec3 day){
+  vec3 grey = day*(.72+.75*m.y); if(inside<=0.) return grey;
+  vec2 side = normalize(m.xz+1e-5); float b = dot(p.xz,side), w = uWall+1.5; float reach = -b+sqrt(max(b*b-dot(p.xz,p.xz)+w*w,.01));
+  float edge = atan(14.5/reach), up = asin(clamp(m.y,0.,1.)); float lit = ss(-.7,.9,dot(side,-normalize(uSun.xz)));
+  vec3 cloud = mix(vec3(.15,.23,.36), vec3(.74,.75,.75), lit*ss(.05,.8,up/edge)); return mix(grey, mix(cloud, vec3(.10,.24,.56), ss(edge-.06,edge+.06,up)), inside); }
+float grainAt(vec3 q, float period, float t, float down){ return clamp(log2(t*uGrain*128./(period*sqrt(max(down,.03)))),0.,7.); }
+/** The simulated waves. s: slope x, slope z, foam, height + 100 m. */
+vec3 closeSea(vec4 s, vec3 p, vec3 d, float t){
+  float r = length(p.xz), inside = insideEye(r), down = max(-d.y,.01); float peak = uWall+4.5; float wind = uWind*(r<peak?pow(r/peak,2.):pow(peak/r,.55));
+  float patchy = textureLod(uNoise,vec3(p.x/7.3,.33,p.z/7.3),1.).r*.6+textureLod(uNoise,vec3(p.z/2.1,.81,p.x/2.1),1.).r*.4; s.xy *= .55+.9*patchy; // Gusts roughen the water in patches.
+  vec3 n = normalize(vec3(-s.x,1.,-s.y)); float facing = max(dot(n,-d),.03); vec3 day = dayBelow(p,inside); float mu = max(uSun.y,0.);
+  float gap = inside>.99 ? 1. : mix(ss(.7,.1,weatherAt(p.xz).x),1.,inside); vec3 sunny = gap>.01 ? sunColor(0.,mu)*uSunPower*shadowOn(p)*gap : vec3(0.);
+  float far = ss(.4,7.,t); float fres = (.02+.98*pow(1.-facing,5.))*mix(1.,.55,far); vec3 m = reflect(d,n); m.y = abs(m.y)*.94+.06; m = normalize(m);
+  float crest = ss(-3.,8.,s.w-100.); float through = pow(max(dot(normalize(d.xz+1e-5),normalize(uSun.xz)),0.),2.);
+  vec3 body = vec3(.004,.020,.036)*(day*2.6+sunny*.9) + vec3(.012,.105,.108)*crest*(day*1.15+sunny*(.16+.5*through))*(1.-facing*.55);
+  vec3 h = normalize(uSun-d); float glint = pow(max(dot(n,h),0.),mix(420.,70.,far))*mix(5.,1.1,far);
+  vec3 c = mix(body, mirrored(p,m,inside,day), fres) + sunny*glint*vec3(1.,.95,.86)*.5;
+  // Foam: fresh where crests fold, then drawn out by the wind into long streaks.
+  float bent = textureLod(uNoise,vec3(p.x/.31,.9,p.z/.31),1.).r-.5; float along = atan(p.z,p.x)*28.5+bent*.02; r += bent*.011; vec3 q1 = vec3(along/.40, r/.034, .37), q2 = vec3(along/.15, r/.0135, .71), q3 = vec3(along/.060, r/.021, .6), q4 = vec3(along/.0155, r/.0062, .2), q5 = vec3(along/.0042, r/.0021, .45);
+  float s1 = textureLod(uNoise,q1,grainAt(q1,.034,t,down)).r, s2 = textureLod(uNoise,q2,grainAt(q2,.0135,t,down)).r, bubbles = textureLod(uNoise,q5,grainAt(q5,.0021,t,down)).g, lace = textureLod(uNoise,q3,grainAt(q3,.021,t,down)).g*.42+textureLod(uNoise,q4,grainAt(q4,.0062,t,down)).g*.34+bubbles*.24;
+  float blown = ss(26.,60.,wind); lace = clamp((lace-.22)*1.9,0.,1.); float streak = blown*ss(.56,.80,s1*.42+s2*.34+lace*.26+(crest-.5)*.10);
+  float worn = mix(1.02,.10,sqrt(clamp(s.z,0.,1.))); float fresh = ss(worn-.10,worn+.42,lace)*ss(.02,.16,s.z); float foam = clamp(max(fresh*mix(.45,1.,blown), streak*.8),0.,1.);
+  return mix(c, (day*(1.05+.55*crest)+sunny*mu*.42)*(.72+.5*bubbles), foam*.92); }
+/** Rain running over the window. The airflow drives it outward from the point ahead. Returns how far each drop bends the view. */
+vec2 drops(vec2 q, float amount){
+  vec2 bend = vec2(0.); vec2 c = q-vec2(0.,-.12); float len = length(c)+1e-4; vec2 out1 = c/len;
+  for(int i=0;i<3;i++){ float k = float(i); vec2 cell = vec2(atan(c.y,c.x)*(9.+5.*k)/3.14159, log(len)*(3.2+1.6*k)-uTime*(.16+.13*k));
+    vec2 id = floor(cell), at = fract(cell)-.5; float dice = hash(id+k*17.3); if(dice>amount*(.34-.05*k)) continue;
+    at -= (vec2(hash(id+3.1),hash(id+7.7))-.5)*.36; at.y *= at.y<0. ? .42 : 1.; float size = .055+.075*hash(id+9.2); float far = length(at)/size;
+    if(far<1.){ vec2 lean = at/size*(1.-far*far*far); vec2 side = vec2(-out1.y,out1.x); bend -= (side*lean.x+out1*lean.y)*len*(.16-.03*k); } }
+  // Fine still beads.
+  vec2 g = q*26.; vec2 id = floor(g); vec2 at = fract(g)-.5-(vec2(hash(id+1.7),hash(id+5.3))-.5)*.6; float age = fract(uTime*.09+hash(id)); float size = .26*hash(id+2.9)*ss(0.,.12,age)*ss(1.,.7,age)*step(hash(id+8.8),amount*.75);
+  if(size>.03){ float far = length(at)/size; if(far<1.) bend -= at/size*(1.-far*far)*.022; }
+  return bend; }
 vec3 tone(vec3 x){ x *= uLight; const mat3 a = mat3(.59719,.076,.0284,.35458,.90834,.13383,.04823,.01566,.83777); const mat3 b = mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602);
   x = a*x; x = (x*(x+.0245786)-.000090537)/(x*(.983729*x+.4329510)+.238081); return clamp(b*x,0.,1.); }
 void main(){
-  vec3 d = rayFor(vUv), o = uCam; vec2 sea = shell(o,d,0.); float hit = sea.x<sea.y&&sea.x>0. ? sea.x : -1.;
-  vec3 clear; vec3 haze = clearAir(o,d,0.,hit>0.?hit:1e5,hit>0.?8:14,clear); vec3 back = vec3(0.);
-  if(hit>0.) back = ground(o+d*hit,d,hit);
+  vec2 q = (vUv-.5)*vec2(uSize.x/uSize.y,1.); vec2 uv = vUv; if(uGlass>.01) uv = clamp(vUv+drops(q,uGlass)*vec2(uSize.y/uSize.x,1.),.002,.998);
+  vec3 d = rayFor(uv), o = uCam; vec2 sea = shell(o,d,0.); float hit = sea.x<sea.y&&sea.x>0. ? sea.x : -1.;
+  vec4 c = texture(uClouds,uv); vec4 s = uNear>0. ? texture(uSurface,uv) : vec4(0.); if(s.w>50.&&hit<0.) hit = 15.; float tall = altitude(o);
+  vec3 back = vec3(0.);
+  if(c.a>.004){ // Nothing to work out behind solid cloud.
+  vec3 clear; vec3 haze = clearAir(o,d,0.,hit>0.?hit:1e5,hit>0.?(hit<20.?4:8):14,clear);
+  if(hit>0.){ vec3 p = o+d*hit; float k = s.w>50. ? uNear*(1.-ss(11.,14.5,hit)) : 0.; if(k<1.) back = ground(p,d,hit); if(k>0.) back = mix(back,closeSea(s,p,d,hit),k);
+    if(uNear>0.){ float murk = uNear*ss(2.,11.,hit)*(1.-ss(.35,1.5,tall)*mix(.35,.85,insideEye(length(o.xz)))); vec3 veil = mix(vec3(.038,.0445,.050)*uSunPower, vec3(.25,.35,.47), insideEye(length(o.xz))); back = mix(back,veil,murk*.94); } }
   else { float mu = dot(d,uSun); back = vec3(1.,.95,.86)*(ss(.99994,.99998,mu)*60.+pow(max(mu,0.),900.)*1.1)*uSunPower*.3;
     back += uTint*vec3(.010,.022,.045)*exp(-max(d.y,0.)*3.5); float star = o.y>200. ? step(.9975,hash(floor(d.xy*420.)+floor(d.z*420.)))*.10 : 0.; back += star; }
-  back = back*clear+haze;
-  vec4 c = texture(uClouds,vUv); vec3 col = back*c.a+c.rgb;
+  if(uSpray>0.){ // Spray torn off the crests hangs in the lowest tens of metres.
+    float end = hit>0. ? exp(-0.) : 0.; float column = .024*abs((exp(-tall/.024)-end)/(abs(d.y)<.002?.002:d.y)); vec3 p = o+d*(hit>0.?hit*.8:4.);
+    float rush = textureLod(uNoise,vec3(atan(p.z,p.x)*28.5/.7-uTime*.09, length(p.xz)/.16, .2+uTime*.03),1.).r;
+    float fog = 1.-exp(-min(column,3.)*uSpray*4.6*(.2+1.6*rush)); vec3 day = dayBelow(p,insideEye(length(p.xz))); back = mix(back, day*1.08, fog); }
+  back = back*clear+haze; }
+  vec3 col = back*c.a+c.rgb;
+  if(uGlass>.01){ // Sheets of rain swept along by the gusts, at three distances.
+    vec2 with = normalize(vec2(o.z,-o.x)+1e-4); float blown = uTime*.058, sheet = 0.;
+    for(int i=0;i<3;i++){ float far = .035*exp2(float(i)*1.25); if(hit>0.&&hit<far) break; vec3 at = o+d*far; float a = dot(at.xz,with)-blown, b = dot(at.xz,vec2(-with.y,with.x));
+      float big = textureLod(uNoise,vec3(a/.34+tall*2.,at.y/.30,b/.30),0.).r, fine = textureLod(uNoise,vec3((a+at.y*2.2)/.10,(at.y-a*.10)/.012,b/.05),0.).r; sheet += ss(.46,.80,big)*(.35+1.3*ss(.35,.75,fine)); }
+    vec3 day = dayBelow(o,insideEye(length(o.xz))); col = mix(col, day*1.5, min(sheet*.12,.45)*uGlass); }
   float glow = pow(max(dot(d,uSun),0.),6.)*c.a; col += vec3(1.,.9,.72)*glow*uGlow;
+  if(uMist>0.){ // Shreds of cloud rushing at the window.
+    vec3 side = normalize(cross(uGoing,vec3(0.,1.,0.))), up = cross(side,uGoing); float ahead = dot(d,uGoing);
+    if(ahead>.12){ vec2 v = vec2(dot(d,side),dot(d,up))/ahead; float sum = 0., all = 0.; for(int i=0;i<4;i++){ float f = fract(uTime*.85+float(i)*.25); float size = exp2(-f*3.2)*1.9; float w = f*f*ss(1.,.72,f);
+        sum += w*ss(.30,.78,textureLod(uNoise,vec3(v*size*.42+float(i)*.37+floor(uTime*.85+float(i)*.25)*.618,.13*float(i)),0.).r); all += w; }
+      vec3 day = dayBelow(o,0.); col = mix(col, day*(.35+1.5*sum/all), uMist*.62*ss(.12,.5,ahead)); }
+    col += vec3(.72,.82,1.)*uFlash.w*uMist*.35; }
   col = tone(col); col = pow(col,vec3(1./2.2)); col = mix(col, col*col*(3.-2.*col), .42);
-  if(uRain>0.){ vec2 q = (vUv-.5)*vec2(uSize.x/uSize.y,1.); float s = 0.; for(int i=0;i<3;i++){ float k = 1.+float(i)*.7; vec2 u = mat2(.93,.37,-.37,.93)*q*vec2(46.,3.1)*k; u.x += float(i)*7.3; float col0 = floor(u.x); u.y += uTime*(9.+hash(vec2(col0,i))*7.)+hash(vec2(col0,3.))*30.;
-      float on = step(.80,hash(vec2(col0,floor(u.y)+float(i)*17.))); float x = abs(fract(u.x)-.5); s += on*ss(.12,.0,x)*ss(0.,.35,fract(u.y))*ss(1.,.5,fract(u.y))/k; } col = mix(col, vec3(.80,.87,.93), min(s*uRain*.34,.5)); }
   col += (hash(gl_FragCoord.xy+fract(uTime))-.5)/255.; outColor = vec4(col,1.);
 }`

@@ -155,27 +155,41 @@ export function heatLoop(at: number): { radius: number; height: number; temperat
 
 /* ---------- The flight ---------- */
 
-export const flightStages = ['space', 'bands', 'wall', 'eye'] as const
+export const flightStages = ['space', 'bands', 'sea', 'wall', 'eye'] as const
 export type FlightStage = (typeof flightStages)[number]
-export const flightStops: Record<FlightStage, number> = { space: 0, bands: 0.45, wall: 0.7, eye: 0.9 }
-export const flightStageAt = (s: number): FlightStage => (s < 0.36 ? 'space' : s < 0.62 ? 'bands' : s < 0.795 ? 'wall' : 'eye')
+export const flightStops: Record<FlightStage, number> = { space: 0, bands: 0.42, sea: 0.62, wall: 0.755, eye: 0.88 }
+export const flightStageAt = (s: number): FlightStage => (s < 0.3 ? 'space' : s < 0.555 ? 'bands' : s < 0.728 ? 'sea' : s < 0.797 ? 'wall' : 'eye')
+
+/** How fast the flight plays: quick through blank white cloud, slower above the waves, slowest in the eyewall and the eye. */
+export function flightPace(s: number) {
+  const white = smooth(0.25, 0.27, s) * (1 - smooth(0.32, 0.345, s))
+  const low = smooth(0.56, 0.62, s) * (1 - smooth(0.7, 0.73, s))
+  const wall = smooth(0.725, 0.742, s) * (1 - smooth(0.788, 0.798, s))
+  const eye = smooth(0.8, 0.82, s)
+  return 1 + 0.9 * white - 0.26 * low - 0.58 * wall - 0.35 * eye
+}
 
 /** Progress, distance from the centre, height, angle around it, and how far the view tilts up (degrees). */
 const route = [
   [0, 900, 620, 0.0, -36],
-  [0.12, 560, 210, 0.05, -25],
-  [0.24, 250, 78, 0.14, -20],
-  [0.33, 195, 18.5, 0.24, -9],
-  [0.36, 178, 10.5, 0.28, -8],
-  [0.39, 160, 4.9, 0.32, -4],
-  [0.45, 128, 3.2, 0.42, 2],
-  [0.55, 76, 2.4, 0.66, 3],
-  [0.64, 36, 2.7, 1.0, 3],
-  [0.72, 20, 3, 1.35, 2],
-  [0.79, 11.5, 3.1, 1.75, 2],
-  [0.85, 7.4, 3.2, 2.05, 4],
-  [0.93, 5, 3.6, 2.25, 6],
-  [1, 4, 4.4, 2.4, 10],
+  [0.1, 560, 210, 0.05, -25],
+  [0.2, 250, 78, 0.14, -20],
+  [0.27, 195, 18.5, 0.24, -9],
+  [0.3, 178, 10.5, 0.28, -8],
+  [0.33, 160, 4.9, 0.32, -4],
+  [0.39, 118, 2.9, 0.44, 1],
+  [0.47, 72, 1.9, 0.66, 1],
+  [0.53, 46, 0.72, 0.84, -2],
+  [0.575, 34, 0.15, 0.95, -7],
+  [0.62, 31.4, 0.036, 1.0, -5],
+  [0.665, 30.6, 0.03, 1.03, 0],
+  [0.7, 29.6, 0.045, 1.06, 4],
+  [0.735, 25.5, 0.24, 1.16, 7],
+  [0.785, 13.2, 0.75, 1.5, 4],
+  [0.81, 10.9, 0.4, 1.56, 3],
+  [0.86, 10.1, 0.09, 1.6, 8],
+  [0.93, 8.2, 1.3, 1.82, 9],
+  [1, 5.5, 3.2, 2.1, 7],
 ] as const
 
 /** A curve through the stops without overshoot (Fritsch-Carlson). */
@@ -210,4 +224,37 @@ export function flight(at: number) {
   const inward = Math.atan2(-x, -z)
   const turn = Math.atan2(Math.sin(inward - forward), Math.cos(inward - forward))
   return { x, z, height: high(at), radius, angle, heading: forward + turn * mix(1, 0.55, smooth(0.2, 0.5, at)), pitch: tilt(at) }
+}
+
+/* ---------- What it feels like on the way ---------- */
+
+/** Height of the larger waves (the highest third) after wind has blown over 100 km of sea, metres. Hasselmann et al. (1973). */
+export const waveHeight = (wind: number, fetch = 1e5) => 0.0016 * Math.sqrt((9.81 * fetch) / Math.max(wind, 1) ** 2) * (wind ** 2 / 9.81)
+
+/** What reaches the traveller at a point of the flight, each 0 to 1. */
+export function senses(at: number) {
+  const { radius, height } = flight(at)
+  const under = smooth(0.3, 0.36, at) * (1 - smooth(0.79, 0.803, at))
+  const wall = smooth(0.7, 0.75, at) * (1 - smooth(0.788, 0.803, at))
+  const low = 1 - smooth(0.25, 1.4, height)
+  return {
+    /** Cloud streaming past the window. */
+    mist: Math.max(smooth(0.262, 0.28, at) * (1 - smooth(0.315, 0.335, at)) * 0.8, wall),
+    rain: under * (0.3 + 0.35 * smooth(0.45, 0.6, at) + 0.35 * wall),
+    /** Drops on the glass dry off slowly once the rain has stopped. */
+    glass: smooth(0.33, 0.42, at) * (0.4 + 0.6 * smooth(0.5, 0.7, at)) * (1 - 0.95 * smooth(0.8, 0.9, at)),
+    rough: under * (0.12 + 0.4 * smooth(0.42, 0.6, at) + 0.5 * wall),
+    spray: low * smooth(28, 58, windAt(radius)),
+    low,
+    wall,
+    inEye: smooth(0.79, 0.806, at),
+    wind: windAt(radius),
+  }
+}
+
+/** A restless value from 0 to 1 that never repeats soon: gusts, bumps and the howl all follow it. */
+export function gust(time: number) {
+  const slow = Math.sin(time * 0.61) + Math.sin(time * 0.37 + 1.7) + Math.sin(time * 1.13 + 0.4)
+  const quick = Math.sin(time * 2.9 + 2 * Math.sin(time * 0.7)) * 0.5
+  return clamp(0.5 + (slow + quick) / 5.4)
 }

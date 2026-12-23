@@ -12,7 +12,7 @@ export default {
   posterSource: 'NASA 卫星实拍云图 · 云内结构为模型',
   posterPosition: '62% 50%',
   question: '最狂的风旁边，为什么会有一块蓝天？',
-  hook: '从太空飞向 2010 年的台风鲇鱼，穿过雨带和眼墙，进到安静的风眼。把台风切开，跟着一团空气走一圈，看海水的热怎样把风养大。再调一调海水温度，看台风变强，或者慢慢散掉。',
+  hook: '从太空飞向 2010 年的台风鲇鱼，穿过雨带，贴着巨浪冲进眼墙，再进到安静的风眼。把台风切开，跟着一团空气走一圈，看海水的热怎样把风养大。再调一调海水温度，看台风变强，或者慢慢散掉。',
   payoff: '风转得太快，反而挤不进中心，只能贴着眼墙冲上天，所以最狂的风旁边就是蓝天。云盘的形状和云顶高度来自 NASA 卫星当天的观测；云里面的样子、雨带和气流是按研究结果做的模型，时间加快了。',
   topicLabel: '台风',
   translations: {
@@ -22,7 +22,7 @@ export default {
       posterHook: 'Dive from space through the wildest wall of cloud, then look up at blue sky.',
       posterSource: 'NASA satellite cloud maps · the inside is modelled',
       question: 'Why is there blue sky right beside the wildest wind?',
-      hook: 'Fly down from space to Typhoon Megi of 2010, through the rain bands and the eyewall, into the calm eye. Cut the storm open and follow a lump of air around it to see how the sea’s heat feeds the wind. Then change the sea temperature and watch the storm grow or fall apart.',
+      hook: 'Fly down from space to Typhoon Megi of 2010, through the rain bands, low over huge waves and into the eyewall, then out into the calm eye. Cut the storm open and follow a lump of air around it to see how the sea’s heat feeds the wind. Then change the sea temperature and watch the storm grow or fall apart.',
       payoff: 'The air spins too fast to reach the centre, so it shoots up the eyewall instead. That is why blue sky sits right beside the wildest wind. The shape of the cloud disc and the height of its top come from NASA satellite data of that day. The inside, the rain bands and the airflow are modelled on published research, and time is sped up.',
       topicLabel: 'typhoons',
     },
@@ -43,14 +43,15 @@ export default {
     { label: 'Hsu 等（2019）— 五个热带气旋下的拖曳系数', labelEn: 'Hsu et al. (2019) — Drag coefficients under five tropical cyclones', url: 'https://doi.org/10.1029/2018GL081574', note: '鲇鱼最大风速 75 米/秒，出现在离中心 14 公里处。', noteEn: 'Megi’s strongest wind, 75 m/s, 14 km from the centre.' },
     { label: 'Zeng、Wang、Wu（2007）— 海温与台风强度上限', labelEn: 'Zeng, Wang & Wu (2007) — Sea temperature and the upper limit of typhoons', url: 'https://doi.org/10.1175/MWR3278.1' },
     { label: 'Emanuel（2012）— 台风怎样增强', labelEn: 'Emanuel (2012) — How storms intensify', url: 'https://doi.org/10.1175/JAS-D-11-0177.1' },
+    { label: 'Hasselmann 等（1973）— 北海海浪联合观测（JONSWAP）', labelEn: 'Hasselmann et al. (1973) — Joint North Sea Wave Project (JONSWAP)', url: 'https://repository.tudelft.nl/record/uuid:f204e188-13b9-49d8-a6dc-4fb7c20562fc', note: '海浪的大小和长短按这套波谱计算。', noteEn: 'The size and length of the waves follow this spectrum.' },
     { label: 'NOAA OISST — 每日海面温度', labelEn: 'NOAA OISST — Daily sea surface temperature', url: 'https://www.ncei.noaa.gov/products/optimum-interpolation-sst', note: '鲇鱼到来前两天，这片海约 29 °C。', noteEn: 'About 29 °C here two days before Megi arrived.' },
   ],
   fieldNotes: [
     {
       label: '哪些是真的，哪些是示意',
       labelEn: 'What is real, what is illustrative',
-      body: '云盘的形状、云顶高度和风眼大小，来自 NASA 卫星 2010 年 10 月 17 日的观测，风速和气压来自公开的研究与年报。云里面的雨带、眼墙厚薄、闪电和海浪是模型画的。从太空看时光从低处照来，是为了看清起伏。云转动的速度比真实快几十倍。切开以后，高度放大 3 倍，空气绕的圈数也画少了。',
-      bodyEn: 'The shape of the cloud disc, the height of its top and the size of the eye come from NASA satellite data of 17 October 2010. Wind and pressure come from published studies and reports. The rain bands, the thickness of the eyewall, the lightning and the waves are modelled. From space the sun is set low to show the relief. The clouds turn tens of times faster than life. In the cut, height is drawn three times taller and the air circles fewer times than it really does.',
+      body: '云盘的形状、云顶高度和风眼大小，来自 NASA 卫星 2010 年 10 月 17 日的观测，风速和气压来自公开的研究与年报。云里面的雨带、眼墙厚薄和闪电是模型画的。海浪按风速实时算出来，用的是有限风区的公式，真实的台风浪可能更高。风雨声、浪声和雷声由 AI 生成，不是现场录音；雷声按 1 公里约 3 秒晚到。从太空看时光从低处照来，是为了看清起伏。云转动的速度比真实快几十倍。切开以后，高度放大 3 倍，空气绕的圈数也画少了。',
+      bodyEn: 'The shape of the cloud disc, the height of its top and the size of the eye come from NASA satellite data of 17 October 2010. Wind and pressure come from published studies and reports. The rain bands, the thickness of the eyewall and the lightning are modelled. The waves are computed live from the wind speed with a formula for a limited stretch of sea, and real typhoon waves can be higher. Wind, rain, waves and thunder were made with AI and are not field recordings. Thunder arrives about three seconds late for each kilometre. From space the sun is set low to show the relief. The clouds turn tens of times faster than life. In the cut, height is drawn three times taller and the air circles fewer times than it really does.',
     },
     {
       label: '调海温用的是什么规则',

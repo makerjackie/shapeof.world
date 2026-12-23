@@ -1,21 +1,24 @@
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AirplaneTilt, ArrowCounterClockwise, Knife, Planet, ThermometerHot } from '@phosphor-icons/react'
 import type { ExperienceControls } from '~/components/ExperienceShell'
 import { useArrivedFromShare, useIncomingShareState, useShareableState } from '~/components/experiences/useShareableState'
 import { Action, Hint, ModeBar, Tabs, Tool, Tools, Transport, WorldStage, WorldTitle } from '~/components/experiences/world-kit'
 import { useExperienceI18n } from '~/i18n/experience'
 import { readNumber, readOption } from '~/lib/share-state'
+import { getSiteBgmController, useSiteBgm } from '~/lib/site-bgm'
 import { worldPrefersReducedMotion } from '~/lib/world-motion'
-import { flight, flightStageAt, flightStages, flightStops, gradeFor, heatLoop, loopStages, loopStarts, megi, pressureFor, settledWind, windAt, type FlightStage, type LoopStage } from './model'
+import { flight, flightPace, flightStageAt, flightStages, flightStops, gradeFor, heatLoop, loopStages, loopStarts, megi, pressureFor, settledWind, waveHeight, windAt, type FlightStage, type LoopStage } from './model'
 import { Scene, type Live, type ModeId } from './Scene'
+import { StormSound } from './sound'
 import './styles/typhoon-eye.css'
 
 const modes = ['look', 'fly', 'cut', 'tune'] as const
-const flightSeconds = 46, loopSeconds = 26
+const flightSeconds = 58, loopSeconds = 26
 
 const flightWords: Record<FlightStage, { tab: string; title: string; text: string }> = {
   space: { tab: '高空', title: '从太空靠近', text: '云盘有一千多公里宽，却只有十几公里厚，薄得像一张唱片。' },
   bands: { tab: '雨带', title: '穿过雨带', text: '云一条条绕着中心转。越往里，风越急。' },
+  sea: { tab: '海面', title: '贴着海面飞', text: '浪有两三层楼高，浪尖被风撕碎，吹成一道道白沫。' },
   wall: { tab: '眼墙', title: '撞进眼墙', text: '最狂的风在这里。空气转得太快，挤不进中心，只好贴着墙冲上天。' },
   eye: { tab: '风眼', title: '进到风眼', text: '几公里外还是狂风，越往中间越静。高处的空气慢慢沉下来，变暖，云散了，露出蓝天。' },
 }
@@ -41,6 +44,25 @@ export function TyphoonEye({ controls }: { controls: ExperienceControls }) {
   const [trace, setTrace] = useState<number[]>([])
   useShareableState({ state: { mode, ...(mode === 'fly' ? { at: Math.round(at * 200) / 200 } : mode === 'cut' ? { air: Math.round(loop * 200) / 200 } : mode === 'tune' ? { sea, wind: Math.round(wind) } : {}) } })
 
+  // The speaker button in the top bar also works for the storm.
+  const { muted } = useSiteBgm()
+  const sound = useRef<StormSound | null>(null)
+  const quiet = useRef(muted)
+  useEffect(() => { quiet.current = muted; if (muted) sound.current?.setOn(false); else sound.current?.start() }, [muted])
+  useEffect(() => {
+    // Wind and rain take the place of the site's music while this world is open.
+    const music = getSiteBgmController()
+    const hush = () => { if (music.isActive()) music.yieldPlayback() }
+    hush()
+    return music.subscribe(hush)
+  }, [])
+  useEffect(() => {
+    const player = sound.current = new StormSound()
+    const wake = () => { if (!quiet.current) { player.start(); player.prepare() } }
+    window.addEventListener('pointerup', wake); window.addEventListener('keydown', wake)
+    return () => { window.removeEventListener('pointerup', wake); window.removeEventListener('keydown', wake); player.dispose(); sound.current = null }
+  }, [])
+
   const live = useRef<Live>({ flight: at, loop, sea, wind, hours: 0 })
   /** Where a tapped stop or a dragged slider wants to be; the scene travels there. */
   const goal = useRef<number | null>(null)
@@ -65,8 +87,7 @@ export function TyphoonEye({ controls }: { controls: ExperienceControls }) {
         const step = Math.max(Math.abs(gap) * 2.6, 0.03) * delta
         if (Math.abs(gap) <= step) { now[key] = goal.current; goal.current = null } else now[key] += Math.sign(gap) * step
       } else if (playing) {
-        // The plain white of the cloud shield passes quickly.
-        const hurry = mode === 'fly' && now.flight > 0.32 && now.flight < 0.44 ? 2 : 1
+        const hurry = mode === 'fly' ? flightPace(now.flight) : 1
         now[key] += (delta * hurry) / (mode === 'fly' ? flightSeconds : loopSeconds)
         if (now[key] >= 1) { if (mode === 'fly') { now.flight = 1; setPlaying(false) } else now.loop = 0 }
       }
@@ -109,10 +130,10 @@ export function TyphoonEye({ controls }: { controls: ExperienceControls }) {
 
   return (
     <WorldStage id="typhoon-eye" label={tx('飞进台风眼')} controls={controls}>
-      <Scene mode={mode} live={live} view={view} onTick={onTick} />
+      <Scene mode={mode} live={live} view={view} sound={sound} onTick={onTick} />
 
       {mode === 'look' && (
-        <WorldTitle opening kicker={tx('台风鲇鱼 · 2010 年 10 月 17 日')} title={tx('飞进台风眼')} text={tx('最狂的风，绕着一个安静的圆孔打转。穿过那堵云墙，就能看见蓝天。')}>
+        <WorldTitle opening kicker={tx('台风鲇鱼 · 2010 年 10 月 17 日')} title={tx('飞进台风眼')} text={tx('最狂的风，绕着一个安静的圆孔打转。穿过那堵云墙，就能看见蓝天。戴上耳机，更像在里面。')}>
           <Action primary icon={AirplaneTilt} onClick={() => enter('fly')}>{tx('飞进去')}</Action>
         </WorldTitle>
       )}
@@ -123,7 +144,9 @@ export function TyphoonEye({ controls }: { controls: ExperienceControls }) {
             <Facts items={[
               [tx('海面风速'), Math.round(windAt(place.radius)), tx('米/秒')],
               [tx('离中心'), place.radius < 10 ? place.radius.toFixed(1) : Math.round(place.radius), tx('公里')],
-              [tx('飞行高度'), place.height < 10 ? place.height.toFixed(1) : Math.round(place.height), tx('公里')],
+              stage === 'sea'
+                ? [tx('浪高'), Math.round(waveHeight(windAt(place.radius))), tx('米')]
+                : place.height < 1 ? [tx('飞行高度'), Math.round(place.height * 100) * 10, tx('米')] : [tx('飞行高度'), place.height < 10 ? place.height.toFixed(1) : Math.round(place.height), tx('公里')],
             ]} />
           </WorldTitle>
           <Tabs label={tx('飞到哪里')} value={stage} onChange={id => jump(flightStops[id])} tabs={flightStages.map(id => ({ id, label: tx(flightWords[id].tab) }))} />
