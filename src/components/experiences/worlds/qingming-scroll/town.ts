@@ -8,7 +8,7 @@ import type { Lamp } from './paint'
 import { awning, cart, flag, gate, house, HUE, jar, lampSign, podLamp, rail, sack, silkGate, table, tree, basket, type Fan, type HouseOptions } from './pieces'
 import { faggot, parasol, sedan, stall, type Wares } from './goods'
 import { SIGN } from './signs'
-import { SIGHTS } from './content'
+import { SIGHTS, TALL_SIGHTS } from './content'
 import { VOICES, type ClipId } from './voices'
 
 export type Walker = { actor: Actor; way: Way; s: number; dir: 1 | -1; side: number; speed: number; /** The side they keep to when nobody is in the way. */ home?: number }
@@ -19,6 +19,8 @@ export type Town = { /** People and animals standing in the road: place along it
 
 /** Would something this tall stand between a chosen viewpoint and what it looks at? */
 const hides = (v: (typeof SIGHTS)[number], x: number, z: number, r: number, tall: number) => { const dx = v.at[0] - v.eye[0], dz = v.at[2] - v.eye[2], l = dx * dx + dz * dz, t = ((x - v.eye[0]) * dx + (z - v.eye[2]) * dz) / l; if (t < (tall > 8 ? -1.15 : -0.06) || t > (tall > 8 ? 0.87 : 0.8)) return false; const off = Math.hypot(x - v.eye[0] - dx * t, z - v.eye[2] - dz * t); if (tall > 8 && t < 0.5 && off < t * Math.sqrt(l) * 0.5 + 3) return true; return off < r + 1.5 + t * Math.sqrt(l) * (tall > 8 ? 0.27 : 0.16) && v.eye[1] + (v.at[1] - v.eye[1]) * t < tall + 3 }
+/** A crown of leaves standing in the near part of a view. */
+const fills = (v: (typeof SIGHTS)[number], x: number, z: number, part: number, spread: number) => { const dx = v.at[0] - v.eye[0], dz = v.at[2] - v.eye[2], l = Math.hypot(dx, dz), t = ((x - v.eye[0]) * dx + (z - v.eye[2]) * dz) / l; return t > -4 && t < l * part && Math.abs((x - v.eye[0]) * dz - (z - v.eye[2]) * dx) / l < 5 + v.drift + Math.max(0, t) * spread }
 /** The trodden square between the bridge foot and the wine house. */
 const plaza = (x: number, z: number) => Math.hypot(Math.max(0, Math.abs(x + 18) - 33), Math.max(0, Math.abs(z - 33) - 10)) * 1.2
 const CHUNK = 44, CHUNKS = 15
@@ -217,6 +219,8 @@ export function buildTown(rich: number): Town {
     { kind: 'skiff', s: mid + 40, side: -11.6, turn: 1, speed: 0, mast: 'none', seed: 12, crew: crew([['sit', 0, 0.5, 2.9, 0]]) }, { kind: 'skiff', s: mid + 58, side: -5, turn: 1, speed: -0.36, mast: 'none', seed: 13, crew: [hand('boatman', 0.2, 0.62, -3.6, 0.1, 'scull:1.0'), hand('hat', 0, 0.42, 2.6, 0.4, 'sit:0.3')] },
   )
   const still = crowd.list.filter(a => !a.pace && !a.ride && Math.hypot(a.x, a.z) < 28).map(a => { const q = STREET.near(a.x, a.z); return { s: q.s, side: q.d * q.side, r: a.kind === 'horse' || a.kind === 'donkey' || a.kind === 'mule' ? 1.0 : 0.55 } }).filter(q => Math.abs(q.side) < 3.4); { const q = STREET.near(...fromBridge(-6.4, 0.2)); for (const k of [-1.2, 0, 1.2]) still.push({ s: q.s + k, side: q.d * q.side, r: 1.0 }) }
+  // Taken out at the very end, so that nothing else in the town moves.
+  for (let i = trees.length; i--;) { const t = trees[i]!; if (!TALL_SIGHTS.some(v => fills(v, t.x, t.z, 0.7, 0.13)) && !SIGHTS.slice(0, 3).some(v => fills(v, t.x, t.z, 0.35, 0.2))) continue; trees.splice(i, 1); blocks.splice(blocks.findIndex(b => b.x === t.x && b.z === t.z), 1) }
   return { still, chunks, deck, blocks, grass, lamps, crowd, walkers, movers, vessels, trees, protos }
 }
 

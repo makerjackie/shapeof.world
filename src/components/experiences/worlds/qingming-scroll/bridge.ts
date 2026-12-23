@@ -85,7 +85,7 @@ export function banksPiece(b: Builder): void {
     for (const x of [1, -1]) { b.ink('#a99d84', Kind.Brick); b.skin(10, 1, (u, w) => { const k = x * s > 0 ? u : 1 - u, q = s * (foot + 0.25 + k * (REACH - foot - 0.1)); return [x * half, w ? deckHeight(q) - 0.55 : -1.5, -q] }, (u, w) => [u * 5.6, w * 5]) }
     b.ink('#a99d84', Kind.Brick); { const z = -s * (foot + 0.25), t = deckHeight(foot + 0.25) - 0.55, p: XYZ[] = [[-half, -1.5, z], [half, -1.5, z], [half, t, z], [-half, t, z]]; if (s > 0) b.quad(p[0]!, p[1]!, p[2]!, p[3]!, [0, 0, half * 2, t + 1.5]); else b.quad(p[1]!, p[0]!, p[3]!, p[2]!, [0, 0, half * 2, t + 1.5]) }
     b.ink(HUE.stone, Kind.Brick); b.box(0, (FEET - 0.2 - 2) / 2, -s * (foot + 0.02), WIDTH + 1.5, FEET + 1.8, 1.0); b.ink('#7d4a30', Kind.Timber); b.beam([-WIDTH / 2 - 0.5, FEET - 0.02, -s * (foot + 0.02)], [WIDTH / 2 + 0.5, FEET - 0.02, -s * (foot + 0.02)], 0.52, 0.34)
-    for (const x of [1, -1]) { b.ink(HUE.stone, Kind.Brick); b.box(x * (half + 5.4), 0.3, -s * 10.7, 10.8, 4.7, 0.9); b.ink('#bbae93'); for (let i = 0; i < 9; i++) b.box(x * (half + 0.62 + i * 1.2), 2.7, -s * 10.68, 1.18, 0.2, 1.1) }
+    for (const x of [1, -1]) { b.ink(HUE.stone, Kind.Brick); b.box(x * (half + 5.4), 0.3, -s * 10.7, 10.8, 4.7, 0.9); b.box(x * (half + 10.35), 0.29, -s * 12.9, 0.9, 4.7, 3.6); b.ink('#bbae93'); for (let i = 0; i < 9; i++) b.box(x * (half + 0.62 + i * 1.2), 2.7, -s * 10.68, 1.18, 0.2, 1.1); for (let i = 0; i < 3; i++) b.box(x * (half + 10.35), 2.69, -s * (11.8 + i * 1.18), 1.1, 0.2, 1.16) }
     for (const x of [-1, 1]) b.place(x * (WIDTH / 2 + 1.3), 2.5, -s * 17.4, 0, () => pole(b, 10.5))
   }
   // The towing path: piles, a wall of boards held together by iron cramps, a railing towards the water.

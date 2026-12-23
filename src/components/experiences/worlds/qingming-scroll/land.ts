@@ -70,10 +70,10 @@ export const deckHeight = (s: number) => BANK + 0.04 + (Math.abs(s) < REACH ? DE
 /** The stone walls beside the bridge stand this far from its middle and end this far to the side. How far a place lies behind them; null where they are not near. */
 const WALL = 10.7, WING = 15.7
 export const beforeWall = (x: number, z: number): number | null => { const o = onBridge(x, z); return Math.abs(o.t) < WING + 3 && Math.abs(o.s) < 22 ? Math.abs(o.s) - WALL : null }
-/** The ground as drawn: water in front of those walls, level behind them, with a shoulder of earth at the far end of each. */
+/** The ground as drawn: water in front of those walls, level behind them. The short walls at their far ends stand where this meets the open bank. */
 export function groundHeight(x: number, z: number, behind = (beforeWall(x, z) ?? 0) >= 0): number {
   if (beforeWall(x, z) === null) return earth(x, z)
-  const past = Math.abs(onBridge(x, z).t) - WING; return behind ? past < 0 ? BANK : Math.max(earth(x, z), BANK - past * 0.9) : past < 0 ? -2.4 : earth(x, z)
+  const past = Math.abs(onBridge(x, z).t) - WING; return past >= 0 ? earth(x, z) : behind ? BANK : -2.4
 }
 export function earth(x: number, z: number): number {
   const r = RIVER.near(x, z), w = halfWidth(r.s), nearBridge = 1 - smooth(16, 26, Math.abs(r.s - MID))
