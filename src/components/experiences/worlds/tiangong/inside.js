@@ -6,6 +6,8 @@ import {baked,lightRoom} from './irradiance.js'
 import {box,cyl,plane,ball,rod,metal,glow,group,pi,random,weld,banner,canvasTex,fineGrain,labelTex,torus,cable,v,tau,cos,sin,map} from './kit.js'
 import {scienceRack} from './racks.js'
 import {fittings,tag,pack,drawer,shutBunk,ergometer,resistance,wentianLining} from './fittings.js'
+import {innerDoor} from './pressure-door.js'
+import {doorDetails,overheadTies,tiedParcel,deckTray} from './restraints.js'
 import {junction,poseRoom} from './junction.js'
 import {pointInStation,hub} from './transit.js'
 import {conduits} from './conduits.js'
@@ -42,16 +44,14 @@ function enclosure(g,m,z,open,idx,cap){
   // The cargo chamber has a rectangular inner pressure door with
   // a round observation window. The circular entrance is at the other end.
   box(f,m.shell,0,0,-.047,3.28,2.72,.088)
-  box(f,m.rim,0,0,.019,1.693,1.787,.158,.074)
-  box(f,m.ink,0,0,.069,1.487,1.566,.164,.072)
-  box(f,m.frame,0,0,.088,1.415,1.48,.169,.081)
-  box(f,m.shell,0,0,.144,1.343,1.416,.104,.051)
+  innerDoor(f,m)
+  doorDetails(f,m)
   cyl(f,m.mat,.209,.148,.04,.148,0,0,32)
   torus(f,m.rim,.224,.139,.015,0,0,32)
-  cyl(f,0x5c1e13,.231,.114,.011,.114,0,0)
+  cyl(f,0x390c08,.231,.114,.011,.114,0,0)
   for(let j=0;j<12;j++)cyl(f,m.silver,.239,.007,.014,.007,.132*cos(j*pi/6),.132*sin(j*pi/6),7)
   for(let s of [-1,1]){
-   grip(f,m,.554,.336*s,.199,.143,true)
+   grip(f,m,.632,.324*s,.192,.129,true)
    for(let k=-2;k<=2;k++){
     const u=k*.204
     box(f,m.handle,u,.747*s,.151,.092,.064,.034)
@@ -63,10 +63,10 @@ function enclosure(g,m,z,open,idx,cap){
     box(f,m.silver,.716,u,.169,.048,.083,.047)
     cyl(f,m.rim,.2,.016,.024,.014,.719,u,9)
    }
-   box(f,m.sand,.681,.579*s,.2,.064,.029,.009)
+   box(f,m.sand,.564,.523*s,.201,.053,.026,.014)
    box(f,m.rim,-.738,.429*s,.157,.184,.212,.096)
    rod(f,m.ink,[-.73,.319*s,.211],[-.73,.537*s,.211],.031,16)
-   for(let n=0;n<10;n++)cyl(f,m.ink,.146,.012,.013,.012,s*.793,n*.166-.741,8)
+   for(let n=0;n<10;n++)cyl(f,m.ink,.146,.012,.013,.012,s*.763,n*.133-.5985,8)
   }
   plane(f,m.plate[4],0,.956,.057,.562,.146)
   return
@@ -241,7 +241,7 @@ function deck(root,m,idx,i,z,wall){
   box(root,m.blue,s*xRail,-1.059,z,.092,.018,1.076)
   if(!living||i===0||i===4){
    for(let j of i%3===1?[-1,1]:[0]){
-    const x=s*(i%2===1?.299:.221),a=z+j*.282
+    const x=s*(i%2===1?.299:.221),a=z+j*.282+(idx===2&&i===6?.449:0)
     box(root,m.ink,x,-1.074,a,.124,.014,.026)
     cable(root,m.black,[[x-.047,-1.066,a],[x-.039,-1.009,a],[x+.041,-1.009,a],[x+.047,-1.066,a]],.009,10)
    }
@@ -300,6 +300,7 @@ function deck(root,m,idx,i,z,wall){
   const b=group(root,.377,1.024,z);b.rotation.x=pi/2
   pack(b,m,0,0,.138,.529,.807,.266,i===0?3:0).rotation.z=.057
   for(let s of [-1,1])box(b,m.blue,0,s*.276,.293,.538,.039,.024)
+  overheadTies(b,m)
  }else if(!living){
   for(let j of [-1,1]){
    box(root,m.ivory[3],j*.546,1.07,z,.371,.048,.784)
@@ -399,7 +400,7 @@ function cabin(idx,m){
   }
  }
  if(idx===2){
-  // Flight bags hanging from fore/aft rails and two strapped low bundles.
+  // Launch-day news footage shows groups of bags and two flat cases.
   for(let k=0;k<3;k++){
    const p=group(root,-1.146,.558-.496*k,-3.75)
    p.rotation.y=pi/2
@@ -413,15 +414,15 @@ function cabin(idx,m){
    for(let s of [-1,1])box(unit,m.blue,0,s*.135,.212,w+.002,.036,.016)
   }
   for(let i=0;i<3;i++){
-   const b=group(root,.047+.241*i,-.851,-3.542+i*.031)
-   pack(b,m,0,0,0,.236,.425,.419,i===1?1:0)
-   box(b,m.blue,0,-.071,.235,.238,.024,.015)
-   cable(b,m.handle,[[-.076,.202,.11],[-.047,.278,.082],[.022,.264,.036],[.067,.201,.009]],.019,14)
+   const b=group(root,.033+.241*i,-.829,-3.542+i*.021)
+   pack(b,m,0,0,0,.236,.488,.419,i===1?2:3)
+   tiedParcel(b,m,i)
   }
   for(let i of [0,1]){
-   const b=group(root,i===0?-.658:.652,-.978,-2.707)
+   const b=group(root,i===0?-.465:.465,-.978,-2.707)
+   deckTray(root,m,b.position.x,b.position.z)
    b.rotation.x=-pi/2
-   pack(b,m,0,0,.041,.58,.775,.179,2)
+   pack(b,m,0,0,.041,.77,.493,.179,2)
   }
  }
  const cap=group()

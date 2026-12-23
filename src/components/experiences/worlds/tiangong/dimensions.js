@@ -14,22 +14,33 @@ export const modules=[
 // photo and figs 1, 2 and 8. Cell counts, joints and angles are visual cues.
 // Offsets are in the station frame. No photogrammetric accuracy is claimed.
 export const wings={
- core:12.6,coreAxis:5.61,coreSpan:28.62,coreStart:2.94,coreWidth:5.78,
- lab:27,span:55.48,axis:18.89,width:5.986,start:4.66
+ core:12.6,coreAxis:5.74,coreSpan:28.62,coreStart:2.86,coreWidth:5.78,coreGap:1.09,
+ lab:27,span:55.48,axis:18.89,width:5.986,start:4.73,gap:1.22,
+ // The tension frame projects past the blanket at the free end.
+ tipInset:.45
 }
 export const nodeFace=1.71
 export const coreAft=modules[0].length-nodeFace
 export const cargoLength=10.6
+// Clear openings, not the outside diameter of a hatch or docking ring.
+// https://www.news.cn/politics/2022-09/03/c_1128972626.htm
+export const evaDiameters={tianhe:.85,wentian:1}
 // Shenzhou-16 fly-around, 2023-10-30. See the three views linked in
 // SOURCE.md. Axis = distance aft of the vehicle's docking face; chord =
-// short edge of one rigid array. Both are photo estimates, in metres.
-// Keep the full deployed envelopes separate from these projected lengths.
-// The strong seams divide the wings into fourths and thirds respectively;
-// Shenzhou also shows a finer dividing line halfway across each board.
+// short edge of one rigid array. Start = distance from the vehicle axis
+// to the inboard panel edge. The inboard gap / full span ratio is
+// 0.256–0.258 (SZ) and 0.315–0.317 (TZ) across the three photographs.
+// Lei et al., fig. 1 and pp. 2, 7, https://doi.org/10.34133/space.0006
+// describe the Tianzhou family. Use those panel dimensions as a proxy
+// for TZ-6. Spacing between panels and exact attachment points are estimates.
+const cargoWing={axis:7.9,span:14.919,chord:3,panels:3,panel:1.67,thickness:.025,gap:.045}
 export const visitingWings={
- shenzhou:{axis:6.8,span:17,chord:2.05,panels:4},
- tianzhou:{axis:7.9,span:14.9,chord:3,panels:3}
+ shenzhou:{axis:6.85,span:17,start:2.18,chord:2,panels:4},
+ tianzhou:{...cargoWing,start:cargoWing.span/2-cargoWing.panels*cargoWing.panel-(cargoWing.panels-1)*cargoWing.gap}
 }
+// The 1.80 m dimension in fig. 1 runs from the array shaft to the aft
+// face of the propulsion compartment, excluding the engines.
+export const cargoDrive={end:cargoWing.axis+1.8,length:3.2,diameter:2.8}
 // Stowage pose suggested by the two parallel links above Wentian in
 // the fly-around photos. Local +Z runs from the port toward the wing.
 // The attachment points and joint angles are illustrative.

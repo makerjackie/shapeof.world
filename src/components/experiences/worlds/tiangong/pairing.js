@@ -1,5 +1,6 @@
 // The source photo and a second perspective of the same 3D object stay
 // separate. No overlay implies that different viewpoints are registered.
+import {referenceViews,wingLight,cropProjection} from './reference-views.js'
 import {observations} from './landmarks.js'
 import {guide,photographed} from './rack-guide.js'
 import {$} from './ui.js'
@@ -8,8 +9,12 @@ import {visit} from './roam.js'
 import {evidence} from './record.js'
 import {album} from './gallery.js'
 import {mediaPath,matchMedia,requestAnimationFrame,ResizeObserver} from './host.js'
-import {clamp,sin,cos,mix,map} from './kit.js'
+import {clamp,sin,cos,mix,map,v} from './kit.js'
 import copy from './copy.json'
+const wing={
+ type:'array',name:'问天柔性太阳翼',album:1,ref:'wing',proof:'在轨可见',
+ limit:'机位按照片估算。桁架节距、接头和地球背景为示意。'
+}
 const overview=[
  '天和进驻画面可见显示屏和白色物资包。卧铺、厨房等细节另参考国博展品。画面拍于不同阶段。',
  '问天进驻画面提供柜门、蓝色固定条和橙色防护件的造型参考。机柜次序、睡眠区的位置未逐项核实。',
@@ -21,11 +26,11 @@ const places=equipment.flatMap((items,idx)=>[
 export function pairing(engine,room,gallery,restore,openRack){
  const dialog=$('compare'),canvas=$('twinModel'),image=$('twinPhoto')
  const ctx=canvas.getContext('2d',{alpha:false})
- let index=0,current,origin,yaw,pitch,fov,queued=false,pointer,detail,tween
+ let index=0,current,origin,yaw,pitch,fov,queued=false,pointer,detail,tween,crop
  const clues=$('clues'),focus=$('photoAim'),reduced=matchMedia('(prefers-reduced-motion:reduce)')
  function photo(){
   const width=image.clientWidth,height=image.clientHeight
-  focus.hidden=true
+  focus.hidden=true;crop=null
   if(!detail||!image.naturalWidth||!image.complete||!width||!height){
    image.style.transform='';return
   }
@@ -46,10 +51,11 @@ export function pairing(engine,room,gallery,restore,openRack){
    return [centre-pos,centre]
   }
   const [dx,x]=at(width,image.naturalWidth,u),[dy,y]=at(height,image.naturalHeight,v)
+  if(origin?.aspect)crop={width,height,zoom,dx,dy}
   image.style.transform='translate('+dx+'px,'+dy+'px) scale('+zoom+')'
   focus.style.left=x+'px';focus.style.top=y+'px';focus.hidden=false
  }
- image.addEventListener('load',photo)
+ image.addEventListener('load',()=>{photo();if(dialog.open)draw()})
  function crosshair(pt,w,h){
   if(!pt.front||pt.z>1||pt.z< -1||pt.x<0||pt.x>1||pt.y<0||pt.y>1)return
   const r=clamp(h*.066,8,44)
@@ -70,9 +76,14 @@ export function pairing(engine,room,gallery,restore,openRack){
    queued=false
    if(!dialog.open||$('schematic').open||engine.r.getContext().isContextLost())return
    const ratio=Math.min(1.75,devicePixelRatio||1)
-   const width=Math.ceil(canvas.clientWidth*ratio),height=Math.ceil(canvas.clientHeight*ratio)
-   if(!(width&&height))return
-   if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height}
+   const w=Math.ceil(canvas.clientWidth*ratio),h=Math.ceil(canvas.clientHeight*ratio)
+   if(!(w&&h))return
+   if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
+   // For an overview use the same frame as the uncropped photograph.
+   // A selected feature gets the full pane for the close-up.
+   const aspect=detail?null:origin.aspect
+   const width=aspect?Math.min(w,Math.round(h*aspect)):w
+   const height=aspect?Math.min(h,Math.round(w/aspect)):h
    if(engine.r.domElement.width!==width||engine.r.domElement.height!==height)engine.size(width,height)
    if(tween){
     const u=map(performance.now()-tween.start,0,287)
@@ -80,10 +91,14 @@ export function pairing(engine,room,gallery,restore,openRack){
     if(u<1)draw();else tween=null
    }
    const [x,y,z]=detail?.eye||origin.eye,eye=[x,y,z]
-   const to=[x+sin(yaw)*cos(pitch),y+sin(pitch),z-cos(yaw)*cos(pitch)]
-   const fit=detail?clamp(height/width*1.98,.68,1):1
-   engine.render({eye,to,inside:current.room,fov:fov*fit})
-   ctx.drawImage(engine.r.domElement,0,0,width,height)
+   const direction=v(sin(yaw)*cos(pitch),sin(pitch),-cos(yaw)*cos(pitch))
+   if(origin.axes)direction.transformDirection(origin.axes)
+   const to=direction.add(v(x,y,z)).toArray()
+   const lens=crop?cropProjection(fov,origin.aspect,crop.width,crop.height,crop.zoom,crop.dx,crop.dy):
+    {fov:detail?fov*clamp(height/width*1.98,.68,1):fov}
+   engine.render({eye,to,up:origin.up,inside:current.room,...lens,...(current===wing?wingLight:{})})
+   if(aspect){ctx.fillStyle='#030609';ctx.fillRect(0,0,w,h)}
+   ctx.drawImage(engine.r.domElement,Math.floor((w-width)/2),Math.floor((h-height)/2),width,height)
    if(detail)crosshair(engine.project(detail.xyz),width,height)
   })
  }
@@ -92,12 +107,12 @@ export function pairing(engine,room,gallery,restore,openRack){
   detail=observations(current)[n-1]
   const from=[yaw,pitch,fov]
   yaw=origin.yaw;pitch=origin.pitch;fov=origin.fov||66
-  if(detail){
+  if(detail&&!origin.axes){
    const eye=detail.eye||origin.eye,[x,y,z]=detail.xyz.map((v,i)=>v-eye[i])
    yaw=Math.atan2(x,-z);pitch=Math.atan2(y,Math.hypot(x,z));fov=detail.fov
   }
   tween=null
-  if(animate&&!reduced.matches&&!detail?.eye&&!last?.eye){
+  if(animate&&!origin.axes&&!reduced.matches&&!detail?.eye&&!last?.eye){
    const close=from[0]+Math.atan2(sin(yaw-from[0]),cos(yaw-from[0]))
    tween={from,to:[close,pitch,fov],start:performance.now()}
   }
@@ -119,10 +134,20 @@ export function pairing(engine,room,gallery,restore,openRack){
   }
  }
  function inspect(i){
-  index=(i+places.length)%places.length;current=places[index]
+  index=(i+places.length)%places.length
+  display(places[index])
+ }
+ function display(item){
+  current=item
+  const outside=current===wing
+  const close=dialog.querySelector('[data-close]')
+  close.title=outside?'返回空间站':'返回漫游'
+  close.setAttribute('aria-label',close.title)
+  $('twinEnter').hidden=outside
+  $('twinBack').parentElement.hidden=outside
   const {name,room:idx,proof,album:key,ref,i:n}=current
   const [file,title,,type,by,id]=album[key]
-  $('twinTitle').textContent=copy.cabins[idx].name.slice(0,2)+'　/　'+(n<0?'舱内全景':name)
+  $('twinTitle').textContent=outside?name:copy.cabins[idx].name.slice(0,2)+'　/　'+(n<0?'舱内全景':name)
   $('twinGrade').textContent=proof
   $('twinBy').textContent=id===undefined?'Wang 等 · 图 '+by:by
   $('twinType').textContent=n>=0&&['文献确认','实物参考'].includes(proof)?'环境参考':type
@@ -133,7 +158,7 @@ export function pairing(engine,room,gallery,restore,openRack){
   $('inspectRack').hidden=!guide[current.type]
   $('twinSource').href=evidence[ref][1];$('twinSource').title=evidence[ref][0]
   // The Mengtian arrival image looks back at the circular entrance.
-  origin=n<0?{eye:[0,.207,(idx===2?-1:1)*(roomLength[idx]/2-.78)],yaw:idx===2?Math.PI:0,pitch:-.039,fov:79}:visit(current)
+  origin=referenceViews[current.type]??(n<0?{eye:[0,.207,(idx===2?-1:1)*(roomLength[idx]/2-.78)],yaw:idx===2?Math.PI:0,pitch:-.039,fov:79}:visit(current))
   if(current.type==='bike')origin.fov=58
   if(current.type==='sleep')origin.fov=81
   if(!dialog.open)dialog.showModal()
@@ -154,7 +179,7 @@ export function pairing(engine,room,gallery,restore,openRack){
  }
  dialog.addEventListener('close',()=>{pointer=null;restore()})
  dialog.addEventListener('keydown',e=>{
-  if(e.target===canvas)return
+  if(e.target===canvas||current===wing)return
   if(['ArrowLeft','ArrowRight'].includes(e.key)){
    e.preventDefault();inspect(index+(e.key==='ArrowLeft'?-1:1))
   }
@@ -185,5 +210,5 @@ export function pairing(engine,room,gallery,restore,openRack){
  }
  new ResizeObserver(()=>{if(dialog.open){photo();draw()}}).observe(canvas)
  engine.r.domElement.addEventListener('webglcontextrestored',()=>{if(dialog.open)draw()})
- return draw
+ return {draw,compareWing:()=>display(wing)}
 }

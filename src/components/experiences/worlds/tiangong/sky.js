@@ -180,6 +180,10 @@ export async function planet(){
   u.optics.value.set(cam.aspect*f,f,opts.shift||0)
   u.basis.value.setFromMatrix4(cam.matrixWorld)
   u.sun.value.copy(sun)
+  if(opts.skyRotation){
+   u.basis.value.premultiply(opts.skyRotation)
+   u.sun.value.applyMatrix3(opts.skyRotation)
+  }
   u.coastal.value=coast&&opts.coast?1:0
   u.spherical.value=opts.panorama?1:0
   u.photo.value=patch?opts.patch??1:0

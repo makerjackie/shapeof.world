@@ -5,9 +5,9 @@ import * as T from 'three'
 import {mediaPath} from './host.js'
 export const baked=true
 const cache=[]
-async function readUV(name){
- const response=await fetch(mediaPath(name))
- if(!response.ok)throw Error('Missing atlas '+name)
+async function readUV(url){
+ const response=await fetch(url)
+ if(!response.ok)throw Error('Missing cabin atlas')
  const body=await response.arrayBuffer()
  const gz=new Uint8Array(body,0,2)
  let data=body
@@ -33,8 +33,11 @@ async function readUV(name){
  return objects
 }
 async function local(id){
- const [map,objects]=await Promise.all([
-  new T.TextureLoader().loadAsync(mediaPath('room'+id+'.webp')),readUV('room'+id+'.uv.gz')])
+ // Mengtian has a revised door and restraints. Ship its matching UVs
+ // and light map together, leaving the two other rooms on the v2 assets.
+ const image=id===2?new URL('./assets/mengtian-light-data.webp',import.meta.url).href:mediaPath('room'+id+'.webp')
+ const coords=id===2?new URL('./assets/mengtian.uv.gz',import.meta.url).href:mediaPath('room'+id+'.uv.gz')
+ const [map,objects]=await Promise.all([new T.TextureLoader().loadAsync(image),readUV(coords)])
  if(map.image.width!==2048||map.image.height!==2048)throw Error('Wrong light map dimensions')
  map.anisotropy=4
  map.colorSpace=T.NoColorSpace

@@ -6,7 +6,7 @@ import {box, cable, cyl, rod, mesh, torus, v, group, surface, random, tau, pi, s
 // is a record of a specific orbital configuration.
 export const detail=true
 
-export function jacket(g,m,from,to,r,seed){
+export function jacket(g,m,from,to,r,seed,trays=[2,6,10]){
  const length=to-from,mid=(from+to)*.5,rng=random(783*seed)
  // The circular envelope is the published limit, not the height of each
  // fold. Sink the textile between the rigid rims instead of enlarging it.
@@ -50,7 +50,7 @@ export function jacket(g,m,from,to,r,seed){
  }
  if(length<1.8)return
  // Looped supports around service runs alongside the wide longitudinal tray.
- for(const j of [2,6,10]){
+ for(const j of trays){
   const b=surface(g,from,r+.022,tau*(j+.5)/12)
   const handedness=j===6?-1:1
   for(let k=0;k<2;k++){
@@ -71,6 +71,17 @@ export function jacket(g,m,from,to,r,seed){
    box(b,m.lacquer,handedness*.203,.075,k,.068,.026,.057)
   }
  }
+}
+
+// On the visiting ships the photo shows restrained silver and white
+// surfaces. Don't repeat the station's crew rails and service boxes here.
+export function vehicleSkin(g,m,from,to,r,seed,blanket){
+ jacket(g,blanket?{...m,sheet:blanket}:m,from,to,r,seed,[])
+ for(const z of [from+.024,to-.024]){
+  cyl(g,m.silver,z,r+.011,.048,r+.011,0,0,64)
+  torus(g,m.gray,z,r+.011,.007,0,0,64)
+ }
+ if(!blanket)torus(g,m.foil,(from+to)/2,r,.011,0,0,64)
 }
 
 export function sleeve(g,m,points,r){
@@ -140,7 +151,7 @@ export function lensRim(b,m,r){
  }
 }
 
-export function coupling(g,m){
+export function coupling(g,m,active,count){
  for(const side of [-1,1]){
   const b=surface(g,-.053,.921,.12+side*pi*.5)
   for(const k of [-1,1]){
@@ -153,11 +164,11 @@ export function coupling(g,m){
    cable(b,m.foil,[[x,.053,.084],[x,.08,.118],[x*1.26,.104,.151],[x*1.625,.071,.185],[x*1.68,.045,.211]],.019,11)
   }
  }
- for(let i=0;i<12;i++){
-  const t=tau*(i+.5)/12
-  const a=surface(g,-.196,.574,t)
+ for(let i=0;i<count;i++){
+  const t=tau*(i+.5)/count
+  const a=surface(g,-.196,.604,t)
   box(a,m.gray,0,0,.007,.124,.097,.041)
-  box(a,m.silver,0,.012,-.013,.096,.045,.022)
-  for(let s of [-1,1])cyl(a,m.socket,-.03,.008,.014,.008,s*.034,.012,7)
+  box(a,active?m.silver:m.socket,0,.012,-.013,.096,.045,.022)
+  if(active)for(const s of [-1,1])cyl(a,m.socket,-.03,.008,.014,.008,s*.034,.012,7)
  }
 }

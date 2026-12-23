@@ -3,8 +3,32 @@
 // the view straight back to the live mesh at the current head angle.
 import * as T from 'three'
 import views from './panorama.json'
-import {mediaPath,matchMedia} from './host.js'
+import {document,mediaPath,matchMedia} from './host.js'
 import {$,toast} from './ui.js'
+
+// A second Cycles pass at the same eye point covers only Mengtian's
+// new door and stowage. Leave the linked passage and other rooms intact.
+// Source rectangles in the packed pass, then origins in the 6144 px view.
+const regions=[
+ [0,0,2880,1056,1552,0],
+ [2880,0,608,656,1232,1232],
+ [2880,656,544,512,4112,864]
+]
+async function mengtian(image){
+ const url=new URL('./assets/mengtian-panorama-mask.webp',import.meta.url).href
+ const pass=await new T.ImageLoader().loadAsync(url)
+ if(pass.width!==3488||pass.height!==1168)throw Error('Invalid Mengtian render')
+ const sheet=document.createElement('canvas')
+ sheet.width=image.width;sheet.height=image.height
+ const ctx=sheet.getContext('2d',{alpha:false})
+ if(!ctx)throw Error('No panorama canvas')
+ ctx.drawImage(image,0,0)
+ const scale=sheet.width/6144
+ for(const [u,v,w,h,x,y] of regions){
+  ctx.drawImage(pass,u,v,w,h,x*scale,y*scale,w*scale,h*scale)
+ }
+ return sheet
+}
 
 async function load(i,large){
  const loader=new T.TextureLoader()
@@ -14,7 +38,13 @@ async function load(i,large){
   try{t=await loader.loadAsync(mediaPath('detail'+i+'.webp'))}catch{}
  }
  t??=await loader.loadAsync(mediaPath(name))
- if(t.image.width!==2*t.image.height)throw Error('Invalid 360 view')
+ try{
+  if(t.image.width!==2*t.image.height)throw Error('Invalid 360 view')
+  if(i===2){
+   t.image=await mengtian(t.image)
+   t.needsUpdate=true
+  }
+ }catch(err){t.dispose();throw err}
  t.wrapS=T.RepeatWrapping
  t.anisotropy=4
  return t

@@ -112,7 +112,7 @@ async function main(){
  const study=atlas(engine,wake,normal,show,i=>change(2,i),beginCargo,reduced)
  function resume(){resize();render(0);wake()}
  const openRack=cabinetViewer(engine,reduced,()=>$('compare').open?redrawPair():resume())
- const redrawPair=pairing(engine,room,show,resume,openRack)
+ const {draw:redrawPair,compareWing}=pairing(engine,room,show,resume,openRack)
  $('openRack').onclick=()=>openRack(room.item)
  let unit=-1
  const gl=engine.r.getContext()
@@ -168,6 +168,7 @@ async function main(){
   $('unit').textContent=item.unit
   $('number').parentElement.classList.toggle('long',item.stat.length>7)
   $('bio').textContent=item.text
+  $('compareArray').hidden=part!==6
   $('enter').hidden=part>2
   $('analyse').hidden=part>4
   $('dispatch').hidden=part!==2
@@ -291,7 +292,8 @@ async function main(){
   cargo.display(true,!reduced)
   scene.r=0;wake()
  }
- $('see').onclick=()=>show([7,8,9,6,2,10,15][part])
+ $('see').onclick=()=>show([7,8,9,6,2,10,1][part])
+ $('compareArray').onclick=compareWing
  $('diagram').onclick=()=>show(14)
  $('analyse').onclick=()=>{unit=part;change(4)}
  $('cargoPhoto').onclick=()=>show(12)
@@ -461,7 +463,7 @@ async function main(){
   ox=mix(ox,xdrag,hand?t:1);oy=mix(oy,ydrag,hand?t:1);oz=mix(oz,zoom,hand?t:1)
   if(mode===4)return study.view(width,height,small,lateral,ox,oy,oz)
   let fov=small?46:34.5
-  const item=cargo.active?[[ -11.98,-.58,0],cargo.cut?-.292:-.591,cargo.cut?-.185:-.929,cargo.cut?11.89:11.76]:part>=0?focus[part]:null
+  const item=cargo.active?[cargo.cut?[-11.37,-.51,0]:[-11.98,-.58,0],cargo.cut?3.404:-.591,cargo.cut?-.132:-.929,cargo.cut?12.95:11.76]:part>=0?focus[part]:null
   const nameplate=!hand||item
   let shift=small?0:item?.246:phase?.239:nameplate?.342:0
   let rise=small?(phase?-.012:hand&&!item?-.011:-.154):phase?.124:.032
@@ -500,7 +502,7 @@ async function main(){
   if(cargo.active){
    lit.payload=cargo.value;lit.section=cargo.cut
    if(cargo.cut)lit.coreWings=0
-   if(!light){lit.sun=[.32,-.69,.87];lit.fill=1.25;lit.power=3.42}
+   if(!light){lit.sun=cargo.cut?[.19,-.43,-.98]:[.32,-.69,.87];lit.fill=1.25;lit.power=3.42}
   }
   return {...phase,...lit,eye,to:scene.t,shift:scene.shift,rise:scene.rise,
    roll:scene.roll,fov,orbit:lit.orbit+(reduced?0:elapsed*.000149)}

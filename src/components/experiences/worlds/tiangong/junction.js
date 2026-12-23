@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {cos,sin,pi,tau,mesh,box,cyl,torus,group,cable,plane,labelTex,random,weld} from './kit.js'
+import {evaDiameters} from './dimensions.js'
 import {pointInStation,doors,heading} from './transit.js'
 
 // A short transfer chamber. The corner panels meet along a rounded cube.
@@ -27,7 +28,8 @@ function dome(mat,g){
 function seal(b,m,r,kind){
  cyl(b,m.ink,-1.068,r+.04,.086,r+.04,0,0,64)
  cyl(b,m.shell,-1.014,r,.06,r,0,0,64)
- torus(b,m.rim,-.979,.39,.014)
+ const rim=kind===5?evaDiameters.tianhe/2+.014:.39
+ torus(b,m.rim,-.979,rim,.014)
  if(kind!==5){
   torus(b,m.silver,-.977,.149,.028)
   cyl(b,m.ink,-.968,.133,.03,.133)
