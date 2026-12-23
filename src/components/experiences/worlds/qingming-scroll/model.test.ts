@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { NOTES, SPOTS, STOPS } from './content'
-import { BANK, deckHeight, earth, footing, fromBridge, halfWidth, RIVER, STREET, walkable } from './land'
+import { BANK, deckHeight, earth, footing, fromBridge, halfWidth, onBridge, RIVER, STREET, walkable } from './land'
 import { ALL, FOUR, give, holds, THREE, type P } from './model'
+import { HELD, PROPS, propShapes } from './props'
+import { buildTown } from './town'
 
 const long = (p: readonly P[]) => p.slice(1).map((q, i) => Math.hypot(q.x - p[i]!.x, q.y - p[i]!.y))
 describe('the woven arch', () => {
@@ -28,4 +30,11 @@ describe('the lie of the land', () => {
 describe('the scroll', () => {
   it('runs from right to left, as the painting is read', () => { const order = STOPS.map(s => s.px); expect([...order].sort((a, b) => b - a)).toEqual(order) })
   it('explains every dot', () => { for (const s of [...SPOTS, ...STOPS.flatMap(q => q.pins)]) expect(NOTES[s.note].text.length).toBeGreaterThan(10) })
+})
+describe('the people', () => {
+  it('can hold everything they are given', () => { for (const id of PROPS) for (const s of propShapes(id)) expect(s!.tris).toBeGreaterThan(0); for (const id of Object.values(HELD).flat()) expect(PROPS).toContain(id) })
+  it('stand on the ground, the deck, the towing path or a boat, never in the river', () => {
+    const town = buildTown(1), inRiver = (x: number, z: number) => { const q = RIVER.near(x, z); return q.d < halfWidth(q.s) }, built = (x: number, z: number) => { const o = onBridge(x, z); return (o.s > 6.6 && o.s < 8.3 && Math.abs(o.t) < 15) || (Math.abs(o.s) < 15 && Math.abs(o.t) < 5.1) }, afloat = new Set(town.vessels.flatMap(v => [...v.crew.map(c => c.actor), ...(v.tow ?? [])])), wet = town.crowd.list.filter(a => !afloat.has(a) && !a.ride && !built(a.x, a.z) && inRiver(a.x, a.z))
+    expect(wet.map(a => [a.kind, a.act, Math.round(a.x), Math.round(a.z)])).toEqual([])
+  })
 })

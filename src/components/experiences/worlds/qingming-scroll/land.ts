@@ -12,8 +12,9 @@ export const NORTH: V2 = [Math.sin(TURN), -Math.cos(TURN)]
 export const ACROSS: V2 = [Math.cos(TURN), Math.sin(TURN)]
 /** Height of the feet of the arch above the water. */
 export const FEET = 2
-export const DECK = 4.75
-const REACH = 21
+export const DECK = 4.4
+/** Half the length of the roadway; it comes down to the bank soon after the feet of the arch, as painted. */
+export const REACH = 15
 
 const catmull = (p: readonly V2[], per: number): V2[] => {
   const out: V2[] = []

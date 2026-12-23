@@ -1,7 +1,7 @@
 import * as T from 'three'
 
 /** What the brush does on a surface; read by the shader in paint.ts. */
-export const enum Kind { Plain, Tile, Wood, Plaster, Mat, Lattice, Brick, Sign, Cloth, Glow, Bark, Oilpaper, Ground, Hatch, Skin }
+export const enum Kind { Plain, Tile, Wood, Plaster, Mat, Lattice, Brick, Sign, Cloth, Glow, Bark, Oilpaper, Ground, Hatch, Skin, /** The painted side of clothes, and faces: both read from a sheet. */ Drawn, Face, Hair, Patch, Gauze, /** Thin silk one can see through. */ Veil, /** One squared trunk, with checks along the grain. */ Timber, /** Thin boards laid close, a dark gap under each. */ Slats }
 
 export const seeded = (seed: number) => () => { seed = seed + 0x6d2b79f5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296 }
 const shades = new Map<string, [number, number, number]>()
