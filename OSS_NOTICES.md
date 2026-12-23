@@ -125,13 +125,11 @@ country geometry is public domain.
 
 **Bundled files**
 
-- `public/assets/earth-blue-marble.webp`
+- `public/assets/solar-system/earth-bmng-4k.webp`
 
-`earth-blue-marble.webp` is a WebP conversion of the NASA-derived
-`earth_atmos_2048.jpg` in the
-[Three.js r185 example textures](https://github.com/mrdoob/three.js/blob/r185/examples/textures/planets/earth_atmos_2048.jpg).
-OneWorld links its scientific provenance to NASA Visible Earth's
-[Blue Marble collection](https://visibleearth.nasa.gov/collection/1484/blue-marble).
+`earth-bmng-4k.webp` is a smaller copy of NASA Visible Earth's
+[Blue Marble](https://visibleearth.nasa.gov/collection/1484/blue-marble) by Reto
+Stöckli and Robert Simmon, NASA Goddard Space Flight Center.
 
 EPIC frames are not bundled. Experiences that show them retrieve metadata and
 JPEGs from the [NASA EPIC API and archive](https://epic.gsfc.nasa.gov/about/api).

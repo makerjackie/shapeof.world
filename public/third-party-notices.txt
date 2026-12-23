@@ -13,12 +13,9 @@ earth.nullschool live Earth
   NASA and Copernicus products. OneWorld does not redistribute those feeds.
 
 NASA Earth imagery
-  File: /assets/earth-blue-marble.webp
-  Blue Marble provenance: NASA Visible Earth
+  File: /assets/solar-system/earth-bmng-4k.webp
+  Blue Marble: Reto Stockli and Robert Simmon, NASA Goddard Space Flight Center
   https://visibleearth.nasa.gov/collection/1484/blue-marble
-  earth-blue-marble.webp is a WebP conversion of earth_atmos_2048.jpg
-  from the Three.js r185 example textures.
-  https://github.com/mrdoob/three.js/blob/r185/examples/textures/planets/earth_atmos_2048.jpg
   EPIC source and API: NASA / NOAA DSCOVR EPIC
   https://epic.gsfc.nasa.gov/about
   https://epic.gsfc.nasa.gov/about/api
