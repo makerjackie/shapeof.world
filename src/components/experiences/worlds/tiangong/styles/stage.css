@@ -884,7 +884,7 @@ dialog[open]{animation:appear .2s ease-out}
 #photoAim{position:absolute;width:clamp(23px,5.96cqh,55px);aspect-ratio:1;transform:translate(-50%,-50%);border:2px solid #a5e2ff;border-radius:50%;box-shadow:0 0 0 1px #102337ae,inset 0 0 0 1px #102337ae;pointer-events:none}
 #photoAim:before,#photoAim:after{content:"";position:absolute;inset:-14% 48%;background:linear-gradient(#a5e2ff 16%,transparent 16% 84%,#a5e2ff 84%)}
 #photoAim:after{transform:rotate(90deg)}
-#clues{display:flex;gap:6px;align-items:center;padding:10px 22px;border-bottom:1px solid var(--rule)}
+#clues{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:10px 22px;border-bottom:1px solid var(--rule)}
 #clues:before{content:"对照细节";margin-right:8px;font-size:13px;color:#a6b6c9}
 #clues button{font-size:13px;border-radius:18px;padding:6px 15px;color:#eaf4fe;border:1px solid var(--rule);background:#0f1b29}
 #clues button:not(:first-child):before{content:"";width:6px;height:6px;border:1px solid #a2dcfb;border-radius:50%}
@@ -900,6 +900,12 @@ dialog[open]{animation:appear .2s ease-out}
  #clues{padding:6px 12px;justify-content:center;gap:5px}
  #clues:before{display:none}
  #clues button{font-size:12px;padding:5px 11px;gap:6px}
+}
+/* Keep both ends of a four-choice photo comparison reachable on phones. */
+@container (max-width:520px){
+ #clues:before{display:none}
+ #clues:has(>button:nth-child(4)){display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ #clues button{white-space:normal;min-height:32px}
 }
 @container (max-width:355px){
  #clues{padding-inline:6px}
