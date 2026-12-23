@@ -2,7 +2,7 @@ import type { WorldExperience } from '../../types'
 
 export default {
   id: 'pond-drop',
-  publication: 'making',
+  publication: 'public',
   title: '池塘一滴水',
   poster: '/assets/posters/pond-drop.webp',
   posterMobile: '/assets/posters/mobile/pond-drop.webp',

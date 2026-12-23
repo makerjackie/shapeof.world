@@ -24,6 +24,15 @@ export type ChangelogRelease = {
 
 export const changelogReleases: readonly ChangelogRelease[] = [
   {
+    id: '2026-12-23-pond-drop',
+    date: '2026-12-23',
+    title: '新世界：池塘一滴水',
+    titleEn: 'New world: A drop of pond water',
+    body: '从叶尖的一滴水一直往里钻，中间不切换画面：遇到草履虫、团藻、眼虫、硅藻、钟虫和水熊虫，再追上一只细菌，停在转动它鞭毛的马达跟前，看这台马达怎样倒车。',
+    bodyEn: 'Start at a drop on the tip of a leaf and keep going in, with no cuts. Meet a Paramecium, a Volvox, a Euglena, diatoms, a Vorticella and a water bear, then catch up with a bacterium and see how the motor behind its flagellum runs backwards.',
+    worldIds: ['pond-drop'],
+  },
+  {
     id: '2026-12-23-watch-movement',
     date: '2026-12-23',
     title: '新世界：时间的机芯',

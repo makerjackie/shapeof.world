@@ -1318,5 +1318,34 @@
     "evidence": "compiled",
     "accent": "#ffb468",
     "posterPosition": "58% 50%"
+  },
+  {
+    "id": "pond-drop",
+    "index": "46",
+    "poster": "/assets/posters/pond-drop.webp",
+    "posterMobile": "/assets/posters/mobile/pond-drop.webp",
+    "posterDesktop": "/assets/posters/desktop/pond-drop.webp",
+    "title": "池塘一滴水",
+    "posterTitle": "池塘一滴水",
+    "posterHook": "从一滴水一直往里钻，钻到一台真的分子马达跟前。",
+    "question": "一滴池塘水里，有什么在动？",
+    "topicLabel": "微生物",
+    "translations": {
+      "en": {
+        "title": "A drop of pond water",
+        "posterTitle": "A drop of pond water",
+        "posterHook": "Dive from a drop of water all the way down to a real molecular motor.",
+        "question": "What is moving in a drop of pond water?",
+        "topicLabel": "Microbes"
+      }
+    },
+    "primaryCategoryId": "life-body",
+    "renderer": "pond-drop",
+    "runtime": "scene-3d",
+    "difficulty": "intro",
+    "duration": 300,
+    "evidence": "modeled",
+    "accent": "#ffb468",
+    "posterPosition": "50% 50%"
   }
 ]

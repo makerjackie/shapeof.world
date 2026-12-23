@@ -2411,6 +2411,238 @@
         "sourceUrl": "https://github.com/ashemag/human-atlas"
       }
     },
+    "pond-drop": {
+      "question": {
+        "zh": "一滴池塘水里，有什么在动？",
+        "en": "What is moving in a drop of pond water?"
+      },
+      "hook": {
+        "zh": "从叶尖的一滴水一直往里钻，中间不切换画面：先遇到草履虫、团藻、眼虫、硅藻、钟虫和水熊虫，再看纤毛划水，再追上一只细菌，最后停在转动它鞭毛的马达跟前。随时可以停下来、转过去、点开看。",
+        "en": "Start at a drop on the tip of a leaf and keep going in, with no cuts. Meet a Paramecium, a Volvox, a Euglena, some diatoms, a Vorticella and a water bear, watch cilia row, catch up with a bacterium, and stop in front of the motor that turns its flagellum. Freeze it, turn it round or tap a part whenever you like."
+      },
+      "payoff": {
+        "zh": "草履虫靠弯曲来划水，细菌却真的装着轮子和轴。更妙的是倒车：十一个小轮一直朝同一个方向转，只是从大轮的外沿换到内沿，大轮就倒着转了。身材、速度和转速取自论文，马达由测出来的蛋白质结构拼成；颜色和一部分位置是示意。",
+        "en": "A Paramecium rows by bending its cilia, but a bacterium really does have wheels and an axle. Reversing is the clever part. Eleven small wheels always turn the same way. They simply move from the outer edge of the big wheel to its inner edge, and the big wheel runs backwards. Sizes, speeds and turning rates come from published papers, and the motor is put together from measured protein structures. Colours and some positions are illustrative."
+      },
+      "topicLabel": {
+        "zh": "微生物",
+        "en": "Microbes"
+      },
+      "evidence": "modeled",
+      "fieldNotes": [
+        {
+          "label": {
+            "zh": "哪些是真的，哪些是示意",
+            "en": "What is real, what is illustrative"
+          },
+          "body": {
+            "zh": "草履虫、团藻、眼虫、钟虫、水熊虫、细菌和噬菌体的大小，它们的快慢，以及纤毛和鞭毛的长度，都按论文来。它们大多近乎透明，颜色是为了看清加上去的。细胞里各部分的位置、谁和谁挨得近、硅藻的具体大小和花纹、细菌鞭毛散开时的样子，噬菌体动作的快慢，以及叶子和池塘，都是示意。",
+            "en": "The size and speed of the Paramecium, Volvox, Euglena, Vorticella, water bear and bacterium, the size of the virus, and the length and beat of cilia and flagella follow published papers. Most of them are almost transparent; colours are added so you can see them. Where things sit inside each cell, who is next to whom, the exact size and pattern of the diatoms, how the flagella fly apart, how fast the virus works, the leaf and the pond are illustrative."
+          }
+        },
+        {
+          "label": {
+            "zh": "马达是拼起来的",
+            "en": "The motor is a composite"
+          },
+          "body": {
+            "zh": "还没有哪一次测量同时看清整台马达。大轮、转轴、轴承和挂钩来自沙门氏菌，小轮来自空肠弯曲菌，转速取自大肠杆菌；小轮的位置按论文里的模型摆放。正转和倒转两种形状是测出来的，中间怎么变是过渡动画。有些细菌倒转时大轮可能是撑开而不是收拢。膜上的分子画大了，质子只画了很少几颗。",
+            "en": "No single measurement has captured the whole motor yet. The big wheel, shaft, bearing and hook come from Salmonella, the small wheels from Campylobacter jejuni, and the speed from E. coli. The small wheels are placed as in the published model. The forward and reverse shapes were measured; the change between them is an animated blend. In some bacteria the big wheel may widen rather than tighten. Membrane molecules are drawn larger than life, and only a few protons are shown."
+          }
+        },
+        {
+          "label": {
+            "zh": "放大和放慢了多少",
+            "en": "How much it is enlarged and slowed"
+          },
+          "body": {
+            "zh": "画面下方一直写着比例尺、放大倍数和放慢倍数。看整滴水时是真实速度，水熊虫也是；草履虫放慢 16 倍，纤毛 80 倍，细菌 120 倍，马达 600 倍。钟虫缩回去的一瞬间放慢约 60 倍，水熊虫变干时快进约 1000 倍。放大倍数按普通屏幕估算，屏幕大小不同会有出入，比例尺始终准确。",
+            "en": "The scale bar, magnification and slowdown are always shown below the picture. The whole drop and the water bear run at real speed, the Paramecium 16 times slower, the cilia 80, the bacterium 120 and the motor 600. The snap of the Vorticella is slowed about 60 times, and the drying of the water bear is sped up about 1000 times. Magnification is estimated for an ordinary screen and varies with yours; the scale bar is always right."
+          }
+        }
+      ],
+      "sources": [
+        {
+          "label": {
+            "zh": "Velho Rodrigues、Lisicki、Lauga，2021：游动微生物数据库",
+            "en": "Velho Rodrigues, Lisicki & Lauga, 2021: the BOSO-Micro database of swimming microorganisms"
+          },
+          "url": "https://doi.org/10.1371/journal.pone.0252291",
+          "note": {
+            "zh": "草履虫、眼虫和大肠杆菌的身材、游速、自转，纤毛和鞭毛的长度与快慢。很多数值是几份文献的平均，个体差别很大。CC BY 4.0。",
+            "en": "Size, speed and spin of Paramecium caudatum, Euglena gracilis and E. coli, and the length and rate of their cilia and flagella. Many values are means of several papers, and individuals differ widely. CC BY 4.0."
+          }
+        },
+        {
+          "label": {
+            "zh": "Tan 等，2024：细菌鞭毛马达怎样转动和倒转",
+            "en": "Tan et al., 2024: how the bacterial flagellar motor rotates and switches"
+          },
+          "url": "https://doi.org/10.1038/s41422-024-01017-z",
+          "note": {
+            "zh": "马达、转轴和挂钩的结构（8WO5、8WOE），十一个小轮的位置，以及倒转时换到内沿的说法。CC BY 4.0，结构文件 CC0。",
+            "en": "Structures of the motor, shaft and hook (8WO5 and 8WOE), where the eleven stators sit, and how they move to the inner edge on reversal. CC BY 4.0; structure files CC0."
+          }
+        },
+        {
+          "label": {
+            "zh": "Santiveri 等，2020：定子的结构与作用",
+            "en": "Santiveri et al., 2020: structure and function of the stator units"
+          },
+          "url": "https://doi.org/10.1016/j.cell.2020.08.016",
+          "note": {
+            "zh": "小轮的结构（6YKM），以及质子推着它只朝一个方向转。结构文件 CC0。",
+            "en": "Structure of the small wheels (6YKM), and how protons turn them in one direction only. Structure file CC0."
+          }
+        },
+        {
+          "label": {
+            "zh": "Gueron 等，1997：纤毛的内部机制与协同",
+            "en": "Gueron et al., 1997: how cilia work and fall into step"
+          },
+          "url": "https://doi.org/10.1073/pnas.94.12.6001",
+          "note": {
+            "zh": "划水约 9 毫秒，收回约 26 毫秒。",
+            "en": "About 9 ms for the power stroke and 26 ms for the recovery."
+          }
+        },
+        {
+          "label": {
+            "zh": "Brette，2021：草履虫，会游泳的神经元",
+            "en": "Brette, 2021: Paramecium, a “swimming neuron”"
+          },
+          "url": "https://doi.org/10.1523/ENEURO.0018-21.2021",
+          "note": {
+            "zh": "纤毛划水的方向，以及相邻纤毛靠水流互相带动。CC BY 4.0。",
+            "en": "Which way the cilia push, and how neighbours are coupled through the water. CC BY 4.0."
+          }
+        },
+        {
+          "label": {
+            "zh": "Van Houten，2023：草履虫生物学综述",
+            "en": "Van Houten, 2023: a review of Paramecium biology"
+          },
+          "url": "https://doi.org/10.3390/microorganisms11040937",
+          "note": {
+            "zh": "两种核、伸缩泡、口沟与进食。CC BY 4.0。",
+            "en": "The two kinds of nucleus, contractile vacuoles, the oral groove and feeding. CC BY 4.0."
+          }
+        },
+        {
+          "label": {
+            "zh": "Pedley、Brumley、Goldstein，2016：团藻的游动模型",
+            "en": "Pedley, Brumley & Goldstein, 2016: a model for Volvox swimming"
+          },
+          "url": "https://doi.org/10.1017/jfm.2016.306",
+          "note": {
+            "zh": "团藻的大小、细胞数、鞭毛的长度和快慢。CC BY 4.0。",
+            "en": "Size and cell number of Volvox carteri, and the length and beat of its flagella. CC BY 4.0."
+          }
+        },
+        {
+          "label": {
+            "zh": "Ueki 等，2010：五千个桨手怎样一起划向阳光",
+            "en": "Ueki et al., 2010: how 5000 independent rowers coordinate their strokes"
+          },
+          "url": "https://doi.org/10.1186/1741-7007-8-103",
+          "note": {
+            "zh": "团藻的构造、划水方向、子代的位置和细胞间的细丝。CC BY 2.0。",
+            "en": "How a Volvox is built, which way it rows, where its young sit, and the threads between cells. CC BY 2.0."
+          }
+        },
+        {
+          "label": {
+            "zh": "Kato 等，2020：眼虫的眼点与趋光",
+            "en": "Kato et al., 2020: the eyespot and phototaxis in Euglena gracilis"
+          },
+          "url": "https://doi.org/10.1111/tpj.14576",
+          "note": {
+            "zh": "一般认为眼点替感光处遮光，这一点还没有完全证实。",
+            "en": "The eyespot is generally thought to shade the light sensor, though this is not fully proven."
+          }
+        },
+        {
+          "label": {
+            "zh": "Bicudo、Menezes，2016：眼虫的分类与来历",
+            "en": "Bicudo & Menezes, 2016: a brief review of the Euglenophyceae"
+          },
+          "url": "https://doi.org/10.3389/fevo.2016.00017",
+          "note": {
+            "zh": "眼虫的叶绿体包着三层膜，是后来得到的。CC BY。",
+            "en": "Euglena chloroplasts have three membranes and were acquired second hand. CC BY."
+          }
+        },
+        {
+          "label": {
+            "zh": "Pellegrini，1980：眼虫细胞的三维重建",
+            "en": "Pellegrini, 1980: three-dimensional reconstruction of Euglena"
+          },
+          "url": "https://doi.org/10.1242/jcs.43.1.137",
+          "note": {
+            "zh": "叶绿体的数量、形状和在细胞里占的比例，以及连成网的线粒体。",
+            "en": "The number, shape and share of the cell taken up by chloroplasts, and the net-like mitochondrion."
+          }
+        },
+        {
+          "label": {
+            "zh": "Ryu 等，2017：钟虫综述",
+            "en": "Ryu et al., 2017: a review of Vorticella"
+          },
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC6189993/",
+          "note": {
+            "zh": "钟虫的大小、纤毛的快慢、水流，以及柄在几毫秒里收紧。CC BY 4.0。",
+            "en": "The size of Vorticella, the beat of its cilia, the current it makes, and a stalk that contracts within milliseconds. CC BY 4.0."
+          }
+        },
+        {
+          "label": {
+            "zh": "水熊虫的步态，2024",
+            "en": "How water bears walk, 2024"
+          },
+          "url": "https://doi.org/10.1371/journal.pone.0310738",
+          "note": {
+            "zh": "身长、走路的快慢和迈腿的次序。CC BY 4.0。",
+            "en": "Body length, walking speed and the order of steps. CC BY 4.0."
+          }
+        },
+        {
+          "label": {
+            "zh": "水熊虫变干时的储存细胞，2022",
+            "en": "Storage cells in drying water bears, 2022"
+          },
+          "url": "https://doi.org/10.1371/journal.pone.0261485",
+          "note": {
+            "zh": "变干时怎样收起腿、缩短身体，以及身体里漂着的储存细胞。CC BY 4.0。",
+            "en": "How the legs are drawn in and the body shortens on drying, and the storage cells that float inside. CC BY 4.0."
+          }
+        },
+        {
+          "label": {
+            "zh": "Leiman 等，2010：噬菌体 T4 尾巴的结构",
+            "en": "Leiman et al., 2010: morphogenesis of the T4 tail and tail fibers"
+          },
+          "url": "https://doi.org/10.1186/1743-422X-7-355",
+          "note": {
+            "zh": "尾巴收缩前后的长短粗细，尾丝的长度，以及怎样扎穿细菌。头的大小取自同一期的 Rao、Black。CC BY 2.0。",
+            "en": "Dimensions of the tail before and after contraction, the length of the fibers, and how it pierces the cell. The size of the head is from Rao & Black in the same issue. CC BY 2.0."
+          }
+        },
+        {
+          "label": {
+            "zh": "Ruck 等，2014：硅藻的叶绿体基因组",
+            "en": "Ruck et al., 2014: plastid genomes of diatoms"
+          },
+          "url": "https://doi.org/10.1093/gbe/evu039",
+          "note": {
+            "zh": "硅藻约占全球光合作用的五分之一。",
+            "en": "Diatoms account for roughly one-fifth of global primary production."
+          }
+        }
+      ],
+      "provenance": {
+        "origin": "human-led"
+      }
+    },
     "fourier": {
       "question": {
         "zh": "一串旋转的圆，为什么能画出任何曲线？",
