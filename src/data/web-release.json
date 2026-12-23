@@ -1,9 +1,9 @@
 {
-  "version": "2026.12.23.4",
+  "version": "2026.12.23.5",
   "date": "2026-12-23",
   "changelogIds": [
-    "2026-12-23-human-atlas-pair",
-    "2026-12-23-black-hole",
-    "2026-12-23-credits"
+    "2026-12-23-eclipses",
+    "2026-12-23-leaning-earth",
+    "2026-12-23-qingming-walk"
   ]
 }

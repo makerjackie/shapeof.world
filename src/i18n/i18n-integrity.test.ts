@@ -48,11 +48,6 @@ function collectExperienceSources(): string[] {
   }
   return files
 }
-const exactGuideDictionaryWorlds = [
-  { id: 'eclipses', file: 'worlds/eclipses/Eclipses.tsx' },
-  // solar-system now enters direct spatial exploration, without static GuideSteps.
-] as const
-
 function templateSample(node: ts.TemplateExpression): string {
   const expressionSample = (expression: ts.Expression): string => {
     if (ts.isStringLiteral(expression) || ts.isNoSubstitutionTemplateLiteral(expression)) return expression.text
@@ -67,43 +62,6 @@ function templateSample(node: ts.TemplateExpression): string {
     (value, span) => value + expressionSample(span.expression) + span.literal.text,
     node.head.text,
   )
-}
-
-function staticGuideStepPhrases(file: string) {
-  const path = resolve(experienceDirectory, file)
-  const source = readFileSync(path, 'utf8')
-  const sourceFile = ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
-  const phrases: Array<{ field: 'title' | 'body'; line: number; text: string }> = []
-  const unsupported: Array<string> = []
-
-  const visit = (node: ts.Node) => {
-    if (
-      ts.isPropertyAssignment(node)
-      && (node.name.getText(sourceFile) === 'title' || node.name.getText(sourceFile) === 'body')
-    ) {
-      let owner: ts.Node | undefined = node
-      while (owner && !ts.isVariableDeclaration(owner)) owner = owner.parent
-      if (owner && ts.isVariableDeclaration(owner) && owner.name.getText(sourceFile) === 'guideSteps') {
-        const field = node.name.getText(sourceFile) as 'title' | 'body'
-        const initializer = node.initializer
-        const literal = ts.isStringLiteralLike(initializer)
-          ? initializer
-          : ts.isCallExpression(initializer)
-            && ts.isIdentifier(initializer.expression)
-            && initializer.expression.text === 'tx'
-            && initializer.arguments[0]
-            && ts.isStringLiteralLike(initializer.arguments[0])
-              ? initializer.arguments[0]
-              : undefined
-        const line = sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile)).line + 1
-        if (literal) phrases.push({ field, line, text: literal.text })
-        else unsupported.push(`${file}:${line}:${field}`)
-      }
-    }
-    ts.forEachChild(node, visit)
-  }
-  visit(sourceFile)
-  return { phrases, unsupported }
 }
 
 describe('i18n release integrity', () => {
@@ -209,33 +167,12 @@ describe('i18n release integrity', () => {
     }
   })
 
-  it('keeps every static GuideStep title and body in the rewritten guides exactly translated', () => {
-    for (const { id, file } of exactGuideDictionaryWorlds) {
-      const dictionary = loadWorldDictionary(id)
-      const { phrases, unsupported } = staticGuideStepPhrases(file)
-
-      expect(unsupported, `${id}: GuideStep copy must stay statically auditable`).toEqual([])
-      expect(phrases.length, `${id}: expected static GuideStep copy`).toBeGreaterThan(0)
-      for (const phrase of phrases) {
-        const translation = dictionary[phrase.text]
-        expect(
-          translation,
-          `${file}:${phrase.line} missing exact English GuideStep ${phrase.field}: ${phrase.text}`,
-        ).toBeTruthy()
-        expect(
-          hasHan(translation),
-          `${file}:${phrase.line} Chinese leaked into GuideStep ${phrase.field}: ${phrase.text}`,
-        ).toBe(false)
-      }
-    }
-  })
-
-  it('translates the Eclipses speed buttons, scenario labels and moon-phase names', () => {
+  it('translates the Eclipses modes, places and eclipse names', () => {
     const eclipses = loadWorldDictionary('eclipses')
     const controlGroups: Record<string, Array<string>> = {
-      status: ['没有食', '影子擦过', '月地距离'],
-      speeds: ['10 分 / 秒', '1 小时 / 秒', '1 天 / 秒', '10 天 / 秒'],
-      phases: ['新月', '娥眉月', '上弦月', '盈凸月', '满月', '亏凸月', '下弦月', '残月'],
+      modes: ['影子里', '追影子', '每个月', '红月亮', '自己试'],
+      places: ['塔里法', '卢克索', '麦加', '北京'],
+      eclipses: ['2027 年 8 月 2 日 · 全食', '2030 年 6 月 1 日 · 环食'],
     }
 
     for (const [group, sources] of Object.entries(controlGroups)) {

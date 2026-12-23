@@ -985,65 +985,192 @@
     },
     "eclipses": {
       "question": {
-        "zh": "日食和月食是怎么形成的？",
-        "en": "How are solar and lunar eclipses formed?"
+        "zh": "为什么不是每个月都有日食或月食？",
+        "en": "Why isn’t there an eclipse every month?"
       },
       "hook": {
-        "zh": "在三维空间中追踪太阳、地球、月球的相对位置，看本影和半影如何扫过地球或月球表面。",
-        "en": "Track the relative positions of the Sun, Earth, and Moon in three-dimensional space and see how the umbra and penumbra sweep across the Earth or Moon's surface."
+        "zh": "站到 2027 年 8 月 2 日的西班牙塔里法，看月亮的影子扫过来，天黑下来，钻石环和日冕亮起来。再跟着影子飞过北非，退到太空看真实的距离。最后站上月亮，看地球挡住太阳。也可以自己换一次日食、换一个地方。",
+        "en": "Stand in Tarifa, Spain, on 2 August 2027 as the Moon’s shadow sweeps in, the sky goes dark and the diamond ring and corona appear. Follow the shadow across North Africa, then back away into space to see the true distances. Stand on the Moon while the Earth covers the Sun. Or pick another eclipse and another place yourself."
       },
       "payoff": {
-        "zh": "日食发生在新月且月球靠近轨道交点时；月食发生在满月且月球进入地球阴影时。月球轨道倾角约 5°，大约是日月视直径的十倍，所以一年里只有两段食季才会形成食。",
-        "en": "A solar eclipse occurs at new moon near a node; a lunar eclipse occurs when a full moon enters Earth's shadow. The Moon's orbit is tilted by about 5°—roughly ten times the apparent size of the Sun or Moon—so eclipses only happen during two eclipse seasons each year."
+        "zh": "月亮的影子要正好落到地球上才有日食。可月亮的路斜了大约 5 度，又离得有 30 个地球那么远，所以大多数新月，影子都从地球上面或下面过去了。月食时月亮发红，是因为全世界日出和日落的光绕过地球，照进了影子。",
+        "en": "A solar eclipse needs the Moon’s shadow to land exactly on the Earth. But the Moon’s path is tilted by about 5 degrees and the Moon is some 30 Earths away, so at most new Moons the shadow passes over or under us. In a lunar eclipse the Moon turns red because light from every sunrise and sunset on Earth bends round into the shadow."
       },
       "topicLabel": {
-        "zh": "天体",
-        "en": "celestial body"
+        "zh": "日食 月食",
+        "en": "eclipses"
       },
       "evidence": "modeled",
       "fieldNotes": [
         {
           "label": {
-            "zh": "地面画面",
-            "en": "The view from the ground"
+            "zh": "哪些是真的，哪些是示意",
+            "en": "What is real, what is illustrative"
           },
           "body": {
-            "zh": "站在地上看的画面里，城市的天际线由 AI 生成，不是实拍。天上的太阳和月亮由程序按当时的位置画出。",
-            "en": "In the view from the ground, the city skylines were generated with AI and are not photographs. The Sun and Moon in the sky are drawn by the program from their positions at the time."
+            "zh": "影子的位置、速度、宽度，每个地方天黑多久，都按 NASA 公布的数据算。月亮边上的山谷来自 NASA 的月面高度图，按 2027 年 8 月 2 日从塔里法看到的角度画，别的日食也借用这一条边。天空的颜色由阳光穿过空气算出来。日冕、日珥和太阳黑子是生成的示意，当天的样子没人能提前知道。海、山、沙漠和月面都是画的，不是实景。抬头看时，日月画大了十几倍，好让细节看得清；望远镜里是真实比例。太空里地球、月亮和影子都按真实比例，橙色和蓝色是标记。云是几张旧卫星图拼的。",
+            "en": "The place, speed and width of the shadow, and how long each place stays dark, are computed from figures published by NASA. The valleys on the Moon’s edge come from NASA’s lunar height map, turned as seen from Tarifa on 2 August 2027; the other eclipses borrow the same edge. Sky colours are worked out from sunlight passing through air. The corona, prominences and sunspots are generated, since nobody can know them in advance. Sea, hills, desert and lunar ground are drawn, not real places. When you look up, the Sun and Moon are drawn more than ten times larger so details can be seen; the telescope shows true scale. In space the Earth, Moon and shadows are to true scale, and orange and blue are markers. The clouds are stitched from old satellite images."
+          }
+        },
+        {
+          "label": {
+            "zh": "月食那一幕",
+            "en": "About the lunar eclipse"
+          },
+          "body": {
+            "zh": "用的是 2028 年 12 月 31 日的月全食，在中国是跨年夜。红色按阳光擦过地球大气时的弯折和散射估算，没有算当天的云和火山灰，真实的红色可能更亮或更暗。地球边上的红圈画粗了，城市灯光调亮了，不然看不清。",
+            "en": "This is the total lunar eclipse of 31 December 2028. The red is estimated from how sunlight bends and scatters as it grazes the Earth’s air. Clouds and volcanic dust are left out, so the real Moon may look brighter or darker. The red ring is drawn thicker and the city lights brighter than life, or they could hardly be seen."
+          }
+        },
+        {
+          "label": {
+            "zh": "课堂讨论",
+            "en": "For the classroom"
+          },
+          "body": {
+            "zh": "1. 太阳被盖住 99%，天会黑吗？为什么 100% 完全不一样？ 2. 月亮每年离地球远一点点，很久以后还会有日全食吗？ 3. 月食时，站在月亮上看到的是什么食？",
+            "en": "1. With 99% of the Sun covered, does it get dark? Why is 100% so different? 2. The Moon drifts a little farther away each year. Will there always be total solar eclipses? 3. During a lunar eclipse, what kind of eclipse would you see from the Moon?"
           }
         }
       ],
       "sources": [
         {
           "label": {
-            "zh": "NASA — 日食与月食",
-            "en": "NASA — Eclipses"
+            "zh": "NASA — 2027 年 8 月 2 日日全食路径表",
+            "en": "NASA — Path of the total solar eclipse of 2 August 2027"
           },
-          "url": "https://science.nasa.gov/eclipses/"
+          "url": "https://eclipse.gsfc.nasa.gov/SEpath/SEpath2001/SE2027Aug02Tpath.html",
+          "note": {
+            "zh": "影子的位置、宽度和全黑时长都拿这张表核对过。日食预报：Fred Espenak，NASA 戈达德航天中心。",
+            "en": "The shadow’s place, width and duration here were checked against this table. Eclipse Predictions by Fred Espenak, NASA’s GSFC."
+          }
         },
         {
           "label": {
-            "zh": "NASA GSFC 日食门户",
-            "en": "NASA GSFC Eclipse Portal"
+            "zh": "NASA — 七次日食的贝塞尔根数",
+            "en": "NASA — Besselian elements of the seven solar eclipses"
           },
-          "url": "https://eclipse.gsfc.nasa.gov/"
+          "url": "https://eclipse.gsfc.nasa.gov/SEbeselm/SEbeselm2001/SE2027Aug02Tbeselm.html",
+          "note": {
+            "zh": "这里是 2027 年的一页，其余六次在同一网站。每一刻的影子都由这组数算出来。",
+            "en": "This is the 2027 page; the other six are on the same site. Every shadow shown is computed from these numbers."
+          }
         },
         {
           "label": {
-            "zh": "NASA DSCOVR EPIC（从日地 L1 看见月球本影扫过地球）",
-            "en": "NASA DSCOVR EPIC (Moon’s umbra on Earth from L1)"
+            "zh": "NASA — 2021 到 2030 年月食表",
+            "en": "NASA — Lunar eclipses 2021 to 2030"
           },
-          "url": "https://epic.gsfc.nasa.gov/"
+          "url": "https://eclipse.gsfc.nasa.gov/LEdecade/LEdecade2021.html",
+          "note": {
+            "zh": "2028 年有三次月食，12 月 31 日那次整个变红 71 分钟。这里算出的每一次都和表对得上。",
+            "en": "Three lunar eclipses in 2028; the one on 31 December stays fully red for 71 minutes. Every one computed here agrees with the table."
+          }
         },
         {
           "label": {
-            "zh": "地球昼面图：改自 NASA「Blue Marble」（2002）",
-            "en": "Day side of Earth: adapted from NASA Blue Marble (2002)"
+            "zh": "NASA — 日食为什么发生",
+            "en": "NASA — Eclipse geometry"
+          },
+          "url": "https://science.nasa.gov/eclipses/geometry/",
+          "note": {
+            "zh": "轨道斜约 5 度；太阳大约宽 400 倍、远 400 倍。",
+            "en": "The orbit tilts by about 5 degrees; the Sun is about 400 times bigger and 400 times farther."
+          }
+        },
+        {
+          "label": {
+            "zh": "NASA — 月食和红月亮",
+            "en": "NASA — Lunar eclipses and the Blood Moon"
+          },
+          "url": "https://science.nasa.gov/moon/eclipses/",
+          "note": {
+            "zh": "像是把全世界的日出日落投在月亮上。",
+            "en": "As if all the world’s sunrises and sunsets were projected onto the Moon."
+          }
+        },
+        {
+          "label": {
+            "zh": "Fred Espenak — 月食入门",
+            "en": "Fred Espenak — Lunar eclipses for beginners"
+          },
+          "url": "https://www.mreclipse.com/Special/LEprimer.html",
+          "note": {
+            "zh": "没有大气层，月食时的月亮会全黑；看月食不用护眼。",
+            "en": "Without air the eclipsed Moon would be black; no eye protection is needed."
+          }
+        },
+        {
+          "label": {
+            "zh": "NASA — 看日食怎样保护眼睛",
+            "en": "NASA — Eclipse eye safety"
+          },
+          "url": "https://science.nasa.gov/eclipses/safety/"
+        },
+        {
+          "label": {
+            "zh": "NASA — 月球基本数据",
+            "en": "NASA — Moon facts"
+          },
+          "url": "https://science.nasa.gov/moon/facts/",
+          "note": {
+            "zh": "平均距离 384,400 公里，中间约能排 30 个地球。",
+            "en": "Average distance 384,400 km, room for about 30 Earths."
+          }
+        },
+        {
+          "label": {
+            "zh": "NASA — 太阳基本数据",
+            "en": "NASA — Sun facts"
+          },
+          "url": "https://science.nasa.gov/sun/facts/",
+          "note": {
+            "zh": "日冕最高约 200 万摄氏度。",
+            "en": "The corona reaches about 2 million °C."
+          }
+        },
+        {
+          "label": {
+            "zh": "NASA PDS / MIT — LOLA 月面高度图 LDEM_16",
+            "en": "NASA PDS / MIT — LOLA lunar height map LDEM_16"
+          },
+          "url": "https://imbrium.mit.edu/DATA/LOLA_GDR/CYLINDRICAL/IMG/",
+          "note": {
+            "zh": "月亮边缘的山和谷由它算出。",
+            "en": "The mountains and valleys on the Moon’s edge come from here."
+          }
+        },
+        {
+          "label": {
+            "zh": "Astronomy Engine — 太阳、月亮和行星的位置",
+            "en": "Astronomy Engine — positions of the Sun, Moon and planets"
+          },
+          "url": "https://github.com/cosinekitty/astronomy",
+          "note": {
+            "zh": "Don Cross，MIT 许可。",
+            "en": "Don Cross, MIT licence."
+          }
+        },
+        {
+          "label": {
+            "zh": "地球昼面图：NASA「Blue Marble」（2002）",
+            "en": "Day side of Earth: NASA Blue Marble (2002)"
           },
           "url": "https://science.nasa.gov/earth/earth-observatory/the-blue-marble-true-color-global-imagery-at-1km-resolution/",
           "note": {
-            "zh": "取自 three.js 的示例文件 earth_atmos_2048.jpg。底图是 NASA 的，颜色和海冰被改过，改图的人没有留名。",
-            "en": "Taken from the three.js sample file earth_atmos_2048.jpg. The map is NASA’s; its colours and sea ice were altered by someone who left no name."
+            "zh": "Reto Stöckli、Robert Simmon 制作，NASA 戈达德航天中心。NASA 影像，注明来源即可使用。",
+            "en": "By Reto Stöckli and Robert Simmon, NASA Goddard. NASA imagery, free to use with credit."
+          }
+        },
+        {
+          "label": {
+            "zh": "云图：NASA「Blue Marble: Clouds」（2002）",
+            "en": "Clouds: NASA Blue Marble: Clouds (2002)"
+          },
+          "url": "https://visibleearth.nasa.gov/images/57747/blue-marble-clouds/77558l",
+          "note": {
+            "zh": "Reto Stöckli 制作，NASA 戈达德航天中心。几天的卫星图拼成，不是日食当天的云。",
+            "en": "By Reto Stöckli, NASA Goddard. Stitched from several days of satellite images, not the weather on eclipse day."
           }
         },
         {
@@ -1070,7 +1197,7 @@
         }
       ],
       "provenance": {
-        "origin": "ai-prototype"
+        "origin": "human-led"
       }
     },
     "galaxy-collision": {
