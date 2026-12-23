@@ -1,0 +1,74 @@
+/* Break lines at commas and spaces, not inside a word. */
+.wk:has(.eo-labels) .wk-title :is(h1, h2) { word-break: keep-all; }
+.wk:has(.eo-labels) .wk-title.is-opening > p { max-width: 34em; }
+
+/* Labels that ride on the picture. The scene moves them with `transform`; `translate` centres them. */
+.eo-labels { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.eo-labels > * { position: absolute; left: 0; top: 0; visibility: hidden; white-space: nowrap; }
+.wk .eo-labels button { pointer-events: auto; }
+
+.eo-spot, .eo-city { display: flex; align-items: center; gap: 7px; height: 22px; translate: -5px -11px; font-size: 13px; line-height: 22px; text-shadow: 0 1px 3px #020814, 0 0 10px #020814b0; }
+.eo-city { gap: 5px; padding-right: 9px; border-radius: 12px; background: linear-gradient(90deg, transparent 6px, #081428a8 22px); }
+.eo-spot { padding-right: 10px; border-radius: 12px; background: linear-gradient(90deg, transparent 8px, #081428a8 26px); font-size: 15px; font-weight: 600; }
+.eo-spot i, .eo-city i { width: 9px; height: 9px; flex: none; border-radius: 50%; background: #fff6df; box-shadow: 0 0 0 2px #0b1a2ea0, 0 0 10px #ffd88a; }
+.eo-spot i { background: var(--wk-accent); box-shadow: 0 0 0 3px #ffffffd0, 0 0 16px #ffc870; }
+.eo-city i { width: 6px; height: 6px; margin: 0 2px; }
+.eo-city b { font-weight: 640; font-variant-numeric: tabular-nums; color: #ffd98f; }
+.eo-city[data-night] b { color: #a9c8ff; }
+.eo-city[data-night] i { background: #a9c8ff; box-shadow: 0 0 0 2px #0b1a2ea0; }
+.eo-city small { color: #e7edf6; font-size: 12px; }
+.eo-city[data-star] { font-size: 16px; font-weight: 600; z-index: 1; }
+.eo-city[data-star] i { width: 9px; height: 9px; margin: 0; background: var(--wk-accent); box-shadow: 0 0 0 3px #ffffffd0, 0 0 16px #ffc870; }
+
+.wk .eo-season { min-height: 40px; padding: 0 10px; translate: -50% -50%; }
+.eo-season span { padding: 5px 12px; border-radius: 20px; background: #0a1424a6; color: #dce6f4; font-size: 13px; font-weight: 480; line-height: 1.3; }
+.wk .eo-arc { min-height: 40px; padding: 0 8px; translate: -50% -50%; color: #fff; font-size: 14px; font-weight: 560; text-shadow: 0 1px 4px #0b1c33cc, 0 0 14px #0b1c3399; }
+.wk .eo-arc[aria-pressed='true'] { color: #ffe08f; }
+:is(.eo-city, .eo-spot)[data-side='left'] { flex-direction: row-reverse; translate: calc(-100% + 5px) -11px; padding: 0 0 0 9px; background: linear-gradient(270deg, transparent 6px, #081428a8 22px); }
+@media (hover: hover) { .eo-season:hover span { background: #16294acc; color: #fff; } .wk .eo-arc:hover { color: #ffe08f; } }
+
+.wk .eo-tip button { position: absolute; left: -24px; top: -24px; width: 48px; height: 48px; border-radius: 50%; cursor: grab; touch-action: none; }
+.wk .eo-tip button:active { cursor: grabbing; transform: none; }
+.eo-tip button::before { content: ''; width: 18px; height: 18px; border-radius: 50%; background: var(--wk-accent); box-shadow: 0 0 0 5px #ffffff38, 0 0 22px #ffc870; transition: transform .2s; }
+.wk .eo-tip button:hover::before { transform: scale(1.2); }
+.eo-tip > span { position: absolute; left: 22px; top: -13px; font-size: 14px; font-weight: 600; line-height: 26px; font-variant-numeric: tabular-nums; text-shadow: 0 1px 4px #020814, 0 0 12px #020814; }
+.eo-tip[data-side='left'] > span { left: auto; right: -16px; top: -44px; }
+.eo-tip b { margin-left: 8px; color: #ffdd9d; font-weight: 560; }
+
+/* The year of sunlight sits on the slider, day over day. */
+.eo-wave { position: absolute; left: 50%; bottom: calc(var(--wk-rail) + 138px); width: min(560px, 46cqw); height: 80px; margin: 0; padding: 0 107px 0 71px; transform: translateX(-50%); pointer-events: none; box-sizing: border-box; }
+.wk:has(.eo-wave) .wk-transport output { width: 70px; }
+.eo-wave svg { position: absolute; inset: 0 107px 0 71px; width: calc(100% - 178px); height: 100%; overflow: visible; }
+.eo-wave path { vector-effect: non-scaling-stroke; }
+.eo-wave .is-now { fill: none; stroke-width: 2.5; stroke-linecap: round; }
+.eo-wave .is-real { fill: none; stroke: #ffffff75; stroke-width: 1.2; stroke-dasharray: 3 5; }
+.eo-wave figcaption { position: absolute; left: 71px; top: -24px; color: #dbe4ef; font-size: 12px; text-shadow: 0 1px 6px #000; }
+.eo-wave > div { position: absolute; inset: 0 107px 0 71px; }
+.eo-wave i { position: absolute; width: 10px; height: 10px; margin: -5px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 3px #ffb64880, 0 0 12px #ffb648; }
+
+.wk .eo-note { position: absolute; left: var(--wk-edge); bottom: calc(var(--wk-rail) + 46px); max-width: 24cqw; color: #aebccd; font-size: 12px; line-height: 1.5; pointer-events: none; text-shadow: 0 1px 6px #000; }
+
+.eo-failed { position: absolute; left: 50%; top: calc(var(--wk-top) + 74px); display: flex; align-items: center; gap: 16px; padding: 4px 18px; border-radius: 30px; background: #0a1424d9; transform: translateX(-50%); font-size: 13px; }
+
+.wk:has(.eo-labels[data-mode='sky']) .wk-title > p { text-shadow: 0 1px 2px #0b1c33d9, 0 0 10px #0b1c33d9, 0 0 22px #0b1c3399; }
+
+@container (max-width: 720px) or (max-aspect-ratio: 9/10) {
+  .eo-wave { width: min(92cqw, 510px); height: 62px; bottom: calc(var(--wk-rail) + 144px); }
+  .wk .eo-note { left: 0; right: 0; bottom: calc(var(--wk-rail) + 238px); max-width: none; text-align: center; font-size: 11px; }
+  .eo-season span { padding: 4px 9px; font-size: 11.5px; }
+  .eo-city { font-size: 12px; }
+  .wk .eo-arc { font-size: 13px; }
+}
+@container (max-height: 510px) and (orientation: landscape) {
+  .eo-wave { width: min(62cqw, 540px); height: 34px; bottom: 97px; padding-left: 62px; }
+  .eo-wave svg, .eo-wave > div { left: 62px; }
+  .eo-wave svg { width: calc(100% - 169px); }
+  .eo-wave figcaption, .wk .eo-note { display: none; }
+  .wk:has(.eo-labels) .wk-tabs { left: 57%; }
+  .wk:has(.eo-labels[data-mode='sky']) .wk-title { isolation: isolate; }
+  .wk:has(.eo-labels[data-mode='sky']) .wk-title::before { content: ''; position: absolute; inset: -40px -50px -20px -60px; z-index: -1; background: radial-gradient(closest-side, #0c2140b3 40%, transparent); }
+  .wk:has(.eo-labels) .wk-kicker { letter-spacing: .02em; white-space: nowrap; }
+  .wk:has(.eo-labels) .wk-kicker::before { display: none; }
+  .wk:has(.eo-labels[data-mode='sky']) .wk-title .wk-action:not(.is-primary) { padding: 0 15px 0 11px; border-radius: 24px; background: #0a142480; }
+  .wk:has(.eo-labels[data-mode='sky']) .wk-actions { gap: 8px 10px; }
+}

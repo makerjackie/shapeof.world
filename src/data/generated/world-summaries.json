@@ -739,18 +739,18 @@
     "poster": "/assets/posters/earth-spin-orbit.webp",
     "posterMobile": "/assets/posters/mobile/earth-spin-orbit.webp",
     "posterDesktop": "/assets/posters/desktop/earth-spin-orbit.webp",
-    "title": "交互地球仪",
-    "posterTitle": "同一颗地球，不同的白天",
-    "posterHook": "近看一半亮一半暗的写实地球；拉远后，同一颗地球斜着绕太阳，地轴在一年内几乎指向同一个方向。",
-    "question": "同一个瞬间，地球上的不同地方正在经历什么？",
-    "topicLabel": "地球与地理",
+    "title": "歪着转的地球",
+    "posterTitle": "歪着转的地球",
+    "posterHook": "夏天热，不是因为离太阳近。把地轴扶正，四季就没了。",
+    "question": "夏天为什么热？",
+    "topicLabel": "四季和昼夜",
     "translations": {
       "en": {
-        "title": "Interactive Earth",
-        "posterTitle": "One Earth, different days",
-        "posterHook": "Up close, a realistic Earth is half lit and half dark. Pull back, and the same globe leans around the Sun with its axis still pointing the same way.",
-        "question": "What is happening in different places on Earth at the same instant?",
-        "topicLabel": "Earth and geography"
+        "title": "The Leaning Earth",
+        "posterTitle": "The Leaning Earth",
+        "posterHook": "Summer heat is not about being closer to the Sun. Stand the axis up and the seasons vanish.",
+        "question": "Why is summer hot?",
+        "topicLabel": "seasons and daylight"
       }
     },
     "primaryCategoryId": "cosmos-motion",
@@ -759,8 +759,8 @@
     "difficulty": "intro",
     "duration": 420,
     "evidence": "modeled",
-    "accent": "#7ec8ff",
-    "posterPosition": "50% 42%"
+    "accent": "#ffc46b",
+    "posterPosition": "50% 50%"
   },
   {
     "id": "equation-wormhole",
