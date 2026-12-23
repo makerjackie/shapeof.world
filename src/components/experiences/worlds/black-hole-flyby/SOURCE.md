@@ -1,146 +1,67 @@
-# Black-hole flyby — sources and model boundaries
+# 看清一个黑洞
 
-Source and licence review: **2026-10-18**. This record covers this world's
-renderer, runtime assets, generated background, audio and preview artwork.
+素材与许可复核：**2026-12-23**。四个视角是同一个不自转的黑洞，光线全部在浏览器里算，没有预先算好的画面或数据表。
 
-## Eric Bruneton's shader, lookup tables and rocket
+## 模型
 
-- Author: **Eric Bruneton**, copyright 2020.
-- Original project: <https://github.com/ebruneton/black_hole_shader>.
-- Fixed source revision: [`e72b3f293409893a6fa25528b29572c96fc57f57`](https://github.com/ebruneton/black_hole_shader/tree/e72b3f293409893a6fa25528b29572c96fc57f57), dated 2020-11-11.
-- Original demo / binary acquisition source: <https://ebruneton.github.io/black_hole_shader/demo/demo.html>.
-- Acquisition history: originally imported into the project's historical archive
-  on 2026-07-17 (`1d20080272aa4f7f10dee51bb91a94cc694a38ee`), restored from this
-  repository's `e60fa7b` snapshot and checked against the live upstream on
-  2026-10-18. The runtime binary hashes below match that official demo on the
-  review date. They identify the acquired files; the hosted demo itself is not
-  an immutable release archive.
-- Licence: **BSD-3-Clause**; full text is preserved in
-  `vendor/black-hole-shader/LICENSE`, `public/vendor/black-hole/LICENSE` and
-  `public/assets/oss-source/LICENSE-black-hole-shader.txt`.
-- Local processing: `demo.html` embeds the upstream shader/bloom/runtime, adds
-  the same-origin host bridge, touch controls, bilingual status and preset
-  flyby control, and loads the project's new `sky/` tiles. The source subset is
-  in `vendor/black-hole-shader/`; `camera_view.js` retains the earlier local
-  touch/camera adaptations. Restored source text and the runtime HTML have
-  trailing whitespace normalized for the repository diff checks. The upstream paper directory (including its sky
-  teaser and third-party typesetting files) and the separately sourced Khronos
-  `submodules/rgb9_e5/` C helper, Gaia DR2 instrument passband table
-  `gaia_sky_map/colors.inc` and copied raw CIE table `color_maps/colors.inc`
-  are excluded. The original paper is cited only. Existing BSD demo color
-  lookup tables are retained as acquired; this task does not import another
-  scientific color dataset or rebuild those tables.
+长度以黑洞半径 r_s = 2GM/c² 为 1，光速为 1。盘在一个平面上，从上方看逆时针转。
 
-| Runtime file | Use | SHA-256 |
+| 用在哪 | 数 | 来源 |
 | --- | --- | --- |
-| `black_body.dat` | Blackbody temperature-to-color table | `aac8ed78dde66d9b44da8b65142429470c89b5edeb74a8fde8dfc000777a2d97` |
-| `deflection.dat` | Curved-ray deflection table | `1080f45a12fba81321771c2071f4a31795444b110833f61384a9bdf7d057c19d` |
-| `doppler.dat` | Spectral-shift color table | `5174fff7559f82771977f7aadf00bbc071a010fc2913fe9a26d9ecd0f04afe50` |
-| `inverse_radius.dat` | Ray/disc intersection table | `7fa22a9270e61f2842c97fb1a9398bcb13e1a965ad39b0f73169354a0d608b04` |
-| `noise_texture.png` | Procedural accretion-disc noise | `7ba6d84ad14496b6299b57dbbc75b400fad4e9ab022dcacfc7f3fa3751009ed9` |
-| `rocket.dat` | Upstream generated rocket mesh | `8ae2ad67cb029daa3add3ceebe18fcbfb0fba62ad9a3fc293e65bbdbbd94ad77` |
-| `rocket_base_color.png` | Rocket color texture | `1467545378cfc52110bf55470d3ffd8fb7d9b31759af258856515990d17ca39b` |
-| `rocket_normal.png` | Rocket normal texture | `13d5a2f10c114d9e9d4ff17d76fe2cc1142a12a2e7704b6780f181c582e8684e` |
-| `rocket_occlusion_roughness_metallic.png` | Rocket material texture | `4389e1b86310c145dc3edd0e43e71f6ae6008970f8ab1842566941c71a22183e` |
+| 光线怎样弯 | 不自转黑洞（史瓦西）外的光线方程，逐步积分 | Carroll 讲义第 7 章，[gr-qc/9712019](https://arxiv.org/abs/gr-qc/9712019) |
+| 盘的内缘 3 r_s | 再往里没有稳定的圆轨道 | 同上，式 7.55 |
+| 盘的外缘 12 r_s | 示意。再宽，近端就会挡住脚下那道弧 | |
+| 盘上气体的速度 | 圆轨道速度，内缘处约为光速的一半 | 同上 |
+| 一边亮一边暗 | 频率变为 g 倍，亮度变为 g⁴ 倍，颜色按变化后的温度取 | 同上；[James 等（2015）](https://arxiv.org/abs/1502.03808) |
+| 模糊的程度 | 高斯，等效 20 微角秒（M87 的影子约 42 微角秒） | [EHT（2019）](https://arxiv.org/abs/1906.11238) |
+| 模糊画面的配色 | 由黑到红、橙、黄的常用渐变 | 示意 |
+| 影子是黑洞的 2.6 倍宽 | 3√3/2 | 同上 |
+| 飞船旁的黑洞质量 | 65 亿个太阳，r_s 约 192 亿公里 | 同上。恒星法和气体法得到的更小 |
+| 悬停的体重 | GM/r² ÷ √(1 − r_s/r) | Carroll 第 7 章 |
+| 悬停的时间快慢 | 1 ÷ √(1 − r_s/r) | 同上，式 7.61 |
+| 熄火与飞越 | 自由下落的轨道方程，四阶龙格库塔积分 | 同上 |
+| 在快船上看出去 | 光行差：前方的景物往一起挤 | 狭义相对论 |
 
-The hashes are of the unpacked files. The `.dat` files are delivered as
-`public/assets/black-hole/*.gz`, the same bits in a smaller form (8.0 → 5.2 MB);
-`node scripts/pack-black-hole.mjs --unpack <folder>` restores them. The loader
-first makes sky level 4 usable, then refines with level 3.
+- 「让光走直线」是把黑洞的质量连续减到 0，盘和镜头不动。每一帧都单独求解，没有把两张图混在一起。黑洞越轻，气体转得越慢，所以最后盘的左右一样亮。盘的大小没有跟着变。
+- 「没有气体」用的是同一个方程的精确积分（椭圆积分），逐角度列表后查用。「把黑洞拿走」也是减质量。
+- 熄火：从 18 r_s 起步，速度 0.18c，绕行时离中心 14 到 26.5 r_s，不会掉进去，也不会飞走。手机和电脑相同。
+- 飞越：从 40 r_s 以 0.2c 飞来，最近约 7.8 r_s。
+- 画面里 1 秒的长短写在飞船视角的控制条旁边。
 
-The project and its contributors are not endorsed by Eric Bruneton.
+形状对照：[NASA 戈达德 / Jeremy Schnittman 的吸积盘可视化](https://science.nasa.gov/svs/black-hole-accretion-disk-visualization/) 和 [NASA 黑洞的各个部分](https://science.nasa.gov/universe/black-holes/anatomy/)。只用来核对，没有使用其中的图像。
 
-## Project-generated background sky
+## 界面上写明的边界
 
-- Author/source: Shape of the World project; generated locally on 2026-10-18.
-- Generator: `scripts/generate-black-hole-sky.mjs`.
-- Seed: **`0x5eeda17c`**; integer **Mulberry32** pseudo-random sequence.
-- Output: twelve little-endian RGB9_E5 tiles in
-  `public/assets/black-hole/sky/` (six cube faces, start levels 3 and 4).
-- Method: independently sampled continuous spherical star positions; an
-  authored tilted band with an off-axis bulge, multi-scale 3-D fractal clouds,
-  and a domain-warped ridged-noise dust network. The dust is interrupted and
-  branched rather than a set of constant-latitude lanes. Bright clouds form
-  irregular separated groups; the band exterior stays dark. Diffuse light is
-  neutral to cool, with warmth confined to the bulge and local dust edges.
-  Stars have a broad brightness distribution with sparse bright blue-white
-  and orange stars; synthetic temperature colors are sampled from Bruneton's
-  BSD `black_body.dat`. It contains no measured star
-  coordinates, real constellation layout, photographed sky or identified
-  nebula. The galaxy shape and all positions are authored independently.
-- Calibration: sparse global brightness statistics and authored interpolation
-  controls set the radiance curves. Only aggregate scalar
-  brightness/occupancy/color statistics from the historical Gaia/Tycho reference
-  are retained. Reference bytes are read
-  from the historical Git object into memory only for the optional comparison;
-  no tile, location, image, spatial transform or per-texel derivative from that
-  reference is saved in this repository or used by ordinary generation.
-  `scripts/black-hole-sky-statistics.json` records those aggregate statistics
-  alongside new output hashes. Neither Gaia/Tycho data nor NASA Deep Star Maps
-  are redistributed or requested at runtime.
-- Mip processing follows the upstream format: solid-angle-weighted galaxy
-  radiance; star-flux sums through level 6, and conversion to radiance using
-  the original 2048-resolution texel-area sum from level 7 onward. Mips are
-  accumulated before packing, rather than repeatedly averaging quantized RGB.
-- Rights: the project-owned generator follows the repository software terms;
-  project-authored visual content follows `CONTENT_LICENSE.md` where
-  applicable. The upstream color table remains BSD-3-Clause and is credited
-  above; no third-party sky-data licence is asserted for these original tiles.
+- 黑洞不自转；真实的黑洞都在转。
+- 盘画得理想化地薄；观测到的盘厚得多（[EHT 问答](https://eventhorizontelescope.org/faq)）。靠近时能看见的薄云层是为了好看。
+- 盘的颜色、细纹和转动快慢是示意。
+- 开场那圈模糊的光是自己算出来的画面抹糊的，没有使用 EHT 的照片。
 
-## Audio
+## 素材
 
-`black-hole-flyby-audio.ts` is project-written, sample-free Web Audio synthesis:
-sine/triangle oscillators, filtering, low-frequency modulation and a reverb
-impulse generated from noise at runtime. It contains no external sound file,
-recording, voice, melody sample or audio-library dependency. The ambience is
-artistic; it does not represent acoustic propagation or a recording in vacuum.
-Source restored from `e60fa7b`; reviewed on 2026-10-18. Repository software
-terms apply to that module.
+### 飞船（`assets/ship*`）
 
-## Posters
+- 作者 **Eric Bruneton**，[black_hole_shader](https://github.com/ebruneton/black_hole_shader)，版本 [`e72b3f29`](https://github.com/ebruneton/black_hole_shader/tree/e72b3f293409893a6fa25528b29572c96fc57f57)，**BSD-3-Clause**，全文见 `public/assets/oss-source/LICENSE-black-hole-shader.txt`。
+- 只用了火箭的网格和三张贴图；网格换了更小的打包方式，形状没变。着色是自己写的。作者没有为本项目背书。
+- 画法参考过他的论文 [arXiv:2010.08735](https://arxiv.org/abs/2010.08735)，没有使用他的着色器代码和数据表。
 
-The master, desktop, mobile, orb, social and thumbnail posters are captures/crops of this world's newly rendered procedural sky,
-compressed using the repository's media workflow. They are not copies of the
-historical Gaia background or the upstream teaser. Any runtime
-`source-poster.jpg` is likewise captured from the new renderer. Bruneton's
-shader/rocket attribution continues to apply to rendered derivatives.
+### 银河（`/assets/black-hole-flyby/v1/`，打开「没有气体」时才下载）
 
-## Scientific claims and limits
+| 文件 | 内容 | 原图 |
+| --- | --- | --- |
+| `sky.webp` | 去掉亮星的全天银河 | [eso0932a](https://www.eso.org/public/images/eso0932a/)，署名 ESO/S. Brunier |
+| `centre.webp` | 去掉亮星的银河中心 | [eso0934a](https://www.eso.org/public/images/eso0934a/)，署名 ESO/S. Guisard (www.eso.org/~sguisard) |
+| `grain.webp` | 银河中心的细小起伏，可重复平铺 | 同上 |
+| `stars.gz` | 24 万颗亮星的位置、颜色和亮度 | 从上面两张照片里分出来，暗星略去 |
 
-The primary model reference is Eric Bruneton, [*Real-time High-Quality Rendering
-of Non-Rotating Black Holes* (2020), arXiv:2010.08735](https://arxiv.org/abs/2010.08735).
-The [author's technical overview](https://ebruneton.github.io/black_hole_shader/)
-supports curved-ray gravitational lensing, multiple images/rings and
-relativistic Doppler/beaming effects, plus the difference between powered
-hovering and free fall. A sufficiently energetic non-captured geodesic can
-pass closest approach and escape; this is not possible for every initial path.
+- 许可：两张都是 **CC BY 4.0**，可商用、可修改、不用申请。条件是完整署名清楚可见、标明改动、不暗示 ESO 背书。[条款](https://www.eso.org/public/outreach/copyright/) 2026-12-23 查阅。
+- 改动：把亮星从照片里分离出来，另存成列表；其余部分重新调色、压高光、提对比、略微偏暖；两张按星点位置对齐后拼接。没有使用生成式 AI。
+- 这个视角一直显示完整署名，隐藏控件时也在。
+- `stars.gz` 由 `tools/pack-stars.mjs` 从分离出来的星表打包。
 
-The metric is **Schwarzschild**, with no black-hole spin. The event-horizon
-radius and light speed are normalized to 1. The disc is an infinitely thin,
-simplified emissive model; no magnetohydrodynamics, realistic plasma evolution,
-acoustic propagation, safe spacecraft journey or observation of a particular
-black hole is claimed. Exposure, bloom, presets and time controls serve the
-visual explanation. The background is synthetic, not a real-sky atlas.
+### 其他
 
-Visual research references only: [Bruneton's official demonstration](https://ebruneton.github.io/black_hole_shader/)
-for continuous lensing and [NASA/GSFC Jeremy Schnittman's 2019 black-hole
-visualization](https://svs.gsfc.nasa.gov/13326/) for view-dependent arcs and
-brightness structure. No NASA image or movie is copied into this world.
-
-## Readouts shown to the viewer
-
-The "where you are" card only re-expresses values the vendored model already
-computes (`getStats()` in `public/vendor/black-hole/demo.html`); no external
-numbers are added:
-
-- distance in black-hole radii = `distanceKm / radiusKm` (the model's `r`, in
-  Schwarzschild-radius units); the rail is logarithmic from 1 to 100 radii,
-  the radius at which the fly-through ends;
-- "your weight while hovering" = the model's `gForce / 9.80665` (shown only
-  while hovering with the engine on);
-- speed = `speedMetersPerSecond / c` as a percentage;
-- "per hour of yours, far clocks gain" = `(timeDilationFactor − 1) × 3600 s`.
-
-The far-view callouts are placed by measuring the head-on render (shadow radius
-about 7% of the frame height) and hide as soon as the camera moves. The
-"if light went straight" button is the model's own lensing switch.
+- `assets/still-*.webp`：本世界自己渲染的画面，只在浏览器不能画 WebGL 2 时显示。`still-sky.webp` 含上面两张银河照片，同样署名。
+- `blue-noise.ts`、背景里的星星、盘的纹理：程序生成。
+- 声音：`black-hole-flyby-audio.ts` 用 Web Audio 实时合成，没有录音或采样，不代表太空里有声音。
+- 海报：本世界自己渲染的画面。

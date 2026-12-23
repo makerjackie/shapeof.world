@@ -651,50 +651,137 @@
     },
     "black-hole-flyby": {
       "question": {
-        "zh": "如果从深空掠过黑洞，你会看见怎样的宇宙？",
-        "en": "What would the universe look like on a flyby past a black hole?"
+        "zh": "黑洞头顶那道光是什么？",
+        "en": "What is the light standing over a black hole?"
       },
       "hook": {
-        "zh": "从深空启程，亲手推进一次靠近、近掠与远离。你可以藏起飞行器，只留下被黑洞弯曲成光环的星海。",
-        "en": "Set out from deep space and guide a complete approach, close pass, and departure. Hide the spacecraft to leave only a sea of stars bent into rings by the black hole."
+        "zh": "先看一圈和 2019 年黑洞照片一样模糊的光，再看它变清楚。让光走直线，头顶那道光就倒下来，变成一张平盘。拿走周围的气体，拖着黑洞划过银河，看星光弯成一圈。还可以坐飞船靠近它：悬停、熄火，或者从旁边飞过去。",
+        "en": "Start with a ring as blurred as the 2019 black hole photo, then bring it into focus. Make light go straight, and the arc over the top falls down into a flat disc. Take the gas away and drag the hole across the Milky Way to bend starlight into a ring. Or board a spaceship: hover close by, cut the engine, or fly past."
       },
       "payoff": {
-        "zh": "停在黑洞旁并不等于失重，飞船必须持续加速；熄火后才进入自由落体。速度足够时，轨迹会在最近点转弯并重新逃向深空。",
-        "en": "Hovering near a black hole is not weightlessness: the ship must keep accelerating. In fast enough free fall, the geodesic bends around closest approach and escapes back into deep space."
+        "zh": "黑洞周围的盘是平的，弯的是光。盘的远端躺在黑洞后面，它的光从上方绕过来，看着就像竖在头顶；脚下那道，是盘的肚皮。黑洞也不会把东西都吸进去：关掉发动机，飞船可以一直绕着它转；速度够快、又没有正对着它，就会在最近的地方转个弯，再逃向远处。",
+        "en": "The disc around a black hole is flat. The light is what bends. The far side of the disc lies behind the hole, and its light comes round over the top, so it seems to stand up. The arc below is the underside of the disc. Nor does a black hole suck everything in: with the engine off, a ship can keep circling it. Fast enough, and not aimed straight at it, the ship turns at the closest point and gets away."
       },
       "topicLabel": {
         "zh": "引力",
         "en": "Gravity"
       },
       "evidence": "modeled",
-      "fieldNotes": [],
+      "fieldNotes": [
+        {
+          "label": {
+            "zh": "哪些是真的，哪些是示意",
+            "en": "What is real, what is illustrative"
+          },
+          "body": {
+            "zh": "光怎样绕着黑洞拐弯，盘为什么一边亮一边暗，都按广义相对论一条条光线算出来。开场那圈模糊的光也是算出来的，只是抹到了 2019 年 M87 黑洞照片的清晰度，不是那张照片。盘的颜色、细纹和转动快慢是示意：真正的盘热得多，主要发紫外线和 X 射线。「没有气体」里的银河是 ESO 的真实照片，亮星先去掉，再一颗颗画回去；其他视角背景里的星星是画的。",
+            "en": "How light bends around the hole, and why one side of the disc is brighter, is worked out ray by ray with general relativity. The blurred ring at the start is computed too. It is smeared to the sharpness of the 2019 photo of the M87 black hole, and is not that photo. The colour, the fine streaks and the speed of the disc are illustrative: real discs are far hotter and shine mostly in ultraviolet and X-rays. The Milky Way in “No gas” is a real photograph by ESO, with the bright stars taken out and drawn back in one by one. The stars behind the other views are drawn."
+          }
+        },
+        {
+          "label": {
+            "zh": "这个黑洞和真实黑洞的两点不同",
+            "en": "Two ways this black hole differs from real ones"
+          },
+          "body": {
+            "zh": "第一，它不自转。真实的黑洞都在转，影子和盘的样子会有些不同。第二，盘画得理想化地薄。在银河系中心和 M87 观测到的盘厚得多，更像甜甜圈。",
+            "en": "First, it does not spin. Real black holes all do, which changes the shadow and the disc a little. Second, the disc is drawn ideally thin. The ones observed at the centre of the Milky Way and in M87 are much thicker, more like doughnuts."
+          }
+        },
+        {
+          "label": {
+            "zh": "飞船上的数字怎么来的",
+            "en": "Where the numbers on board come from"
+          },
+          "body": {
+            "zh": "黑洞的质量取 65 亿个太阳，来自 2019 年的 M87 黑洞论文；用别的方法量，得到的数更小。距离从黑洞中心量起，一倍黑洞半径约 192 亿公里。速度是跟悬停在原地的人比。飞行时，远方的钟多走的那一截也算上了速度的影响。画面里的时间加快了很多，靠近黑洞时体重和时间的差别没有夸大。",
+            "en": "The mass is 6.5 billion suns, from the 2019 paper on the black hole in M87. Other methods give smaller values. Distance is measured from the centre of the hole, and one hole radius is about 19.2 billion kilometres. Speed is measured against someone hovering on the spot. In flight, the clock reading includes the effect of speed. Time on screen runs much faster than life, but the changes in weight and time near the hole are not exaggerated."
+          }
+        },
+        {
+          "label": {
+            "zh": "课堂讨论",
+            "en": "For the classroom"
+          },
+          "body": {
+            "zh": "1. 头顶和脚下两道光，哪一道是盘朝上的一面？ 2. 那团黑影为什么比黑洞本身还大？ 3. 关掉发动机以后，飞船为什么没有掉进去？",
+            "en": "1. Of the arcs above and below, which one shows the upper face of the disc? 2. Why is the dark shadow larger than the black hole itself? 3. Why does the ship not fall in when the engine is off?"
+          }
+        }
+      ],
       "sources": [
         {
           "label": {
-            "zh": "Eric Bruneton Black Hole Shader（BSD-3-Clause）",
-            "en": "Eric Bruneton Black Hole Shader（BSD-3-Clause）"
+            "zh": "NASA — 黑洞的各个部分",
+            "en": "NASA — Anatomy of a black hole"
           },
-          "url": "https://github.com/ebruneton/black_hole_shader"
+          "url": "https://science.nasa.gov/universe/black-holes/anatomy/",
+          "note": {
+            "zh": "盘远端的上下两面怎样在黑影上方和下方各拱成一道。",
+            "en": "How the two faces of the far side of the disc form a hump above and one below the shadow."
+          }
         },
         {
           "label": {
-            "zh": "Bruneton 2020：非旋转黑洞与薄盘模型",
-            "en": "Bruneton 2020: non-rotating black hole and thin-disc model"
+            "zh": "NASA 戈达德 / Jeremy Schnittman — 吸积盘可视化",
+            "en": "NASA Goddard / Jeremy Schnittman — Black hole accretion disk visualization"
           },
-          "url": "https://arxiv.org/abs/2010.08735"
+          "url": "https://science.nasa.gov/svs/black-hole-accretion-disk-visualization/",
+          "note": {
+            "zh": "用来核对画面的形状和亮的一侧，没有使用它的图像。",
+            "en": "Used to check the shape and the brighter side. None of its images are used."
+          }
         },
         {
           "label": {
-            "zh": "项目程序生成星空（非真实星图）",
-            "en": "Project-generated sky (not a real star map)"
+            "zh": "事件视界望远镜（2019）— M87 黑洞的影子",
+            "en": "Event Horizon Telescope (2019) — The shadow of the M87 black hole"
           },
-          "url": "https://github.com/makerjackie/shapeof.world/blob/main/scripts/generate-black-hole-sky.mjs"
+          "url": "https://arxiv.org/abs/1906.11238",
+          "note": {
+            "zh": "模糊的程度、影子的大小和 65 亿个太阳的质量。没有使用那张照片。",
+            "en": "The amount of blur, the size of the shadow and the mass of 6.5 billion suns. The photo itself is not used."
+          }
+        },
+        {
+          "label": {
+            "zh": "Carroll — 广义相对论讲义第 7 章",
+            "en": "Carroll — Lecture notes on general relativity, chapter 7"
+          },
+          "url": "https://arxiv.org/abs/gr-qc/9712019",
+          "note": {
+            "zh": "不自转黑洞旁的光线、轨道和时间快慢。",
+            "en": "Light, orbits and clocks around a black hole that does not spin."
+          }
+        },
+        {
+          "label": {
+            "zh": "Eric Bruneton — Black Hole Shader（BSD-3-Clause）",
+            "en": "Eric Bruneton — Black Hole Shader (BSD-3-Clause)"
+          },
+          "url": "https://github.com/ebruneton/black_hole_shader",
+          "note": {
+            "zh": "飞船的模型和贴图。",
+            "en": "Model and textures of the spaceship."
+          }
+        },
+        {
+          "label": {
+            "zh": "ESO/S. Brunier — 全天银河（CC BY 4.0，有改动）",
+            "en": "ESO/S. Brunier — The Milky Way panorama (CC BY 4.0, modified)"
+          },
+          "url": "https://www.eso.org/public/images/eso0932a/"
+        },
+        {
+          "label": {
+            "zh": "ESO/S. Guisard（www.eso.org/~sguisard）— 银河中心（CC BY 4.0，有改动）",
+            "en": "ESO/S. Guisard (www.eso.org/~sguisard) — The centre of the Milky Way (CC BY 4.0, modified)"
+          },
+          "url": "https://www.eso.org/public/images/eso0934a/"
         }
       ],
       "provenance": {
-        "origin": "open-source-adaptation",
-        "sourceProject": "Eric Bruneton Black Hole Shader",
-        "sourceUrl": "https://github.com/ebruneton/black_hole_shader"
+        "origin": "human-led"
       }
     },
     "earth-spin-orbit": {

@@ -17,7 +17,6 @@ describe('ExperiencePanel material seam', () => {
   const panel = read('./styles/ExperiencePanel.css')
   const freebar = read('./styles/Freebar.css')
   const guide = read('./styles/GuideTour.css')
-  const blackHoleFlyby = read('./worlds/black-hole-flyby/styles/BlackHoleFlyby.css')
 
   it('loads one shared material module before the Freebar layout module', () => {
     expect(app).toContain("@import '../components/experiences/styles/ExperiencePanel.css';")
@@ -45,24 +44,6 @@ describe('ExperiencePanel material seam', () => {
     expect(exactRule(guide, '.guide-card')).not.toMatch(forbidden)
     expect(exactRule(guide, '.guide-card.is-corner')).not.toMatch(forbidden)
     expect(exactRule(guide, '.guide-card.is-cinema')).not.toMatch(forbidden)
-  })
-
-  it('themes each pilot once at the world root', () => {
-    for (const source of [blackHoleFlyby]) {
-      expect(source).toContain('--experience-panel-surface:')
-      expect(source).toContain('--experience-panel-border:')
-      expect(source).toContain('--experience-panel-shadow:')
-      expect(source).not.toMatch(/\.guide-tour\s+\.guide-card\s*\{/)
-    }
-  })
-
-  it('keeps legacy high-opacity panel skins off the shared shell', () => {
-    for (const source of [blackHoleFlyby]) {
-      expect(source).toContain('--experience-panel-surface:')
-      expect(source).not.toContain('--freebar-surface:')
-      expect(source).toContain('--experience-panel-border:')
-      expect(source).toContain('--experience-panel-shadow:')
-    }
   })
 
   it('hides Freebar while GuideTour is on stage', () => {

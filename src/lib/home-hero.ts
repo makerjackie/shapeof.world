@@ -12,7 +12,7 @@ export function heroPoster(id: string, tall = false): string {
 /** Short names for the opening screen, where a full question would crowd the picture. */
 export const heroNames: Readonly<Record<(typeof HERO_WORLD_IDS)[number], { zh: string; en: string }>> = {
   tiangong: { zh: '中国空间站', en: 'Tiangong Space Station' },
-  'black-hole-flyby': { zh: '掠过黑洞', en: 'Past a black hole' },
+  'black-hole-flyby': { zh: '看清一个黑洞', en: 'A black hole, in focus' },
   'typhoon-eye': { zh: '飞进台风眼', en: 'Into a typhoon’s eye' },
   'pond-drop': { zh: '池塘一滴水', en: 'A drop of pond water' },
   'qingming-scroll': { zh: '走进清明上河图', en: 'Inside the Qingming Scroll' },

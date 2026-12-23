@@ -2,7 +2,6 @@
 // string anchors or the passing vehicle and listener. Keep this shared by
 // capture and derivative generation so batch updates cannot overwrite them.
 export const nativePortraitWorldIds = new Set([
-  'black-hole-flyby',
   'standing-waves',
   'doppler-effect',
   'silkworm-life',
@@ -11,29 +10,6 @@ export const nativePortraitWorldIds = new Set([
 /** Use ordinary controls and pointer input, then freeze a real rendered frame. */
 export async function prepareWorldPoster(page, id) {
   if (!nativePortraitWorldIds.has(id)) return false
-  if (id === 'black-hole-flyby') {
-    // Capture the real near-view lensing state, including a native portrait
-    // composition. Never reuse the former catalogue-derived sky poster.
-    await page.waitForFunction(() => {
-      const frame = document.querySelector('.bh-flyby-frame')
-      return frame?.contentWindow?.OneWorldBlackHole
-        && frame.contentDocument.querySelector('#cv_loading_bar')?.style.width === '100%'
-    })
-    await page.evaluate(() => {
-      const runtime = document.querySelector('.bh-flyby-frame').contentWindow
-      runtime.OneWorldBlackHole.applyScene(0)
-      runtime.BlackHoleShaderDemoApp.model.startRadius.setValue(
-        window.innerWidth <= 720 ? 30 : 22,
-      )
-      runtime.BlackHoleShaderDemoApp.model.highDefinition.setValue(true)
-      runtime.OneWorldBlackHole.setRocket(false)
-      runtime.BlackHoleShaderDemoApp.model.timeScale = 0
-      runtime.BlackHoleShaderDemoApp.model.t = 0
-    })
-    await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 60_000)
-    await page.clock.runFor(80)
-    return true
-  }
   // Leave enough clock headroom for high-DPI software rendering. pauseAt jumps
   // to this point immediately; it does not add a minute of wall-clock waiting.
   await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 60_000)

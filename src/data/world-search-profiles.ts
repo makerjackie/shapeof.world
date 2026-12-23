@@ -130,25 +130,25 @@ const fluidSim: WorldSearchProfile = {
 
 const blackHoleFlyby: WorldSearchProfile = {
   zh: {
-    title: '掠过黑洞会看到什么？实时引力透镜与吸积盘模拟',
+    title: '黑洞长什么样？头顶那道光环，其实是一张平盘',
     description:
-      '驾驶飞行器从深空接近一个不旋转的黑洞，实时渲染吸积盘、光环与被弯曲的星空；可开关引力透镜与多普勒效应，也可调整吸积盘温度。',
+      '从一圈和 2019 年黑洞照片一样模糊的光开始，看清一个不自转的黑洞：让光走直线，光环当场倒成平盘；拖着黑洞划过银河，看星光被弯成圈；或者坐飞船悬停、熄火、飞越。',
     answer:
-      '黑洞附近的强引力把光线弯折，背后的星空和吸积盘会呈现成扭曲、重复的像，并在黑洞周围聚成明亮的光环。事件视界本身不发光，只显示为暗区；它的轮廓靠周围发光的物质和被弯曲的光来勾勒。本模拟采用史瓦西度规，不含自旋，吸积盘是简化的薄盘，背景星空由程序生成。',
-    queries: ['黑洞附近能看到什么', '引力透镜模拟', '黑洞吸积盘', '黑洞光环'],
-    teaches: ['引力如何弯曲光线', '吸积盘与光环的成因', '事件视界为什么是暗的'],
+      '黑洞周围的气体像一张平放的盘。盘的远端躺在黑洞后面，光从黑洞上方绕过来，看着就像竖在头顶；盘的底面也有光从下方绕过来，成了脚下那道弧。中间那片黑是黑洞的影子，比黑洞本身（事件视界）大约 2.6 倍：靠得太近的光都被它收走了，所以黑影比黑洞大。这里的光线按广义相对论逐条计算，黑洞不自转，盘画得理想化地薄。',
+    queries: ['黑洞长什么样', '黑洞为什么有光环', '引力透镜模拟', '黑洞吸积盘', '黑洞照片为什么是模糊的'],
+    teaches: ['引力如何弯曲光线', '头顶和脚下的光弧从哪里来', '黑影为什么比黑洞大'],
   },
   en: {
-    title: 'What Do You See Passing a Black Hole? Live Gravitational Lensing',
+    title: 'What Does a Black Hole Look Like? The Halo Is a Flat Disc',
     description:
-      'Fly a spacecraft in from deep space toward a non-rotating black hole and watch a real-time render of its accretion disc, bright rings and warped stars. Toggle lensing and the Doppler effect, or change the disc temperature.',
+      'Start from a ring as blurred as the 2019 black hole photo and bring a non-spinning black hole into focus. Make light go straight and the halo falls into a flat disc. Drag the hole across the Milky Way to bend starlight into a ring, or fly a spaceship past it.',
     answer:
-      'Close to a black hole, strong gravity bends light, so the stars behind it and the accretion disc show up as distorted, repeated images and gather into bright rings around it. The event horizon itself emits nothing and appears as a dark region, outlined by glowing matter and bent light. The model uses a Schwarzschild metric with no spin, a simplified thin disc and a procedurally generated sky.',
-    queries: ['what does a black hole look like up close', 'gravitational lensing simulation', 'black hole accretion disc', 'black hole photon ring'],
+      'The gas around a black hole lies in a flat disc. Its far side is behind the hole, but the light comes round over the top, so it seems to stand up above. Light from the underside comes round below and makes the second arc. The dark middle is the shadow of the black hole, about 2.6 times as wide as the hole itself (the event horizon): light that comes too close is swallowed, so the shadow is larger than the hole. Every ray is computed with general relativity, for a hole that does not spin and a disc drawn ideally thin.',
+    queries: ['what does a black hole look like', 'why does a black hole have a ring of light', 'gravitational lensing simulation', 'black hole accretion disc', 'why is the black hole photo blurry'],
     teaches: [
       'how gravity bends light',
-      'what produces the accretion disc and bright rings',
-      'why the event horizon looks dark',
+      'where the arcs above and below come from',
+      'why the shadow is larger than the black hole',
     ],
   },
 }

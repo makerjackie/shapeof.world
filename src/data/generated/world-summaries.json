@@ -1177,28 +1177,28 @@
     "poster": "/assets/posters/black-hole-flyby.webp",
     "posterMobile": "/assets/posters/mobile/black-hole-flyby.webp",
     "posterDesktop": "/assets/posters/desktop/black-hole-flyby.webp",
-    "title": "掠过黑洞时看见的扭曲星空",
-    "posterTitle": "掠过黑洞边缘的星空",
-    "posterHook": "从遥远星海靠近，看光被拉成灿烂圆环；越过最近点，再回头看它缩成一粒金色星光。",
-    "question": "如果从深空掠过黑洞，你会看见怎样的宇宙？",
+    "title": "看清一个黑洞",
+    "posterTitle": "看清一个黑洞",
+    "posterHook": "头顶那道光，其实是一张平盘。让光走直线，看它当场倒下。",
+    "question": "黑洞头顶那道光是什么？",
     "topicLabel": "引力",
     "translations": {
       "en": {
-        "title": "The distorted sky seen on a black-hole flyby",
-        "posterTitle": "The sky on a flyby past a black hole",
-        "posterHook": "Approach through a sea of stars, hover by a blazing ring, then fly past and watch the black hole recede to a golden point.",
-        "question": "What would the universe look like on a flyby past a black hole?",
+        "title": "A black hole, in focus",
+        "posterTitle": "A black hole, in focus",
+        "posterHook": "The light standing over it is really a flat disc. Make light go straight and watch it fall.",
+        "question": "What is the light standing over a black hole?",
         "topicLabel": "Gravity"
       }
     },
     "primaryCategoryId": "deep-cosmos",
     "renderer": "black-hole-flyby",
     "runtime": "scene-3d",
-    "difficulty": "advanced",
-    "duration": 480,
+    "difficulty": "intro",
+    "duration": 300,
     "evidence": "modeled",
     "accent": "#e9ae62",
-    "posterPosition": "50% 50%"
+    "posterPosition": "64% 45%"
   },
   {
     "id": "ukulele",

@@ -1,1 +1,1 @@
-export { BlackHoleFlyby, BlackHoleFlyby as worldRenderer } from './BlackHoleFlyby'
+export { BlackHoleFlyby as worldRenderer } from './BlackHoleFlyby'

@@ -8,7 +8,7 @@ describe('worldMatchesSearch', () => {
 
   it('matches Chinese and English catalogue copy', () => {
     expect(worldMatchesSearch(blackHole, '黑洞')).toBe(true)
-    expect(worldMatchesSearch(blackHole, 'hover')).toBe(true)
+    expect(worldMatchesSearch(blackHole, 'flat disc')).toBe(true)
   })
 
   it('does not broaden a keyword through the domain tagline', () => {

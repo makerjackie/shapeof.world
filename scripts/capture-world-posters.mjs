@@ -54,7 +54,7 @@ const browser = await chromium.launch({
     : {}),
   // Match the runtime smoke audits so WebGL worlds render through a stable
   // software adapter on headless CI instead of falling back to a text frame.
-  args: ids.every((id) => nativePortraitWorldIds.has(id) && id !== 'black-hole-flyby')
+  args: ids.every((id) => nativePortraitWorldIds.has(id))
     ? [] // These Canvas 2D scenes do not need a software WebGL adapter.
     : ['--use-gl=angle', `--use-angle=${process.env.ONEWORLD_POSTER_ANGLE ?? 'swiftshader'}`],
 })
