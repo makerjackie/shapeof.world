@@ -2,7 +2,7 @@ import { OrbitControls, PerformanceMonitor } from '@react-three/drei'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { EffectComposer, N8AO, SMAA, ToneMapping, Vignette } from '@react-three/postprocessing'
 import { ToneMappingMode } from 'postprocessing'
-import { useEffect, useMemo, useRef, useState, type ComponentRef, type MutableRefObject } from 'react'
+import { memo, useEffect, useMemo, useRef, useState, type ComponentRef, type MutableRefObject } from 'react'
 import * as T from 'three'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import { isWorldPaused } from '~/lib/world-playback'
@@ -30,9 +30,9 @@ function Rig({ mode, shot, shotKey, reset, lives, view, spin, card, names }: { m
     if (mode === 'apart' && !shotKey.startsWith('lone') && !first.current && was.current === `${shotKey}${reset}`) { hold.current = true; return }
     // A close-up still on its way: stay here until it is ready.
     if (shotKey === 'waiting') return
-    was.current = `${shotKey}${reset}`
-    // One close-up replaces another at once, so there is nothing to fly past: start a little further back.
-    if (shotKey.startsWith('organ-') && orbit && !first.current) { shift.current = null; flight.current = { t: 0, from: to.clone().multiplyScalar(1.7).applyAxisAngle(UP, -.5), to, a: target, b: target }; return }
+    const before = was.current, close = shotKey.startsWith('organ-'); was.current = `${shotKey}${reset}`
+    // A close-up and a body never stand here together: one replaces the other at once. Flying across would pass through a leg or empty air, so start near the goal.
+    if ((close || before.startsWith('organ-')) && orbit && !first.current) { shift.current = null; flight.current = { t: 0, from: to.clone().multiplyScalar(close ? 1.7 : 1.14).applyAxisAngle(UP, close ? -.5 : -.3), to, a: target, b: target }; return }
     if (first.current || !orbit) { camera.position.copy(target).add(to); orbit?.target.copy(target); camera.lookAt(target); orbit?.update(); first.current = false }
     else flight.current = { t: 0, from: camera.position.clone().sub(orbit.target), to, a: orbit.target.clone(), b: target }
     // Changing the size of the window keeps the picture; turning the phone sets it up again.
@@ -40,6 +40,7 @@ function Rig({ mode, shot, shotKey, reset, lives, view, spin, card, names }: { m
   }, [shotKey, upright, reset, camera, card])
   useFrame((_, delta) => {
     const orbit = controls.current, f = flight.current, dt = Math.min(delta, .05), v = view.current, l = lives.current[onStage(v)[0]]; if (!(camera instanceof T.PerspectiveCamera) || !orbit) return
+    v.flying = !!f
     if (f) {
       f.t = v.still ? 1 : Math.min(1, f.t + dt / 1.6); const e = f.t * f.t * f.t * (f.t * (f.t * 6 - 15) + 10), a = new T.Spherical().setFromVector3(f.from), b = new T.Spherical().setFromVector3(f.to), swing = Math.atan2(Math.sin(b.theta - a.theta), Math.cos(b.theta - a.theta))
       // The aim moves in step with the distance, so what it flies to stays in the picture.
@@ -109,9 +110,26 @@ function backdrop() {
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const d = Math.hypot((x / n - .66) * 1.15, y / n - .42), g = Math.exp(-d * d * 5.5), k = (y * n + x) * 4, grain = (Math.random() - .5) * 1.8; image.data[k] = 50 + g * 92 + grain; image.data[k + 1] = 57 + g * 88 + grain; image.data[k + 2] = 70 + g * 84 + grain; image.data[k + 3] = 255 }
   c.putImageData(image, 0, 0); const t = new T.CanvasTexture(canvas); t.colorSpace = T.SRGBColorSpace; return t
 }
+/**
+ * The finishing touches. Drawing this again rebuilds every pass and its buffers, and the scene is drawn again
+ * at each step of a slider, so it stands apart and the reach of the shade is changed in place.
+ */
+const Finish = memo(function Finish({ plain, reach }: { plain: boolean; reach: MutableRefObject<number> }) {
+  const shade = useRef<ComponentRef<typeof N8AO>>(null)
+  useFrame(() => { const c = shade.current?.configuration; if (c && c.aoRadius !== reach.current) c.aoRadius = reach.current })
+  return (
+    <EffectComposer multisampling={plain ? 0 : window.devicePixelRatio > 1.5 ? 2 : 4}>
+      <N8AO ref={shade} aoRadius={.05} distanceFalloff={.6} intensity={2.6} color="#1d0f10" halfRes quality={plain ? 'performance' : 'medium'} />
+      <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
+      <Vignette offset={.25} darkness={.3} />
+      {plain ? <SMAA /> : <></>}
+    </EffectComposer>
+  )
+})
 type SceneProps = { bodies: Partial<Record<Key, Atlas>>; view: MutableRefObject<View>; lives: Lives; mode: Mode; shot: Shot; shotKey: string; reset: number; spin: MutableRefObject<boolean>; card: boolean; label: string; tags: readonly Tag[]; tagRefs: TagRefs; frame: Partial<Record<Key, T.Box3>>; onPick: (key: Key, i: number) => void; onReady: (key: Key) => void; onFine: (share: number) => void; onTick: (dt: number) => void }
 export function Scene({ bodies, view, lives, mode, shot, shotKey, reset, spin, card, label, tags, tagRefs, frame, onPick, onReady, onFine, onTick }: SceneProps) {
   const plain = useMemo(() => typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches, []), [sharp, setSharp] = useState(2), [wall, setWall] = useState<T.Texture | null>(null)
+  const shade = useRef(.05); shade.current = Math.max(.004, shot.radius * .06)
   useEffect(() => { const t = backdrop(); setWall(t); return () => t.dispose() }, [])
   return (
     <Canvas aria-label={label} shadows={plain ? false : { type: T.PCFShadowMap }} dpr={[1, sharp]} camera={{ fov: 24, near: .02, far: 120 }} gl={{ antialias: false, powerPreference: 'high-performance' }}>
@@ -123,12 +141,7 @@ export function Scene({ bodies, view, lives, mode, shot, shotKey, reset, spin, c
       <Tap lives={lives} view={view} onPick={onPick} />
       <Rig mode={mode} shot={shot} shotKey={shotKey} reset={reset} lives={lives} view={view} spin={spin} card={card} names={tags.length > 0} />
       <NameMover tags={tags} refs={tagRefs} lives={lives} view={view} frame={frame} />
-      <EffectComposer multisampling={plain ? 0 : window.devicePixelRatio > 1.5 ? 2 : 4}>
-        <N8AO aoRadius={Math.max(.004, shot.radius * .06)} distanceFalloff={.6} intensity={2.6} color="#1d0f10" halfRes quality={plain ? 'performance' : 'medium'} />
-        <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
-        <Vignette offset={.25} darkness={.3} />
-        {plain ? <SMAA /> : <></>}
-      </EffectComposer>
+      <Finish plain={plain} reach={shade} />
     </Canvas>
   )
 }

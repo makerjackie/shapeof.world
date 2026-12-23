@@ -34,6 +34,8 @@ export type View = {
   alone: boolean
   places: Partial<Record<Key, Place>>
   dressed: boolean; audit: boolean; still: boolean
+  /** The camera is still on its way. */
+  flying?: boolean
 }
 /** Where things are right now, for the camera, the names and the taps. */
 export type Live = { key: Key; atlas: Atlas; table: Table; look: Look; shown: Partial<Record<SystemId, Flags>>; explode: number; sheet: { width: number; height: number }; root: T.Object3D; plane: Plane | null; face: Face | null; on: boolean; ready: boolean }
@@ -63,8 +65,8 @@ export function Body({ who, atlas, view, lives, plain, onReady, onFine }: { who:
     return () => { delete all[who] }
   }, [atlas, kit, lives, onReady, who])
   useEffect(() => () => { kit.table.texture.dispose(); kit.clear.dispose(); kit.pane.dispose(); kit.face.colour.dispose(); kit.face.depth.dispose(); kit.seam.dispose(); kit.systems.forEach(s => { s.rough.dispose(); s.solid.dispose(); s.depth.dispose() }) }, [kit])
-  // From further away the simple mesh looks the same. The detailed one of whatever is on screen is fetched when someone comes close.
-  const near = useRef(false)
+  // From further away the simple mesh looks the same. The detailed one of whatever is on screen is fetched and drawn when someone comes close and stays there.
+  const near = useRef(false), stayed = useRef(0)
   useEffect(() => {
     if (who === 'part') return
     const abort = new AbortController(), made: T.BufferGeometry[] = [], left = ORDER.filter(s => atlas.surfaces[s]), sum = (l: SystemId[]) => l.reduce((s, k) => s + (atlas.sizes[k] ?? 0), 0), wait = (ms: number) => new Promise<void>(r => setTimeout(r, ms)); let live = true, busy = false
@@ -82,7 +84,7 @@ export function Body({ who, atlas, view, lives, plain, onReady, onFine }: { who:
   }, [atlas, view, onFine, gl, who])
 
   const layout = useRef({ key: '', at: new Map<number, [number, number, number]>() }), was = useRef(''), clear = useRef<T.Mesh>(null), pane = useRef<T.Group>(null), quiet = useRef(0), clock = useRef(0), cutter = useRef({ key: '', wait: 0 }), cap = useRef<T.Mesh>(null), capDepth = useRef<T.Mesh>(null), seam = useRef<T.LineSegments>(null)
-  const surfaceOf = (s: SystemId) => fine[s]?.surface ?? atlas.surfaces[s]!
+  const surfaceOf = (s: SystemId) => near.current && fine[s]?.surface || atlas.surfaces[s]!
   useFrame((_, delta) => {
     const v = view.current, l = lives.current[who], g = root.current; if (!l || !g) return
     const { look } = kit, dt = Math.min(delta, .05), on = onStage(v).includes(who), place = v.places[who] ?? { x: 0, y: 0, z: 0, turn: 0 }; l.on = on; l.root = g
@@ -90,7 +92,8 @@ export function Body({ who, atlas, view, lives, plain, onReady, onFine }: { who:
     g.visible = look.there.value > .02; l.ready = look.there.value > .6; if (!g.visible) return
     if (v.still || fresh) { g.position.set(place.x, place.y, place.z); g.rotation.y = place.turn } else { g.position.set(T.MathUtils.damp(g.position.x, place.x, 5, dt), T.MathUtils.damp(g.position.y, place.y, 5, dt), T.MathUtils.damp(g.position.z, place.z, 5, dt)); g.rotation.y = T.MathUtils.damp(g.rotation.y, place.turn, 5, dt) }
     g.updateMatrixWorld()
-    const target = (_.controls as unknown as { target?: T.Vector3 } | null)?.target, mm = target ? 2 * camera.position.distanceTo(target) * Math.tan(T.MathUtils.degToRad((camera as T.PerspectiveCamera).fov / 2)) / gl.domElement.height * 1000 : 9; near.current = mm < (plain ? .62 : 1.02)
+    const target = (_.controls as unknown as { target?: T.Vector3 } | null)?.target, mm = target ? 2 * camera.position.distanceTo(target) * Math.tan(T.MathUtils.degToRad((camera as T.PerspectiveCamera).fov / 2)) / gl.domElement.height * 1000 : 9, limit = plain ? .62 : 1.02
+    stayed.current = mm < limit && !v.flying ? stayed.current + dt : 0; if (stayed.current > .35) near.current = true; else if (mm > limit * 1.15) near.current = false
     // Life: a heartbeat a little under one second, a breath every four and a half.
     const alive = !v.still && !v.alone && l.explode < .01 && v.mode !== 'apart'; if (alive && !isWorldPaused()) clock.current += dt
     const beat = clock.current * 1.15, q = beat % 1, breath = (1 - Math.cos(clock.current / 4.5 * Math.PI * 2)) / 2
@@ -127,7 +130,7 @@ export function Body({ who, atlas, view, lives, plain, onReady, onFine }: { who:
     // The knife.
     const plane = who === 'part' ? rule?.cut && v.open > .002 ? organPlane(atlas, rule, v.open, kit.extent) : null : v.mode === 'cut' && !v.alone && !v.systems ? bodyPlane(atlas, v.way, v.cut) : null, tool = cutter.current; l.plane = plane
     if (plane) look.cut.value.set(...plane.normal, plane.distance); else look.cut.value.set(0, 1, 0, 99)
-    const cutKey = plane ? `${plane.normal.join()}|${plane.distance.toFixed(5)}|${Object.keys(fine).length}|${seeThrough}|${rule?.name}` : ''
+    const cutKey = plane ? `${plane.normal.join()}|${plane.distance.toFixed(5)}|${near.current && Object.keys(fine).length}|${seeThrough}|${rule?.name}` : ''
     if (tool.wait > 0) tool.wait--
     else if (cutKey !== tool.key) {
       tool.key = cutKey; const began = performance.now(), before = cap.current?.geometry
@@ -141,7 +144,7 @@ export function Body({ who, atlas, view, lives, plain, onReady, onFine }: { who:
   const inside = kit.systems.find(s => s.system === 'integumentary')
   return <group ref={root} visible={false}>
     {!plain && kit.systems.map(s => <Caster key={s.system} rough={s.rough} depth={s.depth} flags={s.flags} look={kit.look} view={view} who={who} />)}
-    {kit.systems.map(s => <System key={s.system} rough={s.rough} fine={fine[s.system]?.geometry} solid={s.solid} flags={s.flags} look={kit.look} view={view} who={who} shadow={!plain} />)}
+    {kit.systems.map(s => <System key={s.system} rough={s.rough} fine={fine[s.system]?.geometry} near={near} solid={s.solid} flags={s.flags} look={kit.look} view={view} who={who} shadow={!plain} />)}
     <mesh ref={cap} material={kit.face.colour} renderOrder={1} frustumCulled={false} raycast={() => null} visible={false}><bufferGeometry /></mesh>
     <mesh ref={capDepth} material={kit.face.depth} renderOrder={2} frustumCulled={false} raycast={() => null} visible={false}><bufferGeometry /></mesh>
     <lineSegments ref={seam} material={kit.seam} renderOrder={3} frustumCulled={false} raycast={() => null} visible={false}><bufferGeometry /></lineSegments>
@@ -158,11 +161,11 @@ function Caster({ rough, depth, flags, look, view, who }: Drawn & { depth: T.Mat
   const mesh = useRef<T.Mesh>(null); useFrame(() => { if (mesh.current) mesh.current.visible = inUse(view.current, flags, look, who) })
   return <mesh ref={mesh} geometry={rough} material={NOTHING} customDepthMaterial={depth} castShadow frustumCulled={false} raycast={() => null} />
 }
-function System({ rough, fine, solid, flags, look, view, who, shadow }: Drawn & { fine?: T.BufferGeometry; solid: T.Material; shadow: boolean }) {
+function System({ rough, fine, near, solid, flags, look, view, who, shadow }: Drawn & { fine?: T.BufferGeometry; near: MutableRefObject<boolean>; solid: T.Material; shadow: boolean }) {
   const mesh = useRef<T.Mesh>(null)
   // Nothing of it on screen: do not draw it at all.
-  useFrame(() => { if (mesh.current) mesh.current.visible = inUse(view.current, flags, look, who) })
-  return <mesh ref={mesh} geometry={fine ?? rough} material={solid} receiveShadow={shadow} frustumCulled={false} raycast={() => null} />
+  useFrame(() => { const m = mesh.current; if (!m) return; m.visible = inUse(view.current, flags, look, who); m.geometry = near.current && fine || rough })
+  return <mesh ref={mesh} geometry={rough} material={solid} receiveShadow={shadow} frustumCulled={false} raycast={() => null} />
 }
 function wanted(v: View, atlas: Atlas, who: Key): Set<SystemId> {
   if (v.alone) return new Set((v.picked[who] ?? []).map(i => atlas.pieces[i].system))
