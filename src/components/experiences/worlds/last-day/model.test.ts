@@ -12,6 +12,9 @@ it('lands the first grains at Tanis 13 to 25 minutes after the impact', () => {
   expect(Math.abs(flightMinutes(far, 30) - 13)).toBeLessThan(1.5); expect(Math.abs(flightMinutes(far, 60) - 25)).toBeLessThan(2.5)
   expect(Math.abs(flightMinutes(far, 45) - 17)).toBeLessThan(3)
 })
+it('uses iasp91 times near, far and beyond the core', () => {
+  expect(seismic(60).p).toBeCloseTo(10.14, 2); expect(seismic(60).s).toBeCloseTo(18.38, 2); expect(seismic(130).p).toBeCloseTo(19.19, 2); expect(seismic(130).s).toBeCloseTo(26.36, 2)
+})
 it('inverts the travel times', () => { for (const d of [15, 48, 95]) expect(seismicReach(seismic(d).p).p).toBeCloseTo(d, 0) })
 it('sends the sea wave round as Range 2022 does', () => {
   expect(TSUNAMI.india! / 60).toBeGreaterThan(20); expect(TSUNAMI.india! / 60).toBeLessThan(30); expect(TSUNAMI.tanis).toBeUndefined()

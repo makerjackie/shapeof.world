@@ -37,10 +37,11 @@ const lerpTable = (table: readonly (readonly [number, number])[], x: number) => 
   const [a, va] = table[i - 1], [b, vb] = table[i]
   return va + (vb - va) * Math.min(1, Math.max(0, (x - a) / (b - a)))
 }
-/** Minutes to first P and S motion by distance in degrees, rounded from the iasp91 tables; beyond 100° the wave has gone round or through the core. */
-const P_TABLE = [[0, 0], [5, 1.3], [10, 2.45], [20, 4.6], [30, 6.15], [40, 7.6], [50, 8.95], [60, 10.1], [70, 11.2], [80, 12.2], [90, 13], [100, 13.8], [118, 15.1], [120, 18.9], [140, 19.6], [180, 20.2]] as const
-const S_TABLE = [[0, 0], [5, 2.3], [10, 4.4], [20, 8.4], [30, 11.1], [40, 13.7], [50, 16.1], [60, 18.3], [70, 20.4], [80, 22.2], [90, 24], [100, 25.6], [140, 31.2], [180, 36.8]] as const
-/** The slow, strong wave along the surface: 3,050 km in 13 minutes (DePalma 2019). */
+/** Minutes to first P and S motion by distance in degrees, from scripts/last-day/seismic-times.py (iasp91, surface source).
+ * Far away the wave has gone round or through the core: Pdiff then PKIKP, SKS then SKIKS. */
+const P_TABLE = [[0, 0], [5, 1.27], [10, 2.41], [15, 3.55], [20, 4.57], [25, 5.42], [30, 6.17], [40, 7.6], [50, 8.93], [60, 10.14], [70, 11.22], [80, 12.19], [90, 13.02], [100, 13.78], [118, 15.11], [120, 18.87], [130, 19.19], [140, 19.5], [150, 19.78], [160, 20.01], [180, 20.2]] as const
+const S_TABLE = [[0, 0], [5, 2.27], [10, 4.32], [15, 6.36], [20, 8.35], [25, 9.86], [30, 11.17], [40, 13.73], [50, 16.14], [60, 18.38], [70, 20.43], [80, 22.28], [90, 23.55], [100, 24.45], [110, 25.2], [120, 25.83], [130, 26.36], [140, 26.69], [150, 26.93], [180, 27.27]] as const
+/** The slow, strong wave along the surface: 3,050 km in 13 minutes (DePalma 2019). Elsewhere the same speed is an estimate. */
 export const SURFACE_WAVE_KM_S = 3050 / (13 * 60)
 export const seismic = (degrees: number) => ({ p: lerpTable(P_TABLE, degrees), s: lerpTable(S_TABLE, degrees), surface: degrees * rad * EARTH_KM / SURFACE_WAVE_KM_S / 60 })
 /** The other way round: how far each wave has come after some minutes. */
@@ -60,13 +61,15 @@ export function flightMinutes(degrees: number, launch: number) {
 }
 /** First grains: launched low, at 30° (the 30–60° range is DePalma 2019's). */
 export const firstGrains = (degrees: number) => flightMinutes(Math.min(degrees, 174), 30)
-/** Air carries the pressure wave at about 315 m/s, as after Krakatoa and Hunga Tonga. */
+/** The pressure wave in the air at about 315 m/s, measured after the 2022 Hunga eruption (Matoza 2022). For the impact it is an estimate. */
 export const airWave = (km: number) => km / 0.315 / 60
 
 /** First arrival over the 66 Ma sea floor at √(g·depth), from scripts/last-day/build-paleo.py, minutes. */
 export const TSUNAMI: Partial<Record<PlaceId, number>> = { gulf: 138, europe: 823, india: 1607 }
 
 export type EventId = 'flash' | 'p' | 's' | 'surface' | 'stones' | 'surge' | 'boom' | 'tsunami' | 'dark'
+/** Arrivals worked out with a speed borrowed from another place or event. */
+export const isEstimate = (place: PlaceId, id: EventId) => id === 'boom' || id === 'surface' && place !== 'tanis'
 export type Arrival = { id: EventId; at: number }
 /** What reaches a place, in order, in minutes after the impact. */
 export function arrivals(place: PlaceId): Arrival[] {

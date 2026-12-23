@@ -20,7 +20,7 @@ export const HOLE_SCRIPT: Script = [
   { from: 268, title: '山塌了，摊成一圈', text: '十分钟左右，只剩一个又宽又浅的坑，中间留下一圈石头山。2016 年，人们在海底钻到了这圈石头。' },
 ]
 export const LAYER_TEXT: Record<LayerId, Line & { tab: string }> = {
-  rock: { tab: '地震波', title: '最先到的，是地震波', text: '蓝色最快，穿过地球内部，约 20 分钟到对面。橙色最强，贴着地面走，将近一个半小时到对面。' },
+  rock: { tab: '地震波', title: '最先到的，是地震波', text: '蓝色最快，穿过地球内部，约 20 分钟到对面。橙色最强，贴着地面走，估计一个半小时左右到对面。' },
   stones: { tab: '石雨', title: '石头从天上落回来', text: '冲出大气层的碎石，一两个小时里落回全世界，把高空烧得发亮。地面到底有多热，还在争论。' },
   sea: { tab: '海啸', title: '海啸走了两天', text: '它一小时左右冲出墨西哥湾，两天后到了世界上大多数海岸。' },
 }
@@ -37,14 +37,14 @@ export const EVENT_TEXT: Record<EventId, Line & { row: string }> = {
   surface: { row: '最强的震动', title: '最强的一下', text: '这一波贴着地面走。整次震动估计有 10 级以上，比有记录的任何地震都大。' },
   surge: { row: '河水倒涌', title: '河水倒着涌上来', text: '震动把附近的水晃了起来，至少 10 米高，往内陆冲。被埋住的鱼，鳃里还夹着天上落下的玻璃珠。' },
   stones: { row: '石雨', title: '石雨到了', text: '满天都是发光的细线。真正落到地上的，大多是 1 毫米上下的玻璃珠。' },
-  boom: { row: '巨响', title: '迟到的巨响', text: '声音每秒只走 300 多米，现在才到。' },
+  boom: { row: '巨响', title: '迟到的巨响', text: '空气里的压力波每秒走 300 多米，现在才到。速度借用 2022 年汤加火山爆发时测到的。' },
   tsunami: { row: '海啸', title: '海啸到了', text: '外海的浪超过 100 米。画面会自己升高，让你从上面看。' },
   dark: { row: '天黑', title: '太阳不见了', text: '细灰和烟尘铺满高空。太阳还在，光却下不来。' },
 }
 /** Where the same event reads differently. */
-export const LOCAL_TEXT: Partial<Record<PlaceId, Partial<Record<EventId, Line>>>> = {
+export const LOCAL_TEXT: Partial<Record<PlaceId, Partial<Record<EventId, Line & { row?: string }>>>> = {
   europe: { tsunami: { title: '海水退下去，又涌上来', text: '北大西洋很多海岸，离岸的浪就有 10 米以上。' }, stones: { title: '夜空亮成了红色', text: '满天都是发光的细线，从西边的海上铺过来。' } },
-  india: { stones: { title: '隔着大半个地球，石头也飞来了', text: '它们在太空里飞了一个多小时，在印度的夜空里烧亮。' } },
+  india: { boom: { row: '气压波', title: '气压忽然一变', text: '离得太远，不一定听得见。空气里的压力波这时传到，气压会突然变化。' }, stones: { title: '隔着大半个地球，石头也飞来了', text: '它们在太空里飞了一个多小时，在印度的夜空里烧亮。' } },
 }
 export const AFTER_SCRIPT: Script = [
   { from: -1, title: '头两周，光没了', text: '细灰、硫和烟尘停在高空，挡住了太阳。' },
