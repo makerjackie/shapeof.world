@@ -1,4 +1,4 @@
-import type {Part} from './anatomy'
+type Part = {id: string; system: string; bounds: [ArrayLike<number>, ArrayLike<number>]}
 
 export interface LayoutCell {
   x: number
@@ -12,8 +12,8 @@ export function createExplosionLayout(parts: ReadonlyArray<Part>, aspect = 1) {
   const cards = parts.map((part) => ({
     id: part.id,
     system: part.system,
-    width: Math.max(0.035, part.bounds[1][0] - part.bounds[0][0]) + 0.04,
-    height: Math.max(0.035, part.bounds[1][1] - part.bounds[0][1]) + 0.04,
+    width: Math.max(0.012, part.bounds[1][0] - part.bounds[0][0]) + 0.012,
+    height: Math.max(0.012, part.bounds[1][1] - part.bounds[0][1]) + 0.012,
   }))
   const area = cards.reduce((sum, card) => sum + card.width * card.height, 0)
   const maxWidth = Math.max(0.3, ...cards.map((card) => card.width))

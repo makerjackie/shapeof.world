@@ -831,14 +831,14 @@
     "posterDesktop": "/assets/posters/desktop/human-atlas.webp",
     "title": "人体可以一件一件拆开",
     "posterTitle": "把人体拆成两千多个零件",
-    "posterHook": "点一件结构，把它从完整身体里抽出来；再把滑杆拉到头，看两千多个零件摊成一张清单。",
+    "posterHook": "皮肤、肌肉、血管、内脏、骨骼，一层层脱开；再把两千多件全部摊平，点一件就知道它是谁。",
     "question": "身体里的器官、骨骼和血管，究竟怎样叠在一起？",
     "topicLabel": "人体",
     "translations": {
       "en": {
         "title": "The body can be taken apart, piece by piece",
         "posterTitle": "A body taken apart into two thousand pieces",
-        "posterHook": "Tap a structure and lift it out of the assembled body, then drag the slider all the way and watch more than two thousand pieces spread into an inventory.",
+        "posterHook": "Peel away skin, muscle, vessels and organs down to the bones, then lay out more than two thousand pieces and tap any of them for its name.",
         "question": "How do organs, bones, and vessels actually stack inside the body?",
         "topicLabel": "Human body"
       }

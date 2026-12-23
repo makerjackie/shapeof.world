@@ -38,89 +38,6 @@ export const SYSTEMS: ReadonlyArray<SystemInfo> = [
   {id: 'connective', color: '#aec3bb'},
 ]
 
-export const SYSTEM_IDS = SYSTEMS.map((system) => system.id)
-
-export interface Part {
-  id: string
-  name: string
-  conceptId: string
-  system: SystemId
-  chunk: number
-  /** Size of one position step, in metres; positions count from the low corner of `bounds`. */
-  step: number
-  firstVertex: number
-  firstIndex: number
-  vertexCount: number
-  indexCount: number
-  bounds: [number[], number[]]
-}
-
-export interface Concept {
-  id: string
-  name: string
-  elements: string[]
-}
-
-export interface AtlasChunk {
-  url: string
-  /** Size of the file. */
-  bytes: number
-  vertices: number
-  indices: number
-  /** Byte lengths of the packed positions, normals and triangles, in this order. */
-  streams: [number, number, number]
-}
-
-export interface Atlas {
-  version: string
-  sex?: 'male'
-  source?: string
-  scope?: string
-  parts: Part[]
-  concepts: Concept[]
-  chunks: AtlasChunk[]
-  triangles: number
-}
-
-export type View = 'three-quarter' | 'front' | 'back' | 'side'
-
-export interface SceneState {
-  inspectorOpen?: boolean
-  explode: number
-  visible: SystemId[]
-  selected: string[]
-  isolate: boolean
-  view: View
-  rotate: boolean
-  reset: number
-}
-
-export const DEFAULT_VISIBLE: SystemId[] = [
-  'cardiac',
-  'sensory',
-  'skeletal',
-  'muscular',
-  'arterial',
-  'venous',
-  'nervous',
-  'respiratory',
-  'digestive',
-  'urinary',
-  'lymphatic',
-  'endocrine',
-  'reproductive',
-  'connective',
-]
-
-export const ORGAN_PRESET: SystemId[] = [
-  'cardiac',
-  'respiratory',
-  'digestive',
-  'urinary',
-  'endocrine',
-  'reproductive',
-]
-
 export const FEATURED_CONCEPT_NAMES = [
   'heart',
   'brain',
@@ -183,5 +100,3 @@ export const SYSTEM_LABELS: Record<SystemId, string> = {
   integumentary: '体表',
   connective: '结缔组织',
 }
-
-export const ATLAS_URL = '/assets/human-atlas/models/atlas.json'

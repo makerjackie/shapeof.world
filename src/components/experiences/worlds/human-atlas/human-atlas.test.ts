@@ -1,28 +1,14 @@
 import {readFileSync} from 'node:fs'
-import {gunzipSync} from 'node:zlib'
+
 import {describe, expect, it} from 'vitest'
 
-import {FEATURED_CONCEPT_NAMES, SYSTEM_LABELS, SYSTEMS, structureNote, type Atlas, type Part} from './anatomy'
+import {FEATURED_CONCEPT_NAMES, SYSTEM_LABELS, SYSTEMS, structureNote, type SystemId} from './anatomy'
 import {translateAnatomyName} from './anatomy-names'
+import {normalsOf, unpack, type Atlas} from './atlas-file'
 import {createExplosionLayout} from './explosion-layout'
-import {unpackChunk} from './model-download'
-import {PointerTap} from './pointer-tap'
+import {handsAndFeet, SHOWN, SLICES, STAGES} from './shapes'
 
-function part(id: string, width: number, height: number): Part {
-  return {
-    id,
-    name: id,
-    conceptId: id,
-    system: 'skeletal',
-    chunk: 0,
-    step: 1e-5,
-    firstVertex: 0,
-    firstIndex: 0,
-    vertexCount: 0,
-    indexCount: 0,
-    bounds: [[0, 0, 0], [width, height, 0.01]],
-  }
-}
+const part = (id: string, width: number, height: number) => ({id, system: 'skeletal' as SystemId, bounds: [[0, 0, 0], [width, height, 0.01]] as [number[], number[]]})
 
 describe('human-atlas explosion layout', () => {
   it('gives every visible mesh its own non-overlapping cell', () => {
@@ -47,24 +33,6 @@ describe('human-atlas explosion layout', () => {
   })
 })
 
-describe('human-atlas pointer tap', () => {
-  it('counts a short press as a tap and a drag as not a tap', () => {
-    const tap = new PointerTap()
-    tap.down(1, 10, 10, 5)
-    expect(tap.up(1, 12, 11)).toBe(true)
-    tap.down(2, 10, 10, 5)
-    tap.move(2, 40, 10)
-    expect(tap.up(2, 40, 10)).toBe(false)
-  })
-
-  it('rejects a second finger as a tap', () => {
-    const tap = new PointerTap()
-    tap.down(1, 0, 0, 5)
-    tap.down(2, 8, 8, 5)
-    expect(tap.up(1, 0, 0)).toBe(false)
-  })
-})
-
 describe('human-atlas names', () => {
   it('translates featured organs into Chinese', () => {
     expect(translateAnatomyName('heart')).toBe('心脏')
@@ -73,6 +41,11 @@ describe('human-atlas names', () => {
     expect(translateAnatomyName('urinary bladder')).toBe('膀胱')
     expect(translateAnatomyName('Left femur')).toBe('左股骨')
     expect(translateAnatomyName('Abdominal aorta')).toBe('腹主动脉')
+    expect(translateAnatomyName('Left flexor digitorum longus')).toBe('左趾长屈肌')
+    expect(translateAnatomyName('Long head of left biceps brachii')).toBe('左肱二头肌的长头')
+    expect(translateAnatomyName('Distal phalanx of right index finger')).toBe('右示指远节指骨')
+    expect(translateAnatomyName('Left lower first secondary molar tooth')).toBe('左下颌第一磨牙')
+    expect(translateAnatomyName('Intervertebral disk of fifth lumbar vertebra')).toBe('第五腰椎的椎间盘')
   })
 
   it('keeps a note for every system and featured organ', () => {
@@ -87,22 +60,26 @@ describe('human-atlas names', () => {
   })
 })
 
-describe('human-atlas models', () => {
-  it('unpacks every part of a file to whole triangles inside its bounds', async () => {
-    const read = (url: string) => readFileSync(`public${url}`)
-    const atlas = JSON.parse(read('/assets/human-atlas/models/atlas.json').toString()) as Atlas
-    expect(atlas.parts).toHaveLength(2234)
-    const number = atlas.chunks.length - 1
-    const chunk = atlas.chunks[number]
-    const data = await unpackChunk(new Response(new Uint8Array(gunzipSync(read(chunk.url)))), chunk)
-    for (const part of atlas.parts.filter(({chunk: at}) => at === number)) {
-      const corners = data.indices.subarray(part.firstIndex, part.firstIndex + part.indexCount)
-      expect(corners.every((corner) => corner >= part.firstVertex && corner < part.firstVertex + part.vertexCount), part.id).toBe(true)
-      for (let axis = 0; axis < 3; axis += 1) {
-        let high = 0
-        for (let vertex = part.firstVertex; vertex < part.firstVertex + part.vertexCount; vertex += 1) high = Math.max(high, data.positions[vertex * 4 + axis])
-        expect(Math.abs(high * part.step + part.bounds[0][axis] - part.bounds[1][axis]), part.id).toBeLessThan(1e-3)
-      }
-    }
+describe('human-atlas body', () => {
+  it('finds 27 bones in each hand and 26 in each foot', () => {
+    const {parts} = JSON.parse(readFileSync('public/assets/human-atlas/models/atlas.json', 'utf8')) as {parts: {name: string; system: SystemId; bounds: number[][]}[]}
+    const pieces = parts.map((p, index) => ({...p, index})), set = handsAndFeet({pieces} as unknown as Atlas).map((i) => pieces[i])
+    const foot = set.filter((p) => p.bounds[0][1] < 0.2)
+    expect(set).toHaveLength(106)
+    expect(foot).toHaveLength(52)
+  })
+
+  it('never shows the reproductive system in the guided stages', () => {
+    for (const stage of STAGES) expect(SHOWN[stage]).not.toContain('reproductive')
+    expect(SLICES.flat()).not.toContain('reproductive')
+  })
+
+  it('works out normals that point away from the surface', () => {
+    const up = normalsOf(new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]), new Uint32Array([0, 1, 2]))
+    expect([...up.slice(0, 3)]).toEqual([0, 0, 127])
+  })
+
+  it('refuses a file that was cut short', async () => {
+    await expect(unpack(new Uint8Array([200, 0, 0, 0, 123]).buffer)).rejects.toThrow('anatomy-file-incomplete')
   })
 })

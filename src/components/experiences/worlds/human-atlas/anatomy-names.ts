@@ -1,4 +1,5 @@
 /** Chinese labels for BodyParts3D / FMA English names. */
+import {patternName, STANDARD} from './anatomy-standard-names'
 
 const PHRASES: Record<string, string> = {
   "abductor digiti minimi": "小指展肌",
@@ -931,7 +932,31 @@ function translateSegment(value: string): string {
   }).join('')
 }
 
+const SIDE = /\b(left|right) /i
+
+/** A whole term from the standard list, with its side in front. */
+function standardName(english: string): string | undefined {
+  const side = english.match(SIDE)?.[1].toLowerCase()
+  const plain = english.replace(SIDE, '').toLowerCase()
+  if (SIDE.test(plain)) return undefined
+  const found = STANDARD.get(plain) ?? patternName(plain)
+  return found && `${side === 'left' ? '左' : side === 'right' ? '右' : ''}${found}`
+}
+
+function translatePart(value: string): string {
+  return standardName(value) ?? translateSegment(value)
+}
+
 export function translateAnatomyName(english: string): string {
+  const set = english.trim().match(/^set of (.+)$/i)
+  if (set) return `${translateAnatomyName(set[1])}（一组）`
+  // Joining words can say the same thing twice.
+  const liver = english.trim().match(/^hepatovenous segment (.+)$/i)
+  if (liver) return `肝段 ${liver[1]}`
+  return (standardName(english.trim()) ?? wordByWord(english)).replace(/(骨|牙|肌|腺|体|瓣|指|静脉|动脉)\1/g, '$1').replace('椎骨', '椎')
+}
+
+function wordByWord(english: string): string {
   const trimmed = english.trim()
   if (!trimmed) return trimmed
   const direct = PHRASES[trimmed.toLowerCase()]
@@ -946,9 +971,9 @@ export function translateAnatomyName(english: string): string {
   }
   const ofParts = trimmed.split(/\s+of\s+/i)
   if (ofParts.length > 1) {
-    return ofParts.map(translateSegment).reverse().join('的')
+    return ofParts.map(translatePart).reverse().join('的')
   }
-  return translateSegment(trimmed)
+  return translatePart(trimmed)
 }
 
 export function anatomySearchHaystack(english: string): string {
