@@ -20,4 +20,26 @@ export const wings={
 export const nodeFace=1.71
 export const coreAft=modules[0].length-nodeFace
 export const cargoLength=10.6
+// Shenzhou-16 fly-around, 2023-10-30. See the three views linked in
+// SOURCE.md. Axis = distance aft of the vehicle's docking face; chord =
+// short edge of one rigid array. Both are photo estimates, in metres.
+// Keep the full deployed envelopes separate from these projected lengths.
+// The strong seams divide the wings into fourths and thirds respectively;
+// Shenzhou also shows a finer dividing line halfway across each board.
+export const visitingWings={
+ shenzhou:{axis:6.8,span:17,chord:2.05,panels:4},
+ tianzhou:{axis:7.9,span:14.9,chord:3,panels:3}
+}
+// Stowage pose suggested by the two parallel links above Wentian in
+// the fly-around photos. Local +Z runs from the port toward the wing.
+// The attachment points and joint angles are illustrative.
+export const foldedArm=[
+ [.92,1.89,2.09],[.87,2.36,2.15],[.51,2.67,2.51],
+ [-.10,2.68,6.26],[-.72,2.68,6.16],[-.11,2.67,2.41],
+ [-.47,2.36,2.12],[-.53,2.02,2.04]
+]
+// Link centre, rotated with the berthed module, in the assembled frame.
+const links=foldedArm.slice(2,6)
+const centre=i=>links.reduce((s,p)=>s+p[i],0)/links.length
+export const armTarget=[nodeFace+centre(2),centre(1),-centre(0)]
 export const stops=[['2021.04.29','天和入轨'],['2022.07.25','问天对接'],['2022.09.30','问天转位'],['2022.11.01','梦天对接'],['2022.11.03','梦天转位'],['2023.10.30','神舟撤离']]

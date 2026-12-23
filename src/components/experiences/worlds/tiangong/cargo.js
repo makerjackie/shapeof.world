@@ -27,6 +27,52 @@ function sector(g,m,r,a,b,z0,z1){
  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.setIndex(indices);geo.computeVertexNormals()
  mesh(g,geo,m,0,0,0)
 }
+// Mengtian's payload bay, distinct from the airlock and its moving door.
+// 2019 handbook fig. 6.2 places a fixed + a deployable deck on the
+// zenith face and a second deployable deck beside the nadir hatch.
+// The 3/2/3 pattern illustrates adapter sites, not installed experiments.
+export const bayCentre=10.271
+function exposureDeck(g,m,x,y,z){
+ const deck=group(g,x,y,z)
+ if(y<0)deck.rotation.z=pi
+ box(deck,m.edge,0,0,0,1.96,.154,2.48)
+ box(deck,m.lacquer,0,.085,0,1.91,.047,2.44)
+ for(const s of [-1,1]){
+  box(deck,m.silver,s*.917,-.071,0,.084,.183,2.5)
+  box(deck,m.foil,0,-.101,s*1.19,1.93,.109,.088)
+  rod(deck,m.silver,[-.89,-.139,s*1.14],[.86,-.139,0],.032)
+ }
+ for(let row=-1;row<=1;row++){
+  const n=row===0?2:3
+  for(let k=0;k<n;k++){
+   const x=row*.614,z=(k-(n-1)*.5)*.787
+   box(deck,m.gray,x,.117,z,.502,.051,.605)
+   box(deck,m.foil,x,.156,z,.468,.039,.562)
+   const seat=group(deck,x,.184,z);seat.rotation.x=-pi/2
+   cyl(seat,m.silver,0,.178,.055,.178,0,0,12)
+   torus(seat,m.edge,.032,.114,.014,0,0,16)
+   for(const s of [-1,1])box(deck,m.white,x+.18*s,.196,z+.217,.066,.052,.082)
+  }
+ }
+}
+export function externalPlatforms(parent,m){
+ const g=group(parent)
+ // Both leaves extend away from Tianhe's arrays. Keep the underside
+ // clear of the central cargo hatch and its sliding cover.
+ for(const side of [1,-1]){
+  const y=side*1.96
+  exposureDeck(g,m,-2.59,y,bayCentre)
+  // The sliding door sweeps past the middle of the nadir flank.
+  // Attach the lower braces to the two end frames only.
+  for(const offset of side>0?[-1.09,0,1.09]:[-1.09,1.09]){
+   const z=bayCentre+offset
+   cyl(g,m.silver,z,.117,.34,.117,-1.59,y)
+   rod(g,m.edge,[-1.68,side*1.08,z],[-1.59,y,z],.078)
+   rod(g,m.lacquer,[-1.68,side*1.11,z],[-2.54,side*1.84,z],.056)
+  }
+ }
+ return weld(g)
+}
 export function freight(pivot,m){
  const shell=group(pivot),near=group(shell),far=group(shell)
  const r=1.966,width=1.2,alpha=Math.asin(width/2/r)
@@ -53,14 +99,6 @@ export function freight(pivot,m){
    box(side,m.lacquer,.136*s,j*.27,i*.781,.11,.515,.756)
    box(side,i?m.silver:m.foil,.209*s,j*.27,i*.781,.065,.368,.568)
    box(side,m.black,.244*s,j*.27,i*.781,.027,.102,.331)
-  }
-  for(let i=-1;i<=1;i++){
-   const e=group(g,s*.475,1.892,i*.737)
-   e.rotation.z=-s*.236
-   box(e,m.lacquer,0,0,0,.872,.183,.667)
-   box(e,m.gray,0,.1,0,.67,.064,.49)
-   box(e,m.silver,0,.16,0,.48,.059,.344)
-   for(let n of [-1,1])box(e,m.rail,.331*n,.103,0,.037,.086,.558)
   }
   // Inner bulkhead right beside the working compartment.
   box(far,m.gray,s*1.271,0,-1.508,1.104,1.73,.074)
@@ -97,12 +135,14 @@ export function freight(pivot,m){
   box(rail,m.silver,s*.311,.0,0,.126,2.7,.186)
   box(rail,m.edge,s*.311,.0,.106,.092,2.699,.05)
  }
+ // The fixed deck remains with the load compartment in a cutaway.
+ exposureDeck(far,m,-.56,1.96,0)
  const end=group(car,0,-.239,0);end.rotation.x=pi/2
  cyl(end,m.gray,0,.212,.087);torus(end,m.rail,.042,.178,.016)
  cyl(end,m.silver,.083,.061,.143);cyl(end,m.gray,.166,.091,.043)
  for(const obj of [car,door,inward,near,far,rail])weld(obj)
  return (off,t=.25,cut=false)=>{
-  shell.position.z=off+10.271
+  shell.position.z=off+bayCentre
   near.visible=!cut
   const {innerOpen,outerOpen,extend}=transfer(t)
   inward.rotation.y=-1.495*innerOpen

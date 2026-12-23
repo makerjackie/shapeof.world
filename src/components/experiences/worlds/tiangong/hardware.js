@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {detail,jacket,sleeve,lensRim,coupling} from './surface-detail.js'
-import {freight} from './cargo.js'
-import {modules,wings,nodeFace,coreAft,cargoLength} from './dimensions.js'
+import {freight,externalPlatforms} from './cargo.js'
+import {modules,wings,nodeFace,coreAft,cargoLength,visitingWings,foldedArm} from './dimensions.js'
 import {box,canvasTex,cyl,fineGrain,glow,group,labelTex,metal,pi,v,plane,random,rod,surface,tau,torus,weld,cable,ball,banner,cos,sin,map} from './kit.js'
 
 // Reference origin at the centre of Tianhe's spherical node, metres.
@@ -71,7 +71,10 @@ export function finishes(){
     #include <opaque_fragment>`)
  }
  const lacquer=metal(0xe0e3e0,.31,.52,{bumpMap:grain,bumpScale:.007})
- return {sheet,lacquer,gold,pvTape:metal(0xad5532,.373,.49),pvStrip:metal(0x37404e,.44,.416),copper:metal(0x9f5123,.61,.323),white:metal(0xfcf8f2,.11,.54),silver:metal(0xabb3b8,.68,.318),
+ // Silver-grey blankets on the visiting vehicles have a finer weave
+ // and fewer visible seams than the station's white insulation.
+ const satin=metal(0xa6aab4,.53,.42,{bumpMap:grain,bumpScale:.012})
+ return {sheet,satin,lacquer,gold,pvTape:metal(0xad5532,.373,.49),pvStrip:metal(0x37404e,.44,.416),copper:metal(0x9f5123,.61,.323),white:metal(0xfcf8f2,.11,.54),silver:metal(0xabb3b8,.68,.318),
   edge:metal(0x79808a,.49,.5),rail:metal(0xdab467,.42,.35),red:metal(0xa53020,.22,.56),
   gray:metal(0x485260,.47,.5),socket:metal(0x191e2a,.38,.58),black:metal(0x090c10,.12,.65),
   foil:metal(0xadadab,.76,.293,{bumpMap:quilting(),bumpScale:.044}),flag:banner(),
@@ -120,7 +123,8 @@ function solarSkin(big){
  }
  return mat
 }
-function array(g,m,z,span,width,split=true,core=false) {
+function array(g,m,z,span,width,{core=false,panels=0}={}) {
+ const split=!panels
  // Each deployable blade consists of two blankets on an extendible mast.
  let tag=split?'pv':'rigid';m[tag]??=solarSkin(split)
  let start=split?(core?wings.coreStart:wings.start):2.456
@@ -132,7 +136,7 @@ function array(g,m,z,span,width,split=true,core=false) {
   cyl(joint,m.rail,1.4,.39,.12)
   const wing=group(mount);wing.rotation.x=split?.093:.12
   let h=width, len=span/2-start
-  const n=split?(core?6:10):(width>2.3?3:8), seg=len/n
+  const n=split?(core?6:10):panels, seg=len/n
   const count=split?2:1, gap=split?(core?.883:1.104):0
   const size=(h-gap)/count
   if(split){
@@ -185,6 +189,7 @@ function array(g,m,z,span,width,split=true,core=false) {
     box(wing,split?m.copper:m.silver,x-seg/2,-.002,dz,.034,.038,size)
     for(let side of [-1,1])box(wing,split?m.pvTape:m.edge,x,.002,dz+side*(size*.5-.023),seg,.03,split?.095:.035)
     if(split)for(let k=1;k<=3;k++)box(wing,m.copper,x+seg*(k/4-.5),.004,dz,.011,.014,size)
+    else if(panels===4)box(wing,m.pvStrip,x,0,dz,.016,.015,size)
    }
    if(split&&!core){
     // The dark transverse break and russet edge tape are both visible
@@ -320,7 +325,8 @@ function antenna(g,m,z,r,a,scale=1){
  for(let j=0;j<3;j++)rod(d,m.edge,[cos(j*tau/3)*.39,sin(j*tau/3)*.39,.181],[0,0,.48],.015)
  cyl(d,m.rail,.45,.065,.17)
 }
-function arm(g,m,points,r=.15) {
+function arm(parent,m,points,r=.15) {
+ const g=group(parent)
  if(detail)sleeve(g,m,points,r)
  points.forEach(([x,y,z],i)=>{
   if(i){
@@ -333,6 +339,7 @@ function arm(g,m,points,r=.15) {
   cyl(g,m.white,z,r*1.37,r*3,r*1.37,x,y,16)
   cyl(g,m.gray,z+r*1.56,r*.86,r*.18,r*.86,x,y,16)
  })
+ return weld(g)
 }
 // In inspection mode the same construction functions retain a group per
 // functional volume. They are not mechanical separation instructions.
@@ -371,9 +378,7 @@ function tianhe(m,parts){
  }
  if(parts)g=parts[2]
  if(!parts)for(let i=0;i<3;i++)cable(g,m.foil,[[.35+i*.091,1.32,4.5],[.35+i*.091,1.398,6.42],[.37+i*.095,2.133,7.262],[.37+i*.095,2.137,8.53]],.038)
- antenna(g,m,7.81,2.1,.76,1.36);antenna(parts?parts[3]:g,m,12,2.05,2,1)
- flag(g,m,9.39,2.1,pi/2,.82,true)
- if(!parts)arm(g,m,[[-1,1.1,3],[-1.38,1.81,3.33],[-1.45,2.03,3.72],[-1.56,2.34,7.64],[-1.33,2.18,11.61],[-1.3,2,11.96],[-1.19,1.68,12.1]])
+ antenna(parts?parts[1]:g,m,4.49,1.4,1.64,1.17)
  // Split radiator banks along the large cylinder. Edge seals and pipe
  // runs cast their own short shadows in the low-angle close pass.
  for(let j=0;j<8;j++){
@@ -401,8 +406,10 @@ function lab(m,w,parts){
  port(g,m,.24);cyl(g,m.edge,.57,1.01,.52,1.22)
  cyl(g,m.sheet,1.04,1.22,.45,2.1)
  skin(g,m,1.265,w?9.154:8.42,modules[w?1:2].diameter/2,w?9:12)
- flag(g,m,3.09,2.1,pi/2,.71,true)
- antenna(g,m,6.1,2.08,w?.92:2.1,1.38)
+ // The zenith view resolves a flag on the flank of Wentian. It
+ // cannot establish a flag count for the far side of the station.
+ if(w)flag(g,m,7.07,2.1,2.595,.62,true)
+ else blister(g,m,2.01,2.1,1.97,.238)
  // Narrow harnesses, retainers and overbraids along the service raceway.
  for(let side of [1,-1]){
   const s=surface(g,1.585,2.095,pi/2+side*.623)
@@ -437,7 +444,6 @@ function lab(m,w,parts){
     cyl(p,m.lacquer,j*.633+.06,.075,.28,.069,.053,.167,10)
    }
   }
-  if(!parts)arm(g,m,[[.64,1.75,7.95],[.49,2.35,8.06],[.22,2.43,10.28],[.07,2.14,12.67],[0,1.53,12.83]],.091)
  }else{
   cyl(g,m.lacquer,8.611,2.1,.397,1.966)
   cyl(g,m.foil,11.865,1.965,.312,1.54)
@@ -467,6 +473,9 @@ function lab(m,w,parts){
   box(p,j%3?m.white:m.lacquer,0,.036,0,.263,.036,2.48)
   for(let k=0;k<6;k++)box(p,m.silver,0,.059,-1.05+.423*k,.279,.01,.021)
  }
+ // Both lab dishes are by the resource compartments, clear of the
+ // working cylinders. Pointing and mounts are approximate.
+ antenna(g,m,13.36,1.18,1.13,1.09)
  // Narrow harness tubes and truss corner posts in the resource module.
  for(let i=0;i<6;i++){
   const r=surface(g,12.27,1.407,pi*i/3+.173)
@@ -505,26 +514,28 @@ function lab(m,w,parts){
  cyl(g,m.silver,(end+17.6)/2,.59,end-17.6)
  if(!parts)return weld(g)
 }
+function vehicleArray(g,m,{axis,span,chord,panels}){
+ array(g,m,axis,span,chord,{panels})
+}
 function visiting(m,cargo,parts){
  let g=group()
  parts?.push(g)
  port(g,m,.24,.87);cyl(g,m.silver,.57,.744,.48,1.08)
  if(cargo){
-  cyl(g,m.sheet,1.07,1.08,.52,1.675)
-  skin(g,m,1.335,6.67,1.675,34)
+  cyl(g,m.satin,1.07,1.08,.52,1.675)
+  skin(g,{...m,sheet:m.satin},1.335,6.67,1.675,34)
   const drive=parts?group():g
   if(parts)parts.push(drive)
   cyl(drive,m.lacquer,6.87,1.67,.4,1.43)
   skin(drive,m,7.07,9.77,1.435,18)
-  for(let j=0;j<6;j++){
-   const a=surface(g,4.3,1.686,j*pi/3+pi/12)
+  for(let j=0;j<4;j++){
+   const a=surface(g,4.3,1.686,j*pi/2+pi/8)
    box(a,m.edge,0,0,0,.175,.05,3.8)
-   box(a,m.white,0,.03,0,.148,.044,3.8)
+   box(a,m.silver,0,.03,0,.148,.044,3.8)
    for(let k=0;k<6;k++)box(a,m.gray,0,.064,-1.7+k*.68,.18,.038,.065)
   }
-  flag(g,m,3.1,1.675,pi/2,.76,true)
   g=drive
-  if(!parts)array(g,m,8.7,14.87,2.38,false)
+  if(!parts)vehicleArray(g,m,visitingWings.tianzhou)
   cyl(g,m.foil,9.825,1.41,.148,1.339)
   torus(g,m.silver,9.91,1.33,.061)
   cyl(g,m.gray,9.97,1.09,.165)
@@ -542,7 +553,7 @@ function visiting(m,cargo,parts){
   }
  }else{
   const drive=parts?group():g
-  skin(g,m,.816,2.89,1.125,17)
+  skin(g,{...m,sheet:m.satin},.816,2.89,1.125,17)
   for(let i=0;i<6;i++){
    const s=surface(g,.775,1.117,(i+.5)*pi/3)
    box(s,m.gray,0,.021,.033,.241,.056,.24)
@@ -553,13 +564,12 @@ function visiting(m,cargo,parts){
    box(p,m.silver,0,.068,.225,.417,.027,2.55)
    for(let j=0;j<5;j++)box(p,m.lacquer,(j-2)*.078,.097,.267,.061,.04,2.385)
   }
-  flag(g,m,1.53,1.13,pi/2,.53)
   // Bell-shaped return module. Axial stations are approximate from
   // in-orbit silhouettes, never presented as manufacturing dimensions.
   cyl(g,m.lacquer,3.01,1.123,.252,.769)
   if(parts){g=group();parts.push(g,drive)}
   cyl(g,m.socket,3.16,.789,.165,.747)
-  const ablator=metal(0x535c69,.47,.396,{bumpMap:fineGrain(93),bumpScale:.005})
+  const ablator=metal(0xa2acbd,.69,.286,{bumpMap:fineGrain(93),bumpScale:.005})
   const contour=[[.726,3.147],[.76,3.21],[.812,3.244],[.893,3.301],[.98,3.411],[1.04,3.557],[1.092,3.783],[1.164,4.18],[1.225,4.53],[1.249,4.729],[1.251,4.934],[1.238,5.057],[1.207,5.131]]
   const shell=new T.Mesh(new T.LatheGeometry(contour.map(v=>new T.Vector2(...v)),72),ablator)
   shell.rotation.x=pi/2;g.add(shell)
@@ -594,12 +604,12 @@ function visiting(m,cargo,parts){
   cyl(g,m.socket,5.235,1.218,.223)
   cyl(g,m.silver,5.5,1.25,.324,1.364)
   skin(g,m,5.662,8.69,1.36,41)
-  if(!parts)array(g,m,7.46,17,2.05,false)
+  if(!parts)vehicleArray(g,m,visitingWings.shenzhou)
   for(let i=0;i<4;i++){
    const p=surface(g,8.76,.81,i*pi/2+.786)
    cyl(p,m.gray,0,.17,.52,.24);cyl(p,m.black,.27,.22,.039)
   }
-  antenna(parts?parts[0]:g,m,2.56,1.13,2.5,.52)
+  blister(parts?parts[0]:g,m,2.53,1.13,1.38,.114)
  }
  if(!parts)return weld(g)
 }
@@ -631,13 +641,20 @@ function link(root,m,s,core){
 export function spaceStation(){
  let m=finishes(),root=group()
  let core=tianhe(m);root.add(core)
- let primary=group(root);array(primary,m,wings.coreAxis,wings.coreSpan,wings.coreWidth,true,true);weld(primary)
+ let primary=group(root);array(primary,m,wings.coreAxis,wings.coreSpan,wings.coreWidth,{core:true});weld(primary)
  let labs=[1,-1].map(s=>{
   let pivot=group(root),body=lab(m,s>0)
   pivot.add(body);let sails=group(pivot,0,0,wings.axis-nodeFace)
   array(sails,m,0,wings.span,wings.width);weld(sails)
   return {s,pivot,body,sails,cargo:s===-1?freight(pivot,m):null,hinge:link(root,m,s,core)}
  })
+ const platforms=externalPlatforms(labs[1].body,m)
+ // Separate meshes make picking follow the actual links and elbow.
+ // Change poses at a chapter cut; no transfer trajectory is inferred.
+ const wentian=labs[0].body
+ const earlyArm=arm(core,m,[[-1,1.1,3],[-1.38,1.81,3.33],[-1.45,2.03,3.72],[-1.56,2.34,7.64],[-1.33,2.18,11.61],[-1.3,2,11.96],[-1.19,1.68,12.1]])
+ const smallArm=arm(wentian,m,[[.64,1.75,7.95],[.49,2.35,8.06],[.22,2.43,10.28],[.07,2.14,12.67],[0,1.53,12.83]],.091)
+ const parkedArm=arm(wentian,m,foldedArm)
  const forward=visiting(m,false);forward.rotation.y=pi;forward.position.z=-1.74;root.add(forward)
  const aft=visiting(m,true);aft.position.z=coreAft+.03;root.add(aft)
  const leaving=forward.clone();root.add(leaving)
@@ -664,12 +681,18 @@ export function spaceStation(){
    // the side; its paired arrays are drawn upright at this point.
    sails.rotation.z=i?0:pi*.5*map(mt,-.14,.13)*(1-map(mt,.56,.935))
   })
+  // The two leaves deploy after assembly. Omit them in the cutaway
+  // so the moving door and the load remain visible.
+  platforms.visible=mt>=1&&!section
+  const flyaround=ships&&wt>=1&&mt>=1
+  earlyArm.visible=smallArm.visible=!flyaround
+  parkedArm.visible=flyaround
   forward.visible=aft.visible=ships
   leaving.visible=depart>=0
   if(leaving.visible){leaving.position.set(0,-1.69-depart,0);leaving.rotation.set(pi/2,0,pi/2)}
  }
  configure()
- return {root,core,labs,primary,forward,aft,leaving,configure,m}
+ return {root,core,labs,primary,forward,aft,leaving,parkedArm,configure,m}
 }
 
 // Display spacing is deliberately detached from flight distance. The cross
@@ -712,7 +735,10 @@ export function studyVehicle(m,id){
   weld(part)
   root.add(part)
  })
- if(id===2)freight(parts[1],m)(0,.304,false)
+ if(id===2){
+  freight(parts[1],m)(0,.304,false)
+  externalPlatforms(parts[1],m)
+ }
  function set(fraction){
   const offsets=splitAt(id,fraction)
   parts.forEach((p,i)=>{p.position.z=offsets[i].shift})

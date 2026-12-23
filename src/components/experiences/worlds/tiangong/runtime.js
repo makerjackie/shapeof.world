@@ -15,7 +15,7 @@ import {atlas} from './anatomy.js'
 import {records} from './record.js'
 import {gallery} from './gallery.js'
 import {cargoDemo} from './cargo-ui.js'
-import {modules} from './dimensions.js'
+import {modules,armTarget} from './dimensions.js'
 import copy from './copy.json'
 const modeIds=['orbit','history','gate','camera','split']
 const order=[0,4,1,2,3]
@@ -23,7 +23,7 @@ const order=[0,4,1,2,3]
 const focus=[
  [[0,0,7.39],.949,.321,19.6],[[8.08,0,0],.305,.37,22.8],
  [[-8.39,0,0],-.353,.384,22.8],[[0,0,-6.31],1.964,.33,18.7],
- [[0,0,19.47],1.17,.433,21.7],[[-1.56,2.34,7.52],-1.26,.65,12.98],
+ [[0,0,19.47],1.17,.433,21.7],[armTarget,-.28,1.05,10.82],
  [[18.89,0,12.1],.783,.493,30]
 ]
 const pinNames=['天和','问天','梦天','神舟十七号','天舟六号','大机械臂','太阳翼']
@@ -334,17 +334,15 @@ async function main(){
   }
   if(mode!==0||cargo.active)return
   ray.setFromCamera(new Vector2(2*x/width-1,1-2*y/height),engine.cam)
-  const {core,labs,primary,forward,aft}=engine.station
-  const units=[core,labs[0].body,labs[1].body,forward,aft,primary,labs[0].sails,labs[1].sails]
-  const obj=ray.intersectObjects(units,true)[0]
-  if(obj){
-   const k=units.findIndex(g=>obj.object.parent===g)
-   // Per-material batching merges the arm and hull. Retain the arm's
-   // hit volume, following the two long links and the shoulder and wrist.
-   const {x:X,y:Y,z:Z}=obj.point
-   const arm=k===0&&Z>3.09&&Z<12.3&&X<-.93&&X> -1.92&&Y>1.59&&Y<2.82&&Math.hypot(X,Y)>2.16
-   if(k>=0)info(arm?5:k<5?k:6)
-  }else if(part>=0)info(-1)
+  const {core,labs,primary,forward,aft,parkedArm}=engine.station
+  const units=[core,labs[0].body,labs[1].body,forward,aft,parkedArm,primary,labs[0].sails,labs[1].sails]
+  // A nested detail (arm or platform) follows its module. A later
+  // entry can give it its own card. Skip hidden construction poses.
+  const targets=new Map()
+  units.forEach((g,i)=>g.traverseVisible(o=>{if(o.isMesh)targets.set(o,Math.min(i,6))}))
+  const hit=ray.intersectObjects([...targets.keys()],false)[0]
+  if(hit)info(targets.get(hit.object))
+  else if(part>=0)info(-1)
  }
  function distance(){
   const [a,b]=Array.from(fingers.values())

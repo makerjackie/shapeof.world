@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {v,pi,clamp,tau,group} from './kit.js'
-import {wings,coreAft,cargoLength} from './dimensions.js'
+import {wings,coreAft,cargoLength,armTarget} from './dimensions.js'
 import {matchMedia,setTimeout} from './host.js'
 import {optics} from './optics.js'
 import {baked,lights} from './irradiance.js'
@@ -8,7 +8,7 @@ import {planet} from './sky.js'
 import {spaceStation,studyVehicle} from './hardware.js'
 import {pointInStation} from './transit.js'
 import {interiors} from './inside.js'
-export const anchors=[[0,1.95,8],[6,1.91,0],[-6.8,1.92,0],[0,1.1,-6.7],[0,1.65,19.3],[-1.61,2.45,7.3],[18.89,.6,12.6]]
+export const anchors=[[0,1.95,8],[10.65,1.92,.32],[-6.8,1.92,0],[0,1.1,-6.7],[0,1.65,19.3],armTarget,[18.89,.6,12.6]]
 export const hero={eye:[36.2,29.6,60.1],to:[0,0,1],roll:-.16,fov:34.5,orbit:.506}
 export function cameraFrom(yaw,pitch,r,target=[0,0,0]){
  let c=Math.cos(pitch)*r
@@ -80,7 +80,12 @@ export async function createEngine(canvas) {
   cam.position.set(...eye);cam.up.set(...(o.up||[0,1,0]))
   cam.lookAt(...target);cam.rotateZ(o.roll||0)
   cam.fov=o.fov||35
-  cam.near=o.inside!==undefined?.025:.052;cam.far=1000
+  // At fly-around distances a cabin-scale near plane makes thin
+  // strips and solar cells fight for the same depth value. Keep the
+  // close-up range for interiors, hardware details and passing ships.
+  const clearance=cam.position.length()-52
+  cam.near=o.inside!==undefined ? .025 : (o.solo||o.pose) ? .052 : clamp(clearance*.12,.052,16)
+  cam.far=1000
   cam.updateProjectionMatrix()
   cam.projectionMatrix.elements[8]=-(o.shift||0)
   cam.projectionMatrix.elements[9]=-(o.rise||0)
