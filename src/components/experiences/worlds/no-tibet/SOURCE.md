@@ -12,8 +12,19 @@
 | 压平的范围和高度 | Zhou 等 2016，doi:10.5194/gmd-9-3589-2016，图 5、附录 B | 引用 |
 | 全球无山的模拟 | Liu 等 2015，doi:10.1093/nsr/nwv068，图 3c | 引用；旱带按图目测描成函数，没有用原图 |
 | 江南和各地实测雨量，1981–2010 | DWD GPCC Normals v2022，0.5° | CC BY 4.0 |
-| 地表颜色 | NASA Blue Marble Next Generation，2004 年 7 月，经 GIBS | 公有领域 |
+| 地表颜色 | NASA Blue Marble Next Generation，2004 年 8 月，经 GIBS | 公有领域 |
 | 地形 | Terrain Tiles（Mapzen / AWS 开放数据）：SRTM、GMTED2010、ETOPO1 等 | 开放数据，需注明来源 |
+
+图片都由 `data/build.py` 从上面两份数据生成：
+
+| 文件 | 画面 | 做了什么 |
+| --- | --- | --- |
+| `globe.webp` | 全球地表 | 缩小 |
+| `asia.webp` | 亚洲地表 | 裁剪、缩放 |
+| `jiangnan.webp` | 长江下游地表 | 裁剪、缩放，按地形加了明暗 |
+| `slope.webp` | 亚洲地形的坡度 | 由高度算出，存成灰度 |
+
+地表颜色由 NASA 地球观测站的 Reto Stöckli 制作，[原始页面](https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/)。
 
 佐证：He 等 2023（doi:10.1016/j.fmre.2023.08.013）、Chiang 等 2020（doi:10.1175/JCLI-D-19-0888.1）、Park 等 2012（doi:10.1175/JCLI-D-11-00281.1）、Chen 与 Bordoni 2014（doi:10.1175/JCLI-D-13-00479.1）。
 

@@ -239,17 +239,73 @@
         },
         {
           "label": {
-            "zh": "USGS · 氡探测与地下水示踪实拍",
-            "en": "USGS · Radon detection and groundwater tracing photograph"
+            "zh": "氡：探测器照片 · Curt Storlazzi，USGS · 公有领域",
+            "en": "Radon: detector photograph · Curt Storlazzi, USGS · public domain"
           },
           "url": "https://www.usgs.gov/media/images/radon-detector-setup"
         },
         {
           "label": {
-            "zh": "Wikimedia Commons · 砹样品观测照片与许可",
-            "en": "Wikimedia Commons · Astatine observation photograph and licence"
+            "zh": "砹：样品发光照片 · NuclearAlex · CC BY 4.0",
+            "en": "Astatine: photograph of a glowing sample · NuclearAlex · CC BY 4.0"
           },
           "url": "https://commons.wikimedia.org/wiki/File:Glow_from_a_sample_of_astatine_(cropped).jpg"
+        },
+        {
+          "label": {
+            "zh": "钋：α 射线实验照片 · NASA / Bill Bowles · 公有领域",
+            "en": "Polonium: alpha-ray laboratory photograph · NASA / Bill Bowles · public domain"
+          },
+          "url": "https://commons.wikimedia.org/wiki/File:Physicist_Studying_Alpha_Rays_GPN-2000-000381.jpg"
+        },
+        {
+          "label": {
+            "zh": "钫：含钫矿物照片 · James St. John · CC BY 2.0",
+            "en": "Francium: mineral photograph · James St. John · CC BY 2.0"
+          },
+          "url": "https://commons.wikimedia.org/wiki/File:Francium_(Element_-_87)_2.jpg"
+        },
+        {
+          "label": {
+            "zh": "锕：样品照片 · James St. John · CC BY 2.0",
+            "en": "Actinium: specimen photograph · James St. John · CC BY 2.0"
+          },
+          "url": "https://commons.wikimedia.org/wiki/File:Actinium_(Element_-_89).jpg"
+        },
+        {
+          "label": {
+            "zh": "钍：样品照片 · James St. John · CC BY 2.0",
+            "en": "Thorium: specimen photograph · James St. John · CC BY 2.0"
+          },
+          "url": "https://commons.wikimedia.org/wiki/File:Thorium_(Element_-_90)_2.jpg"
+        },
+        {
+          "label": {
+            "zh": "锔：样品照片 · James St. John · CC BY 2.0",
+            "en": "Curium: specimen photograph · James St. John · CC BY 2.0"
+          },
+          "url": "https://commons.wikimedia.org/wiki/File:Curium_(Element_-_96)_1.jpg"
+        },
+        {
+          "label": {
+            "zh": "镤：镤-233 照片 · 美国能源部 · 公有领域",
+            "en": "Protactinium: photograph of protactinium-233 · US Department of Energy · public domain"
+          },
+          "url": "https://commons.wikimedia.org/wiki/File:Protactinium-233.jpg"
+        },
+        {
+          "label": {
+            "zh": "钷：样品照片 · 橡树岭国家实验室 · 公有领域",
+            "en": "Promethium: specimen photograph · Oak Ridge National Laboratory · public domain"
+          },
+          "url": "https://commons.wikimedia.org/wiki/File:Promethium.png"
+        },
+        {
+          "label": {
+            "zh": "镅：金属照片 · 洛斯阿拉莫斯国家实验室 · 公有领域",
+            "en": "Americium: metal photograph · Los Alamos National Laboratory · public domain"
+          },
+          "url": "https://commons.wikimedia.org/wiki/File:Americium_Metal_Chunks.jpg"
         },
         {
           "label": {
@@ -302,10 +358,14 @@
         },
         {
           "label": {
-            "zh": "元素虚拟博物馆 · 标本照片与 CC BY 3.0 授权",
-            "en": "Chemical Elements — A Virtual Museum · Photographs and CC BY 3.0"
+            "zh": "元素虚拟博物馆 · 90 张标本照片",
+            "en": "Chemical Elements — A Virtual Museum · 90 specimen photographs"
           },
-          "url": "https://images-of-elements.com/"
+          "url": "https://images-of-elements.com/",
+          "note": {
+            "zh": "82 张为 CC BY 3.0，8 张为公有领域。每张照片的原页面在该元素的“来源”里。",
+            "en": "82 are CC BY 3.0 and 8 are public domain. Each element’s Sources tab links to the page its photograph came from."
+          }
         },
         {
           "label": {
@@ -852,7 +912,18 @@
         "en": "celestial body"
       },
       "evidence": "modeled",
-      "fieldNotes": [],
+      "fieldNotes": [
+        {
+          "label": {
+            "zh": "地面画面",
+            "en": "The view from the ground"
+          },
+          "body": {
+            "zh": "站在地上看的画面里，城市的天际线由 AI 生成，不是实拍。天上的太阳和月亮由程序按当时的位置画出。",
+            "en": "In the view from the ground, the city skylines were generated with AI and are not photographs. The Sun and Moon in the sky are drawn by the program from their positions at the time."
+          }
+        }
+      ],
       "sources": [
         {
           "label": {
@@ -877,17 +948,36 @@
         },
         {
           "label": {
-            "zh": "NASA Visible Earth — Blue Marble / Black Marble",
-            "en": "NASA Visible Earth — Blue Marble / Black Marble"
+            "zh": "地球昼面图：改自 NASA「Blue Marble」（2002）",
+            "en": "Day side of Earth: adapted from NASA Blue Marble (2002)"
           },
-          "url": "https://visibleearth.nasa.gov/"
+          "url": "https://science.nasa.gov/earth/earth-observatory/the-blue-marble-true-color-global-imagery-at-1km-resolution/",
+          "note": {
+            "zh": "取自 three.js 的示例文件 earth_atmos_2048.jpg。底图是 NASA 的，颜色和海冰被改过，改图的人没有留名。",
+            "en": "Taken from the three.js sample file earth_atmos_2048.jpg. The map is NASA’s; its colours and sea ice were altered by someone who left no name."
+          }
         },
         {
           "label": {
-            "zh": "NASA SVS #4720 — CGI Moon Kit（LROC 月球贴图）",
-            "en": "NASA SVS #4720 — CGI Moon Kit (LROC lunar texture)"
+            "zh": "夜晚灯光图：NASA「Black Marble」（2016）",
+            "en": "Night lights: NASA Black Marble (2016)"
           },
-          "url": "https://svs.gsfc.nasa.gov/4720"
+          "url": "https://science.nasa.gov/earth/earth-observatory/night-light-maps-open-up-new-applications-90008/",
+          "note": {
+            "zh": "Joshua Stevens 制作，数据来自 Suomi NPP 卫星，由戈达德航天中心 Miguel Román 提供。NASA 影像，注明来源即可使用。",
+            "en": "By Joshua Stevens, NASA Earth Observatory, using Suomi NPP data from Miguel Román, NASA Goddard. NASA imagery, free to use with credit."
+          }
+        },
+        {
+          "label": {
+            "zh": "月面图：NASA「CGI Moon Kit」",
+            "en": "Moon map: NASA CGI Moon Kit"
+          },
+          "url": "https://science.nasa.gov/svs/cgi-moon-kit/",
+          "note": {
+            "zh": "月球勘测轨道飞行器的相机拼接图。Ernie Wright（USRA）制作，数据来自亚利桑那州立大学 LROC 团队。NASA 影像，注明来源即可使用。这里加深了颜色和对比。",
+            "en": "Camera mosaic from the Lunar Reconnaissance Orbiter. By Ernie Wright (USRA), NASA Scientific Visualization Studio, using data from the LROC team at Arizona State University. NASA imagery, free to use with credit. Colour and contrast are deepened here."
+          }
         }
       ],
       "provenance": {
@@ -1043,24 +1133,36 @@
       "sources": [
         {
           "label": {
-            "zh": "NASA Visible Earth — Blue Marble（地球白昼贴图）",
-            "en": "NASA Visible Earth — Blue Marble"
+            "zh": "地球昼面图：NASA「Blue Marble」（2002）",
+            "en": "Day side of Earth: NASA Blue Marble (2002)"
           },
-          "url": "https://visibleearth.nasa.gov/collection/1484/blue-marble"
+          "url": "https://science.nasa.gov/earth/earth-observatory/the-blue-marble-true-color-global-imagery-at-1km-resolution/",
+          "note": {
+            "zh": "Reto Stöckli、Robert Simmon 制作，NASA 戈达德航天中心。NASA 影像，注明来源即可使用。",
+            "en": "By Reto Stöckli and Robert Simmon, NASA Goddard. NASA imagery, free to use with credit."
+          }
         },
         {
           "label": {
-            "zh": "NASA Earth Observatory — Black Marble 2016（地球夜光）",
-            "en": "NASA Earth Observatory — Black Marble 2016"
+            "zh": "夜晚灯光图：NASA「Black Marble」（2016）",
+            "en": "Night lights: NASA Black Marble (2016)"
           },
-          "url": "https://earthobservatory.nasa.gov/features/NightLights"
+          "url": "https://science.nasa.gov/earth/earth-observatory/night-light-maps-open-up-new-applications-90008/",
+          "note": {
+            "zh": "Joshua Stevens 制作，数据来自 Suomi NPP 卫星，由戈达德航天中心 Miguel Román 提供。NASA 影像，注明来源即可使用。",
+            "en": "By Joshua Stevens, NASA Earth Observatory, using Suomi NPP data from Miguel Román, NASA Goddard. NASA imagery, free to use with credit."
+          }
         },
         {
           "label": {
-            "zh": "NASA SVS #4720 — CGI Moon Kit（LROC 月球贴图）",
-            "en": "NASA SVS #4720 — CGI Moon Kit (LROC lunar texture)"
+            "zh": "月面图和月面起伏：NASA「CGI Moon Kit」",
+            "en": "Moon map and relief: NASA CGI Moon Kit"
           },
-          "url": "https://svs.gsfc.nasa.gov/4720"
+          "url": "https://science.nasa.gov/svs/cgi-moon-kit/",
+          "note": {
+            "zh": "来自月球勘测轨道飞行器的相机和激光高度计。Ernie Wright（USRA）制作，数据来自 LROC 和 LOLA 团队。NASA 影像，注明来源即可使用。这里加深了颜色和对比。",
+            "en": "From the camera and laser altimeter of the Lunar Reconnaissance Orbiter. By Ernie Wright (USRA), NASA Scientific Visualization Studio, using data from the LROC and LOLA teams. NASA imagery, free to use with credit. Colour and contrast are deepened here."
+          }
         },
         {
           "label": {
@@ -1276,8 +1378,8 @@
           },
           "url": "https://doi.org/10.34133/space.0035",
           "note": {
-            "zh": "舱段尺寸、构型图与部分配图，CC BY 4.0。",
-            "en": "Module dimensions, configuration drawings and some figures, CC BY 4.0."
+            "zh": "舱段尺寸，还有构型图和部分照片。CC BY 4.0，画面没有改动。",
+            "en": "Module dimensions, configuration drawings and some photos. CC BY 4.0, unaltered."
           }
         },
         {
@@ -1325,13 +1427,200 @@
         },
         {
           "label": {
-            "zh": "NASA Earth Observatory — Blue Marble",
-            "en": "NASA Earth Observatory — Blue Marble"
+            "zh": "地球表面图：NASA「Blue Marble Next Generation」（2004 年 7 月）",
+            "en": "Earth surface: NASA Blue Marble Next Generation (July 2004)"
           },
           "url": "https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/",
           "note": {
-            "zh": "地球贴图。云层和大气为示意。",
-            "en": "Earth texture. Clouds and atmosphere are illustrative."
+            "zh": "Reto Stöckli 制作，NASA 地球观测站。NASA 影像，注明来源即可使用。",
+            "en": "By Reto Stöckli, NASA Earth Observatory. NASA imagery, free to use with credit."
+          }
+        },
+        {
+          "label": {
+            "zh": "全球云图：NASA「Blue Marble」（2002）",
+            "en": "Global clouds: NASA Blue Marble (2002)"
+          },
+          "url": "https://science.nasa.gov/earth/earth-observatory/the-blue-marble-true-color-global-imagery-at-1km-resolution/",
+          "note": {
+            "zh": "Reto Stöckli、Robert Simmon 制作，NASA 戈达德航天中心。NASA 影像，注明来源即可使用。不是当天的云。",
+            "en": "By Reto Stöckli and Robert Simmon, NASA Goddard. NASA imagery, free to use with credit. Not the clouds of that day."
+          }
+        },
+        {
+          "label": {
+            "zh": "近处的云：加那利群岛的云涡，NASA",
+            "en": "Nearby clouds: swirls by the Canary Islands, NASA"
+          },
+          "url": "https://science.nasa.gov/earth/earth-observatory/swirly-clouds-in-the-canaries-151216/",
+          "note": {
+            "zh": "Allison Nussbaum 制作，数据来自 VIIRS。NASA 影像，注明来源即可使用。",
+            "en": "By Allison Nussbaum, NASA Earth Observatory, using VIIRS data. NASA imagery, free to use with credit."
+          }
+        },
+        {
+          "label": {
+            "zh": "绕飞时的地面：红海海岸，国际空间站航天员拍摄",
+            "en": "Ground during the fly-around: Red Sea coast, by an ISS astronaut"
+          },
+          "url": "https://science.nasa.gov/earth/earth-observatory/red-sea-rainforests-148104/",
+          "note": {
+            "zh": "照片编号 ISS064-E-6296，NASA 约翰逊航天中心。NASA 影像，注明来源即可使用。",
+            "en": "Photograph ISS064-E-6296, NASA Johnson Space Center. NASA imagery, free to use with credit."
+          }
+        },
+        {
+          "label": {
+            "zh": "照片：从后方看空间站",
+            "en": "Photo: the station from behind"
+          },
+          "url": "https://commons.wikimedia.org/wiki/File:Rear_view_of_Tiangong_Space_Station.jpg",
+          "note": {
+            "zh": "中国载人航天工程办公室。CC BY 4.0，已缩小。",
+            "en": "China Manned Space Engineering Office. CC BY 4.0, resized."
+          }
+        },
+        {
+          "label": {
+            "zh": "照片：聂海胜在舱内锻炼",
+            "en": "Photo: Nie Haisheng exercising"
+          },
+          "url": "https://commons.wikimedia.org/wiki/File:Exercise_on_Tiangong.jpg",
+          "note": {
+            "zh": "中国载人航天工程办公室。CC BY 4.0，已缩小。",
+            "en": "China Manned Space Engineering Office. CC BY 4.0, resized."
+          }
+        },
+        {
+          "label": {
+            "zh": "照片：问天舱的柔性太阳翼",
+            "en": "Photo: the flexible solar array of Wentian"
+          },
+          "url": "https://commons.wikimedia.org/wiki/File:Wentian_solar_array.jpg",
+          "note": {
+            "zh": "中国载人航天工程办公室。CC BY 4.0，已缩小。",
+            "en": "China Manned Space Engineering Office. CC BY 4.0, resized."
+          }
+        },
+        {
+          "label": {
+            "zh": "照片：两个乘组在轨会师",
+            "en": "Photo: two crews meet in orbit"
+          },
+          "url": "https://commons.wikimedia.org/wiki/File:First_gathering_on_Tiangong.jpg",
+          "note": {
+            "zh": "中国载人航天工程办公室。CC BY 4.0，已缩小。",
+            "en": "China Manned Space Engineering Office. CC BY 4.0, resized."
+          }
+        },
+        {
+          "label": {
+            "zh": "照片：问天舱内",
+            "en": "Photo: inside Wentian"
+          },
+          "url": "https://commons.wikimedia.org/wiki/File:Interior_of_Wentian.jpg",
+          "note": {
+            "zh": "中国载人航天工程办公室。CC BY 4.0，已缩小。",
+            "en": "China Manned Space Engineering Office. CC BY 4.0, resized."
+          }
+        },
+        {
+          "label": {
+            "zh": "照片：天和舱展品的睡眠区",
+            "en": "Photo: sleeping quarters, Tianhe mock-up"
+          },
+          "url": "https://commons.wikimedia.org/wiki/File:Tianhe_core_module_mockup_interior_at_NMC_04.jpg",
+          "note": {
+            "zh": "Shujianyang 摄于中国国家博物馆。CC0。",
+            "en": "By Shujianyang at the National Museum of China. CC0."
+          }
+        },
+        {
+          "label": {
+            "zh": "照片：太空厨房展品",
+            "en": "Photo: space kitchen exhibit"
+          },
+          "url": "https://commons.wikimedia.org/wiki/File:Tianhe_core_module_interior_at_NMC_03.jpg",
+          "note": {
+            "zh": "Shujianyang 摄于中国国家博物馆。CC0。",
+            "en": "By Shujianyang at the National Museum of China. CC0."
+          }
+        },
+        {
+          "label": {
+            "zh": "照片：人系统研究机柜展品",
+            "en": "Photo: human-system research rack exhibit"
+          },
+          "url": "https://commons.wikimedia.org/wiki/File:Tianhe_core_module_interior_at_NMC_02.jpg",
+          "note": {
+            "zh": "Shujianyang 摄于中国国家博物馆。CC0。",
+            "en": "By Shujianyang at the National Museum of China. CC0."
+          }
+        },
+        {
+          "label": {
+            "zh": "照片：天和舱显示屏展品",
+            "en": "Photo: Tianhe display exhibit"
+          },
+          "url": "https://commons.wikimedia.org/wiki/File:Tianhe_core_module_interior_at_NMC_01.jpg",
+          "note": {
+            "zh": "Shujianyang 摄于中国国家博物馆。CC0。",
+            "en": "By Shujianyang at the National Museum of China. CC0."
+          }
+        },
+        {
+          "label": {
+            "zh": "视频截图：天和舱在地面",
+            "en": "Video still: Tianhe on the ground"
+          },
+          "url": "https://commons.wikimedia.org/wiki/File:Review_the_wonderful_moments_of_Tianhe_core_cabin_mission_in_120_seconds.webm",
+          "note": {
+            "zh": "中国新闻社。CC BY 3.0，已缩小。",
+            "en": "China News Service. CC BY 3.0, resized."
+          }
+        },
+        {
+          "label": {
+            "zh": "视频截图：神舟十二号乘组进入天和舱",
+            "en": "Video still: the Shenzhou-12 crew enters Tianhe"
+          },
+          "url": "https://commons.wikimedia.org/wiki/File:%E7%A5%9E%E8%88%9F%E5%8D%81%E4%BA%8C%E5%8F%B73%E5%90%8D%E8%88%AA%E5%A4%A9%E5%91%98%E9%A1%BA%E5%88%A9%E8%BF%9B%E9%A9%BB%E5%A4%A9%E5%92%8C%E6%A0%B8%E5%BF%83%E8%88%B11.png",
+          "note": {
+            "zh": "中国新闻社。CC BY 3.0，已缩小。",
+            "en": "China News Service. CC BY 3.0, resized."
+          }
+        },
+        {
+          "label": {
+            "zh": "视频截图：神舟十四号乘组进入问天舱",
+            "en": "Video still: the Shenzhou-14 crew enters Wentian"
+          },
+          "url": "https://commons.wikimedia.org/wiki/File:%E7%A5%9E%E8%88%9F%E5%8D%81%E5%9B%9B%E5%8F%B7%E8%88%AA%E5%A4%A9%E5%91%98%E4%B9%98%E7%BB%84%E9%A1%BA%E5%88%A9%E8%BF%9B%E5%85%A5%E9%97%AE%E5%A4%A9%E5%AE%9E%E9%AA%8C%E8%88%B12.png",
+          "note": {
+            "zh": "中国新闻社。CC BY 3.0，已缩小。",
+            "en": "China News Service. CC BY 3.0, resized."
+          }
+        },
+        {
+          "label": {
+            "zh": "视频截图：神舟十四号乘组进入梦天舱",
+            "en": "Video still: the Shenzhou-14 crew enters Mengtian"
+          },
+          "url": "https://commons.wikimedia.org/wiki/File:%E2%80%9C%E6%A2%A6%E5%A4%A9%E3%80%81%E9%97%AE%E5%A4%A9%EF%BC%8C%E5%A4%A9%E5%AE%AB%E6%A2%A6%E5%9C%86%EF%BC%81%E2%80%9D%E7%82%B9%E8%B5%9E%E7%A5%9D%E8%B4%BA%E7%A5%9E%E8%88%9F%E5%8D%81%E5%9B%9B%E5%8F%B7%E8%88%AA%E5%A4%A9%E5%91%98%E8%BF%9B%E5%85%A5%E6%A2%A6%E5%A4%A9%E8%88%B1%EF%BC%812.png",
+          "note": {
+            "zh": "中国新闻社。CC BY 3.0，已缩小。",
+            "en": "China News Service. CC BY 3.0, resized."
+          }
+        },
+        {
+          "label": {
+            "zh": "视频截图：梦天舱内",
+            "en": "Video still: inside Mengtian"
+          },
+          "url": "https://commons.wikimedia.org/wiki/File:%E2%80%9C%E6%A2%A6%E5%A4%A9%E2%80%9D%E6%9D%A5%E5%95%A6%EF%BC%81%E9%99%A4%E4%BA%86%E5%AE%9E%E9%AA%8C%E6%9F%9C%E8%BF%98%E5%B8%A6%E4%BA%86%E2%80%9C%E5%88%92%E8%88%B9%E6%9C%BA%E2%80%9D1.png",
+          "note": {
+            "zh": "中国新闻社。CC BY 3.0，已缩小。画面上标有中国载人航天工程办公室。",
+            "en": "China News Service. CC BY 3.0, resized. The picture carries the name of the China Manned Space Engineering Office."
           }
         }
       ],
@@ -1821,13 +2110,13 @@
         },
         {
           "label": {
-            "zh": "NASA · Blue Marble Next Generation",
-            "en": "NASA · Blue Marble Next Generation"
+            "zh": "NASA · Blue Marble Next Generation（2004 年 8 月）",
+            "en": "NASA · Blue Marble Next Generation (August 2004)"
           },
-          "url": "https://visibleearth.nasa.gov/collection/1484/blue-marble",
+          "url": "https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/",
           "note": {
-            "zh": "七月的地表颜色，经 NASA GIBS 取得，公有领域。",
-            "en": "July surface colour via NASA GIBS, public domain."
+            "zh": "地表颜色图，经 NASA GIBS 取得。Reto Stöckli 制作，NASA 地球观测站。NASA 影像，注明来源即可使用。",
+            "en": "Surface colour, via NASA GIBS. By Reto Stöckli, NASA Earth Observatory. NASA imagery, free to use with credit."
           }
         },
         {
@@ -1837,8 +2126,8 @@
           },
           "url": "https://registry.opendata.aws/terrain-tiles/",
           "note": {
-            "zh": "真实地形高度，来自 SRTM、GMTED2010 和 ETOPO1 等。",
-            "en": "Real elevation from SRTM, GMTED2010, ETOPO1 and others."
+            "zh": "真实地形高度。SRTM 和 GMTED2010 由美国地质调查局提供，ETOPO1 由美国国家海洋和大气管理局提供。",
+            "en": "Real elevation. SRTM and GMTED2010 courtesy of the U.S. Geological Survey; ETOPO1 from the U.S. National Oceanic and Atmospheric Administration."
           }
         }
       ],
@@ -5058,6 +5347,61 @@
             "en": "Euler's identity (Wikipedia)"
           },
           "url": "https://zh.wikipedia.org/wiki/%E6%AC%A7%E6%8B%89%E6%81%92%E7%AD%89%E5%BC%8F"
+        },
+        {
+          "label": {
+            "zh": "牛顿画像",
+            "en": "Portrait of Isaac Newton"
+          },
+          "url": "https://commons.wikimedia.org/wiki/File:Portrait_of_Sir_Isaac_Newton,_1689_(head_shot_crop).jpg",
+          "note": {
+            "zh": "Godfrey Kneller 绘，1689 年。公有领域。",
+            "en": "Painted by Godfrey Kneller, 1689. Public domain."
+          }
+        },
+        {
+          "label": {
+            "zh": "麦克斯韦画像",
+            "en": "Portrait of James Clerk Maxwell"
+          },
+          "url": "https://commons.wikimedia.org/wiki/File:James_Clerk_Maxwell_big.jpg",
+          "note": {
+            "zh": "G. J. Stodart 版画，依据 Fergus 拍的照片，1882 年出版。公有领域。",
+            "en": "Engraving by G. J. Stodart after a photograph by Fergus of Greenock, published 1882. Public domain."
+          }
+        },
+        {
+          "label": {
+            "zh": "爱因斯坦照片",
+            "en": "Photograph of Albert Einstein"
+          },
+          "url": "https://commons.wikimedia.org/wiki/File:Albert_Einstein_(Nobel).png",
+          "note": {
+            "zh": "诺贝尔奖官方照片，约 1921 年，可能由 Herman Mishkin 拍摄。公有领域。",
+            "en": "Official Nobel Prize photograph, about 1921, possibly by Herman Mishkin. Public domain."
+          }
+        },
+        {
+          "label": {
+            "zh": "玻尔照片",
+            "en": "Photograph of Niels Bohr"
+          },
+          "url": "https://commons.wikimedia.org/wiki/File:Niels_Bohr.jpg",
+          "note": {
+            "zh": "AB Lagrelius & Westphal 拍摄，约 1922 年。公有领域。",
+            "en": "By AB Lagrelius & Westphal, about 1922. Public domain."
+          }
+        },
+        {
+          "label": {
+            "zh": "欧拉画像",
+            "en": "Portrait of Leonhard Euler"
+          },
+          "url": "https://commons.wikimedia.org/wiki/File:Leonhard_Euler.jpg",
+          "note": {
+            "zh": "Jakob Emanuel Handmann 绘，1753 年，巴塞尔美术馆藏。公有领域。",
+            "en": "Painted by Jakob Emanuel Handmann, 1753, Kunstmuseum Basel. Public domain."
+          }
         }
       ],
       "provenance": {
@@ -5128,8 +5472,8 @@
             "en": "An original space"
           },
           "body": {
-            "zh": "这是一幅以三维几何、原创皴笔纹理和程序笔触创作的水墨山水，不复原某一幅古画，也不代表真实地形。浓淡、遮挡和留白借鉴水墨绘画的空间表达。以原创母画《松溪入画》为基准，松亭、水道、桥洞、村落和前后层叠的山峰处于同一三维空间。原画视角以外的空间由创作补全，山峰为可接近的实体，树叶采用分布于三维枝干上的绘画片层。飞行采用 22.8 秒编排航线，末段从中低视点回望层叠山水；自由漫游是简化控制，允许穿过山体，不是无人机物理模拟。",
-            "en": "This original ink landscape uses three-dimensional geometry, original ink textures and procedural marks. It does not reconstruct a historical painting or a real terrain. Ink values, occlusion and empty space draw on landscape painting practices. Based on the original painting Songxi: Into the Ink, the pavilion, river, arch bridge, village and overlapping mountain ranges share one three-dimensional space. Areas beyond the painting’s viewpoint are creative additions. The peaks are approachable volumes; painted foliage cards are distributed along three-dimensional branches. The 22.8-second flight follows an authored path with a low climbing return and a layered landscape finish; free roaming uses simplified controls and permits passing through terrain, rather than simulating drone physics."
+            "zh": "这是一幅以三维几何、原创皴笔纹理和程序笔触创作的水墨山水，不复原某一幅古画，也不代表真实地形。浓淡、遮挡和留白借鉴水墨绘画的空间表达。母画《松溪入画》和笔触纹理都由 AI 生成，不是古画。依照这幅母画，松亭、水道、桥洞、村落和前后层叠的山峰处于同一三维空间。原画视角以外的空间由创作补全，山峰为可接近的实体，树叶采用分布于三维枝干上的绘画片层。飞行采用 22.8 秒编排航线，末段从中低视点回望层叠山水；自由漫游是简化控制，允许穿过山体，不是无人机物理模拟。",
+            "en": "This original ink landscape uses three-dimensional geometry, original ink textures and procedural marks. It does not reconstruct a historical painting or a real terrain. Ink values, occlusion and empty space draw on landscape painting practices. The painting Songxi: Into the Ink and the brush textures were generated with AI and are not a historical work. Following that painting, the pavilion, river, arch bridge, village and overlapping mountain ranges share one three-dimensional space. Areas beyond the painting’s viewpoint are creative additions. The peaks are approachable volumes; painted foliage cards are distributed along three-dimensional branches. The 22.8-second flight follows an authored path with a low climbing return and a layered landscape finish; free roaming uses simplified controls and permits passing through terrain, rather than simulating drone physics."
           }
         }
       ],
@@ -5369,6 +5713,17 @@
             "en": "MoMA · Vincent van Gogh, The Starry Night"
           },
           "url": "https://www.moma.org/collection/works/79802"
+        },
+        {
+          "label": {
+            "zh": "原画图片：维基共享资源（谷歌艺术计划）",
+            "en": "Picture of the painting: Wikimedia Commons (Google Art Project)"
+          },
+          "url": "https://commons.wikimedia.org/wiki/File:Van_Gogh_-_Starry_Night_-_Google_Art_Project.jpg",
+          "note": {
+            "zh": "梵高，1889 年。公有领域。用来和三维画面对照，月亮和星星的颜色也取自这张图。",
+            "en": "Vincent van Gogh, 1889. Public domain. Shown for comparison with the 3D scene; the colours of the moon and stars are taken from it."
+          }
         }
       ],
       "provenance": {

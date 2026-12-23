@@ -68,7 +68,7 @@ export const sources=[
   ['中国载人航天 · 天舟六号与运载能力',cm+'fxrw/tzlh/mtjj/202305/t20230510_53503.html']
  ]],
  ['实拍与文献配图',[
-  ['中国新闻网 · 天和地面与发射回顾（静帧）',repo+'Review_the_wonderful_moments_of_Tianhe_core_cabin_mission_in_120_seconds.webm','CC BY 3.0'],
+  ['中国新闻社 · 天和地面与发射回顾（静帧）',repo+'Review_the_wonderful_moments_of_Tianhe_core_cabin_mission_in_120_seconds.webm','CC BY 3.0'],
   ['Shujianyang · 中国国家博物馆天和模拟舱',repo+'Tianhe_core_module_mockup_interior_at_NMC_04.jpg','CC0'],
   ['CMSEO · 早期天宫后向照片',repo+'Rear_view_of_Tiangong_Space_Station.jpg','CC BY 4.0'],
   ['CMSEO · 聂海胜在轨锻炼',repo+'Exercise_on_Tiangong.jpg','CC BY 4.0'],
@@ -79,14 +79,14 @@ export const sources=[
   ['Shujianyang · 中国国家博物馆太空厨房展品',repo+'Tianhe_core_module_interior_at_NMC_03.jpg','CC0'],
   ['Shujianyang · 中国国家博物馆人系统研究机柜展品',repo+'Tianhe_core_module_interior_at_NMC_02.jpg','CC0'],
   ['Shujianyang · 中国国家博物馆天和显示屏展品',repo+'Tianhe_core_module_interior_at_NMC_01.jpg','CC0'],
-  ['中国新闻网 · 神十二进驻天和',repo+'神舟十二号3名航天员顺利进驻天和核心舱1.png','CC BY 4.0'],
-  ['中国新闻网 · 神十四进入问天',repo+'神舟十四号航天员乘组顺利进入问天实验舱2.png','CC BY 4.0'],
-  ['中国新闻网 · 神十四进入梦天',repo+'“梦天、问天，天宫梦圆！”点赞祝贺神舟十四号航天员进入梦天舱！2.png','CC BY 4.0'],
-  ['中国新闻网 · 梦天舱内资料画面',repo+'“梦天”来啦！除了实验柜还带了“划船机”1.png','CC BY 4.0']
+  ['中国新闻社 · 神十二进驻天和',repo+'神舟十二号3名航天员顺利进驻天和核心舱1.png','CC BY 3.0'],
+  ['中国新闻社 · 神十四进入问天',repo+'神舟十四号航天员乘组顺利进入问天实验舱2.png','CC BY 3.0'],
+  ['中国新闻社 · 神十四进入梦天',repo+'“梦天、问天，天宫梦圆！”点赞祝贺神舟十四号航天员进入梦天舱！2.png','CC BY 3.0'],
+  ['中国新闻社 · 梦天舱内资料画面',repo+'“梦天”来啦！除了实验柜还带了“划船机”1.png','CC BY 3.0']
  ]],
  ['地球影像与软件',[
   ['NASA Earth Observatory · Blue Marble Next Generation','https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/'],
-  ['NASA Earth Observatory · 早期全球云图','https://assets.science.nasa.gov/content/dam/science/esd/eo/content-feature/bluemarble/images/cloud_combined_2048.jpg'],
+  ['NASA Earth Observatory · 早期全球云图','https://science.nasa.gov/earth/earth-observatory/the-blue-marble-true-color-global-imagery-at-1km-resolution/'],
   ['NASA JSC · 红海海岸影像 ISS064-E-6296','https://science.nasa.gov/earth/earth-observatory/red-sea-rainforests-148104/'],
   ['NASA Earth Observatory · Allison Nussbaum / VIIRS · 加那利群岛的云涡','https://science.nasa.gov/earth/earth-observatory/swirly-clouds-in-the-canaries-151216/'],
   ['Three.js · MIT','https://github.com/mrdoob/three.js/blob/dev/LICENSE']

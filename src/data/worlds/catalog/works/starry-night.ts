@@ -42,6 +42,13 @@ export default {
       label: '纽约现代艺术博物馆 · 梵高《星月夜》',
       labelEn: 'MoMA · Vincent van Gogh, The Starry Night',
       url: 'https://www.moma.org/collection/works/79802'
+    },
+    {
+      label: '原画图片：维基共享资源（谷歌艺术计划）',
+      labelEn: 'Picture of the painting: Wikimedia Commons (Google Art Project)',
+      url: 'https://commons.wikimedia.org/wiki/File:Van_Gogh_-_Starry_Night_-_Google_Art_Project.jpg',
+      note: '梵高，1889 年。公有领域。用来和三维画面对照，月亮和星星的颜色也取自这张图。',
+      noteEn: 'Vincent van Gogh, 1889. Public domain. Shown for comparison with the 3D scene; the colours of the moon and stars are taken from it.'
     }
   ],
   fieldNotes: [

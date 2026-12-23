@@ -15,6 +15,8 @@
 | `scroll/*.webp` | 从 [Wikimedia Commons 全卷扫描](https://commons.wikimedia.org/wiki/File:Alongtheriver_QingMing.jpg) 截取并缩小，脚本 `scripts/qingming-scroll/crops.sh` | 公有领域 |
 | `signs.webp` | 招牌文字，脚本 `scripts/qingming-scroll/signs.mjs` 排版生成；字体 [LXGW WenKai TC](https://github.com/lxgw/LxgwWenkaiTC)，只含渲染出的像素 | SIL OFL 1.1 |
 
+扫描件的 Commons 页面只写了来自百度贴吧，没查到最初是谁扫的。
+
 房屋、桥、船、人物、树、水和声音都由代码生成，没有用外部模型、贴图或录音。
 
 ## 示意部分
