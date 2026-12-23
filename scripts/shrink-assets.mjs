@@ -74,6 +74,9 @@ async function smallest(file, key) {
   return best && { ...best, file: `${saved}.best` }
 }
 
+/** Changes a file name in a note. Addresses on other sites stay as they are: they name the original, not our copy. */
+const renamed = (text, from, to) => text.split(/(https?:\/\/(?!shapeof\.world)[^\s)）」<>"']+)/u).map((part, index) => index % 2 ? part : part.replaceAll(from, to)).join('')
+
 function rename(file, next) {
   const inside = relative(root, file)
   if (inside.startsWith('..')) return false
@@ -86,7 +89,7 @@ function rename(file, next) {
   if (!users.length || mentions.some(user => !/\.(?:md|txt)$/u.test(user))) return false
   for (const note of mentions) {
     const path = join(root, note)
-    writeFileSync(path, readFileSync(path, 'utf8').replaceAll(name, basename(next)))
+    writeFileSync(path, renamed(readFileSync(path, 'utf8'), name, basename(next)))
   }
   for (const user of users) {
     const path = join(root, user), text = readFileSync(path, 'utf8')

@@ -78,7 +78,7 @@ function AboutPage() {
           <div className="about-creator-grid">
             <a className="about-creator-card" href={DEV_SITE} target="_blank" rel="noreferrer">
               <span className="about-creator-photo about-creator-photo--jackie">
-                <img src="/assets/team/makerjackie.jpg" alt="" width={144} height={144} decoding="async" />
+                <img src="/assets/team/makerjackie.webp" alt="" width={144} height={144} decoding="async" />
               </span>
               <div>
                 <strong>{t('about.creator.devName')}</strong>
