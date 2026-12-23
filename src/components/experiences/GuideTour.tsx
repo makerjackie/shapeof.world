@@ -4,7 +4,7 @@ import { useGuideCanvasExit } from './useGuideCanvasExit'
 import { ownsExperienceStageInput } from './experience-input'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ArrowCounterClockwise, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Lightbulb, X } from '@phosphor-icons/react'
+import { ArrowCounterClockwise, ArrowDown, ArrowLeft, ArrowRight, Lightbulb, X } from '@phosphor-icons/react'
 
 import { trackEvent } from '~/lib/analytics'
 import { useI18n } from '~/i18n/index'
@@ -38,6 +38,11 @@ export type GuideStageWidth = 'narrow' | 'normal' | 'wide'
 export type GuideStageTreatment = 'editorial' | 'caption' | 'monumental' | 'annotation'
 export type GuideStageCue = 'none' | 'up' | 'down' | 'left' | 'right'
 
+/**
+ * Every step now sits in one place, top left (top on phones), in the type of WorldTitle.
+ * The plan stays on the element as data attributes for worlds that place the text
+ * themselves with --guide-stage-top / -left / -width.
+ */
 export type GuideStageFrame = {
   position: GuideStagePosition
   mobilePosition?: GuideStagePosition
@@ -45,6 +50,7 @@ export type GuideStageFrame = {
   tone?: GuideStageTone
   width?: GuideStageWidth
   treatment?: GuideStageTreatment
+  /** No longer drawn: the text does not move around the subject any more. */
   cue?: GuideStageCue
 }
 
@@ -86,7 +92,7 @@ function stageSeed(worldId: string) {
   return value
 }
 
-function stageFrameFor(worldId: string, index: number, plan?: GuideStagePlan): Required<GuideStageFrame> {
+function stageFrameFor(worldId: string, index: number, plan?: GuideStagePlan): Required<Omit<GuideStageFrame, 'cue'>> {
   const seed = stageSeed(worldId)
   const planned = plan?.length ? plan[index % plan.length] : undefined
   const frame = typeof planned === 'string' ? { position: planned } : planned
@@ -98,7 +104,6 @@ function stageFrameFor(worldId: string, index: number, plan?: GuideStagePlan): R
     tone: frame?.tone ?? 'auto',
     width: frame?.width ?? 'normal',
     treatment: frame?.treatment ?? 'editorial',
-    cue: frame?.cue ?? 'none',
   }
 }
 
@@ -569,22 +574,14 @@ export function GuideTour({
           data-stage-long-title={tx(step.title).length > 70 ? 'true' : undefined}
           aria-live="polite"
         >
-          <span className="guide-stage-kicker">{kickerText} · {tx(index + 1)} / {tx(steps.length)}</span>
+          <span className="guide-stage-kicker wk-kicker">{kickerText} · {tx(index + 1)} / {tx(steps.length)}</span>
           <strong className="guide-stage-title">{tx(step.title)}</strong>
           <p className="guide-stage-body">{tx(step.body)}</p>
-          {stageFrame.cue !== 'none' && (
-            <span className="guide-stage-cue" data-direction={stageFrame.cue} aria-hidden="true">
-              {stageFrame.cue === 'up' && <ArrowUp weight="bold" />}
-              {stageFrame.cue === 'down' && <ArrowDown weight="bold" />}
-              {stageFrame.cue === 'left' && <ArrowLeft weight="bold" />}
-              {stageFrame.cue === 'right' && <ArrowRight weight="bold" />}
-            </span>
-          )}
         </div>
       )}
       {isStagePlacement && !autoplay ? (
         <nav
-          className="guide-stage-nav"
+          className="guide-stage-nav wk-glass"
           aria-label={tx(`导览进度 ${index + 1} / ${steps.length}`)}
         >
           <span className="guide-stage-dots" role="group" aria-label={tx('故事')}>
@@ -599,7 +596,7 @@ export function GuideTour({
               />
             ))}
           </span>
-          <button type="button" className="guide-stage-continue" onClick={goNextManual}>
+          <button type="button" className="guide-stage-continue wk-action is-primary" onClick={goNextManual}>
             <span className="guide-stage-continue-desktop">{stageContinueLabel}</span>
             <span className="guide-stage-continue-mobile">{stageContinueLabel}</span>
             <span className="guide-stage-scroll-mark" aria-hidden="true">
@@ -610,7 +607,7 @@ export function GuideTour({
           {step.replay ? (
             <button
               type="button"
-              className="guide-stage-replay"
+              className="guide-stage-replay wk-round"
               onClick={replayCurrentStep}
               title={tx('重播这一幕')}
               aria-label={tx('重播这一幕')}
@@ -620,7 +617,7 @@ export function GuideTour({
           ) : null}
           <button
             type="button"
-            className="guide-stage-exit"
+            className="guide-stage-exit wk-round"
             onClick={() => finish(false)}
             aria-label={exitText}
             title={exitText}

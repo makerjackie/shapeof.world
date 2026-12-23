@@ -10,14 +10,14 @@
 .li-colour-scale[data-probability=true] i{background:linear-gradient(90deg,#263c48,#a1c5a9)}.li-trained[data-intervened=true]{color:#d4b58d}.li-intervention-status{font-size:9px;color:#b8a17f;margin:12px 0}.li-compare-row{font-size:10px}
 
 /* Scroll long copy while keeping story navigation in the same 3D slot. */
-.li-world .guide-tour.is-stage{position:absolute;inset:245px 346px 182px 220px;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-end;gap:10px;min-height:0;pointer-events:none}
+.li-world .guide-tour.is-stage{--guide-stage-shade:none;position:absolute;inset:245px 346px 182px 220px;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-end;gap:10px;min-height:0;pointer-events:none}
 .li-world .guide-tour.is-stage .guide-stage-copy{position:relative;inset:auto;translate:none;transform:none;animation:none;flex:0 1 auto;min-height:0;box-sizing:border-box;width:min(420px,100%);max-width:100%;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;pointer-events:auto;text-align:left;padding:10px 12px;background:#0b1a26;scrollbar-width:thin;scrollbar-color:#718d9b transparent}
 .li-world .guide-tour.is-stage .guide-stage-kicker{font-size:9px;line-height:1.4;margin-bottom:6px}
 .li-world .guide-tour.is-stage .guide-stage-title{max-width:none;font-size:25px;line-height:1.14;letter-spacing:-.02em;margin:0}
 .li-world .guide-tour.is-stage .guide-stage-body{font-size:12px;line-height:1.65;margin:10px 0 0;max-width:none}
-.li-world .guide-tour.is-stage .guide-stage-nav{position:relative;inset:auto;translate:none;transform:none;animation:none;flex:0 0 auto;align-self:flex-start;box-sizing:border-box;width:auto;max-width:100%;min-height:42px;gap:6px;padding:3px 6px;flex-wrap:wrap;justify-content:flex-start;border-radius:3px;background:#0b1a26ed}
+.li-world .guide-tour.is-stage .guide-stage-nav{position:relative;inset:auto;translate:none;transform:none;animation:none;flex:0 0 auto;align-self:flex-start;box-sizing:border-box;width:auto;max-width:100%;min-height:42px;gap:6px;padding:3px 6px;flex-wrap:wrap;justify-content:flex-start}
 .li-world .guide-tour.is-stage .guide-stage-dot{height:34px}
-.li-world .guide-tour.is-stage .guide-stage-continue{height:34px;padding:0 12px;font-size:11px;border-radius:2px}
+.li-world .guide-tour.is-stage .guide-stage-continue{height:34px;padding:0 12px;font-size:11px}
 .li-world .guide-tour.is-stage .guide-stage-exit{width:32px;height:34px;padding:5px}
 @media(max-width:1100px) and (min-width:701px){.li-world .guide-tour.is-stage{inset:245px 290px 180px 185px}}
 @media(max-width:700px){

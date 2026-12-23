@@ -1,3 +1,5 @@
+/* 所有世界共用的墨色、玻璃和主按钮；世界自己的布局在 world-kit.css */
+@import '../components/experiences/world-kit/shared.css';
 /* GuideTour / Freebar 共享材质；Freebar 再补布局与滑块基线 */
 @import '../components/experiences/styles/ExperiencePanel.css';
 @import '../components/experiences/styles/Freebar.css';
@@ -549,8 +551,8 @@ html[lang^='zh'] .site-search-footer { letter-spacing: .04em; text-transform: no
 .experience-visual { position: absolute; inset: 0; overflow: hidden; background: #e7e1d4; color: var(--text); }
 .experience-visual canvas { width: 100% !important; height: 100% !important; }
 .experience-visual--dark { color: #eee9de; background: #071019; }
-.canvas-loading { position: absolute; inset: 0; display: grid; place-items: center; color: rgba(255,255,255,.7); font-size: var(--fs-label); letter-spacing: .12em; text-transform: uppercase; }
-.canvas-loading--poster { overflow: hidden; }
+.canvas-loading { position: absolute; inset: 0; display: grid; place-items: end center; padding-bottom: 6vh; color: rgba(255,255,255,.7); font-size: 13px; }
+.canvas-loading--poster { overflow: hidden; padding: 0; }
 .canvas-loading--poster picture,
 .canvas-loading--poster img {
   position: absolute;
@@ -558,14 +560,6 @@ html[lang^='zh'] .site-search-footer { letter-spacing: .04em; text-transform: no
   width: 100%;
   height: 100%;
   object-fit: cover;
-}
-.canvas-loading--poster p {
-  position: relative;
-  z-index: 1;
-  padding: 8px 14px;
-  border-radius: 999px;
-  background: rgba(6, 8, 10, 0.55);
-  backdrop-filter: blur(10px);
 }
 .spin { animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }

@@ -139,22 +139,6 @@
 	--guide-stage-top: 90px;
 	--guide-stage-left: 44px;
 	--guide-stage-width: 900px;
-	--guide-stage-text-shadow: none;
-}
-.tshirt-economy .guide-stage-copy[data-stage-treatment] .guide-stage-title {
-	font-size: clamp(24px, 2.65vw, 39px);
-	font-weight: 450;
-	max-width: none;
-	line-height: 1.35;
-}
-.tshirt-economy .guide-stage-body {
-	font-size: 14px;
-	color: var(--et-muted);
-	line-height: 1.8;
-	max-width: 740px;
-}
-.tshirt-economy .guide-stage-kicker {
-	color: var(--et-gold);
 }
 .et-story-replay {
 	display: flex;
@@ -174,14 +158,6 @@
 		--guide-stage-top: 86px;
 		--guide-stage-left: 22px;
 		--guide-stage-width: calc(100vw - 44px);
-	}
-	.tshirt-economy .guide-stage-copy[data-stage-treatment] .guide-stage-title {
-		font-size: 25px;
-		line-height: 1.4;
-	}
-	.tshirt-economy .guide-stage-body {
-		font-size: 12px;
-		max-width: 345px;
 	}
 	.et-story-replay {
 		padding: 0 8px !important;

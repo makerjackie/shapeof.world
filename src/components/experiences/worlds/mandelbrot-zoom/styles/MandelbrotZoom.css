@@ -4,11 +4,6 @@
   background: #020509;
   --world-accent: #a9d6cd;
   --freebar-accent: #a9d6cd;
-  --experience-panel-surface: rgba(7, 17, 21, .87);
-  --experience-panel-border: rgba(169, 214, 205, .18);
-  --experience-panel-shadow: 0 12px 48px rgba(0, 0, 0, .3);
-  --experience-panel-blur: 18px;
-  --experience-panel-saturation: 1.05;
 }
 .mb-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
 .mb-canvas:active { cursor: grabbing; }

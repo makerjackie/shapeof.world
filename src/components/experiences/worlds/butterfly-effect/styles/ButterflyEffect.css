@@ -2,10 +2,6 @@
   --bf-gold: #ffd27a;
   --bf-ember: #ff8a3c;
   --bf-cyan: #7de8ff;
-  --experience-panel-surface: linear-gradient(160deg, rgb(26 14 8 / 82%), rgb(8 6 12 / 88%));
-  --experience-panel-border: rgb(255 170 90 / 20%);
-  --experience-panel-blur: 22px;
-  --experience-panel-saturation: 1.15;
   position: absolute;
   inset: 0;
   overflow: hidden;
@@ -150,30 +146,6 @@
   letter-spacing: 0.06em;
   line-height: 1.5;
   color: rgb(125 232 255 / 72%);
-}
-
-/* ---- 自由底栏 ---- */
-
-.bf-freebar-play {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
-  border: none;
-  border-radius: 999px;
-  background: linear-gradient(150deg, #ffb45e, #ff7a2e);
-  color: #2a1206;
-  font-size: 15px;
-  cursor: pointer;
-  box-shadow: 0 4px 18px rgb(255 122 46 / 38%);
-  transition: transform 0.15s ease, box-shadow 0.2s ease;
-}
-
-.bf-freebar-play:hover,
-.bf-freebar-play:focus-visible {
-  transform: scale(1.06);
-  box-shadow: 0 6px 22px rgb(255 122 46 / 52%);
 }
 
 .bf-freebar-chips {

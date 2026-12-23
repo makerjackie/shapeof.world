@@ -4,17 +4,6 @@
   --world-accent: #e8c27a;
   --freebar-accent: #9dbcff;
   /* Shared glass — keep translucent so the galaxy shows through. */
-  --experience-panel-surface: linear-gradient(
-    180deg,
-    rgba(12, 18, 32, 0.55),
-    rgba(5, 8, 16, 0.48)
-  );
-  --experience-panel-border: rgba(126, 166, 255, 0.16);
-  --experience-panel-shadow:
-    0 14px 40px rgba(0, 0, 0, 0.28),
-    inset 0 1px 0 rgba(255, 255, 255, 0.06);
-  --experience-panel-blur: 20px;
-  --experience-panel-saturation: 1.18;
   position: absolute;
   inset: 0;
   overflow: hidden;
@@ -125,10 +114,9 @@
   max-width: 250px;
 }
 
-/* —— 自由底栏：只调排布，材质走 --experience-panel-* —— */
+/* —— 自由底栏：只调排布，外观走 Freebar.css —— */
 .gcx-freebar .experience-freebar-main {
-  width: min(860px, calc(100vw - 28px));
-  max-width: calc(100vw - 28px);
+  max-width: min(860px, calc(100vw - 28px));
   gap: 8px;
 }
 .gcx-freebar .experience-freebar-primary {

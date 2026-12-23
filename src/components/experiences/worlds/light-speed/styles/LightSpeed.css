@@ -1,15 +1,8 @@
 .ls-world {
   position: absolute; inset: 0; overflow: hidden; isolation: isolate;
   background: #060710; color: #eef2ff;
-  --experience-panel-surface: rgba(13, 15, 29, .89);
-  --experience-panel-border: rgba(184, 201, 246, .15);
-  --experience-panel-shadow: 0 12px 42px #02030a80;
-  --experience-panel-blur: 20px;
-  --experience-panel-saturation: 1.1;
-  --experience-panel-radius: 20px;
   --freebar-accent: #b7ddff;
   --freebar-ink: #edf3ff;
-  --freebar-text-shadow: none;
 }
 .ls-canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
 .ls-world > canvas + canvas { position: absolute; inset: 0; pointer-events: none; }

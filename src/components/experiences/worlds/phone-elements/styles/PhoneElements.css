@@ -8,11 +8,6 @@
   background: #05070c;
   --world-accent: var(--elem-gold);
   --freebar-accent: var(--elem-gold);
-  --experience-panel-surface: linear-gradient(180deg, rgba(14, 16, 22, 0.62), rgba(6, 8, 12, 0.60));
-  --experience-panel-border: color-mix(in srgb, var(--elem-gold) 35%, transparent);
-  --experience-panel-shadow: 0 24px 70px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.08);
-  --experience-panel-blur: 22px;
-  --experience-panel-saturation: 1.12;
 }
 
 .elem-canvas {
@@ -116,14 +111,24 @@
   line-height: 1.5;
 }
 
-/* 故事进行时：铭牌收起，读数移到左上，把底部整段让给字幕轨 */
+/* 故事进行时：铭牌收起，读数留在左下 */
 .elem-experience.is-story .elem-readout {
   width: min(520px, calc(50% - 80px));
 }
 
+/* 手机摊开后占满左半边，讲解放到周期表下面那块空地。 */
+@media (min-width: 1100px) {
+  .elem-experience .guide-stage-copy[data-stage-position='bottom-right'] {
+    --guide-stage-top: auto;
+    --guide-stage-bottom: calc(var(--wk-rail) + 82px);
+    --guide-stage-left: 41%;
+    --guide-stage-width: 560px;
+  }
+}
+
 /* —— 自由底栏 —— */
 .elem-experience .experience-freebar-main {
-  width: min(920px, 100%);
+  max-width: min(920px, 100%);
   gap: 8px 10px;
 }
 

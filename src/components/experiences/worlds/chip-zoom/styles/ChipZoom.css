@@ -297,7 +297,9 @@
  .cz-network-wrap[data-zoom=true] .cz-network {width:870px;max-width:none;max-height:none;height:390px}
 }
 
-/* While the guided tour speaks from the lower left, the scale readout and zoom slider step aside instead of overlapping it. */
+/* While the guided tour speaks, the title, the scale readout and the zoom slider step aside. */
 .cz-scale-readout,.cz-scale-scrub { transition:opacity .3s; }
 .cz-world:has(> .guide-tour) .cz-scale-readout,.cz-world:has(> .guide-tour) .cz-scale-scrub { opacity:0;pointer-events:none; }
-@media(max-width:719px) { .cz-heading,.cz-ladder { transition:opacity .3s; } .cz-world:has(> .guide-tour) .cz-heading,.cz-world:has(> .guide-tour) .cz-ladder { opacity:0;pointer-events:none; } }
+.cz-heading { transition:opacity .3s; }
+.cz-world:has(> .guide-tour) .cz-heading { opacity:0;pointer-events:none; }
+@media(max-width:719px) { .cz-ladder { transition:opacity .3s; } .cz-world:has(> .guide-tour) .cz-ladder { opacity:0;pointer-events:none; } }

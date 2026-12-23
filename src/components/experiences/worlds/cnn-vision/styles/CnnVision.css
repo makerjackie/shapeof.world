@@ -7,13 +7,6 @@
   --cv-warm: #fbbf24;
   --world-accent: #5eead4;
   --freebar-accent: #5eead4;
-  --experience-panel-surface: linear-gradient(180deg, rgba(16,20,40,0.64), rgba(10,14,28,0.60));
-  --experience-panel-border: rgba(94,234,212,0.2);
-  --experience-panel-shadow:
-    0 20px 56px rgba(0, 0, 0, 0.5),
-    inset 0 1px 0 rgba(255, 255, 255, 0.05);
-  --experience-panel-blur: 18px;
-  --experience-panel-saturation: 1.12;
   overflow: hidden;
   color: var(--cv-ink);
   /* Brighter stage: still dark museum, but readable */
@@ -445,44 +438,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-.cv-opacity input[type='range'] {
-  grid-column: 1 / -1;
-  width: 100%;
-  height: 18px;
-  appearance: none;
-  background: transparent;
-}
-
-.cv-opacity input[type='range']::-webkit-slider-runnable-track {
-  height: 3px;
-  border-radius: 999px;
-  background: linear-gradient(90deg, rgba(94, 234, 212, 0.25), rgba(94, 234, 212, 0.75));
-}
-
-.cv-opacity input[type='range']::-webkit-slider-thumb {
-  appearance: none;
-  width: 14px;
-  height: 14px;
-  margin-top: -5.5px;
-  border-radius: 50%;
-  background: #ecfeff;
-  box-shadow: 0 0 0 2px rgba(45, 212, 191, 0.45);
-}
-
-.cv-opacity input[type='range']::-moz-range-track {
-  height: 3px;
-  border-radius: 999px;
-  background: linear-gradient(90deg, rgba(94, 234, 212, 0.25), rgba(94, 234, 212, 0.75));
-}
-
-.cv-opacity input[type='range']::-moz-range-thumb {
-  width: 14px;
-  height: 14px;
-  border: none;
-  border-radius: 50%;
-  background: #ecfeff;
-}
-
 .experience-freebar-story.cv-replay:hover {
   color: rgba(248, 244, 236, 0.82);
 }
@@ -511,17 +466,13 @@
   text-shadow: 0 3px 22px rgba(0, 0, 0, 0.96);
 }
 
-.cv-process-mark[data-cv-mark-position='top-left'] {
-  top: calc(var(--experience-safe-top, 78px) + 24px);
-  left: clamp(16px, 4vw, 56px);
-}
-
 .cv-process-mark[data-cv-mark-position='top-right'] {
   top: calc(var(--experience-safe-top, 78px) + 24px);
   right: clamp(16px, 4vw, 56px);
 }
 
-.cv-process-mark[data-cv-mark-position='bottom-right'] {
+/* The story text has the top left, so a mark planned there moves down too. */
+.cv-process-mark:not([data-cv-mark-position='top-right']) {
   right: clamp(16px, 4vw, 56px);
   bottom: calc(128px + env(safe-area-inset-bottom, 0px));
 }
@@ -582,20 +533,8 @@
     max-width: min(220px, 58vw);
   }
 
-  .cv-process-mark[data-cv-mark-position='top-left'],
-  .cv-process-mark[data-cv-mark-position='top-right'] {
-    top: calc(var(--experience-safe-top, 64px) + 92px);
-  }
-
-  .cv-process-mark[data-cv-mark-position='top-left'] {
-    left: 16px;
-  }
-
-  .cv-process-mark[data-cv-mark-position='top-right'] {
-    right: 16px;
-  }
-
-  .cv-process-mark[data-cv-mark-position='bottom-right'] {
+  .cv-process-mark[data-cv-mark-position] {
+    top: auto;
     right: 16px;
     bottom: calc(182px + env(safe-area-inset-bottom, 0px));
   }

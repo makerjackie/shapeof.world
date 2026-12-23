@@ -40,10 +40,11 @@ No evaluation via blobs, duplicate body storage, or service worker is involved.
 CDP verification must use a fresh context **with HTTP cache enabled** to reflect
 production; disabling cache forces the later module import to download again.
 
-Unknown sizes produce a byte-only label and an indeterminate bar. A missing,
+Unknown sizes produce a byte-only label and an indeterminate bar. The count
+appears once 50 kB have arrived; before that there is only the text and the bar. A missing,
 invalid or unavailable JSON manifest (two-second metadata deadline) fails open
-to normal imports. Without any trustworthy URL allowlist, displayed bytes stay
-at zero rather than counting unrelated traffic; in this degraded case we cannot prove a network stall and leave the
+to normal imports. Without any trustworthy URL allowlist, no byte count is shown
+rather than counting unrelated traffic; in this degraded case we cannot prove a network stall and leave the
 indeterminate poster visible (unless the browser reports it is offline).
 Actual import failures still surface immediately. Development has no production size manifest.
 The manifest and shared client/dictionary bootstrap are not included in the
@@ -67,7 +68,7 @@ report({ loaded: event.loaded, total: event.lengthComputable ? event.total : und
 finish()
 ```
 
-The overlay uses the same 2 px bar and 400 ms delay as opening. Omit `total`
+The note uses the same 2 px bar and 400 ms delay as opening. Omit `total`
 when unknown; do not supply invented byte counts. Localize `label` for Chinese
 and English, or omit it for the shared localized label. Each hook instance owns
 one task; multiple tasks aggregate without overwriting one another. Unmount

@@ -1188,7 +1188,7 @@ export function TradeChokepoints({ controls }: { controls: ExperienceControls })
     const dockShown = Boolean(dockRect) && dockRect!.height > 4 && isVisible(dockElement)
     // Phone story chapters: the caption owns the top band and the readout sits above the slim story bar.
     const phoneStory = storyRef.current && rootRect.width < 720
-    const dockHeight = phoneStory ? 72 : dockShown ? Math.max(0, rootRect.bottom - dockRect!.top) + 12 : 18
+    const dockHeight = phoneStory ? 88 : dockShown ? Math.max(0, rootRect.bottom - dockRect!.top) + 12 : 18
     root.style.setProperty('--choke-dock', `${Math.round(dockHeight)}px`)
     const readout = readoutRef.current
     const readoutHeight = readout && readout.offsetHeight > 0 && isVisible(readout) ? readout.offsetHeight + 14 : 0

@@ -1066,7 +1066,7 @@ export function PhoneElements({ controls }: { controls: ExperienceControls }) {
     const phoneStory = storyRef.current && rootRect.width < 760
     // 桌面故事：读数落在左下、故事导航条之上，底部这条带子也是字幕的落脚处
     const deskStory = storyRef.current && !phoneStory
-    const dockHeight = phoneStory ? 72 : deskStory ? 92 : dockShown ? Math.max(0, rootRect.bottom - dockRect!.top) + 12 : 22
+    const dockHeight = phoneStory ? 88 : deskStory ? 92 : dockShown ? Math.max(0, rootRect.bottom - dockRect!.top) + 12 : 22
     root.style.setProperty('--elem-dock', `${Math.round(dockHeight)}px`)
     const readout = readoutRef.current
     const readoutHeight = readout && readout.offsetHeight > 0 && isVisible(readout)

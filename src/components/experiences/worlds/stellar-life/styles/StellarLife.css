@@ -10,10 +10,10 @@
 @media(max-width:719px){.sl-view{bottom:151px;z-index:5}.sl-panel{bottom:190px;max-height:45%}}
 .sl-title p.sl-orbit-hint{font-size:8px;color:#698391;margin-top:10px;letter-spacing:.03em}@media(max-width:719px){.sl-title p.sl-orbit-hint{font-size:8px;margin-top:6px}}
 
-.sl-world .guide-stage-copy[data-stage-position^=bottom]{--guide-stage-bottom:195px}
+.sl-world .guide-stage-copy{--guide-stage-top:auto;--guide-stage-bottom:195px}
 @media(max-width:719px){
  .sl-world:has(>.guide-tour) :is(.sl-title,.sl-mass,.sl-caption,.sl-view,.sl-panel-toggle,.sl-time){visibility:hidden}
- .sl-world .guide-stage-copy{--guide-stage-mobile-top:70px;--guide-stage-mobile-bottom:auto;--guide-stage-mobile-left:18px;--guide-stage-mobile-right:auto;--guide-stage-mobile-width:calc(100vw - 36px);--guide-stage-mobile-align:left;--guide-stage-mobile-translate:none;padding-bottom:18px;background:linear-gradient(#050912f5 72%,#05091200)}
+ .sl-world .guide-stage-copy{--guide-stage-mobile-top:70px;--guide-stage-mobile-bottom:auto;--guide-stage-mobile-left:18px;--guide-stage-mobile-right:auto;--guide-stage-mobile-width:calc(100vw - 36px);padding-bottom:18px;background:linear-gradient(#050912f5 72%,#05091200)}
  .sl-world:has(>.guide-tour) .sl-panel{bottom:143px;max-height:calc(100% - 470px)}
  .sl-world:has(>.guide-tour) .sl-chart{bottom:149px}
 }
@@ -25,7 +25,7 @@
 @media(min-width:720px) and (max-width:1199px){
  .sl-world:has(>.guide-tour) :is(.sl-title,.sl-mass,.sl-caption){visibility:hidden}
  .sl-world .guide-stage-copy{max-height:calc(100svh - 220px);overflow-y:auto;pointer-events:auto;padding:12px 14px;background:#050912ed}
- .sl-world .guide-stage-copy[data-stage-position^=bottom]{--guide-stage-top:80px;--guide-stage-bottom:auto;--guide-stage-left:22px;--guide-stage-right:auto;--guide-stage-width:min(340px,calc(100vw - 380px));--guide-stage-align:left;--guide-stage-translate:none}
+ .sl-world .guide-stage-copy{--guide-stage-top:80px;--guide-stage-bottom:auto;--guide-stage-left:22px;--guide-stage-right:auto;--guide-stage-width:min(340px,calc(100vw - 380px))}
 }
 
 /* A selected mass interval remains readable while the sphere is inspected. */
@@ -45,7 +45,5 @@
 
 /* The single-star camera leaves a real caption column beside the cutaway. */
 @media(min-width:1200px){
- .sl-world .guide-stage-copy[data-stage-position=bottom-left]{--guide-stage-left:28px;--guide-stage-width:min(300px,calc((100vw - 335px)*.605 - 280px));--guide-stage-align:left}
- .sl-world .guide-stage-copy[data-stage-position=bottom-left] .guide-stage-title{font-size:28px;line-height:1.15}
- .sl-world .guide-stage-copy[data-stage-position=bottom-left] .guide-stage-body{font-size:13px;line-height:1.6}
+ .sl-world .guide-stage-copy{--guide-stage-title-size:30px;--guide-stage-left:28px;--guide-stage-width:min(300px,calc((100vw - 335px)*.605 - 280px))}
 }

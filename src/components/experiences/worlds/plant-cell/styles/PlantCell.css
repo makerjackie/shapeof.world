@@ -12,11 +12,6 @@
   --pc-green-soft: #cfe8bb;
   --world-accent: var(--pc-green);
   --freebar-accent: var(--pc-green);
-  --experience-panel-surface: var(--pc-panel);
-  --experience-panel-border: var(--pc-line);
-  --experience-panel-radius: 12px;
-  --experience-panel-blur: 12px;
-  --experience-panel-shadow: none;
   position: absolute; inset: 0; overflow: hidden; isolation: isolate;
   color-scheme: dark;
   background: var(--pc-bg); color: var(--pc-text); font-variant-numeric: tabular-nums;
@@ -108,6 +103,7 @@
 .pc-experience[data-capture=true] .pc-freebar,
 body:has(.pc-experience[data-capture=true]) .experience-header { visibility: hidden !important; pointer-events: none !important; }
 .pc-experience .pc-freebar.pc-guide-active { display: none; }
+.pc-experience:has(.guide-tour) .pc-heading { visibility: hidden; }
 @media(max-width:719px) {
   .pc-heading { top: 80px; left: 20px; max-width: 268px; }
   .pc-heading::before { inset: -50px -60px -45px -90px; }

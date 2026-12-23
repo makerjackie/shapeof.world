@@ -119,31 +119,28 @@
   line-height: 1.5;
 }
 
-/* 故事进行时：铭牌收起，读数移到左上，把底部整段让给字幕轨 */
+/* 故事进行时：铭牌收起，读数移到右上，左上角留给讲解 */
 .spec-experience.is-story .spec-readout {
   top: max(80px, var(--experience-safe-top, 78px));
   bottom: auto;
-  width: min(620px, calc(100% - 52px));
+  left: max(50%, 520px);
+  width: auto;
   opacity: 0.8;
+}
+
+/* 频段名就画在下面，讲解往上提一点 */
+@media (min-width: 721px) {
+  .spec-experience.is-story {
+    --guide-stage-top: calc(var(--experience-safe-top, 66px) + 4px);
+  }
 }
 
 /* —— 自由底栏 —— */
 .spec-experience {
   --freebar-accent: var(--spec-amber);
-  --experience-panel-surface: linear-gradient(
-    180deg,
-    rgba(12, 14, 20, 0.62),
-    rgba(5, 7, 13, 0.60)
-  );
-  --experience-panel-border: rgba(232, 194, 122, 0.22);
-  --experience-panel-shadow:
-    0 24px 70px rgba(0, 0, 0, 0.55),
-    inset 0 1px 0 rgba(255, 255, 255, 0.08);
-  --experience-panel-blur: 22px;
-  --experience-panel-saturation: 1.15;
 }
 .spec-experience .experience-freebar-main {
-  width: min(940px, 100%);
+  max-width: min(940px, 100%);
 }
 .spec-experience .experience-freebar-primary {
   flex-wrap: nowrap;
@@ -346,6 +343,7 @@
 
   /* Story chapters keep their caption in the top band, so the readout stays above the story bar. */
   .spec-experience.is-story .spec-readout {
+    left: max(16px, env(safe-area-inset-left, 0px));
     top: auto;
     bottom: calc(var(--spec-dock, 72px) + 4px);
   }

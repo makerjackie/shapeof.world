@@ -1,17 +1,6 @@
 /* ThreeBody · 三体：深空星野里的真实恒星，轨迹是唯一主角。 */
 .tb-experience {
   --freebar-accent: var(--world-accent, rgba(255, 209, 102, 0.2));
-  --experience-panel-surface: linear-gradient(
-    180deg,
-    rgba(12, 16, 26, 0.62),
-    rgba(4, 8, 14, 0.60)
-  );
-  --experience-panel-border: rgba(255, 209, 102, 0.2);
-  --experience-panel-shadow:
-    0 24px 70px rgba(0, 0, 0, 0.55),
-    inset 0 1px 0 rgba(255, 255, 255, 0.08);
-  --experience-panel-blur: 22px;
-  --experience-panel-saturation: 1.15;
   --tb-teal: #72e0d1;
   --tb-coral: #ff8066;
   --tb-gold: #ffd27a;
@@ -649,17 +638,6 @@
 .tb-why-close:focus-visible {
   border-color: rgb(114 224 209 / 42%);
   color: var(--tb-teal);
-}
-
-/* 这个世界的故事主按钮沿用冷色展厅调色。 */
-.tb-experience .guide-btn.is-primary {
-  border-color: #dbece7;
-  background: #dbece7;
-  color: #07110f;
-}
-
-.tb-experience .guide-progress i {
-  background: linear-gradient(90deg, var(--tb-teal), #dcebe7);
 }
 
 @media (max-width: 720px) {

@@ -4,19 +4,6 @@
   /* GuideTour / Freebar 共用同一块深夜玻璃（仅在此换肤一次）。 */
   --world-accent: var(--mv-ice);
   --freebar-accent: var(--mv-gold);
-  --experience-panel-surface:
-    linear-gradient(165deg, rgba(16, 26, 44, 0.6), rgba(5, 9, 18, 0.62));
-  --experience-panel-border: rgba(159, 220, 255, 0.2);
-  --experience-panel-shadow:
-    0 24px 70px rgba(0, 0, 0, 0.52),
-    inset 0 1px 0 rgba(210, 235, 255, 0.1);
-  --experience-panel-blur: 22px;
-  --experience-panel-saturation: 1.25;
-  --experience-panel-radius: 16px;
-  --guide-stage-kicker: #1d719f;
-  --guide-stage-ink: #10253a;
-  --guide-stage-body: rgba(16, 37, 58, 0.76);
-  --guide-stage-text-shadow: 0 2px 18px rgba(255, 255, 255, 0.82);
   position: absolute;
   inset: 0;
   overflow: hidden;

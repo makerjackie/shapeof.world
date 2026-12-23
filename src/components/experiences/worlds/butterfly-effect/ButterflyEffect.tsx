@@ -1237,7 +1237,7 @@ export function ButterflyEffect({ controls }: { controls: ExperienceControls }) 
         >
           <button
             type="button"
-            className="bf-freebar-play"
+            className="experience-freebar-play"
             onClick={() => {
               controls.registerInteraction()
               setPlaying(!playing)

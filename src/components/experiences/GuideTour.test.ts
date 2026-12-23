@@ -282,7 +282,7 @@ describe('GuideTour autoplay', () => {
     expect(firstFrame?.getAttribute('data-stage-tone')).toBe('dark')
     expect(firstFrame?.getAttribute('data-stage-width')).toBe('narrow')
     expect(firstFrame?.getAttribute('data-stage-treatment')).toBe('annotation')
-    expect(firstFrame?.querySelector('.guide-stage-cue')?.getAttribute('data-direction')).toBe('right')
+    expect(firstFrame?.querySelector('.guide-stage-cue')).toBeNull() // The text keeps one place, so nothing points at the subject.
 
     act(() => dispatchWheel(container, { deltaY: 90 }))
     const secondFrame = container.querySelector('.guide-stage-copy')

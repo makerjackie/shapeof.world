@@ -1,11 +1,11 @@
 /**
- * Freebar 共享基线（全站 · FREEBAR_STANDARD）
+ * Freebar 共享基线
  * 1) 结构：主行 + 可选托盘；桌面/手机共享状态与语义，允许响应式重排
- * 2) 触控：主行末尾 disclosure 明确收展；滑块有可见 track 与中性白 thumb
- * 3) 材质：与 GuideTour 共用 ExperiencePanel；本文件只负责几何和控件
- * 4) 重播：FilmStrip +「故事」药丸，不是灯泡、下划线弱链或金底 CTA
- * 5) 词汇：字段 / 操作组 / 提示统一使用 experience-freebar-* 类名
- *
+ * 2) 触控：主行末尾 disclosure 明确收展
+ * 3) 外观：和新世界的 ModeBar、Tabs、Transport 一样。墨色、强调色、玻璃来自
+ *    world-kit/shared.css；世界只能换 --freebar-accent、--freebar-ink 和
+ *    --experience-panel-*（浅色世界用），不要自己画按钮
+ * 4) 词汇：字段 / 操作组 / 提示统一使用 experience-freebar-* 类名
  */
 
 /* Story and free exploration stay mutually exclusive. App runtime has no
@@ -21,12 +21,17 @@
   right: 0;
   bottom: 0;
   left: 0;
+  --wk-ink: var(--freebar-ink, #fbfbf8);
+  --wk-accent: var(--freebar-accent, var(--world-accent, #ffb468));
+  --bar-quiet: color-mix(in srgb, var(--wk-ink) 74%, transparent);
+  --bar-fill: color-mix(in srgb, var(--wk-ink) 7%, transparent);
+  --bar-fill-on: color-mix(in srgb, var(--wk-ink) 15%, transparent);
   display: flex;
   justify-content: center;
   padding:
     6px
     max(14px, env(safe-area-inset-right, 0px))
-    max(8px, calc(env(safe-area-inset-bottom, 0px) - 8px))
+    clamp(12px, 2.4cqh, 28px)
     max(14px, env(safe-area-inset-left, 0px));
   box-sizing: border-box;
   background: transparent;
@@ -56,64 +61,45 @@
    */
   max-height: none;
   overflow: visible;
-  /* 紧一点：底棚控制层，不是参数控制台 */
-  padding: 8px 10px;
-  color: var(--freebar-ink, rgba(248, 244, 236, 0.92));
+  padding: 7px 9px;
+  color: var(--wk-ink);
+  font-family: var(--wk-font);
+  font-size: 13px;
   border-width: 1px;
   border-style: solid;
-  /* 背景、透明度、描边、模糊与阴影由 ExperiencePanel.css 统一。 */
-  text-shadow: var(--freebar-text-shadow, 0 1px 10px rgba(0, 0, 0, 0.45));
+  /* 背景、描边、模糊、圆角与阴影由 ExperiencePanel.css 统一。 */
   scrollbar-width: thin;
 }
 
-/*
- * 统一播放 / 暂停：固定 40×40 图标钮（手机 38），世界不得再压成 28–34 小方块。
- * 世界可换 --freebar-accent 着色，但几何保持一致。
- */
-.experience-freebar-play,
-.experience-freebar .experience-freebar-play,
-.experience-freebar-primary > .experience-freebar-play,
-.experience-freebar-main > .experience-freebar-play,
+/* 播放 / 暂停：和 Transport 的圆钮一样，全站同一个大小。 */
 .experience-freebar button.experience-freebar-play {
   display: grid !important;
-  width: 40px !important;
-  height: 40px !important;
-  min-width: 40px !important;
-  min-height: 40px !important;
-  max-width: 40px !important;
+  width: 41px !important;
+  height: 41px !important;
+  min-width: 41px !important;
+  min-height: 41px !important;
+  max-width: 41px !important;
   flex: 0 0 auto !important;
   place-items: center;
-  gap: 0;
   padding: 0 !important;
-  color: #12141a !important;
+  color: var(--wk-accent) !important;
   border: 0 !important;
-  border-radius: 12px !important;
-  background: var(--freebar-accent, var(--world-accent, #e8c27a)) !important;
-  box-shadow: 0 0 16px color-mix(in srgb, var(--freebar-accent, var(--world-accent, #e8c27a)) 34%, transparent);
+  border-radius: 50% !important;
+  background: var(--bar-fill-on) !important;
+  box-shadow: none;
   font-size: 0 !important;
   line-height: 0;
   cursor: pointer;
   white-space: nowrap;
 }
 
-.experience-freebar-play:hover,
-.experience-freebar .experience-freebar-play:hover,
-.experience-freebar-primary > .experience-freebar-play:hover,
-.experience-freebar-main > .experience-freebar-play:hover,
 .experience-freebar button.experience-freebar-play:hover {
-  color: #12141a !important;
-  border: 0 !important;
-  background: color-mix(
-    in srgb,
-    var(--freebar-accent, var(--world-accent, #e8c27a)) 86%,
-    white
-  ) !important;
+  background: color-mix(in srgb, var(--wk-ink) 22%, transparent) !important;
 }
 
-.experience-freebar-play svg,
 .experience-freebar button.experience-freebar-play svg {
-  width: 18px !important;
-  height: 18px !important;
+  width: 19px !important;
+  height: 19px !important;
   flex: 0 0 auto;
 }
 
@@ -174,39 +160,34 @@
 }
 
 /*
- * 展开 / 折叠：桌面 = 图标 +「展开/折叠」文字；手机 = 仅图标。
- * 始终在主行末尾；世界不得用私有 CSS 拆掉文字或改成另一套按钮。
+ * 展开 / 折叠：桌面是文字加箭头，手机只有箭头。始终在主行末尾。
  */
-.experience-freebar-summary {
+.experience-freebar .experience-freebar-summary {
   display: inline-flex !important;
-  min-height: 36px;
-  padding: 0 14px;
-  align-items: center;
-  gap: 6px;
-  color: rgba(248, 244, 236, 0.72) !important;
-  border: 1px solid rgba(255, 255, 255, 0.14) !important;
-  border-radius: 999px !important;
-  background: rgba(255, 255, 255, 0.06) !important;
-  cursor: pointer;
-  font-size: 12px !important;
-  font-weight: 500;
-  list-style: none;
-  white-space: nowrap;
   width: auto !important;
   height: auto !important;
+  min-height: 38px;
+  padding: 0 13px;
+  align-items: center;
+  gap: 6px;
+  color: var(--bar-quiet) !important;
+  border: 0 !important;
+  border-radius: 32px !important;
+  background: transparent !important;
+  cursor: pointer;
+  font: 500 13px/1 var(--wk-font) !important;
+  white-space: nowrap;
 }
 
-.experience-freebar-summary:hover {
-  color: rgba(248, 244, 236, 0.95) !important;
-  border-color: rgba(255, 255, 255, 0.28) !important;
-  background: rgba(255, 255, 255, 0.1) !important;
+.experience-freebar .experience-freebar-summary:hover {
+  color: var(--wk-ink) !important;
+  background: var(--bar-fill-on) !important;
 }
 
 .experience-freebar-summary svg {
   width: 14px !important;
   height: 14px !important;
   flex: 0 0 auto;
-  color: rgba(255, 255, 255, 0.78);
   transform: rotate(180deg);
   transition: transform 160ms ease;
 }
@@ -215,89 +196,25 @@
   transform: rotate(0);
 }
 
-/* 桌面文案由 React 只渲染一个「展开」或「折叠」；手机再隐藏该 span。 */
-.experience-freebar-summary-more,
-.experience-freebar-summary-less {
-  display: inline !important;
-  font-size: 12px !important;
-  line-height: 1;
-}
-
-/*
- * 「故事」与「重置」统一形态：图标 + 文字的中性药丸，全站一致。
- * 禁止世界私有 CSS 压成只有 logo 的方钮 / 圆钮。
- */
-.experience-freebar-story,
-.experience-freebar-reset,
-.experience-freebar button.experience-freebar-story,
-.experience-freebar button.experience-freebar-reset {
-  display: inline-flex !important;
-  width: auto !important;
-  min-width: 0 !important;
-  height: auto !important;
-  min-height: 36px !important;
-  max-width: none !important;
-  padding: 0 14px !important;
-  align-items: center;
-  justify-content: center;
-  gap: 6px !important;
-  color: rgba(248, 244, 236, 0.88) !important;
-  border: 1px solid rgba(255, 255, 255, 0.16) !important;
-  border-radius: 999px !important;
-  background: rgba(255, 255, 255, 0.07) !important;
-  font-size: 12px !important;
-  font-weight: 500 !important;
-  line-height: 1.2 !important;
-  cursor: pointer;
-  white-space: nowrap;
-  box-shadow: none !important;
-}
-
-.experience-freebar-story svg,
-.experience-freebar-reset svg,
-.experience-freebar button.experience-freebar-story svg,
-.experience-freebar button.experience-freebar-reset svg {
-  width: 15px !important;
-  height: 15px !important;
+/* 「故事」与「重置」：图标 + 文字，图标用强调色；手机只留图标，读屏文字还在。 */
+.experience-freebar button:is(.experience-freebar-story, .experience-freebar-reset) svg {
+  width: 17px !important;
+  height: 17px !important;
   flex: 0 0 auto;
-  display: block;
+  color: var(--wk-accent);
 }
 
-.experience-freebar-story span,
-.experience-freebar-reset span,
-.experience-freebar button.experience-freebar-story span,
-.experience-freebar button.experience-freebar-reset span {
-  display: inline !important;
-  font-size: 12px !important;
-  font-weight: 500 !important;
-  line-height: 1.2 !important;
-  color: inherit !important;
-  max-width: none !important;
-  overflow: visible !important;
-  clip: auto !important;
-  position: static !important;
-  width: auto !important;
-  height: auto !important;
-}
-
-/* 手机：故事 / 重置仅图标，省宽；aria-label 与 span 仍保留可访问性 */
 @media (max-width: 720px) {
-  .experience-freebar-story,
-  .experience-freebar-reset,
-  .experience-freebar button.experience-freebar-story,
-  .experience-freebar button.experience-freebar-reset {
-    width: 38px !important;
-    min-width: 38px !important;
-    max-width: 38px !important;
-    min-height: 38px !important;
+  .experience-freebar button:is(.experience-freebar-story, .experience-freebar-reset) {
+    width: 40px !important;
+    min-width: 40px !important;
+    max-width: 40px !important;
+    min-height: 40px !important;
     padding: 0 !important;
     gap: 0 !important;
   }
 
-  .experience-freebar-story span,
-  .experience-freebar-reset span,
-  .experience-freebar button.experience-freebar-story span,
-  .experience-freebar button.experience-freebar-reset span {
+  .experience-freebar button:is(.experience-freebar-story, .experience-freebar-reset) span {
     /* visually hidden but kept for a11y / SSR text parity */
     position: absolute !important;
     width: 1px !important;
@@ -309,15 +226,6 @@
     white-space: nowrap !important;
     border: 0 !important;
   }
-}
-
-.experience-freebar-story:hover,
-.experience-freebar-reset:hover,
-.experience-freebar button.experience-freebar-story:hover,
-.experience-freebar button.experience-freebar-reset:hover {
-  color: #fff !important;
-  border-color: rgba(255, 255, 255, 0.32) !important;
-  background: rgba(255, 255, 255, 0.12) !important;
 }
 
 /*
@@ -366,28 +274,31 @@
   display: contents;
 }
 
-.experience-freebar .experience-freebar-field > div > span,
-.experience-freebar .experience-freebar-field > span:first-child {
-  color: rgba(248, 244, 236, 0.58);
-  font-size: 11px;
-  letter-spacing: 0.04em;
-  white-space: nowrap;
+/* 名称、滑杆、数值排成一行，和 world-kit 的 Slider 一样。 */
+.experience-freebar .experience-freebar-field > div:first-child > strong {
+  grid-row: 1;
+  grid-column: 3;
 }
 
-.experience-freebar .experience-freebar-field strong {
-  color: var(--freebar-accent, var(--world-accent, #e8c27a));
-  font-family: var(--mono, monospace);
-  font-variant-numeric: tabular-nums;
-  font-weight: 600;
-  font-size: 12px;
+.experience-freebar .experience-freebar-field > div:first-child + input[type='range'] {
+  grid-row: 1;
+  grid-column: 2;
+}
+
+.experience-freebar .experience-freebar-field > div > span,
+.experience-freebar .experience-freebar-field > span:first-child {
+  color: var(--bar-quiet);
+  font-size: 13px;
+  letter-spacing: normal;
   white-space: nowrap;
 }
 
 /* 变化中的数值必须等宽，否则读数跳一下整个栏都在抖 */
-.experience-freebar [class*='field'] strong,
-.experience-freebar [class*='field'] b {
-  font-family: var(--mono, monospace);
+.experience-freebar .experience-freebar-main [class*='field'] :is(strong, b) {
+  color: var(--wk-ink);
+  font: 600 13px/1.4 var(--wk-font);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 /* 字段内提示、刻度：整行 */
@@ -396,9 +307,9 @@
 .experience-freebar .experience-freebar-field [class*='ticks'],
 .experience-freebar .experience-freebar-field [class*='note'] {
   grid-column: 1 / -1;
-  color: rgba(248, 244, 236, 0.45);
-  font-size: 10px;
-  line-height: 1.35;
+  color: color-mix(in srgb, var(--wk-ink) 62%, transparent);
+  font-size: 12px;
+  line-height: 1.4;
 }
 
 /* 字段内第二组按钮（站点/预设）：整行横滑 */
@@ -443,51 +354,20 @@
   overflow: visible;
 }
 
-/*
- * 分段控件：2～3 项的模式/视角切换的标准形态（>3 个实体才走 rail）。
- * 一个薄框胶囊；选中项是主题色淡底 + 主题色文字（次色），不做实心。
- */
+/* 分段控件：2～3 项的模式 / 视角切换（>3 个实体才走 rail），长得和 Tabs 一样。 */
 .experience-freebar-seg {
   display: inline-flex;
   flex: 0 0 auto;
   gap: 2px;
   padding: 3px;
   align-items: center;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.07);
-}
-
-.experience-freebar-seg button {
-  display: inline-flex;
-  min-height: 32px;
-  padding: 0 14px;
-  align-items: center;
-  gap: 6px;
-  color: rgba(255, 255, 255, 0.72);
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
-  font-size: 12px;
-  font-weight: 500;
-  cursor: pointer;
-  white-space: nowrap;
+  border-radius: 34px;
+  background: var(--bar-fill);
 }
 
 .experience-freebar-seg button svg {
-  width: 14px;
-  height: 14px;
-}
-
-.experience-freebar-seg button.is-active {
-  /* 次色（选中态）= 主题色淡底 + 主题色文字；主色（实心主题色）只给唯一主操作 */
-  color: var(--freebar-accent, var(--world-accent, #e8c27a));
-  background: color-mix(
-    in srgb,
-    var(--freebar-accent, var(--world-accent, #e8c27a)) 16%,
-    transparent
-  );
-  font-weight: 600;
+  width: 16px;
+  height: 16px;
 }
 
 /*
@@ -500,11 +380,11 @@
   width: 100%;
   min-width: 0;
   flex: 0 0 auto;
-  gap: 0;
+  gap: 2px;
   overflow-x: auto;
   overflow-y: hidden;
-  align-items: stretch;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  align-items: center;
+  justify-content: safe center;
   overscroll-behavior-inline: contain;
   scrollbar-width: none;
   touch-action: pan-x;
@@ -515,182 +395,80 @@
 }
 
 .experience-freebar-tabs button {
-  position: relative;
-  display: inline-flex;
+  flex: 0 0 auto;
   min-width: max-content;
-  min-height: 36px;
-  flex: 1 0 auto;
-  padding: 0 14px;
-  align-items: center;
-  justify-content: center;
-  color: rgba(248, 244, 236, 0.5);
-  border: 0;
-  background: transparent;
-  cursor: pointer;
-  font-size: 12px;
-  font-weight: 500;
-  white-space: nowrap;
-}
-
-.experience-freebar-tabs button::after {
-  position: absolute;
-  right: 14px;
-  bottom: 0;
-  left: 14px;
-  height: 2px;
-  border-radius: 999px 999px 0 0;
-  background: transparent;
-  content: '';
-}
-
-.experience-freebar-tabs button.is-active {
-  color: var(--freebar-accent, var(--world-accent, #e8c27a));
-  font-weight: 600;
-}
-
-.experience-freebar-tabs button.is-active::after {
-  background: currentColor;
-}
-
-.experience-freebar-tabs button:focus-visible {
-  z-index: 1;
-  outline: 2px solid color-mix(
-    in srgb,
-    var(--freebar-accent, var(--world-accent, #e8c27a)) 70%,
-    white
-  );
-  outline-offset: -3px;
 }
 
 /*
- * Freebar 内所有可点按钮的默认胶囊。
- * 任何嵌套层的裸 <button>（如手写「清空」）都必须吃到这套，
- * 禁止掉回浏览器原生白底 + 浅色字（白底白字）。
- * Tab / 分段控件 / 播放钮在后面用更高优先级覆盖。
+ * Freebar 内所有按钮共用一套：没有描边，淡底，选中时底色加深、文字用强调色。
+ * 选择器写得比世界里的私有样式更具体，世界不用（也不能）再画一套。
  */
 .experience-freebar button {
   -webkit-appearance: none;
   appearance: none;
 }
 
-.experience-freebar button:not(.experience-freebar-play):not(.experience-freebar-summary):not(.experience-freebar-tabs button),
-.experience-freebar .experience-freebar-actions button,
-.experience-freebar-main > button:not(.experience-freebar-play):not(.experience-freebar-summary),
-.experience-freebar-primary > button:not(.experience-freebar-play):not(.experience-freebar-summary),
-.experience-freebar-secondary button:not(.experience-freebar-play):not(.experience-freebar-summary),
-.experience-freebar-secondary .experience-freebar-reset,
-.experience-freebar-secondary .experience-freebar-story,
-/* Nested chips / presets / tool groups (not only direct children). */
-.experience-freebar [class*='chips'] > button,
-.experience-freebar [class*='presets'] > button,
-.experience-freebar [class*='-tools'] > button,
-.experience-freebar [class*='-actions'] > button,
-.experience-freebar [class*='-wrap'] > button,
-.experience-freebar [role='group']:not(.experience-freebar-seg):not(.experience-freebar-tabs) > button {
+.experience-freebar .experience-freebar-main :is(.experience-freebar-primary, .experience-freebar-secondary)
+  button:not(.experience-freebar-play, .experience-freebar-summary) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  min-height: 36px;
-  padding: 0 14px;
-  color: rgba(248, 244, 236, 0.92);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.06);
-  font-size: 12px;
+  gap: 7px;
+  min-height: 38px;
+  padding: 0 13px;
+  color: color-mix(in srgb, var(--wk-ink) 90%, transparent);
+  border: 0;
+  border-radius: 32px;
+  background: var(--bar-fill);
+  box-shadow: none;
+  font-family: var(--wk-font);
+  font-size: 13px;
   font-weight: 500;
+  font-style: normal;
+  line-height: 1.2;
+  letter-spacing: normal;
+  text-decoration: none;
   cursor: pointer;
   white-space: nowrap;
+  transition: background .19s, color .19s;
 }
 
-.experience-freebar button:not(.experience-freebar-play):not(.experience-freebar-summary):hover,
-.experience-freebar .experience-freebar-actions button:hover,
-.experience-freebar-main > button:not(.experience-freebar-play):not(.experience-freebar-summary):hover,
-.experience-freebar-primary > button:not(.experience-freebar-play):not(.experience-freebar-summary):hover,
-.experience-freebar-secondary button:not(.experience-freebar-play):not(.experience-freebar-summary):hover,
-.experience-freebar-secondary .experience-freebar-reset:hover,
-.experience-freebar-secondary .experience-freebar-story:hover,
-.experience-freebar [class*='chips'] > button:hover,
-.experience-freebar [class*='presets'] > button:hover,
-.experience-freebar [class*='-tools'] > button:hover,
-.experience-freebar [class*='-actions'] > button:hover,
-.experience-freebar [class*='-wrap'] > button:hover,
-.experience-freebar [role='group']:not(.experience-freebar-seg):not(.experience-freebar-tabs) > button:hover {
-  border-color: color-mix(
-    in srgb,
-    var(--freebar-accent, var(--world-accent, #e8c27a)) 55%,
-    white
-  );
-  background: rgba(255, 255, 255, 0.1);
+/* 分段和分类里的按钮没有自己的底；选中的那个才有。 */
+.experience-freebar .experience-freebar-main :is(.experience-freebar-seg, .experience-freebar-tabs)
+  button:not(.experience-freebar-play, .experience-freebar-summary) {
+  min-height: 34px;
+  background: transparent;
 }
 
-/* Reassert specialized chrome after the nested-chip baseline. */
-.experience-freebar-seg button {
-  border: 0 !important;
-  background: transparent !important;
-  color: rgba(255, 255, 255, 0.72) !important;
-  border-radius: 10px;
-  min-height: 32px;
-  padding: 0 12px;
+.experience-freebar .experience-freebar-main :is(.experience-freebar-primary, .experience-freebar-secondary)
+  button:not(.experience-freebar-play, .experience-freebar-summary):is(.is-active, .is-on, .active, [aria-pressed='true'], [aria-selected='true']) {
+  color: var(--wk-accent);
+  background: var(--bar-fill-on);
 }
 
-.experience-freebar-seg button.is-active {
-  color: var(--freebar-accent, var(--world-accent, #e8c27a)) !important;
-  background: color-mix(
-    in srgb,
-    var(--freebar-accent, var(--world-accent, #e8c27a)) 16%,
-    transparent
-  ) !important;
-  font-weight: 600;
+/* 唯一主操作：实心强调色。 */
+.experience-freebar .experience-freebar-main :is(.experience-freebar-primary, .experience-freebar-secondary)
+  button.is-accent:not(.experience-freebar-play, .experience-freebar-summary, [class*='replay'], [class*='story-btn']) {
+  color: #15110e;
+  background: var(--wk-accent);
+  font-weight: 620;
 }
 
-.experience-freebar-tabs button {
-  position: relative;
-  border: 0 !important;
-  background: transparent !important;
-  color: rgba(248, 244, 236, 0.5) !important;
-  border-radius: 0 !important;
-  min-height: 36px;
-  padding: 0 14px;
-  box-shadow: none !important;
+@media (hover: hover) {
+  .experience-freebar .experience-freebar-main :is(.experience-freebar-primary, .experience-freebar-secondary)
+    button:not(.experience-freebar-play, .experience-freebar-summary, .is-accent):hover {
+    background: var(--bar-fill-on);
+  }
 }
 
-.experience-freebar-tabs button.is-active {
-  color: var(--freebar-accent, var(--world-accent, #e8c27a)) !important;
-  background: transparent !important;
-  font-weight: 600;
+.experience-freebar :focus-visible {
+  outline: 2px solid var(--wk-accent);
+  outline-offset: 2px;
 }
 
-/* Shared selected chip (worlds often use .is-active / .is-on without private CSS). */
-.experience-freebar [class*='chips'] > button.is-active,
-.experience-freebar [class*='chips'] > button.is-on,
-.experience-freebar [class*='presets'] > button.is-active,
-.experience-freebar [class*='presets'] > button.is-on,
-.experience-freebar [role='group']:not(.experience-freebar-seg):not(.experience-freebar-tabs) > button.is-active,
-.experience-freebar [role='group']:not(.experience-freebar-seg):not(.experience-freebar-tabs) > button.is-on {
-  color: var(--freebar-accent, var(--world-accent, #e8c27a));
-  border-color: color-mix(
-    in srgb,
-    var(--freebar-accent, var(--world-accent, #e8c27a)) 45%,
-    transparent
-  );
-  background: color-mix(
-    in srgb,
-    var(--freebar-accent, var(--world-accent, #e8c27a)) 16%,
-    transparent
-  );
-  font-weight: 600;
-}
-
-/* 唯一主操作可使用主题实心色；故事入口保持中性 */
-.experience-freebar .experience-freebar-actions button.is-accent:not([class*='replay']):not([class*='story-btn']),
-.experience-freebar-main > button.is-accent:not([class*='replay']):not([class*='story-btn']),
-.experience-freebar-primary > button.is-accent:not([class*='replay']):not([class*='story-btn']),
-.experience-freebar-secondary > button.is-accent:not([class*='replay']):not([class*='story-btn']) {
-  color: #12141a;
-  border-color: var(--freebar-accent, var(--world-accent, #e8c27a));
-  background: var(--freebar-accent, var(--world-accent, #e8c27a));
-  font-weight: 600;
+.experience-freebar button:disabled {
+  opacity: .4;
+  cursor: default;
 }
 
 /* freebar 内说明字：弱化，不抢主体 */
@@ -699,8 +477,8 @@
 .experience-freebar .experience-freebar-hint {
   flex: 1 1 100%;
   margin: 0;
-  color: rgba(248, 244, 236, 0.48);
-  font-size: 11px;
+  color: color-mix(in srgb, var(--wk-ink) 62%, transparent);
+  font-size: 12px;
   line-height: 1.4;
   text-align: center;
 }
@@ -709,6 +487,7 @@
   /* 展开后最多半屏；超出的内容只在次级托盘内部纵向浏览 */
   .experience-freebar {
     max-height: min(50dvh, 340px);
+    padding-bottom: max(12px, calc(env(safe-area-inset-bottom, 0px) - 4px));
   }
 
   .experience-freebar.has-freebar-disclosure {
@@ -716,7 +495,7 @@
     padding:
       4px
       max(14px, env(safe-area-inset-right, 0px))
-      max(8px, calc(env(safe-area-inset-bottom, 0px) - 8px))
+      max(12px, calc(env(safe-area-inset-bottom, 0px) - 4px))
       max(14px, env(safe-area-inset-left, 0px));
     overflow: visible;
     background: transparent;
@@ -729,11 +508,11 @@
     box-sizing: border-box;
     align-items: stretch;
     --experience-freebar-mobile-cap: min(
-      calc(50dvh - max(8px, calc(env(safe-area-inset-bottom, 0px) - 8px)) - 6px),
+      calc(50dvh - max(12px, calc(env(safe-area-inset-bottom, 0px) - 4px)) - 6px),
       318px
     );
     max-height: min(
-      calc(50dvh - max(8px, calc(env(safe-area-inset-bottom, 0px) - 8px)) - 4px),
+      calc(50dvh - max(12px, calc(env(safe-area-inset-bottom, 0px) - 4px)) - 4px),
       320px
     );
     overflow: hidden;
@@ -819,7 +598,8 @@
     height: 40px !important;
     padding: 0 !important;
     justify-content: center;
-    border-radius: 12px !important;
+    border-radius: 50% !important;
+    background: var(--bar-fill) !important;
   }
 
   .experience-freebar-primary > .experience-freebar-summary .experience-freebar-summary-more,
@@ -830,20 +610,6 @@
   .experience-freebar-primary > .experience-freebar-summary svg {
     width: 16px !important;
     height: 16px !important;
-  }
-
-  .experience-freebar-play,
-  .experience-freebar button.experience-freebar-play {
-    width: 38px !important;
-    height: 38px !important;
-    min-width: 38px !important;
-    min-height: 38px !important;
-    max-width: 38px !important;
-  }
-
-  .experience-freebar-play svg {
-    width: 18px !important;
-    height: 18px !important;
   }
 
   /* 展开的托盘在主行下方滚动；主行始终可见，不需要 sticky 开关 */
@@ -889,11 +655,11 @@
     box-sizing: border-box;
     align-items: stretch;
     --experience-freebar-mobile-cap: min(
-      calc(50dvh - max(8px, calc(env(safe-area-inset-bottom, 0px) - 8px)) - 6px),
+      calc(50dvh - max(12px, calc(env(safe-area-inset-bottom, 0px) - 4px)) - 6px),
       318px
     );
     max-height: min(
-      calc(50dvh - max(8px, calc(env(safe-area-inset-bottom, 0px) - 8px)) - 6px),
+      calc(50dvh - max(12px, calc(env(safe-area-inset-bottom, 0px) - 4px)) - 6px),
       318px
     );
     overflow: hidden;
@@ -912,20 +678,7 @@
     justify-content: center;
   }
 
-  /* 手机统一字阶：视觉保持紧凑，触控命中由控件 padding 补足 */
-  .experience-freebar-primary > button,
-  .experience-freebar-secondary > button {
-    min-height: 36px;
-    font-size: 12px;
-  }
-
   /* 分段控件手机收紧一号，给主行省地方；图标让位给文字 */
-  .experience-freebar-seg button {
-    min-height: 34px;
-    padding: 0 10px;
-    font-size: 12px;
-  }
-
   .experience-freebar-seg button svg {
     display: none;
   }
@@ -1053,56 +806,47 @@
   cursor: ew-resize;
 }
 
-[class*='freebar'] input[type='range']::-webkit-slider-runnable-track {
-  height: 3px;
-  border: 0;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.24);
+/* 走过的那段填强调色；--filled 由 Freebar 写入。 */
+.experience-freebar .experience-freebar-main input[type='range'] {
+  height: 22px;
+  border-radius: 0;
+  background: transparent;
+  --track: linear-gradient(90deg, var(--wk-accent) var(--filled, 0%), color-mix(in srgb, var(--wk-ink) 26%, transparent) var(--filled, 0%));
 }
 
-[class*='freebar'] input[type='range']::-webkit-slider-thumb {
-  width: 15px;
-  height: 15px;
-  margin-top: -6px;
+.experience-freebar .experience-freebar-main input[type='range']::-webkit-slider-runnable-track {
+  height: 3px;
+  border: 0;
+  border-radius: 5px;
+  background: var(--track);
+}
+
+.experience-freebar .experience-freebar-main input[type='range']::-webkit-slider-thumb {
+  width: 14px;
+  height: 14px;
+  margin-top: -5.5px;
   -webkit-appearance: none;
   appearance: none;
-  border: 2px solid rgba(255, 255, 255, 0.92);
+  border: 0;
   border-radius: 50%;
-  background: #fff;
-  box-shadow:
-    0 0 0 3px rgba(255, 255, 255, 0.2),
-    0 2px 10px rgba(0, 0, 0, 0.4);
+  background: var(--wk-accent);
+  box-shadow: 0 0 0 5px var(--bar-fill-on);
 }
 
-[class*='freebar'] input[type='range']::-moz-range-track {
+.experience-freebar .experience-freebar-main input[type='range']::-moz-range-track {
   height: 3px;
   border: 0;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.24);
+  border-radius: 5px;
+  background: var(--track);
 }
 
-[class*='freebar'] input[type='range']::-moz-range-thumb {
-  width: 15px;
-  height: 15px;
-  border: 2px solid rgba(255, 255, 255, 0.92);
+.experience-freebar .experience-freebar-main input[type='range']::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border: 0;
   border-radius: 50%;
-  background: #fff;
-  box-shadow:
-    0 0 0 3px rgba(255, 255, 255, 0.2),
-    0 2px 10px rgba(0, 0, 0, 0.4);
-}
-
-[class*='freebar'] input[type='range']:focus-visible {
-  outline: 2px solid rgba(255, 209, 102, 0.65);
-  outline-offset: 3px;
-}
-
-[class*='freebar'] input[type='range']:focus-visible::-webkit-slider-runnable-track {
-  background: rgba(255, 255, 255, 0.34);
-}
-
-[class*='freebar'] input[type='range']:focus-visible::-moz-range-track {
-  background: rgba(255, 255, 255, 0.34);
+  background: var(--wk-accent);
+  box-shadow: 0 0 0 5px var(--bar-fill-on);
 }
 
 /*
@@ -1123,9 +867,8 @@
     padding-bottom: 4px;
   }
 
-  .experience-freebar[data-freebar-mobile-density='comfortable'] .experience-freebar-primary > button,
-  .experience-freebar[data-freebar-mobile-density='comfortable'] .experience-freebar-secondary > button,
-  .experience-freebar[data-freebar-mobile-density='comfortable'] .experience-freebar-seg button {
+  .experience-freebar[data-freebar-mobile-density='comfortable'] .experience-freebar-main :is(.experience-freebar-primary, .experience-freebar-secondary)
+    button:not(.experience-freebar-play, .experience-freebar-summary) {
     min-height: 40px;
   }
 
@@ -1141,7 +884,6 @@
     width: 18px;
     height: 18px;
     margin-top: -7px;
-    box-shadow: 0 2px 9px rgba(0, 0, 0, 0.42);
   }
 
   .experience-freebar[data-freebar-mobile-density='comfortable'] input[type='range']::-moz-range-track {
@@ -1151,7 +893,6 @@
   .experience-freebar[data-freebar-mobile-density='comfortable'] input[type='range']::-moz-range-thumb {
     width: 18px;
     height: 18px;
-    box-shadow: 0 2px 9px rgba(0, 0, 0, 0.42);
   }
 }
 

@@ -4,13 +4,8 @@
 	overflow: hidden;
 	color: #efdfed;
 	background: radial-gradient(ellipse at 58% 45%, #21192c 0%, #100f1d 48%, #070812 100%);
-	--experience-panel-surface: rgba(23, 20, 34, 0.96);
-	--experience-panel-border: rgba(219, 190, 223, 0.22);
-	--experience-panel-shadow: 0 12px 36px #0005;
-	--experience-panel-radius: 18px;
 	--freebar-accent: #e1abc4;
 	--freebar-ink: #f4e6ef;
-	--freebar-text-shadow: none;
 	animation: fly-neural-enter 0.5s ease-out;
 }
 .fly-neural-stage {

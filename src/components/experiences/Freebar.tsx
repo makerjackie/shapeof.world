@@ -41,6 +41,26 @@ type FreebarTab<T extends string> = {
   label: string
 }
 
+/** The part of a slider already passed is drawn in the accent colour, as in the new worlds. */
+function paintSlider(input: HTMLInputElement) {
+  const min = Number(input.min || 0)
+  const max = Number(input.max || 100)
+  const share = `${((Number(input.value) - min) / (max - min || 1)) * 100}%`
+  if (input.style.getPropertyValue('--filled') !== share) input.style.setProperty('--filled', share)
+}
+
+/**
+ * How much of the bottom the bar takes. Worlds place their readouts from this and count
+ * on 8px under the bar, so a bar that floats higher reports the difference too.
+ */
+function barRoom(main: HTMLElement) {
+  const gap = main.parentElement ? parseFloat(window.getComputedStyle(main.parentElement).paddingBottom) : NaN
+  return Math.round(main.getBoundingClientRect().height + Math.max(0, (gap || 8) - 8))
+}
+
+const isSliderPaint = (record: MutationRecord) =>
+  record.attributeName === 'style' && record.target instanceof HTMLInputElement
+
 type FreebarTabsProps<T extends string> = {
   activeId: T
   ariaLabel: string
@@ -321,7 +341,9 @@ export function Freebar({
     publishCount()
     const resizeObserver = new ResizeObserver(scheduleCount)
     resizeObserver.observe(primary)
-    const mutationObserver = new MutationObserver(scheduleCount)
+    const mutationObserver = new MutationObserver((records) => {
+      if (records.length === 0 || !records.every(isSliderPaint)) scheduleCount()
+    })
     mutationObserver.observe(primary, {
       attributes: true,
       childList: true,
@@ -336,6 +358,24 @@ export function Freebar({
     }
   }, [ariaLabel, primaryBudget])
 
+  /** React writes a controlled slider's value back to its attribute, so playback repaints it too. */
+  useEffect(() => {
+    const root = rootRef.current
+    if (!root) return
+    const paintAll = () => root.querySelectorAll<HTMLInputElement>("input[type='range']").forEach(paintSlider)
+    const onInput = (event: Event) => {
+      if (event.target instanceof HTMLInputElement && event.target.type === 'range') paintSlider(event.target)
+    }
+    paintAll()
+    root.addEventListener('input', onInput)
+    const observer = new MutationObserver((records) => { if (records.length > 0) paintAll() })
+    observer.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ['value', 'min', 'max'] })
+    return () => {
+      root.removeEventListener('input', onInput)
+      observer.disconnect()
+    }
+  }, [])
+
   /**
    * Publish the bar's real height so passive readouts can sit above it.
    */
@@ -345,7 +385,7 @@ export function Freebar({
     const stage = element.closest<HTMLElement>('.experience-stage') ?? document.documentElement
     let last = -1
     const publish = () => {
-      const height = Math.round(element.getBoundingClientRect().height)
+      const height = barRoom(element)
       if (Math.abs(height - last) < 2) return
       last = height
       stage.style.setProperty('--experience-freebar-height', `${height}px`)
@@ -381,7 +421,7 @@ export function Freebar({
     const publish = () => {
       stage.style.setProperty(
         '--experience-freebar-height',
-        `${Math.round(element.getBoundingClientRect().height)}px`,
+        `${barRoom(element)}px`,
       )
     }
     publish()

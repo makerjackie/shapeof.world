@@ -197,108 +197,9 @@
   color: rgba(203, 213, 225, 0.8);
   font-variant-numeric: tabular-nums;
 }
-
-/* Slider tracks and thumbs — colored per semantic */
-.bf-slider input[type='range'] {
-  width: 100px;
-  height: 4px;
-  appearance: none;
-  -webkit-appearance: none;
-  border-radius: 2px;
-  outline: none;
-  cursor: pointer;
-}
-
-/* Separation — yellow */
-.bf-slider--sep input[type='range'] {
-  background: rgba(255, 209, 102, 0.25);
-}
-.bf-slider--sep input[type='range']::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: var(--bf-yellow);
-  border: 2px solid rgba(0, 0, 0, 0.4);
-  box-shadow: 0 0 6px rgba(255, 209, 102, 0.5);
-}
-.bf-slider--sep input[type='range']::-moz-range-thumb {
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: var(--bf-yellow);
-  border: 2px solid rgba(0, 0, 0, 0.4);
-  box-shadow: 0 0 6px rgba(255, 209, 102, 0.5);
-}
 .bf-slider--sep .bf-slider-label { color: var(--bf-yellow); }
-
-/* Alignment — cyan */
-.bf-slider--ali input[type='range'] {
-  background: rgba(77, 208, 225, 0.25);
-}
-.bf-slider--ali input[type='range']::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: var(--bf-cyan);
-  border: 2px solid rgba(0, 0, 0, 0.4);
-  box-shadow: 0 0 6px rgba(77, 208, 225, 0.5);
-}
-.bf-slider--ali input[type='range']::-moz-range-thumb {
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: var(--bf-cyan);
-  border: 2px solid rgba(0, 0, 0, 0.4);
-  box-shadow: 0 0 6px rgba(77, 208, 225, 0.5);
-}
 .bf-slider--ali .bf-slider-label { color: var(--bf-cyan); }
-
-/* Cohesion — purple */
-.bf-slider--coh input[type='range'] {
-  background: rgba(177, 92, 255, 0.25);
-}
-.bf-slider--coh input[type='range']::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: var(--bf-purple);
-  border: 2px solid rgba(0, 0, 0, 0.4);
-  box-shadow: 0 0 6px rgba(177, 92, 255, 0.5);
-}
-.bf-slider--coh input[type='range']::-moz-range-thumb {
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: var(--bf-purple);
-  border: 2px solid rgba(0, 0, 0, 0.4);
-  box-shadow: 0 0 6px rgba(177, 92, 255, 0.5);
-}
 .bf-slider--coh .bf-slider-label { color: var(--bf-purple); }
-
-/* Vision — neutral */
-.bf-slider--vis input[type='range'] {
-  background: rgba(255, 255, 255, 0.15);
-}
-.bf-slider--vis input[type='range']::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: #e2e8f0;
-  border: 2px solid rgba(0, 0, 0, 0.4);
-  box-shadow: 0 0 6px rgba(255, 255, 255, 0.3);
-}
-.bf-slider--vis input[type='range']::-moz-range-thumb {
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: #e2e8f0;
-  border: 2px solid rgba(0, 0, 0, 0.4);
-  box-shadow: 0 0 6px rgba(255, 255, 255, 0.3);
-}
 
 /* Buttons */
 .bf-btn-row {
@@ -434,7 +335,6 @@
     gap: 10px;
     padding: 10px 14px;
   }
-  .bf-slider input[type='range'] { width: 80px; }
   .bf-presets { flex-wrap: nowrap !important; justify-content: flex-start; }
 }
 
@@ -476,9 +376,6 @@
   display: grid; grid-template-columns: auto 1fr auto; gap: 6px 8px; align-items: center;
   flex: 0 0 160px; min-width: 140px; max-width: 210px; color: rgba(226,232,240,.75); font-size: 11px;
 }
-.bf-freebar-field input[type="range"] {
-  width: 100%; height: 20px; margin: 0; appearance: none; background: transparent; cursor: ew-resize; accent-color: var(--world-accent, #ffd166);
-}
 .bf-freebar-field b { font-variant-numeric: tabular-nums; font-weight: 700; color: var(--world-accent, #ffd166); white-space: nowrap; }
 @media (max-width: 720px) {
   .bf-freebar-main { width: 100%; }
@@ -488,18 +385,4 @@
     max-width: none;
   }
   .bf-presets { flex-wrap: nowrap !important; justify-content: flex-start; }
-}
-
-/* Phones: the flock fills the whole stage, so each story caption gets a soft dark backing. */
-@media (max-width: 720px) {
-  .bf-experience.is-story .guide-stage-copy::before {
-    content: '';
-    position: absolute;
-    z-index: -1;
-    inset: -16px -12px -14px;
-    border-radius: 26px;
-    background: rgba(2, 2, 6, 0.78);
-    filter: blur(13px);
-    pointer-events: none;
-  }
 }

@@ -14,22 +14,26 @@ export function useProgressVisible(active = true) {
   return active && visible
 }
 
+/** Below this there is nothing worth counting yet, and "0.0 MB" only looks stuck. */
+const COUNT_FROM_BYTES = 50_000
+
+/** One line: what is happening, a short bar, and how much has arrived once that is known. */
 export function WorldLoadProgress({ loaded, total, label }: LoadProgress & { label: string }) {
   const { t } = useI18n()
   const known = total !== undefined && total > 0
   const ratio = known ? Math.min(1, Math.max(0, loaded / total)) : undefined
-  const values = { loaded: (loaded / 1_000_000).toFixed(2), total: ((total ?? 0) / 1_000_000).toFixed(2) }
+  const values = { loaded: (loaded / 1_000_000).toFixed(1), total: ((total ?? 0) / 1_000_000).toFixed(1) }
   return (
     <div className="world-load-progress" data-loaded={loaded} data-total={total}>
-      <div className="world-load-progress-caption">
-        <span>{label}</span>
-        <span className="world-load-progress-bytes">{t(known ? 'experience.progress.bytesTotal' : 'experience.progress.bytes', values)}</span>
-      </div>
+      <span className="world-load-progress-label">{label}</span>
       <div className={`world-load-progress-track${known ? '' : ' is-indeterminate'}`} role="progressbar"
         aria-label={label} aria-valuemin={known ? 0 : undefined} aria-valuemax={known ? total : undefined}
         aria-valuenow={known ? Math.min(loaded, total) : undefined}>
         <span style={ratio === undefined ? undefined : { transform: `scaleX(${ratio})` }} />
       </div>
+      {loaded >= COUNT_FROM_BYTES && (
+        <span className="world-load-progress-bytes">{t(known ? 'experience.progress.bytesTotal' : 'experience.progress.bytes', values)}</span>
+      )}
     </div>
   )
 }
@@ -57,7 +61,7 @@ export function WorldLoadProgressProvider({ children }: { children: ReactNode })
   return (
     <AssetProgressContext.Provider value={report}>
       {children}
-      {visible && <div className="world-load-progress-overlay">
+      {visible && <div className="world-note wk-glass is-inside">
         <WorldLoadProgress loaded={loaded} total={total} label={entries.at(-1)?.label ?? t('experience.progress.assets')} />
       </div>}
     </AssetProgressContext.Provider>

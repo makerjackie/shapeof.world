@@ -1,13 +1,6 @@
 .ftm-world {
-  --experience-panel-surface: rgba(8, 13, 11, 0.9);
-  --experience-panel-border: rgba(217, 181, 108, 0.22);
-  --experience-panel-shadow: 0 14px 38px rgba(0, 0, 0, 0.5);
-  --experience-panel-blur: 18px;
-  --experience-panel-saturation: 1.1;
-  --experience-panel-radius: 14px;
   --freebar-accent: #d9b56c;
   --freebar-ink: rgba(244, 236, 218, 0.92);
-  --freebar-text-shadow: none;
   --ftm-cream: #f4ecda;
   --ftm-gold: #d9b56c;
   position: absolute;

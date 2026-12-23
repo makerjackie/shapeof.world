@@ -226,15 +226,13 @@
 }
 
 /* Guide captions sit in the empty sky above the city, on a dark plate, instead of over the controls. */
+.pg-world { --guide-stage-shade: none; }
 .pg-world .guide-stage-copy {
   --guide-stage-top: 228px;
-  --guide-stage-bottom: auto;
   --guide-stage-left: auto;
   --guide-stage-right: calc(60px + max(0px, (100vw - 1676px) / 2));
   --guide-stage-width: 300px;
-  --guide-stage-translate: none;
   --guide-stage-text-shadow: none;
-  text-align: left;
   padding: 14px 16px 15px;
   background: var(--pg-float);
   -webkit-backdrop-filter: blur(12px);

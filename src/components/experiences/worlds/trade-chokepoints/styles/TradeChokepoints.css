@@ -8,14 +8,6 @@
   --choke-shut: #e55642;
   --choke-ink: #f4ead8;
   --freebar-accent: var(--choke-amber);
-  --experience-panel-surface:
-    linear-gradient(160deg, rgba(10, 16, 18, 0.62), rgba(2, 6, 10, 0.58));
-  --experience-panel-border: rgba(236, 178, 79, 0.22);
-  --experience-panel-shadow:
-    0 14px 38px rgba(0, 0, 0, 0.48),
-    inset 0 1px 0 rgba(236, 178, 79, 0.1);
-  --experience-panel-blur: 22px;
-  --experience-panel-saturation: 1.15;
   background: #02060a;
 }
 
@@ -296,11 +288,9 @@
   }
 }
 
-/* 故事进行时：读数移到左上，只留大字和两格关键账；没关任何闸门时整个收起 */
+/* 故事进行时：读数留在左下，只留大字和两格关键账；没关任何闸门时整个收起 */
 .choke-experience.is-story .choke-readout {
-  top: max(84px, var(--experience-safe-top, 78px));
-  bottom: auto;
-  width: min(520px, calc(100% - 56px));
+  width: min(520px, calc(50% - 160px));
 }
 
 .choke-experience.is-story .choke-readout.is-idle,
@@ -315,7 +305,7 @@
 
 /* —— 自由底栏 —— */
 .choke-experience .experience-freebar-main {
-  width: min(940px, 100%);
+  max-width: min(940px, 100%);
 }
 
 .choke-tray {
@@ -546,8 +536,7 @@
 
   /* Story chapters keep their caption in the top band, so the readout stays above the story bar. */
   .choke-experience.is-story .choke-readout {
-    top: auto;
-    bottom: calc(var(--choke-dock, 72px) + 6px);
+    width: calc(100% - 36px);
   }
 
   .choke-experience.is-story .choke-hero-value { font-size: 32px; }

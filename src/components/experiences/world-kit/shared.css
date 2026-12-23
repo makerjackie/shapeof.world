@@ -1,0 +1,25 @@
+/* What every world shares: ink, accent, glass, the kicker line and the main button.
+   New worlds get it from `.wk`; world-kit.css adds their layout. Older worlds get it
+   from the story (GuideTour), the control bar (Freebar) and the loading note, and can
+   use the --wk-* colours for panels of their own.
+   Lengths in cqw / cqh follow the stage, or the window where there is no stage frame. */
+:is(.experience-page, .wk, .guide-tour, .experience-freebar, .world-note) {
+  --wk-ink: #fbfbf8;
+  --wk-soft: #d5dce4;
+  --wk-accent: var(--world-accent, #ffb468);
+  --wk-rule: rgba(209, 227, 255, .21);
+  --wk-glass: linear-gradient(130deg, #151f2acf, #090e17d6);
+  --wk-glass-shadow: 0 7px 36px #01040a36, inset 0 1px #e1f2ff08;
+  --wk-font: var(--sans, system-ui), 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --wk-top: var(--experience-safe-top, 66px);
+  --wk-edge: clamp(24px, 3.9cqw, 92px);
+  --wk-rail: calc(env(safe-area-inset-bottom, 0px) + clamp(22px, 4.1cqh, 58px));
+}
+.wk-glass { background: var(--wk-glass); border: 1px solid var(--wk-rule); box-shadow: var(--wk-glass-shadow); backdrop-filter: blur(22px) saturate(135%); }
+:is(.wk, .guide-tour) .wk-kicker { display: flex; align-items: center; gap: 13px; color: var(--wk-accent); font-size: 12px; font-weight: 580; letter-spacing: .12em; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.wk-kicker::before { content: ''; width: 30px; height: 2px; flex: none; background: currentColor; }
+:is(.wk, .guide-tour) .wk-action { min-height: 44px; }
+:is(.wk, .guide-tour) .wk-action svg { color: var(--wk-accent); }
+:is(.wk, .guide-tour) .wk-action.is-primary { min-height: 48px; padding: 0 23px; border-radius: 30px; background: var(--wk-accent); color: #15110e; font-weight: 620; text-shadow: none; }
+:is(.wk, .guide-tour) .wk-action.is-primary svg { color: inherit; }
+:is(.wk, .guide-tour) .wk-round { width: 41px; height: 41px; flex: none; border-radius: 50%; }

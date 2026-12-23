@@ -266,6 +266,7 @@
 }
 
 /* Tour caption: readable from the back of a classroom, on a plate. */
+.rl-world { --guide-stage-shade: none; }
 .rl-world .guide-tour .guide-stage-copy {
 	padding: 12px 16px 14px;
 	border-radius: 12px;

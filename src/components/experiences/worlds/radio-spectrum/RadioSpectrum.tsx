@@ -336,7 +336,7 @@ export function RadioSpectrum({ controls }: { controls: ExperienceControls }) {
     const dockShown = Boolean(dockRect) && dockRect!.height > 4 && isVisible(dockElement)
     // Phone story chapters: the caption owns the top band and the readout sits above the slim story bar.
     const phoneStory = storyRef.current && rootRect.width < 720
-    const dockHeight = phoneStory ? 72 : dockShown ? Math.max(0, rootRect.bottom - dockRect!.top) + 12 : 22
+    const dockHeight = phoneStory ? 88 : dockShown ? Math.max(0, rootRect.bottom - dockRect!.top) + 12 : 22
     root.style.setProperty('--spec-dock', `${Math.round(dockHeight)}px`)
     const readout = readoutRef.current
     const readoutShown = Boolean(readout) && readout!.offsetHeight > 0 && isVisible(readout)

@@ -7,7 +7,7 @@ import { WorldLoadProgress } from './WorldLoadProgress'
 /** First paint for a world page: the poster is the LCP image, not a blank stage. It is on screen for a
  * moment, so wide screens get the 2560 px picture and not the 3200 px one. */
 export function ExperienceOpeningPoster({ world, progress }: { world: WorldExperience; progress?: LoadProgress }) {
-  const { t, worldText } = useI18n()
+  const { t } = useI18n()
   return (
     <div className="canvas-loading canvas-loading--poster">
       {world.poster && <picture>
@@ -23,9 +23,8 @@ export function ExperienceOpeningPoster({ world, progress }: { world: WorldExper
           decoding="async"
         />
       </picture>}
-      <div className="world-opening-status">
-        {progress ? <WorldLoadProgress {...progress} label={t('experience.opening')} /> :
-          <p className="world-opening-label">{t('experience.opening')} · {worldText(world, 'title')}</p>}
+      <div className="world-note wk-glass">
+        {progress ? <WorldLoadProgress {...progress} label={t('experience.opening')} /> : <p>{t('experience.opening')}</p>}
       </div>
     </div>
   )

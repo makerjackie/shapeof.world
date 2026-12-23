@@ -30,6 +30,8 @@ function reachesSharedFreebar(file: string, seen = new Set<string>()): boolean {
   seen.add(file)
 
   const source = readFileSync(file, 'utf8')
+  // New worlds take their controls from world-kit instead.
+  if (source.includes("from '~/components/experiences/world-kit")) return true
   if (
     source.includes('<Freebar')
     && /from ['"](?:~\/components\/experiences\/Freebar|\.\/Freebar|.*\/Freebar)['"]/.test(source)

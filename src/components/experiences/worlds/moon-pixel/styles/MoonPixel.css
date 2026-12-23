@@ -8,11 +8,6 @@
 .pixel-stage {
   --world-accent: #4dd0e1;
   --freebar-accent: #4dd0e1;
-  --experience-panel-surface: linear-gradient(180deg, rgba(10, 16, 20, 0.62), rgba(2, 3, 4, 0.60));
-  --experience-panel-border: rgba(77, 208, 225, 0.22);
-  --experience-panel-shadow: 0 24px 70px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.08);
-  --experience-panel-blur: 22px;
-  --experience-panel-saturation: 1.12;
   position: absolute;
   z-index: 1;
   inset: 0;
@@ -590,8 +585,8 @@
   .pixel-hud { top: 14px; right: 16px; left: 16px; }
   .pixel-hud-km,
   .pixel-hud-au { font-size: 17px; }
-  .pixel-scale-legend { bottom: 64px; left: 16px; font-size: 8px; }
-  .pixel-scale-legend-full { display: none; }
+  /* The map strip and the bar fill the bottom of a phone; the scale line has always been behind them. */
+  .pixel-scale-legend { display: none; }
   .pixel-nav { bottom: 4px; gap: 0; }
   .pixel-nav button { min-width: 26px; }
   .pixel-nav button span { display: none; }
@@ -669,11 +664,11 @@
   width: min(920px, calc(100vw - 28px));
   gap: 14px;
   padding: 9px 14px 10px;
-  border: 1px solid var(--experience-panel-border, rgba(77, 208, 225, .22));
+  border: 1px solid var(--wk-rule);
   border-radius: 14px;
-  background: var(--experience-panel-surface, rgba(8, 12, 16, .55));
+  background: var(--wk-glass);
   backdrop-filter: blur(14px);
-  box-shadow: var(--experience-panel-shadow, 0 18px 50px rgba(0, 0, 0, .5));
+  box-shadow: var(--wk-glass-shadow);
   transform: translateX(-50%);
 }
 

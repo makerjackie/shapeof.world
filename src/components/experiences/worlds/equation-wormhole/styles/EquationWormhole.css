@@ -5,12 +5,6 @@
   --world-accent: var(--ew-amber);
 
   /* 壳层面板材质：不透明近黑 + 一点暖边，与星空气质一致 */
-  --experience-panel-surface: rgba(10, 7, 12, 0.92);
-  --experience-panel-border: rgba(255, 178, 108, 0.16);
-  --experience-panel-shadow: 0 14px 40px rgba(0, 0, 0, 0.55);
-  --experience-panel-blur: 20px;
-  --experience-panel-saturation: 1.15;
-  --experience-panel-radius: 16px;
   --freebar-accent: var(--ew-amber);
   --freebar-ink: rgba(255, 246, 234, 0.94);
 }
@@ -259,17 +253,6 @@
   color: var(--ew-amber-hot);
 }
 
-/* 故事（高光）模式：舞台文字位置微调，避开黑洞口左下的视觉重心 */
-.ew-experience.is-story .guide-tour[data-guide-world='equation-wormhole'] .guide-stage-title {
-  max-width: 13em;
-  font-size: clamp(26px, 3vw, 44px);
-  line-height: 1.12;
-}
-.ew-experience.is-story .guide-tour[data-guide-world='equation-wormhole'] .guide-stage-body {
-  max-width: 30em;
-  margin-top: 12px;
-}
-
 @media (max-width: 720px) {
   .ew-plaque {
     left: 16px;
@@ -294,18 +277,4 @@
   pointer-events: none;
   transition: left 0.52s cubic-bezier(0.22, 0.9, 0.24, 1), top 0.52s cubic-bezier(0.22, 0.9, 0.24, 1),
     width 0.52s cubic-bezier(0.22, 0.9, 0.24, 1), opacity 0.3s ease 0.28s;
-}
-
-/* Phones: bright lines and formulas run under the story caption, so it gets a soft dark backing. */
-@media (max-width: 720px) {
-  .ew-experience.is-story .guide-stage-copy::before {
-    content: '';
-    position: absolute;
-    z-index: -1;
-    inset: -16px -12px -14px;
-    border-radius: 26px;
-    background: rgba(2, 3, 8, 0.74);
-    filter: blur(13px);
-    pointer-events: none;
-  }
 }

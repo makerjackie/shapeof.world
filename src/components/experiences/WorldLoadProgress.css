@@ -1,19 +1,38 @@
-.world-load-progress {
-  width: min(360px, calc(100vw - 64px));
-  color: rgba(245, 244, 238, .88);
-  font-size: 12px;
-  font-weight: 400;
-  letter-spacing: .02em;
-  line-height: 1.6;
+/* One quiet line, low in the middle where the controls will appear. The poster stays clear. */
+.world-note {
+  position: absolute;
+  z-index: 12;
+  bottom: var(--wk-rail);
+  left: 50%;
+  max-width: calc(100% - 32px);
+  padding: 9px 18px;
+  border-radius: 32px;
+  color: var(--wk-soft);
+  font: 13px/1.5 var(--wk-font);
+  letter-spacing: normal;
   text-transform: none;
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translateX(-50%);
 }
-.world-load-progress-caption { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
-.world-load-progress-bytes { white-space: nowrap; font-variant-numeric: tabular-nums; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; color: rgba(245, 244, 238, .68); }
-.world-load-progress-track { height: 2px; margin-top: 10px; overflow: hidden; background: rgba(228, 231, 222, .2); }
-.world-load-progress-track > span { display: block; width: 100%; height: 100%; transform-origin: left; background: #b3bcb4; }
+/* Inside an open world the note sits above its controls. */
+.world-note.is-inside { bottom: calc(var(--wk-rail) + max(var(--experience-freebar-height, 0px), 62px) + 14px); }
+.world-note p { margin: 0; }
+/* Worlds on paper get a paper note. The Standard Model has a dark poster and a light room, so only the note inside it is paper. */
+.experience-page:is([data-world-id='ink-landscape'], [data-world-id='periodic-table']) .world-note,
+.experience-page[data-world-id='standard-model'] .world-note.is-inside {
+  --wk-ink: #26392f;
+  --wk-soft: #3d4f45;
+  --wk-accent: #5f7a62;
+  --wk-rule: rgba(43, 63, 55, .16);
+  --wk-glass: rgba(247, 244, 233, .84);
+  --wk-glass-shadow: 0 7px 28px #2a33281f;
+}
+.world-load-progress { display: flex; align-items: center; gap: 12px; }
+.world-load-progress-label { overflow: hidden; text-overflow: ellipsis; }
+.world-load-progress-bytes { font-variant-numeric: tabular-nums; }
+.world-load-progress-track { flex: 0 0 64px; height: 2px; overflow: hidden; border-radius: 2px; background: color-mix(in srgb, var(--wk-ink) 22%, transparent); }
+.world-load-progress-track > span { display: block; width: 100%; height: 100%; transform-origin: left; background: var(--wk-accent); }
 .world-load-progress-track.is-indeterminate > span { width: 30%; animation: world-load-indeterminate 1.6s ease-in-out infinite alternate; }
-.world-opening-status { position: relative; z-index: 1; max-width: calc(100% - 32px); padding: 14px 18px; border-radius: 8px; background: rgba(6, 8, 10, .7); backdrop-filter: blur(10px); }
-.world-opening-status > .world-opening-label { margin: 0; padding: 0; border-radius: 0; background: none; backdrop-filter: none; text-transform: none; letter-spacing: .02em; }
-.world-load-progress-overlay { position: absolute; z-index: 12; left: 50%; bottom: max(24px, env(safe-area-inset-bottom)); transform: translateX(-50%); padding: 14px 18px; border-radius: 8px; background: rgba(6, 8, 10, .8); backdrop-filter: blur(10px); pointer-events: none; }
 @keyframes world-load-indeterminate { from { transform: translateX(0); } to { transform: translateX(230%); } }
 @media (prefers-reduced-motion: reduce) { .world-load-progress-track.is-indeterminate > span { animation: none; } }

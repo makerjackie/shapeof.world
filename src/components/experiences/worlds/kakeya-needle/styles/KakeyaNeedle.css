@@ -10,17 +10,6 @@
   --kak-muted: rgba(226, 240, 255, 0.54);
   --world-accent: var(--kak-blue);
   --freebar-accent: var(--kak-brass);
-  --experience-panel-surface: linear-gradient(
-    180deg,
-    rgba(10, 28, 48, 0.64),
-    rgba(4, 12, 22, 0.62)
-  );
-  --experience-panel-border: rgba(143, 208, 255, 0.22);
-  --experience-panel-shadow:
-    0 24px 70px rgba(0, 0, 0, 0.55),
-    inset 0 1px 0 rgba(255, 255, 255, 0.08);
-  --experience-panel-blur: 22px;
-  --experience-panel-saturation: 1.15;
   color: var(--kak-ink);
   background: #030a14;
   isolation: isolate;
@@ -281,8 +270,7 @@
 }
 
 .kak-freebar .experience-freebar-main {
-  width: min(760px, calc(100vw - 28px));
-  max-width: calc(100vw - 28px);
+  max-width: min(760px, calc(100vw - 28px));
 }
 .kak-freebar .experience-freebar-primary {
   width: 100%;
@@ -348,57 +336,6 @@
   font-variant-numeric: tabular-nums;
   font-weight: 600;
   text-align: right;
-}
-
-/* 可见滑轨：appearance none 后必须自己画 track */
-.kak-scrub {
-  -webkit-appearance: none;
-  appearance: none;
-  width: 100%;
-  height: 28px;
-  margin: 0;
-  background: transparent;
-  cursor: pointer;
-}
-
-.kak-scrub:focus-visible {
-  outline: 2px solid rgba(143, 208, 255, 0.55);
-  outline-offset: 2px;
-  border-radius: 999px;
-}
-
-.kak-scrub::-webkit-slider-runnable-track {
-  height: 4px;
-  border-radius: 999px;
-  background: linear-gradient(90deg, rgba(143, 208, 255, 0.22), rgba(255, 207, 143, 0.45));
-}
-
-.kak-scrub::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  appearance: none;
-  width: 18px;
-  height: 18px;
-  margin-top: -7px;
-  border: 2px solid rgba(255, 236, 210, 0.95);
-  border-radius: 50%;
-  background: var(--kak-brass);
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
-}
-
-.kak-scrub::-moz-range-track {
-  height: 4px;
-  border: 0;
-  border-radius: 999px;
-  background: linear-gradient(90deg, rgba(143, 208, 255, 0.22), rgba(255, 207, 143, 0.45));
-}
-
-.kak-scrub::-moz-range-thumb {
-  width: 18px;
-  height: 18px;
-  border: 2px solid rgba(255, 236, 210, 0.95);
-  border-radius: 50%;
-  background: var(--kak-brass);
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
 }
 
 /* 次级一行横滑：图层芯片 + 重置/故事同轨 */
@@ -499,10 +436,13 @@
     display: none;
   }
 
+  /* The story text has the top, so the number stands at the bottom, above the story bar. */
   .kak-coda-readout {
-    top: calc(var(--experience-safe-top, 72px) + 4px);
-    right: max(10px, env(safe-area-inset-right, 0px));
-    max-width: min(46vw, 180px);
+    top: auto;
+    right: auto;
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 96px);
+    left: 6.6vw;
+    align-items: flex-start;
   }
 
   .kak-coda-readout strong {
@@ -561,30 +501,6 @@
     flex: 1 1 auto;
   }
 
-  .kak-freebar-field .kak-scrub {
-    grid-area: slider;
-    height: 32px;
-  }
-
-  .kak-scrub::-webkit-slider-runnable-track {
-    height: 5px;
-  }
-
-  .kak-scrub::-webkit-slider-thumb {
-    width: 20px;
-    height: 20px;
-    margin-top: -7.5px;
-  }
-
-  .kak-scrub::-moz-range-track {
-    height: 5px;
-  }
-
-  .kak-scrub::-moz-range-thumb {
-    width: 20px;
-    height: 20px;
-  }
-
   .kak-chip-rail,
   .kak-freebar-chips {
     display: flex;
@@ -627,32 +543,5 @@
     bottom: max(108px, calc(env(safe-area-inset-bottom, 0px) + 96px));
     gap: 3px;
     padding: 7px 9px;
-  }
-}
-
-/* 故事字幕按舞台留白展开；右侧章节也保持完整字宽，不压成窄栏。 */
-.kak-experience .guide-stage-copy[data-stage-width='wide'] {
-  width: min(500px, calc(100vw - 48px));
-}
-
-.kak-experience .guide-stage-copy[data-stage-width='wide'] .guide-stage-title {
-  max-width: 13em;
-}
-
-.kak-experience .guide-stage-copy[data-stage-width='wide'] .guide-stage-body {
-  max-width: 38em;
-}
-
-@media (max-width: 720px) {
-  .kak-experience .guide-stage-copy[data-stage-width='wide'] {
-    width: min(360px, calc(100vw - 32px));
-  }
-
-  .kak-experience .guide-stage-copy[data-stage-width='wide'] .guide-stage-title {
-    max-width: 12em;
-  }
-
-  .kak-experience .guide-stage-copy[data-stage-width='wide'] .guide-stage-body {
-    max-width: 30em;
   }
 }

@@ -122,15 +122,15 @@
 @media(max-width:700px) and (max-height:720px){.bd-detail{max-height:calc(100vh - 330px)}}
 
 .bridge-design:has(.guide-tour) .bd-explanation{visibility:hidden}
-.bridge-design .guide-stage-copy{--guide-stage-top:240px;--guide-stage-bottom:auto;--guide-stage-left:auto;--guide-stage-right:32px;--guide-stage-width:270px;--guide-stage-translate:none;--guide-stage-kicker:var(--bd-blue-text);text-align:left}
-.bridge-design .guide-stage-nav{bottom:190px;left:auto;right:32px;transform:none;background:var(--bd-float);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border:1px solid var(--bd-line);color:var(--bd-text);border-radius:10px}
-.bridge-design .guide-stage-nav button{color:var(--bd-text)}
+.bridge-design{--guide-stage-shade:none}
+.bridge-design .guide-stage-copy{--guide-stage-top:240px;--guide-stage-left:auto;--guide-stage-right:32px;--guide-stage-width:270px}
+.bridge-design .guide-stage-nav{bottom:190px;left:auto;right:32px;transform:none}
 .bridge-design .guide-stage-title{font-size:26px}
 @media(max-width:700px){
  .bd-viewport{bottom:350px}
  .bd-camera{bottom:317px}
  .bridge-design:has(.guide-tour) .bd-camera{visibility:hidden}
- .bridge-design .guide-stage-copy{--guide-stage-top:auto;--guide-stage-bottom:242px;--guide-stage-left:18px;--guide-stage-right:18px;--guide-stage-width:354px;text-align:left}
+ .bridge-design .guide-stage-copy{--guide-stage-top:auto;--guide-stage-bottom:242px;--guide-stage-left:18px;--guide-stage-right:18px;--guide-stage-width:354px}
  .bridge-design .guide-stage-copy .guide-stage-title{font-size:19px;margin:4px 0}
  .bridge-design .guide-stage-copy .guide-stage-body{font-size:13px;line-height:1.5;margin:0}
  .bridge-design .guide-stage-nav{bottom:180px;right:auto;left:50%;transform:translateX(-50%)}

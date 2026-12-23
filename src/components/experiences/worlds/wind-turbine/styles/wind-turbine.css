@@ -11,7 +11,7 @@
 @media(max-width:760px){.wind-turbine:lang(en) .wt-views{top:120px;left:12px;right:12px;max-width:none;justify-content:space-between}.wind-turbine:lang(en) .wt-views button{font-size:8px;padding:7px 9px}.wind-turbine:lang(en) .wt-stage{top:163px}.wind-turbine:lang(en) .wt-heading h1{font-size:23px}}
 
 /* During the optional tour, narration and navigation share one bounded stage area. */
-.wind-turbine:has(>.guide-tour)>.guide-tour{inset:auto;left:30px;bottom:146px;display:flex;flex-direction:column;gap:10px;width:350px;max-width:calc(100vw - 60px);max-height:min(440px,calc(100svh - 410px))}
+.wind-turbine:has(>.guide-tour)>.guide-tour{--guide-stage-shade:none;inset:auto;left:30px;bottom:146px;display:flex;flex-direction:column;gap:10px;width:350px;max-width:calc(100vw - 60px);max-height:min(440px,calc(100svh - 410px))}
 .wind-turbine:has(>.guide-tour) .guide-stage-copy{position:static;inset:auto;translate:none;transform:none;width:100%;max-width:none;min-height:0;flex:1 1 auto;overflow-y:auto;overscroll-behavior:contain;pointer-events:auto;padding:14px 16px;box-sizing:border-box;background:#09131cf0;border:1px solid #9bb1c333;border-radius:3px;backdrop-filter:blur(8px);text-align:left;animation:none;scrollbar-width:thin}
 .wind-turbine:has(>.guide-tour) .guide-stage-kicker{font-size:10px;margin-bottom:7px}
 .wind-turbine:has(>.guide-tour) .guide-stage-title{max-width:none;font-size:22px;line-height:1.16}

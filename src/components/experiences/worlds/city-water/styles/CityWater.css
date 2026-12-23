@@ -14,7 +14,7 @@
 
 /* Keep captions and their controls in the model's safe area, above its dock. */
 .cw-world .guide-tour.is-stage{
-  position:absolute;grid-area:1/1/2/2;inset:174px 115px 100px 210px;max-width:500px;
+  --guide-stage-shade:none;position:absolute;grid-area:1/1/2/2;inset:174px 115px 100px 210px;max-width:500px;
   display:flex;flex-direction:column;justify-content:flex-end;gap:12px;min-width:0;
 }
 .cw-world .guide-tour.is-stage>.guide-stage-copy{

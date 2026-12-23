@@ -8,11 +8,6 @@
   background: #020409;
   --world-accent: var(--neural-accent);
   --freebar-accent: var(--neural-accent);
-  --experience-panel-surface: linear-gradient(180deg, rgba(10, 16, 28, 0.62), rgba(2, 4, 9, 0.60));
-  --experience-panel-border: rgba(77, 171, 247, 0.22);
-  --experience-panel-shadow: 0 24px 70px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.08);
-  --experience-panel-blur: 22px;
-  --experience-panel-saturation: 1.15;
 }
 
 .neural-stars {
@@ -88,10 +83,10 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* freebar layout only; material from --experience-panel-* */
+/* freebar layout only; the look comes from Freebar.css */
 .neural-freebar-shell .experience-freebar-main,
 .neural-freebar {
-  width: min(720px, 100%);
+  max-width: min(720px, 100%);
   max-height: none;
   overflow: visible;
 }
@@ -418,54 +413,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-.neural-slider {
-  width: 100%;
-  height: 22px;
-  margin: 0;
-  padding: 0;
-  appearance: none;
-  -webkit-appearance: none;
-  background: transparent;
-  cursor: pointer;
-}
-
-.neural-slider::-webkit-slider-runnable-track {
-  height: 4px;
-  border-radius: 2px;
-  background: linear-gradient(90deg, rgba(77, 171, 247, 0.55), rgba(77, 171, 247, 0.14));
-}
-
-.neural-slider::-webkit-slider-thumb {
-  width: 14px;
-  height: 14px;
-  margin-top: -5px;
-  border: 2px solid var(--neural-accent);
-  border-radius: 50%;
-  background: #eaf3ff;
-  box-shadow: 0 0 10px rgba(77, 171, 247, 0.8);
-  -webkit-appearance: none;
-  transition: transform 120ms ease;
-}
-
-.neural-slider::-webkit-slider-thumb:hover {
-  transform: scale(1.15);
-}
-
-.neural-slider::-moz-range-track {
-  height: 4px;
-  border-radius: 2px;
-  background: linear-gradient(90deg, rgba(77, 171, 247, 0.55), rgba(77, 171, 247, 0.14));
-}
-
-.neural-slider::-moz-range-thumb {
-  width: 11px;
-  height: 11px;
-  border: 2px solid var(--neural-accent);
-  border-radius: 50%;
-  background: #eaf3ff;
-  box-shadow: 0 0 10px rgba(77, 171, 247, 0.8);
-}
-
 /* 分段选择器 */
 .neural-seg {
   display: flex;
@@ -627,6 +574,15 @@
     20px
     max(132px, calc(env(safe-area-inset-bottom, 0px) + 118px))
     20px;
+}
+
+/* The story text gets a band of its own above the cards, so it never sits on the plot. */
+.neural-playground-experience.is-story {
+  --guide-stage-width: 720px;
+}
+
+.neural-playground-experience.is-story .neural-main {
+  padding-top: calc(var(--experience-safe-top, 78px) + 158px);
 }
 
 .neural-stage {
@@ -981,6 +937,11 @@
   .neural-main {
     padding-top: calc(var(--experience-safe-top, 78px) + 92px);
   }
+
+  .neural-playground-experience.is-story .neural-main {
+    padding-top: calc(var(--experience-safe-top, 78px) + 148px);
+    padding-bottom: 96px;
+  }
 }
 
 .experience-page[data-overlays-hidden='true'] .tides-hud,
@@ -989,8 +950,6 @@
   opacity: 0;
   pointer-events: none;
 }
-
-
 
 /* play chrome: shared .experience-freebar-play */
 /* 样板托盘：Tab 行（含重置/故事）+ 一行横滑内容 + 可选滑杆行 */

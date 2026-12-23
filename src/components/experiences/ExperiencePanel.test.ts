@@ -35,7 +35,8 @@ describe('ExperiencePanel material seam', () => {
     ]) {
       expect(panel, token).toContain(token)
     }
-    expect(panel).toContain('rgba(6, 10, 17, 0.32)')
+    expect(panel).toContain('var(--experience-panel-surface, var(--wk-glass))')
+    expect(read('./world-kit/shared.css')).toContain('--wk-glass:')
   })
 
   it('keeps material declarations out of the two layout modules', () => {

@@ -9,7 +9,7 @@
 @media(min-width:1600px){.tf-title{top:84px}.tf-panel{top:84px}.tf-views{top:210px}}
 @media(max-width:700px){.tf-title{top:66px}.tf-views{top:164px}.tf-viewport{top:137px}.tf-panel{top:auto}}
 @media(max-height:650px) and (min-width:701px){.tf-title{top:65px}.tf-title>span{display:none}.tf-panel{top:65px}.tf-views{top:153px}.tf-viewport{top:114px}}
-.tf-world>.guide-tour{inset:auto;left:30px;bottom:230px;width:340px;max-height:calc(100svh - 410px);display:flex;flex-direction:column;gap:8px}
+.tf-world>.guide-tour{--guide-stage-shade:none;inset:auto;left:30px;bottom:230px;width:340px;max-height:calc(100svh - 410px);display:flex;flex-direction:column;gap:8px}
 .tf-world .guide-stage-copy{position:static;inset:auto;width:100%;translate:none;transform:none;animation:none;flex:1 1 auto;min-height:0;overflow-y:auto;pointer-events:auto;padding:12px 14px;background:#10161df5;border-left:1px solid #a4b8bf55;text-align:left}
 .tf-world .guide-tour .guide-stage-copy[data-stage-treatment] .guide-stage-title{font-size:24px;max-width:none;margin:0}
 .tf-world .guide-tour .guide-stage-copy[data-stage-treatment] .guide-stage-body{font-size:12px;margin-top:10px}
