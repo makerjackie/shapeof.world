@@ -7,7 +7,7 @@ def grid_lod(p, level):
     X, W = p['X'], p['W']; nv, nu = X.shape[:2]; closed = p['closed']; big = p.get('rect') is not None
     if level == 2 and not big and not p.get('keep'): return None
     if big: nc = {0: 44 if nu > 60 else 22, 1: 18 if nu > 60 else 9, 2: 9 if nu > 60 else 5}[level]; nr = {0: max(8, int(nv * .56)), 1: max(5, int(nv * .24)), 2: max(3, int(nv * .115))}[level]
-    else: f = p.get('thin', (1, .5, .3))[level]; nc = max(3 if not closed else 4, int(round(nu * f))) if nu > 3 else (3 if level == 0 else 2); nr = max(2, int(round(nv * f)))
+    else: f = p.get('thin', (1, .5, .3))[level]; nc = max(3 if not closed else 4, int(round(nu * f))) if nu > 3 else (3 if level == 0 else 2); nr = max(2, int(round(nv * f))); nc, nr = (min(nc, 18), min(nr, 6)) if level == 1 and closed else (nc, nr)
     if not closed: nc = min(nc, nu)
     nr = min(nr, nv); sm = {0: 0, 1: 2, 2: 6}[level] if big else 0; S = X
     if closed or big: S = blur(X, sm) if sm else X

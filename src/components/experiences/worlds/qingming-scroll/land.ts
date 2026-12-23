@@ -67,6 +67,14 @@ const wave = (x: number, z: number) => Math.sin(x * 0.045 + 1.3) * Math.cos(z * 
 export const onBridge = (x: number, z: number) => ({ s: x * NORTH[0] + z * NORTH[1], t: x * ACROSS[0] + z * ACROSS[1] })
 export const fromBridge = (s: number, t: number): V2 => [NORTH[0] * s + ACROSS[0] * t, NORTH[1] * s + ACROSS[1] * t]
 export const deckHeight = (s: number) => BANK + 0.04 + (Math.abs(s) < REACH ? DECK * 0.5 * (1 + Math.cos(Math.PI * s / REACH)) : 0)
+/** The stone walls beside the bridge stand this far from its middle and end this far to the side. How far a place lies behind them; null where they are not near. */
+const WALL = 10.7, WING = 15.7
+export const beforeWall = (x: number, z: number): number | null => { const o = onBridge(x, z); return Math.abs(o.t) < WING + 3 && Math.abs(o.s) < 22 ? Math.abs(o.s) - WALL : null }
+/** The ground as drawn: water in front of those walls, level behind them, with a shoulder of earth at the far end of each. */
+export function groundHeight(x: number, z: number, behind = (beforeWall(x, z) ?? 0) >= 0): number {
+  if (beforeWall(x, z) === null) return earth(x, z)
+  const past = Math.abs(onBridge(x, z).t) - WING; return behind ? past < 0 ? BANK : Math.max(earth(x, z), BANK - past * 0.9) : past < 0 ? -2.4 : earth(x, z)
+}
 export function earth(x: number, z: number): number {
   const r = RIVER.near(x, z), w = halfWidth(r.s), nearBridge = 1 - smooth(16, 26, Math.abs(r.s - MID))
   let y = BANK

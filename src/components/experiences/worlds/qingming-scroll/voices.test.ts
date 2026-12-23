@@ -18,6 +18,9 @@ it('puts the voices where someone can be the one who calls', () => {
     const near = ground.near(v.x, v.z); expect(near && Math.hypot(near.x - v.x, near.z - v.z), `${v.clip} at ${v.x}, ${v.z}`).toBeLessThan(7)
   }
 })
+it('shows everyone who sells or tells with an open mouth', () => {
+  for (const v of VOICES) if (/^(drinks|cakes|scissors|flowers|roses|festival|tea|welcome|noodles|tale)$/.test(v.clip)) expect(town.crowd.list.some(a => /^(hawk|tale)/.test(a.act ?? (a.kind === 'teller' ? 'tale' : '')) && v.who!.includes(a.kind) && Math.hypot(a.x - v.x, a.z - v.z) < 9), `${v.clip} at ${v.x}, ${v.z}`).toBe(true)
+})
 it('gives the boat calls to boats that have reason to shout', () => {
   expect(town.vessels[VOICES.find(v => v.clip === 'alarm')!.boat!]!.mast).toBe('tilt'); for (const v of VOICES) if (v.clip === 'steady') expect(town.vessels[v.boat!]!.load).toBe(true)
   expect(town.vessels.filter(v => v.tow)).toHaveLength(1)

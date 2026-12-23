@@ -10,6 +10,7 @@ import { ALL, FOUR, holds, standing, step, THREE as ROW3, type Body, type P, typ
 import { lampMap, look, noise, paint, twigTexture, waterMaterial } from './paint'
 import { Press } from './press'
 import { shy } from './shy'
+import { cut, hasHoles, type Cell } from './cells'
 import type { Actor } from './folk'
 import { buildTown, giveWay, groundPiece, vesselPiece, waterPiece, type Mover, type Town, type Vessel } from './town'
 import { HUE } from './pieces'
@@ -39,12 +40,13 @@ export class World {
     L.uNoise.value = noise(r); L.uSigns.value = signs; signs.colorSpace = T.NoColorSpace; signs.anisotropy = 8
     this.town = buildTown(quality.rich); this.eye = new Eye(first, new Ground(this.town.blocks, [...this.town.chunks, this.town.deck])); this.eye.lively = (x, z, yaw) => this.lively(x, z, yaw); this.eye.seat = (i, p) => this.seat(i, p); this.eye.room = (i, p) => this.room(i, p); this.eye.busy = (x, z) => this.town.crowd.list.some(a => (a.x - x) ** 2 + (a.z - z) ** 2 < 2)
     { const go = new Set(this.town.walkers.map(w => w.actor)); this.aside = new Float32Array(this.town.walkers.length); this.rooted = this.town.crowd.list.filter(a => !a.ride && (!go.has(a) || BIG.has(a.kind))) } L.uLamps.value = lampMap(this.town.lamps, L.uLampBox.value)
-    const solid = paint(L), both = paint(L, { double: true }), folk = shy(paint(L, { figure: true, double: true })); this.trash.push(solid, both, folk)
+    const solid = paint(L), both = paint(L, { double: true }), open = paint(L, { double: true, holes: true }), folk = shy(paint(L, { figure: true, double: true, holes: true })), far = paint(L, { figure: true, double: true }); this.trash.push(solid, both, open, folk, far)
     const add = (g: T.BufferGeometry, m: T.Material, to: T.Object3D = this.scene, cast = true) => { const mesh = new T.Mesh(g, m); mesh.castShadow = cast; mesh.receiveShadow = true; to.add(mesh); this.trash.push(g); return mesh }
-    for (const c of this.town.chunks) if (c.size) add(c.geometry(), both)
-    add(this.town.deck.geometry(), both, this.deck); this.scene.add(this.deck)
-    for (let x = -340; x < 292; x += 79) { const g = groundPiece(x, x + 79, quality.rich > 0.7 ? 1.97 : 2.633); add(g.geometry(), solid, this.scene, false) }
-    for (const c of this.town.grass) if (c.size) add(c.geometry(), solid, this.blades, false); this.scene.add(this.blades)
+    const cells = (b: Builder, across: readonly number[], m: T.Material, to: T.Object3D = this.scene, cast = true) => { if (b.size) for (const c of cut(b, across, m, open, cast)) { to.add(c.mesh); this.cells.push(c); this.trash.push(c.mesh.geometry) } }
+    for (const c of this.town.chunks) cells(c, [-34, 4, 52], both)
+    cells(this.town.deck, [], both, this.deck); this.scene.add(this.deck)
+    for (let x = -340; x < 292; x += 79) for (const [z0, z1] of [[-190, -56], [-56, 58], [58, 150]] as const) { const g = groundPiece(x, x + 79, quality.rich > 0.7 ? 1.97 : 2.633, z0, z1); add(g.geometry(), solid, this.scene, false) }
+    for (const c of this.town.grass) cells(c, [-6, 50], solid, this.blades, false); this.scene.add(this.blades)
     this.truss = new Truss(both, both, quality.rich > 0.7); this.scene.add(this.truss.group)
     { const b = new Builder(); b.ink('#9d5d3c', Kind.Wood); b.box(0, 0, 0, 0.38, 0.3, 6.99, true); this.lone = add(b.geometry(), both); this.lone.visible = false }
     // Trees: one trunk mesh and one fan of cards for each of nine kinds.
@@ -62,21 +64,21 @@ export class World {
         const mesh = new T.InstancedMesh(g, m, list.length); list.forEach((t, k) => mesh.setMatrixAt(k, new T.Matrix4().compose(new T.Vector3(t.x, t.y, t.z), new T.Quaternion().setFromAxisAngle(UP, t.turn), new T.Vector3(t.size, t.size * 1.04, t.size)))); mesh.castShadow = mesh.receiveShadow = true; mesh.computeBoundingSphere(); this.scene.add(mesh); this.trash.push(g, mesh)
       }
     })
-    this.town.crowd.build(folk); this.scene.add(this.town.crowd.group)
+    this.town.crowd.build(folk, far); this.scene.add(this.town.crowd.group)
     for (const v of this.town.vessels) {
-      const group = new T.Group(); add(vesselPiece(v).geometry(), both, group); let mast: T.Object3D | undefined
+      const group = new T.Group(); const hull = vesselPiece(v); add(hull.geometry(), hasHoles(hull) ? open : both, group); let mast: T.Object3D | undefined
       if (v.mast === 'tilt') { const b = new Builder(); sheerLegs(b, 12.5, quality.rich > 0.7); mast = new T.Group(); mast.position.set(0, GRAND.roof + 0.12, GRAND.foot); add(b.geometry(), both, mast); group.add(mast) }
       this.scene.add(group); this.boats.push({ v, group, mast, s: v.s })
     }
     { const b = new Builder(); b.ink('#7d6238'); b.beam([0, 0, -0.5], [0, 0, 0.5], 1); this.rope = new T.InstancedMesh(b.geometry(), solid, 16 + LINES.length * 8); this.rope.frustumCulled = false; this.scene.add(this.rope); this.trash.push(this.rope.geometry, this.rope) }
-    for (const m of this.town.movers) { const b = new Builder(); m.build(b); this.carts.push({ m, mesh: add(b.geometry(), both), s: m.s }) }
+    for (const m of this.town.movers) { const b = new Builder(); m.build(b); this.carts.push({ m, mesh: add(b.geometry(), hasHoles(b) ? open : both), s: m.s }) }
     const wg = waterPiece(), wm = waterMaterial(L, this.mirrorUniforms); this.water = new T.Mesh(wg, wm); this.water.frustumCulled = false; this.scene.add(this.water); this.trash.push(wg, wm)
     this.mirror = new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType, samples: 0 }); this.mirrorUniforms.uMirror.value = this.mirror.texture; this.mirrorUniforms.uMirrorOn.value = quality.mirror ? 1 : 0
     this.sun.castShadow = true; this.sun.shadow.mapSize.setScalar(quality.shadow); this.sun.shadow.bias = -0.0006; this.sun.shadow.normalBias = 0.06; this.sun.shadow.radius = 2.4; this.scene.add(this.sun, this.sun.target, this.sky)
-    renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFShadowMap; this.press = new Press(L, quality.samples)
+    renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFShadowMap; this.press = new Press(L, quality.samples, renderer.extensions.has('EXT_color_buffer_float'))
     this.live(0)
   }
-  resize(w: number, h: number, ratio: number): void { this.camera.aspect = w / h; this.press.size(w, h, ratio); this.mirror.setSize(Math.max(2, Math.round(w * ratio * this.quality.mirror)), Math.max(2, Math.round(h * ratio * this.quality.mirror))) }
+  resize(w: number, h: number, ratio: number): void { this.tall = h; this.camera.aspect = w / h; this.press.size(w, h, ratio); this.mirror.setSize(Math.max(2, Math.round(w * ratio * this.quality.mirror)), Math.max(2, Math.round(h * ratio * this.quality.mirror))) }
 
   // ---- What the visitor asks for.
   /** Lets colour spread through the painting from a point, or draws it back in. */
@@ -192,18 +194,21 @@ export class World {
     this.sun.target.position.set(Math.round(fx / texel) * texel, 3, Math.round(fz / texel) * texel); this.sun.position.copy(this.sun.target.position).addScaledVector(this.look.uSun.value, 170); this.sun.target.updateMatrixWorld()
     if (Math.abs(c.right - wide) > 0.5) { c.left = c.bottom = -wide; c.right = c.top = wide; c.near = 20; c.far = 330; c.updateProjectionMatrix(); this.sun.shadow.normalBias = wide * 0.0022 }
   }
+  private cells: Cell[] = []; private tall = 900
+  /** Leaves out what would be smaller than so many points on the screen. */
+  private aim(points: number, reach: number): void { const per = points * 2 * Math.tan(this.camera.fov * DEG / 2) / this.tall, shadow = (this.sun.shadow.camera.right * 2 / this.quality.shadow) * (this.foot ? 3 : 5); for (const c of this.cells) c.look(this.camera.position, per, reach, shadow) }
   render(): void {
     const r = this.renderer, cam = this.camera
-    // Phones redraw shadows and reflections on alternate frames.
-    const turns = this.quality.rich < 0.7; this.tick++; r.shadowMap.autoUpdate = !turns || this.tick % 2 === 0 || this.tick < 4
-    if (this.quality.mirror && cam.position.y > 0 && (!turns || this.tick % 2 === 1 || this.tick < 4)) {
-      // The same town seen from below the water.
+    // Shadows and reflections are redrawn on alternate frames, shadows first: the reflection is lit through them.
+    this.tick++; r.shadowMap.autoUpdate = this.tick % 2 === 0 || this.tick < 4
+    if (this.quality.mirror && cam.position.y > 0 && this.tick > 1 && (this.tick % 2 === 1 || this.tick < 4)) {
+      // The same town seen from below the water. The ripples swallow small things, and what is far off is hidden by the banks.
       const m = this.mirrorEye, d = new T.Vector3(); cam.getWorldDirection(d); const up = new T.Vector3(0, 1, 0).applyQuaternion(cam.quaternion); m.position.set(cam.position.x, -cam.position.y, cam.position.z); m.up.set(up.x, -up.y, up.z); m.lookAt(cam.position.x + d.x, -cam.position.y - d.y, cam.position.z + d.z); m.projectionMatrix.copy(cam.projectionMatrix); m.updateMatrixWorld()
       this.mirrorUniforms.uMirrorAt.value.multiplyMatrices(m.projectionMatrix, m.matrixWorldInverse)
       const plane = new T.Plane(UP.clone(), 0.02).applyMatrix4(m.matrixWorldInverse), clip = new T.Vector4(plane.normal.x, plane.normal.y, plane.normal.z, plane.constant), e = m.projectionMatrix.elements, q = new T.Vector4((Math.sign(clip.x) + e[8]!) / e[0]!, (Math.sign(clip.y) + e[9]!) / e[5]!, -1, (1 + e[10]!) / e[14]!); clip.multiplyScalar(2 / clip.dot(q)); e[2] = clip.x; e[6] = clip.y; e[10] = clip.z + 1 - 0.0005; e[14] = clip.w
-      m.projectionMatrixInverse.copy(m.projectionMatrix).invert(); this.water.visible = false; const auto = r.shadowMap.autoUpdate; r.shadowMap.autoUpdate = false; this.blades.visible = false; r.setRenderTarget(this.mirror); r.setClearColor(0, 0); r.clear(); this.town.crowd.reflect(true); r.render(this.scene, m); this.town.crowd.reflect(false); r.shadowMap.autoUpdate = auto; this.water.visible = this.blades.visible = true
+      m.projectionMatrixInverse.copy(m.projectionMatrix).invert(); this.water.visible = false; const auto = r.shadowMap.autoUpdate; r.shadowMap.autoUpdate = false; this.blades.visible = false; r.setRenderTarget(this.mirror); r.setClearColor(0, 0); r.clear(); this.town.crowd.reflect(true); this.aim(5, 140); r.render(this.scene, m); this.town.crowd.reflect(false); r.shadowMap.autoUpdate = auto; this.water.visible = this.blades.visible = true
     }
-    this.press.mix.uniforms.uMoon!.value = T.MathUtils.smoothstep(this.hourNow, 18.9, 20); this.press.mix.uniforms.uAir!.value = this.foot ? 1.1 : T.MathUtils.clamp(70 / this.now.dist, 0.2, 1); this.press.render(r, this.scene, cam, this.look.uNight.value)
+    this.aim(1.5, Infinity); this.press.mix.uniforms.uMoon!.value = T.MathUtils.smoothstep(this.hourNow, 18.9, 20); this.press.mix.uniforms.uAir!.value = this.foot ? 1.1 : T.MathUtils.clamp(70 / this.now.dist, 0.2, 1); this.press.render(r, this.scene, cam, this.look.uNight.value)
   }
   /** For machines that still cannot keep up at the lowest sharpness: no reflections of the town, only of the sky. */
   relax(): void { this.quality.mirror = 0; this.mirrorUniforms.uMirrorOn.value = 0 }

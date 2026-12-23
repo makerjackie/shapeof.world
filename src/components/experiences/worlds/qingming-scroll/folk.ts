@@ -76,8 +76,9 @@ export class Crowd {
   /** Settles when the people have arrived. */
   readonly ready = new Promise<void>(r => { this.ready_ = r })
   add(kind: Actor['kind'], x: number, y: number, z: number, turn: number, dress = 0, pace = 0, act?: string, look?: Partial<Wear>): Actor { const a: Actor = { kind, x, y, z, turn, size: 1, dress, phase: Math.abs(x * 1.7 + z * 2.3) % 6.283, pace, act, look }; this.list.push(a); return a }
-  build(material: T.Material): void { loadPeople().then(p => { if (this.gone) { p.faces.dispose(); p.cloth.dispose() } else this.fill(p, material) }).catch(e => { console.warn('qingming people', e) }) }
-  private fill(p: People, material: T.Material): void {
+  /** `near` thins people out right before the eyes and can leave holes, `far` is the quicker paint. */
+  build(near: T.Material, far: T.Material): void { loadPeople().then(p => { if (this.gone) { p.faces.dispose(); p.cloth.dispose() } else this.fill(p, near, far) }).catch(e => { console.warn('qingming people', e) }) }
+  private fill(p: People, shy: T.Material, plain: T.Material): void {
     const clips = new Clips(p.rigs), looks = new Float32Array(this.list.length * 8 * 4), c = new T.Color(), counts = new Map<string, number>(), sets: { a: Actor; names: string[]; clip: Clip; r: () => number; chin: readonly [number, number, number] }[] = []
     this.list.forEach((a, i) => {
       const r = lots(a, i), put = (slot: number, hex: string | readonly [number, number, number], k = 1) => { typeof hex === 'string' ? c.set(hex) : c.setRGB(hex[0] ** 2, hex[1] ** 2, hex[2] ** 2); looks.set([c.r * k, c.g * k, c.b * k, 1], (i * 8 + slot) * 4) }, beast = BARE[a.kind]
@@ -90,20 +91,20 @@ export class Crowd {
       }
       const w = dress(a, r), act = doing(a, r, w.outfit === 'robe' || w.outfit === 'monk'), head = p.heads[w.head]!, name = act.replace('~', '').split(':')[0]!, held = HELD[name], props = a.look?.props ?? (held ? [held[Math.min(held.length - 1, r() * held.length | 0)]!] : [])
       const g = head.gray, tan = 0.94 + r() * 0.1; put(0, [head.skin[0] * tan, head.skin[1] * tan, head.skin[2] * tan]); put(1, w.coat, 0.94 + r() * 0.1); put(2, w.lower); put(3, w.trim); put(4, w.sash); put(5, w.cap); put(6, [0.3 * (1 - g) + 0.82 * g, 0.27 * (1 - g) + 0.80 * g, 0.25 * (1 - g) + 0.76 * g]); put(7, w.shoe)
-      const rig = p.outfits[w.outfit] === head.rig ? head.rig : p.outfits[w.outfit]!, names = [`head-${w.head}`, `out-${w.outfit}`, ...(w.hat ? [w.hat] : []), ...(w.beard ? [`beard-${w.beard}`] : []), ...props.map(q => `prop-${q}`), `skull-${head.rig}`]
+      const rig = p.outfits[w.outfit] === head.rig ? head.rig : p.outfits[w.outfit]!, names = [`head-${w.head}`, `out-${w.outfit}`, ...(w.hat ? [w.hat] : []), ...(w.beard ? [`beard-${w.beard}`] : []), ...props.map(q => `prop-${q}`), `skull-${w.head === 'monk' ? 'monk' : head.rig}`]
       for (const n of names) { if (n.startsWith('prop-') && !p.shapes.has(n)) p.shapes.set(n, propShapes(n.slice(5))); if (n.startsWith('skull-') && !p.shapes.has(n)) p.shapes.set(n, [null, null, p.shapes.get(`head-${w.head}`)![2]!]); if (p.shapes.has(n)) counts.set(n, (counts.get(n) ?? 0) + 1) }
       sets.push({ a, names: names.filter(n => p.shapes.has(n)), clip: clips.get(rig, act), r, chin: head.chin }); a.tall = w.tall
     })
     const bones = clips.texture(), tints = new T.DataTexture(looks, 8, this.list.length, T.RGBAFormat, T.FloatType); tints.minFilter = tints.magFilter = T.NearestFilter; tints.needsUpdate = true; this.trash.push(bones, tints, p.faces, p.cloth)
-    const u = material.userData.folk as Record<'uBones' | 'uLooks' | 'uFaces' | 'uCloth', T.IUniform>; u.uBones.value = bones; u.uLooks.value = tints; u.uFaces.value = p.faces; u.uCloth.value = p.cloth
-    const depth = material.userData.depth as T.Material, layer = (s: Shape, room: number, shadow: 'only' | 'far' | 'none'): Layer => {
+    for (const m of [shy, plain]) { const u = m.userData.folk as Record<'uBones' | 'uLooks' | 'uFaces' | 'uCloth', T.IUniform>; u.uBones.value = bones; u.uLooks.value = tints; u.uFaces.value = p.faces; u.uCloth.value = p.cloth }
+    const depth = plain.userData.depth as T.Material, layer = (s: Shape, room: number, shadow: 'only' | 'far' | 'none', material: T.Material): Layer => {
       const g = new T.InstancedBufferGeometry(); for (const [k, v] of Object.entries(s.attributes)) g.setAttribute(k, v); g.setIndex(s.index); const data = new Float32Array(room * STRIDE), buf = new T.InstancedInterleavedBuffer(data, STRIDE); buf.setUsage(T.DynamicDrawUsage); ['iA', 'iB', 'iC', 'iD'].forEach((n, k) => g.setAttribute(n, new T.InterleavedBufferAttribute(buf, 4, k * 4))); g.instanceCount = 0; g.boundingSphere = new T.Sphere(new T.Vector3(), 1e5)
       const mesh = new T.Mesh(g, material); mesh.customDepthMaterial = depth; mesh.frustumCulled = false; mesh.castShadow = shadow !== 'none'; mesh.receiveShadow = true; const l: Layer = { mesh, g, data, buf, n: 0, seen: 0, cast: 0 }
       if (shadow !== 'none') { mesh.onBeforeShadow = () => { g.instanceCount = l.cast }; mesh.onAfterShadow = () => { g.instanceCount = l.seen } }
       this.group.add(mesh); this.trash.push(g); return l
     }
     const made = new Map<string, Bunch>()
-    for (const [n, room] of counts) { const q = p.shapes.get(n)!, near = Math.min(room, 40), far = n.startsWith('head-') || n.startsWith('beard-') || TINY.has(n) ? null : q[2] ?? q[1] ?? q[0], same = !!far && q[1] === far; made.set(n, { room: near, plain: same, beard: n.startsWith('beard-'), layers: [q[0] ? layer(q[0], near, 'none') : null, q[1] && !same ? layer(q[1], room, 'none') : null, far ? layer(far, room, 'far') : null], shade: q[1] && !same && !TINY.has(n) ? layer(q[1], near, 'only') : null }) }
+    for (const [n, room] of counts) { const q = p.shapes.get(n)!, near = Math.min(room, 48), usual = n.includes('veil') ? shy : plain, far = n.startsWith('head-') || n.startsWith('beard-') || TINY.has(n) ? null : q[2] ?? q[1] ?? q[0], same = !!far && q[1] === far; made.set(n, { room: near, plain: same, beard: n.startsWith('beard-'), layers: [q[0] ? layer(q[0], near, 'none', shy) : null, q[1] && !same ? layer(q[1], room, 'none', usual) : null, far ? layer(far, room, 'far', usual) : null], shade: q[1] && !same && !TINY.has(n) ? layer(q[1], near, 'only', plain) : null }) }
     this.bunches = [...made.values()]
     this.members = sets.map(({ a, names, clip, r, chin }, i) => ({ a, row: i, parts: names.map(n => made.get(n)!), clip, rate: clip.rate * (0.85 + r() * 0.3), skew: chin, seed: r(), still: a.pace === 0 && !a.ride, slope: null }))
     this.ready_()
@@ -118,7 +119,7 @@ export class Crowd {
     for (const m of this.members) {
       const a = m.a; if (a.size === 0) continue; const d2 = (a.x - eye.x) ** 2 + (a.y + 1 - eye.y) ** 2 + (a.z - eye.z) ** 2; if (d2 > wide) continue
       if (camera) { ball.center.set(a.x, a.y + 1, a.z); ball.radius = 4.5; if (!this.frustum.intersectsSphere(ball)) continue }
-      const near = d2 / (zoom * zoom); rows[near < tight && rows[0]!.length < 40 ? 0 : near < tight * 8 ? 1 : 2]!.push(m)
+      const near = d2 / (zoom * zoom); rows[near < tight && rows[0]!.length < (d2 < 9 ? 48 : 40) ? 0 : near < tight * 5 ? 1 : 2]!.push(m)
     }
     for (const level of [2, 1, 0] as const) for (const m of rows[level]!) {
       const a = m.a

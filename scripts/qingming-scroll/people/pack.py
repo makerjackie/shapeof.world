@@ -44,7 +44,7 @@ def heads_parts(P, ids):
     meta = {}; cols, rows = 4, 4; sheet = np.zeros((rows * 512, cols * 512, 3), np.float32); m1 = head('m1')
     for i, h in enumerate(ids):
         H = head(h); cx, cy = i % cols, i // cols; sheet[cy * 512:cy * 512 + 512, cx * 512:cx * 512 + 512] = H['img']; T = np.asarray(H['t']); L = []
-        g = dict(type='mesh', v=H['v'], n=H['n'], T=T, W=H['w'], uv=H['uv'], tint=SKIN, part=.08, lod=(2600, 640, 90), flip=False, kind='face')
+        g = dict(type='mesh', v=H['v'], n=H['n'], T=T, W=H['w'], uv=H['uv'], tint=SKIN, part=.08, lod=(2600, 420, 90), flip=False, kind='face')
         for l in range(3):
             v, n, W, uv, t = lod(g, l) if not l else plain_head(g, l, dict(zc=H['P'][4][2] - .004, y0=H['P'][3][1] - .024, y1=H['v'][:, 1].max() + .003)); q = [(v, n, W, uv, t, SKIN, 16, .08, 1.)]
             if l < 2:

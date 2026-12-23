@@ -8,6 +8,8 @@ type Place = { x: number; y: number; z: number }
 type Bed = { gain: GainNode; pan: StereoPannerNode }
 type Call = { turn: Turn; from: () => Place; gain: GainNode; pan: StereoPannerNode; far: BiquadFilterNode; wet: GainNode; source: AudioBufferSourceNode; /** Not yet given its place. */ fresh: boolean; /** Broken off, because the listener went away. */ left: boolean }
 const FILES = import.meta.glob<string>('./sounds/*.mp3', { eager: true, query: '?url', import: 'default' })
+/** What people do when they call out, in acts.ts. */
+const CALLING = /^(hawk|shout|clear)/
 const BEASTS = new Set<string>(['donkey', 'ox', 'camel', 'horse', 'pig'])
 
 /** Makes a clip run on without a gap: its last second fades into its first. */
@@ -71,14 +73,14 @@ export class Ambience {
   }
   /** Where a voice belongs: its stall, its boat, or the men on the rope. */
   private place(w: World, { voice: v }: Turn): () => Place {
-    if (v.boat !== undefined) { const p = w.boatAt(v.boat); return () => ({ x: p.x, y: 3, z: p.z }) }
+    if (v.boat !== undefined) { const crew = w.town.vessels[v.boat]!.crew, a = (crew.find(q => q.actor.act?.startsWith('shout')) ?? crew.find(q => /scull|punt/.test(q.actor.act ?? '')) ?? crew[0])?.actor, p = w.boatAt(v.boat); return () => a ? { x: a.x, y: a.y + 1.5, z: a.z } : { x: p.x, y: 3, z: p.z } }
     const lead = v.tow && w.town.vessels.find(b => b.tow)?.tow?.[0]; if (lead) return () => ({ x: lead.x, y: lead.y + 1.5, z: lead.z })
     const p = { x: v.x, y: footing(v.x, v.z) + 1.5, z: v.z }; return () => p
   }
-  /** The person who calls: whoever of the right kind is closest to the place just now. */
+  /** The person who calls: someone seen calling, or else whoever of the right kind is closest to the place just now. */
   private mouth(w: World, turn: Turn): () => Place {
     const { who, x, z } = turn.voice; if (!who) return this.place(w, turn)
-    let best = 9, one: Place | null = null; for (const a of w.town.crowd.list) { const d = Math.hypot(a.x - x, a.z - z); if (a.size && d < best && who.includes(a.kind)) { best = d; one = a } }
+    let best = 9, one: Place | null = null; for (const a of w.town.crowd.list) { const away = Math.hypot(a.x - x, a.z - z), d = away - ((a.kind === 'teller' || CALLING.test(a.act ?? '')) ? 9 : 0); if (a.size && away < 9 && d < best && who.includes(a.kind)) { best = d; one = a } }
     const a = one; return a ? () => ({ x: a.x, y: a.y + 1.5, z: a.z }) : this.place(w, turn)
   }
   private call(turn: Turn, clip: ClipId, from: () => Place): void {

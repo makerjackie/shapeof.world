@@ -103,9 +103,9 @@ mat4 qmBones() {
 vec3 qmPlace(vec3 p) { p *= iB.x; float low = 1. - smoothstep(.3, 1.1, p.y / iB.x); p.y += (iC.y * p.z + iC.z * p.x) * low; float c = cos(iA.w), s = sin(iA.w); return vec3(p.x * c + p.z * s, p.y, p.z * c - p.x * s) + iA.xyz; }
 vec3 qmTurn(vec3 n) { float c = cos(iA.w), s = sin(iA.w); return vec3(n.x * c + n.z * s, n.y, n.z * c - n.x * s); }`
 
-export type PaintOptions = { figure?: boolean; twigs?: T.Texture; double?: boolean; sway?: number }
+export type PaintOptions = { figure?: boolean; twigs?: T.Texture; double?: boolean; sway?: number; /** Signs and thin silk: painted edges cut out, at some cost. */ holes?: boolean }
 /** Lit by one sun, one sky and the lamps, then handed to the ink pass with its outline number. */
-export function paint(shared: Look, { figure, twigs, double, sway = 0 }: PaintOptions = {}): T.MeshLambertMaterial {
+export function paint(shared: Look, { figure, twigs, double, holes, sway = 0 }: PaintOptions = {}): T.MeshLambertMaterial {
   const m = new T.MeshLambertMaterial({ side: double ? T.DoubleSide : T.FrontSide })
   if (twigs) { m.map = twigs; m.alphaTest = 0.36; m.alphaToCoverage = true }
   const folk = { uBones: { value: null as T.Texture | null }, uLooks: { value: null as T.Texture | null }, uFaces: { value: null as T.Texture | null }, uCloth: { value: null as T.Texture | null } }
@@ -114,14 +114,14 @@ export function paint(shared: Look, { figure, twigs, double, sway = 0 }: PaintOp
     d.onBeforeCompile = s => { Object.assign(s.uniforms, folk); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${FOLK_VERTEX}`).replace('#include <begin_vertex>', // The plain figure that throws the shadow is kept inside the finer one that is seen, or it would spot it.
       'vec3 transformed = qmPlace((qmBones() * vec4(position + iD.xyz - normal * (iD.w > .5 ? .024 : .01), 1.)).xyz); vTrim = vec3(0.);') }
   }
-  m.customProgramCacheKey = () => `qm-${!!figure}-${!!twigs}-${sway}`
+  m.customProgramCacheKey = () => `qm-${!!figure}-${!!twigs}-${!!holes}-${sway}`
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, shared, figure ? folk : {})
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
       attribute vec4 aKind; varying vec4 vKind; varying vec3 vAt, vFacing, vTone; uniform float uTime;
       ${figure ? FOLK_VERTEX : 'attribute vec3 color;'}`)
       .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
-      ${figure ? 'mat4 qmB = qmBones(); objectNormal = qmTurn(mat3(qmB) * objectNormal);' : ''}`)
+      ${figure ? 'mat4 qmB = qmBones(); objectNormal = qmTurn(mat3(qmB) * objectNormal); if (dot(objectNormal, objectNormal) < 1e-4) objectNormal = vec3(0., 1., 0.);' : ''}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
       ${figure ? `transformed = qmPlace((qmB * vec4(position + iD.xyz, 1.)).xyz); vTone = aTone.rgb / 255.; vTone *= vTone; int who = int(iC.x + .5); if (aTone.w < 8.) vTone *= texelFetch(uLooks, ivec2(int(aTone.w + .5), who), 0).rgb; vTrim = texelFetch(uLooks, ivec2(3, who), 0).rgb;` : 'vTone = color * color;'}
       vKind = aKind;${figure ? ' vKind.w = fract(aKind.w + iC.w);' : ''}
@@ -137,7 +137,7 @@ export function paint(shared: Look, { figure, twigs, double, sway = 0 }: PaintOp
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n layout(location = 1) out highp vec4 gInfo;\n varying vec3 vTone;\n ${PATTERN} ${LAMPLIGHT}`)
       .replace('#include <color_fragment>', `
       vec3 glow = vec3(0.); float cut = 0.;
-      ${twigs ? 'diffuseColor.rgb *= vTone * vec3(1.62, 1.6, 1.36) * (.8 + .4 * cloudy(vAt.xz * .05));' : 'diffuseColor.rgb = brushwork(vTone, vKind, vAt, glow, cut); if (cut > .5) discard;'}`)
+      ${twigs ? 'diffuseColor.rgb *= vTone * vec3(1.62, 1.6, 1.36) * (.8 + .4 * cloudy(vAt.xz * .05));' : 'diffuseColor.rgb = brushwork(vTone, vKind, vAt, glow, cut);'}${holes ? ' if (cut > .5) discard;' : ''}`)
       .replace('#include <opaque_fragment>', `
       vec3 facing = normalize(vFacing) * (gl_FrontFacing ? 1. : -1.);
       ${twigs ? 'outgoingLight = mix(outgoingLight, diffuseColor.rgb * (ambientLightColor * RECIPROCAL_PI + uSunColor * .42 * (1. - uNight)), .6);' : ''}

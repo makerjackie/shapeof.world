@@ -3,12 +3,13 @@ import { banksPiece, deckPiece } from './bridge'
 import { boat, GRAND, type BoatKind } from './boats'
 import { Builder, Kind, seeded, type XYZ } from './builder'
 import { Crowd, type Actor, type BeastKind, type FolkKind, type Wear } from './folk'
-import { BANK, blocked, CROSS, deckHeight, earth, footing, fromBridge, GATE_X, halfWidth, MOAT, MOAT_X, onBridge, RIVER, smooth, STREET, TOWPATH, TURN, walkable, WHARF, type Block, type Way } from './land'
+import { BANK, beforeWall, blocked, CROSS, deckHeight, earth, footing, fromBridge, GATE_X, groundHeight, halfWidth, MOAT, MOAT_X, onBridge, RIVER, smooth, STREET, TOWPATH, TURN, walkable, WHARF, type Block, type Way } from './land'
 import type { Lamp } from './paint'
 import { awning, cart, flag, gate, house, HUE, jar, lampSign, podLamp, rail, sack, silkGate, table, tree, basket, type Fan, type HouseOptions } from './pieces'
 import { faggot, parasol, sedan, stall, type Wares } from './goods'
 import { SIGN } from './signs'
 import { SIGHTS } from './content'
+import { VOICES, type ClipId } from './voices'
 
 export type Walker = { actor: Actor; way: Way; s: number; dir: 1 | -1; side: number; speed: number; /** The side they keep to when nobody is in the way. */ home?: number }
 /** Something with wheels or poles that goes along a way. */
@@ -36,6 +37,7 @@ export function buildTown(rich: number): Town {
     else { b.ink(HUE.old); for (const i of [0, 1]) b.tube([[x - side * i * 2.6, 0, z + 0.5], [x - side * i * 2.6, 2.1, z + 0.5]], 0.045, 0.04, 5); b.beam([x, 2, z + 0.5], [x - side * 2.6, 2, z + 0.5], 0.04); for (const [i, c] of [[0.5, '#d9cba6'], [1.3, '#6d8088'], [2.05, '#a5674c']] as const) { b.ink(c, Kind.Cloth); for (const k of [1, -1]) b.quad([x - side * i - k * 0.3, 0.85, z + 0.5 + k * 0.02], [x - side * i + k * 0.3, 0.85, z + 0.5 + k * 0.02], [x - side * i + k * 0.3, 2, z + 0.5 + k * 0.02], [x - side * i - k * 0.3, 2, z + 0.5 + k * 0.02], [0, 1, 0.6, 0]) } }
   }
   const home = (x: number, z: number, turn: number, o: HouseOptions, extra?: (b: Builder) => void) => put(x, z, turn, o.w + 0.8, o.d + 0.8, b => { house(b, o, r, lit); if (!o.stilts && !extra && !o.awning) clutter(b, o); extra?.(b) })
+  const keepers: { a: Actor; g: Wares }[] = [], keep = (a: Actor, g: Wares) => { keepers.push({ a, g }) }
   const stand = (kind: FolkKind | BeastKind, x: number, z: number, turn: number, dress = r() * 16 | 0, y = footing(x, z)): Actor => crowd.add(kind, x, y, z, turn, dress)
 
   // ---- The bridge and what stands on it. s runs north from the crown, t across: + looks downstream, where the boat is coming from.
@@ -78,8 +80,8 @@ export function buildTown(rich: number): Town {
   })
   home(-46, 60, F / 2, { w: 9, d: 7, style: 'gable' }); home(-28, 62, F, { w: 13, d: 8, style: 'half' })
   home(1, 46, F, { w: 12, d: 8.4, style: 'half', open: true, tables: 3 }); home(17, 43, F, { w: 11, d: 7, open: true, tables: 3 }); home(32, 46, F, { w: 12, d: 8, style: 'half', open: true, tables: 2 }); home(9, 58, 0, { w: 12, d: 7 }); home(48, 56, F, { w: 9, d: 7, thatch: true, style: 'half' })
-  for (const [x, z, turn, g, c, s] of [[-17, 25, 0.9, 'tool', 'awning', undefined], [-24.5, 22.5, 0.1, 'cake', 'awning', undefined], [-1.5, 20.4, -2.2, 'fruit', 'umbrella', undefined], [6, 32.5, F, 'fish', 'awning', undefined], [-22, 38.5, F, 'medicine', 'umbrella', 'xiangyin'], [-29.5, 23, 0, 'clothes', 'awning', undefined], [14, 34, F, 'pot', 'umbrella', 'yinzi']] as const) { lit(x, 0, z, 4.4, 0.55); put(x, z, turn, 2.2, 1.2, b => stall(b, 0, 0, 0, 0, g, r, c, s, fine)); const c2 = Math.cos(turn), s2 = Math.sin(turn); stand('sit', x - s2 * 0.9, z - c2 * 0.9, turn); for (let k = 0; k < 3; k++) if (r() < 0.8) stand((['woman', 'worker', 'scholar', 'child'] as const)[r() * 4 | 0], x + s2 * (1.5 + r() * 0.7) + (k - 1) * 0.8 * c2, z + c2 * (1.5 + r() * 0.7) - (k - 1) * 0.8 * s2, turn + F + (r() - 0.5)) }
-  put(-12.5, 40, 0, 1, 1, b => { stall(b, 0, 0, 0, F, 'drink', r, 'none', undefined, fine); b.place(0, 0, 0.5, 0, () => parasol(b, 2.1, 2.6, fine, 2, 'yinzi')) }); stand('sit', -12.5, 39, F); stand('worker', -11.2, 38, -0.4); stand('scholar', -13.8, 38.2, 0.5)
+  for (const [x, z, turn, g, c, s] of [[-17, 25, 0.9, 'tool', 'awning', undefined], [-24.5, 22.5, 0.1, 'cake', 'awning', undefined], [-1.5, 20.4, -2.2, 'fruit', 'umbrella', undefined], [6, 32.5, F, 'fish', 'awning', undefined], [-22, 38.5, F, 'medicine', 'umbrella', 'xiangyin'], [-29.5, 23, 0, 'clothes', 'awning', undefined], [14, 34, F, 'pot', 'umbrella', 'yinzi']] as const) { lit(x, 0, z, 4.4, 0.55); put(x, z, turn, 2.2, 1.2, b => stall(b, 0, 0, 0, 0, g, r, c, s, fine)); const c2 = Math.cos(turn), s2 = Math.sin(turn); keep(stand('sit', x - s2 * 0.9, z - c2 * 0.9, turn), g); for (let k = 0; k < 3; k++) if (r() < 0.8) stand((['woman', 'worker', 'scholar', 'child'] as const)[r() * 4 | 0], x + s2 * (1.5 + r() * 0.7) + (k - 1) * 0.8 * c2, z + c2 * (1.5 + r() * 0.7) - (k - 1) * 0.8 * s2, turn + F + (r() - 0.5)) }
+  put(-12.5, 40, 0, 1, 1, b => { stall(b, 0, 0, 0, F, 'drink', r, 'none', undefined, fine); b.place(0, 0, 0.5, 0, () => parasol(b, 2.1, 2.6, fine, 2, 'yinzi')) }); keep(stand('sit', -12.5, 39, F), 'drink'); stand('worker', -11.2, 38, -0.4); stand('scholar', -13.8, 38.2, 0.5)
 
   // North row of the market street: backs to the river.
   home(-43, 16, 0, { w: 11, d: 7, open: true, tables: 3, awning: true }); home(-57, 17, 0, { w: 12, d: 8, style: 'half', open: true, shop: 'pot' }); home(-72, 16, 0, { w: 11, d: 7.4, open: true, tables: 3 }, b => flag(b, 5, 0, 5, 7, 'xiaojiu', 0.2, 1, 2.3)); home(-88, 14, 0, { w: 13, d: 8, style: 'half', open: true, shop: 'cloth' }); home(-104, 12, 0, { w: 11, d: 7, open: true, tables: 2, awning: true }); home(-121, 10, 0, { w: 12, d: 8, thatch: true, open: true })
@@ -103,17 +105,17 @@ export function buildTown(rich: number): Town {
   home(-203, 11, 0, { w: 11, d: 7, open: true, shop: 'pot' }); home(-236.8, 12, 0, { w: 9.4, d: 7, style: 'half', open: true, tables: 1 }); home(-261, 11, 0, { w: 13, d: 8, style: 'half', open: true, shop: 'medicine', standing: 'liujia' }, b => { b.place(0, 0, 5.2, 0, () => silkGate(b, 6.4, 1.1, 7.4, r)); b.ink(HUE.white, Kind.Sign); b.sign(-4.8, 2.4, 5.2, 0.8, 0.8, SIGN.xiang) })
   home(-277, 11, 0, { w: 11, d: 7, open: true, shop: 'cloth', board: 'wangjia' }); home(-296, 10, 0, { w: 13, d: 8, style: 'half', open: true, board: 'zhao', tables: 1 }, b => { b.ink(HUE.white, Kind.Sign); b.sign(-5.6, 2.1, 5.2, 0.56, 2.7, SIGN.jixiang); b.sign(5.6, 2.1, 5.2, 0.56, 2.7, SIGN.jixiang); b.ink(HUE.old); for (const x of [-5.6, 5.6]) for (const k of [-0.32, 0.32]) b.beam([x + k, 0, 5.2], [x + k, 3.6, 5.2], 0.07) })
   home(-206, 42, F, { w: 12, d: 8, style: 'half', open: true, tables: 2 }); home(-222, 41, F, { w: 12, d: 7, open: true, shop: 'tool', awning: true }); home(-236.4, 43, F, { w: 9, d: 7.4, style: 'half', open: true, tables: 1 }); home(-262, 43, F, { w: 13, d: 8, style: 'half', open: true, tables: 3, standing: 'wangyuanwai' }); home(-278, 42, F, { w: 11, d: 7, open: true, shop: 'pot' }); home(-294, 43, F, { w: 13, d: 8, style: 'half', open: true, tables: 2, standing: 'yangjia' })
-  for (const [x, z, turn, g, c, s] of [[-212, 21, 0, 'fruit', 'umbrella', undefined], [-231, 20.5, 0, 'fan', 'umbrella', 'xiangyin'], [-252, 20, 0.4, 'bun', 'umbrella', undefined], [-268, 34, F, 'tool', 'awning', undefined], [-240, 33.5, F, 'medicine', 'awning', undefined], [-284, 20, 0, 'cloth', 'umbrella', undefined], [-216, 33, F, 'fish', 'awning', undefined]] as const) { lit(x, 0, z, 4.4, 0.55); put(x, z, turn, 2.2, 1.2, b => stall(b, 0, 0, 0, 0, g, r, c, s, false)); const k2 = Math.cos(turn); stand('sit', x, z - 0.9 * k2, turn); stand('woman', x - 0.7, z + 1.6 * k2, turn + F); stand('worker', x + 0.6, z + 1.5 * k2, turn + F) }
+  for (const [x, z, turn, g, c, s] of [[-212, 21, 0, 'fruit', 'umbrella', undefined], [-231, 20.5, 0, 'fan', 'umbrella', 'xiangyin'], [-252, 20, 0.4, 'bun', 'umbrella', undefined], [-268, 34, F, 'tool', 'awning', undefined], [-240, 33.5, F, 'medicine', 'awning', undefined], [-284, 20, 0, 'cloth', 'umbrella', undefined], [-216, 33, F, 'fish', 'awning', undefined]] as const) { lit(x, 0, z, 4.4, 0.55); put(x, z, turn, 2.2, 1.2, b => stall(b, 0, 0, 0, 0, g, r, c, s, false)); const k2 = Math.cos(turn); keep(stand('sit', x, z - 0.9 * k2, turn), g); stand('woman', x - 0.7, z + 1.6 * k2, turn + F); stand('worker', x + 0.6, z + 1.5 * k2, turn + F) }
   // Pedlars wherever there is room along the street.
   const wares: Wares[] = ['fruit', 'cloth', 'bun', 'tool', 'pot', 'fish', 'fan', 'medicine', 'clothes', 'hat', 'cake', 'rope', 'drink', 'flower', 'basket', 'tray']
   for (const [from, to] of [[-136, -52], [-300, -200], [22, 128]] as const) for (let x = from; x < to; x += 6.2 + r() * 2.5) for (const k of [1, -1]) {
     if (r() > 0.74) continue; const q = STREET.point(STREET.near(x, 26).s, 0), side = 5.3 + r() * 0.9, px = q.x + q.dz * side * k, pz = q.z - q.dx * side * k; if (x > 0 && k * -q.dx > 0 && r() < 0.5) continue
     if (blocks.some(b => Math.abs(b.x - px) < b.w / 2 + 1.8 && Math.abs(b.z - pz) < b.d / 2 + 1.5) || CROSS.near(px, pz).d < 6 || Math.abs(px + 239) < 8) continue
-    const turn = Math.atan2(q.x - px, q.z - pz), c = Math.cos(turn), n = Math.sin(turn), kind = r(); lit(px + n, 0, pz + c, 4.4, 0.6); put(px, pz, turn, 2.2, 1.2, b => stall(b, 0, 0, 0, 0, wares[r() * 16 | 0]!, r, kind < 0.45 ? 'umbrella' : kind < 0.85 ? 'awning' : 'none', kind < 0.12 ? 'yinzi' : undefined, false)); stand(r() < 0.6 ? 'sit' : 'worker', px - n * 0.95, pz - c * 0.95, turn)
+    const turn = Math.atan2(q.x - px, q.z - pz), c = Math.cos(turn), n = Math.sin(turn), kind = r(); lit(px + n, 0, pz + c, 4.4, 0.6); let sold: Wares = 'fruit'; put(px, pz, turn, 2.2, 1.2, b => stall(b, 0, 0, 0, 0, sold = wares[r() * 16 | 0]!, r, kind < 0.45 ? 'umbrella' : kind < 0.85 ? 'awning' : 'none', kind < 0.12 ? 'yinzi' : undefined, false)); keep(stand(r() < 0.6 ? 'sit' : 'worker', px - n * 0.95, pz - c * 0.95, turn), sold)
     for (let i = 0; i < 2; i++) if (r() < 0.6) stand((['woman', 'worker', 'scholar', 'child', 'hat'] as const)[r() * 5 | 0], px + n * 1.5 + (i - 0.5) * 1.1 * c, pz + c * 1.5 - (i - 0.5) * 1.1 * n, turn + F + (r() - 0.5) * 0.6)
   }
   // The storyteller's ring at the corner.
-  for (let i = 0; i < 17; i++) { const a = i / 17 * 5.4 - 0.4, q = 2.6 + (i % 2) * 0.8; stand((['scholar', 'worker', 'child', 'woman', 'worker'] as const)[i % 5]!, -239 + Math.cos(a) * q, 22.6 + Math.sin(a) * q, Math.atan2(-Math.cos(a), -Math.sin(a))) } stand('wave', -239, 22.4, 0.5, 9)
+  for (let i = 0; i < 17; i++) { const a = i / 17 * 5.4 - 0.4, q = 2.6 + (i % 2) * 0.8; stand((['scholar', 'worker', 'child', 'woman', 'worker'] as const)[i % 5]!, -239 + Math.cos(a) * q, 22.6 + Math.sin(a) * q, Math.atan2(-Math.cos(a), -Math.sin(a))) } stand('teller', -239, 22.4, 0.5, 9)
   // The pawnshop sign is small and round.
   put(-254.6, 34, F, 0.4, 0.4, b => { b.ink(HUE.old); b.beam([0, 0, 0], [0, 3.6, 0], 0.09); b.ink(HUE.white, Kind.Sign); b.sign(0, 3.1, 0.06, 0.9, 0.9, SIGN.jie) })
 
@@ -150,7 +152,7 @@ export function buildTown(rich: number): Town {
 
   // ---- Grass at every edge people do not tread, reeds along the water.
   const grass = Array.from({ length: CHUNKS }, () => new Builder()), blade = (b: Builder, x: number, y: number, z: number, h: number, w: number) => { const a = r() * 6.28, dx = Math.cos(a) * w, dz = Math.sin(a) * w, lx = (r() - 0.5) * h * 0.7, lz = (r() - 0.5) * h * 0.7; for (const k of [1, -1]) { const p = [b.vertex([x - dx * k, y - 0.05, z - dz * k], [0, 1, 0], 0, 0, 0.72), b.vertex([x + dx * k, y - 0.05, z + dz * k], [0, 1, 0], 0, 0, 0.72), b.vertex([x + lx, y + h, z + lz], [0, 1, 0], 0, h * 2, 1.12)]; for (const q of p) b.kind[q * 4 + 3] = 0; b.idx.push(...p) } }
-  const tuft = (x: number, z: number, h: number, n: number, tone: string) => { const y = earth(x, z); if (y < -0.4 || blocked(blocks, x, z, 0.3)) return; const b = grass[Math.min(CHUNKS - 1, Math.max(0, Math.floor((x + 340) / CHUNK)))]!; b.ink(tone, Kind.Cloth); for (let i = 0; i < n; i++) blade(b, x + (r() - 0.5) * h * 1.3, y, z + (r() - 0.5) * h * 1.3, h * (0.6 + r() * 0.7), 0.028 + h * 0.03) }
+  const tuft = (x: number, z: number, h: number, n: number, tone: string) => { const y = earth(x, z); if (y < -0.4 || blocked(blocks, x, z, 0.3)) return; const wall = beforeWall(x, z), b = wall !== null && wall < 0.8 ? new Builder() : grass[Math.min(CHUNKS - 1, Math.max(0, Math.floor((x + 340) / CHUNK)))]!; b.ink(tone, Kind.Cloth); for (let i = 0; i < n; i++) blade(b, x + (r() - 0.5) * h * 1.3, y, z + (r() - 0.5) * h * 1.3, h * (0.6 + r() * 0.7), 0.028 + h * 0.03) }
   const greens = ['#8d9a5e', '#7c8f5c', '#a3a067', '#6f8458']
   for (let i = 0; i < 5200 * rich; i++) { const x = -315 + r() * 575, z = -70 + r() * 150, way = Math.min(STREET.near(x, z).d - 1.5, plaza(x, z), CROSS.near(x, z).d, WHARF.near(x, z).d, TOWPATH.near(x, z).d); if (way < 3.4 || r() > 0.35 + way * 0.06 || Math.hypot(x, z) < 12) continue; tuft(x, z, 0.26 + r() * 0.34, 6, greens[r() * 4 | 0]!) }
   for (let s = 30; s < RIVER.length - 10; s += 0.8 / rich) for (const k of [1, -1]) { if (r() < 0.45) continue; const q = RIVER.point(s, 0), away = halfWidth(s) + 0.6 + r() * 4.4, x = q.x + q.dz * k * away, z = q.z - q.dx * k * away; if (Math.hypot(x, z) < 21 || WHARF.near(x, z).d < 4) continue; tuft(x, z, away < halfWidth(s) + 2 && Math.sin(s * 0.21 + k) > 0.1 ? 0.7 + r() * 0.5 : 0.3 + r() * 0.25, 6, greens[r() * 4 | 0]!) }
@@ -181,6 +183,18 @@ export function buildTown(rich: number): Town {
 
   // The square is where people stop: to buy, to wait, to stare at the river.
   for (let i = 0; i < 46 * rich; i++) { const x = -36 + r() * 58, z = 25 + r() * 15; if (!walkable(blocks, x, z)) continue; const a = r() * 6.28; stand(pick(), x, z, a); if (r() < 0.55) stand(pick(), x + Math.sin(a) * 1.05, z + Math.cos(a) * 1.05, a + F) }
+
+  // Whoever is heard calling is seen calling, with the goods held up: the keeper of the right stall, or someone standing there already.
+  const SOLD: Partial<Record<ClipId, { of: readonly Wares[]; held: string }>> = { drinks: { of: ['drink', 'fan', 'medicine'], held: 'bowl' }, tea: { of: ['drink', 'medicine'], held: 'jug' }, cakes: { of: ['bun', 'cake'], held: 'cakes' }, festival: { of: ['bun', 'cake', 'tray'], held: 'cakes' }, scissors: { of: ['tool'], held: 'knife' }, flowers: { of: ['flower'], held: 'flowers' }, roses: { of: ['flower'], held: 'flowers' } }
+  for (const v of VOICES) {
+    const s = SOLD[v.clip]; if (!s) continue; const far = (a: Actor) => Math.hypot(a.x - v.x, a.z - v.z), free = (a: Actor) => !a.act && !a.pace && !a.ride, girl = v.who?.includes('woman')
+    const nearest = (list: Actor[], most: number) => list.filter(a => free(a) && far(a) < most).sort((a, b) => far(a) - far(b))[0]
+    let who = girl ? nearest(crowd.list.filter(a => a.kind === 'woman'), 5) : nearest(keepers.filter(k => s.of.includes(k.g)).map(k => k.a), 8) ?? nearest(crowd.list.filter(a => a.kind === 'worker' || a.kind === 'porter'), 6) ?? nearest(keepers.map(k => k.a), 8)
+    if (!who) { const q = STREET.near(v.x, v.z), side = [3.9, -3.9, 4.6, -4.6, 3.2, -3.2].find(k => { const p = STREET.point(q.s, k); return walkable(blocks, p.x, p.z) && !crowd.list.some(a => !a.pace && !a.ride && Math.hypot(a.x - p.x, a.z - p.z) < 0.8) }) ?? 3.9, p = STREET.point(q.s, side); who = stand(girl ? 'woman' : 'worker', p.x, p.z, Math.atan2(v.x - p.x, v.z - p.z), 3) }
+    if (who.kind === 'sit') who.kind = 'seller'; who.act = 'hawk'; who.look = { ...who.look, props: [s.held] }
+  }
+  // Two waiters at the doors of the wine houses.
+  for (const [x, z, turn] of [[-39.4, 44.6, F / 2 + 0.3], [-222.6, 19.4, 0.2]] as const) { const a = stand('waiter', x, z, turn, 5); a.act = 'hawk'; a.look = { props: ['bowl'] } }
 
   // ---- Boats.
   const mid = RIVER.near(0, 0).s, crew = (list: readonly (readonly [FolkKind, number, number, number, number, number?])[]) => list.map(([kind, x, y, z, turn, dress]) => { const actor = crowd.add(kind, 0, 0, 0, 0, dress ?? r() * 16 | 0); actor.ride = true; return { actor, x, y, z, turn } })
@@ -213,15 +227,29 @@ export function giveWay(w: Walker, still: Town['still'], dt: number): number {
   const to = push ? w.side + push * 2.2 : home, edge = 2.75; w.side += Math.max(-0.7 * dt, Math.min(0.7 * dt, Math.max(-edge, Math.min(edge, to)) - w.side)); return slow
 }
 /** Ground in strips from east to west, tinted by use: bare street, grass by the water, ploughed field. */
-export function groundPiece(x0: number, x1: number, step: number): Builder {
-  const b = new Builder(), nx = Math.round((x1 - x0) / step), sx = (x1 - x0) / nx, z0 = -190, z1 = 150, nz = Math.round((z1 - z0) / step), base = [new T.Color('#d3c2a0'), new T.Color('#aeab80'), new T.Color('#849468'), new T.Color('#8f7f64')] as const, c = new T.Color(), e = 0.6
+export function groundPiece(x0: number, x1: number, step: number, z0 = -190, z1 = 150): Builder {
+  const b = new Builder(), nx = Math.round((x1 - x0) / step), sx = (x1 - x0) / nx, nz = Math.round((z1 - z0) / step), sz = (z1 - z0) / nz, base = [new T.Color('#d3c2a0'), new T.Color('#aeab80'), new T.Color('#849468'), new T.Color('#8f7f64')] as const, c = new T.Color(), e = 0.6
   b.ink('#ffffff', Kind.Ground)
   for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
-    const x = x0 + i * sx, z = z0 + j * step, y = earth(x, z), n: XYZ = [(earth(x - e, z) - earth(x + e, z)) / (2 * e), 1, (earth(x, z - e) - earth(x, z + e)) / (2 * e)], q = RIVER.near(x, z), road = STREET.near(x, z), way = Math.min(road.d, plaza(x, z), CROSS.near(x, z).d + (x > -170 ? 99 : 0), WHARF.near(x, z).d + 2, TOWPATH.near(x, z).d + 3), field = x > 130 && way > 14 && q.d > 30 && Math.sin(x * 0.045) * Math.cos(z * 0.06) > 0.05
+    const x = x0 + i * sx, z = z0 + j * sz, wall = beforeWall(x, z), y = groundHeight(x, z), n: XYZ = wall !== null ? [0, 1, 0] : [(earth(x - e, z) - earth(x + e, z)) / (2 * e), 1, (earth(x, z - e) - earth(x, z + e)) / (2 * e)], q = RIVER.near(x, z), road = STREET.near(x, z), way = Math.min(road.d, plaza(x, z), CROSS.near(x, z).d + (x > -170 ? 99 : 0), WHARF.near(x, z).d + 2, TOWPATH.near(x, z).d + 3), field = x > 130 && way > 14 && q.d > 30 && Math.sin(x * 0.045) * Math.cos(z * 0.06) > 0.05
     c.copy(base[1]).lerp(base[2], smooth(9, 30, way) * 0.8).lerp(base[0], 1 - smooth(4, 13, way)); if (field) c.lerp(base[3], 0.35 + 0.35 * (Math.sin((z + x * 0.2) * 1.9) > 0 ? 1 : 0)); if (y < BANK - 0.5) c.lerp(base[3], smooth(BANK - 0.5, 0.2, y) * 0.75); if (Math.abs(x - GATE_X) < 13 && y > BANK + 0.6) c.lerp(base[2], 0.7)
     b.vertex([x, y, z], n, Math.min(30, road.d) * road.side, road.s); const k = b.col.length - 3; b.col[k] = c.r; b.col[k + 1] = c.g; b.col[k + 2] = c.b; b.kind[b.kind.length - 1] = 0
   }
-  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const k = j * (nx + 1) + i; b.idx.push(k, k + nx + 1, k + nx + 2, k, k + nx + 2, k + 1) }
+  // Where the ground meets the walls beside the bridge it is cut along them, or its slope would stick out of the stone.
+  const front = (v: number) => beforeWall(b.pos[v * 3]!, b.pos[v * 3 + 2]!), face = (t: readonly [number, number, number]) => {
+    const f = t.map(front); if (f.some(q => q === null) || f.every(q => q! < 0) || f.every(q => q! >= 0)) { b.idx.push(...t); return }
+    const cut: number[] = [], at = (v: number, w: number, k: number, c: number) => b.pos[v * 3 + c]! + (b.pos[w * 3 + c]! - b.pos[v * 3 + c]!) * k
+    for (const side of [1, -1]) {
+      const poly: number[] = []; t.forEach((v, i) => {
+        const j = (i + 1) % 3, w = t[j]!, p = f[i]!, q = f[j]!, inside = side > 0 ? p >= 0 : p < 0; if (inside) poly.push(v); if (p < 0 === q < 0) return
+        const k = p / (p - q), own = inside ? v : w, mix = (c: number) => b.kind[v * 4 + c]! + (b.kind[w * 4 + c]! - b.kind[v * 4 + c]!) * k; const X = at(v, w, k, 0), Z = at(v, w, k, 2), made = b.vertex([X, groundHeight(X, Z, side > 0), Z], [0, 1, 0], mix(0), mix(1)); poly.push(made); cut.push(made); for (let c = 0; c < 3; c++) b.col[b.col.length - 3 + c] = b.col[own * 3 + c]!; b.kind[b.kind.length - 1] = 0
+      })
+      for (let i = 2; i < poly.length; i++) b.idx.push(poly[0]!, poly[i - 1]!, poly[i]!)
+    }
+    // Both sides meet in a steep face; most of it is inside the stone. Each pair was made in the same order round the triangle.
+    const [p, q, P, Q] = cut as [number, number, number, number]; b.idx.push(p, q, Q, p, Q, P, q, p, P, q, P, Q)
+  }
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const k = j * (nx + 1) + i; face([k, k + nx + 1, k + nx + 2]); face([k, k + nx + 2, k + 1]) }
   return b
 }
 /** The water as a ribbon that carries its own direction of flow. */
