@@ -1,0 +1,178 @@
+import { ArrowCounterClockwise, ArrowRight, Bridge, FrameCorners, Moon, PersonSimpleWalk, Play, Scroll, SpeakerHigh, SpeakerSlash, Sun, SunHorizon } from '@phosphor-icons/react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import type { ExperienceControls } from '~/components/ExperienceShell'
+import { useIncomingShareState, useShareableState } from '~/components/experiences/useShareableState'
+import { Action, Card, Hint, ModeBar, Tabs, Tool, Tools, Transport, WorldStage, WorldTitle } from '~/components/experiences/world-kit'
+import { useExperienceI18n } from '~/i18n/experience'
+import { readNumber, readOption } from '~/lib/share-state'
+import { COVER, DAY_SHOT, FOLK_NOTES, LAB_SHOT, NOTES, PLACES, SPOTS, STOPS, type Note, type NoteId, type PlaceId, type StopId } from './content'
+import { give } from './model'
+import { CROPS, Ribbon } from './Ribbon'
+import { Scene, type Mark } from './Scene'
+import { Ambience } from './sound'
+import type { LabReport, LabStage, World } from './world'
+import './styles/qingming-scroll.css'
+
+const modes = ['scroll', 'bridge', 'walk', 'day'] as const
+type ModeId = (typeof modes)[number]
+type StepId = Exclude<LabStage, 'off'>
+const STEPS: readonly StepId[] = ['gap', 'three', 'four', 'woven', 'pull', 'load']
+const HOURS = { dawn: 6.3, noon: 12, dusk: 18.3, night: 21.4 } as const
+type HourId = keyof typeof HOURS
+const MORNING = 8.2, NIGHT = 21.2, BANDS: Record<HourId, string> = { dawn: '清晨', noon: '正午', dusk: '黄昏', night: '夜里' }
+const DAYTALK: Record<HourId, { title: string; text: string }> = {
+  dawn: { title: '五更天，茶坊先点灯', text: '天还没亮，茶坊就开门了。河上有雾，早到的船正等着靠岸。' },
+  noon: { title: '正午，街上最挤', text: '原画画的就是白天。画家不画影子，这里的影子是我们加的。' },
+  dusk: { title: '太阳落山，店还开着', text: '以前的城，天黑要关坊门，不许上街。到了北宋，汴京的店可以一直开到半夜。' },
+  night: { title: '夜市，三更才散', text: '书里说，州桥夜市卖肉干、包子和冰凉的甜水，每样不过十五文，“直至三更”。画里没有夜景，这里的灯是照着书补的。' },
+}
+type Lesson = { title: string; text: string; act?: string; done?: { title: string; text: string } }
+const LESSONS: Record<StepId, Lesson> = {
+  gap: { title: '河宽约十八米，木头只有七米', text: '把桥面揭开看看，尺寸是学者按原画推算的。汴河上船多，水又急，立了柱子就会被撞。可是一根木头怎么也够不到对岸。', act: '推出去试试', done: { title: '掉下去了', text: '伸出去一小半，它就翻进了河里。得想别的办法。' } },
+  three: { title: '那就三根，首尾相接', text: '两头斜着撑，中间一根平放，刚好拱过河。接头是用绳子和钉子绑的，会转。现在有东西托着，放手会怎样？', act: '放手', done: { title: '塌了', text: '接头一转，整排就往一边倒。三根木头自己站不住。' } },
+  four: { title: '换一排，四根的', text: '两头短，中间长，接头错开了地方。这次能行吗？', act: '放手', done: { title: '也塌了', text: '四根也站不住。单独看，哪一排都撑不起自己。' } },
+  woven: { title: '两排插在一起，再穿五根横木', text: '这一排的接头，正好落在那一排木头的腰上，中间垫一根横木。现在再放手。', act: '放手', done: { title: '它站住了', text: '每个接头想往下掉，都被另一排的木头托住；另一排想往下掉，又被这一排托住。七米的木头，就这样跨过了十八米的河，中间一根柱子也不用。' } },
+  pull: { title: '抽掉一根横木，行不行？', text: '五根横木，点一根把它抽走。猜猜哪根最不要紧。', done: { title: '哪一根都少不了', text: '少一处托着，接头就松了，两排木头一起掉下来。再点一次，把它放回去。' } },
+  load: { title: '铺上桥面，让人上来', text: '拖动滑块，让桥上的人多起来。人越多，木头之间压得越紧。桥下空空的，大船正好过去。' },
+}
+
+const upright = () => window.innerWidth < window.innerHeight * 0.9
+
+export function QingmingScroll({ controls }: { controls: ExperienceControls }) {
+  const tx = useExperienceI18n(), incoming = useIncomingShareState()
+  const ids = useMemo(() => ['cover', ...STOPS.map(s => s.id)] as const, [])
+  const [mode, setMode] = useState<ModeId>(() => readOption(incoming, 'mode', modes, 'scroll'))
+  const [stop, setStop] = useState<StopId | 'cover'>(() => readOption(incoming, 'at', ids, 'cover'))
+  const [lesson, setLesson] = useState<StepId>(() => readOption(incoming, 'step', STEPS, 'gap'))
+  const [hour, setHour] = useState(() => readNumber(incoming, 'hour', MORNING, { min: 5, max: 23.5 })), [playing, setPlaying] = useState(false)
+  const [place, setPlace] = useState<PlaceId>(() => readOption(incoming, 'place', Object.keys(PLACES) as PlaceId[], 'top'))
+  const [report, setReport] = useState<LabReport>({ settled: 'none', beams: [true, true, true, true, true] }), [tried, setTried] = useState(false), [people, setPeople] = useState(120)
+  const [note, setNote] = useState<{ note: Note; key: string } | null>(null), [original, setOriginal] = useState(false), [ready, setReady] = useState(false), [sound, setSound] = useState(false)
+  const engine = useRef<World | null>(null), air = useRef<Ambience | null>(null), still = useMemo(() => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches, []), stick = useRef<HTMLDivElement>(null)
+  useShareableState({ state: mode === 'scroll' ? { mode, at: stop, hour } : mode === 'bridge' ? { mode, step: lesson } : mode === 'walk' ? { mode, place, hour } : { mode, hour } })
+  useEffect(() => () => air.current?.close(), [])
+  const index = stop === 'cover' ? -1 : STOPS.findIndex(s => s.id === stop), here = STOPS[index]
+  const opening = useRef({ mode, stop, lesson, hour, place })
+
+  const visit = useCallback((w: World, id: StopId | 'cover', seconds?: number) => {
+    const s = STOPS.find(q => q.id === id); w.setLab('off'); w.go(s ? upright() ? { ...s.shot, ...s.tall } : s.shot : COVER, seconds ?? (s ? 4 : 3.4)); w.bloom(s ? s.shot.at[0] : 0, s ? s.shot.at[2] : 0, 700, 46, 1.6)
+  }, [])
+  const teach = useCallback((w: World, step: StepId, seconds = 2.6) => { w.hour = MORNING; w.setLab(step); w.go(LAB_SHOT, seconds); w.bloom(0, 0, step === 'load' ? 700 : 25, step === 'load' ? 46 : 9, 1.4); w.crowdOn(people / 400) }, [people])
+  const land = useCallback((w: World, id: PlaceId) => { w.setLab('off'); w.bloom(0, 0, 900, 46, 3); const p = PLACES[id].at; if (p) w.walk(p[0], p[1], p[2], 0.03); else w.ride(0) }, [])
+  const begin = useCallback((w: World) => {
+    const o = opening.current; w.onReport = r => setReport(r); w.hour = o.hour; setReady(true)
+    if (o.mode === 'bridge') teach(w, o.lesson, 0)
+    else if (o.mode === 'walk') land(w, o.place)
+    else if (o.mode === 'day') { w.go(DAY_SHOT, 0); w.bloom(0, 0, 700, 40, 9, 700) }
+    else if (o.stop !== 'cover') { visit(w, o.stop, 0); w.bloom(0, 0, 700, 40, 9, 700) }
+    // The painting first; then the colour runs out from the bridge.
+    else if (still) w.bloom(0, 0, 700, 40, 9, 700)
+    else { w.bloom(0, 0, 0, 34, 1, 0); setTimeout(() => { if (engine.current === w) w.bloom(0, 0, 700, 40, 0.62) }, 1500) }
+  }, [land, still, teach, visit])
+
+  const enter = (next: ModeId) => {
+    const w = engine.current; setNote(null); setOriginal(false); setPlaying(false); setMode(next); if (!w) return
+    if (next === 'scroll') { setStop('cover'); visit(w, 'cover') }
+    if (next === 'bridge') { open('gap'); setHour(MORNING) }
+    if (next === 'walk') land(w, place)
+    if (next === 'day') { w.setLab('off'); w.go(DAY_SHOT, 3); w.bloom(0, 0, 700, 46, 3); time(HOURS.dawn); setPlaying(!still) }
+  }
+  const time = (h: number) => { setHour(h); if (engine.current) engine.current.hour = h }
+  const move = (id: StopId | 'cover') => { setNote(null); setOriginal(false); setStop(id); setMode('scroll'); if (engine.current) visit(engine.current, id) }
+  const open = (step: StepId) => { setMode('bridge'); setLesson(step); setTried(false); setNote(null); if (engine.current) teach(engine.current, step) }
+  const go = (id: PlaceId) => { setPlace(id); setNote(null); if (engine.current) land(engine.current, id) }
+  useEffect(() => { engine.current?.crowdOn(people / 400) }, [people])
+  // The day runs by itself until someone takes the slider.
+  useEffect(() => { if (!playing) return; let last = performance.now(), h = hour, id = 0; const run = (t: number) => { h += Math.min(0.1, (t - last) / 1000) * 0.62; last = t; if (h >= 22.4) { time(22.4); setPlaying(false); return } time(h); id = requestAnimationFrame(run) }; id = requestAnimationFrame(run); return () => cancelAnimationFrame(id) /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [playing])
+  useEffect(() => {
+    if (mode !== 'walk') return
+    const map: Record<string, string> = { KeyW: 'w', ArrowUp: 'w', KeyS: 's', ArrowDown: 's', KeyA: 'a', ArrowLeft: 'a', KeyD: 'd', ArrowRight: 'd', ShiftLeft: 'shift', ShiftRight: 'shift' }, keys = () => engine.current?.keys
+    const down = (e: KeyboardEvent) => { const k = map[e.code]; if (!k || e.metaKey || e.ctrlKey || (e.target as HTMLElement)?.closest('input,textarea')) return; e.preventDefault(); keys()?.add(k) }, up = (e: KeyboardEvent) => { const k = map[e.code]; if (k) keys()?.delete(k) }, clear = () => keys()?.clear()
+    window.addEventListener('keydown', down); window.addEventListener('keyup', up); window.addEventListener('blur', clear); return () => { clear(); window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); window.removeEventListener('blur', clear) }
+  }, [mode])
+  const tap = (x: number, y: number) => {
+    const w = engine.current; if (!w || mode === 'bridge') return
+    const hit = w.touch(x, y); if (hit.actor) { const n = FOLK_NOTES[hit.actor.kind]; if (n) setNote({ note: n, key: `folk-${hit.actor.index}` }); return }
+    if (mode === 'walk' && place !== 'boat' && hit.ground) { w.walkTo = hit.ground; setNote(null) } else setNote(null)
+  }
+  const marks = useMemo<Mark[]>(() => {
+    if (mode === 'scroll' && here) return here.pins.map((p, i) => ({ id: `${p.note}|${i}`, label: tx(p.label), at: p.at, always: note?.key === `${p.note}|${i}` }))
+    if (mode === 'walk') return SPOTS.map((p, i) => ({ id: `${p.note}|${i}`, label: tx(p.label), at: p.at, always: note?.key === `${p.note}|${i}` }))
+    return []
+  }, [mode, here, note, tx])
+  const pin = (id: string) => { const key = id.split('|')[0] as NoteId; setOriginal(false); setNote({ note: NOTES[key], key: id }) }
+  const bend = useMemo(() => give(people).crown * 1000, [people]), band: HourId = hour < 9 ? 'dawn' : hour < 16.4 ? 'noon' : hour < 19.2 ? 'dusk' : 'night', dark = hour > 19 || hour < 5.6
+  const L = LESSONS[lesson], fell = report.settled === 'fell', held = report.settled === 'held', finished = lesson === 'woven' ? held : fell, told = finished && L.done ? L.done : L, following = STEPS[STEPS.indexOf(lesson) + 1]
+
+  return (
+    <WorldStage id="qingming-scroll" label={tx('走进清明上河图')} controls={controls} shade="none">
+      <Scene first={mode === 'bridge' ? LAB_SHOT : mode === 'day' ? DAY_SHOT : here?.shot ?? COVER} engine={engine} marks={marks} near={mode === 'walk' ? 34 : 1e9} onReady={begin} onTap={tap} onPin={pin} onFrame={() => air.current?.frame(engine.current)} />
+      <div className="qm-shade" data-view={mode === 'scroll' && stop === 'cover' ? 'cover' : mode} data-dark={dark || undefined} data-ready={ready || undefined} aria-hidden="true" />
+      {mode === 'scroll' && stop === 'cover' && (
+        <WorldTitle opening kicker={tx('北宋 张择端')} title={tx('走进清明上河图')} text={tx('九百年前的汴京，画在一卷五米多长的绢上。现在，走进去。')}>
+          <Action primary icon={ArrowRight} onClick={() => move('country')}>{tx('从郊外走起')}</Action>
+          <Action icon={Bridge} onClick={() => enter('bridge')}>{tx('这座桥为什么没有桥墩')}</Action>
+        </WorldTitle>
+      )}
+      {mode === 'scroll' && here && (
+        <WorldTitle kicker={`${tx(here.name)} ${index + 1} / ${STOPS.length}`} title={tx(here.title)} text={tx(here.text)}>
+          <Action primary icon={ArrowRight} onClick={() => index + 1 < STOPS.length ? here.id === 'under' && !tried ? move('bridge') : move(STOPS[index + 1]!.id) : enter('walk')}>{tx(index + 1 < STOPS.length ? '往前走' : '自己逛逛')}</Action>
+          <Action icon={FrameCorners} onClick={() => { setNote(null); setOriginal(o => !o) }}>{tx(original ? '收起原画' : '看原画')}</Action>
+          {here.id === 'under' && <Action icon={Bridge} onClick={() => enter('bridge')}>{tx('桥为什么没有柱子')}</Action>}
+        </WorldTitle>
+      )}
+      {mode === 'scroll' && <Ribbon label={tx('在画卷上的位置')} at={here ? here.px : null} stops={STOPS.map(s => ({ id: s.id, px: s.px, name: tx(s.name) }))} onPick={id => move(id as StopId)} />}
+      {mode === 'scroll' && here && original && (
+        <figure className="qm-original" data-experience-overlay="true"><img src={CROPS[here.id]} alt={`${tx('原画')} · ${tx(here.name)}`} /><figcaption>{tx('张择端《清明上河图》，故宫博物院藏')}</figcaption></figure>
+      )}
+      {mode === 'bridge' && (
+        <>
+          <Tabs label={tx('六步看懂虹桥')} value={lesson} onChange={open} tabs={STEPS.map((id, i) => ({ id, label: `${i + 1} ${tx(({ gap: '够不着', three: '三根', four: '四根', woven: '编起来', pull: '抽一根', load: '上桥' } as const)[id])}` }))} />
+          <WorldTitle title={tx(told.title)} text={tx(told.text)}>
+            {L.act && <Action primary={!finished} icon={tried ? ArrowCounterClockwise : Play} onClick={() => { const w = engine.current; if (!w) return; if (tried) { setTried(false); teach(w, lesson) } else { setTried(true); w.release() } }}>{tx(tried ? '再来一次' : L.act)}</Action>}
+            {lesson === 'pull' && <Action icon={ArrowCounterClockwise} onClick={() => open('pull')}>{tx('全部放回去')}</Action>}
+            <Action primary={finished || lesson === 'load'} icon={following ? ArrowRight : Scroll} onClick={() => following ? open(following) : move('bridge')}>{tx(following ? '下一步' : '回到画里')}</Action>
+          </WorldTitle>
+          {lesson === 'pull' && (
+            <div className="qm-beams wk-glass" role="group" aria-label={tx('五根横木')} data-experience-overlay="true">
+              {report.beams.map((on, i) => <button key={i} type="button" aria-pressed={on} onClick={() => { setTried(true); engine.current?.pull(i) }}><i aria-hidden="true" /><span>{tx('横木')} {i + 1}</span></button>)}
+            </div>
+          )}
+          {lesson === 'load' && <Transport label={tx('桥上有多少人')} value={people} min={0} max={400} step={10} start={tx('空')} end={tx('挤满')} readout={`${people} ${tx('人')} · ${bend < 0.095 ? '< 0.1' : bend.toFixed(1)} mm`} onChange={setPeople} note={tx('毫米数是桥顶被压弯多少，只算木头本身，没算绳结松动。画面里的人比这个数少。')} />}
+        </>
+      )}
+      {mode === 'walk' && (
+        <>
+          <Tabs label={tx('去哪里')} value={place} onChange={go} tabs={(Object.keys(PLACES) as PlaceId[]).map(id => ({ id, label: tx(PLACES[id].name) }))} />
+          {!note && <WorldTitle kicker={tx('自由走')} title={tx(place === 'boat' ? '坐船看两岸' : '随便逛逛')} text={tx(place === 'boat' ? '船被纤夫拉着，慢慢往上游走。拖动看看两岸，也可以点人。' : '点地面就走过去，点人或者亮点看看他们在做什么。')} />}
+          {place !== 'boat' && <Stick box={stick} engine={engine} label={tx('按住往前走')} />}
+        </>
+      )}
+      {mode === 'day' && (
+        <>
+          <Tabs label={tx('选一个时候')} value={band} onChange={id => { setPlaying(false); time(HOURS[id]) }} tabs={(Object.keys(HOURS) as HourId[]).map(id => ({ id, label: tx(BANDS[id]) }))} />
+          <WorldTitle kicker={tx('一日晨昏')} title={tx(DAYTALK[band].title)} text={tx(DAYTALK[band].text)}><Action primary icon={PersonSimpleWalk} onClick={() => enter('walk')}>{tx('就这样下去走走')}</Action></WorldTitle>
+          <Transport label={tx('几点钟')} value={hour} min={5} max={23.5} step={0.01} start={tx('五更')} end={tx('三更')} readout={`${Math.floor(hour)}:${String(Math.floor(hour % 1 * 60)).padStart(2, '0')}`} playing={playing} playLabel={tx(playing ? '停下' : '过一天')} onPlay={() => { if (!playing && hour > 22) time(5); setPlaying(p => !p) }} onChange={v => { setPlaying(false); time(v) }} />
+        </>
+      )}
+      {note && mode !== 'bridge' && <Card title={tx(note.note.title)} kicker={note.note.from && tx(note.note.from)} onClose={() => setNote(null)} closeLabel={tx('关闭')}><p>{tx(note.note.text)}</p></Card>}
+      <ModeBar label={tx('选择怎么看')} value={mode} onChange={enter} modes={[
+        { id: 'scroll', label: tx('沿画卷走'), icon: Scroll }, { id: 'bridge', label: tx('拆虹桥'), icon: Bridge }, { id: 'walk', label: tx('自由走'), icon: PersonSimpleWalk }, { id: 'day', label: tx('一日晨昏'), icon: SunHorizon },
+      ]} />
+      {(mode === 'walk' || mode === 'bridge') && <Hint>{tx(mode === 'walk' ? place === 'boat' ? '拖动看两岸' : '拖动转头 · W A S D 走路 · 点地面走过去' : '拖动换个角度 · 滚轮或双指缩放')}</Hint>}
+      <Tools>
+        {mode !== 'day' && mode !== 'bridge' && <Tool icon={dark ? Sun : Moon} label={tx(dark ? '回到白天' : '看看夜里')} pressed={dark} onClick={() => time(dark ? MORNING : NIGHT)} />}
+        <Tool icon={sound ? SpeakerHigh : SpeakerSlash} pressed={sound} label={tx('水声和人声')} onClick={() => setSound((air.current ??= new Ambience()).toggle())} />
+      </Tools>
+    </WorldStage>
+  )
+}
+
+/** For thumbs: hold and push to walk. */
+function Stick({ box, engine, label }: { box: React.RefObject<HTMLDivElement | null>; engine: React.MutableRefObject<World | null>; label: string }) {
+  const knob = useRef<HTMLSpanElement>(null)
+  const set = (e: React.PointerEvent<HTMLDivElement>) => { const r = e.currentTarget.getBoundingClientRect(), m = r.width / 2, x = Math.max(-1, Math.min(1, (e.clientX - r.left - m) / m)), y = Math.max(-1, Math.min(1, (e.clientY - r.top - m) / m)); if (engine.current) engine.current.stick = { x, y }; if (knob.current) knob.current.style.transform = `translate(${x * m * 0.6}px, ${y * m * 0.6}px)` }
+  const stop = () => { if (engine.current) engine.current.stick = { x: 0, y: 0 }; if (knob.current) knob.current.style.transform = '' }
+  useEffect(() => { const e = engine; return () => { if (e.current) e.current.stick = { x: 0, y: 0 } } }, [engine])
+  return <div ref={box} className="qm-stick wk-glass" role="application" aria-label={label} data-experience-overlay="true" onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); set(e) }} onPointerMove={e => { if (e.currentTarget.hasPointerCapture(e.pointerId)) set(e) }} onPointerUp={stop} onPointerCancel={stop}><span ref={knob}><PersonSimpleWalk aria-hidden="true" /></span></div>
+}
