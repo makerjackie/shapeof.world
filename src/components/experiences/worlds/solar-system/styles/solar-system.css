@@ -31,6 +31,8 @@
   .ss-names[data-step='row'] .ss-name .wk-pin, .ss-names[data-step='row'] .ss-name[data-odd] .wk-pin { left: calc(var(--lift) + 4px); top: -17px; width: 52px; }
   .ss-names[data-step='row'] .ss-name[data-odd] .wk-pin { left: calc(-1 * var(--lift) - 56px); }
   .ss-rank { gap: 5px; }
+  /* Voyager's views and music stay in reach: a column beside the planet. */
+  .wk:has(.vg-canvas) .wk-tools.wk-tools { display: flex; flex-direction: column; gap: 0; right: 5px; top: 35%; bottom: auto; }
 }
 
 /* Voyager */
