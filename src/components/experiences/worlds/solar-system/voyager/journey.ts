@@ -24,7 +24,7 @@ export function makeJourney(data: Ephemeris): Journey {
 			data.mission === 1
 				? '1977 年 9 月 5 日，旅行者 1 号启程。它比 2 号晚出发，却将率先抵达木星。'
 				: '1977 年 8 月 20 日，旅行者 2 号先行出发。一场跨越四颗巨行星的远行开始了。',
-		detail: '各携一张镀金唱片，留下地球的声音、问候与图像。镜头从入轨后开始。',
+		detail: '各携一张镀金唱片，留下地球的声音、问候与图像。',
 		target: 'earth',
 		to: data.start + 3600,
 		duration: 22,
@@ -197,7 +197,7 @@ export function makeJourney(data: Ephemeris): Journey {
 			data.mission === 1
 				? '约四万年后，1 号预计从恒星 Gliese 445 约 1.6 光年之外经过。经过附近，并不意味着抵达。'
 				: '约四万年后，2 号预计从恒星 Ross 248 约 1.7 光年之外经过。它没有朝某颗恒星导航。',
-		detail: '匀速外推忽略太阳、银河与恒星引力。相遇估计另引 NASA，不能用此线预测亿年去向；奥尔特云为推测分布。',
+		detail: '匀速直线外推，没算各种引力，不能预测亿年后的去向。相遇估计来自 NASA。',
 		target: 'future',
 		to: data.end + 40000 * YEAR,
 		duration: 32,

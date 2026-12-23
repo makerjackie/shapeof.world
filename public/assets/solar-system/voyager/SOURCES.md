@@ -57,21 +57,7 @@ narrative facts, not outputs of this simplified line. Planet rotation, pole
 azimuth, spacecraft attitude, lighting and sky are illustrative. The observer
 camera uses the spacecraft's geometric location but not its historical pointing.
 
-## Small bodies
-
-`small-body-sources.json` records the JPL SBDB API URL, solution date, element
-epoch and raw-response hash for eleven selected objects. `minor-data.json` is a
-frozen element extract. Rebuild via `python3 scripts/build-solar-minor-bodies.py`;
-SBDB changes over time, so new results require review. Source:
-<https://ssd-api.jpl.nasa.gov/doc/sbdb.html>.
-
-Radii are rounded equivalent/schematic radii, not measured surface meshes:
-Pluto 1188.3, Ceres 469.7, Eris 1163, Haumea 780, Makemake 715, Vesta 262.7,
-Pallas 256, Halley 5.5, Encke 2.4, 67P 1.65, Hale–Bopp 30 km. Comet dimensions
-are uncertain and irregular; spheres deliberately convey only approximate size.
-The frozen two-body elements must not be used to predict encounters. Comet tails,
-belt particles and Oort Cloud particles are qualitative illustrations, not a
-catalogue of individually measured objects or a density reconstruction.
+## Spacecraft and music
 
 The spacecraft mesh and Web Audio score are original procedural creations;
 no third-party model, music recording or sampled instrument was imported.

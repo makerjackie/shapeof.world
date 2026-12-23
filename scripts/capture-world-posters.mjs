@@ -180,9 +180,6 @@ for (const id of ids) {
       document.querySelector('.pm-map-zoom[aria-pressed="true"]')?.click()
       document.querySelector('.pm-feature-choices button')?.click()
     }
-    if (worldId === 'solar-system') {
-      clickText(/^银河航行$|^Galactic travel$/i)
-    }
     if (worldId === 'gravitational-waves') {
       clickText(/^播放$|^Play$/i)
     }

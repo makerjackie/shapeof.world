@@ -1087,117 +1087,131 @@
         "en": "How empty is the Solar System?"
       },
       "hook": {
-        "zh": "探索行星、卫星、彗星与太阳系边缘；跟随旅行者 1 号和 2 号，重走真实飞掠与回望地球的航程。",
-        "en": "Explore planets, moons, comets and the edge of the Solar System. Follow Voyager 1 and 2 through reconstructed flybys and a final look back at Earth."
+        "zh": "太阳和八颗行星按真实大小合影。逐颗飞近看地表、大气和光环，再把真实距离还给它们，用光速也飞不动；快进 8 年，数数谁离地球最近。",
+        "en": "The Sun and eight planets pose together at their real sizes. Fly up to each surface, sky and ring, then restore the true distances and find that even light speed barely moves you. Run 8 years forward and count which planet is nearest to Earth."
       },
       "payoff": {
-        "zh": "真实比例让太阳、行星、卫星尺寸及距离共用线性尺度；科普展示保留太阳、行星及卫星的真实直径比，仅将轨道距离压缩；定位标记不代表实体大小，近景独立缩放。八颗行星使用冻结 J2000 根数与开普勒轨道，地球以地月质心近似。20 颗主要卫星使用平均尺寸、近似椭圆和公转周期，初相位、轨道朝向及极轴方位为示意，不是实时星历。地球采用 NASA 地表与历史云图合成，云层非实时天气，大气与海面反光为近似。球形模型不表现扁率和不规则形状；未模拟摄动、食或岁差。光照、星野、太阳光球与黑子为展示示意，非实时影像；银河航行仅作独立尺度的局部直线平移示意。旅行者航程使用 NASA 存档 SPK 轨道的离线插值，局部飞掠使用相匹配的行星及卫星轨道；档案接缝存在解算差异，不是实时遥测。照片保留原始拍摄日期、处理说明与来源。2026 年之后采用明确标记的匀速直线外推，不作为恒星相遇或亿年轨迹的精确预测。奥尔特云与彗尾为示意。配乐为原创程序合成。",
-        "en": "True scale uses one linear scale for the Sun, planets, moons and distances; the illustrated view preserves Sun, planet and moon diameter ratios while compressing orbit distances. Markers are not body sizes; close-ups use separate zoom levels. Planets use fixed J2000 elements and Keplerian orbits, with the Earth–Moon barycentre approximating Earth. Twenty selected moons use mean sizes, approximate ellipses and orbital periods; initial phases, orbital orientations and pole azimuths are illustrative, not live ephemerides. Earth uses NASA surface and historical cloud composites, not live weather; atmosphere and ocean reflections are approximations. Spheres omit flattening and irregular shapes. Perturbations, eclipses and precession are omitted. Lighting, stars, the solar photosphere and sunspots are illustrative, not live imagery; Galactic travel is a local straight-line illustration with independent scales. Voyager journeys interpolate archived NASA SPKs offline, with matched planet and moon trajectories at flybys. Archive handoffs contain solution differences; this is not live telemetry. Historical images retain dates, processing notes and sources. Beyond 2026 the track is explicitly a constant-velocity illustration, not a precise prediction of stellar encounters or billion-year destinations. Oort Cloud and comet tails are schematic. Music is an original synthesized score."
+        "zh": "平均算下来，离地球最近的行星是水星，不是金星。金星能靠得最近，但常常跑到太阳另一边；水星紧挨着太阳，绕到对面也走不远。对其他六颗行星来说，平均最近的也是水星。",
+        "en": "On average, the planet nearest to Earth is Mercury, not Venus. Venus can come closest but is often far beyond the Sun, while Mercury hugs the Sun and never gets very far. For the six other planets, too, the nearest on average is Mercury."
       },
       "topicLabel": {
         "zh": "太阳系",
         "en": "solar system"
       },
       "evidence": "modeled",
-      "fieldNotes": [],
+      "fieldNotes": [
+        {
+          "label": {
+            "zh": "哪些是照片，哪些是画的",
+            "en": "What is photographed and what is drawn"
+          },
+          "body": {
+            "zh": "水星、火星、木星、月球、冥王星和多数卫星用探测器拍的全球图，土星用哈勃的观测重新整理上色，光环来自卡西尼号的照片。金星的云、天王星、海王星、土卫六和太阳没有合适的全球图，花纹是程序画的，只有整体颜色照着实拍。没拍到过的地方留白。",
+            "en": "Mercury, Mars, Jupiter, the Moon, Pluto and most moons wear global maps from spacecraft. Saturn is rebuilt and recoloured from Hubble observations, and its rings come from Cassini pictures. The clouds of Venus, Uranus, Neptune, Titan and the Sun have no suitable global map, so their patterns are drawn by code and only the overall colour follows real pictures. Ground nobody has photographed is left blank."
+          }
+        },
+        {
+          "label": {
+            "zh": "哪里不是真的",
+            "en": "What is not to scale"
+          },
+          "body": {
+            "zh": "合影里大小是真的，站的位置是摆出来的。靠近行星时，卫星被挪近了很多。快进时太阳和行星画得很大，轨道才是真实比例。行星位置按 2000 年的固定轨道推算，不能用来观星。地球的云是旧合成图，不是今天的天气。",
+            "en": "In the portrait the sizes are real and the places are posed. Beside a planet, its moons are far too close. In fast-forward the Sun and planets are drawn very large; only their paths are to scale. Positions follow fixed orbits for the year 2000 and are not for stargazing. Clouds on the Earth are an old composite, not today’s weather."
+          }
+        },
+        {
+          "label": {
+            "zh": "旅行者的航程",
+            "en": "Voyager’s journey"
+          },
+          "body": {
+            "zh": "轨道来自 NASA 存档，截到 2026 年 9 月 18 日，不是实时遥测。之后按匀速直线往前推，不能当作精确预报。照片保留拍摄日期和处理说明，配乐是程序合成的。",
+            "en": "The tracks come from NASA archives up to 18 September 2026, not live telemetry. After that they continue in a straight line at constant speed, which is not a precise forecast. Photographs keep their dates and processing notes. The music is synthesized."
+          }
+        }
+      ],
       "sources": [
         {
           "label": {
-            "zh": "NASA NAIF — 旅行者轨道档案",
-            "en": "NASA NAIF — Voyager trajectory archive"
+            "zh": "Physics Today：金星不是离地球最近的行星",
+            "en": "Physics Today: Venus is not Earth’s closest neighbor"
           },
-          "url": "https://naif.jpl.nasa.gov/pub/naif/VOYAGER/kernels/spk/"
+          "url": "https://physicstoday.aip.org/opinion/venus-is-not-earths-closest-neighbor",
+          "note": {
+            "zh": "平均距离：水星 1.04、金星 1.14 倍地日距离。画面里“最近的日子占多少”是本站自己数的。",
+            "en": "Average distances: Mercury 1.04 and Venus 1.14 times the Earth–Sun distance. The share of days shown on screen is our own count."
+          }
         },
         {
           "label": {
-            "zh": "NASA — 旅行者任务时间线",
-            "en": "NASA — Voyager timeline"
-          },
-          "url": "https://science.nasa.gov/mission/voyager/timeline/"
-        },
-        {
-          "label": {
-            "zh": "NASA — 旅行者历史影像",
-            "en": "NASA — Images Voyager took"
-          },
-          "url": "https://science.nasa.gov/mission/voyager/images-voyager-took/"
-        },
-        {
-          "label": {
-            "zh": "NASA — 旅行者未来航程与常见问题",
-            "en": "NASA — Voyager future journey and FAQ"
-          },
-          "url": "https://science.nasa.gov/mission/voyager/frequently-asked-questions/"
-        },
-        {
-          "label": {
-            "zh": "JPL — 小天体数据库",
-            "en": "JPL — Small-Body Database"
-          },
-          "url": "https://ssd-api.jpl.nasa.gov/doc/sbdb.html"
-        },
-        {
-          "label": {
-            "zh": "NASA — 奥尔特云",
-            "en": "NASA — Oort Cloud"
-          },
-          "url": "https://science.nasa.gov/solar-system/oort-cloud/facts/"
-        },
-        {
-          "label": {
-            "zh": "JPL — 行星物理参数",
-            "en": "JPL — Planetary physical parameters"
-          },
-          "url": "https://ssd.jpl.nasa.gov/planets/phys_par.html"
-        },
-        {
-          "label": {
-            "zh": "JPL — 卫星平均轨道根数",
-            "en": "JPL — Satellite mean orbital elements"
-          },
-          "url": "https://ssd.jpl.nasa.gov/sats/elem/"
-        },
-        {
-          "label": {
-            "zh": "JPL — 卫星物理参数",
-            "en": "JPL — Satellite physical parameters"
-          },
-          "url": "https://ssd.jpl.nasa.gov/sats/phys_par/"
-        },
-        {
-          "label": {
-            "zh": "NASA — 卫星数据表",
-            "en": "NASA — Satellite fact sheets"
-          },
-          "url": "https://nssdc.gsfc.nasa.gov/planetary/factsheet/joviansatfact.html"
-        },
-        {
-          "label": {
-            "zh": "NASA — 太阳与银河公转",
-            "en": "NASA — Sun facts and Galactic orbit"
-          },
-          "url": "https://science.nasa.gov/sun/facts/"
-        },
-        {
-          "label": {
-            "zh": "JPL — 行星近似位置与模型边界",
-            "en": "JPL — Approximate planetary positions and limits"
+            "zh": "JPL：行星近似位置",
+            "en": "JPL: Approximate positions of the planets"
           },
           "url": "https://ssd.jpl.nasa.gov/planets/approx_pos.html"
         },
         {
           "label": {
-            "zh": "ESA Gaia — 黄道与银河坐标关系",
-            "en": "ESA Gaia — Ecliptic and Galactic coordinates"
+            "zh": "JPL：行星物理参数",
+            "en": "JPL: Planetary physical parameters"
           },
-          "url": "https://gea.esac.esa.int/archive/documentation/GDR3/Introduction/chap_cu0int/cu0int_sec_mission/cu0int_ssec_scanning_law_concepts.html"
+          "url": "https://ssd.jpl.nasa.gov/planets/phys_par.html"
         },
         {
           "label": {
-            "zh": "行星贴图：NASA、created by Björn Jónsson、SolarSystemScope（CC BY 4.0）",
-            "en": "Planet maps: NASA, created by Björn Jónsson, SolarSystemScope (CC BY 4.0)"
+            "zh": "JPL：卫星物理参数",
+            "en": "JPL: Satellite physical parameters"
           },
-          "url": "https://shapeof.world/assets/solar-system/SOURCES.md"
+          "url": "https://ssd.jpl.nasa.gov/sats/phys_par/"
+        },
+        {
+          "label": {
+            "zh": "牛津大学：海王星和天王星真正的颜色",
+            "en": "University of Oxford: What Neptune and Uranus really look like"
+          },
+          "url": "https://www.ox.ac.uk/news/2024-01-05-new-images-reveal-what-neptune-and-uranus-really-look-0"
+        },
+        {
+          "label": {
+            "zh": "哈勃 OPAL 计划：土星全球图（CC BY 4.0）",
+            "en": "Hubble OPAL programme: global maps of Saturn (CC BY 4.0)"
+          },
+          "url": "https://archive.stsci.edu/hlsp/opal"
+        },
+        {
+          "label": {
+            "zh": "全部贴图的来源、许可和处理（NASA、JPL、USGS、哈勃）",
+            "en": "Origin, terms and processing of every picture (NASA, JPL, USGS, Hubble)"
+          },
+          "url": "https://github.com/makerjackie/shapeof.world/blob/main/src/components/experiences/worlds/solar-system/SOURCES.md"
+        },
+        {
+          "label": {
+            "zh": "NASA NAIF：旅行者轨道档案",
+            "en": "NASA NAIF: Voyager trajectory archive"
+          },
+          "url": "https://naif.jpl.nasa.gov/pub/naif/VOYAGER/kernels/spk/"
+        },
+        {
+          "label": {
+            "zh": "NASA：旅行者任务时间线",
+            "en": "NASA: Voyager timeline"
+          },
+          "url": "https://science.nasa.gov/mission/voyager/timeline/"
+        },
+        {
+          "label": {
+            "zh": "NASA：旅行者拍的照片",
+            "en": "NASA: Images Voyager took"
+          },
+          "url": "https://science.nasa.gov/mission/voyager/images-voyager-took/"
+        },
+        {
+          "label": {
+            "zh": "NASA：旅行者以后去哪里",
+            "en": "NASA: Voyager future journey and FAQ"
+          },
+          "url": "https://science.nasa.gov/mission/voyager/frequently-asked-questions/"
         }
       ],
       "provenance": {

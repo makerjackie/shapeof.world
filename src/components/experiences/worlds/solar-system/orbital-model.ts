@@ -73,23 +73,3 @@ export function orbitPathPoints(elements: OrbitalElements, segments = 420): Floa
 	}
 	return pts
 }
-
-// View-only compression, constant along each ellipse; orbital periods are unchanged.
-export function orbitScale(a: number) {
-	// Keep eccentric inner orbits separated; compress the empty outer reaches logarithmically.
-	const innerEdge = 1.524
-	const innerRadius = 95 * Math.pow(innerEdge, 0.4)
-	const radius = a <= innerEdge ? 95 * Math.pow(a, 0.4) : innerRadius + 30 * Math.log(a / innerEdge)
-	return radius / a
-}
-// ESA Gaia DR3: sin(beta) ≈ .8677 sin(l - 6.38°), for b=0.
-// Local circular Galactic motion is l=90°. Azimuth here is schematic.
-const vertical = 0.8677 * Math.sin(((90 - 6.38) * Math.PI) / 180)
-export const GALACTIC_DIRECTION = [Math.sqrt(1 - vertical * vertical), vertical, 0] as const
-export const GALACTIC_HISTORY_DAYS = 1800
-export const GALACTIC_DISPLAY_SPEED = 0.65
-export function historyPosition(elements: OrbitalElements, now: number, age: number, blend: number): [number, number, number] {
-	const p = orbitalPosition(elements, now - age)
-	const scale = orbitScale(elements.a)
-	return p.map((v, i) => v * scale - GALACTIC_DIRECTION[i] * age * GALACTIC_DISPLAY_SPEED * blend) as [number, number, number]
-}

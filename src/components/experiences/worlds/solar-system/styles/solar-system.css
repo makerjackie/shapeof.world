@@ -1,0 +1,54 @@
+/* Names hang under (or over) the bodies themselves; the ring of the shared pin would hide small planets. */
+.ss-names { position: absolute; inset: 0; z-index: 1; overflow: hidden; pointer-events: none; }
+.experience-page[data-overlays-hidden='true'] .ss-names { display: none; }
+.ss-name { position: absolute; left: 0; top: 0; --lift: 0px; will-change: transform; }
+.ss-name .wk-pin { position: absolute; left: -22px; top: calc(var(--lift) - 2px); width: 44px; height: 34px; pointer-events: auto; }
+.ss-name .wk-pin::before, .ss-name .wk-pin::after { display: none; }
+.wk .ss-name .wk-pin span { bottom: auto; top: 6px; padding: 2px 4px; border: 0; background: none; color: #dfe7f0; font-size: 12.5px; font-weight: 500; letter-spacing: .04em; text-shadow: 0 0 4px #000, 0 1px 8px #000; white-space: nowrap; }
+.wk .ss-name .wk-pin:is(:hover, :focus-visible) span { color: var(--wk-accent); }
+.ss-name small { position: absolute; top: calc(var(--lift) + 25px); left: 0; transform: translateX(-50%); color: #a9b6c5; font-size: 11px; line-height: 1.2; white-space: nowrap; font-variant-numeric: tabular-nums; text-shadow: 0 0 4px #000; }
+/* Seven neighbours in a row: every other name goes above. */
+.ss-names[data-step='row'] .ss-name[data-odd] .wk-pin { top: calc(-1 * var(--lift) - 34px); }
+/* When the body itself is too small to see, a thin ring marks where it is. */
+.ss-names[data-view='visit'] .ss-name::before, .ss-names[data-step='fly'] .ss-name::before, .ss-names[data-step='apart'] .ss-name::before { content: ''; position: absolute; left: -5px; top: -5px; width: 10px; height: 10px; border: 1px solid #cfe0f588; border-radius: 50%; opacity: clamp(0, calc((6px - var(--lift)) / 1px), 1); }
+.ss-names[data-step='fly'] .ss-name[data-aim]::before { border-color: var(--wk-accent); box-shadow: 0 0 0 4px #ffd16622; }
+.wk .ss-names[data-step='fly'] .ss-name[data-aim] .wk-pin span { color: var(--wk-accent); }
+.ss-dot { width: 12px; height: 12px; border-radius: 50%; }
+
+.ss-rank { display: grid; gap: 9px; margin: 2px 0 0; padding: 0; list-style: none; }
+.ss-rank li { display: grid; grid-template-columns: 62px 1fr 48px; align-items: center; gap: 8px; }
+.ss-rank i { height: 6px; border-radius: 4px; background: #7f93ab; transition: width .2s linear; }
+.ss-rank b { font-weight: 500; text-align: right; font-variant-numeric: tabular-nums; }
+.ss-rank li[data-first] { color: var(--wk-accent); }
+.ss-rank li[data-first] i { background: var(--wk-accent); }
+.ss-failed { position: absolute; left: 50%; bottom: calc(var(--wk-rail) + 76px); display: flex; align-items: center; gap: 12px; transform: translateX(-50%); }
+
+@container (max-width: 720px) or (max-aspect-ratio: 9/10) {
+  .wk .ss-name .wk-pin span { font-size: 11.5px; }
+  .ss-name small { font-size: 10px; }
+  .wk-tabs { justify-content: flex-start; }
+  /* Here the row stands upright, so names go left and right. */
+  .ss-names[data-step='row'] .ss-name .wk-pin, .ss-names[data-step='row'] .ss-name[data-odd] .wk-pin { left: calc(var(--lift) + 4px); top: -17px; width: 52px; }
+  .ss-names[data-step='row'] .ss-name[data-odd] .wk-pin { left: calc(-1 * var(--lift) - 56px); }
+  .ss-rank { gap: 5px; }
+}
+
+/* Voyager */
+.vg-canvas { position: absolute; inset: 0; }
+.vg-ship-marker { display: inline-flex; align-items: center; gap: 7px; color: #f2dcae; font-size: 12.5px; white-space: nowrap; pointer-events: none; text-shadow: 0 0 5px #000; transform: translateX(calc(50% - 5px)); }
+.vg-ship-marker i { width: 9px; height: 9px; border: 1.5px solid currentColor; border-radius: 50%; }
+.vg-ship-marker[data-sun] { color: #ffd9a0; }
+.vg-photo { width: min(900px, 92vw); max-height: 90dvh; margin: auto; padding: 0; overflow: auto; border: 1px solid #d1e3ff36; border-radius: 18px; background: #0a0f17; color: #f3f5f7; font: 15px/1.7 var(--sans, system-ui), 'PingFang SC', sans-serif; }
+.vg-photo::backdrop { background: #000c; }
+.vg-photo img { display: block; width: 100%; max-height: 60dvh; object-fit: contain; background: #000; }
+.vg-photo > div { display: grid; gap: 6px; padding: 18px 22px 22px; }
+.vg-photo h2 { margin: 0; font-size: 20px; }
+.vg-photo p { margin: 0; }
+.vg-photo time, .vg-photo small { color: #a9b6c5; font-size: 13px; }
+.vg-photo a { display: inline-flex; align-items: center; gap: 6px; color: #ffd166; }
+.vg-photo .wk-round { position: absolute; right: 12px; top: 12px; width: 40px; height: 40px; background: #0b1119cc; border-radius: 50%; }
+/* A phone on its side: the long row of planets moves clear of the heading. */
+@container (max-height: 510px) and (orientation: landscape) {
+  .ss-names[data-view='visit'] ~ .wk-tabs { left: auto; right: 14px; max-width: 64cqw; transform: none; }
+  .ss-name .wk-pin { height: 28px; }
+}

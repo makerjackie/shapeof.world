@@ -92,15 +92,15 @@
     "poster": "/assets/posters/solar-system.webp",
     "posterMobile": "/assets/posters/mobile/solar-system.webp",
     "posterDesktop": "/assets/posters/desktop/solar-system.webp",
-    "title": "太阳系模拟",
-    "posterTitle": "太阳系模拟",
+    "title": "太阳系全家福",
+    "posterTitle": "太阳系全家福",
     "posterHook": "行星之间，究竟隔着多大的空白？",
     "question": "太阳系有多空旷？",
     "topicLabel": "太阳系",
     "translations": {
       "en": {
-        "title": "Solar System Simulator",
-        "posterTitle": "Solar System Simulator",
+        "title": "Solar System Family Portrait",
+        "posterTitle": "Solar System Family Portrait",
         "posterHook": "How much empty space lies between the planets?",
         "question": "How empty is the Solar System?",
         "topicLabel": "solar system"
