@@ -45,7 +45,7 @@ export const STOPS: readonly Stop[] = [
 ]
 /** The first view: the bridge from the water downstream, with the town and its gate behind. */
 export const COVER: Shot = { at: [1, 3.6, 0], yaw: 1.24, pitch: 0.1, dist: 69, fov: 30, shift: [0.19, 0.03], sway: 0.035 }
-export const LAB_SHOT: Shot = { at: [0, 3.6, 0], yaw: 1.02, pitch: 0.11, dist: 45, fov: 30, shift: [0.14, -0.01], sway: 0.03, free: 1.4 }
+export const LAB_SHOT: Shot = { at: [0, 3.6, 0], yaw: 1.02, pitch: 0.11, dist: 45, fov: 30, shift: [0.14, -0.01], sway: 0.03 }
 export const DAY_SHOT: Shot = { at: [-6, 4, 6], yaw: 1.15, pitch: 0.125, dist: 82, fov: 31, shift: [0.13, 0.03], sway: 0.07 }
 
 const eye = (s: Shot) => ({ at: s.at, eye: [s.at[0] + Math.sin(s.yaw) * Math.cos(s.pitch) * s.dist, s.at[1] + Math.sin(s.pitch) * s.dist, s.at[2] + Math.cos(s.yaw) * Math.cos(s.pitch) * s.dist] as const })

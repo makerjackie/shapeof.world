@@ -1,9 +1,11 @@
 import { Kind, type Builder, type XYZ } from './builder'
 import { HUE, rail, sack } from './pieces'
 
+/** Half the width and the height of the gunwale, from stern (0) to bow (1). */
+const lines = (B: number, D: number) => ({ half: (t: number) => B / 2 * Math.pow(Math.max(0.001, 1 - Math.abs(t * 2 - 1) ** 2.6), 0.62) + B * 0.13, deck: (t: number) => D * (0.62 + 1.05 * Math.abs(t * 2 - 1) ** 2.6) })
 /** A river boat along +z, bow forward, water at y = 0. The Bian boats are round-bellied, with a long overhang at both ends. */
 export function hull(b: Builder, L: number, B: number, D: number, tone: string = HUE.pale): { deck: (t: number) => number; half: (t: number) => number } {
-  const half = (t: number) => B / 2 * Math.pow(Math.max(0.001, 1 - Math.abs(t * 2 - 1) ** 2.6), 0.62) * (t > 0.5 ? 1 : 1) + B * 0.13, deck = (t: number) => D * (0.62 + 1.05 * Math.abs(t * 2 - 1) ** 2.6)
+  const { half, deck } = lines(B, D)
   const keel = (t: number) => -0.75 + (deck(t) + 0.75) * Math.abs(t * 2 - 1) ** 3.4 * 0.86
   b.ink(tone, Kind.Wood)
   for (const s of [1, -1]) {
@@ -29,6 +31,11 @@ function sweep(b: Builder, z: number, y: number, dir: number, len: number): void
 
 export type BoatKind = 'grain' | 'passenger' | 'skiff'
 export const BOATS: Record<BoatKind, { L: number; B: number; D: number }> = { grain: { L: 23, B: 5.6, D: 1.9 }, passenger: { L: 24, B: 4.8, D: 1.6 }, skiff: { L: 10, B: 2.3, D: 0.8 } }
+/** The open deck before the cabin, where a passenger can take a few steps: height of the boards, and whether (x, z) is on it. */
+export function foredeck(kind: BoatKind, load = false): { from: number; to: number; y: (z: number) => number; on: (x: number, z: number) => boolean } {
+  const { L, B, D } = BOATS[kind], { half, deck } = lines(B, D), from = kind === 'grain' ? L * 0.2 + (load ? 3 : 0.5) : L * 0.24 + 0.5, to = L * 0.45
+  return { from, to, y: z => deck(z / L + 0.5) - 0.16, on: (x, z) => z > from && z < to && Math.abs(x) < half(z / L + 0.5) - 0.5 }
+}
 export function boat(b: Builder, kind: BoatKind, r: () => number, o: { mastDown?: boolean; load?: boolean; mast?: boolean } = {}): void {
   const { L, B, D } = BOATS[kind], { deck, half } = hull(b, L, B, D, kind === 'grain' ? HUE.pale : '#9b7348'), y = D * 0.62 - 0.1
   if (kind === 'grain') {

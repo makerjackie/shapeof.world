@@ -1,4 +1,4 @@
-import { ArrowCounterClockwise, ArrowRight, Bridge, FrameCorners, Moon, PersonSimpleWalk, Play, Scroll, SpeakerHigh, SpeakerSlash, Sun, SunHorizon } from '@phosphor-icons/react'
+import { ArrowCounterClockwise, ArrowRight, ArrowUUpLeft, Bird, Bridge, FrameCorners, Moon, PersonSimpleWalk, Play, Scroll, SpeakerHigh, SpeakerSlash, Sun, SunHorizon } from '@phosphor-icons/react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ExperienceControls } from '~/components/ExperienceShell'
 import { useIncomingShareState, useShareableState } from '~/components/experiences/useShareableState'
@@ -6,6 +6,8 @@ import { Action, Card, Hint, ModeBar, Tabs, Tool, Tools, Transport, WorldStage, 
 import { useExperienceI18n } from '~/i18n/experience'
 import { readNumber, readOption } from '~/lib/share-state'
 import { COVER, DAY_SHOT, FOLK_NOTES, LAB_SHOT, NOTES, PLACES, SPOTS, STOPS, type Note, type NoteId, type PlaceId, type StopId } from './content'
+import type { View } from './camera'
+import { listenKeys } from './hands'
 import { give } from './model'
 import { CROPS, Ribbon } from './Ribbon'
 import { Scene, type Mark } from './Scene'
@@ -36,6 +38,23 @@ const LESSONS: Record<StepId, Lesson> = {
   load: { title: '铺上桥面，让人上来', text: '拖动滑块，让桥上的人多起来。人越多，木头之间压得越紧。桥下空空的，大船正好过去。' },
 }
 
+/** One line on how to move, for a mouse and for fingers. */
+const HOW: Record<View | 'lab', readonly [string, string]> = {
+  air: ['按住拖动画面 · 右键拖动换角度 · 滚轮放大，一直放大就落到街上', '单指拖动画面，双指换角度和缩放，一直放大就落到街上'],
+  foot: ['拖动看四周 · W A S D 走路 · 点地面走过去 · 滚轮一直缩小就升空', '左边摇杆走路，拖动看四周'],
+  boat: ['拖动看两岸 · W A S D 在船上走 · 点岸上就下船', '摇杆在船上走，拖动看两岸，点岸上就下船'],
+  lab: ['拖动绕着看 · 右键拖动平移 · 滚轮缩放', '单指转，双指移动和缩放'],
+}
+const WALK: Record<View, readonly [string, string]> = {
+  foot: ['随便逛逛', '点地面就走过去，点船就上船。点人或者亮点，看看他们在做什么。'],
+  boat: ['坐船看两岸', '船被纤夫拉着，慢慢往上游走。拖动看看两岸，也可以点人。'],
+  air: ['从空中看', '双击一处就飞过去。一直放大，就落到街上。'],
+}
+/** On a boat other than the one that is being towed. */
+const MOORED = ['站在船头', '走到船边看看水，点岸上就下船。'] as const
+/** Where the visitor left the tour. */
+type From = { mode: 'scroll'; stop: StopId | 'cover' } | { mode: 'day' } | { mode: 'bridge'; step: StepId }
+
 const upright = () => window.innerWidth < window.innerHeight * 0.9
 
 export function QingmingScroll({ controls }: { controls: ExperienceControls }) {
@@ -45,73 +64,91 @@ export function QingmingScroll({ controls }: { controls: ExperienceControls }) {
   const [stop, setStop] = useState<StopId | 'cover'>(() => readOption(incoming, 'at', ids, 'cover'))
   const [lesson, setLesson] = useState<StepId>(() => readOption(incoming, 'step', STEPS, 'gap'))
   const [hour, setHour] = useState(() => readNumber(incoming, 'hour', MORNING, { min: 5, max: 23.5 })), [playing, setPlaying] = useState(false)
-  const [place, setPlace] = useState<PlaceId>(() => readOption(incoming, 'place', Object.keys(PLACES) as PlaceId[], 'top'))
+  const [place, setPlace] = useState<PlaceId | null>(() => readOption(incoming, 'place', Object.keys(PLACES) as PlaceId[], 'top'))
   const [report, setReport] = useState<LabReport>({ settled: 'none', beams: [true, true, true, true, true] }), [tried, setTried] = useState(false), [people, setPeople] = useState(120)
   const [note, setNote] = useState<{ note: Note; key: string } | null>(null), [original, setOriginal] = useState(false), [ready, setReady] = useState(false), [sound, setSound] = useState(false)
+  const [seen, setSeen] = useState<{ view: View; free: boolean }>({ view: 'air', free: false }), [from, setFrom] = useState<From | null>(null), [known, setKnown] = useState<Partial<Record<View, boolean>>>({}), touch = useMemo(() => typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches, [])
   const engine = useRef<World | null>(null), air = useRef<Ambience | null>(null), still = useMemo(() => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches, []), stick = useRef<HTMLDivElement>(null)
-  useShareableState({ state: mode === 'scroll' ? { mode, at: stop, hour } : mode === 'bridge' ? { mode, step: lesson } : mode === 'walk' ? { mode, place, hour } : { mode, hour } })
+  useShareableState({ state: mode === 'scroll' ? { mode, at: stop, hour } : mode === 'bridge' ? { mode, step: lesson } : mode === 'walk' ? { mode, place: place ?? 'top', hour } : { mode, hour } })
   useEffect(() => () => air.current?.close(), [])
   const index = stop === 'cover' ? -1 : STOPS.findIndex(s => s.id === stop), here = STOPS[index]
   const opening = useRef({ mode, stop, lesson, hour, place })
 
   const visit = useCallback((w: World, id: StopId | 'cover', seconds?: number) => {
-    const s = STOPS.find(q => q.id === id); w.setLab('off'); w.go(s ? upright() ? { ...s.shot, ...s.tall } : s.shot : COVER, seconds ?? (s ? 4 : 3.4)); w.bloom(s ? s.shot.at[0] : 0, s ? s.shot.at[2] : 0, 700, 46, 1.6)
+    const s = STOPS.find(q => q.id === id); w.setLab('off'); w.eye.go(s ? upright() ? { ...s.shot, ...s.tall } : s.shot : COVER, seconds ?? (s ? 4 : 3.4)); w.bloom(s ? s.shot.at[0] : 0, s ? s.shot.at[2] : 0, 700, 46, 1.6)
   }, [])
-  const teach = useCallback((w: World, step: StepId, seconds = 2.6) => { w.hour = MORNING; w.setLab(step); w.go(LAB_SHOT, seconds); w.bloom(0, 0, step === 'load' ? 700 : 25, step === 'load' ? 46 : 9, 1.4); w.crowdOn(people / 400) }, [people])
-  const land = useCallback((w: World, id: PlaceId) => { w.setLab('off'); w.bloom(0, 0, 900, 46, 3); const p = PLACES[id].at; if (p) w.walk(p[0], p[1], p[2], 0.03); else w.ride(0) }, [])
+  const teach = useCallback((w: World, step: StepId, seconds = 2.6) => { w.hour = MORNING; const mine = w.eye.free && w.lab !== 'off'; w.setLab(step); if (!mine) w.eye.go(LAB_SHOT, seconds); w.bloom(0, 0, step === 'load' ? 700 : 25, step === 'load' ? 46 : 9, 1.4); w.crowdOn(people / 400) }, [people])
+  const land = useCallback((w: World, id: PlaceId, seconds = 2.4) => { w.setLab('off'); w.bloom(0, 0, 900, 46, 3); const p = PLACES[id].at; if (!p) { w.board(w.towed, seconds); return } const s = w.eye.space(p[0], p[1]); w.eye.walk(s.x, s.z, p[2], 0.03, seconds) }, [])
   const begin = useCallback((w: World) => {
-    const o = opening.current; w.onReport = r => setReport(r); w.hour = o.hour; setReady(true)
+    const o = opening.current; w.eye.calm = still; w.eye.onChange = () => changed.current(); w.onReport = r => setReport(r); w.hour = o.hour; setReady(true)
     if (o.mode === 'bridge') teach(w, o.lesson, 0)
-    else if (o.mode === 'walk') land(w, o.place)
-    else if (o.mode === 'day') { w.go(DAY_SHOT, 0); w.bloom(0, 0, 700, 40, 9, 700) }
+    else if (o.mode === 'walk') land(w, o.place ?? 'top', 0)
+    else if (o.mode === 'day') { w.eye.go(DAY_SHOT, 0); w.bloom(0, 0, 700, 40, 9, 700) }
     else if (o.stop !== 'cover') { visit(w, o.stop, 0); w.bloom(0, 0, 700, 40, 9, 700) }
     // The painting first; then the colour runs out from the bridge.
     else if (still) w.bloom(0, 0, 700, 40, 9, 700)
     else { w.bloom(0, 0, 0, 34, 1, 0); setTimeout(() => { if (engine.current === w) w.bloom(0, 0, 700, 40, 0.62) }, 1500) }
   }, [land, still, teach, visit])
 
+  const home: From | null = mode === 'scroll' ? { mode, stop } : mode === 'day' ? { mode } : mode === 'bridge' ? { mode, step: lesson } : from
+  // Coming down into the street from any view is the same as choosing to walk.
+  const changed = useRef(() => {}); changed.current = () => {
+    const w = engine.current; if (!w) return; const view = w.eye.view; setSeen({ view, free: w.eye.free }); if (view === 'air' || current.current === 'walk') return
+    current.current = 'walk'; w.setLab('off'); setFrom(home); setMode('walk'); setPlace(null); setNote(null); setOriginal(false); setPlaying(false)
+  }
+  const current = useRef(mode); current.current = mode
   const enter = (next: ModeId) => {
-    const w = engine.current; setNote(null); setOriginal(false); setPlaying(false); setMode(next); if (!w) return
+    const w = engine.current; current.current = next; setFrom(next === 'walk' ? home : null); setNote(null); setOriginal(false); setPlaying(false); setMode(next); if (!w) return
     if (next === 'scroll') { setStop('cover'); visit(w, 'cover') }
     if (next === 'bridge') { open('gap'); setHour(MORNING) }
-    if (next === 'walk') land(w, place)
-    if (next === 'day') { w.setLab('off'); w.go(DAY_SHOT, 3); w.bloom(0, 0, 700, 46, 3); time(HOURS.dawn); setPlaying(!still) }
+    if (next === 'walk') { setPlace(place ?? 'top'); land(w, place ?? 'top') }
+    if (next === 'day') { w.setLab('off'); w.eye.go(DAY_SHOT, 3); w.bloom(0, 0, 700, 46, 3); time(HOURS.dawn); setPlaying(!still) }
   }
   const time = (h: number) => { setHour(h); if (engine.current) engine.current.hour = h }
   const move = (id: StopId | 'cover') => { setNote(null); setOriginal(false); setStop(id); setMode('scroll'); if (engine.current) visit(engine.current, id) }
   const open = (step: StepId) => { setMode('bridge'); setLesson(step); setTried(false); setNote(null); if (engine.current) teach(engine.current, step) }
+  /** Back to the picture the words are about. */
+  const back = () => {
+    const w = engine.current; if (!w || !home) return; setFrom(null); setNote(null)
+    if (home.mode === 'scroll') { move(home.stop); return }
+    setMode(home.mode); if (home.mode === 'day') { w.setLab('off'); w.eye.go(DAY_SHOT, 2.4) } else { if (mode !== 'bridge') { setLesson(home.step); setTried(false); teach(w, home.step) } else w.eye.go(LAB_SHOT, 1.6) }
+  }
   const go = (id: PlaceId) => { setPlace(id); setNote(null); if (engine.current) land(engine.current, id) }
   useEffect(() => { engine.current?.crowdOn(people / 400) }, [people])
   // The day runs by itself until someone takes the slider.
   useEffect(() => { if (!playing) return; let last = performance.now(), h = hour, id = 0; const run = (t: number) => { h += Math.min(0.1, (t - last) / 1000) * 0.62; last = t; if (h >= 22.4) { time(22.4); setPlaying(false); return } time(h); id = requestAnimationFrame(run) }; id = requestAnimationFrame(run); return () => cancelAnimationFrame(id) /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [playing])
-  useEffect(() => {
-    if (mode !== 'walk') return
-    const map: Record<string, string> = { KeyW: 'w', ArrowUp: 'w', KeyS: 's', ArrowDown: 's', KeyA: 'a', ArrowLeft: 'a', KeyD: 'd', ArrowRight: 'd', ShiftLeft: 'shift', ShiftRight: 'shift' }, keys = () => engine.current?.keys
-    const down = (e: KeyboardEvent) => { const k = map[e.code]; if (!k || e.metaKey || e.ctrlKey || (e.target as HTMLElement)?.closest('input,textarea')) return; e.preventDefault(); keys()?.add(k) }, up = (e: KeyboardEvent) => { const k = map[e.code]; if (k) keys()?.delete(k) }, clear = () => keys()?.clear()
-    window.addEventListener('keydown', down); window.addEventListener('keyup', up); window.addEventListener('blur', clear); return () => { clear(); window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); window.removeEventListener('blur', clear) }
-  }, [mode])
+  const moved = (v = engine.current?.eye.view) => { if (v) setKnown(k => k[v] ? k : { ...k, [v]: true }) }
+  const handled = useRef(moved); handled.current = moved
+  useEffect(() => listenKeys(window, () => engine.current?.eye, () => handled.current()), [])
   const tap = (x: number, y: number) => {
     const w = engine.current; if (!w || mode === 'bridge') return
     const hit = w.touch(x, y); if (hit.actor) { const n = FOLK_NOTES[hit.actor.kind]; if (n) setNote({ note: n, key: `folk-${hit.actor.index}` }); return }
-    if (mode === 'walk' && place !== 'boat' && hit.ground) { w.walkTo = hit.ground; setNote(null) } else setNote(null)
+    setNote(null); if (hit.boat !== undefined) { setPlace(hit.boat === w.towed ? 'boat' : null); w.board(hit.boat, 1.3); return }
+    if (hit.deck) { w.eye.pace(hit.deck); moved(); return } if (!hit.ground) return
+    if (w.eye.ashore(hit.ground.x, hit.ground.z)) { setPlace(null); return } w.eye.walkTo(hit.ground.x, hit.ground.z); if (w.eye.goingTo) moved()
   }
   const marks = useMemo<Mark[]>(() => {
     if (mode === 'scroll' && here) return here.pins.map((p, i) => ({ id: `${p.note}|${i}`, label: tx(p.label), at: p.at, always: note?.key === `${p.note}|${i}` }))
     if (mode === 'walk') return SPOTS.map((p, i) => ({ id: `${p.note}|${i}`, label: tx(p.label), at: p.at, always: note?.key === `${p.note}|${i}` }))
     return []
   }, [mode, here, note, tx])
+  const twice = (x: number, y: number) => { setNote(null); engine.current?.eye.dive(x, y); moved() }
   const pin = (id: string) => { const key = id.split('|')[0] as NoteId; setOriginal(false); setNote({ note: NOTES[key], key: id }) }
   const bend = useMemo(() => give(people).crown * 1000, [people]), band: HourId = hour < 9 ? 'dawn' : hour < 16.4 ? 'noon' : hour < 19.2 ? 'dusk' : 'night', dark = hour > 19 || hour < 5.6
   const L = LESSONS[lesson], fell = report.settled === 'fell', held = report.settled === 'held', finished = lesson === 'woven' ? held : fell, told = finished && L.done ? L.done : L, following = STEPS[STEPS.indexOf(lesson) + 1]
 
+  const walk = seen.view === 'boat' && place !== 'boat' ? MOORED : WALK[seen.view]
+  const lost = seen.free && <Action icon={ArrowUUpLeft} onClick={back}>{tx(mode === 'scroll' && here ? '回到讲解的画面' : '回到刚才的画面')}</Action>
+
   return (
     <WorldStage id="qingming-scroll" label={tx('走进清明上河图')} controls={controls} shade="none">
-      <Scene first={mode === 'bridge' ? LAB_SHOT : mode === 'day' ? DAY_SHOT : here?.shot ?? COVER} engine={engine} marks={marks} near={mode === 'walk' ? 34 : 1e9} onReady={begin} onTap={tap} onPin={pin} onFrame={() => air.current?.frame(engine.current)} />
+      <Scene first={mode === 'bridge' ? LAB_SHOT : mode === 'day' ? DAY_SHOT : here?.shot ?? COVER} engine={engine} marks={marks} near={mode !== 'walk' ? 1e9 : seen.view === 'air' ? 130 : 34} onReady={begin} onTap={tap} onTwice={twice} onMoved={moved} onPin={pin} onFrame={() => air.current?.frame(engine.current)} />
       <div className="qm-shade" data-view={mode === 'scroll' && stop === 'cover' ? 'cover' : mode} data-dark={dark || undefined} data-ready={ready || undefined} aria-hidden="true" />
       {mode === 'scroll' && stop === 'cover' && (
-        <WorldTitle opening kicker={tx('北宋 张择端')} title={tx('走进清明上河图')} text={tx('九百年前的汴京，画在一卷五米多长的绢上。现在，走进去。')}>
+        <WorldTitle opening={!seen.free} kicker={tx('北宋 张择端')} title={tx('走进清明上河图')} text={tx('九百年前的汴京，画在一卷五米多长的绢上。现在，走进去。')}>
           <Action primary icon={ArrowRight} onClick={() => move('country')}>{tx('从郊外走起')}</Action>
           <Action icon={Bridge} onClick={() => enter('bridge')}>{tx('这座桥为什么没有桥墩')}</Action>
+          {lost}
         </WorldTitle>
       )}
       {mode === 'scroll' && here && (
@@ -119,6 +156,7 @@ export function QingmingScroll({ controls }: { controls: ExperienceControls }) {
           <Action primary icon={ArrowRight} onClick={() => index + 1 < STOPS.length ? here.id === 'under' && !tried ? move('bridge') : move(STOPS[index + 1]!.id) : enter('walk')}>{tx(index + 1 < STOPS.length ? '往前走' : '自己逛逛')}</Action>
           <Action icon={FrameCorners} onClick={() => { setNote(null); setOriginal(o => !o) }}>{tx(original ? '收起原画' : '看原画')}</Action>
           {here.id === 'under' && <Action icon={Bridge} onClick={() => enter('bridge')}>{tx('桥为什么没有柱子')}</Action>}
+          {lost}
         </WorldTitle>
       )}
       {mode === 'scroll' && <Ribbon label={tx('在画卷上的位置')} at={here ? here.px : null} stops={STOPS.map(s => ({ id: s.id, px: s.px, name: tx(s.name) }))} onPick={id => move(id as StopId)} />}
@@ -132,6 +170,7 @@ export function QingmingScroll({ controls }: { controls: ExperienceControls }) {
             {L.act && <Action primary={!finished} icon={tried ? ArrowCounterClockwise : Play} onClick={() => { const w = engine.current; if (!w) return; if (tried) { setTried(false); teach(w, lesson) } else { setTried(true); w.release() } }}>{tx(tried ? '再来一次' : L.act)}</Action>}
             {lesson === 'pull' && <Action icon={ArrowCounterClockwise} onClick={() => open('pull')}>{tx('全部放回去')}</Action>}
             <Action primary={finished || lesson === 'load'} icon={following ? ArrowRight : Scroll} onClick={() => following ? open(following) : move('bridge')}>{tx(following ? '下一步' : '回到画里')}</Action>
+            {lost}
           </WorldTitle>
           {lesson === 'pull' && (
             <div className="qm-beams wk-glass" role="group" aria-label={tx('五根横木')} data-experience-overlay="true">
@@ -143,15 +182,15 @@ export function QingmingScroll({ controls }: { controls: ExperienceControls }) {
       )}
       {mode === 'walk' && (
         <>
-          <Tabs label={tx('去哪里')} value={place} onChange={go} tabs={(Object.keys(PLACES) as PlaceId[]).map(id => ({ id, label: tx(PLACES[id].name) }))} />
-          {!note && <WorldTitle kicker={tx('自由走')} title={tx(place === 'boat' ? '坐船看两岸' : '随便逛逛')} text={tx(place === 'boat' ? '船被纤夫拉着，慢慢往上游走。拖动看看两岸，也可以点人。' : '点地面就走过去，点人或者亮点看看他们在做什么。')} />}
-          {place !== 'boat' && <Stick box={stick} engine={engine} label={tx('按住往前走')} />}
+          <Tabs label={tx('去哪里')} value={(place ?? '') as PlaceId} onChange={go} tabs={(Object.keys(PLACES) as PlaceId[]).map(id => ({ id, label: tx(PLACES[id].name) }))} />
+          {!note && <WorldTitle kicker={tx('自由走')} title={tx(walk[0])} text={tx(walk[1])}>{from && <Action icon={ArrowUUpLeft} onClick={back}>{tx('回到讲解的画面')}</Action>}</WorldTitle>}
+          {seen.view !== 'air' && <Stick box={stick} engine={engine} label={tx('按住往前走')} onUse={moved} />}
         </>
       )}
       {mode === 'day' && (
         <>
           <Tabs label={tx('选一个时候')} value={band} onChange={id => { setPlaying(false); time(HOURS[id]) }} tabs={(Object.keys(HOURS) as HourId[]).map(id => ({ id, label: tx(BANDS[id]) }))} />
-          <WorldTitle kicker={tx('一日晨昏')} title={tx(DAYTALK[band].title)} text={tx(DAYTALK[band].text)}><Action primary icon={PersonSimpleWalk} onClick={() => enter('walk')}>{tx('就这样下去走走')}</Action></WorldTitle>
+          <WorldTitle kicker={tx('一日晨昏')} title={tx(DAYTALK[band].title)} text={tx(DAYTALK[band].text)}><Action primary icon={PersonSimpleWalk} onClick={() => enter('walk')}>{tx('就这样下去走走')}</Action>{lost}</WorldTitle>
           <Transport label={tx('几点钟')} value={hour} min={5} max={23.5} step={0.01} start={tx('五更')} end={tx('三更')} readout={`${Math.floor(hour)}:${String(Math.floor(hour % 1 * 60)).padStart(2, '0')}`} playing={playing} playLabel={tx(playing ? '停下' : '过一天')} onPlay={() => { if (!playing && hour > 22) time(5); setPlaying(p => !p) }} onChange={v => { setPlaying(false); time(v) }} />
         </>
       )}
@@ -159,8 +198,9 @@ export function QingmingScroll({ controls }: { controls: ExperienceControls }) {
       <ModeBar label={tx('选择怎么看')} value={mode} onChange={enter} modes={[
         { id: 'scroll', label: tx('沿画卷走'), icon: Scroll }, { id: 'bridge', label: tx('拆虹桥'), icon: Bridge }, { id: 'walk', label: tx('自由走'), icon: PersonSimpleWalk }, { id: 'day', label: tx('一日晨昏'), icon: SunHorizon },
       ]} />
-      {(mode === 'walk' || mode === 'bridge') && <Hint>{tx(mode === 'walk' ? place === 'boat' ? '拖动看两岸' : '拖动转头 · W A S D 走路 · 点地面走过去' : '拖动换个角度 · 滚轮或双指缩放')}</Hint>}
+      {!(touch && (known[seen.view] || (mode === 'scroll' && stop === 'cover'))) && <Hint>{tx(HOW[mode === 'bridge' ? 'lab' : seen.view][touch ? 1 : 0])}</Hint>}
       <Tools>
+        {mode === 'walk' && <Tool icon={seen.view === 'air' ? PersonSimpleWalk : Bird} label={tx(seen.view === 'air' ? '落到街上' : '升到空中')} onClick={() => { const e = engine.current?.eye; if (seen.view === 'air') e?.descend(); else e?.rise() }} />}
         {mode !== 'day' && mode !== 'bridge' && <Tool icon={dark ? Sun : Moon} label={tx(dark ? '回到白天' : '看看夜里')} pressed={dark} onClick={() => time(dark ? MORNING : NIGHT)} />}
         <Tool icon={sound ? SpeakerHigh : SpeakerSlash} pressed={sound} label={tx('水声和人声')} onClick={() => setSound((air.current ??= new Ambience()).toggle())} />
       </Tools>
@@ -168,11 +208,11 @@ export function QingmingScroll({ controls }: { controls: ExperienceControls }) {
   )
 }
 
-/** For thumbs: hold and push to walk. */
-function Stick({ box, engine, label }: { box: React.RefObject<HTMLDivElement | null>; engine: React.MutableRefObject<World | null>; label: string }) {
+/** For the left thumb: push to walk, sideways to step aside. */
+function Stick({ box, engine, label, onUse }: { box: React.RefObject<HTMLDivElement | null>; engine: React.MutableRefObject<World | null>; label: string; onUse: () => void }) {
   const knob = useRef<HTMLSpanElement>(null)
-  const set = (e: React.PointerEvent<HTMLDivElement>) => { const r = e.currentTarget.getBoundingClientRect(), m = r.width / 2, x = Math.max(-1, Math.min(1, (e.clientX - r.left - m) / m)), y = Math.max(-1, Math.min(1, (e.clientY - r.top - m) / m)); if (engine.current) engine.current.stick = { x, y }; if (knob.current) knob.current.style.transform = `translate(${x * m * 0.6}px, ${y * m * 0.6}px)` }
-  const stop = () => { if (engine.current) engine.current.stick = { x: 0, y: 0 }; if (knob.current) knob.current.style.transform = '' }
-  useEffect(() => { const e = engine; return () => { if (e.current) e.current.stick = { x: 0, y: 0 } } }, [engine])
+  const set = (e: React.PointerEvent<HTMLDivElement>) => { const r = e.currentTarget.getBoundingClientRect(), m = r.width / 2, x = Math.max(-1, Math.min(1, (e.clientX - r.left - m) / m)), y = Math.max(-1, Math.min(1, (e.clientY - r.top - m) / m)); if (engine.current) engine.current.eye.stick = { x, y }; if (knob.current) knob.current.style.transform = `translate(${x * m * 0.6}px, ${y * m * 0.6}px)` }
+  const stop = () => { onUse(); if (engine.current) engine.current.eye.stick = { x: 0, y: 0 }; if (knob.current) knob.current.style.transform = '' }
+  useEffect(() => { const e = engine; return () => { if (e.current) e.current.eye.stick = { x: 0, y: 0 } } }, [engine])
   return <div ref={box} className="qm-stick wk-glass" role="application" aria-label={label} data-experience-overlay="true" onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); set(e) }} onPointerMove={e => { if (e.currentTarget.hasPointerCapture(e.pointerId)) set(e) }} onPointerUp={stop} onPointerCancel={stop}><span ref={knob}><PersonSimpleWalk aria-hidden="true" /></span></div>
 }
