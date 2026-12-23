@@ -68,6 +68,7 @@
     "favicon.ico",
     "favicon.svg",
     "generated",
+    "llms.txt",
     "offline.html",
     "robots.txt",
     "site.webmanifest",

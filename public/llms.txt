@@ -27,6 +27,7 @@ English pages add /en before the path, for example /en/tiangong. Pages may be qu
 - [天气，沿着冷暖交界改变 / Weather changes at the boundary](https://shapeof.world/frontscope): Move a front across a landscape and watch clouds, rain, temperature and pressure change.
 - [40 亿年后，银河系会撞上仙女座吗？ / Will the Milky Way crash into Andromeda in 4 billion years?](https://shapeof.world/galaxy-collision): Scrub 6 billion years: two spirals approach, distort, fling out tidal tails, and merge into one elliptical galaxy.
 - [全球航线由少数枢纽城市连接 / A few hub cities connect the global flight network](https://shapeof.world/global-flight-network): Screening 216 high-connectivity airports from a 2014 historical snapshot, comparing four completely different hub structures.
+- [心脏跳一下 / One heartbeat](https://shapeof.world/heartbeat): Open a beating heart, ride along with a red cell, and see the signal arrive before the squeeze.
 - [把人体拆成两千多个零件 / A body taken apart into two thousand pieces](https://shapeof.world/human-atlas): Tap a structure and lift it out of the assembled body, then drag the slider all the way and watch more than two thousand pieces spread into an inventory.
 - [如果飞进水墨，留白里有什么？ / What lies in the empty space of an ink landscape?](https://shapeof.world/ink-landscape): Sweep over a fishing boat, through bridges and village lanes, then rise into the mountains and look back over Songxi.
 - [一根针掉头，最少需要多大地方？ / How little room does a needle need to turn around?](https://shapeof.world/kakeya-needle): Turning on the spot takes space. Could moving the needle as it turns use less area?
@@ -35,9 +36,12 @@ English pages add /en before the path, for example /en/tiangong. Pages may be qu
 - [如果月球只有一个像素？ / What if the moon only has one pixel?](https://shapeof.world/moon-pixel): Moon = 1 pixel, same scale for all celestial bodies. Scroll right through 1.36 million pixels, through a solar system of almost nothing.
 - [四天抵达月球 / Four Days to the Moon](https://shapeof.world/moon-voyage): Press ignite: follow a spacecraft from launch through Earth orbit, coasting and braking behind the Moon.
 - [神经网络怎样学会分类？ / How does a neural network learn to classify?](https://shapeof.world/neural-playground): Two colors of dots are mixed together. How can a network separate them? Change the data and learning rate to see the boundary respond.
+- [没有青藏高原，江南会不会变成沙漠？ / Without Tibet, would Jiangnan be a desert?](https://shapeof.world/no-tibet): Press the Tibetan Plateau down and watch the monsoon and its rain change.
 - [元素周期表 / Periodic table](https://shapeof.world/periodic-table): Lift an exhibit. Discover a transformation.
 - [一部手机的元素来自许多国家 / The elements in one phone come from many countries](https://shapeof.world/phone-elements): Strip it down and 53 metals are left. Cobalt is 76% one country, gallium 98% another—supply-chain risk you can draw on a map.
 - [光子，一次一粒 / Photons, one at a time](https://shapeof.world/photon): Single detections build stripes. Color sets each photon’s energy, and motion lengthens a light clock’s round trip.
+- [池塘一滴水 / A drop of pond water](https://shapeof.world/pond-drop): Dive from a drop of water all the way down to a real molecular motor.
+- [走进清明上河图 / Inside the Qingming Scroll](https://shapeof.world/qingming-scroll): Walk from the fields to the city gate, then take the bridge apart to see why it needs no posts.
 - [为什么 2.4G 穿得过墙，5G 更快？ / Why does 2.4 GHz get through walls while 5 GHz is faster?](https://shapeof.world/radio-spectrum): An infinitely zoomable spectrum street: fly from longwave broadcasting all the way to visible light and see where each wave lives, how long it is, and why some bend around corners.
 - [彩虹为什么会有两道？ / Why are there two rainbows?](https://shapeof.world/rainbow): The outer bow is fainter, and its colours run backwards. Follow sunlight into a drop to see what one extra reflection changes.
 - [太阳系模拟 / Solar System Simulator](https://shapeof.world/solar-system): How much empty space lies between the planets?
@@ -48,6 +52,7 @@ English pages add /en before the path, for example /en/tiangong. Pages may be qu
 - [中国空间站 / Tiangong Space Station](https://shapeof.world/tiangong): Float through three modules, take the whole station apart, then get it all in one photo.
 - [关掉一条海峡，世界要多绕多远？ / Close one strait — how much farther must the world sail?](https://shapeof.world/trade-chokepoints): Four fifths of world trade by volume goes by sea, through just seven needle eyes. Swing the Suez gates shut and the Asia–Europe lane slides to the Cape of Good Hope.
 - [买一件 T 恤，钱去了哪里？ / Buy a T-shirt. Where does the money go?](https://shapeof.world/tshirt-world): Begin with one shirt. Gradually reveal the shops, factories and economic town behind it.
+- [飞进台风眼 / Into the eye of a typhoon](https://shapeof.world/typhoon-eye): Dive from space through the wildest wall of cloud, then look up at blue sky.
 - [尤克里里的四根弦，怎么弹出一首歌？ / How do four ukulele strings play a whole song?](https://shapeof.world/ukulele): One fret higher: 5.6% shorter string, one semitone up.
 - [树冠之下，还有一片世界 / A world beneath the canopy](https://shapeof.world/vegetation-atlas): Explore canopy, undergrowth and roots; compare six vegetation scenes and seasonal change.
 - [时间的机芯 / The machinery of time](https://shapeof.world/watch-movement): No battery, no chip. Take a mechanical watch off the wrist and apart, layer by layer.

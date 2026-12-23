@@ -270,6 +270,36 @@
     "poster": "/assets/posters/thumb/tiangong.webp"
   },
   {
+    "id": "heartbeat",
+    "title": "心脏跳一下",
+    "titleEn": "One heartbeat",
+    "poster": "/assets/posters/thumb/heartbeat.webp"
+  },
+  {
+    "id": "no-tibet",
+    "title": "没有青藏高原，江南会不会变成沙漠？",
+    "titleEn": "Without Tibet, would Jiangnan be a desert?",
+    "poster": "/assets/posters/thumb/no-tibet.webp"
+  },
+  {
+    "id": "pond-drop",
+    "title": "池塘一滴水",
+    "titleEn": "A drop of pond water",
+    "poster": "/assets/posters/thumb/pond-drop.webp"
+  },
+  {
+    "id": "qingming-scroll",
+    "title": "走进清明上河图",
+    "titleEn": "Inside the Qingming Scroll",
+    "poster": "/assets/posters/thumb/qingming-scroll.webp"
+  },
+  {
+    "id": "typhoon-eye",
+    "title": "飞进台风眼",
+    "titleEn": "Into the eye of a typhoon",
+    "poster": "/assets/posters/thumb/typhoon-eye.webp"
+  },
+  {
     "id": "agent-cutaway",
     "title": "Agent 的修复循环",
     "titleEn": "An Agent’s Repair Loop",
