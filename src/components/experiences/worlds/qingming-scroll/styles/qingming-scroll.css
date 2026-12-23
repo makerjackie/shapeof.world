@@ -42,10 +42,12 @@
 .qm-beams i { width: 13px; height: 13px; border: 2px solid var(--wk-accent); border-radius: 3px; background: var(--wk-accent); }
 .qm-beams [aria-pressed='false'] i { background: transparent; }
 .qm-beams [aria-pressed='false'] span { opacity: .62; }
-.qm-stick { position: absolute; left: 50%; bottom: calc(var(--wk-rail) + 82px); width: 104px; height: 104px; border-radius: 50%; display: none; place-items: center; touch-action: none; transform: translateX(-50%); }
+/* Where the visitor is walking to. */
+.qm-goal { position: absolute; left: -17px; top: -8px; width: 34px; height: 16px; border: 2px solid #fff3cf; border-radius: 50%; box-shadow: 0 0 0 1px #3a241580, inset 0 0 6px #3a241560; opacity: 0; transition: opacity .25s; }
+.qm-stick { position: absolute; left: var(--wk-edge); bottom: calc(var(--wk-rail) + 82px); width: 116px; height: 116px; border-radius: 50%; display: none; place-items: center; touch-action: none; }
 .qm-stick span { display: grid; width: 46px; height: 46px; place-items: center; border-radius: 50%; background: var(--wk-accent); color: #2b1c10; pointer-events: none; }
 .qm-stick svg { width: 24px; height: 24px; }
-@media (pointer: coarse) { .qm-stick { display: grid; } .wk[aria-label] .wk-hint { display: none; } }
+@media (pointer: coarse) { .qm-stick { display: grid; } .wk[aria-label] .wk-hint { display: block; bottom: calc(var(--wk-rail) + 210px); max-width: 60cqw; font-size: 14px; } }
 
 @container (min-width: 721px) and (min-height: 511px) and (min-aspect-ratio: 9/10) { .wk[aria-label]:has(.wk-tabs) .wk-title { top: calc(var(--wk-top) + 78px); } }
 @container (max-width: 720px) or (max-aspect-ratio: 9/10) {
@@ -80,7 +82,8 @@
   .qm-original { top: calc(var(--wk-top) - 4px); width: 44cqw; padding: 6px; }
   .qm-beams { bottom: 52px; padding: 4px; }
   .wk .qm-beams button { height: 32px; padding: 0 10px; font-size: 12px; }
-  .qm-stick { left: auto; right: 22px; bottom: 54px; width: 88px; height: 88px; transform: none; }
+  .qm-stick { bottom: 54px; width: 92px; height: 92px; }
+  .wk[aria-label] .wk-hint { bottom: 154px; max-width: 34cqw; font-size: 12px; }
 }
 @media (prefers-reduced-motion: reduce) { .qm-original { animation: none; } }
 /* The closed notes drawer of the page shell throws its shadow onto the left edge of the picture. */
