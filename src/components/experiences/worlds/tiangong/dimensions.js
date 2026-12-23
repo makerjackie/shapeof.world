@@ -34,9 +34,9 @@ export const visitingWings={
 // the fly-around photos. Local +Z runs from the port toward the wing.
 // The attachment points and joint angles are illustrative.
 export const foldedArm=[
- [.92,1.89,2.09],[.87,2.36,2.15],[.51,2.67,2.51],
- [-.10,2.68,6.26],[-.72,2.68,6.16],[-.11,2.67,2.41],
- [-.47,2.36,2.12],[-.53,2.02,2.04]
+ [.02,2.10,2.41],[.20,2.55,2.42],[.11,2.72,2.92],
+ [-.50,2.63,6.67],[-1.11,2.54,6.57],[-.51,2.62,2.82],
+ [-.80,2.35,2.41],[-.70,1.98,2.37]
 ]
 // Link centre, rotated with the berthed module, in the assembled frame.
 const links=foldedArm.slice(2,6)

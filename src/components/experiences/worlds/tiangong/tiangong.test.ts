@@ -40,10 +40,15 @@ describe('Tiangong', () => {
       sum + Math.hypot(...point.map((value, k) => value - foldedArm[i][k])), 0)
     expect(Math.abs(length - 10.2)).toBeLessThan(.25)
     const [x, y, z] = armTarget
-    expect(x).toBeGreaterThan(nodeFace + 2)
-    expect(x).toBeLessThan(nodeFace + 8)
-    expect(y).toBeGreaterThan(modules[1].diameter / 2)
-    expect(Math.abs(z)).toBeLessThan(.6)
+    // Midpoint of the two long links near pixel (1149, 759) in the third
+    // photo. Allow for parallax above the solar array plane.
+    expect(Math.abs(x - 6.5)).toBeLessThan(.3)
+    expect(Math.abs(z - .5)).toBeLessThan(.3)
+    const radius = modules[1].diameter / 2
+    expect(y).toBeGreaterThan(radius)
+    for (const [u, v] of [foldedArm[0], foldedArm[foldedArm.length - 1]]) {
+      expect(Math.abs(Math.hypot(u, v) - radius)).toBeLessThan(.03)
+    }
     expect(foldedArm[3][2] - foldedArm[2][2]).toBeGreaterThan(3.5)
     expect(foldedArm[4][2] - foldedArm[5][2]).toBeGreaterThan(3.5)
   })
