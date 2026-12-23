@@ -51,7 +51,8 @@ into another posture, mirrored, borrowed from another body, drawn for this page.
   is not modelled.
 - The light in the vessels, the heartbeat and the breathing are illustrative. The breathing of the
   close-up is exaggerated.
-- Not modelled: most face muscles, the thyroid, the nerves of the limbs, the omentum, the female urethra.
+- Not modelled: most face muscles, the rectus abdominis, internal oblique and transversus abdominis, the
+  thyroid, the nerves of the limbs, the omentum, the female urethra.
 - The cornea is hidden while the body is whole, or it would cover the iris.
 - Two reference bodies. They do not stand for everyone. Not a clinical tool.
 

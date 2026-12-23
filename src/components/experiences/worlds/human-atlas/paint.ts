@@ -76,8 +76,8 @@ const HEAD = `attribute float aOwner, aExtra; uniform sampler2D uTable; uniform 
 const BODY = `
 int own = int(aOwner + .5); vec4 s0 = texelFetch(uTable, ivec2(own, 0), 0), s1 = texelFetch(uTable, ivec2(own, 1), 0), s2 = texelFetch(uTable, ivec2(own, 2), 0), s3 = texelFetch(uTable, ivec2(own, 3), 0);
 vWas = position; vWorld = position; transformed += s0.xyz + alive(position); vShow = s0.w; vTint = s1.rgb; vPicked = s1.a; vGrain = s2.xyz; vAlong = (dot(position, s2.xyz) - s2.w) / max(1e-4, s3.x - s2.w); vStretch = s3.y; vSize = s3.z; vRule = texelFetch(uTable, ivec2(own, 4), 0).xyz; vExtra = aExtra;`
-/** Under the clothes the skin gives way a little, so that it never shows through them. */
-const TUCK = '\ntransformed -= normalize(objectNormal) * .016 * min(aExtra, .5) * uDressed;'
+/** Under the clothes her skin (.5) gives way a little, so that it never shows through them. His (1) is a sheet with two sides that would pass through each other: it stays, and is not drawn. */
+const TUCK = '\ntransformed -= normalize(objectNormal) * .016 * min(aExtra, 1. - aExtra) * uDressed;'
 const gate = (skin: boolean) => `
 float edgeAt = 9.;
 if (vShow < -.5 || vRule.z > .5) discard;

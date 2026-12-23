@@ -13,8 +13,9 @@ import { bandOf, isUpright, NameMover, type Band, type Tag, type TagRefs } from 
 export type Shot = { at: [number, number, number]; from: [number, number, number]; radius: number; wide: number }
 const UP = new T.Vector3(0, 1, 0), THIGHEST = 1.7
 /** The part of the picture the words and controls leave free. On a phone that depends on how long the words are, so there it is measured. */
-function roomFor(mode: Mode, upright: boolean, { width, height }: { width: number; height: number }, card: boolean, names: boolean, band: Band | null) {
-  const free = band && !card ? { y: (band.top + band.bottom) / 2, height: Math.max(upright ? .34 : .4, band.bottom - band.top - .02) } : null
+function roomFor(mode: Mode, upright: boolean, { width, height }: { width: number; height: number }, card: boolean, names: boolean, band: Band | null, above: boolean) {
+  // Seen from above, the legs hang below what the knife shows, so that goes higher up.
+  const free = band && !card ? { y: T.MathUtils.lerp(band.top, band.bottom, upright && above ? .36 : .5), height: Math.max(upright ? .26 : .4, band.bottom - band.top - .04) } : null
   if (upright) return card ? { x: .5, y: .3, width: .9, height: .3 } : { x: .5, y: .585, height: .4, ...free, width: mode === 'whole' ? .94 : mode === 'close' ? names ? .62 : .84 : names ? .8 : .92 }
   if (height <= 510 && free && mode !== 'whole') return { x: mode === 'layers' || mode === 'cut' ? .64 : .68, width: names ? .38 : .56, ...free }
   if (height <= 510) return { x: card ? .5 : mode === 'layers' || mode === 'cut' ? .64 : .68, y: mode === 'layers' ? .49 : mode === 'apart' ? .43 : mode === 'close' ? .54 : .47, width: card ? .34 : names ? .38 : .56, height: mode === 'layers' || mode === 'cut' ? .52 : mode === 'apart' ? .58 : mode === 'close' ? .56 : .76 }
@@ -22,27 +23,29 @@ function roomFor(mode: Mode, upright: boolean, { width, height }: { width: numbe
 }
 /** Flies to each view, then leaves the camera to the visitor. */
 function Rig({ mode, shot, shotKey, reset, lives, view, spin, card, names }: { mode: Mode; shot: Shot; shotKey: string; reset: number; lives: Lives; view: MutableRefObject<View>; spin: MutableRefObject<boolean>; card: boolean; names: boolean }) {
-  const { camera, size, gl } = useThree(), controls = useRef<ComponentRef<typeof OrbitControls>>(null), upright = isUpright(size), covered = card && (mode !== 'apart' || shotKey.startsWith('lone')), [band, setBand] = useState<Band | null>(null), room = roomFor(mode, upright, size, covered, names, band)
-  const flight = useRef<{ t: number; from: T.Vector3; to: T.Vector3; a: T.Vector3; b: T.Vector3 } | null>(null), shift = useRef<{ x: number; y: number } | null>(null), first = useRef(true), hold = useRef(false), sway = useRef(0), last = useRef(-1), was = useRef(''), level = useRef<number | null>(null)
+  const { camera, size, gl } = useThree(), controls = useRef<ComponentRef<typeof OrbitControls>>(null), upright = isUpright(size), covered = card && (mode !== 'apart' || shotKey.startsWith('lone')), [band, setBand] = useState<Band | null>(null), [again, setAgain] = useState(0), above = shot.from[1] > 1, room = roomFor(mode, upright, size, covered, names, band, above)
+  const flight = useRef<{ t: number; from: T.Vector3; to: T.Vector3; a: T.Vector3; b: T.Vector3 } | null>(null), shift = useRef<{ x: number; y: number } | null>(null), first = useRef(true), hold = useRef(false), sway = useRef(0), last = useRef(-1), was = useRef(''), level = useRef<number | null>(null), look = useRef(0)
   const fit = (radius: number, wide: number, room_ = room) => { const half = Math.tan(T.MathUtils.degToRad((camera as T.PerspectiveCamera).fov / 2)); return Math.max(radius / (half * room_.height), wide / (half * size.width / size.height * room_.width)) }
   useEffect(() => {
     const left = bandOf(gl.domElement, size); setBand(left)
-    const to = new T.Vector3(...shot.from).normalize().multiplyScalar(fit(shot.radius, shot.wide, roomFor(mode, upright, size, covered, names, left))), orbit = controls.current, target = new T.Vector3(...shot.at); hold.current = false; level.current = null
+    const to = new T.Vector3(...shot.from).normalize().multiplyScalar(fit(shot.radius, shot.wide, roomFor(mode, upright, size, covered, names, left, above))), orbit = controls.current, target = new T.Vector3(...shot.at); hold.current = false; level.current = null
     // The laid-out pieces keep their place when one of them is picked.
     if (mode === 'apart' && !shotKey.startsWith('lone') && !first.current && was.current === `${shotKey}${reset}`) { hold.current = true; return }
     // A close-up still on its way: stay here until it is ready.
     if (shotKey === 'waiting') return
     const before = was.current, close = shotKey.startsWith('organ-'); was.current = `${shotKey}${reset}`
     // A close-up and a body never stand here together: one replaces the other at once. Flying across would pass through a leg or empty air, so start near the goal. The same after one piece was looked at alone.
-    if ((close || /^(organ|lone)-/.test(before)) && orbit && !first.current) { shift.current = null; flight.current = { t: 0, from: to.clone().multiplyScalar(close ? 1.7 : 1.14).applyAxisAngle(UP, close ? -.5 : -.3), to, a: target, b: target }; return }
+    if (before !== was.current && (close || /^(organ|lone)-/.test(before)) && orbit && !first.current) { shift.current = null; flight.current = { t: 0, from: to.clone().multiplyScalar(close ? 1.7 : 1.14).applyAxisAngle(UP, close ? -.5 : -.3), to, a: target, b: target }; return }
     if (first.current || !orbit) { camera.position.copy(target).add(to); orbit?.target.copy(target); camera.lookAt(target); orbit?.update(); first.current = false }
     else flight.current = { t: 0, from: camera.position.clone().sub(orbit.target), to, a: orbit.target.clone(), b: target }
     // Changing the size of the window keeps the picture; turning the phone sets it up again.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [shotKey, upright, reset, camera, card])
+  }, [shotKey, upright, reset, camera, card, again])
   useFrame((_, delta) => {
     const orbit = controls.current, f = flight.current, dt = Math.min(delta, .05), v = view.current, l = lives.current[onStage(v)[0]]; if (!(camera instanceof T.PerspectiveCamera) || !orbit) return
     v.flying = !!f
+    // A line of words more or less under the picture changes how much room it has.
+    if ((look.current += delta) > .3) { look.current = 0; const now = bandOf(gl.domElement, size); if (now && band && !card && !hold.current && Math.abs(now.bottom - band.bottom) > .012) { if (mode === 'apart') setBand(now); else setAgain(n => n + 1) } }
     if (f) {
       f.t = v.still ? 1 : Math.min(1, f.t + dt / 1.6); const e = f.t * f.t * f.t * (f.t * (f.t * 6 - 15) + 10), a = new T.Spherical().setFromVector3(f.from), b = new T.Spherical().setFromVector3(f.to), swing = Math.atan2(Math.sin(b.theta - a.theta), Math.cos(b.theta - a.theta))
       // The aim moves in step with the distance, so what it flies to stays in the picture.

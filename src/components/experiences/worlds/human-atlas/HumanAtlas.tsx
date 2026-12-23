@@ -1,4 +1,4 @@
-import { ArrowCounterClockwise, ArrowLeft, ArrowRight, BookOpen, Eye, Hand, Knife, MagnifyingGlass, PersonSimple, SlidersHorizontal, SquaresFour, Stack, Tag as TagIcon, Target, TShirt, X } from '@phosphor-icons/react'
+import { ArrowCounterClockwise, ArrowLeft, ArrowRight, Cube, Eye, Hand, Knife, MagnifyingGlass, PersonSimple, SlidersHorizontal, SquaresFour, Stack, Tag as TagIcon, Target, TShirt, X } from '@phosphor-icons/react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Box3, Vector3 } from 'three'
 import type { ExperienceControls } from '~/components/ExperienceShell'
@@ -213,7 +213,7 @@ export function HumanAtlas({ controls }: { controls: ExperienceControls }) {
         </Card>
       )}
       {panel && (
-        <section className="ha-panel wk-glass" data-experience-overlay="true" aria-label={tx(panel === 'find' ? '查找结构' : panel === 'systems' ? '解剖系统' : '来源')}>
+        <section className="ha-panel wk-glass" data-experience-overlay="true" aria-label={tx(panel === 'find' ? '查找结构' : panel === 'systems' ? '解剖系统' : '模型来源')}>
           <header><h3>{tx(panel === 'find' ? '查找结构' : panel === 'systems' ? '系统' : '这些模型从哪里来')}</h3><button type="button" className="wk-round" aria-label={tx('关闭')} onClick={() => setPanel(null)}><X aria-hidden="true" /></button></header>
           {panel === 'find' && <>
             <input autoFocus value={query} onChange={e => setQuery(e.target.value)} placeholder={tx('心脏、股骨、子宫…')} aria-label={tx('搜索已命名的解剖结构')} />
@@ -236,7 +236,7 @@ export function HumanAtlas({ controls }: { controls: ExperienceControls }) {
       <ModeBar label={tx('选择看法')} value={mode} onChange={enter} modes={[{ id: 'whole', label: tx('整个人'), icon: PersonSimple }, { id: 'layers', label: tx('一层层'), icon: Stack }, { id: 'cut', label: tx('切开看'), icon: Knife }, { id: 'apart', label: tx('全拆开'), icon: SquaresFour }, { id: 'close', label: tx('拿近看'), icon: Eye }]} />
       {mode === 'whole' && !tidy && !systems && <Hint>{tx('拖动旋转 · 点一件看名字')}</Hint>}
       <Tools>
-        <Tool icon={BookOpen} label={tx('来源')} pressed={panel === 'sources'} onClick={() => setPanel(p => p === 'sources' ? null : 'sources')} />
+        <Tool icon={Cube} label={tx('模型来源')} pressed={panel === 'sources'} onClick={() => setPanel(p => p === 'sources' ? null : 'sources')} />
         <Tool icon={TagIcon} label={tx(named ? '收起名字' : '显示名字')} pressed={named} onClick={() => setNamed(x => !x)} />
         <Tool icon={MagnifyingGlass} label={tx('查找')} pressed={panel === 'find'} onClick={() => setPanel(p => p === 'find' ? null : 'find')} />
         <Tool icon={SlidersHorizontal} label={tx('系统')} pressed={panel === 'systems'} onClick={openSystems} />

@@ -26,8 +26,17 @@ export function bandOf(canvas: HTMLElement, { width, height }: { width: number; 
 const at = new T.Vector3(), way = new T.Vector3(), corner = new T.Vector3(), line = new T.Ray(), turned = new T.Quaternion()
 /** Moves the names with the picture. */
 export function NameMover({ tags, refs, lives, view, frame }: { tags: readonly Tag[]; refs: TagRefs; lives: Lives; view: MutableRefObject<View>; /** what the names stand around, in each body's own space */ frame: Partial<Record<Key, T.Box3>> }) {
-  const { camera, size, gl } = useThree(), band = useRef<Band | null>(null), spots = useRef<{ at: T.Vector3; ok: boolean; seen: number; side: number; y: number; stamp: string; piece: Piece | null; nth: number; failed: number }[]>([]), turn = useRef(0), wait = useRef(0)
-  const fresh = useMemo(() => tags.map(() => ({ at: new T.Vector3(), ok: false, seen: 0, side: 0, y: NaN, stamp: '', piece: null as Piece | null, nth: 0, failed: 0 })), [tags]); useEffect(() => { spots.current = fresh; band.current = bandOf(gl.domElement, size) }, [fresh, gl, size])
+  const { camera, size, gl } = useThree(), band = useRef<Band | null>(null), spots = useRef<{ at: T.Vector3; ok: boolean; seen: number; side: number; y: number; stamp: string; piece: Piece | null; order: readonly Piece[]; which: number; nth: number; failed: number; missed: number }[]>([]), turn = useRef(0), wait = useRef(0)
+  const fresh = useMemo(() => tags.map(() => ({ at: new T.Vector3(), ok: false, seen: 0, side: 0, y: NaN, stamp: '', piece: null as Piece | null, order: [] as readonly Piece[], which: 0, nth: 0, failed: 0, missed: 0 })), [tags]); useEffect(() => { spots.current = fresh; band.current = bandOf(gl.domElement, size) }, [fresh, gl, size])
+  /** Finds the next place this name could point at: another spot on the piece, then the next piece it also stands for. */
+  const aim = (s: typeof spots.current[number], l: Live, box: HTMLButtonElement | null) => {
+    for (let k = 0; k < s.order.length; k++) {
+      const p = s.order[s.which % s.order.length]; way.copy(camera.position).sub(l.root.position).applyQuaternion(turned.copy(l.root.quaternion).invert()).sub(corner.fromArray(p.center)).normalize()
+      if (spotOf(l, p, way, s.at, s.nth)) { s.piece = p; if (box) box.dataset.piece = String(p.index); return true }
+      s.which++; s.nth = 0
+    }
+    return false
+  }
   useFrame((_, delta) => {
     const v = view.current, list = spots.current, small = size.width <= 720 || size.height <= 510, gap = small ? 24 : 32, sides: Record<string, { i: number; x: number; y: number; want: number }[]> = {}; if (list.length !== tags.length) return
     const edges = new Map<Key, [number, number]>()
@@ -40,27 +49,26 @@ export function NameMover({ tags, refs, lives, view, frame }: { tags: readonly T
       const s = list[i], l = lives.current[t.key], e = edges.get(t.key), box = refs.current.box[i]; if (!l || !e || !l.on || !l.ready || l.atlas.pieces[t.pieces[0].index] !== t.pieces[0]) { s.ok = false; s.seen = 0; s.stamp = ''; return }
       const stamp = `${l.plane ? `${l.plane.normal.join()}${l.plane.distance.toFixed(4)}` : ''}|${l.face?.index.length ?? 0}`
       if (stamp !== s.stamp) {
-        s.stamp = stamp; s.nth = s.failed = 0; let p: Piece | null = t.pieces[0]
+        s.stamp = stamp; s.which = s.nth = s.failed = s.missed = 0; let p: Piece | null = t.pieces[0]
         // Of a pair, the one on this side.
         if (!t.side) for (const q of t.pieces) if (q.size > t.pieces[0].size * .7 && way.copy(camera.position).sub(l.root.position).dot(corner.fromArray(q.center).sub(at.fromArray(p.center))) > 0) p = q
         if (t.onFace) { p = null; if (l.face) for (const i of l.face.spots.keys()) { const x = t.pieces.find(q => q.index === i); if (!x || !l.face.spots.get(i)) continue; p ??= x; if (!t.side || Math.abs(x.center[0]) < .03 || x.center[0] * t.side > 0) { p = x; break } } }
-        s.piece = p; if (!p) { s.ok = false; return } if (box) box.dataset.piece = String(p.index)
-        way.copy(camera.position).sub(l.root.position).applyQuaternion(turned.copy(l.root.quaternion).invert()).sub(corner.fromArray(p.center)).normalize(); s.ok = spotOf(l, p, way, s.at)
+        s.order = !p ? [] : t.onFace ? [p] : [p, ...t.pieces.filter(q => q !== p)]; s.ok = aim(s, l, box)
       }
-      if (!s.ok || !box) return
+      if (!s.ok || !s.seen || !box) { s.y = NaN; return } // takes no room until its piece is in sight
       at.copy(s.at).applyMatrix4(l.root.matrixWorld).project(camera); const x = (at.x + 1) / 2 * size.width, y = (1 - at.y) / 2 * size.height, middle = (e[0] + e[1]) / 2
       if (t.side) s.side = t.side; else if (!s.side || Math.abs(x - middle) > (e[1] - e[0]) * .12) s.side = x < middle ? -1 : 1;
       (sides[`${t.key}${s.side}`] ??= []).push({ i, x, y, want: y })
     })
     // One name at a time is checked for whether its piece can be seen from here; if not, it looks for another spot on it. All of them quickly at first.
-    const hurry = list.some(s => s.ok && !s.seen && s.failed < TRIES); wait.current -= delta
+    const hurry = list.some(s => s.ok && !s.seen && s.failed < TRIES * s.order.length); wait.current -= delta
     for (let n = hurry ? 4 : wait.current < 0 ? 1 : 0; n > 0 && tags.length; n--) {
       wait.current = .05; const i = turn.current++ % tags.length, t = tags[i], s = list[i], l: Live | undefined = lives.current[t.key]
       if (l && s.ok && s.piece) { at.copy(s.at).applyMatrix4(l.root.matrixWorld); line.origin.copy(camera.position); line.direction.copy(at).sub(camera.position).normalize(); const far = at.distanceTo(camera.position), first = along(l, v, line, 0)
-        if (!first || first.index === s.piece.index || first.distance > far - (l.table.isClear(s.piece.index) ? Math.max(.0012, s.piece.size * .06) : 1e-4)) { s.seen = 1; s.failed = 0 }
-        else {
+        if (!first || first.index === s.piece.index || first.distance > far - (s.seen || l.table.isClear(s.piece.index) ? Math.max(.0012, s.piece.size * .06) : 1e-4)) { s.seen = 1; s.failed = s.missed = 0 }
+        else if (!s.seen || ++s.missed > 2) { // a breath in front of it does not make it blink
           s.seen = 0; s.failed++; if (t.onFace) continue
-          s.nth = (s.nth + 1) % TRIES; way.copy(camera.position).sub(l.root.position).applyQuaternion(turned.copy(l.root.quaternion).invert()).sub(corner.fromArray(s.piece.center)).normalize(); spotOf(l, s.piece, way, s.at, s.nth)
+          if (++s.nth === TRIES) { s.nth = 0; s.which++ } aim(s, l, refs.current.box[i])
         }
       }
     }
@@ -73,7 +81,7 @@ export function NameMover({ tags, refs, lives, view, frame }: { tags: readonly T
         if (l) { l.setAttribute('x1', String(s.side < 0 ? x + w + 4 : x - 4)); l.setAttribute('y1', s.y.toFixed(1)); l.setAttribute('x2', p.x.toFixed(1)); l.setAttribute('y2', p.want.toFixed(1)) } if (d) { d.setAttribute('cx', p.x.toFixed(1)); d.setAttribute('cy', p.want.toFixed(1)) }
       }
     }
-    tags.forEach((_t, i) => { const s = list[i], on = s.ok && s.seen > 0, box = refs.current.box[i]; if (box) { box.style.opacity = on ? '1' : '0'; box.style.pointerEvents = on ? '' : 'none'; box.tabIndex = on ? 0 : -1 } for (const e of [refs.current.line[i], refs.current.dot[i]]) if (e) e.style.opacity = on ? '1' : '0' })
+    tags.forEach((_t, i) => { const s = list[i], on = s.ok && s.seen > 0, box = refs.current.box[i]; if (box) { box.style.opacity = on ? '1' : '0'; box.style.pointerEvents = on ? 'auto' : 'none'; box.tabIndex = on ? 0 : -1 } for (const e of [refs.current.line[i], refs.current.dot[i]]) if (e) e.style.opacity = on ? '1' : '0' })
   })
   return null
 }

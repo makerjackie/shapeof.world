@@ -42,6 +42,7 @@ def shorts(p, TOP, SPLIT, HEM, wide, cx=0., skip=lambda x: np.zeros(len(x), bool
     P, I = clip(P, I, np.minimum(TOP - P[:, 1], P[:, 1] - HEM)); I = I[:, ::-1] if ((normals(P, I) * (P - P.mean(0)))[:, [0, 2]].sum() < 0) else I
     from scipy.interpolate import RegularGridInterpolator as RGI; at = RGI((Y, X, Z), F, bounds_error=False, fill_value=1.)
     return P, I, lambda x: (at(x[:, [1, 0, 2]]) < 0) & (x[:, 1] < TOP) & (x[:, 1] > HEM), lambda x: at(x[:, [1, 0, 2]])
+def looser(P, I): x, y, _ = P.T; return P + normals(P, I) * (.0025 * np.clip((.1 - np.abs(x)) / .03, 0, 1) * np.clip((.78 - y) / .03, 0, 1))[:, None]  # his inner thighs: 2.5 mm of air, or the simplified skin shows through
 # His skin is a sheet with two sides, so it cannot give way: what lies deep under the cloth is not drawn. Hers can.
 def graded(p, c, at):
     """0: bare, .5: lies under cloth and gives way a little, 1: would still show through the cloth, not drawn"""
@@ -51,7 +52,7 @@ if __name__ == '__main__':
     # him
     s = [m for m in load('male') if m['name'] == 'Skin'][0]['pos']; t = lambda x: np.clip((x[:, 1] - .84) / .07, 0, 1)
     bulge = lambda x: (np.abs(x[:, 0]) < .055) & (x[:, 1] > .73) & (x[:, 1] < .91) & (x[:, 2] > .066 + .02 * t(x)) | (np.abs(x[:, 0]) < .045) & (x[:, 1] < .81) & (x[:, 2] > .02)
-    P, I, under, at = shorts(s, .985, .8, .7, .18, 0., bulge); c = under(s) | (s[:, 1] < .92) & (s[:, 1] > .73) & (np.abs(s[:, 0]) < .06) & (s[:, 2] > -.02); c = deep(s, c); np.save(D + '/cache/m-covered.npy', c * 1.); save('m-dress', [{'name': 'Shorts', 'pos': P, 'idx': I}]); print('his shorts', len(I), 'covers', c.sum())
+    P, I, under, at = shorts(s, .985, .8, .7, .18, 0., bulge); P = looser(P, I); c = under(s) | (s[:, 1] < .92) & (s[:, 1] > .73) & (np.abs(s[:, 0]) < .06) & (s[:, 2] > -.02); c = deep(s, c); np.save(D + '/cache/m-covered.npy', c * 1.); save('m-dress', [{'name': 'Shorts', 'pos': P, 'idx': I}]); print('his shorts', len(I), 'covers', c.sum())
     # her
     own = load('f-own'); p, I0 = own[0]['pos'], own[0]['idx']; n = normals(p, I0); cx = -.006
     P, I, under, at = shorts(p, .1, -.088, -.18, .25, cx); cov = under(p) | (p[:, 1] < -.05) & (p[:, 1] > -.12) & (np.abs(p[:, 0] - cx) < .03); out.append({'name': 'Shorts', 'pos': P, 'idx': I})

@@ -2933,8 +2933,8 @@
         "en": "How do organs, bones and vessels actually stack inside the body? And where do women and men differ?"
       },
       "hook": {
-        "zh": "一女一男并排站着，从皮肤脱到骨骼，一共五层。可以从头到脚横着切，也可以从正面、侧面剖开。心脏、大脑、眼睛、子宫、胎盘等 17 组，能拿到眼前剖开看。四千五百多件，每一件都能点，都有名字。",
-        "en": "A woman and a man stand side by side. Peel them from skin to bone in five layers, slice them from head to feet, or open them from the front or the side. Seventeen close-ups, from the heart and brain to the uterus and placenta, can be cut open. Some 4,500 pieces can be tapped, and each has a name."
+        "zh": "一女一男并排站着，从皮肤脱到骨骼，一共五层。可以从头到脚横着切，也可以从正面、侧面剖开。心脏、大脑、眼睛、子宫、胎盘等 17 组，能拿到眼前剖开看。将近四千五百件，每一件都能点，都有名字。",
+        "en": "A woman and a man stand side by side. Peel them from skin to bone in five layers, slice them from head to feet, or open them from the front or the side. Seventeen close-ups, from the heart and brain to the uterus and placenta, can be cut open. Nearly 4,500 pieces can be tapped, and each has a name."
       },
       "payoff": {
         "zh": "成年人一般有 206 块骨头，一半以上在手和脚里。两个人的内脏大体一样，差别主要在生殖器官；女性的骨盆更宽、更浅。这是两副参照模型，不代表所有人，也不能用来看病。",
@@ -3025,8 +3025,8 @@
           },
           "url": "https://openstax.org/books/anatomy-and-physiology-2e/pages/1-introduction",
           "note": {
-            "zh": "骨头的数目、器官的大小、一口气的量、骨盆的夹角等，逐条对应的章节见源码旁的 SOURCE.md。",
-            "en": "Number of bones, sizes of organs, volume of a breath, angle of the pelvis and so on. SOURCE.md next to the code lists the section for each."
+            "zh": "骨头的数目、器官的大小、一口气的量、骨盆的夹角等，逐条对应的章节见源码旁的 SOURCE.md。大脑皮层的面积查自 Van Essen 等 2012，doi.org/10.1093/cercor/bhr291。",
+            "en": "Number of bones, sizes of organs, volume of a breath, angle of the pelvis and so on. SOURCE.md next to the code lists the section for each. The area of the brain cortex is from Van Essen et al. 2012, doi.org/10.1093/cercor/bhr291."
           }
         },
         {

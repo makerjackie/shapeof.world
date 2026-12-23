@@ -20,7 +20,7 @@ export function SourceList({ audit, onAudit, counts, bodies }: { audit: boolean;
     <button type="button" className="ha-switch" aria-pressed={audit} onClick={onAudit}><i aria-hidden="true" />{tx('在身体上标出借来的部分')}</button>
     {audit && bodies.length > 0 && <ul className="ha-legend">{(Object.keys(ORIGIN_NAME) as Origin[]).map((o, i) => counts[o] > 0 && <li key={o}><i style={{ background: ORIGIN_TINT[i] }} />{tx(ORIGIN_NAME[o])}<small>{counts[o]}</small></li>)}</ul>}
     {SOURCES.map(s => <section key={s.title}><h4>{tx(s.title)}</h4><p>{tx(s.text)}</p><a href={s.url} target="_blank" rel="noreferrer">{tx('link' in s ? s.link : '查看来源')}</a></section>)}
-    <section><h4>{tx('没有画的')}</h4><p>{tx('多数脸部肌肉、甲状腺、四肢的神经、网膜和女性的尿道。颜色和纹理是画上去的，血管里的光、心跳和呼吸是示意。')}</p></section>
+    <section><h4>{tx('没有画的')}</h4><p>{tx('多数脸部肌肉、腹直肌和腹部深层的肌肉、甲状腺、四肢的神经、网膜和女性的尿道。颜色和纹理是画上去的，血管里的光、心跳和呼吸是示意。')}</p></section>
     <section><h4>{tx('怎么看待它')}</h4><p>{tx('这是两副参照模型，不代表所有人，也不能用来看病。每个人的身体都有些不一样。')}</p></section>
   </div>
 }
