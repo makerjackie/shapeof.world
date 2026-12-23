@@ -122,7 +122,7 @@ void main() {
   // Behind the edge of the planet.
   float r0 = EARTH + uHeight, b = up * r0;
   float behind = 1.; if (b < 0. && far > -b) { behind = smoothstep(0., min(32., uHeight * .7 + .001), sqrt(r0 * r0 - b * b) - EARTH); if (behind <= 0.) discard; }
-  float thin = abs(dot(normalize(vBend), d)), edge = smoothstep(0., 1., thin / max(fwidth(thin) * 3.2, 1e-4)), path = edge * thin / (thin * thin + .03), broad = 1.6 * thin * thin / (thin * thin + .3);
+  float thin = min(1., abs(dot(vBend, d)) / max(length(vBend), 1e-6)), edge = smoothstep(0., 1., thin / max(fwidth(thin) * 3.2, 1e-4)), path = edge * thin / (thin * thin + .03), broad = 1.6 * thin * thin / (thin * thin + .3);
   float u = vAt.x, h = vAt.y, wild = clamp(vFlow.z, 0., 1.6), s = floor(vSheet / ${PER}.) * 7.3 + mod(vSheet, ${PER}.) * 1.9, t = uTime;
   // Upright rays of many widths, racing along the sheet. The finest fade out where a pixel is wider than they are.
   float px = fwidth(u);
@@ -134,7 +134,9 @@ void main() {
   float fast = mix(vFlow.y * (.55 + .5 * ray), uEnergy, uOne), reach = 60. + 230. * mix(.5, c, kc) * (.4 + .9 * a);
   vec4 k = colour(h, fast);
   vec3 light = k.rgb * uTint * exp(-max(0., h - 128.) / reach) * ray * path + vec3(1., .055, .13) * k.a * (.35 + .8 * a) * broad * uRed;
-  gl_FragColor = vec4(light * vFlow.x * uPower * smoothstep(1., 26., far) * behind * throughAir(up), 1.);
+  // On the rim of a thin triangle the values passed down can overshoot; keep the light within reason.
+  light *= clamp(vFlow.x, 0., 6.) * uPower * smoothstep(1., 26., far) * behind * throughAir(up);
+  gl_FragColor = vec4(clamp(light, vec3(0.), vec3(24.)), 1.);
 }`
 
 export type Weather = {

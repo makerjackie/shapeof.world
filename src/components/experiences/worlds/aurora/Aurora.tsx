@@ -206,7 +206,7 @@ export function Aurora({ controls }: { controls: ExperienceControls }) {
     return times < 1e4 ? [String(Number(times.toPrecision(2))), '倍'] : times < 1e8 ? [String(Number((times / 1e4).toPrecision(2))), '万倍'] : times < 1e12 ? [String(Number((times / 1e8).toPrecision(2))), '亿倍'] : [String(Number((times / 1e12).toPrecision(2))), '万亿倍']
   }
   function span(seconds: number): [string, string] { return seconds < 0.001 ? [String(Math.max(1, Number((seconds * 1e6).toPrecision(2)))), tx('微秒')] : seconds < 1 ? [String(Number((seconds * 1000).toPrecision(2))), tx('毫秒')] : seconds < 90 ? [seconds < 10 ? seconds.toFixed(1) : String(Math.round(seconds)), tx('秒')] : seconds < 5400 ? [String(Number((seconds / 60).toPrecision(2))), tx('分钟')] : [tx('几小时'), ''] }
-  function stormClock(time: number) { const d = new Date(time), h = String(d.getUTCHours()).padStart(2, '0'); return english ? `${d.getUTCDate()} May ${h}:00` : `5 月 ${d.getUTCDate()} 日 ${h} 时` }
+  function stormClock(time: number) { return new Date(Math.floor(time / 3600000) * 3600000).toLocaleString(english ? 'en-GB' : 'zh-CN', { timeZone: 'UTC', month: english ? 'short' : 'long', day: 'numeric', hour: '2-digit', hourCycle: 'h23', ...(english ? { minute: '2-digit' } : {}) }) }
 }
 
 function Facts({ items }: { items: Fact[] }) {

@@ -196,7 +196,7 @@ export class Theatre {
     for (const h of tuneHeights) {
       const mark = this.marks.get(`h${h}`); if (!mark) continue
       climb(foot, h, p).sub(eye); const z = p.dot(v.ahead), y = p.dot(v.over) / z / v.slope + v.shift.y, at = (0.5 - y / 2) * this.tall
-      mark.style.transform = `translateY(${at.toFixed(1)}px)`; mark.style.visibility = z > 0 && at > this.tall * 0.12 && at < this.tall * 0.8 ? 'visible' : 'hidden'
+      mark.style.transform = `translateY(${at.toFixed(1)}px)`; mark.style.visibility = z > 0 && at > this.tall * (this.narrow ? 0.33 : 0.12) && at < this.tall * 0.8 ? 'visible' : 'hidden'
     }
   }
 

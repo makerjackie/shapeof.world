@@ -45,6 +45,8 @@
   .wk:has(.aur-stage) .wk-title:not(.is-opening) .wk-actions { margin-top: 9px; }
   .wk:has(.aur-stage) .wk-tabs { max-width: 96cqw; }
   .wk:has(.aur-stage) .wk-tabs button { height: 40px; padding: 0 clamp(7px, 9.5cqw - 23px, 14px); }
+  /* Six stops on the way up have to fit side by side. */
+  .wk:has(.aur-stage[data-mode='rise']) .wk-tabs button { padding: 0 clamp(5px, 6cqw - 14px, 14px); }
   .wk:has(.aur-stage):has(.wk-tabs) .wk-title { top: calc(var(--wk-top) + 62px); }
   .aur-ruler { right: 18px; top: auto; bottom: calc(var(--wk-rail) + 168px); height: 27cqh; }
   .aur-ruler span { font-size: 11px; }
