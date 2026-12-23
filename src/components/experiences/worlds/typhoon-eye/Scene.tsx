@@ -250,6 +250,9 @@ function Storm({ mode, live, view, sound, onTick, onSlow }: { mode: ModeId; live
     } else if (mode === 'tune') player?.update({ high: 0.22, band: 0.42 * smooth(12, 50, values.wind) * howl, wall: 0.42 * smooth(45, 85, values.wind) * howl, rain: 0, sea: 0, eye: 0 }, 0.45, 0)
     else player?.update({ high: mode === 'cut' ? 0.22 : 0.4, band: mode === 'cut' ? 0.16 * howl : 0, wall: 0, rain: 0, sea: 0, eye: 0 }, 0.5, 0)
     if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__typhoon = { values, state, engine, drag: dragged, sound: sound.current }
+    // Films of this world are recorded with their own camera moves. Nothing defines this for visitors.
+    const film = (window as unknown as { __film?: (now: object) => void }).__film
+    film?.({ camera, scene, state, values, drops, engine, delta })
     engine.render(camera, state, delta)
     const clear = gl.autoClear
     gl.autoClear = false
