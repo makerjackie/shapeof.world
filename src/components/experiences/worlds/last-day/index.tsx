@@ -5,9 +5,11 @@ import { useIncomingShareState, useShareableState } from '~/components/experienc
 import { Action, Card, Hint, ModeBar, Tabs, Tool, Tools, Transport, WorldStage, WorldTitle } from '~/components/experiences/world-kit'
 import { useExperienceI18n } from '~/i18n/experience'
 import { readNumber, readOption } from '~/lib/share-state'
+import { useSiteBgm } from '~/lib/site-bgm'
 import { AFTER_SCRIPT, at, CLEAR_LINE, EVENT_TEXT, FALL_SCRIPT, HOLE_SCRIPT, LAYER_TEXT, LOCAL_TEXT, OPEN_QUESTIONS, PLACE_TEXT, type Line } from './content'
 import { arrivals, cooling, isEstimate, CRATER, degreesBetween, firstGrains, kmBetween, lightForPlants, PLACE_IDS, PLACES, seismic, TSUNAMI, type PlaceId } from './model'
 import { Scene, type ModeId } from './Scene'
+import { Sound, type Hearing } from './sound'
 import { along, DAY_SECONDS_EACH, dayTrack, FALL, FALL_SECONDS, HOLE, HOLE_SECONDS, LAYERS, SPAN, SPAN_SECONDS, whereIs, YEAR_SECONDS, yearsAt, yearsTo, type LayerId } from './timeline'
 import './styles/last-day.css'
 
@@ -41,7 +43,17 @@ export function LastDay({ controls }: { controls: ExperienceControls }) {
   useShareableState({ state: { mode, at: Math.round(u * 1000) / 1000, ...(mode === 'globe' ? { layer } : mode === 'stand' ? { place } : mode === 'after' ? { sky: clear ? 'clear' : 'dark' } : {}) } })
 
   const move = useCallback((x: number) => { progress.current = Math.min(1, Math.max(0, x)); value.current = valueOf(progress.current); setU(progress.current) }, [valueOf])
+  // The speaker button in the header turns these sounds off along with the site's music.
+  const { muted } = useSiteBgm(), sound = useRef<Sound | null>(null), heard = useRef<Omit<Hearing, 'u' | 'value'>>(null!)
+  heard.current = { mode, opening, playing, layer, place, clear }
+  useEffect(() => {
+    const s = sound.current = new Sound(), wake = () => s.wake(), look = () => s.rest(document.hidden)
+    document.addEventListener('pointerup', wake); document.addEventListener('keydown', wake); document.addEventListener('visibilitychange', look)
+    return () => { document.removeEventListener('pointerup', wake); document.removeEventListener('keydown', wake); document.removeEventListener('visibilitychange', look); s.close(); sound.current = null }
+  }, [])
+  useEffect(() => { sound.current?.mute(muted) }, [muted])
   const tick = useCallback((delta: number) => {
+    sound.current?.update({ ...heard.current, u: progress.current, value: value.current })
     if (!run.current.playing) return
     progress.current = Math.min(1, progress.current + delta / run.current.seconds); value.current = valueOf(progress.current); shown.current += delta
     if (progress.current >= 1) { setPlaying(false); setU(1) } else if (shown.current > .08) { shown.current = 0; setU(progress.current) }

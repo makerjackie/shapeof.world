@@ -24,10 +24,12 @@
 - `assets/earth-66ma.webp`、`height-66ma.webp`、`tsunami.bin`：由 Scotese & Wright 2018 PaleoDEM 的 K/Pg 图（1°）生成，**CC BY 4.0**，https://zenodo.org/records/5460860 。生成脚本 `scripts/last-day/build-paleo.py`。改动：细节用噪声补；尤卡坦改成被海水淹没的浅台地，西北侧海深按 Range 2022。
 - 各地 6600 万年前的坐标：GPlates Web Service，PALEOMAP 模型。墨西哥湾那一点挪到了古地图的海岸线上。
 - `assets/*.glb`：Quaternius「Animated Dinosaur Bundle」，**CC0**，https://poly.pizza/bundle/Animated-Dinosaur-Bundle-SmoLdBLO2K 。只留走和跑两个动作，Meshopt 压缩，换了颜色。
+- `assets/*.mp3`：九条音效由即梦 Seed Audio 1.5 生成（2026-12-23），不是实地录音，不随本仓的内容许可再授权。压成 64 kbps；石雨滤掉低频，河边那条截短。低沉的隆隆声和撞击第一下由代码合成。
 - 其余（陨石、云、火球、地貌、植物、天空）都由代码生成。
 
 ## 示意的地方
 
+- 所有声音都是示意。太空里没有声音，「撞下来」和「传遍全球」的声音是为了看着不空。恐龙怎么叫没有人知道，这里按「闭着嘴低鸣」来做。巨响的早晚按压力波，大小和音色是编的；印度离得太远，不放。
 - 云、火球、尘柱、天空红光的外形；热脉冲强度有争论，不给数字。
 - 四个地点的地貌和植物；恐龙是通用模型，用迷惑龙代表蜥脚类，用副栉龙代表鸭嘴龙类。
 - 坑的起伏在模拟的几个时刻之间拟合；光照和降温曲线在论文数值之间拟合。
