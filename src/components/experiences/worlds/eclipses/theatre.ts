@@ -242,7 +242,7 @@ export class Theatre {
         s.cones = fast(s.cones, far ? 1 : 0); s.dusk = fast(s.dusk, full ? 1 : 0); s.chain = fast(s.chain, out ? 1 : 0); s.orbit = fast(s.orbit, far ? 1 : 0); s.rays = fast(s.rays, far ? 0 : 1)
         const moon = placeAt(s.time).moon
         if (far) { aim = sideOn(moon, narrow, aspect, narrow ? .36 : .76, narrow ? .5 : .53, narrow ? .65 : .62); if (!this.from && !this.camera && !l.still) { this.from = nearEarth(3.4, -.9, aim.ax, aim.ay); this.since = 0 } travel = this.from && !this.camera ? 5 : travel }
-        else if (full) aim = nearShadow(narrow ? 21 : 15.5, 60.5, narrow ? .5 : .62, narrow ? .565 : .47)
+        else if (full) aim = nearShadow(narrow ? 23.5 : 17, 60.5, narrow ? .5 : .62, narrow ? .54 : .44)
         else aim = nearEarth(narrow ? 21 : 15.5, 0, narrow ? .5 : .62, narrow ? .565 : .47)
         aim = turned(aim, l.hand.yaw * RAD, l.hand.pitch * RAD, l.hand.zoom)
         const step = `${l.step === 'flat' ? 'new' : l.step}`
@@ -291,15 +291,20 @@ export class Theatre {
       at.set('miss', space.spotOn(up.clone().multiplyScalar(widest().miss)))
     }
     if (l.mode === 'tilt' && l.step !== 'far') { at.set('earth', space.spotOn(new T.Vector3(0, l.step === 'full' ? 0 : -1.25, 0))); at.set('shade', space.spotOn(new T.Vector3(this.narrow ? 63 : 67, .1, 0))) }
-    if (l.mode === 'tilt') at.set('sun', l.step !== 'far' ? { x: this.narrow ? .14 : .40, y: this.narrow ? (l.step === 'full' ? .40 : .505) : .385 } : this.narrow ? { x: .26, y: .465 } : this.tall < 510 ? { x: .29, y: .72 } : { x: .075, y: .585 })
+    if (l.mode === 'tilt') at.set('sun', l.step !== 'far' ? { x: this.narrow ? .14 : .40, y: this.narrow ? (l.step === 'full' ? .40 : .505) : l.step === 'full' ? .335 : .385 } : this.narrow ? { x: .26, y: .465 } : this.tall < 510 ? { x: .29, y: .72 } : { x: .075, y: .585 })
     if (l.mode === 'play') {
       const p = space.spotOn(space.onGround(l.place.lat, l.place.lon)), g = this.pane.globe
       at.set('place', p && { x: g.x + p.x * g.w, y: g.y + p.y * g.h, hidden: p.hidden })
     }
     for (const [id, el] of this.marks) {
-      const p = at.get(id), on = !!p && !p.hidden && p.x > -.05 && p.x < 1.05 && p.y > 0 && p.y < 1
+      const p = at.get(id), name = id === 'place' || l.mode === 'chase' ? el.offsetWidth : 0
+      // A name that would run off the right edge: your own place puts it on the left of the dot, clear of the buttons, a town along the path waits.
+      const over = !!p && name > 0 && p.x * this.wide + name > this.wide - (id === 'place' && this.narrow ? 72 : 10), flip = over && id === 'place'
+      const on = !!p && !p.hidden && (!over || flip) && p.x > -.05 && p.x < 1.05 && p.y > 0 && p.y < 1
       el.style.visibility = on ? 'visible' : 'hidden'
-      if (on) el.style.transform = `translate(${(p.x * this.wide).toFixed(1)}px, ${(p.y * this.tall).toFixed(1)}px)`
+      if (!on) continue
+      el.toggleAttribute('data-flip', flip)
+      el.style.transform = `translate(${(p.x * this.wide - (flip ? name : 0)).toFixed(1)}px, ${(p.y * this.tall).toFixed(1)}px)`
     }
   }
 

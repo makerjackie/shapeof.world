@@ -18,6 +18,9 @@
 .ecl-stage:is([data-mode='chase'], [data-mode='play']) + .ecl-marks .ecl-mark::before { content: ''; position: absolute; inset: -5px -7px -5px 4px; z-index: -1; border-radius: 7px; background: #050b14b8; }
 .ecl-stage:is([data-mode='chase'], [data-mode='play']) + .ecl-marks .ecl-mark { z-index: 0; }
 .ecl-stage[data-mode='chase'] + .ecl-marks .ecl-mark[data-side]::before { inset: -5px -7px; }
+.ecl-mark[data-flip] { text-indent: 0; padding-right: 10px; }
+.ecl-mark[data-flip] i { left: auto; right: -3px; }
+.ecl-stage[data-mode='play'] + .ecl-marks .ecl-mark[data-flip]::before { inset: -5px 4px -5px -7px; }
 .ecl-stage[data-mode='tilt'] + .ecl-marks .ecl-mark { color: #cfdaf0; text-indent: 0; margin-top: 8px; margin-left: -50px; width: 100px; text-align: center; white-space: normal; line-height: 1.35; }
 .ecl-stage[data-mode='tilt'] + .ecl-marks .ecl-mark i { display: none; }
 .ecl-stage[data-mode='tilt'] + .ecl-marks .ecl-mark[data-wide] { width: 220px; margin-left: -110px; }
