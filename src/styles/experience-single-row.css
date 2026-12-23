@@ -1,2 +1,6 @@
-/* At narrow widths, move secondary actions into More instead of growing a second header row. */
+/* On phones, language and picture-only view move into More so the top row stays calm. */
 .experience-more-action.experience-more-narrow-only { display: none; }
+
+@media (max-width: 720px) {
+  .experience-more-action.experience-more-narrow-only { display: flex; }
+}

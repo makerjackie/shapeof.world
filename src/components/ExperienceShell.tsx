@@ -4,15 +4,16 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type R
 import { Link } from '@tanstack/react-router'
 import {
   ArrowRight,
+  BookOpen,
   ChatCircleDots,
   CornersIn,
   CornersOut,
   DiceFive,
   DotsThree,
-  Info,
   Pause,
   Play,
   ShareNetwork,
+  Translate,
   X,
 } from '@phosphor-icons/react'
 
@@ -151,7 +152,7 @@ function ExperienceShellView({
   const atlas = useAtlas()
   const explorationActive = exploreAll || exploreFeatured
   const exploration = useExploration(explorationActive && atlas.ready, atlas.visited, world.id, exploreFeatured ? 'featured' : 'all')
-  const { locale, t, worldText, sourceText, categoryText } = useI18n()
+  const { locale, t, worldText, sourceText, categoryText, setLocale } = useI18n()
   const capabilities = useExperienceCapabilities()
   const experiencePolicy = getWorldExperiencePolicy(world)
   const issueCopy = issue ? localizeIssue(issue, locale) : undefined
@@ -179,6 +180,8 @@ function ExperienceShellView({
   const introCloseRef = useRef<HTMLButtonElement>(null)
   const introCopyRef = useRef<HTMLDivElement>(null)
   const nextLinkRef = useRef<HTMLAnchorElement>(null)
+  const sourcesButtonRef = useRef<HTMLButtonElement>(null)
+  const compactSourcesButtonRef = useRef<HTMLButtonElement>(null)
   const stageRef = useRef<HTMLDivElement>(null)
   const browserFullscreenOwnedRef = useRef(false)
   const immersiveRequestedRef = useRef(false)
@@ -486,7 +489,7 @@ function ExperienceShellView({
   function closeIntro() {
     setIntroOpen(false)
     window.requestAnimationFrame(() => {
-      focusVisibleControl(compactMoreButtonRef.current, moreButtonRef.current)
+      focusVisibleControl(compactSourcesButtonRef.current, sourcesButtonRef.current)
     })
   }
 
@@ -648,6 +651,24 @@ function ExperienceShellView({
     )
   }
 
+  /** Opens what this world is about and where its facts and pictures come from. */
+  function renderSourcesButton(buttonRef: RefObject<HTMLButtonElement | null>) {
+    return (
+      <button
+        ref={buttonRef}
+        type="button"
+        className="experience-header-icon experience-sources-button"
+        onClick={introOpen ? closeIntro : openIntro}
+        aria-expanded={introOpen}
+        aria-controls={`experience-intro-${world.id}`}
+        title={t('experience.sources')}
+        aria-label={t('experience.sources')}
+      >
+        <BookOpen aria-hidden="true" weight="regular" />
+      </button>
+    )
+  }
+
   function renderMoreButton(buttonRef: RefObject<HTMLButtonElement | null>, className: string) {
     return (
       <button
@@ -776,12 +797,9 @@ function ExperienceShellView({
         </p>
 
         <div className="experience-header-actions experience-header-actions--desktop">
-          <LocaleToggle compact />
-          {/*
-            Share sits in the top bar, not inside the ⓘ drawer. It is the one
-            action the whole growth model depends on, and two taps behind an
-            info panel is where growth mechanisms go to die.
-          */}
+          {/* What it is and where it comes from stays one tap away, next to
+              sharing. Neither belongs behind the More menu. */}
+          {renderSourcesButton(sourcesButtonRef)}
           {renderShareButton()}
           {showDefaultMusic && <SiteBgmToggle />}
           <button
@@ -796,6 +814,7 @@ function ExperienceShellView({
               ? <CornersIn aria-hidden="true" weight="regular" />
               : <CornersOut aria-hidden="true" weight="regular" />}
           </button>
+          <LocaleToggle compact />
           {renderMoreButton(moreButtonRef, 'experience-more-button')}
           {/* 沉浸角标：播放 = 自动把 GuideTour 整段演完，像动态科普片 */}
           {overlaysHidden && capabilities.hasGuide && (
@@ -826,19 +845,9 @@ function ExperienceShellView({
           {explorationActive && renderExplorationNext(true)}
           {!explorationActive && renderNextLink('toolbar')}
 
+          {renderSourcesButton(compactSourcesButtonRef)}
           {renderShareButton(' experience-mobile-share')}
-          <LocaleToggle compact />
           {showDefaultMusic && <SiteBgmToggle className="experience-header-icon experience-mobile-sound" />}
-          <button
-            type="button"
-            className="experience-header-icon experience-mobile-immersive"
-            onClick={toggleImmersive}
-            aria-pressed={overlaysHidden}
-            title={t('experience.overlays.hide')}
-            aria-label={t('experience.overlays.hide')}
-          >
-            <CornersOut aria-hidden="true" weight="regular" />
-          </button>
           {renderMoreButton(compactMoreButtonRef, 'experience-mobile-more-button')}
         </div>
       </header>
@@ -878,18 +887,16 @@ function ExperienceShellView({
           ))}
           {!atlas.storageAvailable && <p role="alert">{t('progress.storageError')}</p>}
           <div className="experience-more-actions">
-            <button
-              type="button"
-              className="experience-more-action"
-              onClick={openIntro}
-            >
-              <Info aria-hidden="true" weight="regular" />
-              <span>{t('experience.sources')}</span>
+            {/* Phones keep these two here, so the top row has room to breathe. */}
+            <button type="button" className="experience-more-action experience-more-narrow-only" onClick={toggleImmersive}>
+              <CornersOut aria-hidden="true" weight="regular" />
+              <span>{t('experience.overlays.hide')}</span>
             </button>
-            <button type="button" className="experience-more-action experience-more-narrow-only" onClick={() => { closeMore(); openShare() }}>
-              <ShareNetwork aria-hidden="true" weight="regular" /><span>{t('experience.share')}</span>
+            <button type="button" className="experience-more-action experience-more-narrow-only" lang={locale === 'zh' ? 'en' : 'zh-CN'}
+              onClick={() => { closeMore(); setLocale(locale === 'zh' ? 'en' : 'zh') }}>
+              <Translate aria-hidden="true" weight="regular" />
+              <span>{locale === 'zh' ? 'English' : '简体中文'}</span>
             </button>
-            {showDefaultMusic && <SiteBgmToggle className="experience-more-action experience-more-narrow-only" showLabel />}
             <Link to="/feedback" search={{ world: world.id, kind: 'problem' }} className="experience-more-action" onClick={closeMore}>
               <ChatCircleDots aria-hidden="true" /><span>{t('feedback.world')}</span>
             </Link>

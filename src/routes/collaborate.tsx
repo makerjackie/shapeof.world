@@ -3,6 +3,8 @@ import { SiteHeader } from '~/components/SiteHeader'
 import { SiteFooter } from '~/components/SiteFooter'
 import { formatMessage, useI18n } from '~/i18n'
 import { languageDiscoveryLinks, localeFromRouteMatches } from '~/i18n/seo'
+import { WechatId } from '~/components/WechatId'
+import { AUTHOR_X_HANDLE, AUTHOR_X_URL, WECHAT_GROUP_QR } from '~/lib/contact'
 import { feedbackEmail } from '~/lib/feedback'
 import { localizedPublicUrl } from '~/lib/share-url'
 import { seo } from '~/utils/seo'
@@ -40,7 +42,17 @@ function CollaboratePage() {
         <h2 className="section-title">{t('collaborate.howTitle')}</h2>
         <p>{t('collaborate.howBody')}</p>
       </section>
-      <p className="site-form-contact"><a href={`mailto:${feedbackEmail}?subject=${subject}`}>{t('collaborate.emailLabel')}</a></p>
+      <div className="site-form-contact collaborate-contact">
+        {locale === 'zh' ? <WechatId /> : <a href={AUTHOR_X_URL} target="_blank" rel="noreferrer">X {AUTHOR_X_HANDLE}</a>}
+        <a href={`mailto:${feedbackEmail}?subject=${subject}`}>{t('collaborate.emailLabel')}</a>
+      </div>
+      {locale === 'zh' && (
+        <section className="collaborate-group">
+          <h2 className="section-title">{t('community.title')}</h2>
+          <p>{t('community.body')}</p>
+          <img src={WECHAT_GROUP_QR} alt={t('community.qrAlt')} width={220} height={262} loading="lazy" decoding="async" />
+        </section>
+      )}
     </article><SiteFooter />
   </main>
 }

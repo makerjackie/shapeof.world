@@ -94,14 +94,16 @@ describe('responsive shell policy', () => {
     )
   })
 
-  it('exposes the homepage language control in desktop and mobile headers', () => {
-    expect(experienceShellSource).not.toContain('experience-more-locale')
+  it('keeps the language control in the desktop header and in More on phones', () => {
     const header = experienceShellSource.split('<header className="experience-header"')[1].split('</header>')[0]
-    expect(header.match(/<LocaleToggle compact \/>/g)).toHaveLength(2)
+    expect(header.match(/<LocaleToggle compact \/>/g)).toHaveLength(1)
+    const more = experienceShellSource.split('className="experience-more-actions"')[1].split('experience-more-random')[0]
+    expect(more).toContain('setLocale(')
+    expect(more).toContain('toggleImmersive')
     expect(shellStyles).not.toContain('.experience-intro-locale')
   })
 
-  it('keeps five world header controls and puts sources in the More panel', () => {
+  it('keeps sources and sharing in the world header, one tap away', () => {
     const desktop = experienceShellSource.split('experience-header-actions experience-header-actions--desktop')[1].split('experience-cinema-toggle')[0]
     expect(desktop).toContain('<LocaleToggle compact />')
     expect(desktop).toContain('renderShareButton()')
@@ -109,10 +111,10 @@ describe('responsive shell policy', () => {
     expect(desktop).toContain('<SiteBgmToggle />')
     expect(desktop).toContain('experience-overlay-toggle')
     expect(desktop).toContain('experience-more-button')
-    expect(desktop).not.toContain('experience-info-button')
+    expect(desktop).toContain('renderSourcesButton(sourcesButtonRef)')
     const more = experienceShellSource.split('className="experience-more-actions"')[1].split('experience-more-random')[0]
-    expect(more.indexOf('openIntro')).toBeGreaterThan(-1)
-    const icons = [...more.matchAll(/<(Info|ChatCircleDots|ShareNetwork|DiceFive)\b/g)].map((match) => match[1])
+    expect(more).not.toContain('openIntro')
+    const icons = [...more.matchAll(/<(BookOpen|ChatCircleDots|CornersOut|Translate|DiceFive)\b/g)].map((match) => match[1])
     expect(new Set(icons).size).toBe(icons.length)
   })
 
@@ -145,6 +147,8 @@ describe('responsive shell policy', () => {
     expect(toolbar).toContain("renderNextLink('toolbar')")
     expect(toolbar).toContain('experience-header-icon experience-mobile-sound')
     expect(toolbar).toContain("renderShareButton(' experience-mobile-share')")
+    expect(toolbar).toContain('renderSourcesButton(compactSourcesButtonRef)')
+    expect(toolbar).not.toContain('<LocaleToggle')
     expect(toolbar).toContain("renderMoreButton(compactMoreButtonRef, 'experience-mobile-more-button')")
     expect(experienceShellSource).not.toContain('experience-mobile-fullscreen')
     expect(experienceShellSource).toContain("'--next-world-accent': nextWorld.accent")

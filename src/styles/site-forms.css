@@ -24,3 +24,8 @@
 @media(max-width: 600px) { .site-form-page { margin-top: 36px; } }
 
 .site-form-note a, .privacy-copy a { text-decoration: underline; text-underline-offset: 3px; }
+
+.collaborate-contact { display: flex; flex-wrap: wrap; align-items: center; gap: 0 28px; }
+.collaborate-contact > :is(a, button) { margin-right: 0; min-height: 44px; display: inline-flex; align-items: center; }
+.collaborate-group { margin-top: 40px; }
+.collaborate-group img { display: block; width: 220px; height: auto; margin-top: 16px; border-radius: var(--radius-card); }

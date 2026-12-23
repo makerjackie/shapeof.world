@@ -4,6 +4,8 @@ import { ArrowRight } from '@phosphor-icons/react'
 
 import { SiteFooter } from '~/components/SiteFooter'
 import { SiteHeader } from '~/components/SiteHeader'
+import { WechatId } from '~/components/WechatId'
+import { AUTHOR_X_HANDLE, AUTHOR_X_URL, WECHAT_GROUP_QR } from '~/lib/contact'
 import { useI18n } from '~/i18n'
 import '~/styles/about.css'
 import { getLocalizedSeo, languageDiscoveryLinks, localeFromRouteMatches, useLocalizedRouteSeo } from '~/i18n/seo'
@@ -122,10 +124,11 @@ function AboutPage() {
           <div className="about-community-copy">
             <h2 id="about-community-title" className="section-title">{t('about.communityTitle')}</h2>
             <p>{t('about.communityBody')}</p>
+            <p className="about-community-wechat">{t('contact.workWithMe')} <WechatId /></p>
           </div>
           <img
             className="about-community-qr"
-            src="/assets/community/wechat-group.jpg"
+            src={WECHAT_GROUP_QR}
             alt={t('community.qrAlt')}
             width={240}
             height={286}
@@ -133,7 +136,7 @@ function AboutPage() {
           />
         </section>
       ) : (
-        <p className="about-community-en-note">{t('about.communityZhOnly')}</p>
+        <p className="about-community-en-note">{t('about.communityX')} <a href={AUTHOR_X_URL} target="_blank" rel="noreferrer">{AUTHOR_X_HANDLE}</a></p>
       )}
 
       <nav className="about-links" aria-label={t('about.links.title')}>

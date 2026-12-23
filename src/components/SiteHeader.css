@@ -170,3 +170,15 @@
   .site-header .site-community-trigger { padding-inline: 8px; }
   .site-header .site-header-github { display: none; }
 }
+
+.site-community-contact {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0 6px;
+  margin: 8px 0 -8px;
+  font-size: var(--fs-label);
+  color: rgba(244, 240, 232, 0.78);
+}
+.site-community-contact .wechat-id { color: #f4f0e8; }

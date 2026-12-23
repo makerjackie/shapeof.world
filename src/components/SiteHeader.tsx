@@ -1,10 +1,12 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { Link } from '@tanstack/react-router'
-import { CaretDown, GithubLogo, List, UsersThree, X } from '@phosphor-icons/react'
+import { CaretDown, GithubLogo, List, UsersThree, X, XLogo } from '@phosphor-icons/react'
 
 import { BrandMark } from '~/components/BrandMark'
 import { LocaleToggle } from '~/components/LocaleToggle'
 import { SiteSearchButton } from '~/components/SiteSearch'
+import { WechatId } from '~/components/WechatId'
+import { AUTHOR_X_HANDLE, AUTHOR_X_URL, WECHAT_GROUP_QR } from '~/lib/contact'
 import { SOURCE_REPOSITORY_URL } from '~/lib/site'
 import { useI18n } from '~/i18n'
 import '~/styles/about.css'
@@ -90,7 +92,7 @@ export function SiteHeader() {
     }
   }, [communityOpen])
 
-  // English visitors get public links; WeChat group is China-only.
+  // Chinese pages offer the WeChat group and ID; English pages link to X.
   const showCommunity = locale === 'zh'
 
   return (
@@ -142,15 +144,21 @@ export function SiteHeader() {
                   <p className="site-community-body">{t('community.body')}</p>
                   <img
                     className="site-community-qr"
-                    src="/assets/community/wechat-group.jpg"
+                    src={WECHAT_GROUP_QR}
                     alt={t('community.qrAlt')}
                     width={220}
                     height={262}
                     decoding="async"
                   />
+                  <p className="site-community-contact">{t('contact.workWithMe')}<WechatId /></p>
                 </div>
               )}
             </div>
+          )}
+          {!showCommunity && (
+            <a className="site-community-trigger" href={AUTHOR_X_URL} target="_blank" rel="noreferrer" aria-label={t('nav.authorX')}>
+              <XLogo aria-hidden="true" /><span>{AUTHOR_X_HANDLE}</span>
+            </a>
           )}
           <div className="site-header-tools" onPointerDownCapture={closeNavigation}>
             <SiteSearchButton />
@@ -183,6 +191,7 @@ export function SiteHeader() {
               <Link to="/films" onClick={closeNavigation}>{t('nav.films')}</Link>
             </div>
             <Link to="/about" onClick={closeNavigation}>{t('nav.about')}</Link>
+            <Link to="/collaborate" onClick={closeNavigation}>{t('collaborate.navLabel')}</Link>
             <Link to="/feedback" onClick={closeNavigation}>{t('feedback.nav')}</Link>
           </div>
         </nav>

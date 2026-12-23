@@ -3,12 +3,11 @@ import { X } from '@phosphor-icons/react'
 
 import { useI18n } from '~/i18n'
 import { trackEvent } from '~/lib/analytics'
+import { AUTHOR_X_URL, WECHAT_GROUP_QR } from '~/lib/contact'
 import { safeLocalStorage } from '~/lib/storage'
 
 import './FollowStayPrompt.css'
 
-export const AUTHOR_X_URL = 'https://x.com/maker_jackie'
-export const WECHAT_GROUP_QR = '/assets/community/wechat-group.jpg'
 export const FOLLOW_PROMPT_STORAGE_KEY = 'oneworld.follow-prompt.v1'
 
 export type FollowPromptOrigin = 'share_card' | 'second_world'

@@ -1,0 +1,19 @@
+.wechat-id {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  color: inherit;
+  background: none;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.wechat-id b { font-weight: 600; user-select: all; }
+.wechat-id svg { width: 15px; height: 15px; opacity: 0.6; }
+.wechat-id:hover svg { opacity: 1; }
+.wechat-id:focus-visible { outline: 2px solid var(--site-accent); outline-offset: 4px; }
+.wechat-id-status:empty { display: none; }
