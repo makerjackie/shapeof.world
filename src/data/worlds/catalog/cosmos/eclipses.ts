@@ -29,7 +29,7 @@ export default {
     },
   },
   primaryCategoryId: 'cosmos-motion',
-  provenance: { origin: 'human-led' },
+  provenance: { origin: 'ai-prototype', initialModel: 'kimi-k3' },
   runtime: 'scene-3d',
   difficulty: 'intro',
   lane: 'structure',
