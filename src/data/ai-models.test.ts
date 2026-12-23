@@ -19,6 +19,7 @@ describe('AI model collections', () => {
       'grok-4.6',
       'claude-opus-5',
       'claude-opus-5-5',
+      'claude-opus-5-6',
       'claude-sonnet-5-5',
       'claude-fable-5',
       'claude-fable-5-1',

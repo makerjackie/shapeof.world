@@ -667,6 +667,7 @@
     ]
   },
   "overrides": {
+    "last-day": "event-horizon",
     "tiangong": "two-orbits",
     "black-hole-flyby": "invisible-halo",
     "solar-system": "orbital-garden",

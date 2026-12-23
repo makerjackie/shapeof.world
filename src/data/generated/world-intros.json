@@ -1490,6 +1490,182 @@
       ],
       "provenance": null
     },
+    "last-day": {
+      "question": {
+        "zh": "小行星撞地球那天，发生了什么？恐龙是怎么没的？",
+        "en": "What happened the day the asteroid hit, and how did the dinosaurs die?"
+      },
+      "hook": {
+        "zh": "看陨石六秒穿过大气，看坑底弹起一座比珠峰高的山，再站到当时的北美、欧洲和印度，等地震、石雨和海啸一样一样到来。",
+        "en": "Follow the asteroid through the air in six seconds and see a peak higher than Everest spring up in the crater. Then stand in ancient North America, Europe and India as shaking, falling rock and tsunami arrive one by one."
+      },
+      "payoff": {
+        "zh": "真正要命的，主要不是撞的那一下，而是之后将近两年的黑暗：灰尘挡住太阳，植物没法生长，吃植物的饿死，再轮到吃肉的。",
+        "en": "The impact itself was not the main killer. It was almost two years of darkness: dust hid the sun, plants could not grow, plant eaters starved, and then the hunters did too."
+      },
+      "topicLabel": {
+        "zh": "白垩纪末大灭绝",
+        "en": "End-Cretaceous extinction"
+      },
+      "evidence": "modeled",
+      "fieldNotes": [
+        {
+          "label": {
+            "zh": "哪些是算出来的",
+            "en": "What is calculated"
+          },
+          "body": {
+            "zh": "各地的位置用古板块模型还原。地震波前两下按 iasp91 走时表算，最强的一下按论文给塔尼斯的速度推到别处，石雨按 30° 抛射的弹道算，海啸按古海底的深浅算，巨响按 2022 年汤加火山压力波的每秒 315 米算。画面上带「约」的是估算。塔尼斯的地震波和石雨时间与论文相符。",
+            "en": "Positions come from a plate model. The first two seismic waves use iasp91 travel times; the strongest uses the speed published for Tanis, falling rock a ballistic path launched at 30°, the tsunami the depth of the ancient sea floor, and the boom the 315 m/s measured after the 2022 Tonga eruption. A ~ on screen marks an estimate. Shaking and falling rock at Tanis match the paper."
+          }
+        },
+        {
+          "label": {
+            "zh": "哪些是示意",
+            "en": "What is illustrative"
+          },
+          "body": {
+            "zh": "陨石的样子、云、火球和尘柱的外形、天空的红光、每个地点的地貌和植物，都是画出来的。恐龙模型是通用低面数模型，只代表大致类群。坑的起伏、光照和降温曲线在论文给的数值之间拟合。当天几点钟、有没有月亮，没有人知道。声音也是示意：太空里本来没有声音，恐龙怎么叫也没有人知道。",
+            "en": "The look of the asteroid, clouds, fireball and debris, the red sky, and the scenery and plants at each place are drawn. The dinosaurs are generic low-detail models that stand for broad groups only. Crater shape, light and cooling are fitted between published values. Nobody knows the hour, or whether there was a moon. The sounds are illustrative too: space is silent, and nobody knows how dinosaurs called."
+          }
+        }
+      ],
+      "sources": [
+        {
+          "label": {
+            "zh": "Collins 等 2020：撞击角度和坑的形成",
+            "en": "Collins et al. 2020: impact angle and crater formation"
+          },
+          "url": "https://www.nature.com/articles/s41467-020-15269-x",
+          "note": {
+            "zh": "45–60°，从东北方向来；一分钟内挖开，坑底弹起再塌下。",
+            "en": "45–60° from the northeast; opened within a minute, then the floor rebounded and collapsed."
+          }
+        },
+        {
+          "label": {
+            "zh": "Morgan 等 2016：峰环怎样形成",
+            "en": "Morgan et al. 2016: how peak rings form"
+          },
+          "url": "https://eprints.gla.ac.uk/131793/1/131793.pdf",
+          "note": {
+            "zh": "钻到峰环的岩石；模拟给出 0 到 10 分钟的过程。",
+            "en": "Drilled the peak ring; its simulation covers minutes 0 to 10."
+          }
+        },
+        {
+          "label": {
+            "zh": "EarthDate：坑深 30 公里、中央隆起高过珠峰",
+            "en": "EarthDate: 30 km deep, uplift higher than Everest"
+          },
+          "url": "https://www.earthdate.org/files/000/001/700/EarthDate_081_C.pdf",
+          "note": {
+            "zh": "科普资料，不是论文；坑深和隆起高度引自这里。",
+            "en": "An outreach sheet, not a paper; the depth and uplift height come from here."
+          }
+        },
+        {
+          "label": {
+            "zh": "DePalma 等 2019：塔尼斯的地震波、玻璃珠和倒涌",
+            "en": "DePalma et al. 2019: seismic waves, glass beads and surge at Tanis"
+          },
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC6486721/",
+          "note": {
+            "zh": "地震波 6、10、13 分到；玻璃珠 13–25 分起到；浪至少 10 米。",
+            "en": "Waves at 6, 10 and 13 min; beads from 13–25 min; surge at least 10 m."
+          }
+        },
+        {
+          "label": {
+            "zh": "Range 等 2022：全球海啸",
+            "en": "Range et al. 2022: the global tsunami"
+          },
+          "url": "https://adcroft.github.io/assets/pdf/range_et_al_Advances_2022.pdf"
+        },
+        {
+          "label": {
+            "zh": "Senel 等 2023：细灰让光合作用停了将近两年",
+            "en": "Senel et al. 2023: dust shut down photosynthesis for almost two years"
+          },
+          "url": "https://www.nature.com/articles/s41561-023-01290-4",
+          "note": {
+            "zh": "降温最多 15 °C。",
+            "en": "Cooling of up to 15 °C."
+          }
+        },
+        {
+          "label": {
+            "zh": "Brugger 等 2017：硫造成的降温",
+            "en": "Brugger et al. 2017: cooling from sulfur"
+          },
+          "url": "https://agupubs.onlinelibrary.wiley.com/doi/full/10.1002/2016GL072241",
+          "note": {
+            "zh": "至少降 26 °C，3 到 16 年在零度以下，恢复要 30 年以上。",
+            "en": "At least 26 °C colder, 3 to 16 years below freezing, over 30 years to recover."
+          }
+        },
+        {
+          "label": {
+            "zh": "Chiarenza 等 2020：主因是撞击，不是火山",
+            "en": "Chiarenza et al. 2020: impact, not volcanism"
+          },
+          "url": "https://discovery.ucl.ac.uk/id/eprint/10097546/"
+        },
+        {
+          "label": {
+            "zh": "Goldin 与 Melosh 2009：碎石自己挡住了热",
+            "en": "Goldin & Melosh 2009: debris shielded the heat"
+          },
+          "url": "https://ui.adsabs.harvard.edu/abs/2009Geo....37.1135G/abstract/",
+          "note": {
+            "zh": "与 Robertson 等 2013 的看法相反，仍有争论。",
+            "en": "Robertson et al. 2013 argue the opposite; still debated."
+          }
+        },
+        {
+          "label": {
+            "zh": "ObsPy TauP：iasp91 地震波走时",
+            "en": "ObsPy TauP: iasp91 seismic travel times"
+          },
+          "url": "https://docs.obspy.org/packages/obspy.taup.html"
+        },
+        {
+          "label": {
+            "zh": "Matoza 等 2022：汤加火山的大气压力波",
+            "en": "Matoza et al. 2022: air pressure wave of the Tonga eruption"
+          },
+          "url": "https://www.osti.gov/pages/servlets/purl/1878450",
+          "note": {
+            "zh": "每秒约 315 米；最远约 1 万公里外有人听到。",
+            "en": "About 315 m/s; heard up to about 10,000 km away."
+          }
+        },
+        {
+          "label": {
+            "zh": "DePalma 等 2021：季节",
+            "en": "DePalma et al. 2021: the season"
+          },
+          "url": "https://www.nature.com/articles/s41598-021-03232-9"
+        },
+        {
+          "label": {
+            "zh": "Scotese 与 Wright 2018：6600 万年前的地形（CC BY 4.0）",
+            "en": "Scotese & Wright 2018: terrain of 66 million years ago (CC BY 4.0)"
+          },
+          "url": "https://zenodo.org/records/5460860"
+        },
+        {
+          "label": {
+            "zh": "Quaternius：恐龙模型（CC0）",
+            "en": "Quaternius: dinosaur models (CC0)"
+          },
+          "url": "https://poly.pizza/bundle/Animated-Dinosaur-Bundle-SmoLdBLO2K"
+        }
+      ],
+      "provenance": {
+        "origin": "ai-prototype"
+      }
+    },
     "no-tibet": {
       "question": {
         "zh": "江南和撒哈拉在同一条纬线上。没有青藏高原，江南也会变成沙漠吗？",
@@ -2712,7 +2888,7 @@
         }
       ],
       "provenance": {
-        "origin": "multi-model"
+        "origin": "ai-prototype"
       }
     },
     "human-atlas": {

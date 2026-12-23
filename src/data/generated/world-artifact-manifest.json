@@ -3,7 +3,7 @@
   "pageSize": 48,
   "tailAbsorb": 12,
   "bucketCount": 256,
-  "total": 50,
+  "total": 51,
   "pageCount": 1,
   "categories": [
     {
@@ -63,7 +63,7 @@
     },
     {
       "id": "earth-climate",
-      "count": 7,
+      "count": 8,
       "pageCount": 1
     },
     {

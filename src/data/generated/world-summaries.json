@@ -1349,8 +1349,37 @@
     "posterPosition": "50% 50%"
   },
   {
-    "id": "no-tibet",
+    "id": "last-day",
     "index": "47",
+    "poster": "/assets/posters/last-day.webp",
+    "posterMobile": "/assets/posters/mobile/last-day.webp",
+    "posterDesktop": "/assets/posters/desktop/last-day.webp",
+    "title": "恐龙灭绝那一天",
+    "posterTitle": "恐龙灭绝那一天",
+    "posterHook": "从陨石落下前一分钟看起：坑里立起一座山，石头落遍全球，然后天黑了将近两年。",
+    "question": "小行星撞地球那天，发生了什么？恐龙是怎么没的？",
+    "topicLabel": "白垩纪末大灭绝",
+    "translations": {
+      "en": {
+        "title": "The day the dinosaurs died",
+        "posterTitle": "The day the dinosaurs died",
+        "posterHook": "Start one minute before the asteroid lands: a mountain rises in the crater, rock falls worldwide, then almost two years of darkness.",
+        "question": "What happened the day the asteroid hit, and how did the dinosaurs die?",
+        "topicLabel": "End-Cretaceous extinction"
+      }
+    },
+    "primaryCategoryId": "earth-climate",
+    "renderer": "last-day",
+    "runtime": "scene-3d",
+    "difficulty": "intro",
+    "duration": 360,
+    "evidence": "modeled",
+    "accent": "#ffb468",
+    "posterPosition": "60% 50%"
+  },
+  {
+    "id": "no-tibet",
+    "index": "48",
     "poster": "/assets/posters/no-tibet.webp",
     "posterMobile": "/assets/posters/mobile/no-tibet.webp",
     "posterDesktop": "/assets/posters/desktop/no-tibet.webp",
@@ -1379,7 +1408,7 @@
   },
   {
     "id": "pond-drop",
-    "index": "48",
+    "index": "49",
     "poster": "/assets/posters/pond-drop.webp",
     "posterMobile": "/assets/posters/mobile/pond-drop.webp",
     "posterDesktop": "/assets/posters/desktop/pond-drop.webp",
@@ -1408,7 +1437,7 @@
   },
   {
     "id": "qingming-scroll",
-    "index": "49",
+    "index": "50",
     "poster": "/assets/posters/qingming-scroll.webp",
     "posterMobile": "/assets/posters/mobile/qingming-scroll.webp",
     "posterDesktop": "/assets/posters/desktop/qingming-scroll.webp",
@@ -1437,7 +1466,7 @@
   },
   {
     "id": "typhoon-eye",
-    "index": "50",
+    "index": "51",
     "poster": "/assets/posters/typhoon-eye.webp",
     "posterMobile": "/assets/posters/mobile/typhoon-eye.webp",
     "posterDesktop": "/assets/posters/desktop/typhoon-eye.webp",

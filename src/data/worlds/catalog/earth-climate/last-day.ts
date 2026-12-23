@@ -2,7 +2,7 @@ import type { WorldExperience } from '../../types'
 
 export default {
   id: 'last-day',
-  publication: 'making',
+  publication: 'public',
   title: '恐龙灭绝那一天',
   poster: '/assets/posters/last-day.webp',
   posterMobile: '/assets/posters/mobile/last-day.webp',
@@ -48,5 +48,5 @@ export default {
     { label: '哪些是示意', labelEn: 'What is illustrative', body: '陨石的样子、云、火球和尘柱的外形、天空的红光、每个地点的地貌和植物，都是画出来的。恐龙模型是通用低面数模型，只代表大致类群。坑的起伏、光照和降温曲线在论文给的数值之间拟合。当天几点钟、有没有月亮，没有人知道。声音也是示意：太空里本来没有声音，恐龙怎么叫也没有人知道。', bodyEn: 'The look of the asteroid, clouds, fireball and debris, the red sky, and the scenery and plants at each place are drawn. The dinosaurs are generic low-detail models that stand for broad groups only. Crater shape, light and cooling are fitted between published values. Nobody knows the hour, or whether there was a moon. The sounds are illustrative too: space is silent, and nobody knows how dinosaurs called.' },
   ],
   // Placeholder: built by Claude Opus 5.6, which src/data/ai-models.ts does not list yet.
-  provenance: { origin: 'multi-model' }, presentation: 'full-bleed', transferBudgetMb: 3, fallback: 'poster',
+  provenance: { origin: 'ai-prototype', initialModel: 'claude-opus-5-6' }, presentation: 'full-bleed', transferBudgetMb: 3, fallback: 'poster',
 } satisfies WorldExperience
