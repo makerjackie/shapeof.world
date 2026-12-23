@@ -10,7 +10,7 @@ class Skin:
 def drape(X, ru, rv, pin=None, skin=None, thick=.006, steps=140, iters=10, g=9.8, damp=.975, stiff=(1, 1, .35, .12), push=None, seed=1, closed=True, noise=.004, vmax=.012, grip=.5):
     """X: rows x columns x 3. ru: resting width of each column step per row, rv: resting height of each row step. pin: 0 free .. 1 fixed."""
     rng = np.random.default_rng(seed); nv, nu = X.shape[:2]; X = X.copy(); pin = np.zeros(nv) if pin is None else np.asarray(pin, float); wt = np.broadcast_to((1 - np.clip(pin, 0, 1))[:, None], (nv, nu)).copy(); goal = X.copy(); X += norm(X - X.mean(1, keepdims=True)) * (rng.random((nv, nu, 1)) - .5) * 2 * noise * wt[..., None]; old = X.copy()
-    ru = np.broadcast_to(np.asarray(ru, float).reshape(-1, 1), (nv, nu)); rv = np.broadcast_to(np.asarray(rv, float).reshape(-1, 1), (nv - 1, nu)); J, I = np.mgrid[0:nv, 0:nu]; fam = []
+    ru = np.broadcast_to(np.asarray(ru, float).reshape(-1, 1), (nv, nu)); rv = np.asarray(rv, float); rv = np.broadcast_to(rv if rv.ndim == 2 else rv.reshape(-1, 1), (nv - 1, nu)); J, I = np.mgrid[0:nv, 0:nu]; fam = []
     def add(a, b, rest, k): fam.append((a[0], a[1], b[0], b[1], rest, k))
     lim = nu if closed else nu - 1
     for c in (0, 1): i = np.arange(c, lim, 2); jj, ii = np.meshgrid(np.arange(nv), i, indexing='ij'); add((jj, ii), (jj, (ii + 1) % nu), ru[jj, ii], stiff[0])

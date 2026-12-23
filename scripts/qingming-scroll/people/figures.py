@@ -40,14 +40,19 @@ def coat(B, hem, belt=None, ease=1.1, flare=.32, nu=96, skirt=1.15, collar=.0, l
         for j in range(brow - 3, len(X)):
             if j < 12: continue
             amp = .010 * k * math.exp(-abs(j - brow) / 9); X[j] += norm(X[j] - X[j].mean(0)) * (amp * (np.sin(th * 13 + j * .05) + .7 * np.sin(th * 21 + 1.3)))[:, None]
-    rv = np.linalg.norm(np.diff(X, axis=0), axis=-1).mean(1); rv = np.maximum(rv, step * k * .6) * .975
-    if brow is not None: rv[12:brow] *= blouse
+    # Every column of threads is cut to its own length: over the shoulder blades a straight fall, or the back hangs over the belt.
+    rv = np.linalg.norm(np.diff(X, axis=0), axis=-1); rv = np.stack([np.roll(rv, q, 1) for q in range(-3, 4)]).mean(0); rv = np.maximum(rv, step * k * .6) * .975
+    if brow is not None: fall = np.linalg.norm(X[brow] - X[12], axis=-1) * (1.012 + (blouse - 1.012) * ss(-.2, .6, Co)); rv[12:brow] *= np.minimum(blouse, fall / rv[12:brow].sum(0))
     pin = np.zeros(len(X)); pin[:2] = 1; pin[2:7] = .06; pin[7:10] = .02
     if brow is not None: pin[brow] = .8
     mm = (B.arm < .35) & (B.head < .5); i = B.pick(mm); X = drape(X, want / nu, rv, pin, Skin(B.v[i], B.n[i]), .0075 * k, steps, seed=seed); f = X.copy()
     for _ in range(4): f[1:12] = blur(f, 1)[1:12]
     a = np.interp(np.arange(len(X)), [0, 2, 8, 12], [0, 1, .8, 0])[:, None, None]; X = X * (1 - a) + f * a; y0 = X[-1, :, 1].mean(); want_y = B.floor + hem
     if brow is not None and y0 < want_y: top = X[brow, :, 1].mean(); s_ = (top - want_y) / (top - y0); X[brow:, :, 1] = top + (X[brow:, :, 1] - top) * s_
+    # The nape stands as high as the pit of the throat.
+    aim = P[3][1] + .010 * k * np.maximum(0, -Co); up = np.maximum(0, aim - X[1, :, 1]); on_ = .020 * k * np.maximum(0, -Co) ** 1.5
+    for _ in range(3): up = (np.roll(up, 1) + 2 * up + np.roll(up, -1)) / 4
+    for j in range(12): q = 1 - ss(1, 12, j); X[j, :, 1] += up * q; X[j, :, 2] += on_ * q
     # The neck goes in through a funnel, so its edge is one clean line.
     c0 = X[0].mean(0); X[0] = c0 + (X[0] - c0) * [.45, 1, .45] + [0, .006 * k, 0]
     return X, brow

@@ -12,7 +12,10 @@ def grid_lod(p, level):
     nr = min(nr, nv); sm = {0: 0, 1: 2, 2: 6}[level] if big else 0; S = X
     if closed or big: S = blur(X, sm) if sm else X
     if sm: S[0], S[-1] = X[0], X[-1]
-    N = normals(blur(X, 1 if big else 0) if closed or 'u' in p else X, closed or 'u' in p); u0, u1 = p.get('u', (0, 1)); wrap = closed or 'u' in p; t = np.linspace(0, 1, nc + 1) if wrap else np.linspace(0, 1, nc); w = np.linspace(0, 1, nr); U, V = np.meshgrid(u0 + (u1 - u0) * t, w)
+    N = normals(blur(X, 1 if big else 0) if closed or 'u' in p else X, closed or 'u' in p); u0, u1 = p.get('u', (0, 1)); wrap = closed or 'u' in p; t = np.linspace(0, 1, nc + 1) if wrap else np.linspace(0, 1, nc); w = np.linspace(0, 1, nr)
+    # The neck keeps every row it has; it is where the cloth turns sharpest.
+    if big and p['rect'][:2] == (0, 0) and level < 2: q = 4 - 2 * level; w = np.r_[np.arange(q), np.linspace(q + .4, nv - 1, nr - q + 2 - level)] / (nv - 1); nr = len(w)
+    U, V = np.meshgrid(u0 + (u1 - u0) * t, w)
     if wrap: pos, nrm, wt = sample(S, U, V), sample(N, U, V), sample(W, U, V)
     else:
         b = U * (nu - 1); i = np.minimum(np.floor(b).astype(int), nu - 2); f = (b - i)[..., None]; g = lambda A: (lambda a: (lambda j, h: (a(j, i) * (1 - f) + a(j, i + 1) * f) * (1 - h) + (a(j + 1, i) * (1 - f) + a(j + 1, i + 1) * f) * h)(np.minimum(np.floor(V * (nv - 1)).astype(int), nv - 2), (V * (nv - 1) - np.minimum(np.floor(V * (nv - 1)).astype(int), nv - 2))[..., None]))(lambda j, i: A[j, i]); pos, nrm, wt = g(X), g(N), g(W)

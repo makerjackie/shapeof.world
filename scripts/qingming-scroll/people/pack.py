@@ -22,6 +22,9 @@ class Pack:
             a = a.reshape(len(a), -1); d = np.diff(a.astype(np.int64), axis=0, prepend=0).T.ravel(); raw = (d.astype(np.uint16).astype('<u2').view(np.uint8).reshape(-1, 2).T.tobytes()) if wide else d.astype(np.uint8).tobytes(); streams[k] = [len(B), a.shape[0], a.shape[1], int(wide)]; B += raw
         for k in ('pos', 'nrm', 'jnt', 'wgt', 'uv', 'col'): put(k, np.concatenate(s.buf[k]), k in ('pos', 'uv'))
         put('idx', np.concatenate(s.buf['idx'])[:, None], True); h = json.dumps(dict(scale=SCALE, streams=streams, parts=s.parts, **extra), separators=(',', ':')).encode(); h += b' ' * (-len(h) % 4); raw = struct.pack('<I', len(h)) + h + B; z = gzip.compress(raw, 9, mtime=0); open(path, 'wb').write(z); print(path.split('/')[-1], 'raw', len(raw) // 1024, 'KB, packed', len(z) // 1024, 'KB', s.nv, 'verts', s.ni // 3, 'tris', len(s.parts), 'parts')
+def drift(p, v):
+    if 'drift' not in p: return p['part']
+    l, r, a, b = p['drift']; return p['part'] + np.where(v[:, 0] > 0, l, r) * ss(a, b, np.abs(v[:, 0]))
 def pieces(P, levels=(0, 1, 2)):
     out = []
     for l in levels:
@@ -29,7 +32,7 @@ def pieces(P, levels=(0, 1, 2)):
         for p in P:
             r = lod(p, l)
             if r is None or not len(r[4]): continue
-            v, n, W, uv, T = r; k = 'drawn' if p.get('rect') else p['kind']; L.append((v, n, W, uv, T, p['tint'], KINDS.get(k, 18), p['_part'].copy() if 'on' in p else p['part'], p.get('shade', 1.)))
+            v, n, W, uv, T = r; k = 'drawn' if p.get('rect') else p['kind']; L.append((v, n, W, uv, T, p['tint'], KINDS.get(k, 18), p['_part'].copy() if 'on' in p else drift(p, v), p.get('shade', 1.)))
         out.append(L)
     return out
 def plain_head(g, l, c):
