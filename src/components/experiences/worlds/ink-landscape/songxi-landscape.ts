@@ -1,5 +1,4 @@
 import * as T from 'three'
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { BRIDGE } from './flight'
 import { buildVillage } from './songxi-village'
 import { buildDownstream } from './songxi-landmarks'
@@ -10,6 +9,37 @@ import { GATE, HOUSES, MOUNTAINS, PAVILION, riverCenter, riverHalfWidth } from '
 import { mountainSurface, createMountainGeometry, type Mountain } from './songxi-mountains'
 
 type Point = [number, number, number]
+
+/**
+ * One geometry out of thousands of small parts, written straight into the final
+ * arrays. Cloning and merging part by part held a phone up for over a second.
+ */
+export function mergeStatic(items: readonly T.Mesh[]): T.BufferGeometry {
+  const total = items.reduce((sum, { geometry }) => sum + (geometry.index ?? geometry.getAttribute('position')).count, 0)
+  const position = new Float32Array(total * 3), normal = new Float32Array(total * 3)
+  const turn = new T.Matrix3()
+  let at = 0
+  for (const item of items) {
+    item.updateMatrix()
+    const m = item.matrix.elements, n = turn.getNormalMatrix(item.matrix).elements
+    const p = item.geometry.getAttribute('position').array, q = item.geometry.getAttribute('normal').array
+    const index = item.geometry.index?.array, count = index ? index.length : p.length / 3
+    for (let i = 0; i < count; i++, at += 3) {
+      const k = (index ? index[i] : i) * 3
+      const x = p[k], y = p[k + 1], z = p[k + 2], u = q[k], v = q[k + 1], w = q[k + 2]
+      position[at] = m[0] * x + m[4] * y + m[8] * z + m[12]
+      position[at + 1] = m[1] * x + m[5] * y + m[9] * z + m[13]
+      position[at + 2] = m[2] * x + m[6] * y + m[10] * z + m[14]
+      const a = n[0] * u + n[3] * v + n[6] * w, b = n[1] * u + n[4] * v + n[7] * w, c = n[2] * u + n[5] * v + n[8] * w
+      const size = Math.sqrt(a * a + b * b + c * c) || 1
+      normal[at] = a / size; normal[at + 1] = b / size; normal[at + 2] = c / size
+    }
+  }
+  const merged = new T.BufferGeometry()
+  merged.setAttribute('position', new T.BufferAttribute(position, 3))
+  merged.setAttribute('normal', new T.BufferAttribute(normal, 3))
+  return merged
+}
 
 /** The river, village and all mountain layers share one navigable 3D space. */
 export function buildSongxi(scene: T.Scene, renderer: T.WebGLRenderer, paper: T.Color) {
@@ -304,9 +334,9 @@ export function buildSongxi(scene: T.Scene, renderer: T.WebGLRenderer, paper: T.
   const foothills = buildFoothills({ mesh, line, pine, brush: cun, paper })
   // Static geometry is batched per material; shadows are ink washes, not PBR.
   for(const [material,items] of meshes) {
-    const geometries=items.map(m=>{m.updateMatrix();const transformed=m.geometry.clone().applyMatrix4(m.matrix);const g=transformed.index?transformed.toNonIndexed():transformed; if(g!==transformed)transformed.dispose();g.deleteAttribute('uv');return g})
-    const merged=mergeGeometries(geometries);if(merged)scene.add(new T.Mesh(merged,material))
-    geometries.forEach(g=>g.dispose());new Set(items.map(m=>m.geometry)).forEach(g=>g.dispose())
+    const merged=mergeStatic(items)
+    scene.add(new T.Mesh(merged,material))
+    new Set(items.map(m=>m.geometry)).forEach(g=>g.dispose())
   }
   for(const [color,points] of drawings) {const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(points,3));scene.add(new T.LineSegments(g,new T.LineBasicMaterial({color})))}
   foliage.count=count;foliage.instanceMatrix.needsUpdate=true;scene.add(foliage)

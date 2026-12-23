@@ -7,9 +7,9 @@ const {location,history,document,window,requestAnimationFrame,cancelAnimationFra
 /* Small, dependency-free WebGL2 renderer. All geometry is real 3D, batched by material. */
 'use strict';
 const V={
- add:(a,b)=>a.map((x,i)=>x+b[i]),sub:(a,b)=>a.map((x,i)=>x-b[i]),mul:(a,s)=>a.map(x=>x*s),
+ add:(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]],sub:(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],mul:(a,s)=>[a[0]*s,a[1]*s,a[2]*s],
  dot:(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],cross:(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],
- norm:a=>{let d=Math.hypot(...a)||1;return a.map(x=>x/d)},mix:(a,b,t)=>a.map((x,i)=>x+(b[i]-x)*t)
+ norm:a=>{const d=Math.sqrt(a[0]*a[0]+a[1]*a[1]+a[2]*a[2])||1;return [a[0]/d,a[1]/d,a[2]/d]},mix:(a,b,t)=>a.map((x,i)=>x+(b[i]-x)*t)
 };
 const M={
  identity:()=>new Float32Array([1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]),
@@ -26,7 +26,7 @@ const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));const ease=t=>t*t*(3-2*t);
 
 class Batch{
  constructor(kind='paint'){this.kind=kind;this.data=new PaintingVertices();this.count=0;this.owner=0;this.anim=0;}
- vert(p,n,uv,c,em=0,anim=0,alpha=1){this.data.push(...p,...n,...uv,...rgb(c),em,anim||this.anim,alpha,this.owner);}
+ vert(p,n,uv,c,em=0,anim=0,alpha=1){this.data.vertex(p,n,uv,rgb(c),em,anim||this.anim,alpha,this.owner);}
  tri(a,b,c,color,uv=[[0,0],[1,0],[1,1]],em=0,anim=0,alpha=1,normals=null){let n=V.norm(V.cross(V.sub(b,a),V.sub(c,a)));[a,b,c].forEach((p,i)=>this.vert(p,normals?normals[i]:n,uv[i],color,em,anim,alpha));}
  quad(a,b,c,d,color,em=0,anim=0,alpha=1,uv=[[0,0],[1,0],[1,1],[0,1]]){this.tri(a,b,c,color,[uv[0],uv[1],uv[2]],em,anim,alpha);this.tri(a,c,d,color,[uv[0],uv[2],uv[3]],em,anim,alpha)}
  upload(gl){this.count=this.data.length/15;this.vao=gl.createVertexArray();gl.bindVertexArray(this.vao);this.vbo=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,this.vbo);const vertices=this.data.toArray();this.ranges=paintingDrawRanges(vertices,15);gl.bufferData(gl.ARRAY_BUFFER,vertices,gl.STATIC_DRAW);let off=0;[3,3,2,3,3,1].forEach((s,i)=>{gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,s,gl.FLOAT,false,60,off*4);off+=s;});this.data=null;gl.bindVertexArray(null);}

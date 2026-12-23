@@ -10,6 +10,22 @@ export class PaintingVertices {
       this.length++
     }
   }
+  /** One vertex, written in place: building a scene calls this hundreds of thousands of times. */
+  vertex(p, n, uv, color, glow, motion, alpha, owner) {
+    const size = owner === undefined ? 14 : 15, at = this.length % this.chunkSize
+    if (at === 0 || at + size > this.chunkSize) {
+      this.push(...p, ...n, ...uv, ...color, glow, motion, alpha, ...(owner === undefined ? [] : [owner]))
+      return
+    }
+    const out = this.chunks[this.chunks.length - 1]
+    out[at] = p[0]; out[at + 1] = p[1]; out[at + 2] = p[2]
+    out[at + 3] = n[0]; out[at + 4] = n[1]; out[at + 5] = n[2]
+    out[at + 6] = uv[0]; out[at + 7] = uv[1]
+    out[at + 8] = color[0]; out[at + 9] = color[1]; out[at + 10] = color[2]
+    out[at + 11] = glow; out[at + 12] = motion; out[at + 13] = alpha
+    if (size === 15) out[at + 14] = owner
+    this.length += size
+  }
   toArray() {
     const result = new Float32Array(this.length)
     this.chunks.forEach((chunk, i) => result.set(chunk.subarray(0, Math.min(chunk.length, this.length - i * this.chunkSize)), i * this.chunkSize))

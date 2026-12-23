@@ -17,7 +17,9 @@ export function InkLandscape({ controls }: { controls: ExperienceControls }) {
   const moving = state.moving
   useEffect(() => {
     if (!canvas.current) return
-    try {
+    let frame = 0
+    const build = () => { try {
+      if (!canvas.current) return
       engine.current = createInkScene(canvas.current, setState, () => callbacks.current.registerInteraction(), () => callbacks.current.finish())
       const capture = new URLSearchParams(location.search).has('capture')
       if (capture) engine.current.seek(FLIGHT_SECONDS - .4)
@@ -30,8 +32,10 @@ export function InkLandscape({ controls }: { controls: ExperienceControls }) {
         if (engine.current !== scene) return
         console.error('Ink texture failed to load', error); setFailed(true)
       })
-    } catch (error) { console.error('Ink landscape initialization failed', error); setFailed(true) }
-    return () => { engine.current?.dispose(); engine.current = null }
+    } catch (error) { console.error('Ink landscape initialization failed', error); setFailed(true) } }
+    // Let the title appear before the valley is built.
+    frame = requestAnimationFrame(() => { frame = requestAnimationFrame(build) })
+    return () => { cancelAnimationFrame(frame); engine.current?.dispose(); engine.current = null }
   }, [])
   const action = (fn: (scene: InkEngine) => void) => { controls.registerInteraction(); if (engine.current) fn(engine.current) }
   const start = () => { action(scene => scene.play()) }
