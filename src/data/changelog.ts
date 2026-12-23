@@ -24,6 +24,15 @@ export type ChangelogRelease = {
 
 export const changelogReleases: readonly ChangelogRelease[] = [
   {
+    id: '2026-12-23-qingming-sound',
+    date: '2026-12-23',
+    title: '清明上河图：河水静下来了，街上热闹起来了',
+    titleEn: 'Qingming scroll: a calm river and a noisy street',
+    body: '河面不再一闪一闪。走到街上，能听见叫卖、船夫号子和孩子的声音，离谁近就听见谁。',
+    bodyEn: 'The river no longer flickers. Down in the street you hear hawkers, boatmen and children, whoever is nearest.',
+    worldIds: ['qingming-scroll'],
+  },
+  {
     id: '2026-12-23-eclipses',
     date: '2026-12-23',
     title: '日食和月食重做：站进月亮的影子里',
