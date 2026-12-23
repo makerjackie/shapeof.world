@@ -276,6 +276,12 @@
     "poster": "/assets/posters/thumb/heartbeat.webp"
   },
   {
+    "id": "last-day",
+    "title": "恐龙灭绝那一天",
+    "titleEn": "The day the dinosaurs died",
+    "poster": "/assets/posters/thumb/last-day.webp"
+  },
+  {
     "id": "no-tibet",
     "title": "没有青藏高原，江南会不会变成沙漠？",
     "titleEn": "Without Tibet, would Jiangnan be a desert?",
