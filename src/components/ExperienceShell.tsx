@@ -13,6 +13,7 @@ import {
   Pause,
   Play,
   ShareNetwork,
+  SquaresFour,
   Translate,
   X,
 } from '@phosphor-icons/react'
@@ -899,6 +900,9 @@ function ExperienceShellView({
             </button>
             <Link to="/feedback" search={{ world: world.id, kind: 'problem' }} className="experience-more-action" onClick={closeMore}>
               <ChatCircleDots aria-hidden="true" /><span>{t('feedback.world')}</span>
+            </Link>
+            <Link to="/worlds" className="experience-more-action" onClick={closeMore}>
+              <SquaresFour aria-hidden="true" weight="regular" /><span>{t('nav.worlds')}</span>
             </Link>
             {randomWorldId && (
               <Link

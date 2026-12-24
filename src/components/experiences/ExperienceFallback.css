@@ -87,7 +87,12 @@
   background: rgba(255, 255, 255, 0.08);
 }
 
+.experience-fallback-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 24px; margin: 0; }
+
 .experience-fallback-home {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   color: rgba(255, 255, 255, 0.6);
   font-size: 0.86rem;
   text-decoration: underline;
