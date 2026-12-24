@@ -37,7 +37,7 @@ export function skin(points: ArrayLike<number>, { step, blur, level = 0.5, cut, 
   for (let i = 0; i < points.length; i++) { const k = i % 3; if (points[i] < low[k]) low[k] = points[i]; if (points[i] > high[k]) high[k] = points[i] }
   for (let k = 0; k < 3; k++) low[k] -= edge
   const nx = Math.ceil((high[0] + edge - low[0]) / step) + 1, ny = Math.ceil((high[1] + edge - low[1]) / step) + 1, nz = Math.ceil((high[2] + edge - low[2]) / step) + 1, sheet = nx * ny, field = new Float32Array(sheet * nz), reach = Math.ceil(blur * 2.4 / step), s = step * step / (2 * blur * blur)
-  if (form) for (let z = 0, i = 0; z < nz; z++) for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++, i++) field[i] = Math.max(0, form(low[0] + x * step, low[1] + y * step, low[2] + z * step) + level)
+  if (form) for (let z = 0, i = 0; z < nz; z++) for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++, i++) field[i] = form(low[0] + x * step, low[1] + y * step, low[2] + z * step) + level
   else for (let i = 0; i < points.length; i += 3) {
     const px = (points[i] - low[0]) / step, py = (points[i + 1] - low[1]) / step, pz = (points[i + 2] - low[2]) / step, cx = Math.round(px), cy = Math.round(py), cz = Math.round(pz)
     for (let z = Math.max(0, cz - reach); z <= Math.min(nz - 1, cz + reach); z++) { const ez = Math.exp(-((z - pz) ** 2) * s); for (let y = Math.max(0, cy - reach); y <= Math.min(ny - 1, cy + reach); y++) { const ey = ez * Math.exp(-((y - py) ** 2) * s), row = nx * y + sheet * z; for (let x = Math.max(0, cx - reach); x <= Math.min(nx - 1, cx + reach); x++) field[row + x] += ey * Math.exp(-((x - px) ** 2) * s) } }
@@ -46,7 +46,7 @@ export function skin(points: ArrayLike<number>, { step, blur, level = 0.5, cut, 
   for (let i = 0; i < field.length; i++) field[i] -= level
   if (cut) for (let z = 0, i = 0; z < nz; z++) for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++, i++) { const c = cut(low[0] + x * step, low[1] + y * step, low[2] + z * step); if (c < field[i]) field[i] = c }
   const box = new Int32Array(field.length).fill(-1), corner = Array.from({ length: 8 }, (_, a) => (a & 1) + (a >> 1 & 1) * nx + (a >> 2) * sheet), first = into.at.length / 3
-  const thick = (x: number, y: number, z: number) => { const i = Math.round((x - low[0]) / step), j = Math.round((y - low[1]) / step), l = Math.round((z - low[2]) / step); return i < 0 || j < 0 || l < 0 || i >= nx || j >= ny || l >= nz ? 0 : Math.min(1, dense[i + nx * j + sheet * l] / level) }
+  const thick = (x: number, y: number, z: number) => { const i = Math.round((x - low[0]) / step), j = Math.round((y - low[1]) / step), l = Math.round((z - low[2]) / step); return i < 0 || j < 0 || l < 0 || i >= nx || j >= ny || l >= nz ? 0 : Math.min(1, Math.max(0, dense[i + nx * j + sheet * l] / level)) }
   for (let z = 1; z < nz - 2; z++) for (let y = 1; y < ny - 2; y++) for (let x = 1; x < nx - 2; x++) {
     const at = x + y * nx + z * sheet
     let inside = 0; for (let a = 0; a < 8; a++) if (field[at + corner[a]] > 0) inside |= 1 << a

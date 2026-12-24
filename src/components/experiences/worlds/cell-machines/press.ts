@@ -76,6 +76,8 @@ void main() {
   float other = step(.5, abs(a.w - f.w)) + step(.5, abs(b.w - f.w)) + step(.5, abs(c.w - f.w)) + step(.5, abs(e.w - f.w)); float close = min(min(abs(a.z - d), abs(b.z - d)), min(abs(c.z - d), abs(e.z - d)));
   if (d < 9000.) line = max(line, min(other, 2.) * .36);
   line = max(line, rim);
+  // Threads and specks (their number is below zero) are too thin for lines of their own; what lies behind them still outlines them.
+  if (f.w < 0.) line = 0.;
   if (d > 9000.) { oColour = vec4(air, 1.); return; }
   vec2 gap = texture(uGaps, vUv).rg; vec3 col = tint.rgb;
   float shut = 1. - gap.r * mix(1., gap.g, .75);
