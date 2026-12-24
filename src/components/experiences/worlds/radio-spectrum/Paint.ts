@@ -53,7 +53,7 @@ export class Paint {
   private rtA: T.WebGLRenderTarget; private rtB: T.WebGLRenderTarget; private sum: T.WebGLRenderTarget | null = null; private back: T.WebGLRenderTarget | null = null; private whole: T.WebGLRenderTarget; private steps: T.WebGLRenderTarget[]; private flat = new T.Scene(); private mesh: T.Mesh; private pens: Record<'mix' | 'down' | 'up' | 'last' | 'develop', T.RawShaderMaterial>
   private places: Record<Group, T.Matrix4>; private shown: Record<Group, boolean>; private meshes: { mesh: T.Mesh; group: Group }[] = []; private xray: { scene: T.Scene; material: T.RawShaderMaterial } | null = null; private things: Things; private dark = new T.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1)
   /** Steps of the solver in each frame, adjusted to the machine. */
-  pace = 10
+  pace = 9
   constructor(private gl: T.WebGLRenderer, readonly model: Model, readonly small: boolean, things: Things) {
     this.things = things; this.dark.needsUpdate = true
     const warm = facts.warm.map(w => new T.Vector4(w[0], w[1], w[2], Math.floor(w[4]) + Math.min(0.99, w[3] / 2))); while (warm.length < 8) warm.push(new T.Vector4())
@@ -103,11 +103,12 @@ export class Paint {
     const made: Set3 = { eye, land, solid, clear, air, materials, uniforms, sheets }; this.sets.set(eye, made); return made
   }
   /** Prepares an eye while nothing else is happening. */
-  warm(eye: Eye) { const s = this.set(eye); for (const q of [s.land.scene, s.solid, s.clear, s.air]) this.gl.compile(q, camera0) }
+  warm(eye: Eye, g: Glance) { const pair = this.waves.get('wifi'); if (isRadio(eye) && !pair) return; const kept = this.gl.autoClear; this.gl.autoClear = false; this.tiny ??= this.rtA.clone(); this.tiny.setSize(8, 8); this.eye(eye, this.tiny, { ...g, hole: 0 }, pair); this.gl.setRenderTarget(null); this.gl.autoClear = kept }
+  private tiny: T.WebGLRenderTarget | null = null
   has(eye: Eye) { return this.sets.has(eye) }
-  private eye(eye: Eye, to: T.WebGLRenderTarget, g: Glance) {
+  private eye(eye: Eye, to: T.WebGLRenderTarget, g: Glance, borrowed?: [Waves, Waves]) {
     const { gl } = this, s = this.set(eye)
-    if (isRadio(eye)) { const [lo, hi] = this.field(eye), un = s.uniforms; un.uSoft0.value = lo.soft.texture; un.uSoft1.value = hi.soft.texture; un.uWave0.value = lo.phase.texture; un.uWave1.value = hi.phase.texture; s.sheets.forEach((m, i) => { const last = i === s.sheets.length - 1, mu = (m.material as T.RawShaderMaterial).uniforms; mu.uGlow.value = last ? g.fine * GLOW[eye][0] : GLOW[eye][1] }) }
+    if (isRadio(eye)) { const [lo, hi] = borrowed ?? this.field(eye), un = s.uniforms; un.uSoft0.value = lo.soft.texture; un.uSoft1.value = hi.soft.texture; un.uWave0.value = lo.phase.texture; un.uWave1.value = hi.phase.texture; s.sheets.forEach((m, i) => { const last = i === s.sheets.length - 1, mu = (m.material as T.RawShaderMaterial).uniforms; mu.uGlow.value = last ? g.fine * GLOW[eye][0] : GLOW[eye][1] }) }
     if (eye === 'wifi') { const r = RADIO.wifi; if (g.hole > 0) s.uniforms.uTone.value.set(-24, 60, 1.7, 1.7); else s.uniforms.uTone.value.set(r.floor, r.span, r.bend, r.gain) }
     if (eye === 'xray') { this.shadows(to, g, s); return }
     gl.setRenderTarget(to); gl.clear(true, true, false); gl.render(s.land.scene, camera0); gl.render(s.solid, g.camera); gl.render(s.clear, g.camera); if (isRadio(eye)) gl.render(s.air, g.camera)
@@ -129,19 +130,21 @@ export class Paint {
   private shadows(to: T.WebGLRenderTarget, g: Glance, s: Set3) {
     const { gl } = this, type = T.HalfFloatType, options = { type, format: T.RGBAFormat, minFilter: T.LinearFilter, magFilter: T.LinearFilter, depthBuffer: false } as const
     if (!this.xray) { const material = new T.RawShaderMaterial({ glslVersion: T.GLSL3, vertexShader: XRAY_VERTEX, fragmentShader: XRAY, uniforms: { ...this.shared, uDense: u(MATTER.map(m => DENSE[m])) }, side: T.DoubleSide, transparent: true, depthTest: false, depthWrite: false, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneFactor, toneMapped: false, forceSinglePass: true }), scene = new T.Scene(); scene.matrixWorldAutoUpdate = false; for (const p of this.model.pieces) { if (DENSE[MATTER[p.matter]] <= 0) continue; const mesh = new T.Mesh(p.geometry, material); mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; mesh.matrixWorld = this.places[p.group]; mesh.visible = this.shown[p.group]; scene.add(mesh); this.meshes.push({ mesh, group: p.group }) } this.xray = { scene, material }; this.sum = new T.WebGLRenderTarget(4, 4, { ...options, samples: 4 }); this.back = new T.WebGLRenderTarget(4, 4, options) }
-    this.sum!.setSize(to.width, to.height); this.back!.setSize(to.width, to.height); gl.setRenderTarget(this.back); gl.render(s.land.scene, camera0); gl.setRenderTarget(this.sum); gl.clear(true, false, false); gl.render(this.xray.scene, g.camera); const p = this.pens.develop; p.uniforms.uSum.value = this.sum!.texture; p.uniforms.uBack.value = this.back!.texture; this.pass(p, to)
+    this.sum!.setSize(to.width, to.height); this.back!.setSize(to.width, to.height); for (const t of [this.sum!, this.back!]) { t.scissorTest = to.scissorTest; t.scissor.copy(to.scissor) } gl.setRenderTarget(this.back); gl.render(s.land.scene, camera0); gl.setRenderTarget(this.sum); gl.clear(true, false, false); gl.render(this.xray.scene, g.camera); const p = this.pens.develop; p.uniforms.uSum.value = this.sum!.texture; p.uniforms.uBack.value = this.back!.texture; this.pass(p, to)
   }
   private pass(m: T.RawShaderMaterial, to: T.WebGLRenderTarget | null) { this.mesh.material = m; this.gl.setRenderTarget(to); this.gl.render(this.flat, camera0) }
   frame(size: Size, g: Glance, dt: number) {
-    // The wave keeps its pace even when pictures come more slowly.
-    const running = dt > 0, stride = this.pace * Math.max(0.6, Math.min(2.2, dt * 60))
+    // Nine steps to a picture at 60 a second; on faster screens fewer.
+    const running = dt > 0, stride = this.pace * Math.max(0.5, Math.min(1.15, dt * 60))
     const { gl, shared: s, pens } = this, w = Math.max(2, Math.round(size.width * size.dpr)), h = Math.max(2, Math.round(size.height * size.dpr)), kept = gl.autoClear; gl.autoClear = false; gl.setClearColor(0, 0)
     if (this.whole.width !== w || this.whole.height !== h) { this.whole.setSize(w, h); this.rtA.setSize(w, h); this.steps.forEach((t, i) => t.setSize(Math.max(2, w >> i + 1), Math.max(2, h >> i + 1))) }
     const c = g.camera; c.updateMatrixWorld(); s.uBackTo.value.copy(c.matrixWorld).multiply(c.projectionMatrixInverse); s.uEye.value.set(c.position.x, -c.position.z, c.position.y); s.uTime.value = g.time; s.uTurn.value = g.time * 3.1 % (Math.PI * 2000); s.uTower.value.x = size.tall ? -0.115 : -0.2; s.uMast.value.x = size.tall ? 0.15 : 0.26; s.uPower.value = g.lamps; s.uShow.value.set(...g.show)
     const two = g.k > 0.0005 && g.k < 0.9995, main = g.k >= 0.9995 ? g.b : g.a, active = [...new Set(two ? [g.a, g.b] : [main])]
-    for (const e of active) if (isRadio(e)) { const pair = this.field(e); this.used = [...this.used.filter(x => x !== e), e]; const goal = e === 'wifi' ? 5 : 3; pair.forEach((q, i) => { if (q.steps === 0 || running && q.settled < goal) { const slow = pair[1].o.dx / q.o.dx, n = q.steps === 0 && !running ? 8 : Math.max(1, Math.round(stride * (i ? 1 : slow) * (e === 'radio' ? 0.35 : 1) * (two ? 0.6 : 1))); q.run(gl, n) } }) }
+    for (const e of active) if (isRadio(e)) { const pair = this.field(e); this.used = [...this.used.filter(x => x !== e), e]; const goal = e === 'wifi' ? 3.2 : 2.4; pair.forEach((q, i) => { if (q.steps === 0 || running && q.settled < goal) { const slow = pair[1].o.dx / q.o.dx, n = q.steps === 0 && !running ? 8 : Math.max(1, Math.round(stride * (i ? 1 : slow) * (e === 'radio' ? 0.35 : 1) * (two ? 0.6 : 1))); q.run(gl, n) } }) }
     if (this.used.length > 2) { const old = this.used.shift()!; this.waves.get(old)?.forEach(q => q.dispose()); this.waves.delete(old) }
-    this.eye(two ? g.a : main, this.rtA, g); if (two) { this.rtB.setSize(w, h); this.eye(g.b, this.rtB, g) }
+    // Either side of the line of light is only drawn as far as it is seen.
+    const line = -0.09 + 1.18 * g.k, seen = (t: T.WebGLRenderTarget, from: number, to: number) => { const a = Math.max(0, Math.floor(from * w)), b = Math.min(w, Math.ceil(to * w)); t.scissor.set(a, 0, Math.max(1, b - a), h); t.scissorTest = two; return b > a }
+    if (seen(this.rtA, two ? line - 0.08 : 0, 1) || !two) this.eye(two ? g.a : main, this.rtA, g); if (two) { this.rtB.setSize(w, h); if (seen(this.rtB, 0, line + 0.08)) this.eye(g.b, this.rtB, g) }
     pens.mix.uniforms.uA.value = this.rtA.texture; pens.mix.uniforms.uB.value = two ? this.rtB.texture : this.rtA.texture; pens.mix.uniforms.uMix.value = two ? g.k : 0; pens.mix.uniforms.uShape.value = g.along; pens.mix.uniforms.uSize.value.set(w, h); this.pass(pens.mix, this.whole)
     let from = this.whole; this.steps.forEach((t, i) => { pens.down.uniforms.uFrom.value = from.texture; pens.down.uniforms.uPx.value.set(1 / from.width, 1 / from.height); pens.down.uniforms.uFirst.value = i ? 0 : 1; this.pass(pens.down, t); from = t })
     for (let i = this.steps.length - 1; i > 0; i--) { pens.up.uniforms.uFrom.value = this.steps[i].texture; pens.up.uniforms.uPx.value.set(1 / this.steps[i].width, 1 / this.steps[i].height); pens.up.uniforms.uWeight.value = 0.86; this.pass(pens.up, this.steps[i - 1]) }
@@ -150,6 +153,6 @@ export class Paint {
   }
   dispose() {
     for (const s of this.sets.values()) { s.land.dispose(); s.materials.forEach(m => m.dispose()); s.sheets.forEach(m => m.geometry.dispose()) } for (const pair of this.waves.values()) pair.forEach(w => w.dispose())
-    this.xray?.material.dispose(); for (const t of [this.rtA, this.rtB, this.whole, this.sum, this.back, ...this.steps]) t?.dispose(); Object.values(this.pens).forEach(p => p.dispose()); this.dark.dispose(); this.mesh.geometry.dispose(); this.door?.material.dispose(); this.door?.mesh.geometry.dispose(); this.probe?.to.dispose(); this.probe?.pen.dispose()
+    this.xray?.material.dispose(); for (const t of [this.tiny, this.rtA, this.rtB, this.whole, this.sum, this.back, ...this.steps]) t?.dispose(); Object.values(this.pens).forEach(p => p.dispose()); this.dark.dispose(); this.mesh.geometry.dispose(); this.door?.material.dispose(); this.door?.mesh.geometry.dispose(); this.probe?.to.dispose(); this.probe?.pen.dispose()
   }
 }

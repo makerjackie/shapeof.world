@@ -3,7 +3,6 @@ import type { WorldExperience } from '../../types'
 export default {
   id: 'radio-spectrum',
   publication: 'public',
-  index: '251',
   title: '如果你能看见 Wi-Fi',
   poster: '/assets/posters/radio-spectrum.webp',
   posterMobile: '/assets/posters/mobile/radio-spectrum.webp',

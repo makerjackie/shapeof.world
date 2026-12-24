@@ -1,9 +1,9 @@
 /** Holds what is being looked at: which eyes, where from, what stands where. The page talks to this, and it draws. */
 import * as T from 'three'
-import { HIGH, LOW, mixAt, PLACE, type Eye } from './eyes'
+import { EYES, HIGH, LOW, mixAt, nearest, PLACE, type Eye } from './eyes'
 import facts from './facts.json'
 import { loadHouse, type Model } from './load'
-import { Paint, type Size } from './Paint'
+import { Paint, type Glance, type Size } from './Paint'
 import { leak, REAL_HOLE, ROUTER_WATTS } from './physics'
 import { dry, START, type Things } from './plan'
 import type { Player } from './Stage'
@@ -38,6 +38,12 @@ export class Show implements Player {
   enter(mode: Mode) { if (mode === this.mode) return; this.mode = mode; this.level(); this.furnish(this.things) }
   drill(d: number) { this.hole = d; this.paint?.furnish(this.things, this.lamp()) }
   level() { this.az = this.el = this.ox = this.oz = 0; this.zoom = 1; this.closeTo = null }
+  /** On to another pair of eyes. To a far one straight away: rushing through all those in between would only flicker. */
+  turnTo(e: Eye, rate: number) {
+    const l = this.leap, now = l ? (l.t < 0.5 ? l.a : l.b) : nearest(this.at); this.want = PLACE[e]; this.rate = rate; this.leap = null
+    if (!this.still && Math.abs(EYES.indexOf(e) - EYES.indexOf(now)) > 1) this.leap = { a: now, b: e, from: this.at, t: 0 }
+  }
+  leap: { a: Eye; b: Eye; from: number; t: number } | null = null
   // ---------- camera
   private wanted(s: Size): Shot {
     const a = s.width / s.height, low = s.height < 520 && a > 1, side = !s.tall && a > 1.2
@@ -85,15 +91,18 @@ export class Show implements Player {
   draw(gl: T.WebGLRenderer, size: Size, dt: number) {
     this.size = size; this.load(); if (!this.model) { gl.setRenderTarget(null); gl.setClearColor('#03050a'); gl.clear(); this.onDraw(dt); return }
     const p = this.paint ??= new Paint(gl, this.model, this.small, this.things); if (p.fresh) { p.rooms = ROOMS.map(r => [r[1], r[2] - 0.6]); p.furnish(this.things, this.lamp()); p.fresh = false } if (!this.still) this.time += dt; this.open = this.still || !dt ? 1 : Math.min(1, this.open + dt * 1.6); if (this.intro < 1 && this.open >= 1) this.intro = Math.min(1, this.intro + dt / 3.3)
-    this.at = mix(this.at, this.want, dt && !this.still ? 1 - Math.exp(-dt * this.rate) : 1); if (Math.abs(this.at - this.want) < 1e-4) this.at = this.want
+    const l = this.leap; if (l) { l.t = Math.min(1, l.t + dt / 1.2); this.at = mix(l.from, this.want, l.t * l.t * (3 - 2 * l.t)); if (l.t >= 1) this.leap = null } else this.at = mix(this.at, this.want, dt && !this.still ? 1 - Math.exp(-dt * this.rate) : 1); if (Math.abs(this.at - this.want) < 1e-4) this.at = this.want
     for (const i of [0, 1] as const) this.shown[i] = mix(this.shown[i], this.show[i], dt ? 1 - Math.exp(-dt * 6) : 1)
     this.aim(size, dt); if (this.mode === 'oven') { this.plate += dt * 0.6; const [x, y] = facts.spots.plate; p.put('plate', new T.Matrix4().makeTranslation(x, 0, -y).multiply(new T.Matrix4().makeRotationY(this.plate)).multiply(new T.Matrix4().makeTranslation(-x, 0, y))) }
-    let { a, b, k } = mixAt(this.at); if (this.intro < 1) { const q = hold((this.intro - 0.32) / 0.68, 0, 1); a = 'light'; b = 'wifi'; k = q * q * (3 - 2 * q) }
-    p.frame(size, { a, b, k, along: this.intro < 1 ? 0.3 : (this.at - LOW) / (HIGH - LOW), camera: this.camera, time: this.time, fine: this.mode === 'phone' ? 2.2 : 1, show: this.shown, star: this.mode === 'phone' ? 0 : this.mode === 'oven' ? hold((10 * Math.log10(leak(this.hole) / ROUTER_WATTS) + 4) / 40, 0, 1.3) : 1, lamps: 1, bloom: 0.1, shut: this.open, hole: this.mode === 'oven' ? this.hole : 0, probe: this.phone }, dt); this.rest(p, dt, k); this.onDraw(dt)
+    let { a, b, k } = mixAt(this.at); if (l && this.leap) { const q = l.t * l.t * (3 - 2 * l.t), up = EYES.indexOf(l.b) > EYES.indexOf(l.a); a = up ? l.a : l.b; b = up ? l.b : l.a; k = up ? q : 1 - q } if (this.intro < 1) { const q = hold((this.intro - 0.32) / 0.68, 0, 1); a = 'light'; b = 'wifi'; k = q * q * (3 - 2 * q) }
+    const glance = { a, b, k, along: this.intro < 1 ? 0.3 : (this.at - LOW) / (HIGH - LOW), camera: this.camera, time: this.time, fine: this.mode === 'phone' ? 2.2 : 1, show: this.shown, star: this.mode === 'phone' ? 0 : this.mode === 'oven' ? hold((10 * Math.log10(leak(this.hole) / ROUTER_WATTS) + 4) / 40, 0, 1.3) : 1, lamps: 1, bloom: 0.1, shut: this.open, hole: this.mode === 'oven' ? this.hole : 0, probe: this.phone } as const
+    p.frame(size, glance, dt); this.rest(p, dt, k, glance); this.onDraw(dt)
   }
   /** While nothing moves, the other eyes are made ready one by one, so that turning the dial does not stumble. */
-  private rest(p: Paint, dt: number, k: number) { this.idle = dt > 0 && (k < 0.001 || k > 0.999) && this.intro >= 1 ? this.idle + dt : 0; if (this.idle < 0.9) return; const next = (['mm', 'cell', 'heat', 'radio', 'ir', 'light', 'uv', 'xray', 'wifi'] as const).find(e => !p.has(e)); if (next) { p.warm(next); this.idle = 0.45 } }
+  private rest(p: Paint, dt: number, k: number, g: Glance) { this.idle = dt > 0 && (k < 0.001 || k > 0.999) && this.intro >= 1 ? this.idle + dt : 0; if (this.idle < 0.9) return; const next = (['mm', 'cell', 'heat', 'radio', 'ir', 'light', 'uv', 'xray', 'wifi'] as const).find(e => !p.has(e)); if (next) { p.warm(next, g); this.idle = 0.6 } }
   private idle = 0
+  /** Fewer steps of the wave to a picture: the light spreads more slowly, everything else stays smooth. */
+  slower() { if (this.paint) this.paint.pace = Math.max(4, this.paint.pace * 0.8) }
   get eye(): Eye { const { a, b, k } = mixAt(this.want); return k < 0.5 ? a : b }
   dispose() { this.turn++; this.ask = false; this.paint?.dispose(); this.model?.dispose(); this.paint = null; this.model = null }
 }

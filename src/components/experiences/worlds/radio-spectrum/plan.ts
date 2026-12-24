@@ -6,9 +6,9 @@ import facts from './facts.json'
 import { C, medium, type Matter } from './physics'
 
 export type Rect = readonly [x0: number, x1: number, z0: number, z1: number]
-export type Shape = { matter: Matter; rect?: Rect; outline?: readonly (readonly [number, number])[]; /** How much of the depth it fills. */ part?: number }
+export type Shape = { matter: Matter; rect?: Rect; /** Or a sloping layer: from where to where at every x. */ layer?: { x0: number; x1: number; from: (x: number) => number; to: (x: number) => number }; /** How much of the depth it fills. */ part?: number }
 const r = (matter: Matter, x0: number, x1: number, z0: number, z1: number, part = 1): Shape => ({ matter, rect: [x0, x1, z0, z1], part })
-const roof = (a: number, b: number): (readonly [number, number])[] => { const s = 2.42 / 5.25, k = Math.hypot(1, s), z = (x: number, h: number) => 7.72 - Math.abs(x - 4.8) * s + h * k; return [[-0.45, z(-0.45, a)], [4.8, z(4.8, a)], [10.05, z(10.05, a)], [10.05, z(10.05, b)], [4.8, z(4.8, b)], [-0.45, z(-0.45, b)]] }
+const SLOPE = 2.42 / 5.25, ridge = (x: number, h: number) => 7.72 - Math.abs(x - 4.8) * SLOPE + h * Math.hypot(1, SLOPE), roof = (a: number, b: number) => ({ x0: -0.45, x1: 10.05, from: (x: number) => ridge(x, a), to: (x: number) => ridge(x, b) })
 const [ox0, ox1, , , oz0, oz1] = facts.oven.box
 
 /** Everything that stays where it is. */
@@ -16,7 +16,7 @@ export const HOUSE: readonly Shape[] = [
   r('concrete', 0, 9.6, -0.28, 0), r('concrete', 0, 0.2, 0, 1), r('concrete', 0, 0.2, 2.05, 5.42), r('concrete', 9.4, 9.6, 0, 3.72), r('concrete', 9.4, 9.6, 4.75, 5.42), r('concrete', 0.2, 9.4, 2.6, 2.75), r('concrete', 0.2, 9.4, 5.3, 5.42),
   r('glass', 0.08, 0.084, 1, 2.05), r('glass', 0.11, 0.114, 1, 2.05), r('glass', 9.48, 9.484, 3.72, 4.75), r('glass', 9.51, 9.514, 3.72, 4.75),
   r('brick', 3, 3.12, 2.08, 2.6), r('brick', 2.5, 2.62, 2.75, 5.3), r('concrete', 5.7, 5.9, 2.75, 5.3),
-  { matter: 'wood', outline: roof(0.1, 0.125) }, { matter: 'tile', outline: roof(0.125, 0.17) }, r('brick', 7.35, 7.85, 6.2, 8),
+  { matter: 'wood', layer: roof(0.1, 0.125) }, { matter: 'tile', layer: roof(0.125, 0.17) }, r('brick', 7.35, 7.85, 6.2, 8),
   // kitchen
   r('wood', 0.22, 2.12, 0.86, 0.9), r('metal', 2.24, 2.94, 0.06, 1.8), r('metal', 0.38, 0.56, 0.91, 1.02), r('flesh', 1.86, 2.12, 0.05, 1.72, 0.6),
   // living room
@@ -41,8 +41,8 @@ export function movable(t: Things, ovenShut = true): Shape[] {
   if (ovenShut) out.push(r('metal', ox0, ox1, oz0, oz1))
   if (t.door) out.push(r('wood', 3.128, 3.165, 0.03, 2.05))
   if (t.mirror !== null) out.push(r('metal', t.mirror - 0.014, t.mirror + 0.014, 0.1, 1.74))
-  // The cables come in through a gap at the bottom, 4.5 centimetres wide.
-  if (t.boxed) out.push(r('metal', x0, x0 + 0.03, z0, z1), r('metal', x1 - 0.03, x1, z0, z1), r('metal', x0, x1, z1 - 0.03, z1), r('metal', x0 + 0.075, x1, z0, z0 + 0.03))
+  // The cables come in through a gap at the bottom, 3.5 centimetres wide.
+  if (t.boxed) out.push(r('metal', x0, x0 + 0.03, z0, z1), r('metal', x1 - 0.03, x1, z0, z1), r('metal', x0, x1, z1 - 0.03, z1), r('metal', x0 + 0.065, x1, z0, z0 + 0.03))
   return out
 }
 
@@ -64,22 +64,28 @@ export function tuned(matter: Matter, hz: number, courant: number, dx: number): 
 }
 /** Draws the standing shapes into a grid of (epsilon, sigma), averaging where a cell is only partly covered. */
 export function rasterise(shapes: readonly Shape[], hz: number, x0: number, z0: number, dx: number, w: number, h: number, courant: number) {
-  const air = tuned('air', hz, courant, dx).epsilon, eps = new Float32Array(w * h).fill(air), sig = new Float32Array(w * h), put = (i: number, cover: number, s: Shape) => {
+  const air = tuned('air', hz, courant, dx).epsilon, eps = new Float32Array(w * h).fill(air), sig = new Float32Array(w * h), put = (i: number, cover: number, s: Shape, m: { epsilon: number; sigma: number }) => {
     if (s.matter === 'metal') { if (cover * (s.part ?? 1) > 0.32) sig[i] = -1; return }
     if (sig[i] < 0) return
-    const m = tuned(s.matter, hz, courant, dx), c = cover * (s.part ?? 1); eps[i] += (m.epsilon - air) * c; sig[i] += m.sigma * c
+    const c = cover * (s.part ?? 1); eps[i] += (m.epsilon - air) * c; sig[i] += m.sigma * c
   }
   for (const s of shapes) {
-    const o = s.outline, b = s.rect ?? [Math.min(...o!.map(p => p[0])), Math.max(...o!.map(p => p[0])), Math.min(...o!.map(p => p[1])), Math.max(...o!.map(p => p[1]))] as const
+    const m = tuned(s.matter === 'metal' ? 'air' : s.matter, hz, courant, dx), o = s.layer
+    if (o) { // Three samples across every column, exact upwards.
+      for (let i = Math.max(0, Math.floor((o.x0 - x0) / dx)); i <= Math.min(w - 1, Math.floor((o.x1 - x0) / dx)); i++) {
+        const spans = [1, 3, 5].map(k => x0 + (i + k / 6) * dx).filter(x => x >= o.x0 && x <= o.x1).map(x => [o.from(x), o.to(x)] as const); if (!spans.length) continue
+        for (let j = Math.max(0, Math.floor((Math.min(...spans.map(q => q[0])) - z0) / dx)); j <= Math.min(h - 1, Math.floor((Math.max(...spans.map(q => q[1])) - z0) / dx)); j++) { const z = z0 + j * dx; let cover = 0; for (const [a, b] of spans) cover += Math.max(0, Math.min(b, z + dx) - Math.max(a, z)) / (3 * dx); if (cover > 0) put(j * w + i, cover, s, m) }
+      }
+      continue
+    }
+    const b = s.rect!
     // Metal thinner than a cell still has to stop the wave.
     const thick = s.matter === 'metal' ? Math.max(0, dx * 1.05 - (b[1] - b[0])) / 2 : 0, tall = s.matter === 'metal' ? Math.max(0, dx * 1.05 - (b[3] - b[2])) / 2 : 0, a0 = b[0] - thick, a1 = b[1] + thick, c0 = b[2] - tall, c1 = b[3] + tall
     for (let j = Math.max(0, Math.floor((c0 - z0) / dx)); j <= Math.min(h - 1, Math.floor((c1 - z0) / dx)); j++) for (let i = Math.max(0, Math.floor((a0 - x0) / dx)); i <= Math.min(w - 1, Math.floor((a1 - x0) / dx)); i++) {
-      const x = x0 + i * dx, z = z0 + j * dx; let cover: number
-      if (o) { let n = 0; for (let k = 0; k < 9; k++) if (inside(o, x + dx * (k % 3 + 0.5) / 3, z + dx * (Math.floor(k / 3) + 0.5) / 3)) n++; cover = n / 9 } else cover = Math.max(0, Math.min(a1, x + dx) - Math.max(a0, x)) * Math.max(0, Math.min(c1, z + dx) - Math.max(c0, z)) / (dx * dx)
-      if (cover > 0) put(j * w + i, cover, s)
+      const x = x0 + i * dx, z = z0 + j * dx, cover = Math.max(0, Math.min(a1, x + dx) - Math.max(a0, x)) * Math.max(0, Math.min(c1, z + dx) - Math.max(c0, z)) / (dx * dx)
+      if (cover > 0) put(j * w + i, cover, s, m)
     }
   }
   return { eps, sig }
 }
-function inside(o: readonly (readonly [number, number])[], x: number, z: number) { let hit = false; for (let i = 0, j = o.length - 1; i < o.length; j = i++) { const [xi, zi] = o[i], [xj, zj] = o[j]; if (zi > z !== zj > z && x < (xj - xi) * (z - zi) / (zj - zi) + xi) hit = !hit } return hit }
 export const EPSILON0 = EPS0

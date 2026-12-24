@@ -68,14 +68,14 @@ export function IfYouCouldSee({ controls }: { controls: ExperienceControls }) {
   }
 
   // ---------- eyes
-  const rest = useCallback((e: Eye, rate = 5) => { show.want = PLACE[e]; show.rate = rate; show.closeTo = null; setClose(null); setEye(e); setFirst(false) }, [show])
-  const turn = (v: number) => { if (show.intro < 1) show.intro = 1; setTour(false); show.want = v; show.rate = 16; const e = nearest(v); if (e !== eye) { setEye(e); show.closeTo = null; setClose(null) } if (Math.abs(v - PLACE.wifi) > 0.1) setFirst(false) }
+  const rest = useCallback((e: Eye, rate = 5) => { show.turnTo(e, rate); show.closeTo = null; setClose(null); setEye(e); setFirst(false) }, [show])
+  const turn = (v: number) => { if (show.intro < 1) show.intro = 1; setTour(false); show.leap = null; show.want = v; show.rate = 16; const e = nearest(v); if (e !== eye) { setEye(e); show.closeTo = null; setClose(null) } if (Math.abs(v - PLACE.wifi) > 0.1) setFirst(false) }
   useEffect(() => { if (!tour) return; const i = TOUR.indexOf(eye), t = window.setTimeout(() => { if (i >= TOUR.length - 1) { setTour(false); rest('wifi', 3) } else rest(TOUR[i + 1], 3) }, STAY); return () => window.clearTimeout(t) }, [tour, eye, rest])
   const start = () => { show.intro = 1; show.level(); setTour(true); rest('radio', 2.6) }
   const visit = (m: Mark) => { setTour(false); if (close === m.id) { show.level(); setClose(null) } else { show.level(); show.closeTo = m.look; setClose(m.id) } }
   // ---------- places
   const enter = (next: Mode) => {
-    if (next === mode) return; setTour(false); setClose(null); setFirst(false); show.intro = 1; if (next !== 'eyes') { show.want = PLACE.wifi; show.rate = 5; setEye('wifi') }
+    if (next === mode) return; setTour(false); setClose(null); setFirst(false); show.intro = 1; if (next !== 'eyes') { show.turnTo('wifi', 5); setEye('wifi') }
     show.show = SHOW[next === 'router' ? band : 'both']; if (next === 'phone') { show.phone = [...PHONE_AT[spot]]; setSettledAt(PHONE_AT[spot]) } if (next === 'oven') { setHole(0); show.hole = REAL_HOLE } show.enter(next); setMode(next)
   }
   const change = (t: Things, d: Deed) => { show.furnish(t); setThings(t); setDeed(d) }
