@@ -75,6 +75,10 @@
   .wk .wk-hint { display: none; }
   .wk-tools { right: 17px; }
 }
+/* A tablet or a small window: the row of tabs reaches the heading, so the heading starts under it. */
+@container (min-width: 721px) and (max-width: 1100px) and (min-height: 560px) and (min-aspect-ratio: 9/10) {
+  .wk:has(.wk-tabs) .wk-title { top: calc(var(--wk-top) + 78px); }
+}
 @container (max-height: 660px) and (min-width: 721px) {
   .wk { --wk-rail: 14px; }
   .wk .wk-modes button { height: 38px; }
