@@ -21,7 +21,7 @@ void main() {
   float h1 = .020 + .034 * cloud(vec2(az * 5. + 1.7, 2.)) + .012 * cos((az - uTower.x) * 9.), h2 = -.004 + .022 * cloud(vec2(az * 9. + 4., 7.)), up = clamp(u / .30, 0., 1.); vec2 t = vec2(az - uTower.x, u - uTower.y), m = vec2(az - uMast.x, u - uMast.y);
   float hill1 = smoothstep(h1 + px, h1 - px, u), hill2 = smoothstep(h2 + px, h2 - px, u), tw = tower(t, uTower.z, px) * (1. - .0), top = length(t - vec2(0., uTower.z * .86)), ms = 0.;
   { float hh = uMast.z, w = hh * .012; ms = smoothstep(w + px, w - px, abs(m.x)) * step(-.02, m.y) * step(m.y, hh); for (int i = -1; i <= 1; i++) ms = max(ms, smoothstep(px, -px, max(abs(m.x - float(i) * hh * .075) - hh * .016, abs(m.y - hh * .90) - hh * .085))); ms = max(ms, smoothstep(px, -px, max(abs(m.x) - hh * .09, abs(m.y - hh * .90) - hh * .006))); }
-  vec3 lamp = town(az, u, 74.), lamp2 = town(az + .31, u, 41.); float dot1 = lamp.y * exp(-lamp.x * lamp.x / (px * px * 1.3 + 2e-7)), halo = lamp2.y * exp(-lamp2.x * 260.);
+  vec3 lamp = town(az, u, 74.), lamp2 = town(az + .31, u, 41.); float dot1 = lamp.y * exp(-lamp.x * lamp.x / (px * px * 1.3 + 2e-7)), halo = lamp2.y * exp(-lamp2.x * 1100.);
   float slope = d.z + .125 * d.y, none = 0.; vec3 g = uEye + d * ((GROUND - .125 * uEye.y - uEye.z) / slope); bool lawn = slope < 0. && g.y > 0. && g.y < 90.; float near = lawn ? exp(-g.y * .055) : 0.; vec3 cutAt = uEye - d * (uEye.y / d.y); bool earth = cutAt.z < GROUND;
   float blades = lawn ? .55 + .5 * cloud(g.xy * vec2(3., 1.2)) + .35 * (noise(g.xy * vec2(26., 5.)) - .5) : 0.; float stars = pow(hash(floor(vec2(az, el) * 520.)), 420.) * step(h1, u); vec2 sp = fract(vec2(az, el) * 520.) - .5; stars *= exp(-dot(sp, sp) * 14.) * 3.; vec3 c;
   float leaf = 0.; { vec2 q = vec2(az - uMast.w, u + .045); for (int i = 0; i < 6; i++) { vec2 b = vec2(cos(float(i) * 1.9) * .020, .038 + sin(float(i) * 2.4) * .017); leaf = max(leaf, smoothstep(.0215, .016, length(q - b) + .010 * (cloud(q * 170.) - .5) * 1.6)); } leaf = max(leaf, smoothstep(.0026, .0016, abs(q.x + .0012 * sin(q.y * 160.))) * step(q.y, .03) * step(-.05, q.y)); }
@@ -36,7 +36,7 @@ void main() {
 #elif EYE == 0
   float r = top, ring = .5 + .5 * sin(r * 118. - uTurn), fall = exp(-r * 3.4); vec2 w = vec2(az * .8 + el * 1.3, el * 1.1 - az * .9) ; float milk = exp(-pow((w.y - .22 + .05 * cloud(w * 7.)) * 7., 2.)) * (.5 + .7 * cloud(w * 16.));
   vec3 sky = uInk0 * (.060 + .42 * fall * (.45 + .75 * ring)) + vec3(.40, .10, .12) * milk * .16; c = sky; c = mix(c, c * .55 + vec3(.020, .006, .008), hill1 * .8); c = mix(c, c * .62, hill2 * .8); if (u < 0.) c = c * .45 + uInk0 * .03 * (1. + ring * fall); c += uInk0 * dot1 * .22;
-  c = mix(c, vec3(1.5, .55, .22), tw * .9); c += vec3(2.6, 1.25, .55) * (exp(-pow(r / .007, 2.)) + .30 * exp(-r * 62.)) ; if (lawn) c = mix(c, uInk0 * (.045 + .09 * fall * (.4 + .8 * ring)) * blades * 1.5, near * .8); c = mix(c, uInk0 * .10, leaf * .35); c = mix(c, vec3(.45, .12, .05), ms * .6);
+  c = mix(c, vec3(1.5, .55, .22), tw * .9); c += vec3(2.4, 1.05, .36) * (exp(-pow(r / .006, 2.)) * 1.6 + .42 * exp(-r * 40.)) ; if (lawn) c = mix(c, uInk0 * (.045 + .09 * fall * (.4 + .8 * ring)) * blades * 1.5, near * .8); c = mix(c, uInk0 * .10, leaf * .35); c = mix(c, vec3(.45, .12, .05), ms * .6);
   vec3 soil = uInk0 * .16 * exp(-depth * .8) * (.7 + .4 * layer + .2 * crumbs) * (.55 + .5 * ring * 0. + .3) + vec3(.012, .005, .008);
 #elif EYE == 1
   c = mix(vec3(.040, .008, .040), vec3(.008, .004, .022), pow(up, .6)); vec3 beams = vec3(0.);

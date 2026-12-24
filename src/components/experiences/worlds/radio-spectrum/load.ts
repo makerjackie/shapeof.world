@@ -14,7 +14,7 @@ function picture(url: string, onReady: () => void) {
 }
 
 export type Group = 'house' | 'cut' | 'router' | 'mirror' | 'tank' | 'door' | 'plate' | 'lid' | 'phone'
-export const MATTER = ['concrete', 'brick', 'plaster', 'wood', 'cloth', 'glass', 'metal', 'water', 'flesh', 'bone', 'plastic', 'plant', 'ceramic', 'paper', 'screen', 'lamp', 'hair', 'soil', 'roof', 'mesh', 'food', 'cut', 'fur', 'rubber'] as const
+export const MATTER = ['concrete', 'brick', 'plaster', 'wood', 'cloth', 'glass', 'metal', 'water', 'flesh', 'bone', 'plastic', 'plant', 'ceramic', 'paper', 'screen', 'lamp', 'hair', 'soil', 'roof', 'mesh', 'food', 'cut', 'fur', 'rubber', 'dress', 'pyjama'] as const
 type Head = { low: [number, number, number]; step: number; vertices: number; corners: number; bytes: [number, number]; mats: string[]; groups: { g: Group; m: number; at: number; n: number }[]; mids: number[][] }
 export type Piece = { group: Group; matter: number; geometry: T.BufferGeometry }
 export type Model = { pieces: Piece[]; low: T.Vector3; step: number; mids: T.DataTexture; light: T.Texture; extra: T.Texture; dispose(): void }
