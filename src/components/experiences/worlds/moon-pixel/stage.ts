@@ -2,7 +2,7 @@
 import * as T from 'three'
 
 const vertex = /* glsl */`varying vec2 vUv; void main() { vUv = position.xy * .5 + .5; gl_Position = vec4(position.xy, 0., 1.); }`
-class Fill {
+export class Fill {
   readonly material: T.ShaderMaterial
   private scene = new T.Scene()
   private camera = new T.Camera()
@@ -15,8 +15,29 @@ class Fill {
   draw(gl: T.WebGLRenderer) { gl.render(this.scene, this.camera) }
   dispose() { this.geometry.dispose(); this.material.dispose() }
 }
-const adding = { transparent: true, blending: T.CustomBlending, blendEquation: T.AddEquation, blendSrc: T.OneFactor, blendDst: T.OneFactor } as const
+export const adding = { transparent: true, blending: T.CustomBlending, blendEquation: T.AddEquation, blendSrc: T.OneFactor, blendDst: T.OneFactor } as const
 export const lightTarget = (w: number, h: number, extra: T.RenderTargetOptions = {}) => new T.WebGLRenderTarget(w, h, { type: T.HalfFloatType, minFilter: T.LinearFilter, magFilter: T.LinearFilter, generateMipmaps: false, depthBuffer: false, ...extra })
+
+/** What lies out of focus: every bright point spreads into a disc, as behind a close-up lens. */
+export class Soft {
+  readonly target = lightTarget(2, 2, { depthBuffer: true, samples: 4, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter })
+  private spread = lightTarget(2, 2)
+  private blur = new Fill(/* glsl */`uniform sampler2D uFrom; uniform vec2 uStep; varying vec2 vUv;
+void main() {
+  vec3 sum = vec3(0.); float total = 0.;
+  for (int i = 0; i < 72; i++) { float k = float(i) + .5, r = sqrt(k / 72.), a = k * 2.39996323; vec3 c = min(max(textureLod(uFrom, vUv + vec2(cos(a), sin(a)) * r * uStep, 1.6).rgb, 0.), vec3(4.)); float w = 1. + 5. * max(c.r, max(c.g, c.b)) + .25 * r; sum += c * w; total += w; }
+  gl_FragColor = vec4(sum / total, 1.);
+}`, { uFrom: { value: null }, uStep: { value: new T.Vector2() } })
+  private copy = new Fill('uniform sampler2D uFrom; uniform vec2 uStep; varying vec2 vUv; vec3 at(float x, float y) { return texture2D(uFrom, vUv + vec2(x, y) * uStep).rgb; } void main() { gl_FragColor = vec4((at(-1., -1.) + at(1., -1.) + at(-1., 1.) + at(1., 1.)) * .25, 1.); }', { uFrom: { value: null }, uStep: { value: new T.Vector2() } })
+  /** Make ready for drawing; half the size of the picture is plenty. */
+  begin(gl: T.WebGLRenderer, light: T.WebGLRenderTarget) { const w = Math.max(2, light.width >> 1), h = Math.max(2, light.height >> 1); if (this.target.width !== w || this.target.height !== h) { this.target.setSize(w, h); this.spread.setSize(w, h) } gl.setRenderTarget(this.target); gl.clear() }
+  /** `radius` in heights of the picture. */
+  end(gl: T.WebGLRenderer, light: T.WebGLRenderTarget, radius: number) {
+    const { width, height } = this.target, u = this.blur.material.uniforms, c = this.copy.material.uniforms; u.uFrom.value = this.target.texture; u.uStep.value.set(radius * height / width, radius); gl.setRenderTarget(this.spread); this.blur.draw(gl)
+    c.uFrom.value = this.spread.texture; c.uStep.value.set(.6 / width, .6 / height); gl.setRenderTarget(light); gl.clear(); this.copy.draw(gl)
+  }
+  dispose() { this.target.dispose(); this.spread.dispose(); this.blur.dispose(); this.copy.dispose() }
+}
 
 const LEVELS = 6
 export class Stage {

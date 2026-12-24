@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ArrowClockwise, ArrowUp, ArrowsInLineHorizontal, Basketball, Eraser, House, RoadHorizon, Signpost, Timer } from '@phosphor-icons/react'
+import { ArrowClockwise, ArrowUp, ArrowsInLineHorizontal, Basketball, Buildings, Eraser, GlobeHemisphereEast, House, RoadHorizon, Signpost, Timer } from '@phosphor-icons/react'
 import type { ExperienceControls } from '~/components/ExperienceShell'
 import { useIncomingShareState, useShareableState, useShareCapture } from '~/components/experiences/useShareableState'
-import { Action, Hint, ModeBar, Tool, Tools, Transport, WorldStage, WorldTitle } from '~/components/experiences/world-kit'
+import { Action, Hint, ModeBar, Tabs, Tool, Tools, Transport, WorldStage, WorldTitle } from '~/components/experiences/world-kit'
 import { useI18n } from '~/i18n'
 import { useExperienceI18n } from '~/i18n/experience'
 import { readBoolean, readNumber, readOption } from '~/lib/share-state'
@@ -10,13 +10,24 @@ import { useWorldReducedMotion, worldPrefersReducedMotion } from '~/lib/world-mo
 import disc from './art/sun-disc.webp'
 import limb from './art/sun-limb.webp'
 import sky from './art/milky-way.webp'
-import { AU, BODIES, FILLERS, gapFor, julian, LIGHT_KM, MOON, moonAt, PLANET_IDS, placeOf, rowLength, sayKm, sayTime, sayYears, VOYAGER_AU, yearsByCar, type Filler, type PlanetId } from './model'
+import cityA from './art/city-a.webp'
+import cityB from './art/city-b.webp'
+import cityC from './art/city-c.webp'
+import cityD from './art/city-d.webp'
+import cityE from './art/city-e.webp'
+import shapes from './art/city.bin?url'
+import region from './art/region.webp'
+import { CITIES, nearest } from './cities'
+import { HOME_PLACE } from './earth'
+import { eyeAway, riseFor, SPOTS, targetsFor, type Spot } from './ground'
+import { AU, AU_KM, BODIES, FILLERS, gapFor, julian, LIGHT_KM, MOON, moonAt, PLANET_IDS, placeOf, rowLength, sayHeight, sayKm, sayTime, sayYears, shrunk, VOYAGER_AU, yearsByCar, type Filler, type PlanetId } from './model'
 import { STOP_IDS } from './route'
 import { Theatre, type Live, type ModeId } from './theatre'
-import { bareWords, stopWords } from './words'
+import { bareWords, riseWords, spotWords, stopWords } from './words'
 import './styles/MoonPixel.css'
 
-const MODES = ['ride', 'gap', 'ball'] as const
+const MODES = ['ride', 'gap', 'ball'] as const, VIEWS = ['pitch', 'rise', 'globe'] as const, HERE = nearest(HOME_PLACE).city
+const HOMES = ['New York', 'Beijing', 'Shanghai', 'London', 'Sydney'].map(en => CITIES.find(c => c.en === en)!)
 type Fact = [name: string, value: string]
 type Seen = { s: number; speed: number; at: number; parked: boolean; flying: boolean }
 
@@ -26,7 +37,7 @@ export function MoonPixel({ controls }: { controls: ExperienceControls }) {
   if (!live.current) {
     const at = readOption(incoming, 'at', STOP_IDS, ''), mode = readOption(incoming, 'mode', MODES, 'ride')
     first.current = at
-    live.current = { mode, started: mode !== 'ride' || at !== '', bare: readBoolean(incoming, 'bare', false), filled: FILLERS.slice(0, readNumber(incoming, 'filled', 0, { min: 0, max: 7 })), apart: readNumber(incoming, 'apart', MOON.mean, { min: MOON.near, max: MOON.far }), month: false, rise: readNumber(incoming, 'rise', 0, { min: 0, max: 1 }), place: 'here', still: worldPrefersReducedMotion() }
+    live.current = { mode, started: mode !== 'ride' || at !== '', bare: readBoolean(incoming, 'bare', false), filled: FILLERS.slice(0, readNumber(incoming, 'filled', 0, { min: 0, max: 7 })), apart: readNumber(incoming, 'apart', MOON.mean, { min: MOON.near, max: MOON.far }), month: false, view: readOption(incoming, 'view', VIEWS, 'pitch'), spot: readOption(incoming, 'spot', SPOTS, 'sun'), rise: readNumber(incoming, 'rise', 0, { min: 0, max: 1 }), place: { lat: readNumber(incoming, 'lat', HERE.lat, { min: -85, max: 85 }), lon: readNumber(incoming, 'lon', HERE.lon, { min: -180, max: 180 }) }, still: worldPrefersReducedMotion() }
   }
   const [ui, show] = useState<Live>(() => ({ ...live.current })), [seen, look] = useState<Seen>({ s: 2.6, speed: 0, at: -1, parked: false, flying: false }), [leap, setLeap] = useState<{ km: number; n: number } | null>(null)
   const change = useCallback((patch: Partial<Live>) => { Object.assign(live.current, patch); show({ ...live.current }) }, [])
@@ -35,22 +46,23 @@ export function MoonPixel({ controls }: { controls: ExperienceControls }) {
   const host = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), theatre = useRef<Theatre | null>(null), marks = useRef(new Map<string, HTMLElement>())
   const here = seen.at < 0 ? 'start' : STOP_IDS[seen.at + 1] ?? 'start'
   const [broken, setBroken] = useState(false), clock = useRef({ told: 0, leaps: 0 })
-  useShareableState({ state: ui.mode === 'ride' ? { ...(ui.started ? { at: here } : {}), ...(ui.bare ? { bare: true } : {}) } : ui.mode === 'gap' ? { mode: 'gap', filled: ui.filled.length, apart: Math.round(ui.apart / 100) * 100 } : { mode: 'ball', rise: Math.round(ui.rise * 1000) / 1000 } })
+  useShareableState({ state: ui.mode === 'ride' ? { ...(ui.started ? { at: here } : {}), ...(ui.bare ? { bare: true } : {}) } : ui.mode === 'gap' ? { mode: 'gap', filled: ui.filled.length, apart: Math.round(ui.apart / 100) * 100 } : { mode: 'ball', view: ui.view, ...(ui.view === 'pitch' ? { spot: ui.spot } : ui.view === 'rise' ? { rise: Math.round(ui.rise * 1000) / 1000 } : { lat: Math.round(ui.place.lat * 100) / 100, lon: Math.round(ui.place.lon * 100) / 100 }) } })
   useShareCapture(useCallback(() => theatre.current?.snapshot() ?? null, []))
 
   const tick = useCallback((dt: number) => {
     const l = live.current, t = theatre.current, c = clock.current; if (!t) return
     if (l.mode === 'gap' && l.month) { month.current += dt * 1.6; l.apart = Math.min(MOON.far, Math.max(MOON.near, moonAt(month.current))) }
+    if (l.mode === 'ball' && l.view === 'rise' && l.month) { l.rise = Math.min(1, l.rise + dt / 26); if (l.rise === 1) l.month = false }
     c.told += dt; if (c.told < .1) return
     c.told = 0; const r = t.road.ride
     look(old => old.s === r.s && old.at === r.at && old.flying === !!r.flight ? old : { s: r.s, speed: r.speed, at: r.at, parked: r.parked, flying: !!r.flight })
-    show(old => old.apart === l.apart && old.rise === l.rise && old.started === l.started ? old : { ...l })
+    show(old => old.apart === l.apart && old.rise === l.rise && old.started === l.started && old.month === l.month ? old : { ...l })
   }, [])
-  const month = useRef(julian(Date.now()))
+  const month = useRef(julian(Date.now())), names = useRef<Record<string, string>>({}); for (const id of SPOTS) names.current[id] = id === 'sun' ? tx('太阳') : tx(BODIES[id].name)
   useEffect(() => {
     let t: Theatre
-    try { t = theatre.current = new Theatre(canvas.current!, host.current!, { disc, limb, sky }, live.current, english, marks.current) } catch { setBroken(true); return }
-    t.onTick = tick; t.onStart = () => change({ started: true })
+    try { t = theatre.current = new Theatre(canvas.current!, host.current!, { disc, limb, sky, city: { a: cityA, b: cityB, c: cityC, d: cityD, e: cityE, shapes, region } }, live.current, english, names.current, marks.current) } catch { setBroken(true); return }
+    t.onTick = tick; t.onChange = change; t.onStart = () => change({ started: true })
     t.road.ride.onLand = km => { if (km > 1e6) setLeap({ km, n: ++clock.current.leaps }) }
     t.gap.onPick = id => change({ filled: live.current.filled.filter(f => f !== id) })
     if (first.current && live.current.mode === 'ride') t.road.ride.jump(first.current)
@@ -65,15 +77,17 @@ export function MoonPixel({ controls }: { controls: ExperienceControls }) {
 
   return (
     <WorldStage id="moon-pixel" label={tx('太阳系有多空')} controls={controls} shade={ui.mode === 'ride' && !ui.started ? 'side' : 'ends'}>
-      <div ref={host} className="mp-stage" data-mode={ui.mode} data-started={ui.started || undefined}><canvas ref={canvas} aria-hidden="true" /></div>
+      <div ref={host} className="mp-stage" data-mode={ui.mode} data-view={ui.mode === 'ball' ? ui.view : undefined} data-started={ui.started || undefined}><canvas ref={canvas} aria-hidden="true" /></div>
       {broken && <p className="mp-broken" role="status">{tx('这台设备画不出三维画面，换一个新一点的浏览器试试。')}</p>}
       <div className="mp-marks" aria-hidden="true">
         {ui.mode === 'ride' && !ui.started && mark('home', tx('地球'))}
         {ui.mode === 'ride' && ui.started && mark('moon', tx('月球'))}
         {ui.mode === 'gap' && ['earth', 'moon', ...FILLERS].map(id => mark(`g-${id}`, tx(BODIES[id as Filler].name)))}
+        {ui.mode === 'ball' && ballMarks().map(([id, text]) => mark(id, text))}
       </div>
       {ui.mode === 'ride' && (ui.started ? rideView() : openingView())}
       {ui.mode === 'gap' && gapView()}
+      {ui.mode === 'ball' && ballView()}
       <ModeBar label={tx('选择体验')} value={ui.mode} onChange={enter} modes={[{ id: 'ride', label: tx('骑一束光'), icon: RoadHorizon }, { id: 'gap', label: tx('塞行星'), icon: ArrowsInLineHorizontal }, { id: 'ball', label: tx('缩成篮球'), icon: Basketball }]} />
       {ui.mode === 'ride' && <Hint>{tx(ui.started ? '上划或滚轮往前飞 · 下划往回' : '大小是真的，远近是假的')}</Hint>}
       {ui.mode === 'ride' && ui.started && <Tools>
@@ -83,6 +97,48 @@ export function MoonPixel({ controls }: { controls: ExperienceControls }) {
     </WorldStage>
   )
 
+  function ballMarks(): [string, string][] {
+    if (ui.view === 'pitch') return [['b-sun', tx('太阳')], ['b-moon', tx('月球')]]
+    if (ui.view === 'rise') return [['b-ball', tx('篮球')], ...(['jupiter', 'saturn', 'uranus', 'neptune'] as const).map(id => [`b-${id}`, `${tx(BODIES[id].name)} ${Math.round(shrunk(BODIES[id].au * AU_KM))} ${tx('米')}`] as [string, string]), ['b-voyager', `${tx('旅行者 1 号')} ${(shrunk(VOYAGER_AU * AU_KM) / 1000).toFixed(1)} ${tx('公里')}`]]
+    const near = nearest(ui.place); return [['b-ball', `${tx('篮球')}${near.off < 260 ? ` · ${english ? near.city.en : near.city.zh}` : ''}`], ...targetsFor(ui.place).map((t, i) => [`b-next${i}`, english ? t.city.en : t.city.zh] as [string, string])]
+  }
+  function ballView() {
+    const spot = ui.spot, i = SPOTS.indexOf(spot), next = SPOTS[i + 1]
+    if (ui.view === 'pitch') {
+      const words = spotWords[spot]
+      return (
+        <>
+          <WorldTitle title={tx(words.title)} text={tx(words.text)}>
+            {next ? <Action primary icon={ArrowUp} onClick={() => change({ spot: next })}>{tx(spot === 'sun' ? '往外走' : '再往外走')}</Action> : <Action primary icon={Buildings} onClick={() => change({ view: 'rise', rise: 0 })}>{tx('升到城市上空')}</Action>}
+          </WorldTitle>
+          <Tabs label={tx('走到哪一颗')} value={spot} onChange={(id: Spot) => change({ spot: id })} tabs={SPOTS.map(id => ({ id, label: names.current[id] }))} />
+          {next && <Tools><Tool icon={Buildings} label={tx('升到城市上空')} onClick={() => change({ view: 'rise', rise: 0 })} /></Tools>}
+          <Credit english={english} />
+        </>
+      )
+    }
+    if (ui.view === 'rise') {
+      const away = eyeAway(ui.rise), step = away < 1100 ? 0 : away < 4200 ? 1 : away < 45000 ? 2 : away < 2e6 ? 3 : 4, words = riseWords[step]
+      return (
+        <>
+          <WorldTitle title={tx(words.title)} text={tx(words.text)}>
+            {step === 4 && <Action primary icon={GlobeHemisphereEast} onClick={() => change({ view: 'globe', place: { ...HERE } })}>{tx('找最近的恒星')}</Action>}
+          </WorldTitle>
+          <Transport label={tx('离地多高')} value={ui.rise} min={0} max={1} step={.001} onChange={rise => change({ rise })} playing={ui.month} onPlay={() => { const l = live.current; change({ month: !l.month, rise: l.rise > .995 ? 0 : l.rise }) }} playLabel={tx(ui.month ? '暂停' : '一直往上升')} start={tx('楼顶')} end={tx('太空')} readout={sayHeight(away, english)} />
+          <Tools><Tool icon={Basketball} label={tx('回到草地')} onClick={() => change({ view: 'pitch', month: false })} /></Tools>
+          <Credit english={english} />
+        </>
+      )
+    }
+    const near = nearest(ui.place), [star] = targetsFor(ui.place), name = (c: { zh: string; en: string }) => english ? c.en : c.zh, home = near.off < 260 ? name(near.city) : tx('这里')
+    return (
+      <>
+        <WorldTitle title={english ? `Ball in ${home}, next star in ${name(star.city)}` : `篮球在${home}，最近的恒星在${name(star.city)}`} text={tx('比邻星只有乒乓球那么大，要放在 6,930 公里外，红圈上的任何一处。两颗球之间，除了几粒沙子，什么都没有。点地球，把篮球放到你那里。')} />
+        <Tabs label={tx('篮球放在哪里')} value={near.off < 5 ? near.city.en : ''} onChange={(en: string) => change({ place: { ...HOMES.find(c => c.en === en)! } })} tabs={HOMES.map(c => ({ id: c.en, label: name(c) }))} />
+        <Tools><Tool icon={Buildings} label={tx('回到城市')} onClick={() => change({ view: 'rise', rise: riseFor(9000) })} /></Tools>
+      </>
+    )
+  }
   function openingView() {
     return (
       <WorldTitle opening title={tx('太阳系有多空？')} text={tx('太阳旁边那粒小蓝点，就是地球。大小是真的，远近是假的：真正的地球在 1.5 亿公里外，连光都要走 8 分 19 秒。')}>
@@ -121,6 +177,11 @@ export function MoonPixel({ controls }: { controls: ExperienceControls }) {
       </>
     )
   }
+}
+
+/** Where the pictures under the ball come from. */
+function Credit({ english }: { english: boolean }) {
+  return <p className="mp-credit" data-experience-overlay="true">{english ? 'New York · Photo: USGS, USDA NAIP · Buildings © OpenStreetMap contributors' : '纽约中央公园 · 航拍 USGS / USDA NAIP · 楼房 © OpenStreetMap 贡献者'}</p>
 }
 
 function Facts({ items }: { items: Fact[] }) {

@@ -3,14 +3,16 @@ import * as T from 'three'
 import { film } from '~/components/experiences/world-kit/film'
 import { clamp, mix, type Filler } from './model'
 import { Gap } from './gap'
-import { Ground, type PlaceId } from './ground'
+import type { Place } from './cities'
+import type { CityFiles } from './city'
+import { Ground, SPOTS, type GroundView, type Spot } from './ground'
 import { Mirror, Opening } from './opening'
 import { Road, type Frame } from './road'
 import { Sky } from './sky'
 import { Pictures, Stage } from './stage'
 
 export type ModeId = 'ride' | 'gap' | 'ball'
-export type Files = { disc: string; limb: string; sky: string }
+export type Files = { disc: string; limb: string; sky: string; city: CityFiles & { region: string } }
 export type Live = {
   mode: ModeId
   /** On the road; before that, the first picture. */
@@ -21,9 +23,11 @@ export type Live = {
   /** Kilometres between the middles of the Earth and the Moon. */
   apart: number
   month: boolean
-  /** Shrunken world: height of the eye, 0 beside the bead to 1 above the globe, and where the ball lies. */
+  /** Shrunken world: on the grass beside one of the beads, over the city at some height, or above the globe with the ball at some place. */
+  view: GroundView
+  spot: Spot
   rise: number
-  place: PlaceId
+  place: Place
   still: boolean
 }
 type Drag = { x: number; y: number; id: number; moved: number; time: number; way: 0 | 1 | -1; last: number }
@@ -36,6 +40,8 @@ export class Theatre {
   onTick: (dt: number) => void = () => {}
   /** Called by a swipe on the first picture. */
   onStart: () => void = () => {}
+  /** A change made by hand on the picture itself. */
+  onChange: (patch: Partial<Live>) => void = () => {}
   private pictures: Pictures
   private sky: Sky
   private opening: Opening
@@ -56,7 +62,7 @@ export class Theatre {
   private watch: ResizeObserver
   private undo: (() => void)[] = []
 
-  constructor(private canvas: HTMLCanvasElement, private host: HTMLElement, private files: Files, readonly live: Live, private english: boolean, private marks: Map<string, HTMLElement>) {
+  constructor(private canvas: HTMLCanvasElement, private host: HTMLElement, private files: Files, readonly live: Live, english: boolean, private names: Record<string, string>, private marks: Map<string, HTMLElement>) {
     this.stage = new Stage(canvas); const { gl } = this.stage
     this.pictures = new Pictures(gl); this.sky = new Sky(this.pictures, files.sky)
     this.road = new Road(this.sky, this.pictures, files, english, Math.min(8, gl.capabilities.getMaxAnisotropy()), () => live.still)
@@ -89,7 +95,7 @@ export class Theatre {
     const d = this.drag; if (!d || d.id !== e.pointerId) return
     const r = this.canvas.getBoundingClientRect(), dx = e.clientX - d.x, dy = e.clientY - d.y
     if (this.live.mode === 'gap') return this.gap.move(e.clientX - r.left, e.clientY - r.top)
-    if (this.live.mode === 'ball') return this.ground?.move(dx, dy, e.clientX - r.left, e.clientY - r.top)
+    if (this.live.mode === 'ball') return this.ground?.move(this.live, dx, dy)
     // Pushing the picture up or to the left moves on, as when reading.
     const along = Math.abs(dx) > Math.abs(dy) ? -dx : -dy, ride = this.road.ride
     d.moved = along; if (!this.live.started) return
@@ -98,14 +104,14 @@ export class Theatre {
   }
   private up(e: PointerEvent) {
     const d = this.drag; if (!d || d.id !== e.pointerId) return
-    this.drag = null; if (this.live.mode === 'gap') return this.gap.up(); if (this.live.mode === 'ball') return this.ground?.up()
+    this.drag = null; if (this.live.mode === 'gap') return this.gap.up(); if (this.live.mode === 'ball') return this.ground?.up(this.live)
     const ride = this.road.ride, quick = Math.abs(d.moved) / Math.max(performance.now() - d.time, 16)
     if (!this.live.started) { if (d.moved > 40) this.onStart(); return }
     if (d.way && ride.flight && !ride.flight.auto) { if (d.moved * d.way > 34 || (quick > .25 && d.moved * d.way > 12)) ride.flight.auto = true; else { ride.flight = null } }
   }
   private roll(e: WheelEvent) {
     e.preventDefault()
-    if (this.live.mode === 'ball') return this.ground?.roll(e.deltaY)
+    if (this.live.mode === 'ball') return this.ground?.roll(this.live, e.deltaY, rise => this.onChange({ rise }))
     if (this.live.mode !== 'ride') return
     const now = performance.now(); if (now - this.wheelAt > 260) this.wheel = 0
     this.wheelAt = now; this.wheel += Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY
@@ -118,10 +124,13 @@ export class Theatre {
     const f = this.road.ride.flight; if (f && f.tau < .62) return
     this.road.ride.push(way)
   }
+  /** One bead further out, or back towards the ball. */
+  walk(way: 1 | -1) { const i = SPOTS.indexOf(this.live.spot) + way; if (i >= 0 && i < SPOTS.length) this.onChange({ spot: SPOTS[i] }) }
   private key(e: KeyboardEvent) {
-    if (this.live.mode !== 'ride' || e.altKey || e.ctrlKey || e.metaKey || (e.target as HTMLElement)?.closest?.('input, textarea, select, [role="dialog"]')) return
+    if (this.live.mode === 'gap' || e.altKey || e.ctrlKey || e.metaKey || (e.target as HTMLElement)?.closest?.('input, textarea, select, [role="dialog"]')) return
     const way = ['ArrowUp', 'ArrowRight', 'PageDown'].includes(e.key) ? 1 : ['ArrowDown', 'ArrowLeft', 'PageUp'].includes(e.key) ? -1 : 0
-    if (way) { e.preventDefault(); this.nudge(way) }
+    if (!way || (this.live.mode === 'ball' && this.live.view !== 'pitch')) return
+    e.preventDefault(); if (this.live.mode === 'ball') this.walk(way as 1 | -1); else this.nudge(way as 1 | -1)
   }
 
   // ---- the picture
@@ -135,7 +144,7 @@ export class Theatre {
   step(dt: number) {
     const { live, road, frame, stage } = this; this.time += dt
     if (this.shown !== live.mode) { this.fade = Math.max(0, this.fade - dt * (live.still ? 99 : 4.5)); if (this.fade === 0) this.shown = live.mode } else this.fade = Math.min(1, this.fade + dt * (live.still ? 99 : 2.6))
-    if (live.mode === 'ball') this.ground ??= new Ground(this.pictures, this.english, frame)
+    if (live.mode === 'ball' && !this.ground) { this.ground = new Ground(this.pictures, this.files.city, this.names, frame); this.ground.onSpot = way => this.walk(way); this.ground.onPlace = place => this.onChange({ place }) }
     this.gone = live.still ? Number(live.started) : clamp(this.gone + (live.started ? dt / 2.6 : -dt / .5))
     this.glass = live.still ? this.gone : mix(this.glass, live.started && this.gone > .72 ? 1 : 0, 1 - Math.exp(-dt * 5))
     if (live.started && !road.ride.running && this.gone > .66) road.ride.begin()
@@ -172,7 +181,7 @@ export class Theatre {
     const seen = new Set<string>()
     if (this.shown === 'ride' && this.gone >= 1) for (const m of this.road.marks()) { v.copy(m.at).project(this.road.camera); if (v.z < 1) { seen.add(m.id); put(m.id, (v.x + 1) * width / 2, (1 - v.y) * height / 2, true) } }
     if (this.shown === 'gap') for (const m of this.gap.marks()) { seen.add(m.id); put(m.id, m.x, m.y, m.show) }
-    if (this.shown === 'ball' && this.ground) for (const m of this.ground.marks()) { seen.add(m.id); put(m.id, m.x, m.y, m.show) }
+    if (this.shown === 'ball' && this.ground) for (const m of this.ground.marks(this.live)) { seen.add(m.id); put(m.id, m.x, m.y, m.show) }
     for (const id of this.marks.keys()) if (id !== 'home' && !seen.has(id)) put(id, 0, 0, false)
   }
   snapshot() { this.step(0); return this.canvas.toDataURL('image/jpeg', .92) }

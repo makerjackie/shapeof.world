@@ -94,6 +94,12 @@ export function sayYears(years: number, english: boolean): string {
   const n = years < 10 ? years.toFixed(1).replace('.0', '') : digits(years)
   return english ? `${n} years` : `${n} 年`
 }
+/** Metres while they are few, then kilometres. */
+export function sayHeight(metres: number, english: boolean): string {
+  const km = metres / 1000, n = metres < 995 ? Math.round(metres / 10) * 10 : km < 10 ? Math.round(km * 10) / 10 : km < 100 ? Math.round(km) : Math.round(km / 10 ** Math.floor(Math.log10(km) - 1)) * 10 ** Math.floor(Math.log10(km) - 1)
+  return `${n.toLocaleString('en-US')} ${metres < 995 ? (english ? 'm' : '米') : english ? 'km' : '公里'}`
+}
+
 export const clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x))
 export const mix = (a: number, b: number, k: number) => a + (b - a) * k
 export const smooth = (a: number, b: number, x: number) => { const k = clamp((x - a) / (b - a)); return k * k * (3 - 2 * k) }
