@@ -3835,8 +3835,8 @@
         "en": "Carry a piece of flu virus through a lymph node packed with T cells and touch them one by one until you meet the one that knows it. Then watch it become two, four and more until it fills the picture. You can also follow a white blood cell squeezing out of a vessel, see a T cell make an infected cell fall apart with a single touch, cover a virus in antibodies, and drag through a whole flu day by day."
       },
       "payoff": {
-        "zh": "认得它的细胞早就在你身体里，形状是随机拼出来的，几万到上百万个里才有一个。难的是先找到它，再让它变成一支军队，这要花大约一个星期。发烧和酸痛大多是身体自己拉的警报。得过一次或打过疫苗，留下的细胞能让下一次快好几天。病毒和受体由测出来的蛋白质结构拼成；十四天的曲线是按论文里的速度算的简单模型，颜色是示意。",
-        "en": "The cells that know it were in your body all along. Their shapes are put together at random, and only one in many thousands, or even a million, fits. The hard part is finding that cell and turning it into an army, which takes about a week. Most of the fever and aching is the alarm your own body raises. After one flu, or a vaccine, the cells that stay behind make the next time days quicker. The virus and the receptors are put together from measured protein structures. The fourteen-day curves come from a simple model that uses published rates, and the colours are illustrative."
+        "zh": "认得它的细胞早就在你身体里，形状是随机拼出来的，几千到上百万个里才有一个。难的是先找到它，再让它变成一支军队，这要花大约一个星期。发烧和酸痛大多是身体自己拉的警报。得过一次或打过疫苗，留下的细胞能让下一次快好几天。病毒和受体由测出来的蛋白质结构拼成；十四天的曲线是按论文里的速度算的简单模型，颜色是示意。",
+        "en": "The cells that know it were in your body all along. Their shapes are put together at random, and only one in several thousand, or even in a million, fits. The hard part is finding that cell and turning it into an army, which takes about a week. Most of the fever and aching is the alarm your own body raises. After one flu, or a vaccine, the cells that stay behind make the next time days quicker. The virus and the receptors are put together from measured protein structures. The fourteen-day curves come from a simple model that uses published rates, and the colours are illustrative."
       },
       "topicLabel": {
         "zh": "免疫",

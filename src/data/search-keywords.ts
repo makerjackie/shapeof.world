@@ -40,7 +40,7 @@ export const worldKeywords: Readonly<Record<string, string>> = {
   'no-tibet': '青藏高原 喜马拉雅 西藏 季风 气候 沙漠 降水 雨带 江南 地理 高中地理 | Tibetan Plateau Himalaya monsoon climate desert rainfall geography China',
   'periodic-table': '化学 元素 周期表 原子 金属 矿物 初中化学 高中化学 | chemistry chemical elements atoms metals minerals',
   'phone-elements': '手机 金属 稀土 矿产 钴 锂 供应链 芯片 元素 | phone smartphone iPhone metals rare earth minerals cobalt lithium supply chain chip elements',
-  photon: '光 光子 双缝 双缝干涉 波粒二象性 量子 量子力学 偏振 相对论 物理 高中物理 | light photon double slit interference wave particle duality quantum mechanics polarization relativity physics',
+  photon: '双缝 双缝实验 光子 量子 量子力学 干涉 衍射 单光子 概率 叠加 探测器 观察者 波粒二象性 条纹 费曼 | double slit photon quantum mechanics interference diffraction single photon probability superposition detector observer wave particle duality fringes Feynman',
   'pond-drop': '水 细胞 微生物 显微镜 草履虫 水熊虫 细菌 鞭毛 DNA 叶绿体 线粒体 光合作用 分子 单细胞生物 生物 初中生物 高中生物 | water cell cells microbes microorganism microscope paramecium tardigrade water bear bacteria flagellum DNA chloroplast mitochondria photosynthesis molecule biology',
   'qingming-scroll': '清明上河图 张择端 宋代 北宋 汴京 开封 虹桥 桥 古代 历史 国画 名画 艺术 | Along the River During the Qingming Festival Zhang Zeduan Song dynasty Kaifeng bridge history ancient China painting art',
   'radio-spectrum': '电 电磁波 无线电 信号 频率 波长 WiFi 5G 4G 蓝牙 微波 广播 手机信号 物理 初中物理 | electromagnetic waves radio signal frequency wavelength Wi-Fi WiFi 5G 4G Bluetooth microwave broadcast physics',
