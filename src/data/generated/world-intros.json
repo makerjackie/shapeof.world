@@ -125,6 +125,143 @@
         "sourceUrl": "https://github.com/Purna94/cnn-3d-visualization"
       }
     },
+    "llm-inside": {
+      "question": {
+        "zh": "它怎么知道下一句该说什么？",
+        "en": "How does it know what comes next?"
+      },
+      "hook": {
+        "zh": "一只纸船载着一句话往前漂。每说完一个词，河就分成好多岔道，水越宽的越可能。你来选路，再把“胆子”调大，看它从每次都一样，漂到满嘴胡话。",
+        "en": "A paper boat carries a sentence downstream. After every word the river divides, and the likeliest words get the most water. Choose the way yourself, then turn up the boldness and watch it drift from the same line every time to pure nonsense."
+      },
+      "payoff": {
+        "zh": "它没有想好整句再说。每次只猜一个词，猜完从头看一遍，再猜下一个。每猜一个词，17 亿个数全都要算一遍。",
+        "en": "It never plans the whole sentence. It guesses one word, reads everything again from the start, and guesses the next. Each guess uses all 1.7 billion numbers inside it."
+      },
+      "topicLabel": {
+        "zh": "大语言模型",
+        "en": "language models"
+      },
+      "evidence": "verified",
+      "fieldNotes": [
+        {
+          "label": {
+            "zh": "哪些是真的",
+            "en": "What is real"
+          },
+          "body": {
+            "zh": "百分比、注意力、词的位置，都是 Qwen3-1.7B-Base 真算出来的，事先算好存成了小文件，所以没有在你的设备上跑模型。中文和英文各算各的，不是翻译。",
+            "en": "The percentages, the attention and the places of the words all come from the real Qwen3-1.7B-Base. They were worked out beforehand and stored, so no model runs on your device. Chinese and English were worked out separately, not translated."
+          }
+        },
+        {
+          "label": {
+            "zh": "哪些是画的",
+            "en": "What was drawn"
+          },
+          "body": {
+            "zh": "河、船、岛、灯都是比方。河道的宽度按概率画；群岛的名字是我们起的；“回头看”画的是 448 个注意力头里最好懂的一个。",
+            "en": "River, boat, islands and lamp are only pictures. Channels are drawn as wide as their chances; the names of the islands are ours; “Looking back” shows the easiest to read of the 448 attention heads."
+          }
+        },
+        {
+          "label": {
+            "zh": "开头那句提示",
+            "en": "The line it read first"
+          },
+          "body": {
+            "zh": "在每句话前面，模型先读了一行“童话故事”或“动物百科”这样的标题，不然它会接成别的腔调。粗话、真人、打打杀杀的词都拿掉了，它们的水算进了边上的小水沟。",
+            "en": "Before each sentence the model read a heading such as “Bedtime Stories for Children”, or it would have slipped into another tone. Rude words, real people and violence were taken out; their share went into the small rivulets."
+          }
+        },
+        {
+          "label": {
+            "zh": "词和词元",
+            "en": "Words and tokens"
+          },
+          "body": {
+            "zh": "模型其实按“词元”来猜，一个词可能要分两三步。这里把它们拼回完整的词，概率乘在一起。“胆子大小”在程序里叫“温度”。",
+            "en": "The model really guesses “tokens”; one word may take two or three of them. Here they are joined into whole words and their chances multiplied. “Boldness” is called “temperature” in programs."
+          }
+        },
+        {
+          "label": {
+            "zh": "聊天机器人多了什么",
+            "en": "What chatbots add"
+          },
+          "body": {
+            "zh": "这里用的是没学过聊天的“底子”。聊天机器人在它上面又练了很久，学会答问题、说“我不知道”，有的还会上网查。可每一个字，还是这样一个一个猜出来的。",
+            "en": "This is the raw model, before it learns to chat. Chatbots train much longer: they learn to answer, to say “I don’t know”, and some can search the web. Yet every word still comes out like this, one guess at a time."
+          }
+        },
+        {
+          "label": {
+            "zh": "课堂上可以这样玩",
+            "en": "In the classroom"
+          },
+          "body": {
+            "zh": "先遮住屏幕，让全班猜“冰箱门一打开，里面坐着一只”后面是什么，数一数票，再和河的宽度比一比。",
+            "en": "Cover the screen and let the class finish “The penguin put on his hat and went out to buy a …”. Count the votes, then compare them with the widths of the river."
+          }
+        }
+      ],
+      "sources": [
+        {
+          "label": {
+            "zh": "通义千问：Qwen3-1.7B-Base",
+            "en": "Qwen team: Qwen3-1.7B-Base"
+          },
+          "url": "https://huggingface.co/Qwen/Qwen3-1.7B-Base",
+          "note": {
+            "zh": "这里所有的百分比、注意力和词的位置，都是用它算的。1,720,574,976 个数，Apache 2.0 许可。",
+            "en": "Every percentage, every look back and every place on the map was worked out with it. 1,720,574,976 numbers, Apache 2.0 licence."
+          }
+        },
+        {
+          "label": {
+            "zh": "Qwen3 技术报告",
+            "en": "Qwen3 Technical Report"
+          },
+          "url": "https://arxiv.org/abs/2505.09388"
+        },
+        {
+          "label": {
+            "zh": "Vaswani 等：注意力就够了",
+            "en": "Vaswani et al. 2017: Attention Is All You Need"
+          },
+          "url": "https://arxiv.org/abs/1706.03762",
+          "note": {
+            "zh": "“回头看”这个办法就出自这篇论文，今天的大模型几乎都在用。",
+            "en": "Where this way of looking back comes from. Nearly every large model uses it today."
+          }
+        },
+        {
+          "label": {
+            "zh": "Kalai 等：大模型为什么会编",
+            "en": "Kalai et al. 2025: Why Language Models Hallucinate"
+          },
+          "url": "https://arxiv.org/abs/2509.04664",
+          "note": {
+            "zh": "考试只给猜对的加分，不给“我不知道”加分，它就学会了总要猜一个。",
+            "en": "Tests reward a lucky guess and give nothing for “I don’t know”, so models learn to guess."
+          }
+        },
+        {
+          "label": {
+            "zh": "McInnes 等：UMAP",
+            "en": "McInnes et al. 2018: UMAP"
+          },
+          "url": "https://arxiv.org/abs/1802.03426",
+          "note": {
+            "zh": "把 2,048 个数压成平面地图的办法。",
+            "en": "The method that presses 2,048 numbers flat onto a map."
+          }
+        }
+      ],
+      "provenance": {
+        "origin": "ai-prototype"
+      }
+    },
     "neural-playground": {
       "question": {
         "zh": "一个什么都不会的网络，怎么靠犯错学会画画？",
@@ -660,58 +797,106 @@
     },
     "phone-elements": {
       "question": {
-        "zh": "你手里这块玻璃，是从多少个国家挖出来的？",
-        "en": "How many countries were mined to make the glass in your hand?"
+        "zh": "造一部手机，要挖多少石头？",
+        "en": "How much rock does it take to make a phone?"
       },
       "hook": {
-        "zh": "点开手机的任意一层，看它用到的元素在周期表上依次点亮；再点一个元素，看它从世界哪些角落被挖出来，划着弧线汇回你手上。",
-        "en": "Open any layer of the phone and watch its elements light up across the periodic table; pick an element and watch it rise from the corners of the world and arc back into your hand."
+        "zh": "把手机一层层拆开，再从里面抽走一种元素：没有钕，它不响也不抖；没有铟，它不认手指；没有钾，一碰就碎。然后把它摊成一小堆一小堆，从玻璃一直走到那粒金，最后回头看看为它挖开的石头。",
+        "en": "Open the phone layer by layer, then take one element out. No neodymium, and it can’t ring or buzz. No indium, and it ignores your finger. No potassium, and one knock shatters it. Then lay the phone out in little heaps, walk from the glass to the grain of gold, and turn round to see the rock dug up for it."
       },
       "payoff": {
-        "zh": "一部手机被逐层拆开、溶解、送进质谱仪后，能数出 53 种金属：铁最多，有 16 克；金只有 16.8 毫克，却占了整机金属价值的七成。真正让人愣住的不是种类，而是产地——钴的 76% 来自刚果（金），镓的 98% 来自中国，钽的六成出自刚果（金）与卢旺达。「供应链风险」这个抽象词，说的就是地图上那几个刺眼的光点。反过来看，它也是一座城市矿山：整机里的金比富金矿石还要浓 34 倍，只算主板则是 234 倍。",
-        "en": "Peel a smartphone apart layer by layer, dissolve each one and run it through a mass spectrometer, and 53 metals come out. Iron leads with 16 grams; gold amounts to just 16.8 milligrams yet carries about seventy percent of the metal value. What stops you is not the variety but the geography—76% of cobalt comes from the Democratic Republic of the Congo, 98% of gallium from China, and about sixty percent of tantalum from the DRC and Rwanda. “Supply-chain risk” is simply the name for those few glaring dots on the map. Read it the other way and the phone is an urban mine: gold in a whole handset is 34 times more concentrated than in rich primary ore, and 234 times on the circuit board alone."
+        "zh": "一部 169 克的手机，背后是大约 40 公斤挖开的石头，和一个 12 岁的孩子差不多重。快一半只为了 6.3 毫克金，揉成一颗球还不到 1 毫米。同样一吨，旧手机里的金是矿石的 17 倍。",
+        "en": "Behind a 169 g phone lie about 40 kg of dug-up rock, roughly the weight of a 12-year-old. Nearly half of it was for 6.3 mg of gold, a ball less than a millimeter wide. Tonne for tonne, old phones hold 17 times as much gold as ore."
       },
       "topicLabel": {
-        "zh": "材料与供应链",
-        "en": "Materials and supply chains"
+        "zh": "材料",
+        "en": "materials"
       },
       "evidence": "compiled",
-      "fieldNotes": [],
+      "fieldNotes": [
+        {
+          "label": {
+            "zh": "40 公斤怎么算",
+            "en": "How we get 40 kg"
+          },
+          "body": {
+            "zh": "每种金属的重量，乘上全世界平均挖多少石头才得到这么多，再加起来：金 19.2、钴 8.2、铜 7.2、锂 1.8、锡 1.3、银 1.1，其他 1.9 公斤。几种金属常从一个矿里出来，这笔账按卖价分摊。各个矿差别很大，稀土、铱和钨没有算进去。",
+            "en": "Take the weight of each metal, multiply it by the rock dug on average worldwide to get that much, and add it up: gold 19.2, cobalt 8.2, copper 7.2, lithium 1.8, tin 1.3, silver 1.1 and all others 1.9 kg. When one mine yields several metals, the rock is shared out by price. Mines vary a lot, and rare earths, iridium and tungsten are not included."
+          }
+        },
+        {
+          "label": {
+            "zh": "哪些是画出来的",
+            "en": "What is drawn"
+          },
+          "body": {
+            "zh": "手机是我们自己设计的，不是哪个牌子。零件的样子和位置照着常见手机画，散开的距离放大过。声音和信号的圆圈是示意，石头的颜色按矿石分了类。那几堆金属和那粒金，都是真实大小。",
+            "en": "The phone is our own design, not any brand’s. Its parts look and sit as they do in common phones, spread wider than real gaps. The rings of sound and radio are drawn, and rock colors are chosen by ore. The heaps of metal and the grain of gold are at real size."
+          }
+        }
+      ],
       "sources": [
         {
           "label": {
-            "zh": "USGS《矿产品概要 2025》（2024 年产量，公有领域）",
-            "en": "USGS Mineral Commodity Summaries 2025 (2024 production, public domain)"
+            "zh": "德国联邦地球科学与自然资源研究所（BGR）：手机里的原料",
+            "en": "BGR, Germany: Raw materials in smartphones (Commodity TopNews 77)"
           },
-          "url": "https://pubs.usgs.gov/publication/mcs2025"
+          "url": "https://doi.org/10.25928/4wyp-bk53",
+          "note": {
+            "zh": "2026 年 5 月。拆开 2024 年全球卖得最多的两款手机，逐一测出每种金属有多重。330 公斤金矿石和 159 部旧手机也来自这里。",
+            "en": "May 2026, in German. The two best-selling phones of 2024, taken apart and measured metal by metal. Also the source for 330 kg of gold ore and 159 old phones."
+          }
         },
         {
           "label": {
-            "zh": "Bookhagen 2020 — 智能手机中的金属资源（维也纳大学博士论文，实测 53 种金属）",
-            "en": "Bookhagen 2020 — Metallic resources in smartphones (University of Vienna PhD thesis, 53 metals measured)"
+            "zh": "Nassar 等（2022）：挖一公斤金属要动多少石头",
+            "en": "Nassar et al. (2022): Rock-to-metal ratio"
           },
-          "url": "https://doi.org/10.25365/thesis.66189"
+          "url": "https://doi.org/10.1021/acs.est.1c07875",
+          "note": {
+            "zh": "2018 年全世界的平均值，矿石和剥掉的废石都算。",
+            "en": "World averages for 2018, counting both ore and waste rock."
+          }
         },
         {
           "label": {
-            "zh": "Bookhagen 等 2020《Resources Policy》— 智能手机中的金属资源",
-            "en": "Bookhagen et al. 2020, Resources Policy — Metallic resources in smartphones"
+            "zh": "钴酸锂电池里有什么",
+            "en": "What is in a lithium cobalt oxide battery"
           },
-          "url": "https://doi.org/10.1016/j.resourpol.2020.101750"
+          "url": "https://doi.org/10.3389/fmicb.2023.1197081",
+          "note": {
+            "zh": "钴酸锂占 34%，石墨占 16%。手机里的锂和钴由此推算。",
+            "en": "34% lithium cobalt oxide and 16% graphite. Our lithium and cobalt figures are worked out from this."
+          }
         },
         {
           "label": {
-            "zh": "英国皇家化学会 — 手机里那些告急的元素",
-            "en": "Royal Society of Chemistry — Elements in danger"
+            "zh": "OLED 屏幕里的铱",
+            "en": "Iridium in OLED screens"
           },
-          "url": "https://www.rsc.org/new-perspectives/sustainability/elements-in-danger/"
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10839906/",
+          "note": {
+            "zh": "红光和绿光用铱，蓝光多半不用。",
+            "en": "Red and green light use iridium. Blue mostly does not."
+          }
         },
         {
           "label": {
-            "zh": "Natural Earth 1:110m 国界底图（公有领域）",
-            "en": "Natural Earth 1:110m country outlines (public domain)"
+            "zh": "康宁：玻璃为什么要泡钾盐",
+            "en": "Corning: How glass is strengthened in potassium salt"
           },
-          "url": "https://www.naturalearthdata.com/about/terms-of-use/"
+          "url": "https://www.corning.com/gorillaglass/worldwide/en/faqs.html"
+        },
+        {
+          "label": {
+            "zh": "美国疾控中心：儿童生长曲线",
+            "en": "CDC: Growth charts for children"
+          },
+          "url": "https://www.cdc.gov/growthcharts/percentile_data_files.htm",
+          "note": {
+            "zh": "12 岁孩子一半在 40.7 公斤上下（男孩）、41.8 公斤上下（女孩）。",
+            "en": "The median 12-year-old weighs 40.7 kg (boys) or 41.8 kg (girls)."
+          }
         }
       ],
       "provenance": {
@@ -1479,7 +1664,7 @@
             "zh": "NASA：黑色弹珠，2016 年城市灯光",
             "en": "NASA: Black Marble city lights, 2016"
           },
-          "url": "https://earthobservatory.nasa.gov/features/NightLights"
+          "url": "https://science.nasa.gov/earth/earth-observatory/night-light-maps-open-up-new-applications-90008/"
         },
         {
           "label": {
@@ -1695,7 +1880,7 @@
             "zh": "云图：NASA「Blue Marble: Clouds」（2002）",
             "en": "Clouds: NASA Blue Marble: Clouds (2002)"
           },
-          "url": "https://visibleearth.nasa.gov/images/57747/blue-marble-clouds/77558l",
+          "url": "https://science.nasa.gov/svs/blue-marble-2002/",
           "note": {
             "zh": "Reto Stöckli 制作，NASA 戈达德航天中心。几天的卫星图拼成，不是日食当天的云。",
             "en": "By Reto Stöckli, NASA Goddard. Stitched from several days of satellite images, not the weather on eclipse day."
@@ -3790,6 +3975,238 @@
         "origin": "ai-prototype"
       }
     },
+    "cell-machines": {
+      "question": {
+        "zh": "你的细胞里，谁在搬东西？",
+        "en": "Who carries things around inside your cells?"
+      },
+      "hook": {
+        "zh": "跟着一台驱动蛋白走路：喂一口 ATP，它迈一步 8 纳米；推到真实速度，一秒上百步；往回拽它的包裹，看它扛不扛得住。再看它怎么被造出来，改一个字母，它就走几步就掉。你还能亲手抄几个 DNA 字母，最后一路拉远，看到一个细胞、一根神经，和整个你。",
+        "en": "Walk along with a kinesin. Feed it one ATP and it takes a step of 8 nanometres. Push it to its real speed, about a hundred steps a second, or pull its parcel back and see how much it can take. Then watch one being built, change a single letter and see it fall off the road. Copy a few letters of DNA by hand, and zoom out to one cell, one nerve and all of you."
+      },
+      "payoff": {
+        "zh": "细胞里挤满了蛋白质做的机器，都靠 ATP 干活。图纸写在 DNA 里，抄成信使 RNA，核糖体照着它一颗一颗接出链子，链子自己折成零件；差一个字母，脚就可能抓不牢路。一天用掉的 ATP 加起来，差不多和你一样重。分子的形状按实测结构来，步子、速度和力气按实验来；画面放慢了，也清走了挤在周围的大半分子，颜色是加上去的。",
+        "en": "Cells are packed with machines made of protein, and ATP keeps them running. The plans are written in DNA and copied into messenger RNA. The ribosome reads that copy and joins a chain bead by bead, and the chain folds itself into a part. One wrong letter, and a foot may no longer hold the road. The ATP you use in a day adds up to about your own weight. The shapes come from measured structures, and the steps, speed and strength from experiments. The motion is slowed down, most of the crowd is cleared away and the colours are added."
+      },
+      "topicLabel": {
+        "zh": "细胞",
+        "en": "Cells"
+      },
+      "evidence": "modeled",
+      "fieldNotes": [
+        {
+          "label": {
+            "zh": "哪些是真的，哪些是示意",
+            "en": "What is real, what is illustrative"
+          },
+          "body": {
+            "zh": "每个分子的形状和大小都来自测出来的结构，这里只抹平了细节。颜色是加的，它们比光的波长还小，本来没有颜色。真实的细胞里蛋白质一个挨一个，画面清走了大半，点「真实的样子」能看到更挤、更抖的版本。绳子的走向、周围分子站在哪里，是摆出来的。复制 DNA 时，另一条链真的一段有两百来个字母，这里缩短了。拉远看时，轨道和包裹都画粗了几倍，不然看不见。",
+            "en": "Every molecule has the shape and size of a measured structure, only smoother. The colours are added: these things are smaller than light waves and have none. In a real cell protein stands next to protein. Most of them are cleared away here, and the button How it really looks brings back more of the crowd and the shaking. The curve of the rope and the places of the neighbours are arranged. When DNA is copied, the pieces on the other strand are really about 200 letters long and are shortened here. In the zoomed-out views tracks and parcels are drawn several times too thick, or you could not see them."
+          }
+        },
+        {
+          "label": {
+            "zh": "放慢了多少",
+            "en": "How much it is slowed down"
+          },
+          "body": {
+            "zh": "开场大约放慢了八十倍。真的迈一步，脚甩过去只要几十微秒，大部分时间在等下一颗 ATP。滑块推到最右边、或者点「真实速度」，步子就是真的那么快。",
+            "en": "The opening runs about eighty times slower than life. In a real step the foot swings across within some tens of microseconds, and most of the time goes into waiting for the next ATP. With the slider at the far right, or Real speed switched on, the pace is the real one."
+          }
+        },
+        {
+          "label": {
+            "zh": "还没有定论的",
+            "en": "What is still open"
+          },
+          "body": {
+            "zh": "能让驱动蛋白停下的力，各家测出来从 5 到 8 皮牛不等，这里取 7。拉力和速度的关系画成了直线，真实的更弯。真实的包裹常常由几台机器一起拉，方向还可能相反，谁说了算仍在研究。复制 DNA 的起点有几万个还是十万个，测法不同，答案也不同。一天用掉多少 ATP 是按耗能算出来的，动得多，用得更多。",
+            "en": "The force that stops kinesin has been measured at anything from 5 to 8 piconewtons, and 7 is used here. Speed falls in a straight line with the pull, while the real curve is more bent. Real parcels are often hauled by several machines, sometimes in opposite directions, and how they settle it is still being studied. Whether copying starts from some tens of thousands of places or a hundred thousand depends on the method. The daily amount of ATP is worked out from energy use, and moving more uses more."
+          }
+        }
+      ],
+      "sources": [
+        {
+          "label": {
+            "zh": "Yildiz 等，2004：驱动蛋白是左脚右脚地走",
+            "en": "Yildiz et al., 2004: kinesin walks hand over hand"
+          },
+          "url": "https://doi.org/10.1126/science.1093753",
+          "note": {
+            "zh": "整个分子每步走约 8.3 纳米，一只脚一次迈约 17 纳米。",
+            "en": "The molecule moves about 8.3 nm a step, and one foot swings about 17 nm."
+          }
+        },
+        {
+          "label": {
+            "zh": "Schnitzer、Block，1997：走一步吃一颗 ATP",
+            "en": "Schnitzer & Block, 1997: one ATP for each step"
+          },
+          "url": "https://doi.org/10.1038/41111",
+          "note": {
+            "zh": "一步 8 纳米用掉一颗 ATP，松脚之前能走约一百步。",
+            "en": "Each 8 nm step uses one ATP, and it takes about a hundred steps before it lets go."
+          }
+        },
+        {
+          "label": {
+            "zh": "Carter、Cross，2005：拽它，看它停下和后退",
+            "en": "Carter & Cross, 2005: pulling kinesin to a stop and back"
+          },
+          "url": "https://doi.org/10.1038/nature03528",
+          "note": {
+            "zh": "约 7 皮牛时停住，再使劲就一步步往后退。",
+            "en": "It stalls at about 7 pN and steps backwards beyond that."
+          }
+        },
+        {
+          "label": {
+            "zh": "Maday 等，2014：神经细胞里的长途运输",
+            "en": "Maday et al., 2014: long-distance transport in nerve cells"
+          },
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4269290/",
+          "note": {
+            "zh": "驱动蛋白一秒走约 0.5 到 1 微米；神经最长约一米，快的包裹一天能走 400 毫米。",
+            "en": "Kinesin-1 moves about 0.5 to 1 µm a second. Nerve fibres reach about a metre, and fast parcels cover up to 400 mm a day."
+          }
+        },
+        {
+          "label": {
+            "zh": "Ebbing 等，2008：改了一个字母的驱动蛋白",
+            "en": "Ebbing et al., 2008: kinesin with one letter changed"
+          },
+          "url": "https://doi.org/10.1093/hmg/ddn014",
+          "note": {
+            "zh": "测了四种会致病的改动，其中一种就是第 280 颗换成半胱氨酸，没有一种能多走几步。",
+            "en": "Four changes that cause disease were tested, cysteine at 280 among them. None of them walked more than a few steps."
+          }
+        },
+        {
+          "label": {
+            "zh": "UniProt：人的 KIF5A 和它已知的改动",
+            "en": "UniProt: human KIF5A and its known variants"
+          },
+          "url": "https://www.uniprot.org/uniprotkb/Q12840/entry",
+          "note": {
+            "zh": "第 280 颗由精氨酸换成半胱氨酸、组氨酸或亮氨酸，都在遗传性痉挛性截瘫 10 型的家族里见过。",
+            "en": "Arginine 280 replaced by cysteine, histidine or leucine has been found in families with spastic paraplegia type 10."
+          }
+        },
+        {
+          "label": {
+            "zh": "Ingolia 等，2011：核糖体接得多快",
+            "en": "Ingolia et al., 2011: how fast ribosomes build"
+          },
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC3225288/",
+          "note": {
+            "zh": "小鼠干细胞里，一秒 5.6 颗氨基酸。",
+            "en": "5.6 amino acids a second in mouse stem cells."
+          }
+        },
+        {
+          "label": {
+            "zh": "Jonkers 等，2014：抄一段 RNA 有多快",
+            "en": "Jonkers et al., 2014: how fast RNA is written"
+          },
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4001325/",
+          "note": {
+            "zh": "平均一分钟约两千个字母，各个基因差别很大。",
+            "en": "About two thousand letters a minute on average, with large differences between genes."
+          }
+        },
+        {
+          "label": {
+            "zh": "Cortez，2015：复制 DNA 的机器有多少、多快",
+            "en": "Cortez, 2015: how many copying forks, and how fast"
+          },
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4522347/",
+          "note": {
+            "zh": "人的细胞从 3 万到 5 万个地方开工，每分钟抄 1,000 到 2,000 个字母，约 8 小时抄完。也有实验测出更慢的机器和更多的起点。",
+            "en": "A human cell starts from 30,000 to 50,000 places at 1,000 to 2,000 letters a minute and needs about 8 hours. Other experiments found slower forks and more starting points."
+          }
+        },
+        {
+          "label": {
+            "zh": "Werner 等，2020：每分裂一次，留下几个错字",
+            "en": "Werner et al., 2020: mistakes left by each division"
+          },
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7042311/",
+          "note": {
+            "zh": "人的健康组织里，每次细胞分裂平均多出 1.1 到 1.4 处改动。",
+            "en": "In healthy human tissue, 1.1 to 1.4 new mutations for each cell division on average."
+          }
+        },
+        {
+          "label": {
+            "zh": "Milo，2013：一个细胞里有多少蛋白质",
+            "en": "Milo, 2013: how many proteins a cell holds"
+          },
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC3910158/",
+          "note": {
+            "zh": "每立方微米 200 万到 400 万个，一个常见的哺乳动物细胞约一百亿个。",
+            "en": "2 to 4 million in each cubic micrometre, so about ten billion in a typical mammalian cell."
+          }
+        },
+        {
+          "label": {
+            "zh": "Sender 等，2016：一个人有多少个细胞",
+            "en": "Sender et al., 2016: how many cells a person has"
+          },
+          "url": "https://doi.org/10.1371/journal.pbio.1002533",
+          "note": {
+            "zh": "约 30 万亿个，大多是红细胞。",
+            "en": "About 30 trillion, most of them red blood cells."
+          }
+        },
+        {
+          "label": {
+            "zh": "Ruprecht 等，2019：一天用掉和自己一样重的 ATP",
+            "en": "Ruprecht et al., 2019: your own weight in ATP every day"
+          },
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC6349463/",
+          "note": {
+            "zh": "每颗 ATP 一天来回用上一千多次。",
+            "en": "Each molecule of ATP is recycled more than a thousand times a day."
+          }
+        },
+        {
+          "label": {
+            "zh": "蛋白质数据库：走路的零件",
+            "en": "Protein Data Bank: the walker and its road"
+          },
+          "url": "https://www.rcsb.org/structure/3J8Y",
+          "note": {
+            "zh": "踩在路上的脚（3J8Y）、微管（6DPV）、包裹上的蛋白（6WM2、4PYP、1ZBD、5KJ7），周围的蛋白质也都是测出来的。CC0。",
+            "en": "The foot on its road (3J8Y), the microtubule (6DPV) and proteins on the parcel (6WM2, 4PYP, 1ZBD, 5KJ7). The neighbours are measured structures too. CC0."
+          }
+        },
+        {
+          "label": {
+            "zh": "蛋白质数据库：建造和抄写的机器",
+            "en": "Protein Data Bank: the machines that build and copy"
+          },
+          "url": "https://www.rcsb.org/structure/6Y0G",
+          "note": {
+            "zh": "人的核糖体（6Y0G），拆开双链的机器（7PFO），两台抄写机（9B8T、6TNY），写 RNA 的机器（5FLM，来自牛）。CC0。",
+            "en": "A human ribosome (6Y0G), the machine that opens DNA (7PFO), two copiers (9B8T, 6TNY) and the one that writes RNA (5FLM, from cattle). CC0."
+          }
+        },
+        {
+          "label": {
+            "zh": "MakeHuman：画里的那个人",
+            "en": "MakeHuman: the person in the picture"
+          },
+          "url": "https://github.com/makehumancommunity/makehuman",
+          "note": {
+            "zh": "人体的外形来自它的基础模型（CC0），神经是照着解剖位置手画的示意。",
+            "en": "The body starts from its base mesh (CC0). The nerves are drawn by hand along their usual course."
+          }
+        }
+      ],
+      "provenance": {
+        "origin": "human-led"
+      }
+    },
     "cow-anatomy": {
       "question": {
         "zh": "一头牛，能变成多少肉？",
@@ -4246,7 +4663,7 @@
             "zh": "Lewis 等，Circulation 1977：收缩期各段时间",
             "en": "Lewis et al., Circulation 1977: systolic time intervals"
           },
-          "url": "https://circ.ahajournals.org/content/56/2/146.full.pdf",
+          "url": "https://doi.org/10.1161/01.CIR.56.2.146",
           "note": {
             "zh": "射血和射血前时间随心率变化的回归式（Weissler，男性）。",
             "en": "Regressions of ejection and pre-ejection time on heart rate (Weissler, men)."
@@ -4287,10 +4704,10 @@
         },
         {
           "label": {
-            "zh": "Clinical Gate：红细胞一圈约一分钟",
-            "en": "Clinical Gate: about a minute per circuit"
+            "zh": "Keener、Sneyd《数学生理学》第 11 章：红细胞一圈约一分钟",
+            "en": "Keener & Sneyd, Mathematical Physiology, ch. 11: about a minute per circuit"
           },
-          "url": "https://clinicalgate.com/a-design-specification-for-the-cardiovascular-system/"
+          "url": "https://doi.org/10.1007/978-0-387-79388-7_1"
         }
       ],
       "provenance": {
@@ -5703,6 +6120,117 @@
         "origin": "ai-prototype"
       }
     },
+    "power-grid": {
+      "question": {
+        "zh": "插座里的电是从哪来的？",
+        "en": "Where does the electricity in a wall socket come from?"
+      },
+      "hook": {
+        "zh": "拿起磁铁在线圈里上下推，手快灯就亮，手停灯就灭。然后顺着电线飞一千公里，走进切开的三峡发电机；再把电压往上拖，看小镇亮起来；最后钻进铜线，看电子到底走了多远。",
+        "en": "Push a magnet up and down in a coil. Move fast and a lamp lights; stop and it goes dark. Then fly a thousand kilometres along the wires and into a Three Gorges generator, cut open. Drag up the voltage and watch a town light up. Last, dive into a copper wire to see how far the electrons really go."
+      },
+      "payoff": {
+        "zh": "发电厂做的事，跟你推磁铁是同一件：让磁铁从铜线旁边扫过去，一秒 50 个来回。灯的亮度、路上丢掉的电、电子晃动的大小，都是按公式现场算的；机组尺寸来自安装论文。厂房、人和小镇的样子是示意。",
+        "en": "A power station does what you did by hand: it sweeps magnets past copper, back and forth 50 times a second. The brightness of the lamps, the power lost on the way and the sway of the electrons are all worked out as you watch, and the size of the machine comes from its installation paper. The hall, the people and the town are illustrative."
+      },
+      "topicLabel": {
+        "zh": "电磁感应",
+        "en": "Electromagnetic induction"
+      },
+      "evidence": "modeled",
+      "fieldNotes": [
+        {
+          "label": {
+            "zh": "哪些是算出来的",
+            "en": "What is computed"
+          },
+          "body": {
+            "zh": "灯和电压表按电磁感应公式，用手推磁铁的速度现场算。发电机的转速、每秒来回几次，以及线路上丢掉多少电，也都是算的。线路按真实的长度、导线粗细和送电量计算，没有算换流站的损失。停掉一座大电站以后的快慢，是按 1 亿千瓦的电网算的，反应快慢用教科书的常见数值，不是哪一张真实电网。",
+            "en": "The lamps and the meter follow the law of induction, using the speed of your hand. The speed of the generator, its frequency and the power lost on the line are computed too. The line uses the real length, conductors and power; losses in the converter stations are left out. What happens after a power station trips is worked out for a 100 GW grid with textbook response times, not for any real grid."
+          }
+        },
+        {
+          "label": {
+            "zh": "哪些是示意",
+            "en": "What is illustrative"
+          },
+          "body": {
+            "zh": "桌上线圈的铜线画粗了，真的更细、有 2400 圈。发电机里的铜条外面本来裹着绝缘，这里露出铜色；磁极上的红蓝色是加的；厂房、人、水流的线条、山谷和小镇都是示意。“同一拍”里的四台机器是同一台按比例改的。电子染成蓝色是为了看清。",
+            "en": "The wire on the desk coil is drawn thicker than it would be; there are 2,400 turns. The copper bars in the generator are really wrapped in insulation, and the red and blue on the poles are added. The hall, the people, the streaks in the water, the valley and the town are illustrative. The four machines in “One beat” are scaled copies of the same one. The electrons are dyed blue so you can follow them."
+          }
+        },
+        {
+          "label": {
+            "zh": "放慢了多少",
+            "en": "How much it is slowed"
+          },
+          "body": {
+            "zh": "发电机的画面放慢 15 倍，看水的时候放慢 5 倍，也可以切换到真实速度。电子的晃动放慢 50 倍，大小没有放大。“一直往前走”和“同一拍”是真实速度。频闪灯没有真的在屏幕上闪。",
+            "en": "The generator is slowed 15 times, or 5 times in the view of the water, and can be switched to real speed. The sway of the electrons is slowed 50 times but not enlarged. “One way only” and “One beat” run at real speed. The strobe does not really flash on your screen."
+          }
+        }
+      ],
+      "sources": [
+        {
+          "label": {
+            "zh": "三峡左岸 ALSTOM 机组定子安装（论文转载）",
+            "en": "Installing the stator of the ALSTOM units, Three Gorges left bank (reposted paper, in Chinese)"
+          },
+          "url": "https://blog.sina.com.cn/s/blog_0106f5400100t7b6.html",
+          "note": {
+            "zh": "5 号机：定子内径 18.8 米，铁心高 2.954 米，540 槽，80 个磁极，每分钟 75 圈，70 万千瓦。",
+            "en": "Unit 5: stator bore 18.8 m, core height 2.954 m, 540 slots, 80 poles, 75 rpm, 700 MW."
+          }
+        },
+        {
+          "label": {
+            "zh": "邵建雄等，2011：三峡机组（中国工程科学）",
+            "en": "Shao et al., 2011: the Three Gorges units (Engineering Sciences, in Chinese)"
+          },
+          "url": "https://www.engineering.org.cn/sscae/EN/PDF/1160098965733564935",
+          "note": {
+            "zh": "水轮直径 9.8 米，额定水头 80.6 米。每秒用水量由功率和水头算出。",
+            "en": "Turbine runner 9.8 m across, rated head 80.6 m. The flow of water is worked out from power and head."
+          }
+        },
+        {
+          "label": {
+            "zh": "三峡集团，2006：三峡至上海 ±500 千伏直流工程",
+            "en": "China Three Gorges Corporation, 2006: the ±500 kV DC line to Shanghai (in Chinese)"
+          },
+          "url": "https://www.ctg.com.cn/sxjt/xwzx55/jtyw44/2024081104394658260/index.html",
+          "note": {
+            "zh": "全长 1048.6 公里，送电 300 万千瓦。",
+            "en": "1,048.6 km long, carrying 3,000 MW."
+          }
+        },
+        {
+          "label": {
+            "zh": "The Physics Factbook：头发有多粗",
+            "en": "The Physics Factbook: diameter of a human hair"
+          },
+          "url": "https://hypertextbook.com/facts/1999/BrianLey.shtml",
+          "note": {
+            "zh": "17 到 181 微米，这里取 70 微米。",
+            "en": "From 17 to 181 µm; 70 µm is used here."
+          }
+        },
+        {
+          "label": {
+            "zh": "ENTSO-E，2018：欧洲电网频率偏低",
+            "en": "ENTSO-E, 2018: continuing frequency deviation in Europe"
+          },
+          "url": "https://www.entsoe.eu/news/2018/03/06/press-release-continuing-frequency-deviation-in-the-continental-european-power-system-originating-in-serbia-kosovo-political-solution-urgently-needed-in-addition-to-technical/",
+          "note": {
+            "zh": "2018 年 1 月中到 3 月初，平均 49.996 次/秒，靠电网走的钟慢了将近 6 分钟。",
+            "en": "From mid-January to early March 2018 the average was 49.996 Hz, and mains clocks fell almost six minutes behind."
+          }
+        }
+      ],
+      "provenance": {
+        "origin": "ai-prototype"
+      }
+    },
     "radio-spectrum": {
       "question": {
         "zh": "此刻穿过你身体的电波有几十种，它们各自住在频谱的哪一段？",
@@ -5756,7 +6284,7 @@
             "zh": "IS-GPS-200 — GPS 空间段接口控制文件（L1 = 1575.42 MHz）",
             "en": "IS-GPS-200 — GPS space segment interface control document (L1 = 1575.42 MHz)"
           },
-          "url": "https://www.gps.gov/technical/icwg/"
+          "url": "https://www.gps.gov/sites/default/files/2025-07/IS-GPS-200N.pdf"
         },
         {
           "label": {
@@ -5784,7 +6312,7 @@
             "zh": "英国国家审计署 — 第三代移动通信频谱拍卖（2000 年，225 亿英镑）",
             "en": "UK National Audit Office — The auction of radio spectrum for the third generation of mobile telephones (2000, £22.5 billion)"
           },
-          "url": "https://www.nao.org.uk/reports/the-auction-of-radio-spectrum-for-the-third-generation-of-mobile-telephones/"
+          "url": "https://www.nao.org.uk/reports/radiocommunications-agency-the-auction-of-radio-spectrum-for-the-third-generation-of-mobile-telephones/"
         },
         {
           "label": {
@@ -6020,6 +6548,127 @@
         "origin": "multi-model"
       }
     },
+    "snowflake": {
+      "question": {
+        "zh": "雪花为什么都是六个角，又为什么没有两片一样？",
+        "en": "Why do snowflakes have six corners, and why are no two alike?"
+      },
+      "hook": {
+        "zh": "从云里的一小片冰开始，陪它飘半个小时。零下 5 度它长成一根针，零下 15 度它冲出六根枝。再钻进冰里，看水分子怎么手拉手围成六边形。养好的这一片，可以发给别人，在他那里重新长一遍。",
+        "en": "Start with a speck of ice in a cloud and stay with it for half an hour. At minus 5 it stretches into a needle; at minus 15 six arms race out. Dive into the ice to see water molecules join hands in hexagons. Then send your flake to someone, and it grows again on their screen."
+      },
+      "payoff": {
+        "zh": "水分子拉起手来，正好围成六边形。六个角没有商量过，只是一起经过了同样的天气。一片雪花的样子，就是它一路飘下来经过的天气。",
+        "en": "Water molecules that join hands fit best in rings of six. The six arms never talked it over; they just met the same weather. A snowflake is the shape of the weather it fell through."
+      },
+      "topicLabel": {
+        "zh": "雪花",
+        "en": "snowflakes"
+      },
+      "evidence": "modeled",
+      "fieldNotes": [
+        {
+          "label": {
+            "zh": "哪些是算出来的",
+            "en": "What is computed"
+          },
+          "body": {
+            "zh": "每一片雪花都是现算的，没有一张贴图。平面里怎么分枝、哪里先冻上，由模型一格一格决定，厚薄也是。同样的天气，在谁的设备上都长出同一片。光怎么穿过冰、怎么反射，也是按冰的折射率 1.31 一条一条算的。",
+            "en": "Every crystal is grown on the spot; none is a picture. The model decides cell by cell where it branches, what freezes first and how thick it gets. The same weather grows the same crystal on every device. Light passing through and bouncing off the ice is traced with its refractive index, 1.31."
+          }
+        },
+        {
+          "label": {
+            "zh": "哪些是照着图调的",
+            "en": "What was tuned to match"
+          },
+          "body": {
+            "zh": "模型自己不认识温度。哪种天气用哪组参数，是对着实验画出的形态图一点点调的。针和柱子往两头长多快，是另外估的。一格算作 6 微米，这样半小时长出来的大小，和常见的雪花差不多。",
+            "en": "The model knows nothing about temperature. Which weather uses which numbers was tuned against the diagram made from experiments. How fast needles and columns lengthen was estimated separately. One cell stands for 6 micrometres, so that half an hour of growth comes out at about the size of an ordinary snowflake."
+          }
+        },
+        {
+          "label": {
+            "zh": "哪些是夸张的",
+            "en": "What is exaggerated"
+          },
+          "body": {
+            "zh": "光被分成彩色的程度放大了四倍，不然看不出来。中间那层彩虹色在真雪花里也有，来自冰里很薄的空隙，但这里的位置和颜色是画的。水分子一直在轻轻抖，画得比真的慢得多。",
+            "en": "The splitting of light into colours is drawn four times too strong, or you would not see it. The rainbow sheen in the middle does occur in real crystals, from very thin gaps in the ice, but its place and colours here are drawn. The molecules tremble far more slowly than real ones."
+          }
+        },
+        {
+          "label": {
+            "zh": "真雪花没有这么整齐",
+            "en": "Real ones are less tidy"
+          },
+          "body": {
+            "zh": "这里默认让六个角遇到一模一样的天气，所以特别整齐。真的雪花大多歪一点、断一点，或者好几片粘在一起。「六个角」里可以捡几片这样的看看。",
+            "en": "By default all six arms meet exactly the same weather here, so the crystals come out very neat. Most real ones are lopsided, broken, or clumped with others. Pick up a few of those under “Six arms”."
+          }
+        }
+      ],
+      "sources": [
+        {
+          "label": {
+            "zh": "Libbrecht：《雪晶》",
+            "en": "Libbrecht: Snow Crystals"
+          },
+          "url": "https://arxiv.org/abs/1910.06389",
+          "note": {
+            "zh": "雪花怎么长、为什么六个角那么像、为什么大多数并不对称、一片要多少水，都从这本书来。温度和湿度对应的样子也以它为准。",
+            "en": "How snow crystals grow, why the arms match, why most are not symmetrical, how much water one takes, and which weather gives which shape."
+          }
+        },
+        {
+          "label": {
+            "zh": "Gravner 和 Griffeath：雪花生长的模型（2008）",
+            "en": "Gravner and Griffeath: Modeling snow crystal growth II (2008)"
+          },
+          "url": "https://www.math.ucdavis.edu/~gravner/papers/h2l.pdf",
+          "note": {
+            "zh": "每一片都用这个模型一格一格算出来。",
+            "en": "Every crystal here is grown cell by cell with this model."
+          }
+        },
+        {
+          "label": {
+            "zh": "SnowCrystals.com：雪花的形态图",
+            "en": "SnowCrystals.com: The snow crystal morphology diagram"
+          },
+          "url": "https://www.snowcrystals.com/morphology/morphology.html",
+          "note": {
+            "zh": "零下 2 度是薄片，零下 5 度是针和柱子，零下 15 度是大星星。为什么会这样，还没有完全弄清。",
+            "en": "Thin plates near −2 °C, needles and columns near −5 °C, large stars near −15 °C. Why this happens is still not fully understood."
+          }
+        },
+        {
+          "label": {
+            "zh": "中谷宇吉郎雪之科学馆",
+            "en": "Nakaya Ukichiro Museum of Snow and Ice"
+          },
+          "url": "https://yukinokagakukan.kagashi-ss.com/ukichiro/",
+          "note": {
+            "zh": "1936 年 3 月 12 日，第一片人造雪花。",
+            "en": "The first artificial snow crystal, 12 March 1936."
+          }
+        },
+        {
+          "label": {
+            "zh": "Chaplin：冰的结构",
+            "en": "Chaplin: Hexagonal ice"
+          },
+          "url": "https://vitroid.github.io/water-science/water/hexagonal_ice.html",
+          "note": {
+            "zh": "相邻两个氧原子平均隔 2.76 埃，每个分子拉住四个邻居。",
+            "en": "Neighbouring oxygens are 2.76 Å apart on average; each molecule holds four others."
+          }
+        }
+      ],
+      "provenance": {
+        "origin": "ai-prototype"
+      }
+    },
     "standard-model": {
       "question": {
         "zh": "你的体重是从哪儿来的？",
@@ -6141,13 +6790,13 @@
         },
         {
           "label": {
-            "zh": "CERN · LEP 的轻中微子测量",
-            "en": "CERN · Light neutrinos at LEP"
+            "zh": "Particle Data Group · 轻中微子有几种",
+            "en": "Particle Data Group · Number of light neutrino types"
           },
-          "url": "https://home.cern/news-page/thirty-years-leps-z0-line-shape/",
+          "url": "https://pdg.lbl.gov/2024/reviews/rpp2024-rev-light-neutrino-types.pdf",
           "note": {
-            "zh": "Z 衰变宽度对轻活性中微子种类的约束。",
-            "en": "Z-width constraints on light active neutrino species."
+            "zh": "由 Z 玻色子的衰变宽度算出。四个 LEP 实验合起来是 2.984 ± 0.008 种，后来修正为 2.996 ± 0.007。",
+            "en": "Worked out from the width of the Z. The four LEP experiments together give 2.984 ± 0.008, later corrected to 2.996 ± 0.007."
           }
         },
         {
@@ -6318,7 +6967,7 @@
             "zh": "Thomas《从反馈回路理解确定性混沌》（1999）",
             "en": "Thomas, “Deterministic Chaos Seen in Terms of Feedback Circuits” (1999)"
           },
-          "url": "https://doi.org/10.1142/S0218127499001027"
+          "url": "https://doi.org/10.1142/S0218127499001383"
         },
         {
           "label": {

@@ -47,7 +47,7 @@ export default {
       {label: '洛伦兹《确定性非周期流》（1963）', labelEn: 'Lorenz, “Deterministic Nonperiodic Flow” (1963)', url: 'https://journals.ametsoc.org/abstract/journals/atsc/20/2/1520-0469_1963_020_0130_dnf_2_0_co_2.xml'},
       {label: '罗斯勒《连续混沌方程》（1976）', labelEn: 'Rössler, “An Equation for Continuous Chaos” (1976)', url: 'https://doi.org/10.1016/0375-9601(76)90101-8'},
       {label: 'Sprott《奇异吸引子：在混沌中创造图案》', labelEn: 'Sprott, “Strange Attractors: Creating Patterns in Chaos”', url: 'https://sprott.physics.wisc.edu/fractals/booktext/SABOOK.HTM'},
-      {label: 'Thomas《从反馈回路理解确定性混沌》（1999）', labelEn: 'Thomas, “Deterministic Chaos Seen in Terms of Feedback Circuits” (1999)', url: 'https://doi.org/10.1142/S0218127499001027'},
+      {label: 'Thomas《从反馈回路理解确定性混沌》（1999）', labelEn: 'Thomas, “Deterministic Chaos Seen in Terms of Feedback Circuits” (1999)', url: 'https://doi.org/10.1142/S0218127499001383'},
       {label: 'AMS《为 3D 打印建立动力系统模型》· 朗福德命名考证', labelEn: 'AMS, “Modeling Dynamical Systems for 3D Printing” · Langford attribution', url: 'https://www.ams.org/notices/202011/rnoti-p1692.pdf'},
       {label: 'Nik 等《Dadras–Momeni 混沌系统》（2016）', labelEn: 'Nik et al., “The Chaotic Dadras–Momeni System” (2016)', url: 'https://doi.org/10.1093/imamci/dnu050'}
     ],

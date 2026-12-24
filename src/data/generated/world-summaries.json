@@ -501,25 +501,25 @@
     "poster": "/assets/posters/phone-elements.webp",
     "posterMobile": "/assets/posters/mobile/phone-elements.webp",
     "posterDesktop": "/assets/posters/desktop/phone-elements.webp",
-    "title": "把一部手机拆到只剩元素，它散落在半个地球上",
-    "posterTitle": "一部手机的元素来自许多国家",
-    "posterHook": "拆到最后，是 53 种金属。钴有 76% 出自一个国家，镓有 98% 出自另一个——供应链风险，是可以画在地图上的。",
-    "question": "你手里这块玻璃，是从多少个国家挖出来的？",
-    "topicLabel": "材料与供应链",
+    "title": "你的手机是石头变的",
+    "posterTitle": "你的手机是石头变的",
+    "posterHook": "为了一部手机，要挖开约 40 公斤石头。快一半，只为了一粒不到 1 毫米的金。",
+    "question": "造一部手机，要挖多少石头？",
+    "topicLabel": "材料",
     "translations": {
       "en": {
-        "title": "Take a phone apart down to the elements, and it scatters across half the planet",
-        "posterTitle": "The elements in one phone come from many countries",
-        "posterHook": "Strip it down and 53 metals are left. Cobalt is 76% one country, gallium 98% another—supply-chain risk you can draw on a map.",
-        "question": "How many countries were mined to make the glass in your hand?",
-        "topicLabel": "Materials and supply chains"
+        "title": "Your phone was once rock",
+        "posterTitle": "Your phone was once rock",
+        "posterHook": "One phone takes about 40 kg of dug-up rock. Nearly half of it is for a grain of gold less than a millimeter wide.",
+        "question": "How much rock does it take to make a phone?",
+        "topicLabel": "materials"
       }
     },
     "primaryCategoryId": "materials-lab",
     "renderer": "phone-elements",
-    "runtime": "diagram-2d",
-    "difficulty": "standard",
-    "duration": 360,
+    "runtime": "scene-3d",
+    "difficulty": "intro",
+    "duration": 300,
     "evidence": "compiled",
     "accent": "#7cc4ff",
     "posterPosition": "50% 50%"
@@ -1259,8 +1259,66 @@
     "posterPosition": "50% 55%"
   },
   {
-    "id": "watch-movement",
+    "id": "power-grid",
     "index": "44",
+    "poster": "/assets/posters/power-grid.webp",
+    "posterMobile": "/assets/posters/mobile/power-grid.webp",
+    "posterDesktop": "/assets/posters/desktop/power-grid.webp",
+    "title": "插座里的电从哪来？",
+    "posterTitle": "插座里的电从哪来？",
+    "posterHook": "推一下磁铁，灯就亮了。再顺着电线，去看谁在替你推。",
+    "question": "插座里的电是从哪来的？",
+    "topicLabel": "电磁感应",
+    "translations": {
+      "en": {
+        "title": "Where does the power in your wall come from?",
+        "posterTitle": "Where does the power in your wall come from?",
+        "posterHook": "Push a magnet and a lamp lights up. Then follow the wires to whatever is pushing for you.",
+        "question": "Where does the electricity in a wall socket come from?",
+        "topicLabel": "Electromagnetic induction"
+      }
+    },
+    "primaryCategoryId": "physics",
+    "renderer": "power-grid",
+    "runtime": "scene-3d",
+    "difficulty": "intro",
+    "duration": 300,
+    "evidence": "modeled",
+    "accent": "#ffb35c",
+    "posterPosition": "62% 50%"
+  },
+  {
+    "id": "llm-inside",
+    "index": "45",
+    "poster": "/assets/posters/llm-inside.webp",
+    "posterMobile": "/assets/posters/mobile/llm-inside.webp",
+    "posterDesktop": "/assets/posters/desktop/llm-inside.webp",
+    "title": "大模型是怎么接话的？",
+    "posterTitle": "大模型是怎么接话的？",
+    "posterHook": "它每次只猜下一个词。河在每个词后面分岔，水越宽，越可能。",
+    "question": "它怎么知道下一句该说什么？",
+    "topicLabel": "大语言模型",
+    "translations": {
+      "en": {
+        "title": "How does AI know what to say next?",
+        "posterTitle": "How does AI know what to say next?",
+        "posterHook": "It only ever guesses the next word. After each one the river divides: the wider the water, the likelier the word.",
+        "question": "How does it know what comes next?",
+        "topicLabel": "language models"
+      }
+    },
+    "primaryCategoryId": "ai-learning",
+    "renderer": "llm-inside",
+    "runtime": "scene-3d",
+    "difficulty": "intro",
+    "duration": 420,
+    "evidence": "verified",
+    "accent": "#ffc27a",
+    "posterPosition": "50% 50%"
+  },
+  {
+    "id": "watch-movement",
+    "index": "46",
     "poster": "/assets/posters/watch-movement.webp",
     "posterMobile": "/assets/posters/mobile/watch-movement.webp",
     "posterDesktop": "/assets/posters/desktop/watch-movement.webp",
@@ -1289,7 +1347,7 @@
   },
   {
     "id": "tiangong",
-    "index": "45",
+    "index": "47",
     "poster": "/assets/posters/tiangong.webp",
     "posterMobile": "/assets/posters/mobile/tiangong.webp",
     "posterDesktop": "/assets/posters/desktop/tiangong.webp",
@@ -1321,7 +1379,7 @@
   },
   {
     "id": "heartbeat",
-    "index": "46",
+    "index": "48",
     "poster": "/assets/posters/heartbeat.webp",
     "posterMobile": "/assets/posters/mobile/heartbeat.webp",
     "posterDesktop": "/assets/posters/desktop/heartbeat.webp",
@@ -1350,7 +1408,7 @@
   },
   {
     "id": "last-day",
-    "index": "47",
+    "index": "49",
     "poster": "/assets/posters/last-day.webp",
     "posterMobile": "/assets/posters/mobile/last-day.webp",
     "posterDesktop": "/assets/posters/desktop/last-day.webp",
@@ -1379,7 +1437,7 @@
   },
   {
     "id": "no-tibet",
-    "index": "48",
+    "index": "50",
     "poster": "/assets/posters/no-tibet.webp",
     "posterMobile": "/assets/posters/mobile/no-tibet.webp",
     "posterDesktop": "/assets/posters/desktop/no-tibet.webp",
@@ -1408,7 +1466,7 @@
   },
   {
     "id": "pond-drop",
-    "index": "49",
+    "index": "51",
     "poster": "/assets/posters/pond-drop.webp",
     "posterMobile": "/assets/posters/mobile/pond-drop.webp",
     "posterDesktop": "/assets/posters/desktop/pond-drop.webp",
@@ -1437,7 +1495,7 @@
   },
   {
     "id": "qingming-scroll",
-    "index": "50",
+    "index": "52",
     "poster": "/assets/posters/qingming-scroll.webp",
     "posterMobile": "/assets/posters/mobile/qingming-scroll.webp",
     "posterDesktop": "/assets/posters/desktop/qingming-scroll.webp",
@@ -1466,7 +1524,7 @@
   },
   {
     "id": "typhoon-eye",
-    "index": "51",
+    "index": "53",
     "poster": "/assets/posters/typhoon-eye.webp",
     "posterMobile": "/assets/posters/mobile/typhoon-eye.webp",
     "posterDesktop": "/assets/posters/desktop/typhoon-eye.webp",
@@ -1494,8 +1552,37 @@
     "posterPosition": "62% 50%"
   },
   {
+    "id": "cell-machines",
+    "index": "54",
+    "poster": "/assets/posters/cell-machines.webp",
+    "posterMobile": "/assets/posters/mobile/cell-machines.webp",
+    "posterDesktop": "/assets/posters/desktop/cell-machines.webp",
+    "title": "谁在你身体里走路？",
+    "posterTitle": "谁在你身体里走路？",
+    "posterHook": "喂它一口 ATP，看它扛着大包裹迈出一步。",
+    "question": "你的细胞里，谁在搬东西？",
+    "topicLabel": "细胞",
+    "translations": {
+      "en": {
+        "title": "Who is walking inside you?",
+        "posterTitle": "Who is walking inside you?",
+        "posterHook": "Feed it one ATP and watch it take a step under its huge parcel.",
+        "question": "Who carries things around inside your cells?",
+        "topicLabel": "Cells"
+      }
+    },
+    "primaryCategoryId": "life-body",
+    "renderer": "cell-machines",
+    "runtime": "scene-3d",
+    "difficulty": "intro",
+    "duration": 300,
+    "evidence": "modeled",
+    "accent": "#ffb468",
+    "posterPosition": "50% 50%"
+  },
+  {
     "id": "euv-lithography",
-    "index": "52",
+    "index": "55",
     "poster": "/assets/posters/euv-lithography.webp",
     "posterMobile": "/assets/posters/mobile/euv-lithography.webp",
     "posterDesktop": "/assets/posters/desktop/euv-lithography.webp",
@@ -1524,7 +1611,7 @@
   },
   {
     "id": "eye",
-    "index": "53",
+    "index": "56",
     "poster": "/assets/posters/eye.webp",
     "posterMobile": "/assets/posters/mobile/eye.webp",
     "posterDesktop": "/assets/posters/desktop/eye.webp",
@@ -1553,7 +1640,7 @@
   },
   {
     "id": "fourth-dimension",
-    "index": "54",
+    "index": "57",
     "poster": "/assets/posters/fourth-dimension.webp",
     "posterMobile": "/assets/posters/mobile/fourth-dimension.webp",
     "posterDesktop": "/assets/posters/desktop/fourth-dimension.webp",
@@ -1582,7 +1669,7 @@
   },
   {
     "id": "immune-battle",
-    "index": "55",
+    "index": "58",
     "poster": "/assets/posters/immune-battle.webp",
     "posterMobile": "/assets/posters/mobile/immune-battle.webp",
     "posterDesktop": "/assets/posters/desktop/immune-battle.webp",
@@ -1602,6 +1689,35 @@
     },
     "primaryCategoryId": "life-body",
     "renderer": "immune-battle",
+    "runtime": "scene-3d",
+    "difficulty": "intro",
+    "duration": 300,
+    "evidence": "modeled",
+    "accent": "#ffb468",
+    "posterPosition": "50% 50%"
+  },
+  {
+    "id": "snowflake",
+    "index": "59",
+    "poster": "/assets/posters/snowflake.webp",
+    "posterMobile": "/assets/posters/mobile/snowflake.webp",
+    "posterDesktop": "/assets/posters/desktop/snowflake.webp",
+    "title": "雪花为什么都是六个角？",
+    "posterTitle": "雪花为什么都是六个角？",
+    "posterHook": "拖一拖温度和湿度，养一片世上没有第二片的雪花。",
+    "question": "雪花为什么都是六个角，又为什么没有两片一样？",
+    "topicLabel": "雪花",
+    "translations": {
+      "en": {
+        "title": "Why do snowflakes have six corners?",
+        "posterTitle": "Why do snowflakes have six corners?",
+        "posterHook": "Drag the temperature and humidity, and grow a snowflake like no other.",
+        "question": "Why do snowflakes have six corners, and why are no two alike?",
+        "topicLabel": "snowflakes"
+      }
+    },
+    "primaryCategoryId": "physics",
+    "renderer": "snowflake",
     "runtime": "scene-3d",
     "difficulty": "intro",
     "duration": 300,

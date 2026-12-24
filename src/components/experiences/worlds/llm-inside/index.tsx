@@ -1,1 +1,1 @@
-export {LlmInside,LlmInside as worldRenderer} from './LlmInside'
+export { LlmInside, LlmInside as worldRenderer } from './LlmInside'

@@ -1,0 +1,76 @@
+/* Only what the shared controls do not already do. */
+.sf-stage { position: absolute; inset: 0; background: #020304; }
+.sf-stage canvas { width: 100%; height: 100%; cursor: grab; }
+.sf-stage canvas:active { cursor: grabbing; }
+.wk .sf-broken { position: absolute; left: 50%; top: 50%; z-index: 2; max-width: 80cqw; transform: translate(-50%, -50%); }
+.wk:has(.sf-stage) :is(.wk-title, .wk-hint)::after { --soft: blur(2px) brightness(.86); }
+.wk:has(.sf-stage) .wk-title.is-opening::after { content: none; }
+.wk:has(.sf-stage) .wk-title.is-opening > p:not(.wk-kicker) { max-width: 27cqw; }
+/* English titles are wider. */
+@container (min-width: 721px) and (min-height: 511px) { .wk:has(.sf-stage) .wk-title.is-opening h1:lang(en) { font-size: clamp(40px, 4.7cqw, 98px); } }
+/* Chinese titles turn the line at their commas. */
+.wk:has(.sf-stage) .wk-title :is(h1, h2):lang(zh) { word-break: keep-all; overflow-wrap: anywhere; }
+
+.sf-facts { display: flex; flex-wrap: wrap; gap: 8px 28px; margin: 0; width: 100%; font-variant-numeric: tabular-nums; }
+.sf-facts dt { color: var(--wk-soft); font-size: 12px; line-height: 1.5; }
+.sf-facts dd { margin: 0; font-size: 24px; font-weight: 580; line-height: 1.3; letter-spacing: -.015em; white-space: nowrap; }
+.sf-facts small { margin-left: 5px; color: var(--wk-soft); font-size: 12px; font-weight: 450; letter-spacing: 0; }
+
+.sf-pin { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; }
+.sf-pin i { position: absolute; left: -7px; top: -7px; width: 14px; height: 14px; border-radius: 50%; box-shadow: 0 0 0 1.5px #fff, 0 0 0 6px #ffffff24, 0 1px 8px #06122499; }
+.sf-pin span, .sf-tips span { padding: 6px 11px; border: 1px solid var(--wk-rule); border-radius: 7px; background: #08111dd9; font-size: 13px; line-height: 1.25; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.sf-pin span { position: absolute; left: 0; bottom: 17px; transform: translateX(-50%); }
+.sf-tips span { position: absolute; left: 0; top: 0; padding: 4px 9px; border-radius: 20px; pointer-events: none; }
+
+.sf-pad { position: absolute; left: var(--wk-edge); bottom: calc(var(--wk-rail) + 76px); width: min(600px, 38cqw); padding: 9px 9px 4px; border-radius: 20px; }
+.wk:has(.sf-pad) .wk-hint { display: none; }
+.sf-map { position: relative; margin-left: 24px; height: clamp(110px, 21cqh, 220px); overflow: hidden; border-radius: 13px; background: linear-gradient(90deg, #6d5a7a5c, #3b5f986b 40%, #274b8a80 70%, #16305f8c); cursor: crosshair; touch-action: none; }
+.sf-map b { position: absolute; width: 38px; height: 38px; margin: -19px 0 0 -19px; background-size: 1300% 400%; opacity: .78; pointer-events: none; }
+.sf-map svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.sf-map polyline { fill: none; stroke: var(--wk-accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; opacity: .9; }
+.sf-map i { position: absolute; width: 26px; height: 26px; margin: -13px 0 0 -13px; border: 2.5px solid #fff; border-radius: 50%; background: color-mix(in srgb, var(--wk-accent) 62%, transparent); box-shadow: 0 2px 12px #020812cc, 0 0 0 6px #ffffff1f; pointer-events: none; }
+@media (prefers-reduced-motion: no-preference) { .sf-map:has(em) i { animation: sf-ask 1.7s ease-in-out infinite; } }
+@keyframes sf-ask { 50% { box-shadow: 0 2px 12px #020812cc, 0 0 0 13px #ffffff14; } }
+.sf-map em { position: absolute; margin: -15px 0 0 25px; padding: 0 12px; border-radius: 20px; background: #08111de0; font-size: 13px; font-style: normal; line-height: 30px; white-space: nowrap; pointer-events: none; }
+.sf-field { position: relative; }
+.sf-field > span { position: absolute; left: 0; width: 20px; color: var(--wk-soft); font-size: 12px; line-height: 1.2; text-align: center; }
+.sf-field:lang(en) .sf-map, .sf-field:lang(en) + .sf-scale { margin-left: 30px; }
+.sf-field > span:lang(en) { width: 26px; }
+.sf-wet { top: 7px; }
+.sf-dry { bottom: 7px; }
+.sf-scale { position: relative; height: 18px; margin: 3px 0 0 24px; color: var(--wk-soft); font-size: 12px; line-height: 18px; font-variant-numeric: tabular-nums; }
+.sf-scale span { position: absolute; transform: translateX(-50%); }
+.sf-scale span:first-child { transform: translateX(2px); }
+.sf-bar { display: flex; align-items: center; gap: 13px; height: 44px; font-size: 13px; }
+.wk .sf-bar .wk-round { width: 34px; height: 34px; background: #e7f2ff1c; color: var(--wk-accent); }
+.sf-life { flex: 1; height: 3px; border-radius: 3px; background: #a0b5d14d; }
+.sf-life b { display: block; height: 100%; border-radius: 3px; background: var(--wk-accent); }
+.sf-bar output { color: var(--wk-soft); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.wk .sf-wind { height: 34px; padding: 0 12px; gap: 7px; border-radius: 20px; font-size: 13px; }
+.wk .sf-wind[aria-pressed='true'] { background: #d2e5ff1c; color: var(--wk-accent); }
+
+@container (max-width: 1100px) { .sf-pad { width: 44cqw; } }
+@container (max-width: 720px) or (max-aspect-ratio: 9/10) {
+  .wk:has(.sf-stage) .wk-title.is-opening > p:not(.wk-kicker) { max-width: none; }
+  .sf-facts { gap: 4px 20px; }
+  .sf-facts dd { font-size: 19px; }
+  .wk:has(.sf-stage) .wk-title:not(.is-opening) .wk-actions { margin-top: 9px; gap: 4px 20px; }
+  .wk:has(.sf-pad) .wk-actions:lang(en) { gap: 4px 14px; font-size: 14px; }
+  .sf-pad { left: 50%; width: min(93cqw, 535px); transform: translateX(-50%); bottom: calc(var(--wk-rail) + 80px); }
+  .sf-map { height: clamp(104px, 16cqh, 150px); }
+  .sf-map b { width: 27px; height: 27px; margin: -13px 0 0 -13px; }
+  .wk:has(.sf-pad) :is(.wk-hint, .wk-tools) { display: none; }
+  .wk:has(.sf-pad) .wk-card { bottom: calc(var(--wk-rail) + 84px); z-index: 3; }
+}
+@container (max-height: 510px) and (orientation: landscape) {
+  .wk:has(.sf-facts) .wk-title { max-width: 28cqw; }
+  .wk:has(.sf-facts) .wk-actions { gap: 4px 12px; margin-top: 6px; }
+  .sf-facts > div { display: flex; align-items: baseline; gap: 8px; }
+  .sf-facts dd { font-size: 16px; }
+  .wk:has(.sf-pad) .wk-title { max-width: 40cqw; }
+  .sf-pad { left: 12px; bottom: 48px; width: 40cqw; padding: 6px 6px 0; transform: none; }
+  .sf-map { height: 84px; }
+  .sf-map b { width: 21px; height: 21px; margin: -10px 0 0 -10px; }
+  .sf-bar { height: 34px; gap: 8px; font-size: 12px; }
+  .wk .sf-bar .wk-round, .wk .sf-wind { height: 28px; }
+}

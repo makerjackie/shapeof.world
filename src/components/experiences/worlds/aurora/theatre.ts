@@ -6,7 +6,7 @@ import { Beach } from './beach'
 import { climb, fromMagnetic, toMagnetic, type Weather } from './curtain'
 import { Land, openHeights, spot } from './land'
 import { Outdoors, type Night } from './outdoors'
-import { edgeAt, frameOf, heightInSky, lean, midnight, ringWidth, sunAt, upAt } from './place'
+import { edgeAt, FOOT, frameOf, heightInSky, lean, midnight, ringWidth, sunAt, upAt } from './place'
 import { places, towns, type PlaceId } from './places'
 import { Space } from './space'
 import { Stage } from './stage'
@@ -152,7 +152,7 @@ export class Theatre {
     if (this.ready) stage.fade = Math.min(1, stage.fade + delta / 0.7)
     const burst = l.burst >= 0 && l.mode === 'look' ? burstAt(l.burst) : burstAt(-1)
     this.flow += (l.still ? 0.12 : 1.35 * burst.pace) * delta; if (!l.still) this.seconds += delta
-    this.eye = T.MathUtils.damp(this.eye, l.eye && l.mode === 'look' ? 1 : 0, 4, delta)
+    this.eye = T.MathUtils.damp(this.eye, l.eye && (l.mode === 'look' || l.mode === 'where') ? 1 : 0, 4, delta)
     stage.eye = this.eye; stage.gain = 1; stage.glowing = 1; u.uOne.value = 0; u.uRed.value = 1; u.uEnergy.value = 4
     if (l.mode === 'wind') return this.wind(delta)
 
@@ -167,14 +167,14 @@ export class Theatre {
       wild += 0.5 * burst.wild; spread += 0.22 * burst.wild; groups = [0.35 + 0.5 * burst.wild, 1, 0.5 + 0.4 * burst.wild]; night.power *= 1 + 0.18 * burst.power
     } else if (l.mode === 'where') {
       const p = places.find(x => x.id === l.place)!, up = upAt(p.lat, p.lon); kp = this.kp = l.still ? l.kp : T.MathUtils.damp(this.kp, l.kp, 5, delta)
-      const away = edgeAt(kp) - p.magnetic, top = heightInSky(away, 400), near = clamp((top - 4) / 60), fov = mix(narrow ? 58 : 46, 74, near), tilt = mix(narrow ? 15 : 11.5, 26, near)
+      const away = edgeAt(kp) - p.magnetic, top = heightInSky(away, 400), near = clamp((top - 4) / 60), fov = mix(narrow ? 45 : 30, 74, near), tilt = mix(narrow ? 7.8 : 5, 26, near)
       if (!this.aimed.fov || l.still) this.aimed = { fov, tilt }
       this.aimed.fov = T.MathUtils.damp(this.aimed.fov, fov, 2.4, delta); this.aimed.tilt = T.MathUtils.damp(this.aimed.tilt, tilt, 2.4, delta)
       this.stand(up, 0.06, 0, hand.yaw + (p.id === 'tromso' ? 330 : p.id === 'altay' ? 6 : -4), this.aimed.tilt + hand.pitch, this.aimed.fov / hand.zoom)
       time = nightFor(o.curtains.here); o.curtains.span = 320; night.skyline = p.look; night.city = p.city
       const force = kp / 9; wild = 0.35 + 0.6 * force; spread = 0.2 + 0.2 * force; night.power = 0.55 + 0.65 * force; groups = [0.45 + 0.55 * force, 1, 0.5 + 0.3 * force]
       // Far away only the faint red top is left, so the camera's shutter stays open longer.
-      u.uRed.value = mix(3.4, 1.1, near) * (0.5 + 0.5 * force)
+      u.uRed.value = mix(mix(3.4, 1.1, near) * (0.5 + 0.5 * force), 1, this.eye); shift = narrow ? 0 : 0.12
     } else {
       this.stand(upAt(spot.lat, spot.lon), 205, 760, 357 + hand.yaw, -1.2 + hand.pitch, (narrow ? 60 : 46) / hand.zoom)
       this.energy = l.still ? Math.log(l.energy) : T.MathUtils.damp(this.energy, Math.log(l.energy), 6, delta); const energy = Math.exp(this.energy)
@@ -188,6 +188,17 @@ export class Theatre {
     film({ view: o.view, live: l, night, weather: night.weather, stage, delta })
     o.frame(night); stage.show()
     if (l.mode === 'tune') this.heights(night.weather, hour)
+    if (l.mode === 'where') this.glows(edgeAt(kp) - places.find(x => x.id === l.place)!.magnetic)
+  }
+
+  /** Marks at the top of the red light and at the green, whether the green clears the horizon or not. */
+  private glows(away: number) {
+    const v = this.outdoors.view, level = v.ahead.clone().addScaledVector(v.up, -v.ahead.dot(v.up)).normalize(), top = heightInSky(away, 400), green = heightInSky(away, FOOT)
+    for (const [id, up] of [['red', top], ['green', green > 0 ? green : Math.min(green, -1.3)]] as const) {
+      const mark = this.marks.get(id); if (!mark) continue
+      const p = level.clone().multiplyScalar(Math.cos(up * RAD)).addScaledVector(v.up, Math.sin(up * RAD)), z = p.dot(v.ahead), at = (0.5 - (p.dot(v.over) / z / v.slope + v.shift.y) / 2) * this.tall
+      mark.style.transform = `translateY(${at.toFixed(1)}px)`; mark.style.visibility = top > 1 && up < 70 && z > 0 && at > this.tall * (this.narrow ? 0.575 : 0.12) && at < this.tall * 0.79 ? 'visible' : 'hidden'
+    }
   }
 
   /** Height marks beside the curtain. */

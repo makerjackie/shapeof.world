@@ -101,7 +101,7 @@ float outline(vec3 p, float lump, out float h, out float top, out float wet){
   top = mix(top, rim, core); cover = mix(cover, mix(cover,1.,grown), core);
   float inside = uWall + .1*h + .018*h*h;                        // sloping inner face of the eyewall
   float turn = atan(p.z,p.x);
-  inside += lump*1.5 + .55*sin(3.*turn + uSpin*3. + h*.25) + .28*sin(17.*turn + uSpin*17. - h*1.1 + lump*3.);
+  inside += lump*1.5 + .55*sin(3.*turn + uSpin*3. + h*.25) + .07*sin(17.*turn + uSpin*17. - h*1.1 + lump*3.);
   float eye = ss(inside-1.1, inside+1.5, r); float open = mix(1., eye, uEye);
   float roof = top + lump*mix(1.1,.35,ss(11.,14.5,top));
   float base = mix(5.4, max(top-2.6, 5.), ss(150.,430.,r)); base = min(base, max(.7, top-1.6));
@@ -182,6 +182,8 @@ void main(){
   float tallness = mix(1.,uTall,.75); float coarse = roomy ? .16 : clamp(span/float(uSteps)*1.7, .3*uTall, 3.4*uTall);
   float t = near+coarse*grain; vec3 light = vec3(0.); float through = 1., depthSum = 0., weight = 0.;
   vec3 sunLit = sunColor(8.,uSun.y)*uSunPower; bool fine = false; int hollow = 0; float before = coarse;
+  // Distance to the inner face of the eyewall across the open eye: enough steps must be left when the ray gets there.
+  float reach = 0.; if(roomy&&uEye>.3&&length(o.xz)<uWall+4.){ float flat_ = max(length(d.xz),1e-3), b = dot(o.xz,d.xz)/flat_, c = b*b-dot(o.xz,o.xz)+(uWall-1.5)*(uWall-1.5); if(c>0.) reach = min(far,(sqrt(c)-b)/flat_); }
   float p0 = mix(hg(mu,.78),hg(mu,-.22),.35), p1 = mix(hg(mu,.5),hg(mu,-.15),.4), p2 = mix(hg(mu,.25),.0796,.5);
   for(int i=0;i<uSteps;i++){
     if(t>far||through<.015) break;
@@ -193,7 +195,10 @@ void main(){
     // Rain falling out of the cut bands, lit by the warmth of the air it falls through.
     if(wet>0.&&uTint>0.){ float gone = 1.-exp(-wet*.075*uTint*dt); light += through*gone*vec3(.62,.30,.16)*.42; through *= 1.-gone; }
     if(uTint>0.){ float er = length(p.xz); light += through*vec3(1.,.36,.09)*uTint*uWarm*(1.-ss(uWall-1.,uWall+3.,er))*exp(-pow((h-7.)/4.5,2.))*dt*(den>.004?0.:1.); }
-    if(den<=.003){ hollow++; if(fine&&hollow<4) dt *= .35; else { fine = false; if(body<=0.) dt *= hollow>3?1.9:1.25; else dt *= .6; } before = dt; t += dt; continue; }
+    if(den<=.003){ hollow++; if(fine&&hollow<4) dt *= .35; else { fine = false; if(body<=0.) dt *= hollow>3?1.9:1.25; else dt *= .6; }
+      // Low rays cross ten kilometres of broken cloud first. Hurry when behind, or the wall ends in a gap above the sea; land on the wall, not in it.
+      if(reach>t) dt = max(dt, min(reach-t, dt*clamp((max(4.7-t,0.)*6.25+log(max(reach/max(t,4.7),1.))*30.)/max(float(uSteps-i)-34.,3.),1.,6.)));
+      before = dt; t += dt; continue; }
     // First touch: step back and walk the edge slowly, so outlines stay crisp.
     if(!fine){ fine = true; hollow = 0; t = max(near,t-before*.85); t += before*.16*grain; before *= .16; continue; }
     hollow = 0; float solid = 1.-through;

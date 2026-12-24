@@ -18,6 +18,9 @@
 .aur-height { position: absolute; right: calc(var(--wk-edge) + 6px); top: 0; visibility: hidden; margin-top: -8px; font-size: 13px; line-height: 16px; white-space: nowrap; color: #dbe6ee; text-shadow: 0 0 6px #000; font-variant-numeric: tabular-nums; }
 .aur-height i { position: absolute; right: calc(100% + 10px); top: 8px; width: 46cqw; height: 1px; background: linear-gradient(270deg, #dcefff66, #dcefff14 70%, transparent); }
 
+.aur-glow { position: absolute; right: calc(var(--wk-edge) + 6px); top: 0; visibility: hidden; margin-top: -8px; font-size: 13px; line-height: 16px; white-space: nowrap; color: #eef3f7; text-shadow: 0 0 5px #000, 0 0 10px #000; font-variant-numeric: tabular-nums; }
+.aur-glow i { position: absolute; right: calc(100% + 10px); top: 8px; width: 13cqw; height: 1px; background: linear-gradient(270deg, #ffffffa0, #fff0); }
+
 .aur-ruler { position: absolute; right: calc(var(--wk-edge) + 4px); top: 21cqh; height: 46cqh; width: 5px; border-radius: 4px; background: #d5e6ff2e; }
 .aur-ruler i { position: absolute; left: 0; width: 100%; }
 .aur-ruler .is-red { border-radius: 4px 4px 0 0; background: linear-gradient(0deg, #ff4d5e, #ff4d5e33); }
@@ -50,9 +53,10 @@
   .wk:has(.aur-stage):has(.wk-tabs) .wk-title { top: calc(var(--wk-top) + 62px); }
   .aur-ruler { right: 18px; top: auto; bottom: calc(var(--wk-rail) + 168px); height: 27cqh; }
   .aur-ruler span { font-size: 11px; }
-  .aur-section svg { width: 178px; }
+  .aur-section { flex: 0 0 160px; }
+  .aur-section svg { width: 160px; }
   .aur-section figcaption { font-size: 11px; }
-  .aur-height { right: 14px; font-size: 12px; }
+  .aur-height, .aur-glow { right: 14px; font-size: 12px; }
 }
 @container (max-height: 510px) and (orientation: landscape) {
   .wk:has(.aur-facts) .wk-title { max-width: 29cqw; }
