@@ -37,8 +37,8 @@
   },
   {
     "id": "moon-pixel",
-    "title": "如果月球只有一个像素？",
-    "titleEn": "What if the moon only has one pixel?",
+    "title": "太阳系有多空？",
+    "titleEn": "How empty is the solar system?",
     "poster": "/assets/posters/thumb/moon-pixel.webp"
   },
   {
@@ -163,8 +163,8 @@
   },
   {
     "id": "photon",
-    "title": "光子，一次一粒",
-    "titleEn": "Photons, one at a time",
+    "title": "双缝实验，一次一个光子",
+    "titleEn": "The double slit, one photon at a time",
     "poster": "/assets/posters/thumb/photon.webp"
   },
   {

@@ -13,7 +13,7 @@ export default {
   posterPosition: '50% 50%',
   question: '没得过的流感，身体怎么认得出来？',
   hook: '拿着一小块流感病毒，在挤满 T 细胞的淋巴结里一个个去碰，直到碰见认得它的那一个，再看它一个变两个、两个变四个，挤满整个画面。还能看白细胞从血管缝里挤出去，看 T 细胞贴一下就让染病的细胞自己散掉，看抗体粘满病毒，再按天拖着走完一场流感。',
-  payoff: '认得它的细胞早就在你身体里，形状是随机拼出来的，几万到上百万个里才有一个。难的是先找到它，再让它变成一支军队，这要花大约一个星期。发烧和酸痛大多是身体自己拉的警报。得过一次或打过疫苗，留下的细胞能让下一次快好几天。病毒和受体由测出来的蛋白质结构拼成；十四天的曲线是按论文里的速度算的简单模型，颜色是示意。',
+  payoff: '认得它的细胞早就在你身体里，形状是随机拼出来的，几千到上百万个里才有一个。难的是先找到它，再让它变成一支军队，这要花大约一个星期。发烧和酸痛大多是身体自己拉的警报。得过一次或打过疫苗，留下的细胞能让下一次快好几天。病毒和受体由测出来的蛋白质结构拼成；十四天的曲线是按论文里的速度算的简单模型，颜色是示意。',
   topicLabel: '免疫',
   translations: {
     en: {
@@ -23,7 +23,7 @@ export default {
       posterSource: 'Modelled on published measurements and protein structures · colours illustrative',
       question: 'How does your body recognise a flu it has never met?',
       hook: 'Carry a piece of flu virus through a lymph node packed with T cells and touch them one by one until you meet the one that knows it. Then watch it become two, four and more until it fills the picture. You can also follow a white blood cell squeezing out of a vessel, see a T cell make an infected cell fall apart with a single touch, cover a virus in antibodies, and drag through a whole flu day by day.',
-      payoff: 'The cells that know it were in your body all along. Their shapes are put together at random, and only one in many thousands, or even a million, fits. The hard part is finding that cell and turning it into an army, which takes about a week. Most of the fever and aching is the alarm your own body raises. After one flu, or a vaccine, the cells that stay behind make the next time days quicker. The virus and the receptors are put together from measured protein structures. The fourteen-day curves come from a simple model that uses published rates, and the colours are illustrative.',
+      payoff: 'The cells that know it were in your body all along. Their shapes are put together at random, and only one in several thousand, or even in a million, fits. The hard part is finding that cell and turning it into an army, which takes about a week. Most of the fever and aching is the alarm your own body raises. After one flu, or a vaccine, the cells that stay behind make the next time days quicker. The virus and the receptors are put together from measured protein structures. The fourteen-day curves come from a simple model that uses published rates, and the colours are illustrative.',
       topicLabel: 'Immunity',
     },
   },

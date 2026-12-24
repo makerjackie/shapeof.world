@@ -24,6 +24,36 @@ export type ChangelogRelease = {
 
 export const changelogReleases: readonly ChangelogRelease[] = [
   {
+    id: '2026-12-24-solar-system-empty',
+    date: '2026-12-24',
+    title: '重做：开上「太阳系高速」，途中无服务区',
+    titleEn: 'Rebuilt: the solar system highway, no services ahead',
+    body: '骑着一束光离开太阳，一秒过一根路桩，8 分 19 秒才到地球。嫌慢就划一下，飞过几亿公里。再把七颗行星一颗颗塞进地球和月球之间，最后把太阳缩成一只篮球：地球是 26 米外的一粒芝麻，最近的恒星在另一座城市。',
+    bodyEn: 'Ride a beam of light out of the Sun, one roadside post a second, and Earth is still 8 minutes 19 seconds away. Too slow? Swipe to leap hundreds of millions of kilometres. Then squeeze seven planets between the Earth and the Moon, and shrink the Sun to a basketball: Earth becomes a sesame seed 26 metres off, and the nearest star is in another city.',
+    worldIds: ['moon-pixel'],
+    majorUpdateWorldIds: ['moon-pixel'],
+  },
+  {
+    id: '2026-12-24-light-speed',
+    date: '2026-12-24',
+    title: '重做：坐上飞船，去追一束光',
+    titleEn: 'Rebuilt: board a ship and chase a beam of light',
+    body: '把油门推到光速的 99%，整条银河挤到正前方，变蓝变亮，窗台上的两只钟越走越不一样。打开前灯，那束光照样以光速离开你。飞去银河系中心再回家，你老了 40 岁，地球过了五万三千年。',
+    bodyEn: 'Push the throttle to 99% of light speed: the whole Milky Way crowds into the window ahead, bluer and brighter, and the two clocks on the sill drift apart. Switch on the headlight and it still leaves you at the speed of light. Fly to the centre of the Galaxy and back: you are 40 years older, and Earth has lived through 53,000.',
+    worldIds: ['light-speed'],
+    majorUpdateWorldIds: ['light-speed'],
+  },
+  {
+    id: '2026-12-24-double-slit',
+    date: '2026-12-24',
+    title: '重做：光子怎么知道该排成条纹',
+    titleEn: 'Rebuilt: how does a photon know where the stripes go?',
+    body: '光子一个一个落下来，落在哪没准，攒多了却自己排成条纹。堵上一条缝，光少了一半，原来黑的地方反而亮了。再放个探测器查它走哪条，条纹就没了，没人看也回不来。',
+    bodyEn: 'Photons land one at a time, anywhere they like, and still pile up into stripes. Cover one slit: half the light is gone, yet the dark places light up. Add a detector to see which way each one went and the stripes vanish, whether or not anyone looks.',
+    worldIds: ['photon'],
+    majorUpdateWorldIds: ['photon'],
+  },
+  {
     id: '2026-12-24-three-suns',
     date: '2026-12-24',
     title: '三体重做：头顶有三个太阳',

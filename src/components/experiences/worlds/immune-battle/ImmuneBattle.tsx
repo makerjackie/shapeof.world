@@ -65,7 +65,7 @@ export function ImmuneBattle({ controls }: { controls: ExperienceControls }) {
 
       {!opening && live === 'node' && node && <>
         {node.phase === 'search' && (node.run === 'first'
-          ? <WorldTitle title={tx('拿着碎片，一个个碰')} text={tx('绿点是流感病毒的碎片。每个 T 细胞只认一种形状，几万到上百万个里，才有一个认得它。')} />
+          ? <WorldTitle title={tx('拿着碎片，一个个碰')} text={tx('绿点是流感病毒的碎片。每个 T 细胞只认一种形状，几千到上百万个里，才有一个认得它。')} />
           : <WorldTitle title={tx('同一种病毒又来了')} text={tx('这次不用从头找。金色的都认得它，随手一碰就中。')} />)}
         {node.phase === 'search' && <Readout rows={[[tx('碰过'), String(node.touched)]]} />}
         {node.phase === 'found' && <WorldTitle title={tx('就是它')} text={node.run === 'first' ? tx('你只碰了一百来个，是我们帮了忙。没有谁照着病毒把它造出来，它的形状是早就随机拼好的。') : tx('一下就找到了。它们早就准备好，马上就能分裂。')}><Action primary icon={ArrowsSplit} onClick={() => control.current.node?.divide()}>{tx('让它分裂')}</Action></WorldTitle>}

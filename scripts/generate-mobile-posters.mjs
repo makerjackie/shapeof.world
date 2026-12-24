@@ -32,7 +32,7 @@ const sourceOverrides = {
   'standard-model': resolve(root, 'scripts/poster-sources/standard-model-mobile.webp'),
   // 竖屏独立取景：保留雪花六个分枝和霜粒，横版裁切会截断冰枝。
   'snowflake-journey': resolve(root, 'scripts/poster-sources/snowflake-journey-mobile.webp'),
-  // 竖屏独立取景：保留未来与过去光锥，避免横版裁切截断边界。
+  // 竖屏独立取景：舷窗、两只钟和小苗同框，横版裁切会切掉窗边。
   'light-speed': resolve(root, 'scripts/poster-sources/light-speed-mobile.webp'),
   // 竖屏独立取景：琴头、琴颈、音孔与扩散的声波同框，横版母图居中裁切会切掉琴身两侧。
   ukulele: resolve(root, 'scripts/poster-sources/ukulele-mobile.webp'),
