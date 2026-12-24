@@ -1,10 +1,11 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { decodeShareState, encodeShareState, readNumber } from '~/lib/share-state'
 import answers from './answers.json'
 import { CARDS, written } from './classroom'
 import { countSoFar, NUMBERS, openNet, openSchool, order, ranked, readyThree, readyTwo, think, THREE } from './model'
-import { closing, digits, letterA, scribble, sheetOf, three } from './strokes'
+import { closing, digits, letterA, openSheet, packSheet, scribble, sheetOf, three } from './strokes'
 
 const file = (name: string) => { const b = readFileSync(resolve(process.cwd(), 'src/components/experiences/worlds/cnn-vision/art', name)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer }
 const net = openNet(file('net.bin')), say = (sheet: Float32Array) => think(net, sheet), first = (sheet: Float32Array) => ranked(say(sheet).shares)[0]
@@ -30,6 +31,15 @@ describe('the network in the browser', () => {
   it('never says it does not know: a letter gets a confident digit, a blank sheet an even spread', () => {
     const a = say(sheetOf(letterA)); expect(ranked(a.shares)[0]).toBe(4); expect(Math.max(...a.shares)).toBeGreaterThan(0.9); expect(a.shares.reduce((s, v) => s + v)).toBeCloseTo(1, 5)
     expect(Math.max(...say(new Float32Array(784)).shares)).toBeLessThan(0.15)
+  })
+})
+
+describe('a drawing in a link', () => {
+  it('fits, comes back whole and still reads the same', () => {
+    for (let k = 0; k < 40; k++) {
+      const sheet = scribble(k % 10, 900 + k), numbers = packSheet(sheet), link = decodeShareState(encodeShareState({ mode: 'write', ...Object.fromEntries(numbers.flatMap((n, i) => n ? [[`c${i}`, n]] : [])) }))
+      const back = openSheet(numbers.map((_, i) => readNumber(link, `c${i}`, 0, { min: 0, max: 2 ** 36 - 1 }))); expect(packSheet(back)).toEqual(numbers); expect(first(back)).toBe(first(sheet))
+    }
   })
 })
 

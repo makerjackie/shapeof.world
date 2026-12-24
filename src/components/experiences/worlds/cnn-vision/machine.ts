@@ -53,7 +53,7 @@ class Keys {
       vertexShader: /* glsl */`attribute vec4 iKey; varying vec3 vNormal, vWorld; varying vec2 vFace; varying float vShare, vDigit; void main() { vShare = iKey.z; vDigit = iKey.w; vFace = position.xy; vec4 w = modelMatrix * vec4(position + vec3(iKey.xy, .3 + 1.9 * iKey.z), 1.); vWorld = w.xyz; vNormal = mat3(modelMatrix) * normal; gl_Position = projectionMatrix * viewMatrix * w; }`,
       fragmentShader: /* glsl */`uniform sampler2D uDigits; uniform vec3 uGold; uniform float uDim; varying vec3 vNormal, vWorld; varying vec2 vFace; varying float vShare, vDigit; ${lit}
 void main() {
-  vec3 n = normalize(vNormal); vec2 uv = vFace / 2.05 + .5; float ink = n.z > .9 && uv.x > 0. && uv.x < 1. ? texture2D(uDigits, vec2((vDigit + uv.x) / 10., uv.y)).r : 0.;
+  vec3 n = normalize(vNormal); vec2 uv = vFace / 2.05 + .5; float ink = texture2D(uDigits, vec2((floor(vDigit + .5) + clamp(uv.x, .03, .97)) / 10., clamp(uv.y, .01, .99))).r * smoothstep(.8, .95, n.z);
   float s = smoothstep(.02, .7, vShare); vec3 low = vec3(.05, .064, .088), body = mix(low, uGold * .85, s), mark = mix(vec3(.42, .46, .52), vec3(.03, .02, .01), smoothstep(.12, .3, vShare));
   vec3 c = shine(mix(body, mark, ink), n, normalize(cameraPosition - vWorld), 1., 1., 1.); c += body * s * (1. - ink) * .9; gl_FragColor = vec4(c * uDim, 1.);
 }`,
@@ -152,8 +152,15 @@ export class Machine {
     a.applyMatrix4(inverse)
     for (let k = 0; k < ONE; k++) { const b = this.maps[0].group.localToWorld(this.spot(this.maps[0], k, x, y, 0.2)).applyMatrix4(inverse); this.threads.from.setXYZ(k, a.x, a.y, a.z); this.threads.to.setXYZW(k, b.x, b.y, b.z, Math.min(1, this.thought.one[k * STEPS + cell] / this.full[0][k])) }
     this.threads.from.needsUpdate = this.threads.to.needsUpdate = true; this.threads.material.uniforms.uPower.value = power
+    // The patch under the window rises a little and catches its light.
+    const { goal, rgb } = this.sheet, u = Math.round(x), v = Math.floor(y)
+    for (let j = Math.max(0, v - 2); j <= Math.min(SIDE - 1, v + 2); j++) for (let i = Math.max(0, u - 2); i <= Math.min(SIDE - 1, u + 2); i++) { const c = j * SIDE + i, m = 0.55 * (1 - goal[c]); rgb[c * 3] = rgb[c * 3] * (1 - m) + gold.r * m; rgb[c * 3 + 1] = rgb[c * 3 + 1] * (1 - m) + gold.g * m; rgb[c * 3 + 2] = rgb[c * 3 + 2] * (1 - m) + gold.b * m; goal[c] = 0.16 + 0.9 * goal[c] }
   }
 
-  step(delta: number, now = false) { this.sheet.step(delta, now); for (const b of this.maps) b.step(delta, now); this.cells.texture.needsUpdate = true; this.keys.step(delta, now) }
+  /** Returns true while anything still moves. */
+  step(delta: number, now = false) {
+    let busy = this.sheet.step(delta, now); for (const b of this.maps) if (b.step(delta, now)) busy = true
+    this.cells.texture.needsUpdate = true; this.keys.step(delta, now); return busy || this.keys.level.some((v, d) => Math.abs(v - this.keys.goal[d]) > 0.001)
+  }
   dispose() { this.sheet.dispose(); this.maps.forEach(b => b.dispose()); this.keys.dispose(); this.threads.dispose(); this.cells.texture.dispose(); this.parts.forEach(p => p.dispose()) }
 }

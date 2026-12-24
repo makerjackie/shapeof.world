@@ -16,6 +16,7 @@
 .dg-votes { display: flex; align-items: flex-end; gap: 26px; margin-top: 24px; }
 .dg-answer b { display: block; color: var(--wk-accent); font: 640 118px/.84 Inter, var(--wk-font); letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
 .dg-answer span { display: block; margin-top: 14px; color: var(--wk-ink); font: 560 17px/1 Inter, var(--wk-font); font-variant-numeric: tabular-nums; }
+.dg-later { visibility: hidden; }
 .dg-votes ol { display: flex; gap: 5px; margin: 0; padding: 0; list-style: none; }
 .dg-votes li { display: grid; gap: 7px; width: 16px; color: var(--wk-soft); font: 500 12px/1 Inter, var(--wk-font); text-align: center; }
 .dg-votes li i { display: block; height: 92px; border-radius: 3px; background: #7f91ab; transform-origin: bottom; transition: transform .18s ease-out; }
@@ -38,6 +39,7 @@
   .dg-votes li i { height: 46px; }
   .wk:has(.wk-card) :is(.wk-title > p, .dg-facts) { display: none; }
   .wk .dg-now { gap: 9px; font-size: 13px; }
+  .is-opening .wk-actions { gap: 8px 20px; }
   .dg-map { display: flex; justify-content: center; }
   .dg-pattern { width: 108px; }
   .dg-bits { grid-template-columns: repeat(6, 1fr); width: 100%; }

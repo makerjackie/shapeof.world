@@ -48,8 +48,8 @@ void main() { float a = iState.y * 6.2831853, c = cos(a), s = sin(a); vec3 p = p
 void main() {
   vec3 n = normalize(vNormal); float right = vCard.z; vec3 paper = mix(vec3(.23, .20, .19), vec3(.66, .61, .51), right), c = paper;
   float ink = 0., mark = 0.;
-  vec2 q = vec2(vFace.x / .84 + .5, (vFace.y - .14) / .84 + .5); if (q.x > .02 && q.x < .98 && q.y > .02 && q.y < .98) ink = smoothstep(.2, .75, texture2D(uPictures, (vCard.xy + vec2(q.x, 1. - q.y)) / vec2(8., 6.)).r);
-  vec2 m = vec2(vFace.x / .32 + .5, (vFace.y + .40) / .32 + .5); if (vCard.w > -.5 && m.x > 0. && m.x < 1. && m.y > 0. && m.y < 1.) mark = texture2D(uDigits, vec2((vCard.w + m.x) / 10., m.y)).r;
+  vec2 q = vec2(vFace.x / .84 + .5, (vFace.y - .14) / .84 + .5); q = clamp(q, .02, .98); ink = smoothstep(.2, .75, texture2D(uPictures, (floor(vCard.xy + .5) + vec2(q.x, 1. - q.y)) / vec2(8., 6.)).r);
+  vec2 m = vec2(vFace.x / .32 + .5, (vFace.y + .40) / .32 + .5); mark = texture2D(uDigits, vec2((floor(vCard.w + .5) + clamp(m.x, .04, .96)) / 10., clamp(m.y, .01, .99))).r * step(-.5, vCard.w);
   float band = smoothstep(-.262, -.272, vFace.y); vec3 said = mix(vec3(.52, .035, .03), vec3(.03, .30, .12), right);
   c = mix(c, vec3(.022, .02, .026), ink * (1. - band)); c = mix(c, said, band); c = mix(c, vec3(.95), mark * band);
   gl_FragColor = vec4(shine(c, n, normalize(cameraPosition - vWorld), 1., 1., .5) + said * band * .22, 1.);
@@ -74,21 +74,22 @@ void main() {
     this.slabs.position.set(narrow ? 0 : this.size.wall[0] + 0.75 + 1.5 * s, narrow ? -this.size.wall[1] - 0.35 - 0.5 * s * k : 0, 0)
   }
   /** Goes to snapshot `at`, which may lie between two; the cards are asked again one after the other. */
-  attend(at: number, delta: number, now: boolean) {
+  attend(at: number, delta: number, now: boolean): boolean {
     const { nets } = this.school, i = Math.min(nets.length - 1, Math.floor(at + 1e-6)), next = nets[Math.min(nets.length - 1, i + 1)], t = at - i, p = this.patterns
     for (let k = 0; k < ONE; k++) {
       let most = 0.28, x = 0, y = 0; const w = Array.from({ length: 25 }, (_, c) => { const v = nets[i].one.weights[k * 25 + c] * (1 - t) + next.one.weights[k * 25 + c] * t; most = Math.max(most, Math.abs(v)); x += v * ((c % 5) - 2); y += v * (Math.floor(c / 5) - 2); return v })
       const colour = glaze(0.78, 0.13, edgeHue(x, y)); w.forEach((v, c) => { p.goal[k * 25 + c] = Math.max(0, 0.3 + (0.7 * v) / most); p.rgb.set(v > 0 ? colour.map(q => q * (0.25 + (0.75 * v) / most)) : [0.04, 0.055, 0.09], (k * 25 + c) * 3) })
     }
-    p.step(delta, now); this.cells.texture.needsUpdate = true
+    let busy = p.step(delta, now); this.cells.texture.needsUpdate = true
     if (i !== this.snapshot) { this.snapshot = i; this.waiting = CARDS }
     for (let n = now ? CARDS : 5; n > 0 && this.waiting > 0; n--) { const c = CARDS - this.waiting--; this.ask(nets[i], c) }
     const state = this.state.array as Float32Array, k = now ? 1 : 1 - Math.exp(-7 * delta)
     for (let c = 0; c < CARDS; c++) {
       this.shown[c] += (this.turn[c] - this.shown[c]) * (now ? 1 : 1 - Math.exp(-6 * delta)); if (this.turn[c] - this.shown[c] < 0.002) this.shown[c] = this.turn[c] = 0
       this.rise[c] += ((this.guess[c] === written[c] ? 1 : 0) - this.rise[c]) * k; state.set([this.rise[c], this.shown[c], this.guess[c]], c * 3)
+      if (this.turn[c] || (this.rise[c] > 0.002 && this.rise[c] < 0.998)) busy = true
     }
-    this.state.needsUpdate = true
+    this.state.needsUpdate = true; return busy || this.waiting > 0
   }
   private ask(net: Net, c: number) {
     think(net, this.sheets[c], this.thought); const said = ranked(this.thought.shares)[0]

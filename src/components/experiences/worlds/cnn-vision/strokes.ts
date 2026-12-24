@@ -95,6 +95,14 @@ export function sheetOf(drawing: Drawing, pen = 1.35, move?: (x: number, y: numb
   return sheet
 }
 
+/** How a drawing travels in a link: 22 numbers of 36 cells each, ink or no ink. */
+export function packSheet(sheet: Float32Array) { return Array.from({ length: 22 }, (_, k) => { let n = 0; for (let i = 35; i >= 0; i--) n = n * 2 + ((sheet[k * 36 + i] ?? 0) > 0.45 ? 1 : 0); return n }) }
+/** The link only knows black and white; a little grey at the rim makes it look written again. */
+export function openSheet(numbers: readonly number[]) {
+  const on = new Float32Array(SIDE * SIDE); numbers.forEach((n, k) => { let v = n; for (let i = 0; i < 36; i++) { if (k * 36 + i < on.length) on[k * 36 + i] = v % 2; v = Math.floor(v / 2) } })
+  return on.map((v, i) => { const x = i % SIDE; return v || Math.min(0.3, 0.12 * ((x > 0 ? on[i - 1] : 0) + (x < SIDE - 1 ? on[i + 1] : 0) + (on[i - SIDE] ?? 0) + (on[i + SIDE] ?? 0))) })
+}
+
 export function dice(seed: number) { let s = seed >>> 0; return () => { s = (s + 0x6d2b79f5) >>> 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296 } }
 
 /** The same digit in another hand: slanted, wider, shaky, thicker. */

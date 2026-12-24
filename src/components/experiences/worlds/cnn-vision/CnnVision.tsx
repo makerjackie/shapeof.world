@@ -11,7 +11,7 @@ import net from './art/net.bin?url'
 import school from './art/school.bin?url'
 import { favourites, ONE, reach, THREE, TWO, type Favourite } from './model'
 import { STEPS } from './machine'
-import { scribble, SIDE } from './strokes'
+import { openSheet, packSheet, scribble, SIDE } from './strokes'
 import { sceneSeconds, still, Theatre, type Live, type ModeId, type Preset } from './theatre'
 import { edges, layerWords, lessonWords, presets } from './words'
 import './styles/CnnVision.css'
@@ -33,7 +33,7 @@ export function CnnVision({ controls }: { controls: ExperienceControls }) {
 
   const host = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), theatre = useRef<Theatre | null>(null), [broken, setBroken] = useState(false)
   useShareCapture(useCallback(() => theatre.current?.snapshot() ?? null, []))
-  const packed = useMemo(() => ui.mode === 'write' && !ui.preset && seen.written ? Object.fromEntries((theatre.current?.pack() ?? []).flatMap((n, i) => n ? [[cellKeys[i], n]] : [])) : {}, [ui.mode, ui.preset, seen.written, seen.drawn])
+  const packed = useMemo(() => ui.mode === 'write' && !ui.preset && seen.written ? Object.fromEntries((theatre.current ? packSheet(theatre.current.ink) : []).flatMap((n, i) => n ? [[cellKeys[i], n]] : [])) : {}, [ui.mode, ui.preset, seen.written, seen.drawn])
   useShareableState({ state: { mode: ui.mode, ...(ui.mode === 'write' ? (ui.preset ? { put: ui.preset } : packed) : ui.mode === 'layers' ? { layer: String(ui.layer), ...(ui.pick >= 0 ? { pick: ui.pick } : {}) } : ui.mode === 'learn' ? { lesson: Math.round(ui.lesson * 500) / 500 } : {}) } })
 
   const told = useRef(0)
@@ -49,7 +49,7 @@ export function CnnVision({ controls }: { controls: ExperienceControls }) {
     let t: Theatre
     try { t = theatre.current = new Theatre(canvas.current!, host.current!, { net, school }, live.current) } catch { setBroken(true); return }
     t.onTick = tick; t.onTouch = () => { if (live.current.preset) change({ preset: null }); setSeen(old => ({ ...old, written: true, drawn: old.drawn + 1 })) }; t.onPick = pick => change({ pick: pick === live.current.pick ? -1 : pick })
-    if (live.current.mode === 'write') { const put = readOption(incoming, 'put', PRESETS, 'blank' as Preset), cells = cellKeys.map(k => Math.round(readNumber(incoming, k, 0, { min: 0, max: FULL }))); if (incoming.put) { live.current.preset = put; t.put(put); change({}) } else if (cells.some(Boolean)) t.unpack(cells) }
+    if (live.current.mode === 'write') { const put = readOption(incoming, 'put', PRESETS, 'blank' as Preset), cells = cellKeys.map(k => Math.round(readNumber(incoming, k, 0, { min: 0, max: FULL }))); if (incoming.put) { live.current.preset = put; t.put(put); change({}) } else if (cells.some(Boolean)) t.lay(openSheet(cells)) }
     return () => { t.dispose(); theatre.current = null }
   }, [tick, change, incoming])
 
@@ -100,7 +100,8 @@ export function CnnVision({ controls }: { controls: ExperienceControls }) {
       <>
         <Tabs label={tx('放一张上去')} value={(ui.preset ?? '') as Preset} onChange={put} tabs={presets.map(x => ({ id: x.id, label: tx(x.tab) }))} />
         <WorldTitle title={title} text={tx(empty ? '在板上写，0 到 9 随便哪个。写大一点，边写边看它怎么猜。' : preset ? preset.text : '它只有十个答案，没有「不认识」这一项。写个字母、画只猫试试。')}>
-          {!empty && <Votes shares={seen.shares} best={best[0]} label={tx('十个数字各得了多少票')} percent={percent} />}
+          {/* An empty sheet keeps the place of the votes free, so the board stays put after the first stroke. */}
+          <div className={empty ? 'dg-later' : undefined}><Votes shares={empty ? Array(10).fill(0) : seen.shares} best={best[0]} label={tx('十个数字各得了多少票')} percent={percent} /></div>
         </WorldTitle>
       </>
     )

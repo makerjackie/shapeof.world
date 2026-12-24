@@ -31,9 +31,9 @@ type Pen = { x: number; y: number; draw: boolean; wait: number; slow: number }
 const mix = (a: number, b: number, t: number) => a + (b - a) * t, clamp = (x: number, a = 0, b = 1) => Math.max(a, Math.min(b, x)), RAD = Math.PI / 180
 
 /** Slab `i` counted from the one in front: back, up and to the right. Slabs already passed slide out of the way. */
-function stand(i: number, narrow: boolean) { return i >= 0 ? narrow ? new T.Vector3(4.6 * i, 5.4 * i, -8 * i) : new T.Vector3(9.6 * i, 2.5 * i, -8.2 * i) : new T.Vector3(narrow ? -15 : -13, narrow ? -2 : -6, 12).multiplyScalar(-i) }
+function stand(i: number, narrow: boolean) { return i >= 0 ? narrow ? new T.Vector3(4.6 * i, 5.4 * i, -8 * i) : new T.Vector3(9.6 * i + (i > 3 ? 3 * (i - 3) : 0), 2.5 * i, -8.2 * i) : new T.Vector3(narrow ? -15 : -13, narrow ? -2 : -6, 12).multiplyScalar(-i) }
 /** Slabs further back are darker where words lie over them. */
-const light = (i: number, narrow: boolean, mode: ModeId) => i <= 0 ? 1 : narrow ? (mode === 'look' ? [0.42, 0.26, 0.22, 0.4] : [0.2, 0.13, 0.1, 0.1])[i - 1] : mode === 'look' ? 1 : [0.8, 0.6, 0.5, 0.6][i - 1]
+const light = (i: number, narrow: boolean, mode: ModeId) => i <= 0 ? 1 : narrow ? (mode === 'look' ? [0.3, 0.22, 0.2, 0.4] : [0.2, 0.13, 0.1, 0.1])[i - 1] : mode === 'look' ? 1 : [0.8, 0.6, 0.5, 0.6][i - 1]
 const corners = (x: number, y: number, at = new T.Vector3()) => [-1, 1].flatMap(a => [-1, 1].map(b => new T.Vector3(a * x, b * y, 0.4).add(at)))
 const HALF = HIGH / 2 + 0.3
 
@@ -79,6 +79,8 @@ export class Theatre {
   private fading = 0
   private watch: ResizeObserver
   private seconds = 0
+  private seen = ''
+  private idle = 0
   private dims = [1, 1, 1, 1, 1]
   private stopHands: () => void
 
@@ -131,14 +133,8 @@ export class Theatre {
     }
     this.spare = this.queue.length ? Math.min(0, left) : 0; if (!this.queue.length && this.pen && !this.drawing) this.pen = null
   }
-  /** Thirty-six cells in each number, enough of them for the whole sheet: how a drawing travels in a link. */
-  pack() { return Array.from({ length: 22 }, (_, k) => { let n = 0; for (let i = 35; i >= 0; i--) n = n * 2 + (this.ink[k * 36 + i] > 0.45 ? 1 : 0); return n }) }
-  unpack(numbers: readonly number[]) {
-    const on = new Float32Array(STEPS); numbers.forEach((n, k) => { let v = n; for (let i = 0; i < 36; i++) { if (k * 36 + i < STEPS) on[k * 36 + i] = v % 2; v = Math.floor(v / 2) } })
-    // The link only knows black and white; a little grey at the rim makes it look written again.
-    for (let i = 0; i < STEPS; i++) { const x = i % SIDE, y = Math.floor(i / SIDE), near = (x > 0 ? on[i - 1] : 0) + (x < SIDE - 1 ? on[i + 1] : 0) + (y > 0 ? on[i - SIDE] : 0) + (y < SIDE - 1 ? on[i + SIDE] : 0); this.ink[i] = on[i] ? 1 : near * 0.12 }
-    this.written = on.some(v => v > 0); this.dirty = true
-  }
+  /** Puts a finished drawing on the sheet, for example one that came with a link. */
+  lay(sheet: Float32Array) { this.ink.set(sheet); this.written = true; this.dirty = true }
 
   /** One round of the show: a three is written, looked at piece by piece, then named. Every round is a three in another hand. */
   private perform(m: Machine, delta: number) {
@@ -153,12 +149,29 @@ export class Theatre {
     m.reveal(this.ink, end < 1 ? 0 : step); m.look(step, step > 0 && step < STEPS ? 1 : 0)
   }
 
+  /** The part of the picture that no words, strip, card or bar covers, however long the words are in this language. */
+  private free = { left: 0, right: 1, top: 0.12, bottom: 0.85 }
+  private measured = 0
+  private kept = ''
+  private measure(delta: number) {
+    this.measured -= delta; if (this.drawing || (this.measured > 0 && this.placed)) return; this.measured = 0.15; const page = this.host.parentElement, box = this.host.getBoundingClientRect(); if (!page || !box.height) return
+    const find = (name: string) => { const r = page.querySelector(name)?.getBoundingClientRect(); return r?.height ? r : undefined }, y = (v: number) => (v - box.top) / box.height, x = (v: number) => (v - box.left) / box.width
+    const words = find('.wk-title'), card = find('.wk-card'), bar = find('.wk-transport') ?? find('.wk-modes'), strip = find('.wk-tabs'), gap = 12 / box.height
+    const was = this.free
+    if (this.narrow) { const below = card ?? find('.wk-transport'); this.free = { left: 0, right: 1, top: words ? Math.min(0.6, y(words.bottom) + gap) : 0.12, bottom: below ? y(below.top) - gap : 0.848 } }
+    else this.free = { left: words ? Math.min(0.42, x(words.right) + 0.008) : 0, right: card ? x(card.left) - 0.012 : 1, top: strip ? y(strip.bottom) + gap : 0, bottom: bar ? y(bar.top) - gap : 1 }
+    // The words change with every stroke; the board must not wander under the pen because of that.
+    const at = `${this.live.mode} ${box.width} ${box.height}`; if (at === this.kept && this.live.mode === 'write') this.free = { left: Math.max(was.left, this.free.left), right: this.free.right, top: Math.max(was.top, this.free.top), bottom: this.free.bottom }
+    this.kept = at
+  }
+
   private view(): View {
+    const { left, right, top, bottom } = this.free, room = (l: number, r: number, t: number, b: number): View['room'] => [Math.max(l, left), Math.min(r, right), Math.max(t, top), Math.min(b, bottom)]
     const n = this.narrow, l = this.live, slab = (i: number) => corners(HALF, HALF, stand(i, n))
-    if (l.mode === 'learn') { const s = this.classroom?.size; if (!s) return { points: corners(5, 4), yaw: 0, pitch: 0, fov: 26, room: [0.33, 0.95, 0.1, 0.75] }; const c = this.classroom!.root, beside = n ? [new T.Vector3(0, -s.wall[1] - 0.6 - 2 * s.patterns[1], 0)] : [new T.Vector3(s.wall[0] + 0.9 + 2 * s.patterns[0], 0, 0)]; c.position.set(0, 0, 0); return { points: [...corners(s.wall[0], s.wall[1]), ...beside], yaw: n ? -5 : -9, pitch: n ? 4 : 5, fov: 26, room: n ? [0.04, 0.96, 0.31, 0.765] : [0.335, 0.965, 0.115, 0.75] } }
-    if (l.mode === 'write') return { points: slab(0), yaw: n ? -4 : -12, pitch: n ? 3 : 4, fov: n ? 30 : 36, room: n ? [0.05, 0.95, 0.375, 0.83] : [0.36, 0.73, 0.15, 0.85] }
-    if (l.mode === 'layers') return { points: slab(0), yaw: n ? -10 : -17, pitch: 5, fov: n ? 34 : 40, room: n ? (l.pick < 0 || l.layer > 3 ? [0.05, 0.93, 0.43, 0.84] : [0.05, 0.95, 0.2, 0.555]) : [0.33, 0.69, 0.16, 0.85] }
-    return n ? { points: slab(0), yaw: -15, pitch: 8, fov: 44, room: [0.04, 0.84, 0.5, 0.86] } : { points: slab(0), yaw: -20, pitch: 5, fov: 42, room: [0.355, 0.72, 0.15, 0.86] }
+    if (l.mode === 'learn') { const s = this.classroom?.size; if (!s) return { points: corners(5, 4), yaw: 0, pitch: 0, fov: 26, room: [0.33, 0.95, 0.1, 0.75] }; const c = this.classroom!.root, beside = n ? [new T.Vector3(0, -s.wall[1] - 0.6 - 2 * s.patterns[1], 0)] : [new T.Vector3(s.wall[0] + 0.9 + 2 * s.patterns[0], 0, 0)]; c.position.set(0, 0, 0); return { points: [...corners(s.wall[0], s.wall[1]), ...beside], yaw: n ? -5 : -9, pitch: n ? 4 : 5, fov: 26, room: n ? [0.04, 0.96, top, bottom] : room(0.335, 0.965, 0.115, 0.75) } }
+    if (l.mode === 'write') return { points: slab(0), yaw: n ? -4 : -12, pitch: n ? 3 : 4, fov: n ? 30 : 36, room: n ? [0.05, 0.95, top, bottom] : room(0.36, 0.73, 0.15, 0.85) }
+    if (l.mode === 'layers') return { points: slab(0), yaw: n ? -10 : -17, pitch: 5, fov: n ? 34 : 40, room: n ? [0.05, 0.93, top, bottom] : room(0.33, 0.69, 0.16, 0.85) }
+    return n ? { points: slab(0), yaw: -15, pitch: 8, fov: 44, room: [0.04, 0.85, Math.max(0.46, top), bottom] } : { points: slab(0), yaw: -20, pitch: 5, fov: 42, room: room(0.355, 0.72, 0.15, 0.86) }
   }
   /** Finds the distance and the shift that put the subject exactly into the free part of the picture. */
   private frame(v: View) {
@@ -179,23 +192,26 @@ export class Theatre {
     if (lesson !== this.room) { this.stage.fade -= delta / 0.25; if (this.stage.fade <= 0 || l.still) { this.room = lesson; this.placed = false; this.stage.fade = 0 } }
     else this.stage.fade = Math.min(1, this.stage.fade + delta / 0.5)
     if (!l.still) this.seconds += delta
-    const cut = now || !this.placed || l.still
+    const cut = now || !this.placed || l.still; let busy = now || !this.placed || this.stage.fade < 1 || this.queue.length > 0 || l.mode === 'look'
     m.root.visible = !this.room; if (this.classroom) this.classroom.root.visible = this.room
-    if (this.room) this.classroom!.attend(l.lesson * (this.classroom!.school.nets.length - 1), delta, cut)
+    if (this.room) { if (this.classroom!.attend(l.lesson * (this.classroom!.school.nets.length - 1), delta, cut)) busy = true }
     else {
       if (l.mode === 'look' || (l.mode === 'layers' && !this.written)) { if (l.mode === 'layers') { this.clock = show.write + STEPS * show.look + 1; this.turn = this.turn === 0 ? 0 : -1 } this.perform(m, l.mode === 'look' ? delta : 0) }
       else { this.flow(delta); if (this.dirty) { think(m.net, this.ink, m.thought); this.dirty = false } m.look(0, 0) }
       if (l.mode !== 'look') m.reveal(this.ink, STEPS, l.layer, l.mode === 'layers' ? l.pick : -1)
       const front = l.mode === 'layers' ? l.layer : 0, k = cut ? 1 : 1 - Math.exp(-3.4 * delta); m.slabs.forEach((g, i) => { g.position.lerp(stand(i - front, this.narrow), k); g.visible = g.position.z < 11; m.dim(i, this.dims[i] = mix(this.dims[i], light(i - front, this.narrow, l.mode), k)) })
-      m.step(delta, cut)
+      if (m.step(delta, cut) || m.slabs.some((g, i) => g.position.distanceTo(stand(i - front, this.narrow)) > 0.004)) busy = true
     }
-    const v = this.view(), f = this.frame(v), k = cut ? 1 : 1 - Math.exp(-3 * delta), h = l.hand; this.placed = true
+    this.measure(delta); const v = this.view(), f = this.frame(v), k = cut ? 1 : 1 - Math.exp(-3 * delta), h = l.hand; this.placed = true
     eye.at.lerp(f.at, k); eye.yaw = mix(eye.yaw, v.yaw * RAD, k); eye.pitch = mix(eye.pitch, v.pitch * RAD, k); eye.far = mix(eye.far, f.far, k); eye.fov = mix(eye.fov, v.fov, k); eye.x = mix(eye.x, f.x, k); eye.y = mix(eye.y, f.y, k)
     const sway = l.mode === 'look' ? 0.035 * Math.sin(this.seconds * 0.23) : 0
     camera.fov = eye.fov; camera.aspect = this.wide / this.tall; camera.position.copy(this.around(eye.at, eye.yaw + h.yaw + sway, clamp(eye.pitch + h.pitch, -0.6, 1.1), eye.far / h.zoom)); camera.lookAt(eye.at)
     camera.setViewOffset(this.wide, this.tall, (-eye.x * this.wide) / 2, (eye.y * this.tall) / 2, this.wide, this.tall); camera.updateMatrixWorld()
     film({ camera, live: l, theatre: this, machine: m, stage: this.stage, delta })
-    this.stage.show(this.scene, camera, { x: 0.62, y: 0.52 })
+    // A picture that stands still is not drawn again.
+    const seen = [...camera.matrixWorld.elements, ...camera.projectionMatrix.elements, this.canvas.width].map(x => x.toFixed(4)).join(), filming = '__film' in globalThis
+    if (!busy && !filming && seen === this.seen && ++this.idle > 8) return
+    if (busy || seen !== this.seen) this.idle = 0; this.seen = seen; this.stage.show(this.scene, camera, { x: 0.62, y: 0.52 })
   }
 
   // ---- the visitor's hand
