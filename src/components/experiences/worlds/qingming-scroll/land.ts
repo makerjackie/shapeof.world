@@ -85,7 +85,7 @@ export function earth(x: number, z: number): number {
   y = Math.min(y, -2.4 + (BANK + 2.4) * smooth(MOAT - 2, MOAT + 3, m))
   // The town wall is a long bank of rammed earth with trees on it.
   const wall = Math.abs(x - GATE_X), hole = Math.abs(z - 26)
-  if (hole > 9 && wall < 12) y = Math.max(y, BANK + 8.6 * smooth(11, 4.5, wall) * smooth(9, 12, hole))
+  if (hole > 8.4 && wall < 12) y = Math.max(y, BANK + 8.6 * smooth(11, 4.5, wall) * smooth(8.4, 11, hole))
   return y
 }
 /** Where feet stand: earth, bridge deck or the flat bridge over the moat. */

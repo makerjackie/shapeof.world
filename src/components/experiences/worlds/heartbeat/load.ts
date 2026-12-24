@@ -35,7 +35,32 @@ export async function read(data: ArrayBuffer): Promise<Heart> {
     const at = new Float32Array(l.p.length); for (let i = 1; i < at.length; i++) at[i] = at[i - 1] + Math.hypot(...l.p[i].map((v, c) => v - l.p[i - 1][c]))
     return [name, { p: flat(l.p), s: flat(l.s), k: flat(l.k), r: Float32Array.from(l.r), at, length: at[at.length - 1], inlet: at[l.marks[0]], outlet: at[l.marks[1]] }]
   }))
+  mend(parts.get('aorta')!, routes.left_a)
   return { ...head, parts, routes, wires: head.wires.map(w => ({ kind: w.kind, from: w.from_, to: w.to, p: flat(w.p), s: flat(w.s), k: flat(w.k) })) }
+}
+/**
+ * The wall of the aorta is torn where the right atrium leans against it: both shapes claim the same place, and the atrium
+ * won. A thin closed patch lies over the tear on the inside and sinks into the wall at its rim. It follows the
+ * middle line of the channel, so it moves with the beat.
+ */
+function mend(g: T.BufferGeometry, r: Route) {
+  const middle = r.outlet + 32, half = 13, turn = 2.8, wide = .62, rows = 16, cols = 12, one = (rows + 1) * (cols + 1), old = g.attributes.position.count, N = old + one * 2
+  const grown = (name: string, a: Float32Array | Int8Array) => { a.set(g.attributes[name].array); const b = new T.BufferAttribute(a, g.attributes[name].itemSize, g.attributes[name].normalized); g.setAttribute(name, b); return a }
+  const P = grown('position', new Float32Array(N * 3)), Q = grown('normal', new Int8Array(N * 4)), S = grown('aSqueeze', new Float32Array(N * 3)), K = grown('aKick', new Float32Array(N * 3)); grown('aWhen', new Float32Array(N)).fill(g.attributes.aWhen.getX(0), old)
+  const at = new T.Vector3(), way = new T.Vector3(), a = new T.Vector3(), b = new T.Vector3(), out = new T.Vector3(), index = Array.from(g.index!.array)
+  for (let i = 0; i <= rows; i++) {
+    const u = i / rows * 2 - 1, mm = middle + u * half, j = Math.max(1, r.at.findIndex(v => v > mm)), f = (mm - r.at[j - 1]) / (r.at[j] - r.at[j - 1]), mix = (l: Float32Array, c: number) => l[j * 3 - 3 + c] * (1 - f) + l[j * 3 + c] * f, radius = r.r[j - 1] * (1 - f) + r.r[j] * f
+    way.set(r.p[j * 3 + 3] - r.p[j * 3 - 6], r.p[j * 3 + 4] - r.p[j * 3 - 5], r.p[j * 3 + 5] - r.p[j * 3 - 4]).normalize(); a.set(1, 0, 0).addScaledVector(way, -way.x).normalize(); b.crossVectors(way, a)
+    for (let k = 0; k <= cols; k++) {
+      const v = k / cols * 2 - 1, angle = turn - u * .15 + v * wide, rim = Math.min(1, u * u + v * v); out.copy(a).multiplyScalar(Math.cos(angle)).addScaledVector(b, Math.sin(angle))
+      for (const outer of [0, 1]) {
+        const n = old + outer * one + i * (cols + 1) + k, far = radius + 1.3 + (outer ? .4 : -1.75) * (1 - rim * rim * rim); at.set(mix(r.p, 0), mix(r.p, 1), mix(r.p, 2)).addScaledVector(out, far).toArray(P, n * 3)
+        for (let c = 0; c < 3; c++) { S[n * 3 + c] = mix(r.s, c); K[n * 3 + c] = mix(r.k, c); Q[n * 4 + c] = Math.round(out.getComponent(c) * (outer ? 127 : -127)) }
+        if (i && k && Math.min(Math.abs(u), Math.abs(u - 2 / rows)) ** 2 + Math.min(Math.abs(v), Math.abs(v - 2 / cols)) ** 2 < 1) { const p = n - cols - 2, q = n - 1, o = n - cols - 1; if (outer) index.push(p, o, q, o, n, q); else index.push(p, q, o, o, q, n) }
+      }
+    }
+  }
+  g.setIndex(new T.BufferAttribute(new Uint32Array(index), 1))
 }
 export class HeartLoader extends T.Loader<Heart> {
   load(url: string, onLoad: (heart: Heart) => void, onProgress?: (e: ProgressEvent) => void, onError?: (e: unknown) => void) {

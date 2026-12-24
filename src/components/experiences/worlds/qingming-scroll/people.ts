@@ -2,7 +2,7 @@ import * as T from 'three'
 import type { Rig } from './pose'
 
 /** Heads, clothes, hats and animals made beforehand; how they are made is in scripts/qingming-scroll. */
-const HOME = '/assets/qingming-scroll/v1/'
+const HOME = '/assets/qingming-scroll/v2/'
 /** Where a colour comes from: the person's own skin, coat, trousers, trim, sash, hat, hair, shoes; anything else is painted already. */
 export const enum Slot { Skin, Coat, Lower, Trim, Sash, Hat, Hair, Shoe, Own = 255 }
 export type HeadInfo = { rig: string; skin: [number, number, number]; gray: number; chin: [number, number, number]; eye: number }

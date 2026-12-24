@@ -40,7 +40,7 @@ export class World {
     L.uNoise.value = noise(r); L.uSigns.value = signs; signs.colorSpace = T.NoColorSpace; signs.anisotropy = 8
     this.town = buildTown(quality.rich); this.eye = new Eye(first, new Ground(this.town.blocks, [...this.town.chunks, this.town.deck])); this.eye.lively = (x, z, yaw) => this.lively(x, z, yaw); this.eye.seat = (i, p) => this.seat(i, p); this.eye.room = (i, p) => this.room(i, p); this.eye.busy = (x, z) => this.town.crowd.list.some(a => (a.x - x) ** 2 + (a.z - z) ** 2 < 2)
     { const go = new Set(this.town.walkers.map(w => w.actor)); this.aside = new Float32Array(this.town.walkers.length); this.rooted = this.town.crowd.list.filter(a => !a.ride && (!go.has(a) || BIG.has(a.kind))) } L.uLamps.value = lampMap(this.town.lamps, L.uLampBox.value)
-    const solid = paint(L), both = paint(L, { double: true }), open = paint(L, { double: true, holes: true }), folk = shy(paint(L, { figure: true, double: true, holes: true })), far = paint(L, { figure: true, double: true }); this.trash.push(solid, both, open, folk, far)
+    const solid = paint(L), both = paint(L, { double: true }), open = paint(L, { double: true, holes: true }), folk = shy(paint(L, { figure: true, fine: quality.shadow > 1024, double: true, holes: true })), far = paint(L, { figure: true, double: true }); this.trash.push(solid, both, open, folk, far)
     const add = (g: T.BufferGeometry, m: T.Material, to: T.Object3D = this.scene, cast = true) => { const mesh = new T.Mesh(g, m); mesh.castShadow = cast; mesh.receiveShadow = true; to.add(mesh); this.trash.push(g); return mesh }
     const cells = (b: Builder, across: readonly number[], m: T.Material, to: T.Object3D = this.scene, cast = true) => { if (b.size) for (const c of cut(b, across, m, open, cast)) { to.add(c.mesh); this.cells.push(c); this.trash.push(c.mesh.geometry) } }
     for (const c of this.town.chunks) cells(c, [-34, 4, 52], both)
@@ -192,7 +192,7 @@ export class World {
     const at = this.foot ? this.camera.position : this.now.at, wide = this.foot ? 34 : T.MathUtils.clamp(this.now.dist * Math.tan(this.now.fov * DEG / 2) * Math.max(1, this.camera.aspect) * 1.5, 14, 105), c = this.sun.shadow.camera, texel = wide * 2 / this.quality.shadow
     const fx = this.foot ? at.x - Math.sin(this.foot.yaw) * wide * 0.7 : at.x, fz = this.foot ? at.z - Math.cos(this.foot.yaw) * wide * 0.7 : at.z
     this.sun.target.position.set(Math.round(fx / texel) * texel, 3, Math.round(fz / texel) * texel); this.sun.position.copy(this.sun.target.position).addScaledVector(this.look.uSun.value, 170); this.sun.target.updateMatrixWorld()
-    if (Math.abs(c.right - wide) > 0.5) { c.left = c.bottom = -wide; c.right = c.top = wide; c.near = 20; c.far = 330; c.updateProjectionMatrix(); this.sun.shadow.normalBias = wide * 0.0022 }
+    if (Math.abs(c.right - wide) > 0.5) { c.left = c.bottom = -wide; c.right = c.top = wide; c.near = 20; c.far = 330; c.updateProjectionMatrix(); this.sun.shadow.normalBias = wide * 0.0022; this.look.uPenumbra.value = 0.09 / (2 * wide) }
   }
   private cells: Cell[] = []; private tall = 900
   /** Leaves out what would be smaller than so many points on the screen. */

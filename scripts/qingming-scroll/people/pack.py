@@ -2,7 +2,7 @@
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from hats import *; from lod import lod, KINDS, bpy; import json, gzip, struct
 from PIL import Image
-OUT = os.path.join(os.environ.get('QINGMING_OUT', os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../public/assets/qingming-scroll/v1')), ''); os.makedirs(OUT, exist_ok=True); SCALE = 13000
+OUT = os.path.join(os.environ.get('QINGMING_OUT', os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../public/assets/qingming-scroll/v2')), ''); os.makedirs(OUT, exist_ok=True); SCALE = 13000
 class Pack:
     def __init__(s): s.parts = {}; s.nv = s.ni = 0; s.buf = {k: [] for k in ('pos', 'nrm', 'jnt', 'wgt', 'uv', 'col', 'idx')}
     def add(s, name, levels):

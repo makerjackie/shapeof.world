@@ -27,7 +27,7 @@ Everything else is made here: valves, cords, wiring, blood, lung and body vessel
 | Passive filling | 70–80 % (78 % used) | [OpenStax A&P 2e, 19.3](https://openstax.org/books/anatomy-and-physiology-2e/pages/19-3-cardiac-cycle) |
 | One circuit at rest | about a minute | [Clinical Gate](https://clinicalgate.com/a-design-specification-for-the-cardiovascular-system/) |
 | Left ventricle, full | 98 ml | measured in the mesh |
-| Stroke | 60 ml | chosen for this heart (61 % of full); textbooks give 70–80 ml |
+| Stroke | 60 ml | chosen for this heart (61 % of full); textbooks give 70–80 ml. See below |
 
 ## Modeled or illustrative
 
@@ -35,9 +35,20 @@ Everything else is made here: valves, cords, wiring, blood, lung and body vessel
   shape of the volume curve and the length of relaxation are typical values.
 - The squeeze moves the walls inwards and the valve plane towards the tip until
   the volumes above are met. No twist, no wall mechanics, no fluid simulation.
-- The stroke is kept at 60 ml at every rate.
+- The stroke is kept at 60 ml at every rate. Why not 70: this left ventricle holds
+  98 ml, so 70 ml would be 71 % of it, the upper edge of normal at rest. It would
+  also mean new squeezed poses for every part (`SV` in `scripts/heartbeat/build.py`).
+  The pin on the left ventricle says that textbooks often give 70 ml.
 - Blood cells ride along centre lines. Next to a shut valve their speed is zero.
-  In the cut view, cells from the removed half are shown just behind the cut.
+  A shut valve pushes the cells next to it away, so none sticks in the door.
+  In the cut view, cells from the removed half are shown just behind the cut, inside
+  the same chamber.
+- The front cut is flat except along the aorta, where it bends forward with the
+  vessel so that the arch opens in one piece. Coronary vessels end 2.5 mm short of it.
+- The muscle strands on the cut face are drawn: they follow the wall in layers, as
+  heart muscle does, but no scan gives their exact paths.
+- The mesh of the aorta had a tear where the right atrium leans against it. `load.ts`
+  covers it with a small patch.
 - Cells are drawn 400 to 1000 times too large. Lung and body vessels are a sketch
   and much shorter than real ones.
 - The ECG is a sum of bell curves timed to the model, not a recording.
