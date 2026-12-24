@@ -64,7 +64,7 @@ const SHOTS: Record<string, Shot> = {
   'pass-room': { at: [0.60, 1.32, -1.5], yaw: -3, pitch: 1.5, fov: 40, far: 3.4, tall: [4.15, 0, -0.14], aside: 0.30, lift: -0.02 },
   'pass-paper': { at: [SHEET.x, SHEET.y - 0.01, SHEET.z], yaw: -33, pitch: 7, fov: 36, far: 1.86, tall: [2.65, -0.02, -0.17], aside: 0.25, lift: -0.03 },
   'reach-room': { at: [0.42, 0.45, -1.7], yaw: -11, pitch: 7, fov: 38, far: 2.0, tall: [3.4, -0.01, -0.10], aside: 0.24, lift: 0.08 },
-  'reach-paper': { at: [SHEET.x + 0.02, SHEET.y - 0.05, SHEET.z], yaw: -40, pitch: 10, fov: 36, far: 1.74, tall: [2.5, -0.02, -0.12], aside: 0.28, lift: -0.02 },
+  'reach-paper': { at: [SHEET.x + 0.02, SHEET.y - 0.05, SHEET.z], yaw: -40, pitch: 10, fov: 36, far: 1.74, tall: [2.55, -0.02, -0.17], aside: 0.28, lift: -0.02 },
   'shadow-room': { at: [0.62, 1.30, -1.5], yaw: -3, pitch: 1.5, fov: 40, far: 3.5, tall: [3.95, 0, -0.13], aside: 0.30, lift: -0.02 },
   'shadow-paper': { at: [SHEET.x, SHEET.y - 0.01, SHEET.z + 0.12], yaw: -36, pitch: 11, fov: 36, far: 1.80, tall: [2.5, 0, -0.15], aside: 0.26, lift: -0.03 },
   'fold-room': { at: [0.55, 1.30, -1.4], yaw: -14, pitch: 2, fov: 40, far: 3.55, tall: [4.25, 0, -0.10], aside: 0.30, lift: -0.02 },
