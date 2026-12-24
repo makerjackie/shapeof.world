@@ -9,7 +9,7 @@ import type { Locale } from '~/i18n'
 import { formatMessage, useI18n } from '~/i18n'
 import { languageDiscoveryLinks, localeFromRouteMatches } from '~/i18n/seo'
 import { localizedPublicUrl } from '~/lib/share-url'
-import { seo } from '~/utils/seo'
+import { seo, siteTitle } from '~/utils/seo'
 
 import '~/components/HomeDiscovery.css'
 import '~/styles/path-routes.css'
@@ -27,7 +27,7 @@ export const Route = createFileRoute('/films/')({
     const pageUrl = 'https://shapeof.world/films'
     return {
       meta: seo({
-        title: formatMessage(locale, 'films.title'),
+        title: siteTitle(formatMessage(locale, 'films.title'), locale),
         description: formatMessage(locale, 'films.metaDescription'),
         image: loaderData?.films[0]?.film.poster ?? 'https://shapeof.world/assets/oneworld-og.jpg',
         locale,

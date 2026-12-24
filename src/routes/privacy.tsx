@@ -7,7 +7,7 @@ import { languageDiscoveryLinks, localeFromRouteMatches } from '~/i18n/seo'
 import { localizedPublicUrl } from '~/lib/share-url'
 import { analyticsPreference, analyticsPreferenceKey } from '~/lib/analytics-preference'
 import { feedbackEmail } from '~/lib/feedback'
-import { seo } from '~/utils/seo'
+import { seo, siteTitle } from '~/utils/seo'
 import '~/styles/site-forms.css'
 
 export const Route = createFileRoute('/privacy')({
@@ -15,7 +15,7 @@ export const Route = createFileRoute('/privacy')({
   head: ({ loaderData, matches }) => {
     const locale = loaderData?.locale ?? localeFromRouteMatches(matches)
     const title = locale === 'zh' ? '隐私与数据' : 'Privacy and data'
-    return { meta: seo({ title, description: title, locale, url: localizedPublicUrl('https://shapeof.world/privacy', locale) }), links: languageDiscoveryLinks('https://shapeof.world/privacy', locale) }
+    return { meta: seo({ title: siteTitle(title, locale), description: locale === 'zh' ? '世界的形状会在你的浏览器里存什么、统计什么，以及怎样关掉统计。' : 'What Shape of the World keeps in your browser, what it counts, and how to turn counting off.', locale, url: localizedPublicUrl('https://shapeof.world/privacy', locale) }), links: languageDiscoveryLinks('https://shapeof.world/privacy', locale) }
   },
   component: PrivacyPage,
 })

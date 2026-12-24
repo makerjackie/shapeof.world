@@ -75,6 +75,7 @@ export function worldSearchIndexPath(locale: 'zh' | 'en'): string {
 export type WorldSummaryPage = ReadonlyArray<WorldSummary>
 
 export type WorldSearchDocument = {
+  /** Other words for the world and its categories; its own copy is in `world`. */
   text: string
   world: WorldSummary
 }

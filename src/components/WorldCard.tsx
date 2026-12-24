@@ -24,6 +24,7 @@ export function WorldCard({
   eager = false,
   title: titleOverride,
   image,
+  imageLarge,
   delay,
   onClick,
   className,
@@ -42,6 +43,8 @@ export function WorldCard({
   title?: string
   /** Defaults to the generated thumbnail; null renders an empty frame. */
   image?: string | null
+  /** The 2560-pixel poster, for a card that can be wider than its 1080-pixel `image`. */
+  imageLarge?: string
   delay?: number
   onClick?: MouseEventHandler<HTMLAnchorElement>
   className?: string
@@ -67,6 +70,8 @@ export function WorldCard({
         {src ? (
           <img
             src={src}
+            srcSet={imageLarge && `${src} 1080w, ${imageLarge} 2560w`}
+            sizes={imageLarge && '(max-width: 900px) 88vw, 43vw'}
             alt=""
             width={384}
             height={256}

@@ -119,6 +119,7 @@
 .moment-card-note {
   margin: 0;
   text-align: center;
+  white-space: pre-line;
   font-size: var(--fs-label);
   line-height: 1.6;
   color: rgba(148, 166, 186, 0.8);

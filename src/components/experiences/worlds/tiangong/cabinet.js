@@ -1,3 +1,4 @@
+import {cite} from './source-links.js'
 // A second, movable view of a real scene graph. The main scene is paused
 // while a modal is open, so the two views can share a single GL context.
 import {$} from './ui.js'
@@ -88,9 +89,8 @@ export function cabinetViewer(engine,reduced,resume){
   $('rackCulture').hidden=!['bio','plant'].includes(type)
   $('rackFunctions').hidden=outer
   if(device){
-   $('rackHardware').href=device.url
-   $('rackHardware').textContent=device.label+' ↗'
-   if(!$('rackCulture').hidden)$('rackCulture').href=lifeSource
+   cite($('rackHardware'),device.url,device.label)
+   if(!$('rackCulture').hidden)cite($('rackCulture'),lifeSource)
   }
  }
  $('rackShell').onclick=()=>{
@@ -109,7 +109,7 @@ export function cabinetViewer(engine,reduced,resume){
   surface(wasOuter&&!animate)
   if(wasOuter&&!outer){update(1);reset()}
   $('rackPage').textContent='图 '+figure+' · PDF 第 '+page+' 页'
-  $('rackRef').href=url
+  cite($('rackRef'),url)
   if(!panel.open)panel.showModal()
   panel.scrollTop=0;$('rackComment').scrollTop=0
   cursors.clear()

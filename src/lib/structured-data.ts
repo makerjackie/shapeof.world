@@ -3,6 +3,7 @@ import { languageCanonicalUrl, localizedPublicUrl } from '~/lib/share-url'
 import type { Locale } from '~/i18n'
 
 export const SITE_NAME = 'Shape of the World'
+const SITE_NAME_ZH = '世界的形状'
 export const SITE_ORIGIN = 'https://shapeof.world'
 export const ORGANIZATION_LOGO = `${SITE_ORIGIN}/assets/brand/app-icon.png`
 
@@ -12,6 +13,7 @@ export function organizationJsonLd(): JsonLd {
   return {
     '@type': 'Organization',
     name: SITE_NAME,
+    alternateName: SITE_NAME_ZH,
     url: `${SITE_ORIGIN}/`,
     logo: ORGANIZATION_LOGO,
   }
@@ -25,7 +27,8 @@ export function websiteJsonLd(locale: Locale): JsonLd {
     : `${searchUrl}?q={search_term_string}`
   return {
     '@type': 'WebSite',
-    name: SITE_NAME,
+    name: locale === 'zh' ? SITE_NAME_ZH : SITE_NAME,
+    alternateName: locale === 'zh' ? SITE_NAME : SITE_NAME_ZH,
     url: languageCanonicalUrl(home, locale),
     inLanguage: locale === 'zh' ? 'zh-Hans' : 'en',
     publisher: organizationJsonLd(),

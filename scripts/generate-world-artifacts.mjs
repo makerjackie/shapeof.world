@@ -13,6 +13,7 @@ import {
 import officialWorldIndex from '../src/data/generated/official-world-index.json' with { type: 'json' }
 
 import { homeFields } from '../src/data/home-fields.ts'
+import { worldKeywords } from '../src/data/search-keywords.ts'
 import { HERO_WORLD_IDS } from '../src/lib/home-hero.ts'
 import { readWorldCatalogFiles } from './lib/world-catalog-source.mjs'
 import { findStaticVariable, readStaticDefaultExport, staticLiteralValue } from './lib/static-typescript-data.mjs'
@@ -240,23 +241,18 @@ for (const category of categories.filter((item) => (item.publication ?? 'draft')
   categoryEntries.push({id: category.id, count: categoryWorlds.length, pageCount: pages.length})
 }
 
-for (const locale of ['zh', 'en']) {
-  const searchDocuments = summaries.map((world) => {
-    const copy = locale === 'zh' ? world : world.translations.en
-    return {
-      text: normalizeSearch([
-        world.id,
-        copy.title,
-        copy.posterTitle,
-        copy.posterHook,
-        copy.question,
-        copy.topicLabel,
-      ].filter(Boolean).join(' ')),
-      world,
-    }
-  })
-  writeJson(join(artifactDirectory, 'search', `${locale}.json`), searchDocuments)
-}
+// The card already carries its own copy in both languages; `text` adds other words for it and its categories.
+const searchDocuments = sortedSummaries.recommended.map((world) => {
+  const memberships = new Set([world.primaryCategoryId, ...(world.additionalCategoryIds ?? [])].flatMap((id) => [...categoryAncestors(id)]))
+  return {
+    text: normalizeSearch([
+      worldKeywords[world.id],
+      ...categories.filter((category) => memberships.has(category.id)).flatMap((category) => [category.title, category.titleEn]),
+    ].filter(Boolean).join(' ')),
+    world,
+  }
+})
+for (const locale of ['zh', 'en']) writeJson(join(artifactDirectory, 'search', `${locale}.json`), searchDocuments)
 
 const pathWorldIds = readdirSync(join(root, 'src/data/content-graph/paths'), {withFileTypes: true})
   .filter((entry) => entry.isFile() && entry.name.endsWith('.ts'))

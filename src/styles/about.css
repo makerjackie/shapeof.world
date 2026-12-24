@@ -355,3 +355,8 @@ a.about-creator-card:hover strong {
   .about-links a { grid-template-columns: minmax(0, 1fr) 24px; }
   .about-links-desc { grid-column: 1 / -1; }
 }
+
+@media (prefers-reduced-motion: reduce) {
+  .home-stars,
+  .about-prologue-horizon { animation: none; }
+}

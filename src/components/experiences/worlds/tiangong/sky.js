@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {mediaPath} from './host.js'
+import {texturePath} from './host.js'
 import {v} from './kit.js'
 import {detail} from './surface-detail.js'
 
@@ -7,7 +7,7 @@ import {detail} from './surface-detail.js'
 // The planet floats at optical infinity relative to a 50 m foreground.
 export async function planet(){
  const loader=new T.TextureLoader()
- const [land,cloud]=await Promise.all(['earth.webp','clouds.webp'].map(x=>loader.loadAsync(mediaPath(x))))
+ const [land,cloud]=await Promise.all(['earth.webp','clouds.webp'].map(async x=>loader.loadAsync(await texturePath(x))))
  for(const t of [land,cloud]) {t.wrapS=T.RepeatWrapping;t.wrapT=T.RepeatWrapping;t.anisotropy=4}
  // Two close-up plates follow after the first picture: clouds near the
  // Canary Islands, and the ISS photograph of a shore for the photo exercise.
@@ -193,7 +193,7 @@ export async function planet(){
   r.render(sky,camera)
  }
  async function closeups(){
-  const load=async name=>{const t=await loader.loadAsync(mediaPath(name));t.anisotropy=8;return t}
+  const load=async name=>{const t=await loader.loadAsync(await texturePath(name));t.anisotropy=8;return t}
   ;[patch,coast]=await Promise.all(['canary.webp','coast.webp'].map(n=>load(n).catch(()=>null)))
   if(patch)u.canary.value=patch
   if(coast)u.plate.value=coast

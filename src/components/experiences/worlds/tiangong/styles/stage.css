@@ -113,7 +113,7 @@ input[type=range]::-moz-range-thumb{width:13px;height:13px;background:var(--acce
 #roomText p,#focus p{font-size:14px;margin-top:7px}
 #inside .transport{max-width:520px;height:58px;border-radius:35px;padding:0 11px;bottom:calc(var(--rail) + 79px)}
 #walkpct{font:13px var(--nums);color:#d5dde6;width:34px;text-align:right}
-#cabinMark{position:absolute;right:var(--edge);top:calc(124px + 0px);background:#020d19a6;border-radius:6px;padding:6px 11px;font-size:12px}
+#cabinBadge{position:absolute;right:var(--edge);top:calc(124px + 0px);background:#020d19a6;border-radius:6px;padding:6px 11px;font-size:12px}
 #focus{position:absolute;right:var(--edge);bottom:calc(var(--rail) + 174px);gap:14px;width:345px;max-width:88cqw;padding:18px 18px 19px 22px;border-radius:15px}
 #finder{position:absolute;box-shadow:0 0 0 220cqh #01060cc4;border:1px solid #fff4}
 #finder i{position:absolute;width:20px;height:20px;border-color:#fff9ec;border-style:solid;border-width:0}
@@ -188,7 +188,7 @@ dialog[open]{animation:appear .2s ease-out}
  .transport{bottom:78px}
  #brief{bottom:161px}
  #room{top:75px}
- #cabinMark{top:81px}
+ #cabinBadge{top:81px}
  #desk{padding:19px 21px}
  #desk .kicker{display:none}
  #desk h2{margin-top:0}
@@ -234,7 +234,7 @@ dialog[open]{animation:appear .2s ease-out}
  #room{top:calc(80px + 0px)}
  #roomInfo{height:33px}
  .room-tabs button{font-size:13px;height:33px;padding-inline:14px}
- #cabinMark{top:calc(87px + 0px);font-size:11px}
+ #cabinBadge{top:calc(87px + 0px);font-size:11px}
  .transport{gap:12px}
  #inside .transport{width:min(90cqw,510px);height:54px;bottom:calc(var(--rail) + 86px)}
  #focus{bottom:calc(var(--rail) + 201px);padding:14px;right:6cqw}
@@ -265,7 +265,7 @@ dialog[open]{animation:appear .2s ease-out}
 @container (max-width:365px){#guide{font-size:10px}}
 @container (max-height:510px) and (orientation:landscape){
  #tg{--rail:7px;--edge:18px;--start:26px}
-#guide,#brief,#cabinMark,.en,#desk .kicker{display:none}
+#guide,#brief,#cabinBadge,.en,#desk .kicker{display:none}
  #tools{bottom:10px;right:12px}
  #tools button{width:32px;height:32px}
  #modes{bottom:7px;width:auto;max-width:100%;padding:4px}
@@ -444,8 +444,8 @@ dialog[open]{animation:appear .2s ease-out}
 #gear button:hover,#gear button:focus-visible{background:#cee3ff1b}
 #gear button small{color:#8fa7bd;font-size:11px}
 #gear button em{font-size:11px;color:#adc3d7;font-style:normal;margin-left:auto}
-#cabinMark{background:#0c1522df;color:#ffeacb;display:flex;align-items:center;gap:8px;letter-spacing:.02em;padding:9px 15px;border:1px solid #fff3;border-radius:24px}
-#cabinMark i{height:7px;width:7px;background:var(--accent);border-radius:50%}
+#cabinBadge{background:#0c1522df;color:#ffeacb;display:flex;align-items:center;gap:8px;letter-spacing:.02em;padding:9px 15px;border:1px solid #fff3;border-radius:24px}
+#cabinBadge i{height:7px;width:7px;background:var(--accent);border-radius:50%}
 #pedals,#rise{position:absolute;bottom:calc(var(--rail) + 84px);display:flex;align-items:center}
 #pedals{left:var(--edge);gap:16px}
 #rise{right:var(--edge);border-radius:32px;flex-direction:column;padding:4px}
@@ -529,7 +529,7 @@ dialog[open]{animation:appear .2s ease-out}
 }
 @container (max-height:765px) and (min-width:721px){
  #room{top:calc(81px + 0px)}
- #cabinMark{top:calc(84px + 0px)}
+ #cabinBadge{top:calc(84px + 0px)}
  #inside #focus{max-height:calc(100cqh - 259px);top:48%}
  #inside.studying .transport{visibility:hidden}
  #partsHeader{top:76px}
@@ -548,7 +548,7 @@ dialog[open]{animation:appear .2s ease-out}
  #room .room-tabs button{padding-inline:clamp(11px,3.7cqw,22px)}
  #gear,#roomText{top:calc(100% + 47px);left:50%;width:min(90cqw,370px);max-width:92cqw;transform:translateX(-50%);max-height:calc(100cqh - 268px)}
  #gear button{font-size:13px;padding:10px;gap:9px}
- #cabinMark{display:flex;top:calc(120px + 0px);right:50%;transform:translateX(50%);white-space:nowrap;font-size:11px;padding:5px 11px}
+ #cabinBadge{display:flex;top:calc(120px + 0px);right:50%;transform:translateX(50%);white-space:nowrap;font-size:11px;padding:5px 11px}
  #pedals,#rise{bottom:calc(var(--rail) + 156px)}
  #pedals{left:5cqw;gap:12px}
  #rise{right:5cqw}
@@ -586,7 +586,7 @@ dialog[open]{animation:appear .2s ease-out}
 }
 @container (max-height:680px) and (max-aspect-ratio:9/10){
  #room{top:calc(60px + 0px)}
- #cabinMark{top:calc(106px + 0px)}
+ #cabinBadge{top:calc(106px + 0px)}
  #inside #focus{max-height:calc(100cqh - 268px)}
  #inside #focus :is(#gearLimit,#gearFact){font-size:12px}
  #inside #focus .more{gap:7px}
@@ -606,7 +606,7 @@ dialog[open]{animation:appear .2s ease-out}
  #listGear{font-size:12px;padding-inline:10px}
  #roomText,#gear{top:calc(100% + 6px);width:41cqw;max-height:calc(100cqh - 160px);left:0;transform:none}
  #gear button{font-size:12px;padding:8px;gap:7px}
- #cabinMark{top:53px;right:var(--edge);display:flex;white-space:nowrap;transform:none;font-size:11px;padding:5px 10px}
+ #cabinBadge{top:53px;right:var(--edge);display:flex;white-space:nowrap;transform:none;font-size:11px;padding:5px 10px}
  #steer,#guide{display:none}
  #rise,#pedals{bottom:58px}
  #joystick{width:72px;height:72px}
@@ -640,8 +640,8 @@ dialog[open]{animation:appear .2s ease-out}
 }
 
 /* A live, rotatable model and a separately attributed reference plate. */
-#cabinMark span{color:var(--accent);margin-left:5px;border-left:1px solid var(--rule);padding-left:12px}
-#cabinMark:hover,#proof:hover{border-color:var(--accent)}
+#cabinBadge span{color:var(--accent);margin-left:5px;border-left:1px solid var(--rule);padding-left:12px}
+#cabinBadge:has(button:hover),#proof:hover{border-color:var(--accent)}
 #proof{border:1px solid #efbe7240;height:26px;min-height:0;white-space:nowrap}
 #compare{width:min(1230px,94cqw);max-height:92cqh;background:#0c141f}
 #compare::backdrop{background:#01050aeb}
@@ -696,9 +696,9 @@ dialog[open]{animation:appear .2s ease-out}
  .twin{grid-template-rows:29px 41cqh}
 }
 @container (max-width:726px) and (orientation:landscape){
- #cabinMark{font-size:10px;gap:3px}
- #cabinMark span{padding-left:6px}
- #cabinMark i{display:none}
+ #cabinBadge{font-size:10px;gap:3px}
+ #cabinBadge span{padding-left:6px}
+ #cabinBadge i{display:none}
 }
 
 /* The equipment guide and the primary sources share the same viewport. */
@@ -850,8 +850,8 @@ dialog[open]{animation:appear .2s ease-out}
  #room .room-tabs button{padding-inline:6px}
  #listGear{padding-inline:6px}
  #listGear svg{display:none}
- #cabinMark{font-size:10px;padding-inline:7px;gap:3px}
- #cabinMark i{display:none}
+ #cabinBadge{font-size:10px;padding-inline:7px;gap:3px}
+ #cabinBadge i{display:none}
 }
 
 /* A source card needs the full area above the bottom rail on small phones. */
@@ -982,4 +982,89 @@ dialog[open]{animation:appear .2s ease-out}
 }
 @container (max-height:510px) and (orientation:landscape){
  #tg[data-lang=en] #partNav button{padding-inline:7px}
+}
+
+/* The badge stays legible over both lit and unlit panels. */
+#cabinBadge{padding-block:0;gap:0}
+#cabinMark,#classViews{padding:8px 0;font:inherit;letter-spacing:inherit;line-height:1.4;gap:7px}
+#cabinMark{color:inherit}
+#classViews{padding-left:11px;margin-left:11px;position:relative;color:var(--accent)}
+#classViews::before{content:"";position:absolute;left:0;width:1px;height:1em;background:var(--rule)}
+#classViews[aria-expanded=true],#classViews:hover,#cabinMark:hover span{text-decoration:underline;text-underline-offset:3px}
+#roomText .brief-head,#roomText .class-ref{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#roomText .brief-head b{font-size:16px;font-weight:550}
+#closeBrief{border-radius:50%;width:29px;height:29px;color:var(--dim);background:#e0ebfa13}
+#classroom{margin-top:14px;border-top:1px solid var(--rule);padding-top:13px}
+#roomText #classSource{margin:0;font-size:12px;white-space:nowrap}
+#classroom strong{font:500 13px var(--nums);color:#edf4ff}
+#classStops{margin:10px 0;display:grid;gap:4px}
+#classStops button{width:100%;border-radius:8px;padding:9px 11px;display:flex;gap:8px;align-items:center;justify-content:space-between;background:#d3e6ff0f;font-size:13px;text-align:left}
+#classStops button:hover,#classStops button:focus-visible{background:#ffc47924;color:var(--accent)}
+#classStops time{font:12px var(--nums);font-variant-numeric:tabular-nums;color:var(--accent)}
+#classroom small{font-size:12px;line-height:1.65;display:block;color:#b7c6d7}
+@container (max-width:760px) {
+ #cabinMark,#classViews{padding-block:6px;gap:4px}
+ #classViews{margin-left:7px;padding-left:7px}
+ #classroom{margin-top:10px;padding-top:9px}
+ #classStops button{font-size:12px}
+}
+@container (max-height:510px){
+ #cabinMark,#classViews{padding-block:6px;gap:3px}
+ #classViews{padding-left:7px;margin-left:7px}
+ #roomText .brief-head b{font-size:14px}
+ #classroom strong,#roomText #classSource{font-size:11px}
+}
+
+/* Long translations and the fixed-view badge share the same horizontal band. */
+@container (width<=1120px){
+ #room .room-tabs button,#tg[data-lang=en] #room .room-tabs button{padding-inline:8px;font-size:13px}
+ #room #listGear,#tg[data-lang=en] #room #listGear{padding-inline:10px}
+ #scope{font-size:12px}
+}
+@container (width<=1060px){
+ #cabinBadge{gap:0;padding-inline:10px;font-size:11px}
+ #cabinMark,#classViews{padding-block:7px;gap:4px}
+ #classViews{margin-left:7px;padding-left:7px}
+ #scope span{display:none}
+ #tg[data-lang=en] #room #listGear{font-size:0;gap:0}
+ #tg[data-lang=en] #room #listGear svg{display:block}
+}
+@container (width<=920px){
+ #cabinBadge{font-size:10px;padding-inline:8px}
+ #tg[data-lang=en] #room .room-tabs button{padding-inline:6px;font-size:min(3.2cqw,12px)}
+ #tg[data-lang=en] #room #listGear{padding-inline:8px}
+ #room .room-tabs button{padding-inline:7px;font-size:12px}
+ #room #listGear{padding-inline:6px}
+ #scope{padding-inline:8px}
+}
+@container (width<=399px){
+ #tg[data-lang=en] #room .room-tabs button{padding-inline:5px}
+ #tg[data-lang=en] #room #listGear{padding-inline:6px}
+ #cabinMark span{margin-left:1px;padding-left:6px}
+ #cabinBadge{font-size:10px}
+}
+@container (width<=358px){
+ #tg[data-lang=en] #room .room-tabs button{padding-inline:4px;font-size:10.5px}
+ #room .room-tabs button{padding-inline:4px;font-size:12px}
+ #scope{padding-inline:5px}
+ #cabinBadge{padding-inline:6px}
+}
+@container (max-width:765px) and (max-height:510px) and (orientation:landscape){
+ #cabinBadge{top:94px;right:var(--edge)}
+ #room:has(#gear:not([hidden]),#roomText:not([hidden]))~#cabinBadge{display:none}
+}
+
+#classStops [aria-current=true]{color:var(--accent);background:#ffc47924}
+#inside #viewNav{width:min(94cqw,442px);gap:6px;padding-inline:8px}
+#viewNav #currentView{min-width:0;flex:1;display:grid;grid-template-columns:minmax(0,1fr);gap:3px;background:transparent;border-radius:8px}
+#currentView b{overflow:hidden;text-overflow:ellipsis;font-size:14px}
+#currentView small{font-size:11px;color:#ffc382}
+#viewNav #prevView,#viewNav #nextView{background:#ffffff14;color:var(--accent)}
+#viewNav #leaveView{color:var(--dim);background:transparent}
+#viewNav #prevView:hover,#viewNav #nextView:hover,#viewNav #currentView:hover,#viewNav #leaveView:hover{background:#ffffff20}
+@container (width<450px) or (height<=510px){
+ #inside #viewNav{gap:2px;padding-inline:5px}
+ #viewNav>button{width:34px;height:34px}
+ #currentView b{font-size:12px}
+ #currentView small{font-size:10px;letter-spacing:0}
 }

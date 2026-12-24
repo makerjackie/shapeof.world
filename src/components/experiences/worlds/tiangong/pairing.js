@@ -1,11 +1,13 @@
+import {cite} from './source-links.js'
 // The source photo and a second perspective of the same 3D object stay
 // separate. No overlay implies that different viewpoints are registered.
 import {referenceViews,wingLight,cropProjection} from './reference-views.js'
 import {observations} from './landmarks.js'
 import {guide,photographed} from './rack-guide.js'
 import {$} from './ui.js'
-import {equipment,roomLength} from './equipment.js'
-import {visit} from './roam.js'
+import {equipment,photoRole} from './equipment.js'
+import {archiveLights} from './irradiance.js'
+import {visit} from './cabin-poses.js'
 import {evidence} from './record.js'
 import {album} from './gallery.js'
 import {mediaPath,matchMedia,requestAnimationFrame,ResizeObserver} from './host.js'
@@ -16,10 +18,11 @@ const wing={
  limit:'机位按照片估算。桁架节距、接头和地球背景为示意。'
 }
 const overview=[
- '天和进驻画面可见显示屏和白色物资包。卧铺、厨房等细节另参考国博展品。画面拍于不同阶段。',
- '问天进驻画面提供柜门、蓝色固定条和橙色防护件的造型参考。机柜次序、睡眠区的位置未逐项核实。',
- '进驻画面看向梦天的圆形入口。另一头货物气闸的内门是近方形。通道净宽、机柜次序和物资摆放均为推演。'
+ '这里切换到神舟十二号进驻时的装载示意。左侧监控屏和成组物资可见。折叠桌展开的状态见第一课。',
+ '神舟十四号进驻时的这幅画面中看不到自行车。柜门和蓝条有图可对，物资数量与固定方式为推演。',
+ '这里按神舟十四号进驻画面看向圆形入口。另一头近方形的内门通往货物气闸。舱顶物资和系带按画面估算。'
 ]
+const arrival=item=>item.i<0||item.type==='bundles'||item.type==='freight'
 const places=equipment.flatMap((items,idx)=>[
  {room:idx,i:-1,name:copy.cabins[idx].name,album:20+idx,ref:['layout','wt','mt'][idx],
   proof:'在轨可见',limit:overview[idx]},...items])
@@ -90,30 +93,29 @@ export function pairing(engine,room,gallery,restore,openRack){
     yaw=mix(tween.from[0],tween.to[0],u);pitch=mix(tween.from[1],tween.to[1],u);fov=mix(tween.from[2],tween.to[2],u)
     if(u<1)draw();else tween=null
    }
-   const [x,y,z]=detail?.eye||origin.eye,eye=[x,y,z]
+   const [x,y,z]=origin.eye,eye=[x,y,z]
    const direction=v(sin(yaw)*cos(pitch),sin(pitch),-cos(yaw)*cos(pitch))
    if(origin.axes)direction.transformDirection(origin.axes)
    const to=direction.add(v(x,y,z)).toArray()
    const lens=crop?cropProjection(fov,origin.aspect,crop.width,crop.height,crop.zoom,crop.dx,crop.dy):
     {fov:detail?fov*clamp(height/width*1.98,.68,1):fov}
    const cabinet=current.type==='technology'?{type:current.type,name:current.name,fraction:0}:undefined
-   engine.render({eye,to,up:origin.up,inside:current.room,cabinet,...lens,...(current===wing?wingLight:{})})
+   engine.render({eye,to,up:origin.up,inside:current.room,archive:arrival(current),cabinet,...lens,...(current===wing?wingLight:{})})
    if(aspect){ctx.fillStyle='#030609';ctx.fillRect(0,0,w,h)}
    ctx.drawImage(engine.r.domElement,Math.floor((w-width)/2),Math.floor((h-height)/2),width,height)
    if(detail)crosshair(engine.project(detail.xyz),width,height)
   })
  }
  function select(n=0,animate=true){
-  const last=detail
   detail=observations(current)[n-1]
   const from=[yaw,pitch,fov]
   yaw=origin.yaw;pitch=origin.pitch;fov=origin.fov||66
   if(detail&&!origin.axes){
-   const eye=detail.eye||origin.eye,[x,y,z]=detail.xyz.map((v,i)=>v-eye[i])
+   const eye=origin.eye,[x,y,z]=detail.xyz.map((v,i)=>v-eye[i])
    yaw=Math.atan2(x,-z);pitch=Math.atan2(y,Math.hypot(x,z));fov=detail.fov
   }
   tween=null
-  if(animate&&!origin.axes&&!reduced.matches&&!detail?.eye&&!last?.eye){
+  if(animate&&!origin.axes&&!reduced.matches){
    const close=from[0]+Math.atan2(sin(yaw-from[0]),cos(yaw-from[0]))
    tween={from,to:[close,pitch,fov],start:performance.now()}
   }
@@ -149,18 +151,18 @@ export function pairing(engine,room,gallery,restore,openRack){
   const {name,room:idx,proof,album:key,ref,i:n}=current
   const [file,title,,type,by,id]=album[key]
   $('twinTitle').textContent=outside?name:copy.cabins[idx].name.slice(0,2)+'　/　'+(n<0?'舱内全景':name)
-  $('twinGrade').textContent=proof
+  $('twinGrade').textContent=current.type==='freight'?'拍摄条件待考':proof
   $('twinBy').textContent=id===undefined?'Wang 等 · 图 '+by:by
-  $('twinType').textContent=n>=0&&['文献确认','实物参考'].includes(proof)?'环境参考':type
+  $('twinType').textContent=photoRole(item,type)
   const facade=photographed[current.type]
   // The technology article is already the primary evidence link.
   $('twinReal').hidden=!facade||facade.url===evidence[ref][1]
-  if(facade){$('twinReal').href=facade.url;$('twinReal').title=facade.label}
+  if(facade){cite($('twinReal'),facade.url);$('twinReal').title=facade.label}
   image.alt=title;image.src=mediaPath(file+'.webp')
   $('inspectRack').hidden=!guide[current.type]
-  $('twinSource').href=evidence[ref][1];$('twinSource').title=evidence[ref][0]
-  // The Mengtian arrival image looks back at the circular entrance.
-  origin=referenceViews[current.type]??(n<0?{eye:[0,.207,(idx===2?-1:1)*(roomLength[idx]/2-.78)],yaw:idx===2?Math.PI:0,pitch:-.039,fov:79}:visit(current))
+  cite($('twinSource'),evidence[ref][1]);$('twinSource').title=evidence[ref][0]
+  origin=referenceViews[current.type||'room'+idx]??visit(current)
+  if(arrival(current))archiveLights(idx).then(()=>{if(current===item&&dialog.open)draw()})
   if(current.type==='bike')origin.fov=58
   if(current.type==='sleep')origin.fov=81
   if(!dialog.open)dialog.showModal()

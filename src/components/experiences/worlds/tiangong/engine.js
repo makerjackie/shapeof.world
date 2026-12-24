@@ -105,7 +105,7 @@ export async function createEngine(canvas) {
   }
   if(o.inside!==undefined){
    if(!cabin)cabin=interiors(!!world.environment)
-   cabin.select(o.inside,o.linked,cam.position,o.deckStudy)
+   cabin.select(o.inside,o.linked,cam.position,o.deckStudy,o.archive,cam)
    r.toneMappingExposure=o.exposure??(baked?1.18:1.15)
    lastCam=o;return cabin.scene
   }

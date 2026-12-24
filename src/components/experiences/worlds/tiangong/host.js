@@ -6,9 +6,7 @@ export function bind(environment){
  ({document,window,requestAnimationFrame,setTimeout,clearTimeout,matchMedia,ResizeObserver,translate}=environment)
 }
 
-// Large files are kept in R2 under an immutable version. See SOURCE.md.
-const media='/assets/tiangong/v2/'
-export const mediaPath=name=>media+name
+export {mediaPath,texturePath} from './media.js'
 
 // Pointer and element positions relative to the stage, which starts below
 // the site header.

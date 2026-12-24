@@ -181,6 +181,28 @@ function CategoryPage() {
         <small className="label">{t('category.worldCount', { value: count })}</small>
       </header>
 
+      <section className="category-worlds" aria-labelledby="category-worlds-title">
+        <header>
+          <h2 id="category-worlds-title" className="section-title">{t('category.worlds')}</h2>
+          <span>{t('category.page', { current: page, total: Math.max(1, pageCount) })}</span>
+        </header>
+        <div className="work-card-grid">
+          {worlds.map((world) => (
+            <WorldCard key={world.id} world={world} label={worldText(world, 'topicLabel')} />
+          ))}
+        </div>
+        {pageCount > 1 && (
+          <nav className="category-pagination" aria-label={t('category.pagination')}>
+            {page > 1
+              ? <Link className="btn-secondary" to="/category/$categoryId" params={{ categoryId: category.id }} search={{ page: page - 1 }}><ArrowLeft aria-hidden="true" /> {t('category.previous')}</Link>
+              : <span />}
+            {page < pageCount && (
+              <Link className="btn-secondary" to="/category/$categoryId" params={{ categoryId: category.id }} search={{ page: page + 1 }}>{t('category.next')} <ArrowRight aria-hidden="true" /></Link>
+            )}
+          </nav>
+        )}
+      </section>
+
       {category.id === 'earth-climate' && page === 1 && (
         <section className="category-geography" aria-labelledby="category-geography-title">
           <header>
@@ -215,28 +237,6 @@ function CategoryPage() {
           </div>
         </section>
       )}
-
-      <section className="category-worlds" aria-labelledby="category-worlds-title">
-        <header>
-          <h2 id="category-worlds-title" className="section-title">{t('category.worlds')}</h2>
-          <span>{t('category.page', { current: page, total: Math.max(1, pageCount) })}</span>
-        </header>
-        <div className="work-card-grid">
-          {worlds.map((world) => (
-            <WorldCard key={world.id} world={world} label={worldText(world, 'topicLabel')} />
-          ))}
-        </div>
-        {pageCount > 1 && (
-          <nav className="category-pagination" aria-label={t('category.pagination')}>
-            {page > 1
-              ? <Link className="btn-secondary" to="/category/$categoryId" params={{ categoryId: category.id }} search={{ page: page - 1 }}><ArrowLeft aria-hidden="true" /> {t('category.previous')}</Link>
-              : <span />}
-            {page < pageCount && (
-              <Link className="btn-secondary" to="/category/$categoryId" params={{ categoryId: category.id }} search={{ page: page + 1 }}>{t('category.next')} <ArrowRight aria-hidden="true" /></Link>
-            )}
-          </nav>
-        )}
-      </section>
       <SiteFooter />
     </main>
   )

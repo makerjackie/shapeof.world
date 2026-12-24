@@ -18,7 +18,10 @@ import { ArrowRight, MagnifyingGlass, X } from '@phosphor-icons/react'
 
 import { useI18n } from '~/i18n'
 import { isSiteSearchShortcut } from '~/lib/site-search-shortcut'
-import { normalizeWorldSearch, worldMatchesSearch } from '~/lib/world-search'
+import { SearchTries, SearchWish } from '~/components/SearchHelp'
+import { FilmSearchResult } from '~/components/FilmCard'
+import { searchFilms, useSearchableFilms } from '~/lib/film-search'
+import { normalizeWorldSearch, searchWorlds } from '~/lib/world-search'
 import { useWorldSearchIndex } from '~/lib/world-search-index'
 import { worldThumbnail } from '~/lib/posters'
 import { worldIntentHandlers } from '~/lib/world-prefetch'
@@ -30,6 +33,7 @@ type SiteSearchContextValue = {
 
 const SiteSearchContext = createContext<SiteSearchContextValue | null>(null)
 const VISIBLE_RESULT_COUNT = 6
+const VISIBLE_FILM_COUNT = 3
 
 function currentHomeQuery(): string {
   if (typeof window === 'undefined' || window.location.pathname !== '/') return ''
@@ -124,14 +128,11 @@ export function SiteSearchProvider({ children }: { children: ReactNode }) {
 
   const normalizedQuery = normalizeWorldSearch(query)
   const currentIndex = searchIndex.documents
-  const matchingDocuments = useMemo(() => {
-    if (!normalizedQuery || !currentIndex) return []
-    return currentIndex.filter((document) => (
-      document.text.includes(normalizedQuery)
-      || worldMatchesSearch(document.world, normalizedQuery)
-    ))
-  }, [currentIndex, normalizedQuery])
-  const visibleDocuments = matchingDocuments.slice(0, VISIBLE_RESULT_COUNT)
+  const films = useSearchableFilms(locale, open)
+  const matchingFilms = useMemo(() => normalizedQuery ? searchFilms(films, normalizedQuery) : [], [films, normalizedQuery])
+  const result = useMemo(() => normalizedQuery && currentIndex ? searchWorlds(currentIndex, normalizedQuery) : undefined, [currentIndex, normalizedQuery])
+  const matchingDocuments = result && !result.near ? result.items : []
+  const visibleDocuments = (result?.items ?? []).slice(0, VISIBLE_RESULT_COUNT)
   const loading = Boolean(normalizedQuery && searchIndex.loading)
   useEffect(() => {
     if (!open || !normalizedQuery || !currentIndex) return
@@ -227,12 +228,14 @@ export function SiteSearchProvider({ children }: { children: ReactNode }) {
                 <button type="button" onClick={searchIndex.retry}>{t('system.retry')}</button>
               </>
             )}
-            {normalizedQuery && currentIndex && (
-              <span>{t('worlds.results', { value: matchingDocuments.length })}</span>
-            )}
+            {matchingDocuments.length > 0 && <span>{t('worlds.results', { value: matchingDocuments.length })}</span>}
+            {result?.near && matchingFilms.length === 0 && <span>{t('search.none', { value: query.trim() })}</span>}
+            {result?.near && result.items.length > 0 && <span>{t('search.near')}</span>}
           </div>
 
-          {visibleDocuments.length > 0 && (
+          {!normalizedQuery && <SearchTries onPick={(word) => { setQuery(word); inputRef.current?.focus() }} />}
+
+          {(visibleDocuments.length > 0 || matchingFilms.length > 0) && (
             <ul className="site-search-results">
               {visibleDocuments.map(({ world }) => (
                 <li key={world.id}>
@@ -250,17 +253,16 @@ export function SiteSearchProvider({ children }: { children: ReactNode }) {
                   </Link>
                 </li>
               ))}
+              {matchingFilms.slice(0, VISIBLE_FILM_COUNT).map((item) => (
+                <li key={item.id}><FilmSearchResult item={item} onClick={closeSearch} /></li>
+              ))}
             </ul>
           )}
 
-          {normalizedQuery && currentIndex && matchingDocuments.length === 0 && (
-            <div>
-              <p className="site-search-empty">{t('worlds.empty')}</p>
-              <div className="site-search-empty-actions">
-                <button type="button" className="btn-text" onClick={() => { setQuery(''); inputRef.current?.focus() }}>{t('worlds.clearSearch')}</button>
-                <Link className="btn-text" to="/worlds" search={{}} onClick={closeSearch}>{t('search.browse')}</Link>
-                <Link className="btn-text" to="/feedback" search={{ kind: 'topic' }} onClick={closeSearch}>{t('search.suggest')}</Link>
-              </div>
+          {result?.near && (
+            <div className="site-search-empty">
+              <SearchTries onPick={(word) => { setQuery(word); inputRef.current?.focus() }} />
+              <SearchWish query={query} onClick={closeSearch} />
             </div>
           )}
 
