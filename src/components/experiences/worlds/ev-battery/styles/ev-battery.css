@@ -1,0 +1,2 @@
+.ev-stage { position: absolute; inset: 0; background: #020304; }
+.ev-stage canvas { width: 100%; height: 100%; cursor: grab; }
