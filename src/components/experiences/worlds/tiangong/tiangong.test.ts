@@ -338,9 +338,10 @@ describe('Tiangong', () => {
 
   it('keeps the live and panoramic viewing rays aligned in the two rotated labs', () => {
     for (const [i, { eye }] of panoramas.entries()) {
-      const origin = new Vector3().fromArray(pointInStation(i, eye))
+      const [x, y, z] = eye
+      const origin = new Vector3().fromArray(pointInStation(i, [x, y, z]))
       for (const xyz of [[1, 0, 0], [0, 1, 0], [0, 0, -1], [-.6, .7, .5]]) {
-        const point = pointInStation(i, eye.map((n, j) => n + xyz[j]))
+        const point = pointInStation(i, [x + xyz[0], y + xyz[1], z + xyz[2]])
         const ray = new Vector3().fromArray(point).sub(origin).applyMatrix3(panoramaFrame[i])
         expect(ray.distanceTo(new Vector3().fromArray(xyz))).toBeLessThan(1e-6)
       }
