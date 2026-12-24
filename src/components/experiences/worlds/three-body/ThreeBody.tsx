@@ -5,7 +5,7 @@ import { useArrivedFromShare, useIncomingShareState, useShareableState, useShare
 import { Action, Hint, ModeBar, Tabs, Tool, Tools, Transport, WorldStage, WorldTitle } from '~/components/experiences/world-kit'
 import { useI18n } from '~/i18n'
 import { useExperienceI18n } from '~/i18n/experience'
-import { readBoolean, readNumber, readOption } from '~/lib/share-state'
+import { readBoolean, readNumber, readOption, readPattern } from '~/lib/share-state'
 import { useWorldReducedMotion, worldPrefersReducedMotion } from '~/lib/world-motion'
 import crust from './art/crust-data.webp'
 import land from './art/land.bin?url'
@@ -30,7 +30,7 @@ type Fact = [name: string, value: string | number, unit: string, short?: boolean
 
 export function ThreeBody({ controls }: { controls: ExperienceControls }) {
   const tx = useExperienceI18n(), english = useI18n().locale === 'en', incoming = useIncomingShareState(), arrived = useArrivedFromShare(), calm = useWorldReducedMotion()
-  const sky = mainSky(), { course } = sky, live = useRef<Live>(null as unknown as Live), readDance = typeof incoming?.dance === 'string' && /^[\w.-]{3,40}$/.test(incoming.dance) ? incoming.dance : 'named-figure-eight'
+  const sky = mainSky(), { course } = sky, live = useRef<Live>(null as unknown as Live), readDance = readPattern(incoming, 'dance', /^[\w.-]{3,40}$/, 'named-figure-eight')
   if (!live.current) {
     const quiet = worldPrefersReducedMotion(), mode = readOption(incoming, 'mode', MODES, 'look'), day = readNumber(incoming, 'day', 0, { min: 0, max: course.last })
     live.current = {

@@ -106,6 +106,17 @@ export function readOption<T extends string>(
   return allowed.includes(raw as T) ? (raw as T) : fallback
 }
 
+/** A short name out of a list too long to spell out here. The pattern must reject anything that is not a name, and the caller still looks the name up. */
+export function readPattern(
+  source: Record<string, string>,
+  key: string,
+  pattern: RegExp,
+  fallback: string,
+): string {
+  const raw = source[key]
+  return raw !== undefined && pattern.test(raw) ? raw : fallback
+}
+
 export function readBoolean(
   source: Record<string, string>,
   key: string,
