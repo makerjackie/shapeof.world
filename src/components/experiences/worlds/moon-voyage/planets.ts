@@ -40,9 +40,14 @@ vec2 ball(vec3 c, vec3 d, float r) { float b = dot(c, d); vec3 q = c - b * d; fl
 float slant(float x, float up) { float c = sqrt(1.5708 * x); if (up >= 0.) return c / ((c - 1.) * up + 1.); float s = sqrt(max(0., 1. - up * up)); return 2. * exp(min(x - x * s, 60.)) * sqrt(1.5708 * x * s) - c / ((c - 1.) * -up + 1.); }
 vec3 sunlight(float r, float up) { float h = max(r - RE, 0.); return exp(-(BLUE + OZONE) * 8. * exp(-h / 8.) * slant(r / 8., up) - DUST * 1.1 * 1.4 * exp(-h / 1.4) * slant(r / 1.4, up)); }
 vec2 onMap(vec3 g) { return vec2(atan(g.y, g.x) / (2. * PI) + .5, asin(clamp(g.z, -1., 1.)) / PI + .5); }
-vec4 mapped(sampler2D map, vec2 uv, vec3 g, vec3 gx, vec3 gy) {
-  float r = max(dot(g.xy, g.xy), 1e-5), z = sqrt(r); vec2 a = vec2((g.x * gx.y - g.y * gx.x) / r / (2. * PI), gx.z / z / PI), b = vec2((g.x * gy.y - g.y * gy.x) / r / (2. * PI), gy.z / z / PI);
-  return textureGrad(map, uv, a, b);
+/** How far one pixel reaches on the map. */
+vec4 reach(vec3 g, vec3 gx, vec3 gy) { float r = max(dot(g.xy, g.xy), 1e-5), z = sqrt(r); return vec4((g.x * gx.y - g.y * gx.x) / r / (2. * PI), gx.z / z / PI, (g.x * gy.y - g.y * gy.x) / r / (2. * PI), gy.z / z / PI); }
+vec4 mapped(sampler2D map, vec2 uv, vec3 g, vec3 gx, vec3 gy) { vec4 k = reach(g, gx, gy); return textureGrad(map, uv, k.xy, k.zw); }
+/** Slopes of the Moon toward east and south. The picture holds two maps: east in its upper half, south in its lower half. */
+float steep(float s) { s = s * 2. - 1.; return sign(s) * pow(abs(s), 1.43) * .5; }
+vec2 slopes(vec2 uv, vec3 g, vec3 gx, vec3 gy) {
+  vec4 k = reach(g, gx, gy) * vec4(1., .5, 1., .5); float rim = clamp(max(abs(k.y), abs(k.w)), .001, .1), y = clamp(uv.y * .5, rim, .5 - rim);
+  return vec2(steep(textureGrad(uMoonShape, vec2(uv.x, y + .5), k.xy, k.zw).r), steep(textureGrad(uMoonShape, vec2(uv.x, y), k.xy, k.zw).r));
 }
 vec3 paint(vec3 c) { return c * c * (c * .3 + .7); }
 void main() {
@@ -63,10 +68,10 @@ void main() {
   if (hm.x < 1e8) {
     vec3 n = normalize(d * hm.x - uMoon), g = uMoonTurn * n, gx = dFdx(g), gy = dFdy(g);
     if (onMoon && uGround < .5) {
-      vec2 uv = onMap(g); vec3 map = paint(mapped(uMoonMap, uv, g, gx, gy).rgb), bend = mapped(uMoonShape, uv, g, gx, gy).rgb * 2. - 1.;
-      vec3 east = normalize(vec3(-g.y, g.x, 1e-6)), north = cross(g, east), m = normalize(g + (east * bend.x + north * bend.y) * 1.1), s = uMoonTurn * uSun, v = uMoonTurn * -d;
+      vec2 uv = onMap(g); vec3 map = paint(mapped(uMoonMap, uv, g, gx, gy).rgb); vec2 bend = slopes(uv, g, gx, gy);
+      vec3 east = normalize(vec3(-g.y, g.x, 1e-6)), north = cross(g, east), m = normalize(g - (east * bend.x - north * bend.y) * 2.2), s = uMoonTurn * uSun, v = uMoonTurn * -d;
       float sun = max(dot(m, s), 0.) * smoothstep(-.02, .05, dot(g, s)), eye = max(dot(g, v), .03); vec3 toEarth = normalize(uMoonTurn * (uEarth - uMoon));
-      float shine = max(dot(m, toEarth), 0.);
+      float shine = max(dot(m, toEarth), 0.) * smoothstep(-.02, .05, dot(g, toEarth));
       c = map * (vec3(1., .97, .92) * 2.1 * sun / (sun + eye + .06) * uMoonGain + vec3(.62, .8, 1.) * uCorona * .115 * shine / (shine + eye + .1) * 2.); alpha = 1.;
     }
   }
@@ -97,7 +102,7 @@ void main() {
           }
         }
         ground *= 1. - .55 * smoothstep(.1, .9, shade); float day = max(up, 0.);
-        vec3 look = -d, h = normalize(look + uSun); float nh = max(dot(n, h), 0.), rough = .085, k = nh * nh * (rough - 1.) + 1., shine = rough / (PI * k * k) * (.02 + .98 * pow(1. - max(dot(look, h), 0.), 5.)) / (4. * max(max(dot(n, look), day), .06));
+        vec3 look = -d, h = normalize(look + uSun); float nh = max(dot(n, h), 0.), rough = .085, k = nh * nh * (rough - 1.) + 1., shine = rough / (PI * k * k) * (.02 + .98 * pow(1. - clamp(dot(look, h), 0., 1.), 5.)) / (4. * max(max(dot(n, look), day), .06));
         vec3 skylight = vec3(.05, .09, .16) * smoothstep(-.12, .25, up);
         vec3 land = ground * (light * day * 1.55 + skylight * 1.6) + sea * light * day * min(shine, 3.) * (1. - cover) * 1.3;
         float puff = .82 + .5 * (cover - shade); vec3 cloud = vec3(.98) * (light * (day * .9 + .1 * smoothstep(-.02, .2, up)) * 1.28 * puff + skylight * 1.3);
