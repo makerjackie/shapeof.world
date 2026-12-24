@@ -114,7 +114,7 @@ export class Theatre {
   get short() { return this.tall <= 510 && this.wide > this.tall }
   private fit() {
     const box = this.host.getBoundingClientRect(); if (box.width < 2 || box.height < 2) return
-    this.wide = box.width; this.tall = box.height; const budget = (this.light ? 1.5e6 : 3.4e6) * this.quality; this.stage.resize(box.width, box.height, Math.min(clamp(window.devicePixelRatio || 1, 1.5, 2), Math.sqrt(budget / (box.width * box.height))))
+    this.wide = box.width; this.tall = box.height; const budget = (this.light ? 1.4e6 : 2.9e6) * this.quality; this.stage.resize(box.width, box.height, Math.min(clamp(window.devicePixelRatio || 1, 1.25, 2), Math.sqrt(budget / (box.width * box.height))))
     this.camera.aspect = box.width / box.height
   }
   private step(now: number) {
