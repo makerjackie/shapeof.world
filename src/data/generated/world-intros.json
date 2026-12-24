@@ -1569,86 +1569,170 @@
     },
     "moon-pixel": {
       "question": {
-        "zh": "如果月球只有一个像素，太阳系会是什么样子？",
-        "en": "What would the solar system look like if the moon had only one pixel?"
+        "zh": "从太阳到海王星，路上到底有什么？",
+        "en": "What is there on the way from the Sun to Neptune?"
       },
       "hook": {
-        "zh": "沿真实比例从太阳滚到海王星：所有大小和距离共用同一把尺子，沿途只有黑暗、字幕和几粒灰尘般的行星。",
-        "en": "Roll from the Sun to Neptune in true scale: all sizes and distances share the same ruler, with just darkness, subtitles and a few dusty planets along the way."
+        "zh": "变成一束光，从太阳出发，一秒过一根路桩，每根隔着 30 万公里。嫌慢就划一下，飞过几亿公里。再把七颗行星一颗颗塞进地球和月球之间，最后把太阳缩成一只篮球，看看下一颗恒星要放到哪座城市。",
+        "en": "Become a beam of light and leave the Sun, passing one post a second, each 300,000 km from the last. Too slow? Swipe and leap hundreds of millions of kilometres. Then fit seven planets between the Earth and the Moon, and shrink the Sun to a basketball to see in which city the next star would lie."
       },
       "payoff": {
-        "zh": "在这个比例下，离太阳最近的恒星还在约 3,060 公里之外——太阳系的本质不是行星，是空旷。",
-        "en": "At this scale, the nearest star to the sun is still about 3,060 kilometers away—the nature of the solar system is not planets, but emptiness."
+        "zh": "光从太阳走到海王星要 4 小时 10 分，路上真正有行星的时间，八颗加起来只有 1.3 秒。其余全是空的。",
+        "en": "Light takes 4 hours 10 minutes from the Sun to Neptune. All eight planets together take up 1.3 seconds of it. The rest is empty."
       },
       "topicLabel": {
-        "zh": "尺度",
-        "en": "scale"
+        "zh": "距离",
+        "en": "distance"
       },
-      "evidence": "compiled",
-      "fieldNotes": [],
+      "evidence": "modeled",
+      "fieldNotes": [
+        {
+          "label": {
+            "zh": "哪些是真的",
+            "en": "What is real"
+          },
+          "body": {
+            "zh": "所有大小和距离都用同一把尺子。行星按平均距离排在一条直线上，真实的行星不会这样排队，每颗的方向都不一样，离太阳的远近也一直在变。",
+            "en": "Sizes and distances all share one scale. The planets stand in a straight line at their mean distances. Real planets never queue up like this: each lies in its own direction, and its distance keeps changing."
+          }
+        },
+        {
+          "label": {
+            "zh": "哪些是画上去的",
+            "en": "What was drawn in"
+          },
+          "body": {
+            "zh": "路桩、路牌、后视镜和点亮的灯都是画的，路牌比地球还大，不然你看不见。飞得比光快，也只能在这里做到。",
+            "en": "Posts, signs, the mirror and the lamps are drawn. The signs are bigger than the Earth, or you would never see them. Flying faster than light is possible only here."
+          }
+        },
+        {
+          "label": {
+            "zh": "七颗行星塞不塞得下",
+            "en": "Do the seven planets really fit?"
+          },
+          "body": {
+            "zh": "看月球走到哪里。它离地球平均 384,400 公里，近的时候约 356,400，远的时候约 406,700。行星躺下来，两极相接，一共长 364,797 公里，再加上地球和月球的半径，月球离得比 372,912 公里远才放得下，约 71% 的日子可以。要是按赤道一颗挨一颗站着排，只有约三分之一的日子放得下。",
+            "en": "It depends on the Moon. Its distance averages 384,400 km, about 356,400 at the nearest and 406,700 at the farthest. Laid pole to pole the planets are 364,797 km long. Add the radii of the Earth and the Moon, and they fit whenever the Moon is more than 372,912 km away: about 71% of days. Side by side along their equators, they fit on only about a third."
+          }
+        },
+        {
+          "label": {
+            "zh": "篮球这把尺子",
+            "en": "The basketball ruler"
+          },
+          "body": {
+            "zh": "篮球直径 24 厘米，太阳直径 139.14 万公里，所以 1 厘米就是 5.8 万公里。楼房是按真实轮廓和高度立起来的，窗户里的灯是编的。",
+            "en": "The ball is 24 cm wide and the Sun 1.3914 million km, so 1 cm stands for 58,000 km. The buildings follow real outlines and heights; the lights in their windows are made up."
+          }
+        }
+      ],
       "sources": [
         {
           "label": {
-            "zh": "NASA Planetary Fact Sheet（直径与轨道半长轴）",
-            "en": "NASA Planetary Fact Sheet (Diameter and Orbital Semimajor Axis)"
+            "zh": "NASA：行星数据表",
+            "en": "NASA: Planetary Fact Sheet"
           },
-          "url": "https://nssdc.gsfc.nasa.gov/planetary/factsheet/"
+          "url": "https://nssdc.gsfc.nasa.gov/planetary/factsheet/",
+          "note": {
+            "zh": "行星的大小、离太阳的平均距离、月球最近和最远的距离，都从这里来。",
+            "en": "Sizes of the planets, their mean distances from the Sun, and the nearest and farthest distances of the Moon."
+          }
         },
         {
           "label": {
-            "zh": "Josh Worth — If the Moon Were Only 1 Pixel（灵感来源）",
-            "en": "Josh Worth — If the Moon Were Only 1 Pixel (Inspiration)"
+            "zh": "Josh Worth：如果月球只有一个像素",
+            "en": "Josh Worth: If the Moon Were Only 1 Pixel"
           },
-          "url": "https://joshworth.com/dev/pixelspace/pixelspace_solarsystem.html"
+          "url": "https://joshworth.com/dev/pixelspace/pixelspace_solarsystem.html",
+          "note": {
+            "zh": "这个世界的起点，网址里的 moon-pixel 就来自它。",
+            "en": "Where this world began; the moon-pixel in its address comes from here."
+          }
         },
         {
           "label": {
-            "zh": "Kervella et al. 2017（VLTI/PIONIER 测比邻星半径 0.154 R☉，A&A 598, L7）",
-            "en": "Kervella et al. 2017 (VLTI/PIONIER radius of Proxima Centauri, 0.154 R☉, A&A 598, L7)"
+            "zh": "NASA：旅行者 1 号离地球满一光日",
+            "en": "NASA: Voyager 1 reaches one light-day from Earth"
           },
-          "url": "https://doi.org/10.1051/0004-6361/201629930"
+          "url": "https://www.nasa.gov/news-release/nasas-voyager-1-makes-history-reaching-one-light-day-from-earth/",
+          "note": {
+            "zh": "2026 年 11 月 18 日。画面里它离太阳的距离由此推算。",
+            "en": "18 November 2026. Its distance from the Sun here is worked out from this."
+          }
         },
         {
           "label": {
-            "zh": "Bond et al. 2017（CHARA 测天狼星 A 直径 1.714 R☉，ApJ 848, 38）",
-            "en": "Bond et al. 2017 (CHARA angular diameter of Sirius A, 1.714 R☉, ApJ 848, 38)"
+            "zh": "NASA：阿耳忒弥斯 2 号打破载人飞行最远纪录",
+            "en": "NASA: Artemis II sets the record for the farthest human spaceflight"
           },
-          "url": "https://doi.org/10.3847/1538-4357/aa8a6e"
+          "url": "https://www.nasa.gov/news-release/nasas-artemis-ii-crew-eclipses-record-for-farthest-human-spaceflight",
+          "note": {
+            "zh": "2026 年 4 月，最远约 406,771 公里。",
+            "en": "April 2026, about 406,771 km at the farthest point."
+          }
         },
         {
           "label": {
-            "zh": "Ramírez & Allende Prieto 2011（大角星半径 25.4 R☉，ApJ 743, 135）",
-            "en": "Ramírez & Allende Prieto 2011 (Arcturus radius 25.4 R☉, ApJ 743, 135)"
+            "zh": "NASA：小行星有多少",
+            "en": "NASA: Asteroid facts"
           },
-          "url": "https://doi.org/10.1088/0004-637X/743/2/135"
+          "url": "https://science.nasa.gov/solar-system/asteroids/facts/",
+          "note": {
+            "zh": "一公里以上的约有一百多万颗。平均间隔是用它们分到的空间估算的。",
+            "en": "Between 1.1 and 1.9 million are wider than a kilometre. The spacing is estimated from the room they share."
+          }
         },
         {
           "label": {
-            "zh": "Harper, Brown & Guinan 2008（参宿四半径约 764 R☉，AJ 135, 1430）",
-            "en": "Harper, Brown & Guinan 2008 (Betelgeuse radius ≈ 764 R☉, AJ 135, 1430)"
+            "zh": "Kervella 等：比邻星的大小",
+            "en": "Kervella et al. 2017: The radius of Proxima Centauri"
           },
-          "url": "https://doi.org/10.1088/0004-6256/135/4/1430"
+          "url": "https://doi.org/10.1051/0004-6361/201629930",
+          "note": {
+            "zh": "太阳的 0.154 倍。太阳是篮球，它就是一颗乒乓球。",
+            "en": "0.154 times the Sun: a ping-pong ball beside a basketball."
+          }
         },
         {
           "label": {
-            "zh": "EHT Collaboration 2022（人马座A* 首张视界照片与大小，ApJ 930, L12）",
-            "en": "EHT Collaboration 2022 (First image and size of Sagittarius A*, ApJ 930, L12)"
+            "zh": "NASA SDO：太阳的紫外照片",
+            "en": "NASA SDO: The Sun in ultraviolet"
           },
-          "url": "https://doi.org/10.3847/2041-8213/ac6674"
+          "url": "https://sdo.gsfc.nasa.gov/",
+          "note": {
+            "zh": "2012 年 8 月 31 日的大日珥。影像由 NASA/SDO 和 AIA、EVE、HMI 科学团队提供，颜色是后配的。",
+            "en": "The great prominence of 31 August 2012. Courtesy of NASA/SDO and the AIA, EVE, and HMI science teams. The colour is added."
+          }
         },
         {
           "label": {
-            "zh": "GRAVITY Collaboration 2020（人马座A* 质量 4.3×10⁶ M☉，A&A 636, L5）",
-            "en": "GRAVITY Collaboration 2020 (Sagittarius A* mass 4.3×10⁶ M☉, A&A 636, L5)"
+            "zh": "NASA SVS：星空和银河",
+            "en": "NASA SVS: Deep Star Maps 2020"
           },
-          "url": "https://doi.org/10.1051/0004-6361/202037813"
+          "url": "https://svs.gsfc.nasa.gov/4851"
         },
         {
           "label": {
-            "zh": "Özel & Freire 2016（中子星质量与半径综述，ARA&A 54, 401）",
-            "en": "Özel & Freire 2016 (Neutron star masses and radii review, ARA&A 54, 401)"
+            "zh": "USGS：美国国家地图的航拍影像",
+            "en": "USGS: The National Map, aerial imagery"
           },
-          "url": "https://doi.org/10.1146/annurev-astro-081915-023322"
+          "url": "https://www.usgs.gov/faqs/what-are-terms-uselicensing-map-services-and-data-national-map",
+          "note": {
+            "zh": "纽约的航拍（USDA NAIP），公有领域。更远处用 NASA 的陆地卫星影像和蓝色弹珠。",
+            "en": "New York from the air (USDA NAIP), public domain. Farther out: NASA Landsat and Blue Marble pictures."
+          }
+        },
+        {
+          "label": {
+            "zh": "OpenStreetMap：楼房轮廓和高度",
+            "en": "OpenStreetMap: Outlines and heights of buildings"
+          },
+          "url": "https://www.openstreetmap.org/copyright",
+          "note": {
+            "zh": "© OpenStreetMap 贡献者，ODbL 许可。",
+            "en": "© OpenStreetMap contributors, under the ODbL."
+          }
         }
       ],
       "provenance": {
