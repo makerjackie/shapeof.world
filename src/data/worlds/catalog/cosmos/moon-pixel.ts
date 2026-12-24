@@ -35,13 +35,12 @@ export default {
     lane: 'structure',
     renderer: 'moon-pixel',
     experiencePolicy: {
-      entryMode: 'guided',
-      guideStyle: 'story',
-      shellMode: 'standard',
+      entryMode: 'direct',
+      shellMode: 'minimal',
     },
     duration: 420,
     evidence: 'compiled',
-    accent: '#9fb2c8',
+    accent: '#ffc46b',
     related: ['solar-system'],
     sources: [
       {label: 'NASA Planetary Fact Sheet（直径与轨道半长轴）', labelEn: 'NASA Planetary Fact Sheet (Diameter and Orbital Semimajor Axis)', url: 'https://nssdc.gsfc.nasa.gov/planetary/factsheet/'},
