@@ -3,44 +3,120 @@
   "worlds": {
     "cnn-vision": {
       "question": {
-        "zh": "卷积神经网络是怎样从笔画像认出数字的？",
-        "en": "How does a convolutional network turn pen strokes into a digit?"
+        "zh": "机器不认识字，它怎么认出你写的 3？",
+        "en": "A machine cannot read. So how does it know you wrote a 3?"
       },
       "hook": {
-        "zh": "画一个数字，或点示例。输入层亮起像素，卷积摸边缘，池化压缩，最后 Softmax 给 0–9 投票。",
-        "en": "Draw a digit or tap a sample. The input lights pixels, conv finds edges, pooling compresses, Softmax votes 0–9."
+        "zh": "在板上写一个数字，边写边看它怎么猜。给 3 补上两笔，看票怎么跑到 8。写个字母，或者画只猫，它照样一本正经地说是某个数字。再一层层拆开，看它在找什么；最后从头看它学一遍，从瞎猜到认对。",
+        "en": "Write a digit on the board and watch the guess change with every stroke. Add two strokes to a 3 and see the votes move to 8. Write a letter or draw a cat, and it will calmly tell you which digit it is. Take the network apart layer by layer, then watch it learn from scratch, from blind guesses to nearly no mistakes."
       },
       "payoff": {
-        "zh": "这是教育用的 LeNet 风格 MNIST 网络（约六千参数）：卷积提取局部特征，池化缩小图，全连接层做分类——现代视觉模型更深，但流水线思想一脉相承。",
-        "en": "An educational LeNet-style MNIST net (~6k params): convolution extracts local features, pooling shrinks maps, a dense layer classifies—modern vision models go deeper, but share this pipeline idea."
+        "zh": "机器不认识字。它先找边，再把边拼成弯和角，最后给十个数字投票，票数最高的当选。它只有十个答案，没有「不认识」这一项，所以看到字母和猫，它也会挑一个数字。",
+        "en": "The machine cannot read. It finds edges, joins them into bends and corners, and takes a vote among ten digits. It has ten answers and “I don’t know” is not one of them, so letters and cats get a digit too."
       },
       "topicLabel": {
-        "zh": "深度学习",
-        "en": "deep learning"
+        "zh": "人工智能",
+        "en": "artificial intelligence"
       },
       "evidence": "modeled",
-      "fieldNotes": [],
+      "fieldNotes": [
+        {
+          "label": {
+            "zh": "哪些是真的，哪些是示意",
+            "en": "What is real, what is illustrative"
+          },
+          "body": {
+            "zh": "网络是我们自己训练的，只有 9440 个数，就在你的浏览器里算。每根针的高低都是真实数值，不同的板之间不能比高矮。小窗口一格一格走，是为了看清楚放慢的，真的程序一下就算完整张纸。第一层的颜色表示边的朝向，后面几层的颜色只用来区分。板上和卡片上的字都是我们自己写的。",
+            "en": "We trained the network ourselves. It has only 9,440 numbers and runs in your browser. The height of every pin is a real value, though heights on different squares cannot be compared. The window moves cell by cell so that you can follow it; the real program handles the whole sheet at once. Colours in the first layer show which way an edge faces, and in later layers they only tell squares apart. We drew every digit on the board and the cards."
+          }
+        },
+        {
+          "label": {
+            "zh": "它真的在找边和弯吗",
+            "en": "Is it really looking for edges and bends?"
+          },
+          "body": {
+            "zh": "第一层是：九种花纹都挑方向。第二层多半是：我们拿直线、弯、拐角、线头和交叉去试，16 种里有 11 种，碰到后面这些比碰到直线至少强两成。第三层就说不清了，它一眼看到大半个字，要什么很难用一句话讲明白。常听说的「一层层找边、找角、找形状」来自大得多的照片识别网络。",
+            "en": "In the first layer, yes: all nine patterns care about direction. In the second, mostly: we tried straight lines, bends, corners, loose ends and crossings, and 11 of 16 patterns react at least a fifth more strongly to something other than a straight line. In the third it is hard to say, because each cell sees most of the digit. The familiar story of edges, then corners, then shapes comes from far larger networks trained on photographs."
+          }
+        },
+        {
+          "label": {
+            "zh": "它为什么不会说「不认识」",
+            "en": "Why it never says “I don’t know”"
+          },
+          "body": {
+            "zh": "它最后只做一件事：把十个数字的得分换成百分比，加起来一定是 100%。我们用七种手写风格的字体画了 22 个大写字母，共 154 张，六成的图它都有九成以上的把握说是某个数字。这个把握只是在十个答案里比出来的，不等于它真的看懂了。大得多的网络也有这个毛病。",
+            "en": "Its last step turns ten scores into shares that must add up to 100%. We drew 22 capital letters in seven handwriting-like fonts, 154 pictures in all, and in about six out of ten it was over 90% sure of some digit. That confidence only compares the ten answers with each other. It does not mean the machine understood anything. Much larger networks share this flaw."
+          }
+        },
+        {
+          "label": {
+            "zh": "它是怎么学会的",
+            "en": "How it learned"
+          },
+          "body": {
+            "zh": "每看 64 张字，先算出错了多少，再倒着推：这 9440 个数，每一个往哪边动一点，错会少一点。然后都动一点点。动得太大会来回乱跳，动得太小又学得太慢。六万张字看了二十四遍，另外一万张没见过的，认对 99.2%。六万张全考，认对 99.1%。",
+            "en": "After every 64 digits it measures how wrong it was, then works backwards: which way should each of the 9,440 numbers move to be a little less wrong? Then all of them move a tiny bit. Steps that are too big make it jump around, and steps that are too small take forever. After seeing 60,000 digits 24 times, it gets 99.2% of 10,000 unseen ones right, and 99.1% of a larger set of 60,000."
+          }
+        },
+        {
+          "label": {
+            "zh": "课堂讨论",
+            "en": "For the classroom"
+          },
+          "body": {
+            "zh": "1. 从 3 改到 8，补到哪一笔它才改口？ 2. 怎样写一个 7，能让它认成 1？ 3. 如果想让它会说「不认识」，你会怎么改？",
+            "en": "1. As you turn a 3 into an 8, at which stroke does it change its mind? 2. How would you write a 7 so that it reads a 1? 3. How would you change it so that it can say “I don’t know”?"
+          }
+        }
+      ],
       "sources": [
         {
           "label": {
-            "zh": "cnn-3d-visualization（Purna94 · MIT）",
-            "en": "cnn-3d-visualization (Purna94 · MIT)"
+            "zh": "Yadav、Bottou（2019）— 找回丢失的 MNIST 数字（QMNIST）",
+            "en": "Yadav & Bottou (2019) — Cold Case: The Lost MNIST Digits (QMNIST)"
+          },
+          "url": "https://arxiv.org/abs/1905.10498",
+          "note": {
+            "zh": "训练和考试用的手写数字。",
+            "en": "The handwritten digits used for training and testing."
+          }
+        },
+        {
+          "label": {
+            "zh": "LeCun 等（1998）— 用卷积网络读手写字",
+            "en": "LeCun et al. (1998) — Gradient-based learning applied to document recognition"
+          },
+          "url": "https://doi.org/10.1109/5.726791"
+        },
+        {
+          "label": {
+            "zh": "Zeiler、Fergus（2014）— 卷积网络每一层在看什么",
+            "en": "Zeiler & Fergus (2014) — Visualizing and understanding convolutional networks"
+          },
+          "url": "https://arxiv.org/abs/1311.2901"
+        },
+        {
+          "label": {
+            "zh": "Nguyen 等（2015）— 看不懂的图，它也敢打包票",
+            "en": "Nguyen et al. (2015) — Deep neural networks are easily fooled"
+          },
+          "url": "https://arxiv.org/abs/1412.1897"
+        },
+        {
+          "label": {
+            "zh": "NIST Special Database 19 — 手写表格原始扫描",
+            "en": "NIST Special Database 19 — The original scans of handwritten forms"
+          },
+          "url": "https://www.nist.gov/srd/nist-special-database-19"
+        },
+        {
+          "label": {
+            "zh": "cnn-3d-visualization（Purna94 · MIT）— 这个世界最早的版本",
+            "en": "cnn-3d-visualization (Purna94 · MIT) — The first version of this world"
           },
           "url": "https://github.com/Purna94/cnn-3d-visualization"
-        },
-        {
-          "label": {
-            "zh": "3D 神经网络可视化灵感（aharley/nn_vis）",
-            "en": "3D neural-net visualization inspiration (aharley/nn_vis)"
-          },
-          "url": "https://github.com/aharley/nn_vis"
-        },
-        {
-          "label": {
-            "zh": "MNIST 手写数字数据集",
-            "en": "MNIST handwritten digits dataset"
-          },
-          "url": "https://yann.lecun.com/exdb/mnist/"
         }
       ],
       "provenance": {
@@ -1581,70 +1657,191 @@
     },
     "moon-voyage": {
       "question": {
-        "zh": "去月球要几天？",
-        "en": "How many days does it take to reach the Moon?"
+        "zh": "将近三千吨的火箭飞去月球，最后回来的有多少？",
+        "en": "A rocket of almost 3,000 tonnes left for the Moon. How much came back?"
       },
       "hook": {
-        "zh": "约一百秒，走过阿波罗量级的四天旅程。沿同一条时间轴观察升空、停泊、转移点火、滑行与绕月制动，暂停或拖动回看每一段。地球、月球及间距同比例，飞船默认放大。",
-        "en": "Follow an Apollo-scale, four-day journey in about 100 seconds. One reversible timeline connects launch, parking orbit, injection, coast and lunar braking. Earth, Moon and their separation share one scale; the spacecraft is enlarged by default."
+        "zh": "跟着阿波罗 11 号走一趟：看五台发动机点着，看烧空的一级被扔掉，看地球越来越小，绕到月亮背后刹车，再听着当年的录音落下去。然后换你来：最后几百米，自己控制推力和方向，躲开大坑。最后把土星五号按真实大小拆开，看每一截有多少是燃料。",
+        "en": "Go along with Apollo 11. Watch five engines light, the empty first stage fall away and the Earth shrink behind you, brake behind the Moon, then go down to the surface with the original voices in your ears. After that it is your turn: fly the last few hundred metres and keep clear of the big crater. Then take the Saturn V apart at true scale and see how much of each piece is fuel."
       },
       "payoff": {
-        "zh": "奔月靠改变轨道：先横向加速绕地，再点火进入转移轨道；大部分航程发动机关机，接近月球后还要制动才能留下。第四天抵达的是月球轨道，并非登陆。",
-        "en": "Going to the Moon means changing orbits: accelerate sideways, inject onto a transfer, coast with engines off, then brake to stay. Day four brings arrival in lunar orbit, not a landing."
+        "zh": "起飞前将近三千吨，九成多是燃料。烧完一截就扔掉一截，不然推不动剩下的。最后落回太平洋的只有顶上那个小锥子，不到五吨，还不到起飞时的千分之二。",
+        "en": "Almost 3,000 tonnes stood on the pad, and more than nine tenths of that was fuel. Each piece was dropped as soon as it was empty, or the rest could never have been pushed along. Only the small cone at the top came back to the Pacific: under five tonnes, less than two thousandths of the start."
       },
       "topicLabel": {
         "zh": "载人航天",
         "en": "human spaceflight"
       },
       "evidence": "compiled",
-      "fieldNotes": [],
+      "fieldNotes": [
+        {
+          "label": {
+            "zh": "哪些是真的，哪些是示意",
+            "en": "What is real, what is illustrative"
+          },
+          "body": {
+            "zh": "时刻、重量、高度和速度来自 NASA 的任务记录。去月球的那段路，是按地球、月球和太阳的引力算出来的，所以地球变小、月亮变大的样子都是真的。落点两公里内是月球轨道器量出来的地形，小坑和石头是撒上去的。火、烟、冰和尘土是画的，真实的落月灰更大，几乎看不清地面。云不是 1969 年那天的云。录音是当年的，其中一些停顿被影片剪短了。",
+            "en": "Times, weights, heights and speeds come from NASA’s records of the flight. The coast to the Moon is worked out from the pull of the Earth, Moon and Sun, so the Earth shrinks and the Moon grows just as they did. The ground within two kilometres of the landing place was measured from lunar orbit; small craters and boulders are scattered on top. Fire, smoke, ice and dust are drawn, and the real dust was thick enough to hide the ground. The clouds are not those of that day in 1969. The voices are original, with some pauses cut short by the film they come from."
+          }
+        },
+        {
+          "label": {
+            "zh": "为什么非扔不可",
+            "en": "Why it all had to go"
+          },
+          "body": {
+            "zh": "火箭往前飞，靠的是把燃料往后喷。想飞得更快，就得多带燃料；多带的燃料自己也有重量，又要更多燃料来推它。烧空的箱子和发动机留着，每一步都得白白推着它走。所以分成几级，烧完一级扔一级，剩下的越来越轻，同样的推力能推得越来越快。",
+            "en": "A rocket moves by throwing fuel out behind it. To go faster it must carry more, but that extra fuel has weight too, and needs yet more fuel to push it. Empty tanks and engines would have to be pushed along for nothing. So the rocket is built in stages, and each is dropped once it is empty. What remains is lighter, and the same push makes it go faster."
+          }
+        },
+        {
+          "label": {
+            "zh": "离燃料用完还有多久",
+            "en": "How close was it?"
+          },
+          "body": {
+            "zh": "电脑正把登月舱往一个一百八十米宽、满是石头的坑里送，阿姆斯特朗接手后平着飞过去，多飞了一段才找到平地。录音里的「60 秒」，是说离必须决定「落还是走」只剩 60 秒。落地后算下来，油箱里还够悬停大约 45 秒。",
+            "en": "The computer was heading for a crater 180 metres wide and full of boulders. Armstrong levelled off, flew past it and needed extra time to find smooth ground. The “60 seconds” you hear means 60 seconds until he would have to land or leave. Afterwards the tanks turned out to hold enough for about 45 seconds of hovering."
+          }
+        },
+        {
+          "label": {
+            "zh": "课堂讨论",
+            "en": "For the classroom"
+          },
+          "body": {
+            "zh": "1. 如果第一级烧完不扔，后面会怎样？ 2. 为什么登月舱不用流线型，而返回舱要做成锥子？ 3. 飞船去月球要三天，为什么大部分时间不用开发动机？",
+            "en": "1. What would happen later if the first stage were kept after it ran dry? 2. Why does the lander need no smooth shape, while the capsule is a cone? 3. The trip takes three days. Why can the engine stay off for most of it?"
+          }
+        }
+      ],
       "sources": [
         {
           "label": {
-            "zh": "地球昼面图：NASA「Blue Marble」（2002）",
-            "en": "Day side of Earth: NASA Blue Marble (2002)"
+            "zh": "NASA — 阿波罗 11 号任务报告（1969）",
+            "en": "NASA — Apollo 11 Mission Report (1969)"
           },
-          "url": "https://science.nasa.gov/earth/earth-observatory/the-blue-marble-true-color-global-imagery-at-1km-resolution/",
+          "url": "https://www.nasa.gov/wp-content/uploads/static/apollo50th/pdf/A11_MissionReport.pdf",
           "note": {
-            "zh": "Reto Stöckli、Robert Simmon 制作，NASA 戈达德航天中心。NASA 影像，注明来源即可使用。",
-            "en": "By Reto Stöckli and Robert Simmon, NASA Goddard. NASA imagery, free to use with credit."
+            "zh": "去月球的起点和终点、下降时的高度和速度。",
+            "en": "Start and end of the coast to the Moon, heights and speeds of the descent."
           }
         },
         {
           "label": {
-            "zh": "夜晚灯光图：NASA「Black Marble」（2016）",
-            "en": "Night lights: NASA Black Marble (2016)"
+            "zh": "NASA — 阿波罗数字手册（SP-4029）",
+            "en": "NASA — Apollo by the Numbers (SP-4029)"
           },
-          "url": "https://science.nasa.gov/earth/earth-observatory/night-light-maps-open-up-new-applications-90008/",
+          "url": "https://www.nasa.gov/wp-content/uploads/2023/04/sp-4029.pdf",
           "note": {
-            "zh": "Joshua Stevens 制作，数据来自 Suomi NPP 卫星，由戈达德航天中心 Miguel Román 提供。NASA 影像，注明来源即可使用。",
-            "en": "By Joshua Stevens, NASA Earth Observatory, using Suomi NPP data from Miguel Román, NASA Goddard. NASA imagery, free to use with credit."
+            "zh": "每一级的重量、燃料，每次点火的时刻。",
+            "en": "Weights and fuel of every stage, and the time of every burn."
           }
         },
         {
           "label": {
-            "zh": "月面图和月面起伏：NASA「CGI Moon Kit」",
-            "en": "Moon map and relief: NASA CGI Moon Kit"
+            "zh": "阿波罗月面日志 — 第一次落月",
+            "en": "Apollo Lunar Surface Journal — The First Lunar Landing"
+          },
+          "url": "https://apollojournals.org/alsj/a11/a11.landing.html",
+          "note": {
+            "zh": "落月时每一句对话。",
+            "en": "Every word spoken during the landing."
+          }
+        },
+        {
+          "label": {
+            "zh": "NASA — 登月舱的腿（TN D-6850）",
+            "en": "NASA — Lunar module landing gear (TN D-6850)"
+          },
+          "url": "https://ntrs.nasa.gov/citations/19720018253",
+          "note": {
+            "zh": "落多重、多斜会翻。",
+            "en": "How hard and how steep a landing the legs could take."
+          }
+        },
+        {
+          "label": {
+            "zh": "LROC — 落点的地形",
+            "en": "LROC — Terrain of the landing site"
+          },
+          "url": "https://data.lroc.im-ldi.com/lroc/view_rdr/NAC_DTM_APOLLO11",
+          "note": {
+            "zh": "NASA 月球勘测轨道器拍的，每 2 米一个高度。NASA/GSFC/亚利桑那州立大学。",
+            "en": "From NASA’s Lunar Reconnaissance Orbiter, one height every 2 metres. NASA/GSFC/Arizona State University."
+          }
+        },
+        {
+          "label": {
+            "zh": "Barker 等（2016）— 月球全图地形 SLDEM2015",
+            "en": "Barker et al. (2016) — SLDEM2015 lunar terrain"
+          },
+          "url": "https://doi.org/10.1016/j.icarus.2015.07.039"
+        },
+        {
+          "label": {
+            "zh": "LROC 广角相机 — 月面拼图",
+            "en": "LROC wide-angle camera — Mosaic of the Moon"
+          },
+          "url": "https://astrogeology.usgs.gov/search/map/moon_lro_lroc_wac_global_morphology_mosaic_100m"
+        },
+        {
+          "label": {
+            "zh": "NASA — CGI Moon Kit",
+            "en": "NASA — CGI Moon Kit"
           },
           "url": "https://science.nasa.gov/svs/cgi-moon-kit/",
           "note": {
-            "zh": "来自月球勘测轨道飞行器的相机和激光高度计。Ernie Wright（USRA）制作，数据来自 LROC 和 LOLA 团队。NASA 影像，注明来源即可使用。这里加深了颜色和对比。",
-            "en": "From the camera and laser altimeter of the Lunar Reconnaissance Orbiter. By Ernie Wright (USRA), NASA Scientific Visualization Studio, using data from the LROC and LOLA teams. NASA imagery, free to use with credit. Colour and contrast are deepened here."
+            "zh": "整个月球的颜色和起伏。",
+            "en": "Colour and relief of the whole Moon."
           }
         },
         {
           "label": {
-            "zh": "NASA — Apollo 11 任务概览",
-            "en": "NASA — Apollo 11 Mission Overview"
+            "zh": "NASA — 蓝色弹珠：地球的地面和云",
+            "en": "NASA — Blue Marble: ground and clouds of the Earth"
           },
-          "url": "https://www.nasa.gov/history/apollo-11-mission-overview/"
+          "url": "https://science.nasa.gov/earth/earth-observatory/the-blue-marble-true-color-global-imagery-at-1km-resolution/"
         },
         {
           "label": {
-            "zh": "模型边界：阿波罗量级的示意旅程，非 Apollo 11 精确重建。圆月轨道、共面运动；上升与点火段为运动学插值，地心椭圆和月心双曲线平滑拼接，并非三体积分。忽略自转与对接，登月舱未建模；飞船、轨迹宽度和月面起伏放大，时间非均匀压缩。",
-            "en": "Model limits: an Apollo-scale illustration, not an exact Apollo 11 reconstruction. Circular lunar orbit and coplanar motion; scripted ascent and burn interpolation, with blended Earth-centered ellipses and lunar hyperbolas, not three-body integration. Earth rotation and docking omitted; lunar module not modeled. Craft, line width and lunar relief exaggerated; time compressed nonuniformly."
+            "zh": "NASA Worldview — 佛罗里达和加那利群岛",
+            "en": "NASA Worldview — Florida and the Canary Islands"
           },
-          "url": "https://www.nasa.gov/wp-content/uploads/static/apollo50th/pdf/A11_MissionReport.pdf"
+          "url": "https://worldview.earthdata.nasa.gov/",
+          "note": {
+            "zh": "Terra 卫星，2019 年 7 月 16 日，起飞五十年后的同一天。",
+            "en": "Terra satellite, 16 July 2019, fifty years to the day after the launch."
+          }
+        },
+        {
+          "label": {
+            "zh": "NASA 3D Resources — 登月舱模型",
+            "en": "NASA 3D Resources — Lunar module"
+          },
+          "url": "https://science.nasa.gov/3d-resources/apollo-lunar-module/",
+          "note": {
+            "zh": "Michael D. Carbajal 制作，这里减了面、重新上了色。",
+            "en": "By Michael D. Carbajal. Simplified and repainted here."
+          }
+        },
+        {
+          "label": {
+            "zh": "NASA 影片 HQ-194 — 鹰着陆了（1969）",
+            "en": "NASA film HQ-194 — The Eagle Has Landed (1969)"
+          },
+          "url": "https://images.nasa.gov/details/KSC-19690716-MH-NAS01-0001-The_Flight_of_Apollo_11_The_Eagle_Has_Landed_HS_from_Film_JSC-DVC_1928",
+          "note": {
+            "zh": "落月的录音取自这里。",
+            "en": "The voices of the landing come from this film."
+          }
+        },
+        {
+          "label": {
+            "zh": "美国国家航空航天博物馆 — 返回舱「哥伦比亚」",
+            "en": "National Air and Space Museum — Command Module Columbia"
+          },
+          "url": "https://airandspace.si.edu/collection-objects/command-module-apollo-11/nasm_A19700102000"
         }
       ],
       "provenance": {
@@ -3183,8 +3380,8 @@
         "en": "How much of a cow ends up as meat?"
       },
       "hook": {
-        "zh": "600 个方块拼成一头 600 kg 的牛。先猜，再拖两刀：去掉皮、头、蹄、内脏，再剔掉骨头和肥油，看最后剩下多少肉。",
-        "en": "A 600 kg cow made of 600 blocks. Guess first, then make two cuts: hide, head, feet and organs, then bone and fat. See how much meat is left."
+        "zh": "一头 600 kg 的牛站在你面前。拖两刀：先去掉皮、头、蹄、内脏，再剔掉骨头和肥油，看最后剩下多少肉。",
+        "en": "A 600 kg cow stands in front of you. Make two cuts: hide, head, feet and organs, then bone and fat. See how much meat is left."
       },
       "payoff": {
         "zh": "一头牛，不到一半能变成肉：600 kg 的牛约切出 244 kg 肉。最贵的脖仁，一头牛只有约 0.5–1 kg。",
@@ -3202,8 +3399,8 @@
             "en": "Which cow"
           },
           "body": {
-            "zh": "比例来自美国的一头育肥阉牛。潮汕常用的本地黄牛个头更小，屠宰率也更低，所以真实比例会更少一些。各部位占比是带骨的胴体比例。盘子插画由 AI 生成，是示意，不是照片。",
-            "en": "The shares come from a US feedlot steer. The local yellow cattle common in Chaoshan are smaller and dress out lower, so the real share is somewhat less. Primal shares are of the bone-in carcass. The plate illustrations are AI-generated, not photographs."
+            "zh": "出肉的比例来自美国的一头育肥阉牛，照片是另一头：一头短角公牛。潮汕常用的本地黄牛个头更小，屠宰率也更低，所以真实比例会更少一些。各部位占比是带骨的胴体比例。盘子插画由 AI 生成，是示意，不是照片。",
+            "en": "The yield shares come from a US feedlot steer; the photo is a different animal, a Shorthorn bull. The local yellow cattle common in Chaoshan are smaller and dress out lower, so the real share is somewhat less. Primal shares are of the bone-in carcass. The plate illustrations are AI-generated, not photographs."
           }
         }
       ],
@@ -3250,6 +3447,17 @@
           "note": {
             "zh": "口感秒数不是安全线，吃之前要熟透。",
             "en": "Texture timings are not a safety line; cook meat through."
+          }
+        },
+        {
+          "label": {
+            "zh": "照片：短角牛，H. A. Strohmeyer 摄，约 1920 年代（公有领域）",
+            "en": "Photo: Shorthorn bull by H. A. Strohmeyer, about 1920s (public domain)"
+          },
+          "url": "https://commons.wikimedia.org/wiki/File:Shorthorn_Bull_(22803759305).jpg",
+          "note": {
+            "zh": "去掉了背景，调亮了颜色。这头牛的真实体重没有记录，600 kg 是用来算账的数字。",
+            "en": "Background removed and colours lifted. Its real weight is not recorded; 600 kg is the figure used for the arithmetic."
           }
         }
       ],
@@ -3617,6 +3825,260 @@
         "sourceUrl": "https://github.com/ashemag/human-atlas"
       }
     },
+    "immune-battle": {
+      "question": {
+        "zh": "没得过的流感，身体怎么认得出来？",
+        "en": "How does your body recognise a flu it has never met?"
+      },
+      "hook": {
+        "zh": "拿着一小块流感病毒，在挤满 T 细胞的淋巴结里一个个去碰，直到碰见认得它的那一个，再看它一个变两个、两个变四个，挤满整个画面。还能看白细胞从血管缝里挤出去，看 T 细胞贴一下就让染病的细胞自己散掉，看抗体粘满病毒，再按天拖着走完一场流感。",
+        "en": "Carry a piece of flu virus through a lymph node packed with T cells and touch them one by one until you meet the one that knows it. Then watch it become two, four and more until it fills the picture. You can also follow a white blood cell squeezing out of a vessel, see a T cell make an infected cell fall apart with a single touch, cover a virus in antibodies, and drag through a whole flu day by day."
+      },
+      "payoff": {
+        "zh": "认得它的细胞早就在你身体里，形状是随机拼出来的，几万到上百万个里才有一个。难的是先找到它，再让它变成一支军队，这要花大约一个星期。发烧和酸痛大多是身体自己拉的警报。得过一次或打过疫苗，留下的细胞能让下一次快好几天。病毒和受体由测出来的蛋白质结构拼成；十四天的曲线是按论文里的速度算的简单模型，颜色是示意。",
+        "en": "The cells that know it were in your body all along. Their shapes are put together at random, and only one in many thousands, or even a million, fits. The hard part is finding that cell and turning it into an army, which takes about a week. Most of the fever and aching is the alarm your own body raises. After one flu, or a vaccine, the cells that stay behind make the next time days quicker. The virus and the receptors are put together from measured protein structures. The fourteen-day curves come from a simple model that uses published rates, and the colours are illustrative."
+      },
+      "topicLabel": {
+        "zh": "免疫",
+        "en": "Immunity"
+      },
+      "evidence": "modeled",
+      "fieldNotes": [
+        {
+          "label": {
+            "zh": "哪些是真的，哪些是示意",
+            "en": "What is real, what is illustrative"
+          },
+          "body": {
+            "zh": "细胞的大小、T 细胞表面的小突起、白细胞滚动的快慢、病毒的大小和尖刺的数目都按论文来。它们本来没有这些颜色：金色是认得流感的 T 细胞，绿色是流感病毒和它的碎片，浅蓝是抗体。淋巴结里真的更挤，这里留出空隙，才看得见中间。气道里的病毒画大了约四倍，树突状细胞手臂上的碎片画大了更多，真实的碎片只有几纳米。",
+            "en": "Cell sizes, the tiny fingers on a T cell, the rolling speed, the size of the virus and the number of its spikes follow published papers. The colours are added. Gold marks T cells that know the flu, green marks the virus and its pieces, and pale blue marks antibodies. A real lymph node is packed tighter; space is left here so you can see the middle. Virus in the airway is drawn about four times too large, and the pieces on the dendritic cell far more, since the real ones are only a few nanometres long."
+          }
+        },
+        {
+          "label": {
+            "zh": "时间快了多少",
+            "en": "How time is sped up"
+          },
+          "body": {
+            "zh": "白细胞滚动是真实速度，挤过血管壁快进约 45 倍，红细胞画得比真的慢。淋巴结里，一次接触真的约 3 分钟，这里只有 1 秒。你碰一百来个就能遇到，是特意安排的。T 细胞贴住染病细胞真的要几分钟到几十分钟，细胞散掉要更久。",
+            "en": "Rolling is shown at real speed and the squeeze through the wall about 45 times faster. Red cells are slower than in life. In the lymph node a contact takes about 3 minutes in life and 1 second here. Meeting the right cell after a hundred or so touches is arranged for you. A killer T cell really holds on for minutes to tens of minutes, and its target takes longer still to fall apart."
+          }
+        },
+        {
+          "label": {
+            "zh": "十四天的曲线怎么来的",
+            "en": "Where the fourteen days come from"
+          },
+          "body": {
+            "zh": "一个小模型每天算一遍：健康的细胞、关上门的细胞、刚被感染的、正在造病毒的、病毒和警报。速度取自论文，其中一部分来自小鼠；传染的快慢和警报的强弱是调出来的，好让病毒在第 2 天最多、第 2 到 3 天最难受，和志愿者身上量到的一样。T 细胞和抗体的曲线是按论文画的，不是算出来的。每个人差别很大，有些人根本没有症状。它不能用来判断你自己的病情。",
+            "en": "A small model follows healthy cells, cells with their doors shut, newly infected cells, cells making virus, the virus itself and the alarm. Its rates come from papers, some of them on mice. How easily the virus spreads and how loud the alarm is were tuned so that virus peaks on day 2 and people feel worst on days 2 to 3, as measured in volunteers. The curves for T cells and antibodies are drawn from papers rather than computed. People differ widely, and some feel nothing at all. It cannot tell you anything about your own illness."
+          }
+        }
+      ],
+      "sources": [
+        {
+          "label": {
+            "zh": "Alanio 等，2010：没遇到过病毒的人，体内有多少认得它的 T 细胞",
+            "en": "Alanio et al., 2010: how many naive human T cells know a given target"
+          },
+          "url": "https://doi.org/10.1182/blood-2009-10-251124",
+          "note": {
+            "zh": "六种目标，每种约 7,700 到 170 万个 CD8 T 细胞里有一个认得。没有量流感，这里借用它的范围。",
+            "en": "For six targets, about one CD8 T cell in 7,700 to one in 1.7 million fits. Flu was not among them; the range is borrowed here."
+          }
+        },
+        {
+          "label": {
+            "zh": "Miller 等，2004：T 细胞怎样碰到树突状细胞",
+            "en": "Miller et al., 2004: how T cells meet dendritic cells"
+          },
+          "url": "https://doi.org/10.1073/pnas.0306407101",
+          "note": {
+            "zh": "小鼠淋巴结里，每次接触约 3 分钟，多在手臂上；一个树突状细胞一小时最多碰到约 5000 个。",
+            "en": "In mouse lymph nodes a contact lasts about 3 minutes, mostly on the arms, and one dendritic cell meets up to about 5000 T cells an hour."
+          }
+        },
+        {
+          "label": {
+            "zh": "Zhang、Bevan，2011：CD8 T 细胞对付感染的一生",
+            "en": "Zhang & Bevan, 2011: CD8 T cells during infection"
+          },
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC3303224/",
+          "note": {
+            "zh": "一个星期里最多分裂约 19 次，数目变成约 50 万倍。",
+            "en": "Up to about 19 divisions within a week, a roughly 500,000-fold increase."
+          }
+        },
+        {
+          "label": {
+            "zh": "Halle 等，2016：在活体里数杀伤性 T 细胞的战绩",
+            "en": "Halle et al., 2016: counting kills by T cells in living tissue"
+          },
+          "url": "https://doi.org/10.1016/j.immuni.2016.01.010",
+          "note": {
+            "zh": "小鼠身上，一个 T 细胞一天解决 2 到 16 个被感染的细胞，常常要几个一起上。",
+            "en": "In mice, one T cell kills 2 to 16 infected cells a day, and often several have to cooperate."
+          }
+        },
+        {
+          "label": {
+            "zh": "Ritter 等，2015：T 细胞贴住目标之后的几分钟",
+            "en": "Ritter et al., 2015: the minutes after a T cell meets its target"
+          },
+          "url": "https://doi.org/10.1016/j.immuni.2015.04.013",
+          "note": {
+            "zh": "在显微镜下，贴上约 6 分钟，杀伤用的颗粒就送到了接触的地方。",
+            "en": "Under the microscope, the killing granules reach the point of contact about 6 minutes after touch."
+          }
+        },
+        {
+          "label": {
+            "zh": "Woodfin 等，2011：中性粒细胞穿过血管壁",
+            "en": "Woodfin et al., 2011: neutrophils crossing the vessel wall"
+          },
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC3145149/",
+          "note": {
+            "zh": "小鼠小静脉里，穿过去平均约 6 分钟，大多从细胞之间的缝走。",
+            "en": "In mouse venules a crossing takes about 6 minutes on average, mostly through the gaps between cells."
+          }
+        },
+        {
+          "label": {
+            "zh": "Kunkel、Ley，1996：白细胞滚动的快慢",
+            "en": "Kunkel & Ley, 1996: how fast leukocytes roll"
+          },
+          "url": "https://doi.org/10.1161/01.res.79.6.1196",
+          "note": {
+            "zh": "发炎的小静脉里每秒 3 到 7 微米。",
+            "en": "3 to 7 micrometres per second in inflamed venules."
+          }
+        },
+        {
+          "label": {
+            "zh": "Carrat 等，2008：志愿者感染流感后的每一天",
+            "en": "Carrat et al., 2008: flu in volunteers, day by day"
+          },
+          "url": "https://doi.org/10.1093/aje/kwm375",
+          "note": {
+            "zh": "病毒在第 2 天最多，平均排出 4.8 天；症状在第 2 到 3 天最重；约三分之一的人没有症状。",
+            "en": "Virus peaks on day 2 and is shed for 4.8 days on average. Symptoms are worst on days 2 to 3, and about a third of people have none."
+          }
+        },
+        {
+          "label": {
+            "zh": "Baccam 等，2006：人体里流感的快慢",
+            "en": "Baccam et al., 2006: the pace of influenza in humans"
+          },
+          "url": "https://doi.org/10.1128/JVI.01623-05",
+          "note": {
+            "zh": "细胞被感染后约 6 小时开始放出新病毒；十四天模型的基本写法。",
+            "en": "Cells begin to release virus about 6 hours after infection. The fourteen-day model starts from this one."
+          }
+        },
+        {
+          "label": {
+            "zh": "Miao 等，2010：T 细胞和抗体各出多少力",
+            "en": "Miao et al., 2010: what T cells and antibodies each contribute"
+          },
+          "url": "https://doi.org/10.1128/JVI.00266-10",
+          "note": {
+            "zh": "小鼠身上，染病细胞和病毒消失的快慢，以及抗体从什么时候出现。",
+            "en": "How fast infected cells and virus disappear in mice, and when antibodies show up."
+          }
+        },
+        {
+          "label": {
+            "zh": "Saenz 等，2010：周围的细胞怎样先关上门",
+            "en": "Saenz et al., 2010: how neighbouring cells shut the door"
+          },
+          "url": "https://doi.org/10.1128/JVI.02078-09",
+          "note": {
+            "zh": "干扰素让没感染的细胞暂时挡住病毒。",
+            "en": "Interferon lets healthy cells keep the virus out for a while."
+          }
+        },
+        {
+          "label": {
+            "zh": "Eccles，2005：感冒和流感的症状从哪里来",
+            "en": "Eccles, 2005: where cold and flu symptoms come from"
+          },
+          "url": "https://doi.org/10.1016/S1473-3099(05)70270-X",
+          "note": {
+            "zh": "发烧和肌肉酸痛主要由身体放出的细胞因子引起。",
+            "en": "Fever and muscle aches come mainly from cytokines released by the body."
+          }
+        },
+        {
+          "label": {
+            "zh": "Miller 等，2008：打完疫苗后的 T 细胞",
+            "en": "Miller et al., 2008: human T cells after vaccination"
+          },
+          "url": "https://doi.org/10.1016/j.immuni.2008.02.020",
+          "note": {
+            "zh": "打仗的 T 细胞九成以上会消失，留下的成为记忆细胞。",
+            "en": "More than 90 % of the effector cells vanish, and those left become memory cells."
+          }
+        },
+        {
+          "label": {
+            "zh": "Flynn 等，1998：第二次遇到流感",
+            "en": "Flynn et al., 1998: meeting influenza a second time"
+          },
+          "url": "https://doi.org/10.1016/S1074-7613(00)80573-7",
+          "note": {
+            "zh": "小鼠身上，记得它的 T 细胞让病毒早 2 到 3 天下降。",
+            "en": "In mice, T cells with a memory bring the virus down 2 to 3 days earlier."
+          }
+        },
+        {
+          "label": {
+            "zh": "Carson 等，1985：感冒以后，绒毛多久长好",
+            "en": "Carson et al., 1985: how long cilia take to recover"
+          },
+          "url": "https://doi.org/10.1056/NEJM198502213120802",
+          "note": {
+            "zh": "儿童鼻腔里，2 到 10 周恢复正常。",
+            "en": "In the noses of children they are back to normal after 2 to 10 weeks."
+          }
+        },
+        {
+          "label": {
+            "zh": "Harris 等，2006：流感病毒的三维样子",
+            "en": "Harris et al., 2006: influenza virus in three dimensions"
+          },
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC1748186/",
+          "note": {
+            "zh": "球形病毒宽 84 到 170 纳米，平均 120；数过的两颗各有 290 和 301 根绿色尖刺、38 和 50 根红色尖刺。",
+            "en": "Round virions are 84 to 170 nm wide, 120 on average. Two that were counted in full carried 290 and 301 haemagglutinins, and 38 and 50 neuraminidases."
+          }
+        },
+        {
+          "label": {
+            "zh": "蛋白质数据库：病毒的尖刺和抗体",
+            "en": "Protein Data Bank: virus spikes and antibody"
+          },
+          "url": "https://www.rcsb.org/structure/4FQR",
+          "note": {
+            "zh": "血凝素连着抗体 C05（4FQR）、神经氨酸酶（4GZO）、完整的抗体（1HZH）。CC0。",
+            "en": "Haemagglutinin with the antibody C05 (4FQR), neuraminidase (4GZO) and a complete antibody (1HZH). CC0."
+          }
+        },
+        {
+          "label": {
+            "zh": "蛋白质数据库：T 细胞的探头",
+            "en": "Protein Data Bank: T cell receptors"
+          },
+          "url": "https://www.rcsb.org/structure/1OGA",
+          "note": {
+            "zh": "认流感碎片的受体（1OGA），整套受体（6JXR），以及认别的碎片的三种（1AO7、2BNR、3GSN）。CC0。",
+            "en": "The receptor that knows a piece of flu (1OGA), the whole receptor complex (6JXR), and three that know other pieces (1AO7, 2BNR and 3GSN). CC0."
+          }
+        }
+      ],
+      "provenance": {
+        "origin": "human-led"
+      }
+    },
     "pond-drop": {
       "question": {
         "zh": "一滴池塘水里，有什么在动？",
@@ -3699,6 +4161,17 @@
           "note": {
             "zh": "小轮的结构（6YKM），以及质子推着它只朝一个方向转。结构文件 CC0。",
             "en": "Structure of the small wheels (6YKM), and how protons turn them in one direction only. Structure file CC0."
+          }
+        },
+        {
+          "label": {
+            "zh": "Einenkel 等，2025：细菌鞭毛伸在外面的部分",
+            "en": "Einenkel et al., 2025: the part of the flagellum outside the cell"
+          },
+          "url": "https://doi.org/10.1038/s41564-025-02037-0",
+          "note": {
+            "zh": "挂钩怎样接上鞭毛丝：中间两圈接头蛋白，每圈 11 个（9GO6，沙门氏菌）。CC BY 4.0，结构文件 CC0。",
+            "en": "How the hook joins the filament, through two rings of eleven proteins each (9GO6, Salmonella). CC BY 4.0; structure file CC0."
           }
         },
         {
@@ -3875,6 +4348,108 @@
             "en": "Fourier series (Wikipedia)"
           },
           "url": "https://zh.wikipedia.org/wiki/傅里叶级数"
+        }
+      ],
+      "provenance": {
+        "origin": "ai-prototype"
+      }
+    },
+    "fourth-dimension": {
+      "question": {
+        "zh": "四维的东西来到我们屋里，会是什么样子？",
+        "en": "What would a four-dimensional thing look like in our room?"
+      },
+      "hook": {
+        "zh": "把一只球推过一张纸，纸上的小人只看见一个圆凭空变大、变小、消失。再把一只四维的球推过这间屋子，轮到你当小人。然后从锁死的保险柜里拿出一只鸭子，转一转四维方块的影子，把八个立方体折成一个四维方块。",
+        "en": "Push a ball through a sheet of paper, and the people drawn on it see a circle appear from nowhere, grow, shrink and vanish. Then push a four-dimensional ball through this room, and you are the one on the paper. Take a duck out of a locked safe, turn the shadow of a four-dimensional cube, and fold eight cubes into one."
+      },
+      "payoff": {
+        "zh": "你和纸上的小人之间，只差一个方向；四维和我们之间，也只差一个方向。所以我们看得见的只有切面和影子：切面会凭空出现、变形、消失，影子会里外翻转，而那个东西自己一直没变。锁好的柜子挡得住三个方向，挡不住第四个。",
+        "en": "Between you and the paper people there is just one direction, and between the fourth dimension and us there is just one more. So slices and shadows are all we get. Slices appear, change and vanish, shadows turn inside out, and the thing itself stays the same throughout. A locked safe is closed in three directions and wide open in the fourth."
+      },
+      "topicLabel": {
+        "zh": "几何",
+        "en": "geometry"
+      },
+      "evidence": "modeled",
+      "fieldNotes": [
+        {
+          "label": {
+            "zh": "哪些是算的，哪些是示意",
+            "en": "What is computed, what is illustrative"
+          },
+          "body": {
+            "zh": "四维方块的每个角都有四个坐标。切面、影子、折叠和转动，都从这四个坐标算出来。屋里的光也是照着真实尺寸算的。小人、纸上的画和保险柜是画的。四维的鸭子是示意：它在第四个方向上有 4.5 厘米厚，两头收圆，所以挪开时会缩小再消失。折叠和影子里看到的大小不一，是透视的缘故，和近大远小一样。",
+            "en": "Every corner of the four-dimensional cube has four coordinates, and the slices, shadows, folds and turns are all worked out from them. The light in the room is computed from real sizes too. The paper people, the drawing and the safe are made up. The four-dimensional duck is illustrative: it reaches 4.5 cm each way along the fourth direction and is rounded off, so it shrinks before it vanishes. Sizes look uneven in the shadows and folds because of perspective, just as near things look bigger."
+          }
+        },
+        {
+          "label": {
+            "zh": "第四维不是时间吗",
+            "en": "Isn’t the fourth dimension time?"
+          },
+          "body": {
+            "zh": "物理里常把时间和三维空间放在一起，叫四维时空。这里说的是另一回事：空间本身多出一个方向，和上下、左右、前后都垂直。它是数学上清清楚楚的东西，但没有证据说我们身边真有这样一个看不见的大方向。",
+            "en": "Physics often puts time together with three-dimensional space and calls it four-dimensional spacetime. This is something else: space itself with one more direction, at right angles to up and down, left and right, back and forth. It is perfectly clear as mathematics, but there is no evidence that a large hidden direction like this exists around us."
+          }
+        },
+        {
+          "label": {
+            "zh": "小人到底看见了什么",
+            "en": "What the paper people really see"
+          },
+          "body": {
+            "zh": "你从纸外面看，圆的里面一清二楚。小人在纸里面，只看得见圆的边，像我们只看得见球的表面。他们要绕着走一圈，才知道那是个圆。反过来想，四维的眼睛看我们，也会一眼看见皮肤里面。",
+            "en": "From off the sheet you see right inside the circle. The paper people are in the sheet and only see its rim, the way we only see the surface of a ball. They have to walk around it to know it is a circle. Turn that around, and a four-dimensional eye would see straight inside us."
+          }
+        },
+        {
+          "label": {
+            "zh": "课堂讨论",
+            "en": "For the classroom"
+          },
+          "body": {
+            "zh": "1. 把你的手慢慢按过纸面，小人会先看见什么？会以为来了几个东西？ 2. 立方体有 6 个面、12 条棱、8 个角。四维方块有几个？找找规律。 3. 小人怎样才能发现，那个圆其实是一只球？",
+            "en": "1. Push your hand slowly through the sheet. What do the paper people see first, and how many things do they think there are? 2. A cube has 6 faces, 12 edges and 8 corners. What about a four-dimensional cube? Look for the pattern. 3. How could the paper people find out that the circle is really a ball?"
+          }
+        }
+      ],
+      "sources": [
+        {
+          "label": {
+            "zh": "Abbott（1884）— 《平面国》",
+            "en": "Abbott (1884) — Flatland"
+          },
+          "url": "https://www.gutenberg.org/ebooks/201",
+          "note": {
+            "zh": "住在平面上的人看见一只球穿过去，这个想法出自这本小说。",
+            "en": "People who live in a plane watch a sphere pass through. The idea comes from this novel."
+          }
+        },
+        {
+          "label": {
+            "zh": "Wolfram MathWorld — 超立方体",
+            "en": "Wolfram MathWorld — Tesseract"
+          },
+          "url": "https://mathworld.wolfram.com/Tesseract.html",
+          "note": {
+            "zh": "8 个立方体、24 个正方形、32 条棱、16 个角，一共有 261 种展开方法。",
+            "en": "8 cubes, 24 squares, 32 edges, 16 corners, and 261 ways to unfold it."
+          }
+        },
+        {
+          "label": {
+            "zh": "Wikipedia — 达利《受难（超立方体）》，1954 年",
+            "en": "Wikipedia — Dalí, Crucifixion (Corpus Hypercubus), 1954"
+          },
+          "url": "https://en.wikipedia.org/wiki/Crucifixion_(Corpus_Hypercubus)"
+        },
+        {
+          "label": {
+            "zh": "Poly Haven — 椅子、猫、书、花盆、花瓶、鸭子和木纹（CC0）",
+            "en": "Poly Haven — Chair, cat, books, plant, vase, duck and wood (CC0)"
+          },
+          "url": "https://polyhaven.com/license"
         }
       ],
       "provenance": {
@@ -5330,130 +5905,191 @@
     },
     "three-body": {
       "question": {
-        "zh": "三颗星为什么能跳出花朵、蝴蝶和立体的舞？",
-        "en": "Why can three stars trace flowers, butterflies, and a dance in space?"
+        "zh": "三体问题到底难在哪里？",
+        "en": "What makes the three-body problem so hard?"
       },
       "hook": {
-        "zh": "先看八组正在三维空间里积分的周期解。三个点质量只受万有引力；空间解会离开水平面，平面解始终贴在一张纸上。点开一条细看，也可以轻轻一碰，看舞怎样散场。",
-        "en": "Eight live integrations in three-dimensional space come first. Three point masses, Newtonian gravity only: spatial solutions leave the horizontal plane; planar solutions stay on one sheet. Open one to watch the dance, or nudge it and watch the dance break."
+        "zh": "站在一颗行星上抬头看，三个太阳乱升乱落，有时冰封，有时地面晒裂。飞上去，看同一时刻它们在太空里怎么走。再把一颗太阳挪开 1 米，左右两个世界一起往前走，看哪天开始不一样。最后还有完美的例外：转一圈能回到原处的舞。",
+        "en": "Stand on a planet and look up: three suns rise and set without any order, and the lake freezes or the ground cracks. Fly up to see where they are in space at that very moment. Then move one sun by 1 metre and let both worlds run side by side until they no longer match. Last come the perfect exceptions, dances that return exactly to where they began."
       },
       "payoff": {
-        "zh": "一般三体没有椭圆那样的通用公式，但特殊初值下存在周期解。这些解分两类：平面解始终贴在一张纸上；空间解会离开那个平面。本页把发表过的初值拿来当场积分，不是把论文里的图贴上去。",
-        "en": "The general three-body problem has no ellipse-like formula, but special initial conditions still yield periodic orbits. Those solutions come in two geometries: planar orbits stay on one sheet; spatial orbits leave that plane. This page integrates published initial conditions live. It does not paste figures from the papers."
+        "zh": "每一刻往哪儿走，牛顿定律说得清清楚楚，难的是差一点点就全变。这里把一颗太阳挪开 1 米，将近三年里两边看着一模一样，第 1036 天对不上了，第 1038 天一边的行星掉进太阳，另一边擦了过去。能活几十亿年的三合星，差不多都是两颗靠近、一颗远远地绕。",
+        "en": "Newton’s law tells every body exactly where to go next. The hard part is that a tiny change at the start changes everything later. Here one sun is moved by 1 metre. For nearly three years the two worlds look the same. On day 1,036 they part, and on day 1,038 one planet falls into a sun while the other slips past. Nearly all triple stars that last for billions of years have two stars close together and one far out."
       },
       "topicLabel": {
-        "zh": "周期轨道",
-        "en": "Periodic orbits"
+        "zh": "引力和混沌",
+        "en": "gravity and chaos"
       },
       "evidence": "modeled",
       "fieldNotes": [
         {
           "label": {
-            "zh": "平面还是三维",
-            "en": "Planar or spatial"
+            "zh": "哪些是算的，哪些是示意",
+            "en": "What is computed, what is illustrative"
           },
           "body": {
-            "zh": "三体问题本身在三维空间里。如果初值贴在一个平面、速度也贴着这个平面，轨迹会一直留在这张纸上，这叫平面周期解。给一个离面的 z 或 vz，一般会离开这个平面。名解、等质量 695、不等质量 1349 都是平面族；2025 年那一批才是空间周期解。",
-            "en": "The three-body problem lives in three-dimensional space. If the initial positions and velocities lie in one plane, the motion stays on that sheet: a planar periodic orbit. A nonzero out-of-plane z or vz usually leaves the plane. Named dances, the 695 equal-mass families, and the 1,349 unequal-mass families are planar. The 2025 catalog is spatial."
+            "zh": "这颗行星是假想的，三个太阳的重量、大小、温度取自真实的恒星。它们怎么走，只用牛顿引力算，行星太轻，不影响太阳。你看到的方位、大小、天空颜色、影子和气温，都来自同一次计算。气温把整颗行星当成一团均匀的空气来算，假设第一天是 24 °C，没有算水汽和云的反馈；湖面结冰、晒干的快慢是示意。大气按地球的来算。太阳圆盘调暗了，否则只会是一片白。山的形状取自美国提顿山脉，湖、石头和人是画的。从太空看时，太阳放大了 9 倍，行星放大得更多。",
+            "en": "The planet is made up. The masses, sizes and temperatures of its suns are those of real stars. They move by Newton’s gravity alone, and the planet is too light to pull them. Directions, sizes, the colour of the sky, shadows and warmth all come from the same calculation. For the temperature, the planet is treated as one even layer of air that starts at 24 °C, without water vapour or clouds feeding back. How fast the lake freezes or dries is illustrative. The air is like the Earth’s. The suns’ discs are dimmed, or they would only be white. The mountains have the shape of the Teton Range in the USA; the lake, rocks and person are drawn. In the view from space the suns are drawn 9 times too big and the planet far more."
           }
         },
         {
           "label": {
-            "zh": "本页怎么用论文",
-            "en": "How this page uses the papers"
+            "zh": "“没有公式”是什么意思",
+            "en": "What “no formula” means"
           },
           "body": {
-            "zh": "没有复制论文的图、动画或程序。每一格都用牛顿引力和三维自适应 RK4，对发表过的初值当场积分。恒星在动，轨迹是它们走出来的。空间页从 2025 年发现的 10059 条里收录全部线性稳定解、钢琴三重奏解和各质量最短轨道，共 2416 条。",
-            "en": "This page does not copy figures, movies, or code from the papers. Each cell integrates published initial conditions under Newtonian gravity with adaptive 3D RK4. The stars are moving; the trails are the paths they take. The spatial tab holds 2,416 orbits from the 10,059 found in 2025: every linearly stable orbit, every piano-trio orbit, and the shortest orbit of each mass."
+            "zh": "两颗星互相绕，一条椭圆公式就能管到永远。庞加莱在 1890 年说明，三颗星找不到这样一劳永逸的公式。Sundman 后来写出过一个无穷长的级数，理论上对，可是要加的项太多，没法拿来预报。所以大家都用计算机一步一步往前走。这里挪动 1000 公里，第 381 天两边对不上；挪动 1 公里，第 776 天；挪动 1 米，第 1036 天。起点量准一千倍，只多换来一年左右。用 31 位数字另写一个程序重算过，这几个日子都对得上，行星掉进太阳的日子差了不到三个小时。",
+            "en": "For two stars, one formula for an ellipse holds for ever. In 1890 Poincaré showed that three stars have no such formula. Sundman later wrote the answer as an endless sum. It is correct, but needs far too many terms to be used for a forecast. So everybody lets a computer walk forward step by step. Here, moving the sun by 1,000 km makes the worlds part on day 381, by 1 km on day 776, and by 1 metre on day 1,036. Measuring the start a thousand times better buys about one more year. A separate program working with 31 digits gives the same days, and the planet’s fall into the sun differs by less than three hours."
           }
         },
         {
           "label": {
-            "zh": "底栏四族",
-            "en": "The four atlas families"
+            "zh": "行星能撑多久",
+            "en": "How long planets last"
           },
           "body": {
-            "zh": "底栏「经典舞」对应有名字的平面解（8 字、蝴蝶、蛾）。「三颗一样重」是 2017 年 695 族平面解。「第三颗不同」是 2018 年 1349 族。「3D空间解」是 2025 年的空间解。",
-            "en": "Named dances are the planar orbits with names (figure-eight, butterfly, moth). Same mass is the 2017 catalog of 695 planar families. Third mass differs is the 2018 catalog of 1,349 families. 3D spatial is the 2025 spatial catalog."
+            "zh": "「三颗乱转」里放了 300 颗行星，从离中心 0.5 到 1 个日地距离的圆轨道出发，倾斜不超过 6 度。一年后剩 222 颗，十年后剩 93 颗，188 颗被甩出去，19 颗掉进太阳，一半在 3.6 年内没了。这只是一种开局。另外随机排了 60 组太阳，每组 20 颗行星：最惨的一组十年后只剩 2 颗，也有一组一颗没丢，合起来剩下四成多。换成「两近一远」，两颗相距 0.14、第三颗在 9 个日地距离外，十年一颗都没丢。",
+            "en": "“All mixed up” starts with 300 planets on circles 0.5 to 1 Earth–Sun distances from the middle, tilted by up to 6 degrees. After one year 222 are left, after ten years 93: 188 were thrown out and 19 fell into a sun, and half were gone within 3.6 years. That is only one possible start. Sixty random arrangements of the suns with 20 planets each were also tried. After ten years the worst had 2 planets left and one had lost none. Together a little over four in ten remained. With “Two close, one far”, a pair 0.14 apart and the third star 9 Earth–Sun distances away, not one planet was lost in ten years."
           }
         },
         {
           "label": {
-            "zh": "模型边界",
-            "en": "Model limits"
+            "zh": "完美的舞从哪里来",
+            "en": "Where the dances come from"
           },
           "body": {
-            "zh": "三个点质量，只有牛顿引力。没有潮汐、质量损失和相对论。周期模式在一个周期结束时回到发表的初值，并断开轨迹，避免画出穿过空旷空间的直线。微扰模式关闭复位。浏览器双精度会让极不稳定的轨道慢慢偏离。",
-            "en": "Three point masses and Newtonian gravity only. No tides, mass loss, or relativity. After one period, periodic mode reseeds the published initial conditions and breaks the trail so it does not draw a chord through empty space. Nudge mode turns that reset off. Browser rounding can slowly unwind very unstable orbits."
+            "zh": "每一支舞的起点和速度都来自发表过的论文，屏幕上的路线是用这些数字当场算的，没有用论文里的图。收了 695 族三颗一样重的、1349 族不一样重的，还有 2025 年那批立体轨道里的 2416 条。8 字舞、蛾、蜻蜓、阴阳、毛线是论文里的名字，四叶草、蝴蝶结、窗花这些是我们起的。「推一下」是把第三颗星的速度加快千分之四。",
+            "en": "The starting places and speeds of every dance come from published papers. The paths on screen are computed from those numbers, not copied from figures. There are 695 families with three equal stars, 1,349 with unequal ones, and 2,416 of the three-dimensional orbits from 2025. Figure eight, moth, dragonfly, yin-yang and yarn are names from the papers. Clover, bow tie, paper cut and the others are ours. A push makes the third star 0.4% faster."
+          }
+        },
+        {
+          "label": {
+            "zh": "课堂讨论",
+            "en": "For the classroom"
+          },
+          "body": {
+            "zh": "1. 天气预报也怕「差一点点」。为什么日食却能提前几百年算准？ 2. 太阳系有八颗行星，为什么没有乱成一团？ 3. 要是你住在这颗行星上，靠什么来安排种地和收成？",
+            "en": "1. Weather forecasts also suffer from tiny differences. Why can eclipses be predicted centuries ahead? 2. The Solar System has eight planets. Why is it not a mess? 3. If you lived on this planet, how would you plan sowing and harvest?"
           }
         }
       ],
       "sources": [
         {
           "label": {
-            "zh": "Šuvakov 与 Dmitrašinović：三类牛顿平面三体周期轨道（2013）",
-            "en": "Šuvakov & Dmitrašinović: three classes of Newtonian planar three-body periodic orbits (2013)"
+            "zh": "Mamajek — 恒星的质量、大小和温度表",
+            "en": "Mamajek — Table of masses, sizes and temperatures of stars"
           },
-          "url": "https://arxiv.org/abs/1303.0181",
+          "url": "https://www.pas.rochester.edu/~emamajek/EEM_dwarf_UBVIJHK_colors_Teff.txt",
           "note": {
-            "zh": "本页「名解」：蝴蝶、蛾、蜻蜓、阴阳等平面零角动量周期轨道的命名与初值。",
-            "en": "Named tab: names and initial conditions for planar zero-angular-momentum orbits such as butterfly, moth, dragonfly, and yin-yang."
+            "zh": "三个太阳分别是 K0、K5 和 M2 型的普通小恒星。",
+            "en": "The three suns are ordinary small stars of types K0, K5 and M2."
           }
         },
         {
           "label": {
-            "zh": "李晓明、廖世俊：六百余族等质量平面三体周期轨道（2017）",
-            "en": "Li & Liao: more than six hundred families of equal-mass planar three-body periodic orbits (2017)"
+            "zh": "庞加莱（1890）— 三体问题与动力学方程",
+            "en": "Poincaré (1890) — On the three-body problem and the equations of dynamics"
           },
-          "url": "https://arxiv.org/abs/1705.00527",
+          "url": "https://henripoincarepapers.univ-nantes.fr/chp/hp-pdf/hp1890am.pdf"
+        },
+        {
+          "label": {
+            "zh": "Sundman（1913）— 三体问题的级数解",
+            "en": "Sundman (1913) — A solution of the three-body problem as a series"
+          },
+          "url": "https://doi.org/10.1007/BF02422379"
+        },
+        {
+          "label": {
+            "zh": "Stone 与 Leigh（2019）— 混乱的三体问题的统计解",
+            "en": "Stone and Leigh (2019) — A statistical solution to the chaotic three-body problem"
+          },
+          "url": "https://doi.org/10.1038/s41586-019-1833-8",
           "note": {
-            "zh": "本页「等质量 · 695」：平面等质量碰撞无关周期族的发表初值。",
-            "en": "Equal mass · 695 tab: published initial conditions for planar equal-mass collisionless families."
+            "zh": "没有排好队的三颗星，几乎总会甩出一颗，剩下两颗。",
+            "en": "Three stars without a pecking order almost always throw one out and leave a pair."
           }
         },
         {
           "label": {
-            "zh": "李晓明、井义鹏、廖世俊：1349 族不等质量平面三体周期轨道（2018）",
-            "en": "Li, Jing & Liao: 1,349 families of unequal-mass planar three-body periodic orbits (2018)"
+            "zh": "Boekholt、Portegies Zwart 与 Valtonen（2020）— 三个黑洞和普朗克长度",
+            "en": "Boekholt, Portegies Zwart and Valtonen (2020) — Three black holes and the Planck length"
           },
-          "url": "https://arxiv.org/abs/1709.04775",
+          "url": "https://arxiv.org/abs/2002.04029",
           "note": {
-            "zh": "本页「不等质量 · 1349」：m₃ ≠ 1 的平面周期族。",
-            "en": "Unequal mass · 1,349 tab: planar families with m₃ ≠ 1."
+            "zh": "最多有二十分之一的开局，要精确到比普朗克长度还小才能倒着算回去。",
+            "en": "Up to one start in twenty would need to be known more finely than the Planck length to be run backwards."
           }
         },
         {
           "label": {
-            "zh": "李晓明、廖世俊：10059 条三维三体周期轨道（2025）",
-            "en": "Li & Liao: 10,059 three-dimensional periodic orbits of the three-body problem (2025)"
+            "zh": "Tokovinin（2021）— 多合星是怎么排的",
+            "en": "Tokovinin (2021) — Architecture of hierarchical stellar systems"
           },
-          "url": "https://arxiv.org/abs/2508.08568",
-          "note": {
-            "zh": "本页「三维空间」：第三颗星有离面坐标 z₀，前两颗有相反的 v_z。从 10059 条里收录稳定解、三重奏解和各质量最短轨道。",
-            "en": "Spatial 3D tab: the third mass starts at z₀, and the first two have opposite v_z. This page includes stable, piano-trio, and shortest-per-mass orbits from the 10,059."
-          }
+          "url": "https://arxiv.org/abs/2109.09118"
         },
         {
           "label": {
-            "zh": "Chenciner 与 Montgomery：等质量三体的 8 字周期解（2000）",
-            "en": "Chenciner & Montgomery: figure-eight periodic solution for three equal masses (2000)"
+            "zh": "Akeson 等（2021）— 半人马座 α A 和 B 的轨道",
+            "en": "Akeson et al. (2021) — The orbit of Alpha Centauri A and B"
           },
-          "url": "https://annals.math.princeton.edu/articles/12364",
-          "note": {
-            "zh": "本页「8 字舞」：摩尔 1993 年数值发现，这篇给出数学证明。三颗等质量恒星沿同一条 ∞ 错开追逐。",
-            "en": "Figure-eight: Moore found it numerically in 1993; this paper proved it. Three equal masses chase one another on the same infinity loop."
-          }
+          "url": "https://arxiv.org/abs/2104.10086"
         },
         {
           "label": {
-            "zh": "庞加莱《三体问题与动力学方程》（1890）",
-            "en": "Poincaré, On the Three-Body Problem and the Equations of Dynamics (1890)"
+            "zh": "Kervella、Thévenin 与 Lovis（2017）— 比邻星绕着半人马座 α 转",
+            "en": "Kervella, Thévenin and Lovis (2017) — Proxima’s orbit around Alpha Centauri"
           },
-          "url": "https://henripoincarepapers.univ-nantes.fr/chp/hp-pdf/hp1890am.pdf",
-          "note": {
-            "zh": "「不可解」指一般三体没有封闭通解，不是说没有特解。后面这些周期轨道就是特解。",
-            "en": "“Unsolvable” means the general problem has no closed-form formula, not that no solutions exist. The periodic orbits on this page are special solutions."
-          }
+          "url": "https://arxiv.org/abs/1611.03495"
+        },
+        {
+          "label": {
+            "zh": "Chenciner 与 Montgomery（2000）— 8 字舞的证明",
+            "en": "Chenciner and Montgomery (2000) — Proof of the figure eight"
+          },
+          "url": "https://annals.math.princeton.edu/articles/12364"
+        },
+        {
+          "label": {
+            "zh": "Šuvakov 与 Dmitrašinović（2013）— 蛾、蜻蜓、阴阳和毛线",
+            "en": "Šuvakov and Dmitrašinović (2013) — Moth, dragonfly, yin-yang and yarn"
+          },
+          "url": "https://arxiv.org/abs/1303.0181"
+        },
+        {
+          "label": {
+            "zh": "李晓明、廖世俊（2017）— 695 族一样重的周期轨道",
+            "en": "Li and Liao (2017) — 695 families with equal masses"
+          },
+          "url": "https://arxiv.org/abs/1705.00527"
+        },
+        {
+          "label": {
+            "zh": "李晓明、井义鹏、廖世俊（2018）— 1349 族不一样重的周期轨道",
+            "en": "Li, Jing and Liao (2018) — 1,349 families with unequal masses"
+          },
+          "url": "https://arxiv.org/abs/1709.04775"
+        },
+        {
+          "label": {
+            "zh": "李晓明、廖世俊（2025）— 10059 条立体的周期轨道",
+            "en": "Li and Liao (2025) — 10,059 orbits in three dimensions"
+          },
+          "url": "https://arxiv.org/abs/2508.08568"
+        },
+        {
+          "label": {
+            "zh": "Poly Haven — 沙地、石头和龟裂的泥地（CC0）",
+            "en": "Poly Haven — Sand, rocks and cracked mud (CC0)"
+          },
+          "url": "https://polyhaven.com/"
+        },
+        {
+          "label": {
+            "zh": "美国地质调查局 3DEP — 提顿山脉的高程（公有领域）",
+            "en": "USGS 3DEP — Heights of the Teton Range (public domain)"
+          },
+          "url": "https://www.usgs.gov/3d-elevation-program"
         }
       ],
       "provenance": {
@@ -5611,6 +6247,17 @@
         }
       ],
       "sources": [
+        {
+          "label": {
+            "zh": "爱因斯坦、罗森《广义相对论中的粒子问题》（1935）",
+            "en": "Einstein and Rosen, “The Particle Problem in the General Theory of Relativity” (1935)"
+          },
+          "url": "https://doi.org/10.1103/PhysRev.48.73",
+          "note": {
+            "zh": "第一次从引力方程里写出连接两处空间的「桥」。",
+            "en": "The first “bridge” joining two sheets of space, written from the equations of gravity."
+          }
+        },
         {
           "label": {
             "zh": "NASA：黑洞吸积盘与引力透镜",

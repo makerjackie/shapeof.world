@@ -295,28 +295,28 @@
     "poster": "/assets/posters/three-body.webp",
     "posterMobile": "/assets/posters/mobile/three-body.webp",
     "posterDesktop": "/assets/posters/desktop/three-body.webp",
-    "title": "三颗星，能跳出这么多完美的舞吗？",
-    "posterTitle": "三颗星，能跳出这么多完美的舞吗？",
-    "posterHook": "先看见离开地面的空间周期解。名解、蝴蝶和 8 字贴在一个平面上；2025 年的三维解会跳起来。点开一条，也可以亲手把它拧散。",
-    "question": "三颗星为什么能跳出花朵、蝴蝶和立体的舞？",
-    "topicLabel": "周期轨道",
+    "title": "三体问题：头顶有三个太阳",
+    "posterTitle": "头顶有三个太阳",
+    "posterHook": "日出日落没有规律，冷暖也没有。把一颗太阳挪开 1 米，三年后行星是死是活都会不一样。",
+    "question": "三体问题到底难在哪里？",
+    "topicLabel": "引力和混沌",
     "translations": {
       "en": {
-        "title": "Can three stars dance in so many perfect patterns?",
-        "posterTitle": "Can three stars dance in so many perfect patterns?",
-        "posterHook": "Spatial periodic orbits leave the plane first. Named dances, butterflies, and the figure-eight stay flat; the 2025 three-dimensional solutions lift off. Open one, or nudge it until it falls apart.",
-        "question": "Why can three stars trace flowers, butterflies, and a dance in space?",
-        "topicLabel": "Periodic orbits"
+        "title": "The three-body problem: under three suns",
+        "posterTitle": "Under three suns",
+        "posterHook": "Sunrise keeps no hours here, and neither do heat and cold. Move one sun by 1 metre, and three years later the planet’s fate has changed.",
+        "question": "What makes the three-body problem so hard?",
+        "topicLabel": "gravity and chaos"
       }
     },
     "primaryCategoryId": "chaos-boundary",
     "renderer": "three-body",
     "runtime": "scene-3d",
-    "difficulty": "standard",
-    "duration": 480,
+    "difficulty": "intro",
+    "duration": 420,
     "evidence": "modeled",
     "accent": "#ff922b",
-    "posterPosition": "50% 50%"
+    "posterPosition": "60% 45%"
   },
   {
     "id": "boids-flocking",
