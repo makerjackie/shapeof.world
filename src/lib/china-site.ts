@@ -3,7 +3,8 @@ import { useSyncExternalStore } from 'react'
 /**
  * The same site on servers inside mainland China, for visitors whose line to
  * shapeof.world is slow. Its pages are finished copies made at each release;
- * everything else is passed on to shapeof.world. Overview: WORLDS.md.
+ * everything else is passed on to shapeof.world. The host that serves the files
+ * (`sow-assets`) shows the same pages. Overview: WORLDS.md.
  */
 export const CHINA_SITE_HOST = 'world.01mvp.cn'
 
@@ -11,7 +12,7 @@ export const CHINA_SITE_HOST = 'world.01mvp.cn'
 export const CHINA_SITE_ICP = '粤ICP备2026039922号-2'
 
 export function isChinaSite(hostname: string): boolean {
-  return hostname === CHINA_SITE_HOST
+  return hostname.endsWith('.01mvp.cn')
 }
 
 const never = () => () => undefined
