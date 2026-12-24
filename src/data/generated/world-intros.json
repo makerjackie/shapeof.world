@@ -1479,7 +1479,7 @@
             "zh": "NASA：黑色弹珠，2016 年城市灯光",
             "en": "NASA: Black Marble city lights, 2016"
           },
-          "url": "https://earthobservatory.nasa.gov/features/NightLights"
+          "url": "https://science.nasa.gov/earth/earth-observatory/night-light-maps-open-up-new-applications-90008/"
         },
         {
           "label": {
@@ -1695,7 +1695,7 @@
             "zh": "云图：NASA「Blue Marble: Clouds」（2002）",
             "en": "Clouds: NASA Blue Marble: Clouds (2002)"
           },
-          "url": "https://visibleearth.nasa.gov/images/57747/blue-marble-clouds/77558l",
+          "url": "https://science.nasa.gov/svs/blue-marble-2002/",
           "note": {
             "zh": "Reto Stöckli 制作，NASA 戈达德航天中心。几天的卫星图拼成，不是日食当天的云。",
             "en": "By Reto Stöckli, NASA Goddard. Stitched from several days of satellite images, not the weather on eclipse day."
@@ -4246,7 +4246,7 @@
             "zh": "Lewis 等，Circulation 1977：收缩期各段时间",
             "en": "Lewis et al., Circulation 1977: systolic time intervals"
           },
-          "url": "https://circ.ahajournals.org/content/56/2/146.full.pdf",
+          "url": "https://doi.org/10.1161/01.CIR.56.2.146",
           "note": {
             "zh": "射血和射血前时间随心率变化的回归式（Weissler，男性）。",
             "en": "Regressions of ejection and pre-ejection time on heart rate (Weissler, men)."
@@ -4287,10 +4287,10 @@
         },
         {
           "label": {
-            "zh": "Clinical Gate：红细胞一圈约一分钟",
-            "en": "Clinical Gate: about a minute per circuit"
+            "zh": "Keener、Sneyd《数学生理学》第 11 章：红细胞一圈约一分钟",
+            "en": "Keener & Sneyd, Mathematical Physiology, ch. 11: about a minute per circuit"
           },
-          "url": "https://clinicalgate.com/a-design-specification-for-the-cardiovascular-system/"
+          "url": "https://doi.org/10.1007/978-0-387-79388-7_1"
         }
       ],
       "provenance": {
@@ -5756,7 +5756,7 @@
             "zh": "IS-GPS-200 — GPS 空间段接口控制文件（L1 = 1575.42 MHz）",
             "en": "IS-GPS-200 — GPS space segment interface control document (L1 = 1575.42 MHz)"
           },
-          "url": "https://www.gps.gov/technical/icwg/"
+          "url": "https://www.gps.gov/sites/default/files/2025-07/IS-GPS-200N.pdf"
         },
         {
           "label": {
@@ -5784,7 +5784,7 @@
             "zh": "英国国家审计署 — 第三代移动通信频谱拍卖（2000 年，225 亿英镑）",
             "en": "UK National Audit Office — The auction of radio spectrum for the third generation of mobile telephones (2000, £22.5 billion)"
           },
-          "url": "https://www.nao.org.uk/reports/the-auction-of-radio-spectrum-for-the-third-generation-of-mobile-telephones/"
+          "url": "https://www.nao.org.uk/reports/radiocommunications-agency-the-auction-of-radio-spectrum-for-the-third-generation-of-mobile-telephones/"
         },
         {
           "label": {
@@ -6141,13 +6141,13 @@
         },
         {
           "label": {
-            "zh": "CERN · LEP 的轻中微子测量",
-            "en": "CERN · Light neutrinos at LEP"
+            "zh": "Particle Data Group · 轻中微子有几种",
+            "en": "Particle Data Group · Number of light neutrino types"
           },
-          "url": "https://home.cern/news-page/thirty-years-leps-z0-line-shape/",
+          "url": "https://pdg.lbl.gov/2024/reviews/rpp2024-rev-light-neutrino-types.pdf",
           "note": {
-            "zh": "Z 衰变宽度对轻活性中微子种类的约束。",
-            "en": "Z-width constraints on light active neutrino species."
+            "zh": "由 Z 玻色子的衰变宽度算出。四个 LEP 实验合起来是 2.984 ± 0.008 种，后来修正为 2.996 ± 0.007。",
+            "en": "Worked out from the width of the Z. The four LEP experiments together give 2.984 ± 0.008, later corrected to 2.996 ± 0.007."
           }
         },
         {
@@ -6318,7 +6318,7 @@
             "zh": "Thomas《从反馈回路理解确定性混沌》（1999）",
             "en": "Thomas, “Deterministic Chaos Seen in Terms of Feedback Circuits” (1999)"
           },
-          "url": "https://doi.org/10.1142/S0218127499001027"
+          "url": "https://doi.org/10.1142/S0218127499001383"
         },
         {
           "label": {

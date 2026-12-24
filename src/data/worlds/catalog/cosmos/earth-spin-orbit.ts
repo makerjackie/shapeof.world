@@ -71,7 +71,7 @@ export default {
         note: 'Fetterer 等，2025，美国国家冰雪数据中心。',
         noteEn: 'Fetterer et al., 2025, National Snow and Ice Data Center.',
       },
-      { label: 'NASA：黑色弹珠，2016 年城市灯光', labelEn: 'NASA: Black Marble city lights, 2016', url: 'https://earthobservatory.nasa.gov/features/NightLights' },
+      { label: 'NASA：黑色弹珠，2016 年城市灯光', labelEn: 'NASA: Black Marble city lights, 2016', url: 'https://science.nasa.gov/earth/earth-observatory/night-light-maps-open-up-new-applications-90008/' },
       {
         label: 'IANA：时区数据库',
         labelEn: 'IANA: Time zone database',

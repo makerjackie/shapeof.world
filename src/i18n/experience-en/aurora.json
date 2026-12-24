@@ -2,6 +2,7 @@
   " px": " px",
   "。": ".",
   "/秒": "/second",
+  "0 公里": "0 km",
   "半径": "radius",
   "北极": "North pole",
   "北极圈": "arctic circle",
@@ -35,6 +36,7 @@
   "门": "door",
   "米": "m",
   "秒": "s",
+  "秒，": "seconds,",
   "年": "year",
   "纽约": "New York",
   "汽": "Steam",
@@ -68,6 +70,7 @@
   "Re": "Re",
   "Tc": "Tc",
   "维": "dims",
+  "？": "?",
   "人": "people",
   "常": "Normal",
   "点": "pts",
@@ -202,5 +205,12 @@
   "电子的速度": "Electron speed",
   "万公里/秒": "km/s",
   "电子有多快": "How fast the electrons are",
-  "真的光帘里快慢都有，所以下绿上红。这里只放一种": "Real curtains mix many speeds, so they are green below and red above. Here there is only one"
+  "真的光帘里快慢都有，所以下绿上红。这里只放一种": "Real curtains mix many speeds, so they are green below and red above. Here there is only one",
+  "肉眼看，红光几乎没了": "By eye, the red all but vanishes",
+  "眼睛在暗处分不出颜色，对红光尤其迟钝，只剩天边一片灰白，亮的地方带点绿。照片那么红，是相机开着快门，攒了好几秒的光。": "In the dark the eye cannot tell colours apart, and it is worst at red. What is left is a pale glow, slightly green where it is bright. A camera gathers light for seconds, so its picture is red.",
+  "肉眼看，几乎什么都没有": "By eye, almost nothing",
+  "这么淡的红光，眼睛在暗处看不出来。相机开着快门攒几秒，才拍得到。2024 年 5 月在日本青森，相机拍到 70° 高，肉眼只看到 20°。": "Red light this faint is lost on the eye in the dark. A camera has to gather it for a few seconds. In Aomori, Japan, in May 2024, cameras caught it 70° up, but people saw it only to 20°.",
+  "红光顶，400 公里高": "Top of the red, 400 km up",
+  "绿光，110 公里高": "Green, 110 km up",
+  "绿光在地平线下面": "Green is below the horizon"
 }
