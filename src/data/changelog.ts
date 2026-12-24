@@ -24,6 +24,14 @@ export type ChangelogRelease = {
 
 export const changelogReleases: readonly ChangelogRelease[] = [
   {
+    id: '2026-12-24-find-worlds',
+    date: '2026-12-24',
+    title: '搜得到了，首页也更快了',
+    titleEn: 'Search that finds things, and a faster home page',
+    body: '搜「月亮」「地震」「细胞」这样的常见词，现在能找到相关的世界和短片；搜不到时会给几个相近的。手机打开首页时，大图来得更早。分享图上多了二维码，朋友长按就能进来。',
+    bodyEn: 'Everyday words like “moon”, “earthquake” or “cell” now lead to the right worlds and films, and a search with no match suggests something close. On phones the opening picture arrives sooner. Shared pictures carry a QR code that opens the same view.',
+  },
+  {
     id: '2026-12-24-tiangong-cabin',
     date: '2026-12-24',
     title: '走进天宫课堂，看看睡袋旁边的小圆窗',
