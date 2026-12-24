@@ -67,14 +67,15 @@ export function EvBattery({ controls }: { controls: ExperienceControls }) {
     t.opening = live.current.mode === 'night' && !arrived; t.onTick = tick; let shown: MarkSet = ''
     t.onPlace = (set, spots) => {
       if (set !== shown) { shown = set; setNames(set) } const box = marks.current; if (!box || box.dataset.set !== set) return; const floor = box.clientHeight < 510 ? 104 : 166
-      const list = [...box.children] as HTMLElement[], taken: number[][] = []
+      const list = [...box.children] as HTMLElement[], taken: number[][] = [], head = set === 'road' && box.parentElement?.querySelector('.wk-title')?.getBoundingClientRect(), at = box.getBoundingClientRect(), wideness = box.clientWidth > 720 ? 30 : 17
+      if (head) taken.push([(head.left + head.right) / 2 - at.left, (head.top + head.bottom) / 2 - at.top, head.width / 2, head.height / 2])
       // Laid in this order; a name that would cover another goes below the road, or higher up, or stays away.
       for (const k of set === 'road' ? [5, 4, 0, 1, 3, 2] : list.keys()) {
         const e = list[k], p = spots[k]; if (!e) continue; let seen = !!p?.[2] && p[1] > 60 && p[1] < box.clientHeight - floor && p[0] > 14 && p[0] < box.clientWidth - 14
         if (seen && set === 'road') {
-          const w = e.offsetWidth / 2 + 2, h = e.offsetHeight, wide = e.dataset.tone === 'flag' && box.clientWidth > 720, x = p[0] + (wide ? w + 30 : 0), free = (y: number) => y > 74 && !taken.some(([a, b, c]) => Math.abs(a - x) < c + w && Math.abs(b - y) < h + 3)
+          const w = e.offsetWidth / 2 + 2, h = e.offsetHeight, wide = e.dataset.tone === 'flag', x = p[0] + (wide ? w + wideness : 0), free = (y: number) => y > 74 && x - w > 4 && x + w < box.clientWidth - 4 && !taken.some(([a, b, c, d]) => Math.abs(a - x) < c + w && Math.abs(b - y) < h / 2 + d + 3)
           const y = (wide ? [p[1]] : [p[1] - 11 - h / 2, ...(e.dataset.tone ? [] : [p[1] + 11 + h / 2, p[1] - 15 - h * 1.5])]).find(free); seen = y !== undefined
-          if (seen) { taken.push([x, y!, w]); e.dataset.under = y! > p[1] ? 'true' : 'false'; e.style.setProperty('--rise', `${Math.max(11, p[1] - h / 2 - y!)}px`) }
+          if (seen) { taken.push([x, y!, w, h / 2]); e.dataset.under = y! > p[1] ? 'true' : 'false'; e.style.setProperty('--rise', `${Math.max(11, p[1] - h / 2 - y!)}px`) }
         }
         e.dataset.off = seen ? 'false' : 'true'; if (seen) e.style.transform = `translate(${p[0].toFixed(1)}px, ${p[1].toFixed(1)}px)`
       }
