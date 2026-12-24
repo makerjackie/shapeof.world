@@ -133,7 +133,12 @@ export class ClimbAct extends SpaceAct {
       aim.copy(nose).multiplyScalar(-22)
       fov = 47
     }
-    this.near.shift.set(n ? 0 : 0.21, n ? -0.075 : t < 93 ? -0.027 : 0.02)
+    // Keep the nose clear of the chapter rail and leave room above the
+    // playhead for the exhaust as the rocket comes through the cloud deck.
+    const room = n || m.tracking ? 0 : ease(88, 48, t)
+    fov += 4.3 * room
+    const right = 0.21 + 0.186 * clamp((m.aspect - 1.6) / 0.44) * room
+    this.near.shift.set(n ? 0 : right, n ? -0.075 : t < 93 ? -0.027 + 0.069 * room : 0.02)
     this.near.aim(eye, aim, p.up, fov, m)
     this.jets.set(thrustAt(t, 0), thrustAt(t, 1), thrustAt(t, 2))
     flame.set(this.near.camera, m.at + 31, this.jets, mix(192, 134, u), 1, ease(4, 60, height))

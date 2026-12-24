@@ -201,16 +201,18 @@ export class PadAct implements Act {
     this.vapour.look.uFade.value = ease(2.7, -0.72, t)
     this.vapour.mesh.visible = t < 2.7
     const ice = this.ice.material.uniforms
-    this.ice.visible = t >= -0.9 && t < 11
-    ice.uTime.value = t; ice.uFire.value = power * 1.26; ice.uGrowth.value = 1.01
+    // Submit the instanced ice once at zero size on the opening frame. On
+    // some GPUs the first draw also prepares the vertex buffers and pipeline.
+    this.ice.visible = t < 11 && (t >= -0.9 || !this.primed)
+    ice.uTime.value = Math.max(-1, t); ice.uFire.value = power * 1.26; ice.uGrowth.value = 1.01
     this.cape.draw(stage.gl, camera, this.near.shift, time, power * ease(120, 0, up))
     if (power > 0 && !m.calm && !store.light) stage.heat(camera, r.root.position, store.noise, time, power)
     this.near.draw(stage)
-    // The flame, exhaust and ice are hidden during the opening shot. Compile
+    // The flame and exhaust are hidden during the opening shot. Compile
     // them against this pass's lights and target before the countdown needs them.
     if (!this.primed) {
       this.primed = true
-      for (const object of [flame.mesh, this.smoke.mesh, this.burst.mesh, this.ice]) {
+      for (const object of [flame.mesh, this.smoke.mesh, this.burst.mesh]) {
         stage.gl.compile(object, camera, scene)
       }
     }

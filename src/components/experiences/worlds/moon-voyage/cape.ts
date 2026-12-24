@@ -120,8 +120,24 @@ export class Cape {
 export class LowClouds {
   private look = lookUniforms()
   private layer: Fill
+  private reduced = new T.WebGLRenderTarget(1, 1, {
+    depthBuffer: false, type: T.HalfFloatType, minFilter: T.LinearFilter, magFilter: T.LinearFilter,
+  })
+  private step = new T.Vector2()
+  private composite = new Fill(/* glsl */`
+uniform sampler2D uAir;
+uniform vec2 uStep;
+varying vec2 vUv;
+void main() {
+  vec2 a = uStep * vec2(1., 1.), b = uStep * vec2(-1., 1.);
+  gl_FragColor = texture2D(uAir, vUv) * .28 +
+    (texture2D(uAir, vUv + a) + texture2D(uAir, vUv - a) +
+     texture2D(uAir, vUv + b) + texture2D(uAir, vUv - b)) * .18;
+}`, { uAir: { value: this.reduced.texture }, uStep: { value: this.step } }, over)
   constructor(noise: T.Texture, light: boolean) {
-    const steps = light ? 5 : 9
+    // Cloud edges are soft. Use the saved pixels for finer sampling along the
+    // view ray, leaving the vehicle, Earth and horizon at full resolution.
+    const steps = light ? 14 : 24
     this.layer = new Fill(/* glsl */`
 precision highp float;
 varying vec2 vUv;
@@ -131,15 +147,19 @@ ${cumulus}
 uniform vec3 uSun, uEye;
 void main() {
   vec3 d = rayAt(vUv);
-  if (abs(d.y) < .002) discard;
-  vec2 hits = (vec2(1., 2.4) - uEye.y) / d.y;
+  float vertical = abs(d.y) > 1e-6 ? d.y : 1e-6;
+  vec2 hits = (vec2(1., 2.4) - uEye.y) / vertical;
   float a = max(min(hits.x, hits.y), 0.), b = min(max(hits.x, hits.y), 120.);
-  if (a >= b) discard;
-  float stride = min((b-a) / float(${steps}), 1.6);
+  if (a >= b) { gl_FragColor = vec4(0.); return; }
+  float stride = min((b-a) / float(${steps}), .89);
+  // Stagger the samples across neighbouring pixels. Fixed depths leave bright
+  // horizontal slices when the camera flies through the top of a cloud.
+  float jitter = textureLod(uGrain, gl_FragCoord.xy / 256., 0.).r;
   vec3 sum = vec3(0.);
   float clear = 1.;
   for (int i = 0; i < ${steps}; ++i) {
-    float r = a + (float(i) + .42) * stride;
+    float phase = fract(jitter + float(i) * .618034);
+    float r = a + (float(i) + phase) * stride;
     vec3 p = uEye + d * r;
     float f = density(p); if (f < .015) continue;
     float lit = clamp(.55 + (f - density(p + .175 * uSun)) * 1.36, 0., 1.);
@@ -151,7 +171,7 @@ void main() {
     if (clear < .04) break;
   }
   gl_FragColor = vec4(sum, 1. - clear) * (1. - smoothstep(15., 40., uEye.y));
-}`, { ...this.look, uSun: { value: vec() }, uEye: { value: vec() }, uGrain: { value: noise } }, over)
+}`, { ...this.look, uSun: { value: vec() }, uEye: { value: vec() }, uGrain: { value: noise } })
   }
   draw(gl: T.WebGLRenderer, camera: T.PerspectiveCamera, shift: T.Vector2, frame: T.Matrix3, sun: T.Vector3, offset: T.Vector3) {
     if (offset.y >= 40) return
@@ -160,8 +180,16 @@ void main() {
     for (const v of [u.uRight, u.uOver, u.uAhead]) v.value.applyMatrix3(frame)
     u.uSun.value.copy(sun).applyMatrix3(frame)
     u.uEye.value.copy(camera.position).applyMatrix3(frame).multiplyScalar(0.001).add(offset)
+    const target = gl.getRenderTarget()
+    const w = Math.ceil((target?.width ?? gl.domElement.width) * 0.43)
+    const h = Math.ceil((target?.height ?? gl.domElement.height) * 0.43)
+    this.reduced.setSize(w, h)
+    this.step.set(1.12 / w, 1.12 / h)
+    gl.setRenderTarget(this.reduced)
     this.layer.draw(gl)
+    gl.setRenderTarget(target)
+    this.composite.draw(gl)
   }
-  compile(gl: T.WebGLRenderer) { this.layer.compile(gl) }
-  dispose() { this.layer.dispose() }
+  compile(gl: T.WebGLRenderer) { this.layer.compile(gl); this.composite.compile(gl) }
+  dispose() { this.layer.dispose(); this.composite.dispose(); this.reduced.dispose() }
 }
