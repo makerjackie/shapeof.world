@@ -72,6 +72,7 @@ export class Theatre {
   private last = 0
   private slow = 0
   private counted = 0
+  private before = 0
   private quality = 1
   private wide = 1
   private tall = 1
@@ -119,8 +120,11 @@ export class Theatre {
   private step(now: number) {
     const delta = Math.min(0.1, (now - this.last) / 1000); this.last = now; if (delta <= 0) return
     this.slow = mix(this.slow || delta, delta, 0.05); this.counted++
-    // A machine that cannot keep up gets a softer picture instead of a jerky one.
-    if (this.counted > 90 && this.stage.fade > 0.99 && this.slow > 0.0215 && this.quality > 0.3) { this.quality *= 0.75; this.counted = 0; this.slow = 0; this.fit() }
+    // A machine that cannot keep up gets a softer picture instead of a jerky one. If that does not help, the sharp picture comes back.
+    if (this.counted > 90 && this.stage.fade > 0.99) {
+      if (this.before && this.slow > this.before * 0.92) { this.quality /= 0.75; this.before = 0; this.counted = -1500; this.fit() }
+      else if (this.slow > 0.0215 && this.quality > 0.45) { this.before = this.slow; this.quality *= 0.75; this.counted = 0; this.slow = 0; this.fit() }
+    }
     this.onTick(delta); this.seconds += delta; this.stage.fade = Math.min(1, this.stage.fade + (this.ready ? delta * 1.6 : 0)); this.paint(delta)
   }
 
@@ -135,7 +139,7 @@ export class Theatre {
     if (l.mode === 'open') {
       const beside = l.opening && !narrow, card = !!l.part && !narrow && !l.opening // the card stands on the right, so the phone steps aside
       return narrow ? { x: 0, y: 24, z: 0, yaw: 0, pitch: 0.12, reach: Math.max(17, mix(fit(6.4), fit(9.6), l.apart)) * (l.opening ? 1.2 : 1) / h.zoom, sx: 0, sy: l.opening ? 0.155 : 0.045, rx: 0, ry: 24, rz: 0, ryaw: mix(0.42, 0.66, l.apart) + h.yaw, rpitch: mix(-0.10, -0.98, l.apart) + h.pitch, book: 0 }
-        : { x: 0, y: 24, z: 0, yaw: 0, pitch: 0.012, reach: (short ? 12.6 : card ? 13.2 : beside ? 12.5 : 12) / h.zoom, sx: beside ? 0.165 : card ? -0.01 : 0.10, sy: beside ? 0 : card ? -0.045 : -0.03, rx: 0, ry: 24, rz: 0, ryaw: mix(0.42, 0.80, l.apart) + h.yaw, rpitch: 0.10 + h.pitch, book: 0 }
+        : { x: 0, y: 24, z: 0, yaw: 0, pitch: 0.012, reach: (short ? 12.6 : card ? 13.8 : beside ? 12.5 : 12) / h.zoom, sx: beside ? 0.165 : card ? 0.005 : 0.10, sy: beside ? 0 : card ? -0.045 : -0.03, rx: 0, ry: 24, rz: 0, ryaw: mix(0.42, 0.80, l.apart) + h.yaw, rpitch: 0.10 + h.pitch, book: 0 }
     }
     if (l.mode === 'pull') {
       const single = l.pull === 'in' || l.pull === 'ir' || l.pull === 'k', yaw = single ? 0.16 : 0.10

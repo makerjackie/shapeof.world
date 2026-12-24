@@ -47,7 +47,7 @@ export const weighWords = { all: { title: '一部手机，摊开是这些', text
 export const rockIds = ['one', 'sort', 'old'] as const
 export type RockId = (typeof rockIds)[number]
 export const rockWords: Record<RockId, Words> = {
-  one: { title: '为这一部手机，挖开了 40 公斤石头', text: '和一个 12 岁的孩子差不多重。手机才 169 克。' },
+  one: { title: '40 公斤石头，换来一部手机', text: '和一个 12 岁的孩子差不多重。手机才 169 克。' },
   sort: { title: '快一半，只为了那一粒金', text: '金太稀了，一吨金矿石里平均只有 3 克，上面还盖着不要的石头。' },
   old: { title: '旧手机，是更好的金矿', text: '想要 1 克金，可以挖 330 公斤金矿石，也可以拆 159 部旧手机。同样一吨，旧手机里的金是矿石的 17 倍。' },
 }
