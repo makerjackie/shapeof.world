@@ -354,6 +354,18 @@
     "poster": "/assets/posters/thumb/snowflake.webp"
   },
   {
+    "id": "earthquake",
+    "title": "地震还没到，手机怎么先响了？",
+    "titleEn": "How does a phone beat an earthquake?",
+    "poster": "/assets/posters/thumb/earthquake.webp"
+  },
+  {
+    "id": "ev-battery",
+    "title": "冬天，电动车为什么跑不远？",
+    "titleEn": "Why do electric cars lose range in the cold?",
+    "poster": "/assets/posters/thumb/ev-battery.webp"
+  },
+  {
     "id": "agent-cutaway",
     "title": "Agent 的修复循环",
     "titleEn": "An Agent’s Repair Loop",

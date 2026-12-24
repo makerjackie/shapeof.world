@@ -102,12 +102,13 @@ export class Ocean {
 
   /** Move the waves on. mixed: 0 = running with the wind, 1 = from every side, as in the eye. */
   step(delta: number, wind: number, blow: Vector2, mixed: number, swell: number) {
+    const u = this.uniforms
+    if (delta === 0 && u.uSeaWind.value === wind && u.uMixed.value === mixed && u.uBlow.value.dot(blow) > blow.length() - 1e-6 && u.uA.value) return
     // Every other frame is enough: the camera moves far more than the water does.
     this.owed += delta
     this.odd = !this.odd
-    if (!this.odd) return
+    if (!this.odd && delta > 0) return
     delta = this.owed; this.owed = 0
-    const u = this.uniforms
     this.clock += delta
     u.uSeaTime.value = this.clock; u.uStep.value = delta
     u.uSeaWind.value = wind; u.uBlow.value.copy(blow).normalize(); u.uMixed.value = mixed; u.uSwell.value = swell

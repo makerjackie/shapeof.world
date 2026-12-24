@@ -146,6 +146,7 @@ export class Planets {
     u.uDay.value = blank(12, 34, 70); u.uNight.value = blank(0, 0, 0); u.uClouds.value = blank(20, 20, 20); u.uPatch.value = blank(12, 34, 70); u.uMoonMap.value = blank(140, 136, 130); u.uMoonShape.value = blank(128, 128, 255)
     this.fill = new Fill(shader(light ? 9 : 14), u, over)
   }
+  compile(gl: T.WebGLRenderer) { this.fill.compile(gl) }
   picture(slot: 'uDay' | 'uNight' | 'uClouds' | 'uPatch' | 'uMoonMap' | 'uMoonShape', map: T.Texture) {
     map.colorSpace = T.NoColorSpace; map.wrapS = slot === 'uPatch' ? T.ClampToEdgeWrapping : T.RepeatWrapping; map.anisotropy = 8; map.minFilter = T.LinearMipmapLinearFilter; map.generateMipmaps = true; this.uniforms[slot].value = map
   }

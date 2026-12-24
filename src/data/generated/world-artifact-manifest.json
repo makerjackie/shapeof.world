@@ -3,8 +3,8 @@
   "pageSize": 48,
   "tailAbsorb": 12,
   "bucketCount": 256,
-  "total": 59,
-  "pageCount": 1,
+  "total": 61,
+  "pageCount": 2,
   "categories": [
     {
       "id": "ai-learning",
@@ -38,7 +38,7 @@
     },
     {
       "id": "chem-materials",
-      "count": 3,
+      "count": 4,
       "pageCount": 1
     },
     {
@@ -63,7 +63,7 @@
     },
     {
       "id": "earth-climate",
-      "count": 8,
+      "count": 9,
       "pageCount": 1
     },
     {

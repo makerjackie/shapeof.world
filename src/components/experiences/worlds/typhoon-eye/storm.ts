@@ -4,6 +4,7 @@ import {
   WebGL3DRenderTarget, WebGLRenderTarget, type IUniform, type PerspectiveCamera, type Texture, type WebGLRenderer,
 } from 'three'
 import { Ocean } from './ocean'
+import { vortexPhase } from './vortex'
 import { cloudFragment, historyFragment, noiseFragment, pictureFragment, vertex, weatherFragment } from './shaders'
 
 export type StormLook = {
@@ -40,7 +41,9 @@ export type StormLook = {
   sea: number
   seaShow: number
   flash: Vector4
-  /** Speed of the turning pattern, 1 = about sixty times life. */
+  /** Darkened underlay for surface tracers. */
+  map: number
+  /** Accelerated motion in the satellite view, slowed down near the sea. */
   speed: number
 }
 
@@ -59,6 +62,12 @@ export class StormRenderer {
   private history: [WebGLRenderTarget, WebGLRenderTarget]
   private ocean: Ocean | null = null
   private frame = 0
+  private clock = 0
+  private weatherWind = -1
+  private gpu: WebGL2RenderingContext
+  private pending: WebGLSync[] = []
+  private deferredTime = 0
+  private stillFrames = 0
   private lastView = new Matrix4()
   private lastCam = new Vector3()
   private view = new Matrix4()
@@ -74,6 +83,7 @@ export class StormRenderer {
   onSlow: (() => void) | null = null
 
   constructor(private gl: WebGLRenderer, textures: { storm: Texture; relief: Texture; land: Texture; near: Texture; wide: Texture }, private light: boolean) {
+    this.gpu = gl.getContext() as WebGL2RenderingContext
     this.budget = light ? 500_000 : 1_300_000
     this.steps = light ? 88 : 128
     for (const texture of Object.values(textures)) {
@@ -86,12 +96,12 @@ export class StormRenderer {
     }
     const u = (value: unknown): IUniform => ({ value })
     this.uniforms = {
-      uSlice: u(0), uStorm: u(textures.storm), uRelief: u(textures.relief), uSpin: u(0), uTurned: u(0), uSlot: { value: new Vector2() }, uFull: u(new Vector2()), uLand: u(textures.land), uCoast: u(textures.near), uWide: u(textures.wide),
+      uSlice: u(0), uStorm: u(textures.storm), uRelief: u(textures.relief), uFlow: u(new Vector4()), uFlowStep: u(0), uRise: u(0), uWallTurn: u(0), uSlot: { value: new Vector2() }, uFull: u(new Vector2()), uLand: u(textures.land), uCoast: u(textures.near), uWide: u(textures.wide),
       uNoise: u(null), uWeather: u(null), uClouds: u(null), uNow: u(null), uDepth: u(null), uBefore: u(null),
-      uPhase: u(0.2), uTwist: u(2.6), uRot: u(0), uTime: u(0), uFrame: u(0), uWind: u(75), uEye: u(1), uWall: u(9.5), uTall: u(1), uCut: u(1e5), uTint: u(0), uAir: u(1), uHaze: u(1), uWarm: u(0.012),
+      uTime: u(0), uFrame: u(0), uWind: u(75), uEye: u(1), uWall: u(9.5), uTall: u(1), uCut: u(1e5), uTint: u(0), uAir: u(1), uHaze: u(1), uWarm: u(0.012),
       uSun: u(new Vector3(0, 1, 0)), uSunPower: u(3), uLight: u(1), uSurface: u(null), uNear: u(0), uGlass: u(0), uMist: u(0), uSpray: u(0), uGrain: u(0.001), uGoing: u(new Vector3(0, 0, 1)), uGlow: u(0), uSea: u(29), uSeaShow: u(0), uFlash: u(new Vector4()),
       uCam: u(new Vector3()), uUnproject: u(new Matrix4()), uNudge: u(new Vector2()), uLastView: u(new Matrix4()), uLastCam: u(new Vector3()),
-      uKeep: u(0), uTexel: u(new Vector2()), uSteps: u(this.steps), uPixel: u(0.001), uSize: u(new Vector2(1, 1)), uHide: u(0),
+      uKeep: u(0), uTexel: u(new Vector2()), uSteps: u(this.steps), uPixel: u(0.001), uSize: u(new Vector2(1, 1)), uMap: u(0),
     }
     const pass = (fragmentShader: string) => new RawShaderMaterial({ glslVersion: GLSL3, vertexShader: vertex, fragmentShader, uniforms: this.uniforms, depthTest: false, depthWrite: false })
     this.passes = { weather: pass(weatherFragment), clouds: pass(cloudFragment), history: pass(historyFragment), picture: pass(pictureFragment) }
@@ -129,14 +139,41 @@ export class StormRenderer {
   }
 
   /** Clouds from the last frame no longer match, for example after a jump. */
-  forget() { this.frame = 0 }
+  forget() { this.frame = 0; this.stillFrames = 0 }
+
+  /** On slower GPUs the browser can queue many seconds of raymarching.
+   * Keep at most two frames in flight. A zero timeout never waits on
+   * the render thread. The camera, timeline and audio still advance. */
+  private canSubmit() {
+    const gl = this.gpu
+    while (this.pending.length >= 2) {
+      if (gl.clientWaitSync(this.pending[0], 0, 0) === gl.TIMEOUT_EXPIRED) return false
+      gl.deleteSync(this.pending.shift()!)
+    }
+    return true
+  }
+
+  presented() {
+    const gl = this.gpu
+    const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
+    if (fence) this.pending.push(fence)
+  }
 
   get depth() { return this.clouds.textures[1] }
 
-  render(camera: PerspectiveCamera, look: StormLook, delta: number) {
+  render(camera: PerspectiveCamera, look: StormLook, delta: number, stopped = false) {
     const { gl, uniforms: u } = this
+    this.deferredTime += delta
+    if (!this.canSubmit()) return false
+    const interval = this.deferredTime
+    this.deferredTime = 0
     gl.getDrawingBufferSize(this.size)
-    this.keepPace(delta)
+    this.view.copy(camera.matrixWorldInverse).setPosition(0, 0, 0).premultiply(camera.projectionMatrix)
+    // Let the four subpixel samples converge, then leave a paused frame alone.
+    if (stopped && this.frame && this.view.equals(this.lastView) && camera.position.equals(this.lastCam) && this.size.equals(u.uSize.value)) {
+      if (++this.stillFrames > 36) return false
+    } else this.stillFrames = 0
+    if (!stopped) this.keepPace(interval)
     const share = Math.min(1, Math.sqrt(this.budget / Math.max(1, this.size.x * this.size.y)))
     const width = Math.max(2, Math.round((this.size.x * share) / 2)), height = Math.max(2, Math.round((this.size.y * share) / 2))
     if (this.clouds.width !== width || this.clouds.height !== height) {
@@ -144,17 +181,20 @@ export class StormRenderer {
       this.history.forEach(target => target.setSize(width * 2, height * 2))
       this.frame = 0
     }
-    const time = Math.min(delta, 0.1)
+    const time = stopped ? 0 : Math.min(interval, 0.2)
+    u.uMap.value = look.map
     u.uTime.value = (u.uTime.value + time) % 1000
-    u.uPhase.value = (u.uPhase.value + time * 0.085 * look.speed) % 1
-    u.uRot.value += time * 0.05 * look.speed
-    const spun = time * 0.22 * look.speed
-    u.uSpin.value = (u.uSpin.value + spun) % (Math.PI * 2); u.uTurned.value = spun
+    const step = time * look.speed * (look.wind / 75) * (14 / (look.wall + 4.5))
+    this.clock += step
+    const phase = vortexPhase(this.clock)
+    u.uFlow.value.set(phase.drift, phase.shear, phase.blend, phase.outerBlend)
+    u.uFlowStep.value = step
+    u.uRise.value = phase.lift
+    u.uWallTurn.value = phase.wall
     u.uWind.value = look.wind; u.uEye.value = look.eye; u.uWall.value = look.wall; u.uTall.value = look.tall; u.uCut.value = look.cut; u.uTint.value = look.tint; u.uAir.value = look.air; u.uHaze.value = look.haze
     u.uSun.value.copy(look.sun).normalize(); u.uSunPower.value = look.sunPower; u.uLight.value = look.exposure; u.uGlass.value = look.glass; u.uMist.value = look.mist; u.uSpray.value = look.spray; u.uGoing.value.copy(look.going); u.uGlow.value = look.glow
     u.uSea.value = look.sea; u.uSeaShow.value = look.seaShow; u.uFlash.value.copy(look.flash)
     u.uSize.value.copy(this.size)
-    this.view.copy(camera.matrixWorldInverse).setPosition(0, 0, 0).premultiply(camera.projectionMatrix)
     u.uUnproject.value.copy(this.view).invert()
     u.uCam.value.copy(camera.position)
     u.uLastView.value.copy(this.lastView); u.uLastCam.value.copy(this.lastCam)
@@ -163,7 +203,12 @@ export class StormRenderer {
     u.uFrame.value = this.frame
     const auto = gl.autoClear
     gl.autoClear = false
-    this.draw(this.passes.weather, this.weather)
+    // The weather atlas is in material coordinates. Motion now comes
+    // entirely from tracing the wind, even between atlas updates.
+    if (Math.abs(this.weatherWind - look.wind) > 0.15) {
+      this.draw(this.passes.weather, this.weather)
+      this.weatherWind = look.wind
+    }
     this.drawSea(camera, look, time)
     const slot = [[0, 0], [1, 1], [1, 0], [0, 1]][this.frame % 4]
     u.uSlot.value.set(slot[0], slot[1]); u.uFull.value.set(width * 2, height * 2)
@@ -179,6 +224,7 @@ export class StormRenderer {
     gl.autoClear = auto
     this.lastView.copy(this.view); this.lastCam.copy(camera.position)
     this.frame++
+    return true
   }
 
   /** Close to the water the sea is simulated wave by wave. */
@@ -187,10 +233,12 @@ export class StormRenderer {
     u.uNear.value = look.near
     u.uGrain.value = (2 * Math.tan((camera.fov * Math.PI) / 360)) / this.size.y
     if (look.near <= 0) return
-    this.ocean ??= new Ocean(this.gl, this.light)
-    this.ocean.step(time, look.gale, look.blow, look.mixed, look.swell)
     const ahead = camera.getWorldDirection(this.ahead)
     const pitch = Math.asin(Math.max(-1, Math.min(1, ahead.y))), tall = Math.tan((camera.fov * Math.PI) / 360), wide = tall * camera.aspect
+    // No need to simulate every wave when the entire lens points at the sky.
+    if (pitch > Math.atan(Math.hypot(tall, wide)) + 0.01) { u.uNear.value = 0; return }
+    this.ocean ??= new Ocean(this.gl, this.light)
+    this.ocean.step(time, look.gale, look.blow, look.mixed, look.swell)
     const front = Math.min(Math.cos(pitch) + tall * Math.sin(pitch), Math.cos(pitch) - tall * Math.sin(pitch))
     const half = front <= 0.05 ? Math.PI : Math.min(Math.PI, Math.atan2(wide, front) * 1.12 + 0.05)
     const height = camera.position.y + (camera.position.x ** 2 + camera.position.z ** 2) / 12742
@@ -199,7 +247,8 @@ export class StormRenderer {
     this.close.copy(camera.projectionMatrix)
     this.close.elements[10] = -1; this.close.elements[14] = (-2 * camera.near) / scale
     this.close.multiply(this.spin.copy(camera.matrixWorldInverse).setPosition(0, 0, 0))
-    this.ocean.paint(this.close, camera.position, Math.atan2(ahead.x, ahead.z), half, height, Math.round(this.size.x), Math.round(this.size.y))
+    const resolution = Math.min(1, Math.sqrt((this.light ? 660_000 : 1_650_000) / (this.size.x * this.size.y)))
+    this.ocean.paint(this.close, camera.position, Math.atan2(ahead.x, ahead.z), half, height, Math.round(this.size.x * resolution), Math.round(this.size.y * resolution))
     u.uSurface.value = this.ocean.surface
   }
 
@@ -208,18 +257,20 @@ export class StormRenderer {
     const pace = this.pace
     if (delta > 0.4) return
     pace.time += delta; pace.frames++
-    if (pace.frames < 45) return
+    if (pace.frames < 30 && pace.time < 1.15) return
     const mean = pace.time / pace.frames
     pace.time = 0; pace.frames = 0
-    if (pace.settled++ < 1) return
-    const [least, most] = this.light ? [220_000, 760_000] : [420_000, 2_400_000]
+    if (pace.settled++ < 1 && mean < 0.05) return
+    const [least, most] = this.light ? [210_000, 760_000] : [390_000, 1_950_000]
     pace.slow = mean > 1 / 32 && this.budget <= least ? pace.slow + 1 : 0
     if (pace.slow > 2) { pace.slow = 0; this.onSlow?.() }
-    if (mean > 1 / 34 && this.budget > least) this.budget = Math.max(least, this.budget * 0.72)
-    else if (mean < 1 / 57 && this.budget < most && pace.settled < 12) this.budget = Math.min(most, this.budget * 1.15)
+    if (mean > 1 / 30 && this.budget > least) this.budget = Math.max(least, this.budget * (mean > 0.05 ? 0.57 : 0.78))
+    else if (mean < 1 / 51 && this.budget < Math.min(most, this.size.x * this.size.y)) this.budget = Math.min(most, this.budget * 1.18)
   }
 
   dispose() {
+    for (const fence of this.pending) this.gpu.deleteSync(fence)
+    this.pending.length = 0
     this.ocean?.dispose()
     Object.values(this.passes).forEach(material => material.dispose())
     ;[this.noise, this.weather, this.clouds, ...this.history].forEach(target => target.dispose())

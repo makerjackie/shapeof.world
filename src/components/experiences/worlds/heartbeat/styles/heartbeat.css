@@ -63,3 +63,14 @@
   .hb-trace canvas { height: 62px; }
   .hb-shares figcaption { font-size: 15px; }
 }
+/* A small laptop window: the heading, its buttons and the panel share a short column. */
+@container (min-width: 721px) and (min-height: 511px) and (max-height: 780px) and (min-aspect-ratio: 9/10) {
+  .wk[aria-label]:has(.wk-tabs) .wk-title { top: calc(var(--wk-top) + 66px); }
+  .wk[aria-label] .wk-title:not(.is-opening) h2 { margin: 4px 0 6px; font-size: clamp(27px, 2.6cqw, 36px); }
+  .wk[aria-label] .wk-title:not(.is-opening) > p:not(.wk-kicker) { font-size: 16px; line-height: 1.6; }
+  .wk[aria-label] .wk-title:not(.is-opening) .wk-actions { margin-top: 8px; }
+  .hb-trace, .hb-shares { bottom: 160px; padding: 8px 16px; }
+  .hb-trace canvas { height: 48px; }
+  .hb-bar { height: 18px; }
+  .hb-shares figcaption { margin-top: 6px; font-size: 14px; }
+}

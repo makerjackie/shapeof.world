@@ -19,7 +19,7 @@ layout(location=0) out vec4 outA; layout(location=1) out vec4 outB;
 /** JONSWAP (Hasselmann et al. 1973), spread around the wind direction. */
 float energy(vec2 k, float kl){
   float w = sqrt(G*kl), peak = 22.*pow(G*G/(uSeaWind*uFetch), 1./3.), a = .076*pow(uSeaWind*uSeaWind/(uFetch*G), .22);
-  float s = w<=peak ? .07 : .09, r = exp(-pow((w-peak)/(s*peak),2.)*.5);
+  float s = w<=peak ? .07 : .09, offset = (w-peak)/(s*peak), r = exp(-offset*offset*.5);
   float sea = a*G*G/pow(w,5.)*exp(-1.25*pow(peak/w,4.))*pow(3.3,r);
   float along = dot(k/kl, uBlow), wide = clamp((w/peak-1.)*.22, 0., .55);
   float fan = along>0. ? .6366*along*along : 0.; fan = mix(fan, .15915, max(uMixed, wide));
@@ -57,7 +57,7 @@ float room(vec4 b){ return (1.+CHOP*b.y)*(1.+CHOP*b.z)-CHOP*CHOP*b.w*b.w; }`
 export const foamFragment = head + squeeze + /* glsl */ `
 uniform sampler2D uB, uFoam; uniform float uStep; out vec4 outColor;
 void main(){ ivec2 p = ivec2(gl_FragCoord.xy); int tile = p.x/int(uCells);
-  float born = smoothstep(.88,.42,room(texelFetch(uB,p,0))), old = texelFetch(uFoam,p,0).r*exp(-uStep*(tile==0?.12:tile==1?.26:.8));
+  float born = 1.-smoothstep(.46,.92,room(texelFetch(uB,p,0))), old = texelFetch(uFoam,p,0).r*exp(-uStep*(tile==0?.12:tile==1?.26:.8));
   outColor = vec4(max(born,old)); }`
 
 export const mapFragment = head + squeeze + /* glsl */ `
@@ -74,7 +74,7 @@ const float R = 6371.;`
 
 /** Bends the tiles, each its own way, so their repeats never line up in rows. Places in metres. */
 const bend = /* glsl */ `
-vec2 bendA(vec2 p){ return p+vec2(170.*sin(p.y/830.+1.2*sin(p.x/1900.)), 170.*sin(p.x/950.+1.3+1.2*sin(p.y/2300.))); }
+vec2 bendA(vec2 p){ return p+vec2(185.*sin(p.y/694.+1.2*sin(p.x/1900.))+19.*cos(p.x/192.), 165.*sin(p.x/615.+1.3+1.2*sin(p.y/1750.))+32.*sin(p.y/185.)); }
 vec2 bendB(vec2 p){ return p+vec2(24.*sin(p.y/131.+sin(p.x/410.))+95.*sin(p.y/560.+1.4*sin(p.x/1270.)), 24.*sin(p.x/157.+.7+sin(p.y/370.))+95.*sin(p.x/610.+2.+1.4*sin(p.y/1430.))); }
 vec2 bendC(vec2 p){ return p+vec2(3.4*sin(p.y/21.+sin(p.x/67.))+15.*sin(p.y/88.+1.4*sin(p.x/203.)), 3.4*sin(p.x/25.+2.1+sin(p.y/59.))+15.*sin(p.x/97.+.4+1.4*sin(p.y/229.))); }`
 
@@ -95,5 +95,12 @@ export const surfaceFragment = maps + bend + /* glsl */ `
 in vec2 vPlace; in float vHeight, vFar; uniform sampler2D uTiltA, uTiltB, uTiltC; out vec4 outColor;
 void main(){
   vec4 a = texture(uTiltA,bendA(vPlace)/SIZE.x), b = texture(uTiltB,bendB(vPlace)/SIZE.y), c = texture(uTiltC,bendC(vPlace)/SIZE.z);
-  float room = 1.+a.z+b.z*.9+c.z*.35; float foam = clamp(max(max(a.w, b.w*.85), smoothstep(.62,.12,room)),0.,1.);
-  outColor = vec4(a.xy*mix(1.,.55,smoothstep(3000.,11000.,vFar))+b.xy*mix(1.,.3,smoothstep(900.,5000.,vFar))+c.xy, foam, vHeight+100.); }`
+  // Different patches cross offshore. A small rotation and a different
+  // wavelength break up rows of repeated highlights on the far surface.
+  mat2 yaw = mat2(.942,.336,-.336,.942);
+  vec4 ripples = texture(uTiltB,yaw*bendA(vPlace)/(SIZE.y*1.74));
+  ripples.xy = transpose(yaw)*ripples.xy;
+  float offshore = smoothstep(350.,2400.,vFar);
+  b = mix(b,ripples,.48*offshore);
+  float room = 1.+a.z+b.z*.9+c.z*.35; float foam = clamp(max(max(a.w, b.w*.85), 1.-smoothstep(.28,.76,room)),0.,1.);
+  outColor = vec4(a.xy*mix(1.,.42,smoothstep(1600.,8000.,vFar))+b.xy*mix(1.,.32,offshore)+c.xy*(1.-offshore*.86), foam, vHeight+100.); }`

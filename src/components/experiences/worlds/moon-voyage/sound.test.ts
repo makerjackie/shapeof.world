@@ -1,0 +1,110 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { rideSeconds } from './mission'
+import { VoyageSound } from './sound'
+import { rideMix } from './soundscape'
+
+/** Track Web Audio scheduling without playing anything in the test runner. */
+function cockpit() {
+  const files = { cabin: 'cabin', ascent: 'ascent', engine: 'engine', hardware: 'hardware', launch: 'launch', landing: 'landing' }
+  const started: { id: string; offset: number; stop: ReturnType<typeof vi.fn> }[] = []
+  const param = () => ({ value: 0, setTargetAtTime: vi.fn() })
+  const connect = (to: unknown) => to
+  const close = vi.fn(async () => {})
+  const ctx = {
+    state: 'running', currentTime: 0, destination: {}, close,
+    createGain: () => ({ gain: param(), connect }),
+    createDynamicsCompressor: () => ({ threshold: param(), knee: param(), ratio: param(), attack: param(), release: param(), connect }),
+    createBufferSource: () => ({
+      buffer: { id: '' }, connect, playbackRate: param(), stop: vi.fn(),
+      start(_when: number, offset: number) { started.push({ id: this.buffer.id, offset, stop: this.stop }) },
+    }),
+    decodeAudioData: async (id: string) => ({ id, duration: id === 'landing' ? 45.1 : 24.8 }),
+  }
+  const fetch = vi.fn(async (id: string) => ({ ok: true, arrayBuffer: async () => id }))
+  vi.stubGlobal('fetch', fetch)
+  vi.stubGlobal('window', { AudioContext: class { constructor() { return ctx } } })
+  vi.stubGlobal('document', { hidden: false })
+  const player = new VoyageSound(files)
+  const step = (seconds: number) => player.update(rideMix(seconds / rideSeconds, false, false))
+  // Let fetch and decode promises settle without advancing the playhead.
+  const loaded = () => new Promise<void>(resolve => setTimeout(resolve, 0))
+  return { started, ctx, player, step, fetch, loaded }
+}
+
+afterEach(() => { vi.unstubAllGlobals() })
+
+describe('mission audio lifecycle', () => {
+  it('plays only after a gesture, silences all three layers on mute and resumes in sync', async () => {
+    const { player, ctx, step, fetch, loaded, started } = cockpit()
+    step(5)
+    expect(fetch).not.toHaveBeenCalled()
+    player.start()
+    step(5)
+    await loaded()
+    step(5)
+    expect(started.map(s => s.id)).toEqual(['launch', 'cabin', 'ascent', 'engine'])
+    expect(started[0].offset).toBeCloseTo(4.55)
+    player.mute()
+    for (const s of started) expect(s.stop).toHaveBeenCalledOnce()
+    step(9)
+    expect(started).toHaveLength(4)
+    player.start()
+    step(9)
+    expect(started[4].offset).toBeCloseTo(8.55)
+    player.update(null)
+    for (const s of started) expect(s.stop).toHaveBeenCalledOnce()
+    player.dispose()
+    expect(ctx.close).toHaveBeenCalledOnce()
+    player.start()
+    step(19)
+    expect(started).toHaveLength(8)
+  })
+
+  it.each([0.98, 1.02])('keeps the landing report continuous with an audio clock at %sx', async speed => {
+    const { player, step, loaded, started, ctx } = cockpit()
+    player.start()
+    const start = 170.02
+    let t = start
+    step(t)
+    await loaded()
+    step(t)
+    let largestError = 0
+    for (let frame = 0; t < 215.4; frame++) {
+      const dt = frame % 2 ? 0.1 : 1 / 60
+      ctx.currentTime += dt * speed
+      t += player.spokenStep(dt)
+      step(t)
+      largestError = Math.max(largestError, Math.abs(ctx.currentTime - (t - start)))
+    }
+    expect(largestError).toBeLessThan(0.04)
+    expect(started.filter(s => s.id === 'landing')).toHaveLength(1)
+    expect(player.spokenStep(0.1)).toBe(0.1)
+    player.dispose()
+  })
+
+  it('does not retrigger the end of the landing recording when the audio clock is ahead', async () => {
+    const { player, step, loaded, started, ctx } = cockpit()
+    player.start()
+    step(214.8)
+    await loaded()
+    step(214.8)
+    for (let i = 1; i <= 6; i++) {
+      ctx.currentTime = 0.28 + 0.05 * i
+      step(214.8 + i * 0.05)
+    }
+    expect(started.filter(s => s.id === 'landing')).toHaveLength(1)
+    player.dispose()
+  })
+
+  it('keeps ambience under a missing voice and throttles requests for a failed asset', async () => {
+    const { player, step, loaded, started, fetch } = cockpit()
+    fetch.mockImplementation(async id => ({ ok: id !== 'launch', arrayBuffer: async () => id }))
+    player.start()
+    step(6)
+    await loaded()
+    for (let i = 1; i <= 8; i++) { step(6 + i * 0.05); await loaded() }
+    expect(fetch.mock.calls.filter(([id]) => id === 'launch')).toHaveLength(1)
+    expect(started.map(s => s.id)).toEqual(['cabin', 'ascent', 'engine'])
+    player.dispose()
+  })
+})
