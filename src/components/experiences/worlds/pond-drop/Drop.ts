@@ -25,7 +25,7 @@ const pond = /* glsl */ `
       float n = float(i), at = around * (23. + n * 17.) + n * 3.7, r = hash(vec3(floor(at), n, 4.));
       grass += (.008 + .034 * r) * sq(1. - abs(2. * fract(at) - 1.));
     }
-    height += grass * sharp * (up < 0. ? .4 : 1.);
+    height += grass * sharp * step(0., up); // ripples wipe it out of the reflection
     float bush = smoothstep(height + soft, height - soft, abs(up));
     color = mix(color, vec3(.010, .040, .016), bush * .94);
     // The sun just clears the bushes.

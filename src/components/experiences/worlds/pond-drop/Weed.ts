@@ -44,8 +44,12 @@ const place = /* glsl */ `
   vec3 turn(vec4 q, vec3 p) { return p + 2. * cross(q.xyz, cross(q.xyz, p) + q.w * p); }
   vec3 lay(vec3 p) { p *= aBend.wzz; return aAt + turn(aFace, p - vec3(0., 0., aBend.x * p.x * p.x * .5)); }
   uniform float uAside;
-  // Out of focus it only grows fainter; near the plane in focus it is all there. The threads nobody lives on also keep out of the way right in front of the lens.
-  float clear(float depth) { float real = 17. * uScale * uPixels / depth; return sq(real / (real + defocus(depth) * 2.2)) * smoothstep(.1, .55, uInside) * mix(1., smoothstep(.55, .85, depth / uFocus), uAside); }
+  // Out of focus it only grows fainter; near the plane in focus it is all there. The threads nobody lives on
+  // step back once the lens is with somebody, and keep out of the way right in front of it.
+  float clear(float depth) {
+    float real = 17. * uScale * uPixels / depth, visiting = smoothstep(.0014, .0034, uScale) * uAside;
+    return sq(real / (real + defocus(depth) * mix(2.2, 7., visiting))) * smoothstep(.1, .55, uInside) * mix(1., smoothstep(.55, .85, depth / uFocus), uAside);
+  }
 `
 const wallVertex = /* glsl */ `
   ${place}
