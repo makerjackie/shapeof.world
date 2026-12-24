@@ -4,12 +4,12 @@ import type { Path, Point } from './mind'
 import { room } from './studio'
 
 const gold = /* glsl */`${room}
-varying vec3 vN, vP; varying float vT, vThin; uniform float uPen, uShow, uGlow, uChalk;
+varying vec3 vN, vP; varying float vT, vThin; uniform float uPen, uShow, uGlow, uChalk, uLift;
 void main() {
   if (vT > uPen) discard; if (uChalk > .5) { gl_FragColor = vec4(vec3(.92, .88, .80) * (.50 + .35 * normalize(vN).y), uShow * .9); return; } vec3 n = normalize(vN), v = normalize(-vP); float f = clamp(1. - dot(n, v), 0., 1.); vec3 tint = mix(vec3(1., .60, .20), vec3(1., .86, .62), f * f * f);
   vec3 r = reflect(-v, n); float lit = max(dot(n, KEY), 0.);
   // Polished metal: the dark room behind the eye in the middle, the window along one side, a lit body under both.
-  vec3 c = tint * (around(r, .14) * 1.35 * (1. - .75 * smoothstep(.45, .97, r.z)) + around(n, .9) * .3) + vec3(.80, .40, .095) * (.05 + .95 * lit * lit + .25 * lit); float fresh = exp(-(uPen - vT) * uGlow); c += vec3(1., .62, .22) * fresh * 1.6; gl_FragColor = vec4(c * mix(1., .55, vThin), uShow);
+  vec3 c = tint * (around(r, .14) * 1.35 * (1. - .75 * smoothstep(.45, .97, r.z)) + around(n, .9) * .3) + vec3(.80, .40, .095) * (.05 + .95 * lit * lit + .25 * lit); float fresh = exp(-(uPen - vT) * uGlow); c += vec3(1., .62, .22) * fresh * 1.6; gl_FragColor = vec4(c * uLift * mix(1., .55, vThin), uShow);
 }`
 /** One letter, or a row of them, laid out in units of the letter's height and in seconds from the first touch of the pen. */
 export type Stroke = { points: Point[]; /** Second at which the pen passes each point. */ at: number[]; lift: [number, number] | null; /** More than one, for lines with many strokes. */ lifts?: [number, number][] }
@@ -24,7 +24,7 @@ export function turns(P: Point[], along: number[], reach: number) {
 }
 export class Ink {
   readonly mesh: T.Mesh<T.BufferGeometry, T.ShaderMaterial>
-  readonly uniforms: Record<string, T.IUniform> = { uPen: { value: 0 }, uShow: { value: 1 }, uGlow: { value: 5 }, uAmber: { value: 0 }, uChalk: { value: 0 } }
+  readonly uniforms: Record<string, T.IUniform> = { uPen: { value: 0 }, uShow: { value: 1 }, uGlow: { value: 5 }, uAmber: { value: 0 }, uChalk: { value: 0 }, uLift: { value: 1 } }
   strokes: Stroke[] = []
   constructor(private sides = 10) {
     this.mesh = new T.Mesh(new T.BufferGeometry(), new T.ShaderMaterial({ uniforms: this.uniforms, transparent: true, vertexShader: 'attribute float aT, aThin; varying vec3 vN, vP; varying float vT, vThin; void main() { vT = aT; vThin = aThin; vN = normalMatrix * normal; vec4 p = modelViewMatrix * vec4(position, 1.); vP = p.xyz; gl_Position = projectionMatrix * p; }', fragmentShader: gold }))
@@ -70,7 +70,7 @@ const RINGS = 72, AROUND = 7, BEADS = 46
 /** The bundle of hair-thin gold wires: from both arrays into one, through the air and to the pen. Spikes run along it as bright grains. */
 export class Wire {
   readonly group = new T.Group()
-  readonly uniforms: Record<string, T.IUniform> = { uPen: { value: 9 }, uShow: { value: 1 }, uGlow: { value: 60 }, uAmber: { value: 0 }, uChalk: { value: 0 } }
+  readonly uniforms: Record<string, T.IUniform> = { uPen: { value: 9 }, uShow: { value: 1 }, uGlow: { value: 60 }, uAmber: { value: 0 }, uChalk: { value: 0 }, uLift: { value: 1 } }
   private tubes: T.Mesh<T.BufferGeometry, T.ShaderMaterial>[] = []
   private beads: T.InstancedMesh<T.SphereGeometry, T.ShaderMaterial>
   private grains: { on: number; u: number }[] = Array.from({ length: BEADS }, () => ({ on: 0, u: 2 }))
