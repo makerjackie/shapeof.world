@@ -24,6 +24,26 @@ export type ChangelogRelease = {
 
 export const changelogReleases: readonly ChangelogRelease[] = [
   {
+    id: '2026-12-24-three-suns',
+    date: '2026-12-24',
+    title: '三体重做：头顶有三个太阳',
+    titleEn: 'Three suns overhead: the three-body world rebuilt',
+    body: '站在湖边，看三个太阳乱升乱落：有的日子刚刚好，有的日子冷到零下几十度，最后掉进其中一个。把红太阳挪开 1 米，再放一遍，同一颗行星一边活着，一边没了。',
+    bodyEn: 'Stand by a lake while three suns rise and set with no pattern: some days are mild, some are far below freezing, and in the end the planet falls into one of them. Move the red sun by one metre and run it again. On one side the planet lives, on the other it is gone.',
+    worldIds: ['three-body'],
+    majorUpdateWorldIds: ['three-body'],
+  },
+  {
+    id: '2026-12-24-andromeda',
+    date: '2026-12-24',
+    title: '重做：仙女座会撞上来吗',
+    titleEn: 'Rebuilt: will Andromeda hit us?',
+    body: '从今晚的夜空看起，看仙女座从一小团光长到铺满半边天，再穿过我们。几千亿颗恒星迎面飞过，几乎一颗不撞。到底会不会合并，两组科学家这个月用同一批数据算出了相反的答案，你可以自己拖一拖。',
+    bodyEn: 'Start from tonight’s sky and watch Andromeda grow from a smudge to half the heavens, then pass straight through us. Hundreds of billions of stars go by and almost none collide. Whether the two galaxies merge is open: this month two teams used the same data and reached opposite answers. Drag the speed and see.',
+    worldIds: ['galaxy-collision'],
+    majorUpdateWorldIds: ['galaxy-collision'],
+  },
+  {
     id: '2026-12-24-immune-battle',
     date: '2026-12-24',
     title: '新世界：打赢一次流感',
