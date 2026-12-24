@@ -4,13 +4,14 @@ import { expect, it } from 'vitest'
 import { Quaternion, Vector3 } from 'three'
 import { arcAt, arcLength, bodyFrame, bodyPoint, girth, plantCilia, seeded, tAtArc } from './body'
 import { bacterium, between, bodyLengthsPerSecond, euglena, guestHalfHeight, halfHeights, hangingDrop, paramecium, phage, residents, ringSlices, scaleBar, slowdown, stations, statorTeeth, statorTurn, tardigrade, volvox, vorticella } from './model'
-import { middleLine, motorSeat, roots } from './Bacterium'
+import { measured, middleLine, motorSeat, roots } from './Bacterium'
 import { fullness } from './Cell'
 import { plastidShare } from './Chloroplast'
 import { unpack } from './protein'
 import { stalk } from './Vorticella'
 import { createPaths, onPath, wallAt } from './Water'
-import { onLoop, weed } from './Weed'
+import { onLoop, strands, weed } from './Weed'
+import { layers } from './Motor'
 
 it('swims six body lengths a second', () => {
   expect(Math.round(bodyLengthsPerSecond)).toBe(6)
@@ -132,6 +133,15 @@ it('keeps the weed in the water and the water bear on it', () => {
   expect(Math.hypot(end, weed.bar.at.z)).toBeLessThan(wallAt(weed.bar.at.y))
 })
 
+it('keeps the rest of the weed in the water and out of the way of the water bear', () => {
+  for (const line of strands) for (const { x, y, z } of line.getSpacedPoints(200)) {
+    expect(Math.hypot(x, z)).toBeLessThan(wallAt(y))
+    // Nothing lies on the loop it walks along, nor in the space its body takes above it.
+    const beside = Math.hypot(x, z) - weed.loop.radius, above = y - weed.loop.y
+    if (Math.abs(beside) < weed.radius * 2) expect(above < -weed.radius * 2 || above > 130).toBe(true)
+  }
+})
+
 it('shows every neighbour whole, upright and sideways', () => {
   for (const id of residents) for (const aspect of [0.46, 1.6, 2.2]) {
     const half = guestHalfHeight(id, aspect, { width: 0.9, height: 0.7 }, 0.31, aspect < 0.9 ? 1 : 0)
@@ -145,8 +155,27 @@ it('shortens the tail of the virus enough to push its tube through the skin', ()
   expect(phage.long + phage.sheath + phage.plate).toBeLessThan(bacterium.width * 1000 / 3)
 })
 
+it('joins the hook to the filament with measured proteins and leaves no gap', () => {
+  const { parts, quantum } = unpack(new Uint8Array(gunzipSync(readFileSync('public/assets/pond-drop/motor-v2.bin.gz'))))
+  /** The lowest and highest point of all copies. */
+  const reach = (name: string) => {
+    const { at, faces, moves } = parts.find(part => part.name === name)!, heights: number[] = [], turn = new Quaternion(), point = new Vector3()
+    for (let i = 0; i < moves!.length / 3; i++) for (let k = 0; k < at.length; k += 4) heights.push(point.fromArray(at, k).multiplyScalar(quantum).applyQuaternion(turn.fromArray(faces!, i * 4)).y + moves![i * 3 + 1]!)
+    return [heights.reduce((a, b) => Math.min(a, b)), heights.reduce((a, b) => Math.max(a, b))] as const
+  }
+  const hook = reach('hook'), first = reach('flgK'), second = reach('flgL'), filament = reach('fliC')
+  expect(parts.find(part => part.name === 'flgK')!.moves!.length / 3).toBe(11)
+  expect(parts.find(part => part.name === 'flgL')!.moves!.length / 3).toBe(11)
+  expect(first[0]).toBeLessThan(hook[1])
+  expect(second[0]).toBeLessThan(first[1])
+  expect(filament[0]).toBeLessThan(second[1])
+  // The tube starts, thin, inside the last turns of them.
+  expect(layers.outer + measured[0] * 1000).toBeGreaterThan(filament[0])
+  expect(layers.outer + measured[0] * 1000).toBeLessThan(filament[1] - 5)
+})
+
 it('unpacks the motor from its small file', () => {
-  const { slices, parts } = unpack(new Uint8Array(gunzipSync(readFileSync('public/assets/pond-drop/motor.bin.gz'))))
+  const { slices, parts } = unpack(new Uint8Array(gunzipSync(readFileSync('public/assets/pond-drop/motor-v2.bin.gz'))))
   expect(slices).toBe(ringSlices)
   for (const { at, index } of parts) {
     expect(index.length % 3).toBe(0)

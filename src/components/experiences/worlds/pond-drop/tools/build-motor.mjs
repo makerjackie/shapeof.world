@@ -5,9 +5,10 @@
  *
  * 8WO5 is the motor turning counter-clockwise, 8WOE the same motor turning
  * clockwise (Salmonella, Tan et al. 2024); 6YKM is a stator unit (Campylobacter,
- * Santiveri et al. 2020). PDB files are CC0. Each kind of protein becomes one
- * smooth surface and a list of places. The ring that changes shape between the
- * two directions also keeps how far every point of its surface moves.
+ * Santiveri et al. 2020); 9GO6 is the joint between the hook and the filament
+ * (Salmonella, Einenkel et al. 2025). PDB files are CC0. Each kind of protein
+ * becomes one smooth surface and a list of places. The ring that changes shape
+ * between the two directions also keeps how far every point of its surface moves.
  *
  * Lengths are nanometres. The shaft is the y axis, out of the cell is up, and
  * y = 0 is 60 nm along the axis of 8WOE.
@@ -20,7 +21,7 @@ import { across, before, facing, fold, halfway, net, steps, unpack } from '../pr
 
 const here = dirname(fileURLToPath(import.meta.url))
 const cache = resolve(process.argv[2] ?? 'node_modules/.cache/pond-drop-pdb')
-const target = resolve(here, '../../../../../../public/assets/pond-drop/motor.bin.gz')
+const target = resolve(here, '../../../../../../public/assets/pond-drop/motor-v2.bin.gz')
 
 async function read(id) {
   const file = join(cache, `${id}.cif.gz`)
@@ -53,6 +54,7 @@ const add = (a, b, s = 1) => [a[0] + b[0] * s, a[1] + b[1] * s, a[2] + b[2] * s]
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
 const unit = a => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l] }
+const turnBy = ([x, y, z, w], p) => { const t = cross([x, y, z], p).map(v => v * 2); return add(add(p, t, w), cross([x, y, z], t)) }
 const mean = list => list.reduce((sum, p) => add(sum, p, 1 / list.length), [0, 0, 0])
 const turnY = ([x, y, z], angle) => { const c = Math.cos(angle), s = Math.sin(angle); return [x * c + z * s, y, -x * s + z * c] }
 const place = (chain, change) => ({
@@ -136,7 +138,7 @@ function shiftWith(surface, moved) {
   })
 }
 
-const [ccw, cw, stator] = [await read('8WO5'), await read('8WOE'), await read('6YKM')]
+const [ccw, cw, stator, joint] = [await read('8WO5'), await read('8WOE'), await read('6YKM'), await read('9GO6')]
 // The parts that stay the same in both lay one motor over the other along the axis.
 const rodHeight = list => mean(list.filter(c => c.entity === 1).flatMap(c => [...c.ca.values()]))[2]
 const lift = rodHeight(cw) - rodHeight(ccw)
@@ -210,16 +212,17 @@ for (const { name, from, to } of pairs) {
 }
 
 /** Everything as a coarse fog, to darken what lies deep inside. */
-const fog = (() => {
-  const step = 1, low = [-32, -34, -32], n = [64, 84, 64], grid = new Float32Array(n[0] * n[1] * n[2])
-  for (const chain of [...cwAll.filter(c => c.entity <= 12), ...ccwAll.filter(c => c.entity >= 13)]) for (const p of chain.atoms) {
+const fogOf = (chains, low, n) => {
+  const step = 1, grid = new Float32Array(n[0] * n[1] * n[2])
+  for (const chain of chains) for (const p of chain.atoms) {
     const g = p.map((v, k) => Math.round((v - low[k]) / step)); if (g.some((v, k) => v < 0 || v >= n[k])) continue
     grid[g[0] + n[0] * (g[1] + n[1] * g[2])] += 1 / 55
   }
   return p => { const g = p.map((v, k) => Math.round((v - low[k]) / step)); return g.some((v, k) => v < 0 || v >= n[k]) ? 0 : Math.min(1, grid[g[0] + n[0] * (g[1] + n[1] * g[2])]) }
-})()
+}
+const motorFog = fogOf([...cwAll.filter(c => c.entity <= 12), ...ccwAll.filter(c => c.entity >= 13)], [-32, -34, -32], [64, 84, 64])
 const directions = Array.from({ length: 26 }, (_, i) => { const y = 1 - 2 * (i + 0.5) / 26, r = Math.sqrt(1 - y * y), a = i * 2.39996; return [r * Math.cos(a), y, r * Math.sin(a)] })
-const openness = (p, n) => {
+const openness = (p, n, fog = motorFog) => {
   let seen = 0, weight = 0
   for (const d of directions) {
     const facing = dot(d, n); if (facing < 0.1) continue
@@ -259,6 +262,19 @@ function write(name, surface, { ring, places } = {}) {
   made.push(surface)
   console.log(name.padEnd(11), 'points', count, 'triangles', index.length / 3, 'copies', places ? places.length / 7 : 1)
 }
+/** A helix goes on: the last eleven copies again and again, each lot straight above the one before. */
+function goOn(chains, places, times) {
+  const shape = chains.map(c => mean([...c.ca.values()])).map((p, i) => ({ p, i })).sort((a, b) => a.p[1] - b.p[1])
+  const steps = shape.slice(0, -11).map(({ p }, i) => { const q = shape[i + 11].p; return { up: q[1] - p[1], turn: wrap(Math.atan2(-q[2], q[0]) - Math.atan2(-p[2], p[0])) } })
+  const up = steps.reduce((s, v) => s + v.up, 0) / steps.length, turn = steps.reduce((s, v) => s + v.turn, 0) / steps.length
+  console.log('   repeats every', up.toFixed(2), 'nm, turned', (turn * 180 / Math.PI).toFixed(1), 'degrees; spread', Math.max(...steps.map(v => Math.abs(v.up - up))).toFixed(2), Math.max(...steps.map(v => Math.abs(v.turn - turn))).toFixed(3))
+  for (const { i } of shape.slice(-11)) for (let k = 1; k <= times; k++) {
+    const a = turn * k / 2, [x, y, z, w] = places.slice(i * 7, i * 7 + 4), c = Math.cos(a), s = Math.sin(a), move = turnY(places.slice(i * 7 + 4, i * 7 + 7), turn * k)
+    places.push(c * x + s * z, c * y + s * w, c * z - s * x, c * w - s * y, move[0], move[1] + up * k, move[2])
+  }
+}
+/** Every copy of the hook, bottom to top, as points that can be compared with another structure. */
+let hook = []
 for (const [name, { chains, ring, moved, ...options }] of kinds) {
   // The chain closest to the average of its kind stands for all of them.
   const model = chains.length === 1 ? chains[0] : [...chains].sort((a, b) => b.ca.size - a.ca.size)[0]
@@ -270,14 +286,8 @@ for (const [name, { chains, ring, moved, ...options }] of kinds) {
   for (const chain of chains) { const { quaternion, move, off } = overlay(model, chain); worst = Math.max(worst, off); places.push(...quaternion, ...move) }
   if (name === 'hook') {
     // The measured piece is the lower part of the hook. The rest repeats it: every eleventh copy sits almost straight above.
-    const shape = chains.map(c => mean([...c.ca.values()])).map((p, i) => ({ p, i })).sort((a, b) => a.p[1] - b.p[1])
-    const steps = shape.slice(0, -11).map(({ p }, i) => { const q = shape[i + 11].p; return { up: q[1] - p[1], turn: wrap(Math.atan2(-q[2], q[0]) - Math.atan2(-p[2], p[0])) } })
-    const up = steps.reduce((s, v) => s + v.up, 0) / steps.length, turn = steps.reduce((s, v) => s + v.turn, 0) / steps.length
-    console.log('   hook repeats every', up.toFixed(2), 'nm, turned', (turn * 180 / Math.PI).toFixed(1), 'degrees; spread', Math.max(...steps.map(v => Math.abs(v.up - up))).toFixed(2), Math.max(...steps.map(v => Math.abs(v.turn - turn))).toFixed(3))
-    for (const { i } of shape.slice(-11)) for (let k = 1; k <= 6; k++) {
-      const a = turn * k / 2, [x, y, z, w] = places.slice(i * 7, i * 7 + 4), c = Math.cos(a), s = Math.sin(a), move = turnY(places.slice(i * 7 + 4, i * 7 + 7), turn * k)
-      places.push(c * x + s * z, c * y + s * w, c * z - s * x, c * w - s * y, move[0], move[1] + up * k, move[2])
-    }
+    goOn(chains, places, 6)
+    hook = Array.from({ length: places.length / 7 }, (_, i) => place(model, p => add(turnBy(places.slice(i * 7, i * 7 + 4), p), places.slice(i * 7 + 4, i * 7 + 7)))).sort((a, b) => height(a) - height(b))
   }
   if (worst > 0.6) console.log('  ', name, 'copies differ by up to', worst.toFixed(2), 'nm')
   write(name, surface, { places })
@@ -303,6 +313,41 @@ for (const [name, { chains, ring, moved, ...options }] of kinds) {
   const helix = [...a[0].ca].map(([k, p]) => `${k}:${p[1].toFixed(1)}/${Math.hypot(p[0], p[2]).toFixed(1)}`).filter((_, i) => i % 8 === 0).join(' ')
   console.log(helix)
   write('motA', skin(a, { grid: 0.46 }), {}); write('motB', skin(b, { grid: 0.42 }), {})
+}
+
+// The joint: eleven FlgK and eleven FlgL between the last of the hook and the first of the filament, measured in one piece.
+{
+  const whole = entity => joint.filter(c => c.entity === entity && c.ca.size > 200)
+  // Each protein of a helix is the one before it, turned about the axis and lifted along it. That finds the axis.
+  const climb = chains => [...chains].sort((a, b) => mean([...a.ca.values()])[2] - mean([...b.ca.values()])[2])
+  const screws = [1, 2, 3, 4].flatMap(entity => { const list = climb(whole(entity)); return list.slice(1).map((c, i) => {
+    const { quaternion, move } = overlay(list[i], c), size = Math.hypot(...quaternion.slice(0, 3)), sign = quaternion[2] < 0 ? -1 : 1
+    const axis = quaternion.slice(0, 3).map(v => v / size * sign), flat = add(move, axis, -dot(move, axis))
+    return { axis, on: add(flat, cross(axis, flat), quaternion[3] / size * sign).map(v => v / 2) }
+  }) })
+  const middle = list => [0, 1, 2].map(k => list.map(v => v[k]).sort((a, b) => a - b)[list.length >> 1])
+  const line = unit(middle(screws.map(v => v.axis))), on = middle(screws.map(v => v.on))
+  const up = dot(add(mean(whole(4).flatMap(c => [...c.ca.values()])), mean(whole(1).flatMap(c => [...c.ca.values()])), -1), line) < 0 ? line.map(v => -v) : line
+  const x = unit(add([1, 0, 0], up, -up[0])), z = cross(x, up)
+  const stand = p => { const d = add(p, on, -1); return [dot(d, x) / 10, dot(d, up) / 10, dot(d, z) / 10] }
+  const parts = joint.map(c => place(c, stand)), some = entity => parts.filter(c => c.entity === entity && c.ca.size > 200).sort((a, b) => height(a) - height(b))
+  // It brings the top of the hook along. Laid over the top of ours, it can only turn about the shaft and slide along it.
+  const theirs = some(1), ours = hook.slice(-theirs.length)
+  const shared = theirs.flatMap((c, i) => [...c.ca].filter(([k]) => ours[i].ca.has(k)).map(([k, p]) => [p, ours[i].ca.get(k)]))
+  const turn = Math.atan2(shared.reduce((s, [p, q]) => s + p[2] * q[0] - p[0] * q[2], 0), shared.reduce((s, [p, q]) => s + p[0] * q[0] + p[2] * q[2], 0))
+  const lift = shared.reduce((s, [p, q]) => s + q[1] - p[1], 0) / shared.length, seat = p => add(turnY(p, turn), [0, lift, 0])
+  console.log('joint: axis', up.map(v => v.toFixed(4)).join(' '), 'through', on.map(v => v.toFixed(1)).join(' '), '; its', theirs.length, 'hook proteins lie', Math.sqrt(shared.reduce((s, [p, q]) => s + add(seat(p), q, -1).reduce((t, v) => t + v * v, 0), 0) / shared.length).toFixed(2), 'nm from ours')
+  const seated = parts.map(c => place(c, seat)), dim = fogOf([...hook.slice(-30), ...seated], [-16, 40, -16], [32, 80, 32])
+  for (const [name, entity, times] of [['flgK', 2, 0], ['flgL', 3, 0], ['fliC', 4, 3]]) {
+    const chains = seated.filter(c => c.entity === entity && c.ca.size > 200).sort((a, b) => height(a) - height(b)), most = Math.max(...chains.map(c => c.ca.size)), model = chains.find(c => c.ca.size > most * 0.97)
+    const surface = skin([model], { grid: 0.68, blur: 0.4 }), places = []; let worst = 0
+    surface.light = surface.positions.map((p, i) => openness(p, surface.normals[i], dim))
+    for (const chain of chains) { const { quaternion, move, off } = overlay(model, chain); worst = Math.max(worst, off); places.push(...quaternion, ...move) }
+    if (times) goOn(chains, places, times)
+    const tall = chains.flatMap(c => c.atoms.map(p => p[1])), wide = chains.flatMap(c => c.atoms.map(p => Math.hypot(p[0], p[2])))
+    console.log(name, 'from', Math.min(...tall).toFixed(1), 'to', tall.reduce((a, b) => Math.max(a, b)).toFixed(1), 'nm, radius up to', wide.reduce((a, b) => Math.max(a, b)).toFixed(1), '; copies differ by up to', worst.toFixed(2), 'nm; residues', chains.map(c => c.ca.size).join(' '))
+    write(name, surface, { places })
+  }
 }
 
 const g = kinds.get('fliG'), torque = [281, 288, 289, 297]

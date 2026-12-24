@@ -18,17 +18,16 @@ const pond = /* glsl */ `
     vec3 water = mix(vec3(.30, .48, .20), vec3(.002, .026, .030), smoothstep(.02, -.42, up));
     water *= .72 + .5 * noise(vec3(around * 5., up * 60., 2.)) * sharp;
     vec3 color = mix(water, sky, smoothstep(-soft, soft, up));
-    // Bushes on the bank, a few reeds in front, and both again in the water.
-    float height = bank(around, 1.) * (up < 0. ? .75 : 1.);
-    float bush = smoothstep(height + soft, height - soft, abs(up));
-    float reeds = 0.;
-    for (int i = 0; i < 2; i++) {
-      float n = float(i), wide = 9. + n * 7., cell = floor(around * wide + n * 3.7), at = fract(around * wide + n * 3.7) - .5;
-      float r = hash(vec3(cell, n, 4.)), tall = .07 + .15 * r, rise = abs(up) / tall;
-      float blade = (.13 * (1. - rise * rise) - abs(at - (r - .5) * .5 - (r - .5) * rise * rise * .8)) / wide * 3.;
-      reeds = max(reeds, smoothstep(-soft * .4, soft * .4, blade) * step(rise, 1.) * step(.45, r));
+    // Bushes on the bank, with grass along their edge, and both again in the water. Nothing stands
+    // alone: the drop draws the pond out so far that a single reed would look like a scratch on it.
+    float height = bank(around, 1.) * (up < 0. ? .75 : 1.), grass = 0.;
+    for (int i = 0; i < 3; i++) {
+      float n = float(i), at = around * (23. + n * 17.) + n * 3.7, r = hash(vec3(floor(at), n, 4.));
+      grass += (.008 + .034 * r) * sq(1. - abs(2. * fract(at) - 1.));
     }
-    color = mix(color, vec3(.010, .040, .016), max(bush * .94, reeds * mix(.3, .9, sharp)));
+    height += grass * sharp * step(0., up); // ripples wipe it out of the reflection
+    float bush = smoothstep(height + soft, height - soft, abs(up));
+    color = mix(color, vec3(.010, .040, .016), bush * .94);
     // The sun just clears the bushes.
     float sun = dot(d, normalize(vec3(.34, .22, -.9)));
     color += vec3(1., .84, .46) * (smoothstep(.86, 1., sun) * .5 + smoothstep(.988, .996, sun) * 2.6 * sharp);

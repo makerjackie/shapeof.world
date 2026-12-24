@@ -6,7 +6,7 @@
  * Lengths are micrometres. The body lies along x with its front at +x.
  */
 import {
-  BufferAttribute, BufferGeometry, CapsuleGeometry, DataTexture, DoubleSide, FloatType, FrontSide, Group, InstancedBufferAttribute, InstancedBufferGeometry,
+  BufferAttribute, BufferGeometry, CapsuleGeometry, DataTexture, FloatType, FrontSide, Group, InstancedBufferAttribute, InstancedBufferGeometry,
   BackSide, Mesh, NearestFilter, Quaternion, RGBAFormat, Vector3, type Side,
 } from 'three'
 import { spriteVertex } from './Cell'
@@ -67,12 +67,13 @@ const bodyVertex = /* glsl */ `
     gl_Position = projectionMatrix * view;
   }
 `
-const bodyFragment = /* glsl */ `
-  uniform float uOpen, uFront;
+/** The skin and what shows through it, the same for every one of them. `at` is a place on it, `long_` how far its core reaches, `facing` 1 in the middle and 0 at the outline. */
+const skinCode = /* glsl */ `
+  uniform float uFront;
   varying vec3 vNormal, vView, vLocal;
-  void main() {
-    vec3 n = normalize(vNormal), v = normalize(-vView);
-    float facing = abs(dot(n, v)), edge = max(1. - facing, 0.);
+  vec4 skin(vec3 at, float long_, float facing) {
+    vec3 n = normalize(vNormal);
+    float edge = max(1. - facing, 0.);
     float pixel = -vView.z / (uScale * uPixels); // micrometres
     vec3 light = mix(sideLight(normalize(n.xy + 1e-4)), vec3(.40, 1., .82), .55);
     // Two membranes make a double outline.
@@ -80,20 +81,24 @@ const bodyFragment = /* glsl */ `
     float inner = smoothstep(.56, .64, edge) * smoothstep(.76, .68, edge);
     color += light * inner * .16 * uFront;
     // The coiled DNA glows softly in the middle.
-    vec3 coil = vLocal * vec3(8., 11., 11.) + 1.3 * noise(vLocal * 9. + 5.);
+    vec3 coil = at * vec3(8., 11., 11.) + 1.3 * noise(at * 9. + 5.);
     float strands = pow(1. - abs(2. * noise(coil + 3.) - 1.), 5.) * .8 + pow(1. - abs(2. * noise(coil * 2.3 + 9.) - 1.), 5.) * .6;
-    float core = smoothstep(1.05, .15, length(vLocal / vec3(.92, .34, .34))) ;
+    float core = smoothstep(1.05, .15, length(vLocal / vec3(long_, .34, .34)));
     color += vec3(.05, .20, .22) * (.3 + facing * .9) * uFront * .55;
     color += vec3(.18, .62, .60) * strands * core * smoothstep(.35, .95, facing) * uFront * .95;
     // Up close the outer skin is paved with proteins.
     float near = smoothstep(.006, .0012, pixel);
-    float bumps = noise(vLocal * 95.) * .55 + noise(vLocal * 210. + 9.) * .45, closer = smoothstep(.0016, .0006, pixel);
+    float bumps = noise(at * 95.) * .55 + noise(at * 210. + 9.) * .45, closer = smoothstep(.0016, .0006, pixel);
     // Closer still, every patch turns out to be knobs a few millionths of a millimetre across.
-    if (closer > 0.) bumps = mix(bumps, bumps * .45 + noise(vLocal * 430. + 3.) * .55 * smoothstep(.1, .5, noise(vLocal * 150.)) + .06, closer);
+    if (closer > 0.) bumps = mix(bumps, bumps * .45 + noise(at * 430. + 3.) * .55 * smoothstep(.1, .5, noise(at * 150.)) + .06, closer);
     color += light * near * uFront * (smoothstep(.45, .8, bumps) * .20 + .02) * (.35 + edge);
-    float show = 1. - uOpen;
-    gl_FragColor = vec4(color * show, mix(.34, .93, near) * uFront * show);
+    return vec4(color, mix(.34, .93, near) * uFront);
   }
+`
+const bodyFragment = /* glsl */ `
+  ${skinCode}
+  uniform float uOpen;
+  void main() { gl_FragColor = skin(vLocal, .92, abs(dot(normalize(vNormal), normalize(-vView)))) * (1. - uOpen); }
 `
 
 /** Ribosomes: lumpy little balls, lit from the upper left. */
@@ -118,30 +123,36 @@ const lineGlsl = /* glsl */ `
     other = texelFetch(uLines, ivec2(column, row * 3 + 2), 0).xyz;
   }
 `
+/** Where the measured proteins stop. From here the filament is one tube, as wide as they are; it grows out from between their last turns. */
+export const measured = [0.0715, 0.0835] as const
+/** Half as wide as the measured filament. */
+const filament = 0.0112
 const tubeVertex = /* glsl */ `
   ${lineGlsl}
   attribute vec3 aRing; attribute float aRow; // column, around, distance
   uniform float uThick, uMotor, uOpen;
-  varying vec3 vNormal, vView; varying float vSharp, vAlong, vAround, vPixels, vShow;
+  varying vec3 vNormal, vView; varying float vSharp, vAlong, vAround, vPixels, vShow, vFrom;
   void main() {
     vec3 centre, across, other;
     line(int(aRow), int(aRing.x), centre, across, other);
     vec3 out_ = across * cos(aRing.y) + other * sin(aRing.y);
     vec4 middle = modelViewMatrix * vec4(centre, 1.);
-    float depth = max(-middle.z, .02), real = uThick * uScale * uPixels / depth, blur = defocus(depth) * .8;
+    float thick = aRow < .5 ? uThick * mix(1., mix(.55, 1., smoothstep(${measured[0]}, ${measured[1]}, aRing.z)), uMotor) : uThick;
+    float depth = max(-middle.z, .02), real = thick * uScale * uPixels / depth, blur = defocus(depth) * .8;
     float size = sqrt(real * real + blur * blur + 1.3);
-    vec4 view = modelViewMatrix * vec4(centre + out_ * uThick * size / real, 1.);
+    vec4 view = modelViewMatrix * vec4(centre + out_ * thick * size / real, 1.);
     vNormal = normalMatrix * out_; vView = view.xyz; vSharp = real / size; vPixels = size; vAlong = aRing.z; vAround = aRing.y;
     gl_Position = projectionMatrix * view;
     // The first stretch of the one the lens visits is built from its real proteins. Down there the others would only be in the way.
-    vShow = aRow < .5 ? step(uMotor * .040, aRing.z) : 1. - uOpen;
+    vFrom = aRow < .5 ? uMotor * ${measured[0]} : 0.;
+    vShow = aRow < .5 ? 1. : 1. - uOpen;
   }
 `
 const tubeFragment = /* glsl */ `
-  uniform float uTurned, uMotor;
-  varying vec3 vNormal, vView; varying float vSharp, vAlong, vAround, vPixels, vShow;
+  uniform float uTurned;
+  varying vec3 vNormal, vView; varying float vSharp, vAlong, vAround, vPixels, vShow, vFrom;
   void main() {
-    if (vShow < .999 && (uMotor > .5 && vAlong < .0465 || vShow < .01)) discard;
+    if (vAlong < vFrom || vShow < .01) discard;
     vec3 n = normalize(vNormal), v = normalize(-vView);
     float facing = max(dot(n, v), 0.);
     vec3 gold = vec3(1.25, .82, .32);
@@ -152,59 +163,92 @@ const tubeFragment = /* glsl */ `
     float key = max(dot(n, normalize(vec3(-.45, .7, .55))), 0.);
     vec3 thick = vec3(.95, .58, .22) * (.16 + key * .8) * (.62 + .38 * strands) * (.8 + .2 * beads) + vec3(.6, .75, 1.) * pow(1. - facing, 3.) * .4;
     float close = smoothstep(5., 16., vPixels) * smoothstep(.7, .95, vSharp);
-    vec3 color = mix(thin, thick, close);
+    // Beside its own proteins the tube takes on their shade.
+    vec3 color = mix(thin, thick * (vFrom > 0. ? mix(.7, 1., smoothstep(.07, .19, vAlong)) : 1.), close);
     float fade = smoothstep(${(reach).toFixed(2)}, ${(reach - 0.5).toFixed(2)}, vAlong) * vShow * (.25 + .75 * smoothstep(0., .02, vAlong));
     gl_FragColor = vec4(color * fade, mix(vSharp * vSharp * .6, 1., close) * fade);
   }
 `
 
-/** The others are simpler: one rod, one ready-made bundle. */
-const farBody = /* glsl */ `
-  attribute vec3 aFrom; attribute vec4 aFace; attribute float aSeed;
-  uniform float uShow;
-  varying vec3 vNormal, vView; varying float vGlow;
+/** The others: the same skin, grains and flagella with less in them, all drawn at once. Each has its own place, length and spin. */
+const crowded = (count: number) => /* glsl */ `
+  uniform vec3 uFrom[${count}]; uniform vec4 uFace[${count}]; uniform vec2 uKind[${count}]; // how much longer than the first, seed
+  uniform float uShow, uTwist, uTurned;
+  varying float vShow, vSharp;
   vec3 turn(vec4 q, vec3 p) { return p + 2. * cross(q.xyz, cross(q.xyz, p) + q.w * p); }
+  vec3 seated(int who, vec3 p) { float a = uTwist + uKind[who].y * 6.2832, c = cos(a), s = sin(a); return turn(uFace[who], vec3(p.x, p.y * c - p.z * s, p.y * s + p.z * c)); }
+  // The cells are not all the same length; only the straight part differs.
+  vec3 grown(int who, vec3 p) { return p + vec3(clamp(p.x / ${straight.toFixed(3)}, -1., 1.) * uKind[who].x, 0., 0.); }
+  // Nothing may fill the whole picture as it drifts past the lens.
+  float near(float depth) { return uShow * smoothstep(.9, 2.3, depth); }
+`
+const crowdBodyVertex = (count: number) => /* glsl */ `
+  ${crowded(count)}
+  attribute float aWho;
+  varying vec3 vNormal, vView, vLocal, vAt, vMiddle, vAxis; varying float vLong, vBlur;
   void main() {
-    vec4 view = modelViewMatrix * vec4(aFrom, 1.);
-    float depth = max(-view.z, .05), blur = defocus(depth) * depth / (uPixels * uScale);
-    vec3 n = turn(aFace, normal);
-    float real = ${radius.toFixed(3)};
-    view = modelViewMatrix * vec4(aFrom + turn(aFace, position) + n * blur * .7, 1.);
-    vNormal = normalMatrix * n; vView = view.xyz;
-    vGlow = uShow * smoothstep(.9, 2.3, depth) * pow(real / (real + blur), 1.7);
+    int who = int(aWho);
+    vMiddle = (modelViewMatrix * vec4(uFrom[who], 1.)).xyz; vAxis = (modelViewMatrix * vec4(turn(uFace[who], vec3(${straight.toFixed(3)} + uKind[who].x, 0., 0.)), 0.)).xyz;
+    float depth = max(-vMiddle.z, .05), blur = defocus(depth) * depth / (uPixels * uScale);
+    vBlur = blur;
+    vec3 n = seated(who, normal), p = grown(who, position);
+    vec4 view = modelViewMatrix * vec4(uFrom[who] + seated(who, p) + n * blur * .7, 1.);
+    vNormal = normalMatrix * n; vView = view.xyz; vLocal = p; vAt = p + uKind[who].y * 7.; vLong = .92 + uKind[who].x;
+    vSharp = ${radius.toFixed(3)} / (${radius.toFixed(3)} + blur); vShow = near(depth) * pow(vSharp, 1.7);
     gl_Position = projectionMatrix * view;
   }
 `
-const farBodyFragment = /* glsl */ `
-  varying vec3 vNormal, vView; varying float vGlow;
+const crowdBodyFragment = /* glsl */ `
+  ${skinCode}
+  varying vec3 vAt, vMiddle, vAxis; varying float vShow, vSharp, vLong, vBlur;
   void main() {
-    vec3 n = normalize(vNormal), v = normalize(-vView);
-    float edge = max(1. - abs(dot(n, v)), 0.);
-    vec3 light = mix(sideLight(normalize(n.xy + 1e-4)), vec3(.40, 1., .82), .55);
-    // Out of focus the outline melts into an even glow.
-    vec3 sharp = light * (pow(edge, 3.) * .5 + smoothstep(.72, .96, edge) * .8) + vec3(.03, .13, .14);
-    vec3 soft = vec3(.16, .46, .44) * pow(1. - edge, 1.4);
-    gl_FragColor = vec4(mix(soft, sharp, smoothstep(.35, .85, vGlow)) * vGlow, 0.);
+    // How far from the middle line the eye looks past. It gives them an even outline whichever way they point.
+    vec3 v = normalize(vView), middle = vMiddle - v * dot(vMiddle, v), axis = vAxis - v * dot(vAxis, v);
+    float past = length(middle + axis * clamp(-dot(middle, axis) / max(dot(axis, axis), 1e-6), -1., 1.)) / uScale;
+    float wide = ${radius.toFixed(3)} + vBlur * .7, facing = sqrt(max(0., 1. - sq(past / wide)));
+    // Out of focus everything fine melts into one soft glow.
+    float glow = smoothstep(wide, max(wide - vBlur * 1.7, 0.), past);
+    vec4 soft = vec4(vec3(.13, .38, .36) * (.75 + .5 * noise(vAt * 3.5)), .30) * glow * uFront;
+    gl_FragColor = mix(soft, skin(vAt, vLong, facing), smoothstep(.55, .92, vSharp)) * vShow;
   }
 `
-const farTail = /* glsl */ `
-  attribute vec3 aFrom; attribute vec4 aFace; attribute float aSeed;
-  uniform float uShow, uTurned;
-  varying float vAcross, vAlong, vGlow;
-  vec3 turn(vec4 q, vec3 p) { return p + 2. * cross(q.xyz, cross(q.xyz, p) + q.w * p); }
-  vec3 middle(float s) { float x = -.9 - s * 6.4, swing = .19 * smoothstep(0., .2, s), t = ${wave.toFixed(4)} * x + uTurned + aSeed * 6.; return vec3(x, swing * cos(t), -swing * sin(t)); }
+const crowdGrainVertex = (count: number) => spriteVertex.replace('void main() {', `${crowded(count).replace(', vSharp;', ';')}
+  attribute float aWho;
   void main() {
-    vec4 here = modelViewMatrix * vec4(aFrom + turn(aFace, middle(position.x)), 1.), next = modelViewMatrix * vec4(aFrom + turn(aFace, middle(position.x + .01)), 1.);
-    float depth = max(-here.z, .05), real = .045 * uScale * uPixels / depth, blur = defocus(depth) * .8, size = sqrt(real * real + blur * blur + .5);
-    vec2 side = normalize((next.xy - here.xy).yx * vec2(-1., 1.) + 1e-6);
-    vAcross = position.y * 1.6; vAlong = position.x; vGlow = uShow * real / size * smoothstep(.9, 2.3, depth) * smoothstep(.06, .22, real / size);
-    gl_Position = projectionMatrix * here;
-    gl_Position.xy += side * position.y * 1.6 * size * 2. / uViewport * gl_Position.w;
+    int who = int(aWho);`).replace('vec4(aPlace, 1.)', 'vec4(uFrom[who] + seated(who, grown(who, aPlace)), 1.)').replace('* uGain *', '* near(-view.z) *').replace('uniform float uGain;', '')
+/** The middle line is the one of `bundled` above. */
+const crowdTailVertex = (count: number) => /* glsl */ `
+  ${crowded(count)}
+  attribute vec2 aOn, aWho; // along and around; which cell and which of its flagella
+  varying vec3 vNormal, vView; varying float vAlong;
+  const vec2 roots[${roots.length}] = vec2[](${roots.map(({ x, turn }) => `vec2(${x.toFixed(3)}, ${turn.toFixed(3)})`).join(', ')});
+  float ease(float from, float to, float value) { float x = clamp((value - from) / (to - from), 0., 1.); return x * x * (3. - 2. * x); }
+  vec3 middle(vec2 root, float longer, float s) {
+    float x = root.x - (s - .13 * (1. - exp(-s / .13))), side = ${radius.toFixed(3)} + .27 * (1. - exp(-s / .27));
+    float far = mix(side, .028, ease(${(-straight * 0.7).toFixed(3)}, ${(-bacterium.length * 0.98).toFixed(3)}, x));
+    float swing = .19 * ease(.22, 1.5, s), a = ${wave.toFixed(4)} * x + uTurned + uTwist;
+    return vec3(x - longer, far * cos(root.y) + swing * cos(a), far * sin(root.y) - swing * sin(a));
+  }
+  void main() {
+    int who = int(aWho.x); vec2 root = roots[int(aWho.y)]; root.y += uKind[who].y * 9.;
+    float longer = uKind[who].x, s = aOn.x * aOn.x * ${reach.toFixed(2)};
+    vec3 centre = middle(root, longer, s), way = normalize(middle(root, longer, s + .01) - centre + 1e-6);
+    vec3 across = normalize(cross(way, vec3(0., -sin(root.y), cos(root.y)))), other = cross(way, across), out_ = across * cos(aOn.y) + other * sin(aOn.y);
+    vec4 middle_ = modelViewMatrix * vec4(uFrom[who] + seated(who, centre), 1.);
+    float depth = max(-middle_.z, .05), real = ${filament} * uScale * uPixels / depth, blur = defocus(depth) * .8, size = sqrt(real * real + blur * blur + 1.3);
+    vec4 view = modelViewMatrix * vec4(uFrom[who] + seated(who, centre + out_ * ${filament} * size / real), 1.);
+    vNormal = normalMatrix * seated(who, out_); vView = view.xyz; vAlong = s; vSharp = real / size;
+    vShow = near(depth) * smoothstep(.015, .06, vSharp);
+    gl_Position = projectionMatrix * view;
   }
 `
-const farTailFragment = /* glsl */ `
-  varying float vAcross, vAlong, vGlow;
-  void main() { gl_FragColor = vec4(vec3(1.2, .78, .32) * exp(-vAcross * vAcross * 2.4) * vGlow * smoothstep(1., .75, vAlong) * .9, 0.); }
+const crowdTailFragment = /* glsl */ `
+  varying vec3 vNormal, vView; varying float vShow, vSharp, vAlong;
+  void main() {
+    float facing = max(dot(normalize(vNormal), normalize(-vView)), 0.);
+    float fade = smoothstep(${reach.toFixed(2)}, ${(reach - 1).toFixed(2)}, vAlong) * smoothstep(0., .02, vAlong) * vShow;
+    gl_FragColor = vec4(vec3(1.25, .82, .32) * (.25 + .9 * facing) * mix(.55, 1., vSharp) * vSharp * 1.5, vSharp * vSharp * .6) * fade;
+  }
 `
 
 export function createBacterium(shared: Optics, detail: number) {
@@ -255,7 +299,7 @@ export function createBacterium(shared: Optics, detail: number) {
   tube.setAttribute('aRow', new InstancedBufferAttribute(new Float32Array(roots.map((_, i) => i)), 1))
   tube.setIndex(index)
   tube.instanceCount = roots.length
-  add(tube, glow(shared, { vertexShader: tubeVertex, fragmentShader: tubeFragment, side: FrontSide, uniforms: { uOpen: open, uLines: { value: lines }, uThick: { value: 0.0103 }, uMotor: motor, uTurned: turned } }), 42)
+  add(tube, glow(shared, { vertexShader: tubeVertex, fragmentShader: tubeFragment, side: FrontSide, uniforms: { uOpen: open, uLines: { value: lines }, uThick: { value: filament }, uMotor: motor, uTurned: turned } }), 42)
 
   const phages = createPhages(shared, twist)
   group.add(phages.mesh)
@@ -290,21 +334,42 @@ export function createBacterium(shared: Optics, detail: number) {
     at: new Vector3(random(), random(), random()).multiplyScalar(box), seed: random(),
     face: new Quaternion().setFromAxisAngle(new Vector3(random() - 0.5, random() - 0.5, random() - 0.5).normalize(), random() * 6),
   }))
-  const from = new InstancedBufferAttribute(new Float32Array(count * 3), 3), face = new InstancedBufferAttribute(new Float32Array(others.flatMap(({ face: q }) => [q.x, q.y, q.z, q.w])), 4), seed = new InstancedBufferAttribute(new Float32Array(others.map(o => o.seed)), 1)
-  const show = { value: 0 }
-  const small = new CapsuleGeometry(radius, straight * 2, 8, 24)
-  small.rotateZ(-Math.PI / 2)
-  const farRods = new InstancedBufferGeometry(), farTails = new InstancedBufferGeometry()
-  farRods.setIndex(small.index); farRods.setAttribute('position', small.getAttribute('position')); farRods.setAttribute('normal', small.getAttribute('normal'))
-  const strip: number[] = [], stripIndex: number[] = []
-  for (let i = 0; i <= 70; i++) { strip.push(i / 70, -1, 0, i / 70, 1, 0); if (i < 70) stripIndex.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2) }
-  farTails.setAttribute('position', new BufferAttribute(new Float32Array(strip), 3)); farTails.setIndex(stripIndex)
-  for (const geometry of [farRods, farTails]) { geometry.setAttribute('aFrom', from); geometry.setAttribute('aFace', face); geometry.setAttribute('aSeed', seed); geometry.instanceCount = count }
+  const from = new Float32Array(count * 3), show = { value: 0 }
+  const shares = { uShow: show, uTwist: twist, uTurned: turned, uFrom: { value: from }, uFace: { value: new Float32Array(others.flatMap(({ face: q }) => [q.x, q.y, q.z, q.w])) }, uKind: { value: new Float32Array(others.flatMap(({ seed }) => [straight * (seed * 0.7 - 0.25), seed])) } }
   const crowd = new Group()
   crowd.matrixAutoUpdate = false
-  const rods = new Mesh(farRods, glow(shared, { vertexShader: farBody, fragmentShader: farBodyFragment, side: FrontSide, depthTest: false, uniforms: { uShow: show } }))
-  const tails = new Mesh(farTails, glow(shared, { vertexShader: farTail, fragmentShader: farTailFragment, side: DoubleSide, depthTest: false, uniforms: { uShow: show, uTurned: turned } }))
-  for (const mesh of [rods, tails]) { mesh.renderOrder = 21; mesh.frustumCulled = false; crowd.add(mesh) }
+  const small = new CapsuleGeometry(radius, straight * 2, 16, 48, 12)
+  small.rotateZ(-Math.PI / 2)
+  /** Many copies of one shape, each knowing which cell it belongs to. */
+  const share = (shape: BufferGeometry, own: Record<string, [number[], number]>, material: ReturnType<typeof glow>, order: number) => {
+    const geometry = new InstancedBufferGeometry()
+    geometry.setIndex(shape.index)
+    for (const [name, attribute] of Object.entries(shape.attributes)) geometry.setAttribute(name, attribute)
+    for (const [name, [values, size]] of Object.entries(own)) { geometry.setAttribute(name, new InstancedBufferAttribute(new Float32Array(values), size)); geometry.instanceCount = values.length / size }
+    const mesh = new Mesh(geometry, material)
+    mesh.renderOrder = order
+    mesh.frustumCulled = false
+    crowd.add(mesh)
+  }
+  const each = others.map((_, i) => i), chance = seeded(43)
+  const hide = (side: Side, front: number) => glow(shared, { vertexShader: crowdBodyVertex(count), fragmentShader: crowdBodyFragment, side, depthTest: false, uniforms: { ...shares, uFront: { value: front } } })
+  const crumbs = each.flatMap(who => Array.from({ length: Math.round(220 * detail) }, () => {
+    const x = (chance() * 2 - 1) * (straight + radius * 0.8), room = Math.abs(x) > straight ? Math.sqrt(Math.max(0, 1 - ((Math.abs(x) - straight) / radius) ** 2)) : 1, r = Math.sqrt(chance()) * radius * 0.86 * room, t = chance() * Math.PI * 2
+    return { who, at: [x, r * Math.cos(t), r * Math.sin(t)], look: [0.013 + chance() ** 3 * 0.026, 0, 0.3 + chance() ** 2 * 0.8, chance()], color: chance() < 0.8 ? [0.35, 0.9, 0.85] : [1, 0.86, 0.5] }
+  }))
+  const card = new BufferGeometry()
+  card.setAttribute('position', grains.getAttribute('position')); card.setIndex(grains.index)
+  const rows = detail < 1 ? 56 : 84, sides = 5, on: number[] = [], joined: number[] = []
+  for (let i = 0; i <= rows; i++) for (let j = 0; j <= sides; j++) {
+    on.push(i / rows, j / sides * Math.PI * 2)
+    if (i < rows && j < sides) { const p = i * (sides + 1) + j, q = p + sides + 1; joined.push(p, q, p + 1, q, q + 1, p + 1) }
+  }
+  const whip = new BufferGeometry()
+  whip.setAttribute('aOn', new BufferAttribute(new Float32Array(on), 2)); whip.setIndex(joined)
+  share(small, { aWho: [each, 1] }, hide(BackSide, 0), 21)
+  share(card, { aWho: [crumbs.map(({ who }) => who), 1], aPlace: [crumbs.flatMap(({ at }) => at), 3], aLook: [crumbs.flatMap(({ look }) => look), 4], aColor: [crumbs.flatMap(({ color }) => color), 3] }, glow(shared, { vertexShader: crowdGrainVertex(count), fragmentShader: crumbFragment, depthTest: false, uniforms: shares }), 21.1)
+  share(small, { aWho: [each, 1] }, hide(FrontSide, 1), 21.2)
+  share(whip, { aWho: [each.flatMap(who => roots.flatMap((_, i) => [who, i])), 2] }, glow(shared, { vertexShader: crowdTailVertex(count), fragmentShader: crowdTailFragment, side: FrontSide, depthTest: false, uniforms: shares }), 21.3)
   const ahead = new Vector3()
   const spots = { tail: new Vector3(-4, 0, 0), shell: new Vector3(0.62, 0.1, radius * 0.9), root: new Vector3(), phage: phages.spot }, unused = new Quaternion()
 
@@ -314,9 +379,8 @@ export function createBacterium(shared: Optics, detail: number) {
     carry(drift: Vector3, seconds: number) {
       others.forEach(({ at, face: q }, i) => {
         at.addScaledVector(ahead.set(1, 0, 0).applyQuaternion(q), bacterium.speed * seconds)
-        from.setXYZ(i, ...(['x', 'y', 'z'] as const).map(k => (((at[k] - drift[k]) / box % 1 + 1.5) % 1 - 0.5) * box) as [number, number, number])
+        from.set((['x', 'y', 'z'] as const).map(k => (((at[k] - drift[k]) / box % 1 + 1.5) % 1 - 0.5) * box), i * 3)
       })
-      from.needsUpdate = true
     },
     dispose() {
       lines.dispose()

@@ -138,8 +138,8 @@ export function PondDrop({ controls }: { controls: ExperienceControls }) {
             ? <WorldTitle title={tx('散开，打个滚')} text={tx('根部的马达一倒转，拧成一股的鞭毛就散了。细菌原地翻滚，换个方向再走。')} />
             : <WorldTitle title={tx('细菌带着螺旋桨')} text={tx('六根螺旋形的鞭毛拧成一股，每秒转约 130 圈，推着它往前走。纤毛靠弯，鞭毛靠转。')} />)}
           {station === 'motor' && (back
-            ? <WorldTitle kicker={tx('由三份实测结构拼成')} title={tx('大轮倒着转了')} text={tx('小轮的转向一点没变。只是粉色的信号一到，大轮收拢，小轮从它的外沿换到了内沿。')} />
-            : <WorldTitle kicker={tx('由三份实测结构拼成')} title={tx('一台真的马达')} text={tx('十一个小轮咬着大轮的外沿，一起带着它转，每秒约 154 圈。金色的在转，蓝色的不动。')} />)}
+            ? <WorldTitle kicker={tx('由四份实测结构拼成')} title={tx('大轮倒着转了')} text={tx('小轮的转向一点没变。只是粉色的信号一到，大轮收拢，小轮从它的外沿换到了内沿。')} />
+            : <WorldTitle kicker={tx('由四份实测结构拼成')} title={tx('一台真的马达')} text={tx('十一个小轮咬着大轮的外沿，一起带着它转，每秒约 154 圈。金色的在转，蓝色的不动。')} />)}
           <Ruler reading={reading} />
           {station === 'paramecium' && <Tabs label={tx('看哪一种')} value={reading.visit} onChange={id => { setPicked(null); visit(lens.current, id) }} tabs={subjects.map(id => ({ id, label: names[id].title }))} />}
           {(station === 'bacterium' || station === 'motor') && (
