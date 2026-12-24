@@ -47,6 +47,8 @@ export class Theatre {
   private slow = 0
   private counted = 0
   private lastPaint = ''
+  private steady = 0
+  private crisp = false
   private warm = false
   private quality = 1
   private wide = 1
@@ -86,7 +88,7 @@ export class Theatre {
   private fit() {
     const box = this.host.getBoundingClientRect(); if (box.width < 2 || box.height < 2) return
     this.wide = box.width; this.tall = box.height; this.lastPaint = ''
-    const budget = (this.light ? 1.35e6 : 3e6) * this.quality, ratio = Math.min(clamp(window.devicePixelRatio || 1, 1.5, 2), Math.sqrt(budget / (box.width * box.height)))
+    const budget = (this.light ? 1.35e6 : 3e6) * (this.crisp ? 1 : this.quality), ratio = Math.min(clamp(window.devicePixelRatio || 1, 1.5, 2), Math.sqrt(budget / (box.width * box.height)))
     this.stage.resize(box.width, box.height, ratio)
   }
   private step(now: number) {
@@ -95,13 +97,25 @@ export class Theatre {
     if (this.ready) this.onTick(delta)
     // A paused photograph only needs repainting after the user moves, the frame
     // changes size, or an optional texture arrives. Do keep the next scene warm.
-    const idle = l.mode !== 'fly' && (l.open ? l.still : !l.playing)
+    const idle = l.mode === 'fly'
+      ? !!l.flight && (!l.flying || (l.flight.state !== 'flying' && l.flight.since > 6))
+      : l.open ? l.still : !l.playing
     const filmActive = '__film' in globalThis
     if (idle && this.stage.fade === 1 && !filmActive) {
-      const key = [this.now(), l.ride, l.strip, l.tracking, l.hand.yaw, l.hand.pitch, l.hand.zoom, this.tools.store.revision].join('/')
-      if (this.lastPaint === key && this.waiting === 0) { this.prepare(); return }
+      const key = [this.now(), l.flight?.state, l.ride, l.strip, l.tracking, l.hand.yaw, l.hand.pitch, l.hand.zoom, this.tools.store.revision].join('/')
+      if (this.lastPaint === key && this.waiting === 0) {
+        this.steady += delta
+        // Once the playhead stops moving, resolve one sharp still even if playback
+        // needed a smaller buffer. Keep the measured playback budget for resume.
+        if (this.steady < 0.32 || this.quality === 1 || this.crisp) { this.prepare(); return }
+        this.crisp = true
+        this.fit()
+      } else this.steady = 0
       this.lastPaint = key
-    } else this.lastPaint = ''
+    } else {
+      this.lastPaint = ''
+      if (this.crisp) { this.crisp = false; this.fit() }
+    }
     // Exclude downloads, tab switching and the first shader compilations.
     if (this.waiting === 0 && !idle && delta < 0.099 && this.stage.fade >= 1) {
       this.slow = mix(this.slow || delta, delta, 0.05); this.counted++
@@ -109,9 +123,9 @@ export class Theatre {
         this.quality *= 0.72; this.counted = 0; this.slow = 0; this.fit()
       }
     }
-    this.paint(delta)
+    this.paint(delta, idle)
   }
-  private paint(delta: number) {
+  private paint(delta: number, idle: boolean) {
     const l = this.live, { stage } = this, s = this.now(), act = this.act(s)
     if (s !== this.scene) {
       const from = this.scene
@@ -140,7 +154,7 @@ export class Theatre {
     // Seen from the Moon the lights of the cities are far too faint.
     this.planets.uniforms.uNightGain.value = s === 'open' || s === 'moon' || s === 'coast' ? 0 : 1
     stage.begin()
-    act.frame({ at, get, delta, alive: this.alive, tracking: l.tracking, short: l.mode === 'ride' && this.short, hand: l.hand, narrow: this.narrow, aspect: this.wide / this.tall, calm: l.still, placed: near => film({ camera: near.camera, near, live: l, at, get, stage, bodies: this.tools.bodies, delta }) })
+    act.frame({ at, get, delta, alive: this.alive, tracking: l.tracking, short: l.mode === 'ride' && this.short, hand: l.hand, narrow: this.narrow, aspect: this.wide / this.tall, calm: l.still || (s === 'fly' && idle), placed: near => film({ camera: near.camera, near, live: l, at, get, stage, bodies: this.tools.bodies, delta }) })
     stage.show(); this.prepare()
   }
   /** Fetches what the next part of the ride needs while this one plays. */
@@ -167,8 +181,8 @@ export class Theatre {
     return () => { canvas.removeEventListener('pointerdown', press); canvas.removeEventListener('pointermove', move); canvas.removeEventListener('pointerup', lift); canvas.removeEventListener('pointercancel', lift); canvas.removeEventListener('wheel', wheel) }
   }
   /** Which picture is being shown, for checks. */
-  get report() { return { scene: this.scene, quality: this.quality, ready: this.ready, size: `${this.canvas.width}x${this.canvas.height}` } }
-  snapshot(): string | null { try { this.paint(1 / 60); return this.canvas.toDataURL('image/jpeg', 0.92) } catch { return null } }
+  get report() { return { scene: this.scene, quality: this.crisp ? 1 : this.quality, ready: this.ready, size: `${this.canvas.width}x${this.canvas.height}` } }
+  snapshot(): string | null { try { this.paint(0, false); return this.canvas.toDataURL('image/jpeg', 0.92) } catch { return null } }
   dispose() { this.closed = true; cancelAnimationFrame(this.raf); this.watch.disconnect(); this.stopHands(); for (const a of new Set(this.acts.values())) a.dispose(); this.tools.store.dispose(); this.planets.dispose(); this.stage.dispose() }
 }
 export { still }

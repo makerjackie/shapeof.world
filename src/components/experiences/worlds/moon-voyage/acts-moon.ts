@@ -5,7 +5,8 @@ import { assemble, joined, MID } from './acts-earth'
 import { dustSheet, thinFlame } from './fire'
 import { groundLight, heightAt, layGround, lightTile, type GroundLight, type GroundPatch, type Tile } from './ground'
 import { fly, limits, slopeAt, type Flight, type Pilot } from './lander'
-import { clamp, dice, ease, glide, mix, RAD, vec } from './math'
+import { clamp, ease, glide, mix, RAD, vec } from './math'
+import { ejecta, scatter } from './rocks'
 import { descent, LANDED, lunarBurn, lunarOrbit } from './mission'
 import { PICTURES } from './planets'
 import { frameOf, moonAt, moonTurn, overMoon, setBodies, shipAt } from './where'
@@ -149,7 +150,8 @@ export class SiteAct implements Act {
   private mask: T.WebGLRenderTarget
   private maskCamera = new T.OrthographicCamera(-7.5, 7.5, 7.5, -7.5, 1, 60)
   private maskMaterial = new T.MeshBasicMaterial({ color: 0xffffff, side: T.DoubleSide })
-  private stones: { x: number; z: number; r: number }[] = []
+  private stones: ReturnType<typeof ejecta> = []
+  private rockShade?: ReturnType<typeof scatter>
   private ring = new T.Mesh(new T.BufferGeometry(), new T.MeshBasicMaterial({ color: 0x7dffb0, transparent: true, opacity: 0.85, depthWrite: false, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 }))
   private plumb = new T.Mesh(new T.CylinderGeometry(0.05, 0.05, 1, 6), new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.35, depthWrite: false }))
   private eye = { from: vec(), to: vec(), set: false }
@@ -180,17 +182,12 @@ export class SiteAct implements Act {
     const inside = (t: Tile, keep: number) => { const x0 = t.west + keep, x1 = t.west + (t.w - 1) * t.stepX - keep, y1 = t.north - keep, y0 = t.north - (t.h - 1) * t.stepY + keep; return (x: number, y: number) => x > x0 && x < x1 && y > y0 && y < y1 }
     // Where a fine map meets a coarse one, its rim takes the coarse heights so no gap shows.
     const blend = (t: Tile, outer: Tile, width: number) => (x: number, y: number, v: number) => { const d = Math.min(x - t.west, t.west + (t.w - 1) * t.stepX - x, t.north - y, y - (t.north - (t.h - 1) * t.stepY)), k = ease(0, width, d); return k >= 1 ? v : mix(heightAt(outer, x, y) ?? v, v, k) }
-    const a = layGround(site, l, lightTile(site, 1, ...sun), 2, place, [2048 / PATCH, 1536 / PATCH, 13.7, 0.8], { height: blend(site, near, 90) }), b = layGround(near, l, lightTile(near, 1, ...sun), store.light ? 2 : 1, place, [13.3, 10.7, 12.6, 0.8], { height: blend(near, plain, 2400), skip: inside(site, 90) }), c = layGround(plain, l, lightTile(plain, 1, ...sun), store.light ? 2 : 1, place, [19.1, 6.3, 11.4, 0.8], { skip: inside(near, 2400), edge: 0.06 })
+    const spacing = 2
+    const a = layGround(site, l, lightTile(site, 1, ...sun), spacing, place, [2048 / PATCH, 1536 / PATCH, 13.7, 0.8], { height: blend(site, near, 90) }), b = layGround(near, l, lightTile(near, 1, ...sun), store.light ? 2 : 1, place, [13.3, 10.7, 12.6, 0.8], { height: blend(near, plain, 2400), skip: inside(site, 90) }), c = layGround(plain, l, lightTile(plain, 1, ...sun), store.light ? 2 : 1, place, [19.1, 6.3, 11.4, 0.8], { skip: inside(near, 2400), edge: 0.06 })
     this.near.scene.add(a.mesh); this.wide.add(b.mesh, c.mesh); this.tiles = { site, near, plain }
-    const body = new T.Mesh(store.eagle!, store.ship); body.castShadow = body.receiveShadow = true; body.layers.enable(1); body.rotation.y = Math.PI / 2; this.ship.add(body); this.scatter()
-  }
-  /** Boulders thrown out of West Crater, thinning toward the landing place. */
-  private scatter() {
-    const roll = dice(1969), count = this.t.store.light ? 900 : 1700, shapes = [0, 1, 2].map(k => { const g = new T.IcosahedronGeometry(1, 2), p = g.attributes.position, own = dice(50 + k), cuts = Array.from({ length: 9 }, () => vec(own() - 0.5, own() - 0.5, own() - 0.5).normalize().multiplyScalar(0.62 + own() * 0.3)), v = vec(); for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); for (const c of cuts) { const l = c.length(), over = v.dot(c) / l - l; if (over > 0) v.addScaledVector(c, -over / l) } p.setXYZ(i, v.x, v.y * 0.78, v.z) } g.computeVertexNormals(); return g })
-    const list: { x: number; z: number; r: number }[] = []; while (list.length < count) { const near = roll() < 0.8, a = roll() * 6.283, d = near ? westCrater.r * (0.75 + 2.3 * roll() ** 1.7) : 0, x = near ? westCrater.x + Math.cos(a) * d : -300 + roll() * 1100, z = near ? westCrater.z + Math.sin(a) * d : -420 + roll() * 840, r = near ? 0.22 + 2.1 * roll() ** 5 : 0.12 + 0.7 * roll() ** 6; if (Math.hypot(x, z) < 16 && r > 0.3) continue; list.push({ x, z, r }) }
-    this.stones = list; const m = new T.MeshStandardMaterial({ color: 0x77736b, roughness: 1 }), at = new T.Matrix4(), el = SITE.sunHeight * RAD, long = 1 / Math.tan(el), shade = new T.CircleGeometry(1, 14); shade.rotateX(-Math.PI / 2)
-    shapes.forEach((g, k) => { const own = list.filter((_, i) => i % 3 === k), mesh = new T.InstancedMesh(g, m, own.length); own.forEach((s, i) => mesh.setMatrixAt(i, at.compose(vec(s.x, this.ground(s.x, s.z) + s.r * 0.32, s.z), new T.Quaternion().setFromEuler(new T.Euler(roll() * 0.6, roll() * 6.28, roll() * 0.6)), vec(s.r, s.r, s.r)))); mesh.frustumCulled = false; this.near.scene.add(mesh) })
-    const dark = new T.InstancedMesh(shade, new T.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.94, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }), list.length); list.forEach((s, i) => { const half = s.r * (0.9 * long * 0.62 + 0.4), x = s.x - half * 0.92; dark.setMatrixAt(i, at.compose(vec(x, this.ground(x, s.z) + 0.05 + s.r * 0.02, s.z), new T.Quaternion().setFromUnitVectors(vec(0, 1, 0), vec(this.ground(x - half * 0.5, s.z) - this.ground(x + half * 0.5, s.z), half, this.ground(x, s.z - 1) - this.ground(x, s.z + 1)).normalize()), vec(half, 1, s.r * 0.86))) }); dark.frustumCulled = false; dark.renderOrder = 1; this.near.scene.add(dark)
+    const body = new T.Mesh(store.eagle!, store.ship); body.castShadow = body.receiveShadow = true; body.layers.enable(1); body.rotation.y = Math.PI / 2; this.ship.add(body)
+    this.stones = ejecta(westCrater, store.light)
+    this.rockShade = scatter(this.near.scene, a, spacing, this.stones, l, store.noise)
   }
   frame(m: Moment) {
     const { store, planets, bodies, stage } = this.t; if (!this.tiles || !store.eagle) return
@@ -273,6 +270,7 @@ export class SiteAct implements Act {
     this.mask.dispose(); this.maskMaterial.dispose()
     for (const o of [this.ring, this.plumb, this.jet]) { o.geometry.dispose(); (o.material as T.Material).dispose() }
     this.dust.dispose()
+    this.rockShade?.geometry.dispose(); this.rockShade?.material.dispose()
     const materials = new Set<T.Material>()
     for (const scene of [this.wide, this.near.scene]) scene.traverse(o => {
       if (o instanceof T.InstancedMesh) {
