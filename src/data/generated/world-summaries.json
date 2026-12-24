@@ -800,28 +800,28 @@
     "poster": "/assets/posters/photon.webp",
     "posterMobile": "/assets/posters/mobile/photon.webp",
     "posterDesktop": "/assets/posters/desktop/photon.webp",
-    "title": "光子，一次一粒",
-    "posterTitle": "光子，一次一粒",
-    "posterHook": "一颗颗光点积成条纹。颜色决定每份能量，运动拉长光钟的一次往返。",
-    "question": "光子怎样遵循波的规律，又被一颗颗探测到？光速不变，为什么运动的钟会变慢？",
-    "topicLabel": "光子与光速",
+    "title": "双缝实验，一次一个光子",
+    "posterTitle": "双缝实验，一次一个光子",
+    "posterHook": "光点一个一个落下，落在哪没准。攒多了，自己排成条纹。",
+    "question": "一次只来一个光子，它怎么知道该排成条纹？",
+    "topicLabel": "双缝与量子",
     "translations": {
       "en": {
-        "title": "Photons, one at a time",
-        "posterTitle": "Photons, one at a time",
-        "posterHook": "Single detections build stripes. Color sets each photon’s energy, and motion lengthens a light clock’s round trip.",
-        "question": "How can photons follow wave rules yet arrive one at a time? If light keeps the same speed, why does a moving clock run slower?",
-        "topicLabel": "Photons and the speed of light"
+        "title": "The double slit, one photon at a time",
+        "posterTitle": "The double slit, one photon at a time",
+        "posterHook": "Dots land one by one, and nobody can say where. Pile up enough of them and stripes appear.",
+        "question": "If photons come one at a time, how do they know to make stripes?",
+        "topicLabel": "the double slit and quantum physics"
       }
     },
     "primaryCategoryId": "light-magic",
     "renderer": "photon",
-    "runtime": "particle-2d",
+    "runtime": "scene-3d",
     "difficulty": "intro",
-    "duration": 180,
+    "duration": 240,
     "evidence": "modeled",
     "accent": "#8de8d1",
-    "posterPosition": "50% 50%"
+    "posterPosition": "62% 45%"
   },
   {
     "id": "human-atlas",
