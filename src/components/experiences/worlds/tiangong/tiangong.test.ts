@@ -16,7 +16,8 @@ import { deckStudy, payloadSize, payloadUnits, technologyRack } from './technolo
 import { album } from './album.js'
 import { equipment, photoRole } from './equipment.js'
 import { bounds, classroom, visit } from './cabin-poses.js'
-import { transitBounds } from './transit.js'
+import { transitBounds, pointInStation } from './transit.js'
+import { panoramaFrame } from './panorama.js'
 import { evidence } from './record.js'
 import { mediaPath } from './host.js'
 import { decodeUV, fitsAtlas } from './irradiance.js'
@@ -332,6 +333,17 @@ describe('Tiangong', () => {
     }
     for (const [i, { eye }] of panoramas.entries()) {
       expect(transitBounds(i, eye[0], eye[1], eye[2], bounds)).toEqual(eye)
+    }
+  })
+
+  it('keeps the live and panoramic viewing rays aligned in the two rotated labs', () => {
+    for (const [i, { eye }] of panoramas.entries()) {
+      const origin = new Vector3().fromArray(pointInStation(i, eye))
+      for (const xyz of [[1, 0, 0], [0, 1, 0], [0, 0, -1], [-.6, .7, .5]]) {
+        const point = pointInStation(i, eye.map((n, j) => n + xyz[j]))
+        const ray = new Vector3().fromArray(point).sub(origin).applyMatrix3(panoramaFrame[i])
+        expect(ray.distanceTo(new Vector3().fromArray(xyz))).toBeLessThan(1e-6)
+      }
     }
   })
 

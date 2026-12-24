@@ -5,6 +5,12 @@ import * as T from 'three'
 import views from './panorama.json'
 import {texturePath,matchMedia} from './host.js'
 import {$,toast} from './ui.js'
+import {heading} from './transit.js'
+
+// Cycles panoramas face down the local -Z axis. The live camera also
+// carries the rotation of each laboratory on the side of the node.
+export const panoramaFrame=heading.map(angle=>
+ new T.Matrix3().setFromMatrix4(new T.Matrix4().makeRotationY(angle)))
 
 // Every panorama is rendered from this version of all four adjoining
 // spaces. A later change to a visible passage invalidates both views.
@@ -108,7 +114,7 @@ export function panorama(engine,room,wake,shade){
   }
   // prepare also sets the transform used by mesh-anchored evidence pins.
   engine.prepare(o)
-  uniforms.head.value.setFromMatrix4(cam.matrixWorld)
+  uniforms.head.value.setFromMatrix4(cam.matrixWorld).premultiply(panoramaFrame[active])
   r.setRenderTarget(null)
   r.render(scene,camera)
   return true
