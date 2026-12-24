@@ -1,0 +1,101 @@
+.pg-board { position: absolute; inset: 0; cursor: grab; touch-action: none; }
+.pg-board:active { cursor: grabbing; }
+.pg-board[data-place='desk'] { cursor: ns-resize; }
+.pg-board[data-place='wire'] { cursor: ew-resize; }
+
+/* The lamps are the point of this picture, so the shade behind the words stops short of them. */
+@container (min-width: 721px) and (min-aspect-ratio: 9/10) {
+  .wk[data-shade='side']:has(.pg-board)::before { background: linear-gradient(180deg, rgba(2, 6, 13, .5), transparent 104px), linear-gradient(90deg, rgba(2, 6, 13, .62), rgba(4, 9, 15, .30) 22%, transparent 37%), linear-gradient(0deg, rgba(1, 5, 10, .74), transparent 28%); }
+}
+/* Keeps the opening words, and the darkening behind them, clear of the lamp. */
+@container (min-width: 721px) and (min-aspect-ratio: 9/10) {
+  .wk .pg-board ~ .wk-title.is-opening { --wk-behind: none; }
+  .wk .pg-board ~ .wk-title.is-opening h1:lang(en) { font-size: clamp(34px, 4.4cqw, 92px); }
+}
+.wk .pg-board ~ .wk-title.is-opening > p:not(.wk-kicker) { max-width: 24cqw; }
+
+/* The first hint: up and down, beside the wooden knob. */
+.pg-knob { position: absolute; left: 0; top: 0; z-index: 2; pointer-events: none; transition: opacity .5s; }
+.pg-knob i { position: absolute; left: 34px; top: -30px; width: 22px; height: 60px; animation: pg-nudge 1.5s ease-in-out infinite; background: linear-gradient(#ffe9cf, #ffe9cf) 50% 50% / 1.5px 60% no-repeat; }
+.pg-knob i::before, .pg-knob i::after { content: ''; position: absolute; left: 6px; width: 9px; height: 9px; border: solid #ffe9cf; border-width: 1.5px 0 0 1.5px; }
+.pg-knob i::before { top: 11px; transform: rotate(45deg); }
+.pg-knob i::after { bottom: 11px; transform: rotate(225deg); }
+.pg-knob[data-gone] { opacity: 0; }
+@keyframes pg-nudge { 50% { transform: translateY(7px); } }
+
+/* Your pace against the mains. */
+.pg-beat { position: absolute; left: 50%; bottom: calc(var(--wk-rail) + 76px); display: flex; align-items: center; gap: 16px; height: 50px; padding: 0 22px; border-radius: 34px; font-size: 13px; white-space: nowrap; transform: translateX(-50%); }
+.pg-beat span { color: #d6e0ee; }
+.pg-beat b { color: #fff; font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.pg-beat i { position: relative; width: clamp(70px, 13cqw, 200px); height: 3px; border-radius: 3px; background: #ffffff2b; }
+.pg-beat em { position: absolute; left: 0; top: 0; bottom: 0; min-width: 3px; border-radius: 3px; background: var(--wk-accent); transition: width .15s; }
+
+.pg-label { position: absolute; left: 0; top: 0; z-index: 2; pointer-events: none; transition: opacity .3s; }
+.pg-label b { position: absolute; left: 0; bottom: 24px; padding: 5px 9px; border-radius: 9px; background: #0b111aa8; color: #fff; font-size: 13px; font-weight: 520; line-height: 1; white-space: nowrap; transform: translateX(-50%); }
+.pg-label b::after { content: ''; position: absolute; left: 50%; top: 100%; width: 1px; height: 16px; background: #fffc; }
+/* The pictures behind this line are bright and busy. */
+.wk:has(.pg-board) .wk-transport > p { width: fit-content; margin-inline: auto; padding: 3px 11px; border-radius: 10px; background: #0b111a94; color: #dfe6ee; }
+
+/* One person is named: the one that is clear of the words on this kind of screen. */
+.pg-label[data-name='man'] { display: none; }
+
+/* Three wires, three needles, in the colours electricians use for them in China. */
+.pg-three { position: absolute; right: var(--wk-edge); top: 34%; display: flex; gap: 12px; padding: 12px 16px 10px; border-radius: 16px; }
+.pg-three svg { width: clamp(44px, 4.4cqw, 66px); overflow: visible; }
+.pg-three path { fill: none; stroke: #ffffff52; stroke-width: 1.2; }
+.pg-three line { stroke: var(--line); stroke-width: 2.2; stroke-linecap: round; }
+.pg-three text { fill: #dbe4ee; font-size: 7px; text-anchor: middle; }
+.pg-three [data-line='0'] { --line: #ffc83d; } .pg-three [data-line='1'] { --line: #59c878; } .pg-three [data-line='2'] { --line: #ff6a52; }
+
+/* The pulse of the grid. */
+.pg-pulse { position: absolute; left: var(--wk-edge); bottom: calc(var(--wk-rail) + 74px); display: grid; gap: 6px; width: clamp(210px, 19cqw, 280px); padding: 14px 18px; border-radius: 16px; font-size: 13px; }
+.pg-pulse span { color: #d6e0ee; font-variant-numeric: tabular-nums; }
+.pg-pulse b { color: #fff; font-size: 28px; font-weight: 600; line-height: 1.1; }
+.pg-pulse svg { width: 100%; height: 46px; }
+.pg-pulse path { stroke: #ffffff40; stroke-width: 1; vector-effect: non-scaling-stroke; }
+.pg-pulse polyline { fill: none; stroke: var(--wk-accent); stroke-width: 2; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.pg-pulse small { color: #b9c4d0; font-size: 11px; line-height: 1.45; }
+
+/* What is lost and what arrives. */
+.pg-share { position: absolute; left: var(--wk-edge); top: 45%; display: grid; gap: 12px; width: clamp(150px, 15cqw, 230px); text-shadow: 0 1px 8px #0009; }
+.pg-share span { display: flex; align-items: baseline; justify-content: space-between; color: #e6ecf3; font-size: 14px; }
+.pg-share em { font-style: normal; }
+.pg-share b { color: #fff; font-size: clamp(24px, 2.5cqw, 40px); font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
+.pg-share i { height: 5px; border-radius: 4px; background: #ffd58e; overflow: hidden; }
+.pg-share u { display: block; height: 100%; background: #e8482c; }
+
+.pg-wait { position: absolute; left: 50%; top: 50%; z-index: 2; color: #d6e0ee; font-size: 14px; transform: translate(-50%, -50%); pointer-events: none; }
+
+.pg-lens { position: absolute; right: max(30px, 5cqw); top: calc(27cqh + min(12.5cqh, 118px) + 12px); width: calc(2 * min(12.5cqh, 118px)); color: #fff; font-size: 14px; font-variant-numeric: tabular-nums; text-align: center; text-shadow: 0 1px 6px #000; transition: opacity .3s; }
+.pg-lens[data-off] { opacity: 0; }
+
+@container (max-width: 720px) or (max-aspect-ratio: 9/10) {
+  .wk .pg-board ~ .wk-title.is-opening > p:not(.wk-kicker) { max-width: none; }
+  .pg-label[data-name='man'] { display: block; }
+  .pg-label[data-name='guard'] { display: none; }
+  .pg-beat { bottom: calc(var(--wk-rail) + 84px); gap: 11px; height: 46px; padding: 0 16px; font-size: 12px; }
+  .pg-beat b { font-size: 16px; }
+  .pg-beat i { width: 15cqw; }
+  .wk:has(.pg-beat) .wk-hint { display: none; }
+  .pg-three { top: auto; bottom: calc(var(--wk-rail) + 176px); gap: 8px; padding: 9px 12px 8px; }
+  .pg-pulse { left: 4cqw; right: 4cqw; bottom: calc(var(--wk-rail) + 84px); width: auto; grid-template-columns: auto 1fr; align-items: center; gap: 2px 14px; padding: 10px 16px; }
+  .pg-pulse b { font-size: 22px; }
+  .pg-pulse svg { grid-row: 1 / 3; grid-column: 2; }
+  .pg-pulse small { grid-column: 1 / 3; }
+  .wk:has(.pg-pulse) .wk-hint { display: none; }
+  .pg-share { left: 7cqw; right: 7cqw; top: auto; bottom: calc(var(--wk-rail) + 178px); width: auto; grid-template-columns: auto 1fr auto; align-items: center; }
+  .pg-share span { display: grid; gap: 5px; font-size: 12px; }
+  .pg-share b { font-size: 22px; }
+  .pg-lens { right: 22px; top: calc(47cqh + min(15.5cqw, 66px) + 9px); width: calc(2 * min(15.5cqw, 66px)); font-size: 13px; }
+}
+@container (max-height: 510px) and (orientation: landscape) {
+  .pg-beat { bottom: 52px; height: 38px; }
+  .pg-three { top: 22%; bottom: auto; }
+  .pg-pulse { left: auto; right: 14px; bottom: 52px; width: 200px; padding: 9px 13px; }
+  .pg-pulse small { display: none; }
+  .pg-pulse svg { height: 30px; }
+  .pg-share { left: auto; right: 18px; top: 22%; gap: 7px; width: 150px; }
+  .pg-lens { top: calc(40cqh + min(12.5cqh, 118px) + 6px); }
+  .pg-label[data-name='guard'] { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .pg-knob i { animation: none; } }
