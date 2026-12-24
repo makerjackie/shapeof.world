@@ -1,379 +1,187 @@
-import { useEffect, useRef, useState } from 'react'
-import { ArrowCounterClockwise, FilmStrip, Pause, Play, Swap, Triangle } from '@phosphor-icons/react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { ArrowClockwise, ArrowRight, ArrowUUpLeft, Flashlight, Gauge, Info, RocketLaunch, Timer } from '@phosphor-icons/react'
 import type { ExperienceControls } from '~/components/ExperienceShell'
-import { Freebar } from '~/components/experiences/Freebar'
-import { GhostHint } from '~/components/experiences/GhostHint'
-import { useRegisterExperienceCapabilities } from '~/components/experiences/ExperienceCapabilities'
-import { FilmBar, Readout, WorldTitle } from '~/components/experiences/world-ui'
+import { useArrivedFromShare, useIncomingShareState, useShareableState, useShareCapture } from '~/components/experiences/useShareableState'
+import { Action, Hint, ModeBar, Tabs, Tool, Tools, Transport, WorldStage, WorldTitle } from '~/components/experiences/world-kit'
+import { Explain } from '~/components/experiences/world-ui'
+import { useI18n } from '~/i18n'
 import { useExperienceI18n } from '~/i18n/experience'
-import { useWorldReducedMotion } from '~/lib/world-motion'
-import { subscribeWorldPlayback } from '~/lib/world-playback'
-import type { LightSceneState } from './light-speed-scene'
-import { createLightWebGLScene as createLightScene } from './light-speed-webgl'
-import { clampBeta, lightClockLegGeometry, lorentzFactor, properTimeRate } from './light-speed-model'
-import { chapters, chapterIndex, FILM_DURATION, POSTER_TIME, formatTime, narrativeScene, story, storyIndex } from './light-speed-story'
+import { readBoolean, readNumber, readOption } from '~/lib/share-state'
+import { getSiteBgmController, useSiteBgm } from '~/lib/site-bgm'
+import { useWorldReducedMotion, worldPrefersReducedMotion } from '~/lib/world-motion'
+import cabin from './art/cabin.bin?url'
+import stars from './art/stars.bin?url'
+import band from './art/milky-way.webp'
+import knotFront from './art/knot-front.webp'
+import knotRest from './art/knot-rest.webp'
+import skyFront from './art/sky-front.webp'
+import skyRest from './art/sky-rest.webp'
+import lampsFront from './art/lamps-front.webp'
+import lampsRest from './art/lamps-rest.webp'
+import glassFront from './art/glass-front.webp'
+import glassRest from './art/glass-rest.webp'
+import shipFront from './art/ship-front.webp'
+import shipSky from './art/ship-sky.webp'
+import shipOwn from './art/ship-own.webp'
+import markFront from './art/mark-front.webp'
+import markSky from './art/mark-sky.webp'
+import markOwn from './art/mark-own.webp'
+import { along, betaOf, C, FULL, gammaOf, notches, percent, places, pushOf, trip, type PlaceId } from './physics'
+import { FLIGHT, still, Theatre, type Live, type ModeId, type Words } from './theatre'
+import { CabinSound } from './sound'
+import { clockWords, farWords, flyWords, lampWords, leftOut, placeWords } from './words'
 import './styles/LightSpeed.css'
 
-type Mode = 'film' | 'experiment'
-type Experiment = 'clock' | 'spacetime'
-type Runtime = {
-  mode: Mode
-  position: number
-  time: number
-  playing: boolean
-  beta: number
-  frame: 'lab' | 'ship'
-  experiment: Experiment
-  orbit: number
-  reduced: boolean
-  immersive: boolean
-  panelOpen: boolean
-  geometry: boolean
-  pace: number
-}
-
-type Translate = (text: string) => string
-const distanceText = (value: number) => Number(value.toFixed(2)).toString()
-
-function ClockGeometry({ beta, tx }: { beta: number; tx: Translate }) {
-  const leg = lightClockLegGeometry(beta)
-  const rounded = [leg.vertical, leg.horizontal, leg.hypotenuse].map(value => Number(distanceText(value)))
-  const equality = Math.abs(rounded[0] ** 2 + rounded[1] ** 2 - rounded[2] ** 2) < .001 ? '=' : '≈'
-  return <div className="ls-geometry-proof">
-    <div className="ls-triangle-sum" aria-label={tx('光钟半程的勾股关系')}>
-      <span className="ls-vertical">{distanceText(leg.vertical)}<sup>2</sup><small>{tx('镜距')}</small></span><i>+</i>
-      <span className="ls-horizontal">{distanceText(leg.horizontal)}<sup>2</sup><small>{tx('镜子位移')}</small></span><i>{equality}</i>
-      <span className="ls-diagonal">{distanceText(leg.hypotenuse)}<sup>2</sup><small>{tx('光路')}</small></span>
-    </div>
-    <div className="ls-geometry-speed"><span>{distanceText(leg.hypotenuse)} / {distanceText(leg.tLab)}</span><i>=</i><span>3 / 3</span><i>=</i><b>c</b></div>
-    <p className="ls-proof-caption">{tx('两套坐标，距离除以时间相同')} · {tx('光秒 / 秒')}</p>
-  </div>
-}
-
-function LightMeasurements({ beta, frame, tx }: { beta: number; frame: 'lab' | 'ship'; tx: Translate }) {
-  const distance = lorentzFactor(beta) * (1 - beta)
-  return <div className="ls-measurement-proof">
-    <div className="ls-light-measures">
-      <div data-current={frame === 'lab'}><small>{tx('实验室')}</small><b>1.00 / 1.00</b><span>{tx('光秒 / 秒')}</span></div>
-      <div className="ls-warm" data-current={frame === 'ship'}><small>{tx('飞船')}</small><b>{distance.toFixed(2)} / {distance.toFixed(2)}</b><span>{tx('光秒 / 秒')}</span></div>
-      <strong className="ls-invariant">= c</strong>
-    </div>
-  </div>
-}
+const MODES = ['fly', 'lamp', 'clock', 'far'] as const, PLACES = ['proxima', 'centre', 'andromeda'] as const
+const FILES = { cabin, stars, band, pictures: { knotFront, knotRest, skyFront, skyRest, lampsFront, lampsRest, glassFront, glassRest }, sides: { shipFront, shipSky, shipOwn, markFront, markSky, markOwn }, earth: { day: '/assets/solar-system/earth-day.webp', clouds: '/assets/earth-spin-orbit/clouds-nasa-2k.webp' } }
+/** Seconds a trip takes on screen. */
+const TRIP = 34
+type Fact = [name: string, value: string, unit: string]
 
 export function LightSpeed({ controls }: { controls: ExperienceControls }) {
-  const tx = useExperienceI18n()
-  const reduced = useWorldReducedMotion()
-  // Use the shell's recording mode for a reproducible, clean light-cone poster.
-  const captureMode = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('capture') === '1'
-  const initialTime = captureMode ? POSTER_TIME : 0
-  const root = useRef<HTMLDivElement>(null)
-  const canvas = useRef<HTMLCanvasElement>(null)
-  const runtime = useRef<Runtime>({ mode: 'film', position: initialTime, time: initialTime, playing: !captureMode, beta: .6, frame: 'lab', experiment: 'clock', orbit: 0, reduced: false, immersive: false, panelOpen: false, geometry: false, pace: 1 })
-  const [mode, setMode] = useState<Mode>('film')
-  const [position, setPosition] = useState(initialTime)
-  const [playing, setPlaying] = useState(!captureMode)
-  const [beta, setBeta] = useState(.6)
-  const [frame, setFrame] = useState<'lab' | 'ship'>('lab')
-  const [experiment, setExperiment] = useState<Experiment>('clock')
-  const [geometry, setGeometry] = useState(false)
-  const [pace, setPace] = useState(1)
-  const [renderError, setRenderError] = useState(false)
-  const drawRef = useRef<(() => void) | null>(null)
-  const contentBottom = useRef(0)
-  const copyHidden = useRef(false)
-  const drag = useRef<{ x: number; y: number; moved: boolean } | null>(null)
-  const txRef = useRef(tx)
-  txRef.current = tx
-  useRegisterExperienceCapabilities('light-speed', { supportsImmersive: true })
+  const tx = useExperienceI18n(), english = useI18n().locale === 'en', incoming = useIncomingShareState(), arrived = useArrivedFromShare(), calm = useWorldReducedMotion()
+  const live = useRef<Live>(null as unknown as Live)
+  if (!live.current) {
+    const quiet = worldPrefersReducedMotion(), mode = readOption(incoming, 'mode', MODES, 'fly')
+    live.current = { mode, push: pushOf(0.99), opening: mode === 'fly' && !arrived, go: readOption<PlaceId>(incoming, 'go', PLACES, 'centre'), trip: readNumber(incoming, 'trip', 0, { min: 0, max: 1 }), home: readBoolean(incoming, 'home', false), hand: still(), playing: !quiet && !arrived, still: quiet }
+    live.current.push = readNumber(incoming, 'push', live.current.push, { min: 0, max: FULL })
+  }
+  const [ui, show] = useState<Live>(() => ({ ...live.current })), [more, setMore] = useState(false), [done, setDone] = useState(false)
+  const change = useCallback((patch: Partial<Live>) => { Object.assign(live.current, patch); show({ ...live.current }) }, [])
+  useEffect(() => { live.current.still = calm }, [calm])
+  const round = (v: number, k = 1000) => Math.round(v * k) / k
+  useShareableState({ state: { mode: ui.mode, ...(ui.mode === 'far' ? { go: ui.go, trip: round(ui.trip), ...(ui.home ? { home: true } : {}) } : { push: round(ui.push) }) } })
 
-  const markInteraction = () => {
-    if (!document.documentElement.hasAttribute('data-oneworld-ghost-active')) controls.registerInteraction()
-  }
-  const updatePlay = (value: boolean) => {
-    runtime.current.playing = value
-    setPlaying(value)
-  }
-  const seek = (value: number) => {
-    markInteraction()
-    const next = Math.max(0, Math.min(FILM_DURATION, value))
-    runtime.current.position = next
-    runtime.current.time = next
-    setPosition(next)
-    drawRef.current?.()
-  }
-  const replay = () => {
-    markInteraction()
-    Object.assign(runtime.current, { mode: 'film', position: 0, time: 0, orbit: 0, frame: 'lab', geometry: false })
-    setGeometry(false)
-    setMode('film')
-    setFrame('lab')
-    setPosition(0)
-    updatePlay(true)
-    drawRef.current?.()
-  }
-  const enterExperiment = () => {
-    markInteraction()
-    const s = runtime.current
-    const target = chapterIndex(s.position) >= 2 ? 'spacetime' : 'clock'
-    s.beta = mode === 'film' ? Math.abs(narrativeScene(s.position).beta) : s.beta
-    if (s.beta < .1) s.beta = .6
-    s.experiment = target
-    s.mode = 'experiment'
-    setBeta(s.beta)
-    setExperiment(target)
-    setMode('experiment')
-    updatePlay(!s.reduced)
-    drawRef.current?.()
-  }
-  const changeBeta = (value: number) => {
-    markInteraction()
-    const next = Math.max(0, clampBeta(value))
-    runtime.current.beta = next
-    setBeta(next)
-    drawRef.current?.()
-  }
-  const chooseExperiment = (next: Experiment) => {
-    markInteraction()
-    runtime.current.experiment = next
-    setExperiment(next)
-    drawRef.current?.()
-  }
-  const toggleGeometry = () => {
-    markInteraction()
-    runtime.current.geometry = !runtime.current.geometry
-    setGeometry(runtime.current.geometry)
-    drawRef.current?.()
-  }
-  const switchFrame = () => {
-    markInteraction()
-    const next = runtime.current.frame === 'lab' ? 'ship' : 'lab'
-    runtime.current.frame = next
-    setFrame(next)
-    drawRef.current?.()
-  }
-  const togglePlay = () => {
-    if (mode === 'film' && runtime.current.position >= FILM_DURATION) replay()
-    else {
-      markInteraction()
-      updatePlay(!runtime.current.playing)
-    }
-  }
+  const host = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), theatre = useRef<Theatre | null>(null), marks = useRef(new Map<string, HTMLElement>())
+  const [broken, setBroken] = useState(false)
+  useShareCapture(useCallback(() => theatre.current?.snapshot() ?? null, []))
+  const count = useCallback((v: number) => v.toLocaleString(english ? 'en-US' : 'zh-CN'), [english])
 
+  /** Years as people say them. */
+  const years = useCallback((y: number): [string, string] => {
+    if (y < 1) return [String(Math.floor(y * 12)), tx('个月')]
+    if (y < 1000) return [y < 100 ? y.toFixed(1) : String(Math.round(y)), tx('年')]
+    if (!english && y >= 99500) return [count(Math.round(y / 1e4)), '万年']
+    if (english && y >= 999500) return [(y / 1e6).toFixed(2), 'million years']
+    return [count(Math.round(y)), tx('年')]
+  }, [count, english, tx])
+  const words = useMemo<Words>(() => {
+    const two = (v: number) => String(Math.floor(v)).padStart(2, '0')
+    return { ship: tx('船上'), earth: tx('地球'), behind: tx('船尾'), sun: tx('太阳'), galaxy: tx('银河系'), seconds: s => s < 3600 ? `${two(s / 60)}:${two(s % 60)}.${Math.floor(s * 10 % 10)}` : `${Math.floor(s / 3600)}:${two(s / 60 % 60)}:${two(s % 60)}`, years: y => years(y).join(' ') }
+  }, [tx, years])
+
+  // The speaker button in the top bar also works for this world's sound, which takes the place of the site's music.
+  const { muted } = useSiteBgm(), sound = useRef<CabinSound | null>(null), quiet = useRef(muted), heard = useRef({ ship: 0, earth: 0, lit: false })
+  useEffect(() => { quiet.current = muted; if (muted) sound.current?.setOn(false); else sound.current?.start() }, [muted])
+  useEffect(() => { const music = getSiteBgmController(), hush = () => { if (music.isActive()) music.yieldPlayback() }; hush(); return music.subscribe(hush) }, [])
   useEffect(() => {
-    runtime.current.reduced = reduced
-    if (reduced) updatePlay(false)
-    drawRef.current?.()
-  }, [reduced])
-  useEffect(() => { drawRef.current?.() }, [tx])
-
-  useEffect(() => {
-    const element = canvas.current
-    if (!element) return
-    let scene: ReturnType<typeof createLightScene>
-    try { scene = createLightScene(element) } catch (error) {
-      setRenderError(true)
-      console.error('Light-speed scene could not initialize', error)
-      return
-    }
-    let raf = 0
-    let last = performance.now()
-    let lastUi = 0
-    let visualChapter = 0
-    let failed = false
-    let needsDraw = true
-    const container = element.closest('.experience-page')
-    const syncShell = () => {
-      runtime.current.immersive = container?.getAttribute('data-overlays-hidden') === 'true'
-      runtime.current.panelOpen = container?.getAttribute('data-panel-open') === 'true'
-      needsDraw = true
-    }
-    const shellObserver = new MutationObserver(syncShell)
-    if (container) shellObserver.observe(container, { attributes: true, attributeFilter: ['data-overlays-hidden', 'data-panel-open'] })
-    syncShell()
-    const resize = () => {
-      const rect = element.getBoundingClientRect()
-      scene.resize(rect.width, rect.height, Math.min(window.devicePixelRatio || 1, 2))
-      needsDraw = true
-    }
-    const observer = new ResizeObserver(resize)
-    observer.observe(element)
-    resize()
-
-    const draw = (dt: number, force = false) => {
-      if (failed) return
-      const s = runtime.current
-      const film = narrativeScene(s.position)
-      const targetChapter = s.mode === 'film' ? film.chapter : s.experiment === 'clock' ? 1 : 3
-      // Seeking the film is deterministic. Experiment switches keep one continuous sculpture.
-      visualChapter = s.mode === 'film' || s.reduced || force ? targetChapter : visualChapter + (targetChapter - visualChapter) * (1 - Math.exp(-dt * 5))
-      const state: LightSceneState = {
-        time: s.mode === 'film' ? film.sceneTime : s.time,
-        chapter: visualChapter,
-        beta: s.mode === 'film' ? film.beta : s.beta,
-        frame: s.mode === 'film' ? film.frame : s.frame,
-        wavelength: 520,
-        refractiveIndex: s.mode === 'film' ? film.refractiveIndex : 1.5,
-        orbit: s.orbit,
-        reducedMotion: s.reduced,
-        immersive: s.immersive || copyHidden.current,
-        contentBottom: contentBottom.current,
-        experiment: s.mode === 'experiment',
-        showGeometry: s.mode === 'film' ? film.showGeometry : s.geometry && s.experiment === 'clock',
-        showMeasurements: s.mode === 'film' ? film.showMeasurements : s.experiment === 'spacetime',
-        lesson: s.mode === 'film' ? film.lesson : undefined,
-        lessonTime: film.lessonTime,
-        lessonProgress: film.lessonProgress,
-        tx: txRef.current,
-      }
-      try { scene.draw(state) } catch (error) {
-        failed = true
-        setRenderError(true)
-        console.error('Light-speed scene failed', error)
-      }
-    }
-    drawRef.current = () => { needsDraw = true; draw(1 / 60) }
-    const resetClock = () => { last = performance.now(); needsDraw = true }
-    const unsubscribe = subscribeWorldPlayback({ onPause: resetClock, onResume: resetClock })
-    document.addEventListener('visibilitychange', resetClock)
-    const animate = (now: number) => {
-      const s = runtime.current
-      const elapsed = Math.max(0, (now - last) / 1000)
-      const dt = Math.min(.1, elapsed)
-      last = now
-      const advancing = s.playing && !s.panelOpen && !document.hidden
-      if (advancing) {
-        if (s.mode === 'film') {
-          s.position = Math.min(FILM_DURATION, s.position + elapsed * s.pace)
-          s.time = s.position
-          if (s.position >= FILM_DURATION) { s.playing = false; setPlaying(false) }
-        } else s.time += elapsed
-      }
-      if (!document.hidden && (advancing || needsDraw || Math.abs(visualChapter - (s.experiment === 'clock' ? 1 : 3)) > .002 && s.mode === 'experiment')) {
-        draw(dt)
-        needsDraw = false
-      }
-      if (now - lastUi > 100) { setPosition(s.position); lastUi = now }
-      raf = requestAnimationFrame(animate)
-    }
-    draw(0, true)
-    raf = requestAnimationFrame(animate)
-    return () => {
-      cancelAnimationFrame(raf)
-      drawRef.current = null
-      observer.disconnect()
-      shellObserver.disconnect()
-      unsubscribe()
-      document.removeEventListener('visibilitychange', resetClock)
-      scene.dispose()
-    }
+    const player = sound.current = new CabinSound(), wake = () => { if (!quiet.current) player.start() }, sleep = () => player.setOn(!document.hidden && !quiet.current)
+    window.addEventListener('pointerup', wake); window.addEventListener('keydown', wake); document.addEventListener('visibilitychange', sleep)
+    return () => { window.removeEventListener('pointerup', wake); window.removeEventListener('keydown', wake); document.removeEventListener('visibilitychange', sleep); player.dispose(); sound.current = null }
   }, [])
 
-  const beatIndex = storyIndex(position)
-  const beat = story[beatIndex]
-  const chapter = chapterIndex(position)
-  const ratio = properTimeRate(beta)
-  const gamma = lorentzFactor(beta)
-  const filmState = narrativeScene(position)
-  const filmGeometry = beat.proof === 'clock'
-  const filmMeasurements = beat.proof === 'measurements'
-  const ended = position >= FILM_DURATION
-
-  useEffect(() => {
-    const copy = root.current?.querySelector('.wk-title')
-    const stage = canvas.current
-    if (!copy || !stage) return
-    const measure = () => {
-      contentBottom.current = copy.getBoundingClientRect().bottom - stage.getBoundingClientRect().top
-      // Poster capture hides the overlay itself. Give that space to the scene too.
-      copyHidden.current = copy instanceof HTMLElement && copy.style.opacity === '0'
-      drawRef.current?.()
+  const told = useRef(0)
+  const tick = useCallback((delta: number) => {
+    const l = live.current, t = theatre.current
+    if (l.mode === 'far' && l.playing && !l.still) { const dark = l.trip > 0.53 && l.trip < 0.82 && gammaOf(trip(places[l.go]).push) > 50 ? 3 : 1; l.trip = Math.min(1, l.trip + delta / TRIP * dark); if (l.trip >= 1) l.playing = false }
+    if (t) {
+      const now = t.beats, was = heard.current, s = sound.current; s?.update({ aboard: l.mode === 'fly' || l.mode === 'far', push: l.mode === 'far' ? 0 : l.push, thrust: l.mode === 'far' && l.playing ? 1 : 0, ember: t.ember })
+      if (now.ship > was.ship) s?.tick('ship'); if (now.earth > was.earth && gammaOf(l.push) < 18) s?.tick('earth', 1 / Math.sqrt(gammaOf(l.push))); if (now.lit && !was.lit) s?.bell()
+      heard.current = now
     }
-    const observer = new ResizeObserver(measure)
-    observer.observe(copy)
-    const visibilityObserver = new MutationObserver(measure)
-    visibilityObserver.observe(copy, { attributes: true, attributeFilter: ['style'] })
-    measure()
-    return () => { observer.disconnect(); visibilityObserver.disconnect() }
-  }, [mode, beatIndex, tx])
+    told.current += delta
+    if (told.current > 0.1) { told.current = 0; setDone(t?.settled ?? false); show(old => old.trip === l.trip && old.playing === l.playing && old.push === l.push ? old : { ...l }) }
+  }, [])
+  useEffect(() => {
+    let t: Theatre
+    try { t = theatre.current = new Theatre(canvas.current!, host.current!, FILES, live.current, words, marks.current) } catch { setBroken(true); return }
+    t.onTick = tick
+    return () => { t.dispose(); theatre.current = null }
+    // The words can change without a new picture; the next effect hands them over.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tick])
+  useEffect(() => { theatre.current?.name(words) }, [words])
 
-  return <div ref={root} className="ls-world" data-capture={captureMode} data-mode={mode} data-playing={playing} data-position={position.toFixed(2)} data-chapter={chapter}>
-    <canvas ref={canvas} className="ls-canvas" aria-label={tx('光波、光钟与光锥的连续场景。拖动画面可进入实验，改变相对速度。')}
-      onPointerDown={event => {
-        if (runtime.current.panelOpen) return
-        drag.current = { x: event.clientX, y: event.clientY, moved: false }
-        event.currentTarget.setPointerCapture(event.pointerId)
-      }}
-      onPointerMove={event => {
-        const gesture = drag.current
-        if (!gesture) return
-        const dx = event.clientX - gesture.x
-        const dy = event.clientY - gesture.y
-        if (!gesture.moved && Math.hypot(dx, dy) < 6) return
-        if (!gesture.moved && runtime.current.mode === 'film') enterExperiment()
-        gesture.moved = true
-        runtime.current.orbit = Math.max(-.7, Math.min(.7, runtime.current.orbit + dx * .003))
-        if (runtime.current.mode === 'experiment') changeBeta(runtime.current.beta - dy * .002)
-        gesture.x = event.clientX
-        gesture.y = event.clientY
-        drawRef.current?.()
-      }}
-      onPointerUp={() => {
-        if (drag.current && !drag.current.moved && mode === 'experiment') { markInteraction(); updatePlay(!runtime.current.playing) }
-        drag.current = null
-      }}
-      onPointerCancel={() => { drag.current = null }}
-    />
-    {renderError && <div className="ls-error" role="alert">{tx('画面未能绘制，请重新载入。')}<button onClick={() => window.location.reload()}>{tx('重新载入')}</button></div>}
+  const enter = (mode: ModeId) => {
+    const l = live.current, fresh = { mode, opening: false, hand: still(), playing: !calm }
+    change(mode === 'far' ? { ...fresh, trip: calm ? 0.4 : 0, home: false } : mode === 'fly' ? fresh : { ...fresh, push: l.mode === 'far' || l.push < 0.3 ? pushOf(0.99) : l.push })
+    theatre.current?.again()
+  }
+  const pushTo = (push: number) => change({ push, opening: false })
+  const speed = (push: number): Fact => push < 1e-4 ? [tx('速度'), '0', ''] : [tx('速度'), `${percent(push)}%`, tx('光速')]
+  const on = String(notches.find(b => Math.abs(pushOf(b) - ui.push) < 0.02) ?? '')
+  const mark = (id: string, children: React.ReactNode, kind = '') => <div key={id} className={`ls-mark ${kind}`} data-experience-overlay="true" ref={el => { if (el) marks.current.set(id, el); else marks.current.delete(id) }}>{children}</div>
 
-    {mode === 'film' ? <>
-      <WorldTitle key={beatIndex} kicker={`${chapter + 1} / ${chapters.length} · ${tx(chapters[chapter].label)}`} title={tx(beat.title)} text={tx(beat.body)} more={<>
-        {filmGeometry ? <ClockGeometry beta={filmState.beta} tx={tx}/> : filmMeasurements ? <LightMeasurements beta={filmState.beta} frame="ship" tx={tx}/> : beat.equation && <div className="ls-equation">{tx(beat.equation)}</div>}
-        {beat.math && <details className="ls-math" onToggle={event => {
-          if (event.currentTarget.open) { markInteraction(); updatePlay(false) }
-        }}><summary>{tx('也可以用公式表示')}</summary><p>{tx(beat.math)}</p></details>}
-      </>} />
-      <Readout note={tx(beat.detail)} />
-      <FilmBar label={tx('光速短片')} chapters={chapters.map(item => tx(item.label))} chapter={chapter} onChapter={index => seek(chapters[index].start)}
-        playing={playing} ended={ended} playLabel={tx(ended ? '重播短片' : playing ? '暂停短片' : '播放短片')} onPlay={togglePlay}
-        seekLabel={tx('短片进度')} value={position} max={FILM_DURATION} step={.1} valueText={`${formatTime(position)} / ${formatTime(FILM_DURATION)}`} onSeek={seek}
-        leaveLabel={tx('亲手试试')} onLeave={enterExperiment}>
-        <button type="button" aria-label={tx(pace === 1 ? '放慢播放' : '恢复正常速度')} aria-pressed={pace !== 1} onClick={() => {
-          markInteraction()
-          const next = runtime.current.pace === 1 ? .75 : 1
-          runtime.current.pace = next
-          setPace(next)
-        }}>{pace === 1 ? '1×' : '0.75×'}</button>
-      </FilmBar>
-    </> : <>
-      <WorldTitle kicker={`${tx('亲手比较')} · ${tx(frame === 'lab' ? '实验室参考系' : '飞船参考系')}`}
-        title={tx(experiment === 'clock' ? `光速一样，
-滴答不同。` : `同一束光，
-两种测量。`)}
-        text={tx(experiment === 'clock' ? geometry ? '展开从下镜到上镜的半程。镜距、镜子位移与斜光路组成直角三角形；光走得越远，用时就越长。' : '提高相对速度，运动钟的斜路变长、滴答变慢。换到另一艘船，每个人自己的钟都照常走。' : '比较同一次发射与接收。换参考系，光走过的距离和用去的时间一起变，二者相除仍是 c。')}
-        more={experiment === 'clock' && geometry ? <ClockGeometry beta={beta} tx={tx}/> : <>
-          {experiment === 'clock' ? <div className="ls-comparison">
-            <span className={frame === 'ship' ? 'ls-warm' : undefined}><b>1.00</b><small>{tx('本参考系的秒')}</small></span><span className="ls-comparison-sign">→</span>
-            <span className={frame === 'lab' ? 'ls-warm' : undefined}><b>{ratio.toFixed(2)}</b><small>{tx('运动钟的秒')}</small></span>
-          </div> : <LightMeasurements beta={beta} frame={frame} tx={tx}/>}
-          <div className="ls-equation">{experiment === 'clock' ? 'Δτ / Δt = √(1 − v²/c²)' : tx('距离 / 时间 = 1 光秒/秒 = c')}</div>
-        </>} />
-      <Readout rows={[['γ', gamma.toFixed(2)]]} note={tx('测得光速始终为 c')} />
-      <Freebar ariaLabel={tx('光速实验')} className="ls-freebar" primaryControlBudget={3} secondaryDefault="closed"
-        secondary={<div className="ls-secondary">
-          <button className="experience-freebar-play" aria-label={tx(playing ? '暂停实验' : '播放实验')} onClick={togglePlay}>{playing ? <Pause size={18} weight="fill" /> : <Play size={18} weight="fill" />}</button>
-          <button onClick={switchFrame}><Swap size={17}/>{tx(frame === 'lab' ? '换到飞船' : '换到实验室')}</button>
-          {experiment === 'clock' && <button aria-pressed={geometry} onClick={toggleGeometry}><Triangle size={17}/><span>{tx('拆开光路')}</span></button>}
-          <button className="experience-freebar-reset" aria-label={tx('重置实验')} onClick={() => { changeBeta(.6); runtime.current.orbit = 0; runtime.current.time = 0; drawRef.current?.() }}><ArrowCounterClockwise size={18}/><span>{tx('重置')}</span></button>
-          <button className="experience-freebar-story" aria-label={tx('重播短片')} onClick={replay}><FilmStrip size={18}/><span>{tx('故事')}</span></button>
-        </div>}>
-        <div className="experience-freebar-seg" role="group" aria-label={tx('实验场景')}>
-          <button aria-pressed={experiment === 'clock'} className={experiment === 'clock' ? 'is-active' : undefined} onClick={() => chooseExperiment('clock')}>{tx('光钟')}</button>
-          <button aria-pressed={experiment === 'spacetime'} className={experiment === 'spacetime' ? 'is-active' : undefined} onClick={() => chooseExperiment('spacetime')}>{tx('时空')}</button>
-        </div>
-        <label className="experience-freebar-field"><span>{tx('相对速度')}</span><input id="ls-beta" type="range" min="0" max=".98" step=".01" value={beta} onChange={event => changeBeta(Number(event.target.value))} aria-label={tx('相对速度')} /><output>{beta.toFixed(2)}c</output></label>
-      </Freebar>
-      {!reduced && <GhostHint worldId="light-speed" gesture={{ type: 'scrub', target: '#ls-beta', label: tx('提高速度，看光钟变慢') }} />}
-    </>}
-  </div>
+  return (
+    <WorldStage id="light-speed" label={tx('为什么追不上光？')} controls={controls} shade={ui.mode === 'far' || ui.mode === 'fly' ? 'side' : 'ends'}>
+      <div ref={host} className="ls-stage" data-mode={ui.mode}><canvas ref={canvas} aria-hidden="true" /></div>
+      {broken && <p className="ls-broken" role="status">{tx('这台设备画不出三维画面，换一个新一点的浏览器试试。')}</p>}
+      {ui.mode === 'fly' && flyView()}
+      {ui.mode === 'lamp' && lampView()}
+      {ui.mode === 'clock' && clockView()}
+      {ui.mode === 'far' && farView()}
+      <ModeBar label={tx('选择体验')} value={ui.mode} onChange={enter} modes={[
+        { id: 'fly', label: tx('推油门'), icon: Gauge }, { id: 'lamp', label: tx('开前灯'), icon: Flashlight }, { id: 'clock', label: tx('看钟'), icon: Timer }, { id: 'far', label: tx('去远方'), icon: RocketLaunch },
+      ]} />
+      {(ui.mode === 'fly' || ui.mode === 'far') && <Hint>{tx('拖动，转头看看')}</Hint>}
+      <Tools>
+        <Tool icon={Info} label={tx('画面里省略了什么')} onClick={() => setMore(true)} />
+        <Tool icon={ArrowClockwise} label={tx('重来')} onClick={() => { change({ hand: still(), ...(live.current.mode === 'far' ? { trip: 0, home: false, playing: !calm } : {}) }); theatre.current?.again() }} />
+      </Tools>
+      {more && <Explain title={tx('画面里省略了什么')} closeLabel={tx('关闭')} onClose={() => setMore(false)}>{leftOut.map(w => <section key={w.title}><h3>{tx(w.title)}</h3><p>{tx(w.text)}</p></section>)}</Explain>}
+    </WorldStage>
+  )
+
+  function throttle() {
+    return (
+      <>
+        <Tabs label={tx('光速的几倍')} value={on} onChange={id => pushTo(pushOf(Number(id)))} tabs={notches.map(b => ({ id: String(b), label: b ? String(b) : tx('停') }))} />
+        <Transport label={tx('油门')} value={ui.push / FULL} onChange={x => pushTo(x * FULL)} start={tx('停')} end={ui.push < 1e-4 ? '0' : `${percent(ui.push)}% ${tx('光速')}`} />
+      </>
+    )
+  }
+  function flyView() {
+    const b = betaOf(ui.push), g = gammaOf(ui.push), state = b < 0.2 ? 'rest' : b < 0.8 ? 'half' : b < 0.97 ? 'fast' : b < 0.9985 ? 'near' : 'edge', w = flyWords[state]
+    if (ui.opening) return <WorldTitle opening kicker={tx('飞船上 · 光速的 99%')} title={tx('为什么追不上光？')} text={tx('你坐在船头。满天的星星被挤到正前方，变蓝，变亮，身后一片黑。')}><Action primary icon={Gauge} onClick={() => pushTo(0)}>{tx('从停着开始，推油门')}</Action></WorldTitle>
+    return <><WorldTitle title={tx(w.title)} text={tx(w.text)}><Facts items={[[tx('船上过'), '1', tx('秒')], [tx('地球过'), g < 1.0005 ? '1' : g < 10 ? g.toFixed(2) : g.toFixed(1), tx('秒')]]} />{b > 0.4 && <Action icon={Flashlight} onClick={() => enter('lamp')}>{tx('打开前灯')}</Action>}</WorldTitle>{throttle()}</>
+  }
+  function lampView() {
+    const w = lampWords[!done ? 'going' : ui.push < 0.1 ? 'rest' : 'done'], c = count(Math.round(C / 1000))
+    return (
+      <>
+        <WorldTitle title={tx(w.title)} text={tx(w.text)}><Facts items={[[tx('船上量到的光速'), c, tx('公里/秒')], [tx('路边量到的光速'), c, tx('公里/秒')]]} /><Action primary icon={Flashlight} onClick={() => theatre.current?.again()}>{tx('再开一次灯')}</Action>{done && ui.push > 0.1 && <Action icon={ArrowRight} onClick={() => enter('clock')}>{tx('那是谁让步了')}</Action>}</WorldTitle>
+        {mark('who-ship', tx('坐在船上量'), 'is-who')}{mark('who-mark', tx('站在路边量'), 'is-who')}
+        {mark('gap-ship', <><i /><span><b data-value />{tx('米')}</span></>, 'is-gap')}{mark('gap-mark', <><i /><span><b data-value />{tx('米')}</span></>, 'is-gap')}
+        {throttle()}
+      </>
+    )
+  }
+  function clockView() {
+    const w = clockWords[ui.push < 0.1 ? 'rest' : 'going'], g = gammaOf(ui.push), ticks = english ? '' : '下'
+    return (
+      <>
+        <WorldTitle title={tx(w.title)} text={tx(w.text)}><Facts items={[[tx('船上响'), '1', ticks], [tx('路边响'), g < 1.0005 ? '1' : g < 10 ? g.toFixed(2) : g.toFixed(1), ticks]]} />{ui.push > 0.1 && <Action primary icon={RocketLaunch} onClick={() => enter('far')}>{tx('那就去远方')}</Action>}<Action icon={Info} onClick={() => setMore(true)}>{tx('谁的钟慢')}</Action></WorldTitle>
+        {mark('tick-ship', <>{tx('船上的钟')}<b data-value /></>, 'is-tick')}{mark('tick-mark', <>{tx('路边的钟')}<b data-value /></>, 'is-tick')}
+        {throttle()}
+      </>
+    )
+  }
+  function farView() {
+    const L = places[ui.go], whole = trip(L), at = along(L, Math.min(1, ui.trip / FLIGHT)), s = ui.trip / FLIGHT, there = ui.trip > 0.985, p = placeWords[ui.go], before = ui.home ? whole : { ship: 0, earth: 0 }
+    const w = there ? (ui.home ? p.home : p.there) : s > 0.46 && s < 0.56 ? farWords.turn : s > 1 ? farWords.face : s >= 0.56 ? (at.push < 3 ? farWords.back : farWords.brake) : at.push > 6 ? farWords.ember : at.push > 3 ? farWords.dot : at.push > 1.2 ? farWords.gap : farWords.start
+    return (
+      <>
+        <Tabs label={tx('去哪里')} value={ui.go} onChange={go => change({ go, trip: calm ? 0.4 : 0, home: false, playing: !calm, hand: still() })} tabs={PLACES.map(id => ({ id, label: tx(placeWords[id].name) }))} />
+        <WorldTitle title={tx(w.title)} text={tx(w.text)}>
+          <Facts items={[[tx('船上过了'), ...years(at.ship + before.ship)], [tx('地球过了'), ...years(at.earth + before.earth)], speed(at.push)]} />
+          {there && !ui.home && <Action primary icon={ArrowUUpLeft} onClick={() => change({ home: true, trip: calm ? 1 : 0, playing: !calm })}>{tx('掉头回家')}</Action>}
+          {there && ui.home && <Action icon={Info} onClick={() => setMore(true)}>{tx('画面里省略了什么')}</Action>}
+        </WorldTitle>
+        <Transport label={tx('走到哪里了')} value={ui.trip} onChange={trip => change({ trip, playing: false })} playing={ui.playing} onPlay={() => change(live.current.trip >= 0.999 ? { trip: 0, home: false, playing: true } : { playing: !live.current.playing })} playLabel={tx(ui.playing ? '暂停' : '播放')} start={ui.home ? tx(p.name) : tx('地球')} end={ui.home ? tx('地球') : tx(p.name)} />
+      </>
+    )
+  }
+}
+function Facts({ items }: { items: Fact[] }) {
+  return <dl className="ls-facts">{items.map(([name, value, unit]) => <div key={name}><dt>{name}</dt><dd>{value}{unit && <small>{unit}</small>}</dd></div>)}</dl>
 }

@@ -1231,6 +1231,9 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
       return pickedExitDeg
     }
 
+    // The story text lies over the sky on a phone and is longer in English: labels stay below it.
+    let storyEnd = 0
+    let storyAge = 0
     const drawSkyNotes = (camera: Camera, eye: Vec3, alpha: number) => {
       const overlay = notesRef.current
       const nc = overlay?.getContext('2d')
@@ -1244,6 +1247,11 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
       nc.clearRect(0, 0, camera.width, camera.height)
       if (!store.labels || alpha < 0.1 || store.orbit < 0.98 || store.profile.primaryDeg < 1) return
       const portrait = camera.height > camera.width
+      if (portrait && storyAge-- <= 0) {
+        storyAge = 20
+        const copy = document.querySelector('.guide-stage-copy')?.getBoundingClientRect()
+        storyEnd = copy?.height ? copy.bottom - overlay.getBoundingClientRect().top + 12 : 0
+      }
       const notes: Array<[number, number, string, number]> = [
         [PRIMARY_DEG, -26, tx('主虹 · 外红内紫'), 34],
         ...(store.showSecondary ? [
@@ -1263,7 +1271,7 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
         const halfText = nc.measureText(label).width / 2 + 8
         const x = clamp(at[0], halfText, camera.width - halfText)
         const y = at[1] + offset
-        if (y < (portrait ? 160 : 90) || y > camera.height * 0.72) continue
+        if (y < (portrait ? Math.max(160, storyEnd) : 90) || y > camera.height * 0.72) continue
         nc.shadowColor = '#06111f'
         nc.shadowBlur = 7
         nc.fillStyle = 'rgba(234, 241, 251, 0.88)'

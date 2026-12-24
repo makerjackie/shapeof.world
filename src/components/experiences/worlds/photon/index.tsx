@@ -1,1 +1,1 @@
-export { Photon, Photon as worldRenderer } from './Photon'
+export { DoubleSlit as worldRenderer } from './DoubleSlit'

@@ -163,8 +163,8 @@
   },
   {
     "id": "photon",
-    "title": "光子，一次一粒",
-    "titleEn": "Photons, one at a time",
+    "title": "双缝实验，一次一个光子",
+    "titleEn": "The double slit, one photon at a time",
     "poster": "/assets/posters/thumb/photon.webp"
   },
   {
