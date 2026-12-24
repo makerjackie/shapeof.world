@@ -263,7 +263,7 @@ export class Theatre {
   private days() {
     if (this.mode !== 'tide' || this.stage.fade < 0.5) { this.onDays(null, []); return }
     const { step } = ROLL.tide, x = this.penX(), base = -this.midnight(), out: { day: number; x: number; y: number }[] = []
-    for (let d = Math.floor(this.clock - base) - 14; d <= this.clock - base; d++) { const px = x - (this.clock - base - d) * step + step / 2; this.spot.set(px, -SHEETS.tide.size[1] + 0.075, 0).project(this.camera); if (px < x + 0.02 && px > this.edge + 0.1) out.push({ day: d, x: ((this.spot.x + 1) / 2) * this.page.wide, y: ((1 - this.spot.y) / 2) * this.page.tall }) }
+    for (let d = Math.floor(this.clock - base) - 14; d <= this.clock - base; d++) { const px = x - (this.clock - base - d) * step + step / 2; this.spot.set(px, -SHEETS.tide.size[1] + 0.13, 0).project(this.camera); if (px < x - 0.05 && px > this.edge + 0.1) out.push({ day: d, x: ((this.spot.x + 1) / 2) * this.page.wide, y: ((1 - this.spot.y) / 2) * this.page.tall }) }
     const page = (px: number, py: number, z: number) => { this.spot.set(px, py, z).project(this.camera); return { x: ((this.spot.x + 1) / 2) * this.page.wide, y: ((1 - this.spot.y) / 2) * this.page.tall } }, f = this.machine.first, a = TAU * this.turners[0].w * this.clock + this.turners[0].a, r = this.turners[0].r
     this.onDays(out, [page(f.x - r * 0.55 * Math.cos(a), f.y - r * 0.55 * Math.sin(a), f.z), ...(this.amount[1] > 0.5 ? [page(f.x + r * Math.cos(a), f.y + r * Math.sin(a) + this.turners[1].r * 1.45, 0.2)] : [])])
   }
