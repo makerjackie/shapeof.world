@@ -31,7 +31,7 @@ export function Snowflake({ controls }: { controls: ExperienceControls }) {
   if (!live.current) {
     const quiet = worldPrefersReducedMotion(), mode = readOption(incoming, 'mode', MODES, given ? 'grow' : 'watch'), at = readNumber(incoming, 'age', -1, { min: -1, max: LIFE }), age = at < 0 ? (quiet ? LIFE : 2) : at
     live.current = { mode, age: mode === 'watch' ? age : quiet ? LIFE : 0, playing: !quiet && at < 0, deep: mode === 'inside' && quiet ? 1 : 0, picked: -1, hand: still(), still: quiet }
-    raise.current = { sky: given ? decodeSky(given) : [], clock: 0, on: mode === 'grow', given: !!given, wind: null }
+    raise.current = { sky: given ? decodeSky(given) : mode === 'grow' ? [settle({ temp: -15, wet: 0.5 })] : [], clock: 0, on: mode === 'grow', given: !!given, wind: null }
   }
   const [ui, show] = useState<Live>(() => ({ ...live.current })), [opening, setOpening] = useState(ui.mode === 'watch' && !arrived), [arms, setArms] = useState<Arms>(() => readOption(incoming, 'arms', ARMS, 'same')), [real, setReal] = useState(0)
   const [pad, setPad] = useState<Weather>({ temp: -15, wet: 0.5 }), padNow = useRef(pad), [mark, setMark] = useState<Mark | null>(null), [sheet, setSheet] = useState<Sheet>(null), [trail, setTrail] = useState<Sky>(raise.current.sky), [thrown, setThrown] = useState(0), [grown, setGrown] = useState(0), [size, setSize] = useState({ across: 0, along: 0 })

@@ -1,135 +1,18 @@
-/* ============================================================
-   Fourier · 傅里叶级数（圆链画曲线）
-   ============================================================ */
-.fourier-experience {
-  --f-yellow: #ffd166;
-  --f-cyan: #4dd0e1;
-  --f-purple: #b15cff;
-  --f-red: #ff6b6b;
-  --world-accent: var(--f-yellow);
+.fo-stage { position: absolute; inset: 0; background: #0b0705; }
+.fo-stage canvas { width: 100%; height: 100%; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.wk .wk-title :is(h1, h2):lang(zh) { word-break: keep-all; }
+.wk .wk-title.is-opening > p:not(.wk-kicker) { max-width: 27em; }
+.fo-facts { display: flex; flex-wrap: wrap; gap: 12px 30px; margin: 0; }
+.fo-facts dt { color: var(--wk-soft); font-size: 12px; }
+.fo-facts dd { margin: 2px 0 0; font: 620 25px/1.2 Inter, var(--wk-font); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fo-facts small { margin-left: 6px; color: var(--wk-soft); font-size: 13px; font-weight: 480; }
+.fo-days { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.fo-days span { position: absolute; left: 0; top: 0; color: #f4ead2; font-size: 12px; line-height: 1; white-space: nowrap; text-shadow: 0 1px 4px #0a1a20; }
+.fo-days .is-wheel { padding: 4px 8px; border-radius: 99px; background: #160d08c4; font-size: 13px; text-shadow: none; }
+@container (max-width: 720px) or (max-aspect-ratio: 9/10) {
+  .fo-facts { gap: 6px 26px; }
+  .fo-facts dd { font-size: 21px; }
 }
-.fourier-canvas {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  display: block;
+@container (max-height: 510px) and (orientation: landscape) {
+  .fo-facts dd { font-size: 18px; }
 }
-
-.fourier-draw-hint {
-  position: absolute;
-  z-index: 10;
-  left: 50%;
-  top: 42%;
-  transform: translate(-30%, -50%);
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 12px 18px;
-  border: 1px dashed rgba(255, 209, 102, 0.55);
-  border-radius: 14px;
-  background: rgba(30, 24, 8, 0.5);
-  backdrop-filter: blur(10px);
-  color: var(--f-yellow);
-  font-size: 13px;
-  pointer-events: none;
-  animation: fourier-hint-float 2.4s ease-in-out infinite;
-}
-@keyframes fourier-hint-float {
-  0%, 100% { transform: translate(-30%, -50%); }
-  50% { transform: translate(-30%, calc(-50% - 8px)); }
-}
-.fourier-param-terms {
-  flex: 1 1 220px;
-  min-width: min(200px, 100%);
-  max-width: 360px;
-  border-left: none;
-  padding-left: 0;
-}
-.fourier-tray {
-  display: grid;
-  width: 100%;
-  min-width: 0;
-  gap: 8px;
-}
-
-.fourier-chip-rail {
-  display: flex;
-  flex-wrap: nowrap !important;
-  gap: 6px;
-  align-items: center;
-  width: 100%;
-  min-width: 0;
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  scrollbar-width: none;
-}
-
-.fourier-chip-rail::-webkit-scrollbar {
-  display: none;
-}
-
-.fourier-chip-rail > * {
-  flex: 0 0 auto;
-}
-
-.fourier-waves {
-  display: flex;
-  flex-wrap: nowrap !important;
-  gap: 6px;
-  align-items: center;
-  min-width: 0;
-  max-width: 100%;
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  scrollbar-width: none;
-}
-
-.fourier-waves::-webkit-scrollbar {
-  display: none;
-}
-
-.fourier-waves > * {
-  flex: 0 0 auto;
-}
-.fourier-waves button {
-  min-height: 32px;
-  padding: 0 13px;
-  color: rgba(255, 255, 255, 0.6);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  border-radius: 999px;
-  background: transparent;
-  font-size: 12px;
-  cursor: pointer;
-  transition: all 0.18s;
-  white-space: nowrap;
-}
-.fourier-waves button:hover {
-  border-color: rgba(255, 209, 102, 0.6);
-  color: var(--f-yellow);
-}
-.fourier-waves button.is-active {
-  color: #0d1117;
-  border-color: var(--f-yellow);
-  background: var(--f-yellow);
-  font-weight: 600;
-}
-
-@media (max-width: 720px) {
-  /* Story chapters: the counters become one slim row under the wave instead of covering it. */
-  .fourier-param-terms {
-    flex-basis: 100%;
-    border-left: none;
-    border-top: 1px solid rgba(255, 255, 255, 0.1);
-    padding: 10px 0 0;
-  }
-  .fourier-draw-hint {
-    left: 50%;
-    top: 60%;
-    transform: translate(-50%, -50%);
-    width: max-content;
-    max-width: calc(100% - 40px);
-  }
-}
-
-/* Play chrome comes from shared .experience-freebar-play */

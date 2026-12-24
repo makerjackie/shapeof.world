@@ -24,6 +24,16 @@ export type ChangelogRelease = {
 
 export const changelogReleases: readonly ChangelogRelease[] = [
   {
+    id: '2026-12-25-circles-draw-a-crane',
+    date: '2026-12-25',
+    title: '重做：只会转圈的圆，怎么画出一只鹤？',
+    titleEn: 'Rebuilt: how do spinning circles draw a crane?',
+    body: '两百个黄铜轮子，一个钉在一个的边上，画出《瑞鹤图》里的一只鹤。你也可以画一笔，把链接发给朋友，机器会在他那里重新画一遍。',
+    bodyEn: 'Two hundred brass wheels, each pinned to the rim of the last, draw a crane from a 900-year-old painting. Draw a line yourself and send the link to a friend: the machine draws it again on their screen.',
+    worldIds: ['fourier'],
+    majorUpdateWorldIds: ['fourier'],
+  },
+  {
     id: '2026-12-25-next-word',
     date: '2026-12-25',
     title: '新世界：大模型是怎么接话的？',
