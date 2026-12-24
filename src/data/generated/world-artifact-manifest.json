@@ -3,7 +3,7 @@
   "pageSize": 48,
   "tailAbsorb": 12,
   "bucketCount": 256,
-  "total": 52,
+  "total": 53,
   "pageCount": 1,
   "categories": [
     {
@@ -98,7 +98,7 @@
     },
     {
       "id": "life-body",
-      "count": 6,
+      "count": 7,
       "pageCount": 1
     },
     {

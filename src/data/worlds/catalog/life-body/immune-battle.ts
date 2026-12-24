@@ -2,7 +2,7 @@ import type { WorldExperience } from '../../types'
 
 export default {
   id: 'immune-battle',
-  publication: 'making',
+  publication: 'public',
   title: '打赢一次流感',
   poster: '/assets/posters/immune-battle.webp',
   posterMobile: '/assets/posters/mobile/immune-battle.webp',

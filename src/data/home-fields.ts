@@ -21,11 +21,11 @@ export const homeFields: readonly HomeField[] = [
   },
   {
     id: 'life', categoryId: 'life-body', title: { zh: '生命', en: 'Life' },
-    worldIds: ['pond-drop', 'heartbeat', 'human-atlas', 'flybody', 'boids-flocking'],
+    worldIds: ['pond-drop', 'immune-battle', 'heartbeat', 'human-atlas', 'flybody'],
   },
   {
     id: 'matter', categoryId: 'chem-materials', title: { zh: '机器与物质', en: 'Machines & matter' },
-    worldIds: ['watch-movement', 'campfire', 'periodic-table', 'ukulele', 'photon'],
+    worldIds: ['watch-movement', 'cnn-vision', 'campfire', 'periodic-table', 'photon'],
   },
   {
     id: 'math', categoryId: 'math-signals', title: { zh: '数学', en: 'Mathematics' },

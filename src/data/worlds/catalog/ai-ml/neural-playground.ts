@@ -41,7 +41,7 @@ export default {
     duration: 600,
     evidence: 'modeled',
     accent: '#4dabf7',
-    related: ['solar-system', 'periodic-table'],
+    related: ['cnn-vision', 'llm-inside'],
     sources: [
       {label: 'TensorFlow Playground 灵感', labelEn: 'TensorFlow Playground inspiration', url: 'https://playground.tensorflow.org'}
     ],

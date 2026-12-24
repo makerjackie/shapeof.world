@@ -49,7 +49,7 @@ export function CnnVision({ controls }: { controls: ExperienceControls }) {
     let t: Theatre
     try { t = theatre.current = new Theatre(canvas.current!, host.current!, { net, school }, live.current) } catch { setBroken(true); return }
     t.onTick = tick; t.onTouch = () => { if (live.current.preset) change({ preset: null }); setSeen(old => ({ ...old, written: true, drawn: old.drawn + 1 })) }; t.onPick = pick => change({ pick: pick === live.current.pick ? -1 : pick })
-    if (live.current.mode === 'write') { const put = readOption(incoming, 'put', PRESETS, 'blank' as Preset), cells = cellKeys.map(k => Math.round(readNumber(incoming, k, 0, { min: 0, max: FULL }))); if (incoming.put) { live.current.preset = put; t.put(put); change({}) } else if (cells.some(Boolean)) t.lay(openSheet(cells)) }
+    if (live.current.mode === 'write') { const put = readOption<Preset | ''>(incoming, 'put', ['', ...PRESETS], ''), cells = cellKeys.map(k => Math.round(readNumber(incoming, k, 0, { min: 0, max: FULL }))); if (put) { live.current.preset = put; t.put(put); change({}) } else if (cells.some(Boolean)) t.lay(openSheet(cells)) }
     return () => { t.dispose(); theatre.current = null }
   }, [tick, change, incoming])
 
@@ -88,7 +88,7 @@ export function CnnVision({ controls }: { controls: ExperienceControls }) {
     return (
       <WorldTitle opening kicker={tx('一个只有 9440 个数的小网络')} title={tx('机器怎么\u200b认出这个\u00a03？')} text={tx('它不认识字。它拿一个小窗口一块一块地看，找边、找弯，最后投票。')}>
         <Action primary icon={PencilSimple} onClick={() => enter('write')}>{tx('自己写一个')}</Action>
-        {seen.shares.length > 0 && <div className="dg-now"><span>{seen.looked >= STEPS ? tx('看完了，它说') : fill('看了 {n}%，它猜', { n: Math.round((seen.looked / STEPS) * 100) })}</span><b>{best[0]}</b></div>}
+        {seen.shares.length > 0 && seen.looked > 0 && <div className="dg-now"><span>{seen.looked >= STEPS ? tx('看完了，它说') : fill('看了 {n}%，它猜', { n: Math.round((seen.looked / STEPS) * 100) })}</span><b>{best[0]}</b></div>}
       </WorldTitle>
     )
   }

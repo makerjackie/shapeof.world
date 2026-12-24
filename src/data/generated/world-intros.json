@@ -3707,6 +3707,260 @@
         "sourceUrl": "https://github.com/ashemag/human-atlas"
       }
     },
+    "immune-battle": {
+      "question": {
+        "zh": "没得过的流感，身体怎么认得出来？",
+        "en": "How does your body recognise a flu it has never met?"
+      },
+      "hook": {
+        "zh": "拿着一小块流感病毒，在挤满 T 细胞的淋巴结里一个个去碰，直到碰见认得它的那一个，再看它一个变两个、两个变四个，挤满整个画面。还能看白细胞从血管缝里挤出去，看 T 细胞贴一下就让染病的细胞自己散掉，看抗体粘满病毒，再按天拖着走完一场流感。",
+        "en": "Carry a piece of flu virus through a lymph node packed with T cells and touch them one by one until you meet the one that knows it. Then watch it become two, four and more until it fills the picture. You can also follow a white blood cell squeezing out of a vessel, see a T cell make an infected cell fall apart with a single touch, cover a virus in antibodies, and drag through a whole flu day by day."
+      },
+      "payoff": {
+        "zh": "认得它的细胞早就在你身体里，形状是随机拼出来的，几万到上百万个里才有一个。难的是先找到它，再让它变成一支军队，这要花大约一个星期。发烧和酸痛大多是身体自己拉的警报。得过一次或打过疫苗，留下的细胞能让下一次快好几天。病毒和受体由测出来的蛋白质结构拼成；十四天的曲线是按论文里的速度算的简单模型，颜色是示意。",
+        "en": "The cells that know it were in your body all along. Their shapes are put together at random, and only one in many thousands, or even a million, fits. The hard part is finding that cell and turning it into an army, which takes about a week. Most of the fever and aching is the alarm your own body raises. After one flu, or a vaccine, the cells that stay behind make the next time days quicker. The virus and the receptors are put together from measured protein structures. The fourteen-day curves come from a simple model that uses published rates, and the colours are illustrative."
+      },
+      "topicLabel": {
+        "zh": "免疫",
+        "en": "Immunity"
+      },
+      "evidence": "modeled",
+      "fieldNotes": [
+        {
+          "label": {
+            "zh": "哪些是真的，哪些是示意",
+            "en": "What is real, what is illustrative"
+          },
+          "body": {
+            "zh": "细胞的大小、T 细胞表面的小突起、白细胞滚动的快慢、病毒的大小和尖刺的数目都按论文来。它们本来没有这些颜色：金色是认得流感的 T 细胞，绿色是流感病毒和它的碎片，浅蓝是抗体。淋巴结里真的更挤，这里留出空隙，才看得见中间。气道里的病毒画大了约四倍，树突状细胞手臂上的碎片画大了更多，真实的碎片只有几纳米。",
+            "en": "Cell sizes, the tiny fingers on a T cell, the rolling speed, the size of the virus and the number of its spikes follow published papers. The colours are added. Gold marks T cells that know the flu, green marks the virus and its pieces, and pale blue marks antibodies. A real lymph node is packed tighter; space is left here so you can see the middle. Virus in the airway is drawn about four times too large, and the pieces on the dendritic cell far more, since the real ones are only a few nanometres long."
+          }
+        },
+        {
+          "label": {
+            "zh": "时间快了多少",
+            "en": "How time is sped up"
+          },
+          "body": {
+            "zh": "白细胞滚动是真实速度，挤过血管壁快进约 45 倍，红细胞画得比真的慢。淋巴结里，一次接触真的约 3 分钟，这里只有 1 秒。你碰一百来个就能遇到，是特意安排的。T 细胞贴住染病细胞真的要几分钟到几十分钟，细胞散掉要更久。",
+            "en": "Rolling is shown at real speed and the squeeze through the wall about 45 times faster. Red cells are slower than in life. In the lymph node a contact takes about 3 minutes in life and 1 second here. Meeting the right cell after a hundred or so touches is arranged for you. A killer T cell really holds on for minutes to tens of minutes, and its target takes longer still to fall apart."
+          }
+        },
+        {
+          "label": {
+            "zh": "十四天的曲线怎么来的",
+            "en": "Where the fourteen days come from"
+          },
+          "body": {
+            "zh": "一个小模型每天算一遍：健康的细胞、关上门的细胞、刚被感染的、正在造病毒的、病毒和警报。速度取自论文，其中一部分来自小鼠；传染的快慢和警报的强弱是调出来的，好让病毒在第 2 天最多、第 2 到 3 天最难受，和志愿者身上量到的一样。T 细胞和抗体的曲线是按论文画的，不是算出来的。每个人差别很大，有些人根本没有症状。它不能用来判断你自己的病情。",
+            "en": "A small model follows healthy cells, cells with their doors shut, newly infected cells, cells making virus, the virus itself and the alarm. Its rates come from papers, some of them on mice. How easily the virus spreads and how loud the alarm is were tuned so that virus peaks on day 2 and people feel worst on days 2 to 3, as measured in volunteers. The curves for T cells and antibodies are drawn from papers rather than computed. People differ widely, and some feel nothing at all. It cannot tell you anything about your own illness."
+          }
+        }
+      ],
+      "sources": [
+        {
+          "label": {
+            "zh": "Alanio 等，2010：没遇到过病毒的人，体内有多少认得它的 T 细胞",
+            "en": "Alanio et al., 2010: how many naive human T cells know a given target"
+          },
+          "url": "https://doi.org/10.1182/blood-2009-10-251124",
+          "note": {
+            "zh": "六种目标，每种约 7,700 到 170 万个 CD8 T 细胞里有一个认得。没有量流感，这里借用它的范围。",
+            "en": "For six targets, about one CD8 T cell in 7,700 to one in 1.7 million fits. Flu was not among them; the range is borrowed here."
+          }
+        },
+        {
+          "label": {
+            "zh": "Miller 等，2004：T 细胞怎样碰到树突状细胞",
+            "en": "Miller et al., 2004: how T cells meet dendritic cells"
+          },
+          "url": "https://doi.org/10.1073/pnas.0306407101",
+          "note": {
+            "zh": "小鼠淋巴结里，每次接触约 3 分钟，多在手臂上；一个树突状细胞一小时最多碰到约 5000 个。",
+            "en": "In mouse lymph nodes a contact lasts about 3 minutes, mostly on the arms, and one dendritic cell meets up to about 5000 T cells an hour."
+          }
+        },
+        {
+          "label": {
+            "zh": "Zhang、Bevan，2011：CD8 T 细胞对付感染的一生",
+            "en": "Zhang & Bevan, 2011: CD8 T cells during infection"
+          },
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC3303224/",
+          "note": {
+            "zh": "一个星期里最多分裂约 19 次，数目变成约 50 万倍。",
+            "en": "Up to about 19 divisions within a week, a roughly 500,000-fold increase."
+          }
+        },
+        {
+          "label": {
+            "zh": "Halle 等，2016：在活体里数杀伤性 T 细胞的战绩",
+            "en": "Halle et al., 2016: counting kills by T cells in living tissue"
+          },
+          "url": "https://doi.org/10.1016/j.immuni.2016.01.010",
+          "note": {
+            "zh": "小鼠身上，一个 T 细胞一天解决 2 到 16 个被感染的细胞，常常要几个一起上。",
+            "en": "In mice, one T cell kills 2 to 16 infected cells a day, and often several have to cooperate."
+          }
+        },
+        {
+          "label": {
+            "zh": "Ritter 等，2015：T 细胞贴住目标之后的几分钟",
+            "en": "Ritter et al., 2015: the minutes after a T cell meets its target"
+          },
+          "url": "https://doi.org/10.1016/j.immuni.2015.04.013",
+          "note": {
+            "zh": "在显微镜下，贴上约 6 分钟，杀伤用的颗粒就送到了接触的地方。",
+            "en": "Under the microscope, the killing granules reach the point of contact about 6 minutes after touch."
+          }
+        },
+        {
+          "label": {
+            "zh": "Woodfin 等，2011：中性粒细胞穿过血管壁",
+            "en": "Woodfin et al., 2011: neutrophils crossing the vessel wall"
+          },
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC3145149/",
+          "note": {
+            "zh": "小鼠小静脉里，穿过去平均约 6 分钟，大多从细胞之间的缝走。",
+            "en": "In mouse venules a crossing takes about 6 minutes on average, mostly through the gaps between cells."
+          }
+        },
+        {
+          "label": {
+            "zh": "Kunkel、Ley，1996：白细胞滚动的快慢",
+            "en": "Kunkel & Ley, 1996: how fast leukocytes roll"
+          },
+          "url": "https://doi.org/10.1161/01.res.79.6.1196",
+          "note": {
+            "zh": "发炎的小静脉里每秒 3 到 7 微米。",
+            "en": "3 to 7 micrometres per second in inflamed venules."
+          }
+        },
+        {
+          "label": {
+            "zh": "Carrat 等，2008：志愿者感染流感后的每一天",
+            "en": "Carrat et al., 2008: flu in volunteers, day by day"
+          },
+          "url": "https://doi.org/10.1093/aje/kwm375",
+          "note": {
+            "zh": "病毒在第 2 天最多，平均排出 4.8 天；症状在第 2 到 3 天最重；约三分之一的人没有症状。",
+            "en": "Virus peaks on day 2 and is shed for 4.8 days on average. Symptoms are worst on days 2 to 3, and about a third of people have none."
+          }
+        },
+        {
+          "label": {
+            "zh": "Baccam 等，2006：人体里流感的快慢",
+            "en": "Baccam et al., 2006: the pace of influenza in humans"
+          },
+          "url": "https://doi.org/10.1128/JVI.01623-05",
+          "note": {
+            "zh": "细胞被感染后约 6 小时开始放出新病毒；十四天模型的基本写法。",
+            "en": "Cells begin to release virus about 6 hours after infection. The fourteen-day model starts from this one."
+          }
+        },
+        {
+          "label": {
+            "zh": "Miao 等，2010：T 细胞和抗体各出多少力",
+            "en": "Miao et al., 2010: what T cells and antibodies each contribute"
+          },
+          "url": "https://doi.org/10.1128/JVI.00266-10",
+          "note": {
+            "zh": "小鼠身上，染病细胞和病毒消失的快慢，以及抗体从什么时候出现。",
+            "en": "How fast infected cells and virus disappear in mice, and when antibodies show up."
+          }
+        },
+        {
+          "label": {
+            "zh": "Saenz 等，2010：周围的细胞怎样先关上门",
+            "en": "Saenz et al., 2010: how neighbouring cells shut the door"
+          },
+          "url": "https://doi.org/10.1128/JVI.02078-09",
+          "note": {
+            "zh": "干扰素让没感染的细胞暂时挡住病毒。",
+            "en": "Interferon lets healthy cells keep the virus out for a while."
+          }
+        },
+        {
+          "label": {
+            "zh": "Eccles，2005：感冒和流感的症状从哪里来",
+            "en": "Eccles, 2005: where cold and flu symptoms come from"
+          },
+          "url": "https://doi.org/10.1016/S1473-3099(05)70270-X",
+          "note": {
+            "zh": "发烧和肌肉酸痛主要由身体放出的细胞因子引起。",
+            "en": "Fever and muscle aches come mainly from cytokines released by the body."
+          }
+        },
+        {
+          "label": {
+            "zh": "Miller 等，2008：打完疫苗后的 T 细胞",
+            "en": "Miller et al., 2008: human T cells after vaccination"
+          },
+          "url": "https://doi.org/10.1016/j.immuni.2008.02.020",
+          "note": {
+            "zh": "打仗的 T 细胞九成以上会消失，留下的成为记忆细胞。",
+            "en": "More than 90 % of the effector cells vanish, and those left become memory cells."
+          }
+        },
+        {
+          "label": {
+            "zh": "Flynn 等，1998：第二次遇到流感",
+            "en": "Flynn et al., 1998: meeting influenza a second time"
+          },
+          "url": "https://doi.org/10.1016/S1074-7613(00)80573-7",
+          "note": {
+            "zh": "小鼠身上，记得它的 T 细胞让病毒早 2 到 3 天下降。",
+            "en": "In mice, T cells with a memory bring the virus down 2 to 3 days earlier."
+          }
+        },
+        {
+          "label": {
+            "zh": "Carson 等，1985：感冒以后，绒毛多久长好",
+            "en": "Carson et al., 1985: how long cilia take to recover"
+          },
+          "url": "https://doi.org/10.1056/NEJM198502213120802",
+          "note": {
+            "zh": "儿童鼻腔里，2 到 10 周恢复正常。",
+            "en": "In the noses of children they are back to normal after 2 to 10 weeks."
+          }
+        },
+        {
+          "label": {
+            "zh": "Harris 等，2006：流感病毒的三维样子",
+            "en": "Harris et al., 2006: influenza virus in three dimensions"
+          },
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC1748186/",
+          "note": {
+            "zh": "球形病毒宽 84 到 170 纳米，平均 120；数过的两颗各有 290 和 301 根绿色尖刺、38 和 50 根红色尖刺。",
+            "en": "Round virions are 84 to 170 nm wide, 120 on average. Two that were counted in full carried 290 and 301 haemagglutinins, and 38 and 50 neuraminidases."
+          }
+        },
+        {
+          "label": {
+            "zh": "蛋白质数据库：病毒的尖刺和抗体",
+            "en": "Protein Data Bank: virus spikes and antibody"
+          },
+          "url": "https://www.rcsb.org/structure/4FQR",
+          "note": {
+            "zh": "血凝素连着抗体 C05（4FQR）、神经氨酸酶（4GZO）、完整的抗体（1HZH）。CC0。",
+            "en": "Haemagglutinin with the antibody C05 (4FQR), neuraminidase (4GZO) and a complete antibody (1HZH). CC0."
+          }
+        },
+        {
+          "label": {
+            "zh": "蛋白质数据库：T 细胞的探头",
+            "en": "Protein Data Bank: T cell receptors"
+          },
+          "url": "https://www.rcsb.org/structure/1OGA",
+          "note": {
+            "zh": "认流感碎片的受体（1OGA），整套受体（6JXR），以及认别的碎片的三种（1AO7、2BNR、3GSN）。CC0。",
+            "en": "The receptor that knows a piece of flu (1OGA), the whole receptor complex (6JXR), and three that know other pieces (1AO7, 2BNR and 3GSN). CC0."
+          }
+        }
+      ],
+      "provenance": {
+        "origin": "human-led"
+      }
+    },
     "pond-drop": {
       "question": {
         "zh": "一滴池塘水里，有什么在动？",

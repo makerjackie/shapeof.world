@@ -1521,5 +1521,34 @@
     "evidence": "modeled",
     "accent": "#ffbe6b",
     "posterPosition": "56% 48%"
+  },
+  {
+    "id": "immune-battle",
+    "index": "53",
+    "poster": "/assets/posters/immune-battle.webp",
+    "posterMobile": "/assets/posters/mobile/immune-battle.webp",
+    "posterDesktop": "/assets/posters/desktop/immune-battle.webp",
+    "title": "打赢一次流感",
+    "posterTitle": "打赢一次流感",
+    "posterHook": "在几千个细胞里找到认得流感的那一个，看它变成一支军队。",
+    "question": "没得过的流感，身体怎么认得出来？",
+    "topicLabel": "免疫",
+    "translations": {
+      "en": {
+        "title": "How your body beats the flu",
+        "posterTitle": "How your body beats the flu",
+        "posterHook": "Find the one cell among thousands that knows the flu, then watch it become an army.",
+        "question": "How does your body recognise a flu it has never met?",
+        "topicLabel": "Immunity"
+      }
+    },
+    "primaryCategoryId": "life-body",
+    "renderer": "immune-battle",
+    "runtime": "scene-3d",
+    "difficulty": "intro",
+    "duration": 300,
+    "evidence": "modeled",
+    "accent": "#ffb468",
+    "posterPosition": "50% 50%"
   }
 ]

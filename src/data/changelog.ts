@@ -24,6 +24,35 @@ export type ChangelogRelease = {
 
 export const changelogReleases: readonly ChangelogRelease[] = [
   {
+    id: '2026-12-24-immune-battle',
+    date: '2026-12-24',
+    title: '新世界：打赢一次流感',
+    titleEn: 'New: how your body beats the flu',
+    body: '没得过的流感，身体里早就有细胞认得它。去挤满细胞的淋巴结里把它找出来，看它一个变成几十万个。再看白细胞从血管缝里挤出去，看抗体粘满病毒，拖着日子走完一场流感。',
+    bodyEn: 'Some cell in your body already knows a flu you have never had. Go and find it in a crowded lymph node, and watch one become hundreds of thousands. See a white blood cell squeeze out of a vessel, cover a virus in antibodies, and drag through a whole flu day by day.',
+    worldIds: ['immune-battle'],
+    majorUpdateWorldIds: ['immune-battle'],
+  },
+  {
+    id: '2026-12-24-handwritten-3',
+    date: '2026-12-24',
+    title: '重做：机器怎么认出你写的 3',
+    titleEn: 'Rebuilt: how a machine reads your handwritten 3',
+    body: '在板上写个数字，边写边看它怎么猜。补上两笔，票就从 3 跑到 8。写个字母 A，它很有把握地说是 4。还能一层层拆开看它在找什么，再从头看它学一遍。',
+    bodyEn: 'Write a digit on the board and watch the guess change as you go. Two more strokes and the votes move from 3 to 8. Write the letter A and it is quite sure you mean 4. Take it apart layer by layer, then watch it learn from nothing.',
+    worldIds: ['cnn-vision'],
+    majorUpdateWorldIds: ['cnn-vision'],
+  },
+  {
+    id: '2026-12-24-first-look',
+    date: '2026-12-24',
+    title: '十几个老世界，打开就好看',
+    titleEn: 'A dozen older worlds look good from the first second',
+    body: '一串圆圈画出一只霸王龙，一条公式画出一只水母，雨水冲出山谷。一头牛换成了真的牛，不再是方块。天气剖面先看云，要看数字再点开。手机上字更大，按钮不再挡住画面。',
+    bodyEn: 'A chain of circles draws a T. rex, one formula draws a jellyfish, and rain carves valleys. The cow is a real animal now instead of blocks. The weather section opens on the clouds and keeps its numbers one tap away. On phones the text is larger and buttons stay clear of the picture.',
+    worldIds: ['fourier', 'formula-bloom', 'earth-and-nature', 'cow-anatomy', 'frontscope', 'strange-attractors'],
+  },
+  {
     id: '2026-12-24-fourth-dimension',
     date: '2026-12-24',
     title: '新世界：四维的东西，路过一间屋子',

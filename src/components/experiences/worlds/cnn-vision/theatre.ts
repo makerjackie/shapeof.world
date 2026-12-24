@@ -148,7 +148,7 @@ export class Theatre {
       this.ink.fill(0); const n = Math.ceil(path.length * done); for (let i = 1; i < n; i++) if (path[i].draw) ink(this.ink, path[i - 1].x, path[i - 1].y, path[i].x, path[i].y)
       if (done >= 1) this.turn = turn; think(m.net, this.ink, m.thought)
     }
-    const step = this.live.still ? STEPS : clamp((t - show.write) / show.look, 0, STEPS), end = this.live.still ? 1 : clamp((LOOP - t) / 0.5); this.looked = step
+    const step = this.live.still ? STEPS : clamp((t - show.write) / show.look, 0, STEPS), end = this.live.still ? 1 : clamp((LOOP - t) / 0.5); this.looked = end < 1 ? 0 : step
     if (end < 1) { this.ink.forEach((_, i) => { if (order[i] > end * STEPS) this.ink[i] = 0 }); this.turn = -1 }
     m.reveal(this.ink, end < 1 ? 0 : step); m.look(step, step > 0 && step < STEPS ? 1 : 0)
   }
