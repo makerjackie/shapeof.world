@@ -312,6 +312,12 @@
     "poster": "/assets/posters/thumb/euv-lithography.webp"
   },
   {
+    "id": "eye",
+    "title": "近视，是眼睛哪里变了？",
+    "titleEn": "What makes an eye nearsighted?",
+    "poster": "/assets/posters/thumb/eye.webp"
+  },
+  {
     "id": "fourth-dimension",
     "title": "四维空间",
     "titleEn": "The fourth dimension",

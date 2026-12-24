@@ -26,6 +26,7 @@ export const worldKeywords: Readonly<Record<string, string>> = {
   frontscope: '天气 锋面 冷空气 暖空气 降雨 下雨 云 气温 气压 气象 地理 高中地理 | weather front cold front warm front rain clouds temperature pressure meteorology geography',
   'galaxy-collision': '银河系 星系 仙女座 宇宙 恒星 天文 潮汐尾 夜空 星空 碰撞 合并 未来 哈勃 盖亚 | galaxy Milky Way Andromeda universe stars astronomy tidal tails',
   'global-flight-network': '飞机 航班 航线 机场 航空 交通 枢纽 数据可视化 地图 | airplane plane flights airline airport aviation transport hubs data visualization map',
+  eye: '眼睛 近视 视力 视网膜 眼底 瞳孔 虹膜 晶状体 角膜 眼球 眼镜 度数 激光手术 盲点 视锥 视杆 成像 凹透镜 人体 生物 物理 | eye nearsighted myopia short sight vision retina pupil iris lens cornea glasses dioptre laser surgery LASIK blind spot rods cones image human body biology optics',
   heartbeat: '心脏 心跳 心率 血液 血管 循环系统 血液循环 红细胞 瓣膜 心电图 人体 生物 初中生物 | heart heart rate pulse blood vessels circulation circulatory system red blood cell valve ECG human body biology',
   'human-atlas': '人体 身体 解剖 器官 骨头 骨骼 肌肉 血管 内脏 大脑 心脏 肺 肝 肾 子宫 眼睛 医学 生物 初中生物 | human body anatomy organs bones skeleton muscles blood vessels brain heart lungs liver kidney uterus eye medicine biology',
   'ink-landscape': '水墨 山水画 中国画 国画 宋代 绘画 艺术 美术 名画 | ink wash Chinese painting landscape Song dynasty art',

@@ -515,6 +515,7 @@ html[lang] .home-page .home-hero-copy h1 {
 
 .worlds-page > .home-section { padding-block-start: 128px; }
 .worlds-page .home-section-head { margin-bottom: 24px; }
+.home-page.worlds-page > .home-section .home-section-head { flex-direction: row; align-items: center; }
 
 .home-story-grid {
   display: grid;
@@ -542,8 +543,8 @@ html[lang] .home-page .home-hero-copy h1 {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
-  margin: 0 0 24px;
+  justify-content: flex-end;
+  gap: 8px;
 }
 
 .home-view-filter button {
@@ -580,13 +581,9 @@ html[lang] .home-page .home-hero-copy h1 {
 }
 
 @media (max-width: 720px) {
-  .home-view-filter {
-    gap: 8px;
-  }
+  .home-view-filter { flex-wrap: nowrap; gap: 6px; }
 
-  .home-view-filter button {
-    padding-inline: 12px;
-  }
+  .home-view-filter button { gap: 6px; padding-inline: 12px; white-space: nowrap; }
 }
 
 .home-discovery-search {

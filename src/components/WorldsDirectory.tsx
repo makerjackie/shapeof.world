@@ -333,13 +333,14 @@ export function WorldsDirectory({ bootstrap }: { bootstrap: HomeBootstrapArtifac
           <div>
             <h1 id="home-worlds-title" className="page-title" tabIndex={-1}>{t('home.collection.title')}</h1>
           </div>
+          {/* Beside the title, so nothing moves when it appears. A first visit has nothing to sort by. */}
+          {(exploredCount > 0 || viewFilter !== 'all') && <div className="home-view-filter" role="group" aria-label={t('home.viewStatus')}>
+            {(['unviewed', 'viewed'] as const).map((value) => <button key={value} aria-pressed={viewFilter === value} onClick={() => setViewFilter(viewFilter === value ? 'all' : value)}>
+              {t(value === 'viewed' ? 'home.viewed' : 'home.unviewed')}
+              <span>{progressReady ? value === 'viewed' ? exploredCount : totalWorlds - exploredCount : '—'}</span>
+            </button>)}
+          </div>}
         </header>
-        <div className="home-view-filter" role="group" aria-label={t('home.viewStatus')}>
-          {(['all', 'unviewed', 'viewed'] as const).map((value) => <button key={value} aria-pressed={viewFilter === value} onClick={() => setViewFilter(value)}>
-            {t(value === 'all' ? 'common.all' : value === 'viewed' ? 'home.viewed' : 'home.unviewed')}
-            <span>{value === 'all' ? totalWorlds : progressReady ? value === 'viewed' ? exploredCount : totalWorlds - exploredCount : '—'}</span>
-          </button>)}
-        </div>
         <div className="home-discovery-search" role="search">
           <div className="home-search-field">
             <MagnifyingGlass aria-hidden="true" />

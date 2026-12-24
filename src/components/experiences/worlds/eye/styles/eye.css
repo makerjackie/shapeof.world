@@ -1,0 +1,27 @@
+/* Only what the shared controls do not cover. */
+.ey-stage { position: absolute; inset: 0; background: #0a0504; cursor: grab; touch-action: none; }
+.ey-stage:active { cursor: grabbing; }
+.ey-stage[data-signal] { cursor: crosshair; }
+.ey-stage[data-place='blind'], .ey-stage[data-place='blind']:active { cursor: none; }
+.wk:has(.ey-stage) .wk-title { text-shadow: 0 1px 3px #0a0503c0, 0 0 20px #0a0503d8; }
+.wk:has(.ey-stage) .wk-title:not(.is-opening)::before { content: ''; position: absolute; inset: -46px -70px -44px -60px; z-index: -1; background: radial-gradient(closest-side, rgba(12, 6, 4, .72), rgba(12, 6, 4, .46) 58%, transparent); pointer-events: none; }
+.wk:has(.ey-stage[data-place='myopia']) .wk-title:not(.is-opening)::before, .wk:has(.ey-stage[data-place='blind']) .wk-title::before { display: none; }
+
+.ey-tag, .ey-part { position: absolute; z-index: 2; transform: translate(-50%, 9px); color: #e9dfd0; font-size: 13px; line-height: 1.3; white-space: nowrap; pointer-events: none; text-shadow: 0 1px 4px #000, 0 0 10px #000; }
+.ey-tag.is-view { color: var(--wk-accent); font-size: 14px; }
+.ey-tag.is-star { color: #ffd59a; }
+.ey-part { transform: translate(-50%, -50%); color: #f3ebdfd0; font-size: 12.5px; }
+.experience-page[data-overlays-hidden='true'] :is(.ey-tag, .ey-part) { display: none; }
+
+@container (min-width: 721px) and (min-aspect-ratio: 9/10) { .wk:has(.ey-stage) .wk-title.is-opening { max-width: 38cqw; } .wk:has(.ey-stage[data-place='myopia']) .wk-title { max-width: 350px; } }
+@container (max-width: 720px) or (max-aspect-ratio: 9/10) {
+  .ey-tag { font-size: 12px; } .ey-part { display: none; }
+  .wk:has(.ey-stage):has(.wk-transport) .wk-readout { bottom: calc(var(--wk-rail) + 150px); }
+  .wk:has(.ey-stage):has(.wk-transport > p) .wk-readout { bottom: calc(var(--wk-rail) + 170px); }
+}
+@container (max-height: 510px) and (orientation: landscape) {
+  .ey-tag { font-size: 11px; } .ey-tag.is-view { font-size: 12px; } .ey-part { display: none; }
+  .wk:has(.ey-stage) .wk-title.is-opening { word-break: keep-all; }
+  .wk:has(.ey-stage[data-place='myopia']) .wk-title { top: calc(var(--wk-top) + 30px); max-width: 262px; }
+  .wk:has(.ey-stage) .wk-readout { inset: auto 16px 12px auto; width: 128px; min-width: 0; font-size: 11px; gap: 6px; }
+}

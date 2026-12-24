@@ -15,6 +15,24 @@ export function isChinaSite(hostname: string): boolean {
   return hostname.endsWith('.01mvp.cn')
 }
 
+type Navigating = {
+  navigate: (options: any) => Promise<void>
+  buildLocation: (options: any) => { publicHref: string }
+}
+
+/**
+ * Every page of the copy is a finished file, but the data a page fetches when it
+ * is opened from another one still lives abroad. So links open the file; only a
+ * change within the same page (a filter, a search) stays in the running app.
+ */
+export function openPagesAsFiles(router: Navigating, currentPath: () => string) {
+  const navigate = router.navigate
+  router.navigate = (options) => {
+    const path = router.buildLocation(options).publicHref.split(/[?#]/)[0]
+    return navigate(path === currentPath() ? options : { ...options, reloadDocument: true })
+  }
+}
+
 const never = () => () => undefined
 
 /** False while the page starts, so that a copy opens exactly like the page it was made from. */

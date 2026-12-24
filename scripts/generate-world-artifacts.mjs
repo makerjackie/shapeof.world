@@ -314,9 +314,13 @@ writeJson(join(artifactDirectory, 'home-bootstrap.json'), {
 
 const homeWorldIds = [...new Set([...HERO_WORLD_IDS, ...homeFields.flatMap((field) => field.worldIds)])]
   .filter((id) => publicIds.has(id))
+// Newest first; on the same day, in the order of the update log. A rebuilt world keeps the day it first appeared.
+const announced = releases.flatMap((release) => release.worldIds ?? [])
+const announcedAt = (id) => announced.includes(id) ? announced.indexOf(id) : announced.length
 writeJson(join(artifactDirectory, 'home-shelf.json'), {
   worlds: homeWorldIds.map((worldId) => slimHomeShelfWorld(summaryById.get(worldId))),
-  addedOn: Object.fromEntries(homeWorldIds.map((id) => [id, releaseDates[id]]).filter(([, date]) => date)),
+  addedOn: Object.fromEntries(homeWorldIds.map((id) => [id, firstSeenDates[id]]).filter(([, date]) => date)
+    .sort(([left, leftDate], [right, rightDate]) => rightDate.localeCompare(leftDate) || announcedAt(left) - announcedAt(right))),
 })
 
 writeJson(join(artifactDirectory, 'curated.json'), {

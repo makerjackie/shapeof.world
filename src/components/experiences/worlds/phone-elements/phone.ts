@@ -17,7 +17,7 @@ mat3 turn(vec3 a, float t) { a = normalize(a); float c = cos(t), s = sin(t), k =
 vec3 toLight(vec3 c) { return mix(c / 12.92, pow((c + .055) / 1.055, vec3(2.4)), step(.04045, c)); }
 `
 const fragmentHead = /* glsl */`
-varying vec4 vTone; varying vec2 vLook; varying vec2 vSpot; varying vec3 vHere; uniform sampler2D uPaint; uniform float uGone, uLit; uniform vec3 uTint;
+varying vec4 vTone; varying vec2 vLook; varying vec2 vSpot; varying vec3 vHere; uniform sampler2D uPaint; uniform float uGone, uLit, uFall; uniform vec3 uTint;
 float gone3(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); vec4 n = vec4(i.x, i.y, i.z, 0.); 
 #define H(o) fract(sin(dot(i + o, vec3(12.99, 78.23, 37.72))) * 43758.55)
   return mix(mix(mix(H(vec3(0.)), H(vec3(1., 0., 0.)), f.x), mix(H(vec3(0., 1., 0.)), H(vec3(1., 1., 0.)), f.x), f.y), mix(mix(H(vec3(0., 0., 1.)), H(vec3(1., 0., 1.)), f.x), mix(H(vec3(0., 1., 1.)), H(vec3(1.)), f.x), f.y), f.z); }
@@ -42,7 +42,12 @@ function coat(paint: T.IUniform<T.Texture | null>, loose: boolean): Coat {
       #endif`)
     s.fragmentShader = fragmentHead + s.fragmentShader.replace('#include <color_fragment>', /* glsl */`#include <color_fragment>
       float rim = edgeOf(); if (rim < 0.) discard;
-      vec3 paint = texture2D(uPaint, vSpot).rgb; if (vTone.g > .06 && vTone.r < .02) paint = malachite(vHere.xy); diffuseColor.rgb *= vTone.rgb * paint * uTint; float shade = vTone.a, stone = vTone.g > .06 && vTone.r < .02 ? 1. : 0.;`)
+      vec3 paint = texture2D(uPaint, vSpot).rgb;
+      #ifndef LOOSE
+      // Where a chip has dropped off, the board shows the bare spots it was soldered to.
+      if (uFall > 0.) { float bare = smoothstep(.15, .5, uFall) * (1. - smoothstep(.010, .034, dot(paint, vec3(.3, .6, .1)))), across = fwidth(vHere.x) * 9.; vec2 g = fract(vHere.xy * 9.) - .5; paint = mix(paint, mix(vec3(.012, .115, .068), vec3(.60, .56, .47), smoothstep(.27 + across, .27 - across, length(g)) * .8), bare); }
+      #endif
+ if (vTone.g > .06 && vTone.r < .02) paint = malachite(vHere.xy); diffuseColor.rgb *= vTone.rgb * paint * uTint; float shade = vTone.a, stone = vTone.g > .06 && vTone.r < .02 ? 1. : 0.;`)
       .replace('#include <roughnessmap_fragment>', 'float gold = clamp((paint.r - paint.b) * 2.4 - .8, 0., 1.); float roughnessFactor = mix(vLook.x, .24, gold);')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = max(vLook.y, gold);')
       .replace('#include <aomap_fragment>', /* glsl */`reflectedLight.indirectDiffuse *= shade * shade; reflectedLight.indirectSpecular *= mix(shade, 1., .25) * shade * mix(1., .45, stone); reflectedLight.directDiffuse *= mix(.4, 1., shade); reflectedLight.directSpecular *= shade;`)

@@ -42,4 +42,15 @@ describe('localized public URLs', () => {
       { worldId: 'ferrofluid', content: 'moment' },
     )).toBe('https://shapeof.world/ferrofluid?s=abc&utm_source=share&utm_campaign=ferrofluid&utm_content=moment')
   })
+
+  it('hands out the mainland copy to Chinese readers in mainland China only', () => {
+    const share = (address: string, locale: 'zh' | 'en') => new URL(attributedShareUrl(address, locale, { worldId: 'rainbow' })).host
+    expect(share('https://shapeof.world/rainbow', 'zh')).toBe('shapeof.world')
+    globalThis.__assets = 'https://sow-assets.01mvp.cn'
+    try {
+      expect(share('https://shapeof.world/rainbow?sun=20', 'zh')).toBe('world.01mvp.cn')
+      expect(share('https://shapeof.world/rainbow', 'en')).toBe('shapeof.world')
+      expect(share('http://localhost:3000/rainbow', 'zh')).toBe('localhost:3000')
+    } finally { delete globalThis.__assets }
+  })
 })

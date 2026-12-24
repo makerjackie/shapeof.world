@@ -24,6 +24,23 @@ export type ChangelogRelease = {
 
 export const changelogReleases: readonly ChangelogRelease[] = [
   {
+    id: '2026-12-24-eye',
+    date: '2026-12-24',
+    title: '新世界：近视，是眼睛哪里变了？',
+    titleEn: 'New world: what makes an eye nearsighted?',
+    body: '钻进一只眼睛的瞳孔，看整条街倒着落在眼底。再把眼球拉长一张银行卡的厚度，远处就糊了，戴上眼镜又清楚。最后捂住一只眼，让月亮在你眼前消失。',
+    bodyEn: 'Dive through a pupil and find a whole street lying upside down at the back of the eye. Stretch the eyeball by the thickness of a bank card and the distance turns soft; put on glasses and it clears. Last, cover one eye and make the moon vanish.',
+    worldIds: ['eye'],
+  },
+  {
+    id: '2026-12-24-china-entry',
+    date: '2026-12-24',
+    title: '国内有了更快的入口',
+    titleEn: 'A faster address in mainland China',
+    body: '在国内打开 world.01mvp.cn，内容和这里一样，打开更快。在国内分享出去的链接，也会用这个地址。',
+    bodyEn: 'Readers in mainland China can open world.01mvp.cn: the same site, much quicker there. Links shared from mainland China in Chinese use it too.',
+  },
+  {
     id: '2026-12-24-euv-lithography',
     date: '2026-12-24',
     title: '新世界：比病毒还细的线，怎么画？',

@@ -94,7 +94,7 @@ void main() { float t = clamp(uOut * 1.55 - seed.x * .55, 0., 1.), k = t * t * (
     else if (id === 'co') { if (here > .5) this.charge = Math.min(100, 61 + t * 1.6); const pct = b > .5 ? 0 : Math.round(this.charge * (1 - b)); u.uFlat.value = .982; this.paper(`co${pct}${Math.floor(t * 1.4) % 2}`, (g, W, H) => this.cell(g, W, H, pct, Math.floor(t * 1.4) % 2 === 0 || b < .5)); lit(['battery'], .35 * here * (1 + Math.sin(t * 3))); coats.get('battery')!.marks.uTint.value.setScalar(1 - .5 * b) }
     else if (id === 'ga') { wave(0, 6.6, -.9, 34, 8, '#8fdcff', here * .5, 0); u.uFlat.value = .982; const bars = b > .5 ? 0 : 2 + Math.floor(t * 1.3) % 3; this.paper(`ga${bars}`, (g, W, H) => this.bars(g, W, H, bars)); lit(['chips'], .12 * here) }
     else if (id === 'sn') {
-      P.parts.shield.mesh.visible = false; const f = coats.get('chips')!.marks.uFall, fall = gone && b > .15; f.value = still ? goal : clamp(f.value + (fall ? delta / 2.3 : gone ? 0 : -delta / .8)); coats.get('bits')!.marks.uFall.value = f.value; if (fall && f.value < .1) this.heard.fall++
+      P.parts.shield.mesh.visible = false; const f = coats.get('chips')!.marks.uFall, fall = gone && b > .15; f.value = still ? goal : clamp(f.value + (fall ? delta / 2.3 : gone ? 0 : -delta / .8)); coats.get('bits')!.marks.uFall.value = coats.get('board')!.marks.uFall.value = f.value; if (fall && f.value < .1) this.heard.fall++
       u.uOn.value = 1 - smooth(.1, .3, f.value); this.paper('', () => {})
     } else if (id === 'k') this.stone(t, delta, front, b, gone, still)
   }

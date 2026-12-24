@@ -20,6 +20,7 @@ English pages add /en before the path, for example /en/tiangong. Pages may be qu
 - [站进月亮的影子里 / Stand in the Moon’s shadow](https://shapeof.world/eclipses): Broad day turns dark in seconds and a corona lights up around the Sun. Chase the shadow and see why it does not come every month.
 - [钻进一条由公式铺成的隧道 / Dive into a tunnel built of equations](https://shapeof.world/equation-wormhole): White-hot typeset equations spiral toward a black mouth. Tap any one of them to read the problem it once solved.
 - [比病毒还细的线，怎么画？ / How do you draw a line thinner than a virus?](https://shapeof.world/euv-lithography): Hit a drop of tin in mid-air with a laser, then follow its light until it prints a pattern on silicon.
+- [近视，是眼睛哪里变了？ / What makes an eye nearsighted?](https://shapeof.world/eye): Dive through the pupil, see the world upside down, then stretch the eye by a millimetre.
 - [搅动流体时形成的涡旋 / The vortices formed by stirring a fluid](https://shapeof.world/fluid-sim): Drag your mouse or finger across the canvas to stir GPU fluid in real time—colorful dye stretches, curls, and diffuses in vortices.
 - [果蝇的脑内世界 / Inside a Fly’s Brain](https://shapeof.world/flybody): From a wiring diagram to sensation and action.
 - [你花掉的 100 元，最后去了哪？ / Where does the money you spend end up?](https://shapeof.world/follow-the-money): One banknote is cut again and again up the supply chain: wages, profit, tax and imports, adding back to every cent.
