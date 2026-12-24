@@ -2,7 +2,7 @@ import type { WorldExperience } from '../../types'
 
 export default {
   id: 'cell-machines',
-  publication: 'making',
+  publication: 'public',
   title: '谁在你身体里走路？',
   poster: '/assets/posters/cell-machines.webp',
   posterMobile: '/assets/posters/mobile/cell-machines.webp',

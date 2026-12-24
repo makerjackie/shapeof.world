@@ -2,7 +2,7 @@ import type {WorldExperience} from '../../types'
 
 export default {
   id: 'llm-inside',
-  publication: 'making',
+  publication: 'public',
   title: '大模型是怎么接话的？',
   poster: '/assets/posters/llm-inside.webp',
   posterMobile: '/assets/posters/mobile/llm-inside.webp',
@@ -26,7 +26,7 @@ export default {
     topicLabel: 'language models',
   }},
   primaryCategoryId: 'ai-learning',
-  provenance: {origin: 'open-source-adaptation', sourceProject: 'Brendan Bycroft LLM Visualization / minGPT trained sorting model', sourceUrl: 'https://github.com/bbycroft/llm-viz', adaptationModel: 'gpt-6'},
+  provenance: {origin: 'ai-prototype', initialModel: 'claude-opus-5-6'},
   runtime: 'scene-3d',
   difficulty: 'intro',
   lane: 'structure',

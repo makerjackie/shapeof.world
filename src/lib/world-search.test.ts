@@ -42,7 +42,7 @@ describe('world search', () => {
   })
 
   it('matches short words whole, so "ai" does not find "chain"', () => {
-    expect(find('ai').sort()).toEqual(['cnn-vision', 'neural-playground'])
+    expect(find('ai').sort()).toEqual(['cnn-vision', 'llm-inside', 'neural-playground'])
     expect(find('rain')).not.toContain('flybody')
   })
 

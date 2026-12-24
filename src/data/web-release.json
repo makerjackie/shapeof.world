@@ -1,9 +1,9 @@
 {
-  "version": "2026.12.25.1",
+  "version": "2026.12.25.2",
   "date": "2026-12-25",
   "changelogIds": [
-    "2026-12-25-snowflake",
-    "2026-12-25-phone-rock",
-    "2026-12-25-small-fixes"
+    "2026-12-25-next-word",
+    "2026-12-25-cell-machines",
+    "2026-12-25-power-from-where"
   ]
 }

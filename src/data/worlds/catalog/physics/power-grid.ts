@@ -2,7 +2,7 @@ import type { WorldExperience } from '../../types'
 
 export default {
   id: 'power-grid',
-  publication: 'making',
+  publication: 'public',
   title: '插座里的电从哪来？',
   poster: '/assets/posters/power-grid.webp',
   posterMobile: '/assets/posters/mobile/power-grid.webp',

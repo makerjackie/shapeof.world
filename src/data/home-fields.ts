@@ -17,7 +17,7 @@ export const homeFields: readonly HomeField[] = [
   },
   {
     id: 'physics', categoryId: 'physics', title: { zh: '物理', en: 'Physics' },
-    worldIds: ['snowflake', 'light-speed', 'three-body', 'photon', 'rainbow'],
+    worldIds: ['snowflake', 'power-grid', 'light-speed', 'three-body', 'photon'],
   },
   {
     id: 'earth', categoryId: 'earth-climate', title: { zh: '地球', en: 'Earth' },
@@ -25,11 +25,15 @@ export const homeFields: readonly HomeField[] = [
   },
   {
     id: 'life', categoryId: 'life-body', title: { zh: '生命', en: 'Life' },
-    worldIds: ['eye', 'pond-drop', 'immune-battle', 'heartbeat', 'human-atlas'],
+    worldIds: ['cell-machines', 'eye', 'pond-drop', 'immune-battle', 'human-atlas'],
+  },
+  {
+    id: 'ai', categoryId: 'ai-ml', title: { zh: '人工智能', en: 'Artificial intelligence' },
+    worldIds: ['llm-inside', 'neural-playground', 'cnn-vision'],
   },
   {
     id: 'matter', categoryId: 'chem-materials', title: { zh: '机器与物质', en: 'Machines & matter' },
-    worldIds: ['euv-lithography', 'phone-elements', 'watch-movement', 'neural-playground', 'campfire'],
+    worldIds: ['euv-lithography', 'phone-elements', 'watch-movement', 'campfire', 'periodic-table'],
   },
   {
     id: 'math', categoryId: 'math-signals', title: { zh: '数学', en: 'Mathematics' },
