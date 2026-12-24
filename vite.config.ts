@@ -84,6 +84,11 @@ export default defineConfig(({ command }) => ({
     // the wasm and re-optimise mid-session, so the dev server serves it unbundled.
     exclude: ['@mujoco/mujoco'],
   },
+  build: {
+    // A world's data has to stay a file of its own. Vite writes small ones into the script as a
+    // data: address, and the site's security rules refuse to fetch those once it is live.
+    assetsInlineLimit: (file) => (/\.(?:json|bin|wasm|glb|gltf|csv|txt)$/u.test(file) ? false : undefined),
+  },
   environments: {
     client: { build: { manifest: true } },
     ssr: {

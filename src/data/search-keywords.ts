@@ -23,7 +23,7 @@ export const worldKeywords: Readonly<Record<string, string>> = {
   'follow-the-money': '钱 花钱 收入 工资 利润 税 经济 消费 供应链 人民币 GDP | money spending income wages profit tax economy supply chain GDP',
   'formula-bloom': '函数 三角函数 正弦 参数 水母 数学 数学之美 艺术 | function trigonometry sine parametric jellyfish math art generative',
   'fourth-dimension': '四维 四次元 4D 高维 维度 空间 超立方体 立方体 切面 投影 影子 几何 数学 立体几何 | 4D four dimensions higher dimensions tesseract hypercube cube slice cross section projection shadow geometry math flatland',
-  fourier: '傅里叶变换 傅立叶 正弦 三角函数 波 信号 频率 方波 圆 数学 高中数学 | Fourier transform sine trigonometry waves signal frequency square wave circles epicycles math',
+  fourier: '转圈 圆 齿轮 画画 一笔画 瑞鹤图 鹤 宋徽宗 潮汐 潮水 长笛 小提琴 音色 傅里叶变换 傅立叶 正弦 三角函数 波 信号 频率 方波 圆 数学 高中数学 | Fourier transform sine trigonometry waves signal frequency square wave circles epicycles math gears crane drawing tide predicting machine flute violin timbre Gibbs',
   frontscope: '天气 锋面 冷空气 暖空气 降雨 下雨 云 气温 气压 气象 地理 高中地理 | weather front cold front warm front rain clouds temperature pressure meteorology geography',
   'galaxy-collision': '银河系 星系 仙女座 宇宙 恒星 天文 潮汐尾 夜空 星空 碰撞 合并 未来 哈勃 盖亚 | galaxy Milky Way Andromeda universe stars astronomy tidal tails',
   'global-flight-network': '飞机 航班 航线 机场 航空 交通 枢纽 数据可视化 地图 | airplane plane flights airline airport aviation transport hubs data visualization map',

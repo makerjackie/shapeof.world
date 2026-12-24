@@ -31,8 +31,12 @@ for (const path of walk(clientRoot)) {
 
 for (const path of walk(assetsRoot)) {
   if (!/\.(?:css|js)$/u.test(path)) continue
-  const gzipBytes = gzipSync(readFileSync(path), { level: 9 }).byteLength
+  const source = readFileSync(path)
+  const gzipBytes = gzipSync(source, { level: 9 }).byteLength
   const name = relative(assetsRoot, path)
+  if (name.endsWith('.js') && /["'`]data:application\/(?:json|octet-stream|wasm);base64,[\w+/]{24}/u.test(source.toString('utf8'))) {
+    failures.push(`${name} carries a data file inside the script; the security rules block fetching it, so import it as a separate file`)
+  }
   compressedAssets.push({ name, gzipBytes })
 
   if (name.endsWith('.js') && gzipBytes > maxJavaScriptGzipBytes) {
