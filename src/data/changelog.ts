@@ -24,6 +24,16 @@ export type ChangelogRelease = {
 
 export const changelogReleases: readonly ChangelogRelease[] = [
   {
+    id: '2026-12-25-typhoon-wind',
+    date: '2026-12-25',
+    title: '飞进台风眼，听听哪里风最大',
+    titleEn: 'Fly into the eye and listen for the strongest wind',
+    body: '从太空看云带旋转，贴着白浪穿过眼墙，在风眼里抬头看一圈云墙。拖动测风点，听风声随位置变化。还可以切开台风看气流，换几种海温比较风速。',
+    bodyEn: 'Watch spiral bands turn from orbit, skim the whitecaps and look up from inside the eye. Drag a probe to hear how the wind changes, follow the air in a cutaway and compare winds at different sea temperatures.',
+    worldIds: ['typhoon-eye'],
+    majorUpdateWorldIds: ['typhoon-eye'],
+  },
+  {
     id: '2026-12-25-snowflake',
     date: '2026-12-25',
     title: '新世界：雪花为什么都是六个角？',

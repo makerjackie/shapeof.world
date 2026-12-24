@@ -1,32 +1,33 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { AirplaneTilt, ArrowCounterClockwise, Knife, Planet, ThermometerHot } from '@phosphor-icons/react'
+import { AirplaneTilt, ArrowCounterClockwise, Knife, Pause, Planet, Play, SpeakerHigh, SpeakerSlash, ThermometerHot, Wind } from '@phosphor-icons/react'
 import type { ExperienceControls } from '~/components/ExperienceShell'
 import { useArrivedFromShare, useIncomingShareState, useShareableState } from '~/components/experiences/useShareableState'
 import { Action, Hint, ModeBar, Tabs, Tool, Tools, Transport, WorldStage, WorldTitle } from '~/components/experiences/world-kit'
 import { useExperienceI18n } from '~/i18n/experience'
 import { readNumber, readOption } from '~/lib/share-state'
-import { getSiteBgmController, useSiteBgm } from '~/lib/site-bgm'
+import { useSiteBgm } from '~/lib/site-bgm'
 import { worldPrefersReducedMotion } from '~/lib/world-motion'
-import { flight, flightPace, flightStageAt, flightStages, flightStops, gradeFor, heatLoop, loopStages, loopStarts, megi, pressureFor, settledWind, waveHeight, windAt, type FlightStage, type LoopStage } from './model'
+import { flight, flightPace, flightStageAt, flightStages, flightStops, gradeFor, heatLoop, loopStages, loopStarts, megi, pressureFor, probeReach, probeStart, settledWind, waveHeight, windAt, type FlightStage, type LoopStage, type Probe } from './model'
 import { Scene, type Live, type ModeId } from './Scene'
 import { StormSound } from './sound'
+import { WindProbe, WindProfile } from './WindMap'
 import './styles/typhoon-eye.css'
 
-const modes = ['look', 'fly', 'cut', 'tune'] as const
+const modes = ['look', 'fly', 'wind', 'cut', 'tune'] as const
 const flightSeconds = 58, loopSeconds = 26
 
 const flightWords: Record<FlightStage, { tab: string; title: string; text: string }> = {
-  space: { tab: '高空', title: '从太空靠近', text: '云盘有一千多公里宽，却只有十几公里厚，薄得像一张唱片。' },
-  bands: { tab: '雨带', title: '穿过雨带', text: '云一条条绕着中心转。越往里，风越急。' },
+  space: { tab: '高空', title: '从太空靠近', text: '从太空看，云带沿着螺旋卷向中心。中间那一小点，就是我们要去的风眼。' },
+  bands: { tab: '雨带', title: '穿过雨带', text: '一阵暴雨过后，云缝里又透出亮光。越靠近中心，风越急。' },
   sea: { tab: '海面', title: '贴着海面飞', text: '浪有两三层楼高，浪尖被风撕碎，吹成一道道白沫。' },
-  wall: { tab: '眼墙', title: '撞进眼墙', text: '最狂的风在这里。空气转得太快，挤不进中心，只好贴着墙冲上天。' },
-  eye: { tab: '风眼', title: '进到风眼', text: '几公里外还是狂风，越往中间越静。高处的空气慢慢沉下来，变暖，云散了，露出蓝天。' },
+  wall: { tab: '眼墙', title: '穿过眼墙', text: '这里的风最强。暖湿空气沿着眼墙急速上升，水汽凝结成云，暴雨随之落下。' },
+  eye: { tab: '风眼', title: '进到风眼', text: '外面还在下暴雨，这里却能看见蓝天。风眼里的空气缓缓下沉，逐渐变暖，云也就散开了。' },
 }
 const loopWords: Record<LoopStage, { tab: string; title: string; text: string }> = {
-  sea: { tab: '海面', title: '从海里吸热', text: '风贴着暖海往里跑，一路带走水汽。海的热，就藏在水汽里。' },
-  wall: { tab: '眼墙', title: '冲上去，放出热', text: '空气越升越冷，水汽结成雨，把藏着的热放出来。热又推着空气往上冲，海面的风就更猛。' },
-  out: { tab: '云顶', title: '从顶上甩出去', text: '水汽用完了。又冷又干的空气从十几公里高处向四周散开，给后面的让路。' },
-  sink: { tab: '风眼', title: '在中心沉下来', text: '一小股空气沉进中心，越压越暖，云就散了。风眼的蓝天是这样来的。' },
+  sea: { tab: '海面', title: '从海里吸热', text: '在海面附近，空气一边旋转一边向中心靠拢，从暖海水中吸收热量和水汽。' },
+  wall: { tab: '眼墙', title: '沿着眼墙上升', text: '暖湿空气沿眼墙抬升，温度降低。水汽凝结成云滴，释放的热量又助推空气上升。' },
+  out: { tab: '云顶', title: '从云顶散开', text: '升到十几公里高处，空气又冷又干，沿着云顶向外流去。' },
+  sink: { tab: '风眼', title: '在中心沉下来', text: '再看风眼里的另一团空气。它缓慢下沉，受到压缩而变暖，云滴逐渐蒸发。' },
 }
 
 export function TyphoonEye({ controls }: { controls: ExperienceControls }) {
@@ -39,58 +40,75 @@ export function TyphoonEye({ controls }: { controls: ExperienceControls }) {
   const [loop, setLoop] = useState(() => readNumber(incoming, 'air', 0.04, { min: 0, max: 1 }))
   const [sea, setSea] = useState(() => readNumber(incoming, 'sea', megi.sea, { min: 20, max: 30 }))
   const [wind, setWind] = useState(() => readNumber(incoming, 'wind', megi.wind, { min: 8, max: 110 }))
-  const [playing, setPlaying] = useState(() => !calm && !arrived)
+  const [probe, setProbe] = useState<Probe>(() => ({
+    radius: readNumber(incoming, 'r', probeStart.radius, { min: 0, max: probeReach }),
+    angle: readNumber(incoming, 'a', probeStart.angle, { min: -Math.PI, max: Math.PI }),
+  }))
+  const [playing, setPlaying] = useState(() => !calm && (!arrived || mode === 'look' || mode === 'wind'))
   const [view, setView] = useState(0)
   const [trace, setTrace] = useState<number[]>([])
-  useShareableState({ state: { mode, ...(mode === 'fly' ? { at: Math.round(at * 200) / 200 } : mode === 'cut' ? { air: Math.round(loop * 200) / 200 } : mode === 'tune' ? { sea, wind: Math.round(wind) } : {}) } })
+  useShareableState({ state: { mode, ...(mode === 'fly' ? { at: Math.round(at * 1000) / 1000 } : mode === 'wind' ? { r: probe.radius, a: Number(probe.angle.toFixed(3)) } : mode === 'cut' ? { air: Math.round(loop * 1000) / 1000 } : mode === 'tune' ? { sea, wind: Math.round(wind) } : {}) } })
 
-  // The speaker button in the top bar also works for the storm.
-  const { muted } = useSiteBgm()
+  const activeMode = useRef(mode)
+  const live = useRef<Live>({ flight: at, loop, sea, wind, hours: 0, probe, playing, seek: 0 })
+  const told = useRef({ clock: 0, traced: 0 })
+  // Unlock only on a real gesture. The site preference is shared, but the
+  // sound here is entirely the storm, including at a selected, still view.
+  const { muted, toggleMuted } = useSiteBgm()
   const sound = useRef<StormSound | null>(null)
-  const quiet = useRef(muted)
-  useEffect(() => { quiet.current = muted; if (muted) sound.current?.setOn(false); else sound.current?.start() }, [muted])
-  useEffect(() => {
-    // Wind and rain take the place of the site's music while this world is open.
-    const music = getSiteBgmController()
-    const hush = () => { if (music.isActive()) music.yieldPlayback() }
-    hush()
-    return music.subscribe(hush)
-  }, [])
+  const unlocked = useRef(false)
+  const [pausedAudio, setPausedAudio] = useState(false)
+  const silence = muted || pausedAudio
   useEffect(() => {
     const player = sound.current = new StormSound()
-    const wake = () => { if (!quiet.current) { player.start(); player.prepare() } }
-    window.addEventListener('pointerup', wake); window.addEventListener('keydown', wake)
-    return () => { window.removeEventListener('pointerup', wake); window.removeEventListener('keydown', wake); player.dispose(); sound.current = null }
+    return () => { player.dispose(); sound.current = null }
   }, [])
+  useEffect(() => {
+    const player = sound.current!
+    const sync = () => {
+      if (silence || document.hidden) player.setOn(false)
+      else if (unlocked.current) { player.start(); player.prepare() }
+    }
+    const wake = () => { unlocked.current = true; sync() }
+    sync()
+    document.addEventListener('visibilitychange', sync)
+    window.addEventListener('pointerup', wake)
+    window.addEventListener('keydown', wake)
+    return () => {
+      document.removeEventListener('visibilitychange', sync)
+      window.removeEventListener('pointerup', wake)
+      window.removeEventListener('keydown', wake)
+    }
+  }, [silence])
 
-  const live = useRef<Live>({ flight: at, loop, sea, wind, hours: 0 })
-  /** Where a tapped stop or a dragged slider wants to be; the scene travels there. */
-  const goal = useRef<number | null>(null)
-  const told = useRef({ clock: 0, traced: 0 })
-
+  const run = (next: boolean) => {
+    live.current.playing = next
+    setPlaying(next)
+  }
   const enter = (next: ModeId) => {
     if (next === mode) return
+    activeMode.current = next
+    sound.current?.cancelShots()
     if (next === 'fly') { live.current.flight = 0; setAt(0) }
     if (next === 'cut') { live.current.loop = 0.04; setLoop(0.04) }
-    if (next === 'tune') { live.current.sea = megi.sea; live.current.wind = 20; live.current.hours = 0; told.current.traced = 0; setSea(megi.sea); setTrace([]) }
-    goal.current = null
-    setPlaying(!calm)
+    if (next === 'tune') {
+      Object.assign(live.current, { sea: megi.sea, wind: 20, hours: 0 })
+      told.current.traced = 0
+      setSea(megi.sea); setWind(20); setTrace([])
+    }
+    setPausedAudio(false)
+    run(!calm)
     setMode(next)
   }
 
   const onTick = useCallback((delta: number) => {
+    if (activeMode.current !== mode) return
     const now = live.current
-    if (mode === 'fly' || mode === 'cut') {
-      const key = mode === 'fly' ? 'flight' : 'loop'
-      if (goal.current !== null) {
-        const gap = goal.current - now[key]
-        const step = Math.max(Math.abs(gap) * 2.6, 0.03) * delta
-        if (Math.abs(gap) <= step) { now[key] = goal.current; goal.current = null } else now[key] += Math.sign(gap) * step
-      } else if (playing) {
-        const hurry = mode === 'fly' ? flightPace(now.flight) : 1
-        now[key] += (delta * hurry) / (mode === 'fly' ? flightSeconds : loopSeconds)
-        if (now[key] >= 1) { if (mode === 'fly') { now.flight = 1; setPlaying(false) } else now.loop = 0 }
-      }
+    if ((mode === 'fly' || mode === 'cut') && now.playing) {
+      if (mode === 'fly') {
+        now.flight += (delta * flightPace(now.flight)) / flightSeconds
+        if (now.flight >= 1) { now.flight = 1; now.playing = false; setAt(1); setPlaying(false) }
+      } else now.loop = (now.loop + delta / loopSeconds) % 1
     }
     const clock = told.current
     clock.clock += delta
@@ -102,30 +120,32 @@ export function TyphoonEye({ controls }: { controls: ExperienceControls }) {
       setWind(now.wind)
       if (now.hours >= clock.traced) { clock.traced += 3; setTrace(list => [...list, now.wind].slice(-81)) }
     }
-  }, [mode, playing])
+  }, [mode])
 
-  const jump = (value: number) => { goal.current = value; setPlaying(false) }
   const slide = (value: number) => {
-    setPlaying(false)
-    goal.current = value
-    if (mode === 'fly') setAt(value)
-    else { live.current.loop = value; goal.current = null; setLoop(value) }
+    sound.current?.cancelShots()
+    run(false)
+    setPausedAudio(false)
+    live.current.seek++
+    if (mode === 'fly') { live.current.flight = value; setAt(value) }
+    else { live.current.loop = value; setLoop(value) }
   }
   const play = () => {
-    if (mode === 'fly' && live.current.flight >= 0.995) { live.current.flight = 0; setAt(0); setView(count => count + 1) }
-    goal.current = null
-    setPlaying(value => !value)
+    if (mode === 'fly' && live.current.flight >= 0.999) slide(0)
+    setPausedAudio(playing)
+    run(!playing)
   }
-  const heat = (value: number) => { live.current.sea = value; setSea(value) }
+  const measure = (next: Probe) => { live.current.probe = next; setProbe(next) }
+  const heat = (value: number) => { live.current.sea = value; setSea(value); setPausedAudio(false); run(true) }
 
   const place = flight(at), stage = flightStageAt(at), air = heatLoop(loop)
   const settled = settledWind(sea)
-  const trend = wind < 10.8 ? 'gone' : settled > wind + 1.5 ? 'up' : settled < wind - 1.5 ? 'down' : 'even'
+  const trend = settled > wind + 1.5 ? 'up' : wind < 10.8 ? 'gone' : settled < wind - 1.5 ? 'down' : 'even'
   const trendWords = {
-    gone: { title: '台风散掉了', text: '海水太凉，雷雨云撑不起来，只剩零散的云。把海水调暖，它又会慢慢长起来。' },
-    up: { title: '台风在变强', text: '海水更暖，空气带走的水汽更多，放出的热也更多。风眼会越来越圆、越来越清楚。' },
-    down: { title: '台风在变弱', text: '海水变凉，水汽跟不上，风慢下来。眼墙先松开，风眼被云填上。' },
-    even: { title: '吃饱了，不再长', text: '海面给的热，刚好被风和海浪的摩擦耗掉。拖动滑块，给它换一片海。' },
+    gone: { title: '台风散掉了', text: '冷海水供给的水汽少，眼墙已经散开。试试把水温升回 29 °C。' },
+    up: { title: '台风在变强', text: '暖海水不断补充水汽。随着风速上升，原本分散的云团逐渐围出风眼。' },
+    down: { title: '台风在变弱', text: '海水变凉，供给的水汽减少。风速下降时，留意风眼怎样被云填满。' },
+    even: { title: '风速趋于稳定', text: '在这个模型里，风速已接近当前水温能维持的水平。换个水温，看它怎样变化。' },
   }[trend]
 
   return (
@@ -133,7 +153,7 @@ export function TyphoonEye({ controls }: { controls: ExperienceControls }) {
       <Scene mode={mode} live={live} view={view} sound={sound} onTick={onTick} />
 
       {mode === 'look' && (
-        <WorldTitle opening kicker={tx('台风鲇鱼 · 2010 年 10 月 17 日')} title={tx('飞进台风眼')} text={tx('最狂的风，绕着一个安静的圆孔打转。穿过那堵云墙，就能看见蓝天。戴上耳机，更像在里面。')}>
+        <WorldTitle opening kicker={tx('台风鲇鱼 · 2010 年 10 月 17 日')} title={tx('飞进台风眼')} text={tx('从太空俯冲到海面，穿过风最强的那圈云，抬头看看风眼里的天空。')}>
           <Action primary icon={AirplaneTilt} onClick={() => enter('fly')}>{tx('飞进去')}</Action>
         </WorldTitle>
       )}
@@ -149,8 +169,26 @@ export function TyphoonEye({ controls }: { controls: ExperienceControls }) {
                 : place.height < 1 ? [tx('飞行高度'), Math.round(place.height * 100) * 10, tx('米')] : [tx('飞行高度'), place.height < 10 ? place.height.toFixed(1) : Math.round(place.height), tx('公里')],
             ]} />
           </WorldTitle>
-          <Tabs label={tx('飞到哪里')} value={stage} onChange={id => jump(flightStops[id])} tabs={flightStages.map(id => ({ id, label: tx(flightWords[id].tab) }))} />
-          <Transport label={tx('飞行进度')} value={at} onChange={slide} playing={playing} onPlay={play} playLabel={playing ? tx('暂停') : tx('继续飞')} start={tx('太空')} end={tx('风眼')} />
+          <Tabs label={tx('飞到哪里')} value={stage} onChange={id => slide(flightStops[id])} tabs={flightStages.map(id => ({ id, label: tx(flightWords[id].tab) }))} />
+          <Transport label={tx('飞行进度')} value={at} onChange={slide} playing={playing} onPlay={play} playLabel={playing ? tx('暂停') : at >= 0.999 ? tx('重新飞行') : tx('继续飞')} start={tx('太空')} end={tx('风眼')} />
+        </>
+      )}
+
+      {mode === 'wind' && (
+        <>
+          <WindProbe probe={probe} unit={tx('米/秒')} onMove={measure} />
+          <WorldTitle title={tx('哪里风最大？')} text={tx('拖动测点，比较不同位置的海面风速。橙色流线标出风速较高的区域。')}>
+            <Facts items={[
+              [tx('模拟风速'), Math.round(windAt(probe.radius)), tx('米/秒')],
+              [tx('换算时速'), Math.round(windAt(probe.radius) * 3.6), tx('公里/时')],
+            ]} />
+            <WindProfile radius={probe.radius} />
+          </WorldTitle>
+          <Tabs label={tx('测风位置')} value={probe.radius < 8 ? 'eye' : probe.radius < 22 ? 'wall' : 'outer'}
+            onChange={id => measure({ ...probe, radius: id === 'eye' ? 0 : id === 'wall' ? megi.windRadius : 54 })}
+            tabs={[{ id: 'eye', label: tx('风眼中心') }, { id: 'wall', label: tx('眼墙') }, { id: 'outer', label: tx('外围雨带') }]} />
+          <Transport label={tx('距中心的距离')} value={probe.radius} min={0} max={probeReach} step={0.5}
+            onChange={radius => measure({ ...probe, radius })} start={tx('离中心')} readout={`${probe.radius} ${tx('公里')}`} />
         </>
       )}
 
@@ -163,7 +201,7 @@ export function TyphoonEye({ controls }: { controls: ExperienceControls }) {
               [tx('高度'), air.height < 10 ? air.height.toFixed(1) : Math.round(air.height), tx('公里')],
             ]} />
           </WorldTitle>
-          <Tabs label={tx('空气走到哪里')} value={air.stage} onChange={id => jump(loopStarts[id])} tabs={loopStages.map(id => ({ id, label: tx(loopWords[id].tab) }))} />
+          <Tabs label={tx('空气走到哪里')} value={air.stage} onChange={id => slide(loopStarts[id])} tabs={loopStages.map(id => ({ id, label: tx(loopWords[id].tab) }))} />
           <Transport label={tx('跟着一团空气走')} value={loop} onChange={slide} playing={playing} onPlay={play} playLabel={playing ? tx('暂停') : tx('继续走')} start={tx('跟着一团空气走')} note={tx('高度放大 3 倍 · 橙色暖，蓝色冷')} />
         </>
       )}
@@ -175,20 +213,32 @@ export function TyphoonEye({ controls }: { controls: ExperienceControls }) {
               [tx(gradeFor(wind)), Math.round(wind), tx('米/秒')],
               [tx('中心气压'), Math.round(pressureFor(wind)), tx('百帕')],
             ]} />
-            <Trace values={trace} label={tx('最近十天的风速')} />
+            <Trace values={trace} label={tx('风速变化')} timeUnit={tx('小时')} />
           </WorldTitle>
-          <Transport label={tx('海水温度')} value={sea} min={20} max={30} step={0.1} onChange={heat} start={tx('海水温度')} readout={`${sea.toFixed(1)} °C`} note={tx('画面里 1 秒约等于半天')} />
+          <Tabs label={tx('对比海温')} value={String(sea)} onChange={value => heat(Number(value))}
+            tabs={[22, 26.5, 29, 30].map(t => ({ id: String(t), label: `${t} °C` }))} />
+          <Transport label={tx('海水温度')} playing={playing} onPlay={play} playLabel={playing ? tx('暂停') : tx('继续模拟')} value={sea} min={20} max={30} step={0.1} onChange={heat} start={tx('海水温度')} readout={`${sea.toFixed(1)} °C`} note={tx('画面里 1 秒约等于半天')} />
         </>
       )}
 
       <ModeBar label={tx('选择体验')} value={mode} onChange={enter} modes={[
         { id: 'look', label: tx('俯瞰'), icon: Planet },
         { id: 'fly', label: tx('飞进去'), icon: AirplaneTilt },
+        { id: 'wind', label: tx('测风'), icon: Wind },
         { id: 'cut', label: tx('切开'), icon: Knife },
         { id: 'tune', label: tx('调海温'), icon: ThermometerHot },
       ]} />
-      <Hint>{mode === 'fly' ? tx('拖动，朝四周看') : tx('拖动旋转 · 滚轮或双指缩放')}</Hint>
-      <Tools><Tool icon={ArrowCounterClockwise} label={tx('视角复位')} onClick={() => setView(count => count + 1)} /></Tools>
+      <Hint>{mode === 'wind' ? tx('拖动测点 · 听风声变化') : mode === 'fly' ? tx('拖动，朝四周看') : tx('拖动旋转 · 滚轮或双指缩放')}</Hint>
+      <Tools>
+        {mode === 'look' && <Tool icon={playing ? Pause : Play} label={playing ? tx('暂停云层运动') : tx('继续云层运动')} onClick={play} />}
+        <Tool icon={muted ? SpeakerSlash : SpeakerHigh} label={muted ? tx('打开风雨声') : tx('关闭风雨声')} onClick={() => {
+          unlocked.current = true
+          if (muted) setPausedAudio(false)
+          toggleMuted()
+        }} />
+        <Tool icon={ArrowCounterClockwise} label={mode === 'wind' ? tx('测点复位') : tx('视角复位')}
+          onClick={() => mode === 'wind' ? measure(probeStart) : setView(count => count + 1)} />
+      </Tools>
     </WorldStage>
   )
 }
@@ -201,14 +251,21 @@ function Facts({ items }: { items: Array<[string, string | number, string]> }) {
   )
 }
 
-/** Wind over the last ten days, 0 to 100 m/s. */
-function Trace({ values, label }: { values: number[]; label: string }) {
-  if (values.length < 3) return null
-  const points = values.map((value, i) => `${((i + 80 - values.length + 1) / 80) * 200},${44 - value * 0.42}`)
+/** A sample every three simulated hours. Keep up to ten days. */
+function Trace({ values, label, timeUnit }: { values: number[]; label: string; timeUnit: string }) {
+  const hours = Math.max(0, (values.length - 1) * 3)
+  const points = values.map((wind, index) => `${index / Math.max(values.length - 1, 1) * 214},${52 - wind * 0.46}`)
   return (
     <figure className="typhoon-trace">
-      <svg viewBox="0 0 200 46" role="img" aria-label={label}><path d="M0 44H200" /><polyline points={points.join(' ')} /></svg>
-      <figcaption>{label}</figcaption>
+      <svg viewBox="0 0 214 54" role="img" aria-label={label}>
+        <path d="M0 6H214 M0 29H214 M0 52H214" />
+        {values.length > 1 && <>
+          <polygon points={`0,52 ${points.join(' ')} 214,52`} />
+          <polyline points={points.join(' ')} />
+          <circle cx="214" cy={52 - values[values.length - 1] * 0.46} r="3" />
+        </>}
+      </svg>
+      <figcaption>{label} · {hours} {timeUnit}</figcaption>
     </figure>
   )
 }
