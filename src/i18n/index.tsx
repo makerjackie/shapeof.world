@@ -276,7 +276,7 @@ export const messages: Record<Locale, Record<string, string>> = {
     'experience.archived.title': 'This world is preserved in the archive.',
     'experience.archived.body': 'Its original record and sources remain available, but the retired interactive renderer is no longer loaded.',
     'experience.error.title': 'This world needs another attempt.',
-    'experience.error.body': 'The interactive layer did not finish loading. The poster is still real; reload when your connection is ready.',
+    'experience.error.body': 'It did not finish loading, most likely a slow connection. Trying again usually works.',
     'experience.start.label': 'Your field note',
     'experience.start.action': 'Begin exploration',
     'experience.start.hint': 'The model is real. The route through it is yours.',
@@ -590,7 +590,7 @@ export const messages: Record<Locale, Record<string, string>> = {
     'experience.archived.title': '这个世界已保存在档案中。',
     'experience.archived.body': '它的原始记录和来源仍可查看，但已退役的互动渲染器不会再加载。',
     'experience.error.title': '这个世界需要再打开一次。',
-    'experience.error.body': '互动层没有完成加载。海报仍来自真实内容；网络准备好后请重新加载。',
+    'experience.error.body': '没有加载完，多半是网络慢。再试一次通常就好。',
     'experience.start.label': '你的田野笔记',
     'experience.start.action': '开始探索',
     'experience.start.hint': '模型是真实的，穿过它的路线由你决定。',
@@ -670,7 +670,8 @@ export function formatMessage(
   key: string,
   values: Record<string, string | number> = {},
 ): string {
-  let result = messages[locale][key] ?? messages.en[key] ?? key
+  const one = values.value === 1 ? messages[locale][`${key}.one`] : undefined
+  let result = one ?? messages[locale][key] ?? messages.en[key] ?? key
   Object.entries(values).forEach(([name, value]) => {
     result = result.replaceAll(`{${name}}`, String(value))
   })

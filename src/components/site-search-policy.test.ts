@@ -24,7 +24,7 @@ describe('site search policy', () => {
 
   it('loads the existing public search index only through the shared artifact path', () => {
     expect(source).toContain('useWorldSearchIndex(locale, open)')
-    expect(source).toContain('worldMatchesSearch(document.world, normalizedQuery)')
+    expect(source).toContain('searchWorlds(currentIndex, normalizedQuery)')
     expect(source).not.toContain('worldSummaries as worlds')
   })
 
