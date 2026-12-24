@@ -9,8 +9,8 @@ export const HYPO = new T.Vector3(0, -DEEP, Z1)
 export const TOWN_Z = 15.5, RAIL_Z = 28.5, TOWN_R = 8.4, TOWN_Y = 0.42
 /** Direction to the lamp over the table, the same as in tools/land.mjs. */
 export const LAMP = new T.Vector3(-0.62, 0.62, -0.34).normalize()
-/** Ground displacement is drawn this many kilometres per centimetre: 25,000 times larger. */
-export const LARGER = 0.25
+/** Ground displacement is drawn this many kilometres per centimetre: 20,000 times larger. */
+export const LARGER = 0.2
 
 export const world = {
   uPush: { value: 0 }, uSlip: { value: 0 }, uOpen: { value: 0 },
@@ -33,7 +33,7 @@ const vec3 HYPO = vec3(${f(HYPO.x)}, ${f(HYPO.y)}, ${f(HYPO.z)});
 // Bending of a stuck fault: an arctangent, sharper with depth, where the rock creeps on (Savage and Burford 1973).
 float lean(vec3 p) { return atan(p.x / (10. * clamp(1. + min(p.y, 0.) / 19., .03, 1.))) / 3.14159265; }
 float swell(float t) { float a = max(t, 0.) / ${f(0.4 * LASTS)}; return pow(max(a, 1e-4), 1.253) * exp(1.253 * (1. - a)); }
-vec2 train(float t, float seed) { vec2 s = vec2(0.); ${BEATS.slice(0, 4).map((b, i) => { const w = 6.2832 * b, a = (b ** -0.5 * 0.62) / 2.35 / w; return `{ float p = ${f(w)} * t + ${f(PHASE[i])} * (1. + seed); s += ${f(a)} * vec2(sin(p), cos(p * .93 + ${i}.)); }` }).join(' ')} return s * swell(t) * smoothstep(0., .5, t); }
+vec2 train(float t, float seed) { vec2 s = vec2(0.); ${BEATS.slice(1, 5).map((b, i) => { const w = 6.2832 * b, a = (b ** -0.5 * 0.62) / 2.35 / w; return `{ float p = ${f(w)} * t + ${f(PHASE[i + 1])} * (1. + seed); s += ${f(a)} * vec2(sin(p), cos(p * .93 + ${i}.)); }` }).join(' ')} return s * swell(t) * smoothstep(0., .5, t); }
 float strong(vec3 p) { float r = length(vec2(p.x, 5.3)); return uPower * exp(-.8708 * log(r) - .00344 * (r - 1.)); }
 vec3 quake(vec3 p) {
   if (uT < 0.) return vec3(0.);
@@ -54,7 +54,7 @@ vec3 rings(vec3 p) {
   float r = distance(p, HYPO), fast = uT * ${f(VP)} - r, slow = uT * ${f(VS)} - r, near = 1. / (1. + r * .012);
   vec3 c = vec3(1., .86, .5) * (exp(-fast * fast / .32) * 2.6 + step(0., fast) * exp(-fast * .3) * .34) * near;
   float beat = .55 + .45 * sin(slow * 1.9);
-  c += vec3(1., .16, .05) * (exp(-slow * slow / .7) * 4.6 + step(0., slow) * exp(-slow * .1) * beat * .85) * near;
+  c += vec3(1., .13, .035) * (exp(-slow * slow / .7) * 4.6 + step(0., slow) * exp(-slow * .1) * beat * .85) * near;
   return c * smoothstep(0., .4, uT);
 }
 `

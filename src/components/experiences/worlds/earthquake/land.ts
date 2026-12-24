@@ -42,7 +42,7 @@ function surface(map: Map) {
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(p), 3)); g.setAttribute('side', new T.BufferAttribute(new Float32Array(side), 1)); g.setIndex(new T.BufferAttribute(new Uint32Array(index), 1))
   return new T.Mesh(g, paint(/* glsl */`attribute float side; varying vec3 vP, vW; varying float vSlope; ${MOVE} ${LEVEL}
 void main() { vP = position; vP.y = level(position); vec3 a = vP; vW = move(a, side); vec3 e = move(a + vec3(.3, 0., .3), side); vSlope = (e.y - vW.y) / .42; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.); }`, /* glsl */`precision highp float;
-varying vec3 vP, vW; varying float vSlope; uniform float uT, uTown; const vec3 HYPO = vec3(0., -11., 35.); ${NOISE} ${RINGS} ${LIT} ${ROCK} ${SHADOW}
+varying vec3 vP, vW; varying float vSlope; uniform float uT, uTown, uPush, uSlip; const vec3 HYPO = vec3(0., -11., 35.); ${NOISE} ${RINGS} ${LIT} ${ROCK} ${SHADOW}
 float line(float v, float w) { float d = max(fwidth(v), 1e-4); return smoothstep(w + d, w, abs(v)); }
 void main() {
   vec2 uv = mapAt(vP.xz); vec3 a = pow(texture2D(uColor, uv).rgb, vec3(2.2)), l = texture2D(uLight, uv).rgb; float sun = l.r * l.r, sky = l.g, water = smoothstep(.45, .55, l.b), gold = l.b < .47 ? l.b * 2.2 : 0.;
@@ -62,7 +62,9 @@ void main() {
   if (water > 0.) { vec2 w = vP.xz * 2.6; float n = value2(w + uTime * .22) - value2(w + 9. - uTime * .17); vec3 m = normalize(vec3(n * .16 - vSlope * .5, 1., (value2(w.yx - uTime * .2) - .5) * .16)); float s = pow(clamp(dot(reflect(-LAMP, m), look), 0., 1.), 60.); c += water * (lamp() * s * .5 * sun + room() * pow(clamp(1. - look.y, 0., 1.), 3.) * .35); }
   c = mix(c, vec3(1.5, .96, .34) * (.25 + sun * .9 + .16 * sky) * (1. - uDim * .6), gold);
   // Straight lines laid across the fault before anything moved.
-  float z = abs(fract((vP.z + 35.) / 7. - .5) - .5) * 7.; float lay = uLines * smoothstep(.09 + fwidth(vP.z), .09, z) * (1. - town); c = mix(c, vec3(1.9, 1.2, .42) * (.5 + .6 * sky), lay * .92);
+  float z = abs(fract((vP.z + 35.) / 7. - .5) - .5) * 7.; float lay = uLines * smoothstep(.1 + fwidth(vP.z), .1, z) * (1. - town), tense = clamp((uPush - uSlip) / 13. * 100. / (vP.x * vP.x + 100.), 0., 1.2);
+  // Load in the rock, strongest near the fault, warms the lines and the ground.
+  c = mix(c, c * vec3(1.9, .62, .4), uLines * tense * .55); c = mix(c, mix(vec3(1.9, 1.2, .42), vec3(4.2, .62, .14), smoothstep(.12, .95, tense)) * (.5 + .6 * sky), lay * .94);
   float crack = abs(vP.x + (value2(vec2(vP.z * 1.2, 2.)) - .5) * .5); c *= 1. - .5 * uScar * smoothstep(.5, .1, crack) ; c += vec3(1.9, 1.1, .32) * uScar * smoothstep(.17, .06, crack) * (.42 + sun) + vec3(5., 1.1, .2) * uHot * smoothstep(.6, .0, crack);
   // The ring inside which the slow wave wins.
   float ring = distance(vP.xz, HYPO.xz); c += uBlind * vec3(1.5, .34, .14) * (smoothstep(.16 + fwidth(ring), .16, abs(ring - 20.8)) * .8 + step(ring, 20.8) * .035 * (1. + step(.5, fract((vP.x + vP.z) * .5)))) * (1. - town * .6);
