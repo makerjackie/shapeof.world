@@ -101,7 +101,7 @@ export function CellDivision({ controls }: { controls: ExperienceControls }) {
 
   function ropeView() {
     const { phase, left, news, fresh, skipped, alone, a, b, odd, waited } = seen, r = theatre.current?.round, all = ui.loose === 46
-    const say: Say = phase === 'done' ? (skipped && a !== 46 ? { title: '左边 {a} 条，右边 {b} 条', text: '两份都被带到了同一边：{odd} 号。这样的细胞大多就此停住，或者死掉。健康的细胞大约分一百次才错一次。' } : skipped ? { title: '这回碰巧对了', text: '没抓牢就硬分，两份各去哪边全凭运气。再来一次，未必还这么走运。' } : all ? { title: '全抓齐了，用了 {n} 分钟', text: '录像里的那个细胞用了 16 分钟。它有几千根绳子，可没有一根看得见。' } : { title: '两边各 46 条，一条不差', text: '你等的那一下，每个细胞都会等。只要还有一条没抓牢，它就不分。' })
+    const say: Say = phase === 'done' ? (skipped && odd ? { title: '左边 {a} 条，右边 {b} 条', text: '两份都被带到了同一边：{odd} 号。这样的细胞大多就此停住，或者死掉。健康的细胞大约分一百次才错一次。' } : skipped ? { title: '这回碰巧对了', text: '没抓牢就硬分，两份各去哪边全凭运气。再来一次，未必还这么走运。' } : all ? { title: '全抓齐了，用了 {n} 分钟', text: '录像里的那个细胞用了 16 分钟。它有几千根绳子，可没有一根看得见。' } : { title: '两边各 46 条，一条不差', text: '你等的那一下，每个细胞都会等。只要还有一条没抓牢，它就不分。' })
       : phase === 'split' ? (skipped ? { title: '没等它，就这么分了', text: '没抓牢的那条，两份还在一起。看它们去了哪边。' } : { title: '46 对，一起松手', text: '粘着两份的胶，一两分钟里全被剪断。' })
         : phase === 'set' ? { title: '全都绷紧了', text: '最后一个钩子也不喊停了。真的细胞还要再等几分钟，这里快进。' }
           : alone ? { title: '细胞自己来，全靠瞎摸', text: '绳子长出去，扑空，断回来，再换个方向。没有谁在指挥，撞上了才算数。' }
@@ -126,7 +126,7 @@ export function CellDivision({ controls }: { controls: ExperienceControls }) {
   }
 
   function countView() {
-    const two = ui.set === 'two', round = theatre.current?.round?.phase === 'done' && two, off = round && seen.a !== 46
+    const two = ui.set === 'two', round = theatre.current?.round?.phase === 'done' && two, off = round && seen.odd !== ''
     const say: Say = !two ? { title: '46 条，两两成对', text: '一半来自妈妈，一半来自爸爸。每条都已经抄好了第二份，在腰上粘着，所以看着像个 X。' }
       : off ? { title: '左边 {a} 条，右边 {b} 条', text: '错的是 {odd} 号。同样的事要是出在卵子或精子形成时，又正好是 21 号，孩子就会多一条 21 号染色体，这就是唐氏综合征。' }
         : { title: '左右两边，一模一样', text: '从最长的 1 号到最短的 21 号，各两条，外加两条 X。两米长的 DNA，一边一份。' }

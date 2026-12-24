@@ -24,7 +24,7 @@ export class Yarn {
   readonly group = new T.Group()
   readonly beads = floats(WIDE, 92); private sides = floats(WIDE, 92); private marks = floats(92, 2)
   /** 0 a loose ball of thread, 1 packed. */
-  readonly own = { uBeads: { value: this.beads.texture }, uSides: { value: this.sides.texture }, uMarks: { value: this.marks.texture }, uSkin: { value: skin() }, uPack: { value: 1 }, uSwell: { value: 1 }, uPick: { value: -1 }, uDim: { value: 0 } }
+  readonly own = { uBeads: { value: this.beads.texture }, uSides: { value: this.sides.texture }, uMarks: { value: this.marks.texture }, uSkin: { value: skin() }, uPack: { value: 1 }, uSwell: { value: 1 }, uDim: { value: 0 } }
   readonly chains: Chain[]
   private normals: Float32Array; private things: { dispose(): void }[] = []
   /** Where each chromosome is, and which are to be marked out. */
@@ -38,7 +38,7 @@ export class Yarn {
     const about = new Float32Array(92 * 4), hue = new Float32Array(92 * 3), c = new T.Color(); chains.forEach((n, i) => { about.set([i, n.count, n.waist, n.chromosome * 7.13 % 6.28], i * 4); dye(n.kind, c); hue.set([c.r, c.g, c.b], i * 3) })
     tube.setAttribute('aChain', new T.InstancedBufferAttribute(about, 4)); tube.setAttribute('aHue', new T.InstancedBufferAttribute(hue, 3))
     const look = new T.ShaderMaterial({ glslVersion: T.GLSL3, uniforms: { ...lens, ...this.own }, vertexShader: /* glsl */`${optics}
-in vec4 aChain; in vec3 aHue; uniform sampler2D uBeads, uSides, uSkin; uniform float uPack, uSwell; out vec3 vN, vAt, vHue, vT, vB; out vec2 vSkin; out float vShare, vRow, vNear;
+in vec4 aChain; in vec3 aHue; uniform sampler2D uBeads, uSides, uSkin; uniform float uPack, uSwell; out vec3 vN, vAt, vHue, vT, vB; out vec2 vSkin; out float vShare, vRow, vNear, vMine;
 vec3 bead(float i) { return texelFetch(uBeads, ivec2(int(clamp(i, 0., aChain.y - 1.)), int(aChain.x)), 0).xyz; }
 vec3 side(float i) { return texelFetch(uSides, ivec2(int(clamp(i, 0., aChain.y - 1.)), int(aChain.x)), 0).xyz; }
 vec3 spine(float u) {
@@ -59,8 +59,8 @@ void main() {
   float cap = position.z, angle = position.y * 6.28318; r *= waist * sqrt(max(0., 1. - cap * cap)); p += t * cap * mix(.10, .33, uPack) * uSwell;
   vec2 skin = vec2(u * .25 + aChain.x * .37 + cap * .15, position.y + aChain.x * .21); float bump = textureLod(uSkin, skin, 1.).r; vec3 out0 = s * cos(angle) + b * sin(angle);
   p += out0 * (r + (bump - .45) * .12 * uPack * (1. - cap * cap) * uSwell); vec4 at = modelViewMatrix * vec4(p, 1.);
-  vN = normalMatrix * normalize(out0 * max(.02, sqrt(1. - cap * cap)) + t * cap); vT = normalMatrix * t; vB = normalMatrix * cross(out0, t); vAt = at.xyz; vHue = aHue; vSkin = skin; vShare = u / (n - 1.); vRow = aChain.x; vNear = near; gl_Position = projectionMatrix * at;
-}`, fragmentShader: /* glsl */`uniform sampler2D uSkin; uniform float uPack, uPick, uDim; in vec3 vN, vAt, vHue, vT, vB; in vec2 vSkin; in float vShare, vRow, vNear; out vec4 oColour;
+  vN = normalMatrix * normalize(out0 * max(.02, sqrt(1. - cap * cap)) + t * cap); vT = normalMatrix * t; vB = normalMatrix * cross(out0, t); vAt = at.xyz; vHue = aHue; vSkin = skin; vShare = u / (n - 1.); vRow = aChain.x; vNear = near; vMine = texelFetch(uBeads, ivec2(0, int(aChain.x)), 0).w; gl_Position = projectionMatrix * at;
+}`, fragmentShader: /* glsl */`uniform sampler2D uSkin; uniform float uPack, uDim; in vec3 vN, vAt, vHue, vT, vB; in vec2 vSkin; in float vShare, vRow, vNear, vMine; out vec4 oColour;
 void main() {
   vec3 bump = texture(uSkin, vSkin).rgb, n = normalize(vN), v = normalize(-vAt); vec2 g = (bump.gb - .5) * 2.; n = normalize(n - (normalize(vT) * g.x + normalize(vB) * g.y) * mix(.25, .95, uPack));
   float nv = clamp(dot(n, v), 0., 1.), key = clamp(dot(n, normalize(vec3(-.45, .75, .5))) * .62 + .38, 0., 1.), back = clamp(dot(n, normalize(vec3(.7, .25, -.75))), 0., 1.), high = pow(clamp(dot(n, normalize(vec3(-.35, .8, 1.1))), 0., 1.), 26.);
@@ -70,7 +70,8 @@ void main() {
   lit += rim * vec3(.62, .72, 1.05) * .55 + back * rim * vec3(1., .75, .6) * .8 + high * vec3(1., .86, .78) * .26 * deep;
   // The thread itself is paler than the packed rod.
   lit = mix(lit * 1.25 + vHue * .05, lit, uPack);
-  float mine = uPick < 0. ? 1. : step(abs(floor(vRow * .5) - uPick), .25); lit *= mix(1. - uDim * .72, 1., mine);
+  // Those that are already in place step back a little while others are still to be caught.
+  lit = mix(lit, mix(vec3(dot(lit, vec3(.3, .5, .2))) * vec3(.62, .62, .95), lit, .55) * .55, uDim * (1. - vMine)); lit *= 1. + uDim * vMine * .22;
   oColour = vec4(lit, 1.);
 }` })
     const mesh = new T.Mesh(tube, look); mesh.frustumCulled = false; this.group.add(mesh); this.things.push(tube, look)
@@ -78,16 +79,16 @@ void main() {
     // Hooks: a small plate on the outside of each waist. Red while nothing holds it, pale gold once it is pulled tight.
     const plate = new T.SphereGeometry(1, 16, 12), hook = new T.InstancedBufferGeometry(); hook.setIndex(plate.index); hook.setAttribute('position', plate.getAttribute('position')); hook.instanceCount = 92; hook.setAttribute('aId', new T.InstancedBufferAttribute(new Float32Array(92).map((_, i) => i), 1))
     const seen = new T.ShaderMaterial({ glslVersion: T.GLSL3, uniforms: { ...lens, ...this.own }, vertexShader: /* glsl */`${optics} in float aId; uniform sampler2D uMarks; uniform float uPack; out vec3 vN; out float vState, vRow;
-void main() { vec4 a = texelFetch(uMarks, ivec2(int(aId), 0), 0), b = texelFetch(uMarks, ivec2(int(aId), 1), 0); vec3 d = normalize(b.xyz), e = normalize(cross(d, vec3(.13, .9, .3))), g = cross(d, e); vec3 p = position * vec3(.25, .25, .11) * smoothstep(.45, .95, uPack) * (1. + .35 * step(a.w, .5)); vec4 at = modelViewMatrix * vec4(a.xyz + e * p.x + g * p.y + d * p.z, 1.); vN = normalMatrix * normalize(e * position.x + g * position.y + d * position.z * 2.); vState = b.w; vRow = aId; gl_Position = projectionMatrix * at; }`, fragmentShader: /* glsl */`uniform float uPick, uDim, uTime; in vec3 vN; in float vState, vRow; out vec4 oColour;
-void main() { float l = .55 + .45 * clamp(normalize(vN).z, 0., 1.), beat = .8 + .2 * sin(uTime * 5. + vRow); vec3 c = vState < .5 ? vec3(2.6, .22, .16) * beat : mix(vec3(1.9, .62, .18), vec3(1.55, 1.42, .82), clamp(vState - 1., 0., 1.)); float mine = uPick < 0. ? 1. : step(abs(floor(vRow * .5) - uPick), .25); oColour = vec4(c * l * mix(1. - uDim * .72, 1., mine), 1.); }` })
+void main() { vec4 a = texelFetch(uMarks, ivec2(int(aId), 0), 0), b = texelFetch(uMarks, ivec2(int(aId), 1), 0); vec3 d = normalize(b.xyz), e = normalize(cross(d, vec3(.13, .9, .3))), g = cross(d, e); vec3 p = position * vec3(.25, .25, .11) * smoothstep(.45, .95, uPack) * (1. + .35 * step(a.w, .5)); vec4 at = modelViewMatrix * vec4(a.xyz + e * p.x + g * p.y + d * p.z, 1.); vN = normalMatrix * normalize(e * position.x + g * position.y + d * position.z * 2.); vState = b.w; vRow = aId; gl_Position = projectionMatrix * at; }`, fragmentShader: /* glsl */`uniform float uTime; in vec3 vN; in float vState, vRow; out vec4 oColour;
+void main() { float l = .55 + .45 * clamp(normalize(vN).z, 0., 1.), beat = .8 + .2 * sin(uTime * 5. + vRow); vec3 c = vState < .5 ? vec3(2.6, .22, .16) * beat : mix(vec3(1.9, .62, .18), vec3(1.55, 1.42, .82), clamp(vState - 1., 0., 1.)); oColour = vec4(c * l, 1.); }` })
     const hooks = new T.Mesh(hook, seen); hooks.frustumCulled = false; this.group.add(hooks); this.things.push(plate, hook, seen)
   }
 
   /** Lays the threads where the moment says. */
-  set(m: Moment) {
+  set(m: Moment, mine?: ReadonlySet<number>) {
     const { chains, normals, beads, sides, marks } = this, { at } = m
     for (let i = 0; i < 92; i++) {
-      const c = chains[i], o = i * WIDE * 4; for (let k = 0; k < c.count; k++) { const j = (c.start + k) * 3, q = o + k * 4; beads.data[q] = at[j]; beads.data[q + 1] = at[j + 1]; beads.data[q + 2] = at[j + 2] }
+      const c = chains[i], o = i * WIDE * 4; beads.data[o + 3] = mine?.has(c.chromosome) ? 1 : 0; for (let k = 0; k < c.count; k++) { const j = (c.start + k) * 3, q = o + k * 4; beads.data[q] = at[j]; beads.data[q + 1] = at[j + 1]; beads.data[q + 2] = at[j + 2] }
       // The side of the thread is carried along it, and kept from one moment to the next, so that the skin does not swim.
       const w = c.waist, dir = (k: number) => { const a = Math.max(0, k - 1), b = Math.min(c.count - 1, k + 1), x = beads.data[o + b * 4] - beads.data[o + a * 4], y = beads.data[o + b * 4 + 1] - beads.data[o + a * 4 + 1], z = beads.data[o + b * 4 + 2] - beads.data[o + a * 4 + 2], n = Math.hypot(x, y, z) || 1; return [x / n, y / n, z / n] }
       const put = (k: number, from: number[]) => { const t = dir(k), d = from[0] * t[0] + from[1] * t[1] + from[2] * t[2]; let x = from[0] - t[0] * d, y = from[1] - t[1] * d, z = from[2] - t[2] * d, n = Math.hypot(x, y, z); if (n < 0.05) { x = t[1]; y = -t[0]; z = 0.01; n = Math.hypot(x, y, z) } const r = [x / n, y / n, z / n], q = o + k * 4; sides.data[q] = r[0]; sides.data[q + 1] = r[1]; sides.data[q + 2] = r[2]; return r }

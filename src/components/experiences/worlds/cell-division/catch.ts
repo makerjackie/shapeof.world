@@ -26,7 +26,7 @@ export class Round {
     if (loose === 1) pool.sort((a, b) => Math.abs((a >> 1) - 6 - (seed % 5)) - Math.abs((b >> 1) - 6 - (seed % 5)))
     this.strays = pool.slice(0, loose); this.begun = cell.time
     this.strays.forEach((c, n) => {
-      cell.untie(c * 2); cell.untie(c * 2 + 1); const turn = loose === 1 ? 0.55 : 0.2 + (n + 0.5) / loose * Math.PI * (loose > 12 ? 2 : 0.86), r = loose > 12 ? 3.2 + rand() * 3.4 : 5.9 + rand() * 0.5, x = loose === 1 ? (seed % 2 ? 2.7 : -2.7) : (n % 2 ? 1 : -1) * (loose > 12 ? rand() * 4.2 : 1.9 + rand() * 1.9)
+      cell.untie(c * 2); cell.untie(c * 2 + 1); const turn = loose === 1 ? 0.74 : 0.2 + (n + 0.5) / loose * Math.PI * (loose > 12 ? 2 : 0.86), r = loose > 12 ? 3.2 + rand() * 3.4 : 5.9 + rand() * 0.5, x = loose === 1 ? (seed % 2 ? 3.9 : -3.9) : (n % 2 ? 1 : -1) * (loose > 12 ? rand() * 4.2 : 1.9 + rand() * 1.9)
       this.homes.set(c, [x, Math.cos(turn) * r, Math.sin(turn) * r])
     })
     this.was = cell.hooks.map(() => false); this.before = cell.hooks.map(h => h.held[0] + h.held[1]); this.moment = { ...m, at: cell.at, held: this.held, parts: cell.parts, since: -1e6, shape: cell.shape }

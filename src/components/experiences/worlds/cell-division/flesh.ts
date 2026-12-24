@@ -43,7 +43,7 @@ void main() {
     const seed = new Float32Array(many * 4), more = new Float32Array(many * 4); for (let i = 0; i < many * 4; i++) { seed[i] = Math.random(); more[i] = Math.random() } quad.setAttribute('aSeed', new T.InstancedBufferAttribute(seed, 4)); quad.setAttribute('aMore', new T.InstancedBufferAttribute(more, 4))
     const drift = new T.ShaderMaterial({ glslVersion: T.GLSL3, ...over, uniforms: { ...lens, ...this.own }, vertexShader: /* glsl */`${optics} in vec4 aSeed, aMore; uniform float uCrowd, uSpindle, uPole, uWall, uNew, uNest, uNestSize; out vec2 vOn; out vec4 vColour; out float vDepth, vRound, vSoft; out vec2 vBend;
 void main() {
-  float x = placeAt(clamp(aSeed.x + (noise(vec3(uTime * .06, aMore.y * 60., 1.)) - .5) * .03, .01, .99)), most = max(radiusAt(x) - .5, .1), a = aSeed.z * 6.28318 + (noise(vec3(uTime * .05, aMore.x * 60., 2.)) - .5) * .5, share = sqrt(aSeed.y);
+  float x = placeAt(clamp(aSeed.x + (noise(vec3(uTime * .06, aMore.y * 60., 1.)) - .5) * .03, .025, .975)), most = max(radiusAt(x) - mix(.7, 1.25, step(.55, aMore.w)), .1), a = aSeed.z * 6.28318 + (noise(vec3(uTime * .05, aMore.x * 60., 2.)) - .5) * .5, share = sqrt(aSeed.y);
   // The room that the spindle, or a nucleus, takes up.
   float u = x / (uPole + .6), clear = uSpindle * 5.7 * pow(max(0., 1. - u * u), .55); clear = max(clear, uWall * sqrt(max(0., 6.7 * 6.7 - x * x))); float n = abs(x) - uNest, size = uNestSize + .7; clear = max(clear, uNew * sqrt(max(0., size * size - n * n)));
   float r = mix(min(clear, most * .97), most, share), rod = step(.55, aMore.w); vec3 p = vec3(x, cos(a) * r, sin(a) * r) * uFlat, way = normalize(vec3(aMore.xyz - .5)); vec4 at = modelViewMatrix * vec4(p, 1.); float z = -at.z, soft = spread(z);

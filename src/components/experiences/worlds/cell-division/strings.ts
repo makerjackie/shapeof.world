@@ -13,7 +13,7 @@ const TIED = 92 * FULL, MINE = 8
 export class Strings {
   readonly mesh: T.Mesh; readonly count: number
   private long: Float32Array; private grow: Uint8Array; private most: Float32Array; private kind: Float32Array; private attribute: T.InstancedBufferAttribute; private geometry = new T.InstancedBufferGeometry(); private look: T.ShaderMaterial
-  readonly own = { uHalf: { value: 6 }, uPoleY: { value: 0 }, uUp: { value: 1 }, uSince: { value: -1e6 }, uGive: { value: 1 }, uMarks: { value: null as T.Texture | null }, uDrawn: { value: 1 }, uAster: { value: 1 }, uPick: { value: -1 }, uDim: { value: 0 }, /** The end of the visitor's own rope, and which pole it comes from; 0 when there is none. */ uHand: { value: new T.Vector4() } }
+  readonly own = { uHalf: { value: 6 }, uPoleY: { value: 0 }, uUp: { value: 1 }, uSince: { value: -1e6 }, uGive: { value: 1 }, uMarks: { value: null as T.Texture | null }, uDrawn: { value: 1 }, uAster: { value: 1 }, /** Ropes step back a little while the visitor holds one. */ uDim: { value: 0 }, /** The end of the visitor's own rope, and which pole it comes from; 0 when there is none. */ uHand: { value: new T.Vector4() } }
 
   constructor(marks: T.Texture, share: number, fine: boolean) {
     const free = Math.round((REAL_ROPES - TIED - MINE) * share) + MINE, count = this.count = TIED + free, segs = fine ? 22 : 16, at: number[] = [], index: number[] = []; this.own.uMarks.value = marks; this.own.uDrawn.value = share
@@ -28,7 +28,7 @@ export class Strings {
     }
     g.setAttribute('aSeed', new T.InstancedBufferAttribute(seed, 4)); g.setAttribute('aKind', new T.InstancedBufferAttribute(kind, 2)); this.attribute = new T.InstancedBufferAttribute(this.long, 1); this.attribute.setUsage(T.DynamicDrawUsage); g.setAttribute('aLong', this.attribute)
     this.look = new T.ShaderMaterial({ glslVersion: T.GLSL3, side: T.DoubleSide, transparent: true, depthTest: false, depthWrite: false, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor, blendSrcAlpha: T.OneFactor, blendDstAlpha: T.OneMinusSrcAlphaFactor, uniforms: { ...lens, ...this.own }, vertexShader: /* glsl */`${optics}
-in vec4 aSeed; in vec2 aKind; in float aLong; uniform sampler2D uMarks; uniform float uHalf, uPoleY, uUp, uSince, uGive, uDrawn, uAster, uPick, uDim; uniform vec4 uHand; out vec4 vColour; out float vAcross, vDepth, vSoft;
+in vec4 aSeed; in vec2 aKind; in float aLong; uniform sampler2D uMarks; uniform float uHalf, uPoleY, uUp, uSince, uGive, uDrawn, uAster, uDim; uniform vec4 uHand; out vec4 vColour; out float vAcross, vDepth, vSoft;
 vec3 pole(float side) { return vec3(side * uHalf, uPoleY, 0.); }
 vec3 ball(vec2 s) { float z = s.x * 2. - 1., a = s.y * 6.28318, r = sqrt(max(0., 1. - z * z)); return vec3(z, r * cos(a), r * sin(a)); }
 vec3 tied(float k, vec3 from, vec3 to) {
@@ -63,7 +63,7 @@ void main() {
   float alpha;
   if (aKind.x > 2.5) { alpha = abs(uHand.w) * .85; c = vec3(1.5, 1.05, .5) * (1. + 1.4 * smoothstep(.9, 1., k)); }
   else if (aKind.x < .5) {
-    float hook = floor(aKind.y / ${FULL}.), strand = aKind.y - hook * ${FULL}., n = texelFetch(uMarks, ivec2(int(hook), 0), 0).w; alpha = strand < n ? .34 + .26 * aSeed.x : 0.; c *= 1.35; float mine = uPick < 0. ? 1. : step(abs(floor(hook * .5) - uPick), .25); alpha *= mix(1. - uDim, 1., mine) * uGive;
+    float hook = floor(aKind.y / ${FULL}.), strand = aKind.y - hook * ${FULL}., n = texelFetch(uMarks, ivec2(int(hook), 0), 0).w; alpha = strand < n ? .34 + .26 * aSeed.x : 0.; c *= 1.35; alpha *= uGive * (1. - uDim * .45 * step(3.5, n));
   } else {
     float few = .30 / max(uDrawn, .12); alpha = min(.5, (.010 + .26 * pow(own, 14.)) * mix(.8, few, .35)) * uGive * (1. - uDim * .6);
     if (aKind.x < 1.5) { alpha *= smoothstep(0., .25, uUp); float mid = exp(-p.x * p.x * .7) * smoothstep(150., 600., uSince); alpha *= 1. + mid * 2.2 * step(.35, aSeed.x); alpha *= 1. - smoothstep(620., 2100., uSince) * smoothstep(1.2, 3.5, abs(p.x)) * .9; }

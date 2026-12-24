@@ -89,16 +89,17 @@ export class Theatre {
     const { live, frame } = this, late = this.now ? smooth(60, 700, this.now.since) : 0, mode = this.shown, short = !frame.tall && frame.height < 700
     if (!live.started) return frame.tall ? { yaw: 0.42, pitch: 0.2, roll: 0.62, far: 74, at: [0, 0, 0], fov: 28, x: 0.03, y: 0.12 } : { yaw: 0.42, pitch: 0.2, roll: -0.16, far: 45, at: [0, 0, 0], fov: 28, x: 0.185, y: 0 }
     if (mode === 'count') {
-      const c = this.plan, half = Math.tan(T.MathUtils.degToRad(14)), w = c?.width ?? 30, h = c?.height ?? 26, room = frame.tall ? [0.94, 0.56] : [w > 40 ? 0.9 : 0.6, short ? 0.62 : 0.66]
-      return { yaw: 0, pitch: 0, roll: 0, far: Math.max(h / 2 / half / room[1], w / 2 / half / (frame.width / frame.height) / room[0]), at: [0, 0, 0], fov: 28, x: !frame.tall && w < 40 ? 0.1 : 0, y: frame.tall ? 0.05 : w > 40 ? 0.04 : -0.01 }
+      const c = this.plan, half = Math.tan(T.MathUtils.degToRad(14)), w = c?.width ?? 30, h = c?.height ?? 26, room = frame.tall ? [0.94, live.set === 'two' ? 0.55 : 0.52] : [w > 40 ? 0.68 : 0.6, short ? 0.62 : 0.68]
+      return { yaw: 0, pitch: 0, roll: 0, far: Math.max(h / 2 / half / room[1], w / 2 / half / (frame.width / frame.height) / room[0]), at: [0, 0, 0], fov: 28, x: frame.tall ? 0 : w > 40 ? 0.135 : 0.08, y: frame.tall ? (live.set === 'two' ? 0.1 : 0.06) : 0.015 }
     }
     if (mode === 'now') { const o = live.out ** 1.15, far = 46 * Math.exp(o * Math.log(frame.tall ? 46 : 40)); return { yaw: 0.3 * (1 - o), pitch: mix(0.2, 0.62, Math.min(1, o * 1.6)), roll: frame.tall ? 0.4 * (1 - o) : 0, far, at: [0, 0, 0], fov: 28, x: frame.tall ? 0 : 0.08 * (1 - o), y: frame.tall ? 0.1 : 0.03 + 0.05 * o } }
     if (mode === 'rope') return frame.tall ? { yaw: 0, pitch: 0, roll: 1.36, far: 66 + 34 * late, at: [0, 0, 0], fov: 28, x: 0, y: 0.045 } : { yaw: 0, pitch: 0, roll: 0, far: (short ? 48 : 43) + 12 * late, at: [0, 0, 0], fov: 28, x: frame.width < 1100 ? 0.1 : 0.06, y: -0.035 }
     return frame.tall ? { yaw: 0.35, pitch: 0.16, roll: 0.75, far: 84 + 16 * late, at: [0, 0, 0], fov: 28, x: 0, y: 0.05 } : { yaw: 0.35, pitch: 0.16, roll: -0.1, far: (short ? 52 : 47) + 9 * late, at: [0, 0, 0], fov: 28, x: frame.width < 1100 ? 0.12 : 0.06, y: -0.035 }
   }
   /** Starts another cell with so many chromosomes still to be caught. */
-  newRound(loose: number) { this.live.loose = loose; this.pointer = null; if (this.life) { this.round = new Round(this.life, loose, ++this.rounds); this.round.onPluck = (c, tight) => this.onPluck(c, tight) } this.onRound() }
+  newRound(loose: number) { this.live.loose = loose; this.pointer = null; if (this.life) { this.round = new Round(this.life, loose, ++this.rounds); this.mine = new Set(this.round.strays); this.round.onPluck = (c, tight) => this.onPluck(c, tight) } this.onRound() }
   onPluck: (chromosome: number, tight: boolean) => void = () => {}
+  private mine: ReadonlySet<number> = new Set()
   /** Which copy went where: from the round just played, or from the recorded cell. */
   private sides(): number[] { const { life, round, live } = this; if (live.set === 'one' || !life) return life!.chains.map(() => 0); if (round && round.phase === 'done') return round.sides(); return life.chains.map(c => Math.sign(this.ends![(c.start + c.waist) * 3])) }
   private ends: Float32Array | null = null
@@ -171,12 +172,13 @@ export class Theatre {
   /** Hands one moment to everything that draws. */
   private show(m: Moment, lay: number) {
     const { yarn, strings, flesh, outline } = this, t = m.time, s = m.since; if (!yarn || !strings) return
-    outline.set(m.shape); yarn.set(m)
+    outline.set(m.shape); yarn.set(m, this.mine)
+    const catching = this.shown === 'rope' && this.round?.phase === 'catch' && this.live.loose < 46 ? 1 : 0; yarn.own.uDim.value = strings.own.uDim.value = mix(yarn.own.uDim.value, catching, 0.05)
     const packed = smooth(-1250, 260, t) * (1 - 0.72 * smooth(560, 2400, s)); yarn.own.uPack.value = mix(packed, 1, smooth(0, 0.5, lay)); yarn.own.uSwell.value = 1 + 0.12 * smooth(-200, 500, t) * (1 - smooth(300, 900, s))
     const [left, right] = poles(t, m.half), o = strings.own; o.uHalf.value = Math.abs(right[0]) < 0.01 ? 0.01 : right[0]; o.uPoleY.value = right[1]; o.uUp.value = smooth(-20, 420, t); o.uSince.value = s; o.uGive.value = (0.55 + 0.45 * smooth(-100, 300, t)) * (1 - smooth(0, 0.35, lay)); o.uAster.value = 1 - 0.55 * smooth(900, 2400, s)
     this.barrels.group.children.forEach((c, i) => c.position.set(...(i ? right : left)))
     const w = flesh.own, wide = 1 - smooth(-1100, -100, t), again = smooth(900, 2600, s); w.uWall.value = 1 - smooth(-25, 110, t); w.uNew.value = smooth(420, 980, s); w.uNest.value = m.half - 1.7 + 0.5 * smooth(600, 1500, s); w.uNestSize.value = 3.05 + 0.75 * smooth(700, 1900, s); w.uPole.value = m.half; w.uSpindle.value = smooth(-20, 300, t) * (1 - smooth(500, 1000, s)); w.uRough.value = 0.25 + 0.6 * Math.max(wide, again) + 0.5 * smooth(120, 300, s) * (1 - smooth(500, 800, s))
-    const bare = 1 - smooth(0, 0.4, lay); w.uWall.value *= bare; w.uNew.value *= bare; w.uCrowd.value = bare; this.barrels.group.visible = lay < 0.05
+    const bare = 1 - smooth(0, 0.4, lay); w.uWall.value *= bare; w.uNew.value *= bare; w.uCrowd.value = bare * (this.shown === 'rope' ? 0.6 : 1); this.barrels.group.visible = lay < 0.05
     const flat = 1 - 0.13 * wide - 0.1 * again; lens.uFlat.value.set(1 / Math.sqrt(flat), flat > 0.999 ? 1 : 1 / Math.sqrt(flat), flat)
   }
   private look(view: View) {
