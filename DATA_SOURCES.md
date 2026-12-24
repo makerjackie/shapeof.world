@@ -107,28 +107,25 @@ designed textures, not scientific or location recordings. 音频来源逐条记�
 - Caveat shown in-world: characteristic lengths are published sizes, not a single 3-D scene that can be true at every scale at once.
 - The play-journey film `journey-micro-to-macro.mp4` is a continuous logarithmic camera move through those same plates, not a cut sequence.
 
-## 20. Periodic three-body orbits
+## 20. The three-body problem
 
-- Initial conditions for 695 equal-mass families and 1,349 unequal-mass
-  families are numerical values transcribed from the authors’ arXiv TeX
-  sources. Visualization, integration, and interface code are original.
-- Equal mass: Xiaoming Li and Shijun Liao, *Sci. China Phys. Mech. Astron.*
-  **60**, 129511 (2017), arXiv:1705.00527v4, supplementary tables S.XVII–XXX.
-- Unequal mass: Xiaoming Li, Yipeng Jing, and Shijun Liao, *PASJ* **70**, 64
-  (2018), arXiv:1709.04775, supplementary initial-condition tables.
-- Named moth / butterfly / dragonfly / yarn / goggles orbits follow
-  Šuvakov & Dmitrašinović, *Phys. Rev. Lett.* **110**, 114301 (2013),
-  arXiv:1303.0181 Table I. Figure-eight uses the Chenciner–Montgomery
-  choreography; Euler and Lagrange solutions are constructed from the
-  classical rigid configurations.
-- Adjacent notice: `src/components/experiences/worlds/three-body/data/NOTICE.md`.
-- Spatial 3D orbits: Li and Liao, arXiv:2508.08568 (CC BY 4.0). The world
-  includes 2,416 of the 10,059 reported orbits (all linearly stable, all
-  piano-trio, and the shortest of each mass).
-- Caveat shown in-world: the browser uses 3D adaptive RK4, not the authors’
-  clean numerical simulation; periodic mode reseeds published initial
-  conditions after each period. Planar families still move in a plane inside
-  3D space; spatial families leave that plane.
+- The suns, the planet, the sky, the temperatures and the survival counts are
+  computed in the browser; formulas, starting numbers and checks are in
+  `src/components/experiences/worlds/three-body/SOURCE.md`.
+- Stars: Mamajek's table of dwarf stars. Alpha Centauri: Akeson et al. (2021),
+  arXiv:2104.10086, and Kervella, Thévenin and Lovis (2017), arXiv:1611.03495.
+- Mountains: USGS 3D Elevation Program, Teton Range, public domain, valley floor
+  lowered. Sand, cracked mud and rocks: Poly Haven, CC0. The figure is original.
+- Periodic orbits: starting numbers transcribed from the authors’ arXiv sources.
+  Li and Liao, *Sci. China Phys. Mech. Astron.* **60**, 129511 (2017),
+  arXiv:1705.00527v4 (695 families); Li, Jing and Liao, *PASJ* **70**, 64 (2018),
+  arXiv:1709.04775 (1,349 families); Li and Liao (2025), arXiv:2508.08568,
+  CC BY 4.0 (2,416 of 10,059 orbits); Šuvakov and Dmitrašinović, *Phys. Rev.
+  Lett.* **110**, 114301 (2013), arXiv:1303.0181, Table I; figure eight after
+  Chenciner and Montgomery (2000). Adjacent notice:
+  `src/components/experiences/worlds/three-body/data/NOTICE.md`.
+- Stated in the world: the planet is made up, suns are drawn 9 times too big in
+  the view from space, freezing and drying of the lake are illustrative.
 
 ## 21. Human atlas — BodyParts3D
 

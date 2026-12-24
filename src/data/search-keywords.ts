@@ -47,7 +47,7 @@ export const worldKeywords: Readonly<Record<string, string>> = {
   'standard-model': '质量 体重 夸克 质子 原子 粒子 希格斯 胶子 电子 量子 粒子物理 物理 | mass weight quark proton atom particle Higgs gluon electron quantum particle physics',
   'starry-night': '梵高 凡高 星空 星月夜 油画 名画 绘画 艺术 美术 | van Gogh starry night painting art',
   'strange-attractors': '混沌 吸引子 洛伦兹 方程 数学 数学之美 | chaos attractor Lorenz equations math',
-  'three-body': '三体 引力 万有引力 轨道 恒星 混沌 牛顿 刘慈欣 | three body problem gravity orbit stars chaos Newton',
+  'three-body': '三体 三体问题 三个太阳 三合星 比邻星 半人马座 引力 万有引力 轨道 恒星 混沌 牛顿 刘慈欣 | three body problem three suns triple star Proxima Alpha Centauri gravity orbit chaos Newton',
   tiangong: '空间站 天宫 天和 问天 梦天 航天 航天员 宇航员 太空 国际空间站 | space station Tiangong Tianhe Wentian Mengtian spaceflight astronaut taikonaut orbit ISS',
   'trade-chokepoints': '海运 航运 轮船 货船 贸易 海峡 苏伊士运河 巴拿马运河 马六甲 霍尔木兹 地图 经济 | shipping ship cargo trade strait Suez Canal Panama Canal Malacca Hormuz map economy',
   'tshirt-world': '衣服 T恤 服装 棉花 工厂 工资 价格 钱 经济 供应链 | clothes T-shirt clothing cotton factory wages price money economy supply chain',

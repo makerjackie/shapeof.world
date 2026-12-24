@@ -39,8 +39,8 @@ export type Files = { land: string; slopes: string; sand: string; crust: string;
 const RAD = Math.PI / 180, AU_KM = 149597870.7, PLANET_AU = 6371 / AU_KM
 const mix = (a: number, b: number, t: number) => a + (b - a) * t, smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t) }
 const clamp = T.MathUtils.clamp
-/** Suns are drawn this many times too wide from far away, so they can be seen at all. */
-export const SUN_GROWN = 9
+/** Suns are drawn this many times too wide from far away, so they can be seen at all. The page says so too. */
+const SUN_GROWN = 9
 const TRAIL = 190
 
 export class Theatre {

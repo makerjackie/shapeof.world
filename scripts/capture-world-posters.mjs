@@ -183,9 +183,6 @@ for (const id of ids) {
     if (worldId === 'gravitational-waves') {
       clickText(/^播放$|^Play$/i)
     }
-    if (worldId === 'three-body') {
-      clickText(/^细看$|^Watch$/i)
-    }
     if (worldId === 'neural-playground') {
       clickText(/训练|Train/i)
     }
@@ -389,13 +386,11 @@ for (const id of ids) {
     ? Math.max(settleMs, 30_000)
     : id === 'moon-voyage'
       ? Math.max(settleMs, 8_000)
-      : id === 'three-body'
-        ? Math.max(settleMs, 7_000)
-        : id === 'double-pendulum' || id === 'gravitational-waves'
+      : id === 'double-pendulum' || id === 'gravitational-waves'
+        ? Math.max(settleMs, 6_000)
+        : id === 'unseen-universe'
           ? Math.max(settleMs, 6_000)
-          : id === 'unseen-universe'
-            ? Math.max(settleMs, 6_000)
-            : settleMs
+          : settleMs
   await page.waitForTimeout(worldSettleMs)
 
   // Fit the imported terrain to the poster aspect ratio using its own camera control.

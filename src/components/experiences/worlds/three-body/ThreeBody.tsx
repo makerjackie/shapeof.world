@@ -7,16 +7,16 @@ import { useI18n } from '~/i18n'
 import { useExperienceI18n } from '~/i18n/experience'
 import { readBoolean, readNumber, readOption } from '~/lib/share-state'
 import { useWorldReducedMotion, worldPrefersReducedMotion } from '~/lib/world-motion'
-import crust from './art/crust.webp'
+import crust from './art/crust-data.webp'
 import land from './art/land.bin?url'
-import slopes from './art/land.webp'
-import sand from './art/sand.webp'
+import slopes from './art/land-normal.webp'
+import sand from './art/sand-data.webp'
 import things from './art/things.bin?url'
 import { AU_KM } from './gravity'
 import { CROWD, YEAR, YEARS } from './fate'
 import type * as Dances from './dances'
 import { chapters, daysPerSecond, eraAt, heatColour, mainSky, nudges, stripes, twin } from './story'
-import { SUN_GROWN, Theatre, still, type FateId, type Live, type ModeId } from './theatre'
+import { Theatre, still, type FateId, type Live, type ModeId } from './theatre'
 import { chapterNames, danceIntro, danceOther, danceWords, fellWords, eraWords, fateWords, lastWords, nudgeWords, pushWords, spaceWords } from './words'
 import './styles/ThreeBody.css'
 
@@ -131,7 +131,7 @@ export function ThreeBody({ controls }: { controls: ExperienceControls }) {
         </WorldTitle>
         {space && !over && inset(tx('同一时刻，地面上看到的'), () => enter('look'))}
         {space && <Marks>{bodies()}</Marks>}
-        <Heat look={heat}><Transport label={tx('时间')} value={ui.day} max={Math.ceil(course.last)} step={0.1} onChange={day => change({ day: Math.min(day, course.last), playing: false })} playing={ui.playing} onPlay={play} playLabel={playLabel} readout={dayName(ui.day)} note={space ? (english ? `Suns drawn ${SUN_GROWN}× too big, the planet far more` : `太阳画大了 ${SUN_GROWN} 倍，行星画大了更多`) : over ? undefined : tx('长条的颜色是气温：蓝冷，红热')} /></Heat>
+        <Heat look={heat}><Transport label={tx('时间')} value={ui.day} max={Math.ceil(course.last)} step={0.1} onChange={day => change({ day: Math.min(day, course.last), playing: false })} playing={ui.playing} onPlay={play} playLabel={playLabel} readout={dayName(ui.day)} note={space ? tx('太阳画大了 9 倍，行星画大了更多') : over ? undefined : tx('长条的颜色是气温：蓝冷，红热')} /></Heat>
       </>
     )
   }
@@ -143,8 +143,8 @@ export function ThreeBody({ controls }: { controls: ExperienceControls }) {
     return (
       <>
         <Tabs label={tx('红太阳挪开多少')} value={String(ui.nudge)} onChange={id => choose(Number(id))} tabs={nudges.map((_, i) => ({ id: String(i), label: names[i] }))} />
-        <div className="tb-sides" data-paths={ui.paths || undefined} aria-hidden="true"><span>{tx('原来的世界')}</span><span>{english ? `Red sun moved ${names[ui.nudge]}` : `红太阳挪开 ${names[ui.nudge]}`}</span></div>
-        <WorldTitle title={tx(words.title)} text={(words === nudgeWords.same ? (english ? `On the right only one thing is different: the red sun was moved ${names[ui.nudge]}. ` : `右边只改了一处：红太阳挪开了 ${names[ui.nudge]}。`) : '') + tx(words.text)}>
+        <div className="tb-sides" data-paths={ui.paths || undefined} aria-hidden="true"><span>{tx('原来的世界')}</span><span>{tx('红太阳挪开')} {names[ui.nudge]}</span></div>
+        <WorldTitle title={tx(words.title)} text={(words === nudgeWords.same ? `${tx('右边只改了一处：红太阳挪开')} ${names[ui.nudge]}${english ? '. ' : '。'}` : '') + tx(words.text)}>
           <Facts items={[[tx('两边的红太阳相差'), ...distance(off)], [tx('过了'), count(Math.floor(ui.apart)), tx('天')], [tx('开始不一样'), dayName(t.parts), '', true]]} />
           <figure className="tb-parting"><figcaption>{tx('多少天以后，两边对不上')}</figcaption>{nudges.map((_, i) => <button key={i} type="button" aria-pressed={i === ui.nudge} onClick={() => choose(i)}><span>{names[i]}</span><i style={{ width: `${(twin(i).parts / longest) * 100}%` }} /><b>{count(Math.floor(twin(i).parts))}</b></button>)}</figure>
         </WorldTitle>
