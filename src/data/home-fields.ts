@@ -17,7 +17,7 @@ export const homeFields: readonly HomeField[] = [
   },
   {
     id: 'physics', categoryId: 'physics', title: { zh: '物理', en: 'Physics' },
-    worldIds: ['light-speed', 'three-body', 'photon', 'butterfly-effect', 'rainbow'],
+    worldIds: ['snowflake', 'light-speed', 'three-body', 'photon', 'rainbow'],
   },
   {
     id: 'earth', categoryId: 'earth-climate', title: { zh: '地球', en: 'Earth' },
@@ -29,7 +29,7 @@ export const homeFields: readonly HomeField[] = [
   },
   {
     id: 'matter', categoryId: 'chem-materials', title: { zh: '机器与物质', en: 'Machines & matter' },
-    worldIds: ['euv-lithography', 'watch-movement', 'neural-playground', 'campfire', 'periodic-table'],
+    worldIds: ['euv-lithography', 'phone-elements', 'watch-movement', 'neural-playground', 'campfire'],
   },
   {
     id: 'math', categoryId: 'math-signals', title: { zh: '数学', en: 'Mathematics' },

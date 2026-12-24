@@ -43,12 +43,13 @@ English pages add /en before the path, for example /en/tiangong. Pages may be qu
 - [机器怎么学会画画？ / How does a machine learn to paint?](https://shapeof.world/neural-playground): A tiny network of 8,707 numbers starts from a blur and learns to paint the Girl with a Pearl Earring in about a dozen seconds, right in front of you.
 - [没有青藏高原，江南会不会变成沙漠？ / Without Tibet, would Jiangnan be a desert?](https://shapeof.world/no-tibet): Press the Tibetan Plateau down and watch the monsoon and its rain change.
 - [元素周期表 / Periodic table](https://shapeof.world/periodic-table): Lift an exhibit. Discover a transformation.
-- [一部手机的元素来自许多国家 / The elements in one phone come from many countries](https://shapeof.world/phone-elements): Strip it down and 53 metals are left. Cobalt is 76% one country, gallium 98% another—supply-chain risk you can draw on a map.
+- [你的手机是石头变的 / Your phone was once rock](https://shapeof.world/phone-elements): One phone takes about 40 kg of dug-up rock. Nearly half of it is for a grain of gold less than a millimeter wide.
 - [双缝实验，一次一个光子 / The double slit, one photon at a time](https://shapeof.world/photon): Dots land one by one, and nobody can say where. Pile up enough of them and stripes appear.
 - [池塘一滴水 / A drop of pond water](https://shapeof.world/pond-drop): Dive from a drop of water all the way down to a real molecular motor.
 - [走进清明上河图 / Inside the Qingming Scroll](https://shapeof.world/qingming-scroll): Walk from the fields to the city gate, then take the bridge apart to see why it needs no posts.
 - [为什么 2.4G 穿得过墙，5G 更快？ / Why does 2.4 GHz get through walls while 5 GHz is faster?](https://shapeof.world/radio-spectrum): An infinitely zoomable spectrum street: fly from longwave broadcasting all the way to visible light and see where each wave lives, how long it is, and why some bend around corners.
 - [彩虹为什么会有两道？ / Why are there two rainbows?](https://shapeof.world/rainbow): The outer bow is fainter, and its colours run backwards. Follow sunlight into a drop to see what one extra reflection changes.
+- [雪花为什么都是六个角？ / Why do snowflakes have six corners?](https://shapeof.world/snowflake): Drag the temperature and humidity, and grow a snowflake like no other.
 - [太阳系全家福 / Solar System Family Portrait](https://shapeof.world/solar-system): The planet nearest to Earth is not Venus.
 - [你的体重是从哪儿来的？ / Where does your weight come from?](https://shapeof.world/standard-model): Only about 1% of it is the quarks themselves.
 - [如果能走进《星月夜》，笔触会有多深？ / What lies behind the brushstrokes of The Starry Night?](https://shapeof.world/starry-night): Launch from the cypress lookout, skim the lanes, pass under the bridge and enter the painted sky.

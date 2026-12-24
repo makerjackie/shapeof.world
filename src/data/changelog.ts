@@ -24,6 +24,33 @@ export type ChangelogRelease = {
 
 export const changelogReleases: readonly ChangelogRelease[] = [
   {
+    id: '2026-12-25-snowflake',
+    date: '2026-12-25',
+    title: '新世界：雪花为什么都是六个角？',
+    titleEn: 'New world: why do snowflakes have six corners?',
+    body: '圣诞快乐。拖一拖温度和湿度，养一片自己的雪花，再把它发给别人，在他那里重新长一遍。',
+    bodyEn: 'Merry Christmas. Drag the temperature and humidity to grow your own snowflake, then send it to someone and it grows again on their screen.',
+    worldIds: ['snowflake'],
+  },
+  {
+    id: '2026-12-25-phone-rock',
+    date: '2026-12-25',
+    title: '重做：你的手机是石头变的',
+    titleEn: 'Rebuilt: your phone was once rock',
+    body: '把一部手机拆开，抽走一种元素，看它立刻坏一样。再看看为它挖开的 40 公斤石头，快一半只为了一粒不到 1 毫米的金。',
+    bodyEn: 'Take a phone apart, pull out one element and see what breaks. Then meet the 40 kg of rock dug up to make it, nearly half of it for one grain of gold.',
+    worldIds: ['phone-elements'],
+    majorUpdateWorldIds: ['phone-elements'],
+  },
+  {
+    id: '2026-12-25-small-fixes',
+    date: '2026-12-25',
+    title: '极光多了一个「肉眼看」的开关',
+    titleEn: 'Aurora: see it with the naked eye',
+    body: '照片里的极光比眼睛看到的更艳，现在可以切换着看，还能看看它在北京是什么样。台风眼的云墙更像真的了，几个世界补上了能点开的来源。',
+    bodyEn: 'Photos show aurora brighter than eyes do. Now you can switch between the two, and see how it looked from Beijing. The typhoon’s eyewall looks more real, and several worlds have source links you can open.',
+  },
+  {
     id: '2026-12-24-learns-to-paint',
     date: '2026-12-24',
     title: '重做：机器怎么学会画画？',

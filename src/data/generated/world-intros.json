@@ -6068,6 +6068,127 @@
         "origin": "multi-model"
       }
     },
+    "snowflake": {
+      "question": {
+        "zh": "雪花为什么都是六个角，又为什么没有两片一样？",
+        "en": "Why do snowflakes have six corners, and why are no two alike?"
+      },
+      "hook": {
+        "zh": "从云里的一小片冰开始，陪它飘半个小时。零下 5 度它长成一根针，零下 15 度它冲出六根枝。再钻进冰里，看水分子怎么手拉手围成六边形。养好的这一片，可以发给别人，在他那里重新长一遍。",
+        "en": "Start with a speck of ice in a cloud and stay with it for half an hour. At minus 5 it stretches into a needle; at minus 15 six arms race out. Dive into the ice to see water molecules join hands in hexagons. Then send your flake to someone, and it grows again on their screen."
+      },
+      "payoff": {
+        "zh": "水分子拉起手来，正好围成六边形。六个角没有商量过，只是一起经过了同样的天气。一片雪花的样子，就是它一路飘下来经过的天气。",
+        "en": "Water molecules that join hands fit best in rings of six. The six arms never talked it over; they just met the same weather. A snowflake is the shape of the weather it fell through."
+      },
+      "topicLabel": {
+        "zh": "雪花",
+        "en": "snowflakes"
+      },
+      "evidence": "modeled",
+      "fieldNotes": [
+        {
+          "label": {
+            "zh": "哪些是算出来的",
+            "en": "What is computed"
+          },
+          "body": {
+            "zh": "每一片雪花都是现算的，没有一张贴图。平面里怎么分枝、哪里先冻上，由模型一格一格决定，厚薄也是。同样的天气，在谁的设备上都长出同一片。光怎么穿过冰、怎么反射，也是按冰的折射率 1.31 一条一条算的。",
+            "en": "Every crystal is grown on the spot; none is a picture. The model decides cell by cell where it branches, what freezes first and how thick it gets. The same weather grows the same crystal on every device. Light passing through and bouncing off the ice is traced with its refractive index, 1.31."
+          }
+        },
+        {
+          "label": {
+            "zh": "哪些是照着图调的",
+            "en": "What was tuned to match"
+          },
+          "body": {
+            "zh": "模型自己不认识温度。哪种天气用哪组参数，是对着实验画出的形态图一点点调的。针和柱子往两头长多快，是另外估的。一格算作 6 微米，这样半小时长出来的大小，和常见的雪花差不多。",
+            "en": "The model knows nothing about temperature. Which weather uses which numbers was tuned against the diagram made from experiments. How fast needles and columns lengthen was estimated separately. One cell stands for 6 micrometres, so that half an hour of growth comes out at about the size of an ordinary snowflake."
+          }
+        },
+        {
+          "label": {
+            "zh": "哪些是夸张的",
+            "en": "What is exaggerated"
+          },
+          "body": {
+            "zh": "光被分成彩色的程度放大了四倍，不然看不出来。中间那层彩虹色在真雪花里也有，来自冰里很薄的空隙，但这里的位置和颜色是画的。水分子一直在轻轻抖，画得比真的慢得多。",
+            "en": "The splitting of light into colours is drawn four times too strong, or you would not see it. The rainbow sheen in the middle does occur in real crystals, from very thin gaps in the ice, but its place and colours here are drawn. The molecules tremble far more slowly than real ones."
+          }
+        },
+        {
+          "label": {
+            "zh": "真雪花没有这么整齐",
+            "en": "Real ones are less tidy"
+          },
+          "body": {
+            "zh": "这里默认让六个角遇到一模一样的天气，所以特别整齐。真的雪花大多歪一点、断一点，或者好几片粘在一起。「六个角」里可以捡几片这样的看看。",
+            "en": "By default all six arms meet exactly the same weather here, so the crystals come out very neat. Most real ones are lopsided, broken, or clumped with others. Pick up a few of those under “Six arms”."
+          }
+        }
+      ],
+      "sources": [
+        {
+          "label": {
+            "zh": "Libbrecht：《雪晶》",
+            "en": "Libbrecht: Snow Crystals"
+          },
+          "url": "https://arxiv.org/abs/1910.06389",
+          "note": {
+            "zh": "雪花怎么长、为什么六个角那么像、为什么大多数并不对称、一片要多少水，都从这本书来。温度和湿度对应的样子也以它为准。",
+            "en": "How snow crystals grow, why the arms match, why most are not symmetrical, how much water one takes, and which weather gives which shape."
+          }
+        },
+        {
+          "label": {
+            "zh": "Gravner 和 Griffeath：雪花生长的模型（2008）",
+            "en": "Gravner and Griffeath: Modeling snow crystal growth II (2008)"
+          },
+          "url": "https://www.math.ucdavis.edu/~gravner/papers/h2l.pdf",
+          "note": {
+            "zh": "每一片都用这个模型一格一格算出来。",
+            "en": "Every crystal here is grown cell by cell with this model."
+          }
+        },
+        {
+          "label": {
+            "zh": "SnowCrystals.com：雪花的形态图",
+            "en": "SnowCrystals.com: The snow crystal morphology diagram"
+          },
+          "url": "https://www.snowcrystals.com/morphology/morphology.html",
+          "note": {
+            "zh": "零下 2 度是薄片，零下 5 度是针和柱子，零下 15 度是大星星。为什么会这样，还没有完全弄清。",
+            "en": "Thin plates near −2 °C, needles and columns near −5 °C, large stars near −15 °C. Why this happens is still not fully understood."
+          }
+        },
+        {
+          "label": {
+            "zh": "中谷宇吉郎雪之科学馆",
+            "en": "Nakaya Ukichiro Museum of Snow and Ice"
+          },
+          "url": "https://yukinokagakukan.kagashi-ss.com/ukichiro/",
+          "note": {
+            "zh": "1936 年 3 月 12 日，第一片人造雪花。",
+            "en": "The first artificial snow crystal, 12 March 1936."
+          }
+        },
+        {
+          "label": {
+            "zh": "Chaplin：冰的结构",
+            "en": "Chaplin: Hexagonal ice"
+          },
+          "url": "https://vitroid.github.io/water-science/water/hexagonal_ice.html",
+          "note": {
+            "zh": "相邻两个氧原子平均隔 2.76 埃，每个分子拉住四个邻居。",
+            "en": "Neighbouring oxygens are 2.76 Å apart on average; each molecule holds four others."
+          }
+        }
+      ],
+      "provenance": {
+        "origin": "ai-prototype"
+      }
+    },
     "standard-model": {
       "question": {
         "zh": "你的体重是从哪儿来的？",

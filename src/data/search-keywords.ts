@@ -47,6 +47,7 @@ export const worldKeywords: Readonly<Record<string, string>> = {
   'qingming-scroll': '清明上河图 张择端 宋代 北宋 汴京 开封 虹桥 桥 古代 历史 国画 名画 艺术 | Along the River During the Qingming Festival Zhang Zeduan Song dynasty Kaifeng bridge history ancient China painting art',
   'radio-spectrum': '电 电磁波 无线电 信号 频率 波长 WiFi 5G 4G 蓝牙 微波 广播 手机信号 物理 初中物理 | electromagnetic waves radio signal frequency wavelength Wi-Fi WiFi 5G 4G Bluetooth microwave broadcast physics',
   rainbow: '彩虹 双彩虹 霓 光 折射 反射 色散 雨滴 太阳光 颜色 物理 初中物理 | double rainbow light refraction reflection dispersion raindrop sunlight colour color physics optics',
+  snowflake: '雪花 雪 下雪 冬天 圣诞 圣诞节 冰 冰晶 结晶 晶体 六边形 六角形 对称 水分子 氢键 温度 湿度 云 天气 中谷宇吉郎 开普勒 物理 化学 地理 | snowflake snow snowfall winter Christmas ice crystal crystals hexagon six sided symmetry water molecules hydrogen bond temperature humidity cloud weather Nakaya Kepler physics chemistry',
   'solar-system': '太阳系 行星 太阳 地球 月亮 月球 水星 金星 火星 木星 土星 土星环 天王星 海王星 冥王星 小行星 旅行者号 宇宙 天文 | solar system planets sun earth moon Mercury Venus Mars Jupiter Saturn rings Uranus Neptune Pluto asteroid Voyager space astronomy',
   'standard-model': '质量 体重 夸克 质子 原子 粒子 希格斯 胶子 电子 量子 粒子物理 物理 | mass weight quark proton atom particle Higgs gluon electron quantum particle physics',
   'starry-night': '梵高 凡高 星空 星月夜 油画 名画 绘画 艺术 美术 | van Gogh starry night painting art',

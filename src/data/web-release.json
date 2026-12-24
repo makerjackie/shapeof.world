@@ -1,8 +1,9 @@
 {
-  "version": "2026.12.24.12",
-  "date": "2026-12-24",
+  "version": "2026.12.25.1",
+  "date": "2026-12-25",
   "changelogIds": [
-    "2026-12-24-learns-to-paint",
-    "2026-12-24-quicker-clicks"
+    "2026-12-25-snowflake",
+    "2026-12-25-phone-rock",
+    "2026-12-25-small-fixes"
   ]
 }

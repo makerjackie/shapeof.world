@@ -1608,5 +1608,34 @@
     "evidence": "modeled",
     "accent": "#ffb468",
     "posterPosition": "50% 50%"
+  },
+  {
+    "id": "snowflake",
+    "index": "56",
+    "poster": "/assets/posters/snowflake.webp",
+    "posterMobile": "/assets/posters/mobile/snowflake.webp",
+    "posterDesktop": "/assets/posters/desktop/snowflake.webp",
+    "title": "雪花为什么都是六个角？",
+    "posterTitle": "雪花为什么都是六个角？",
+    "posterHook": "拖一拖温度和湿度，养一片世上没有第二片的雪花。",
+    "question": "雪花为什么都是六个角，又为什么没有两片一样？",
+    "topicLabel": "雪花",
+    "translations": {
+      "en": {
+        "title": "Why do snowflakes have six corners?",
+        "posterTitle": "Why do snowflakes have six corners?",
+        "posterHook": "Drag the temperature and humidity, and grow a snowflake like no other.",
+        "question": "Why do snowflakes have six corners, and why are no two alike?",
+        "topicLabel": "snowflakes"
+      }
+    },
+    "primaryCategoryId": "physics",
+    "renderer": "snowflake",
+    "runtime": "scene-3d",
+    "difficulty": "intro",
+    "duration": 300,
+    "evidence": "modeled",
+    "accent": "#ffb468",
+    "posterPosition": "50% 50%"
   }
 ]

@@ -103,8 +103,8 @@
   },
   {
     "id": "phone-elements",
-    "title": "一部手机的元素来自许多国家",
-    "titleEn": "The elements in one phone come from many countries",
+    "title": "你的手机是石头变的",
+    "titleEn": "Your phone was once rock",
     "poster": "/assets/posters/thumb/phone-elements.webp"
   },
   {
@@ -328,6 +328,12 @@
     "title": "打赢一次流感",
     "titleEn": "How your body beats the flu",
     "poster": "/assets/posters/thumb/immune-battle.webp"
+  },
+  {
+    "id": "snowflake",
+    "title": "雪花为什么都是六个角？",
+    "titleEn": "Why do snowflakes have six corners?",
+    "poster": "/assets/posters/thumb/snowflake.webp"
   },
   {
     "id": "agent-cutaway",
