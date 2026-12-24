@@ -5,6 +5,9 @@
 .wk .fd-broken { position: absolute; left: 50%; top: 50%; z-index: 2; max-width: 80cqw; transform: translate(-50%, -50%); }
 .wk:has(.fd-stage) .wk-title { text-shadow: 0 1px 3px #0a0705b0, 0 0 20px #0a0705c0; }
 
+.wk:has(.fd-stage) .wk-transport > p { color: #eee6da; text-shadow: 0 1px 2px #0a0705, 0 0 8px #0a0705, 0 0 16px #0a0705; }
+@container (min-width: 721px) and (min-height: 511px) and (min-aspect-ratio: 9/10) { .wk:has(.fd-stage) .wk-title:not(.is-opening) { max-width: min(25cqw, 330px); } }
+
 .fd-facts { display: flex; flex-wrap: wrap; gap: 8px 26px; margin: 0; width: 100%; font-variant-numeric: tabular-nums; }
 .fd-facts dt { color: var(--wk-soft); font-size: 12px; line-height: 1.5; }
 .fd-facts dd { min-width: 62px; margin: 0; font-size: 22px; font-weight: 580; line-height: 1.35; letter-spacing: -.01em; }

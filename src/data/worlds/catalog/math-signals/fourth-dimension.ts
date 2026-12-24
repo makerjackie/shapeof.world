@@ -10,7 +10,7 @@ export default {
   posterTitle: '四维空间',
   posterHook: '四维的东西路过一间屋子，会看见什么？先去问问纸上的小人。',
   posterSource: '切面、影子和折叠都按四维坐标算出',
-  posterPosition: '62% 42%',
+  posterPosition: '56% 48%',
   question: '四维的东西来到我们屋里，会是什么样子？',
   hook: '把一只球推过一张纸，纸上的小人只看见一个圆凭空变大、变小、消失。再把一只四维的球推过这间屋子，轮到你当小人。然后从锁死的保险柜里拿出一只鸭子，转一转四维方块的影子，把八个立方体折成一个四维方块。',
   payoff: '你和纸上的小人之间，只差一个方向；四维和我们之间，也只差一个方向。所以我们看得见的只有切面和影子：切面会凭空出现、变形、消失，影子会里外翻转，而那个东西自己一直没变。锁好的柜子挡得住三个方向，挡不住第四个。',
@@ -56,6 +56,12 @@ export default {
       labelEn: 'Isn’t the fourth dimension time?',
       body: '物理里常把时间和三维空间放在一起，叫四维时空。这里说的是另一回事：空间本身多出一个方向，和上下、左右、前后都垂直。它是数学上清清楚楚的东西，但没有证据说我们身边真有这样一个看不见的大方向。',
       bodyEn: 'Physics often puts time together with three-dimensional space and calls it four-dimensional spacetime. This is something else: space itself with one more direction, at right angles to up and down, left and right, back and forth. It is perfectly clear as mathematics, but there is no evidence that a large hidden direction like this exists around us.',
+    },
+    {
+      label: '小人到底看见了什么',
+      labelEn: 'What the paper people really see',
+      body: '你从纸外面看，圆的里面一清二楚。小人在纸里面，只看得见圆的边，像我们只看得见球的表面。他们要绕着走一圈，才知道那是个圆。反过来想，四维的眼睛看我们，也会一眼看见皮肤里面。',
+      bodyEn: 'From off the sheet you see right inside the circle. The paper people are in the sheet and only see its rim, the way we only see the surface of a ball. They have to walk around it to know it is a circle. Turn that around, and a four-dimensional eye would see straight inside us.',
     },
     {
       label: '课堂讨论',

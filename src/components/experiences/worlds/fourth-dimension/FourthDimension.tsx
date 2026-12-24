@@ -66,7 +66,7 @@ export function FourthDimension({ controls }: { controls: ExperienceControls }) 
     sound.current?.update({ here, pitch: l.mode === 'pass' ? 1 - Math.abs(l.push) : l.mode === 'shadow' ? Math.abs(1 - 2 * l.turn) : l.fold, night: l.mode === 'shadow' && l.place === 'paper' ? 1 : 0 })
     told.current += delta; if (told.current < 0.1) return; told.current = 0
     show(old => old.push === l.push && old.turn === l.turn && old.tip === l.tip && old.fold === l.fold && old.away === l.away && old.playing === l.playing && old.pose === l.pose && old.duck === l.duck ? old : { ...l })
-    tell(old => old.cut.name === r.cut.name && old.cut.sides === r.cut.sides && old.cut.corners === r.cut.corners && old.size === r.size && old.edge.least === r.edge.least && old.edge.most === r.edge.most && old.out === r.out && old.stuck === r.stuck ? old : { ...r })
+    tell(old => old.cut.name === r.cut.name && old.cut.sides === r.cut.sides && old.cut.corners === r.cut.corners && old.size === r.size && old.edge.least === r.edge.least && old.edge.most === r.edge.most && old.out === r.out && old.stuck === r.stuck && old.hits === r.hits ? old : { ...r })
   }, [])
   useEffect(() => {
     let t: Theatre
@@ -91,7 +91,6 @@ export function FourthDimension({ controls }: { controls: ExperienceControls }) 
       <ModeBar label={tx('选择体验')} value={ui.mode} onChange={enter} modes={[{ id: 'pass', label: tx('穿过'), icon: SignIn }, { id: 'reach', label: tx('隔墙取物'), icon: Vault }, { id: 'shadow', label: tx('影子'), icon: CubeTransparent }, { id: 'fold', label: tx('折起来'), icon: Package }]} />
       <Hint>{tx(ui.mode === 'reach' ? '拖动鸭子 · 拖动空白处换角度' : ui.mode === 'shadow' ? '拖动方块转它 · 拖动空白处换角度' : '拖动换角度 · 滚轮或双指缩放')}</Hint>
       <Tools>
-        {ui.mode === 'pass' && ui.place === 'paper' && !ui.opening && <Tool icon={Eye} label={tx('只看小人看得见的')} pressed={ui.bare} onClick={() => change({ bare: !live.current.bare })} />}
         <Tool icon={ArrowClockwise} label={tx('视角复位')} onClick={() => change({ hand: still() })} />
       </Tools>
     </WorldStage>
@@ -114,22 +113,24 @@ export function FourthDimension({ controls }: { controls: ExperienceControls }) 
       <>
         <WorldTitle title={tx(words.title)} text={tx(words.text)}>
           <Facts items={ball ? [[tx(ui.place === 'paper' ? '圆的直径' : '球的直径'), cm(facts.size), tx('厘米')]] : [[tx('现在是'), tx(cutNames[facts.cut.name])], ...(!here ? [] : ui.place === 'paper' ? [[tx('边'), facts.cut.sides]] as Fact[] : [[tx('面'), facts.cut.sides]] as Fact[])]} />
+          {ball && phase === 'after' && ui.place === 'paper' && <Action primary icon={HandPalm} onClick={() => go('room')}>{tx('轮到我们了')}</Action>}
           <Action icon={ball ? Cube : Circle} onClick={() => change({ shape: ball ? 'cube' : 'ball', pose: 'corner', push: calm ? 0 : -1, playing: !calm })}>{tx(ball ? '换成方块' : '换成球')}</Action>
           {!ball && <Action icon={ArrowsClockwise} onClick={() => change({ pose: next[live.current.pose], ...(here ? {} : { push: 0 }) })}>{tx('换个姿势')}</Action>}
-          {ui.place === 'paper' && <Action icon={Eye} onClick={() => change({ bare: !live.current.bare, playing: false, ...(here ? {} : { push: 0 }) })}>{tx(ui.bare ? '换回你的眼睛' : '换成小人的眼睛')}</Action>}
+          {ui.place === 'paper' && <Action icon={Eye} onClick={() => change({ bare: !live.current.bare, playing: false, ...(here ? {} : { push: 0 }) })}>{tx(ui.bare ? '你的眼睛' : '小人的眼睛')}</Action>}
         </WorldTitle>
-        <Transport label={tx('推到哪里')} value={ui.push} min={-1} max={1} onChange={push => change({ push, playing: false })} playing={ui.playing} onPlay={() => change(live.current.push >= 0.999 ? { push: -1, playing: true } : { playing: !live.current.playing })} playLabel={play} start={tx('还没到')} end={tx('过去了')} note={tx(ui.place === 'paper' ? '沿着纸外面的方向推' : '沿着第四个方向推，它和上下、左右、前后都垂直。不是时间')} />
+        <Transport label={tx('推到哪里')} value={ui.push} min={-1} max={1} onChange={push => change({ push, playing: false })} playing={ui.playing} onPlay={() => change(live.current.push >= 0.999 ? { push: -1, playing: true } : { playing: !live.current.playing })} playLabel={play} start={tx('还没到')} end={tx('过去了')} note={tx(ui.place === 'paper' ? '沿着纸外面的方向推' : '这第四个方向，和上下、左右、前后都垂直。它不是时间')} />
       </>
     )
   }
 
   function reachView() {
-    const set = reachWords[ui.place], state = facts.stuck ? 'stuck' : ui.away > 0.08 ? 'away' : facts.out ? 'out' : 'locked', words = set[state], paper = ui.place === 'paper'
+    const set = reachWords[ui.place], state = facts.stuck ? 'stuck' : ui.away > 0.08 ? 'away' : facts.out ? 'out' : facts.hits > 0 ? 'bumped' : 'locked', words = set[state], paper = ui.place === 'paper'
     return (
       <>
         <WorldTitle title={tx(words.title)} text={tx(words.text)}>
-          {state === 'locked' && <Action primary icon={HandGrabbing} onClick={() => { theatre.current?.lock(); change({ playing: true }) }}>{tx('替我拿出来')}</Action>}
-          {(state === 'out' || ui.playing) && <Action icon={Vault} onClick={() => { theatre.current?.lock(); change({ playing: false, away: 0 }) }}>{tx('放回去锁好')}</Action>}
+          {(state === 'locked' || state === 'bumped') && !ui.playing && <Action primary icon={HandGrabbing} onClick={() => { theatre.current?.lock(); change({ playing: true }) }}>{tx('替我拿出来')}</Action>}
+          {state === 'out' && paper && <Action primary icon={Vault} onClick={() => go('room')}>{tx('换成真的保险柜')}</Action>}
+          {(state === 'out' || ui.playing) && <Action icon={Vault} onClick={() => { theatre.current?.lock(); change({ playing: false, away: 0 }) }}>{tx('放回去')}</Action>}
         </WorldTitle>
         <Transport label={tx(paper ? '离纸面多远' : '往第四个方向多远')} value={ui.away} onChange={away => change({ away, playing: false })} start={tx(paper ? '贴着纸' : '在屋里')} end={tx(paper ? '抬起来' : '挪开')} readout={`${(ui.away * 12).toFixed(0)} ${tx('厘米')}`} note={tx(paper ? '先抬起来，再拖过墙，然后放下' : '先往第四个方向挪开，再拖过钢板，然后放回来')} />
       </>
@@ -143,7 +144,7 @@ export function FourthDimension({ controls }: { controls: ExperienceControls }) 
         <WorldTitle title={tx(words.title)} text={tx(words.text)}>
           <Facts items={[[tx('方块的每条边'), cm(e.real), tx('厘米，一直没变')], [tx('影子里的边'), cm(e.least) === cm(e.most) ? cm(e.least) : `${cm(e.least)}–${cm(e.most)}`, tx('厘米')]]} />
         </WorldTitle>
-        <Transport label={tx('转了多少')} value={ui.turn} onChange={turn => change({ turn, playing: false })} playing={ui.playing} onPlay={() => change({ playing: !live.current.playing })} playLabel={play} readout={`${Math.round(ui.turn * 360)}°`} note={tx(ui.place === 'paper' ? '方块在转，烛光把它的影子投在纸上' : '方块在四个方向里转，这是它落在屋里的影子')} />
+        <Transport label={tx('转了多少')} value={ui.turn} onChange={turn => change({ turn, playing: false })} playing={ui.playing} onPlay={() => change({ playing: !live.current.playing })} playLabel={play} readout={`${Math.round(ui.turn * 360)}°`} note={tx(ui.place === 'paper' ? '方块在转，烛光把它的影子投在纸上' : '四维的方块在转，这是它落在屋里的影子')} />
       </>
     )
   }

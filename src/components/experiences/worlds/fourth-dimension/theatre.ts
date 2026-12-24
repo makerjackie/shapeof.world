@@ -61,14 +61,14 @@ const GOAL: Live['duck'] = { paper: [SHEET.x - 0.055, SHEET.y - 0.02], room: [-0
 
 type Shot = { at: readonly [number, number, number]; yaw: number; pitch: number; fov: number; far: number; /** Distance, sideways and upward shift on an upright phone. */ tall: readonly [number, number, number]; aside: number; lift: number }
 const SHOTS: Record<string, Shot> = {
-  'pass-room': { at: [0.60, 1.32, -1.5], yaw: -3, pitch: 1.5, fov: 40, far: 3.4, tall: [4.05, 0, -0.10], aside: 0.30, lift: -0.02 },
-  'pass-paper': { at: [SHEET.x, SHEET.y - 0.01, SHEET.z], yaw: -33, pitch: 7, fov: 36, far: 1.86, tall: [2.35, -0.02, -0.12], aside: 0.25, lift: -0.03 },
-  'reach-room': { at: [0.44, 0.45, -1.7], yaw: -11, pitch: 7, fov: 38, far: 2.0, tall: [2.7, 0, -0.10], aside: 0.24, lift: 0.04 },
-  'reach-paper': { at: [SHEET.x + 0.02, SHEET.y - 0.05, SHEET.z], yaw: -40, pitch: 10, fov: 36, far: 1.56, tall: [2.35, -0.02, -0.12], aside: 0.25, lift: -0.02 },
-  'shadow-room': { at: [0.62, 1.30, -1.5], yaw: -3, pitch: 1.5, fov: 40, far: 3.5, tall: [3.9, 0, -0.10], aside: 0.30, lift: -0.02 },
-  'shadow-paper': { at: [SHEET.x, SHEET.y - 0.01, SHEET.z + 0.12], yaw: -36, pitch: 11, fov: 36, far: 1.80, tall: [2.45, 0, -0.10], aside: 0.24, lift: -0.03 },
-  'fold-room': { at: [0.55, 1.30, -1.4], yaw: -14, pitch: 2, fov: 40, far: 3.55, tall: [4.0, 0, -0.08], aside: 0.30, lift: -0.02 },
-  'fold-paper': { at: [SHEET.x, SHEET.y, SHEET.z + 0.04], yaw: -36, pitch: 12, fov: 36, far: 1.78, tall: [2.3, 0, -0.10], aside: 0.24, lift: -0.02 },
+  'pass-room': { at: [0.60, 1.32, -1.5], yaw: -3, pitch: 1.5, fov: 40, far: 3.4, tall: [4.15, 0, -0.14], aside: 0.30, lift: -0.02 },
+  'pass-paper': { at: [SHEET.x, SHEET.y - 0.01, SHEET.z], yaw: -33, pitch: 7, fov: 36, far: 1.86, tall: [2.65, -0.02, -0.17], aside: 0.25, lift: -0.03 },
+  'reach-room': { at: [0.42, 0.45, -1.7], yaw: -11, pitch: 7, fov: 38, far: 2.0, tall: [3.4, -0.01, -0.10], aside: 0.24, lift: 0.08 },
+  'reach-paper': { at: [SHEET.x + 0.02, SHEET.y - 0.05, SHEET.z], yaw: -40, pitch: 10, fov: 36, far: 1.74, tall: [2.5, -0.02, -0.12], aside: 0.28, lift: -0.02 },
+  'shadow-room': { at: [0.62, 1.30, -1.5], yaw: -3, pitch: 1.5, fov: 40, far: 3.5, tall: [3.95, 0, -0.13], aside: 0.30, lift: -0.02 },
+  'shadow-paper': { at: [SHEET.x, SHEET.y - 0.01, SHEET.z + 0.12], yaw: -36, pitch: 11, fov: 36, far: 1.80, tall: [2.5, 0, -0.15], aside: 0.26, lift: -0.03 },
+  'fold-room': { at: [0.55, 1.30, -1.4], yaw: -14, pitch: 2, fov: 40, far: 3.55, tall: [4.25, 0, -0.10], aside: 0.30, lift: -0.02 },
+  'fold-paper': { at: [SHEET.x, SHEET.y, SHEET.z + 0.04], yaw: -36, pitch: 12, fov: 36, far: 1.78, tall: [2.4, 0, -0.12], aside: 0.27, lift: -0.02 },
 }
 
 export class Theatre {
@@ -120,6 +120,7 @@ export class Theatre {
   private held: [number, number] | null = null
   private wanted: [number, number] | null = null
   private errand = -1
+  private rest = 0
   private fright = 0
   private closed = false
   private small: boolean
@@ -168,8 +169,9 @@ export class Theatre {
     if (!l.playing || l.still) return
     if (l.mode === 'pass') {
       if (l.opening) { l.push = Math.sin(this.seconds * 0.22 - 0.35) * 0.4; return }
-      l.push += delta * 2 / PUSH
-      if (l.push >= 1) { l.push = -1; const next = { corner: 'edge', edge: 'flat', flat: 'corner', tumble: 'tumble' } as const; if (l.shape === 'cube') l.pose = next[l.pose] }
+      if (l.push < 1) { l.push = Math.min(1, l.push + delta * 2 / PUSH); this.rest = 0; return }
+      // A ball looks the same from every side, so once is enough; a cube comes back held another way.
+      this.rest += delta; if (l.shape === 'ball') l.playing = false; else if (this.rest > 1.6) { l.push = -1; const next = { corner: 'edge', edge: 'flat', flat: 'corner', tumble: 'tumble' } as const; l.pose = next[l.pose] }
     } else if (l.mode === 'shadow') l.turn = (l.turn + delta / TURN) % 1
     else if (l.mode === 'fold') { l.fold = Math.min(1, l.fold + delta / FOLD); if (l.fold >= 1) l.playing = false }
     else this.fetch(delta)
@@ -181,7 +183,7 @@ export class Theatre {
     if (t < 1.3) { l.away = ease(t / 1.3); this.wanted = null } else if (t < 3.1) { l.away = 1; const k = ease((t - 1.3) / 1.8); this.wanted = [mix(from[0], to[0], k), mix(from[1], to[1], k)] } else if (t < 4.6) { l.away = 1 - ease((t - 3.1) / 1.5); this.wanted = [...to] } else { l.away = 0; l.playing = false; this.wanted = null; this.errand = -1 }
   }
   /** Puts the duck back in the locked box. */
-  lock() { const l = this.live; l.duck = { paper: [...START.paper], room: [...START.room] }; l.away = 0; this.errand = -1; this.fall = 0; this.wanted = null }
+  lock() { const l = this.live; l.duck = { paper: [...START.paper], room: [...START.room] }; l.away = 0; this.errand = -1; this.fall = 0; this.wanted = null; this.report.hits = 0 }
 
   private paint(delta: number) {
     const l = this.live, { stage, light } = this, u = light.uniforms, key = `${l.mode}-${l.place}`
@@ -290,8 +292,8 @@ export class Theatre {
   }
 
   private look(delta: number, key: string) {
-    const l = this.live, s = l.bare && key === 'pass-paper' ? { ...SHOTS[key], yaw: -6, pitch: 2 } : SHOTS[key], tall = this.narrow, low = this.tall <= 510 && !tall, c = this.shot, hand = l.hand, fast = this.set && !l.still ? 1 - Math.exp(-delta * 2.6) : 1, quick = this.set && !l.still ? 1 - Math.exp(-delta * 9) : 1
-    const open = l.opening && !tall ? 1 : 0, aside = tall ? s.tall[1] : s.aside + open * 0.07, lift = tall ? s.tall[2] + (l.opening ? 0.02 : 0) : s.lift, far = tall ? s.tall[0] * clamp(0.56 / (this.wide / this.tall), 0.8, 1.15) : s.far * (low ? 1.12 : 1) * clamp(1.5 / (this.wide / this.tall), 1, 1.25)
+    const l = this.live, s = l.bare && key === 'pass-paper' ? { ...SHOTS[key], yaw: -6, pitch: 2, tall: [3.0, 0, -0.17] as const } : SHOTS[key], tall = this.narrow, low = this.tall <= 510 && !tall, c = this.shot, hand = l.hand, fast = this.set && !l.still ? 1 - Math.exp(-delta * 2.6) : 1, quick = this.set && !l.still ? 1 - Math.exp(-delta * 9) : 1
+    const open = l.opening && !tall ? 1 : 0, bare = this.host.closest('.experience-page')?.getAttribute('data-overlays-hidden') === 'true', aside = tall ? s.tall[1] : bare ? s.aside * 0.45 : s.aside + open * 0.07, lift = tall ? (bare ? 0 : s.tall[2] - (l.opening ? 0.12 : 0)) : s.lift, far = tall ? s.tall[0] * clamp(0.56 / (this.wide / this.tall), 0.94, 1.15) : s.far * (low ? 1.12 : 1) * clamp(1.5 / (this.wide / this.tall), 1, 1.25)
     if (!this.set) { c.yaw = s.yaw; c.pitch = s.pitch }
     c.at.lerp(new T.Vector3(...s.at), fast); c.fov = mix(c.fov, s.fov, fast); c.far = mix(c.far, far * (key === 'fold-room' ? 1 - 0.30 * ease(l.fold) : key === 'fold-paper' ? 1 - 0.22 * ease(l.fold) : 1), fast); c.x = mix(c.x, aside, fast); c.y = mix(c.y, lift, fast); c.yaw = mix(c.yaw, s.yaw + hand.yaw, quick); c.pitch = mix(c.pitch, s.pitch + hand.pitch, quick)
     this.set = true
@@ -323,7 +325,7 @@ export class Theatre {
   }
   private duckPlane() { const l = this.live, a = l.away * AWAY; return l.place === 'paper' ? SHEET.z + a * 1.25 : SAFE.z + 0.05 }
   /** Is this point of the picture on the thing the hand can turn or carry? */
-  private touches(x: number, y: number): 'duck' | 'turn' | null {
+  touches(x: number, y: number): 'duck' | 'turn' | null {
     const l = this.live; if (l.mode === 'reach') { const p = this.point(x, y, this.duckPlane()), d = l.duck[l.place], near = (l.place === 'paper' ? 0.062 : 0.125) * (this.small ? 1.35 : 1); return Math.hypot(p[0] - d[0], p[1] - d[1]) < near ? 'duck' : null }
     if (l.mode === 'shadow') { const at = l.place === 'paper' ? this.lantern.at : HERE, p = this.point(x, y, at.z); return Math.hypot(p[0] - at.x, p[1] - at.y) < (l.place === 'paper' ? 0.12 : 0.42) ? 'turn' : null }
     return null
