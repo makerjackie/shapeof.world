@@ -1,11 +1,11 @@
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 import { rootCategories } from '~/data/content-graph'
 import { homeFields } from '~/data/home-fields'
 import { worldSummaries } from '~/data/world-summaries'
-import { HERO_WORLD_IDS } from '~/lib/home-hero'
+import { HERO_WORLD_IDS, shelfPoster } from '~/lib/home-hero'
 
 const source = readFileSync(resolve(import.meta.dirname, 'WorldsDirectory.tsx'), 'utf8')
 const home = readFileSync(resolve(import.meta.dirname, 'HomeDiscovery.tsx'), 'utf8')
@@ -52,6 +52,10 @@ describe('home world directory policy', () => {
     for (const field of homeFields) expect(rootCategories.some((item) => item.id === field.categoryId), field.id).toBe(true)
   })
 
+  it('has a light picture for the big card of every shelf (ONEWORLD_POSTER_KIND=card node scripts/generate-thumb-posters.mjs)', () => {
+    for (const { worldIds: [id] } of homeFields) expect(existsSync(resolve(import.meta.dirname, `../../public${shelfPoster(id)}`)), id).toBe(true)
+  })
+
   it('lets accordion storyboards follow pointer intent while standalone routes keep stable cards', () => {
     expect(journey).toContain('members.map((world, position)')
     expect(journey).toContain('onMouseMove={accordion ? moveStoryboardWithPointer : undefined}')
@@ -75,7 +79,7 @@ describe('home world directory policy', () => {
     expect(source).toContain('const activeCategory = category')
     expect(source).toContain('useWorldCatalog({')
     expect(source).toContain('useWorldSearchIndex(locale, useIndexedResults)')
-    expect(source).toContain('worldMatchesSearch(world, normalizedQuery)')
+    expect(source).toContain('searchWorlds(documents, normalizedQuery)')
     expect(source).toContain('type WorldCatalogSort')
     expect(source).toContain('compareDefaultCatalogOrder')
     expect(source).not.toContain('worldSummaries as worlds')

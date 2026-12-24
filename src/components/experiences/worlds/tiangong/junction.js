@@ -44,11 +44,22 @@ function seal(b,m,r,kind){
   cable(b,m.handle,[[k*.266,-.104,-.986],[k*.266,-.084,-.901],[k*.266,.068,-.901],[k*.266,.105,-.986]],.018,12)
  }
 }
+// A DoubleSide material alone does not fix a diffuse bake. The sleeve
+// must face into the passage so that its texels receive the cabin light.
+function innerSurface(tube){
+ const geo=tube.geometry.clone(),indices=geo.index.array
+ for(let i=0;i<indices.length;i+=3){
+  const a=indices[i];indices[i]=indices[i+1];indices[i+1]=a
+ }
+ const n=geo.getAttribute('normal')
+ for(let i=0;i<n.count;i++)n.setXYZ(i,-n.getX(i),-n.getY(i),-n.getZ(i))
+ tube.geometry=geo
+}
 function sleeve(b,m,id){
  const d=doors[id]
  // Join the interior hatch at d + 0.034. A small overlap covers the jamb.
  const wall=cyl(b,m.shell,-(d+1.047)/2,.534,d-.905,.532,0,0,56,true)
- wall.material.side=T.DoubleSide
+ innerSurface(wall)
  const lip=id===0?1:3
  for(let k=0;k<lip;k++){
   const a=-1.165-k*.342
@@ -78,7 +89,7 @@ export function junction(m){
   if(i===1||i===2)b.rotation.y=-heading[i]
   if(i===4||i===5)b.rotation.x=i===4?-pi/2:pi/2
   dome(m.front,b)
-  cyl(b,m.ink,-1.004,.679,.06,.68,0,0,64,true).material.side=T.DoubleSide
+  innerSurface(cyl(b,m.ink,-1.004,.679,.06,.68,0,0,64,true))
   torus(b,m.silver,-.976,.609,.099,0,0,64)
   torus(b,m.handle,-.94,.599,.071,0,0,64)
   torus(b,m.rim,-.874,.594,.019)
@@ -111,6 +122,11 @@ export function junction(m){
      }
     }
    }
+  }
+  // Soft task light above the three labels. This is display lighting.
+  if(i<3){
+   box(b,m.rim,0,.781,-.827,.331,.061,.058,.006)
+   box(b,m.light,0,.77,-.797,.306,.041,.014).rotation.x=.44
   }
   box(b,m.rim,0,.714,-.888,.372,.12,.039,.012)
   const plate=labelTex(names[i],i<3?'#143567':'#52381f','#f8f5ea',97)

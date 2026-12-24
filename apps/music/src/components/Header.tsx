@@ -18,6 +18,7 @@ export function Header() {
         <span className="brand-title">{locale === 'zh' ? '世界的形状' : 'Shape of the World'}</span>
         <span className="brand-kicker">{t('site.kicker')}</span>
       </Link>
+      <a className="header-world" href="https://shapeof.world/">{t('nav.world')}</a>
       <nav className="site-nav" aria-label="primary">
         <Link to="/" search={cleanSearch}>{t('nav.catalog')}</Link>
         <Link to="/packs" search={cleanSearch}>{t('audio.packs')}</Link>

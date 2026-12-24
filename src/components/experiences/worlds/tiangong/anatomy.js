@@ -1,3 +1,4 @@
+import {readSource} from './source-links.js'
 import {$,arr,icon,updateSlider} from './ui.js'
 import {splitAt} from './hardware.js'
 import {cameraFrom} from './engine.js'
@@ -100,7 +101,7 @@ export function atlas(engine,wake,reset,show,enter,beginCargo,reduced){
  $('partCabin').onclick=()=>enter(unit)
  $('partPhoto').onclick=()=>{
   if(unit<3){show([2,7,8,9,6,6][unit+1]);return}
-  window.open(evidence[unit===3?'crew':'cargo'][1],'_blank','noopener,noreferrer')
+  readSource(evidence[unit===3?'crew':'cargo'][1])
  }
  $('unitMore').onclick=()=>unit<0?choose(selected):unit===0?enter(3):beginCargo()
  $('assemble').onclick=()=>play(playhead<0)

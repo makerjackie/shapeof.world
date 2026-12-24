@@ -26,11 +26,14 @@ import { useLocalizedRouteSeo } from '~/i18n/seo'
 import { formatCompactMonthDay, HOME_FRESH_LIMIT } from '~/lib/path-progress'
 import { loadExplorationIds } from '~/lib/exploration'
 import { safeLocalStorage, safeSessionStorage } from '~/lib/storage'
-import { normalizeWorldSearch, worldMatchesSearch } from '~/lib/world-search'
+import { normalizeWorldSearch, searchWorlds } from '~/lib/world-search'
+import { searchFilms, useSearchableFilms } from '~/lib/film-search'
 import { useWorldSearchIndex } from '~/lib/world-search-index'
 import { useWorldCatalog } from '~/lib/use-world-catalog'
 import { useScrollReveal } from '~/lib/useScrollReveal'
 import { useAtlas } from '~/state/atlas'
+import { FilmCatalogCard } from '~/components/FilmCard'
+import { SearchTries, SearchWish } from '~/components/SearchHelp'
 import { WorldCard } from '~/components/WorldCard'
 import { trackEvent } from '~/lib/analytics'
 
@@ -121,6 +124,8 @@ export function WorldsDirectory({ bootstrap }: { bootstrap: HomeBootstrapArtifac
   const homeSearch = useSearch({ from: '/worlds' })
   const urlQuery = homeSearch.q ?? ''
   const [query, setQuery] = useState(urlQuery)
+  const queryRef = useRef(query)
+  queryRef.current = query
   const isComposingRef = useRef(false)
   const syncSearchQuery = useCallback((value: string) => {
     const normalized = value.trim()
@@ -133,8 +138,10 @@ export function WorldsDirectory({ bootstrap }: { bootstrap: HomeBootstrapArtifac
     })
   }, [navigate, urlQuery])
   useEffect(() => {
-    if (isComposingRef.current) return
-    setQuery((current) => (current === urlQuery ? current : urlQuery))
+    if (isComposingRef.current || queryRef.current.trim() === urlQuery.trim()) return
+    // The search box in the header sent a new search to this page.
+    setQuery(urlQuery)
+    if (urlQuery) { setCategoryState('all'); setViewFilterState('all') }
   }, [urlQuery])
   useEffect(() => {
     if (isComposingRef.current) return
@@ -154,8 +161,9 @@ export function WorldsDirectory({ bootstrap }: { bootstrap: HomeBootstrapArtifac
   const [resultLimit, setResultLimit] = useState(worldArtifactManifest.pageSize)
 
   useEffect(() => {
-    setCategoryState(rootCategories.find((item) => item.id === homeSearch.category)?.id ?? readSavedCategory())
-    const savedView = homeSearch.viewed ?? safeLocalStorage.get(VIEW_FILTER_KEY)
+    // A search sent here covers every world, whatever was filtered on the last visit.
+    setCategoryState(rootCategories.find((item) => item.id === homeSearch.category)?.id ?? (homeSearch.q ? 'all' : readSavedCategory()))
+    const savedView = homeSearch.viewed ?? (homeSearch.q ? 'all' : safeLocalStorage.get(VIEW_FILTER_KEY))
     if (savedView === 'viewed' || savedView === 'unviewed') setViewFilterState(savedView)
     const savedSort = safeLocalStorage.get(SORT_KEY)
     if (savedSort === 'newest' || savedSort === 'catalogue') setSortOrder(savedSort)
@@ -207,19 +215,27 @@ export function WorldsDirectory({ bootstrap }: { bootstrap: HomeBootstrapArtifac
   })
   const useIndexedResults = Boolean(normalizedQuery) || viewFilter !== 'all'
   const searchIndex = useWorldSearchIndex(locale, useIndexedResults)
+  const films = useSearchableFilms(locale, Boolean(normalizedQuery))
+  const matchingFilms = useMemo(() => normalizedQuery ? searchFilms(films, normalizedQuery) : [], [films, normalizedQuery])
+  const found = useMemo(() => {
+    const documents = searchIndex.documents ?? []
+    return normalizedQuery ? searchWorlds(documents, normalizedQuery) : { items: documents, near: false }
+  }, [normalizedQuery, searchIndex.documents])
+  const nearWorlds = found.near ? found.items.map(({ world }) => world) : []
   const matchingWorlds = useMemo(() => {
     if (!useIndexedResults) return catalog.worlds
-    return (searchIndex.documents ?? [])
-      .filter(({ world, text }) => (!normalizedQuery || text.includes(normalizedQuery) || worldMatchesSearch(world, normalizedQuery))
-        && (activeCategory === 'all' || [world.primaryCategoryId, ...(world.additionalCategoryIds ?? [])].some((id) => getRootCategory(id).id === activeCategory))
+    const worlds = (found.near ? [] : found.items)
+      .filter(({ world }) => (activeCategory === 'all' || [world.primaryCategoryId, ...(world.additionalCategoryIds ?? [])].some((id) => getRootCategory(id).id === activeCategory))
         && (viewFilter === 'all' || visitedSet.has(world.id) === (viewFilter === 'viewed')))
       .map(({ world }) => world)
-      .sort((a, b) => sortOrder === 'newest'
+    // The best match comes first unless another order was asked for.
+    if (normalizedQuery && sortOrder === 'recommended') return worlds
+    return worlds.sort((a, b) => sortOrder === 'newest'
         ? (getWorldReleaseDate(b.id) ?? '').localeCompare(getWorldReleaseDate(a.id) ?? '') || a.id.localeCompare(b.id)
         : sortOrder === 'recommended'
           ? compareDefaultCatalogOrder(a, b)
           : Number(a.index) - Number(b.index))
-  }, [activeCategory, catalog.worlds, normalizedQuery, searchIndex.documents, sortOrder, useIndexedResults, viewFilter, visitedSet])
+  }, [activeCategory, catalog.worlds, normalizedQuery, found, sortOrder, useIndexedResults, viewFilter, visitedSet])
   const indexedLimit = matchingWorlds.length - resultLimit <= worldArtifactManifest.tailAbsorb ? matchingWorlds.length : resultLimit
   const visibleWorlds = useIndexedResults ? matchingWorlds.slice(0, indexedLimit) : matchingWorlds
   const matchingTotal = useIndexedResults ? matchingWorlds.length : catalogTotal
@@ -410,7 +426,7 @@ export function WorldsDirectory({ bootstrap }: { bootstrap: HomeBootstrapArtifac
           <div className="home-collection-layout">
             <div className="work-card-grid" ref={gridRef}>
               {visibleWorlds.map((world, position) => (
-                <HomeWorldCard key={world.id} world={world} position={position} viewed={visitedSet.has(world.id)} recent={recentIds.has(world.id)} />
+                <HomeWorldCard key={world.id} world={world} position={position} viewed={visitedSet.has(world.id)} recent={recentIds.has(world.id)} searched={Boolean(normalizedQuery)} />
               ))}
             </div>
           </div>
@@ -425,18 +441,34 @@ export function WorldsDirectory({ bootstrap }: { bootstrap: HomeBootstrapArtifac
           </div>
         ) : (
           <div className="home-search-empty">
-            <MagnifyingGlass aria-hidden="true" />
-            <p>{t('worlds.empty')}</p>
-            <div className="site-search-empty-actions"><button type="button" className="btn-text" onClick={() => setQuery('')}>{t('worlds.clearSearch')}</button><Link className="btn-text" to="/feedback" search={{ kind: 'topic' }}>{t('search.suggest')}</Link></div>
-            <button type="button" onClick={() => {
-              setQuery('')
-              setCategory('all')
-              changeSort('recommended')
-              setViewFilter('all')
-            }}>
-              {t('worlds.resetFilters')}
-            </button>
+            {found.near ? <>
+              <p>{t('search.none', { value: query.trim() })}</p>
+              <SearchTries onPick={setQuery} />
+              <SearchWish query={query} />
+            </> : <>
+              <p>{t('worlds.empty')}</p>
+              <button type="button" className="btn-secondary" onClick={() => {
+                setCategory('all')
+                setViewFilter('all')
+              }}>
+                {t('worlds.resetFilters')}
+              </button>
+            </>}
           </div>
+        )}
+        {nearWorlds.length > 0 && !directoryLoading && (
+          <section className="search-more" aria-labelledby="search-near-title">
+            <h2 id="search-near-title" className="section-title">{t('search.near')}</h2>
+            <div className="work-card-grid">
+              {nearWorlds.map((world) => <HomeWorldCard key={world.id} world={world} viewed={visitedSet.has(world.id)} searched />)}
+            </div>
+          </section>
+        )}
+        {matchingFilms.length > 0 && (
+          <section className="search-more" aria-labelledby="search-films-title">
+            <h2 id="search-films-title" className="section-title">{t('nav.films')}</h2>
+            <div className="film-grid">{matchingFilms.map((item) => <FilmCatalogCard key={item.id} item={item} />)}</div>
+          </section>
         )}
         {matchingWorlds.length > 0 && (
           <div

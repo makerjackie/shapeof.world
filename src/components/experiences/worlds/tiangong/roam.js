@@ -1,43 +1,17 @@
+import {cite} from './source-links.js'
 import {cos,sin,map,mix,clamp} from './kit.js'
 import {guide} from './rack-guide.js'
-import {equipment,roomLength,findEquipment} from './equipment.js'
+import {equipment,roomLength,photoRole} from './equipment.js'
 import {album} from './gallery.js'
 import {evidence} from './record.js'
 import {mediaPath,window,document} from './host.js'
 import {$,arr,icon,updateSlider} from './ui.js'
 import {hub,doors,heading,exits,transitBounds,transfer,rebase,axisIn,face,distanceIn,enterPassage,hubAngles,pointInStation} from './transit.js'
 import words from './copy.json'
-
-// Conservative camera body inside a continuous central aisle. None of
-// these limits are measurements of clearances or actual flight paths.
-export function bounds(idx,x,y,z){
- const len=roomLength[idx],front=len*.5-.339,back=-len*.5+.618
- z=clamp(z,back,front)
- let radius=idx===0?.37:.54,ceiling=.657,floor=-.66
- if(idx===0){
-  radius=mix(.384,.542,map(-z,.18,-.48))
-  const close=Math.abs(z-findEquipment(0,'run').pin[2])
-  floor=mix(.159,floor,map(close,1.193,1.594))
-  // Stay out of the stair-step in the width of the small cylinder.
-  if(z< -1&&z> -2.34)radius=.34
- }
- if(idx===1){
-  if(Math.abs(z-findEquipment(1,'bike').pin[2])<.681)x=Math.min(x,.173)
-  if(Math.abs(z-2.12)<.799)x=clamp(x,-.31,.31)
-  if(z< -2)ceiling=.66
- }
- if(idx===2){ceiling=.47;if(z< -3.05)floor=-.38}
- return [clamp(x,-radius,radius),clamp(y,floor,ceiling),z]
-}
-export function visit(item,portrait=false){
- const {side,pin:[x,y,z],room,type,distance}=item
- const depth=distance??(type==='bike'?1.01:type==='sleep'||type==='upright'?.64:.308)
- const eye=type==='technology'?bounds(room,.49,.434,z):bounds(room,side*-(portrait?.38:.31),side?type==='sleep'?.29:.092:.322,z+depth)
- const dx=x-eye[0],dy=y-eye[1],dz=z-eye[2]
- return {eye,yaw:Math.atan2(dx,-dz),pitch:Math.atan2(dy,Math.hypot(dx,dz))}
-}
+import views from './panorama.json'
+import {bounds,visit,classroom} from './cabin-poses.js'
 export function cabins(wake,show,reduced){
- let trip=null,onLeave,onTab
+ let trip=null,onLeave,onTab,point=-1
  let idx=0,auto=false,selected=-1,yaw=0,pitch=0
  let aimYaw=0,aimPitch=0,changeHook,x=0,y=0,z=0,tx=0,ty=0,tz=0,blend=0
  let jx=0,jy=0,lift=0,owner=null
@@ -52,6 +26,7 @@ export function cabins(wake,show,reduced){
  }
  function cruise(v){
   if(!v)trip=null
+  if(v)leaveView()
   if(v&&idx===hub){flyTo(1);return}
   if(v===auto&&$('ride').title)return
   auto=v;icon($('ride'),auto?'pause':'play',auto?'暂停漫游':'自动漫游')
@@ -59,10 +34,12 @@ export function cabins(wake,show,reduced){
  }
  function toggleInfo(v){
   $('roomText').hidden=!v;$('roomInfo').setAttribute('aria-expanded',v)
+  $('classViews').setAttribute('aria-expanded',v)
+  if(v)$('roomText').scrollTop=0
   if(v){showList(false);cruise(false);clearFocus()}
  }
  function moveTo(px,py,pz,free=false,fixed=false){
-  if(!fixed)onLeave?.()
+  if(!fixed){leaveView();onLeave?.()}
   ;[tx,ty,tz]=free||idx===hub?transitBounds(idx,px,py,pz,bounds):bounds(idx,px,py,pz)
   if(idx===hub)return
   const v=progress()
@@ -88,10 +65,59 @@ export function cabins(wake,show,reduced){
   idx=i===hub?hub:(i+3)%3;stopPad();trip=null
   cruise(keep&&idx!==hub)
   clearFocus(true);aimYaw=aimPitch=0;blend=0
-  moveTo(0,idx===0?.223:.065,start())
-  x=tx;y=ty;z=tz;yaw=pitch=0
+  // The two labs have their most recognizable fittings beside the node.
+  // A manual visit starts facing those assemblies. Guided runs begin at
+  // the same end of the slider in all three cabins.
+  const view=keep||idx===hub?null:views[idx]
+  if(view)moveTo(...view.eye)
+  else moveTo(0,idx===0?.223:.065,start())
+  x=tx;y=ty;z=tz;yaw=aimYaw=view?.yaw??0;pitch=aimPitch=view?.pitch??0
   if(idx===hub){yaw=aimYaw=hubAngles[1];x=tx=y=ty=z=tz=0}
   repaint(false)
+ }
+ function leaveView(){
+  if(point<0)return
+  point=-1
+  $('viewNav').hidden=true;$('hallNav').hidden=idx===hub
+  for(const b of $('classStops').children)b.removeAttribute('aria-current')
+ }
+ function goToView(n){
+  const pose=classroom[idx]?.views[n]
+  if(!pose)return
+  onLeave?.()
+  stand(pose,false)
+  point=n
+  $('viewNav').hidden=false;$('hallNav').hidden=true
+  $('currentView').querySelector('b').textContent=pose.title
+  $('currentView').querySelector('small').textContent=classroom[idx].source+' · '+pose.time
+  $('classStops').children[n].setAttribute('aria-current','true')
+  wake()
+  changeHook?.(false)
+ }
+ function nextView(step){
+  if(point<0)return
+  let n=point+step
+  if(n<0||n>=classroom[idx].views.length){
+   choose((idx+step+classroom.length)%classroom.length)
+   n=step>0?0:classroom[idx].views.length-1
+  }
+  goToView(n)
+ }
+ function stops(){
+  const lesson=classroom[idx],group=$('classStops')
+  $('classroom').hidden=$('classViews').hidden=!lesson
+  group.replaceChildren()
+  if(!lesson)return
+  $('classroom').querySelector('strong').textContent=lesson.source
+  cite($('classSource'),evidence[lesson.ref][1])
+  for(const [i,view] of lesson.views.entries()){
+   const button=document.createElement('button')
+   const title=document.createElement('span'),time=document.createElement('time')
+   title.textContent=view.title;time.textContent=view.time
+   button.append(title,time);button.dataset.viewpoint=String(i)
+   button.onclick=()=>goToView(i)
+   group.append(button)
+  }
  }
  function repaint(crossed){
   const at=idx===hub
@@ -103,12 +129,13 @@ export function cabins(wake,show,reduced){
   $('inside').classList.toggle('inNode',at)
   $('listGear').hidden=at;$('roomPhoto').hidden=at
   $('nodePaper').hidden=!at
-  $('nodePaper').href=evidence.junction[1]
+  cite($('nodePaper'),evidence.junction[1])
   const mark=$('cabinMark')
   mark.innerHTML=at?'<i></i>节点舱内景与距离为示意<span>看依据</span>':'<i></i>设备位置与外形为示意<span>看对照</span>'
   mark.title=at?'查看节点舱连接关系与复原范围':'对照舱内实拍与模型'
   $('roomText').querySelector('b').textContent=info.name
   $('roomText').querySelector('p').textContent=info.text
+  stops()
   arr('[data-room]').forEach(b=>b.setAttribute('aria-pressed',Number(b.dataset.room)===idx))
   index.replaceChildren()
   if(!at)equipment[idx].forEach((s,i)=>{
@@ -175,12 +202,12 @@ export function cabins(wake,show,reduced){
   $('gearIndex').textContent=words.cabins[idx].name.slice(0,2)+'   /   '+String(selected+1).padStart(2,'0')+' — '+String(items.length).padStart(2,'0')
   $('proof').textContent=s.proof+' · 对照'
   const [name,url]=evidence[s.ref],photo=$('spotPhoto')
-  $('document').href=url;$('document').title=name
+  cite($('document'),url);$('document').title=name
   $('also').hidden=s.also===undefined
   $('openRack').hidden=!guide[s.type]
   const [file,title,,kind]=album[s.album]
   photo.querySelector('img').src=mediaPath(file+'.webp')
-  photo.querySelector('span').textContent=['文献确认','实物参考'].includes(s.proof)?'环境参考':kind
+  photo.querySelector('span').textContent=photoRole(s,kind)
   photo.title='放大查看 · '+title
   photo.setAttribute('aria-label',photo.title)
   focusCard.hidden=false;focusCard.scrollTop=0
@@ -189,6 +216,7 @@ export function cabins(wake,show,reduced){
   wake()
  }
  function manual(){
+  leaveView()
   if(auto||trip)cruise(false)
   if(selected>=0)clearFocus()
   if(!index.hidden)showList(false)
@@ -211,7 +239,7 @@ export function cabins(wake,show,reduced){
  function step(n){move(0,n*len(),0)}
  function look(dx,dy){manual();aimYaw+=dx;aimPitch=clamp(aimPitch+dy,-1.414,1.414)}
  function guided(dt){
-  moveTo(.039*sin(progress()*6.28),idx===0?.229:.087,tz-dt*(idx?.674:.742))
+  moveTo(.039*sin(progress()*6.28),idx===0?.229:.087,tz-dt*(idx?.626:.709))
   const p=progress()
   if(p>=.999&&Math.abs(z-tz)<.129){
    if(idx<2)choose(idx+1,true);else cruise(false)
@@ -220,15 +248,15 @@ export function cabins(wake,show,reduced){
   const glance=(a,b,c,d)=>map(p,a,b)*(1-map(p,c,d))
   if(idx===0){
    const bed=glance(.747,.827,.867,.968),run=glance(.529,.627,.681,.775)
-   const ops=glance(.213,.37,.448,.562)
-   aim(.936*bed-.89*ops);aimPitch=.186*bed-.713*run
+   const desk=glance(.016,.067,.101,.173),ops=glance(.115,.166,.216,.314)
+   aim(.963*bed-.913*ops+.934*desk);aimPitch=.128*bed-.619*run-.28*desk
   }else if(idx===1){
    const bike=glance(.237,.398,.457,.533)
-   aim(-.771*glance(.012,.197,.218,.36)+.97*bike+.911*glance(.634,.766,.81,.928))
+   aim(.859*glance(.022,.107,.132,.253)-1.027*bike+1.08*glance(.71,.824,.876,.964))
    aimPitch=-.58*bike
   }else{
-   aim(-.954*glance(.041,.225,.312,.454)+.986*glance(.379,.55,.593,.753))
-   aimPitch=-.045
+   aim(-1.083*glance(.008,.089,.139,.241)+.862*glance(.329,.378,.433,.532)-.798*glance(.739,.838,.876,.978))
+   aimPitch=1.031*glance(.161,.234,.282,.383)-.21*glance(.381,.437,.496,.581)
   }
  }
  function update(dt){
@@ -282,7 +310,11 @@ export function cabins(wake,show,reduced){
  }
  window.addEventListener('blur',stopPad)
  document.addEventListener('visibilitychange',stopPad)
- $('roomInfo').onclick=()=>toggleInfo($('roomText').hidden)
+ $('roomInfo').onclick=$('classViews').onclick=$('currentView').onclick=()=>toggleInfo($('roomText').hidden)
+ $('prevView').onclick=()=>nextView(-1)
+ $('nextView').onclick=()=>nextView(1)
+ $('leaveView').onclick=()=>{manual();wake()}
+ $('closeBrief').onclick=()=>toggleInfo(false)
  $('roomPhoto').onclick=()=>show(20+idx)
  $('spotPhoto').onclick=()=>show(current().album)
  $('also').onclick=()=>show(current().also)
@@ -295,7 +327,7 @@ export function cabins(wake,show,reduced){
   if(idx===hub){if(trip)trip=null;else flyTo(1);wake();return}
   if(auto){cruise(false);return}
   manual();clearFocus(true)
-  if(progress()>.99)choose(idx)
+  if(progress()>.99||cos(yaw)<0)choose(idx,true)
   cruise(true)
  }
  $('navMap').onclick=()=>{if(idx===hub)toggleInfo($('roomText').hidden);else toHub()}
@@ -303,7 +335,7 @@ export function cabins(wake,show,reduced){
  arr('[data-fly]').forEach(el=>el.onclick=()=>flyTo(+el.dataset.fly))
  arr('[data-room]').forEach(el=>el.onclick=()=>(onTab||choose)(Number(el.dataset.room)))
  choose(0)
- return {choose,update,focus,clearFocus,step,move,look,camera,cruise,stopPad,toggle:()=>$('ride').click(),
+ return {choose,update,focus,goToView,get viewpoint(){return point},clearFocus,step,move,look,camera,cruise,stopPad,toggle:()=>$('ride').click(),
   stand,onLeave(f){onLeave=f},onTab(f){onTab=f},bind(f){changeHook=f},get auto(){return auto},get moving(){return !!(auto||trip||jx||jy||lift)},
   get idx(){return idx},
   get spots(){return idx===hub?exits:[...equipment[idx].map(s=>[s.pin,s.label,s.proof]),[[0,.044,face(idx)],'穿过节点舱']]},

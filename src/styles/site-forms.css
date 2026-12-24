@@ -20,7 +20,6 @@
 .privacy-copy section { margin: 36px 0; }
 .privacy-toggle { display: flex; gap: 12px; align-items: center; min-height: 44px; line-height: 1.6; }
 .privacy-toggle input { width: 20px; height: 20px; flex-shrink: 0; }
-.site-search-empty-actions { display: flex; flex-wrap: wrap; gap: 8px 24px; padding: 0 0 24px; }
 @media(max-width: 600px) { .site-form-page { margin-top: 36px; } }
 
 .site-form-note a, .privacy-copy a { text-decoration: underline; text-underline-offset: 3px; }

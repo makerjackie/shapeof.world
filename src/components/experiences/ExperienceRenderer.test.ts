@@ -58,7 +58,7 @@ describe('world renderer loading', () => {
     await act(async () => root.render(createElement(ClientExperienceRenderer, { world: nextWorld, controls })))
   }
 
-  it('offers retry and a home exit when the actual world chunk stays pending for 20 seconds', async () => {
+  it('offers retry and a way to all worlds when the actual world chunk stays pending for 20 seconds', async () => {
     await renderWorld()
     expect(container.textContent).toContain('experience.opening')
     act(() => vi.advanceTimersByTime(19_999))
@@ -66,7 +66,7 @@ describe('world renderer loading', () => {
     act(() => vi.advanceTimersByTime(1))
     expect(container.querySelector('[role="alert"]')?.textContent).toContain('experience.fallback.stalled')
     expect(container.querySelector('button')?.textContent).toBe('system.retry')
-    expect(container.querySelector('a[href="/"]')).not.toBeNull()
+    expect(container.querySelector('a[href="/worlds"]')).not.toBeNull()
     expect(container.querySelector('a[href="/feedback"]')).not.toBeNull()
     expect(trackEvent).toHaveBeenCalledExactlyOnceWith({ event: 'experience_load_timeout', worldId: world.id, value: 'stalled' })
   })

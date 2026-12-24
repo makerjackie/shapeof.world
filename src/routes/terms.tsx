@@ -5,7 +5,7 @@ import { useI18n } from '~/i18n'
 import { languageDiscoveryLinks, localeFromRouteMatches } from '~/i18n/seo'
 import { feedbackEmail } from '~/lib/feedback'
 import { localizedPublicUrl } from '~/lib/share-url'
-import { seo } from '~/utils/seo'
+import { seo, siteTitle } from '~/utils/seo'
 import '~/styles/site-forms.css'
 
 export const Route = createFileRoute('/terms')({
@@ -13,7 +13,7 @@ export const Route = createFileRoute('/terms')({
   head: ({ loaderData, matches }) => {
     const locale = loaderData?.locale ?? localeFromRouteMatches(matches)
     const title = locale === 'zh' ? '使用条款' : 'Terms of use'
-    return { meta: seo({ title, description: title, locale, url: localizedPublicUrl('https://shapeof.world/terms', locale) }), links: languageDiscoveryLinks('https://shapeof.world/terms', locale) }
+    return { meta: seo({ title: siteTitle(title, locale), description: locale === 'zh' ? '世界的形状怎么用、内容怎么授权、科学内容的边界。' : 'How you may use Shape of the World, how its content is licensed, and the limits of its science.', locale, url: localizedPublicUrl('https://shapeof.world/terms', locale) }), links: languageDiscoveryLinks('https://shapeof.world/terms', locale) }
   },
   component: TermsPage,
 })

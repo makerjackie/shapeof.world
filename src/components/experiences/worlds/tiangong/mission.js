@@ -1,3 +1,4 @@
+import {cite} from './source-links.js'
 import {pi,sin,cos,face} from './kit.js'
 import {setTimeout,translate,stageRect} from './host.js'
 import {$,updateSlider} from './ui.js'
@@ -99,8 +100,8 @@ export function photoMission(engine){
   $('result').textContent=ok?'天宫绕飞全景已定格':'再换个角度试试'
   $('feedback').textContent=ok?'整站和太阳翼都在画面里。':states[state][1]
   if(ok){
-   const ref=document.createElement('a');ref.target='_blank';ref.href=original;ref.rel='noopener noreferrer'
-   ref.textContent='查看官方全景原图 ↗';ref.style.color='var(--accent)'
+   const ref=document.createElement('a')
+   cite(ref,original,'查看官方全景原图');ref.style.color='var(--accent)'
    $('feedback').append(document.createTextNode('  '),ref)
   }
   const el=$('flash')

@@ -11,6 +11,12 @@ function frame(eye,aim,vertical,width,height,focal){
  }
 }
 export const referenceViews={
+ // Tianhe, Wentian and Mengtian arrival frames. The camera fits visible
+ // edges of portals, monitors and stowage. The source videos use wider,
+ // sometimes distorted lenses, so this is not a pixel registration.
+ room0:frame([-0.10482,0.59035,5.198],[-0.15983,-0.33039,2.34332],[-0.05826,0.95043,-0.30543],1366,768,640.73),
+ room1:frame([0.03955,0.47797,-2.39155],[-0.00015,-0.44724,0.46194],[0.01569,0.95107,0.30859],680,369,501.36),
+ room2:frame([0.14765,0.339,0.98135],[0.19041,-0.14772,3.94129],[0.04141,0.986,0.16154],430,376,261.43),
  // Figure 17 is a portrait of the rack, not a shot of the installed bay.
  // Fit the front plate seams in the separate +Z-facing inspection view.
  technology:frame([.0252,.315,1.7436],[.0275,.0107,0],[-.00143,.98510,-.17196],453,660,649.1),

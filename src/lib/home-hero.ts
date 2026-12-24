@@ -9,6 +9,11 @@ export function heroPoster(id: string, tall = false): string {
   return tall ? `/assets/posters/mobile/${id}.webp` : `/assets/posters/${id}.webp`
 }
 
+/** The big picture of a shelf: 1080 pixels wide, a quarter of the weight of the full poster. */
+export function shelfPoster(id: string): string {
+  return `/assets/posters/card/${id}.webp`
+}
+
 /** Short names for the opening screen, where a full question would crowd the picture. */
 export const heroNames: Readonly<Record<(typeof HERO_WORLD_IDS)[number], { zh: string; en: string }>> = {
   tiangong: { zh: '中国空间站', en: 'Tiangong Space Station' },

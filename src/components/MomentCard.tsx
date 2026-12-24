@@ -84,6 +84,28 @@ function loadImage(src: string): Promise<HTMLImageElement> {
   })
 }
 
+/** A phone pointed at the saved picture opens the world; a picture on its own leads nowhere. */
+async function drawQr(context: CanvasRenderingContext2D, url: string, x: number, y: number, size: number) {
+  const { encode } = await import('uqr')
+  const target = new URL(url)
+  target.searchParams.delete('utm_campaign')
+  target.searchParams.set('utm_content', 'qr')
+  // A long saved state would make the squares too small to scan.
+  if (target.href.length > 160) target.searchParams.delete('s')
+  const { data } = encode(target.href, { ecc: 'M', border: 0 })
+  const quiet = 14
+  const cell = (size - quiet * 2) / data.length
+  context.fillStyle = '#f4f0e8'
+  context.beginPath()
+  context.roundRect(x, y, size, size, 14)
+  context.fill()
+  context.fillStyle = '#07090d'
+  data.forEach((row, rowIndex) => row.forEach((dark, column) => {
+    // The extra half pixel closes the hairlines between neighbouring squares.
+    if (dark) context.fillRect(x + quiet + column * cell, y + quiet + rowIndex * cell, cell + 0.5, cell + 0.5)
+  }))
+}
+
 /** Cover-fit a source into a box, cropping the overflow. */
 function drawCover(
   context: CanvasRenderingContext2D,
@@ -109,9 +131,9 @@ function wrapText(
 ): Array<string> {
   const lines: Array<string> = []
   let line = ''
-  // Character-wise wrapping: the primary language is Chinese, which has no
-  // spaces to break on.
-  for (const character of Array.from(text)) {
+  // Chinese breaks between any two characters, other scripts between words;
+  // closing punctuation stays with what it follows.
+  for (const character of text.match(/(?:[\p{Script=Latin}\p{N}'’%$¥-]+|[^])[，。？！、；：》」）,.?!;:)”]*\s*/gu) ?? []) {
     const candidate = line + character
     if (context.measureText(candidate).width > maxWidth && line) {
       lines.push(line)
@@ -148,6 +170,8 @@ export function MomentCard({
   const closeRef = useRef<HTMLButtonElement>(null)
   const dialogRef = useRef<HTMLDialogElement>(null)
   const generationRef = useRef(0)
+  // Inside WeChat a page cannot open the share sheet or save a file; a long press on the picture does both.
+  const inWechat = typeof navigator !== 'undefined' && /MicroMessenger/i.test(navigator.userAgent)
   const [buildError, setBuildError] = useState(false)
 
   const build = useCallback(async () => {
@@ -210,12 +234,14 @@ export function MomentCard({
       context.fillRect(0, imageHeight - 220, CARD_WIDTH, 220)
 
       const margin = 76
+      const qrSize = 196
+      const textWidth = CARD_WIDTH - margin * 2 - qrSize - 40
       let cursor = imageHeight + 34
 
       if (summary) {
         context.font = '600 40px system-ui, -apple-system, "PingFang SC", sans-serif'
         context.fillStyle = accent
-        for (const line of wrapText(context, summary, CARD_WIDTH - margin * 2, 2)) {
+        for (const line of wrapText(context, summary, textWidth, 2)) {
           context.fillText(line, margin, cursor + 34)
           cursor += 54
         }
@@ -224,29 +250,27 @@ export function MomentCard({
 
       context.font = '700 52px system-ui, -apple-system, "PingFang SC", sans-serif'
       context.fillStyle = '#f2f6fb'
-      for (const line of wrapText(context, question, CARD_WIDTH - margin * 2, summary ? 3 : 4)) {
+      for (const line of wrapText(context, question, textWidth, summary ? 2 : 3)) {
         context.fillText(line, margin, cursor + 44)
         cursor += 70
       }
 
       context.font = '500 32px system-ui, -apple-system, "PingFang SC", sans-serif'
       context.fillStyle = 'rgba(160, 176, 194, 0.92)'
-      context.fillText(t('brand.name'), margin, CARD_HEIGHT - 58)
-      context.textAlign = 'right'
-      context.fillStyle = 'rgba(160, 176, 194, 0.7)'
-      context.fillText('shapeof.world', CARD_WIDTH - margin, CARD_HEIGHT - 58)
-      context.textAlign = 'left'
+      context.fillText(`${t('brand.name')}  ·  shapeof.world`, margin, CARD_HEIGHT - 68)
+      try { await drawQr(context, url, CARD_WIDTH - margin - qrSize, CARD_HEIGHT - 60 - qrSize, qrSize) }
+      catch { /* The picture still names the site. */ }
 
-      const blob = await new Promise<Blob | null>((resolve) => card.toBlob(resolve, 'image/png'))
+      const blob = await new Promise<Blob | null>((resolve) => card.toBlob(resolve, 'image/jpeg', 0.92))
       if (generation !== generationRef.current) return
       blobRef.current = blob
-      setPreview(card.toDataURL('image/png'))
+      setPreview(card.toDataURL('image/jpeg', 0.92))
     } catch {
       if (generation === generationRef.current) setBuildError(true)
     } finally {
       if (generation === generationRef.current) setBusy(false)
     }
-  }, [accent, capture, posterUrl, question, summary, t])
+  }, [accent, capture, posterUrl, question, summary, t, url])
 
   useEffect(() => {
     if (!open) return
@@ -285,14 +309,14 @@ export function MomentCard({
     if (!preview) return
     const link = document.createElement('a')
     link.href = preview
-    link.download = 'shapeof-world.png'
+    link.download = 'shapeof-world.jpg'
     link.click()
     onShared?.('download')
   }, [preview, onShared])
 
   const shareNative = useCallback(async () => {
     const blob = blobRef.current
-    const file = blob ? new File([blob], 'shapeof-world.png', { type: 'image/png' }) : null
+    const file = blob ? new File([blob], 'shapeof-world.jpg', { type: 'image/jpeg' }) : null
     try {
       if (file && navigator.canShare?.({ files: [file] })) {
         await navigator.share({ files: [file], text: summary ? `${summary} — ${question}` : question, url })
@@ -336,19 +360,19 @@ export function MomentCard({
         </div>
 
         <div className="moment-card-actions">
-          <button type="button" className="btn-primary moment-card-primary" onClick={() => void shareNative()} disabled={busy}>
+          {!inWechat && <button type="button" className="btn-primary moment-card-primary" onClick={() => void shareNative()} disabled={busy}>
             <ShareNetwork weight="bold" /> {t('experience.share')}
-          </button>
-          <button type="button" className="btn-secondary" onClick={() => void copyLink()}>
+          </button>}
+          <button type="button" className={inWechat ? 'btn-primary moment-card-primary' : 'btn-secondary'} onClick={() => void copyLink()}>
             {copied ? <Check weight="bold" /> : <Copy weight="bold" />}
             {copied ? t('moment.copied') : t('moment.copyLink')}
           </button>
-          <button type="button" className="btn-secondary" onClick={download} disabled={!preview}>
+          {!inWechat && <button type="button" className="btn-secondary" onClick={download} disabled={!preview}>
             <DownloadSimple weight="bold" /> {t('moment.save')}
-          </button>
+          </button>}
         </div>
 
-        <p className="moment-card-note">{t('moment.note')}</p>
+        <p className="moment-card-note">{t(inWechat ? 'moment.wechat' : 'moment.note')}</p>
       </div>
       <button type="button" className="moment-card-scrim" onClick={onClose} aria-hidden="true" tabIndex={-1} />
     </dialog>
