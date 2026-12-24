@@ -69,6 +69,7 @@ export class Theatre {
   private slow = 0
   private counted = 0
   private quality = 1
+  private climbs = 0
   private wide = 1
   private tall = 1
   private light: boolean
@@ -100,6 +101,7 @@ export class Theatre {
     void this.bytes(this.files.school).then(data => { if (this.closed) return; const c = this.classroom = new Classroom(openSchool(data)); c.lay(this.narrow); this.scene.add(c.root); this.placed = false }).catch(() => { this.asked = false })
   }
   get narrow() { return this.wide < 720 || this.wide / this.tall < 0.9 }
+  private sharpen(by: number) { this.quality = Math.min(1, this.quality * by); this.counted = 0; this.slow = 0; const { placed } = this; this.fit(); this.placed = placed }
   private fit() {
     const box = this.host.getBoundingClientRect(); if (box.width < 2 || box.height < 2) return
     this.wide = box.width; this.tall = box.height
@@ -109,7 +111,9 @@ export class Theatre {
   private step(now: number) {
     const delta = Math.min(0.1, (now - this.last) / 1000); this.last = now; if (delta <= 0) return
     this.slow = mix(this.slow || delta, delta, 0.05); this.counted++
-    if (this.counted > 80 && this.stage.fade > 0.99 && this.slow > 0.0215 && this.quality > 0.3) { this.quality *= 0.75; this.counted = 0; this.slow = 0; const { placed } = this; this.fit(); this.placed = placed }
+    if (this.counted > 80 && this.stage.fade > 0.99 && this.slow > 0.0215 && this.quality > 0.4) this.sharpen(0.75)
+    // A busy moment, such as the page still loading, should not leave the picture soft for good.
+    else if (this.counted > 300 && this.slow < 0.0178 && this.quality < 1 && this.climbs < 3) { this.climbs++; this.sharpen(1 / 0.75) }
     this.onTick(delta); this.paint(delta)
   }
 

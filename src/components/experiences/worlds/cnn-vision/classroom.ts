@@ -82,7 +82,7 @@ void main() {
     }
     let busy = p.step(delta, now); this.cells.texture.needsUpdate = true
     if (i !== this.snapshot) { this.snapshot = i; this.waiting = CARDS }
-    for (let n = now ? CARDS : 5; n > 0 && this.waiting > 0; n--) { const c = CARDS - this.waiting--; this.ask(nets[i], c) }
+    for (let n = now ? CARDS : 2; n > 0 && this.waiting > 0; n--) { const c = CARDS - this.waiting--; this.ask(nets[i], c) }
     const state = this.state.array as Float32Array, k = now ? 1 : 1 - Math.exp(-7 * delta)
     for (let c = 0; c < CARDS; c++) {
       this.shown[c] += (this.turn[c] - this.shown[c]) * (now ? 1 : 1 - Math.exp(-6 * delta)); if (this.turn[c] - this.shown[c] < 0.002) this.shown[c] = this.turn[c] = 0
