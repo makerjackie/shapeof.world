@@ -24,6 +24,15 @@ export type ChangelogRelease = {
 
 export const changelogReleases: readonly ChangelogRelease[] = [
   {
+    id: '2026-12-25-writing-by-thinking',
+    date: '2026-12-25',
+    title: '新世界：光靠想，能写字吗？',
+    titleEn: 'New world: can you write just by thinking?',
+    body: '一位手动不了的人，只是在脑子里写字，两片比指甲盖还小的电极听着，电脑就把字画了出来。这里的笔迹来自他公开的真实神经记录。你也可以用他的笔迹写个词，或者自己写一笔，看电脑怎么读回来。',
+    bodyEn: 'A man whose hands cannot move writes in his head. Two arrays smaller than a fingernail listen, and a computer draws the letters. The handwriting here comes from his real, openly published neural recordings. Write a word in his hand, or draw a stroke and watch the computer read it back.',
+    worldIds: ['brain-writing'],
+  },
+  {
     id: '2026-12-25-how-something-heavy-flies',
     date: '2026-12-25',
     title: '新世界：几百吨的飞机，为什么能飞？',

@@ -1726,8 +1726,37 @@
     "posterPosition": "50% 50%"
   },
   {
-    "id": "earthquake",
+    "id": "brain-writing",
     "index": "60",
+    "poster": "/assets/posters/brain-writing.webp",
+    "posterMobile": "/assets/posters/mobile/brain-writing.webp",
+    "posterDesktop": "/assets/posters/desktop/brain-writing.webp",
+    "title": "光靠想，能写字吗？",
+    "posterTitle": "光靠想，能写字吗？",
+    "posterHook": "他的手动不了，字从大脑里直接写了出来。",
+    "question": "脑机接口怎么把「想写的字」变成屏幕上的字？",
+    "topicLabel": "脑机接口",
+    "translations": {
+      "en": {
+        "title": "Can you write just by thinking?",
+        "posterTitle": "Can you write just by thinking?",
+        "posterHook": "His hand cannot move. The letters came straight from his brain.",
+        "question": "How does a brain-computer interface turn letters you mean to write into letters on a screen?",
+        "topicLabel": "Brain-computer interface"
+      }
+    },
+    "primaryCategoryId": "life-body",
+    "renderer": "brain-writing",
+    "runtime": "scene-3d",
+    "difficulty": "intro",
+    "duration": 300,
+    "evidence": "modeled",
+    "accent": "#ffb95e",
+    "posterPosition": "62% 50%"
+  },
+  {
+    "id": "earthquake",
+    "index": "61",
     "poster": "/assets/posters/earthquake.webp",
     "posterMobile": "/assets/posters/mobile/earthquake.webp",
     "posterDesktop": "/assets/posters/desktop/earthquake.webp",
@@ -1756,7 +1785,7 @@
   },
   {
     "id": "ev-battery",
-    "index": "61",
+    "index": "62",
     "poster": "/assets/posters/ev-battery.webp",
     "posterMobile": "/assets/posters/mobile/ev-battery.webp",
     "posterDesktop": "/assets/posters/desktop/ev-battery.webp",
@@ -1785,7 +1814,7 @@
   },
   {
     "id": "flight",
-    "index": "62",
+    "index": "63",
     "poster": "/assets/posters/flight.webp",
     "posterMobile": "/assets/posters/mobile/flight.webp",
     "posterDesktop": "/assets/posters/desktop/flight.webp",

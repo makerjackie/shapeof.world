@@ -2,7 +2,7 @@ import type { WorldExperience } from '../../types'
 
 export default {
   id: 'brain-writing',
-  publication: 'making',
+  publication: 'public',
   title: '光靠想，能写字吗？',
   poster: '/assets/posters/brain-writing.webp',
   posterMobile: '/assets/posters/mobile/brain-writing.webp',
