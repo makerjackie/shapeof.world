@@ -1,10 +1,7 @@
 {
-  "version": "2026.12.25.4",
+  "version": "2026.12.25.5",
   "date": "2026-12-25",
   "changelogIds": [
-    "2026-12-25-pad-side-seat",
-    "2026-12-25-typhoon-wind",
-    "2026-12-25-seconds-before-the-quake",
-    "2026-12-25-electric-car-in-the-cold"
+    "2026-12-25-if-you-could-see-wifi"
   ]
 }

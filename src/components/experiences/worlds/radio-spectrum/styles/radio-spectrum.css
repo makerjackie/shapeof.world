@@ -1,0 +1,104 @@
+.wk:has(.wf-board) { --wk-accent: #ffb765; }
+.wf-board { position: absolute; inset: 0; cursor: grab; touch-action: none; }
+.wf-board:active { cursor: grabbing; }
+.wf-board[data-mode='phone'] { cursor: move; }
+.wf-board[data-mode='router']:not([data-over='']):not([data-over]) { cursor: grab; }
+
+/* The house is the brightest thing here; the shade behind the words stops short of it. */
+@container (min-width: 721px) and (min-aspect-ratio: 9/10) {
+  .wk[data-shade='side']:has(.wf-board)::before { background: linear-gradient(180deg, rgba(2, 5, 13, .46), transparent 96px), linear-gradient(90deg, rgba(2, 5, 13, .58), rgba(4, 8, 16, .26) 22%, transparent 38%), linear-gradient(0deg, rgba(1, 4, 10, .66), transparent 25%); }
+  .wk .wf-board ~ .wk-title.is-opening { --wk-behind: none; max-width: 35cqw; }
+  .wk .wf-board ~ .wk-title.is-opening h1 { font-size: clamp(38px, 4.9cqw, 100px); }
+  .wk .wf-board ~ .wk-title.is-opening h1:lang(en) { font-size: clamp(36px, 4.5cqw, 92px); }
+  .wk .wf-board ~ .wk-title.is-opening > p:not(.wk-kicker) { max-width: 27cqw; }
+}
+
+/* A radio's tuning scale: the needle stands still, light slides past. */
+.wk .wf-dial { position: absolute; left: 50%; bottom: calc(var(--wk-rail) + 74px); width: min(820px, 58cqw); height: 88px; border-radius: 20px; overflow: hidden; cursor: ew-resize; touch-action: none; transform: translateX(-50%); }
+.wf-dial canvas { display: block; width: 100%; height: 100%; -webkit-mask-image: linear-gradient(90deg, transparent, #000 13%, #000 87%, transparent); mask-image: linear-gradient(90deg, transparent, #000 13%, #000 87%, transparent); }
+.wf-dial i { position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; margin-left: -1px; opacity: .95; box-shadow: 0 0 12px 1px #ffffff52; pointer-events: none; }
+.wf-dial i::before, .wf-dial i::after { content: ''; position: absolute; left: -4px; border: 5px solid transparent; }
+.wf-dial i::before { top: 0; border-top-color: #fff; border-bottom: 0; }
+.wf-dial i::after { bottom: 0; border-bottom-color: #fff; border-top: 0; }
+.wf-note { position: absolute; left: 50%; bottom: calc(var(--wk-rail) + 170px); margin: 0; padding: 3px 11px; border-radius: 10px; background: #070b1590; color: #cfd8e6; font-size: 12.5px; white-space: nowrap; pointer-events: none; transform: translateX(-50%); }
+
+/* Names in the picture. */
+.wk .wf-mark { position: absolute; left: 0; top: 0; z-index: 2; width: 44px; height: 44px; margin: -22px 0 0 -22px; padding: 0; border: 0; border-radius: 50%; background: none; color: #fff; }
+.wf-mark::after { content: ''; position: absolute; left: 17px; top: 17px; width: 10px; height: 10px; border: 2px solid #fff; border-radius: 50%; box-shadow: 0 0 0 3px #04081470; }
+.wf-mark span { position: absolute; left: 22px; bottom: 39px; padding: 6px 10px; border-radius: 9px; background: #070c18c4; font-size: 13px; font-weight: 520; line-height: 1; white-space: nowrap; transform: translateX(calc(-50% + var(--nudge, 0px))); }
+.wf-mark:hover span { background: #f2f6ff; color: #0a1120; }
+/* Once the camera is there, the thing itself is to be seen. */
+.wk .wf-mark[data-on] { visibility: hidden; }
+
+/* Bars in every room, like the ones on a phone. */
+.wf-bars { position: absolute; left: 0; top: 0; z-index: 2; pointer-events: none; }
+.wf-bars b { position: absolute; left: -23px; top: -17px; display: flex; align-items: flex-end; gap: 3px; height: 34px; padding: 9px 10px; border-radius: 10px; background: #060a14b8; }
+.wf-bars i, .wf-phone s i { display: block; width: 5px; border-radius: 1.5px; background: #ffffff33; transition: background .25s; }
+.wf-bars i:nth-child(1), .wf-phone s i:nth-child(1) { height: 28%; } .wf-bars i:nth-child(2), .wf-phone s i:nth-child(2) { height: 52%; } .wf-bars i:nth-child(3), .wf-phone s i:nth-child(3) { height: 76%; } .wf-bars i:nth-child(4), .wf-phone s i:nth-child(4) { height: 100%; }
+:is(.wf-bars, .wf-phone) [data-n='1'] > i:nth-child(-n+1), :is(.wf-bars, .wf-phone) [data-n='2'] > i:nth-child(-n+2), :is(.wf-bars, .wf-phone) [data-n='3'] > i:nth-child(-n+3), :is(.wf-bars, .wf-phone) [data-n='4'] > i { background: #fff; }
+.wf-bars [data-n='0'] { background: #7d1a12d0; }
+
+.wf-grab { position: absolute; left: 0; top: 0; z-index: 2; pointer-events: none; }
+.wf-grab svg { position: absolute; left: 10px; top: 8px; width: 30px; height: 30px; color: #fff; filter: drop-shadow(0 1px 5px #000); animation: wf-tug 2.2s ease-in-out infinite; }
+@keyframes wf-tug { 50% { transform: translate(22px, -12px); } }
+
+.wf-props { position: absolute; left: 50%; bottom: calc(var(--wk-rail) + 76px); display: flex; gap: 3px; padding: 5px; border-radius: 20px; transform: translateX(-50%); }
+.wk .wf-props button { display: grid; justify-items: center; gap: 4px; min-width: 74px; padding: 9px 10px 8px; border: 0; border-radius: 15px; background: none; color: #dbe4f0; font-size: 12.5px; line-height: 1.1; }
+.wf-props svg { width: 22px; height: 22px; }
+.wk .wf-props button:hover { background: #ffffff12; }
+.wk .wf-props [aria-pressed='true'] { background: #ffb45a26; color: #ffcf96; }
+
+/* The phone being pushed about. It is drawn at its true size against the pattern. */
+.wf-phone { --tall: 150px; position: absolute; left: 0; top: 0; z-index: 2; pointer-events: none; }
+.wf-phone > div { position: absolute; left: calc(var(--tall) * -.235); top: calc(var(--tall) * -.5); display: grid; grid-template-rows: 1fr 1fr; width: calc(var(--tall) * .47); height: var(--tall); overflow: hidden; border: calc(var(--tall) * .017) solid #dfe6ef; border-radius: calc(var(--tall) * .075); background: #05070dd9; box-shadow: 0 6px 26px #0009, inset 0 0 0 1px #000; }
+.wf-phone em { display: grid; align-content: center; justify-items: center; gap: calc(var(--tall) * .022); font-style: normal; }
+.wf-phone em + em { border-top: 1px solid #ffffff2b; }
+.wf-phone small { font-size: calc(var(--tall) * .078); line-height: 1; }
+.wf-phone b { color: #fff; font-size: calc(var(--tall) * .125); font-weight: 640; line-height: 1; font-variant-numeric: tabular-nums; }
+.wf-phone s { display: flex; align-items: flex-end; gap: calc(var(--tall) * .016); height: calc(var(--tall) * .1); }
+.wf-phone s i { width: calc(var(--tall) * .028); }
+[data-band='low'] small { color: #ffb066; } [data-band='high'] small { color: #6fb8ff; }
+
+.wf-race { position: absolute; left: 50%; bottom: calc(var(--wk-rail) + 76px); display: flex; align-items: center; gap: 20px; min-height: 58px; padding: 9px 24px; border-radius: 22px; white-space: nowrap; transform: translateX(-50%); }
+.wf-race > span, .wf-race > small { color: #d3dcea; font-size: 13px; }
+.wf-race p { display: grid; gap: 1px; min-width: 62px; margin: 0; }
+.wf-race p small { font-size: 12px; line-height: 1.2; }
+.wf-race p b { color: #fff; font-size: 21px; font-weight: 620; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.wf-race > small { position: absolute; left: 50%; bottom: calc(100% + 8px); padding: 3px 11px; border-radius: 10px; background: #070b1590; font-variant-numeric: tabular-nums; transform: translateX(-50%); }
+
+.wf-leak { position: absolute; right: var(--wk-edge); top: 40%; display: grid; gap: 2px; min-width: 156px; padding: 14px 20px; border-radius: 18px; }
+.wf-leak span, .wf-leak small { color: #d3dcea; font-size: 13px; }
+.wf-leak b { color: #fff; font-size: 32px; font-weight: 620; line-height: 1.15; font-variant-numeric: tabular-nums; }
+
+.wf-wait { position: absolute; left: 50%; top: 50%; margin: 0; color: #d6e0ee; font-size: 14px; transform: translate(-50%, -50%); pointer-events: none; }
+.wk:has(.wf-board) .wk-transport > p { width: fit-content; margin-inline: auto; padding: 3px 11px; border-radius: 10px; background: #070b1590; color: #dfe6ee; }
+
+@container (max-width: 720px) or (max-aspect-ratio: 9/10) {
+  .wk .wf-board ~ .wk-title > p:not(.wk-kicker) { max-width: none; }
+  .wk .wf-dial { bottom: calc(var(--wk-rail) + 80px); width: 90cqw; height: 80px; }
+  .wf-note { bottom: calc(var(--wk-rail) + 166px); font-size: 11.5px; }
+  .wk:has(.wf-dial) .wk-hint, .wk:has(.wf-props) .wk-hint, .wk:has(.wf-race) .wk-hint { display: none; }
+  .wf-props { bottom: calc(var(--wk-rail) + 82px); }
+  .wf-race { bottom: calc(var(--wk-rail) + 82px); gap: 16px; padding: 8px 18px; }
+  .wf-race { width: 84cqw; justify-content: space-between; box-sizing: border-box; }
+  .wf-race > span { flex: 1; font-size: 12.5px; line-height: 1.4; white-space: normal; text-wrap: balance; }
+  .wf-race p b { font-size: 18px; }
+  .wf-leak { top: auto; right: auto; left: 50%; bottom: calc(var(--wk-rail) + 218px); display: flex; align-items: baseline; gap: 10px; padding: 8px 18px; white-space: nowrap; transform: translateX(-50%); }
+  .wf-leak b { font-size: 20px; }
+  .wf-bars b { left: -19px; top: -14px; gap: 2px; height: 28px; padding: 7px 8px; }
+  .wf-bars i { width: 4px; }
+}
+@container (max-height: 510px) and (orientation: landscape) {
+  .wk .wf-dial { left: 66%; bottom: calc(var(--wk-rail) + 58px); width: 58cqw; height: 74px; }
+  .wk .wf-board ~ .wk-title.is-opening h1, .wk .wf-board ~ .wk-title.is-opening h1:lang(en) { font-size: 34px; }
+  .wk .wf-board ~ .wk-title.is-opening > p:not(.wk-kicker) { max-width: 30cqw; }
+  .wk .wf-board ~ .wk-title.is-opening .wk-action:not(.is-primary) { display: none; }
+  .wk:has(.wf-props) .wk-tabs { left: 41%; }
+  .wf-note { display: none; }
+  .wf-props { bottom: calc(var(--wk-rail) + 58px); }
+  .wk .wf-props button { grid-auto-flow: column; align-items: center; min-width: 0; padding: 7px 11px; }
+  .wf-props svg { width: 18px; height: 18px; }
+  .wf-race { bottom: calc(var(--wk-rail) + 58px); min-height: 46px; padding: 6px 18px; }
+  .wf-leak { top: 27%; padding: 9px 16px; } .wf-leak b { font-size: 24px; }
+}
+@media (prefers-reduced-motion: reduce) { .wf-grab svg { animation: none; } }
