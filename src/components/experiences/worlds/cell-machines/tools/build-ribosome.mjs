@@ -11,7 +11,7 @@
  */
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { add, coarse, cross, dot, every, far, fit, frame, length, mean, Pack, read, unit } from './pdb.mjs'
+import { add, coarse, cross, dot, every, far, fit, length, mean, Pack, read, unit } from './pdb.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url)), cache = resolve(process.argv[2] ?? 'node_modules/.cache/cell-machines-pdb')
 const r = await read(cache, '6Y0G'), chains = Object.values(r), marks = c => c.residues.map(q => q.mark)
@@ -63,4 +63,3 @@ const head = (await read(cache, '3J8Y')).K.residues.filter(q => q.seq <= 323), h
 for (let s = 1; s <= 323; s++) { const q = head.find(x => x.seq === s) ?? head[0]; trace.push(add(add(q.mark, hm, -1), [0, 0, s < head[0].seq ? (head[0].seq - s) * 0.3 : 0])) }
 pack.add('fold', 'fold', trace)
 pack.write(resolve(here, '../art/ribosome.bin'))
-void length; void frame

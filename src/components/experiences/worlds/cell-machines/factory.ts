@@ -2,7 +2,7 @@
 import * as T from 'three'
 import { crowdLook, type Crowd } from './crowd'
 import { BUILD_RATE, FOLDED, HEAD_ENDS, message, read, WEAK, words } from './code'
-import { bare, geometry, grow, skin, unpack, type Part, type Vec } from './molecules'
+import { bare, geometry, grow, skin, unpack, type Vec } from './molecules'
 import { airs, dyes } from './palette'
 import type { Frame, Live, Place, View } from './place'
 import { light, pigment } from './press'
@@ -57,7 +57,7 @@ export class Factory implements Place {
     // Turned so that the last amino acid of the foot hangs lowest, next to the tunnel.
     const last = this.native[HEAD_ENDS - 1].clone().normalize(), q = new T.Quaternion().setFromUnitVectors(last, new T.Vector3(0.1, -1, 0.1).normalize()); this.native.forEach(v => v.applyQuaternion(q))
     let best = 1e9; near.forEach((v, i) => { const d = v.distanceTo(new T.Vector3(...line[8])); if (d < best) { best = d; this.zero = i } })
-    this.ready = true; void (null as unknown as Part)
+    this.ready = true
   }
   aim(_: Live, { tall, width, height }: Frame): View {
     const low = height < 520 && !tall; if (tall) return { yaw: 0.05, pitch: 0.14, far: 80, at: [0, 1.5, -1], fov: 48, x: 0, y: -0.045 }

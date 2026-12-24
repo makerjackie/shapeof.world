@@ -14,7 +14,7 @@
  */
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { add, coarse, cross, dot, far, frame, length, mean, Pack, read, unit } from './pdb.mjs'
+import { add, coarse, dot, far, frame, length, mean, Pack, read, unit } from './pdb.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url)), cache = resolve(process.argv[2] ?? 'node_modules/.cache/cell-machines-pdb'), pack = new Pack(); pack.quantum = 0.03
 const base = r => mean(r.atoms.filter(a => !a.atom.includes("'") && !a.atom.includes('P')).map(a => a.p)), sugar = r => r.atoms.find(a => a.atom === "C1'")?.p ?? r.mark

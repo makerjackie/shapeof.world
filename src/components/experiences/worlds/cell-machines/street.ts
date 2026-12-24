@@ -63,7 +63,7 @@ export class Street implements Place {
     const off = Math.sin(Math.PI * clamp(this.fall)) ** 0.8, float = new T.Vector3(-6 * off, 15 * off, -9 * off + Math.sin(time * 2) * off * 2); this.walker!.group.position.copy(float); this.walker!.group.rotation.z = 0; this.hold.sub(float); this.ball.y += off * dt * 26
     this.walker!.pose(walk, this.scroll, this.hold, time, this.jolt); this.road!.update(this.scroll)
     for (const m of this.crowd.fill) m.visible = this.clear < 0.98
-    const ease = 1 - Math.exp(-dt * 2.2); this.jolt = mix(this.jolt, live.real ? 1 : 0, ease); this.clear = mix(this.clear, live.real ? 0 : 1, ease * 0.7); this.tick += dt * 22
+    const ease = 1 - Math.exp(-dt * 2.2); this.jolt = mix(this.jolt, live.real && !live.still ? 1 : 0, ease); this.clear = mix(this.clear, live.real ? 0 : 1, ease * 0.7); this.tick += dt * 22
     crowdLook.uJolt.value = this.jolt < 0.02 ? 0 : this.jolt; crowdLook.uClear.value = this.clear; crowdLook.uTick.value = Math.floor(this.tick) % 512; crowdLook.uBall.value.set(this.ball.x, this.ball.y, this.ball.z, this.parcel!.radius + 2)
     this.eye = camera
   }

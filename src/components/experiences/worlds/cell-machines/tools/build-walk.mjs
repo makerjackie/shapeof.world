@@ -40,9 +40,8 @@ const k = await open('3J8Y'), lay = fit([...marks(all(k.A).filter(r => all(one.a
 console.log('head laid over tubulin', lay.off.toFixed(3))
 const head = all(k.K), body = head.filter(r => r.seq <= 323), linker = head.filter(r => r.seq > 323), centre = mean(marks(body).map(put)), own = p => add(put(p), centre, -1)
 const atp = k.K.extra.find(r => r.comp === 'ATP'), pocket = own(mean(atp.atoms.map(a => a.p)))
-const arg = own(head.find(r => r.seq === 278).mark)
-console.log('head centre', centre.map(v => v.toFixed(2)).join(), 'pocket', pocket.map(v => v.toFixed(2)).join(), 'linker from', own(linker[0].mark).map(v => v.toFixed(2)).join(), 'to', own(linker.at(-1).mark).map(v => v.toFixed(2)).join(), "the letter that breaks it at", arg.map(v => v.toFixed(2)).join())
-road.add('head', 'body', every(body).map(own), { centre, pocket, root: own(body.at(-1).mark), tip: own(linker.at(-1).mark), weak: arg })
+console.log('head centre', centre.map(v => v.toFixed(2)).join(), 'pocket', pocket.map(v => v.toFixed(2)).join(), 'linker from', own(linker[0].mark).map(v => v.toFixed(2)).join(), 'to', own(linker.at(-1).mark).map(v => v.toFixed(2)).join())
+road.add('head', 'body', every(body).map(own), { centre, pocket, root: own(body.at(-1).mark), tip: own(linker.at(-1).mark) })
 road.add('atp', 'atp', atp.atoms.map(a => own(a.p)).map(p => add(p, pocket, -1)), { kinds: atp.atoms.map(a => a.kind).join('') })
 
 // ---- where it holds the parcel
@@ -79,16 +78,5 @@ for (const [name, id, file] of [['gapdh', '1U8F', '1U8F-assembly1.cif.gz'], ['en
   const pick = ['tric', 'proteasome', 'ferritin', 'pyruvate'].includes(name) ? list => list.map(r => mean(r.atoms.map(a => a.p))) : coarse
   group(crowd, name, chains, p => add(p, m, -1), tones, pick)
   const reach = Math.max(...chains.flatMap(c => marks(all(c))).map(p => far(p, m))); console.log(name.padEnd(10), chains.length, 'chains, reach', reach.toFixed(1))
-}
-// actin: one protein and the turn to the next
-{
-  const f = await open('8D17'), names = Object.keys(f).slice(0, 7), a = f[names[0]], links = names.slice(1).map(c => screw(over(a, f[c]), mean(marks(all(a))))).sort((x, y) => Math.abs(x.slide) - Math.abs(y.slide)), s = links[0], m = mean(marks(all(a))), foot = add(s.at, s.way, dot(add(m, s.at, -1), s.way)), go = frame(s.way, add(m, foot, -1), foot)
-  crowd.add('actin', 'actin', coarse(all(a)).map(go), { turn: s.angle, rise: s.slide }); console.log('actin turn', (s.angle * 180 / Math.PI).toFixed(1), 'rise', s.slide.toFixed(2))
-}
-// the vault: 39 staves to each half
-{
-  const f = await open('4V60'), cs = Object.values(f).filter(c => all(c).length > 700), a = cs[0], m0 = mean(marks(all(a))), step = cs.slice(1).map(c => screw(over(a, c), m0)).sort((x, y) => Math.abs(x.angle) - Math.abs(y.angle))[0], ends = marks(all(a)).map(p => dot(add(p, step.at, -1), step.way)), lo = Math.min(...ends), hi = Math.max(...ends)
-  const wide = end => { const l = marks(all(a)).filter((_, i) => Math.abs(ends[i] - end) < 2); return Math.max(...l.map(p => length(add(add(p, step.at, -1), step.way, -dot(add(p, step.at, -1), step.way))))) }, waist = wide(lo) > wide(hi) ? lo : hi, way = waist === lo ? step.way : step.way.map(v => -v), foot = add(step.at, step.way, waist), go = frame(way, add(m0, step.at, -1), foot)
-  crowd.add('vault', 'stave', marks(all(a)).map(go), { turn: 2 * Math.PI / 39 }); console.log('vault', cs.length, 'staves, turn', (step.angle * 180 / Math.PI).toFixed(2), 'half length', (hi - lo).toFixed(1), 'waist', wide(waist).toFixed(1))
 }
 crowd.write(resolve(here, '../art/crowd.bin'))

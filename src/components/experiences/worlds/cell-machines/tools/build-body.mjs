@@ -10,7 +10,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { add, dot, far, length, Pack } from './pdb.mjs'
+import { add, dot, far, Pack } from './pdb.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url)), cache = resolve(process.argv[2] ?? 'node_modules/.cache/cell-machines-pdb'), file = resolve(cache, 'makehuman-base.obj'), mix = (a, b, t) => a.map((v, k) => v + (b[k] - v) * t)
 if (!existsSync(file)) { mkdirSync(cache, { recursive: true }); const answer = await fetch('https://raw.githubusercontent.com/makehumancommunity/makehuman/master/makehuman/data/3dobjs/base.obj'); if (!answer.ok) throw new Error(answer.status); writeFileSync(file, Buffer.from(await answer.arrayBuffer())) }
@@ -64,4 +64,4 @@ for (const [s, side] of [['l', 1], ['r', -1]]) {
 // The brain, as one long thread wound up.
 const wound = []; for (let i = 0; i <= 260; i++) { const t = i / 260, h = 1 - 2 * t, r = Math.sqrt(1 - h * h), a = i * 0.4, w = 1 + 0.09 * Math.sin(i * 2.1) + 0.05 * Math.sin(i * 0.77); wound.push([Math.cos(a) * r * 0.58 * w, 7.6 + h * 0.6 * w, 0.32 + Math.sin(a) * r * 0.68 * w]) }
 pack.add('nerve', 'brain', wound.map(p => drop(pose(p))), { thick: 0.075 })
-void length; pack.write(resolve(here, '../art/body.bin'))
+pack.write(resolve(here, '../art/body.bin'))
