@@ -67,6 +67,7 @@ void main() { vec2 p = (vUv - vec2(.6, .56)) * uShape; float d = length(p * vec2
   private slow = 0
   private counted = 0
   private quality = 1
+  private tries = 0
   wide = 1
   tall = 1
   readonly light: boolean
@@ -98,7 +99,7 @@ void main() { vec2 p = (vUv - vec2(.6, .56)) * uShape; float d = length(p * vec2
 
   constructor(canvas: HTMLCanvasElement, private host: HTMLElement, readonly live: Live) {
     this.want = this.pushed; this.light = window.matchMedia('(pointer: coarse)').matches || Math.min(window.innerWidth, window.innerHeight) < 600
-    this.stage = new Stage(canvas, this.light ? 2 : 4); this.glide.town = live.town
+    this.stage = new Stage(canvas, this.light ? 2 : 4); this.glide.town = live.town; this.showing = live.mode
     this.watch = new ResizeObserver(() => this.fit()); this.watch.observe(host); this.stopHands = this.hands(canvas); this.fit()
     loadMap().then(map => { if (this.closed) return; this.map = map; this.land = new Land(map); this.town = new Town(map, this.light); this.scene.add(this.land.group, this.town.group, this.town.overlay); this.stage.gl.compile(this.scene, this.camera); this.onReady() }).catch(error => console.error(error))
     this.last = performance.now()
@@ -109,7 +110,7 @@ void main() { vec2 p = (vUv - vec2(.6, .56)) * uShape; float d = length(p * vec2
   private fit() {
     const box = this.host.getBoundingClientRect(); if (box.width < 2 || box.height < 2) return
     this.wide = box.width; this.tall = box.height
-    const budget = (this.light ? 1.5e6 : 3.6e6) * this.quality, ratio = Math.min(clamp(window.devicePixelRatio || 1, 1.25, 2), Math.sqrt(budget / (box.width * box.height)))
+    const budget = (this.light ? 1.5e6 : 3e6) * this.quality, ratio = Math.min(clamp(window.devicePixelRatio || 1, 1.25, 2), Math.sqrt(budget / (box.width * box.height)))
     this.stage.resize(box.width, box.height, ratio); this.back.material.uniforms.uShape.value.set(Math.max(1, box.width / box.height), Math.max(1, box.height / box.width)); call.uShape.value = box.width / box.height
   }
   private step(now: number) {
@@ -117,6 +118,8 @@ void main() { vec2 p = (vUv - vec2(.6, .56)) * uShape; float d = length(p * vec2
     // A machine that cannot keep up gets a softer picture instead of a jerky one.
     this.slow = mix(this.slow || delta, delta, 0.05); if (this.counted++ % 20 === 0) this.bare = this.host.closest('.experience-page')?.getAttribute('data-overlays-hidden') === 'true'
     if (this.counted > 90 && this.slow > 0.0235 && this.quality > 0.3) { this.quality *= 0.74; this.counted = 0; this.slow = 0; this.fit() }
+    // A passing hiccup should not cost sharpness for good, so it is tried again, twice.
+    else if (this.counted > 600 && this.quality < 1 && this.slow < 0.0178 && this.tries < 2) { this.tries++; this.quality = Math.min(1, this.quality / 0.74); this.counted = 0; this.fit() }
     if (!this.map) return
     this.seconds += delta; const { mode } = this.live; if (mode === 'towers') this.house.step(delta); if (mode === 'size' && !this.field) this.field = new Field(this.map, this.light)
     this.sized = Math.abs(this.live.size - this.sized) < 0.004 ? this.live.size : near(this.sized, this.live.size, 1.9, delta); count.uMany.value = Math.max(1, worth(this.sized)); count.uEdge.value = near(count.uEdge.value, clamp(Math.abs(this.live.size - this.sized) * 25), 6, delta); count.uSmall.value = Math.min(1, Math.cbrt(worth(this.sized)))
@@ -171,7 +174,7 @@ void main() { vec2 p = (vUv - vec2(.6, .56)) * uShape; float d = length(p * vec2
   go() { this.clock = 0; for (const s of this.swing) s.x = s.v = 0 }
   stop() { this.clock = -1 }
   private run(delta: number) {
-    const { live } = this, racing = live.mode === 'race'; this.glide.town = this.grab === 'town' ? live.town : near(this.glide.town, live.town, 7, delta); if (Math.abs(this.glide.town - live.town) < 0.01) this.glide.town = live.town
+    const { live } = this, racing = live.mode === 'race'; this.glide.town = this.grab === 'town' ? live.town : near(this.glide.town, live.town, 7, delta); if (Math.abs(this.glide.town - live.town) < 0.01) this.glide.town = live.town; this.showing = live.mode
     world.uTown.value = this.glide.town; world.uHypo.value.copy(live.mode === 'push' ? this.start : HYPO)
     if (racing && this.clock >= 0) {
       const from = this.clock; this.clock += delta; const d = across(live.town), n = Math.max(1, Math.ceil(delta / 0.004)), h = delta / n
@@ -189,9 +192,12 @@ void main() { vec2 p = (vUv - vec2(.6, .56)) * uShape; float d = length(p * vec2
   /** From shortly before the slow wave reaches the city until the shaking dies down. */
   get close() { const { live, clock } = this, slow = arrival(across(live.town), VS); return live.mode === 'race' && !live.still && clock > slow - 3.4 && clock < slow + 17 }
   private paint(delta: number) {
-    const { stage, live, camera } = this, { gl } = stage, aim = shotFor(live, this.narrow, this.tall <= 510 && !this.narrow, this.bare, this.sized, this.close)
-    const s = this.shot; if (this.showing !== live.mode && (this.showing === 'towers' || live.mode === 'towers' || this.showing === 'size' || live.mode === 'size')) { this.shot = null; stage.fade = 0 } this.showing = live.mode
-    if (!s || !this.shot || live.still && !this.settled) { this.shot = { ...aim }; this.settled = true } else for (const k of Object.keys(aim) as Array<keyof Shot>) s[k] = near(s[k], aim[k], live.opening ? 2 : live.mode === 'race' && this.clock > 0 ? 1.15 : 2.4, delta)
+    const { stage, live: asked, camera } = this, { gl } = stage, stands = (m: ModeId) => m === 'towers' || m === 'size'
+    // From one model to another the light goes down on the old one first.
+    if (this.showing !== asked.mode) { if (!stands(this.showing) && !stands(asked.mode)) this.showing = asked.mode; else if (stage.fade < 0.12) { this.showing = asked.mode; this.shot = null; this.counted = 0; this.slow = 0 } }
+    const live = this.showing === asked.mode ? asked : { ...asked, mode: this.showing }, leaving = live !== asked, aim = shotFor(live, this.narrow, this.tall <= 510 && !this.narrow, this.bare, this.sized, this.close)
+    const s = this.shot
+    if (!s || !this.shot || live.still && !this.settled) { this.shot = { ...aim }; this.settled = true } else for (const k of Object.keys(aim) as Array<keyof Shot>) s[k] = near(s[k], aim[k], live.still ? 30 : live.opening ? 2 : live.mode === 'race' && this.clock > 0 ? 1.15 : 2.4, delta)
     const v = this.shot!, drift = live.still ? 0 : Math.sin(this.seconds * 0.13) * v.sway, yaw = v.yaw + this.hand.yaw + drift, pitch = clamp(v.pitch + this.hand.pitch, 0.09, 1.35), half = Math.tan((FOV * Math.PI) / 360), aspect = this.wide / this.tall
     const away = Math.max(v.tall / (2 * half * v.h), v.span / (2 * half * aspect * v.w)) * this.hand.zoom
     camera.aspect = aspect; camera.position.set(v.x + Math.sin(yaw) * Math.cos(pitch) * away, v.y + Math.sin(pitch) * away, v.z + Math.cos(yaw) * Math.cos(pitch) * away); camera.lookAt(v.x, v.y, v.z)
@@ -199,14 +205,15 @@ void main() { vec2 p = (vUv - vec2(.6, .56)) * uShape; float d = length(p * vec2
     const now = { camera, time: this.seconds, theatre: this, fov: FOV }; film(now); camera.updateProjectionMatrix(); camera.updateMatrixWorld()
     world.uEye.value.copy(camera.position); world.uFocus.value.set(camera.position.distanceTo(new T.Vector3(v.x, v.y, v.z)) - v.near, v.soft / away)
     this.town?.shadows(gl); gl.setRenderTarget(stage.light); gl.clear(true, true, false); this.back.draw(gl); gl.render(live.mode === 'towers' ? this.house.scene : live.mode === 'size' && this.field ? this.field.scene : this.scene, camera)
-    stage.fade = near(stage.fade, 1, 2.6, delta); stage.show(mix(0.014, 0.024, world.uDim.value)); this.place()
+    stage.fade = near(stage.fade, leaving ? 0 : 1, leaving ? 11 : 3.4, delta); stage.show(mix(0.014, 0.024, world.uDim.value)); this.place()
   }
   private settled = false
-  private showing: ModeId = 'push'
+  private showing: ModeId
   private point = new T.Vector3()
   /** A place in the model as pixels on the page. */
   spot(x: number, y: number, z: number): [number, number] | null { const p = this.point.set(x, y, z).project(this.camera); return p.z > 1 ? null : [((p.x + 1) / 2) * this.wide, ((1 - p.y) / 2) * this.tall] }
   private place() {
+    if (this.showing !== this.live.mode) { this.onPlace([null, null, null, null, null, null]); return }
     const { mode, opening, apart } = this.live, race = mode === 'race', roofs = mode === 'towers' ? PLACES.map((p, i) => this.spot(p.x + this.house.table.x * LOUD, p.y + (i === 2 ? 6.5 : 0), 0)) : [null, null, null]
     this.onPlace([race && !this.close ? this.spot(world.uTown.value, 11.5, TOWN_Z) : null, race ? this.spot(0, heightAt(this.map!, 0, 34) + 0.5, 34.6) : null, mode === 'push' && !opening && !apart ? this.spot(-15, 9, 14 + world.uPush.value * 0.8) : null, ...roofs])
   }

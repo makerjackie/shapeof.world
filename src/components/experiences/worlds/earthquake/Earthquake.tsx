@@ -117,7 +117,7 @@ export function Earthquake({ controls }: { controls: ExperienceControls }) {
         <Action icon={HandGrabbing} onClick={() => enter('push')}>{tx('先把大地掰断')}</Action>
       </WorldTitle>
     )
-    const last = quakes.at(-1), words: Words = ui.apart ? pushWords.apart : fresh && last ? (quakes.length > 1 && last.years < 70 ? pushWords.short : last.years > 260 ? pushWords.long : pushWords.broke) : bend.metres > 1.2 ? pushWords.bent : pushWords.idle
+    const last = quakes.at(-1), words: Words = ui.apart ? pushWords.apart : fresh && last ? (quakes.length > 1 && last.years < 70 ? pushWords.short : last.years > 260 ? pushWords.long : pushWords.broke) : bend.metres > 1.2 && pulled.current ? pushWords.bent : pushWords.idle
     const facts: Fact[] = fresh && last ? [[tx('震级'), last.magnitude.toFixed(1), tx('级')], [tx('等了'), num(last.years), tx('年')], [tx('错开'), last.metres.toFixed(1), tx('米')]] : [[tx('弯了'), bend.metres.toFixed(1), tx('米')], [tx('攒了'), num(bend.years), tx('年')], ...(tremors ? [[tx('途中小震'), tremors, tx('次')] as Fact] : [])]
     return (
       <>
