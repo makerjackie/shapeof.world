@@ -30,7 +30,11 @@ export function bodyDistance(x: number, y: number, z: number) {
 /** The skin where the distance is zero: surface nets on a grid. */
 export function createFigure(step: number) {
   const low: P = [-0.36, -0.03, -0.2], nx = Math.ceil(0.72 / step), ny = Math.ceil(1.82 / step), nz = Math.ceil(0.58 / step), sheet = nx * ny, field = new Float32Array(sheet * nz)
-  for (let z = 0; z < nz; z++) for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) field[x + y * nx + z * sheet] = -bodyDistance(low[0] + x * step, low[1] + y * step, low[2] + z * step)
+  // Four points a side at a time, and only near the skin one by one: far from it the answer is plain.
+  for (let Z = 0; Z < nz; Z += 4) for (let Y = 0; Y < ny; Y += 4) for (let X = 0; X < nx; X += 4) {
+    const mid = bodyDistance(low[0] + (X + 1.5) * step, low[1] + (Y + 1.5) * step, low[2] + (Z + 1.5) * step), far = Math.abs(mid) > step * 4.6
+    for (let z = Z; z < Math.min(nz, Z + 4); z++) for (let y = Y; y < Math.min(ny, Y + 4); y++) for (let x = X; x < Math.min(nx, X + 4); x++) field[x + y * nx + z * sheet] = far ? -mid : -bodyDistance(low[0] + x * step, low[1] + y * step, low[2] + z * step)
+  }
   const box = new Int32Array(field.length).fill(-1), points: number[] = [], index: number[] = [], corner = Array.from({ length: 8 }, (_, a) => (a & 1) + (a >> 1 & 1) * nx + (a >> 2) * sheet)
   for (let z = 0; z < nz - 1; z++) for (let y = 0; y < ny - 1; y++) for (let x = 0; x < nx - 1; x++) {
     const at = x + y * nx + z * sheet; let inside = 0; for (let a = 0; a < 8; a++) if (field[at + corner[a]!]! > 0) inside |= 1 << a

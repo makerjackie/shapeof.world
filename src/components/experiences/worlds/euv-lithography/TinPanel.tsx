@@ -22,9 +22,10 @@ export function TinPanel({ tx, tin, report, later }: { tx: Tx; tin: Tin; report:
   const share = percent(report.yield), ends = {
     good: { title: tx('打中了！'), text: tx('激光的 {n} 变成了要用的光。真机器每秒要这样打中五万滴，一直不停。') },
     early: { title: tx('打早了'), text: tx('锡饼还没摊开，激光大多从旁边漏过去，只有 {n} 变成了要用的光。') },
-    late: { title: tx('打晚了'), text: tx('锡饼摊过了头，边上的锡激光够不着，只有 {n} 变成了要用的光。') },
+    late: { title: tx('打晚了'), text: tx('锡从饼边甩出去，变成了小珠子，激光够不着，只有 {n} 变成了要用的光。') },
     askew: { title: tx('打歪了'), text: tx('第一枪没打在正中，锡饼斜着飞，只有 {n} 变成了要用的光。') },
     round: { title: tx('没压扁就打'), text: tx('锡滴太小，激光大多从旁边过去了，只有 {n} 变成了要用的光。所以才要先压扁。') },
+    soon: { title: tx('还没飞到'), text: tx('激光早到了一步，打了个空。等它飞进红光里再开枪。') },
     miss: { title: tx('没打着'), text: tx('它一秒飞 80 米，已经过去了。下面有个口子接住没打中的锡。') },
     spent: { title: tx('等太久了'), text: tx('锡饼自己缩回去，碎成了小珠子。留给第二枪的时间，只有几微秒。') },
   }

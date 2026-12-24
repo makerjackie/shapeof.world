@@ -37,6 +37,9 @@ export function yieldOf(target: { radius: number; tilt: number; flattened: boole
   return (0.01 + 0.05 * clamp((wide - 0.07) / 0.93)) * Math.min(1, 1 / wide ** 2) * Math.cos(target.tilt) ** 2
 }
 
+/** Tin still in the sheet: after some four microseconds more and more of it leaves through the rim as beads. Our own simple rule. */
+export const kept = (since: number) => clamp(1 - 0.16 * (since - 3.8), 0.25, 1)
+
 /** The blast in thin hydrogen: tin flies freely at first, then the Taylor–Sedov law. Millimetres after `since` microseconds. */
 export function blastRadius(since: number, joules = 0.1, pascal = 100) {
   if (since <= 0) return 0

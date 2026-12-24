@@ -19,7 +19,8 @@ export function LightPanel({ tx, light, report }: { tx: Tx; light: Machine; repo
     relay: { title: tx('镜子上叠了一百多层膜'), text: tx('一层钼、一层硅，每层只有几纳米。光滑的金属面几乎不反射这种光，叠起来才能反射七成。') },
     mask: { title: tx('掩模：要晒的图案'), text: tx('图案做在一面镜子上，比晒出来的大四倍。露出镜面的地方反光，盖住的地方不反。') },
     shrink: { title: tx('六面镜子，把图缩小'), text: tx('这些镜子平得惊人。放大到德国那么大，最高的鼓包也只有 1 毫米。') },
-    wafer: { title: tx('到硅片，只剩百分之一二'), text: tx('所以光源要那么猛。硅片和掩模反着方向跑，边跑边晒，一小时能晒两百多片。') },
+    wafer: report.rush ? { title: tx('一边狂奔，一边对准'), text: tx('硅片的位置，误差不到四分之一纳米，约一个硅原子那么宽。每秒检查、修正两万次。') }
+      : { title: tx('到硅片，只剩百分之一二'), text: tx('所以光源要那么猛。硅片和掩模反着方向跑，边跑边晒，一小时能晒两百多片。') },
   }[id]
   const words = report.whole ? { title: tx('公交车那么大的机器'), text: tx('重约 180 吨，这里切开给你看。这种光眼睛看不见，紫色是我们画上去的。') }
     : report.filling === 'air' ? { title: tx('在空气里走不远'), text: tx('才走 0.14 毫米，就只剩三分之一多一点。所以整台机器里面都要抽成真空。') }

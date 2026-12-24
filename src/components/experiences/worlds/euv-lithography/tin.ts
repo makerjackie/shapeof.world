@@ -5,12 +5,12 @@
 import { AdditiveBlending, BufferAttribute, BufferGeometry, Group, IcosahedronGeometry, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, ShaderMaterial, Vector3, type PerspectiveCamera } from 'three'
 import { chamber, createChamber, createGlow } from './chamber'
 import { clamp, mix, seeded, smooth, zoom } from './math'
-import { blastRadius, drop, sheetRadius, spacing, yieldOf } from './model'
+import { blastRadius, drop, kept, sheetRadius, spacing, yieldOf } from './model'
 import { noise } from './noise'
 import type { Place, Size } from './places'
 
 export type TinMode = 'slow' | 'play' | 'fast'
-export type Outcome = 'good' | 'early' | 'late' | 'askew' | 'round' | 'miss' | 'spent'
+export type Outcome = 'good' | 'early' | 'late' | 'askew' | 'round' | 'soon' | 'miss' | 'spent'
 export type TinReport = { mode: TinMode; at: number; time: number; slow: number; phase: 'coming' | 'flat' | 'fire' | 'blast'; playing: boolean; yield: number; outcome: Outcome | null; wide: number; shots: number; rate: number }
 
 /** The script for looking slowly: seconds on the screen against microseconds in the machine. */
@@ -213,7 +213,7 @@ export function createTin(detail: number) {
     // Light
     const kick = first !== null && t >= first ? Math.exp(-(t - first) / 0.05) * smooth(0, 0.004, t - first) : 0, puff = hit && first !== null && t >= first ? smooth(0, 0.03, t - first) * Math.exp(-(t - first) / 0.22) : 0
     const caught = main !== null, target = { radius: hit ? sheetRadius(frozen, push) : drop.radius, tilt: hit ? tilt : 0, flattened: hit && frozen > 0.25 }
-    const share = caught ? yieldOf(target) : 0, power = caught ? clamp(share / 0.06) : 0, hot = after > 0 ? smooth(0, 0.012, after) * Math.exp(-Math.max(0, after - 0.075) / 0.075) : 0, ember = after > 0 ? smooth(0.01, 0.08, after) * Math.exp(-after / 0.6) : 0
+    const share = caught ? yieldOf(target) * (target.flattened ? kept(frozen) : 1) : 0, power = caught ? clamp(share / 0.06) : 0, hot = after > 0 ? smooth(0, 0.012, after) * Math.exp(-Math.max(0, after - 0.075) / 0.075) : 0, ember = after > 0 ? smooth(0.01, 0.08, after) * Math.exp(-after / 0.6) : 0
     const bright = Math.sqrt(power)
     fire.uFirst.value = kick * 1.3; fire.uMain.value = after > 0 ? smooth(0, 0.006, after) * smooth(0.14, 0.07, after) : 0; fire.uFirstAt.value.set(0, 0, 0); fire.uBeamAt.value.copy(center)
     if (after > 0) { fire.uFireAt.value.set(center.x, center.y, center.z); fire.uSize.value = (170 + 780 * (1 - Math.exp(-after / 0.035)) + 1500 * after) * mix(0.55, 1, bright); fire.uHot.value = hot * mix(0.35, 1, bright); fire.uEmber.value = ember * mix(0.5, 1, bright); fire.uAge.value = Math.min(1.5, after * 1.6) }
@@ -233,8 +233,8 @@ export function createTin(detail: number) {
     const { first, main } = state
     if (main !== null) {
       const { hit, target, share, tilt } = set(main + 1e-6, first, main); state.gain = share
-      state.outcome = !target.flattened || !hit ? 'round' : Math.abs(tilt) > 0.42 ? 'askew' : target.radius < 150 ? 'early' : target.radius > 214 || main - first! > 6.4 ? 'late' : 'good'
-    } else if (first !== null && Math.abs(-drop.speed * first) >= drop.firstSpot / 2 + drop.radius) state.outcome = 'miss'
+      state.outcome = !target.flattened || !hit ? 'round' : Math.abs(tilt) > 0.42 ? 'askew' : target.radius < 150 ? 'early' : target.radius > 214 || main - first! > 5 ? 'late' : 'good'
+    } else if (first !== null && Math.abs(-drop.speed * first) >= drop.firstSpot / 2 + drop.radius) state.outcome = first < 0 ? 'soon' : 'miss'
     else if (first !== null && t - first > 9) state.outcome = 'spent'
     else if (first === null && t > 2.6) state.outcome = 'miss'
   }
@@ -279,12 +279,12 @@ export function createTin(detail: number) {
         fire.uStream.value.set(-drop.speed * t, -1e9, smooth(1800, 9000, now.tall)); return
       }
       const { main, first } = state, burning = main !== null ? state.time - main : -1
-      const speed = burning >= 0 ? burning < 1.9 ? 0.0136 + burning * 0.68 : 0 : first !== null && !state.outcome ? 0.66 : state.outcome === 'miss' ? 1.6 : 0.72
+      const speed = burning >= 0 ? burning < 1.9 ? 0.0136 + burning * 0.68 : 0 : first !== null && !state.outcome ? 0.66 : state.outcome === 'miss' || state.outcome === 'soon' ? 1.6 : 0.72
       state.time += delta * speed; report.slow = speed ? 1 / (speed * 1e-6) : 0
       if (!state.outcome) judge(state.time); else state.ended += delta
-      if (state.time > 5.2 && main === null && state.outcome === 'miss') state.time = 5.2
+      if (state.time > 5.2 && main === null && (state.outcome === 'miss' || state.outcome === 'soon')) state.time = 5.2
       const seen = set(state.time, first, main); report.yield = state.gain; report.wide = seen.a * 2
-      if (state.outcome === 'miss' || !seen.hit) { const y = center.y; center.y = clamp(y, -60, 60); if (main === null) now.tall = 420 }
+      if (!seen.hit) { const y = center.y; center.y = clamp(y, -60, 60); if (main === null) now.tall = 420 }
       fire.uStream.value.set(-drop.speed * state.time, -1e9, smooth(1800, 9000, now.tall))
     },
     read(): TinReport {

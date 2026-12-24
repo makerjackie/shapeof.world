@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { blastRadius, bounces, drop, dropVolume, left, machines, photons, rayleigh, sheetRadius, sheetThickness, sizes, spacing, stackReflectivity, yieldOf } from './model'
+import { blastRadius, bounces, drop, dropVolume, kept, left, machines, photons, rayleigh, sheetRadius, sheetThickness, sizes, spacing, stackReflectivity, yieldOf } from './model'
 
 describe('tin drops', () => {
   it('fly 1.6 mm apart', () => expect(spacing).toBeCloseTo(1600, 6))
@@ -10,6 +10,7 @@ describe('tin drops', () => {
     const at = (radius: number) => yieldOf({ radius, tilt: 0, flattened: true })
     expect(at(200)).toBeCloseTo(0.06, 3); expect(at(60)).toBeLessThan(at(200)); expect(at(230)).toBeLessThan(at(200)); expect(yieldOf({ radius: 13.5, tilt: 0, flattened: false })).toBe(0.01)
   })
+  it('lose tin from the sheet if the main shot waits', () => { expect(kept(drop.gap)).toBe(1); expect(kept(7)).toBeLessThan(0.6) })
   it('push a blast one to two centimetres wide in a microsecond', () => { expect(blastRadius(1)).toBeGreaterThan(10); expect(blastRadius(1)).toBeLessThan(20); expect(blastRadius(0.1)).toBeLessThan(6) })
 })
 
