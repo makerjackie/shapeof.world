@@ -13,12 +13,12 @@ import field from './art/field.bin?url'
 import land from './art/land.bin?url'
 import north from './art/north.webp'
 import slopes from './art/land-normal.webp'
-import { edgeAt, edgeFor, EARTH, heightInSky, noseAt, ringWidth, sightAt } from './place'
+import { edgeAt, edgeFor, EARTH, FOOT, heightInSky, noseAt, ringWidth, sightAt } from './place'
 import { places, towns, type PlaceId } from './places'
 import { ShoreSound } from './sound'
 import { burstAt, climbAt, climbTo, electronSpeed, levelAt, levels, levelStop, storm, stormKpAt, stormTime, thinner, untilBump } from './story'
 import { still, Theatre, tuneHeights, type Live, type ModeId, type WindView } from './theatre'
-import { burstWords, climbWords, energyWords, eyeWords, sightWords, stormWords, wallWords, windWords } from './words'
+import { burstWords, climbWords, energyWords, eyeSightWords, eyeWords, sightWords, stormWords, wallWords, windWords } from './words'
 import './styles/Aurora.css'
 
 const MODES = ['look', 'rise', 'wind', 'where', 'tune'] as const, VIEWS = ['side', 'pole', 'storm'] as const, PLACES = places.map(p => p.id)
@@ -41,7 +41,7 @@ export function Aurora({ controls }: { controls: ExperienceControls }) {
   const change = useCallback((patch: Partial<Live>) => { Object.assign(live.current, patch); show({ ...live.current }) }, [])
   useEffect(() => { live.current.still = calm }, [calm])
   const round = (v: number, k = 500) => Math.round(v * k) / k
-  useShareableState({ state: { mode: ui.mode, ...(ui.mode === 'look' ? (ui.eye ? { eye: true } : {}) : ui.mode === 'rise' ? { rise: round(ui.rise) } : ui.mode === 'wind' ? { view: ui.windView, ...(ui.windView === 'storm' ? { storm: round(ui.storm) } : { kp: ui.kp }) } : ui.mode === 'where' ? { place: ui.place, kp: ui.kp } : { energy: round(ui.energy, 100) }) } })
+  useShareableState({ state: { mode: ui.mode, ...(ui.mode === 'look' ? (ui.eye ? { eye: true } : {}) : ui.mode === 'rise' ? { rise: round(ui.rise) } : ui.mode === 'wind' ? { view: ui.windView, ...(ui.windView === 'storm' ? { storm: round(ui.storm) } : { kp: ui.kp }) } : ui.mode === 'where' ? { place: ui.place, kp: ui.kp, ...(ui.eye ? { eye: true } : {}) } : { energy: round(ui.energy, 100) }) } })
 
   const host = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), theatre = useRef<Theatre | null>(null), marks = useRef(new Map<string, HTMLElement>())
   const [broken, setBroken] = useState(false)
@@ -97,7 +97,7 @@ export function Aurora({ controls }: { controls: ExperienceControls }) {
   const view = (windView: WindView) => change({ windView, hand: still(), ...(windView === 'storm' ? { storm: calm ? 0.5 : 0, playing: !calm } : {}) })
   const count = (v: number) => v.toLocaleString(english ? 'en-US' : 'zh-CN')
   const playLabel = tx(ui.playing ? '暂停' : '播放')
-  const mark = (id: string, text: string, kind: 'town' | 'height') => <span key={id} className={`aur-${kind}`} data-experience-overlay="true" ref={el => { if (el) marks.current.set(id, el); else marks.current.delete(id) }}><i />{text}</span>
+  const mark = (id: string, text: string, kind: 'town' | 'height' | 'glow') => <span key={id} className={`aur-${kind}`} data-experience-overlay="true" ref={el => { if (el) marks.current.set(id, el); else marks.current.delete(id) }}><i />{text}</span>
 
   return (
     <WorldStage id="aurora" label={tx('极光')} controls={controls} shade="side">
@@ -105,6 +105,7 @@ export function Aurora({ controls }: { controls: ExperienceControls }) {
       {broken && <p className="aur-broken" role="status">{tx('这台设备画不出三维画面，换一个新一点的浏览器试试。')}</p>}
       <div className="aur-marks" aria-hidden="true">
         {ui.mode === 'wind' && ui.windView !== 'side' && towns.map(t => mark(t.id, tx(t.name), 'town'))}
+        {ui.mode === 'where' && glowMarks()}
         {ui.mode === 'tune' && tuneHeights.map(h => mark(`h${h}`, `${h} ${tx('公里')}`, 'height'))}
       </div>
       {ui.mode === 'look' && lookView()}
@@ -117,17 +118,20 @@ export function Aurora({ controls }: { controls: ExperienceControls }) {
       ]} />
       <Hint>{tx(ui.mode === 'wind' ? '拖动旋转 · 滚轮或双指缩放' : '拖动，抬头转身')}</Hint>
       <Tools>
-        {ui.mode === 'look' && <Tool icon={ui.eye ? Camera : Eye} label={tx(ui.eye ? '换回相机' : '换成肉眼看')} pressed={ui.eye} onClick={() => change({ eye: !live.current.eye })} />}
+        {(ui.mode === 'look' || ui.mode === 'where') && <Tool icon={ui.eye ? Camera : Eye} label={tx(ui.eye ? '换回相机' : '换成肉眼看')} pressed={ui.eye} onClick={() => change({ eye: !live.current.eye })} />}
         <Tool icon={ArrowClockwise} label={tx('视角复位')} onClick={() => change({ hand: still() })} />
       </Tools>
     </WorldStage>
   )
 
+  /** Camera or naked eye. */
+  function swap() { return <Action icon={ui.eye ? Camera : Eye} onClick={() => change({ eye: !live.current.eye })}>{tx(ui.eye ? '换回相机' : '换成肉眼看')}</Action> }
+
   function lookView() {
     const part = ui.burst >= 0 ? burstAt(ui.burst).part : null, words = part ? burstWords[part] : ui.eye ? eyeWords : null
-    const flare = <Action primary icon={Lightning} onClick={() => change({ burst: 0 })}>{tx('来一次爆发')}</Action>, swap = <Action icon={ui.eye ? Camera : Eye} onClick={() => change({ eye: !live.current.eye })}>{tx(ui.eye ? '换回相机' : '换成肉眼看')}</Action>
-    if (words) return <WorldTitle title={tx(words.title)} text={tx(words.text)}>{!part && flare}{swap}</WorldTitle>
-    return <WorldTitle opening kicker={tx('挪威特罗姆瑟 · 冬夜')} title={tx('站在极光下面')} text={tx('头顶的光，是电子从太空砸进空气里，在一百多公里高的地方点亮的。拖动画面，抬头看看。')}>{flare}{swap}</WorldTitle>
+    const flare = <Action primary icon={Lightning} onClick={() => change({ burst: 0 })}>{tx('来一次爆发')}</Action>
+    if (words) return <WorldTitle title={tx(words.title)} text={tx(words.text)}>{!part && flare}{swap()}</WorldTitle>
+    return <WorldTitle opening kicker={tx('挪威特罗姆瑟 · 冬夜')} title={tx('站在极光下面')} text={tx('头顶的光，是电子从太空砸进空气里，在一百多公里高的地方点亮的。拖动画面，抬头看看。')}>{flare}{swap()}</WorldTitle>
   }
 
   function riseView() {
@@ -168,7 +172,7 @@ export function Aurora({ controls }: { controls: ExperienceControls }) {
   }
 
   function whereView() {
-    const p = places.find(x => x.id === ui.place)!, sight = sightAt(p.magnetic, ui.kp), away = edgeAt(ui.kp) - p.magnetic, top = heightInSky(away, 400), words = sight === 'camera' && p.id === 'beijing' ? wallWords : sightWords[sight]
+    const p = places.find(x => x.id === ui.place)!, sight = sightAt(p.magnetic, ui.kp), away = edgeAt(ui.kp) - p.magnetic, top = heightInSky(away, 400), words = ui.eye && sight !== 'none' ? eyeSightWords[sight] : sight === 'camera' && p.id === 'beijing' ? wallWords : sightWords[sight]
     return (
       <>
         <Tabs label={tx('站在哪里')} value={ui.place} onChange={place => change({ place, hand: still() })} tabs={places.map(x => ({ id: x.id, label: tx(x.name) }))} />
@@ -178,10 +182,17 @@ export function Aurora({ controls }: { controls: ExperienceControls }) {
             top >= 0 ? [tx('红光顶最高到'), `${Math.round(top)}°`, ''] : [tx('红光顶在地平线下'), `${Math.max(1, Math.round(-top))}°`, ''],
           ]} />
           <Section away={away} wide={ringWidth(ui.kp)} name={tx(p.name)} note={tx('按真实比例画的侧面，直线以下被地球挡住')} />
+          {sight !== 'none' && swap()}
         </WorldTitle>
-        <Transport label={tx('太阳风强弱')} value={ui.kp} min={0} max={9} step={0.5} onChange={kp => change({ kp })} start={tx('平静')} end={tx('大风暴')} readout={`Kp ${ui.kp}`} note={tx(ui.kp < edgeFor(p.magnetic) ? '天晴、没有月光时，朝北看 · 曝光拉长了' : '天晴、没有月光时，朝北看')} />
+        <Transport label={tx('太阳风强弱')} value={ui.kp} min={0} max={9} step={0.5} onChange={kp => change({ kp })} start={tx('平静')} end={tx('大风暴')} readout={`Kp ${ui.kp}`} note={tx(!ui.eye && ui.kp < edgeFor(p.magnetic) ? '天晴、没有月光时，朝北看 · 曝光拉长了' : '天晴、没有月光时，朝北看')} />
       </>
     )
+  }
+
+  /** Says in the picture itself how high each colour is, and that the Earth hides the green. */
+  function glowMarks() {
+    const away = edgeAt(ui.kp) - places.find(x => x.id === ui.place)!.magnetic
+    return <>{mark('red', tx('红光顶，400 公里高'), 'glow')}{mark('green', tx(heightInSky(away, FOOT) > 0 ? '绿光，110 公里高' : '绿光在地平线下面'), 'glow')}</>
   }
 
   function tuneView() {

@@ -4,7 +4,7 @@ import type { Look } from './skyline'
 export type PlaceId = 'tromso' | 'mohe' | 'altay' | 'beijing'
 export type Place = { id: PlaceId; name: string; lat: number; lon: number; magnetic: number; look: Look; city: number }
 export const places: readonly Place[] = [
-  { id: 'beijing', name: '北京', lat: 40.8, lon: 116.4, magnetic: 36.5, look: { ridges: [4.6, 4.4, 0.9], trees: 0, wall: 1, snow: 0, seed: 3.1 }, city: 0.35 },
+  { id: 'beijing', name: '北京', lat: 40.8, lon: 116.4, magnetic: 36.5, look: { ridges: [2.6, 2.9, 0.6], trees: 0, wall: 1, snow: 0, seed: 3.1 }, city: 0.35 },
   { id: 'altay', name: '新疆阿勒泰', lat: 47.84, lon: 88.14, magnetic: 44.7, look: { ridges: [4.4, 1.5, 0.5], trees: 0.75, wall: 0, snow: 0, seed: 11.4 }, city: 0 },
   { id: 'mohe', name: '漠河', lat: 53.48, lon: 122.37, magnetic: 49, look: { ridges: [0.9, 0.7, 0.4], trees: 1, wall: 0, snow: 1, seed: 21.7 }, city: 0 },
   { id: 'tromso', name: '特罗姆瑟', lat: 69.65, lon: 18.96, magnetic: 67.2, look: { ridges: [4, 3, 0.6], trees: 0.6, wall: 0, snow: 1, seed: 30.2 }, city: 0 },
