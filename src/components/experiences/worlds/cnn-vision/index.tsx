@@ -1,1 +1,1 @@
-export { CnnVision, CnnVision as worldRenderer } from './CnnVision'
+export { CnnVision as worldRenderer } from './CnnVision'

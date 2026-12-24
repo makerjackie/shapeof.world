@@ -440,25 +440,25 @@
     "poster": "/assets/posters/cnn-vision.webp",
     "posterMobile": "/assets/posters/mobile/cnn-vision.webp",
     "posterDesktop": "/assets/posters/desktop/cnn-vision.webp",
-    "title": "卷积网络从像素中识别手写数字",
-    "posterTitle": "28×28 像素经过卷积与池化完成分类",
-    "posterHook": "在 3D 里看着手写数字流过卷积、池化与 Softmax——每个小方块都是一个神经元在亮。",
-    "question": "卷积神经网络是怎样从笔画像认出数字的？",
-    "topicLabel": "深度学习",
+    "title": "机器怎么认出手写的 3",
+    "posterTitle": "机器怎么认出这个 3",
+    "posterHook": "一个小窗口扫过手写的 3，找边、找弯，最后投票。自己写一个，当场看它认。",
+    "question": "机器不认识字，它怎么认出你写的 3？",
+    "topicLabel": "人工智能",
     "translations": {
       "en": {
-        "title": "A convolutional network recognizes handwritten digits from pixels",
-        "posterTitle": "Convolution and pooling classify a 28×28-pixel image",
-        "posterHook": "In 3D, follow a handwritten digit through convolution, pooling, and Softmax—each cube is a neuron lighting up.",
-        "question": "How does a convolutional network turn pen strokes into a digit?",
-        "topicLabel": "deep learning"
+        "title": "How a machine reads a handwritten 3",
+        "posterTitle": "How does a machine read this 3?",
+        "posterHook": "A small window sweeps over a handwritten 3, finds edges and bends, then takes a vote. Write your own and watch it guess.",
+        "question": "A machine cannot read. So how does it know you wrote a 3?",
+        "topicLabel": "artificial intelligence"
       }
     },
     "primaryCategoryId": "ai-learning",
     "renderer": "cnn-vision",
     "runtime": "scene-3d",
-    "difficulty": "standard",
-    "duration": 480,
+    "difficulty": "intro",
+    "duration": 300,
     "evidence": "modeled",
     "accent": "#5eead4",
     "posterPosition": "50% 50%"
