@@ -3,7 +3,8 @@ import * as T from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { dice, inflate, mix, vec } from './math'
 
-/** Colour, how metallic, how rough, how crumpled. */
+/** Linear colour, metalness, roughness and relief. Positive relief is crumpled foil.
+ * Negative values select close-range machined surfaces (bell, fairing, steel, deck). */
 export type Look = readonly [r: number, g: number, b: number, metal: number, rough: number, crumple: number]
 export const looks = {
   white: [0.8, 0.8, 0.78, 0, 0.52, 0], black: [0.022, 0.022, 0.024, 0, 0.55, 0], grey: [0.34, 0.35, 0.36, 0.1, 0.6, 0], steel: [0.62, 0.62, 0.63, 0.95, 0.34, 0], dark: [0.13, 0.12, 0.12, 0.75, 0.46, 0],
@@ -28,7 +29,8 @@ export class Kit {
   rod(look: Look, a: T.Vector3, b: T.Vector3, r: number, sides = 6, r2 = r) { const d = b.clone().sub(a), l = d.length(); return this.add(look, new T.CylinderGeometry(r2, r, l, sides, 1), new T.Matrix4().compose(a.clone().addScaledVector(d, 0.5), new T.Quaternion().setFromUnitVectors(vec(0, 1, 0), d.normalize()), one)) }
   /** A turned shape: [radius, height] pairs from the bottom up. */
   turned(look: Look, line: readonly (readonly [number, number])[], sides = 48, at?: T.Matrix4, from = 0, sweep = Math.PI * 2) { return this.add(look, new T.LatheGeometry(line.map(p => new T.Vector2(...p)), sides, from, sweep), at) }
-  mesh(material: T.Material) { const g = mergeGeometries(this.list)!; this.list.forEach(x => x.dispose()); this.list = []; const m = new T.Mesh(g, material); m.castShadow = m.receiveShadow = true; return m }
+  geometry() { const g = mergeGeometries(this.list)!; this.list.forEach(x => x.dispose()); this.list = []; return g }
+  mesh(material: T.Material) { const m = new T.Mesh(this.geometry(), material); m.castShadow = m.receiveShadow = true; return m }
 }
 
 /** Slopes of crumpled foil: flat facets at random tilts, with soft creases. */
@@ -36,27 +38,78 @@ function crumpled(size = 256) {
   const roll = dice(5), n = 150, spots = Array.from({ length: n }, () => [roll() * size, roll() * size, roll() - 0.5, roll() - 0.5] as const), out = new Uint8Array(size * size * 4)
   for (let y = 0, i = 0; y < size; y++) for (let x = 0; x < size; x++, i++) {
     let sum = 0, a = 0, b = 0
-    for (const s of spots) { let dx = Math.abs(x - s[0]), dy = Math.abs(y - s[1]); if (dx > size / 2) dx = size - dx; if (dy > size / 2) dy = size - dy; const w = Math.exp(-(dx * dx + dy * dy) / 46); sum += w; a += w * s[2]; b += w * s[3] }
+    for (const s of spots) { let dx = Math.abs(x - s[0]), dy = Math.abs(y - s[1]); if (dx > size / 2) dx = size - dx; if (dy > size / 2) dy = size - dy; const d = dx * dx + dy * dy; if (d > 1152) continue; const w = Math.exp(-d / 46); sum += w; a += w * s[2]; b += w * s[3] }
     out[i * 4] = 127.5 + (a / (sum || 1)) * 255; out[i * 4 + 1] = 127.5 + (b / (sum || 1)) * 255; out[i * 4 + 2] = 255; out[i * 4 + 3] = 255
   }
   const map = new T.DataTexture(out, size, size); map.wrapS = map.wrapT = T.RepeatWrapping; map.magFilter = T.LinearFilter; map.minFilter = T.LinearMipmapLinearFilter; map.generateMipmaps = true; map.needsUpdate = true; return map
 }
 
-/** One material for every ship. `glow` lets heat light a part from below. */
-export function shipMaterial() {
-  const m = new T.MeshStandardMaterial({ vertexColors: true, metalness: 1, roughness: 1, side: T.DoubleSide }), foil = { value: crumpled() }, dim = { value: 0 }
+/** Mild weathering in object space, band-limited so the grooves disappear at distance. */
+const finish = /* glsl */`
+  float roughnessFactor = vSkin.y;
+  float channel = 0.;
+  if (vSkin.z < -.5) {
+    vec3 local = vOwn;
+    vec2 xy = local.xy + local.z * vec2(.67, -.38);
+    if (vSkin.z < -3.5) xy = local.xz + local.y * vec2(-.72, .54);
+    float footprint = max(length(dFdx(local)), length(dFdy(local)));
+    float near = 1. - smoothstep(.025, .15, footprint);
+    vec3 grain = textureLod(uScuff, xy * .017, 0.).rgb - .5;
+    vec3 grit = textureLod(uScuff, xy * .43, 0.).rgb - .5;
+    float wear = grain.r * .26 + grit.r * .18 * near;
+    roughnessFactor = clamp(roughnessFactor + wear * .38, .18, .95);
+    if (vSkin.z > -1.5) {
+      // Dull nickel alloy, vertical cooling passages and burnt metal around the welds.
+      vec2 delta = local.xz - sign(local.xz) * 3.267;
+      if (dot(local.xz,local.xz) < dot(delta,delta)) delta = local.xz;
+      float turn = atan(delta.y,delta.x);
+      float band = abs(fract((local.y + .025) * 3.16) - .5);
+      channel = sin(turn * 142.) * (1. - smoothstep(.006,.036,footprint));
+      float soot = .31 * (1. - smoothstep(0.,.56,local.y)) + .29 * smoothstep(.33,.49,band);
+      diffuseColor.rgb *= (.82 + wear * 1.72 + .22 * channel - soot) * mix(vec3(1.21,1.,.79), vec3(.72,.89,1.1), grain.g + .5);
+      roughnessFactor = clamp(roughnessFactor + soot * .33 + .05 * channel, .16, .8);
+    } else if (vSkin.z > -2.5) {
+      float drip = textureLod(uScuff, vec2(xy.x * .24, xy.y * .009), 0.).g;
+      float base = 1. - smoothstep(2.19, 3.31, local.y);
+      diffuseColor.rgb *= .94 + wear * .42 - (.07 + .24 * base) * drip;
+    } else {
+      float streak = textureLod(uScuff, xy * vec2(.011, .13), 0.).r;
+      diffuseColor.rgb *= max(.24, .90 + wear * 2. + .16 * streak);
+      if (vSkin.z < -3.5) {
+        float dist = max(abs(local.x), abs(local.z));
+        vec2 grid = abs(fract((local.xz + .2) / vec2(2.42,1.65)) - .5);
+        float seam = smoothstep(.488, .5, max(grid.x, grid.y)) * near;
+        float charred = 1. - smoothstep(6.9, 11.8, dist + .48 * grain.b);
+        diffuseColor.rgb *= (.78 - seam * .61) * (1. - .77 * charred);
+      }
+    }
+  }`
+
+/** One merged material per ship. A small amount of warm light bounces up from the exhaust. */
+export function shipMaterial(scuff: T.Texture) {
+  const m = new T.MeshStandardMaterial({ vertexColors: true, metalness: 1, roughness: 1, side: T.DoubleSide }), foil = { value: crumpled() }, heat = { value: new T.Vector4(0, 0, 0, 0) }
   m.onBeforeCompile = s => {
-    s.uniforms.uFoil = foil; s.uniforms.uDim = dim
+    s.uniforms.uFoil = foil; s.uniforms.uHeat = heat; s.uniforms.uScuff = { value: scuff }
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aSkin; varying vec3 vSkin, vOwn, vOwnNormal; varying mat3 vTurn;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSkin = aSkin; vOwn = position; vOwnNormal = normal; vTurn = mat3(modelMatrix);')
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vSkin, vOwn, vOwnNormal; varying mat3 vTurn; uniform sampler2D uFoil; uniform float uDim;')
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vSkin.y;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vSkin.x;')
-      .replace('#include <normal_fragment_maps>', /* glsl */`if (vSkin.z > 0.) {
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vSkin, vOwn, vOwnNormal; varying mat3 vTurn; uniform sampler2D uFoil, uScuff; uniform vec4 uHeat;')
+      .replace('#include <roughnessmap_fragment>', finish).replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vSkin.x;')
+      .replace('#include <normal_fragment_maps>', /* glsl */`if (channel != 0.) normal = normalize(normal + .15 * channel * cross(normal, mat3(viewMatrix) * vTurn[1]));
+      if (vSkin.z > 0.) {
         vec3 w = pow(abs(vOwnNormal), vec3(4.)); w /= w.x + w.y + w.z; vec3 q = vOwn * .62;
         vec2 a = texture2D(uFoil, q.zy).rg * 2. - 1. + (texture2D(uFoil, q.zy * 3.1).rg * 2. - 1.) * .6, b = texture2D(uFoil, q.xz).rg * 2. - 1. + (texture2D(uFoil, q.xz * 3.1).rg * 2. - 1.) * .6, c = texture2D(uFoil, q.xy).rg * 2. - 1. + (texture2D(uFoil, q.xy * 3.1).rg * 2. - 1.) * .6;
         vec3 k = vec3(0., a.y, a.x) * w.x + vec3(b.x, 0., b.y) * w.y + vec3(c.x, c.y, 0.) * w.z; normal = normalize(normal + (viewMatrix * vec4(vTurn * k, 0.)).xyz * vSkin.z * .85);
-      }`).replace('#include <opaque_fragment>', 'outgoingLight *= 1. - uDim;\n#include <opaque_fragment>')
+      }`).replace('#include <opaque_fragment>', /* glsl */`
+        if (uHeat.w > 0.) {
+          vec3 rel = (cameraPosition - vViewPosition * mat3(viewMatrix)) - uHeat.xyz;
+          vec3 dir = mat3(viewMatrix) * normalize(-rel);
+          float rim = pow(1. - abs(dot(normal,normalize(vViewPosition))), 3.);
+          float glow = (.07 + max(0.,dot(normal,dir)) + .26 * rim) * uHeat.w / (1. + dot(rel,rel) * .033);
+          outgoingLight += vec3(1.,.325,.055) * glow * (vec3(.7) + diffuseColor.rgb);
+        }
+        #include <opaque_fragment>`)
   }
-  m.userData.dim = dim; return m
+  m.addEventListener('dispose', () => foil.value.dispose())
+  m.userData.heat = heat.value; return m
 }
 
 /** NASA's lunar module, thinned by tools/pack_lm.py: feet at 0, hatch toward +z. */

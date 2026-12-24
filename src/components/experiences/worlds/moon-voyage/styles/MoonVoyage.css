@@ -77,3 +77,63 @@
   .mv-stick b { width: 44px; height: 44px; margin: -22px; }
   .wk .mv-burn { right: 22px; bottom: 14px; width: 98px; height: 98px; font-size: 13px; }
 }
+
+/* Keep the camera accessible with the timeline open, even when the viewer is upright. */
+.wk:has(.mv-stage) .wk-tools { align-items: center; gap: 8px; }
+.wk:has(.mv-stage) .wk-tools .wk-action {
+  display: inline-flex; align-items: center; gap: 7px; padding: 0 14px;
+  border: 1px solid #dcebf73d; border-radius: 26px; background: #071421a6;
+  font-size: 13px; line-height: 1; white-space: nowrap; backdrop-filter: blur(14px);
+}
+.wk:has(.mv-stage) .wk-tools .wk-action:hover { background: #182f42d9; }
+.wk:has(.mv-stage) .wk-tools .wk-round { background: #07142173; }
+.wk:has(.mv-stage) .wk-tools svg { width: 19px; height: 19px; }
+.wk:has(.mv-stage[data-mode='ride']) .wk-tabs button { padding-inline: clamp(10px, 1.1cqw, 18px); }
+.wk:has(.mv-stage) .wk-title.is-opening .wk-kicker { text-shadow: 0 1px 7px #000c; }
+.wk:has(.mv-stage) .wk-title.is-opening > p:not(.wk-kicker) { max-width: 32em; }
+.wk:has(.mv-stage) .mv-said { text-shadow: 0 1px 2px #000, 0 0 9px #020716, 0 0 22px #020716; }
+.wk:has(.mv-stage) .mv-said::before {
+  content: ''; position: absolute; inset: -16px -42px; z-index: -1;
+  background: radial-gradient(ellipse, #050a147a 10%, transparent 71%);
+}
+@container (max-width: 720px) or (max-aspect-ratio: 9/10) {
+  .wk:has(.mv-stage[data-mode='ride']) .wk-tabs button {
+    padding-inline: clamp(5px, 3.6cqw - 8px, 12px); font-size: clamp(11px, 3.2cqw, 13px);
+  }
+  .wk:has(.mv-stage[data-mode='ride']):lang(en) .wk-tabs button { padding-inline: 5px; font-size: 11.5px; }
+  .wk:has(.mv-stage[data-mode='ride']):has(.wk-transport) .wk-tools {
+    display: flex; gap: 5px; right: 11px; bottom: calc(var(--wk-rail) + 143px); flex-direction: column;
+  }
+  .wk:has(.mv-stage[data-mode='ride']):has(.wk-transport) .wk-tools :is(.wk-action,.wk-round) {
+    min-height: 40px; width: 40px; height: 40px; padding: 0; justify-content: center;
+  }
+  .wk:has(.mv-stage[data-mode='ride']):has(.wk-transport) .wk-tools .wk-action { font-size: 0; gap: 0; }
+  .wk:has(.mv-stage) .mv-said { max-width: 70cqw; }
+}
+@container (max-height: 510px) and (orientation: landscape) {
+  .wk:has(.mv-stage[data-mode='ride']) .wk-tabs button { padding-inline: 8px; }
+  .wk:has(.mv-stage[data-mode='ride']) .wk-tools {
+    bottom: 10px; right: 12px; flex-direction: row; gap: 5px;
+  }
+  .wk:has(.mv-stage) .wk-tools .wk-action { min-height: 34px; padding-inline: 9px; font-size: 12px; }
+}
+
+/* A steady clock for scrubbing across an event, and a visible quarter-speed switch. */
+.wk:has(.mv-stage) .wk-transport output { font-family: ui-monospace, monospace; font-size: 12px; }
+.wk:has(.mv-stage) .mv-rate { font-weight: 620; font-size: 15px; }
+.wk:has(.mv-stage) .wk-tools .wk-action:has(.mv-rate[data-slow]) { color: var(--wk-accent); border-color: #9fdcff94; }
+@container (max-width: 1080px) and (min-width: 721px) {
+  .wk:has(.mv-stage[data-mode='ride']) .wk-tools .wk-action { font-size: 0; gap: 0; padding-inline: 11px; }
+}
+@container (max-aspect-ratio: 9/10) {
+  .wk:has(.mv-stage[data-mode='ride']) .wk-title .wk-action.is-primary {
+    position: absolute; left: 0; top: calc(100cqh - var(--wk-top) - var(--wk-rail) - 272px);
+    min-height: 40px; padding: 0 15px;
+  }
+  .wk:has(.mv-stage[data-mode='ride']) .wk-tools .wk-round { backdrop-filter: blur(10px); }
+}
+@container (max-height: 720px) and (max-aspect-ratio: 9/10) {
+  .wk:has(.mv-stage[data-mode='ride']) .mv-said small { display: none; }
+  .wk:has(.mv-stage[data-mode='ride']) .wk-title > p:not(.wk-kicker) { font-size: 13px; line-height: 1.45; }
+  .wk:has(.mv-stage[data-mode='ride']) .mv-said { font-size: 15px; }
+}

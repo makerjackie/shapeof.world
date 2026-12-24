@@ -6,9 +6,9 @@ import { dustSheet, thinFlame } from './fire'
 import { groundLight, heightAt, layGround, lightTile, openTile, type GroundLight, type GroundPatch, type Tile } from './ground'
 import { fly, limits, slopeAt, type Flight, type Pilot } from './lander'
 import { clamp, dice, ease, glide, mix, RAD, vec } from './math'
-import { descent, h, LANDED } from './mission'
+import { descent, LANDED } from './mission'
 import { PICTURES } from './planets'
-import { frameOf, moonAt, moonTurn, overMoon, setBodies, shipAt, sunAt } from './where'
+import { frameOf, moonAt, moonTurn, overMoon, setBodies, shipAt } from './where'
 
 /** A strip of the Moon under the orbit, 30 degrees long. */
 class Strip {
@@ -44,12 +44,9 @@ export class MoonAct implements Act {
   private back: Strip
   private rise: Strip
   private jet = thinFlame([0.62, 0.72, 1], 1.2, 30, 9, 0.9)
-  private riseLon = 0
   constructor(private t: Tools) { this.near = new Near(12, t.store.light ? 1024 : 2048); this.near.camera.far = 3000; this.near.scene.add(this.jet); this.back = new Strip(t, 'back', 177, [29, 270]); this.rise = new Strip(t, 'rise', 93, [68, 90]) }
   get ready() { const { store } = this.t; return !!store.rocket && this.maps && this.rise.ready && this.back.ready }
   private get maps() { const { store, planets } = this.t, u = planets.uniforms, day = store.picture(PICTURES.day), clouds = store.cloudMap(), moon = store.picture(PICTURES.moon), shape = store.picture(PICTURES.shape); if (day && u.uDay.value !== day) planets.picture('uDay', day); if (clouds && u.uClouds.value !== clouds) planets.picture('uClouds', clouds); if (moon && u.uMoonMap.value !== moon) planets.picture('uMoonMap', moon); if (shape && u.uMoonShape.value !== shape) planets.picture('uMoonShape', shape); return !!moon && !!shape && !!day }
-  /** Only the lunar module over the Moon with the Earth rising: the first picture of all. */
-  readyAlone() { const { store } = this.t; return !!store.rocket && this.maps && this.rise.ready }
   /** Longitude where the Earth stands this many degrees above the edge of the Moon, seen from this height. */
   private lonFor(get: number, km: number, above: number) { const e = moonAt(get).negate().applyMatrix3(moonTurn(get)).normalize(), dip = Math.acos(1737.4 / (1737.4 + km)) / RAD; let a = 60, b = 170; for (let i = 0; i < 40; i++) { const c = (a + b) / 2, up = Math.asin(clamp(e.x * Math.cos(c * RAD) + e.y * Math.sin(c * RAD), -1, 1)) / RAD + dip; if (up > above) a = c; else b = c } return a }
   frame(m: Moment) {
@@ -57,36 +54,68 @@ export class MoonAct implements Act {
     planets.uniforms.uPatchOn.value = 0; planets.uniforms.uGround.value = 0; planets.uniforms.uMoonGain.value = 1; stage.exposure = 0.95; stage.glowing = 1; if (r.root.parent !== this.near.scene) this.near.scene.add(r.root); assemble(r, ['lm', 'sm', 'cm']); joined(r); const n = m.narrow
     if (m.at < 8) {
       // The Moon in front of the Sun: only its outer light around the edge, and earthlight on the ground.
-      const u = m.at / 8, p = shipAt(m.get), sun = sunAt(m.get), to = moonAt(m.get).sub(p).normalize(); setBodies(bodies, m.get, p); const north = vec(0, 0, 1), side = to.clone().cross(north).normalize(), home = p.clone().negate().normalize()
+      const u = m.at / 8, p = shipAt(m.get), to = moonAt(m.get).sub(p).normalize(); setBodies(bodies, m.get, p); const north = vec(0, 0, 1), side = to.clone().cross(north).normalize(), home = p.clone().negate().normalize()
       planets.uniforms.uCorona.value = 1.7; planets.starlight = 4; stage.exposure = 1.45; stage.glowing = 2; const axis = side.clone().multiplyScalar(0.5).addScaledVector(north, 0.86).normalize(); pose(r.root, axis, home); r.root.position.copy(axis).multiplyScalar(-MID)
-      this.near.light(home, vec()); this.near.sun.intensity = 0.62; this.near.sun.color.set(0xb4d2ff); this.near.fill.color.setRGB(0.05, 0.06, 0.09); this.near.fill.groundColor.setRGB(0.02, 0.02, 0.03); this.near.fill.intensity = 1.1; this.near.scene.environment = null; this.jet.visible = false; void sun
-      this.near.shift.set(n ? 0 : 0.2, n ? -0.05 : 0); const aimAt = side.clone().multiplyScalar(n ? 2 : 5).addScaledVector(north, n ? 5 : 2.6); this.near.aim(to.clone().multiplyScalar(-58).addScaledVector(side, mix(4, 2, u)).add(aimAt), aimAt.clone().addScaledVector(side, 0), north, 22, m); planets.draw(stage.gl, this.near.camera, this.near.shift, bodies); this.near.draw(stage); return
+      this.near.light(home, vec()); this.near.sun.intensity = 0.62; this.near.sun.color.set(0xb4d2ff); this.near.fill.color.setRGB(0.05, 0.06, 0.09); this.near.fill.groundColor.setRGB(0.02, 0.02, 0.03); this.near.fill.intensity = 1.1; this.near.scene.environment = null; this.jet.visible = false
+      this.near.shift.set(n ? 0 : 0.18, n ? -0.05 : 0)
+      const aimAt = side.clone().multiplyScalar(n ? 0 : 7.6).addScaledVector(north, n ? 4.3 : 1.55)
+      if (m.tracking) this.near.aim(home.clone().multiplyScalar(34).addScaledVector(axis, 18), vec(), north, 43, m)
+      else this.near.aim(to.clone().multiplyScalar(-76).addScaledVector(side, mix(4, 2, u)).add(aimAt), aimAt, north, 23, m)
+      planets.draw(stage.gl, this.near.camera, this.near.shift, bodies); this.near.draw(stage); return
     }
     this.near.sun.color.set(0xfff6ea); this.near.sun.intensity = 4.1; planets.uniforms.uCorona.value = 0; planets.starlight = 0
     if (m.at < 17) {
-      const u = (m.at - 8) / 9, lon = 187 - 15 * u, km = mix(150, 112, u), get = m.get; const s = this.over(get, lon, -1.2, km, this.back.lon), west = vec(-Math.cos((lon - this.back.lon) * RAD), Math.sin((lon - this.back.lon) * RAD), 0), up = vec(Math.sin((lon - this.back.lon) * RAD), Math.cos((lon - this.back.lon) * RAD), 0)
+      const u = (m.at - 8) / 9, lon = 187 - 15 * u, km = mix(150, 112, u), get = m.get; this.over(get, lon, -1.2, km, this.back.lon); const west = vec(-Math.cos((lon - this.back.lon) * RAD), Math.sin((lon - this.back.lon) * RAD), 0), up = vec(Math.sin((lon - this.back.lon) * RAD), Math.cos((lon - this.back.lon) * RAD), 0)
       lightNear(this.near, this.t, 0.55); pose(r.root, west, up); r.root.position.copy(west).multiplyScalar(-MID); this.near.light(bodies.sun, vec())
       this.jet.visible = true; this.jet.position.copy(west).multiplyScalar(9.95); this.jet.quaternion.setFromUnitVectors(vec(0, -1, 0), west); const j = (this.jet.material as T.ShaderMaterial).uniforms; j.uPower.value = ease(8.3, 9, m.at) * ease(17, 16.4, m.at); j.uTime.value = m.alive
-      this.near.shift.set(n ? 0 : 0.16, n ? 0 : 0.05); this.near.aim(west.clone().multiplyScalar(mix(-20, -30, u)).addScaledVector(up, mix(12, 9, u)).add(vec(0, 0, mix(15, 22, u))), west.clone().multiplyScalar(2).addScaledVector(up, -1.5), up, 48, m); this.scene(lon, -1.2, km); void s; return
+      this.near.shift.set(n ? 0 : 0.16, n ? -0.04 : 0.035)
+      if (m.tracking) this.near.aim(west.clone().multiplyScalar(17).addScaledVector(up, 16).add(vec(0, 0, 22)), west.clone().multiplyScalar(1), up, 44, m)
+      else this.near.aim(west.clone().multiplyScalar(mix(-20, -30, u)).addScaledVector(up, mix(12, 9, u)).add(vec(0, 0, mix(15, 22, u))), west.clone().multiplyScalar(2).addScaledVector(up, -1.5), up, 48, m)
+      this.scene(lon, -1.2, km); return
     }
-    const u = (m.at - 17) / 11; this.earthrise(m, u, false)
+    if (m.at < 23.5) this.earthrise(m, (m.at - 17) / 6.5)
+    else this.undock(m)
   }
-  /** `alone`: Eagle by itself, twenty minutes before landing. */
-  earthrise(m: Moment, u: number, alone: boolean) {
-    const { store, bodies, planets, stage } = this.t, r = store.rocket!, n = m.narrow, get = alone ? h(102, 17, 30) : m.get, km = alone ? 38 : 111, above = alone ? (n ? 2.2 : 3.6) + (n ? 0.3 : 0.5) * Math.sin(u * 0.5) : mix(-1.6, 3.4, ease(0, 1, u)); this.riseLon = this.lonFor(get, km, above); const lon = this.riseLon, a = (lon - this.rise.lon) * RAD
-    planets.uniforms.uPatchOn.value = 0; planets.uniforms.uGround.value = 0; planets.uniforms.uCorona.value = 0; planets.uniforms.uMoonGain.value = 1; planets.starlight = 0; stage.exposure = 0.95; stage.glowing = 1
+
+  /** The next day: Eagle backs clear of Columbia with its landing gear down. */
+  private undock(m: Moment) {
+    const { store, bodies } = this.t, r = store.rocket!, n = m.narrow
+    const u = Math.max(0, (m.at - 24) / 4), gap = u * (5.8 + 2.2 * u)
+    const lon = this.rise.lon - u * 3.8
+    this.over(m.get, lon, 0.6, 111, this.rise.lon)
+    const up = vec(0, 1, 0), axis = vec(0.88, 0.17, -0.24).normalize()
+    lightNear(this.near, this.t, 0.55)
+    this.near.light(bodies.sun, vec())
+    this.jet.visible = false
+    r.legs(true)
+    pose(r.root, axis, vec(0, 0, 1))
+    r.root.position.copy(axis).multiplyScalar(-MID + gap * 0.46)
+    r.parts.lm.position.y -= gap
+    r.parts.lm.rotation.z = -0.18 * ease(0.4, 1, u)
+    this.near.shift.set(n ? 0 : 0.16, n ? -0.035 : 0)
+    const eye = m.tracking ? vec(-16, 8, 28) : vec(mix(-7, -9, u), 9 + 2 * u, mix(29, n ? 46 : 38, u))
+    const focus = axis.clone().multiplyScalar(m.tracking ? -2 - 0.4 * gap : -0.19)
+    this.near.aim(eye, focus, up, m.tracking ? 39 : 43, m)
+    this.scene(lon, 0.6, 111)
+  }
+
+  private earthrise(m: Moment, u: number) {
+    const { store, bodies } = this.t, r = store.rocket!, n = m.narrow, get = m.get, km = 111
+    const above = mix(-1.6, 3.4, ease(0, 1, u))
+    const lon = this.lonFor(get, km, above), a = (lon - this.rise.lon) * RAD
     this.near.sun.color.set(0xfff6ea); this.near.sun.intensity = 4.1; this.over(get, lon, 0.6, km, this.rise.lon); const west = vec(-Math.cos(a), Math.sin(a), 0), up = vec(Math.sin(a), Math.cos(a), 0), south = vec(0, 0, 1); lightNear(this.near, this.t, 0.5); this.near.light(bodies.sun, vec()); this.jet.visible = false
     if (r.root.parent !== this.near.scene) this.near.scene.add(r.root)
     const dip = Math.acos(1737.4 / (1737.4 + km)), limb = west.clone().multiplyScalar(Math.cos(dip)).addScaledVector(up, -Math.sin(dip)), rise = limb.clone().cross(south).negate().normalize(); if (rise.dot(up) < 0) rise.negate()
     const earth = bodies.earth.clone().normalize(), across = earth.dot(south)
-    if (alone) {
-      assemble(r, ['lm']); r.legs(true); const lean = up.clone().multiplyScalar(0.86).addScaledVector(west, -0.42).addScaledVector(south, 0.26).normalize(); pose(r.root, lean, south.clone().multiplyScalar(0.85).addScaledVector(west, -0.5).applyAxisAngle(up, Math.sin(u * 0.16) * 0.12)); r.root.position.copy(lean).multiplyScalar(-(89.7))
-      this.near.shift.set(n ? 0 : 0, n ? 0 : 0); const fov = n ? 13 : 15, dist = n ? 77 : 62, look = limb.clone().addScaledVector(south, across + (n ? 0.036 : 0.022)).addScaledVector(rise, n ? -0.012 : 0.016).normalize(), at = look.clone().multiplyScalar(dist).addScaledVector(south, n ? -0.8 : -8.3).addScaledVector(rise, n ? -5.7 : -2.5), eye = at.clone().negate()
-      r.root.position.add(vec(0, Math.sin(u * 0.35) * 0.25, 0)); this.look(eye, look, rise, fov, m, dist)
-    } else {
-      assemble(r, ['lm', 'sm', 'cm']); joined(r); const axis = south.clone().multiplyScalar(0.8).addScaledVector(west, 0.45).addScaledVector(up, 0.3).normalize(); pose(r.root, axis, up); r.root.position.copy(axis).multiplyScalar(-MID)
-      const dist = 116, look = limb.clone().addScaledVector(south, across).addScaledVector(rise, n ? 0.01 : 0.012).normalize(), at = look.clone().multiplyScalar(dist).addScaledVector(south, mix(n ? 2 : 13, n ? -1 : 9, u)).addScaledVector(rise, n ? -11 : -6.5); this.near.shift.set(n ? 0 : 0.1, 0); this.look(at.negate(), look, rise, n ? 15 : 15.5, m, dist)
-    }
+    const axis = south.clone().multiplyScalar(0.8).addScaledVector(west, 0.45).addScaledVector(up, 0.3).normalize()
+    pose(r.root, axis, up)
+    r.root.position.copy(axis).multiplyScalar(-MID)
+    const dist = 126
+    const look = limb.clone().addScaledVector(south, across).addScaledVector(rise, n ? 0.01 : 0.012).normalize()
+    const at = look.clone().multiplyScalar(dist).addScaledVector(south, n ? 0 : mix(12, 10, u)).addScaledVector(rise, n ? -7 : -3.5)
+    this.near.shift.set(n ? 0 : 0.155, 0)
+    if (m.tracking) this.near.aim(vec(25, 17, 20), vec(), up, 40, m)
+    else this.look(at.negate(), look, rise, n ? 15 : 15.5, m, dist)
     this.scene(lon, 0.6, km)
   }
   /** Looks along a line rather than at the ship; the hand swings the ship and the eye together. */
@@ -151,7 +180,7 @@ export class SiteAct implements Act {
     const blend = (t: Tile, outer: Tile, width: number) => (x: number, y: number, v: number) => { const d = Math.min(x - t.west, t.west + (t.w - 1) * t.stepX - x, t.north - y, y - (t.north - (t.h - 1) * t.stepY)), k = ease(0, width, d); return k >= 1 ? v : mix(heightAt(outer, x, y) ?? v, v, k) }
     const a = layGround(site, l, lightTile(site, 1, ...sun), 2, place, [2048 / PATCH, 1536 / PATCH, 13.7, 0.8], { height: blend(site, near, 90) }), b = layGround(near, l, lightTile(near, 1, ...sun), store.light ? 2 : 1, place, [13.3, 10.7, 12.6, 0.8], { height: blend(near, plain, 2400), skip: inside(site, 90) }), c = layGround(plain, l, lightTile(plain, 1, ...sun), store.light ? 2 : 1, place, [19.1, 6.3, 11.4, 0.8], { skip: inside(near, 2400), edge: 0.06 })
     this.near.scene.add(a.mesh); this.wide.add(b.mesh, c.mesh); this.tiles = { site, near, plain }
-    const body = new T.Mesh(store.eagle!, store.ship); body.castShadow = body.receiveShadow = true; body.layers.enable(1); body.rotation.y = -Math.PI / 2; this.ship.add(body); this.scatter()
+    const body = new T.Mesh(store.eagle!, store.ship); body.castShadow = body.receiveShadow = true; body.layers.enable(1); body.rotation.y = Math.PI / 2; this.ship.add(body); this.scatter()
   }
   /** Boulders thrown out of West Crater, thinning toward the landing place. */
   private scatter() {
@@ -163,7 +192,7 @@ export class SiteAct implements Act {
   }
   frame(m: Moment) {
     const { store, planets, bodies, stage } = this.t; if (!this.tiles || !store.eagle) return
-    const n = m.narrow, f = this.flight, get = f ? LANDED : m.get, camera = this.near.camera, el = SITE.sunHeight * RAD; planets.uniforms.uPatchOn.value = 0; planets.uniforms.uCorona.value = 0; planets.uniforms.uGround.value = 0; planets.uniforms.uMoonGain.value = 1; planets.starlight = 0; stage.exposure = 1.5; stage.glowing = 0.7
+    const n = m.narrow, f = this.flight, get = f ? LANDED : m.get, camera = this.near.camera, el = SITE.sunHeight * RAD; planets.uniforms.uPatchOn.value = 0; planets.uniforms.uCorona.value = 0; planets.uniforms.uGround.value = 0; planets.uniforms.uMoonGain.value = 1; planets.starlight = 0; stage.exposure = 1.27; stage.glowing = 0.7
     let x: number, y: number, z: number, lean: number, bank = 0, burn: number; const land = this.ground, bend = (px: number, pz: number) => (px * px + pz * pz) / (2 * 1737400)
     if (f) { x = f.x; y = f.y; z = f.z; lean = f.lean; bank = f.bank; burn = f.thrust * 2 } else { x = glide(descent, get, 4); const high = glide(descent, get, 1); z = x > 20 ? -Math.min(1, x / 700) * 60 * Math.min(1, 2000 / Math.max(x, 1)) : 0; y = high + (high < 400 ? mix(land(x, z), 0, ease(0, 400, high)) : 0); lean = glide(descent, get, 5) * RAD; burn = get < LANDED ? 0.6 : 0 }
     if (!f && get >= LANDED) y = land(0, 0) + 0
@@ -185,18 +214,36 @@ export class SiteAct implements Act {
       const back = 26 + over * (n ? 0.8 : 0.6), rise = (f.state === 'flying' ? 8 : 5.5) + over * (n ? 0.55 : 0.42), high = Math.atan2(rise, back), low = Math.atan2(rise + over + 3, back), pitch = mix(high, low, n ? 0.47 : 0.56), turn = viewTurn(n), lead = f.state === 'flying' ? clamp(over / 60) * (n ? 1.2 : 1) : 0
       from = ship.clone().add(vec(Math.cos(turn) * back + f.vx * lead, rise, Math.sin(turn) * back + f.vz * lead)); to = from.clone().add(vec(-Math.cos(turn) * Math.cos(pitch), -Math.sin(pitch), -Math.sin(turn) * Math.cos(pitch)).multiplyScalar(back)); fov = 50; shift = [0, 0]
     }
-    else if (m.at < 8) { const u = m.at / 8; from = ship.clone().add(vec(mix(26, 20, u), mix(11, 15, u), mix(17, 24, u))); to = ship.clone().add(vec(mix(-5, -7, u), mix(-3, -4.5, u), 0)); fov = 46 }
-    else if (m.at < 16) { const u = (m.at - 8) / 8; from = ship.clone().add(vec(mix(34, 26, u), mix(17, 15, u), mix(12, 17, u))); to = ship.clone().add(vec(-12, mix(-8, -7, u), 0)); fov = 46 }
-    else {
-      // With the Sun behind the eye, the ship's shadow lies on the ground ahead; the two draw together until they meet under the feet.
-      const u = ease(16, 44, m.at), v = ease(45.6, 63, m.at), a = mix(mix(24, n ? 27 : 58, u), 41, v) * RAD, far = mix(mix(n ? 48 : 40, n ? 42 : 25, u), n ? 32 : 27, v), shade = -Math.max(0, y) / Math.tan(el)
-      from = vec(x + Math.cos(a) * far, mix(mix(y + 9, 3, u), 5.4, v) + land(x + 20, 20), Math.sin(a) * far); to = vec(x + shade * mix(0.3, 0.12, u), n ? mix(y * 0.8, 3.2 + Math.max(0, y) * 0.45, u) : mix(y * 0.42, 3.2, u), 0); fov = mix(50, 40, u); if (n) shift = [0, -0.04]
+    else if (m.tracking) {
+      // A continuous inspection view, high over the descent stage and its landing site.
+      const down = ease(42, 0, over)
+      const range = mix(28, 21, down) * (n ? 1.2 : 1)
+      from = ship.clone().add(vec(0.18, mix(0.69, 0.51, down), 0.94).multiplyScalar(range))
+      to = ship.clone().add(vec(-1, -0.25, 0))
+      shift = n ? [0, -0.06] : [0.18, -0.015]
+    } else if (m.at < 16) {
+      const first = m.at < 8, u = first ? m.at / 8 : (m.at - 8) / 8
+      const offset = first ? vec(mix(16, 22, u), mix(9, 15, u), mix(20, 24, u)) : vec(mix(30, 21, u), mix(15, 12, u), mix(13, 16, u))
+      from = ship.clone().add(offset)
+      to = ship.clone().add(vec(first ? -2.8 : -4.2, first ? -2.5 : -3, 0))
+      shift = n ? [0, -0.04] : [0.17, 0.02]
+      fov = 43
+    } else {
+      // The low Sun throws a shadow far ahead. Sight along it, then arc round to the ladder.
+      const u = ease(16, 45.5, m.at), v = ease(45.5, 63, m.at)
+      const a = mix(mix(n ? 9 : 16, n ? 33 : 49, u), 23, v) * RAD
+      const range = mix(mix(42, 24, u), 22.2, v) * (n ? 1.16 : 1)
+      const lead = Math.min(n ? 7 : 10, (over + 1.4) / Math.tan(el) * 0.125)
+      from = ship.clone().add(vec(Math.cos(a) * range, mix(mix(6.7, 0.9, u), -0.86, v), Math.sin(a) * range))
+      to = ship.clone().add(vec(-lead, mix(0.16, -3.3, ease(0, 23, over)), 0))
+      fov = mix(43, 39, u)
+      shift = n ? [0, -0.012] : [0.15, 0.008]
     }
     if (f && e.set && !m.calm) { const k = 1 - Math.exp(-m.delta * 3.2); e.from.add(vec(f.vx, f.vy, f.vz).multiplyScalar(f.state === 'flying' ? m.delta : 0)).lerp(from, k); e.to.add(vec(f.vx, f.vy, f.vz).multiplyScalar(f.state === 'flying' ? m.delta : 0)).lerp(to, k) } else { e.from.copy(from); e.to.copy(to); e.set = !!f }
     this.near.shift.set(...shift); this.near.aim(e.from, e.to, vec(0, 1, 0), fov, m, f ? 1 : 0.8); const low = land(camera.position.x, camera.position.z) - bend(camera.position.x, camera.position.z) + 1.4; if (camera.position.y < low) { camera.position.y = low; camera.lookAt(e.to); this.near.lens() }
     camera.near = over > 2000 ? 2 : 0.4; this.near.lens(); const s = overMoon(get, SITE.lat, SITE.lon, 0), frame = frameOf(s); setBodies(bodies, get, s.at, frame); bodies.earth.sub(camera.position.clone().multiplyScalar(0.001)); bodies.moon.sub(camera.position.clone().multiplyScalar(0.001)); bodies.sun.copy(sun)
     lightNear(this.near, this.t, 0.4 * ease(3000, 0, over) + 0.12); this.near.sun.intensity = 3.4; this.near.light(sun, ship); this.near.fill.position.set(0, 1, 0)
-    planets.uniforms.uGround.value = over < 200 ? 1 : 0; planets.draw(gl, camera, this.near.shift, bodies); gl.clearDepth(); const w = this.wideCamera; w.position.copy(camera.position); w.quaternion.copy(camera.quaternion); w.projectionMatrix.copy(camera.projectionMatrix); const a = w.projectionMatrix.elements, nearest = clamp(over * 0.2, 6, 400), farthest = 700000; a[10] = -(farthest + nearest) / (farthest - nearest); a[14] = (-2 * farthest * nearest) / (farthest - nearest); w.projectionMatrixInverse.copy(w.projectionMatrix).invert(); w.updateMatrixWorld(); gl.render(this.wide, w); this.near.draw(stage); void el
+    planets.uniforms.uGround.value = over < 200 ? 1 : 0; planets.draw(gl, camera, this.near.shift, bodies); gl.clearDepth(); const w = this.wideCamera; w.position.copy(camera.position); w.quaternion.copy(camera.quaternion); w.projectionMatrix.copy(camera.projectionMatrix); const a = w.projectionMatrix.elements, nearest = clamp(over * 0.2, 6, 400), farthest = 700000; a[10] = -(farthest + nearest) / (farthest - nearest); a[14] = (-2 * farthest * nearest) / (farthest - nearest); w.projectionMatrixInverse.copy(w.projectionMatrix).invert(); w.updateMatrixWorld(); gl.render(this.wide, w); this.near.draw(stage)
   }
   /** Moves the visitor's flight on by this much time. */
   step(delta: number) { const f = this.flight; if (!f || !this.tiles) return; let left = Math.min(delta, 0.1); while (left > 0) { const dt = Math.min(left, 1 / 120); fly(f, this.pilot, dt, this.ground, this.check); left -= dt } }
