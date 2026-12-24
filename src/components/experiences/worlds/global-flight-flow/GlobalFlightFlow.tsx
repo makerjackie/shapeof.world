@@ -198,7 +198,7 @@ export function GlobalFlightFlow({controls}: {controls: ExperienceControls}) {
       />
       <div className="flowmap-grid" aria-hidden="true" />
       <WorldTitle kicker={story.eyebrow} title={tx(story.title)} text={tx(story.detail)} />
-      <Readout rows={story.metrics.map((metric) => [tx(metric.label), tx(metric.value)] as const)} note={tx(story.clue)} />
+      <Readout rows={story.metrics.map((metric) => [tx(metric.label), metric.value.split(' · ').map(tx).join(' · ')] as const)} note={tx(story.clue)} />
       <Freebar className="flowmap-freebar" ariaLabel={tx('全球航线探索')} primaryControlBudget={2} mobileDensity="comfortable">
         <div className="experience-freebar-chips" role="group" aria-label={tx('全球航线枢纽导览进度')}>
           {flightJourney.map((stage, index) => (

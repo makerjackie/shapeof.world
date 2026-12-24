@@ -45,7 +45,9 @@ export default {
     related: [],
     sources: [
       {label: 'NASA — Milky Way & Andromeda Collision（银仙碰撞）', labelEn: 'NASA — Milky Way & Andromeda Collision', url: 'https://science.nasa.gov/missions/hubble/nasas-hubble-shows-milky-way-is-destined-for-head-on-collision/'},
-      {label: 'Cox & Loeb 2008 — The collision between the Milky Way and Andromeda', labelEn: 'Cox & Loeb 2008 — The collision between the Milky Way and Andromeda', url: 'https://arxiv.org/abs/0705.1170'}
+      {label: 'Cox & Loeb 2008 — The collision between the Milky Way and Andromeda', labelEn: 'Cox & Loeb 2008 — The collision between the Milky Way and Andromeda', url: 'https://arxiv.org/abs/0705.1170'},
+      {label: 'Sawala et al. 2025 — 银河系和仙女座不一定相撞（约一半机会）', labelEn: 'Sawala et al. 2025 — No certainty of a Milky Way–Andromeda collision', url: 'https://www.nature.com/articles/s41550-025-02563-1'},
+      {label: 'Wu et al. 2026（预印本）— 用 Gaia DR4 重算：100 亿年内并合的机会约 94%', labelEn: 'Wu et al. 2026 (preprint) — Gaia DR4 motions: about 94% within 10 billion years', url: 'https://arxiv.org/abs/2612.10982'}
     ],
     presentation: 'full-bleed',
     hasEmbeddedGuide: true,

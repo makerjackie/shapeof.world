@@ -198,9 +198,14 @@ export function CityView({ controls, active = true }: { controls: ExperienceCont
 						const width = instance.getContainer().clientWidth;
 						// Zoomed far out the names pile onto the hypocentre; keep only its tag.
 						const crowded = instance.getZoom() < 10.8;
-						for (const pin of pins) pin.classList.toggle('is-hidden', crowded);
 						for (const { pin, label, lngLat } of flippable)
 							pin.classList.toggle('is-flipped', instance.project(lngLat).x + label.offsetWidth + 8 > width);
+						const covers = [...(host.current?.closest('.na-city')?.querySelectorAll('.na-city-reading, .na-presets, .wk-title') ?? [])].map((el) => el.getBoundingClientRect());
+						for (const pin of pins) {
+							const name = pin.firstElementChild!.getBoundingClientRect();
+							const covered = covers.some((r) => name.right > r.left && name.left < r.right && name.bottom > r.top - 4 && name.top < r.bottom);
+							pin.classList.toggle('is-hidden', crowded || covered);
+						}
 					};
 					placeLabels();
 					instance.on('move', placeLabels);

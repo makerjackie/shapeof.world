@@ -15,7 +15,7 @@ function Pipe({points,color='#b99970',radius=.025,opacity=.6}:{points:[number,nu
  const curve=useMemo(()=>new T.CatmullRomCurve3(points.map(p=>new T.Vector3(...p))),[points])
  return <mesh><tubeGeometry args={[curve,40,radius,5,false]}/><meshStandardMaterial color={color} metalness={.65} roughness={.36} transparent opacity={opacity}/></mesh>
 }
-function Caption({position,text,small=false,panel=false,alignLeft=false}:{position:[number,number,number];text:string;small?:boolean;panel?:boolean;alignLeft?:boolean}){return <Html position={position} center style={{pointerEvents:'none'}}><span className={`li-label ${small?'li-label-small':''} ${panel?'li-scene-section':''} ${alignLeft?'li-scene-section-left':''}`} style={{fontFamily:'ui-monospace,monospace',fontSize:small?9:11,fontWeight:400,color:small?'#91afbc':'#cad8de',whiteSpace:'nowrap'}}>{text}</span></Html>}
+function Caption({position,text,small=false,panel=false,alignLeft=false}:{position:[number,number,number];text:string;small?:boolean;panel?:boolean;alignLeft?:boolean}){return <Html position={position} center style={{pointerEvents:'none'}}><span className={`li-label ${small?'li-label-small':''} ${panel?'li-scene-section':''} ${alignLeft?'li-scene-section-left':''}`} style={{fontFamily:'ui-monospace,monospace',fontSize:12,fontWeight:400,color:small?'#91afbc':'#cad8de',whiteSpace:'nowrap'}}>{text}</span></Html>}
 
 type GridProps={value:Tensor;width:number;depth:number;probability?:boolean;opacity?:number;active?:boolean;highlightRow?:number;selection?:[number,number];onPick?:(r:number,c:number)=>void;position?:[number,number,number]}
 const Grid=memo(function Grid({value,width,depth,probability=false,opacity=1,active=false,highlightRow,selection,onPick,position=[0,0,0]}:GridProps){

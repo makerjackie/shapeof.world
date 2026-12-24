@@ -43,10 +43,18 @@ const INPUT_PX = 28
 const ALL_LAYERS: LayerId[] = ['input', 'conv1', 'pool1', 'conv2', 'pool2', 'fc']
 
 /** Camera framing presets when inspecting a single layer (or whole pipeline). */
+/** On a tall screen the row of layers does not fit side by side: look along it from the input end. */
+const TALL_OVERVIEW = {
+  target: new THREE.Vector3(160, 40, 0),
+  position: new THREE.Vector3(-210, 290, 640),
+}
+function layerView(id: LayerId | 'overview') {
+  return id === 'overview' && window.innerWidth < window.innerHeight * 0.8 ? TALL_OVERVIEW : LAYER_VIEW[id]
+}
 const LAYER_VIEW: Record<LayerId | 'overview', { target: THREE.Vector3; position: THREE.Vector3 }> = {
   overview: {
-    target: new THREE.Vector3(165, 0, 0),
-    position: new THREE.Vector3(165 + 180, 140, 380),
+    target: new THREE.Vector3(165, 26, 0),
+    position: new THREE.Vector3(165 + 180, 166, 380),
   },
   input: {
     target: new THREE.Vector3(0, 0, 0),
@@ -758,7 +766,7 @@ export function CnnVision({ controls }: { controls: ExperienceControls }) {
     scene.fog = new THREE.FogExp2(0x141a32, 0.00055)
 
     const camera = new THREE.PerspectiveCamera(42, 1, 1, 4000)
-    const overview = LAYER_VIEW.overview
+    const overview = layerView('overview')
     camera.position.copy(overview.position)
     sceneApi.current.camera = camera
 
@@ -1113,7 +1121,7 @@ export function CnnVision({ controls }: { controls: ExperienceControls }) {
   }, [layerOn, storyMode])
 
   const flyToLayer = useCallback((id: LayerId | 'overview', opts?: { focus?: boolean }) => {
-    const view = LAYER_VIEW[id]
+    const view = layerView(id)
     const api = sceneApi.current
     api.autoOrbit = id === 'overview'
     api.camGoal = {

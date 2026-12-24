@@ -459,6 +459,10 @@
     padding-top: calc(var(--experience-safe-top, 78px) + 124px);
   }
 
+  /* The boundary is what people come to watch: give it the height of the loss curve and two of the five numbers. */
+  .neural-loss-card, .neural-stat:nth-child(n + 4) { display: none; }
+  .neural-stage { grid-template-rows: minmax(0, 1.8fr) minmax(0, 1fr); }
+
   .neural-playground-experience.is-story .neural-main {
     padding-top: calc(var(--experience-safe-top, 78px) + 148px);
     padding-bottom: 96px;

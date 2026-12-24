@@ -26,6 +26,7 @@
   "方波": "Square",
   "傅里叶": "Fourier",
   "傅里叶在 1822 年指出：": "Fourier noted in 1822:",
+  "个。": "of them.",
   "共": "Total",
   "固定": "Pin",
   "故事": "Story",
@@ -48,7 +49,6 @@
   "进度": "Progress",
   "镜头": "Camera",
   "锯齿波": "sawtooth wave",
-  "锯齿波、三角波都可以——或者点「手绘」，直接画一条你自己的曲线让它现场分解。": "Sawtooth waves and triangle waves are both available - or click \"Hand Draw\" to directly draw your own curve and have it decomposed on the spot.",
   "开始": "Start",
   "流动": "Flow",
   "留": "stay",
@@ -61,6 +61,7 @@
   "年": "year",
   "频率": "Frequency",
   "屏幕": "Screen",
+  "全部": "All",
   "任何周期曲线都能唯一分解成这样的正弦分量": "Any periodic curve can be uniquely decomposed into sinusoidal components like this",
   "肉眼": "Naked eye",
   "三角波": "triangle wave",
@@ -74,7 +75,6 @@
   "探索": "Explore",
   "跳过引导": "Skip story",
   "拖动": "Drag",
-  "拖动「谐波项数」加到 12 左右——看方波的平顶和棱角怎样从一堆圆里长出来。": "Drag the Number of Harmonic Terms to about 12—see how the flat tops and corners of the square wave grow out of the pile of circles.",
   "拖拽": "Drag",
   "完成": "Complete",
   "玩法引导": "Gameplay guide",
@@ -102,6 +102,7 @@
   "一个": "one",
   "一个圆，只能画出正弦": "A circle can only draw sine",
   "一个匀速转动的圆，它的末端在纵轴上的投影就是正弦波。把第 2 个圆架在第 1 个圆的末端、转速加倍， 第 3 个再架上去、转速 3 倍……末端点的轨迹就是一串正弦波的叠加：": "For a circle that rotates at a constant speed, the projection of its end on the vertical axis is a sine wave. Put the second circle on the end of the first circle and double the speed. Put the third circle on top and triple the speed... The trajectory of the end point is the superposition of a series of sine waves:",
+  "一致": "Consistent",
   "用户": "User",
   "与": "with",
   "圆": "round",
@@ -166,5 +167,7 @@
   "z": "z",
   "3D": "3D",
   "锯齿": "Sawtooth",
-  "三角": "Triangle"
+  "三角": "Triangle",
+  "圆一个个加上去，加到 12 个。方波的平顶和棱角，就从这一串圆里长出来。": "Circles join one at a time, up to 12. The flat tops and corners of a square wave grow out of the chain.",
+  "这是锯齿波，同样只用圆。看完故事点「手绘」，画一条你自己的曲线，它也能拆成圆。": "A sawtooth, still made only of circles. After the story, tap Draw and sketch your own curve: it splits into circles too."
 }

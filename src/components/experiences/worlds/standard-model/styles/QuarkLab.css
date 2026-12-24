@@ -11,11 +11,11 @@
 .smq-result small{font:12px system-ui,sans-serif;color:var(--smm-muted)}
 .smq-result p{font-size:13px;line-height:1.8;color:var(--smm-ink-2);margin:8px 0 14px}
 .smq-bars{display:grid;gap:8px}
-.smq-bars>div{display:grid;grid-template-columns:84px 1fr;column-gap:10px;align-items:center;font-size:11px;color:var(--smm-muted)}
+.smq-bars>div{display:grid;grid-template-columns:84px 1fr;column-gap:10px;align-items:center;font-size:12px;color:var(--smm-muted)}
 .smq-bars span{grid-row:span 2}
 .smq-bars i{display:block;height:11px;border-radius:6px;background:linear-gradient(90deg,#ff9d6b,#ffd9a8);min-width:3px}
 .smq-bars i.is-quarks{background:var(--smm-accent)}
-.smq-bars b{font-size:11px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--smm-ink)}
+.smq-bars b{font-size:12px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--smm-ink)}
 .smq-lab .smm-lab-controls .smq-add{display:inline-flex;align-items:center;gap:8px;background:transparent;color:var(--smm-ink)}
 .smq-lab .smm-lab-controls .smq-add b{font:italic 700 20px Georgia,serif;color:var(--smq-u)}
 .smq-lab .smm-lab-controls .smq-add[data-flavour=d] b{color:var(--smq-d)}

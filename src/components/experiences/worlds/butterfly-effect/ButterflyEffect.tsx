@@ -50,7 +50,7 @@ const CYAN: [number, number, number] = [0.45, 0.9, 1.0]
 
 /** 故事分镜的机位预设。dist 会乘以 frameScale 适配窄屏。 */
 const STORY_PRESETS: Record<Exclude<Scene, 'free'>, { dist: number; phi: number; drift: number; follow: boolean }> = {
-  seed: { dist: 3.4, phi: 1.15, drift: 0.12, follow: true },
+  seed: { dist: 7.4, phi: 1.05, drift: 0.12, follow: false },
   grow: { dist: 6.2, phi: 0.9, drift: 0.1, follow: false },
   split: { dist: 9.6, phi: 0.85, drift: 0.06, follow: false },
   portrait: { dist: 9.2, phi: 0.9, drift: 0.18, follow: false },
@@ -603,7 +603,9 @@ function ButterflyScene({
     const camera = state.camera
 
     if (s.playing) {
-      const units = def.unitsPerSecond * s.speedMult * s.storySpeed * delta
+      // The opening scene draws its first loops fast, so the page never sits on one bare line.
+      const hurry = s.scene === 'seed' && s.t < 26 ? 9 : 1
+      const units = def.unitsPerSecond * s.speedMult * s.storySpeed * hurry * delta
       const steps = clamp(Math.round(units / def.dt), 0, 4000)
       for (let i = 0; i < steps; i += 1) stepOnce(s)
     }
