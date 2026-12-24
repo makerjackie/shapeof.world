@@ -141,9 +141,9 @@ export class Theatre {
     return way
   }
 
-  /** Sets light and weather for a moment and returns how long the shutter is open. */
+  /** Sets light and weather for a moment and returns how long the shutter is open. Like an eye, it closes faster than it opens. */
   private expose(m: Moment, open: number, delta: number) {
-    const g = this.ground!, b = g.brightness(m), wanted = Math.log(1.6 / Math.max(b, 2.4e-5) ** 0.88), now = open === 0 || this.live.still ? wanted : mix(open, wanted, 1 - Math.exp(-delta * 3.2)), u = g.uniforms
+    const g = this.ground!, b = g.brightness(m), wanted = Math.log(1.6 / Math.max(b, 2.4e-5) ** 0.88), now = open === 0 || this.live.still ? wanted : mix(open, wanted, 1 - Math.exp(-delta * (wanted < open ? 9 : 3.2))), u = g.uniforms
     u.uFrost.value = m.frost; u.uDry.value = m.dry; u.uDark.value = 1.5 * smooth(Math.log(0.006), Math.log(0.0004), Math.log(Math.max(b, 1e-6))); u.uTime.value = this.seconds; u.uClouds.value = 0.62 * (1 - m.dry * 0.8); u.uGlare.value.x = 1.5 / (1 + Math.max(...m.suns.map(s => s.lift > -s.wide ? s.wide : 0)) / 14)
     return now
   }

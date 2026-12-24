@@ -1,14 +1,16 @@
 /** What the page says. Every line goes through the translator; English is in src/i18n/experience-en-overrides/three-body.json. */
-import type { ChapterId, EraId } from './story'
+import type { ChapterId, Telling } from './story'
 
 export type Words = { title: string; text: string }
 
 export const chapterNames: Record<ChapterId, string> = { three: '三个太阳', cold: '长冬', near: '擦身而过', last: '最后几天' }
-export const eraWords: Record<Exclude<EraId, 'gone'>, Words> = {
-  mild: { title: '眼下刚刚好', text: '三个太阳的光加在一起，和地球晒到的差不多。这样的日子，说停就停。' },
+export const eraWords: Record<Telling, Words> = {
+  mild: { title: '眼下刚刚好', text: '气温和地球上差不多。这样的日子，说停就停。' },
   cold: { title: '太阳走远了', text: '行星被抛到外圈，三个太阳缩成三个亮点。湖面结了冰，只能等它们回来。' },
   hot: { title: '晒得地面开裂', text: '行星钻到了太阳中间，照下来的光一下子多了好几倍。' },
   near: { title: '一颗太阳擦身而过', text: '几天之内，它从一个小圆盘涨到这么大，又很快缩回去。空气一天就能烫上一百多度。' },
+  warming: { title: '有太阳靠过来了', text: '照下来的光一天比一天多，空气跟着热起来。' },
+  cooling: { title: '还没凉下来', text: '太阳走开了一些，空气里的热要好多天才散得掉。' },
 }
 export const nightWords: Words = { title: '一个太阳也没有', text: '三个太阳都转到地平线下面去了。这一夜有多长，要看它们接下来怎么走。' }
 export const lastWords: Words = { title: '它越来越近', text: '前几次都擦过去了。这一次，路线没有偏开。' }

@@ -33,6 +33,14 @@ export function erasOf(sky: Sky): Era[] {
 }
 export const eras = once(() => erasOf(mainSky()))
 export const eraAt = (day: number) => { const list = eras(); return list.find(e => day < e.to) ?? list[list.length - 1] }
+export type Telling = Exclude<EraId, 'gone'> | 'warming' | 'cooling'
+/** What to say on a day. The air lags behind the light, so a hot time is only put down to the suns while they really shine harder than here. */
+export function tellingAt(day: number): Telling {
+  const { id } = eraAt(day), sky = mainSky(), m = sky.at(day); if (id === 'near') return id
+  if (id === 'hot') return m.light < 2 ? 'cooling' : 'hot'
+  if (id === 'cold') return m.light > 0.9 ? 'warming' : 'cold'
+  return m.air <= 45 ? 'mild' : sky.at(Math.min(sky.course.last, day + 1)).air > m.air ? 'warming' : 'cooling'
+}
 
 /** Places worth jumping to: a few days before each. */
 export type ChapterId = 'three' | 'cold' | 'near' | 'last'

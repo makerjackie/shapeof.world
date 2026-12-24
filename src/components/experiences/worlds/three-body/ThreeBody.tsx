@@ -15,7 +15,7 @@ import things from './art/things.bin?url'
 import { AU_KM } from './gravity'
 import { CROWD, YEAR, YEARS } from './fate'
 import type * as Dances from './dances'
-import { chapters, daysPerSecond, eraAt, heatColour, mainSky, nudges, partings, strangers, stripes, twin } from './story'
+import { chapters, daysPerSecond, eraAt, heatColour, mainSky, nudges, partings, strangers, stripes, tellingAt, twin } from './story'
 import { Theatre, still, type FateId, type Live, type ModeId } from './theatre'
 import { chapterNames, danceIntro, danceOther, danceWords, eraWords, fateWords, fellWords, lastWords, nightWords, nudgeWords, pushWords, spaceWords } from './words'
 import './styles/ThreeBody.css'
@@ -123,7 +123,7 @@ export function ThreeBody({ controls }: { controls: ExperienceControls }) {
         <Action icon={Planet} onClick={() => enter('space')}>{tx('飞上去看')}</Action>
       </WorldTitle>
     )
-    const words = over ? (space ? spaceWords.gone : fellWords) : space ? spaceWords.now : ui.day > course.endsAt - 2.5 ? lastWords : up === 0 && eraAt(ui.day).id !== 'cold' ? nightWords : eraWords[eraAt(ui.day).id as keyof typeof eraWords] ?? eraWords.mild
+    const words = over ? (space ? spaceWords.gone : fellWords) : space ? spaceWords.now : ui.day > course.endsAt - 2.5 ? lastWords : m.suns.every(s => s.lift < -6) && eraAt(ui.day).id !== 'cold' ? nightWords : eraWords[tellingAt(ui.day)]
     const now = [...list].reverse().find(c => ui.day >= c.day - 0.01)?.id ?? list[0].id
     return (
       <>

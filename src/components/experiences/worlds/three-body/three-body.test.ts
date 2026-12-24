@@ -8,7 +8,7 @@ import { DIRECTIONS, RINGS, openHeights, openThings, skyline } from './files'
 import { AU_KM, G, Integrator, energy, spin as turning } from './gravity'
 import { frameAt, type Moment, type Vec } from './moment'
 import { Shades } from './shade'
-import { START, chapters, crowdCourse, eraAt, mainSky, nudges, partingOf, partings, strangers, strangersOf, spin, twin } from './story'
+import { START, chapters, crowdCourse, eraAt, mainSky, nudges, partingOf, partings, strangers, strangersOf, spin, tellingAt, twin } from './story'
 import { EQUAL_ORBITS, NAMED_ORBITS, SPATIAL_ORBITS, UNEQUAL_ORBITS, getOrbit } from './three-body-orbits'
 
 const RAD = Math.PI / 180, sky = mainSky(), { course } = sky
@@ -56,6 +56,18 @@ describe('the course everyone sees', () => {
   it('tells its story in order', () => {
     const list = chapters(); expect(list.map(c => c.id)).toEqual(['three', 'cold', 'near', 'last']); expect(sky.at(0).suns.every(s => s.lift > 5)).toBe(true)
     expect(eraAt(list[1].day + 40).id).toBe('cold'); expect(Math.max(...sky.at(26).suns.map(s => s.wide))).toBeGreaterThan(15); expect(eraAt(26).id).toBe('near')
+  })
+})
+
+describe('what the page says about a day', () => {
+  it('matches the light and the air of that day', () => {
+    const sky = mainSky(); for (let day = 0; day < sky.course.endsAt - 1; day++) {
+      const m = sky.at(day), said = tellingAt(day)
+      if (said === 'mild') { expect(m.air).toBeGreaterThan(-20); expect(m.air).toBeLessThanOrEqual(45) }
+      if (said === 'hot') { expect(m.light).toBeGreaterThanOrEqual(2); expect(m.air).toBeGreaterThan(45) }
+      if (said === 'cold') { expect(m.air).toBeLessThan(0); expect(m.light).toBeLessThanOrEqual(0.9) }
+      if (said === 'cooling') { expect(m.air).toBeGreaterThan(45); expect(m.light).toBeLessThan(2.5) }
+    }
   })
 })
 
