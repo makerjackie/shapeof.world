@@ -66,7 +66,7 @@ export default {
       {
         label: 'IS-GPS-200 — GPS 空间段接口控制文件（L1 = 1575.42 MHz）',
         labelEn: 'IS-GPS-200 — GPS space segment interface control document (L1 = 1575.42 MHz)',
-        url: 'https://www.gps.gov/technical/icwg/',
+        url: 'https://www.gps.gov/sites/default/files/2025-07/IS-GPS-200N.pdf',
       },
       {
         label: 'IEEE 802.11 — 无线局域网信道划分',
@@ -86,7 +86,7 @@ export default {
       {
         label: '英国国家审计署 — 第三代移动通信频谱拍卖（2000 年，225 亿英镑）',
         labelEn: 'UK National Audit Office — The auction of radio spectrum for the third generation of mobile telephones (2000, £22.5 billion)',
-        url: 'https://www.nao.org.uk/reports/the-auction-of-radio-spectrum-for-the-third-generation-of-mobile-telephones/',
+        url: 'https://www.nao.org.uk/reports/radiocommunications-agency-the-auction-of-radio-spectrum-for-the-third-generation-of-mobile-telephones/',
       },
       {
         label: '模型边界 — 频率划分以 ITU 全球划分为准；Region 1/2/3 与各国主管部门（美国 NTIA/FCC、中国工信部等）的实际划分并不相同，画面上标出的区域差异只是其中最常见的几条。本世界只保留普通人能对上号的主要业务，省略了固定、军用、气象辅助等大量划分',

@@ -24,7 +24,7 @@ NASA 用的月亮半径在全食里取得稍小（照顾谷底漏光），所以
 | --- | --- | --- | --- | --- |
 | `solar-system/earth-bmng-4k.webp` | 地球昼面 | Reto Stöckli、Robert Simmon，NASA 戈达德航天中心 | [Blue Marble](https://science.nasa.gov/earth/earth-observatory/the-blue-marble-true-color-global-imagery-at-1km-resolution/) | 缩小 |
 | `solar-system/earth-night.webp` | 夜晚灯光，2016 年 | Joshua Stevens，NASA 地球观测站；数据 Miguel Román | [Black Marble](https://science.nasa.gov/earth/earth-observatory/night-light-maps-open-up-new-applications-90008/) | 缩小 |
-| `earth-spin-orbit/clouds-nasa-2k.webp` | 云，2002 年拼合 | Reto Stöckli，NASA 戈达德航天中心 | [Blue Marble: Clouds](https://visibleearth.nasa.gov/images/57747/blue-marble-clouds/77558l) | 没改 |
+| `earth-spin-orbit/clouds-nasa-2k.webp` | 云，2002 年拼合 | Reto Stöckli，NASA 戈达德航天中心 | [Blue Marble: Clouds](https://science.nasa.gov/svs/blue-marble-2002/) | 没改 |
 | `solar-system/moon-lroc-2k.webp` | 月面 | Ernie Wright（USRA），NASA 科学可视化工作室；数据来自亚利桑那州立大学 LROC 团队 | [CGI Moon Kit](https://science.nasa.gov/svs/cgi-moon-kit/) | 加深颜色和对比 |
 | `solar-system/v2/stars.bin` | 亮星位置和颜色 | 耶鲁亮星表第五版 | [BSC5](http://tdc-www.harvard.edu/catalogs/bsc5.html) | 只留位置、亮度、颜色 |
 
