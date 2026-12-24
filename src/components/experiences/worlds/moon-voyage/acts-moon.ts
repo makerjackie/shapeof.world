@@ -81,7 +81,7 @@ export class MoonAct implements Act {
     const earth = bodies.earth.clone().normalize(), across = earth.dot(south)
     if (alone) {
       assemble(r, ['lm']); r.legs(true); const lean = up.clone().multiplyScalar(0.86).addScaledVector(west, -0.42).addScaledVector(south, 0.26).normalize(); pose(r.root, lean, south.clone().multiplyScalar(0.85).addScaledVector(west, -0.5).applyAxisAngle(up, Math.sin(u * 0.16) * 0.12)); r.root.position.copy(lean).multiplyScalar(-(89.7))
-      this.near.shift.set(n ? 0 : 0, n ? 0 : 0); const fov = n ? 13 : 15, dist = 62, look = limb.clone().addScaledVector(south, across + (n ? 0.036 : -0.018)).addScaledVector(rise, n ? -0.012 : 0.016).normalize(), at = look.clone().multiplyScalar(dist).addScaledVector(south, n ? -0.9 : -8.3).addScaledVector(rise, n ? -5.4 : -2.5), eye = at.clone().negate()
+      this.near.shift.set(n ? 0 : 0, n ? 0 : 0); const fov = n ? 13 : 15, dist = n ? 77 : 62, look = limb.clone().addScaledVector(south, across + (n ? 0.036 : -0.018)).addScaledVector(rise, n ? -0.012 : 0.016).normalize(), at = look.clone().multiplyScalar(dist).addScaledVector(south, n ? -0.8 : -8.3).addScaledVector(rise, n ? -5.7 : -2.5), eye = at.clone().negate()
       r.root.position.add(vec(0, Math.sin(u * 0.35) * 0.25, 0)); this.look(eye, look, rise, fov, m, dist)
     } else {
       assemble(r, ['lm', 'sm', 'cm']); joined(r); const axis = south.clone().multiplyScalar(0.8).addScaledVector(west, 0.45).addScaledVector(up, 0.3).normalize(); pose(r.root, axis, up); r.root.position.copy(axis).multiplyScalar(-MID)
@@ -189,8 +189,8 @@ export class SiteAct implements Act {
     else if (m.at < 16) { const u = (m.at - 8) / 8; from = ship.clone().add(vec(mix(34, 26, u), mix(17, 15, u), mix(12, 17, u))); to = ship.clone().add(vec(-12, mix(-8, -7, u), 0)); fov = 46 }
     else {
       // With the Sun behind the eye, the ship's shadow lies on the ground ahead; the two draw together until they meet under the feet.
-      const u = ease(16, 44, m.at), v = ease(45.6, 63, m.at), a = mix(mix(24, 58, u), 41, v) * RAD, far = mix(mix(n ? 48 : 40, n ? 32 : 25, u), n ? 32 : 27, v), shade = -Math.max(0, y) / Math.tan(el)
-      from = vec(x + Math.cos(a) * far, mix(mix(y + 9, 3, u), 5.4, v) + land(x + 20, 20), Math.sin(a) * far); to = vec(x + shade * mix(0.3, 0.12, u), mix(mix(y * 0.42, 3.2, u), 3.2, v), 0); fov = mix(50, 40, u); if (n) shift = [0, -0.04]
+      const u = ease(16, 44, m.at), v = ease(45.6, 63, m.at), a = mix(mix(24, n ? 27 : 58, u), 41, v) * RAD, far = mix(mix(n ? 48 : 40, n ? 42 : 25, u), n ? 32 : 27, v), shade = -Math.max(0, y) / Math.tan(el)
+      from = vec(x + Math.cos(a) * far, mix(mix(y + 9, 3, u), 5.4, v) + land(x + 20, 20), Math.sin(a) * far); to = vec(x + shade * mix(0.3, 0.12, u), n ? mix(y * 0.8, 3.2 + Math.max(0, y) * 0.45, u) : mix(y * 0.42, 3.2, u), 0); fov = mix(50, 40, u); if (n) shift = [0, -0.04]
     }
     if (f && e.set && !m.calm) { const k = 1 - Math.exp(-m.delta * 3.2); e.from.add(vec(f.vx, f.vy, f.vz).multiplyScalar(f.state === 'flying' ? m.delta : 0)).lerp(from, k); e.to.add(vec(f.vx, f.vy, f.vz).multiplyScalar(f.state === 'flying' ? m.delta : 0)).lerp(to, k) } else { e.from.copy(from); e.to.copy(to); e.set = !!f }
     this.near.shift.set(...shift); this.near.aim(e.from, e.to, vec(0, 1, 0), fov, m, f ? 1 : 0.8); const low = land(camera.position.x, camera.position.z) - bend(camera.position.x, camera.position.z) + 1.4; if (camera.position.y < low) { camera.position.y = low; camera.lookAt(e.to); this.near.lens() }
