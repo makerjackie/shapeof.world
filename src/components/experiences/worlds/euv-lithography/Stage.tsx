@@ -27,7 +27,7 @@ function Room({ control, onRead, onSlow, simple }: Props & { onSlow: (dpr: numbe
       tin: () => control.current.tin = createTin(detail),
       light: () => control.current.light = machine.finish(),
       print: () => control.current.print = createPrintPlace(detail),
-      size: () => control.current.size = createSizePlace(detail),
+      size: () => control.current.size = createSizePlace(detail, gl),
     }
     const get = (id: PlaceId) => { const found = made[id]; if (found) return found; const place = makers[id](); made[id] = place; place.group.visible = false; scene.add(place.group); return place }
     return { made, get, machine, rig: createRig(), finish: new Finish() }
