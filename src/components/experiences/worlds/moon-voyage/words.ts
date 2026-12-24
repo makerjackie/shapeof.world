@@ -44,13 +44,15 @@ export const rideWords: Record<ChapterId, { tab: string; lines: readonly (Words 
 }
 export type Call = { from: number; to: number; who: 'king' | 'neil' | 'buzz' | 'duke'; en: string; zh: string }
 export const speakers: Record<Call['who'], [zh: string, en: string]> = { king: ['发射解说', 'Launch control'], neil: ['阿姆斯特朗', 'Armstrong'], buzz: ['奥尔德林', 'Aldrin'], duke: ['休斯敦', 'Houston'] }
+const rollCall = { who: 'neil', en: 'We got a roll program.', zh: '开始滚转。' } as const
 /** What is said in the recordings, by the second of the chapter (Apollo 11 Lunar Surface Journal). */
 export const calls: Partial<Record<ChapterId, readonly Call[]>> = {
   pad: [
     { from: 0.45, to: 3.2, who: 'king', en: 'Ignition sequence start.', zh: '开始点火。' }, { from: 3.3, to: 9.8, who: 'king', en: 'Six, five, four, three, two, one, zero.', zh: '六，五，四，三，二，一，零。' },
     { from: 9.9, to: 12, who: 'king', en: 'All engine running.', zh: '发动机全部点着。' }, { from: 12.1, to: 16.6, who: 'king', en: 'Lift-off! We have a lift-off, 32 minutes past the hour.', zh: '起飞！起飞了，9 点 32 分。' },
-    { from: 16.7, to: 20.4, who: 'king', en: 'Lift-off on Apollo 11.', zh: '阿波罗 11 号起飞。' }, { from: 21.4, to: 23.1, who: 'king', en: 'Tower cleared.', zh: '飞过塔架了。' }, { from: 23.2, to: 24, who: 'neil', en: 'We got a roll program.', zh: '开始滚转。' },
+    { from: 16.7, to: 20.4, who: 'king', en: 'Lift-off on Apollo 11.', zh: '阿波罗 11 号起飞。' }, { from: 21.4, to: 23.1, who: 'king', en: 'Tower cleared.', zh: '飞过塔架了。' }, { from: 23.2, to: 24, ...rollCall },
   ],
+  climb: [{ from: 0, to: 1.18, ...rollCall }],
   land: [
     { from: 16.3, to: 18.3, who: 'duke', en: '60 seconds.', zh: '还剩 60 秒。' }, { from: 18.4, to: 21.8, who: 'buzz', en: 'Light’s on.', zh: '灯亮了。' }, { from: 22.6, to: 25.4, who: 'buzz', en: 'Down two and a half.', zh: '每秒往下 0.8 米。' }, { from: 26, to: 30, who: 'buzz', en: 'Forward. Forward. That’s good.', zh: '往前，往前。很好。' },
     { from: 32.2, to: 35.4, who: 'buzz', en: '40 feet, down two and a half. Picking up some dust.', zh: '还有 12 米。扬起灰了。' }, { from: 35.6, to: 41, who: 'buzz', en: 'Four forward. Drifting to the right a little.', zh: '往前。往右偏了一点。' },
