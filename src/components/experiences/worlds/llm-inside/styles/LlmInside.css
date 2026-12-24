@@ -55,4 +55,4 @@
 .experience-page[data-overlays-hidden='true'] .li-world :is(.li-heading,.li-views,.li-phase,.li-panel,.li-token-strip,.li-bottom,.li-corner){visibility:hidden;pointer-events:none}
 .experience-page[data-overlays-hidden='true'] .li-world .li-stage{inset:0}
 /* Phone: the title, tabs and picture need this height; the counts are in the panel. */
-@media(max-width:700px){.li-trained,.li-corner{display:none}}
+@media(max-width:700px){.li-trained,.li-corner{display:none}.li-phase{white-space:nowrap;gap:12px}.li-phase>*:first-child{font-size:0}}
