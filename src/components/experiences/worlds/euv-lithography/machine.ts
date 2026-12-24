@@ -196,14 +196,16 @@ export function createMachine(gl: WebGLRenderer, scene: Scene, detail: number) {
   const where = entry + 0.42, lensAt = along(where); lens.scale.set(1, 0.17, 1); lens.position.copy(lensAt); { const d = new Vector3(stops[2]!.x - stops[1]!.x, stops[2]!.y - stops[1]!.y, 0).normalize(); lens.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), d) } lens.renderOrder = 8; lens.visible = false; group.add(lens)
   const glare = new Mesh(disc, keep(flare.clone())); glare.scale.setScalar(0.2); glare.position.copy(lensAt); glare.renderOrder = 9; glare.visible = false; group.add(glare)
 
-  const state = { at: last as number, playing: true, whole: true, filling: 'vacuum' as Filling, time: 0, rush: false, run: 0 }
+  const state = { at: last as number, playing: false, whole: true, filling: 'vacuum' as Filling, time: 0, rush: false, run: 0 }
   const look = new Vector3(-0.5, 1.42, 0), eye = new Vector3(), holder = new Object3D(); let clock = 0
   const reach = () => state.filling === 'vacuum' ? last : state.filling === 'air' ? 0.004 : where
   const api = {
     group, near: 0.05, far: 60, corners: 0.22, state,
     seek(p: number) { state.at = clamp(p, 0, last); state.playing = false; state.whole = false },
-    play() { if (state.at >= last - 0.01) state.at = 0; state.playing = true; state.whole = false },
-    enter() { scene.environment = around.texture; scene.environmentIntensity = 0.8 },
+    /** Lets the light run on from where it is, or from the start. */
+    play(anew = false) { if (anew || state.at >= last - 0.01) state.at = 0; state.playing = true; state.whole = false },
+    overview() { Object.assign(state, { whole: true, playing: false, at: last, filling: 'vacuum', rush: false }) },
+    enter() { api.overview(); scene.environment = around.texture; scene.environmentIntensity = 0.8 },
     leave() { scene.environment = null },
     shot(size: Size) {
       if (state.whole) { look.set(size.upright ? -0.55 : -0.5, size.upright ? 1.3 : 1.42, 0); return { at: look, tall: size.upright ? 9.4 : size.low ? 4.9 : 5.6, yaw: size.upright ? 0.5 : 0.3, pitch: 0.1, x: size.upright ? 0.5 : 0.55, y: size.upright ? 0.56 : 0.5, fov: 30, pace: 1.7, turn: [0.75, 0.16, 0.6] as const, near: [-0.25, 1.5] as const } }

@@ -248,6 +248,7 @@ export function createTin(detail: number) {
       else if (big && state.first === null) { if (Math.abs(drop.speed * state.time) < drop.mainSpot / 2) { state.main = state.time; state.shots++; judge(state.time) } }
       else { state.main = state.time; state.shots++; judge(state.time) }
     },
+    enterMode(mode: TinMode) { state.mode = mode; if (mode === 'slow') Object.assign(state, { seconds: 0, playing: true }); else if (mode === 'play') api.again(); else Object.assign(state, { power: 5, count: 0, phase: 0 }) },
     again() { Object.assign(state, { time: -2.6, first: null, main: null, outcome: null, gain: 0, ended: 0 }) },
     seek(seconds: number) { state.seconds = clamp(seconds, 0, reelSeconds - 0.01); state.playing = false },
     tap() { if (state.mode === 'play') { if (state.outcome) { if (state.ended > 1.2) api.again() } else api.fire() } },

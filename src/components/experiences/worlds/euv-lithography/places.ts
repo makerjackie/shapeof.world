@@ -2,6 +2,8 @@
 import type { Object3D, PerspectiveCamera, Vector2 } from 'three'
 import type { Shot } from './rig'
 import type { Machine, MachineReport } from './machine'
+import type { PrintPlace, PrintReport } from './print'
+import type { SizePlace, SizeReport } from './size'
 import type { Tin, TinReport } from './tin'
 
 export const places = ['tin', 'light', 'print', 'size'] as const
@@ -23,9 +25,11 @@ export type Place = {
   tap?(at: Vector2, camera: PerspectiveCamera): void
   /** A finger drawing on the picture; true when the place takes it instead of turning. */
   draw?(at: Vector2, camera: PerspectiveCamera, step: 'down' | 'move' | 'up'): boolean
+  /** Places that zoom in their own way take the wheel and the two fingers. */
+  zoom?(by: number): void
   dispose(): void
 }
-export type Reading = { place: PlaceId; tin?: TinReport; light?: MachineReport }
+export type Reading = { place: PlaceId; tin?: TinReport; light?: MachineReport; print?: PrintReport; size?: SizeReport }
 export type Control = {
   place: PlaceId
   opening: boolean
@@ -34,6 +38,8 @@ export type Control = {
   later: (() => void) | null
   tin: Tin | null
   light: Machine | null
+  print: PrintPlace | null
+  size: SizePlace | null
   turn(dx: number, dy: number): void
   zoom(by: number): void
   tap(x: number, y: number): void

@@ -8,7 +8,9 @@ import { Finish } from './Finish'
 import { smooth } from './math'
 import type { Control, Place, PlaceId, Reading, Size } from './places'
 import { createMachine } from './machine'
+import { createPrintPlace } from './print'
 import { createRig } from './rig'
+import { createSizePlace } from './size'
 import { createTin } from './tin'
 
 type Props = { control: RefObject<Control>; onRead: (reading: Reading) => void }
@@ -22,19 +24,19 @@ function Room({ control, onRead, onSlow, simple }: Props & { onSlow: (dpr: numbe
     const makers: Record<PlaceId, () => Place> = {
       tin: () => control.current.tin = createTin(detail),
       light: () => control.current.light = createMachine(gl, scene, detail),
-      print: () => control.current.tin ??= createTin(detail),
-      size: () => control.current.tin ??= createTin(detail),
+      print: () => control.current.print = createPrintPlace(detail),
+      size: () => control.current.size = createSizePlace(detail),
     }
     const get = (id: PlaceId) => { const found = made[id]; if (found) return found; const place = makers[id](); made[id] = place; place.group.visible = false; scene.add(place.group); return place }
     return { made, get, rig: createRig(), finish: new Finish() }
   }, [control, detail, scene, gl])
+  const state = useRef({ place: null as PlaceId | null, out: 0, risen: 0, read: 0, frames: 0, waited: -3 })
   const corners = useRef<ComponentRef<typeof N8AO>>(null)
   useLayoutEffect(() => {
     const now = control.current, { rig } = world
-    now.turn = (dx, dy) => rig.turn(dx, dy); now.zoom = by => rig.zoom(by); now.still = () => rig.still()
-    return () => { for (const place of Object.values(world.made)) { scene.remove(place.group); place.dispose() } world.finish.dispose(); now.tin = now.light = null }
+    now.turn = (dx, dy) => rig.turn(dx, dy); now.zoom = by => { const place = state.current.place && world.made[state.current.place]; if (place?.zoom) place.zoom(by); else rig.zoom(by) }; now.still = () => rig.still()
+    return () => { for (const place of Object.values(world.made)) { scene.remove(place.group); place.dispose() } world.finish.dispose(); now.tin = now.light = now.print = now.size = null }
   }, [scene, world, control])
-  const state = useRef({ place: null as PlaceId | null, out: 0, risen: 0, read: 0, frames: 0, waited: -3 })
   useEffect(() => {
     const now = control.current, at = new Vector2(), here = () => state.current.place && world.made[state.current.place]
     now.tap = (x, y) => { const place = here(); if (place) place.tap?.(at.set(x, y), eye) }
@@ -62,7 +64,7 @@ function Room({ control, onRead, onSlow, simple }: Props & { onSlow: (dpr: numbe
     rig.update(delta, shot, eye, size.width, size.height)
     world.finish.veil = Math.max(smooth(0, veil.out, now.out), 1 - smooth(0, veil.in, now.risen))
     now.read -= raw
-    if (now.read <= 0) { now.read = 0.1; const c = control.current, seen = now.place; onRead({ place: seen!, ...(seen === 'tin' && c.tin ? { tin: c.tin.read() } : {}), ...(seen === 'light' && c.light ? { light: c.light.read() } : {}) }) }
+    if (now.read <= 0) { now.read = 0.1; const c = control.current, seen = now.place; onRead({ place: seen!, ...(seen === 'tin' && c.tin ? { tin: c.tin.read() } : {}), ...(seen === 'light' && c.light ? { light: c.light.read() } : {}), ...(seen === 'print' && c.print ? { print: c.print.read() } : {}), ...(seen === 'size' && c.size ? { size: c.size.read() } : {}) }) }
   })
   return (
     <EffectComposer multisampling={simple ? 0 : 4}>
