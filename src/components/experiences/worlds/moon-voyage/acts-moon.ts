@@ -81,7 +81,7 @@ export class MoonAct implements Act {
     const earth = bodies.earth.clone().normalize(), across = earth.dot(south)
     if (alone) {
       assemble(r, ['lm']); r.legs(true); const lean = up.clone().multiplyScalar(0.86).addScaledVector(west, -0.42).addScaledVector(south, 0.26).normalize(); pose(r.root, lean, south.clone().multiplyScalar(0.85).addScaledVector(west, -0.5).applyAxisAngle(up, Math.sin(u * 0.16) * 0.12)); r.root.position.copy(lean).multiplyScalar(-(89.7))
-      this.near.shift.set(n ? 0 : 0, n ? 0 : 0); const fov = n ? 13 : 15, dist = n ? 77 : 62, look = limb.clone().addScaledVector(south, across + (n ? 0.036 : -0.018)).addScaledVector(rise, n ? -0.012 : 0.016).normalize(), at = look.clone().multiplyScalar(dist).addScaledVector(south, n ? -0.8 : -8.3).addScaledVector(rise, n ? -5.7 : -2.5), eye = at.clone().negate()
+      this.near.shift.set(n ? 0 : 0, n ? 0 : 0); const fov = n ? 13 : 15, dist = n ? 77 : 62, look = limb.clone().addScaledVector(south, across + (n ? 0.036 : 0.022)).addScaledVector(rise, n ? -0.012 : 0.016).normalize(), at = look.clone().multiplyScalar(dist).addScaledVector(south, n ? -0.8 : -8.3).addScaledVector(rise, n ? -5.7 : -2.5), eye = at.clone().negate()
       r.root.position.add(vec(0, Math.sin(u * 0.35) * 0.25, 0)); this.look(eye, look, rise, fov, m, dist)
     } else {
       assemble(r, ['lm', 'sm', 'cm']); joined(r); const axis = south.clone().multiplyScalar(0.8).addScaledVector(west, 0.45).addScaledVector(up, 0.3).normalize(); pose(r.root, axis, up); r.root.position.copy(axis).multiplyScalar(-MID)
