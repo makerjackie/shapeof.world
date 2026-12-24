@@ -1,1 +1,1 @@
-export { RadioSpectrum, RadioSpectrum as worldRenderer } from './RadioSpectrum'
+export { IfYouCouldSee as worldRenderer } from './IfYouCouldSee'
