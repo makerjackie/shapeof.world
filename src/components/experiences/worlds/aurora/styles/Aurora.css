@@ -1,344 +1,66 @@
-/* ============================================================
-   Aurora · 极光
-   满屏 3D 行星际 · 绿/红/紫按高度分色 · 自由底栏
-   ============================================================ */
-.aurora-experience {
-  --aurora-accent: #69f0ae;
-  --aurora-ink: #eaf6ff;
-  --world-accent: var(--aurora-accent);
-  --freebar-accent: var(--aurora-accent);
-  --experience-panel-surface: linear-gradient(
-    180deg,
-    rgba(4, 14, 18, 0.60),
-    rgba(2, 8, 12, 0.54)
-  );
-  --experience-panel-border: rgba(105, 240, 174, 0.18);
-  --experience-panel-shadow:
-    0 20px 56px rgba(0, 0, 0, 0.5),
-    inset 0 1px 0 rgba(255, 255, 255, 0.06);
-  --experience-panel-blur: 20px;
-  --experience-panel-saturation: 1.2;
-  color: var(--aurora-ink);
-  background: #01020a;
-  isolation: isolate;
+/* Only what the shared controls do not already do. */
+.aur-stage { position: absolute; inset: 0; background: #02050b; }
+.aur-stage canvas { width: 100%; height: 100%; cursor: grab; }
+.aur-stage canvas:active { cursor: grabbing; }
+.wk .aur-broken { position: absolute; left: 50%; top: 50%; z-index: 2; max-width: 80cqw; transform: translate(-50%, -50%); }
+/* The lights can be bright right behind the words. */
+.wk:has(.aur-stage) .wk-title { text-shadow: 0 1px 3px #020911b0, 0 0 20px #020911d0; }
+.wk:has(.aur-stage) .wk-title:not(.is-opening)::before { content: ''; position: absolute; inset: -46px -64px -44px -60px; z-index: -1; background: radial-gradient(closest-side, rgba(2, 8, 16, .52), rgba(2, 8, 16, .34) 58%, transparent); }
+
+.aur-facts { display: flex; flex-wrap: wrap; gap: 8px 26px; margin: 0; width: 100%; font-variant-numeric: tabular-nums; }
+.aur-facts dt { color: var(--wk-soft); font-size: 12px; line-height: 1.5; }
+.aur-facts dd { min-width: 62px; margin: 0; font-size: 24px; font-weight: 580; line-height: 1.3; letter-spacing: -.015em; white-space: nowrap; }
+.aur-facts small { margin-left: 5px; color: var(--wk-soft); font-size: 12px; font-weight: 450; letter-spacing: 0; }
+
+.aur-marks { position: absolute; inset: 0; z-index: 1; overflow: hidden; pointer-events: none; }
+.aur-town { position: absolute; left: 0; top: 0; visibility: hidden; margin-top: -7px; padding-left: 9px; font-size: 13px; line-height: 14px; white-space: nowrap; color: #f3f6fb; text-shadow: 0 0 4px #000, 0 0 9px #000; }
+.aur-town i { position: absolute; left: -3px; top: 4px; width: 6px; height: 6px; border-radius: 50%; background: var(--wk-accent); box-shadow: 0 0 0 1.5px #0009; }
+.aur-height { position: absolute; right: calc(var(--wk-edge) + 6px); top: 0; visibility: hidden; margin-top: -8px; font-size: 13px; line-height: 16px; white-space: nowrap; color: #dbe6ee; text-shadow: 0 0 6px #000; font-variant-numeric: tabular-nums; }
+.aur-height i { position: absolute; right: calc(100% + 10px); top: 8px; width: 46cqw; height: 1px; background: linear-gradient(270deg, #dcefff66, #dcefff14 70%, transparent); }
+
+.aur-ruler { position: absolute; right: calc(var(--wk-edge) + 4px); top: 21cqh; height: 46cqh; width: 5px; border-radius: 4px; background: #d5e6ff2e; }
+.aur-ruler i { position: absolute; left: 0; width: 100%; }
+.aur-ruler .is-red { border-radius: 4px 4px 0 0; background: linear-gradient(0deg, #ff4d5e, #ff4d5e33); }
+.aur-ruler .is-green { background: linear-gradient(0deg, #58f08c, #58f08c55); }
+.aur-ruler .is-pink { background: #e06cff; }
+.aur-ruler span { position: absolute; right: 16px; display: flex; align-items: center; gap: 5px; font-size: 12px; line-height: 14px; white-space: nowrap; color: #dbe5ee; text-shadow: 0 0 5px #000, 0 0 9px #000; transform: translateY(50%); }
+.aur-ruler span svg { width: 13px; height: 13px; }
+.aur-ruler b { position: absolute; left: 50%; width: 15px; height: 15px; border: 2px solid #fff; border-radius: 50%; background: #0b1622; box-shadow: 0 0 10px #000a; transform: translate(-50%, 50%); }
+
+.aur-section { flex: 0 0 100%; margin: 2px 0 0; }
+.aur-section svg { display: block; width: 260px; border-radius: 6px; }
+.aur-section path { fill: none; stroke-width: 1.7; }
+.aur-section .is-ground { fill: #2b4a66; }
+.aur-section .is-green { stroke: #58f08c; }
+.aur-section .is-red { stroke: #ff5566; }
+.aur-section .is-hidden { fill: #040a1299; }
+.aur-section .is-sight { stroke: #f4f7fb; stroke-width: 1; stroke-dasharray: 3 3; }
+.aur-section circle { fill: var(--wk-accent); }
+.aur-section text { fill: #e8eef4; font-size: 9px; }
+.aur-section figcaption { margin-top: 4px; color: var(--wk-soft); font-size: 12px; }
+
+@container (max-width: 720px) or (max-aspect-ratio: 9/10) {
+  .aur-facts { gap: 4px 20px; }
+  .aur-facts dd { min-width: 0; font-size: 19px; }
+  .wk:has(.aur-stage) .wk-title:not(.is-opening) .wk-actions { margin-top: 9px; }
+  .wk:has(.aur-stage) .wk-tabs { max-width: 96cqw; }
+  .wk:has(.aur-stage) .wk-tabs button { height: 40px; padding: 0 clamp(7px, 9.5cqw - 23px, 14px); }
+  /* Six stops on the way up have to fit side by side. */
+  .wk:has(.aur-stage[data-mode='rise']) .wk-tabs button { padding: 0 clamp(5px, 6cqw - 14px, 14px); }
+  .wk:has(.aur-stage):has(.wk-tabs) .wk-title { top: calc(var(--wk-top) + 62px); }
+  .aur-ruler { right: 18px; top: auto; bottom: calc(var(--wk-rail) + 168px); height: 27cqh; }
+  .aur-ruler span { font-size: 11px; }
+  .aur-section svg { width: 178px; }
+  .aur-section figcaption { font-size: 11px; }
+  .aur-height { right: 14px; font-size: 12px; }
 }
-
-.aurora-experience canvas {
-  display: block;
-  touch-action: none;
-}
-
-/* —— 点题铭牌 —— */
-.aurora-plaque {
-  position: absolute;
-  z-index: 6;
-  top: var(--experience-safe-top, 78px);
-  left: clamp(20px, 3.4vw, 46px);
-  max-width: min(300px, 44vw);
-  pointer-events: none;
-  text-shadow: 0 2px 26px rgba(0, 0, 0, 0.95);
-}
-
-.aurora-plaque h1 {
-  margin: 0;
-  font-family: var(--serif);
-  font-size: clamp(24px, 2.5vw, 34px);
-  font-weight: 400;
-  letter-spacing: 0.08em;
-  line-height: 1.1;
-  color: #f2fbff;
-}
-
-.aurora-plaque p {
-  margin: 8px 0 0;
-  color: rgba(214, 240, 255, 0.66);
-  font-size: 12.5px;
-  line-height: 1.6;
-}
-
-/* —— 被动读数（底左，非交互） —— */
-.aurora-readout {
-  position: absolute;
-  z-index: 6;
-  left: clamp(20px, 3.4vw, 46px);
-  bottom: calc(env(safe-area-inset-bottom, 0px) + 138px);
-  display: grid;
-  gap: 7px;
-  min-width: 208px;
-  padding: 11px 13px;
-  border: 1px solid rgba(105, 240, 174, 0.14);
-  border-radius: 12px;
-  background: rgba(3, 10, 14, 0.5);
-  backdrop-filter: blur(12px);
-  pointer-events: none;
-}
-
-.aurora-readout-row {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-}
-
-.aurora-readout-row small {
-  color: rgba(214, 240, 255, 0.46);
-  font-size: 10.5px;
-  letter-spacing: 0.05em;
-  white-space: nowrap;
-}
-
-.aurora-readout-row strong {
-  color: #f2fbff;
-  font-size: 13px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.aurora-readout-row span {
-  margin-left: auto;
-  color: var(--aurora-accent);
-  font-size: 11px;
-  white-space: nowrap;
-}
-
-.aurora-cities {
-  display: grid;
-  gap: 3px;
-  margin: 2px 0 0;
-  padding: 8px 0 0;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
-  list-style: none;
-}
-
-.aurora-cities li {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-  font-size: 11px;
-}
-
-.aurora-cities b {
-  color: rgba(230, 246, 255, 0.72);
-  font-weight: 500;
-}
-
-.aurora-cities span {
-  margin-left: auto;
-  color: rgba(214, 240, 255, 0.34);
-}
-
-.aurora-cities li.is-overhead span {
-  color: #7dffc0;
-}
-
-.aurora-cities li.is-horizon span {
-  color: #b6f7a8;
-}
-
-.aurora-cities li.is-camera span {
-  color: #ff8fa6;
-}
-
-/* —— 3D 锚定标签 —— */
-.aurora-labels {
-  position: absolute;
-  z-index: 5;
-  inset: 0;
-  overflow: hidden;
-  pointer-events: none;
-}
-
-.aurora-label {
-  position: absolute;
-  top: 0;
-  left: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  opacity: 0;
-  transition: opacity 0.35s ease;
-  white-space: nowrap;
-  text-shadow: 0 1px 12px rgba(0, 0, 0, 0.95);
-}
-
-.aurora-label b {
-  color: rgba(232, 248, 255, 0.9);
-  font-size: 10.5px;
-  font-weight: 500;
-  letter-spacing: 0.09em;
-  font-variant-numeric: tabular-nums;
-}
-
-.aurora-label span {
-  color: rgba(200, 230, 255, 0.5);
-  font-size: 9.5px;
-  letter-spacing: 0.04em;
-}
-
-.aurora-label.is-ruler b {
-  color: rgba(206, 232, 255, 0.82);
-}
-
-.aurora-label.is-bands b {
-  color: #d9ffe9;
-}
-
-.aurora-label.is-cities b {
-  color: #ffd9a8;
-  font-size: 11px;
-}
-
-.aurora-label.is-cities::before {
-  content: '';
-  position: absolute;
-  top: 50%;
-  left: -11px;
-  width: 5px;
-  height: 5px;
-  margin-top: -2.5px;
-  border-radius: 50%;
-  background: rgba(255, 217, 168, 0.45);
-  box-shadow: 0 0 8px rgba(255, 200, 130, 0.45);
-}
-
-.aurora-label.is-cities.is-overhead::before {
-  background: #8dffc8;
-  box-shadow: 0 0 12px rgba(105, 240, 174, 0.95);
-}
-
-.aurora-label.is-cities.is-horizon::before {
-  background: #cdf7a3;
-  box-shadow: 0 0 10px rgba(190, 245, 150, 0.8);
-}
-
-.aurora-label.is-cities.is-camera::before {
-  background: #ff8fa6;
-  box-shadow: 0 0 10px rgba(255, 120, 150, 0.75);
-}
-
-.aurora-label.is-cities.is-overhead b {
-  color: #d6ffe9;
-}
-
-/* —— 自由底栏控件（壳层材质/定位由共享 Freebar 负责） —— */
-.aurora-tray {
-  display: grid;
-  width: 100%;
-  min-width: 0;
-  gap: 8px;
-}
-
-.aurora-chip-rail,
-.aurora-freebar-chips {
-  display: flex;
-  flex: 1 1 auto;
-  flex-wrap: nowrap !important;
-  gap: 6px;
-  align-items: center;
-  justify-content: flex-start;
-  width: 100%;
-  min-width: 0;
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  scrollbar-width: none;
-  -webkit-overflow-scrolling: touch;
-}
-
-.aurora-chip-rail::-webkit-scrollbar,
-.aurora-freebar-chips::-webkit-scrollbar {
-  display: none;
-}
-
-.aurora-chip-rail > *,
-.aurora-freebar-chips > * {
-  flex: 0 0 auto;
-}
-
-.aurora-chip-rail button:not(.experience-freebar-story),
-.aurora-freebar-chips button:not(.experience-freebar-story) {
-  display: inline-flex;
-  align-items: center;
-  min-height: 32px;
-  padding: 0 13px;
-  color: rgba(234, 246, 255, 0.82);
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.05);
-  font-size: 12px;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: border-color 0.2s, background 0.2s, color 0.2s;
-}
-
-.aurora-chip-rail button:not(.experience-freebar-story):hover,
-.aurora-freebar-chips button:not(.experience-freebar-story):hover {
-  border-color: rgba(105, 240, 174, 0.5);
-  background: rgba(105, 240, 174, 0.1);
-}
-
-.aurora-chip-rail button:not(.experience-freebar-story).is-active,
-.aurora-freebar-chips button:not(.experience-freebar-story).is-active {
-  color: #062015;
-  border-color: var(--aurora-accent);
-  background: var(--aurora-accent);
-  font-weight: 600;
-}
-
-.aurora-kp {
-  flex: 1 1 180px;
-  min-width: min(180px, 100%);
-}
-
-.aurora-experience .experience-freebar input[type='range']::-webkit-slider-thumb {
-  background: var(--aurora-accent);
-  box-shadow:
-    0 0 0 3px rgba(105, 240, 174, 0.18),
-    0 2px 10px rgba(0, 0, 0, 0.35);
-}
-
-.aurora-experience .experience-freebar input[type='range']::-moz-range-thumb {
-  background: var(--aurora-accent);
-}
-
-@media (max-width: 720px) {
-  .aurora-plaque {
-    right: 16px;
-    left: 16px;
-    max-width: none;
-  }
-
-  .aurora-plaque h1 {
-    font-size: 24px;
-  }
-
-  .aurora-readout {
-    right: 16px;
-    left: 16px;
-    bottom: calc(env(safe-area-inset-bottom, 0px) + 196px);
-    min-width: 0;
-  }
-
-  .aurora-cities {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px 12px;
-  }
-
-  .aurora-cities li {
-    gap: 5px;
-  }
-
-  .aurora-cities span {
-    margin-left: 0;
-  }
-
-  .aurora-label span {
-    display: none;
-  }
-}
-
-@media (max-height: 620px) {
-  .aurora-readout {
-    display: none;
-  }
+@container (max-height: 510px) and (orientation: landscape) {
+  .wk:has(.aur-facts) .wk-title { max-width: 29cqw; }
+  .wk:has(.aur-facts) .wk-actions { gap: 4px 12px; margin-top: 6px; }
+  .aur-facts { gap: 2px 14px; }
+  .aur-facts dt { font-size: 10px; }
+  .aur-facts dd { min-width: 0; font-size: 16px; }
+  .aur-section svg { width: 130px; }
+  .aur-section figcaption { display: none; }
+  .aur-ruler { top: 25cqh; height: 44cqh; }
 }

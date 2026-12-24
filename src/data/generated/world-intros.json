@@ -672,37 +672,157 @@
     },
     "aurora": {
       "question": {
-        "zh": "太阳喷出的粒子，为什么在两极变成光帘？",
-        "en": "Why do particles from the Sun turn into curtains of light at the poles?"
+        "zh": "同样是极光，为什么挪威看到绿的，北京看到红的？",
+        "en": "Why does Norway see green lights and Beijing see red ones?"
       },
       "hook": {
-        "zh": "从行星际空间看地球：太阳风撞上磁层，磁场把带电粒子导进南北极的光环。拨大太阳风强度，极光椭圆会扩大、变亮，一路压向低纬度。",
-        "en": "See Earth from interplanetary space: the solar wind strikes the magnetosphere and the field funnels charged particles into two glowing ovals. Crank up the wind and the auroral oval expands toward the equator."
+        "zh": "站在挪威峡湾的水边，看绿光在头顶流动，再来一次爆发。然后从海边一直升到空间站的高度，穿过光幕，看绿、红、紫各在哪一层。把太阳风调强，光环往南推，看北京什么时候能看见。最后自己给电子加速，点亮一道光。",
+        "en": "Stand at the water’s edge of a Norwegian fjord while green light moves overhead, then set off a sudden brightening. Rise from the shore to the height of the space station, through the curtains, and find where green, red and purple sit. Turn up the solar wind, push the ring south and see when Beijing gets its turn. Then speed up the electrons and light a curtain of your own."
       },
       "payoff": {
-        "zh": "极光不是「大气在发光」，是被磁层引导的太阳风粒子撞进高层大气的辉光：绿色来自 100 km 高的氧原子，红色来自更高的氧，紫色来自氮。Kp 指数每涨一级，光环就向赤道推进几度。",
-        "en": "Aurora is not “the air glowing” — it is solar-wind particles guided by the magnetosphere into the upper atmosphere: green from oxygen at 100 km, red from higher oxygen, purple from nitrogen. Every Kp level pushes the oval a few degrees equatorward."
+        "zh": "绿光在一百多公里高，红光在两三百公里以上，都来自氧原子。发红光要安静等上将近两分钟，只有高处的空气够稀。离得远的地方，绿光被地球挡在地平线下面，只剩最高的红光露出来，所以 2024 年 5 月北京拍到的是红色。",
+        "en": "Green glows a little above 100 km, red above 200 km, and both come from oxygen atoms. Red needs almost two quiet minutes, so it only appears where the air is thin enough. From far away the green is hidden below the horizon and only the red top shows. That is why Beijing photographed red lights in May 2024."
       },
       "topicLabel": {
         "zh": "空间天气",
         "en": "space weather"
       },
       "evidence": "modeled",
-      "fieldNotes": [],
-      "sources": [
+      "fieldNotes": [
         {
           "label": {
-            "zh": "NASA — Auroras（极光成因）",
-            "en": "NASA — Auroras"
+            "zh": "哪些是真的，哪些是示意",
+            "en": "What is real, what is illustrative"
           },
-          "url": "https://science.nasa.gov/sun/auroras/"
+          "body": {
+            "zh": "峡湾的山和海岸线来自挪威测绘局的高程，从海边看到的轮廓是真的；雪滩、树、石头、灯火和人是画的。光幕每一层的颜色和亮度，按电子能量、空气成分和原子等多久才发光算出来，红光调亮了一些。光幕的褶皱和流动是画的，大小和快慢参照了观测。磁力线来自 T89 模型，没有算地轴倾斜；太阳风怎样绕过去是示意。阿勒泰、漠河、北京的地面是画的，不是当地的照片。",
+            "en": "The mountains and the coast of the fjord come from the Norwegian mapping authority, and the skyline seen from the shore is real. The beach, trees, stones, house lights and the person are drawn. The colour and brightness of each layer are worked out from the energy of the electrons, the make-up of the air and how long atoms wait before they shine; red is turned up a little. The folds and their motion are drawn, with sizes and speeds guided by observations. Field lines come from the T89 model without the tilt of the Earth. The way the wind flows around them is illustrative. The ground at Altay, Mohe and Beijing is drawn, not photographed."
+          }
         },
         {
           "label": {
-            "zh": "NOAA SWPC — Kp index（行星际磁暴指数）",
-            "en": "NOAA SWPC — Kp index"
+            "zh": "照片和肉眼差多少",
+            "en": "Photographs and the naked eye"
           },
-          "url": "https://www.swpc.noaa.gov/products/planetary-k-index"
+          "body": {
+            "zh": "相机开着快门攒几秒的光，颜色比肉眼看到的鲜艳得多。人眼在暗处靠视杆细胞看东西，分不清颜色，对红光尤其迟钝，所以淡的极光看着灰白。2024 年 5 月那次，日本平内町的人肉眼只看到 20 度高，相机拍到了 70 度。点「换成肉眼看」可以比一比，那一档是按暗处视觉估的。",
+            "en": "A camera gathers light for several seconds, so its colours are far stronger than what you see. In the dark the eye relies on rods, which cannot tell colours apart and hardly notice red, so faint aurora looks greyish white. In May 2024 people in Hiranai, Japan, saw it up to 20 degrees high, while cameras caught it up to 70 degrees. “See it by eye” is an estimate based on night vision."
+          }
+        },
+        {
+          "label": {
+            "zh": "极光有声音吗",
+            "en": "Does the aurora make a sound?"
+          },
+          "body": {
+            "zh": "几乎所有时候都没有。芬兰阿尔托大学的研究者录到过很轻的噼啪声，他们认为来自地面上方七八十米的空气，不是一百公里外的光。这里的风声、水声和轻轻的和弦是程序合成的，没有给极光配响声。",
+            "en": "Almost never. Researchers at Aalto University in Finland have recorded faint crackles, which they trace to air some 70 to 80 metres above the ground rather than to the light 100 km away. The wind, water and quiet chord here are synthesised, and the lights are left silent."
+          }
+        },
+        {
+          "label": {
+            "zh": "课堂讨论",
+            "en": "For the classroom"
+          },
+          "body": {
+            "zh": "1. 红光和绿光都来自氧原子，为什么高处红、低处绿？ 2. 极光为什么围着磁极落成一个环，而不是正好落在磁极上？ 3. 要在你住的地方看见极光，Kp 得到几？看见的会是什么颜色？",
+            "en": "1. Red and green both come from oxygen. Why is red high and green low? 2. Why do the lights fall in a ring around the magnetic pole instead of right on it? 3. How high must Kp go before you can see the lights where you live, and what colour would they be?"
+          }
+        }
+      ],
+      "sources": [
+        {
+          "label": {
+            "zh": "Fang 等（2010）— 电子把能量留在多高的空气里",
+            "en": "Fang et al. (2010) — How high electrons leave their energy"
+          },
+          "url": "https://doi.org/10.1029/2010GL045406",
+          "note": {
+            "zh": "每一层的亮度按这套公式算。",
+            "en": "The brightness at each height follows this formula."
+          }
+        },
+        {
+          "label": {
+            "zh": "NRLMSIS — 高层大气模型",
+            "en": "NRLMSIS — Model of the upper atmosphere"
+          },
+          "url": "https://doi.org/10.1029/2020EA001321",
+          "note": {
+            "zh": "特罗姆瑟一月夜里，各高度有多少氮和氧。",
+            "en": "How much nitrogen and oxygen there is above Tromsø on a January night."
+          }
+        },
+        {
+          "label": {
+            "zh": "Solomon 等（1988）— 极光的红光",
+            "en": "Solomon et al. (1988) — The auroral red line"
+          },
+          "url": "https://doi.org/10.1029/JA093iA09p09867"
+        },
+        {
+          "label": {
+            "zh": "NOAA 空间天气预报中心 — 极光看得见吗",
+            "en": "NOAA SWPC — Tips on viewing the aurora"
+          },
+          "url": "https://www.swpc.noaa.gov/content/tips-viewing-aurora",
+          "note": {
+            "zh": "Kp 每高一级，光环往南推约 2 度。",
+            "en": "The ring moves about 2 degrees toward the equator for each step of Kp."
+          }
+        },
+        {
+          "label": {
+            "zh": "Hayakawa 等（2024）— 2024 年 5 月的太阳风暴和磁暴",
+            "en": "Hayakawa et al. (2024) — The solar and geomagnetic storms in May 2024"
+          },
+          "url": "https://doi.org/10.3847/1538-4357/ad9335"
+        },
+        {
+          "label": {
+            "zh": "新京报（2024）— 北京网友在慕田峪长城上拍到红色极光",
+            "en": "The Beijing News (2024) — Red aurora photographed from the Great Wall at Mutianyu"
+          },
+          "url": "https://m.bjnews.com.cn/detail/1715495546129388.html"
+        },
+        {
+          "label": {
+            "zh": "GFZ 亥姆霍兹地球科学中心 — Kp 指数（CC BY 4.0）",
+            "en": "GFZ Helmholtz Centre for Geosciences — Kp index (CC BY 4.0)"
+          },
+          "url": "https://doi.org/10.5880/Kp.0001"
+        },
+        {
+          "label": {
+            "zh": "Tsyganenko（1989）— 地球磁场模型 T89",
+            "en": "Tsyganenko (1989) — T89 model of the magnetosphere"
+          },
+          "url": "https://doi.org/10.1016/0032-0633(89)90066-4"
+        },
+        {
+          "label": {
+            "zh": "阿尔托大学（2016）— 极光声音的解释",
+            "en": "Aalto University (2016) — An explanation for auroral sounds"
+          },
+          "url": "https://www.aalto.fi/en/news/acoustics-researcher-finds-explanation-for-auroral-sounds"
+        },
+        {
+          "label": {
+            "zh": "挪威测绘局 — 埃斯峡湾的高程（CC BY 4.0）",
+            "en": "Kartverket — Heights around Ersfjord (CC BY 4.0)"
+          },
+          "url": "https://hoydedata.no/"
+        },
+        {
+          "label": {
+            "zh": "NASA — 蓝色弹珠与黑色弹珠",
+            "en": "NASA — Blue Marble and Black Marble"
+          },
+          "url": "https://worldview.earthdata.nasa.gov/",
+          "note": {
+            "zh": "地面和夜晚的灯光。",
+            "en": "The ground and the lights at night."
+          }
         }
       ],
       "provenance": {
