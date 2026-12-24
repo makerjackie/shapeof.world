@@ -9,6 +9,7 @@
 .dg-now b { min-width: 34px; color: var(--wk-accent); font: 660 38px/1 Inter, var(--wk-font); }
 
 .dg-facts { display: flex; flex-wrap: wrap; gap: 12px 30px; margin: 18px 0 0; }
+.wk .dg-link { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; text-decoration: none; }
 .dg-facts dt { color: var(--wk-soft); font-size: 12px; }
 .dg-facts dd { margin: 2px 0 0; font: 620 25px/1.2 Inter, var(--wk-font); font-variant-numeric: tabular-nums; }
 .dg-facts small { margin-left: 5px; color: var(--wk-soft); font-size: 13px; font-weight: 480; }

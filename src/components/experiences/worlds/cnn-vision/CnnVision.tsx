@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowClockwise, Eraser, Eye, GraduationCap, PencilSimple, Stack } from '@phosphor-icons/react'
+import { ArrowClockwise, ArrowRight, Eraser, Eye, GraduationCap, PencilSimple, Stack } from '@phosphor-icons/react'
 import type { ExperienceControls } from '~/components/ExperienceShell'
 import { useArrivedFromShare, useIncomingShareState, useShareableState, useShareCapture } from '~/components/experiences/useShareableState'
 import { Action, Card, Hint, ModeBar, Tabs, Tool, Tools, Transport, WorldStage, WorldTitle } from '~/components/experiences/world-kit'
 import { useI18n } from '~/i18n'
 import { useExperienceI18n } from '~/i18n/experience'
+import { localizePathname } from '~/lib/locale'
 import { readNumber, readOption } from '~/lib/share-state'
 import { useWorldReducedMotion, worldPrefersReducedMotion } from '~/lib/world-motion'
 import net from './art/net.bin?url'
@@ -126,6 +127,7 @@ export function CnnVision({ controls }: { controls: ExperienceControls }) {
       <>
         <WorldTitle title={tx(words.title)} text={tx(words.text)}>
           <Facts items={[[tx('看过'), count >= 1e6 && english ? (count / 1e6).toFixed(2) : count >= 1e5 && !english ? (count / 1e4).toFixed(0) : count.toLocaleString('en-US'), tx(count >= 1e6 && english ? '百万张' : count >= 1e5 && !english ? '万张' : '张')], [tx('没见过的字，认对'), `${((s?.right[at] ?? 0.1) * 100).toFixed(1)}%`, '']]} />
+          {ui.lesson >= 0.999 && <a className="wk-action dg-link" href={localizePathname('/neural-playground', english ? 'en' : 'zh')}>{tx('它怎么知道往哪边改')}<ArrowRight aria-hidden="true" /></a>}
         </WorldTitle>
         <Transport label={tx('学到哪里')} value={ui.lesson} onChange={lesson => change({ lesson, playing: false })} playing={ui.playing} onPlay={() => change(live.current.lesson >= 0.999 ? { lesson: 0, playing: true } : { playing: !live.current.playing })} playLabel={tx(ui.playing ? '暂停' : '播放')} start={tx('没学过')} end={tx('学完')} note={tx('卡片上的字是我们自己写的 · 正确率用另外一万张考')} />
       </>
