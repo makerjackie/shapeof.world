@@ -18,11 +18,15 @@ function drawWindow() {
   g.filter = 'blur(3px)'
   g.fillStyle = '#8a8f98'; for (let i = 0; i < 9; i++) { const x = i * 62 - 20, h = 60 + d() * 90; g.fillRect(x, 560 - h, 58, 200) }
   g.fillStyle = '#4b4a3c'; for (let i = 0; i < 90; i++) { g.beginPath(); g.arc(20 + d() * 200, 500 + d() * 170, 6 + d() * 20, 0, 7); g.fill() }
-  // Someone at the window.
-  g.filter = 'blur(2px)'; g.fillStyle = '#0c0a0c'; g.beginPath(); g.ellipse(340, 316, 37, 49, 0, 0, 7); g.fill(); g.beginPath(); g.ellipse(338, 300, 43, 42, 0, 0, 7); g.fill(); g.beginPath(); g.ellipse(343, 252, 17, 16, 0, 0, 7); g.fill()
-  // Waving.
-  g.strokeStyle = '#0c0a0c'; g.lineCap = g.lineJoin = 'round'; g.lineWidth = 36; g.beginPath(); g.moveTo(262, 446); g.lineTo(206, 392); g.stroke(); g.lineWidth = 27; g.beginPath(); g.moveTo(206, 392); g.lineTo(186, 300); g.stroke(); g.lineWidth = 9; for (const x of [168, 178, 189, 200]) { g.beginPath(); g.moveTo(187, 284); g.lineTo(x, 252); g.stroke() }
-  g.fillRect(324, 350, 32, 50); g.beginPath(); g.moveTo(238, 680); g.bezierCurveTo(232, 470, 250, 410, 318, 394); g.lineTo(360, 394); g.bezierCurveTo(430, 410, 446, 470, 440, 680); g.fill()
+  // Someone at the window, waving.
+  g.filter = 'blur(1.6px)'; g.fillStyle = '#0c0a0c'
+  const shape = (start: [number, number], curves: number[][]) => { g.beginPath(); g.moveTo(...start); for (const [a, b, e, f, x, y] of curves) g.bezierCurveTo(a!, b!, e!, f!, x!, y!); g.closePath(); g.fill() }
+  // Thicker at one end than at the other: an arm, a finger.
+  const limb = (x0: number, y0: number, r0: number, x1: number, y1: number, r1: number) => { const l = Math.hypot(x1 - x0, y1 - y0), nx = -(y1 - y0) / l, ny = (x1 - x0) / l; g.beginPath(); g.moveTo(x0 + nx * r0, y0 + ny * r0); g.lineTo(x1 + nx * r1, y1 + ny * r1); g.lineTo(x1 - nx * r1, y1 - ny * r1); g.lineTo(x0 - nx * r0, y0 - ny * r0); g.fill(); g.beginPath(); g.arc(x0, y0, r0, 0, 7); g.arc(x1, y1, r1, 0, 7); g.fill() }
+  shape([343, 246], [[372, 246, 387, 268, 386, 297], [385, 326, 368, 360, 344, 362], [320, 360, 303, 326, 302, 297], [301, 268, 314, 246, 343, 246]]); shape([352, 254], [[338, 246, 334, 222, 352, 216], [374, 212, 384, 238, 368, 252], [364, 256, 358, 257, 352, 254]])
+  shape([322, 340], [[322, 372, 320, 384, 300, 394], [270, 408, 240, 412, 232, 450], [222, 510, 246, 590, 244, 680], [310, 680, 380, 680, 444, 680], [444, 590, 466, 510, 454, 450], [446, 412, 418, 408, 388, 394], [368, 384, 366, 372, 366, 340]])
+  limb(252, 442, 25, 196, 478, 18); limb(196, 478, 18, 178, 372, 11.5); shape([167, 372], [[160, 352, 160, 338, 166, 326], [176, 320, 190, 321, 196, 328], [200, 344, 196, 358, 189, 374], [182, 378, 174, 378, 167, 372]])
+  for (const [x, y, u, v] of [[168, 330, 156, 292], [176, 326, 171, 282], [185, 326, 187, 283], [193, 330, 203, 294]] as const) limb(x, y, 5, u, v, 3.8); limb(193, 354, 6, 214, 334, 4.4)
   g.filter = 'none'; g.fillStyle = '#0b0808'; g.fillRect(0, 0, 512, 26); g.fillRect(0, 656, 512, 24); g.fillRect(0, 0, 24, 680); g.fillRect(488, 0, 24, 680); g.fillRect(247, 0, 18, 680); g.fillRect(0, 212, 512, 14); g.fillRect(0, 440, 512, 12)
   for (const [x, w] of [[24, 86], [402, 86]] as const) for (let i = 0; i < w; i += 2) { g.fillStyle = `rgba(${205 + 40 * Math.sin(i * 0.33)}, ${190 + 34 * Math.sin(i * 0.33)}, 168, .62)`; g.fillRect(x + i, 26, 2, 630) }
   const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; t.anisotropy = 4; return t
