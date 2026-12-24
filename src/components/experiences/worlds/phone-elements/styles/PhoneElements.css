@@ -43,6 +43,8 @@
   .pe-mark.is-lump { margin: -23px 0 0 22px; }
 }
 @container (max-height: 510px) and (orientation: landscape) {
+  .wk .wk-title.is-opening .wk-kicker { display: none; }
+  .wk .wk-tabs { left: auto; right: 14px; transform: none; }
   .wk .pe-big { font-size: 24px; }
   .wk .pe-tile { left: -16px; top: -17px; width: 32px; height: 34px; }
   .pe-tile b { font-size: 15px; line-height: 17px; }

@@ -99,7 +99,7 @@ export function PhoneElements({ controls }: { controls: ExperienceControls }) {
         {ui.opening ? <WorldTitle opening kicker={tx('一部手机 · 40 公斤石头')} title={tx('你的手机是石头变的')} text={tx('为了造它，要挖开大约 40 公斤石头，和一个 12 岁的孩子差不多重。快一半，只为了一粒不到 1 毫米的金。')}><Action primary icon={HandGrabbing} onClick={() => take('nd')}>{tx('抽走一种元素试试')}</Action><Action icon={Stack} onClick={() => change({ opening: false, intro: false, apart: 1 })}>{tx('先看看里面')}</Action></WorldTitle>
           : <><WorldTitle title={tx(w.title)} text={tx(w.text)} /><Transport label={tx('拆开多少')} value={ui.apart} onChange={apart => change({ apart, intro: false })} start={tx('合上')} end={tx('拆开')} /></>}
         {partIds.filter(id => parts[id].symbol).map(id => mark(`tile-${id}`, <><i /><button type="button" className="pe-tile" aria-pressed={ui.part === id} aria-label={`${tx(parts[id].name)} · ${tx(parts[id].title)}`} onClick={() => change({ part: ui.part === id ? null : id, opening: false, intro: false, apart: 1 })}><small>{parts[id].number}</small><b>{parts[id].symbol}</b></button></>, 'is-tile'))}
-        {p && !ui.opening && <Card kicker={p.symbol && `${p.symbol} · ${tx(p.name)}`} title={tx(p.title)} onClose={() => change({ part: null })} closeLabel={tx('关闭')}><p>{tx(p.text)}</p>{p.pull && <Action icon={HandGrabbing} onClick={() => take(p.pull!)}>{english ? `Take out the ${tx(p.name).toLowerCase()}` : `把${p.name}抽走`}</Action>}</Card>}
+        {p && !ui.opening && <Card kicker={p.symbol && `${p.symbol} · ${tx(p.name)}`} title={tx(p.title)} onClose={() => change({ part: null })} closeLabel={tx('关闭')}><p>{tx(p.text)}</p>{p.pull && <Action icon={HandGrabbing} onClick={() => take(p.pull!)}>{tx(pulls[p.pull].take)}</Action>}</Card>}
       </>
     )
   }
@@ -109,8 +109,8 @@ export function PhoneElements({ controls }: { controls: ExperienceControls }) {
       <>
         <Tabs label={tx('抽走哪一种')} value={ui.pull} onChange={take} tabs={pullIds.map(id => ({ id, label: english ? pulls[id].symbol : pulls[id].name }))} />
         <WorldTitle title={tx(w.title)} text={tx(w.text)}>
-          {ui.gone ? <Action icon={ArrowUUpLeft} onClick={() => { auto.current = 0; change({ gone: false }) }}>{tx('放回去')}</Action> : <Action primary icon={HandGrabbing} onClick={() => { auto.current = 0; change({ gone: true }) }}>{english ? `Take out the ${tx(p.name).toLowerCase()}` : `抽走${p.name}`}</Action>}
-          {ui.gone && <Action primary icon={ArrowRight} onClick={() => take(next)}>{english ? `Next: ${tx(pulls[next].name).toLowerCase()}` : `下一种：${pulls[next].name}`}</Action>}
+          {ui.gone ? <Action icon={ArrowUUpLeft} onClick={() => { auto.current = 0; change({ gone: false }) }}>{tx('放回去')}</Action> : <Action primary icon={HandGrabbing} onClick={() => { auto.current = 0; change({ gone: true }) }}>{tx(p.take)}</Action>}
+          {ui.gone && <Action primary icon={ArrowRight} onClick={() => take(next)}>{tx(pulls[next].next)}</Action>}
         </WorldTitle>
         {mark('lump', <><b>{p.symbol}</b><span>{tx(p.name)}<small>{p.much ? <>{tx(p.much)}<br />{tx('按真实大小画')}</> : tx(p.where ?? '')}</small></span></>, 'is-lump')}
       </>
@@ -139,7 +139,7 @@ export function PhoneElements({ controls }: { controls: ExperienceControls }) {
           {ui.rock === 'sort' && <Action primary icon={ArrowRight} onClick={() => change({ rock: 'old', hand: still() })}>{tx('有没有省事的办法')}</Action>}
         </WorldTitle>
         {oreKg.map((kg, i) => mark(`ore-${i}`, <>{names[i] ? tx(names[i]) : tx('其他')}<b>{Math.round(kg)}<small>{tx('公斤')}</small></b></>, `is-ore${i ? '' : ' is-now'}`))}
-        {mark('old-ore', <>{tx('金矿石')}<b>330<small>{tx('公斤')}</small></b></>, 'is-ore')}{mark('old-phones', <>{tx('旧手机')}<b>159{!english && <small>部</small>}</b></>, 'is-ore is-now')}
+        {mark('old-ore', <>{tx('金矿石')}<b>330<small>{tx('公斤')}</small></b></>, 'is-ore')}{mark('old-phones', <>{tx('旧手机')}<b>{tx('159 部')}</b></>, 'is-ore is-now')}
       </>
     )
   }

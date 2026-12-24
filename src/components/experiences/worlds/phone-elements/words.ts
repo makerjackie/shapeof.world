@@ -5,16 +5,16 @@ type Words = { title: string; text: string }
 export const pullIds = ['nd', 'in', 'ir', 'li', 'co', 'ga', 'sn', 'k'] as const
 export type PullId = (typeof pullIds)[number]
 /** `much` is a lump drawn at true size; `where` stands in when there is too little to draw. */
-export type Pull = { symbol: string; number: number; name: string; much?: string; where?: string; works: Words; gone: Words }
+export type Pull = { symbol: string; number: number; name: string; take: string; next: string; much?: string; where?: string; works: Words; gone: Words }
 export const pulls: Record<PullId, Pull> = {
-  nd: { symbol: 'Nd', number: 60, name: '钕', much: '稀土共约 0.5 克', works: { title: '来电话了', text: '马达在抖，喇叭在响。推动它们的，是两块含钕的磁铁。' }, gone: { title: '没有钕，它哑了', text: '画面还在闪，可是不响，也不抖。镜头也没法对焦，那里面同样是磁铁。' } },
-  in: { symbol: 'In', number: 49, name: '铟', much: '约 5.5 毫克', works: { title: '划一下屏幕', text: '手指到哪，光跟到哪。屏幕上有一层又透明又导电的膜，里面有铟。' }, gone: { title: '没有铟，它不认手指', text: '画面好好的，怎么划都没反应。你试试。' } },
-  ir: { symbol: 'Ir', number: 77, name: '铱', where: '只有极少一点', works: { title: '凑近看，全是小灯', text: '红、绿、蓝三种小灯拼出所有颜色。红的和绿的靠铱发光。' }, gone: { title: '没有铱，只剩蓝色', text: '红灯和绿灯一起灭了。蓝灯用的是别的材料，还亮着。' } },
-  li: { symbol: 'Li', number: 3, name: '锂', much: '约 1 克', works: { title: '电量满格', text: '锂在电池两头来回跑，它一跑，电就流出来。' }, gone: { title: '没有锂，当场关机', text: '没有东西搬电了。电池还是那么大一块，只是不再是电池。' } },
-  co: { symbol: 'Co', number: 27, name: '钴', much: '约 10 克', works: { title: '正在充电', text: '充电，就是让锂离开家。那个家的架子，是钴和氧搭的。' }, gone: { title: '没有钴，充不进电', text: '架子塌了，锂没地方住，插着线也停在 0%。不用钴的电池也有，装一样多的电，个头要大一些。' } },
-  ga: { symbol: 'Ga', number: 31, name: '镓', much: '约 27 毫克', works: { title: '正在和基站说话', text: '基站常常在几百米外。两颗砷化镓做的小芯片，把手机的声音放大了喊出去。' }, gone: { title: '没有镓，喊不出去', text: '手机一切正常，只是没人听得见它。' } },
-  sn: { symbol: 'Sn', number: 50, name: '锡', much: '约 0.6 克', works: { title: '每个零件都焊在板上', text: '几百个零件，比芝麻还小的居多，全靠一点点锡粘住。' }, gone: { title: '没有锡，零件全掉了', text: '每一颗都没坏，只是谁也连不上谁。' } },
-  k: { symbol: 'K', number: 19, name: '钾', where: '只在玻璃表面薄薄一层', works: { title: '石子砸不坏它', text: '玻璃在滚烫的钾盐里泡过。大个的钾挤进表面，越挤越紧，磕一下也不裂。' }, gone: { title: '没有钾，一碰就碎', text: '同一块玻璃，同一颗石子。' } },
+  nd: { symbol: 'Nd', number: 60, name: '钕', take: '抽走钕', next: '下一种：钕', much: '稀土共约 0.5 克', works: { title: '来电话了', text: '马达在抖，喇叭在响。推动它们的，是两块含钕的磁铁。' }, gone: { title: '没有钕，它哑了', text: '画面还在闪，可是不响，也不抖。镜头也没法对焦，那里面同样是磁铁。' } },
+  in: { symbol: 'In', number: 49, name: '铟', take: '抽走铟', next: '下一种：铟', much: '约 5.5 毫克', works: { title: '划一下屏幕', text: '手指到哪，光跟到哪。屏幕上有一层又透明又导电的膜，里面有铟。' }, gone: { title: '没有铟，它不认手指', text: '画面好好的，怎么划都没反应。你试试。' } },
+  ir: { symbol: 'Ir', number: 77, name: '铱', take: '抽走铱', next: '下一种：铱', where: '只有极少一点', works: { title: '凑近看，全是小灯', text: '红、绿、蓝三种小灯拼出所有颜色。红的和绿的靠铱发光。' }, gone: { title: '没有铱，只剩蓝色', text: '红灯和绿灯一起灭了。蓝灯用的是别的材料，还亮着。' } },
+  li: { symbol: 'Li', number: 3, name: '锂', take: '抽走锂', next: '下一种：锂', much: '约 1 克', works: { title: '电量满格', text: '锂在电池两头来回跑，它一跑，电就流出来。' }, gone: { title: '没有锂，当场关机', text: '没有东西搬电了。电池还是那么大一块，只是不再是电池。' } },
+  co: { symbol: 'Co', number: 27, name: '钴', take: '抽走钴', next: '下一种：钴', much: '约 10 克', works: { title: '正在充电', text: '充电，就是让锂离开家。那个家的架子，是钴和氧搭的。' }, gone: { title: '没有钴，充不进电', text: '架子塌了，锂没地方住，插着线也停在 0%。不用钴的电池也有，装一样多的电，个头要大一些。' } },
+  ga: { symbol: 'Ga', number: 31, name: '镓', take: '抽走镓', next: '下一种：镓', much: '约 27 毫克', works: { title: '正在和基站说话', text: '基站常常在几百米外。两颗砷化镓做的小芯片，把手机的声音放大了喊出去。' }, gone: { title: '没有镓，喊不出去', text: '手机一切正常，只是没人听得见它。' } },
+  sn: { symbol: 'Sn', number: 50, name: '锡', take: '抽走锡', next: '下一种：锡', much: '约 0.6 克', works: { title: '每个零件都焊在板上', text: '几百个零件，比芝麻还小的居多，全靠一点点锡粘住。' }, gone: { title: '没有锡，零件全掉了', text: '每一颗都没坏，只是谁也连不上谁。' } },
+  k: { symbol: 'K', number: 19, name: '钾', take: '抽走钾', next: '下一种：钾', where: '只在玻璃表面薄薄一层', works: { title: '石子砸不坏它', text: '玻璃在滚烫的钾盐里泡过。大个的钾挤进表面，越挤越紧，磕一下也不裂。' }, gone: { title: '没有钾，一碰就碎', text: '同一块玻璃，同一颗石子。' } },
 }
 
 export const partIds = ['glass', 'touch', 'screen', 'frame', 'magnet', 'chip', 'board', 'battery', 'coil', 'back'] as const

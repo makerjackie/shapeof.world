@@ -3,7 +3,6 @@ import type { WorldExperience } from '../../types'
 export default {
   id: 'phone-elements',
   publication: 'public',
-  index: '249',
   title: '你的手机是石头变的',
   posterTitle: '你的手机是石头变的',
   poster: '/assets/posters/phone-elements.webp',

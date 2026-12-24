@@ -50,7 +50,7 @@ When a mine yields several metals, the rock is shared out by their price.
 | Tin | 2,231 | 0.6 g | 1.3 kg |
 | Silver | 22,378 | 0.05 g | 1.1 kg |
 | Nickel, gallium, palladium, aluminium, zinc and the rest | | | 1.9 kg |
-| Together | | | 40.8 kg |
+| Together | | | 40.7 kg |
 
 Rare earths, iridium and tungsten are left out: we found no figure of the same kind for them.
 Glass and plastic are left out too. Mines differ a lot, so the page says "about".
@@ -91,7 +91,7 @@ are substitutes: batteries without cobalt, other clear conductors, other emitter
 - The phone is our own design. The parts look and sit as they do in common phones; the gaps between the layers are made wider. The text on the battery names no maker.
 - Sub-pixels are drawn far larger than life when the eye goes close.
 - The streams of atoms, the rings of sound and radio, and the light under the finger are signs.
-- The heap is 383 stones with a total of 40.8 kg at 2.7 g per cubic centimetre. Colours follow the ore (pale quartz with rust for gold, green for copper, lilac for lithium, brown for tin) and are stronger than in nature. Most real ore is plain grey.
+- The heap is 383 stones with a total of 40.8 kg (the last stone tips it over) at 2.7 g per cubic centimetre. Colours follow the ore (pale quartz with rust for gold, green for copper, lilac for lithium, brown for tin) and are stronger than in nature. Most real ore is plain grey.
 - The 330 kg of gold ore is the same heap at twice the size: eight times the rock.
 - The quarry, the sky and the evening light are made up.
 

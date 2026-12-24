@@ -42,10 +42,10 @@ function coat(paint: T.IUniform<T.Texture | null>, loose: boolean): Coat {
       #endif`)
     s.fragmentShader = fragmentHead + s.fragmentShader.replace('#include <color_fragment>', /* glsl */`#include <color_fragment>
       float rim = edgeOf(); if (rim < 0.) discard;
-      vec3 paint = texture2D(uPaint, vSpot).rgb; if (vTone.g > .06 && vTone.r < .02) paint = malachite(vHere.xy); diffuseColor.rgb *= vTone.rgb * paint * uTint; float shade = vTone.a;`)
+      vec3 paint = texture2D(uPaint, vSpot).rgb; if (vTone.g > .06 && vTone.r < .02) paint = malachite(vHere.xy); diffuseColor.rgb *= vTone.rgb * paint * uTint; float shade = vTone.a, stone = vTone.g > .06 && vTone.r < .02 ? 1. : 0.;`)
       .replace('#include <roughnessmap_fragment>', 'float gold = clamp((paint.r - paint.b) * 2.4 - .8, 0., 1.); float roughnessFactor = mix(vLook.x, .24, gold);')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = max(vLook.y, gold);')
-      .replace('#include <aomap_fragment>', /* glsl */`reflectedLight.indirectDiffuse *= shade * shade; reflectedLight.indirectSpecular *= mix(shade, 1., .25) * shade; reflectedLight.directDiffuse *= mix(.4, 1., shade); reflectedLight.directSpecular *= shade;`)
+      .replace('#include <aomap_fragment>', /* glsl */`reflectedLight.indirectDiffuse *= shade * shade; reflectedLight.indirectSpecular *= mix(shade, 1., .25) * shade * mix(1., .45, stone); reflectedLight.directDiffuse *= mix(.4, 1., shade); reflectedLight.directSpecular *= shade;`)
       .replace('#include <emissivemap_fragment>', /* glsl */`totalEmissiveRadiance += vec3(1., .62, .26) * (uLit * (.10 + .55 * pow(1. - clamp(abs(dot(normalize(vNormal), normalize(vViewPosition))), 0., 1.), 2.)) + (uGone > 0. ? smoothstep(.09, 0., rim) * 6. : 0.));`)
   }
   return m

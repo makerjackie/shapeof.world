@@ -17,7 +17,7 @@ describe('phone elements', () => {
     expect(inCell.cobalt).toBeCloseTo(9.58, 1); expect(inCell.lithium).toBeCloseTo(1.13, 1)
   })
   it('counts the rock behind one phone', () => {
-    expect(rockAll).toBeCloseTo(40.8, 1); expect(rockFor('gold')).toBeCloseTo(19.2, 1); expect(rockFor('gold') / rockAll).toBeGreaterThan(0.45); expect(rockFor('gold') / rockAll).toBeLessThan(0.5)
+    expect(rockAll).toBeCloseTo(40.75, 1); expect(rockFor('gold')).toBeCloseTo(19.2, 1); expect(rockFor('gold') / rockAll).toBeGreaterThan(0.45); expect(rockFor('gold') / rockAll).toBeLessThan(0.5)
     expect(oreKg.reduce((a, b) => a + b, 0)).toBeCloseTo(rockAll, 9); for (const id of Object.keys(ROCK) as (keyof typeof ROCK)[]) if (id !== 'gold') expect(rockFor(id)).toBeLessThan(rockFor('gold'))
     // The stones in the picture were made from the same weights.
     const drawn = JSON.parse(readFileSync(join(import.meta.dirname, 'tools/rock-kg.json'), 'utf8')) as Record<string, number>
