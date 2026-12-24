@@ -84,7 +84,7 @@ export function CellMachines({ controls }: { controls: ExperienceControls }) {
   )
 
   /** Changing a letter runs that stretch again, so that the new amino acid is seen going in. */
-  function put(at: number, letter: Letter) { change({ letters: swap(ui.letters, at, letter) }); const f = theatre.current?.factory; if (f) { f.jump(Math.min(f.made, WEAK - 2)); f.playing = true } }
+  function put(at: number, letter: Letter) { change({ letters: swap(ui.letters, at, letter) }); const f = theatre.current?.factory; if (f) { f.jump(WEAK - 2); f.playing = true } }
   function makeView() {
     const { letters } = ui, what = outcome(letters), original = letters === WEAK_WORD, passed = seen.made >= WEAK, folded = seen.made >= FOLDED - 2, amino = tx(names[read(letters)]), now = wordAt(seen.made + 1), f = theatre.current?.factory
     const say = !original && (passed || seen.halted) ? outcomes[what] : folded ? { title: '折好了，就是那只脚', text: '没人来捏它，链子自己碰来碰去就折成了这样。后面还有七百颗，是脖子和长绳。整条 1,032 颗，三分钟造好。' } : { title: '读三个字母，接一颗', text: '彩带是信使 RNA，图纸的抄本。机器每读三个字母，就接上一颗氨基酸。红链子从隧道里钻出来，自己团成那只脚。' }
