@@ -1934,8 +1934,8 @@
     },
     "solar-system": {
       "question": {
-        "zh": "太阳系有多空旷？",
-        "en": "How empty is the Solar System?"
+        "zh": "离地球最近的是哪颗行星？",
+        "en": "Which planet is nearest to Earth?"
       },
       "hook": {
         "zh": "太阳和八颗行星按真实大小合影。逐颗飞近看地表、大气和光环，再把真实距离还给它们，用光速也飞不动；快进 8 年，数数谁离地球最近。",
