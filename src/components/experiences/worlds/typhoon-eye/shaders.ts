@@ -56,15 +56,27 @@ void main(){
   float fine = textureLod(uNoise, vec3(p/150.,.67),0.).g;
   // Spiral rain bands, tightening toward the wall.
   float angle = atan(-p.y, p.x), lr = log(max(r, 4.));
+  float organised = smoothstep(13.,36.,uWind);
   float warp = (textureLod(uNoise, vec3(p/330., .12), 0.).a-.5)*3.4;
   float arms = .5+.5*cos(3.*(angle + 3.5*lr) + warp);
   float arms2 = .5+.5*cos(5.*(angle + 3.1*lr) - warp*1.6 + 1.3);
   // A weak storm loses its solid shield: lone thunderstorm clusters, then only wisps.
-  float ragged = smoothstep(.40, .74, lump*.72 + fine*.34 + whole*.55 + (1.-whole)*(max(arms,arms2*.8)-.62)*.30*(1.-smoothstep(380.,560.,r)) - .12*(1.-whole)*smoothstep(60.,300.,r));
+  float arcs = (max(arms,arms2*.8)-.62)*(.02+.28*organised)*(1.-smoothstep(380.,560.,r));
+  float ragged = smoothstep(.40,.74,lump*.72 + fine*.34 + whole*.55
+    + (1.-whole)*(arcs-.12*smoothstep(60.,300.,r)));
   float loss = mix(1., mix(ragged, 1., whole), inner);
   float alive = mix(1., smoothstep(8., 26., uWind)*.65+.35, inner);
-  float cover = m.x * loss * alive;
+  // As the eyewall collapses, scattered cells replace the storm's
+  // organised bands. Carry their centres in the same wind as the atlas.
+  float scatter = textureLod(uNoise,vec3(p/110.,.41),0.).r;
+  float clumps = smoothstep(.35,.66,.54*lump+.46*scatter);
+  float loose = (1.-organised)*(1.-smoothstep(65.,175.,r));
+  float shield = smoothstep(12.,28.,uWind)*(1.-smoothstep(34.,55.,uWind));
+  float heart = (1.-smoothstep(10.,58.,r))*shield;
+  float cover = mix(mix(m.x*loss,clumps,loose),.86+.14*scatter,heart)*alive;
   float top = m.y * mix(1., mix(mix(.35,.8,ragged), 1., whole), inner) * mix(1., 1.04, smoothstep(76., 95., uWind)*inner);
+  top = mix(top,.20+.51*clumps,loose);
+  top = mix(top,.51+.21*scatter,heart);
   // Bend the infrared roof into the wind. Nearby cells can overshoot the
   // anvil and throw a shadow, but we keep the satellite footprint and eye.
   float innerCore = smoothstep(10., 21., r) * (1.-smoothstep(175.,360.,r));
@@ -82,7 +94,7 @@ void main(){
   top += (m.z*.093*cover*smoothstep(14.,25.,r) + upper*(rolls*.037+(ridge-.56)*.100+(.45-lump)*.054));
   top = min(.978,top);
   float cells = textureLod(uNoise,vec3(p/70.,.55),0.).r;
-  float bands = max(arms,arms2*.88)+(cells-.45)*.81;
+  float bands = mix(.42,max(arms,arms2*.88),organised)+(cells-.45)*.81;
   bands = smoothstep(.48,1.2,bands)*(1.-smoothstep(300.,520.,r))*mix(.35,1.,whole);
   // Torn stratocumulus below the inversion in the eye. Stretch the deck
   // around the rim and leave some windows onto the water.
@@ -131,7 +143,8 @@ float outline(vec3 p, Flow flow, float lump, out float h, out float top, out flo
   vec4 w = atlas(flow); float r = length(p.xz);
   float cover = w.x; top = w.y*18.;
   float grown = ss(14.,50.,uWind);
-  float core = 1.-ss(17., 35., r);
+  // A closed eye has a canopy over the centre, with no radial crease at r=0.
+  float core = (1.-ss(17.,35.,r))*grown*mix(ss(0.,14.,r),1.,uEye);
   // Buttresses flare with height. Shallow lobes and smaller turrets
   // travel with the vortex instead of forming a circular extrusion.
   float turn = atan(p.z,p.x);
