@@ -21,7 +21,7 @@ import { across, before, facing, fold, halfway, net, steps, unpack } from '../pr
 
 const here = dirname(fileURLToPath(import.meta.url))
 const cache = resolve(process.argv[2] ?? 'node_modules/.cache/pond-drop-pdb')
-const target = resolve(here, '../../../../../../public/assets/pond-drop/motor.bin.gz')
+const target = resolve(here, '../../../../../../public/assets/pond-drop/motor-v2.bin.gz')
 
 async function read(id) {
   const file = join(cache, `${id}.cif.gz`)

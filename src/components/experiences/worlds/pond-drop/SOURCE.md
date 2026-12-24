@@ -43,7 +43,7 @@
 
 ## 马达是组合出来的模型
 
-`public/assets/pond-drop/motor.bin.gz` 由 `tools/build-motor.mjs` 从蛋白质数据库的四份结构生成：
+`public/assets/pond-drop/motor-v2.bin.gz` 由 `tools/build-motor.mjs` 从蛋白质数据库的四份结构生成：
 
 - [8WO5](https://www.rcsb.org/structure/8WO5)：沙门氏菌的马达和挂钩，正转时。
 - [8WOE](https://www.rcsb.org/structure/8WOE)：同一台马达，倒转时，大轮上贴着信号蛋白 CheY。

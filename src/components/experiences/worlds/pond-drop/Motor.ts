@@ -290,7 +290,7 @@ export function createMotor(shared: Optics, detail: number) {
 
   let gone = false
   const status = { ready: false, failed: false }
-  const fetchParts = (prepare: (proteins: Group) => Promise<unknown>) => load('/assets/pond-drop/motor.bin.gz').then(async ({ slices, quantum, parts }) => {
+  const fetchParts = (prepare: (proteins: Group) => Promise<unknown>) => load('/assets/pond-drop/motor-v2.bin.gz').then(async ({ slices, quantum, parts }) => {
     if (gone) return
     const proteins = new Group()
     for (const part of parts) {

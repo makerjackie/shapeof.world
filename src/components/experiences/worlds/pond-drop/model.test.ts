@@ -156,7 +156,7 @@ it('shortens the tail of the virus enough to push its tube through the skin', ()
 })
 
 it('joins the hook to the filament with measured proteins and leaves no gap', () => {
-  const { parts, quantum } = unpack(new Uint8Array(gunzipSync(readFileSync('public/assets/pond-drop/motor.bin.gz'))))
+  const { parts, quantum } = unpack(new Uint8Array(gunzipSync(readFileSync('public/assets/pond-drop/motor-v2.bin.gz'))))
   /** The lowest and highest point of all copies. */
   const reach = (name: string) => {
     const { at, faces, moves } = parts.find(part => part.name === name)!, heights: number[] = [], turn = new Quaternion(), point = new Vector3()
@@ -175,7 +175,7 @@ it('joins the hook to the filament with measured proteins and leaves no gap', ()
 })
 
 it('unpacks the motor from its small file', () => {
-  const { slices, parts } = unpack(new Uint8Array(gunzipSync(readFileSync('public/assets/pond-drop/motor.bin.gz'))))
+  const { slices, parts } = unpack(new Uint8Array(gunzipSync(readFileSync('public/assets/pond-drop/motor-v2.bin.gz'))))
   expect(slices).toBe(ringSlices)
   for (const { at, index } of parts) {
     expect(index.length % 3).toBe(0)
