@@ -19,13 +19,13 @@ class Strip {
   private opening = false
   constructor(private t: Tools, private name: 'rise' | 'back', readonly lon: number, private sun: [number, number]) {}
   get ready() {
-    if (this.patch) return true; const { store } = this.t, data = store.bytes(`${this.name}.bin`), tint = store.picture(PICTURES.moon)
-    if (data && tint && !this.opening) { this.opening = true; void openTile(data).then(tile => { if (!store.closed) this.lay(tile, tint) }) } return !!this.patch
+    if (this.patch) return true; const { store } = this.t, data = store.bytes(`${this.name}.bin`), tint = store.picture(PICTURES.moon), fine = store.landMap(this.name)
+    if (data && tint && fine && !this.opening) { this.opening = true; void openTile(data).then(tile => { if (!store.closed) this.lay(tile, tint, fine) }) } return !!this.patch
   }
-  private lay(tile: Tile, tint: T.Texture) {
-    const R = 1737.4, l = this.light; l.uCentre.value.set(0, -R, 0); l.uPole.value.set(0, 0, -1); l.uSmall.value = this.t.store.craters; tint.wrapS = T.RepeatWrapping
+  private lay(tile: Tile, tint: T.Texture, fine: T.Texture) {
+    const R = 1737.4, l = this.light; l.uCentre.value.set(0, -R, 0); l.uPole.value.set(0, 0, -1); l.uSmall.value = this.t.store.craters; tint.wrapS = T.RepeatWrapping; fine.flipY = false; fine.colorSpace = T.NoColorSpace; fine.anisotropy = 16; fine.minFilter = T.LinearMipmapLinearFilter; fine.needsUpdate = true
     const wide = tile.w * tile.stepX, high = tile.h * tile.stepY, u0 = (this.lon - wide / 2 + 180) / 360, v0 = 0.5 + high / 360
-    this.patch = layGround(tile, l, lightTile(tile, (MOON_M * Math.PI) / 180, ...this.sun), this.t.store.light ? 3 : 2, (x, y, height, out) => { const a = (x - this.lon) * RAD, b = y * RAD, r = R + height / 1000; out.set(r * Math.cos(b) * Math.sin(a), r * Math.cos(b) * Math.cos(a) - R, -r * Math.sin(b)) }, [25, 15.8, 12.7, 0.8], { tint, tintBox: [-u0 / (wide / 360), v0 / (high / 180), wide / 360, -high / 180], edge: 0.12 })
+    this.patch = layGround(tile, l, lightTile(tile, (MOON_M * Math.PI) / 180, ...this.sun), this.t.store.light ? 3 : 2, (x, y, height, out) => { const a = (x - this.lon) * RAD, b = y * RAD, r = R + height / 1000; out.set(r * Math.cos(b) * Math.sin(a), r * Math.cos(b) * Math.cos(a) - R, -r * Math.sin(b)) }, [25, 15.8, 12.7, 0.8], { tint, tintBox: [-u0 / (wide / 360), v0 / (high / 180), wide / 360, -high / 180], fine, finePart: this.name === 'rise' ? [24 / 30, 8 / 15] : [1, 1], edge: 0.12 })
     this.scene.add(this.patch.mesh)
   }
   draw(near: Near, lon: number, lat: number, km: number, sun: T.Vector3) {
@@ -45,7 +45,7 @@ export class MoonAct implements Act {
   private rise: Strip
   private jet = thinFlame([0.62, 0.72, 1], 1.2, 30, 9, 0.9)
   private riseLon = 0
-  constructor(private t: Tools) { this.near = new Near(12, t.store.light ? 1024 : 2048); this.near.camera.far = 3000; this.near.scene.add(this.jet); this.back = new Strip(t, 'back', 177, [29, 270]); this.rise = new Strip(t, 'rise', 99, [73, 90]) }
+  constructor(private t: Tools) { this.near = new Near(12, t.store.light ? 1024 : 2048); this.near.camera.far = 3000; this.near.scene.add(this.jet); this.back = new Strip(t, 'back', 177, [29, 270]); this.rise = new Strip(t, 'rise', 93, [68, 90]) }
   get ready() { const { store } = this.t; return !!store.rocket && this.maps && this.rise.ready && this.back.ready }
   private get maps() { const { store, planets } = this.t, u = planets.uniforms, day = store.picture(PICTURES.day), clouds = store.cloudMap(), moon = store.picture(PICTURES.moon), shape = store.picture(PICTURES.shape); if (day && u.uDay.value !== day) planets.picture('uDay', day); if (clouds && u.uClouds.value !== clouds) planets.picture('uClouds', clouds); if (moon && u.uMoonMap.value !== moon) planets.picture('uMoonMap', moon); if (shape && u.uMoonShape.value !== shape) planets.picture('uMoonShape', shape); return !!moon && !!shape && !!day }
   /** Only the lunar module over the Moon with the Earth rising: the first picture of all. */
@@ -80,7 +80,7 @@ export class MoonAct implements Act {
     const dip = Math.acos(1737.4 / (1737.4 + km)), limb = west.clone().multiplyScalar(Math.cos(dip)).addScaledVector(up, -Math.sin(dip)), rise = limb.clone().cross(south).negate().normalize(); if (rise.dot(up) < 0) rise.negate()
     const earth = bodies.earth.clone().normalize(), across = earth.dot(south)
     if (alone) {
-      assemble(r, ['lm']); const lean = up.clone().multiplyScalar(0.86).addScaledVector(west, -0.42).addScaledVector(south, 0.26).normalize(); pose(r.root, lean, south.clone().multiplyScalar(0.85).addScaledVector(west, -0.5).applyAxisAngle(up, Math.sin(u * 0.16) * 0.12)); r.root.position.copy(lean).multiplyScalar(-(89.7))
+      assemble(r, ['lm']); r.legs(true); const lean = up.clone().multiplyScalar(0.86).addScaledVector(west, -0.42).addScaledVector(south, 0.26).normalize(); pose(r.root, lean, south.clone().multiplyScalar(0.85).addScaledVector(west, -0.5).applyAxisAngle(up, Math.sin(u * 0.16) * 0.12)); r.root.position.copy(lean).multiplyScalar(-(89.7))
       this.near.shift.set(n ? 0 : 0, n ? 0 : 0); const fov = n ? 13 : 15, dist = 62, look = limb.clone().addScaledVector(south, across + (n ? 0.0 : -0.018)).addScaledVector(rise, n ? -0.012 : -0.004).normalize(), at = look.clone().multiplyScalar(dist).addScaledVector(south, n ? -1.6 : -9.4).addScaledVector(rise, n ? -5.4 : -1.4), eye = at.clone().negate()
       r.root.position.add(vec(0, Math.sin(u * 0.35) * 0.25, 0)); this.look(eye, look, rise, fov, m, dist)
     } else {

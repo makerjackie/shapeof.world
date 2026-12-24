@@ -64,7 +64,7 @@ export const groundLight = (): GroundLight => ({ uSun: { value: new T.Vector3(1,
 
 /** Light on lunar soil: hardly dimmer toward the edge, brightest with the Sun behind you. */
 const soil = /* glsl */`
-uniform vec3 uSun, uCentre, uPole; uniform sampler2D uSmall, uMap, uTint, uShadow; uniform vec4 uCraft, uDust, uRepeat, uTintBox; uniform mat4 uShadowTo; uniform float uTime, uGain, uTinted, uCrisp, uEdge;
+uniform vec3 uSun, uCentre, uPole; uniform sampler2D uSmall, uMap, uTint, uFine, uShadow; uniform vec4 uCraft, uDust, uRepeat, uTintBox, uFineBox; uniform mat4 uShadowTo; uniform float uTime, uGain, uTinted, uCrisp, uEdge;
 varying vec3 vAt; varying vec2 vUv;
 float hashy(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float wavy(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hashy(i), hashy(i + vec2(1., 0.)), f.x), mix(hashy(i + vec2(0., 1.)), hashy(i + vec2(1.)), f.x), f.y); }
@@ -79,6 +79,7 @@ void main() {
   float sun = max(dot(n, uSun), 0.), look = max(dot(n, eye), .02), phase = dot(eye, uSun);
   vec3 base = vec3(.132, .127, .118);
   if (uTinted > 0.) { vec3 k = texture2D(uTint, (vUv - uTintBox.xy) * uTintBox.zw).rgb; base = k * k * (k * .3 + .7) * vec3(1., .97, .92); }
+  if (uFineBox.w > 0.) { vec2 at = (vUv - uFineBox.xy) * uFineBox.zw, in_ = smoothstep(vec2(0.), vec2(.02, .06), at) * smoothstep(vec2(1.), vec2(.98, .94), at); float k = texture2D(uFine, at).g * 2.; base *= mix(1., k * k * .5 + k * .5, in_.x * in_.y); tone = mix(1., tone, .6); }
   base *= tone;
   // Shadow of the ship, softer the longer it is.
   if (uCraft.w > 0.) { vec4 q = uShadowTo * vec4(vAt, 1.); vec2 at = q.xy * .5 + .5; if (all(greaterThan(at, vec2(0.))) && all(lessThan(at, vec2(1.)))) { float long_ = length(vAt - uCraft.xyz); lit *= 1. - textureLod(uShadow, at, clamp(log2(max(long_ * .0093 / .035, 1.)), 0., 7.)).r * uCraft.w; } }
@@ -100,11 +101,11 @@ export type GroundPatch = { mesh: T.Mesh<T.BufferGeometry, T.ShaderMaterial>; ti
  * `place` puts column, row and height into the scene. `thin` skips map points; `skip` leaves a hole for a finer patch.
  * `repeat`: how often the small craters repeat across and down, how much smaller the second set is, how strong they are.
  */
-export function layGround(tile: Tile, light: GroundLight, map: T.Texture, thin: number, place: (x: number, y: number, h: number, out: T.Vector3) => void, repeat: [number, number, number, number], options: { skip?: (x: number, y: number) => boolean; height?: (x: number, y: number, h: number) => number; tint?: T.Texture; tintBox?: [number, number, number, number]; crisp?: number; edge?: number } = {}): GroundPatch {
+export function layGround(tile: Tile, light: GroundLight, map: T.Texture, thin: number, place: (x: number, y: number, h: number, out: T.Vector3) => void, repeat: [number, number, number, number], options: { skip?: (x: number, y: number) => boolean; height?: (x: number, y: number, h: number) => number; tint?: T.Texture; tintBox?: [number, number, number, number]; fine?: T.Texture; /** Share of the tile the fine picture covers: from its west edge, and around its middle. */ finePart?: [number, number]; crisp?: number; edge?: number } = {}): GroundPatch {
   const nx = Math.floor((tile.w - 1) / thin) + 1, ny = Math.floor((tile.h - 1) / thin) + 1, at = new Float32Array(nx * ny * 3), uv = new Float32Array(nx * ny * 2), p = new T.Vector3(), corners: number[] = []
   for (let j = 0, k = 0; j < ny; j++) for (let i = 0; i < nx; i++, k++) { const x = tile.west + i * thin * tile.stepX, y = tile.north - j * thin * tile.stepY, h = tile.heights[j * thin * tile.w + i * thin]; place(x, y, options.height ? options.height(x, y, h) : h, p); at.set([p.x, p.y, p.z], k * 3); uv.set([(i * thin + 0.5) / tile.w, (j * thin + 0.5) / tile.h], k * 2) }
   for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) { if (options.skip?.(tile.west + (i + 0.5) * thin * tile.stepX, tile.north - (j + 0.5) * thin * tile.stepY)) continue; const a = j * nx + i; corners.push(a, a + nx, a + 1, a + 1, a + nx, a + nx + 1) }
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(at, 3)); g.setAttribute('uv', new T.BufferAttribute(uv, 2)); g.setIndex(new T.BufferAttribute(new Uint32Array(corners), 1)); g.computeBoundingSphere()
-  const material = new T.ShaderMaterial({ side: T.DoubleSide, uniforms: { ...light, uMap: { value: map }, uRepeat: { value: new T.Vector4(...repeat) }, uTint: { value: options.tint ?? map }, uTinted: { value: options.tint ? 1 : 0 }, uTintBox: { value: new T.Vector4(...(options.tintBox ?? [0, 0, 1, 1])) }, uCrisp: { value: options.crisp ?? 1 }, uEdge: { value: options.edge ?? 0 } }, ...(options.edge ? over : {}), vertexShader: 'varying vec3 vAt; varying vec2 vUv; void main() { vUv = uv; vec4 p = modelMatrix * vec4(position, 1.); vAt = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }', fragmentShader: `precision highp float; ${soil}` })
+  const material = new T.ShaderMaterial({ side: T.DoubleSide, uniforms: { ...light, uMap: { value: map }, uRepeat: { value: new T.Vector4(...repeat) }, uTint: { value: options.tint ?? map }, uTinted: { value: options.tint ? 1 : 0 }, uTintBox: { value: new T.Vector4(...(options.tintBox ?? [0, 0, 1, 1])) }, uFine: { value: options.fine ?? map }, uFineBox: { value: options.fine ? new T.Vector4(0, (1 - (options.finePart?.[1] ?? 1)) / 2, 1 / (options.finePart?.[0] ?? 1), 1 / (options.finePart?.[1] ?? 1)) : new T.Vector4() }, uCrisp: { value: options.crisp ?? 1 }, uEdge: { value: options.edge ?? 0 } }, ...(options.edge ? over : {}), vertexShader: 'varying vec3 vAt; varying vec2 vUv; void main() { vUv = uv; vec4 p = modelMatrix * vec4(position, 1.); vAt = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }', fragmentShader: `precision highp float; ${soil}` })
   return { mesh: new T.Mesh(g, material), tile }
 }

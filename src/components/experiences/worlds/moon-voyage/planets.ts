@@ -31,7 +31,7 @@ float wave(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
 const shader = (steps: number) => /* glsl */`
 precision highp float;
 varying vec2 vUv; ${lookGlsl} ${noise}
-uniform vec3 uEarth, uMoon, uSun; uniform mat3 uEarthTurn, uMoonTurn; uniform sampler2D uDay, uNight, uClouds, uPatch, uMoonMap, uMoonShape; uniform vec4 uBox; uniform float uPatchOn, uCorona, uGround, uNightGain, uMoonGain, uCloudTurn;
+uniform vec3 uEarth, uMoon, uSun; uniform mat3 uEarthTurn, uMoonTurn; uniform sampler2D uDay, uNight, uClouds, uPatch, uMoonMap, uMoonShape; uniform vec4 uBox; uniform float uPatchOn, uCorona, uGround, uNightGain, uMoonGain, uCloudTurn, uAir;
 const float PI = 3.14159265, RE = 6371., AIR = 100., RM = 1737.4;
 const vec3 BLUE = vec3(5.6e-3, 13.2e-3, 32.4e-3), OZONE = vec3(.75e-3, 2.1e-3, .1e-3); const float DUST = 3.4e-3;
 /** Entry and exit of a ball around c. */
@@ -115,9 +115,9 @@ void main() {
       float r = length(p), h = max(r - RE, 0.), a = exp(-h / 8.) * len, b = exp(-h / 1.4) * len, o = exp(-abs(h - 24.) / 9.) * len;
       vec3 step_ = BLUE * a + DUST * 1.1 * b + OZONE * o; vec3 lost = exp(-thick - step_ * .5) * sunlight(r, dot(p, uSun) / r); sum += lost * a; haze += lost * b; thick += step_;
     }
-    vec3 glow = (sum * BLUE * rayleigh + haze * DUST * mie) * 21.;
+    vec3 glow = (sum * BLUE * rayleigh + haze * DUST * mie) * uAir;
     // Light bounced a second time keeps the lit edge from going too dark.
-    glow += sum * BLUE * .42; vec3 through = exp(-thick);
+    glow += sum * BLUE * .02 * uAir; vec3 through = exp(-thick);
     c = behind * through + glow; alpha = max(alpha, 1. - dot(through, vec3(.333)));
   }
   gl_FragColor = vec4(c, alpha);
@@ -129,7 +129,7 @@ export class Planets {
   readonly uniforms = {
     ...lookUniforms(), uEarth: { value: new T.Vector3() }, uMoon: { value: new T.Vector3() }, uSun: { value: new T.Vector3() }, uEarthTurn: { value: new T.Matrix3() }, uMoonTurn: { value: new T.Matrix3() },
     uDay: { value: null as T.Texture | null }, uNight: { value: null as T.Texture | null }, uClouds: { value: null as T.Texture | null }, uPatch: { value: null as T.Texture | null }, uMoonMap: { value: null as T.Texture | null }, uMoonShape: { value: null as T.Texture | null },
-    uBox: { value: new T.Vector4(0, 0, 1, 1) }, uPatchOn: { value: 0 }, uCorona: { value: 0 }, uGround: { value: 0 }, uNightGain: { value: 1 }, uMoonGain: { value: 1 }, uCloudTurn: { value: 0 },
+    uBox: { value: new T.Vector4(0, 0, 1, 1) }, uPatchOn: { value: 0 }, uCorona: { value: 0 }, uGround: { value: 0 }, uNightGain: { value: 1 }, uMoonGain: { value: 1 }, uCloudTurn: { value: 0 }, uAir: { value: 9 },
   }
   /** How bright the stars are drawn. Beside sunlit things a camera hardly sees any. */
   starlight = 0

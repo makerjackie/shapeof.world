@@ -61,10 +61,10 @@ const j2 = (k: Kit, x: number, z: number, tall = 3.4) => { bell(k, looks.bell, 1
 /** Liquids inside, by colour. */
 export const fuels = { kerosene: 0xe08a24, oxygen: 0x5fa4dc, hydrogen: 0xdfeefb } as const
 type Fuel = keyof typeof fuels
-export type Rocket = { parts: Record<PartId, T.Group>; root: T.Group; petals: T.Group[]; dispose: () => void }
+export type Rocket = { parts: Record<PartId, T.Group>; root: T.Group; petals: T.Group[]; legs: (out: boolean) => void; dispose: () => void }
 
 /** `open`: the skin is cut away so the tanks show. */
-export function buildRocket(ship: T.Material, eagle: T.BufferGeometry | null, open: boolean): Rocket {
+export function buildRocket(ship: T.Material, eagle: T.BufferGeometry, folded: T.BufferGeometry, open: boolean): Rocket {
   const root = new T.Group(), made: { dispose: () => void }[] = [], parts = {} as Record<PartId, T.Group>, cut = 0.34, from = open ? -Math.PI * 0.12 : 0, sweep = open ? TAU * (1 - cut) : TAU
   const part = (id: PartId, y: number) => { const g = new T.Group(); g.position.y = y; g.name = id; root.add(g); parts[id] = g; return g }
   const skin = (g: T.Group, id: keyof typeof paints, line: readonly (readonly [number, number])[], tall: number, whole = false) => {
@@ -121,7 +121,7 @@ export function buildRocket(ship: T.Material, eagle: T.BufferGeometry | null, op
     for (let i = 0; i < 4; i++) { const hinge = new T.Group(), a = (i + 0.5) * 90 * RAD, r = mix(R3, RC, 1.9 / 8.54); hinge.position.set(Math.sin(a) * r, 1.9, Math.cos(a) * r); hinge.rotation.y = a; const inner = new T.Group(); inner.rotation.y = -a; inner.position.set(0, -1.9, -r).applyAxisAngle(vec(0, 1, 0), 0); const m = new T.LatheGeometry([new T.Vector2(r, 1.9), new T.Vector2(RC, 8.54)], 24, i * 90 * RAD, 90 * RAD), mat = new T.MeshStandardMaterial({ color: 0xe3e2dd, roughness: 0.55, side: T.DoubleSide }), mesh = new T.Mesh(m, mat); mesh.castShadow = mesh.receiveShadow = true; inner.add(mesh); hinge.add(inner); g.add(hinge); petals.push(hinge); made.push(m, mat) }
   }
 
-  g = part('lm', joints.shroud + 0.5); if (eagle) { const m = new T.Mesh(eagle, ship); m.castShadow = m.receiveShadow = true; g.add(m) }
+  g = part('lm', joints.shroud + 0.5); const eagles = [eagle, folded].map(e => { const m = new T.Mesh(e, ship); m.castShadow = m.receiveShadow = true; g.add(m); return m }), gear = (out: boolean) => { eagles[0].visible = out; eagles[1].visible = !out }; gear(false)
 
   g = part('sm', joints.sm); skin(g, 'sm', [[RC, 0], [RC, 3.94], [RC - 0.12, 4.05]], 3.94, true); k = new Kit(); k.turned(looks.grey, [[0.01, 0.02], [RC - 0.02, 0.01]], 40); k.turned(looks.grey, [[RC - 0.12, 4.05], [0.01, 4.1]], 40)
   bell(k, looks.brown, 1.24, 0.32, 2.75, put(0, -2.85, 0), 32, 0); k.turned(looks.blanket, [[0.34, -0.1], [1.5, 0]], 24)
@@ -139,7 +139,7 @@ export function buildRocket(ship: T.Material, eagle: T.BufferGeometry | null, op
   g = part('les', joints.les); k = new Kit(); if (!open) k.turned(looks.white, [[1.97, -3.05], [1.95, -2.6], [1.1, -0.9], [0.66, -0.2], [0.5, 0]], 40)
   const legs = [[1, 1], [1, -1], [-1, -1], [-1, 1]] as const; legs.forEach(([x, z], i) => { const a = vec(x * 0.52, -0.6, z * 0.52), b = vec(x * 0.3, 2.6, z * 0.3), [u, w] = legs[(i + 1) % 4]; k.rod(looks.white, a, b, 0.055); for (let j = 0; j < 3; j++) { const s = j / 3, t = (j + 1) / 3; k.rod(looks.white, a.clone().lerp(b, s), vec(u * 0.52, -0.6, w * 0.52).lerp(vec(u * 0.3, 2.6, w * 0.3), t), 0.035, 5) } })
   k.turned(looks.white, [[0.5, 2.5], [0.42, 3.1], [0.33, 3.3], [0.33, 7.7], [0.3, 8], [0.12, 8.9], [0.02, 9.2]], 24); k.turned(looks.black, [[0.335, 6.6], [0.335, 6.9]], 24); for (let i = 0; i < 4; i++) { const a = i * 90 * RAD; k.add(looks.dark, new T.CylinderGeometry(0.1, 0.24, 0.6, 12, 1, true), put(Math.cos(a) * 0.52, 2.55, Math.sin(a) * 0.52, Math.sin(a) * 0.6, 0, -Math.cos(a) * -0.6)) } join(g, k)
-  return { parts, root, petals, dispose: () => made.forEach(m => m.dispose()) }
+  return { parts, root, petals, legs: gear, dispose: () => made.forEach(m => m.dispose()) }
 }
 function tuple(m: T.Matrix4): [number, number, number] { const e = m.elements; return [e[12], e[13], e[14]] }
 
@@ -149,7 +149,7 @@ export function buildPad(ship: T.Material) {
   // Platform with a square hole under the engines.
   const wide = 24, deep = 20, hole = 7.6, h = 7.4; k.box(grey, wide - hole, h, deep * 2, -(wide + hole) / 2, top - h / 2, 0); k.box(grey, wide * 1.55 - hole, h, deep * 2, (wide * 1.55 + hole) / 2, top - h / 2, 0); k.box(grey, hole * 2, h, deep - hole, 0, top - h / 2, -(deep + hole) / 2); k.box(grey, hole * 2, h, deep - hole, 0, top - h / 2, (deep + hole) / 2)
   for (const [x, z] of [[1, 1], [1, -1], [-1, 1], [-1, -1]] as const) { k.box(looks.grey, 1.7, 4.6, 1.7, x * 5.5, top + 2, z * 5.5, 0, 0.785); k.box(looks.steel, 1.1, 1.2, 2.2, x * 4.9, top + 4.4, z * 4.9, 0, 0.785) }
-  for (let i = 0; i < 3; i++) k.box(looks.grey, 1.4, 5.4, 1.6, -7.2 + i * 1.2, top + 2.6, 3 - i * 3.1, 0, 0.2)
+  for (let i = 0; i < 3; i++) k.box(looks.grey, 1.4, 5.4, 1.6, 7.6, top + 2.6, 3.4 - i * 3.3, 0, 0.2)
   // Tower: 13 m square, standing 13 m from the rocket.
   const cx = 17.5, s = 6.1, floor = 6.1, n = 18, legs = [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const
   for (const [x, z] of legs) k.box(red, 0.62, floor * n, 0.62, cx + x * s, top + (floor * n) / 2, z * s)

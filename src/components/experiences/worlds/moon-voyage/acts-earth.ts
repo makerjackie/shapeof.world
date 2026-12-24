@@ -10,10 +10,12 @@ import { Fill } from './stage'
 import { overEarth, setBodies, shipAt, sunAt, type Spot } from './where'
 
 const ALL: PartId[] = ['s1', 'ring', 's2', 'cone', 's3', 'unit', 'shroud', 'lm', 'sm', 'cm', 'les']
+/** The lunar module is out of sight until the shroud opens. */
+const CLOSED = ALL.filter(x => x !== 'lm')
 /** Puts the ship back together, showing only these parts. */
 export function assemble(r: Rocket, show: readonly PartId[]) {
   for (const id of ALL) { const p = r.parts[id]; p.visible = show.includes(id); p.position.set(0, id === 'lm' ? joints.shroud + 0.5 : joints[id === 's1' ? 's1' : id], 0); p.quaternion.identity() }
-  r.petals.forEach((p, i) => { const a = (i + 0.5) * 90 * RAD; p.visible = true; p.rotation.set(0, a, 0); p.position.set(Math.sin(a) * 3, 1.9, Math.cos(a) * 3) }); r.root.position.set(0, 0, 0); r.root.quaternion.identity(); r.root.visible = true
+  r.petals.forEach((p, i) => { const a = (i + 0.5) * 90 * RAD; p.visible = true; p.rotation.set(0, a, 0); p.position.set(Math.sin(a) * 3, 1.9, Math.cos(a) * 3) }); r.root.position.set(0, 0, 0); r.root.quaternion.identity(); r.root.visible = true; r.legs(false)
 }
 
 /** Height of the rocket above the pad. */
@@ -23,6 +25,7 @@ export class PadAct implements Act {
   readonly near: Near
   private pad: ReturnType<typeof buildPad>
   private smoke: Smoke
+  private burst: Smoke
   private ice: ReturnType<typeof fallingIce>
   private fire = new T.PointLight(0xff8a3a, 0, 0, 1.4)
   private sky: Fill
@@ -34,39 +37,46 @@ export class PadAct implements Act {
     this.pad = buildPad(store.ship); scene.add(this.pad.root); this.pad.root.traverse(o => { o.castShadow = o.receiveShadow = true })
     const roll = dice(4), list: Puff[] = [], n = store.light ? 210 : 330
     // The pit throws the smoke out on two sides; some boils up around the platform.
-    for (let i = 0; i < n; i++) { const birth = -6.6 + (i / n) * 21 + roll() * 0.4, side = i % 2 ? 1 : -1, round = i % 5 === 0, a = roll() * 6.28, speed = mix(52, 96, roll()) * (birth < 1 ? 1 : 1.25); list.push(round ? { birth, life: 26, from: [Math.sin(a) * 15, -12, Math.cos(a) * 15], push: [Math.sin(a) * 26, 6 + roll() * 14, Math.cos(a) * 26], drag: 0.7, rise: 2.4 + roll() * 2, size: 5, grow: 6.5, thick: 0.85 } : { birth, life: 30, from: [(roll() - 0.5) * 16, -13, side * 23], push: [(roll() - 0.5) * 56, 5 + roll() * 24, side * speed], drag: 0.55, rise: 3 + roll() * 3.4, size: 6 + roll() * 3, grow: 8.5 + roll() * 3, thick: 0.95 }) }
+    for (let i = 0; i < n; i++) {
+      const birth = -6.4 + (i / n) * 21 + roll() * 0.4, side = i % 2 ? 1 : -1, round = i % 6 === 0, a = roll() * 6.28, speed = mix(70, 128, roll()) * (birth < 1 ? 1 : 1.2)
+      list.push(round ? { birth: birth + 4, life: 24, from: [Math.sin(a) * 16, -13, Math.cos(a) * 16], push: [Math.sin(a) * 34, 4 + roll() * 6, Math.cos(a) * 34], drag: 0.7, rise: 1.2 + roll(), size: 4, grow: 4.6, thick: 0.7 } : { birth, life: 30, from: [(roll() - 0.5) * 16, -13, side * 27], push: [(roll() - 0.5) * 40, 4 + roll() * 17, side * speed], drag: 0.52, rise: 1.6 + roll() * 2.2, size: 5 + roll() * 3, grow: 6 + roll() * 2.6, thick: 0.95 })
+    }
     this.smoke = new Smoke(list, store.puffs.texture, [0.88, 0.85, 0.81]); this.smoke.look.uSun.value.copy(this.sunWay); this.smoke.look.uSunlight.value.set(1.55, 1.45, 1.3); this.smoke.look.uSky.value.set(0.36, 0.44, 0.56); this.smoke.mesh.position.set(0, 0, 0); scene.add(this.smoke.mesh)
+    // The first breath of fire rolls up around the engines before the draught pulls it down.
+    const breath = Array.from({ length: 90 }, (_, i): Puff => { const a = roll() * 6.28, r = 3 + roll() * 3.4; return { birth: -6.7 + (i / 90) * 3.4 + roll() * 0.3, life: 0.9 + roll() * 0.9, from: [Math.sin(a) * r, -2.4, Math.cos(a) * r], push: [Math.sin(a) * 7, 5 + roll() * 9, Math.cos(a) * 7], drag: 1.6, rise: 1, size: 1.1 + roll(), grow: 2.4 + roll() * 1.4, thick: 0.8 } })
+    this.burst = new Smoke(breath, store.puffs.texture, [1, 1, 1]); this.burst.look.uGlow.value = 5; this.burst.mesh.renderOrder = 6; scene.add(this.burst.mesh)
     this.ice = fallingIce(store.light ? 900 : 1700); (this.ice.material as T.ShaderMaterial).uniforms.uSun.value.copy(this.sunWay); scene.add(this.ice); this.fire.position.set(0, -9, 0); scene.add(this.fire)
-    this.near.sun.intensity = 3.7; this.near.fill.color.set(0x9dbce6); this.near.fill.groundColor.set(0x8d8a78); this.near.fill.intensity = 1.15
-    scene.environment = store.surroundings('pad', [0.2, 0.36, 0.7], [0.75, 0.82, 0.9], [0.25, 0.25, 0.2], this.sunWay); scene.environmentIntensity = 0.55
+    this.near.sun.intensity = 3.3; this.near.fill.color.set(0x86aee6); this.near.fill.groundColor.set(0x7d7a68); this.near.fill.intensity = 0.8
+    scene.environment = store.surroundings('pad', [0.1, 0.22, 0.5], [0.5, 0.62, 0.78], [0.2, 0.2, 0.16], this.sunWay); scene.environmentIntensity = 0.5
     const g = new T.CircleGeometry(16000, 64); g.rotateX(-Math.PI / 2); const m = new T.ShaderMaterial({ uniforms: { uSun: { value: this.sunWay }, uFire: { value: 0 } }, vertexShader: 'varying vec3 vP; void main() { vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: /* glsl */`varying vec3 vP; uniform float uFire; float h(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); } float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h(i), h(i + vec2(1., 0.)), f.x), mix(h(i + vec2(0., 1.)), h(i + vec2(1.)), f.x), f.y); }
-void main() { vec2 p = vP.xz; float r = length(p), far = length(vP - cameraPosition), k = n(p / 210.) * .6 + n(p / 61.) * .3 + n(p / 17.) * .1; vec3 bush = mix(vec3(.035, .06, .022), vec3(.12, .13, .055), n(p / 9.) * .5 + n(p / 33.) * .5), water = vec3(.11, .19, .29); float shore = smoothstep(.5, .54, k + smoothstep(1500., 4200., p.y) * .4); vec3 c = mix(bush, water, shore * smoothstep(240., 330., r)); c = mix(vec3(.42, .40, .36) * (.85 + .3 * n(p * .4)), c, smoothstep(118., 126., max(abs(p.x), abs(p.y) * .8))); c += vec3(1., .42, .1) * uFire * exp(-r / 60.) * .5; c = mix(c, vec3(.70, .79, .88), 1. - exp(-far / 7200.)); gl_FragColor = vec4(c, 1.); }` })
+void main() { vec2 p = vP.xz; float r = length(p), far = length(vP - cameraPosition), k = n(p / 210.) * .6 + n(p / 61.) * .3 + n(p / 17.) * .1; vec3 bush = mix(vec3(.035, .06, .022), vec3(.12, .13, .055), n(p / 9.) * .5 + n(p / 33.) * .5), water = vec3(.11, .19, .29); float shore = smoothstep(.5, .54, k + smoothstep(1500., 4200., p.y) * .4); vec3 c = mix(bush, water, shore * smoothstep(240., 330., r)); c = mix(vec3(.42, .40, .36) * (.85 + .3 * n(p * .4)), c, smoothstep(118., 126., max(abs(p.x), abs(p.y) * .8))); c += vec3(1., .42, .1) * uFire * exp(-r / 60.) * .5; c = mix(c, vec3(.50, .64, .80), 1. - exp(-far / 7200.)); gl_FragColor = vec4(c, 1.); }` })
     this.groundMesh = new T.Mesh(g, m); this.groundMesh.position.y = -14.6; scene.add(this.groundMesh)
     this.sky = new Fill(/* glsl */`precision highp float; varying vec2 vUv; ${lookGlsl} uniform vec3 uSun; uniform sampler2D uGrain; float w(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return textureLod(uGrain, (i + f + .5) / 256., 0.).r; }
-void main() { vec3 d = rayAt(vUv); float y = max(d.y, 0.), s = max(dot(d, uSun), 0.); vec3 c = mix(vec3(.72, .81, .90), vec3(.13, .30, .62), pow(y, .52)); c += vec3(1., .9, .7) * (pow(s, 7.) * .16 + pow(s, 90.) * .5) + vec3(60.) * smoothstep(.99985, .99995, s);
-  vec2 p = d.xz / (y + .12) * 1.5; float v = 0., a = .5; vec2 q = p * vec2(1., 2.6); for (int i = 0; i < 5; i++) { v += a * w(q); q = mat2(1.7, .9, -.9, 1.7) * q + 3.1; a *= .52; } c = mix(c, vec3(.94, .95, .96) * 1.08, smoothstep(.44, .86, v) * .62 * smoothstep(0., .16, y)); gl_FragColor = vec4(c, 1.); }`, { ...this.look, uSun: { value: this.sunWay }, uGrain: { value: store.noise } })
+void main() { vec3 d = rayAt(vUv); float y = max(d.y, 0.), s = max(dot(d, uSun), 0.); vec3 c = mix(vec3(.52, .66, .82), vec3(.055, .165, .42), pow(y, .5)); c += vec3(1., .9, .7) * (pow(s, 7.) * .16 + pow(s, 90.) * .5) + vec3(60.) * smoothstep(.99985, .99995, s);
+  vec2 p = d.xz / (y + .12) * 1.5; float v = 0., a = .5; vec2 q = p * vec2(1., 2.6); for (int i = 0; i < 5; i++) { v += a * w(q); q = mat2(1.7, .9, -.9, 1.7) * q + 3.1; a *= .52; } c = mix(c, vec3(.90, .93, .97), smoothstep(.46, .9, v) * .5 * smoothstep(0., .16, y)); gl_FragColor = vec4(c, 1.); }`, { ...this.look, uSun: { value: this.sunWay }, uGrain: { value: store.noise } })
   }
   get ready() { return !!this.t.store.rocket }
   frame(m: Moment) {
     const { store, stage } = this.t, r = store.rocket; if (!r) return
     const { scene, camera } = this.near, t = m.get, up = lift(t), power = ease(-6.9, -4.2, t), flick = 0.93 + 0.07 * Math.sin(m.alive * 47) * Math.sin(m.alive * 31); stage.exposure = 0.95; stage.glowing = 1
-    assemble(r, ALL); if (r.root.parent !== scene) scene.add(r.root); if (store.flame.mesh.parent !== r.root) r.root.add(store.flame.mesh)
+    assemble(r, CLOSED); if (r.root.parent !== scene) scene.add(r.root); if (store.flame.mesh.parent !== r.root) r.root.add(store.flame.mesh)
     r.root.position.y = up; r.root.position.x = -Math.min(1.6, Math.max(0, t - 1.7) * 0.2)
     // Arms let go just before and at first motion, then swing clear.
     this.pad.arms.forEach((a, i) => { const go = [-12, -11, 0.2, 0.3, 0.5, 0.6, 0.8, 1, -20][i]; a.rotation.y = -ease(go, go + 4.4, t) * 1.9 })
-    const cut = m.at < 9.4 ? 0 : m.at < 16.6 ? 1 : 2, k = cut === 0 ? m.at / 9.4 : cut === 1 ? (m.at - 9.4) / 7.2 : (m.at - 16.6) / 7.4, n = m.narrow, shake = (cut === 0 ? 0.035 : cut === 1 ? 0.06 : 0) * power * (m.calm ? 0 : 1), jolt = vec(Math.sin(m.alive * 71) + Math.sin(m.alive * 43), Math.sin(m.alive * 83 + 1) + Math.sin(m.alive * 37), 0).multiplyScalar(shake)
-    this.near.shift.set(n ? 0 : cut === 2 ? 0.1 : 0.2, n ? -0.06 : 0)
-    if (cut === 0) { const e = ease(0, 1, k); this.near.aim(vec(mix(-19, -24, e), mix(-0.4, 1.5, e), mix(23.5, 29, e)).add(jolt), vec(0, mix(5.4, 8.5, e), 0), vec(0, 1, 0), n ? 46 : 52, m, 0.55) }
-    else if (cut === 1) this.near.aim(vec(-15.5, 47, 24).add(jolt), vec(0, mix(41, 34, ease(0, 1, k)), 0), vec(0, 1, 0), n ? 50 : 58, m, 0.5)
-    else { const y = up + 26; this.near.aim(vec(-330, -9, 540), vec(6, mix(y * 0.72 + 14, y * 0.8, k), 0), vec(0, 1, 0), n ? 30 : 27, m, 0.5) }
+    // Three views: under the engines, up at the frost, and from the side, where the fire shows between the two walls of smoke.
+    const cut = m.at < 9.4 ? 0 : m.at < 14.6 ? 1 : 2, k = cut === 0 ? m.at / 9.4 : cut === 1 ? (m.at - 9.4) / 5.2 : (m.at - 14.6) / 9.4, n = m.narrow, shake = (cut === 0 ? 0.03 : cut === 1 ? 0.06 : 0) * power * (m.calm ? 0 : 1), jolt = vec(Math.sin(m.alive * 71) + Math.sin(m.alive * 43), Math.sin(m.alive * 83 + 1) + Math.sin(m.alive * 37), 0).multiplyScalar(shake)
+    this.near.shift.set(n ? 0 : cut === 2 ? 0.06 : 0.2, n ? -0.06 : 0)
+    if (cut === 0) { const e = ease(0, 1, k); this.near.aim(vec(mix(-20, -25, e), mix(-0.2, 2.2, e), mix(9.5, 13, e)).add(jolt), vec(0, mix(3.4, 6.4, e), 0), vec(0, 1, 0), n ? 50 : 50, m, 0.55) }
+    else if (cut === 1) this.near.aim(vec(-24, 40, 14).add(jolt), vec(0, mix(41, 32, ease(0, 1, k)), 0), vec(0, 1, 0), n ? 50 : 56, m, 0.5)
+    else { const y = up + 26; this.near.aim(vec(-560, 4, 120), vec(0, mix(y * 0.62 + 22, y * 0.72 + 6, k), n ? 0 : -18), vec(0, 1, 0), n ? 30 : 27, m, 0.5) }
     camera.near = cut === 2 ? 4 : 0.5; this.near.lens()
-    const long = mix(15.5, 190, ease(4, 90, up)); store.flame.set(camera, m.alive, power * flick, Math.max(15.5, Math.min(long, up + 13 + long * ease(60, 160, up))), 1)
-    this.fire.position.set(0, up - 9, 0); this.fire.intensity = power * 900 * flick; this.near.light(this.sunWay, vec(0, cut === 0 ? 14 : cut === 1 ? 44 : up + 40, 0))
-    const s = this.smoke.look; s.uTime.value = t; s.uFire.value.set(0, up * 0.55 - 13, 0, power * 2.6 * flick); const ice = (this.ice.material as T.ShaderMaterial).uniforms; ice.uTime.value = t; ice.uFire.value = power * 2; ice.uGrowth.value = cut === 2 ? 0 : 1; ((this.groundMesh.material as T.ShaderMaterial).uniforms.uFire as T.IUniform<number>).value = power * ease(120, 0, up)
+    const long = mix(15.5, 170, ease(4, 80, up)); store.flame.set(camera, m.alive, power * flick, Math.max(15.5, Math.min(long, up + 13 + long * ease(60, 160, up))), ease(3, 30, up))
+    this.fire.position.set(0, up - 9, 0); this.fire.intensity = power * 900 * flick; this.near.light(this.sunWay, vec(0, cut === 0 ? 14 : cut === 1 ? 40 : up + 40, 0)); this.burst.look.uTime.value = t; this.burst.mesh.visible = t > -7 && t < 0
+    const s = this.smoke.look; s.uTime.value = t; s.uFire.value.set(0, up * 0.55 - 13, 0, power * 3.4 * flick); const ice = (this.ice.material as T.ShaderMaterial).uniforms; ice.uTime.value = t; ice.uFire.value = power * 2; ice.uGrowth.value = cut === 2 ? 0 : cut === 1 ? 0.7 : 1; ((this.groundMesh.material as T.ShaderMaterial).uniforms.uFire as T.IUniform<number>).value = power * ease(120, 0, up)
     setLook(this.look, camera, this.near.shift); this.sky.draw(stage.gl); this.near.draw(stage)
   }
   leave() { const f = this.t.store.flame.mesh; f.removeFromParent() }
-  dispose() { this.pad.dispose(); this.smoke.mesh.geometry.dispose(); this.smoke.mesh.material.dispose(); this.ice.geometry.dispose(); (this.ice.material as T.Material).dispose(); this.sky.dispose(); this.groundMesh.geometry.dispose(); (this.groundMesh.material as T.Material).dispose() }
+  dispose() { this.pad.dispose(); for (const s of [this.smoke, this.burst]) { s.mesh.geometry.dispose(); s.mesh.material.dispose() } this.ice.geometry.dispose(); (this.ice.material as T.Material).dispose(); this.sky.dispose(); this.groundMesh.geometry.dispose(); (this.groundMesh.material as T.Material).dispose() }
 }
 
 /** Scenes high above the Earth share the way they light the ship and draw the planet. */
@@ -106,7 +116,7 @@ export class StageAct extends SpaceAct {
   frame(m: Moment) {
     const { store, planets } = this.t, r = store.rocket; if (!r) return
     this.patch('florida'); const t = m.get, second = m.at >= 9.5, e = t - 162.3, p = this.track(t), climb = 19 * RAD, ahead = p.east.clone().multiplyScalar(Math.sin(75.4 * RAD)).addScaledVector(p.north, Math.cos(75.4 * RAD)), nose = ahead.clone().multiplyScalar(Math.cos(climb)).addScaledVector(p.up, Math.sin(climb)).normalize(), side = ahead.clone().cross(p.up)
-    this.space(m, p.at, p.up); assemble(r, second && t > 197.9 + 1.6 ? ALL.filter(x => x !== 's1' && x !== 'les') : second ? ALL.filter(x => x !== 's1') : ALL); seat(r, this.near.scene); pose(r.root, nose, p.up); const middle = joints.s2; r.root.position.copy(nose).multiplyScalar(-middle)
+    this.space(m, p.at, p.up); assemble(r, second && t > 197.9 + 1.6 ? CLOSED.filter(x => x !== 's1' && x !== 'les') : second ? CLOSED.filter(x => x !== 's1') : CLOSED); seat(r, this.near.scene); pose(r.root, nose, p.up); const middle = joints.s2; r.root.position.copy(nose).multiplyScalar(-middle)
     const gone = e > 0 ? 1.6 * e + 5.2 * e * e : 0; r.parts.s1.position.y = -gone; r.parts.s1.rotation.set(0.012 * Math.max(0, e) ** 1.5, 0, 0.018 * Math.max(0, e) ** 1.5)
     const f = t - 192.3, ring = f > 0 ? 1.2 * f + 4.6 * f * f : 0; r.parts.ring.position.y = joints.ring - ring; r.parts.ring.rotation.set(0.02 * Math.max(0, f), 0, 0.03 * Math.max(0, f))
     const k = t - 197.9, away = k > 0 ? 2 * k + 45 * k * k : 0; r.parts.les.position.y = joints.les + away; this.tower.visible = second && k > -0.05 && k < 2; (this.tower.material as T.ShaderMaterial).uniforms.uPower.value = 1
@@ -129,12 +139,14 @@ export class StageAct extends SpaceAct {
 export function parking(get: number) { const u = (90 + (get - 699) * (360 / (88.2 * 60))) * RAD, tilt = 32.52 * RAD, lat = Math.asin(Math.sin(tilt) * Math.sin(u)) / RAD, lon = -53.4 - 90 + Math.atan2(Math.cos(tilt) * Math.sin(u), Math.cos(u)) / RAD - ((get - 699) * 15.041) / 3600; return { lat, lon } }
 const STACK: PartId[] = ['s3', 'unit', 'shroud', 'lm', 'sm', 'cm']
 
+const SHUT = STACK.filter(x => x !== 'lm')
+
 export class OrbitAct extends SpaceAct {
   get ready() { return super.ready && this.patch('canary') }
   frame(m: Moment) {
     const { store } = this.t, r = store.rocket; if (!r) return
     this.patch('canary'); const now = parking(m.get), next = parking(m.get + 5), p = overEarth(m.get, now.lat, now.lon, 186), q = overEarth(m.get, next.lat, next.lon, 186), ahead = q.at.clone().sub(p.at).normalize(), side = ahead.clone().cross(p.up).normalize()
-    this.space(m, p.at, p.up); assemble(r, STACK); seat(r, this.near.scene); pose(r.root, ahead, side); r.root.position.copy(ahead).multiplyScalar(-(joints.s3 + 15))
+    this.space(m, p.at, p.up); assemble(r, SHUT); seat(r, this.near.scene); pose(r.root, ahead, side); r.root.position.copy(ahead).multiplyScalar(-(joints.s3 + 15))
     const u = m.at / 15, n = m.narrow; this.near.shift.set(n ? 0 : 0.16, n ? 0.02 : 0.02)
     this.near.aim(ahead.clone().multiplyScalar(mix(-38, -27, u)).addScaledVector(side, mix(-17, -30, u)).addScaledVector(p.up, mix(19, 14, u)), ahead.clone().multiplyScalar(5).addScaledVector(p.up, -3), p.up, 46, m); this.sky(); this.near.draw(this.t.stage)
   }
@@ -150,7 +162,7 @@ export class BurnAct extends SpaceAct {
       // From night into sunrise over the Pacific.
       const at = (t: number) => { const f = [[h(2, 44, 16), 5.04, 172.55, 196], [h(2, 47, 10), 7.2, 183.3, 226], [h(2, 50, 3), 9.52, 194.39, 321], [h(2, 50, 13), 9.98, 195.16, 334], [h(2, 51), 12.1, 199, 420]]; return overEarth(t, glide(f, t, 1), glide(f, t, 2), glide(f, t, 3)) }
       const p = at(m.get), ahead = at(m.get + 4).at.sub(p.at).normalize(), side = ahead.clone().cross(p.up).normalize(); this.space(m, p.at, p.up); const lit = sunlit(p.at, this.t.bodies.sun); this.near.sun.intensity = 4.1 * lit; this.near.sun.color.setRGB(1, mix(0.45, 0.96, lit), mix(0.2, 0.9, lit)); this.near.fill.intensity += 0.12
-      assemble(r, STACK); pose(r.root, ahead, side); r.root.position.copy(ahead).multiplyScalar(-(joints.s3 + 12)); this.jet.visible = true; this.jet.quaternion.copy(r.root.quaternion); this.jet.position.copy(ahead).multiplyScalar(-15.6); const j = (this.jet.material as T.ShaderMaterial).uniforms; j.uPower.value = m.get < h(2, 50, 3) ? 1 : 0; j.uTime.value = m.alive
+      assemble(r, SHUT); pose(r.root, ahead, side); r.root.position.copy(ahead).multiplyScalar(-(joints.s3 + 12)); this.jet.visible = true; this.jet.quaternion.copy(r.root.quaternion); this.jet.position.copy(ahead).multiplyScalar(-15.6); const j = (this.jet.material as T.ShaderMaterial).uniforms; j.uPower.value = m.get < h(2, 50, 3) ? 1 : 0; j.uTime.value = m.alive
       this.near.shift.set(n ? 0 : 0.15, n ? -0.02 : -0.05); this.near.aim(ahead.clone().multiplyScalar(mix(-46, -40, u)).addScaledVector(side, mix(13, 19, u)).addScaledVector(p.up, mix(7, 10, u)), ahead.clone().multiplyScalar(2), p.up, 48, m); planets.starlight = 0.5 * (1 - lit); planets.uniforms.uNightGain.value = 1.3
     } else {
       // Turning round to fetch the lunar module.

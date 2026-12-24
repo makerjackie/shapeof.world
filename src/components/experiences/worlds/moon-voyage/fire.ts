@@ -16,9 +16,9 @@ export class Flame {
   readonly mesh: T.Mesh<T.BufferGeometry, T.ShaderMaterial>
   constructor(noise: T.Texture, light: boolean) {
     const g = new T.CylinderGeometry(1, 1, 1, 20, 1); g.translate(0, -0.5, 0)
-    this.mesh = new T.Mesh(g, new T.ShaderMaterial({ side: T.BackSide, ...over, depthWrite: false, uniforms: { uGrain: { value: noise }, uTime: { value: 0 }, uPower: { value: 1 }, uLong: { value: 120 }, uWide: { value: 12 }, uEye: { value: vec() }, uHeat: { value: 1 } },
+    this.mesh = new T.Mesh(g, new T.ShaderMaterial({ side: T.BackSide, ...over, depthWrite: false, uniforms: { uGrain: { value: noise }, uTime: { value: 0 }, uPower: { value: 1 }, uLong: { value: 120 }, uWide: { value: 12 }, uEye: { value: vec() }, uHeat: { value: 1 }, uCollar: { value: 1 } },
       vertexShader: 'varying vec3 vAt; uniform float uLong, uWide; void main() { vAt = position * vec3(uWide, uLong, uWide); gl_Position = projectionMatrix * modelViewMatrix * vec4(vAt, 1.); }',
-      fragmentShader: /* glsl */`precision highp float; varying vec3 vAt; uniform vec3 uEye; uniform float uTime, uPower, uLong, uWide, uHeat; ${cloud3}
+      fragmentShader: /* glsl */`precision highp float; varying vec3 vAt; uniform vec3 uEye; uniform float uTime, uPower, uLong, uWide, uHeat, uCollar; ${cloud3}
 void main() {
   vec3 d = normalize(vAt - uEye); float a = dot(d.xz, d.xz), b = dot(uEye.xz, d.xz), c = dot(uEye.xz, uEye.xz) - uWide * uWide, h = b * b - a * c; if (h < 0.) discard; h = sqrt(h);
   vec2 y = (vec2(0., -uLong) - uEye.y) / d.y; float t0 = max(max((-b - h) / a, min(y.x, y.y)), 0.), t1 = min((-b + h) / a, max(y.x, y.y)); if (t1 <= t0) discard;
@@ -30,7 +30,7 @@ void main() {
     vec2 m = abs(p.xz) - 3.27; float jet = min(length(m), r), join = smoothstep(5., 26., s), size = 1.62 + s * .075 + (w - .5) * .5 * smoothstep(1., 9., s);
     float near = smoothstep(size, size * .55, jet), wide_ = 5.2 + s * .055 + (w2 - .5) * s * .13 + (w - .5) * 2.2, far = smoothstep(wide_, wide_ * .45, r);
     float body = mix(near, far, join) * smoothstep(uLong, uLong * .35, s) * uPower; if (body < .004) continue;
-    float collar = smoothstep(2.2, 8.5, s + (w - .5) * 4.), hot = clamp(body * (.55 + .8 * w) - .12 * smoothstep(20., 110., s), 0., 1.4);
+    float collar = smoothstep(2.2 * uCollar - .6, 8.5 * uCollar + .3, s + (w - .5) * 4. * uCollar), hot = clamp(body * (.55 + .8 * w) - .12 * smoothstep(20., 110., s), 0., 1.4);
     vec3 fire = mix(vec3(.95, .13, .015), vec3(1., .42, .075), smoothstep(.12, .55, hot)); fire = mix(fire, vec3(1., .8, .44), smoothstep(.55, 1.15, hot));
     fire *= mix(.5, 13., collar) * (.25 + hot * hot) * mix(1., .55, smoothstep(30., 150., s)) * uHeat; float thick = body * mix(.1, .34, collar) * mix(1., .4, join) * len; float part = 1. - exp(-thick);
     sum += fire * part * clear; clear *= 1. - part; if (clear < .02) break;
@@ -38,7 +38,7 @@ void main() {
   gl_FragColor = vec4(sum, 1. - clear);
 }` })); this.mesh.frustumCulled = false
   }
-  set(camera: T.Camera, time: number, power: number, long: number, heat = 1) { const u = this.mesh.material.uniforms; this.mesh.visible = power > 0.01; this.mesh.updateWorldMatrix(true, false); u.uEye.value.copy(camera.position).applyMatrix4(this.mesh.matrixWorld.clone().invert()); u.uTime.value = time; u.uPower.value = power; u.uLong.value = long; u.uWide.value = 8 + long * 0.13; u.uHeat.value = heat }
+  set(camera: T.Camera, time: number, power: number, long: number, collar = 1, heat = 1) { const u = this.mesh.material.uniforms; this.mesh.visible = power > 0.01; this.mesh.updateWorldMatrix(true, false); u.uEye.value.copy(camera.position).applyMatrix4(this.mesh.matrixWorld.clone().invert()); u.uTime.value = time; u.uPower.value = power; u.uLong.value = long; u.uWide.value = 8 + long * 0.13; u.uHeat.value = heat; u.uCollar.value = collar }
 }
 
 /** Exhaust in empty space: hardly visible, spreading at once. Points along -y. */
@@ -46,7 +46,7 @@ export function thinFlame(tint: [number, number, number], exit: number, long: nu
   const g = new T.CylinderGeometry(1, 1, 1, 40, 24, true); g.translate(0, -0.5, 0)
   const m = new T.ShaderMaterial({ side: T.DoubleSide, transparent: true, blending: T.AdditiveBlending, depthWrite: false, uniforms: { uTint: { value: new T.Color(...tint) }, uPower: { value: 0 }, uTime: { value: 0 }, uShape: { value: new T.Vector4(exit, long, spread, strength) } },
     vertexShader: 'uniform vec4 uShape; varying float vDown; varying vec3 vNormal2, vEye; void main() { float s = -position.y; vDown = s; float r = uShape.x + pow(s, .8) * uShape.z; vec3 p = vec3(position.x * r, position.y * uShape.y, position.z * r); vec4 q = modelViewMatrix * vec4(p, 1.); vNormal2 = normalMatrix * vec3(position.x, .2, position.z); vEye = -q.xyz; gl_Position = projectionMatrix * q; }',
-    fragmentShader: 'uniform vec3 uTint; uniform float uPower, uTime; uniform vec4 uShape; varying float vDown; varying vec3 vNormal2, vEye; void main() { float face = abs(dot(normalize(vNormal2), normalize(vEye))); float f = pow(face, 1.6) * (exp(-vDown * 9.) * 2.6 + exp(-vDown * 2.6) * .5) * smoothstep(1., .7, vDown) * (.94 + .06 * sin(uTime * 61. + vDown * 30.)); gl_FragColor = vec4(uTint * f * uPower * uShape.w, 1.); }' })
+    fragmentShader: 'uniform vec3 uTint; uniform float uPower, uTime; uniform vec4 uShape; varying float vDown; varying vec3 vNormal2, vEye; void main() { float face = abs(dot(normalize(vNormal2), normalize(vEye))); float f = pow(face, 2.4) * (exp(-vDown * 26.) * 2.4 + exp(-vDown * 7.) * .5 + exp(-vDown * 2.6) * .07) * smoothstep(1., .5, vDown) * smoothstep(0., .012, vDown) * (.94 + .06 * sin(uTime * 61. + vDown * 30.)); gl_FragColor = vec4(uTint * f * uPower * uShape.w, 1.); }' })
   const mesh = new T.Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = 5; return mesh
 }
 
@@ -69,15 +69,15 @@ export class Smoke {
     const g = new T.InstancedBufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]); const n = list.length, roll = dice(21)
     const put = (name: string, size: number, fill: (p: Puff, i: number) => number[]) => g.setAttribute(name, new T.InstancedBufferAttribute(Float32Array.from(list.flatMap(fill)), size))
     put('aFrom', 4, p => [...p.from, p.birth]); put('aPush', 4, p => [...p.push, p.drag]); put('aBody', 4, p => [p.size, p.grow, p.life, p.thick]); put('aOdd', 4, p => [Math.floor(roll() * 4), roll() * 6.28, (roll() - 0.5) * 0.5, p.rise]); g.instanceCount = n
-    this.mesh = new T.Mesh(g, new T.ShaderMaterial({ ...over, depthWrite: false, side: T.DoubleSide, uniforms: { uMap: { value: map }, uTime: { value: 0 }, uTint: { value: new T.Color(...tint) }, uSun: { value: vec(0, 1, 0) }, uSunlight: { value: new T.Color(1, 1, 1) }, uSky: { value: new T.Color(0.3, 0.4, 0.55) }, uFire: { value: new T.Vector4(0, 0, 0, 0) }, uFade: { value: 1 } },
+    this.mesh = new T.Mesh(g, new T.ShaderMaterial({ ...over, depthWrite: false, side: T.DoubleSide, uniforms: { uMap: { value: map }, uTime: { value: 0 }, uTint: { value: new T.Color(...tint) }, uSun: { value: vec(0, 1, 0) }, uSunlight: { value: new T.Color(1, 1, 1) }, uSky: { value: new T.Color(0.3, 0.4, 0.55) }, uFire: { value: new T.Vector4(0, 0, 0, 0) }, uFade: { value: 1 }, uGlow: { value: 0 } },
       vertexShader: /* glsl */`attribute vec4 aFrom, aPush, aBody, aOdd; uniform float uTime; varying vec2 vUv; varying vec4 vLook; varying vec3 vRight, vUp, vAt;
 void main() { float age = uTime - aFrom.w, k = aPush.w, on = step(0., age) * step(age, aBody.z); vec3 p = aFrom.xyz + aPush.xyz * (1. - exp(-k * max(age, 0.))) / k; p.y = max(p.y + aOdd.w * max(age, 0.) * smoothstep(0., 3., age), 0.);
   float size = (aBody.x + aBody.y * sqrt(max(age, 0.))) * on, turn = aOdd.y + aOdd.z * age, c = cos(turn), s = sin(turn); p.y += size * .25; vec3 r = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]), u = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
   vRight = r * c + u * s; vUp = u * c - r * s; vAt = p + (vRight * position.x + vUp * position.y) * size; vUv = vec2((aOdd.x + position.x * .5 + .5) / 4., position.y * .5 + .5); vLook = vec4(aBody.w * smoothstep(0., .35, age) * smoothstep(aBody.z, aBody.z * .45, age), age, size, 0.); gl_Position = projectionMatrix * viewMatrix * vec4(vAt, 1.); if (on < .5) gl_Position = vec4(2., 2., 2., 1.); }`,
-      fragmentShader: /* glsl */`uniform sampler2D uMap; uniform vec3 uTint, uSun, uSunlight, uSky; uniform vec4 uFire; uniform float uFade; varying vec2 vUv; varying vec4 vLook; varying vec3 vRight, vUp, vAt;
-void main() { vec4 m = texture2D(uMap, vUv); float a = m.a * vLook.x * uFade; if (a < .004) discard; vec3 back = normalize(cross(vRight, vUp)), l = vec3(dot(uSun, vRight), dot(uSun, vUp), dot(uSun, back)); vec3 w = l * l;
+      fragmentShader: /* glsl */`uniform sampler2D uMap; uniform vec3 uTint, uSun, uSunlight, uSky; uniform vec4 uFire; uniform float uFade, uGlow; varying vec2 vUv; varying vec4 vLook; varying vec3 vRight, vUp, vAt;
+void main() { vec4 m = texture2D(uMap, vUv); float a = m.a * vLook.x * uFade * smoothstep(6., 60., length(vAt - cameraPosition)); if (a < .004) discard; vec3 back = normalize(cross(vRight, vUp)), l = vec3(dot(uSun, vRight), dot(uSun, vUp), dot(uSun, back)); vec3 w = l * l;
   float sun = w.x * (l.x > 0. ? m.r : 1. - m.r) + w.y * (l.y > 0. ? m.g : 1. - m.g) + w.z * (l.z > 0. ? m.b : .32); float high = m.g; vec3 toFire = uFire.xyz - vAt; float f = uFire.w / (1. + dot(toFire, toFire) * .0011);
-  vec3 c = uTint * (uSunlight * sun * sun * 1.3 + uSky * (.55 + .55 * high)) + vec3(1., .42, .12) * f * (.35 + .9 * (1. - m.g)); gl_FragColor = vec4(c * a, a); }` })); this.mesh.frustumCulled = false; this.mesh.renderOrder = 4
+  vec3 c = uTint * (uSunlight * sun * sun * 1.3 + uSky * (.55 + .55 * high)) + vec3(1., .42, .12) * f * (.35 + .9 * (1. - m.g)); if (uGlow > 0.) { float hot = m.b * m.b * smoothstep(1.6, .1, vLook.y); c = mix(vec3(.62, .06, .006), vec3(1.7, .56, .07), hot) * uGlow * (.3 + 1.7 * hot); } gl_FragColor = vec4(c * a, a * (uGlow > 0. ? .92 : 1.)); }` })); this.mesh.frustumCulled = false; this.mesh.renderOrder = 4
   }
   get look() { return this.mesh.material.uniforms }
 }

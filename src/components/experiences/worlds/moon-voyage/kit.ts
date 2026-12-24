@@ -75,3 +75,15 @@ export async function openEagle(data: ArrayBuffer): Promise<T.BufferGeometry> {
   for (let i = 0; i < nf; i++) index.set([f16[i], f16[nf + i], f16[2 * nf + i]], i * 3)
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(at, 3)); g.setAttribute('normal', new T.BufferAttribute(nor, 3)); g.setAttribute('color', new T.BufferAttribute(tint, 3)); g.setAttribute('aSkin', new T.BufferAttribute(skin, 3)); g.setIndex(new T.BufferAttribute(index, 1)); return g
 }
+
+/** Eagle with its legs folded, as it rode inside the rocket and all the way to the Moon. Each leg turns about its knee. */
+export function foldLegs(open: T.BufferGeometry) {
+  const g = open.clone(), p = g.attributes.position as T.BufferAttribute, n = g.attributes.normal as T.BufferAttribute, knee = 2.95, high = 2.8
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), alongX = Math.abs(x) > Math.abs(z), out = Math.max(Math.abs(x), Math.abs(z)), across = Math.min(Math.abs(x), Math.abs(z)); if (out < 2.2 || y > 3.05 || across > 1.35) continue
+    const k = Math.min(1, Math.max(0, (out - 2.2) / 0.75)), a = 0.72 * k * k * (3 - 2 * k), c = Math.cos(a), s = Math.sin(a), sign = Math.sign(alongX ? x : z), dx = out - knee, dy = y - high, far = knee + dx * c + dy * s, up = high + dy * c - dx * s
+    if (alongX) p.setX(i, sign * far); else p.setZ(i, sign * far); p.setY(i, up)
+    const no = (alongX ? n.getX(i) : n.getZ(i)) * sign, ny = n.getY(i), nf = (no * c + ny * s) * sign; if (alongX) n.setX(i, nf); else n.setZ(i, nf); n.setY(i, ny * c - no * s)
+  }
+  return g
+}

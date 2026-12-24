@@ -2,7 +2,7 @@
 import * as T from 'three'
 import { billows, Flame, grain } from './fire'
 import { smallCraters } from './ground'
-import { openEagle, shipMaterial } from './kit'
+import { foldLegs, openEagle, shipMaterial } from './kit'
 import { clamp, RAD, vec } from './math'
 import type { Bodies, Planets } from './planets'
 import { buildRocket, type Rocket } from './rocket'
@@ -48,10 +48,13 @@ export class Store {
   bytes(name: string, url = far(name)) { return this.fetched(`b:${name}`, () => fetch(url).then(a => a.ok ? a.arrayBuffer() : Promise.reject(new Error(url)))) }
   picture(url: string) { return this.fetched(`p:${url}`, () => new T.TextureLoader().loadAsync(url)) }
   cloudMap() { return this.picture(this.light ? '/assets/earth-spin-orbit/clouds-nasa-2k.webp' : far('clouds.webp')) }
+  landMap(name: 'rise' | 'back') { return this.picture(far(`${name}-land.webp`)) }
   patchMap(name: 'florida' | 'canary') { return this.picture(far(`${name}.webp`)) }
   get eagle() { return this.fetched('eagle', () => fetch(this.files.eagle).then(a => a.arrayBuffer()).then(openEagle)) }
-  get rocket(): Rocket | undefined { const e = this.eagle; return e && this.once('rocket', () => buildRocket(this.ship, e, false)) }
-  get openRocket(): Rocket | undefined { const e = this.eagle; return e && this.once('open', () => buildRocket(this.ship, e, true)) }
+  /** Ready to be flown: legs folded. */
+  get folded() { const e = this.eagle; return e && this.once('folded', () => foldLegs(e)) }
+  get rocket(): Rocket | undefined { const e = this.eagle; return e && this.once('rocket', () => buildRocket(this.ship, e, this.folded!, false)) }
+  get openRocket(): Rocket | undefined { const e = this.eagle; return e && this.once('open', () => buildRocket(this.ship, e, this.folded!, true)) }
   get puffs() { return this.once('puffs', () => billows(this.stage.gl, this.noise)) }
   get craters() { return this.once('craters', () => smallCraters(this.light ? 512 : 1024)) }
   get flame() { return this.once('flame', () => new Flame(this.noise, this.light)) }
