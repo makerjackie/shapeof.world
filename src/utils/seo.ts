@@ -1,3 +1,8 @@
+import { AUTHOR_X_HANDLE } from '~/lib/contact'
+
+/** Page name first, then the site, as search results and shared links show it. */
+export const siteTitle = (title: string, locale: 'en' | 'zh') => `${title} — ${locale === 'zh' ? '世界的形状' : 'Shape of the World'}`
+
 export const seo = ({
   title,
   description,
@@ -26,8 +31,9 @@ export const seo = ({
     { name: 'twitter:title', content: title },
     { name: 'twitter:description', content: description },
     { name: 'twitter:card', content: 'summary_large_image' },
+    { name: 'twitter:site', content: AUTHOR_X_HANDLE },
     { property: 'og:type', content: 'website' },
-    { property: 'og:site_name', content: 'Shape of the World' },
+    { property: 'og:site_name', content: locale === 'zh' ? '世界的形状' : 'Shape of the World' },
     { property: 'og:title', content: title },
     { property: 'og:description', content: description },
     ...(url ? [{ property: 'og:url', content: url }] : []),

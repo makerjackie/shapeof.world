@@ -1,6 +1,7 @@
 import { webBuild } from './lib/web-build'
 import { usesChinaAssets, withChinaAssets } from './worker/china-assets'
 import { handleMusic } from './worker/music'
+import { picturesFirst } from './worker/pictures-first'
 import { handleWorldAsset } from './worker/world-assets'
 import { paraglideMiddleware } from './paraglide/server.js'
 import handler from '@tanstack/react-start/server-entry'
@@ -55,7 +56,8 @@ async function routeRequest(req: Request, env: LegacyEnv, ctx?: ExecutionContext
   return paraglideMiddleware(req, () => cachedAnonymousHtmlFetch(
     req,
     async (request) => {
-      const response = await handler.fetch(request)
+      const page = await handler.fetch(request)
+      const response = /^\/(?:en\/?)?$/.test(url.pathname) ? picturesFirst(page) : page
       return china ? withChinaAssets(response) : response
     },
     webBuild.channel === 'local' ? undefined : workerCache(),

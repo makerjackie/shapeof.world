@@ -599,6 +599,7 @@ html[lang] .home-page .home-hero-copy h1 {
 .home-search-field {
   min-block-size: 54px;
   border: 1px solid var(--home-line);
+  border-radius: var(--radius-card);
   background: var(--home-surface);
   color: var(--home-ink);
   color-scheme: dark;
@@ -1303,3 +1304,8 @@ html[lang] .home-page .home-hero-copy h1 {
 .home-page > .site-footer a:is(:hover, :focus-visible) {
   color: var(--home-gold);
 }
+
+/* What a search finds besides worlds, and the closest worlds when it finds none. */
+.search-more { margin-top: 48px; }
+.search-more > .section-title { margin: 0 0 20px; }
+.home-search-empty { padding: 32px 20px; border-radius: var(--radius-card); text-align: center; }

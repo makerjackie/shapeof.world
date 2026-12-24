@@ -97,6 +97,13 @@ export function SiteHeader() {
 
   return (
     <header className="site-header">
+      <a className="skip-link" href="#content" onClick={(event) => {
+        event.preventDefault()
+        const title = document.querySelector<HTMLElement>('main h1')
+        if (!title) return
+        title.tabIndex = -1
+        title.focus()
+      }}>{t('nav.skip')}</a>
       <Link to="/" className="wordmark" aria-label={t('nav.home')}>
         <BrandMark />
         <span>{t('brand.name')}</span>

@@ -2,12 +2,14 @@ import {existsSync, mkdirSync, statSync} from 'node:fs'
 import {basename, resolve} from 'node:path'
 import {spawnSync} from 'node:child_process'
 
+import {homeFields} from '../src/data/home-fields.ts'
 import {isPublicWorldSource, readArchivedWorldIds, readWorldCatalogFiles} from './lib/world-catalog-source.mjs'
 
 /**
  * 生成目录卡 384×256 缩略图，以及首页知识星球用的 128×86 小图。
  * 源图与桌面海报一致（world catalogue 的 poster 字段），按 posterPosition 裁剪。
- * ONEWORLD_POSTER_KIND=thumb|orb 只生成其中一种。
+ * 首页每一栏的大图另有一张 1080×675 的 card。
+ * ONEWORLD_POSTER_KIND=thumb|orb|card 只生成其中一种。
  */
 const root = resolve(import.meta.dirname, '..')
 const catalogFiles = readWorldCatalogFiles(root)
@@ -29,6 +31,16 @@ const variants = [
     height: 86,
     quality: '58',
     warnBytes: 6_000,
+  },
+  {
+    // The big picture of each home page shelf; phones never need the 2560-pixel poster.
+    name: 'card',
+    directory: resolve(root, 'public/assets/posters/card'),
+    width: 1080,
+    height: 675,
+    quality: '70',
+    warnBytes: 80_000,
+    only: new Set(homeFields.map((field) => field.worldIds[0])),
   },
 ].filter((variant) => !kind || kind === variant.name)
 
@@ -87,6 +99,7 @@ for (const poster of posters) {
 
   const crop = cropOverrides[poster.id]
   for (const variant of variants) {
+    if (variant.only && !variant.only.has(poster.id)) continue
     const output = resolve(variant.directory, `${poster.id}.webp`)
     runMagick(crop
       ? [

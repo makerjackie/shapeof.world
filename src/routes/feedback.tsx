@@ -18,15 +18,17 @@ export const Route = createFileRoute('/feedback')({
   loader: ({ context }) => ({ locale: context.locale }),
   head: ({ loaderData, matches }) => {
     const locale = loaderData?.locale ?? localeFromRouteMatches(matches)
-    const title = locale === 'zh' ? '反馈与建议' : 'Feedback and suggestions'
-    return { meta: seo({ title, description: title, locale, url: localizedPublicUrl('https://shapeof.world/feedback', locale) }), links: languageDiscoveryLinks('https://shapeof.world/feedback', locale) }
+    const [title, description] = locale === 'zh'
+      ? ['反馈与建议 — 世界的形状', '报告问题、指出内容错误，或者告诉我们你还想看什么样的世界。']
+      : ['Feedback and suggestions — Shape of the World', 'Report a problem, point out a mistake, or tell us which world you would like to see next.']
+    return { meta: seo({ title, description, image: 'https://shapeof.world/assets/oneworld-og.jpg', locale, url: localizedPublicUrl('https://shapeof.world/feedback', locale) }), links: languageDiscoveryLinks('https://shapeof.world/feedback', locale) }
   },
   component: FeedbackPage,
 })
 
 export function FeedbackPage() {
   const { t, locale } = useI18n()
-  const { world, kind } = Route.useSearch()
+  const { world, kind, about } = Route.useSearch()
   const [category, setCategory] = useState<FeedbackCategory>(kind ?? 'suggestion')
   const [message, setMessage] = useState('')
   const [replyTo, setReplyTo] = useState('')
@@ -41,16 +43,16 @@ export function FeedbackPage() {
   useEffect(() => { trackEvent({ event: 'feedback_open', worldId: world }) }, [world])
   useEffect(() => {
     setDraftReady(false)
-    setStatus('idle'); setMessage(''); setReplyTo(''); setCategory(kind ?? 'suggestion'); submissionRef.current = ''
+    setStatus('idle'); setMessage(about ? t('feedback.wish', { value: about }) : ''); setReplyTo(''); setCategory(kind ?? 'suggestion'); submissionRef.current = ''
     try {
       const saved = JSON.parse(safeSessionStorage.get(draftKey) ?? 'null')
-      if (saved && typeof saved.message === 'string' && saved.message.length <= 3000 && typeof saved.replyTo === 'string' && saved.replyTo.length <= 254 && feedbackCategories.includes(saved.category)) {
+      if (!about && saved && typeof saved.message === 'string' && saved.message.length <= 3000 && typeof saved.replyTo === 'string' && saved.replyTo.length <= 254 && feedbackCategories.includes(saved.category)) {
         setMessage(saved.message); setReplyTo(saved.replyTo); setCategory(saved.category)
         if (typeof saved.submission === 'string' && feedbackSubmissionPattern.test(saved.submission)) submissionRef.current = saved.submission
       }
     } catch { /* Invalid local drafts must not block the form. */ }
     setDraftReady(true)
-  }, [draftKey, kind])
+  }, [draftKey, kind, about])
   useEffect(() => {
     if (!draftReady) return
     if (status === 'success' || (!message && !replyTo)) safeSessionStorage.remove(draftKey)

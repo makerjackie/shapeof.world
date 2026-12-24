@@ -64,12 +64,14 @@ export function ExperienceFallback({
           </>
         )}
 
-        <Link to="/feedback" search={{ world: world.id, kind: 'problem' }} className="experience-fallback-home">
-          {t('feedback.report')}
-        </Link>
-        <Link to="/" className="experience-fallback-home">
-          {t('experience.fallback.browseAll')}
-        </Link>
+        <p className="experience-fallback-links">
+          <Link to="/feedback" search={{ world: world.id, kind: 'problem' }} className="experience-fallback-home">
+            {t('feedback.report')}
+          </Link>
+          <Link to="/worlds" className="experience-fallback-home">
+            {t('experience.fallback.browseAll')}
+          </Link>
+        </p>
       </div>
     </div>
   )

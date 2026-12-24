@@ -30,8 +30,8 @@ export function HomeHero({ worlds, total, onRandom, randomBusy, resumeWorld }: {
 
   // The remaining pictures arrive once the page itself has finished loading.
   useEffect(() => {
-    const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection
-    if (connection?.saveData) return
+    const connection = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection
+    if (connection?.saveData || /2g|3g/.test(connection?.effectiveType ?? '')) return
     let timer = 0
     const start = () => { timer = window.setTimeout(() => setShown(worlds.map((_, index) => index)), 2500) }
     if (document.readyState === 'complete') start()
@@ -76,7 +76,7 @@ export function HomeHero({ worlds, total, onRandom, randomBusy, resumeWorld }: {
         {worlds.map((item, index) => (
           <button key={item.id} type="button" aria-pressed={index === active}
             onPointerEnter={() => prepare(index)} onFocus={() => prepare(index)} onClick={() => show(index)}>
-            <img src={worldThumbnail(item)} alt="" width={384} height={256} decoding="async" />
+            <img src={worldThumbnail(item)} alt="" width={384} height={256} decoding="async" fetchPriority="low" />
             <span>{name(item)}</span>
           </button>
         ))}

@@ -19,10 +19,12 @@ export type FeedbackInput = {
   website: string
 }
 
-export function feedbackSearch(input: Record<string, unknown>): { world?: string; kind?: FeedbackCategory } {
+export function feedbackSearch(input: Record<string, unknown>): { world?: string; kind?: FeedbackCategory; about?: string } {
   return {
     ...(typeof input.world === 'string' && /^[a-z0-9-]{1,80}$/.test(input.world) ? { world: input.world } : {}),
     ...(feedbackCategories.includes(input.kind as FeedbackCategory) ? { kind: input.kind as FeedbackCategory } : {}),
+    // A search that found nothing arrives as the topic to ask for.
+    ...(typeof input.about === 'string' && input.about.trim() ? { about: input.about.trim().slice(0, 40) } : {}),
   }
 }
 

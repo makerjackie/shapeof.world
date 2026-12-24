@@ -7,7 +7,7 @@ import { WechatId } from '~/components/WechatId'
 import { AUTHOR_X_HANDLE, AUTHOR_X_URL, WECHAT_GROUP_QR } from '~/lib/contact'
 import { feedbackEmail } from '~/lib/feedback'
 import { localizedPublicUrl } from '~/lib/share-url'
-import { seo } from '~/utils/seo'
+import { seo, siteTitle } from '~/utils/seo'
 import '~/styles/site-forms.css'
 
 export const Route = createFileRoute('/collaborate')({
@@ -16,7 +16,7 @@ export const Route = createFileRoute('/collaborate')({
     const locale = loaderData?.locale ?? localeFromRouteMatches(matches)
     const title = formatMessage(locale, 'collaborate.title')
     const description = formatMessage(locale, 'collaborate.metaDescription')
-    return { meta: seo({ title, description, locale, url: localizedPublicUrl('https://shapeof.world/collaborate', locale) }), links: languageDiscoveryLinks('https://shapeof.world/collaborate', locale) }
+    return { meta: seo({ title: siteTitle(title, locale), description, locale, url: localizedPublicUrl('https://shapeof.world/collaborate', locale) }), links: languageDiscoveryLinks('https://shapeof.world/collaborate', locale) }
   },
   component: CollaboratePage,
 })
