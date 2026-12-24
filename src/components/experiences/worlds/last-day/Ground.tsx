@@ -114,7 +114,7 @@ void main(){
   vec2 p=vW.xz;vec3 r=vol(vec3(p*.09+uTime*.012,uTime*.03)).rgb*.55+vol(vec3(p*.31-uTime*.02,uTime*.06)).rgb*.35+vol(vec3(p*1.1+uTime*.05,uTime*.1)).rgb*.2;
   vec3 g=normalize(vN);
   vec3 n=normalize(mix(vec3(0.,1.,0.),g,.85)+vec3(r.x-.55,0.,r.y-.55)*(.42+uRough*1.1)*calm);
-  float f=.02+.98*pow(1.-max(0.,dot(n,e)),5.);vec3 q=reflect(-e,n);q.y=abs(q.y)+.01;
+  float f=.02+.98*pow(sat(1.-dot(n,e)),5.);vec3 q=reflect(-e,n);q.y=abs(q.y)+.01;
   vec3 deep=mix(vec3(.012,.040,.045),vec3(.10,.070,.045),uMud);
   vec3 L=uAmb+uSunCol*max(0.,uSun.y+.12)*(1.-uDark)*.6+vec3(1.,.36,.12)*(uGlow*.5+uHeat*.5);
   vec3 c=deep*L*2.2+skyBase(normalize(q))*f;
@@ -172,7 +172,8 @@ const SHADE_V = COMMON + /* glsl */`
 attribute vec4 spot;varying vec2 vC;varying float vD;uniform vec3 uSun;
 void main(){vec2 away=-normalize(uSun.xz+1e-4);float len=spot.w*min(3.2,1./max(.2,uSun.y/length(uSun.xz)));float t=position.y;vec2 side=vec2(-away.y,away.x);
   vec2 p=spot.xz+away*(t*len-.3)+side*position.x*spot.w*mix(.05,.15,sin(sat(t)*3.14));vC=vec2(position.x,t);vec3 w=vec3(p.x,spot.y+.12+t*.10,p.y);vD=length(w-cameraPosition);gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);gl_Position.z-=.0006*gl_Position.w;}`
-const SHADE_F = `varying vec2 vC;varying float vD;uniform vec3 uSunCol;uniform float uDark,uSnow;void main(){float a=smoothstep(1.,.1,abs(vC.x))*smoothstep(0.,.06,vC.y)*pow(1.-vC.y,.8)*smoothstep(220.,60.,vD);gl_FragColor=vec4(0.,0.,0.,a*.62*(1.-uDark)*min(1.,uSunCol.x*3.)*(1.-uSnow*.5));}`
+// max(): the interpolated edge runs a hair past 1, and one NaN pixel turns the whole frame black in the bloom.
+const SHADE_F = `varying vec2 vC;varying float vD;uniform vec3 uSunCol;uniform float uDark,uSnow;void main(){float a=smoothstep(1.,.1,abs(vC.x))*smoothstep(0.,.06,vC.y)*pow(max(0.,1.-vC.y),.8)*smoothstep(220.,60.,vD);gl_FragColor=vec4(0.,0.,0.,a*.62*(1.-uDark)*min(1.,uSunCol.x*3.)*(1.-uSnow*.5));}`
 
 const linear = (hex: string) => { const c = new T.Color(hex); return new T.Vector3(c.r, c.g, c.b) }
 const mixTo = (out: T.Vector3, stops: readonly (readonly [number, V3])[], x: number) => {
