@@ -154,7 +154,7 @@ function computeLayout(width: number, height: number, storyMode: boolean, reserv
   // 先给下方面板留够高度，再由下往上排路面和导轨——否则面板一挤，剖面就没法看了
   const onlyPanel = mobile && phoneView === 'panel'
   const panelTop = onlyPanel ? signTop + (signSize ? signSize + 34 : 0) : mobile ? stageBottom + 10 : stageBottom - clamp(stageH * 0.36, 150, 250)
-  const roadBottom = onlyPanel ? stageBottom + 40 : panelTop - (mobile ? 10 : 16)
+  const roadBottom = onlyPanel ? height + 600 : panelTop - (mobile ? 10 : 16)
   const railY = roadBottom - clamp(stageH * 0.12, 30, mobile ? 50 : 70)
   const blocksTop = Math.max(stageTop + (mobile ? 18 : 14), signTop + signSize + (mobile ? 12 : 20))
   return {
@@ -868,7 +868,7 @@ export function RadioSpectrum({ controls }: { controls: ExperienceControls }) {
     const { width, stageTop, roadBottom, padX } = layout
     const band = Math.max(90, padX * 4.4)
     const top = stageTop - 10
-    const height = roadBottom - top + 26
+    const height = (layout.onlyStreet ? layout.height : roadBottom + 26) - top
     for (const [x0, x1] of [[0, band], [width, width - band]] as const) {
       const fog = ctx.createLinearGradient(x0, 0, x1, 0)
       fog.addColorStop(0, 'rgba(5, 7, 13, 0.94)')

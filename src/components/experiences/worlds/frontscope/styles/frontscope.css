@@ -1,3 +1,44 @@
 .world-document{position:relative;width:100%;height:100%;isolation:isolate}
 .world-immersive #app,.world-immersive .workspace,.world-immersive #stage{width:100%!important;height:100%!important;min-height:0!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;display:block!important}
 .world-immersive .topbar,.world-immersive .panel-rail,.world-immersive .transport,.world-immersive .bottom-signature,.world-immersive .mobile-tools,.world-immersive .stage-heading,.world-immersive .stage-tools,.world-immersive .stage-caption,.world-immersive .scene-footnote,.world-immersive #introCard,.world-immersive #exitCinema,.world-immersive #worldLabels,.world-immersive .zoom-tools,.world-immersive .compass,.world-immersive #sectionRuler,.world-immersive #railBackdrop{display:none!important}
+/* The weather first. The two side panels stay folded: the drawer the launch kit uses on small screens
+   opens them at every width. The site header already has the name, the language and full screen. */
+#introCard,.brand,.language-btn[data-language-toggle]:not(.dialog-actions *),#fullscreenBtn,#guideBtn,#captureBtn,.header-actions .separator,.bottom-signature,.stage-heading .eyebrow,.stage-heading h2 span{display:none!important}
+@media(min-width:801px) and (min-height:521px){
+ #app{position:relative}
+ .topbar{position:absolute;inset:0 0 auto;height:74px;border:0;background:none;justify-content:flex-end;pointer-events:none}
+ .topbar button{pointer-events:auto}
+ .view-tabs{position:absolute;left:50%;top:16px;transform:translateX(-50%)}
+ .workspace{display:block;margin:0;flex:1;min-height:0}
+ #stage{width:100%;height:100%;border:0;border-radius:0}
+ .stage-heading{top:26px;left:32px}
+ .stage-tools{top:80px;right:24px;flex-direction:column}
+ .stage-tools .tour-btn span{display:none}
+ .stage-tools .tour-btn{width:32px;padding:0;justify-content:center}
+ .stage-caption{left:32px;right:auto;max-width:560px;bottom:166px;background:none}
+ .scene-footnote{left:32px;right:24px;bottom:138px;color:#9db4a8}
+ .scene-footnote>span:last-child{display:flex!important;color:#9db4a8}
+ .zoom-tools{right:24px;bottom:200px}
+ .compass{right:20px;bottom:290px}
+ .transport{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);width:min(1080px,calc(100% - 48px));margin:0}
+ .mobile-tools{position:absolute;display:flex;left:auto;right:112px;top:20px;gap:7px;z-index:7}
+ .mobile-tools button,.mobile-tools button[data-rail=right]{display:flex;min-height:36px;padding:7px 13px;border-radius:19px;border:1px solid #b2c2b533;background:#0a171ee0;color:#cfe0d5;font-size:12px}
+ .panel-rail:not(.open){display:none}
+ .panel-rail.open{display:flex;position:absolute;top:70px;bottom:140px;width:318px;padding:0 14px 14px;z-index:22;background:#12272df2;border:1px solid #6aa2bc50;border-radius:14px;box-shadow:0 18px 60px #0008}
+ .left-rail.open{left:24px;right:auto}.right-rail.open{right:24px;left:auto}
+ .panel-rail.open .drawer-header{display:block;position:sticky;top:0;min-height:39px;height:39px;flex:none;margin:0 -10px -1px;background:#12272d;z-index:12}
+ .panel-rail.open .rail-close{display:block;position:absolute;top:3px;right:1px}
+ #railBackdrop:not([hidden]){position:absolute;inset:0;background:none;backdrop-filter:none;z-index:20}
+}
+@media(max-width:1000px) and (min-width:801px) and (min-height:521px){.view-tabs{left:auto;right:auto;margin-left:180px;transform:none;left:0}.mobile-tools{top:66px;right:70px}}
+@media(max-width:800px) and (min-height:521px){
+ .topbar{height:0;padding:0;border:0;background:none}
+ .header-actions{display:none}
+ .view-tabs{top:10px}
+ .stage-heading{top:62px}
+ .stage-tools{top:62px}.stage-tools :is(#tourBtn,#cinemaBtn){display:none}
+ .chapter-state,.scene-footnote{display:none!important}
+ .stage-caption{bottom:12px}
+ .left-rail.open,.right-rail.open{top:20px}
+ #railBackdrop:not([hidden]){inset:0 0 152px}
+}

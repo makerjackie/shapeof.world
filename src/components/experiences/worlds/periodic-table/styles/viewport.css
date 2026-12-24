@@ -51,3 +51,13 @@
  .pm-world:not([data-capture=true]) .pm-cell>small{display:none}
  .pm-world:not([data-capture=true]) .pm-cell>b{font-size:12px}
 }
+/* The phone table opens at this size: a cell is 50 px, so its symbol reads and a finger hits it. The button shows it all at once. */
+@media(max-width:700px){
+ .pm-table.is-expanded{min-width:968px;grid-template-columns:repeat(18,50px);grid-template-rows:clamp(140px,21dvh,180px) repeat(7,54px) 10px repeat(2,54px);gap:4px}
+ .pm-table.is-expanded .pm-cell>b{font-size:15px;top:2px;right:2px}
+ .pm-table.is-expanded .pm-cell>small{top:4px;left:3px;font-size:12px;letter-spacing:-.06em}
+ .pm-table.is-expanded .pm-cell>span{bottom:2px;left:4px;font-size:12px}
+ .pm-table.is-expanded .pm-cell img{inset:15px 3px 5px 8px;width:calc(100% - 11px);height:calc(100% - 20px)}
+ .pm-world[data-locale=en] .pm-table.is-expanded .pm-cell>span{display:none}
+ .pm-table-scroll{scrollbar-width:none}.pm-table-scroll::-webkit-scrollbar{display:none}
+}
