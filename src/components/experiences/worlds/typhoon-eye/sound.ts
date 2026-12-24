@@ -18,16 +18,20 @@ export class StormSound {
   private layers = new Map<LayerName, Layer>()
   private buffers = new Map<string, AudioBuffer>()
   private wanted = new Set<string>()
+  private retries = new Map<string, number>()
+  private strikes = new Map<AudioBufferSourceNode, GainNode>()
+  private abort = new AbortController()
   private closed = false
   private on = false
 
   /** Browsers allow sound only after a tap or a key, so this is called from one. */
   start() {
-    if (this.closed || typeof window === 'undefined') return
+    if (this.closed || typeof window === 'undefined' || document.hidden) return
     if (!this.context) {
       const Context = window.AudioContext
       if (!Context) return
-      const context = this.context = new Context()
+      let context: AudioContext
+      try { context = this.context = new Context() } catch { return }
       const limit = context.createDynamicsCompressor()
       limit.threshold.value = -9; limit.ratio.value = 12; limit.attack.value = 0.002; limit.release.value = 0.3
       this.master = context.createGain()
@@ -40,29 +44,41 @@ export class StormSound {
         this.layers.set(name, { gain, pan, filter, next: 0, asked: false, playing: [] })
       }
     }
-    void this.context.resume().catch(() => {})
+    if (this.context.state !== 'running') void this.context.resume().catch(() => {})
     this.setOn(true)
   }
 
   setOn(on: boolean) {
+    if (this.on === on) return
     this.on = on
-    if (this.context && this.master) this.master.gain.setTargetAtTime(on ? 0.76 : 0, this.context.currentTime, on ? 0.7 : 0.12)
+    if (!on) this.cancelShots()
+    if (this.context && this.master) this.master.gain.setTargetAtTime(on ? 0.76 : 0, this.context.currentTime, on ? 0.18 : 0.03)
+  }
+
+  /** A thunderclap must not follow someone to another view or a new point in time. */
+  cancelShots() {
+    const now = this.context?.currentTime ?? 0
+    for (const [source, gain] of this.strikes) {
+      gain.gain.setTargetAtTime(0, now, 0.015)
+      source.stop(now + 0.06)
+    }
+    this.strikes.clear()
   }
 
   private load(name: string) {
-    if (this.wanted.has(name) || !this.context) return
+    if (this.wanted.has(name) || !this.context || (this.retries.get(name) ?? 0) > Date.now()) return
     this.wanted.add(name)
     const context = this.context
-    void fetch(`${base}${name}.mp3`)
+    void fetch(`${base}${name}.mp3`, { signal: this.abort.signal })
       .then(answer => { if (!answer.ok) throw new Error(String(answer.status)); return answer.arrayBuffer() })
       .then(data => context.decodeAudioData(data))
       .then(buffer => { if (!this.closed) this.buffers.set(name, buffer) })
       // A missing sound is no reason to stop the flight.
-      .catch(() => {})
+      .catch(() => { this.wanted.delete(name); this.retries.set(name, Date.now() + 8000) })
   }
 
   /** Fetch the one-off sounds before they are needed. */
-  prepare() { for (const name of shots) this.load(name) }
+  prepare() { if (this.on) for (const name of [...layerNames, ...shots]) this.load(name) }
 
   /**
    * Called every frame. levels are 0..1. muffle 0..1 puts the storm behind a wall of cloud;
@@ -104,17 +120,20 @@ export class StormSound {
     source.playbackRate.value = 0.9 + Math.random() * 0.2
     gain.gain.value = volume; pan.pan.value = Math.max(-1, Math.min(1, side)); filter.type = 'lowpass'; filter.frequency.value = 16000 * (350 / 16000) ** dull
     source.connect(filter).connect(gain).connect(pan).connect(this.master)
+    this.strikes.set(source, gain)
     source.start(context.currentTime + wait)
-    source.onended = () => { source.disconnect(); filter.disconnect(); gain.disconnect(); pan.disconnect() }
+    source.onended = () => { this.strikes.delete(source); source.disconnect(); filter.disconnect(); gain.disconnect(); pan.disconnect() }
   }
 
   /** For checks: what is loaded and playing. */
   get report() {
-    return { state: this.context?.state ?? 'none', on: this.on, loaded: [...this.buffers.keys()], levels: Object.fromEntries([...this.layers].map(([name, layer]) => [name, +layer.gain.gain.value.toFixed(3)])), playing: [...this.layers].filter(([, layer]) => layer.playing.length).map(([name]) => name) }
+    return { state: this.context?.state ?? 'none', on: this.on, strikes: this.strikes.size, loaded: [...this.buffers.keys()], levels: Object.fromEntries([...this.layers].map(([name, layer]) => [name, +layer.gain.gain.value.toFixed(3)])), playing: [...this.layers].filter(([, layer]) => layer.playing.length).map(([name]) => name) }
   }
 
   dispose() {
     this.closed = true
+    this.abort.abort()
+    this.cancelShots()
     if (this.context) void this.context.close().catch(() => {})
     this.context = null; this.master = null
     this.layers.clear(); this.buffers.clear()

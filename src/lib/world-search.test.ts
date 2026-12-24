@@ -53,7 +53,7 @@ describe('world search', () => {
   })
 
   it('offers something close when nothing matches, and nothing when nothing is close', () => {
-    const close = searchWorlds(documents, '地震波')
+    const close = searchWorlds(documents, '地震云')
     expect(close.near).toBe(true)
     expect(close.items.map(({ world }) => world.id)).toContain('last-day')
     expect(searchWorlds(documents, 'zzqx').items).toEqual([])

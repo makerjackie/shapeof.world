@@ -64,6 +64,27 @@ export function windAt(radius: number, wind = megi.wind) {
   return radius < peak ? wind * (radius / peak) ** 2 : wind * (peak / radius) ** 0.55
 }
 
+/** Map the near-surface wind profile to a north-up slice through the eye.
+ * The top-down camera, hit tests and marker share this exact projection. */
+export type Probe = { radius: number; angle: number }
+export const probeReach = 60
+export const probeStart: Probe = { radius: megi.windRadius, angle: -0.36 }
+export function windMap(width: number, height: number) {
+  const portrait = width / height < 0.9
+  const low = height <= 510 && !portrait
+  const centreX = width * (portrait ? 0.5 : low ? 0.62 : 0.58)
+  const centreY = height * (portrait ? 0.552 : low ? 0.45 : 0.475)
+  const reach = Math.min(width * (portrait ? 0.429 : 0.325), height * (portrait ? 0.228 : low ? 0.249 : 0.303))
+  return { centreX, centreY, scale: reach / probeReach }
+}
+export function locateProbe(x: number, y: number, width: number, height: number): Probe {
+  const { centreX, centreY, scale } = windMap(width, height)
+  const dx = x - centreX, dz = y - centreY
+  const distance = Math.hypot(dx, dz)
+  if (distance < 6) return { radius: 0, angle: 0 }
+  return { radius: clamp(Math.round(2 * distance / scale) / 2, 0, probeReach), angle: Math.atan2(dz, dx) }
+}
+
 /** How open the eye is: ragged storms have none. */
 export const eyeOpening = (wind: number) => smooth(36, 56, wind)
 
@@ -157,7 +178,7 @@ export function heatLoop(at: number): { radius: number; height: number; temperat
 
 export const flightStages = ['space', 'bands', 'sea', 'wall', 'eye'] as const
 export type FlightStage = (typeof flightStages)[number]
-export const flightStops: Record<FlightStage, number> = { space: 0, bands: 0.42, sea: 0.62, wall: 0.755, eye: 0.88 }
+export const flightStops: Record<FlightStage, number> = { space: 0, bands: 0.42, sea: 0.62, wall: 0.755, eye: 0.985 }
 export const flightStageAt = (s: number): FlightStage => (s < 0.3 ? 'space' : s < 0.555 ? 'bands' : s < 0.728 ? 'sea' : s < 0.797 ? 'wall' : 'eye')
 
 /** How fast the flight plays: quick through blank white cloud, slower above the waves, slowest in the eyewall and the eye. */
@@ -180,16 +201,19 @@ const route = [
   [0.39, 118, 2.9, 0.44, 1],
   [0.47, 72, 1.9, 0.66, 1],
   [0.53, 46, 0.72, 0.84, -2],
-  [0.575, 34, 0.15, 0.95, -7],
-  [0.62, 31.4, 0.036, 1.0, -5],
-  [0.665, 30.6, 0.03, 1.03, 0],
+  [0.575, 34, 0.12, 0.95, -11],
+  [0.62, 31.4, 0.027, 1.0, -10],
+  [0.665, 30.6, 0.026, 1.03, -3],
   [0.7, 29.6, 0.045, 1.06, 4],
-  [0.735, 25.5, 0.24, 1.16, 7],
-  [0.785, 13.2, 0.75, 1.5, 4],
-  [0.81, 10.9, 0.4, 1.56, 3],
-  [0.86, 10.1, 0.09, 1.6, 8],
-  [0.93, 8.2, 1.3, 1.82, 9],
-  [1, 5.5, 3.2, 2.1, 7],
+  [0.735, 25.5, 0.185, 1.16, 11],
+  [0.761, 18, 0.33, 1.34, 4],
+  [0.785, 13.2, 0.62, 1.5, 2],
+  [0.81, 9.3, 0.35, 1.56, 6],
+  [0.845, 7, 0.16, 1.62, 14],
+  [0.89, 4.5, 1.35, 1.75, 32],
+  [0.95, 2.1, 2.8, 1.87, 66],
+  [0.985, 0.9, 3.2, 1.92, 87],
+  [1, 0.55, 3.3, 1.94, 88],
 ] as const
 
 /** A curve through the stops without overshoot (Fritsch-Carlson). */
@@ -242,7 +266,7 @@ export function senses(at: number) {
     mist: Math.max(smooth(0.262, 0.28, at) * (1 - smooth(0.315, 0.335, at)) * 0.8, wall),
     rain: under * (0.3 + 0.35 * smooth(0.45, 0.6, at) + 0.35 * wall),
     /** Drops on the glass dry off slowly once the rain has stopped. */
-    glass: smooth(0.33, 0.42, at) * (0.4 + 0.6 * smooth(0.5, 0.7, at)) * (1 - 0.95 * smooth(0.8, 0.9, at)),
+    glass: smooth(0.33, 0.42, at) * (0.4 + 0.6 * smooth(0.5, 0.7, at)) * (1 - smooth(0.796, 0.866, at)),
     rough: under * (0.12 + 0.4 * smooth(0.42, 0.6, at) + 0.5 * wall),
     spray: low * smooth(28, 58, windAt(radius)),
     low,

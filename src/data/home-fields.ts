@@ -21,7 +21,7 @@ export const homeFields: readonly HomeField[] = [
   },
   {
     id: 'earth', categoryId: 'earth-climate', title: { zh: '地球', en: 'Earth' },
-    worldIds: ['typhoon-eye', 'aurora', 'last-day', 'no-tibet', 'earth-spin-orbit'],
+    worldIds: ['typhoon-eye', 'earthquake', 'aurora', 'last-day', 'no-tibet'],
   },
   {
     id: 'life', categoryId: 'life-body', title: { zh: '生命', en: 'Life' },
@@ -33,11 +33,11 @@ export const homeFields: readonly HomeField[] = [
   },
   {
     id: 'matter', categoryId: 'chem-materials', title: { zh: '机器与物质', en: 'Machines & matter' },
-    worldIds: ['euv-lithography', 'phone-elements', 'watch-movement', 'campfire', 'periodic-table'],
+    worldIds: ['euv-lithography', 'ev-battery', 'phone-elements', 'watch-movement', 'campfire'],
   },
   {
     id: 'math', categoryId: 'math-signals', title: { zh: '数学', en: 'Mathematics' },
-    worldIds: ['fourth-dimension', 'mandelbrot-zoom', 'fourier', 'equation-wormhole', 'formula-bloom'],
+    worldIds: ['fourier', 'fourth-dimension', 'mandelbrot-zoom', 'equation-wormhole', 'formula-bloom'],
   },
   {
     id: 'art', categoryId: 'works', title: { zh: '名画', en: 'Paintings' },

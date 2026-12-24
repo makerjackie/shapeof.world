@@ -5,6 +5,7 @@ import { BufferAttribute, InstancedBufferAttribute, InstancedBufferGeometry, Mes
 export type Shower = {
   /** 0..1, how many drops are in the air. */
   amount: number
+  still: boolean
   /** How the drops move past the window, m/s, in world directions. */
   flow: Vector3
   /** Brightness of the light they catch. */
@@ -13,7 +14,7 @@ export type Shower = {
 
 const box = 24
 
-/** Separate drops in the air around the window. Lengths in metres. Each is drawn as the streak it leaves in 1/55 second. */
+/** Separate drops in the air around the window. Lengths in metres. Each is drawn as the streak it leaves in 1/85 second. */
 export function Rain({ shower, few }: { shower: RefObject<Shower>; few: boolean }) {
   const mesh = useRef<Mesh>(null)
   const parts = useMemo(() => {
@@ -31,17 +32,17 @@ export function Rain({ shower, few }: { shower: RefObject<Shower>; few: boolean 
       vertexShader: /* glsl */ `
         attribute vec4 seed; uniform vec3 uMoved, uFlow; uniform float uAmount; uniform vec2 uScreen; varying float vAlpha, vAcross, vAlong;
         void main(){
-          vec3 at = (fract(seed.xyz+uMoved)-.5)*${box.toFixed(1)}; vec3 tail = at-uFlow*(.018*(.7+.6*seed.w));
+          vec3 at = (fract(seed.xyz+uMoved)-.5)*${box.toFixed(1)}; vec3 tail = at-uFlow*(.0118*(.62+.76*seed.w));
           vec3 a = mat3(viewMatrix)*at, b = mat3(viewMatrix)*tail; vAlpha = 0.; vAcross = position.x; vAlong = position.y;
           gl_Position = vec4(2.,2.,2.,1.); if(seed.w>uAmount||(a.z>-.7&&b.z>-.7)) return;
           if(a.z>-.7) a = mix(b,a,(-.7-b.z)/(a.z-b.z)); if(b.z>-.7) b = mix(a,b,(-.7-a.z)/(b.z-a.z));
           vec4 p = projectionMatrix*vec4(a,1.), q = projectionMatrix*vec4(b,1.); vec2 way = (p.xy/p.w-q.xy/q.w)*uScreen; float size = length(way); way = size>1e-4 ? way/size : vec2(0.,1.);
-          vec4 c = mix(p,q,position.y); float near = length(mix(a,b,position.y)); float wide = max(1., .0042*uScreen.y/near); c.xy += vec2(-way.y,way.x)*position.x*wide/uScreen*2.*c.w; c.z = 0.;
+          vec4 c = mix(p,q,position.y); float near = length(mix(a,b,position.y)); float wide = max(1.27, .006*uScreen.y/near); c.xy += vec2(-way.y,way.x)*position.x*wide/uScreen*2.*c.w; c.z = 0.;
           // A longer streak spreads the same light over more of the screen.
-          vAlpha = smoothstep(${(box * 0.5).toFixed(1)},5.,near)*smoothstep(.7,2.2,near)*clamp(150./max(size,60.),.22,1.); gl_Position = c; }`,
+          vAlpha = (1.-smoothstep(5.,${(box * 0.5).toFixed(1)},near))*smoothstep(.7,2.2,near)*clamp(150./max(size,60.),.22,1.); gl_Position = c; }`,
       fragmentShader: /* glsl */ `
         uniform float uLight; varying float vAlpha, vAcross, vAlong;
-        void main(){ float a = vAlpha*smoothstep(1.,.1,abs(vAcross))*smoothstep(0.,.25,vAlong)*smoothstep(1.,.6,vAlong); gl_FragColor = vec4(vec3(.86,.92,.97)*uLight, a*.95); }`,
+        void main(){ float a = vAlpha*(1.-smoothstep(.1,1.,abs(vAcross)))*smoothstep(0.,.25,vAlong)*(1.-smoothstep(.6,1.,vAlong)); gl_FragColor = vec4(vec3(.86,.92,.97)*uLight, a*.57); }`,
     })
     return { geometry, material }
   }, [few])
@@ -53,7 +54,7 @@ export function Rain({ shower, few }: { shower: RefObject<Shower>; few: boolean 
     mesh.current.visible = now.amount > 0.01
     if (!mesh.current.visible) return
     u.uFlow.value.copy(now.flow)
-    u.uMoved.value.addScaledVector(now.flow, Math.min(raw, 0.05) / box)
+    if (!now.still) u.uMoved.value.addScaledVector(now.flow, Math.min(raw, 0.05) / box)
     for (const axis of ['x', 'y', 'z'] as const) u.uMoved.value[axis] %= 1
     u.uAmount.value = now.amount; u.uLight.value = now.light
     u.uScreen.value.set(size.width, size.height)

@@ -150,27 +150,27 @@
     "poster": "/assets/posters/fourier.webp",
     "posterMobile": "/assets/posters/mobile/fourier.webp",
     "posterDesktop": "/assets/posters/desktop/fourier.webp",
-    "title": "旋转圆叠加出方波与周期曲线",
-    "posterTitle": "傅里叶级数把周期信号分解为正弦波",
-    "posterHook": "增减谐波项数，看圆链末端如何一步步描出方波；还可以随手画一条线，让它现场分解。",
-    "question": "一串旋转的圆，为什么能画出任何曲线？",
+    "title": "一堆转圈的圆，怎么画出任何东西",
+    "posterTitle": "转圈的圆，怎么画出一只鹤？",
+    "posterHook": "200 个黄铜轮子，一个钉在一个的边上，就画出了《瑞鹤图》里的一只鹤。你也可以画一笔，让它学着画。",
+    "question": "一堆只会转圈的圆，怎么能画出任何东西？",
     "topicLabel": "数学",
     "translations": {
       "en": {
-        "title": "Rotating circles combine into square waves and periodic curves",
-        "posterTitle": "Fourier series decompose periodic signals into sine waves",
-        "posterHook": "Increase or decrease the number of harmonic terms to see how the end of the circular chain draws a square wave step by step; you can also draw a line and have it decomposed on the spot.",
-        "question": "Why can a series of rotating circles draw any curves?",
+        "title": "How a pile of spinning circles can draw anything",
+        "posterTitle": "How do spinning circles draw a crane?",
+        "posterHook": "Two hundred brass wheels, each pinned to the edge of the last, draw a crane from a 900-year-old painting. Draw a line yourself and the machine learns it.",
+        "question": "How can circles that only spin draw anything at all?",
         "topicLabel": "Mathematics"
       }
     },
     "primaryCategoryId": "waves",
     "renderer": "fourier",
-    "runtime": "diagram-2d",
-    "difficulty": "standard",
-    "duration": 420,
+    "runtime": "scene-3d",
+    "difficulty": "intro",
+    "duration": 300,
     "evidence": "modeled",
-    "accent": "#b15cff",
+    "accent": "#e2b04f",
     "posterPosition": "50% 50%"
   },
   {
@@ -1723,6 +1723,64 @@
     "duration": 300,
     "evidence": "modeled",
     "accent": "#ffb468",
+    "posterPosition": "50% 50%"
+  },
+  {
+    "id": "earthquake",
+    "index": "60",
+    "poster": "/assets/posters/earthquake.webp",
+    "posterMobile": "/assets/posters/mobile/earthquake.webp",
+    "posterDesktop": "/assets/posters/desktop/earthquake.webp",
+    "title": "地震还没到，手机怎么先响了？",
+    "posterTitle": "地震还没到，手机怎么先响了？",
+    "posterHook": "把大地拉弯，等它突然断开，再看手机怎么抢在大晃前面响。",
+    "question": "地震还没到，手机为什么能先响？能不能更早一点，提前几天就知道？",
+    "topicLabel": "地震",
+    "translations": {
+      "en": {
+        "title": "How does a phone beat an earthquake?",
+        "posterTitle": "How does a phone beat an earthquake?",
+        "posterHook": "Bend the ground until it snaps, then watch a phone ring ahead of the big shake.",
+        "question": "How can a phone ring before the shaking arrives, and why can’t anyone know days ahead?",
+        "topicLabel": "earthquakes"
+      }
+    },
+    "primaryCategoryId": "earth-climate",
+    "renderer": "earthquake",
+    "runtime": "scene-3d",
+    "difficulty": "intro",
+    "duration": 300,
+    "evidence": "modeled",
+    "accent": "#ffb468",
+    "posterPosition": "50% 50%"
+  },
+  {
+    "id": "ev-battery",
+    "index": "61",
+    "poster": "/assets/posters/ev-battery.webp",
+    "posterMobile": "/assets/posters/mobile/ev-battery.webp",
+    "posterDesktop": "/assets/posters/desktop/ev-battery.webp",
+    "title": "冬天，电动车为什么跑不远？",
+    "posterTitle": "冬天，电动车为什么跑不远？",
+    "posterHook": "把车冻到零下 20 度，再钻进电池，看锂离子怎么走不动。",
+    "question": "冬天，电动车少掉的那些公里去哪了？",
+    "topicLabel": "冬天的电动车",
+    "translations": {
+      "en": {
+        "title": "Why do electric cars lose range in the cold?",
+        "posterTitle": "Why do electric cars lose range in the cold?",
+        "posterHook": "Freeze the car to −20 °C, then dive into the battery and watch the ions slow to a crawl.",
+        "question": "Where do an electric car’s missing winter miles go?",
+        "topicLabel": "electric cars in winter"
+      }
+    },
+    "primaryCategoryId": "chem-materials",
+    "renderer": "ev-battery",
+    "runtime": "scene-3d",
+    "difficulty": "intro",
+    "duration": 300,
+    "evidence": "modeled",
+    "accent": "#ff8a5c",
     "posterPosition": "50% 50%"
   }
 ]

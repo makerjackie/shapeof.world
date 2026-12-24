@@ -486,6 +486,138 @@
         "sourceUrl": "https://github.com/Leonxlnx/procedural-fire"
       }
     },
+    "ev-battery": {
+      "question": {
+        "zh": "冬天，电动车少掉的那些公里去哪了？",
+        "en": "Where do an electric car’s missing winter miles go?"
+      },
+      "hook": {
+        "zh": "把温度从 25 度拖到零下 20 度，看一条路被一段一段拿走。掀开车壳，抽出一节电池，一直钻到两层之间：锂走里面，电子走外面，推着轮子转。再踩一脚油门，或者在冻透的电池上硬来一次快充。",
+        "en": "Drag the temperature from 25 °C down to −20 °C and watch the road being taken away, piece by piece. Lift off the shell, pull out one cell and dive until you are between two layers: lithium goes through, electrons go round and turn the wheel. Then floor the pedal, or force a fast charge on a frozen battery."
+      },
+      "payoff": {
+        "zh": "电没有少，是冻得出不来。液体变稠，锂离子挪不动，电压早早掉到底。车里没有发动机的余热，暖气也得吃电。天暖了，路就回来了。",
+        "en": "The charge is still there; it is too cold to come out. The liquid thickens, the ions crawl, and the voltage hits bottom early. With no engine heat to spare, the heater eats electricity too. When it warms up, the miles come back."
+      },
+      "topicLabel": {
+        "zh": "冬天的电动车",
+        "en": "electric cars in winter"
+      },
+      "evidence": "modeled",
+      "fieldNotes": [
+        {
+          "label": {
+            "zh": "少掉的路怎么算的",
+            "en": "How the missing miles are computed"
+          },
+          "body": {
+            "zh": "车是虚构的：76 度电，两吨重，在外面冻了一夜，从满电一直开到没电。四样东西一起作用，谁先算谁后算会差一点，所以把所有先后都算一遍取平均，分给暖气、电池、空气和轮胎。",
+            "en": "The car is made up: 76 kWh, two tonnes, left outside overnight and driven from full to empty. The four causes act together and the order in which you count them matters a little, so every order is tried and averaged to share the loss between heating, battery, air and tyres."
+          }
+        },
+        {
+          "label": {
+            "zh": "真车会差多少",
+            "en": "How much real cars differ"
+          },
+          "body": {
+            "zh": "差得不少。有没有热泵、路上走走停停还是一直开、车里开多暖，都会变。零下 7 度时，这里算出高速少 33%，城里少 51%，美国汽车协会 5 台车的平均是 41%。轮胎那一份最没把握，各家测出来的差得远。",
+            "en": "Quite a lot. A heat pump, stop-and-go traffic and a warmer cabin all change it. At −7 °C this model gives 33% less on the highway and 51% less in town; the average of AAA’s five cars was 41%. The share for tyres is the least certain, as published measurements disagree widely."
+          }
+        },
+        {
+          "label": {
+            "zh": "哪些是示意",
+            "en": "What is illustrative"
+          },
+          "body": {
+            "zh": "车壳到五层薄片，尺寸都是真的。最后两层之间的原子放大了、摆稀了，锂离子和电子的个数也少画了。它们走得快还是慢、排不排队，跟着温度和电流变。",
+            "en": "From the shell down to the five layers, sizes are true. Between the layers the atoms are enlarged and spread out, and only a few ions and electrons are drawn. How fast they go and whether they queue follows temperature and current."
+          }
+        },
+        {
+          "label": {
+            "zh": "金属霜",
+            "en": "Metal frost"
+          },
+          "body": {
+            "zh": "多冷、充多快会结霜，照着论文里一种厚电极的电芯。零下的数字是往下推的，不同电池差别很大。真的金属锂要小得多，多半藏在石墨表面，也常常是苔藓一样的一团。真车有保护，不会让它长成这样。",
+            "en": "When frost forms follows a thick-electrode cell from one paper; values below freezing are carried on, and batteries differ widely. Real lithium deposits are far smaller, often a mossy film on the graphite. A real car’s protection would not let it get this far."
+          }
+        }
+      ],
+      "sources": [
+        {
+          "label": {
+            "zh": "AAA：电动车续航测试（2019）",
+            "en": "AAA: Electric vehicle range testing (2019)"
+          },
+          "url": "https://www.aaa.com/AAA/common/AAR/files/AAA-Electric-Vehicle-Range-Testing-Report.pdf",
+          "note": {
+            "zh": "5 台车，零下 6.7 度，开暖气平均少跑 41%，不开少 12%。续航是照着它调的。",
+            "en": "Five cars at −6.7 °C: 41% less range with the heater on, 12% with it off. The range model is tuned to this."
+          }
+        },
+        {
+          "label": {
+            "zh": "Steinstraeter 等：低温对电动车续航的影响（2021）",
+            "en": "Steinstraeter et al.: Effect of low temperature on electric vehicle range (2021)"
+          },
+          "url": "https://www.mdpi.com/2032-6653/12/3/115",
+          "note": {
+            "zh": "路测里暖气最多拿走 31.9%，刹车少回收最多拿走 21.7%。零下 20 度的电芯最多少放 23% 的电。",
+            "en": "On the road, heating took up to 31.9% and weaker braking recovery up to 21.7%. At −20 °C a cell gave up to 23% less."
+          }
+        },
+        {
+          "label": {
+            "zh": "Landesfeind 和 Gasteiger：电解液的导电能力（2019）",
+            "en": "Landesfeind and Gasteiger: Transport properties of lithium-ion electrolytes (2019)"
+          },
+          "url": "https://iopscience.iop.org/article/10.1149/2.0571912jes",
+          "note": {
+            "zh": "从零下 10 度量到 50 度。更冷的部分是照同一个式子往下推的。",
+            "en": "Measured from −10 to 50 °C. Anything colder is carried on with the same formula."
+          }
+        },
+        {
+          "label": {
+            "zh": "Yang 等：任何温度下都能快充的电池（2018）",
+            "en": "Yang et al.: Fast charging of lithium-ion batteries at all temperatures (2018)"
+          },
+          "url": "https://www.pnas.org/doi/10.1073/pnas.1807115115",
+          "note": {
+            "zh": "多冷的时候，充多快会结出金属锂。",
+            "en": "How fast a cell can charge at each temperature before metal forms."
+          }
+        },
+        {
+          "label": {
+            "zh": "Chen 等：一节 21700 电芯的拆解数据（2020）",
+            "en": "Chen et al.: Parameters of a 21700 cell (2020)"
+          },
+          "url": "https://iopscience.iop.org/article/10.1149/1945-7111/ab9050",
+          "note": {
+            "zh": "每一层有多厚、薄片有多长。",
+            "en": "How thick each layer is and how long the strip."
+          }
+        },
+        {
+          "label": {
+            "zh": "汽车之家冬季测试，36 氪报道（2025）",
+            "en": "Autohome winter test, reported by 36Kr (2025)"
+          },
+          "url": "https://eu.36kr.com/zh/p/3617975386653955",
+          "note": {
+            "zh": "32 台车，零下 25 到零下 10 度，平均跑出标称的 42%。",
+            "en": "Thirty-two cars at −25 to −10 °C reached 42% of their label on average."
+          }
+        }
+      ],
+      "provenance": {
+        "origin": "ai-prototype"
+      }
+    },
     "periodic-table": {
       "question": {
         "zh": "元素符号背后，物质是什么模样？",
@@ -2281,8 +2413,8 @@
             "en": "What is real, what is illustrative"
           },
           "body": {
-            "zh": "时刻、重量、高度和速度来自 NASA 的任务记录。去月球的那段路，是按地球、月球和太阳的引力算出来的，所以地球变小、月亮变大的样子都是真的。落点两公里内是月球轨道器量出来的地形，小坑和石头是撒上去的。火、烟、冰和尘土是画的，真实的落月灰更大，几乎看不清地面。云不是 1969 年那天的云。录音是当年的，其中一些停顿被影片剪短了。",
-            "en": "Times, weights, heights and speeds come from NASA’s records of the flight. The coast to the Moon is worked out from the pull of the Earth, Moon and Sun, so the Earth shrinks and the Moon grows just as they did. The ground within two kilometres of the landing place was measured from lunar orbit; small craters and boulders are scattered on top. Fire, smoke, ice and dust are drawn, and the real dust was thick enough to hide the ground. The clouds are not those of that day in 1969. The voices are original, with some pauses cut short by the film they come from."
+            "zh": "关键时刻、重量、高度和速度来自 NASA 的任务记录。两个记录点之间的读数由程序估算，火箭姿态和空壳翻滚的角度是示意。去月球的那段路，是按地球、月球和太阳的引力算出来的，所以地球变小、月亮变大的样子都是真的。落点两公里内是月球轨道器量出来的地形，小坑和石头是撒上去的。火、烟、冰和尘土是画的，真实的落月灰更大，几乎看不清地面。云不是 1969 年那天的云。发射倒数和落月通话来自当年的录音，影片剪短了部分停顿。发射轰鸣、舱内设备和分离声是模拟音效。进入太空后，你听到的是舱内声音和机身传来的振动。",
+            "en": "Key times, masses, heights and speeds come from NASA’s flight records. The simulation estimates values between those points and illustrates how the rocket turns and spent stages tumble. The coast to the Moon is worked out from the pull of the Earth, Moon and Sun, so the Earth shrinks and the Moon grows just as they did. The ground within two kilometres of the landing place was measured from lunar orbit; small craters and boulders are scattered on top. Fire, smoke, ice and dust are drawn, and the real dust was thick enough to hide the ground. The clouds are not those of that day in 1969. The countdown and landing voices are original recordings. The film shortened some pauses. The launch roar, onboard equipment and separations use simulated sound. In space you hear the cabin and vibrations conducted through the hull."
           }
         },
         {
@@ -2337,6 +2469,50 @@
           "note": {
             "zh": "每一级的重量、燃料，每次点火的时刻。",
             "en": "Weights and fuel of every stage, and the time of every burn."
+          }
+        },
+        {
+          "label": {
+            "zh": "NASA — 阿波罗 11 号时间表",
+            "en": "NASA — Apollo 11 Timeline"
+          },
+          "url": "https://www.nasa.gov/wp-content/uploads/static/history/SP-4029/Apollo_11i_Timeline.htm",
+          "note": {
+            "zh": "从第一台发动机点火到分级、对接和登月舱分离。",
+            "en": "Ignition, staging, docking and the separation of Eagle from Columbia."
+          }
+        },
+        {
+          "label": {
+            "zh": "NASA — 阿波罗 11 号上升段",
+            "en": "NASA — Apollo 11 Ascent Phase"
+          },
+          "url": "https://www.nasa.gov/wp-content/uploads/static/history/SP-4029/Apollo_11d_Ascent_Phase.htm",
+          "note": {
+            "zh": "上升途中的高度、速度和进入停泊轨道的时刻。",
+            "en": "Altitude, velocity and the time of parking orbit insertion."
+          }
+        },
+        {
+          "label": {
+            "zh": "NASA — 阿波罗 11 号绕月飞行",
+            "en": "NASA — Apollo 11 Lunar Orbit Phase"
+          },
+          "url": "https://www.nasa.gov/wp-content/uploads/static/history/SP-4029/Apollo_11g_Lunar_Orbit_Phase.htm",
+          "note": {
+            "zh": "绕月刹车前后的高度、速度和第一圈轨道。",
+            "en": "Height and speed during lunar orbit insertion and the first elliptical orbit."
+          }
+        },
+        {
+          "label": {
+            "zh": "NASA — 阿波罗 11 号新闻资料",
+            "en": "NASA — Apollo 11 Press Kit"
+          },
+          "url": "https://assets.science.nasa.gov/content/dam/science/psd/solar/2023/09/a/Apollo_11.pdf#page=101",
+          "note": {
+            "zh": "39A 发射台、塔架和摆臂。",
+            "en": "Launch Complex 39A, the tower and the swing arms."
           }
         },
         {
@@ -2765,6 +2941,127 @@
             "en": "Dadson et al. 2003 · Erosion and uplift in the Taiwan orogen"
           },
           "url": "https://doi.org/10.1038/nature02150"
+        }
+      ],
+      "provenance": {
+        "origin": "ai-prototype"
+      }
+    },
+    "earthquake": {
+      "question": {
+        "zh": "地震还没到，手机为什么能先响？能不能更早一点，提前几天就知道？",
+        "en": "How can a phone ring before the shaking arrives, and why can’t anyone know days ahead?"
+      },
+      "hook": {
+        "zh": "抓住左边的山慢慢拉，大地像尺子一样弯，然后突然断开，你猜不到是哪一下。两圈波从地下冲出来，一快一慢，电波抢在前面。拖动城市，看看还剩几秒。再把三栋楼放上台子晃一晃，看谁先受不了。",
+        "en": "Take hold of the mountains and pull. The ground bends like a ruler, then snaps, and you never guess when. Two waves burst out of the rock, one fast, one slow, and radio overtakes them both. Drag the city to see how many seconds are left. Then put three buildings on a shaking table and find out which gives in first."
+      },
+      "payoff": {
+        "zh": "地震也有闪电和雷声。快的那一波先到，轻轻一晃，慢的那一波才真厉害。手机跑赢的不是地震，是慢的那一波。预警做得到，预报到今天还没有人做得到。",
+        "en": "Earthquakes have their own lightning and thunder. The fast wave is a nudge; the slow one is the real thing. The phone does not beat the earthquake, it beats the slow wave. Warnings work. Prediction is still beyond everyone."
+      },
+      "topicLabel": {
+        "zh": "地震",
+        "en": "earthquakes"
+      },
+      "evidence": "modeled",
+      "fieldNotes": [
+        {
+          "label": {
+            "zh": "一秒就是一秒",
+            "en": "One second is one second"
+          },
+          "body": {
+            "zh": "赛跑用的是真实速度。快的那一波每秒 5.8 公里，慢的每秒 3.36 公里，这是地壳上层的常用值。警报在断开后第 7 秒发出，这是中国预警网重点地区的平均水平。近的地方来不及，是因为 7 秒里慢的那一波已经走了二十多公里。",
+            "en": "The race runs at real speed: 5.8 km a second for the fast wave and 3.36 for the slow one, the usual figures for the upper crust. The alert goes out 7 seconds after the break, the average in the key areas of China’s network. Nearby places miss out because in 7 seconds the slow wave has already covered more than 20 km."
+          }
+        },
+        {
+          "label": {
+            "zh": "断层怎么决定什么时候断",
+            "en": "How the fault decides when to go"
+          },
+          "body": {
+            "zh": "断层是一面分成 576 小块的墙，每块卡得松紧不同。你拉的时候，每块受的力一点点涨。哪块先撑不住，就把力分给邻居，邻居也可能跟着松开。松开几块是小震，松开一大片就是大震。每次重新卡住的松紧是随机的。",
+            "en": "The fault is a wall of 576 patches, each stuck a little differently. As you pull, the load on every patch creeps up. The first to give way hands its load to its neighbours, and they may go too. A few patches make a tremor, a large part of the wall makes a big one. How tightly each sticks again is random."
+          }
+        },
+        {
+          "label": {
+            "zh": "楼是真的在晃",
+            "en": "The buildings really are swaying"
+          },
+          "body": {
+            "zh": "三栋楼每层都有自己的重量和弹性，每秒算一千次。钢球的重量是楼的五十分之一，软垫把楼的节拍拖慢到 2.6 秒。摆动画大了 14 倍。",
+            "en": "Every floor of the three buildings has its own weight and stiffness, worked out a thousand times a second. The ball weighs a fiftieth of the tower. The pads slow the house’s own beat to 2.6 seconds. The sway is drawn 14 times larger."
+          }
+        },
+        {
+          "label": {
+            "zh": "哪些是画出来的",
+            "en": "What is drawn"
+          },
+          "body": {
+            "zh": "这块地是自己设计的，不是任何真实的地方。地下的深浅按真实比例，山、楼和城市都画大了很多。赛跑里地面的起伏放大了 3.5 万倍，断层边上收小了一些。电波快得看不见，只好画慢。",
+            "en": "The land is invented and stands for no real place. Depths below ground are to scale; mountains, buildings and the city are drawn far too big. In the race the ground moves 35,000 times too much, a little less beside the fault. Radio is too fast to see, so it is drawn slowed down."
+          }
+        }
+      ],
+      "sources": [
+        {
+          "label": {
+            "zh": "中国地震局：地震预警信息公众使用指引",
+            "en": "China Earthquake Administration: public guide to alerts (in Chinese)"
+          },
+          "url": "https://yjt.xizang.gov.cn/sylmyjkp/174454.jhtml",
+          "note": {
+            "zh": "预警和预报差在哪、为什么有盲区、响了该做什么，都以它为准。",
+            "en": "What a warning is and is not, why there is a blind zone, and what to do when the phone rings."
+          }
+        },
+        {
+          "label": {
+            "zh": "日本气象厅：2011 年 3 月 11 日的地震",
+            "en": "Japan Meteorological Agency: the 2011 Tohoku earthquake"
+          },
+          "url": "https://www.jma.go.jp/jma/en/2011_Earthquake/Information_on_2011_Earthquake.html",
+          "note": {
+            "zh": "第一个台站测到以后 8.6 秒，警报发出。",
+            "en": "The alert went out 8.6 seconds after the first station picked it up."
+          }
+        },
+        {
+          "label": {
+            "zh": "Boore 等：地面运动预测公式（2014）",
+            "en": "Boore et al.: NGA-West2 equations for ground motion (2014)"
+          },
+          "url": "https://doi.org/10.1193/070113EQS184M",
+          "note": {
+            "zh": "离断层多远、晃多厉害，用它算。",
+            "en": "How hard the ground shakes at each distance from the fault."
+          }
+        },
+        {
+          "label": {
+            "zh": "Olami、Feder 和 Christensen：断层的弹簧滑块模型（1992）",
+            "en": "Olami, Feder and Christensen: a spring-block model of earthquakes (1992)"
+          },
+          "url": "https://doi.org/10.1103/PhysRevLett.68.1244",
+          "note": {
+            "zh": "那面卡住的墙就是按它做的，断开的时机由它决定。",
+            "en": "The wall that sticks follows this model, and it decides when the wall breaks."
+          }
+        },
+        {
+          "label": {
+            "zh": "美国地质调查局：能预报地震吗？",
+            "en": "US Geological Survey: Can you predict earthquakes?"
+          },
+          "url": "https://www.usgs.gov/faqs/can-you-predict-earthquakes",
+          "note": {
+            "zh": "到现在，没有科学家预报成过一次大地震。",
+            "en": "No scientist has ever predicted a major earthquake."
+          }
         }
       ],
       "provenance": {
@@ -3287,12 +3584,12 @@
         "en": "Why is there blue sky right beside the wildest wind?"
       },
       "hook": {
-        "zh": "从太空飞向 2010 年的台风鲇鱼，穿过雨带，贴着巨浪冲进眼墙，再进到安静的风眼。把台风切开，跟着一团空气走一圈，看海水的热怎样把风养大。再调一调海水温度，看台风变强，或者慢慢散掉。",
-        "en": "Fly down from space to Typhoon Megi of 2010, through the rain bands, low over huge waves and into the eyewall, then out into the calm eye. Cut the storm open and follow a lump of air around it to see how the sea’s heat feeds the wind. Then change the sea temperature and watch the storm grow or fall apart."
+        "zh": "飞进 2010 年的台风鲇鱼。从太空俯冲到海面，穿过雨带和眼墙，在风眼里抬头看天。再把测点从中心拖向外围，听风声在哪里最响。切开云层能看见暖湿空气的去向，改变海温还能观察风速的变化。",
+        "en": "Fly through Typhoon Megi in 2010. Skim the waves, cross the eyewall and look up from the eye. Drag a probe across the storm to hear where the wind peaks. Follow moist air in a cutaway and see how changing the sea temperature affects wind speed."
       },
       "payoff": {
-        "zh": "风转得太快，反而挤不进中心，只能贴着眼墙冲上天，所以最狂的风旁边就是蓝天。云盘的形状和云顶高度来自 NASA 卫星当天的观测；云里面的样子、雨带和气流是按研究结果做的模型，时间加快了。",
-        "en": "The air spins too fast to reach the centre, so it shoots up the eyewall instead. That is why blue sky sits right beside the wildest wind. The shape of the cloud disc and the height of its top come from NASA satellite data of that day. The inside, the rain bands and the airflow are modelled on published research, and time is sped up."
+        "zh": "最强的风集中在风眼四周的眼墙。暖湿空气在这里迅速上升，形成高耸的雷雨云。风眼里的空气缓慢下沉并变暖，云滴蒸发，有时就能看见蓝天。云图取自当天的卫星观测，云层运动、飞行路线和风速读数由模型模拟。",
+        "en": "The strongest winds circle the eye in the eyewall. Warm, moist air rises rapidly there, building towering storm clouds. Inside the eye, descending air warms, so droplets evaporate and the sky can clear. The satellite view is based on observations. Cloud motion, the flight path and probe readings are simulated."
       },
       "topicLabel": {
         "zh": "台风",
@@ -3306,8 +3603,18 @@
             "en": "What is real, what is illustrative"
           },
           "body": {
-            "zh": "云盘的形状、云顶高度和风眼大小，来自 NASA 卫星 2010 年 10 月 17 日的观测，风速和气压来自公开的研究与年报。云里面的雨带、眼墙厚薄和闪电是模型画的。海浪按风速实时算出来，用的是有限风区的公式，真实的台风浪可能更高。风雨声、浪声和雷声由 AI 生成，不是现场录音；雷声按 1 公里约 3 秒晚到。从太空看时光从低处照来，是为了看清起伏。云转动的速度比真实快几十倍。切开以后，高度放大 3 倍，空气绕的圈数也画少了。",
-            "en": "The shape of the cloud disc, the height of its top and the size of the eye come from NASA satellite data of 17 October 2010. Wind and pressure come from published studies and reports. The rain bands, the thickness of the eyewall and the lightning are modelled. The waves are computed live from the wind speed with a formula for a limited stretch of sea, and real typhoon waves can be higher. Wind, rain, waves and thunder were made with AI and are not field recordings. Thunder arrives about three seconds late for each kilometre. From space the sun is set low to show the relief. The clouds turn tens of times faster than life. In the cut, height is drawn three times taller and the air circles fewer times than it really does."
+            "zh": "云系轮廓、云顶高度和风眼大小取自 NASA 卫星 2010 年 10 月 17 日的观测。俯瞰时，斜照的阳光勾出云顶的起伏。程序模拟并加快了云层的运动，越靠近眼墙，云转得越快。雨和闪电由程序绘制，海浪随风速实时计算。剖面高度放大 3 倍，气流路径经过简化。风雨、海浪和雷声由 AI 生成。闪电每远 1 公里，雷声约晚 3 秒传来。",
+            "en": "The storm outline, cloud heights and eye size come from NASA observations on 17 October 2010. Low sunlight reveals the contours of the cloud tops. The model speeds up cloud motion, with faster rotation near the eyewall. Rain and lightning are procedural, and the waves respond to wind speed. The cutaway exaggerates height by a factor of three and simplifies the paths of air parcels. Wind, rain, surf and thunder are AI-generated. Thunder arrives about three seconds later for each kilometre of distance."
+          }
+        },
+        {
+          "label": {
+            "zh": "测风读数是怎样算的",
+            "en": "How the wind probe works"
+          },
+          "body": {
+            "zh": "拖动测点可以查看云层下方的模拟海面风速。参考台风鲇鱼的研究数据，模型把最大风速设在距中心 14 公里处，约为每秒 75 米。在模型里，同一半径上的风速相同。真实台风各个方向的风速会有差异。流线表示近海面的风向。",
+            "en": "The probe estimates surface wind beneath the clouds. The profile is calibrated to Megi, peaking at 75 m/s about 14 km from the centre. The model assumes equal speeds at equal radii, though real winds vary around the storm. Tracers show near-surface flow. The probe uses no live weather data."
           }
         },
         {
@@ -3341,6 +3648,17 @@
           "note": {
             "zh": "云的厚薄来自可见光图，云顶高度由红外亮温换算。NASA 数据可自由使用。",
             "en": "Cover comes from the visible image, cloud-top height from infrared temperature. NASA data are free to use."
+          }
+        },
+        {
+          "label": {
+            "zh": "NOAA — 热带气旋的结构",
+            "en": "NOAA — Tropical cyclone structure"
+          },
+          "url": "https://www.noaa.gov/jetstream/tropical/tropical-cyclone-introduction/tropical-cyclone-structure",
+          "note": {
+            "zh": "风眼、眼墙和螺旋雨带的结构。",
+            "en": "The eye, eyewall and spiral rain bands."
           }
         },
         {
@@ -5333,30 +5651,170 @@
     },
     "fourier": {
       "question": {
-        "zh": "一串旋转的圆，为什么能画出任何曲线？",
-        "en": "Why can a series of rotating circles draw any curves?"
+        "zh": "一堆只会转圈的圆，怎么能画出任何东西？",
+        "en": "How can circles that only spin draw anything at all?"
       },
       "hook": {
-        "zh": "每个圆是一个正弦分量，首尾相接就能叠加出任意周期曲线。调项数、换波形、甚至手绘一条曲线看它现场分解。",
-        "en": "Each circle is a sinusoidal component, and any periodic curve can be superimposed end to end. Adjust the number of terms, change the waveform, and even draw a curve by hand to see it decompose on the spot."
+        "zh": "看一台黄铜机器画出一只鹤，再把它拆到只剩一个圆，一个一个加回去。你画一笔，它也能学着画，还能装进链接发给朋友。同一台机器，还会发出长笛和小提琴的声音，算出海港的潮水。",
+        "en": "Watch a brass machine draw a crane, take it apart until one circle is left, then put them back one by one. Draw a line and it learns to draw it too, in a link you can send. The same machine makes the sound of a flute and a violin, and works out the tide in a harbour."
       },
       "payoff": {
-        "zh": "傅里叶级数：任何周期信号都能分解为整数倍频率的正弦波之和。项数越多越逼近，但跳变处约 9% 的吉布斯过冲永远不会消失。",
-        "en": "Fourier series: Any periodic signal can be decomposed into the sum of sine waves with integer multiples of frequency. The approximation gets better with more terms, but the ~9% Gibbs overshoot at the jump never goes away."
+        "zh": "每个圆自己只会匀速转圈。把它们一个钉在一个的边上，大圆定样子，小圆定细节，就能画出任何一笔画。声音和潮水也是这样加起来的。只有直上直下的地方，圆总会冲过头，冒出大约 9% 的小尖，加多少个圆也磨不掉。",
+        "en": "Each circle only turns at one steady speed. Pin them edge to edge, big ones for the shape and small ones for the detail, and they can draw any single line. Sounds and tides add up the same way. Only where a line jumps straight up do the circles overshoot: a little spike of about 9% stays, however many you add."
       },
       "topicLabel": {
         "zh": "数学",
         "en": "Mathematics"
       },
       "evidence": "modeled",
-      "fieldNotes": [],
+      "fieldNotes": [
+        {
+          "label": {
+            "zh": "哪些是真的，哪些是示意",
+            "en": "What is real, what is illustrative"
+          },
+          "body": {
+            "zh": "每个轮子的大小、快慢和方向都是算出来的，笔真的跟着最后一个轮子走，线不是预先存好的画。台灯、书桌、黄铜和红宝石是我们布置的。真做一台有 200 个轮子的机器，齿轮之间的缝隙早把小轮子的动作盖住了。鹤的线由圆画出，颜色是我们沿着线填的。",
+            "en": "The size, speed and direction of every wheel are calculated, and the pen really follows the last one; the line is not a stored picture. The lamp, desk, brass and rubies are our staging. In a real machine with 200 wheels, the play between the gears would drown out the small ones. The circles draw the line of the crane; we fill in the colours along it."
+          }
+        },
+        {
+          "label": {
+            "zh": "怎么知道该用哪些圆",
+            "en": "How it finds the right circles"
+          },
+          "body": {
+            "zh": "先把一笔画看成一个点在纸上走一圈，再逐个去问：假如有个轮子刚好转 1 圈、2 圈、3 圈……它最该有多大，从哪个角度起步？每个答案都能单独算出来。这就是傅里叶变换。圆有正着转的，也有倒着转的。首尾没接上的一笔，机器会原路走回去，这样不会多出一条你没画过的线。发给朋友的链接最多写得下 95 个圆。原路走回去的那种画，每个圆还有一个反着转的双胞胎，不用另写。",
+            "en": "Think of the drawing as a dot travelling once around the page. Then ask for each wheel in turn: if one turns exactly once, twice, three times on the way, how big should it be and where should it start? Each answer can be worked out on its own. That is the Fourier transform. Some circles turn one way, some the other. If the ends of your line do not meet, the machine walks back the same way, so that no line appears that you did not draw. A link has room for 95 circles. When the machine walks back the same way, each of them also has a twin turning the other way, which need not be written down."
+          }
+        },
+        {
+          "label": {
+            "zh": "这只鹤",
+            "en": "The crane"
+          },
+          "body": {
+            "zh": "1112 年正月，一群鹤飞过汴京的宫门，宋徽宗题字记下这件事，画成《瑞鹤图》。画上共有二十只，这里描的是其中一只。原画现藏辽宁省博物馆。它是九百年前的作品，已进入公有领域，图片取自维基共享资源。为了用一笔画完，我们把翅膀、脖子和腿的线首尾接了起来。",
+            "en": "Early in 1112 a flock of cranes flew over the palace gate in Kaifeng. The painting Auspicious Cranes, with an inscription by Emperor Huizong, records it. There are twenty birds in it; this is one of them. The scroll is in the Liaoning Provincial Museum. It is nine centuries old and in the public domain; the image comes from Wikimedia Commons. To draw the bird in one line, we joined the lines of wings, neck and legs end to end."
+          }
+        },
+        {
+          "label": {
+            "zh": "听到的是什么",
+            "en": "What you are hearing"
+          },
+          "body": {
+            "zh": "我们从艾奥瓦大学的录音里各取一个音，长笛和小提琴都是标准音 A，量出前 16 个圆的大小，再在你的浏览器里现场加起来。超过最大那个圆 3% 的，长笛有 6 个，小提琴有 11 个。真乐器听起来还要丰富：起音的一瞬间、气声、揉弦都没有放进来，吹高一点拉低一点，圆的比例也会变。曲子是民歌《茉莉花》的开头。",
+            "en": "We took one note each from recordings by the University of Iowa, flute and violin on the same A, measured their first 16 circles and add them up live in your browser. Counting those above 3% of the largest, the flute has 6 and the violin 11. Real instruments are richer: the first instant of a note, breath and vibrato are left out, and the mix changes from note to note. The tune is the opening of the folk song Jasmine Flower."
+          }
+        },
+        {
+          "label": {
+            "zh": "真的有这样的机器",
+            "en": "There really were such machines"
+          },
+          "body": {
+            "zh": "开尔文 1872 年造出第一台黄铜算潮机，装了 10 个轮子。真机器不是一个钉在一个上，而是用一根线绕过所有滑轮，把它们的高低加在一起，结果一样。1944 年，英国人杜德森用两台这样的机器算诺曼底海滩的潮水，盟军选 6 月 5、6、7 日，潮水是关键的一条。这里算的是阿拉斯加的安克雷奇，用 28 个圆。我们拿十天的结果跟美国海洋局的预报比过，平均差约 0.2 米，那里一次涨落常有七八米。别拿它出海。",
+            "en": "Kelvin built the first brass tide-predicting machine in 1872, with 10 wheels. In the real thing the wheels were not pinned to each other: one wire ran over all the pulleys and added up their heights, which gives the same result. In 1944 Arthur Doodson used two such machines to work out the tides on the Normandy beaches, and the tide was a key reason for choosing 5, 6 and 7 June. Here you see Anchorage, Alaska, with 28 circles. Over ten days our result was typically about 0.2 m off the official NOAA prediction, in a place where the sea often rises and falls by 7 or 8 m. Do not sail by it."
+          }
+        },
+        {
+          "label": {
+            "zh": "磨不掉的 9%",
+            "en": "The 9% that never goes away"
+          },
+          "body": {
+            "zh": "只有线突然跳起来的地方才有这个小尖。圆只能平滑地拐弯，赶着跳上去，就会冲过头。圆越多，尖越窄，越贴着墙边，高度却稳稳停在跳起那一段的 8.95% 上下。这叫吉布斯现象。普通的尖角，比如猫耳朵，只是被磨圆一点，不会冒尖。",
+            "en": "The spike appears only where a line jumps. Circles can only bend smoothly, and rushing up the jump they overshoot. With more circles the spike gets narrower and hugs the wall, but its height settles at about 8.95% of the jump. It is called the Gibbs phenomenon. An ordinary corner, like a cat’s ear, is only rounded off a little; no spike grows there."
+          }
+        },
+        {
+          "label": {
+            "zh": "它的亲戚",
+            "en": "Its relatives"
+          },
+          "body": {
+            "zh": "手机里的 JPEG 照片用的是相近的办法，但不是圆：它把照片切成 8×8 的小块，每块用 64 种余弦花纹加起来，再丢掉眼睛不太在意的细花纹。古希腊的天文学家也用过大圆套小圆，来解释行星为什么有时倒着走。他们那时候想不到，圆够多的话，什么形状都画得出来。",
+            "en": "JPEG photos use a close cousin of this idea, but not circles: the picture is cut into 8 × 8 blocks, each a sum of 64 cosine patterns, and fine patterns the eye hardly minds are thrown away. Astronomers in ancient Greece also put small circles on big ones, to explain why planets sometimes seem to go backwards. They could not know that with enough circles you can draw any shape at all."
+          }
+        },
+        {
+          "label": {
+            "zh": "课堂讨论",
+            "en": "For the classroom"
+          },
+          "body": {
+            "zh": "1. 用多少个圆，你第一次认出这是一只鸟？同学之间差多少？ 2. 一个圆圈、一颗爱心、你的名字，哪个用的圆最多？为什么？ 3. 只留两个圆，潮水为什么有时特别大？",
+            "en": "1. At how many circles do you first see a bird? How much do your classmates differ? 2. A ring, a heart, your name: which needs the most circles, and why? 3. With only two circles left, why is the tide sometimes extra large?"
+          }
+        }
+      ],
       "sources": [
         {
           "label": {
-            "zh": "傅里叶级数（Wikipedia）",
-            "en": "Fourier series (Wikipedia)"
+            "zh": "维基共享资源 — 宋徽宗《瑞鹤图》，1112 年，辽宁省博物馆藏（公有领域）",
+            "en": "Wikimedia Commons — Emperor Huizong, Auspicious Cranes, 1112, Liaoning Provincial Museum (public domain)"
           },
-          "url": "https://zh.wikipedia.org/wiki/傅里叶级数"
+          "url": "https://commons.wikimedia.org/wiki/File:Songhuizong5.jpg",
+          "note": {
+            "zh": "鹤的一笔画照着画里的一只描出来。",
+            "en": "Our one-line crane is traced from one of the birds in it."
+          }
+        },
+        {
+          "label": {
+            "zh": "艾奥瓦大学电子音乐工作室 — 乐器录音",
+            "en": "University of Iowa Electronic Music Studios — Musical Instrument Samples"
+          },
+          "url": "https://theremin.music.uiowa.edu/MIS.html",
+          "note": {
+            "zh": "长笛和小提琴各取一个音，量出每个圆多大。页面上的声音是现场加出来的，不是录音。",
+            "en": "We measured the circles in one note each of flute and violin. What you hear is added up live, not the recording."
+          }
+        },
+        {
+          "label": {
+            "zh": "NOAA — 安克雷奇潮位站 9455920 的潮汐常数",
+            "en": "NOAA — Harmonic constants for Anchorage, station 9455920"
+          },
+          "url": "https://tidesandcurrents.noaa.gov/harcon.html?id=9455920",
+          "note": {
+            "zh": "28 个圆的大小和先后来自这里。",
+            "en": "Where the size and timing of the 28 circles come from."
+          }
+        },
+        {
+          "label": {
+            "zh": "Parker（2011）— 诺曼底登陆的潮水预报（Physics Today）",
+            "en": "Parker (2011) — The tide predictions for D-Day (Physics Today)"
+          },
+          "url": "https://doi.org/10.1063/PT.3.1257",
+          "note": {
+            "zh": "开尔文的黄铜算潮机，和它在 1944 年派上的用场。",
+            "en": "Kelvin’s brass tide-predicting machine and what it was used for in 1944."
+          }
+        },
+        {
+          "label": {
+            "zh": "INSUL 手册 — 单层墙怎么挡声音",
+            "en": "INSUL guide — How a single wall blocks sound"
+          },
+          "url": "https://docs.insul.co.nz/v9/SoundInsulationTheory/Airborne-SinglePanels/",
+          "note": {
+            "zh": "声音的快慢每翻一倍，单层墙大约多挡 6 分贝。",
+            "en": "Each doubling of the frequency is blocked by about 6 dB more."
+          }
+        },
+        {
+          "label": {
+            "zh": "ITU-T T.81（1992）— JPEG 标准",
+            "en": "ITU-T T.81 (1992) — The JPEG standard"
+          },
+          "url": "https://www.w3.org/Graphics/JPEG/itu-t81.pdf",
+          "note": {
+            "zh": "照片切成 8×8 的小块，每块用 64 种余弦花纹加起来。",
+            "en": "A photo is cut into 8 × 8 blocks, each a sum of 64 cosine patterns."
+          }
         }
       ],
       "provenance": {

@@ -5,7 +5,7 @@ import { worldPrefersReducedMotion } from '~/lib/world-motion'
 import { heatLoop, loopLeg, parcelTurn, smooth, windAt } from './model'
 import { cutTall, type Live } from './Scene'
 
-const cold = new Color('#7fb6ff'), mild = new Color('#fff3dd'), hot = new Color('#ff8a2e')
+const cold = new Color('#8eddff'), mild = new Color('#fff3dd'), hot = new Color('#ffac42')
 
 function airColor(temperature: number, into: Color) {
   if (temperature > -5) return into.lerpColors(mild, hot, Math.min(1, (temperature + 5) / 32))
@@ -108,27 +108,27 @@ export function Airflow({ shown, live }: { shown: boolean; live: RefObject<Live>
   const calm = useMemo(() => worldPrefersReducedMotion(), [])
   const parts = useMemo(() => {
     const lines: Joint[][] = []
-    const many = 26
+    const many = 22
     for (let i = 0; i < many; i++) lines.push(windLine((i / many) * Math.PI * 2, ((i * 0.618) % 1) * 2 - 1))
     const sinking = Array.from({ length: 7 }, (_, i) => sinkLine(-0.35 - (i / 6) * 2.45, 0.6 + ((i * 0.618) % 1) * 1.1))
     const wind = new ShaderMaterial({
       transparent: true, depthTest: false, depthWrite: false, side: DoubleSide, blending: NormalBlending,
-      uniforms: { uScreen: { value: new Vector2(1, 1) }, uWidth: { value: 2 }, uTime: { value: 0 }, uFade: { value: 0 } }, vertexShader,
+      uniforms: { uScreen: { value: new Vector2(1, 1) }, uWidth: { value: 2.35 }, uTime: { value: 0 }, uFade: { value: 0 } }, vertexShader,
       fragmentShader: /* glsl */ `uniform float uTime, uFade; varying vec4 vTone; varying vec3 vExtra; varying float vFront;
-        void main(){ float beat = fract(vExtra.y*.55-uTime); float comet = beat*beat*beat*smoothstep(1.,.97,beat);
-          float alpha = (.2+.8*comet)*vTone.a*vFront*uFade*smoothstep(1.,.25,abs(vExtra.x)); gl_FragColor = vec4(mix(vTone.rgb,vec3(1.),comet*.35), alpha); }`,
+        void main(){ float beat = fract(vExtra.y*.55-uTime); float comet = beat*beat*beat*(1.-smoothstep(.97,1.,beat));
+          float alpha = (.26+.74*comet)*vTone.a*vFront*uFade*(1.-smoothstep(.28,1.,abs(vExtra.x))); gl_FragColor = vec4(mix(vTone.rgb,vec3(1.),comet*.68), alpha); }`,
     })
     const path = new ShaderMaterial({
       transparent: true, depthTest: false, depthWrite: false, side: DoubleSide, blending: NormalBlending,
-      uniforms: { uScreen: wind.uniforms.uScreen, uWidth: { value: 1.5 }, uAt: { value: 0 }, uFade: { value: 0 } }, vertexShader,
+      uniforms: { uScreen: wind.uniforms.uScreen, uWidth: { value: 2.05 }, uAt: { value: 0 }, uFade: { value: 0 } }, vertexShader,
       fragmentShader: /* glsl */ `uniform float uAt, uFade; varying vec4 vTone; varying vec3 vExtra;
         void main(){ float done = 1.-smoothstep(uAt-.002,uAt+.002,vExtra.z); float same = step(${loopLeg.out.toFixed(3)},uAt)==step(${loopLeg.out.toFixed(3)},vExtra.z) ? 1. : 0.;
-          gl_FragColor = vec4(vec3(1.), vTone.a*uFade*mix(.3,.95,done*same)*mix(.35,1.,same)*smoothstep(1.,.3,abs(vExtra.x))); }`,
+          gl_FragColor = vec4(vec3(1.), vTone.a*uFade*mix(.24,1.,done*same)*mix(.18,1.,same)*(1.-smoothstep(.3,1.,abs(vExtra.x)))); }`,
     })
     const glow = new ShaderMaterial({
       transparent: true, depthTest: false, depthWrite: false, blending: AdditiveBlending, uniforms: { uColor: { value: new Color() }, uFade: { value: 0 } },
       vertexShader: 'varying vec2 vUv; void main(){ vUv = uv*2.-1.; vec4 p = modelViewMatrix*vec4(0.,0.,0.,1.); p.xy += position.xy*length(p.xyz)*.034; gl_Position = projectionMatrix*p; }',
-      fragmentShader: 'uniform vec3 uColor; uniform float uFade; varying vec2 vUv; void main(){ float r = length(vUv); float core = smoothstep(.2,.15,r), ring = smoothstep(.045,.0,abs(r-.34)); float halo = exp(-r*r*7.)*.5*smoothstep(1.,.7,r); vec3 c = uColor*halo+mix(uColor,vec3(1.),.75)*max(core,ring*.8); gl_FragColor = vec4(c*uFade, 1.); }',
+      fragmentShader: 'uniform vec3 uColor; uniform float uFade; varying vec2 vUv; void main(){ float r = length(vUv); float core = 1.-smoothstep(.15,.2,r), ring = 1.-smoothstep(.0,.045,abs(r-.34)); float halo = exp(-r*r*7.)*.5*(1.-smoothstep(.7,1.,r)); vec3 c = uColor*halo+mix(uColor,vec3(1.),.75)*max(core,ring*.8); gl_FragColor = vec4(c*uFade, 1.); }',
     })
     return { air: ribbons([...lines, ...sinking]), way: ribbons([parcelLine(0, loopLeg.out - 1e-4), parcelLine(loopLeg.out + 1e-4, 1)]), wind, path, glow }
   }, [])
@@ -136,13 +136,13 @@ export function Airflow({ shown, live }: { shown: boolean; live: RefObject<Live>
 
   useFrame((_, raw) => {
     const delta = Math.min(raw, 0.1)
-    fade.current += ((shown ? 1 : 0) - fade.current) * (1 - Math.exp(-delta * 3))
+    fade.current = shown ? 1 - (1 - fade.current) * Math.exp(-delta * 4.5) : 0
     if (!group.current || !lump.current) return
     group.current.visible = fade.current > 0.02
     if (!group.current.visible) return
     const { wind, path, glow } = parts
     wind.uniforms.uScreen.value.set(size.width, size.height)
-    wind.uniforms.uTime.value = (wind.uniforms.uTime.value + delta * (calm ? 0.06 : 0.3)) % 1
+    if (live.current.playing) wind.uniforms.uTime.value = (wind.uniforms.uTime.value + delta * (calm ? 0.06 : 0.3)) % 1
     const at = live.current.loop, mine = heatLoop(at)
     place(mine.radius, mine.height, parcelTurn(at), lump.current.position)
     airColor(mine.temperature, glow.uniforms.uColor.value)

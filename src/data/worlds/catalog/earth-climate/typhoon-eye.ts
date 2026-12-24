@@ -12,8 +12,8 @@ export default {
   posterSource: 'NASA 卫星实拍云图 · 云内结构为模型',
   posterPosition: '62% 50%',
   question: '最狂的风旁边，为什么会有一块蓝天？',
-  hook: '从太空飞向 2010 年的台风鲇鱼，穿过雨带，贴着巨浪冲进眼墙，再进到安静的风眼。把台风切开，跟着一团空气走一圈，看海水的热怎样把风养大。再调一调海水温度，看台风变强，或者慢慢散掉。',
-  payoff: '风转得太快，反而挤不进中心，只能贴着眼墙冲上天，所以最狂的风旁边就是蓝天。云盘的形状和云顶高度来自 NASA 卫星当天的观测；云里面的样子、雨带和气流是按研究结果做的模型，时间加快了。',
+  hook: '飞进 2010 年的台风鲇鱼。从太空俯冲到海面，穿过雨带和眼墙，在风眼里抬头看天。再把测点从中心拖向外围，听风声在哪里最响。切开云层能看见暖湿空气的去向，改变海温还能观察风速的变化。',
+  payoff: '最强的风集中在风眼四周的眼墙。暖湿空气在这里迅速上升，形成高耸的雷雨云。风眼里的空气缓慢下沉并变暖，云滴蒸发，有时就能看见蓝天。云图取自当天的卫星观测，云层运动、飞行路线和风速读数由模型模拟。',
   topicLabel: '台风',
   translations: {
     en: {
@@ -22,8 +22,8 @@ export default {
       posterHook: 'Dive from space through the wildest wall of cloud, then look up at blue sky.',
       posterSource: 'NASA satellite cloud maps · the inside is modelled',
       question: 'Why is there blue sky right beside the wildest wind?',
-      hook: 'Fly down from space to Typhoon Megi of 2010, through the rain bands, low over huge waves and into the eyewall, then out into the calm eye. Cut the storm open and follow a lump of air around it to see how the sea’s heat feeds the wind. Then change the sea temperature and watch the storm grow or fall apart.',
-      payoff: 'The air spins too fast to reach the centre, so it shoots up the eyewall instead. That is why blue sky sits right beside the wildest wind. The shape of the cloud disc and the height of its top come from NASA satellite data of that day. The inside, the rain bands and the airflow are modelled on published research, and time is sped up.',
+      hook: 'Fly through Typhoon Megi in 2010. Skim the waves, cross the eyewall and look up from the eye. Drag a probe across the storm to hear where the wind peaks. Follow moist air in a cutaway and see how changing the sea temperature affects wind speed.',
+      payoff: 'The strongest winds circle the eye in the eyewall. Warm, moist air rises rapidly there, building towering storm clouds. Inside the eye, descending air warms, so droplets evaporate and the sky can clear. The satellite view is based on observations. Cloud motion, the flight path and probe readings are simulated.',
       topicLabel: 'typhoons',
     },
   },
@@ -32,6 +32,7 @@ export default {
   difficulty: 'intro',
   lane: 'structure',
   renderer: 'typhoon-eye',
+  audioPolicy: 'world-owned',
   experiencePolicy: { entryMode: 'direct', shellMode: 'minimal' },
   duration: 300,
   evidence: 'modeled',
@@ -39,6 +40,7 @@ export default {
   related: ['wind-ocean', 'butterfly-effect', 'aurora'],
   sources: [
     { label: 'NASA Worldview / GIBS — 台风鲇鱼，2010 年 10 月 17 日（MODIS）', labelEn: 'NASA Worldview / GIBS — Typhoon Megi, 17 October 2010 (MODIS)', url: 'https://worldview.earthdata.nasa.gov/?v=114,8,140,30&t=2010-10-17-T03%3A00%3A00Z&l=MODIS_Terra_CorrectedReflectance_TrueColor,Coastlines_15m', note: '云的厚薄来自可见光图，云顶高度由红外亮温换算。NASA 数据可自由使用。', noteEn: 'Cover comes from the visible image, cloud-top height from infrared temperature. NASA data are free to use.' },
+    { label: 'NOAA — 热带气旋的结构', labelEn: 'NOAA — Tropical cyclone structure', url: 'https://www.noaa.gov/jetstream/tropical/tropical-cyclone-introduction/tropical-cyclone-structure', note: '风眼、眼墙和螺旋雨带的结构。', noteEn: 'The eye, eyewall and spiral rain bands.' },
     { label: '日本气象厅 — 2010 年台风年报', labelEn: 'Japan Meteorological Agency — Annual Report on Typhoons 2010', url: 'https://www.jma.go.jp/jma/jma-eng/jma-center/rsmc-hp-pub-eg/AnnualReport/2010/Text/Text2010.pdf', note: '鲇鱼最低中心气压 885 百帕。', noteEn: 'Megi’s lowest central pressure, 885 hPa.' },
     { label: 'Hsu 等（2019）— 五个热带气旋下的拖曳系数', labelEn: 'Hsu et al. (2019) — Drag coefficients under five tropical cyclones', url: 'https://doi.org/10.1029/2018GL081574', note: '鲇鱼最大风速 75 米/秒，出现在离中心 14 公里处。', noteEn: 'Megi’s strongest wind, 75 m/s, 14 km from the centre.' },
     { label: 'Zeng、Wang、Wu（2007）— 海温与台风强度上限', labelEn: 'Zeng, Wang & Wu (2007) — Sea temperature and the upper limit of typhoons', url: 'https://doi.org/10.1175/MWR3278.1' },
@@ -50,8 +52,14 @@ export default {
     {
       label: '哪些是真的，哪些是示意',
       labelEn: 'What is real, what is illustrative',
-      body: '云盘的形状、云顶高度和风眼大小，来自 NASA 卫星 2010 年 10 月 17 日的观测，风速和气压来自公开的研究与年报。云里面的雨带、眼墙厚薄和闪电是模型画的。海浪按风速实时算出来，用的是有限风区的公式，真实的台风浪可能更高。风雨声、浪声和雷声由 AI 生成，不是现场录音；雷声按 1 公里约 3 秒晚到。从太空看时光从低处照来，是为了看清起伏。云转动的速度比真实快几十倍。切开以后，高度放大 3 倍，空气绕的圈数也画少了。',
-      bodyEn: 'The shape of the cloud disc, the height of its top and the size of the eye come from NASA satellite data of 17 October 2010. Wind and pressure come from published studies and reports. The rain bands, the thickness of the eyewall and the lightning are modelled. The waves are computed live from the wind speed with a formula for a limited stretch of sea, and real typhoon waves can be higher. Wind, rain, waves and thunder were made with AI and are not field recordings. Thunder arrives about three seconds late for each kilometre. From space the sun is set low to show the relief. The clouds turn tens of times faster than life. In the cut, height is drawn three times taller and the air circles fewer times than it really does.',
+      body: '云系轮廓、云顶高度和风眼大小取自 NASA 卫星 2010 年 10 月 17 日的观测。俯瞰时，斜照的阳光勾出云顶的起伏。程序模拟并加快了云层的运动，越靠近眼墙，云转得越快。雨和闪电由程序绘制，海浪随风速实时计算。剖面高度放大 3 倍，气流路径经过简化。风雨、海浪和雷声由 AI 生成。闪电每远 1 公里，雷声约晚 3 秒传来。',
+      bodyEn: 'The storm outline, cloud heights and eye size come from NASA observations on 17 October 2010. Low sunlight reveals the contours of the cloud tops. The model speeds up cloud motion, with faster rotation near the eyewall. Rain and lightning are procedural, and the waves respond to wind speed. The cutaway exaggerates height by a factor of three and simplifies the paths of air parcels. Wind, rain, surf and thunder are AI-generated. Thunder arrives about three seconds later for each kilometre of distance.',
+    },
+    {
+      label: '测风读数是怎样算的',
+      labelEn: 'How the wind probe works',
+      body: '拖动测点可以查看云层下方的模拟海面风速。参考台风鲇鱼的研究数据，模型把最大风速设在距中心 14 公里处，约为每秒 75 米。在模型里，同一半径上的风速相同。真实台风各个方向的风速会有差异。流线表示近海面的风向。',
+      bodyEn: 'The probe estimates surface wind beneath the clouds. The profile is calibrated to Megi, peaking at 75 m/s about 14 km from the centre. The model assumes equal speeds at equal radii, though real winds vary around the storm. Tracers show near-surface flow. The probe uses no live weather data.',
     },
     {
       label: '调海温用的是什么规则',

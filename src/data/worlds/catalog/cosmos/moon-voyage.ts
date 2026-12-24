@@ -3,6 +3,7 @@ import type { WorldExperience } from '../../types'
 export default {
   id: 'moon-voyage',
   publication: 'public',
+  audioPolicy: 'world-owned',
   title: '去月球，一路扔',
   poster: '/assets/posters/moon-voyage.webp',
   posterMobile: '/assets/posters/mobile/moon-voyage.webp',
@@ -41,6 +42,10 @@ export default {
   sources: [
     { label: 'NASA — 阿波罗 11 号任务报告（1969）', labelEn: 'NASA — Apollo 11 Mission Report (1969)', url: 'https://www.nasa.gov/wp-content/uploads/static/apollo50th/pdf/A11_MissionReport.pdf', note: '去月球的起点和终点、下降时的高度和速度。', noteEn: 'Start and end of the coast to the Moon, heights and speeds of the descent.' },
     { label: 'NASA — 阿波罗数字手册（SP-4029）', labelEn: 'NASA — Apollo by the Numbers (SP-4029)', url: 'https://www.nasa.gov/wp-content/uploads/2023/04/sp-4029.pdf', note: '每一级的重量、燃料，每次点火的时刻。', noteEn: 'Weights and fuel of every stage, and the time of every burn.' },
+    { label: 'NASA — 阿波罗 11 号时间表', labelEn: 'NASA — Apollo 11 Timeline', url: 'https://www.nasa.gov/wp-content/uploads/static/history/SP-4029/Apollo_11i_Timeline.htm', note: '从第一台发动机点火到分级、对接和登月舱分离。', noteEn: 'Ignition, staging, docking and the separation of Eagle from Columbia.' },
+    { label: 'NASA — 阿波罗 11 号上升段', labelEn: 'NASA — Apollo 11 Ascent Phase', url: 'https://www.nasa.gov/wp-content/uploads/static/history/SP-4029/Apollo_11d_Ascent_Phase.htm', note: '上升途中的高度、速度和进入停泊轨道的时刻。', noteEn: 'Altitude, velocity and the time of parking orbit insertion.' },
+    { label: 'NASA — 阿波罗 11 号绕月飞行', labelEn: 'NASA — Apollo 11 Lunar Orbit Phase', url: 'https://www.nasa.gov/wp-content/uploads/static/history/SP-4029/Apollo_11g_Lunar_Orbit_Phase.htm', note: '绕月刹车前后的高度、速度和第一圈轨道。', noteEn: 'Height and speed during lunar orbit insertion and the first elliptical orbit.' },
+    { label: 'NASA — 阿波罗 11 号新闻资料', labelEn: 'NASA — Apollo 11 Press Kit', url: 'https://assets.science.nasa.gov/content/dam/science/psd/solar/2023/09/a/Apollo_11.pdf#page=101', note: '39A 发射台、塔架和摆臂。', noteEn: 'Launch Complex 39A, the tower and the swing arms.' },
     { label: '阿波罗月面日志 — 第一次落月', labelEn: 'Apollo Lunar Surface Journal — The First Lunar Landing', url: 'https://apollojournals.org/alsj/a11/a11.landing.html', note: '落月时每一句对话。', noteEn: 'Every word spoken during the landing.' },
     { label: 'NASA — 登月舱的腿（TN D-6850）', labelEn: 'NASA — Lunar module landing gear (TN D-6850)', url: 'https://ntrs.nasa.gov/citations/19720018253', note: '落多重、多斜会翻。', noteEn: 'How hard and how steep a landing the legs could take.' },
     { label: 'LROC — 落点的地形', labelEn: 'LROC — Terrain of the landing site', url: 'https://data.lroc.im-ldi.com/lroc/view_rdr/NAC_DTM_APOLLO11', note: 'NASA 月球勘测轨道器拍的，每 2 米一个高度。NASA/GSFC/亚利桑那州立大学。', noteEn: 'From NASA’s Lunar Reconnaissance Orbiter, one height every 2 metres. NASA/GSFC/Arizona State University.' },
@@ -57,8 +62,8 @@ export default {
     {
       label: '哪些是真的，哪些是示意',
       labelEn: 'What is real, what is illustrative',
-      body: '时刻、重量、高度和速度来自 NASA 的任务记录。去月球的那段路，是按地球、月球和太阳的引力算出来的，所以地球变小、月亮变大的样子都是真的。落点两公里内是月球轨道器量出来的地形，小坑和石头是撒上去的。火、烟、冰和尘土是画的，真实的落月灰更大，几乎看不清地面。云不是 1969 年那天的云。录音是当年的，其中一些停顿被影片剪短了。',
-      bodyEn: 'Times, weights, heights and speeds come from NASA’s records of the flight. The coast to the Moon is worked out from the pull of the Earth, Moon and Sun, so the Earth shrinks and the Moon grows just as they did. The ground within two kilometres of the landing place was measured from lunar orbit; small craters and boulders are scattered on top. Fire, smoke, ice and dust are drawn, and the real dust was thick enough to hide the ground. The clouds are not those of that day in 1969. The voices are original, with some pauses cut short by the film they come from.',
+      body: '关键时刻、重量、高度和速度来自 NASA 的任务记录。两个记录点之间的读数由程序估算，火箭姿态和空壳翻滚的角度是示意。去月球的那段路，是按地球、月球和太阳的引力算出来的，所以地球变小、月亮变大的样子都是真的。落点两公里内是月球轨道器量出来的地形，小坑和石头是撒上去的。火、烟、冰和尘土是画的，真实的落月灰更大，几乎看不清地面。云不是 1969 年那天的云。发射倒数和落月通话来自当年的录音，影片剪短了部分停顿。发射轰鸣、舱内设备和分离声是模拟音效。进入太空后，你听到的是舱内声音和机身传来的振动。',
+      bodyEn: 'Key times, masses, heights and speeds come from NASA’s flight records. The simulation estimates values between those points and illustrates how the rocket turns and spent stages tumble. The coast to the Moon is worked out from the pull of the Earth, Moon and Sun, so the Earth shrinks and the Moon grows just as they did. The ground within two kilometres of the landing place was measured from lunar orbit; small craters and boulders are scattered on top. Fire, smoke, ice and dust are drawn, and the real dust was thick enough to hide the ground. The clouds are not those of that day in 1969. The countdown and landing voices are original recordings. The film shortened some pauses. The launch roar, onboard equipment and separations use simulated sound. In space you hear the cabin and vibrations conducted through the hull.',
     },
     {
       label: '为什么非扔不可',
