@@ -12,6 +12,22 @@ export const wordWords = (repeats: number, heard: number, done: boolean): Words 
       : repeats === 1 ? { title: '只听一遍，字歪歪扭扭', text: '神经细胞放电本来就忽多忽少。每个字母他只写了一遍，电脑就得在杂音里猜笔画。' }
         : repeats < 9 ? { title: '多听几遍，字就站稳了', text: '每一遍的杂音都不一样，笔画却是一样的。加在一起，杂音就互相抵掉。' }
           : { title: done ? '这就是他的笔迹' : '用他的笔迹写个词', text: '每个字母，他都在脑子里写过 27 遍。这些笔画是从真实的放电里算出来的，没有人描过。' }
+export const diveWords = (deep: number, resting: boolean): Words =>
+  deep < 0.2 ? { title: '从整颗大脑开始', text: '金线就贴在管手的那一小段上。往里走。' }
+    : deep < 0.46 ? { title: '两片电极，各 4 毫米见方', text: '一共 192 个金点。每个金点底下，都有一根针扎进大脑。' }
+      : deep < 0.8 ? { title: '每根针 1.5 毫米长', text: '针扎在皮层里，那是大脑外面薄薄的一层，几毫米厚，神经细胞就住在这里。' }
+        : resting ? { title: '他歇着，它们也安静了', text: '让他什么都别做，这根针一秒只听到十来下。你听到的是真实的速度。' }
+          : { title: '他一想写字，它们就响', text: '针尖只听得见身边几个神经细胞。细胞放一次电，就「噼」一声。他想写字的时候，这根针一秒能听到五十多下。' }
+export type Drawn = 'empty' | 'drawing' | 'done'
+export const drawWords = (state: Drawn, repeats: number, heard: number): Words =>
+  state !== 'done' ? { title: '你写一笔，看它们怎么响', text: '用手指或鼠标写，写什么都行。这里的放电是模拟的：这些电极对他的笔怎么反应，就照样对你的笔反应。' }
+    : heard < 30 ? { title: '电极太少，读不回来了', text: '白线是你写的，金线是电脑从放电里读回来的。多开几个电极试试。' }
+      : repeats === 1 ? { title: '只听一遍，读回来是这样', text: '白线是你写的，金线是电脑从放电里读回来的。它看不见你写了什么，只能数放电。' }
+        : { title: '电脑从放电里读回来了', text: '白线是你写的，金线是电脑读回来的。它看不见你写了什么，只能数放电。' }
+export const talkWords = (at: number, end: number): Words =>
+  at < 9.2 ? { title: '“你想对年轻时的自己说什么？”', text: '有人这样问他，他就在脑子里一个字母一个字母地写。放电是那一天的真实记录，快慢也是真的。' }
+    : at < end - 2.7 ? { title: '他正在写回答', text: '电脑每认出一个字母，它就出现在这里，和当时一样快。字形用的是他平时的笔迹。' }
+      : { title: '“耐心点，会好起来的。”', text: '他写的是 be patient, it will get better。电脑当场认成了这一行，几处错字原样留着。' }
 export type Page = Words & { source?: string; url?: string }
 export const mindPages: Page[] = [
   { title: '它能读心吗？', text: '不能。电极只贴在管手的那一小块上，听到的是「手要往哪儿动」。他在想谁、想吃什么，它一个字也听不到。他不想写，笔就不动。' },

@@ -14,7 +14,7 @@ const REGIONS: Region[] = ['none', 'move', 'feel', 'see', 'hear', 'speak', 'plan
 
 export class Cortex {
   readonly mesh: T.Mesh<T.BufferGeometry, T.ShaderMaterial>
-  readonly uniforms: Record<string, T.IUniform> = { uAmber: { value: 0 }, uPick: { value: -1 }, uLit: { value: 0 }, uShow: { value: 1 }, uLamp: { value: 0 } }
+  readonly uniforms: Record<string, T.IUniform> = { uAmber: { value: 0 }, uPick: { value: -1 }, uLit: { value: 0 }, uShow: { value: 1 }, uLamp: { value: 0 }, uReach: { value: 11.5 } }
   private regions: Uint8Array
   static async read(bytes: ArrayBuffer) { await MeshoptDecoder.ready; return new Cortex(bytes) }
   private constructor(bytes: ArrayBuffer) {
@@ -30,7 +30,7 @@ void main() {
   vec2 e = aTurn.xy / 127.; vec3 n = vec3(e, 1. - abs(e.x) - abs(e.y)); if (n.z < 0.) n.xy = (1. - abs(n.yx)) * vec2(n.x < 0. ? -1. : 1., n.y < 0. ? -1. : 1.);
   vN = normalMatrix * normalize(n); vO = position; vec4 p = modelViewMatrix * vec4(position, 1.); vP = p.xyz; vWear = aExtra.xy / 255.; float r = mod(aExtra.z, 16.); vCereb = step(8.5, r) * step(r, 9.5); vStem = step(9.5, r); vPick = 1. - step(.5, abs(r - uPick)); gl_Position = projectionMatrix * p;
 }`, fragmentShader: /* glsl */`${room}
-varying vec3 vN, vP, vO; varying vec2 vWear; varying float vCereb, vPick, vStem; uniform float uLit, uShow, uLamp;
+varying vec3 vN, vP, vO; varying vec2 vWear; varying float vCereb, vPick, vStem; uniform float uLit, uShow, uLamp, uReach;
 float hash(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
 float noise(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(mix(hash(i), hash(i + vec3(1., 0., 0.)), f.x), mix(hash(i + vec3(0., 1., 0.)), hash(i + vec3(1., 1., 0.)), f.x), f.y), mix(mix(hash(i + vec3(0., 0., 1.)), hash(i + vec3(1., 0., 1.)), f.x), mix(hash(i + vec3(0., 1., 1.)), hash(i + 1.), f.x), f.y), f.z); }
 void main() {
@@ -50,7 +50,7 @@ void main() {
   c = mix(c, c * vec3(1.05, .98, .9), vStem);
   c = mix(c, c * vec3(1.18, .86, .52) + vec3(.10, .055, .012) * shade, vPick * uLit);
   // Close by, the lamp is turned down everywhere but around the arrays.
-  float away = length(vO - vec3(-34.2, 46.3, 13.3)); c = mix(c, c * vec3(1., .8, .72) * .045 + c * .955 * exp(-pow(away / 11.5, 2.)), uLamp);
+  float away = length(vO - vec3(-34.2, 46.3, 13.3)); c = mix(c, c * vec3(1., .8, .72) * .045 + c * .955 * exp(-pow(away / uReach, 2.)), uLamp);
   gl_FragColor = vec4(c * uShow, 1.);
 }` }))
     this.mesh.frustumCulled = false

@@ -4,18 +4,18 @@ import type { Path, Point } from './mind'
 import { room } from './studio'
 
 const gold = /* glsl */`${room}
-varying vec3 vN, vP; varying float vT, vThin; uniform float uPen, uShow, uGlow;
+varying vec3 vN, vP; varying float vT, vThin; uniform float uPen, uShow, uGlow, uChalk;
 void main() {
-  if (vT > uPen) discard; vec3 n = normalize(vN), v = normalize(-vP); float f = clamp(1. - dot(n, v), 0., 1.); vec3 tint = mix(vec3(1., .60, .20), vec3(1., .86, .62), f * f * f);
+  if (vT > uPen) discard; if (uChalk > .5) { gl_FragColor = vec4(vec3(.92, .88, .80) * (.50 + .35 * normalize(vN).y), uShow * .9); return; } vec3 n = normalize(vN), v = normalize(-vP); float f = clamp(1. - dot(n, v), 0., 1.); vec3 tint = mix(vec3(1., .60, .20), vec3(1., .86, .62), f * f * f);
   vec3 c = tint * (around(reflect(-v, n), .16) * 1.2 + around(n, .9) * .8 + .075); float fresh = exp(-(uPen - vT) * uGlow); c += vec3(1., .62, .22) * fresh * 1.6; gl_FragColor = vec4(c * mix(1., .55, vThin), uShow);
 }`
 /** One letter, or a row of them, laid out in units of the letter's height and in seconds from the first touch of the pen. */
-export type Stroke = { points: Point[]; /** Second at which the pen passes each point. */ at: number[]; lift: [number, number] | null }
+export type Stroke = { points: Point[]; /** Second at which the pen passes each point. */ at: number[]; lift: [number, number] | null; /** More than one, for lines with many strokes. */ lifts?: [number, number][] }
 export const strokeOf = (p: Path, points = p.points, start = 0): Stroke => ({ points, at: points.map((_, i) => start + i / 100), lift: p.lift ? [p.lift[0] - p.from, p.lift[1] - p.from] : null })
 
 export class Ink {
   readonly mesh: T.Mesh<T.BufferGeometry, T.ShaderMaterial>
-  readonly uniforms: Record<string, T.IUniform> = { uPen: { value: 0 }, uShow: { value: 1 }, uGlow: { value: 5 }, uAmber: { value: 0 } }
+  readonly uniforms: Record<string, T.IUniform> = { uPen: { value: 0 }, uShow: { value: 1 }, uGlow: { value: 5 }, uAmber: { value: 0 }, uChalk: { value: 0 } }
   strokes: Stroke[] = []
   constructor(private sides = 10) {
     this.mesh = new T.Mesh(new T.BufferGeometry(), new T.ShaderMaterial({ uniforms: this.uniforms, transparent: true, vertexShader: 'attribute float aT, aThin; varying vec3 vN, vP; varying float vT, vThin; void main() { vT = aT; vThin = aThin; vN = normalMatrix * normal; vec4 p = modelViewMatrix * vec4(position, 1.); vP = p.xyz; gl_Position = projectionMatrix * p; }', fragmentShader: gold }))
@@ -28,7 +28,7 @@ export class Ink {
       const P = s.points, n = P.length; if (n < 3) continue; const base = pos.length / 3, speed = P.map((_, i) => { const a = P[Math.max(0, i - 2)], b = P[Math.min(n - 1, i + 2)]; return Math.hypot(b[0] - a[0], b[1] - a[1]) }), mean = speed.reduce((a, b) => a + b, 0) / n || 1
       for (let i = 0; i < n; i++) {
         const a = P[Math.max(0, i - 1)], b = P[Math.min(n - 1, i + 1)]; let tx = b[0] - a[0], ty = b[1] - a[1]; const l = Math.hypot(tx, ty) || 1; tx /= l; ty /= l
-        const up = s.lift && i > s.lift[0] && i < s.lift[1] ? Math.min(1, (i - s.lift[0]) / 4, (s.lift[1] - i) / 4) : 0, end = Math.sqrt(Math.min(1, (i + 0.15) / 5, (n - 1 - i + 0.15) / 5)), r = thick * (1.28 - 0.4 * Math.min(1.7, speed[i] / mean)) * end * (1 - 0.8 * up)
+        let up = 0; for (const [a0, b0] of s.lifts ?? (s.lift ? [s.lift] : [])) if (i > a0 && i < b0 || (s.lifts && b0 - a0 <= 1 && i === b0)) up = Math.max(up, Math.min(1, s.lifts ? 1 : (i - a0) / 4, s.lifts ? 1 : (b0 - i) / 4)); const end = Math.sqrt(Math.min(1, (i + 0.15) / 5, (n - 1 - i + 0.15) / 5)), r = thick * (1.28 - 0.4 * Math.min(1.7, speed[i] / mean)) * end * (1 - 0.8 * up)
         for (let k = 0; k < S; k++) { const q = (k / S) * Math.PI * 2, c = Math.cos(q), z = Math.sin(q); pos.push(P[i][0] - ty * c * r, P[i][1] + tx * c * r, z * r * 0.8); nor.push(-ty * c * 0.8, tx * c * 0.8, z); t.push(s.at[i]); thin.push(up) }
         if (i) for (let k = 0; k < S; k++) { const a0 = base + (i - 1) * S + k, a1 = base + (i - 1) * S + ((k + 1) % S), b0 = a0 + S, b1 = a1 + S; ix.push(a0, b0, a1, a1, b0, b1) }
       }
@@ -49,7 +49,7 @@ const RINGS = 72, AROUND = 7, BEADS = 46
 /** The bundle of hair-thin gold wires: from both arrays into one, through the air and to the pen. Spikes run along it as bright grains. */
 export class Wire {
   readonly group = new T.Group()
-  readonly uniforms: Record<string, T.IUniform> = { uPen: { value: 9 }, uShow: { value: 1 }, uGlow: { value: 60 }, uAmber: { value: 0 } }
+  readonly uniforms: Record<string, T.IUniform> = { uPen: { value: 9 }, uShow: { value: 1 }, uGlow: { value: 60 }, uAmber: { value: 0 }, uChalk: { value: 0 } }
   private tubes: T.Mesh<T.BufferGeometry, T.ShaderMaterial>[] = []
   private beads: T.InstancedMesh<T.SphereGeometry, T.ShaderMaterial>
   private grains: { on: number; u: number }[] = Array.from({ length: BEADS }, () => ({ on: 0, u: 2 }))
@@ -79,6 +79,17 @@ export class Wire {
 
 /** Heights in handwriting: where a letter's top and bottom stand, with the small letters half as high as the tall ones. */
 const HIGH: Record<string, [number, number]> = { b: [0, 1], d: [0, 1], f: [0, 1], h: [0, 1], k: [0, 1], l: [0, 1], t: [0, 0.86], i: [0, 0.78], g: [-0.42, 0.55], j: [-0.42, 0.78], p: [-0.42, 0.55], q: [-0.42, 0.55], y: [-0.42, 0.55] }
+/** A sentence in rows, every letter finished at the moment the computer recognised it. */
+export function layTalk(chars: readonly [number, string][], path: (name: string) => Path, perRow: number): { strokes: Stroke[]; width: number; height: number } {
+  const words: [number, string][][] = [[]]; for (const [t, c] of chars) { if (c === '>') words.push([]); else words[words.length - 1].push([t, c]) }
+  const rows: [number, string][][][] = [[]]; let n = 0; for (const w of words) { if (!w.length) continue; if (n && n + 1 + w.length > perRow) { rows.push([]); n = 0 } rows[rows.length - 1].push(w); n += (n ? 1 : 0) + w.length }
+  const strokes: Stroke[] = []; let width = 0, last = -1e9; const tall = 1.56, height = rows.length * tall
+  rows.forEach((row, r) => { let x = 0; const base = height / 2 - 1.02 - r * tall, made: Stroke[] = []
+    for (const w of row) { const { strokes: s, width: wide } = layWord(w.map(([, c]) => path(c)), w.map(([, c]) => c).join(''), 0.13); s.forEach((k, i) => { const end = w[i][0], long = Math.min(0.62, Math.max(0.2, (end - last) * 0.9)), m = k.points.length; last = end; made.push({ ...k, points: k.points.map(([a, b]) => [a + wide / 2 + x, b + base]), at: k.points.map((_, j) => end - long * (1 - j / (m - 1))) }) }); x += wide + 0.5 }
+    x -= 0.5; width = Math.max(width, x); strokes.push(...made) })
+  for (const s of strokes) for (const p of s.points) p[0] -= width / 2
+  return { strokes, width, height }
+}
 export function layWord(paths: Path[], names: string, gap = 0.17): { strokes: Stroke[]; width: number; starts: number[] } {
   let x = 0, time = 0; const starts: number[] = [], strokes = paths.map((p, i) => {
     const [lo, hi] = HIGH[names[i]] ?? [0, 0.55]; let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (const [a, b] of p.points) { x0 = Math.min(x0, a); x1 = Math.max(x1, a); y0 = Math.min(y0, b); y1 = Math.max(y1, b) }

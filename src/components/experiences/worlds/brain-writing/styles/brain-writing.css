@@ -2,6 +2,7 @@
 .bw-stage { position: absolute; inset: 0; background: #120706; }
 .bw-stage canvas { width: 100%; height: 100%; cursor: grab; }
 .bw-stage canvas:active { cursor: grabbing; }
+.bw-stage.is-paper canvas { cursor: crosshair; touch-action: none; }
 .wk .bw-broken { position: absolute; left: 50%; top: 50%; z-index: 2; max-width: 80cqw; transform: translate(-50%, -50%); }
 .wk:has(.bw-stage)[data-shade='side']::before { background: linear-gradient(180deg, #0c0403a6, transparent 104px), linear-gradient(90deg, #0e0504c4, #12070659 26%, transparent 50%), linear-gradient(0deg, #0b0403bf, transparent 27%); }
 .wk:has(.bw-stage) :is(.wk-title, .wk-hint)::after { --soft: blur(2px) brightness(.88); }
@@ -42,4 +43,24 @@
   .bw-word { padding-bottom: 2px; }
   .bw-word input { height: 26px; font-size: 17px; }
   .bw-dial { height: 27px; }
+}
+
+.bw-trace { position: absolute; left: var(--wk-edge); bottom: calc(var(--wk-rail) + 76px); width: min(330px, 25cqw); padding: 10px 14px 8px; border-radius: 16px; font-size: 13px; }
+.wk .bw-trace p { display: flex; align-items: baseline; gap: 6px; color: var(--wk-soft); }
+.bw-trace p span { margin-right: auto; }
+.bw-trace strong { color: #fff; font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.bw-trace small { font-size: 12px; }
+.wk .bw-trace canvas { width: 100%; height: 62px; }
+.wk:has(.bw-trace) .wk-hint { left: calc(var(--wk-edge) + 14px); }
+.bw-scale { position: absolute; right: calc(var(--wk-edge) + 60px); bottom: calc(var(--wk-rail) + 14px); display: grid; justify-items: center; gap: 5px; font-size: 13px; font-variant-numeric: tabular-nums; text-shadow: 0 0 3px #1a0704, 0 1px 7px #1a0704; filter: drop-shadow(0 0 2px #1a0704b0); pointer-events: none; }
+.bw-scale i { height: 7px; border: solid #fff; border-width: 0 1.5px 1.5px; }
+@container (max-width: 720px) or (max-aspect-ratio: 9/10) {
+  .bw-trace { left: 50%; width: min(92cqw, 510px); bottom: calc(var(--wk-rail) + 152px); padding: 7px 14px 4px; transform: translateX(-50%); }
+  .wk .bw-trace canvas { height: 46px; }
+  .bw-scale { right: 6cqw; bottom: calc(var(--wk-rail) + 254px); }
+}
+@container (max-height: 510px) and (orientation: landscape) {
+  .bw-trace { left: 26px; bottom: 58px; width: 26cqw; padding: 4px 10px; }
+  .wk .bw-trace canvas { height: 34px; }
+  .bw-scale { right: 70px; bottom: 12px; font-size: 12px; }
 }

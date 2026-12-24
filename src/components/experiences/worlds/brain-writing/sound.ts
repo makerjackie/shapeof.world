@@ -34,7 +34,10 @@ export class Ear {
     }
   }
   /** Spikes counted over the last `seconds` of the page's own time. */
-  hear(counts: Uint8Array, seconds: number) { if (!this.on || !this.context) return; for (const [e, { loud, pan }] of this.aloud) for (let k = 0; k < Math.min(3, counts[e]); k++) this.pop(loud, pan, Math.random() * seconds, e % 6) }
+  hear(counts: Uint8Array, seconds: number, solo = -1) {
+    if (!this.on || !this.context) return; if (solo >= 0) { for (let k = 0; k < counts[solo]; k++) this.pop(0.95, 0, Math.random() * seconds, k % 3); return }
+    for (const [e, { loud, pan }] of this.aloud) for (let k = 0; k < Math.min(3, counts[e]); k++) this.pop(loud, pan, Math.random() * seconds, e % 6)
+  }
   pop(loud: number, pan = 0, later = 0, kind = 2) {
     const c = this.context; if (!c || !this.on || c.state !== 'running') return
     const s = c.createBufferSource(), g = c.createGain(), at = c.currentTime + later + 0.004; s.buffer = this.pops[kind]; s.playbackRate.value = 0.94 + Math.random() * 0.12; g.gain.value = loud * (0.82 + Math.random() * 0.3); s.connect(g).connect(this.pans[Math.round(((pan + 0.65) / 1.3) * 6)] ?? this.pans[3]); s.start(at); s.addEventListener('ended', () => { s.disconnect(); g.disconnect() })
