@@ -5,7 +5,7 @@ import facts from './facts.json'
 import { loadHouse, type Model } from './load'
 import { Paint, type Size } from './Paint'
 import { leak, REAL_HOLE, ROUTER_WATTS } from './physics'
-import { START, type Things } from './plan'
+import { dry, START, type Things } from './plan'
 import type { Player } from './Stage'
 
 export const MODES = ['eyes', 'router', 'phone', 'oven'] as const
@@ -46,7 +46,7 @@ export class Show implements Player {
     if (this.mode === 'oven') return { x: OVEN_AT[0] + 0.07, y: 3.1, z: OVEN_AT[1] + 0.02, far: 6, tall: s.tall ? 0.98 / a : Math.max(low ? 0.72 : 0.94, 1.5 / a), az: 0.05, el: 0.05, cx: side ? 0.22 : 0, cy: s.tall ? -0.08 : 0.06 }
     if (this.closeTo) { const [x, y, z, tall] = this.closeTo; return { x, y, z, far: 9, tall: s.tall ? tall * 1.25 : tall, az: -0.04, el: 0.09, cx: side ? 0.26 : 0, cy: s.tall ? -0.12 : 0.05 } }
     if (s.tall) return { x: 4.8, y: 1.2, z: 3.8, far: 27, tall: Math.max(10.9 / a, 15), az: 0, el: 0.15, cx: 0, cy: -0.15 }
-    return { x: 4.8, y: 1.2, z: 3.7, far: 26, tall: Math.max(low ? 11.8 : 12.2, 17.8 / a), az: -0.10, el: 0.148, cx: side ? 0.31 : 0.08, cy: low ? 0.06 : 0.10 }
+    return { x: 4.8, y: 1.2, z: 3.7, far: 26, tall: Math.max(low ? 15.4 : 12.2, 17.8 / a), az: -0.10, el: 0.148, cx: side ? (low ? 0.36 : 0.31) : 0.08, cy: low ? 0.26 : 0.10 }
   }
   private aim(size: Size, dt: number) {
     const w = this.wanted(size), first = !this.shot, s = this.shot ??= { ...w }, slow = this.still || !dt || first ? 1 : 1 - Math.exp(-dt * (this.mode === 'phone' ? 5 : 3.4)), quick = this.still || !dt ? 1 : 1 - Math.exp(-dt * 12), v = this.view
@@ -78,19 +78,22 @@ export class Show implements Player {
   }
   /** Carries a thing to this point of the page, as far as the walls allow. */
   carry(id: Carried, px: number, py: number): Things {
-    const t = this.things, [x, z] = this.under(px, py, id === 'mirror' ? 1.35 : 3.0); if (id === 'tank') return { ...t, tank: hold(x, 3.6, 8.95) }; if (id === 'mirror') return { ...t, mirror: hold(x, 3.35, 9.1) }
-    return { ...t, boxed: false, router: [hold(x, 0.36, 9.24), hold(z, 0.2, x > 2.4 && x < 7.4 ? 6.7 : 5.05)] }
+    const t = this.things, [x, z] = this.under(px, py, id === 'mirror' ? 1.35 : 3.0); if (id === 'tank') { const tank = hold(x, 3.6, 8.95); return { ...t, tank, router: t.boxed ? t.router : dry(t.router, tank) } } if (id === 'mirror') return { ...t, mirror: hold(x, 3.35, 9.1) }
+    return { ...t, boxed: false, router: dry([hold(x, 0.36, 9.24), hold(z, 0.2, x > 2.4 && x < 7.4 ? 6.7 : 5.05)], t.tank) }
   }
   // ---------- picture
   draw(gl: T.WebGLRenderer, size: Size, dt: number) {
     this.size = size; this.load(); if (!this.model) { gl.setRenderTarget(null); gl.setClearColor('#03050a'); gl.clear(); this.onDraw(dt); return }
-    const p = this.paint ??= new Paint(gl, this.model, this.small, this.things); if (p.fresh) { p.rooms = ROOMS.map(r => [r[1], r[2] - 0.6]); p.furnish(this.things, this.lamp()); p.fresh = false } this.time += dt; this.open = this.still || !dt ? 1 : Math.min(1, this.open + dt * 1.6); if (this.intro < 1 && this.open >= 1) this.intro = Math.min(1, this.intro + dt / 3.3)
+    const p = this.paint ??= new Paint(gl, this.model, this.small, this.things); if (p.fresh) { p.rooms = ROOMS.map(r => [r[1], r[2] - 0.6]); p.furnish(this.things, this.lamp()); p.fresh = false } if (!this.still) this.time += dt; this.open = this.still || !dt ? 1 : Math.min(1, this.open + dt * 1.6); if (this.intro < 1 && this.open >= 1) this.intro = Math.min(1, this.intro + dt / 3.3)
     this.at = mix(this.at, this.want, dt && !this.still ? 1 - Math.exp(-dt * this.rate) : 1); if (Math.abs(this.at - this.want) < 1e-4) this.at = this.want
     for (const i of [0, 1] as const) this.shown[i] = mix(this.shown[i], this.show[i], dt ? 1 - Math.exp(-dt * 6) : 1)
     this.aim(size, dt); if (this.mode === 'oven') { this.plate += dt * 0.6; const [x, y] = facts.spots.plate; p.put('plate', new T.Matrix4().makeTranslation(x, 0, -y).multiply(new T.Matrix4().makeRotationY(this.plate)).multiply(new T.Matrix4().makeTranslation(-x, 0, y))) }
     let { a, b, k } = mixAt(this.at); if (this.intro < 1) { const q = hold((this.intro - 0.32) / 0.68, 0, 1); a = 'light'; b = 'wifi'; k = q * q * (3 - 2 * q) }
-    p.frame(size, { a, b, k, along: this.intro < 1 ? 0.3 : (this.at - LOW) / (HIGH - LOW), camera: this.camera, time: this.time, fine: this.mode === 'phone' ? 2.2 : 1, show: this.shown, star: this.mode === 'phone' ? 0 : this.mode === 'oven' ? hold((10 * Math.log10(leak(this.hole) / ROUTER_WATTS) + 4) / 40, 0, 1.3) : 1, lamps: 1, bloom: 0.1, shut: this.open, hole: this.mode === 'oven' ? this.hole : 0, probe: this.phone }, dt > 0); this.onDraw(dt)
+    p.frame(size, { a, b, k, along: this.intro < 1 ? 0.3 : (this.at - LOW) / (HIGH - LOW), camera: this.camera, time: this.time, fine: this.mode === 'phone' ? 2.2 : 1, show: this.shown, star: this.mode === 'phone' ? 0 : this.mode === 'oven' ? hold((10 * Math.log10(leak(this.hole) / ROUTER_WATTS) + 4) / 40, 0, 1.3) : 1, lamps: 1, bloom: 0.1, shut: this.open, hole: this.mode === 'oven' ? this.hole : 0, probe: this.phone }, dt); this.rest(p, dt, k); this.onDraw(dt)
   }
+  /** While nothing moves, the other eyes are made ready one by one, so that turning the dial does not stumble. */
+  private rest(p: Paint, dt: number, k: number) { this.idle = dt > 0 && (k < 0.001 || k > 0.999) && this.intro >= 1 ? this.idle + dt : 0; if (this.idle < 0.9) return; const next = (['mm', 'cell', 'heat', 'radio', 'ir', 'light', 'uv', 'xray', 'wifi'] as const).find(e => !p.has(e)); if (next) { p.warm(next); this.idle = 0.45 } }
+  private idle = 0
   get eye(): Eye { const { a, b, k } = mixAt(this.want); return k < 0.5 ? a : b }
   dispose() { this.turn++; this.ask = false; this.paint?.dispose(); this.model?.dispose(); this.paint = null; this.model = null }
 }

@@ -9,7 +9,7 @@ import { Dial } from './Dial'
 import { EYES, nearest, PLACE, type Eye } from './eyes'
 import facts from './facts.json'
 import { bars, heard, leak, REAL_HOLE, ROUTER_WATTS, speed, WIFI_HIGH, WIFI_LOW } from './physics'
-import { BOX_SPOT, HOME_SPOT, type Things } from './plan'
+import { BOX_SPOT, dry, HOME_SPOT, type Things } from './plan'
 import { MODES, PHONE_AT, ROOMS, Show, SPOTS, type Carried, type Mode, type Spot } from './Show'
 import { Stage, type Player } from './Stage'
 import './styles/radio-spectrum.css'
@@ -41,15 +41,15 @@ const S = facts.spots, MARKS: Partial<Record<Eye, readonly Mark[]>> = {
   heat: [{ id: 'seat', name: '刚坐过', at: [6.77, 2.88, 0.62], look: [6.35, 2.8, 0.75, 2.1] }, { id: 'steps', name: '刚走过', at: [2.1, 1.75, 2.8], look: [1.75, 2, 3.4, 2.4] }],
   ir: [{ id: 'camera', name: '看猫的摄像头', at: [S.camera[0], S.camera[1], S.camera[2]], look: [4.1, 3, 1.6, 2.6] }, { id: 'face', name: '手机在认脸', at: [5.91, 2.8, 1.3], look: [5.9, 2.8, 1.02, 1.05] }],
   uv: [{ id: 'flower', name: '花瓣上的靶心', at: [S.flower[0], S.flower[1], 0.74], look: [6.55, 1.7, 0.55, 0.8] }, { id: 'lamp', name: '灭蚊灯', at: [S.uvlamp[0], S.uvlamp[1], S.uvlamp[2] + 0.16], look: [8, 2.5, 3.3, 2.2] }],
-  xray: [{ id: 'mouse', name: '老鼠', at: [S.mouse[0], S.mouse[1], S.mouse[2] + 0.05], look: [3.08, 1.55, 0.755, 0.42] }, { id: 'gift', name: '藏起来的礼物', at: [S.gift[0], S.gift[1], S.gift[2] + 0.12], look: [8.7, 3.2, 3.1, 1.5] }],
+  xray: [{ id: 'mouse', name: '老鼠', at: [S.mouse[0], S.mouse[1], S.mouse[2] + 0.05], look: [3.085, 1.38, 0.672, 0.30] }, { id: 'gift', name: '藏起来的礼物', at: [S.gift[0], S.gift[1], S.gift[2] + 0.12], look: [8.7, 3.2, 3.1, 1.5] }],
 }
 type Seen = { ready: boolean; failed: boolean; intro: boolean; eye: Eye; levels: string; here: string; spread: number }
 
 export function IfYouCouldSee({ controls }: { controls: ExperienceControls }) {
   const tx = useExperienceI18n(), incoming = useIncomingShareState()
   const [mode, setMode] = useState<Mode>(() => readOption(incoming, 'mode', MODES, 'eyes')), [eye, setEye] = useState<Eye>(() => readOption(incoming, 'eye', EYES, 'wifi')), [band, setBand] = useState<Band>(() => readOption(incoming, 'band', BANDS, 'both')), [spot, setSpot] = useState<Spot>(() => readOption(incoming, 'spot', SPOTS, 'same')), [hole, setHole] = useState(() => readNumber(incoming, 'hole', 0, { min: 0, max: 1 }))
-  const [things, setThings] = useState<Things>(() => { const mirror = readNumber(incoming, 'mirror', 0, { min: 0, max: 9.1 }), boxed = readOption(incoming, 'box', YES, 'no') === 'yes'; return { router: boxed ? BOX_SPOT : [readNumber(incoming, 'x', HOME_SPOT[0], { min: 0.36, max: 9.24 }), readNumber(incoming, 'z', HOME_SPOT[1], { min: 0.2, max: 6.7 })], door: readOption(incoming, 'door', DOORS, 'open') === 'shut', mirror: mirror > 3.3 ? mirror : null, tank: readNumber(incoming, 'tank', S.tank[0], { min: 3.6, max: 8.95 }), boxed } })
-  const [first, setFirst] = useState(() => mode === 'eyes' && eye === 'wifi'), [tour, setTour] = useState(false), [deed, setDeed] = useState<Deed>('none'), [close, setClose] = useState<string | null>(null), [held, setHeld] = useState<Carried | null>(null)
+  const [things, setThings] = useState<Things>(() => { const mirror = readNumber(incoming, 'mirror', 0, { min: 0, max: 9.1 }), tank = readNumber(incoming, 'tank', S.tank[0], { min: 3.6, max: 8.95 }), boxed = readOption(incoming, 'box', YES, 'no') === 'yes'; return { router: boxed ? BOX_SPOT : dry([readNumber(incoming, 'x', HOME_SPOT[0], { min: 0.36, max: 9.24 }), readNumber(incoming, 'z', HOME_SPOT[1], { min: 0.2, max: 6.7 })], tank), door: readOption(incoming, 'door', DOORS, 'open') === 'shut', mirror: mirror > 3.3 ? mirror : null, tank, boxed } })
+  const [first, setFirst] = useState(() => mode === 'eyes' && eye === 'wifi'), [tour, setTour] = useState(false), [deed, setDeed] = useState<Deed>(() => things.boxed ? 'box' : 'none'), [close, setClose] = useState<string | null>(null), [held, setHeld] = useState<Carried | null>(null)
   const [show] = useState(() => { const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches, s = new Show(window.innerWidth <= 720 || (navigator.hardwareConcurrency || 8) <= 4, still); s.want = s.at = PLACE[eye]; s.mode = mode; s.things = things; s.show = SHOW[mode === 'router' ? band : 'both']; s.hole = holeAt(hole); s.phone = [readNumber(incoming, 'px', PHONE_AT[spot][0], { min: 0.35, max: 9.25 }), readNumber(incoming, 'pz', PHONE_AT[spot][1], { min: 0.15, max: 6.6 })]; if (first && !still) s.intro = 0; return s })
   const [seen, setSeen] = useState<Seen>({ ready: false, failed: false, intro: show.intro < 1, eye, levels: '', here: '', spread: 1 }), [settledAt, setSettledAt] = useState<readonly [number, number]>(() => show.phone), [touch] = useState(() => window.matchMedia('(pointer: coarse)').matches)
   const player = useRef<Player>(show), draw = useRef<() => void>(() => {}), marks = useRef(new Map<string, HTMLElement | null>()), rooms = useRef<(HTMLElement | null)[]>([]), phone = useRef<HTMLDivElement>(null), handle = useRef<HTMLSpanElement>(null), clock = useRef(0), board = useRef<HTMLDivElement>(null)
@@ -59,7 +59,7 @@ export function IfYouCouldSee({ controls }: { controls: ExperienceControls }) {
 
   show.onDraw = dt => {
     clock.current += dt || 0.016; draw.current(); const put = (el: HTMLElement | null | undefined, p: ArrayLike<number>) => { if (el) { const q = show.where(p); el.style.transform = `translate(${q.x.toFixed(1)}px, ${q.y.toFixed(1)}px)` } }
-    if (mode === 'eyes') for (const m of MARKS[eye] ?? []) put(marks.current.get(m.id), m.at)
+    if (mode === 'eyes') for (const m of MARKS[eye] ?? []) { const el = marks.current.get(m.id), x = show.where(m.at).x, half = (el?.firstElementChild as HTMLElement | null)?.offsetWidth ?? 90, wide = board.current?.clientWidth ?? 1440; put(el, m.at); el?.style.setProperty('--nudge', `${Math.round(Math.max(half / 2 + 10 - x, Math.min(0, wide - 10 - half / 2 - x)))}px`) }
     if (mode === 'router') { ROOMS.forEach((r, i) => put(rooms.current[i], [r[1], 2.6, r[2]])); put(handle.current, [show.things.router[0], 3.24, show.things.router[1]]) }
     if (mode === 'phone' && phone.current) { put(phone.current, [show.phone[0], 0, show.phone[1]]); phone.current.style.setProperty('--tall', `${(show.scale * 0.152).toFixed(1)}px`) }
     if (clock.current < 0.12) return; clock.current = 0; const f = show.paint?.felt, use: readonly [boolean, boolean] = [band !== 'high', band !== 'low']
@@ -103,7 +103,7 @@ export function IfYouCouldSee({ controls }: { controls: ExperienceControls }) {
     const key = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement)?.closest('input,button,a,textarea,[role=dialog],[role=slider]')) return; const dx = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0, dz = e.key === 'ArrowUp' ? 1 : e.key === 'ArrowDown' ? -1 : 0; if (!dx && !dz) return; e.preventDefault()
       if (mode === 'eyes' && dx) { setTour(false); rest(EYES[Math.max(0, Math.min(8, EYES.indexOf(eye) + dx))]) }
-      if (mode === 'router') { const t = show.things, r: [number, number] = [Math.max(0.36, Math.min(9.24, t.router[0] + dx * 0.15)), Math.max(0.2, Math.min(6.7, t.router[1] + dz * 0.15))]; change({ ...t, boxed: false, router: r }, 'moved') }
+      if (mode === 'router') { const t = show.things, r: [number, number] = [Math.max(0.36, Math.min(9.24, t.router[0] + dx * 0.15)), Math.max(0.2, Math.min(6.7, t.router[1] + dz * 0.15))]; change({ ...t, boxed: false, router: dry(r, t.tank) }, 'moved') }
       if (mode === 'phone') { show.slide(dx * 8, -dz * 8); setSettledAt([...show.phone]) }
       if (mode === 'oven' && dx) drill(Math.max(0, Math.min(1, hole + dx * 0.02)))
     }
@@ -151,7 +151,7 @@ export function IfYouCouldSee({ controls }: { controls: ExperienceControls }) {
           <div className="wf-props wk-glass" role="group" aria-label={tx('挡一挡它')} data-experience-overlay="true">
             <button type="button" aria-pressed={things.door} onClick={() => change({ ...things, door: !things.door }, 'door')}>{things.door ? <Door /> : <DoorOpen />}<span>{tx(things.door ? '开门' : '关门')}</span></button>
             <button type="button" aria-pressed={things.mirror !== null} onClick={() => change({ ...things, mirror: things.mirror === null ? 5.05 : null }, 'mirror')}><FlipHorizontal /><span>{tx('镜子')}</span></button>
-            <button type="button" aria-pressed={Math.abs(things.tank - 4.75) < 0.1} onClick={() => change({ ...things, tank: Math.abs(things.tank - 4.75) < 0.1 ? S.tank[0] : 4.75 }, 'tank')}><Fish /><span>{tx('鱼缸')}</span></button>
+            <button type="button" aria-pressed={Math.abs(things.tank - 4.75) < 0.1} onClick={() => { const tank = Math.abs(things.tank - 4.75) < 0.1 ? S.tank[0] : 4.75; change({ ...things, tank, router: things.boxed ? things.router : dry(things.router, tank) }, 'tank') }}><Fish /><span>{tx('鱼缸')}</span></button>
             <button type="button" aria-pressed={things.boxed} onClick={() => change({ ...things, boxed: !things.boxed, router: things.boxed ? HOME_SPOT : BOX_SPOT }, things.boxed ? 'moved' : 'box')}><Package /><span>{tx('弱电箱')}</span></button>
           </div>
         </>
@@ -168,10 +168,10 @@ export function IfYouCouldSee({ controls }: { controls: ExperienceControls }) {
 
       {mode === 'oven' && (
         <>
-          {watts < 1 ? <WorldTitle kicker={tx('微波炉和 Wi-Fi 是同一种颜色')} title={tx('亮一万倍，关在铁网后面')} text={tx('微波炉 1000 瓦，路由器 0.1 瓦，都是 2.4G 附近的光。门上的网眼只有 1.5 毫米，光的波长有 12 厘米，钻不出来。把网眼拖大试试。')} />
+          {watts < 1 ? <WorldTitle kicker={tx('微波炉和 Wi-Fi 是同一种颜色')} title={tx('亮一万倍，关在铁网后面')} text={tx('微波炉 1000 瓦，路由器 0.1 瓦，都是 2.4G 附近的光。门上的网眼只有 1.5 毫米，光的波长有 12 厘米，钻不出来。炉里亮的地方烤得最热，所以盘子要转。')} />
             : <WorldTitle kicker={tx('网眼变大了')} title={tx('光冲出来了')} text={tx('网眼越接近半个波长，漏得越多。真的炉门离这一步很远，开门的一瞬间它也会自动停。')} />}
           <div className="wf-leak wk-glass" data-experience-overlay="true"><span>{tx('漏出来的光')}</span><b>{watts < 0.095 ? watts.toFixed(2) : watts < 10 ? watts.toFixed(1) : Math.round(watts)} W</b><small>{watts < ROUTER_WATTS * 0.95 ? `${tx('路由器的')} ${fraction(watts / ROUTER_WATTS)}` : `${tx('路由器的')} ${amount(watts / ROUTER_WATTS)} ${tx('倍')}`}</small></div>
-          <Transport label={tx('网眼大小')} value={hole} step={0.002} start={tx('真的门')} end={tx('大洞')} onChange={drill} readout={`${(holeAt(hole) * 1000).toFixed(holeAt(hole) < 0.01 ? 1 : 0)} mm`} note={tx('漏多少按公式估算，炉里的花纹为示意。这些亮斑烤得最热，所以盘子要转。')} />
+          <Transport label={tx('网眼大小')} value={hole} step={0.002} start={tx('真的门')} end={tx('大洞')} onChange={drill} readout={`${(holeAt(hole) * 1000).toFixed(holeAt(hole) < 0.01 ? 1 : 0)} mm`} note={tx('漏多少按公式估算，炉里的花纹为示意。')} />
         </>
       )}
 
@@ -188,6 +188,6 @@ const round = (x: number) => Math.round(x * 100) / 100
 const holeAt = (k: number) => REAL_HOLE * (0.06 / REAL_HOLE) ** k
 const introTurn = (t: number) => { const q = Math.max(0, Math.min(1, (t - 0.32) / 0.68)); return q * q * (3 - 2 * q) }
 /** Four thousand million bytes at this many megabits a second, of which about half gets through in practice. */
-function took(rate: number): readonly [string, string] { if (rate < 1) return ['连不上', '']; const s = 32000 / (rate * 0.5); return ['', s < 90 ? `${Math.round(s)}″` : s < 5400 ? `${Math.floor(s / 60)}′${String(Math.round(s % 60)).padStart(2, '0')}″` : `${(s / 3600).toFixed(1)} h`] }
+function took(rate: number): readonly [string, string] { if (rate < 1) return ['太弱', '']; const s = 32000 / (rate * 0.5); return ['', s < 90 ? `${Math.round(s)}″` : s < 5400 ? `${Math.floor(s / 60)}′${String(Math.round(s % 60)).padStart(2, '0')}″` : `${(s / 3600).toFixed(1)} h`] }
 const fraction = (x: number) => `1/${Math.round(1 / x)}`
 const amount = (x: number) => x < 10 ? x.toFixed(1) : `${Math.round(x / 10 ** Math.floor(Math.log10(x) - 1)) * 10 ** Math.floor(Math.log10(x) - 1)}`

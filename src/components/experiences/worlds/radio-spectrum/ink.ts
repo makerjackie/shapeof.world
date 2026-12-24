@@ -15,7 +15,7 @@ export const FIELD = `
 uniform sampler2D uSoft0, uSoft1, uWave0, uWave1; uniform vec4 uBox; uniform vec3 uInk0, uInk1; uniform vec4 uTone; uniform vec2 uShow; uniform vec3 uLamp, uLamp1; uniform float uFar, uTurn, uFine; uniform vec3 uDim;
 float tone(float s) { return pow(clamp((4.3429448 * log(max(s, 1e-12)) - uTone.x) / uTone.y, 0., 1.35), uTone.z) * uTone.w; }
 float deep(vec3 p, vec3 lamp) { vec3 d = p - lamp; float s = dot(d.xz, d.xz) + .03; return uFar > .5 ? 1. : s / (s + d.y * d.y); }
-/** Strength at one spot; part of it beats with the wave, slowed down some ten thousand million times. */
+/** Strength at one spot; part of it beats with the wave, slowed down several thousand million times. */
 float beat(vec2 a, float turn) { float s = dot(a, a), r = a.x * cos(turn) + a.y * sin(turn); return mix(s, 2. * r * r, .55); }
 float turned(vec4 a, vec3 n, vec3 p, vec3 lamp) { vec2 w = -a.yz / (a.x + 1e-6); float m = clamp(length(w), 0., 1.); vec3 l = normalize(vec3(w.x, uFar > .5 ? -.25 : clamp((lamp.y - p.y) * .35, -.9, .9) * (m + .02), w.y) + 1e-5); float c = dot(n, l) * .5 + .5; return mix(.5, c * c * 1.5 + .06, .25 + .75 * m); }
 vec3 lit(vec3 p, vec3 n, float lod) {
@@ -87,7 +87,7 @@ vec3 seen(vec3 n, vec3 v, vec4 k) {
 #elif EYE == 4
   float t = vTint.a * 127.5; bool alive = vM == FLESH || vM == FUR || vM == HAIR || vM == LAMP || vM == SCREEN;
   if (vM == CUT) return vec3(.02, .012, .07) + .02 * noise(flatAt(vec3(0., 1., 0.)) * 30.);
-  float add = warmth() * 26.; if (vM == METAL) { add *= .5; t -= 1.5 * n.z; }
+  float add = warmth() * 26.; if (vM == DRESS || vM == PYJAMA) add *= .2; if (vM == METAL) { add *= .5; t -= 1.5 * n.z; }
   for (int i = 0; i < 8; i++) { vec4 w = uWarm[i]; if (w.w <= 0.) continue; vec3 d = (vP - w.xyz) / vec3(1., 1., .7); float r = fract(w.w) * 2., g = floor(w.w); if (!alive) add += g * exp(-dot(d, d) / (r * r)); }
   // The way he came: every step a little cooler than the next one.
   for (int i = 0; i < 4; i++) { vec2 d = vP.xy - uSpots[i].xy; float a = uSpots[i].w, c = cos(a), s = sin(a); d = vec2(c * d.x + s * d.y, c * d.y - s * d.x); d.x += .018 * sign(float(i % 2) - .5); float sole = smoothstep(.055, .03, length(d * vec2(1., .42) + vec2(0., .012))), heel = smoothstep(.042, .02, length(d - vec2(0., -.10))); if (vP.z < uSpots[i].z + .05 && n.z > .7) add += max(sole, heel) * (3. + 2.2 * float(i)); }
@@ -97,7 +97,7 @@ vec3 seen(vec3 n, vec3 v, vec4 k) {
   if (vM == CUT) return vec3(.05, .008, .022) * (.6 + .6 * noise(flatAt(vec3(0., 1., 0.)) * 30.));
   float s = l * own + .02 * hidden(); vec3 to = uSpots[0].xyz - vP; if (vM == METAL || vM == SCREEN) s = s * .7 + .25 * pow(clamp(dot(reflect(-v, n), normalize(to)), 0., 1.), 8.);
   // Eyes throw the lamp straight back.
-  vec3 f = vP - uFaceFrom; if (vM == FLESH || vM == HAIR || vM == DRESS) { float r = length(f); vec3 d = f / r, a = normalize(uFaceAt - uFaceFrom), x = normalize(cross(a, vec3(0., 0., 1.))), y = cross(x, a); vec2 q = vec2(dot(d, x), dot(d, y)) / dot(d, a) * 34.; float near = step(r, .75) * smoothstep(.62, .5, length(q) / 34.); q.x += .5 * mod(floor(q.y), 2.); vec2 c = fract(q) - .5; s += near * smoothstep(.26, .12, length(c)) * 1.6 * max(0., -dot(n, d)) * (.75 + .25 * sin(uTime * 9.)); }
+  vec3 f = vP - uFaceFrom; if (vM == FLESH || vM == HAIR || vM == DRESS) { float r = length(f); vec3 d = f / r, a = normalize(uFaceAt - uFaceFrom), x = normalize(cross(a, vec3(0., 0., 1.))), y = cross(x, a); vec2 q = vec2(dot(d, x), dot(d, y)) / dot(d, a) * 40.; float near = step(r, .75) * smoothstep(.62, .5, length(q) / 40.); q.x += .5 * mod(floor(q.y), 2.); vec2 c = fract(q) - .5; s += near * smoothstep(.26, .12, length(c)) * 1.6 * max(0., -dot(n, d)) * (.75 + .25 * sin(uTime * 9.)); }
   s = 1. - exp(-s * 1.5); vec3 c = mix(vec3(.055, .004, .024), vec3(.62, .08, .13), smoothstep(0., .35, s)); c = mix(c, vec3(1., .62, .46), smoothstep(.25, .68, s)); return mix(c, vec3(1.1, 1.02, .92), smoothstep(.6, 1., s)) * (.12 + 1.0 * s);
 #elif EYE == 6
   vec3 c = paint(n), l = evening() * uPower; if (vM == CUT) return cutFace(vec3(.05, .045, .05), vec3(.13, .115, .11)) * .8;
@@ -108,7 +108,7 @@ vec3 seen(vec3 n, vec3 v, vec4 k) {
   if (vM == CUT) return vec3(.018, .012, .045); if (vM == LAMP) return distance(vP, uSpots[1].xyz) < .22 ? vec3(1.6, 1.5, 3.4) : vec3(.02, .015, .05);
   float bright = grey(linear(vTint.rgb)), r = k.y * (.65 + .7 * bright); if (vM == CLOTH || vM >= DRESS) r = mix(.30, .035, smoothstep(.5, .85, bright));
   if (vM == PLANT) for (int i = 0; i < 5; i++) { float d = distance(vP, uFlower[i].xyz); if (d < .058) { float eye = smoothstep(.027, .032, d), leaf = .5 + .5 * cos(atan(vP.z - uFlower[i].z, vP.x - uFlower[i].x) * 13.); return mix(vec3(.05, .02, .16), vec3(.72, .80, 1.15) * (.62 + .45 * leaf), eye); } }
-  float l = violet() * 30.; if (vM == METAL) l = l * .5 + .5 * l * pow(nv, .5); vec3 to = uSpots[1].xyz - vP; float s = 1. - exp(-(l * r * 3.2 + .010 * hidden())); return mix(vec3(.020, .008, .075), vec3(.36, .22, 1.05), smoothstep(0., .45, s)) * (.25 + s) + vec3(.75, .85, 1.) * smoothstep(.3, 1., s) * .9;
+  float l = pow(violet(), .62) * 4.6; if (vM == METAL) l = l * .5 + .5 * l * pow(nv, .5); vec3 to = uSpots[1].xyz - vP; float s = 1. - exp(-(l * r * 3.2 + .030 * hidden())); return mix(vec3(.020, .008, .075), vec3(.36, .22, 1.05), smoothstep(0., .45, s)) * (.25 + s) + vec3(.75, .85, 1.) * smoothstep(.3, 1., s) * .9;
 #else
   return vec3(0.);
 #endif
@@ -129,7 +129,7 @@ void main() {
 #elif EYE == 6
   vec3 l = evening() * uPower, r = reflect(-v, n); if (vM == WATER) c = linear(vTint.rgb) * l * .55 + rim * k.z * l; else if (vM == MESH) c = vec3(.012); else c = vec3(.9, 1., 1.05) * (k.y * l * .5 + rim * k.z * (l * .6 + .05)) + pow(clamp(r.z, 0., 1.), 12.) * .12 * l;
 #elif EYE == 7
-  c = vec3(.28, .22, .8) * (k.y + rim * k.z) * (.05 + violet() * 20.);
+  c = vec3(.28, .22, .8) * (k.y + rim * k.z) * (.05 + pow(violet(), .62) * 3.);
 #else
   c = vec3(0.);
 #endif

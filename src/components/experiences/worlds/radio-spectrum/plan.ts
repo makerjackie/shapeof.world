@@ -33,14 +33,16 @@ export const WALLS = HOUSE.filter(s => s.matter === 'concrete' || s.matter === '
 export type Things = { router: readonly [number, number]; door: boolean; mirror: number | null; tank: number; /** Router shut in the metal box by the door. */ boxed: boolean }
 export const HOME_SPOT = [facts.spots.router[0], facts.spots.router[2] + 0.15] as const, BOX_SPOT = [(facts.cabinet[0] + facts.cabinet[1]) / 2, (facts.cabinet[4] + facts.cabinet[5]) / 2] as const, TANK_SPOT = facts.spots.tank[0]
 export const START: Things = { router: HOME_SPOT, door: false, mirror: null, tank: TANK_SPOT, boxed: false }
+/** The router stands on the fish tank, not in it. */
+export const dry = ([x, z]: readonly [number, number], tank: number): [number, number] => [x, Math.abs(x - tank) < 0.42 && z < 1.17 ? 1.17 : z]
 /** Up to ten rectangles that may change from one moment to the next. */
 export function movable(t: Things, ovenShut = true): Shape[] {
   const [x0, x1, , , z0, z1] = facts.cabinet, out: Shape[] = [r('water', t.tank - 0.33, t.tank + 0.33, 0.75, 1.07)]
   if (ovenShut) out.push(r('metal', ox0, ox1, oz0, oz1))
   if (t.door) out.push(r('wood', 3.128, 3.165, 0.03, 2.05))
   if (t.mirror !== null) out.push(r('metal', t.mirror - 0.014, t.mirror + 0.014, 0.1, 1.74))
-  // The cables come in through a finger-wide gap at the bottom.
-  if (t.boxed) out.push(r('metal', x0, x0 + 0.03, z0, z1), r('metal', x1 - 0.03, x1, z0, z1), r('metal', x0, x1, z1 - 0.03, z1), r('metal', x0 + 0.03, x1, z0, z0 + 0.03))
+  // The cables come in through a gap at the bottom, 4.5 centimetres wide.
+  if (t.boxed) out.push(r('metal', x0, x0 + 0.03, z0, z1), r('metal', x1 - 0.03, x1, z0, z1), r('metal', x0, x1, z1 - 0.03, z1), r('metal', x0 + 0.075, x1, z0, z0 + 0.03))
   return out
 }
 

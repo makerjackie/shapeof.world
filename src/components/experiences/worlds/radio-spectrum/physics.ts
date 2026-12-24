@@ -57,8 +57,8 @@ export function speed(dBm: number, hz: number) {
   for (const [need, bits] of STEPS) if (dBm >= need + extra) best = bits
   return best * tones * 2 / 13.6
 }
-/** Bars on the screen, 0 to 4. */
-export const bars = (dBm: number) => dBm > -55 ? 4 : dBm > -67 ? 3 : dBm > -76 ? 2 : dBm > -86 ? 1 : 0
+/** Bars on the screen, 0 to 4. There is no standard for them; these steps allow for the 10 dB that a hand and a small aerial cost. */
+export const bars = (dBm: number) => dBm > -45 ? 4 : dBm > -56 ? 3 : dBm > -66 ? 2 : dBm > -78 ? 1 : 0
 
 // ---------- the oven door
 /** Loss through a metal sheet full of round holes (Otoshi 1972), holes `d` wide and spaced like the ones in the door.

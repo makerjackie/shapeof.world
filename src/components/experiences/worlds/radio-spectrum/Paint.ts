@@ -57,7 +57,7 @@ export class Paint {
   constructor(private gl: T.WebGLRenderer, readonly model: Model, readonly small: boolean, things: Things) {
     this.things = things; this.dark.needsUpdate = true
     const warm = facts.warm.map(w => new T.Vector4(w[0], w[1], w[2], Math.floor(w[4]) + Math.min(0.99, w[3] / 2))); while (warm.length < 8) warm.push(new T.Vector4())
-    this.shared = { uLow: u(model.low), uStep: u(model.step), uMids: u(model.mids), uLight: u(model.light), uExtra: u(model.extra), uEye: u(new T.Vector3()), uTime: u(0), uTurn: u(0), uPower: u(1), uBackTo: u(new T.Matrix4()), uTower: u(new T.Vector4(-0.2, 0.024, 0.15, 0)), uMast: u(new T.Vector4(0.26, -0.03, 0.17, -0.33)), uShow: u(new T.Vector2(1, 1)), uLamp: u(new T.Vector3(4.1, 3.24, 0.89)), uLamp1: u(new T.Vector3(4.1, 3.24, 0.89)), uWarm: u(warm), uFlower: u(facts.flowers.map(f => new T.Vector4(f[0], f[1], f[2], 0))), uFaceAt: u(three(facts.face[0])), uFaceFrom: u(three(facts.face[1])) }
+    this.shared = { uLow: u(model.low), uStep: u(model.step), uMids: u(model.mids), uLight: u(model.light), uExtra: u(model.extra), uEye: u(new T.Vector3()), uTime: u(0), uTurn: u(0), uPower: u(1), uBackTo: u(new T.Matrix4()), uTower: u(new T.Vector4(-0.2, 0.020, 0.122, 0)), uMast: u(new T.Vector4(0.26, -0.03, 0.17, -0.33)), uShow: u(new T.Vector2(1, 1)), uLamp: u(new T.Vector3(4.1, 3.24, 0.89)), uLamp1: u(new T.Vector3(4.1, 3.24, 0.89)), uWarm: u(warm), uFlower: u(facts.flowers.map(f => new T.Vector4(f[0], f[1], f[2], 0))), uFaceAt: u(three(facts.face[0])), uFaceFrom: u(three(facts.face[1])) }
     const type = T.HalfFloatType, rt = (samples: number, depth: boolean) => new T.WebGLRenderTarget(4, 4, { type, format: T.RGBAFormat, minFilter: T.LinearFilter, magFilter: T.LinearFilter, depthBuffer: depth, samples, generateMipmaps: false })
     this.rtA = rt(4, true); this.rtB = rt(small ? 2 : 4, true); this.whole = rt(0, false); this.steps = Array.from({ length: 6 }, () => rt(0, false))
     const pen = (fragmentShader: string, uniforms: U, extra: Partial<T.ShaderMaterialParameters> = {}) => new T.RawShaderMaterial({ glslVersion: T.GLSL3, vertexShader: LAND_VERTEX, fragmentShader, uniforms, depthTest: false, depthWrite: false, toneMapped: false, ...extra })
@@ -103,7 +103,7 @@ export class Paint {
     const made: Set3 = { eye, land, solid, clear, air, materials, uniforms, sheets }; this.sets.set(eye, made); return made
   }
   /** Prepares an eye while nothing else is happening. */
-  warm(eye: Eye) { const s = this.set(eye); if (isRadio(eye)) this.field(eye); this.gl.compile(s.solid, camera0) }
+  warm(eye: Eye) { const s = this.set(eye); for (const q of [s.land.scene, s.solid, s.clear, s.air]) this.gl.compile(q, camera0) }
   has(eye: Eye) { return this.sets.has(eye) }
   private eye(eye: Eye, to: T.WebGLRenderTarget, g: Glance) {
     const { gl } = this, s = this.set(eye)
@@ -132,12 +132,14 @@ export class Paint {
     this.sum!.setSize(to.width, to.height); this.back!.setSize(to.width, to.height); gl.setRenderTarget(this.back); gl.render(s.land.scene, camera0); gl.setRenderTarget(this.sum); gl.clear(true, false, false); gl.render(this.xray.scene, g.camera); const p = this.pens.develop; p.uniforms.uSum.value = this.sum!.texture; p.uniforms.uBack.value = this.back!.texture; this.pass(p, to)
   }
   private pass(m: T.RawShaderMaterial, to: T.WebGLRenderTarget | null) { this.mesh.material = m; this.gl.setRenderTarget(to); this.gl.render(this.flat, camera0) }
-  frame(size: Size, g: Glance, running: boolean) {
+  frame(size: Size, g: Glance, dt: number) {
+    // The wave keeps its pace even when pictures come more slowly.
+    const running = dt > 0, stride = this.pace * Math.max(0.6, Math.min(2.2, dt * 60))
     const { gl, shared: s, pens } = this, w = Math.max(2, Math.round(size.width * size.dpr)), h = Math.max(2, Math.round(size.height * size.dpr)), kept = gl.autoClear; gl.autoClear = false; gl.setClearColor(0, 0)
     if (this.whole.width !== w || this.whole.height !== h) { this.whole.setSize(w, h); this.rtA.setSize(w, h); this.steps.forEach((t, i) => t.setSize(Math.max(2, w >> i + 1), Math.max(2, h >> i + 1))) }
-    const c = g.camera; c.updateMatrixWorld(); s.uBackTo.value.copy(c.matrixWorld).multiply(c.projectionMatrixInverse); s.uEye.value.set(c.position.x, -c.position.z, c.position.y); s.uTime.value = g.time; s.uTurn.value = g.time * 3.1 % (Math.PI * 2000); s.uPower.value = g.lamps; s.uShow.value.set(...g.show)
+    const c = g.camera; c.updateMatrixWorld(); s.uBackTo.value.copy(c.matrixWorld).multiply(c.projectionMatrixInverse); s.uEye.value.set(c.position.x, -c.position.z, c.position.y); s.uTime.value = g.time; s.uTurn.value = g.time * 3.1 % (Math.PI * 2000); s.uTower.value.x = size.tall ? -0.115 : -0.2; s.uMast.value.x = size.tall ? 0.15 : 0.26; s.uPower.value = g.lamps; s.uShow.value.set(...g.show)
     const two = g.k > 0.0005 && g.k < 0.9995, main = g.k >= 0.9995 ? g.b : g.a, active = [...new Set(two ? [g.a, g.b] : [main])]
-    for (const e of active) if (isRadio(e)) { const pair = this.field(e); this.used = [...this.used.filter(x => x !== e), e]; const goal = e === 'wifi' ? 5 : 3; pair.forEach((q, i) => { if (q.steps === 0 || running && q.settled < goal) { const slow = pair[1].o.dx / q.o.dx, n = q.steps === 0 && !running ? 8 : Math.max(1, Math.round(this.pace * (i ? 1 : slow) * (e === 'radio' ? 0.35 : 1) * (two ? 0.6 : 1))); q.run(gl, n) } }) }
+    for (const e of active) if (isRadio(e)) { const pair = this.field(e); this.used = [...this.used.filter(x => x !== e), e]; const goal = e === 'wifi' ? 5 : 3; pair.forEach((q, i) => { if (q.steps === 0 || running && q.settled < goal) { const slow = pair[1].o.dx / q.o.dx, n = q.steps === 0 && !running ? 8 : Math.max(1, Math.round(stride * (i ? 1 : slow) * (e === 'radio' ? 0.35 : 1) * (two ? 0.6 : 1))); q.run(gl, n) } }) }
     if (this.used.length > 2) { const old = this.used.shift()!; this.waves.get(old)?.forEach(q => q.dispose()); this.waves.delete(old) }
     this.eye(two ? g.a : main, this.rtA, g); if (two) { this.rtB.setSize(w, h); this.eye(g.b, this.rtB, g) }
     pens.mix.uniforms.uA.value = this.rtA.texture; pens.mix.uniforms.uB.value = two ? this.rtB.texture : this.rtA.texture; pens.mix.uniforms.uMix.value = two ? g.k : 0; pens.mix.uniforms.uShape.value = g.along; pens.mix.uniforms.uSize.value.set(w, h); this.pass(pens.mix, this.whole)

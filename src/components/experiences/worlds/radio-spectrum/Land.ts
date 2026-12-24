@@ -36,7 +36,7 @@ void main() {
 #elif EYE == 0
   float r = top, ring = .5 + .5 * sin(r * 118. - uTurn), fall = exp(-r * 3.4); vec2 w = vec2(az * .8 + el * 1.3, el * 1.1 - az * .9) ; float milk = exp(-pow((w.y - .22 + .05 * cloud(w * 7.)) * 7., 2.)) * (.5 + .7 * cloud(w * 16.));
   vec3 sky = uInk0 * (.060 + .42 * fall * (.45 + .75 * ring)) + vec3(.40, .10, .12) * milk * .16; c = sky; c = mix(c, c * .55 + vec3(.020, .006, .008), hill1 * .8); c = mix(c, c * .62, hill2 * .8); if (u < 0.) c = c * .45 + uInk0 * .03 * (1. + ring * fall); c += uInk0 * dot1 * .22;
-  c = mix(c, vec3(1.5, .55, .22), tw * .9); c += vec3(2.4, 1.05, .36) * (exp(-pow(r / .006, 2.)) * 1.6 + .42 * exp(-r * 40.)) ; if (lawn) c = mix(c, uInk0 * (.045 + .09 * fall * (.4 + .8 * ring)) * blades * 1.5, near * .8); c = mix(c, uInk0 * .10, leaf * .35); c = mix(c, vec3(.45, .12, .05), ms * .6);
+  c = mix(c, vec3(1.5, .55, .22), tw * .9); c += vec3(1.5, .72, .24) * (exp(-pow(r / .005, 2.)) + .42 * exp(-r * 36.)) ; if (lawn) c = mix(c, uInk0 * (.045 + .09 * fall * (.4 + .8 * ring)) * blades * 1.5, near * .8); c = mix(c, uInk0 * .10, leaf * .35); c = mix(c, vec3(.45, .12, .05), ms * .6);
   vec3 soil = uInk0 * .16 * exp(-depth * .8) * (.7 + .4 * layer + .2 * crumbs) * (.55 + .5 * ring * 0. + .3) + vec3(.012, .005, .008);
 #elif EYE == 1
   c = mix(vec3(.040, .008, .040), vec3(.008, .004, .022), pow(up, .6)); vec3 beams = vec3(0.);
@@ -44,7 +44,7 @@ void main() {
   c = mix(c, vec3(.028, .006, .030), hill1 * .85); c = mix(c, vec3(.015, .004, .020), hill2); if (u < 0.) c = vec3(.012, .004, .020); c += beams; c += dot1 * vec3(1., .25, .6) * .35; c = mix(c, vec3(.10, .02, .07), tw * .8); if (lawn) c = mix(c, (vec3(.018, .005, .022) + beams * .25) * blades, near); c = mix(c, vec3(.05, .012, .05), leaf * .85); c = mix(c, vec3(.9, .35, .75), ms * .8);
   vec3 soil = vec3(.022, .007, .024) * (.7 + .5 * layer + .3 * crumbs) + stones * .008;
 #elif EYE == 2
-  c = mix(vec3(.017, .017, .040), vec3(.004, .006, .020), pow(up, .5)); c = mix(c, vec3(.010, .011, .028), hill1); c = mix(c, vec3(.006, .007, .020), hill2); if (u < 0.) c = vec3(.005, .006, .018);
+  c = mix(vec3(.013, .013, .034), vec3(.003, .004, .015), pow(up, .5)); c = mix(c, vec3(.010, .011, .028), hill1); c = mix(c, vec3(.006, .007, .020), hill2); if (u < 0.) c = vec3(.005, .006, .018);
   vec3 tint = mix(uInk0, uInk1, step(.55, lamp.z)), tint2 = mix(uInk0, uInk1, step(.6, lamp2.z)); c += tint * dot1 * 1.7 * (.75 + .25 * sin(uTime * 3. + lamp.z * 40.)) + tint2 * halo * .32; c = mix(c, vec3(.012, .013, .034), tw * .8);
   if (lawn) { float spill = exp(-pow((g.x - 4.6) / 5.5, 2.)) * exp(-g.y * .10); c = mix(c, vec3(.006, .009, .022) * blades + (uInk0 * uShow.x + uInk1 * .3 * uShow.y) * .10 * spill * blades * uPower, near); } c = mix(c, vec3(.004, .005, .016), leaf); c = mix(c, vec3(.016, .017, .040), ms);
   vec3 soil = vec3(.013, .012, .026) * (.7 + .55 * layer + .35 * crumbs) + stones * vec3(.008, .008, .015);
