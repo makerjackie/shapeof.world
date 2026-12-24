@@ -35,11 +35,11 @@ export class Factory implements Place {
     // ---- the body, cut along the tunnel and, lower down, along the message
     const floor = (y: number) => y > 0 ? 0.35 : Math.max(0.35 + y * 0.8, -7), end = line.at(-1)!, start = line[0]
     const way: Vec[] = [[-19, -1.5, 3], [-13, -3.2, 0.5], [-8, -4.6, -3.2], [-5.4, -5.1, -5], start, ...line.slice(1, 13), [2.6, -8.6, -7], [6, -9.6, -5.2], [10, -9.6, -2.4], [15, -8.2, 0.6], [22, -5.6, 2.6]]; void end
-    this.track = smooth(way, 0.66); const near = this.track.points
+    this.track = smooth(way, 0.66); const near = this.track.points, climb = smooth(up, 0.7).points.filter(p => p.y > -1.5)
     // Room is made around the two adapters as well, down to where the chain is joined.
     const middle = new T.Vector3(...trna.middle as Vec), turn = new T.Quaternion(...trna.turn as [number, number, number, number]), one = new T.Vector3(1, 1, 1), toA = new T.Matrix4().compose(new T.Vector3(...trna.move as Vec), turn, one), arms: T.Vector3[] = []
     for (let i = 0; i < trna.count; i += 9) { const v = new T.Vector3(trna.points[i * 3], trna.points[i * 3 + 1], trna.points[i * 3 + 2]).add(middle); arms.push(v, v.clone().applyMatrix4(toA)) }
-    const cut = (x: number, y: number, z: number) => { let a = floor(y) - z; if (y < 0) { let d = 1e9, mz = 0; for (const p of near) { const e = (x - p.x) ** 2 + (y - p.y) ** 2; if (e < d) { d = e; mz = p.z } } a = Math.min(a, Math.max(Math.sqrt(d) - 1.5, mz - 0.9 - z)) } if (y < 1) { let d = 1e9, mz = 0; for (const p of arms) { const e = (x - p.x) ** 2 + (y - p.y) ** 2; if (e < d) { d = e; mz = p.z } } a = Math.min(a, Math.max(Math.sqrt(d) - 1.15, mz - 0.7 - z)) } return a }
+    const cut = (x: number, y: number, z: number) => { let a = floor(y) - z; if (y < 0) { let d = 1e9, mz = 0; for (const p of near) { const e = (x - p.x) ** 2 + (y - p.y) ** 2; if (e < d) { d = e; mz = p.z } } a = Math.min(a, Math.max(Math.sqrt(d) - 1.5, mz - 0.9 - z)) } if (y < 1) { let d = 1e9, mz = 0; for (const p of arms) { const e = (x - p.x) ** 2 + (y - p.y) ** 2; if (e < d) { d = e; mz = p.z } } a = Math.min(a, Math.max(Math.sqrt(d) - 1.15, mz - 0.7 - z)) } if (y > -3) for (const p of climb) { const rise = z - p.z + 0.75, d = Math.max(Math.hypot(x - p.x, y - p.y) - 0.8 - Math.max(rise, 0) * 0.35, -rise); if (d < a) a = d } return a }
     const tones = ['#8d86cf', '#b3a3e0', '#5f64b8', '#7d8fd6', '#d08a86', '#eab4a0', '#a8506a', '#d08098'], material = pigment({ uniforms: { uTones: { value: tones.map(rgb) } }, head: 'uniform vec3 uTones[8];', place: 'vId = 40. + vTone;', dye: 'col = uTones[int(vTone) * 2 + int(step(.5, vHue.w))]; if (vHue.w > .5) matt = 1.;' }); this.bin.push(material)
     for (const part of parts.get('body')!) {
       const into = bare(), rna = part.name.includes('rna'); skin(part.points, { step: small ? 0.58 : 0.4, blur: small ? 0.42 : 0.34, level: rna ? 0.62 : 0.5, cut: rna ? cut : (x, y, z) => cut(x, y, z) - 0.05 }, into, part.tone); const g = geometry(into), mesh = new T.Mesh(g, material); mesh.frustumCulled = false; this.scene.add(mesh); this.bin.push(g); await rest(); if (this.gone) return
@@ -60,7 +60,7 @@ export class Factory implements Place {
     this.ready = true; void (null as unknown as Part)
   }
   aim(_: Live, { tall, width, height }: Frame): View {
-    const low = height < 520 && !tall; if (tall) return { yaw: 0.05, pitch: 0.14, far: 50, at: [0, 1.5, -1], fov: 48, x: 0, y: 0.05 }
+    const low = height < 520 && !tall; if (tall) return { yaw: 0.05, pitch: 0.14, far: 62, at: [0, 1.5, -1], fov: 48, x: 0, y: 0.17 }
     return { yaw: 0.06, pitch: 0.13, far: low ? 40 : 38, at: [0, 2, -1], fov: 46, x: low ? 0.02 : width / height > 1.9 ? 0.06 : 0.04, y: -0.02 }
   }
   /** What the ribosome is reading now, with the changed word in place. */
@@ -92,7 +92,7 @@ export class Factory implements Place {
     if (this.halted) this.trnas[0].visible = false; else this.trnas[0].visible = true
     // ---- the chain
     const home = this.tunnel.points, count = n + (join ? 1 : 0), slide = join ? 1 - soft((f - 0.42) / 0.4) : 0, outside = home.length + 2, exit = home[home.length - 1], loose = 1 - soft((count - outside - 200) / (HEAD_ENDS - 190)), size = mix(1.25, 1, soft((count - outside) / HEAD_ENDS))
-    const free = this.free, grown = clamp((count - outside) / HEAD_ENDS), centre = new T.Vector3(exit.x + 0.2, exit.y + 1.9 + 2.2 * Math.cbrt(grown) + free * 8, exit.z + 0.6 + free * 9)
+    const free = this.free, grown = clamp((count - outside) / HEAD_ENDS), centre = new T.Vector3(exit.x + 0.2 + free * 6, exit.y + 1.9 + 2.2 * Math.cbrt(grown) + free * 1.5, exit.z + 0.6 + free * 5)
     for (let i = 0; i < count; i++) {
       const back = count - 1 - i - slide, c = this.chain[i] ??= new T.Vector3().copy(exit)
       if (back < outside && !free) { const t = clamp(back, 0, home.length - 1.001), j = Math.floor(t); v.copy(home[j]).lerp(home[j + 1], t - j); if (back >= home.length - 1) v.addScaledVector(this.tunnel.ways[home.length - 1], (back - home.length + 1) * 0.33); c.copy(v); continue }

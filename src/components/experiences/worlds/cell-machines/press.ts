@@ -138,12 +138,12 @@ vec3 hash3(vec3 p) { p = fract(p * vec3(.1031, .1030, .0973)); p += dot(p, p.yxz
 export function pigment({ uniforms = {}, attrs = '', head = '', place, dye, extra = {} }: { uniforms?: Record<string, T.IUniform>; attrs?: string; head?: string; place: string; dye: string; extra?: Partial<T.ShaderMaterialParameters> }) {
   return new T.ShaderMaterial({
     glslVersion: T.GLSL3, uniforms: { ...light, ...uniforms }, ...extra,
-    vertexShader: /* glsl */`${common}in vec2 aMark; ${attrs} out vec3 vOut, vSeen, vAt, vOwn; out vec4 vHue; flat out float vId, vTone; out float vOpen, vMoves;
+    vertexShader: /* glsl */`${common}in vec4 aMark; ${attrs} out vec3 vOut, vSeen, vAt, vOwn; out vec4 vHue; flat out float vId, vTone; out float vOpen, vMoves;
 ${head}
 void main() {
-  vec3 at = position, out_ = normal.xyz; vOwn = position; vOpen = aMark.x / 255.; vTone = floor(aMark.y / 8. + .01); vId = 1.; vHue = vec4(0.); vMoves = 1.; float cutFace = fract(aMark.y / 8. + .01);
+  vec3 at = position, out_ = normal.xyz; vOwn = position; vOpen = aMark.x / 255.; vTone = floor(aMark.y + .5); vId = 1.; vHue = vec4(0.); vMoves = 1.;
   ${place}
-  if (cutFace > .3) vHue.w = 1.;
+  vHue.w = aMark.z / 255.;
   vec4 stood = modelMatrix * vec4(at, 1.); vAt = stood.xyz; vOut = mat3(modelMatrix) * out_; vec4 seen = viewMatrix * stood; vSeen = seen.xyz; gl_Position = projectionMatrix * seen;
 }`,
     fragmentShader: /* glsl */`${common}layout(location = 0) out vec4 oTint; layout(location = 1) out vec4 oForm;

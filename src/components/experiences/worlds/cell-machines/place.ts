@@ -15,8 +15,10 @@ export type Live = {
   letters: string
   /** Copying: a short piece in RNA, or everything. */
   copy: 'short' | 'all'
-  /** 0 beside the walker, 1 the whole person. */
-  out: number
+  /** How far out: one cell, the longest nerve, or all of you. */
+  far: 'cell' | 'nerve' | 'you'
+  /** The time of day in hours; -1 is now. */
+  hour: number
 }
 /** Where the eye stands: around a point, turned and raised, so many nanometres away. `x` and `y` move the subject off the middle, in shares of the picture. */
 export type View = { yaw: number; pitch: number; far: number; at: [number, number, number]; fov: number; x: number; y: number }
@@ -32,6 +34,10 @@ export interface Place {
   down?(x: number, y: number): boolean
   move?(x: number, y: number): void
   up?(): void
+  /** 0 while it is hidden in haze between two of its own pictures. */
+  seen?: number
+  /** Set after such a change: the camera starts afresh. */
+  moved?: boolean
   /** How much the world behind the subject rushes past, in nanometres a frame. */
   rush?: number
   dispose(): void

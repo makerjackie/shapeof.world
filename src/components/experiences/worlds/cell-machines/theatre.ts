@@ -5,11 +5,13 @@ import { unpack } from './molecules'
 import { crowds } from './palette'
 import type { Frame, Live, ModeId, Place, View } from './place'
 import { light, Press } from './press'
+import { Copier } from './copier'
 import { Crowd } from './crowd'
 import { Factory } from './factory'
 import { Street } from './street'
+import { Whole } from './whole'
 
-export type Files = { road: string; crowd: string; ribosome: string; copier: string }
+export type Files = { road: string; crowd: string; ribosome: string; copier: string; body: string }
 const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v)), mix = (a: number, b: number, t: number) => a + (b - a) * t
 export class Theatre {
   readonly press: Press
@@ -27,7 +29,7 @@ export class Theatre {
 
   constructor(private canvas: HTMLCanvasElement, private host: HTMLElement, private files: Files, readonly live: Live) {
     this.press = new Press(canvas); this.shown = live.mode
-    this.watch = new ResizeObserver(() => this.resize()); this.watch.observe(host); this.resize(); this.place(live.mode); this.gather(files.crowd).catch(e => console.error(e))
+    this.watch = new ResizeObserver(() => this.resize()); this.watch.observe(host); this.resize(); this.place(live.mode)
     const on = <K extends keyof HTMLElementEventMap>(name: K, f: (e: HTMLElementEventMap[K]) => void, o?: AddEventListenerOptions) => { canvas.addEventListener(name, f, o); this.undo.push(() => canvas.removeEventListener(name, f)) }
     on('pointerdown', e => this.down(e)); on('pointermove', e => this.move(e)); on('pointerup', e => this.up(e)); on('pointercancel', e => this.up(e))
     on('wheel', e => { e.preventDefault(); this.want.far = clamp(this.want.far * Math.exp(e.deltaY * 0.0011), 0.45, 1.9) }, { passive: false })
@@ -35,15 +37,18 @@ export class Theatre {
   }
   /** The neighbours stand behind every place in the watery part of the cell. */
   readonly crowd = new Crowd()
+  private asked = false
   private async gather(url: string) {
     const all = await unpack(url), whole = Object.values(crowds).reduce((s, c) => s + c.share, 0), many = this.frame.small ? 1300 : 3600, rest = () => new Promise(r => setTimeout(r))
     while (!this.places[this.shown]?.ready) { if (this.gone) return; await rest() }
     for (const where of ['middle', 'back', 'front', 'fill'] as const) for (const [name, { share }] of Object.entries(crowds)) { const list = all.get(name); if (!list || this.gone) return; this.crowd.add(name, list, Math.max(1, Math.round(many * share / whole * { middle: 0.3, back: 0.76, front: 0.16, fill: 0.3 }[where])), where); await rest() }
   }
   private gone = false
-  private make(mode: ModeId): Place { const { files, frame, live } = this; return mode === 'make' ? new Factory(files.ribosome, frame, live.letters, this.crowd) : new Street(files, frame, this.crowd) }
+  private make(mode: ModeId): Place { const { files, frame, live } = this; return mode === 'make' ? new Factory(files.ribosome, frame, live.letters, this.crowd) : mode === 'copy' ? new Copier(files.copier, frame) : mode === 'whole' ? new Whole(files.body, frame, live) : new Street(files, frame, this.crowd) }
   place(mode: ModeId) { return this.places[mode] ??= this.make(mode) }
   get street() { return this.places.walk as Street | undefined }
+  get copier() { return this.places.copy as Copier | undefined }
+  get whole() { return this.places.whole as Whole | undefined }
   get factory() { return this.places.make as Factory | undefined }
 
   private resize() {
@@ -76,14 +81,15 @@ export class Theatre {
     if (this.shown !== live.mode) { this.veil = Math.max(0, this.veil - dt * (live.still ? 99 : 3.4)); if (this.veil === 0 && fresh.ready) { this.shown = live.mode; this.view = null; this.straighten(); Object.assign(this.turn, this.want) } }
     else if (fresh.ready) this.veil = Math.min(1, this.veil + dt * (live.still ? 99 : 1.7))
     const now = this.places[this.shown]; if (!now?.ready) return
+    if (now.moved) { now.moved = false; this.view = null; this.straighten(); Object.assign(this.turn, this.want) }
     const aim = now.aim(live, frame), k = 1 - Math.exp(-dt * 2.4), t = 1 - Math.exp(-dt * 11); this.view ??= { ...aim, at: [...aim.at] }
     for (const key of ['yaw', 'pitch', 'far', 'fov', 'x', 'y'] as const) this.view[key] = live.still ? aim[key] : mix(this.view[key], aim[key], k)
     this.view.at = this.view.at.map((v, i) => live.still ? aim.at[i] : mix(v, aim.at[i], k)) as View['at']
     for (const key of ['yaw', 'pitch', 'far'] as const) this.turn[key] = mix(this.turn[key], this.want[key], t)
     this.look(this.held ?? this.view); now.step(dt, this.time, live, camera, frame); this.onTick(dt)
     film({ theatre: this, camera, live, time: this.time })
-    if (this.shown === 'walk' || this.shown === 'make') { if (this.crowd.group.parent !== now.scene) now.scene.add(this.crowd.group) }
-    press.paint(now.air); press.fade = this.veil * this.veil * (3 - 2 * this.veil)
+    if (this.shown === 'walk' || this.shown === 'make') { if (!this.asked) { this.asked = true; this.gather(this.files.crowd).catch(e => console.error(e)) } if (this.crowd.group.parent !== now.scene) now.scene.add(this.crowd.group) }
+    press.paint(now.air); press.fade = this.veil * this.veil * (3 - 2 * this.veil) * (now.seen ?? 1)
     press.smear.uSmear.value.set(live.still ? 0 : (now.rush ?? 0) * 1.1, 0, 0).transformDirection(camera.matrixWorldInverse).multiplyScalar(Math.abs(live.still ? 0 : now.rush ?? 0) * 1.1)
     press.print(now.scene, camera)
   }

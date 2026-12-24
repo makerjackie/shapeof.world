@@ -21,7 +21,7 @@ export class Parcel {
     const ball = new T.IcosahedronGeometry(1, detail); ball.deleteAttribute('uv'); ball.setAttribute('aMark', new T.BufferAttribute(new Uint8Array(ball.getAttribute('position').count * 2).fill(255), 2))
     // Heads of the fat molecules, 0.8 nm apart: a cell pattern in the ball's own space.
     const fat = pigment({
-      uniforms, head: `${wobble}uniform vec3 uFat, uFat2;`, place: 'vec3 n = normalize(at); at = skinAt(n); out_ = n; vOwn = n; vId = 14.; vTone = 0.; vMoves = 0.; cutFace = 0.;',
+      uniforms, head: `${wobble}uniform vec3 uFat, uFat2;`, place: 'vec3 n = normalize(at); at = skinAt(n); out_ = n; vOwn = n; vId = 14.; vTone = 0.; vMoves = 0.;',
       dye: /* glsl */`vec3 p = normalize(vOwn) * uR / .92, base = floor(p); float best = 9., second = 9.; vec3 who = vec3(0.);
         for (int i = 0; i < 27; i++) { vec3 c = base + vec3(i % 3, (i / 3) % 3, i / 9) - 1.; vec3 h = hash3(c + 40.); vec3 q = c + .5 + (h - .5) * .7; float e = abs(length(q) - uR / .92); if (e > .62) continue; float f = distance(q, p); if (f < best) { second = best; best = f; who = h; } else second = min(second, f); }
         float dot_ = smoothstep(.62, .36, best), near = smoothstep(260., 60., -vSeen.z); col = mix(uFat, uFat2, .22 + .5 * who.x * dot_); col *= mix(1., mix(.66, 1.06, dot_), near); if (who.y > .86) col = mix(col, vec3(.93, .47, .3), .55 * dot_ * near);`,
