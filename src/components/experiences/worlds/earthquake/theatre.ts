@@ -1,9 +1,9 @@
 /** Runs the picture: which view is on, where the camera stands, what the visitor's hand does, and the clock of a quake. */
 import * as T from 'three'
 import { film } from '~/components/experiences/world-kit/film'
-import { CELLS, Fault, LONG, METRES, YEARS, type Break } from './fault'
+import { CELLS, Fault, LONG, METRES, TALL, YEARS, type Break } from './fault'
 import { heightAt, Land, loadMap, patches, type Map } from './land'
-import { LARGER, TOWN_Y, TOWN_Z, world, X0 } from './shade'
+import { HYPO, LARGER, TOWN_Y, TOWN_Z, world, X0, Z0, Z1 } from './shade'
 import { count, Field, worth } from './field'
 import { House, LOUD, PLACES } from './house'
 import { Fill, Stage } from './stage'
@@ -85,6 +85,8 @@ void main() { vec2 p = (vUv - vec2(.6, .56)) * uShape; float d = length(p * vec2
   private since = 0
   private wave = { t: -1, power: 0, rate: 3 }
   private rest = 0
+  /** Where the last break began on the wall. */
+  private start = HYPO.clone()
   private broke: Break | null = null
   private brokeAt = 0
   private steps = 0
@@ -139,7 +141,7 @@ void main() { vec2 p = (vUv - vec2(.6, .56)) * uShape; float d = length(p * vec2
       if (big || b.size > 1 || n === 0) { this.broke = b; this.brokeAt = this.seconds; this.steps = 0 }
       if (big) {
         this.onQuake({ magnitude: b.magnitude, years: this.since * YEARS, metres: (b.drop * METRES * CELLS) / b.size, size: b.size }); this.since = 0; this.rest = 1.5; this.want = this.pushed; left = 0
-        this.wave = { t: 0, power: LARGER * Math.exp(source(b.magnitude)), rate: 3.2 }
+        this.start.set(0, -0.4 - ((Math.floor(b.start / LONG) + 0.5) / TALL) * 15, Z0 + (((b.start % LONG) + 0.5) / LONG) * (Z1 - Z0)); this.wave = { t: 0, power: LARGER * Math.exp(source(b.magnitude)), rate: 3.2 }
       } else this.onTremor(b.magnitude)
     }
     // The bend follows the hand; what the fault lets go of snaps across.
@@ -156,10 +158,10 @@ void main() { vec2 p = (vUv - vec2(.6, .56)) * uShape; float d = length(p * vec2
   /** Slides the land back once it has moved too far to show. */
   mend() { if (this.slipped * BEND - this.base > 24) this.resetting = true }
   private wallpaper() {
-    const land = this.land; if (!land) return; const { load } = this.fault, b = this.broke
+    const land = this.land; if (!land) return; const { load, strength } = this.fault, b = this.broke
     for (let i = 0; i < CELLS; i++) {
       const x = i % LONG, y = (i - x) / LONG, o = (y * LONG + x) * 4, went = b ? b.when[i] : -1; 
-      const old = land.face[o], held = went >= 0 && this.steps < went ? old : clamp(load[i] / 1.25) * 255; land.face[o] = held
+      const old = land.face[o], held = went >= 0 && this.steps < went ? old : clamp(load[i] / strength[i]) * 255; land.face[o] = held
       land.face[o + 1] = went >= 0 ? Math.min(255, went) : 0; land.face[o + 2] = went >= 0 && b ? 255 : 0; land.face[o + 3] = 255
     }
     patches.uStep.value = this.steps; patches.uFault.value!.needsUpdate = true
@@ -170,28 +172,28 @@ void main() { vec2 p = (vUv - vec2(.6, .56)) * uShape; float d = length(p * vec2
   stop() { this.clock = -1 }
   private run(delta: number) {
     const { live } = this, racing = live.mode === 'race'; this.glide.town = this.grab === 'town' ? live.town : near(this.glide.town, live.town, 7, delta); if (Math.abs(this.glide.town - live.town) < 0.01) this.glide.town = live.town
-    world.uTown.value = this.glide.town
+    world.uTown.value = this.glide.town; world.uHypo.value.copy(live.mode === 'push' ? this.start : HYPO)
     if (racing && this.clock >= 0) {
       const from = this.clock; this.clock += delta; const d = across(live.town), n = Math.max(1, Math.ceil(delta / 0.004)), h = delta / n
       for (let i = 0; i < n; i++) { const t = from + i * h, a = (motion(d, live.town, t + 0.01).speed - motion(d, live.town, t - 0.01).speed) / 0.02; for (const s of this.swing) { s.v += (-a - s.w * s.w * s.x - 2 * 0.04 * s.w * s.v) * h; s.x += s.v * h } }
     } else for (const s of this.swing) { s.x = near(s.x, 0, 3, delta); s.v = 0 }
     sway.uSway.value.set(...(this.swing.map(s => clamp(s.x * LARGER * 0.55, -0.9, 0.9)) as [number, number, number, number]))
     if (racing) { world.uT.value = this.clock; world.uPower.value = LARGER * Math.exp(source()) } else { world.uT.value = this.wave.t; world.uPower.value = this.wave.power * (1 - smooth(20, 45, this.wave.t)) }
-    call.uCall.value = racing && this.clock >= ALERT - 0.35 ? (this.clock - ALERT + 0.35) / 0.35 : -1
+    world.uAlarm.value = racing && this.clock >= ALERT ? this.clock - ALERT : -1; call.uCall.value = racing && this.clock >= ALERT - 0.35 ? (this.clock - ALERT + 0.35) / 0.35 : -1
     this.town?.tick(delta, racing && this.clock > ALERT && this.clock < arrival(across(live.town), VS) + 30)
-    world.uDim.value = near(world.uDim.value, live.mode === 'towers' ? 0.72 : live.mode === 'size' ? 0.5 : racing ? (this.clock >= 0 ? 0.82 : 0.6) : live.mode === 'push' && !live.opening ? 0.2 : 0.36, 2.2, delta)
+    world.uDim.value = near(world.uDim.value, live.mode === 'towers' ? 0.72 : live.mode === 'size' ? mix(0.42, 0.86, smooth(7.4, 9, this.sized)) : racing ? (this.clock >= 0 ? 0.82 : 0.6) : live.mode === 'push' && !live.opening ? 0.2 : 0.36, 2.2, delta)
     world.uBlind.value = near(world.uBlind.value, racing ? (this.grab === 'town' || this.clock < 0 || this.clock > ALERT ? 1 : 0.25) : 0, 3, delta); world.uLines.value = near(world.uLines.value, live.mode === 'push' && !live.opening ? 1 : 0, 2.5, delta)
     const apart = live.mode === 'push' && live.apart; world.uOpen.value = near(world.uOpen.value, apart ? 74 : 0, 2.6, delta); patches.uFaceOn.value = near(patches.uFaceOn.value, apart ? 1 : 0, 3, delta); world.uTime.value = this.seconds
   }
 
   private paint(delta: number) {
-    const { stage, live, camera } = this, { gl } = stage, aim = shotFor(live, this.narrow, this.wide, this.tall, this.bare, this.sized)
+    const { stage, live, camera } = this, { gl } = stage, aim = shotFor(live, this.narrow, this.tall <= 510 && !this.narrow, this.bare, this.sized)
     const s = this.shot; if (this.showing !== live.mode && (this.showing === 'towers' || live.mode === 'towers' || this.showing === 'size' || live.mode === 'size')) { this.shot = null; stage.fade = 0 } this.showing = live.mode
     if (!s || !this.shot || live.still && !this.settled) { this.shot = { ...aim }; this.settled = true } else for (const k of Object.keys(aim) as Array<keyof Shot>) s[k] = near(s[k], aim[k], live.opening ? 2 : 2.4, delta)
     const v = this.shot!, drift = live.still ? 0 : Math.sin(this.seconds * 0.13) * v.sway, yaw = v.yaw + this.hand.yaw + drift, pitch = clamp(v.pitch + this.hand.pitch, 0.09, 1.35), half = Math.tan((FOV * Math.PI) / 360), aspect = this.wide / this.tall
     const away = Math.max(v.tall / (2 * half * v.h), v.span / (2 * half * aspect * v.w)) * this.hand.zoom
     camera.aspect = aspect; camera.position.set(v.x + Math.sin(yaw) * Math.cos(pitch) * away, v.y + Math.sin(pitch) * away, v.z + Math.cos(yaw) * Math.cos(pitch) * away); camera.lookAt(v.x, v.y, v.z)
-    camera.setViewOffset(this.wide, this.tall, (0.5 - v.cx) * this.wide, (0.5 - v.cy) * this.tall, this.wide, this.tall); camera.near = Math.max(1, away * 0.1); camera.far = away * 6 + (live.mode === 'size' ? 16000 : 1500); count.uFar.value = Math.max(4000, away * 11)
+    camera.setViewOffset(this.wide, this.tall, (0.5 - v.cx) * this.wide, (0.5 - v.cy) * this.tall, this.wide, this.tall); camera.near = Math.max(1, away * 0.1); camera.far = away * 6 + (live.mode === 'size' ? 16000 : 1500); count.uFar.value = Math.max(2600, Math.min(9000, away * 3.6))
     const now = { camera, time: this.seconds, theatre: this, fov: FOV }; film(now); camera.updateProjectionMatrix(); camera.updateMatrixWorld()
     world.uEye.value.copy(camera.position); world.uFocus.value.set(camera.position.distanceTo(new T.Vector3(v.x, v.y, v.z)) - v.near, v.soft / away)
     this.town?.shadows(gl); gl.setRenderTarget(stage.light); gl.clear(true, true, false); this.back.draw(gl); gl.render(live.mode === 'towers' ? this.house.scene : live.mode === 'size' && this.field ? this.field.scene : this.scene, camera)
@@ -203,7 +205,7 @@ void main() { vec2 p = (vUv - vec2(.6, .56)) * uShape; float d = length(p * vec2
   /** A place in the model as pixels on the page. */
   spot(x: number, y: number, z: number): [number, number] | null { const p = this.point.set(x, y, z).project(this.camera); return p.z > 1 ? null : [((p.x + 1) / 2) * this.wide, ((1 - p.y) / 2) * this.tall] }
   private place() {
-    const { mode, opening, apart } = this.live, race = mode === 'race', roofs = mode === 'towers' ? PLACES.map((p, i) => this.spot(p.x + this.house.table.x * LOUD, p.y + (i === 2 ? 10 : 0), 0)) : [null, null, null]
+    const { mode, opening, apart } = this.live, race = mode === 'race', roofs = mode === 'towers' ? PLACES.map((p, i) => this.spot(p.x + this.house.table.x * LOUD, p.y + (i === 2 ? 6.5 : 0), 0)) : [null, null, null]
     this.onPlace([race ? this.spot(world.uTown.value, 10.5, TOWN_Z) : null, race ? this.spot(0, heightAt(this.map!, 0, 34) + 0.5, 34.6) : null, mode === 'push' && !opening && !apart ? this.spot(-15, 9, 14 + world.uPush.value * 0.8) : null, ...roofs])
   }
 

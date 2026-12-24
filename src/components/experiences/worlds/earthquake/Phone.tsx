@@ -6,7 +6,7 @@ import { ALERT, intensity, motion } from './waves'
 /** Levels of the Chinese alert, by the intensity expected where the phone is. */
 const levelOf = (i: number) => (i >= 7 ? 'red' : i >= 5 ? 'orange' : i >= 3 ? 'yellow' : 'blue')
 
-export function Phone({ clock, across, away, lead, slow, fast, over, speed }: { clock: number; across: number; away: number; lead: number; slow: number; fast: number; over: number; speed: number }) {
+export function Phone({ clock, across, away, lead, slow, over, speed }: { clock: number; across: number; away: number; lead: number; slow: number; over: number; speed: number }) {
   const tx = useExperienceI18n(), canvas = useRef<HTMLCanvasElement>(null), degree = intensity(speed), rings = clock >= ALERT, left = Math.ceil(slow - clock), state = !rings ? 'quiet' : clock < slow ? 'count' : clock < over ? 'now' : 'done'
   useEffect(() => {
     const c = canvas.current, g = c?.getContext('2d'); if (!c || !g) return
@@ -16,7 +16,6 @@ export function Phone({ clock, across, away, lead, slow, fast, over, speed }: { 
     const draw = (from: number, to: number, color: string) => { if (to <= from) return; g.strokeStyle = color; g.beginPath(); for (let t = from, first = true; t <= to; t += long / (w / ratio) / 2.5) { const y = mid - (motion(across, away, t).speed / speed) * h * 0.46; if (first) g.moveTo(x(t), y); else g.lineTo(x(t), y); first = false } g.stroke() }
     g.lineJoin = 'round'; draw(0, Math.min(clock, slow), '#ffdf9a'); draw(slow, Math.min(clock, long), '#ff6a3c'); if (rings) { g.fillStyle = '#9ff5df'; g.fillRect(x(ALERT) - ratio * 0.75, 0, 1.5 * ratio, h) }
   }, [clock, across, away, slow, over, speed, rings])
-  void fast
   return (
     <div className="eq-phone" data-state={state} data-level={levelOf(degree)} data-experience-overlay="true" role="status" aria-live="off">
       <div>

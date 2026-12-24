@@ -55,7 +55,7 @@ export function Earthquake({ controls }: { controls: ExperienceControls }) {
     const t = theatre.current, l = live.current, s = sound.current; if (!t) return
     if (l.mode === 'race') {
       const c = t.clock, d = across(l.town); if (c < ALERT) rang.current = false; else if (!rang.current) { rang.current = true; s?.knock() }
-      s?.level(c > 0 ? Math.min(1, (Math.abs(motion(d, l.town, c).speed) + 0.4 * Math.abs(motion(d, l.town, c + 0.12).speed)) / 9 + 0.16 * Math.exp(-c * 0.5)) : 0)
+      s?.level(c > 0 ? Math.min(1, (Math.abs(motion(d, l.town, c).speed) + 0.4 * Math.abs(motion(d, l.town, c + 0.12).speed)) / 5 + 0.16 * Math.exp(-c * 0.5)) : 0)
     } else if (l.mode === 'towers') s?.level(Math.min(0.5, Math.abs(t.house.table.v) * 2.4)); else if (l.mode === 'push') { s?.level(t.shaking); if (t.pulling && (creaked.current -= delta) < 0) { creaked.current = 0.16 + Math.random() * 0.3; s?.creak(Math.min(1, t.strain.metres / 4)) } } else s?.level(0)
     told.current += delta
     if (told.current > 0.09) { told.current = 0; if (l.mode === 'race') setClock(t.clock); else if (l.mode === 'push') setBend(old => { const b = t.strain; return Math.abs(old.metres - b.metres) < 0.02 ? old : b }); else if (l.mode === 'towers') setLean([...t.house.table.peak]) }
@@ -142,7 +142,7 @@ export function Earthquake({ controls }: { controls: ExperienceControls }) {
           {done && <Action icon={ArrowClockwise} onClick={() => go()}>{tx('再来一次')}</Action>}
           {done && <Action icon={Buildings} onClick={() => enter('towers')}>{tx('哪栋楼先受不了？')}</Action>}
         </WorldTitle>
-        <Phone clock={clock} across={d} away={ui.town} lead={lead} slow={slow} fast={fast} over={over} speed={peakSpeed(ui.town)} />
+        <Phone clock={clock} across={d} away={ui.town} lead={lead} slow={slow} over={over} speed={peakSpeed(ui.town)} />
       </>
     )
   }
@@ -168,7 +168,7 @@ export function Earthquake({ controls }: { controls: ExperienceControls }) {
         <WorldTitle title={tx(words.title)} text={tx(words.text)}>
           <Facts items={[[tx('震级'), ui.size.toFixed(1), tx('级')], n >= 0.95 ? [tx('相当于 7 级'), num(n), tx('次')] : [tx('相当于 7 级的'), `1/${num(1 / n)}`, '']]} />
         </WorldTitle>
-        <Transport label={tx('震级')} value={ui.size} min={5} max={9.5} step={0.1} onChange={size => change({ size })} start={tx('5 级')} end={tx('9.5 级')} readout={`${ui.size.toFixed(1)} ${tx('级')}`} />
+        <Transport label={tx('震级')} value={ui.size} min={5} max={9.5} step={0.1} onChange={size => change({ size })} start={tx('小')} end={tx('大')} readout={`${ui.size.toFixed(1)} ${tx('级')}`} />
       </>
     )
   }

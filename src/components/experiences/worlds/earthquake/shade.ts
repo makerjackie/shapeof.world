@@ -1,16 +1,18 @@
 /** Everything the pieces of the model have in common: how the land moves, how the rock looks and how light falls. One unit is one kilometre. */
 import * as T from 'three'
-import { BEATS, DEEP, FAINT, LASTS, PHASE, VP, VS } from './waves'
+import { BEATS, DEEP, FAINT, LASTS, PHASE, SCALE, VP, VS } from './waves'
 
 export const X0 = -42, X1 = 98, Z0 = -35, Z1 = 35, FLOOR = -39
 /** Where the rock starts to break: on the front cut, so that both waves can be watched from the side. */
 export const HYPO = new T.Vector3(0, -DEEP, Z1)
 /** Where the town stands across the block, and the railway in front of it. */
-export const TOWN_Z = 15.5, RAIL_Z = 28.5, TOWN_R = 8.4, TOWN_Y = 0.42
+export const TOWN_Z = 20, RAIL_Z = 31.2, TOWN_R = 8.4, TOWN_Y = 0.42
+/** Distance between the streets of the town. */
+export const PLOT = 1.22
 /** Direction to the lamp over the table, the same as in tools/land.mjs. */
 export const LAMP = new T.Vector3(-0.62, 0.62, -0.34).normalize()
-/** Ground displacement is drawn this many kilometres per centimetre: 20,000 times larger. */
-export const LARGER = 0.2
+/** Ground displacement is drawn this many kilometres per centimetre: 35,000 times larger. */
+export const LARGER = 0.35
 
 export const world = {
   uPush: { value: 0 }, uSlip: { value: 0 }, uOpen: { value: 0 },
@@ -18,7 +20,9 @@ export const world = {
   uT: { value: -1 }, uPower: { value: 0 }, uFar: { value: 1 },
   uTown: { value: 60 }, uTime: { value: 0 }, uDim: { value: 0 }, uFocus: { value: new T.Vector2(300, 0.004) }, uEye: { value: new T.Vector3() },
   uColor: { value: null as T.Texture | null }, uLight: { value: null as T.Texture | null }, uShade: { value: null as T.Texture | null }, uShadeAt: { value: new T.Matrix4() },
-  uScar: { value: 0 }, uHot: { value: 0 }, uLines: { value: 0 }, uAlarm: { value: 0 }, uBlind: { value: 0 },
+  /** Where the last break started; the race always uses HYPO. */
+  uHypo: { value: HYPO.clone() },
+  uScar: { value: 0 }, uHot: { value: 0 }, uLines: { value: 0 }, uAlarm: { value: -1 }, uBlind: { value: 0 },
 }
 const f = (v: number) => { const s = String(+v.toFixed(5)); return /[.e]/.test(s) ? s : s + '.' }
 export const NOISE = /* glsl */`
@@ -29,15 +33,16 @@ float cloud(vec2 p) { return value2(p) * .5 + value2(p * 2.03 + 7.1) * .27 + val
 /** What the ground does. `side` is -1 on the left of the fault and 1 on the right. */
 export const MOVE = /* glsl */`
 uniform float uPush, uSlip, uOpen, uT, uPower, uFar, uTown;
-const vec3 HYPO = vec3(${f(HYPO.x)}, ${f(HYPO.y)}, ${f(HYPO.z)});
+uniform vec3 uHypo;
 // Bending of a stuck fault: an arctangent, sharper with depth, where the rock creeps on (Savage and Burford 1973).
 float lean(vec3 p) { return atan(p.x / (10. * clamp(1. + min(p.y, 0.) / 19., .03, 1.))) / 3.14159265; }
 float swell(float t) { float a = max(t, 0.) / ${f(0.4 * LASTS)}; return pow(max(a, 1e-4), 1.253) * exp(1.253 * (1. - a)); }
-vec2 train(float t, float seed) { vec2 s = vec2(0.); ${BEATS.slice(1, 5).map((b, i) => { const w = 6.2832 * b, a = (b ** -0.5 * 0.62) / 2.35 / w; return `{ float p = ${f(w)} * t + ${f(PHASE[i + 1])} * (1. + seed); s += ${f(a)} * vec2(sin(p), cos(p * .93 + ${i}.)); }` }).join(' ')} return s * swell(t) * smoothstep(0., .5, t); }
-float strong(vec3 p) { float r = length(vec2(p.x, 5.3)); return uPower * exp(-.8708 * log(r) - .00344 * (r - 1.)); }
+vec2 train(float t, float seed) { vec2 s = vec2(0.); ${BEATS.slice(1, 5).map((b, i) => { const w = 6.2832 * b, a = (b ** -0.5 * SCALE) / w; return `{ float p = ${f(w)} * t + ${f(PHASE[i + 1])} * (1. + seed); s += ${f(a)} * vec2(sin(p), cos(p * .93 + ${i}.)); }` }).join(' ')} return s * swell(t) * smoothstep(0., .5, t); }
+// Next to the fault the drawn movement is held back, or the larger picture would tear itself apart.
+float strong(vec3 p) { float r = length(vec2(p.x, 5.3)), a = uPower * exp(-.8708 * log(r) - .00344 * (r - 1.)); return a / pow(1. + pow(max(a, 0.) / 6., 3.), .3333); }
 vec3 quake(vec3 p) {
   if (uT < 0.) return vec3(0.);
-  vec3 away = p - HYPO; float r = length(away); if (r > uT * ${f(VP)}) return vec3(0.);
+  vec3 away = p - uHypo; float r = length(away); if (r > uT * ${f(VP)}) return vec3(0.);
   vec2 fast = train(uT - r / ${f(VP)}, .7) * ${f(FAINT)}, slow = train(uT - r / ${f(VS)}, 0.); float a = strong(p); away /= max(r, 1.);
   return a * (away * fast.x * 1.4 + vec3(slow.y * .35, slow.x, slow.y * .55));
 }
@@ -49,9 +54,10 @@ vec3 move(vec3 p, float side) {
 `
 /** Rings of the two waves, as added light. */
 export const RINGS = /* glsl */`
+uniform vec3 uHypo;
 vec3 rings(vec3 p) {
   if (uT < 0.) return vec3(0.);
-  float r = distance(p, HYPO), fast = uT * ${f(VP)} - r, slow = uT * ${f(VS)} - r, near = 1. / (1. + r * .012);
+  float r = distance(p, uHypo), fast = uT * ${f(VP)} - r, slow = uT * ${f(VS)} - r, near = 1. / (1. + r * .012);
   vec3 c = vec3(1., .86, .5) * (exp(-fast * fast / .32) * 2.6 + step(0., fast) * exp(-fast * .3) * .34) * near;
   float beat = .55 + .45 * sin(slow * 1.9);
   c += vec3(1., .13, .035) * (exp(-slow * slow / .7) * 4.6 + step(0., slow) * exp(-slow * .1) * beat * .85) * near;

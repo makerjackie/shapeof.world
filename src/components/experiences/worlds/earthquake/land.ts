@@ -4,7 +4,7 @@ import colorUrl from './art/color.webp?url'
 import heightUrl from './art/height.webp?url'
 import lightUrl from './art/light.webp?url'
 import thingsUrl from './art/things.bin?url'
-import { FLOOR, LIT, MOVE, NOISE, RINGS, ROCK, SHADOW, smoothed, TOWN_R, TOWN_Y, TOWN_Z, world, X0, X1, Z0, Z1 } from './shade'
+import { FLOOR, LIT, MOVE, NOISE, PLOT, RINGS, ROCK, SHADOW, smoothed, TOWN_R, TOWN_Y, TOWN_Z, world, X0, X1, Z0, Z1 } from './shade'
 
 const GW = 281, GH = 141
 export type Thing = { x: number; z: number; size: number; tint: number }
@@ -42,7 +42,7 @@ function surface(map: Map) {
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(p), 3)); g.setAttribute('side', new T.BufferAttribute(new Float32Array(side), 1)); g.setIndex(new T.BufferAttribute(new Uint32Array(index), 1))
   return new T.Mesh(g, paint(/* glsl */`attribute float side; varying vec3 vP, vW; varying float vSlope; ${MOVE} ${LEVEL}
 void main() { vP = position; vP.y = level(position); vec3 a = vP; vW = move(a, side); vec3 e = move(a + vec3(.3, 0., .3), side); vSlope = (e.y - vW.y) / .42; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.); }`, /* glsl */`precision highp float;
-varying vec3 vP, vW; varying float vSlope; uniform float uT, uTown, uPush, uSlip; const vec3 HYPO = vec3(0., -11., 35.); ${NOISE} ${RINGS} ${LIT} ${ROCK} ${SHADOW}
+varying vec3 vP, vW; varying float vSlope; uniform float uT, uTown, uPush, uSlip; ${NOISE} ${RINGS} ${LIT} ${ROCK} ${SHADOW}
 float line(float v, float w) { float d = max(fwidth(v), 1e-4); return smoothstep(w + d, w, abs(v)); }
 void main() {
   vec2 uv = mapAt(vP.xz); vec3 a = pow(texture2D(uColor, uv).rgb, vec3(2.2)), l = texture2D(uLight, uv).rgb; float sun = l.r * l.r, sky = l.g, water = smoothstep(.45, .55, l.b), gold = l.b < .47 ? l.b * 2.2 : 0.;
@@ -50,10 +50,10 @@ void main() {
   vec2 t = vP.xz - vec2(uTown, ${TOWN_Z.toFixed(2)}); float far = length(t), edge = far + (value2(vP.xz * 1.3) - .5) * 2.4, town = smoothstep(${(TOWN_R + 0.6).toFixed(2)}, ${(TOWN_R - 0.5).toFixed(2)}, edge) * (1. - water); vec3 glow = vec3(0.);
   if (town > 0.) {
     // Streets with lamps and traffic, parks between them.
-    vec2 g = t / .92, cell = floor(g), q = abs(fract(g) - .5); float street = max(q.x, q.y), road = smoothstep(.4, .43, street), park = step(.86, hash1(cell + 3.)), avenue = max(line(t.x, .1), line(t.y, .1));
-    vec3 pave = mix(mix(vec3(.4, .35, .28), vec3(.1, .27, .19), park), vec3(.13, .12, .13), road); a = mix(a, pave, town); sun = mix(sun, .62, town); sky = mix(sky, .82, town);
+    vec2 g = t / ${PLOT}, cell = floor(g), q = abs(fract(g) - .5); float street = max(q.x, q.y), road = smoothstep(.4, .43, street), park = step(.86, hash1(cell + 3.)), avenue = max(line(t.x, .1), line(t.y, .1));
+    vec3 pave = mix(mix(vec3(.17, .15, .125), vec3(.05, .17, .11), park), vec3(.09, .08, .09), road); a = mix(a, pave, town); sun = mix(sun, .62, town); sky = mix(sky, .82, town);
     float along = q.x > q.y ? g.y : g.x, way = q.x > q.y ? sign(fract(g.x) - .5) : sign(fract(g.y) - .5), lane = q.x > q.y ? cell.x + step(.5, fract(g.x)) : cell.y + step(.5, fract(g.y)); float car = fract(along * 1.6 + way * uTime * (.16 + .1 * hash1(vec2(lane, 5.))) + hash1(vec2(lane, way)));
-    glow += town * road * (vec3(1., .62, .26) * .5 + (way > 0. ? vec3(1., .85, .6) : vec3(1., .16, .06)) * smoothstep(.12, .0, abs(car - .5)) * 1.5 * step(.35, hash1(vec2(floor(along * 1.6 + way * uTime * .16), lane)))) * (.35 + .9 * uDim); glow += town * avenue * vec3(1., .72, .36) * .5 * (.3 + uDim);
+    glow += town * (road + .1 * (1. - park)) * (vec3(1., .5, .15) * 1.05 + (way > 0. ? vec3(1., .85, .6) : vec3(1., .16, .06)) * smoothstep(.12, .0, abs(car - .5)) * 1.5 * step(.35, hash1(vec2(floor(along * 1.6 + way * uTime * .16), lane)))) * (.35 + .9 * uDim); glow += town * avenue * vec3(1., .62, .24) * 1.3 * (.35 + uDim);
   }
   sun *= shade(vP + vec3(0., .05, 0.)); vec3 c = a * (lamp() * sun + room() * (.25 + .75 * sky) * (1.5 - .4 * sky));
   // Slopes of a passing ripple catch or lose the light.
@@ -67,7 +67,9 @@ void main() {
   c = mix(c, c * vec3(1.9, .62, .4), uLines * tense * .55); c = mix(c, mix(vec3(1.9, 1.2, .42), vec3(4.2, .62, .14), smoothstep(.12, .95, tense)) * (.5 + .6 * sky), lay * .94);
   float crack = abs(vP.x + (value2(vec2(vP.z * 1.2, 2.)) - .5) * .5); c *= 1. - .5 * uScar * smoothstep(.5, .1, crack) ; c += vec3(1.9, 1.1, .32) * uScar * smoothstep(.17, .06, crack) * (.42 + sun) + vec3(5., 1.1, .2) * uHot * smoothstep(.6, .0, crack);
   // The ring inside which the slow wave wins.
-  float ring = distance(vP.xz, HYPO.xz); c += uBlind * vec3(1.5, .34, .14) * (smoothstep(.16 + fwidth(ring), .16, abs(ring - 20.8)) * .8 + step(ring, 20.8) * .035 * (1. + step(.5, fract((vP.x + vP.z) * .5)))) * (1. - town * .6);
+  float ring = distance(vP.xz, uHypo.xz); c += uBlind * vec3(1.5, .34, .14) * (smoothstep(.16 + fwidth(ring), .16, abs(ring - 20.8)) * .8 + step(ring, 20.8) * .035 * (1. + step(.5, fract((vP.x + vP.z) * .5)))) * (1. - town * .6);
+  // The call has reached the town.
+  float call = uAlarm * 15. - far; c += vec3(.36, 1., .8) * step(0., uAlarm) * exp(-call * call / 1.1) * 2.2 * exp(-uAlarm * 1.5);
   c += rings(vP) * (.4 + .6 * sky) + glow; gl_FragColor = vec4(c, blur(vW));
 }`))
 }
@@ -91,7 +93,7 @@ function cuts(map: Map) {
     uniforms: { ...uniforms, uFault: patches.uFault, uFaceOn: patches.uFaceOn, uStep: patches.uStep, uFine: { value: 1 } }, side: T.DoubleSide,
     vertexShader: /* glsl */`attribute vec3 extra; varying vec3 vP, vW, vN, vE; ${MOVE} ${LEVEL}
 void main() { vP = position; vE = extra; float top = level(vec3(position.x, extra.y, position.z)); if (position.y > extra.y - .001) vP.y = top; vE.y = top; vN = normal; vW = move(vP, extra.z); gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.); }`,
-    fragmentShader: /* glsl */`precision highp float; varying vec3 vP, vW, vN, vE; uniform float uT, uFaceOn, uStep, uFine; uniform sampler2D uFault; const vec3 HYPO = vec3(0., -11., 35.); ${NOISE} ${RINGS} ${LIT} ${ROCK}
+    fragmentShader: /* glsl */`precision highp float; varying vec3 vP, vW, vN, vE; uniform float uT, uFaceOn, uStep, uFine; uniform sampler2D uFault; ${NOISE} ${RINGS} ${LIT} ${ROCK}
 void main() {
   vec4 k = rock(vP, vE.x, vE.y, vE.z, uFine); vec3 a = k.rgb; float deep = vE.y - vP.y, face = step(abs(vP.x), .01) * step(.5, abs(vN.x));
   // Where the sea or the river is cut through, water stands on its bed.

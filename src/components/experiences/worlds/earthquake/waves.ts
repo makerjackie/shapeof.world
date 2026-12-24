@@ -30,12 +30,14 @@ export const BEATS = [0.22, 0.31, 0.47, 0.68, 1.05, 1.6, 2.4], PHASE = [0.4, 2.9
 export const LASTS = 36 / 2.8
 /** Rise and fall of the shaking (Saragoni and Hart window as used by Boore 2003); 1 at its height. */
 export const swell = (t: number) => { if (t <= 0) return 0; const a = t / (0.4 * LASTS); return a ** 1.253 * Math.exp(1.253 * (1 - a)) }
-const SCALE = 1 / 2.35
+const speedOf = (t: number, seed: number) => BEATS.reduce((v, f, i) => v + f ** -0.5 * Math.cos(6.2832 * f * t + PHASE[i] * (1 + seed)), 0) * swell(t)
+/** Makes the highest peak of the sum exactly 1, so that the published peak velocity is what the ground reaches. */
+export const SCALE = (() => { let m = 0; for (let t = 0; t < 40; t += 0.01) m = Math.max(m, Math.abs(speedOf(t, 0))); return 1 / m })()
 /** Ground velocity and displacement for a peak velocity of 1, `t` seconds after the wave has arrived. */
 export function train(t: number, seed = 0) {
   if (t <= 0) return { speed: 0, shift: 0 }
   let v = 0, d = 0
-  BEATS.forEach((f, i) => { const w = 6.2832 * f, a = f ** -0.5 * SCALE * 0.62, p = w * t + PHASE[i] * (1 + seed); v += a * Math.cos(p); d += (a / w) * Math.sin(p) })
+  BEATS.forEach((f, i) => { const w = 6.2832 * f, a = f ** -0.5 * SCALE, p = w * t + PHASE[i] * (1 + seed); v += a * Math.cos(p); d += (a / w) * Math.sin(p) })
   const s = swell(t); return { speed: v * s, shift: d * s }
 }
 /** Ground motion in a town: velocity in cm/s and displacement in cm. */

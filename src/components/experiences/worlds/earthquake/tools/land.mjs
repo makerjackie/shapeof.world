@@ -1,7 +1,7 @@
 /**
  * Makes the land of the model: node land.mjs <out folder>
  * Heights are shaped by noise and then by half a million raindrops; colours follow blue-and-green landscape
- * painting; sunlight and skylight are traced over the finished relief. Writes raw pictures that pack.sh compresses.
+ * painting; sunlight and skylight are traced over the finished relief. Writes raw pictures for cwebp.
  */
 import { mkdirSync, writeFileSync } from 'node:fs'
 const out = process.argv[2] ?? 'land'; mkdirSync(out, { recursive: true })
@@ -31,7 +31,7 @@ for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
   const x = SX + i * STEP, z = SZ + j * STEP, wx = x + fbm(x * 0.05, z * 0.05, 4, 10) * 9, wz = z + fbm(x * 0.05 + 7, z * 0.05, 4, 20) * 9
   const [dr, al] = toRiver(x, z), s = sea(x, z); far[j * W + i] = dr; along[j * W + i] = al; out2sea[j * W + i] = s
   const west = smooth(-3.5, -13, x + fbm(x * 0.12, z * 0.12, 4, 90) * 9) * (0.72 + 0.28 * smooth(10, -20, z)), back = smooth(1.5, 13, x) * smooth(48, 24, x + fbm(z * 0.1, 9, 3, 80) * 8) * smooth(-5.5, -17, z + fbm(x * 0.12, z * 0.12, 4, 70) * 10)
-  const knoll = 0.55 * cone(x, z, 86, 29.5, 10) + 0.42 * cone(x, z, 38, 31, 8) + 0.36 * cone(x, z, 71, -2, 6.5) + 0.3 * cone(x, z, 14, 31, 7)
+  const knoll = 0.5 * cone(x, z, 90, 30, 8.5) + 0.4 * cone(x, z, 35, 7, 6.5) + 0.36 * cone(x, z, 71, -2, 6.5) + 0.3 * cone(x, z, 15, 8.5, 6)
   const isles = s < 0 && x > 58 && z < -8 ? smooth(0, -2.6, s) * 0.5 : 0
   const lift = Math.max(west, back, knoll, isles), peaks = ridge(wx * 0.05, wz * 0.05, 4, 30)
   let y = 0.32 + 0.5 * (fbm(x * 0.06, z * 0.06, 4, 50) + 0.25) + lift * (1.3 + 14 * peaks ** 1.5)
@@ -80,7 +80,7 @@ for (let j = 0; j < BH; j++) for (let i = 0; i < BW; i++) {
 }
 
 // Trees and villages. Forests climb the lower slopes; rows of poplars line the fields.
-const trees = [], houses = [], RAIL = 21, CITY = 14
+const trees = [], houses = [], RAIL = 31.2
 const Y = (x, z) => big[clamp(Math.floor((z - Z0) / px), 0, BH - 1) * BW + clamp(Math.floor((x - X0) / px), 0, BW - 1)], Q = (g, x, z) => g[clamp(Math.floor((z - Z0) / px), 0, BH - 1) * BW + clamp(Math.floor((x - X0) / px), 0, BW - 1)]
 const villages = Array.from({ length: 34 }, () => [mix(-36, 95, rnd()), mix(-33, 33, rnd())]).filter(([x, z]) => Q(rk, x, z) < 0.12 && Q(shore, x, z) < -0.8 && Math.abs(x) > 2.5 && Math.abs(z - RAIL) > 1.6)
 const slope = (x, z) => Math.hypot(Y(x + 0.3, z) - Y(x - 0.3, z), Y(x, z + 0.3) - Y(x, z - 0.3)) / 0.6
