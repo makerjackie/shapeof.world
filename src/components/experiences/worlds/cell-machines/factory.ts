@@ -92,7 +92,7 @@ export class Factory implements Place {
     if (this.halted) this.trnas[0].visible = false; else this.trnas[0].visible = true
     // ---- the chain
     const home = this.tunnel.points, count = n + (join ? 1 : 0), slide = join ? 1 - soft((f - 0.42) / 0.4) : 0, outside = home.length + 2, exit = home[home.length - 1], loose = 1 - soft((count - outside - 200) / (HEAD_ENDS - 190)), size = mix(1.25, 1, soft((count - outside) / HEAD_ENDS))
-    const free = this.free, grown = clamp((count - outside) / HEAD_ENDS), centre = new T.Vector3(exit.x + 0.2 + free * 6, exit.y + 1.9 + 2.2 * Math.cbrt(grown) + free * 1.5, exit.z + 0.6 + free * 5)
+    const free = this.free, grown = clamp((count - outside) / HEAD_ENDS), centre = new T.Vector3(exit.x + 0.2 + free * 8, exit.y + 1.9 + 2.2 * Math.cbrt(grown) - free * 2.5, exit.z + 0.6 + free * 6)
     for (let i = 0; i < count; i++) {
       const back = count - 1 - i - slide, c = this.chain[i] ??= new T.Vector3().copy(exit)
       if (back < outside && !free) { const t = clamp(back, 0, home.length - 1.001), j = Math.floor(t); v.copy(home[j]).lerp(home[j + 1], t - j); if (back >= home.length - 1) v.addScaledVector(this.tunnel.ways[home.length - 1], (back - home.length + 1) * 0.33); c.copy(v); continue }

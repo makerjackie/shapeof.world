@@ -6,14 +6,14 @@ import { unpack } from './molecules'
 import { airs } from './palette'
 import { Parcel } from './parcel'
 import type { Frame, Live, Place, View } from './place'
-import { light } from './press'
+import { light, type Air } from './press'
 import { Road } from './road'
 import { Walker } from './walker'
 
 const mix = (a: number, b: number, t: number) => a + (b - a) * t, clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v))
 const REST = new T.Vector3(-17, 80, -3)
 export class Street implements Place {
-  readonly scene = new T.Scene(); readonly air = airs.cell; readonly walk = new Walk(); ready = false
+  readonly scene = new T.Scene(); air: Air = airs.cell; readonly walk = new Walk(); ready = false
   walker?: Walker; parcel?: Parcel; road?: Road
   scroll = 0; rush = 0
   /** Its foot was built with a wrong letter: it lets go after a few steps. */
@@ -21,7 +21,7 @@ export class Street implements Place {
   /** Pull on the parcel in piconewtons, and how far the hand has drawn it. */
   pull = 0
   private hand: { x: number; y: number; dx: number; dy: number } | null = null
-  private ball = REST.clone(); private ballV = new T.Vector3(); private hold = new T.Vector3(); private gone = false; private screen = new T.Vector3(); private size = 0; private jolt = 0; private clear = 1; private tick = 0
+  private ball = REST.clone(); private ballV = new T.Vector3(); private hold = new T.Vector3(); private gone = false; private eye: T.PerspectiveCamera | null = null; private finger = new T.Raycaster(); private jolt = 0; private clear = 1; private tick = 0
 
   constructor(files: { road: string }, private frame: Frame, private crowd: Crowd) { void this.build(files) }
   private async build(files: { road: string }) {
@@ -33,13 +33,17 @@ export class Street implements Place {
     if (this.gone) return
     this.scene.add(this.walker.group, this.parcel.group, this.road.group); this.ready = true
   }
-  aim({ started }: Live, { tall, width, height }: Frame): View {
+  /** Seconds this picture has been on show. */
+  private age = 0
+  aim({ started, still }: Live, { tall, width, height }: Frame): View {
     const low = height < 520 && !tall
-    if (tall) return started ? { yaw: 0.62, pitch: 0.12, far: 50, at: [2, 24, 0], fov: 62, x: 0, y: 0.09 } : { yaw: 0.62, pitch: 0.02, far: 66, at: [1, 33, 0], fov: 62, x: 0, y: 0.06 }
-    return started ? { yaw: 0.56, pitch: 0.1, far: 43, at: [2, 24, 0], fov: 62, x: low ? 0.2 : 0.13, y: 0.02 } : { yaw: 0.62, pitch: 0.02, far: low ? 72 : 62, at: [1, low ? 40 : 34, 0], fov: 62, x: width / height > 1.9 ? 0.2 : 0.16, y: 0 }
+    // It begins at the feet, then draws back until the whole parcel is in view.
+    if (!started && !still && this.age < 1.7) return { yaw: 0.8, pitch: 0.06, far: tall ? 46 : 34, at: [2, 11, 0], fov: 62, x: tall ? 0 : 0.17, y: tall ? 0.1 : 0.03 }
+    if (tall) return started ? { yaw: 0.62, pitch: 0.12, far: 62, at: [0, 27, 0], fov: 62, x: 0, y: 0.13 } : { yaw: 0.62, pitch: 0.02, far: 112, at: [-7, 55, 0], fov: 62, x: 0, y: 0.055 }
+    return started ? { yaw: 0.56, pitch: 0.08, far: low ? 46 : 53, at: [1, low ? 25 : 29, 0], fov: 62, x: low ? 0.2 : 0.13, y: 0.02 } : { yaw: 0.62, pitch: 0.02, far: 100, at: [-6, 54, 0], fov: 62, x: width / height > 1.9 ? 0.23 : 0.19, y: 0 }
   }
   step(dt: number, time: number, live: Live, camera: T.PerspectiveCamera, frame: Frame) {
-    const { walk } = this; this.frame = frame
+    const { walk } = this; this.frame = frame; this.age += dt; this.air = { ...airs.cell, from: Math.max(62, camera.position.length() - 12) }
     // A pull on the parcel slows the walker, stops it, and drags it back.
     if (this.hand) this.pull = mix(this.pull, clamp(-this.hand.dx / Math.max(150, Math.min(frame.width, 1100) * 0.24) * MOST_PULL, 0, MOST_PULL), 1 - Math.exp(-dt * 14)); else this.pull = mix(this.pull, 0, 1 - Math.exp(-dt * 5))
     const own = live.started ? live.rate : 1.15, share = rateAgainst(this.pull) / FULL_RATE
@@ -61,9 +65,10 @@ export class Street implements Place {
     for (const m of this.crowd.fill) m.visible = this.clear < 0.98
     const ease = 1 - Math.exp(-dt * 2.2); this.jolt = mix(this.jolt, live.real ? 1 : 0, ease); this.clear = mix(this.clear, live.real ? 0 : 1, ease * 0.7); this.tick += dt * 22
     crowdLook.uJolt.value = this.jolt < 0.02 ? 0 : this.jolt; crowdLook.uClear.value = this.clear; crowdLook.uTick.value = Math.floor(this.tick) % 512; crowdLook.uBall.value.set(this.ball.x, this.ball.y, this.ball.z, this.parcel!.radius + 2)
-    this.screen.copy(this.ball).project(camera); this.size = this.parcel!.radius / camera.position.distanceTo(this.ball) / Math.tan(T.MathUtils.degToRad(camera.fov / 2)) * frame.height / 2
+    this.eye = camera
   }
-  private over(x: number, y: number) { const cx = (this.screen.x + 1) / 2 * this.frame.width, cy = (1 - this.screen.y) / 2 * this.frame.height; return Math.hypot(x - cx, y - cy) < this.size * 1.1 }
+  /** Whether the finger is on the parcel or on its rope. */
+  over(x: number, y: number) { if (!this.eye) return false; this.finger.setFromCamera(new T.Vector2(x / this.frame.width * 2 - 1, 1 - y / this.frame.height * 2), this.eye); const { ray } = this.finger; return ray.distanceToPoint(this.ball) < this.parcel!.radius + 6 || Math.sqrt(ray.distanceSqToSegment(this.walker!.neck, this.hold)) < 7 }
   down(x: number, y: number) { if (!this.over(x, y)) return false; this.hand = { x, y, dx: 0, dy: 0 }; return true }
   move(x: number, y: number) { if (this.hand) { this.hand.dx = x - this.hand.x; this.hand.dy = y - this.hand.y } }
   up() { this.hand = null }

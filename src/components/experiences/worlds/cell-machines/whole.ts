@@ -99,7 +99,7 @@ export class Whole implements Place {
     const low = height < 520 && !tall, wide = width / height
     if (this.shown === 'cell') return { yaw: 0.1, pitch: 0.06, far: tall ? 124 : low ? 78 : 71, at: [0, 0, -2], fov: 42, x: tall ? 0 : wide > 1.5 ? 0.12 : 0.08, y: tall ? 0.08 : -0.02 }
     const near = live.far === 'nerve', x = this.person.position.x
-    if (near) return { yaw: tall ? 0.12 : 0.05, pitch: 0.05, far: tall ? 138 : low ? 72 : 60, at: [x + 1, tall ? 37 : 17, 0], fov: 40, x: tall ? 0 : 0.12, y: 0 }
+    if (near) return { yaw: tall ? 0.12 : 0.05, pitch: 0.05, far: tall ? 146 : low ? 72 : 60, at: [x + 1, tall ? 37 : 17, 0], fov: 40, x: tall ? 0 : 0.12, y: tall ? 0.055 : 0 }
     return { yaw: 0.02, pitch: 0.07, far: tall ? 162 : low ? 150 : 111, at: [0, tall ? 34 : low ? 24.5 : 26, 0], fov: 40, x: tall ? 0 : 0.12, y: tall ? 0 : -0.03 }
   }
   step(dt: number, time: number, live: Live, _camera: T.PerspectiveCamera, frame: Frame) {

@@ -41,7 +41,7 @@ export class Theatre {
   private async gather(url: string) {
     const all = await unpack(url), whole = Object.values(crowds).reduce((s, c) => s + c.share, 0), many = this.frame.small ? 1300 : 3600, rest = () => new Promise(r => setTimeout(r))
     while (!this.places[this.shown]?.ready) { if (this.gone) return; await rest() }
-    for (const where of ['middle', 'back', 'front', 'fill'] as const) for (const [name, { share }] of Object.entries(crowds)) { const list = all.get(name); if (!list || this.gone) return; this.crowd.add(name, list, Math.max(1, Math.round(many * share / whole * { middle: 0.3, back: 0.76, front: 0.16, fill: 0.3 }[where])), where); await rest() }
+    for (const where of ['middle', 'back', 'front', 'fill'] as const) for (const [name, { share }] of Object.entries(crowds)) { if (this.gone) return; const list = all.get(name); if (!list) continue; this.crowd.add(name, list, Math.max(1, Math.round(many * share / whole * { middle: 0.3, back: 0.76, front: 0.16, fill: this.frame.small ? 0.6 : 0.3 }[where])), where); await rest() }
   }
   private gone = false
   private make(mode: ModeId): Place { const { files, frame, live } = this; return mode === 'make' ? new Factory(files.ribosome, frame, live.letters, this.crowd) : mode === 'copy' ? new Copier(files.copier, frame) : mode === 'whole' ? new Whole(files.body, frame, live) : new Street(files, frame, this.crowd) }
@@ -59,7 +59,7 @@ export class Theatre {
   private spot(e: PointerEvent) { const r = this.canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top } }
   private down(e: PointerEvent) { this.canvas.setPointerCapture(e.pointerId); const p = this.spot(e); this.fingers.set(e.pointerId, p); if (this.fingers.size === 1) this.taken = this.places[this.shown]?.down?.(p.x, p.y) ?? false; else if (this.taken) { this.places[this.shown]?.up?.(); this.taken = false } }
   private move(e: PointerEvent) {
-    const old = this.fingers.get(e.pointerId), p = this.spot(e); if (!old) return
+    const old = this.fingers.get(e.pointerId), p = this.spot(e); if (!old) { if (e.pointerType === 'mouse') this.canvas.dataset.grab = String(this.places[this.shown]?.over?.(p.x, p.y) ?? false); return }
     if (this.fingers.size === 2) { const [a, b] = [...this.fingers.entries()].map(([id, v]) => id === e.pointerId ? p : v), [c, d] = [...this.fingers.values()]; this.want.far = clamp(this.want.far * Math.hypot(c.x - d.x, c.y - d.y) / Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)), 0.45, 1.9) }
     else if (this.taken) this.places[this.shown]?.move?.(p.x, p.y)
     else { this.want.yaw -= (p.x - old.x) * 0.0045; this.want.pitch = clamp(this.want.pitch + (p.y - old.y) * 0.0035, -0.75, 1) }

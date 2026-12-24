@@ -1,6 +1,7 @@
 /* Only what the shared controls do not already do. */
 .cm-stage { position: absolute; inset: 0; background: #69b7b6; }
 .cm-stage canvas { width: 100%; height: 100%; cursor: grab; }
+.cm-stage canvas[data-grab='true'] { cursor: ew-resize; }
 .cm-stage canvas:active { cursor: grabbing; }
 .wk .cm-broken { position: absolute; left: 50%; top: 50%; z-index: 2; max-width: 80cqw; transform: translate(-50%, -50%); }
 .wk:has(.cm-stage) .wk-title h1 { white-space: pre-line; }

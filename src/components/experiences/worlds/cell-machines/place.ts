@@ -33,6 +33,8 @@ export interface Place {
   /** Returns true to take the finger for itself; otherwise dragging turns the view. */
   down?(x: number, y: number): boolean
   move?(x: number, y: number): void
+  /** Whether there is something under the pointer that can be pulled. */
+  over?(x: number, y: number): boolean
   up?(): void
   /** 0 while it is hidden in haze between two of its own pictures. */
   seen?: number
