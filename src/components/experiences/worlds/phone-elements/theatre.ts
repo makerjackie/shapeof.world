@@ -4,7 +4,7 @@ import { film } from '~/components/experiences/world-kit/film'
 import { Bench, SLAB } from './bench'
 import { Faults, type Face } from './faults'
 import { skyGlsl, SUN, surroundings } from './light'
-import { HEAPS, oreKg } from './numbers'
+import { HEAPS } from './numbers'
 import { OldPhones } from './old'
 import { Quarry, type RockTable } from './quarry'
 import { PARTS, Phone, type PartName } from './phone'
@@ -134,19 +134,19 @@ export class Theatre {
     }
     if (l.mode === 'pull') {
       const single = l.pull === 'in' || l.pull === 'ir' || l.pull === 'k', yaw = single ? 0.16 : 0.10
-      if (l.pull === 'sn') return { x: narrow ? 3.4 : 0.5, y: 24 + (narrow ? 0.8 : 2.0), z: 0, yaw: 0, pitch: 0.012, reach: (narrow ? fit(6.4) : 8.4) / h.zoom, sx: narrow ? 0 : 0.085, sy: narrow ? 0.09 : 0.03, rx: 0, ry: 24, rz: 0, ryaw: yaw + h.yaw, rpitch: -0.03 + h.pitch, book: 1 }
-      return { x: 0, y: 24, z: 0, yaw: 0, pitch: 0.012, reach: (narrow ? fit(single ? 7.2 : 8.6) : short ? 10.4 : 11.2) / h.zoom, sx: narrow ? 0 : 0.085, sy: narrow ? 0.075 : l.pull === 'co' ? -0.02 : 0.015, rx: 0, ry: 24, rz: 0, ryaw: yaw + h.yaw, rpitch: -0.03 + h.pitch, book: single ? 0 : 1 }
+      if (l.pull === 'sn') return { x: narrow ? 3.4 : 0.5, y: 24 + (narrow ? 0.8 : 2.0), z: 0, yaw: 0, pitch: 0.012, reach: (narrow ? fit(6.4) : 8.4) / h.zoom, sx: narrow ? 0 : 0.085, sy: narrow ? 0.06 : 0.03, rx: 0, ry: 24, rz: 0, ryaw: yaw + h.yaw, rpitch: -0.03 + h.pitch, book: 1 }
+      return { x: 0, y: 24, z: 0, yaw: 0, pitch: 0.012, reach: (narrow ? fit(single ? 7.2 : 8.6) : short ? 10.4 : 11.2) / h.zoom, sx: narrow ? 0 : 0.085, sy: narrow ? 0.045 : l.pull === 'co' ? -0.02 : 0.015, rx: 0, ry: 24, rz: 0, ryaw: yaw + h.yaw, rpitch: -0.03 + h.pitch, book: single ? 0 : 1 }
     }
     if (l.mode === 'weigh') {
       const { stops, half } = this.bench, n = HEAPS.length, f = clamp(l.walk) * n, i = Math.floor(f), k = ease((f - i - 0.22) / 0.56), last = n
-      const at = (j: number): [number, number, number, number, number] => { if (j <= 0 || !stops.length) return [0, 0.4, narrow ? 1.6 : 0.9, (narrow ? fit(half.x * 1.06) : Math.max(half.y * 1.02, fit(half.x * 1.36))), narrow ? 0.86 : 0.70]; const s = stops[Math.min(j, last) - 1], end = j >= last; return [s.at.x + (end ? 0.07 : 0), s.tall * 0.35, s.at.z + (end ? -0.03 : 0), end ? (narrow ? fit(0.72) : 0.62) : Math.max(narrow ? fit(s.reach * 1.5) : s.reach * 1.75, 0.42), end ? 0.5 : 0.44] }
+      const at = (j: number): [number, number, number, number, number] => { if (j <= 0 || !stops.length) return [0, 0.4, narrow ? 1.6 : 0.9, (narrow ? fit(half.x * 1.16) : Math.max(half.y * 1.02, fit(half.x * 1.36))), narrow ? 0.86 : 0.70]; const s = stops[Math.min(j, last) - 1], end = j >= last; return [s.at.x + (end ? 0.07 : 0), s.tall * 0.35, s.at.z + (end ? -0.03 : 0), end ? (narrow ? fit(0.72) : 0.62) : Math.max(narrow ? fit(s.reach * 1.5) : s.reach * 1.75, 0.42), end ? 0.5 : 0.44] }
       const a = at(i), b = at(Math.min(last, i + 1)), reach = Math.exp(mix(Math.log(a[3]), Math.log(b[3]), k)) / h.zoom; this.stop = Math.round(f)
-      return { x: SLAB.x + mix(a[0], b[0], k), y: SLAB.y + mix(a[1], b[1], k), z: SLAB.z + mix(a[2], b[2], k), yaw: h.yaw * 0.6 + (narrow ? 0 : -0.12), pitch: clamp(mix(a[4], b[4], k) + h.pitch * 0.6, 0.12, 1.3), reach, sx: narrow ? 0 : 0.13, sy: narrow ? 0.02 : -0.02, rx: SLAB.x + (narrow ? 0 : half.x - 5.2), ry: SLAB.y + 0.42, rz: SLAB.z + (narrow ? -half.y - 40 : -1), ryaw: -0.10, rpitch: -Math.PI / 2, book: 0 }
+      return { x: SLAB.x + mix(a[0], b[0], k), y: SLAB.y + mix(a[1], b[1], k), z: SLAB.z + mix(a[2], b[2], k), yaw: h.yaw * 0.6 + (narrow ? 0 : -0.12), pitch: clamp(mix(a[4], b[4], k) + h.pitch * 0.6, 0.12, 1.3), reach, sx: narrow ? 0 : 0.13, sy: narrow ? 0.055 : -0.02, rx: SLAB.x + (narrow ? 0 : half.x - 5.2), ry: SLAB.y + 0.42, rz: SLAB.z + (narrow ? -half.y - 40 : -1), ryaw: -0.10, rpitch: -Math.PI / 2, book: 0 }
     }
     const phone = { rx: narrow ? 17 : 25, ry: 7.42, rz: -26, ryaw: -0.18, rpitch: -0.16, book: 0 }, turn = h.yaw * 0.6, tip = (p: number) => clamp(p + h.pitch * 0.6, 0.02, 1.3)
     if (l.rock === 'one') return { ...phone, x: narrow ? 2 : 2, y: 13, z: -62, yaw: turn - 0.10, pitch: tip(0.11), reach: (narrow ? fit(41) : 34) / h.zoom, sx: narrow ? 0 : 0.10, sy: narrow ? 0.10 : 0.05 }
-    if (l.rock === 'sort') return { ...phone, rx: narrow ? -84 : -76, rz: narrow ? -28 : -34, x: narrow ? -78 : -46, y: 12, z: -70, yaw: turn + (narrow ? -0.95 : -0.62), pitch: tip(narrow ? 0.30 : 0.24), reach: (narrow ? fit(42) : 50) / h.zoom, sx: narrow ? 0 : 0.14, sy: narrow ? 0.04 : -0.02 }
-    return { ...phone, rx: 54, rz: 26, x: narrow ? 6 : 10, y: 26, z: -40, yaw: turn - 0.05, pitch: tip(0.20), reach: (narrow ? fit(100) : 74) / h.zoom, sx: narrow ? 0 : 0.11, sy: narrow ? 0.10 : 0.02 }
+    if (l.rock === 'sort') return { ...phone, rx: narrow ? -84 : -76, rz: narrow ? -28 : -34, x: narrow ? -78 : -46, y: 12, z: -70, yaw: turn + (narrow ? -0.95 : -0.62), pitch: tip(narrow ? 0.24 : 0.135), reach: (narrow ? fit(42) : 50) / h.zoom, sx: narrow ? 0 : 0.14, sy: narrow ? 0.06 : 0.07 }
+    return { ...phone, rx: narrow ? 34 : 88, rz: narrow ? 30 : 4, x: narrow ? 4 : 10, y: 26, z: -40, yaw: turn - 0.05, pitch: tip(narrow ? 0.17 : 0.10), reach: (narrow ? fit(66) : 70) / h.zoom, sx: narrow ? 0 : 0.10, sy: narrow ? 0.12 : 0.07 }
   }
   /** Puts every layer where the slider wants it. */
   private spread(apart: number, book: number) {
@@ -167,11 +167,11 @@ export class Theatre {
     this.spread(this.now, v.book); const g = this.rig; g.position.set(v.rx, v.ry, v.rz); this.phone.group.position.set(0, 0, -3 * this.now); this.phone.group.rotation.set(0, 0, 0); g.rotation.set(v.rpitch, v.ryaw + (l.still || l.mode === 'weigh' || l.mode === 'rock' ? 0 : Math.sin(this.seconds * 0.4) * 0.025), 0, 'YXZ')
     { const m = this.phone.parts.touch.mesh.material as T.ShaderMaterial; m.uniforms.uOn.value = 0.18 + 0.82 * this.now }
     if (l.mode === 'open') { g.position.y += l.still ? 0 : Math.sin(this.seconds * 0.7) * 0.12; for (const [id, names] of Object.entries(LIT) as [PartId, PartName[]][]) for (const n of names) { const u = this.phone.coats.get(n)?.marks.uLit; if (u) u.value = mix(u.value, l.part === id ? 0.55 : 0, 1 - Math.exp(-delta * 8)) } }
-    if (l.mode === 'pull' && this.faults) { const single = v.book < 0.5; this.lumpTo.set(narrow ? 0 : single ? 7.2 : 10.4, narrow ? 9.6 : 3.2, 0.6); this.faults.step(delta, l.pull, l.gone, this.lumpTo, this.front, this.rear, gl.domElement.height / LENS / 2, l.still) }
+    if (l.mode === 'pull' && this.faults) { const single = v.book < 0.5; this.lumpTo.set(narrow ? (l.pull === 'sn' ? 0.9 : -2.3) : single ? 7.2 : 10.4, narrow ? -9.4 : 3.2, 0.6); this.faults.step(delta, l.pull, l.gone, this.lumpTo, this.front, this.rear, gl.domElement.height / LENS / 2, l.still) }
 
     // Stones: one heap, or sorted by the metal they were dug for, or a heap of plain gold ore.
     const sort = l.mode === 'rock' && l.rock === 'sort' ? 1 : 0, big = l.mode === 'rock' && l.rock === 'old' ? 2 : 1; this.sorted = l.still ? sort : clamp(this.sorted + Math.sign(sort - this.sorted) * delta / 2.6); if (Math.abs(this.sorted - sort) < 0.01) this.sorted = sort; this.grown = l.still ? big : mix(this.grown, big, 1 - Math.exp(-delta * 3)); if (Math.abs(this.grown - big) < 0.002) this.grown = big
-    const s = q.set; s.uSort.value = this.sorted; s.uName.value = Math.max(ease(this.sorted * 1.4 - 0.3), (this.grown - 1) * 0.0); s.uBig.value = 10 * this.grown; q.heap.scale.setScalar(this.grown); q.heap.position.set(HOME.x - 62 * (this.grown - 1), 0, HOME.z - 26 * (this.grown - 1)); this.old.group.visible = this.grown > 1.02; this.old.group.position.set(58, 0, -34 - 90 * (2 - this.grown)); this.bench.group.visible = l.mode === 'weigh'
+    const s = q.set; s.uSort.value = this.sorted; s.uName.value = Math.max(ease(this.sorted * 1.4 - 0.3), (this.grown - 1) * 0.0); s.uBig.value = 10 * this.grown; q.heap.scale.setScalar(this.grown); q.heap.position.set(HOME.x - (narrow ? 8 : 62) * (this.grown - 1), 0, HOME.z - (narrow ? 60 : 26) * (this.grown - 1)); this.old.group.visible = this.grown > 1.02; this.old.group.position.set(narrow ? 2 : 58, 0, (narrow ? 22 : -34) - (narrow ? 0 : 90) * (2 - this.grown)); this.bench.group.visible = l.mode === 'weigh'
 
     // The camera.
     const far = v.reach / LENS, cp = Math.cos(v.pitch); c.position.set(v.x + Math.sin(v.yaw) * cp * far, v.y + Math.sin(v.pitch) * far, v.z + Math.cos(v.yaw) * cp * far); c.position.y = Math.max(c.position.y, 1); c.lookAt(v.x, v.y, v.z); c.near = Math.max(0.05, far * 0.04); c.setViewOffset(this.wide, this.tall, -v.sx * this.wide, -v.sy * this.tall, this.wide, this.tall); c.updateProjectionMatrix(); c.updateMatrixWorld()
@@ -204,12 +204,12 @@ export class Theatre {
     } else if (l.mode === 'pull' && this.faults) { const [x, y] = this.spot(this.phone.group.localToWorld(w.copy(this.faults.lumpAt))); this.put('lump', x, y, ease((this.faults.out - 0.7) / 0.25)) }
     else if (l.mode === 'weigh') this.bench.stops.forEach((s, i) => {
       const near = Math.abs(clamp(l.walk) * HEAPS.length - i - 1), over = this.stop === 0; if (i >= 15 && over) { this.put(`heap-${s.id}`, 0, 0, 0); return }
-      const [x, y] = this.spot(w.set(SLAB.x + s.at.x, SLAB.y, SLAB.z + s.at.z + s.reach * 0.95)), size = s.reach / v.reach * tall; this.put(`heap-${s.id}`, x, y + 5, (over || near < 2.6) && size > (narrow ? 22 : 15) && y < tall * 0.86 ? 1 : 0)
+      const [x, y] = this.spot(w.set(SLAB.x + s.at.x, SLAB.y, SLAB.z + s.at.z + s.reach * 0.95)), size = s.reach / v.reach * tall; this.put(`heap-${s.id}`, x, y + 5, (over || near < 2.6) && size > (narrow ? 22 : 15) && y < tall * 0.86 && y > tall * (narrow ? 0.25 : 0.1) ? 1 : 0)
     })
     else if (l.mode === 'rock') {
       const t = this.quarry.table, h = this.quarry.heap; if (!t) return
-      t.at.forEach((x, i) => { const [a, b] = this.spot(w.set(h.position.x + x * 10, t.reach[i] * 5.4, h.position.z)); this.put(`ore-${i}`, a, b - 34, l.rock === 'sort' ? ease((this.sorted - 0.8) / 0.2) : 0) })
-      const on = l.rock === 'old' ? ease((this.grown - 1.9) / 0.1) : 0; { const [a, b] = this.spot(w.set(h.position.x, 47, h.position.z)); this.put('old-ore', a, b - 20, on) } { const o = this.old.group.position, [a, b] = this.spot(w.set(o.x, 21, o.z)); this.put('old-phones', a, b - 26, on) }
+      t.at.forEach((x, i) => { const [a, b] = this.spot(w.set(h.position.x + x * 10, t.reach[i] * 7.4 + 1, h.position.z)); this.put(`ore-${i}`, a, b - 34, l.rock === 'sort' ? ease((this.sorted - 0.8) / 0.2) : 0) })
+      const on = l.rock === 'old' ? ease((this.grown - 1.9) / 0.1) : 0; { const [a, b] = this.spot(w.set(h.position.x, 47, h.position.z)); this.put('old-ore', a, b - 34, on) } { const o = this.old.group.position, [a, b] = this.spot(w.set(o.x, 22, o.z)); this.put('old-phones', a, b - 40, on) }
     }
   }
   /** The part under a point of the page. */
@@ -238,4 +238,3 @@ export class Theatre {
   }
   dispose() { this.closed = true; cancelAnimationFrame(this.raf); this.watch.disconnect(); this.stopHands(); this.faults?.dispose(); this.phone.dispose(); this.bench.dispose(); this.old.dispose(); this.quarry.dispose(); this.screen.dispose(); this.env.dispose(); this.stage.dispose() }
 }
-export { oreKg }

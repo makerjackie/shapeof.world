@@ -62,7 +62,7 @@ void main() { float t = clamp(uOut * 1.55 - seed.x * .55, 0., 1.), k = t * t * (
   /** Everything as it was before an element was chosen. */
   rest() {
     this.group.visible = false; this.id = null; this.out = this.was = 0; const u = this.screen.material.uniforms; u.uBlue.value = u.uLoupe.value = u.uFlat.value = 0; u.uOn.value = u.uDim.value = 1; this.glass.marks.uCrack.value = 0; this.paper('', () => {}); this.heard.ring = false; if (this.phone.parts.shield) this.phone.parts.shield.mesh.visible = true
-    for (const c of this.phone.coats.values()) { c.marks.uLit.value = c.marks.uGone.value = c.marks.uFall.value = 0; c.marks.uTint.value.setRGB(1, 1, 1) } this.phone.coats.get('frame')?.marks.uTint.value.setRGB(.80, .94, 1.16)
+    for (const c of this.phone.coats.values()) { c.marks.uLit.value = c.marks.uGone.value = c.marks.uFall.value = 0; c.marks.uTint.value.setRGB(1, 1, 1) } this.phone.coats.get('frame')?.marks.uTint.value.setRGB(.90, .97, 1.05)
   }
   private paper(key: string, draw: (g: CanvasRenderingContext2D, w: number, h: number) => void) { if (key === this.drawn) return; this.drawn = key; this.screen.draw(draw) }
   /** The visitor's own finger on the screen, 0 to 1 across and up. */

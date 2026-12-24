@@ -38,7 +38,7 @@
   .pe-tile b { font-size: 17px; }
   .pe-mark.is-heap { font-size: 12px; }
   .pe-mark.is-ore b { font-size: 19px; }
-  .pe-mark.is-lump { margin: 0 0 0 20px; transform-origin: 0 0; }
+  .pe-mark.is-lump { margin: -23px 0 0 22px; }
 }
 @container (max-height: 510px) and (orientation: landscape) {
   .wk .pe-big { font-size: 24px; }
