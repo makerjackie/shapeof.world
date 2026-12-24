@@ -37,7 +37,7 @@ export const homeFields: readonly HomeField[] = [
   },
   {
     id: 'math', categoryId: 'math-signals', title: { zh: '数学', en: 'Mathematics' },
-    worldIds: ['fourth-dimension', 'mandelbrot-zoom', 'fourier', 'equation-wormhole', 'formula-bloom'],
+    worldIds: ['fourier', 'fourth-dimension', 'mandelbrot-zoom', 'equation-wormhole', 'formula-bloom'],
   },
   {
     id: 'art', categoryId: 'works', title: { zh: '名画', en: 'Paintings' },
