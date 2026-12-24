@@ -2,7 +2,7 @@ import type { WorldExperience } from '../../types'
 
 export default {
   id: 'euv-lithography',
-  publication: 'making',
+  publication: 'public',
   title: '比病毒还细的线，怎么画？',
   poster: '/assets/posters/euv-lithography.webp',
   posterMobile: '/assets/posters/mobile/euv-lithography.webp',

@@ -1494,8 +1494,37 @@
     "posterPosition": "62% 50%"
   },
   {
-    "id": "fourth-dimension",
+    "id": "euv-lithography",
     "index": "52",
+    "poster": "/assets/posters/euv-lithography.webp",
+    "posterMobile": "/assets/posters/mobile/euv-lithography.webp",
+    "posterDesktop": "/assets/posters/desktop/euv-lithography.webp",
+    "title": "比病毒还细的线，怎么画？",
+    "posterTitle": "比病毒还细的线，怎么画？",
+    "posterHook": "用激光在半空打中一滴锡，再跟着那束光，把图案晒到硅片上。",
+    "question": "芯片上的线比病毒还细，是怎么画上去的？",
+    "topicLabel": "光刻机",
+    "translations": {
+      "en": {
+        "title": "How do you draw a line thinner than a virus?",
+        "posterTitle": "How do you draw a line thinner than a virus?",
+        "posterHook": "Hit a drop of tin in mid-air with a laser, then follow its light until it prints a pattern on silicon.",
+        "question": "Lines on a chip are thinner than a virus. How are they drawn?",
+        "topicLabel": "Chip lithography"
+      }
+    },
+    "primaryCategoryId": "computing-engineering",
+    "renderer": "euv-lithography",
+    "runtime": "scene-3d",
+    "difficulty": "intro",
+    "duration": 300,
+    "evidence": "modeled",
+    "accent": "#ffb468",
+    "posterPosition": "50% 50%"
+  },
+  {
+    "id": "fourth-dimension",
+    "index": "53",
     "poster": "/assets/posters/fourth-dimension.webp",
     "posterMobile": "/assets/posters/mobile/fourth-dimension.webp",
     "posterDesktop": "/assets/posters/desktop/fourth-dimension.webp",
@@ -1524,7 +1553,7 @@
   },
   {
     "id": "immune-battle",
-    "index": "53",
+    "index": "54",
     "poster": "/assets/posters/immune-battle.webp",
     "posterMobile": "/assets/posters/mobile/immune-battle.webp",
     "posterDesktop": "/assets/posters/desktop/immune-battle.webp",

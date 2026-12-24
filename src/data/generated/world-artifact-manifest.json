@@ -3,7 +3,7 @@
   "pageSize": 48,
   "tailAbsorb": 12,
   "bucketCount": 256,
-  "total": 53,
+  "total": 54,
   "pageCount": 1,
   "categories": [
     {
@@ -43,7 +43,7 @@
     },
     {
       "id": "computing-engineering",
-      "count": 3,
+      "count": 4,
       "pageCount": 1
     },
     {
