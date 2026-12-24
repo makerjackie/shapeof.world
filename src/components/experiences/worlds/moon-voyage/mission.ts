@@ -69,7 +69,7 @@ export const clockAt = (ride: number) => { const { chapter, seconds } = chapterA
 /** Kilometres from the ground of the Earth, from the ground of the Moon, and kilometres a second. */
 export function flightAt(get: number) {
   if (get < h(2, 50, 13)) return { earth: read(climb, get), moon: moonAt(get).length() - MOON, speed: get < 0 ? 0 : read(climb, get, 2) }
-  if (get <= h(75, 49, 50)) { const p = shipAt(get), e = 1; return { earth: p.length() - EARTH, moon: p.distanceTo(moonAt(get)) - MOON, speed: shipAt(get + e).distanceTo(shipAt(get - e)) / (2 * e) } }
+  if (get <= h(75, 49, 50)) { const p = shipAt(get), a = Math.max(h(2, 50, 13), get - 1), b = Math.min(h(75, 49, 50), get + 1); return { earth: p.length() - EARTH, moon: p.distanceTo(moonAt(get)) - MOON, speed: shipAt(b).distanceTo(shipAt(a)) / (b - a) } }
   if (get >= h(102, 33, 5)) return { earth: moonAt(get).length() - EARTH, moon: read(descent, get) / 1000, speed: get >= LANDED ? 0 : Math.hypot(read(descent, get, 2), read(descent, get, 3)) / 1000 }
   return { earth: moonAt(get).length() - EARTH, moon: get < h(76) ? 160 : 170, speed: get < h(75, 55, 48) ? 2.51 - (0.84 * (get - h(75, 49, 50))) / 358 : 1.62 }
 }

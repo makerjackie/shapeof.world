@@ -35,6 +35,8 @@ export function lightTile(t: Tile, metre: number, sunHeight: number, azimuth: nu
   const map = new T.DataTexture(out, w, h); map.flipY = false; map.magFilter = T.LinearFilter; map.minFilter = T.LinearMipmapLinearFilter; map.generateMipmaps = true; map.anisotropy = 8; map.needsUpdate = true; return map
 }
 
+/** `rise` gives the height at a place in the patch, both counted in patches. */
+export type CraterMap = T.DataTexture & { rise: (u: number, v: number) => number }
 /** A patch of small craters that repeats: slopes in red and green, brightness in blue. */
 export function smallCraters(size: number) {
   const h = new Float32Array(size * size), roll = dice(11), rough = [noise2(3, 16), noise2(4, 32), noise2(5, 64), noise2(6, 128)]
@@ -56,7 +58,7 @@ export function smallCraters(size: number) {
     const nx = -(at(x + 1, y) - at(x - 1, y)) / 2, ny = (at(x, y + 1) - at(x, y - 1)) / 2, k = 1 / Math.hypot(nx, ny, 1), low = (at(x + 3, y) + at(x - 3, y) + at(x, y + 3) + at(x, y - 3)) / 4 - at(x, y)
     out[i * 4] = Math.round((nx * k * 0.5 + 0.5) * 255); out[i * 4 + 1] = Math.round((ny * k * 0.5 + 0.5) * 255); out[i * 4 + 2] = Math.max(0, Math.min(255, Math.round(128 + 90 * fresh[i] - low * 26))); out[i * 4 + 3] = 255
   }
-  const map = new T.DataTexture(out, size, size); map.wrapS = map.wrapT = T.RepeatWrapping; map.magFilter = T.LinearFilter; map.minFilter = T.LinearMipmapLinearFilter; map.generateMipmaps = true; map.anisotropy = 8; map.needsUpdate = true; return map
+  const map: CraterMap = Object.assign(new T.DataTexture(out, size, size), { rise: (u: number, v: number) => h[(((Math.floor(v * size) % size) + size) % size) * size + (((Math.floor(u * size) % size) + size) % size)] / size }); map.wrapS = map.wrapT = T.RepeatWrapping; map.magFilter = T.LinearFilter; map.minFilter = T.LinearMipmapLinearFilter; map.generateMipmaps = true; map.anisotropy = 8; map.needsUpdate = true; return map
 }
 
 export type GroundLight = { uSun: T.IUniform<T.Vector3>; uCentre: T.IUniform<T.Vector3>; uPole: T.IUniform<T.Vector3>; uSmall: T.IUniform<T.Texture | null>; uCraft: T.IUniform<T.Vector4>; uShadow: T.IUniform<T.Texture | null>; uShadowTo: T.IUniform<T.Matrix4>; uDust: T.IUniform<T.Vector4>; uTime: T.IUniform<number>; uGain: T.IUniform<number> }

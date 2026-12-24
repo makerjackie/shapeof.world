@@ -102,8 +102,10 @@ export const SITE = { lat: 0.67416, lon: 23.47314, sunHeight: 10.64, azimuth: 88
 export const westCrater = { x: 366, z: -100, r: 92 } as const
 
 const RING = 72
-/** The eye follows the visitor's ship from a little to the left, in radians. */
-export const LEFT = 0.24
+/** Metres before the pattern of small craters repeats. */
+const PATCH = 96
+/** Where the eye follows the visitor's ship from, in radians: the side, so the low Sun rakes across the craters. With the Sun behind the eye they look like bumps. */
+export const viewTurn = (narrow: boolean) => narrow ? -1.1 : -1.4
 /** The landing place, in metres around the spot where Eagle stands. */
 export class SiteAct implements Act {
   readonly near: Near
@@ -125,6 +127,8 @@ export class SiteAct implements Act {
   /** Set while the visitor flies. */
   flight: Flight | null = null
   pilot: Pilot = { x: 0, z: 0, burn: false }
+  /** What is wrong with the ground under the visitor's ship. */
+  bad: 'rocks' | 'slope' | null = null
   constructor(private t: Tools) {
     const { store } = t; this.near = new Near(8, store.light ? 1024 : 2048); this.near.camera.far = 7000; this.near.scene.add(this.ship, this.jet, this.dust.root, this.ring, this.plumb); this.ring.frustumCulled = false; this.ring.renderOrder = 7; this.ring.geometry.setAttribute('position', new T.BufferAttribute(new Float32Array(RING * 6), 3)); this.ring.geometry.setIndex(Array.from({ length: RING }, (_, i) => { const a = i * 2, b = ((i + 1) % RING) * 2; return [a, a + 1, b, b, a + 1, b + 1] }).flat()); this.mask = new T.WebGLRenderTarget(256, 256, { generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter }); this.maskCamera.layers.set(1)
   }
@@ -135,13 +139,17 @@ export class SiteAct implements Act {
   /** Height of the land. */
   ground = (x: number, z: number) => { const t = this.tiles; if (!t) return 0; return heightAt(t.site, x, -z) ?? heightAt(t.near, x, -z) ?? heightAt(t.plain, x, -z) ?? 0 }
   rocky = (x: number, z: number) => this.stones.some(s => s.r > 0.75 && Math.hypot(s.x - x, s.z - z) < 4.2 + s.r)
+  /** Depth of the small craters that are only painted on, as strong as the paint makes them look. */
+  private dent = (x: number, z: number) => { const t = this.tiles?.site; return t ? this.t.store.craters.rise(((x - t.west) / t.stepX + 0.5) / t.w * (2048 / PATCH), ((t.north + z) / t.stepY + 0.5) / t.h * (1536 / PATCH)) * PATCH * 0.64 : 0 }
+  /** What would go wrong if the ship came down here. */
+  check = (x: number, z: number) => { if (this.rocky(x, z)) return 'rocks' as const; const feet = [[0, 0], [4.7, 0], [-4.7, 0], [0, 4.7], [0, -4.7], [2.4, 0], [-2.4, 0], [0, 2.4], [0, -2.4]].map(([a, b]) => this.dent(x + a, z + b)); return slopeAt(x, z, this.ground) > limits.slope || Math.max(...feet) - Math.min(...feet) > limits.pit ? 'slope' as const : null }
   private lay(site: Tile, near: Tile, plain: Tile) {
     const l = this.light, { store } = this.t, R = 1737400, sun: [number, number] = [SITE.sunHeight, SITE.azimuth], az = SITE.azimuth * RAD, el = SITE.sunHeight * RAD; l.uCentre.value.set(0, -R, 0); l.uSmall.value = store.craters; l.uSun.value.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)); l.uShadow.value = this.mask.texture; l.uGain.value = 1
     const place = (x: number, y: number, height: number, out: T.Vector3) => { const d = x * x + y * y, k = 1 - d / (6 * R * R); out.set(x * k, height - d / (2 * R), -y * k) }
     const inside = (t: Tile, keep: number) => { const x0 = t.west + keep, x1 = t.west + (t.w - 1) * t.stepX - keep, y1 = t.north - keep, y0 = t.north - (t.h - 1) * t.stepY + keep; return (x: number, y: number) => x > x0 && x < x1 && y > y0 && y < y1 }
     // Where a fine map meets a coarse one, its rim takes the coarse heights so no gap shows.
     const blend = (t: Tile, outer: Tile, width: number) => (x: number, y: number, v: number) => { const d = Math.min(x - t.west, t.west + (t.w - 1) * t.stepX - x, t.north - y, y - (t.north - (t.h - 1) * t.stepY)), k = ease(0, width, d); return k >= 1 ? v : mix(heightAt(outer, x, y) ?? v, v, k) }
-    const a = layGround(site, l, lightTile(site, 1, ...sun), 2, place, [2048 / 96, 1536 / 96, 13.7, 0.8], { height: blend(site, near, 90) }), b = layGround(near, l, lightTile(near, 1, ...sun), store.light ? 2 : 1, place, [13.3, 10.7, 12.6, 0.8], { height: blend(near, plain, 2400), skip: inside(site, 90) }), c = layGround(plain, l, lightTile(plain, 1, ...sun), store.light ? 2 : 1, place, [19.1, 6.3, 11.4, 0.8], { skip: inside(near, 2400), edge: 0.06 })
+    const a = layGround(site, l, lightTile(site, 1, ...sun), 2, place, [2048 / PATCH, 1536 / PATCH, 13.7, 0.8], { height: blend(site, near, 90) }), b = layGround(near, l, lightTile(near, 1, ...sun), store.light ? 2 : 1, place, [13.3, 10.7, 12.6, 0.8], { height: blend(near, plain, 2400), skip: inside(site, 90) }), c = layGround(plain, l, lightTile(plain, 1, ...sun), store.light ? 2 : 1, place, [19.1, 6.3, 11.4, 0.8], { skip: inside(near, 2400), edge: 0.06 })
     this.near.scene.add(a.mesh); this.wide.add(b.mesh, c.mesh); this.tiles = { site, near, plain }
     const body = new T.Mesh(store.eagle!, store.ship); body.castShadow = body.receiveShadow = true; body.layers.enable(1); body.rotation.y = -Math.PI / 2; this.ship.add(body); this.scatter()
   }
@@ -167,15 +175,15 @@ export class SiteAct implements Act {
     // Under the visitor's ship: a ring on the ground, green where the legs would stand.
     const guide = !!f && f.state === 'flying'; this.ring.visible = this.plumb.visible = guide
     if (guide) {
-      const p = this.ring.geometry.attributes.position as T.BufferAttribute, wide = clamp(over * 0.012, 0.16, 1.1), r = 5.4 + clamp(over * 0.03, 0, 4), bad = this.rocky(x, z) || slopeAt(x, z, land) > limits.slope; for (let i = 0; i < RING; i++) { const a = (i / RING) * Math.PI * 2, c = Math.cos(a), q = Math.sin(a); for (const [k, e] of [[0, r], [1, r + wide]] as const) { const px = x + c * e, pz = z + q * e; p.setXYZ(i * 2 + k, px, land(px, pz) + 0.12, pz) } } p.needsUpdate = true
+      const p = this.ring.geometry.attributes.position as T.BufferAttribute, wide = clamp(over * 0.012, 0.16, 1.1), r = 5.4 + clamp(over * 0.03, 0, 4), bad = this.bad = this.check(x, z); for (let i = 0; i < RING; i++) { const a = (i / RING) * Math.PI * 2, c = Math.cos(a), q = Math.sin(a); for (const [k, e] of [[0, r], [1, r + wide]] as const) { const px = x + c * e, pz = z + q * e; p.setXYZ(i * 2 + k, px, land(px, pz) + 0.12, pz) } } p.needsUpdate = true
       ;(this.ring.material as T.MeshBasicMaterial).color.set(bad ? 0xff5a4a : 0x7dffb0); const long = Math.max(0.01, over - 0.4); this.plumb.position.set(x, land(x, z) + long / 2, z); this.plumb.scale.set(1 + over * 0.012, long, 1 + over * 0.012)
     }
     // The eye
     const ship = vec(x, y + 3, z), e = this.eye; let from: T.Vector3, to: T.Vector3, fov = 42, shift: [number, number] = n ? [0, -0.02] : [0.12, 0]
     if (f) {
       // From high up the eye looks steeply down, so the ring on the ground stays in the picture; near the ground it comes in low behind the ship.
-      const back = Math.max(26, over * (n ? 0.86 : 0.66)), rise = Math.max(f.state === 'flying' ? 9.5 : 6.5, over * (n ? 0.58 : 0.42)), high = Math.atan2(rise, back), low = Math.atan2(rise + over + 3, back), pitch = mix(high, low, n ? 0.5 : 0.54) + 0.02, turn = LEFT
-      from = ship.clone().add(vec(Math.cos(turn) * back, rise, Math.sin(turn) * back)); to = from.clone().add(vec(-Math.cos(turn) * Math.cos(pitch), -Math.sin(pitch), -Math.sin(turn) * Math.cos(pitch)).multiplyScalar(back)); fov = 50; shift = [0, 0]
+      const back = 26 + over * (n ? 0.8 : 0.6), rise = (f.state === 'flying' ? 8 : 5.5) + over * (n ? 0.55 : 0.42), high = Math.atan2(rise, back), low = Math.atan2(rise + over + 3, back), pitch = mix(high, low, n ? 0.47 : 0.56), turn = viewTurn(n), lead = f.state === 'flying' ? clamp(over / 60) * (n ? 1.2 : 1) : 0
+      from = ship.clone().add(vec(Math.cos(turn) * back + f.vx * lead, rise, Math.sin(turn) * back + f.vz * lead)); to = from.clone().add(vec(-Math.cos(turn) * Math.cos(pitch), -Math.sin(pitch), -Math.sin(turn) * Math.cos(pitch)).multiplyScalar(back)); fov = 50; shift = [0, 0]
     }
     else if (m.at < 8) { const u = m.at / 8; from = ship.clone().add(vec(mix(26, 20, u), mix(11, 15, u), mix(17, 24, u))); to = ship.clone().add(vec(mix(-5, -7, u), mix(-3, -4.5, u), 0)); fov = 46 }
     else if (m.at < 16) { const u = (m.at - 8) / 8; from = ship.clone().add(vec(mix(34, 26, u), mix(17, 15, u), mix(12, 17, u))); to = ship.clone().add(vec(-12, mix(-8, -7, u), 0)); fov = 46 }
@@ -191,7 +199,7 @@ export class SiteAct implements Act {
     planets.draw(gl, camera, this.near.shift, bodies); gl.clearDepth(); const w = this.wideCamera; w.position.copy(camera.position); w.quaternion.copy(camera.quaternion); w.projectionMatrix.copy(camera.projectionMatrix); const a = w.projectionMatrix.elements, nearest = clamp(over * 0.2, 6, 400), farthest = 700000; a[10] = -(farthest + nearest) / (farthest - nearest); a[14] = (-2 * farthest * nearest) / (farthest - nearest); w.projectionMatrixInverse.copy(w.projectionMatrix).invert(); w.updateMatrixWorld(); gl.render(this.wide, w); this.near.draw(stage); void el
   }
   /** Moves the visitor's flight on by this much time. */
-  step(delta: number) { const f = this.flight; if (!f || !this.tiles) return; let left = Math.min(delta, 0.1); while (left > 0) { const dt = Math.min(left, 1 / 120); fly(f, this.pilot, dt, this.ground, this.rocky); left -= dt } }
+  step(delta: number) { const f = this.flight; if (!f || !this.tiles) return; let left = Math.min(delta, 0.1); while (left > 0) { const dt = Math.min(left, 1 / 120); fly(f, this.pilot, dt, this.ground, this.check); left -= dt } }
   restart(f: Flight | null) { this.flight = f; this.eye.set = false }
   dispose() { this.mask.dispose(); this.maskMaterial.dispose(); for (const o of [this.ring, this.plumb]) { o.geometry.dispose(); (o.material as T.Material).dispose() } this.dust.dispose(); this.jet.geometry.dispose(); (this.jet.material as T.Material).dispose(); for (const scene of [this.wide, this.near.scene]) scene.traverse(o => { if (o instanceof T.Mesh && o.material instanceof T.ShaderMaterial && o.material.uniforms.uMap) { o.geometry.dispose(); o.material.uniforms.uMap.value.dispose(); o.material.dispose() } }) }
 }

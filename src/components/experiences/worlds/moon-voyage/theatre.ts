@@ -3,7 +3,7 @@ import * as T from 'three'
 import { film } from '~/components/experiences/world-kit/film'
 import { still, Store, type Act, type Files, type Hand, type Moment, type Tools } from './act'
 import { BurnAct, CoastAct, OrbitAct, PadAct, StageAct } from './acts-earth'
-import { LEFT, MoonAct, SiteAct } from './acts-moon'
+import { viewTurn, MoonAct, SiteAct } from './acts-moon'
 import { PartsAct, stopAt } from './acts-parts'
 import { handover, type Flight } from './lander'
 import { clamp, mix, RAD } from './math'
@@ -73,7 +73,7 @@ export class Theatre {
   get ready() { const s = this.now(); return this.act(s).ready }
   get site() { return this.act('fly') as SiteAct }
   /** What the visitor's hands do in the cabin: stick to the right, stick forward, engine. Follows the way the eye looks. */
-  steer(right: number, ahead: number, burn: boolean) { const a = this.live.hand.yaw * RAD - LEFT, p = this.site.pilot, x = -ahead, z = -right; p.x = x * Math.cos(a) + z * Math.sin(a); p.z = z * Math.cos(a) - x * Math.sin(a); p.burn = burn }
+  steer(right: number, ahead: number, burn: boolean) { const a = this.live.hand.yaw * RAD - viewTurn(this.narrow), p = this.site.pilot, x = -ahead, z = -right; p.x = x * Math.cos(a) + z * Math.sin(a); p.z = z * Math.cos(a) - x * Math.sin(a); p.burn = burn }
 
   private now(): Scene { const l = this.live; return l.mode === 'ride' ? (l.open ? 'open' : chapterAt(l.ride).chapter.id) : l.mode }
   /** Scenes are built the first time they are needed. */

@@ -16,6 +16,7 @@ import launch from './art/launch.mp3?url'
 import near from './art/near.bin?url'
 import plain from './art/plain.bin?url'
 import site from './art/site.bin?url'
+import { westCrater } from './acts-moon'
 import { hoverLeft, limits } from './lander'
 import { ease } from './math'
 import { chapterAt, clockAt, flightAt, FUEL, HOME, massAt, pieceMass, recordings, startOf, tanks, TOTAL } from './mission'
@@ -161,10 +162,11 @@ export function MoonVoyage({ controls }: { controls: ExperienceControls }) {
         </>
       )
     }
-    const high = f ? Math.max(0, f.y - (theatre.current?.site.ground(f.x, f.z) ?? 0)) : 165, down = f ? -f.vy : 4.6, side = f ? Math.hypot(f.vx, f.vz) : 20, left = f ? hoverLeft(f) : 179, close = high < 25
+    const high = f ? Math.max(0, f.y - (theatre.current?.site.ground(f.x, f.z) ?? 0)) : 165, down = f ? -f.vy : 4.6, side = f ? Math.hypot(f.vx, f.vz) : 20, left = f ? hoverLeft(f) : 179, close = high < 25, bad = theatre.current?.ready ? theatre.current.site.bad : null
+    const now = !ui.flying ? '轮到你了' : down > 3 && down * down > high * 1.9 ? '掉得太快，按住推力' : f && f.x > westCrater.x - westCrater.r ? '前面是个大坑，飞过去' : bad === 'rocks' ? '底下有石头' : bad === 'slope' ? '底下太斜' : high > 45 ? '找块平地' : high > 10 ? '底下是平的，落吧' : '轻轻放下去'
     return (
       <>
-        <WorldTitle title={tx(ui.flying ? (high > 60 ? '飞过大坑' : '圈变绿，就能落') : '轮到你了')} text={ui.flying ? undefined : tx('电脑正把你往一个大坑里送。按住「推力」减慢下落，用摇杆挪地方，找一块平地。慢一点，轻轻放下去。')}>
+        <WorldTitle title={tx(now)} text={ui.flying ? undefined : tx('电脑正把你往一个大坑里送。按住「推力」减慢下落，用摇杆挪地方，找一块平地。慢一点，轻轻放下去。')}>
           <Facts items={[[tx('离月面'), count(high), tx('米')], [tx('往下'), count(down, 1), tx('米/秒'), close && down > limits.down ? 'bad' : undefined], [tx('横着飞'), count(side, 1), tx('米/秒'), close && side > limits.side ? 'bad' : undefined], [tx('燃料还能飞'), Math.round(left), tx('秒'), left < 30 ? 'bad' : undefined]]} />
         </WorldTitle>
         <Stick label={tx('摇杆：推向哪边，就往哪边飞')} onMove={(right, ahead) => { hands.current.right = right; hands.current.ahead = ahead }} />
@@ -177,8 +179,8 @@ export function MoonVoyage({ controls }: { controls: ExperienceControls }) {
 
   function apartView() {
     const s = Math.round(stopAt(ui.strip)), id = s ? pieces[s - 1] : null, words = partWords[id ?? 'whole'], own = id ? pieceMass[id] : null
-    const facts: Fact[] = !own ? [[tx('起飞时重'), count(TOTAL / 1000), tx('吨')], [tx('其中燃料'), count(FUEL / 1000), tx('吨')], [tx('占了'), Math.round((FUEL / TOTAL) * 100), '%']]
-      : id === 'cm' ? [[tx('落海时重'), count(HOME / 1000, 1), tx('吨')], [tx('占起飞时的'), ((HOME / TOTAL) * 100).toFixed(2), '%']]
+    const facts: Fact[] = !own ? [[tx('起飞前重'), count(TOTAL / 1000), tx('吨')], [tx('其中燃料'), count(FUEL / 1000), tx('吨')], [tx('占了'), Math.round((FUEL / TOTAL) * 100), '%']]
+      : id === 'cm' ? [[tx('落海时重'), count(HOME / 1000, 1), tx('吨')], [tx('占起飞前的'), ((HOME / TOTAL) * 100).toFixed(2), '%']]
         : [[tx('这一截'), count(own.all / 1000, own.all < 1e5 ? 1 : 0), tx('吨')], [tx('其中燃料'), count(own.fuel / 1000, own.fuel < 1e5 ? 1 : 0), tx('吨')], [tx('扔掉后剩'), count(own.left / 1000, own.left < 1e5 ? 1 : 0), tx('吨')]]
     return (
       <>

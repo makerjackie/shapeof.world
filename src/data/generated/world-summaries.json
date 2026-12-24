@@ -649,28 +649,28 @@
     "poster": "/assets/posters/moon-voyage.webp",
     "posterMobile": "/assets/posters/mobile/moon-voyage.webp",
     "posterDesktop": "/assets/posters/desktop/moon-voyage.webp",
-    "title": "四天抵达月球",
-    "posterTitle": "四天抵达月球",
-    "posterHook": "按下点火：看飞船升空、绕地、滑行，再在月球背面刹车。",
-    "question": "去月球要几天？",
+    "title": "去月球，一路扔",
+    "posterTitle": "去月球，一路扔",
+    "posterHook": "坐上阿波罗 11 号，从点火一直到落月。最后几百米，你来开。",
+    "question": "将近三千吨的火箭飞去月球，最后回来的有多少？",
     "topicLabel": "载人航天",
     "translations": {
       "en": {
-        "title": "Four Days to the Moon",
-        "posterTitle": "Four Days to the Moon",
-        "posterHook": "Press ignite: follow a spacecraft from launch through Earth orbit, coasting and braking behind the Moon.",
-        "question": "How many days does it take to reach the Moon?",
+        "title": "To the Moon, piece by piece",
+        "posterTitle": "To the Moon, piece by piece",
+        "posterHook": "Ride Apollo 11 from ignition to touchdown. The last few hundred metres are yours to fly.",
+        "question": "A rocket of almost 3,000 tonnes left for the Moon. How much came back?",
         "topicLabel": "human spaceflight"
       }
     },
     "primaryCategoryId": "cosmos-motion",
     "renderer": "moon-voyage",
     "runtime": "scene-3d",
-    "difficulty": "standard",
-    "duration": 360,
+    "difficulty": "intro",
+    "duration": 420,
     "evidence": "compiled",
     "accent": "#9fdcff",
-    "posterPosition": "50% 50%"
+    "posterPosition": "62% 50%"
   },
   {
     "id": "butterfly-effect",
