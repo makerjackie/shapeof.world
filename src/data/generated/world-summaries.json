@@ -1724,5 +1724,34 @@
     "evidence": "modeled",
     "accent": "#ffb468",
     "posterPosition": "50% 50%"
+  },
+  {
+    "id": "earthquake",
+    "index": "60",
+    "poster": "/assets/posters/earthquake.webp",
+    "posterMobile": "/assets/posters/mobile/earthquake.webp",
+    "posterDesktop": "/assets/posters/desktop/earthquake.webp",
+    "title": "地震还没到，手机怎么先响了？",
+    "posterTitle": "地震还没到，手机怎么先响了？",
+    "posterHook": "把大地拉弯，等它突然断开，再看手机怎么抢在大晃前面响。",
+    "question": "地震还没到，手机为什么能先响？能不能更早一点，提前几天就知道？",
+    "topicLabel": "地震",
+    "translations": {
+      "en": {
+        "title": "How does a phone beat an earthquake?",
+        "posterTitle": "How does a phone beat an earthquake?",
+        "posterHook": "Bend the ground until it snaps, then watch a phone ring ahead of the big shake.",
+        "question": "How can a phone ring before the shaking arrives, and why can’t anyone know days ahead?",
+        "topicLabel": "earthquakes"
+      }
+    },
+    "primaryCategoryId": "earth-climate",
+    "renderer": "earthquake",
+    "runtime": "scene-3d",
+    "difficulty": "intro",
+    "duration": 300,
+    "evidence": "modeled",
+    "accent": "#ffb468",
+    "posterPosition": "50% 50%"
   }
 ]

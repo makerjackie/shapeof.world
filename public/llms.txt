@@ -18,6 +18,7 @@ English pages add /en before the path, for example /en/tiangong. Pages may be qu
 - [一头牛，能变成多少肉？ / How much of a cow ends up as meat?](https://shapeof.world/cow-anatomy): Less than half of a cow becomes meat.
 - [把一块地推成山，再下一百万年雨，它会变成什么样？ / Push up a mountain and let it rain for a million years. What does it become?](https://shapeof.world/earth-and-nature): Hold the ground to push it up, and watch the rain carve valleys that branch like a tree.
 - [歪着转的地球 / The Leaning Earth](https://shapeof.world/earth-spin-orbit): Summer heat is not about being closer to the Sun. Stand the axis up and the seasons vanish.
+- [地震还没到，手机怎么先响了？ / How does a phone beat an earthquake?](https://shapeof.world/earthquake): Bend the ground until it snaps, then watch a phone ring ahead of the big shake.
 - [站进月亮的影子里 / Stand in the Moon’s shadow](https://shapeof.world/eclipses): Broad day turns dark in seconds and a corona lights up around the Sun. Chase the shadow and see why it does not come every month.
 - [钻进一条由公式铺成的隧道 / Dive into a tunnel built of equations](https://shapeof.world/equation-wormhole): White-hot typeset equations spiral toward a black mouth. Tap any one of them to read the problem it once solved.
 - [比病毒还细的线，怎么画？ / How do you draw a line thinner than a virus?](https://shapeof.world/euv-lithography): Hit a drop of tin in mid-air with a laser, then follow its light until it prints a pattern on silicon.

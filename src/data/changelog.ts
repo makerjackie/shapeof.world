@@ -24,6 +24,15 @@ export type ChangelogRelease = {
 
 export const changelogReleases: readonly ChangelogRelease[] = [
   {
+    id: '2026-12-25-seconds-before-the-quake',
+    date: '2026-12-25',
+    title: '新世界：地震还没到，手机怎么先响了？',
+    titleEn: 'New world: how does a phone beat an earthquake?',
+    body: '把大地拉弯，等它突然断开，再看手机怎么抢在大晃前面响。拖动城市看还剩几秒，再晃一晃三栋楼，看谁先受不了。',
+    bodyEn: 'Bend the ground until it snaps, then watch a phone ring ahead of the big shake. Drag a city to see how many seconds are left, then shake three buildings to find out which gives in first.',
+    worldIds: ['earthquake'],
+  },
+  {
     id: '2026-12-25-circles-draw-a-crane',
     date: '2026-12-25',
     title: '重做：只会转圈的圆，怎么画出一只鹤？',

@@ -354,6 +354,12 @@
     "poster": "/assets/posters/thumb/snowflake.webp"
   },
   {
+    "id": "earthquake",
+    "title": "地震还没到，手机怎么先响了？",
+    "titleEn": "How does a phone beat an earthquake?",
+    "poster": "/assets/posters/thumb/earthquake.webp"
+  },
+  {
     "id": "agent-cutaway",
     "title": "Agent 的修复循环",
     "titleEn": "An Agent’s Repair Loop",
