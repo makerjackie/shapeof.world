@@ -660,58 +660,106 @@
     },
     "phone-elements": {
       "question": {
-        "zh": "你手里这块玻璃，是从多少个国家挖出来的？",
-        "en": "How many countries were mined to make the glass in your hand?"
+        "zh": "造一部手机，要挖多少石头？",
+        "en": "How much rock does it take to make a phone?"
       },
       "hook": {
-        "zh": "点开手机的任意一层，看它用到的元素在周期表上依次点亮；再点一个元素，看它从世界哪些角落被挖出来，划着弧线汇回你手上。",
-        "en": "Open any layer of the phone and watch its elements light up across the periodic table; pick an element and watch it rise from the corners of the world and arc back into your hand."
+        "zh": "把手机一层层拆开，再从里面抽走一种元素：没有钕，它不响也不抖；没有铟，它不认手指；没有钾，一碰就碎。然后把它摊成一小堆一小堆，从玻璃一直走到那粒金，最后回头看看为它挖开的石头。",
+        "en": "Open the phone layer by layer, then take one element out. No neodymium, and it can’t ring or buzz. No indium, and it ignores your finger. No potassium, and one knock shatters it. Then lay the phone out in little heaps, walk from the glass to the grain of gold, and turn round to see the rock dug up for it."
       },
       "payoff": {
-        "zh": "一部手机被逐层拆开、溶解、送进质谱仪后，能数出 53 种金属：铁最多，有 16 克；金只有 16.8 毫克，却占了整机金属价值的七成。真正让人愣住的不是种类，而是产地——钴的 76% 来自刚果（金），镓的 98% 来自中国，钽的六成出自刚果（金）与卢旺达。「供应链风险」这个抽象词，说的就是地图上那几个刺眼的光点。反过来看，它也是一座城市矿山：整机里的金比富金矿石还要浓 34 倍，只算主板则是 234 倍。",
-        "en": "Peel a smartphone apart layer by layer, dissolve each one and run it through a mass spectrometer, and 53 metals come out. Iron leads with 16 grams; gold amounts to just 16.8 milligrams yet carries about seventy percent of the metal value. What stops you is not the variety but the geography—76% of cobalt comes from the Democratic Republic of the Congo, 98% of gallium from China, and about sixty percent of tantalum from the DRC and Rwanda. “Supply-chain risk” is simply the name for those few glaring dots on the map. Read it the other way and the phone is an urban mine: gold in a whole handset is 34 times more concentrated than in rich primary ore, and 234 times on the circuit board alone."
+        "zh": "一部 169 克的手机，背后是大约 40 公斤挖开的石头，和一个 12 岁的孩子差不多重。快一半只为了 6.3 毫克金，揉成一颗球还不到 1 毫米。同样一吨，旧手机里的金是矿石的 17 倍。",
+        "en": "Behind a 169 g phone lie about 40 kg of dug-up rock, roughly the weight of a 12-year-old. Nearly half of it was for 6.3 mg of gold, a ball less than a millimeter wide. Tonne for tonne, old phones hold 17 times as much gold as ore."
       },
       "topicLabel": {
-        "zh": "材料与供应链",
-        "en": "Materials and supply chains"
+        "zh": "材料",
+        "en": "materials"
       },
       "evidence": "compiled",
-      "fieldNotes": [],
+      "fieldNotes": [
+        {
+          "label": {
+            "zh": "40 公斤怎么算",
+            "en": "How we get 40 kg"
+          },
+          "body": {
+            "zh": "每种金属的重量，乘上全世界平均挖多少石头才得到这么多，再加起来：金 19.2、钴 8.2、铜 7.2、锂 1.8、锡 1.3、银 1.1，其他 1.9 公斤。几种金属常从一个矿里出来，这笔账按卖价分摊。各个矿差别很大，稀土、铱和钨没有算进去。",
+            "en": "Take the weight of each metal, multiply it by the rock dug on average worldwide to get that much, and add it up: gold 19.2, cobalt 8.2, copper 7.2, lithium 1.8, tin 1.3, silver 1.1 and all others 1.9 kg. When one mine yields several metals, the rock is shared out by price. Mines vary a lot, and rare earths, iridium and tungsten are not included."
+          }
+        },
+        {
+          "label": {
+            "zh": "哪些是画出来的",
+            "en": "What is drawn"
+          },
+          "body": {
+            "zh": "手机是我们自己设计的，不是哪个牌子。零件的样子和位置照着常见手机画，散开的距离放大过。声音和信号的圆圈是示意，石头的颜色按矿石分了类。那几堆金属和那粒金，都是真实大小。",
+            "en": "The phone is our own design, not any brand’s. Its parts look and sit as they do in common phones, spread wider than real gaps. The rings of sound and radio are drawn, and rock colors are chosen by ore. The heaps of metal and the grain of gold are at real size."
+          }
+        }
+      ],
       "sources": [
         {
           "label": {
-            "zh": "USGS《矿产品概要 2025》（2024 年产量，公有领域）",
-            "en": "USGS Mineral Commodity Summaries 2025 (2024 production, public domain)"
+            "zh": "德国联邦地球科学与自然资源研究所（BGR）：手机里的原料",
+            "en": "BGR, Germany: Raw materials in smartphones (Commodity TopNews 77)"
           },
-          "url": "https://pubs.usgs.gov/publication/mcs2025"
+          "url": "https://doi.org/10.25928/4wyp-bk53",
+          "note": {
+            "zh": "2026 年 5 月。拆开 2024 年全球卖得最多的两款手机，逐一测出每种金属有多重。330 公斤金矿石和 159 部旧手机也来自这里。",
+            "en": "May 2026, in German. The two best-selling phones of 2024, taken apart and measured metal by metal. Also the source for 330 kg of gold ore and 159 old phones."
+          }
         },
         {
           "label": {
-            "zh": "Bookhagen 2020 — 智能手机中的金属资源（维也纳大学博士论文，实测 53 种金属）",
-            "en": "Bookhagen 2020 — Metallic resources in smartphones (University of Vienna PhD thesis, 53 metals measured)"
+            "zh": "Nassar 等（2022）：挖一公斤金属要动多少石头",
+            "en": "Nassar et al. (2022): Rock-to-metal ratio"
           },
-          "url": "https://doi.org/10.25365/thesis.66189"
+          "url": "https://doi.org/10.1021/acs.est.1c07875",
+          "note": {
+            "zh": "2018 年全世界的平均值，矿石和剥掉的废石都算。",
+            "en": "World averages for 2018, counting both ore and waste rock."
+          }
         },
         {
           "label": {
-            "zh": "Bookhagen 等 2020《Resources Policy》— 智能手机中的金属资源",
-            "en": "Bookhagen et al. 2020, Resources Policy — Metallic resources in smartphones"
+            "zh": "钴酸锂电池里有什么",
+            "en": "What is in a lithium cobalt oxide battery"
           },
-          "url": "https://doi.org/10.1016/j.resourpol.2020.101750"
+          "url": "https://doi.org/10.3389/fmicb.2023.1197081",
+          "note": {
+            "zh": "钴酸锂占 34%，石墨占 16%。手机里的锂和钴由此推算。",
+            "en": "34% lithium cobalt oxide and 16% graphite. Our lithium and cobalt figures are worked out from this."
+          }
         },
         {
           "label": {
-            "zh": "英国皇家化学会 — 手机里那些告急的元素",
-            "en": "Royal Society of Chemistry — Elements in danger"
+            "zh": "OLED 屏幕里的铱",
+            "en": "Iridium in OLED screens"
           },
-          "url": "https://www.rsc.org/new-perspectives/sustainability/elements-in-danger/"
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10839906/",
+          "note": {
+            "zh": "红光和绿光用铱，蓝光多半不用。",
+            "en": "Red and green light use iridium. Blue mostly does not."
+          }
         },
         {
           "label": {
-            "zh": "Natural Earth 1:110m 国界底图（公有领域）",
-            "en": "Natural Earth 1:110m country outlines (public domain)"
+            "zh": "康宁：玻璃为什么要泡钾盐",
+            "en": "Corning: How glass is strengthened in potassium salt"
           },
-          "url": "https://www.naturalearthdata.com/about/terms-of-use/"
+          "url": "https://www.corning.com/gorillaglass/worldwide/en/faqs.html"
+        },
+        {
+          "label": {
+            "zh": "美国疾控中心：儿童生长曲线",
+            "en": "CDC: Growth charts for children"
+          },
+          "url": "https://www.cdc.gov/growthcharts/percentile_data_files.htm",
+          "note": {
+            "zh": "12 岁孩子一半在 40.7 公斤上下（男孩）、41.8 公斤上下（女孩）。",
+            "en": "The median 12-year-old weighs 40.7 kg (boys) or 41.8 kg (girls)."
+          }
         }
       ],
       "provenance": {

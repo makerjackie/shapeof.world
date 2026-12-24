@@ -501,25 +501,25 @@
     "poster": "/assets/posters/phone-elements.webp",
     "posterMobile": "/assets/posters/mobile/phone-elements.webp",
     "posterDesktop": "/assets/posters/desktop/phone-elements.webp",
-    "title": "把一部手机拆到只剩元素，它散落在半个地球上",
-    "posterTitle": "一部手机的元素来自许多国家",
-    "posterHook": "拆到最后，是 53 种金属。钴有 76% 出自一个国家，镓有 98% 出自另一个——供应链风险，是可以画在地图上的。",
-    "question": "你手里这块玻璃，是从多少个国家挖出来的？",
-    "topicLabel": "材料与供应链",
+    "title": "你的手机是石头变的",
+    "posterTitle": "你的手机是石头变的",
+    "posterHook": "为了一部手机，要挖开约 40 公斤石头。快一半，只为了一粒不到 1 毫米的金。",
+    "question": "造一部手机，要挖多少石头？",
+    "topicLabel": "材料",
     "translations": {
       "en": {
-        "title": "Take a phone apart down to the elements, and it scatters across half the planet",
-        "posterTitle": "The elements in one phone come from many countries",
-        "posterHook": "Strip it down and 53 metals are left. Cobalt is 76% one country, gallium 98% another—supply-chain risk you can draw on a map.",
-        "question": "How many countries were mined to make the glass in your hand?",
-        "topicLabel": "Materials and supply chains"
+        "title": "Your phone was once rock",
+        "posterTitle": "Your phone was once rock",
+        "posterHook": "One phone takes about 40 kg of dug-up rock. Nearly half of it is for a grain of gold less than a millimeter wide.",
+        "question": "How much rock does it take to make a phone?",
+        "topicLabel": "materials"
       }
     },
     "primaryCategoryId": "materials-lab",
     "renderer": "phone-elements",
-    "runtime": "diagram-2d",
-    "difficulty": "standard",
-    "duration": 360,
+    "runtime": "scene-3d",
+    "difficulty": "intro",
+    "duration": 300,
     "evidence": "compiled",
     "accent": "#7cc4ff",
     "posterPosition": "50% 50%"
