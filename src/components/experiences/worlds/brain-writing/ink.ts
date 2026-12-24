@@ -1,0 +1,89 @@
+/** Gold: the wire that leaves the arrays, and the letters it turns into. */
+import * as T from 'three'
+import type { Path, Point } from './mind'
+import { room } from './studio'
+
+const gold = /* glsl */`${room}
+varying vec3 vN, vP; varying float vT, vThin; uniform float uPen, uShow, uGlow;
+void main() {
+  if (vT > uPen) discard; vec3 n = normalize(vN), v = normalize(-vP); float f = clamp(1. - dot(n, v), 0., 1.); vec3 tint = mix(vec3(1., .60, .20), vec3(1., .86, .62), f * f * f);
+  vec3 c = tint * (around(reflect(-v, n), .16) * 1.2 + around(n, .9) * .8 + .075); float fresh = exp(-(uPen - vT) * uGlow); c += vec3(1., .62, .22) * fresh * 1.6; gl_FragColor = vec4(c * mix(1., .55, vThin), uShow);
+}`
+/** One letter, or a row of them, laid out in units of the letter's height and in seconds from the first touch of the pen. */
+export type Stroke = { points: Point[]; /** Second at which the pen passes each point. */ at: number[]; lift: [number, number] | null }
+export const strokeOf = (p: Path, points = p.points, start = 0): Stroke => ({ points, at: points.map((_, i) => start + i / 100), lift: p.lift ? [p.lift[0] - p.from, p.lift[1] - p.from] : null })
+
+export class Ink {
+  readonly mesh: T.Mesh<T.BufferGeometry, T.ShaderMaterial>
+  readonly uniforms: Record<string, T.IUniform> = { uPen: { value: 0 }, uShow: { value: 1 }, uGlow: { value: 5 }, uAmber: { value: 0 } }
+  strokes: Stroke[] = []
+  constructor(private sides = 10) {
+    this.mesh = new T.Mesh(new T.BufferGeometry(), new T.ShaderMaterial({ uniforms: this.uniforms, transparent: true, vertexShader: 'attribute float aT, aThin; varying vec3 vN, vP; varying float vT, vThin; void main() { vT = aT; vThin = aThin; vN = normalMatrix * normal; vec4 p = modelViewMatrix * vec4(position, 1.); vP = p.xyz; gl_Position = projectionMatrix * p; }', fragmentShader: gold }))
+    this.mesh.frustumCulled = false
+  }
+  /** Thick is the pen's width as a share of the letter's height. */
+  write(strokes: Stroke[], thick = 0.034) {
+    this.strokes = strokes; const S = this.sides, pos: number[] = [], nor: number[] = [], t: number[] = [], thin: number[] = [], ix: number[] = []
+    for (const s of strokes) {
+      const P = s.points, n = P.length; if (n < 3) continue; const base = pos.length / 3, speed = P.map((_, i) => { const a = P[Math.max(0, i - 2)], b = P[Math.min(n - 1, i + 2)]; return Math.hypot(b[0] - a[0], b[1] - a[1]) }), mean = speed.reduce((a, b) => a + b, 0) / n || 1
+      for (let i = 0; i < n; i++) {
+        const a = P[Math.max(0, i - 1)], b = P[Math.min(n - 1, i + 1)]; let tx = b[0] - a[0], ty = b[1] - a[1]; const l = Math.hypot(tx, ty) || 1; tx /= l; ty /= l
+        const up = s.lift && i > s.lift[0] && i < s.lift[1] ? Math.min(1, (i - s.lift[0]) / 4, (s.lift[1] - i) / 4) : 0, end = Math.sqrt(Math.min(1, (i + 0.15) / 5, (n - 1 - i + 0.15) / 5)), r = thick * (1.28 - 0.4 * Math.min(1.7, speed[i] / mean)) * end * (1 - 0.8 * up)
+        for (let k = 0; k < S; k++) { const q = (k / S) * Math.PI * 2, c = Math.cos(q), z = Math.sin(q); pos.push(P[i][0] - ty * c * r, P[i][1] + tx * c * r, z * r * 0.8); nor.push(-ty * c * 0.8, tx * c * 0.8, z); t.push(s.at[i]); thin.push(up) }
+        if (i) for (let k = 0; k < S; k++) { const a0 = base + (i - 1) * S + k, a1 = base + (i - 1) * S + ((k + 1) % S), b0 = a0 + S, b1 = a1 + S; ix.push(a0, b0, a1, a1, b0, b1) }
+      }
+    }
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(nor, 3)); g.setAttribute('aT', new T.Float32BufferAttribute(t, 1)); g.setAttribute('aThin', new T.Float32BufferAttribute(thin, 1)); g.setIndex(ix); this.mesh.geometry.dispose(); this.mesh.geometry = g
+  }
+  get length() { const s = this.strokes[this.strokes.length - 1]; return s ? s.at[s.at.length - 1] : 0 }
+  /** Where the pen is at a moment, gliding from the end of one letter to the start of the next. */
+  tip(time: number): Point {
+    let last: Point = this.strokes[0]?.points[0] ?? [0, 0], when = 0
+    for (const s of this.strokes) { const n = s.at.length; if (time < s.at[0]) { const f = Math.min(1, Math.max(0, (time - when) / Math.max(0.01, s.at[0] - when))), e = f * f * (3 - 2 * f); return [last[0] + (s.points[0][0] - last[0]) * e, last[1] + (s.points[0][1] - last[1]) * e] } if (time <= s.at[n - 1]) { const x = ((time - s.at[0]) / (s.at[n - 1] - s.at[0])) * (n - 1), i = Math.min(n - 2, Math.floor(x)), f = x - i; return [s.points[i][0] + (s.points[i + 1][0] - s.points[i][0]) * f, s.points[i][1] + (s.points[i + 1][1] - s.points[i][1]) * f] } last = s.points[n - 1]; when = s.at[n - 1] }
+    return last
+  }
+  dispose() { this.mesh.geometry.dispose(); this.mesh.material.dispose() }
+}
+
+const RINGS = 72, AROUND = 7, BEADS = 46
+/** The bundle of hair-thin gold wires: from both arrays into one, through the air and to the pen. Spikes run along it as bright grains. */
+export class Wire {
+  readonly group = new T.Group()
+  readonly uniforms: Record<string, T.IUniform> = { uPen: { value: 9 }, uShow: { value: 1 }, uGlow: { value: 60 }, uAmber: { value: 0 } }
+  private tubes: T.Mesh<T.BufferGeometry, T.ShaderMaterial>[] = []
+  private beads: T.InstancedMesh<T.SphereGeometry, T.ShaderMaterial>
+  private grains: { on: number; u: number }[] = Array.from({ length: BEADS }, () => ({ on: 0, u: 2 }))
+  private curves: T.CatmullRomCurve3[] = []
+  constructor() {
+    const ix: number[] = []; for (let i = 1; i < RINGS; i++) for (let k = 0; k < AROUND; k++) { const a = (i - 1) * AROUND + k, b = (i - 1) * AROUND + ((k + 1) % AROUND); ix.push(a, a + AROUND, b, b, a + AROUND, b + AROUND) }
+    const m = new T.ShaderMaterial({ uniforms: this.uniforms, transparent: true, vertexShader: 'varying vec3 vN, vP; varying float vT, vThin; void main() { vT = 0.; vThin = 0.; vN = normalMatrix * normal; vec4 p = modelViewMatrix * vec4(position, 1.); vP = p.xyz; gl_Position = projectionMatrix * p; }', fragmentShader: gold })
+    for (let c = 0; c < 2; c++) { const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(RINGS * AROUND * 3), 3).setUsage(T.DynamicDrawUsage)); g.setAttribute('normal', new T.BufferAttribute(new Float32Array(RINGS * AROUND * 3), 3).setUsage(T.DynamicDrawUsage)); g.setIndex(ix); const t = new T.Mesh(g, m); t.frustumCulled = false; this.tubes.push(t); this.group.add(t); this.curves.push(new T.CatmullRomCurve3([], false, 'centripetal')) }
+    this.beads = new T.InstancedMesh(new T.SphereGeometry(1, 8, 6), new T.ShaderMaterial({ uniforms: this.uniforms, transparent: true, vertexShader: 'void main() { gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.); }', fragmentShader: 'uniform float uShow; void main() { gl_FragColor = vec4(vec3(4.2, 2.7, 1.1), uShow); }' }), BEADS); this.beads.frustumCulled = false; this.group.add(this.beads)
+  }
+  /** Lays the wires through these places. Everything is in the camera's own space. */
+  lay(paths: T.Vector3[][], radius: number) {
+    const o = new T.Vector3(), p = new T.Vector3(), t = new T.Vector3(), a = new T.Vector3(), b = new T.Vector3(), up = new T.Vector3(0.2, 0.9, 0.38).normalize()
+    paths.forEach((path, c) => {
+      const curve = this.curves[c]; curve.points = path; const pos = this.tubes[c].geometry.getAttribute('position') as T.BufferAttribute, nor = this.tubes[c].geometry.getAttribute('normal') as T.BufferAttribute
+      for (let i = 0; i < RINGS; i++) { const u = i / (RINGS - 1); curve.getPoint(u, p); curve.getPoint(Math.min(1, u + 0.01), t); if (u > 0.99) { curve.getPoint(u - 0.01, o); t.copy(p).sub(o) } else t.sub(p); t.normalize(); a.crossVectors(t, up).normalize(); b.crossVectors(t, a); const r = radius * (0.72 + 0.28 * Math.min(1, u * 5)) * (0.55 + 0.45 * Math.min(1, (1 - u) * 8)); for (let k = 0; k < AROUND; k++) { const q = (k / AROUND) * Math.PI * 2, x = Math.cos(q), y = Math.sin(q), j = i * AROUND + k; nor.setXYZ(j, a.x * x + b.x * y, a.y * x + b.y * y, a.z * x + b.z * y); pos.setXYZ(j, p.x + nor.getX(j) * r, p.y + nor.getY(j) * r, p.z + nor.getZ(j) * r) } }
+      pos.needsUpdate = nor.needsUpdate = true
+    })
+  }
+  spike(chip: number) { const g = this.grains.find(g => g.u > 1); if (g) { g.u = 0; g.on = chip } }
+  run(delta: number, radius: number, quick = 1.15) {
+    const m = new T.Matrix4(), p = new T.Vector3()
+    this.grains.forEach((g, i) => { if (g.u <= 1) { g.u += delta * quick; if (this.curves[g.on].points.length) this.curves[g.on].getPoint(Math.min(1, g.u), p); const s = g.u > 1 ? 0 : radius * 1.75 * Math.min(1, g.u * 9, (1.04 - g.u) * 9); m.makeScale(s, s, s).setPosition(p) } else m.makeScale(0, 0, 0); this.beads.setMatrixAt(i, m) }); this.beads.instanceMatrix.needsUpdate = true
+  }
+  dispose() { this.tubes.forEach(t => t.geometry.dispose()); this.tubes[0].material.dispose(); this.beads.geometry.dispose(); this.beads.material.dispose() }
+}
+
+/** Heights in handwriting: where a letter's top and bottom stand, with the small letters half as high as the tall ones. */
+const HIGH: Record<string, [number, number]> = { b: [0, 1], d: [0, 1], f: [0, 1], h: [0, 1], k: [0, 1], l: [0, 1], t: [0, 0.86], i: [0, 0.78], g: [-0.42, 0.55], j: [-0.42, 0.78], p: [-0.42, 0.55], q: [-0.42, 0.55], y: [-0.42, 0.55] }
+export function layWord(paths: Path[], names: string, gap = 0.17): { strokes: Stroke[]; width: number; starts: number[] } {
+  let x = 0, time = 0; const starts: number[] = [], strokes = paths.map((p, i) => {
+    const [lo, hi] = HIGH[names[i]] ?? [0, 0.55]; let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (const [a, b] of p.points) { x0 = Math.min(x0, a); x1 = Math.max(x1, a); y0 = Math.min(y0, b); y1 = Math.max(y1, b) }
+    const k = Math.min((hi - lo) / Math.max(0.05, y1 - y0), 0.95 / Math.max(0.05, x1 - x0)), mid = (lo + hi) / 2 - ((y0 + y1) / 2) * k, s = strokeOf(p, p.points.map(([a, b]) => [x + (a - x0) * k, b * k + mid]), time); starts.push(time); x += (x1 - x0) * k + gap; time = s.at[s.at.length - 1] + 0.22; return s
+  }), width = Math.max(0.1, x - gap)
+  for (const s of strokes) for (const p of s.points) p[0] -= width / 2
+  return { strokes, width, starts }
+}
