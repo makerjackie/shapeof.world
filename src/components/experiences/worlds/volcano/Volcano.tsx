@@ -53,7 +53,7 @@ export function Volcano({ controls }: { controls: ExperienceControls }) {
     let t: Theatre
     try { t = theatre.current = new Theatre(host.current!, live.current, { land: landUrl, a: mapA, b: mapB }) } catch (error) { console.error(error); setBroken(true); return }
     t.onTick = tick; t.onMove = change; t.onReady = () => { setSettled(true); if (live.current.view === 'erupt' && live.current.open && !arrived && !live.current.calm) t.opening = 0 }
-    t.onTags = at => { for (const k of TAGS) { const e = tags.current[k], p = at[k]; if (!e) continue; e.style.visibility = p ? 'visible' : 'hidden'; if (p) e.style.transform = `translate(${p[0].toFixed(1)}px, ${Math.max(p[1], k === 'top' ? (window.innerHeight <= 510 ? 104 : 146) : 0).toFixed(1)}px)` } }
+    t.onTags = at => { for (const k of TAGS) { const e = tags.current[k], p = at[k]; if (!e) continue; e.style.visibility = p ? 'visible' : 'hidden'; if (p) e.style.transform = `translate(${p[0].toFixed(1)}px, ${Math.max(p[1], k === 'top' ? (window.innerHeight <= 510 ? 136 : 186) : 0).toFixed(1)}px)` } }
     return () => { t.dispose(); theatre.current = null }
   }, [tick, change, arrived])
 
@@ -62,7 +62,7 @@ export function Volcano({ controls }: { controls: ExperienceControls }) {
 
   return (
     <WorldStage id="volcano" label={tx('山，为什么会炸？')} controls={controls} shade="none">
-      <div ref={host} className="vo-stage" data-view={ui.view} data-opening={opening || undefined} data-ready={settled || undefined} />
+      <div ref={host} className="vo-stage" data-view={ui.view} data-opening={opening || undefined} data-torn={(ui.view === 'lid' && news.torn >= 0) || undefined} data-ready={settled || undefined} />
       {broken && <p className="vo-broken" role="status">{tx('这台设备画不出三维画面，换一个新一点的浏览器试试。')}</p>}
       {ui.view === 'erupt' && eruptView()}
       {ui.view === 'lid' && lidView()}
@@ -80,18 +80,19 @@ export function Volcano({ controls }: { controls: ExperienceControls }) {
 
   function eruptView() {
     const words = eruptWords(ui.open)
-    if (opening) return (
-      <WorldTitle opening kicker={tx('像一瓶摇过的汽水')} title={tx('山，为什么会炸？')} text={tx('推它的不是火，是气泡。水藏在岩浆里，压力一松，就全冒出来。')}>
-        <Action primary icon={ArrowFatLinesUp} onClick={() => enter('lid')}>{tx('亲手打开盖子')}</Action>
-        <Action icon={ArrowDown} onClick={() => enter('dive')}>{tx('钻进管子里')}</Action>
-      </WorldTitle>
-    )
     return (
       <>
-        <WorldTitle title={tx(words.title)} text={tx(words.text)}>
-          <Action icon={ui.open ? Buildings : Scissors} onClick={() => change({ open: !live.current.open, turn: ahead() })}>{tx(ui.open ? '去山脚看看' : '把山切开')}</Action>
-          <Action icon={Question} onClick={() => setSheet(0)}>{tx('真和汽水一样？')}</Action>
-        </WorldTitle>
+        {opening ? (
+          <WorldTitle opening kicker={tx('像一瓶摇过的汽水')} title={tx('山，为什么会炸？')} text={tx('推它的不是火，是气泡。水藏在岩浆里，压力一松，就全冒出来。')}>
+            <Action primary icon={ArrowFatLinesUp} onClick={() => enter('lid')}>{tx('亲手打开盖子')}</Action>
+            <Action icon={ArrowDown} onClick={() => enter('dive')}>{tx('钻进管子里')}</Action>
+          </WorldTitle>
+        ) : (
+          <WorldTitle title={tx(words.title)} text={tx(words.text)}>
+            <Action icon={ui.open ? Buildings : Scissors} onClick={() => change({ open: !live.current.open, turn: ahead() })}>{tx(ui.open ? '去山脚看看' : '把山切开')}</Action>
+            <Action icon={Question} onClick={() => setSheet(0)}>{tx('真和汽水一样？')}</Action>
+          </WorldTitle>
+        )}
         <p className="vo-note" data-experience-overlay="true">{tx(ui.open ? '灰柱画矮了，管子画粗了，岩浆库画浅了' : '灰柱画矮了')}</p>
       </>
     )
@@ -135,7 +136,7 @@ export function Volcano({ controls }: { controls: ExperienceControls }) {
   }
   function sizeView() {
     const words = sizeWords(ui.which), e = eruption(ui.which), side = cubeSide(e), high = `${count(e.top, 2)} ${tx('公里')}`, edge = `${count(side, 1)} ${tx('公里')}`
-    const text: Record<Tag, string> = { top: high, cube: tx('每边 {n}').replace('{n}', edge), peak: tx('珠峰 8.8 公里'), plane: tx('客机 11 公里') }
+    const text: Record<Tag, string> = { top: high, cube: tx('岩石方块，每边 {n}').replace('{n}', edge), peak: tx('珠峰 8.8 公里'), plane: tx('客机 11 公里') }
     return (
       <>
         <Tabs label={tx('选一次喷发')} value={ui.which} onChange={which => change({ which })} tabs={[{ id: 'kilauea', label: tx('夏威夷') }, { id: 'helens', label: tx('圣海伦斯') }, { id: 'pinatubo', label: tx('皮纳图博') }, { id: 'tambora', label: tx('坦博拉') }, { id: 'tonga', label: tx('汤加') }]} />

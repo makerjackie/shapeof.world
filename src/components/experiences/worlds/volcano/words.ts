@@ -18,7 +18,7 @@ export function lidWords(u: Under, lift: number, thin: boolean): Words {
   if (u.gas < 0.004) return { title: '水藏在岩浆里，看不见', text: lift > 0.02 ? '压力还够大，水还溶在里面，一个气泡也没有。再往上拖一点。' : '这罐岩浆里有百分之五是水，全溶着，像没开盖的汽水。把盖子往上拖，松开一点压力。' }
   if (u.gas < 0.3) return { title: '一松，气泡就冒出来', text: '压力小了，岩浆装不下这么多水，水变成气，钻了出来。往下按，它们又会缩回去。' }
   if (u.gas < 0.62) return { title: '气泡长大，挤在一起', text: '压力越小，每个气泡胀得越大。岩浆太稠，气泡钻不上去，只能把上面的岩浆整个往上顶。' }
-  return { title: '快撑不住了', text: '四分之三都是气，岩浆只剩气泡之间的薄墙。盖子在抖。再松一点点。' }
+  return { title: '快撑不住了', text: '快有四分之三是气了，岩浆只剩气泡之间的薄墙。盖子在抖。再松一点点。' }
 }
 
 /** One mountain, 0 thin to 1 thick. */

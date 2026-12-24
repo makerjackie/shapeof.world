@@ -50,7 +50,7 @@ const STYLES: [number, Style][] = [
 export function styleAt(thick: number): Style { let k = 0; while (k < STYLES.length - 2 && thick > STYLES[k + 1][0]) k++; const [a, from] = STYLES[k], [b, to] = STYLES[k + 1]; return lerp(from, to, ease(a, b, thick)) }
 
 const HOME: Shot = { eye: [-3.2, 1.6, 13], at: [0, 1.95, 0], fov: 50 }, FAR: Shot = { eye: [-3.4, 2.5, 15.5], at: [0, 3.4, 0], fov: 50 }, TOWN: Shot = { eye: [10.6, 0.34, 6.3], at: [1.6, 3.1, 0.2], fov: 56 }
-const NEAR: Shot = { eye: [-2.6, 2.3, 8.2], at: [0, 2.35, 0], fov: 44 }, WIDE: Shot = { eye: [-3, 1.9, 12], at: [0, 2.9, 0], fov: 52 }, TRUE: Shot = { eye: [-7, 8, 134], at: [0, 33, 0], fov: 37 }
+const NEAR: Shot = { eye: [-2.6, 2.3, 8.2], at: [0, 2.35, 0], fov: 44 }, WIDE: Shot = { eye: [-3, 1.9, 12], at: [0, 2.9, 0], fov: 52 }, TRUE: Shot = { eye: [-7, 8, 140], at: [0, 34.5, 0], fov: 37 }, LOW: Shot = { eye: [-11, 11, 227], at: [0, 34.5, 0], fov: 37 }
 /** Half of the slice, and how far its middle is turned to the right of the eye. */
 const SLICE = 0.54, ASIDE = 0.13
 /** In the comparison one step of the smoke is five kilometres. */
@@ -71,7 +71,8 @@ export class Theatre {
   private cell: T.WebGL3DRenderTarget
   hill: Hill | null = null
   pipe: Pipe | null = null
-  private pack: ReturnType<typeof packing> | null = null
+  private pack: Awaited<ReturnType<typeof packing>> | null = null
+  private packing: Promise<void> | null = null
   onReady: () => void = () => {}
   onTick: (delta: number, news: News) => void = () => {}
   /** The visitor's hand moved something: the page keeps the state. */
@@ -126,7 +127,7 @@ export class Theatre {
   private async enter(view: View) {
     this.making = view; const gl = this.stage.gl, warm: Promise<unknown>[] = []
     try {
-      if (this.inPipe(view)) { if (!this.pipe) { this.pack = packing(gl, 96); this.pipe = new Pipe(this.noise.texture, this.cell.texture, this.pack, this.small ? 58 : 72); warm.push(this.pipe.warm(gl)) } }
+      if (this.inPipe(view)) { if (!this.pipe) { this.packing ??= packing(gl, 96, () => this.closed).then(pack => { this.pack = pack }); this.warming = Promise.allSettled([this.warming, this.packing]); await this.packing; if (this.closed) return; this.pipe ??= new Pipe(this.noise.texture, this.cell.texture, this.pack!, this.small ? 58 : 72); warm.push(this.pipe.warm(gl)) } }
       else {
         if (!this.hill) {
           const data = await loadLand(this.urls); if (this.closed) return
@@ -185,7 +186,7 @@ export class Theatre {
     n.open = l.calm ? +l.open : mix(n.open, +l.open, e); n.town = l.calm ? +!l.open : mix(n.town, +!l.open, 1 - Math.exp(-delta * 1.7)); n.thick = l.calm ? l.thick : mix(n.thick, l.thick, 1 - Math.exp(-delta * 4)); const goal = eruption(l.which); n.top = Math.exp(mix(Math.log(n.top), Math.log(goal.top), e)); n.side = mix(n.side, cubeSide(goal), e)
     // Where the eye is.
     const sway = l.calm ? 0 : Math.sin(time * 0.09), arrive = ease(OPENS[0] * 0.4, OPENS[1], this.opening), slab = this.narrow
-    let shot: Shot = size ? TRUE : thick ? between(NEAR, WIDE, ease(0.3, 0.9, n.thick)) : between(between(FAR, HOME, arrive), TOWN, ease(0, 1, n.town)); if (!size) shot = { ...shot, eye: [shot.eye[0] + sway * 0.35, shot.eye[1], shot.eye[2]] }
+    let shot: Shot = size ? (this.flat ? LOW : TRUE) : thick ? between(NEAR, WIDE, ease(0.3, 0.9, n.thick)) : between(between(FAR, HOME, arrive), TOWN, ease(0, 1, n.town)); if (!size) shot = { ...shot, eye: [shot.eye[0] + sway * 0.35, shot.eye[1], shot.eye[2]] }
     shot = this.around(shot, size ? -0.24 : -0.42, size ? 0.5 : 1.15); const c = this.camera, under_ = land.heightAt(shot.eye[0], shot.eye[2]) + (size ? 0.6 : 0.12); shot.eye[1] = Math.max(shot.eye[1], under_)
     this.aim(shot, slab ? 0 : size ? 0.2 : this.flat ? 0.2 : 0.17 * (1 - n.town * 0.4), slab ? (size ? -0.16 : -0.14) : size ? 0.12 : 0.06)
     // How it erupts.
@@ -198,13 +199,13 @@ export class Theatre {
     // Lightning, where the smoke is thick enough.
     const often = l.calm || size ? 0 : s.flash * 0.5; bolts.tick(this.seconds, often, () => { const r = Math.random, a = eyeAt + (r() - 0.5) * 1.5, b = eyeAt + (r() - 0.5) * 1.3, high = VENT + 2.1 + r() * (s.cap - VENT - 1.7) * 0.8, low = VENT + 0.45 + r() * 1.1, ra = 0.34 + 0.27 * (high - VENT) * (0.75 + 0.4 * r()), rb = 0.28 + 0.27 * (low - VENT); this.news.strikes++; return [new T.Vector3(Math.sin(a) * ra + 0.2, high, Math.cos(a) * ra), new T.Vector3(Math.sin(b) * rb, low, Math.cos(b) * rb)] }, c.position, px)
     bolts.mesh.visible = !bolts.quiet; for (let k = 0; k < 2; k++) { plume.flash[k].copy(bolts.glow[k]); (u.uFlash.value as T.Vector4[])[k].copy(bolts.glow[k]) }
-    u.uTime.value = time; u.uEye.value.copy(c.position); const F = size ? 0.6 * ease(3, 14, n.top) + 0.3 : fire; u.uFire.value.setRGB(3.2 * F, 0.95 * F, 0.17 * F); u.uCut.value.set(eyeAt + ASIDE, SLICE * cut); u.uLava.value = thick ? n.lava : 0; u.uAsh.value = size ? 0.8 * ease(3, 14, n.top) : s.ash; u.uFoam.value = thick ? 0.3 + 0.7 * n.thick : 1; u.uPixel.value = px; u.uAir.value = size ? 8 : 1
+    u.uTime.value = time; u.uEye.value.copy(c.position); const F = size ? 0.6 * ease(3, 14, n.top) + 0.3 : fire; u.uFire.value.setRGB(3.2 * F, 0.95 * F, 0.17 * F); u.uCut.value.set(eyeAt + ASIDE, SLICE * cut); u.uLava.value = thick ? n.lava : 0; u.uAsh.value = size ? 0.8 * ease(3, 14, n.top) : s.ash; u.uFoam.value = thick ? 0.3 + 0.7 * n.thick : 1; u.uPixel.value = px; u.uAir.value = size ? 13 : 1
     const f = fountain.uniforms, spray = size ? { high_: Math.min(n.top, 0.58), burst: 0, share: 1 - ease(1, 3, n.top), spread: 0.2 } : s; f.uTime.value = time; f.uEye.value.copy(c.position); f.uPixel.value = px; fountain.group.visible = (thick || size) && spray.share > 0.01; f.uHigh.value = spray.high_; f.uBurst.value = spray.burst; f.uShare.value = spray.share; f.uSpread.value = spray.spread; f.uGain.value = size ? 2.4 : 1
     if (rulers) { rulers.group.visible = size; if (size) rulers.set(n.side, land.heightAt(CUBE.x, CUBE.z) - 0.05) }
     film({ camera: c, live: l, theatre: this })
     if (size) { const k = this.far; k.copy(c); k.position.copy(c.position).multiplyScalar(1 / FIVE); k.updateMatrixWorld(); k.projectionMatrix.copy(c.projectionMatrix); k.projectionMatrixInverse.copy(c.projectionMatrixInverse); plume.think(k) } else plume.think(c)
     this.stage.begin(); sky.u.uEye.value.copy(c.position); sky.u.uUnproject.value.multiplyMatrices(c.matrixWorld, c.projectionMatrixInverse); sky.u.uTime.value = time; sky.draw(gl); gl.render(scene, c); plume.draw(); gl.render(after, c)
-    if (size) { const top = n.top + (goal.fountain ? VENT : 0); this.onTags({ top: this.place(0.9, top + 0.6, 0), ...(n.side > 0.3 ? { cube: this.place(CUBE.x, n.side, CUBE.z) } : {}), peak: this.place(PEAK.x, -0.6, PEAK.z + 9), plane: this.place(TRAIL.to, AIRLINER, TRAIL.z) }) } else this.onTags({})
+    if (size) { const top = n.top + (goal.fountain ? VENT : 0); this.onTags({ top: this.place(0.9, top + 0.6, 0), ...(n.side > 0.3 && !(this.flat && goal.fountain) ? { cube: this.place(CUBE.x, n.side, CUBE.z) } : {}), peak: this.place(PEAK.x, -0.6, PEAK.z + 9), ...(this.flat && goal.fountain ? {} : { plane: this.place(TRAIL.to, AIRLINER, TRAIL.z) }) }) } else this.onTags({})
     const loud = size ? 0.4 : s.dense * 0.75 + 0.25; Object.assign(this.news, { rumble: loud, hiss: thick ? 0.55 * (1 - ease(0.1, 0.5, n.thick)) : 0, bubbles: 0 })
   }
   /** A place in the world, in screen pixels; nothing when it is out of sight. */

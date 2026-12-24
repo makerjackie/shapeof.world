@@ -32,7 +32,7 @@ export const cells = (gl: T.WebGLRenderer, size: number) => solid(gl, size, 4, `
  * spot, so every bubble stays perfectly round and every wall perfectly thin however close one looks. The fourth number packs two things:
  * the whole part is the bubble's own number (0 to 63), the rest is how big it may grow before it touches a neighbour.
  */
-export function packing(gl: T.WebGLRenderer, size: number) {
+export async function packing(gl: T.WebGLRenderer, size: number, closed: () => boolean = () => false) {
   const make = () => { const t = new T.WebGL3DRenderTarget(size, size, size, { format: T.RGBAFormat, type: T.HalfFloatType, minFilter: T.NearestFilter, magFilter: T.NearestFilter, wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping, depthBuffer: false, generateMipmaps: false }); t.texture.wrapR = T.RepeatWrapping; return t }
   const where = make(), next = make(), fill = new Fill(`uniform float uLayer, uWho; out vec4 o; ${hash}
 const float n = ${PACK}.; vec3 middle(vec3 k) { return k + mix(vec3(.5), hash3(mod(k, n) + 61.), .78); }
@@ -41,6 +41,10 @@ void main() { vec3 q = vec3(vUv, (uLayer + .5) / ${size}.) * n, i = floor(q), a 
   if (uWho > .5) { a = b; ka = kb; }
   float room = 9.; vec3 at = q + a; for (int x = -2; x < 3; x++) for (int y = -2; y < 3; y++) for (int z = -2; z < 3; z++) { vec3 w = middle(ka + vec3(x, y, z)) - at; float d = dot(w, w); if (d > 1e-3) room = min(room, sqrt(d) * .5); }
   vec3 h = hash3(mod(ka, n) + 23.); o = vec4(a, floor(fract(h.x + h.y * 3.1) * 63.99) + min(room, .95)); }`, { uLayer: { value: 0 }, uWho: { value: 0 } })
-  for (const [k, t] of [where, next].entries()) { fill.u.uWho.value = k; for (let z = 0; z < size; z++) { fill.u.uLayer.value = z; fill.draw(gl, t as unknown as T.WebGLRenderTarget, z) } }
-  fill.dispose(); gl.setRenderTarget(null); return { where: where.texture, next: next.texture, fine: size / PACK, dispose() { where.dispose(); next.dispose() } }
+  for (const [k, t] of [where, next].entries()) { for (let z = 0; z < size; z++) {
+    // A few layers at a time, so that the page does not stand still.
+    if (z % 12 === 11) { gl.setRenderTarget(null); await new Promise(requestAnimationFrame); if (closed()) break }
+    fill.u.uWho.value = k; fill.u.uLayer.value = z; fill.draw(gl, t as unknown as T.WebGLRenderTarget, z)
+  } }
+  fill.dispose(); if (!closed()) gl.setRenderTarget(null); return { where: where.texture, next: next.texture, fine: size / PACK, dispose() { where.dispose(); next.dispose() } }
 }
