@@ -26,8 +26,8 @@ export class Bench {
   private stuff: Record<Stuff, T.MeshStandardMaterial>
   private blades: [T.Mesh, T.Mesh]
   private middle: T.Mesh
-  private edges: T.MeshBasicMaterial
-  private edgeLines: T.Mesh[] = []
+  private inSlits: T.MeshBasicMaterial
+  private gaps: T.Mesh[] = []
   private vanes: T.Group[] = []
   private head = new T.Group()
   private loops: T.Group[] = []
@@ -43,11 +43,11 @@ export class Bench {
 
   constructor(gl: T.WebGLRenderer, light: boolean) {
     const s = this.scene; s.background = new T.Color(0x000000); this.studio(gl)
-    const grain = brushed(512, 5200, 0.2, 0.62), fine = brushed(512, 3000, 0.34, 0.6, 9); grain.repeat.set(0.16, 0.16); fine.repeat.set(0.2, 0.2)
+    const grain = brushed(512, 5200, 0.2, 0.62), fine = brushed(512, 4200, 0.3, 0.72, 9); grain.repeat.set(0.16, 0.16); fine.repeat.set(0.13, 0.13); fine.offset.set(0.5, 0.5)
     const metal = (color: number, roughness: number, extra: T.MeshStandardMaterialParameters = {}) => new T.MeshStandardMaterial({ color, metalness: 1, roughness, ...extra })
     this.stuff = {
-      black: metal(0x4a4e55, 0.44, { metalness: 0.8 }), dark: metal(0x868c94, 0.38, { metalness: 0.92 }), steel: metal(0xc6cbd1, 1, { roughnessMap: grain, metalness: 0.72 }), bright: metal(0xdfe3e7, 0.2),
-      blade: metal(0xd8dde3, 0.4, { metalness: 0.6 }), brass: metal(0xd9a64f, 0.26), hole: new T.MeshStandardMaterial({ color: 0x020203, roughness: 1 }), rubber: new T.MeshStandardMaterial({ color: 0x0c0d0f, roughness: 0.62 }),
+      black: metal(0x4a4e55, 0.44, { metalness: 0.8 }), dark: metal(0x868c94, 0.38, { metalness: 0.92 }), steel: metal(0x9aa1aa, 0.82, { roughnessMap: grain, metalness: 0.96 }), bright: metal(0xdfe3e7, 0.2),
+      blade: metal(0xe2e6ea, 0.92, { roughnessMap: fine, metalness: 0.9 }), brass: metal(0xd9a64f, 0.26), hole: new T.MeshStandardMaterial({ color: 0x020203, roughness: 1 }), rubber: new T.MeshStandardMaterial({ color: 0x0c0d0f, roughness: 0.62 }),
     }
     const bin = new Bin<Stuff>()
     this.rail(bin); this.source(bin); this.mount(bin); this.stand(bin); s.add(bin.build(this.stuff))
@@ -56,8 +56,8 @@ export class Bench {
     // Three blades make the two slits. They stand behind a window in the ground steel plate.
     this.blades = [new T.Mesh(this.blade(-1), this.stuff.blade), new T.Mesh(this.blade(1), this.stuff.blade)]; this.middle = new T.Mesh(new T.BufferGeometry(), this.stuff.blade)
     for (const b of [...this.blades, this.middle]) { b.position.set(0, BEAM, -0.44); b.castShadow = b.receiveShadow = true; s.add(b) }
-    this.edges = new T.MeshBasicMaterial({ color: 0, transparent: true, blending: T.AdditiveBlending, depthWrite: false })
-    for (let i = 0; i < 4; i++) { const e = new T.Mesh(new T.PlaneGeometry(0.14, SLIT_TALL), this.edges); e.position.set(0, BEAM, -0.42); s.add(e); this.edgeLines.push(e) }
+    this.inSlits = new T.MeshBasicMaterial({ color: 0, transparent: true, blending: T.AdditiveBlending, depthWrite: false, alphaMap: drawn(64, 64, c => { for (let x = 0; x < 64; x++) { const v = Math.round(255 * (0.3 + 0.7 * Math.sin((Math.PI * (x + 0.5)) / 64) ** 2)); c.fillStyle = `rgb(${v} ${v} ${v})`; c.fillRect(x, 0, 1, 64) } }) })
+    for (let i = 0; i < 2; i++) { const e = new T.Mesh(new T.PlaneGeometry(1, SLIT_TALL + 1.1), this.inSlits); e.position.set(0, BEAM, -0.84); s.add(e); this.gaps.push(e) }
     this.shutters(); this.meter()
 
     this.pilot = new T.MeshBasicMaterial({ color: 0 }); const pilot = new T.Mesh(new T.TorusGeometry(3.06, 0.1, 10, 96), this.pilot); pilot.position.set(0, BEAM, MUZZLE + 5.7); s.add(pilot)
@@ -136,8 +136,8 @@ export class Bench {
     m.position.set(1.98, 3.004, 10); return m
   }
   /** One outer blade, edge at x = 0; `side` says which way the metal lies. */
-  private blade(side: -1 | 1) { const long = 5.2, tall = SLIT_TALL + 1.2; return this.knife(side < 0 ? [[-long, 0], [-0.42, 0], [0, -0.42], [0, -0.52], [-long, -0.52]] : [[long, 0], [long, -0.52], [0, -0.52], [0, -0.42], [0.42, 0]], tall) }
-  private knife(section: [number, number][], tall: number) { return new T.ExtrudeGeometry(new T.Shape(section.map(([x, z]) => new T.Vector2(x, -z))), { depth: tall, bevelEnabled: false }).rotateX(Math.PI / 2).translate(0, tall / 2, 0) }
+  private blade(side: -1 | 1) { const long = 3.6, tall = SLIT_TALL + 1.2; return this.knife(side < 0 ? [[-long, 0], [-0.42, 0], [0, -0.42], [0, -0.52], [-long, -0.52]] : [[long, 0], [long, -0.52], [0, -0.52], [0, -0.42], [0.42, 0]], tall) }
+  private knife(section: [number, number][], tall: number) { return new T.ExtrudeGeometry(new T.Shape(section.map(([x, z]) => new T.Vector2(x, z))), { depth: tall, bevelEnabled: false }).rotateX(Math.PI / 2).translate(0, tall / 2, 0) }
 
   private shutters() {
     for (const side of [-1, 1]) {
@@ -210,7 +210,7 @@ varying vec3 vTable; uniform sampler2D uMirror; uniform vec2 uSize; uniform floa
     const n = this.now; if (n.gap === gap && n.width === width) return; n.gap = gap; n.width = width
     const g = (gap * ACROSS_SLITS) / 2, w = (width * ACROSS_SLITS) / 2; this.blades[0].position.x = -g - w; this.blades[1].position.x = g + w
     const e = g - w, c = Math.min(0.42, e * 0.6); this.middle.geometry.dispose(); this.middle.geometry = this.knife([[-e + c, 0], [e - c, 0], [e, -c], [e, -0.52], [-e, -0.52], [-e, -c]], SLIT_TALL + 1.2)
-    ;[-g - w, -g + w, g - w, g + w].forEach((x, i) => { this.edgeLines[i].position.x = x }); this.loops.forEach((l, i) => { l.position.x = i ? g : -g }); this.thimble.rotation.x = gap * 40
+    ;this.gaps.forEach((s, i) => { s.position.x = i ? g : -g; s.scale.x = w * 2 }); this.loops.forEach((l, i) => { l.position.x = i ? g : -g }); this.thimble.rotation.x = gap * 40
     this.key.shadow.needsUpdate = true
   }
   slitAt(side: -1 | 1) { return (side * this.now.gap * ACROSS_SLITS) / 2 }
@@ -221,9 +221,9 @@ varying vec3 vTable; uniform sampler2D uMirror; uniform vec2 uSize; uniform floa
     this.vanes.forEach((v, i) => { const side = i ? 1 : -1; v.position.x = T.MathUtils.lerp(side * 6.5, this.slitAt(side as 1 | -1), shut[i]) })
     this.head.visible = meter > 0.002; this.head.position.set(0, BEAM + (1 - meter) * 26, 1.9); this.lid.position.set(0, T.MathUtils.lerp(10, 7.4, lid), 1.75); this.lid.rotation.x = (1 - lid) * -1.1
   }
-  /** Light in the room: the source blinks, the edges of the slits catch some of it, the screen shines on the metal. */
+  /** Light in the room: the source blinks, the slits catch some of it, the screen shines on the metal. */
   glow(tint: T.Color, marked: number, pulse: number, edge: number, screen: number, lamps: readonly [number, number], ways: readonly [T.Color, T.Color]) {
-    this.pilot.color.copy(tint).multiplyScalar(0.1 + 7 * pulse); this.edges.color.copy(tint).multiplyScalar(edge); this.spill.color.copy(tint).lerp(this.both, marked); this.spill.intensity = screen
+    this.pilot.color.copy(tint).multiplyScalar(0.1 + 7 * pulse); this.inSlits.color.copy(tint).multiplyScalar(edge); this.spill.color.copy(tint).lerp(this.both, marked); this.spill.intensity = screen
     this.lamps.forEach((l, i) => l.color.copy(ways[i]).multiplyScalar(0.035 + 5 * clamp(lamps[i])))
   }
   get shadow() { return this.key.shadow }

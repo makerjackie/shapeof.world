@@ -66,6 +66,11 @@ export class Theatre {
   private watch: ResizeObserver
   private stopHands: () => void
   private seed = 1905
+  /** Photons that land after the exposure is done, a few a second, so that the source never seems to be off. */
+  private stray = 0
+  /** Photons a second just now, smoothed. */
+  private rate = 0
+  private bare = false
 
   constructor(private canvas: HTMLCanvasElement, private host: HTMLElement, readonly live: Live) {
     this.light = window.matchMedia('(pointer: coarse)').matches || Math.min(window.innerWidth, window.innerHeight) < 600
@@ -102,7 +107,7 @@ export class Theatre {
   private step(now: number) {
     const delta = Math.min(0.1, (now - this.last) / 1000); this.last = now; if (delta <= 0) return
     // A machine that cannot keep up gets a softer picture instead of a jerky one.
-    this.slow = mix(this.slow || delta, delta, 0.05); this.counted++
+    this.slow = mix(this.slow || delta, delta, 0.05); if (this.counted++ % 20 === 0) this.bare = this.host.closest('.experience-page')?.getAttribute('data-overlays-hidden') === 'true'
     if (this.counted > 90 && this.slow > 0.0235 && this.quality > 0.3) { this.quality *= 0.72; this.counted = 0; this.slow = 0; this.fit() }
     this.onTick(delta); this.paint(delta)
   }
@@ -111,12 +116,13 @@ export class Theatre {
     const l = this.live, e = this.exposure, a = this.again, key = this.key(), asked = this.asked()
     if (key !== this.wanted) { this.wanted = key; if (l.still) { this.slits = asked; e.renew(asked, ++this.seed); e.land(this.goal(), -9); a.t = -1; this.shown.record = 1 } else a.t = 0 }
     if (a.t >= 0 && a.t < 0.3) { a.t += delta; this.shown.record = clamp(1 - a.t / 0.26); if (a.t >= 0.3) { this.slits = asked; e.renew(asked, ++this.seed); this.shown.record = 1 } return }
-    const s = this.slits
+    const s = this.slits; if (a.t >= 0 || l.still || (l.mode === 'watch' && l.dots < 1)) this.stray = 0
     if (s.wavelength !== asked.wavelength || s.gap !== asked.gap || s.width !== asked.width || s.knows !== asked.knows) { this.slits = asked; e.arrange(asked) }
     let goal = this.goal()
     if (a.t >= 0) { a.t += delta; const run = clamp((a.t - 0.3) / 2.4); goal = Math.max(1, Math.round(goal ** (0.25 + 0.75 * run))); if (run >= 1) a.t = -1 }
-    else if (l.mode !== 'watch' && !l.still && Math.abs(goal - e.landed) > 1) { const n = e.landed; goal = goal > n ? Math.min(goal, Math.ceil(n + Math.max(20, n) * delta * 3.5)) : Math.max(goal, Math.floor(n - n * delta * 5)) }
-    const fresh = e.land(goal, this.seconds)
+    else if (l.mode !== 'watch' && !l.still && (goal > e.landed || e.landed - goal > 2000)) { const n = e.landed; goal = goal > n ? Math.min(goal, Math.ceil(n + Math.max(20, n) * delta * 3.5)) : Math.max(goal, Math.floor(n - n * delta * 5)) }
+    if (e.landed >= goal && a.t < 0 && !l.still && (l.mode !== 'watch' || l.dots >= 1)) { this.stray = Math.min(1900, this.stray + delta * 3.5); goal += Math.floor(this.stray) }
+    const fresh = e.land(goal, this.seconds); this.rate = mix(this.rate, Math.max(0, fresh) / delta, clamp(delta * 3))
     if (fresh > 0) { const n = e.landed - 1; this.shown.pulse = 1; if (s.knows > 0) this.shown.lamps[e.way[n]] = 1; this.onLand(fresh, e.x[n] / HALF_WIDE) }
   }
 
@@ -129,11 +135,11 @@ export class Theatre {
     b.set(l.gap, l.width); b.pose(n.shut, n.meter, n.lid)
 
     const tint = n.tint.setRGB(...colourOf(l.wavelength)), busy = clamp(Math.log10(1 + e.landed) / 5), dense = e.landed / 14_000
-    b.glow(tint, n.marks, n.pulse, 0.5 + 1.6 * n.pulse * (0.35 + 0.65 * busy) + 1.2 * n.ways, 900 * n.record * (0.04 + 0.96 * dense / (0.5 + dense)), n.lamps, WAYS)
+    b.glow(tint, n.marks, n.pulse, 0.62 + 1.1 * n.pulse * (0.35 + 0.65 * busy) + 1.1 * n.ways, 900 * n.record * (0.04 + 0.96 * dense / (0.5 + dense)), n.lamps, WAYS)
     const u = b.screen.uniforms; u.uTint.value.copy(tint); u.uLeft.value.copy(tint).lerp(WAYS[0], n.marks); u.uRight.value.copy(tint).lerp(WAYS[1], n.marks); u.uGain.value = 2.8 / (1 + 0.26 * dense); u.uSeen.value = n.record
     const dark = stripe(l) / 2; u.uMark.value.set(dark, 0.1, ease(u.uMark.value.z, l.mode === 'block' ? 1 : 0, 5))
     const apart = wavesApart(l, l.spot), sum = (1 + Math.cos(2 * Math.PI * apart)) / 2; u.uSum.value.set(l.spot, sum * chance({ ...this.slits, open: 'both', knows: 1 }, l.spot) / 2, 0, n.ways)
-    e.light(this.seconds, l.wavelength, n.marks, 1 - clamp((Math.log10(1 + e.landed) - 1.1) / 1.4), this.stage.gl.domElement.height)
+    e.light(this.seconds, l.wavelength, n.marks, (1 - clamp((Math.log10(1 + this.rate) - 0.8) / 1.3)) * (this.stray > 0 ? 0.6 : 1), this.stage.gl.domElement.height)
 
     const shot = this.aim(delta), across = ACROSS_SCREEN
     this.waves.update(this.seconds, n.ways, tint, { half: (l.gap * ACROSS_SLITS) / 2, stripe: stripe(l) * across, spread: spread(l) * across }, { x: l.spot, apart }, { width: this.wide, height: this.tall, line: this.narrow ? 3.6 : 5.5 })
@@ -154,7 +160,7 @@ export class Theatre {
 
   /** Moves the camera to where this view is seen from, plus what the hand adds. */
   private aim(delta: number) {
-    const l = this.live, to = shots(l.mode, this.narrow, this.wide / this.tall, l.mode === 'watch' && this.opening), n = this.shown, rate = l.still || !n.aim ? 0 : 2.6
+    const l = this.live, to = shots(l.mode, this.narrow, this.wide / this.tall, l.mode === 'watch' && this.opening, this.bare), n = this.shown, rate = l.still || !n.aim ? 0 : 2.6
     if (!n.aim) n.aim = { ...to }; const s = n.aim
     for (const k of Object.keys(to) as (keyof Shot)[]) s[k] = rate ? T.MathUtils.damp(s[k], to[k], rate, delta) : to[k]
     const h = l.hand, drift = l.still ? 0 : Math.sin(this.seconds * 0.13) * 0.9, yaw = ((s.yaw + h.yaw + drift) * Math.PI) / 180, pitch = (clamp(s.pitch + h.pitch + (l.still ? 0 : Math.sin(this.seconds * 0.17 + 1) * 0.35), 2, 84) * Math.PI) / 180, away = s.away * h.zoom, c = this.camera

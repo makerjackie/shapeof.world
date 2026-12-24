@@ -31,7 +31,7 @@ export function DoubleSlit({ controls }: { controls: ExperienceControls }) {
       spot: readNumber(incoming, 'spot', stripe(START) / 2, { min: -13, max: 13 }), wavelength: readNumber(incoming, 'colour', START.wavelength, { min: lw, max: hw }), gap: readNumber(incoming, 'gap', START.gap, { min: lg, max: hg }), width: readNumber(incoming, 'width', START.width, { min: la, max: ha }), hand: still(), still: quiet,
     }
   }
-  const [ui, show] = useState<Live>(() => ({ ...live.current })), [opening, setOpening] = useState(ui.mode === 'watch' && !arrived), [knob, setKnob] = useState<Knob>(() => readOption(incoming, 'knob', KNOBS, 'wavelength')), [sheet, setSheet] = useState<Sheet>(null), [dark, setDark] = useState(0)
+  const [ui, show] = useState<Live>(() => ({ ...live.current })), [opening, setOpening] = useState(ui.mode === 'watch' && !arrived), [knob, setKnob] = useState<Knob>(() => readOption(incoming, 'knob', KNOBS, 'wavelength')), [sheet, setSheet] = useState<Sheet>(null), [seen, setSeen] = useState({ all: 0, dark: 0 })
   const change = useCallback((patch: Partial<Live>) => { Object.assign(live.current, patch); show({ ...live.current }) }, [])
   useEffect(() => { live.current.still = calm }, [calm])
   const round = (v: number, k: number) => Math.round(v * k) / k, moved = { ...(ui.wavelength !== START.wavelength ? { colour: ui.wavelength } : {}), ...(ui.gap !== START.gap ? { gap: ui.gap } : {}), ...(ui.width !== START.width ? { width: ui.width } : {}) }
@@ -56,7 +56,7 @@ export function DoubleSlit({ controls }: { controls: ExperienceControls }) {
     const l = live.current, t = theatre.current
     if (l.mode === 'watch' && l.playing && !l.still) { l.dots = Math.min(1, l.dots + delta / (5 * l.pace)); if (l.dots >= 1) l.playing = false }
     sound.current?.update(delta); told.current += delta
-    if (told.current > 0.1) { told.current = 0; if (l.mode === 'watch') show(old => (old.dots === l.dots && old.playing === l.playing ? old : { ...l })); else if (l.mode === 'block' && t) setDark(t.inDark()) }
+    if (told.current > 0.1) { told.current = 0; if (l.mode === 'watch') show(old => (old.dots === l.dots && old.playing === l.playing ? old : { ...l })); else if (l.mode === 'block' && t) setSeen({ all: t.exposure.landed, dark: t.inDark() }) }
   }, [])
   const tap = useCallback((side: 'left' | 'right') => { const shut = side === 'left' ? 'right' : 'left'; change({ open: live.current.open === shut ? 'both' : shut }) }, [change])
   const point = useCallback((x: number) => change({ spot: Math.min(13, Math.max(-13, x)) }), [change])
@@ -73,7 +73,7 @@ export function DoubleSlit({ controls }: { controls: ExperienceControls }) {
     change(mode === 'watch' ? { ...fresh, dots: calm ? dotsFor(SENT) : 0, playing: !calm, pace: SLOW } : mode === 'block' ? { ...fresh, open: 'both' } : mode === 'spy' ? { ...fresh, spy: 'on', knows: 1 } : mode === 'ways' ? { ...fresh, spot: stripe(START) / 2 } : fresh)
   }
   const hurry = () => { setOpening(false); change(calm ? { dots: 1 } : { pace: FAST, playing: true, ...(live.current.dots >= 0.98 ? { dots: 0 } : {}) }) }
-  const count = (v: number) => v.toLocaleString(english ? 'en-US' : 'zh-CN'), percent = (v: number) => `${Math.round(v * 100)}%`, mm = (v: number) => (v < 10 ? v.toFixed(2) : v.toFixed(1))
+  const count = (v: number) => v.toLocaleString(english ? 'en-US' : 'zh-CN'), percent = (v: number) => `${Math.round(v * 100)}%`, mm = (v: number) => (v < 10 ? v.toFixed(2) : v.toFixed(1)), each = english ? '' : '个'
 
   return (
     <WorldStage id="photon" label={tx('双缝实验')} controls={controls} shade="side">
@@ -103,7 +103,7 @@ export function DoubleSlit({ controls }: { controls: ExperienceControls }) {
     return (
       <>
         <WorldTitle title={tx(words.title)} text={tx(words.text)}>
-          <Facts items={[[tx('屏上的光点'), count(photons), tx('个')], [tx('一秒来一个，要等'), ...wait(photons)]]} />
+          <Facts items={[[tx('屏上的光点'), count(photons), each], [tx('一秒来一个，要等'), ...wait(photons)]]} />
           <Action icon={Flask} onClick={() => setSheet({ of: 'trials', at: 0 })}>{tx('真有人做过吗')}</Action>
           <Action icon={ClockCounterClockwise} onClick={() => change({ dots: 0, playing: !calm, pace: SLOW })}>{tx('从第一个看起')}</Action>
         </WorldTitle>
@@ -118,7 +118,7 @@ export function DoubleSlit({ controls }: { controls: ExperienceControls }) {
       <>
         <Tabs label={tx('哪条缝开着')} value={ui.open} onChange={open => change({ open })} tabs={[{ id: 'both', label: tx('两条都开') }, { id: 'right', label: tx('堵左边') }, { id: 'left', label: tx('堵右边') }]} />
         <WorldTitle title={tx(words.title)} text={tx(words.text)}>
-          <Facts items={[[tx('打到屏上的光子'), count(shut ? SENT / 2 : SENT), tx('个')], [tx('落在黄线中间'), count(dark), tx('个')]]} />
+          <Facts items={[[tx('打到屏上的光子'), count(seen.all), each], [tx('落在黄线中间'), count(seen.dark), each]]} />
         </WorldTitle>
       </>
     )
@@ -145,7 +145,7 @@ export function DoubleSlit({ controls }: { controls: ExperienceControls }) {
           <Facts items={[[tx('两条路差'), Math.abs(apart).toFixed(2), tx('个波')], [tx('光点是正中间的'), percent(theatre.current?.likely() ?? 0), '']]} />
           <Action icon={Question} onClick={() => setSheet({ of: 'views', at: 0 })}>{tx('那它到底走了哪条')}</Action>
         </WorldTitle>
-        <Transport label={tx('落点')} value={ui.spot} min={-13} max={13} step={0.02} onChange={point} start={tx('左')} end={tx('右')} note={tx('真的一路上有两百多万个波，这里只画十几个')} />
+        <Transport label={tx('落点')} value={ui.spot} min={-13} max={13} step={0.02} onChange={point} start={tx('左')} end={tx('右')} note={tx('真的一路上有两百多万个波，这里只画了九个')} />
       </>
     )
   }

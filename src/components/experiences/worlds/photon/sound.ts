@@ -31,7 +31,7 @@ export class Taps {
   land(count: number, x: number) {
     const c = this.context; if (!c || !this.on || c.state !== 'running') return
     this.much += count; const now = c.currentTime; if (now < this.next) return
-    this.next = now + 0.045; const pitch = 1174.66 * 2 ** ([0, 2, 4, 7, 9, 12][Math.min(5, Math.floor(Math.abs(x) * 7))] / 12) * (1 + (Math.random() - 0.5) * 0.006), loud = 0.16 / (1 + this.much * 0.16)
+    this.next = now + 0.045; const pitch = 1174.66 * 2 ** ([0, 2, 4, 7, 9, 12][Math.min(5, Math.floor(Math.abs(x) * 7))] / 12) * (1 + (Math.random() - 0.5) * 0.006), loud = 0.28 / (1 + this.much * 0.16)
     const g = c.createGain(), p = c.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, x * 0.9)); g.connect(p).connect(this.master!)
     g.gain.setValueAtTime(0, now); g.gain.linearRampToValueAtTime(loud, now + 0.003); g.gain.exponentialRampToValueAtTime(0.0001, now + 0.9)
     const tones = [1, 2.76, 5.4].map((k, i) => { const o = c.createOscillator(), v = c.createGain(); o.frequency.value = pitch * k; v.gain.value = [1, 0.28, 0.09][i]; o.connect(v).connect(g); o.start(now); o.stop(now + 0.95 / (i + 1)); return [o, v] })

@@ -4,7 +4,7 @@ type Words = { title: string; text: string }
 export const watchWords = {
   few: { title: '落在哪里，没准', text: '上一个光子早就到了，下一个才出发。路上从来只有一个。' },
   some: { title: '还看不出规律', text: '每个光子只留下一个点。接着攒。' },
-  stripes: { title: '条纹自己出来了', text: '没有两个光子同路，所以不是它们互相挤出来的。每一个都单独照着这个图案在落。' },
+  stripes: { title: '条纹自己出来了', text: '没有两个光子同时在路上，所以不是它们互相挤出来的。每一个，都各自照着这个图案在落。' },
   many: { title: '有些地方，几乎从来不落', text: '每个点都是碰运气落下的，可运气有厚有薄。亮纹里挤满了点，暗纹里几乎一个也没有。' },
 } satisfies Record<string, Words>
 export const watchAt = (photons: number): keyof typeof watchWords => (photons < 40 ? 'few' : photons < 900 ? 'some' : photons < 30_000 ? 'stripes' : 'many')
@@ -34,7 +34,7 @@ export const tuneWords = {
   width: { title: '缝越窄，光铺得越开', text: '条纹的间隔没变，变的是外面那片大光斑。每条缝自己管亮到多远，两条缝一起才有条纹。' },
 } satisfies Record<string, Words>
 
-/** Experiments that were really done, oldest idea last. */
+/** Experiments that were really done: with photons first, then with bigger and bigger things. */
 export const trials = [
   { year: '2005', title: '真的一次一个光子', text: '法国的一个团队让一粒小钻石每次只发出一个光子，用相机一个点一个点地记。272 个还看不出什么，2240 个有了影子，19773 个，条纹清清楚楚。他们用一块棱镜分出两条路，道理和两条缝一样。', url: 'https://arxiv.org/abs/2011.12664', source: 'Jacques 等，2005' },
   { year: '1989', title: '电子也这样', text: '日立的外村彰等人一次只放一个电子，每秒大约十个，机器里从来没有两个同时在。二十分钟后，屏上出现了条纹。更早的 1974 年，意大利的一个小组也拍到过。', url: 'https://www.hitachi.com/rd/research/materials/quantum/doubleslit/index.html', source: '日立研究所' },

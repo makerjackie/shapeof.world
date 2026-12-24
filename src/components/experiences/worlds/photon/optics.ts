@@ -6,6 +6,8 @@ export const DISTANCE = 1000
 /** Half the width and half the height of the piece of screen on show. */
 export const HALF_WIDE = 14, HALF_TALL = 7.875
 export const PHOTONS = 100_000
+/** Room for the stray photons that keep landing after an exposure is done. */
+export const SEATS = PHOTONS + 2_000
 export const START = { wavelength: 480, gap: 0.25, width: 0.05 } as const
 export const RANGE = { wavelength: [400, 700], gap: [0.15, 0.45], width: [0.02, 0.1] } as const
 

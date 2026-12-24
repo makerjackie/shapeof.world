@@ -6,6 +6,8 @@
 .wk .ds-broken { position: absolute; left: 50%; top: 50%; z-index: 2; max-width: 80cqw; transform: translate(-50%, -50%); }
 
 .wk:has(.ds-stage) .wk-title.is-opening > p:not(.wk-kicker) { max-width: 31cqw; }
+/* The English question is longer and must stay clear of the slits. */
+.wk:has(.ds-stage) .wk-title h1:lang(en) { font-size: clamp(34px, 5cqw, 104px); }
 /* Chinese titles turn the line at their commas. */
 .wk:has(.ds-stage) .wk-title :is(h1, h2):lang(zh) { word-break: keep-all; overflow-wrap: anywhere; }
 
@@ -23,12 +25,15 @@
 .ds-arrows marker .is-b { fill: #ffa14d; }
 .ds-arrows .is-sum { stroke: #f6fbff; stroke-width: 9; stroke-linecap: round; opacity: .32; }
 
+/* A bar with no word on its left keeps the track off the rounded end. */
+.wk:has(.ds-stage) .wk-transport .wk-glass > .wk-slider:first-child { margin-inline-start: 10px; }
+
 @container (max-width: 720px) or (max-aspect-ratio: 9/10) {
   .wk:has(.ds-stage) .wk-title.is-opening > p:not(.wk-kicker) { max-width: none; }
   .ds-facts { gap: 4px 20px; }
   .ds-facts dd { min-width: 0; font-size: 19px; }
   .wk:has(.ds-stage) .wk-title:not(.is-opening) .wk-actions { margin-top: 9px; gap: 4px 20px; }
-  .ds-arrows { position: absolute; right: 0; bottom: 34px; width: 84px; margin: 0; }
+  .ds-arrows { position: absolute; left: min(63cqw, 330px); bottom: 36px; width: 74px; margin: 0; }
 }
 @container (max-height: 510px) and (orientation: landscape) {
   .wk:has(.ds-facts) .wk-title { max-width: 29cqw; }

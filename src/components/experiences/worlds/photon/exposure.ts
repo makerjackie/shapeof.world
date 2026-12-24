@@ -1,6 +1,6 @@
 /** The record on the screen: every photon that has landed, drawn as one dot into a picture the bench wears as its screen. */
 import * as T from 'three'
-import { clamp, colourOf, dice, Draw, HALF_TALL, HALF_WIDE, heightAt, PHOTONS, type Slits } from './optics'
+import { clamp, colourOf, dice, Draw, HALF_TALL, HALF_WIDE, heightAt, SEATS, type Slits } from './optics'
 import { adding, lightTarget } from './stage'
 
 /** Marks for the two ways a photon can take, wherever the ways are told apart. */
@@ -9,14 +9,14 @@ const FRESH = 96
 
 export class Exposure {
   /** Where each photon lands, in millimetres on the screen. */
-  readonly x = new Float32Array(PHOTONS)
-  readonly y = new Float32Array(PHOTONS)
+  readonly x = new Float32Array(SEATS)
+  readonly y = new Float32Array(SEATS)
   /** Which slit the detector names: 0 left, 1 right. */
-  readonly way = new Uint8Array(PHOTONS)
+  readonly way = new Uint8Array(SEATS)
   readonly target: T.WebGLRenderTarget
   /** Photons on the screen now. */
   landed = 0
-  private even = new Float32Array(PHOTONS)
+  private even = new Float32Array(SEATS)
   private draw = new Draw()
   private spots = new T.BufferGeometry()
   private place: T.BufferAttribute
@@ -34,7 +34,7 @@ export class Exposure {
 
   constructor(width: number) {
     this.target = lightTarget(width, Math.round((width * HALF_TALL) / HALF_WIDE), { generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter, anisotropy: 8 })
-    this.place = new T.BufferAttribute(new Float32Array(PHOTONS * 3), 3); this.place.setUsage(T.DynamicDrawUsage)
+    this.place = new T.BufferAttribute(new Float32Array(SEATS * 3), 3); this.place.setUsage(T.DynamicDrawUsage)
     this.side = new T.BufferAttribute(this.way, 1); this.spots.setAttribute('position', this.place); this.spots.setAttribute('way', this.side)
     this.spot = new T.ShaderMaterial({ ...adding, depthTest: false, uniforms: { uSize: { value: 4 } }, vertexShader: /* glsl */`attribute float way; uniform float uSize; varying vec3 vPut; varying float vHalf;
 void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4(position.xy, 0., 1.); float s = uSize * (.8 + .4 * position.z); gl_PointSize = ceil(s * 3.2) + 1.; vHalf = gl_PointSize / s; vPut = vec3(1. - way, way, 1.) * (.7 + .6 * fract(position.z * 7.31)); }`, fragmentShader: /* glsl */`varying vec3 vPut; varying float vHalf; void main() { vec2 p = (gl_PointCoord - .5) * vHalf; float g = exp(-dot(p, p) * 2.); if (g < .01) discard; gl_FragColor = vec4(vPut * g, 1.); }` })
@@ -53,18 +53,18 @@ void main() { float r = length(gl_PointCoord - .5) * 2.; if (r > 1.) discard; fl
   /** New photons, none of them landed yet. */
   renew(slits: Slits, seed: number) {
     const roll = dice(seed), p = this.place.array as Float32Array
-    for (let i = 0; i < PHOTONS; i++) { this.even[i] = roll(); this.y[i] = heightAt(roll()); this.way[i] = roll() < 0.5 ? 0 : 1; p[i * 3 + 1] = this.y[i]; p[i * 3 + 2] = roll() }
+    for (let i = 0; i < SEATS; i++) { this.even[i] = roll(); this.y[i] = heightAt(roll()); this.way[i] = roll() < 0.5 ? 0 : 1; p[i * 3 + 1] = this.y[i]; p[i * 3 + 2] = roll() }
     this.side.needsUpdate = true; this.landed = 0; this.born.fill(-99); (this.flashLook.array as Float32Array).fill(-99); this.flashLook.needsUpdate = true; this.arrange(slits)
   }
   /** The same rolls of the dice behind other slits: each photon goes where it would have gone. */
   arrange(slits: Slits) {
     this.draw.set(slits); const p = this.place.array as Float32Array
-    for (let i = 0; i < PHOTONS; i++) p[i * 3] = this.x[i] = this.draw.at(this.even[i])
+    for (let i = 0; i < SEATS; i++) p[i * 3] = this.x[i] = this.draw.at(this.even[i])
     this.place.needsUpdate = true; this.stale = true
   }
   /** Lets photons land until `count` have; returns how many are new. */
   land(count: number, now: number) {
-    const to = Math.min(PHOTONS, Math.floor(count)), from = this.landed; if (to === from) return 0
+    const to = Math.min(SEATS, Math.floor(count)), from = this.landed; if (to === from) return 0
     this.landed = to; this.stale = true
     if (to < from) { this.born.fill(-99); for (let i = 0; i < FRESH; i++) this.flashLook.setX(i, -99); this.flashLook.needsUpdate = true; return 0 }
     const show = Math.min(to - from, 14)
@@ -79,7 +79,7 @@ void main() { float r = length(gl_PointCoord - .5) * 2.; if (r > 1.) discard; fl
     this.spot.uniforms.uSize.value = (this.target.width / 2048) * (1.6 + 9 * Math.pow(1 / (1 + this.landed / 260), 0.5))
     this.spots.setDrawRange(0, this.landed); gl.setRenderTarget(this.target); gl.setClearColor(0, 1); gl.clear(); gl.render(this.scene, this.camera)
   }
-  /** `calm` is 1 while photons come one by one and 0 when they pour in. */
+  /** `calm` is 1 while photons come one by one and 0 when they pour in: a slow one gets a ring of light. */
   light(now: number, wavelength: number, marked: number, calm: number, pixels: number) {
     const u = this.flash.uniforms, c = colourOf(wavelength); u.uNow.value = now; u.uTint.value.setRGB(...c); u.uMarked.value = marked; u.uCalm.value = clamp(calm); u.uScale.value = pixels
   }
