@@ -92,7 +92,7 @@ export function ImmuneBattle({ controls }: { controls: ExperienceControls }) {
       {!opening && live === 'shapes' && shapes && <>
         <Tabs label={tx('看哪一处')} value={view} onChange={look} tabs={[{ id: 'virus', label: tx('抗体抓病毒') }, { id: 'receptor', label: tx('T 细胞认碎片') }]} />
         {view === 'virus' ? (shapes.released && shapes.bound > 60
-          ? <WorldTitle title={tx('粘满了，就进不去')} text={tx('绿色的尖刺是病毒开门的钥匙。钥匙全被抗体占住，它就贴不上你的细胞。')}><Action icon={ArrowCounterClockwise} onClick={() => control.current.shapes?.again()}>{tx('再来一次')}</Action></WorldTitle>
+          ? <WorldTitle title={tx('粘满了，就进不去')} text={tx('绿色的尖刺是病毒开门的钥匙。钥匙被抗体占住，它就贴不上你的细胞。')}><Action icon={ArrowCounterClockwise} onClick={() => control.current.shapes?.again()}>{tx('再来一次')}</Action></WorldTitle>
           : <WorldTitle title={tx('流感病毒长这样')} text={tx('一万个排成一列，才约 1 毫米。绿色尖刺用来抓住细胞，红色的用来脱身。都照实测的结构画。')}>{!shapes.released && <Action primary icon={ArrowRight} onClick={() => control.current.shapes?.release()}>{tx('放出抗体')}</Action>}</WorldTitle>)
           : <WorldTitle title={receptor === 'flu' ? tx('形状对上了') : tx('这一种对不上')} text={{ tax: tx('下面是 T 细胞的探头，上面托着一小段流感病毒（绿色）。这个探头认的是另一种病毒，碰一下就分开。'), eso: tx('这个探头认的是某些肿瘤细胞上的碎片。它不认流感。'), cmv: tx('这个探头认的是巨细胞病毒。也不认流感。'), flu: tx('严丝合缝，紧紧咬住。每个 T 细胞只带一种探头，所以才要一个个地找。') }[receptor]}>
             <div className="im-choice" role="group" aria-label={tx('换一个探头')}><span>{tx('换一个探头')}</span>{receptors.map((id, i) => <button key={id} type="button" aria-pressed={id === receptor} onClick={() => pick(id)}>{i + 1}</button>)}</div>

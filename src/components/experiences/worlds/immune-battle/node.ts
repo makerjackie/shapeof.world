@@ -7,7 +7,7 @@ import { BufferAttribute, Group, InstancedBufferAttribute, InstancedBufferGeomet
 import { createScout } from './dendritic'
 import { surface, type Light } from './light'
 import { createClone, drawn, rest } from './clone'
-import { army, divisions, growth, hoursPerDivision, type Run } from './course'
+import { army, divisions, growth, hoursPerDivision, population, type Run } from './course'
 import { clamp, cloud, mix, seeded, smooth } from './math'
 import type { Size } from './places'
 import type { Shot } from './rig'
@@ -68,12 +68,15 @@ export function createNode(light: Light, detail: number) {
     cells.set([0.93 + random() * 0.16, turn.x, turn.y, turn.z, turn.w, 0.6, 0, 0, random(), random(), 0, state.run === 'second' && random() < memory ? 0.8 : 0, 0.5], o + 3)
     if (!fresh) cells.set([(random() * 2 - 1) * room.x + state.place.x, (random() * 2 - 1) * room.y + state.place.y, (random() * 2 - 1) * room.z + state.place.z], o)
   }
+  /** Where the one stands in the first picture: beside the words, whatever the shape of the screen. */
+  const corner: [number, number, number] = [-17, 17.5, -13]; let begun = false
   const begin = (run: Run, phase: Phase) => {
+    begun = true
     random = seeded(run === 'first' ? 101 : 202); Object.assign(state, { run, phase, touched: 0, needed: run === 'first' ? 100 : 1, golden: -1, since: 0, day: growth.wakes, playing: true, aim: null, slow: 1 }); state.speed.set(0, 0, 0)
     for (let i = 0; i < count; i++) put(i)
     for (const limb of limbs) { limb.target = -1; limb.rest = random() * 0.8 }
     // The first picture already shows the one, just out of reach.
-    if (phase === 'look') { state.golden = 0; state.home.set(detail < 1 ? 10 : -17, detail < 1 ? 21 : 17.5, -13).add(state.place); cells.set([state.home.x, state.home.y, state.home.z, 1.02], 0); cells[14] = 1; cells[15] = 1.2 }
+    if (phase === 'look') { state.golden = 0; state.home.set(...corner).add(state.place); cells.set([state.home.x, state.home.y, state.home.z, 1.02], 0); cells[14] = 1; cells[15] = 1.2 }
     // Everyone finds a place before the picture opens.
     const eye = state.place.clone().add(new Vector3(phase === 'look' ? -14 : 0, 6, phase === 'look' ? 88 : 104)); for (let i = 0; i < 24; i++) crowd(0.05, eye)
   }
@@ -103,6 +106,8 @@ export function createNode(light: Light, detail: number) {
         const ex = x - eye.x, ey = y - eye.y, ez = z - eye.z, deep = ex * line.x + ey * line.y + ez * line.z; if (deep < 0 || deep > long) continue
         const lx = ex - line.x * deep, ly = ey - line.y * deep, lz = ez - line.z * deep, off = Math.sqrt(lx * lx + ly * ly + lz * lz), gap = s ? 9 : mix(12, open, deep / long); if (off < gap) { const push = Math.min(5, gap - off) / Math.max(off, 0.1) * 0.35; px += lx * push; py += ly * push; pz += lz * push }
       }
+      // A cell right in front of the lens would hide everything.
+      { const dx = x - eye.x, dy = y - eye.y, dz = z - eye.z, d = Math.sqrt(dx * dx + dy * dy + dz * dz), keep = Math.min(38, far * 0.42); if (d < keep) { const push = Math.min(6, keep - d) / Math.max(d, 0.1) * 0.4; px += dx * push; py += dy * push; pz += dz * push } }
       const hold = held[i]! > 0 ? 0 : 1; if (held[i]! > 0) held[i]! -= delta
       // A crawl that keeps its way for a while and then turns.
       const s = state.seconds * 0.12 + i * 1.37, wx = way[w]! + (cloud(s, i, 1) - 0.5) * 0.09, wy = way[w + 1]! + (cloud(s, i, 5) - 0.5) * 0.09, wz = way[w + 2]! + (cloud(s, i, 9) - 0.5) * 0.09, l = 1 / Math.sqrt(wx * wx + wy * wy + wz * wz)
@@ -123,8 +128,6 @@ export function createNode(light: Light, detail: number) {
       if (cells[o + 13]! > 0 && cells[o + 13]! < 1) cells[o + 13] = Math.min(1, cells[o + 13]! + delta * 1.6)
     }
   }
-
-  begin('first', 'look')
 
   /** Arms look for someone new, touch, wait a moment and let go. */
   function feel(delta: number) {
@@ -164,12 +167,17 @@ export function createNode(light: Light, detail: number) {
   /** The day the growing stops. */
   const last = () => state.run === 'first' ? growth.wakes + growth.takes : 3.5
   let used = 0
-  function multiply() {
+  const facing = new Vector3(); let shell = 0
+  const hidden = (x: number, y: number, z: number) => x * facing.x + y * facing.y + z * facing.z < -0.12 * shell || x * x + y * y + z * z < Math.max(0, shell - 6.5) ** 2
+  function multiply(eye: Vector3) {
+    facing.subVectors(eye, state.home).normalize(); shell = spreadOf() / blast
     const x = Math.min(drawn + rest, shownDivisions()), n0 = count * width; used = 0
     // They pour out of the node towards the end; the ball they form keeps turning slowly.
     clone.each(x, (index, px, py, pz, s, ways, q, apart, side) => {
       const o = n0 + used * width; used++
       dir.set(ways[q]!, ways[q + 1]!, ways[q + 2]!); turn.setFromUnitVectors(X, dir)
+      // Deep inside the ball, and behind it, nobody can be seen.
+      if (x > 9 && hidden(px, py, pz)) { used--; return }
       const n = index * 0.618 % 1, drift = 0.35 * Math.min(1, x / 6)
       cells[o] = state.home.x + (px + Math.sin(state.seconds * 0.5 + n * 40) * drift) * blast; cells[o + 1] = state.home.y + (py + Math.sin(state.seconds * 0.43 + n * 90) * drift) * blast; cells[o + 2] = state.home.z + (pz + Math.sin(state.seconds * 0.47 + n * 70) * drift) * blast
       cells[o + 3] = 1.24 * s; cells[o + 4] = turn.x; cells[o + 5] = turn.y; cells[o + 6] = turn.z; cells[o + 7] = turn.w
@@ -182,8 +190,9 @@ export function createNode(light: Light, detail: number) {
     /** From the first picture into the crowd, without a break. */
     search() { if (state.phase !== 'look') return begin(state.run, 'search'); state.phase = 'search'; state.golden = -1; state.since = 0; state.touched = 0; held[0] = 0 },
     tint(light: Light) { light.uNear.value.set('#ff8a5c'); light.uMiddle.value.set('#8e2638'); light.uFar.value.set('#1a0714'); light.uShade.value.set('#54364f'); light.uRim.value.set('#ff9a78'); light.uLampColor.value.set('#fff0e0'); light.uGlow.value.set(0.6, 0.55, 0.62) },
-    read: (): NodeReport => ({ phase: state.phase, touched: state.touched, day: state.day, run: state.run, army: army(state.day, state.run), end: state.phase === 'divide' && state.day >= last() - 1e-6 }),
+    read: (): NodeReport => ({ phase: state.phase, touched: state.touched, day: state.day, run: state.run, army: state.run === 'first' ? population(state.day) : army(state.day, state.run), end: state.phase === 'divide' && state.day >= last() - 1e-6 }),
     shot({ upright, low }: Size): Shot {
+      if (!begun) { if (upright) corner.splice(0, 2, 10, 21); else if (low) corner.splice(0, 2, -19, 10); begin('first', 'look') }
       const { phase } = state, t = state.seconds
       if (phase === 'look') return { at: state.place, distance: upright ? 128 : 88, yaw: Math.sin(t * 0.05) * 0.22, pitch: 0.06, x: upright ? 0.5 : 0.65, y: upright ? 0.6 : 0.5, open: 0.015 }
       if (phase === 'search') return { at: state.place, distance: upright ? 150 : low ? 118 : 104, yaw: 0, pitch: 0.05, x: 0.5, y: upright ? 0.55 : 0.52, open: 0.009, pace: 1.7 }
@@ -218,7 +227,7 @@ export function createNode(light: Light, detail: number) {
       if (state.phase === 'search' && state.run === 'first' && cells[14]! > 0) { cells[14] = Math.max(0, cells[14]! - raw * 1.2); cells[15] = 0.5 }
       if (golden >= 0) { const o = golden * width; cells[o + 14] = Math.min(1, cells[o + 14]! + raw * 0.8); cells[o + 15] = mix(cells[o + 15]!, 1.4, 1 - Math.exp(-raw * 2)); cells[o + 8] = mix(cells[o + 8]!, 0, 1 - Math.exp(-raw * 3)); cells[o + 3] = state.phase === 'divide' ? 0 : state.phase === 'look' ? 1.02 : mix(cells[o + 3]!, 1.24, 1 - Math.exp(-raw * 0.7)) }
       flock.dim.value = mix(flock.dim.value, state.phase === 'found' ? 0.35 : 0, 1 - Math.exp(-raw * 2))
-      if (state.phase === 'divide') multiply(); else used = 0
+      if (state.phase === 'divide') multiply(camera.position); else used = 0
       fibres.mesh.position.set(Math.round(state.place.x / tile.x) * tile.x, Math.round(state.place.y / tile.y) * tile.y, state.place.z)
       fibres.behind.value = camera.position.distanceTo(state.phase === 'found' || state.phase === 'divide' ? state.home : state.place) + leave
       if (alone) flock.draw(family, used, camera, 0); else flock.draw(cells, count + used, camera, count)

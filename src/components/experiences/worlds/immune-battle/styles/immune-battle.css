@@ -7,6 +7,8 @@
 .wk:has(.im-stage) .wk-title { text-shadow: 0 1px 3px #12040cb8, 0 0 20px #12040cd0; }
 .wk:has(.im-stage) .wk-title:not(.is-opening)::before { content: ''; position: absolute; inset: -46px -70px -44px -60px; z-index: -1; background: radial-gradient(closest-side, rgba(20, 5, 14, .6), rgba(20, 5, 14, .38) 58%, transparent); }
 
+@container (min-width: 721px) and (min-aspect-ratio: 9/10) { .wk:has(.im-stage) .wk-title.is-opening > p { max-width: 33cqw; text-wrap: pretty; } }
+
 .im-choice { display: flex; align-items: center; gap: 8px; }
 .im-choice span { margin-right: 6px; font-size: 14px; }
 .wk .im-choice button { width: 40px; height: 40px; border: 1px solid var(--wk-rule); border-radius: 30px; background: #1a071499; font-size: 14px; }
