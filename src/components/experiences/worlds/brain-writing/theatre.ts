@@ -32,7 +32,7 @@ const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v)), mix = (a
 const smoothstep = (a: number, b: number, v: number) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t) }
 const FOV = 24, TAN = Math.tan((FOV * Math.PI) / 360)
 /** Letters that follow each other in the first view. */
-export const TOUR = 'emhdcwbrlnuk'
+export const TOUR = 'hemdcwbrlnuk'
 /** The writing is shown at about half its real pace. */
 export const PACE = 0.55
 /** The needle one listens to: 10 spikes a second while he rests, 56 while he writes. */

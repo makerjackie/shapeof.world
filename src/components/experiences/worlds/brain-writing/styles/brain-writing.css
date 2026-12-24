@@ -60,7 +60,7 @@
   .bw-scale { right: 6cqw; bottom: calc(var(--wk-rail) + 254px); }
 }
 @container (max-height: 510px) and (orientation: landscape) {
-  .bw-trace { left: 26px; bottom: 58px; width: 26cqw; padding: 4px 10px; }
+  .bw-trace { left: 26px; bottom: 100px; width: 26cqw; padding: 4px 10px; }
   .wk .bw-trace canvas { height: 34px; }
   .bw-scale { right: 70px; bottom: 12px; font-size: 12px; }
 }

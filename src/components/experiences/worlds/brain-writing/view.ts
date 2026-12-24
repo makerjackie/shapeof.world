@@ -18,8 +18,10 @@ const TALL: Record<ModeId | 'open', Shot> = {
 export function shots(mode: ModeId, narrow: boolean, opening: boolean, bare: boolean, short: boolean): Shot {
   const s = (narrow ? TALL : WIDE)[mode === 'think' && opening ? 'open' : mode]
   if (short) return { ...s, far: s.far * 1.04 }
+  if (bare && narrow && mode === 'think') return { ...s, far: 610, y: -0.22, ink: [0.12, 0.47, 0.32, 0.66] }
   // With the words out of the way the picture moves towards the middle.
-  if (bare && !narrow) return { ...s, x: mode === 'think' ? -0.12 : s.x * 0.4, far: s.far * 0.94, ink: [mode === 'think' ? 0.5 : 0, s.ink[1], s.ink[2] * 1.1, s.ink[3] * 1.3] }
+  if (bare && mode === 'think') return { ...s, x: -0.2, y: -0.1, far: s.far * 0.93, ink: [0.58, 0.27, 0.46, 0.4] }
+  if (bare && !narrow && mode === 'word') return { ...s, x: s.x * 0.4, far: s.far * 0.94, ink: [0, s.ink[1], s.ink[2] * 1.1, s.ink[3] * 1.3] }
   return s
 }
 

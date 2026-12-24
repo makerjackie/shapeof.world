@@ -1,0 +1,18 @@
+// node brain-4.mjs <work folder> <repo> <out file> <share of triangles kept: left, right, cerebellum, brainstem; brain.bin was made with 0.29 0.19 0.14 0.14>
+import { readFileSync, writeFileSync } from 'node:fs'; import { deflateSync } from 'node:zlib'; import { createRequire } from 'node:module'; import { resolve } from 'node:path'; import { pathToFileURL } from 'node:url'
+const [dir, repo, out, ...share] = process.argv.slice(2), { MeshoptSimplifier: S, MeshoptEncoder: E } = await import(pathToFileURL(resolve(repo, 'node_modules/meshoptimizer/index.js')).href); await S.ready; await E.ready
+const f32 = n => { const b = readFileSync(`${dir}/${n}`); return new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)) }, u32 = n => new Uint32Array(f32(n).buffer)
+const vn = f32('full.vn'), at = f32('full.a'), F = u32('full.f'), C = u32('full.c'), nv = vn.length / 6; let base = 0; const all = []
+C.forEach((count, part) => {
+  const lo = base, hi = base += count, idx = []; for (let i = 0; i < F.length; i += 3) if (F[i] >= lo && F[i] < hi) idx.push(F[i] - lo, F[i + 1] - lo, F[i + 2] - lo)
+  const lock = new Uint8Array(count); for (let i = 0; i < count; i++) { const d = Math.hypot(vn[(lo + i) * 6] + 34.2, vn[(lo + i) * 6 + 1] - 46.3, vn[(lo + i) * 6 + 2] - 13.3); lock[i] = d < 17 ? 1 : 0 }
+  const pos = new Float32Array(count * 3), att = new Float32Array(count * 4); for (let i = 0; i < count; i++) { for (let k = 0; k < 3; k++) { pos[i * 3 + k] = vn[(lo + i) * 6 + k]; att[i * 4 + k] = vn[(lo + i) * 6 + 3 + k] } att[i * 4 + 3] = at[(lo + i) * 3] }
+  const want = Math.floor((idx.length * +share[part]) / 3) * 3, [ix, err] = S.simplifyWithAttributes(new Uint32Array(idx), pos, 3, att, 4, [.35, .35, .35, .5], lock, want, 1, []); console.log('part', part, idx.length / 3, '->', ix.length / 3, 'error', err.toFixed(5)); for (const i of ix) all.push(i + lo)
+})
+let ix = new Uint32Array(all); const [remap, used] = E.reorderMesh(ix, true, true); console.log('vertices', used, 'triangles', ix.length / 3)
+// position 16 bit in a box of 200 mm, normal in 8 bit pairs (octahedron), openness, hollowness, region
+const box = [-75, -85, -100], size = 200, P = new Uint16Array(used * 4), Q = new Uint8Array(used * 4 + used * 4)
+const N = new Int8Array(used * 4), X = new Uint8Array(used * 4)
+for (let i = 0; i < nv; i++) { const j = remap[i]; if (j === 0xffffffff) continue; for (let k = 0; k < 3; k++) P[j * 4 + k] = Math.round(((vn[i * 6 + k] - box[k]) / size) * 65535); const [x, y, z] = vn.subarray(i * 6 + 3, i * 6 + 6), s = 1 / (Math.abs(x) + Math.abs(y) + Math.abs(z)); let u = x * s, w = y * s; if (z < 0) { const a = (1 - Math.abs(w)) * (u < 0 ? -1 : 1), b = (1 - Math.abs(u)) * (w < 0 ? -1 : 1); u = a; w = b } N[j * 4] = Math.round(u * 127); N[j * 4 + 1] = Math.round(w * 127); X[j * 4] = Math.round(Math.min(1, Math.max(0, at[i * 3])) * 255); X[j * 4 + 1] = Math.round(Math.min(1, Math.max(0, (at[i * 3 + 1] + .25) / .4)) * 255); X[j * 4 + 2] = at[i * 3 + 2] }
+const enc = (a, s) => E.encodeVertexBuffer(new Uint8Array(a.buffer, a.byteOffset, a.byteLength), used, s), parts = [enc(P, 8), enc(new Uint8Array(N.buffer), 4), enc(X, 4), E.encodeIndexBuffer(new Uint8Array(ix.buffer, ix.byteOffset, ix.byteLength), ix.length, 4)]
+const head = Buffer.from(JSON.stringify({ vertices: used, indices: ix.length, box, size, parts: parts.map(p => p.length) })), pad = Buffer.alloc((4 - (head.length % 4)) % 4, 32), len = Buffer.alloc(4); len.writeUInt32LE(head.length + pad.length); const blob = Buffer.concat([len, head, pad, ...parts.map(p => Buffer.from(p))]), z = deflateSync(blob, { level: 9 }); writeFileSync(out, z); console.log('parts', parts.map(p => p.length), 'file', z.length)

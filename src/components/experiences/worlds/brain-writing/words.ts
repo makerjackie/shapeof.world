@@ -11,7 +11,7 @@ export const wordWords = (repeats: number, heard: number, done: boolean): Words 
     : heard < 60 ? { title: '电极少了，字开始散', text: '拔掉一多半还能凑合认，再少就只剩一团。所以大家都在往里放更多电极。' }
       : repeats === 1 ? { title: '只听一遍，字歪歪扭扭', text: '神经细胞放电本来就忽多忽少。每个字母他只写了一遍，电脑就得在杂音里猜笔画。' }
         : repeats < 9 ? { title: '多听几遍，字就站稳了', text: '每一遍的杂音都不一样，笔画却是一样的。加在一起，杂音就互相抵掉。' }
-          : { title: done ? '这就是他的笔迹' : '用他的笔迹写个词', text: '每个字母，他都在脑子里写过 27 遍。这些笔画是从真实的放电里算出来的，没有人描过。' }
+          : { title: done ? '这就是他的笔迹' : '用他的笔迹写个词', text: '每个字母，他都在脑子里写过 27 遍。这些笔画是从真实的放电里算出来的，不是字体。' }
 export const diveWords = (deep: number, resting: boolean): Words =>
   deep < 0.2 ? { title: '从整颗大脑开始', text: '金线就贴在管手的那一小段上。往里走。' }
     : deep < 0.46 ? { title: '两片电极，各 4 毫米见方', text: '一共 192 个金点。每个金点底下，都有一根针扎进大脑。' }
