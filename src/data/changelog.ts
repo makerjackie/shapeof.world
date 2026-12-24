@@ -24,6 +24,16 @@ export type ChangelogRelease = {
 
 export const changelogReleases: readonly ChangelogRelease[] = [
   {
+    id: '2026-12-25-pad-side-seat',
+    date: '2026-12-25',
+    title: '登月再升级：贴着发射台看点火',
+    titleEn: 'The Moon trip, closer: a seat beside the pad',
+    body: '五台发动机依次点燃，火箭分级、飞船掉头对接都重新做过，可以放慢到四分之一，转着镜头看。倒数和落月是当年的录音，发射的轰鸣是模拟的。',
+    bodyEn: 'The five engines light one after another. Staging and docking are rebuilt, at quarter speed if you like, with a camera you can turn. The countdown and landing voices are the original recordings; the roar of launch is simulated.',
+    worldIds: ['moon-voyage'],
+    majorUpdateWorldIds: ['moon-voyage'],
+  },
+  {
     id: '2026-12-25-electric-car-in-the-cold',
     date: '2026-12-25',
     title: '新世界：冬天，电动车为什么跑不远？',
