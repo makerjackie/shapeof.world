@@ -258,6 +258,18 @@
     "poster": "/assets/posters/thumb/campfire.webp"
   },
   {
+    "id": "power-grid",
+    "title": "插座里的电从哪来？",
+    "titleEn": "Where does the power in your wall come from?",
+    "poster": "/assets/posters/thumb/power-grid.webp"
+  },
+  {
+    "id": "llm-inside",
+    "title": "大模型是怎么接话的？",
+    "titleEn": "How does AI know what to say next?",
+    "poster": "/assets/posters/thumb/llm-inside.webp"
+  },
+  {
     "id": "watch-movement",
     "title": "时间的机芯",
     "titleEn": "The machinery of time",
@@ -304,6 +316,12 @@
     "title": "飞进台风眼",
     "titleEn": "Into the eye of a typhoon",
     "poster": "/assets/posters/thumb/typhoon-eye.webp"
+  },
+  {
+    "id": "cell-machines",
+    "title": "谁在你身体里走路？",
+    "titleEn": "Who is walking inside you?",
+    "poster": "/assets/posters/thumb/cell-machines.webp"
   },
   {
     "id": "euv-lithography",
