@@ -41,23 +41,28 @@ vec3 air(vec3 c, vec3 at) {
 const OUT = 'gl_FragColor = vec4(finish(c, gl_FragCoord.xy), 1.);'
 
 const skyPaint = `varying vec3 vWay; ${AIR}${FINISH}${HASH}
+/** Noise all the way round the horizon, without a seam where the angle starts again. */
+float ring(float a, float k, float o, float y) { return mix(cloud(vec2(a * k + o, y)), cloud(vec2((a - 6.2831853) * k + o, y)), smoothstep(2.1, 3.14159, a)); }
 void main() { vec3 d = normalize(vWay), c = sky(d); float a = atan(d.z, d.x);
-  float veil = cloud(vec2(a * 3.2, d.y * 26.) + vec2(uTime * .002, 0.)); c = mix(c, c * 1.0 + sky(vec3(d.x, .02, d.z)) * .30, smoothstep(.45, .85, veil) * smoothstep(.02, .10, d.y) * smoothstep(.55, .16, d.y));
+  float veil = ring(a, 3.2, uTime * .002, d.y * 26.); c = mix(c, c * 1.0 + sky(vec3(d.x, .02, d.z)) * .30, smoothstep(.45, .85, veil) * smoothstep(.02, .10, d.y) * smoothstep(.55, .16, d.y));
   // Hills beyond the edge of the map.
-  for (int i = 0; i < 2; i++) { float f = float(i), top = (.034 - .013 * f) + (.030 - .008 * f) * cloud(vec2(a * (5. + 4. * f) + 13. * f, 2. + f)) - .012; c = mix(c, sky(vec3(d.x, .03, d.z)) * mix(vec3(.42, .45, .60), vec3(.24, .27, .40), f), smoothstep(top + .0008, top - .0008, d.y)); }
+  for (int i = 0; i < 2; i++) { float f = float(i), top = (.034 - .013 * f) + (.030 - .008 * f) * ring(a, 5. + 4. * f, 13. * f, 2. + f) - .012; c = mix(c, sky(vec3(d.x, .03, d.z)) * mix(vec3(.42, .45, .60), vec3(.24, .27, .40), f), smoothstep(top + .0008, top - .0008, d.y)); }
   vec2 s = vec2(a * 140., d.y * 170.); vec2 k = floor(s); float star = step(.986, hash(k)) * smoothstep(.16, .02, length(fract(s) - .5)); c += vec3(.7, .8, 1.) * star * smoothstep(.16, .5, d.y) * .6;
   ${OUT} }`
 
 const groundPaint = `varying vec3 vAt; varying float vOpen, vWet; varying vec3 vUp; ${AIR}${FINISH}${HASH}
+/** The nearest tree crown of a closed wood: which way it leans off its centre, and its own number. */
+vec3 crown(vec2 p) { vec2 k = floor(p), f = p - k; float best = 9.; vec3 r = vec3(0.); for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 o = vec2(float(i), float(j)), q = f - o - .15 - .7 * vec2(hash(k + o), hash(k + o + 17.3)); float m = dot(q, q); if (m < best) { best = m; r = vec3(q, hash(k + o + 5.1)); } } return r; }
 void main() {
   vec3 v = vAt - uEye; float d = length(v); v /= d; vec3 c;
   if (vWet > 0.) {
-    float far = smoothstep(4000., 200., d); vec2 w = vAt.xz; vec3 n = normalize(vec3((noise(w / 7. + uTime * .35) - .5) * .10 * far + (noise(w / 60. - uTime * .05) - .5) * .05, 1., (noise(w / 5. - uTime * .3) - .5) * .16 * far + (noise(w / 45. + uTime * .06) - .5) * .06));
+    float far = smoothstep(1500., 120., d); vec2 w = vAt.xz; vec3 n = normalize(vec3((noise(w / 7. + uTime * .35) - .5) * .10 * far + (noise(w / 60. - uTime * .05) - .5) * .05, 1., (noise(w / 5. - uTime * .3) - .5) * .16 * far + (noise(w / 45. + uTime * .06) - .5) * .06));
     vec3 r = reflect(v, n); r.y = abs(r.y); float f = .04 + .96 * pow(clamp(1. - abs(dot(n, v)), 0., 1.), 5.); vec3 seen = sky(r); seen = mix(seen * .42, seen, smoothstep(.02, .16, r.y + .05)); c = mix(vec3(.010, .020, .028), seen, clamp(f * 1.15 + .06, 0., 1.));
   } else {
     vec3 n = normalize(vUp); float near = smoothstep(2600., 200., d), trees = cloud(vAt.xz / 26.), leaf = noise(vAt.xz / 5.5), field = smoothstep(90., 22., vAt.y) * smoothstep(.88, .985, n.y);
-    n = normalize(n + (vec3(noise(vAt.xz / 11.), 0., noise(vAt.xz / 11. + 40.)) - vec3(.5, 0., .5)) * mix(.5, 1.3, near) * (1. - field * .8));
-    vec3 wood = mix(vec3(.013, .023, .018), vec3(.036, .046, .026), trees) * mix(1., .55 + .9 * leaf, near), rock = vec3(.085, .078, .072), soil = mix(vec3(.030, .044, .022), vec3(.115, .092, .046), hash(floor(mat2(.94, .34, -.34, .94) * vAt.xz / vec2(74., 46.) + .10 * noise(vAt.xz / 30.)))); vec2 plot = abs(fract(mat2(.94, .34, -.34, .94) * vAt.xz / vec2(74., 46.) + .10 * noise(vAt.xz / 30.)) - .5); soil *= mix(1., .45, smoothstep(.455, .485, max(plot.x, plot.y)) * smoothstep(3000., 900., d));
+    n = normalize(n + (vec3(noise(vAt.xz / 11.), 0., noise(vAt.xz / 11. + 40.)) - vec3(.5, 0., .5)) * mix(.5, .7, near) * (1. - field * .8));
+    float close = smoothstep(1900., 500., d) * (1. - field) * smoothstep(.46, .64, vUp.y + trees * .16); float fine = smoothstep(900., 260., d) * close; vec2 leafy = vec2(noise(vAt.xz / 2.1), noise(vAt.xz / 2.1 + 31.)) - .5, twig = vec2(noise(vAt.xz / .8), noise(vAt.xz / .8 + 11.)) - .5; vec3 crowns = close > 0. ? crown(vAt.xz / 9. + (leafy * .62 + twig * .20) * fine) : vec3(0.); float dome = clamp(1. - 1.6 * dot(crowns.xy, crowns.xy), 0., 1.); n = normalize(n + vec3(crowns.x, 0., crowns.y) * 1.7 * close * (1. - .45 * fine) + vec3(leafy.x + twig.x, 0., leafy.y + twig.y) * 1.1 * fine);
+    vec3 wood = mix(vec3(.013, .023, .018), vec3(.036, .046, .026), trees) * mix(1., .75 + .5 * leaf, near) * 1.55 * mix(1., mix(.16 + 1.05 * dome * dome, .34 + .70 * dome, fine) * (.65 + .8 * crowns.z) * (1. + (leafy.x + twig.y) * .9 * fine), close), rock = vec3(.085, .078, .072), soil = mix(vec3(.030, .044, .022), vec3(.115, .092, .046), hash(floor(mat2(.94, .34, -.34, .94) * vAt.xz / vec2(74., 46.) + .10 * noise(vAt.xz / 30.)))); vec2 plot = abs(fract(mat2(.94, .34, -.34, .94) * vAt.xz / vec2(74., 46.) + .10 * noise(vAt.xz / 30.)) - .5); soil *= mix(1., .66, smoothstep(.470, .488, max(plot.x, plot.y)) * smoothstep(3000., 900., d));
     c = mix(mix(rock, wood, smoothstep(.50, .74, vUp.y + trees * .16)), soil, field);
     float west = clamp(dot(n, normalize(vec3(.94, .16, -.16))), 0., 1.), top = .5 + .5 * n.y; c *= (sky(vec3(0., 1., 0.)) * 9. * top + vec3(1., .42, .20) * 2.6 * west + vec3(.10, .13, .22)) * mix(.35, 1.15, vOpen);
   }
@@ -226,7 +231,7 @@ export class Land implements Place {
     if (Math.abs(want - this.tall) > 0.02 || lattice !== this.kind) { this.tall = dt === 0 || this.kind < 0 ? want : Math.abs(want - this.tall) < 0.1 ? want : this.tall + (want - this.tall) * (1 - Math.exp(-7 * dt)); this.kind = this.tall < 20 ? 0 : 1; this.raise(this.tall, this.kind) }
     c.aspect = size.width / size.height; const shot: Shot = { eye: new T.Vector3(), to: new T.Vector3() }
     if (fly) {
-      this.flown = Math.min(1, this.flown + dt / 8.5); const t = ease(this.flown * 0.5 + 0.5 * this.flown ** 0.9); this.path.getPoint(t, shot.eye); this.aim.getPoint(t, shot.to); c.fov = size.tall ? 62 : 46; c.clearViewOffset()
+      this.flown = Math.min(1, this.flown + dt / 8.5); const t = ease(this.flown * 0.5 + 0.5 * this.flown ** 0.9); this.path.getPoint(t, shot.eye); this.aim.getPoint(t, shot.to); if (size.tall) shot.eye.y += 80 * Math.sin(Math.PI * t) ** 2; c.fov = size.tall ? 62 : 46; c.clearViewOffset()
     } else {
       const s = size.tall ? this.stand.tall : this.stand.wide, foot = this.feet[s.at], [px, pz] = this.dirs[s.at], along = [pz, -px], ex = foot[0] - along[0] * s.back + px * s.side, ez = foot[2] - along[1] * s.back + pz * s.side
       shot.eye.set(ex, Math.max(groundAt(ex, ez) + 14, foot[1] + s.up), ez); shot.to.set(foot[0] + along[0] * s.ahead + px * s.aside, foot[1] + s.drop, foot[2] + along[1] * s.ahead + pz * s.aside); c.fov = s.fov * (0.55 + 0.45 * this.near)
