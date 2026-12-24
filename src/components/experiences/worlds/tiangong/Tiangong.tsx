@@ -11,7 +11,7 @@ import html from './stage.html?raw'
 import { mount } from './runtime.js'
 
 /** Where the visitor is: a mode, and the module, cabin, device or build step within it. */
-type Place = { mode: number; part?: number; step?: number; room?: number; item?: number; unit?: number }
+type Place = { mode: number; part?: number; step?: number; room?: number; item?: number; unit?: number; view?: number }
 
 export function Tiangong({ controls }: { controls: ExperienceControls }) {
   const tx = useExperienceI18n()
@@ -22,6 +22,7 @@ export function Tiangong({ controls }: { controls: ExperienceControls }) {
     step: readNumber(incoming, 'step', 0, { min: 0, max: 5 }),
     room: readNumber(incoming, 'room', 0, { min: 0, max: 3 }),
     item: readNumber(incoming, 'item', -1, { min: -1, max: 9 }),
+    view: readNumber(incoming, 'view', -1, { min: -1, max: 4 }),
     unit: readNumber(incoming, 'unit', -1, { min: -1, max: 4 }),
   }))
   // A language change mounts the stage again and returns to the same place.

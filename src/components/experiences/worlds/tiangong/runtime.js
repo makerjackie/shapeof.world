@@ -175,18 +175,19 @@ async function main(){
   makePins()
  }
  // Open a view by its place in the station, as saved in a shared link.
- async function place({mode:to=0,room:cabin=0,item=-1,unit:study=-1,part:spot=-1,step=0}){
+ async function place({mode:to=0,room:cabin=0,item=-1,unit:study=-1,part:spot=-1,step=0,view=-1}){
   if(to===4)unit=study
   await change(to,cabin)
   if(to===0&&spot>=0)info(spot)
   if(to===1)tour.seek(step)
   if(to===2&&cabin<3&&item>=0)room.focus(item)
+  else if(to===2&&cabin<3&&view>=0)room.goToView(view)
  }
  function where(){
   const at={mode}
   if(mode===0)at.part=cargo.active?2:part
   if(mode===1)at.step=Math.round(tour.value)
-  if(mode===2){at.room=room.idx;at.item=room.selected}
+  if(mode===2){at.room=room.idx;at.item=room.selected;if(room.viewpoint>=0)at.view=room.viewpoint}
   if(mode===4)at.unit=study.unit
   return at
  }
@@ -197,11 +198,12 @@ async function main(){
  }
  async function inside(){
   let done=false
-  const lit=cabinLights().then(()=>{done=true})
+  const lit=cabinLights().then(()=>{done=true;if(world.isConnected)wake()})
   await Promise.race([lit,new Promise(ok=>setTimeout(ok,60))])
   if(done)return
   shell.classList.add('first')
-  await lit
+  // Continue in live light on slow connections. Attach textures when ready.
+  await Promise.race([lit,new Promise(ok=>setTimeout(ok,740))])
   shell.classList.remove('first')
  }
  let request=0
@@ -265,7 +267,7 @@ async function main(){
    const pt=engine.project(p)
    const x=pt.x*width,y=pt.y*height
    const margin=cabin?(small?.174:.075):small?.065:.037
-   const garage=cabin&&(room.busy||used.length>=(small?2:4)||distance(p)>6.2||distance(p)<.336||
+   const garage=cabin&&(room.viewpoint>=0||room.busy||used.length>=(small?2:4)||distance(p)>6.2||distance(p)<.336||
     y<(lateral?117:small?204:198)||y>height-(small?261:lateral?122:182))
    const skip=(!hand&&!small&&!cabin&&pt.x<.338)||(small&&!cabin&&pt.y<.353)
    const hidden=skip||!pt.front||pt.z>1||pt.z< -1||pt.x<margin||pt.x>1-margin||

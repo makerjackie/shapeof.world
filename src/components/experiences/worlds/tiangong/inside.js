@@ -9,9 +9,13 @@ import {scienceRack} from './racks.js'
 import {fittings,tag,pack,drawer,shutBunk,ergometer,resistance,wentianLining} from './fittings.js'
 import {innerDoor} from './pressure-door.js'
 import {doorDetails,overheadTies,tiedParcel,deckTray} from './restraints.js'
+import {arrival} from './arrival.js'
 import {junction,poseRoom} from './junction.js'
-import {pointInStation,hub} from './transit.js'
+import {pointInStation,hub,doors} from './transit.js'
 import {conduits} from './conduits.js'
+import {flightMaterials,portal,rail} from './in-flight.js'
+import {labRack,overhead,mDeck,mEntry,openFreight,platformPanels} from './mengtian-lab.js'
+import {airlockView,wentianBerth,wentianWork,centrifugeDoors,wtStowage,galley,tianheSide,tianheRoom} from './workplace.js'
 import {roomLength,wallX,bayZ,rackAt,findEquipment} from './equipment.js'
 function panelSurface(){
  return canvasTex(512,512,(a,w,h)=>{
@@ -38,10 +42,11 @@ function grip(g,m,x,y,z,w,vertical=false){
  box(a,m.ink,0,0,.05,w,.032,.038,.009)
  for(const s of [-1,1]){box(a,m.rim,s*w*.47,0,.027,.029,.04,.066);box(a,m.handle,s*w*.468,0,0,.052,.062,.013)}
 }
-function enclosure(g,m,z,open,idx,cap){
+function enclosure(g,m,z,open,idx,cap,archive){
  const f=group(g,0,0,z)
  if(z>0)f.rotation.y=pi
  if(!open&&idx===2){
+  if(!archive){openFreight(f,m);return}
   // The cargo chamber has a rectangular inner pressure door with
   // a round observation window. The circular entrance is at the other end.
   box(f,m.shell,0,0,-.047,3.28,2.72,.088)
@@ -76,6 +81,23 @@ function enclosure(g,m,z,open,idx,cap){
  surround.moveTo(-1.65,-1.45);surround.lineTo(1.65,-1.45);surround.lineTo(1.65,1.45);surround.lineTo(-1.65,1.45);surround.closePath()
  const path=new T.Path();path.absarc(0,0,.56,0,tau,false);surround.holes.push(path)
  const o=new T.Mesh(new T.ShapeGeometry(surround,36),m.shell);f.add(o)
+ if(cap){
+  // The older overview photos show the entrances before the two
+  // laboratory hatches were opened. The playable version stays connected.
+  portal(f,m,idx,archive&&idx!==0)
+  if(idx===2&&!archive)mEntry(f,m)
+  if(idx===1&&!archive){
+   box(f,m.safety,-.533,-.832,.093,.397,.251,.188,.029)
+   rail(f,m,.716,.042,.017,.357,true)
+  }
+  const plugs=group(cap,0,0,z)
+  plugs.rotation.copy(f.rotation)
+  cyl(plugs,m.mat,-.337,.542,.077)
+  torus(plugs,m.rim,-.282,.31,.014)
+  cyl(plugs,m.mat,-.346,.45,.644,.442,0,0,40,true);m.mat.side=T.DoubleSide
+  return
+ }
+ if(!open&&idx===1&&!archive){airlockView(f,m);return}
  for(let i=0;i<12;i++){
   const a=i*tau/12
   box(f,m.ink,.67*cos(a),.67*sin(a),.054,.075,.035,.07).rotation.z=a
@@ -83,9 +105,6 @@ function enclosure(g,m,z,open,idx,cap){
  }
  cyl(f,m.frame,-.14,.551,.38,.551,0,0,64,true).material=m.frame;m.frame.side=T.DoubleSide
  torus(f,m.ink,.027,.596,.064);torus(f,m.handle,.072,.612,.036);torus(f,m.brass,.068,.551,.017)
- // Detach the three inner covers for a continuous path through the node.
- const plugs=cap?group(cap,0,0,z):f
- if(cap)plugs.rotation.copy(f.rotation)
  if(!open){
   if(idx===1){
    box(f,m.rim,0,0,-.151,1.677,1.728,.368,.128)
@@ -102,7 +121,7 @@ function enclosure(g,m,z,open,idx,cap){
    plane(f,m.plate[3],0,.623,.114,.393,.094)
    return
   }
-  const shutter=plugs
+  const shutter=f
   cyl(shutter,m.front,-.027,.55,.052)
   cyl(shutter,m.rim,.023,.168,.042);cyl(shutter,m.mat,.057,.136,.047)
   for(let j=0;j<3;j++){
@@ -112,9 +131,9 @@ function enclosure(g,m,z,open,idx,cap){
   cyl(shutter,m.frame,.088,.095,.044)
   plane(f,m.plate[[11,3,4][idx]],0,.83,.009,.53,.141)
  }else{
-  cyl(plugs,m.mat,-.61,.565,.83,.565,0,0,40,true);m.mat.side=T.DoubleSide
-  cyl(plugs,m.shell,-1.31,.57,.12)
-  cyl(plugs,m.rim,-1.2,.39,.11)
+  cyl(f,m.mat,-.61,.565,.83,.565,0,0,40,true);m.mat.side=T.DoubleSide
+  cyl(f,m.shell,-1.31,.57,.12)
+  cyl(f,m.rim,-1.2,.39,.11)
   torus(f,m.light,-.328,.536,.013)
   plane(f,m.plate[idx],0,.82,.011,.46,.12)
  }
@@ -164,9 +183,10 @@ function berth(a,m,upright){
  }
  box(b,m.ink,0,-.284,.46,1.926,.031,.035)
 
- // The window belongs to the Tianhe museum reference. The available
- // Wentian entry still does not establish a window on each upright bunk.
- if(!upright){
+ // A round window is visible in the third class as well as in the
+ // museum's Tianhe compartment. Both use reconstructed window frames.
+ if(upright)wentianBerth(b,m)
+ else{
   cyl(b,m.rim,.098,.124,.045,.124,.428,.123)
   cyl(b,m.mat,.124,.106,.031,.106,.428,.123)
   cyl(b,m.ink,.142,.09,.011,.09,.428,.123)
@@ -178,7 +198,7 @@ function berth(a,m,upright){
   plane(b,m.flag,.34,.309,.168,.153,.102)
   if(!detail)plane(b,m.flag,.636,-.151,.392,.094,.063).rotation.z=-.06
  }
- grip(b,m,-.142,.226,.087,.173,true)
+ if(!upright)grip(b,m,-.142,.226,.087,.173,true)
  plane(b,m.plate[5],-.749,.315,.168,.288,.074).rotation.z=upright?pi/2:0
  box(b,m.shell,0,.425,.24,2.04,.056,.34)
  box(b,m.light,0,.396,.278,1.3,.014,.046)
@@ -230,7 +250,8 @@ function treadmill(b,m){
  for(let s of [-1,1])box(g,0xcf421b,-.613,.734+.103*s,.144,.396,.03,.189,.012)
  plane(g,m.plate[18],-.613,.734,.241,.263,.067)
 }
-function deck(root,m,idx,i,z,wall){
+function deck(root,m,idx,i,z,wall,archive){
+ const lesson=idx===2&&!archive
  const living=idx===0&&i<5
  const width=living?1.899:2.363
  const xRail=living?.774:1.024
@@ -240,7 +261,7 @@ function deck(root,m,idx,i,z,wall){
   box(root,m.ivory[(i+idx)%3===0?1:0],s*width*.25,-1.127,z,width*.5-.011,.091,1.063)
   box(root,m.silver,s*xRail,-1.078,z,.122,.034,1.079)
   box(root,m.blue,s*xRail,-1.059,z,.092,.018,1.076)
-  if(!living||i===0||i===4){
+  if(!lesson&&(idx!==0||living&&(i===0||i===4))){
    for(let j of i%3===1?[-1,1]:[0]){
     const x=s*(i%2===1?.299:.221),a=z+j*.282+(idx===2&&i===6?.449:0)
     box(root,m.ink,x,-1.074,a,.124,.014,.026)
@@ -254,11 +275,13 @@ function deck(root,m,idx,i,z,wall){
   // Tall side housings. Make the ceiling read as a single cabin rib.
   box(root,m.silver,s*(wall-.046),1.012,z,.274,.143,1.078).rotation.z=-s*.676
   box(root,m.ivory[1],s*(wall-.094),.968,z,.259,.072,1.054).rotation.z=-s*.676
-  if(!living&&idx!==1||i===1||i===4){
+  if(!living&&(idx!==1||i<3)||i===1||i===4||idx===1&&i>=5){
    box(root,m.ink,s*(wall-.142),.922,z,.194,.068,.52).rotation.z=-s*.676
-   box(root,m.light,s*(wall-.172),.89,z,.136,.021,.433).rotation.z=-s*.676
+   const long=lesson||idx===1&&i<3
+   box(root,m.light,s*(wall-.172),.89,z,.136,.021,long?.569:.433).rotation.z=-s*.676
+   if(long)for(const sign of [-1,1])box(root,m.sand,s*(wall-.162),.906,z+.393*sign,.139,.015,.193).rotation.z=-s*.676
   }
-  if(idx===2||!living){
+  if(!lesson&&(idx===2||!living)){
    box(root,m.frame,s*(wall-.063),-.976,z,.264,.084,1.069).rotation.z=s*.733
    if(idx===2||i===7||idx===1&&i<3)for(let l=0;l<4;l++){
     const x=s*(wall-.103-l*.033),y=-.851-l*.026
@@ -270,9 +293,10 @@ function deck(root,m,idx,i,z,wall){
   for(let j of [-1,1])box(root,m.silver,s*(wall-.27),1.04,z+.29*j,.071,.044,.033)
   if(!living)rod(root,m.blue,[s*(wall-.272),1.001,z-.54],[s*(wall-.272),1.001,z+.54],.019)
  }
+ if(lesson){overhead(root,m,i,z);mDeck(root,m,i,z);return}
  if(!living){
   for(const s of [-1,1]){
-   if(idx!==2)box(root,m.blue,.447*s,-1.068,z-.508,.573,.022,.031)
+   if(idx===1)box(root,m.blue,.447*s,-1.068,z-.508,.573,.022,.031)
    if(idx===0){
     box(root,m.rim,.456*s,1.048,z,.554,.038,.029)
     box(root,m.blue,.474*s,1.021,z,.444,.028,.025)
@@ -298,7 +322,7 @@ function deck(root,m,idx,i,z,wall){
   const b=group(root,0,1.018,z-.54);b.rotation.x=pi/2
   shutBunk(b,m)
  }else if(idx===2&&(i===0||i===2||i===6)){
-  const b=group(root,.377,1.024,z);b.rotation.x=pi/2
+  const b=group(root,i===0?-.497:.377,1.024,z);b.rotation.x=pi/2
   pack(b,m,0,0,.138,.529,.807,.266,i===0?3:0).rotation.z=.057
   for(let s of [-1,1])box(b,m.blue,0,s*.276,.293,.538,.039,.024)
   overheadTies(b,m)
@@ -310,7 +334,7 @@ function deck(root,m,idx,i,z,wall){
   }
  }
 }
-function cabin(idx,m){
+function cabin(idx,m,archive=false){
  const root=group(),L=roomLength[idx],n=idx===0?10:8
  for(let s of [-1,1]){
   box(root,m.mat,s*1.373,0,0,.19,2.69,L)
@@ -318,9 +342,9 @@ function cabin(idx,m){
  }
  for(let i=0;i<n;i++){
   const z=bayZ(idx,i),wall=wallX(idx,i),living=idx===0&&i<5
-  deck(root,m,idx,i,z,wall)
+  deck(root,m,idx,i,z,wall,archive)
   if(detail)trimBay(root,m,idx,i,z,wall)
-  if(idx===2)conduits(root,m,i,z,wall)
+  if(idx===2&&archive)conduits(root,m,i,z,wall)
   for(let s of [-1,1]){
    const b=group(root,s*wall,0,z);b.rotation.y=-s*pi/2
    const item=rackAt(idx,s,i)
@@ -345,17 +369,21 @@ function cabin(idx,m){
      }else shutBunk(group(d,0,0,.009),m,true)
     }
    }else{
-    drawer(b,m,item,i+(s>0?2:0),idx)
-    if(idx===1)wentianLining(b,m,s,i)
-    if(item?.type==='bike')ergometer(b,m)
+    if(idx===2&&!archive){
+     if(!labRack(b,m,item,i))platformPanels(b,m,s,i)
+    }else if(idx===1&&item?.type==='centrifuge')centrifugeDoors(b,m)
+    else if(living&&i===3&&s===-1)galley(b,m)
+    else drawer(b,m,item,i+(s>0?2:0),idx)
+    if(idx===1){
+     wentianLining(b,m,s,i)
+     wentianWork(b,m,s,i,archive)
+    }
+    if(!archive&&item?.type==='bike')ergometer(b,m)
     if(item?.type==='resist')resistance(b,m)
    }
+   if(idx===0)tianheSide(b,m,s,i,archive)
    if(!bunks||i===2||i===7)box(root,m.handle,s*(wall-.014),0,z+(idx===0?.534:-.534),.134,2.113,.039)
-   if(living&&i===3&&s===1){
-    const t=pack(b,m,-.101,-.531,.289,.391,.313,.216,4)
-    t.rotation.z=.138
-   }
-   if(idx===1&&i===5&&s===1){
+   if(archive&&idx===1&&i===5&&s===1){
     const caseBox=pack(b,m,.039,-.548,.253,.769,.611,.304,2)
     caseBox.rotation.z=.012
     const pad=group(b,.097,-.135,.286)
@@ -376,31 +404,25 @@ function cabin(idx,m){
   const deck=group(cradle);deck.rotation.x=-pi/2
   treadmill(deck,m)
  }
- if(idx===0){
-  for(let k=0;k<3;k++){
-   const b=group(root,1.09,.502-k*.532,4.826-.054*k)
-   b.rotation.y=-pi/2
-   pack(b,m,0,0,.177,.682,.486,.346,1+k).rotation.z=.073*cos(k*3)
-  }
- }
- if(idx===1){
-  // The 2022-07 entry view shows equipment bags stowed by each side
-  // and crosswise blue foot restraints along the centre of the aisle.
+ if(idx===0)tianheRoom(root,m,archive)
+ if(idx===1)wtStowage(root,m,archive)
+ if(idx===2&&archive){
+  // Closed-end entry picture (CNS). The long blue strip runs along
+  // the upper right of the image, on the -X side while looking to +Z.
   for(const side of [-1,1]){
-   // Sling hung between two overhead mounts. Offset from the open path.
-   if(side===-1){
-    const b=group(root,-.589,1.042,-2.036)
-    b.rotation.x=pi/2
-    pack(b,m,0,0,.132,.493,.537,.235,1).rotation.z=.065
-    for(let j of [-1,1])box(b,m.strap,j*.162,0,.269,.047,.521,.019)
+   const post=group(root,side*.886,-.126,3.187)
+   post.rotation.y=-side*pi/2
+   for(let k=0;k<3;k++){
+    const p=pack(post,m,.003,-.616+k*.48,.015,.832,.432,.329,side>0?2:3)
+    box(p,m.blue,0,0,.216,.821,.039,.014)
    }
-   const a=group(root,.976*side,-.807,2.195+.14*side)
-   a.rotation.y=-pi/2*side
-   pack(a,m,0,0,.062,.721,.438,.354,2)
-   pack(a,m,0,.364,.043,.646,.257,.393,2).rotation.z=side*.032
+   pack(root,m,side*.306,-.763,3.715,.564,.531,.576,2)
+   pack(root,m,side*.318,-.886,3.029,.558,.331,.491,3)
   }
- }
- if(idx===2){
+  const cradle=group(root,-.647,.89,2.641)
+  cradle.rotation.x=pi/2
+  pack(cradle,m,0,0,.035,.579,.943,.278,0)
+  box(root,m.blue,-.391,.712,3.075,.054,.045,1.61)
   // Launch-day news footage shows groups of bags and two flat cases.
   for(let k=0;k<3;k++){
    const p=group(root,-1.146,.558-.496*k,-3.75)
@@ -426,14 +448,12 @@ function cabin(idx,m){
    pack(b,m,0,0,.041,.77,.493,.179,2)
   }
  }
+ if(archive)arrival(root,m,idx)
  const cap=group()
- enclosure(root,m,-L/2+.034,false,idx,idx===0?cap:null)
- enclosure(root,m,L/2-.034,true,idx,idx!==0?cap:null)
- const door=group(root,0,0,L*.5-.092)
- torus(door,m.rim,0,.83,.05);torus(door,m.handle,.048,.81,.021)
- for(let i=0;i<8;i++){const a=i*pi/4;box(door,m.ink,.814*cos(a),.814*sin(a),.079,.106,.033,.041).rotation.z=a}
+ enclosure(root,m,-L/2+.034,false,idx,idx===0?cap:null,archive)
+ enclosure(root,m,L/2-.034,true,idx,idx!==0?cap:null,archive)
  weld(root);root.userData.cover=weld(cap);root.add(cap)
- if(baked)lightRoom(root,idx)
+ if(baked)lightRoom(root,idx+(archive?4:0))
  return root
 }
 // A compact diffuse cabin mirror for brushed metal. The bright longitudinal
@@ -461,7 +481,7 @@ function cabinLight(){
 export function interiors(reflections=false){
  const scene=new T.Scene(),m=cabinMaterials(),rooms=[]
  if(baked)m.light.color.setRGB(6.48,7.26,8.18)
- fittings(m)
+ fittings(m);flightMaterials(m)
  if(reflections){scene.environment=cabinLight();scene.environmentIntensity=.301}
  scene.background=new T.Color(0x050d16)
  scene.add(new T.HemisphereLight(0xf7f7ff,0xfff4dd,.692))
@@ -480,7 +500,9 @@ export function interiors(reflections=false){
   }
   sources.push({position:pointInStation(i,[0,.16,(i===0?-5.69:4.92)]),color:0xf5f9ff,power:.351,d:2.382})
  }
- let chamber,deckPanel
+ let chamber,deckPanel,arrivals
+ const mouth=new T.Sphere(new T.Vector3(),.826)
+ const frustum=new T.Frustum(),projection=new T.Matrix4()
  function lighting(eye,linked){
   let order=reference,range=100
   if(linked){
@@ -525,14 +547,47 @@ export function interiors(reflections=false){
   fixture.stage(fraction,outer)
   return studio
  }
- return {scene,inspect,select(idx,linked=false,eye,reveal=false){
-  if(linked&&!chamber){chamber=junction(m);scene.add(chamber)}
+ return {scene,inspect,select(idx,linked=false,eye,reveal=false,archive=false,cam=null){
+  if(linked&&!chamber){
+   chamber=junction(m);scene.add(chamber)
+  }
   if(chamber)chamber.visible=!!linked
+  if(linked&&baked&&!chamber.userData.baked)lightRoom(chamber,3)
   lighting(eye,linked)
+  // Keep at most one additional arrival model alive. The welded buffers
+  // are unique to this model. Surface maps are shared with the live cabins.
+  if(arrivals&&(!archive||arrivals.userData.source!==idx)){
+   scene.remove(arrivals)
+   const shared=new Set(Object.values(m).flat())
+   const textures=new Set(Array.from(shared,o=>o?.map))
+   arrivals.traverse(o=>{
+    if(!o.isMesh)return
+    o.geometry.dispose()
+    const mat=o.material
+    if(!shared.has(mat))mat.dispose()
+    // Label maps can be shared with future cabin builds by the tag cache.
+    if(mat.map&&!mat.alphaTest&&!textures.has(mat.map))mat.map.dispose()
+   })
+   arrivals=null
+  }
+  if(archive){
+   if(!arrivals){
+    arrivals=cabin(idx,m,true);arrivals.userData.source=idx;scene.add(arrivals)
+   }
+   if(baked&&!arrivals.userData.baked)lightRoom(arrivals,idx+4)
+   for(const o of rooms)if(o)o.visible=false
+   return
+  }
+  const nearNode=linked&&(idx===hub||Math.hypot(eye.z,eye.x)<3.74)
+  // Wentian and Mengtian share a sight line across both open ports.
+  // Culling by distance alone turned the far end of the tunnel black.
+  let through=false
+  if(linked&&!nearNode&&idx!==0){
+   mouth.center.x=idx===1?-doors[2]:doors[1]
+   through=!cam||frustum.setFromProjectionMatrix(projection.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse)).intersectsSphere(mouth)
+  }
   for(let i=0;i<3;i++){
-   // In a long view only the current tube and the chamber are visible.
-   // Load the adjacent rooms before the camera enters the junction.
-   const visible=idx===i||linked&&(idx===hub||Math.hypot(eye.z,eye.x)<3.74)
+   const visible=idx===i||nearNode||through&&i!==0
    if(visible&&!rooms[i]){rooms[i]=cabin(i,m);scene.add(rooms[i])}
    const g=rooms[i]
    if(!g)continue
@@ -546,6 +601,7 @@ export function interiors(reflections=false){
    }
    g.visible=visible
    if(visible){
+    if(baked&&!g.userData.baked)lightRoom(g,i)
     g.userData.cover.visible=!linked
     poseRoom(g,i,linked)
    }

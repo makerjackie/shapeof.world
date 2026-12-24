@@ -14,7 +14,13 @@ import { cropProjection, referenceViews } from './reference-views.js'
 import { landmarks } from './landmarks.js'
 import { deckStudy, payloadSize, payloadUnits, technologyRack } from './technology-rack.js'
 import { album } from './album.js'
-import { equipment } from './equipment.js'
+import { equipment, photoRole } from './equipment.js'
+import { bounds, classroom, visit } from './cabin-poses.js'
+import { transitBounds } from './transit.js'
+import { evidence } from './record.js'
+import { mediaPath } from './host.js'
+import { decodeUV, fitsAtlas } from './irradiance.js'
+import panoramas from './panorama.json'
 import { guide } from './rack-guide.js'
 
 const chinese = /[一-鿿]/
@@ -280,8 +286,8 @@ describe('Tiangong', () => {
     const m = { ...materials, ivory: [16, 17], frame: 18, shell: 19, brass: 20, mat: 21, line: 22 }
     const panel = deckStudy(new Group(), m, () => {}, item)
     const b = new Box3().setFromObject(panel, true)
-    expect(b.min.z).toBeGreaterThan(2.16)
-    expect(b.max.z).toBeLessThan(3.24)
+    expect(b.min.z).toBeCloseTo(item.pin[2] - .4925, 3)
+    expect(b.max.z).toBeCloseTo(item.pin[2] + .4925, 3)
     expect(b.min.y).toBeGreaterThan(-1.082)
     expect(b.max.y).toBeLessThan(-.85)
     expect(Math.max(-b.min.x, b.max.x)).toBeLessThan(.85)
@@ -312,6 +318,65 @@ describe('Tiangong', () => {
     }
   })
 
+  it('keeps the classroom stops and the 360-degree views within the walkable passage', () => {
+    expect(classroom.map(group => group.views.length)).toEqual([3, 4, 5])
+    for (const [i, group] of classroom.entries()) {
+      const source = evidence[group.ref as keyof typeof evidence]
+      expect(source[1]).toMatch(/^https:\/\/tv\.cctv\.com\//)
+      for (const { time } of group.views) expect(time).toMatch(/^(?:\d:)?\d\d:\d\d$/)
+      const poses = [...group.views, ...equipment[i].flatMap(s => [visit(s), visit(s, true)])]
+      for (const { eye, yaw, pitch } of poses) {
+        expect([yaw, pitch, ...eye].every(Number.isFinite)).toBe(true)
+        expect(transitBounds(i, eye[0], eye[1], eye[2], bounds)).toEqual(eye)
+      }
+    }
+    for (const [i, { eye }] of panoramas.entries()) {
+      expect(transitBounds(i, eye[0], eye[1], eye[2], bounds)).toEqual(eye)
+    }
+  })
+
+  it('keeps all six arrival clues near their photographed locations', () => {
+    for (const id of ['room0', 'room1', 'room2'] as const) {
+      const { axes, eye, fov, aspect } = referenceViews[id]
+      const scale = .5 / Math.tan(fov * Math.PI / 360)
+      for (const { xyz, uv } of landmarks[id]) {
+        const p = new Vector3().fromArray(xyz).sub(new Vector3().fromArray(eye)).applyMatrix4(axes.clone().invert())
+        expect(p.z).toBeLessThan(0)
+        const u = .5 - p.x / p.z * scale / aspect
+        const v = .5 + p.y / p.z * scale
+        expect(Math.hypot(u - uv[0], v - uv[1])).toBeLessThan(.04)
+      }
+    }
+  })
+
+  it('rejects a light map for a different room, a moved surface or a corrupt triangle range', () => {
+    const buf = new ArrayBuffer(136)
+    new Uint32Array(buf, 0, 5).set([0x334c4754, 2, 41, 3, 1])
+    new Uint32Array(buf, 116, 2).set([0, 3])
+    new Uint16Array(buf, 124, 6).set([1, 2, 3, 4, 5, 6])
+    const [shape] = decodeUV(buf, 2)
+    expect(shape.ordinal).toBe(41)
+    expect(Array.from(shape.uv)).toEqual([1, 2, 3, 4, 5, 6])
+    const surface = { count: 3, array: new Float32Array(9) }
+    expect(fitsAtlas(surface, shape)).toBe(true)
+    surface.array[7] = .003
+    expect(fitsAtlas(surface, shape)).toBe(false)
+    expect(() => decodeUV(buf, 3)).toThrow()
+    new Uint32Array(buf, 116, 2)[1] = 4
+    expect(() => decodeUV(buf, 2)).toThrow()
+  })
+
+  it('versions all cabin references together and distinguishes context from an equipment photo', () => {
+    for (let i = 0; i < 7; i++) {
+      const names = ['room' + i + '.webp', 'room' + i + '.uv.gz']
+      if (i < 4) names.push('look' + i + '.webp', 'detail' + i + '.webp')
+      for (const name of names) expect(mediaPath(name)).toBe('/assets/tiangong/v3/' + name)
+    }
+    for (const [file] of album) expect(mediaPath(file + '.webp')).toContain('/v2/')
+    expect(photoRole(equipment[2][8], album[23][3])).toBe('资料画面')
+    expect(photoRole(equipment[2][0], '在轨实拍')).toBe('环境参考')
+  })
+
   it('tells the assembly in date order', () => {
     const dates = stops.map(([date]) => date)
     expect(dates).toEqual([...dates].sort())
@@ -331,12 +396,13 @@ describe('Tiangong', () => {
       ...[...html.matchAll(/(?:aria-label|title|alt)="([^"]+)"/g)].map(match => match[1]),
     ].filter(text => chinese.test(text))
     written.push(...copy.items.flatMap(item => [item.name, item.text, item.stat]).filter(s => chinese.test(s)))
-    for (const clue of [...landmarks.array, ...landmarks.freight, ...landmarks.technology]) {
+    for (const group of classroom) written.push(group.source, ...group.views.map(view => view.title))
+    for (const item of equipment.flat()) written.push(item.name, item.fact, item.limit, item.proof, item.label)
+    for (const clue of Object.values(landmarks).flat()) {
       written.push(clue.title, clue.seen, clue.limit)
     }
-    const tech = equipment[2][9]
     const unit = guide.technology
-    written.push(tech.name, tech.fact, tech.limit, tech.proof, tech.label, unit.upper, unit.lower, unit.description)
+    written.push(unit.upper, unit.lower, unit.description)
     const dictionary: Record<string, string> = english
     expect(written.filter(text => !dictionary[text])).toEqual([])
     expect(Object.values(dictionary).filter(text => chinese.test(text))).toEqual([])

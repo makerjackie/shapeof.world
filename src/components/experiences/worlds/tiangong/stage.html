@@ -70,10 +70,23 @@
    <button data-i="info" id="roomInfo" aria-label="查看舱内介绍" aria-expanded="false"></button>
    <button id="listGear" aria-label="舱内设备索引" aria-expanded="false" data-i="list">设备</button>
    <button id="scope" aria-pressed="false" hidden><b>360°</b><span>精看</span></button>
-   <div id="roomText" hidden><b></b><p></p><button class="link-action" id="roomPhoto" data-i="book">查看在轨实拍</button><a class="link-action" id="nodePaper" hidden target="_blank" rel="noreferrer">构型论文 ↗</a></div>
+   <div id="roomText" hidden>
+    <div class="brief-head"><b></b><button id="closeBrief" data-i="x" aria-label="关闭舱内介绍"></button></div>
+    <p></p>
+    <div id="classroom">
+     <div class="class-ref"><strong></strong><a id="classSource" target="_blank" rel="noopener noreferrer">看央视原片 ↗</a></div>
+     <div id="classStops" role="group" aria-label="按授课镜头选择位置"></div>
+     <small>时间对应央视完整版。视角为估算，进入后可自由移动。</small>
+    </div>
+    <button class="link-action" id="roomPhoto" data-i="book">查看在轨实拍</button>
+    <a class="link-action" id="nodePaper" hidden target="_blank" rel="noreferrer">构型论文 ↗</a>
+   </div>
    <div id="gear" class="card" hidden></div>
   </div>
-  <button id="cabinMark" title="对照舱内实拍与模型"><i></i>设备位置与外形为示意<span>看对照</span></button>
+  <div id="cabinBadge">
+   <button id="cabinMark" title="对照舱内实拍与模型"><i></i>设备位置与外形为示意<span>看对照</span></button>
+   <button id="classViews" aria-expanded="false" aria-controls="roomText">课堂视角</button>
+  </div>
   <div id="pedals">
    <button id="joystick" aria-label="拖动摇杆移动" title="拖动移动"><i></i><i></i><i></i><i></i><em></em></button>
    <div id="steer"><b>自由漫游</b><span>WASD 移动　Q 降 E 升</span><span>左手移动　右手环顾</span></div>
@@ -117,6 +130,12 @@
   </div>
   <div class="transport card" id="nodeNav" hidden role="group" aria-label="从节点舱飞往所选方向">
    <small>穿舱</small><button data-fly="2">梦天</button><button data-fly="0">天和</button><button data-fly="1">问天</button>
+  </div>
+  <div class="transport card" id="viewNav" role="group" aria-label="课堂视角" hidden>
+   <button id="prevView" data-i="left" title="上一个视角" aria-label="上一个视角"></button>
+   <button id="currentView" aria-controls="roomText" title="课堂视角" aria-live="polite"><b></b><small></small></button>
+   <button id="nextView" data-i="right" title="下一个视角" aria-label="下一个视角"></button>
+   <button id="leaveView" data-i="x" title="继续漫游" aria-label="继续漫游"></button>
   </div>
   <div class="transport card" id="hallNav">
    <button id="ride" data-i="play" title="自动漫游" aria-label="自动漫游"></button>

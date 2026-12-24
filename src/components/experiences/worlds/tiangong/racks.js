@@ -279,7 +279,11 @@ function human(b,m,first,n){
   for(let j=0;j<(first?s<0?2:3:n);j++){
    drawer(b,m,x,y-h*.5,.084,.426,h-.008,2)
    if(first&&j===0&&s<0)plane(b,m.flag,x,y-.147,.088,.219,.146)
-   if(first&&j===1&&s<0)rib(b,m,x-.046,y-.206,.091,.044,.021)
+   if(first&&j===1&&s<0){
+    box(b,m.silver,x,y-.199,.091,.126,.081,.016,.004)
+    box(b,m.black,x,y-.199,.101,.106,.061,.011,.004)
+    box(b,m.handle,x,y-.199,.108,.091,.037,.012,.006)
+   }
    y-=h
   }
  }

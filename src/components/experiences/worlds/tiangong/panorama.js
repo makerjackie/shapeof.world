@@ -3,47 +3,21 @@
 // the view straight back to the live mesh at the current head angle.
 import * as T from 'three'
 import views from './panorama.json'
-import {document,mediaPath,matchMedia} from './host.js'
+import {texturePath,matchMedia} from './host.js'
 import {$,toast} from './ui.js'
 
-// A second Cycles pass at the same eye point covers only Mengtian's
-// new door and stowage. Leave the linked passage and other rooms intact.
-// Source rectangles in the packed pass, then origins in the 6144 px view.
-const regions=[
- [0,0,2880,1056,1552,0],
- [2880,0,608,656,1232,1232],
- [2880,656,544,512,4112,864]
-]
-async function mengtian(image){
- const url=new URL('./assets/mengtian-panorama-mask.webp',import.meta.url).href
- const pass=await new T.ImageLoader().loadAsync(url)
- if(pass.width!==3488||pass.height!==1168)throw Error('Invalid Mengtian render')
- const sheet=document.createElement('canvas')
- sheet.width=image.width;sheet.height=image.height
- const ctx=sheet.getContext('2d',{alpha:false})
- if(!ctx)throw Error('No panorama canvas')
- ctx.drawImage(image,0,0)
- const scale=sheet.width/6144
- for(const [u,v,w,h,x,y] of regions){
-  ctx.drawImage(pass,u,v,w,h,x*scale,y*scale,w*scale,h*scale)
- }
- return sheet
-}
-
+// Every panorama is rendered from this version of all four adjoining
+// spaces. A later change to a visible passage invalidates both views.
 async function load(i,large){
  const loader=new T.TextureLoader()
  const name='look'+i+'.webp'
  let t
  if(large){
-  try{t=await loader.loadAsync(mediaPath('detail'+i+'.webp'))}catch{}
+  try{t=await loader.loadAsync(await texturePath('detail'+i+'.webp'))}catch{}
  }
- t??=await loader.loadAsync(mediaPath(name))
+ t??=await loader.loadAsync(await texturePath(name))
  try{
   if(t.image.width!==2*t.image.height)throw Error('Invalid 360 view')
-  if(i===2){
-   t.image=await mengtian(t.image)
-   t.needsUpdate=true
-  }
  }catch(err){t.dispose();throw err}
  t.wrapS=T.RepeatWrapping
  t.anisotropy=4
@@ -80,7 +54,7 @@ export function panorama(engine,room,wake,shade){
   const mark=$('cabinMark')
   if(active>=0){
    mark.dataset.base=mark.innerHTML
-   mark.innerHTML='<i></i>'+(active===3?'节点舱三维示意':'设备位置与外形示意')+' · 移动退出<span>'+(active===3?'看依据':'看对照')+'</span>'
+   mark.innerHTML='<i></i>'+(active===3?'节点舱三维示意':'固定视点示意')+' · 移动退出<span>'+(active===3?'看依据':'看对照')+'</span>'
   }else if(mark.dataset.base){
    mark.innerHTML=mark.dataset.base
    delete mark.dataset.base

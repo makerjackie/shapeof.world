@@ -223,10 +223,9 @@ function panel(b,m,type,j,idx){
    }
   }
  }else if(type!=='bike'){
-  if(idx===1&&j===5)return // Dedicated restraint bag or a cable panel.
+  if(idx===1||idx===0&&(j===0||j>=5))return // Hand-positioned workstations and stowage.
   if(j%3===1)pack(b,m,.033,-.428,.211,.821,.504,.313,(j+idx)%4).rotation.z=(rng()-.5)*.09
   else if(j%3===0)pack(b,m,.048,.374,.21,.694,.392,.307,2)
-  if(j===6&&idx===1)plane(b,m.flag,0,.662,.061,.277,.186)
  }
 }
 export function drawer(b,m,item,j,idx){
@@ -333,7 +332,7 @@ function umbilicals(b,m,j){
 // and repeated dark handles and coloured pads. Mounting positions vary.
 export function wentianLining(b,m,side,i){
  const dark=m.black, trim=m.blue
- if(side===-1&&i===2){
+ if(side===1&&i===2){
   const arm=group(b,-.082,.449,.126)
   arm.rotation.set(.096,-.205,.012)
   box(arm,dark,0,0,.044,.544,.379,.091,.014)
@@ -351,7 +350,7 @@ export function wentianLining(b,m,side,i){
   pack(b,m,.108,-.294,.217,.556,.392,.295,0).rotation.z=.038
   pack(b,m,.127,-.678,.252,.596,.319,.328,2).rotation.z=-.023
  }
- if(side===1&&i===3){
+ if(side===-1&&i===3){
   pack(b,m,.051,-.442,.24,.705,.698,.342,3).rotation.z=.018
   const latch=group(b,.182,.11,.156)
   cyl(latch,m.rim,0,.085,.111,.084)
@@ -361,7 +360,7 @@ export function wentianLining(b,m,side,i){
   for(let k=0;k<7;k++)box(b,dark,.311-.078*k,.53,.063,.032,.045,.024)
   plane(b,m.flag,-.201,.715,.064,.212,.142)
  }
- if(side===1&&i===4){
+ if(side===-1&&i===4){
   // An unoccupied strap, connector panel and slack coiled leads near the
   // ergometer. No rider or fake flight data on the reconstructed device.
   for(let k=0;k<3;k++){
@@ -375,7 +374,7 @@ export function wentianLining(b,m,side,i){
    box(b,k%2?trim:m.ink,.366,.321+k*.142,.128,.061,.059,.04)
   }
  }
- if(side===-1&&i===5){
+ if(side===1&&i===5){
   const x=.284
   for(let k=0;k<3;k++){
    const y=.294-k*.069

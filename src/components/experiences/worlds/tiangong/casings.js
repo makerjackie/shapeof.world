@@ -17,7 +17,7 @@ function style(m){
  m.champagne=metal(0xd2b681,.68,.34)
  m.shield=metal(0xf4f2ec,.24,.54)
  m.darkGlass=metal(0x344342,.52,.24)
- m.tape=metal(0xce9329,.45,.43)
+ m.amberTape=metal(0xce9329,.45,.43)
  m.caution=metal(0xffffff,.14,.62,{map:canvasTex(128,40,(g,w,h)=>{
   g.fillStyle='#f2c531';g.fillRect(0,0,w,h);g.fillStyle='#222832'
   for(let i=0;i<7;i++){g.beginPath();g.moveTo(i*27,0);g.lineTo(i*27+12,0);g.lineTo(i*27-10,h);g.lineTo(i*27-22,h);g.fill()}
@@ -128,11 +128,11 @@ function materials(g,m,tag){
  for(let s of signs)for(let k=0;k<6;k++)socket(g,m,.373*s,.562-k*.09,.125,.017,k%2?m.champagne:m.rim)
  for(let j=0;j<4;j++){
   const x=.093+.075*j
-  const line=[m.hose,m.coax,m.blue,m.tape][j]
+  const line=[m.hose,m.coax,m.blue,m.amberTape][j]
   harness(g,m,[[x,-.07,.132],[x-.029,.041,.221],[.294,.132+.045*j,.207],[.372,.118+.086*j,.125]],.007,line)
  }
  harness(g,m,[[-.373,.384,.129],[-.161,.227,.22],[-.15,.118,.215],[-.329,.01,.214],[-.386,-.244,.117]],.006,m.coax)
- harness(g,m,[[-.174,.807,.067],[-.036,.761,.138],[.264,.718,.208],[.303,.323,.229],[.373,.314,.128]],.007,m.tape)
+ harness(g,m,[[-.174,.807,.067],[-.036,.761,.138],[.264,.718,.208],[.303,.323,.229],[.373,.314,.128]],.007,m.amberTape)
 }
 function coldOrFlow(g,m,cold,tag){
  const h=cold?.361:.519
@@ -151,7 +151,7 @@ function coldOrFlow(g,m,cold,tag){
   tray(g,m,.216*s,y,.079,.42,depth)
   for(let i=0;i<4;i++){
    const x=s*.212+(i%2-.5)*.202
-   socket(g,m,x,y+(i>1?.081:-.077),.084,.021,i===2?m.tape:m.rim)
+   socket(g,m,x,y+(i>1?.081:-.077),.084,.021,i===2?m.amberTape:m.rim)
   }
  }
  const rand=random(cold?32:119)
@@ -240,7 +240,7 @@ export function glovebox(g,l,m,tag){
   glovePort(a,m,0,.012,.036,true)
   for(let j of signs){
    for(let v of signs){
-    box(a,m.tape,v*.086,j*.128,.04,.024,.097,.006).rotation.z=-v*j*.566
+    box(a,m.amberTape,v*.086,j*.128,.04,.024,.097,.006).rotation.z=-v*j*.566
     box(a,m.ink,v*.067,j*.295,.041,.042,.021,.026)
    }
   }
