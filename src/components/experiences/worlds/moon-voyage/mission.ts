@@ -51,7 +51,7 @@ export type ChapterId = 'pad' | 'stage' | 'orbit' | 'tli' | 'coast' | 'moon' | '
 export const chapters: readonly { id: ChapterId; seconds: number; clock: readonly (readonly [number, number])[] }[] = [
   { id: 'pad', seconds: 24, clock: [[0, -9], [24, 15]] },
   { id: 'stage', seconds: 19, clock: [[0, 159.5], [9.5, 169], [9.51, 189.5], [19, 199]] },
-  { id: 'orbit', seconds: 15, clock: [[0, h(0, 17)], [15, h(0, 20, 20)]] },
+  { id: 'orbit', seconds: 15, clock: [[0, h(0, 16, 20)], [15, h(0, 18, 50)]] },
   { id: 'tli', seconds: 24, clock: [[0, h(2, 45)], [12, h(2, 50, 40)], [12.01, h(3, 15, 0)], [24, h(3, 24, 0)]] },
   { id: 'coast', seconds: 17, clock: [[0, h(4, 40)], [4, h(9)], [17, h(71)]] },
   { id: 'moon', seconds: 28, clock: [[0, h(71, 20)], [8, h(73, 10)], [8.01, h(75, 50)], [17, h(75, 55, 30)], [17.01, h(76, 18)], [28, h(76, 22)]] },

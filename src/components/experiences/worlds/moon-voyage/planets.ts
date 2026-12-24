@@ -153,14 +153,14 @@ export class Planets {
     }
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(at, 3)); g.setAttribute('aLook', new T.BufferAttribute(look, 2))
     const m = new T.ShaderMaterial({ uniforms: { uStarlight: { value: 1 }, uSize: { value: 2 } }, transparent: true, depthTest: false, depthWrite: false, blending: T.AdditiveBlending,
-      vertexShader: `attribute vec2 aLook; uniform float uStarlight, uSize; varying vec3 vLight; void main() { vec4 p = projectionMatrix * vec4(mat3(viewMatrix) * position * 100., 1.); gl_Position = p; float b = pow(aLook.x, 3.2) * 2.2; gl_PointSize = uSize * (1. + 1.6 * b); vLight = mix(vec3(.72, .82, 1.), vec3(1., .82, .62), aLook.y) * b * uStarlight; }`,
+      vertexShader: `attribute vec2 aLook; uniform float uStarlight, uSize; varying vec3 vLight; void main() { vec4 p = projectionMatrix * vec4(mat3(viewMatrix) * position * 100., 1.); gl_Position = p; float b = pow(aLook.x, 2.1) * 2.2; gl_PointSize = uSize * (1. + 1.6 * b); vLight = mix(vec3(.72, .82, 1.), vec3(1., .82, .62), aLook.y) * b * uStarlight; }`,
       fragmentShader: `varying vec3 vLight; void main() { float r = length(gl_PointCoord - .5) * 2.; gl_FragColor = vec4(vLight * exp(-r * r * 3.5), 1.); }` })
     this.stars = new T.Points(g, m); this.stars.frustumCulled = false; this.starScene.add(this.stars)
   }
   draw(gl: T.WebGLRenderer, camera: T.PerspectiveCamera, shift: T.Vector2, b: Bodies) {
     const u = this.uniforms; setLook(u, camera, shift)
     u.uEarth.value.copy(b.earth); u.uMoon.value.copy(b.moon); u.uSun.value.copy(b.sun); u.uEarthTurn.value.copy(b.earthTurn); u.uMoonTurn.value.copy(b.moonTurn)
-    if (this.stars && this.starlight > 0) { const m = this.stars.material as T.ShaderMaterial; m.uniforms.uStarlight.value = this.starlight; m.uniforms.uSize.value = 1.5 * gl.getPixelRatio(); gl.render(this.starScene, camera) }
+    if (this.stars && this.starlight > 0) { const m = this.stars.material as T.ShaderMaterial; m.uniforms.uStarlight.value = this.starlight; m.uniforms.uSize.value = 1.8 * gl.getPixelRatio(); gl.render(this.starScene, camera) }
     this.fill.draw(gl)
   }
   dispose() { this.fill.dispose(); for (const slot of ['uDay', 'uNight', 'uClouds', 'uPatch', 'uMoonMap', 'uMoonShape'] as const) this.uniforms[slot].value?.dispose(); this.stars?.geometry.dispose(); (this.stars?.material as T.Material | undefined)?.dispose() }

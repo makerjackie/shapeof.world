@@ -32,7 +32,7 @@ function poseAt(id: PieceId, stop: number): Pose {
 /** Height of what is still standing at each stop, and how far the eye must see. */
 const tall = [110, 110, 66, 41, 18.4, 11, 3.9]
 /** Height of the picture in metres at each stop. */
-const seen = { desk: [147, 70, 104, 65, 30, 18.5, 14], phone: [300, 125, 200, 125, 56, 33, 21] }
+const seen = { desk: [147, 70, 104, 65, 30, 18.5, 14], phone: [322, 125, 200, 125, 56, 33, 21] }
 
 /** A person 1.8 m tall in a white suit, for size. */
 function person() {
@@ -86,7 +86,7 @@ export class PartsAct implements Act {
     stage.exposure = 1; stage.glowing = 0.8
     // How many metres the picture is high at each stop; the floor lies just above the slider.
     const last = ease(5.1, 6, s), fov = 26, metres = along(n ? seen.phone : seen.desk, ease(0.05, 1, k)), dist = (metres * 0.5) / Math.tan(((n ? upright(fov, m.aspect) : fov) * RAD) / 2), side = Math.min(0.26, 0.12 + 0.14 * s), look = vec(0, metres * (n ? 0.24 : 0.29), 0)
-    this.near.shift.set(n ? 0.04 : mix(0.44, 0.22, ease(0, 1, s)), 0); this.near.aim(vec(Math.sin(side) * dist, mix(metres * 0.2 + 1.2, 2.1, last), Math.cos(side) * dist), look, vec(0, 1, 0), fov, m)
+    this.near.shift.set(n ? 0.04 : mix(0.5, 0.22, ease(0, 1, s)), 0); this.near.aim(vec(Math.sin(side) * dist, mix(metres * 0.2 + 1.2, 2.1, last), Math.cos(side) * dist), look, vec(0, 1, 0), fov, m)
     const c = this.near.camera; if (c.position.y < 0.5) { c.position.y = 0.5; c.lookAt(look) } c.near = clamp(high * 0.05, 0.2, 4); c.far = 1400; this.near.lens()
     const reach = Math.max(12, high * 0.62) + last * 26, box = this.near.sun.shadow.camera; if (Math.abs(box.right - reach) > reach * 0.02) { box.left = box.bottom = -reach; box.right = box.top = reach; box.far = 700; box.updateProjectionMatrix() }
     const way = vec(0.62, 0.62, 0.56).normalize(); this.near.sun.target.position.set(0, high * 0.45, 0); this.near.sun.position.copy(this.near.sun.target.position).addScaledVector(way, 260); this.near.sun.target.updateMatrixWorld()

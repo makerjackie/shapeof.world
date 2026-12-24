@@ -77,7 +77,7 @@ void main() { float age = uTime - aFrom.w, k = aPush.w, on = step(0., age) * ste
       fragmentShader: /* glsl */`uniform sampler2D uMap; uniform vec3 uTint, uSun, uSunlight, uSky; uniform vec4 uFire; uniform float uFade, uGlow; varying vec2 vUv; varying vec4 vLook; varying vec3 vRight, vUp, vAt;
 void main() { vec4 m = texture2D(uMap, vUv); float a = m.a * vLook.x * uFade * smoothstep(6., 60., length(vAt - cameraPosition)); if (a < .004) discard; vec3 back = normalize(cross(vRight, vUp)), l = vec3(dot(uSun, vRight), dot(uSun, vUp), dot(uSun, back)); vec3 w = l * l;
   float sun = w.x * (l.x > 0. ? m.r : 1. - m.r) + w.y * (l.y > 0. ? m.g : 1. - m.g) + w.z * (l.z > 0. ? m.b : .32); float high = m.g; vec3 toFire = uFire.xyz - vAt; float f = uFire.w / (1. + dot(toFire, toFire) * .0011);
-  vec3 c = uTint * (uSunlight * sun * sun * 1.3 + uSky * (.55 + .55 * high)) + vec3(1., .42, .12) * f * (.35 + .9 * (1. - m.g)); if (uGlow > 0.) { float hot = m.b * m.b * smoothstep(1.6, .1, vLook.y); c = mix(vec3(.62, .06, .006), vec3(1.7, .56, .07), hot) * uGlow * (.3 + 1.7 * hot); } gl_FragColor = vec4(c * a, a * (uGlow > 0. ? .92 : 1.)); }` })); this.mesh.frustumCulled = false; this.mesh.renderOrder = 4
+  vec3 c = uTint * (uSunlight * sun * sun * 1.3 + uSky * (.55 + .55 * high)) + vec3(1., .42, .12) * f * (.35 + .9 * (1. - m.g)); if (uGlow > 0.) { float hot = m.b * m.b * smoothstep(2.4, .1, vLook.y) * 1.25; c = mix(mix(vec3(.16, .035, .012), vec3(1., .2, .02), smoothstep(.0, .3, hot)), vec3(2., .98, .3), smoothstep(.3, .9, hot)) * uGlow * (.35 + 1.5 * hot); a = smoothstep(.07, .6, a); } gl_FragColor = vec4(c * a, a); }` })); this.mesh.frustumCulled = false; this.mesh.renderOrder = 4
   }
   get look() { return this.mesh.material.uniforms }
 }

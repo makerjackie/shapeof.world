@@ -58,8 +58,8 @@ export class MoonAct implements Act {
     if (m.at < 8) {
       // The Moon in front of the Sun: only its outer light around the edge, and earthlight on the ground.
       const u = m.at / 8, p = shipAt(m.get), sun = sunAt(m.get), to = moonAt(m.get).sub(p).normalize(); setBodies(bodies, m.get, p); const north = vec(0, 0, 1), side = to.clone().cross(north).normalize(), home = p.clone().negate().normalize()
-      planets.uniforms.uCorona.value = 1; planets.starlight = 1.1; stage.exposure = 1.25; stage.glowing = 2; const axis = side.clone().multiplyScalar(0.5).addScaledVector(north, 0.86).normalize(); pose(r.root, axis, home); r.root.position.copy(axis).multiplyScalar(-MID)
-      this.near.light(home, vec()); this.near.sun.intensity = 0.26; this.near.sun.color.set(0xa9ccff); this.near.fill.color.setRGB(0.05, 0.06, 0.09); this.near.fill.groundColor.setRGB(0.02, 0.02, 0.03); this.near.fill.intensity = 0.5; this.near.scene.environment = null; this.jet.visible = false; void sun
+      planets.uniforms.uCorona.value = 1.7; planets.starlight = 4; stage.exposure = 1.45; stage.glowing = 2; const axis = side.clone().multiplyScalar(0.5).addScaledVector(north, 0.86).normalize(); pose(r.root, axis, home); r.root.position.copy(axis).multiplyScalar(-MID)
+      this.near.light(home, vec()); this.near.sun.intensity = 0.62; this.near.sun.color.set(0xb4d2ff); this.near.fill.color.setRGB(0.05, 0.06, 0.09); this.near.fill.groundColor.setRGB(0.02, 0.02, 0.03); this.near.fill.intensity = 1.1; this.near.scene.environment = null; this.jet.visible = false; void sun
       this.near.shift.set(n ? 0 : 0.2, n ? -0.05 : 0); const aimAt = side.clone().multiplyScalar(n ? 2 : 5).addScaledVector(north, n ? 5 : 2.6); this.near.aim(to.clone().multiplyScalar(-58).addScaledVector(side, mix(4, 2, u)).add(aimAt), aimAt.clone().addScaledVector(side, 0), north, 22, m); planets.draw(stage.gl, this.near.camera, this.near.shift, bodies); this.near.draw(stage); return
     }
     this.near.sun.color.set(0xfff6ea); this.near.sun.intensity = 4.1; planets.uniforms.uCorona.value = 0; planets.starlight = 0

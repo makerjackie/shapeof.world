@@ -43,8 +43,8 @@ export class PadAct implements Act {
     }
     this.smoke = new Smoke(list, store.puffs.texture, [0.88, 0.85, 0.81]); this.smoke.look.uSun.value.copy(this.sunWay); this.smoke.look.uSunlight.value.set(1.55, 1.45, 1.3); this.smoke.look.uSky.value.set(0.36, 0.44, 0.56); this.smoke.mesh.position.set(0, 0, 0); scene.add(this.smoke.mesh)
     // The first breath of fire rolls up around the engines before the draught pulls it down.
-    const breath = Array.from({ length: 90 }, (_, i): Puff => { const a = roll() * 6.28, r = 3 + roll() * 3.4; return { birth: -6.7 + (i / 90) * 3.4 + roll() * 0.3, life: 0.9 + roll() * 0.9, from: [Math.sin(a) * r, -2.4, Math.cos(a) * r], push: [Math.sin(a) * 7, 5 + roll() * 9, Math.cos(a) * 7], drag: 1.6, rise: 1, size: 1.1 + roll(), grow: 2.4 + roll() * 1.4, thick: 0.8 } })
-    this.burst = new Smoke(breath, store.puffs.texture, [1, 1, 1]); this.burst.look.uGlow.value = 5; this.burst.mesh.renderOrder = 6; scene.add(this.burst.mesh)
+    const breath = Array.from({ length: 190 }, (_, i): Puff => { const a = roll() * 6.28, r = 2.6 + roll() * 4.2, late = i / 190, up = 1 - late * 0.75; return { birth: -6.8 + late * 5.6 + roll() * 0.3, life: 1.1 + roll() * 1.1, from: [Math.sin(a) * r, -2.8, Math.cos(a) * r], push: [Math.sin(a) * 8, (4 + roll() * 11) * up, Math.cos(a) * 8], drag: 1.6, rise: 0.8, size: 1 + roll() * 1.1, grow: 2.2 + roll() * 1.5, thick: 1 } })
+    this.burst = new Smoke(breath, store.puffs.texture, [1, 1, 1]); this.burst.look.uGlow.value = 2.8; this.burst.mesh.renderOrder = 6; scene.add(this.burst.mesh)
     this.ice = fallingIce(store.light ? 900 : 1700); (this.ice.material as T.ShaderMaterial).uniforms.uSun.value.copy(this.sunWay); scene.add(this.ice); this.fire.position.set(0, -9, 0); scene.add(this.fire)
     this.near.sun.intensity = 3.3; this.near.fill.color.set(0x86aee6); this.near.fill.groundColor.set(0x7d7a68); this.near.fill.intensity = 0.8
     scene.environment = store.surroundings('pad', [0.1, 0.22, 0.5], [0.5, 0.62, 0.78], [0.2, 0.2, 0.16], this.sunWay); scene.environmentIntensity = 0.5
