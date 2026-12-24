@@ -3,9 +3,19 @@
  * shadows are worked out here from the heights and the place of the Sun. Craters too small for the maps are drawn in.
  */
 import * as T from 'three'
-import { dice, inflate, mix, RAD } from './math'
-import { noise2 } from './math'
+import { dice, inflate, mix, noise2, RAD } from './math'
 import { over } from './stage'
+
+// The next landscape is built while the previous scene is still flying.
+// Only publish a completed map. Suspending between rows leaves the sampling,
+// triangle winding and the order of the seeded crater impacts unchanged.
+export function advanceGround<T>(work: Generator<void, T>, budgetMs = 3): T | undefined {
+  const until = performance.now() + budgetMs
+  do {
+    const part = work.next()
+    if (part.done) return part.value
+  } while (performance.now() < until)
+}
 
 export const MOON = 1737400
 export type Tile = { w: number; h: number; stepX: number; stepY: number; west: number; north: number; heights: Float32Array }
@@ -26,15 +36,33 @@ export function heightAt(t: Tile, x: number, y: number) {
   return mix(mix(a[o], a[o + 1], f), mix(a[o + t.w], a[o + t.w + 1], f), g)
 }
 /** Slopes (red, green), sunlight reaching the spot (blue) and height (alpha), for a Sun at this height and azimuth in degrees. */
-export function lightTile(t: Tile, metre: number, sunHeight: number, azimuth: number) {
+export function* lightTile(t: Tile, metre: number, sunHeight: number, azimuth: number): Generator<void, T.DataTexture> {
   const { w, h, heights: a } = t, sx = t.stepX * metre, sy = t.stepY * metre, out = new Uint8Array(w * h * 4), top = new Float32Array(w * h), az = azimuth * RAD, dx = Math.sin(az), dy = Math.cos(az), toEast = dx > 0
   // Walk away from the Sun column by column, carrying the height the shadow edge still has.
   const run = sx / Math.abs(dx), fall = run * Math.tan(sunHeight * RAD), side = (dy / Math.abs(dx)) * (sx / sy), soft = 1 / (run * 0.05 + fall * 0.35)
-  for (let c = 0; c < w; c++) { const x = toEast ? w - 1 - c : c, from = toEast ? x + 1 : x - 1; for (let y = 0; y < h; y++) { const i = y * w + x; if (!c) { top[i] = a[i]; continue } const v = Math.min(h - 1.001, Math.max(0, y - side)), j = Math.floor(v), f = v - j, p = j * w + from; top[i] = Math.max(a[i], top[p] * (1 - f) + top[p + w] * f - fall) } }
-  let low = Infinity, high = -Infinity; for (const v of a) { if (v < low) low = v; if (v > high) high = v }
-  for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) {
-    const e = a[i + (x < w - 1 ? 1 : 0)] - a[i - (x ? 1 : 0)], n = a[i - (y ? w : 0)] - a[i + (y < h - 1 ? w : 0)], nx = -e / (2 * sx), ny = -n / (2 * sy), k = 1 / Math.hypot(nx, ny, 1)
-    out[i * 4] = Math.round((nx * k * 0.5 + 0.5) * 255); out[i * 4 + 1] = Math.round((ny * k * 0.5 + 0.5) * 255); out[i * 4 + 2] = Math.round(255 * Math.max(0, 1 - (top[i] - a[i]) * soft)); out[i * 4 + 3] = Math.round((255 * (a[i] - low)) / (high - low || 1))
+  let low = Infinity, high = -Infinity
+  for (let c = 0; c < w; c++) {
+    const x = toEast ? w - 1 - c : c, from = toEast ? x + 1 : x - 1
+    for (let y = 0; y < h; y++) {
+      const i = y * w + x
+      if (a[i] < low) low = a[i]
+      if (a[i] > high) high = a[i]
+      if (!c) { top[i] = a[i]; continue }
+      const v = Math.min(h - 1.001, Math.max(0, y - side)), j = Math.floor(v), f = v - j, p = j * w + from
+      top[i] = Math.max(a[i], top[p] * (1 - f) + top[p + w] * f - fall)
+    }
+    if (c % 16 === 15) yield
+  }
+  for (let y = 0, i = 0; y < h; y++) {
+    for (let x = 0; x < w; x++, i++) {
+      const e = a[i + (x < w - 1 ? 1 : 0)] - a[i - (x ? 1 : 0)], n = a[i - (y ? w : 0)] - a[i + (y < h - 1 ? w : 0)]
+      const nx = -e / (2 * sx), ny = -n / (2 * sy), k = 1 / Math.hypot(nx, ny, 1)
+      out[i * 4] = Math.round((nx * k * 0.5 + 0.5) * 255)
+      out[i * 4 + 1] = Math.round((ny * k * 0.5 + 0.5) * 255)
+      out[i * 4 + 2] = Math.round(255 * Math.max(0, 1 - (top[i] - a[i]) * soft))
+      out[i * 4 + 3] = Math.round((255 * (a[i] - low)) / (high - low || 1))
+    }
+    if (y % 16 === 15) yield
   }
   const map = new T.DataTexture(out, w, h); map.flipY = false; map.magFilter = T.LinearFilter; map.minFilter = T.LinearMipmapLinearFilter; map.generateMipmaps = true; map.anisotropy = 8; map.needsUpdate = true; return map
 }
@@ -42,25 +70,40 @@ export function lightTile(t: Tile, metre: number, sunHeight: number, azimuth: nu
 /** `rise` gives the height at a place in the patch, both counted in patches. */
 export type CraterMap = T.DataTexture & { rise: (u: number, v: number) => number }
 /** A patch of small craters that repeats: slopes in red and green, brightness in blue. */
-export function smallCraters(size: number) {
+export function* smallCraters(size: number): Generator<void, CraterMap> {
   const h = new Float32Array(size * size), roll = dice(11), rough = [noise2(3, 16), noise2(4, 32), noise2(5, 64), noise2(6, 128)]
-  for (let y = 0, i = 0; y < size; y++) for (let x = 0; x < size; x++, i++) { let v = 0; rough.forEach((f, k) => { const s = [16, 32, 64, 128][k] / size; v += (f(x * s, y * s) - 0.5) * [2.6, 1.5, 0.95, 0.6][k] }); h[i] = v * (size / 1024) }
+  const scales = [16, 32, 64, 128].map(s => s / size), gains = [2.6, 1.5, 0.95, 0.6]
+  for (let y = 0, i = 0; y < size; y++) {
+    for (let x = 0; x < size; x++, i++) {
+      let v = 0
+      for (let k = 0; k < rough.length; k++) v += (rough[k](x * scales[k], y * scales[k]) - 0.5) * gains[k]
+      h[i] = v * (size / 1024)
+    }
+    if (y % 8 === 7) yield
+  }
   const fresh = new Float32Array(size * size)
   // Many small ones, few large ones: twice as small, four times as many. Old ones are worn flat.
   const largest = size / 13, smallest = 2.2, list = Array.from({ length: 2600 }, () => { const u = roll(); return { r: Math.min(largest, smallest / Math.sqrt(1 - u * (1 - (smallest / largest) ** 2))), x: roll() * size, y: roll() * size, age: roll() } }).sort((a, b) => b.r - a.r)
-  for (const c of list) {
+  for (const [index, c] of list.entries()) {
     const depth = c.r * (0.05 + 0.3 * (1 - c.age) ** 2.2), reach = c.r * 2.1, x0 = Math.floor(c.x - reach), y0 = Math.floor(c.y - reach), x1 = Math.ceil(c.x + reach), y1 = Math.ceil(c.y + reach)
-    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
-      const d = Math.hypot(x - c.x, y - c.y) / c.r; if (d > 2.1) continue
-      const i = (((y % size) + size) % size) * size + (((x % size) + size) % size), rim = 0.22 * depth
-      h[i] += d < 1 ? -depth + (depth + rim) * d ** (2 + (1 - c.age)) : rim * Math.max(0, 1 - (d - 1) / 1.1) ** 3
-      if (c.age < 0.12) fresh[i] = Math.max(fresh[i], (1 - d / 2.1) ** 1.4 * (1 - c.age / 0.12))
+    for (let y = y0; y <= y1; y++) {
+      for (let x = x0; x <= x1; x++) {
+        const d = Math.hypot(x - c.x, y - c.y) / c.r; if (d > 2.1) continue
+        const i = (((y % size) + size) % size) * size + (((x % size) + size) % size), rim = 0.22 * depth
+        h[i] += d < 1 ? -depth + (depth + rim) * d ** (2 + (1 - c.age)) : rim * Math.max(0, 1 - (d - 1) / 1.1) ** 3
+        if (c.age < 0.12) fresh[i] = Math.max(fresh[i], (1 - d / 2.1) ** 1.4 * (1 - c.age / 0.12))
+      }
+      if (c.r > 25 && y % 32 === 0) yield
     }
+    if (index % 16 === 0) yield
   }
   const out = new Uint8Array(size * size * 4), at = (x: number, y: number) => h[(((y + size) % size) * size) + ((x + size) % size)]
-  for (let y = 0, i = 0; y < size; y++) for (let x = 0; x < size; x++, i++) {
-    const nx = -(at(x + 1, y) - at(x - 1, y)) / 2, ny = (at(x, y + 1) - at(x, y - 1)) / 2, k = 1 / Math.hypot(nx, ny, 1), low = (at(x + 3, y) + at(x - 3, y) + at(x, y + 3) + at(x, y - 3)) / 4 - at(x, y)
-    out[i * 4] = Math.round((nx * k * 0.5 + 0.5) * 255); out[i * 4 + 1] = Math.round((ny * k * 0.5 + 0.5) * 255); out[i * 4 + 2] = Math.max(0, Math.min(255, Math.round(128 + 90 * fresh[i] - low * 26))); out[i * 4 + 3] = 255
+  for (let y = 0, i = 0; y < size; y++) {
+    for (let x = 0; x < size; x++, i++) {
+      const nx = -(at(x + 1, y) - at(x - 1, y)) / 2, ny = (at(x, y + 1) - at(x, y - 1)) / 2, k = 1 / Math.hypot(nx, ny, 1), low = (at(x + 3, y) + at(x - 3, y) + at(x, y + 3) + at(x, y - 3)) / 4 - at(x, y)
+      out[i * 4] = Math.round((nx * k * 0.5 + 0.5) * 255); out[i * 4 + 1] = Math.round((ny * k * 0.5 + 0.5) * 255); out[i * 4 + 2] = Math.max(0, Math.min(255, Math.round(128 + 90 * fresh[i] - low * 26))); out[i * 4 + 3] = 255
+    }
+    if (y % 16 === 15) yield
   }
   const map: CraterMap = Object.assign(new T.DataTexture(out, size, size), { rise: (u: number, v: number) => h[(((Math.floor(v * size) % size) + size) % size) * size + (((Math.floor(u * size) % size) + size) % size)] / size }); map.wrapS = map.wrapT = T.RepeatWrapping; map.magFilter = T.LinearFilter; map.minFilter = T.LinearMipmapLinearFilter; map.generateMipmaps = true; map.anisotropy = 8; map.needsUpdate = true; return map
 }
@@ -111,11 +154,34 @@ export type GroundPatch = { mesh: T.Mesh<T.BufferGeometry, T.ShaderMaterial>; ti
  * `place` puts column, row and height into the scene. `thin` skips map points; `skip` leaves a hole for a finer patch.
  * `repeat`: how often the small craters repeat across and down, how much smaller the second set is, how strong they are.
  */
-export function layGround(tile: Tile, light: GroundLight, map: T.Texture, thin: number, place: (x: number, y: number, h: number, out: T.Vector3) => void, repeat: [number, number, number, number], options: { skip?: (x: number, y: number) => boolean; height?: (x: number, y: number, h: number) => number; tint?: T.Texture; tintBox?: [number, number, number, number]; fine?: T.Texture; /** Share of the tile the fine picture covers: from its west edge, and around its middle. */ finePart?: [number, number]; crisp?: number; edge?: number; /** The west edge does not fade: it lies behind the horizon. */ west?: boolean } = {}): GroundPatch {
-  const nx = Math.floor((tile.w - 1) / thin) + 1, ny = Math.floor((tile.h - 1) / thin) + 1, at = new Float32Array(nx * ny * 3), uv = new Float32Array(nx * ny * 2), p = new T.Vector3(), corners: number[] = []
-  for (let j = 0, k = 0; j < ny; j++) for (let i = 0; i < nx; i++, k++) { const x = tile.west + i * thin * tile.stepX, y = tile.north - j * thin * tile.stepY, h = tile.heights[j * thin * tile.w + i * thin]; place(x, y, options.height ? options.height(x, y, h) : h, p); at.set([p.x, p.y, p.z], k * 3); uv.set([(i * thin + 0.5) / tile.w, (j * thin + 0.5) / tile.h], k * 2) }
-  for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) { if (options.skip?.(tile.west + (i + 0.5) * thin * tile.stepX, tile.north - (j + 0.5) * thin * tile.stepY)) continue; const a = j * nx + i; corners.push(a, a + nx, a + 1, a + 1, a + nx, a + nx + 1) }
-  const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(at, 3)); g.setAttribute('uv', new T.BufferAttribute(uv, 2)); g.setIndex(new T.BufferAttribute(new Uint32Array(corners), 1)); g.computeBoundingSphere()
+export function* layGround(tile: Tile, light: GroundLight, map: T.Texture, thin: number, place: (x: number, y: number, h: number, out: T.Vector3) => void, repeat: [number, number, number, number], options: { skip?: (x: number, y: number) => boolean; height?: (x: number, y: number, h: number) => number; tint?: T.Texture; tintBox?: [number, number, number, number]; fine?: T.Texture; /** Share of the tile the fine picture covers: from its west edge, and around its middle. */ finePart?: [number, number]; crisp?: number; edge?: number; /** The west edge does not fade: it lies behind the horizon. */ west?: boolean } = {}): Generator<void, GroundPatch> {
+  const nx = Math.floor((tile.w - 1) / thin) + 1, ny = Math.floor((tile.h - 1) / thin) + 1
+  const at = new Float32Array(nx * ny * 3), uv = new Float32Array(nx * ny * 2), p = new T.Vector3()
+  const corners = new Uint32Array((nx - 1) * (ny - 1) * 6)
+  for (let j = 0, k = 0; j < ny; j++) {
+    for (let i = 0; i < nx; i++, k++) {
+      const x = tile.west + i * thin * tile.stepX, y = tile.north - j * thin * tile.stepY, h = tile.heights[j * thin * tile.w + i * thin]
+      place(x, y, options.height ? options.height(x, y, h) : h, p)
+      p.toArray(at, k * 3)
+      uv[k * 2] = (i * thin + 0.5) / tile.w
+      uv[k * 2 + 1] = (j * thin + 0.5) / tile.h
+    }
+    if (j % 16 === 15) yield
+  }
+  let count = 0
+  for (let j = 0; j < ny - 1; j++) {
+    for (let i = 0; i < nx - 1; i++) {
+      if (options.skip?.(tile.west + (i + 0.5) * thin * tile.stepX, tile.north - (j + 0.5) * thin * tile.stepY)) continue
+      const a = j * nx + i
+      corners[count++] = a; corners[count++] = a + nx; corners[count++] = a + 1
+      corners[count++] = a + 1; corners[count++] = a + nx; corners[count++] = a + nx + 1
+    }
+    if (j % 32 === 31) yield
+  }
+  const g = new T.BufferGeometry()
+  g.setAttribute('position', new T.BufferAttribute(at, 3)); g.setAttribute('uv', new T.BufferAttribute(uv, 2))
+  g.setIndex(new T.BufferAttribute(corners.subarray(0, count), 1))
+  g.computeBoundingSphere()
   const material = new T.ShaderMaterial({ side: T.DoubleSide, uniforms: { ...light, uMap: { value: map }, uRepeat: { value: new T.Vector4(...repeat) }, uTint: { value: options.tint ?? map }, uTinted: { value: options.tint ? 1 : 0 }, uTintBox: { value: new T.Vector4(...(options.tintBox ?? [0, 0, 1, 1])) }, uFine: { value: options.fine ?? map }, uFineBox: { value: options.fine ? new T.Vector4(0, (1 - (options.finePart?.[1] ?? 1)) / 2, 1 / (options.finePart?.[0] ?? 1), 1 / (options.finePart?.[1] ?? 1)) : new T.Vector4() }, uCrisp: { value: options.crisp ?? 1 }, uEdge: { value: options.edge ?? 0 }, uWest: { value: options.west ? 1 : 0 } }, ...(options.edge ? { ...over, depthTest: true, depthWrite: true } : {}), forceSinglePass: true, vertexShader: standing, fragmentShader: `precision highp float; ${soil}` })
   const mesh = new T.Mesh(g, material)
   // Where the edge fades you could look through one hill at the next. Drawing the depth first leaves only the nearest.

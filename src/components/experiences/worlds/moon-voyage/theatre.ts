@@ -164,7 +164,8 @@ export class Theatre {
     const next = chapters[i + 1]
     if (!next) { this.warm = true; return }
     const upcoming = this.act(next.id)
-    this.warm = upcoming.ready && (upcoming.prime?.() ?? true)
+    const prepared = upcoming.prepare?.(3) ?? upcoming.ready
+    this.warm = prepared && (upcoming.prime?.() ?? true)
   }
 
   onViewChange = () => {}

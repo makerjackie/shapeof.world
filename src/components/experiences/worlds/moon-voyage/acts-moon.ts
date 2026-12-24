@@ -3,7 +3,7 @@ import * as T from 'three'
 import { Near, pose, type Act, type Moment, type Tools } from './act'
 import { assemble, joined, MID } from './acts-earth'
 import { dustSheet, thinFlame } from './fire'
-import { groundLight, heightAt, layGround, lightTile, type GroundLight, type GroundPatch, type Tile } from './ground'
+import { advanceGround, groundLight, heightAt, layGround, lightTile, type CraterMap, type GroundLight, type GroundPatch, type Tile } from './ground'
 import { fly, limits, slopeAt, type Flight, type Pilot } from './lander'
 import { clamp, ease, glide, mix, RAD, vec } from './math'
 import { ejecta, scatter } from './rocks'
@@ -18,15 +18,22 @@ class Strip {
   private light: GroundLight = groundLight()
   private patch: GroundPatch | null = null
   constructor(private t: Tools, private name: 'rise' | 'back', readonly lon: number, private sun: [number, number]) {}
-  get ready() {
-    if (this.patch) return true; const { store } = this.t, data = store.tile(`${this.name}.bin`), tint = store.picture(PICTURES.moon), fine = store.landMap(this.name)
-    if (data && tint && fine) this.lay(data, tint, fine)
+  private building?: Generator<void>
+  prepare(budgetMs: number) {
+    if (this.patch) return true
+    const { store } = this.t, data = store.tile(`${this.name}.bin`), tint = store.picture(PICTURES.moon), fine = store.landMap(this.name)
+    const craters = store.craters(budgetMs)
+    if (data && tint && fine && craters) {
+      this.building ??= this.lay(data, tint, fine, craters)
+      advanceGround(this.building, budgetMs)
+    }
     return !!this.patch
   }
-  private lay(tile: Tile, tint: T.Texture, fine: T.Texture) {
-    const R = 1737.4, l = this.light; l.uCentre.value.set(0, -R, 0); l.uPole.value.set(0, 0, -1); l.uSmall.value = this.t.store.craters; tint.wrapS = T.RepeatWrapping; fine.flipY = false; fine.colorSpace = T.NoColorSpace; fine.anisotropy = 16; fine.minFilter = T.LinearMipmapLinearFilter; fine.needsUpdate = true
+  private *lay(tile: Tile, tint: T.Texture, fine: T.Texture, craters: CraterMap) {
+    const R = 1737.4, l = this.light; l.uCentre.value.set(0, -R, 0); l.uPole.value.set(0, 0, -1); l.uSmall.value = craters; tint.wrapS = T.RepeatWrapping; fine.flipY = false; fine.colorSpace = T.NoColorSpace; fine.anisotropy = 16; fine.minFilter = T.LinearMipmapLinearFilter; fine.needsUpdate = true
     const wide = tile.w * tile.stepX, high = tile.h * tile.stepY, u0 = (this.lon - wide / 2 + 180) / 360, v0 = 0.5 + high / 360
-    this.patch = layGround(tile, l, lightTile(tile, (MOON_M * Math.PI) / 180, ...this.sun), this.t.store.light ? 3 : 2, (x, y, height, out) => { const a = (x - this.lon) * RAD, b = y * RAD, r = R + height / 1000; out.set(r * Math.cos(b) * Math.sin(a), r * Math.cos(b) * Math.cos(a) - R, -r * Math.sin(b)) }, [25, 15.8, 12.7, 0.8], { tint, tintBox: [-u0 / (wide / 360), v0 / (high / 180), wide / 360, -high / 180], fine, finePart: this.name === 'rise' ? [24 / 30, 8 / 15] : [1, 1], edge: 0.12, west: this.name === 'rise' })
+    const map = yield* lightTile(tile, (MOON_M * Math.PI) / 180, ...this.sun)
+    this.patch = yield* layGround(tile, l, map, this.t.store.light ? 3 : 2, (x, y, height, out) => { const a = (x - this.lon) * RAD, b = y * RAD, r = R + height / 1000; out.set(r * Math.cos(b) * Math.sin(a), r * Math.cos(b) * Math.cos(a) - R, -r * Math.sin(b)) }, [25, 15.8, 12.7, 0.8], { tint, tintBox: [-u0 / (wide / 360), v0 / (high / 180), wide / 360, -high / 180], fine, finePart: this.name === 'rise' ? [24 / 30, 8 / 15] : [1, 1], edge: 0.12, west: this.name === 'rise' })
     this.scene.add(this.patch.mesh)
   }
   draw(near: Near, lon: number, lat: number, km: number, sun: T.Vector3) {
@@ -46,7 +53,10 @@ export class MoonAct implements Act {
   private rise: Strip
   private jet = thinFlame([0.62, 0.72, 1], 1.2, 30, 9, 0.9)
   constructor(private t: Tools) { this.near = new Near(12, t.store.light ? 1024 : 2048); this.near.camera.far = 3000; this.near.scene.add(this.jet); this.back = new Strip(t, 'back', 177, [29, 270]); this.rise = new Strip(t, 'rise', 93, [68, 90]) }
-  get ready() { const { store } = this.t; return !!store.rocket && this.maps && this.rise.ready && this.back.ready }
+  get ready() { return this.prepare(12) }
+  prepare(budgetMs: number) {
+    return !!this.t.store.rocket && this.maps && this.rise.prepare(budgetMs) && this.back.prepare(budgetMs)
+  }
   private get maps() { const { store, planets } = this.t, u = planets.uniforms, day = store.picture(PICTURES.day), clouds = store.cloudMap(), moon = store.picture(PICTURES.moon), shape = store.picture(PICTURES.shape); if (day && u.uDay.value !== day) planets.picture('uDay', day); if (clouds && u.uClouds.value !== clouds) planets.picture('uClouds', clouds); if (moon && u.uMoonMap.value !== moon) planets.picture('uMoonMap', moon); if (shape && u.uMoonShape.value !== shape) planets.picture('uMoonShape', shape); return !!moon && !!shape && !!day }
   /** Longitude where the Earth stands this many degrees above the edge of the Moon, seen from this height. */
   private lonFor(get: number, km: number, above: number) { const e = moonAt(get).negate().applyMatrix3(moonTurn(get)).normalize(), dip = Math.acos(1737.4 / (1737.4 + km)) / RAD; let a = 60, b = 170; for (let i = 0; i < 40; i++) { const c = (a + b) / 2, up = Math.asin(clamp(e.x * Math.cos(c * RAD) + e.y * Math.sin(c * RAD), -1, 1)) / RAD + dip; if (up > above) a = c; else b = c } return a }
@@ -143,7 +153,8 @@ export class SiteAct implements Act {
   private wide = new T.Scene()
   private wideCamera = new T.PerspectiveCamera(40, 1, 20, 700000)
   private light = groundLight()
-  private tiles: { site: Tile; near: Tile; plain: Tile } | null = null
+  private tiles: { site: Tile; near: Tile; plain: Tile; craters: CraterMap } | null = null
+  private building?: Generator<void>
   private ship = new T.Group()
   private jet = thinFlame([0.85, 0.86, 1], 0.7, 6, 2.6, 0.2)
   private dust = dustSheet()
@@ -163,31 +174,41 @@ export class SiteAct implements Act {
   constructor(private t: Tools) {
     const { store } = t; this.near = new Near(8, store.light ? 1024 : 2048); this.near.camera.far = 7000; this.near.scene.add(this.ship, this.jet, this.dust.root, this.ring, this.plumb); this.ring.frustumCulled = false; this.ring.renderOrder = 7; this.ring.geometry.setAttribute('position', new T.BufferAttribute(new Float32Array(RING * 6), 3)); this.ring.geometry.setIndex(Array.from({ length: RING }, (_, i) => { const a = i * 2, b = ((i + 1) % RING) * 2; return [a, a + 1, b, b, a + 1, b + 1] }).flat()); this.mask = new T.WebGLRenderTarget(256, 256, { generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter }); this.maskCamera.layers.set(1)
   }
-  get ready() {
-    const { store } = this.t, moon = store.picture(PICTURES.moon), eagle = store.eagle; if (this.tiles) return true
+  get ready() { return this.prepare(12) }
+  prepare(budgetMs: number) {
+    if (this.tiles) return true
+    const { store } = this.t, moon = store.picture(PICTURES.moon), eagle = store.eagle
     const f = store.files, site = store.tile('site', f.site), near = store.tile('near', f.near), plain = store.tile('plain', f.plain)
-    if (site && near && plain && eagle && moon) this.lay(site, near, plain)
+    const craters = store.craters(budgetMs)
+    if (site && near && plain && eagle && moon && craters) {
+      this.building ??= this.lay(site, near, plain, craters)
+      advanceGround(this.building, budgetMs)
+    }
     return !!this.tiles
   }
   /** Height of the land. */
   ground = (x: number, z: number) => { const t = this.tiles; if (!t) return 0; return heightAt(t.site, x, -z) ?? heightAt(t.near, x, -z) ?? heightAt(t.plain, x, -z) ?? 0 }
   rocky = (x: number, z: number) => this.stones.some(s => s.r > 0.75 && Math.hypot(s.x - x, s.z - z) < 4.2 + s.r)
   /** Depth of the small craters that are only painted on, as strong as the paint makes them look. */
-  private dent = (x: number, z: number) => { const t = this.tiles?.site; return t ? this.t.store.craters.rise(((x - t.west) / t.stepX + 0.5) / t.w * (2048 / PATCH), ((t.north + z) / t.stepY + 0.5) / t.h * (1536 / PATCH)) * PATCH * 0.64 : 0 }
+  private dent = (x: number, z: number) => { if (!this.tiles) return 0; const t = this.tiles.site; return this.tiles.craters.rise(((x - t.west) / t.stepX + 0.5) / t.w * (2048 / PATCH), ((t.north + z) / t.stepY + 0.5) / t.h * (1536 / PATCH)) * PATCH * 0.64 }
   /** What would go wrong if the ship came down here. */
   check = (x: number, z: number) => { if (this.rocky(x, z)) return 'rocks' as const; const feet = [[0, 0], [4.7, 0], [-4.7, 0], [0, 4.7], [0, -4.7], [2.4, 0], [-2.4, 0], [0, 2.4], [0, -2.4]].map(([a, b]) => this.dent(x + a, z + b)); return slopeAt(x, z, this.ground) > limits.slope || Math.max(...feet) - Math.min(...feet) > limits.pit ? 'slope' as const : null }
-  private lay(site: Tile, near: Tile, plain: Tile) {
-    const l = this.light, { store } = this.t, R = 1737400, sun: [number, number] = [SITE.sunHeight, SITE.azimuth], az = SITE.azimuth * RAD, el = SITE.sunHeight * RAD; l.uCentre.value.set(0, -R, 0); l.uSmall.value = store.craters; l.uSun.value.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)); l.uShadow.value = this.mask.texture; l.uGain.value = 1
+  private *lay(site: Tile, near: Tile, plain: Tile, craters: CraterMap) {
+    const l = this.light, { store } = this.t, R = 1737400, sun: [number, number] = [SITE.sunHeight, SITE.azimuth], az = SITE.azimuth * RAD, el = SITE.sunHeight * RAD; l.uCentre.value.set(0, -R, 0); l.uSmall.value = craters; l.uSun.value.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)); l.uShadow.value = this.mask.texture; l.uGain.value = 1
     const place = (x: number, y: number, height: number, out: T.Vector3) => { const d = x * x + y * y, k = 1 - d / (6 * R * R); out.set(x * k, height - d / (2 * R), -y * k) }
     const inside = (t: Tile, keep: number) => { const x0 = t.west + keep, x1 = t.west + (t.w - 1) * t.stepX - keep, y1 = t.north - keep, y0 = t.north - (t.h - 1) * t.stepY + keep; return (x: number, y: number) => x > x0 && x < x1 && y > y0 && y < y1 }
     // Where a fine map meets a coarse one, its rim takes the coarse heights so no gap shows.
     const blend = (t: Tile, outer: Tile, width: number) => (x: number, y: number, v: number) => { const d = Math.min(x - t.west, t.west + (t.w - 1) * t.stepX - x, t.north - y, y - (t.north - (t.h - 1) * t.stepY)), k = ease(0, width, d); return k >= 1 ? v : mix(heightAt(outer, x, y) ?? v, v, k) }
     const spacing = 2
-    const a = layGround(site, l, lightTile(site, 1, ...sun), spacing, place, [2048 / PATCH, 1536 / PATCH, 13.7, 0.8], { height: blend(site, near, 90) }), b = layGround(near, l, lightTile(near, 1, ...sun), store.light ? 2 : 1, place, [13.3, 10.7, 12.6, 0.8], { height: blend(near, plain, 2400), skip: inside(site, 90) }), c = layGround(plain, l, lightTile(plain, 1, ...sun), store.light ? 2 : 1, place, [19.1, 6.3, 11.4, 0.8], { skip: inside(near, 2400), edge: 0.06 })
-    this.near.scene.add(a.mesh); this.wide.add(b.mesh, c.mesh); this.tiles = { site, near, plain }
+    const a = yield* layGround(site, l, yield* lightTile(site, 1, ...sun), spacing, place, [2048 / PATCH, 1536 / PATCH, 13.7, 0.8], { height: blend(site, near, 90) })
+    const b = yield* layGround(near, l, yield* lightTile(near, 1, ...sun), store.light ? 2 : 1, place, [13.3, 10.7, 12.6, 0.8], { height: blend(near, plain, 2400), skip: inside(site, 90) })
+    const c = yield* layGround(plain, l, yield* lightTile(plain, 1, ...sun), store.light ? 2 : 1, place, [19.1, 6.3, 11.4, 0.8], { skip: inside(near, 2400), edge: 0.06 })
+    this.near.scene.add(a.mesh); this.wide.add(b.mesh, c.mesh)
     const body = new T.Mesh(store.eagle!, store.ship); body.castShadow = body.receiveShadow = true; body.layers.enable(1); body.rotation.y = Math.PI / 2; this.ship.add(body)
+    yield
     this.stones = ejecta(westCrater, store.light)
     this.rockShade = scatter(this.near.scene, a, spacing, this.stones, l, store.noise)
+    this.tiles = { site, near, plain, craters }
   }
   frame(m: Moment) {
     const { store, planets, bodies, stage } = this.t; if (!this.tiles || !store.eagle) return

@@ -2,7 +2,7 @@
 import * as T from 'three'
 import { cabin } from './eagle'
 import { billows, Flame, grain } from './fire'
-import { openTile, smallCraters } from './ground'
+import { advanceGround, openTile, smallCraters, type CraterMap } from './ground'
 import { foldLegs, openEagle, shipMaterial } from './kit'
 import { clamp, RAD, vec } from './math'
 import type { Bodies, Planets } from './planets'
@@ -31,6 +31,8 @@ export type Moment = {
 export interface Act {
   /** Everything needed for the first picture has arrived. */
   readonly ready: boolean
+  /** Build expensive terrain in small steps while another scene is on screen. */
+  prepare?(budgetMs: number): boolean
   /** Optional background work between frames. A direct seek can skip it. */
   prime?(): boolean
   frame(m: Moment): void
@@ -112,7 +114,17 @@ export class Store {
   get rocket(): Rocket | undefined { const e = this.eagle; return e && this.once('rocket', () => buildRocket(this.ship, e, this.folded!, false)) }
   get openRocket(): Rocket | undefined { const e = this.eagle; return e && this.once('open', () => buildRocket(this.ship, e, this.folded!, true)) }
   get puffs() { return this.once('puffs', () => billows(this.stage.gl, this.noise, this.light)) }
-  get craters() { return this.once('craters', () => smallCraters(this.light ? 512 : 1024)) }
+  // Orbit, historical landing and manual flight share one seeded height field.
+  // A seek can resume it even if the scene that started it is no longer active.
+  private cratering?: ReturnType<typeof smallCraters>
+  craters(budgetMs: number) {
+    const made = this.kept.get('craters') as CraterMap | undefined
+    if (made) return made
+    this.cratering ??= smallCraters(this.light ? 512 : 1024)
+    const map = advanceGround(this.cratering, budgetMs)
+    if (map) { this.kept.set('craters', map); this.cratering = undefined }
+    return map
+  }
   get flame() { return this.once('flame', () => new Flame(this.noise, this.light)) }
   /** Reflections for shiny parts: what is above, at the horizon and below. */
   surroundings(key: string, sky: [number, number, number], edge: [number, number, number], ground: [number, number, number], sun?: T.Vector3) {
