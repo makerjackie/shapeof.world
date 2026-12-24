@@ -33,10 +33,9 @@ function analyticHarmonics(kind: Exclude<WaveKind, 'custom'>, terms: number): Ar
     } else if (kind === 'sawtooth') {
       out.push({ freq: n, amp: (2 / (Math.PI * n)) * (n % 2 === 0 ? -1 : 1), phase: 0 })
     } else {
-      // triangle：余弦级数，奇次项，±8/(π²n²)
+      // triangle：从谷底开始的余弦级数，奇次项，全部 −8/(π²n²)，与 targetValue 一致
       if (n % 2 === 0) continue
-      const sign = ((n - 1) / 2) % 2 === 0 ? 1 : -1
-      out.push({ freq: n, amp: (sign * 8) / (Math.PI * Math.PI * n * n), phase: Math.PI / 2 })
+      out.push({ freq: n, amp: -8 / (Math.PI * Math.PI * n * n), phase: Math.PI / 2 })
     }
   }
   return out
@@ -45,7 +44,8 @@ function analyticHarmonics(kind: Exclude<WaveKind, 'custom'>, terms: number): Ar
 function targetValue(kind: Exclude<WaveKind, 'custom'>, x: number) {
   const p = ((x % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2)
   if (kind === 'square') return p < Math.PI ? 1 : -1
-  if (kind === 'sawtooth') return p / Math.PI - 1
+  // Σ (−1)ⁿ⁺¹·2/(πn)·sin(nx) = x/π on (−π, π): the drop sits at π
+  if (kind === 'sawtooth') return p < Math.PI ? p / Math.PI : p / Math.PI - 2
   // triangle
   return p < Math.PI ? (2 / Math.PI) * p - 1 : 3 - (2 / Math.PI) * p
 }
@@ -304,18 +304,20 @@ export function Fourier({ controls }: { controls: ExperienceControls }) {
       // 吉布斯过冲标注（有跳变且项数较高时）
       const isDiscontinuous = st.kind === 'square' || st.kind === 'sawtooth'
       if (isDiscontinuous && st.terms >= 8) {
-        const jumpPhases = st.kind === 'square' ? [0, Math.PI] : [0]
+        // The first overshoot peaks π/2N past a jump for the square wave, π/(N+1) before it for the sawtooth.
+        const near = Math.PI / (2 * st.terms)
+        const peaks = st.kind === 'square' ? [near, Math.PI - near] : [Math.PI - Math.PI / (st.terms + 1)]
         ctx.fillStyle = RED
         ctx.font = '12px sans-serif'
-        for (const jp of jumpPhases) {
-          const px = waveLeft + ((jp + 0.06) / (Math.PI * 2)) * waveWidth
-          const over = waveMidY - 1.09 * waveAmpPx * (st.kind === 'square' ? 1 : 0.98)
+        for (const peak of peaks) {
+          const px = waveLeft + (peak / (Math.PI * 2)) * waveWidth
+          const over = waveMidY - 1.18 * waveAmpPx
           ctx.beginPath()
           ctx.arc(px, over, 3, 0, Math.PI * 2)
           ctx.fill()
         }
         const labelPx = waveLeft + 0.04 * waveWidth
-        ctx.fillText(tx('吉布斯过冲 ≈9%（再多项也不会消失）'), labelPx, waveMidY - 1.18 * waveAmpPx)
+        ctx.fillText(tx('吉布斯过冲 ≈9%（再多项也不会消失）'), labelPx, waveMidY - 1.18 * waveAmpPx - 9)
       }
 
       // 高度标注：两侧同一条基线的含义
@@ -323,7 +325,7 @@ export function Fourier({ controls }: { controls: ExperienceControls }) {
       ctx.font = '12px sans-serif'
       // The readings stand at the left edge, so the note stands under the middle of the circle.
       if (!mobile) ctx.textAlign = 'center'
-      ctx.fillText(tx('圆链末端的高度'), mobile ? cycX - baseR * 1.6 : cycX, cycY + baseR * 1.75 + 16)
+      ctx.fillText(tx('圆链末端的高度'), mobile ? cycX - baseR * 1.6 : cycX, cycY + baseR * (mobile ? 1.45 : 1.75) + 16)
       ctx.textAlign = 'left'
       ctx.fillText(tx('= 波形前沿的高度'), waveLeft + 10, waveMidY + (mobile ? 90 : baseR * 1.75 + 16))
 
@@ -392,32 +394,51 @@ export function Fourier({ controls }: { controls: ExperienceControls }) {
     { id: 'custom', label: '手绘' },
   ]
 
+  const growTimer = useRef(0)
+  const growTerms = (from: number, to: number) => {
+    window.clearInterval(growTimer.current)
+    setTerms(from)
+    let next = from
+    if (to > from) growTimer.current = window.setInterval(() => {
+      next += 1
+      setTerms(next)
+      if (next >= to) window.clearInterval(growTimer.current)
+    }, 420)
+  }
+  useEffect(() => () => window.clearInterval(growTimer.current), [])
+
   const guideSteps: Array<GuideStep> = [
     {
       title: '一个圆，只能画出正弦',
       body: '左边的圆链首尾相接，末端的光点描出右边的波。现在只有 1 个圆在转，所以波形是一条正弦。',
       action: () => {
+        growTerms(1, 1)
         setKind('square')
-        setTerms(1)
         setPlaying(true)
       },
     },
     {
       title: '加圆，长出棱角',
-      body: '拖动「谐波项数」加到 12 左右——看方波的平顶和棱角怎样从一堆圆里长出来。',
-
+      body: '圆一个个加上去，加到 12 个。方波的平顶和棱角，就从这一串圆里长出来。',
+      action: () => {
+        setKind('square')
+        growTerms(1, 12)
+      },
     },
     {
       title: '换一种波形',
-      body: '锯齿波、三角波都可以——或者点「手绘」，直接画一条你自己的曲线让它现场分解。',
-
+      body: '这是锯齿波，同样只用圆。看完故事点「手绘」，画一条你自己的曲线，它也能拆成圆。',
+      action: () => {
+        setKind('sawtooth')
+        growTerms(1, 12)
+      },
     },
     {
       title: '误差与过冲',
       body: '项数越多误差越小；但跳变处约 9% 的红色过冲（吉布斯现象）永远不会消失。点「为什么」看完整解释。',
       action: () => {
+        growTerms(24, 24)
         setKind('square')
-        setTerms(24)
       },
     },
   ]

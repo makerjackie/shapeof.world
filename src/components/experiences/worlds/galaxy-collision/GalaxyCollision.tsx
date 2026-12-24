@@ -210,7 +210,17 @@ type SceneProps = {
   dragRef: { current: { azi: number; elev: number; distScale: number; userAngle: boolean } }
 }
 
-function framingFor(key: Exclude<FramingKey, 'auto'>, rt: SimRuntime, sepAzi: number) {
+/** A tall screen is a third as wide: look along the line between the galaxies so they stack, and step back. */
+function framingFor(key: Exclude<FramingKey, 'auto'>, rt: SimRuntime, sepAzi: number, tall: boolean) {
+  const f = wideFraming(key, rt, sepAzi)
+  if (!tall) return f
+  if (key === 'approach') return { ...f, ty: f.ty + 0.9, dist: 13, elev: 0.3, azi: sepAzi + 2.96 }
+  if (key === 'wide') return { ...f, dist: f.dist * 1.25, azi: sepAzi + 2.7 }
+  if (key === 'contact') return { ...f, dist: 6.4, elev: 0.4, azi: sepAzi + 2.5 }
+  return { ...f, dist: f.dist * 1.55 }
+}
+
+function wideFraming(key: Exclude<FramingKey, 'auto'>, rt: SimRuntime, sepAzi: number) {
   const c = centersAt(rt.track, rt.t)
   const bx = (c.x1 + c.x2) * 0.5
   const by = (c.y1 + c.y2) * 0.5
@@ -523,7 +533,7 @@ function Scene({ rtRef, view, onSample, reducedMotion, dragRef }: SceneProps) {
     else if (runtime.t >= track.tMerge - 8) key = 'remnant'
     else if (c.sep > 16) key = 'approach'
     else key = 'wide'
-    const want = framingFor(key, runtime, sepAzi)
+    const want = framingFor(key, runtime, sepAzi, state.size.width < state.size.height * 0.8)
     const drag = dragRef.current
     if (!cam.current.ready) {
       cam.current.azi = want.azi + drag.azi
