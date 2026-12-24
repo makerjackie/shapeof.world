@@ -10,6 +10,7 @@ export const worldKeywords: Readonly<Record<string, string>> = {
   'butterfly-effect': '混沌 洛伦兹 蝴蝶 天气预报 初始条件 数学 微分方程 | chaos Lorenz butterfly weather forecast initial conditions math differential equations',
   'cafe-terrace': '梵高 凡高 油画 名画 绘画 艺术 美术 露天咖啡馆 夜晚的咖啡馆 | van Gogh painting art cafe terrace at night Arles',
   campfire: '火 火焰 篝火 燃烧 烟 温度 热 化学反应 氧气 柴 初中化学 | fire flame burning combustion smoke soot temperature heat chemistry chemical reaction oxygen wood',
+  'cell-machines': '细胞 驱动蛋白 马达蛋白 分子马达 分子机器 蛋白质 微管 囊泡 ATP 核糖体 信使 RNA mRNA DNA 双螺旋 基因 密码子 氨基酸 翻译 转录 DNA 复制 细胞核 线粒体 神经 基因突变 生物 初中生物 高中生物 | cell kinesin motor protein molecular machine protein microtubule vesicle ATP ribosome messenger RNA mRNA DNA double helix gene codon amino acid translation transcription replication nucleus mitochondria nerve axon mutation biology',
   'cnn-vision': '人工智能 AI 机器学习 深度学习 神经网络 卷积 图像识别 计算机视觉 手写数字 | AI artificial intelligence machine learning deep learning neural network convolution image recognition computer vision MNIST handwriting',
   'complex-mapping': '函数 复数 虚数 指数函数 欧拉公式 复变函数 曲面 数学 高等数学 | function complex numbers imaginary number exponential Euler surface math mathematics',
   'cow-anatomy': '牛 牛肉 动物 解剖 骨头 骨骼 肌肉 食物 部位 | cow cattle beef animal anatomy bones muscle food cuts of meat',

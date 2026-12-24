@@ -60,7 +60,7 @@ export class Factory implements Place {
     this.ready = true; void (null as unknown as Part)
   }
   aim(_: Live, { tall, width, height }: Frame): View {
-    const low = height < 520 && !tall; if (tall) return { yaw: 0.05, pitch: 0.14, far: 62, at: [0, 1.5, -1], fov: 48, x: 0, y: 0.17 }
+    const low = height < 520 && !tall; if (tall) return { yaw: 0.05, pitch: 0.14, far: 80, at: [0, 1.5, -1], fov: 48, x: 0, y: -0.045 }
     return { yaw: 0.06, pitch: 0.13, far: low ? 40 : 38, at: [0, 2, -1], fov: 46, x: low ? 0.02 : width / height > 1.9 ? 0.06 : 0.04, y: -0.02 }
   }
   /** What the ribosome is reading now, with the changed word in place. */

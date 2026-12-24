@@ -72,9 +72,9 @@ export class Copier implements Place {
   private seat: (g: T.Group, path: Path, s: number, turned: boolean) => void = () => {}
   aim(live: Live, { tall, height }: Frame): View {
     const low = height < 520 && !tall
-    if (live.copy === 'short') return { yaw: 0.02, pitch: 0.1, far: tall ? 54 : low ? 38 : 36, at: [tall ? 1 : -1, 4, 1], fov: 46, x: tall ? 0 : 0.08, y: tall ? 0.02 : 0 }
+    if (live.copy === 'short') return { yaw: 0.02, pitch: 0.1, far: tall ? 54 : low ? 38 : 36, at: [tall ? 1 : -1, 4, 1], fov: 46, x: tall ? 0 : 0.08, y: tall ? 0.1 : 0 }
     if (this.hand) { const p = this.leader.position; return { yaw: 0.06, pitch: 0.06, far: tall ? 15 : 11.5, at: [p.x + 0.8, p.y + 0.2, p.z], fov: 46, x: tall ? 0 : 0.03, y: tall ? 0.08 : 0.04 } }
-    return { yaw: 0.03, pitch: 0.08, far: tall ? 84 : low ? 60 : 58, at: [tall ? -7 : -11, tall ? 0.5 : 2.6, 2], fov: 46, x: tall ? 0 : 0.07, y: tall ? 0.02 : 0 }
+    return { yaw: 0.03, pitch: 0.08, far: tall ? 84 : low ? 60 : 58, at: [tall ? -7 : -11, tall ? 0.5 : 2.6, 2], fov: 46, x: tall ? 0 : 0.07, y: tall ? 0.05 : 0 }
   }
   /** The letter on the old strand that waits for its partner. */
   get waiting() { return plan(Math.floor(this.aimed) - Math.round(this.site / RISE)) }

@@ -147,10 +147,7 @@ export function CellMachines({ controls }: { controls: ExperienceControls }) {
           {far === 'you' && <Action icon={Footprints} onClick={() => enter('walk')}>{tx('回去看它走路')}</Action>}
         </WorldTitle>
         <Tabs label={tx('拉到多远')} value={far} onChange={to => change({ far: to })} tabs={[{ id: 'cell', label: tx('一个细胞') }, { id: 'nerve', label: tx('一根神经') }, { id: 'you', label: tx('你') }]} />
-        {far === 'you' && <>
-          <Readout className="cm-count" rows={[[tx(hour < 0 ? '现在' : '到'), clock], [tx('今天用掉了'), `${tx('体重的')} ${Math.round(at / 24 * 100)}%`]]} />
-          <Transport label={tx('一天里的时刻')} value={at} min={0} max={24} step={0.25} onChange={h => change({ hour: h })} start={tx('零点')} end={tx('半夜')} readout={clock} />
-        </>}
+        {far === 'you' && <Transport label={tx('一天里的时刻')} value={at} min={0} max={24} step={0.25} onChange={h => change({ hour: h })} start={tx(hour < 0 ? '现在' : '到')} end={clock} readout={`${tx('体重的')} ${Math.round(at / 24 * 100)}%`} />}
       </>
     )
   }

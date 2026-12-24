@@ -36,3 +36,9 @@
   .cm-pick { right: 4cqw; left: 4cqw; bottom: calc(var(--wk-rail) + 84px); justify-content: space-between; padding: 10px 12px; transform: none; } .wk .cm-pick button { flex: 1; width: auto; } .cm-pick p { font-size: 13px; }
   .wk:has(.cm-word) .cm-count { display: none; }
 }
+/* Phones held sideways. */
+@container (max-height: 510px) and (orientation: landscape) {
+  .wk .cm-count { bottom: calc(var(--wk-rail) + 2px); max-width: 24cqw; }
+  .cm-word { top: calc(var(--wk-top) + 2px); grid-template-columns: repeat(3, 40px); gap: 6px; padding: 9px 12px; transform: none; } .cm-word small { display: none; } .wk .cm-letters button { height: 27px; font-size: 14px; }
+  .cm-pick { bottom: calc(var(--wk-rail) + 60px); padding: 7px 8px 7px 14px; } .wk .cm-pick button { height: 38px; }
+}

@@ -22,7 +22,7 @@ export class Whole implements Place {
   private shown: 'cell' | 'person' | null = null; private bin: { dispose(): void }[] = []; private gone = false
   private cell = new T.Group(); private person = new T.Group(); private twin = new T.Group(); private stage = new T.Group(); private made = { cell: false, person: false }
   private riders: { line: number; at: number; pace: number; off: T.Vector3 }[] = []; private tracks: T.Vector3[][] = []; private cargo!: ReturnType<typeof many>; private grain = { uFill: { value: 0 }, uPour: { value: 0 }, uFar: { value: 1 } }
-  private nerve: T.Vector3[] = []; private runners!: ReturnType<typeof many>; private runner!: T.Mesh; private turned = 0.6
+  private heights: number[] = []; private level = { value: 0 }; private nerve: T.Vector3[] = []; private runners!: ReturnType<typeof many>; private runner!: T.Mesh; private turned = 0.6
   constructor(private url: string, private frame: Frame, live: Live) { this.stage.add(this.person, this.twin); void this.build(live) }
 
   private paint(tones: readonly string[], id: number, more: { attrs?: string; head?: string; place?: string; dye?: string; uniforms?: Record<string, T.IUniform>; extra?: Partial<T.ShaderMaterialParameters> } = {}) {
@@ -79,14 +79,16 @@ export class Whole implements Place {
   private async buildPerson() {
     const { small } = this.frame, rest = () => new Promise(r => setTimeout(r)), parts = await unpack(this.url); if (this.gone) return
     const [body] = parts.get('body')!, s = bare(); skin(body.points, { step: small ? 0.12 : 0.085, blur: 0.17, level: 1.45 }, s); this.put(this.person, geometry(s), this.paint(['#f4e4c6'], 1)); await rest(); if (this.gone) return
-    const lines: Line[] = [...parts.get('nerve')!].map(p => ({ points: even(Array.from({ length: p.count }, (_, i) => new T.Vector3(p.points[i * 3], p.points[i * 3 + 1], p.points[i * 3 + 2])), p.name === 'brain' ? (small ? 500 : 1100) : Math.max(6, Math.round(p.count * 1.8))), thick: (p.thick as number) * (p.name === 'long-l' ? 0.9 : 0.62), tone: p.name === 'long-l' ? 1 : p.name === 'brain' ? 2 : 0 }))
-    const through = { depthTest: false }; this.put(this.person, tubes(lines, 6), this.paint(['#e8a15c', '#ea3f2a', '#ee8a4e'], 2, { extra: through }), 1)
+    const lines: Line[] = [...parts.get('nerve')!].map(p => ({ points: even(Array.from({ length: p.count }, (_, i) => new T.Vector3(p.points[i * 3], p.points[i * 3 + 1], p.points[i * 3 + 2])), p.name === 'brain' ? (small ? 500 : 1100) : Math.max(6, Math.round(p.count * 1.8))), thick: (p.thick as number) * (p.name === 'long-l' ? 0.95 : p.name === 'brain' ? 0.62 : 0.8), tone: p.name === 'long-l' ? 1 : p.name === 'brain' ? 2 : 0 }))
+    const through = { depthTest: false }; this.put(this.person, tubes(lines, 6), this.paint(['#ffae4d', '#f2402a', '#ff9a58'], 2, { dye: 'col = uTones[int(vTone)]; matt = 1.;', extra: through }), 1)
     this.nerve = lines.find(l => l.tone === 1)!.points; this.runners = many(this.keep(ball(2)), 15); this.runners.spot.setUsage(T.DynamicDrawUsage); for (let i = 0; i < 15; i++) { const h = rgb(i % 4 === 3 ? '#fff4d6' : '#ffc53d'); this.runners.hue.setXYZW(i, h.r, h.g, h.b, i) }
     this.runner = this.put(this.person, this.runners.g, this.paint(['#fff'], 0, { attrs: 'in vec4 iSpot, iHue;', place: 'at = iSpot.xyz + at * iSpot.w; vHue.rgb = iHue.rgb; vMoves = 0.; vId = 20. + iHue.w;', dye: 'col = vHue.rgb;', extra: through }), 2)
     // ---- the same shape, poured out of ATP from the feet up
-    const each = small ? 1 : 3, random = rolls(5), total = body.count * each, dots: { x: number; y: number; z: number }[] = []; for (let i = 0; i < total; i++) { const k = Math.floor(i / each) * 3; dots.push({ x: body.points[k] + (random() - 0.5) * 0.2, y: Math.max(0.05, body.points[k + 1] + (random() - 0.5) * 0.2), z: body.points[k + 2] + (random() - 0.5) * 0.2 }) }
+    const each = small ? 1 : 2, random = rolls(5), total = body.count * each, dots: { x: number; y: number; z: number }[] = []; for (let i = 0; i < total; i++) { const k = Math.floor(i / each) * 3; dots.push({ x: body.points[k] + (random() - 0.5) * 0.2, y: Math.max(0.05, body.points[k + 1] + (random() - 0.5) * 0.2), z: body.points[k + 2] + (random() - 0.5) * 0.2 }) }
     dots.sort((a, b) => a.y - b.y); const grains = many(this.keep(ball(small ? 1 : 1)), total); dots.forEach((d, i) => { grains.spot.setXYZW(i, d.x, d.y, d.z, (i + random() * 40) / total); const h = rgb(['#fff07a', '#ffe14a', '#ffd23a', '#fff6b8'][Math.floor(random() * 3.4)]); grains.hue.setXYZW(i, h.r, h.g, h.b, i) })
-    this.put(this.twin, grains.g, this.paint(['#fff'], 0, { attrs: 'in vec4 iSpot, iHue;', head: 'uniform float uFill, uPour, uFar;', uniforms: this.grain, place: `float s = clamp((uFill - iSpot.w) / max(uPour, 1e-4) + 1., 0., 1.), k = 1. - s; float size = iSpot.w > uFill + uPour ? 0. : ${small ? '.135' : '.1'} * (.8 + .4 * hash1(iHue.w)); at = iSpot.xyz + at * size + vec3(sin(iHue.w) * k * .5, k * k * 9., cos(iHue.w * 2.) * k * .5); vHue.rgb = iHue.rgb; vMoves = 0.; vId = 60. + mod(iHue.w, 1900.);`, dye: 'col = vHue.rgb;' }))
+    this.put(this.twin, grains.g, this.paint(['#fff'], 0, { attrs: 'in vec4 iSpot, iHue;', head: 'uniform float uFill, uPour, uFar;', uniforms: this.grain, place: `float s = clamp((uFill - iSpot.w) / max(uPour, 1e-4) + 1., 0., 1.), k = 1. - s; float size = iSpot.w > uFill + uPour ? 0. : ${small ? '.135' : '.112'} * (.8 + .4 * hash1(iHue.w)); at = iSpot.xyz + at * size + vec3(sin(iHue.w) * k * .5, k * k * 9., cos(iHue.w * 2.) * k * .5); vHue.rgb = iHue.rgb; vMoves = 0.; vId = 60. + mod(iHue.w, 1900.);`, dye: 'col = vHue.rgb;' }))
+    // What is still to come stands there as an empty outline.
+    this.heights = dots.map(d => d.y); this.put(this.twin, geometry(s), this.paint(['#8fcfca'], 4, { uniforms: { uLevel: this.level }, head: 'uniform float uLevel;', place: 'vId = 4.; vMoves = 0.; vOwn = position;', dye: 'if (vOwn.y < uLevel) discard; col = uTones[0]; matt = 1.;', extra: { side: T.DoubleSide } }))
     // ---- the ground they walk on, with a soft shadow under each
     const floor = new T.CircleGeometry(520, 48); floor.rotateX(-Math.PI / 2); floor.deleteAttribute('uv'); floor.setAttribute('aMark', new T.BufferAttribute(new Uint8Array(floor.getAttribute('position').count * 4).fill(255).map((v, i) => i % 4 ? 0 : v), 4))
     this.put(this.stage, floor, this.paint(['#3c8b9c'], 3, { uniforms: { uOne: { value: this.person.position }, uTwo: { value: this.twin.position }, uFill: this.grain.uFill }, head: 'uniform vec3 uOne, uTwo; uniform float uFill;', dye: 'float a = exp(-dot((vAt - uOne).xz * vec2(1., 1.1), (vAt - uOne).xz * vec2(1., 1.1)) / 130.), b = exp(-dot((vAt - uTwo).xz * vec2(1., 1.1), (vAt - uTwo).xz * vec2(1., 1.1)) / 130.) * smoothstep(0., .1, uFill); col = uTones[0] * (1. - .42 * max(a, b)); matt = 1.;' }))
@@ -95,16 +97,16 @@ export class Whole implements Place {
 
   aim(live: Live, { tall, width, height }: Frame): View {
     const low = height < 520 && !tall, wide = width / height
-    if (this.shown === 'cell') return { yaw: 0.1, pitch: 0.06, far: tall ? 124 : low ? 78 : 71, at: [0, 0, -2], fov: 42, x: tall ? 0 : wide > 1.5 ? 0.12 : 0.08, y: tall ? 0.05 : 0 }
+    if (this.shown === 'cell') return { yaw: 0.1, pitch: 0.06, far: tall ? 124 : low ? 78 : 71, at: [0, 0, -2], fov: 42, x: tall ? 0 : wide > 1.5 ? 0.12 : 0.08, y: tall ? 0.08 : -0.02 }
     const near = live.far === 'nerve', x = this.person.position.x
-    if (near) return { yaw: tall ? 0.12 : 0.05, pitch: 0.05, far: tall ? 92 : low ? 72 : 60, at: [x + 1, tall ? 19 : 17, 0], fov: 40, x: tall ? 0 : 0.12, y: tall ? 0.02 : 0 }
-    return { yaw: 0.02, pitch: 0.07, far: tall ? 162 : low ? 122 : 106, at: [0, tall ? 34 : 23.5, 0], fov: 40, x: tall ? 0 : 0.12, y: 0 }
+    if (near) return { yaw: tall ? 0.12 : 0.05, pitch: 0.05, far: tall ? 138 : low ? 72 : 60, at: [x + 1, tall ? 37 : 17, 0], fov: 40, x: tall ? 0 : 0.12, y: 0 }
+    return { yaw: 0.02, pitch: 0.07, far: tall ? 162 : low ? 150 : 111, at: [0, tall ? 34 : low ? 24.5 : 26, 0], fov: 40, x: tall ? 0 : 0.12, y: 0 }
   }
   step(dt: number, time: number, live: Live, _camera: T.PerspectiveCamera, frame: Frame) {
     const want = live.far === 'cell' ? 'cell' : 'person', quick = live.still ? 99 : 1
     if (this.shown === null) { this.shown = want; this.moved = true }
     if (this.shown !== want) { this.seen = Math.max(0, this.seen - dt * 3 * quick); if (this.seen === 0 && this.made[want]) { this.shown = want; this.moved = true } } else this.seen = Math.min(1, this.seen + dt * 1.8 * quick)
-    this.cell.visible = this.shown === 'cell'; this.stage.visible = this.shown === 'person'; this.air = this.shown === 'cell' ? airs.tissue : airs.you
+    this.cell.visible = this.shown === 'cell'; this.stage.visible = this.shown === 'person'; const plain = this.shown === 'cell' ? airs.tissue : airs.you; this.air = frame.tall ? { ...plain, from: plain.from + 55 } : plain
     light.uShadow.value.set(0, 1e4, 0, 1); light.uScroll.value = 0
     if (this.shown === 'cell') {
       const { spot } = this.cargo, v = new T.Vector3()
@@ -112,7 +114,7 @@ export class Whole implements Place {
     }
     const you = live.far === 'you', gap = frame.tall ? 11.5 : 14.5; this.turned = mix(this.turned, frame.tall ? (you ? 0.5 : 0.95) : you ? 0.72 : 1.05, live.still ? 1 : 1 - Math.exp(-dt * 2.4)); this.person.rotation.y = this.twin.rotation.y = this.turned; this.person.position.x = -gap; this.twin.position.x = gap; this.twin.visible = you || this.poured > 0.002
     const hour = live.hour < 0 ? now() : live.hour, target = you ? hour / 24 : 0, old = this.poured; this.poured = live.still ? target : mix(old, target, 1 - Math.exp(-dt * (you ? 1.5 : 5))); if (Math.abs(target - this.poured) < 4e-4) this.poured = target
-    this.grain.uFill.value = this.poured; this.grain.uPour.value = mix(this.grain.uPour.value, clamp(Math.abs(this.poured - old) / Math.max(dt, 1e-3) * 0.5, 0, 0.09), 1 - Math.exp(-dt * 8)); if (this.poured === target && this.grain.uPour.value < 2e-3) this.grain.uPour.value = 0
+    this.level.value = this.poured >= 1 ? 99 : this.heights[Math.floor(this.poured * this.heights.length)] ?? 0; this.grain.uFill.value = this.poured; this.grain.uPour.value = mix(this.grain.uPour.value, clamp(Math.abs(this.poured - old) / Math.max(dt, 1e-3) * 0.5, 0, 0.09), 1 - Math.exp(-dt * 8)); if (this.poured === target && this.grain.uPour.value < 2e-3) this.grain.uPour.value = 0
     const { spot } = this.runners, n = spot.count, line = this.nerve, v = new T.Vector3(); this.runner.visible = true
     for (let i = 0; i < n; i++) { const back = i % 4 === 3, t = ((i / n + time * 0.035 * (back ? -0.8 : 1)) % 1 + 1) % 1, f = t * (line.length - 1.001), k = Math.floor(f); v.copy(line[k]).lerp(line[k + 1], f - k); spot.setXYZW(i, v.x, v.y, v.z, (you ? 0.15 : 0.17) * Math.min(1, t * 14, (1 - t) * 14)) } spot.needsUpdate = true
   }
