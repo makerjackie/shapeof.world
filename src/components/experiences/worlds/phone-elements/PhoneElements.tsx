@@ -112,7 +112,7 @@ export function PhoneElements({ controls }: { controls: ExperienceControls }) {
           {ui.gone ? <Action icon={ArrowUUpLeft} onClick={() => { auto.current = 0; change({ gone: false }) }}>{tx('放回去')}</Action> : <Action primary icon={HandGrabbing} onClick={() => { auto.current = 0; change({ gone: true }) }}>{english ? `Take out the ${tx(p.name).toLowerCase()}` : `抽走${p.name}`}</Action>}
           {ui.gone && <Action primary icon={ArrowRight} onClick={() => take(next)}>{english ? `Next: ${tx(pulls[next].name).toLowerCase()}` : `下一种：${pulls[next].name}`}</Action>}
         </WorldTitle>
-        {mark('lump', <><b>{p.symbol}</b><span>{tx(p.name)}<small>{p.much ? tx(p.much) : tx('极少一点')}</small></span></>, 'is-lump')}
+        {mark('lump', <><b>{p.symbol}</b><span>{tx(p.name)}<small>{p.much ? <>{tx(p.much)}<br />{tx('按真实大小画')}</> : tx('只有极少一点')}</small></span></>, 'is-lump')}
       </>
     )
   }

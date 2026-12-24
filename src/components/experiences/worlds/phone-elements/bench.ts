@@ -9,7 +9,7 @@ export const SLAB = new T.Vector3(0, 3, 190)
 /** Colour, roughness, metal. */
 const LOOK: Record<Stuff, [string, number, number]> = {
   glass: ['#9fdccb', 0.03, 0], aluminium: ['#dfe1e4', 0.30, 1], plastic: ['#26282c', 0.38, 0], copper: ['#ec8a58', 0.22, 1], cobalt: ['#8f9cb8', 0.30, 1], iron: ['#a19c96', 0.40, 1], graphite: ['#34363b', 0.42, 0.55], zinc: ['#a9b6c2', 0.38, 1], nickel: ['#d8cdb2', 0.22, 1], lithium: ['#c9c9cd', 0.44, 1],
-  chromium: ['#dbe4ee', 0.09, 1], silicon: ['#6d7890', 0.16, 0.9], tin: ['#ecebe6', 0.26, 1], magnesium: ['#c4c4c0', 0.42, 1], rare: ['#cfc6ae', 0.34, 1], silver: ['#fbf8f0', 0.12, 1], gallium: ['#cdd6e2', 0.06, 1], germanium: ['#9a9ca3', 0.18, 1], indium: ['#dde2ea', 0.16, 1], tantalum: ['#8b93a2', 0.26, 1], palladium: ['#d9d5cc', 0.2, 1], gold: ['#ffbe3d', 0.17, 1],
+  chromium: ['#dbe4ee', 0.09, 1], silicon: ['#6d7890', 0.16, 0.9], tin: ['#ecebe6', 0.26, 1], magnesium: ['#c4c4c0', 0.42, 1], rare: ['#cfc6ae', 0.34, 1], silver: ['#fbf8f0', 0.12, 1], gallium: ['#cdd6e2', 0.06, 1], germanium: ['#9a9ca3', 0.18, 1], indium: ['#dde2ea', 0.16, 1], tantalum: ['#8b93a2', 0.26, 1], palladium: ['#d9d5cc', 0.2, 1], gold: ['#ffb02e', 0.19, 1],
 }
 const PIECE = 0.1, rand = (n: number) => { const s = Math.sin(n * 91.7 + 4.3) * 43758.5453; return s - Math.floor(s) }
 /** A rounded lump, as metal looks when a drop of it sets. */

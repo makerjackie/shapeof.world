@@ -134,12 +134,12 @@ export class Theatre {
     }
     if (l.mode === 'pull') {
       const single = l.pull === 'in' || l.pull === 'ir' || l.pull === 'k', yaw = single ? 0.16 : 0.10
-      if (l.pull === 'sn') return { x: narrow ? 3.4 : 2.0, y: 24 + (narrow ? 0.8 : 2.0), z: 0, yaw: 0, pitch: 0.012, reach: (narrow ? fit(6.4) : 8.4) / h.zoom, sx: narrow ? 0 : 0.085, sy: narrow ? 0.09 : 0.03, rx: 0, ry: 24, rz: 0, ryaw: yaw + h.yaw, rpitch: -0.03 + h.pitch, book: 1 }
+      if (l.pull === 'sn') return { x: narrow ? 3.4 : 0.5, y: 24 + (narrow ? 0.8 : 2.0), z: 0, yaw: 0, pitch: 0.012, reach: (narrow ? fit(6.4) : 8.4) / h.zoom, sx: narrow ? 0 : 0.085, sy: narrow ? 0.09 : 0.03, rx: 0, ry: 24, rz: 0, ryaw: yaw + h.yaw, rpitch: -0.03 + h.pitch, book: 1 }
       return { x: 0, y: 24, z: 0, yaw: 0, pitch: 0.012, reach: (narrow ? fit(single ? 7.2 : 8.6) : short ? 10.4 : 11.2) / h.zoom, sx: narrow ? 0 : 0.085, sy: narrow ? 0.075 : l.pull === 'co' ? -0.02 : 0.015, rx: 0, ry: 24, rz: 0, ryaw: yaw + h.yaw, rpitch: -0.03 + h.pitch, book: single ? 0 : 1 }
     }
     if (l.mode === 'weigh') {
       const { stops, half } = this.bench, n = HEAPS.length, f = clamp(l.walk) * n, i = Math.floor(f), k = ease((f - i - 0.22) / 0.56), last = n
-      const at = (j: number): [number, number, number, number, number] => { if (j <= 0 || !stops.length) return [0, 0.4, narrow ? 0.6 : -1.2, (narrow ? fit(half.x * 1.06) : Math.max(half.y * 0.98, fit(half.x * 1.34))), narrow ? 0.86 : 0.70]; const s = stops[Math.min(j, last) - 1], end = j >= last; return [s.at.x + (end ? 0.07 : 0), s.tall * 0.35, s.at.z + (end ? -0.03 : 0), end ? (narrow ? fit(0.72) : 0.62) : Math.max(narrow ? fit(s.reach * 1.5) : s.reach * 1.75, 0.42), end ? 0.5 : 0.44] }
+      const at = (j: number): [number, number, number, number, number] => { if (j <= 0 || !stops.length) return [0, 0.4, narrow ? 1.6 : 0.9, (narrow ? fit(half.x * 1.06) : Math.max(half.y * 1.02, fit(half.x * 1.36))), narrow ? 0.86 : 0.70]; const s = stops[Math.min(j, last) - 1], end = j >= last; return [s.at.x + (end ? 0.07 : 0), s.tall * 0.35, s.at.z + (end ? -0.03 : 0), end ? (narrow ? fit(0.72) : 0.62) : Math.max(narrow ? fit(s.reach * 1.5) : s.reach * 1.75, 0.42), end ? 0.5 : 0.44] }
       const a = at(i), b = at(Math.min(last, i + 1)), reach = Math.exp(mix(Math.log(a[3]), Math.log(b[3]), k)) / h.zoom; this.stop = Math.round(f)
       return { x: SLAB.x + mix(a[0], b[0], k), y: SLAB.y + mix(a[1], b[1], k), z: SLAB.z + mix(a[2], b[2], k), yaw: h.yaw * 0.6 + (narrow ? 0 : -0.12), pitch: clamp(mix(a[4], b[4], k) + h.pitch * 0.6, 0.12, 1.3), reach, sx: narrow ? 0 : 0.13, sy: narrow ? 0.02 : -0.02, rx: SLAB.x + (narrow ? 0 : half.x - 5.2), ry: SLAB.y + 0.42, rz: SLAB.z + (narrow ? -half.y - 40 : -1), ryaw: -0.10, rpitch: -Math.PI / 2, book: 0 }
     }
