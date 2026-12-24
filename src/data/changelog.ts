@@ -24,6 +24,16 @@ export type ChangelogRelease = {
 
 export const changelogReleases: readonly ChangelogRelease[] = [
   {
+    id: '2026-12-24-solar-system-empty',
+    date: '2026-12-24',
+    title: '重做：开上「太阳系高速」，途中无服务区',
+    titleEn: 'Rebuilt: the solar system highway, no services ahead',
+    body: '骑着一束光离开太阳，一秒过一根路桩，8 分 19 秒才到地球。嫌慢就划一下，飞过几亿公里。再把七颗行星一颗颗塞进地球和月球之间，最后把太阳缩成一只篮球：地球是 26 米外的一粒芝麻，最近的恒星在另一座城市。',
+    bodyEn: 'Ride a beam of light out of the Sun, one roadside post a second, and Earth is still 8 minutes 19 seconds away. Too slow? Swipe to leap hundreds of millions of kilometres. Then squeeze seven planets between the Earth and the Moon, and shrink the Sun to a basketball: Earth becomes a sesame seed 26 metres off, and the nearest star is in another city.',
+    worldIds: ['moon-pixel'],
+    majorUpdateWorldIds: ['moon-pixel'],
+  },
+  {
     id: '2026-12-24-light-speed',
     date: '2026-12-24',
     title: '重做：坐上飞船，去追一束光',

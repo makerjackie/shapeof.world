@@ -94,15 +94,15 @@
     "posterDesktop": "/assets/posters/desktop/solar-system.webp",
     "title": "太阳系全家福",
     "posterTitle": "太阳系全家福",
-    "posterHook": "行星之间，究竟隔着多大的空白？",
-    "question": "太阳系有多空旷？",
+    "posterHook": "离地球最近的行星，其实不是金星。",
+    "question": "离地球最近的是哪颗行星？",
     "topicLabel": "太阳系",
     "translations": {
       "en": {
         "title": "Solar System Family Portrait",
         "posterTitle": "Solar System Family Portrait",
-        "posterHook": "How much empty space lies between the planets?",
-        "question": "How empty is the Solar System?",
+        "posterHook": "The planet nearest to Earth is not Venus.",
+        "question": "Which planet is nearest to Earth?",
         "topicLabel": "solar system"
       }
     },
@@ -179,27 +179,27 @@
     "poster": "/assets/posters/moon-pixel.webp",
     "posterMobile": "/assets/posters/mobile/moon-pixel.webp",
     "posterDesktop": "/assets/posters/desktop/moon-pixel.webp",
-    "title": "月球只有一个像素时的太阳系尺度",
-    "posterTitle": "如果月球只有一个像素？",
-    "posterHook": "月球 = 1 像素，所有天体同比例。向右滚过 136 万像素，穿过一个几乎什么都没有的太阳系。",
-    "question": "如果月球只有一个像素，太阳系会是什么样子？",
-    "topicLabel": "尺度",
+    "title": "太阳系有多空？",
+    "posterTitle": "太阳系有多空？",
+    "posterHook": "骑着一束光离开太阳，8 分 19 秒才到地球。",
+    "question": "从太阳到海王星，路上到底有什么？",
+    "topicLabel": "距离",
     "translations": {
       "en": {
-        "title": "The Solar System at one-pixel Moon scale",
-        "posterTitle": "What if the moon only has one pixel?",
-        "posterHook": "Moon = 1 pixel, same scale for all celestial bodies. Scroll right through 1.36 million pixels, through a solar system of almost nothing.",
-        "question": "What would the solar system look like if the moon had only one pixel?",
-        "topicLabel": "scale"
+        "title": "How empty is the solar system?",
+        "posterTitle": "How empty is the solar system?",
+        "posterHook": "Ride a beam of light from the Sun. Earth is 8 minutes 19 seconds away.",
+        "question": "What is there on the way from the Sun to Neptune?",
+        "topicLabel": "distance"
       }
     },
     "primaryCategoryId": "sky-reading",
     "renderer": "moon-pixel",
-    "runtime": "diagram-2d",
+    "runtime": "scene-3d",
     "difficulty": "intro",
-    "duration": 420,
-    "evidence": "compiled",
-    "accent": "#9fb2c8",
+    "duration": 480,
+    "evidence": "modeled",
+    "accent": "#ffc46b",
     "posterPosition": "50% 50%"
   },
   {
