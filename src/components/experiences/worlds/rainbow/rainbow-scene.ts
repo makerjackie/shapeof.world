@@ -286,12 +286,3 @@ export function makeRainDrops(count: number, seed = 0x2545f491): RainDrops {
   }
   return drops
 }
-
-/** Let the rain fall by `dt` seconds, wrapping drops that reach the ground. */
-export function advanceRain(drops: RainDrops, dt: number) {
-  for (let i = 0; i < drops.count; i += 1) {
-    let y = drops.y[i] - drops.speed[i] * dt
-    if (y < 0) y += CURTAIN_TOP_M
-    drops.y[i] = y
-  }
-}
