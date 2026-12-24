@@ -1,3 +1,4 @@
+import {cite} from './source-links.js'
 import {cos,sin,map,mix,clamp} from './kit.js'
 import {guide} from './rack-guide.js'
 import {equipment,roomLength,photoRole} from './equipment.js'
@@ -108,7 +109,7 @@ export function cabins(wake,show,reduced){
   group.replaceChildren()
   if(!lesson)return
   $('classroom').querySelector('strong').textContent=lesson.source
-  $('classSource').href=evidence[lesson.ref][1]
+  cite($('classSource'),evidence[lesson.ref][1])
   for(const [i,view] of lesson.views.entries()){
    const button=document.createElement('button')
    const title=document.createElement('span'),time=document.createElement('time')
@@ -128,7 +129,7 @@ export function cabins(wake,show,reduced){
   $('inside').classList.toggle('inNode',at)
   $('listGear').hidden=at;$('roomPhoto').hidden=at
   $('nodePaper').hidden=!at
-  $('nodePaper').href=evidence.junction[1]
+  cite($('nodePaper'),evidence.junction[1])
   const mark=$('cabinMark')
   mark.innerHTML=at?'<i></i>节点舱内景与距离为示意<span>看依据</span>':'<i></i>设备位置与外形为示意<span>看对照</span>'
   mark.title=at?'查看节点舱连接关系与复原范围':'对照舱内实拍与模型'
@@ -201,7 +202,7 @@ export function cabins(wake,show,reduced){
   $('gearIndex').textContent=words.cabins[idx].name.slice(0,2)+'   /   '+String(selected+1).padStart(2,'0')+' — '+String(items.length).padStart(2,'0')
   $('proof').textContent=s.proof+' · 对照'
   const [name,url]=evidence[s.ref],photo=$('spotPhoto')
-  $('document').href=url;$('document').title=name
+  cite($('document'),url);$('document').title=name
   $('also').hidden=s.also===undefined
   $('openRack').hidden=!guide[s.type]
   const [file,title,,kind]=album[s.album]

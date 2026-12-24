@@ -1,4 +1,5 @@
 import {$,icon} from './ui.js'
+import {credit} from './source-links.js'
 import {license,sources} from './record.js'
 import {mediaPath,requestAnimationFrame} from './host.js'
 const records=sources[3][1]
@@ -26,8 +27,7 @@ export function gallery(){
   $('plateInfo').textContent=type+'   /   '+String(index+1).padStart(2,'0')+' — '+album.length
   $('plateDesc').textContent=desc
   picture.alt=title;picture.src=mediaPath(file+'.webp')
-  const a=(s,u)=>'<a href="'+u+'" target="_blank" rel="noopener noreferrer">'+s+' ↗</a>'
-  $('byline').innerHTML=a(by,uri)+'　'+a(cc,license[cc])
+  $('byline').innerHTML=credit(by,uri)+'　'+credit(cc,license[cc])
   if(!dialog.open)dialog.showModal()
   dialog.scrollTop=0
  }

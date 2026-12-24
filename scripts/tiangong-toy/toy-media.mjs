@@ -4,6 +4,7 @@ import { pathToFileURL } from 'node:url'
 import { gunzipSync } from 'node:zlib'
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
+import { sourceNotes } from './source-notes.mjs'
 
 const head=`<link rel="icon" href="media/mark.png">
 <style>
@@ -16,7 +17,9 @@ export async function buildMedia({site,shell,source,dir,digest,base}) {
  const app=file=>import(pathToFileURL(join(source,file)))
  const {album}=await app('album.js')
  const {mediaPath}=await app('media.js')
- const {license,original,sources}=await app('record.js')
+ const register=await app('record.js')
+ const {license,sources}=register
+ const offline=sourceNotes(register,await app('rack-guide.js'))
  const pathOf=name=>join(site,'public',mediaPath(name))
  const written=new Set(['index.html'])
  const path=name=>{written.add(name);return join(dir,name)}
@@ -47,14 +50,14 @@ export async function buildMedia({site,shell,source,dir,digest,base}) {
  copy(join(site,'LICENSE'),'AGPL.txt')
  const credits=[
   '天宫漫游 · 中国空间站　世界的形状',
-  '与 shapeof.world/tiangong 共用三维场景。这里是依据公开资料制作的科普模型。',
+  '世界的形状根据公开资料制作的互动科普模型。',
   '舱外展示神舟十六号撤离后的组合体。舱内综合历次任务影像，视角、位置、照明和装载均为示意。',
   '配乐《两圈之后》由世界的形状使用 Suno 生成。默认静音。',
   '程序源代码（AGPL-3.0-only） https://github.com/makerjackie/shapeof.world',
   'Three.js 使用 MIT 许可证，见 media/Three-LICENSE.txt。原创内容与第三方资料分别遵循各自许可。',
   '影像经缩放或转码。对照点与文字标注为本项目添加。央视课堂录像与官方全景原图仅供查阅。',
-  '官方全景照片 '+original,
-  ...sources.flatMap(([name,items])=>['',name,...items.map(([title,url,cc])=>title+' '+url+(cc?' '+cc+' '+license[cc]:''))]),
+  '全景照片依据为中国载人航天工程办公室公布的神舟十六号乘组拍摄的空间站组合体全景照片。',
+  ...sources.flatMap(([name,items])=>['',name,...items.map(([title,url,cc])=>title+(cc?' '+url+' '+cc+' '+license[cc]:url.includes('doi.org/')?' DOI '+new URL(url).pathname.slice(1):''))]),
   ''
  ]
  writeFileSync(path('CREDITS.txt'),credits.join('\n'))
@@ -62,9 +65,15 @@ export async function buildMedia({site,shell,source,dir,digest,base}) {
   name:'tiangong-embedded-media',enforce:'pre',
   resolveId(id,importer){
    if(id==='./media.js'&&importer===join(source,'host.js'))return join(shell,'media-toy.js')
-   if(id==='virtual:station-media')return '\0'+id
+   if(id==='./source-links.js'&&importer?.startsWith(source+'/'))return join(shell,'source-links.js')
+   if(id==='virtual:station-media'||id==='virtual:station-notes')return '\0'+id
   },
-  load(id){if(id==='\0virtual:station-media')return 'export default '+JSON.stringify(names)},
+  load(id){
+   if(id===join(source,'record.js'))return offline.register
+   if(id===join(source,'rack-guide.js'))return offline.racks
+   if(id==='\0virtual:station-notes')return 'export default '+offline.notes
+   if(id==='\0virtual:station-media')return 'export default '+JSON.stringify(names)
+  },
   transform(code,id){
    if(id===join(source,'styles/stage.css')+'?raw')return code.replaceAll(/env\(safe-area-inset-bottom[^)]*\)/g,'0px')
   }

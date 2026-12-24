@@ -65,6 +65,16 @@ function connectToy(){
 const skin=`
 #mast{display:flex;justify-content:space-between;align-items:center;left:var(--edge);right:var(--edge);top:clamp(10px,2cqh,24px);height:43px;z-index:4}
 #mast button{pointer-events:auto}
+#sourceNote{width:min(390px,92cqw);user-select:text}
+#sourceNote button,#sourceNote time,#references p.original{color:var(--accent)}
+#sourceNote button{font-size:14px;min-height:32px}
+#sourceNote article{padding:20px;line-height:1.65}
+#sourceNote h3{font-size:17px;margin:0}
+#sourceNote p{color:#bfccda;font-size:14px;margin:9px 0 0}
+#sourceNote article div{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:14px;padding:8px 0;border-bottom:1px solid var(--rule)}
+#sourceNote article div:first-of-type{margin-top:10px}
+#sourceNote time{font-variant-numeric:tabular-nums}
+a[role=button]:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 #brand{font-size:17px;font-weight:650;letter-spacing:.085em;text-align:left;text-shadow:0 1px 12px #000b}
 #brand img{border-radius:50%;box-shadow:0 0 0 1px #d6ebff30,0 0 22px #001d4133}
 #brand small{display:block;font-size:8px;font-weight:500;letter-spacing:.13em;color:#e5e9f1;margin-top:4px}

@@ -1,3 +1,4 @@
+import {cite} from './source-links.js'
 // The source photo and a second perspective of the same 3D object stay
 // separate. No overlay implies that different viewpoints are registered.
 import {referenceViews,wingLight,cropProjection} from './reference-views.js'
@@ -156,10 +157,10 @@ export function pairing(engine,room,gallery,restore,openRack){
   const facade=photographed[current.type]
   // The technology article is already the primary evidence link.
   $('twinReal').hidden=!facade||facade.url===evidence[ref][1]
-  if(facade){$('twinReal').href=facade.url;$('twinReal').title=facade.label}
+  if(facade){cite($('twinReal'),facade.url);$('twinReal').title=facade.label}
   image.alt=title;image.src=mediaPath(file+'.webp')
   $('inspectRack').hidden=!guide[current.type]
-  $('twinSource').href=evidence[ref][1];$('twinSource').title=evidence[ref][0]
+  cite($('twinSource'),evidence[ref][1]);$('twinSource').title=evidence[ref][0]
   origin=referenceViews[current.type||'room'+idx]??visit(current)
   if(arrival(current))archiveLights(idx).then(()=>{if(current===item&&dialog.open)draw()})
   if(current.type==='bike')origin.fov=58

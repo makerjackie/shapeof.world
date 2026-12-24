@@ -18,7 +18,9 @@ import { equipment, photoRole } from './equipment.js'
 import { bounds, classroom, visit } from './cabin-poses.js'
 import { transitBounds, pointInStation } from './transit.js'
 import { panoramaFrame } from './panorama.js'
-import { evidence } from './record.js'
+import { evidence, license, sources } from './record.js'
+import { records } from './library.js'
+import { cite } from './source-links.js'
 import { mediaPath } from './host.js'
 import { decodeUV, fitsAtlas } from './irradiance.js'
 import panoramas from './panorama.json'
@@ -32,6 +34,21 @@ const materials = {
 }
 
 describe('Tiangong', () => {
+  it('publishes the original source links on the website', () => {
+    const list = records()
+    for (const [, entries] of sources) {
+      for (const [, url, cc] of entries) {
+        expect(list).toContain(`href="${url}"`)
+        if (cc) expect(list).toContain(`href="${license[cc as keyof typeof license]}"`)
+      }
+    }
+    const ref = { href: '', target: '', rel: '', textContent: '' }
+    cite(ref, evidence.classWT[1], '看央视原片')
+    expect(ref).toEqual({
+      href: evidence.classWT[1], target: '_blank', rel: 'noopener noreferrer', textContent: '看央视原片 ↗',
+    })
+  })
+
   it('keeps the published dimensions', () => {
     expect(modules.map(module => [module.id, module.length, module.diameter])).toEqual([
       ['tianhe', 16.6, 4.2], ['wentian', 17.9, 4.2], ['mengtian', 17.88, 4.2],
