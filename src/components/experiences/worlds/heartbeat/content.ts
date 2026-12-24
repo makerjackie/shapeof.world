@@ -8,7 +8,7 @@ export const PINS: Record<PinId, { at: [number, number, number]; down: number; a
   ra: { at: [-41, 4, 0], down: .1, always: true, name: '右心房', text: '全身用过的血先回到这里歇一脚。墙很薄，只需要把血轻轻推进楼下的心室。' },
   rv: { at: [-3, -24, 24], down: .5, always: true, name: '右心室', text: '它只负责把血送去旁边的肺，路很近，所以墙不厚。' },
   la: { at: [-4, 8, -30], down: .2, always: true, name: '左心房', text: '从肺里回来的、装满氧气的血，先进这里。它在最靠后背的一侧。' },
-  lv: { at: [22, -20, 2], down: .5, always: true, name: '左心室', text: '它要把血送到全身，从头顶到脚趾，所以墙最厚，力气最大。这颗心脏的左心室装满时约 98 毫升，每次送出约 60 毫升。' },
+  lv: { at: [22, -20, 2], down: .5, always: true, name: '左心室', text: '它要把血送到全身，从头顶到脚趾，所以墙最厚，力气最大。这颗心脏的左心室装满时约 98 毫升，每次送出约 60 毫升，比教科书常写的 70 毫升少一点，因为它个头偏小。' },
   tricuspid: { at: [-24, -12, 3], down: .9, name: '三尖瓣', text: '右边房间之间的单向门。血往下流时推开它，血想倒流时又把它推上。' },
   mitral: { at: [8, -10, -26], down: .9, name: '二尖瓣', text: '左边房间之间的单向门。它关上的那一下，就是「咚」的第一声的一部分。' },
   aortic: { at: [-2, 14, -4], down: .9, always: true, name: '主动脉瓣', text: '左心室的出口。三片小瓣，被血顶开，又被想倒流的血兜住关上。' },

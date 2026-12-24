@@ -2,8 +2,8 @@ import { useFrame, useLoader, type ThreeEvent } from '@react-three/fiber'
 import { useEffect, useMemo, useRef, type MutableRefObject } from 'react'
 import * as T from 'three'
 import { assetUrl } from '~/lib/asset-host'
-import { beat, makeFlesh, type Flesh } from './flesh'
-import { HeartLoader, type Heart as HeartData, type PartName, type Wire } from './load'
+import { beat, bendAt, makeFlesh, type Flesh } from './flesh'
+import { HeartLoader, type Heart as HeartData, type PartName, type ValveName, type Wire } from './load'
 import { poseAt, speedAt, timesAt, type Pose, type Route } from './model'
 
 export const HEART_URL = '/assets/heartbeat/v1/heart.bin'
@@ -47,7 +47,7 @@ export function Heart({ view, onPick }: { view: MutableRefObject<View>; onPick?:
 }
 /** While a red cell is followed, the camera places the cut instead. */
 export const locked = { on: false }
-const SHEET = new T.PlaneGeometry(320, 320), FORWARD = new T.Vector3(0, 0, 1), way = new T.Vector3()
+const SHEET = new T.PlaneGeometry(320, 320), BENT = new T.PlaneGeometry(320, 320, 8, 200), FORWARD = new T.Vector3(0, 0, 1), way = new T.Vector3()
 function Piece({ name, geometry, surface, depth, counts, cap, order, onClick }: Flesh & { name: PartName; geometry: T.BufferGeometry; order: number; onClick?: (e: ThreeEvent<MouseEvent>) => void }) {
   const extra = useRef<T.Group>(null), sheet = useRef<T.Mesh>(null), skin = useRef<T.Mesh>(null)
   // The slanted cut leaves only a crumb of the lung artery, floating in the air.
@@ -56,7 +56,7 @@ function Piece({ name, geometry, surface, depth, counts, cap, order, onClick }: 
     <mesh ref={skin} name={name} geometry={geometry} material={surface} customDepthMaterial={depth} castShadow receiveShadow frustumCulled={false} onClick={onClick} />
     {cap && <group ref={extra}>
       {counts.map((m, i) => <mesh key={i} geometry={geometry} material={m} renderOrder={order + 1 + i} frustumCulled={false} raycast={() => null} />)}
-      <mesh ref={sheet} geometry={SHEET} material={cap} renderOrder={order + 3} receiveShadow raycast={() => null} />
+      <mesh ref={sheet} geometry={name === 'aorta' ? BENT : SHEET} material={cap} renderOrder={order + 3} frustumCulled={false} receiveShadow raycast={() => null} />
     </group>}
   </>
 }
@@ -79,30 +79,55 @@ export function cellShape(radius: number): T.BufferGeometry {
 }
 const CELLS = 1500
 const ROUTE_NAMES = ['right_upper', 'right_lower', 'left_a', 'left_b'] as const
+/** Millimetres a shut valve keeps free of cells before and after its ring: the leaflets of the inlets hang down, the pockets of the outlets bulge up. */
+const CLEAR = { inlet: [6, 15], outlet: [9, 17] } as const
+type Gate = { k: 'inlet' | 'outlet'; mark: number; i: number; ring: { at: T.Vector3Tuple; axis: T.Vector3Tuple; radius: number }; x: number; y: number; z: number }
 /** Red cells carried by the beat: they stop at a shut valve and rush through an open one. */
 export function Blood({ view }: { view: MutableRefObject<View> }) {
   const heart = useHeart(), mesh = useRef<T.InstancedMesh>(null)
   const kit = useMemo(() => ({ shape: cellShape(1.5), paint: new T.MeshStandardMaterial({ roughness: .42 }), at: new T.Vector3(), ahead: new T.Vector3(), side: new T.Vector3(), up: new T.Vector3(), way: new T.Vector3(), m: new T.Matrix4(), q: new T.Quaternion(), e: new T.Euler(), s: new T.Vector3() }), [])
+  /** Each route with its middle line as it lies in this frame, its two valves and how firmly they hold the blood back. */
+  const paths = useMemo(() => ROUTE_NAMES.map((name, n) => {
+    const route = heart.routes[name], first = (mm: number) => Math.max(0, route.at.findIndex(a => a >= mm)), gate = (k: Gate['k'], valve: ValveName): Gate => ({ k, mark: route[k], i: first(route[k]), ring: heart.rings[valve], x: 0, y: 0, z: 0 })
+    return { route, line: new Float32Array(route.p.length), door: [first(route.inlet * .3), first(route.inlet), first(route.outlet)] as const, gates: n < 2 ? [gate('inlet', 'tricuspid'), gate('outlet', 'pulmonary')] : [gate('inlet', 'mitral'), gate('outlet', 'aortic')] }
+  }), [heart]), hold = useRef({ inlet: 0, outlet: 1, ms: 0 })
   const cells = useMemo(() => Array.from({ length: CELLS }, (_, i) => {
-    const r = (n: number) => { const x = Math.sin(i * 127.1 + n * 311.7) * 43758.5453; return x - Math.floor(x) }, route = heart.routes[ROUTE_NAMES[i % 4]]
-    return { route, at: r(1) * route.length, wide: Math.sqrt(r(2)) * .82, angle: r(3) * 6.283, spin: r(4) * 6.283, turn: (r(5) - .5) * .006, blue: i % 4 < 2, pace: .82 + r(6) * .36 }
-  }), [heart])
+    const r = (n: number) => { const x = Math.sin(i * 127.1 + n * 311.7) * 43758.5453; return x - Math.floor(x) }, path = paths[i % 4]
+    return { path, route: path.route, at: r(1) * path.route.length, wide: Math.sqrt(r(2)) * .82, angle: r(3) * 6.283, spin: r(4) * 6.283, turn: (r(5) - .5) * .006, blue: i % 4 < 2, pace: .82 + r(6) * .36 }
+  }), [paths])
   useEffect(() => { const c = new T.Color(); cells.forEach((cell, i) => mesh.current?.setColorAt(i, c.set(cell.blue ? '#4a63c0' : '#e0382c').offsetHSL(0, 0, Math.sin(i * 7.7) * .05))); if (mesh.current?.instanceColor) mesh.current.instanceColor.needsUpdate = true }, [cells])
   useEffect(() => () => { kit.shape.dispose(); kit.paint.dispose() }, [kit])
   useFrame(() => {
     const m = mesh.current, v = view.current; if (!m) return
     m.visible = v.blood; if (!v.blood) return
-    const pose = poseAt(v.ms, timesAt(v.rate)), { at, ahead, side, up, way, q, e, s } = kit, plane = beat.cut.value, step = Math.min(v.step, 40)
+    const pose = poseAt(v.ms, timesAt(v.rate)), { at, ahead, side, up, way, q, e, s } = kit, plane = beat.cut.value, step = Math.min(v.step, 40), h = hold.current, jumped = Math.abs(v.ms - h.ms - v.step) > 1; h.ms = v.ms
+    // A valve pushes the blood off as it shuts. When it opens the blood is let go gently, or it would jump back.
+    for (const k of ['inlet', 'outlet'] as const) { const shut = 1 - Math.min(1, pose[k] * 2.2); h[k] = jumped || shut > h[k] ? shut : Math.max(shut, h[k] - step / 150) }
+    for (const { route: r, line, gates } of paths) {
+      for (let i = 0; i < line.length; i++) line[i] = r.p[i] + r.s[i] * pose.squeeze + r.k[i] * pose.kick
+      for (const g of gates) { const i = g.i * 3, [x, y, z] = g.ring.at; g.x = x + line[i] - r.p[i]; g.y = y + line[i + 1] - r.p[i + 1]; g.z = z + line[i + 2] - r.p[i + 2] }
+    }
     cells.forEach((cell, i) => {
-      cell.at += speedAt(cell.at, cell.route, pose) * step * cell.pace; cell.spin += cell.turn * step
-      if (cell.at >= cell.route.length) cell.at -= cell.route.length
-      const r = pointOn(cell.route, cell.at, pose, at); pointOn(cell.route, Math.min(cell.route.length, cell.at + 2), pose, ahead)
+      const { route, path } = cell; cell.at += speedAt(cell.at, route, pose) * step * cell.pace; cell.spin += cell.turn * step
+      if (cell.at >= route.length) cell.at -= route.length
+      const below = cell.at > route.inlet && cell.at < route.outlet, r = pointOn(route, cell.at, pose, at) * (below ? 1 - .28 * pose.squeeze : 1); pointOn(route, Math.min(route.length, cell.at + 2), pose, ahead)
       way.copy(ahead).sub(at).normalize(); side.set(way.y, -way.x, .2).normalize(); up.crossVectors(way, side).normalize()
       at.addScaledVector(side, Math.cos(cell.angle) * r * cell.wide).addScaledVector(up, Math.sin(cell.angle) * r * cell.wide)
-      const ends = Math.min(1, cell.at / 6, (cell.route.length - cell.at) / 6), over = at.x * plane.x + at.y * plane.y + at.z * plane.z - plane.w, inside = cell.at > cell.route.inlet * .3 && cell.at < cell.route.outlet + 6, hidden = over > (!inside ? .4 : plane.y > .6 ? 34 : cell.blue ? 5 : 14)
-      // Blood in the half that was taken away is shown just behind the cut, so no chamber looks empty.
-      if (inside && over > -.8 && !hidden) { const back = over * 1.3 + 1.5; at.x -= plane.x * back; at.y -= plane.y * back; at.z -= plane.z * back }
-      s.setScalar(hidden ? 0 : ends); q.setFromEuler(e.set(cell.spin, cell.angle, cell.spin * .6)); m.setMatrixAt(i, kit.m.compose(at, q, s))
+      const past = () => at.x * plane.x + at.y * plane.y + at.z * plane.z - plane.w - (!cell.blue && cell.at > route.outlet - 12 ? bendAt(at.y) : 0)
+      const ends = Math.min(1, cell.at / 6, (route.length - cell.at) / 6), over = past(), inside = cell.at > route.inlet * .3 && cell.at < route.outlet + 6; let hidden = over > (!inside ? .4 : plane.y > .6 ? 34 : cell.blue ? 5 : 14)
+      // Blood in the half that was taken away is shown just behind the cut, so no chamber looks empty. It has to land in the same chamber, not outside its wall.
+      if (inside && over > -.8 && !hidden) {
+        const back = over * 1.3 + 1.5; at.x -= plane.x * back; at.y -= plane.y * back; at.z -= plane.z * back
+        const { line } = path, from = path.door[cell.at < route.inlet ? 0 : 1], to = path.door[cell.at < route.inlet ? 1 : 2]; let best = 1e9, k = from
+        for (let j = from; j <= to; j += 2) { const d = Math.hypot(at.x - line[j * 3], at.y - line[j * 3 + 1], at.z - line[j * 3 + 2]) - route.r[j] * .9; if (d < best) { best = d; k = j } }
+        if (best > 0) { const x = line[k * 3], y = line[k * 3 + 1], z = line[k * 3 + 2], wide = route.r[k] * .9, f = wide / (wide + best); hidden = best > 6; at.set(x + (at.x - x) * f, y + (at.y - y) * f, z + (at.z - z) * f) }
+      }
+      for (const g of path.gates) {
+        const firm = h[g.k]; if (hidden || firm < .01 || Math.abs(cell.at - g.mark) > 45) continue
+        const [x, y, z] = g.ring.axis, dx = at.x - g.x, dy = at.y - g.y, dz = at.z - g.z, along = dx * x + dy * y + dz * z, off = Math.sqrt(Math.max(0, dx * dx + dy * dy + dz * dz - along * along)), before = cell.at < g.mark, want = CLEAR[g.k][before ? 0 : 1], short = want - (before ? -along : along)
+        const push = Math.min(want + 8, 2 * Math.log1p(Math.exp(Math.min(20, short / 2)))) * firm * (1 - T.MathUtils.smoothstep(off, g.ring.radius * 1.15, g.ring.radius * 1.6)) * (before ? -1 : 1); at.x += x * push; at.y += y * push; at.z += z * push
+      }
+      s.setScalar(hidden || (inside && past() > -.2) ? 0 : ends); q.setFromEuler(e.set(cell.spin, cell.angle, cell.spin * .6)); m.setMatrixAt(i, kit.m.compose(at, q, s))
     })
     m.instanceMatrix.needsUpdate = true
   })
