@@ -4754,16 +4754,16 @@
     },
     "light-speed": {
       "question": {
-        "zh": "如果追着光飞，为什么测得的光速不变？这与时间和空间有什么关系？",
-        "en": "Why does chasing light leave its measured speed unchanged? What does that have to do with space and time?"
+        "zh": "飞得够快，能追上自己的前灯吗？",
+        "en": "Go fast enough, and can you catch your own headlight?"
       },
       "hook": {
-        "zh": "先用一把尺、一只钟量小球的速度，再坐上飞船追光。看光在移动的镜子间走出斜线，发现时间为什么改变，再把一次闪光的历史叠成光锥。七分钟，从日常直觉走进时空。",
-        "en": "Start with a ruler, a clock, and a moving ball. Then board a ship and chase light. Watch its diagonal path between moving mirrors reveal a difference in time, and stack a flash’s history into a light cone. Seven minutes from everyday intuition to spacetime."
+        "zh": "坐进飞船，把油门推到 0.5、0.9、0.99、0.9999 倍光速，看整片星空挤到正前方，窗台上的两只钟越差越多。打开前灯，让船上和路边的人各量一次光速。再一直按 1 g 加速，去比邻星、银河系中心或仙女座星系，看自己老几岁，地球上过了多久。",
+        "en": "Take the seat, push the throttle to 0.5, 0.9, 0.99 and 0.9999 of light speed, and watch the whole sky crowd ahead while two clocks on the sill drift apart. Turn on the headlight and let two people measure its speed, one on board and one by the road. Then keep pushing at 1 g to Proxima, the center of the Galaxy or Andromeda, and see how much you age and how long Earth waits."
       },
       "payoff": {
-        "zh": "真空光速 c 把时间与空间联系起来。不同惯性观察者可以对距离、时长与同时性有不同测量，却同意光速与因果边界。光子没有静止参考系；时空是否在更小尺度上离散，仍是未解决的问题。",
-        "en": "The vacuum speed of light, c, connects space and time. Inertial observers can disagree on distances, durations, and simultaneity while agreeing on light speed and causal boundaries. Photons have no rest frame. Whether spacetime is discrete at smaller scales remains an open question."
+        "zh": "光速谁量都一样，让步的是时间和长度。按 1 g 一直推，船上不到 20 年就能到银河系中心，地球上已经过了两万七千年。掉头回家，你离家 40 年，地球上过了五万三千年。",
+        "en": "Everyone measures the same speed of light, so time and length give way. At a steady 1 g you reach the center of the Galaxy in under 20 years on board, while 27,000 years pass on Earth. Turn round and come home: 40 years for you, 53,000 for Earth."
       },
       "topicLabel": {
         "zh": "光速与时空",
@@ -4773,258 +4773,171 @@
       "fieldNotes": [
         {
           "label": {
-            "zh": "光为什么不用一直被推",
-            "en": "Why light needs no continuing push"
+            "zh": "窗外的星空怎么算",
+            "en": "How the sky is computed"
           },
           "body": {
-            "zh": "汽车要持续供能，通常是为了抵消阻力。在惯性系中，无合外力的有质量物体也会保持匀速直线运动。光是电磁场的传播；光子是这个场的量子激发。真空中的自由光子以 c 传播，无需先从静止加速。零静止质量不等于没有能量或动量。",
-            "en": "A car usually needs continued power to counter resistance. In an inertial frame, a massive object with no net external force also maintains constant velocity. Light propagates as an electromagnetic field; photons are its quantum excitations. A free photon in vacuum travels at c without first accelerating from rest. Zero rest mass does not mean zero energy or momentum."
+            "zh": "每颗星都从真实星表出发，按三件事重画：方向往前挤（光行差），颜色往蓝或往红移（多普勒效应），亮度跟着变。一颗温度为 T 的星，光移动 D 倍，看上去就和一颗温度为 D×T 的星一样。0.99 倍光速时，原本在正侧面的星，会挪到离正前方只有 8 度的地方。",
+            "en": "Every star comes from a real catalog and is redrawn in three ways: its direction shifts forward (aberration), its color moves toward blue or red (Doppler effect), and its brightness follows. A star at temperature T whose light is shifted by D looks exactly like a star at D × T. At 0.99 of light speed, a star that was directly to your side appears only 8 degrees from straight ahead."
           }
         },
         {
           "label": {
-            "zh": "为什么偏偏是这个数",
-            "en": "Why this particular number?"
+            "zh": "为什么大爆炸的余晖会亮起来",
+            "en": "Why the Big Bang’s afterglow lights up"
           },
           "body": {
-            "zh": "c = 299,792,458 m/s 在国际单位制中是精确值，因为米用光在真空中传播的距离来定义。换成光秒与秒，c 就是 1 光秒/秒。真正的物理发现是：不同惯性观察者用各自的钟和尺测量，得到同一个真空光速。单位定义并不解释这条规律为什么成立，也没有给出自然为何选择这些规律的终极答案。",
-            "en": "In SI units, c = 299,792,458 m/s is exact because the meter is defined using light’s travel in vacuum. In light-seconds and seconds, c is 1 light-second per second. The physical discovery is that inertial observers using their own clocks and rulers obtain the same vacuum light speed. Defining a unit does not explain that invariance or why nature follows these laws."
+            "zh": "整个宇宙泡在 2.7 度的微波里，那是大爆炸 38 万年后留下的光。船迎着它冲，它的温度也跟着乘上去。按 1 g 飞到船上第 7 年，正前方那一小团有 3,000 度左右，和白炽灯丝差不多；最亮时约有满月的四万倍。这时候普通星光大多被推到了紫外线和 X 射线，眼睛反而看不见。",
+            "en": "All of space is bathed in microwaves at 2.7 kelvin, light left from 380,000 years after the Big Bang. Rush into it and its temperature is multiplied. At 1 g, by year 7 on board, the small patch ahead is near 3,000 K, about the same as a light-bulb filament. At its peak it is some 40,000 times brighter than the full moon. By then most ordinary starlight has been pushed into ultraviolet and X-rays, where your eyes cannot see it."
           }
         },
         {
           "label": {
-            "zh": "从光钟到时间",
-            "en": "From a light clock to time"
+            "zh": "到底谁的钟慢",
+            "en": "Whose clock is slow?"
           },
           "body": {
-            "zh": "两镜之间一次完整往返算一拍。镜距垂直于飞船运动方向，在两个惯性系中相同。地面系中，移动镜面让光走斜线；路更长而速度仍为 c，每一拍便更久：Δτ = Δt√(1 − v²/c²)。图中把镜距定为 3 光秒，v = 0.8c 时，半程镜面侧移 4 光秒、光走 5 光秒；船上经过 3 秒，地面经过 5 秒。完整一拍是地面 10 秒、船上 6 秒。这里采用船上同步钟的坐标时间，不是光子自身时间。飞船上的人和自己的钟都照常运行；换到飞船系比较，地面钟也较慢，因为两种比较选取的远处同时事件不同。",
-            "en": "One complete trip between the mirrors and back is one tick. The mirror separation is perpendicular to the ship’s motion and is the same in both frames. In the ground frame, moving mirrors make light take a diagonal. The longer path at unchanged speed c takes more time: Δτ = Δt√(1 − v²/c²). With a 3-light-second mirror spacing and speed 0.8c, one leg has 4 light-seconds of sideways motion and 5 of light travel: 3 seconds in the clock frame and 5 in the ground frame. A full tick takes 6 and 10 seconds. The clock-frame duration uses synchronized coordinate clocks, not a photon’s own time. People and clocks aboard run normally. The ship frame measures the ground clock as slower, using a different set of distant simultaneous events."
+            "zh": "匀速飞行时，双方都量到对方的钟慢。画面里的“地球”，指沿路一串和地球对好的钟，船一路经过它们，拿自己的钟去比。真正能放在一起比的，是掉头回来的时候：换过方向的那个人更年轻。",
+            "en": "While you coast, each side measures the other’s clock as slow. “Earth” here means a row of clocks along the way, set to agree with Earth, that the ship passes one by one. The only direct comparison is after a return trip, and the one who turned round is younger."
           }
         },
         {
           "label": {
-            "zh": "时空里什么保持不变",
-            "en": "What stays unchanged in spacetime?"
+            "zh": "真实的钟也这样",
+            "en": "Real clocks do this too"
           },
           "body": {
-            "zh": "在平直时空的一维运动中，两个事件的间隔 (cΔt)² − Δx² 不随惯性系改变。洛伦兹变换同时改变时间和空间坐标，速度因此不能简单相减：u′ = (u − v)/(1 − uv/c²)。代入 u = c，仍得到 c。未经立体投影的 x–ct 截面里，光线为 45°，因为两轴使用同样尺度；屏幕上的角度还受观察角度影响。光锥标出一个事件能影响或能受影响的事件范围；锥外某个事件不可达，不表示那个地点永远不可抵达。",
-            "en": "For one-dimensional motion in flat spacetime, (cΔt)² − Δx² between two events is invariant. Lorentz transformations change both spatial and temporal coordinates, giving u′ = (u − v)/(1 − uv/c²). Setting u = c still gives c. In an unprojected x–ct section, light lies at 45° because the axes use equal scales; the on-screen angle also depends on the view. A light cone marks events that can influence, or be influenced by, its origin. An unreachable event outside it does not mean that location is forever unreachable."
+            "zh": "卫星导航的钟每天因为飞得快会慢约 7 微秒，又因为高处引力弱会快约 45 微秒，合起来快 38 微秒。不修正，定位一天就会偏出十公里。",
+            "en": "Clocks on navigation satellites lose about 7 microseconds a day because they move fast and gain about 45 because gravity is weaker up there, for a net gain of 38. Left uncorrected, positions would drift by some ten kilometers a day."
           }
         },
         {
           "label": {
-            "zh": "零间隔不是同一个事件",
-            "en": "A zero interval does not merge events"
+            "zh": "哪些是示意",
+            "en": "What is only a stand-in"
           },
           "body": {
-            "zh": "光在真空中的世界线是零间隔。发射和吸收仍是两个事件，普通观察者能测到它们之间的传播时间。光子没有静止参考系，不能给它安置一个同速观察者或自身时钟。因此“光子眼里时间停止”“出生和消亡是同一瞬间”都不是这里采用的物理结论。",
-            "en": "A light ray in vacuum follows a null worldline. Emission and absorption are still distinct events, separated by a travel time measured by ordinary observers. A photon has no rest frame, so it cannot carry a comoving observer or clock. “Time stops for the photon” and “birth and death happen at the same instant” are not physical conclusions used here."
-          }
-        },
-        {
-          "label": {
-            "zh": "为什么有质量的物体到不了 c",
-            "en": "Why massive objects cannot reach c"
-          },
-          "body": {
-            "zh": "总能量和动量满足 E² = p²c² + m²c⁴。固定的非零静止质量 m 对应 E = γmc²，γ = 1/√(1 − v²/c²)；速度逼近 c，所需能量无界增长。光子的 m = 0，却有 E = pc = hf。更高频率意味着更多能量，不意味着真空中更快。这里不把质量叫作“时间税”，也不把四维时空当作可分配的普通速度预算。",
-            "en": "Energy and momentum satisfy E² = p²c² + m²c⁴. For fixed nonzero rest mass m, E = γmc² with γ = 1/√(1 − v²/c²). Required energy grows without bound as speed approaches c. A photon has m = 0 but E = pc = hf. Higher frequency means more energy, not faster travel in vacuum. Mass is not a “time tax,” and spacetime is not modeled as an ordinary speed budget."
-          }
-        },
-        {
-          "label": {
-            "zh": "玻璃里的光为什么慢下来",
-            "en": "Why light travels more slowly in glass"
-          },
-          "body": {
-            "zh": "入射电场驱动材料中的电荷，电荷产生的响应场与原场相干叠加，改变相位传播。这不是光子在每个原子处停下、吸收、再发射的接力。折射率 n 给出相速度 c/n。本世界只演示理想透明、无吸收且无色散的介质，此时脉冲包络与波峰同速。省略界面反射和透射振幅修正，电荷位移被放大，不模拟界面能流。真实介质的相速度、群速度和信号传播需要区分。",
-            "en": "The incident electric field drives charges in a material. Their response adds coherently to the incident field, changing phase propagation. Light does not repeatedly stop at each atom for absorption and re-emission. The phase speed is c/n. This world assumes a transparent, lossless, nondispersive material, so the pulse envelope and crests travel together. Interface reflections and transmission-amplitude corrections are omitted, and charge displacements are enlarged; interface energy flux is not modeled. Real materials require distinctions between phase, group, and signal propagation."
-          }
-        },
-        {
-          "label": {
-            "zh": "量子路径说的是怎样计算",
-            "en": "What quantum paths describe"
-          },
-          "body": {
-            "zh": "量子理论用概率幅预测探测结果。不可区分的通路先叠加概率幅，再取模平方；可区分的路径记录会改变干涉。路径积分对不同历史的振幅求和，“光子真的同时跑遍每条路”是超出实验直接结论的说法。本世界的亮点与光线是传播示意，不追踪一个光子的隐含真实轨迹，也不模拟双缝测量。",
-            "en": "Quantum theory predicts detections using probability amplitudes. Indistinguishable alternatives are added before taking the squared magnitude; distinguishable path records change interference. A path integral sums amplitudes over histories. Saying a photon literally travels every route goes beyond what experiments directly establish. The luminous points and rays here illustrate propagation, not hidden photon trajectories or a simulated double-slit measurement."
-          }
-        },
-        {
-          "label": {
-            "zh": "时空有像素吗",
-            "en": "Does spacetime have pixels?"
-          },
-          "body": {
-            "zh": "广义相对论采用连续时空。圈量子引力等候选理论研究离散的量子几何，但离散时空尚未得到实验证实，也不必是一排规则小方格。天文观测能限制某些会让光传播出现额外变化的模型；排除一种模型不等于证明绝对连续。普朗克尺度不是已经测出的宇宙像素。本世界中的网格只表示坐标，放大它不会发现真实的时空颗粒。",
-            "en": "General relativity uses continuous spacetime. Candidates such as loop quantum gravity investigate discrete quantum geometry, but spacetime discreteness has not been experimentally established and need not resemble a regular grid. Astronomy constrains some models that alter light propagation; rejecting one model does not prove perfect continuity. The Planck scale is not a measured cosmic pixel size. The grid here represents coordinates, not physical grains revealed by zooming in."
-          }
-        },
-        {
-          "label": {
-            "zh": "钟真的会这样走吗",
-            "en": "Do real clocks behave this way?"
-          },
-          "body": {
-            "zh": "原子钟实验测到了运动与引力造成的钟速差异。GPS 卫星钟相对地面每天受运动效应影响约慢 7 微秒，较弱引力效应约快 45 微秒，合计约快 38 微秒，因此必须修正。不能笼统地说飞上天的钟总会更慢。主动画聚焦狭义相对论，未把 GPS 的引力修正加入光钟。",
-            "en": "Atomic-clock experiments have measured rate differences caused by motion and gravity. Relative to clocks on Earth, motion makes GPS clocks about 7 microseconds slower per day, while weaker gravity makes them about 45 microseconds faster: a net gain of about 38 microseconds that must be corrected. Airborne clocks are not always slower. The main animation uses special relativity and does not add GPS gravitational corrections to the light clock."
-          }
-        },
-        {
-          "label": {
-            "zh": "画面与模型的边界",
-            "en": "Visual and model boundaries"
-          },
-          "body": {
-            "zh": "镜面、光带和场振动被放大，传播被放慢，颜色与亮度用于辨认对象。光锥表面的材质只为看清几何边界，并无实体薄膜。波形的起伏表示场强，不是光子蛇形运动。相对论场景采用平直时空与理想惯性系，调速选择一个新的匀速条件，最高 0.98c；不模拟真实加速旅程、引力或黑洞。图中事件与读数是坐标测量，未计算光到眼睛的延迟、相对论视觉畸变或多普勒颜色。场景之间的连续变形用于解释，不是同一束真实光的完整旅程。数值来自理论模型，未导入实测数据。",
-            "en": "Mirrors, light ribbons, and field oscillations are enlarged; propagation is slowed, with color and brightness distinguishing objects. The light cone’s surface material makes its geometric boundary visible; it is not a physical membrane. Wave height represents field strength, not a photon weaving through space. Relativistic scenes use flat spacetime and ideal inertial frames. Adjusting speed selects a new constant-velocity condition, up to 0.98c; acceleration histories, gravity, and black holes are omitted. Events and readouts are coordinate measurements, without light-travel delay to the eye, relativistic visual distortion, or Doppler color. Scene morphs explain relationships rather than one real pulse’s complete journey. Readings are theoretical, not imported measurements."
+            "zh": "飞船和舱里的东西是画的。银河系中心和仙女座那边的星空没有真实星表，是示意。没有哪种火箭能一直 1 g 推上几年；路上的氢原子和灰尘也会把船打坏。星星的亮度压缩过，方便看清暗的部分。",
+            "en": "The ship and everything in it are drawn. There is no star catalog for the skies at the Galactic center or in Andromeda, so those are stand-ins. No rocket can push at 1 g for years, and hydrogen and dust along the way would wreck the ship. Brightness is compressed so that faint stars can be seen."
           }
         }
       ],
       "sources": [
         {
           "label": {
-            "zh": "Einstein Online：从光钟到时间膨胀",
-            "en": "Einstein Online: From light clocks to time dilation"
+            "zh": "John Baez 等 — 相对论火箭",
+            "en": "John Baez et al. — The Relativistic Rocket"
           },
-          "url": "https://www.einstein-online.info/en/spotlight/light-clocks-time-dilation/",
+          "url": "https://math.ucr.edu/home/baez/physics/Relativity/SR/Rocket/rocket.html",
           "note": {
-            "zh": "固定横向镜距，比较同一惯性系中的静止光钟和运动光钟。",
-            "en": "Stationary and moving light clocks with the same transverse mirror separation, compared in one inertial frame."
+            "zh": "一直 1 g 加速，船上和地球各过多久，要多少燃料。",
+            "en": "Steady 1 g: how long it takes on board and on Earth, and how much fuel it needs."
           }
         },
         {
           "label": {
-            "zh": "剑桥大学 David Tong：动力学与相对论",
-            "en": "University of Cambridge, David Tong: Dynamics and Relativity"
+            "zh": "John Baez 等 — 快飞船上看到的星空",
+            "en": "John Baez et al. — What would a relativistic interstellar traveller see?"
           },
-          "url": "https://www.damtp.cam.ac.uk/user/tong/relativity/dynrel.pdf",
+          "url": "https://math.ucr.edu/home/baez/physics/Relativity/SR/Spaceship/spaceship.html",
           "note": {
-            "zh": "第 7 章：洛伦兹变换、速度合成、不变间隔、能量动量与无质量粒子。",
-            "en": "Chapter 7: Lorentz transformations, velocity addition, invariant intervals, energy and momentum, and massless particles."
+            "zh": "星星往前挤、变蓝、变亮，大爆炸的余晖也会变成可见光。",
+            "en": "Stars crowd ahead, turn blue and brighten, and the Big Bang’s afterglow becomes visible."
           }
         },
         {
           "label": {
-            "zh": "Einstein Online：时空与光锥",
-            "en": "Einstein Online: Spacetime and light cones"
+            "zh": "Einstein Online — 光钟和时间变慢",
+            "en": "Einstein Online — From light clocks to time dilation"
           },
-          "url": "https://www.einstein-online.info/en/spacetime/",
-          "note": {
-            "zh": "不同的同时切片，以及各惯性观察者共同的因果结构。",
-            "en": "Different slices of simultaneity and the causal structure shared by inertial observers."
-          }
+          "url": "https://www.einstein-online.info/en/spotlight/light-clocks-time-dilation/"
         },
         {
           "label": {
-            "zh": "NIST：米与真空光速的定义",
-            "en": "NIST: The meter and the speed of light"
+            "zh": "NIST — 米和光速的定义",
+            "en": "NIST — The meter and the speed of light"
           },
           "url": "https://www.nist.gov/si-redefinition/meter",
           "note": {
-            "zh": "299,792,458 m/s 的精确数值来自现行米定义；它与光速不变的物理事实需分别理解。",
-            "en": "The exact value 299,792,458 m/s follows from the current definition of the meter, distinct from physical invariance."
+            "zh": "299,792,458 米每秒。",
+            "en": "299,792,458 meters per second."
           }
         },
         {
           "label": {
-            "zh": "费曼物理学讲义 II.18：麦克斯韦方程",
-            "en": "The Feynman Lectures II.18: The Maxwell Equations"
+            "zh": "NIST — 用原子钟检验相对论",
+            "en": "NIST — Putting Einstein to the test"
           },
-          "url": "https://www.feynmanlectures.caltech.edu/II_18.html",
+          "url": "https://www.nist.gov/atomic-clocks/a-powerful-tool-for-science/putting-einstein-test"
+        },
+        {
+          "label": {
+            "zh": "Terrell（1959）— 洛伦兹收缩看不出来",
+            "en": "Terrell (1959) — Invisibility of the Lorentz contraction"
+          },
+          "url": "https://doi.org/10.1103/PhysRev.116.1041",
           "note": {
-            "zh": "真空中的电磁波与场传播。波形表示场值，不是光子的外形。",
-            "en": "Electromagnetic waves and field propagation in vacuum. A waveform represents field values, not a photon’s shape."
+            "zh": "快速飞过的球，看上去仍是圆的。",
+            "en": "A ball flying past still looks round."
           }
         },
         {
           "label": {
-            "zh": "CERN：粒子、波与量子场",
-            "en": "CERN: Particles, waves, and quantum fields"
+            "zh": "Edelstein 等（2012）— 接近光速飞行有多危险",
+            "en": "Edelstein & Edelstein (2012) — Speed kills"
           },
-          "url": "https://home.cern/science/physics/higgs-boson/what/",
+          "url": "https://doi.org/10.4236/ns.2012.410099",
           "note": {
-            "zh": "光子与电磁场的关系；量子场观点不同于小球的经典轨迹。",
-            "en": "Photons and the electromagnetic field: a quantum-field description differs from a classical ball trajectory."
+            "zh": "迎面撞来的星际氢原子会变成致命的辐射。",
+            "en": "Hydrogen in space turns into deadly radiation."
           }
         },
         {
           "label": {
-            "zh": "NASA：牛顿运动定律",
-            "en": "NASA: Newton’s Laws of Motion"
+            "zh": "Fixsen（2009）— 宇宙微波背景的温度",
+            "en": "Fixsen (2009) — The temperature of the cosmic microwave background"
           },
-          "url": "https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/newtons-laws-of-motion/",
+          "url": "https://arxiv.org/abs/0911.1955",
           "note": {
-            "zh": "没有合外力时，匀速运动不需要持续推力。",
-            "en": "Uniform motion needs no continuing thrust when the net external force is zero."
+            "zh": "2.7255 K。",
+            "en": "2.7255 K."
           }
         },
         {
           "label": {
-            "zh": "费曼物理学讲义 I.31：折射率的起源",
-            "en": "The Feynman Lectures I.31: The Origin of the Refractive Index"
+            "zh": "GRAVITY（2019）— 到银河系中心的距离",
+            "en": "GRAVITY Collaboration (2019) — Distance to the Galactic center"
           },
-          "url": "https://www.feynmanlectures.caltech.edu/I_31.html",
+          "url": "https://arxiv.org/abs/1904.05721"
+        },
+        {
+          "label": {
+            "zh": "SAO 星表（NASA HEASARC）",
+            "en": "SAO Star Catalog (NASA HEASARC)"
+          },
+          "url": "https://heasarc.gsfc.nasa.gov/w3browse/star-catalog/sao.html",
           "note": {
-            "zh": "入射场驱动电荷响应；相干叠加改变相位与介质中的传播。",
-            "en": "The incident field drives charges; coherent superposition changes phase and propagation through a material."
+            "zh": "补上暗到 8 等的 36,810 颗。",
+            "en": "36,810 more stars, down to magnitude 8."
           }
         },
         {
           "label": {
-            "zh": "费曼物理学讲义 III.3：概率幅",
-            "en": "The Feynman Lectures III.3: Probability Amplitudes"
+            "zh": "NASA SVS — 深空星图 2020",
+            "en": "NASA SVS — Deep Star Maps 2020"
           },
-          "url": "https://www.feynmanlectures.caltech.edu/III_03.html",
+          "url": "https://svs.gsfc.nasa.gov/4851",
           "note": {
-            "zh": "不可区分路径的概率幅相加，以及可区分路径记录对干涉的影响。",
-            "en": "Adding amplitudes for indistinguishable paths and the effect of distinguishable path records on interference."
+            "zh": "银河。NASA/戈达德航天中心科学可视化工作室；Gaia DR2：ESA/Gaia/DPAC。",
+            "en": "The Milky Way. NASA/Goddard Space Flight Center Scientific Visualization Studio; Gaia DR2: ESA/Gaia/DPAC."
           }
         },
         {
           "label": {
-            "zh": "NIST：用原子钟检验相对论",
-            "en": "NIST: Putting Einstein to the Test"
+            "zh": "Wyman 等（2013）— 人眼颜色的近似公式",
+            "en": "Wyman et al. (2013) — Approximations to the CIE color matching functions"
           },
-          "url": "https://www.nist.gov/atomic-clocks/a-powerful-tool-for-science/putting-einstein-test",
-          "note": {
-            "zh": "原子钟实验与 GPS：运动和引力对钟速的修正方向不同。",
-            "en": "Atomic-clock experiments and GPS: motion and gravity shift clock rates in opposite directions."
-          }
-        },
-        {
-          "label": {
-            "zh": "马克斯·普朗克引力物理研究所：量子引力",
-            "en": "Max Planck Institute for Gravitational Physics: Quantum Gravity"
-          },
-          "url": "https://www.aei.mpg.de/26038/quantum-gravity-and-unified-theories",
-          "note": {
-            "zh": "量子引力仍有多个候选方向，其最终结构尚未确定。",
-            "en": "Quantum gravity has several candidate approaches; the structure of a successful theory remains unsettled."
-          }
-        },
-        {
-          "label": {
-            "zh": "Perimeter Institute：Bianca Dittrich 与离散量子几何",
-            "en": "Perimeter Institute: Bianca Dittrich and discrete quantum geometry"
-          },
-          "url": "https://perimeterinstitute.ca/news/bianca-dittrich-explorer-beyond-boundaries",
-          "note": {
-            "zh": "圈量子引力与自旋泡沫中的离散几何是研究模型，连续时空如何出现仍有困难。",
-            "en": "Discrete geometry in loop quantum gravity and spin foams is a research framework; recovering smooth spacetime remains challenging."
-          }
-        },
-        {
-          "label": {
-            "zh": "NASA：观测约束时空泡沫模型",
-            "en": "NASA: Observational limits on spacetime-foam models"
-          },
-          "url": "https://www.nasa.gov/image-article/nasa-telescopes-set-limits-spacetime-quantum-foam/",
-          "note": {
-            "zh": "天文观测限制特定模型；既不是发现宇宙像素，也不是证明所有尺度都连续。",
-            "en": "Astronomical observations constrain particular models; they neither reveal cosmic pixels nor prove continuity at every scale."
-          }
+          "url": "https://jcgt.org/published/0002/02/01/"
         }
       ],
       "provenance": {
