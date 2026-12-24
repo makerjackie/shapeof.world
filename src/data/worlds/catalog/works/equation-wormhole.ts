@@ -45,6 +45,13 @@ export default {
   related: ['fourier'],
   sources: [
     {
+      label: '爱因斯坦、罗森《广义相对论中的粒子问题》（1935）',
+      labelEn: 'Einstein and Rosen, “The Particle Problem in the General Theory of Relativity” (1935)',
+      url: 'https://doi.org/10.1103/PhysRev.48.73',
+      note: '第一次从引力方程里写出连接两处空间的「桥」。',
+      noteEn: 'The first “bridge” joining two sheets of space, written from the equations of gravity.',
+    },
+    {
       label: 'NASA：黑洞吸积盘与引力透镜',
       labelEn: 'NASA: black-hole accretion disks and gravitational lensing',
       url: 'https://www.nasa.gov/universe/nasa-visualization-shows-a-black-holes-warped-world/',

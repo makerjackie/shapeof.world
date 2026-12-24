@@ -327,10 +327,10 @@ export function EquationWormhole({ controls }: { controls: ExperienceControls })
   const guideSteps: Array<GuideStep> = useMemo(
     () => [
       {
-        title: tx('公式沿着隧道延伸'),
-        body: tx('公式近大远小。拖动视角，看见弯曲的隧道壁。'),
+        title: tx('虫洞，至今只在公式里'),
+        body: tx('1935 年，爱因斯坦和罗森从引力方程里算出一条连接两处空间的通道，后来叫虫洞。没有人见过它，所以这一条，就用公式铺成。'),
         action: () => applyView('wormhole', 'classic', SCENE_DEFAULT_PRESET.wormhole),
-        durationMs: 6500,
+        durationMs: 9000,
       },
       {
         title: tx('公式拼成爱因斯坦的肖像'),
@@ -367,8 +367,8 @@ export function EquationWormhole({ controls }: { controls: ExperienceControls })
       <div className="ew-vignette" aria-hidden="true" />
 
       {!storyMode && <WorldTitle
-        title={sceneId === 'portrait' ? tx(PORTRAITS[subjectId]?.name ?? '') : tx(SCENE_DEFS.find((s) => s.id === sceneId)?.label ?? '公式虫洞')}
-        text={sceneId === 'portrait' ? tx('由不同学科的公式混合组成') : tx('拖动转视角，点一条公式停住它')}
+        title={sceneId === 'wormhole' ? tx('虫洞，至今只在公式里') : sceneId === 'portrait' ? tx(PORTRAITS[subjectId]?.name ?? '') : tx(SCENE_DEFS.find((s) => s.id === sceneId)?.label ?? '公式虫洞')}
+        text={sceneId === 'wormhole' ? tx('1935 年算出来的，没有人见过。点一条公式，看它的来历。') : sceneId === 'portrait' ? tx('由不同学科的公式混合组成') : tx('拖动转视角，点一条公式停住它')}
       />}
 
       {fly && !reducedMotion && (

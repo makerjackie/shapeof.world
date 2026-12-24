@@ -17,7 +17,8 @@ const CYAN = '#4dd0e1'
 const PURPLE = '#b15cff'
 const RED = '#ff6b6b'
 
-const NUM_BOIDS = 2500
+/** A phone screen is a quarter of a desktop's: 2,500 birds there are a carpet, not a flock. */
+const flockFor = (w: number) => (w < 720 ? { count: 420, size: 5.4 } : { count: 2500, size: 3.5 })
 const MAX_SPEED = 3.2
 const MIN_SPEED = 1.2
 const PREDATOR_RADIUS = 120
@@ -31,9 +32,13 @@ class SpatialGrid {
   cells: Int32Array
   counts: Int32Array
   maxPerCell: number
+  w: number
+  h: number
 
   constructor(w: number, h: number, cellSize: number, maxPerCell = 16) {
     this.cellSize = cellSize
+    this.w = w
+    this.h = h
     this.cols = Math.ceil(w / cellSize) + 1
     this.rows = Math.ceil(h / cellSize) + 1
     this.maxPerCell = maxPerCell
@@ -93,7 +98,7 @@ export function BoidsFlocking({ controls }: { controls: ExperienceControls }) {
   const [cohesion, setCohesion] = useState(1.5)
   const [vision, setVision] = useState(55)
   const [activePreset, setActivePreset] = useState<string | null>('bird')
-  const [hud, setHud] = useState({ count: NUM_BOIDS, avgSpeed: 0, order: 0 })
+  const [hud, setHud] = useState({ count: 0, order: 0 })
   const interactedRef = useRef(false)
   const vortexRef = useRef(0) // frames remaining for vortex force
 
@@ -136,19 +141,20 @@ export function BoidsFlocking({ controls }: { controls: ExperienceControls }) {
 
   const initBoids = useCallback((w: number, h: number) => {
     const s = st.current
-    s.px = new Float32Array(NUM_BOIDS)
-    s.py = new Float32Array(NUM_BOIDS)
-    s.vx = new Float32Array(NUM_BOIDS)
-    s.vy = new Float32Array(NUM_BOIDS)
-    s.sizes = new Float32Array(NUM_BOIDS)
-    for (let i = 0; i < NUM_BOIDS; i++) {
+    const { count, size } = flockFor(w)
+    s.px = new Float32Array(count)
+    s.py = new Float32Array(count)
+    s.vx = new Float32Array(count)
+    s.vy = new Float32Array(count)
+    s.sizes = new Float32Array(count)
+    for (let i = 0; i < count; i++) {
       s.px[i] = Math.random() * w
       s.py[i] = Math.random() * h
       const angle = Math.random() * Math.PI * 2
       const speed = MIN_SPEED + Math.random() * (MAX_SPEED - MIN_SPEED)
       s.vx[i] = Math.cos(angle) * speed
       s.vy[i] = Math.sin(angle) * speed
-      s.sizes[i] = 3.5 + Math.random() * 2.5
+      s.sizes[i] = size + Math.random() * 2.5
     }
     s.grid = new SpatialGrid(w, h, s.vision)
   }, [])
@@ -178,6 +184,8 @@ export function BoidsFlocking({ controls }: { controls: ExperienceControls }) {
         sizes: Float32Array; grid: SpatialGrid
       }
 
+      const count = px.length
+
       const dt = s.lastNow ? Math.min((now - s.lastNow) / 16.67, 2) : 1
       s.lastNow = now
 
@@ -190,12 +198,12 @@ export function BoidsFlocking({ controls }: { controls: ExperienceControls }) {
       const sepDist2 = sepDist * sepDist
 
       // Rebuild spatial grid
-      if (grid.cellSize !== vis) {
+      if (grid.cellSize !== vis || grid.w !== w || grid.h !== h) {
         s.grid = new SpatialGrid(w, h, vis)
       }
       const g = s.grid!
       g.clear()
-      for (let i = 0; i < NUM_BOIDS; i++) {
+      for (let i = 0; i < count; i++) {
         g.insert(i, px[i], py[i])
       }
 
@@ -203,7 +211,7 @@ export function BoidsFlocking({ controls }: { controls: ExperienceControls }) {
       const cx = w / 2
       const cy = h / 2
 
-      for (let i = 0; i < NUM_BOIDS; i++) {
+      for (let i = 0; i < count; i++) {
         let sepX = 0, sepY = 0
         let aliX = 0, aliY = 0
         let cohX = 0, cohY = 0
@@ -320,25 +328,22 @@ export function BoidsFlocking({ controls }: { controls: ExperienceControls }) {
       }
       if (s.scatterPulse > 0) s.scatterPulse--
 
-      // Order parameter & average speed for scientific readout
-      let totalSpeed = 0
+      // How far the headings agree: 0 any way, 1 all the same way
       let orderRe = 0
       let orderIm = 0
-      for (let i = 0; i < NUM_BOIDS; i++) {
-        totalSpeed += Math.sqrt(vx[i] * vx[i] + vy[i] * vy[i])
+      for (let i = 0; i < count; i++) {
         const heading = Math.atan2(vy[i], vx[i])
         orderRe += Math.cos(heading)
         orderIm += Math.sin(heading)
       }
-      const order = Math.sqrt(orderRe * orderRe + orderIm * orderIm) / NUM_BOIDS
+      const order = Math.sqrt(orderRe * orderRe + orderIm * orderIm) / count
 
       // HUD update (throttled)
       hudTick += dt
       if (hudTick > 10) {
         hudTick = 0
         setHud({
-          count: NUM_BOIDS,
-          avgSpeed: totalSpeed / NUM_BOIDS,
+          count,
           order,
         })
       }
@@ -358,7 +363,7 @@ export function BoidsFlocking({ controls }: { controls: ExperienceControls }) {
       }
 
       // Draw boids as triangles colored by heading
-      for (let i = 0; i < NUM_BOIDS; i++) {
+      for (let i = 0; i < count; i++) {
         const heading = Math.atan2(vy[i], vx[i])
         const hue = ((heading + Math.PI) / (Math.PI * 2)) * 360
         const size = sizes[i]
@@ -380,7 +385,7 @@ export function BoidsFlocking({ controls }: { controls: ExperienceControls }) {
       ctx.strokeStyle = 'rgba(255, 255, 255, 0.03)'
       ctx.lineWidth = 0.5
       const lineStep = 4 // sample every 4th boid for performance
-      for (let i = 0; i < NUM_BOIDS; i += lineStep) {
+      for (let i = 0; i < count; i += lineStep) {
         const xi = px[i]
         const yi = py[i]
         g.query(xi, yi, 15, (j: number) => {
@@ -440,15 +445,16 @@ export function BoidsFlocking({ controls }: { controls: ExperienceControls }) {
 
   const onPointerDown = useCallback((e: React.PointerEvent<HTMLCanvasElement>) => {
     markInteraction()
-    st.current.mouseDown = true
+    st.current.mouseDown = e.pointerType === 'mouse'
     const rect = canvasRef.current?.getBoundingClientRect()
     if (!rect) return
     st.current.mouseX = e.clientX - rect.left
     st.current.mouseY = e.clientY - rect.top
   }, [markInteraction])
 
-  const onPointerUp = useCallback(() => {
+  const onPointerUp = useCallback((e: React.PointerEvent<HTMLCanvasElement>) => {
     st.current.mouseDown = false
+    if (e.pointerType !== 'mouse') st.current.mouseX = st.current.mouseY = -9999
   }, [])
 
   const onPointerLeave = useCallback(() => {
@@ -534,9 +540,8 @@ export function BoidsFlocking({ controls }: { controls: ExperienceControls }) {
       </WorldTitle>}
 
       {!storyMode && <Readout rows={[
-        [tx('个体数量'), hud.count],
-        [tx('平均速度'), hud.avgSpeed.toFixed(2)],
-        [tx('秩序参数'), hud.order.toFixed(3)],
+        [tx('只数'), hud.count],
+        [tx('朝同一边飞'), `${Math.round(hud.order * 100)}%`],
       ]} />}
 
       {!storyMode && (
@@ -612,10 +617,10 @@ export function BoidsFlocking({ controls }: { controls: ExperienceControls }) {
             {tx('复杂而优美的集体行为——分流、合流、漩涡、编队——完全从局部交互中')}<strong>{tx('涌现')}</strong>{tx('。这与统计物理中的相变、自组织临界性一脉相承：简单规则 + 大量个体 = 不可还原为个体的整体性质。')}
           </p>
           <p>
-            {tx('秩序参数（order parameter）衡量所有个体运动方向的一致性：0 表示完全随机，1 表示完美对齐。当对齐力超过噪声时，系统发生「有序化相变」，类似铁磁体中自旋的自发排列。')}
+            {tx('「朝同一边飞」算的是所有鸟的方向有多一致：0 是各飞各的，100% 是全朝一边。当对齐力超过噪声时，系统发生「有序化相变」，类似铁磁体中自旋的自发排列。')}
           </p>
           <p>
-            <strong>{tx('边界条件：')}</strong>{tx('本模拟使用 2500 个二维粒子、空间哈希加速邻居查询，忽略三维深度、风场和个体差异。真实鸟群还受视觉遮挡、反应延迟和捕食压力影响。')}
+            <strong>{tx('边界条件：')}</strong>{tx('这里的鸟只在平面上飞（电脑上 2500 只，手机上 420 只），没有高低、没有风，每只都一样。真实鸟群还受视觉遮挡、反应延迟和捕食压力影响。')}
           </p>
           <small>{tx('延伸阅读：Reynolds 1987 "Flocks, Herds, and Schools" · Vicsek 模型 · 自组织与涌现')}</small>
         </Explain>
@@ -628,7 +633,7 @@ export function BoidsFlocking({ controls }: { controls: ExperienceControls }) {
         {position: 'bottom-right', mobilePosition: 'bottom-right', motion: 'fade', tone: 'light', width: 'normal', treatment: 'caption'},
       ]} showReplayChip={false} onExit={enterFree} />
       {!storyMode && (
-        <GhostHint worldId="boids-flocking" gesture={{ type: 'drag', target: '.bf-canvas', dx: 80, dy: 0, label: tx('移动鼠标驱散鱼群') }} />
+        <GhostHint worldId="boids-flocking" gesture={{ type: 'drag', target: '.bf-canvas', dx: 80, dy: 0, label: tx(matchMedia('(pointer: coarse)').matches ? '手指划过去，惊散鸟群' : '移动鼠标，惊散鸟群') }} />
       )}
     </div>
   )

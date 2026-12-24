@@ -989,7 +989,9 @@ export class EquationSceneManager {
       )
       s.camera.up.set(Math.sin(t * 0.043) * 0.06, 1, 0)
       s.camera.up.normalize()
-      s.camera.lookAt(10.5 + s.dragX * 9, 7.6 - s.dragY * 7, -36)
+      // A wide screen keeps the mouth beside the words; an upright phone has the words above it, so the mouth sits in the middle.
+      const beside = Math.min(1, Math.max(0, (s.camera.aspect - 0.6) / 0.9))
+      s.camera.lookAt(10.5 * beside + s.dragX * 9, 7.6 - s.dragY * 7, -36)
     } else if (s.current === 'rush') {
       s.camera.up.set(Math.sin(t * 0.05) * 0.04, 1, 0)
       s.camera.up.normalize()

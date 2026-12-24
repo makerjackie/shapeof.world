@@ -203,6 +203,7 @@
   "Re": "Re",
   "重播这一幕": "Play this scene again",
   "维": "dims",
+  "？": "?",
   "人": "people",
   "标准": "Standard",
   "播放中": "Playing",
@@ -447,11 +448,9 @@
   "布朗运动均方位移公式": "Brownian mean-square displacement",
   "花粉在水中乱走的平均距离可以算出来：第一次用实验测出原子的真实大小。": "The mean wander of pollen became computable — the first experimental measure of the size of atoms.",
   "莫比乌斯环": "Möbius strip",
-  "公式沿着隧道延伸": "Equations extend along a tunnel",
   "公式拼成爱因斯坦的肖像": "Equations form a portrait of Einstein",
   "这条环带只有一个面": "This strip has only one side",
   "停住一条公式，读它的来历": "Pause an equation and read its history",
-  "公式近大远小。拖动视角，看见弯曲的隧道壁。": "Drag to reveal the tunnel’s curved walls.",
   "环带扭转半圈再接合。拖动莫比乌斯环，看内外如何相连。": "A half twist joins the strip’s faces. Drag to inspect.",
   "点公式读来历。底部换场景、暂停或调速，拖动改变视角。": "Tap for history. Switch scenes, pause, change speed, or drag.",
   "场景与人物": "Scenes and portraits",
@@ -464,5 +463,8 @@
   "不同学科的公式混排成五官。切换人物，放大看清每条公式。": "Equations from different subjects form the face. Change the portrait and zoom in to read them.",
   "由不同学科的公式混合组成": "Made of equations from different subjects",
   "光线绕过黑洞": "Light bends around the black hole",
-  "拖动绕行，看背面的光弯到上方；滚轮或双指向前推进，穿入流动的公式盘。": "Drag to orbit and see light bend up from behind. Scroll or pinch to move into the flowing disk of equations."
+  "拖动绕行，看背面的光弯到上方；滚轮或双指向前推进，穿入流动的公式盘。": "Drag to orbit and see light bend up from behind. Scroll or pinch to move into the flowing disk of equations.",
+  "虫洞，至今只在公式里": "So far, wormholes exist only in equations",
+  "1935 年，爱因斯坦和罗森从引力方程里算出一条连接两处空间的通道，后来叫虫洞。没有人见过它，所以这一条，就用公式铺成。": "In 1935 Einstein and Rosen found, in the equations of gravity, a passage joining two places in space. It was later named a wormhole. No one has ever seen one, so this one is paved with equations.",
+  "1935 年算出来的，没有人见过。点一条公式，看它的来历。": "Worked out in 1935, never seen. Tap an equation to read its story."
 }

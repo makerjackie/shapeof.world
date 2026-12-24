@@ -106,6 +106,8 @@ function isVisible(element: Element | null | undefined) {
 
 type Layout = {
   mobile: boolean
+  onlyPanel: boolean
+  onlyStreet: boolean
   width: number
   height: number
   padX: number
@@ -127,7 +129,10 @@ type Layout = {
 /** Height of the caption band that story chapters use on a phone. */
 const PHONE_STORY_CAPTION_RESERVE = 272
 
-function computeLayout(width: number, height: number, storyMode: boolean, reserve: number, topReserve: number): Layout {
+/** What a phone shows: the street of bands, or the one picture that goes with it. A wide screen has room for both. */
+type PhoneView = 'street' | 'panel'
+
+function computeLayout(width: number, height: number, storyMode: boolean, reserve: number, topReserve: number, phoneView: PhoneView): Layout {
   const mobile = width < 720
   const padX = mobile ? 14 : 34
   const innerW = Math.max(40, width - padX * 2)
@@ -147,13 +152,15 @@ function computeLayout(width: number, height: number, storyMode: boolean, reserv
   const signSize = storyMode ? 0 : Math.min(mobile ? 23 : 36, stageH * 0.085)
   const signTop = stageTop + 2
   // 先给下方面板留够高度，再由下往上排路面和导轨——否则面板一挤，剖面就没法看了
-  const panelH = clamp(stageH * 0.36, mobile ? 118 : 150, mobile ? 205 : 250)
-  const panelTop = stageBottom - panelH
-  const roadBottom = panelTop - (mobile ? 10 : 16)
+  const onlyPanel = mobile && phoneView === 'panel'
+  const panelTop = onlyPanel ? signTop + (signSize ? signSize + 34 : 0) : mobile ? stageBottom + 10 : stageBottom - clamp(stageH * 0.36, 150, 250)
+  const roadBottom = onlyPanel ? stageBottom + 40 : panelTop - (mobile ? 10 : 16)
   const railY = roadBottom - clamp(stageH * 0.12, 30, mobile ? 50 : 70)
   const blocksTop = Math.max(stageTop + (mobile ? 18 : 14), signTop + signSize + (mobile ? 12 : 20))
   return {
     mobile,
+    onlyPanel,
+    onlyStreet: mobile && !onlyPanel,
     width,
     height,
     padX,
@@ -186,6 +193,17 @@ export function RadioSpectrum({ controls }: { controls: ExperienceControls }) {
   const readoutRef = useRef<HTMLElement>(null)
 
   const [layer, setLayer] = useState<LayerId>('wave')
+  const [phoneView, setPhoneView] = useState<PhoneView>('street')
+  const phoneViewRef = useRef(phoneView)
+  phoneViewRef.current = phoneView
+  const [phone, setPhone] = useState(false)
+  useEffect(() => {
+    const media = window.matchMedia('(max-width: 719px)')
+    const sync = () => setPhone(media.matches)
+    sync()
+    media.addEventListener('change', sync)
+    return () => media.removeEventListener('change', sync)
+  }, [])
   const [cruising, setCruising] = useState(false)
   const [toolTab, setToolTab] = useState<'bands' | 'layers'>('bands')
   /** 只为驱动读数重绘；真正的视图状态活在 viewRef 里，逐帧更新 */
@@ -431,7 +449,7 @@ export function RadioSpectrum({ controls }: { controls: ExperienceControls }) {
         if (frames % 5 === 1) measureDock()
         frames += 1
 
-        const layout = computeLayout(width, height, storyRef.current, reserveRef.current, topReserveRef.current)
+        const layout = computeLayout(width, height, storyRef.current, reserveRef.current, topReserveRef.current, phoneViewRef.current)
         render(ctx, layout, view, clock)
       } catch (error) {
         window.cancelAnimationFrame(frameId)
@@ -459,6 +477,11 @@ export function RadioSpectrum({ controls }: { controls: ExperienceControls }) {
     const speed = Math.abs(velocityRef.current.center) + (flightRef.current ? 1.5 : 0)
 
     drawBackdrop(ctx, layout, clock)
+    if (layout.onlyPanel) {
+      drawSign(ctx, layout, cursorX, cursorF)
+      drawPanel(ctx, layout, xOf, fLeft, fRight, cursorF, clock)
+      return
+    }
     drawRoad(ctx, layout, xOf, fLeft, fRight, cursorX, speed, clock)
     const placements = drawStreet(ctx, layout, xOfLog, cursorX, reveal, speed, clock)
     drawLandmarks(ctx, layout, view, xOf, reveal, clock)
@@ -466,7 +489,7 @@ export function RadioSpectrum({ controls }: { controls: ExperienceControls }) {
     drawHaze(ctx, layout)
     drawStreetLabels(ctx, layout, placements, speed)
     drawSign(ctx, layout, cursorX, cursorF)
-    drawPanel(ctx, layout, xOf, fLeft, fRight, cursorF, clock)
+    if (!layout.onlyStreet) drawPanel(ctx, layout, xOf, fLeft, fRight, cursorF, clock)
     void width
   }
 
@@ -487,18 +510,17 @@ export function RadioSpectrum({ controls }: { controls: ExperienceControls }) {
     const reach = Math.max(110, (railY - stageTop) * 0.9)
     const vertical = target.createLinearGradient(0, railY - reach, 0, railY + reach * 0.55)
     vertical.addColorStop(0, 'rgba(255, 172, 100, 0)')
-    vertical.addColorStop(0.72, 'rgba(255, 178, 104, 0.06)')
-    vertical.addColorStop(0.86, 'rgba(255, 190, 116, 0.13)')
+    vertical.addColorStop(0.5, 'rgba(255, 178, 104, 0.05)')
+    vertical.addColorStop(0.645, 'rgba(255, 190, 116, 0.12)')
     vertical.addColorStop(1, 'rgba(255, 172, 100, 0)')
     target.fillStyle = vertical
     target.fillRect(0, railY - reach, width, reach * 1.55)
 
-    const middle = target.createLinearGradient(vanishX - reach * 1.6, 0, vanishX + reach * 1.6, 0)
-    middle.addColorStop(0, 'rgba(255, 186, 112, 0)')
-    middle.addColorStop(0.5, 'rgba(255, 186, 112, 0.07)')
+    const middle = target.createRadialGradient(vanishX, railY, 0, vanishX, railY, reach * 1.4)
+    middle.addColorStop(0, 'rgba(255, 186, 112, 0.09)')
     middle.addColorStop(1, 'rgba(255, 186, 112, 0)')
     target.fillStyle = middle
-    target.fillRect(vanishX - reach * 1.6, railY - reach * 0.7, reach * 3.2, reach * 1.2)
+    target.fillRect(vanishX - reach * 1.4, railY - reach * 1.4, reach * 2.8, reach * 2.8)
 
     const depth = roadBottom - railY
     const surface = target.createLinearGradient(0, railY, 0, roadBottom + depth * 0.5)
@@ -645,7 +667,7 @@ export function RadioSpectrum({ controls }: { controls: ExperienceControls }) {
       ctx.moveTo(x + 0.5, railY + 1)
       ctx.lineTo(x + 0.5, railY + (tick.major ? 7 : 3))
       ctx.stroke()
-      if (tick.label) {
+      if (tick.label && !(unit && x > width - padX - 44)) {
         ctx.font = `500 12px ${MONO}`
         ctx.fillStyle = 'rgba(226, 220, 208, 0.46)'
         ctx.fillText(tick.label, x, railY + 10)
@@ -940,7 +962,7 @@ export function RadioSpectrum({ controls }: { controls: ExperienceControls }) {
   ) {
     if (view.span > 3.2) return
     const landmarkPulse = 0.5 + 0.5 * Math.sin(clock * 1.6)
-    const { railY, blocksTop, width, padX, mobile } = layout
+    const { railY, blocksTop, skyTop, width, padX, mobile } = layout
     const strength = clamp((3.2 - view.span) / 1.4, 0, 1) * reveal
     ctx.save()
     ctx.globalAlpha = strength
@@ -950,7 +972,7 @@ export function RadioSpectrum({ controls }: { controls: ExperienceControls }) {
     for (const landmark of LANDMARKS) {
       const x = xOf(landmark.f)
       if (x < padX + 14 || x > width - padX - 14) continue
-      const top = blocksTop + (railY - blocksTop) * 0.16
+      const top = mobile ? skyTop + 22 : blocksTop + (railY - blocksTop) * 0.16
       ctx.strokeStyle = 'rgba(255, 236, 200, 0.3)'
       ctx.setLineDash([2, 3])
       ctx.lineWidth = 1
@@ -1139,7 +1161,7 @@ export function RadioSpectrum({ controls }: { controls: ExperienceControls }) {
       stopFlight()
       const rect = canvas.getBoundingClientRect()
       const view = viewRef.current
-      const layout = computeLayout(rect.width, rect.height, storyRef.current, reserveRef.current, topReserveRef.current)
+      const layout = computeLayout(rect.width, rect.height, storyRef.current, reserveRef.current, topReserveRef.current, phoneViewRef.current)
       const px = event.clientX - rect.left
       const ratio = clamp((px - layout.padX) / layout.innerW, 0, 1)
       const anchor = view.center - view.span / 2 + ratio * view.span
@@ -1159,7 +1181,7 @@ export function RadioSpectrum({ controls }: { controls: ExperienceControls }) {
     const canvas = canvasRef.current
     if (!canvas) return viewRef.current.center
     const rect = canvas.getBoundingClientRect()
-    const layout = computeLayout(rect.width, rect.height, storyRef.current, reserveRef.current, topReserveRef.current)
+    const layout = computeLayout(rect.width, rect.height, storyRef.current, reserveRef.current, topReserveRef.current, phoneViewRef.current)
     const ratio = ((clientX - rect.left) - layout.padX) / layout.innerW
     const view = viewRef.current
     return view.center - view.span / 2 + ratio * view.span
@@ -1186,7 +1208,7 @@ export function RadioSpectrum({ controls }: { controls: ExperienceControls }) {
     const canvas = canvasRef.current
     if (!canvas) return
     const rect = canvas.getBoundingClientRect()
-    const layout = computeLayout(rect.width, rect.height, storyRef.current, reserveRef.current, topReserveRef.current)
+    const layout = computeLayout(rect.width, rect.height, storyRef.current, reserveRef.current, topReserveRef.current, phoneViewRef.current)
     const view = viewRef.current
 
     if (pointersRef.current.size >= 2 && pinchRef.current) {
@@ -1242,6 +1264,7 @@ export function RadioSpectrum({ controls }: { controls: ExperienceControls }) {
       body: '广播、手机、WiFi、GPS、遥控器同时穿过你的身体，却互不覆盖——因为每一种都被分到了频谱上一小段固定的地址。',
       durationMs: 7_200,
       action: () => runScene(() => {
+        setPhoneView('street')
         setLayer('wave')
         layerFadeRef.current = 0
         revealRef.current = 0
@@ -1252,9 +1275,10 @@ export function RadioSpectrum({ controls }: { controls: ExperienceControls }) {
     },
     {
       title: '频率越高，波长越短',
-      body: '波长 = 光速 ÷ 频率。频率翻十倍，波长就短十倍。看下面这条真波：从比一栋楼还长，一路缩到比米粒还小。',
+      body: '波长 = 光速 ÷ 频率。频率翻十倍，波长就短十倍。看这条波：从比一栋楼还长，一路缩到比米粒还小。',
       durationMs: 12_000,
       action: () => runScene(() => {
+        setPhoneView('panel')
         setLayer('wave')
         layerFadeRef.current = 0
         revealTargetRef.current = 1
@@ -1272,6 +1296,7 @@ export function RadioSpectrum({ controls }: { controls: ExperienceControls }) {
       body: '2.4 GHz 波长 12 cm，绕得过墙角、穿墙损耗小；5 GHz 波长 6 cm，路更直、衰减更快，但地皮更宽，所以更快。',
       durationMs: 11_000,
       action: () => runScene(() => {
+        setPhoneView('panel')
         setLayer('wall')
         layerFadeRef.current = 0
         revealTargetRef.current = 1
@@ -1285,6 +1310,7 @@ export function RadioSpectrum({ controls }: { controls: ExperienceControls }) {
       body: '频谱是有限的地产，各国用拍卖分配。2021 年美国把 3.7–3.98 GHz 拍给运营商，成交 811.7 亿美元——买的只是一段空气。',
       durationMs: 10_000,
       action: () => runScene(() => {
+        setPhoneView('street')
         setLayer('lot')
         layerFadeRef.current = 0
         revealTargetRef.current = 1
@@ -1298,6 +1324,7 @@ export function RadioSpectrum({ controls }: { controls: ExperienceControls }) {
       body: '继续往高处飞：毫米波、太赫兹、红外……标尺尽头这不到一个数量级的一小段，就是你眼睛唯一看得见的颜色。',
       durationMs: 12_000,
       action: () => runScene(() => {
+        setPhoneView('street')
         setLayer('wave')
         layerFadeRef.current = 0
         revealTargetRef.current = 1
@@ -1435,14 +1462,27 @@ export function RadioSpectrum({ controls }: { controls: ExperienceControls }) {
                   >
                     {cruising ? tx('停止巡航') : tx('巡航')}
                   </button>
+                  {phone && (
+                    <button
+                      type="button"
+                      className={`spec-chip is-layer${phoneView === 'street' ? ' is-on' : ''}`}
+                      onClick={() => {
+                        controls.registerInteraction()
+                        setPhoneView('street')
+                      }}
+                    >
+                      {tx('整条街')}
+                    </button>
+                  )}
                   {layerChips.map((chip) => (
                     <button
                       key={chip.id}
                       type="button"
-                      className={`spec-chip is-layer${layer === chip.id ? ' is-on' : ''}`}
+                      className={`spec-chip is-layer${layer === chip.id && !(phone && phoneView === 'street') ? ' is-on' : ''}`}
                       onClick={() => {
                         controls.registerInteraction()
                         setLayer(chip.id)
+                        setPhoneView('panel')
                         layerFadeRef.current = 0
                       }}
                     >

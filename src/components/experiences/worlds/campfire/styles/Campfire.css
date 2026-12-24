@@ -197,3 +197,16 @@
 }
 /* The title and the time slider take the first rows on a phone. */
 @media(max-width:720px) { .cf-world[data-section=true] .cf-gesture { top:226px; } }
+/* On a phone an open panel is a low sheet. The fire keeps its size and moves up into the space above it. */
+@media(max-width:720px) {
+  .cf-world:is([data-card=true], [data-section=true], [data-hands=true]):not([data-fallback=true]) .cf-viewport,
+  .cf-world[data-anatomy=true][data-card=true]:not([data-fallback=true]) .cf-viewport { top:-190px; bottom:190px; mask-image:linear-gradient(#000 78%, transparent 92%); }
+  .cf-world[data-card=true] .wk-title { display:none; }
+  .cf-world :is(.cf-panel, .cf-experiments, .cf-instruments, .cf-anatomy-card) { bottom:calc(var(--experience-freebar-height, 62px) + 22px); max-height:228px; padding:13px 16px; }
+  .cf-world:is([data-card=true], [data-section=true]) .cf-gesture { display:none; }
+  .cf-world .cf-panel { display:grid; grid-template-columns:minmax(0,1fr) auto; column-gap:12px; }.cf-panel > * { grid-column:1/-1; order:4; }
+  .cf-panel > select { grid-column:1; order:1; height:38px; }.cf-panel > .cf-panel-heading { grid-column:2; order:1; margin:0; }.cf-panel .cf-panel-heading h2 { display:none; }.cf-panel .cf-panel-heading button { min-height:38px; min-width:38px; }
+  .cf-panel > :is(.cf-colorbar,.cf-scale) { order:2; }.cf-panel > .cf-main-reading { order:3; }
+  .cf-experiments .cf-experiment-intro,.cf-experiments .cf-power-human { display:none; }.cf-experiments h2 { font-size:16px; float:left; }
+  .cf-experiments .cf-power { text-align:right; }.cf-experiments .cf-power > div { display:block; }.cf-experiments .cf-power span { display:none; }.cf-experiments .cf-power strong { font-size:20px; letter-spacing:0; }
+}

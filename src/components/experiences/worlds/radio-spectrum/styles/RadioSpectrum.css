@@ -30,6 +30,13 @@
   }
 }
 
+/* A phone keeps the readings to two lines; the note is in the sources. */
+@media (max-width: 719px) {
+  .spec-experience > .wk-readout.is-line > p {
+    display: none;
+  }
+}
+
 /* —— 自由底栏 —— */
 .spec-experience {
   --freebar-accent: var(--spec-amber);
