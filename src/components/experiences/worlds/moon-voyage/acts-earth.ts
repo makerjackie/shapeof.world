@@ -4,7 +4,7 @@ import { Near, pose, type Act, type Moment, type Tools } from './act'
 import { LowClouds } from './cape'
 import { Smoke, thinFlame, type Puff } from './fire'
 import { clamp, dice, ease, glide, mix, RAD, vec } from './math'
-import { h } from './mission'
+import { h, tliBurn } from './mission'
 import { PICTURES } from './planets'
 import { joints, type PartId, type Rocket } from './rocket'
 import { ascentAt, deploymentAt, firstSplit, ringDrop, secondBurn, secondCentreStop, secondSplit, secondStop, thirdBurn, thirdStop, thrustAt, towerDrop } from './ascent'
@@ -170,7 +170,7 @@ export class StageAct extends SpaceAct {
       return {
         birth: (i / 68) * 0.4, life: 1.2 + random() * 1.4, from: [c * 5, 0, s * 5],
         push: [c * (10 + random() * 7), -3.4 + random() * 5.2, s * (10 + random() * 7)], drag: 0.62, rise: 0,
-        size: 0.41, grow: 2.8, thick: 0.14,
+        size: 0.38 + random() * 0.16, grow: 1.85 + random() * 0.93, thick: 0.072 + random() * 0.049,
       }
     })
     this.spray = new Smoke(list, t.store.puffs.texture, [0.91, 0.91, 0.94])
@@ -254,7 +254,7 @@ export class StageAct extends SpaceAct {
     run(this.escape, ease(towerDrop, towerDrop + 0.13, t) * ease(towerDrop + 1.4, towerDrop + 1.1, t))
 
     // A camera following a single stage, or first a broadside, then a view down the ring.
-    const n = m.narrow, closing = ease(-2, 5, dt)
+    const n = m.narrow, closing = ease(-2, 3.9, dt)
     const relative = (forward: number, across: number, above: number) => nose.clone().multiplyScalar(forward).addScaledVector(side, across).addScaledVector(dorsal, above)
     let eye: T.Vector3, focus: T.Vector3, fov: number
     if (m.tracking) {
@@ -265,8 +265,10 @@ export class StageAct extends SpaceAct {
       eye = relative(-42, -19 - closing * 12, 9); focus = relative(6, 0, 0); fov = 48
     } else {
       const follow = last ? ease(0.2, 6, dt) : ease(0.2, 4.7, dt)
-      eye = relative(mix(21, -26, closing), mix(44, 96, closing) * (n ? 1.34 : 1), mix(11, 17, closing))
-      focus = relative(mix(1, -6, follow) + (n ? 34 : 24) * ease(3, 6, dt), 0, 0)
+      const fit = n ? clamp(0.94 / m.aspect, 1.38, 2.32) : clamp(1.61 / m.aspect, 1, 1.34)
+      eye = relative(mix(21, -26, closing), mix(44, last ? 94 : 111, closing) * fit, mix(11, 17, closing))
+      const middle = !last && n ? 7 * ease(-1, 1, dt) : 0
+      focus = relative(mix(1, -6, follow) + middle + (n ? 34 - middle : 24) * ease(3, 6, dt), 0, 0)
       fov = 50
     }
     this.near.shift.set(n ? 0 : 0.155, n ? -0.08 : 0)
@@ -317,7 +319,7 @@ export class OrbitAct extends SpaceAct {
     this.jet.material.uniforms.uPower.value = ease(thirdStop, thirdStop - 4, t)
     const u = m.at / 15, n = m.narrow; this.near.shift.set(n ? -0.075 : 0.16, n ? -0.047 : -0.02)
     if (m.tracking) this.follow(m, ahead, p.up, 44, vec(), 0.76)
-    else this.near.aim(ahead.clone().multiplyScalar(mix(-38, -27, u)).addScaledVector(side, mix(-17, -30, u)).addScaledVector(p.up, mix(19, 14, u)).multiplyScalar(n ? 1.22 : 1), ahead.clone().multiplyScalar(n ? 1.6 : 5).addScaledVector(p.up, -3), p.up, 46, m)
+    else this.near.aim(ahead.clone().multiplyScalar(mix(-38, -27, u)).addScaledVector(side, mix(-17, -30, u)).addScaledVector(p.up, mix(19, 14, u)).multiplyScalar(n ? 1.31 : 1.14), ahead.clone().multiplyScalar(n ? 0.6 : 2.8).addScaledVector(p.up, -3), p.up, 46, m)
     this.sky(); this.near.draw(this.t.stage)
   }
   dispose() { super.dispose(); this.jet.geometry.dispose(); this.jet.material.dispose() }
@@ -335,7 +337,8 @@ export class BurnAct extends SpaceAct {
       const at = (t: number) => { const f = [[h(2, 44, 16), 5.04, 172.55, 196], [h(2, 47, 10), 7.2, 183.3, 226], [h(2, 50, 3), 9.52, 194.39, 321], [h(2, 50, 13), 9.98, 195.16, 334], [h(2, 51), 12.1, 199, 420]]; return overEarth(t, glide(f, t, 1), glide(f, t, 2), glide(f, t, 3)) }
       const p = at(m.get), ahead = at(m.get + 4).at.sub(p.at).normalize(), side = ahead.clone().cross(p.up).normalize(); this.space(m, p.at, p.up); const lit = sunlit(p.at, this.t.bodies.sun); this.near.sun.intensity = 4.1 * lit; this.near.sun.color.setRGB(1, mix(0.45, 0.96, lit), mix(0.2, 0.9, lit)); this.near.fill.intensity += 0.49 * (1 - lit) + 0.14
       this.near.fill.color.setRGB(0.09, 0.13, 0.18)
-      assemble(r, SHUT); pose(r.root, ahead, side); r.root.position.copy(ahead).multiplyScalar(-(joints.s3 + 12)); this.jet.visible = true; this.jet.quaternion.copy(r.root.quaternion); this.jet.position.copy(ahead).multiplyScalar(-15.6); const j = (this.jet.material as T.ShaderMaterial).uniforms; j.uPower.value = m.get < h(2, 50, 3) ? 1 : 0; j.uTime.value = m.at
+      assemble(r, SHUT); pose(r.root, ahead, side); r.root.position.copy(ahead).multiplyScalar(-(joints.s3 + 12)); this.jet.visible = true; this.jet.quaternion.copy(r.root.quaternion); this.jet.position.copy(ahead).multiplyScalar(-15.6); const j = (this.jet.material as T.ShaderMaterial).uniforms; j.uPower.value = ease(tliBurn.from, tliBurn.from + 1.8, m.get) * ease(tliBurn.to + 0.62, tliBurn.to, m.get); j.uTime.value = m.at
+      this.jet.visible = j.uPower.value > 0.001
       this.plumeLight.position.copy(ahead).multiplyScalar(-17.4)
       this.plumeLight.intensity = j.uPower.value * 61
       this.near.shift.set(n ? 0 : 0.15, n ? -0.02 : -0.05)

@@ -3,10 +3,10 @@ import * as T from 'three'
 import { Near, pose, type Act, type Moment, type Tools } from './act'
 import { assemble, joined, MID } from './acts-earth'
 import { dustSheet, thinFlame } from './fire'
-import { groundLight, heightAt, layGround, lightTile, openTile, type GroundLight, type GroundPatch, type Tile } from './ground'
+import { groundLight, heightAt, layGround, lightTile, type GroundLight, type GroundPatch, type Tile } from './ground'
 import { fly, limits, slopeAt, type Flight, type Pilot } from './lander'
 import { clamp, dice, ease, glide, mix, RAD, vec } from './math'
-import { descent, LANDED } from './mission'
+import { descent, LANDED, lunarBurn, lunarOrbit } from './mission'
 import { PICTURES } from './planets'
 import { frameOf, moonAt, moonTurn, overMoon, setBodies, shipAt } from './where'
 
@@ -16,11 +16,11 @@ class Strip {
   readonly camera = new T.PerspectiveCamera(40, 1, 4, 3000)
   private light: GroundLight = groundLight()
   private patch: GroundPatch | null = null
-  private opening = false
   constructor(private t: Tools, private name: 'rise' | 'back', readonly lon: number, private sun: [number, number]) {}
   get ready() {
-    if (this.patch) return true; const { store } = this.t, data = store.bytes(`${this.name}.bin`), tint = store.picture(PICTURES.moon), fine = store.landMap(this.name)
-    if (data && tint && fine && !this.opening) { this.opening = true; void openTile(data).then(tile => { if (!store.closed) this.lay(tile, tint, fine) }) } return !!this.patch
+    if (this.patch) return true; const { store } = this.t, data = store.tile(`${this.name}.bin`), tint = store.picture(PICTURES.moon), fine = store.landMap(this.name)
+    if (data && tint && fine) this.lay(data, tint, fine)
+    return !!this.patch
   }
   private lay(tile: Tile, tint: T.Texture, fine: T.Texture) {
     const R = 1737.4, l = this.light; l.uCentre.value.set(0, -R, 0); l.uPole.value.set(0, 0, -1); l.uSmall.value = this.t.store.craters; tint.wrapS = T.RepeatWrapping; fine.flipY = false; fine.colorSpace = T.NoColorSpace; fine.anisotropy = 16; fine.minFilter = T.LinearMipmapLinearFilter; fine.needsUpdate = true
@@ -65,9 +65,10 @@ export class MoonAct implements Act {
     }
     this.near.sun.color.set(0xfff6ea); this.near.sun.intensity = 4.1; planets.uniforms.uCorona.value = 0; planets.starlight = 0
     if (m.at < 17) {
-      const u = (m.at - 8) / 9, lon = 187 - 15 * u, km = mix(150, 112, u), get = m.get; this.over(get, lon, -1.2, km, this.back.lon); const west = vec(-Math.cos((lon - this.back.lon) * RAD), Math.sin((lon - this.back.lon) * RAD), 0), up = vec(Math.sin((lon - this.back.lon) * RAD), Math.cos((lon - this.back.lon) * RAD), 0)
+      const u = (m.at - 8) / 9, lon = 187 - 15 * u, km = lunarOrbit(m.get).moon, get = m.get; this.over(get, lon, -1.2, km, this.back.lon); const west = vec(-Math.cos((lon - this.back.lon) * RAD), Math.sin((lon - this.back.lon) * RAD), 0), up = vec(Math.sin((lon - this.back.lon) * RAD), Math.cos((lon - this.back.lon) * RAD), 0)
       lightNear(this.near, this.t, 0.55); pose(r.root, west, up); r.root.position.copy(west).multiplyScalar(-MID); this.near.light(bodies.sun, vec())
-      this.jet.visible = true; this.jet.position.copy(west).multiplyScalar(9.95); this.jet.quaternion.setFromUnitVectors(vec(0, -1, 0), west); const j = (this.jet.material as T.ShaderMaterial).uniforms; j.uPower.value = ease(8.3, 9, m.at) * ease(17, 16.4, m.at); j.uTime.value = m.alive
+      this.jet.visible = true; this.jet.position.copy(west).multiplyScalar(9.95); this.jet.quaternion.setFromUnitVectors(vec(0, -1, 0), west); const j = (this.jet.material as T.ShaderMaterial).uniforms; j.uPower.value = ease(lunarBurn.from, lunarBurn.from + 0.66, get) * ease(lunarBurn.to + 0.35, lunarBurn.to, get); j.uTime.value = m.at
+      this.jet.visible = j.uPower.value > 0.001
       this.near.shift.set(n ? 0 : 0.16, n ? -0.04 : 0.035)
       if (m.tracking) this.near.aim(west.clone().multiplyScalar(17).addScaledVector(up, 16).add(vec(0, 0, 22)), west.clone().multiplyScalar(1), up, 44, m)
       else this.near.aim(west.clone().multiplyScalar(mix(-20, -30, u)).addScaledVector(up, mix(12, 9, u)).add(vec(0, 0, mix(15, 22, u))), west.clone().multiplyScalar(2).addScaledVector(up, -1.5), up, 48, m)
@@ -100,7 +101,7 @@ export class MoonAct implements Act {
   }
 
   private earthrise(m: Moment, u: number) {
-    const { store, bodies } = this.t, r = store.rocket!, n = m.narrow, get = m.get, km = 111
+    const { store, bodies } = this.t, r = store.rocket!, n = m.narrow, get = m.get, km = lunarOrbit(m.get).moon
     const above = mix(-1.6, 3.4, ease(0, 1, u))
     const lon = this.lonFor(get, km, above), a = (lon - this.rise.lon) * RAD
     this.near.sun.color.set(0xfff6ea); this.near.sun.intensity = 4.1; this.over(get, lon, 0.6, km, this.rise.lon); const west = vec(-Math.cos(a), Math.sin(a), 0), up = vec(Math.sin(a), Math.cos(a), 0), south = vec(0, 0, 1); lightNear(this.near, this.t, 0.5); this.near.light(bodies.sun, vec()); this.jet.visible = false
@@ -113,7 +114,7 @@ export class MoonAct implements Act {
     const dist = 126
     const look = limb.clone().addScaledVector(south, across).addScaledVector(rise, n ? 0.01 : 0.012).normalize()
     const at = look.clone().multiplyScalar(dist).addScaledVector(south, n ? 0 : mix(12, 10, u)).addScaledVector(rise, n ? -7 : -3.5)
-    this.near.shift.set(n ? 0 : 0.155, 0)
+    this.near.shift.set(n ? 0 : 0.155, n ? -0.092 : 0)
     if (m.tracking) this.near.aim(vec(25, 17, 20), vec(), up, 40, m)
     else this.look(at.negate(), look, rise, n ? 15 : 15.5, m, dist)
     this.scene(lon, 0.6, km)
@@ -123,7 +124,7 @@ export class MoonAct implements Act {
   private over(get: number, lon: number, lat: number, km: number, middle: number) { const f = frameOf(overMoon(get, 0, middle, 0)), s = overMoon(get, lat, lon, km); setBodies(this.t.bodies, get, s.at, f); return s }
   private scene(lon: number, lat: number, km: number) { const { planets, stage, bodies } = this.t; planets.draw(stage.gl, this.near.camera, this.near.shift, bodies); stage.gl.clearDepth(); (lon < 130 ? this.rise : this.back).draw(this.near, lon, lat, km, bodies.sun); this.near.draw(stage) }
   leave() { this.t.planets.uniforms.uCorona.value = 0 }
-  dispose() { this.back.dispose(); this.rise.dispose(); this.jet.geometry.dispose(); (this.jet.material as T.Material).dispose() }
+  dispose() { this.near.sun.shadow.dispose(); this.back.dispose(); this.rise.dispose(); this.jet.geometry.dispose(); (this.jet.material as T.Material).dispose() }
 }
 
 export const SITE = { lat: 0.67416, lon: 23.47314, sunHeight: 10.64, azimuth: 88.8 } as const
@@ -142,7 +143,6 @@ export class SiteAct implements Act {
   private wideCamera = new T.PerspectiveCamera(40, 1, 20, 700000)
   private light = groundLight()
   private tiles: { site: Tile; near: Tile; plain: Tile } | null = null
-  private opening = false
   private ship = new T.Group()
   private jet = thinFlame([0.85, 0.86, 1], 0.7, 6, 2.6, 0.2)
   private dust = dustSheet()
@@ -163,7 +163,9 @@ export class SiteAct implements Act {
   }
   get ready() {
     const { store } = this.t, moon = store.picture(PICTURES.moon), eagle = store.eagle; if (this.tiles) return true
-    const f = store.files, a = store.bytes('site', f.site), b = store.bytes('near', f.near), c = store.bytes('plain', f.plain); if (a && b && c && eagle && moon && !this.opening) { this.opening = true; void Promise.all([openTile(a), openTile(b), openTile(c)]).then(([site, near, plain]) => { if (!store.closed) this.lay(site, near, plain) }) } return false
+    const f = store.files, site = store.tile('site', f.site), near = store.tile('near', f.near), plain = store.tile('plain', f.plain)
+    if (site && near && plain && eagle && moon) this.lay(site, near, plain)
+    return !!this.tiles
   }
   /** Height of the land. */
   ground = (x: number, z: number) => { const t = this.tiles; if (!t) return 0; return heightAt(t.site, x, -z) ?? heightAt(t.near, x, -z) ?? heightAt(t.plain, x, -z) ?? 0 }
@@ -197,7 +199,7 @@ export class SiteAct implements Act {
     if (f) { x = f.x; y = f.y; z = f.z; lean = f.lean; bank = f.bank; burn = f.thrust * 2 } else { x = glide(descent, get, 4); const high = glide(descent, get, 1); z = x > 20 ? -Math.min(1, x / 700) * 60 * Math.min(1, 2000 / Math.max(x, 1)) : 0; y = high + (high < 400 ? mix(land(x, z), 0, ease(0, 400, high)) : 0); lean = glide(descent, get, 5) * RAD; burn = get < LANDED ? 0.6 : 0 }
     if (!f && get >= LANDED) y = land(0, 0) + 0
     y -= bend(x, z); this.ship.position.set(x, y, z); this.ship.rotation.set(bank, 0, -lean, 'ZXY'); if (f?.state === 'crashed') { this.ship.rotation.set(bank + 0.5, 0.3, -lean - 0.85); this.ship.position.y -= 0.6 }
-    const up = vec(0, 1, 0).applyQuaternion(this.ship.quaternion), foot = this.ship.position.clone().addScaledVector(up, 0.55); this.jet.position.copy(foot); this.jet.quaternion.copy(this.ship.quaternion); const j = (this.jet.material as T.ShaderMaterial).uniforms; j.uPower.value = burn; j.uTime.value = m.alive
+    const up = vec(0, 1, 0).applyQuaternion(this.ship.quaternion), foot = this.ship.position.clone().addScaledVector(up, 0.55); this.jet.position.copy(foot); this.jet.quaternion.copy(this.ship.quaternion); const j = (this.jet.material as T.ShaderMaterial).uniforms; j.uPower.value = burn; j.uTime.value = f ? f.time : m.at
     const over = Math.max(0, y + bend(x, z) - land(x, z)), stir = Math.min(1, burn * ease(26, 3, over) * 0.95 + (f?.state === 'crashed' ? 1.1 * Math.exp(-f.since * 0.9) : 0)); this.light.uDust.value.set(x, z, 34, stir); this.light.uTime.value = m.alive; this.dust.root.position.set(x, land(x, z), z); this.dust.set(m.alive, stir, 58)
     this.light.uCraft.value.set(x, y + 3, z, ease(2600, 700, over)); const sun = this.light.uSun.value, mc = this.maskCamera; mc.position.set(x, y + 3.6, z).addScaledVector(sun, 30); mc.up.set(0, 1, 0); mc.lookAt(x, y + 3.6, z); mc.updateMatrixWorld(); this.light.uShadowTo.value.copy(mc.projectionMatrix).multiply(mc.matrixWorldInverse)
     const { gl } = stage, back = gl.getRenderTarget(); gl.setRenderTarget(this.mask); gl.setClearColor(0, 1); gl.clear(); this.near.scene.overrideMaterial = this.maskMaterial; const shadows = gl.shadowMap.autoUpdate; gl.shadowMap.autoUpdate = false; gl.render(this.near.scene, mc); gl.shadowMap.autoUpdate = shadows; this.near.scene.overrideMaterial = null; gl.setRenderTarget(back)
@@ -248,5 +250,20 @@ export class SiteAct implements Act {
   /** Moves the visitor's flight on by this much time. */
   step(delta: number) { const f = this.flight; if (!f || !this.tiles) return; let left = Math.min(delta, 0.1); while (left > 0) { const dt = Math.min(left, 1 / 120); fly(f, this.pilot, dt, this.ground, this.check); left -= dt } }
   restart(f: Flight | null) { this.flight = f; this.eye.set = false }
-  dispose() { this.mask.dispose(); this.maskMaterial.dispose(); for (const o of [this.ring, this.plumb]) { o.geometry.dispose(); (o.material as T.Material).dispose() } this.dust.dispose(); this.jet.geometry.dispose(); (this.jet.material as T.Material).dispose(); for (const scene of [this.wide, this.near.scene]) scene.traverse(o => { if (o instanceof T.Mesh && o.material instanceof T.ShaderMaterial && o.material.uniforms.uMap) { o.geometry.dispose(); o.material.uniforms.uMap.value.dispose(); o.material.dispose() } }) }
+  dispose() {
+    this.near.sun.shadow.dispose()
+    this.mask.dispose(); this.maskMaterial.dispose()
+    for (const o of [this.ring, this.plumb, this.jet]) { o.geometry.dispose(); (o.material as T.Material).dispose() }
+    this.dust.dispose()
+    const materials = new Set<T.Material>()
+    for (const scene of [this.wide, this.near.scene]) scene.traverse(o => {
+      if (o instanceof T.InstancedMesh) {
+        o.dispose(); o.geometry.dispose()
+        materials.add(o.material)
+      } else if (o instanceof T.Mesh && o.material instanceof T.ShaderMaterial && o.material.uniforms.uMap) {
+        o.geometry.dispose(); o.material.uniforms.uMap.value.dispose(); o.material.dispose()
+      }
+    })
+    materials.forEach(material => material.dispose())
+  }
 }

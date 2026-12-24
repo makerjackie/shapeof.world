@@ -72,11 +72,18 @@ describe('Separation and rendezvous at the displayed times', () => {
   it('puts orbit insertion, docking, extraction, undocking and touchdown on the clock', () => {
     for (const [at, get] of [
       [42.8, firstSplit], [52.31, ringDrop], [57.90, towerDrop], [62.01, secondSplit],
-      [75, thirdStop], [76, insertion], [97.5, h(3, 15, 23)], [106.7, h(3, 24, 3.7)],
-      [107.01, h(4, 17, 3)], [150, h(100, 12)], [199.5, LANDED],
+      [75, thirdStop], [76, insertion], [85.6, h(2, 44, 16.2)], [96, h(2, 50, 3.03)], [97.5, h(3, 15, 23)], [106.7, h(3, 24, 3.7)],
+      [107.01, h(4, 17, 3)], [134.3, h(75, 49, 50.37)], [142.65, h(75, 55, 47.9)], [150, h(100, 12)], [199.5, LANDED],
     ]) expect(clock(at), String(at)).toBeCloseTo(get, 2)
     expect(flightAt(clock(199.5)).moon).toBeCloseTo(0)
     expect(flightAt(clock(199.5)).speed).toBe(0)
+  })
+  it('uses the lunar insertion burn and the first elliptical orbit for the readout', () => {
+    expect(flightAt(clock(134.3)).moon).toBeCloseTo(160.57, 1)
+    expect(flightAt(clock(142.65)).moon).toBeCloseTo(111.31, 1)
+    expect(flightAt(clock(142.65)).speed).toBeCloseTo(1.67, 2)
+    expect(flightAt(clock(148)).moon).toBeGreaterThan(160)
+    expect(flightAt(clock(148)).speed).toBeLessThan(1.67)
   })
   it('keeps links from the 190-second version in the right chapter', () => {
     expect(rideSeconds).toBe(217)

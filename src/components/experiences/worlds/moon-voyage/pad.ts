@@ -139,6 +139,45 @@ function tower(k: Kit, fine: boolean) {
     k.rod([pipe, charcoal, rust, looks.grey][i % 4], vec(x, deck, z), vec(x, roof, z), r, 8)
     if (fine) for (let j = 1; j < 18; j++) k.rod(oxide, vec(x, deck + j * level + 0.4, z), vec(x, deck + j * level + 0.61, z), r + 0.08, 6)
   }
+  // The equipment on the outside breaks up the open steelwork. Route the
+  // insulated lines into the tower at different levels, with collars at the bends.
+  for (const [i, top] of [7, 8, 10, 11, 13, 15, 16].entries()) {
+    const x = cx + 0.26 + i * 0.64, z = half + 0.39, y = deck + top * level + 1.96
+    const colour = [rust, pipe, looks.grey, oxide, pipe, charcoal, looks.white][i]
+    const radius = i === 1 || i === 4 ? 0.23 : 0.145
+    k.rod(colour, vec(x, deck, z), vec(x, y - 0.65, z), radius, 8)
+    k.rod(colour, vec(x, y - 0.72, z), vec(x, y, z - 0.65), radius, 8)
+    k.rod(colour, vec(x, y, z - 0.58), vec(x, y, z - 2.75), radius, 8)
+    if (fine) for (let j = 1; j <= top; j += 2) {
+      const h = deck + j * level + 0.95
+      k.rod(plate, vec(x, h, z), vec(x, h + 0.23, z), radius + 0.056)
+    }
+  }
+  for (let i = 0; i <= 16; i++) {
+    const y = deck + level * i
+    k.box(oxide, 4.9, 0.19, 1.06, cx + 2.12, y + 0.15, half + 0.36)
+    if ([2, 3, 6, 10, 11, 14, 16].includes(i)) {
+      const x = cx - 3.46
+      k.box(i > 12 ? looks.grey : plate, 4.03, 3.37, 4.27, x, y + 1.94, 3.28)
+      if (fine) for (let j = 0; j < 3; j++) {
+        k.box(looks.glass, 0.94, 0.69, 0.14, x - 1.12 + 1.17 * j, y + 2.37, 5.44)
+      }
+      k.box(rust, 5.9, 0.24, 2.33, x, y + 0.12, half + 0.33)
+      railing(k, vec(x - 2.88, y + 0.26, half + 1.43), vec(x + 2.88, y + 0.26, half + 1.43), 4)
+      for (const dx of [-2.68, 2.68]) {
+        k.rod(oxide, vec(x + dx, y + 0.11, half + 1.37), vec(x + dx, y - 1.94, half), 0.119, 4)
+        k.rod(rail, vec(x + dx, y + 1.34, half), vec(x + dx, y + 1.34, half + 1.43), 0.047, 4)
+      }
+    }
+    if (i % 3 === 1) {
+      const x = cx - half - 0.4
+      k.rod(rust, vec(x + 0.57, y + 0.33, 4.61), vec(x - 1.22, y + 2.16, 4.61), 0.15, 4)
+      for (const z of [4.27, 4.98]) {
+        k.box(plate, 0.45, 0.66, 0.69, x - 1.23, y + 2.22, z, 0, 0, 0.25)
+        k.box(looks.white, 0.07, 0.55, 0.57, x - 1.48, y + 2.16, z, 0, 0, 0.25)
+      }
+    }
+  }
   k.box(rust, 12.8, 0.48, 12.8, cx, roof, 0)
   k.box(looks.white, 4.8, 3.4, 3, cx - 2.5, roof + 1.86, 2.6)
   k.box(charcoal, 4.45, 1.08, 0.15, cx - 2.5, roof + 2.62, 4.12)
@@ -174,6 +213,25 @@ function swingArm(ship: T.Material, parent: T.Group, y: number, i: number) {
   }
   k.box(plate, length, 0.18, 2.18, -length / 2, 0, 0)
   k.box(i === 8 ? looks.white : pipe, i === 8 ? 3.9 : 0.7, i === 8 ? 2.62 : 1.8, 2.39, -length + (i === 8 ? 1.85 : 0.22), 0.95, 0)
+  if (i === 8) {
+    // The clean room at the crew access end is still visible when parked.
+    k.box(looks.white, 4.08, 0.19, 2.63, -length + 1.85, 2.33, 0)
+    k.box(plate, 4.08, 0.16, 2.63, -length + 1.85, -0.38, 0)
+    k.box(looks.white, length - 3.8, 2.23, 2, -(length - 3.8) / 2, 1.12, 0)
+    for (const sign of [-1, 1]) {
+      k.box(looks.grey, 0.99, 2.07, 0.08, -length + 2.88, 0.91, sign * 1.2)
+      for (const dx of [0.57, 1.65, 2.87]) {
+        k.box(looks.glass, 0.61, 0.47, 0.11, -length + dx, 1.44, sign * 1.23)
+      }
+    }
+  } else {
+    // The hanging cable loops must swing with the truss, including on rewind.
+    for (const sign of [-1, 1]) {
+      const cable = (j: number) => vec(-length * j / 8, -0.28 - 0.64 * Math.sin(Math.PI * j / 8), sign * 0.72)
+      for (let j = 0; j < 8; j++) k.rod(charcoal, cable(j), cable(j + 1), 0.079)
+      k.rod(looks.grey, vec(0, 1.85, sign * 0.69), vec(-length, 1.85, sign * 0.69), 0.16, 8)
+    }
+  }
   k.rod(oxide, vec(0, -0.5, 0), vec(0, 2.68, 0), 0.45, 12)
   const pivot = new T.Group()
   pivot.add(k.mesh(ship)); pivot.position.set(cx - half, y, 0); parent.add(pivot)
@@ -279,7 +337,7 @@ export function buildPad(ship: T.Material, light: boolean) {
   return {
     root,
     at(t: number) {
-      arms.forEach((arm, i) => { arm.rotation.y = -ease(start[i], start[i] + 2.1 + 0.18 * i, t) * 1.65 })
+      arms.forEach((arm, i) => { arm.rotation.y = ease(start[i], start[i] + 2.1 + 0.18 * i, t) * (i === 8 ? 1.46 : -1.65) })
       clamps.forEach(arm => { arm.rotation.x = ease(release, release + 0.52, t) * 1.45 })
     },
     dispose() {

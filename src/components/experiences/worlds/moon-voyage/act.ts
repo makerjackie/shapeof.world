@@ -2,7 +2,7 @@
 import * as T from 'three'
 import { cabin } from './eagle'
 import { billows, Flame, grain } from './fire'
-import { smallCraters } from './ground'
+import { openTile, smallCraters } from './ground'
 import { foldLegs, openEagle, shipMaterial } from './kit'
 import { clamp, RAD, vec } from './math'
 import type { Bodies, Planets } from './planets'
@@ -41,23 +41,51 @@ export class Store {
   readonly noise = grain()
   readonly ship = shipMaterial(this.noise)
   private kept = new Map<string, unknown>()
-  private waiting = new Map<string, Promise<unknown>>()
+  private pending = new Set<string>()
+  private retryAfter = new Map<string, number>()
+  private requests = new Set<AbortController>()
   revision = 0
   closed = false
   constructor(readonly stage: Stage, readonly planets: Planets, readonly files: Files, readonly light: boolean) {}
   private once<V>(key: string, make: () => V): V { if (!this.kept.has(key)) this.kept.set(key, make()); return this.kept.get(key) as V }
-  /** Undefined until it has been fetched. */
-  private fetched<V>(key: string, get: () => Promise<V>): V | undefined {
-    if (!this.waiting.has(key)) this.waiting.set(key, get().then(v => { if (!this.closed) { this.kept.set(key, v); this.revision++ }
-      else if (v instanceof T.Texture || v instanceof T.BufferGeometry) v.dispose() }).catch(() => { setTimeout(() => this.waiting.delete(key), 4000) }))
-    return this.kept.get(key) as V | undefined
+  /** Keep one decoded result per asset. A truncated tile must be fetched again,
+   * so decoding is part of the request, not a separate, one-shot scene flag. */
+  private fetched<V>(key: string, get: (retry: boolean) => Promise<V>): V | undefined {
+    if (this.kept.has(key)) return this.kept.get(key) as V
+    const after = this.retryAfter.get(key)
+    if (this.closed || this.pending.has(key) || (after && performance.now() < after)) return
+    this.pending.add(key)
+    void get(after !== undefined).then(v => {
+      if (this.closed) {
+        if (v instanceof T.Texture || v instanceof T.BufferGeometry) v.dispose()
+        return
+      }
+      this.kept.set(key, v)
+      this.retryAfter.delete(key)
+      this.revision++
+    }).catch(() => {
+      if (!this.closed) this.retryAfter.set(key, performance.now() + 4000)
+    }).finally(() => this.pending.delete(key))
   }
-  bytes(name: string, url = far(name)) { return this.fetched(`b:${name}`, () => fetch(url).then(a => a.ok ? a.arrayBuffer() : Promise.reject(new Error(url)))) }
+  private async download(url: string, retry: boolean) {
+    const controller = new AbortController()
+    this.requests.add(controller)
+    const timeout = setTimeout(() => controller.abort(), 22000)
+    try {
+      const response = await fetch(url, { signal: controller.signal, cache: retry ? 'reload' : 'default' })
+      if (!response.ok) throw new Error(url)
+      return await response.arrayBuffer()
+    } finally {
+      clearTimeout(timeout)
+      this.requests.delete(controller)
+    }
+  }
+  tile(name: string, url = far(name)) { return this.fetched(`tile:${name}`, retry => this.download(url, retry).then(openTile)) }
   picture(url: string) { return this.fetched(`p:${url}`, () => new T.TextureLoader().loadAsync(url)) }
   cloudMap() { return this.picture(this.light ? '/assets/earth-spin-orbit/clouds-nasa-2k.webp' : far('clouds.webp')) }
   landMap(name: 'rise' | 'back') { return this.picture(far(`${name}-land.webp`)) }
   patchMap(name: 'florida' | 'canary') { return this.picture(far(`${name}.webp`)) }
-  get eagle() { return this.fetched('eagle', () => fetch(this.files.eagle).then(a => a.ok ? a.arrayBuffer() : Promise.reject(new Error(this.files.eagle))).then(openEagle).then(cabin)) }
+  get eagle() { return this.fetched('eagle', retry => this.download(this.files.eagle, retry).then(openEagle).then(cabin)) }
   /** Ready to be flown: legs folded. */
   get folded() { const e = this.eagle; return e && this.once('folded', () => foldLegs(e)) }
   get rocket(): Rocket | undefined { const e = this.eagle; return e && this.once('rocket', () => buildRocket(this.ship, e, this.folded!, false)) }
@@ -72,7 +100,7 @@ export class Store {
       const ball = new T.Mesh(new T.SphereGeometry(5, 32, 24), m); scene.add(ball); const make = new T.PMREMGenerator(this.stage.gl), target = make.fromScene(scene, 0.03); make.dispose(); ball.geometry.dispose(); m.dispose(); return target
     }).texture
   }
-  dispose() { this.closed = true; this.noise.dispose(); this.ship.dispose(); for (const v of this.kept.values()) if (v && typeof v === 'object' && 'dispose' in v) (v as { dispose: () => void }).dispose() }
+  dispose() { this.closed = true; this.requests.forEach(r => r.abort()); this.noise.dispose(); this.ship.dispose(); for (const v of this.kept.values()) if (v && typeof v === 'object' && 'dispose' in v) (v as { dispose: () => void }).dispose() }
 }
 
 /** A scene close to the eye, lit by the Sun, in metres. */

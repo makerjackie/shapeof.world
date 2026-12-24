@@ -35,8 +35,9 @@ type Scene = 'open' | ChapterId | 'fly' | 'apart'
 export class Theatre {
   readonly stage: Stage
   readonly tools: Tools
-  /** Seconds the visitor has been looking at an empty picture. */
-  waiting = 0
+  /** The previous frame stays up when the next scene is not ready. */
+  private waiting = 0
+  onBuffer: (state: 'ready' | 'loading' | 'slow') => void = () => {}
   onTick: (delta: number) => void = () => {}
   private acts = new Map<Scene, Act>()
   private light: boolean
@@ -124,7 +125,14 @@ export class Theatre {
       this.counted = 0; this.slow = 0
     }
     if (!l.still && (s === 'open' || s === 'fly' || l.playing)) this.alive += delta * (l.mode === 'ride' && l.slowMotion ? 0.25 : 1)
-    if (!act.ready) { this.waiting += delta; return }
+    if (!act.ready) {
+      const before = this.waiting
+      this.waiting += delta
+      if (before < 0.55 && this.waiting >= 0.55) this.onBuffer('loading')
+      if (before < 9 && this.waiting >= 9) this.onBuffer('slow')
+      return
+    }
+    if (this.waiting >= 0.55) this.onBuffer('ready')
     this.waiting = 0; stage.fade = Math.min(1, stage.fade + delta / 0.6)
     const site = s === 'fly' || s === 'land' ? this.site : null; if (site) { if (s === 'fly' && !l.flight) l.flight = handover(); const f = s === 'fly' ? l.flight : null; if (site.flight !== f) site.restart(f); if (f && l.flying) site.step(delta) }
     if (act instanceof PartsAct) act.stop = stopAt(l.strip)

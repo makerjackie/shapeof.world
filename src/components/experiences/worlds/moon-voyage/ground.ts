@@ -11,7 +11,11 @@ export const MOON = 1737400
 export type Tile = { w: number; h: number; stepX: number; stepY: number; west: number; north: number; heights: Float32Array }
 export async function openTile(data: ArrayBuffer): Promise<Tile> {
   const head = new DataView(data), w = head.getUint32(4, true), h = head.getUint32(8, true), [stepX, stepY, unit, base, west, north] = [12, 16, 20, 24, 28, 32].map(o => head.getFloat32(o, true))
-  const raw = await inflate(new Uint8Array(data, 36)), n = w * h, q = new Int32Array(n), heights = new Float32Array(n)
+  const n = w * h
+  if (head.getUint32(0) !== 0x4d4f4f4e || w < 2 || h < 2 || n > 4096 ** 2 || !(stepX > 0 && stepY > 0)) throw new Error('Invalid MOON height map')
+  const raw = await inflate(new Uint8Array(data, 36))
+  if (raw.length !== n * 2) throw new Error('Incomplete MOON height map')
+  const q = new Int32Array(n), heights = new Float32Array(n)
   for (let y = 0, i = 0; y < h; y++) for (let x = 0, row = 0; x < w; x++, i++) { const z = raw[i] | (raw[n + i] << 8); row += z & 1 ? -((z + 1) >> 1) : z >> 1; q[i] = row + (y ? q[i - w] : 0); heights[i] = q[i] * unit + base }
   return { w, h, stepX, stepY, west, north, heights }
 }

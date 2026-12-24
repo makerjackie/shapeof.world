@@ -1,14 +1,16 @@
 /** What happened when, and what was left of the ship. Sources: SOURCE.md. */
 import { ascentAt, centreStop, firstSplit, ignition, insertion, outerStop, ringDrop, secondBurn, secondCentreStop, secondSplit, secondStop, thirdBurn, thirdStop, towerDrop } from './ascent'
-import { read } from './math'
-import { EARTH, moonAt, MOON, shipAt } from './where'
+import { clamp, mix, read } from './math'
+import { coastFrom, coastTo, EARTH, moonAt, MOON, shipAt } from './where'
 
 export const h = (hours: number, minutes = 0, seconds = 0) => hours * 3600 + minutes * 60 + seconds
 export const LANDED = h(102, 45, 39.9)
+export const tliBurn = { id: 'tli', from: h(2, 44, 16.2), to: h(2, 50, 3.03) } as const
+export const lunarBurn = { id: 'loi', from: h(75, 49, 50.37), to: h(75, 55, 47.9) } as const
 /** Every time a main engine ran on the way there: start and end. */
 export const burns = [
-  { id: 's1', from: 0, to: outerStop }, { id: 's2', from: secondBurn, to: secondStop }, { id: 's3', from: thirdBurn, to: thirdStop }, { id: 'tli', from: h(2, 44, 16.2), to: h(2, 50, 3.03) },
-  { id: 'evade', from: h(4, 40, 1.72), to: h(4, 40, 4.65) }, { id: 'fix', from: h(26, 44, 58.64), to: h(26, 45, 1.77) }, { id: 'loi', from: h(75, 49, 50.37), to: h(75, 55, 47.9) }, { id: 'round', from: h(80, 11, 36.75), to: h(80, 11, 53.63) },
+  { id: 's1', from: 0, to: outerStop }, { id: 's2', from: secondBurn, to: secondStop }, { id: 's3', from: thirdBurn, to: thirdStop }, tliBurn,
+  { id: 'evade', from: h(4, 40, 1.72), to: h(4, 40, 4.65) }, { id: 'fix', from: h(26, 44, 58.64), to: h(26, 45, 1.77) }, lunarBurn, { id: 'round', from: h(80, 11, 36.75), to: h(80, 11, 53.63) },
   { id: 'doi', from: h(101, 36, 14), to: h(101, 36, 44) }, { id: 'pdi', from: h(102, 33, 5.01), to: h(102, 45, 41.4) },
 ] as const
 export const burning = burns.reduce((sum, b) => sum + b.to - b.from, 0)
@@ -72,9 +74,9 @@ export const chapters: readonly { id: ChapterId; seconds: number; clock: readonl
   { id: 'climb', seconds: 16, clock: [[0, 15], [4, 49], [6, 66.3], [8, 83], [13, 135.2], [16, 159.5]] },
   { id: 'stage', seconds: 30, clock: [[0, 159.5], [9.5, 169], [9.51, 189.5], [19, 199], [19.01, 546], [30, 556.99]] },
   { id: 'orbit', seconds: 15, clock: [[0, 556.99], [5, thirdStop], [6, insertion], [15, h(0, 18, 50)]] },
-  { id: 'tli', seconds: 24, clock: [[0, h(2, 45)], [12, h(2, 50, 40)], [12.01, h(3, 15, 0)], [12.5, h(3, 15, 23)], [21.7, h(3, 24, 3.7)], [22, h(3, 24, 30)], [22.01, h(4, 17, 3)], [24, h(4, 18, 18)]] },
+  { id: 'tli', seconds: 24, clock: [[0, tliBurn.from - 1.2], [0.6, tliBurn.from], [11, tliBurn.to], [12, h(2, 50, 40)], [12.01, h(3, 15, 0)], [12.5, h(3, 15, 23)], [21.7, h(3, 24, 3.7)], [22, h(3, 24, 30)], [22.01, h(4, 17, 3)], [24, h(4, 18, 18)]] },
   { id: 'coast', seconds: 17, clock: [[0, h(4, 40)], [4, h(9)], [17, h(71)]] },
-  { id: 'moon', seconds: 28, clock: [[0, h(71, 20)], [8, h(73, 10)], [8.01, h(75, 50)], [17, h(75, 55, 30)], [17.01, h(76, 18)], [23.5, h(76, 22)], [23.51, h(100, 11, 56)], [24, h(100, 12)], [28, h(100, 13, 15)]] },
+  { id: 'moon', seconds: 28, clock: [[0, h(71, 20)], [8, h(73, 10)], [8.01, lunarBurn.from - 1], [8.3, lunarBurn.from], [16.65, lunarBurn.to], [17, lunarBurn.to + 2], [17.01, h(76, 18)], [23.5, h(76, 22)], [23.51, h(100, 11, 56)], [24, h(100, 12)], [28, h(100, 13, 15)]] },
   // From the sixteenth second on, the clock keeps step with the recording in landing.mp3, where some silences are shortened.
   { id: 'land', seconds: 63, clock: [[0, h(102, 33, 5)], [8, h(102, 39, 31)], [8.01, h(102, 41, 32)], [16, h(102, 43, 1)], [16.01, h(102, 45, 1.4)], [16.6, h(102, 45, 2)], [22.9, h(102, 45, 10)], [32.3, h(102, 45, 17)], [35.7, h(102, 45, 25)], [37.7, h(102, 45, 27)], [45.5, LANDED], [46.5, h(102, 45, 44)], [47.9, h(102, 45, 57)], [51.6, h(102, 45, 58)], [54.1, h(102, 46, 2)], [54.6, h(102, 46, 6)], [61.1, h(102, 46, 13)], [63, h(102, 46, 15)]] },
 ]
@@ -91,6 +93,26 @@ export function chapterAt(ride: number) { let left = Math.min(1, Math.max(0, rid
 export function startOf(id: ChapterId) { let sum = 0; for (const c of chapters) { if (c.id === id) break; sum += c.seconds } return (sum + 0.001) / rideSeconds }
 export const clockAt = (ride: number) => { const { chapter, seconds } = chapterAt(ride); return read(chapter.clock, seconds) }
 
+/** SP-4029 records heights in nautical miles and inertial speeds in feet/s.
+ * Use the same altitude for the orbital camera and the flight instruments. */
+export function lunarOrbit(get: number) {
+  const nm = 1.852, fps = 0.0003048
+  if (get <= lunarBurn.to) {
+    const u = clamp((get - lunarBurn.from) / (lunarBurn.to - lunarBurn.from))
+    return { moon: mix(86.7, 60.1, u * (2 - u)) * nm, speed: mix(8250, 5479, u) * fps }
+  }
+  if (get >= h(80, 11, 36.75)) return { moon: 111, speed: 1.62 }
+  // The first Earthrise happens on an ellipse, before the circularization burn.
+  const mu = 4902.8001
+  const a = MOON + (169.7 + 60) * nm / 2, e = (169.7 - 60) * nm / (2 * a)
+  const e0 = -Math.acos((1 - (MOON + 60.1 * nm) / a) / e)
+  const mean = e0 - e * Math.sin(e0) + (get - lunarBurn.to) * Math.sqrt(mu / a ** 3)
+  let anomaly = mean
+  for (let i = 0; i < 4; i++) anomaly = mean + e * Math.sin(anomaly)
+  const radius = a * (1 - e * Math.cos(anomaly))
+  return { moon: radius - MOON, speed: Math.sqrt(mu * (2 / radius - 1 / a)) }
+}
+
 /** Kilometres from the ground of the Earth, from the ground of the Moon, and kilometres a second. */
 export function flightAt(get: number) {
   if (get <= thirdStop) {
@@ -98,7 +120,14 @@ export function flightAt(get: number) {
     return { earth: height, moon: moonAt(get).length() - MOON, speed }
   }
   if (get < h(2, 50, 13)) return { earth: read(climb, get), moon: moonAt(get).length() - MOON, speed: get < 0 ? 0 : read(climb, get, 2) }
-  if (get <= h(75, 49, 50)) { const p = shipAt(get), a = Math.max(h(2, 50, 13), get - 1), b = Math.min(h(75, 49, 50), get + 1); return { earth: p.length() - EARTH, moon: p.distanceTo(moonAt(get)) - MOON, speed: shipAt(b).distanceTo(shipAt(a)) / (b - a) } }
+  if (get < lunarBurn.from) {
+    const p = shipAt(get)
+    const a = Math.min(coastTo - 1, Math.max(coastFrom, get - 1)), b = Math.min(coastTo, a + 2)
+    const velocity = shipAt(b).sub(shipAt(a))
+    // Once the readout says "above the Moon", use the Moon as the reference body.
+    if (get >= h(71, 20)) velocity.sub(moonAt(b).sub(moonAt(a)))
+    return { earth: p.length() - EARTH, moon: p.distanceTo(moonAt(get)) - MOON, speed: velocity.length() / (b - a) }
+  }
   if (get >= h(102, 33, 5)) return { earth: moonAt(get).length() - EARTH, moon: read(descent, get) / 1000, speed: get >= LANDED ? 0 : Math.hypot(read(descent, get, 2), read(descent, get, 3)) / 1000 }
-  return { earth: moonAt(get).length() - EARTH, moon: get < h(76) ? 160 : 111, speed: get < h(75, 55, 48) ? 2.51 - (0.84 * (get - h(75, 49, 50))) / 358 : 1.62 }
+  return { earth: moonAt(get).length() - EARTH, ...lunarOrbit(get) }
 }

@@ -62,6 +62,7 @@ export function MoonVoyage({ controls }: { controls: ExperienceControls }) {
 
   const host = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), theatre = useRef<Theatre | null>(null)
   const [broken, setBroken] = useState(false)
+  const [buffer, setBuffer] = useState<'ready' | 'loading' | 'slow'>('ready')
   useShareCapture(useCallback(() => theatre.current?.snapshot() ?? null, []))
 
   // The recordings and the engines take the place of the site's music; in between, where space is silent, the music plays.
@@ -101,6 +102,10 @@ export function MoonVoyage({ controls }: { controls: ExperienceControls }) {
     let t: Theatre
     try { t = theatre.current = new Theatre(canvas.current!, host.current!, { eagle, site, near, plain }, live.current) } catch (e) { console.error(e); setBroken(true); return }
     t.onViewChange = () => change({ hand: { ...live.current.hand } })
+    t.onBuffer = state => {
+      setBuffer(state)
+      if (state !== 'ready') sound.current?.update({ clip: null, at: 0, running: false, roar: 0, hum: 0 })
+    }
     t.onTick = tick; if (import.meta.env.DEV) (window as unknown as { __moon?: Theatre }).__moon = t
     return () => { t.dispose(); theatre.current = null }
   }, [tick, change])
@@ -144,6 +149,9 @@ export function MoonVoyage({ controls }: { controls: ExperienceControls }) {
   return (
     <WorldStage id="moon-voyage" label={tx('去月球，一路扔')} controls={controls} shade={chapter?.chapter.id === 'pad' ? 'ends' : 'side'}>
       <div ref={host} className="mv-stage" data-mode={ui.mode} data-scene={ui.mode === 'ride' ? (chapter?.chapter.id ?? 'open') : ui.mode}><canvas ref={canvas} aria-hidden="true" /></div>
+      {!broken && buffer !== 'ready' && <p className="mv-wait" role="status">
+        {tx(buffer === 'slow' ? '还在载入，网络恢复后会自动继续。' : '正在载入三维场景…')}
+      </p>}
       {broken && <p className="mv-broken" role="status">{tx('这台设备画不出三维画面，换一个新一点的浏览器试试。')}</p>}
       {ui.mode === 'ride' && (ui.open ? opening() : rideView())}
       {ui.mode === 'fly' && flyView()}

@@ -11,6 +11,8 @@
   "视角复位": "Reset view",
   "暂停": "Pause",
   "播放": "Play",
+  "正在载入三维场景…": "Loading the 3D scene…",
+  "还在载入，网络恢复后会自动继续。": "Still loading. The flight will resume when the connection returns.",
   "这台设备画不出三维画面，换一个新一点的浏览器试试。": "This device cannot draw the 3D scene. Try a newer browser.",
   "走到哪一段": "Part of the trip",
   "走到哪里了": "Place in the trip",

@@ -2,6 +2,11 @@
 .mv-stage { position: absolute; inset: 0; background: #000; }
 .mv-stage canvas { width: 100%; height: 100%; cursor: grab; }
 .mv-stage canvas:active { cursor: grabbing; }
+.wk .mv-wait {
+  position: absolute; z-index: 3; top: 51%; left: 50%; transform: translate(-50%, -50%);
+  margin: 0; padding: 9px 16px; border-radius: 20px; max-width: 85cqw; width: max-content;
+  background: rgba(8, 15, 25, 0.84); color: #e2f3ff; font-size: 13px; pointer-events: none;
+}
 .wk .mv-broken { position: absolute; left: 50%; top: 50%; z-index: 2; max-width: 80cqw; transform: translate(-50%, -50%); }
 /* Clouds, smoke and the sunlit Moon can lie right behind the words. */
 .wk:has(.mv-stage) .wk-title { text-shadow: 0 1px 3px #02060cb0, 0 0 20px #02060cc0; }
@@ -99,6 +104,9 @@
 @container (max-width: 720px) or (max-aspect-ratio: 9/10) {
   .wk:has(.mv-stage[data-mode='ride']) .wk-tabs button {
     padding-inline: clamp(5px, 3.6cqw - 8px, 12px); font-size: clamp(11px, 3.2cqw, 13px);
+  }
+  .wk:has(.mv-stage[data-scene='open']) .wk-hint {
+    max-width: min(44cqw, 100cqw - 234px); bottom: calc(var(--wk-rail) + 83px); text-wrap: balance;
   }
   .wk:has(.mv-stage[data-mode='ride']):lang(en) .wk-tabs button { padding-inline: 5px; font-size: 11.5px; }
   .wk:has(.mv-stage[data-mode='ride']):has(.wk-transport) .wk-tools {

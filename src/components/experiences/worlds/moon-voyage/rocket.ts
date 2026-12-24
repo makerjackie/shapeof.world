@@ -220,7 +220,24 @@ export function buildRocket(ship: T.Material, eagle: T.BufferGeometry, folded: T
   }
   join(g, k); k = new Kit()
   // High-gain antenna: four dishes on a boom, deployed only after the adapter opens.
-  k.rod(looks.steel, vec(0.9, -0.1, 1.4), vec(1.9, -1.5, 2.5), 0.05); for (const [x, y] of [[-0.42, 0.42], [0.42, 0.42], [-0.42, -0.42], [0.42, -0.42]] as const) k.turned(looks.white, [[0.001, 0], [0.24, 0.05], [0.4, 0.17]], 16, put(1.9 + x * 0.8, -1.55 + y, 2.55 + x * -0.55, 1.2, 0.6, 0))
+  const hub = vec(1.91, -1.52, 2.57)
+  for (const side of [-1, 1]) {
+    const foot = vec(0.96 + 0.29 * side, 0.02, 1.41 - 0.2 * side)
+    k.rod(looks.grey, foot, hub, 0.051, 8)
+    k.rod(looks.steel, foot, foot.clone().lerp(hub, 0.23), 0.085, 8)
+  }
+  k.add(looks.dark, new T.SphereGeometry(0.17, 10, 7), put(hub.x, hub.y, hub.z))
+  // All four reflectors share one gimbal. Place each at the tip of its support.
+  const array = put(hub.x, hub.y, hub.z, 0, 0.60).multiply(put(0, 0, 0, 1.2))
+  for (const x of [-0.423, 0.423]) for (const z of [-0.423, 0.423]) {
+    const at = array.clone().multiply(put(x, 0.12, z))
+    const point = (u: number, v: number, w: number) => vec(u, v, w).applyMatrix4(at)
+    k.rod(looks.steel, hub, point(0, 0, 0), 0.036, 6)
+    k.turned(looks.white, [[0.001, 0], [0.22, 0.05], [0.4, 0.17], [0.406, 0.18]], 24, at)
+    k.add(looks.grey, new T.TorusGeometry(0.401, 0.012, 4, 24), at.clone().multiply(put(0, 0.17, 0, Math.PI / 2)))
+    k.rod(looks.dark, point(0, 0, 0), point(0, 0.32, 0), 0.022)
+    k.rod(looks.steel, point(0, 0.29, 0), point(0, 0.36, 0), 0.052, 8)
+  }
   const antenna = join(g, k)
   antenna.visible = open
 

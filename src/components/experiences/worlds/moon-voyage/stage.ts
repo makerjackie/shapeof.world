@@ -35,29 +35,60 @@ void main() { gl_FragColor = vec4(at(vec2(0.)) * .25 + (at(vec2(-1.)) + at(vec2(
 vec3 at(vec2 o) { return texture2D(uFrom, vUv + o * uStep).rgb; }
 void main() { gl_FragColor = vec4(at(vec2(0.)) * .25 + (at(vec2(1., 0.)) + at(vec2(-1., 0.)) + at(vec2(0., 1.)) + at(vec2(0., -1.))) * .125 + (at(vec2(1.)) + at(vec2(-1.)) + at(vec2(1., -1.)) + at(vec2(-1., 1.))) * .0625, 1.); }`, { uFrom: { value: null }, uStep: { value: new T.Vector2() } }, adding)
   private finish: Fill
+  private plume = new T.Vector4()
+  private flow = new T.Vector4()
+  private source = new T.Vector3()
 
   constructor(canvas: HTMLCanvasElement, light: boolean) {
     this.gl = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false, depth: false })
     this.gl.autoClear = false; this.gl.outputColorSpace = T.LinearSRGBColorSpace; this.gl.toneMapping = T.NoToneMapping
     this.gl.shadowMap.enabled = true; this.gl.shadowMap.type = T.PCFShadowMap
     this.light = target(2, 2, { depthBuffer: true, samples: light ? 2 : 4 })
-    this.finish = new Fill(/* glsl */`uniform sampler2D uLight, uGlow; uniform float uGain, uGlowing, uSeed, uFade; varying vec2 vUv;
+    this.finish = new Fill(/* glsl */`uniform sampler2D uLight, uGlow, uNoise; uniform vec4 uPlume, uFlow; uniform float uGain, uGlowing, uSeed, uFade; varying vec2 vUv;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 void main() {
-  vec3 c = (max(texture2D(uLight, vUv).rgb, 0.) + texture2D(uGlow, vUv).rgb * .022 * uGlowing) * uGain;
+  vec2 uv = vUv;
+  // A thin refracting layer of hot gas around the five nozzles. Sample in
+  // projected vehicle coordinates so a paused view stays stable on zoom.
+  if (uPlume.w > 0.) {
+    vec2 local = (uv - uPlume.xy) * vec2(uFlow.x, 1.) / uPlume.z;
+    float r = dot(local.xy, uFlow.yz);
+    float down = dot(local.xy, vec2(-uFlow.z, uFlow.y));
+    float weight = smoothstep(-.36, .23, down) * (1. - smoothstep(.4, 2.7, down));
+    weight *= 1. - smoothstep(.47, 1.21, abs(r) / (1. + max(0.,down) * .37));
+    if (weight > .001) {
+      vec2 q = vec2(r * 26., down * 42. - uFlow.w * 33.);
+      vec2 shear = textureLod(uNoise, q / 256., 0.).rg - .5;
+      shear += .52 * (textureLod(uNoise, (q * 2.3 + uFlow.w * 11.) / 256., 0.).gb - .5);
+      uv += shear * (uPlume.w * weight) / vec2(uFlow.x, 1.);
+    }
+  }
+  vec3 c = (max(texture2D(uLight, uv).rgb, 0.) + texture2D(uGlow, uv).rgb * .022 * uGlowing) * uGain;
   // Very bright colours run into white, as on film.
   float top = max(c.r, max(c.g, c.b)); c = mix(c, vec3(top), smoothstep(2.5, 14., top) * .55);
   c = clamp(c * (2.51 * c + .03) / (c * (2.43 * c + .59) + .14), 0., 1.) * uFade;
   c = mix(c * 12.92, 1.055 * pow(max(c, vec3(1e-5)), vec3(1. / 2.4)) - .055, step(.0031308, c));
   gl_FragColor = vec4(c + (hash(gl_FragCoord.xy + uSeed) - .5) / 255., 1.);
-}`, { uLight: { value: this.light.texture }, uGlow: { value: this.glow[0].texture }, uGain: { value: 1 }, uGlowing: { value: 1 }, uFade: { value: 1 }, uSeed: { value: 0 } })
+}`, { uNoise: { value: null }, uPlume: { value: this.plume }, uFlow: { value: this.flow }, uLight: { value: this.light.texture }, uGlow: { value: this.glow[0].texture }, uGain: { value: 1 }, uGlowing: { value: 1 }, uFade: { value: 1 }, uSeed: { value: 0 } })
   }
   resize(width: number, height: number, ratio: number) {
     this.gl.setPixelRatio(ratio); this.gl.setSize(width, height, false)
     const w = this.gl.domElement.width, h = this.gl.domElement.height
     this.light.setSize(w, h); this.glow.forEach((g, i) => g.setSize(Math.max(2, w >> (i + 1)), Math.max(2, h >> (i + 1))))
   }
-  begin() { const { gl } = this; gl.setRenderTarget(this.light); gl.setClearColor(0, 1); gl.clear() }
+  heat(camera: T.PerspectiveCamera, origin: T.Vector3, noise: T.Texture, time: number, power: number) {
+    const p = this.source.copy(origin).applyMatrix4(camera.matrixWorldInverse)
+    if (p.z >= -1) return
+    const radius = 3.2 * camera.projectionMatrix.elements[5] / -p.z
+    p.applyMatrix4(camera.projectionMatrix)
+    this.plume.set(p.x * 0.5 + 0.5, p.y * 0.5 + 0.5, radius, Math.min(0.004, radius * 0.033) * power)
+    // The camera is upright. Local down follows the projected direction of thrust.
+    const a = camera.matrixWorldInverse.elements
+    const x = -a[4], y = -a[5], length = Math.hypot(x, y) || 1
+    this.flow.set(camera.aspect, y / length, -x / length, time)
+    this.finish.material.uniforms.uNoise.value = noise
+  }
+  begin() { this.plume.w = 0; const { gl } = this; gl.setRenderTarget(this.light); gl.setClearColor(0, 1); gl.clear() }
   /** Everything drawn into `light` goes to the screen. */
   show() {
     const { gl } = this, { material: down } = this.down, { material: up } = this.up

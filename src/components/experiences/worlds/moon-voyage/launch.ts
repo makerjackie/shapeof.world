@@ -189,6 +189,8 @@ export class PadAct implements Act {
     this.smoke.mesh.visible = t > -6.15
     const s = this.smoke.look
     s.uTime.value = t
+    const hand = m.hand
+    s.uInspect.value = ease(0, 12, Math.abs(hand.yaw) + Math.abs(hand.pitch) + 9 * Math.abs(hand.zoom - 1))
     s.uFade.value = mix(0.12, 1, ease(24, 160, camera.position.length()))
     s.uFire.value.set(0, Math.min(23, up * 0.49 - 4.2), 0, power * 4.64 * flick * ease(190, 61, up))
     this.burst.mesh.visible = t > -6.4 && t < -1.96
@@ -201,6 +203,7 @@ export class PadAct implements Act {
     this.ice.visible = t >= -0.9 && t < 11
     ice.uTime.value = t; ice.uFire.value = power * 1.26; ice.uGrowth.value = 1.01
     this.cape.draw(stage.gl, camera, this.near.shift, time, power * ease(120, 0, up))
+    if (power > 0 && !m.calm && !store.light) stage.heat(camera, r.root.position, store.noise, time, power)
     this.near.draw(stage)
   }
   leave() { this.t.store.flame.mesh.removeFromParent(); this.t.store.ship.userData.heat.w = 0 }

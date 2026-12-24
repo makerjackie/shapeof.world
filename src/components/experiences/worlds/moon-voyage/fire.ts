@@ -92,14 +92,24 @@ export class Smoke {
     const g = new T.InstancedBufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]); const n = list.length, roll = dice(21)
     const put = (name: string, size: number, fill: (p: Puff, i: number) => number[]) => g.setAttribute(name, new T.InstancedBufferAttribute(Float32Array.from(list.flatMap(fill)), size))
     put('aFrom', 4, p => [...p.from, p.birth]); put('aPush', 4, p => [...p.push, p.drag]); put('aBody', 4, p => [p.size, p.grow, p.life, p.thick]); put('aOdd', 4, p => [Math.floor(roll() * 4), roll() * 6.28, (roll() - 0.5) * 0.5, p.rise]); g.instanceCount = n
-    this.mesh = new T.Mesh(g, new T.ShaderMaterial({ ...over, depthWrite: false, side: T.FrontSide, uniforms: { uMap: { value: map }, uTime: { value: 0 }, uTint: { value: new T.Color(...tint) }, uSun: { value: vec(0, 1, 0) }, uSunlight: { value: new T.Color(1, 1, 1) }, uSky: { value: new T.Color(0.3, 0.4, 0.55) }, uFire: { value: new T.Vector4(0, 0, 0, 0) }, uFade: { value: 1 }, uGlow: { value: 0 }, uFloor: { value: -1e5 }, uFog: { value: 0 }, uLoop: { value: 0 } },
-      vertexShader: /* glsl */`attribute vec4 aFrom, aPush, aBody, aOdd; uniform float uTime, uFloor, uLoop; varying vec2 vUv; varying vec4 vLook; varying vec3 vRight, vUp, vAt;
+    this.mesh = new T.Mesh(g, new T.ShaderMaterial({ ...over, depthWrite: false, side: T.FrontSide, uniforms: { uMap: { value: map }, uTime: { value: 0 }, uTint: { value: new T.Color(...tint) }, uSun: { value: vec(0, 1, 0) }, uSunlight: { value: new T.Color(1, 1, 1) }, uSky: { value: new T.Color(0.3, 0.4, 0.55) }, uFire: { value: new T.Vector4(0, 0, 0, 0) }, uFade: { value: 1 }, uGlow: { value: 0 }, uFloor: { value: -1e5 }, uFog: { value: 0 }, uLoop: { value: 0 }, uInspect: { value: 0 } },
+      vertexShader: /* glsl */`attribute vec4 aFrom, aPush, aBody, aOdd; uniform float uTime, uFloor, uLoop, uInspect; varying vec2 vUv; varying vec4 vLook; varying vec3 vRight, vUp, vAt;
 void main() { float age = uTime - aFrom.w; if (uLoop > .5) age = mod(age, aBody.z); float k = aPush.w, on = step(0., age) * step(age, aBody.z); vec3 p = aFrom.xyz + aPush.xyz * (1. - exp(-k * max(age, 0.))) / k; p.y += aOdd.w * max(age, 0.) * smoothstep(0., 3., age);
   float size = (aBody.x + aBody.y * sqrt(max(age, 0.))) * on, turn = aOdd.y + aOdd.z * age, c = cos(turn), s = sin(turn); p.y = max(p.y + size * .14, uFloor + .21 * size);
   p = (modelMatrix * vec4(p, 1.)).xyz; vec3 r = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]), u = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
   vRight = r * c + u * s; vUp = u * c - r * s;
   vAt = p + (vRight * position.x + vUp * position.y) * size;
-  if (uFloor > -1000.) vAt.y = max(vAt.y, uFloor); vUv = vec2((aOdd.x + position.x * .5 + .5) / 4., position.y * .5 + .5); vLook = vec4(aBody.w * smoothstep(0., .35, age) * (1. - smoothstep(aBody.z * .45, aBody.z, age)), age, size, length(p - cameraPosition)); gl_Position = projectionMatrix * viewMatrix * vec4(vAt, 1.); if (on < .5) gl_Position = vec4(2., 2., 2., 1.); }`,
+  if (uFloor > -1000.) vAt.y = max(vAt.y, uFloor); vUv = vec2((aOdd.x + position.x * .5 + .5) / 4., position.y * .5 + .5); vLook = vec4(aBody.w * smoothstep(0., .35, age) * (1. - smoothstep(aBody.z * .45, aBody.z, age)), age, size, length(p - cameraPosition));
+  // When the visitor drags the camera into the exhaust corridor, thin whole
+  // foreground billows. Avoid a hole in the smoke that follows the rocket.
+  if (uInspect > 0.) {
+    vec2 eye = cameraPosition.xz / max(length(cameraPosition.xz), .01);
+    float front = smoothstep(5., 32., dot(p.xz, eye));
+    float side = abs(dot(p.xz, vec2(-eye.y, eye.x)));
+    float corridor = 1. - smoothstep(size * .75 + 12., size * 1.32 + 28., side);
+    vLook.x *= 1. - .993 * front * corridor * uInspect;
+  }
+  gl_Position = projectionMatrix * viewMatrix * vec4(vAt, 1.); if (on < .5) gl_Position = vec4(2., 2., 2., 1.); }`,
       fragmentShader: /* glsl */`uniform sampler2D uMap; uniform vec3 uTint, uSun, uSunlight, uSky; uniform vec4 uFire; uniform float uFade, uGlow, uFog, uFloor; varying vec2 vUv; varying vec4 vLook; varying vec3 vRight, vUp, vAt;
 void main() { vec4 m = texture2D(uMap, vUv); float a = m.a * vLook.x * uFade * smoothstep(max(1.2, vLook.z * .55), max(vLook.z * 1.8, 6.), vLook.w); if (a < .004) discard; vec3 back = normalize(cross(vRight, vUp)), l = vec3(dot(uSun, vRight), dot(uSun, vUp), dot(uSun, back)); vec3 w = l * l;
   float sun = w.x * (l.x > 0. ? m.r : 1. - m.r) + w.y * (l.y > 0. ? m.g : 1. - m.g) + w.z * (l.z > 0. ? m.b : .32); float high = clamp((vAt.y - uFloor) / max(2.1 * vLook.z, 1.), 0., 1.); vec3 toFire = uFire.xyz - vAt; float f = uFire.w / (1. + dot(toFire, toFire) * .0016);
