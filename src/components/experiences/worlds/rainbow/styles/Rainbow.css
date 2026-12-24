@@ -9,6 +9,7 @@
   --rb-panel: rgba(6, 9, 14, 0.72);
   /* Freebar / GuideTour 共用面板材质：阴天雨幕里的一块深玻璃 */
   --freebar-accent: var(--rb-warm);
+  --wk-behind: brightness(.7); /* the outer bow's name sits right under the story text, so no blur */
   position: absolute;
   inset: 0;
   background: #04060a;

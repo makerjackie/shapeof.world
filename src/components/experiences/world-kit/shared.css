@@ -27,7 +27,7 @@
 :is(.wk, .guide-tour, .wk-explain) .wk-round { width: 41px; height: 41px; flex: none; border-radius: 50%; }
 
 /* The title: same place and type as the story text. */
-.wk-title { position: absolute; left: var(--wk-edge); top: calc(var(--wk-top) + 30px); max-width: min(30cqw, 400px); pointer-events: none; text-shadow: 0 2px 14px #020911; }
+.wk-title { position: absolute; left: var(--wk-edge); top: calc(var(--wk-top) + 30px); max-width: min(30cqw, 400px); pointer-events: none; text-shadow: 0 0 2px #020911b0, 0 1px 4px #020911b0, 0 2px 14px #020911; }
 .wk-title :is(h2, p) { margin: 0; }
 .wk-title h2 { margin: 12px 0 8px; font: 630 clamp(24px, 2.4cqw, 40px)/1.3 var(--wk-font); letter-spacing: -.015em; text-wrap: balance; }
 .wk-title > p:not(.wk-kicker) { color: #e5ebf1; font-size: 14px; line-height: 1.8; text-wrap: pretty; }
@@ -60,8 +60,8 @@
 /* The kit's big opening titles stand on smooth skies, where any edge shows: no blur, and a wide oval that fades out slowly. */
 @media (min-width: 721px) {
   .wk .wk-title::after {
-    --soft: brightness(.62); inset: -100px -190px -90px;
-    mask: radial-gradient(closest-side, #000 25%, #000d 38%, #000a 50%, #0006 64%, #0003 78%, #0001 90%, #0000);
+    --soft: brightness(.5); inset: -110px -210px -100px;
+    mask: radial-gradient(closest-side, #000 34%, #000d 47%, #000a 58%, #0006 71%, #0003 83%, #0001 93%, #0000);
   }
 }
 
