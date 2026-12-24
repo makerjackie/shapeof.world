@@ -35,6 +35,8 @@ export class Tunnel {
   readonly under: Spot = { x: 0, y: 0, seen: false }
   /** Length of the lift arrow, in wing lengths. */
   arrow = 0
+  /** Top and bottom of the shape where the arrow stands. */
+  private base: [number, number] = [0.085, -0.085]
   knots: Own | null = null
   private frame: Frame = { wide: 3, at: [0.55, 0.5] }
   /** Where the shape is really shown, when it moves about on the screen (the hand). */
@@ -51,7 +53,7 @@ export class Tunnel {
   private key = ''
 
   constructor(private gl: T.WebGLRenderer, public cells: number, private fine: number, readonly scenery = true) {
-    this.paint = new Fill(/* glsl */`uniform sampler2D uMap; uniform vec2 uPixel; uniform float uArrow, uCut, uKnotted, uPuffs; uniform vec3 uKnots[6]; out vec4 o; ${shared} ${colours}
+    this.paint = new Fill(/* glsl */`uniform sampler2D uMap; uniform vec2 uPixel; uniform float uArrow, uCut, uKnotted, uPuffs; uniform vec2 uBase; uniform vec3 uKnots[6]; out vec4 o; ${shared} ${colours}
 float away(vec2 q) { vec2 m = (q - vec2(${MAP.left}, ${MAP.bottom.toFixed(2)})) / vec2(${MAP.width}, ${MAP.height}), k = max(max(-m, m - 1.), 0.) * vec2(${MAP.width}, ${MAP.height}); return texture(uMap, clamp(m, .003, .997)).r + length(k); }
 vec2 inWing(vec2 p) { return vec2(.35 + p.x * uTurn.x - p.y * uTurn.y, p.x * uTurn.y + p.y * uTurn.x); }
 vec3 layer(float v, float soft) { float q = v * 2.5, a = clamp(soft * 2.5, .03, .5); v = (floor(q) + smoothstep(.5 - a, .5 + a, fract(q))) / 2.5; return mix(tone(int(v)), tone(int(v) + 1), fract(v)); }
@@ -85,11 +87,11 @@ void main() {
     }
     if (uKnotted > 0.) for (int a = 0; a < 6; a++) for (int s = 0; s < 2; s++) { vec2 at = vec2(uKnots[a].x, s == 0 ? uKnots[a].y : uKnots[a].z); float r = length(q - at) - .017; c = mix(c, vec3(.10, .15, .23), (1. - smoothstep(0., .012, r - .004)) * .7); c = mix(c, vec3(1., .70, .38), clamp(.5 - r / w, 0., 1.)); }
     float len = abs(uArrow);
-    if (len > .04) { float s = sign(uArrow); vec2 r = vec2(p.x, p.y * s) - vec2(.0, .085); float stem = max(abs(r.x) - .021, max(-r.y, r.y - len + .06)) , head = max(abs(r.x) * .86 + (r.y - len) * .52, -(r.y - len + .1)); float a = min(stem, head) - .006; c = mix(c, c * .55, (1. - smoothstep(-.01, .05, min(stem, head) - .006)) * .55); c = mix(c, vec3(1.1, 1.06, .98), clamp(.5 - a / w, 0., 1.)); }
+    if (len > .02) { float s = sign(uArrow), k = min(1., len / .17); vec2 r = vec2(p.x, p.y * s) - vec2(.0, (s > 0. ? uBase.x : -uBase.y) + .035); float stem = max(abs(r.x) - .021 * k, max(-r.y, r.y - len + .06 * k)) , head = max(abs(r.x) * .86 + (r.y - len) * .52, -(r.y - len + .1 * k)); float a = min(stem, head) - .006; c = mix(c, c * .55, (1. - smoothstep(-.01, .05, min(stem, head) - .006)) * .55); c = mix(c, vec3(1.1, 1.06, .98), clamp(.5 - a / w, 0., 1.)); }
   }
   // Morning light falls in from the upper right.
   c *= mix(.80, 1.10, smoothstep(-.1, 1.15, vUv.x * .45 + vUv.y * .65)); o = vec4(c * .93, 1.);
-}`, { ...views(), uMap: { value: null }, uPixel: { value: new T.Vector2() }, uArrow: { value: 0 }, uCut: { value: scenery ? 1 : 0 }, uKnotted: { value: 0 }, uPuffs: { value: 1 }, uKnots: { value: Array.from({ length: 6 }, () => new T.Vector3()) } })
+}`, { ...views(), uMap: { value: null }, uPixel: { value: new T.Vector2() }, uArrow: { value: 0 }, uBase: { value: new T.Vector2() }, uCut: { value: scenery ? 1 : 0 }, uKnotted: { value: 0 }, uPuffs: { value: 1 }, uKnots: { value: Array.from({ length: 6 }, () => new T.Vector3()) } })
     this.threads = new Fill(/* glsl */`uniform float uShow; out vec4 o; ${shared}
 void main() { vec2 p = mix(uView.xy, uView.zw, vUv), b = born(p); float px = (uView.w - uView.y) / float(textureSize(uLabel, 0).y);
   float grad = max(length(vec2(dFdx(b.x), dFdy(b.x))) / max(length(dFdx(p)), 1e-6), .3), n = floor(b.x / .17 + .5), off = abs(b.x - n * .17) / grad, seed = fract(sin(n * 91.7) * 437.5);
@@ -116,7 +118,9 @@ void main() { int which = int(gl_FragCoord.x);
     this.air.tune({ stir: 0.0014 * (200 / c), skin: 0.03, eddy: 0.3 }); this.air.angle = angle; this.reshape(); this.air.reset(); this.parting = this.looked = 0; this.over.seen = this.under.seen = false
     this.air.run(Math.round((1.6 * c) / this.air.speed / 2) * 2)
   }
-  reshape(own?: Own) { if (own) this.knots = own; distances(lineOf(this.shape, this.knots ?? undefined), MAP.w, MAP.h, this.map); this.air?.setShape(this.map) }
+  reshape(own?: Own) { if (own) this.knots = own; distances(lineOf(this.shape, this.knots ?? undefined), MAP.w, MAP.h, this.map); this.air?.setShape(this.map)
+    const i = Math.round(((0.35 - MAP.left) / MAP.width) * MAP.w), y = (j: number) => MAP.bottom + ((j + 0.5) / MAP.h) * MAP.height; let low: number = MAP.h, high = 0; for (let j = 0; j < MAP.h; j++) if (this.map[j * MAP.w + i] < 0) { low = Math.min(low, j); high = Math.max(high, j) } if (high >= low) this.base = [y(high), y(low)]
+  }
   setShape(shape: ShapeId, own?: Own) { this.shape = shape; if (own) this.knots = own; this.reshape() }
   /** Screen point (0 to 1 from the lower left) to the wing's own frame. */
   toWing(u: number, v: number, aspect: number): [number, number] { const { wide, at } = this.frame, x = (u - at[0]) * wide, y = ((v - at[1]) * wide) / aspect, a = this.air?.angle ?? 0, c = Math.cos(a), s = Math.sin(a); return [0.35 + x * c - y * s, x * s + y * c] }
@@ -148,7 +152,7 @@ void main() { int which = int(gl_FragCoord.x);
   place(p: Spot): [number, number] { const { wide, at } = this.frame; return [at[0] + p.x / wide, 1 - at[1] - (p.y * this.aspect) / wide] }
   draw(target: T.WebGLRenderTarget, aspect: number) {
     this.aspect = aspect; if (!this.air) return
-    const u = this.paint.u; this.set(this.paint, aspect); u.uMap.value = this.air.map; u.uPixel.value.set(1 / target.width, 1 / target.height); u.uArrow.value = this.arrow; u.uKnotted.value = this.shape === 'own' ? 1 : 0
+    const u = this.paint.u; this.set(this.paint, aspect); u.uMap.value = this.air.map; u.uPixel.value.set(1 / target.width, 1 / target.height); u.uArrow.value = this.arrow; u.uBase.value.set(...this.base); u.uKnotted.value = this.shape === 'own' ? 1 : 0
     if (this.knots) KNOTS.forEach((x, k) => u.uKnots.value[k].set(x, this.knots!.top[k], this.knots!.bottom[k])); this.paint.draw(this.gl, target)
   }
   drawThreads(target: T.WebGLRenderTarget, aspect: number, show: number) { this.aspect = aspect; if (!this.air) return; this.set(this.threads, aspect); this.threads.u.uShow.value = show; this.threads.draw(this.gl, target) }

@@ -21,10 +21,10 @@ vec3 thread(float side, float seed, float s, float t) {
 }
 void main() {
   float side = position.x, s = position.y, seed = fract(s * .618 + .13), t = position.z; vec4 q = modelViewMatrix * vec4(thread(side, seed, s, t), 1.), n = modelViewMatrix * vec4(thread(side, seed, s, t + .002), 1.), p = projectionMatrix * q, o = projectionMatrix * n;
-  vec2 e = (o.xy / o.w - p.xy / p.w) * vec2(uShape, 1.); e = length(e) > 1e-7 ? normalize(e) : vec2(1., 0.); float far = length(q.xyz), z = t * t * 330., run = fract(z / 47. - uTime * 1.1 + seed * 5.), hidden = textureLod(uDepth, p.xy / p.w * .5 + .5, 0.).r, wide = max((.14 + .2 * uShow + z * .0014) / far * projectionMatrix[1][1], uPixel * 1.6);
+  vec2 e = (o.xy / o.w - p.xy / p.w) * vec2(uShape, 1.); e = length(e) > 1e-7 ? normalize(e) : vec2(1., 0.); float far = length(q.xyz), z = t * t * 330., run = fract(z / 47. - uTime * 1.1 + seed * 5.), hidden = textureLod(uDepth, p.xy / p.w * .5 + .5, 0.).r, wide = max((.14 + .13 * uShow + z * .0014) / far * projectionMatrix[1][1], uPixel * 1.6);
   p.xy += vec2(-e.y / uShape, e.x) * edge * wide * p.w; gl_Position = p; vEdge = edge;
   vA = uShow * smoothstep(0., .05, t) * smoothstep(1., .4, t) * (.35 + .65 * smoothstep(0., .3, run) * smoothstep(1., .5, run)) * smoothstep(-16., 6., hidden - far) * smoothstep(12., 40., far);
-}`, fragmentShader: 'varying float vA, vEdge; void main() { float a = (1. - vEdge * vEdge); a = a * vA * .7; gl_FragColor = vec4(vec3(1.08, .98, .9) * a, a); }' })
+}`, fragmentShader: 'varying float vA, vEdge; void main() { float a = (1. - vEdge * vEdge); a = a * vA * .62; gl_FragColor = vec4(vec3(1.08, .98, .9) * a, a); }' })
     this.mesh = new T.Mesh(g, m); this.mesh.frustumCulled = false; this.scene.add(this.mesh)
   }
   draw(gl: T.WebGLRenderer, camera: T.PerspectiveCamera, time: number, show: number, height: number, depth: T.Texture) { const u = (this.mesh.material as T.ShaderMaterial).uniforms; u.uTime.value = time; u.uShow.value = show; u.uShape.value = camera.aspect; u.uPixel.value = 2 / height; u.uDepth.value = depth; gl.render(this.scene, camera) }

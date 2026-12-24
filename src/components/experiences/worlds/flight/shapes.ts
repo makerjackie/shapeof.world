@@ -16,7 +16,7 @@ export function naca(camber: number, at: number, thick: number): Line {
   const mean = (x: number) => (at ? (x < at ? (camber / at ** 2) * (2 * at * x - x * x) : (camber / (1 - at) ** 2) * (1 - 2 * at + 2 * at * x - x * x)) : 0)
   return around(x => mean(x) + half(x), x => mean(x) - half(x))
 }
-/** A herring gull's wing near the body: Liu, Kuykendoll, Rhew & Jones, Avian Wing Geometry and Kinematics, AIAA Journal 44 (2006). */
+/** A herring gull's wing near the body: Liu, Kuykendoll, Rhew & Jones, Avian Wings, NASA Langley (2004). */
 export function gull(): Line {
   const span = 0.3, camber = 0.14 / (1 + 1.333 * span ** 1.4), thick = 0.1 / (1 + 3.546 * span ** 1.4), S = [3.8735, -0.807, 0.771], A = [-15.246, 26.482, -18.975, 4.6232]
   const mean = (x: number) => camber * x * (1 - x) * S.reduce((s, v, n) => s + v * (2 * x - 1) ** n, 0)

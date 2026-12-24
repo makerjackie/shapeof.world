@@ -32,6 +32,8 @@ export class Stage {
   /** A veil of cloud over everything, 0 to 1, for moving from one view into another. */
   veil = 0
   glow = 0.05
+  /** Brightness, contrast and strength of colour, for each view its own. */
+  grade: [number, number, number] = [1, 1, 1]
   private glows = Array.from({ length: LEVELS }, () => lightTarget(2, 2))
   private down = new Fill(/* glsl */`uniform sampler2D uFrom; uniform vec2 uStep; out vec4 o;
 vec3 at(vec2 k) { return min(max(texture(uFrom, vUv + k * uStep).rgb, 0.), vec3(24.)); }
@@ -46,18 +48,18 @@ void main() { o = vec4(at(vec2(0.)) * .25 + (at(vec2(1., 0.)) + at(vec2(-1., 0.)
     this.gl.autoClear = false; this.gl.outputColorSpace = T.LinearSRGBColorSpace; this.gl.toneMapping = T.NoToneMapping
     this.gl.shadowMap.enabled = true; this.gl.shadowMap.type = T.PCFShadowMap
     this.light = lightTarget(2, 2, { depthBuffer: true, samples })
-    this.finish = new Fill(/* glsl */`uniform sampler2D uLight, uGlow; uniform float uSeed, uFade, uVeil, uGlowing; uniform vec2 uShape; out vec4 o;
+    this.finish = new Fill(/* glsl */`uniform sampler2D uLight, uGlow; uniform float uSeed, uFade, uVeil, uGlowing; uniform vec2 uShape; uniform vec3 uGrade; out vec4 o;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 void main() {
   vec3 c = max(texture(uLight, vUv).rgb, 0.), g = max(texture(uGlow, vUv).rgb, 0.) / ${LEVELS}.;
-  c = mix(c, g, uGlowing); c = mix(c, vec3(1.02, .84, .7), uVeil);
+  c = mix(c, g, uGlowing) * uGrade.x; c = max(mix(vec3(dot(c, vec3(.2126, .7152, .0722))), c, uGrade.z), 0.); c = .42 * pow(c / .42, vec3(uGrade.y)); c = mix(c, vec3(1.02, .84, .7), uVeil);
   // Soft shoulder: colours run into white slowly, as on film.
   float top = max(c.r, max(c.g, max(c.b, 1e-4))), shown = top < .55 ? top : .55 + .45 * (1. - exp(-(top - .55) / .45 * .86));
   c = mix(c / top * shown, min(c, vec3(1.)) , .0); c = mix(c, vec3(shown), smoothstep(1.1, 5., top) * .75);
   c *= 1. - .16 * smoothstep(.35, 1., length((vUv - .5) * uShape));
   c = mix(max(c, 0.) * 12.92, 1.055 * pow(max(c, vec3(1e-5)), vec3(1. / 2.4)) - .055, step(.0031308, c));
   o = vec4(mix(vec3(.955, .885, .82), c, uFade) + (hash(gl_FragCoord.xy + uSeed) - .5) / 160., 1.);
-}`, { uLight: { value: this.light.texture }, uGlow: { value: this.glows[0].texture }, uFade: { value: 1 }, uVeil: { value: 0 }, uGlowing: { value: 0 }, uSeed: { value: 0 }, uShape: { value: new T.Vector2(1, 1) } })
+}`, { uLight: { value: this.light.texture }, uGlow: { value: this.glows[0].texture }, uFade: { value: 1 }, uVeil: { value: 0 }, uGlowing: { value: 0 }, uSeed: { value: 0 }, uShape: { value: new T.Vector2(1, 1) }, uGrade: { value: new T.Vector3(1, 1, 1) } })
   }
   resize(width: number, height: number, ratio: number) {
     this.gl.setPixelRatio(ratio); this.gl.setSize(width, height, false)
@@ -71,7 +73,7 @@ void main() {
     let from = this.light
     for (const g of this.glows) { down.u.uFrom.value = from.texture; down.u.uStep.value.set(1 / from.width, 1 / from.height); down.draw(gl, g); from = g }
     for (let i = LEVELS - 1; i > 0; i--) { up.u.uFrom.value = this.glows[i].texture; up.u.uStep.value.set(1 / this.glows[i].width, 1 / this.glows[i].height); up.draw(gl, this.glows[i - 1]) }
-    const u = this.finish.u; u.uFade.value = this.fade * this.fade * (3 - 2 * this.fade); u.uVeil.value = this.veil; u.uGlowing.value = this.glow; u.uSeed.value = (u.uSeed.value + 1.37) % 97
+    const u = this.finish.u; u.uFade.value = this.fade * this.fade * (3 - 2 * this.fade); u.uVeil.value = this.veil; u.uGrade.value.set(...this.grade); u.uGlowing.value = this.glow; u.uSeed.value = (u.uSeed.value + 1.37) % 97
     this.finish.draw(gl, null)
   }
   dispose() { this.light.dispose(); this.glows.forEach(g => g.dispose()); for (const f of [this.down, this.up, this.finish]) f.dispose(); this.gl.dispose() }

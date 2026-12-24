@@ -95,7 +95,7 @@ float shade(vec3 p) {
 void main() {
   vec4 far = uUnproject * vec4(vUv * 2. - 1., 1., 1.); vec3 dir = normalize(far.xyz / far.w - uEye); float m = dot(dir, uSun);
   const float TOP = 27.; float t = uEye.y > TOP ? (dir.y < 0. ? (uEye.y - TOP) / -dir.y : 1e9) : 0., end = dir.y > 0. ? min(8500., max(0., (TOP - uEye.y) / dir.y)) : 8500.;
-  vec3 light = vec3(0.); float clear = 1., where = 0., weight = 0.;
+  vec3 light = vec3(0.), sun = vec3(0.), sky = vec3(0.); float litTo = -1., clear = 1., where = 0., weight = 0.;
   float phase0 = mix(lit(.62, m), lit(-.12, m), .4), phase1 = mix(lit(.32, m), lit(-.06, m), .45), phase2 = lit(.08, m);
   if (t < end) {
     // Another starting point for each pixel and frame; the pictures are averaged afterwards.
@@ -104,11 +104,13 @@ void main() {
     for (int k = 0; k < ${steps}; k++) {
       vec3 p = uEye + dir * t, q = before(p); float fine = smoothstep(1500., 200., t), d = under(q, fine) - max(15. - t, 0.) * 1.6 * uOpen, least = max(1.35, t * .016);
       if (d > 0.) {
-        float s = thick(d), deep = 0.; vec3 l = p; float hop = 3.2;
+        float s = thick(d);
+        // Light changes slowly inside a cloud, so it is worked out at every other step.
+        if (t > litTo) { float deep = 0.; vec3 l = p; float hop = 3.2;
         for (int j = 0; j < 4; j++) { l += uSun * hop; deep += thick(under(before(l), 0.)) * hop * (j < 3 ? 1.55 : 2.6); if (deep > 7. || l.y > TOP) break; hop *= 2.1; }
         deep *= 1.05; float open = exp(-thick(under(before(p + vec3(0., 9., 0.)), 0.)) * 16.), sunny = shade(p);
-        vec3 sun = SUNLIGHT * 20. * sunny * (exp(-deep) * phase0 + .55 * exp(-deep * .34) * phase1 + .32 * exp(-deep * .1) * phase2);
-        vec3 sky = mix(vec3(.045, .075, .185), vec3(.165, .235, .45), open) * (.72 + .28 * clamp(q.y * .03 + .5, 0., 1.));
+        sun = SUNLIGHT * 20. * sunny * (exp(-deep) * phase0 + .55 * exp(-deep * .34) * phase1 + .32 * exp(-deep * .1) * phase2);
+        sky = mix(vec3(.045, .075, .185), vec3(.165, .235, .45), open) * (.72 + .28 * clamp(q.y * .03 + .5, 0., 1.)); litTo = t + least * 1.6; }
         float part = 1. - exp(-s * least); vec3 c = (sun + sky) * part * clear;
         light += c; where += t * part * clear; weight += part * clear; clear *= 1. - part;
         if (clear < .02) { clear = 0.; break; }

@@ -43,6 +43,8 @@ const PASS: [number, Shot][] = [
   [0, { eye: [-15, 8, -205], at: [1, 12, 0], fov: 27 }], [2.6, { eye: [-14, 5.5, -112], at: [0, 13, 0], fov: 31 }], [4.1, { eye: [-13, 4.5, -46], at: [0, 14, -4], fov: 48 }], [5.1, { eye: [-13, 5, -4], at: [4, 15, 8], fov: 62 }],
   [6.1, { eye: [-14, 9, 40], at: [0, 14, 0], fov: 56 }], [7.6, { eye: [-20, 26, 108], at: [0, 9, 0], fov: 46 }], [10.4, { eye: [-37, 58, 190], at: [4, -5, 0], fov: 38 }],
 ]
+/** Brightness, contrast, strength of colour. */
+const GRADES: Record<View, [number, number, number]> = { over: [0.8, 1.26, 1.1], hand: [0.97, 1.08, 1.04], tunnel: [1, 1, 1], runway: [0.95, 1.16, 1.08] }
 export const PASS_TIME = 10.4
 /** Smooth all the way through the list. */
 function passAt(t: number): Shot {
@@ -84,7 +86,8 @@ export class Theatre {
   private last = 0
   private slow = 0
   private counted = 0
-  private level = 0
+  /** How much is left out, for each view on its own: 0 is everything. */
+  private levels: Record<View, number> = { over: 0, hand: 0, tunnel: 0, runway: 0 }
   private wide = 1
   private tall = 1
   private bare = false
@@ -111,6 +114,7 @@ export class Theatre {
     const loop = (now: number) => { this.raf = requestAnimationFrame(loop); if (document.hidden) { this.last = now; return } this.step(now) }
     this.raf = requestAnimationFrame(loop); void this.enter(live.view)
   }
+  private get level() { return this.levels[this.shown ?? this.live.view] }
   get narrow() { return this.wide <= 720 || this.wide / this.tall < 0.9 }
   private get aspect() { return this.wide / this.tall }
 
@@ -142,17 +146,17 @@ export class Theatre {
   }
   /** The sheet of air for this screen; fewer cells on slower machines. */
   private layAir() {
-    const t = this.tunnel; if (!t) return; const cells = (this.shown === 'hand' ? [76, 68, 60, 52] : this.narrow ? [104, 92, 80, 64] : [148, 124, 100, 80])[this.level]
+    const t = this.tunnel; if (!t) return; const cells = (this.shown === 'hand' ? [76, 68, 60, 52] : this.narrow ? [104, 92, 80, 64] : this.small ? [92, 80, 68, 56] : [148, 124, 100, 80])[this.level]
     if (t.cells !== cells) t.cells = cells
     if (this.shown === 'hand' && this.drive) { this.drive.pose(0); const w = this.drive.where(); t.fit(this.wide, this.tall, { wide: w.wide, at: [clamp(w.at[0], 0.3, 0.7), 0.5] }) }
-    else if (this.shown === 'tunnel') t.fit(this.wide, this.tall, this.narrow ? { wide: 1.72, at: [0.5, 0.45] } : { wide: 3 * clamp(this.aspect / 1.6, 0.86, 1.25), at: [0.58, this.tall < 480 ? 0.5 : 0.55] })
+    else if (this.shown === 'tunnel') t.fit(this.wide, this.tall, this.narrow ? { wide: 1.72, at: [0.5, 0.45] } : this.tall < 480 ? { wide: 4, at: [0.6, 0.47] } : { wide: 3 * clamp(this.aspect / 1.6, 0.86, 1.25), at: [0.58, 0.55] })
   }
 
   private step(now: number) {
     const delta = Math.min(0.1, (now - this.last) / 1000); this.last = now; if (delta <= 0 || this.closed) return
     if (this.counted++ % 20 === 0) this.bare = this.host.closest('.experience-page')?.getAttribute('data-overlays-hidden') === 'true'
     // A machine that cannot keep up gets a softer picture instead of a jerky one.
-    if (this.counted > 0 && !this.making) { this.slow = mix(this.slow || delta, delta, 0.05); if (this.counted > 80 && this.slow > 0.0225 && this.level < 3) { this.level++; this.counted = -10; this.slow = 0; this.fit() } }
+    if (this.counted > 0 && !this.making) { this.slow = mix(this.slow || delta, delta, 0.05); if (this.counted > 80 && this.slow > 0.0225 && this.level < 3) { this.levels[this.shown ?? this.live.view]++; this.counted = -10; this.slow = 0; this.fit() } }
     const l = this.live, s = this.stage, quick = l.calm; this.seconds += quick ? 0 : delta
     if (l.view !== this.shown && this.shown && !this.making) { s.veil = Math.min(1, s.veil + delta / (quick ? 0.12 : 0.34)); if (s.veil >= 1) void this.enter(l.view) }
     else if (this.making) { if (this.making !== l.view) void this.enter(l.view) }
@@ -163,7 +167,7 @@ export class Theatre {
     const e = quick ? 1 : 1 - Math.exp(-delta * 7), t = this.spin; t.yaw = mix(t.yaw, l.turn.yaw, e); t.pitch = mix(t.pitch, l.turn.pitch, e); t.zoom = mix(t.zoom, l.turn.zoom, e)
     if (s.veil < 1 || this.away) this.paint(delta); s.show(); this.onTick(delta, this.news)
   }
-  private paint(delta: number) { if (this.shown === 'over') this.paintOver(delta); else if (this.shown === 'hand') this.paintHand(delta); else if (this.shown === 'tunnel') this.paintTunnel(delta); else this.paintRunway(delta) }
+  private paint(delta: number) { this.stage.grade = GRADES[this.shown!]; if (this.shown === 'over') this.paintOver(delta); else if (this.shown === 'hand') this.paintHand(delta); else if (this.shown === 'tunnel') this.paintTunnel(delta); else this.paintRunway(delta) }
 
   /** Points the camera, with the subject moved aside to leave room for the words. */
   private aim({ eye, at, fov }: Shot, aside: number, raise: number) {
@@ -183,7 +187,7 @@ export class Theatre {
     p.group.rotation.set(0.012 * Math.sin(time * 0.4), 0, 0.012 * Math.sin(time * 0.53 + 1)); p.group.position.set(Math.sin(time * 0.31) * 0.7, WAKE.height + Math.sin(time * 0.47) * 0.45, 0); p.flex = 2.2 + 0.18 * Math.sin(time * 2.3); p.flap = 0; p.gear.visible = false; p.sun.target.position.copy(p.group.position); p.sun.position.copy(p.group.position).addScaledVector(p.toSun, 120)
     const close = ease((this.opening - 2.4) / 2) * (1 - ease((this.opening - 5.6) / 3)); this.aim(this.around(shot, -0.05, 1.1), this.narrow ? 0 : 0.25 * (1 - close * 0.7) * (1 - this.near * 0.5), (this.narrow ? -0.13 : 0.02) * (1 - close)); if (this.camera.position.y < 4) this.camera.position.y = 4
     clouds.drift = time * 110; p.tick(time, this.stage.light.height); clouds.draw(this.stage.light, this.camera, time); gl.setRenderTarget(this.stage.light); gl.clearDepth(); gl.render(this.scene, this.camera)
-    this.whirls!.draw(gl, this.camera, time, 0.3 + 0.7 * this.near, this.stage.light.height, clouds.depth)
+    this.whirls!.draw(gl, this.camera, time, 0.12 + 0.7 * this.near, this.stage.light.height, clouds.depth)
   }
   private paintRunway(delta: number) {
     const { gl } = this.stage, l = this.live, p = this.plane, light = this.stage.light
@@ -216,7 +220,7 @@ export class Theatre {
     t.want = l.angle * RAD; const rate = l.calm ? 0.5 : 1; t.tick(delta, rate, this.small ? 26 : 44)
     const degrees = a.angle / RAD, wing = wingLift(degrees), measured = l.shape === 'wing' ? wing : l.shape === 'upside' ? upsideLift(degrees) : null, reading = measured ?? (a.lift * wing) / Math.max(0.2, simLift('wing', degrees)); this.steady = mix(this.steady || a.lift, a.lift, 1 - Math.exp(-delta * 0.8)); const shake = clamp(1 + ((a.lift - this.steady) / Math.max(0.5, Math.abs(this.steady))) * 0.9, 0.4, 1.5); t.arrow = mix(t.arrow, reading * 0.25 * shake, 1 - Math.exp(-delta * 7)); this.news.share = a.lift / Math.max(0.2, simLift('wing', degrees))
     film({ live: l, theatre: this }); t.draw(this.stage.light, this.aspect)
-    const place = (s: { x: number; y: number; seen: boolean }): [number, number] | null => { const [u, v] = t.place(s); return s.seen && u > 0.03 && u < 0.97 ? [u * this.wide, v * this.tall] : null }; this.onTags(place(t.over), place(t.under))
+    const place = (s: { x: number; y: number; seen: boolean }): [number, number] | null => { const [u, v] = t.place(s); return s.seen && u > (this.tall < 480 ? 0.33 : 0.03) && u < 0.97 ? [u * this.wide, v * this.tall] : null }; this.onTags(place(t.over), place(t.under))
   }
 
   /** Dragging: round the plane, the tilt of hand and wing, or a pull at the clay. Wheel and two fingers: nearer and farther. */
