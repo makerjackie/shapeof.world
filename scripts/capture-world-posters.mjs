@@ -183,9 +183,6 @@ for (const id of ids) {
     if (worldId === 'gravitational-waves') {
       clickText(/^播放$|^Play$/i)
     }
-    if (worldId === 'neural-playground') {
-      clickText(/训练|Train/i)
-    }
     if (worldId === 'anai-backprop') {
       // 落定态海报帧：前向值、洋红反向流与局部导数全部就位（组件内 poster() 摆帧）。
       window.__anaiBackprop?.poster()

@@ -131,6 +131,7 @@ const n = page.narrow, tall = n ? 12.6 : 12.4; this.sky!.scale.set(tall * ASPECT
   view(_: Live, page: Page): View {
     const n = page.narrow, f = page.free
     // The valley, the wall behind it that the walker comes down, and the picture in the sky.
+    if (page.bare) return n ? { points: [new T.Vector3(0.7, -0.6, -2.2), new T.Vector3(-2.7, 2, -4.7), new T.Vector3(4, 2, -4.7), new T.Vector3(0.6, 14.6, -16)], yaw: 0, pitch: 17, fov: 56, room: [0, 1, 0.1, 0.94] } : { points: [new T.Vector3(1, -0.9, -2.2), new T.Vector3(-2.6, 2, -4.7), new T.Vector3(4.8, 2, -4.7), new T.Vector3(2.9, 14.4, -16)], yaw: -4, pitch: 15, fov: 50, room: [0.12, 0.88, 0.03, 0.97] }
     return n ? { points: [new T.Vector3(0.7, -0.6, -2.6), new T.Vector3(-3.1, 2, -4.7), new T.Vector3(4.4, 2, -4.7), new T.Vector3(0.6, 14.4, -16)], yaw: 0, pitch: 19, fov: 58, room: [0.0, 1.0, f.top, f.bottom], turn: [-0.5, 0.5, -0.14, 0.55] }
       : { points: [new T.Vector3(1, -0.9, -1.9), new T.Vector3(-6.4, 2, -4.7), new T.Vector3(7.4, 2, -4.7), new T.Vector3(2.9, 13.9, -16)], yaw: -4, pitch: 19, fov: 56, room: [0.17, 1.13, 0.075, 0.83], turn: [-0.6, 0.6, -0.16, 0.6] }
   }

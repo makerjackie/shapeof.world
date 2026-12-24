@@ -4,7 +4,7 @@ import type { Act, Page } from './act'
 import { Brush, sheet } from './brush'
 import type { Learner } from './learner'
 import { shape, WIDTH } from './net'
-import { read, spread, type PaintingId } from './pictures'
+import { read, spread } from './pictures'
 import { Skyline } from './skyline'
 import { Fill, type Stage } from './stage'
 import type { Live } from './theatre'
@@ -34,7 +34,7 @@ export class Learn implements Act {
     const key = `${near ? this.aspect : wanted}`; if (!near) this.aspect = wanted
     if (this.asked === key && this.sky) { this.begin(live); return }
     this.asked = key; this.ready = false
-    void spread('girl' as PaintingId, this.aspect).then(({ canvas, finer }) => {
+    void spread('girl', this.aspect, page.bare ? 0 : page.free.top).then(({ canvas, finer }) => {
       if (this.closed || this.asked !== key) return
       const picture = read(canvas), a = shape(picture), rows = Math.round((page.light ? 92 : 124) * Math.min(1, a > 1 ? 1 : 1.35)), gl = this.stage.gl
       this.clear(); this.truth = new T.CanvasTexture(canvas); this.truth.flipY = false; this.truth.colorSpace = T.NoColorSpace; this.truth.generateMipmaps = false; this.truth.minFilter = T.LinearFilter
@@ -47,7 +47,8 @@ export class Learn implements Act {
   begin(live: Live) { if (!this.lesson) return; this.learner.begin({ width: WIDTH, ...this.lesson, seed: 3 }); this.learner.playing = live.playing || live.still; this.rise = live.opened ? this.rise : 0 }
   step(delta: number, live: Live, page: Page, stage: Stage) {
     this.lay(live, page); const { sky, learner, paint } = this; if (!sky || !paint) return true
-    if (learner.fresh !== this.fresh && learner.moment) { this.brush.load(learner.moment.numbers); this.brush.paint(paint); this.fresh = learner.fresh; this.settled = 0 }
+    // With reduced motion the picture waits until it is finished.
+    if (learner.fresh !== this.fresh && learner.moment && !(live.still && learner.hurrying)) { this.brush.load(learner.moment.numbers); this.brush.paint(paint); this.fresh = learner.fresh; this.settled = 0 }
     const want = live.opened ? 1 : 0; this.rise = live.still ? want : Math.abs(want - this.rise) < 0.002 ? want : this.rise + (want - this.rise) * (1 - Math.exp(-2.4 * delta))
     this.settled += delta; if (this.settled < 1.2) sky.measure(stage.gl, live.still || learner.looking ? 0 : Math.exp(-delta * 9))
     const u = sky.look.uniforms; u.uRise.value = (page.narrow ? 0.72 : 0.95) * ease(this.rise); u.uHeat.value = ease(this.rise * 1.4); u.uEdge.value = ease(this.rise * 1.5)
@@ -59,6 +60,7 @@ export class Learn implements Act {
     if (!live.opened) return { points: corners(a * 0.965, 0.965), yaw: 0, pitch: 0, fov: 30, room: [0, 1, 0, 1], cover: true, turn: [-0.07, 0.07, -0.05, 0.05] }
     // Around her, not around the whole sheet.
     const x = n ? 0 : a * 0.34, w = n ? a * 0.92 : 0.86, y = n ? -0.28 : 0, h = n ? 0.66 : 0.92
+    if (page.bare) return n ? { points: corners(a, 0.98), yaw: 8, pitch: -30, fov: 32, room: [-0.08, 1.08, 0.04, 0.98] } : { points: corners(0.98, 0.98, new T.Vector3(a * 0.33, 0, 0)), yaw: 15, pitch: -34, fov: 32, room: [0.12, 0.88, 0, 1.06] }
     return n ? { points: corners(w, h, new T.Vector3(x, y, 0)), yaw: 14, pitch: -47, fov: 34, room: [0.02, 0.98, f.top, f.bottom] } : { points: corners(w, h, new T.Vector3(x, y, 0)), yaw: 24, pitch: -50, fov: 32, room: [0.335, 0.915, 0.13, 0.82] }
   }
   private clear() { if (this.sky) { this.scene.remove(this.sky.mesh); this.sky.dispose(); this.sky = null } this.truth?.dispose(); this.paint?.dispose() }

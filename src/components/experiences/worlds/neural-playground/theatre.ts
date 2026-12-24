@@ -4,7 +4,7 @@ import { film } from '~/components/experiences/world-kit/film'
 import type { Act, Page } from './act'
 import { Apart } from './apart'
 import { Boards } from './boards'
-import { Engine } from './engine'
+import { Engine, kernel, type Files } from './engine'
 import { Hill } from './hill'
 import { Learn } from './learn'
 import { Learner } from './learner'
@@ -34,7 +34,6 @@ export type Live = {
   hand: Hand
   still: boolean
 }
-export type Files = { fast: string; plain: string; hill: string }
 
 export class Theatre {
   readonly stage: Stage
@@ -71,13 +70,13 @@ export class Theatre {
 
   constructor(private canvas: HTMLCanvasElement, private host: HTMLElement, files: Files, readonly live: Live) {
     this.page.light = window.matchMedia('(pointer: coarse)').matches || Math.min(window.innerWidth, window.innerHeight) < 600
-    this.bytes = fetchBytes(files.fast).then(b => WebAssembly.validate(b) ? b : fetchBytes(files.plain))
+    this.bytes = kernel(files)
     this.stage = new Stage(canvas); this.learner = new Learner(this.bytes)
     this.learn = new Learn(this.stage, this.learner, c => this.onPicture(c)); this.hill = new Hill(this.stage, this, files.hill); this.parts = new Apart(this.stage, files.hill); this.test = new Boards(this.stage, this.learner, this.engine(), 'test'); this.play = new Boards(this.stage, this.learner, this.engine(), 'play'); this.act = this.actFor(live.mode)
     this.watch = new ResizeObserver(() => this.fit()); this.watch.observe(host); this.fit(); this.stopHands = this.hands()
   }
   start() {
-    this.act.enter(this.live, this.page); this.last = performance.now()
+    this.measure(1); this.act.enter(this.live, this.page); this.last = performance.now()
     const loop = (now: number) => { this.raf = requestAnimationFrame(loop); if (document.hidden) { this.last = now; return } this.beat(now) }
     this.raf = requestAnimationFrame(loop)
   }
@@ -152,4 +151,3 @@ export class Theatre {
   snapshot(): string | null { try { this.paint(1 / 60, true); return this.canvas.toDataURL('image/jpeg', 0.92) } catch { return null } }
   dispose() { cancelAnimationFrame(this.raf); this.watch.disconnect(); this.stopHands(); this.learner.dispose(); this.learn.dispose(); this.hill.dispose(); this.parts.dispose(); this.test.dispose(); this.play.dispose(); this.dark.dispose(); this.stage.dispose() }
 }
-function fetchBytes(url: string) { return fetch(url).then(a => a.ok ? a.arrayBuffer() : Promise.reject(new Error(url))) }

@@ -6,11 +6,12 @@ import { Action, Hint, ModeBar, Tabs, Tool, Tools, Transport, WorldStage, WorldT
 import { useI18n } from '~/i18n'
 import { useExperienceI18n } from '~/i18n/experience'
 import { localizePathname } from '~/lib/locale'
-import { readNumber, readOption, readPattern, type ShareState } from '~/lib/share-state'
+import { readBoolean, readNumber, readOption, readPattern, type ShareState } from '~/lib/share-state'
 import { useWorldReducedMotion, worldPrefersReducedMotion } from '~/lib/world-motion'
 import fast from './art/net.wasm?url'
 import hill from './art/hill.bin?url'
 import plain from './art/net-plain.wasm?url'
+import { flat } from './flat'
 import { PAINTINGS } from './pictures'
 import { STRIDES, type Fate } from './land'
 import { count, SIZES, type Size } from './net'
@@ -18,6 +19,7 @@ import { COLOURS, BRUSHES, FISH, pack, PIECES, SEA, unpack, type Stroke } from '
 import { MODES, still, Theatre, type Live, type ModeId } from './theatre'
 import './styles/NeuralPlayground.css'
 
+const FILES = { fast, plain, hill }
 type Seen = { fate: Fate | null; jumping: boolean; walked: number; high: number; step: number; error: number; reached: number; shown: number; done: boolean; looking: boolean; seen: number; unseen: number }
 type Art = { drawing: Stroke[]; paper: number; cover: Stroke[] }
 
@@ -27,7 +29,7 @@ export function NeuralPlayground({ controls }: { controls: ExperienceControls })
   const live = useRef<Live>(null as unknown as Live)
   if (!live.current) {
     const quiet = worldPrefersReducedMotion()
-    live.current = { mode: readOption(incoming, 'mode', MODES, 'learn'), opened: arrived, playing: true, stride: readNumber(incoming, 'stride', Math.log10(STRIDES.right), { min: -3.5, max: -0.3 }), laid: readNumber(incoming, 'laid', quiet ? 64 : 0, { min: 0, max: 64 }), pick: Math.round(readNumber(incoming, 'pick', -1, { min: -1, max: 63 })), hide: readOption(incoming, 'hide', ['eye', 'pearl', 'few', 'mine'], 'eye'), copy: readOption(incoming, 'copy', ['mine', 'girl', 'wave', 'starry'], 'mine'), size: readOption(incoming, 'size', ['small', 'middle', 'large'], 'middle'), hand: still(), still: quiet }
+    live.current = { mode: readOption(incoming, 'mode', MODES, 'learn'), opened: readBoolean(incoming, 'opened', arrived), playing: true, stride: readNumber(incoming, 'stride', Math.log10(STRIDES.right), { min: -3.5, max: -0.3 }), laid: readNumber(incoming, 'laid', quiet ? 64 : 0, { min: 0, max: 64 }), pick: Math.round(readNumber(incoming, 'pick', -1, { min: -1, max: 63 })), hide: readOption(incoming, 'hide', ['eye', 'pearl', 'few', 'mine'], 'eye'), copy: readOption(incoming, 'copy', ['mine', 'girl', 'wave', 'starry'], 'mine'), size: readOption(incoming, 'size', ['small', 'middle', 'large'], 'middle'), hand: still(), still: quiet }
     if ('laid' in incoming) live.current.playing = false
   }
   const [art, setArt] = useState<Art>(() => {
@@ -39,22 +41,27 @@ export function NeuralPlayground({ controls }: { controls: ExperienceControls })
   const [ui, show] = useState<Live>(() => ({ ...live.current })), [seen, setSeen] = useState<Seen>({ fate: null, jumping: false, walked: 0, high: 0, step: 0, error: 0, reached: 0, shown: 0, done: false, looking: false, seen: 0, unseen: 0 })
   const change = useCallback((patch: Partial<Live>) => { Object.assign(live.current, patch); show({ ...live.current }) }, [])
   useEffect(() => { live.current.still = calm }, [calm])
-  const host = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), theatre = useRef<Theatre | null>(null), [broken, setBroken] = useState(false)
+  const host = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), theatre = useRef<Theatre | null>(null), [broken, setBroken] = useState<'' | 'flat' | 'dead'>(''), [life, setLife] = useState(0)
   useShareCapture(useCallback(() => theatre.current?.snapshot() ?? null, []))
+  const stopped = ui.playing || seen.shown > 0.995 ? undefined : Math.round(seen.shown * 100) / 100
   const shared = useMemo((): ShareState => {
+    const at: ShareState = stopped === undefined ? {} : { at: stopped }
     const m = ui.mode, own = (strokes: Stroke[]) => Object.fromEntries(pack(strokes).map((p, i) => [`d${i}`, p]))
     if (m === 'hill') return { mode: m, stride: ui.stride }
     if (m === 'parts') return { mode: m, laid: Math.round(ui.laid), pick: ui.pick }
-    if (m === 'test') return { mode: m, hide: ui.hide, ...(ui.hide === 'mine' ? own(art.cover) : {}) }
+    if (m === 'test') return { mode: m, hide: ui.hide, ...at, ...(ui.hide === 'mine' ? own(art.cover) : {}) }
     if (m === 'play') return { mode: m, copy: ui.copy, size: ui.size, ...(ui.copy === 'mine' ? { paper: art.paper, ...(art.drawing === FISH ? {} : own(art.drawing)) } : {}) }
-    return { mode: m }
-  }, [ui, art])
+    return ui.opened ? { mode: m, ...at } : { mode: m, opened: false }
+  }, [ui, art, stopped])
   useShareableState({ state: shared })
 
+  const stop = useRef(readNumber(incoming, 'at', 1, { min: 0, max: 1 }))
   const told = useRef(0), names = useRef<(HTMLSpanElement | null)[]>([])
   const tick = useCallback((delta: number) => {
-    const t = theatre.current, l = live.current; if (!t) return; const n = t.learner
-    if (l.mode === 'learn' || l.mode === 'test' || l.mode === 'play') { if (l.playing || l.mode === 'play' && l.copy === 'mine') { n.playing = true; n.tick(delta, l.still ? 6 : 1); n.replay(delta) } else n.playing = false }
+    const t = theatre.current, l = live.current; if (!t) return; const n = t.learner; if (n.failed) setBroken('dead')
+    if (l.mode === 'learn' || l.mode === 'test' || l.mode === 'play') { if (l.playing || l.mode === 'play' && l.copy === 'mine') { n.playing = true; n.tick(delta, l.still ? 6 : 1, l.still ? 60 : 13); n.replay(delta) } else n.playing = false
+      // A link can stop the lesson at the moment that was on screen.
+      if (stop.current < 1 && n.reached >= stop.current) { stop.current = 1; change({ playing: false }) } }
     if (l.mode === 'parts' && l.playing && l.pick < 0 && t.parts.ready) { if (l.laid < 64) change({ laid: Math.min(64, l.laid + delta * (l.laid < 6 ? 1.6 : 3 + l.laid / 5)) }); else change({ playing: false }) }
     told.current += delta; if (told.current < 0.08) return; told.current = 0; const m = n.moment
     const w = t.hill.walker
@@ -62,23 +69,35 @@ export function NeuralPlayground({ controls }: { controls: ExperienceControls })
   }, [change])
   useEffect(() => {
     let t: Theatre
-    try { t = theatre.current = new Theatre(canvas.current!, host.current!, { fast, plain, hill }, live.current) } catch (e) { console.warn(e); setBroken(true); return }
+    try { t = theatre.current = new Theatre(canvas.current!, host.current!, FILES, live.current) } catch (e) { console.warn(e); setBroken('flat'); return }
     t.play.strokes = [...first.current.drawing]; t.play.paper = first.current.paper; t.test.cover = [...first.current.cover]
     t.onTick = tick; t.parts.onPick = pick => change({ pick, playing: false, ...(pick >= 0 ? { laid: 64 } : {}) })
     t.play.onStroke = () => setArt(a => ({ ...a, drawing: [...t.play.strokes] })); t.test.onStroke = () => { setArt(a => ({ ...a, cover: [...t.test.cover] })); change({ playing: true }) }
     t.onNames = at => names.current.forEach((n, i) => { if (!n) return; n.style.visibility = at ? 'visible' : 'hidden'; if (at) n.style.transform = `translate(${at[i].x.toFixed(1)}px, ${at[i].y.toFixed(1)}px) translateY(-100%)` })
-    t.start(); return () => { t.dispose(); theatre.current = null }
-  }, [tick, change])
+    // After the graphics card was lost and came back, everything on it has to be built again.
+    const c = canvas.current!, lost = (e: Event) => e.preventDefault(), back = () => setLife(n => n + 1); c.addEventListener('webglcontextlost', lost); c.addEventListener('webglcontextrestored', back)
+    t.start(); return () => { c.removeEventListener('webglcontextlost', lost); c.removeEventListener('webglcontextrestored', back); t.dispose(); theatre.current = null }
+  }, [tick, change, life])
+  const plainBoard = useRef<HTMLCanvasElement>(null), lessonOnly = useRef<ReturnType<typeof flat> | null>(null)
+  useEffect(() => { if (broken !== 'flat' || !plainBoard.current) return; const f = lessonOnly.current = flat(plainBoard.current, FILES, () => setBroken('dead')); return () => f.dispose() }, [broken])
   useEffect(() => { const t = theatre.current; if (!t) return; t.play.strokes = [...art.drawing]; t.play.paper = art.paper; t.test.cover = [...art.cover] }, [art])
   useEffect(() => { const t = theatre.current; if (t) { t.play.colour = colour; t.play.size = brush } }, [colour, brush])
 
-  const enter = (mode: ModeId) => { if (mode === live.current.mode) return; change({ mode, hand: still(), playing: true, pick: -1, laid: live.current.still ? 64 : 0 }) }
+  const enter = (mode: ModeId) => { if (mode === live.current.mode) return; stop.current = 1; change({ mode, hand: still(), playing: true, pick: -1, laid: live.current.still ? 64 : 0 }) }
   const again = () => { theatre.current?.learn.begin(live.current); change({ playing: true }) }
   const percent = (v: number) => `${(v * 100).toFixed(v < 0.0995 ? 1 : 0)}%`
+  if (broken) return (
+    <WorldStage id="neural-playground" label={tx('机器怎么学会画画')} controls={controls} shade="none">
+      <div className="np-stage" />
+      {broken === 'flat' && <canvas ref={plainBoard} className="np-flat" aria-hidden="true" />}
+      <WorldTitle opening kicker={tx('一个只有 8,707 个数的小网络')} title={tx('机器怎么\u200b学会画画？')} text={tx(broken === 'flat' ? '这台设备放不了三维画面，只能看它从头学画一遍。它正在你的浏览器里学。' : '这个浏览器太旧，它学不起来。换一个新一点的浏览器试试。')}>
+        {broken === 'flat' && <Action primary icon={ArrowsClockwise} onClick={() => lessonOnly.current?.again()}>{tx('从头再学')}</Action>}
+      </WorldTitle>
+    </WorldStage>
+  )
   return (
     <WorldStage id="neural-playground" label={tx('机器怎么学会画画')} controls={controls} shade="side">
       <div ref={host} className="np-stage"><canvas ref={canvas} aria-hidden="true" /></div>
-      {broken && <p className="np-broken" role="status">{tx('这台设备画不出来，换一个新一点的浏览器试试。')}</p>}
       {ui.mode === 'learn' && learnView()}
       {ui.mode === 'hill' && hillView()}
       {ui.mode === 'parts' && partsView()}
@@ -131,7 +150,7 @@ export function NeuralPlayground({ controls }: { controls: ExperienceControls })
         <WorldTitle title={tx(title)} text={tx(text)}>
           <Facts items={blank ? [[tx('颜色平均差'), percent(seen.seen), '']] : [[tx('看过的地方差'), percent(seen.seen), ''], [tx('没看过的地方差'), percent(seen.unseen), '']]} />
           {ui.hide === 'mine' && !!art.cover.length ? <Action icon={Trash} onClick={() => { setArt(a => ({ ...a, cover: [] })); const t = theatre.current; if (t) { t.test.cover = []; t.test.redraw(live.current) } change({ playing: true }) }}>{tx('擦掉重遮')}</Action>
-            : over && <a className="wk-action np-link" href={localizePathname('/cnn-vision', locale)}>{tx('去看认得出 3 的网络')}<ArrowRight aria-hidden="true" /></a>}
+            : over && <a className="wk-action np-link" href={localizePathname('/cnn-vision', locale)}>{tx('去看认得出手写 3 的机器')}<ArrowRight aria-hidden="true" /></a>}
         </WorldTitle>
         {lesson()}
       </>
@@ -168,10 +187,10 @@ export function NeuralPlayground({ controls }: { controls: ExperienceControls })
     )
     return (
       <>
-        <WorldTitle title={tx('错的地方，会站起来')} text={tx('每一步，它挑 1024 个点跟原画比。错得越多，柱子越高。然后把 8,707 个数各改一点点，让柱子矮下去。')}>
+        <WorldTitle title={tx('错的地方，会站起来')} text={tx('每一步，它挑 1,024 个点跟原画比。错得越多，柱子越高。然后把 8,707 个数各改一点点，让柱子矮下去。')}>
           <Facts items={[[tx('第几步'), seen.step.toLocaleString('en-US'), ''], [tx('颜色平均差'), percent(seen.error), '']]} />
         </WorldTitle>
-        <figure className="np-original"><img src={PAINTINGS.girl} alt={tx('《戴珍珠耳环的少女》')} /><figcaption>{tx('原画 · 维米尔')}</figcaption></figure>
+        <figure className="np-original" data-experience-overlay="true"><img src={PAINTINGS.girl} alt={tx('《戴珍珠耳环的少女》')} /><figcaption>{tx('原画 · 维米尔')}</figcaption></figure>
         <Transport label={tx('学到哪里')} value={seen.shown} onChange={v => { theatre.current?.learner.seek(v); change({ playing: false }) }} playing={ui.playing && !(seen.done && !seen.looking)} onPlay={() => { const n = theatre.current?.learner; if (n && n.done && !n.looking) { n.seek(0); change({ playing: true }) } else change({ playing: !ui.playing }) }} playLabel={tx(ui.playing ? '暂停' : '播放')} start={tx('没学过')} end={tx('学会')} />
       </>
     )

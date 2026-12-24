@@ -5,6 +5,10 @@ type Raw = { memory: WebAssembly.Memory } & Record<'numbers' | 'slopes' | 'place
   begin(width: number, seed: number, finest: number): void; look(wide: number, high: number, allowed: number): void
   learn(n: number, rate: number): number; measure(n: number, slopes: number): number; paint(wide: number, high: number, aspect: number): void
 }
+export type Files = { fast: string; plain: string; hill: string }
+const fetched = (url: string) => fetch(url).then(a => a.ok ? a.arrayBuffer() : Promise.reject(new Error(url)))
+/** The build with four sums at a time, or the plain one where the browser does not know it. */
+export const kernel = (files: Files) => fetched(files.fast).then(b => WebAssembly.validate(b) ? b : fetched(files.plain))
 export const PLACES = 1024, MOST = 320 * 320
 
 export class Engine {

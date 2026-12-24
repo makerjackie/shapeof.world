@@ -45,6 +45,8 @@ export class Learner {
   /** A drawing that has not changed for a while: nothing more to learn. */
   get resting() { return this.endless && !!this.now && this.now.step > this.rest }
   get done() { return !!this.now && this.now.step >= STEPS }
+  /** Still on its way through a lesson. */
+  get hurrying() { return !this.endless && !this.done && !this.looking && !!this.now && this.now.step > 0 }
   /** Call once a frame. Does nothing on a hidden page, because no frames are drawn there. */
   tick(delta: number, speed = 1, budget = 13) {
     if (!this.playing || this.back !== null || this.busy || !this.now) return

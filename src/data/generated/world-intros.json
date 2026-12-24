@@ -127,30 +127,163 @@
     },
     "neural-playground": {
       "question": {
-        "zh": "神经网络是怎样从数据中学会分类的？",
-        "en": "How do neural networks learn to classify from data?"
+        "zh": "一个什么都不会的网络，怎么靠犯错学会画画？",
+        "en": "How can a network that knows nothing learn to paint by making mistakes?"
       },
       "hook": {
-        "zh": "选择一组数据，开始训练，看网络如何调整分类边界。再改变网络结构和学习率，比较错误的变化。",
-        "en": "Choose a dataset and start training to watch the classification boundary change. Then adjust the network and learning rate to compare the errors."
+        "zh": "看它从一团糊画起，错的地方会站起来，学一步矮一点。跟它蒙着雾下山，试试步子太小、太大会怎样。再把它拆成 64 片花纹，遮住一只眼睛考考它，最后自己画一张，看它边看边学。",
+        "en": "It starts from a blur. Its mistakes stand up like towers and sink a little with every step. Follow it down a mountain in the fog and see what steps that are too small or too big do. Take it apart into 64 patterns, cover one eye to test it, then draw something yourself and watch it learn while you draw."
       },
       "payoff": {
-        "zh": "反向传播计算每个权重对误差的影响，再按学习率调整权重。更复杂的网络能表达更复杂的边界，但不保证学得更好；还要留意过拟合和未见过的数据。",
-        "en": "Backpropagation computes how each weight affects the error, and the learning rate sets the size of an update. A more complex network can represent more complex boundaries, but it does not guarantee better learning. Watch for overfitting and performance on unseen data."
+        "zh": "它画一遍，跟原画比一遍，算出每个数往哪边动一点会错得更少，然后全部动一小步。几千步以后，画就出来了。可它只是背下了这一幅：没给它看过的地方，它猜不出来。",
+        "en": "It paints, compares with the original, works out which way to nudge each number to be a little less wrong, and moves all of them one small step. After a few thousand steps the painting is there. But it has only memorised this one picture: where it was never allowed to look, it cannot guess."
       },
       "topicLabel": {
-        "zh": "深度学习",
-        "en": "Deep learning"
+        "zh": "人工智能",
+        "en": "artificial intelligence"
       },
       "evidence": "modeled",
-      "fieldNotes": [],
+      "fieldNotes": [
+        {
+          "label": {
+            "zh": "哪些是真的，哪些是示意",
+            "en": "What is real, what is illustrative"
+          },
+          "body": {
+            "zh": "训练是真的。你打开页面的时候，这 8,707 个数全是随机的，每一步都在你的浏览器里现算，画面就是这个网络一个点一个点算出来的。山也是真的：每一处的高低，就是那一套数画出来的画错了多少。示意的有雾、月光、雪和提灯；山统一拉高过；墙上的 64 片花纹调亮过；开场那幅画四周的暗色背景是我们补的，原画没有那么宽。",
+            "en": "The training is real. When you open the page, all 8,707 numbers are random, every step is worked out in your browser, and what you see is the network’s own answer for every dot. The mountain is real too: the height of each place is how wrong a painting made with those numbers is. The fog, moonlight, snow and lantern are ours. The mountain is stretched upwards, the 64 patterns on the wall are brightened, and we added the dark space around the painting in the opening view."
+          }
+        },
+        {
+          "label": {
+            "zh": "它怎么知道该往哪边改",
+            "en": "How it knows which way to change"
+          },
+          "body": {
+            "zh": "先看画出来的颜色差了多少，再从最后一排往前倒着推：这个数大一点，错会变多还是变少？一趟就能把 8,707 个数全推完，不用一个一个去试。这个办法叫反向传播，因为 1986 年 Rumelhart、Hinton 和 Williams 的论文广为人知。",
+            "en": "It looks at how far off each colour is, then works backwards from the last row to the first: if this number were a little larger, would the mistake grow or shrink? One pass answers that for all 8,707 numbers, with no need to try them one by one. This is backpropagation, made famous by a 1986 paper by Rumelhart, Hinton and Williams."
+          }
+        },
+        {
+          "label": {
+            "zh": "山是怎么来的，步子又是什么",
+            "en": "Where the mountain comes from, and what a step is"
+          },
+          "body": {
+            "zh": "每一套数对应一幅画，也对应一个错误的大小。把错误当高度，就有了一座山。真正的山有 8,707 个方向，画不出来。我们先训练了三个网络，再用一张平面穿过它们，你看到的是这张平面上 224×224 处的错误。所以别把它当成山的全貌：在这里四面被围死的坑，换个方向也许有路。步子的大小，行里叫学习率。山上走的是最普通的一步一步下坡；开场那个网络走的是全部方向，用的办法叫 Adam，会给每个数各自调整步子。",
+            "en": "Every set of numbers makes one painting, and that painting is wrong by some amount. Use the amount as height and you get a mountain. The real one has 8,707 directions and cannot be drawn. We trained three networks and laid a flat cut through them; you see the mistakes at 224 × 224 places on that cut. So this is not the whole mountain: a pit that looks closed here may have a way out in another direction. The size of a step is called the learning rate. The walker takes plain downhill steps. The network in the opening view uses all directions and a method called Adam, which adjusts the step for each number."
+          }
+        },
+        {
+          "label": {
+            "zh": "它是背下来了，还是学会了",
+            "en": "Did it learn, or did it memorise?"
+          },
+          "body": {
+            "zh": "这个网络只见过一幅画，学到的是「这个位置该涂什么颜色」。盖住一只眼睛再教，看过的地方平均差 2% 左右，没看过的地方差 13% 左右。想让机器学会什么是脸，得给它看许许多多张不同的脸，再拿它没见过的脸去考。分清背下来和学会，靠的就是考没见过的。",
+            "en": "This network has seen a single painting. What it learned is which colour belongs at which place. With one eye covered, it is off by about 2% where it could look and about 13% where it could not. To learn what a face is, a machine has to see a great many different faces, and then be tested on faces it has never seen. Testing on the unseen is how you tell learning from memorising."
+          }
+        },
+        {
+          "label": {
+            "zh": "这些画",
+            "en": "The paintings"
+          },
+          "body": {
+            "zh": "维米尔《戴珍珠耳环的少女》画于 1665 年前后。收藏它的莫瑞泰斯皇家美术馆说，她不是某个人的肖像，而是画家想象出来的人物。葛饰北斋《神奈川冲浪里》约 1830 到 1832 年，梵高《星月夜》1889 年。三幅都已进入公有领域，图片取自维基共享资源。那条鱼是我们自己画的。",
+            "en": "Vermeer painted Girl with a Pearl Earring around 1665. The Mauritshuis, where she hangs, says she is not a portrait but an imaginary figure. Hokusai’s Great Wave dates from about 1830–32 and Van Gogh’s The Starry Night from 1889. All three are in the public domain; the images come from Wikimedia Commons. We drew the fish."
+          }
+        },
+        {
+          "label": {
+            "zh": "课堂讨论",
+            "en": "For the classroom"
+          },
+          "body": {
+            "zh": "1. 步子多大，下山最快？再大一点会发生什么？ 2. 自己遮一块再考它：遮哪里它猜得准，遮哪里猜得离谱？为什么？ 3. 怎样才能让机器知道，人有两只眼睛？",
+            "en": "1. Which step size gets down fastest? What happens just beyond it? 2. Cover a spot yourself: where does it guess well, and where badly? Why? 3. What would it take for a machine to know that people have two eyes?"
+          }
+        }
+      ],
       "sources": [
         {
           "label": {
-            "zh": "TensorFlow Playground 灵感",
-            "en": "TensorFlow Playground inspiration"
+            "zh": "Rumelhart、Hinton、Williams（1986）— 用反向传播的误差学习（Nature）",
+            "en": "Rumelhart, Hinton & Williams (1986) — Learning representations by back-propagating errors (Nature)"
           },
-          "url": "https://playground.tensorflow.org"
+          "url": "https://doi.org/10.1038/323533a0",
+          "note": {
+            "zh": "它怎么知道每个数该往哪边改。",
+            "en": "How it finds out which way to change every number."
+          }
+        },
+        {
+          "label": {
+            "zh": "Sitzmann 等（2020）— 会画画的正弦网络（SIREN）",
+            "en": "Sitzmann et al. (2020) — Implicit neural representations with periodic activation functions (SIREN)"
+          },
+          "url": "https://arxiv.org/abs/2006.09661",
+          "note": {
+            "zh": "这里的小网络就是这种结构。",
+            "en": "The kind of network used here."
+          }
+        },
+        {
+          "label": {
+            "zh": "Li 等（2018）— 把神经网络的误差画成地形",
+            "en": "Li et al. (2018) — Visualizing the loss landscape of neural nets"
+          },
+          "url": "https://arxiv.org/abs/1712.09913",
+          "note": {
+            "zh": "「下山」里的切法来自这条思路。",
+            "en": "The idea behind the cut through the mountain."
+          }
+        },
+        {
+          "label": {
+            "zh": "Kingma、Ba（2015）— Adam：给每个数各自调整步子",
+            "en": "Kingma & Ba (2015) — Adam: a method for stochastic optimization"
+          },
+          "url": "https://arxiv.org/abs/1412.6980"
+        },
+        {
+          "label": {
+            "zh": "Zhang 等（2017）— 大网络连乱标的答案也背得下来",
+            "en": "Zhang et al. (2017) — Understanding deep learning requires rethinking generalization"
+          },
+          "url": "https://arxiv.org/abs/1611.03530",
+          "note": {
+            "zh": "背下来不等于学会。",
+            "en": "Memorising is not the same as learning."
+          }
+        },
+        {
+          "label": {
+            "zh": "莫瑞泰斯皇家美术馆 — 维米尔《戴珍珠耳环的少女》",
+            "en": "Mauritshuis — Vermeer, Girl with a Pearl Earring"
+          },
+          "url": "https://www.mauritshuis.nl/en/our-collection/artworks/670-girl-with-a-pearl-earring"
+        },
+        {
+          "label": {
+            "zh": "维基共享资源 — 《戴珍珠耳环的少女》图片（公有领域）",
+            "en": "Wikimedia Commons — Image of Girl with a Pearl Earring (public domain)"
+          },
+          "url": "https://commons.wikimedia.org/wiki/File:1665_Girl_with_a_Pearl_Earring.jpg"
+        },
+        {
+          "label": {
+            "zh": "维基共享资源 — 葛饰北斋《神奈川冲浪里》，大都会艺术博物馆藏品 JP1847（公有领域）",
+            "en": "Wikimedia Commons — Hokusai, The Great Wave, The Met JP1847 (public domain)"
+          },
+          "url": "https://commons.wikimedia.org/wiki/File:Tsunami_by_hokusai_19th_century.jpg"
+        },
+        {
+          "label": {
+            "zh": "维基共享资源 — 梵高《星月夜》（公有领域）",
+            "en": "Wikimedia Commons — Van Gogh, The Starry Night (public domain)"
+          },
+          "url": "https://commons.wikimedia.org/wiki/File:Van_Gogh_-_Starry_Night_-_Google_Art_Project.jpg"
         }
       ],
       "provenance": {
