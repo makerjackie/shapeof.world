@@ -128,9 +128,9 @@ export class Theatre {
   private goal(): View {
     const { live: l, narrow, short } = this, h = l.hand, A = this.wide / this.tall, fit = (half: number) => half / A
     if (l.mode === 'open') {
-      const beside = l.opening && !narrow
+      const beside = l.opening && !narrow, card = !!l.part && !narrow && !l.opening // the card stands on the right, so the phone steps aside
       return narrow ? { x: 0, y: 24, z: 0, yaw: 0, pitch: 0.12, reach: Math.max(17, mix(fit(6.4), fit(9.6), l.apart)) * (l.opening ? 1.2 : 1) / h.zoom, sx: 0, sy: l.opening ? 0.155 : 0.045, rx: 0, ry: 24, rz: 0, ryaw: mix(0.42, 0.66, l.apart) + h.yaw, rpitch: mix(-0.10, -0.98, l.apart) + h.pitch, book: 0 }
-        : { x: 0, y: 24, z: 0, yaw: 0, pitch: 0.012, reach: (short ? 12.6 : 12) / h.zoom, sx: beside ? 0.165 : 0.10, sy: beside ? 0 : -0.03, rx: 0, ry: 24, rz: 0, ryaw: mix(0.42, 0.80, l.apart) + h.yaw, rpitch: 0.10 + h.pitch, book: 0 }
+        : { x: 0, y: 24, z: 0, yaw: 0, pitch: 0.012, reach: (short ? 12.6 : card ? 13.2 : 12) / h.zoom, sx: beside ? 0.165 : card ? -0.01 : 0.10, sy: beside ? 0 : card ? -0.045 : -0.03, rx: 0, ry: 24, rz: 0, ryaw: mix(0.42, 0.80, l.apart) + h.yaw, rpitch: 0.10 + h.pitch, book: 0 }
     }
     if (l.mode === 'pull') {
       const single = l.pull === 'in' || l.pull === 'ir' || l.pull === 'k', yaw = single ? 0.16 : 0.10

@@ -25,6 +25,7 @@ export function surroundings(gl: T.WebGLRenderer) {
   const scene = new T.Scene(), ball = new T.Mesh(new T.SphereGeometry(10, 48, 32), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, vertexShader: 'varying vec3 vD; void main() { vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: /* glsl */`varying vec3 vD;${skyGlsl}
 float lamp(vec3 d, vec3 at, vec2 size, float soft) { at = normalize(at); vec3 r = normalize(cross(vec3(0., 1., 0.), at)), u = cross(at, r); float f = dot(d, at); vec2 p = vec2(dot(d, r), dot(d, u)) / max(f, 1e-3); vec2 q = smoothstep(size + soft, size - soft, abs(p)); return f > 0. ? q.x * q.y : 0.; }
 void main() { vec3 d = normalize(vD); vec3 c = d.y > 0. ? airAt(d) : mix(airAt(vec3(d.x, 0., d.z)) * .55, vec3(.075, .052, .040), smoothstep(0., -.12, d.y));
+  c = mix(c, vec3(1.04, 1., .95) * dot(c, vec3(.3, .55, .15)), .62 * smoothstep(.12, .6, d.y)); // straight up the sky is so blue that bare aluminium would look purple
   c += vec3(3.6, 3.3, 3.) * lamp(d, vec3(-.75, .62, .60), vec2(.36, .30), .10);
   c += vec3(1.5, 1.7, 2.1) * lamp(d, vec3(-.95, .10, .22), vec2(.07, .55), .05);
   c += vec3(3.4, 2.1, 1.2) * lamp(d, vec3(.98, .25, .12), vec2(.09, .50), .05);
