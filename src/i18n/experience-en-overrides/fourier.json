@@ -5,5 +5,7 @@
   "拟合误差": "Fitting error",
   "手绘": "Draw",
   "圆链末端的高度": "Height of the last circle’s tip",
-  "= 波形前沿的高度": "= height of the wave’s front"
+  "= 波形前沿的高度": "= height of the wave’s front",
+  "圆一个个加上去，加到 12 个。方波的平顶和棱角，就从这一串圆里长出来。": "Circles join one at a time, up to 12. The flat tops and corners of a square wave grow out of the chain.",
+  "这是锯齿波，同样只用圆。看完故事点「手绘」，画一条你自己的曲线，它也能拆成圆。": "A sawtooth, still made only of circles. After the story, tap Draw and sketch your own curve: it splits into circles too."
 }

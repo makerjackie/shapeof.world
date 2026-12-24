@@ -604,7 +604,7 @@ function drawGates(
   closed: ReadonlySet<GateId>,
 ) {
   const radius = view.mobile ? 11 : 14
-  const lineStep = view.mobile ? 12 : 13
+  const lineStep = 15
   ctx.save()
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'

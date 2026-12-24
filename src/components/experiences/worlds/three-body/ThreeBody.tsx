@@ -127,7 +127,8 @@ function disableRaycast(object: THREE.Object3D) {
   object.raycast = () => {}
 }
 
-function cellOffset(index: number): [number, number, number] {
+function cellOffset(index: number, tall: boolean): [number, number, number] {
+  if (tall) return [((index % 2) - 0.5) * CELL, 0, (Math.floor(index / 2) - 1.5) * CELL * 1.08]
   const col = index % 4
   const row = Math.floor(index / 4)
   return [(col - 1.5) * CELL, 0, (row - 0.45) * CELL * 1.08]
@@ -268,6 +269,9 @@ function writeTrail(trail: TrailMesh, points: Array<Point>, scale: number, gain:
   ;(geometry.getAttribute('color') as THREE.BufferAttribute).needsUpdate = true
 }
 
+/** Two columns, four rows, seen from above so every orbit fits a phone. */
+const TALL_ATLAS_CAMERA: [number, number, number] = [1.6, 23.5, 18.2]
+
 function atlasCameraPosition(zoom: number): [number, number, number] {
   return [8.8 * zoom, 6.2 * zoom, 11.2 * zoom]
 }
@@ -305,6 +309,9 @@ function ThreeBodyScene({
   const { camera, gl, size } = useThree()
   const aspect = size.width / Math.max(size.height, 1)
   const zoomFactor = aspect < 0.92 ? 2.05 : aspect < 1.15 ? 1.12 : 1
+  const tall = aspect < 0.92
+  const tallRef = useRef(tall)
+  tallRef.current = tall
   const scratch = useMemo(
     () => ({
       vec: new THREE.Vector3(),
@@ -396,15 +403,15 @@ function ThreeBodyScene({
   }, [])
 
   useEffect(() => {
-    const target = new THREE.Vector3(0, view === 'atlas' ? 0.28 : 0.16, 0)
-    const position = view === 'atlas' ? atlasCameraPosition(zoomFactor) : watchCameraPosition(zoomFactor)
+    const target = new THREE.Vector3(0, view === 'atlas' ? 0.28 : 0.16, tall && view === 'atlas' ? -1.3 : 0)
+    const position = view === 'atlas' ? tall ? TALL_ATLAS_CAMERA : atlasCameraPosition(zoomFactor) : watchCameraPosition(zoomFactor)
     camera.position.set(...position)
     const controls = controlsRef.current
     if (controls) {
       controls.target.copy(target)
       controls.update()
     }
-  }, [camera, view, zoomFactor])
+  }, [camera, tall, view, zoomFactor])
 
   useEffect(() => {
     const element = gl.domElement
@@ -480,7 +487,7 @@ function ThreeBodyScene({
         }
       }
       const scale = atlas ? 1.2 / Math.max(system.sim.extent, 0.8) : WORLD
-      const [ox, oy, oz] = atlas ? cellOffset(index) : [0, 0, 0]
+      const [ox, oy, oz] = atlas ? cellOffset(index, tallRef.current) : [0, 0, 0]
       rig.group.position.set(ox, oy, oz)
       rig.grid.scale.setScalar(atlas ? 1 : 1.65)
       rig.axes.visible = Boolean(system) && state.showAxes && !atlas
@@ -578,7 +585,7 @@ function ThreeBodyScene({
         maxDistance={(view === 'atlas' ? 28 : 18) * zoomFactor}
         minPolarAngle={view === 'atlas' ? 0.32 : 0.04}
         maxPolarAngle={view === 'atlas' ? 1.28 : Math.PI - 0.06}
-        autoRotate={!reducedMotion && view !== 'perturb'}
+        autoRotate={!reducedMotion && view !== 'perturb' && !(tall && view === 'atlas')}
         autoRotateSpeed={view === 'atlas' ? 0.22 : 0.38}
         onStart={() => onInteract()}
       />

@@ -4,7 +4,7 @@
 .smm-reveal-rays{position:absolute;inset:-100%;z-index:-2;background:repeating-conic-gradient(from 15deg at 50% 50%,transparent 0deg 13deg,color-mix(in srgb,var(--reveal-color) 30%,transparent) 14deg 15deg,transparent 16deg 28deg);animation:smm-reveal-rays 1.1s ease-out both}
 .smm-reveal-orbit{position:absolute;width:min(80vw,660px);aspect-ratio:1;border:1px solid color-mix(in srgb,var(--reveal-color) 60%,transparent);border-radius:50%;box-shadow:0 0 80px color-mix(in srgb,var(--reveal-color) 25%,transparent),inset 0 0 80px color-mix(in srgb,var(--reveal-color) 15%,transparent);animation:smm-reveal-orbit 1s ease-out both;z-index:-1}
 .smm-reveal-card{position:relative;display:block;isolation:isolate;overflow:hidden;cursor:pointer;width:min(320px,82vw);padding:25px 28px;border-radius:14px;border:1px solid color-mix(in srgb,var(--reveal-color) 65%,#262c34);background:radial-gradient(ellipse at 50% 20%,#0b0e13,color-mix(in srgb,var(--reveal-color) 13%,#0e1218));color:var(--smm-ink);box-shadow:0 24px 90px rgba(0,0,0,.50),0 0 45px color-mix(in srgb,var(--reveal-color) 24%,transparent);text-align:center;animation:smm-reveal-card 1.15s cubic-bezier(.2,.7,.2,1) both}
-.smm-reveal-family{font-size:11px;letter-spacing:.14em;color:color-mix(in srgb,var(--reveal-color) 72%,#fff)}
+.smm-reveal-family{font-size:12px;letter-spacing:.14em;color:color-mix(in srgb,var(--reveal-color) 72%,#fff)}
 .smm-reveal-art{height:170px;display:grid;place-items:center;color:var(--reveal-color)}
 .smm-reveal-art svg{width:100%;max-height:170px}
 .smm-reveal-card>b{font:italic 54px/1 Georgia,serif;color:var(--reveal-color)}

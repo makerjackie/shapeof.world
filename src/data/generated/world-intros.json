@@ -1353,6 +1353,20 @@
             "en": "Cox & Loeb 2008 — The collision between the Milky Way and Andromeda"
           },
           "url": "https://arxiv.org/abs/0705.1170"
+        },
+        {
+          "label": {
+            "zh": "Sawala et al. 2025 — 银河系和仙女座不一定相撞（约一半机会）",
+            "en": "Sawala et al. 2025 — No certainty of a Milky Way–Andromeda collision"
+          },
+          "url": "https://www.nature.com/articles/s41550-025-02563-1"
+        },
+        {
+          "label": {
+            "zh": "Wu et al. 2026（预印本）— 用 Gaia DR4 重算：100 亿年内并合的机会约 94%",
+            "en": "Wu et al. 2026 (preprint) — Gaia DR4 motions: about 94% within 10 billion years"
+          },
+          "url": "https://arxiv.org/abs/2612.10982"
         }
       ],
       "provenance": {

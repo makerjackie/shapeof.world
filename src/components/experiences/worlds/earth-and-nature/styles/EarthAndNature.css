@@ -240,7 +240,7 @@
 }
 .ean-stats small {
   color: var(--ean-muted);
-  font-size: 11px;
+  font-size: 12px;
   letter-spacing: 0.04em;
 }
 .ean-stats strong {
@@ -248,7 +248,7 @@
 }
 .ean-stats em {
   color: var(--ean-muted);
-  font-size: 11px;
+  font-size: 12px;
   font-style: normal;
 }
 .ean-spark {
