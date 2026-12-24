@@ -883,9 +883,6 @@ function ExperienceShellView({
               <X aria-hidden="true" />
             </button>
           </div>
-          {navigation.worldPaths?.map((path) => (
-            <WorldPathNavigation key={path.id} path={path} worldId={world.id} active={pathPosition?.id === path.id} onNavigate={closeMore} />
-          ))}
           {!atlas.storageAvailable && <p role="alert">{t('progress.storageError')}</p>}
           <div className="experience-more-actions">
             {/* Phones keep these two here, so the top row has room to breathe. */}
@@ -921,6 +918,10 @@ function ExperienceShellView({
               </Link>
             )}
           </div>
+          {/* After the fixed actions: two series are taller than a phone, and would push them out of sight. */}
+          {navigation.worldPaths?.map((path) => (
+            <WorldPathNavigation key={path.id} path={path} worldId={world.id} active={pathPosition?.id === path.id} onNavigate={closeMore} />
+          ))}
         </div>
       </div>
 
