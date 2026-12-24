@@ -66,7 +66,11 @@ export function HomeDiscovery({ shelf, films }: { shelf: HomeShelfArtifact; film
   // Decided after mount: the page is cached, so the server's date may be an hour behind.
   const [recentSince, setRecentSince] = useState<string>()
   useEffect(() => setRecentSince(new Date(Date.now() - 30 * 86_400_000).toISOString().slice(0, 10)), [])
-  const isNew = (id: string) => Boolean(recentSince && (shelf.addedOn[id] ?? '') >= recentSince)
+  // The newest few only: a label on every card says nothing.
+  const newest = useMemo(() => new Set(homeFields.flatMap((field) => field.worldIds)
+    .filter((id) => recentSince && (shelf.addedOn[id] ?? '') >= recentSince)
+    .sort((a, b) => shelf.addedOn[b]!.localeCompare(shelf.addedOn[a]!)).slice(0, 6)), [recentSince, shelf.addedOn])
+  const isNew = (id: string) => newest.has(id)
 
   const visitRandomWorld = async () => {
     if (randomBusy || !atlasReady) return
