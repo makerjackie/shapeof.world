@@ -86,6 +86,7 @@ void main() { vec2 p = (vUv - vec2(.6, .56)) * uShape; float d = length(p * vec2
   private since = 0
   private wave = { t: -1, power: 0, rate: 3 }
   private rest = 0
+  private moved = -9
   /** Where the last break began on the wall. */
   private start = HYPO.clone()
   private broke: Break | null = null
@@ -99,7 +100,7 @@ void main() { vec2 p = (vUv - vec2(.6, .56)) * uShape; float d = length(p * vec2
 
   constructor(canvas: HTMLCanvasElement, private host: HTMLElement, readonly live: Live) {
     this.want = this.pushed; this.light = window.matchMedia('(pointer: coarse)').matches || Math.min(window.innerWidth, window.innerHeight) < 600
-    this.stage = new Stage(canvas, this.light ? 2 : 4); this.glide.town = live.town; this.showing = live.mode
+    this.stage = new Stage(canvas, 2); this.scene.add(this.back.behind()); this.house.scene.add(this.back.behind()); this.glide.town = live.town; this.showing = live.mode
     this.watch = new ResizeObserver(() => this.fit()); this.watch.observe(host); this.stopHands = this.hands(canvas); this.fit()
     loadMap().then(map => { if (this.closed) return; this.map = map; this.land = new Land(map); this.town = new Town(map, this.light); this.scene.add(this.land.group, this.town.group, this.town.overlay); this.stage.gl.compile(this.scene, this.camera); this.onReady() }).catch(error => console.error(error))
     this.last = performance.now()
@@ -121,7 +122,7 @@ void main() { vec2 p = (vUv - vec2(.6, .56)) * uShape; float d = length(p * vec2
     // A passing hiccup should not cost sharpness for good, so it is tried again, twice.
     else if (this.counted > 600 && this.quality < 1 && this.slow < 0.0178 && this.tries < 2) { this.tries++; this.quality = Math.min(1, this.quality / 0.74); this.counted = 0; this.fit() }
     if (!this.map) return
-    this.seconds += delta; const { mode } = this.live; if (mode === 'towers') this.house.step(delta); if (mode === 'size' && !this.field) this.field = new Field(this.map, this.light)
+    this.seconds += delta; const { mode } = this.live; if (mode === 'towers') this.house.step(delta); if (mode === 'size' && !this.field) { this.field = new Field(this.map, this.light); this.field.scene.add(this.back.behind()) }
     this.sized = Math.abs(this.live.size - this.sized) < 0.004 ? this.live.size : near(this.sized, this.live.size, 1.9, delta); count.uMany.value = Math.max(1, worth(this.sized)); count.uEdge.value = near(count.uEdge.value, clamp(Math.abs(this.live.size - this.sized) * 25), 6, delta); count.uSmall.value = Math.min(1, Math.cbrt(worth(this.sized)))
     this.push(delta); this.run(delta); this.onTick(delta); this.paint(delta)
   }
@@ -129,14 +130,14 @@ void main() { vec2 p = (vUv - vec2(.6, .56)) * uShape; float d = length(p * vec2
   /** Metres the rock is bent right now, and the years of plate motion that took. */
   get strain() { const l = this.fault.mean; return { metres: l * METRES, years: l * YEARS } }
   /** True while the hand is actually moving the plate. */
-  get pulling() { return this.grab === 'plate' && this.want - this.pushed > 0.0005 }
+  get pulling() { return this.grab === 'plate' && this.seconds - this.moved < 0.18 }
   /** Shaking of the whole block after a break, 0 to 1. */
   get shaking() { const t = this.wave.t; return t < 0 ? 0 : Math.min(1, (this.wave.power / LARGER / 160) * Math.exp(-t / 9)) }
   /** `amount` of push in units of load; negative does nothing, the plates only go one way. */
   pull(amount: number) { if (this.rest > 0) return; this.want = Math.min(this.want + Math.max(0, amount), this.pushed + 0.12) }
   private push(delta: number) {
     if (this.rest > 0) { this.rest -= delta; this.want = this.pushed }
-    let left = Math.max(0, Math.min(this.want - this.pushed, delta * 0.6))
+    let left = Math.max(0, Math.min(this.want - this.pushed, delta * 0.6)); if (left > 1e-5) this.moved = this.seconds
     for (let n = 0; left > 1e-6 && n < 40; n++) {
       const o = this.fault.push(left); this.pushed += left - o.left; this.since += left - o.left; left = o.left
       if (!o.broke) break
@@ -204,7 +205,7 @@ void main() { vec2 p = (vUv - vec2(.6, .56)) * uShape; float d = length(p * vec2
     camera.setViewOffset(this.wide, this.tall, (0.5 - v.cx) * this.wide, (0.5 - v.cy) * this.tall, this.wide, this.tall); camera.near = Math.max(1, away * 0.1); camera.far = away * 6 + (live.mode === 'size' ? 16000 : 1500); count.uFar.value = Math.max(2600, Math.min(9000, away * 3.6))
     const now = { camera, time: this.seconds, theatre: this, fov: FOV }; film(now); camera.updateProjectionMatrix(); camera.updateMatrixWorld()
     world.uEye.value.copy(camera.position); world.uFocus.value.set(camera.position.distanceTo(new T.Vector3(v.x, v.y, v.z)) - v.near, v.soft / away)
-    this.town?.shadows(gl); gl.setRenderTarget(stage.light); gl.clear(true, true, false); this.back.draw(gl); gl.render(live.mode === 'towers' ? this.house.scene : live.mode === 'size' && this.field ? this.field.scene : this.scene, camera)
+    this.town?.shadows(gl); gl.setRenderTarget(stage.light); gl.clear(true, true, false); gl.render(live.mode === 'towers' ? this.house.scene : live.mode === 'size' && this.field ? this.field.scene : this.scene, camera)
     stage.fade = near(stage.fade, leaving ? 0 : 1, leaving ? 11 : 3.4, delta); stage.show(mix(0.014, 0.024, world.uDim.value)); this.place()
   }
   private settled = false

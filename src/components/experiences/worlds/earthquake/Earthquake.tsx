@@ -142,7 +142,7 @@ export function Earthquake({ controls }: { controls: ExperienceControls }) {
           {done && <Action icon={ArrowClockwise} onClick={() => go()}>{tx('再来一次')}</Action>}
           {done && <Action icon={Buildings} onClick={() => enter('towers')}>{tx('哪栋楼先受不了？')}</Action>}
         </WorldTitle>
-        <Phone clock={clock} across={d} away={ui.town} lead={lead} slow={slow} over={over} speed={peakSpeed(ui.town)} />
+        {!sheet && <Phone clock={clock} across={d} away={ui.town} lead={lead} slow={slow} over={over} speed={peakSpeed(ui.town)} />}
       </>
     )
   }

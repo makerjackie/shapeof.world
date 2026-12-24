@@ -13,6 +13,8 @@ export class Fill {
     const mesh = new T.Mesh(this.geometry, this.material); mesh.frustumCulled = false; this.scene.add(mesh)
   }
   draw(gl: T.WebGLRenderer) { gl.render(this.scene, this.camera) }
+  /** The same shader as the far end of a scene: drawn after the solid things, only where none of them is. */
+  behind() { const m = this.material; m.depthTest = true; m.depthFunc = T.LessEqualDepth; const mesh = new T.Mesh(this.geometry, m); mesh.frustumCulled = false; mesh.renderOrder = 1; return mesh }
   dispose() { this.geometry.dispose(); this.material.dispose() }
 }
 /** Added light. The fourth channel holds how blurred a point is and is left alone. */

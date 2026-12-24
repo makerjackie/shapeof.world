@@ -5,6 +5,7 @@
 .wk .eq-broken { position: absolute; left: 50%; top: 50%; z-index: 2; max-width: 80cqw; transform: translate(-50%, -50%); }
 .wk:has(.eq-stage) :is(.wk-title, .wk-hint)::after { --soft: blur(3px) brightness(.72); }
 .wk:has(.eq-stage) .wk-title.is-opening::after { content: none; }
+.wk:has(.eq-stage) .wk-tabs { z-index: 3; }
 .wk:has(.eq-stage) .wk-title.is-opening > p:not(.wk-kicker) { max-width: 27cqw; }
 /* The title stands beside the block, not on it. */
 @container (min-width: 721px) and (min-height: 511px) {
