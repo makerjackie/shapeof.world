@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { eyeOpening, flight, flightPace, flightStageAt, flightStages, flightStops, gradeFor, heatLoop, loopStages, loopStarts, megi, nextWind, pressureFor, risingAir, senses, settledWind, waveHeight, windAt } from './model'
+import { coreRate, driftAt, innerRadius, outerRadius, outerRate, renewalAngle, shearAt, vortexPhase } from './vortex'
+import { eyeOpening, flight, flightPace, flightStageAt, flightStages, flightStops, gradeFor, heatLoop, loopStages, loopStarts, locateProbe, megi, nextWind, probeReach, pressureFor, risingAir, senses, settledWind, waveHeight, windAt, windMap } from './model'
 
 const after = (wind: number, sea: number, hours: number) => nextWind(wind, sea, hours)
 
@@ -23,6 +24,53 @@ describe('the storm', () => {
     expect(windAt(300)).toBeLessThan(17)
     expect(eyeOpening(75)).toBe(1)
     expect(eyeOpening(30)).toBe(0)
+  })
+})
+
+describe('cloud motion', () => {
+  const turn = Math.PI * 2
+  const speed = (r: number) => outerRate * driftAt(r) + (coreRate - outerRate) * shearAt(r)
+
+  it('moves in one direction with no fixed annulus or sudden jump to the distant cloud map', () => {
+    expect(speed(0)).toBeCloseTo(coreRate)
+    expect(speed(outerRadius)).toBeCloseTo(outerRate)
+    for (let r = innerRadius; r < 1600; r++) {
+      expect(speed(r)).toBeGreaterThan(speed(r + 1))
+      expect(speed(r + 1)).toBeGreaterThan(0)
+      expect(speed(r + 1) / speed(r)).toBeGreaterThan(0.96)
+    }
+  })
+
+  // Angles of both cloud generations for a point at r, as in traceAt().
+  const trace = (r: number, seconds: number) => {
+    const { drift, shear, blend, outerBlend } = vortexPhase(seconds)
+    const far = r > outerRadius
+    const angle = drift * driftAt(r) + shear * shearAt(r)
+    const separation = far ? turn * driftAt(r) : renewalAngle * shearAt(r)
+    return { a: angle, b: angle - separation, weight: far ? outerBlend : blend }
+  }
+
+  it('advects both generations at exactly the reprojection velocity as they blend', () => {
+    for (const r of [14, 22, 35, 55, 115, 250, 500, 725, 950]) {
+      const t = r > outerRadius ? Math.PI / outerRate : 0.5 * renewalAngle / (coreRate - outerRate)
+      const start = trace(r, t), end = trace(r, t + 0.1)
+      expect(start.weight).toBeCloseTo(0.5, 6)
+      expect(end.a - start.a).toBeCloseTo(0.1 * speed(r), 8)
+      expect(end.b - start.b).toBeCloseTo(0.1 * speed(r), 8)
+    }
+  })
+
+  it('keeps the cloud position and the eyewall continuous across a renewal', () => {
+    const dt = 0.001
+    const innerPeriod = renewalAngle / (coreRate - outerRate)
+    for (const r of [14, 35, 55, 150, 252, 680, 820, 1050]) {
+      const t = r > outerRadius ? turn / outerRate : innerPeriod
+      const old = trace(r, t - dt), next = trace(r, t + dt)
+      expect(old.weight).toBe(1)
+      expect(next.weight).toBe(0)
+      expect(next.a - old.b).toBeCloseTo(2 * dt * speed(r), 8)
+      expect(vortexPhase(t + dt).wall - vortexPhase(t - dt).wall).toBeCloseTo(2 * dt * coreRate, 8)
+    }
   })
 })
 
@@ -76,5 +124,42 @@ describe('the flight', () => {
     expect(waveHeight(50)).toBeGreaterThan(6)
     expect(waveHeight(50)).toBeLessThan(11)
     expect(waveHeight(10)).toBeLessThan(3)
+  })
+})
+
+describe('wind probe', () => {
+  it.each([[390, 844], [844, 390], [1440, 900], [320, 568]])('projects distances without stretching at %i × %i', (w, h) => {
+    const { centreX, centreY, scale } = windMap(w, h)
+    expect(locateProbe(centreX, centreY, w, h).radius).toBe(0)
+    expect(scale * probeReach).toBeLessThan(Math.min(centreX, centreY, w - centreX, h - centreY))
+    for (const radius of [4, 14, 19.5, 54, 60]) {
+      for (const angle of [-1.57, 0, 1, 2.7]) {
+        const hit = locateProbe(centreX + radius * scale * Math.cos(angle), centreY + radius * scale * Math.sin(angle), w, h)
+        expect(hit.radius).toBe(radius)
+        expect(hit.angle).toBeCloseTo(angle, 6)
+        expect(windAt(hit.radius)).toBeLessThanOrEqual(megi.wind)
+      }
+    }
+    expect(locateProbe(2 * w, -h, w, h).radius).toBe(probeReach)
+  })
+  it('peaks at the eyewall and falls off on both sides', () => {
+    for (let r = 0; r < probeReach; r += 0.5) {
+      const diff = windAt(r + 0.5) - windAt(r)
+      expect(r < megi.windRadius ? diff > 0 : diff < 0).toBe(true)
+    }
+    expect(windAt(megi.windRadius) * 3.6).toBe(270)
+  })
+})
+
+describe('arrival in the eye', () => {
+  it('clears the glass, levels out and looks up within a kilometre of the centre', () => {
+    const stop = flightStops.eye
+    const eye = flight(stop)
+    expect(eye.radius).toBeLessThan(1)
+    expect(eye.pitch).toBeGreaterThan(84)
+    expect(senses(stop)).toMatchObject({ rain: 0, glass: 0, rough: 0, spray: 0, inEye: 1 })
+    expect(flight(1).pitch).toBeLessThan(90)
+    expect(flight(flightStops.wall).radius).toBeGreaterThan(megi.windRadius)
+    expect(flight(0.79).radius).toBeLessThan(megi.windRadius)
   })
 })
