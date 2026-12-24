@@ -110,7 +110,17 @@ export function buildRocket(ship: T.Material, eagle: T.BufferGeometry, folded: T
     const bump = id === 'shroud' || id === 'sm' || id === 'unit' ? null : wrap(tall, paints[id](true), true)
     const shell = id === 'ring' || id === 'cone' || id === 'shroud'
     const m = new T.MeshStandardMaterial({ map, bumpMap: bump, bumpScale: 0.43, roughness: id === 'sm' ? 0.33 : 0.6, metalness: id === 'sm' ? 0.56 : 0.07, side: shell || (open && !whole) ? T.DoubleSide : T.FrontSide })
-    const mesh = new T.Mesh(shape, m); mesh.castShadow = mesh.receiveShadow = true; g.add(mesh); made.push(shape, map, m); if (bump) made.push(bump); return mesh
+    const mesh = new T.Mesh(shape, m)
+    // The thin shells cast from both sides, matching the tower's depth pass.
+    // Paint does not cut holes into the hull, so its texture is unnecessary here.
+    m.shadowSide = T.DoubleSide
+    mesh.onBeforeShadow = (_gl, _scene, _camera, _light, _shape, depth) => {
+      if (depth instanceof T.MeshDepthMaterial) depth.map = null
+    }
+    mesh.castShadow = mesh.receiveShadow = true
+    g.add(mesh); made.push(shape, map, m)
+    if (bump) made.push(bump)
+    return mesh
   }
   const join = (g: T.Group, k: Kit) => { const m = k.mesh(ship); g.add(m); made.push(m.geometry); return m }
   const tank = (g: T.Group, fuel: Fuel, line: readonly (readonly [number, number])[]) => { const shape = new T.LatheGeometry(line.map(p => new T.Vector2(...p)), 56), m = new T.MeshStandardMaterial({ color: fuels[fuel], roughness: 0.32, metalness: 0.02, emissive: fuels[fuel], emissiveIntensity: 0.1 }), mesh = new T.Mesh(shape, m); mesh.castShadow = mesh.receiveShadow = true; g.add(mesh); made.push(shape, m) }

@@ -162,5 +162,6 @@ void main() {
     u.uEye.value.copy(camera.position).applyMatrix3(frame).multiplyScalar(0.001).add(offset)
     this.layer.draw(gl)
   }
+  compile(gl: T.WebGLRenderer) { this.layer.compile(gl) }
   dispose() { this.layer.dispose() }
 }

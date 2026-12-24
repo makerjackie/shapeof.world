@@ -162,7 +162,9 @@ export class Theatre {
     if (this.warm || this.stage.fade < 1 || this.live.mode !== 'ride') return
     const i = this.live.open ? -1 : chapters.findIndex(c => c.id === this.scene)
     const next = chapters[i + 1]
-    this.warm = !next || this.act(next.id).ready
+    if (!next) { this.warm = true; return }
+    const upcoming = this.act(next.id)
+    this.warm = upcoming.ready && (upcoming.prime?.() ?? true)
   }
 
   onViewChange = () => {}

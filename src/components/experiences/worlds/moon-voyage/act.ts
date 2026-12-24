@@ -31,6 +31,8 @@ export type Moment = {
 export interface Act {
   /** Everything needed for the first picture has arrived. */
   readonly ready: boolean
+  /** Optional background work between frames. A direct seek can skip it. */
+  prime?(): boolean
   frame(m: Moment): void
   leave?(): void
   dispose(): void
@@ -81,7 +83,26 @@ export class Store {
     }
   }
   tile(name: string, url = far(name)) { return this.fetched(`tile:${name}`, retry => this.download(url, retry).then(openTile)) }
-  picture(url: string) { return this.fetched(`p:${url}`, () => new T.TextureLoader().loadAsync(url)) }
+  picture(url: string) {
+    return this.fetched<T.Texture>(`p:${url}`, async retry => {
+      // Decode the compressed bytes off the render thread. WebGL ignores
+      // UNPACK_FLIP_Y for bitmaps, so request TextureLoader's orientation here.
+      if (typeof createImageBitmap === 'function') {
+        const bytes = await this.download(url, retry)
+        const bitmap = await createImageBitmap(new Blob([bytes]), {
+          imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none',
+        }).catch(() => null)
+        if (bitmap) {
+          const map = new T.Texture(bitmap)
+          map.flipY = false
+          map.needsUpdate = true
+          map.addEventListener('dispose', () => bitmap.close())
+          return map
+        }
+      }
+      return new T.TextureLoader().loadAsync(url)
+    })
+  }
   cloudMap() { return this.picture(this.light ? '/assets/earth-spin-orbit/clouds-nasa-2k.webp' : far('clouds.webp')) }
   landMap(name: 'rise' | 'back') { return this.picture(far(`${name}-land.webp`)) }
   patchMap(name: 'florida' | 'canary') { return this.picture(far(`${name}.webp`)) }

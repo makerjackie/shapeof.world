@@ -86,7 +86,24 @@ export class ClimbAct extends SpaceAct {
     this.cloud.look.uLoop.value = 1
     this.near.scene.add(this.light)
   }
-  get ready() { return super.ready && this.patch('florida') }
+  get ready() {
+    const patch = this.patch('florida')
+    return super.ready && patch
+  }
+  // The first global view needs four maps. Upload one per frame after the
+  // visitor starts the countdown, keeping the opening free of extra downloads.
+  private uploaded = 0
+  prime() {
+    const { planets, stage: { gl } } = this.t
+    if (this.uploaded === 0) {
+      planets.compile(gl)
+      this.layer.compile(gl)
+    }
+    const u = planets.uniforms, maps = [u.uDay, u.uClouds, u.uPatch, u.uNight]
+    const image = maps[this.uploaded++]?.value
+    if (image) gl.initTexture(image)
+    return this.uploaded >= maps.length
+  }
   frame(m: Moment) {
     const { store, stage, bodies } = this.t, r = store.rocket
     if (!r) return

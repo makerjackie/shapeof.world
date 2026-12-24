@@ -12,6 +12,7 @@ export class Fill {
     this.material = new T.ShaderMaterial({ vertexShader: 'varying vec2 vUv; void main() { vUv = position.xy * .5 + .5; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader, uniforms, depthTest: false, depthWrite: false, ...extra })
     const mesh = new T.Mesh(this.geometry, this.material); mesh.frustumCulled = false; this.scene.add(mesh)
   }
+  compile(gl: T.WebGLRenderer) { gl.compile(this.scene, this.camera) }
   draw(gl: T.WebGLRenderer) { gl.render(this.scene, this.camera) }
   dispose() { this.geometry.dispose(); this.material.dispose() }
 }
