@@ -363,21 +363,6 @@ for (const id of ids) {
       // 作品级海报帧：送别副歌里第 10 品的旋律音与低音同时亮起，英雄机位（琴头、琴颈与音孔同框）。
       window.__uke?.poster()
     }
-    if (worldId === 'moon-voyage') {
-      // 作品级构图：接近段——晨昏线附近的巨大月面 + 带尾焰的 CSM + 双曲线轨迹。
-      // 本地 dev 有调试钩子可精确跳段；生产预览回退到点击流。
-      const mv = window.__mv
-      if (mv && typeof mv.jump === 'function') {
-        mv.jump(272450, { mode: 'craft', playing: true, speed: 60 })
-      } else {
-        clickText(/^点火$|^Ignite$/i)
-        const more = document.querySelector('.experience-freebar-summary')
-        if (more instanceof HTMLElement) more.click()
-        for (let i = 0; i < 5; i += 1) clickText(/跳到下一事件|Skip to next|Next event/i)
-        clickText(/^远景$|^Wide$/i)
-        clickText(/^6000×$/)
-      }
-    }
   }, id)
   // Give procedural simulations time to form a representative frame. Waiting
   // for the renderer above ensures this budget is spent on the world itself,
@@ -387,8 +372,6 @@ for (const id of ids) {
   // normal settle budget can capture an almost empty opening frame.
   const worldSettleMs = id === 'attention-theater'
     ? Math.max(settleMs, 30_000)
-    : id === 'moon-voyage'
-      ? Math.max(settleMs, 8_000)
       : id === 'three-body'
         ? Math.max(settleMs, 7_000)
         : id === 'double-pendulum' || id === 'gravitational-waves'

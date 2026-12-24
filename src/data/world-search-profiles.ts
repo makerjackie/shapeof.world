@@ -55,25 +55,25 @@ const solarSystem: WorldSearchProfile = {
 
 const moonVoyage: WorldSearchProfile = {
   zh: {
-    title: '地球到月球要几天？阿波罗量级奔月飞行互动演示',
+    title: '去月球要几天？坐阿波罗 11 号从点火飞到落月',
     description:
-      '约一百秒走完一次阿波罗量级的奔月旅程：升空、地球停泊轨道、转移点火、滑行和绕月制动，可暂停也可拖动时间轴回看每一段。',
+      '三分钟跟着阿波罗 11 号走完全程：点火、分级、绕地球、奔月、绕到月亮背后刹车，再听着当年的录音落月。最后几百米可以自己开，还能把土星五号按真实大小拆开。',
     answer:
-      '阿波罗式任务从发射到进入环月轨道约 76 小时，三天出头，抵达时已是第四天。飞船不会对着月球现在的位置直飞，而是先绕地球加速，再沿转移轨道飞向月球届时所在的位置，接近后制动才被月球留住。这里到达的是月球轨道，没有登月。',
-    queries: ['地球到月球要多久', '飞到月球需要几天', '阿波罗奔月轨道', '地月转移轨道'],
-    teaches: ['奔月航程的时间构成', '地月转移轨道为何不是直线', '地球停泊轨道与绕月制动'],
+      '阿波罗 11 号从起飞到进入绕月轨道用了将近 76 小时，三天多一点，起飞后 102 小时 45 分 40 秒落在静海。火箭起飞前重 2,938 吨，其中约 93% 是燃料，烧完一级扔一级，最后落回太平洋的返回舱只有 4.9 吨。',
+    queries: ['地球到月球要多久', '飞到月球需要几天', '阿波罗 11 号登月过程', '土星五号有多重', '登月舱怎么着陆'],
+    teaches: ['去月球的几天都在做什么', '火箭为什么要分级、一路扔', '登月舱怎样靠推力落在没有空气的月面'],
   },
   en: {
-    title: 'How Many Days to the Moon? An Apollo-Scale Flight You Can Scrub',
+    title: 'How Long Does It Take to Get to the Moon? Ride Apollo 11 to the Surface',
     description:
-      'Watch an Apollo-scale trip to the Moon in about a hundred seconds: launch, Earth parking orbit, the transfer burn, coasting and lunar orbit insertion, with a timeline you can pause and drag back.',
+      'Follow Apollo 11 in about three minutes: ignition, staging, Earth orbit, the burn for the Moon, braking behind it, and the landing with the original voices. Then fly the last few hundred metres yourself and take the Saturn V apart at true scale.',
     answer:
-      'An Apollo-style mission reaches lunar orbit about 76 hours after launch, a little over three days, so arrival falls on day four. The spacecraft does not aim at where the Moon is now: it speeds up around Earth, then follows a transfer orbit toward where the Moon will be, and must brake near the end to be captured. This world ends in lunar orbit, not a landing.',
-    queries: ['how many days to fly to the moon', 'time to travel from Earth to the Moon', 'Apollo flight path to the Moon', 'Earth-Moon transfer orbit'],
+      'Apollo 11 reached lunar orbit almost 76 hours after launch, a little over three days, and landed 102 hours, 45 minutes and 40 seconds after lift-off. The rocket weighed 2,938 tonnes on the pad, about 93% of it fuel. Each stage was dropped once it was empty, and the capsule that came back to the Pacific weighed 4.9 tonnes.',
+    queries: ['how many days to fly to the moon', 'time to travel from Earth to the Moon', 'Apollo 11 landing step by step', 'how much did the Saturn V weigh', 'lunar lander simulator'],
     teaches: [
-      'how the trip time to the Moon adds up',
-      'why the transfer path is not a straight line',
-      'Earth parking orbit and lunar orbit insertion',
+      'what happens during the days it takes to reach the Moon',
+      'why a rocket is built in stages and drops them on the way',
+      'how a lander comes down on thrust alone where there is no air',
     ],
   },
 }

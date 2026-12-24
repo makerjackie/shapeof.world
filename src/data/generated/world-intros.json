@@ -1463,70 +1463,191 @@
     },
     "moon-voyage": {
       "question": {
-        "zh": "去月球要几天？",
-        "en": "How many days does it take to reach the Moon?"
+        "zh": "将近三千吨的火箭飞去月球，最后回来的有多少？",
+        "en": "A rocket of almost 3,000 tonnes left for the Moon. How much came back?"
       },
       "hook": {
-        "zh": "约一百秒，走过阿波罗量级的四天旅程。沿同一条时间轴观察升空、停泊、转移点火、滑行与绕月制动，暂停或拖动回看每一段。地球、月球及间距同比例，飞船默认放大。",
-        "en": "Follow an Apollo-scale, four-day journey in about 100 seconds. One reversible timeline connects launch, parking orbit, injection, coast and lunar braking. Earth, Moon and their separation share one scale; the spacecraft is enlarged by default."
+        "zh": "跟着阿波罗 11 号走一趟：看五台发动机点着，看烧空的一级被扔掉，看地球越来越小，绕到月亮背后刹车，再听着当年的录音落下去。然后换你来：最后几百米，自己控制推力和方向，躲开大坑。最后把土星五号按真实大小拆开，看每一截有多少是燃料。",
+        "en": "Go along with Apollo 11. Watch five engines light, the empty first stage fall away and the Earth shrink behind you, brake behind the Moon, then go down to the surface with the original voices in your ears. After that it is your turn: fly the last few hundred metres and keep clear of the big crater. Then take the Saturn V apart at true scale and see how much of each piece is fuel."
       },
       "payoff": {
-        "zh": "奔月靠改变轨道：先横向加速绕地，再点火进入转移轨道；大部分航程发动机关机，接近月球后还要制动才能留下。第四天抵达的是月球轨道，并非登陆。",
-        "en": "Going to the Moon means changing orbits: accelerate sideways, inject onto a transfer, coast with engines off, then brake to stay. Day four brings arrival in lunar orbit, not a landing."
+        "zh": "起飞前将近三千吨，九成多是燃料。烧完一截就扔掉一截，不然推不动剩下的。最后落回太平洋的只有顶上那个小锥子，不到五吨，还不到起飞时的千分之二。",
+        "en": "Almost 3,000 tonnes stood on the pad, and more than nine tenths of that was fuel. Each piece was dropped as soon as it was empty, or the rest could never have been pushed along. Only the small cone at the top came back to the Pacific: under five tonnes, less than two thousandths of the start."
       },
       "topicLabel": {
         "zh": "载人航天",
         "en": "human spaceflight"
       },
       "evidence": "compiled",
-      "fieldNotes": [],
+      "fieldNotes": [
+        {
+          "label": {
+            "zh": "哪些是真的，哪些是示意",
+            "en": "What is real, what is illustrative"
+          },
+          "body": {
+            "zh": "时刻、重量、高度和速度来自 NASA 的任务记录。去月球的那段路，是按地球、月球和太阳的引力算出来的，所以地球变小、月亮变大的样子都是真的。落点两公里内是月球轨道器量出来的地形，小坑和石头是撒上去的。火、烟、冰和尘土是画的，真实的落月灰更大，几乎看不清地面。云不是 1969 年那天的云。录音是当年的，其中一些停顿被影片剪短了。",
+            "en": "Times, weights, heights and speeds come from NASA’s records of the flight. The coast to the Moon is worked out from the pull of the Earth, Moon and Sun, so the Earth shrinks and the Moon grows just as they did. The ground within two kilometres of the landing place was measured from lunar orbit; small craters and boulders are scattered on top. Fire, smoke, ice and dust are drawn, and the real dust was thick enough to hide the ground. The clouds are not those of that day in 1969. The voices are original, with some pauses cut short by the film they come from."
+          }
+        },
+        {
+          "label": {
+            "zh": "为什么非扔不可",
+            "en": "Why it all had to go"
+          },
+          "body": {
+            "zh": "火箭往前飞，靠的是把燃料往后喷。想飞得更快，就得多带燃料；多带的燃料自己也有重量，又要更多燃料来推它。烧空的箱子和发动机留着，每一步都得白白推着它走。所以分成几级，烧完一级扔一级，剩下的越来越轻，同样的推力能推得越来越快。",
+            "en": "A rocket moves by throwing fuel out behind it. To go faster it must carry more, but that extra fuel has weight too, and needs yet more fuel to push it. Empty tanks and engines would have to be pushed along for nothing. So the rocket is built in stages, and each is dropped once it is empty. What remains is lighter, and the same push makes it go faster."
+          }
+        },
+        {
+          "label": {
+            "zh": "离燃料用完还有多久",
+            "en": "How close was it?"
+          },
+          "body": {
+            "zh": "电脑正把登月舱往一个一百八十米宽、满是石头的坑里送，阿姆斯特朗接手后平着飞过去，多飞了一段才找到平地。录音里的「60 秒」，是说离必须决定「落还是走」只剩 60 秒。落地后算下来，油箱里还够悬停大约 45 秒。",
+            "en": "The computer was heading for a crater 180 metres wide and full of boulders. Armstrong levelled off, flew past it and needed extra time to find smooth ground. The “60 seconds” you hear means 60 seconds until he would have to land or leave. Afterwards the tanks turned out to hold enough for about 45 seconds of hovering."
+          }
+        },
+        {
+          "label": {
+            "zh": "课堂讨论",
+            "en": "For the classroom"
+          },
+          "body": {
+            "zh": "1. 如果第一级烧完不扔，后面会怎样？ 2. 为什么登月舱不用流线型，而返回舱要做成锥子？ 3. 飞船去月球要三天，为什么大部分时间不用开发动机？",
+            "en": "1. What would happen later if the first stage were kept after it ran dry? 2. Why does the lander need no smooth shape, while the capsule is a cone? 3. The trip takes three days. Why can the engine stay off for most of it?"
+          }
+        }
+      ],
       "sources": [
         {
           "label": {
-            "zh": "地球昼面图：NASA「Blue Marble」（2002）",
-            "en": "Day side of Earth: NASA Blue Marble (2002)"
+            "zh": "NASA — 阿波罗 11 号任务报告（1969）",
+            "en": "NASA — Apollo 11 Mission Report (1969)"
           },
-          "url": "https://science.nasa.gov/earth/earth-observatory/the-blue-marble-true-color-global-imagery-at-1km-resolution/",
+          "url": "https://www.nasa.gov/wp-content/uploads/static/apollo50th/pdf/A11_MissionReport.pdf",
           "note": {
-            "zh": "Reto Stöckli、Robert Simmon 制作，NASA 戈达德航天中心。NASA 影像，注明来源即可使用。",
-            "en": "By Reto Stöckli and Robert Simmon, NASA Goddard. NASA imagery, free to use with credit."
+            "zh": "去月球的起点和终点、下降时的高度和速度。",
+            "en": "Start and end of the coast to the Moon, heights and speeds of the descent."
           }
         },
         {
           "label": {
-            "zh": "夜晚灯光图：NASA「Black Marble」（2016）",
-            "en": "Night lights: NASA Black Marble (2016)"
+            "zh": "NASA — 阿波罗数字手册（SP-4029）",
+            "en": "NASA — Apollo by the Numbers (SP-4029)"
           },
-          "url": "https://science.nasa.gov/earth/earth-observatory/night-light-maps-open-up-new-applications-90008/",
+          "url": "https://www.nasa.gov/wp-content/uploads/2023/04/sp-4029.pdf",
           "note": {
-            "zh": "Joshua Stevens 制作，数据来自 Suomi NPP 卫星，由戈达德航天中心 Miguel Román 提供。NASA 影像，注明来源即可使用。",
-            "en": "By Joshua Stevens, NASA Earth Observatory, using Suomi NPP data from Miguel Román, NASA Goddard. NASA imagery, free to use with credit."
+            "zh": "每一级的重量、燃料，每次点火的时刻。",
+            "en": "Weights and fuel of every stage, and the time of every burn."
           }
         },
         {
           "label": {
-            "zh": "月面图和月面起伏：NASA「CGI Moon Kit」",
-            "en": "Moon map and relief: NASA CGI Moon Kit"
+            "zh": "阿波罗月面日志 — 第一次落月",
+            "en": "Apollo Lunar Surface Journal — The First Lunar Landing"
+          },
+          "url": "https://apollojournals.org/alsj/a11/a11.landing.html",
+          "note": {
+            "zh": "落月时每一句对话。",
+            "en": "Every word spoken during the landing."
+          }
+        },
+        {
+          "label": {
+            "zh": "NASA — 登月舱的腿（TN D-6850）",
+            "en": "NASA — Lunar module landing gear (TN D-6850)"
+          },
+          "url": "https://ntrs.nasa.gov/citations/19720018253",
+          "note": {
+            "zh": "落多重、多斜会翻。",
+            "en": "How hard and how steep a landing the legs could take."
+          }
+        },
+        {
+          "label": {
+            "zh": "LROC — 落点的地形",
+            "en": "LROC — Terrain of the landing site"
+          },
+          "url": "https://data.lroc.im-ldi.com/lroc/view_rdr/NAC_DTM_APOLLO11",
+          "note": {
+            "zh": "NASA 月球勘测轨道器拍的，每 2 米一个高度。NASA/GSFC/亚利桑那州立大学。",
+            "en": "From NASA’s Lunar Reconnaissance Orbiter, one height every 2 metres. NASA/GSFC/Arizona State University."
+          }
+        },
+        {
+          "label": {
+            "zh": "Barker 等（2016）— 月球全图地形 SLDEM2015",
+            "en": "Barker et al. (2016) — SLDEM2015 lunar terrain"
+          },
+          "url": "https://doi.org/10.1016/j.icarus.2015.07.039"
+        },
+        {
+          "label": {
+            "zh": "LROC 广角相机 — 月面拼图",
+            "en": "LROC wide-angle camera — Mosaic of the Moon"
+          },
+          "url": "https://astrogeology.usgs.gov/search/map/moon_lro_lroc_wac_global_morphology_mosaic_100m"
+        },
+        {
+          "label": {
+            "zh": "NASA — CGI Moon Kit",
+            "en": "NASA — CGI Moon Kit"
           },
           "url": "https://science.nasa.gov/svs/cgi-moon-kit/",
           "note": {
-            "zh": "来自月球勘测轨道飞行器的相机和激光高度计。Ernie Wright（USRA）制作，数据来自 LROC 和 LOLA 团队。NASA 影像，注明来源即可使用。这里加深了颜色和对比。",
-            "en": "From the camera and laser altimeter of the Lunar Reconnaissance Orbiter. By Ernie Wright (USRA), NASA Scientific Visualization Studio, using data from the LROC and LOLA teams. NASA imagery, free to use with credit. Colour and contrast are deepened here."
+            "zh": "整个月球的颜色和起伏。",
+            "en": "Colour and relief of the whole Moon."
           }
         },
         {
           "label": {
-            "zh": "NASA — Apollo 11 任务概览",
-            "en": "NASA — Apollo 11 Mission Overview"
+            "zh": "NASA — 蓝色弹珠：地球的地面和云",
+            "en": "NASA — Blue Marble: ground and clouds of the Earth"
           },
-          "url": "https://www.nasa.gov/history/apollo-11-mission-overview/"
+          "url": "https://science.nasa.gov/earth/earth-observatory/the-blue-marble-true-color-global-imagery-at-1km-resolution/"
         },
         {
           "label": {
-            "zh": "模型边界：阿波罗量级的示意旅程，非 Apollo 11 精确重建。圆月轨道、共面运动；上升与点火段为运动学插值，地心椭圆和月心双曲线平滑拼接，并非三体积分。忽略自转与对接，登月舱未建模；飞船、轨迹宽度和月面起伏放大，时间非均匀压缩。",
-            "en": "Model limits: an Apollo-scale illustration, not an exact Apollo 11 reconstruction. Circular lunar orbit and coplanar motion; scripted ascent and burn interpolation, with blended Earth-centered ellipses and lunar hyperbolas, not three-body integration. Earth rotation and docking omitted; lunar module not modeled. Craft, line width and lunar relief exaggerated; time compressed nonuniformly."
+            "zh": "NASA Worldview — 佛罗里达和加那利群岛",
+            "en": "NASA Worldview — Florida and the Canary Islands"
           },
-          "url": "https://www.nasa.gov/wp-content/uploads/static/apollo50th/pdf/A11_MissionReport.pdf"
+          "url": "https://worldview.earthdata.nasa.gov/",
+          "note": {
+            "zh": "Terra 卫星，2019 年 7 月 16 日，起飞五十年后的同一天。",
+            "en": "Terra satellite, 16 July 2019, fifty years to the day after the launch."
+          }
+        },
+        {
+          "label": {
+            "zh": "NASA 3D Resources — 登月舱模型",
+            "en": "NASA 3D Resources — Lunar module"
+          },
+          "url": "https://science.nasa.gov/3d-resources/apollo-lunar-module/",
+          "note": {
+            "zh": "Michael D. Carbajal 制作，这里减了面、重新上了色。",
+            "en": "By Michael D. Carbajal. Simplified and repainted here."
+          }
+        },
+        {
+          "label": {
+            "zh": "NASA 影片 HQ-194 — 鹰着陆了（1969）",
+            "en": "NASA film HQ-194 — The Eagle Has Landed (1969)"
+          },
+          "url": "https://images.nasa.gov/details/KSC-19690716-MH-NAS01-0001-The_Flight_of_Apollo_11_The_Eagle_Has_Landed_HS_from_Film_JSC-DVC_1928",
+          "note": {
+            "zh": "落月的录音取自这里。",
+            "en": "The voices of the landing come from this film."
+          }
+        },
+        {
+          "label": {
+            "zh": "美国国家航空航天博物馆 — 返回舱「哥伦比亚」",
+            "en": "National Air and Space Museum — Command Module Columbia"
+          },
+          "url": "https://airandspace.si.edu/collection-objects/command-module-apollo-11/nasm_A19700102000"
         }
       ],
       "provenance": {
