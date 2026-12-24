@@ -26,5 +26,9 @@
 .li-near { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .wk .li-near button { height: 34px; padding: 0 13px; border: 1px solid var(--wk-rule); border-radius: 18px; font-size: 15px; }
 .wk .li-near button:hover { color: var(--wk-accent); }
-/* On a phone the two river tools stand above the slider. */
-@container (max-width: 720px) or (max-aspect-ratio: 9/10) { .wk:has(.li-stage) .wk-transport ~ .wk-tools { display: flex; bottom: calc(var(--wk-rail) + 146px); } }
+/* On a phone the two river tools stand above the slider, and the shares of a sentence read from above stand beside its words. */
+@container (max-width: 720px) or (max-aspect-ratio: 9/10) {
+  .wk .is-back .li-mark { height: 36px; margin-top: calc(var(--real) * .55 - 18px); align-items: center; }
+  .is-back .li-mark span { position: absolute; left: calc(50% + var(--real) * (var(--n) * .42 + .1) + 5px); padding: 1px 7px; font-size: 13px; }
+  .wk:has(.li-stage) .wk-transport ~ .wk-tools { display: flex; bottom: calc(var(--wk-rail) + 146px); }
+}

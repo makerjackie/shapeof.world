@@ -91,5 +91,5 @@ vec3 sky(vec3 d) {
   return c + uSunColour * (smoothstep(.99972, .99988, s) * 16. + power(s, 1400.) * 1.6) * (1. - thick * .7);
 }
 /** Distance turns everything into air. */
-vec3 far(vec3 c, vec3 at) { vec3 v = at - uEye; float l = length(v); vec3 d = v / l; return mix(air(vec3(d.x, max(d.y, .012), d.z)) * .92, c, exp(-max(l - 9., 0.) * uFog)); }
+vec3 far(vec3 c, vec3 at) { vec3 v = at - uEye; float l = length(v); vec3 d = v / l; return mix(air(vec3(d.x, max(d.y, 0.), d.z)) * (1. - .08 * smoothstep(.0, .12, -d.y)), c, exp(-max(l - 9., 0.) * uFog)); }
 `

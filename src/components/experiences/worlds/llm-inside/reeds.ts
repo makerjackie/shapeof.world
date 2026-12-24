@@ -27,9 +27,9 @@ export class Reeds {
     // Nearest first, so that near letters hide far ones cheaply.
     for (let r = 0; r < rings; r++) for (let y = side - 1; y >= 0; y--) for (let x = 0; x < side; x++) cells.set([x - side / 2, y - side / 2, r], i++ * 3)
     this.geometry.setAttribute('position', new T.Float32BufferAttribute([-.5, 0, 0, .5, 0, 0, -.5, 1, 0, .5, 1, 0], 3)); this.geometry.setIndex([0, 1, 2, 2, 1, 3]); this.geometry.setAttribute('aCell', new T.InstancedBufferAttribute(cells, 3)); this.geometry.instanceCount = i
-    this.uniforms = { ...light.uniforms, ...map, uSheet: { value: null }, uMiddle: { value: new T.Vector2() }, uSpace: { value: .5 }, uPart: { value: 0 }, uSide: { value: side }, uRings: { value: rings }, uTall: { value: 1 }, uClear: { value: Array.from({ length: 12 }, () => new T.Vector3(0, 0, 0)) } }
+    this.uniforms = { ...light.uniforms, ...map, uSheet: { value: null }, uMiddle: { value: new T.Vector2() }, uSpace: { value: .5 }, uPart: { value: 0 }, uSide: { value: side }, uRings: { value: rings }, uTall: { value: 1 }, uClear: { value: Array.from({ length: 16 }, () => new T.Vector3(0, 0, 0)) } }
     this.mesh = new T.Mesh(this.geometry, new T.ShaderMaterial({ uniforms: this.uniforms, side: T.DoubleSide, alphaToCoverage: true, vertexShader: /* glsl */`
-attribute vec3 aCell; uniform vec2 uMiddle; uniform float uSpace, uPart, uSide, uRings, uTall; uniform vec3 uClear[12]; uniform vec3 uEye; uniform float uTime; uniform sampler2D uNoise; varying vec2 vAt; varying vec4 vKind; varying vec3 vWorld, vPool;
+attribute vec3 aCell; uniform vec2 uMiddle; uniform float uSpace, uPart, uSide, uRings, uTall; uniform vec3 uClear[16]; uniform vec3 uEye; uniform float uTime; uniform sampler2D uNoise; varying vec2 vAt; varying vec4 vKind; varying vec3 vWorld, vPool;
 ${mapGlsl}
 vec4 hash(vec2 p) { vec4 q = fract(vec4(p.xyx, p.y) * vec4(.1031, .1030, .0973, .1099)); q += dot(q, q.wzxy + 33.33); return fract((q.xxyz + q.yzzw) * q.zywx); }
 void main() {
@@ -41,7 +41,7 @@ void main() {
   size *= smoothstep(half_, half_ * .86, edge); if (aCell.z < .5) size *= 1. - uPart; if (aCell.z > uRings - 1.5) size *= mix(.4, 1., uPart);
   float d = bank(p), grow = texture2D(uNoise, p * .035).r, lush = smoothstep(.05, .75, d);
   size *= step(.10 + .22 * h.z, d) * mix(.42, 1., lush) * (.42 + 1.0 * grow) * (.62 + .75 * h.w * h.w) * uTall;
-  for (int i = 0; i < 12; i++) size *= smoothstep(uClear[i].z * .55, uClear[i].z, length(p - uClear[i].xy));
+  for (int i = 0; i < 16; i++) size *= smoothstep(uClear[i].z * .55, uClear[i].z, length(p - uClear[i].xy));
   size *= pow(space / .5, .74); if (h.w > .93) size *= 1.35;
   vec3 look = uEye - vec3(p.x, 0., p.y); float l = length(look); look /= l; size *= smoothstep(2.2, 4.6, l);
   float yaw = atan(look.x, look.z) + (h.z - .5) * .7; vec3 right = vec3(cos(yaw), 0., -sin(yaw)), up = normalize(mix(vec3(0., 1., 0.), normalize(cross(look, vec3(cos(yaw), 0., -sin(yaw)))), .22 + .5 * look.y));

@@ -48,7 +48,7 @@ export function LlmInside({ controls }: { controls: ExperienceControls }) {
     let t: Theatre
     try { t = theatre.current = new Theatre(canvas.current!, host.current!, live.current) } catch { setBroken(true); return }
     t.plant(reedWords[lang]); t.onTick = d => { told.current += d; if (told.current > .12 && t.voyage && t.voyage.phase !== 'sail') { told.current = 0; read() } }
-    t.onPick = pick => { if (pick >= 0) goTo(pick) }; t.onName = i => { const n = t.isles?.atlas.names[i]; if (n) t.fly(n[1] * SEA, n[2] * SEA, t.narrow ? 58 : 44) }; t.onPlaced = at => { const here = t.marks; for (const [i, el] of marks.current) { const m = here[i]; if (!m) { el.style.visibility = 'hidden'; continue } const top = at(m.x, m.y, m.z), foot = at(m.x, 0, m.z); el.style.visibility = top.seen ? 'visible' : 'hidden'; el.style.transform = `translate(${top.x.toFixed(1)}px, ${top.y.toFixed(1)}px)`; el.style.setProperty('--tall', `${Math.max(30, foot.y - top.y).toFixed(0)}px`) } }
+    t.onPick = pick => { if (pick >= 0) goTo(pick) }; t.onName = i => { const n = t.isles?.atlas.names[i]; if (n) t.fly(n[1] * SEA, n[2] * SEA, t.narrow ? 51 : 44) }; t.onPlaced = at => { const here = t.marks; for (const [i, el] of marks.current) { const m = here[i]; if (!m) { el.style.visibility = 'hidden'; continue } const top = at(m.x, m.y, m.z), foot = at(m.x, 0, m.z); el.style.visibility = top.seen ? 'visible' : 'hidden'; el.style.transform = `translate(${top.x.toFixed(1)}px, ${top.y.toFixed(1)}px)`; el.style.setProperty('--tall', `${Math.max(30, foot.y - top.y).toFixed(0)}px`); el.style.setProperty('--real', `${(foot.y - top.y).toFixed(1)}px`) } }
     return () => { t.dispose(); theatre.current = null }
   }, [lang, read])
   useEffect(() => {
@@ -107,7 +107,7 @@ export function LlmInside({ controls }: { controls: ExperienceControls }) {
         <Tabs label={tx('换一句开头')} value={tale.drift} onChange={(drift: TaleId) => { change({ high: false }); setTale(t => ({ ...t, drift })) }} tabs={TALES.map(t => ({ id: t, label: shelf[lang][t].name }))} />
         <WorldTitle className="li-title" title={line} text={text}>{done && <Action primary icon={ArrowClockwise} onClick={() => again()}>{tx('再漂一次')}</Action>}</WorldTitle>
         <Transport label={tx('胆子大小')} value={ui.bold} min={0} max={2} step={.05} onChange={bold => change({ bold })} playing={ui.auto} onPlay={() => { if (fork.phase === 'done') again(true); else change({ auto: !live.current.auto }) }} playLabel={tx(ui.auto ? '停下' : '让它自己漂')} start={tx('胆小')} end={tx('胆大')} readout={ui.bold.toFixed(2)} />
-        <RiverTools />
+        {riverTools()}
       </>
     )
   }
@@ -117,7 +117,7 @@ export function LlmInside({ controls }: { controls: ExperienceControls }) {
       <>
         <Tabs label={tx('换一句开头')} value={tale.myth} onChange={(myth: TaleId) => { change({ high: false }); setTale(t => ({ ...t, myth })) }} tabs={MYTHS.map(t => ({ id: t, label: shelf[lang][t].name }))} />
         <WorldTitle className="li-title" title={line} text={tx(done ? '它没有去查资料，只是一直在猜哪个词接着最顺。听着再像真的，也可能是编的。' : id === 'body' ? '鲸鱼没有第三只眼。可水总得往前流，没有一条岔道写着“没这回事”。' : '月亮上没有海水。可水总得往前流，没有一条岔道写着“没这回事”。')}>{done && <Action primary icon={ArrowClockwise} onClick={() => again()}>{tx('再漂一次')}</Action>}</WorldTitle>
-        <RiverTools />
+        {riverTools()}
       </>
     )
   }
@@ -143,7 +143,7 @@ export function LlmInside({ controls }: { controls: ExperienceControls }) {
       </>
     )
   }
-  function RiverTools() {
+  function riverTools() {
     return (
       <Tools>
         <Tool icon={ArrowArcLeft} label={tx('退回一个词')} onClick={() => { change({ high: false, auto: false }); theatre.current?.voyage?.undo() }} />

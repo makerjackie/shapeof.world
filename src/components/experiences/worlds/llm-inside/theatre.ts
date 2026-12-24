@@ -121,7 +121,7 @@ export class Theatre {
   chart(atlas: Atlas) { this.isles?.dispose(); if (this.isles) this.front.remove(this.isles.mesh); this.isles = new Isles(atlas, this.light, FONT, (this.narrow ? 19 * 2 * Math.tan(25 * RAD) : 23 * 2 * Math.tan(20 * RAD)) / this.tall, atlas.names.map(([n]) => this.signs.wide(n, this.nameTall) * .5)); this.isles.mesh.visible = false; this.front.add(this.isles.mesh); this.to.far = this.over.far = this.farthest }
   /** Height of the islands' names for every unit of distance. */
   private get nameTall() { return this.narrow ? .031 : .0275 }
-  get farthest() { return this.narrow ? 235 : 168 }
+  get farthest() { return this.narrow ? 235 : 196 }
   /** Flies to a place on the map; `far` is how high the view stays. */
   fly(x: number, z: number, far: number) { this.to = { x, z, far } }
 
@@ -129,7 +129,7 @@ export class Theatre {
     const l = this.live, { light, ground, stage, camera } = this; if (!l.still) this.time += delta
     // The picture goes dark for a moment between two scenes.
     if (this.shown !== l.mode) { stage.fade = l.still ? 0 : stage.fade - delta / .28; if (stage.fade <= 0) { stage.fade = 0; this.shown = l.mode; this.pose = null; light.go(hourOf(l.mode), 1) } } else stage.fade = Math.min(1, stage.fade + delta / .8)
-    light.go(hourOf(this.shown), 1); light.uniforms.uTime.value = this.time; light.aside = this.narrow && this.shown === 'drift' ? 15 : 0
+    light.go(hourOf(this.shown), 1); light.uniforms.uTime.value = this.time; light.aside = this.narrow ? this.shown === 'drift' ? 15 : 0 : this.shown === 'map' ? -40 : 0
     const mode = this.shown, ready = mode === 'back' ? this.lookback : mode === 'map' ? this.isles : this.voyage; if (!ready) { stage.fade = 0; this.marks = []; this.placed(); stage.show(); return }
     ground.lay(mode === 'map' ? this.isles!.chart : null); ground.uniforms.uIslands.value = mode === 'map' ? 1 : 0; this.reeds.uniforms.uTall.value = mode === 'map' ? .34 : 1; if (this.isles) this.isles.mesh.visible = mode === 'map'; this.boat.up.visible = this.boat.down.visible = mode !== 'map'
     const { signs, clear, beams, lamp } = mode === 'back' ? this.gazing(delta) : mode === 'map' ? this.flying(delta) : this.sailing(this.voyage!, delta)
@@ -151,16 +151,17 @@ export class Theatre {
   private gazing(delta: number): Shown {
     this.light.uniforms.uAbove.value = 0
     const g = this.lookback!, l = this.live, n = this.narrow, { signs, beams, lamp } = g.scene(clamp(l.gaze, 0, g.places.length - 1), delta, l.still), aspect = this.wide / this.tall, fov = n ? 50 : 40, across = 2 * Math.tan(fov * RAD / 2) * aspect
-    this.pose = n ? { x: 0, z: g.box.z, yaw: 0, pitch: 47, far: Math.max(g.box.deep * .92 / (2 * Math.tan(fov * RAD / 2)) / .62, 8.4 / across / .9), fov, sx: 0, sy: -.075 } : { x: g.box.x, z: g.box.z, yaw: 0, pitch: 29, far: g.box.wide / across / .90, fov, sx: 0, sy: -.07 }
+    this.pose = n ? { x: 0, z: g.box.z, yaw: 0, pitch: 47, far: Math.max(g.box.deep * .96 / (2 * Math.tan(fov * RAD / 2)) / .62, 8.4 / across / .9), fov, sx: 0, sy: -.062 } : { x: g.box.x, z: g.box.z, yaw: 0, pitch: 29, far: g.box.wide / across / .90, fov, sx: 0, sy: this.tall < 520 ? -.15 : -.07 }
     this.ground.pour(g.channels); this.marks = g.places.map(p => ({ x: p.x, y: g.tall, z: p.z })); this.boat.put(lamp.x, lamp.z, lamp.turn, this.time, n ? .42 : .5); this.ground.uniforms.uBoat.value.set(0, 0, 0, 0); const at = { x: lamp.x, y: 1.0, z: lamp.z }; this.light.uniforms.uLampAt.value.copy(at)
-    return { signs, clear: g.places.slice(0, 12).map(p => [p.x, p.z, g.tall]), beams, lamp: at }
+    const to = beams.reduce<Beam | null>((b, c) => c.power > (b?.power ?? 0) ? c : b, null), lane = n && to ? [.2, .4, .6, .8].map((k): [number, number, number] => [mix(at.x, to.x, k), mix(at.z, to.z, k), 1.7]) : []
+    return { signs, clear: [...lane, ...g.places.slice(0, 12).map((p): [number, number, number] => [p.x, p.z, g.tall])], beams, lamp: at }
   }
   private flying(delta: number): Shown {
     this.light.uniforms.uAbove.value = 0
     const l = this.live, o = this.over, k = l.still ? 1 : 1 - Math.exp(-3 * delta); o.x = mix(o.x, this.to.x, k); o.z = mix(o.z, this.to.z, k); o.far = Math.exp(mix(Math.log(o.far), Math.log(this.to.far), k)); const up = smooth(clamp((Math.log(o.far) - Math.log(22)) / (Math.log(this.farthest) - Math.log(22))))
-    this.pose = { x: o.x, z: o.z, yaw: 0, pitch: mix(27, this.narrow ? 66 : 56, up), far: o.far, fov: this.narrow ? 50 : 40, sx: this.narrow ? 0 : mix(.08, .13, up), sy: this.narrow ? -.05 : 0 }; this.isles!.far = o.far; this.marks = []; this.light.uniforms.uLampAt.value.set(0, -99, 0)
+    this.pose = { x: o.x, z: o.z, yaw: 0, pitch: mix(27, this.narrow ? 66 : 56, up), far: o.far, fov: this.narrow ? 50 : 40, sx: this.narrow ? 0 : mix(.08, .13, up), sy: this.narrow ? -.05 : mix(0, .075, up) }; this.isles!.far = o.far; this.marks = []; this.light.uniforms.uLampAt.value.set(0, -99, 0)
     const m = this.isles!, near = smooth(clamp((o.far - NAMED + 8) / 16)), tall = o.far * this.nameTall
-    const signs = near < .02 || l.pick >= 0 ? [] : m.atlas.names.map(([word, x, z]): Sign => ({ word, x: x * SEA, y: tall * .55, z: z * SEA, tall, grow: near, tint: GOLD, lit: .12, solid: near })); this.named = signs.length > 0
+    const signs = near < .3 || l.pick >= 0 ? [] : m.atlas.names.map(([word, x, z]): Sign => ({ word, x: x * SEA, y: tall * .55, z: z * SEA, tall, grow: near, tint: GOLD, lit: .12, solid: near })); this.named = signs.length > 0
     return { signs, clear: [], beams: [], lamp: { x: 0, y: 0, z: 0 } }
   }
   private look(p: Pose) {
@@ -175,14 +176,16 @@ export class Theatre {
   /** The word on the map under the pointer, or -1. */
   private under(e: { clientX: number; clientY: number }) {
     const m = this.isles; if (!m) return -1; const box = this.canvas.getBoundingClientRect(), x = e.clientX - box.left, y = e.clientY - box.top, tall = heightAt(this.over.far, m.scale); let best = 26, pick = -1
-    for (let i = 0; i < m.count; i++) { if (m.seen[i] < this.over.far * .95 && this.live.pick < 0) continue; const p = this.spot.set(m.atlas.x[i] * SEA, tall * .5, m.atlas.z[i] * SEA).project(this.camera); if (p.z > 1) continue; const unit = this.tall / (2 * Math.tan(this.camera.fov * RAD / 2) * this.camera.position.distanceTo(this.spot.set(m.atlas.x[i] * SEA, 0, m.atlas.z[i] * SEA))), dx = Math.max(0, Math.abs((p.x + 1) / 2 * this.wide - x) - m.half[i] * tall * unit), dy = Math.max(0, Math.abs((1 - p.y) / 2 * this.tall - y) - tall * .5 * unit), d = Math.hypot(dx, dy); if (d < best) { best = d; pick = i } }
+    for (let i = 0; i < m.count; i++) { if (m.seen[i] < this.over.far * .95 && this.live.pick < 0) continue; const p = this.spot.set(m.atlas.x[i] * SEA, tall * .5, m.atlas.z[i] * SEA).project(this.camera); if (p.z > 1) continue; const px = (p.x + 1) / 2 * this.wide, py = (1 - p.y) / 2 * this.tall, unit = this.tall / (2 * Math.tan(this.camera.fov * RAD / 2) * this.camera.position.distanceTo(this.spot.set(m.atlas.x[i] * SEA, 0, m.atlas.z[i] * SEA))), dx = Math.max(0, Math.abs(px - x) - m.half[i] * tall * unit), dy = Math.max(0, Math.abs(py - y) - tall * .5 * unit), d = Math.hypot(dx, dy); if (d < best) { best = d; pick = i } }
     return pick
   }
   private named = false
-  /** The island whose name is under the pointer, or -1. */
+  /** From high up, where the islands wear their names: the island under the pointer (its name or its land), or -1. */
   private nameUnder(e: { clientX: number; clientY: number }) {
-    const m = this.isles; if (!m || !this.named) return -1; const box = this.canvas.getBoundingClientRect(), tall = this.over.far * this.nameTall, unit = this.tall / (2 * Math.tan(this.camera.fov * RAD / 2) * this.over.far)
-    return m.atlas.names.findIndex(([n, x, z]) => { const p = this.spot.set(x * SEA, tall * .9, z * SEA).project(this.camera); return Math.abs((p.x + 1) / 2 * this.wide - (e.clientX - box.left)) < Math.max(26, this.signs.wide(n, tall) * .5 * unit + 6) && Math.abs((1 - p.y) / 2 * this.tall - (e.clientY - box.top)) < 26 })
+    const m = this.isles; if (!m || !this.named) return -1; const box = this.canvas.getBoundingClientRect(), px = e.clientX - box.left, py = e.clientY - box.top, tall = this.over.far * this.nameTall, unit = this.tall / (2 * Math.tan(this.camera.fov * RAD / 2) * this.over.far)
+    const name = m.atlas.names.findIndex(([n, x, z]) => { const p = this.spot.set(x * SEA, tall * .9, z * SEA).project(this.camera); return Math.abs((p.x + 1) / 2 * this.wide - px) < Math.max(26, this.signs.wide(n, tall) * .5 * unit + 6) && Math.abs((1 - p.y) / 2 * this.tall - py) < 26 }); if (name >= 0) return name
+    const eye = this.camera.position, ray = this.spot.set(px / this.wide * 2 - 1, 1 - py / this.tall * 2, .5).unproject(this.camera).sub(eye), far = -eye.y / ray.y, gx = eye.x + ray.x * far, gz = eye.z + ray.z * far; let best = 13, at = -1
+    m.atlas.names.forEach(([, x, z], i) => { const d = Math.hypot(x * SEA - gx, z * SEA - gz); if (d < best) { best = d; at = i } }); return at
   }
   private spot = new T.Vector3()
   private placed() { this.onPlaced((x, y, z) => { const p = this.spot.set(x, y, z).project(this.camera); return { x: (p.x + 1) / 2 * this.wide, y: (1 - p.y) / 2 * this.tall, seen: p.z < 1 && Math.abs(p.x) < 1.05 && Math.abs(p.y) < 1.05 } }) }
