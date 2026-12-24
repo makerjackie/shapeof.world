@@ -1,0 +1,39 @@
+/* Only what the shared controls do not already do. The pictures are bright, so words sit on a soft patch of evening blue instead of black. */
+.fl-stage { position: absolute; inset: 0; background: #f4e2d1; }
+.fl-stage canvas { width: 100%; height: 100%; cursor: grab; }
+.fl-stage canvas:active { cursor: grabbing; }
+.wk .fl-broken { position: absolute; left: 50%; top: 50%; z-index: 2; max-width: 80cqw; color: #16283f; transform: translate(-50%, -50%); }
+.wk:has(.fl-stage)::before { background: radial-gradient(ellipse 74cqw 92cqh at -8% 46%, rgba(20, 40, 72, .80), rgba(24, 44, 78, .52) 42%, transparent 74%), linear-gradient(180deg, rgba(16, 32, 60, .46), transparent 118px), linear-gradient(0deg, rgba(16, 32, 60, .58), transparent 26%); }
+.wk:has(.fl-stage:not([data-opening]))::before { background: radial-gradient(ellipse 47cqw 64cqh at -2% 15%, rgba(20, 40, 72, .78), rgba(24, 44, 78, .46) 46%, transparent 76%), linear-gradient(180deg, rgba(16, 32, 60, .40), transparent 118px), linear-gradient(0deg, rgba(16, 32, 60, .55), transparent 24%); }
+.wk:has(.fl-stage) :is(.wk-title, .wk-hint)::after { content: none; }
+.wk:has(.fl-stage) .wk-title.is-opening > p:not(.wk-kicker) { max-width: 25cqw; }
+.wk:has(.fl-stage) .wk-hint { color: #f3ede6; text-shadow: 0 1px 7px #10203ccc; }
+.wk:has(.fl-stage) .wk-transport > p { color: #eef1f4; text-shadow: 0 1px 7px #10203c; }
+@container (min-width: 721px) and (min-height: 511px) { .wk:has(.fl-stage) .wk-title:not(.is-opening) { max-width: 25cqw; } .wk:has(.fl-stage) .wk-title.is-opening h1:lang(en) { font-size: clamp(40px, 4.7cqw, 98px); } }
+.wk:has(.fl-stage) .wk-title :is(h1, h2):lang(zh) { word-break: keep-all; overflow-wrap: anywhere; }
+
+.fl-facts { display: flex; flex-wrap: wrap; gap: 8px 28px; margin: 0; width: 100%; font-variant-numeric: tabular-nums; }
+.fl-facts dt { color: var(--wk-soft); font-size: 12px; line-height: 1.5; }
+.fl-facts dd { margin: 0; font-size: 24px; font-weight: 580; line-height: 1.3; letter-spacing: -.015em; white-space: nowrap; }
+.fl-facts small { margin-left: 5px; color: var(--wk-soft); font-size: 12px; font-weight: 450; letter-spacing: 0; }
+
+.fl-tag { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; }
+.fl-tag b { position: absolute; left: 0; padding: 4px 11px; border-radius: 20px; background: #fffaf2; color: #16283f; font-size: 13px; font-weight: 600; line-height: 1.35; white-space: nowrap; transform: translateX(-50%); }
+.fl-tag[data-side='over'] b { bottom: 24px; }
+.fl-tag[data-side='under'] b { top: 24px; }
+
+@container (max-width: 720px) or (max-aspect-ratio: 9/10) {
+  .wk:has(.fl-stage)::before, .wk:has(.fl-stage:not([data-opening]))::before { background: linear-gradient(180deg, rgba(20, 40, 72, .86), rgba(22, 42, 76, .66) 24%, rgba(24, 44, 78, .26) 38%, transparent 47%, transparent 70%, rgba(16, 32, 60, .66) 95%); }
+  .wk:has(.fl-stage[data-opening])::before { background: linear-gradient(180deg, rgba(20, 40, 72, .86), rgba(22, 42, 76, .7) 30%, rgba(24, 44, 78, .5) 43%, transparent 54%, transparent 70%, rgba(16, 32, 60, .66) 95%); }
+  .wk:has(.fl-stage) .wk-title.is-opening > p:not(.wk-kicker) { max-width: none; }
+  .fl-facts { gap: 4px 20px; }
+  .fl-facts dd { font-size: 19px; }
+  .wk:has(.fl-stage) .wk-title:not(.is-opening) .wk-actions { margin-top: 9px; gap: 4px 20px; }
+  .fl-tag b { font-size: 12px; padding: 3px 9px; }
+}
+@container (max-height: 510px) and (orientation: landscape) {
+  .wk:has(.fl-facts) .wk-title { max-width: 30cqw; }
+  .wk:has(.fl-facts) .wk-actions { gap: 4px 12px; margin-top: 6px; }
+  .fl-facts > div { display: flex; align-items: baseline; gap: 8px; }
+  .fl-facts dd { font-size: 16px; }
+}
