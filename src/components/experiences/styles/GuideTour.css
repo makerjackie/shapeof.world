@@ -105,7 +105,7 @@
   text-align: left;
   text-shadow: var(--guide-stage-text-shadow, 0 2px 14px #020911);
   pointer-events: none;
-  animation: guide-stage-in 420ms cubic-bezier(.2, .8, .2, 1) both;
+  animation: guide-stage-in 420ms cubic-bezier(.2, .8, .2, 1) backwards;
 }
 .guide-stage-title {
   display: block;

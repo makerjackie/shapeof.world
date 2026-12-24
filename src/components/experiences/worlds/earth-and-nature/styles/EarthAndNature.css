@@ -3,7 +3,7 @@
    一整屏活的地块；问题浮在上面，底部一张卡片走完五拍。
    ============================================================ */
 .ean-experience {
-  --world-accent: #7fd4e8;
+  --world-accent: #ffd27a;
   --ean-ink: #eef3ef;
   --ean-muted: #a7b6b8;
   --ean-accent: #ffd27a;
@@ -35,7 +35,7 @@
   cursor: pointer;
   outline: none;
 }
-.ean-experience.is-guess .ean-canvas {
+.ean-experience.is-ask .ean-canvas {
   cursor: default;
 }
 .ean-canvas:focus-visible {
@@ -48,35 +48,6 @@
   margin: 0;
   text-align: center;
   color: var(--ean-muted);
-}
-
-/* ---------- 顶部：五拍 + 问题 ---------- */
-.ean-top {
-  position: absolute;
-  top: var(--experience-safe-top, 78px);
-  left: 0;
-  right: 0;
-  display: grid;
-  justify-items: center;
-  gap: 6px;
-  padding: 0 max(16px, env(safe-area-inset-left, 0px));
-  text-align: center;
-  pointer-events: none;
-}
-.ean-top h1 {
-  max-width: 22em;
-  margin: 0;
-  font-size: clamp(21px, 4.6vw, 36px);
-  font-weight: 800;
-  line-height: 1.25;
-  text-wrap: balance;
-  text-shadow: 0 2px 18px rgba(0, 0, 0, 0.7);
-}
-.ean-sub {
-  margin: 0;
-  font-size: 14px;
-  color: var(--ean-muted);
-  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.8);
 }
 
 /* ---------- 地块上的提示：按住这里 / 你的手 ---------- */
@@ -151,6 +122,13 @@
   -webkit-backdrop-filter: blur(12px);
   box-sizing: border-box;
 }
+/* 量得到标题自己的高度：手机上画面从它下面开始。 */
+.ean-title { position: static; }
+@media (max-width: 720px) {
+  .ean-title { position: absolute; z-index: 6; inset: 0 0 auto; pointer-events: none; }
+  .ean-title .wk-title { position: relative; margin-bottom: 0; }
+}
+.ean-card[hidden] { display: none; }
 .ean-card p {
   margin: 0;
   line-height: 1.6;
@@ -161,9 +139,6 @@
   color: inherit;
 }
 /* 五拍外壳的卡片内容：只写和外壳默认不一样的地方。 */
-.ean-experience .beat-option {
-  min-height: 0;
-}
 .ean-experience .beat-skip {
   display: inline-block;
   min-height: 0;
@@ -190,26 +165,11 @@
   font-size: 13px;
   color: var(--ean-muted);
 }
-.ean-experience .beat-result {
-  color: var(--ean-muted);
-  font-size: 14px;
-}
-.ean-experience .beat-conclusion {
-  font-family: inherit;
-  font-size: 19px;
-  font-weight: 800;
-  line-height: 1.5;
-}
 .ean-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 10px;
-}
-.ean-experience .beat-primary {
-  min-height: 0;
-  padding: 10px 16px;
-  color: #17120a;
 }
 .ean-ghost {
   padding: 9px 14px;
@@ -304,7 +264,7 @@
 }
 
 /* 海报取景：只留地块。 */
-.ean-experience.is-capture .ean-top,
+.ean-experience.is-capture .ean-title,
 .ean-experience.is-capture .ean-card,
 .ean-experience.is-capture .ean-hint,
 .ean-experience.is-capture .ean-hand {
@@ -321,12 +281,6 @@
   }
   .ean-stats-chart {
     grid-column: 1 / -1;
-  }
-  .ean-experience .beat-conclusion {
-    font-size: 17px;
-  }
-  .ean-sub {
-    font-size: 13px;
   }
 }
 
