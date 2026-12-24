@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import english from '~/i18n/experience-en/brain-writing.json'
-import { layTalk, layWord } from './ink'
+import { layTalk, layWord, turns } from './ink'
 import { ELECTRODES, everyElectrode, imagine, LETTERS, Mind, ORDER, reread, some, type Point } from './mind'
 import { diveWords, drawWords, mindPages, regionWords, talkWords, thinkWords, wordWords } from './words'
 
@@ -37,6 +37,11 @@ describe('letters out of the recording', () => {
   it('switches electrodes off one by one, always in the same order', () => {
     expect(new Set(ORDER).size).toBe(ELECTRODES); const few = some(30), more = some(31); expect(few.reduce((a, b) => a + b, 0)).toBe(30); expect(few.every((o, e) => !o || more[e])).toBe(true)
   })
+})
+
+it('finds where the pen turns back on itself, and only there', () => {
+  const far = (P: Point[]) => P.reduce<number[]>((s, p, i) => [...s, i ? s[i - 1] + Math.hypot(p[0] - P[i - 1][0], p[1] - P[i - 1][1]) : 0], []), spike: Point[] = Array.from({ length: 41 }, (_, i) => [0.01 * i, i < 20 ? i * 0.05 : (40 - i) * 0.05]), ring: Point[] = Array.from({ length: 60 }, (_, i) => [Math.cos(i / 9.5) / 2, Math.sin(i / 9.5) / 2])
+  expect(turns(spike, far(spike), 0.1)).toEqual([20]); expect(turns(ring, far(ring), 0.05)).toEqual([])
 })
 
 describe('the visitor writes', () => {

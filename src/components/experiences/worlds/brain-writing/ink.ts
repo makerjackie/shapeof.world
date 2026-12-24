@@ -7,12 +7,21 @@ const gold = /* glsl */`${room}
 varying vec3 vN, vP; varying float vT, vThin; uniform float uPen, uShow, uGlow, uChalk;
 void main() {
   if (vT > uPen) discard; if (uChalk > .5) { gl_FragColor = vec4(vec3(.92, .88, .80) * (.50 + .35 * normalize(vN).y), uShow * .9); return; } vec3 n = normalize(vN), v = normalize(-vP); float f = clamp(1. - dot(n, v), 0., 1.); vec3 tint = mix(vec3(1., .60, .20), vec3(1., .86, .62), f * f * f);
-  vec3 c = tint * (around(reflect(-v, n), .16) * 1.2 + around(n, .9) * .8 + .075); float fresh = exp(-(uPen - vT) * uGlow); c += vec3(1., .62, .22) * fresh * 1.6; gl_FragColor = vec4(c * mix(1., .55, vThin), uShow);
+  vec3 r = reflect(-v, n); float lit = max(dot(n, KEY), 0.);
+  // Polished metal: the dark room behind the eye in the middle, the window along one side, a lit body under both.
+  vec3 c = tint * (around(r, .14) * 1.35 * (1. - .75 * smoothstep(.45, .97, r.z)) + around(n, .9) * .3) + vec3(.80, .40, .095) * (.05 + .95 * lit * lit + .25 * lit); float fresh = exp(-(uPen - vT) * uGlow); c += vec3(1., .62, .22) * fresh * 1.6; gl_FragColor = vec4(c * mix(1., .55, vThin), uShow);
 }`
 /** One letter, or a row of them, laid out in units of the letter's height and in seconds from the first touch of the pen. */
 export type Stroke = { points: Point[]; /** Second at which the pen passes each point. */ at: number[]; lift: [number, number] | null; /** More than one, for lines with many strokes. */ lifts?: [number, number][] }
 export const strokeOf = (p: Path, points = p.points, start = 0): Stroke => ({ points, at: points.map((_, i) => start + i / 100), lift: p.lift ? [p.lift[0] - p.from, p.lift[1] - p.from] : null })
 
+/** Places where the pen turns back on itself within the width of its own line. */
+export function turns(P: Point[], along: number[], reach: number) {
+  const n = P.length, bend = new Float32Array(n).fill(1), out: number[] = []; let a = 0, b = 0
+  for (let i = 1; i < n - 1; i++) { while (a < i && along[i] - along[a + 1] > reach) a++; while (b < n - 1 && along[b] - along[i] < reach) b++; if (along[i] - along[a] < reach * 0.3 || along[b] - along[i] < reach * 0.3) continue; const x0 = P[i][0] - P[a][0], y0 = P[i][1] - P[a][1], x1 = P[b][0] - P[i][0], y1 = P[b][1] - P[i][1]; bend[i] = (x0 * x1 + y0 * y1) / ((Math.hypot(x0, y0) * Math.hypot(x1, y1)) || 1) }
+  for (let i = 1; i < n - 1; i++) { if (bend[i] > -0.2) continue; let best = true; for (let j = i - 1; j > 0 && along[i] - along[j] < reach; j--) if (bend[j] <= bend[i]) { best = false; break } for (let j = i + 1; best && j < n && along[j] - along[i] < reach; j++) if (bend[j] < bend[i]) best = false; if (best) out.push(i) }
+  return out
+}
 export class Ink {
   readonly mesh: T.Mesh<T.BufferGeometry, T.ShaderMaterial>
   readonly uniforms: Record<string, T.IUniform> = { uPen: { value: 0 }, uShow: { value: 1 }, uGlow: { value: 5 }, uAmber: { value: 0 }, uChalk: { value: 0 } }
@@ -25,12 +34,24 @@ export class Ink {
   write(strokes: Stroke[], thick = 0.034) {
     this.strokes = strokes; const S = this.sides, pos: number[] = [], nor: number[] = [], t: number[] = [], thin: number[] = [], ix: number[] = []
     for (const s of strokes) {
-      const P = s.points, n = P.length; if (n < 3) continue; const base = pos.length / 3, speed = P.map((_, i) => { const a = P[Math.max(0, i - 2)], b = P[Math.min(n - 1, i + 2)]; return Math.hypot(b[0] - a[0], b[1] - a[1]) }), mean = speed.reduce((a, b) => a + b, 0) / n || 1
-      for (let i = 0; i < n; i++) {
-        const a = P[Math.max(0, i - 1)], b = P[Math.min(n - 1, i + 1)]; let tx = b[0] - a[0], ty = b[1] - a[1]; const l = Math.hypot(tx, ty) || 1; tx /= l; ty /= l
-        let up = 0; for (const [a0, b0] of s.lifts ?? (s.lift ? [s.lift] : [])) if (i > a0 && i < b0 || (s.lifts && b0 - a0 <= 1 && i === b0)) up = Math.max(up, Math.min(1, s.lifts ? 1 : (i - a0) / 4, s.lifts ? 1 : (b0 - i) / 4)); const end = Math.sqrt(Math.min(1, (i + 0.15) / 5, (n - 1 - i + 0.15) / 5)), r = thick * (1.28 - 0.4 * Math.min(1.7, speed[i] / mean)) * end * (1 - 0.8 * up)
-        for (let k = 0; k < S; k++) { const q = (k / S) * Math.PI * 2, c = Math.cos(q), z = Math.sin(q); pos.push(P[i][0] - ty * c * r, P[i][1] + tx * c * r, z * r * 0.8); nor.push(-ty * c * 0.8, tx * c * 0.8, z); t.push(s.at[i]); thin.push(up) }
-        if (i) for (let k = 0; k < S; k++) { const a0 = base + (i - 1) * S + k, a1 = base + (i - 1) * S + ((k + 1) % S), b0 = a0 + S, b1 = a1 + S; ix.push(a0, b0, a1, a1, b0, b1) }
+      const P = s.points, n = P.length; if (n < 3) continue; const speed = P.map((_, i) => { const a = P[Math.max(0, i - 2)], b = P[Math.min(n - 1, i + 2)]; return Math.hypot(b[0] - a[0], b[1] - a[1]) }), mean = speed.reduce((a, b) => a + b, 0) / n || 1, along = [0]; for (let i = 1; i < n; i++) along.push(along[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]))
+      const lifts = s.lifts ?? (s.lift ? [s.lift] : []), cuts = [0, ...turns(P, along, thick * 1.3), n - 1]
+      // Where the pen turns back on itself the line is made of two pieces, each with round ends; a single tube would crumple.
+      for (let c = 1; c < cuts.length; c++) {
+        const s0 = along[cuts[c - 1]], s1 = along[cuts[c]], long = s1 - s0; if (long < thick * 1.4 && cuts.length > 2) continue
+        let at = cuts[c - 1]; const seek = (v: number) => { v = Math.min(s1, Math.max(s0, v)); while (at < cuts[c] - 1 && along[at + 1] < v) at++; while (at > cuts[c - 1] && along[at] > v) at--; return at + Math.min(1, Math.max(0, (v - along[at]) / (along[at + 1] - along[at] || 1))) }
+        const spot = (i: number): Point => { const k = Math.min(n - 2, Math.floor(i)), f = i - k; return [P[k][0] + (P[k + 1][0] - P[k][0]) * f, P[k][1] + (P[k + 1][1] - P[k][1]) * f] }
+        // Rings at even distances along the line, closer together in the round ends.
+        const cap = Math.min(thick * 1.1, long / 2), rings: number[] = [], bow = [0.004, 0.06, 0.2, 0.42, 0.7, 1]; for (const k of bow) rings.push(s0 + k * cap); const steps = Math.max(1, Math.ceil((long - 2 * cap) / (thick * 0.4))); for (let k = 1; k < steps; k++) rings.push(s0 + cap + (k / steps) * (long - 2 * cap)); for (const k of [...bow].reverse()) rings.push(s1 - k * cap)
+        const base = pos.length / 3
+        rings.forEach((v, ring) => {
+          const i = seek(v), p = spot(i), a = spot(seek(v - thick * 0.6)), b = spot(seek(v + thick * 0.6)), x = (p[0] * 2 + a[0] + b[0]) / 4, y = (p[1] * 2 + a[1] + b[1]) / 4; let tx = b[0] - a[0], ty = b[1] - a[1]; const l = Math.hypot(tx, ty) || 1; tx /= l; ty /= l
+          let up = 0; for (const [a0, b0] of lifts) if (i > a0 && i < b0) up = Math.max(up, Math.min(1, s.lifts ? 1 : (i - a0) / 4, s.lifts ? 1 : (b0 - i) / 4)); const k0 = Math.min(n - 1, Math.round(i)), left = cap > 0 ? Math.min(1, Math.min(v - s0, s1 - v) / cap) : 1, round = Math.sqrt(Math.max(0, 1 - (1 - left) ** 2)), r = thick * (1.28 - 0.4 * Math.min(1.7, speed[k0] / mean)) * (1 - 0.8 * up) * round, slant = (1 - left) * (v - s0 < s1 - v ? -1 : 1), time = s.at[Math.floor(i)] + ((s.at[Math.min(n - 1, Math.floor(i) + 1)] ?? 0) - s.at[Math.floor(i)]) * (i - Math.floor(i))
+          // Later strokes lie on top of earlier ones.
+          const lift = thick * 1.5 * (i / n - 0.5)
+          for (let k = 0; k < S; k++) { const q = (k / S) * Math.PI * 2, c = Math.cos(q), z = Math.sin(q); pos.push(x - ty * c * r, y + tx * c * r, z * r * 0.8 + lift); nor.push(-ty * c * 0.8 * round + tx * slant, tx * c * 0.8 * round + ty * slant, z * round); t.push(time); thin.push(up) }
+          if (ring) for (let k = 0; k < S; k++) { const a0 = base + (ring - 1) * S + k, a1 = base + (ring - 1) * S + ((k + 1) % S), b0 = a0 + S, b1 = a1 + S; ix.push(a0, b0, a1, a1, b0, b1) }
+        })
       }
     }
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(nor, 3)); g.setAttribute('aT', new T.Float32BufferAttribute(t, 1)); g.setAttribute('aThin', new T.Float32BufferAttribute(thin, 1)); g.setIndex(ix); this.mesh.geometry.dispose(); this.mesh.geometry = g

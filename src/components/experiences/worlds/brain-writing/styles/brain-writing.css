@@ -21,6 +21,7 @@
 .bw-word { display: flex; align-items: center; gap: 14px; padding-bottom: 8px; border-bottom: 1px solid var(--wk-rule); }
 .bw-word span, .bw-dial > span { flex: none; width: 7.2em; color: var(--wk-soft); }
 .bw-word input { flex: 1; min-width: 0; height: 40px; padding: 0 2px; border: 0; outline: none; background: none; color: var(--wk-accent); font: 600 25px/1 var(--wk-font); letter-spacing: .05em; caret-color: var(--wk-accent); }
+.wk .bw-word input:focus-visible { outline: none; }
 .bw-word:focus-within { border-color: var(--wk-accent); }
 .bw-dial { display: flex; align-items: center; gap: 14px; height: 38px; }
 .bw-dial output { min-width: 26px; text-align: right; font-variant-numeric: tabular-nums; }
