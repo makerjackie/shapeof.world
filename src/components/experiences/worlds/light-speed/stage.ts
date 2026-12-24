@@ -26,6 +26,8 @@ export class Stage {
   exposure = 1
   /** 0 is black. */
   fade = 1
+  /** How much of the view before the last cut is still there: 1 all of it, 0 none. */
+  keep = 0
   /** Brightness of the glow around bright things. */
   glowing = 1
   private glow = Array.from({ length: LEVELS }, () => target())
@@ -36,13 +38,15 @@ void main() { vec3 c = at(vec2(0.)) * .25 + (at(vec2(-1.)) + at(vec2(1., -1.)) +
 vec3 at(vec2 o) { return texture2D(uFrom, vUv + o * uStep).rgb; }
 void main() { gl_FragColor = vec4(at(vec2(0.)) * .25 + (at(vec2(1., 0.)) + at(vec2(-1., 0.)) + at(vec2(0., 1.)) + at(vec2(0., -1.))) * .125 + (at(vec2(1.)) + at(vec2(-1.)) + at(vec2(1., -1.)) + at(vec2(-1., 1.))) * .0625, 1.); }`, { uFrom: { value: null }, uStep: { value: new T.Vector2() } }, adding)
   private finish: Fill
+  private before?: T.WebGLRenderTarget
+  private copy = new Fill('uniform sampler2D uFrom; varying vec2 vUv; void main() { gl_FragColor = texture2D(uFrom, vUv); }', { uFrom: { value: null } })
 
   constructor(canvas: HTMLCanvasElement, samples: number) {
     this.gl = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false, depth: false })
     this.gl.autoClear = false; this.gl.outputColorSpace = T.LinearSRGBColorSpace; this.gl.toneMapping = T.NoToneMapping
     this.light = target({ depthBuffer: true, samples })
     // AgX after Troy Sobotka, in the short form by Benjamin Wrensch, with a little more contrast and colour.
-    this.finish = new Fill(/* glsl */`uniform sampler2D uLight, uGlow; uniform float uGain, uFade, uSeed, uGlowing; varying vec2 vUv;
+    this.finish = new Fill(/* glsl */`uniform sampler2D uLight, uGlow, uBefore; uniform float uKeep, uGain, uFade, uSeed, uGlowing; varying vec2 vUv;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 vec3 agx(vec3 v) {
   v = mat3(.842479062253094, .0423282422610123, .0423756549057051, .0784335999999992, .878468636469772, .0784336, .0792237451477643, .0791661274605434, .879142973793104) * v;
@@ -52,22 +56,26 @@ vec3 agx(vec3 v) {
   return mat3(1.19687900512017, -.0528968517574562, -.0529716355144438, -.0980208811401368, 1.15190312990417, -.0980434501171241, -.0990297440797205, -.0989611768448433, 1.15107367264116) * v;
 }
 void main() {
-  vec3 c = max(texture2D(uLight, vUv).rgb, 0.) + texture2D(uGlow, vUv).rgb * .026 * uGlowing;
+  vec3 c = max(texture2D(uLight, vUv).rgb, 0.); if (uKeep > 0.) c = mix(c, texture2D(uBefore, vUv).rgb, uKeep); c += texture2D(uGlow, vUv).rgb * .026 * uGlowing;
   c = agx(min(c, vec3(400.)) * uGain) * uFade; gl_FragColor = vec4(c + (hash(gl_FragCoord.xy + uSeed) - .5) / 200., 1.);
-}`, { uLight: { value: this.light.texture }, uGlow: { value: this.glow[0].texture }, uGain: { value: 1 }, uFade: { value: 1 }, uSeed: { value: 0 }, uGlowing: { value: 1 } })
+}`, { uLight: { value: this.light.texture }, uGlow: { value: this.glow[0].texture }, uGain: { value: 1 }, uFade: { value: 1 }, uSeed: { value: 0 }, uBefore: { value: null }, uKeep: { value: 0 }, uGlowing: { value: 1 } })
   }
   resize(width: number, height: number, ratio: number) {
     this.gl.setPixelRatio(ratio); this.gl.setSize(width, height, false)
     const w = this.gl.domElement.width, h = this.gl.domElement.height
     this.light.setSize(w, h); this.glow.forEach((g, i) => g.setSize(Math.max(2, w >> (i + 1)), Math.max(2, h >> (i + 1))))
   }
+  /** Holds on to the picture, so that the next view can take its place softly. */
+  cut() {
+    const b = this.before ??= target(), { gl } = this; b.setSize(this.light.width >> 1, this.light.height >> 1); this.copy.material.uniforms.uFrom.value = this.light.texture; gl.setRenderTarget(b); this.copy.draw(gl); this.finish.material.uniforms.uBefore.value = b.texture; this.keep = 1
+  }
   show() {
     const { gl } = this, d = this.down.material.uniforms, u = this.up.material.uniforms, f = this.finish.material.uniforms
     let from = this.light; d.uFirst.value = 1
     for (const g of this.glow) { d.uFrom.value = from.texture; d.uStep.value.set(1 / from.width, 1 / from.height); gl.setRenderTarget(g); this.down.draw(gl); from = g; d.uFirst.value = 0 }
     for (let i = LEVELS - 1; i > 0; i--) { u.uFrom.value = this.glow[i].texture; u.uStep.value.set(1 / this.glow[i].width, 1 / this.glow[i].height); gl.setRenderTarget(this.glow[i - 1]); this.up.draw(gl) }
-    f.uGain.value = this.exposure; f.uFade.value = this.fade; f.uGlowing.value = this.glowing; f.uSeed.value = (f.uSeed.value + 1.37) % 97
+    f.uGain.value = this.exposure; f.uFade.value = this.fade; f.uKeep.value = this.keep * this.keep * (3 - 2 * this.keep); f.uGlowing.value = this.glowing; f.uSeed.value = (f.uSeed.value + 1.37) % 97
     gl.setRenderTarget(null); this.finish.draw(gl)
   }
-  dispose() { this.light.dispose(); this.glow.forEach(g => g.dispose()); for (const f of [this.down, this.up, this.finish]) f.dispose(); this.gl.dispose() }
+  dispose() { this.light.dispose(); this.before?.dispose(); this.glow.forEach(g => g.dispose()); for (const f of [this.down, this.up, this.copy, this.finish]) f.dispose(); this.gl.dispose() }
 }

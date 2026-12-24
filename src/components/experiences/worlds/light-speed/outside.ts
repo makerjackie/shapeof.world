@@ -52,7 +52,7 @@ void main() {
   float r = length(vM), far = uFlash.x, off = abs(atan(vM.y, max(vM.x, .001))), wide = max(uFlash.y, 2.2 / max(far, 3.)), in_ = exp(-pow(off / wide, 2.) * 1.6) * step(0., vM.x), d = r - far;
   float shell = exp(-d * d / 1.1) * 9. + exp(-d * d / 26.) * 1.6, tail = d < 0. ? exp(d / 15.) * .55 + .035 : 0.;
   vec2 q = vM - vec2(far, 0.); float core = 7. * exp(-dot(q, q) / 5.) + .55 * exp(-length(q) / 7.);
-  gl_FragColor = vec4(vec3(.80, .92, 1.) * ((shell + tail) * in_ + core) * uPower * smoothstep(56., 34., abs(vM.y)), 1.);
+  gl_FragColor = vec4(vec3(.80, .92, 1.) * ((shell + tail) * in_ + core) * uPower * smoothstep(56., 34., abs(vM.y)) * smoothstep(-38., -10., vM.x), 1.);
 }`
 /** Light going up and down between two mirrors, and the line it leaves in space when the mirrors move. */
 const zigzagFragment = /* glsl */`
@@ -122,7 +122,7 @@ export class Scene {
   /** A flash that has gone `far` metres from x. */
   putFlash(lane: Lane, x: number, far: number, beam: number, power: number) {
     this.flash.mesh.visible = power > 0 && far >= 0; if (!this.flash.mesh.visible) return
-    this.flash.u.uFlash.value.set(far, beam); this.flash.u.uPower.value = power; const hx = far / 2 + 30, mid = far / 2 + 10; this.at(this.flash, lane, x + mid, 0, hx, 56, [hx, 56, mid, 0])
+    this.flash.u.uFlash.value.set(far, beam); this.flash.u.uPower.value = power; const hx = far / 2 + 44, mid = far / 2 + 6; this.at(this.flash, lane, x + mid, 0, hx, 56, [hx, 56, mid, 0])
   }
   /** The ship's light clock at x and the zigzag behind it; the marks' clocks run by the same light. */
   putClocks(lane: Lane, x: number, run: number, beta: number, gamma: number, trail: number, power: number) {

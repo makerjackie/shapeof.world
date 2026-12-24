@@ -60,7 +60,7 @@ export class Yard {
     } else {
       const x = wide * (narrow ? 0.66 : 0.64), scale = narrow ? 5 : Math.min(8.4, tall * 0.0088); l.ship = { scale, x, y: tall * (narrow ? 0.612 : short ? 0.40 : 0.505) }; l.mark = { scale, x, y: tall * (narrow ? 0.768 : short ? 0.645 : 0.735) }; l.split = 0
       this.side(0, 0, 0.12, [0, 1e5]); const t = this.run, gap = narrow ? 34 : 38, ends = [-x / scale, (wide - x) / scale] as const, size = 0.72
-      top.light(none, calm); top.putShip(l.ship, 0, g, CLOCK); top.putFlash(l.ship, 0, -1, 0, 0); top.putMarks(l.ship, -((b * t) % gap), gap, 1, ends[0] - 4, ends[1] + 4, () => 0, (l.ship.y - l.mark.y) / scale, size); top.putClocks(l.ship, 0, t, b, g, (short ? x - 270 : x) / scale, 1)
+      top.light(none, calm); top.putShip(l.ship, 0, g, CLOCK); top.putFlash(l.ship, 0, -1, 0, 0); top.putMarks(l.ship, -((b * t) % gap), gap, 1, ends[0] - 4, ends[1] + 4, () => 0, (l.ship.y - l.mark.y) / scale, size); top.putClocks(l.ship, 0, t, b, g, (narrow ? x : x - (short ? 270 : 330)) / scale, 1)
       r.light = t; r.ticks.mark = Math.floor(t / (2 * MIRRORS)); r.ticks.ship = Math.floor(t / (2 * MIRRORS * g))
     }
   }

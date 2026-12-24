@@ -168,7 +168,7 @@ export function LightSpeed({ controls }: { controls: ExperienceControls }) {
   }
   function farView() {
     const L = places[ui.go], whole = trip(L), at = along(L, Math.min(1, ui.trip / FLIGHT)), s = ui.trip / FLIGHT, there = ui.trip > 0.985, p = placeWords[ui.go], before = ui.home ? whole : { ship: 0, earth: 0 }
-    const w = there ? (ui.home ? p.home : p.there) : s > 0.47 && s < 0.56 ? farWords.turn : s >= 0.56 ? (at.push < 3 ? farWords.back : farWords.brake) : at.push > 6 ? farWords.ember : at.push > 3 ? farWords.dot : at.push > 1.2 ? farWords.gap : farWords.start
+    const w = there ? (ui.home ? p.home : p.there) : s > 0.46 && s < 0.56 ? farWords.turn : s > 1 ? farWords.face : s >= 0.56 ? (at.push < 3 ? farWords.back : farWords.brake) : at.push > 6 ? farWords.ember : at.push > 3 ? farWords.dot : at.push > 1.2 ? farWords.gap : farWords.start
     return (
       <>
         <Tabs label={tx('去哪里')} value={ui.go} onChange={go => change({ go, trip: calm ? 0.4 : 0, home: false, playing: !calm, hand: still() })} tabs={PLACES.map(id => ({ id, label: tx(placeWords[id].name) }))} />

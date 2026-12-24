@@ -29,6 +29,7 @@ export const farWords = {
   turn: { title: '走到一半，掉头刹车', text: '发动机转到前面去顶着。光都落在船尾，窗外一片黑。' },
   brake: { title: '窗外全黑，船在减速', text: '看左边的小屏幕，光在身后。每刹一点，它就暗一点。' },
   back: { title: '慢下来了', text: '左边的屏幕里，那一小团光又散开成满天的星星。快到了。' },
+  face: { title: '停稳了，转个身', text: '看看到了哪里。' },
 } as const satisfies Record<string, Words>
 
 export const placeWords: Record<PlaceId, { name: string; there: Words; home: Words }> = {

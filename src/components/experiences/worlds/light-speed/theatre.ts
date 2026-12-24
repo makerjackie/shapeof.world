@@ -38,7 +38,7 @@ const away: readonly [number, number, number] = [161.3, -59.7, 0]
 /** Share of the timeline spent flying; the rest is turning round to look at the place. */
 export const FLIGHT = 0.93
 /** The ship's angle to its flight: it turns its engine forward halfway, and back at the end. */
-export function turnAt(trip: number) { const s = trip / FLIGHT; return Math.PI * (smooth(0.482, 0.518, s) + smooth(FLIGHT + 0.008, 0.995, trip)) }
+export function turnAt(trip: number) { const s = trip / FLIGHT; return Math.PI * (smooth(0.462, 0.538, s) + smooth(FLIGHT + 0.008, 0.995, trip)) }
 
 const lightTable = new Map<number, [number, number]>()
 /** Starlight through the big window, and from everywhere else, against the whole sky at rest. */
@@ -128,8 +128,8 @@ export class Theatre {
   private paint(delta: number) {
     const l = this.live, { stage } = this, key = l.mode
     if (key !== this.key && (key === 'lamp' || key === 'clock') && this.key) this.outdoors()
-    if (key !== this.key) { stage.fade = 0; this.lens.fov = 0; this.key = key; this.aimed = -1; if (l.mode === 'fly') this.push = l.push; if (this.yard) this.yard.push = l.push }
-    if (this.ready) stage.fade = Math.min(1, stage.fade + delta / 0.8)
+    if (key !== this.key) { if (this.key) stage.cut(); this.lens.fov = 0; this.key = key; this.aimed = -1; if (l.mode === 'fly') this.push = l.push; if (this.yard) this.yard.push = l.push }
+    if (this.ready) { stage.fade = Math.min(1, stage.fade + delta / 0.8); stage.keep = Math.max(0, stage.keep - delta / 0.7) }
     if (!l.still) this.seconds += delta
     if (l.mode === 'fly' || l.mode === 'far') this.inside(delta); else if (this.yard) this.outside(this.yard, l.mode, delta)
     stage.show()
@@ -150,7 +150,7 @@ export class Theatre {
     const shine = body ? smooth(FLIGHT + 0.02, 0.99, l.trip) : 0
 
     // Light in the cabin follows from the sky outside.
-    const [ahead, rest] = lightAt(push), facing = smooth(0.80, 0.97, Math.cos(turn)), side = smooth(-0.45, 0.2, Math.cos(turn)) * (1 - facing), warm = hue(glowOf(5000 * Math.min(40, Math.exp(push * 0.72)))), bright = ahead ** 0.6 * 1.15, glare = ember[3] ** 1.7 * 16, crowded = su.uSwarm.value > 0 ? 1 - smooth(1, 3, push) : 0
+    const [ahead, rest] = lightAt(push), facing = smooth(0.80, 0.97, Math.cos(turn)), side = smooth(-0.92, 0.3, Math.cos(turn)) * (1 - facing), warm = hue(glowOf(5000 * Math.min(40, Math.exp(push * 0.72)))), bright = ahead ** 0.6 * 1.15, glare = ember[3] ** 2.4 * 16, crowded = su.uSwarm.value > 0 ? 1 - smooth(1, 3, push) : 0
     c.light.uKnot.value.set(...warm).multiplyScalar(bright * facing).addScaledVector(new T.Vector3(ember[0], ember[1], ember[2]), glare * facing)
     if (body) c.light.uKnot.value.addScaledVector(body === 'earth' ? new T.Vector3(0.62, 0.86, 1.25) : this.body.u.uHue.value, shine * (body === 'earth' ? 0.9 : 1.1)); if (crowded) c.light.uKnot.value.addScaledVector(new T.Vector3(1.2, 0.95, 0.7), crowded * facing * 0.5)
     c.light.uAll.value.set(0.9, 0.97, 1.12).multiplyScalar(rest ** 0.6 * 0.20).add(new T.Vector3(...warm).multiplyScalar(bright * side * 0.35)).add(new T.Vector3(ember[0], ember[1], ember[2]).multiplyScalar(glare * side * 0.3)); c.light.uLamps.value.setScalar(1.7); this.stage.exposure = 1.35
@@ -182,7 +182,7 @@ export class Theatre {
     const l = this.live, { stage } = this, long = y.lanes.long
     // A new speed starts the measurement over.
     if (Math.abs(this.aimed - l.push) > 1e-4) { this.aimed = l.push; this.again() }
-    if (l.still) y.run = mode === 'lamp' ? long : 455; else if (stage.fade > 0.6) y.run = mode === 'lamp' ? Math.min(long, y.run + delta * long / 4) : y.run + delta * (this.narrow ? 48 : 56)
+    if (l.still) y.run = mode === 'lamp' ? long : 455; else if (stage.fade > 0.6 && stage.keep < 0.4) y.run = mode === 'lamp' ? Math.min(long, y.run + delta * long / 4) : y.run + delta * (this.narrow ? 48 : 56)
     y.frame(mode, this.wide, this.tall, stage.gl.getPixelRatio(), this.narrow, l.push, l.still, delta); stage.exposure = 1.25
     film({ view: y.view, live: l, stage, yard: y, delta })
     const { gl } = stage; gl.setRenderTarget(stage.light); gl.setClearColor(0, 1); gl.clear(); gl.render(y.scene, y.view.camera)
@@ -192,7 +192,7 @@ export class Theatre {
   private label(y: Yard, mode: 'lamp' | 'clock') {
     const put = (id: string, x: number, at: number, wide?: number, value?: string) => {
       const el = this.marks.get(id); if (!el) return
-      el.style.transform = `translate(${x.toFixed(1)}px, ${at.toFixed(1)}px)`; el.style.visibility = this.stage.fade > 0.3 ? 'visible' : 'hidden'; if (wide !== undefined) el.style.width = `${Math.max(0, wide).toFixed(1)}px`
+      el.style.transform = `translate(${x.toFixed(1)}px, ${at.toFixed(1)}px)`; el.style.visibility = this.stage.fade > 0.3 && this.stage.keep < 0.6 ? 'visible' : 'hidden'; if (wide !== undefined) el.style.width = `${Math.max(0, wide).toFixed(1)}px`
       if (value !== undefined) { const b = el.querySelector('[data-value]'); if (b && b.textContent !== value) b.textContent = value }
     }, { ship, mark, split } = y.lanes, r = y.reading, count = (v: number) => v >= 9.95 || v === 0 ? String(Math.round(v)) : v >= 0.995 ? v.toFixed(1) : v.toFixed(2)
     if (mode === 'lamp') {
