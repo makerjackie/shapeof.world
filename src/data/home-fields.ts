@@ -25,7 +25,7 @@ export const homeFields: readonly HomeField[] = [
   },
   {
     id: 'life', categoryId: 'life-body', title: { zh: '生命', en: 'Life' },
-    worldIds: ['brain-writing', 'cell-machines', 'eye', 'pond-drop', 'human-atlas'],
+    worldIds: ['cell-division', 'brain-writing', 'eye', 'pond-drop', 'human-atlas'],
   },
   {
     id: 'ai', categoryId: 'ai-ml', title: { zh: '人工智能', en: 'Artificial intelligence' },

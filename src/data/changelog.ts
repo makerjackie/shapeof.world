@@ -24,6 +24,24 @@ export type ChangelogRelease = {
 
 export const changelogReleases: readonly ChangelogRelease[] = [
   {
+    id: '2026-12-25-how-a-cell-splits',
+    date: '2026-12-25',
+    title: '新世界：细胞怎么把自己分成两个？',
+    titleEn: 'New world: how does a cell split itself in two?',
+    body: '拖动时间，看 46 条染色体排好队、一起松手，一个细胞变成两个。也可以亲手当绳子，把最后一条从两头拉紧；不等它硬分，再数数两边各剩几条。',
+    bodyEn: 'Drag through time and watch 46 chromosomes line up, let go together, and one cell become two. Be the rope and pull the last one tight from both ends, or split without waiting and count what each side gets.',
+    worldIds: ['cell-division'],
+  },
+  {
+    id: '2026-12-25-wifi-ripples-outward',
+    date: '2026-12-25',
+    title: 'Wi-Fi 的波纹，现在往外跑了',
+    titleEn: 'Wi-Fi ripples now run outward',
+    body: '「如果你能看见 Wi-Fi」里，亮纹的方向原来画反了，看着像往路由器里收。现在它们从路由器往外跑，和真的一样。',
+    bodyEn: 'In If you could see Wi-Fi, the bright ripples were drawn moving the wrong way, into the router. They now travel outward, as real waves do.',
+    worldIds: ['radio-spectrum'],
+  },
+  {
     id: '2026-12-25-writing-by-thinking',
     date: '2026-12-25',
     title: '新世界：光靠想，能写字吗？',

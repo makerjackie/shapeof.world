@@ -1755,8 +1755,37 @@
     "posterPosition": "62% 50%"
   },
   {
-    "id": "earthquake",
+    "id": "cell-division",
     "index": "61",
+    "poster": "/assets/posters/cell-division.webp",
+    "posterMobile": "/assets/posters/mobile/cell-division.webp",
+    "posterDesktop": "/assets/posters/desktop/cell-division.webp",
+    "title": "细胞怎么把自己分成两个？",
+    "posterTitle": "细胞怎么把自己分成两个？",
+    "posterHook": "拉染色体的绳子看不见路，只能一遍遍乱抓。你来当一回绳子。",
+    "question": "一个细胞，怎么把 46 条染色体分得一条不差？",
+    "topicLabel": "细胞",
+    "translations": {
+      "en": {
+        "title": "How does a cell split itself in two?",
+        "posterTitle": "How does a cell split itself in two?",
+        "posterHook": "The ropes that pull chromosomes cannot see. They grab at random until it is right. Be the rope.",
+        "question": "How does one cell share out 46 chromosomes without a mistake?",
+        "topicLabel": "Cells"
+      }
+    },
+    "primaryCategoryId": "life-body",
+    "renderer": "cell-division",
+    "runtime": "scene-3d",
+    "difficulty": "intro",
+    "duration": 240,
+    "evidence": "modeled",
+    "accent": "#ffb468",
+    "posterPosition": "50% 50%"
+  },
+  {
+    "id": "earthquake",
+    "index": "62",
     "poster": "/assets/posters/earthquake.webp",
     "posterMobile": "/assets/posters/mobile/earthquake.webp",
     "posterDesktop": "/assets/posters/desktop/earthquake.webp",
@@ -1785,7 +1814,7 @@
   },
   {
     "id": "ev-battery",
-    "index": "62",
+    "index": "63",
     "poster": "/assets/posters/ev-battery.webp",
     "posterMobile": "/assets/posters/mobile/ev-battery.webp",
     "posterDesktop": "/assets/posters/desktop/ev-battery.webp",
@@ -1814,7 +1843,7 @@
   },
   {
     "id": "flight",
-    "index": "63",
+    "index": "64",
     "poster": "/assets/posters/flight.webp",
     "posterMobile": "/assets/posters/mobile/flight.webp",
     "posterDesktop": "/assets/posters/desktop/flight.webp",

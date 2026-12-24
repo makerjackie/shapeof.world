@@ -2,7 +2,7 @@ import type { WorldExperience } from '../../types'
 
 export default {
   id: 'cell-division',
-  publication: 'making',
+  publication: 'public',
   title: '细胞怎么把自己分成两个？',
   poster: '/assets/posters/cell-division.webp',
   posterMobile: '/assets/posters/mobile/cell-division.webp',
