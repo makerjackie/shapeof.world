@@ -48,7 +48,7 @@ export function CellDivision({ controls }: { controls: ExperienceControls }) {
     look(old => {
       const next: Seen = { ...old, ready: t.ready, empty: t.life ? t.life.waiting(secondAt(live.current.at)) : 0 }
       if (r) Object.assign(next, { phase: r.phase, left: r.left, waited: Math.max(0, Math.floor(r.waited / 60)), news: r.news, fresh: r.cell.time - r.newsAt < 170, skipped: r.skipped, alone: r.alone })
-      if (sides && t.life) { next.a = sides.filter(s => s < 0).length; next.b = 92 - next.a; next.odd = [...new Set(t.life.chains.filter((_, i) => sides[i] === sides[i ^ 1]).map(c => chromosomes[c.chromosome].name))].join('、') }
+      if (sides && t.life) { next.a = sides.filter(s => s < 0).length; next.b = 92 - next.a; const { chains } = t.life, names = [...new Set(chromosomes.map(c => c.name))]; next.odd = names.filter((_, kind) => chains.filter((c, i) => c.kind === kind && sides[i] < 0).length !== 2).join('、') }
       return (Object.keys(next) as (keyof Seen)[]).every(k => next[k] === old[k]) ? old : next
     })
     setSpots(old => { if (!t.labels.length) return old.length ? [] : old; const next = t.labels.map(l => ({ id: `${l.side}${l.name}`, name: l.name, x: Math.round(l.sx), y: Math.round(l.sy), odd: l.count !== 2 })); return old.length === next.length && old.every((o, i) => o.id === next[i].id && o.x === next[i].x && o.y === next[i].y && o.odd === next[i].odd) ? old : next })
@@ -111,7 +111,7 @@ export function CellDivision({ controls }: { controls: ExperienceControls }) {
                   : fresh && news === 'tight' && left > 0 ? { title: '拉紧了，它会自己挪到中间', text: '两头对着拉，哪头的绳子长，哪头就更使劲。' }
                     : ui.loose === 1 ? { title: '45 条都好了，就等这一条', text: '从亮着的一头拖出绳子，去碰红钩子。它有两份，一头各拉一份。' }
                       : { title: all ? '46 条，全归你' : '这回散了 5 条', text: '从两头拖出绳子，去碰红钩子。一笔可以连着抓好几条。' }
-    const text = (s: string) => tx(s).replace('{a}', String(a)).replace('{b}', String(b)).replace('{odd}', odd).replace('{n}', String(waited))
+    const text = (s: string) => tx(s).replace('{a}', String(a)).replace('{b}', String(b)).replace('{odd}', odd.replaceAll('、', tx('、'))).replace('{n}', String(waited))
     return (
       <>
         <WorldTitle title={text(say.title)} text={text(say.text)}>
@@ -130,7 +130,7 @@ export function CellDivision({ controls }: { controls: ExperienceControls }) {
     const say: Say = !two ? { title: '46 条，两两成对', text: '一半来自妈妈，一半来自爸爸。每条都已经抄好了第二份，在腰上粘着，所以看着像个 X。' }
       : off ? { title: seen.a === seen.b ? '都是 46 条，却分错了' : '左边 {a} 条，右边 {b} 条', text: '错的是 {odd} 号。同样的事要是出在卵子或精子形成时，又正好是 21 号，孩子就会多一条 21 号染色体，这就是唐氏综合征。' }
         : { title: '左右两边，一模一样', text: '从最长的 1 号到最短的 21 号，各两条，外加两条 X。两米长的 DNA，一边一份。' }
-    const text = (s: string) => tx(s).replace('{a}', String(seen.a)).replace('{b}', String(seen.b)).replace('{odd}', seen.odd)
+    const text = (s: string) => tx(s).replace('{a}', String(seen.a)).replace('{b}', String(seen.b)).replace('{odd}', seen.odd.replaceAll('、', tx('、')))
     return (
       <>
         <WorldTitle title={text(say.title)} text={text(say.text)}>{off ? <Action primary icon={ArrowCounterClockwise} onClick={() => again(1)}>{tx('重来，这次等它')}</Action> : null}</WorldTitle>

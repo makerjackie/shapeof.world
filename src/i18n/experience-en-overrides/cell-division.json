@@ -65,6 +65,7 @@
   "你等的那一下，每个细胞都会等。只要还有一条没抓牢，它就不分。": "Every cell waits the way you just did. While one chromosome is not held properly, it does not split.",
   "全抓齐了，用了 {n} 分钟": "All caught, in {n} minutes",
   "录像里的那个细胞用了 16 分钟。它有几千根绳子，可没有一根看得见。": "The cell in the recording took 16 minutes. It has thousands of ropes, and not one of them can see.",
+  "、": ", ",
   "都是 46 条，却分错了": "46 each, and still wrong",
   "左边 {a} 条，右边 {b} 条": "{a} on the left, {b} on the right",
   "两份都被带到了同一边：{odd} 号。这样的细胞大多就此停住，或者死掉。健康的细胞大约分一百次才错一次。": "Both copies went to the same side: number {odd}. Most cells like this stop dividing or die. Healthy cells make such a mistake about once in a hundred divisions.",
