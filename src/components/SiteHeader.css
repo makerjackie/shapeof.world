@@ -183,3 +183,14 @@
   color: rgba(244, 240, 232, 0.78);
 }
 .site-community-contact .wechat-id { color: #f4f0e8; }
+
+/* Phones: the mark and the music link are as easy to hit as the buttons beside them. */
+@media (max-width: 600px) {
+  .site-header .wordmark {
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+    margin-left: -8px;
+  }
+  .site-header .site-nav > .site-header-music { padding-inline: 8px; }
+}

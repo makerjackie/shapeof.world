@@ -33,3 +33,7 @@
     padding: 28px 20px 96px;
   }
 }
+
+/* The count that used to sit between the two is for screen readers only. */
+.making-page .failures-search { margin-bottom: 28px; }
+.making-page .work-card-label { white-space: normal; }

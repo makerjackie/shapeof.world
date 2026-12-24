@@ -25,11 +25,11 @@ const routeSeo: Record<LocalizedSeoRoute, Record<Locale, SeoCopy>> = {
   home: {
     zh: {
       title: '世界的形状 — 看见世界如何运行',
-      description: '看见世界如何运行：改变参数，观察结果，亲手理解宇宙、生命、数学、AI 与人类世界背后的规律。',
+      description: '能亲手玩的 3D 科普：钻进黑洞、剖开心脏、飞进台风眼、走进清明上河图。免费，手机和电脑打开就能玩。',
     },
     en: {
       title: 'Shape of the World — See how the world works',
-      description: 'See how the world works: change parameters, observe results, and explore the rules behind space, life, mathematics, AI, and engineering.',
+      description: 'Interactive 3D science you can play with: fall toward a black hole, open a beating heart, fly into the eye of a typhoon. Free, on any phone or computer.',
     },
   },
   worlds: {
@@ -54,12 +54,12 @@ const routeSeo: Record<LocalizedSeoRoute, Record<Locale, SeoCopy>> = {
   },
   routes: {
     zh: {
-      title: '策展路线 — 世界的形状',
-      description: '把几个世界串成一条路线，从一个问题一路探索下去。',
+      title: '系列探索 — 世界的形状',
+      description: '把几个世界按顺序串起来，从一个问题走到下一个：太阳系、画里的世界、自然地理。',
     },
     en: {
-      title: 'Curated routes — Shape of the World',
-      description: 'A few worlds, in order, from one question to the next.',
+      title: 'Series — Shape of the World',
+      description: 'A few worlds, in order, from one question to the next: the solar system, inside paintings, physical geography.',
     },
   },
   about: {

@@ -25,6 +25,7 @@ import { getRequest } from '@tanstack/react-start/server'
 import { AtlasProvider } from '~/state/atlas'
 import appCss from '~/styles/app.css?url'
 import shellOverridesCss from '~/styles/shell-overrides.css?url'
+import { getLocalizedSeo } from '~/i18n/seo'
 import { seo } from '~/utils/seo'
 
 const permissionsPolicy = Object.entries({
@@ -89,7 +90,7 @@ const setDocumentCachePolicy = createServerFn({ method: 'GET' })
   // First-time video visitors have no locale cookie. Caching that HTML at the
   // edge is the cheapest TTFB cut for the traffic that currently bounces.
   // The cache key carries the build, so a release never meets an older page.
-  setResponseHeader('cache-control', 'public, s-maxage=3600, stale-while-revalidate=86400')
+  setResponseHeader('cache-control', 'public, max-age=0, s-maxage=3600, stale-while-revalidate=86400')
   setResponseHeader('vary', 'Cookie')
 })
 
@@ -125,10 +126,7 @@ export const Route = createRootRoute({
         content: 'width=device-width, initial-scale=1, viewport-fit=cover',
       },
       ...seo({
-        title: chinese ? '世界的形状 — 看见世界如何运行' : 'Shape of the World — See how the world works',
-        description: chinese
-          ? '看见世界如何运行：改变参数，观察结果，亲手理解宇宙、生命、数学、AI 与人类世界背后的规律。'
-          : 'See how the world works: change a parameter, observe the result, and explore the rules behind space, life, mathematics, AI, and engineering.',
+        ...getLocalizedSeo('home', locale),
         keywords: chinese
           ? '互动知识, 数据可视化, 3D 科学, 实时地球, 世界探索'
           : 'interactive learning, data visualization, 3D science, live Earth, world exploration',
@@ -139,7 +137,7 @@ export const Route = createRootRoute({
         locale,
         url: localizedPublicUrl('https://shapeof.world/', locale),
       }),
-      { name: 'theme-color', content: '#f2ede2' },
+      { name: 'theme-color', content: '#07090b' },
       { httpEquiv: 'content-language', content: chinese ? 'zh-CN' : 'en' },
       { name: 'application-name', content: 'Shape of the World' },
       { name: 'apple-mobile-web-app-capable', content: 'yes' },

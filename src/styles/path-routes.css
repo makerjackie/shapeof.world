@@ -18,7 +18,7 @@
 }
 
 .path-routes-back {
-  margin: 0 0 18px;
+  margin: -12px 0 6px;
   font-family: var(--home-font-ui, inherit);
   font-size: var(--home-type-support, 14px);
 }
@@ -26,6 +26,7 @@
 .path-routes-back a {
   display: inline-flex;
   align-items: center;
+  min-height: 44px;
   gap: 8px;
   color: var(--home-muted, #8f8a82);
   text-decoration: none;
