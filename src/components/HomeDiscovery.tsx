@@ -67,9 +67,8 @@ export function HomeDiscovery({ shelf, films }: { shelf: HomeShelfArtifact; film
   const [recentSince, setRecentSince] = useState<string>()
   useEffect(() => setRecentSince(new Date(Date.now() - 30 * 86_400_000).toISOString().slice(0, 10)), [])
   // The newest few only: a label on every card says nothing.
-  const newest = useMemo(() => new Set(homeFields.flatMap((field) => field.worldIds)
-    .filter((id) => recentSince && (shelf.addedOn[id] ?? '') >= recentSince)
-    .sort((a, b) => shelf.addedOn[b]!.localeCompare(shelf.addedOn[a]!)).slice(0, 6)), [recentSince, shelf.addedOn])
+  const newest = useMemo(() => new Set(Object.entries(shelf.addedOn)
+    .filter(([, date]) => recentSince && date >= recentSince).slice(0, 6).map(([id]) => id)), [recentSince, shelf.addedOn])
   const isNew = (id: string) => newest.has(id)
 
   const visitRandomWorld = async () => {

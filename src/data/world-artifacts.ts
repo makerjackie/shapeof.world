@@ -91,6 +91,7 @@ export type HomeBootstrapArtifact = {
 /** Only the worlds the home page shows, so the page itself stays small. */
 export type HomeShelfArtifact = {
   worlds: ReadonlyArray<WorldSummary>
+  /** When each world first appeared, newest first. */
   addedOn: Readonly<Record<string, string>>
 }
 
