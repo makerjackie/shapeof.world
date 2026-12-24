@@ -278,3 +278,11 @@ Future motion and Oort Cloud distribution are explicitly schematic.
 - NBS: [2020 census Communiqué No. 3](https://www.stats.gov.cn/sj/zxfb/202302/t20230203_1901083.html), observation at midnight 2020-11-01; original charts use published factual counts, not copied artwork. The 31 provincial units exclude the separately listed active-service personnel row. No provincial density is invented without matching area. The [2020 migrant-worker survey](https://www.stats.gov.cn/sj/zxfb/202302/t20230203_1901074.html) is a separate employment-group statistic.
 - UNESCO Hoh Xil and NCERT population geography support original, limited factual explanations; no source maps, figures, photographs or textbook pages are copied. Local high-altitude context is not numerical attribution of provincial population.
 - The two spatial districts are entirely fictional, each with 100 km² and 10,000 people. They demonstrate different internal patterns at the same mean. There is no real geographic basemap, outline or locator in this classroom; real-world distribution/map-reading goals remain outside its current coverage. Runtime data, hashes and source references: [SOURCES.json](src/components/experiences/worlds/population-distribution-lab/SOURCES.json).
+
+## Why can’t you catch light?
+
+Star positions, magnitudes and temperatures come from the [Yale Bright Star Catalog, 5th edition](http://tdc-www.harvard.edu/catalogs/bsc5.html)
+and the [SAO Star Catalog at NASA HEASARC](https://heasarc.gsfc.nasa.gov/w3browse/star-catalog/sao.html), down to magnitude 8.
+The Milky Way is NASA SVS 4851, Deep Star Maps 2020 (public domain; credit NASA/Goddard Space Flight Center Scientific Visualization Studio, Gaia DR2: ESA/Gaia/DPAC).
+The ship, the cabin and everything in it are original. Formulas, numbers and what is only a stand-in are listed in
+`src/components/experiences/worlds/light-speed/SOURCE.md`.

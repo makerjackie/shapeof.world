@@ -29,7 +29,7 @@ export class Cabin {
     const [corners, count, vb, ib] = new Uint32Array(data.slice(0, 16)), at = new Uint8Array(corners * 8), index = new Uint8Array(count * 4)
     MeshoptDecoder.decodeVertexBuffer(at, corners, 8, new Uint8Array(data, 16, vb)); MeshoptDecoder.decodeIndexBuffer(index, count, 4, new Uint8Array(data, 16 + vb, ib))
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.InterleavedBufferAttribute(new T.InterleavedBuffer(new Uint16Array(at.buffer), 4), 3, 0, true)); g.setIndex(new T.BufferAttribute(new Uint32Array(index.buffer), 1))
-    const m = new T.ShaderMaterial({ uniforms: this.light, side: T.DoubleSide, vertexShader: 'varying vec3 vP; void main() { vP = position * 4. - 2.; gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.); }', fragmentShader: `varying vec3 vP;${cabinGlsl} void main() { gl_FragColor = vec4(cabinAt(normalize(vP)), 1.); }` })
+    const m = new T.ShaderMaterial({ uniforms: this.light, side: T.DoubleSide, vertexShader: 'varying vec3 vP; void main() { vP = position * 4. - 2.; gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.); }', fragmentShader: `varying vec3 vP;${cabinGlsl} void main() { vec3 d = normalize(vP); float near = 1. - .92 * smoothstep(.47, .72, -d.y / length(d.xz)); gl_FragColor = vec4(cabinAt(d) * near, 1.); }` })
     const mesh = new T.Mesh(g, m); mesh.frustumCulled = false; this.group.add(mesh); this.group.visible = this.here = true; this.done.push(() => { g.dispose(); m.dispose() })
   }
   dispose() { this.done.forEach(d => d()); this.textures.forEach(t => t.dispose()); this.ship.dispose(); this.earth.dispose(); this.plant.dispose(); this.screen.dispose(); this.lever.dispose(); this.home.dispose() }

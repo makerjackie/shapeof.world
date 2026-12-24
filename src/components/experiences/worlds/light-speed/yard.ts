@@ -41,24 +41,26 @@ export class Yard {
   /** Draws one moment. `kind` lamp: two strips; clock: one picture, measured by the marks. */
   frame(kind: 'lamp' | 'clock', wide: number, tall: number, ratio: number, narrow: boolean, target: number, still: boolean, delta: number) {
     this.push = still ? target : damp(this.push, target, 5, delta); if (Math.abs(this.push - target) < 0.002) this.push = target
-    const push = this.push, b = betaOf(push), g = gammaOf(push), v = this.view, [top, low] = this.scenes, height = tall * ratio; v.slope = narrow ? 0.75 : 0.5; v.aspect = wide / tall; v.shift.set(0, 0)
+    const push = this.push, b = betaOf(push), g = gammaOf(push), v = this.view, [top, low] = this.scenes, height = tall * ratio, short = tall < 510 && wide > tall; v.slope = narrow ? 0.75 : 0.5; v.aspect = wide / tall; v.shift.set(0, 0)
     for (const s of this.scenes) s.size(wide, tall); for (const s of this.skies) s.u.uPixel.value = ratio
     low.group.visible = this.skies[1].sky.group.visible = kind === 'lamp'
     const calm = new T.Vector3(0.62, 0.66, 0.72), none = new T.Vector3(0.10, 0.12, 0.16), l = this.lanes, r = this.reading
     if (kind === 'lamp') {
-      const split = l.split = Math.round(tall * (narrow ? 0.625 : 0.60)), long = l.long = narrow ? 150 : 300, x = wide * (narrow ? 0.44 : 0.33), scale = (wide * (narrow ? 0.91 : 0.92) - x) / long
-      l.ship = { scale, x, y: tall * (narrow ? 0.545 : 0.475) }; l.mark = { scale, x, y: tall * (narrow ? 0.725 : 0.725) }
+      // Where things go: a wide screen, a tall phone, a phone on its side.
+      const at = short ? { split: 0.515, nose: 0.52, end: 0.95, top: 0.36, low: 0.655 } : narrow ? { split: 0.625, nose: 0.44, end: 0.91, top: 0.545, low: 0.725 } : { split: 0.60, nose: 0.33, end: 0.92, top: 0.475, low: 0.725 }
+      const split = l.split = Math.round(tall * at.split), long = l.long = narrow ? 150 : 300, x = wide * at.nose, scale = (wide * at.end - x) / long
+      l.ship = { scale, x, y: tall * at.top }; l.mark = { scale, x, y: tall * at.low }
       this.side(0, push, 0.12, [height - split * ratio, 1e5]); this.side(1, 0, 0.12, [0, height - split * ratio])
-      const t = this.run, far = Math.max(0, t), lit = (at: number, front: number) => at > 0 && at < front ? 2.2 * Math.exp(-(front - at) / 28) : 0, ends = [-x / scale, (wide - x) / scale] as const, blue = new T.Vector3(0.55, 0.78, 1.3)
+      const t = this.run, far = Math.max(0, t), lit = (spot: number, front: number) => spot > 0 && spot < front ? 2.2 * Math.exp(-(front - spot) / 28) : 0, ends = [-x / scale, (wide - x) / scale] as const, blue = new T.Vector3(0.55, 0.78, 1.3)
       // On board: the ship is at rest, the marks stream past, closer together.
       top.light(blue.clone().multiplyScalar(0.12 + 0.5 * clamp(push / 2.6)), calm.clone().multiplyScalar(0.55 * Math.exp(-push * 0.35) + 0.12)); top.putShip(l.ship, 0, 1); const gap = 100 / g; top.putMarks(l.ship, -((b * t) % gap), gap, g, ends[0], ends[1], at => lit(at, far)); top.putFlash(l.ship, LAMP - NOSE, t > 0 ? far + 3 : -1, BEAM, 1); top.putClocks(l.ship, 0, 0, 0, 1, 0, 0)
       // By the road: the marks are at rest, the ship comes by, shortened, right behind its own light.
       low.light(none, calm); low.putShip(l.mark, b * t, g); low.putMarks(l.mark, 0, 100, 1, ends[0], ends[1], at => lit(at, far)); low.putFlash(l.mark, 0, t > 0 ? far : -1, BEAM * Math.exp(-push), 1); low.putClocks(l.mark, 0, 0, 0, 1, 0, 0)
       r.light = far; r.ship = far; r.mark = far * (1 - b)
     } else {
-      const x = wide * (narrow ? 0.66 : 0.64), scale = narrow ? 5 : Math.min(8.4, tall * 0.0088); l.ship = { scale, x, y: tall * (narrow ? 0.60 : 0.505) }; l.mark = { scale, x, y: tall * (narrow ? 0.765 : 0.735) }; l.split = 0
+      const x = wide * (narrow ? 0.66 : 0.64), scale = narrow ? 5 : Math.min(8.4, tall * 0.0088); l.ship = { scale, x, y: tall * (narrow ? 0.612 : short ? 0.40 : 0.505) }; l.mark = { scale, x, y: tall * (narrow ? 0.768 : short ? 0.645 : 0.735) }; l.split = 0
       this.side(0, 0, 0.12, [0, 1e5]); const t = this.run, gap = narrow ? 34 : 38, ends = [-x / scale, (wide - x) / scale] as const, size = 0.72
-      top.light(none, calm); top.putShip(l.ship, 0, g, CLOCK); top.putFlash(l.ship, 0, -1, 0, 0); top.putMarks(l.ship, -((b * t) % gap), gap, 1, ends[0] - 4, ends[1] + 4, () => 0, (l.ship.y - l.mark.y) / scale, size); top.putClocks(l.ship, 0, t, b, g, x / scale, 1)
+      top.light(none, calm); top.putShip(l.ship, 0, g, CLOCK); top.putFlash(l.ship, 0, -1, 0, 0); top.putMarks(l.ship, -((b * t) % gap), gap, 1, ends[0] - 4, ends[1] + 4, () => 0, (l.ship.y - l.mark.y) / scale, size); top.putClocks(l.ship, 0, t, b, g, (short ? x - 270 : x) / scale, 1)
       r.light = t; r.ticks.mark = Math.floor(t / (2 * MIRRORS)); r.ticks.ship = Math.floor(t / (2 * MIRRORS * g))
     }
   }

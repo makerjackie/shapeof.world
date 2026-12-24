@@ -31,7 +31,7 @@ export const worldKeywords: Readonly<Record<string, string>> = {
   'ink-landscape': '水墨 山水画 中国画 国画 宋代 绘画 艺术 美术 名画 | ink wash Chinese painting landscape Song dynasty art',
   'kakeya-needle': '几何 面积 挂谷问题 挂谷猜想 数学 王虹 | geometry area Kakeya conjecture math mathematics',
   'last-day': '恐龙 灭绝 小行星 陨石 撞击 白垩纪 海啸 地震 火山 古生物 地质 | dinosaur dinosaurs extinction asteroid meteor impact Cretaceous tsunami earthquake volcano paleontology geology',
-  'light-speed': '光速 相对论 狭义相对论 爱因斯坦 时间变慢 时间膨胀 飞船 物理 高中物理 | speed of light relativity special relativity Einstein time dilation spaceship physics',
+  'light-speed': '光速 相对论 狭义相对论 爱因斯坦 时间变慢 时间膨胀 飞船 光行差 多普勒 双生子 银河系中心 比邻星 仙女座 物理 高中物理 | speed of light relativity special relativity Einstein time dilation twin paradox aberration Doppler relativistic rocket Proxima Andromeda spaceship physics',
   'mandelbrot-zoom': '分形 曼德博 曼德勃罗 无限放大 复数 数学 数学之美 | fractal Mandelbrot infinite zoom complex numbers math',
   'moon-pixel': '太阳系 月亮 月球 行星 太阳 宇宙 距离 比例 光年 冥王星 | solar system moon planets sun universe distance scale light year Pluto',
   'moon-voyage': '月亮 月球 登月 阿波罗 阿波罗11号 阿姆斯特朗 火箭 土星五号 登月舱 飞船 航天 宇航员 燃料 分级 轨道 引力 高中物理 | moon lunar landing Apollo 11 Armstrong Aldrin Saturn V rocket lunar module spacecraft astronaut fuel staging orbit gravity NASA',

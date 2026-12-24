@@ -9,6 +9,7 @@
 .wk:has(.ls-stage) .wk-title:not(.is-opening)::before { content: ''; position: absolute; inset: -46px -64px -44px -60px; z-index: -1; background: radial-gradient(closest-side, rgba(2, 5, 11, .56), rgba(2, 5, 11, .36) 58%, transparent); }
 
 .wk:has(.ls-stage) .wk-title.is-opening p { max-width: 390px; }
+.wk:has(.ls-stage):lang(zh) .wk-title.is-opening p { max-width: 21em; }
 
 .ls-facts { display: flex; flex-wrap: wrap; gap: 8px 26px; margin: 0; width: 100%; font-variant-numeric: tabular-nums; }
 .ls-facts dt { color: var(--wk-soft); font-size: 12px; line-height: 1.5; }
@@ -30,3 +31,11 @@
   .ls-mark { font-size: 13px; }
   .ls-mark.is-tick b { display: inline; margin-left: 8px; font-size: 22px; line-height: 24px; }
 }
+@container (max-height: 510px) and (orientation: landscape) {
+  .ls-facts { gap: 4px 14px; }
+  .ls-facts dd { min-width: 44px; font-size: 17px; }
+  .ls-mark { font-size: 12px; }
+  .ls-mark.is-gap b { font-size: 16px; }
+  .ls-mark.is-tick b { display: inline; margin-left: 6px; font-size: 18px; line-height: 20px; }
+}
+.wk:has(.ls-stage) .wk-explain section { margin-top: 16px; }

@@ -33,7 +33,7 @@ English pages add /en before the path, for example /en/tiangong. Pages may be qu
 - [如果飞进水墨，留白里有什么？ / What lies in the empty space of an ink landscape?](https://shapeof.world/ink-landscape): Sweep over a fishing boat, through bridges and village lanes, then rise into the mountains and look back over Songxi.
 - [一根针掉头，最少需要多大地方？ / How little room does a needle need to turn around?](https://shapeof.world/kakeya-needle): Turning on the spot takes space. Could moving the needle as it turns use less area?
 - [恐龙灭绝那一天 / The day the dinosaurs died](https://shapeof.world/last-day): Start one minute before the asteroid lands: a mountain rises in the crater, rock falls worldwide, then almost two years of darkness.
-- [为什么追不上光？ / Why can’t you catch light?](https://shapeof.world/light-speed): The ship gets faster. Its measured speed of light stays the same.
+- [为什么追不上光？ / Why can’t you catch light?](https://shapeof.world/light-speed): You ride a ship at 99% of light speed and the whole sky crowds ahead. Turn on the headlight: its beam still leaves you at light speed.
 - [分形里，还有分形 / Fractals within fractals](https://shapeof.world/mandelbrot-zoom): Follow the edge between black and color. Tiny tendrils unfold into whole new valleys.
 - [如果月球只有一个像素？ / What if the moon only has one pixel?](https://shapeof.world/moon-pixel): Moon = 1 pixel, same scale for all celestial bodies. Scroll right through 1.36 million pixels, through a solar system of almost nothing.
 - [去月球，一路扔 / To the Moon, piece by piece](https://shapeof.world/moon-voyage): Ride Apollo 11 from ignition to touchdown. The last few hundred metres are yours to fly.

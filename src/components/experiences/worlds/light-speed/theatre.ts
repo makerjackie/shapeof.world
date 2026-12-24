@@ -93,6 +93,7 @@ export class Theatre {
   }
   name(words: Words) { this.words = words; this.cabin.ship.print(words.ship); this.cabin.earth.print(words.earth); this.cabin.screen.print(words.behind, words.sun, words.galaxy) }
   get narrow() { return this.wide < 720 || this.wide / this.tall < 0.9 }
+  get short() { return this.tall < 510 && this.wide > this.tall }
   get ready() { return this.sky.stars.visible && (this.live.mode === 'fly' || this.live.mode === 'far' ? this.cabin.here : !!this.yard?.here) }
   /** The light has run its course and both people have their answer. */
   get settled() { return !!this.yard && this.yard.run >= this.yard.lanes.long }
@@ -173,7 +174,7 @@ export class Theatre {
     // The sky behind, for the small screen.
     const b = this.back; b.look(new T.Vector3(0, 0, 1), new T.Vector3(0, 1, 0)); b.slope = 0.62; b.aspect = this.behind.width / this.behind.height; aim(this.eye, b); su.uPixel.value = this.behind.width / 260; su.uGain.value = 1.5; su.uCrowd.value = 6.2; su.uGlass.value = 0
     c.group.visible = false; gl.setRenderTarget(this.behind); stars.setDrawRange(0, 5600); gl.render(this.scene, v.camera); c.group.visible = c.here
-    aim(this.eye, v); su.uPixel.value = this.stage.gl.getPixelRatio(); su.uGain.value = 1; su.uCrowd.value = 9; su.uGlass.value = 0.045; stars.setDrawRange(0, Infinity)
+    aim(this.eye, v); su.uPixel.value = this.stage.gl.getPixelRatio() * clamp(Math.sqrt(this.tall / 1560 / Math.tan(this.lens.fov / 2 * RAD)), 0.55, 1.4); su.uGain.value = 1; su.uCrowd.value = 9; su.uGlass.value = 0.045; stars.setDrawRange(0, Infinity)
     gl.setRenderTarget(this.stage.light); gl.setClearColor(0, 1); gl.clear(); gl.render(this.scene, v.settle()); this.sky.stars.geometry = own
   }
 
@@ -195,9 +196,9 @@ export class Theatre {
       if (value !== undefined) { const b = el.querySelector('[data-value]'); if (b && b.textContent !== value) b.textContent = value }
     }, { ship, mark, split } = y.lanes, r = y.reading, count = (v: number) => v >= 9.95 || v === 0 ? String(Math.round(v)) : v >= 0.995 ? v.toFixed(1) : v.toFixed(2)
     if (mode === 'lamp') {
-      const edge = this.narrow ? 16 : 28, above = this.narrow ? 52 : 74; put('who-ship', edge, ship.y + (this.narrow ? 40 : 84)); put('who-mark', edge, split + (this.narrow ? 8 : 14))
-      put('gap-ship', ship.x, ship.y - above, r.ship * ship.scale, count(r.ship)); put('gap-mark', mark.x + (r.light - r.mark) * mark.scale, mark.y - (this.narrow ? 40 : 60), r.mark * mark.scale, count(r.mark))
-    } else { const side = !this.narrow, x = ship.x + (side ? 28 / gammaOf(y.push) * ship.scale + 84 : 0); put('tick-ship', x, side ? ship.y - 28 : ship.y - 12 * ship.scale - 32, undefined, String(r.ticks.ship)); put('tick-mark', x, mark.y - 10 * ship.scale - (side ? 58 : 26), undefined, String(r.ticks.mark)) }
+      const short = this.short, edge = short ? ship.x - 150 : this.narrow ? 16 : 28, above = this.narrow || short ? 52 : 74; put('who-ship', edge, ship.y + (short ? 28 : this.narrow ? 40 : 84)); put('who-mark', edge, split + (short ? 4 : this.narrow ? 8 : 14))
+      put('gap-ship', ship.x, ship.y - above, r.ship * ship.scale, count(r.ship)); put('gap-mark', mark.x + (r.light - r.mark) * mark.scale, mark.y - (this.narrow || short ? 40 : 60), r.mark * mark.scale, count(r.mark))
+    } else { const side = !this.narrow, x = ship.x + (side ? 28 / gammaOf(y.push) * ship.scale + 84 : 0); put('tick-ship', x, this.short ? ship.y - 12 : side ? ship.y - 28 : ship.y - 12 * ship.scale - 32, undefined, String(r.ticks.ship)); put('tick-mark', x, mark.y - 10 * ship.scale - (side && !this.short ? 58 : 26), undefined, String(r.ticks.mark)) }
   }
 
   private hands() {
