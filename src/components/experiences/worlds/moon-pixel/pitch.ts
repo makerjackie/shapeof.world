@@ -82,9 +82,10 @@ void main() {
   vUp = y; vShade = seed.w; vAt = w; vN = normalize(vec3(-sin(turn), .35, cos(turn))); gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.);
 }`, fragmentShader: /* glsl */`varying float vUp, vShade; varying vec3 vAt, vN; ${HAZE}
 void main() {
-  vec3 leaf = mix(vec3(.030, .105, .030), vec3(.085, .17, .040), vShade) * (.18 + .95 * vUp * vUp);
+  // Seen from above, blades must not be darker than the turf between them.
+  float above = smoothstep(.12, .55, cameraPosition.y); vec3 leaf = mix(vec3(.030, .105, .030), vec3(.085, .17, .040), vShade) * mix(.18 + .95 * vUp * vUp, .85 + .30 * vUp, above);
   vec3 l = vec3(0., .12, 0.) - vAt; float d2 = dot(l, l); vec3 v = normalize(cameraPosition - vAt), n = normalize(vN); l = normalize(l);
-  float lamps = .26 + .20 * abs(dot(n, normalize(vec3(-.5, .75, .3)))), warm = .075 / (d2 + .09), through = pow(clamp(dot(-v, l), 0., 1.), 5.);
+  float lamps = mix(.26, .50, above) + .20 * abs(dot(n, normalize(vec3(-.5, .75, .3)))), warm = .075 / (d2 + .09), through = pow(clamp(dot(-v, l), 0., 1.), 5.);
   // Light from the ball shines through blades that stand between it and the eye.
   vec3 c = leaf * vec3(.80, .95, 1.) * lamps + leaf * vec3(1.5, .80, .28) * (abs(dot(n, l)) * 3.4 + through * 6.) * warm + leaf * vec3(1.5, .85, .35) * through * .55;
   gl_FragColor = vec4(hazed(c, vAt), 1.);

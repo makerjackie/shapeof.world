@@ -82,7 +82,7 @@ export class Road {
       if (speed > 900 && !post) continue
       if (!post) { post = new SignPost(r.sign, r.size!, this.english, this.anisotropy); this.boards.set(r.id, post); scene.add(post.group) }
       const beside = r.id === 'limit' ? 1.05 : r.id === 'farthest' ? (this.frame.tall ? .02 : .30) : 0
-      post.group.position.set(beside, r.id === 'farthest' ? .13 : 0, -away); post.show(this.bare * (1 - smooth(48, 74, away)) * (1 - smooth(.1, .6, this.yaw)) * smooth(.25, 1.7 * r.size! / 2.1, away))
+      post.group.position.set(beside, r.id === 'farthest' ? .13 : 0, -away); post.show(this.bare * (1 - smooth(48, 74, away)) * (1 - smooth(.1, .6, this.yaw)) * smooth(this.frame.tall ? 1.2 * r.size! / 2.1 : .25, (this.frame.tall ? 2.8 : 1.7) * r.size! / 2.1, away))
     }
     // --- the turn of the head at a planet
     const there = ride.route.find(r => r.planet && Math.abs(r.s - s) < 40), radius = there ? BODIES[there.planet!].mean / LIGHT_KM : 1

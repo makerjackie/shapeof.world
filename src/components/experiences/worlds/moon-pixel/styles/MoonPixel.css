@@ -67,6 +67,7 @@
   .mp-tray { flex-wrap: wrap; justify-content: center; width: 93cqw; border-radius: 22px; }
   .wk .mp-tray button { height: 36px; padding: 0 9px; gap: 6px; font-size: 13px; }
   .mp-tray i { width: 14px; height: 14px; }
+  .wk:has(.mp-tray) .wk-tools { bottom: calc(var(--wk-rail) + 168px); }
   .mp-stage[data-mode='gap'] + .mp-marks .mp-mark { width: auto; margin: -8px 0 0; text-align: left; }
   .wk .mp-credit { left: 0; right: 0; bottom: 1px; font-size: 9px; line-height: 13px; text-align: center; }
 }
