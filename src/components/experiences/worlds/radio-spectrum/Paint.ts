@@ -24,7 +24,7 @@ void main() {
   vec3 a = texture(uA, vAt).rgb; if (uMix <= .0005) { o = vec4(a, 1.); return; } if (uMix >= .9995) { o = vec4(texture(uB, vAt).rgb, 1.); return; }
   // The line between two kinds of light: long lazy swings on one side of the scale, a fine shiver on the other.
   float y = vAt.y * uSize.y / uSize.x, swing = exp2(-uShape * 3.4), x = vAt.x + .030 * swing * sin(y * 26. / (swing + .12) + uTime * 2.) + .010 * sin(y * 9. - uTime), line = mix(-.09, 1.09, uMix), d = x - line, px = 1. / uSize.x;
-  float w = smoothstep(px * 1.2, -px * 1.2, d); vec3 b = texture(uB, vAt).rgb, c = mix(a, b, w); float glow = exp(-abs(d) * 46.) * .35 + exp(-pow(d / (px * 1.6), 2.)) * 1.5; vec3 ink = mix(mix(a, b, .5) * 2.5, vec3(1., .94, .84), .55); o = vec4(c + glow * ink, 1.);
+  float w = smoothstep(px * 1.2, -px * 1.2, d); vec3 b = texture(uB, vAt).rgb, c = mix(a, b, w); float glow = exp(-abs(d) * 58.) * .28 + exp(-pow(d / (px * 1.6), 2.)) * 1.5; vec3 ink = mix(mix(a, b, .5) * 2.5, vec3(1., .94, .84), .55); o = vec4(c + glow * ink, 1.);
 }`
 const DOWN = `
 precision highp float; in vec2 vAt; out vec4 o; uniform sampler2D uFrom; uniform vec2 uPx; uniform float uFirst;

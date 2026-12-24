@@ -24,7 +24,7 @@ const OVEN = facts.oven.hole, OVEN_AT = [(OVEN[0] + OVEN[1]) / 2, (OVEN[2] + OVE
 export class Show implements Player {
   id = 'house'; readonly camera = new T.PerspectiveCamera(21, 1, 0.3, 120); mode: Mode = 'eyes'; paint: Paint | null = null; model: Model | null = null; failed = false
   /** Place on the scale, wanted and shown, and how quickly one follows the other. */
-  want = PLACE.wifi; at = PLACE.wifi; rate = 5; time = 0; things: Things = START; show: readonly [number, number] = [1, 0.38]; private shown: [number, number] = [1, 0.38]
+  want = PLACE.wifi; at = PLACE.wifi; rate = 5; time = 0; things: Things = START; show: readonly [number, number] = [1, 0.26]; private shown: [number, number] = [1, 0.26]
   /** The first look: the ordinary house, then the line of light passes. 0…1, or 1 when it is over. */
   intro = 1; phone: [number, number] = [...PHONE_AT.same]; hole = REAL_HOLE; private plate = 0; private gaze: [number, number] = [...PHONE_AT.same]
   /** Turned, brought closer and shifted by hand. */

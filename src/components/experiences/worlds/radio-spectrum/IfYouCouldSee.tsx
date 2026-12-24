@@ -16,7 +16,7 @@ import './styles/radio-spectrum.css'
 
 const BANDS = ['both', 'low', 'high'] as const, DOORS = ['open', 'shut'] as const, YES = ['no', 'yes'] as const
 type Band = (typeof BANDS)[number]
-const SHOW: Record<Band, readonly [number, number]> = { both: [1, 0.38], low: [1.1, 0], high: [0, 1.25] }
+const SHOW: Record<Band, readonly [number, number]> = { both: [1, 0.26], low: [1.1, 0], high: [0, 1.25] }
 const TOUR: readonly Eye[] = EYES, STAY = 4300
 /** What was last done to the waves, for the words beside the picture. */
 type Deed = 'none' | 'moved' | 'door' | 'mirror' | 'tank' | 'box'
@@ -113,8 +113,8 @@ export function IfYouCouldSee({ controls }: { controls: ExperienceControls }) {
   const words = WORDS[eye], [low, high] = seen.here ? seen.here.split('|').map(q => q.split(' ').map(Number)) : [[0, 0], [0, 0]], watts = leak(holeAt(hole)), upstairs = things.router[1] > 2.75, attic = things.router[1] > 5.42
   const story: readonly [string, string, string] = deed === 'box' && things.boxed ? ['铁皮做的弱电箱', '一关进去，全屋都暗了', '金属会把波弹回去。很多人家的路由器就装在这种箱子里，信号差多半不怪路由器。']
     : deed === 'door' && things.door ? ['4 厘米厚的木门', '关上门，几乎没变', '木头对它来说像磨砂玻璃：2.4G 能过去八成多，5G 能过去七成。']
-    : deed === 'mirror' && things.mirror !== null ? ['镜子背后有一层金属', '镜子后面，黑了一条', '镜子照得见你，也照得见 Wi-Fi。拖着它走，看影子跟着转。']
-    : deed === 'tank' ? ['一缸水', '水把光吞掉了', '鱼缸后面拖着一道影子。人也一样：人身上六成是水，挤满人的房间信号会变差。']
+    : deed === 'mirror' && things.mirror !== null ? ['镜子背后有一层金属', '镜子后面，只剩一成', '光被弹了回去，把另一边照得更亮。拖着镜子走，看影子跟着转。']
+    : deed === 'tank' ? ['一缸水', '鱼缸后面，只剩两成', '水把光吞掉了。人也一样：人身上六成是水，挤满人的房间信号会变差。']
     : band === 'low' ? ['2.4G · 波长 12 厘米', '暗一点，但走得远', '15 厘米厚的混凝土楼板，它能过去 7%。楼上还看得见路。']
     : band === 'high' ? ['5G · 波长 6 厘米', '亮在一层，上不了楼', '同一块楼板，它只能过去 1%。振动得越快，混凝土吞得越多。']
     : deed === 'moved' ? attic ? ['阁楼', '越高越好吗？', '光从上往下照，隔着两层楼板，厨房就暗了。放在屋子中间，才照得匀。'] : upstairs ? ['二楼', '这回换楼下变暗', '楼板拦下的比砖墙多得多。放在大家常待的那一层。'] : things.router[0] < 3 ? ['厨房', '冰箱后面有道黑影', '冰箱是一整块铁。把路由器往外挪一挪，影子就换地方。'] : ['客厅', '哪间屋子暗了？', '挪到高一点、空一点的地方，看光能不能多翻过几道墙。']

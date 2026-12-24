@@ -12,7 +12,8 @@ function Room({ player, onSlow }: { player: MutableRefObject<Player>; onSlow: (d
   useShareCapture(() => { player.current.draw(gl, last.current, 0); return gl.domElement.toDataURL('image/jpeg', 0.9) })
   useFrame((_, raw) => {
     const dt = isWorldPaused() || document.hidden ? 0 : Math.min(raw, 0.05), now = pace.current; now.frames++; now.waited += raw
-    if (now.waited > 2.5) { if (now.frames / now.waited < 46 && !document.hidden) { if (viewport.dpr > 1.05) onSlow(Math.max(1, viewport.dpr * 0.86)); player.current.slower() } now.frames = now.waited = 0 }
+    if (now.waited > 2.5) { // Someone filming it wants every picture sharp, however long it takes.
+      if (now.frames / now.waited < 46 && !document.hidden && !('__film' in globalThis)) { if (viewport.dpr > 1.05) onSlow(Math.max(1, viewport.dpr * 0.86)); player.current.slower() } now.frames = now.waited = 0 }
     last.current = { width: size.width, height: size.height, dpr: viewport.dpr, tall: size.width / size.height < 0.9 }; player.current.draw(gl, last.current, dt); film({ place: player.current, id: player.current.id, camera: player.current.camera, delta: dt })
   }, 1)
   return null
