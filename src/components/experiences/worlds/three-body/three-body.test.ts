@@ -8,7 +8,7 @@ import { DIRECTIONS, RINGS, openHeights, openThings, skyline } from './files'
 import { AU_KM, G, Integrator, energy, spin as turning } from './gravity'
 import { frameAt, type Moment, type Vec } from './moment'
 import { Shades } from './shade'
-import { START, chapters, crowdCourse, eraAt, mainSky, nudges, spin, twin } from './story'
+import { START, chapters, crowdCourse, eraAt, mainSky, nudges, partingOf, partings, spin, twin } from './story'
 import { EQUAL_ORBITS, NAMED_ORBITS, SPATIAL_ORBITS, UNEQUAL_ORBITS, getOrbit } from './three-body-orbits'
 
 const RAD = Math.PI / 180, sky = mainSky(), { course } = sky
@@ -101,7 +101,7 @@ describe('two worlds that differ by a hair', () => {
     nudges.forEach(km => { const s = moved(START, 2, km); s.forEach((v, i) => (i === 6 ? expect((v - START[i]) * AU_KM).toBeCloseTo(km, 5) : expect(v).toBe(START[i]))) })
   })
   it('parts later the smaller the change, about a year for each thousand times', () => {
-    const [metre, km, thousand] = nudges.map((_, i) => twin(i).parts); expect(metre).toBeCloseTo(1036, -1); expect(km).toBeCloseTo(770, -1); expect(thousand).toBeCloseTo(371, -1)
+    nudges.forEach((_, i) => { expect(partingOf(sky, twin(i).sky)).toBe(partings[i]); expect(twin(i).parts).toBe(partings[i]) }); expect([...partings].sort((a, b) => b - a)).toEqual([...partings])
   })
   it('looks the same on the ground until then', () => {
     const t = twin(0); for (const day of [0, 100, 500, 900]) { const a = sky.at(day), b = t.sky.at(day); a.suns.forEach((s, k) => expect(Math.abs(s.lift - b.suns[k].lift)).toBeLessThan(0.5)); expect(Math.abs(a.air - b.air)).toBeLessThan(1) }

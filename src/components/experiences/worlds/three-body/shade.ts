@@ -23,6 +23,7 @@ export class Shades {
   private target: T.WebGLRenderTarget
   private camera = new T.OrthographicCamera(-WIDE / 2, WIDE / 2, WIDE / 2, -WIDE / 2, 0, DEEP)
   private size: number
+  private drawn = [new T.Vector3(), new T.Vector3(), new T.Vector3()]
   readonly caster = new T.ShaderMaterial({ vertexShader: 'void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: 'void main() { gl_FragColor = vec4(1.); }', side: T.DoubleSide, colorWrite: false })
 
   constructor(size: number, taps: number) {
@@ -33,12 +34,13 @@ export class Shades {
   /** `ways` point at the suns: east, up, south. */
   draw(gl: T.WebGLRenderer, ways: readonly T.Vector3[], middle: T.Vector3) {
     const { camera, target, size } = this
-    target.scissorTest = false; target.viewport.set(0, 0, size * 3, size); gl.setRenderTarget(target); gl.clear(false, true, false)
     ways.forEach((way, k) => {
-      if (way.y < -0.12) return
+      // A sun that has moved less than a hundredth of a degree keeps the picture it has.
+      if (way.y < -0.12 || this.drawn[k].distanceToSquared(way) < 3e-8) return
+      this.drawn[k].copy(way)
       camera.up.set(0, 1, 0); if (Math.abs(way.y) > 0.99) camera.up.set(1, 0, 0)
       camera.position.copy(middle).addScaledVector(way, DEEP * 0.5); camera.lookAt(middle); camera.updateMatrixWorld()
-      target.viewport.set(k * size, 0, size, size); gl.setRenderTarget(target); gl.render(this.scene, camera)
+      target.viewport.set(k * size, 0, size, size); target.scissor.copy(target.viewport); target.scissorTest = true; gl.setRenderTarget(target); gl.clear(false, true, false); gl.render(this.scene, camera)
       this.uniforms.uShadeAt.value[k].set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(camera.projectionMatrix).multiply(camera.matrixWorldInverse)
     })
   }

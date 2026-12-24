@@ -83,7 +83,7 @@
   .wk:has(.tb-shelf) :is(.wk-hint, .wk-tools) { display: none; }
 }
 @container (max-height: 510px) and (orientation: landscape) {
-  .wk:has(.tb-facts) .wk-title { max-width: 29cqw; }
+  .wk:has(.tb-facts) .wk-title { max-width: 27cqw; }
   .wk:has(.tb-facts) .wk-actions { gap: 4px 12px; margin-top: 6px; }
   .tb-facts .is-short { display: block; }
   .tb-facts { gap: 2px 14px; }

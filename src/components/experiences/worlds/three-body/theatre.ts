@@ -130,9 +130,9 @@ export class Theatre {
   private aim(m: Moment, delta: number, height: number, follow = true) {
     const g = this.ground!, l = this.live, narrow = this.narrow, c = g.camera
     // The eye turns a little after the suns that are up; an upright picture is too thin for all of them and follows the brightest.
-    let turn = 0, lift = 0, sum = 0, big = 0; for (const s of m.suns) { const near = smooth(3, 8, s.wide), w = Math.sqrt(s.light) ** (narrow && !l.opening ? 2.5 : 1) * smooth(-2, 4, s.lift) * (1 + near * 40), off = ((s.azimuth - HOME_YAW + 540) % 360) - 180; if (s.lift > -2) big = Math.max(big, near); if (Math.abs(off) < 120 || near > 0) { turn += w * (near > 0 ? off : clamp(off, -70, 70)); lift += w * s.lift; sum += w } }
+    let turn = 0, lift = 0, sum = 0, big = 0; for (const s of m.suns) { const near = smooth(2, 3.6, s.wide), w = Math.sqrt(s.light) ** (narrow ? 2.5 : 1) * smooth(-2, 4, s.lift) * (1 + near * 40), off = ((s.azimuth - HOME_YAW + 540) % 360) - 180; if (s.lift > -2) big = Math.max(big, near); if (Math.abs(off) < 120 || near > 0) { turn += w * (near > 0 ? off : clamp(off, -70, 70)); lift += w * s.lift; sum += w } }
     const seen = sum > 0.5 && follow, wanted = narrow ? { yaw: 0, pitch: 5, fov: 60 } : l.mode === 'nudge' ? { yaw: 0, pitch: 7, fov: 57 } : l.opening ? { yaw: -15, pitch: this.tall < 510 ? 12 : 7.4, fov: 54 } : { yaw: -7, pitch: 3, fov: 48 }
-    if (seen && narrow) { const lifted = lift / sum; wanted.yaw += (turn / sum) * 0.94; wanted.pitch = mix(clamp(lifted - 2, 5, 28), Math.max(4, lifted - 3), big); wanted.fov = mix(72 + clamp(lifted - 30, 0, 15) * 0.6, 60, big) }
+    if (seen && narrow) { const lifted = lift / sum; const all = m.suns.map(s => ((s.azimuth - HOME_YAW + 540) % 360) - 180); wanted.yaw = l.opening ? (Math.min(...all) + Math.max(...all)) / 2 : (turn / sum) * 0.94; wanted.pitch = mix(clamp(lifted - 2, 5, 28), Math.max(4, lifted - 3), big); wanted.fov = mix(72 + clamp(lifted - 30, 0, 15) * 0.6, 60, big) }
     else if (seen) { wanted.yaw += (turn / sum) * mix(0.62, 0.96, big); if (!l.opening) wanted.pitch += clamp(lift / sum - mix(14, 9, big), 0, 60) * mix(0.6, 1, big) }
     const ease = l.still || this.open === 0 ? 1 : 1 - Math.exp(-delta * 1.1), f = this.follow; f.yaw = mix(f.yaw, wanted.yaw, ease); f.pitch = mix(f.pitch, wanted.pitch, ease); f.fov = mix(f.fov, wanted.fov, ease)
     const yaw = (HOME_YAW + f.yaw + l.hand.yaw) * RAD, pitch = clamp(f.pitch + l.hand.pitch, -60, 88) * RAD
@@ -144,7 +144,7 @@ export class Theatre {
   /** Sets light and weather for a moment and returns how long the shutter is open. */
   private expose(m: Moment, open: number, delta: number) {
     const g = this.ground!, b = g.brightness(m), wanted = Math.log(1.6 / Math.max(b, 2.4e-5) ** 0.88), now = open === 0 || this.live.still ? wanted : mix(open, wanted, 1 - Math.exp(-delta * 3.2)), u = g.uniforms
-    u.uFrost.value = m.frost; u.uDry.value = m.dry; u.uDark.value = smooth(Math.log(0.006), Math.log(0.0004), Math.log(Math.max(b, 1e-6))); u.uTime.value = this.seconds; u.uClouds.value = 0.62 * (1 - m.dry * 0.8); u.uGlare.value.x = 1.5 / (1 + Math.max(...m.suns.map(s => s.lift > -s.wide ? s.wide : 0)) / 14)
+    u.uFrost.value = m.frost; u.uDry.value = m.dry; u.uDark.value = 1.5 * smooth(Math.log(0.006), Math.log(0.0004), Math.log(Math.max(b, 1e-6))); u.uTime.value = this.seconds; u.uClouds.value = 0.62 * (1 - m.dry * 0.8); u.uGlare.value.x = 1.5 / (1 + Math.max(...m.suns.map(s => s.lift > -s.wide ? s.wide : 0)) / 14)
     return now
   }
 
@@ -182,7 +182,7 @@ export class Theatre {
   /** The view from above. */
   private overview(far: number, beside: boolean) {
     const l = this.live, c = this.space.camera, { narrow, wide, tall } = this, away = far / l.hand.zoom; c.fov = 42; c.aspect = wide / tall
-    const x = narrow || !beside ? 0 : l.mode === 'space' || l.mode === 'nudge' ? 0.05 : 0.12, y = narrow ? 0.02 : l.mode === 'space' || l.mode === 'nudge' ? 0.035 : 0.03; c.setViewOffset(wide, tall, -x * wide, y * tall, wide, tall)
+    const x = narrow || !beside ? 0 : l.mode === 'space' || l.mode === 'nudge' ? 0.05 : 0.12, y = narrow ? (l.mode === 'fate' ? -0.1 : l.mode === 'dance' ? -0.08 : 0.02) : l.mode === 'space' || l.mode === 'nudge' ? 0.035 : 0.03; c.setViewOffset(wide, tall, -x * wide, y * tall, wide, tall)
     return { at: this.seat().back.multiplyScalar(away), far: away }
   }
   /** Distance at which a ball of this size fits. */
@@ -273,14 +273,15 @@ export class Theatre {
   crowdNow() {
     const l = this.live; if (l.fate === 'real') return null
     if (!this.crowd || this.crowd.kind !== l.fate || this.crowd.crowd.day > l.year * YEAR + 1) this.crowd = { kind: l.fate, crowd: new Crowd(crowdCourse(l.fate), undefined, 4, l.fate === 'pair' ? 'pair' : 'all') }
-    this.crowd.crowd.runTo(l.year * YEAR); return this.crowd.crowd
+    // A long jump is caught up over some frames, as a quick run through the years.
+    this.crowd.crowd.runTo(l.year * YEAR, l.still ? undefined : 11); return this.crowd.crowd
   }
 
   private fate(delta: number) {
     const l = this.live, s = this.space, { gl, light } = this.stage, c = s.camera; s.clear(); gl.setRenderTarget(light); gl.setClearColor(0, 1); gl.clear()
     if (l.fate === 'real') this.real()
     else {
-      const crowd = this.crowdNow()!, day = l.year * YEAR, course = crowd.course, st = course.at(day, this.state).slice(), end = this.overview(this.around(l.fate === 'jumble' ? 1.55 : 1.25), true), mid = l.fate === 'pair' ? new T.Vector3((st[0] + st[3]) / 2, (st[1] + st[4]) / 2, 0) : new T.Vector3()
+      const crowd = this.crowdNow()!, day = Math.min(l.year * YEAR, crowd.day + 0.25), course = crowd.course, st = course.at(day, this.state).slice(), end = this.overview(this.around(l.fate === 'jumble' ? 1.55 : 1.25), true), mid = l.fate === 'pair' ? new T.Vector3((st[0] + st[3]) / 2, (st[1] + st[4]) / 2, 0) : new T.Vector3()
       c.position.copy(end.at).add(mid); c.lookAt(mid); c.near = end.far * 0.01; c.far = 900
       const { at, look } = s.crowd; let n = 0
       // Every planet with a short tail behind it.

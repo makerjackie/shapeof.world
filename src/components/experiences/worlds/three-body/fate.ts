@@ -47,10 +47,11 @@ export class Crowd {
     for (let i = 0; i < 3; i++) { const p = s[i * 3] - x, q = s[i * 3 + 1] - y, r = s[i * 3 + 2] - z, r2 = p * p + q * q + r * r, k = (G * masses[i]) / (r2 * Math.sqrt(r2)); out[0] += p * k; out[1] += q * k; out[2] += r * k }
   }
 
-  /** Runs every planet on to a day. The suns do not feel the planets. */
-  runTo(day: number) {
+  /** Runs every planet on to a day, or as far as it gets in some milliseconds. The suns do not feel the planets. */
+  runTo(day: number, patience = Infinity) {
+    const stop = patience === Infinity ? Infinity : performance.now() + patience
     const { a, b, c, d, course, at, speed } = this, k1 = [0, 0, 0], k2 = [0, 0, 0], k3 = [0, 0, 0], k4 = [0, 0, 0]
-    while (this.day + STEP <= Math.min(day, course.last) + 1e-9) {
+    while (this.day + STEP <= Math.min(day, course.last) + 1e-9 && (stop === Infinity || performance.now() < stop)) {
       const t = this.day, h0 = STEP; course.at(t, a); course.at(t + h0 / 2, b); course.at(t + h0, c)
       for (let i = 0; i < this.count; i++) {
         if (this.lot[i]) continue

@@ -10,6 +10,7 @@ export const eraWords: Record<Exclude<EraId, 'gone'>, Words> = {
   hot: { title: '晒得地面开裂', text: '行星钻到了太阳中间，照下来的光一下子多了好几倍。' },
   near: { title: '一颗太阳擦身而过', text: '几天之内，它从一个小圆盘涨到这么大，又很快缩回去。空气一天就能烫上一百多度。' },
 }
+export const nightWords: Words = { title: '一个太阳也没有', text: '三个太阳都转到地平线下面去了。这一夜有多长，要看它们接下来怎么走。' }
 export const lastWords: Words = { title: '它越来越近', text: '前几次都擦过去了。这一次，路线没有偏开。' }
 export const fellWords: Words = { title: '掉进了太阳', text: '这一次没能擦过去。行星被一颗太阳拉进火里，再没有出来。' }
 export const spaceWords = {

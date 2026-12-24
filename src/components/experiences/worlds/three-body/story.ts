@@ -46,7 +46,8 @@ export const chapters = once((): { id: ChapterId; day: number }[] => {
 export function daysPerSecond(sky: Sky, day: number, base: number) {
   const a = sky.at(day), b = sky.at(Math.min(sky.course.last, day + 0.25)); let fast = 0
   a.suns.forEach((s, k) => { fast = Math.max(fast, between(a, b, k) * 4 * Math.min(1, s.wide / 1.6)) })
-  return base / (1 + fast / 9)
+  // Nights go by faster.
+  const up = Math.min(1, Math.max(0, (Math.max(...a.suns.map(s => s.lift)) + 9) / 9)); return (base * (1.9 - 0.9 * up)) / (1 + fast / 9)
 }
 
 /** Ground temperature along the whole course, as colours for the bar under the picture. */
@@ -61,9 +62,11 @@ export const heatColour = (celsius: number) => {
 
 /** How far the red sun is moved, km. */
 export const nudges = [0.001, 1, 1000] as const
+/** First day on which some sun stands more than ten degrees away from where it stands in the other world. Written down to save time; the test works it out again. */
+export const partings = [1036.25, 770.25, 371.5] as const
+export function partingOf(a: Sky, b: Sky) { const end = Math.min(a.course.last, b.course.last); for (let day = 0; day < end; day += 0.25) { const p = a.at(day), q = b.at(day); if (p.suns.some((_, i) => between(p, q, i) > 10)) return day } return end }
 export type Twin = {
   sky: Sky
-  /** First day on which some sun stands more than ten degrees away from where it stands in the other world. */
   parts: number
   /** A little longer than the first world lasts. */
   until: number
@@ -71,9 +74,8 @@ export type Twin = {
 const twins: (Twin | undefined)[] = []
 export function twin(k: number): Twin {
   return (twins[k] ??= (() => {
-    const main = mainSky(), sky = new Sky(new Course(moved(START, 2, nudges[k]), LONGEST, AFTER), spin), end = Math.min(main.course.last, sky.course.last); let parts = end
-    for (let day = 0; day < end; day += 0.25) { const a = main.at(day), b = sky.at(day); if (a.suns.some((_, i) => between(a, b, i) > 10)) { parts = day; break } }
-    return { sky, parts, until: Math.min(main.course.last + 24, sky.course.last) }
+    const sky = new Sky(new Course(moved(START, 2, nudges[k]), LONGEST, AFTER), spin)
+    return { sky, parts: partings[k], until: Math.min(mainSky().course.last + 24, sky.course.last) }
   })())
 }
 

@@ -143,9 +143,9 @@ void main() {
 export const sunColours: Colour[] = hot.map(top).map(([r, g, b]) => [r, g * g, b * b])
 
 /** The same made-up stars as in the night sky on the ground. */
-export function starShape() {
+export function starShape(n = 3600) {
   let s = 77; const roll = () => { s = (s + 0x6d2b79f5) >>> 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296 }
-  const n = 3600, at = new Float32Array(n * 3), look = new Float32Array(n * 2)
+  const at = new Float32Array(n * 3), look = new Float32Array(n * 2)
   for (let i = 0; i < n; i++) { const y = roll() * 2 - 1, a = roll() * Math.PI * 2, c = Math.sqrt(1 - y * y); at.set([Math.cos(a) * c, y, Math.sin(a) * c], i * 3); look.set([Math.min(9, 0.16 / (roll() * 0.998 + 0.002) ** 0.62), roll()], i * 2) }
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(at, 3)); g.setAttribute('look', new T.BufferAttribute(look, 2)); return g
 }

@@ -37,12 +37,14 @@ export const EYE = beach(0, 0) + 2.3
 
 const noiseGlsl = /* glsl */`
 uniform sampler2D uNoise;
-float noise(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); vec2 v = textureLod(uNoise, (i.xz + vec2(37., 17.) * i.y + f.xz + .5) / 256., 0.).rg; return mix(v.x, v.y, f.y); }
+float noise(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); vec2 v = textureLod(uNoise, (i.xz + vec2(37., 17.) * i.y + f.xz + .5) / 256., 0.).rg; return mix(v.y, v.x, f.y); }
+/** Jumps from one layer to the next, like beds of rock. */
+float beds(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); vec2 v = textureLod(uNoise, (i.xz + vec2(37., 17.) * i.y + f.xz + .5) / 256., 0.).rg; return mix(v.x, v.y, f.y); }
 float flatNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return textureLod(uNoise, (i + f + .5) / 256., 0.).b; }`
 const lightGlsl = /* glsl */`${skyGlsl}
 uniform sampler2D uAround; uniform vec3 uWay[3], uLight[3], uFall[3]; uniform float uFrost, uDry, uDark;
 /** Light from the whole sky on a surface facing n, divided by pi. */
-vec3 fallOn(vec3 n) { vec3 q = n * n; return texelFetch(uAround, ivec2(n.x > 0. ? 0 : 1, 0), 0).rgb * q.x + texelFetch(uAround, ivec2(n.y > 0. ? 2 : 3, 0), 0).rgb * q.y + texelFetch(uAround, ivec2(n.z > 0. ? 4 : 5, 0), 0).rgb * q.z + uDark * vec3(.045, .06, .1) * (.6 + .4 * n.y); }
+vec3 fallOn(vec3 n) { vec3 q = n * n; return texelFetch(uAround, ivec2(n.x > 0. ? 0 : 1, 0), 0).rgb * q.x + texelFetch(uAround, ivec2(n.y > 0. ? 2 : 3, 0), 0).rgb * q.y + texelFetch(uAround, ivec2(n.z > 0. ? 4 : 5, 0), 0).rgb * q.z + uDark * vec3(.085, .11, .175) * (.6 + .4 * n.y); }
 /** Air between here and something this many metres away. */
 vec3 haze(vec3 c, vec3 d, float far) { vec3 clear = exp(-far * vec3(1.5e-5, 2.2e-5, 3.6e-5)); return c * clear + skyAt(normalize(vec3(d.x, .03, d.z))) * (1. - clear); }`
 
@@ -130,7 +132,12 @@ float cloudAt(vec2 p) {
 }
 void main() {
   vec4 q = uRay * vec4(vUv * 2. - 1., 1., 1.); vec3 d = normalize(q.xyz), c = skyAt(d); float r = GROUND + max(uUp, .002);
-  if (uDark > .01) { vec3 s = d * uTurn; float band = exp(-pow(dot(s, normalize(vec3(.62, -.31, .72))) * 5.5, 2.)), f = noise(s * 9. + noise(s * 5. + 3.) * 1.7) * .5 + noise(s.yzx * 23. + noise(s * 11.) * 1.2) * .3 + noise(s.zxy * 57.) * .2; c += uDark * vec3(.62, .66, .8) * (band * smoothstep(.2, .85, f) * .13 + .011) * through(r, d.y); }
+  if (uDark > .01) {
+    // The glow of a galaxy seen from inside, with dark dust across its middle.
+    vec3 s = d * uTurn; float away = dot(s, normalize(vec3(.62, -.31, .72))) + (noise(s * 3.1) - .5) * .16, band = exp(-pow(away * 4.6, 2.)), wisps = noise(s * 6. + 3.) * .45 + noise(s.yzx * 14.) * .3 + noise(s.zxy * 31.) * .25, dust = exp(-pow((away + (noise(s * 5.) - .5) * .2) * 11., 2.)) * smoothstep(.3, .7, noise(s * 8. + 7.) * .6 + noise(s * 21.) * .4);
+    vec3 t = through(r, d.y); t = mix(vec3(dot(t, vec3(.3, .4, .3))), t, .35);
+    c += uDark * t * (mix(vec3(.55, .68, 1.), vec3(1., .86, .74), smoothstep(.45, .75, band * wisps)) * band * smoothstep(.18, .8, wisps) * .42 * (1. - .82 * dust) + vec3(.026, .036, .062) + vec3(.02, .034, .04) * exp(-max(d.y, 0.) * 7.));
+  }
   vec3 discs = vec3(0.);
   for (int k = 0; k < 3; k++) {
     float off = atan(length(cross(d, uWay[k])), dot(d, uWay[k])), half_ = uHalf[k], soft = max(fwidth(off), 1e-5); if (off > half_ + soft * 2.) continue;
@@ -177,7 +184,7 @@ void main() {
   float edge = max(abs(vAt.x), abs(vAt.z)), far = length(vAt); vec2 s = mix(slopeAt(vAt.xz, 11000., 0.), slopeAt(vAt.xz, 45000., 1.), smoothstep(9500., 10800., edge)); vec3 p = vAt;
   float a = noise(p / 310.), b = noise(p / 83.), c = noise(p / 24.), fine = smoothstep(14000., 3000., far);
   vec3 n = normalize(vec3(s.x, sqrt(max(.03, 1. - dot(s, s))), -s.y) * vec3(1.25, 1., 1.25) + (vec3(b, .5, noise(p / 83. + 9.)) - .5) * .55 + (vec3(c, .5, noise(p / 24. + 5.)) - .5) * .4 * fine);
-  float steep = 1. - n.y, layer = noise(vec3(p.x / 900., (p.y + a * 60.) / 34., p.z / 900.));
+  float steep = 1. - n.y, layer = beds(vec3(p.x / 900., (p.y + a * 60.) / 34., p.z / 900.));
   vec3 skin = mix(vec3(.30, .235, .185), vec3(.17, .145, .13), smoothstep(.12, .5, steep + (b - .5) * .3)); skin *= .72 + .5 * layer; skin = mix(skin, vec3(.33, .29, .25), smoothstep(1500., 2300., p.y + a * 500.) * .5);
   // Old snow stays high up in the gullies; a cold spell covers everything that is not a wall.
   float white = smoothstep(.62, .3, steep + (c - .5) * .25 + (b - .5) * .2) * clamp(smoothstep(1250., 2150., p.y + (a - .5) * 900.) * .85 * (1. - uDry) + uFrost * 1.2, 0., 1.); skin = mix(skin, vec3(.78, .8, .84), white);
@@ -199,7 +206,7 @@ vec2 ripple(vec2 p, float calm) {
   g += (texture2D(uRipples, p / 14. - t * vec2(.018, .009)).rg - .5) * .9; p = turn * p; g += (texture2D(uRipples, p / 5.1 + t * vec2(-.04, .035)).rg - .5) * .7; p = turn * p;
   return (g + (texture2D(uRipples, p / 1.7 + t * vec2(.09, .08)).rg - .5) * .5) * .03 * calm;
 }
-vec3 mirrored(vec3 r, float blur) { vec4 q = uClip * vec4(r.x, -r.y, r.z, 0.); vec2 at = q.xy / q.w * .5 + .5; vec4 land = textureLod(uMirror, clamp(at, .002, .998), blur); return mix(skyAt(normalize(vec3(r.x, max(r.y, .012), r.z))), land.rgb / max(land.a, .001), land.a); }
+vec3 mirrored(vec3 r, float blur) { vec4 q = uClip * vec4(r.x, -r.y, r.z, 0.); vec2 at = q.xy / q.w * .5 + .5; vec4 land = textureLod(uMirror, clamp(at, .002, .998), blur); return mix(skyAt(normalize(vec3(r.x, max(r.y, .012), r.z))) + uDark * vec3(.03, .042, .068), land.rgb / max(land.a, .001), land.a); }
 void main() {
   vec3 v = vAt - cameraPosition; float far = length(v); v /= far; float patches = flatNoise(vAt.xz * .021) * .6 + flatNoise(vAt.xz * .13) * .4;
   float ice = smoothstep(.02, .12, uFrost - patches * .5 * (1. - uFrost)), salt = smoothstep(.02, .14, uDry - patches * .55 * (1. - uDry)), wind = .55 + .9 * smoothstep(.35, .75, flatNoise(vAt.xz * vec2(.004, .012) + uTime * .004));
@@ -255,9 +262,9 @@ void main() {
 void main() {
   vec3 f = normalize(vFace), q = abs(f); q = q * q * q; q /= q.x + q.y + q.z;
   vec4 tx = texture2D(uSand, vAt.zy / 1.7), ty = texture2D(uSand, vAt.xz / 1.7), tz = texture2D(uSand, vAt.xy / 1.7), t = tx * q.x + ty * q.y + tz * q.z;
-  vec3 e = vec3(.03, 0., 0.); float bed = noise(vec3(vAt.x * .5, vAt.y * 7. + noise(vAt * 1.1) * 2.6, vAt.z * .5)), bed2 = noise(vec3(vAt.x * .5, (vAt.y + .05) * 7. + noise(vAt * 1.1) * 2.6, vAt.z * .5)), chip = noise(vAt * 6.); vec3 dent = vec3(noise(vAt * 6. + e.xyy * 6.) - chip, noise(vAt * 6. + e.yxy * 6.) - chip, noise(vAt * 6. + e.yyx * 6.) - chip) * 3.;
+  vec3 e = vec3(.03, 0., 0.); float bed = beds(vec3(vAt.x * .5, vAt.y * 7. + noise(vAt * 1.1) * 2.6, vAt.z * .5)), bed2 = beds(vec3(vAt.x * .5, (vAt.y + .05) * 7. + noise(vAt * 1.1) * 2.6, vAt.z * .5)), chip = noise(vAt * 6.); vec3 dent = vec3(noise(vAt * 6. + e.xyy * 6.) - chip, noise(vAt * 6. + e.yxy * 6.) - chip, noise(vAt * 6. + e.yyx * 6.) - chip) * 3.;
   vec3 n = normalize(f + vec3(t.r - .5, 0., t.g - .5) * 1.7 - dent * .9 + vec3(0., (bed - bed2) * 2.2, 0.));
-  float layers = noise(vec3(vAt.x * .6, vAt.y * 5. + noise(vAt * .9) * 3., vAt.z * .6)); vec3 skin = mix(vec3(.25, .19, .15), vec3(.52, .4, .3), layers * .45 + bed * .35 + noise(vAt * 1.4) * .3) * (.35 + 1.3 * t.a);
+  float layers = beds(vec3(vAt.x * .6, vAt.y * 5. + noise(vAt * .9) * 3., vAt.z * .6)); vec3 skin = mix(vec3(.25, .19, .15), vec3(.52, .4, .3), layers * .45 + bed * .35 + noise(vAt * 1.4) * .3) * (.35 + 1.3 * t.a);
   float white = smoothstep(.25, .8, uFrost * 1.3 * smoothstep(.1, .7, n.y) - .25 * noise(vAt * 7.)); skin = mix(skin, vec3(.8, .82, .86), white * .9);
   float low = mix(.35, 1., smoothstep(0., .5, vNear)); gl_FragColor = vec4(skin * (fallOn(n) * low + suns(n, vAt)), 1.);
 }` }), suit = new T.ShaderMaterial({ uniforms: this.uniforms, vertexShader: solid, fragmentShader: `${head}
@@ -272,20 +279,27 @@ void main() {
     const place = (kind: Thing, x: number, z: number, y: number, size: number, turn: number, flat = 1) => {
       const m = kind.points.length / 3, at = new Float32Array(m * 3), nor = new Float32Array(m * 3), up = new Float32Array(m), c = Math.cos(turn), s = Math.sin(turn)
       for (let i = 0; i < m; i++) { const [px, py, pz] = kind.points.subarray(i * 3, i * 3 + 3), [nx, ny, nz] = kind.normals.subarray(i * 3, i * 3 + 3); at.set([x + (px * c + pz * s) * size, y + py * size * flat, z + (pz * c - px * s) * size], i * 3); nor.set([nx * c + nz * s, ny / flat, nz * c - nx * s], i * 3); up[i] = py * size * flat }
-      const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(at, 3)); g.setAttribute('normal', new T.BufferAttribute(nor, 3)); g.setAttribute('skin', new T.BufferAttribute(kind.skins.slice(), 1)); g.setAttribute('near', new T.BufferAttribute(up, 1)); g.setIndex(new T.BufferAttribute(kind.corners, 1)); this.things.push(g); return g
+      return { at, nor, up, skins: kind.skins, corners: kind.corners }
     }
-    const both = (g: T.BufferGeometry, m: T.Material) => { const a = new T.Mesh(g, m), b = new T.Mesh(g, this.shades.caster); a.frustumCulled = b.frustumCulled = false; this.near.add(a); this.shades.scene.add(b) }
-    for (const [id, ahead, right, tall, turn] of rocks) { const kind = kinds.get(id)!, high = kind.points.reduce((top, v, i) => (i % 3 === 1 ? Math.max(top, v) : top), 0), size = tall / high; both(place(kind, -right, ahead, beach(-right, ahead) - tall * 0.09, size, turn), stone) }
+    // Everything made of one material goes to the graphics chip as one piece.
+    const both = (placed: ReturnType<typeof place>[], m: T.Material) => {
+      const count = placed.reduce((n, p) => n + p.up.length, 0), at = new Float32Array(count * 3), nor = new Float32Array(count * 3), up = new Float32Array(count), skins = new Float32Array(count), corners = new Uint32Array(placed.reduce((n, p) => n + p.corners.length, 0)); let v = 0, k = 0
+      for (const p of placed) { at.set(p.at, v * 3); nor.set(p.nor, v * 3); up.set(p.up, v); skins.set(p.skins, v); for (const i of p.corners) corners[k++] = v + i; v += p.up.length }
+      const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(at, 3)); g.setAttribute('normal', new T.BufferAttribute(nor, 3)); g.setAttribute('skin', new T.BufferAttribute(skins, 1)); g.setAttribute('near', new T.BufferAttribute(up, 1)); g.setIndex(new T.BufferAttribute(corners, 1)); this.things.push(g)
+      const a = new T.Mesh(g, m), b = new T.Mesh(g, this.shades.caster); a.frustumCulled = b.frustumCulled = false; this.near.add(a); this.shades.scene.add(b)
+    }
+    const stones = rocks.map(([id, ahead, right, tall, turn]) => { const kind = kinds.get(id)!, high = kind.points.reduce((top, v, i) => (i % 3 === 1 ? Math.max(top, v) : top), 0), size = tall / high; return place(kind, -right, ahead, beach(-right, ahead) - tall * 0.09, size, turn) })
     // Small stones, the same few shapes again and again.
     const roll = dice(21), many = light ? 90 : 170, lumps = ['lump', 'slab', 'block'].map(id => kinds.get(id)!)
-    for (let i = 0; i < many; i++) { const z = 3 + roll() * 27, x = -4 + (roll() - 0.5) * (14 + z * 1.5), size = 0.05 + roll() ** 3 * 0.28; if (Math.hypot(x + figure.right, z - figure.ahead) < 0.6) continue; both(place(lumps[i % 3], x, z, beach(x, z) - size * 0.12, size, roll() * 6.28, 0.8), stone) }
+    for (let i = 0; i < many; i++) { const z = 3 + roll() * 27, x = -4 + (roll() - 0.5) * (14 + z * 1.5), size = 0.05 + roll() ** 3 * 0.28; if (Math.hypot(x + figure.right, z - figure.ahead) < 0.6) continue; stones.push(place(lumps[i % 3], x, z, beach(x, z) - size * 0.12, size, roll() * 6.28, 0.8)) }
+    both(stones, stone)
     // Turned to face the lake; the head was made looking along −z.
-    both(place(kinds.get('figure')!, -figure.right, figure.ahead, beach(-figure.right, figure.ahead) + 0.01, 1, Math.PI + figure.turn), suit)
+    both([place(kinds.get('figure')!, -figure.right, figure.ahead, beach(-figure.right, figure.ahead) + 0.01, 1, Math.PI + figure.turn)], suit)
   }
 
   /** Stars of the night. Their places are made up: nobody knows where this planet would be. */
   private night() {
-    const g = starShape(), m = new T.ShaderMaterial({ ...adding, depthTest: false, depthWrite: false, uniforms: this.uniforms, vertexShader: 'attribute vec2 look; varying vec3 vLight; uniform mat3 uTurn; uniform float uDark, uPixel, uUp; void main() { vec3 d = uTurn * position; gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * d, 1.); gl_Position.z = 0.; gl_PointSize = clamp(uPixel / 900., .8, 2.4) * (2.5 + 1.1 * sqrt(look.x)); vLight = mix(vec3(1., .72, .5), vec3(.7, .82, 1.), look.y) * look.x * 2.4 * uDark * exp(-.12 / max(.03, d.y) * exp(-uUp / 8.)) * smoothstep(-.02, .01, d.y + uUp * .01); }', fragmentShader: 'varying vec3 vLight; void main() { float r = length(gl_PointCoord - .5) * 2.; gl_FragColor = vec4(vLight * exp(-r * r * 5.) * step(r, 1.), 1.); }' })
+    const g = starShape(9000), m = new T.ShaderMaterial({ ...adding, depthTest: false, depthWrite: false, uniforms: this.uniforms, vertexShader: 'attribute vec2 look; varying vec3 vLight; uniform mat3 uTurn; uniform float uDark, uPixel, uUp; void main() { vec3 d = uTurn * position; gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * d, 1.); gl_Position.z = 0.; gl_PointSize = clamp(uPixel / 900., .8, 2.4) * (2.5 + 1.1 * sqrt(look.x)); vLight = mix(vec3(1., .72, .5), vec3(.7, .82, 1.), look.y) * look.x * 2.4 * uDark * exp(-.12 / max(.03, d.y) * exp(-uUp / 8.)) * smoothstep(-.02, .01, d.y + uUp * .01); }', fragmentShader: 'varying vec3 vLight; void main() { float r = length(gl_PointCoord - .5) * 2.; gl_FragColor = vec4(vLight * exp(-r * r * 5.) * step(r, 1.), 1.); }' })
     this.things.push(g, m); const p = new T.Points(g, m); p.frustumCulled = false; this.stars.add(p)
   }
 
