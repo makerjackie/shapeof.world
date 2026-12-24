@@ -504,8 +504,9 @@ function layoutGraph(net: NeuralNetwork, w: number, h: number): { pos: NodePos[]
   const L = net.layers.length
   const padX = Math.max(30, w * 0.08)
   const padY = clamp(h * 0.16, 24, 48)
-  const drop = h < 170 ? 9 : 0 // a short card: move the nodes clear of the layer names
-  const usable = Math.max(12, h - padY * 2)
+  const short = h < 170 // a phone card: keep the nodes between the layer names above and their own labels below
+  const drop = short ? 3 : 0
+  const usable = Math.max(12, h - padY * 2 - (short ? 14 : 0))
   const pos: NodePos[][] = []
   const gaps: number[] = []
   for (let l = 0; l < L; l++) {

@@ -47,4 +47,4 @@
 .world-document[lang="en"]{letter-spacing:normal}.world-document[lang="en"] button{letter-spacing:normal}.world-document[lang="en"] h1{letter-spacing:0;font-size:clamp(22px,2.8vw,40px)}
 .world-immersive .labels,.world-immersive .live-indicator{display:none!important}
 /* Phone: the chapter number would sit on its name, and the hint line under the route card. */
-@media(max-width:760px){.annotation-en,.chapter::after{display:none!important}}
+@media(max-width:760px){.annotation-en,.chapter::after{display:none!important}.heading-overlay p{max-width:250px}}
