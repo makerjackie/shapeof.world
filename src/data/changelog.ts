@@ -34,6 +34,16 @@ export const changelogReleases: readonly ChangelogRelease[] = [
     majorUpdateWorldIds: ['fourth-dimension'],
   },
   {
+    id: '2026-12-24-moon-voyage',
+    date: '2026-12-24',
+    title: '登月重做：三千吨起飞，五吨回来',
+    titleEn: 'The Moon trip rebuilt: three thousand tonnes leave, five come home',
+    body: '跟着阿波罗 11 号从点火一路坐到静海，发射和落月用的是当年的录音。想自己来，就接过操纵杆，躲开大坑，把登月舱轻轻放下去。还可以把土星五号剖开，一截一截拿走，看最后剩下什么。',
+    bodyEn: 'Ride with Apollo 11 from ignition to the Sea of Tranquility, with the original recordings at launch and landing. Take the stick yourself, clear the crater and set Eagle down gently. Or cut the Saturn V open, lift it away piece by piece, and see what is left.',
+    worldIds: ['moon-voyage'],
+    majorUpdateWorldIds: ['moon-voyage'],
+  },
+  {
     id: '2026-12-24-closer-look',
     date: '2026-12-24',
     title: '走近看：心脏、清明上河图、池塘',

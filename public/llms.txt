@@ -36,7 +36,7 @@ English pages add /en before the path, for example /en/tiangong. Pages may be qu
 - [为什么追不上光？ / Why can’t you catch light?](https://shapeof.world/light-speed): The ship gets faster. Its measured speed of light stays the same.
 - [分形里，还有分形 / Fractals within fractals](https://shapeof.world/mandelbrot-zoom): Follow the edge between black and color. Tiny tendrils unfold into whole new valleys.
 - [如果月球只有一个像素？ / What if the moon only has one pixel?](https://shapeof.world/moon-pixel): Moon = 1 pixel, same scale for all celestial bodies. Scroll right through 1.36 million pixels, through a solar system of almost nothing.
-- [四天抵达月球 / Four Days to the Moon](https://shapeof.world/moon-voyage): Press ignite: follow a spacecraft from launch through Earth orbit, coasting and braking behind the Moon.
+- [去月球，一路扔 / To the Moon, piece by piece](https://shapeof.world/moon-voyage): Ride Apollo 11 from ignition to touchdown. The last few hundred metres are yours to fly.
 - [神经网络怎样学会分类？ / How does a neural network learn to classify?](https://shapeof.world/neural-playground): Two colors of dots are mixed together. How can a network separate them? Change the data and learning rate to see the boundary respond.
 - [没有青藏高原，江南会不会变成沙漠？ / Without Tibet, would Jiangnan be a desert?](https://shapeof.world/no-tibet): Press the Tibetan Plateau down and watch the monsoon and its rain change.
 - [元素周期表 / Periodic table](https://shapeof.world/periodic-table): Lift an exhibit. Discover a transformation.
