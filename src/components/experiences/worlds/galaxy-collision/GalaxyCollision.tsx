@@ -16,7 +16,7 @@ import { FUTURES, measured, type Measured } from './odds'
 import { LY } from './orbit'
 import { LAST_NIGHT } from './story'
 import { greatNight, still, Theatre, type Live, type ModeId } from './theatre'
-import { oddsWords, openingWords, photos, skyWords, spaceWords, starsWords, type PhotoId } from './words'
+import { oddsTitle, oddsWords, openingWords, photos, skyWords, spaceWords, starsWords, type PhotoId } from './words'
 import './styles/GalaxyCollision.css'
 
 const MODES = ['sky', 'space', 'odds', 'stars', 'photos'] as const, PHOTOS = photos.map(p => p.id), PICTURES: Record<PhotoId, string> = { andromeda, mice, antennae, fornax }
@@ -33,8 +33,8 @@ export function GalaxyCollision({ controls }: { controls: ExperienceControls }) 
     mode: readOption(incoming, 'mode', MODES, 'sky'), time: readNumber(incoming, 't', 0, { min: 0, max: END }), playing: false, across: readNumber(incoming, 'v', USUAL, { min: 0, max: 200 }),
     odds: readNumber(incoming, 'side', 65, { min: 0, max: 200 }), error: 0, grown: readNumber(incoming, 'big', 0, { min: 0, max: 7 }), hand: still(), still: worldPrefersReducedMotion(),
   }
-  const [ui, show] = useState<Live>(() => ({ ...live.current })), [opening, setOpening] = useState(() => !arrived && live.current.mode === 'sky' && !('t' in incoming)), [photo, setPhoto] = useState<PhotoId>(() => readOption(incoming, 'photo', PHOTOS, 'mice'))
   const [source, setSource] = useState<Measured | null>(() => { const id = readOption(incoming, 'by', ['', ...measured.map(m => m.id)] as const, ''), m = measured.find(x => x.id === id); if (m) { live.current.odds = m.across; live.current.error = m.spread } return m?.id ?? null })
+  const [ui, show] = useState<Live>(() => ({ ...live.current })), [opening, setOpening] = useState(() => !arrived && live.current.mode === 'sky' && !('t' in incoming)), [photo, setPhoto] = useState<PhotoId>(() => readOption(incoming, 'photo', PHOTOS, 'mice'))
   const change = useCallback((patch: Partial<Live>) => { Object.assign(live.current, patch); show({ ...live.current }) }, [])
   useEffect(() => { live.current.still = calm }, [calm])
   const round = (v: number, k = 200) => Math.round(v * k) / k
@@ -59,7 +59,7 @@ export function GalaxyCollision({ controls }: { controls: ExperienceControls }) 
     try { t = theatre.current = new Theatre(canvas.current!, host.current!, live.current, marks.current) } catch { setBroken(true); return }
     // The world opens on the great night itself, then goes back to today.
     if (first.current) change({ time: greatNight(t.dance) })
-    t.onTick = tick; t.onOdds = () => setHits(t.futures.length < FUTURES ? null : t.futures.filter(f => f.merged !== null).length); setReady(true)
+    t.onTick = tick; t.onStars = () => change({}); t.onOdds = () => setHits(t.futures.length < FUTURES ? null : t.futures.filter(f => f.merged !== null).length); setReady(true)
     return () => { t.dispose(); theatre.current = null }
   }, [tick, change])
 
@@ -118,7 +118,7 @@ export function GalaxyCollision({ controls }: { controls: ExperienceControls }) 
     )
   }
   function oddsView() {
-    const words = oddsWords[source ?? 'free'], title = hits === null ? tx('正在算一百种未来…') : english ? `${hits} of 100 futures collide` : `一百种未来，${hits} 种会撞`
+    const words = oddsWords[source ?? 'free'], title = hits === null ? tx('正在算一百种未来…') : oddsTitle(hits, english)
     return (
       <>
         <Tabs label={tx('谁量的速度')} value={source ?? ('' as Measured)} onChange={id => { const m = measured.find(x => x.id === id)!; setSource(id); change({ odds: m.across, error: m.spread }) }} tabs={measured.map(m => ({ id: m.id, label: tx(oddsWords[m.id].tab) }))} />
@@ -134,8 +134,8 @@ export function GalaxyCollision({ controls }: { controls: ExperienceControls }) 
     const times = 10 ** ui.grown, pairs = t?.crossing?.hits(times) ?? 0, words = ui.grown < 0.05 ? starsWords.real : pairs === 0 ? starsWords.none : pairs < 30 ? starsWords.few : starsWords.many
     return (
       <>
-        <WorldTitle title={tx(words.title)} text={tx(words.text)}><Facts items={[[tx('恒星放大'), ...large(times)], [tx('交错一遍，撞上'), pairs, tx('对')]]} /></WorldTitle>
-        <Transport label={tx('把恒星放大')} value={ui.grown} min={0} max={7} step={0.01} onChange={grown => change({ grown })} start={tx('真实大小')} end={tx('一千万倍')} readout={`×${large(times).join(english ? ' ' : '')}`} note={tx('这一块天区宽 84 光年，两边各有四百多颗恒星，疏密和太阳附近一样')} />
+        <WorldTitle title={tx(words.title)} text={tx(words.text)}><Facts items={[ui.grown < 0.05 ? [tx('恒星画成'), tx('真实大小'), ''] : [tx('恒星放大'), ...large(times)], [tx('交错一遍，撞上'), pairs, tx('对')]]} /></WorldTitle>
+        <Transport label={tx('把恒星放大')} value={ui.grown} min={0} max={7} step={0.01} onChange={grown => change({ grown })} start={tx('真实大小')} end={tx('一千万倍')} readout={english ? `×${large(times).join(' ').replace(/ times$/, '')}` : large(times).join(' ')} note={tx('两边各四百多颗恒星，疏密和太阳附近一样 · 尾巴是它们刚走过的路')} />
       </>
     )
   }

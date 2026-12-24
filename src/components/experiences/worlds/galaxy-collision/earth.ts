@@ -55,7 +55,7 @@ void main() {
     // Ripples: many small slopes, evened out where a pixel covers more than one of them.
     vec2 t = vec2(uClock * .35, uClock * .22), slope = vec2(0.); float k = 1.3, w = .016;
     for (int i = 0; i < 5; i++) { float keep = 1. / (1. + pow(foot * k * .9, 2.)); vec2 q = p * vec2(k, k * .8) + t * (1. + float(i) * .4) * (i % 2 == 0 ? 1. : -1.); slope += (vec2(value(q + 7.), value(q + 31.)) - .5) * w * keep; k *= 2.1; w *= .82; }
-    float edge = 11. + 2.2 * sin(p.x * .21 + 1.) + 3. * (value(p * .16 + 3.) - .5) + .35 * value(p * 1.9), wet = smoothstep(edge - .25, edge + .25, p.y), pond = value(p * .021 + 5.) * .55 + value(p * .083) * .3 + value(p * .4) * .15; wet = uWet >= 1. ? wet : wet * smoothstep(0., .06, uWet * .9 - (1. - pond) * .7 - .06);
+    float edge = 18.2 + 2.2 * sin(p.x * .21 + 1.) + 3. * (value(p * .16 + 3.) - .5) + .35 * value(p * 1.9), wet = smoothstep(edge - .25, edge + .25, p.y), pond = value(p * .021 + 5.) * .55 + value(p * .083) * .3 + value(p * .4) * .15; wet = uWet >= 1. ? wet : wet * smoothstep(0., .06, uWet * .9 - (1. - pond) * .7 - .06);
     // The ground itself, lit by the sky.
     float eps = max(.012, foot * .35), wide = .055 + min(foot * .12, .16), fade = 1. / (1. + pow(foot * 1.1, 2.)); vec3 n = uUp; vec3 soil; float shine;
     if (wet < .999) {
@@ -64,7 +64,7 @@ void main() {
       soil = mix(vec3(.10, .092, .085) * (.7 + .6 * patchy), vec3(.74, .72, .70) * (.62 + .45 * patchy) * (1. - .16 * crust(p, wide * 1.8)), uDry); float key = max(dot(n, normalize(uThere + uUp * .15)), 0.);
       soil *= mean_ * (.06 + .46 * key * key) + mix(vec3(.0062, .0082, .0125), vec3(.0125, .0118, .0128), uDry) * (.5 + key); shine = mix(.10, .34, uDry) * pow(1. - down, 7.);
       vec3 r = reflect(d, normalize(mix(uUp, n, .5))); r += uUp * max(0., .015 - dot(r, uUp)); soil += heaven(normalize(r + uUp * .05), 2) * shine;
-      soil *= mix(1., .55 + .45 * smoothstep(0., 2.2, edge - p.y), (1. - uDry));
+      soil *= mix(1., .55 + .45 * smoothstep(0., 5., edge - p.y), (1. - uDry));
     } else { soil = vec3(0.); }
     c = soil;
     if (wet > .001) {
@@ -81,7 +81,7 @@ void main() {
 /** The Milky Way as we see it from here, turned so that its centre is where it is at that time. */
 const bandFragment = /* glsl */`in vec2 vUv; out vec4 o; uniform sampler2D uBand; uniform vec3 uRight, uOver, uAhead; uniform vec4 uLens; uniform float uCentre, uGain, uAlone;
 void main() { vec2 n = (vUv * 2. - 1. - uLens.zw) * uLens.xy; vec3 d = normalize(uAhead + uRight * n.x + uOver * n.y); float a = atan(d.y, d.x) - uCentre, b = atan(d.z, length(d.xy)) * .63662 * 2.2, v = .5 - .5 * asinh(b) / 1.528444; vec2 at = vec2(fract(.5 - a / 6.2831853), v);
-  vec3 c = textureLod(uBand, at, 0.).rgb; c = pow(c, vec3(2.2)) * mix(1., smoothstep(.50, .34, abs(d.z)), uAlone); c *= uGain; o = vec4(c / (1. + .9 * max(c.r, max(c.g, c.b))), 1.); }`
+  vec3 c = textureLod(uBand, at, 1.2).rgb; c = pow(c, vec3(1.9)) * mix(1., smoothstep(.50, .34, abs(d.z)), uAlone); float l = dot(c, vec3(.3, .55, .15)); c = max(mix(vec3(l) * vec3(1.06, 1., .93), c, .36), 0.) * uGain; o = vec4(c / (1. + 3.8 * max(c.r, max(c.g, c.b))), 1.); }`
 
 const starVertex = /* glsl */`layout(location=0) in vec4 aPlace; layout(location=1) in vec4 aLook; uniform vec3 uRight, uOver, uAhead, uUp; uniform vec4 uLens; uniform float uPixel, uGain, uTurn, uClock, uTwinkle; flat out vec3 vTint;
 void main() { vec3 d = aPlace.xyz; if (uTurn != 99.) { float c = cos(uTurn), s = sin(uTurn); d = vec3(d.x * c - d.y * s, d.x * s + d.y * c, d.z); } float z = dot(d, uAhead), up = dot(d, uUp), power = pow(2.512, 2.2 - aPlace.w);
@@ -141,7 +141,7 @@ export class Earth {
   private seeing(v: View) { return { uRight: v.right, uOver: v.over, uAhead: v.ahead, uLens: [v.slope[0], v.slope[1], v.shift[0], v.shift[1]] } }
   /** The band and the stars, before the galaxies are painted on top. */
   heaven(view: View, up: V3, a: Air, pixel: number) {
-    const { gl, painter: p } = this; if (this.band && a.band > 0.002) p.fill(p.light, this.P.band, { ...this.seeing(view), uBand: this.band, uCentre: a.centre, uAlone: Math.max(0, Math.min(1, (a.time - 0.9) / 0.5)), uGain: 4.2 * a.band })
+    const { gl, painter: p } = this; if (this.band && a.band > 0.002) p.fill(p.light, this.P.band, { ...this.seeing(view), uBand: this.band, uCentre: a.centre, uAlone: Math.max(0, Math.min(1, (a.time - 0.9) / 0.5)), uGain: 3.6 * a.band })
     gl.bindFramebuffer(gl.FRAMEBUFFER, p.light.f); gl.viewport(0, 0, p.W, p.H); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); const now = Math.max(0, 1 - a.time / 0.05)
     const draw = (set: { v: WebGLVertexArrayObject; n: number } | null, gain: number, turn: number) => { if (!set || gain < 0.003) return; use(gl, this.P.star, { ...this.seeing(view), uUp: up, uPixel: pixel, uGain: gain * 5, uTurn: turn > 99.5 ? a.centre + 31.41592654 * 4 : turn, uClock: a.drift, uTwinkle: a.clock }); gl.bindVertexArray(set.v); gl.drawArrays(gl.POINTS, 0, set.n) }
     draw(this.today, now, 99); draw(this.later, 1 - now, a.centre); draw(this.faint, a.band * 0.9, a.centre + 100); gl.bindVertexArray(null); gl.disable(gl.BLEND)

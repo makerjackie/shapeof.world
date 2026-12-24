@@ -32,11 +32,16 @@ export class Painter {
   swarm: Swarm | null = null
   mover: Mover | null = null
   light!: Target
-  private soft!: Target; private dusts!: [Target, Target]; haze: Target[] = []
-  private plans: Target[]; private wisps: Target
+  private dusts!: [Target, Target]
+  /** One texture with room for a full picture and three small ones. */
+  private sheet!: Target; private rooms = new Float32Array(16)
+  /** Share of the stars that is drawn, for machines that cannot keep up. */
+  share = 1
+  haze: Target[] = []
+  private plans: Target[]; private wisps: Target; private threads: Target
   private marks: WebGLBuffer; private drawn: WebGLVertexArrayObject[] = []; private bare: WebGLVertexArrayObject; private feedback: WebGLTransformFeedback
   private far: { v: WebGLVertexArrayObject; n: number }
-  private readonly P: Record<'dust' | 'light' | 'spark' | 'far' | 'join' | 'down' | 'up' | 'finish' | 'mark' | 'whole', Program>
+  private readonly P: Record<'dust' | 'light' | 'spark' | 'far' | 'rooms' | 'down' | 'up' | 'finish' | 'mark' | 'whole', Program>
   private frames = galaxies.map(g => new Float32Array(axes(g).flat()))
   private marked = -1
   dance!: Dance
@@ -46,11 +51,11 @@ export class Painter {
 
   constructor(readonly canvas: HTMLCanvasElement, private budget: number, readonly fine: number) {
     const gl = this.gl = openGl(canvas), P = (v: string, f: string) => program(gl, v, f)
-    this.P = { far: P(S.farVertex, S.farFragment), join: P(fullVertex, S.joinFragment), down: P(fullVertex, S.downFragment), up: P(fullVertex, S.upFragment), finish: P(fullVertex, S.finishFragment), whole: P(fullVertex, S.wholeFragment) } as Painter['P']
+    this.P = { far: P(S.farVertex, S.farFragment), rooms: P(fullVertex, S.joinRooms), down: P(fullVertex, S.downFragment), up: P(fullVertex, S.upFragment), finish: P(fullVertex, S.finishFragment), whole: P(fullVertex, S.wholeFragment) } as Painter['P']
     this.bare = gl.createVertexArray()!; this.feedback = gl.createTransformFeedback()!
     // Pictures that are worked out once.
     const once = (source: string, size: number, format: number, values: Record<string, Value>) => { const p = P(fullVertex, source), t = target(gl, size, size, format, Math.log2(size) + 1); this.fill(t, p, values); gl.bindTexture(gl.TEXTURE_2D, t.t); gl.generateMipmap(gl.TEXTURE_2D); gl.deleteProgram(p.program); return t }
-    this.plans = galaxies.map((g, i) => once(S.planFragment, budget > 2.5e5 ? 2048 : 1024, gl.RGBA8, { uKind: i, uEdge: g.edge })); this.wisps = once(S.wispFragment, 512, gl.R8, {})
+    this.plans = galaxies.map((g, i) => once(S.planFragment, budget > 2.5e5 ? 2048 : 1024, gl.RGBA8, { uKind: i, uEdge: g.edge })); this.wisps = once(S.wispFragment, 512, gl.R8, {}); this.threads = once(S.threadFragment, 1024, gl.RGBA8, {})
     this.marks = gl.createBuffer()!
     const rnd = dice(77), n = 1500, data = new Float32Array(n * 8)
     for (let i = 0; i < n; i++) { const c = rnd() * 2 - 1, f = rnd() * 6.2831853, s = Math.sqrt(1 - c * c); data.set([s * Math.cos(f), s * Math.sin(f), c, 0.6 + 5.2 * rnd() ** 9, rnd(), rnd(), rnd(), rnd()], i * 8) }
@@ -73,9 +78,10 @@ export class Painter {
   resize(w: number, h: number) {
     const { gl } = this; if (w === this.W && h === this.H && this.light) return
     this.W = this.canvas.width = w; this.H = this.canvas.height = h
-    drop(gl, this.light, this.soft, ...(this.dusts ?? []), ...this.haze)
+    drop(gl, this.light, this.sheet, ...(this.dusts ?? []), ...this.haze)
     const f = (x: number) => Math.max(2, Math.round(x * this.fine)), a = f(w), b = f(h)
-    this.light = target(gl, w, h); this.soft = target(gl, a, b); this.dusts = [target(gl, a, b), target(gl, a, b)]
+    this.light = target(gl, w, h); this.dusts = [target(gl, a, b), target(gl, a, b)]
+    const small = [4, 13, 36].map(k => [Math.max(2, Math.ceil(a / k)), Math.max(2, Math.ceil(b / k))]); let top = 0; this.rooms.set([0, 0, a, b]); small.forEach(([x, y], i) => { this.rooms.set([a, top, x, y], i * 4 + 4); top += y }); this.sheet = target(gl, a + small[0][0], Math.max(b, top))
     this.haze = Array.from({ length: 6 }, (_, i) => target(gl, Math.max(2, w >> (i + 1)), Math.max(2, h >> (i + 1)), gl.getExtension('EXT_color_buffer_float') ? gl.R11F_G11F_B10F : gl.RGBA16F))
   }
   fill(to: Target | null, p: Program, values: Record<string, Value>) { const { gl } = this; gl.bindFramebuffer(gl.FRAMEBUFFER, to?.f ?? null); gl.viewport(0, 0, to?.w ?? this.W, to?.h ?? this.H); use(gl, p, values); gl.bindVertexArray(this.bare); gl.drawArrays(gl.TRIANGLES, 0, 3) }
@@ -111,22 +117,25 @@ export class Painter {
     for (const g of depth[0] > depth[1] ? [0, 1] : [1, 0]) {
       const k = mood.fade[g] * mood.whole[g]; if (k < 0.002) continue
       const w = galaxies[g], f = this.frames[g], home = this.place(g, mood.time), e = [0, 1, 2].map(i => (view.eye[i] - home[i]) / (mood.size ?? 1))
-      this.fill(this.light, P.whole, { ...seeing, uFrom: [0, 3, 6].map(o => e[0] * f[o] + e[1] * f[o + 1] + e[2] * f[o + 2]), uDisc: f, uPlan: this.plans[g].t, uTurn: this.turn(g, mood.time), uWide: w.edge, uLength: w.length, uThick: w.thick, uHeart: g ? 0.42 : 0.2, uBulge: w.bulge.s, uLight: mood.light * (g ? 4.2 : 3.2), uYoung: mood.young * (g ? 0.8 : 1.1), uDust: mood.dust * (g ? 3.4 : 2.6), uFade: k, uPixel: 2 * view.slope[1] / this.H, uSeed: 0 })
+      this.fill(this.light, P.whole, { ...seeing, uFrom: [0, 3, 6].map(o => e[0] * f[o] + e[1] * f[o + 1] + e[2] * f[o + 2]), uDisc: f, uPlan: this.plans[g].t, uThread: this.threads.t, uTurn: this.turn(g, mood.time), uWide: w.edge, uLength: w.length, uThick: w.thick, uHeart: g ? 0.42 : 0.2, uBulge: w.bulge.s, uLight: mood.light * (g ? 4.2 : 3.2), uYoung: mood.young * (g ? 0.8 : 1.1), uDust: mood.dust * (g ? 3.4 : 2.6), uFade: k, uPixel: 2 * view.slope[1] / this.H, uSeed: 0 })
     }
     if (!mover || !parts.length) { gl.disable(gl.BLEND); return }
     const stars = this.drawn[mover.now]; gl.bindVertexArray(stars)
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.clearColor(0, 0, 0, 0)
     const [a, b] = this.dusts
+    const sheet = this.sheet, seats = { uRooms: this.rooms, uSheet: [sheet.w, sheet.h], uTall: this.rooms[3], uFewer: Math.sqrt(1 / this.share) }, some = (n: number) => Math.round(n * this.share)
+    const begin = () => { gl.bindVertexArray(stars); gl.bindFramebuffer(gl.FRAMEBUFFER, sheet.f); gl.viewport(0, 0, sheet.w, sheet.h); gl.enable(gl.BLEND); gl.clear(gl.COLOR_BUFFER_BIT) }
     for (const g of [0, 1]) {
-      const to = this.dusts[g]; gl.bindFramebuffer(gl.FRAMEBUFFER, to.f); gl.viewport(0, 0, to.w, to.h); gl.clear(gl.COLOR_BUFFER_BIT)
-      for (const p of parts) if (p.galaxy === g && p.kind === 'dust') { use(gl, P.dust, { ...seeing, ...own(g), uTall: to.h, uDeep: g ? [deep[2], deep[3], 0, 0] : deep, uDust: mood.dust * (g ? 1.2 : 0.5) * 8e3 / p.count * seen[g], uLeft: mood.left, uWisps: this.wisps.t }); gl.drawArrays(gl.POINTS, p.from, p.count) }
+      begin()
+      for (const p of parts) if (p.galaxy === g && p.kind === 'dust') { use(gl, P.dust, { ...seeing, ...own(g), ...seats, uDeep: g ? [deep[2], deep[3], 0, 0] : deep, uDust: mood.dust * (g ? 1.2 : 0.5) * 8e3 / some(p.count) * seen[g], uLeft: mood.left, uWisps: this.wisps.t }); gl.drawArrays(gl.POINTS, p.from, some(p.count)) }
+      gl.disable(gl.BLEND); this.fill(this.dusts[g], P.rooms, { uSheetOf: sheet.t, uRooms: this.rooms, uSheet: [sheet.w, sheet.h], uGain: 1 })
     }
-    gl.bindFramebuffer(gl.FRAMEBUFFER, this.soft.f); gl.viewport(0, 0, this.soft.w, this.soft.h); gl.clear(gl.COLOR_BUFFER_BIT)
-    const dust = { uDustA: a.t, uDustB: b.t, uDeep: deep, uSize: [this.soft.w, this.soft.h] }
-    for (const p of parts) if (p.kind !== 'dust') { use(gl, P.light, { ...seeing, ...own(p.galaxy), ...dust, uTall: this.soft.h, uWhat: p.kind === 'old' ? 0 : 1, uLight: mood.light * (p.galaxy ? 1.25 : 0.62) * (p.kind === 'old' ? 180 : 420) / p.count, uYoung: mood.young, uFade: seen[p.galaxy] }); gl.drawArrays(gl.POINTS, p.from, p.count) }
-    gl.bindVertexArray(null); this.fillOver(this.light, P.join, { uSoft: this.soft.t, uGain: 1 })
+    const dust = { uDustA: a.t, uDustB: b.t, uDeep: deep }
+    begin()
+    for (const p of parts) if (p.kind !== 'dust') { use(gl, P.light, { ...seeing, ...own(p.galaxy), ...dust, ...seats, uWhat: p.kind === 'old' ? 0 : 1, uLight: mood.light * (p.galaxy ? 1.25 : 0.62) * (p.kind === 'old' ? 180 : 420) / some(p.count), uYoung: mood.young, uFade: seen[p.galaxy] }); gl.drawArrays(gl.POINTS, p.from, some(p.count)) }
+    gl.bindVertexArray(null); this.fillOver(this.light, P.rooms, { uSheetOf: sheet.t, uRooms: this.rooms, uSheet: [sheet.w, sheet.h], uGain: 1 })
     gl.bindVertexArray(stars)
-    for (const p of parts) if (p.kind === 'young') { use(gl, P.spark, { ...seeing, ...own(p.galaxy), ...dust, uTall: this.H, uLight: mood.light * (p.galaxy ? 1.7 : 0.8) * 260 / p.count, uYoung: mood.young, uClock: mood.time, uFade: seen[p.galaxy] }); gl.drawArrays(gl.POINTS, p.from, p.count) }
+    for (const p of parts) if (p.kind === 'young') { use(gl, P.spark, { ...seeing, ...own(p.galaxy), ...dust, uTall: this.H, uFewer: 1, uLight: mood.light * (p.galaxy ? 1.7 : 0.8) * 260 / some(p.count), uYoung: mood.young, uClock: mood.time, uFade: seen[p.galaxy] }); gl.drawArrays(gl.POINTS, p.from, some(p.count)) }
     gl.bindVertexArray(null); gl.disable(gl.BLEND)
   }
   private fillOver(to: Target, p: Program, values: Record<string, Value>) { this.gl.enable(this.gl.BLEND); this.fill(to, p, values) }

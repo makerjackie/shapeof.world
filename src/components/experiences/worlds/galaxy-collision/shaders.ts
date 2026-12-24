@@ -50,10 +50,33 @@ void main() { vec2 g = vUv * 4., c = floor(g), p = fract(g) * 2. - 1.; float see
   float n = fbm(q * 1.35), r = 1. - abs(2. * fbm(q * 1.9 + 20.) - 1.), round = exp(-dot(p, p) * 3.2) * smoothstep(1., .72, length(p));
   o = vec4(round * clamp(.16 + 2.4 * (n * .55 + r * .6 - .62), 0., 2.) * .6); }`
 
+/** Fine threads of dust, single bright stars and loose haze, for looking at a disc from nearby. The picture repeats. */
+export const threadFragment = /* glsl */`in vec2 vUv; out vec4 o;
+${noise}
+float tile(vec2 p, float n) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); vec2 a = mod(i, n), b = mod(i + 1., n); return mix(mix(hash(a), hash(vec2(b.x, a.y)), f.x), mix(hash(vec2(a.x, b.y)), hash(b), f.x), f.y); }
+void main() { vec2 p = vUv; float n = 5., w = .5, s = 0., h = 0.; vec2 bend = vec2(tile(p * 6. + 3., 6.), tile(p * 6. + 47., 6.)) - .5; p += bend * .11;
+  for (int i = 0; i < 7; i++) { float v = tile(p * n + float(i) * 13., n), r = 1. - abs(2. * v - 1.); s += w * r * r; h += w * v; n *= 2.; w *= .56; }
+  float stars = 0.; for (int k = 0; k < 2; k++) { float m = k == 0 ? 90. : 210.; vec2 g = vUv * m, c = floor(g), q = g - c - .5; q -= (vec2(hash(c + 3.), hash(c + 9.)) - .5) * .6; stars += step(.82, hash(c + 31.)) * exp(-dot(q, q) * 26.) * (.3 + .7 * pow(hash(c + 77.), 3.)); }
+  o = vec4(clamp(s / 1.12, 0., 1.), clamp(h / 1.12, 0., 1.), clamp(stars, 0., 1.), 1.); }`
+
 const seeing = /* glsl */`
 uniform vec3 uEye, uRight, uOver, uAhead; uniform vec4 uLens; uniform float uTall;
 uniform vec3 uHome, uMove; uniform float uRest, uNear;
 vec4 onScreen(vec3 d) { float z = dot(d, uAhead); return vec4(dot(d, uRight) / uLens.x + uLens.z * z, dot(d, uOver) / uLens.y + uLens.w * z, 0., z); }`
+/**
+ * Large soft patches are drawn into small pictures that lie beside the full one in the same texture, and put together
+ * afterwards. That is much faster and looks the same. `uRooms` holds the corner and size of each picture in pixels.
+ */
+const rooms = /* glsl */`
+uniform vec4 uRooms[4]; uniform vec2 uSheet; flat out vec4 vRoom;
+vec4 seat(vec4 at, float px, out float shrink) { float k = px / uTall; int i = k > .085 ? 3 : k > .03 ? 2 : k > .0075 ? 1 : 0; vRoom = uRooms[i]; shrink = vRoom.w / uTall; return vec4(((at.xy / at.w * .5 + .5) * vRoom.zw + vRoom.xy) / uSheet * 2. - 1., 0., 1.); }`
+const room = /* glsl */`flat in vec4 vRoom; void stay() { vec2 q = gl_FragCoord.xy - vRoom.xy; if (min(q.x, q.y) < 0. || q.x > vRoom.z || q.y > vRoom.w) discard; }
+`
+export const joinRooms = /* glsl */`in vec2 vUv; out vec4 o; uniform sampler2D uSheetOf; uniform vec4 uRooms[4]; uniform vec2 uSheet; uniform float uGain;
+vec4 pick(vec4 r, vec2 q) { return texture(uSheetOf, (r.xy + clamp(q, vec2(.5), r.zw - .5)) / uSheet); }
+vec4 soft(vec4 r) { vec2 q = vUv * r.zw; vec4 s = pick(r, q) * .25; for (int i = 0; i < 4; i++) { float a = float(i) * 1.5708; vec2 d = vec2(cos(a), sin(a)); s += pick(r, q + d) * .125 + pick(r, q + vec2(d.x - d.y, d.x + d.y)) * .0625; } return s; }
+void main() { o = vec4((pick(uRooms[0], vUv * uRooms[0].zw) + soft(uRooms[1]) + soft(uRooms[2]) + soft(uRooms[3])).rgb * uGain, 1.); }`
+
 const reading = /* glsl */`
 layout(location=0) in vec3 aAt; layout(location=1) in vec3 aSpeed; layout(location=2) in vec4 aDice; layout(location=3) in vec4 aKind; layout(location=4) in vec4 aMark;
 uniform sampler2D uPlan; uniform mat3 uDisc; uniform float uTurn, uWide, uHold, uAge;
@@ -64,8 +87,11 @@ vec4 marks(vec3 d) {
   return mix(textureLod(uPlan, p, 0.), aMark, uHold);
 }
 float born() { return aDice.w * 42.5; }
+/** Once the discs are torn, gas near the hearts no longer lies in tidy rings and lanes. */
+float calm(float a, float b, float most) { return mix(1., smoothstep(a, b, born()), uHold * most); }
 /** Torn-out stars are further apart, so each has to stand for more room. */
-float room(vec3 d) { return .02 * exp2(aKind.x * 9.107) * mix(1., clamp(length(d) / max(born(), 2.5), 1., 3.6) * (1. + .5 * uAge), uHold); }`
+uniform float uFewer;
+float room(vec3 d) { return uFewer * .02 * exp2(aKind.x * 9.107) * mix(1., clamp(length(d) / max(born(), 2.5), 1., 3.6) * (1. + .5 * uAge), uHold); }`
 
 /** Remembers the marks of every star at the moment the discs begin to tear. */
 export const markVertex = /* glsl */`${reading}
@@ -77,40 +103,40 @@ uniform vec4 uDeep;
 /** Depth, counted from the centre of a galaxy, or in doublings when we sit inside the dust ourselves. */
 float deep(float z, vec2 k) { return k.y > 0. ? clamp((z - k.x) / k.y, -5., 5.) : log2(max(z, .06)); }`
 
-export const dustVertex = /* glsl */`${seeing}${reading}${layers}
-uniform float uDust, uLeft; out vec3 vWhere; flat out vec4 vTurn; flat out vec2 vTile;
+export const dustVertex = /* glsl */`${seeing}${reading}${layers}${rooms}
+uniform float uDust, uLeft; out vec3 vWhere; flat out vec4 vTurn; flat out vec3 vTile;
 void main() {
   vec3 d = aAt - uHome, x = aAt + uMove + aSpeed * uRest * ${KMS.toFixed(5)} - uEye; vec4 at = onScreen(x); vec4 m = marks(d);
-  float s = room(d) * (1.5 + 1.3 * aDice.x), far = length(x), px = s / (at.w * uLens.y) * uTall * .5, tau = uDust * mix(1., .75, uHold) * m.b * (.7 + .6 * aKind.y) / (s * s) * smoothstep(uNear * .5, uNear * 1.6, far);
-  tau *= step(aDice.y, uLeft); float show = min(px, uTall * .3); tau *= (px * px) / (show * show);
+  float s = room(d) * (1.5 + 1.3 * aDice.x) * mix(1., 1.35, uHold), far = length(x), px = s / (at.w * uLens.y) * uTall * .5, tau = uDust * mix(1., .52, uHold) * calm(.6, 4.6, .85) * m.b * (.7 + .6 * aKind.y) / (s * s) * smoothstep(uNear * .5, uNear * 1.6, far);
+  tau *= step(aDice.y, uLeft); float show = clamp(px, 2.2, uTall * .3); tau *= (px * px) / (show * show);
   float big = max(show * 5., 2.); if (at.w < .02 || tau < 1e-4) { gl_Position = vec4(2., 2., 0., 1.); gl_PointSize = 1.; return; }
   // Wisps lie along the way the gas is moving.
   vec2 run = vec2(dot(aSpeed, uRight), dot(aSpeed, uOver)); float a = atan(run.y, run.x) + (aDice.z - .5) * 1.1; float flat_ = mix(.42, .8, aKind.y);
-  vTurn = vec4(cos(a), sin(a), 1., 1. / flat_); vTile = vec2(floor(fract(aDice.z * 7.3) * 4.), floor(fract(aDice.x * 5.1) * 4.));
-  float z = deep(at.w, uDeep.xy); vWhere = tau * vec3(1., z, z * z); gl_Position = at; gl_PointSize = big;
+  vTurn = vec4(cos(a), sin(a), 1., 1. / flat_); vTile = vec3(floor(fract(aDice.z * 7.3) * 4.), floor(fract(aDice.x * 5.1) * 4.), smoothstep(10., 40., big));
+  float z = deep(at.w, uDeep.xy); vWhere = tau * vec3(1., z, z * z); float shrink; gl_Position = seat(at, px, shrink); gl_PointSize = max(big * shrink, 2.);
 }`
-export const dustFragment = /* glsl */`in vec3 vWhere; flat in vec4 vTurn; flat in vec2 vTile; uniform sampler2D uWisps; out vec4 o;
-void main() { vec2 p = gl_PointCoord * 2. - 1.; p.y = -p.y; vec2 q = vec2(p.x * vTurn.x + p.y * vTurn.y, p.y * vTurn.x - p.x * vTurn.y) * vTurn.zw; if (max(abs(q.x), abs(q.y)) > .98) discard;
-  o = vec4(vWhere * texture(uWisps, (vTile + q * .5 + .5) / 4.).r, 0.); }`
+export const dustFragment = /* glsl */`${room}in vec3 vWhere; flat in vec4 vTurn; flat in vec3 vTile; uniform sampler2D uWisps; out vec4 o;
+void main() { stay(); vec2 p = gl_PointCoord * 2. - 1.; p.y = -p.y; vec2 q = vec2(p.x * vTurn.x + p.y * vTurn.y, p.y * vTurn.x - p.x * vTurn.y) * vTurn.zw; if (max(abs(q.x), abs(q.y)) > .98) discard;
+  o = vec4(vWhere * mix(.34 * (exp(-3.4 * dot(q, q)) - .033) * step(dot(q, q), 1.), texture(uWisps, (vTile.xy + q * .5 + .5) / 4.).r, vTile.z), 0.); }`
 
 const shade = /* glsl */`${layers}
 uniform sampler2D uDustA, uDustB;
-float before(vec4 m, float z) { if (m.x < 2e-3) return 0.; float mean = m.y / m.x, wide = sqrt(max(m.z / m.x - mean * mean, 2e-4)); return m.x / (1. + exp(clamp(-1.7 * (z - mean) / wide, -30., 30.))); }
-vec3 through(vec2 uv, float z) { float t = before(texture(uDustA, uv), deep(z, uDeep.xy)) + before(texture(uDustB, uv), deep(z, uDeep.zw)); return exp(-t * vec3(.68, 1., 1.34)); }`
+float before(vec4 m, float z) { if (m.x < 2e-3) return 0.; float mean = m.y / m.x, wide = sqrt(max(m.z / m.x - mean * mean, 6e-3)); return m.x / (1. + exp(clamp(-1.7 * (z - mean) / wide, -30., 30.))); }
+vec3 through(vec2 uv, float z) { float t = before(texture(uDustA, uv), deep(z, uDeep.xy)) + before(texture(uDustB, uv), deep(z, uDeep.zw)); return exp(-t * vec3(.80, 1., 1.22)); }`
 
 /** Colours of starlight from cool and old to hot and young, in linear light. */
-export const lightVertex = /* glsl */`${seeing}${reading}
+export const lightVertex = /* glsl */`${seeing}${reading}${rooms}
 uniform float uLight, uYoung, uFade; uniform int uWhat; flat out vec4 vGlow; flat out float vDepth, vShape;
 void main() {
   vec3 d = aAt - uHome, x = aAt + uMove + aSpeed * uRest * ${KMS.toFixed(5)} - uEye; vec4 at = onScreen(x); vec4 m = marks(d); float s = room(d), far = length(x); vec3 tint; float light;
   if (uWhat == 0) { s *= mix(1., 1.35, uHold); light = .4 + 1.2 * aKind.y; light *= mix(m.a, 1., aKind.w); tint = mix(vec3(1., .90, .78), vec3(1., .79, .55), aKind.z); }
-  else { bool wide = aDice.x < .62; float out_ = clamp(length(d) / uWide - .6, 0., 1.) * uHold; light = uYoung * m.r * (.6 + .8 * aKind.y) * (wide ? 2.7 : mix(1.15, .45, out_)); tint = mix(mix(vec3(.42, .62, 1.), vec3(.68, .82, 1.), aDice.y), vec3(.80, .86, 1.), out_ * .6); s *= wide ? mix(2.1, 3.2, out_) : 1.05; }
+  else { bool wide = aDice.x < .62; float out_ = clamp(length(d) / uWide - .6, 0., 1.) * uHold; light = uYoung * m.r * mix(1., .62, uHold) * calm(1., 6.5, .8) * (.6 + .8 * aKind.y) * (wide ? 2.7 : mix(1.15, .45, out_)); tint = mix(mix(vec3(.42, .62, 1.), vec3(.68, .82, 1.), aDice.y), vec3(.80, .86, 1.), out_ * .6); s *= wide ? mix(2.1, 3.2, out_) : 1.9; }
   float px = s / (at.w * uLens.y) * uTall * .5, show = clamp(px, .7, uTall * .16), peak = uLight * light / (s * s) * min(1., (px * px) / (.49)) * smoothstep(uNear * .5, uNear * 2.2, far) * uFade;
   if (at.w < .02 || peak < 1e-6) { gl_Position = vec4(2., 2., 0., 1.); gl_PointSize = 1.; return; }
-  vGlow = vec4(tint * peak, 0.); vDepth = at.w; vShape = 1.; gl_Position = at; gl_PointSize = max(2., show * 5.4);
+  vGlow = vec4(tint * peak, 0.); vDepth = at.w; vShape = 1.; float shrink; gl_Position = seat(at, px, shrink); gl_PointSize = max(2., show * 5.4 * shrink);
 }`
-export const lightFragment = /* glsl */`flat in vec4 vGlow; flat in float vDepth, vShape; uniform vec2 uSize; ${shade} out vec4 o;
-void main() { vec2 p = gl_PointCoord * 2. - 1.; float r = dot(p, p); if (r > 1.) discard; o = vec4(vGlow.rgb * (exp(-3.6 * r) - .0273) * through(gl_FragCoord.xy / uSize, vDepth), 1.); }`
+export const lightFragment = /* glsl */`flat in vec4 vGlow; flat in float vDepth, vShape; ${shade}${room} out vec4 o;
+void main() { stay(); vec2 p = gl_PointCoord * 2. - 1.; float r = dot(p, p); if (r > 1.) discard; o = vec4(vGlow.rgb * (exp(-3.6 * r) - .0273) * through((gl_FragCoord.xy - vRoom.xy) / vRoom.zw, vDepth), 1.); }`
 
 /** Clusters of new stars and the pink gas around them, small and sharp. */
 export const sparkVertex = /* glsl */`${seeing}${reading}${shade}
@@ -119,7 +145,7 @@ float die(float n) { return fract(sin(n * 127.1 + aDice.x * 311.7 + aDice.y * 74
 void main() {
   vec3 d = aAt - uHome, x = aAt + uMove + aSpeed * uRest * ${KMS.toFixed(5)} - uEye; vec4 at = onScreen(x); vec4 m = marks(d); float far = length(x);
   // Each patch of gas lights up for a while, then waits its turn.
-  float beat = uClock * 9. + aDice.z * 7., on = floor(beat), age = fract(beat), lit = step(die(on), clamp((m.g * .8 + m.r * m.r * .30 * uHold) * uYoung, 0., 1.)) * smoothstep(0., .1, age) * (1. - smoothstep(.55, 1., age));
+  float beat = uClock * 9. + aDice.z * 7., on = floor(beat), age = fract(beat), lit = calm(2., 7., .75) * step(die(on), clamp((m.g * .8 + m.r * m.r * .30 * uHold) * uYoung, 0., 1.)) * smoothstep(0., .1, age) * (1. - smoothstep(.55, 1., age));
   bool gas = fract(aDice.x * 13.7) < .24; float power = gas ? .5 + aKind.y : pow(aKind.y, 5.) * 9. + .25;
   vec3 tint = gas ? vec3(1., .22, .36) : mix(vec3(.50, .68, 1.), vec3(.86, .92, 1.), age); float s = gas ? .10 + .12 * aKind.y : .022;
   float px = s / (at.w * uLens.y) * uTall * .5, show = clamp(px, .62, uTall * (gas ? .02 : .0026)), peak = uLight * lit * power * (gas ? .45 : .42) / (s * s) * min(1., px * px / (.62 * .62)) * smoothstep(uNear, uNear * 3., far) * uFade;
@@ -137,7 +163,7 @@ void main() { vec2 p = (gl_PointCoord * 2. - 1.) * max(3.5, 1. / vLook.w); float
   float arms = 1. + step(.55, vLook.z) * .7 * sin(2. * atan(p.y, p.x) + 5. * log(r + .2)) * smoothstep(.3, 1., r); o = vec4((vTint * exp(-1.9 * r) * arms + vec3(1., .85, .7) * exp(-7. * r) * .7) * uGain * smoothstep(3.5, 2.4, r) * (.25 + .75 * vLook.z), 1.); }`
 
 /** A galaxy that is still whole, worked out for every pixel: light and dust are added up along the line of sight. */
-export const wholeFragment = /* glsl */`in vec2 vUv; out vec4 o; uniform vec3 uRight, uOver, uAhead, uFrom; uniform vec4 uLens; uniform mat3 uDisc; uniform sampler2D uPlan; uniform float uTurn, uWide, uLength, uThick, uHeart, uBulge, uLight, uYoung, uDust, uFade, uPixel, uSeed;
+export const wholeFragment = /* glsl */`in vec2 vUv; out vec4 o; uniform vec3 uRight, uOver, uAhead, uFrom; uniform vec4 uLens; uniform mat3 uDisc; uniform sampler2D uPlan, uThread; uniform float uTurn, uWide, uLength, uThick, uHeart, uBulge, uLight, uYoung, uDust, uFade, uPixel, uSeed;
 const int N = 34;
 float grain(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(.06711056, .00583715)))); }
 void main() {
@@ -150,18 +176,20 @@ void main() {
     // Steps crowd together where the ray crosses the plane, because dust and new stars lie in a thin sheet.
     float u = (float(i) + 1.) / float(N) * 2. - 1., k = u * u * u * .82 + u * .18, t = u < 0. ? mid + (mid - t0) * k : mid + (t1 - mid) * k, wide = t - last, at = last + wide * jump; last = t; if (wide <= 0.) continue;
     vec3 x = p + d * at; float R = length(x.xy), h = abs(x.z); vec2 uv = vec2(x.x * cs + x.y * sn, x.y * cs - x.x * sn) / (uWide * 2.2) + .5; vec4 m = R < uWide * 1.09 ? textureLod(uPlan, uv, max(0., log2(at * uPixel / max(abs(dz), .25) / (uWide * 2.2) * float(textureSize(uPlan, 0).x)))) : vec4(0., 0., 0., .55);
+    // Seen from nearby, finer threads show inside each cloud. They turn along with the plan and lie along the arms.
+    vec2 y = (uv - .5) * uWide * 2.2; float near = at * uPixel / max(abs(dz), .3), fine = 1. - smoothstep(.02, .16, near), lod = max(0., log2(near / 6.5 * 1024.)); vec4 w1 = textureLod(uThread, y / 6.5, lod), w2 = textureLod(uThread, y.yx / 2.3 + .37, lod + 1.5);
+    float dark = mix(1., .22 + 2.1 * smoothstep(.30, .86, w1.r * .62 + w2.r * .38), fine); m.b = clamp(m.b * dark + .10 * fine * smoothstep(.55, .9, w1.r) * step(2., R), 0., 1.4); m.r *= mix(1., .45 + 1.1 * w1.g, fine); m.a *= mix(1., .82 + .36 * w2.g, fine);
     float sheet = .055 + .004 * R, thin = exp(-h / sheet) / (2. * sheet), r = sqrt(R * R + x.z * x.z * 1.9) + .04, disc = exp(-R / uLength), s = 1. / cosh(min(h / uThick, 12.)), dusty = exp(-pow(h / (sheet * 1.5), 2.)) / (sheet * 2.66);
     float old = disc * s * s / (2. * uThick) * m.a * smoothstep(reach, reach * .7, R), bulge = uHeart * uBulge / (r * pow(r + uBulge, 3.)) * smoothstep(top, top * .5, h);
     float edge = exp(-R / (uLength * 1.8)); vec3 glow = mix(vec3(1., .90, .78), vec3(1., .82, .60), exp(-R / uLength)) * old + vec3(1., .80, .56) * bulge;
     glow += uYoung * thin * edge * (mix(vec3(.40, .60, 1.), vec3(.66, .80, 1.), m.g) * m.r * .75 );
     vec3 stop = exp(-uDust * m.b * dusty * wide * vec3(.68, 1., 1.34)); light += pass * glow * wide * (1. + stop) * .5; pass *= stop;
     // Clusters and glowing gas sit in the plane itself, so they stay sharp.
-    if (met && t >= mid) { met = false; vec3 y = p + d * mid; float S = length(y.xy); if (S < uWide * 1.05) { vec2 w = vec2(y.x * cs + y.y * sn, y.y * cs - y.x * sn) / (uWide * 2.2) + .5; float g = textureLod(uPlan, w, max(0., log2(mid * uPixel / max(abs(dz), .4) / (uWide * 2.2) * float(textureSize(uPlan, 0).x)))).g; light += pass * uYoung * exp(-S / (uLength * 2.2)) / max(abs(dz), .35) * (vec3(.74, .86, 1.) * pow(g, 2.5) * 2.6 + vec3(1., .26, .40) * smoothstep(.05, .4, g) * smoothstep(.95, .4, g) * .34); } }
+    if (met && t >= mid) { met = false; vec3 y = p + d * mid; float S = length(y.xy); if (S < uWide * 1.05) { vec2 w = vec2(y.x * cs + y.y * sn, y.y * cs - y.x * sn) / (uWide * 2.2) + .5; float far = mid * uPixel / max(abs(dz), .4), single = textureLod(uThread, (w - .5) * uWide * 2.2 / 4.4, max(0., log2(far / 4.4 * 1024.))).b * (1. - smoothstep(.01, .09, far)); light += pass * exp(-S / (uLength * 1.7)) * single / max(abs(dz), .35) * mix(vec3(1., .84, .66), vec3(.72, .84, 1.), smoothstep(3., 10., S)) * .55; float g = textureLod(uPlan, w, max(0., log2(mid * uPixel / max(abs(dz), .4) / (uWide * 2.2) * float(textureSize(uPlan, 0).x)))).g; light += pass * uYoung * exp(-S / (uLength * 2.2)) / max(abs(dz), .35) * (vec3(.74, .86, 1.) * pow(g, 2.5) * 2.6 + vec3(1., .26, .40) * smoothstep(.05, .4, g) * smoothstep(.95, .4, g) * .34); } }
   }
   o = vec4(light * uLight * uFade, mix(1., dot(pass, vec3(.33)), uFade));
 }`
 
-export const joinFragment = /* glsl */`in vec2 vUv; out vec4 o; uniform sampler2D uSoft; uniform float uGain; void main() { o = vec4(texture(uSoft, vUv).rgb * uGain, 1.); }`
 export const downFragment = /* glsl */`in vec2 vUv; out vec4 o; uniform sampler2D uFrom; uniform vec2 uPixel;
 vec3 at(vec2 k) { return min(texture(uFrom, vUv + k * uPixel).rgb, vec3(30.)); }
 void main() { o = vec4(at(vec2(0.)) * .25 + (at(vec2(-1.)) + at(vec2(1., -1.)) + at(vec2(-1., 1.)) + at(vec2(1.))) * .125 + (at(vec2(-2., 0.)) + at(vec2(2., 0.)) + at(vec2(0., 2.)) + at(vec2(0., -2.))) * .0625, 1.); }`

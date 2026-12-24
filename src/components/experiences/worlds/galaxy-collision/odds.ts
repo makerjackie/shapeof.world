@@ -24,9 +24,10 @@ export function future(across: number, spread: number, i: number): Future {
   return { merged: r.merged, near: r.nearest.apart, trail }
 }
 
+/** Hubble: van der Marel et al. (2012). Gaia 2021: the drift of Salomon et al. (2021) with the motion of the Sun that Sawala et al. (2025) use; Salomon's own value is 82 ± 31. The two of 2026: Wu et al. and, from the numbers of the Gaia Collaboration, Sawala et al. */
 export const measured = [
   { id: 'hubble', across: 17, spread: 17 },
-  { id: 'gaia', across: 82, spread: 31 },
+  { id: 'gaia', across: 67, spread: 34 },
   { id: 'slow', across: 19, spread: 8 },
   { id: 'fast', across: 181, spread: 20 },
 ] as const

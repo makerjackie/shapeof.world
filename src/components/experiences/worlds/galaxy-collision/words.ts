@@ -13,21 +13,22 @@ export function skyWords(d: Dance, t: number): Words {
   const p = d.passes[0].time
   if (t > 7.32) return { title: '到这里就看不到了', text: '再过不到两亿年，太阳胀成红巨星，会把地球吞进去。' }
   if (!torn(d)) return t < p - 0.8 ? { title: '它越来越近', text: '两个星系互相拉着，靠得越近，跑得越快。' } : { title: '它从远处飞过去了', text: '横着跑得快一点，它就擦不到我们，只是在天上变大，再慢慢变小。' }
-  if (t < p - 0.3) return { title: '它越来越大', text: '两个星系互相拉着，靠得越近，跑得越快。' }
+  if (t < p - 0.1) return { title: '它越来越大', text: '两个星系互相拉着，靠得越近，跑得越快。' }
   if (t < p - 0.012) return { title: '铺满半边天', text: '它没有变亮，只是离得近了，占的地方大了。用肉眼看，会比画面暗很多。' }
-  if (t < p + 0.05) return { title: '它正穿过我们', text: '几千亿颗恒星擦身而过，几乎没有一颗相撞。' }
+  if (t < p + 0.075) return { title: '它正穿过我们', text: '几千亿颗恒星擦身而过，几乎没有一颗相撞。' }
   if (d.merged === null) return { title: '它又走远了', text: '这一次没有撞到一起，但两边都被拉乱了。' }
   const back = (d.passes[1]?.time ?? d.merged) - 0.14
-  if (t < back) return { title: '我们被甩到了外面', text: '这一次，太阳落进甩出去的长尾里，回头能同时看见两个星系。太阳的位置换一换，看到的会不一样。' }
+  if (t < back) return { title: '回头，看见整个银河系', text: '太阳被甩到了外面，从这里能看见我们自己的星系。那时太阳到底在哪儿，谁也说不准，这是其中一种可能。' }
   if (t < d.merged + 0.12) return { title: '它掉头又撞回来', text: '两边的气体撞到一起，一下子生出许多新恒星。' }
   return { title: '两个星系成了一个', text: '气体快用光了，几乎不再有新恒星，只剩一大团暖黄的光。' }
 }
 
 export function spaceWords(d: Dance, t: number): Words {
   const p = d.passes[0].time
-  if (!torn(d)) return t < p ? { title: '两个星系，正在靠近', text: '隔着 250 万光年，每秒拉近约 110 公里。' } : { title: '错过去了', text: '横着跑得太快，引力拉不住它。' }
-  if (t < p - 0.12) return { title: '两个星系，正在靠近', text: '隔着 250 万光年，每秒拉近约 110 公里。' }
+  if (!torn(d)) return t < p ? { title: '两个星系，正在靠近', text: '隔着 250 万光年，每秒拉近一百多公里。' } : { title: '错过去了', text: '横着跑得太快，引力拉不住它。' }
+  if (t < p - 0.12) return { title: '两个星系，正在靠近', text: '隔着 250 万光年，每秒拉近一百多公里。' }
   if (t < p + 0.045) return { title: '第一次擦过', text: '恒星没有相撞，可是引力把两边的队形全拉乱了。' }
+  if (d.merged === null && d.passes[1] && t > d.passes[1].time - 0.12) return { title: '掉头又撞回来', text: '气体撞在一起，新恒星成批点亮。触须星系现在就在这一步。' }
   if (d.merged === null) return t < p + 0.9 ? { title: '甩出长尾巴', text: '离得近的一边被拉得更狠，星星成串甩出去。' } : { title: '慢慢走远', text: '引力还在拉着它，再过几十亿年，它可能又会回来。' }
   const back = (d.passes[1]?.time ?? d.merged) - 0.1
   if (t < back) return { title: '甩出长尾巴', text: '离得近的一边被拉得更狠，星星成串甩出去。双鼠星系的照片里，就有这样的尾巴。' }
@@ -35,6 +36,8 @@ export function spaceWords(d: Dance, t: number): Words {
   return { title: '合成一个新星系', text: '旋臂没了，剩下一大团老恒星。天文学家连名字都起好了，叫“银河仙女星系”。' }
 }
 
+/** The count is the title on the page with a hundred futures. */
+export const oddsTitle = (hits: number, english: boolean) => english ? `${hits} of 100 futures collide` : `一百种未来，${hits} 种会撞`
 export const oddsWords: Record<Measured | 'free', Words & { tab: string }> = {
   free: { tab: '', title: '', text: '仙女座一边冲过来，一边往旁边挪。挪得慢，就会掉进来；挪得快，就擦过去。拖动下面的滑块试试。' },
   hubble: { tab: '哈勃 2012', title: '', text: '哈勃盯了好几年，量出它每秒只往旁边挪十几公里，差不多是直直冲过来。那时大家都说：一定会撞。' },

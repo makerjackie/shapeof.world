@@ -12,14 +12,14 @@ export const STEP = 0.002
 export const END = 10
 /** From where on the close-up path takes over. */
 const NEAR = 260
-export type Fit = { soft: number; drag: number; reach: number; slow: number; fall: number; /** How much stronger the drag is once they have met twice. */ late: number }
+export type Fit = { soft: number; drag: number; reach: number; slow: number; fall: number }
 /** One set for each of our N-body runs, by sideways speed; speeds in between get a mixture. */
 export const fits: [number, Fit][] = [
-  [19.4, { soft: 26.61, drag: 239.7, reach: 76.68, slow: 160.5, fall: 3.858, late: 1 }],
-  [40, { soft: 47.9, drag: 255.5, reach: 56.7, slow: 227.9, fall: 4.02, late: 1 }],
-  [55, { soft: 43.12, drag: 196.2, reach: 38.56, slow: 73.13, fall: 2.855, late: 1.05 }],
+  [19.4, { soft: 26.61, drag: 239.7, reach: 76.68, slow: 160.5, fall: 3.858 }],
+  [40, { soft: 47.9, drag: 255.5, reach: 56.7, slow: 227.9, fall: 4.02 }],
+  [55, { soft: 43.12, drag: 196.2, reach: 38.56, slow: 73.13, fall: 2.855 }],
 ]
-const names = ['soft', 'drag', 'reach', 'slow', 'fall', 'late'] as const
+const names = ['soft', 'drag', 'reach', 'slow', 'fall'] as const
 export function fitAt(across: number): Fit { let i = 0; while (i < fits.length - 2 && across > fits[i + 1][0]) i++; const a = fits[i], b = fits[Math.min(fits.length - 1, i + 1)], k = a === b ? 0 : Math.max(0, Math.min(1, (across - a[0]) / (b[0] - a[0]))); return Object.fromEntries(names.map(n => [n, a[1][n] ** (1 - k) * b[1][n] ** k])) as Fit }
 
 export type Dance = {
@@ -53,7 +53,7 @@ export function dance(across: number, fit = fitAt(across)): Dance {
   if (i >= steps) return { across, outer, path, passes: [outer.nearest], merged: null, from: Math.max(0.5, outer.nearest.time - 0.6) }
   // Close up: one body around the other, with soft halos and drag that sets in where they overlap.
   const start = i, d = gap(i), e = gap(i - 4), v = d.map((x, k) => (x - e[k]) / (4 * STEP) / KMS) as V3
-  let merged: number | null = null, last = 1e9, falling = true, calm = 0
+  let merged: number | null = null, last = 1e9, falling = true, calm = 0, late = 0
   const small = 4, h = STEP / small
   for (; i < steps; i++) {
     put(i, d)
@@ -61,8 +61,11 @@ export function dance(across: number, fit = fitAt(across)): Dance {
     if (r > last && falling) { passes.push({ time: (i - 1) * STEP, apart: last, speed }); falling = false } else if (r < last) falling = true
     last = r; calm = r < 3 ? calm + 1 : 0
     if (calm > 60 && merged === null) merged = (i - 60) * STEP
+    // After the second pass both sink into one shared halo, as in the run with the slowest drift, which we followed to the end.
+    late = passes.length > 1 ? Math.min(1, late + STEP / 0.25) : 0
+    const f0 = fits[0][1], use = late > 0 ? { soft: fit.soft + (Math.min(fit.soft, f0.soft) - fit.soft) * late, drag: fit.drag + (f0.drag - fit.drag) * late, reach: fit.reach + (f0.reach - fit.reach) * late, slow: fit.slow + (f0.slow - fit.slow) * late, fall: fit.fall + (f0.fall - fit.fall) * late } : fit
     for (let s = 0; s < small; s++) {
-      const q = Math.hypot(...d), w = Math.hypot(...v), f = -G * sum / (q * q + fit.soft ** 2) ** 1.5 * KMS, rub = drag(fit, q, w) * KMS * (passes.length > 1 ? fit.late : 1)
+      const q = Math.hypot(...d), w = Math.hypot(...v), f = -G * sum / (q * q + use.soft ** 2) ** 1.5 * KMS, rub = drag(use, q, w) * KMS
       for (let k = 0; k < 3; k++) v[k] += (d[k] * f - v[k] * rub) * h
       for (let k = 0; k < 3; k++) d[k] += v[k] * KMS * h
     }

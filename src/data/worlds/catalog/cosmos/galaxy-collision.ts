@@ -3,7 +3,6 @@ import type { WorldExperience } from '../../types'
 export default {
   id: 'galaxy-collision',
   publication: 'public',
-  index: '73',
   title: '银河系会撞上仙女座吗',
   poster: '/assets/posters/galaxy-collision.webp',
   posterMobile: '/assets/posters/mobile/galaxy-collision.webp',

@@ -9,6 +9,7 @@
 .wk:has(.gc-stage) .wk-title:not(.is-opening)::before { content: ''; position: absolute; inset: -46px -64px -44px -60px; z-index: -1; background: radial-gradient(closest-side, rgba(3, 4, 7, .6), rgba(3, 4, 7, .38) 58%, transparent); }
 .wk:has(.gc-stage) .wk-title :is(h1, h2) { word-break: keep-all; overflow-wrap: anywhere; }
 .wk:has(.gc-stage) :is(.wk-hint, .wk-transport > p) { color: #f2ede4d9; text-shadow: 0 0 6px #000, 0 1px 2px #000; }
+.wk:has(.gc-stage) .wk-transport > p { text-wrap: balance; }
 
 .gc-facts { display: flex; flex-wrap: wrap; gap: 8px 26px; margin: 0; width: 100%; font-variant-numeric: tabular-nums; }
 .gc-facts dt { color: var(--wk-soft); font-size: 12px; line-height: 1.5; }
@@ -40,9 +41,9 @@
   .wk:has(.gc-stage) .wk-tabs { max-width: 96cqw; }
   .wk:has(.gc-stage) .wk-tabs button { height: 40px; padding: 0 clamp(7px, 9.5cqw - 23px, 14px); }
   .wk:has(.gc-stage):has(.wk-tabs) .wk-title { top: calc(var(--wk-top) + 62px); }
-  .gc-photo img { inset: auto 0 calc(var(--wk-rail) + 96px); width: 100%; height: auto; mask-image: linear-gradient(0deg, transparent, #000 5%, #000 95%, transparent); }
+  .gc-photo img { inset: auto 0 calc(var(--wk-rail) + 122px); width: 100%; height: auto; mask-image: linear-gradient(0deg, transparent, #000 5%, #000 95%, transparent); }
   .gc-photo[data-photo='andromeda'] img { bottom: 34cqh; height: 30cqh; object-fit: cover; }
-  .wk .gc-credit { left: 5.2cqw; right: 5.2cqw; bottom: calc(var(--wk-rail) + 66px); max-width: none; font-size: 10px; text-align: center; }
+  .wk .gc-credit { left: 5.2cqw; right: 5.2cqw; bottom: calc(var(--wk-rail) + 80px); max-width: none; font-size: 10px; text-align: center; }
 }
 @container (max-height: 510px) and (orientation: landscape) {
   .wk:has(.gc-facts) .wk-title { max-width: 32cqw; }

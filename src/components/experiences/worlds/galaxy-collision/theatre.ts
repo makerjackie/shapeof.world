@@ -8,7 +8,7 @@ import type { V3 } from './orbit'
 import { turn } from './orbit'
 import { Painter, type Mood, type View } from './painter'
 import { Paths } from './paths'
-import { add, cross, dot, frameAt, stand, unit, viewFrom, type Stand } from './stand'
+import { add, cross, dot, frameAt, openAt, stand, unit, viewFrom, type Stand } from './stand'
 import { bandAt, dustAt, greatNight, LAST_NIGHT, meltAt, slideAt, timeAt, torn, wholeAt, youngAt } from './story'
 
 export type ModeId = 'sky' | 'space' | 'odds' | 'stars' | 'photos'
@@ -41,6 +41,7 @@ export class Theatre {
   /** The futures on show, in the order they were worked out. */
   futures: Future[] = []
   onOdds: () => void = () => {}
+  onStars: () => void = () => {}
   crossing: Crossing | null = null
   private stand!: Stand
   private earth: Earth | null = null
@@ -104,7 +105,11 @@ export class Theatre {
     const delta = Math.min(0.1, (now - this.last) / 1000); this.last = now; if (delta <= 0) return
     // A machine that cannot keep up gets a softer picture instead of a jerky one.
     this.slow = mix(this.slow || delta, delta, 0.05); this.counted++
-    if (this.counted > 90 && this.slow > 0.0225 && this.quality > 0.3) { this.quality *= 0.75; this.counted = 0; this.slow = 0; this.fit() }
+    if (this.counted > 60 && this.slow > 0.0225) {
+      const p = this.painter, l = this.live, crowded = (l.mode === 'sky' || l.mode === 'space') && wholeAt(this.dance, l.time) < 1
+      if (crowded && p.share > 0.3) p.share *= 0.72; else if (this.quality > 0.3) { this.quality *= 0.75; this.fit() }
+      this.counted = 0; this.slow = 0
+    }
     this.onTick(delta); this.paint(delta)
   }
 
@@ -121,26 +126,31 @@ export class Theatre {
   private mood(time: number, whole = wholeAt(this.dance, time)): Mood { const d = this.dance; return { time, light: 1, young: youngAt(d, time), dust: 1, left: dustAt(d, time), near: 0.01, fade: [1, 1], whole: [whole, whole], inside: false, gain: 1, bloom: 0.085, eyes: 0, show: this.fade } }
 
   private sky(delta: number) {
-    const l = this.live, p = this.painter, e = this.ground(), d = this.dance, time = clamp(l.time, 0, LAST_NIGHT), n = this.narrow, h = l.hand; e.resize()
+    const l = this.live, p = this.painter, e = this.ground(), d = this.dance, time = clamp(l.time, 0, LAST_NIGHT), n = this.narrow, h = l.hand, open = openAt(d, time); e.resize()
     this.ready(time)
-    const f = frameAt(this.stand, d, time, n ? 30 : 32, n ? 2 : 14), view = viewFrom(f, clamp((n ? 19 : 17) + h.pitch, -12, 85), h.yaw, clamp((n ? 80 : 62) / h.zoom, 14, 100), this.wide / this.tall, [0, 0])
+    const f = frameAt(this.stand, time, n ? 29 : 29, n ? 2 : 13), view = viewFrom(f, clamp((n ? 17 + 9 * open : 13.5 + 10 * open) + h.pitch, -12, 85), h.yaw, clamp((n ? 80 + 10 * open : 62 + 14 * open) / h.zoom, 14, 100), this.wide / this.tall, [0, 0])
     const own = p.place(0, time), band = bandAt(d, time), mood: Mood = { ...this.mood(time), near: 2.2, inside: true, fade: [1 - band, 1] }
     this.drift += l.playing ? delta * 0.05 : l.still ? 0 : delta * 0.004
     const air = { time, clock: this.seconds, band, centre: Math.atan2(own[1] - f.eye[1], own[0] - f.eye[0]), drift: this.drift }
     film({ view, live: l, mood, air, painter: p, frame: f, delta })
-    p.clear(); e.heaven(view, f.up, air, Math.max(1, p.H / 900)); p.paint(view, mood); p.show(mood, e.ground(view, f, air, [n ? -0.09 : -0.12, n ? 15 : 13, 2]))
-    const meet = torn(d) ? d.passes[0].time : 99, apart = time > meet + 0.045 && (d.merged === null || time < (d.passes[1]?.time ?? d.merged) - 0.12)
-    this.mark('andromeda', view, p.place(1, time), (time < meet - 0.35 || apart) && dot(f.there, f.up) > 0, n ? 26 : 34); this.mark('milkyway', view, own, apart, 30)
+    p.clear(); e.heaven(view, f.up, air, Math.max(1, p.H / 900)); p.paint(view, mood); p.show(mood, e.ground(view, f, air, [n ? -0.10 : -0.17, 20, 2]))
+    // A name goes under its galaxy while that galaxy stands alone above the horizon.
+    const meet = torn(d) ? d.passes[0].time : 99, apart = time > meet + 0.045 && (d.merged === null || time < (d.passes[1]?.time ?? d.merged) - 0.05)
+    const name = (id: string, at: V3, on: boolean, kpc: number) => { const to = add(at, f.eye, -1), far = Math.hypot(...to); this.mark(id, view, at, on && dot(to, f.up) > far * 0.12, Math.min(this.tall * 0.24, 20 + kpc / far / view.slope[1] * this.tall / 2)) }
+    name('andromeda', p.place(1, time), time < meet - 0.35 || apart, 7); name('milkyway', own, apart && open > 0.7, 7)
   }
   private space(delta: number) {
     const l = this.live, p = this.painter, d = this.dance, time = clamp(l.time, 0, END), n = this.narrow, h = l.hand; this.ready(time)
     const a = p.place(0, time), b = p.place(1, time), gap = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), hit = torn(d) ? d.passes[0].time : 99
-    const goal = (92 + Math.min(gap, 900) * 1.12 + (d.merged === null ? 55 : 85) * smooth(hit, hit + 0.16, time) - 50 * smooth((d.merged ?? 99) + 0.4, (d.merged ?? 99) + 2, time)) * (n ? 1.75 : 1); this.far = this.far && !l.still ? damp(this.far, goal, 5, delta) : goal
+    // While they are far apart we look past the Milky Way towards Andromeda. When they meet, the camera draws back to hold both.
+    const out = unit(add(b, a, -1)), near = !torn(d) ? 1 - smooth(130, 270, gap) : time < hit ? smooth(hit - 0.12, hit - 0.005, time) : 1 - smooth(280, 440, gap), back = (92 + Math.min(gap, 900) * 1.12 + (d.merged === null ? 55 : 85) * smooth(hit, hit + 0.16, time) - 50 * smooth((d.merged ?? 99) + 0.4, (d.merged ?? 99) + 2, time)) * (n ? 1.75 : 1)
+    const goal = mix(n ? 128 : 84, back, near); this.far = this.far && !l.still ? damp(this.far, goal, 5, delta) : goal
     if (!l.still) this.spin += delta * 0.7
-    const mid = add(a, add(b, a, -1), 0.5), view = this.orbit(mid, (40 + this.spin + h.yaw) * RAD, clamp(30 + h.pitch, -88, 88) * RAD, this.far / h.zoom, 40, n ? [0, 0.06] : [0.2, 0]), mood = this.mood(time)
+    const past = Math.atan2(-out[1], -out[0]) / RAD - 7, round = 40 + this.spin, yaw = past + ((round - past + 540) % 360 - 180) * near, tip = mix(Math.asin(-out[2]) / RAD + (n ? 7 : 9), 30, near)
+    const loose = this.orbit([0, 0, 0], (yaw + h.yaw) * RAD, clamp(tip + h.pitch, -88, 88) * RAD, 1, 40, n ? [0, mix(-0.06, 0.06, near)] : [0.2, 0]), shoulder = add(a, loose.over, this.far * Math.tan((n ? 7 : 9) * RAD)), mid = add(a, add(b, a, -1), 0.5), at = add(shoulder, add(mid, shoulder, -1), near), view = { ...loose, eye: add(at, loose.ahead, -this.far / h.zoom) }, mood = this.mood(time)
     film({ view, live: l, mood, painter: p, delta })
     p.clear(); p.behind(view, 1.7); p.paint(view, mood); p.show(mood)
-    const both = d.merged === null || time < d.merged - 0.15; const under = (kpc: number) => 12 + kpc / this.far * h.zoom / view.slope[1] * this.tall / 2; this.mark('andromeda', view, b, both, under(27)); this.mark('milkyway', view, a, both, under(18))
+    const both = d.merged === null || time < (d.passes[1]?.time ?? d.merged) - 0.08; const under = (o: V3, kpc: number) => 14 + kpc / Math.max(1, dot(add(o, view.eye, -1), view.ahead)) / view.slope[1] * this.tall / 2; this.mark('andromeda', view, b, both, under(b, mix(12, 21, near))); this.mark('milkyway', view, a, both, under(a, mix(12, 13, near)))
     const i = Math.min(this.stand.sun.length / 3 - 1, Math.round(time / 0.002)) * 3, s = this.stand.sun; this.mark('sun', view, [s[i], s[i + 1], s[i + 2]], this.far < 420, 0)
   }
   private orbit(at: V3, yaw: number, pitch: number, far: number, fov: number, shift: [number, number]): View {
@@ -154,20 +164,22 @@ export class Theatre {
     this.thread = l.still ? 10 : Math.min(10, this.thread + delta * 2.3)
     // Andromeda is at the top, we are below, and paths that miss go by on the right.
     const a = p.place(0, 0), out = unit(add(p.place(1, 0), a, -1)), swing = this.sideways, side = unit(add(swing, out, -dot(swing, out))), ahead = cross(out, side), c = Math.cos(h.yaw * RAD), s = Math.sin(h.yaw * RAD), right = add([side[0] * c, side[1] * c, side[2] * c], ahead, s), deep = cross(out, right), e = (h.pitch - 24) * RAD, over = add([out[0] * Math.cos(e), out[1] * Math.cos(e), out[2] * Math.cos(e)], deep, -Math.sin(e)), front = cross(over, right)
-    const slope = Math.tan(20 * RAD), far = (n ? 2350 : 2150) / h.zoom, mid = add(a, out, n ? 300 : 330), view: View = { eye: add(mid, front, -far), right, over, ahead: front, slope: [slope * this.wide / this.tall, slope], shift: n ? [-0.34, 0.08] : [0.14, -0.02] }, mood: Mood = { ...this.mood(0, 1), size: 2.6 }
+    const slope = Math.tan(20 * RAD), far = (n ? 3700 : 2150) / h.zoom, mid = add(a, out, n ? 300 : 330), view: View = { eye: add(mid, front, -far), right, over, ahead: front, slope: [slope * this.wide / this.tall, slope], shift: n ? [-0.24, -0.18] : [0.14, -0.02] }, mood: Mood = { ...this.mood(0, 1), size: 2.6 }
     film({ view, live: l, mood, painter: p, delta })
     p.clear(); p.behind(view, 0.9); p.paint(view, mood); p.gl.bindFramebuffer(p.gl.FRAMEBUFFER, p.light.f); p.gl.viewport(0, 0, p.W, p.H)
     this.paths.draw({ ...view, eye: add(view.eye, a, -1) }, [p.W / 2, p.H / 2], this.thread, Math.max(1, p.H / 1000) * 1.5, 0.16); p.show({ ...mood, bloom: 0.12 })
-    this.mark('andromeda', view, p.place(1, 0), true, n ? 40 : 48); this.mark('milkyway', view, a, true, n ? 30 : 38)
+    this.mark('andromeda', view, p.place(1, 0), true, n ? 40 : 48); this.mark('milkyway', view, a, true, n ? 24 : 38)
   }
   /** The way Andromeda drifts across the sky, for the camera of the page with many futures. */
   private get sideways(): V3 { const o = this.drifted ??= (() => { const x = dance(120).path, i = 1500 * 6; return [0, 1, 2].map(k => x[i + 3 + k] - x[i + k]) as V3 })(); return o }
   private drifted: V3 | null = null
 
+  /** The page can only count the hits once the two crowds are there. */
+  private meet() { const c = new Crossing(this.painter.gl); queueMicrotask(this.onStars); return c }
   private stars(delta: number) {
-    const l = this.live, p = this.painter, h = l.hand, n = this.narrow, c = this.crossing ??= new Crossing(p.gl)
+    const l = this.live, p = this.painter, h = l.hand, n = this.narrow, c = this.crossing ??= this.meet()
     this.grown = l.still ? l.grown : damp(this.grown, l.grown, 9, delta); if (!l.still) this.passing += delta * 2.6
-    const view = this.orbit([0, 0, 0], (64 + h.yaw) * RAD, clamp(13 + h.pitch, -80, 80) * RAD, (n ? 66 : 58) / h.zoom, n ? 52 : 44, n ? [0, 0.04] : [0.08, 0]), mood = this.mood(0, 1)
+    const view = this.orbit([0, 0, 0], (56 + h.yaw) * RAD, clamp(11 + h.pitch, -80, 80) * RAD, 32 / h.zoom, n ? 62 : 50, n ? [0, 0.04] : [0.08, 0]), mood = this.mood(0, 1)
     film({ view, live: l, crossing: c, painter: p, delta })
     p.clear(); p.gl.bindFramebuffer(p.gl.FRAMEBUFFER, p.light.f); p.gl.viewport(0, 0, p.W, p.H); c.draw(view, 10 ** this.grown, this.passing % (BOX.long * 2), p.H, Math.max(1, p.H / 850)); p.show({ ...mood, bloom: 0.11 })
   }
@@ -176,7 +188,7 @@ export class Theatre {
   private mark(id: string, v: View, at: V3, on: boolean, by: number) {
     const el = this.marks.get(id); if (!el) return
     const d = add(at, v.eye, -1), z = dot(d, v.ahead), x = (dot(d, v.right) / z / v.slope[0] + v.shift[0] + 1) / 2 * this.wide, y = (1 - (dot(d, v.over) / z / v.slope[1] + v.shift[1] + 1) / 2) * this.tall
-    const seen = on && z > 0 && x > 20 && x < this.wide - 20 && y > this.tall * (this.narrow ? 0.3 : 0.1) && y < this.tall * 0.8
+    const seen = on && z > 0 && x > 20 && x < this.wide - 20 && y > this.tall * (this.narrow ? 0.3 : 0.1) && y + by < this.tall * (this.live.mode === 'sky' ? 0.8 : 0.76)
     el.style.opacity = seen ? '1' : '0'; if (seen) el.style.transform = `translate(${x.toFixed(1)}px, ${(y + by).toFixed(1)}px)`
   }
 

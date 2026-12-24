@@ -5,16 +5,17 @@ const smooth = (a: number, b: number, x: number) => { const k = Math.max(0, Math
 const bump = (x: number) => Math.exp(-x * x)
 
 /** True when the two come close enough to pull each other apart. */
-export const torn = (d: Dance) => d.passes[0].apart < 110
+export const torn = (d: Dance) => d.passes[0].apart < 150
 /** From discs to one round heap. */
 export const meltAt = (d: Dance, t: number) => d.merged === null ? 0 : smooth((d.passes[1]?.time ?? d.merged) - 0.05, d.merged + 0.15, t)
 /** New stars: more after each pass, a burst when the gas of both runs together, then hardly any. Drawn to follow simulations such as Cox & Loeb (2008), not computed here. */
 export function youngAt(d: Dance, t: number) {
   if (!torn(d)) return 1
-  const first = d.passes[0].time, end = d.merged ?? 99, last = d.merged === null ? 0 : 1.5 * bump((t - end) / 0.22)
+  const first = d.passes[0].time, end = d.merged ?? 99, last = d.merged === null ? 0 : 0.8 * bump((t - end) / 0.22)
   return (1 + 0.55 * smooth(first, first + 0.06, t) * Math.exp(-Math.max(0, t - first) / 0.6) + last) * (t > end ? Math.max(0.035, Math.exp(-(t - end) / 0.42)) : 1)
 }
-export const dustAt = (d: Dance, t: number) => d.merged === null || t < d.merged ? 1 : Math.max(0.04, Math.exp(-(t - d.merged) / 0.4))
+/** New stars use up the gas and blow the rest away: half is gone when the two become one, nearly all a billion years later. */
+export const dustAt = (d: Dance, t: number) => d.merged === null ? 1 : (1 - 0.55 * meltAt(d, t)) * (t < d.merged ? 1 : Math.max(0.05, Math.exp(-(t - d.merged) / 0.4)))
 /** 1 while a disc is still drawn as one piece. */
 export const wholeAt = (d: Dance, t: number) => torn(d) ? 1 - smooth(d.passes[0].time - 0.03, d.passes[0].time + 0.012, t) : 1
 /** 1 while the band overhead is the one we know. */
