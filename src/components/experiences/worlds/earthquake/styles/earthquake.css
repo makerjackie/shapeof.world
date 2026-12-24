@@ -1,0 +1,4 @@
+/* Only what the shared controls do not already do. */
+.eq-stage { position: absolute; inset: 0; background: #0b0705; }
+.eq-stage canvas { width: 100%; height: 100%; cursor: grab; touch-action: none; }
+.eq-stage canvas:active { cursor: grabbing; }
