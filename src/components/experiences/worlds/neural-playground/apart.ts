@@ -2,6 +2,7 @@
 import * as T from 'three'
 import type { Act, Page } from './act'
 import { Brush, sheet } from './brush'
+import { fetched } from './engine'
 import { openLand } from './land'
 import { parts, WIDTH } from './net'
 import { takeApart, type Pieces } from './pieces'
@@ -37,7 +38,7 @@ export class Apart implements Act {
   constructor(private stage: Stage, private url: string) {}
   enter() {
     this.laid = 0; this.before = ''; if (this.asked) return; this.asked = true
-    void fetch(this.url).then(a => a.ok ? a.arrayBuffer() : Promise.reject(new Error('hill'))).then(data => { if (this.closed) return; const land = openLand(data); this.numbers = land.nets[0]; this.pieces = takeApart(this.numbers, land.places, land.colours); this.build(); this.ready = true }).catch(() => { this.asked = false })
+    void fetched(this.url).then(data => { if (this.closed) return; const land = openLand(data); this.numbers = land.nets[0]; this.pieces = takeApart(this.numbers, land.places, land.colours); this.build(); this.ready = true }).catch(() => { this.asked = false })
   }
   leave() {}
   private build() {

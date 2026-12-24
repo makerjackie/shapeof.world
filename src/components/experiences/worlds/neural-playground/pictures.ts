@@ -11,7 +11,7 @@ const ROWS = 224, MOST = 100_000
 const kept = new Map<PaintingId, Promise<ImageBitmap | HTMLImageElement>>()
 export function painting(id: PaintingId) {
   let it = kept.get(id)
-  if (!it) { it = new Promise<HTMLImageElement>((done, fail) => { const i = new Image(); i.decoding = 'async'; i.onload = () => done(i); i.onerror = () => { kept.delete(id); fail(new Error(id)) }; i.src = PAINTINGS[id] }); kept.set(id, it) }
+  if (!it) { it = new Promise<HTMLImageElement>((done, fail) => { const i = new Image(); i.decoding = 'async'; i.onload = () => done(i); let more = 2; i.onerror = () => { if (more--) window.setTimeout(() => { i.src = `${PAINTINGS[id]}#${more}` }, 1500); else { kept.delete(id); fail(new Error(id)) } }; i.src = PAINTINGS[id] }); kept.set(id, it) }
   return it
 }
 const board = (wide: number, high: number) => { const c = document.createElement('canvas'); c.width = wide; c.height = high; const g = c.getContext('2d', { willReadFrequently: true })!; g.imageSmoothingQuality = 'high'; return { c, g } }

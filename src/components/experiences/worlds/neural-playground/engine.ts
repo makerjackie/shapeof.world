@@ -6,7 +6,8 @@ type Raw = { memory: WebAssembly.Memory } & Record<'numbers' | 'slopes' | 'place
   learn(n: number, rate: number): number; measure(n: number, slopes: number): number; paint(wide: number, high: number, aspect: number): void
 }
 export type Files = { fast: string; plain: string; hill: string }
-const fetched = (url: string) => fetch(url).then(a => a.ok ? a.arrayBuffer() : Promise.reject(new Error(url)))
+/** A file, asked for up to three times: a train in a tunnel should not end the lesson. */
+export const fetched = (url: string, more = 2): Promise<ArrayBuffer> => fetch(url).then(a => a.ok ? a.arrayBuffer() : Promise.reject(new Error(url))).catch((e: unknown) => more ? new Promise(done => setTimeout(done, 1500)).then(() => fetched(url, more - 1)) : Promise.reject(e))
 /** The build with four sums at a time, or the plain one where the browser does not know it. */
 export const kernel = (files: Files) => fetched(files.fast).then(b => WebAssembly.validate(b) ? b : fetched(files.plain))
 export const PLACES = 1024, MOST = 320 * 320

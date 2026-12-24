@@ -2,6 +2,7 @@
 import * as T from 'three'
 import type { Act, Page } from './act'
 import { Brush, sheet } from './brush'
+import { fetched } from './engine'
 import { ground, inside, numbersAt, outside, openLand, START, Walker, type Land, type Spot } from './land'
 import { WIDTH } from './net'
 import { Fill, linear, smooth, type Stage } from './stage'
@@ -49,7 +50,7 @@ void main() { vec3 c = mix(vec3(.012, .017, .032), vec3(.0016, .0022, .0052), sm
   constructor(private stage: Stage, private theatre: Theatre, private url: string) {}
   enter(_: Live, page: Page) {
     if (this.asked) return; this.asked = true
-    void Promise.all([fetch(this.url).then(a => a.ok ? a.arrayBuffer() : Promise.reject(new Error('hill'))), this.theatre.engine()]).then(([data, engine]) => { if (this.closed) return; this.land = openLand(data); this.walker = new Walker(this.land, engine); this.build(page.light); this.ready = true; this.onPlace() }).catch(() => { this.asked = false })
+    void Promise.all([fetched(this.url), this.theatre.engine()]).then(([data, engine]) => { if (this.closed) return; this.land = openLand(data); this.walker = new Walker(this.land, engine); this.build(page.light); this.ready = true; this.onPlace() }).catch(() => { this.asked = false })
   }
   leave() {}
   private y(s: Spot) { const p = inside(this.land!, s); return ground(this.land!, p.x, p.y) * UP }

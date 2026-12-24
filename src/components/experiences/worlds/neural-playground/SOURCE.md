@@ -17,6 +17,13 @@ M4 Mac mini 上量的速度，每秒几步：643 个数约 8,800，8,707 个数�
 
 页面上的「颜色平均差」是红绿蓝三个分量误差的均方根，黑到白算 100%。
 
+## 放不了的时候
+
+- 没有 WebGL 2：同一个网络、同一课，不用显卡，在普通画布上画（`flat.ts`），只有「看它学」。
+- 没有 WebAssembly（例如 iPhone 的锁定模式）：放四步存好的画，`art/steps.webp`（14 KB），由 `tools/steps.mjs` 用同一个内核算出来。
+- 开了「减弱动态效果」：不放过程，直接给学完的画。
+- 切到别的标签页：画面和训练都停，回来接着学。
+
 ## 山
 
 `tools/hill.mjs` 用三个不同的随机起点各训练一个网络（都学同一幅画，3,000 步），用一张平面穿过这三套数，在平面上取 224×224 处，每处把 8,707 个数算出来，再在画上固定的 1,024 个点量平均误差（均方误差）。结果是 `art/hill.bin`（156 KB），里面还有那三个网络。
@@ -47,6 +54,8 @@ M4 Mac mini 上量的速度，每秒几步：643 个数约 8,800，8,707 个数�
 | `art/wave.webp` | 葛饰北斋《神奈川冲浪里》，约 1830–1832 年 | [维基共享资源](https://commons.wikimedia.org/wiki/File:Tsunami_by_hokusai_19th_century.jpg)，大都会艺术博物馆 [JP1847](https://www.metmuseum.org/art/collection/search/45434)，公有领域 |
 | `art/starry.webp` | 文森特·梵高《星月夜》，1889 年 | [维基共享资源](https://commons.wikimedia.org/wiki/File:Van_Gogh_-_Starry_Night_-_Google_Art_Project.jpg)，公有领域 |
 
+三张图都是平面画作的忠实翻拍，维基共享资源标的是 PD-Art：画家去世都已超过一百年，翻拍的照片不产生新的版权（欧盟 2019/790 号指令第 14 条也这样规定）。少女那张，共享资源写的来源是美术馆网站；美术馆自己的下载页请商业使用者先联系他们。链接和许可在 2026-12-24 逐条打开核对过，大浪另外用大都会的公开接口核对过（JP1847，`isPublicDomain: true`）。
+
 鱼是我们自己画的，笔画在 `strokes.ts`。三维画面、着色器、内核都是自己写的。
 
 ## 重新做这些文件
@@ -55,4 +64,5 @@ M4 Mac mini 上量的速度，每秒几步：643 个数约 8,800，8,707 个数�
 sh tools/build.sh "python -m ziglang" ../art
 magick art/girl.webp -resize '189x224!' -depth 8 rgb:girl.rgb
 node tools/hill.mjs art/net.wasm girl.rgb art/hill.bin
+node tools/steps.mjs art/net.wasm girl.rgb steps.rgba 6 24 120 3000   # 拼图的命令写在文件开头
 ```

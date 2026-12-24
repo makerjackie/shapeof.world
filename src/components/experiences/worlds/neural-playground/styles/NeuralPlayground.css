@@ -3,6 +3,9 @@
 .wk .wk-title h1:lang(zh) { word-break: keep-all; }
 .wk .wk-title.is-opening > p:not(.wk-kicker) { max-width: 25em; }
 .np-flat { position: absolute; right: 12cqw; top: 50%; height: min(66cqh, 40cqw); transform: translateY(-50%); border-radius: 3px; }
+.np-steps { display: grid; grid-template-rows: minmax(0, 1fr) auto; justify-items: center; gap: 10px; margin: 0; }
+.np-steps img { height: 100%; min-height: 0; border-radius: 3px; }
+.np-steps figcaption { color: #c9d3de; font-size: 13px; line-height: 1.4; }
 .np-facts { display: flex; flex-wrap: wrap; gap: 12px 30px; margin: 18px 0 0; }
 .np-facts dt { color: var(--wk-soft); font-size: 12px; }
 .np-facts dd { margin: 2px 0 0; font: 620 25px/1.2 Inter, var(--wk-font); font-variant-numeric: tabular-nums; }

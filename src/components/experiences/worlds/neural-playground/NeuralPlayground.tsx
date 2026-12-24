@@ -11,6 +11,7 @@ import { useWorldReducedMotion, worldPrefersReducedMotion } from '~/lib/world-mo
 import fast from './art/net.wasm?url'
 import hill from './art/hill.bin?url'
 import plain from './art/net-plain.wasm?url'
+import steps from './art/steps.webp?url'
 import { flat } from './flat'
 import { PAINTINGS } from './pictures'
 import { STRIDES, type Fate } from './land'
@@ -89,8 +90,8 @@ export function NeuralPlayground({ controls }: { controls: ExperienceControls })
   if (broken) return (
     <WorldStage id="neural-playground" label={tx('机器怎么学会画画')} controls={controls} shade="none">
       <div className="np-stage" />
-      {broken === 'flat' && <canvas ref={plainBoard} className="np-flat" aria-hidden="true" />}
-      <WorldTitle opening kicker={tx('一个只有 8,707 个数的小网络')} title={tx('机器怎么\u200b学会画画？')} text={tx(broken === 'flat' ? '这台设备放不了三维画面，只能看它从头学画一遍。它正在你的浏览器里学。' : '这个浏览器太旧，它学不起来。换一个新一点的浏览器试试。')}>
+      {broken === 'flat' ? <canvas ref={plainBoard} className="np-flat" aria-hidden="true" /> : <figure className="np-flat np-steps"><img src={steps} alt={tx('它学画的四个瞬间：从一团糊，到看得清她的脸')} /><figcaption>{tx('第 6、24、120、3,000 步画成的样子')}</figcaption></figure>}
+      <WorldTitle opening kicker={tx('一个只有 8,707 个数的小网络')} title={tx('机器怎么\u200b学会画画？')} text={tx(broken === 'flat' ? '这台设备放不了三维画面，只能看它从头学画一遍。它正在你的浏览器里学。' : '这个浏览器跑不了它，只能看提前存好的四步。换一个新一点的浏览器，就能看它现学。')}>
         {broken === 'flat' && <Action primary icon={ArrowsClockwise} onClick={() => lessonOnly.current?.again()}>{tx('从头再学')}</Action>}
       </WorldTitle>
     </WorldStage>
