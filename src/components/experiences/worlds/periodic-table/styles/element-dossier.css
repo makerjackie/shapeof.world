@@ -58,7 +58,7 @@
 @media(prefers-reduced-motion:reduce){.pm-world.is-extracting .pm-folio,.pm-reading .pm-copy,.pm-reading .pm-data,.pm-reading .pm-electrons{animation:none}.pm-folio .pm-detail-tabs button,.pm-reading .pm-neighbours button{transition:none}}
 @media(min-width:701px){.pm-folio .pm-dossier-header{grid-template-columns:90px minmax(0,1fr) minmax(230px,.62fr);padding-top:22px;padding-bottom:18px}}
 .pm-dossier-stats{display:grid;grid-template-columns:1.4fr 1fr 1fr;align-self:center;gap:14px;margin:0;padding:18px 0 18px 22px;border-left:1px solid color-mix(in srgb,var(--rarity) 30%,transparent)}
-.pm-dossier-stats dt{font-size:11px;color:#6f7a65;margin-bottom:9px}.pm-dossier-stats dd{font:26px/1.25 Georgia,serif;color:var(--rarity);margin:0;white-space:nowrap}
+.pm-dossier-stats dt{font-size:12px;color:#6f7a65;margin-bottom:9px}.pm-dossier-stats dd{font:26px/1.25 Georgia,serif;color:var(--rarity);margin:0;white-space:nowrap}
 .pm-folio .pm-exhibit-name{gap:14px}.pm-folio .pm-exhibit-name>span{margin-left:0}
 @media(max-width:700px){.pm-dossier-stats{display:none}}
 /* A synthesis diagram uses the whole specimen stage, rather than the photo column. */
@@ -78,7 +78,7 @@
 .pm-folio .pm-close-anchor .pm-close-corner{display:flex;width:auto;height:36px;min-height:36px;padding:0 12px;gap:6px;box-shadow:none;background:transparent}
 .pm-folio .pm-close-corner>span{display:inline;margin:0}
 .pm-folio .pm-close-anchor .pm-neighbours{display:flex;align-items:center;gap:12px;margin:0;padding:0;border:0}
-.pm-close-anchor .pm-neighbours>span{font:11px ui-monospace,monospace;color:#71806a}
+.pm-close-anchor .pm-neighbours>span{font:12px ui-monospace,monospace;color:#71806a}
 .pm-folio .pm-close-anchor .pm-neighbours button{display:flex;align-items:center;gap:7px;width:auto;height:36px;padding:0 12px;border:1px solid #a1b09b55;border-radius:20px;font-size:12px;background:transparent;transition:background .2s,transform .2s}
 .pm-close-anchor .pm-neighbours b{font:17px Georgia,serif;color:var(--rarity)}
 .pm-folio .pm-close-anchor button:hover{background:var(--rarity-light)}
@@ -94,11 +94,11 @@
 .pm-reveal-hint{position:absolute;z-index:10;bottom:max(34px,env(safe-area-inset-bottom));left:0;right:0;text-align:center;font-size:12px;letter-spacing:.08em;color:#e7dbb9;animation:pm-reading-in .4s .2s both}
 @media(max-width:700px){
  .pm-folio .pm-close-anchor{padding:8px;gap:6px}
- .pm-folio .pm-close-anchor .pm-close-corner{padding:0 8px;font-size:11px}
+ .pm-folio .pm-close-anchor .pm-close-corner{padding:0 8px;font-size:12px}
  .pm-folio .pm-close-anchor .pm-neighbours{gap:5px}
  .pm-folio .pm-close-anchor .pm-neighbours button{padding:0 9px;gap:5px}
  .pm-close-anchor .pm-neighbours button>span{display:none}
- .pm-close-anchor .pm-neighbours>span{font-size:10px}
+ .pm-close-anchor .pm-neighbours>span{font-size:12px}
  .pm-folio .pm-dossier-header{padding-right:16px}
  .pm-folio .pm-dossier-intro{margin-right:0}
 }
@@ -125,19 +125,19 @@
 .pm-folio .pm-visuals,.pm-folio:has(.pm-lab) .pm-visuals{grid-column:1;grid-row:1/3;position:relative;display:block;margin:0;padding:18px 24px 20px;width:100%;min-width:0;border:0;border-right:1px solid color-mix(in srgb,var(--rarity) 22%,transparent);border-radius:0;background:radial-gradient(ellipse at 50% 22%,var(--rarity-light),transparent 62%);overflow:hidden}
 .pm-stage-symbol{position:absolute;top:18px;left:24px;font:120px/1 Georgia,serif;color:var(--rarity);opacity:.1;pointer-events:none}
 .pm-folio .pm-hero,.pm-folio:has(.pm-lab) .pm-hero{height:220px;margin:0;width:100%}
-.pm-folio .pm-hero-top{top:4px;left:0;right:0}.pm-folio .pm-hero-top>small{font-size:10px}
+.pm-folio .pm-hero-top{top:4px;left:0;right:0}.pm-folio .pm-hero-top>small{font-size:12px}
 .pm-folio .pm-hero:not([data-image-kind=diagram]) .pm-hero-image{inset:12px 18px 40px}
 .pm-folio .pm-inline-atom,.pm-folio:has(.pm-lab) .pm-inline-atom{width:100%;margin:20px 0 0;padding:18px 0 0;border-top:1px solid color-mix(in srgb,var(--rarity) 22%,transparent)}
 .pm-folio .pm-inline-atom .pm-atom-studio:not(.is-expanded) .pm-atom-touch{height:240px}
-.pm-folio .pm-isotope-caption{margin:12px 0 0;font-size:11px}
+.pm-folio .pm-isotope-caption{margin:12px 0 0;font-size:12px}
 .pm-folio .pm-dossier-header{grid-column:2;grid-row:1;grid-template-columns:56px minmax(0,1fr);gap:12px 16px;padding:26px 30px 18px;border:0;background:none;align-items:start}
-.pm-folio .pm-dossier-badge{width:56px;padding-top:7px;border:0}.pm-folio .pm-dossier-badge b{font-size:32px}.pm-folio .pm-dossier-badge small{font-size:10px}
+.pm-folio .pm-dossier-badge{width:56px;padding-top:7px;border:0}.pm-folio .pm-dossier-badge b{font-size:32px}.pm-folio .pm-dossier-badge small{font-size:12px}
 .pm-folio .pm-dossier-header h2{font-size:36px;margin:0 0 7px;overflow-wrap:anywhere}
 .pm-folio .pm-dossier-header .pm-kicker{display:none}
 .pm-dossier-subtitle{font-size:16px;margin:0 0 9px;line-height:1.4}
 .pm-folio .pm-exhibit-name{font-size:12px;gap:10px;flex-wrap:wrap}
 .pm-folio .pm-dossier-stats{grid-column:1/-1;display:grid;grid-template-columns:1.5fr 1fr 1fr;gap:16px;padding:14px 0 0;margin:0;border:0;border-top:1px solid #74846330}
-.pm-dossier-stats dt{font-size:11px;margin-bottom:5px}.pm-dossier-stats dd{font-size:24px}
+.pm-dossier-stats dt{font-size:12px;margin-bottom:5px}.pm-dossier-stats dd{font-size:24px}
 .pm-folio .pm-dossier-intro{font-size:14px;line-height:1.8;margin:0;grid-column:1/-1}
 .pm-folio .pm-reading,.pm-folio:not(:has(.pm-lab)) .pm-reading{grid-column:2;grid-row:2;margin:0;padding:0 30px 26px;width:100%;border:0;border-radius:0;background:none}
 .pm-reading .pm-detail-tabs{gap:4px;padding:0 0 10px;margin:0 0 18px;border-bottom:1px solid #74846330}
@@ -147,7 +147,7 @@
 .pm-folio .pm-lab h3{font-size:24px;margin:10px 0 14px}
 .pm-folio .pm-lab .pm-lab-stage{min-height:220px;height:260px;aspect-ratio:auto}
 .pm-reading .pm-copy>h3{font-size:15px;margin:0 0 10px}.pm-reading .pm-copy>p{font-size:14px;line-height:1.85;margin:0 0 18px}
-.pm-reading .pm-copy .pm-small-note{font-size:11px;line-height:1.7}
+.pm-reading .pm-copy .pm-small-note{font-size:12px;line-height:1.7}
 .pm-reading .pm-source-photo img{max-height:180px;width:auto}
 .pm-inspector:has(.pm-atom-studio.is-expanded) .pm-stage-symbol{display:none}
 .pm-inspector:has(.pm-atom-studio.is-expanded) .pm-folio-content{min-height:0}
@@ -169,7 +169,7 @@
  .pm-folio .pm-reading,.pm-folio:not(:has(.pm-lab)) .pm-reading{order:2;width:100%;margin:0;padding:0 20px 24px}
  .pm-folio .pm-inline-atom,.pm-folio:has(.pm-lab) .pm-inline-atom{order:3;width:calc(100% - 40px);margin:0 20px;padding:18px 0 0}
  .pm-folio .pm-isotope-caption{order:4;width:calc(100% - 40px);margin:12px 20px 20px}
- .pm-folio .pm-detail-tabs button{padding:8px 7px;font-size:11px}
+ .pm-folio .pm-detail-tabs button{padding:8px 7px;font-size:12px}
  .pm-folio .pm-inline-atom .pm-atom-studio:not(.is-expanded) .pm-atom-touch{height:240px}
 }
 
@@ -177,10 +177,10 @@
 .pm-story-properties{margin:22px 0}
 .pm-story-properties h3{font-size:13px;color:#5b6b50;margin:18px 0 12px}
 .pm-story-properties dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0;padding:14px 0;border-top:1px solid #74846330;border-bottom:1px solid #74846330}
-.pm-story-properties dt{font-size:11px;color:#718066;margin-bottom:8px}
+.pm-story-properties dt{font-size:12px;color:#718066;margin-bottom:8px}
 .pm-story-properties dd{font:24px/1.3 Georgia,serif;color:var(--rarity);margin:0}
-.pm-story-properties dd small{font:10px sans-serif;white-space:nowrap}
-.pm-story-properties p{font-size:10px;line-height:1.7;color:#78816a}
+.pm-story-properties dd small{font:12px sans-serif;white-space:nowrap}
+.pm-story-properties p{font-size:12px;line-height:1.7;color:#78816a}
 .pm-story-properties .pm-configuration{font-size:16px;line-height:1.8;overflow-wrap:anywhere}
 /* Quiet paper card; rarity is an accent, never a full-panel tint. */
 .pm-world .pm-inspector,.pm-world .pm-inspector:has(.pm-atom-studio.is-expanded){display:grid;place-items:center;padding:48px max(28px,7vw);overflow:hidden;background:#29312b50;backdrop-filter:blur(12px)}

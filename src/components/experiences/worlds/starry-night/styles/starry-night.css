@@ -106,3 +106,9 @@ button.wide { width: 100%; margin: 10px 0; }
 #tourCaption::before { content: ''; position: absolute; inset: -32px -7vw -30px; z-index: -1; pointer-events: none; background: linear-gradient(transparent, #061222a6); }
 .touch-hint { display: none; }
 @media (max-width: 600px) { .world-document.exploring #joystick { display: block; } .world-document.exploring.flying #elevation { display: flex; } .desktop-hint { display: none; } .touch-hint { display: inline; } }
+/* Phone: the words cross the lit balcony, so they stand on a dark band. */
+@media (max-width: 600px) {
+  #hero { isolation: isolate; }
+  #hero::before { inset: -60px -12% -90px; background: linear-gradient(transparent, #071425d6 26%, #071425d6 86%, transparent); }
+  .hero-description { font-size: 14px; }
+}
