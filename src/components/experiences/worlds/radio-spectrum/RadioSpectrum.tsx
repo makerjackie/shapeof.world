@@ -894,6 +894,7 @@ export function RadioSpectrum({ controls }: { controls: ExperienceControls }) {
     const nameSize = mobile ? 12 : 13
     const budget = speed > 1.5 ? (mobile ? 2 : 3) : mobile ? 3 : 5
     let placed = 0
+    let range: { text: string; x: number; y: number; ink: string } | null = null
 
     ctx.save()
     ctx.textBaseline = 'bottom'
@@ -940,12 +941,20 @@ export function RadioSpectrum({ controls }: { controls: ExperienceControls }) {
       ctx.fillStyle = colour
       ctx.fillText(name, centerX, y)
 
-      if (rowIndex === 0 && item.focus > 0.75 && !mobile) {
+      if (placed === 1 && rowIndex === 0 && item.focus > 0.75 && !mobile) {
         const low = formatFrequency(item.band.f0, item.band.f0 >= 1e9 ? 2 : 1)
         const high = formatFrequency(item.band.f1, item.band.f1 >= 1e9 ? 2 : 1)
-        ctx.font = `500 12px ${MONO}`
-        ctx.fillStyle = `rgba(226, 220, 208, ${0.34 * item.focus})`
-        ctx.fillText(`${low.value} ${low.unit} – ${high.value} ${high.unit}`, centerX, y - nameSize - 3)
+        range = { text: `${low.value} ${low.unit} – ${high.value} ${high.unit}`, x: centerX, y: y - nameSize - 3, ink: `rgba(226, 220, 208, ${0.34 * item.focus})` }
+      }
+    }
+    // 频段起止写在名字上面，上一行有牌子就不写，免得两行字叠在一起
+    if (range) {
+      const { text, x, y, ink } = range
+      ctx.font = `500 12px ${MONO}`
+      const half = ctx.measureText(text).width / 2
+      if (rows[1]?.every(([a, b]) => x + half < a || x - half > b)) {
+        ctx.fillStyle = ink
+        ctx.fillText(text, x, y)
       }
     }
     ctx.restore()

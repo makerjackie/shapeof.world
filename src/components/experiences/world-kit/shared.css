@@ -57,6 +57,13 @@
   mask-composite: intersect;
 }
 .wk .wk-hint::after { --x: 30px; --t: 14px; --b: 14px; }
+/* The kit's big opening titles stand on smooth skies, where any edge shows: no blur, and a wide oval that fades out slowly. */
+@media (min-width: 721px) {
+  .wk .wk-title::after {
+    --soft: brightness(.62); inset: -100px -190px -90px;
+    mask: radial-gradient(closest-side, #000 25%, #000d 38%, #000a 50%, #0006 64%, #0003 78%, #0001 90%, #0000);
+  }
+}
 
 /* Readings beside the picture: a small name and its value on each line, no box.
    They stand on the control bar, or on the story bar while the story is running. */
@@ -114,7 +121,7 @@
   .wk-title:not(.wk *) h2 { margin: 8px 0 5px; font-size: 24px; }
   .wk-title:not(.wk *) > p:not(.wk-kicker) { line-height: 1.65; }
   .wk-title:not(.wk *) .wk-actions { margin-top: 6px; }
-  :is(.wk-title, .guide-stage-copy)::after { --soft: blur(5px) brightness(.62); --x: 34px; --t: 30px; --b: 32px; }
+  :is(.wk-title, .guide-stage-copy)::after { --soft: blur(4px) brightness(.62); --x: 34px; --t: 30px; --b: 22px; }
   .wk-title:not(.wk *)::before { width: 100vw; height: 52vh; background: var(--guide-stage-shade, linear-gradient(180deg, rgba(3, 9, 17, .78), rgba(3, 9, 18, .46) 52%, transparent)); }
   /* On a phone the readings run on in one or two lines instead of a column. */
   .wk-readout { right: var(--wk-edge); bottom: calc(var(--experience-freebar-height, 120px) + 14px); display: flex; flex-wrap: wrap; gap: 3px 18px; min-width: 0; max-width: none; }
