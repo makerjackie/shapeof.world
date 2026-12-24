@@ -86,15 +86,15 @@ export class Theatre {
   }
   /** Where the eye would like to be. */
   aim(): View {
-    const { live, frame } = this, late = this.now ? smooth(60, 700, this.now.since) : 0, mode = this.shown, short = !frame.tall && frame.height < 700
+    const { live, frame } = this, late = this.now ? smooth(60, 700, this.now.since) : 0, mode = this.shown, short = !frame.tall && frame.height < 700, flat = !frame.tall && frame.height < 450
     if (!live.started) return frame.tall ? { yaw: 0.42, pitch: 0.2, roll: 0.62, far: 74, at: [0, 0, 0], fov: 28, x: 0.03, y: 0.12 } : { yaw: 0.42, pitch: 0.2, roll: -0.16, far: 45, at: [0, 0, 0], fov: 28, x: 0.185, y: 0 }
     if (mode === 'count') {
-      const c = this.plan, half = Math.tan(T.MathUtils.degToRad(14)), w = c?.width ?? 30, h = c?.height ?? 26, room = frame.tall ? [0.94, live.set === 'two' ? 0.55 : 0.52] : [w > 40 ? 0.68 : 0.6, short ? 0.62 : 0.68]
-      return { yaw: 0, pitch: 0, roll: 0, far: Math.max(h / 2 / half / room[1], w / 2 / half / (frame.width / frame.height) / room[0]), at: [0, 0, 0], fov: 28, x: frame.tall ? 0 : w > 40 ? 0.135 : 0.08, y: frame.tall ? (live.set === 'two' ? 0.1 : 0.06) : 0.015 }
+      const c = this.plan, half = Math.tan(T.MathUtils.degToRad(14)), w = c?.width ?? 30, h = c?.height ?? 26, room = frame.tall ? [0.94, live.set === 'two' ? 0.55 : 0.52] : [w > 40 ? 0.66 : 0.6, flat ? 0.6 : short ? 0.64 : 0.68]
+      return { yaw: 0, pitch: 0, roll: 0, far: Math.max(h / 2 / half / room[1], w / 2 / half / (frame.width / frame.height) / room[0]), at: [0, 0, 0], fov: 28, x: frame.tall ? 0 : w > 40 ? 0.135 : 0.08, y: frame.tall ? (live.set === 'two' ? 0.1 : 0.06) : flat ? 0.01 : 0.02 }
     }
-    if (mode === 'now') { const o = live.out ** 1.15, far = 46 * Math.exp(o * Math.log(frame.tall ? 46 : 40)); return { yaw: 0.3 * (1 - o), pitch: mix(0.2, 0.62, Math.min(1, o * 1.6)), roll: frame.tall ? 0.4 * (1 - o) : 0, far, at: [0, 0, 0], fov: 28, x: frame.tall ? 0 : 0.08 * (1 - o), y: frame.tall ? 0.1 : 0.03 + 0.05 * o } }
-    if (mode === 'rope') return frame.tall ? { yaw: 0, pitch: 0, roll: 1.36, far: 66 + 34 * late, at: [0, 0, 0], fov: 28, x: 0, y: 0.045 } : { yaw: 0, pitch: 0, roll: 0, far: (short ? 48 : 43) + 12 * late, at: [0, 0, 0], fov: 28, x: frame.width < 1100 ? 0.1 : 0.06, y: -0.035 }
-    return frame.tall ? { yaw: 0.35, pitch: 0.16, roll: 0.75, far: 84 + 16 * late, at: [0, 0, 0], fov: 28, x: 0, y: 0.05 } : { yaw: 0.35, pitch: 0.16, roll: -0.1, far: (short ? 52 : 47) + 9 * late, at: [0, 0, 0], fov: 28, x: frame.width < 1100 ? 0.12 : 0.06, y: -0.035 }
+    if (mode === 'now') { const o = live.out ** 1.15, far = 46 * Math.exp(o * Math.log(frame.tall ? 46 : 40)); return { yaw: 0.3 * (1 - o), pitch: mix(0.2, frame.tall ? 0.62 : 0.41, Math.min(1, o * 1.6)), roll: frame.tall ? 0.4 * (1 - o) : 0, far, at: [0, 0, 0], fov: 28, x: frame.tall ? 0 : 0.08 * (1 - o), y: frame.tall ? 0.1 : 0.03 + 0.05 * o } }
+    if (mode === 'rope') return frame.tall ? { yaw: 0, pitch: 0, roll: 1.36, far: 70 + 30 * late, at: [0, 0, 0], fov: 28, x: 0, y: 0.045 } : { yaw: 0, pitch: 0, roll: 0, far: (flat ? 50 : short ? 48 : 43) + 12 * late, at: [0, 0, 0], fov: 28, x: frame.width < 1100 ? 0.1 : 0.06, y: -0.035 }
+    return frame.tall ? { yaw: 0.35, pitch: 0.16, roll: 0.75, far: 84 + 16 * late, at: [0, 0, 0], fov: 28, x: 0, y: 0.05 } : { yaw: 0.35, pitch: 0.16, roll: -0.1, far: (flat ? 62 : short ? 54 : 47) + 9 * late, at: [0, 0, 0], fov: 28, x: frame.width < 1100 ? 0.12 : 0.06, y: flat ? -0.09 : short ? -0.05 : -0.035 }
   }
   /** Starts another cell with so many chromosomes still to be caught. */
   newRound(loose: number) { this.live.loose = loose; this.pointer = null; if (this.life) { this.round = new Round(this.life, loose, ++this.rounds); this.mine = new Set(this.round.strays); this.round.onPluck = (c, tight) => this.onPluck(c, tight) } this.onRound() }

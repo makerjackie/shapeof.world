@@ -9,6 +9,14 @@
 .wk[data-shade='ends']:has(.cd-stage)::before { background: linear-gradient(180deg, rgba(7, 8, 28, .5), transparent 100px), linear-gradient(90deg, rgba(7, 8, 28, .55), transparent 32%), linear-gradient(0deg, rgba(6, 7, 26, .72), transparent 26%); }
 .wk .cd-count { bottom: calc(var(--wk-rail) + 84px); }
 
+/* On a wide screen the choices stand on the left, off the picture. */
+@container (min-width: 721px) and (min-aspect-ratio: 9/10) {
+  .wk:has(.cd-stage) .wk-tabs { left: calc(var(--wk-edge) - 6px); top: auto; bottom: calc(var(--wk-rail) + 160px); transform: none; }
+  .wk:has(.cd-stage):has(.wk-tabs) .wk-title { top: calc(var(--wk-top) + 32px); }
+  .wk:has(.cd-stage) .wk-title.is-opening > p { max-width: 35cqw; }
+  .wk:has(.cd-stage) .wk-title.is-opening:lang(en) { max-width: 38cqw; }
+}
+
 /* The four names from the textbook, small, above the time slider. */
 .cd-stages { position: absolute; left: 50%; bottom: calc(var(--wk-rail) + 134px); display: flex; gap: 2px; transform: translateX(-50%); }
 .wk .cd-stages button { height: 30px; padding: 0 15px; border-radius: 16px; color: #ffffffa6; font-size: 13px; text-shadow: 0 1px 6px #06071a; }
@@ -40,7 +48,8 @@
 }
 /* Phones held sideways. */
 @container (max-height: 510px) and (orientation: landscape) {
-  .cd-stages { bottom: 96px; } .wk .cd-stages button { height: 24px; font-size: 12px; }
+  .cd-stages { left: 8px; bottom: 98px; transform: none; } .wk .cd-stages button { height: 24px; padding: 0 10px; font-size: 12px; }
+  .wk:has(.cd-stage) .wk-tabs { left: 14px; bottom: 66px; } .wk:has(.cd-stage):has(.wk-tabs) .wk-title { top: calc(var(--wk-top) - 4px); }
   .wk .cd-count { bottom: calc(var(--wk-rail) + 2px); max-width: 24cqw; }
   .cd-chart span { font-size: 9px; } .cd-chart b { font-size: 13px; }
 }

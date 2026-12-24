@@ -79,7 +79,7 @@ export function CellDivision({ controls }: { controls: ExperienceControls }) {
       {ui.started && ui.mode === 'now' && nowView()}
       <div ref={marks} className="cd-marks" aria-hidden="true" data-experience-overlay="true" hidden={!(ui.started && ui.mode === 'rope' && seen.phase === 'catch')} />
       <ModeBar label={tx('选择体验')} value={ui.started ? ui.mode : ('' as ModeId)} onChange={enter} modes={[{ id: 'watch', label: tx('看它分'), icon: Play }, { id: 'rope', label: tx('当绳子'), icon: HandGrabbing }, { id: 'count', label: tx('数一数'), icon: Rows }, { id: 'now', label: tx('此刻的你'), icon: Fingerprint }]} />
-      {(!ui.started || ui.mode === 'watch') && <Hint>{tx('拖动旋转 · 滚轮缩放')}</Hint>}
+      {(!ui.started || ui.mode === 'watch') && <Hint>{tx('拖动旋转 · 滚轮或双指缩放')}</Hint>}
     </WorldStage>
   )
 
@@ -147,7 +147,7 @@ export function CellDivision({ controls }: { controls: ExperienceControls }) {
     const far = ui.out > 0.5, crowd = theatre.current?.crowd ?? 38200
     return (
       <>
-        <WorldTitle title={tx(far ? '眨一下眼，一百多万个' : '它只是其中一个')} text={tx(far ? '你身上每秒约有 380 万个细胞分完。画面里这 {n} 个，只够你用{t}秒。旧细胞也在这么快地死去，所以你没有变大。' : '往外拉，看看此刻有多少个细胞正在做同样的事。').replace('{n}', crowd.toLocaleString('en-US')).replace('{t}', tx(crowd > 20000 ? '百分之一' : '三百分之一'))}>
+        <WorldTitle title={tx(far ? '眨一下眼，一百多万个' : '它只是其中一个')} text={tx(far ? '你身上每秒约有 380 万个细胞分完。这一大片是 {n} 个，只够你用{t}秒。旧细胞也死得这么快，所以你没有变大。' : '往外拉，看看此刻有多少个细胞正在做同样的事。').replace('{n}', crowd.toLocaleString('en-US')).replace('{t}', tx(crowd > 20000 ? '百分之一' : '三百分之一'))}>
           {far && <Action icon={HandGrabbing} onClick={() => enter('rope')}>{tx('回去当绳子')}</Action>}
         </WorldTitle>
         <Readout className="cd-count" rows={[[tx('你打开这一页以来'), `${Math.round(born / 1e5) >= 1000 ? (tx('亿') === '亿' ? `${(born / 1e8).toFixed(2)} 亿` : `${(born / 1e9).toFixed(3)} billion`) : tx('亿') === '亿' ? `${Math.round(born / 1e4).toLocaleString('en-US')} 万` : `${(born / 1e6).toFixed(1)} million`}`]]} />

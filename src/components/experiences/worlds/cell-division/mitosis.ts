@@ -6,7 +6,7 @@
 import { chromosomes, PACKED } from './genome'
 import { body, radiusAt, type Body } from './shape'
 
-/** Measured on free rope ends in dividing cells (Yang et al. 2003, table I): µm/s and events per second. */
+/** Measured on free rope ends in dividing cells (Rusan et al. 2002, table I): µm/s and events per second. */
 export const ropes = { grow: 12.8 / 60, shrink: 14.1 / 60, snap: 0.058, save: 0.045 }
 /** How fast a chromosome is hauled towards a pole, µm/s. */
 export const HAUL = 1.9 / 60
