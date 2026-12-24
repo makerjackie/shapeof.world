@@ -69,6 +69,7 @@
 }
 @media (hover: none) { .wk .mv-keys { display: none; } }
 @container (max-height: 510px) and (orientation: landscape) {
+  .wk .mv-keys { display: none; }
   .wk:has(.mv-facts) .wk-title { max-width: 29cqw; }
   .wk:has(.mv-facts) .wk-actions { gap: 4px 12px; margin-top: 6px; }
   .mv-facts { gap: 2px 14px; }

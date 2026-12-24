@@ -200,7 +200,13 @@ export class SiteAct implements Act {
     if (!f && get >= LANDED) y = land(0, 0) + 0
     y -= bend(x, z); this.ship.position.set(x, y, z); this.ship.rotation.set(bank, 0, -lean, 'ZXY'); if (f?.state === 'crashed') { this.ship.rotation.set(bank + 0.5, 0.3, -lean - 0.85); this.ship.position.y -= 0.6 }
     const up = vec(0, 1, 0).applyQuaternion(this.ship.quaternion), foot = this.ship.position.clone().addScaledVector(up, 0.55); this.jet.position.copy(foot); this.jet.quaternion.copy(this.ship.quaternion); const j = (this.jet.material as T.ShaderMaterial).uniforms; j.uPower.value = burn; j.uTime.value = f ? f.time : m.at
-    const over = Math.max(0, y + bend(x, z) - land(x, z)), stir = Math.min(1, burn * ease(26, 3, over) * 0.95 + (f?.state === 'crashed' ? 1.1 * Math.exp(-f.since * 0.9) : 0)); this.light.uDust.value.set(x, z, 34, stir); this.light.uTime.value = m.alive; this.dust.root.position.set(x, land(x, z), z); this.dust.set(m.alive, stir, 58)
+    const over = Math.max(0, y + bend(x, z) - land(x, z))
+    const stir = Math.min(1, burn * ease(26, 3, over) * 0.78 + (f?.state === 'crashed' ? 1.1 * Math.exp(-f.since * 0.9) : 0))
+    const dustTime = f ? f.time + f.since : m.at
+    this.light.uDust.value.set(x, z, 34, stir)
+    this.light.uTime.value = dustTime
+    this.dust.root.position.set(x, land(x, z), z)
+    this.dust.set(dustTime, stir, 58)
     this.light.uCraft.value.set(x, y + 3, z, ease(2600, 700, over)); const sun = this.light.uSun.value, mc = this.maskCamera; mc.position.set(x, y + 3.6, z).addScaledVector(sun, 30); mc.up.set(0, 1, 0); mc.lookAt(x, y + 3.6, z); mc.updateMatrixWorld(); this.light.uShadowTo.value.copy(mc.projectionMatrix).multiply(mc.matrixWorldInverse)
     const { gl } = stage, back = gl.getRenderTarget(); gl.setRenderTarget(this.mask); gl.setClearColor(0, 1); gl.clear(); this.near.scene.overrideMaterial = this.maskMaterial; const shadows = gl.shadowMap.autoUpdate; gl.shadowMap.autoUpdate = false; gl.render(this.near.scene, mc); gl.shadowMap.autoUpdate = shadows; this.near.scene.overrideMaterial = null; gl.setRenderTarget(back)
     // Under the visitor's ship: a ring on the ground, green where the legs would stand.
@@ -212,9 +218,21 @@ export class SiteAct implements Act {
     // The eye
     const ship = vec(x, y + 3, z), e = this.eye; let from: T.Vector3, to: T.Vector3, fov = 42, shift: [number, number] = n ? [0, -0.02] : [0.12, 0]
     if (f) {
-      // From high up the eye looks steeply down, so the ring on the ground stays in the picture; near the ground it comes in low behind the ship.
-      const back = 26 + over * (n ? 0.8 : 0.6), rise = (f.state === 'flying' ? 8 : 5.5) + over * (n ? 0.55 : 0.42), high = Math.atan2(rise, back), low = Math.atan2(rise + over + 3, back), pitch = mix(high, low, n ? 0.47 : 0.56), turn = viewTurn(n), lead = f.state === 'flying' ? clamp(over / 60) * (n ? 1.2 : 1) : 0
-      from = ship.clone().add(vec(Math.cos(turn) * back + f.vx * lead, rise, Math.sin(turn) * back + f.vz * lead)); to = from.clone().add(vec(-Math.cos(turn) * Math.cos(pitch), -Math.sin(pitch), -Math.sin(turn) * Math.cos(pitch)).multiplyScalar(back)); fov = 50; shift = [0, 0]
+      // Frame the spacecraft and its projected footprint by their viewing angles.
+      // Staying closer than the altitude makes a bank or a burst of thrust legible.
+      const flying = f.state === 'flying', turn = viewTurn(n)
+      const back = (flying ? 23 : 21) + over * 0.185
+      const rise = (flying ? 8 : 4.4) + over * (n ? 0.33 : 0.27)
+      const lead = flying ? clamp(over / 65) * (n ? 0.115 : 0.21) : 0
+      const high = Math.atan2(rise, back), low = Math.atan2(rise + over + 3, back)
+      const pitch = mix(high, low, n ? 0.326 : 0.49)
+      const dx = Math.cos(turn), dz = Math.sin(turn)
+      from = ship.clone().add(vec(dx * back + f.vx * lead, rise, dz * back + f.vz * lead))
+      to = from.clone().add(vec(-dx * Math.cos(pitch), -Math.sin(pitch), -dz * Math.cos(pitch)).multiplyScalar(Math.hypot(back, rise)))
+      // Keep the projected footprint between the two thumb controls on approach.
+      const clearance = n && flying ? ease(3, 19, over) * ease(128, 68, over) : 0
+      fov = flying ? (n ? 50 + 8 * clearance : 56) : 43
+      shift = n ? [0, -0.044 + 0.065 * clearance] : [0.16, 0.055]
     }
     else if (m.tracking) {
       // A continuous inspection view, high over the descent stage and its landing site.
