@@ -58,8 +58,7 @@ export class Ground {
     const r = radiusOf(id), z = awayOf(id), d = r * (tall ? 14.5 : 9.6)
     eye.set(-d * (tall ? .06 : .30), BEAD + d * (tall ? .13 : .10), z + d); look.set(-d * (tall ? .055 : .17), BEAD + d * (tall ? .055 : .075), z - d * .3)
   }
-  update(live: Live, dt: number, time: number, ratio: number) {
-    void ratio
+  update(live: Live, dt: number, time: number) {
     const { camera, far, frame } = this, spot = Math.max(0, SPOTS.indexOf(live.spot)), still = live.still
     if (spot !== this.to) { this.from = this.walk; this.to = spot; this.step = still ? 1 : 0; this.turn.yaw = this.turn.pitch = 0 }
     if (this.step < 1) this.step = Math.min(1, this.step + dt / (1.5 + Math.min(1.6, Math.abs(this.to - this.from) * .5)))

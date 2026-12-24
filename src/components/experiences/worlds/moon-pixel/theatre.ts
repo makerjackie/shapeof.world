@@ -72,7 +72,7 @@ export class Theatre {
     this.watch = new ResizeObserver(() => this.resize()); this.watch.observe(host); this.resize()
     const on = <K extends keyof HTMLElementEventMap>(el: HTMLElement | Window, name: K, f: (e: HTMLElementEventMap[K]) => void, o?: AddEventListenerOptions) => { el.addEventListener(name, f as EventListener, o); this.undo.push(() => el.removeEventListener(name, f as EventListener, o)) }
     on(canvas, 'pointerdown', e => this.down(e)); on(window, 'pointermove', e => this.move(e)); on(window, 'pointerup', e => this.up(e)); on(window, 'pointercancel', e => this.up(e))
-    on(canvas, 'wheel', e => this.roll(e), { passive: false }); on(window, 'keydown', e => this.key(e))
+    on(host.parentElement ?? host, 'wheel', e => { if (!(e.target as HTMLElement).closest('[role="dialog"], [role="tablist"]')) this.roll(e) }, { passive: false }); on(window, 'keydown', e => this.key(e))
     const seen = () => { cancelAnimationFrame(this.raf); if (!document.hidden) { this.last = 0; this.raf = requestAnimationFrame(this.run) } }
     document.addEventListener('visibilitychange', seen); this.undo.push(() => document.removeEventListener('visibilitychange', seen)); seen()
   }
@@ -126,9 +126,10 @@ export class Theatre {
   }
   /** One bead further out, or back towards the ball. */
   walk(way: 1 | -1) { const i = SPOTS.indexOf(this.live.spot) + way; if (i >= 0 && i < SPOTS.length) this.onChange({ spot: SPOTS[i] }) }
+  /** Arrow down belongs to the site: it leads to the next world. */
   private key(e: KeyboardEvent) {
     if (this.live.mode === 'gap' || e.altKey || e.ctrlKey || e.metaKey || (e.target as HTMLElement)?.closest?.('input, textarea, select, [role="dialog"]')) return
-    const way = ['ArrowUp', 'ArrowRight', 'PageDown'].includes(e.key) ? 1 : ['ArrowDown', 'ArrowLeft', 'PageUp'].includes(e.key) ? -1 : 0
+    const way = e.key === 'ArrowUp' || e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
     if (!way || (this.live.mode === 'ball' && this.live.view !== 'pitch')) return
     e.preventDefault(); if (this.live.mode === 'ball') this.walk(way as 1 | -1); else this.nudge(way as 1 | -1)
   }
@@ -153,12 +154,12 @@ export class Theatre {
     road.furniture = live.started && !live.bare ? 1 : 0
     const low = frame.height < 520 && !frame.tall
     road.shift.x = frame.tall ? 0 : mix(low ? .24 : .16, .30, clamp(road.yaw)); road.shift.y = frame.tall ? mix(-.13, .02, clamp(road.yaw)) : mix(0, -.07, clamp(road.yaw))
-    onTickSafe(this.onTick, dt)
+    this.onTick(dt)
     film({ theatre: this, road, gap: this.gap, ground: this.ground, camera: road.camera, live, time: this.time })
     stage.fade = this.fade; stage.gain = 1; stage.glow = mix(.55, 1, this.gone)
     if (this.shown === 'ride') this.drawRide(dt)
     else if (this.shown === 'gap') { this.gap.update(live, dt, this.time, this.stage.gl.getPixelRatio()); this.gap.draw(stage.gl, stage.light) }
-    else if (this.ground) { this.ground.update(live, dt, this.time, this.stage.gl.getPixelRatio()); this.ground.draw(stage) }
+    else if (this.ground) { this.ground.update(live, dt, this.time); this.ground.draw(stage) }
     this.place(); stage.show()
   }
   private drawRide(dt: number) {
@@ -176,12 +177,12 @@ export class Theatre {
     gl.setRenderTarget(stage.light); gl.clearDepth(); gl.render(opening.scene, opening.camera)
   }
   private place() {
-    const { width, height } = this.frame, put = (id: string, x: number, y: number, show: boolean) => { const el = this.marks.get(id); if (!el) return; el.style.visibility = show ? 'visible' : 'hidden'; if (show) el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)` }
+    const { width, height } = this.frame, put = (id: string, x: number, y: number, show: boolean, flip = false) => { const el = this.marks.get(id); if (!el) return; el.toggleAttribute('data-flip', flip); el.style.visibility = show ? 'visible' : 'hidden'; if (show) el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)` }
     const o = this.opening.spot; put('home', o.x, o.y, this.shown === 'ride' && this.gone < .02 && this.live.mode === 'ride')
     const seen = new Set<string>()
     if (this.shown === 'ride' && this.gone >= 1) for (const m of this.road.marks()) { v.copy(m.at).project(this.road.camera); if (v.z < 1) { seen.add(m.id); put(m.id, (v.x + 1) * width / 2, (1 - v.y) * height / 2, true) } }
     if (this.shown === 'gap') for (const m of this.gap.marks()) { seen.add(m.id); put(m.id, m.x, m.y, m.show) }
-    if (this.shown === 'ball' && this.ground) for (const m of this.ground.marks(this.live)) { seen.add(m.id); put(m.id, m.x, m.y, m.show) }
+    if (this.shown === 'ball' && this.ground) for (const m of this.ground.marks(this.live)) { seen.add(m.id); put(m.id, m.x, m.y, m.show, this.live.view === 'globe' && m.x > width * (this.frame.tall ? .7 : .9)) }
     for (const id of this.marks.keys()) if (id !== 'home' && !seen.has(id)) put(id, 0, 0, false)
   }
   snapshot() { this.step(0); return this.canvas.toDataURL('image/jpeg', .92) }
@@ -191,4 +192,3 @@ export class Theatre {
   }
 }
 const v = new T.Vector3()
-const onTickSafe = (f: (dt: number) => void, dt: number) => f(dt)

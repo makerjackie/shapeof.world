@@ -118,7 +118,7 @@ export function MoonPixel({ controls }: { controls: ExperienceControls }) {
       )
     }
     if (ui.view === 'rise') {
-      const away = eyeAway(ui.rise), step = away < 1100 ? 0 : away < 4200 ? 1 : away < 45000 ? 2 : away < 2e6 ? 3 : 4, words = riseWords[step]
+      const away = eyeAway(ui.rise), k = (host.current?.clientWidth ?? 1440) <= 720 ? 1.7 : 1, step = away < 1100 * k ? 0 : away < 4200 * k ? 1 : away < 45000 ? 2 : away < 2e6 ? 3 : 4, words = riseWords[step]
       return (
         <>
           <WorldTitle title={tx(words.title)} text={tx(words.text)}>
@@ -130,10 +130,10 @@ export function MoonPixel({ controls }: { controls: ExperienceControls }) {
         </>
       )
     }
-    const near = nearest(ui.place), [star] = targetsFor(ui.place), name = (c: { zh: string; en: string }) => english ? c.en : c.zh, home = near.off < 260 ? name(near.city) : tx('这里')
+    const near = nearest(ui.place), [star] = targetsFor(ui.place), name = (c: { zh: string; en: string }) => english ? c.en : c.zh, far = near.off > 900, by = near.off > 60, city = name(near.city)
     return (
       <>
-        <WorldTitle title={english ? `Ball in ${home}, next star in ${name(star.city)}` : `篮球在${home}，最近的恒星在${name(star.city)}`} text={tx('比邻星只有乒乓球那么大，要放在 6,930 公里外，红圈上的任何一处。两颗球之间，除了几粒沙子，什么都没有。点地球，把篮球放到你那里。')} />
+        <WorldTitle title={english ? `Ball ${far ? 'out here' : by ? `near ${city}` : `in ${city}`}, next star in ${name(star.city)}` : `篮球在${far ? '这里' : by ? `${city}附近` : city}，最近的恒星在${name(star.city)}`} text={tx('比邻星只有乒乓球那么大，要放在 6,930 公里外，红圈上的任何一处。两颗球之间，除了几粒沙子，什么都没有。点地球，把篮球放到你那里。')} />
         <Tabs label={tx('篮球放在哪里')} value={near.off < 5 ? near.city.en : ''} onChange={(en: string) => change({ place: { ...HOMES.find(c => c.en === en)! } })} tabs={HOMES.map(c => ({ id: c.en, label: name(c) }))} />
         <Tools><Tool icon={Buildings} label={tx('回到城市')} onClick={() => change({ view: 'rise', rise: riseFor(9000) })} /></Tools>
       </>
@@ -150,7 +150,7 @@ export function MoonPixel({ controls }: { controls: ExperienceControls }) {
     const s = seen.parked && PLANET_IDS.includes(here as PlanetId) ? placeOf(here as PlanetId) : seen.s, words = ui.bare && !seen.parked ? bareWords : stopWords[here], times = Math.abs(seen.speed), fast = seen.flying && times > 1.6, going = seen.flying && fast
     return (
       <>
-        <WorldTitle className="mp-ride" title={tx(words.title)} text={tx(words.text)} more={<Facts items={[[tx('离太阳'), sayKm(s * LIGHT_KM, english)], [tx('光走到这里'), sayTime(s, english)], [tx('现在的速度'), going ? `${tx('光速')} × ${Math.round(times).toLocaleString('en-US')}` : seen.parked ? tx('停下看看') : tx('光速')]]} />}>
+        <WorldTitle className="mp-ride" title={tx(words.title)} text={tx(words.text)} more={<Facts items={[[tx('离太阳'), sayKm(s * LIGHT_KM, english)], [tx('光走到这里'), sayTime(s, english)], ...(seen.parked ? [] : [[tx('现在的速度'), going ? `${tx('光速')} × ${Math.round(times).toLocaleString('en-US')}` : tx('光速')] as Fact])]} />}>
           {here === 'neptune' && !seen.flying && <Action primary icon={Timer} onClick={() => change({ mode: 'gap', filled: [] })}>{tx('1.3 秒有多长')}</Action>}
           {here === 'end' && !seen.flying ? <Action primary icon={Basketball} onClick={() => change({ mode: 'ball' })}>{tx('把太阳缩成篮球')}</Action>
             : <Action primary={here !== 'neptune'} icon={ArrowUp} onClick={() => theatre.current?.nudge(1)}>{tx('往前飞')}</Action>}

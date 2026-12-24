@@ -44,6 +44,9 @@
 .mp-stage[data-mode='ball'][data-view='globe'] + .mp-marks .mp-mark { translate: -8px -50%; padding-left: 24px; }
 .mp-stage[data-view='globe'] + .mp-marks .mp-mark::before { content: ''; position: absolute; left: 0; top: 50%; width: 16px; height: 16px; border-radius: 50%; translate: 0 -50%; background: radial-gradient(circle at 34% 30%, #ffd9a0, #ef7a22 60%, #a8420c); box-shadow: 0 0 0 1.5px #0b0503, 0 0 12px #ff8a2c; }
 .mp-stage[data-view='globe'] + .mp-marks .mp-mark[data-id^='b-next']::before { left: 3px; width: 10px; height: 10px; background: radial-gradient(circle at 34% 30%, #fff, #ff8f79 70%); box-shadow: 0 0 0 1.5px #160504, 0 0 9px #ff5a3c; }
+.mp-stage[data-view='globe'] + .mp-marks .mp-mark[data-flip] { translate: calc(8px - 100%) -50%; padding: 0 24px 0 0; }
+.mp-stage[data-view='globe'] + .mp-marks .mp-mark[data-flip]::before { left: auto; right: 0; }
+.mp-stage[data-view='globe'] + .mp-marks .mp-mark[data-flip][data-id^='b-next']::before { left: auto; right: 3px; }
 .wk:has([data-view='globe']) .wk-title :is(h1, h2) { word-break: keep-all; }
 .wk .mp-credit { position: absolute; right: 14px; bottom: 5px; z-index: 1; margin: 0; color: #dfe7f2a8; font-size: 10px; line-height: 14px; text-shadow: 0 0 4px #000; pointer-events: none; }
 
@@ -66,4 +69,12 @@
   .mp-tray i { width: 14px; height: 14px; }
   .mp-stage[data-mode='gap'] + .mp-marks .mp-mark { width: auto; margin: -8px 0 0; text-align: left; }
   .wk .mp-credit { left: 0; right: 0; bottom: 1px; font-size: 9px; line-height: 13px; text-align: center; }
+}
+
+/* A phone on its side. */
+@container (max-height: 520px) and (min-aspect-ratio: 9/10) {
+  .wk:has(.mp-stage[data-mode='ball']) .wk-tabs { left: 68%; }
+  .wk:has(.mp-stage[data-mode='ball']) .wk-title { max-width: 36cqw; }
+  .wk:has(.mp-stage[data-mode='gap']) .wk-title p { display: none; }
+  .wk .mp-credit { right: auto; left: 14px; bottom: 3px; }
 }

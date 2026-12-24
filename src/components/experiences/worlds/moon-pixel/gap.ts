@@ -1,6 +1,6 @@
 /** Between the Earth and the Moon, to scale: seven planets are laid into the space, pole to pole. */
 import * as T from 'three'
-import { BODIES, clamp, FILLERS, gapFor, lengthOf, LIGHT_KM, mix, rowLength, type Filler } from './model'
+import { BODIES, FILLERS, gapFor, lengthOf, LIGHT_KM, mix, rowLength, type Filler } from './model'
 import { Globe } from './globe'
 import type { Frame } from './road'
 import type { Sky } from './sky'
@@ -98,4 +98,3 @@ void main() { vec2 p = (vUv - .5) * uSize; float x = vUv.x * uSize.x, d = (uAt *
   }
   dispose() { this.earth.dispose(); this.moon.dispose(); this.balls.forEach(b => b.globe.dispose()); this.pulse.geometry.dispose(); this.pulse.material.dispose() }
 }
-void clamp
