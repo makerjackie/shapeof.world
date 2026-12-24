@@ -1,0 +1,8 @@
+/* Only what the shared controls do not already do. */
+.cm-stage { position: absolute; inset: 0; background: #69b7b6; }
+.cm-stage canvas { width: 100%; height: 100%; cursor: grab; }
+.cm-stage canvas:active { cursor: grabbing; }
+.wk .cm-broken { position: absolute; left: 50%; top: 50%; z-index: 2; max-width: 80cqw; transform: translate(-50%, -50%); }
+.wk:has(.cm-stage) .wk-title h1 { white-space: pre-line; }
+.wk[data-shade='side']:has(.cm-stage)::before { background: linear-gradient(180deg, rgba(6, 44, 58, .5), transparent 100px), linear-gradient(90deg, rgba(5, 44, 60, .8), rgba(7, 56, 70, .4) 30%, transparent 54%), linear-gradient(0deg, rgba(4, 34, 50, .6), transparent 22%); }
+.wk[data-shade='ends']:has(.cm-stage)::before { background: linear-gradient(180deg, rgba(6, 44, 58, .5), transparent 100px), linear-gradient(90deg, rgba(5, 44, 60, .5), transparent 34%), linear-gradient(0deg, rgba(4, 34, 50, .6), transparent 22%); }
