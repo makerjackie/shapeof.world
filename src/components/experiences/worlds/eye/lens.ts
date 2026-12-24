@@ -12,7 +12,10 @@ class Blur extends Effect {
       float circle(float z) { return clamp(uOpen * abs(z - uFocus) / z, 0., MOST) * uTall * SHARE; }
       void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth, out vec4 outputColor) {
         if (uOpen < .0002) { outputColor = inputColor; return; }
-        float here = away(depth), own = circle(here); vec3 sum = inputColor.rgb; float weight = 1., reach = uTall * MOST * SHARE;
+        float here = away(depth), own = circle(here); vec3 sum = inputColor.rgb; float weight = 1., reach = uTall * MOST * SHARE, most = own;
+        // Where neither this point nor its surroundings are out of focus there is nothing to do.
+        for (int i = 0; i < 10; i++) { float a = float(i) * 2.39996 + .4, r = sqrt((float(i) + .6) / 10.) * reach; most = max(most, circle(away(readDepth(uv + vec2(cos(a), sin(a)) * r * texelSize)))); }
+        if (most < .9) { outputColor = inputColor; return; }
         for (int i = 1; i <= TAPS; i++) {
           float r = sqrt(float(i) / float(TAPS)) * reach, a = float(i) * 2.39996; vec2 at = uv + vec2(cos(a), sin(a)) * r * texelSize;
           float z = away(readDepth(at)), c = circle(z);

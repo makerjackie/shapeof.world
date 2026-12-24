@@ -21,7 +21,7 @@ export function Eye({ controls }: { controls: ExperienceControls }) {
   // A shared link opens where the sender was.
   const [set, setSet] = useState<Settings>(() => {
     const place = readOption(incoming, 'place', ['', ...places] as const, '')
-    return { ...start, place: place || 'pupil', opening: !place, light: readNumber(incoming, 'light', start.light, { min: 0, max: 1 }), signal: readBoolean(incoming, 'signal', false), filled: readBoolean(incoming, 'filled', false), step: readOption(incoming, 'step', steps, 'long'), length: readNumber(incoming, 'length', rest.length, { min: rest.length, max: longest }), near: readNumber(incoming, 'near', 0, { min: 0, max: 5 }), glasses: readNumber(incoming, 'glasses', 0, { min: -strongest, max: 0 }), cut: readNumber(incoming, 'cut', 0, { min: 0, max: strongest }), side: readOption(incoming, 'side', ['right', 'left'] as const, 'right') }
+    return { ...start, place: place || 'pupil', opening: !place, light: readNumber(incoming, 'light', start.light, { min: 0, max: 1 }), signal: readBoolean(incoming, 'signal', false), filled: readBoolean(incoming, 'filled', false), step: readOption(incoming, 'step', steps, 'long'), length: readNumber(incoming, 'length', rest.length, { min: rest.length, max: longest }), near: readNumber(incoming, 'near', 0, { min: 0, max: 3 }), glasses: readNumber(incoming, 'glasses', 0, { min: -strongest, max: 0 }), cut: readNumber(incoming, 'cut', 0, { min: 0, max: strongest }), side: readOption(incoming, 'side', ['right', 'left'] as const, 'right') }
   })
   const control = useRef<Control>(null!); control.current ??= { set: { ...set }, paused: false, pointer: { x: 0, y: 0 }, pressed: false, flight: 0, turn() {}, zoom() {}, still() {} }
   const stage = useRef<HTMLDivElement>(null), [reading, setReading] = useState<Reading>({ place: set.place, pins: [], size: null }), [picked, setPicked] = useState<string | null>(null), [behind, setBehind] = useState(false), [why, setWhy] = useState(false)
@@ -80,7 +80,7 @@ export function Eye({ controls }: { controls: ExperienceControls }) {
         </>}
         {step === 'near' && <>
           <WorldTitle title={short > 0.5 ? tx('凑近了，反而省力') : tx('看近处，晶状体会鼓')} text={short > 0.5 ? tx('近视的眼睛本来就对着近处，所以看书很清楚，街上才是糊的。') : tx('小肌肉一收，晶状体鼓起来，书清楚了，街上就糊了。远近不能同时看清，脑子会帮你忘掉这件事。')} />
-          <Transport label={tx('看多远')} value={set.near} max={5} step={0.01} onChange={near => change({ near })} start={tx('街上')} end={tx('书上')} readout={set.near < 0.2 ? tx('远处') : `${Math.round(100 / set.near)} ${tx('厘米')}`} note={tx('晶状体的变形画大了 2 倍')} />
+          <Transport label={tx('看多远')} value={set.near} max={3} step={0.01} onChange={near => change({ near })} start={tx('街上')} end={tx('书上')} readout={set.near < 0.2 ? tx('远处') : `${Math.round(100 / set.near)} ${tx('厘米')}`} note={tx('晶状体的变形画大了 2 倍')} />
         </>}
         {step === 'glasses' && <>
           <WorldTitle title={now.defocus > 0.12 ? tx('还差一点，再加') : now.effort > 0.25 ? tx('加过头了') : tx('聚点回到眼底')} text={now.defocus > 0.12 ? tx('凹透镜先把光推开一点，再让它进眼睛。推得越开，聚点越靠后。') : now.effort > 0.25 ? tx('看着还是清楚的，可晶状体得一直使劲往回拉。眼镜不是越重越好。') : tx('街上清楚了。眼球还是那么长，摘下眼镜，又会糊。')} />

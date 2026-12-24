@@ -50,7 +50,7 @@ function Lab({ control, book, onRead, onSlow }: Props & { onSlow: (dpr: number) 
     }
     now.risen += raw
     // The places not yet seen are made ready one by one while the eye rests on this one.
-    if (now.risen > 1.6 && c.flight <= 0) { const next = places.find(id => !world.made[id]); if (next) { gl.compileAsync(world.get(next).group, eye, scene); now.risen = 0.8; now.waited = -0.5; now.frames = 0 } }
+    if (now.risen > 1.6 && c.flight <= 0) { const next = places.find(id => !world.made[id]); if (next) { gl.compileAsync(world.get(next).group, eye, scene); now.risen = 0.8; now.waited = -2.5; now.frames = 0 } }
     const place = world.get(now.place!), room: Size = { width: size.width, height: size.height, upright: size.width <= 720 || size.width / size.height < 0.9, low: size.height <= 510 && size.width > size.height }
     const shot = place.shot(room)
     film({ camera: eye, rig, place, control: c, delta, lens, set: c.set })

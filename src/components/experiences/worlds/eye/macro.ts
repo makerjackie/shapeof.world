@@ -3,7 +3,7 @@
  * The cornea really bends the view of the iris (index 1.336) and mirrors the window. The iris is a landscape of heights that
  * is walked through ray by ray, so its fibres hide and shade each other.
  */
-import { BufferAttribute, BufferGeometry, CanvasTexture, Color, DoubleSide, Euler, Group, InstancedBufferAttribute, InstancedBufferGeometry, Matrix3, Matrix4, Mesh, Quaternion, ShaderMaterial, SRGBColorSpace, Vector3, type PerspectiveCamera } from 'three'
+import { BufferAttribute, BufferGeometry, CanvasTexture, Color, DoubleSide, Euler, Group, InstancedBufferAttribute, InstancedBufferGeometry, Matrix3, Matrix4, Mesh, PlaneGeometry, Quaternion, ShaderMaterial, SRGBColorSpace, Vector3, type PerspectiveCamera } from 'three'
 import { noise } from './glsl'
 import { irisGlsl, type createIris } from './iris'
 import { clamp, damp, dice, mix, smooth } from './math'
@@ -115,6 +115,7 @@ export function createMacro(control: Control, iris: ReturnType<typeof createIris
       void main() {
         float r = length(vAt.xy), limb = smoothstep(5.2, 6.7, r); vec3 white = normalize(vAt), clear = normalize(vAt - vec3(0., 0., 4.89)), n = normalize(mix(clear, white, limb)), ray = normalize(vAt - uFrom);
         vec3 out_ = normalize(uTurn * vAt); float side = asin(clamp(out_.x, -1., 1.)) * G, up = atan(out_.y, out_.z) * G, over = edge(side, 1.) - up, under = up - edge(side, -1.);
+        if (min(over, under) < -.8) discard;                                  // under a lid
         float shade = mix(.16, 1., smoothstep(-.2, 3.0, over)) * mix(.45, 1., smoothstep(-.1, 1.3, under)) * mix(.35, 1., smoothstep(15.5, 8., abs(side + .7)));
         // The white: not white at all, and laced with vessels.
         vec3 lampW = normalize(vec3(uLampHere.xy, .55)); float lit = clamp(dot(white, lampW) * .62 + .38, 0., 1.);
@@ -161,17 +162,30 @@ export function createMacro(control: Control, iris: ReturnType<typeof createIris
         float a = vOn.y; vec3 v = normalize(cameraPosition - vP), n = normalize(vN);
         float wetness = smoothstep(1.35, .75, a);
         float pore = cloud(vec3(vOn * vec2(5.5, 7.), 2.)) * .6 + cloud(vec3(vOn * vec2(13., 15.), 5.)) * .4, line = cloud(vec3(vOn.x * .7, vOn.y * 4.2 + cloud(vec3(vOn.x * .8, vOn.y, 1.)) * 1.6, 8.));
-        n = normalize(n + (bumps(vec3(vOn * vec2(6., 8.), 2.)) * .10 + bumps(vec3(vOn.x * .8, vOn.y * 4.2, 8.)) * vec3(0., .16, .03)) * (1. - wetness * .8));
-        vec3 tone = mix(vec3(.50, .235, .145), vec3(.62, .33, .215), pore) * (.82 + .3 * line); tone = mix(tone, vec3(.52, .215, .15), smoothstep(2.6, .9, a) * .6); tone = mix(tone, vec3(.60, .30, .235) * (.8 + .4 * pore), wetness);
+        n = normalize(n + (bumps(vec3(vOn * vec2(6., 8.), 2.)) * .10 + bumps(vec3(vOn.x * .8, vOn.y * 4.2, 8.)) * vec3(0., .085, .02)) * (1. - wetness * .8));
+        vec3 tone = mix(vec3(.50, .235, .145), vec3(.62, .33, .215), pore) * (.89 + .17 * line); tone = mix(tone, vec3(.52, .215, .15), smoothstep(2.6, .9, a) * .6); tone = mix(tone, vec3(.60, .30, .235) * (.8 + .4 * pore), wetness);
         float face = dot(n, uLamp), lit = clamp(face * .7 + .3, 0., 1.); lit *= lit; vec3 scatter = vec3(1., .42, .26) * smoothstep(-.5, .25, face) * smoothstep(.9, .1, face) * .09;
         vec3 c = tone * (uLampColor * lit * 1.5 + scatter + vec3(.05, .05, .065));
         c *= mix(.35, 1., smoothstep(0., .9, a)); vec3 h = normalize(uLamp + v); c += vec3(.9, .85, .8) * pow(clamp(dot(n, h), 0., 1.), mix(18., 90., wetness)) * mix(.10, .85, wetness);
         c += around(reflect(-v, n), .30) * wetness * (.03 + .4 * fifth(dot(n, v)));
-        c *= mix(.12, 1., smoothstep(17., 9., abs(vOn.x))) * mix(.25, 1., smoothstep(15., 5., a));
+        c *= mix(.12, 1., smoothstep(17., 9., abs(vOn.x))) * mix(.25, 1., smoothstep(15., 5., a)); c = mix(c, tone * .24, smoothstep(14.4, 16.8, abs(vOn.x)) * smoothstep(1., 4., a));
         gl_FragColor = vec4(c * uDay, 1.);
       }`,
   }))
   for (const paint of skins) { const m = new Mesh(sheet, paint); m.frustumCulled = false; group.add(m) }
+
+  // ---------- the hollow beside each corner, where the lids run out
+  const cheek = new PlaneGeometry(90, 60), hollow = new ShaderMaterial({
+    uniforms: shared, vertexShader: 'varying vec3 vP; void main() { vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position + vec3(0., 0., .6), 1.); }',
+    fragmentShader: /* glsl */ `
+      ${noise} varying vec3 vP; uniform float uDay;
+      void main() {
+        vec2 q = vec2(abs(vP.x) - 11.6, vP.y + .4 + .02 * abs(vP.x)); float far = length(q * vec2(1., .8)), pore = cloud(vec3(vP.xy * vec2(2.4, 3.), 2.)) * .6 + cloud(vec3(vP.xy * 6., 5.)) * .4, line = cloud(vec3(vP.x * .3, vP.y * 1.6 + pore, 8.));
+        vec3 tone = mix(vec3(.50, .235, .145), vec3(.62, .33, .215), pore) * (.85 + .25 * line);
+        float seam = exp(-q.y * q.y / (.25 + .10 * max(q.x, 0.) * max(q.x, 0.))); gl_FragColor = vec4(tone * mix(.05, .24, smoothstep(0., 5., far)) * (1. - .55 * seam * smoothstep(12., 0., q.x)) * uDay, 1.);
+      }`,
+  })
+  group.add(new Mesh(cheek, hollow))
 
   // ---------- the lashes
   const d = dice(3), sides = 5, along = 18, hair = new InstancedBufferGeometry(), skeleton: number[] = [], joints: number[] = [], who: number[] = [], how: number[] = []
@@ -222,6 +236,6 @@ export function createMacro(control: Control, iris: ReturnType<typeof createIris
       shared.uDay.value = mix(0.30, 1, smooth(0.12, 0.62, s.light)) * mix(1, 1.45, smooth(0.62, 1, s.light)) * (1 - 0.25 * rods)
     },
     mood: () => ({ rods: control.flight > 0 ? 0 : rodShare(brightness(control.set.light)), gain: 1.12, glow: 0.55 }),
-    dispose() { for (const x of [globe, eyeball, sheet, ...skins, hair, lash, windowPicture, veins]) x.dispose() },
+    dispose() { for (const x of [globe, eyeball, sheet, cheek, hollow, ...skins, hair, lash, windowPicture, veins]) x.dispose() },
   }
 }
