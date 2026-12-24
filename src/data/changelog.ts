@@ -24,6 +24,16 @@ export type ChangelogRelease = {
 
 export const changelogReleases: readonly ChangelogRelease[] = [
   {
+    id: '2026-12-24-aurora',
+    date: '2026-12-24',
+    title: '极光重做：站在挪威峡湾边，抬头就是',
+    titleEn: 'Aurora rebuilt: stand by a fjord in Norway and look up',
+    body: '整片天都能转着看，也能换成肉眼看到的样子。从海边一路升到空间站，看绿光和红光各在哪一层；拖动磁暴强度，看北京、阿勒泰和漠河能看到什么。',
+    bodyEn: 'Turn and look around the whole sky, or switch to what the eye really sees. Rise from the shore to the space station past the green and the red. Then turn up the storm and see how far south the lights can be seen.',
+    worldIds: ['aurora'],
+    majorUpdateWorldIds: ['aurora'],
+  },
+  {
     id: '2026-12-24-qingming-people',
     date: '2026-12-24',
     title: '清明上河图重画：每个人都有眉眼，虹桥的铁钉都在',

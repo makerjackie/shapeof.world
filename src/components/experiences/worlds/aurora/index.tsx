@@ -1,1 +1,1 @@
-export { Aurora, Aurora as worldRenderer } from './Aurora'
+export { Aurora as worldRenderer } from './Aurora'
