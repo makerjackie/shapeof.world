@@ -2,6 +2,7 @@ import { Link } from '@tanstack/react-router'
 import { BrandMark } from '~/components/BrandMark'
 import { LocaleToggle } from '~/components/LocaleToggle'
 import { WechatId } from '~/components/WechatId'
+import { CHINA_SITE_ICP, useChinaSite } from '~/lib/china-site'
 import { AUTHOR_X_HANDLE, AUTHOR_X_URL } from '~/lib/contact'
 import { SOURCE_REPOSITORY_URL } from '~/lib/site'
 import { webBuild } from '~/lib/web-build'
@@ -9,6 +10,7 @@ import { useI18n } from '~/i18n'
 
 export function SiteFooter() {
   const { t, locale } = useI18n()
+  const inChina = useChinaSite()
   return (
     <footer className="site-footer">
       <div className="footer-brand">
@@ -46,6 +48,7 @@ export function SiteFooter() {
         <Link to="/terms">{t('terms.title')}</Link>
         <a href="/third-party-notices.txt">{t('footer.licenses')}</a>
         <Link to="/changelog" data-web-version={webBuild.version}>{t('footer.version')} {webBuild.version}</Link>
+        {inChina && <a href="https://beian.miit.gov.cn/" target="_blank" rel="noreferrer">{CHINA_SITE_ICP}</a>}
         <LocaleToggle compact />
       </div>
     </footer>
