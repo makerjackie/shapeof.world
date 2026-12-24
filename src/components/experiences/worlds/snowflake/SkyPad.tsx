@@ -24,12 +24,14 @@ export function SkyPad({ value, trail, age, playing, blowing, onChange, onPlay, 
   const w = settle(value), says = `${tx('零下')} ${Math.round(-w.temp)} ${tx('度')}, ${tx('湿度')} ${Math.round(w.wet * 100)}%`
   return (
     <div className="sf-pad wk-glass" data-experience-overlay="true">
+      <div className="sf-field">
+      <span className="sf-wet" aria-hidden="true">{tx('湿')}</span><span className="sf-dry" aria-hidden="true">{tx('干')}</span>
       <div ref={box} className="sf-map" role="slider" tabIndex={0} aria-label={tx('拖动，换天气')} aria-valuemin={-COLD} aria-valuemax={0} aria-valuenow={Math.round(w.temp)} aria-valuetext={says} onKeyDown={key}
         onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); read(e) }} onPointerMove={e => { if (e.currentTarget.hasPointerCapture(e.pointerId)) read(e) }}>
         {SPOTS.map((s, k) => <b key={k} style={s} />)}
         <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polyline points={trail.map(p => `${across(p).toFixed(2)},${down(p).toFixed(2)}`).join(' ')} /></svg>
-        <span className="sf-wet">{tx('湿')}</span><span className="sf-dry">{tx('干')}</span>
         <i style={{ left: `${across(value)}%`, top: `${down(value)}%` }} />
+      </div>
       </div>
       <div className="sf-scale" aria-hidden="true">{[0, 5, 10, 15, 20, 25].map(t => <span key={t} style={{ left: `${(t / COLD) * 100}%` }}>{t === 0 ? '0°' : `−${t}°`}</span>)}</div>
       <div className="sf-bar">

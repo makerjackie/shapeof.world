@@ -14,14 +14,14 @@ import { apartSkies, HERO, realFlake } from './samples'
 import { SkyPad } from './SkyPad'
 import { Air } from './sound'
 import { still, Theatre, type Live, type Mark, type ModeId } from './theatre'
-import { alikePages, armWords, endWords, fallWords, givenWords, kindOf, kindWords, netWords, pickedWords, readWords, realWords, thrownWords, whyPages, type Arms } from './words'
+import { alikePages, armWords, endWords, fallWords, givenWords, kindOf, kindWords, netWords, pickedWords, readWords, realWords, sixPages, thrownWords, whyPages, type Arms } from './words'
 import './styles/snowflake.css'
 
 const MODES = ['watch', 'grow', 'inside', 'arms', 'fall'] as const, ARMS = ['same', 'apart', 'real'] as const
 /** Minutes of a crystal's life in one second. */
 const WATCH = 2.1, RAISE = 0.72, REPLAY = 4.2
 type Fact = [name: string, value: string | number, unit: string]
-type Sheet = { of: 'why' | 'alike'; at: number } | null
+type Sheet = { of: 'why' | 'alike' | 'six'; at: number } | null
 type Raise = { sky: Sky; clock: number; on: boolean; given: boolean; wind: Sky | null }
 
 export function Snowflake({ controls }: { controls: ExperienceControls }) {
@@ -176,6 +176,7 @@ export function Snowflake({ controls }: { controls: ExperienceControls }) {
         <WorldTitle title={tx(words.title)} text={tx(words.text)}>
           <Facts items={[[tx('放大了'), english ? round.toLocaleString('en-US') : round >= 1e4 ? `${(round / 1e4).toLocaleString('zh-CN')} 万` : String(round), tx('倍')], ...(thrown ? [[tx('你扔进去的'), thrown, tx('个')] as Fact] : [])]} />
           {ui.deep > 0.8 && <Action icon={HandPointing} onClick={() => { for (let k = 0; k < 24; k++) setTimeout(() => { const n = theatre.current?.net, a = Math.random() * 6.283; n?.throwAt(Math.cos(a) * 30, Math.sin(a) * 30); setThrown(c => c + 1) }, k * 90) }}>{tx('一次扔一把')}</Action>}
+          <Action icon={Question} onClick={() => setSheet({ of: 'six', at: 0 })}>{tx('谁先问的？')}</Action>
         </WorldTitle>
         <Transport label={tx('放大')} value={ui.deep} onChange={deep => change({ deep, playing: false })} start={tx('一片雪花')} end={tx('水分子')} note={thrown > 2 ? tx('一秒扔一个，要扔三百多亿年，才够拼成一片小雪花') : undefined} />
       </>
@@ -209,7 +210,7 @@ export function Snowflake({ controls }: { controls: ExperienceControls }) {
   }
 
   function sheetView({ of, at }: NonNullable<Sheet>) {
-    const all = of === 'why' ? whyPages : alikePages, page = all[at], turn = (by: number) => setSheet({ of, at: (at + by + all.length) % all.length })
+    const all = { why: whyPages, alike: alikePages, six: sixPages }[of], page = all[at], turn = (by: number) => setSheet({ of, at: (at + by + all.length) % all.length })
     return (
       <Card kicker={`${at + 1} / ${all.length}`} title={tx(page.title)} onClose={() => setSheet(null)} closeLabel={tx('关闭')} onPrevious={() => turn(-1)} onNext={() => turn(1)} previousLabel={tx('上一个')} nextLabel={tx('下一个')}>
         <p>{tx(page.text)}</p>{page.url && <a href={page.url} target="_blank" rel="noreferrer">{tx(page.source!)}</a>}

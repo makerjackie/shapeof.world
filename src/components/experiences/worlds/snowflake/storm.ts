@@ -29,6 +29,8 @@ export class Storm {
   private dust: T.Points
   private dustLook: T.ShaderMaterial
   private number = 1
+  /** How far to the sides they fall, in half heights of the picture. */
+  private spread = 2.2
   time = 0
 
   constructor(private growers: Growers, readonly count: number, readonly tile: number, light: boolean) {
@@ -42,7 +44,7 @@ void main() {
   mat4 m = modelViewMatrix * instanceMatrix; vec4 c = m * vec4(0., 0., 0., 1.); float z = -c.z, size = length(m[0].xyz); vX = m[0].xyz / size; vY = m[1].xyz / size; vZ = m[2].xyz / size;
   // Out of focus: the square grows by the blur, which is kept as a share of the crystal.
   float blur = abs(1. / z - 1. / uFocus) * .16; vBlur = blur / size * z * .5; float grow = 1.06 + vBlur;
-  vec4 p = m * vec4(position.xy * grow, 0., 1.); vAt = position.xy * grow; vRay = p.xyz; vTile = aTile.xy; vShow = aTile.w * smoothstep(.55, 1.3, z); vThick = aTile.z; gl_Position = projectionMatrix * p;
+  vec4 p = m * vec4(position.xy * grow, 0., 1.); vAt = position.xy * grow; vRay = p.xyz; vTile = aTile.xy; vShow = aTile.w * smoothstep(1., 1.9, z); vThick = aTile.z; gl_Position = projectionMatrix * p;
 }`,
       fragmentShader: /* glsl */`${SKY}
 uniform sampler2D uAtlas; uniform float uSide, uTile, uShow; varying vec2 vAt, vTile; varying vec3 vRay, vX, vY, vZ; varying float vBlur, vShow, vThick;
@@ -71,8 +73,8 @@ varying float vA; varying vec3 vRay; uniform float uShow; void main() { float d 
     this.dust = new T.Points(geo, this.dustLook); this.dust.frustumCulled = false; this.dust.renderOrder = -1; this.scene.add(this.dust)
   }
   private place(tile: number, anywhere: boolean): Body {
-    const r = this.roll, z = 1.5 + DEEP * r() ** 0.75, half = z * 0.36
-    return { x: (r() - 0.5) * 2 * half * 2.2, y: anywhere ? (r() - 0.5) * 2 * half * 1.3 : half * 1.35 + 0.3, z: -z, fall: 0.17 + r() * 0.12, spin: (r() - 0.5) * 1.1, axis: new T.Vector3(r() - 0.5, r() - 0.5, (r() - 0.5) * 0.7).normalize(), angle: r() * 6.28, size: 0.21, tile, phase: r() * 6.28 }
+    const r = this.roll, z = 2 + DEEP * r() ** 0.75, half = z * 0.36
+    return { x: (r() - 0.5) * 2 * half * this.spread, y: anywhere ? (r() - 0.5) * 2 * half * 1.3 : half * 1.35 + 0.3, z: -z, fall: 0.17 + r() * 0.12, spin: (r() - 0.5) * 1.1, axis: new T.Vector3(r() - 0.5, r() - 0.5, (r() - 0.5) * 0.7).normalize(), angle: r() * 6.28, size: 0.21, tile, phase: r() * 6.28 }
   }
   /** Orders a new crystal for a place in the picture. */
   private order(tile: number) {
@@ -91,10 +93,11 @@ varying float vA; varying vec3 vRay; uniform float uShow; void main() { float d 
       t.scissorTest = false; t.viewport.set(0, 0, t.width, t.height); this.seeds[tile] = seed; this.asked.delete(tile); this.grown++
     }
     gl.setRenderTarget(page)
+    const spread = Math.max(0.72, camera.aspect * 1.3); if (Math.abs(spread - this.spread) > 0.01) { for (const b of this.bodies) b.x *= spread / this.spread; this.spread = spread }
     const m = new T.Matrix4(), q = new T.Quaternion(), s = new T.Vector3(), v = new T.Vector3(), tiles = this.mesh.geometry.getAttribute('aTile') as T.InstancedBufferAttribute, order = this.bodies.map((_, k) => k).sort((a, b) => this.bodies[a].z - this.bodies[b].z)
     order.forEach((k, slot) => {
       const b = this.bodies[k], seed = this.seeds[k], wind = Math.sin(this.time * 0.21 + b.z) * 0.05 + 0.05; b.y -= b.fall * delta; b.x += (wind + Math.sin(this.time * 0.9 + b.phase) * 0.05) * delta; b.angle += b.spin * delta
-      const half = -b.z * 0.36; if (b.y < -half * 1.35 - 0.3) { this.bodies[k] = this.place(k, false); this.seeds[k] = null; this.order(k) } if (b.x > half * 2.4) b.x = -half * 2.4
+      const half = -b.z * 0.36; if (b.y < -half * 1.35 - 0.3) { this.bodies[k] = this.place(k, false); this.seeds[k] = null; this.order(k) } const side = half * spread * 1.09; if (b.x > side) b.x -= side * 2
       const size = seed ? b.size * Math.max(0.16, Math.min(1, (seed.tip * 1.06) / SMALL)) : 0
       q.setFromAxisAngle(b.axis, b.angle); m.compose(v.set(b.x, b.y, b.z), q, s.setScalar(Math.max(size, 1e-5))); this.mesh.setMatrixAt(slot, m); tiles.setXYZW(slot, k % this.side, Math.floor(k / this.side), 0.05 * (SMALL / Math.max(30, seed?.tip ?? 30)), seed && k !== hide ? 1 : 0)
     })
@@ -105,7 +108,7 @@ varying float vA; varying vec3 vRay; uniform float uShow; void main() { float d 
   /** The crystal nearest to a point on the screen (-1 to 1), if one is close enough to be meant. */
   pick(camera: T.PerspectiveCamera, x: number, y: number) {
     const v = new T.Vector3(); let best = -1, near = 1
-    this.bodies.forEach((b, k) => { const seed = this.seeds[k]; if (!seed || -b.z > 7.5 || -b.z < 1.4) return; v.set(b.x, b.y, b.z).applyMatrix4(camera.matrixWorldInverse); const z = -v.z; v.applyMatrix4(camera.projectionMatrix); const r = (b.size * 0.9) / z / Math.tan((camera.fov * Math.PI) / 360) + 0.035, d = Math.hypot((v.x - x) * camera.aspect, v.y - y) / r; if (d < near) { near = d; best = k } })
+    this.bodies.forEach((b, k) => { const seed = this.seeds[k]; if (!seed || -b.z > 7.5 || -b.z < 1.8) return; v.set(b.x, b.y, b.z).applyMatrix4(camera.matrixWorldInverse); const z = -v.z; v.applyMatrix4(camera.projectionMatrix); const r = (b.size * 0.9) / z / Math.tan((camera.fov * Math.PI) / 360) + 0.035, d = Math.hypot((v.x - x) * camera.aspect, v.y - y) / r; if (d < near) { near = d; best = k } })
     return best
   }
   /** One that is near, large and in view. */

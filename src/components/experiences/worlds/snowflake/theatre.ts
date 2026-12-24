@@ -57,6 +57,8 @@ export class Theatre {
   private form: Form
   private whole: Form | null = null
   private behind = lightTarget(2, 2)
+  /** The sky is soft everywhere, so half the size is enough for it. */
+  private sky = lightTarget(2, 2)
   private copy = new Fill('uniform sampler2D uFrom; varying vec2 vUv; void main() { gl_FragColor = texture2D(uFrom, vUv); }', { uFrom: { value: null } })
   private raf = 0
   private last = 0
@@ -99,7 +101,7 @@ export class Theatre {
     const box = this.host.getBoundingClientRect(); if (box.width < 2 || box.height < 2) return
     this.wide = box.width; this.tall = box.height
     const budget = (this.light ? 1.6e6 : 4e6) * this.quality, ratio = Math.min(clamp(window.devicePixelRatio || 1, 1.6, 2), Math.sqrt(budget / (box.width * box.height)))
-    this.stage.resize(box.width, box.height, ratio); this.behind.setSize(this.stage.light.width >> 1, this.stage.light.height >> 1); this.lens.set((TAN * this.wide) / this.tall, TAN)
+    this.stage.resize(box.width, box.height, ratio); for (const half of [this.behind, this.sky]) half.setSize(this.stage.light.width >> 1, this.stage.light.height >> 1); this.lens.set((TAN * this.wide) / this.tall, TAN)
   }
   private step(now: number) {
     const delta = Math.min(0.1, (now - this.last) / 1000); this.last = now; if (delta <= 0) return
@@ -124,7 +126,7 @@ export class Theatre {
     if (this.picked && l.picked < 0 && this.shown !== this.picked.flake) { this.picked.flake.dispose(); this.picked = null }
     const f = this.shown; if (f) f.age = f === this.picked?.flake ? LIFE : Math.min(l.age, f.ready)
 
-    const to = shots(l.mode, this.narrow, this.wide / this.tall, this.opening, this.bare, l.picked >= 0), k = quick || !this.aim ? 1 : 1 - Math.exp(-delta * 2.6), a = this.aim ??= { ...to }
+    const to = shots(l.mode, this.narrow, this.wide / this.tall, this.opening, this.bare, l.picked >= 0, this.tall < 480), k = quick || !this.aim ? 1 : 1 - Math.exp(-delta * 2.6), a = this.aim ??= { ...to }
     for (const key of ['x', 'y', 'size', 'yaw', 'pitch', 'sway'] as const) a[key] = mix(a[key], to[key], k)
     const s = this.spin, e = quick || 1 - Math.exp(-delta * 7); s.yaw = mix(s.yaw, l.hand.yaw, e); s.pitch = mix(s.pitch, l.hand.pitch, e); s.zoom = mix(s.zoom, l.hand.zoom, e)
     if (f) { this.reach = quick ? this.fitTo(f) : mix(this.reach, this.fitTo(f), 1 - Math.exp(-delta * 4)); this.lean = quick ? this.leaning(f) : mix(this.lean, this.leaning(f), 1 - Math.exp(-delta * 1.6)) }
@@ -136,7 +138,7 @@ export class Theatre {
     this.pose.away = 1 / (size * TAN) / s.zoom / swell; this.pose.x = a.x; this.pose.y = a.y
     if (this.pose.away < 0.35) this.pose.away = 0.35
 
-    const land = this.snow; gl.setRenderTarget(this.stage.light); gl.clear(); this.backdrop.uniforms.uTime.value = t; this.backdrop.uniforms.uLand.value = land; this.backdrop.uniforms.uDusk.value = mix(1, 0.34, ease(0.2, 0.62, deep)); this.backdrop.uniforms.uFlakes.value = 1 - Math.max(land, ease(0.3, 0.6, deep) * 0.6); this.backdrop.draw(gl, this.lens, l.mode === 'fall' ? 0.2 : this.pose.x, this.pose.y)
+    const land = this.snow; this.backdrop.uniforms.uTime.value = t; this.backdrop.uniforms.uLand.value = land; this.backdrop.uniforms.uDusk.value = mix(1, 0.34, ease(0.2, 0.62, deep)); this.backdrop.uniforms.uFlakes.value = 1 - Math.max(land, ease(0.3, 0.6, deep) * 0.6); gl.setRenderTarget(this.sky); this.backdrop.draw(gl, this.lens, l.mode === 'fall' ? 0.2 : this.pose.x, this.pose.y); gl.setRenderTarget(this.stage.light); gl.clear(); this.copy.material.uniforms.uFrom.value = this.sky.texture; this.copy.draw(gl)
     this.snow = quick ? (l.mode === 'fall' ? 1 : 0) : clamp(this.snow + (l.mode === 'fall' ? delta / 1.6 : -delta / 0.6))
     if (this.snow > 0.002) { this.camera.aspect = aspect; this.camera.fov = 39.6; this.camera.updateProjectionMatrix(); this.camera.updateMatrixWorld(); gl.setRenderTarget(this.stage.light); this.storm.draw(gl, this.camera, this.stage.light.height, delta, ease(0, 1, this.snow) * (l.picked >= 0 ? 0.55 : 1), l.picked >= 0 ? 30 : 4.2, this.picked?.index ?? -1) }
     const seen = this.swap * (1 - ease(0.2, 0.36, deep)) * (1 - ease(0.75, 0.97, this.far))
@@ -152,7 +154,7 @@ export class Theatre {
   private crystal(f: Flake, show: number) {
     const gl = this.stage.gl, b = f.build(), size = f.radius / SPAN, r = this.reach, half = (b.thick * 0.42 * size) / r, long = ((b.long + b.thick / 2) * size) / r, stout = (b.stout * size) / r, column = b.long > 1.2, plates = !column || b.tip > b.stout + 2
     const form = f.cells.blocks > 1 ? (this.whole ??= new Form(this.light ? 1024 : 2048, true, !this.light)) : this.form, u = this.plate.uniforms, light = this.stage.light
-    if (plates) form.draw(gl, f.cells, f.age, 0.12, Math.min(f.radius + 2, r * 1.03)); u.uThick.value = half; u.uAge.value = Math.max(0.5, f.age); u.uFilm.value = b.tip > 60 ? 1 : 0.4
+    if (plates) form.draw(gl, f.cells, f.age >= LIFE ? LIFE : Math.floor(f.age * 40) / 40, 0.12, Math.min(f.radius + 2, r * 1.03)); u.uThick.value = half; u.uAge.value = Math.max(0.5, f.age); u.uFilm.value = b.tip > 60 ? 1 : 0.4
     gl.setRenderTarget(light); if (!column) {
       if (this.twin) { const m = this.pose.turn.clone(), z = new T.Matrix3().setFromMatrix4(new T.Matrix4().makeRotationZ(Math.PI / 6)); this.plate.draw(gl, form, { ...this.pose, turn: m.multiply(z) }, this.lens, r * 1.12, light.height, { show, lift: -0.03 }) }
       this.plate.draw(gl, form, this.pose, this.lens, r, light.height, { show })
@@ -169,7 +171,7 @@ export class Theatre {
     const l = this.live, t = l.still ? 3 : this.seconds, near = 1 - (1 - clamp((deep - 0.26) / 0.74)) ** 2, size = Math.min(a.size, a.size * (this.wide / this.tall) * 1.16); let far = 0; for (const s of this.net.sites) far = Math.max(far, Math.abs(s.i + s.b / 3), Math.abs(s.j + s.b / 3), Math.abs(s.i + s.j + (s.b * 2) / 3)); const want = Math.max(16, far * 4.51 + 1.5)
     this.netSize = mix(this.netSize, want, 1 - Math.exp(-delta * 1.4)); const p = this.netPose, unit = 1 / this.netSize
     p.turn.setFromMatrix4(new T.Matrix4().makeRotationFromEuler(new T.Euler(-0.4 + 0.07 * Math.sin(t * 0.3) + this.spin.pitch, 0.16 * Math.sin(t * 0.21) + this.spin.yaw, 0.22 + t * 0.016, 'YXZ')))
-    p.away = (1 / (size * 0.92 * TAN) / this.spin.zoom) * Math.exp(1.4 * (1 - near)); p.x = a.x; p.y = a.y
+    p.away = (1 / (size * 1.12 * TAN) / this.spin.zoom) * Math.exp(1.4 * (1 - near)); p.x = a.x; p.y = a.y
     this.net.draw(this.stage.gl, this.camera, p, this.lens, unit, ease(0.26, 0.42, deep), l.still ? 0.0001 + delta : delta, l.still ? 0 : 0.045, this.net.thrown ? Math.max(0, 1 - this.net.thrown / 12) : ease(0.8, 1, deep))
   }
   /** How many times larger than life the picture is, taking a screen as 96 dots to the inch. */
@@ -219,9 +221,13 @@ export class Theatre {
   }
   /** A falling crystal that is near and large. */
   pickOne() { return this.storm.nearest(this.camera) }
-  snapshot() { this.paint(1e-4); return this.canvas.toDataURL('image/jpeg', 0.92) }
+  /** For the share card: the crystal goes to the middle for one picture, then everything is put back before the page is shown again. */
+  snapshot() {
+    const { aim, bare, fade } = { aim: this.aim, bare: this.bare, fade: this.stage.fade }; this.bare = true; this.aim = null; this.stage.fade = 1; this.paint(1e-4); const picture = this.canvas.toDataURL('image/jpeg', 0.92)
+    this.aim = aim; this.bare = bare; this.stage.fade = fade; this.paint(1e-4); return picture
+  }
   dispose() {
     this.closed = true; cancelAnimationFrame(this.raf); this.watch.disconnect(); this.stopHands(); this.picked?.flake.dispose(); this.growers.dispose()
-    for (const x of [this.form, this.whole, this.plate, this.prism, this.backdrop, this.net, this.storm, this.behind, this.copy, this.stage]) x?.dispose()
+    for (const x of [this.form, this.whole, this.plate, this.prism, this.backdrop, this.net, this.storm, this.behind, this.sky, this.copy, this.stage]) x?.dispose()
   }
 }

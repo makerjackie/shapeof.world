@@ -43,10 +43,14 @@ export const pickedWords: Words = { title: '就是这一片', text: '把它翻�
 export type Page = Words & { source?: string; url?: string }
 export const whyPages: Page[] = [
   { title: '为什么差几度就换个长法？', text: '还没有人能完全说清。冰的表面有两种面，一种朝上下，一种朝四周。水分子落上去粘不粘得住，几度之差就全变了。哪种面粘得快，雪花就往哪边长。', source: 'Libbrecht：雪花的科学', url: 'https://snowcrystals.com/science/science.html' },
-  { title: '这张图是在冷库里养出来的', text: '1936 年 3 月 12 日，中谷宇吉郎在北海道养出了第一片人造雪花。他一格一格换温度和湿度，看冰怎么长，才有了这张图。他说，雪是天上寄来的信。', source: '中谷宇吉郎雪之科学馆', url: 'https://yukinokagakukan.kagashi-ss.com/' },
+  { title: '这张图是在冷库里养出来的', text: '1936 年 3 月 12 日，中谷宇吉郎在北海道养出了第一片人造雪花。他一格一格换温度和湿度，看冰怎么长，才有了这张图。他说，雪是天上寄来的信。', source: '中谷宇吉郎雪之科学馆', url: 'https://yukinokagakukan.kagashi-ss.com/ukichiro/' },
   { title: '你养的这片是怎么算的', text: '把它分成 39 万个小格子，一格一格算：周围有多少水汽，粘住了几个邻居，够不够结冰。样子是算出来的，温度和湿度对应哪种长法，是照着那张图调的。', source: 'Gravner 和 Griffeath 的模型（2008）', url: 'https://www.math.ucdavis.edu/~gravner/papers/h2l.pdf' },
 ]
 export const alikePages: Page[] = [
   { title: '真的没有两片一样吗？', text: '刚结冰的小六角片，看上去可以一模一样。枝杈一多就不行了。光是把 15 本书排上书架，就有一万多亿种排法，一片复杂的雪花有上百处可以不同。', source: 'Libbrecht：《雪晶》', url: 'https://arxiv.org/abs/1910.06389' },
   { title: '一片雪花要多少水？', text: '云里大约十万颗小水滴蒸发掉，才够长出一片大雪花。它身上的水分子，至少有 100 亿亿个。', source: 'Libbrecht：《雪晶》', url: 'https://arxiv.org/abs/1910.06389' },
+]
+export const sixPages: Page[] = [
+  { title: '两千多年前就有人数过', text: '西汉的韩婴写过：草木的花多是五瓣，只有雪花总是六瓣。这是已知最早的记录。', source: 'Libbrecht：《雪晶》', url: 'https://arxiv.org/abs/1910.06389' },
+  { title: '开普勒也想不通', text: '1611 年，天文学家开普勒写了一本小册子当新年礼物，专门问雪花为什么是六个角。他猜跟小球怎么堆有关，可那时没人知道分子长什么样。又过了三百年，X 光照出了晶体里的排列，才有了答案。', source: 'Libbrecht：《雪晶》', url: 'https://arxiv.org/abs/1910.06389' },
 ]

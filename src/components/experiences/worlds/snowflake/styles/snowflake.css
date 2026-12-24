@@ -6,6 +6,8 @@
 .wk:has(.sf-stage) :is(.wk-title, .wk-hint)::after { --soft: blur(2px) brightness(.86); }
 .wk:has(.sf-stage) .wk-title.is-opening::after { content: none; }
 .wk:has(.sf-stage) .wk-title.is-opening > p:not(.wk-kicker) { max-width: 27cqw; }
+/* English titles are wider. */
+@container (min-width: 721px) and (min-height: 511px) { .wk:has(.sf-stage) .wk-title.is-opening h1:lang(en) { font-size: clamp(40px, 4.7cqw, 98px); } }
 /* Chinese titles turn the line at their commas. */
 .wk:has(.sf-stage) .wk-title :is(h1, h2):lang(zh) { word-break: keep-all; overflow-wrap: anywhere; }
 
@@ -22,15 +24,16 @@
 
 .sf-pad { position: absolute; left: var(--wk-edge); bottom: calc(var(--wk-rail) + 76px); width: min(600px, 38cqw); padding: 9px 9px 4px; border-radius: 20px; }
 .wk:has(.sf-pad) .wk-hint { display: none; }
-.sf-map { position: relative; height: clamp(110px, 21cqh, 220px); overflow: hidden; border-radius: 13px; background: linear-gradient(90deg, #6d5a7a5c, #3b5f986b 40%, #274b8a80 70%, #16305f8c); cursor: crosshair; touch-action: none; }
+.sf-map { position: relative; margin-left: 24px; height: clamp(110px, 21cqh, 220px); overflow: hidden; border-radius: 13px; background: linear-gradient(90deg, #6d5a7a5c, #3b5f986b 40%, #274b8a80 70%, #16305f8c); cursor: crosshair; touch-action: none; }
 .sf-map b { position: absolute; width: 38px; height: 38px; margin: -19px 0 0 -19px; background-size: 1300% 400%; opacity: .78; pointer-events: none; }
 .sf-map svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
 .sf-map polyline { fill: none; stroke: var(--wk-accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; opacity: .9; }
 .sf-map i { position: absolute; width: 26px; height: 26px; margin: -13px 0 0 -13px; border: 2.5px solid #fff; border-radius: 50%; background: color-mix(in srgb, var(--wk-accent) 62%, transparent); box-shadow: 0 2px 12px #020812cc, 0 0 0 6px #ffffff1f; pointer-events: none; }
-.sf-map span { position: absolute; left: 9px; color: #dce7f3; font-size: 12px; pointer-events: none; text-shadow: 0 1px 4px #04101f; }
-.sf-wet { top: 6px; }
-.sf-dry { bottom: 6px; }
-.sf-scale { position: relative; height: 18px; margin-top: 3px; color: var(--wk-soft); font-size: 12px; line-height: 18px; font-variant-numeric: tabular-nums; }
+.sf-field { position: relative; }
+.sf-field > span { position: absolute; left: 0; width: 20px; color: var(--wk-soft); font-size: 12px; line-height: 1.2; text-align: center; }
+.sf-wet { top: 7px; }
+.sf-dry { bottom: 7px; }
+.sf-scale { position: relative; height: 18px; margin: 3px 0 0 24px; color: var(--wk-soft); font-size: 12px; line-height: 18px; font-variant-numeric: tabular-nums; }
 .sf-scale span { position: absolute; transform: translateX(-50%); }
 .sf-scale span:first-child { transform: translateX(2px); }
 .sf-bar { display: flex; align-items: center; gap: 13px; height: 44px; font-size: 13px; }
@@ -56,7 +59,9 @@
 @container (max-height: 510px) and (orientation: landscape) {
   .wk:has(.sf-facts) .wk-title { max-width: 28cqw; }
   .wk:has(.sf-facts) .wk-actions { gap: 4px 12px; margin-top: 6px; }
-  .sf-facts dd { font-size: 17px; }
+  .sf-facts > div { display: flex; align-items: baseline; gap: 8px; }
+  .sf-facts dd { font-size: 16px; }
+  .wk:has(.sf-pad) .wk-title { max-width: 40cqw; }
   .sf-pad { left: 12px; bottom: 48px; width: 40cqw; padding: 6px 6px 0; transform: none; }
   .sf-map { height: 84px; }
   .sf-map b { width: 21px; height: 21px; margin: -10px 0 0 -10px; }
