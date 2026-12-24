@@ -72,8 +72,8 @@ export default {
       {
         label: '它是背下来了，还是学会了',
         labelEn: 'Did it learn, or did it memorise?',
-        body: '这个网络只见过一幅画，学到的是「这个位置该涂什么颜色」。盖住一只眼睛再教，看过的地方平均差 2% 左右，没看过的地方差 13% 左右。想让机器学会什么是脸，得给它看许许多多张不同的脸，再拿它没见过的脸去考。分清背下来和学会，靠的就是考没见过的。',
-        bodyEn: 'This network has seen a single painting. What it learned is which colour belongs at which place. With one eye covered, it is off by about 2% where it could look and about 13% where it could not. To learn what a face is, a machine has to see a great many different faces, and then be tested on faces it has never seen. Testing on the unseen is how you tell learning from memorising.',
+        body: '这个网络只见过一幅画，学到的是「这个位置该涂什么颜色」。盖住一只眼睛再教，看过的地方平均差 2% 左右，没看过的地方差 14% 左右。想让机器学会什么是脸，得给它看许许多多张不同的脸，再拿它没见过的脸去考。分清背下来和学会，靠的就是考没见过的。',
+        bodyEn: 'This network has seen a single painting. What it learned is which colour belongs at which place. With one eye covered, it is off by about 2% where it could look and about 14% where it could not. To learn what a face is, a machine has to see a great many different faces, and then be tested on faces it has never seen. Testing on the unseen is how you tell learning from memorising.',
       },
       {
         label: '这些画',

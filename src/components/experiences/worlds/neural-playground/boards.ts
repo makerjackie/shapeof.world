@@ -77,6 +77,7 @@ export class Boards implements Act {
   private open = false
   private closed = false
   private wait = 0
+  private since = 0
   private stale = false
   private stroke: Stroke | null = null
   private stacked = false
@@ -137,14 +138,14 @@ export class Boards implements Act {
     this.follow(live); const { learner, paint } = this; if (!this.ready || !paint) return true
     if (this.stale && (this.dirty -= delta) <= 0) { this.stale = false; this.dirty = 0.07; if (this.mine) { this.scribble(); this.source!.needsUpdate = true; this.picture = this.learned(); this.learner.swap(this.picture); this.checks = [this.check(this.picture, Array.from({ length: this.picture.wide * this.picture.high }, (_, i) => i))] } else { this.hide(live) } }
     let busy = false
-    if (learner.fresh !== this.fresh && learner.moment && !(live.still && learner.hurrying)) {
+    if (learner.fresh !== this.fresh && learner.moment && (this.since += delta) > page.pace * (learner.width > 64 ? 3 : 1) && !(live.still && learner.hurrying)) { this.since = 0
       let b = this.brushes.get(learner.width); if (!b) { b = new Brush(stage.gl, learner.width); this.brushes.set(learner.width, b) }
       b.load(learner.moment.numbers); b.paint(paint); this.fresh = learner.fresh; busy = true; this.wait -= delta; if (this.wait <= 0 || learner.done || learner.looking) { this.wait = 0.3; this.judge() }
     }
     else if (live.still && learner.hurrying && (this.wait -= delta) <= 0) { this.wait = 0.3; this.judge() }
     const lit = this.kind === 'test' && live.hide !== 'few' && learner.done && !learner.looking ? 1 : 0; if (this.ring !== lit) { this.ring = live.still || Math.abs(this.ring - lit) < 0.01 ? lit : this.ring + (lit - this.ring) * (1 - Math.exp(-3 * delta)); busy = true } this.right.look.uniforms.uRing.value = ease(this.ring)
     this.settle(page); stage.glowing = 0.06
-    const m = this.sparks.material as T.ShaderMaterial, on = !live.still && !learner.looking && !learner.done && learner.playing && (learner.moment?.step ?? 0) > 2 && !(this.mine && learner.resting); m.uniforms.uPower.value = on ? 0.5 : 0; m.uniforms.uSize.value = Math.max(3, page.tall * stage.gl.getPixelRatio() * 0.0055); this.sparks.visible = on
+    const m = this.sparks.material as T.ShaderMaterial, on = !live.still && !learner.looking && !learner.done && learner.playing && (learner.moment?.step ?? 0) > 2 && !(this.mine && learner.resting); m.uniforms.uPower.value = on ? 0.5 : 0; m.uniforms.uSize.value = Math.max(2.6, page.tall * stage.gl.getPixelRatio() * (page.narrow ? 0.0026 : 0.0055)); this.sparks.visible = on
     if (on && learner.looked && busy) { const l = learner.looked, a = this.spots.array as Float32Array; for (let i = 0; i < 256; i++) { a[3 * i] = l[2 * i] / 2; a[3 * i + 1] = -l[2 * i + 1] / 2; a[3 * i + 2] = 0.004 } this.sparks.geometry.setDrawRange(0, 256); this.spots.needsUpdate = true }
     return busy || on
   }

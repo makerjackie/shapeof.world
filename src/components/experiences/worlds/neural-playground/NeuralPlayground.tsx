@@ -96,7 +96,7 @@ export function NeuralPlayground({ controls }: { controls: ExperienceControls })
     </WorldStage>
   )
   return (
-    <WorldStage id="neural-playground" label={tx('机器怎么学会画画')} controls={controls} shade="side">
+    <WorldStage id="neural-playground" label={tx('机器怎么学会画画')} controls={controls} shade={ui.mode === 'learn' || ui.mode === 'hill' ? 'side' : 'none'}>
       <div ref={host} className="np-stage"><canvas ref={canvas} aria-hidden="true" /></div>
       {ui.mode === 'learn' && learnView()}
       {ui.mode === 'hill' && hillView()}

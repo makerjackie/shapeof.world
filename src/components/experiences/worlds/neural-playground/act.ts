@@ -4,7 +4,7 @@ import type { Fill, Stage } from './stage'
 import type { View } from './view'
 import type { Live } from './theatre'
 
-export type Page = { wide: number; tall: number; narrow: boolean; /** Free of words and bars. */ free: { left: number; right: number; top: number; bottom: number }; /** No words on the page: someone is taking a picture of it. */ bare: boolean; light: boolean }
+export type Page = { wide: number; tall: number; narrow: boolean; /** Free of words and bars. */ free: { left: number; right: number; top: number; bottom: number }; /** No words on the page: someone is taking a picture of it. */ bare: boolean; light: boolean; /** Seconds to wait between two paintings of the network, so that slow devices keep up. */ pace: number }
 export interface Act {
   readonly scene: T.Scene
   readonly room: Fill

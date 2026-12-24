@@ -24,6 +24,7 @@ export class Learn implements Act {
   private asked = ''
   private closed = false
   private settled = 0
+  private since = 0
   constructor(private stage: Stage, private learner: Learner, private onPicture: (c: HTMLCanvasElement) => void) { this.brush = new Brush(stage.gl, WIDTH) }
   enter(live: Live, page: Page) { this.lay(live, page, true) }
   leave() {}
@@ -48,7 +49,7 @@ export class Learn implements Act {
   step(delta: number, live: Live, page: Page, stage: Stage) {
     this.lay(live, page); const { sky, learner, paint } = this; if (!sky || !paint) return true
     // With reduced motion the picture waits until it is finished.
-    if (learner.fresh !== this.fresh && learner.moment && !(live.still && learner.hurrying)) { this.brush.load(learner.moment.numbers); this.brush.paint(paint); this.fresh = learner.fresh; this.settled = 0 }
+    if (learner.fresh !== this.fresh && learner.moment && (this.since += delta) > page.pace && !(live.still && learner.hurrying)) { this.since = 0; this.brush.load(learner.moment.numbers); this.brush.paint(paint); this.fresh = learner.fresh; this.settled = 0 }
     const want = live.opened ? 1 : 0; this.rise = live.still ? want : Math.abs(want - this.rise) < 0.002 ? want : this.rise + (want - this.rise) * (1 - Math.exp(-2.4 * delta))
     this.settled += delta; if (this.settled < 1.2) sky.measure(stage.gl, live.still || learner.looking ? 0 : Math.exp(-delta * 9))
     const u = sky.look.uniforms; u.uRise.value = (page.narrow ? 0.72 : 0.95) * ease(this.rise); u.uHeat.value = ease(this.rise * 1.4); u.uEdge.value = ease(this.rise * 1.5)

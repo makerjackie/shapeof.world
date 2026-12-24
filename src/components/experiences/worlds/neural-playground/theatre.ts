@@ -44,7 +44,7 @@ export class Theatre {
   readonly test: Boards
   readonly play: Boards
   readonly camera = new T.PerspectiveCamera(30, 1, 0.05, 400)
-  readonly page: Page = { wide: 1, tall: 1, narrow: false, free: { left: 0, right: 1, top: 0.12, bottom: 0.85 }, bare: false, light: false }
+  readonly page: Page = { wide: 1, tall: 1, narrow: false, free: { left: 0, right: 1, top: 0.12, bottom: 0.85 }, bare: false, light: false, pace: 0 }
   onTick: (delta: number) => void = () => {}
   onPicture: (c: HTMLCanvasElement) => void = () => {}
   /** Where the names of the two boards belong, in pixels of the page; null when there are none. */
@@ -85,7 +85,7 @@ export class Theatre {
   private sharpen(by: number) { this.quality = clamp(this.quality * by, 0.35, 1); this.counted = 0; this.slow = 0; const { placed } = this; this.fit(); this.placed = placed }
   private fit() {
     const box = this.host.getBoundingClientRect(); if (box.width < 2 || box.height < 2) return
-    Object.assign(this.page, { wide: box.width, tall: box.height, narrow: box.width < 720 || box.width / box.height < 0.9 })
+    Object.assign(this.page, { wide: box.width, tall: box.height, pace: (this.page.light ? 0.03 : 0.012) / this.quality, narrow: box.width < 720 || box.width / box.height < 0.9 })
     const budget = (this.page.light ? 1.2e6 : 3.2e6) * this.quality, ratio = Math.min(clamp(window.devicePixelRatio || 1, 1.5, 2), Math.sqrt(budget / (box.width * box.height)))
     this.stage.resize(box.width, box.height, ratio); this.placed = false
   }
