@@ -14,7 +14,7 @@ import { NotFound } from '~/components/NotFound'
 import { SiteSearchProvider } from '~/components/SiteSearch'
 import { I18nProvider, type Locale } from '~/i18n'
 import { contentSecurityPolicy, contentUsage } from '~/lib/security'
-import { localeCookieName, publicPathnameFromHref, readLocaleCookie, readLocaleSearch, resolveRequestLocale } from '~/lib/locale'
+import { localeCookieName, localeFromPathname, publicPathnameFromHref, readLocaleCookie, readLocaleSearch, resolveRequestLocale } from '~/lib/locale'
 import { resolveLegacyEntryHref } from '~/lib/legacy-entry-paths'
 import { localizedPublicUrl } from '~/lib/share-url'
 import { legacyWorldRedirects } from '~/data/legacy-redirects'
@@ -102,6 +102,10 @@ export const Route = createRootRoute({
     const publicPathname = publicPathnameFromHref(location.publicHref, location.pathname)
     const legacyHref = resolveLegacyEntryHref(publicPathname, searchStr)
     if (legacyHref) throw redirect({ href: legacyHref, replace: true, statusCode: 301 })
+
+    // Once the app runs, the address alone tells the language, and there are no page headers to
+    // set. Asking the server anyway would put two round trips in front of every click.
+    if (typeof window !== 'undefined' && !readLocaleSearch(searchStr)) return { locale: localeFromPathname(publicPathname) }
 
     const { locale, redirectTo } = await getInitialLocale({
       data: { pathname: publicPathname, search: searchStr, hash: location.hash },
