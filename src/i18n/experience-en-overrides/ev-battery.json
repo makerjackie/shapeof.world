@@ -135,6 +135,8 @@
   "锂离子来得太快，石墨的门又冻得开不利索，只好堆在门口变成金属。结了霜的锂，有一些再也回不来，电池就少一点。": "Ions arrive too fast for doors stiff with cold, so they pile up outside and turn to metal. Some of that lithium never comes back, and the battery holds a little less.",
   "先捂热，门就开了": "Warm it first and the doors open",
   "同样是快充，电池热起来以后，锂离子一个个钻进石墨，不堵也不结霜。": "Just as fast, but with a warm battery the ions slip into the graphite one by one. No jam, no frost.",
+  "零下 {n} 度": "−{n} °C",
+  "{n} 度": "{n} °C",
   "电池温度": "Battery temperature",
   "从 10% 充到 80%": "From 10% to 80%",
   "小时": "hours",

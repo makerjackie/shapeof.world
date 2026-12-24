@@ -23,6 +23,8 @@
 .wk .ev-helps button[aria-pressed='true'] { border-color: var(--wk-accent); background: color-mix(in srgb, var(--wk-accent) 26%, #0a1522d9); }
 .ev-helps [aria-pressed='true'] small { color: #fff; }
 
+.wk:has(.ev-stage:is([data-mode='charge'], [data-mode='inside'])) .wk-transport > p { width: fit-content; max-width: 92cqw; margin-inline: auto; padding: 3px 12px; border-radius: 14px; background: #08111dc4; color: #dfe6ee; }
+
 .ev-marks { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 .wk .ev-marks > * { position: absolute; left: 0; top: 0; display: block; padding: 5px 11px; border: 1px solid var(--wk-rule); border-radius: 20px; background: #08111dd9; font-size: 13px; font-weight: 480; line-height: 1.3; white-space: nowrap; font-variant-numeric: tabular-nums; translate: -50% -50%; transition: opacity .25s, background .19s; }
 .wk .ev-marks > [data-off='true'] { opacity: 0; visibility: hidden; }
