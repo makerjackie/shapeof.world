@@ -1,0 +1,57 @@
+/* Only what the shared controls do not already do. */
+.cd-stage { position: absolute; inset: 0; background: #0b1030; }
+.cd-stage canvas { width: 100%; height: 100%; cursor: grab; }
+.cd-stage canvas:active { cursor: grabbing; }
+.cd-stage[data-mode='rope'][data-phase='catch'] canvas { cursor: crosshair; }
+.wk .cd-broken { position: absolute; left: 50%; top: 50%; z-index: 2; max-width: 80cqw; transform: translate(-50%, -50%); }
+.wk:has(.cd-stage) .wk-title h1 { white-space: pre-line; }
+.wk[data-shade='side']:has(.cd-stage)::before { background: linear-gradient(180deg, rgba(7, 8, 28, .55), transparent 100px), linear-gradient(90deg, rgba(7, 8, 28, .8), rgba(8, 9, 32, .42) 28%, transparent 50%), linear-gradient(0deg, rgba(6, 7, 26, .7), transparent 24%); }
+.wk[data-shade='ends']:has(.cd-stage)::before { background: linear-gradient(180deg, rgba(7, 8, 28, .5), transparent 100px), linear-gradient(90deg, rgba(7, 8, 28, .55), transparent 32%), linear-gradient(0deg, rgba(6, 7, 26, .72), transparent 26%); }
+.wk .cd-count { bottom: calc(var(--wk-rail) + 84px); }
+
+/* On a wide screen the choices stand on the left, off the picture. */
+@container (min-width: 721px) and (min-aspect-ratio: 9/10) {
+  .wk:has(.cd-stage) .wk-tabs { left: calc(var(--wk-edge) - 6px); top: auto; bottom: calc(var(--wk-rail) + 160px); transform: none; }
+  .wk:has(.cd-stage):has(.wk-tabs) .wk-title { top: calc(var(--wk-top) + 32px); }
+  .wk:has(.cd-stage) .wk-title.is-opening > p { max-width: 35cqw; }
+  .wk:has(.cd-stage) .wk-title.is-opening:lang(en) { max-width: 38cqw; }
+}
+
+/* The four names from the textbook, small, above the time slider. */
+.cd-stages { position: absolute; left: 50%; bottom: calc(var(--wk-rail) + 134px); display: flex; gap: 2px; transform: translateX(-50%); }
+.wk .cd-stages button { height: 30px; padding: 0 15px; border-radius: 16px; color: #ffffffa6; font-size: 13px; text-shadow: 0 1px 6px #06071a; }
+.wk .cd-stages [aria-pressed='true'] { color: var(--wk-accent); font-weight: 640; }
+
+/* Where the ropes start, and the hooks that are still empty. */
+.cd-marks { position: absolute; inset: 0; z-index: 1; overflow: hidden; pointer-events: none; }
+.cd-marks[hidden] { display: none; }
+.cd-marks i { position: absolute; left: -15px; top: -15px; width: 30px; height: 30px; }
+.cd-marks i::before { content: ''; position: absolute; inset: 0; border: 2px solid #ff7a66; border-radius: 50%; animation: cd-call 1.5s infinite ease-out; }
+.cd-marks .is-pole { left: -27px; top: -27px; width: 54px; height: 54px; }
+.cd-marks .is-pole::before { border: 1.5px solid #ffd9a0b0; background: #ffd9a014; animation: none; }
+@keyframes cd-call { 0% { transform: scale(.45); opacity: 1; } 80%, 100% { transform: scale(1.25); opacity: 0; } }
+
+/* Names under the pairs. */
+.cd-chart { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.cd-chart :is(span, b) { position: absolute; left: 0; top: 0; }
+.cd-chart span { width: 30px; margin: -8px 0 0 -15px; color: #ffffffa8; font-size: 12px; line-height: 16px; text-align: center; font-variant-numeric: tabular-nums; }
+.cd-chart b { width: 160px; margin: -26px 0 0 -80px; font-size: 16px; font-weight: 640; text-align: center; text-shadow: 0 1px 8px #06071a; }
+.cd-chart [data-odd] { color: var(--wk-accent); font-weight: 700; }
+
+@container (max-width: 720px) or (max-aspect-ratio: 9/10) {
+  .cd-stages { bottom: calc(var(--wk-rail) + 142px); }
+  .wk .cd-count { bottom: calc(var(--wk-rail) + 90px); }
+  .wk:has(.cd-stages) .cd-count { bottom: calc(var(--wk-rail) + 180px); }
+  .wk:has(.wk-transport):not(:has(.cd-stages)) .cd-count { bottom: calc(var(--wk-rail) + 150px); }
+  .cd-chart span { font-size: 10px; }
+  .wk:has(.cd-chart) :is(.cd-count, .wk-actions) { display: none; }
+}
+/* Phones held sideways. */
+@container (max-height: 510px) and (orientation: landscape) {
+  .cd-stages { left: 8px; bottom: 98px; transform: none; } .wk .cd-stages button { height: 24px; padding: 0 10px; font-size: 12px; }
+  .wk:has(.cd-stage) .wk-tabs { left: 14px; bottom: 66px; } .wk:has(.cd-stage):has(.wk-tabs) .wk-title { top: calc(var(--wk-top) - 4px); }
+  .wk .cd-count { bottom: calc(var(--wk-rail) + 2px); max-width: 24cqw; }
+  .cd-chart span { font-size: 9px; } .cd-chart b { font-size: 13px; }
+}
+@container (min-width: 721px) and (max-height: 660px) { .cd-stages { bottom: calc(var(--wk-rail) + 118px); } }
+@media (prefers-reduced-motion: reduce) { .cd-marks i::before { animation: none; } }

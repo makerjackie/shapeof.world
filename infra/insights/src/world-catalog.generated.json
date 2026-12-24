@@ -360,6 +360,12 @@
     "poster": "/assets/posters/thumb/brain-writing.webp"
   },
   {
+    "id": "cell-division",
+    "title": "细胞怎么把自己分成两个？",
+    "titleEn": "How does a cell split itself in two?",
+    "poster": "/assets/posters/thumb/cell-division.webp"
+  },
+  {
     "id": "earthquake",
     "title": "地震还没到，手机怎么先响了？",
     "titleEn": "How does a phone beat an earthquake?",

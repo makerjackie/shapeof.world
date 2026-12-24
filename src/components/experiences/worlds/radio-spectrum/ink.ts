@@ -15,8 +15,8 @@ export const FIELD = `
 uniform sampler2D uSoft0, uSoft1, uWave0, uWave1; uniform vec4 uBox; uniform vec3 uInk0, uInk1; uniform vec4 uTone; uniform vec2 uShow; uniform vec3 uLamp, uLamp1; uniform float uFar, uTurn, uFine; uniform vec3 uDim;
 float tone(float s) { return pow(clamp((4.3429448 * log(max(s, 1e-12)) - uTone.x) / uTone.y, 0., 1.35), uTone.z) * uTone.w; }
 float deep(vec3 p, vec3 lamp) { vec3 d = p - lamp; float s = dot(d.xz, d.xz) + .03; return uFar > .5 ? 1. : s / (s + d.y * d.y); }
-/** Strength at one spot; part of it beats with the wave, slowed down several thousand million times. */
-float beat(vec2 a, float turn) { float s = dot(a, a), r = a.x * cos(turn) + a.y * sin(turn); return mix(s, 2. * r * r, .55); }
+/** Strength at one spot; part of it beats with the wave, slowed down several thousand million times. The field is A cos(turn + phase), so the crests run away from the lamp. */
+float beat(vec2 a, float turn) { float s = dot(a, a), r = a.x * cos(turn) - a.y * sin(turn); return mix(s, 2. * r * r, .55); }
 float turned(vec4 a, vec3 n, vec3 p, vec3 lamp) { vec2 w = -a.yz / (a.x + 1e-6); float m = clamp(length(w), 0., 1.); vec3 l = normalize(vec3(w.x, uFar > .5 ? -.25 : clamp((lamp.y - p.y) * .35, -.9, .9) * (m + .02), w.y) + 1e-5); float c = dot(n, l) * .5 + .5; return mix(.5, c * c * 1.5 + .06, .25 + .75 * m); }
 vec3 lit(vec3 p, vec3 n, float lod) {
   vec2 q = (p.xz - uBox.xy) * uBox.zw; vec4 a = textureLod(uSoft0, q, lod), b = textureLod(uSoft1, q, lod);

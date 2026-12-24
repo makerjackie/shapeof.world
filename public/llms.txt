@@ -13,6 +13,7 @@ English pages add /en before the path, for example /en/tiangong. Pages may be qu
 - [蝴蝶效应：吸引子的美妙 / Butterfly Effect: The Beauty of Attractors](https://shapeof.world/butterfly-effect): A gold and a cyan light follow the very same equations, starting only 0.000001 apart—watch them tear into two futures on glowing butterfly wings.
 - [梵高画框外的街道，通向哪里？ / Where does the street beyond Van Gogh’s frame lead?](https://shapeof.world/cafe-terrace): Walk among tables in warm lamplight, turn into an alley and look back over the rooftops.
 - [一团火，里面有什么？ / What is inside a fire?](https://shapeof.world/campfire): Walk around a campfire, then slice through temperature, soot and reactions.
+- [细胞怎么把自己分成两个？ / How does a cell split itself in two?](https://shapeof.world/cell-division): The ropes that pull chromosomes cannot see. They grab at random until it is right. Be the rope.
 - [谁在你身体里走路？ / Who is walking inside you?](https://shapeof.world/cell-machines): Feed it one ATP and watch it take a step under its huge parcel.
 - [机器怎么认出这个 3 / How does a machine read this 3?](https://shapeof.world/cnn-vision): A small window sweeps over a handwritten 3, finds edges and bends, then takes a vote. Write your own and watch it guess.
 - [复指数，也有波峰与波谷 / The exponential has peaks and valleys](https://shapeof.world/complex-mapping): Along the imaginary direction, the real part of the exponential oscillates. Along the real direction, its amplitude grows exponentially, lifting a shallow mesh into tall peaks and deep valleys.
