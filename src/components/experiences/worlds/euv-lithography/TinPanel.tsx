@@ -47,7 +47,7 @@ export function TinPanel({ tx, tin, report, later }: { tx: Tx; tin: Tin; report:
     {report.mode === 'fast' && <>
       <WorldTitle title={power < 0.05 ? tx('一秒五万滴') : tx('把时间放回去')} text={power < 0.05 ? tx('每一滴都打两次。眼睛分不清一下一下的闪，只看见一盏不灭的灯。') : tx('往右拖，时间越来越接近真实速度。')} />
       <Readout rows={[[tx('打掉的锡滴'), Math.floor(report.rate).toLocaleString('en-US')]]} />
-      <Transport label={tx('时间放慢多少')} value={slowest - Math.min(slowest, tin.state.power)} min={0} max={slowest} step={0.01} onChange={value => { tin.state.power = slowest - value }} start={tx('慢')} end={tx('真实')} readout={slower(report.slow)} />
+      <Transport label={tx('时间放慢多少')} value={slowest - Math.min(slowest, tin.state.power)} min={0} max={slowest} step={0.01} onChange={value => { tin.state.power = slowest - value }} readout={slower(report.slow)} />
     </>}
     {report.mode !== 'play' && <Hint>{tx('拖动旋转 · 滚轮或双指放大')}</Hint>}
   </>

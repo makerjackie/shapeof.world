@@ -71,7 +71,7 @@ function Room({ control, onRead, onSlow, simple }: Props & { onSlow: (dpr: numbe
       <N8AO ref={corners} aoRadius={0.4} distanceFalloff={0.7} intensity={2.6} color="#03040a" halfRes quality={simple ? 'performance' : 'medium'} />
       <Bloom mipmapBlur luminanceThreshold={0.7} luminanceSmoothing={0.35} intensity={0.7} radius={0.74} />
       <primitive object={world.finish} />
-      {simple ? <SMAA /> : <></>}
+      <SMAA />
     </EffectComposer>
   )
 }

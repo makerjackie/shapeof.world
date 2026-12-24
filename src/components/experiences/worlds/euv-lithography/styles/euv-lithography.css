@@ -27,7 +27,7 @@
 .euv-ladder [data-state='done'][data-kind='mask'] i { background: #ffb468d0; }
 .euv-ladder [data-state='now'] i { background: #d9d0ff; box-shadow: 0 0 14px #8f7dff; }
 .euv-ladder [data-state='extra'] i { background: none; outline: 1px dashed #b9adff90; outline-offset: -1px; }
-.euv-ladder em { position: absolute; left: 50%; bottom: calc(100% * 0 + 4px); font-size: 11px; font-style: normal; line-height: 1; transform: translateX(-50%); text-shadow: 0 0 4px #000, 0 0 4px #000, 0 0 6px #000; }
+.euv-ladder em { position: absolute; left: 50%; font-size: 11px; font-style: normal; line-height: 1; transform: translateX(-50%); text-shadow: 0 0 4px #000, 0 0 4px #000, 0 0 6px #000; }
 
 .euv-ruler { position: absolute; right: var(--wk-edge); bottom: calc(var(--wk-rail) + 78px); display: grid; justify-items: end; gap: 6px; font-size: 13px; pointer-events: none; text-shadow: 0 0 4px #000, 0 0 8px #000; }
 .euv-ruler i { height: 8px; border: solid #fff; border-width: 0 1.5px 1.5px; filter: drop-shadow(0 0 3px #000); }
@@ -37,12 +37,14 @@
   .wk .euv-hold { bottom: calc(var(--wk-rail) + 79px); }
   .wk:has(.euv-stage):has(.wk-transport) .wk-readout { bottom: calc(var(--wk-rail) + 152px); }
   .euv-choice { margin-top: 12px; }
+  .wk:has(.euv-choice) .wk-readout { display: none; }
   .wk .euv-choice button { height: 36px; padding: 0 14px; font-size: 13px; }
   .euv-ladder { --tall: 64px; left: 50%; width: min(86cqw, 510px); bottom: calc(var(--wk-rail) + 156px); transform: translateX(-50%); }
   .euv-ladder figcaption { font-size: 12px; }
   .euv-ladder ol { gap: 2px; }
   .euv-ruler { right: var(--wk-edge); bottom: calc(var(--wk-rail) + 154px); }
-  /* Drawing needs its tools at hand, above the slider. */
+  /* Drawing needs room for the plate, and its tools at hand above the slider. */
+  .wk:has(.euv-stage[data-hand='draw']) .wk-title > p { display: none; }
   .wk:has(.euv-stage[data-hand='draw']) .wk-tools { display: flex; bottom: calc(var(--wk-rail) + 206px); }
 }
 @container (max-height: 510px) and (orientation: landscape) {

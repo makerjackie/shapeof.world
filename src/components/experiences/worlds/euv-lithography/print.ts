@@ -12,7 +12,7 @@ import type { Place, Size } from './places'
 import { createVirus } from './virus'
 
 export type Pattern = 'lines' | 'circuit' | 'own'
-export type PrintReport = { machine: Machine; pattern: Pattern; count: number; width: number; contrast: number; wrong: number; verdict: 'sharp' | 'rough' | 'gone'; busy: boolean; empty: boolean }
+export type PrintReport = { machine: Machine; pattern: Pattern; count: number; width: number; contrast: number; wrong: number; verdict: 'sharp' | 'rough' | 'gone'; busy: boolean; empty: boolean; /** Drawn by the visitor, not the smile it starts with. */ mine: boolean }
 /** The mask is drawn four times as large; it stands behind and leans over. */
 const shrink = 4, lean = 0.88, center = new Vector3(0, 4.45, -9.5), thick = 0.165
 /** Seconds: the slit of light runs over the wafer once, then what stayed dark is washed away. */
@@ -68,7 +68,7 @@ export function createPrintPlace(detail: number) {
           c = gold * (.07 + 1.25 * key + .20 * wrap * up) + vec3(1., .55, .22) * .10 * wrap * (1. - s) * up + hall(reflect(d, n)) * (.10 + .55 * rim) * (.4 + .6 * up);
           c += vec3(.26, .12, 1.) * violet * (.30 + .5 * clamp(n.y, 0., 1.)) * mix(1., .55, washed(q)) + vec3(.8, .7, 1.) * violet * violet * .10;
         } else {
-          float o = open(p), s = shade(p + vec3(0., .002, 0.)); vec3 r = reflect(d, normalize(vec3((cloud(vec3(q * 90., 1.)) - .5) * .05, 1., (cloud(vec3(q * 90., 8.)) - .5) * .05)));
+          float o = open(p), s = shade(p + vec3(0., .002, 0.)); vec3 r = reflect(d, normalize(vec3((cloud(vec3(q * 60., 1.)) - .5) * .014, 1., (cloud(vec3(q * 60., 8.)) - .5) * .014)));
           c = vec3(.040, .036, .085) * (.4 + 1.2 * s) * o + hall(r) * (.28 + .5 * pow(1. - clamp(v.y, 0., 1.), 4.)) * o * (.35 + .65 * s);
           c += vec3(.22, .10, 1.) * violet * .42 * o;
         }
@@ -178,7 +178,7 @@ export function createPrintPlace(detail: number) {
     },
     shot(size: Size) {
       const own = state.pattern === 'own'; look.set(-0.4, 1.7, -1.4)
-      return size.upright ? { at: look, tall: own ? 13.2 : 12.4, yaw: 0.05, pitch: 0.33, x: 0.43, y: own ? 0.62 : 0.6, fov: 46, pace: 2.6, turn: [0.6, 0.3, 0.7] as const, near: [-0.25, 1.4] as const }
+      return size.upright ? { at: look, tall: own ? 13.6 : 11.6, yaw: 0.05, pitch: own ? 0.16 : 0.33, x: own ? 0.46 : 0.45, y: own ? 0.625 : 0.52, fov: 46, pace: 2.6, turn: [0.6, 0.3, 0.7] as const, near: [-0.25, 1.4] as const }
         : { at: look, tall: own ? 8.7 : 7.8, yaw: 0.2, pitch: 0.29, x: size.low ? 0.66 : 0.64, y: own ? 0.455 : 0.42, fov: 46, pace: 2.6, turn: [0.6, 0.3, 0.7] as const, near: [-0.25, 1.4] as const }
     },
     update(delta: number) {
@@ -189,7 +189,7 @@ export function createPrintPlace(detail: number) {
       shared.uWash.value = smooth(show.sweep, show.sweep + show.wash, t) * 1.0; shared.uBeam.value = sweeping ? 1.25 : 1.0; virus.violet = 0.35
       shared.uBallSize.value = state.virus ? 0.375 : 0; virus.group.visible = state.virus; virus.group.rotation.set(0.3, clock * 0.05, 0.1)
     },
-    read(): PrintReport { const { contrast, wrong } = result; return { machine: state.machine, pattern: state.pattern, count: state.count, width: lineWidth(state.count), contrast, wrong, verdict: wrong < 0.11 ? 'sharp' : wrong < 0.21 ? 'rough' : 'gone', busy: state.time < show.sweep + show.wash, empty: state.pattern === 'own' && !masks.own.some(x => x > 0.5) } },
+    read(): PrintReport { const { contrast, wrong } = result; return { machine: state.machine, pattern: state.pattern, count: state.count, width: lineWidth(state.count), contrast, wrong, verdict: wrong < 0.11 ? 'sharp' : wrong < 0.21 ? 'rough' : 'gone', busy: state.time < show.sweep + show.wash, empty: state.pattern === 'own' && !masks.own.some(x => x > 0.5), mine: touched } },
     dispose() { virus.dispose(); printed.dispose(); drawn.dispose(); for (const one of [slabShape, boardShape, shaft, roomShape]) one.dispose(); for (const one of [waferPaint, maskPaint, beam, roomPaint]) one.dispose() },
   }
   return api satisfies Place & Record<string, unknown>

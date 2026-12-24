@@ -77,7 +77,7 @@ export function createTin(detail: number) {
         vec3 v = normalize(cameraPosition - vP), n = normalize(vN); if (dot(n, v) < 0.) n = -n;
         float r = length(vL.xy), eaten = uBurn * 1.25 - smoothstep(${(drop.mainSpot / 2).toFixed(1)}, ${(drop.mainSpot / 2 + 26).toFixed(1)}, r) * 2.; float grain = cloud(vL * .11) * .6 + cloud(vL * .34) * .4;
         if (grain < eaten) discard;
-        vec3 c = metal(n, v, 1.); float hot = uHeat * (.35 + .65 * smoothstep(eaten + .25, eaten, grain));
+        vec3 c = metal(n, v, 1.); float hot = uHeat * (.35 + .65 * smoothstep(eaten + .25, eaten, grain)) * mix(mix(.16, 1., exp(-r * r / 5200.)), 1., smoothstep(.1, .5, uBurn));
         c += vec3(.55, .26, 1.) * hot * .55 + vec3(.5) * hot * hot * .12; gl_FragColor = vec4(c, 1.);
       }`,
   })
@@ -176,7 +176,7 @@ export function createTin(detail: number) {
             float body = smoothstep(edge, edge * .3, r); 
             if (body > .003) {
               float n = cloud(p * 5.2 - w * uAge * 7.) * .6 + cloud(p * 12. - w * uAge * 11.) * .4, dens = body * (.05 + 3.2 * n * n * n);
-              float heat = clamp(uHot * exp(-r * r * 26.), 0., 1.5), cool = smoothstep(.1, .7, r);
+              vec3 q = p; q.z -= .13; float heat = clamp(uHot * exp(-dot(q, q) * 26.), 0., 1.5), cool = smoothstep(.1, .7, r);
               vec3 glow = mix(vec3(.26, .10, 1.), vec3(1., .05, .30), cool * (1. - .35 * uHot)) * (uHot * .62 + uEmber * .5) + vec3(1., .035, .08) * cool * uEmber * .34 + vec3(.52, .34, 1.) * heat * .9 + vec3(1.) * heat * heat * 1.1;
               float a = 1. - exp(-dens * dt / uSize * 5.5); sum += glow * a * open; open *= 1. - a * .62;
             }
@@ -185,7 +185,7 @@ export function createTin(detail: number) {
           c += sum;
         }
         // The heart of it, too bright for any camera.
-        float core = uSize * .075; c += vec3(.80, .66, 1.) * uHot * (exp(-pow(miss / core, 2.)) * 2.4 + .22 / (1. + pow(miss / (core * 1.4), 2.))) * step(0., along);
+        float core = uSize * .075; vec3 k = e; k.z += .05 * uSize; along = -dot(k, d); miss = length(k + d * along); c += vec3(.80, .66, 1.) * uHot * (exp(-pow(miss / core, 2.)) * 2.4 + .22 / (1. + pow(miss / (core * 1.4), 2.))) * step(0., along);
         gl_FragColor = vec4(c, 1.);
       }`,
   })
@@ -221,7 +221,7 @@ export function createTin(detail: number) {
     shared.uHeat.value = after > 0 ? smooth(0, 0.01, after) * 2.2 : puff * 0.35 * (1 - flat); shared.uBurn.value = after > 0 ? smooth(0.004, 0.06, after) : 0
     const gone = after > 0.07; sheet.visible = !(gone && a < drop.mainSpot / 2 + 6) && !(after > 0.1); if (after > 0.1) crown.visible = spray.visible = false
     fire.uBlast.value = after > 0 ? blastRadius(after, 0.1 * mix(0.5, 1, bright)) * 1000 : 0; fire.uShell.value = after > 0 ? smooth(0.04, 0.3, after) * Math.exp(-after / 1.5) * mix(0.5, 1, bright) * 1.15 : 0
-    glow.uFlash.value = hot * 1.15 * mix(0.3, 1, bright) + ember * 0.1 + kick * 0.12 + puff * 0.05; glow.uRed.value = 0.22 + kick * 1.4 + fire.uMain.value * 2.4
+    glow.uFlash.value = hot * 0.46 * mix(0.3, 1, bright) + ember * 0.1 + kick * 0.12 + puff * 0.05; glow.uRed.value = 0.22 + kick * 1.4 + fire.uMain.value * 2.4
     now.flash = hot
     // Framing: close to the drop, back a little as it spreads, back again for the fireball, then far enough to see the blast.
     const wide = Math.max(215, a * 3.3); now.tall = after > 0 ? zoom(zoom(wide, 2100, smooth(0, 0.09, after)), 56000, smooth(-1.05, 0.3, Math.log10(Math.max(1e-3, after)))) : wide
@@ -269,7 +269,7 @@ export function createTin(detail: number) {
         const t = state.phase - 6; set(t + drop.gap, 0, drop.gap); sheet.visible = crown.visible = spray.visible = false
         const lone = 1 - steady, mean = 0.62; center.set(0, -drop.speed * drop.gap, 0); now.tall = 56000
         fire.uFireAt.value.copy(center); fire.uFirst.value *= lone; fire.uMain.value = mix(fire.uMain.value, 0.5, steady); fire.uHot.value = mix(fire.uHot.value, mean, steady); fire.uEmber.value = mix(fire.uEmber.value, 0.5, steady); fire.uSize.value = mix(fire.uSize.value, 1500, steady); fire.uAge.value = steady ? glow.uClock.value * 0.35 : fire.uAge.value
-        fire.uShell.value = mix(fire.uShell.value, 0.3, steady); fire.uBlast.value = mix(fire.uBlast.value, 15000, steady); glow.uFlash.value = mix(glow.uFlash.value, 1.05, steady); glow.uRed.value = mix(glow.uRed.value, 2, steady)
+        fire.uShell.value = mix(fire.uShell.value, 0.3, steady); fire.uBlast.value = mix(fire.uBlast.value, 15000, steady); glow.uFlash.value = mix(glow.uFlash.value, 0.48, steady); glow.uRed.value = mix(glow.uRed.value, 2, steady)
         fire.uStream.value.set(-drop.speed * state.phase, center.y, 1); fire.uSteady.value = steady; report.slow = slow; return
       }
       fire.uSteady.value = 0

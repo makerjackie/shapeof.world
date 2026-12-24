@@ -208,7 +208,7 @@ export function createMachine(gl: WebGLRenderer, scene: Scene, detail: number) {
     enter() { api.overview(); scene.environment = around.texture; scene.environmentIntensity = 0.8 },
     leave() { scene.environment = null },
     shot(size: Size) {
-      if (state.whole) { look.set(size.upright ? -0.55 : -0.5, size.upright ? 1.3 : 1.42, 0); return { at: look, tall: size.upright ? 9.4 : size.low ? 4.9 : 5.6, yaw: size.upright ? 0.5 : 0.3, pitch: 0.1, x: size.upright ? 0.5 : 0.55, y: size.upright ? 0.56 : 0.5, fov: 30, pace: 1.7, turn: [0.75, 0.16, 0.6] as const, near: [-0.25, 1.5] as const } }
+      if (state.whole) { look.set(size.upright ? -0.35 : -0.5, size.upright ? 1.3 : 1.42, 0); return { at: look, tall: size.upright ? 11.4 : size.low ? 4.9 : 5.6, yaw: size.upright ? 0.5 : 0.3, pitch: 0.1, x: size.upright ? 0.5 : 0.55, y: size.upright ? 0.54 : 0.5, fov: 30, pace: 1.7, turn: [0.75, 0.16, 0.6] as const, near: [-0.25, 1.5] as const } }
       const p = state.at, here = along(p), stop = Math.round(p), near = 1 - smooth(0.12, 0.5, Math.abs(p - stop)), small = stops[Math.min(last, stop)]!
       const tall = mix(2.15, small.id === 'wafer' ? 1.15 : small.id === 'mask' ? 1.35 : small.id === 'source' ? 1.6 : 1.55, near); look.lerp(here, 0.5).copy(here); if (small.id === 'source') look.lerp(plasma, near)
       return { at: look, tall: tall * (size.upright ? 1.32 : size.low ? 0.9 : 1), yaw: small.id === 'wafer' ? 0.42 : mix(0.42, 0.24, p / last), pitch: small.id === 'wafer' ? 0.36 : small.id === 'mask' ? -0.12 : small.id === 'field' || small.id === 'relay' && stop === 4 ? -0.06 : 0.16, x: size.upright ? 0.5 : 0.62, y: size.upright ? 0.52 : 0.48, fov: 34, pace: state.playing ? 2.6 : 3.2, turn: [0.75, 0.4, 0.8] as const, near: [-0.8, 1.2] as const }

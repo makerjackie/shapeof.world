@@ -2,7 +2,7 @@
  * How thin is thin: one long way in, from a fingertip to a line 13 nanometres wide. Everything lies on the same chip at
  * its true size, in metres, around the place we fall towards; the picture is kept at one unit and the things grow in it.
  */
-import { BoxGeometry, BufferAttribute, BufferGeometry, CatmullRomCurve3, Group, InstancedMesh, LatheGeometry, Matrix4, Mesh, Quaternion, ShaderMaterial, TubeGeometry, Vector2, Vector3, type PerspectiveCamera } from 'three'
+import { BoxGeometry, BufferAttribute, BufferGeometry, CatmullRomCurve3, Group, InstancedMesh, LatheGeometry, Matrix4, Mesh, Quaternion, ShaderMaterial, TubeGeometry, Vector2, Vector3 } from 'three'
 import { clamp, mix, smooth, zoom } from './math'
 import { sizes } from './model'
 import { hall, noise } from './noise'
@@ -153,14 +153,14 @@ export function createSizePlace(detail: number) {
     zoom(by: number) { state.goal = clamp(state.goal + by / span * 2.2); state.playing = false },
     enter() { state.at = state.goal = 0; state.time = 0; state.playing = true },
     shot(size: Size) {
-      const tall = zoom(widest, closest, state.at), deep = state.at; center.set(size.upright ? 0 : mix(0, -0.06, smooth(0.75, 0.95, deep)), 0, size.upright ? 0 : 0); void tall
-      return { at: center, tall: size.upright ? 1.7 : 1, yaw: mix(0.5, 0.16, smooth(0, 0.35, deep)), pitch: mix(0.98, 0.72, smooth(0.1, 0.9, deep)), x: size.upright ? 0.5 : size.low ? 0.64 : 0.62, y: size.upright ? 0.56 : 0.47, fov: 34, pace: 12, turn: [1.4, 0.35, 0.5] as const, near: [0, 0] as const }
+      const deep = state.at; center.set(size.upright ? -0.2 * smooth(0.82, 0.88, deep) * smooth(0.99, 0.93, deep) : -0.06 * smooth(0.75, 0.95, deep), 0, 0)
+      return { at: center, tall: size.upright ? 1.7 : 1, yaw: mix(0.5, 0.16, smooth(0, 0.35, deep)), pitch: mix(0.98, 0.72, smooth(0.1, 0.9, deep)), x: size.upright ? 0.5 : size.low ? 0.64 : 0.62, y: size.upright ? 0.56 : mix(0.47, 0.56, smooth(0.8, 0.88, deep) * smooth(0.99, 0.94, deep)), fov: 34, pace: 12, turn: [1.4, 0.35, 0.5] as const, near: [0, 0] as const }
     },
-    update(delta: number, _camera: PerspectiveCamera, size: Size) {
+    update(delta: number) {
       state.time += delta
       if (state.playing && state.time > 1.2) { const near = Math.min(...stops_.map(s => Math.abs(s - state.at))); state.goal = clamp(state.goal + delta * 0.085 * mix(0.22, 1.25, smooth(0, 0.045, near))); state.at = state.goal; if (state.goal >= 1) state.playing = false }
       else state.at += clamp((state.goal - state.at) * (1 - Math.exp(-delta * 5)), -delta * 0.34, delta * 0.34)
-      const tall = zoom(widest, closest, state.at); uTall.value = tall; inside.scale.setScalar(1 / tall); void size
+      const tall = zoom(widest, closest, state.at); uTall.value = tall; inside.scale.setScalar(1 / tall)
       const reach = Math.min(half / tall, 9); chip.scale.set(reach, thick / tall, reach); finger.visible = tall > 1.2e-3; hair.visible = tall > 1.1e-5 && tall < 5e-2; cells.visible = tall < 9e-4 && tall > 1.4e-6; bars.visible = tall < 5e-6; for (const one_ of viruses) one_.visible = tall < 1.6e-5
     },
     read(): SizeReport { let step: Step = 'finger'; for (const id of steps) if (state.at > stepAt(id) - 0.06) step = id; return { at: state.at, step, tall: zoom(widest, closest, state.at), playing: state.playing } },

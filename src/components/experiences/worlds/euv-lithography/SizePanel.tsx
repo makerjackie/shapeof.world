@@ -10,8 +10,8 @@ export function SizePanel({ tx, size, report, stage }: { tx: Tx; size: SizePlace
   // A ruler with a round number on it, as long as fits a sixth of the picture.
   const box = stage.current?.getBoundingClientRect(), each = report.tall * (box && box.width <= 720 ? 1.7 : 1) / (box?.height || 800), most = (box ? Math.min(150, box.width * 0.3) : 150) * each, ten = 10 ** Math.floor(Math.log10(most)), long_ = [5, 2, 1].map(k => k * ten).find(x => x <= most) ?? ten
   const words = {
-    finger: { title: tx('指尖上的一块芯片'), text: tx('一厘米见方。上面的线，要放大几十万倍才看得见一根。') },
-    hair: { title: tx('头发盖得住两千多根线'), text: tx('头发丝粗约 70 微米。把 13 纳米的线一根挨一根排开，一根头发能盖住 2,700 根左右。') },
+    finger: { title: tx('指尖上的一块芯片'), text: tx('一厘米见方。上面的线，放大一万倍才勉强看得见一根。') },
+    hair: { title: tx('头发盖得住两千多根线'), text: tx('头发丝粗约 70 微米。线宽 13 纳米，空隙也是 13 纳米，一根头发能盖住约 2,700 根。') },
     cell: { title: tx('红细胞也大得很'), text: tx('它宽约 8 微米。颜色一块一块的，是因为线太密，看不出单根，只看得到它们散开的彩色。') },
     virus: { title: tx('病毒躺在四五根线上'), text: tx('流感病毒宽约 120 纳米。金色的一根是 13 纳米，空隙也是 13 纳米。') },
     line: { title: tx('这就是一根线'), text: tx('13 纳米宽，只有 24 格硅晶体那么宽。这么细的东西，就是用光一次晒出来的。') },
