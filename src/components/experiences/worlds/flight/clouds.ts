@@ -43,7 +43,8 @@ export class Clouds {
   constructor(private gl: T.WebGLRenderer, steps: number) {
     const [w, h, d] = GRID
     this.noise = new T.WebGL3DRenderTarget(96, 96, 96, { format: T.RGFormat, type: T.UnsignedByteType, minFilter: T.LinearFilter, magFilter: T.LinearFilter, wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping, depthBuffer: false, generateMipmaps: false }); this.noise.texture.wrapR = T.RepeatWrapping
-    this.back = new T.WebGL3DRenderTarget(w, h, d, { format: T.RGFormat, type: T.HalfFloatType, minFilter: T.LinearFilter, magFilter: T.LinearFilter, depthBuffer: false, generateMipmaps: false })
+    this.back = new T.WebGL3DRenderTarget(w, h, d, { format: T.RGBAFormat, type: T.HalfFloatType, minFilter: T.LinearFilter, magFilter: T.LinearFilter, depthBuffer: false, generateMipmaps: false })
+    const first = this.back.clone()
     const make = new Fill(/* glsl */`uniform float uLayer; out vec4 o;
 vec3 hash3(vec3 p) { uvec3 v = uvec3(ivec3(p) + 4096) * 1664525u + 1013904223u; v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y; v ^= v >> 16u; v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y; return vec3(v) / 4294967295.; }
 float puffs(vec3 p, float n) { p *= n; vec3 i = floor(p), f = p - i; float best = 9.; for (int a = -1; a < 2; a++) for (int b = -1; b < 2; b++) for (int c = -1; c < 2; c++) { vec3 k = vec3(a, b, c), q = k + hash3(mod(i + k, n) + n * 13.) - f; best = min(best, dot(q, q)); } return 1. - min(sqrt(best), 1.); }
@@ -59,18 +60,29 @@ void main() { vec3 p = vec3(vUv, (uLayer + .5) / 96.);
 void main() { float s = uLayer / ${(d - 1).toFixed(1)}, z = s * s * ${AREA.long.toFixed(1)}; vec2 p = vec2((vUv.x * ${w.toFixed(1)} - .5) / ${(w - 1).toFixed(1)} * ${AREA.x.toFixed(1)}, mix(${AREA.low.toFixed(1)}, ${AREA.high.toFixed(1)}, vUv.y)), q = p;
   int n = 4 + int(z * .45); n = min(n, 300); float dz = z / float(n);
   for (int k = 0; k < n; k++) { vec2 m = q - wake(q, z) * dz * .5; q -= wake(m, z - dz * .5) * dz; z -= dz; }
-  o = vec4(q - p, 0., 1.); }`, { uLayer: { value: 0 } })
-    for (let k = 0; k < d; k++) { trace.u.uLayer.value = k; trace.draw(gl, this.back as unknown as T.WebGLRenderTarget, k) }
+  // How far neighbouring air has been pulled apart: where that is a lot, fine detail would turn to specks.
+  vec2 e = fwidth(p), a = dFdx(q) / e.x, b = dFdy(q) / e.y; o = vec4(q - p, min(sqrt(max(dot(a, a), dot(b, b))), 60.), 1.); }`, { uLayer: { value: 0 } })
+    for (let k = 0; k < d; k++) { trace.u.uLayer.value = k; trace.draw(gl, first as unknown as T.WebGLRenderTarget, k) }
     trace.dispose()
+    // Where the whirls have wound the air up tighter than this grid can show, it is taken as mixed.
+    const blend = new Fill(/* glsl */`uniform sampler3D uFirst; uniform float uLayer; out vec4 o;
+void main() { ivec3 at = ivec3(ivec2(gl_FragCoord.xy), int(uLayer)); vec4 c = texelFetch(uFirst, at, 0), sum = vec4(0.); float all = 0., most = 0.;
+  for (int a = -3; a < 4; a++) for (int b = -3; b < 4; b++) { ivec2 q = at.xy + ivec2(a, b); bool over = q.x < 0; q = clamp(ivec2(abs(q.x), q.y), ivec2(0), ivec2(${w - 1}, ${h - 1})); vec4 v = texelFetch(uFirst, ivec3(q, at.z), 0); if (over) v.x = -v.x; float k = exp(-float(a * a + b * b) * .16); sum += v * k; all += k; most = max(most, v.z * step(float(a * a + b * b), 4.5)); }
+  sum /= all; o = vec4(mix(c.xy, sum.xy, smoothstep(2.5, 7., most)), max(c.z, sum.z), 1.); }`, { uFirst: { value: first.texture }, uLayer: { value: 0 } })
+    for (let k = 0; k < d; k++) { blend.u.uLayer.value = k; blend.draw(gl, this.back as unknown as T.WebGLRenderTarget, k) }
+    blend.dispose(); first.dispose()
     this.raw = lightTarget(2, 2, { count: 2 }); this.old = lightTarget(2, 2); this.mixed = lightTarget(2, 2)
 
     this.march = new Fill(/* glsl */`uniform sampler3D uNoise, uBack; uniform vec3 uEye, uSun; uniform mat4 uUnproject; uniform float uDrift, uFrame, uTime, uShadow, uOpen; layout(location = 0) out vec4 o; layout(location = 1) out vec4 depth;
 ${skyGlsl}
+/** How strongly the air here has been stirred: 1 is not at all. */
+float pulled = 1.;
 /** Where this air was before the plane came by. */
 vec3 before(vec3 p) {
+  pulled = 1.;
   float s = sqrt(clamp(p.z / ${AREA.long.toFixed(1)}, 0., 1.)), x = abs(p.x);
   if (p.z <= 0. || x > ${AREA.x.toFixed(1)}) return p;
-  vec2 d = texture(uBack, vec3((x / ${AREA.x.toFixed(1)} * ${(w - 1).toFixed(1)} + .5) / ${w.toFixed(1)}, clamp((p.y - ${AREA.low.toFixed(1)}) / ${(AREA.high - AREA.low).toFixed(1)}, .005, .995), (s * ${(d - 1).toFixed(1)} + .5) / ${d.toFixed(1)})).xy * smoothstep(${AREA.x.toFixed(1)}, ${(AREA.x - 14).toFixed(1)}, x);
+  vec3 d = texture(uBack, vec3((x / ${AREA.x.toFixed(1)} * ${(w - 1).toFixed(1)} + .5) / ${w.toFixed(1)}, clamp((p.y - ${AREA.low.toFixed(1)}) / ${(AREA.high - AREA.low).toFixed(1)}, .005, .995), (s * ${(d - 1).toFixed(1)} + .5) / ${d.toFixed(1)})).xyz; float side = smoothstep(${AREA.x.toFixed(1)}, ${(AREA.x - 14).toFixed(1)}, x); pulled = mix(1., d.z, side); d *= side;
   return vec3(p.x + d.x * sign(p.x), p.y + d.y, p.z);
 }
 /** Roughly how many metres below the cloud top. */
@@ -78,8 +90,8 @@ float under(vec3 q, float fine) {
   q.z -= uDrift; vec2 h = mat2(.8, .6, -.6, .8) * q.xz;
   float n = texture(uNoise, vec3(q.x, q.y * .8, q.z) / 640.).r * .62 + texture(uNoise, vec3(h.x, q.y + 90., h.y) / 211.).r * .38, d = (n - .5) * 46. - q.y;
   if (d < -16. || d > 24.) return d;
-  d += (texture(uNoise, vec3(h.y, q.y + 31., h.x) / 83.).g - .5) * 19.;
-  if (fine > 0.) d += ((texture(uNoise, vec3(q.z, q.x, q.y) / 24.).g - .5) * 5.4 + (texture(uNoise, vec3(q.y, h.x, h.y) / 8.3).g - .5) * 1.7) * fine;
+  float tame = max(pulled - 1.5, 0.); d += (texture(uNoise, vec3(h.y, q.y + 31., h.x) / 83.).g - .5) * 19. / (1. + tame * tame * .09); fine /= 1. + tame * tame * .8;
+  if (fine > .02) d += ((texture(uNoise, vec3(q.z, q.x, q.y) / 24.).g - .5) * 5.4 + (texture(uNoise, vec3(q.y, h.x, h.y) / 8.3).g - .5) * 1.7) * fine;
   return d;
 }
 float thick(float d) { return clamp(d * .16, 0., 1.) * .13; }

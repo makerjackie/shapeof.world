@@ -185,7 +185,7 @@ export class Theatre {
     this.near = l.calm ? +l.behind : mix(this.near, +l.behind, 1 - Math.exp(-delta * 1.5))
     const sway = l.calm ? 0 : Math.sin(time * 0.11), home: Shot = { eye: [-37 + sway * 9, 58, 190], at: [4, -5, 0], fov: 38 }, tail: Shot = { eye: [sway * 6, 33, 196], at: [0, -11, 40], fov: 40 }, shot = this.opening < PASS_TIME ? passAt(this.opening) : between(home, tail, ease(this.near))
     p.group.rotation.set(0.012 * Math.sin(time * 0.4), 0, 0.012 * Math.sin(time * 0.53 + 1)); p.group.position.set(Math.sin(time * 0.31) * 0.7, WAKE.height + Math.sin(time * 0.47) * 0.45, 0); p.flex = 2.2 + 0.18 * Math.sin(time * 2.3); p.flap = 0; p.gear.visible = false; p.sun.target.position.copy(p.group.position); p.sun.position.copy(p.group.position).addScaledVector(p.toSun, 120)
-    const close = ease((this.opening - 2.4) / 2) * (1 - ease((this.opening - 5.6) / 3)); this.aim(this.around(shot, -0.05, 1.1), this.narrow ? 0 : 0.25 * (1 - close * 0.7) * (1 - this.near * 0.5), (this.narrow ? -0.13 : 0.02) * (1 - close)); if (this.camera.position.y < 4) this.camera.position.y = 4
+    const close = ease((this.opening - 2.4) / 2) * (1 - ease((this.opening - 5.6) / 3)); this.aim(this.around(shot, -0.05, 1.1), this.narrow ? 0 : 0.28 * (1 - close * 0.35) * (1 - this.near * 0.5), (this.narrow ? -0.13 : 0.02) * (1 - close)); if (this.camera.position.y < 4) this.camera.position.y = 4
     clouds.drift = time * 110; p.tick(time, this.stage.light.height); clouds.draw(this.stage.light, this.camera, time); gl.setRenderTarget(this.stage.light); gl.clearDepth(); gl.render(this.scene, this.camera)
     this.whirls!.draw(gl, this.camera, time, 0.12 + 0.7 * this.near, this.stage.light.height, clouds.depth)
   }
