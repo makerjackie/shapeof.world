@@ -30,6 +30,8 @@ export class Cells {
     const part = this.blocks === 1 ? 0 : Math.floor(((Math.atan2(y, x) / (Math.PI * 2) + 1) % 1) * this.blocks + (this.blocks === 6 ? 0.5 : 0)) % this.blocks, born = this.data[((a[0] + part * this.rows) * this.wide + r) * 2 + 1]
     return born <= age ? born : undefined
   }
+  /** Share of the six-sided outline that is ice, when all six sectors are alike. */
+  filled(tip: number) { let ice = 0, all = 0; for (let r = 0; r <= tip && r <= this.radius; r++) for (let j = 0; j <= r >> 1; j++) { all++; if (this.data[(j * this.wide + r) * 2 + 1] < 1e8) ice++ } return ice / all }
   dispose() { this.texture.dispose() }
 }
 

@@ -114,7 +114,7 @@ export class Theatre {
 
   /** Shows a crystal; the one before it fades out first. */
   show(flake: Flake | null) { this.wanted = flake; if (!this.shown) { this.shown = flake; this.swap = 1; if (flake) this.reach = this.fitTo(flake) } }
-  private fitTo(f: Flake) { const b = f.build(), k = f.radius / SPAN; return Math.max(9 * k, b.tip * k, b.stout * k, (b.long + b.thick / 2) * k * 0.98) * 1.05 }
+  private fitTo(f: Flake) { const b = f.build(), k = f.radius / SPAN, wide = Math.max(b.tip, b.stout), long = b.long + b.thick / 2; return Math.max(9, wide, long, b.long > 1.2 ? Math.hypot(long, wide) * 1.12 * ease(0.1, 0.5, long / wide) : 0) * k * 1.05 }
   forget() { this.spot = null; this.onMark(null) }
 
   private paint(delta: number) {

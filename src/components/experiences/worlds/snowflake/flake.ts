@@ -23,6 +23,7 @@ export class Growers {
   dispose() { this.workers.forEach(w => w.terminate()); this.listeners.clear() }
 }
 
+export type Shape = 'star' | 'plate' | 'needle' | 'column' | 'reel'
 export class Flake {
   readonly cells: Cells
   /** How far it has been worked out. */
@@ -42,5 +43,7 @@ export class Flake {
   /** Adds weather to a crystal that is being raised. */
   feed(sky: Sky, until: number) { this.skies = [sky]; this.growers.more(this.id, encodeSky(sky), until) }
   build(age = this.age): Build { return this.builds.length ? buildAt(this.builds, Math.min(age, this.ready)) : { long: 0, stout: 2, posts: 0, postAt: 0, thick: 2.4, tip: 2 } }
+  /** What it has become. */
+  get shape(): Shape { const b = this.build(LIFE), tip = Math.max(b.tip, b.stout); if (b.long > tip * 0.4) return b.tip > b.stout * 1.4 ? 'reel' : b.long > b.stout * 5 ? 'needle' : 'column'; return this.cells.filled(Math.round((tip * this.radius) / SPAN)) > 0.8 ? 'plate' : 'star' }
   dispose() { if (this.id) this.growers.drop(this.id); this.cells.dispose() }
 }

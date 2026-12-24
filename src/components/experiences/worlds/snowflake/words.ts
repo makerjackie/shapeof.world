@@ -1,4 +1,5 @@
 /** What is said in each view. English is in the dictionary. */
+import type { Shape } from './flake'
 import type { Weather } from './life'
 
 export type Words = { title: string; text: string }
@@ -19,7 +20,14 @@ export const kindWords: Record<Kind, Words> = {
   thin: { title: '一片薄薄的小冰片', text: '只比化掉冷一点点。长得出小薄片，再暖一些就没了。' },
   cold: { title: '又小又厚', text: '太冷了，空气里装不下多少水汽，长也长不大。' },
 }
-export const endWords: Words = { title: '落地了', text: '半小时的天气，全长在它身上。换一条路飘下来，就是另一片。' }
+export const endWords: Record<Shape, Words> = {
+  star: { title: '落地了，你的这一片', text: '半小时的天气，全长在它身上。换一条路飘下来，就是另一片。' },
+  plate: { title: '你养出了一片六角冰', text: '六条边从头到尾长得一样快，就一直是六边形。想要星星，去零下 15 度试试。' },
+  needle: { title: '你养出了一根冰针', text: '它一直待在零下 5 度上下，只顾着变长。落在袖子上，像一小截白头发。' },
+  column: { title: '你养出了一根小冰柱', text: '六个角还在，只是往两头长了。再湿一点，它会变成一根长针。' },
+  reel: { title: '你养出了一个小线轴', text: '先在零下 5 度长成柱子，再换一种天气，柱子两头各开出一片。真的雪花里也有这种。' },
+}
+export const sameWords: Words = { title: '落地了，一模一样', text: '你这里长出来的，和发给你的那一片分毫不差。天气一样，雪花就一样。' }
 export const readWords: Words = { title: '它身上记着走过的天气', text: '点一点冰上任何地方，看那里是第几分钟、多冷的时候长出来的。' }
 export const givenWords: Words = { title: '这一片是别人养的', text: '它走过的每一分钟天气，都在这条链接里。现在照着重新长一遍。' }
 

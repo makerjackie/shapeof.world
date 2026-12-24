@@ -29,6 +29,9 @@
 .sf-map svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
 .sf-map polyline { fill: none; stroke: var(--wk-accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; opacity: .9; }
 .sf-map i { position: absolute; width: 26px; height: 26px; margin: -13px 0 0 -13px; border: 2.5px solid #fff; border-radius: 50%; background: color-mix(in srgb, var(--wk-accent) 62%, transparent); box-shadow: 0 2px 12px #020812cc, 0 0 0 6px #ffffff1f; pointer-events: none; }
+@media (prefers-reduced-motion: no-preference) { .sf-map:has(em) i { animation: sf-ask 1.7s ease-in-out infinite; } }
+@keyframes sf-ask { 50% { box-shadow: 0 2px 12px #020812cc, 0 0 0 13px #ffffff14; } }
+.sf-map em { position: absolute; margin: -15px 0 0 25px; padding: 0 12px; border-radius: 20px; background: #08111de0; font-size: 13px; font-style: normal; line-height: 30px; white-space: nowrap; pointer-events: none; }
 .sf-field { position: relative; }
 .sf-field > span { position: absolute; left: 0; width: 20px; color: var(--wk-soft); font-size: 12px; line-height: 1.2; text-align: center; }
 .sf-field:lang(en) .sf-map, .sf-field:lang(en) + .sf-scale { margin-left: 30px; }
@@ -52,6 +55,7 @@
   .sf-facts { gap: 4px 20px; }
   .sf-facts dd { font-size: 19px; }
   .wk:has(.sf-stage) .wk-title:not(.is-opening) .wk-actions { margin-top: 9px; gap: 4px 20px; }
+  .wk:has(.sf-pad) .wk-actions:lang(en) { gap: 4px 14px; font-size: 14px; }
   .sf-pad { left: 50%; width: min(93cqw, 535px); transform: translateX(-50%); bottom: calc(var(--wk-rail) + 80px); }
   .sf-map { height: clamp(104px, 16cqh, 150px); }
   .sf-map b { width: 27px; height: 27px; margin: -13px 0 0 -13px; }

@@ -41,24 +41,34 @@ void main() { gl_FragColor = vec4(at(vec2(0.)) * .25 + (at(vec2(1., 0.)) + at(ve
     this.gl = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false, depth: false })
     this.gl.autoClear = false; this.gl.outputColorSpace = T.LinearSRGBColorSpace; this.gl.toneMapping = T.NoToneMapping
     this.light = lightTarget(2, 2, { depthBuffer: true, samples })
-    this.finish = new Fill(/* glsl */`uniform sampler2D uLight, uGlow; uniform float uSeed, uFade; uniform vec2 uShape; varying vec2 vUv;
+    this.finish = new Fill(/* glsl */`uniform sampler2D uLight, uGlow; uniform float uSeed, uFade; uniform vec2 uShape, uTexel; varying vec2 vUv;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
-void main() {
-  vec3 c = max(texture2D(uLight, vUv).rgb, 0.) + max(texture2D(uGlow, vUv).rgb, 0.) * .02;
-  vec2 off = (vUv - .5) * uShape; c *= uFade * (1. - .3 * smoothstep(.3, .98, length(off)));
+vec3 glow; float dim;
+vec3 film(vec2 uv) {
+  vec3 c = (max(texture2D(uLight, uv).rgb, 0.) + glow) * dim;
   // Each colour runs into white slowly, the strongest one first, as on film.
   float top = max(c.r, max(c.g, max(c.b, 1e-4))), shown = 1. - exp(-1.3 * top);
   c = mix(c / top * shown, 1. - exp(-1.3 * c), .55);
   c += (vec3(1., .995, .985) - c) * smoothstep(1.7, 9., top) * .7;
-  c = mix(max(c, 0.) * 12.92, 1.055 * pow(max(c, vec3(1e-5)), vec3(1. / 2.4)) - .055, step(.0031308, c));
-  gl_FragColor = vec4(c + (hash(gl_FragCoord.xy + uSeed) - .5) / 170., 1.);
-}`, { uLight: { value: this.light.texture }, uGlow: { value: this.glow[0].texture }, uFade: { value: 1 }, uSeed: { value: 0 }, uShape: { value: new T.Vector2(1, 1) } })
+  return mix(max(c, 0.) * 12.92, 1.055 * pow(max(c, vec3(1e-5)), vec3(1. / 2.4)) - .055, step(.0031308, c));
+}
+float grey(vec3 c) { return dot(c, vec3(.299, .587, .114)); }
+void main() {
+  glow = max(texture2D(uGlow, vUv).rgb, 0.) * .02; dim = uFade * (1. - .3 * smoothstep(.3, .98, length((vUv - .5) * uShape)));
+  // Steps along slanted outlines are smoothed by looking along the outline (after Timothy Lottes, FXAA).
+  vec3 m = film(vUv); float a = grey(film(vUv + vec2(-1., -1.) * uTexel)), b = grey(film(vUv + vec2(1., -1.) * uTexel)), c = grey(film(vUv + vec2(-1., 1.) * uTexel)), d = grey(film(vUv + vec2(1., 1.) * uTexel)), g = grey(m), low = min(g, min(min(a, b), min(c, d))), high = max(g, max(max(a, b), max(c, d)));
+  if (high - low > max(.035, high * .08)) {
+    vec2 way = vec2(-((a + b) - (c + d)), (a + c) - (b + d)); way = clamp(way / (min(abs(way.x), abs(way.y)) + max((a + b + c + d) * .03125, .0078)), -8., 8.) * uTexel;
+    vec3 near = .5 * (film(vUv - way / 6.) + film(vUv + way / 6.)), wide = near * .5 + .25 * (film(vUv - way * .5) + film(vUv + way * .5)); float w = grey(wide); m = w < low || w > high ? near : wide;
+  }
+  gl_FragColor = vec4(m + (hash(gl_FragCoord.xy + uSeed) - .5) / 170., 1.);
+}`, { uLight: { value: this.light.texture }, uGlow: { value: this.glow[0].texture }, uFade: { value: 1 }, uSeed: { value: 0 }, uShape: { value: new T.Vector2(1, 1) }, uTexel: { value: new T.Vector2(1, 1) } })
   }
   resize(width: number, height: number, ratio: number) {
     this.gl.setPixelRatio(ratio); this.gl.setSize(width, height, false)
     const w = this.gl.domElement.width, h = this.gl.domElement.height, long = Math.max(w, h)
     this.light.setSize(w, h); this.glow.forEach((g, i) => g.setSize(Math.max(2, w >> (i + 1)), Math.max(2, h >> (i + 1))))
-    this.finish.material.uniforms.uShape.value.set(w / long, h / long)
+    this.finish.material.uniforms.uShape.value.set(w / long, h / long); this.finish.material.uniforms.uTexel.value.set(1 / w, 1 / h)
   }
   /** Everything drawn into `light` goes to the page. */
   show() {

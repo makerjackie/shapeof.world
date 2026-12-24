@@ -1,4 +1,4 @@
-import { useRef, type KeyboardEvent, type PointerEvent } from 'react'
+import { useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { Pause, Play, Wind } from '@phosphor-icons/react'
 import { useExperienceI18n } from '~/i18n/experience'
 import { LIFE, settle, type Sky, type Weather } from './life'
@@ -12,14 +12,14 @@ const SPOTS = WETS.flatMap((wet, y) => TEMPS.map((t, x) => ({ left: `${(t / COLD
 const across = (w: Weather) => (-w.temp / COLD) * 100, down = (w: Weather) => (1 - w.wet) * 100
 
 /** The weather as a map: warm to cold from left to right, dry to wet from bottom to top. Behind it, what the model grows in each place. */
-export function SkyPad({ value, trail, age, playing, blowing, onChange, onPlay, onWind }: {
-  value: Weather; trail: Sky; age: number; playing: boolean; blowing: boolean; onChange: (w: Weather) => void; onPlay: () => void; onWind: () => void
+export function SkyPad({ value, trail, age, playing, blowing, asking, onChange, onPlay, onWind }: {
+  value: Weather; trail: Sky; age: number; playing: boolean; blowing: boolean; /** Nobody has touched it yet: say what to do. */ asking: boolean; onChange: (w: Weather) => void; onPlay: () => void; onWind: () => void
 }) {
-  const tx = useExperienceI18n(), box = useRef<HTMLDivElement>(null)
-  const read = (e: PointerEvent) => { const b = box.current!.getBoundingClientRect(); onChange({ temp: -Math.min(1, Math.max(0, (e.clientX - b.left) / b.width)) * COLD, wet: 1 - Math.min(1, Math.max(0, (e.clientY - b.top) / b.height)) }) }
+  const tx = useExperienceI18n(), box = useRef<HTMLDivElement>(null), [used, setUsed] = useState(false)
+  const read = (e: PointerEvent) => { const b = box.current!.getBoundingClientRect(); setUsed(true); onChange({ temp: -Math.min(1, Math.max(0, (e.clientX - b.left) / b.width)) * COLD, wet: 1 - Math.min(1, Math.max(0, (e.clientY - b.top) / b.height)) }) }
   const key = (e: KeyboardEvent) => {
     const step = { ArrowLeft: [0.5, 0], ArrowRight: [-0.5, 0], ArrowUp: [0, 0.05], ArrowDown: [0, -0.05] }[e.key]; if (!step) return
-    e.preventDefault(); e.stopPropagation(); onChange({ temp: Math.min(0, Math.max(-COLD, value.temp + step[0])), wet: Math.min(1, Math.max(0, value.wet + step[1])) })
+    e.preventDefault(); e.stopPropagation(); setUsed(true); onChange({ temp: Math.min(0, Math.max(-COLD, value.temp + step[0])), wet: Math.min(1, Math.max(0, value.wet + step[1])) })
   }
   const w = settle(value), says = `${tx('零下')} ${Math.round(-w.temp)} ${tx('度')}, ${tx('湿度')} ${Math.round(w.wet * 100)}%`
   return (
@@ -31,6 +31,7 @@ export function SkyPad({ value, trail, age, playing, blowing, onChange, onPlay, 
         {SPOTS.map((s, k) => <b key={k} style={s} />)}
         <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polyline points={trail.map(p => `${across(p).toFixed(2)},${down(p).toFixed(2)}`).join(' ')} /></svg>
         <i style={{ left: `${across(value)}%`, top: `${down(value)}%` }} />
+        {asking && !used && !blowing && <em aria-hidden="true" style={{ left: `${across(value)}%`, top: `${down(value)}%` }}>{tx('拖我')}</em>}
       </div>
       </div>
       <div className="sf-scale" aria-hidden="true">{[0, 5, 10, 15, 20, 25].map(t => <span key={t} style={{ left: `${(t / COLD) * 100}%` }}>{t === 0 ? '0°' : `−${t}°`}</span>)}</div>

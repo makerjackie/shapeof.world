@@ -14,7 +14,7 @@ import { apartSkies, HERO, realFlake } from './samples'
 import { SkyPad } from './SkyPad'
 import { Air } from './sound'
 import { still, Theatre, type Live, type Mark, type ModeId } from './theatre'
-import { alikePages, armWords, endWords, fallWords, givenWords, kindOf, kindWords, netWords, pickedWords, readWords, realWords, sixPages, thrownWords, whyPages, type Arms } from './words'
+import { alikePages, armWords, endWords, fallWords, givenWords, kindOf, kindWords, netWords, pickedWords, readWords, realWords, sameWords, sixPages, thrownWords, whyPages, type Arms } from './words'
 import './styles/snowflake.css'
 
 const MODES = ['watch', 'grow', 'inside', 'arms', 'fall'] as const, ARMS = ['same', 'apart', 'real'] as const
@@ -29,8 +29,8 @@ export function Snowflake({ controls }: { controls: ExperienceControls }) {
   const given = readPattern(incoming, 'sky', SKY_CODE, '')
   const live = useRef<Live>(null as unknown as Live), raise = useRef<Raise>(null as unknown as Raise)
   if (!live.current) {
-    const quiet = worldPrefersReducedMotion(), mode = readOption(incoming, 'mode', MODES, given ? 'grow' : 'watch'), age = readNumber(incoming, 'age', quiet ? LIFE : 2, { min: 0, max: LIFE })
-    live.current = { mode, age: mode === 'watch' ? age : quiet ? LIFE : 0, playing: !quiet && !(arrived && mode === 'watch'), deep: mode === 'inside' && quiet ? 1 : 0, picked: -1, hand: still(), still: quiet }
+    const quiet = worldPrefersReducedMotion(), mode = readOption(incoming, 'mode', MODES, given ? 'grow' : 'watch'), at = readNumber(incoming, 'age', -1, { min: -1, max: LIFE }), age = at < 0 ? (quiet ? LIFE : 2) : at
+    live.current = { mode, age: mode === 'watch' ? age : quiet ? LIFE : 0, playing: !quiet && at < 0, deep: mode === 'inside' && quiet ? 1 : 0, picked: -1, hand: still(), still: quiet }
     raise.current = { sky: given ? decodeSky(given) : [], clock: 0, on: mode === 'grow', given: !!given, wind: null }
   }
   const [ui, show] = useState<Live>(() => ({ ...live.current })), [opening, setOpening] = useState(ui.mode === 'watch' && !arrived), [arms, setArms] = useState<Arms>(() => readOption(incoming, 'arms', ARMS, 'same')), [real, setReal] = useState(0)
@@ -155,7 +155,7 @@ export function Snowflake({ controls }: { controls: ExperienceControls }) {
   }
 
   function growView() {
-    const r = raise.current, done = ui.age >= LIFE - 0.01, words = r.given && !done ? givenWords : done ? endWords : ui.age < 1.2 ? kindWords.speck : kindWords[kindOf(weatherAt(r.sky, ui.age))], long = size.along > size.across * 1.3
+    const r = raise.current, done = ui.age >= LIFE - 0.01, words = r.given && !done ? givenWords : done ? (r.given ? sameWords : endWords[own.current.mine?.shape ?? 'star']) : ui.age < 1.2 ? kindWords.speck : kindWords[kindOf(weatherAt(r.sky, ui.age))], long = size.along > size.across * 1.3
     return (
       <>
         <WorldTitle title={tx(words.title)} text={tx(words.text)}>
@@ -164,7 +164,7 @@ export function Snowflake({ controls }: { controls: ExperienceControls }) {
           {done || r.given ? <Action icon={ArrowsClockwise} onClick={() => again()}>{tx(r.given ? '养一片你自己的' : '再养一片')}</Action> : null}
           {!r.given && <Action icon={Question} onClick={() => setSheet({ of: 'why', at: 0 })}>{tx('为什么会变')}</Action>}
         </WorldTitle>
-        <SkyPad value={pad} trail={trail} age={ui.age} playing={r.on} blowing={!!r.wind} onChange={w => { padNow.current = w; setPad(w); r.wind = null; if (r.given || r.clock >= LIFE) again() }} onPlay={() => { if (r.clock >= LIFE) again(); else { r.on = !r.on; show({ ...live.current }) } }} onWind={() => { if (r.given || r.clock >= LIFE) again(true); else { r.wind = r.wind ? null : chance(Math.floor(Math.random() * 1e6), -14, 4.5); show({ ...live.current }) } }} />
+        <SkyPad value={pad} trail={trail} age={ui.age} playing={r.on} blowing={!!r.wind} asking={!r.given} onChange={w => { padNow.current = w; setPad(w); r.wind = null; if (r.given || r.clock >= LIFE) again() }} onPlay={() => { if (r.clock >= LIFE) again(); else { r.on = !r.on; show({ ...live.current }) } }} onWind={() => { if (r.given || r.clock >= LIFE) again(true); else { r.wind = r.wind ? null : chance(Math.floor(Math.random() * 1e6), -14, 4.5); show({ ...live.current }) } }} />
       </>
     )
   }
