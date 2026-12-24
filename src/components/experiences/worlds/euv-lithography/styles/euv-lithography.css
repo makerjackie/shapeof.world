@@ -2,8 +2,11 @@
 .euv-stage { position: absolute; inset: 0; background: #05060d; cursor: grab; touch-action: none; }
 .euv-stage:active { cursor: grabbing; }
 .euv-stage:is([data-hand='shoot'], [data-hand='draw']) { cursor: crosshair; }
-.wk:has(.euv-stage) .wk-title { text-shadow: 0 1px 3px #04040cb8, 0 0 20px #04040cd0; }
-.wk:has(.euv-stage) .wk-title:not(.is-opening)::before { content: ''; position: absolute; inset: -46px -70px -44px -60px; z-index: -1; background: radial-gradient(closest-side, rgba(5, 5, 14, .74), rgba(5, 5, 14, .5) 58%, transparent); }
+.wk:has(.euv-stage) .wk-title h1:lang(zh) { word-break: keep-all; overflow-wrap: anywhere; }
+/* The picture itself goes quiet where the words are (Finish.tsx), so nothing is laid over it. */
+.wk:has(.euv-stage) { --wk-behind: none; }
+.wk:has(.euv-stage)::before { display: none; }
+.wk:has(.euv-stage) .wk-title { text-shadow: 0 0 2px #04040c90, 0 1px 5px #04040c90; }
 .wk .euv-hold { position: absolute; right: var(--wk-edge); bottom: calc(var(--wk-rail) + 9px); }
 
 .euv-choice { display: flex; gap: 8px; margin-top: 16px; }

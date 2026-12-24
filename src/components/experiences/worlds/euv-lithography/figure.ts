@@ -27,14 +27,15 @@ export function bodyDistance(x: number, y: number, z: number) {
   return join(d, cap(x, y, z, [0, 1.6, 0.012], [0, 1.638, 0.0], 0.094, 0.1, 0.88), 0.035)
 }
 
-/** The skin where the distance is zero: surface nets on a grid. */
-export function createFigure(step: number) {
+/** The skin where the distance is zero: surface nets on a grid, a few slices at a time. */
+export function* createFigure(step: number): Generator<void, BufferGeometry> {
   const low: P = [-0.36, -0.03, -0.2], nx = Math.ceil(0.72 / step), ny = Math.ceil(1.82 / step), nz = Math.ceil(0.58 / step), sheet = nx * ny, field = new Float32Array(sheet * nz)
   // Four points a side at a time, and only near the skin one by one: far from it the answer is plain.
-  for (let Z = 0; Z < nz; Z += 4) for (let Y = 0; Y < ny; Y += 4) for (let X = 0; X < nx; X += 4) {
+  for (let Z = 0; Z < nz; Z += 4) { yield; for (let Y = 0; Y < ny; Y += 4) for (let X = 0; X < nx; X += 4) {
     const mid = bodyDistance(low[0] + (X + 1.5) * step, low[1] + (Y + 1.5) * step, low[2] + (Z + 1.5) * step), far = Math.abs(mid) > step * 4.6
     for (let z = Z; z < Math.min(nz, Z + 4); z++) for (let y = Y; y < Math.min(ny, Y + 4); y++) for (let x = X; x < Math.min(nx, X + 4); x++) field[x + y * nx + z * sheet] = far ? -mid : -bodyDistance(low[0] + x * step, low[1] + y * step, low[2] + z * step)
-  }
+  } }
+  yield
   const box = new Int32Array(field.length).fill(-1), points: number[] = [], index: number[] = [], corner = Array.from({ length: 8 }, (_, a) => (a & 1) + (a >> 1 & 1) * nx + (a >> 2) * sheet)
   for (let z = 0; z < nz - 1; z++) for (let y = 0; y < ny - 1; y++) for (let x = 0; x < nx - 1; x++) {
     const at = x + y * nx + z * sheet; let inside = 0; for (let a = 0; a < 8; a++) if (field[at + corner[a]!]! > 0) inside |= 1 << a
@@ -43,11 +44,13 @@ export function createFigure(step: number) {
     for (let a = 0; a < 8; a++) for (let k = 0; k < 3; k++) { if (a >> k & 1) continue; const b = a | 1 << k; if ((inside >> a & 1) === (inside >> b & 1)) continue; const fa = field[at + corner[a]!]!, t = fa / (fa - field[at + corner[b]!]!); sx += (a & 1) + (k === 0 ? t : 0); sy += (a >> 1 & 1) + (k === 1 ? t : 0); sz += (a >> 2) + (k === 2 ? t : 0); cuts++ }
     box[at] = points.length / 3; points.push(low[0] + (x + sx / cuts) * step, low[1] + (y + sy / cuts) * step, low[2] + (z + sz / cuts) * step)
   }
+  yield
   const ahead = [1, nx, sheet], u = [nx, sheet, 1], v = [sheet, 1, nx]
   for (let z = 1; z < nz - 1; z++) for (let y = 1; y < ny - 1; y++) for (let x = 1; x < nx - 1; x++) {
     const at = x + y * nx + z * sheet, a = field[at]! > 0
     for (let k = 0; k < 3; k++) { if (a === field[at + ahead[k]!]! > 0) continue; const q0 = box[at]!, q1 = box[at - u[k]!]!, q2 = box[at - u[k]! - v[k]!]!, q3 = box[at - v[k]!]!; if (a) index.push(q0, q1, q2, q0, q2, q3); else index.push(q0, q3, q2, q0, q2, q1) }
   }
+  yield
   const made = new BufferGeometry(); made.setAttribute('position', new BufferAttribute(new Float32Array(points), 3)); made.setIndex(index); made.computeVertexNormals()
   // Goggles, mask, gloves and boots are painted on.
   const paint = new Float32Array(points.length)
