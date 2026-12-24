@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { journeyAt, JOURNEY_SECONDS } from './fly-journey';
+import { journeyAt, journeyLimit, JOURNEY_SECONDS, nothingYet } from './fly-journey';
 
 describe('continuous body-to-brain journey', () => {
 	it('opens before turning, then removes every body surface', () => {
@@ -33,5 +33,11 @@ describe('continuous body-to-brain journey', () => {
 		expect(journeyAt(-100)).toEqual(journeyAt(0));
 		expect(journeyAt(Number.NaN)).toEqual(journeyAt(0));
 		expect(journeyAt(100)).toEqual(journeyAt(JOURNEY_SECONDS));
+	});
+	it('waits before a scene whose file has not arrived', () => {
+		expect(journeyAt(journeyLimit(nothingYet))).toMatchObject({ photoOpacity: 1, bodyOpacity: 0 });
+		expect(journeyAt(journeyLimit({ ...nothingYet, body: true })).brainOpacity).toBe(0);
+		expect(journeyAt(journeyLimit({ ...nothingYet, body: true, brain: true })).action).toBe(0);
+		expect(journeyLimit({ ...nothingYet, body: true, brain: true, moves: true })).toBe(JOURNEY_SECONDS);
 	});
 });

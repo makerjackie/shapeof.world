@@ -10,7 +10,7 @@ export type ReplayTrack = {
 	count: number;
 	dt: number;
 };
-export type ReplayData = { segments: string[]; tracks: Record<ReplayMode, ReplayTrack> };
+export type ReplayData = { segments: string[]; tracks: Partial<Record<ReplayMode, ReplayTrack>> };
 export function replayFrame(track: ReplayTrack, time: number) {
 	const sample = Math.max(0, Math.min(track.count - 1, time / track.dt));
 	const a = Math.floor(sample),
@@ -21,7 +21,7 @@ export function replayValue(track: ReplayTrack, time: number, column: number) {
 	const { a, b, mix } = replayFrame(track, time);
 	return track.frames[a * 12 + column] * (1 - mix) + track.frames[b * 12 + column] * mix;
 }
-export async function loadReplay(signal: AbortSignal): Promise<ReplayData> {
+export async function loadReplay(signal: AbortSignal, modes: ReadonlyArray<ReplayMode>): Promise<ReplayData> {
 	const base = '/assets/worlds/flybody/replay/v1/';
 	const get = async (name: string) => {
 		const r = await fetch(base + name, { signal });
@@ -33,7 +33,7 @@ export async function loadReplay(signal: AbortSignal): Promise<ReplayData> {
 		tracks: { name: ReplayMode; frames: number; dt: number }[];
 	};
 	const pairs = await Promise.all(
-		manifest.tracks.map(async (t) => {
+		manifest.tracks.filter((t) => modes.includes(t.name)).map(async (t) => {
 			const buffers = await Promise.all(
 				['frames', 'poses', 'activity', 'offsets'].map((s) =>
 					get(`${t.name}-${s}.bin.gz`).then(async (r) => {

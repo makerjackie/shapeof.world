@@ -26,3 +26,9 @@ export function journeyAt(seconds: number) {
 	};
 }
 export type JourneyPlayback = { seconds: number; playing: boolean; story: boolean; autoRotate: boolean; reset: number; atlas?: boolean };
+/** What the world downloads, in the order it is needed. */
+export type JourneyPart = 'body' | 'brain' | 'moves' | 'links' | 'turns';
+export type JourneyParts = Record<JourneyPart, boolean>;
+export const nothingYet: JourneyParts = { body: false, brain: false, moves: false, links: false, turns: false };
+/** How far the journey can go with what has arrived: up to the moment the next file first shows. */
+export const journeyLimit = (has: JourneyParts) => (!has.body ? 0.8 : !has.brain ? 9 : !has.moves ? 16 : JOURNEY_SECONDS);

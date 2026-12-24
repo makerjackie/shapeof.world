@@ -20,8 +20,17 @@ export type NeuralData = {
 	adjacency: Uint32Array;
 };
 export type TraceEdge = { from: number; to: number; weight: number; depth: number };
-export function decodeNeurons(meta: NeuralMeta, buffer: ArrayBuffer, edges: ArrayBuffer): NeuralData {
-	if (buffer.byteLength !== meta.count * 24 || edges.byteLength !== meta.count * 24) throw new Error('Invalid MaleCNS data length');
+/** Three strongest outputs per cell, as pairs of target and contacts. */
+export function decodeLinks(meta: NeuralMeta, edges: ArrayBuffer) {
+	if (edges.byteLength !== meta.count * 24) throw new Error('Invalid MaleCNS data length');
+	const adjacency = new Uint32Array(meta.count * 6),
+		view = new DataView(edges);
+	for (let i = 0; i < adjacency.length; i++) adjacency[i] = view.getUint32(i * 4, true);
+	return adjacency;
+}
+/** The cells can be shown before their connections arrive; until then every cell simply has none. */
+export function decodeNeurons(meta: NeuralMeta, buffer: ArrayBuffer, edges?: ArrayBuffer): NeuralData {
+	if (buffer.byteLength !== meta.count * 24) throw new Error('Invalid MaleCNS data length');
 	const view = new DataView(buffer),
 		positions = new Float32Array(meta.count * 3),
 		ids = new Uint32Array(meta.count),
@@ -37,10 +46,7 @@ export function decodeNeurons(meta: NeuralMeta, buffer: ArrayBuffer, edges: Arra
 		groups[i] = view.getUint32(i * 24 + 16, true);
 		types[i] = view.getUint32(i * 24 + 20, true);
 	}
-	const adjacency = new Uint32Array(meta.count * 6),
-		edgeView = new DataView(edges);
-	for (let i = 0; i < adjacency.length; i++) adjacency[i] = edgeView.getUint32(i * 4, true);
-	return { meta, positions, ids, groups, types, adjacency };
+	return { meta, positions, ids, groups, types, adjacency: edges ? decodeLinks(meta, edges) : new Uint32Array(meta.count * 6) };
 }
 export function traceConnections(data: Pick<NeuralData, 'adjacency'>, start: number, hops = 3, blocked = -1): TraceEdge[] {
 	const count = data.adjacency.length / 6;

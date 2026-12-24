@@ -2,10 +2,10 @@ import * as THREE from 'three';
 import { loadReplay, replayValue, replayFrame, emptyReplay, type ReplayMode, type ReplayStatus, type ReplayData } from './neural-replay';
 import { createReplayBody } from './replay-scene';
 import { createBodyLayer } from './body-scene';
-import { JOURNEY_SECONDS, journeyAt, smooth, type JourneyPlayback } from './fly-journey';
+import { JOURNEY_SECONDS, journeyAt, smooth, type JourneyPart, type JourneyPlayback } from './fly-journey';
 import { isWorldPaused, subscribeWorldPlayback } from '~/lib/world-playback';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { decodeNeurons, traceConnections, type NeuralData, type NeuralMeta, type TraceEdge } from './neural-network';
+import { decodeLinks, decodeNeurons, traceConnections, type NeuralData, type NeuralMeta, type TraceEdge } from './neural-network';
 
 export type NeuralState = {
 	selected: number;
@@ -23,7 +23,8 @@ export function createNeuralScene(
 	host: HTMLElement,
 	read: () => NeuralState,
 	select: (index: number) => void,
-	ready: (data: NeuralData) => void,
+	/** Each part as it comes in; the cells and later their links bring the data along. */
+	arrived: (part: JourneyPart, data?: NeuralData) => void,
 	fail: (error: unknown) => void,
 	interact: () => void,
 	circuitUpdate: (state: ReplayStatus) => void,
@@ -90,26 +91,15 @@ export function createNeuralScene(
 	scene.add(neuralRoot);
 	const routes = new THREE.Group();
 	neuralRoot.add(routes);
-	const replayBody = createReplayBody(
-		scene,
-		() => {
-			replayBodyReady = true;
-			whenReady();
-		},
-		fail,
-	);
-
-	let bodyReady = false,
-		neuralReady = false,
-		replayBodyReady = false;
-	const whenReady = () => {
-		if (bodyReady && neuralReady && replayBodyReady && replayData && data) ready(data);
-	};
+	const replayBody = createReplayBody(scene);
+	let bodyIn = () => {};
+	const bodyLoaded = new Promise<void>((resolve) => (bodyIn = resolve));
 	const body = createBodyLayer(
 		scene,
 		() => {
-			bodyReady = true;
-			whenReady();
+			arrived('body');
+			dirty = true;
+			bodyIn();
 		},
 		fail,
 	);
@@ -174,7 +164,7 @@ export function createNeuralScene(
 		routes.add(pulsePoints);
 	};
 	const controller = new AbortController();
-	const load = async () => {
+	const loadCells = async () => {
 		const base = '/assets/worlds/flybody/neural/';
 		const get = async (url: string) => {
 			const r = await fetch(base + url, { signal: controller.signal });
@@ -182,9 +172,9 @@ export function createNeuralScene(
 			return r;
 		};
 		const meta = (await (await get('manifest.json')).json()) as NeuralMeta;
-		const [nodes, edges] = await Promise.all([get(meta.nodes).then((r) => r.arrayBuffer()), get(meta.edges).then((r) => r.arrayBuffer())]);
+		const nodes = await (await get(meta.nodes)).arrayBuffer();
 		if (disposed) return;
-		data = decodeNeurons(meta, nodes, edges);
+		const cells = (data = decodeNeurons(meta, nodes));
 		const geometry = new THREE.BufferGeometry();
 		geometry.setAttribute('position', new THREE.BufferAttribute(data.positions, 3));
 		const colors = new Float32Array(meta.count * 3),
@@ -201,19 +191,29 @@ export function createNeuralScene(
 		for (let i = 0; i < meta.count; i++) activityById.set(data.ids[i], i);
 		cloud = new THREE.Points(geometry, material);
 		neuralRoot.add(cloud);
-		neuralReady = true;
-		whenReady();
+		arrived('brain', data);
 		dirty = true;
+		return async () => {
+			cells.adjacency.set(decodeLinks(meta, await (await get(meta.edges)).arrayBuffer()));
+			previous = undefined;
+			arrived('links', { ...cells });
+		};
 	};
-	loadReplay(controller.signal)
-		.then((result) => {
-			replayData = result;
-			whenReady();
-		})
-		.catch((error) => {
-			if (!disposed) fail(error);
-		});
-	load().catch((error) => {
+	// One after another, in the order the journey needs them, so the first scene never waits for the last.
+	const loadInOrder = async () => {
+		await bodyLoaded;
+		const loadLinks = await loadCells();
+		const [walk] = await Promise.all([loadReplay(controller.signal, ['walk']), replayBody.load()]);
+		if (disposed) return;
+		replayData = walk;
+		arrived('moves');
+		await loadLinks?.();
+		const turns = await loadReplay(controller.signal, ['left', 'right']);
+		if (disposed) return;
+		replayData = { ...walk, tracks: { ...walk.tracks, ...turns.tracks } };
+		arrived('turns');
+	};
+	loadInOrder().catch((error) => {
 		if (!disposed) fail(error);
 	});
 	let lastAspect = 0;

@@ -39,7 +39,7 @@ export const EVENT_TEXT: Record<EventId, Line & { row: string }> = {
   stones: { row: '石雨', title: '石雨到了', text: '满天都是发光的细线。真正落到地上的，大多是 1 毫米上下的玻璃珠。' },
   boom: { row: '巨响', title: '迟到的巨响', text: '空气里的压力波每秒走 300 多米，现在才到。速度借用 2022 年汤加火山爆发时测到的。' },
   tsunami: { row: '海啸', title: '海啸到了', text: '外海的浪超过 100 米。画面会自己升高，让你从上面看。' },
-  dark: { row: '天黑', title: '太阳不见了', text: '细灰和烟尘铺满高空。太阳还在，光却下不来。' },
+  dark: { row: '天亮了', title: '天亮了，太阳却没露面', text: '细灰和烟尘铺满高空，白天只剩一点昏光。之后两周越来越暗，直到植物没法生长。' },
 }
 /** Where the same event reads differently. */
 export const LOCAL_TEXT: Partial<Record<PlaceId, Partial<Record<EventId, Line & { row?: string }>>>> = {

@@ -10,7 +10,7 @@ import { FilmBar, WorldTitle } from '~/components/experiences/world-ui';
 import { isWorldPaused, subscribeWorldPlayback } from '~/lib/world-playback';
 import { createNeuralScene, type NeuralState } from './neural-scene';
 import { traceConnections, type NeuralData } from './neural-network';
-import { JOURNEY_SECONDS, JOURNEY_ANCHORS, journeyAt, smooth, type JourneyPlayback } from './fly-journey';
+import { JOURNEY_SECONDS, JOURNEY_ANCHORS, journeyAt, journeyLimit, nothingYet, smooth, type JourneyPart, type JourneyPlayback } from './fly-journey';
 import './styles/NeuralAtlas.css';
 import { CircuitPanel, CircuitExplanation } from './private/circuit-panel';
 import { emptyReplay } from './neural-replay';
@@ -19,7 +19,7 @@ export function Flybody({ controls }: { controls: ExperienceControls }) {
 	const tx = useExperienceI18n();
 	const { storyMode, enterFree, enterStory } = useStoryFreeMode('flybody-journey');
 	const film = useRef<JourneyPlayback>({
-		seconds: storyMode ? 0 : JOURNEY_SECONDS,
+		seconds: 0,
 		playing: storyMode,
 		story: storyMode,
 		autoRotate: true,
@@ -34,9 +34,11 @@ export function Flybody({ controls }: { controls: ExperienceControls }) {
 	const [playing, setPlaying] = useState(film.current.playing);
 	const [rotating, setRotating] = useState(true);
 	const [data, setData] = useState<NeuralData>();
-	const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
-	const statusRef = useRef(status);
-	statusRef.current = status;
+	const [failed, setFailed] = useState(false);
+	const [parts, setParts] = useState(nothingYet);
+	const has = useRef(parts);
+	has.current = parts;
+	const [waiting, setWaiting] = useState(false);
 	const [retry, setRetry] = useState(0);
 	const [state, setState] = useState<NeuralState>({ selected: 0, blocked: -1, trace: 0, filter: -1, reset: 0 });
 	const host = useRef<HTMLDivElement>(null),
@@ -45,7 +47,11 @@ export function Flybody({ controls }: { controls: ExperienceControls }) {
 	live.current = state;
 	interaction.current = controls.registerInteraction;
 	const motion = useRef(false);
-	const travel = useRef<{ from: number; to: number; elapsed: number; duration: number; resume?: boolean } | null>(null);
+	// Free mode opens on the same photo and goes on to the brain by itself. A duration of 0 is a jump.
+	const travel = useRef<{ from: number; to: number; elapsed: number; duration: number; resume?: boolean } | null>(
+		storyMode ? null : { from: 0, to: JOURNEY_SECONDS, elapsed: 0, duration: 5 },
+	);
+	const [arriving, setArriving] = useState(!storyMode);
 	useRegisterExperienceCapabilities('flybody', { supportsImmersive: true, hasFreeControls: true });
 	const updatePlayback = (value: boolean) => {
 		film.current.playing = value;
@@ -64,26 +70,29 @@ export function Flybody({ controls }: { controls: ExperienceControls }) {
 	const sceneInteraction = useRef(() => {});
 	sceneInteraction.current = () => {
 		controls.registerInteraction();
-		travel.current = null;
+		// The photo cannot be turned, so the first touch brings out the model beneath it.
+		travel.current = film.current.seconds < 3.3 ? { from: film.current.seconds, to: 3.3, elapsed: 0, duration: motion.current ? 0 : 0.7 } : null;
+		setArriving(false);
 		film.current.autoRotate = false;
 		setRotating(false);
 		free();
 	};
 	useEffect(() => {
 		if (!host.current) return;
-		setStatus('loading');
+		setFailed(false);
+		setParts(nothingYet);
 		return createNeuralScene(
 			host.current,
 			() => live.current,
 			(index) => setState((s) => ({ ...s, selected: index, blocked: -1, trace: s.trace + 1 })),
-			(loaded) => {
-				setData(loaded);
-				setState((s) => ({ ...s, selected: loaded.meta.presets[0] ?? 0, blocked: -1 }));
-				setStatus('ready');
+			(part: JourneyPart, loaded) => {
+				if (loaded) setData(loaded);
+				if (part === 'brain' && loaded) setState((s) => ({ ...s, selected: loaded.meta.presets[0] ?? 0, blocked: -1 }));
+				setParts((p) => ({ ...p, [part]: true }));
 			},
 			(error) => {
 				console.error('flybody journey', error);
-				setStatus('error');
+				setFailed(true);
 			},
 			() => sceneInteraction.current(),
 			setCircuit,
@@ -99,14 +108,15 @@ export function Flybody({ controls }: { controls: ExperienceControls }) {
 				film.current.autoRotate = false;
 				setRotating(false);
 				setState((s) => ({ ...s, interrupted: true }));
-				travel.current = null;
+				if (travel.current) travel.current.duration = 0;
 			}
 		};
 		sync();
 		media.addEventListener('change', sync);
 		let frame = 0,
 			last = performance.now(),
-			lastUi = 0;
+			lastUi = 0,
+			heldSince = 0;
 		const rebase = () => {
 			last = performance.now();
 		};
@@ -115,22 +125,30 @@ export function Flybody({ controls }: { controls: ExperienceControls }) {
 		const tick = (now: number) => {
 			const dt = Math.min((now - last) / 1000, 1);
 			last = now;
-			if (!document.hidden && !isWorldPaused() && statusRef.current === 'ready') {
-				const s = film.current;
+			if (!document.hidden && !isWorldPaused()) {
+				const s = film.current,
+					limit = journeyLimit(has.current);
+				let held = false;
 				if (travel.current) {
 					const t = travel.current;
-					t.elapsed += dt;
-					s.seconds = t.from + (t.to - t.from) * smooth(0, t.duration, t.elapsed);
-					if (t.elapsed >= t.duration) {
+					const to = t.duration ? t.from + (t.to - t.from) * smooth(0, t.duration, t.elapsed + dt) : t.to;
+					held = to > limit;
+					if (!held) {
+						t.elapsed += dt;
+						s.seconds = to;
+					}
+					if (!held && t.elapsed >= t.duration) {
 						s.seconds = t.to;
 						travel.current = null;
+						setArriving(false);
 						if (t.resume) {
 							s.playing = true;
 							setPlaying(true);
 						}
 					}
 				} else if (s.playing) {
-					s.seconds = Math.min(JOURNEY_SECONDS, s.seconds + dt);
+					s.seconds = Math.min(limit, s.seconds + dt);
+					held = limit < JOURNEY_SECONDS && s.seconds >= limit;
 					if (s.seconds >= JOURNEY_SECONDS) {
 						s.playing = false;
 						setPlaying(false);
@@ -143,8 +161,10 @@ export function Flybody({ controls }: { controls: ExperienceControls }) {
 						}
 					}
 				}
+				if (!held) heldSince = now;
 				if (now - lastUi > 60) {
 					setSeconds(s.seconds);
+					setWaiting(now - heldSince > 400);
 					lastUi = now;
 				}
 			}
@@ -169,6 +189,7 @@ export function Flybody({ controls }: { controls: ExperienceControls }) {
 				elapsed: 0,
 				duration: Math.min(1.8, 0.65 + Math.abs(to - film.current.seconds) * 0.05),
 			};
+		else if (to > journeyLimit(has.current)) travel.current = { from: film.current.seconds, to, elapsed: 0, duration: motion.current ? 0 : 0.6 };
 		else {
 			travel.current = null;
 			film.current.seconds = to;
@@ -270,13 +291,18 @@ export function Flybody({ controls }: { controls: ExperienceControls }) {
 					</small>
 				}
 			/>
-			{status !== 'ready' && (
+			{failed && (
 				<div className="fly-neural-status" role="status" data-experience-overlay="true">
-					<p>{tx(status === 'loading' ? '正在打开果蝇与神经图谱…' : '模型未能打开，请重试。')}</p>
-					{status === 'error' && <button onClick={() => setRetry((n) => n + 1)}>{tx('重试')}</button>}
+					<p>{tx('模型未能打开，请重试。')}</p>
+					<button onClick={() => setRetry((n) => n + 1)}>{tx('重试')}</button>
 				</div>
 			)}
-			{status === 'ready' && (
+			{!failed && waiting && (
+				<p className="fly-waiting" role="status" data-experience-overlay="true">
+					{tx('正在载入下一段…')}
+				</p>
+			)}
+			{!failed && (
 				<>
 					{storyMode && pose.chapter === 4 && (
 						<CircuitPanel
@@ -376,6 +402,7 @@ export function Flybody({ controls }: { controls: ExperienceControls }) {
 											</button>
 										}
 										<button
+											disabled={!parts.links}
 											onClick={() => {
 												setAtlas(!atlas);
 												seek(JOURNEY_SECONDS, true);
@@ -419,12 +446,14 @@ export function Flybody({ controls }: { controls: ExperienceControls }) {
 											{tx('向前走')}
 										</button>
 										<button
+											disabled={!parts.turns}
 											aria-pressed={circuit.mode === 'left'}
 											onClick={() => change({ actionMode: 'left', stimulus: (state.stimulus ?? 0) + 1, interrupted: false })}
 										>
 											{tx('向左转')}
 										</button>
 										<button
+											disabled={!parts.turns}
 											onClick={() => change({ actionMode: 'right', stimulus: (state.stimulus ?? 0) + 1, interrupted: false })}
 										>
 											{tx('向右转')}
@@ -460,7 +489,7 @@ export function Flybody({ controls }: { controls: ExperienceControls }) {
 									</>
 								)}
 							</Freebar>
-							<GhostHint
+							{!arriving && <GhostHint
 								worldId="flybody-journey"
 								gesture={
 									neural
@@ -471,7 +500,7 @@ export function Flybody({ controls }: { controls: ExperienceControls }) {
 											}
 										: { type: 'drag', target: '.fly-neural-stage', label: tx('拖动，看看身体的另一面') }
 								}
-							/>
+							/>}
 						</>
 					)}
 				</>

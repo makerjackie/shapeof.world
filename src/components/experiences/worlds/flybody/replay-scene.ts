@@ -3,7 +3,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { replayFrame, replayValue, type ReplayData, type ReplayTrack } from './neural-replay';
 
 /** Exact upstream IK segment transforms, quaternion-interpolated for display. */
-export function createReplayBody(scene: THREE.Scene, ready: () => void, fail: (error: unknown) => void) {
+export function createReplayBody(scene: THREE.Scene) {
 	const root = new THREE.Group(),
 		fly = new THREE.Group();
 	root.add(fly);
@@ -12,30 +12,23 @@ export function createReplayBody(scene: THREE.Scene, ready: () => void, fail: (e
 	const meshes = new Map<string, THREE.Object3D>();
 	let disposed = false;
 	const resources: THREE.Mesh[] = [];
-	new GLTFLoader().load(
-		'/assets/worlds/flybody/replay/v1/body.glb',
-		(g) => {
-			if (disposed) {
-				g.scene.traverse((n) => {
-					if (n instanceof THREE.Mesh) {
-						n.geometry.dispose();
-						(n.material as THREE.Material).dispose();
-					}
-				});
-				return;
-			}
-			fly.add(g.scene);
+	const load = async () => {
+		const g = await new GLTFLoader().loadAsync('/assets/worlds/flybody/replay/v1/body.glb');
+		if (disposed) {
 			g.scene.traverse((n) => {
-				meshes.set(n.name, n);
-				if (n instanceof THREE.Mesh) resources.push(n);
+				if (n instanceof THREE.Mesh) {
+					n.geometry.dispose();
+					(n.material as THREE.Material).dispose();
+				}
 			});
-			ready();
-		},
-		undefined,
-		(error) => {
-			if (!disposed) fail(error);
-		},
-	);
+			return;
+		}
+		fly.add(g.scene);
+		g.scene.traverse((n) => {
+			meshes.set(n.name, n);
+			if (n instanceof THREE.Mesh) resources.push(n);
+		});
+	};
 	const floor = new THREE.GridHelper(7, 20, '#806d83', '#45364b');
 	floor.rotation.x = Math.PI / 2;
 	floor.position.z = -0.04;
@@ -52,6 +45,7 @@ export function createReplayBody(scene: THREE.Scene, ready: () => void, fail: (e
 		target.fromArray(array, offset).transpose();
 	}
 	return {
+		load,
 		update(data: ReplayData | undefined, track: ReplayTrack | undefined, time: number, amount: number, wide: boolean) {
 			root.visible = amount > 0.001 && !!data && !!track;
 			if (!data || !track) return;
