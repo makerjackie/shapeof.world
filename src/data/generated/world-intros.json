@@ -5231,8 +5231,8 @@
             "en": "What “no formula” means"
           },
           "body": {
-            "zh": "两颗星互相绕，一条椭圆公式就能管到永远。庞加莱在 1890 年说明，三颗星找不到这样一劳永逸的公式。Sundman 后来写出过一个无穷长的级数，理论上对，可是要加的项太多，没法拿来预报。所以大家都用计算机一步一步往前走。这里挪动 1000 公里，第 371 天两边对不上；挪动 1 公里，第 770 天；挪动 1 米，第 1036 天。起点量准一千倍，只多换来一年左右。用 31 位数字另写一个程序重算过，这几个日子都对得上，行星掉进太阳的日子差了不到三个小时。",
-            "en": "For two stars, one formula for an ellipse holds for ever. In 1890 Poincaré showed that three stars have no such formula. Sundman later wrote the answer as an endless sum. It is correct, but needs far too many terms to be used for a forecast. So everybody lets a computer walk forward step by step. Here, moving the sun by 1,000 km makes the worlds part on day 371, by 1 km on day 770, and by 1 metre on day 1,036. Measuring the start a thousand times better buys about one more year. A separate program working with 31 digits gives the same days, and the planet’s fall into the sun differs by less than three hours."
+            "zh": "两颗星互相绕，一条椭圆公式就能管到永远。庞加莱在 1890 年说明，三颗星找不到这样一劳永逸的公式。Sundman 后来写出过一个无穷长的级数，理论上对，可是要加的项太多，没法拿来预报。所以大家都用计算机一步一步往前走。这里挪动 1000 公里，第 381 天两边对不上；挪动 1 公里，第 776 天；挪动 1 米，第 1036 天。起点量准一千倍，只多换来一年左右。用 31 位数字另写一个程序重算过，这几个日子都对得上，行星掉进太阳的日子差了不到三个小时。",
+            "en": "For two stars, one formula for an ellipse holds for ever. In 1890 Poincaré showed that three stars have no such formula. Sundman later wrote the answer as an endless sum. It is correct, but needs far too many terms to be used for a forecast. So everybody lets a computer walk forward step by step. Here, moving the sun by 1,000 km makes the worlds part on day 381, by 1 km on day 776, and by 1 metre on day 1,036. Measuring the start a thousand times better buys about one more year. A separate program working with 31 digits gives the same days, and the planet’s fall into the sun differs by less than three hours."
           }
         },
         {

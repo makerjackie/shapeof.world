@@ -62,20 +62,24 @@ export const heatColour = (celsius: number) => {
 
 /** How far the red sun is moved, km. */
 export const nudges = [0.001, 1, 1000] as const
-/** First day on which some sun stands more than ten degrees away from where it stands in the other world. Written down to save time; the test works it out again. */
-export const partings = [1036.25, 770.25, 371.5] as const
-export function partingOf(a: Sky, b: Sky) { const end = Math.min(a.course.last, b.course.last); for (let day = 0; day < end; day += 0.25) { const p = a.at(day), q = b.at(day); if (p.suns.some((_, i) => between(p, q, i) > 10)) return day } return end }
+/** First day on which a sun is up and stands more than ten degrees away from where it stands in the other world; and first day on which the air differs by more than 20 °C. Written down to save time; the test works them out again. */
+export const partings = [1036.25, 776.25, 381.75] as const, strangers = [1037.75, 875.5, 527.25] as const
+const firstDay = (a: Sky, b: Sky, differ: (p: Moment, q: Moment) => boolean) => { const end = Math.min(a.course.last, b.course.last); let day = 0; while (day < end && !differ(a.at(day), b.at(day))) day += 0.25; return day }
+export const partingOf = (a: Sky, b: Sky) => firstDay(a, b, (p, q) => p.suns.some((s, i) => (s.lift > 0 || q.suns[i].lift > 0) && between(p, q, i) > 10))
+export const strangersOf = (a: Sky, b: Sky) => firstDay(a, b, (p, q) => Math.abs(p.air - q.air) > 20)
 export type Twin = {
   sky: Sky
   parts: number
   /** A little longer than the first world lasts. */
   until: number
+  /** The days worth showing: the start, the first difference, scorched land beside frozen land, and the end. The film skips the rest. */
+  film: [number, number][]
 }
 const twins: (Twin | undefined)[] = []
 export function twin(k: number): Twin {
   return (twins[k] ??= (() => {
     const sky = new Sky(new Course(moved(START, 2, nudges[k]), LONGEST, AFTER), spin)
-    return { sky, parts: partings[k], until: Math.min(mainSky().course.last + 24, sky.course.last) }
+    const parts = partings[k], { last, endsAt } = mainSky().course, until = Math.min(last + 24, sky.course.last); return { sky, parts, until, film: [[0, 9], ...(k ? [[parts - 6, parts + 20], [908, 936]] as [number, number][] : []), [endsAt - (k ? 6 : 15), until]] }
   })())
 }
 

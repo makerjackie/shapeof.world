@@ -15,7 +15,7 @@ import things from './art/things.bin?url'
 import { AU_KM } from './gravity'
 import { CROWD, YEAR, YEARS } from './fate'
 import type * as Dances from './dances'
-import { chapters, daysPerSecond, eraAt, heatColour, mainSky, nudges, partings, stripes, twin } from './story'
+import { chapters, daysPerSecond, eraAt, heatColour, mainSky, nudges, partings, strangers, stripes, twin } from './story'
 import { Theatre, still, type FateId, type Live, type ModeId } from './theatre'
 import { chapterNames, danceIntro, danceOther, danceWords, eraWords, fateWords, fellWords, lastWords, nightWords, nudgeWords, pushWords, spaceWords } from './words'
 import './styles/ThreeBody.css'
@@ -55,10 +55,10 @@ export function ThreeBody({ controls }: { controls: ExperienceControls }) {
     if (l.playing && !l.still) {
       if ((l.mode === 'look' || l.mode === 'space') && !theatre.current?.travelling) { l.day = Math.min(course.last, l.day + delta * (l.opening ? DRIFT * Math.max(0, 1 - l.day / 3) : daysPerSecond(sky, l.day, FAST))); if (l.day >= course.last) l.playing = false }
       if (l.mode === 'nudge') {
-        const t = twin(l.nudge), skip = (from: number, to: number) => { if (l.apart > from && l.apart < to - 14) { l.apart = to; theatre.current?.blink() } }
+        const t = twin(l.nudge)
         l.apart = Math.min(t.until, l.apart + delta * daysPerSecond(sky, Math.min(l.apart, course.last), FAST))
-        // Nothing can be told apart for a long while, so the film skips to where it can, and then to how it ends.
-        if (l.apart < t.parts) skip(9, t.parts - 12); else skip(t.parts + 48, course.endsAt - 16)
+        const next = t.film.find(([from]) => from > l.apart)
+        if (next && !t.film.some(([from, to]) => l.apart >= from && l.apart <= to)) { l.apart = next[0]; theatre.current?.blink() }
         if (l.apart >= t.until) l.playing = false
       }
       if (l.mode === 'fate') { if (l.fate === 'real') { l.far = Math.min(1, l.far + delta / 12); if (l.far >= 1) l.playing = false } else { l.year = Math.min(YEARS, l.year + delta / 4.2); if (l.year >= YEARS) l.playing = false } }
@@ -144,7 +144,7 @@ export function ThreeBody({ controls }: { controls: ExperienceControls }) {
 
   function nudgeView() {
     const t = twin(ui.nudge), a = sky.at(Math.min(ui.apart, course.last)), b = t.sky.at(Math.min(ui.apart, t.sky.course.last)), p = a.places[2], q = b.places[2], off = Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) * AU_KM
-    const words = ui.apart < t.parts ? nudgeWords.same : ui.apart >= course.endsAt ? (ui.nudge ? nudgeWords.outlived : nudgeWords.saved) : ui.apart < t.parts + 24 ? nudgeWords.parting : nudgeWords.apart, choose = (nudge: number) => { change({ nudge, apart: calm ? twin(nudge).parts + 6 : 0, playing: !calm, hand: still() }); theatre.current?.blink() }
+    const words = ui.apart < t.parts ? nudgeWords.same : ui.apart >= course.endsAt ? (ui.nudge ? nudgeWords.outlived : nudgeWords.saved) : ui.apart < (ui.nudge ? strangers[ui.nudge] : course.endsAt) ? nudgeWords.parting : nudgeWords.apart, choose = (nudge: number) => { change({ nudge, apart: calm ? twin(nudge).parts + 6 : 0, playing: !calm, hand: still() }); theatre.current?.blink() }
     const names = nudges.map(km => (km >= 1 ? `${count(km)} ${tx('公里')}` : `${Math.round(km * 1000)} ${tx('米')}`)), longest = course.last
     return (
       <>
