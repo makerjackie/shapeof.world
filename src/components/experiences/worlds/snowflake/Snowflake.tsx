@@ -113,7 +113,7 @@ export function Snowflake({ controls }: { controls: ExperienceControls }) {
   const tab = (which: Arms) => { setArms(which); theatre.current?.forget(); change({ age: calm ? LIFE : 2, playing: !calm }); stage('arms', which, real) }
   const another = () => { const n = real + 1; setReal(n); theatre.current?.forget(); change({ age: calm ? LIFE : 6, playing: !calm }); stage('arms', 'real', n) }
   const share = () => host.current?.closest('.experience-page')?.querySelector<HTMLButtonElement>('.experience-share-button')?.click()
-  const degrees = (w: Weather) => `${tx('零下')} ${Math.round(-w.temp)} ${tx('度')}`, minute = (v: number) => (english ? `Minute ${Math.floor(v)}` : `第 ${Math.floor(v)} 分钟`), mm = (v: number) => (v < 0.1 ? v.toFixed(2) : v.toFixed(1)), t = theatre.current
+  const degrees = (w: Weather) => `${tx('零下')} ${Math.round(-w.temp)} ${tx('度')}`, minute = (v: number) => [tx('第'), Math.floor(v), english ? '' : tx('分钟')].join(' ').trim(), mm = (v: number) => (v < 0.1 ? v.toFixed(2) : v.toFixed(1)), t = theatre.current
 
   return (
     <WorldStage id="snowflake" label={tx('雪花为什么都是六个角？')} controls={controls} shade="side">

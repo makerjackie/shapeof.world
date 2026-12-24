@@ -13,6 +13,8 @@ export class Fill {
     const mesh = new T.Mesh(this.geometry, this.material); mesh.frustumCulled = false; this.scene.add(mesh)
   }
   draw(gl: T.WebGLRenderer) { gl.render(this.scene, this.camera) }
+  /** Hands the shader over early, so that it is ready when first needed. */
+  warm(gl: T.WebGLRenderer) { gl.compile(this.scene, this.camera) }
   dispose() { this.geometry.dispose(); this.material.dispose() }
 }
 export const adding = { transparent: true, blending: T.CustomBlending, blendEquation: T.AddEquation, blendSrc: T.OneFactor, blendDst: T.OneFactor, depthWrite: false } as const

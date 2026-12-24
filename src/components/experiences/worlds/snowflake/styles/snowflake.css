@@ -31,6 +31,8 @@
 .sf-map i { position: absolute; width: 26px; height: 26px; margin: -13px 0 0 -13px; border: 2.5px solid #fff; border-radius: 50%; background: color-mix(in srgb, var(--wk-accent) 62%, transparent); box-shadow: 0 2px 12px #020812cc, 0 0 0 6px #ffffff1f; pointer-events: none; }
 .sf-field { position: relative; }
 .sf-field > span { position: absolute; left: 0; width: 20px; color: var(--wk-soft); font-size: 12px; line-height: 1.2; text-align: center; }
+.sf-field:lang(en) .sf-map, .sf-field:lang(en) + .sf-scale { margin-left: 30px; }
+.sf-field > span:lang(en) { width: 26px; }
 .sf-wet { top: 7px; }
 .sf-dry { bottom: 7px; }
 .sf-scale { position: relative; height: 18px; margin: 3px 0 0 24px; color: var(--wk-soft); font-size: 12px; line-height: 18px; font-variant-numeric: tabular-nums; }

@@ -92,6 +92,7 @@ export class Theatre {
     this.stage = new Stage(canvas, 0); this.plate = new Plate(this.light ? 14 : 22); this.prism = new Prism(this.light ? 5 : 8); this.form = new Form(this.light ? 768 : 1280, false, !this.light)
     this.net = new Net(RINGS, 2, this.light); this.storm = new Storm(this.growers, this.light ? 90 : 220, this.light ? 64 : 112, this.light)
     this.watch = new ResizeObserver(() => this.fit()); this.watch.observe(host); this.stopHands = this.hands(); this.fit()
+    const gl = this.stage.gl; gl.setRenderTarget(this.stage.light); gl.compile(this.net.scene, this.camera); gl.compile(this.storm.scene, this.camera); this.prism.warm(gl)
     this.last = performance.now()
     const loop = (now: number) => { this.raf = requestAnimationFrame(loop); if (document.hidden) { this.last = now; return } this.step(now) }
     this.raf = requestAnimationFrame(loop)

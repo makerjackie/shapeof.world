@@ -67,5 +67,6 @@ void main() {
     u.uFrame.value.set(Math.max(-1, x0 - 0.01), Math.max(-1, y0 - 0.01), Math.min(1, x1 + 0.01), Math.min(1, y1 + 0.01))
     u.uTurn.value.copy(pose.turn); u.uEye.value.set(0, 0, pose.away); u.uLens.value.copy(lens); u.uMiddle.value.set(pose.x, pose.y); u.uWide.value = c.wide; u.uLong.value = c.long; u.uHollow.value = c.hollow; u.uPlace.value.set(x, y, z); u.uShow.value = show; this.fill.draw(gl)
   }
+  warm(gl: T.WebGLRenderer) { this.fill.warm(gl) }
   dispose() { this.fill.dispose() }
 }

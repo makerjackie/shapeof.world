@@ -91,9 +91,9 @@ float snow(vec2 p, float size, float wide, float fall) {
   return all;
 }
 void main() {
-  vec2 s = (vUv * 2. - 1. - uMiddle) * uLens; vec3 d = normalize(vec3(s, -1.)); vec3 c = sky(d);
+  vec2 s = (vUv * 2. - 1. - uMiddle) * uLens; vec3 d = normalize(vec3(s, -1.)); vec3 c = dusk(d) * .8;
   float far = snow(s, .05, .0062, .006), mid = snow(s + 3.1, .115, .016, .013), near = snow(s + 9.4, .3, .043, .03);
-  vec3 lit = sky(normalize(d + vec3(0., .12, 0.))) * .55 + vec3(.05, .08, .14);
+  vec3 lit = dusk(normalize(d + vec3(0., .12, 0.))) * .55 + vec3(.05, .08, .14);
   c += lit * (far * .3 + mid * .3 + near * .2) * uFlakes;
   if (uLand > .001) {
     // The edge of a wood in the last light, row behind row, each one paler than the one before it.
