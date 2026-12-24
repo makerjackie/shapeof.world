@@ -53,7 +53,7 @@ export class Theatre {
     on('pointerdown', e => this.down(e)); on('pointermove', e => this.move(e)); on('pointerup', e => this.up(e)); on('pointercancel', e => this.up(e))
     on('wheel', e => { e.preventDefault(); this.want.far = clamp(this.want.far * Math.exp(e.deltaY * 0.0011), 0.35, 1.8) }, { passive: false })
     readLife(url).then(life => {
-      if (this.gone) return; this.life = life; this.yarn = new Yarn(life.chains, fine); this.strings = new Strings(this.yarn.own.uMarks.value, fine ? 1 : 0.34, fine); this.scenes.solid.add(this.yarn.group); this.scenes.light.add(this.strings.mesh); this.ready = true
+      if (this.gone) return; this.life = life; this.yarn = new Yarn(life.chains, fine); this.strings = new Strings(this.yarn.own.uMarks.value, fine ? 1 : 0.34, fine); this.scenes.solid.add(this.yarn.group); this.scenes.light.add(this.strings.mesh); for (const scene of Object.values(this.scenes)) this.glass.gl.compile(scene, this.camera); this.ready = true
     }).catch(e => { console.error(e); this.onBroken() })
     this.raf = requestAnimationFrame(this.run)
   }
@@ -92,7 +92,7 @@ export class Theatre {
       const c = this.plan, half = Math.tan(T.MathUtils.degToRad(14)), w = c?.width ?? 30, h = c?.height ?? 26, room = frame.tall ? [0.94, live.set === 'two' ? 0.55 : 0.52] : [w > 40 ? 0.66 : 0.6, flat ? 0.6 : short ? 0.64 : 0.68]
       return { yaw: 0, pitch: 0, roll: 0, far: Math.max(h / 2 / half / room[1], w / 2 / half / (frame.width / frame.height) / room[0]), at: [0, 0, 0], fov: 28, x: frame.tall ? 0 : w > 40 ? 0.135 : 0.08, y: frame.tall ? (live.set === 'two' ? 0.1 : 0.06) : flat ? 0.01 : 0.02 }
     }
-    if (mode === 'now') { const o = live.out ** 1.15, far = 46 * Math.exp(o * Math.log(frame.tall ? 46 : 40)); return { yaw: 0.3 * (1 - o), pitch: mix(0.2, frame.tall ? 0.62 : 0.41, Math.min(1, o * 1.6)), roll: frame.tall ? 0.4 * (1 - o) : 0, far, at: [0, 0, 0], fov: 28, x: frame.tall ? 0 : 0.08 * (1 - o), y: frame.tall ? 0.1 : 0.03 + 0.05 * o } }
+    if (mode === 'now') { const o = live.out ** 1.15, far = 50 * Math.exp(o * Math.log(frame.tall ? 42 : 37)); return { yaw: 0.3 * (1 - o), pitch: mix(0.2, frame.tall ? 0.62 : 0.41, Math.min(1, o * 1.6)), roll: frame.tall ? 0.4 * (1 - o) : 0, far, at: [0, 0, 0], fov: 28, x: frame.tall ? 0 : 0.08 * (1 - o), y: frame.tall ? 0.1 : -0.035 + 0.115 * o } }
     if (mode === 'rope') return frame.tall ? { yaw: 0, pitch: 0, roll: 1.36, far: 70 + 30 * late, at: [0, 0, 0], fov: 28, x: 0, y: 0.045 } : { yaw: 0, pitch: 0, roll: 0, far: (flat ? 50 : short ? 48 : 43) + 12 * late, at: [0, 0, 0], fov: 28, x: frame.width < 1100 ? 0.1 : 0.06, y: -0.035 }
     return frame.tall ? { yaw: 0.35, pitch: 0.16, roll: 0.75, far: 84 + 16 * late, at: [0, 0, 0], fov: 28, x: 0, y: 0.05 } : { yaw: 0.35, pitch: 0.16, roll: -0.1, far: (flat ? 62 : short ? 54 : 47) + 9 * late, at: [0, 0, 0], fov: 28, x: frame.width < 1100 ? 0.12 : 0.06, y: flat ? -0.09 : short ? -0.05 : -0.035 }
   }
@@ -112,7 +112,7 @@ export class Theatre {
     if (this.shown !== live.mode) {
       const smoothly = live.mode === 'count' && (this.shown === 'watch' || this.round?.phase === 'done') || this.shown === 'count' && live.mode === 'watch'
       this.veil = smoothly || live.still ? 0 : Math.max(0, this.veil - dt * 3.6)
-      if (this.veil === 0) { const from = this.shown; this.shown = live.mode; if (smoothly) this.veil = 1; else { this.view = null; this.lay = 0 } this.straighten(); if (!smoothly) Object.assign(this.turn, this.want); if (live.mode === 'rope' && (!this.round || this.round.phase === 'done' || from !== 'count')) this.newRound(live.loose) }
+      if (this.veil === 0) { const from = this.shown; this.shown = live.mode; if (smoothly || live.still) this.veil = 1; if (!smoothly) { this.view = null; this.lay = 0 } this.straighten(); if (!smoothly) Object.assign(this.turn, this.want); if (live.mode === 'rope' && (!this.round || this.round.phase === 'done' || from !== 'count')) this.newRound(live.loose) }
     } else this.veil = Math.min(1, this.veil + dt * (live.still ? 99 : 1.8))
     if (this.shown === 'rope' && !this.round) this.newRound(live.loose)
     if (live.playing) { live.at = Math.min(1, live.at + dt / 66); if (live.at >= 1) live.playing = false }
