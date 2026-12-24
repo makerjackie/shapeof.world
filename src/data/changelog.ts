@@ -24,6 +24,24 @@ export type ChangelogRelease = {
 
 export const changelogReleases: readonly ChangelogRelease[] = [
   {
+    id: '2026-12-24-learns-to-paint',
+    date: '2026-12-24',
+    title: '重做：机器怎么学会画画？',
+    titleEn: 'Rebuilt: how does a machine learn to paint?',
+    body: '一个只有 8,707 个数的小网络，从一团糊开始，十几秒学会画《戴珍珠耳环的少女》，全在你的浏览器里学。看它错在哪，跟它摸黑下山，遮住一只眼睛考考它，再自己画一张让它学。',
+    bodyEn: 'A tiny network of 8,707 numbers starts from a blur and learns to paint the Girl with a Pearl Earring in about a dozen seconds, all in your browser. See where it goes wrong, follow it down a hill in the dark, cover one eye to test it, then draw something for it to learn.',
+    worldIds: ['neural-playground'],
+    majorUpdateWorldIds: ['neural-playground'],
+  },
+  {
+    id: '2026-12-24-quicker-clicks',
+    date: '2026-12-24',
+    title: '点进去更快了',
+    titleEn: 'Clicks land sooner',
+    body: '在站里点一个世界，少等两次网络往返。国内入口 world.01mvp.cn 点链接会报错的问题也修好了。',
+    bodyEn: 'Opening a world from inside the site now skips two round trips to the server. Links on the mainland China address world.01mvp.cn no longer fail.',
+  },
+  {
     id: '2026-12-24-eye',
     date: '2026-12-24',
     title: '新世界：近视，是眼睛哪里变了？',
