@@ -1,16 +1,26 @@
-.mv-experience {
-  --world-accent: #ffd27a;
-  --freebar-accent: #ffd27a;
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  background: #04070f;
+/* Only what the shared controls do not already do. */
+.mv-stage { position: absolute; inset: 0; background: #000; }
+.mv-stage canvas { width: 100%; height: 100%; cursor: grab; }
+.mv-stage canvas:active { cursor: grabbing; }
+.wk .mv-broken { position: absolute; left: 50%; top: 50%; z-index: 2; max-width: 80cqw; transform: translate(-50%, -50%); }
+.wk:has(.mv-stage) .wk-title { text-shadow: 0 1px 3px #000000b0, 0 0 20px #000000c0; }
+
+.mv-facts { display: flex; flex-wrap: wrap; gap: 8px 26px; margin: 0; width: 100%; font-variant-numeric: tabular-nums; }
+.mv-facts dt { color: var(--wk-soft); font-size: 12px; line-height: 1.5; }
+.mv-facts dd { min-width: 62px; margin: 0; font-size: 24px; font-weight: 580; line-height: 1.3; letter-spacing: -.015em; white-space: nowrap; }
+.mv-facts small { margin-left: 5px; color: var(--wk-soft); font-size: 12px; font-weight: 450; letter-spacing: 0; }
+
+@container (max-width: 720px) or (max-aspect-ratio: 9/10) {
+  .mv-facts { gap: 4px 20px; }
+  .mv-facts dd { min-width: 0; font-size: 19px; }
+  .wk:has(.mv-stage) .wk-tabs { max-width: 96cqw; }
+  .wk:has(.mv-stage) .wk-tabs button { height: 40px; padding: 0 clamp(6px, 9cqw - 24px, 14px); }
+  .wk:has(.mv-stage):has(.wk-tabs) .wk-title { top: calc(var(--wk-top) + 62px); }
 }
-.mv-stage, .mv-canvas { position: absolute !important; inset: 0; outline: none; }
-.mv-speed { flex: none; width: 62px; height: 40px; padding: 0 5px; border: 1px solid var(--wk-rule); border-radius: 12px; background: #08111dcc; color: var(--wk-soft); font: 13px var(--wk-font); color-scheme: dark; cursor: pointer; }
-.mv-speed:focus-visible { outline: 2px solid var(--wk-accent); outline-offset: 3px; }
-.mv-experience .experience-freebar-field { width: 280px; }
-/* The row swipes sideways on a phone; the way back to the story comes first so it is never past the edge. */
-@media (max-width: 720px) {
-  .mv-experience .experience-freebar-story { order: -1; }
+@container (max-height: 510px) and (orientation: landscape) {
+  .wk:has(.mv-facts) .wk-title { max-width: 29cqw; }
+  .wk:has(.mv-facts) .wk-actions { gap: 4px 12px; margin-top: 6px; }
+  .mv-facts { gap: 2px 14px; }
+  .mv-facts dt { font-size: 10px; }
+  .mv-facts dd { min-width: 0; font-size: 16px; }
 }

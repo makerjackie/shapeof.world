@@ -1,1 +1,1 @@
-export { MoonVoyage, MoonVoyage as worldRenderer } from './MoonVoyage'
+export { MoonVoyage as worldRenderer } from './MoonVoyage'

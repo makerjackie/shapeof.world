@@ -1,0 +1,96 @@
+/** What every scene shares: the ships, the light, the pictures and the eye. */
+import * as T from 'three'
+import { billows, Flame, grain } from './fire'
+import { smallCraters } from './ground'
+import { openEagle, shipMaterial } from './kit'
+import { clamp, RAD, vec } from './math'
+import type { Bodies, Planets } from './planets'
+import { buildRocket, type Rocket } from './rocket'
+import type { Stage } from './stage'
+
+export type Hand = { yaw: number; pitch: number; zoom: number }
+export const still = (): Hand => ({ yaw: 0, pitch: 0, zoom: 1 })
+export type Files = { eagle: string; site: string; near: string; plain: string }
+/** Large files live beside the site, not in the repository. */
+const far = (name: string) => `/assets/moon-voyage/v1/${name}`
+
+export type Moment = {
+  /** Seconds into the scene, and the mission clock. */
+  at: number; get: number
+  /** Seconds since the last picture, and a clock that keeps running while the timeline stands still. */
+  delta: number; alive: number
+  hand: Hand; narrow: boolean; aspect: number; calm: boolean
+  /** Called once the eye is placed and before anything is drawn, so a film can move it. */
+  placed?: (near: Near) => void
+}
+export interface Act {
+  /** Everything needed for the first picture has arrived. */
+  readonly ready: boolean
+  frame(m: Moment): void
+  leave?(): void
+  dispose(): void
+}
+
+/** Things made once and used by several scenes. */
+export class Store {
+  readonly ship = shipMaterial()
+  readonly noise = grain()
+  private kept = new Map<string, unknown>()
+  private waiting = new Map<string, Promise<unknown>>()
+  closed = false
+  constructor(readonly stage: Stage, readonly planets: Planets, readonly files: Files, readonly light: boolean) {}
+  private once<V>(key: string, make: () => V): V { if (!this.kept.has(key)) this.kept.set(key, make()); return this.kept.get(key) as V }
+  /** Undefined until it has been fetched. */
+  private fetched<V>(key: string, get: () => Promise<V>): V | undefined {
+    if (!this.waiting.has(key)) this.waiting.set(key, get().then(v => { if (!this.closed) this.kept.set(key, v) }).catch(() => { setTimeout(() => this.waiting.delete(key), 4000) }))
+    return this.kept.get(key) as V | undefined
+  }
+  bytes(name: string, url = far(name)) { return this.fetched(`b:${name}`, () => fetch(url).then(a => a.ok ? a.arrayBuffer() : Promise.reject(new Error(url)))) }
+  picture(url: string) { return this.fetched(`p:${url}`, () => new T.TextureLoader().loadAsync(url)) }
+  cloudMap() { return this.picture(this.light ? '/assets/earth-spin-orbit/clouds-nasa-2k.webp' : far('clouds.webp')) }
+  patchMap(name: 'florida' | 'canary') { return this.picture(far(`${name}.webp`)) }
+  get eagle() { return this.fetched('eagle', () => fetch(this.files.eagle).then(a => a.arrayBuffer()).then(openEagle)) }
+  get rocket(): Rocket | undefined { const e = this.eagle; return e && this.once('rocket', () => buildRocket(this.ship, e, false)) }
+  get openRocket(): Rocket | undefined { const e = this.eagle; return e && this.once('open', () => buildRocket(this.ship, e, true)) }
+  get puffs() { return this.once('puffs', () => billows(this.stage.gl, this.noise)) }
+  get craters() { return this.once('craters', () => smallCraters(this.light ? 512 : 1024)) }
+  get flame() { return this.once('flame', () => new Flame(this.noise, this.light)) }
+  /** Reflections for shiny parts: what is above, at the horizon and below. */
+  surroundings(key: string, sky: [number, number, number], edge: [number, number, number], ground: [number, number, number], sun?: T.Vector3) {
+    return this.once(`env:${key}`, () => {
+      const scene = new T.Scene(), m = new T.ShaderMaterial({ side: T.BackSide, uniforms: { uA: { value: vec(...sky) }, uB: { value: vec(...edge) }, uC: { value: vec(...ground) }, uS: { value: sun ?? vec(0, 1, 0) }, uOn: { value: sun ? 1 : 0 } }, vertexShader: 'varying vec3 vD; void main() { vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: 'uniform vec3 uA, uB, uC, uS; uniform float uOn; varying vec3 vD; void main() { vec3 d = normalize(vD); vec3 c = d.y > 0. ? mix(uB, uA, smoothstep(0., .35, d.y)) : mix(uB, uC, smoothstep(0., .12, -d.y)); c += vec3(9.) * uOn * smoothstep(.93, .99, dot(d, uS)); gl_FragColor = vec4(c, 1.); }' })
+      const ball = new T.Mesh(new T.SphereGeometry(5, 32, 24), m); scene.add(ball); const make = new T.PMREMGenerator(this.stage.gl), map = make.fromScene(scene, 0.03).texture; make.dispose(); ball.geometry.dispose(); m.dispose(); return map
+    })
+  }
+  dispose() { this.closed = true; this.noise.dispose(); this.ship.dispose(); for (const v of this.kept.values()) if (v && typeof v === 'object' && 'dispose' in v) (v as { dispose: () => void }).dispose() }
+}
+
+/** A scene close to the eye, lit by the Sun, in metres. */
+export class Near {
+  readonly scene = new T.Scene()
+  readonly camera = new T.PerspectiveCamera(40, 1, 0.3, 4000)
+  readonly sun = new T.DirectionalLight(0xfff6ea, 4)
+  readonly fill = new T.HemisphereLight(0xffffff, 0xffffff, 0.2)
+  readonly shift = new T.Vector2()
+  constructor(reach: number, sharp: number) {
+    this.sun.castShadow = true; this.sun.shadow.mapSize.set(sharp, sharp); const c = this.sun.shadow.camera; c.left = c.bottom = -reach; c.right = c.top = reach; c.near = 1; c.far = reach * 6; this.sun.shadow.bias = -0.0006; this.sun.shadow.normalBias = 0.06; this.sun.shadow.radius = 2
+    this.scene.add(this.sun, this.sun.target, this.fill); this.reach = reach
+  }
+  private reach: number
+  /** The Sun's direction, and the point its shadows are sharp around. */
+  light(way: T.Vector3, around: T.Vector3) { this.sun.target.position.copy(around); this.sun.position.copy(around).addScaledVector(way, this.reach * 3) }
+  /** The camera at `from` looking at `to`; the visitor's hand turns it around `to`. */
+  aim(from: T.Vector3, to: T.Vector3, up: T.Vector3, fov: number, m: Moment, free = 1) {
+    const c = this.camera, out = from.clone().sub(to), y = up.clone().normalize(), yaw = m.hand.yaw * RAD * free, side = out.clone().cross(y).normalize(), now = Math.asin(clamp(out.clone().normalize().dot(y), -1, 1)), pitch = clamp(now + m.hand.pitch * RAD * free, Math.min(now, -1.35), Math.max(now, 1.35)) - now
+    out.applyAxisAngle(side, -pitch).applyAxisAngle(y, yaw).divideScalar(m.hand.zoom); c.position.copy(to).add(out); c.up.copy(y); c.lookAt(to); c.fov = m.narrow ? tall(fov, m.aspect) : fov; c.aspect = m.aspect; this.lens(); m.placed?.(this)
+  }
+  /** Moves the middle of the picture, to leave room for the words. */
+  lens() { const c = this.camera; c.updateProjectionMatrix(); c.projectionMatrix.elements[8] = -this.shift.x; c.projectionMatrix.elements[9] = -this.shift.y; c.projectionMatrixInverse.copy(c.projectionMatrix).invert(); c.updateMatrixWorld() }
+  draw(stage: Stage) { const { gl } = stage; gl.clearDepth(); gl.render(this.scene, this.camera) }
+}
+/** On an upright screen the picture is narrower, so it takes in more from top to bottom. */
+const tall = (fov: number, aspect: number) => 2 * Math.atan(Math.tan((fov * RAD) / 2) * clamp(1.28 / Math.sqrt(aspect + 0.15), 1, 1.9)) / RAD
+
+/** Points a body's own +y one way and turns its +z toward another. */
+export function pose(o: T.Object3D, ahead: T.Vector3, side: T.Vector3) { const y = ahead.clone().normalize(), z = side.clone().addScaledVector(y, -side.dot(y)).normalize(), x = y.clone().cross(z); o.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(x, y, z)) }
+export type Tools = { store: Store; stage: Stage; planets: Planets; bodies: Bodies }
