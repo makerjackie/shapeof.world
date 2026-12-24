@@ -38,7 +38,7 @@ export function BrainWriting({ controls }: { controls: ExperienceControls }) {
   useEffect(() => { const music = getSiteBgmController(), hush = () => { if (music.isActive()) music.yieldPlayback() }; hush(); return music.subscribe(hush) }, [])
   useEffect(() => { const wake = () => { if (!quiet.current) ear.current?.start() }; window.addEventListener('pointerup', wake); window.addEventListener('keydown', wake); return () => { window.removeEventListener('pointerup', wake); window.removeEventListener('keydown', wake) } }, [])
 
-  const say = useCallback(async (again: boolean) => {
+  const write = useCallback(async (again: boolean) => {
     const t = theatre.current, l = live.current; if (!t) return
     if (l.mode === 'talk') { const said = talk(await bytes(`${FILES}talk.bin`)); if (theatre.current === t && l.mode === 'talk') { t.tell(said); change({ playing: !l.still }) } return }
     if (l.mode === 'draw') { if (!again) t.reread(false); return }
@@ -46,6 +46,8 @@ export function BrainWriting({ controls }: { controls: ExperienceControls }) {
     const word = l.word; await Promise.all([...new Set(word)].map(c => load(t, c))); if (theatre.current !== t || l.mode !== 'word' || l.word !== word) return
     const which = Array.from({ length: l.repeats }, (_, i) => i); t.word([...word].map(c => t.mind.draw(t.letters.get(c)!, which, t.chips.on)), word, again)
   }, [])
+  /** A letter that does not arrive leaves the picture as it was. */
+  const say = useCallback((again: boolean) => write(again).catch(error => console.warn(error)), [write])
   useEffect(() => {
     let gone = false, t: Theatre | null = null
     const brain = bytes(`${FILES}brain.bin`).then(b => Cortex.read(b)); let ticks = 0
@@ -60,7 +62,7 @@ export function BrainWriting({ controls }: { controls: ExperienceControls }) {
         if (l.mode === 'talk' && ticks % 6 === 0) { const now = t!.clock; setAt(now); if (l.playing && now >= t!.talkLength) change({ playing: false }) }
         if (++ticks % 12 === 0) setDone(t!.clock >= t!.ink.length - 0.01)
       }
-      void say(true).catch(() => {}); return brain.then(c => { if (gone) c.dispose(); else t!.place(c) })
+      void say(true); return brain.then(c => { if (gone) c.dispose(); else t!.place(c) })
     }).catch(error => { console.error(error); if (!gone) setBroken(true) })
     return () => { gone = true; t?.dispose(); theatre.current = null; ear.current?.dispose(); ear.current = null }
   }, [arrived, change, say])

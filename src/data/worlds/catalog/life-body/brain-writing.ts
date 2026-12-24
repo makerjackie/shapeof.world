@@ -12,7 +12,7 @@ export default {
   posterSource: '字迹由真实的神经放电算出 · 大脑为一位志愿者的扫描',
   posterPosition: '62% 50%',
   question: '脑机接口怎么把「想写的字」变成屏幕上的字？',
-  hook: '一位手动不了的人，在脑子里一笔一画地写字；两片比指甲盖还小的电极，听着大约两百个点的神经放电。看电脑从这些放电里把字母画出来，用他的笔迹写一个你的词，少听几遍、关掉一些电极，看字怎么散掉。再一路钻到电极针尖旁边，听神经细胞噼啪放电。',
+  hook: '一位手动不了的人，在脑子里一笔一画地写字；两片比指甲盖还小的电极，听着大约两百个点的神经放电。看电脑从这些放电里把字母画出来，用他的笔迹写一个你的词，少听几遍、关掉一些电极，看字怎么散掉。你也可以自己写一笔，看电脑能不能读回来；或者看他怎样一个字母一个字母地回答问题。再一路钻到电极针尖旁边，听神经细胞噼啪放电。',
   payoff: '手动不了，大脑里管手的那一小块还在照常发命令。电极听到的是「手要往哪儿动」，不是你在想什么，所以它不会读心。画面上的字迹、金点的闪动和那句话，都来自公开的真实记录；针尖旁边的神经细胞是示意，你自己写的字引起的放电是模拟。',
   topicLabel: '脑机接口',
   translations: {
@@ -22,7 +22,7 @@ export default {
       posterHook: 'His hand cannot move. The letters came straight from his brain.',
       posterSource: 'Handwriting worked out from real recordings · brain from a volunteer’s scan',
       question: 'How does a brain-computer interface turn letters you mean to write into letters on a screen?',
-      hook: 'A man who cannot move his hands writes letters in his mind, stroke by stroke, while two arrays smaller than a fingernail listen to nerve cells at about two hundred points. Watch a computer draw the letters out of that firing, write a word of your own in his hand, then listen to fewer attempts or switch electrodes off and see it fall apart. Go all the way in to the tip of one electrode and hear the cells crackle.',
+      hook: 'A man who cannot move his hands writes letters in his mind, stroke by stroke, while two arrays smaller than a fingernail listen to nerve cells at about two hundred points. Watch a computer draw the letters out of that firing, write a word of your own in his hand, then listen to fewer attempts or switch electrodes off and see it fall apart. Draw a line yourself and see whether the computer can read it back, or watch him answer a question letter by letter. Go all the way in to the tip of one electrode and hear the cells crackle.',
       payoff: 'The hand is still, yet the small patch of brain that moves it keeps sending commands. The electrodes hear where the hand wants to go, not what you think, so this is not mind reading. The handwriting, the flickering dots and the typed sentence come from public recordings. The nerve cells around the needle are an illustration, and the firing for your own line is simulated.',
       topicLabel: 'Brain-computer interface',
     },
