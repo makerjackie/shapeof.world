@@ -23,8 +23,8 @@ uniform sampler2D uInk, uPaint; uniform vec4 uRect, uSize; uniform vec3 uTint, u
 /** Threads of the cloth: fine lines both ways that fade before they can shimmer. */
 float threads(vec2 p, float px) {
   float a = smoothstep(.0034, .0012, px), v = 0.;
-  if (a > 0.) v += a * ((noise(vec2(p.x * 26., p.y * 330.)) - .5) * .75 + (noise(vec2(p.x * 330., p.y * 22.)) - .5) * .55);
-  v += smoothstep(.02, .006, px) * ((noise(vec2(p.x * 7., p.y * 120.)) - .5) * .34 + (noise(vec2(p.x * 150., p.y * 9.)) - .5) * .14);
+  if (a > 0.) v += a * ((noise(vec2(p.x * 26., p.y * 330.)) - .5) * .75 + (noise(vec2(p.x * 330., p.y * 90.)) - .5) * .4);
+  v += smoothstep(.02, .006, px) * ((noise(vec2(p.x * 7., p.y * 120.)) - .5) * .34 + (noise(vec2(p.x * 150., p.y * 40.)) - .5) * .1);
   return v;
 }
 /** Colour of the bare sheet before anything is painted on it. */
@@ -45,7 +45,7 @@ vec3 sheetAt(vec2 p, float px, out float wet, out vec2 slope) {
   vec2 e = uSize.xy - abs(p - uSize.zw); float rim = min(e.x, e.y) - .055 + (noise(q * vec2(9., 34.)) - .5) * .03 + (noise(q * 90.) - .5) * .012;
   float sky = uAzure * smoothstep(0., .006 + px, rim); vec3 blue = azurite(q, t);
   if (uFlood < 1.) { float r = length(p * vec2(.8, 1.)) - (cloud(q * 3.) - .5) * .7; sky *= smoothstep(-.02, .1, uFlood * 2. - .25 - r); }
-  sky *= 1. - .1 * smoothstep(.6, .95, noise(q * vec2(420., 60.))) * uDetail * smoothstep(.006, .002, px); c = mix(c, blue, sky);
+  sky *= 1. - .07 * smoothstep(.6, .95, noise(q * vec2(420., 260.))) * uDetail * smoothstep(.006, .002, px); c = mix(c, blue, sky);
   vec4 paint = abs(texture2D(uPaint, uv)) * vec4(1., vec3(uMarks)); float soft = abs(textureLod(uPaint, uv, 3.6).r), softer = abs(textureLod(uPaint, uv, 5.2).r);
   float in_ = smoothstep(.25, .75, paint.r) * uFill * (uFillKind > .5 ? smoothstep(0., .006 + px, rim) : 1.);
   if (uFillKind < .5) {

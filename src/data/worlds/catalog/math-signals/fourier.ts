@@ -4,7 +4,6 @@ export default {
     id: 'fourier',
     publication: 'public',
     audioPolicy: 'world-owned',
-    index: '45',
     title: '一堆转圈的圆，怎么画出任何东西',
     poster: '/assets/posters/fourier.webp',
     posterMobile: '/assets/posters/mobile/fourier.webp',

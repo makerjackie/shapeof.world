@@ -51,7 +51,7 @@ export function Fourier({ controls }: { controls: ExperienceControls }) {
   useEffect(() => {
     let t: Theatre
     try { t = theatre.current = new Theatre(canvas.current!, host.current!, live.current) } catch (e) { console.warn(e); setBroken(true); return }
-    t.onTick = tick; t.onDoodle = mine => { setGift(false); setMissed(!mine && !t.told.drawing && !t.busy); change({ mine, n: 999, playing: true }) }
+    t.onTick = tick; t.onDoodle = mine => { setGift(false); setMissed(!mine && !t.busy); change({ mine, n: 999, playing: true }) }
     t.onDays = (at, wheels) => {
       const box = days.current; if (!box) return; box.hidden = !at; if (!at) return
       const pace = Math.max(1, Math.ceil(62 / Math.max(1, (at[1]?.x ?? 999) - (at[0]?.x ?? 0)))), wide = host.current?.clientWidth ?? 999, tags = [...wheels.map((w, i) => ({ y: w.y, x: Math.max(26, Math.min(wide - 26, w.x)), name: names.current.bodies[i], wheel: true })), ...at.filter(q => q.day % pace === 0 && q.x > 26).map(q => ({ ...q, name: q.day === 0 ? names.current.today : names.current.dates.format(t.now + q.day * 864e5), wheel: false }))]
@@ -137,7 +137,7 @@ export function Fourier({ controls }: { controls: ExperienceControls }) {
           <Action primary icon={loud ? SpeakerSlash : SpeakerHigh} onClick={play}>{tx(loud ? '停下' : '听一听')}</Action>
           <Facts items={[[tx('占了原来声音的'), `${(share(ui.tone, n) * 100).toFixed(0)}%`, '']]} />
         </WorldTitle>
-        {bar({ label: '留下几个圆', start: '慢的', end: '快的', note: '画面放慢了约 1,500 倍，声音是这些圆现场加出来的' })}
+        {bar({ label: '留下几个圆', start: '慢的', end: '快的', note: '画面放慢了约一千倍，声音是这些圆现场加出来的' })}
       </>
     )
   }

@@ -55,7 +55,7 @@ export class Theatre {
   readonly ground = new Ground()
   readonly camera = new T.PerspectiveCamera(26, 1, 0.05, 60)
   readonly scene = new T.Scene()
-  readonly page = { wide: 1, tall: 1, narrow: false, low: false, light: false, free: { left: 0, right: 1, top: 0.12, bottom: 0.85 } }
+  readonly page = { wide: 1, tall: 1, narrow: false, low: false, bare: false, light: false, free: { left: 0, right: 1, top: 0.12, bottom: 0.85 } }
   onTick: (delta: number) => void = () => {}
   /** The visitor finished a stroke. */
   onDoodle: (d: Doodle | null) => void = () => {}
@@ -206,6 +206,7 @@ export class Theatre {
   private measure(delta: number) {
     this.measured -= delta; if (this.measured > 0 && this.placed) return; this.measured = 0.15; const root = this.host.parentElement, box = this.host.getBoundingClientRect(); if (!root || !box.height) return
     const find = (name: string) => { const r = root.querySelector(name)?.getBoundingClientRect(); return r?.height ? r : undefined }, y = (v: number) => (v - box.top) / box.height, x = (v: number) => (v - box.left) / box.width
+    this.page.bare = !!root.closest('[data-overlays-hidden=true]'); if (this.page.bare) { this.page.free = { left: 0, right: 1, top: 0.05, bottom: 0.95 }; this.under = 0.12; return }
     const words = find('.wk-title'), bar = find('.wk-transport') ?? find('.wk-modes'), strip = find('.wk-tabs'), gap = 10 / box.height, p = this.page
     const top = strip ? y(strip.bottom) + gap : 0.08, bottom = bar ? y(bar.top) - gap : 1; p.free = p.narrow ? { left: 0, right: 1, top: words ? Math.min(0.6, y(words.bottom) + gap) : 0.1, bottom } : { left: words ? Math.min(0.44, x(words.right) + 0.012) : 0, right: 1, top, bottom }
     this.under = words && !p.narrow ? Math.min(0.5, y(words.bottom) + gap) : p.free.top
@@ -216,6 +217,8 @@ export class Theatre {
     // On a phone lying on its side the strip starts beside the words, not under them.
     if (this.rolling && low) { const x = this.penX(), r = this.turners[0]?.r ?? 0.2, tall = SHEETS[m].size[1]; return { box: [x - 1.05, x + this.reach() + r * 1.12, -tall - 0.02, tall + 0.06], yaw: 0, tilt: 22, fov: 26, room: [f.left + 0.01, 1, 0.2, f.bottom] } }
     if (this.rolling) { const x = this.penX(), reach = this.reach(), r = this.turners[0]?.r ?? 0.2, tall = SHEETS[m].size[1]; return n ? { box: [x - 0.86, x + reach + r * 0.72, -tall, tall + 0.05], yaw: 0, tilt: 24, fov: 26, room: [0, 1, f.top, f.bottom] } : { box: [-1.5, x + reach + r * 1.12, -tall - 0.02, tall + 0.1], yaw: 0, tilt: 30, fov: 26, room: [0.02, 0.985, this.under, f.bottom] } }
+    // With the words hidden, for a cover or a quiet look, the eye goes closer; on a tall page the crane climbs.
+    if (this.page.bare && m === 'crane') return n ? { box: [-0.7, 0.62, -0.5, 0.56], yaw: 52, tilt: 24, fov: 26, room: [0.0, 1, 0.06, 0.94] } : { box: [-1.16, 1.1, -0.66, 0.97], yaw: -13, tilt: 35, fov: 26, room: [0.03, 0.97, 0.03, 0.97] }
     const room: Room = [f.left, f.right, f.top, f.bottom], opening = m === 'crane' && !this.live.opened
     if (n) return { box: opening ? [-1.12, 1.12, -0.95, 0.95] : m === 'draw' ? [-1.15, 1.15, -1.04, 1.04] : [-1.2, 1.2, -0.97, 0.97], yaw: opening ? -10 : 0, tilt: opening ? 30 : m === 'draw' ? 6 : 16, fov: 26, room }
     return opening ? { box: [-1.3, 1.3, -0.97, 0.97], yaw: -15, tilt: 36, fov: 26, room: [f.left - 0.05, 0.985, 0.13, 0.9] } : { box: m === 'draw' ? [-1.24, 1.24, -1.04, 1.04] : [-1.3, 1.3, -0.97, 0.97], yaw: m === 'draw' ? 0 : -7, tilt: m === 'draw' ? 12 : 25, fov: 26, room: [f.left, 0.985, f.top, f.bottom] }
