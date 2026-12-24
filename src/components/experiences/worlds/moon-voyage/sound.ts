@@ -123,6 +123,17 @@ export class VoyageSound {
     t.source.start(now, at, length)
   }
 
+  /** The output device can drift a little relative to animation frames. Keep
+   * speech at native speed and gently steer the picture towards its position.
+   * Called only for the ride and the post-landing reply, never the physics. */
+  spokenStep(delta: number) {
+    const tape = this.last?.voice
+    if (!tape || !this.voice || this.bus?.ctx.state !== 'running') return delta
+    const drift = this.bus.ctx.currentTime - this.voice.begun - (tape.at + delta)
+    const limit = delta * 0.08
+    return delta + Math.max(-limit, Math.min(limit, drift * 0.2))
+  }
+
   private archive(v?: Voice) {
     const now = this.bus!.ctx.currentTime
     if (this.voice && v && this.voice.id === v.id) {

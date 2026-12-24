@@ -111,13 +111,17 @@ export function MoonVoyage({ controls }: { controls: ExperienceControls }) {
   const tick = useCallback((delta: number) => {
     const l = live.current, t = theatre.current, s = sound.current
     if (l.playing) {
-      if (l.mode === 'ride' && !l.open) { l.ride = Math.min(1, l.ride + delta * (l.slowMotion ? 0.25 : 1) / rideSeconds); if (l.ride >= 1) l.playing = false }
+      if (l.mode === 'ride' && !l.open) {
+        const step = l.slowMotion ? delta * 0.25 : s?.spokenStep(delta) ?? delta
+        l.ride = Math.min(1, l.ride + step / rideSeconds)
+        if (l.ride >= 1) l.playing = false
+      }
       if (l.mode === 'apart') { l.strip = Math.min(1, l.strip + delta / partSeconds); if (l.strip >= 1) l.playing = false }
     }
     if (l.mode === 'fly' && t && l.flight) {
       const h = hands.current, k = h.keys, on = (...names: string[]) => names.some(n => k.has(n)) ? 1 : 0, right = h.right + on('ArrowRight', 'KeyD') - on('ArrowLeft', 'KeyA'), ahead = h.ahead + on('ArrowUp', 'KeyW') - on('ArrowDown', 'KeyS'), burn = h.burn || !!on('Space', 'ShiftLeft', 'ShiftRight')
       t.steer(right, ahead, burn); if (!l.flying && l.flight.state === 'flying' && (right || ahead || burn)) { l.flying = true; show({ ...l }) }
-      reply.current = l.flight.state === 'flying' ? -1 : reply.current < 0 ? 0 : reply.current + delta
+      reply.current = l.flight.state === 'flying' ? -1 : reply.current < 0 ? 0 : reply.current + (s?.spokenStep(delta) ?? delta)
       const steer = Math.abs(right) > 0.25 ? Math.sign(right) : Math.abs(ahead) > 0.25 ? Math.sign(ahead) * 0.5 : 0
       s?.update(pilotMix(l.flight, l.flying, reply.current, burn, steer))
     } else if (l.open) {

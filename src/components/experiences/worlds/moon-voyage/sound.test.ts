@@ -60,6 +60,28 @@ describe('mission audio lifecycle', () => {
     expect(started).toHaveLength(8)
   })
 
+  it.each([0.98, 1.02])('keeps the landing report continuous with an audio clock at %sx', async speed => {
+    const { player, step, loaded, started, ctx } = cockpit()
+    player.start()
+    const start = 170.02
+    let t = start
+    step(t)
+    await loaded()
+    step(t)
+    let largestError = 0
+    for (let frame = 0; t < 215.4; frame++) {
+      const dt = frame % 2 ? 0.1 : 1 / 60
+      ctx.currentTime += dt * speed
+      t += player.spokenStep(dt)
+      step(t)
+      largestError = Math.max(largestError, Math.abs(ctx.currentTime - (t - start)))
+    }
+    expect(largestError).toBeLessThan(0.04)
+    expect(started.filter(s => s.id === 'landing')).toHaveLength(1)
+    expect(player.spokenStep(0.1)).toBe(0.1)
+    player.dispose()
+  })
+
   it('does not retrigger the end of the landing recording when the audio clock is ahead', async () => {
     const { player, step, loaded, started, ctx } = cockpit()
     player.start()
