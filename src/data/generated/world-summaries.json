@@ -266,28 +266,28 @@
     "poster": "/assets/posters/galaxy-collision.webp",
     "posterMobile": "/assets/posters/mobile/galaxy-collision.webp",
     "posterDesktop": "/assets/posters/desktop/galaxy-collision.webp",
-    "title": "银河系与仙女座的未来碰撞",
-    "posterTitle": "40 亿年后，银河系会撞上仙女座吗？",
-    "posterHook": "拖动 60 亿年时间轴：两个旋涡星系靠近、变形、甩出潮汐尾，最终并成一个椭圆星系。",
-    "question": "40 亿年后，银河系会撞上仙女座吗？",
+    "title": "银河系会撞上仙女座吗",
+    "posterTitle": "银河系会撞上仙女座吗",
+    "posterHook": "站在地球上，看另一个星系从头顶压过来。",
+    "question": "银河系会撞上仙女座吗？",
     "topicLabel": "星系",
     "translations": {
       "en": {
-        "title": "The future collision of the Milky Way and Andromeda",
-        "posterTitle": "Will the Milky Way crash into Andromeda in 4 billion years?",
-        "posterHook": "Scrub 6 billion years: two spirals approach, distort, fling out tidal tails, and merge into one elliptical galaxy.",
-        "question": "Will the Milky Way crash into Andromeda in 4 billion years?",
+        "title": "Will Andromeda hit the Milky Way?",
+        "posterTitle": "Will Andromeda hit the Milky Way?",
+        "posterHook": "Stand on Earth and watch another galaxy come down over your head.",
+        "question": "Will Andromeda hit the Milky Way?",
         "topicLabel": "galaxies"
       }
     },
     "primaryCategoryId": "stellar-theatre",
     "renderer": "galaxy-collision",
     "runtime": "scene-3d",
-    "difficulty": "standard",
-    "duration": 360,
+    "difficulty": "intro",
+    "duration": 300,
     "evidence": "modeled",
-    "accent": "#7ea6ff",
-    "posterPosition": "50% 50%"
+    "accent": "#ffcf8f",
+    "posterPosition": "60% 40%"
   },
   {
     "id": "three-body",

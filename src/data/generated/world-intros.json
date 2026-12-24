@@ -3,120 +3,44 @@
   "worlds": {
     "cnn-vision": {
       "question": {
-        "zh": "机器不认识字，它怎么认出你写的 3？",
-        "en": "A machine cannot read. So how does it know you wrote a 3?"
+        "zh": "卷积神经网络是怎样从笔画像认出数字的？",
+        "en": "How does a convolutional network turn pen strokes into a digit?"
       },
       "hook": {
-        "zh": "在板上写一个数字，边写边看它怎么猜。给 3 补上两笔，看票怎么跑到 8。写个字母，或者画只猫，它照样一本正经地说是某个数字。再一层层拆开，看它在找什么；最后从头看它学一遍，从瞎猜到认对。",
-        "en": "Write a digit on the board and watch the guess change with every stroke. Add two strokes to a 3 and see the votes move to 8. Write a letter or draw a cat, and it will calmly tell you which digit it is. Take the network apart layer by layer, then watch it learn from scratch, from blind guesses to nearly no mistakes."
+        "zh": "画一个数字，或点示例。输入层亮起像素，卷积摸边缘，池化压缩，最后 Softmax 给 0–9 投票。",
+        "en": "Draw a digit or tap a sample. The input lights pixels, conv finds edges, pooling compresses, Softmax votes 0–9."
       },
       "payoff": {
-        "zh": "机器不认识字。它先找边，再把边拼成弯和角，最后给十个数字投票，票数最高的当选。它只有十个答案，没有「不认识」这一项，所以看到字母和猫，它也会挑一个数字。",
-        "en": "The machine cannot read. It finds edges, joins them into bends and corners, and takes a vote among ten digits. It has ten answers and “I don’t know” is not one of them, so letters and cats get a digit too."
+        "zh": "这是教育用的 LeNet 风格 MNIST 网络（约六千参数）：卷积提取局部特征，池化缩小图，全连接层做分类——现代视觉模型更深，但流水线思想一脉相承。",
+        "en": "An educational LeNet-style MNIST net (~6k params): convolution extracts local features, pooling shrinks maps, a dense layer classifies—modern vision models go deeper, but share this pipeline idea."
       },
       "topicLabel": {
-        "zh": "人工智能",
-        "en": "artificial intelligence"
+        "zh": "深度学习",
+        "en": "deep learning"
       },
       "evidence": "modeled",
-      "fieldNotes": [
-        {
-          "label": {
-            "zh": "哪些是真的，哪些是示意",
-            "en": "What is real, what is illustrative"
-          },
-          "body": {
-            "zh": "网络是我们自己训练的，只有 9440 个数，就在你的浏览器里算。每根针的高低都是真实数值，不同的板之间不能比高矮。小窗口一格一格走，是为了看清楚放慢的，真的程序一下就算完整张纸。第一层的颜色表示边的朝向，后面几层的颜色只用来区分。板上和卡片上的字都是我们自己写的。",
-            "en": "We trained the network ourselves. It has only 9,440 numbers and runs in your browser. The height of every pin is a real value, though heights on different squares cannot be compared. The window moves cell by cell so that you can follow it; the real program handles the whole sheet at once. Colours in the first layer show which way an edge faces, and in later layers they only tell squares apart. We drew every digit on the board and the cards."
-          }
-        },
-        {
-          "label": {
-            "zh": "它真的在找边和弯吗",
-            "en": "Is it really looking for edges and bends?"
-          },
-          "body": {
-            "zh": "第一层是：九种花纹都挑方向。第二层多半是：我们拿直线、弯、拐角、线头和交叉去试，16 种里有 11 种，碰到后面这些比碰到直线至少强两成。第三层就说不清了，它一眼看到大半个字，要什么很难用一句话讲明白。常听说的「一层层找边、找角、找形状」来自大得多的照片识别网络。",
-            "en": "In the first layer, yes: all nine patterns care about direction. In the second, mostly: we tried straight lines, bends, corners, loose ends and crossings, and 11 of 16 patterns react at least a fifth more strongly to something other than a straight line. In the third it is hard to say, because each cell sees most of the digit. The familiar story of edges, then corners, then shapes comes from far larger networks trained on photographs."
-          }
-        },
-        {
-          "label": {
-            "zh": "它为什么不会说「不认识」",
-            "en": "Why it never says “I don’t know”"
-          },
-          "body": {
-            "zh": "它最后只做一件事：把十个数字的得分换成百分比，加起来一定是 100%。我们用七种手写风格的字体画了 22 个大写字母，共 154 张，六成的图它都有九成以上的把握说是某个数字。这个把握只是在十个答案里比出来的，不等于它真的看懂了。大得多的网络也有这个毛病。",
-            "en": "Its last step turns ten scores into shares that must add up to 100%. We drew 22 capital letters in seven handwriting-like fonts, 154 pictures in all, and in about six out of ten it was over 90% sure of some digit. That confidence only compares the ten answers with each other. It does not mean the machine understood anything. Much larger networks share this flaw."
-          }
-        },
-        {
-          "label": {
-            "zh": "它是怎么学会的",
-            "en": "How it learned"
-          },
-          "body": {
-            "zh": "每看 64 张字，先算出错了多少，再倒着推：这 9440 个数，每一个往哪边动一点，错会少一点。然后都动一点点。动得太大会来回乱跳，动得太小又学得太慢。六万张字看了二十四遍，另外一万张没见过的，认对 99.2%。六万张全考，认对 99.1%。",
-            "en": "After every 64 digits it measures how wrong it was, then works backwards: which way should each of the 9,440 numbers move to be a little less wrong? Then all of them move a tiny bit. Steps that are too big make it jump around, and steps that are too small take forever. After seeing 60,000 digits 24 times, it gets 99.2% of 10,000 unseen ones right, and 99.1% of a larger set of 60,000."
-          }
-        },
-        {
-          "label": {
-            "zh": "课堂讨论",
-            "en": "For the classroom"
-          },
-          "body": {
-            "zh": "1. 从 3 改到 8，补到哪一笔它才改口？ 2. 怎样写一个 7，能让它认成 1？ 3. 如果想让它会说「不认识」，你会怎么改？",
-            "en": "1. As you turn a 3 into an 8, at which stroke does it change its mind? 2. How would you write a 7 so that it reads a 1? 3. How would you change it so that it can say “I don’t know”?"
-          }
-        }
-      ],
+      "fieldNotes": [],
       "sources": [
         {
           "label": {
-            "zh": "Yadav、Bottou（2019）— 找回丢失的 MNIST 数字（QMNIST）",
-            "en": "Yadav & Bottou (2019) — Cold Case: The Lost MNIST Digits (QMNIST)"
-          },
-          "url": "https://arxiv.org/abs/1905.10498",
-          "note": {
-            "zh": "训练和考试用的手写数字。",
-            "en": "The handwritten digits used for training and testing."
-          }
-        },
-        {
-          "label": {
-            "zh": "LeCun 等（1998）— 用卷积网络读手写字",
-            "en": "LeCun et al. (1998) — Gradient-based learning applied to document recognition"
-          },
-          "url": "https://doi.org/10.1109/5.726791"
-        },
-        {
-          "label": {
-            "zh": "Zeiler、Fergus（2014）— 卷积网络每一层在看什么",
-            "en": "Zeiler & Fergus (2014) — Visualizing and understanding convolutional networks"
-          },
-          "url": "https://arxiv.org/abs/1311.2901"
-        },
-        {
-          "label": {
-            "zh": "Nguyen 等（2015）— 看不懂的图，它也敢打包票",
-            "en": "Nguyen et al. (2015) — Deep neural networks are easily fooled"
-          },
-          "url": "https://arxiv.org/abs/1412.1897"
-        },
-        {
-          "label": {
-            "zh": "NIST Special Database 19 — 手写表格原始扫描",
-            "en": "NIST Special Database 19 — The original scans of handwritten forms"
-          },
-          "url": "https://www.nist.gov/srd/nist-special-database-19"
-        },
-        {
-          "label": {
-            "zh": "cnn-3d-visualization（Purna94 · MIT）— 这个世界最早的版本",
-            "en": "cnn-3d-visualization (Purna94 · MIT) — The first version of this world"
+            "zh": "cnn-3d-visualization（Purna94 · MIT）",
+            "en": "cnn-3d-visualization (Purna94 · MIT)"
           },
           "url": "https://github.com/Purna94/cnn-3d-visualization"
+        },
+        {
+          "label": {
+            "zh": "3D 神经网络可视化灵感（aharley/nn_vis）",
+            "en": "3D neural-net visualization inspiration (aharley/nn_vis)"
+          },
+          "url": "https://github.com/aharley/nn_vis"
+        },
+        {
+          "label": {
+            "zh": "MNIST 手写数字数据集",
+            "en": "MNIST handwritten digits dataset"
+          },
+          "url": "https://yann.lecun.com/exdb/mnist/"
         }
       ],
       "provenance": {
@@ -1398,51 +1322,169 @@
     },
     "galaxy-collision": {
       "question": {
-        "zh": "40 亿年后，银河系会撞上仙女座吗？",
-        "en": "Will the Milky Way crash into Andromeda in 4 billion years?"
+        "zh": "银河系会撞上仙女座吗？",
+        "en": "Will Andromeda hit the Milky Way?"
       },
       "hook": {
-        "zh": "两个各含千亿颗恒星的星系以 110 km/s 靠近。拖动时间：第一次擦肩甩出两条潮汐尾，回旋几次后并合成一个巨大的椭圆星系——而恒星之间其实几乎不会相撞。",
-        "en": "Two galaxies of a hundred billion stars approach at 110 km/s. Scrub time: the first pass throws out two tidal tails, and after several swings they merge into one giant elliptical — yet almost no stars actually collide."
+        "zh": "站在地球上抬头，看仙女座从一小团光长到铺满夜空，穿过我们，再掉头撞回来。换到太空里看同一刻，两个星系甩出长尾巴，最后合成一个。然后拨一拨仙女座横着挪的速度，看一百种未来里有几种会撞。",
+        "en": "Look up from the Earth as Andromeda grows from a smudge of light until it fills the night, passes through us, turns around and hits again. See the same moment from space, where both galaxies throw out long tails and end up as one. Then change how fast Andromeda drifts sideways and count how many of a hundred futures collide."
       },
       "payoff": {
-        "zh": "星系相撞是「形的碰撞」不是「星的碰撞」：恒星的间距远大于自身尺度，引力改写的是轨道与形状。我们的太阳有很小概率在并合中被甩进星际空间——但夜空大概率只是变得更壮观。",
-        "en": "A galaxy collision reshapes orbits, not stars: stellar separations dwarf stellar sizes, so gravity rewrites structure instead. Our Sun has a small chance of being flung into intergalactic space — but the night sky mostly just gets more spectacular."
+        "zh": "撞不撞，全看仙女座横着挪得多快。每秒六七十公里是条分界线：慢一点就掉进来，快一点就擦过去。2026 年 12 月公布的盖亚新数据，两组人算出的速度差了九倍，所以现在还没有定论。就算撞上，恒星之间也几乎碰不到一颗，因为它们隔得太远了。",
+        "en": "It all depends on how fast Andromeda drifts sideways. The line lies near 60 to 70 km/s: a little slower and it falls in, a little faster and it slips past. From the Gaia data released in December 2026, two teams get speeds that differ ninefold, so the question is open. Even in a collision hardly any two stars would touch, because they are so far apart."
       },
       "topicLabel": {
         "zh": "星系",
         "en": "galaxies"
       },
       "evidence": "modeled",
-      "fieldNotes": [],
-      "sources": [
+      "fieldNotes": [
         {
           "label": {
-            "zh": "NASA — Milky Way & Andromeda Collision（银仙碰撞）",
-            "en": "NASA — Milky Way & Andromeda Collision"
+            "zh": "哪些是真的，哪些是示意",
+            "en": "What is real, what is illustrative"
           },
-          "url": "https://science.nasa.gov/missions/hubble/nasas-hubble-shows-milky-way-is-destined-for-head-on-collision/"
+          "body": {
+            "zh": "两个星系的轨道按质量、距离和速度算出来，靠近以后的部分用我们自己做的三次 N 体模拟校准，每次 17.2 万个粒子。画面里几十万颗“星”在显卡上跟着两个星系的引力走，尾巴、星桥和最后那一团都是走出来的，不是画的。它们只受引力，不会互相拉，也没有真的气体，所以新恒星和尘埃有多少，是照着别人的模拟定的。旋臂的细节、几十亿年后的地面是画的。",
+            "en": "The paths follow from masses, distances and speeds. The close part is matched to three N-body runs of our own with 172,000 particles each. On your graphics card, hundreds of thousands of “stars” follow the pull of both galaxies, and the tails, bridges and the final glow come out of that. They do not pull on each other and there is no real gas, so the amounts of new stars and dust follow published simulations. The fine detail of the spiral arms and the ground billions of years from now are drawn."
+          }
         },
         {
           "label": {
-            "zh": "Cox & Loeb 2008 — The collision between the Milky Way and Andromeda",
-            "en": "Cox & Loeb 2008 — The collision between the Milky Way and Andromeda"
+            "zh": "为什么两组人差这么多",
+            "en": "Why two teams disagree so much"
+          },
+          "body": {
+            "zh": "仙女座离得太远，它横着挪一年，在天上只移动几十微角秒，约等于从地球看月球上几厘米。两组人用的是同一批盖亚数据。甲组认为，仙女座方向混进了银河系自己的恒星，会把结果带偏，要先剔掉。乙组估计混进来的不超过 15%，用了更大的样本。两边都还没能说服对方。",
+            "en": "Andromeda is so far away that a year of sideways drift moves it only tens of microarcseconds on the sky, like a few centimetres on the Moon seen from Earth. Both teams use the same Gaia data. Team A says that stars of our own galaxy in front of Andromeda spoil the result and must be removed first. Team B puts them at 15% or less and works with a larger sample. Neither has convinced the other yet."
+          }
+        },
+        {
+          "label": {
+            "zh": "太阳会去哪儿",
+            "en": "Where the Sun ends up"
+          },
+          "body": {
+            "zh": "谁也不知道相遇时太阳转到了银河系的哪一边：在那以前它还要转大约二十圈。这里挑了一个能看清两个星系的位置。2012 年的模拟里，太阳有 85% 的机会比现在离中心更远，但没有一次被彻底甩出去。撞击本身伤不到太阳系，真正麻烦的是太阳越来越亮：十亿年后海洋就开始蒸发了。",
+            "en": "Nobody knows on which side of the Milky Way the Sun will be when they meet, because it goes round about twenty times before that. The place chosen here gives a good view of both galaxies. In the 2012 simulations the Sun ended up farther out than today in 85% of cases, and it was never lost completely. The collision itself does not harm the Solar System. The trouble is the brightening Sun: the oceans start to evaporate in about a billion years."
+          }
+        },
+        {
+          "label": {
+            "zh": "课堂讨论",
+            "en": "For the classroom"
+          },
+          "body": {
+            "zh": "1. 星系会相撞，恒星却几乎不相撞，为什么？ 2. 仙女座越来越近，为什么看上去变大了，却没有变亮？ 3. 同一批数据，两组人得到相反的结论。要判断谁对，还需要什么？",
+            "en": "1. Galaxies collide, yet their stars almost never do. Why? 2. As Andromeda comes closer it looks larger but not brighter. Why? 3. Two teams draw opposite conclusions from the same data. What would it take to decide?"
+          }
+        }
+      ],
+      "sources": [
+        {
+          "label": {
+            "zh": "Sawala 等（2025）— 银河系和仙女座不一定会撞",
+            "en": "Sawala et al. (2025) — No certainty of a Milky Way–Andromeda collision"
+          },
+          "url": "https://doi.org/10.1038/s41550-025-02563-1",
+          "note": {
+            "zh": "算轨道的方法、各星系的质量和误差来自这篇。用它的数据，我们算出 54% 会合并，和论文一样。",
+            "en": "The method for the paths, the masses and their errors come from here. With its inputs we get mergers in 54% of runs, as the paper does."
+          }
+        },
+        {
+          "label": {
+            "zh": "Wu 等（2026）— 用盖亚第四批数据重量仙女座的速度",
+            "en": "Wu et al. (2026) — Andromeda’s motion from Gaia DR4"
+          },
+          "url": "https://arxiv.org/abs/2612.10982",
+          "note": {
+            "zh": "甲组：横向每秒 19.4 ± 7.8 公里，94.3% 会合并，多半在 51 亿年后。",
+            "en": "Team A: 19.4 ± 7.8 km/s sideways, 94.3% of runs merge, typically in 5.1 billion years."
+          }
+        },
+        {
+          "label": {
+            "zh": "盖亚合作组（2026）— 第四批数据里的仙女座",
+            "en": "Gaia Collaboration (2026) — Andromeda in Gaia DR4"
+          },
+          "url": "https://arxiv.org/abs/2612.04025",
+          "note": {
+            "zh": "乙组的自行来自这篇。",
+            "en": "The proper motion behind team B."
+          }
+        },
+        {
+          "label": {
+            "zh": "Sawala 等（2026）— 按乙组的数字，横向每秒 181 公里",
+            "en": "Sawala et al. (2026) — 181 km/s from team B’s numbers"
+          },
+          "url": "https://arxiv.org/abs/2612.07969"
+        },
+        {
+          "label": {
+            "zh": "Häkkinen 等（2026）— 真正的速度仍未定论",
+            "en": "Häkkinen et al. (2026) — The true value remains unresolved"
+          },
+          "url": "https://arxiv.org/abs/2612.24092"
+        },
+        {
+          "label": {
+            "zh": "van der Marel 等（2012）— 哈勃的测量和三个星系的未来",
+            "en": "van der Marel et al. (2012) — Hubble’s measurement and the future of three galaxies"
+          },
+          "url": "https://arxiv.org/abs/1205.6865",
+          "note": {
+            "zh": "仙女座盘面的朝向、太阳会被甩到更外面的机会（85%）来自这篇。",
+            "en": "The tilt of Andromeda’s disc and the 85% chance that the Sun ends up farther out come from here."
+          }
+        },
+        {
+          "label": {
+            "zh": "Cox 与 Loeb（2008）— 银河仙女星系",
+            "en": "Cox & Loeb (2008) — The collision that makes Milkomeda"
           },
           "url": "https://arxiv.org/abs/0705.1170"
         },
         {
           "label": {
-            "zh": "Sawala et al. 2025 — 银河系和仙女座不一定相撞（约一半机会）",
-            "en": "Sawala et al. 2025 — No certainty of a Milky Way–Andromeda collision"
+            "zh": "NASA（2012）— 未来的夜空系列图",
+            "en": "NASA (2012) — The future night sky, as a series of pictures"
           },
-          "url": "https://www.nature.com/articles/s41550-025-02563-1"
+          "url": "https://science.nasa.gov/missions/hubble/nasas-hubble-shows-milky-way-is-destined-for-head-on-collision/",
+          "note": {
+            "zh": "抬头看的几个时刻参考了它，画面是我们自己算的。",
+            "en": "A guide for the moments in the view from the ground. The pictures here are our own."
+          }
         },
         {
           "label": {
-            "zh": "Wu et al. 2026（预印本）— 用 Gaia DR4 重算：100 亿年内并合的机会约 94%",
-            "en": "Wu et al. 2026 (preprint) — Gaia DR4 motions: about 94% within 10 billion years"
+            "zh": "Schröder 与 Smith（2008）— 太阳和地球的遥远未来",
+            "en": "Schröder & Smith (2008) — Distant future of the Sun and Earth"
           },
-          "url": "https://arxiv.org/abs/2612.10982"
+          "url": "https://arxiv.org/abs/0801.4031",
+          "note": {
+            "zh": "太阳十亿年亮一成，75.9 亿年后胀到最大，吞掉地球。",
+            "en": "The Sun brightens by a tenth in a billion years, and swallows the Earth 7.59 billion years from now."
+          }
+        },
+        {
+          "label": {
+            "zh": "ESA/Hubble — 双鼠、触须、NGC 1316 和仙女座的照片（CC BY 4.0）",
+            "en": "ESA/Hubble — Photos of the Mice, the Antennae, NGC 1316 and Andromeda (CC BY 4.0)"
+          },
+          "url": "https://esahubble.org/images/heic0615a/"
+        },
+        {
+          "label": {
+            "zh": "ESO / S. Brunier — 银河全景照片（CC BY 4.0）",
+            "en": "ESO / S. Brunier — Panorama of the Milky Way (CC BY 4.0)"
+          },
+          "url": "https://www.eso.org/public/images/eso0932a/",
+          "note": {
+            "zh": "相撞以前天上的银河，亮星已经去掉。",
+            "en": "The band overhead before the collision, with bright stars removed."
+          }
         }
       ],
       "provenance": {
@@ -1539,191 +1581,70 @@
     },
     "moon-voyage": {
       "question": {
-        "zh": "将近三千吨的火箭飞去月球，最后回来的有多少？",
-        "en": "A rocket of almost 3,000 tonnes left for the Moon. How much came back?"
+        "zh": "去月球要几天？",
+        "en": "How many days does it take to reach the Moon?"
       },
       "hook": {
-        "zh": "跟着阿波罗 11 号走一趟：看五台发动机点着，看烧空的一级被扔掉，看地球越来越小，绕到月亮背后刹车，再听着当年的录音落下去。然后换你来：最后几百米，自己控制推力和方向，躲开大坑。最后把土星五号按真实大小拆开，看每一截有多少是燃料。",
-        "en": "Go along with Apollo 11. Watch five engines light, the empty first stage fall away and the Earth shrink behind you, brake behind the Moon, then go down to the surface with the original voices in your ears. After that it is your turn: fly the last few hundred metres and keep clear of the big crater. Then take the Saturn V apart at true scale and see how much of each piece is fuel."
+        "zh": "约一百秒，走过阿波罗量级的四天旅程。沿同一条时间轴观察升空、停泊、转移点火、滑行与绕月制动，暂停或拖动回看每一段。地球、月球及间距同比例，飞船默认放大。",
+        "en": "Follow an Apollo-scale, four-day journey in about 100 seconds. One reversible timeline connects launch, parking orbit, injection, coast and lunar braking. Earth, Moon and their separation share one scale; the spacecraft is enlarged by default."
       },
       "payoff": {
-        "zh": "起飞前将近三千吨，九成多是燃料。烧完一截就扔掉一截，不然推不动剩下的。最后落回太平洋的只有顶上那个小锥子，不到五吨，还不到起飞时的千分之二。",
-        "en": "Almost 3,000 tonnes stood on the pad, and more than nine tenths of that was fuel. Each piece was dropped as soon as it was empty, or the rest could never have been pushed along. Only the small cone at the top came back to the Pacific: under five tonnes, less than two thousandths of the start."
+        "zh": "奔月靠改变轨道：先横向加速绕地，再点火进入转移轨道；大部分航程发动机关机，接近月球后还要制动才能留下。第四天抵达的是月球轨道，并非登陆。",
+        "en": "Going to the Moon means changing orbits: accelerate sideways, inject onto a transfer, coast with engines off, then brake to stay. Day four brings arrival in lunar orbit, not a landing."
       },
       "topicLabel": {
         "zh": "载人航天",
         "en": "human spaceflight"
       },
       "evidence": "compiled",
-      "fieldNotes": [
-        {
-          "label": {
-            "zh": "哪些是真的，哪些是示意",
-            "en": "What is real, what is illustrative"
-          },
-          "body": {
-            "zh": "时刻、重量、高度和速度来自 NASA 的任务记录。去月球的那段路，是按地球、月球和太阳的引力算出来的，所以地球变小、月亮变大的样子都是真的。落点两公里内是月球轨道器量出来的地形，小坑和石头是撒上去的。火、烟、冰和尘土是画的，真实的落月灰更大，几乎看不清地面。云不是 1969 年那天的云。录音是当年的，其中一些停顿被影片剪短了。",
-            "en": "Times, weights, heights and speeds come from NASA’s records of the flight. The coast to the Moon is worked out from the pull of the Earth, Moon and Sun, so the Earth shrinks and the Moon grows just as they did. The ground within two kilometres of the landing place was measured from lunar orbit; small craters and boulders are scattered on top. Fire, smoke, ice and dust are drawn, and the real dust was thick enough to hide the ground. The clouds are not those of that day in 1969. The voices are original, with some pauses cut short by the film they come from."
-          }
-        },
-        {
-          "label": {
-            "zh": "为什么非扔不可",
-            "en": "Why it all had to go"
-          },
-          "body": {
-            "zh": "火箭往前飞，靠的是把燃料往后喷。想飞得更快，就得多带燃料；多带的燃料自己也有重量，又要更多燃料来推它。烧空的箱子和发动机留着，每一步都得白白推着它走。所以分成几级，烧完一级扔一级，剩下的越来越轻，同样的推力能推得越来越快。",
-            "en": "A rocket moves by throwing fuel out behind it. To go faster it must carry more, but that extra fuel has weight too, and needs yet more fuel to push it. Empty tanks and engines would have to be pushed along for nothing. So the rocket is built in stages, and each is dropped once it is empty. What remains is lighter, and the same push makes it go faster."
-          }
-        },
-        {
-          "label": {
-            "zh": "离燃料用完还有多久",
-            "en": "How close was it?"
-          },
-          "body": {
-            "zh": "电脑正把登月舱往一个一百八十米宽、满是石头的坑里送，阿姆斯特朗接手后平着飞过去，多飞了一段才找到平地。录音里的「60 秒」，是说离必须决定「落还是走」只剩 60 秒。落地后算下来，油箱里还够悬停大约 45 秒。",
-            "en": "The computer was heading for a crater 180 metres wide and full of boulders. Armstrong levelled off, flew past it and needed extra time to find smooth ground. The “60 seconds” you hear means 60 seconds until he would have to land or leave. Afterwards the tanks turned out to hold enough for about 45 seconds of hovering."
-          }
-        },
-        {
-          "label": {
-            "zh": "课堂讨论",
-            "en": "For the classroom"
-          },
-          "body": {
-            "zh": "1. 如果第一级烧完不扔，后面会怎样？ 2. 为什么登月舱不用流线型，而返回舱要做成锥子？ 3. 飞船去月球要三天，为什么大部分时间不用开发动机？",
-            "en": "1. What would happen later if the first stage were kept after it ran dry? 2. Why does the lander need no smooth shape, while the capsule is a cone? 3. The trip takes three days. Why can the engine stay off for most of it?"
-          }
-        }
-      ],
+      "fieldNotes": [],
       "sources": [
         {
           "label": {
-            "zh": "NASA — 阿波罗 11 号任务报告（1969）",
-            "en": "NASA — Apollo 11 Mission Report (1969)"
+            "zh": "地球昼面图：NASA「Blue Marble」（2002）",
+            "en": "Day side of Earth: NASA Blue Marble (2002)"
           },
-          "url": "https://www.nasa.gov/wp-content/uploads/static/apollo50th/pdf/A11_MissionReport.pdf",
+          "url": "https://science.nasa.gov/earth/earth-observatory/the-blue-marble-true-color-global-imagery-at-1km-resolution/",
           "note": {
-            "zh": "去月球的起点和终点、下降时的高度和速度。",
-            "en": "Start and end of the coast to the Moon, heights and speeds of the descent."
+            "zh": "Reto Stöckli、Robert Simmon 制作，NASA 戈达德航天中心。NASA 影像，注明来源即可使用。",
+            "en": "By Reto Stöckli and Robert Simmon, NASA Goddard. NASA imagery, free to use with credit."
           }
         },
         {
           "label": {
-            "zh": "NASA — 阿波罗数字手册（SP-4029）",
-            "en": "NASA — Apollo by the Numbers (SP-4029)"
+            "zh": "夜晚灯光图：NASA「Black Marble」（2016）",
+            "en": "Night lights: NASA Black Marble (2016)"
           },
-          "url": "https://www.nasa.gov/wp-content/uploads/2023/04/sp-4029.pdf",
+          "url": "https://science.nasa.gov/earth/earth-observatory/night-light-maps-open-up-new-applications-90008/",
           "note": {
-            "zh": "每一级的重量、燃料，每次点火的时刻。",
-            "en": "Weights and fuel of every stage, and the time of every burn."
+            "zh": "Joshua Stevens 制作，数据来自 Suomi NPP 卫星，由戈达德航天中心 Miguel Román 提供。NASA 影像，注明来源即可使用。",
+            "en": "By Joshua Stevens, NASA Earth Observatory, using Suomi NPP data from Miguel Román, NASA Goddard. NASA imagery, free to use with credit."
           }
         },
         {
           "label": {
-            "zh": "阿波罗月面日志 — 第一次落月",
-            "en": "Apollo Lunar Surface Journal — The First Lunar Landing"
-          },
-          "url": "https://apollojournals.org/alsj/a11/a11.landing.html",
-          "note": {
-            "zh": "落月时每一句对话。",
-            "en": "Every word spoken during the landing."
-          }
-        },
-        {
-          "label": {
-            "zh": "NASA — 登月舱的腿（TN D-6850）",
-            "en": "NASA — Lunar module landing gear (TN D-6850)"
-          },
-          "url": "https://ntrs.nasa.gov/citations/19720018253",
-          "note": {
-            "zh": "落多重、多斜会翻。",
-            "en": "How hard and how steep a landing the legs could take."
-          }
-        },
-        {
-          "label": {
-            "zh": "LROC — 落点的地形",
-            "en": "LROC — Terrain of the landing site"
-          },
-          "url": "https://data.lroc.im-ldi.com/lroc/view_rdr/NAC_DTM_APOLLO11",
-          "note": {
-            "zh": "NASA 月球勘测轨道器拍的，每 2 米一个高度。NASA/GSFC/亚利桑那州立大学。",
-            "en": "From NASA’s Lunar Reconnaissance Orbiter, one height every 2 metres. NASA/GSFC/Arizona State University."
-          }
-        },
-        {
-          "label": {
-            "zh": "Barker 等（2016）— 月球全图地形 SLDEM2015",
-            "en": "Barker et al. (2016) — SLDEM2015 lunar terrain"
-          },
-          "url": "https://doi.org/10.1016/j.icarus.2015.07.039"
-        },
-        {
-          "label": {
-            "zh": "LROC 广角相机 — 月面拼图",
-            "en": "LROC wide-angle camera — Mosaic of the Moon"
-          },
-          "url": "https://astrogeology.usgs.gov/search/map/moon_lro_lroc_wac_global_morphology_mosaic_100m"
-        },
-        {
-          "label": {
-            "zh": "NASA — CGI Moon Kit",
-            "en": "NASA — CGI Moon Kit"
+            "zh": "月面图和月面起伏：NASA「CGI Moon Kit」",
+            "en": "Moon map and relief: NASA CGI Moon Kit"
           },
           "url": "https://science.nasa.gov/svs/cgi-moon-kit/",
           "note": {
-            "zh": "整个月球的颜色和起伏。",
-            "en": "Colour and relief of the whole Moon."
+            "zh": "来自月球勘测轨道飞行器的相机和激光高度计。Ernie Wright（USRA）制作，数据来自 LROC 和 LOLA 团队。NASA 影像，注明来源即可使用。这里加深了颜色和对比。",
+            "en": "From the camera and laser altimeter of the Lunar Reconnaissance Orbiter. By Ernie Wright (USRA), NASA Scientific Visualization Studio, using data from the LROC and LOLA teams. NASA imagery, free to use with credit. Colour and contrast are deepened here."
           }
         },
         {
           "label": {
-            "zh": "NASA — 蓝色弹珠：地球的地面和云",
-            "en": "NASA — Blue Marble: ground and clouds of the Earth"
+            "zh": "NASA — Apollo 11 任务概览",
+            "en": "NASA — Apollo 11 Mission Overview"
           },
-          "url": "https://science.nasa.gov/earth/earth-observatory/the-blue-marble-true-color-global-imagery-at-1km-resolution/"
+          "url": "https://www.nasa.gov/history/apollo-11-mission-overview/"
         },
         {
           "label": {
-            "zh": "NASA Worldview — 佛罗里达和加那利群岛",
-            "en": "NASA Worldview — Florida and the Canary Islands"
+            "zh": "模型边界：阿波罗量级的示意旅程，非 Apollo 11 精确重建。圆月轨道、共面运动；上升与点火段为运动学插值，地心椭圆和月心双曲线平滑拼接，并非三体积分。忽略自转与对接，登月舱未建模；飞船、轨迹宽度和月面起伏放大，时间非均匀压缩。",
+            "en": "Model limits: an Apollo-scale illustration, not an exact Apollo 11 reconstruction. Circular lunar orbit and coplanar motion; scripted ascent and burn interpolation, with blended Earth-centered ellipses and lunar hyperbolas, not three-body integration. Earth rotation and docking omitted; lunar module not modeled. Craft, line width and lunar relief exaggerated; time compressed nonuniformly."
           },
-          "url": "https://worldview.earthdata.nasa.gov/",
-          "note": {
-            "zh": "Terra 卫星，2019 年 7 月 16 日，起飞五十年后的同一天。",
-            "en": "Terra satellite, 16 July 2019, fifty years to the day after the launch."
-          }
-        },
-        {
-          "label": {
-            "zh": "NASA 3D Resources — 登月舱模型",
-            "en": "NASA 3D Resources — Lunar module"
-          },
-          "url": "https://science.nasa.gov/3d-resources/apollo-lunar-module/",
-          "note": {
-            "zh": "Michael D. Carbajal 制作，这里减了面、重新上了色。",
-            "en": "By Michael D. Carbajal. Simplified and repainted here."
-          }
-        },
-        {
-          "label": {
-            "zh": "NASA 影片 HQ-194 — 鹰着陆了（1969）",
-            "en": "NASA film HQ-194 — The Eagle Has Landed (1969)"
-          },
-          "url": "https://images.nasa.gov/details/KSC-19690716-MH-NAS01-0001-The_Flight_of_Apollo_11_The_Eagle_Has_Landed_HS_from_Film_JSC-DVC_1928",
-          "note": {
-            "zh": "落月的录音取自这里。",
-            "en": "The voices of the landing come from this film."
-          }
-        },
-        {
-          "label": {
-            "zh": "美国国家航空航天博物馆 — 返回舱「哥伦比亚」",
-            "en": "National Air and Space Museum — Command Module Columbia"
-          },
-          "url": "https://airandspace.si.edu/collection-objects/command-module-apollo-11/nasm_A19700102000"
+          "url": "https://www.nasa.gov/wp-content/uploads/static/apollo50th/pdf/A11_MissionReport.pdf"
         }
       ],
       "provenance": {
@@ -3262,8 +3183,8 @@
         "en": "How much of a cow ends up as meat?"
       },
       "hook": {
-        "zh": "一头 600 kg 的牛站在你面前。拖两刀：先去掉皮、头、蹄、内脏，再剔掉骨头和肥油，看最后剩下多少肉。",
-        "en": "A 600 kg cow stands in front of you. Make two cuts: hide, head, feet and organs, then bone and fat. See how much meat is left."
+        "zh": "600 个方块拼成一头 600 kg 的牛。先猜，再拖两刀：去掉皮、头、蹄、内脏，再剔掉骨头和肥油，看最后剩下多少肉。",
+        "en": "A 600 kg cow made of 600 blocks. Guess first, then make two cuts: hide, head, feet and organs, then bone and fat. See how much meat is left."
       },
       "payoff": {
         "zh": "一头牛，不到一半能变成肉：600 kg 的牛约切出 244 kg 肉。最贵的脖仁，一头牛只有约 0.5–1 kg。",
@@ -3281,8 +3202,8 @@
             "en": "Which cow"
           },
           "body": {
-            "zh": "出肉的比例来自美国的一头育肥阉牛，照片是另一头：一头短角公牛。潮汕常用的本地黄牛个头更小，屠宰率也更低，所以真实比例会更少一些。各部位占比是带骨的胴体比例。盘子插画由 AI 生成，是示意，不是照片。",
-            "en": "The yield shares come from a US feedlot steer; the photo is a different animal, a Shorthorn bull. The local yellow cattle common in Chaoshan are smaller and dress out lower, so the real share is somewhat less. Primal shares are of the bone-in carcass. The plate illustrations are AI-generated, not photographs."
+            "zh": "比例来自美国的一头育肥阉牛。潮汕常用的本地黄牛个头更小，屠宰率也更低，所以真实比例会更少一些。各部位占比是带骨的胴体比例。盘子插画由 AI 生成，是示意，不是照片。",
+            "en": "The shares come from a US feedlot steer. The local yellow cattle common in Chaoshan are smaller and dress out lower, so the real share is somewhat less. Primal shares are of the bone-in carcass. The plate illustrations are AI-generated, not photographs."
           }
         }
       ],
@@ -3329,17 +3250,6 @@
           "note": {
             "zh": "口感秒数不是安全线，吃之前要熟透。",
             "en": "Texture timings are not a safety line; cook meat through."
-          }
-        },
-        {
-          "label": {
-            "zh": "照片：短角牛，H. A. Strohmeyer 摄，约 1920 年代（公有领域）",
-            "en": "Photo: Shorthorn bull by H. A. Strohmeyer, about 1920s (public domain)"
-          },
-          "url": "https://commons.wikimedia.org/wiki/File:Shorthorn_Bull_(22803759305).jpg",
-          "note": {
-            "zh": "去掉了背景，调亮了颜色。这头牛的真实体重没有记录，600 kg 是用来算账的数字。",
-            "en": "Background removed and colours lifted. Its real weight is not recorded; 600 kg is the figure used for the arithmetic."
           }
         }
       ],
@@ -3707,260 +3617,6 @@
         "sourceUrl": "https://github.com/ashemag/human-atlas"
       }
     },
-    "immune-battle": {
-      "question": {
-        "zh": "没得过的流感，身体怎么认得出来？",
-        "en": "How does your body recognise a flu it has never met?"
-      },
-      "hook": {
-        "zh": "拿着一小块流感病毒，在挤满 T 细胞的淋巴结里一个个去碰，直到碰见认得它的那一个，再看它一个变两个、两个变四个，挤满整个画面。还能看白细胞从血管缝里挤出去，看 T 细胞贴一下就让染病的细胞自己散掉，看抗体粘满病毒，再按天拖着走完一场流感。",
-        "en": "Carry a piece of flu virus through a lymph node packed with T cells and touch them one by one until you meet the one that knows it. Then watch it become two, four and more until it fills the picture. You can also follow a white blood cell squeezing out of a vessel, see a T cell make an infected cell fall apart with a single touch, cover a virus in antibodies, and drag through a whole flu day by day."
-      },
-      "payoff": {
-        "zh": "认得它的细胞早就在你身体里，形状是随机拼出来的，几万到上百万个里才有一个。难的是先找到它，再让它变成一支军队，这要花大约一个星期。发烧和酸痛大多是身体自己拉的警报。得过一次或打过疫苗，留下的细胞能让下一次快好几天。病毒和受体由测出来的蛋白质结构拼成；十四天的曲线是按论文里的速度算的简单模型，颜色是示意。",
-        "en": "The cells that know it were in your body all along. Their shapes are put together at random, and only one in many thousands, or even a million, fits. The hard part is finding that cell and turning it into an army, which takes about a week. Most of the fever and aching is the alarm your own body raises. After one flu, or a vaccine, the cells that stay behind make the next time days quicker. The virus and the receptors are put together from measured protein structures. The fourteen-day curves come from a simple model that uses published rates, and the colours are illustrative."
-      },
-      "topicLabel": {
-        "zh": "免疫",
-        "en": "Immunity"
-      },
-      "evidence": "modeled",
-      "fieldNotes": [
-        {
-          "label": {
-            "zh": "哪些是真的，哪些是示意",
-            "en": "What is real, what is illustrative"
-          },
-          "body": {
-            "zh": "细胞的大小、T 细胞表面的小突起、白细胞滚动的快慢、病毒的大小和尖刺的数目都按论文来。它们本来没有这些颜色：金色是认得流感的 T 细胞，绿色是流感病毒和它的碎片，浅蓝是抗体。淋巴结里真的更挤，这里留出空隙，才看得见中间。气道里的病毒画大了约四倍，树突状细胞手臂上的碎片画大了更多，真实的碎片只有几纳米。",
-            "en": "Cell sizes, the tiny fingers on a T cell, the rolling speed, the size of the virus and the number of its spikes follow published papers. The colours are added. Gold marks T cells that know the flu, green marks the virus and its pieces, and pale blue marks antibodies. A real lymph node is packed tighter; space is left here so you can see the middle. Virus in the airway is drawn about four times too large, and the pieces on the dendritic cell far more, since the real ones are only a few nanometres long."
-          }
-        },
-        {
-          "label": {
-            "zh": "时间快了多少",
-            "en": "How time is sped up"
-          },
-          "body": {
-            "zh": "白细胞滚动是真实速度，挤过血管壁快进约 45 倍，红细胞画得比真的慢。淋巴结里，一次接触真的约 3 分钟，这里只有 1 秒。你碰一百来个就能遇到，是特意安排的。T 细胞贴住染病细胞真的要几分钟到几十分钟，细胞散掉要更久。",
-            "en": "Rolling is shown at real speed and the squeeze through the wall about 45 times faster. Red cells are slower than in life. In the lymph node a contact takes about 3 minutes in life and 1 second here. Meeting the right cell after a hundred or so touches is arranged for you. A killer T cell really holds on for minutes to tens of minutes, and its target takes longer still to fall apart."
-          }
-        },
-        {
-          "label": {
-            "zh": "十四天的曲线怎么来的",
-            "en": "Where the fourteen days come from"
-          },
-          "body": {
-            "zh": "一个小模型每天算一遍：健康的细胞、关上门的细胞、刚被感染的、正在造病毒的、病毒和警报。速度取自论文，其中一部分来自小鼠；传染的快慢和警报的强弱是调出来的，好让病毒在第 2 天最多、第 2 到 3 天最难受，和志愿者身上量到的一样。T 细胞和抗体的曲线是按论文画的，不是算出来的。每个人差别很大，有些人根本没有症状。它不能用来判断你自己的病情。",
-            "en": "A small model follows healthy cells, cells with their doors shut, newly infected cells, cells making virus, the virus itself and the alarm. Its rates come from papers, some of them on mice. How easily the virus spreads and how loud the alarm is were tuned so that virus peaks on day 2 and people feel worst on days 2 to 3, as measured in volunteers. The curves for T cells and antibodies are drawn from papers rather than computed. People differ widely, and some feel nothing at all. It cannot tell you anything about your own illness."
-          }
-        }
-      ],
-      "sources": [
-        {
-          "label": {
-            "zh": "Alanio 等，2010：没遇到过病毒的人，体内有多少认得它的 T 细胞",
-            "en": "Alanio et al., 2010: how many naive human T cells know a given target"
-          },
-          "url": "https://doi.org/10.1182/blood-2009-10-251124",
-          "note": {
-            "zh": "六种目标，每种约 7,700 到 170 万个 CD8 T 细胞里有一个认得。没有量流感，这里借用它的范围。",
-            "en": "For six targets, about one CD8 T cell in 7,700 to one in 1.7 million fits. Flu was not among them; the range is borrowed here."
-          }
-        },
-        {
-          "label": {
-            "zh": "Miller 等，2004：T 细胞怎样碰到树突状细胞",
-            "en": "Miller et al., 2004: how T cells meet dendritic cells"
-          },
-          "url": "https://doi.org/10.1073/pnas.0306407101",
-          "note": {
-            "zh": "小鼠淋巴结里，每次接触约 3 分钟，多在手臂上；一个树突状细胞一小时最多碰到约 5000 个。",
-            "en": "In mouse lymph nodes a contact lasts about 3 minutes, mostly on the arms, and one dendritic cell meets up to about 5000 T cells an hour."
-          }
-        },
-        {
-          "label": {
-            "zh": "Zhang、Bevan，2011：CD8 T 细胞对付感染的一生",
-            "en": "Zhang & Bevan, 2011: CD8 T cells during infection"
-          },
-          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC3303224/",
-          "note": {
-            "zh": "一个星期里最多分裂约 19 次，数目变成约 50 万倍。",
-            "en": "Up to about 19 divisions within a week, a roughly 500,000-fold increase."
-          }
-        },
-        {
-          "label": {
-            "zh": "Halle 等，2016：在活体里数杀伤性 T 细胞的战绩",
-            "en": "Halle et al., 2016: counting kills by T cells in living tissue"
-          },
-          "url": "https://doi.org/10.1016/j.immuni.2016.01.010",
-          "note": {
-            "zh": "小鼠身上，一个 T 细胞一天解决 2 到 16 个被感染的细胞，常常要几个一起上。",
-            "en": "In mice, one T cell kills 2 to 16 infected cells a day, and often several have to cooperate."
-          }
-        },
-        {
-          "label": {
-            "zh": "Ritter 等，2015：T 细胞贴住目标之后的几分钟",
-            "en": "Ritter et al., 2015: the minutes after a T cell meets its target"
-          },
-          "url": "https://doi.org/10.1016/j.immuni.2015.04.013",
-          "note": {
-            "zh": "在显微镜下，贴上约 6 分钟，杀伤用的颗粒就送到了接触的地方。",
-            "en": "Under the microscope, the killing granules reach the point of contact about 6 minutes after touch."
-          }
-        },
-        {
-          "label": {
-            "zh": "Woodfin 等，2011：中性粒细胞穿过血管壁",
-            "en": "Woodfin et al., 2011: neutrophils crossing the vessel wall"
-          },
-          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC3145149/",
-          "note": {
-            "zh": "小鼠小静脉里，穿过去平均约 6 分钟，大多从细胞之间的缝走。",
-            "en": "In mouse venules a crossing takes about 6 minutes on average, mostly through the gaps between cells."
-          }
-        },
-        {
-          "label": {
-            "zh": "Kunkel、Ley，1996：白细胞滚动的快慢",
-            "en": "Kunkel & Ley, 1996: how fast leukocytes roll"
-          },
-          "url": "https://doi.org/10.1161/01.res.79.6.1196",
-          "note": {
-            "zh": "发炎的小静脉里每秒 3 到 7 微米。",
-            "en": "3 to 7 micrometres per second in inflamed venules."
-          }
-        },
-        {
-          "label": {
-            "zh": "Carrat 等，2008：志愿者感染流感后的每一天",
-            "en": "Carrat et al., 2008: flu in volunteers, day by day"
-          },
-          "url": "https://doi.org/10.1093/aje/kwm375",
-          "note": {
-            "zh": "病毒在第 2 天最多，平均排出 4.8 天；症状在第 2 到 3 天最重；约三分之一的人没有症状。",
-            "en": "Virus peaks on day 2 and is shed for 4.8 days on average. Symptoms are worst on days 2 to 3, and about a third of people have none."
-          }
-        },
-        {
-          "label": {
-            "zh": "Baccam 等，2006：人体里流感的快慢",
-            "en": "Baccam et al., 2006: the pace of influenza in humans"
-          },
-          "url": "https://doi.org/10.1128/JVI.01623-05",
-          "note": {
-            "zh": "细胞被感染后约 6 小时开始放出新病毒；十四天模型的基本写法。",
-            "en": "Cells begin to release virus about 6 hours after infection. The fourteen-day model starts from this one."
-          }
-        },
-        {
-          "label": {
-            "zh": "Miao 等，2010：T 细胞和抗体各出多少力",
-            "en": "Miao et al., 2010: what T cells and antibodies each contribute"
-          },
-          "url": "https://doi.org/10.1128/JVI.00266-10",
-          "note": {
-            "zh": "小鼠身上，染病细胞和病毒消失的快慢，以及抗体从什么时候出现。",
-            "en": "How fast infected cells and virus disappear in mice, and when antibodies show up."
-          }
-        },
-        {
-          "label": {
-            "zh": "Saenz 等，2010：周围的细胞怎样先关上门",
-            "en": "Saenz et al., 2010: how neighbouring cells shut the door"
-          },
-          "url": "https://doi.org/10.1128/JVI.02078-09",
-          "note": {
-            "zh": "干扰素让没感染的细胞暂时挡住病毒。",
-            "en": "Interferon lets healthy cells keep the virus out for a while."
-          }
-        },
-        {
-          "label": {
-            "zh": "Eccles，2005：感冒和流感的症状从哪里来",
-            "en": "Eccles, 2005: where cold and flu symptoms come from"
-          },
-          "url": "https://doi.org/10.1016/S1473-3099(05)70270-X",
-          "note": {
-            "zh": "发烧和肌肉酸痛主要由身体放出的细胞因子引起。",
-            "en": "Fever and muscle aches come mainly from cytokines released by the body."
-          }
-        },
-        {
-          "label": {
-            "zh": "Miller 等，2008：打完疫苗后的 T 细胞",
-            "en": "Miller et al., 2008: human T cells after vaccination"
-          },
-          "url": "https://doi.org/10.1016/j.immuni.2008.02.020",
-          "note": {
-            "zh": "打仗的 T 细胞九成以上会消失，留下的成为记忆细胞。",
-            "en": "More than 90 % of the effector cells vanish, and those left become memory cells."
-          }
-        },
-        {
-          "label": {
-            "zh": "Flynn 等，1998：第二次遇到流感",
-            "en": "Flynn et al., 1998: meeting influenza a second time"
-          },
-          "url": "https://doi.org/10.1016/S1074-7613(00)80573-7",
-          "note": {
-            "zh": "小鼠身上，记得它的 T 细胞让病毒早 2 到 3 天下降。",
-            "en": "In mice, T cells with a memory bring the virus down 2 to 3 days earlier."
-          }
-        },
-        {
-          "label": {
-            "zh": "Carson 等，1985：感冒以后，绒毛多久长好",
-            "en": "Carson et al., 1985: how long cilia take to recover"
-          },
-          "url": "https://doi.org/10.1056/NEJM198502213120802",
-          "note": {
-            "zh": "儿童鼻腔里，2 到 10 周恢复正常。",
-            "en": "In the noses of children they are back to normal after 2 to 10 weeks."
-          }
-        },
-        {
-          "label": {
-            "zh": "Harris 等，2006：流感病毒的三维样子",
-            "en": "Harris et al., 2006: influenza virus in three dimensions"
-          },
-          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC1748186/",
-          "note": {
-            "zh": "球形病毒宽 84 到 170 纳米，平均 120；数过的两颗各有 290 和 301 根绿色尖刺、38 和 50 根红色尖刺。",
-            "en": "Round virions are 84 to 170 nm wide, 120 on average. Two that were counted in full carried 290 and 301 haemagglutinins, and 38 and 50 neuraminidases."
-          }
-        },
-        {
-          "label": {
-            "zh": "蛋白质数据库：病毒的尖刺和抗体",
-            "en": "Protein Data Bank: virus spikes and antibody"
-          },
-          "url": "https://www.rcsb.org/structure/4FQR",
-          "note": {
-            "zh": "血凝素连着抗体 C05（4FQR）、神经氨酸酶（4GZO）、完整的抗体（1HZH）。CC0。",
-            "en": "Haemagglutinin with the antibody C05 (4FQR), neuraminidase (4GZO) and a complete antibody (1HZH). CC0."
-          }
-        },
-        {
-          "label": {
-            "zh": "蛋白质数据库：T 细胞的探头",
-            "en": "Protein Data Bank: T cell receptors"
-          },
-          "url": "https://www.rcsb.org/structure/1OGA",
-          "note": {
-            "zh": "认流感碎片的受体（1OGA），整套受体（6JXR），以及认别的碎片的三种（1AO7、2BNR、3GSN）。CC0。",
-            "en": "The receptor that knows a piece of flu (1OGA), the whole receptor complex (6JXR), and three that know other pieces (1AO7, 2BNR and 3GSN). CC0."
-          }
-        }
-      ],
-      "provenance": {
-        "origin": "human-led"
-      }
-    },
     "pond-drop": {
       "question": {
         "zh": "一滴池塘水里，有什么在动？",
@@ -4043,17 +3699,6 @@
           "note": {
             "zh": "小轮的结构（6YKM），以及质子推着它只朝一个方向转。结构文件 CC0。",
             "en": "Structure of the small wheels (6YKM), and how protons turn them in one direction only. Structure file CC0."
-          }
-        },
-        {
-          "label": {
-            "zh": "Einenkel 等，2025：细菌鞭毛伸在外面的部分",
-            "en": "Einenkel et al., 2025: the part of the flagellum outside the cell"
-          },
-          "url": "https://doi.org/10.1038/s41564-025-02037-0",
-          "note": {
-            "zh": "挂钩怎样接上鞭毛丝：中间两圈接头蛋白，每圈 11 个（9GO6，沙门氏菌）。CC BY 4.0，结构文件 CC0。",
-            "en": "How the hook joins the filament, through two rings of eleven proteins each (9GO6, Salmonella). CC BY 4.0; structure file CC0."
           }
         },
         {
@@ -4230,108 +3875,6 @@
             "en": "Fourier series (Wikipedia)"
           },
           "url": "https://zh.wikipedia.org/wiki/傅里叶级数"
-        }
-      ],
-      "provenance": {
-        "origin": "ai-prototype"
-      }
-    },
-    "fourth-dimension": {
-      "question": {
-        "zh": "四维的东西来到我们屋里，会是什么样子？",
-        "en": "What would a four-dimensional thing look like in our room?"
-      },
-      "hook": {
-        "zh": "把一只球推过一张纸，纸上的小人只看见一个圆凭空变大、变小、消失。再把一只四维的球推过这间屋子，轮到你当小人。然后从锁死的保险柜里拿出一只鸭子，转一转四维方块的影子，把八个立方体折成一个四维方块。",
-        "en": "Push a ball through a sheet of paper, and the people drawn on it see a circle appear from nowhere, grow, shrink and vanish. Then push a four-dimensional ball through this room, and you are the one on the paper. Take a duck out of a locked safe, turn the shadow of a four-dimensional cube, and fold eight cubes into one."
-      },
-      "payoff": {
-        "zh": "你和纸上的小人之间，只差一个方向；四维和我们之间，也只差一个方向。所以我们看得见的只有切面和影子：切面会凭空出现、变形、消失，影子会里外翻转，而那个东西自己一直没变。锁好的柜子挡得住三个方向，挡不住第四个。",
-        "en": "Between you and the paper people there is just one direction, and between the fourth dimension and us there is just one more. So slices and shadows are all we get. Slices appear, change and vanish, shadows turn inside out, and the thing itself stays the same throughout. A locked safe is closed in three directions and wide open in the fourth."
-      },
-      "topicLabel": {
-        "zh": "几何",
-        "en": "geometry"
-      },
-      "evidence": "modeled",
-      "fieldNotes": [
-        {
-          "label": {
-            "zh": "哪些是算的，哪些是示意",
-            "en": "What is computed, what is illustrative"
-          },
-          "body": {
-            "zh": "四维方块的每个角都有四个坐标。切面、影子、折叠和转动，都从这四个坐标算出来。屋里的光也是照着真实尺寸算的。小人、纸上的画和保险柜是画的。四维的鸭子是示意：它在第四个方向上有 4.5 厘米厚，两头收圆，所以挪开时会缩小再消失。折叠和影子里看到的大小不一，是透视的缘故，和近大远小一样。",
-            "en": "Every corner of the four-dimensional cube has four coordinates, and the slices, shadows, folds and turns are all worked out from them. The light in the room is computed from real sizes too. The paper people, the drawing and the safe are made up. The four-dimensional duck is illustrative: it reaches 4.5 cm each way along the fourth direction and is rounded off, so it shrinks before it vanishes. Sizes look uneven in the shadows and folds because of perspective, just as near things look bigger."
-          }
-        },
-        {
-          "label": {
-            "zh": "第四维不是时间吗",
-            "en": "Isn’t the fourth dimension time?"
-          },
-          "body": {
-            "zh": "物理里常把时间和三维空间放在一起，叫四维时空。这里说的是另一回事：空间本身多出一个方向，和上下、左右、前后都垂直。它是数学上清清楚楚的东西，但没有证据说我们身边真有这样一个看不见的大方向。",
-            "en": "Physics often puts time together with three-dimensional space and calls it four-dimensional spacetime. This is something else: space itself with one more direction, at right angles to up and down, left and right, back and forth. It is perfectly clear as mathematics, but there is no evidence that a large hidden direction like this exists around us."
-          }
-        },
-        {
-          "label": {
-            "zh": "小人到底看见了什么",
-            "en": "What the paper people really see"
-          },
-          "body": {
-            "zh": "你从纸外面看，圆的里面一清二楚。小人在纸里面，只看得见圆的边，像我们只看得见球的表面。他们要绕着走一圈，才知道那是个圆。反过来想，四维的眼睛看我们，也会一眼看见皮肤里面。",
-            "en": "From off the sheet you see right inside the circle. The paper people are in the sheet and only see its rim, the way we only see the surface of a ball. They have to walk around it to know it is a circle. Turn that around, and a four-dimensional eye would see straight inside us."
-          }
-        },
-        {
-          "label": {
-            "zh": "课堂讨论",
-            "en": "For the classroom"
-          },
-          "body": {
-            "zh": "1. 把你的手慢慢按过纸面，小人会先看见什么？会以为来了几个东西？ 2. 立方体有 6 个面、12 条棱、8 个角。四维方块有几个？找找规律。 3. 小人怎样才能发现，那个圆其实是一只球？",
-            "en": "1. Push your hand slowly through the sheet. What do the paper people see first, and how many things do they think there are? 2. A cube has 6 faces, 12 edges and 8 corners. What about a four-dimensional cube? Look for the pattern. 3. How could the paper people find out that the circle is really a ball?"
-          }
-        }
-      ],
-      "sources": [
-        {
-          "label": {
-            "zh": "Abbott（1884）— 《平面国》",
-            "en": "Abbott (1884) — Flatland"
-          },
-          "url": "https://www.gutenberg.org/ebooks/201",
-          "note": {
-            "zh": "住在平面上的人看见一只球穿过去，这个想法出自这本小说。",
-            "en": "People who live in a plane watch a sphere pass through. The idea comes from this novel."
-          }
-        },
-        {
-          "label": {
-            "zh": "Wolfram MathWorld — 超立方体",
-            "en": "Wolfram MathWorld — Tesseract"
-          },
-          "url": "https://mathworld.wolfram.com/Tesseract.html",
-          "note": {
-            "zh": "8 个立方体、24 个正方形、32 条棱、16 个角，一共有 261 种展开方法。",
-            "en": "8 cubes, 24 squares, 32 edges, 16 corners, and 261 ways to unfold it."
-          }
-        },
-        {
-          "label": {
-            "zh": "Wikipedia — 达利《受难（超立方体）》，1954 年",
-            "en": "Wikipedia — Dalí, Crucifixion (Corpus Hypercubus), 1954"
-          },
-          "url": "https://en.wikipedia.org/wiki/Crucifixion_(Corpus_Hypercubus)"
-        },
-        {
-          "label": {
-            "zh": "Poly Haven — 椅子、猫、书、花盆、花瓶、鸭子和木纹（CC0）",
-            "en": "Poly Haven — Chair, cat, books, plant, vase, duck and wood (CC0)"
-          },
-          "url": "https://polyhaven.com/license"
         }
       ],
       "provenance": {
@@ -6068,17 +5611,6 @@
         }
       ],
       "sources": [
-        {
-          "label": {
-            "zh": "爱因斯坦、罗森《广义相对论中的粒子问题》（1935）",
-            "en": "Einstein and Rosen, “The Particle Problem in the General Theory of Relativity” (1935)"
-          },
-          "url": "https://doi.org/10.1103/PhysRev.48.73",
-          "note": {
-            "zh": "第一次从引力方程里写出连接两处空间的「桥」。",
-            "en": "The first “bridge” joining two sheets of space, written from the equations of gravity."
-          }
-        },
         {
           "label": {
             "zh": "NASA：黑洞吸积盘与引力透镜",
