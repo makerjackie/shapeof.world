@@ -1,0 +1,25 @@
+import type { WorldExperience } from '../../types'
+
+export default {
+  id: 'eye',
+  publication: 'making',
+  title: '近视，是眼睛哪里变了？',
+  poster: '/assets/posters/eye.webp',
+  posterMobile: '/assets/posters/mobile/eye.webp',
+  posterDesktop: '/assets/posters/desktop/eye.webp',
+  posterTitle: '近视，是眼睛哪里变了？',
+  posterHook: '钻进瞳孔，看见倒着的世界，再把眼球拉长一毫米。',
+  posterSource: '眼球按文献尺寸建模 · 模糊按公式算出',
+  posterPosition: '50% 50%',
+  question: '近视的人看远处，为什么是糊的？',
+  hook: '',
+  payoff: '',
+  topicLabel: '眼睛',
+  translations: { en: { title: 'What changes in a short-sighted eye?', posterTitle: 'What changes in a short-sighted eye?', posterHook: '', posterSource: '', question: '', hook: '', payoff: '', topicLabel: 'The eye' } },
+  primaryCategoryId: 'life-body', runtime: 'scene-3d', difficulty: 'intro', lane: 'structure', renderer: 'eye',
+  experiencePolicy: { entryMode: 'direct', shellMode: 'minimal' }, duration: 300, evidence: 'modeled', accent: '#ffb45e',
+  related: ['heartbeat', 'human-atlas'],
+  sources: [],
+  fieldNotes: [],
+  provenance: { origin: 'human-led' }, presentation: 'full-bleed', transferBudgetMb: 3, fallback: 'poster',
+} satisfies WorldExperience
