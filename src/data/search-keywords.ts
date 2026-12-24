@@ -41,6 +41,7 @@ export const worldKeywords: Readonly<Record<string, string>> = {
   'no-tibet': '青藏高原 喜马拉雅 西藏 季风 气候 沙漠 降水 雨带 江南 地理 高中地理 | Tibetan Plateau Himalaya monsoon climate desert rainfall geography China',
   'periodic-table': '化学 元素 周期表 原子 金属 矿物 初中化学 高中化学 | chemistry chemical elements atoms metals minerals',
   'phone-elements': '手机 金属 稀土 矿产 钴 锂 供应链 芯片 元素 | phone smartphone iPhone metals rare earth minerals cobalt lithium supply chain chip elements',
+  'power-grid': '电 发电 发电机 电磁感应 法拉第 磁铁 磁场 线圈 交流电 直流电 高压电 高压线 输电 电压 电流 电阻 焦耳定律 电子 插座 三峡 大坝 水电站 水轮机 电网 频率 物理 初中物理 高中物理 | electricity power generator electromagnetic induction Faraday magnet magnetic field coil alternating current AC DC high voltage transmission line resistance electron drift Three Gorges dam hydropower turbine power grid frequency mains physics',
   photon: '双缝 双缝实验 光子 量子 量子力学 干涉 衍射 单光子 概率 叠加 探测器 观察者 波粒二象性 条纹 费曼 | double slit photon quantum mechanics interference diffraction single photon probability superposition detector observer wave particle duality fringes Feynman',
   'pond-drop': '水 细胞 微生物 显微镜 草履虫 水熊虫 细菌 鞭毛 DNA 叶绿体 线粒体 光合作用 分子 单细胞生物 生物 初中生物 高中生物 | water cell cells microbes microorganism microscope paramecium tardigrade water bear bacteria flagellum DNA chloroplast mitochondria photosynthesis molecule biology',
   'qingming-scroll': '清明上河图 张择端 宋代 北宋 汴京 开封 虹桥 桥 古代 历史 国画 名画 艺术 | Along the River During the Qingming Festival Zhang Zeduan Song dynasty Kaifeng bridge history ancient China painting art',
