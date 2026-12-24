@@ -64,6 +64,8 @@ export class Theatre {
   /** Where the names go, in pixels, and whether each is to be seen. */
   onPlace: (set: MarkSet, spots: Array<[x: number, y: number, seen: boolean]>) => void = () => {}
   opening = false
+  /** A card is open on the right; the road makes room for it. */
+  carded = false
   seconds = 0
   /** Outside temperature on show; it follows the slider softly. */
   temp: number
@@ -91,13 +93,15 @@ export class Theatre {
     this.light = window.matchMedia('(pointer: coarse)').matches || Math.min(window.innerWidth, window.innerHeight) < 600
     this.stage = new Stage(canvas, this.light ? 2 : 4); this.car = new Car(this.light); this.night = new Night(this.light); this.miles = new Miles(this.light); this.roll = new Roll(this.light); this.layers = new Layers(this.light); this.micro = new Micro(this.light, wheel(this.light)); this.roll.group.scale.setScalar(0.001); this.temp = live.temp; this.chosenSeed = (this.car.cells.geometry.getAttribute('aAt') as T.BufferAttribute).getW(PICKED)
     this.watch = new ResizeObserver(() => this.fit()); this.watch.observe(host); this.stopHands = this.hands(); this.fit()
-    this.last = performance.now(); const loop = (now: number) => { this.raf = requestAnimationFrame(loop); if (document.hidden) { this.last = now; return } this.step(now) }; this.raf = requestAnimationFrame(loop)
+    window.setTimeout(() => void this.warm(), 1200); this.last = performance.now(); const loop = (now: number) => { this.raf = requestAnimationFrame(loop); if (document.hidden) { this.last = now; return } this.step(now) }; this.raf = requestAnimationFrame(loop)
   }
+  /** Builds the shaders of the other views ahead of time, so that nobody waits when they get there. */
+  private async warm() { const { gl } = this.stage; for (const scene of [this.miles.scene, this.roll.group, this.layers.scene, this.micro.scene]) { if (this.closed) return; await gl.compileAsync(scene, this.camera).catch(() => {}) } }
   get narrow() { return this.wide <= 720 || this.wide / this.tall < 0.9 }
   private fit() {
     const box = this.host.getBoundingClientRect(); if (box.width < 2 || box.height < 2) return
     this.wide = box.width; this.tall = box.height
-    const budget = (this.light ? 1.5e6 : 3.6e6) * this.quality; this.stage.resize(box.width, box.height, Math.min(clamp(window.devicePixelRatio || 1, 1, 2), Math.sqrt(budget / (box.width * box.height))))
+    const budget = (this.light ? 1.5e6 : 3.1e6) * this.quality; this.stage.resize(box.width, box.height, Math.min(clamp(window.devicePixelRatio || 1, 1, 2), Math.sqrt(budget / (box.width * box.height))))
   }
   private step(now: number) {
     const delta = Math.min(0.1, (now - this.last) / 1000); this.last = now; if (delta <= 0) return
@@ -113,7 +117,7 @@ export class Theatre {
     shared.uTime.value = this.seconds; shared.uCold.value = cold; shared.uSnow.value = ease(0.42, 0.86, cold); shared.uHeat.value = l.mode === 'inside' ? mix(1, 0.34, ease(0.18, 0.42, l.deep)) : 1
     const cut = this.was !== '' && (l.mode !== this.was ? !(l.mode === 'inside' && this.was === 'night' && l.deep < 0.2) : l.mode === 'inside' && Math.abs(l.deep - this.wasDeep) > 0.4)
     if (cut) { this.stage.keep(); this.turn = 0; this.aim = null; this.spin = { ...l.hand } } this.was = l.mode; this.wasDeep = l.deep; this.turn = quick ? 1 : Math.min(1, this.turn + delta / 0.8)
-    const to = rig(l.mode === 'inside' ? 'night' : l.mode, this.narrow, this.wide / this.tall, this.opening, this.bare, this.tall < 480), a = this.aim ??= { ...to }, k = soft(2.6); for (const key of Object.keys(to) as Array<keyof Rig>) a[key] = mix(a[key], to[key], k)
+    const to = rig(l.mode === 'inside' ? 'night' : l.mode, this.narrow, this.wide / this.tall, this.opening, this.bare, this.tall < 480), a = this.aim ??= { ...to }; if (this.carded && l.mode === 'miles' && !this.narrow && !this.bare) to.x -= 0.24; const k = soft(2.6); for (const key of Object.keys(to) as Array<keyof Rig>) a[key] = mix(a[key], to[key], k)
     const s = this.spin, e = soft(7); s.yaw = mix(s.yaw, l.hand.yaw, e); s.pitch = mix(s.pitch, l.hand.pitch, e); s.zoom = mix(s.zoom, l.hand.zoom, e)
     if (l.mode === 'miles') this.above(a, cold, soft(3.2)); else if (l.mode === 'inside') this.inward(a, cold, delta); else if (l.mode === 'charge') this.filling(a, delta); else this.outside(a, cold); if (this.turn < 1) this.stage.melt(1 - ease(0, 1, this.turn)); film({ theatre: this, live: l, seconds: this.seconds, aim: a }); this.stage.show(); this.name()
   }
@@ -124,7 +128,7 @@ export class Theatre {
     if (l.mode === 'miles') { const t = trip(l.temp, l.way, l.help); this.onPlace('road', [...THIEVES.map((k, i) => this.at(m.places[i].x, m.places[i].y + 0.1, m.places[i].z, t.lost[k] / t.full > 0.022)), this.at(m.end.x, m.end.y + 2.5, m.end.z), this.at(m.here.x, m.here.y + 0.7, m.here.z)]) }
     else if (l.mode === 'inside' && l.deep > 0.78 && l.deep < 0.885) this.onPlace('layers', ([['copper', 40], ['graphite', 26], ['separator', 62], ['cathode', 0], ['aluminium', 16]] as const).map(([k, top]) => this.at((STACK[k][0] + STACK[k][1]) / 2, top + 6, 0)))
     else if (l.mode === 'inside' && l.deep > 0.95) this.onPlace('gap', GAP_MARKS.map(([x, y, z]) => this.at(x, y, z)))
-    else if (l.mode === 'charge') this.onPlace('fill', GAP_MARKS.map(([x, y, z], k) => this.at(k === 4 ? -12 : x, k === 4 ? 16 : y + 2, z, k !== 3 && (k !== 4 || this.micro.metal > 0.3))))
+    else if (l.mode === 'charge') this.onPlace('fill', GAP_MARKS.map(([x, y, z], k) => this.at(k === 4 ? -12 : x, k === 4 ? 16 : y + (k === 1 ? 5 : 2), z, k !== 3 && (k !== 4 || this.micro.metal > 0.3))))
     else this.onPlace('', [])
   }
   /** The picture without the page, for a shared card. */

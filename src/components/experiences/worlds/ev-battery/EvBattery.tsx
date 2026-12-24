@@ -37,7 +37,7 @@ export function EvBattery({ controls }: { controls: ExperienceControls }) {
 
   const host = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), scope = useRef<HTMLCanvasElement>(null), theatre = useRef<Theatre | null>(null), marks = useRef<HTMLDivElement>(null), [broken, setBroken] = useState(false)
   useShareCapture(useCallback(() => theatre.current?.snapshot() ?? null, []))
-  useEffect(() => { if (theatre.current) theatre.current.opening = opening }, [opening])
+  useEffect(() => { if (theatre.current) { theatre.current.opening = opening; theatre.current.carded = !!sheet } }, [opening, sheet])
 
   // The speaker button in the top bar also works for this world's sound, which takes the place of the site's music.
   const { muted } = useSiteBgm(), sound = useRef<Sound | null>(null), quiet = useRef(muted)
@@ -67,7 +67,17 @@ export function EvBattery({ controls }: { controls: ExperienceControls }) {
     t.opening = live.current.mode === 'night' && !arrived; t.onTick = tick; let shown: MarkSet = ''
     t.onPlace = (set, spots) => {
       if (set !== shown) { shown = set; setNames(set) } const box = marks.current; if (!box || box.dataset.set !== set) return; const floor = box.clientHeight < 510 ? 104 : 166
-      ;[...box.children].forEach((c, k) => { const p = spots[k], e = c as HTMLElement; e.dataset.off = p?.[2] && p[1] > 60 && p[1] < box.clientHeight - floor && p[0] > 14 && p[0] < box.clientWidth - 14 ? 'false' : 'true'; if (p) e.style.transform = `translate(${p[0].toFixed(1)}px, ${p[1].toFixed(1)}px)` })
+      const list = [...box.children] as HTMLElement[], taken: number[][] = []
+      // Laid in this order; a name that would cover another goes below the road, or higher up, or stays away.
+      for (const k of set === 'road' ? [5, 4, 0, 1, 3, 2] : list.keys()) {
+        const e = list[k], p = spots[k]; if (!e) continue; let seen = !!p?.[2] && p[1] > 60 && p[1] < box.clientHeight - floor && p[0] > 14 && p[0] < box.clientWidth - 14
+        if (seen && set === 'road') {
+          const w = e.offsetWidth / 2 + 2, h = e.offsetHeight, wide = e.dataset.tone === 'flag' && box.clientWidth > 720, x = p[0] + (wide ? w + 30 : 0), free = (y: number) => y > 74 && !taken.some(([a, b, c]) => Math.abs(a - x) < c + w && Math.abs(b - y) < h + 3)
+          const y = (wide ? [p[1]] : [p[1] - 11 - h / 2, ...(e.dataset.tone ? [] : [p[1] + 11 + h / 2, p[1] - 15 - h * 1.5])]).find(free); seen = y !== undefined
+          if (seen) { taken.push([x, y!, w]); e.dataset.under = y! > p[1] ? 'true' : 'false'; e.style.setProperty('--rise', `${Math.max(11, p[1] - h / 2 - y!)}px`) }
+        }
+        e.dataset.off = seen ? 'false' : 'true'; if (seen) e.style.transform = `translate(${p[0].toFixed(1)}px, ${p[1].toFixed(1)}px)`
+      }
     }
     return () => { t.dispose(); theatre.current = null }
   }, [tick, arrived])
@@ -144,7 +154,7 @@ export function EvBattery({ controls }: { controls: ExperienceControls }) {
           <Facts items={[[tx('充满能跑'), Math.round(t.left), tx('公里')], [tx('比夏天少'), Math.round((lost / t.full) * 100), '%']]} />
           <div className="ev-helps" role="group" aria-label={tx('把路找回来')}>
             <p>{tx('把路找回来')}</p>
-            {HELPS.map(([k, Icon]) => { const back = Math.round(trip(ui.temp, ui.way, { ...ui.help, [k]: true }).left - trip(ui.temp, ui.way, { ...ui.help, [k]: false }).left); return <button key={k} type="button" aria-pressed={ui.help[k]} onClick={() => change({ help: { ...ui.help, [k]: !ui.help[k] } as Help })}><Icon aria-hidden="true" /><span>{tx(helpNames[k])}</span><small>+{Math.max(0, back)}</small></button> })}
+            {HELPS.map(([k, Icon]) => { const back = Math.round(trip(ui.temp, ui.way, { ...ui.help, [k]: true }).left - trip(ui.temp, ui.way, { ...ui.help, [k]: false }).left); return <button key={k} type="button" aria-pressed={ui.help[k]} onClick={() => change({ help: { ...ui.help, [k]: !ui.help[k] } as Help })}><Icon aria-hidden="true" /><span>{tx(helpNames[k])}</span>{back > 0 && <small>+{back}</small>}</button> })}
           </div>
           <Action icon={Question} onClick={() => setSheet({ pages: milesPages, at: 0 })}>{tx('真车也这样吗？')}</Action>
         </WorldTitle>

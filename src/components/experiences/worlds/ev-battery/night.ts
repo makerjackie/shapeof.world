@@ -20,10 +20,10 @@ function groundGeometry(n: number) {
 }
 const GROUND = /* glsl */`varying vec3 vPos, vNormal2;
 float rut(float z) { float d = min(abs(abs(z) - .78), abs(abs(z + 3.72) - .78)); return smoothstep(.2, .09, d + .05 * cloud(vec2(vPos.x * .7, z * 2.))); }
-float relief(vec2 q, float road) { float r = rut(q.y); return mix(cloud(q * 1.7) * .16 + cloud(q * 7.) * .03, cloud(q * vec2(1.4, 4.)) * .03 - r * .035 * uSnow + r * .012 * soft(vec2(q.x * 14., q.y * 10.)) * uSnow, road); }
+float relief(vec2 q, float road) { float field = 0., lane = 0.; if (road < .999) field = cloud(q * 1.7) * .16 + (soft(q * 7.) * .6 + soft(q * 15. + 7.1) * .4) * .03; if (road > .001) { float r = rut(q.y); lane = cloud(q * vec2(1.4, 4.)) * .03 - r * .035 * uSnow + r * .012 * soft(vec2(q.x * 14., q.y * 10.)) * uSnow; } return mix(field, lane, road); }
 void main() {
   vec3 p = vPos, v = normalize(uEye - p); float road = smoothstep(.1, -.16, max(${LEFT.toFixed(2)} - p.z, p.z - ${RIGHT.toFixed(2)}) + .12 * (soft(p.xz * 1.3) - .5)), far = length(p - uEye), e = .012 + far * .0016;
-  float h = relief(p.xz, road), hx = relief(p.xz + vec2(e, 0.), road), hz = relief(p.xz + vec2(0., e), road); vec3 n = normalize(normalize(vNormal2) - vec3(hx - h, 0., hz - h) / e * smoothstep(60., 8., far));
+  vec3 n = normalize(vNormal2); if (far < 60.) { float h = relief(p.xz, road), hx = relief(p.xz + vec2(e, 0.), road), hz = relief(p.xz + vec2(0., e), road); n = normalize(n - vec3(hx - h, 0., hz - h) / e * smoothstep(60., 8., far)); }
   float r = rut(p.z) * road, patchy = cloud(p.xz * .6) * .5 + cloud(p.xz * 3.4) * .5, cover = smoothstep(patchy * .75 + r * .3 * (1. - uSnow * .55), patchy * .75 + .16 + r * .3, uSnow * 1.08);
   // Summer: asphalt with a broken line, dry grass beside it. Winter: snow, pressed blue where wheels go.
   float mark = smoothstep(.075, .06, abs(p.z + 1.86)) * step(.45, fract(p.x * .11 + .2)) + smoothstep(.06, .045, abs(p.z - 1.45)) + smoothstep(.06, .045, abs(p.z + 5.2));
@@ -78,8 +78,8 @@ export class Night {
     const dome = new T.Mesh(new T.SphereGeometry(400, 32, 20), make(PLAIN, /* glsl */`varying vec3 vPos; void main() { vec3 d = normalize(vPos - uEye); vec3 c = sky(d);
       // Stars: one in some cells of a fine net over the sky, more of them on a clear winter night.
       vec2 g = vec2(atan(d.z, d.x) * 60., asin(clamp(d.y, -1., 1.)) * 62.), i = floor(g); float s = hash1(i); vec2 o = vec2(hash1(i + 4.), hash1(i + 9.)) * .6 + .2; float r = length((fract(g) - o) * vec2(cos(asin(clamp(d.y, -1., 1.))), 1.)); c += step(.72, s) * smoothstep(.055, .0, r) * pow(fract(s * 91.7), 3.) * vec3(.8, .9, 1.) * 1.6 * smoothstep(.05, .35, d.y) * mix(.25, 1., uCold);
-      float veil = cloud(vec2(atan(d.z, d.x) * 2.4, d.y * 9.) + vec2(uTime * .003, 0.)); c *= 1. + (veil - .5) * .5 * smoothstep(.45, .05, d.y); gl_FragColor = vec4(c, 1.); }`, { side: T.BackSide, depthWrite: false })); dome.frustumCulled = false; dome.renderOrder = -2; scene.add(dome)
-    const land = new T.Mesh(groundGeometry(light ? 150 : 230), make(PLAIN, GROUND)); land.frustumCulled = false; scene.add(land)
+      float veil = cloud(vec2(atan(d.z, d.x) * 2.4, d.y * 9.) + vec2(uTime * .003, 0.)); c *= 1. + (veil - .5) * .5 * smoothstep(.45, .05, d.y); gl_FragColor = vec4(c, 1.); }`, { side: T.BackSide, depthWrite: false })); dome.frustumCulled = false; dome.renderOrder = 2; scene.add(dome)
+    const land = new T.Mesh(groundGeometry(light ? 150 : 230), make(PLAIN, GROUND)); land.frustumCulled = false; land.renderOrder = 1; scene.add(land)
     // Woods on the far side, thicker to the edges of the picture so that the car stands against the sky.
     const wood = light ? 90 : 170; for (const kind of [0, 1]) {
       const m = new T.InstancedMesh(spruce(light ? 7 : 10, 3 + kind), new T.ShaderMaterial({ uniforms: lightUniforms(), vertexShader: 'attribute float aRim; varying vec3 vPos, vNormal2, vSeat; varying float vRim; void main() { vRim = aRim; vSeat = position; vec4 p = modelMatrix * instanceMatrix * vec4(position, 1.); vPos = p.xyz; vNormal2 = normalize(mat3(instanceMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * p; }', fragmentShader: `${NOISE}${LIGHT}${TREE}`, side: T.DoubleSide }), wood); const o = new T.Object3D()
