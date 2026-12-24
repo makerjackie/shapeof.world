@@ -129,21 +129,21 @@ export class Theatre {
     const { live: l, narrow, short } = this, h = l.hand, A = this.wide / this.tall, fit = (half: number) => half / A
     if (l.mode === 'open') {
       const beside = l.opening && !narrow
-      return narrow ? { x: 0, y: 24, z: 0, yaw: 0, pitch: 0.12, reach: Math.max(17, mix(fit(6.4), fit(9.6), l.apart)) / h.zoom, sx: 0, sy: l.opening ? 0.11 : 0.05, rx: 0, ry: 24, rz: 0, ryaw: mix(0.42, 0.66, l.apart) + h.yaw, rpitch: mix(-0.10, -0.98, l.apart) + h.pitch, book: 0 }
-        : { x: 0, y: 24, z: 0, yaw: 0, pitch: 0.055, reach: (short ? 12.4 : 11.6) / h.zoom, sx: beside ? 0.165 : 0.05, sy: beside ? -0.01 : -0.045, rx: 0, ry: 24, rz: 0, ryaw: mix(0.42, 0.80, l.apart) + h.yaw, rpitch: 0.10 + h.pitch, book: 0 }
+      return narrow ? { x: 0, y: 24, z: 0, yaw: 0, pitch: 0.12, reach: Math.max(17, mix(fit(6.4), fit(9.6), l.apart)) * (l.opening ? 1.2 : 1) / h.zoom, sx: 0, sy: l.opening ? 0.155 : 0.045, rx: 0, ry: 24, rz: 0, ryaw: mix(0.42, 0.66, l.apart) + h.yaw, rpitch: mix(-0.10, -0.98, l.apart) + h.pitch, book: 0 }
+        : { x: 0, y: 24, z: 0, yaw: 0, pitch: 0.012, reach: (short ? 12.6 : 12) / h.zoom, sx: beside ? 0.165 : 0.10, sy: beside ? 0 : -0.03, rx: 0, ry: 24, rz: 0, ryaw: mix(0.42, 0.80, l.apart) + h.yaw, rpitch: 0.10 + h.pitch, book: 0 }
     }
     if (l.mode === 'pull') {
       const single = l.pull === 'in' || l.pull === 'ir' || l.pull === 'k', yaw = single ? 0.16 : 0.10
-      return { x: 0, y: 24, z: 0, yaw: 0, pitch: 0.04, reach: (narrow ? fit(single ? 7.2 : 8.6) : short ? 9.6 : 10.8) / h.zoom, sx: narrow ? 0 : 0.10, sy: narrow ? 0.075 : -0.015, rx: 0, ry: 24, rz: 0, ryaw: yaw + h.yaw, rpitch: -0.03 + h.pitch, book: single ? 0 : 1 }
+      return { x: 0, y: 24, z: 0, yaw: 0, pitch: 0.012, reach: (narrow ? fit(single ? 7.2 : 8.6) : short ? 10.4 : 11.2) / h.zoom, sx: narrow ? 0 : 0.085, sy: narrow ? 0.075 : 0.015, rx: 0, ry: 24, rz: 0, ryaw: yaw + h.yaw, rpitch: -0.03 + h.pitch, book: single ? 0 : 1 }
     }
     if (l.mode === 'weigh') {
       const { stops, half } = this.bench, n = HEAPS.length, f = clamp(l.walk) * n, i = Math.floor(f), k = ease((f - i - 0.22) / 0.56), last = n
-      const at = (j: number): [number, number, number, number, number] => { if (j <= 0 || !stops.length) return [0, 0.4, narrow ? 0.6 : -1.2, (narrow ? fit(half.x * 1.06) : Math.max(half.y * 0.82, fit(half.x * 1.3))), narrow ? 0.86 : 0.60]; const s = stops[Math.min(j, last) - 1], end = j >= last; return [s.at.x + (end ? 0.07 : 0), s.tall * 0.35, s.at.z + (end ? -0.03 : 0), end ? (narrow ? fit(0.72) : 0.62) : Math.max(narrow ? fit(s.reach * 1.5) : s.reach * 1.75, 0.42), end ? 0.5 : 0.44] }
+      const at = (j: number): [number, number, number, number, number] => { if (j <= 0 || !stops.length) return [0, 0.4, narrow ? 0.6 : -1.2, (narrow ? fit(half.x * 1.06) : Math.max(half.y * 1.12, fit(half.x * 1.42))), narrow ? 0.86 : 0.74]; const s = stops[Math.min(j, last) - 1], end = j >= last; return [s.at.x + (end ? 0.07 : 0), s.tall * 0.35, s.at.z + (end ? -0.03 : 0), end ? (narrow ? fit(0.72) : 0.62) : Math.max(narrow ? fit(s.reach * 1.5) : s.reach * 1.75, 0.42), end ? 0.5 : 0.44] }
       const a = at(i), b = at(Math.min(last, i + 1)), reach = Math.exp(mix(Math.log(a[3]), Math.log(b[3]), k)) / h.zoom; this.stop = Math.round(f)
-      return { x: SLAB.x + mix(a[0], b[0], k), y: SLAB.y + mix(a[1], b[1], k), z: SLAB.z + mix(a[2], b[2], k), yaw: h.yaw * 0.6 + (narrow ? 0 : -0.12), pitch: clamp(mix(a[4], b[4], k) + h.pitch * 0.6, 0.12, 1.3), reach, sx: narrow ? 0 : 0.13, sy: narrow ? 0.02 : -0.02, rx: SLAB.x + (narrow ? 2.4 : 8.6), ry: SLAB.y + 7.4, rz: SLAB.z - half.y + (narrow ? -0.2 : 0.2), ryaw: -0.34, rpitch: -0.20, book: 0 }
+      return { x: SLAB.x + mix(a[0], b[0], k), y: SLAB.y + mix(a[1], b[1], k), z: SLAB.z + mix(a[2], b[2], k), yaw: h.yaw * 0.6 + (narrow ? 0 : -0.12), pitch: clamp(mix(a[4], b[4], k) + h.pitch * 0.6, 0.12, 1.3), reach, sx: narrow ? 0 : 0.13, sy: narrow ? 0.02 : -0.02, rx: SLAB.x + (narrow ? 0 : half.x - 5.2), ry: SLAB.y + 0.42, rz: SLAB.z + (narrow ? -half.y - 40 : -1), ryaw: -0.10, rpitch: -Math.PI / 2, book: 0 }
     }
-    const phone = { rx: 20, ry: 7.42, rz: -22, ryaw: -0.18, rpitch: -0.16, book: 0 }, turn = h.yaw * 0.6, tip = (p: number) => clamp(p + h.pitch * 0.6, 0.02, 1.3)
-    if (l.rock === 'one') return { ...phone, x: narrow ? 2 : 0, y: 13, z: -62, yaw: turn - 0.10, pitch: tip(0.17), reach: (narrow ? fit(38) : 32) / h.zoom, sx: narrow ? 0 : 0.13, sy: narrow ? 0.10 : 0.03 }
+    const phone = { rx: narrow ? 17 : 25, ry: 7.42, rz: -26, ryaw: -0.18, rpitch: -0.16, book: 0 }, turn = h.yaw * 0.6, tip = (p: number) => clamp(p + h.pitch * 0.6, 0.02, 1.3)
+    if (l.rock === 'one') return { ...phone, x: narrow ? 2 : 2, y: 13, z: -62, yaw: turn - 0.10, pitch: tip(0.11), reach: (narrow ? fit(41) : 34) / h.zoom, sx: narrow ? 0 : 0.10, sy: narrow ? 0.10 : 0.05 }
     if (l.rock === 'sort') return { ...phone, rx: narrow ? -84 : -76, rz: narrow ? -28 : -34, x: narrow ? -78 : -46, y: 12, z: -70, yaw: turn + (narrow ? -0.95 : -0.62), pitch: tip(narrow ? 0.30 : 0.24), reach: (narrow ? fit(42) : 50) / h.zoom, sx: narrow ? 0 : 0.14, sy: narrow ? 0.04 : -0.02 }
     return { ...phone, rx: 54, rz: 26, x: narrow ? 6 : 10, y: 26, z: -40, yaw: turn - 0.05, pitch: tip(0.20), reach: (narrow ? fit(100) : 74) / h.zoom, sx: narrow ? 0 : 0.11, sy: narrow ? 0.10 : 0.02 }
   }
@@ -164,8 +164,9 @@ export class Theatre {
     const v = this.v ??= { ...goal }, rate = l.still ? 1 : 1 - Math.exp(-delta * (l.mode === 'weigh' ? 7 : 3.4) * Math.min(1, 0.12 + this.moved * 1.3)); for (const k of Object.keys(goal) as (keyof View)[]) v[k] = k === 'reach' ? Math.exp(mix(Math.log(v[k]), Math.log(goal[k]), rate)) : mix(v[k], goal[k], rate)
     const apart = l.mode === 'open' ? l.apart : 0; this.now = l.still ? apart : mix(this.now, apart, 1 - Math.exp(-delta * 9))
     this.spread(this.now, v.book); const g = this.rig; g.position.set(v.rx, v.ry, v.rz); this.phone.group.position.set(0, 0, -3 * this.now); this.phone.group.rotation.set(0, 0, 0); g.rotation.set(v.rpitch, v.ryaw + (l.still || l.mode === 'weigh' || l.mode === 'rock' ? 0 : Math.sin(this.seconds * 0.4) * 0.025), 0, 'YXZ')
+    { const m = this.phone.parts.touch.mesh.material as T.ShaderMaterial; m.uniforms.uOn.value = 0.18 + 0.82 * this.now }
     if (l.mode === 'open') { g.position.y += l.still ? 0 : Math.sin(this.seconds * 0.7) * 0.12; for (const [id, names] of Object.entries(LIT) as [PartId, PartName[]][]) for (const n of names) { const u = this.phone.coats.get(n)?.marks.uLit; if (u) u.value = mix(u.value, l.part === id ? 0.55 : 0, 1 - Math.exp(-delta * 8)) } }
-    if (l.mode === 'pull' && this.faults) { const single = v.book < 0.5; this.lumpTo.set(narrow ? 0 : single ? 7.4 : 11.4, narrow ? 9.6 : 3.2, 0.6); this.faults.step(delta, l.pull, l.gone, this.lumpTo, this.front, this.rear, gl.domElement.height / LENS / 2, l.still) }
+    if (l.mode === 'pull' && this.faults) { const single = v.book < 0.5; this.lumpTo.set(narrow ? 0 : single ? 7.2 : 10.4, narrow ? 9.6 : 3.2, 0.6); this.faults.step(delta, l.pull, l.gone, this.lumpTo, this.front, this.rear, gl.domElement.height / LENS / 2, l.still) }
 
     // Stones: one heap, or sorted by the metal they were dug for, or a heap of plain gold ore.
     const sort = l.mode === 'rock' && l.rock === 'sort' ? 1 : 0, big = l.mode === 'rock' && l.rock === 'old' ? 2 : 1; this.sorted = l.still ? sort : clamp(this.sorted + Math.sign(sort - this.sorted) * delta / 2.6); if (Math.abs(this.sorted - sort) < 0.01) this.sorted = sort; this.grown = l.still ? big : mix(this.grown, big, 1 - Math.exp(-delta * 3)); if (Math.abs(this.grown - big) < 0.002) this.grown = big
@@ -194,7 +195,7 @@ export class Theatre {
   private label() {
     const { live: l, narrow, wide, tall } = this, v = this.v!, w = new T.Vector3()
     if (l.mode === 'open') {
-      const on = ease((this.now - 0.55) / 0.35), ties = TIES.map(t => { const [x, y] = this.spot(this.phone.parts[t.part].mesh.localToWorld(w.set(...t.at))); return { ...t, x, y, to: 0 } }), step = narrow ? 47 : this.short ? 40 : 50
+      const on = l.opening && narrow ? 0 : ease((this.now - 0.55) / 0.35), ties = TIES.map(t => { const [x, y] = this.spot(this.phone.parts[t.part].mesh.localToWorld(w.set(...t.at))); return { ...t, x, y, to: 0 } }), step = narrow ? 47 : this.short ? 40 : 50
       for (const group of narrow ? [ties.filter(t => t.left), ties.filter(t => !t.left)] : [ties.filter(t => t.low), ties.filter(t => !t.low)]) {
         const along = narrow ? 'y' : 'x'; group.sort((a, b) => a[along] - b[along]); group.forEach(t => { t.to = t[along] }); for (let n = 0; n < 24; n++) for (let i = 1; i < group.length; i++) { const over = step - (group[i].to - group[i - 1].to); if (over > 0) { group[i].to += over / 2; group[i - 1].to -= over / 2 } }
         const edge = narrow ? (group[0].left ? 30 : wide - 30) : group[0].low ? Math.min(tall - 178, Math.max(...group.map(t => t.y)) + 44) : Math.max(92, Math.min(...group.map(t => t.y)) - 46); for (const t of group) this.put(`tile-${t.id}`, narrow ? edge : t.to, narrow ? t.to : edge, on, [t.x, t.y])
@@ -207,7 +208,7 @@ export class Theatre {
     else if (l.mode === 'rock') {
       const t = this.quarry.table, h = this.quarry.heap; if (!t) return
       t.at.forEach((x, i) => { const [a, b] = this.spot(w.set(h.position.x + x * 10, t.reach[i] * 5.4, h.position.z)); this.put(`ore-${i}`, a, b - 34, l.rock === 'sort' ? ease((this.sorted - 0.8) / 0.2) : 0) })
-      const on = l.rock === 'old' ? ease((this.grown - 1.9) / 0.1) : 0; { const [a, b] = this.spot(w.set(h.position.x, 58, h.position.z)); this.put('old-ore', a, b - 20, on) } { const o = this.old.group.position, [a, b] = this.spot(w.set(o.x, 21, o.z)); this.put('old-phones', a, b - 26, on) }
+      const on = l.rock === 'old' ? ease((this.grown - 1.9) / 0.1) : 0; { const [a, b] = this.spot(w.set(h.position.x, 47, h.position.z)); this.put('old-ore', a, b - 20, on) } { const o = this.old.group.position, [a, b] = this.spot(w.set(o.x, 21, o.z)); this.put('old-phones', a, b - 26, on) }
     }
   }
   /** The part under a point of the page. */

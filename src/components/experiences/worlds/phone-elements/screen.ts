@@ -23,11 +23,11 @@ vec3 lamps(vec2 p, vec3 c, float gone) { vec2 g = p * 26., i = floor(g), f = fra
 void main() {
   vec3 c = agate(vUv) * uDim; c = mix(c, vec3(.012, .016, .022), uFlat);
   for (int i = 0; i < ${TOUCHES}; i++) { vec4 m = uTouch[i]; if (m.w <= 0.) continue; float d = length((vUv - m.xy) * vec2(1., 2.164)), a = 1. - m.z; c += vec3(1., .85, .55) * (smoothstep(.055, .0, d) * a * a * 1.6 + smoothstep(.02, 0., abs(d - m.z * .34)) * a * a * .9) * m.w; }
-  vec4 words = texture2D(uWords, vec2(vUv.x, vUv.y)); c = mix(c, words.rgb / max(words.a, .001) * 1.15, words.a);
+  vec4 words = texture2D(uWords, vec2(vUv.x, vUv.y)); c = mix(c, words.rgb / max(words.a, .001) * 1.7, words.a);
   c = mix(c, vec3(.004, .03, 1.) * (dot(c, vec3(.10, .24, .66)) * 1.35), uBlue);
   if (uLoupe > 0.) { vec2 q = (vUv - vec2(.5, .33)) * vec2(1., 2.164); float d = length(q), r = .33 * uLoupe; vec3 seen = agate(vec2(.5, .33) + q / vec2(1., 2.164) * .14); c = mix(c, lamps(q, seen, 1. - uBlue), smoothstep(r + .004, r - .004, d)); c = mix(c, vec3(.85, .92, 1.), smoothstep(.012, .004, abs(d - r)) * .9); c *= 1. - .55 * smoothstep(.09, 0., d - r) * step(r, d); }
   float side = clamp(dot(normalize(vN), normalize(vE)), 0., 1.); c *= mix(.55, 1., side) * uOn;
-  gl_FragColor = vec4(c * 1.35 + vec3(.0025, .003, .004), 1.);
+  gl_FragColor = vec4(c * 1.6 + vec3(.0025, .003, .004), 1.);
 }`
 
 export class Screen {

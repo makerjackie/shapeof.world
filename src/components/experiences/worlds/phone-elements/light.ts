@@ -10,14 +10,14 @@ float noise1(float x) { float i = floor(x), f = fract(x); f = f * f * (3. - 2. *
 float noise2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hash21(i), hash21(i + vec2(1., 0.)), f.x), mix(hash21(i + vec2(0., 1.)), hash21(i + vec2(1., 1.)), f.x), f.y); }
 vec3 airAt(vec3 d) {
   float h = max(d.y, 0.), near = .5 + .5 * dot(normalize(d.xz + 1e-4), normalize(SUN.xz)), s = max(dot(d, SUN), 0.); near *= near;
-  vec3 low = mix(vec3(.36, .32, .38), vec3(1.35, .74, .38), near), mid = mix(vec3(.17, .24, .39), vec3(.56, .46, .47), near), top = vec3(.095, .165, .33);
+  vec3 low = mix(vec3(.62, .40, .40), vec3(3.1, 1.22, .34), near), mid = mix(vec3(.26, .36, .56), vec3(1.15, .66, .52), near), top = vec3(.10, .22, .50);
   vec3 c = mix(low, mid, smoothstep(0., .16, h)); c = mix(c, top, smoothstep(.08, .55, h));
   return c + vec3(1.3, .62, .26) * pow(s, 7.) * .55 + vec3(2.4, 1.5, .8) * pow(s, 60.) + vec3(14., 9., 5.) * smoothstep(.9994, .9998, s);
 }
 /** The same sky with thin high clouds, lit from below; only the sky itself needs them. */
 vec3 skyAt(vec3 d) {
   vec3 c = airAt(d); float h = max(d.y, .015); vec2 p = d.xz / (h + .10); mat2 m = mat2(.86, .5, -.5, .86); vec2 w = m * p * vec2(.34, 1.5); float n = noise2(w * 1.1 + noise2(w * .6) * 1.6) * .55 + noise2(m * w * 2.7) * .27 + noise2(w * 6.1) * .12 + noise2(m * w * 14.) * .06;
-  float veil = smoothstep(.42, .80, n) * smoothstep(.0, .10, d.y) * (1. - smoothstep(.45, .8, d.y)), s = max(dot(d, SUN), 0.); vec3 glow = mix(vec3(.62, .40, .42), vec3(1.9, .95, .48), pow(s, 2.)); return mix(c, glow, veil * mix(.38, .72, s));
+  float veil = smoothstep(.40, .72, n) * smoothstep(.0, .07, d.y) * (1. - smoothstep(.45, .8, d.y)), s = max(dot(d, SUN), 0.); vec3 glow = mix(vec3(.95, .46, .40), vec3(3.4, 1.45, .55), pow(s, 2.)); return mix(c, glow, veil * mix(.45, .80, s));
 }
 `
 /** What metal sees: the evening, the ground, and two large soft lamps a photographer would bring. */

@@ -62,7 +62,7 @@ void main() { float t = clamp(uOut * 1.55 - seed.x * .55, 0., 1.), k = t * t * (
   /** Everything as it was before an element was chosen. */
   rest() {
     this.group.visible = false; this.id = null; this.out = this.was = 0; const u = this.screen.material.uniforms; u.uBlue.value = u.uLoupe.value = u.uFlat.value = 0; u.uOn.value = u.uDim.value = 1; this.glass.marks.uCrack.value = 0; this.paper('', () => {}); this.heard.ring = false
-    for (const c of this.phone.coats.values()) { c.marks.uLit.value = c.marks.uGone.value = c.marks.uFall.value = 0; c.marks.uTint.value.setRGB(1, 1, 1) }
+    for (const c of this.phone.coats.values()) { c.marks.uLit.value = c.marks.uGone.value = c.marks.uFall.value = 0; c.marks.uTint.value.setRGB(1, 1, 1) } this.phone.coats.get('frame')?.marks.uTint.value.setRGB(.80, .94, 1.16)
   }
   private paper(key: string, draw: (g: CanvasRenderingContext2D, w: number, h: number) => void) { if (key === this.drawn) return; this.drawn = key; this.screen.draw(draw) }
   /** The visitor's own finger on the screen, 0 to 1 across and up. */
@@ -84,15 +84,15 @@ void main() { float t = clamp(uOut * 1.55 - seed.x * .55, 0., 1.), k = t * t * (
     const ringing = (t % 3.2) < 2.1; this.heard.ring = id === 'nd' && here > .5 && ringing
     if (id === 'nd') {
       const shake = still ? 0 : here * (ringing ? 1 : 0); P.parts.mass.mesh.position.x += Math.sin(t * 95) * .11 * shake; P.parts.speakercone.mesh.position.z += Math.sin(t * 60) * .07 * shake; P.group.position.x += Math.sin(t * 88) * .035 * shake; P.group.rotation.z = Math.sin(t * 71) * .004 * shake
-      lit(['mass', 'speaker', 'speakercone', 'lens'], .9 * here * (.6 + .4 * Math.sin(t * 5))); wave(-2.05, -5.72, 1.2, 21, 7, '#ffb765', here * .55, 1); u.uFlat.value = .82
+      lit(['mass', 'speaker', 'speakercone', 'lens'], .9 * here * (.6 + .4 * Math.sin(t * 5))); wave(-2.05, -5.72, 1.2, 21, 7, '#ffb765', here * .55, 1); u.uFlat.value = .982
       const missed = this.out >= 1 && t > 3; this.paper(missed ? 'missed' : `call${Math.floor(t * 2) % 2}`, (g, W) => missed ? this.missed(g, W) : this.call(g, W))
     }
     if (id === 'in') {
       const s = t * 1.25, x = .5 + .33 * Math.sin(s * 1.3 + .4), y = .47 + .27 * Math.sin(s * .83); this.finger.position.set(front.x + (x - .5) * 6.7, front.y + (y - .5) * 14.5, front.z + .46); if (here > .5 && t - this.taps > .055) { this.taps = t; this.screen.touch(x, y) } this.paper('', () => {})
     } else if (id === 'ir') { u.uLoupe.value = smooth(.1, .9, t); u.uBlue.value = b; this.paper('', () => {}) }
-    else if (id === 'li') { const flick = b > .02 && b < .9 && !still ? (Math.sin(t * 41) > -.2 ? .9 : .1) : 1; u.uOn.value = b >= .9 ? 0 : flick; u.uFlat.value = .75; const pct = Math.round(100 * (1 - smooth(.05, .4, this.out))); this.paper(`li${pct}`, (g, W, H) => this.cell(g, W, H, pct, false)); lit(['battery'], .55 * here); coats.get('battery')!.marks.uTint.value.setScalar(1 - .55 * b) }
-    else if (id === 'co') { if (here > .5) this.charge = Math.min(100, 61 + t * 1.6); const pct = b > .5 ? 0 : Math.round(this.charge * (1 - b)); u.uFlat.value = .75; this.paper(`co${pct}${Math.floor(t * 1.4) % 2}`, (g, W, H) => this.cell(g, W, H, pct, Math.floor(t * 1.4) % 2 === 0 || b < .5)); lit(['battery'], .35 * here * (1 + Math.sin(t * 3))); coats.get('battery')!.marks.uTint.value.setScalar(1 - .5 * b) }
-    else if (id === 'ga') { wave(0, 6.6, -.9, 34, 8, '#8fdcff', here * .5, 0); u.uFlat.value = .72; const bars = b > .5 ? 0 : 2 + Math.floor(t * 1.3) % 3; this.paper(`ga${bars}`, (g, W, H) => this.bars(g, W, H, bars)); lit(['chips'], .12 * here) }
+    else if (id === 'li') { const flick = b > .02 && b < .9 && !still ? (Math.sin(t * 41) > -.2 ? .9 : .1) : 1; u.uOn.value = b >= .9 ? 0 : flick; u.uFlat.value = .982; const pct = Math.round(100 * (1 - smooth(.05, .4, this.out))); this.paper(`li${pct}`, (g, W, H) => this.cell(g, W, H, pct, false)); lit(['battery'], .55 * here); coats.get('battery')!.marks.uTint.value.setScalar(1 - .55 * b) }
+    else if (id === 'co') { if (here > .5) this.charge = Math.min(100, 61 + t * 1.6); const pct = b > .5 ? 0 : Math.round(this.charge * (1 - b)); u.uFlat.value = .982; this.paper(`co${pct}${Math.floor(t * 1.4) % 2}`, (g, W, H) => this.cell(g, W, H, pct, Math.floor(t * 1.4) % 2 === 0 || b < .5)); lit(['battery'], .35 * here * (1 + Math.sin(t * 3))); coats.get('battery')!.marks.uTint.value.setScalar(1 - .5 * b) }
+    else if (id === 'ga') { wave(0, 6.6, -.9, 34, 8, '#8fdcff', here * .5, 0); u.uFlat.value = .982; const bars = b > .5 ? 0 : 2 + Math.floor(t * 1.3) % 3; this.paper(`ga${bars}`, (g, W, H) => this.bars(g, W, H, bars)); lit(['chips'], .12 * here) }
     else if (id === 'sn') {
       const f = coats.get('chips')!.marks.uFall, fall = gone && b > .15; f.value = still ? goal : clamp(f.value + (fall ? delta / 2.3 : gone ? 0 : -delta / .8)); coats.get('bits')!.marks.uFall.value = f.value; if (fall && f.value < .1) this.heard.fall++
       const q = Math.max(0, f.value * 3.4 - .25), lid = P.parts.shield.mesh; lid.position.y -= 9 * q * q; lid.position.z += Math.min(q * 2.4, 1.4); lid.rotation.set(q * .5, q * .3, -q * .7); u.uOn.value = 1 - smooth(.1, .3, f.value); this.paper('', () => {})

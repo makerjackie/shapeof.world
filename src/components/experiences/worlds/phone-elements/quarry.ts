@@ -3,7 +3,7 @@ import * as T from 'three'
 import { skyGlsl, SUN } from './light'
 
 /** Two colours for each heap's stone, then what glitters in it. The order is that of rocks.json. */
-const ORE: [string, string, string][] = [['#8f7f6b', '#5d4a38', '#ffc24a'], ['#4a4650', '#2b2a33', '#8ea0c8'], ['#5f7a63', '#6a4a35', '#3fc99a'], ['#a79c98', '#7f6f78', '#f4e8ff'], ['#54402f', '#33271f', '#c9a27a'], ['#6f7072', '#46484c', '#eef4ff'], ['#7a5340', '#4b342b', '#d8b48a']]
+const ORE: [string, string, string][] = [['#d9cbb2', '#a58560', '#ffbf3a'], ['#70738a', '#454757', '#a9bbf0'], ['#6c9480', '#8a6246', '#4fd6a4'], ['#d3c4c8', '#a08d94', '#f7ecff'], ['#7a5a3c', '#4a3526', '#e0b98a'], ['#a9adb4', '#6d7178', '#ffffff'], ['#a2694c', '#6d4636', '#e8c49a']]
 export type RockTable = { names: string[]; at: number[]; reach: number[]; count: number; shapes: number[][]; half: number[] }
 
 /** Rock skin, bumps, sun shadows and haze. Needs skyGlsl before it. */
@@ -15,8 +15,10 @@ float grainAt(vec2 p) { return fract(52.9829 * fract(dot(p, vec2(.06711, .00584)
 float sunny(vec3 p, vec3 n) { vec4 q = uFromSun * vec4(p + n * .0058 * uReach, 1.); vec3 s = q.xyz * .5 + .5; vec2 far = abs(q.xy); if (max(far.x, far.y) > .98 || uShadow <= 0.) return 1.; float a = grainAt(gl_FragCoord.xy) * 6.283, lit = 0.; mat2 m = mat2(cos(a), sin(a), -sin(a), cos(a));
   for (int i = 0; i < 6; i++) { float t = float(i) * 2.4, r = sqrt(float(i) + .4) * .75; lit += step(s.z - .0012, texture2D(uDepth, s.xy + m * vec2(cos(t), sin(t)) * r * uDepthStep).r); } return mix(1., lit / 6., uShadow); }
 /** What the sky and the ground give to a face that looks towards n. */
-vec3 around(vec3 n) { float w = .5 + .5 * dot(n, normalize(vec3(SUN.x, 0., SUN.z))); vec3 side = mix(vec3(.25, .29, .39), vec3(1.05, .62, .38), w * w * w); return n.y > 0. ? mix(side, vec3(.30, .37, .54), n.y) : mix(side, vec3(.17, .115, .08), -n.y); }
-const vec3 SUNLIGHT = vec3(5.4, 3.15, 1.70);
+vec3 around(vec3 n) { float w = .5 + .5 * dot(n, normalize(vec3(SUN.x, 0., SUN.z))); vec3 side = mix(vec3(.36, .41, .53), vec3(1.35, .80, .48), w * w * w); return n.y > 0. ? mix(side, vec3(.44, .52, .72), n.y) : mix(side, vec3(.24, .165, .115), -n.y); }
+const vec3 SUNLIGHT = vec3(7.6, 4.5, 2.45), LAMP = vec3(-.62, .62, .48);
+/** A soft light from the left front, as a photographer would bring, so that the shaded sides keep their shape. */
+float lamplit(vec3 n) { float d = .5 + .5 * dot(n, LAMP); return d * d; }
 vec3 haze(vec3 c, vec3 p) { vec3 d = p - cameraPosition; float l = length(d); d /= l; vec3 air = airAt(vec3(d.x, max(d.y, .012), d.z)); air = min(air, vec3(1.9)); return mix(air, c, exp(-l / 62000.)); }
 `
 const stoneVertex = /* glsl */`
@@ -36,13 +38,13 @@ ${skyGlsl}${surface}
 void main() {
   int k = int(vKind + .5) * 3; vec3 flat0 = normalize(cross(dFdx(vP), dFdy(vP))), n = normalize(vN); n = normalize(mix(n, flat0, .35));
   vec3 s = skin(vL * .075 + vKind * .37, normalize(vL)), f = skin(vL * .31 + .3, normalize(vL)); float seen = exp(-length(cameraPosition - vP) / 150.), h = s.r + f.r * .22 * seen; vec3 m = bump(vP, n, h * mix(.25, .6, seen));
-  vec3 a = uOre[0], b = uOre[0], c = uOre[0]; for (int i = 0; i < 21; i += 3) if (i == k) { a = uOre[i]; b = uOre[i + 1]; c = uOre[i + 2]; }
-  float who = fract(vR * 7.7); vec3 plain = who < .4 ? vec3(.36, .33, .30) : who < .62 ? vec3(.40, .27, .18) : who < .8 ? vec3(.23, .25, .27) : who < .92 ? vec3(.47, .43, .37) : vec3(.25, .30, .25); a = mix(plain * 1.15, a, uName); b = mix(plain * .62, b, uName);
+  float named = k < 21 ? uName : 0.; vec3 a = uOre[0], b = uOre[0], c = uOre[0]; for (int i = 0; i < 21; i += 3) if (i == k) { a = uOre[i]; b = uOre[i + 1]; c = uOre[i + 2]; }
+  float who = fract(vR * 7.7); vec3 plain = who < .4 ? vec3(.36, .33, .30) : who < .62 ? vec3(.40, .27, .18) : who < .8 ? vec3(.23, .25, .27) : who < .92 ? vec3(.47, .43, .37) : vec3(.25, .30, .25); a = mix(plain * 1.15, a, named); b = mix(plain * .62, b, named);
   float tint = smoothstep(.34, .72, s.g + (f.g - .5) * .35), dust = smoothstep(.2, .95, n.y) * .35; vec3 base = mix(b, a, tint); base = mix(base, vec3(.34, .25, .18), dust * .6) * mix(.6, 1.1, smoothstep(.2, .7, h - .1));
-  float glit = smoothstep(.52, .75, f.b * .7 + s.b * .45) * mix(.35, 1., uName); base = mix(base, c, glit * .75);
+  float glit = smoothstep(.40, .60, f.b * .7 + s.b * .45) * mix(.35, 1., named); base = mix(base, c, glit * .75);
   vec3 q = n * n, side = vec3(n.x > 0. ? vNear.x : vNear.y, n.y > 0. ? vNear.z : vFar.x, n.z > 0. ? vFar.y : vFar.z); float open = dot(q, side); open *= mix(open, 1., .35);
   vec3 e = normalize(cameraPosition - vP), half0 = normalize(e + SUN); float lit = sunny(vP, n) * smoothstep(-.02, .12, dot(n, SUN)); float shine = pow(max(dot(m, half0), 0.), mix(14., 60., glit)) * mix(.10, 1.6, glit);
-  vec3 col = base * (around(m) * open * 1.05 + SUNLIGHT * max(dot(m, SUN), 0.) * lit * .52) + mix(vec3(1.), c, glit) * SUNLIGHT * shine * lit * .5 + mix(vec3(.04), c, glit) * around(reflect(-e, m)) * open * mix(.35, .9, glit) * (.25 + .75 * pow(1. - max(dot(e, m), 0.), 3.));
+  vec3 col = base * ((around(m) * 1.05 + vec3(1.25, 1.12, 1.02) * lamplit(m)) * open + SUNLIGHT * max(dot(m, SUN), 0.) * lit * .52) + mix(vec3(1.), c, glit) * SUNLIGHT * shine * lit * .5 + mix(vec3(.04), c, glit) * around(reflect(-e, m)) * open * mix(.35, .9, glit) * (.25 + .75 * pow(1. - max(dot(e, m), 0.), 3.));
   gl_FragColor = vec4(haze(col + base * uLit, vP), 1.);
 }`
 const groundFragment = /* glsl */`
@@ -50,7 +52,7 @@ varying vec3 vP; uniform sampler2D uOne, uRow; uniform vec3 uHeap; uniform vec2 
 ${skyGlsl}${surface}
 void main() {
   vec2 p = vP.xz; float far = length(p - cameraPosition.xz), near = exp(-far / 700.); vec3 a = texture2D(uRock, p * .0121).rgb, b = texture2D(uRock, p.yx * .053 + .4).rgb, c = texture2D(uRock, p * .21).rgb, w = texture2D(uRock, p * .0011).rgb;
-  float h = b.r * .7 * exp(-far / 380.) + a.r * 1.7 * exp(-far / 1500.) + c.r * .20 * exp(-far / 110.); vec3 n = bump(vP, vec3(0., 1., 0.), h);
+  float h = b.r * .7 * exp(-far / 380.) + a.r * 1.7 * exp(-far / 650.) + c.r * .20 * exp(-far / 110.); vec3 n = bump(vP, vec3(0., 1., 0.), h);
   float l = a.g * .45 + b.g * .30 + c.g * .2 * near + w.g * .5; vec3 base = mix(vec3(.125, .108, .095), vec3(.37, .305, .245), smoothstep(.42, .98, l)); base = mix(base, vec3(.42, .33, .25), smoothstep(.55, .8, c.b) * .35 * near);
   vec2 q = (p - uHeap.xz) / uBig; float one = texture2D(uOne, vec2(q.x, -q.y) / uHalf.x * .5 + .5).r, row = texture2D(uRow, vec2(q.x, -q.y) / uHalf.y * .5 + .5).r; vec2 e1 = step(abs(q), uHalf.xx), e2 = step(abs(q), uHalf.yy); one = mix(1., one, e1.x * e1.y); row = mix(1., row, e2.x * e2.y);
   float open = mix(one, row, smoothstep(.35, .85, uSort)), lit = sunny(vP, vec3(0., 1., 0.)); vec3 e = normalize(cameraPosition - vP);
@@ -78,7 +80,7 @@ function terraces(around: number) {
   for (let i = 0; i <= around; i++) {
     const u = i / around, a = u * Math.PI * 2, tall = 0.55 + 0.75 * wave(u * 7, 1, 7) ** 1.5; let r = 19000 + wave(u * 9, 2, 9) * 7000, y = -40; P.push(Math.sin(a) * r, y, -Math.cos(a) * r); B.push(0)
     for (let k = 0; k < steps; k++) {
-      const rough = (wave(u * 60, 3 + k, 60) - 0.5) * 700 + (wave(u * 210, 20 + k, 210) - 0.5) * 160, up = 330 * tall * (0.75 + 0.5 * wave(u * 11, 40 + k, 11)), out = 330 + rough; r += Math.max(60, out); y += up; P.push(Math.sin(a) * r, y + (wave(u * 160, 60 + k, 160) - 0.5) * 60, -Math.cos(a) * r); B.push(k + 0.5)
+      const rough = (wave(u * 60, 3 + k, 60) - 0.5) * 700 + (wave(u * 210, 20 + k, 210) - 0.5) * 160, up = 200 * tall * (0.75 + 0.5 * wave(u * 11, 40 + k, 11)), out = 330 + rough; r += Math.max(60, out); y += up; P.push(Math.sin(a) * r, y + (wave(u * 160, 60 + k, 160) - 0.5) * 60, -Math.cos(a) * r); B.push(k + 0.5)
       r += 900 + wave(u * 13, 80 + k, 13) * 900 - rough * 0.8; P.push(Math.sin(a) * r, y + 30, -Math.cos(a) * r); B.push(k + 1)
     }
     P.push(Math.sin(a) * (r + 9000), y - 2500, -Math.cos(a) * (r + 9000)); B.push(steps)
@@ -121,7 +123,7 @@ export class Quarry {
         // six sides in the order +x -x +y | -y +z -z of this scene
         const o = [0, 1, 4, 5, 3, 2]; for (let b = 0; b < 2; b++) o.forEach((k, m) => { L[b * 2 + (m > 2 ? 1 : 0)][j * 3 + m % 3] = light[(b * 6 + k) * n + i] })
       })
-      for (let j = mine.length; j < total; j++) { const q = j * 13 + s * 101, a = rand(q) * 6.283, d = 30 + rand(q + 1) ** 1.6 * 330, r = 0.22 + rand(q + 2) ** 5 * 2.6, spot = [Math.cos(a) * d, r * 0.45, Math.sin(a) * d], w = [rand(q + 3) - 0.5, rand(q + 4) - 0.5, rand(q + 5) - 0.5, rand(q + 6) - 0.5], l = Math.hypot(...w); place.set([...spot, r], j * 4); place2.set([...spot, 6], j * 4); turn.set(w.map(x => x / l), j * 4); turn2.set(w.map(x => x / l), j * 4); for (const b of [1, 3]) L[b][j * 3] = 60 }
+      for (let j = mine.length; j < total; j++) { const q = j * 13 + s * 101, a = rand(q) * 6.283, d = 30 + rand(q + 1) ** 1.6 * 330, r = 0.22 + rand(q + 2) ** 5 * 2.6, spot = [Math.cos(a) * d, r * 0.45, Math.sin(a) * d], w = [rand(q + 3) - 0.5, rand(q + 4) - 0.5, rand(q + 5) - 0.5, rand(q + 6) - 0.5], l = Math.hypot(...w); place.set([...spot, r], j * 4); place2.set([...spot, 7], j * 4); turn.set(w.map(x => x / l), j * 4); turn2.set(w.map(x => x / l), j * 4); for (const b of [1, 3]) L[b][j * 3] = 60 }
       for (const [name, a] of [['aPlace', place], ['aTurn', turn], ['bPlace', place2], ['bTurn', turn2]] as const) g.setAttribute(name, new T.InstancedBufferAttribute(a, 4)); (['aLight0', 'aLight1', 'bLight0', 'bLight1'] as const).forEach((name, k) => g.setAttribute(name, new T.InstancedBufferAttribute(L[k], 3, true)))
       const m = new T.Mesh(g, this.stones); m.frustumCulled = false; this.meshes.push(m as unknown as T.InstancedMesh); this.heap.add(m)
     }

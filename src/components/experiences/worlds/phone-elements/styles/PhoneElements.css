@@ -5,7 +5,6 @@
 .pe-stage[data-draw] canvas { cursor: crosshair; }
 .wk .pe-broken { position: absolute; left: 50%; top: 50%; z-index: 2; max-width: 80cqw; transform: translate(-50%, -50%); }
 .wk:has(.pe-stage) .wk-title { text-shadow: 0 1px 3px #05060aa8, 0 0 22px #05060ab8; }
-.wk:has(.pe-stage) .wk-title:not(.is-opening)::before { content: ''; position: absolute; inset: -46px -64px -44px -60px; z-index: -1; background: radial-gradient(closest-side, rgba(7, 7, 11, .56), rgba(7, 7, 11, .34) 58%, transparent); }
 .wk:has(.pe-stage) .wk-title.is-opening p { max-width: 420px; }
 .wk:has(.pe-stage) .wk-explain section { margin-top: 16px; }
 

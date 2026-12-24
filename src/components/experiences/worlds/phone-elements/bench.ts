@@ -8,7 +8,7 @@ import { skyGlsl } from './light'
 export const SLAB = new T.Vector3(0, 3, 190)
 /** Colour, roughness, metal. */
 const LOOK: Record<Stuff, [string, number, number]> = {
-  glass: ['#a9d6cb', 0.06, 0], aluminium: ['#dfe1e4', 0.30, 1], plastic: ['#26282c', 0.38, 0], copper: ['#ec8a58', 0.22, 1], cobalt: ['#8f9cb8', 0.30, 1], iron: ['#a19c96', 0.40, 1], graphite: ['#34363b', 0.42, 0.55], zinc: ['#a9b6c2', 0.38, 1], nickel: ['#d8cdb2', 0.22, 1], lithium: ['#c9c9cd', 0.44, 1],
+  glass: ['#9fdccb', 0.03, 0], aluminium: ['#dfe1e4', 0.30, 1], plastic: ['#26282c', 0.38, 0], copper: ['#ec8a58', 0.22, 1], cobalt: ['#8f9cb8', 0.30, 1], iron: ['#a19c96', 0.40, 1], graphite: ['#34363b', 0.42, 0.55], zinc: ['#a9b6c2', 0.38, 1], nickel: ['#d8cdb2', 0.22, 1], lithium: ['#c9c9cd', 0.44, 1],
   chromium: ['#dbe4ee', 0.09, 1], silicon: ['#6d7890', 0.16, 0.9], tin: ['#ecebe6', 0.26, 1], magnesium: ['#c4c4c0', 0.42, 1], rare: ['#cfc6ae', 0.34, 1], silver: ['#fbf8f0', 0.12, 1], gallium: ['#cdd6e2', 0.06, 1], germanium: ['#9a9ca3', 0.18, 1], indium: ['#dde2ea', 0.16, 1], tantalum: ['#8b93a2', 0.26, 1], palladium: ['#d9d5cc', 0.2, 1], gold: ['#ffbe3d', 0.17, 1],
 }
 const PIECE = 0.1, rand = (n: number) => { const s = Math.sin(n * 91.7 + 4.3) * 43758.5453; return s - Math.floor(s) }
@@ -65,9 +65,12 @@ export class Bench {
     const { at, open, first } = this.data, n = at.length / 7, made = HEAPS.map((h, k) => {
       const count = this.counts[k], R = ball(Math.min(h.grams, PIECE), h.dense) / 2, pieces: { p: T.Vector3; q: T.Quaternion; open: number }[] = []
       if (count > 30) { // the big heaps fell and came to rest in tools/nuggets.py
-        const from = first[k]; let far = 0; const all = Array.from({ length: Math.min(count, BAKED[k]) }, (_, j) => { const i = from + j, p = new T.Vector3(at[i], at[2 * n + i], -at[n + i]); far = Math.max(far, 0); return { p, q: new T.Quaternion(at[3 * n + i], at[5 * n + i], -at[4 * n + i], at[6 * n + i]), open: open[i] / 255 } })
-        const mx = all.reduce((s, a) => s + a.p.x, 0) / all.length, mz = all.reduce((s, a) => s + a.p.z, 0) / all.length, edge = 3.0 * count ** 0.42
-        for (const a of all) { a.p.x -= mx; a.p.z -= mz; const d = Math.hypot(a.p.x, a.p.z); if (d > edge) { const f = (edge - rand(d) * 1.2) / d; a.p.x *= f; a.p.z *= f; if (a.p.y > 1.2) a.p.y = 0.95 } a.p.multiplyScalar(R); pieces.push(a) }
+        const from = first[k]; const all = Array.from({ length: Math.min(count, BAKED[k]) }, (_, j) => { const i = from + j, p = new T.Vector3(at[i], at[2 * n + i], -at[n + i]); return { p, q: new T.Quaternion(at[3 * n + i], at[5 * n + i], -at[4 * n + i], at[6 * n + i]), open: open[i] / 255 } })
+        const mx = all.reduce((s, a) => s + a.p.x, 0) / all.length, mz = all.reduce((s, a) => s + a.p.z, 0) / all.length, edge = 1.66 * count ** 0.37, stay: typeof all = [], strays: typeof all = []
+        for (const a of all) { a.p.x -= mx; a.p.z -= mz; (Math.hypot(a.p.x, a.p.z) > edge ? strays : stay).push(a) }
+        // The few that rolled far away are laid back on the heap, each in the lowest hollow of a dozen tries.
+        strays.forEach((a, j) => { let best = 1e9; for (let n = 0; n < 14; n++) { const u = rand(j * 17 + n * 3.1 + k) * 6.283, r = Math.sqrt(rand(j * 7.7 + n * 5.3)) * edge * 0.62, x = Math.cos(u) * r, z = Math.sin(u) * r; let y = 0.95; for (const b of stay) { const d = Math.hypot(b.p.x - x, b.p.z - z); if (d < 1.86) y = Math.max(y, b.p.y + Math.sqrt(1.86 ** 2 - d * d)) } if (y < best) { best = y; a.p.set(x, y, z) } } a.open = 1; stay.push(a) })
+        for (const a of stay) { a.p.multiplyScalar(R); pieces.push(a) }
       } else for (let i = 0; i < count; i++) { const r = count === 1 ? 0 : 1.16 * Math.sqrt(i + 0.35) * R * 1.12, a = i * 2.39996 + k; pieces.push({ p: new T.Vector3(Math.cos(a) * r, R * 0.93, Math.sin(a) * r), q: new T.Quaternion(rand(i + k * 9) - 0.5, rand(i * 3 + k) - 0.5, rand(i * 7 + k) - 0.5, rand(i * 5 + k) - 0.5).normalize(), open: 1 }) }
       const reach = Math.max(...pieces.map(a => Math.hypot(a.p.x, a.p.z))) + R, tall = Math.max(...pieces.map(a => a.p.y)) + R
       return { ...h, k, R, pieces, reach, tall }
@@ -81,7 +84,7 @@ export class Bench {
       for (const m of r) { x += m.reach + gap(m.reach); this.stops[m.k] = { id: m.id, at: new T.Vector3(x, 0, z + (deep - m.reach) * 0.35), reach: m.reach, tall: m.tall }; x += m.reach + gap(m.reach) }
       z += deep + gap(deep) * 0.5
     }
-    const depth = z + 0.8, wide = Math.max(...this.stops.map(s => Math.abs(s.at.x) + s.reach)) + 1.6; for (const s of this.stops) s.at.z -= depth / 2; this.half.set(wide, depth / 2 + 0.6)
+    const depth = z + 0.8, aside = narrow ? 0 : 5, wide = Math.max(...this.stops.map(s => Math.abs(s.at.x) + s.reach)) + 1.4 + aside; for (const s of this.stops) { s.at.z -= depth / 2; s.at.x -= aside } this.half.set(wide, depth / 2 + 0.6)
     for (const m of made) {
       const [colour, rough, metal] = LOOK[m.id], s = this.stops[m.k], mesh = new T.InstancedMesh(this.shape, this.coat(colour, rough, metal, m.id === 'glass'), m.pieces.length), M = new T.Matrix4(), size = new T.Vector3(m.R, m.R, m.R), light = new Float32Array(m.pieces.length), tint = new T.Color()
       m.pieces.forEach((a, i) => { M.compose(a.p.clone().add(s.at), a.q, size); mesh.setMatrixAt(i, M); light[i] = a.open; if (m.id === 'plastic') mesh.setColorAt(i, tint.set(['#26282c', '#26282c', '#3a3d43', '#d9d7d0', '#c8641c'][Math.floor(rand(i * 3.1) * 5)])) })
@@ -91,9 +94,9 @@ export class Bench {
     rice.position.set(g.at.x + 0.42, 0.095, g.at.z - 0.16); rice.rotation.y = 0.5; seed.position.set(g.at.x - 0.27, 0.045, g.at.z - 0.09); seed.rotation.y = -0.6; for (const m of [rice, seed]) { m.name = 'grain'; m.geometry.setAttribute('aOpen', new T.BufferAttribute(new Float32Array(m.geometry.getAttribute('position').count).fill(1), 1)); m.frustumCulled = false; this.casters.add(m) }
     this.dark.value[22].set(rice.position.x, rice.position.z, 0.2, 0.7); this.dark.value[23].set(seed.position.x, seed.position.z, 0.11, 0.6); this.build()
   }
-  private coat(color: string, roughness: number, metalness: number, glass = false) { return sunlit(new T.MeshStandardMaterial({ color, roughness, metalness, envMap: this.env, envMapIntensity: metalness ? 1.15 : 0.9, ...(glass ? { transparent: true, opacity: 0.62 } : {}) }), this.quarry) }
+  private coat(color: string, roughness: number, metalness: number, glass = false) { return sunlit(new T.MeshStandardMaterial({ color, roughness, metalness, envMap: this.env, envMapIntensity: metalness ? 1.15 : 0.9, ...(glass ? { transparent: true, opacity: 0.5 } : {}) }), this.quarry) }
   private build() {
-    const { half } = this, shape = new T.Shape(), w = half.x, h = half.y, edge = (i: number, k: number) => (rand(i * 3.7 + k) - 0.5) * 0.5, n = 26, pts: T.Vector2[] = []
+    const { half } = this, shape = new T.Shape(), w = half.x, h = half.y, edge = (i: number, k: number) => (rand(i * 3.7 + k) - 0.5) * 0.10 - (rand(i * 1.3 + k * 9) < 0.08 ? 0.22 : 0), n = 60, pts: T.Vector2[] = []
     for (let i = 0; i < n; i++) pts.push(new T.Vector2(-w + 2 * w * i / n, -h + edge(i, 1))); for (let i = 0; i < n; i++) pts.push(new T.Vector2(w + edge(i, 2), -h + 2 * h * i / n)); for (let i = 0; i < n; i++) pts.push(new T.Vector2(w - 2 * w * i / n, h + edge(i, 3))); for (let i = 0; i < n; i++) pts.push(new T.Vector2(-w + edge(i, 4), h - 2 * h * i / n))
     shape.setFromPoints(pts); const g = new T.ExtrudeGeometry(shape, { depth: SLAB.y - 0.24, bevelEnabled: true, bevelThickness: 0.12, bevelSize: 0.12, bevelSegments: 2 }); g.rotateX(-Math.PI / 2); g.translate(0, -SLAB.y + 0.12, 0)
     const m = new T.ShaderMaterial({ vertexShader: 'varying vec3 vP, vN, vL; void main() { vL = position; vP = (modelMatrix * vec4(position, 1.)).xyz; vN = normal; gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.); }', uniforms: { ...this.quarry.set, uDark: this.dark }, fragmentShader: /* glsl */`
@@ -101,11 +104,11 @@ varying vec3 vP, vN, vL; uniform vec4 uDark[24]; ${skyGlsl}${surface}
 void main() {
   vec3 n = normalize(vN), e = normalize(cameraPosition - vP); float far = length(cameraPosition - vP), fine = exp(-far / 9.);
   vec3 a = skin(vL * vec3(.031, .12, .031), n), b = skin(vL * vec3(.13, .4, .13) + .31, n), c = skin(vL * 1.1 + .7, n); float d = noise2(vL.xz * 46.) * .6 + noise2(vL.xz * 130.) * .4;
-  float side = 1. - smoothstep(.6, .95, n.y), h = a.r * .20 + b.r * mix(.07, .30, side) + c.r * .012 * exp(-far / 26.) + d * .0016 * fine; vec3 m = bump(vP, n, h);
-  float l = a.g * .5 + b.g * .35 + (c.g - .5) * .4 + (d - .5) * .35 * fine; vec3 base = mix(vec3(.030, .034, .040), vec3(.098, .102, .108), smoothstep(.25, .75, l)); base = mix(base, vec3(.13, .10, .078), smoothstep(.62, .9, a.b + b.g * .25) * .35); base *= mix(1., 1.7, side); base += vec3(.10, .10, .11) * smoothstep(.72, .9, c.b) * .35 * exp(-far / 30.);
+  float side = 1. - smoothstep(.6, .95, n.y), h = a.r * mix(.05, .22, side) + b.r * mix(.012, .30, side) + c.r * .0012 * exp(-far / 26.) + d * .0007 * fine; vec3 m = bump(vP, n, h);
+  float l = a.g * .28 + b.g * .16 + .30 + (c.g - .5) * .3 + (d - .5) * .35 * fine; vec3 base = mix(vec3(.020, .026, .036), vec3(.052, .062, .078), smoothstep(.25, .75, l)); base = mix(base, vec3(.115, .10, .09), smoothstep(.66, .9, a.g) * .3); base *= mix(1., 1.7, side); base += vec3(.10, .10, .11) * smoothstep(.72, .9, c.b) * .35 * exp(-far / 30.);
   float open = 1.; if (n.y > .6) for (int i = 0; i < 24; i++) { vec4 q = uDark[i]; if (q.w <= 0.) continue; float r = length(vL.xz - q.xy) / q.z; open *= 1. - q.w * .74 * exp(-r * r * 1.15); }
   float lit = sunny(vP, n); vec3 r = reflect(-e, m); float f = pow(clamp(1. - max(dot(m, e), 0.), 0., 1.), 4.);
-  vec3 col = base * (around(m) * open * mix(1., .55, side) + SUNLIGHT * max(dot(m, SUN), 0.) * lit * .9) + airAt(vec3(r.x, max(r.y, .02), r.z)) * (.018 + .20 * f) * open + SUNLIGHT * pow(max(dot(normalize(e + SUN), m), 0.), 46.) * lit * .11;
+  vec3 col = base * ((around(m) + vec3(1.2, 1.1, 1.) * lamplit(m)) * open * mix(1., .55, side) + SUNLIGHT * max(dot(m, SUN), 0.) * lit * .9) + airAt(vec3(r.x, max(r.y, .02), r.z)) * (.018 + .20 * f) * open + SUNLIGHT * pow(max(dot(normalize(e + SUN), m), 0.), 46.) * lit * .11;
   gl_FragColor = vec4(col, 1.);
 }` }); this.slab = new T.Mesh(g, m); this.slab.frustumCulled = false; this.group.add(this.slab)
   }

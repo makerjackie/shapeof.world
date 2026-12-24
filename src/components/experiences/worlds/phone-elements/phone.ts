@@ -23,7 +23,7 @@ float gone3(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f)
   return mix(mix(mix(H(vec3(0.)), H(vec3(1., 0., 0.)), f.x), mix(H(vec3(0., 1., 0.)), H(vec3(1., 1., 0.)), f.x), f.y), mix(mix(H(vec3(0., 0., 1.)), H(vec3(1., 0., 1.)), f.x), mix(H(vec3(0., 1., 1.)), H(vec3(1.)), f.x), f.y), f.z); }
 float gn(vec2 p) { return gone3(vec3(p, 4.)); }
 // The back is polished malachite, the green stone that copper comes from.
-vec3 malachite(vec2 p) { vec2 q = p * .42 + vec2(gn(p * .33), gn(p * .33 + 9.)) * 2.1; float r = min(length(q - vec2(-.2, .4)) * 5.2, min(length(q - vec2(2.6, -2.2)) * 4.6, length(q - vec2(.2, 4.4)) * 5.)) + gn(p * 2.) * .5, k = floor(r), f = r - k, a = fract(sin(k * 91.7) * 437.5), w = fwidth(r); return mix(vec3(.55, 1.05, .85), vec3(2.0, 2.6, 2.3), a * a) * mix(.55, 1., smoothstep(0., .25 + w, f) * smoothstep(1., .8 - w, f)) * (.85 + .3 * gn(p * 9.)); }
+vec3 malachite(vec2 p) { vec2 q = p * .42 + vec2(gn(p * .33), gn(p * .33 + 9.)) * 2.1; float r = min(length(q - vec2(-.2, .4)) * 5.2, min(length(q - vec2(2.6, -2.2)) * 4.6, length(q - vec2(.2, 4.4)) * 5.)) + gn(p * 2.) * .5, k = floor(r), f = r - k, a = fract(sin(k * 91.7) * 437.5), w = fwidth(r); float thin = gn(vec2(r * 5., 2.)); return mix(vec3(.10, .62, .50), vec3(1.0, 3.0, 2.3), a * a) * mix(.22, 1., smoothstep(0., .22 + w, f) * smoothstep(1., .86 - w, f)) * (.55 + .75 * thin) * (.88 + .24 * gn(p * 9.)); }
 float edgeOf() { return uGone <= 0. ? 1. : gone3(vHere * 2.2) * .7 + gone3(vHere * 7.) * .3 - uGone * 1.04 + .02; }
 `
 export type Coat = T.MeshStandardMaterial & { marks: { uPaint: T.IUniform<T.Texture | null>; uGone: T.IUniform<number>; uLit: T.IUniform<number>; uTint: T.IUniform<T.Color>; uFall: T.IUniform<number> } }

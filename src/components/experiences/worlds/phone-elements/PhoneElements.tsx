@@ -73,7 +73,7 @@ export function PhoneElements({ controls }: { controls: ExperienceControls }) {
   const count = (v: number) => v >= 0.1 ? `${v >= 9.95 ? Math.round(v) : v.toFixed(1)} ${tx('克')}` : `${+(v * 1000).toPrecision(2)} ${tx('毫克')}`
 
   return (
-    <WorldStage id="phone-elements" label={tx('你的手机是石头变的')} controls={controls} shade={ui.mode === 'open' && ui.opening ? 'side' : 'ends'}>
+    <WorldStage id="phone-elements" label={tx('你的手机是石头变的')} controls={controls}>
       <div ref={host} className="pe-stage" data-draw={ui.mode === 'pull' && ui.pull === 'in' || undefined}><canvas ref={canvas} aria-hidden="true" /></div>
       {broken && <p className="pe-broken" role="status">{tx('这台设备画不出三维画面，换一个新一点的浏览器试试。')}</p>}
       {ui.mode === 'open' && openView()}
