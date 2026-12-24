@@ -19,7 +19,7 @@ export function createResidents(shared: Optics, detail: number) {
   const group = new Group(), all: Resident[] = [], threads: ReturnType<typeof createWeed>['threads'] = []
   const makers = new Map<ResidentId | 'weed', () => { group: Group }>([
     ['volvox', () => createVolvox(shared, detail)], ['diatom', () => createDiatoms(shared)], ['euglena', () => createEuglena(shared)],
-    ['weed', () => createWeed(shared)], ['vorticella', () => createVorticella(shared, detail)], ['tardigrade', () => createTardigrade(shared)],
+    ['weed', () => createWeed(shared, detail)], ['vorticella', () => createVorticella(shared, detail)], ['tardigrade', () => createTardigrade(shared)],
   ])
   const make = (id: ResidentId | 'weed') => {
     const made = makers.get(id)?.()

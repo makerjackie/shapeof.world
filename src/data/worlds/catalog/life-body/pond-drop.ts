@@ -60,6 +60,13 @@ export default {
       noteEn: 'Structure of the small wheels (6YKM), and how protons turn them in one direction only. Structure file CC0.',
     },
     {
+      label: 'Einenkel 等，2025：细菌鞭毛伸在外面的部分',
+      labelEn: 'Einenkel et al., 2025: the part of the flagellum outside the cell',
+      url: 'https://doi.org/10.1038/s41564-025-02037-0',
+      note: '挂钩怎样接上鞭毛丝：中间两圈接头蛋白，每圈 11 个（9GO6，沙门氏菌）。CC BY 4.0，结构文件 CC0。',
+      noteEn: 'How the hook joins the filament, through two rings of eleven proteins each (9GO6, Salmonella). CC BY 4.0; structure file CC0.',
+    },
+    {
       label: 'Gueron 等，1997：纤毛的内部机制与协同',
       labelEn: 'Gueron et al., 1997: how cilia work and fall into step',
       url: 'https://doi.org/10.1073/pnas.94.12.6001',

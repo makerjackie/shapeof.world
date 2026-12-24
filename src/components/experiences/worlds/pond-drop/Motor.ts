@@ -24,7 +24,7 @@ import { unpack } from './protein'
 export const layers = { outer: 20.4, wall: 11.5, inner: -7.2 }
 
 const gold: Record<string, [number, number, number]> = {
-  rod: [1, 0.90, 0.68], hook: [1, 0.70, 0.27], collar: [1, 0.80, 0.42], mring: [0.98, 0.72, 0.36], mringOuter: [0.98, 0.72, 0.36],
+  rod: [1, 0.90, 0.68], hook: [1, 0.70, 0.27], flgK: [1, 0.80, 0.42], flgL: [0.96, 0.62, 0.26], fliC: [1, 0.68, 0.30], collar: [1, 0.80, 0.42], mring: [0.98, 0.72, 0.36], mringOuter: [0.98, 0.72, 0.36],
   shaftB: [1, 0.84, 0.55], shaftE: [1, 0.78, 0.45], shaftF: [1, 0.86, 0.6], shaftC: [1, 0.82, 0.5], gateQ: [0.86, 0.62, 0.42], gateR: [0.86, 0.6, 0.4], gateP: [0.9, 0.66, 0.46],
   fliG: [1, 0.66, 0.16], fliM: [0.95, 0.43, 0.13], fliN1: [0.84, 0.28, 0.12], fliN2: [0.84, 0.28, 0.12], fliN3: [0.76, 0.22, 0.12], fliFend: [1, 0.80, 0.42],
 }
@@ -73,6 +73,8 @@ const copies = /* glsl */ `
     finish(p, n);
   }
 `
+/** What bends with the flagellum: the hook, the two rings that join it to the filament, and the first turns of the filament. */
+const bends = new Set(['hook', 'flgK', 'flgL', 'fliC'])
 /** The hook bends like a drinking straw while every protein in it goes round. */
 const bent = /* glsl */ `
   ${head}
@@ -311,7 +313,7 @@ export function createMotor(shared: Optics, detail: number) {
         geometry.setAttribute('aMove', new InstancedBufferAttribute(part.moves!, 3))
         geometry.instanceCount = part.moves!.length / 3
         const still = part.name in blue
-        if (part.name === 'hook') add(geometry, solid(bent, gold.hook!, { uCurve: { value: curve } }, quantum), 32, proteins)
+        if (bends.has(part.name)) add(geometry, solid(bent, gold[part.name]!, { uCurve: { value: curve } }, quantum), 32, proteins)
         else add(geometry, solid(copies, still ? blue[part.name]! : gold[part.name]!, { uRound: { value: still ? 0 : 1 }, uSee: { value: still ? 1 : 0 }, uToEye: toEye }, quantum), still ? 36 : 32, proteins)
       }
     }
