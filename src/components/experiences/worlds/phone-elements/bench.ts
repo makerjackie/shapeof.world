@@ -96,7 +96,7 @@ export class Bench {
   }
   private coat(color: string, roughness: number, metalness: number, glass = false) { return sunlit(new T.MeshStandardMaterial({ color, roughness, metalness, envMap: this.env, envMapIntensity: metalness ? 1.15 : 0.9, ...(glass ? { transparent: true, opacity: 0.5 } : {}) }), this.quarry) }
   private build() {
-    const { half } = this, shape = new T.Shape(), w = half.x, h = half.y, edge = (i: number, k: number) => (rand(i * 3.7 + k) - 0.5) * 0.10 - (rand(i * 1.3 + k * 9) < 0.08 ? 0.22 : 0), n = 60, pts: T.Vector2[] = []
+    const shape = new T.Shape(), w = 95, h = 80, edge = (i: number, k: number) => (rand(i * 3.7 + k) - 0.5) * 0.10 - (rand(i * 1.3 + k * 9) < 0.08 ? 0.22 : 0), n = 60, pts: T.Vector2[] = []
     for (let i = 0; i < n; i++) pts.push(new T.Vector2(-w + 2 * w * i / n, -h + edge(i, 1))); for (let i = 0; i < n; i++) pts.push(new T.Vector2(w + edge(i, 2), -h + 2 * h * i / n)); for (let i = 0; i < n; i++) pts.push(new T.Vector2(w - 2 * w * i / n, h + edge(i, 3))); for (let i = 0; i < n; i++) pts.push(new T.Vector2(-w + edge(i, 4), h - 2 * h * i / n))
     shape.setFromPoints(pts); const g = new T.ExtrudeGeometry(shape, { depth: SLAB.y - 0.24, bevelEnabled: true, bevelThickness: 0.12, bevelSize: 0.12, bevelSegments: 2 }); g.rotateX(-Math.PI / 2); g.translate(0, -SLAB.y + 0.12, 0)
     const m = new T.ShaderMaterial({ vertexShader: 'varying vec3 vP, vN, vL; void main() { vL = position; vP = (modelMatrix * vec4(position, 1.)).xyz; vN = normal; gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.); }', uniforms: { ...this.quarry.set, uDark: this.dark }, fragmentShader: /* glsl */`
@@ -104,11 +104,11 @@ varying vec3 vP, vN, vL; uniform vec4 uDark[24]; ${skyGlsl}${surface}
 void main() {
   vec3 n = normalize(vN), e = normalize(cameraPosition - vP); float far = length(cameraPosition - vP), fine = exp(-far / 9.);
   vec3 a = skin(vL * vec3(.031, .12, .031), n), b = skin(vL * vec3(.13, .4, .13) + .31, n), c = skin(vL * 1.1 + .7, n); float d = noise2(vL.xz * 46.) * .6 + noise2(vL.xz * 130.) * .4;
-  float side = 1. - smoothstep(.6, .95, n.y), h = a.r * mix(.05, .22, side) + b.r * mix(.012, .30, side) + c.r * .0012 * exp(-far / 26.) + d * .0007 * fine; vec3 m = bump(vP, n, h);
+  float side = 1. - smoothstep(.6, .95, n.y), h = b.r * mix(.010, .30, side) + c.r * .0016 * exp(-far / 26.) + d * .0007 * fine; vec3 m = bump(vP, n, h);
   float l = a.g * .28 + b.g * .16 + .30 + (c.g - .5) * .3 + (d - .5) * .35 * fine; vec3 base = mix(vec3(.020, .026, .036), vec3(.052, .062, .078), smoothstep(.25, .75, l)); base = mix(base, vec3(.115, .10, .09), smoothstep(.66, .9, a.g) * .3); base *= mix(1., 1.7, side); base += vec3(.10, .10, .11) * smoothstep(.72, .9, c.b) * .35 * exp(-far / 30.);
   float open = 1.; if (n.y > .6) for (int i = 0; i < 24; i++) { vec4 q = uDark[i]; if (q.w <= 0.) continue; float r = length(vL.xz - q.xy) / q.z; open *= 1. - q.w * .74 * exp(-r * r * 1.15); }
-  float lit = sunny(vP, n); vec3 r = reflect(-e, m); float f = pow(clamp(1. - max(dot(m, e), 0.), 0., 1.), 4.);
-  vec3 col = base * ((around(m) + vec3(1.2, 1.1, 1.) * lamplit(m)) * open * mix(1., .55, side) + SUNLIGHT * max(dot(m, SUN), 0.) * lit * .9) + airAt(vec3(r.x, max(r.y, .02), r.z)) * (.018 + .20 * f) * open + SUNLIGHT * pow(max(dot(normalize(e + SUN), m), 0.), 46.) * lit * .11;
+  float beam = noise2(vec2(vL.x * .36 + vL.z * .23, vL.z * .05 - vL.x * .02) + 3.) * .7 + noise2(vec2(vL.x * .9 + vL.z * .6, 7.)) * .3, lit = sunny(vP, n) * mix(1., .16 + .95 * smoothstep(.36, .62, beam), smoothstep(2., 9., far)); vec3 r = reflect(-e, m); float f = pow(clamp(1. - max(dot(m, e), 0.), 0., 1.), 4.);
+  vec3 col = base * ((around(m) + vec3(1.2, 1.1, 1.) * lamplit(m)) * open * mix(1., .55, side) + SUNLIGHT * max(dot(m, SUN), 0.) * lit * .9) + airAt(vec3(r.x, max(r.y, .02), r.z)) * (.022 + .30 * f) * open + SUNLIGHT * pow(max(dot(normalize(e + SUN), m), 0.), 46.) * lit * .11;
   gl_FragColor = vec4(col, 1.);
 }` }); this.slab = new T.Mesh(g, m); this.slab.frustumCulled = false; this.group.add(this.slab)
   }
