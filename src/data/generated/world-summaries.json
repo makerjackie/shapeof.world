@@ -1782,5 +1782,34 @@
     "evidence": "modeled",
     "accent": "#ff8a5c",
     "posterPosition": "50% 50%"
+  },
+  {
+    "id": "flight",
+    "index": "62",
+    "poster": "/assets/posters/flight.webp",
+    "posterMobile": "/assets/posters/mobile/flight.webp",
+    "posterDesktop": "/assets/posters/desktop/flight.webp",
+    "title": "几百吨的飞机，为什么能飞？",
+    "posterTitle": "几百吨的飞机，为什么能飞？",
+    "posterHook": "把手伸出车窗，风就把它顶起来。飞机也是这样飞的。",
+    "question": "几百吨重的飞机，凭什么能待在天上？",
+    "topicLabel": "飞机",
+    "translations": {
+      "en": {
+        "title": "How does something that heavy fly?",
+        "posterTitle": "How does something that heavy fly?",
+        "posterHook": "Hold your hand out of a car window and the wind lifts it. A plane does the same.",
+        "question": "What keeps hundreds of tonnes up in the sky?",
+        "topicLabel": "flight"
+      }
+    },
+    "primaryCategoryId": "physics",
+    "renderer": "flight",
+    "runtime": "scene-3d",
+    "difficulty": "intro",
+    "duration": 300,
+    "evidence": "modeled",
+    "accent": "#ffb468",
+    "posterPosition": "50% 50%"
   }
 ]

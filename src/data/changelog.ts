@@ -24,6 +24,15 @@ export type ChangelogRelease = {
 
 export const changelogReleases: readonly ChangelogRelease[] = [
   {
+    id: '2026-12-25-how-something-heavy-flies',
+    date: '2026-12-25',
+    title: '新世界：几百吨的飞机，为什么能飞？',
+    titleEn: 'New world: how does something that heavy fly?',
+    body: '看客机把云海压出一道沟，把手伸出车窗试试风，再去风洞里看课本上那句老话错在哪。翅膀也可以自己捏一条。',
+    bodyEn: 'Watch an airliner press a trench into the clouds, feel the wind lift your hand, and see in a wind tunnel what the old textbook line got wrong. Then mould a wing of your own.',
+    worldIds: ['flight'],
+  },
+  {
     id: '2026-12-25-if-you-could-see-wifi',
     date: '2026-12-25',
     title: '重做：如果你能看见 Wi-Fi',

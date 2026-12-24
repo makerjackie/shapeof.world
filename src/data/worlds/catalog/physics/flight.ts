@@ -2,7 +2,7 @@ import type { WorldExperience } from '../../types'
 
 export default {
   id: 'flight',
-  publication: 'making',
+  publication: 'public',
   title: '几百吨的飞机，为什么能飞？',
   poster: '/assets/posters/flight.webp',
   posterMobile: '/assets/posters/mobile/flight.webp',

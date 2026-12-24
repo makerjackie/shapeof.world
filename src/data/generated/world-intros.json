@@ -6189,6 +6189,170 @@
         "origin": "ai-prototype"
       }
     },
+    "flight": {
+      "question": {
+        "zh": "几百吨重的飞机，凭什么能待在天上？",
+        "en": "What keeps hundreds of tonnes up in the sky?"
+      },
+      "hook": {
+        "zh": "一架客机贴着云顶从你头上飞过，身后的云被它压出一道深沟。把手伸出车窗，斜一斜，风就把手顶起来。再去风洞里拆穿一句课本上的老话，捏一条自己的翅膀，最后坐镇跑道，看它要跑多快才离地。",
+        "en": "An airliner skims the cloud tops right over your head and leaves a deep trench behind it. Hold your hand out of a car window, tilt it, and feel the wind push it up. Catch an old textbook line out in the wind tunnel, mould a wing of your own, then see how fast a plane must roll before it leaves the ground."
+      },
+      "payoff": {
+        "zh": "飞机一直在把空气往下推，空气就把它往上托。每一秒推下去的空气，差不多和它自己一样重。「上面的路长，所以空气要跑快点好同时到」是错的：上面的空气早早就到了，根本没等。",
+        "en": "A plane keeps pushing air down, and the air holds the plane up. Every second it pushes down about its own weight in air. The old line that air on top hurries so that both sides arrive together is wrong: the air on top gets there long before and never waits."
+      },
+      "topicLabel": {
+        "zh": "飞机",
+        "en": "flight"
+      },
+      "evidence": "modeled",
+      "fieldNotes": [
+        {
+          "label": {
+            "zh": "哪些是算出来的",
+            "en": "What is computed"
+          },
+          "body": {
+            "zh": "手旁边和风洞里的风，是在你的设备上一格一格算出来的：每条颜色、每个旋涡都跟着算出来的空气走，没有一帧是画好的。云上的沟也是：按两道翼尖旋涡推动空气的样子，倒着找出每一小团云原来在哪里。",
+            "en": "The air around the hand and in the tunnel is worked out cell by cell on your device. Every band of colour and every whirl follows it; no frame is drawn in advance. So is the trench in the cloud: we follow the flow of the two whirls backwards to find where each wisp of cloud came from."
+          }
+        },
+        {
+          "label": {
+            "zh": "300 吨是怎么来的",
+            "en": "Where the 300 tonnes come from"
+          },
+          "body": {
+            "zh": "飞机按 280 吨、翼展 64 米、每秒飞 250 米算，外面的空气每立方米 0.38 公斤。教科书里的算法：机翼一秒钟推动的空气，相当于一个和翼展一样宽的圆筒里流过的那么多，约 300 吨，平均往下走每秒 9 米。圆筒只是一种算法，天上没有这样一个筒。",
+            "en": "We take 280 tonnes, a 64-metre span, 250 metres per second and air of 0.38 kg per cubic metre. The textbook way to count: a wing acts on as much air as flows through a circle as wide as its span. That is about 300 tonnes a second, sent down at 9 metres a second on average. The circle is only a way of counting; no such pipe exists."
+          }
+        },
+        {
+          "label": {
+            "zh": "哪些是夸张的",
+            "en": "What is exaggerated"
+          },
+          "body": {
+            "zh": "云上的沟画得比真的近得多，也深得多。真的旋涡每秒只往下沉一两米，要在飞机后面很远才看得出沟。旋涡里的白线是为了看清转动加上去的。真飞机起飞加速大约要 40 秒，这里快得多。",
+            "en": "The trench is far closer and deeper than in real life. Real whirls sink only a metre or two each second, so the trench shows much farther behind. The white threads are added to make the turning visible. A real take-off run lasts about 40 seconds; ours is much quicker."
+          }
+        },
+        {
+          "label": {
+            "zh": "风洞里的数字怎么看",
+            "en": "How to read the tunnel"
+          },
+          "body": {
+            "zh": "画面是一层平面里的风，比真飞机旁边的空气「黏」得多，还加了一点帮助，让空气像在真机翼上那样贴着表面走。所以画面里的托力只用来互相比较，标成百分比；机翼和倒过来的机翼，公斤数用的是真风洞里量出来的曲线。",
+            "en": "The picture shows air in a flat sheet, far “stickier” than air around a real plane, with a little help so that it clings to the surface as it does on a real wing. Its lift is only good for comparing shapes, so it is shown as a percentage. Kilograms for the wing, right way up and upside down, come from curves measured in a real wind tunnel."
+          }
+        },
+        {
+          "label": {
+            "zh": "这架飞机",
+            "en": "The plane"
+          },
+          "body": {
+            "zh": "它是我们自己画的，不照着任何一种型号。重量和尺寸取这一级双发客机常见的数。起飞时的托力是估算，算出来大约时速 290 公里离地。",
+            "en": "We designed it ourselves; it is not any real type. Its weight and size are typical of a large twin-engine airliner. Lift at take-off is an estimate, which gives about 290 km/h."
+          }
+        }
+      ],
+      "sources": [
+        {
+          "label": {
+            "zh": "NASA：错误的升力理论，同时到达",
+            "en": "NASA: Incorrect lift theory, equal transit"
+          },
+          "url": "https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/foilw1/",
+          "note": {
+            "zh": "上面的空气比下面的早到，平板和倒着飞的飞机也有托力。",
+            "en": "Air on top reaches the back edge before the air below; flat plates and upside-down wings lift too."
+          }
+        },
+        {
+          "label": {
+            "zh": "NASA：伯努利和牛顿",
+            "en": "NASA: Bernoulli and Newton"
+          },
+          "url": "https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/bernoulli-and-newton/",
+          "note": {
+            "zh": "压力差和往下推空气，两种算法都对。",
+            "en": "Pressure difference and pushing air down are both right."
+          }
+        },
+        {
+          "label": {
+            "zh": "NASA：下洗和云上的沟",
+            "en": "NASA: Downwash effects on lift"
+          },
+          "url": "https://www.grc.nasa.gov/www/k-12/VirtualAero/BottleRocket/airplane/downwash.html",
+          "note": {
+            "zh": "飞机飞过云顶，会在身后留下一道沟，两边卷起旋涡。开场的画面照着这件真事做。",
+            "en": "A plane flying just above a cloud deck leaves a trough with a whirl on each side. The opening shows this real effect."
+          }
+        },
+        {
+          "label": {
+            "zh": "Anderson 和 Eberhardt：飞机的升力，从物理讲起（费米实验室，2001）",
+            "en": "Anderson and Eberhardt: A physical description of flight (Fermilab, 2001)"
+          },
+          "url": "https://lss.fnal.gov/archive/2001/pub/Pub-01-036-E.pdf",
+          "note": {
+            "zh": "250 吨的大客机巡航时，每一秒推下去的空气差不多和自己一样重。",
+            "en": "A 250-ton jumbo jet in cruise sends down about its own weight in air each second."
+          }
+        },
+        {
+          "label": {
+            "zh": "NACA 824 号报告：翼型数据汇编（1945）",
+            "en": "NACA Report 824: Summary of airfoil data (1945)"
+          },
+          "url": "https://ntrs.nasa.gov/citations/19930090976",
+          "note": {
+            "zh": "风洞里的公斤数，按第 141 页 NACA 4412 翼型的实测曲线算。",
+            "en": "Kilograms in the tunnel come from the measured NACA 4412 curve on page 141."
+          }
+        },
+        {
+          "label": {
+            "zh": "Liu 等：鸟的翅膀（NASA 兰利，2004）",
+            "en": "Liu et al.: Avian wings (NASA Langley, 2004)"
+          },
+          "url": "https://ntrs.nasa.gov/citations/20040075526",
+          "note": {
+            "zh": "海鸥翅膀的剖面用这里的公式。",
+            "en": "The section of the gull’s wing uses their formula."
+          }
+        },
+        {
+          "label": {
+            "zh": "Ortiz 等：矮宽平板受的风力（Energies，2015）",
+            "en": "Ortiz et al.: Forces on low-aspect-ratio flat plates (Energies, 2015)"
+          },
+          "url": "https://doi.org/10.3390/en8042438",
+          "note": {
+            "zh": "手掌受的力，照矮宽平板的公式估算。",
+            "en": "The push on the hand is estimated from formulas for short, broad plates."
+          }
+        },
+        {
+          "label": {
+            "zh": "美国联邦航空局：尾流",
+            "en": "FAA: Wake turbulence"
+          },
+          "url": "https://www.faa.gov/air_traffic/publications/atpubs/aim_html/chap7_section_4.html",
+          "note": {
+            "zh": "小飞机跟在大飞机后面降落，至少隔 6 海里，约 11 公里。",
+            "en": "A small plane landing behind a heavy one stays at least 6 nautical miles, about 11 km, behind."
+          }
+        }
+      ],
+      "provenance": {
+        "origin": "ai-prototype"
+      }
+    },
     "fluid-sim": {
       "question": {
         "zh": "为什么流体被搅动后会自发形成涡旋结构？",

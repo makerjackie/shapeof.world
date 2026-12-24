@@ -24,6 +24,7 @@ English pages add /en before the path, for example /en/tiangong. Pages may be qu
 - [比病毒还细的线，怎么画？ / How do you draw a line thinner than a virus?](https://shapeof.world/euv-lithography): Hit a drop of tin in mid-air with a laser, then follow its light until it prints a pattern on silicon.
 - [冬天，电动车为什么跑不远？ / Why do electric cars lose range in the cold?](https://shapeof.world/ev-battery): Freeze the car to −20 °C, then dive into the battery and watch the ions slow to a crawl.
 - [近视，是眼睛哪里变了？ / What makes an eye nearsighted?](https://shapeof.world/eye): Dive through the pupil, see the world upside down, then stretch the eye by a millimetre.
+- [几百吨的飞机，为什么能飞？ / How does something that heavy fly?](https://shapeof.world/flight): Hold your hand out of a car window and the wind lifts it. A plane does the same.
 - [搅动流体时形成的涡旋 / The vortices formed by stirring a fluid](https://shapeof.world/fluid-sim): Drag your mouse or finger across the canvas to stir GPU fluid in real time—colorful dye stretches, curls, and diffuses in vortices.
 - [果蝇的脑内世界 / Inside a Fly’s Brain](https://shapeof.world/flybody): From a wiring diagram to sensation and action.
 - [你花掉的 100 元，最后去了哪？ / Where does the money you spend end up?](https://shapeof.world/follow-the-money): One banknote is cut again and again up the supply chain: wages, profit, tax and imports, adding back to every cent.

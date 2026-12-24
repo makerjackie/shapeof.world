@@ -366,6 +366,12 @@
     "poster": "/assets/posters/thumb/ev-battery.webp"
   },
   {
+    "id": "flight",
+    "title": "几百吨的飞机，为什么能飞？",
+    "titleEn": "How does something that heavy fly?",
+    "poster": "/assets/posters/thumb/flight.webp"
+  },
+  {
     "id": "agent-cutaway",
     "title": "Agent 的修复循环",
     "titleEn": "An Agent’s Repair Loop",
