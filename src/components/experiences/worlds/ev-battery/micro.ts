@@ -9,11 +9,13 @@ import { door, flow } from './model'
 
 const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v)), TAU = Math.PI * 2
 export const EDGE_A = -19, EDGE_C = 19
+/** Where the names of things sit. */
+export const GAP_MARKS: Array<[number, number, number]> = [[EDGE_A - 13, -15, 14], [0, -20, 14], [EDGE_C + 13, -15, 14], [-24, 48.5, -5], [EDGE_A + 9.5, 31.5, 4]]
 const DEEP = 25, SHEETS = 10, GAP_A = 5.2, SLABS = 8, GAP_C = 6.9, HOP = 4.9, ROWS = 5, LANE_A = SHEETS - 1, LANE_C = SLABS - 1, HELD = 5, MOST = 170
 const rowZ = (i: number) => -19 + i * 7.4, laneA = (n: number) => ({ y: (Math.floor(n / ROWS) - (LANE_A - 1) / 2) * GAP_A, z: rowZ(n % ROWS) }), laneC = (n: number) => ({ y: (Math.floor(n / ROWS) - (LANE_C - 1) / 2) * GAP_C, z: rowZ(n % ROWS) })
 
 const LOOK = /* glsl */`uniform float uCold, uTime, uMilk; uniform vec3 uEye; varying vec3 vPos, vNormal2, vTint, vFinish;
-vec3 depthOf(vec2 s) { float r = length(s * vec2(.8, 1.)); vec3 warm = mix(vec3(.98, .47, .17), vec3(.17, .05, .035), smoothstep(.0, 1.25, r)), cold = mix(vec3(.2, .47, .74), vec3(.012, .04, .11), smoothstep(.0, 1.25, r)); return mix(warm, cold, smoothstep(.05, .85, uCold)) * .62; }
+vec3 depthOf(vec2 s) { float r = length(s * vec2(.8, 1.)); vec3 warm = mix(vec3(1.05, .5, .2), vec3(.13, .035, .04), smoothstep(.0, 1.25, r)), cold = mix(vec3(.2, .47, .74), vec3(.012, .04, .11), smoothstep(.0, 1.25, r)); return mix(warm, cold, smoothstep(.05, .85, uCold)) * .62; }
 vec3 murk(vec3 c, vec3 p, vec2 s) { float d = length(p - uEye), k = 1. - exp(-pow(max(d - uMilk, 0.) / mix(105., 62., uCold), 1.5)); return mix(c, depthOf(s), clamp(k, 0., .94)); }
 vec3 matter(vec3 p, vec3 n, vec3 v, vec3 hue, float rough, float metal) {
   vec3 key = normalize(vec3(.3, .85, .55)), back = normalize(vec3(.1, .15, -1.)), side = normalize(vec3(-.8, .1, .3)); vec3 k = mix(vec3(1.25, .98, .72), vec3(.78, .95, 1.2), uCold), b = depthOf(vec2(0.)) * 1.5; float nv = clamp(dot(n, v), 0., 1.), f = pow(1. - nv, 3.);
@@ -37,6 +39,9 @@ export class Micro {
   stuck = 0
   /** Metal on the graphite, 0 to 1. */
   metal = 0
+  /** Ions that got home, and ions that turned to metal, since the page last asked. */
+  arrived = 0
+  blocked = 0
   readonly wheel: T.Mesh
   private roll = dice(41)
   private a: Lane[] = Array.from({ length: LANE_A * ROWS }, () => { const q = this.roll(); return { q, goal: q, ready: 0 } })
@@ -52,6 +57,7 @@ export class Micro {
   private solvent: T.InstancedBufferGeometry
   private solvents: number
   private metalMesh: T.InstancedBufferGeometry
+  private ferns: T.Mesh
 
   constructor(light: boolean, wheel: T.BufferGeometry) {
     const roll = this.roll, ball = (detail: number) => new T.IcosahedronGeometry(1, detail), fragment = (body: string) => `${NOISE}${LOOK} uniform vec2 uShift; ${FRAME} void main() { vec3 n = normalize(vNormal2), v = normalize(uEye - vPos); if (!gl_FrontFacing) n = -n; ${body} ${FINISH}`
@@ -75,8 +81,10 @@ export class Micro {
     const ca: number[] = [], ch: number[] = [], cf: number[] = [], D = 3.5; for (let s = 0; s < SLABS; s++) { const y = (s - (SLABS - 1) / 2) * GAP_C; for (let i = 0; i * D * 0.866 < DEEP; i++) for (let j = 0; j * D < zNear - zFar; j++) for (const k of [0, 1, 2]) { const x = EDGE_C + 1.2 + i * D * 0.866 + (k === 1 ? 0 : k ? 1.15 : -1.15), z = zNear - (j + (i % 2 ? 0.5 : 0) + (k ? 0.33 : 0)) * D; if (k !== 1) { ca.push(x, y + (k ? 1.05 : -1.05), z, 1.12); ch.push(0.16, 0.2, 0.42); cf.push(0.45, 0, 0) } else { ca.push(x, y, z, 1.25); ch.push(0.05, 0.42, 0.44); cf.push(0.3, 0.2, 0) } } }
     many(ball(light ? 1 : 2), ca, ch, cf)
     // Foils, wire and separator.
-    const solid = new Pile(); solid.add(softBox(5, 54, zNear - zFar + 4, 0.08, 10), '#e07a3e', { rough: 0.28, metal: 0.95 }, [EDGE_A - DEEP - 5.5, 0, (zNear + zFar) / 2]); solid.add(softBox(5, 54, zNear - zFar + 4, 0.08, 10), '#cfd6de', { rough: 0.28, metal: 0.95 }, [EDGE_C + DEEP + 5.5, 0, (zNear + zFar) / 2])
-    for (let k = 0; k < (light ? 34 : 60); k++) { const up = roll() < 0.5, o = (roll() - 0.5) * 50, pts = Array.from({ length: 6 }, (_, n) => { const t = -30 + n * 12, w = (roll() - 0.5) * 9; return (up ? [(roll() - 0.5) * 4.4, t, -5 + o * 0.42 + w * 0.6] : [(roll() - 0.5) * 4.4, o + w, -26 + n * 8.6]) as [number, number, number] }); solid.add(tube(pts, 0.42 + roll() * 0.5, 26, 6), '#e6e6e4', { rough: 0.85 }) }
+    const solid = new Pile(); solid.add(softBox(5, 54, zNear - zFar + 4, 0.08, 10), '#7d4a33', { rough: 0.42, metal: 0.8 }, [EDGE_A - DEEP - 5.5, 0, (zNear + zFar) / 2]); solid.add(softBox(5, 54, zNear - zFar + 4, 0.08, 10), '#cfd6de', { rough: 0.28, metal: 0.95 }, [EDGE_C + DEEP + 5.5, 0, (zNear + zFar) / 2])
+    // The separator: a film full of holes, drawn as a net of upright ribs with fine threads between them.
+    { const net = '#e9e9e6', soft = { rough: 0.85 }, step = light ? 6.6 : 5; for (const [layer, x] of [-2.1, 2.1].entries()) { const shift = layer * step * 0.5, wave = (y: number, z: number) => 0.55 * Math.sin(y * 0.31 + z * 1.7 + layer * 2); for (let z = zFar - 4 + shift; z < zNear + 2; z += step) solid.add(tube(Array.from({ length: 12 }, (_, n) => { const y = -30 + (n * 60) / 11; return [x + wave(y, z) * 0.6, y, z + wave(y, z + 3)] as [number, number, number] }), 0.72, 44, 7), net, soft)
+      for (let y = -28 + shift * 0.6; y < 29; y += step * 0.56) solid.add(tube(Array.from({ length: 14 }, (_, n) => { const z = zFar - 5 + (n * (zNear - zFar + 8)) / 13; return [x + wave(y, z) * 0.6, y + 0.7 * Math.sin(z * 0.62 + y * 2.3), z] as [number, number, number] }), 0.3 + 0.12 * roll(), 40, 5), net, soft) } }
     const plate = new T.Mesh(solid.geometry(), new T.ShaderMaterial({ uniforms: this.u, vertexShader: 'attribute vec3 aTint, aFinish; varying vec3 vPos, vNormal2, vTint, vFinish; void main() { vec4 p = modelMatrix * vec4(position, 1.); vPos = p.xyz; vNormal2 = normalize(mat3(modelMatrix) * normal); vTint = aTint; vFinish = aFinish; gl_Position = projectionMatrix * viewMatrix * p; }', fragmentShader: plain })); plate.frustumCulled = false; this.scene.add(plate)
     const X = DEEP + 24.5, line = new T.CatmullRomCurve3([[-X, 24, -5], [-X, 34, -5], [-X + 5, 41.5, -5], [-X + 16, 43, -5], [-14, 43, -5], [0, 43, -5], [14, 43, -5], [X - 16, 43, -5], [X - 5, 41.5, -5], [X, 34, -5], [X, 24, -5]].map(p => new T.Vector3(...p as [number, number, number])), false, 'centripetal'); line.arcLengthDivisions = 400
     const cable = new T.Mesh(new T.TubeGeometry(line, 220, 1.05, 14), new T.ShaderMaterial({ uniforms: this.u, transparent: true, depthWrite: false, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor, vertexShader: 'varying vec3 vPos, vNormal2, vTint, vFinish; void main() { vPos = position; vNormal2 = normal; vTint = vec3(.95, .45, .2); vFinish = vec3(.25, .9, 0.); gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }', fragmentShader: `${NOISE}${LOOK} uniform vec2 uShift; ${FRAME} void main() { vec3 n = normalize(vNormal2), v = normalize(uEye - vPos); float f = pow(1. - clamp(dot(n, v), 0., 1.), 1.6), a = .22 + .6 * f; vec3 c = matter(vPos, n, v, vTint, .25, .9); gl_FragColor = vec4(murk(c, vPos, spot()) * a, a); }` })); cable.frustumCulled = false; cable.renderOrder = 3; this.scene.add(cable)
@@ -95,20 +103,30 @@ export class Micro {
     // Lithium.
     const N = (LANE_A + LANE_C) * ROWS * HELD + MOST; this.ions = new T.InstancedBufferAttribute(new Float32Array(N * 4), 4); this.ionMesh = new T.InstancedBufferGeometry(); const ib = ball(2); this.ionMesh.index = ib.index; for (const n of ['position', 'normal']) this.ionMesh.setAttribute(n, ib.getAttribute(n)); this.ionMesh.setAttribute('aAt', this.ions)
     const im = new T.Mesh(this.ionMesh, new T.ShaderMaterial({ uniforms: this.u, vertexShader: 'attribute vec4 aAt; varying vec3 vPos, vNormal2, vTint, vFinish; void main() { vPos = position * aAt.w + aAt.xyz; vNormal2 = normal; vTint = vec3(1., .23, .05); vFinish = vec3(.14, 0., .42); gl_Position = projectionMatrix * viewMatrix * vec4(vPos, 1.); }', fragmentShader: fragment('float f = pow(1. - clamp(dot(n, v), 0., 1.), 2.); vec3 c = matter(vPos, n, v, vTint, .16, 0.) + mix(vec3(1., .16, .03), vec3(1., .55, .2), f) * vFinish.z;') })); im.frustumCulled = false; this.scene.add(im)
-    // Metal: moss on the edge of the graphite first, then ferns that reach for the other side.
-    const metal: Array<[number, number, number, number, number]> = [], edge = () => { const y = (roll() - 0.5) * 48, z = zFar + 4 + roll() * (zNear - zFar - 5); return [y, z] }
-    for (let k = 0; k < (light ? 420 : 900); k++) { const [y, z] = edge(), pile = roll() ** 2 * 3.4; metal.push([EDGE_A + 0.7 + pile, y, z, 1 + roll() * 0.55, 0.02 + pile * 0.1 + roll() * 0.3]) }
-    const fern = (x: number, y: number, z: number, dx: number, dy: number, dz: number, long: number, born: number, order: number) => { let bend = (roll() - 0.5) * 0.06; for (let s = 0; s < long; s++) { const l = Math.hypot(dx, dy, dz); dx /= l; dy /= l; dz /= l; x += dx * 1.35; y += dy * 1.35; z += dz * 1.35; dy += bend; bend += (roll() - 0.5) * 0.03; if (x > 5 || (order && x > 1)) return; const t = born + (s * 1.35 * 0.62) / 34; metal.push([x, y, z, (order ? 1.12 : 1.75) * (1 - (0.5 * s) / long) * (order > 1 ? 0.8 : 1), t]); if (order < 2 && s > 1 && s < long - 2 && s % (order ? 3 : 4) === 2) for (const side of [-1, 1]) { const a = 1.02 * side; fern(x, y, z, dx * Math.cos(a) - dy * Math.sin(a), dx * Math.sin(a) + dy * Math.cos(a), dz + (roll() - 0.5) * 0.7, (long - s) * (order ? 0.4 : 0.52), t + 0.03, order + 1) } } }
-    for (const [y, z, long] of [[9, 9, 19], [-12, 8, 21], [21, 2, 13], [-24, 4, 12], [-1, -8, 17]]) fern(EDGE_A + 1, y, Math.min(z, zNear - 2), 1, (roll() - 0.5) * 0.3, (roll() - 0.5) * 0.3, long, 0.22 + roll() * 0.12, 0)
-    metal.sort((p, q) => p[4] - q[4]); this.grown = metal.length; const mg = this.metalMesh = new T.InstancedBufferGeometry(); const mb = ball(1); mg.index = mb.index; for (const n of ['position', 'normal']) mg.setAttribute(n, mb.getAttribute(n)); mg.setAttribute('aAt', new T.InstancedBufferAttribute(new Float32Array(metal.flatMap(m => m.slice(0, 4))), 4)); mg.setAttribute('aBorn', new T.InstancedBufferAttribute(new Float32Array(metal.map(m => m[4])), 1)); mg.instanceCount = 0
-    const mm = new T.Mesh(mg, new T.ShaderMaterial({ uniforms: this.u, vertexShader: 'attribute vec4 aAt; attribute float aBorn; uniform float uMetal; varying vec3 vPos, vNormal2, vTint, vFinish; void main() { float s = smoothstep(0., .05, uMetal * 1.12 - aBorn); vPos = position * aAt.w * s + aAt.xyz; vNormal2 = normal; vTint = vec3(.86, .89, .93); vFinish = vec3(.22, 1., 0.); gl_Position = projectionMatrix * viewMatrix * vec4(vPos, 1.); }', fragmentShader: fragment('vec3 c = matter(vPos, normalize(n + (vec3(soft3(vPos * 1.7), soft3(vPos * 1.7 + 5.), soft3(vPos * 1.7 + 11.)) - .5) * .55), v, vTint, .26, 1.) * 1.35 + .03;') })); mm.frustumCulled = false; this.scene.add(mm); void TAU
+    // Metal: a thin crust on the edge of the graphite first, then ferns that reach for the other side.
+    const frost: Array<[number, number, number, number, number]> = []; for (let k = 0; k < (light ? 260 : 560); k++) { const y = (roll() - 0.5) * 48, z = zFar + 4 + roll() * (zNear - zFar - 5), pile = roll() ** 2 * 1.5; frost.push([EDGE_A + 0.7 + pile, y, z, 0.75 + roll() * 0.6, 0.02 + pile * 0.1 + roll() * 0.3]) }
+    const SIDES = 5, spine: number[] = [], side: number[] = [], grow: number[] = [], faces: number[] = []
+    /** One branch: a thin tapering crystal, with smaller ones to both sides of it, like frost on a window. */
+    const fern = (from: T.Vector3, way: T.Vector3, flat: T.Vector3, long: number, thick: number, born: number, order: number) => {
+      const steps = Math.max(3, Math.round(long / 1.3)), over = new T.Vector3().crossVectors(way, flat).normalize(), at = spine.length / 3, p = from.clone(), d = way.clone(), bend = (roll() - 0.5) * 0.05, later: Array<() => void> = []
+      for (let s = 0; s <= steps; s++) { const f = s / steps, r = thick * (s === steps ? 0.04 : (1 - 0.72 * f) * (s % 2 ? 1.12 : 0.88)), t = born + (f * long * 0.62) / 34; for (let k = 0; k < SIDES; k++) { const a = (k / SIDES) * TAU, nx = Math.cos(a), ny = Math.sin(a) * 0.62; spine.push(p.x, p.y, p.z); side.push(flat.x * nx + over.x * ny, flat.y * nx + over.y * ny, flat.z * nx + over.z * ny); grow.push(r, t); if (s < steps) { const i = at + s * SIDES, j = (k + 1) % SIDES; faces.push(i + k, i + j, i + SIDES + k, i + j, i + SIDES + j, i + SIDES + k) } }
+        if (order < 2 && s > 0 && s < steps - 1 && s % (order ? 3 : 4) === 2) for (const w of [-1, 1]) { const out = d.clone().multiplyScalar(0.52).addScaledVector(flat, 0.86 * w).normalize(), root = p.clone(); later.push(() => fern(root, out, new T.Vector3().crossVectors(out, over).normalize(), long * (1 - f) * (order ? 0.42 : 0.62) * (0.8 + 0.4 * roll()), thick * (1 - 0.4 * f) * (order ? 0.6 : 0.68), t + 0.02, order + 1)) }
+        p.addScaledVector(d, long / steps); d.addScaledVector(flat, bend).normalize() }
+      later.forEach(f => f())
+    }
+    for (const [y, z, long] of [[12, 12, 24], [-10, 13, 27], [23, 5, 15], [-23, 9, 17], [1, -4, 24]]) { const way = new T.Vector3(1, (roll() - 0.5) * 0.24, (roll() - 0.5) * 0.2).normalize(), flat = new T.Vector3(0, 0.95, 0.31).addScaledVector(way, -way.y * 0.95).normalize(); fern(new T.Vector3(EDGE_A + 0.6, y, Math.min(z, zNear)), way, flat, long, 1.5, 0.2 + roll() * 0.12, 0) }
+    const SHINE = fragment('vec3 c = matter(vPos, normalize(n + (vec3(soft3(vPos * 1.7), soft3(vPos * 1.7 + 5.), soft3(vPos * 1.7 + 11.)) - .5) * .5), v, vTint, .26, 1.) * 1.5 + vec3(.92, .95, 1.) * (.16 + .3 * max(n.y, 0.));'), HUE = 'vTint = vec3(.86, .89, .93); vFinish = vec3(.22, 1., 0.);'
+    const bg = new T.BufferGeometry(); bg.setAttribute('position', new T.Float32BufferAttribute(spine, 3)); bg.setAttribute('normal', new T.Float32BufferAttribute(side, 3)); bg.setAttribute('aGrow', new T.Float32BufferAttribute(grow, 2)); bg.setIndex(faces)
+    const bm = this.ferns = new T.Mesh(bg, new T.ShaderMaterial({ uniforms: this.u, side: T.DoubleSide, vertexShader: `attribute vec2 aGrow; uniform float uMetal; varying vec3 vPos, vNormal2, vTint, vFinish; void main() { vPos = position + normal * aGrow.x * smoothstep(0., .07, uMetal * 1.12 - aGrow.y); vNormal2 = normal; ${HUE} gl_Position = projectionMatrix * viewMatrix * vec4(vPos, 1.); }`, fragmentShader: SHINE })); bm.frustumCulled = false; bm.visible = false; this.scene.add(bm)
+    this.grown = frost.length; const mg = this.metalMesh = new T.InstancedBufferGeometry(); const mb = ball(1); mg.index = mb.index; for (const n of ['position', 'normal']) mg.setAttribute(n, mb.getAttribute(n)); mg.setAttribute('aAt', new T.InstancedBufferAttribute(new Float32Array(frost.flatMap(m => m.slice(0, 4))), 4)); mg.setAttribute('aBorn', new T.InstancedBufferAttribute(new Float32Array(frost.map(m => m[4])), 1)); mg.instanceCount = 0
+    const mm = new T.Mesh(mg, new T.ShaderMaterial({ uniforms: this.u, vertexShader: 'attribute vec4 aAt; attribute float aBorn; uniform float uMetal; varying vec3 vPos, vNormal2, vTint, vFinish; void main() { float s = smoothstep(0., .05, uMetal * 1.12 - aBorn); vPos = position * aAt.w * s + aAt.xyz; vNormal2 = normal; vTint = vec3(.86, .89, .93); vFinish = vec3(.22, 1., 0.); gl_Position = projectionMatrix * viewMatrix * vec4(vPos, 1.); }', fragmentShader: fragment('vec3 c = matter(vPos, normalize(n + (vec3(soft3(vPos * 1.7), soft3(vPos * 1.7 + 5.), soft3(vPos * 1.7 + 11.)) - .5) * .55), v, vTint, .26, 1.) * 1.35 + .03;') })); mm.frustumCulled = false; this.scene.add(mm);
   }
 
   /** Moves everything on by `delta` seconds. */
   tick(delta: number, metalWants: number) {
     const roll = this.roll, k = flow(this.celsius), d = clamp(door(this.celsius), 0.1, 1.6), out = this.way > 0 ? this.a : this.c, into = this.way > 0 ? this.c : this.a, startX = this.way > 0 ? EDGE_A : EDGE_C, spotOut = this.way > 0 ? laneA : laneC, spotIn = this.way > 0 ? laneC : laneA, endX = -startX
-    this.solvent.instanceCount = Math.round(this.solvents * (this.way > 0 ? 1 : 0.42)); this.u.uStir.value += delta * (0.35 + 2.4 * k ** 1.3); const run = (0.012 + 0.0125 * this.amps) * this.way * delta; this.u.uRun.value = (this.u.uRun.value + run + 1) % 1; this.u.uSpark.value = clamp(this.amps / 12); this.wheel.rotation.z -= this.way > 0 ? delta * (0.5 + 0.62 * this.amps) : 0
-    this.metal += clamp(metalWants - this.metal, -delta * 0.16, delta * 0.13); this.u.uMetal.value = this.metal; this.metalMesh.instanceCount = this.metal > 0.002 ? this.grown : 0
+    this.solvent.instanceCount = Math.round(this.solvents * (this.way > 0 ? 1 : 0.4 - 0.32 * this.metal)); this.u.uStir.value += delta * (0.35 + 2.4 * k ** 1.3); const run = (0.012 + 0.0125 * this.amps) * this.way * delta; this.u.uRun.value = (this.u.uRun.value + run + 1) % 1; this.u.uSpark.value = clamp(this.amps / 12); this.wheel.rotation.z -= this.way > 0 ? delta * (0.5 + 0.62 * this.amps) : 0
+    this.metal += clamp(metalWants - this.metal, -delta * 0.16, delta * 0.13); this.u.uMetal.value = this.metal; this.metalMesh.instanceCount = this.metal > 0.002 ? this.grown : 0; this.ferns.visible = this.metal > 0.15
     // Ions leave their gap one after another, as many as the current asks for.
     this.due += delta * (3.6 + 1.25 * this.amps); while (this.due > 1) { this.due -= 1; if (this.swim.length < MOST) { const free = out.filter(l => l.goal - l.q < 0.2 && l.ready <= 0); if (free.length) free[Math.floor(roll() * free.length)].goal += 1 } }
     const slide = delta * (1.3 + 0.32 * this.amps) * (0.35 + 0.65 * Math.min(1, d)); out.forEach((l, n) => { if (l.goal > l.q) { const was = Math.floor(l.q); l.q = Math.min(l.goal, l.q + slide); if (Math.floor(l.q) > was) { const p = spotOut(n); this.swim.push({ x: startX, y: p.y, z: p.z, lane: this.toLane(p, into.length, spotIn), coat: 0, wait: 0, seed: roll() * 100, from: 0 }) } } })
@@ -120,7 +138,7 @@ export class Micro {
       else {
         // At the door the coat has to come off, and that is what the cold makes hard.
         s.wait += delta * d; s.coat = clamp(1 - s.wait * 2.4); s.y += (goal.y - s.y) * Math.min(1, delta * 5); s.z += (goal.z - s.z) * Math.min(1, delta * 5)
-        if (s.coat <= 0) { const l = into[s.lane]; if (this.way < 0 && roll() < this.stuck) continue; if (l.goal - l.q < 0.6) { l.goal += 1; continue } } keep.push(s)
+        if (s.coat <= 0) { const l = into[s.lane]; if (this.way < 0 && roll() < this.stuck) { this.blocked++; continue } if (l.goal - l.q < 0.6) { l.goal += 1; this.arrived++; continue } } keep.push(s)
       }
     }
     this.swim = keep; this.write()

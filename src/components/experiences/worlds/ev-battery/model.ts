@@ -87,7 +87,7 @@ const KEPT: ReadonlyArray<readonly [number, number]> = [[-20, 0.77], [-10, 0.86]
 
 /** Kilometres from full to empty, starting after a night outside. Everything not in `on` stays as on a mild day. */
 function drive(out: number, way: Way, help: Help, on: On) {
-  const w = WAYS[way], speed = w.speed / 3.6, air = 353 / ((on.air ? out : WARM) + KELVIN), roll = CAR.roll * (1 + (on.tyres ? 0.0078 * (WARM - out) : 0))
+  const w = WAYS[way], speed = w.speed / 3.6, air = 353 / ((on.air ? out : WARM) + KELVIN), roll = CAR.roll * (1 + (on.tyres ? 0.0105 * (WARM - out) : 0))
   const force = 0.5 * air * CAR.drag * CAR.area * speed ** 2 * (way === 'city' ? 1.9 : 1) + roll * CAR.mass * 9.81
   const steady = ((force * speed) / 1000 / CAR.wheels) * 1, stops = (way === 'city' ? 150 : 14) * w.stopGo * speed / 1000
   const cabinWants = help.seats ? 16 : 21, need = on.heat ? Math.max(0, (CABIN * (cabinWants - out) - 150) / 1000) : 0, gain = help.pump ? read(PUMP, out) : 0.95
@@ -120,7 +120,7 @@ export function trip(outside: number, way: Way = 'fast', help: Help = NO_HELP): 
 const FASTEST: ReadonlyArray<readonly [number, number]> = [[-20, 0.046], [-10, 0.11], [0, 0.25], [10, 0.56], [25, 1.5], [45, 3]]
 /** The fastest charge the graphite can take in without metal forming on it, in full packs per hour (Yang et al. 2018, their thick high-energy cell; below 0 °C carried on). */
 export const fastest = (celsius: number) => Math.exp(read(FASTEST.map(([t, c]) => [t, Math.log(c)] as const), celsius))
-export const SLOW_KW = 7, FAST_KW = 220
+export const SLOW_KW = 7, FAST_KW = 160
 export type Charge = { rate: number; limit: number; /** Share of the arriving lithium that finds the door blocked. */ stuck: number; hours: number }
 export function charge(kilowatts: number, celsius: number): Charge {
   const rate = kilowatts / PACK_KWH, limit = fastest(celsius), stuck = Math.max(0, 1 - limit / rate)

@@ -5,14 +5,16 @@ import { Car, cellAt, GRID, wheel } from './car'
 import { shared } from './light'
 import { WARM, COLD, type Help, type Way } from './model'
 import { Miles } from './miles'
-import { Micro } from './micro'
-import { charge, CRUISE_KW, FULL_KW, powerAt, push, trip, type Push } from './model'
+import { GAP_MARKS, Micro } from './micro'
+import { charge, CRUISE_KW, FULL_KW, powerAt, push, THIEVES, trip, type Push } from './model'
 import { Night } from './night'
-import { FACE, Layers, Roll } from './roll'
+import { FACE, Layers, Roll, STACK } from './roll'
 import { Stage } from './stage'
 import { rig, type Rig } from './view'
 
 export type ModeId = 'night' | 'miles' | 'inside' | 'charge'
+/** Which set of names is on the picture. */
+export type MarkSet = 'road' | 'layers' | 'gap' | 'fill' | ''
 export type Hand = { yaw: number; pitch: number; zoom: number }
 export const still = (): Hand => ({ yaw: 0, pitch: 0, zoom: 1 })
 export type Live = {
@@ -37,7 +39,7 @@ const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v)), mix = (a
 /** The cell that is taken out, and how far it is lifted. */
 const PICKED = 44 * GRID.across + 12, CHOSEN = cellAt(PICKED), LIFT = 0.17
 type Key = [at: number, tx: number, ty: number, tz: number, yaw: number, pitch: number, away: number]
-const OPEN = 1.6, face = FACE + OPEN / 2, METRES: Key[] = [[0.2, 0.12, 0.26, -0.05, -0.98, 0.58, 3], [0.38, CHOSEN[0], CHOSEN[1] + LIFT * 0.8, CHOSEN[2], -0.86, 0.34, 0.62], [0.55, CHOSEN[0], CHOSEN[1] + LIFT + 0.004, CHOSEN[2], -0.95, 0.42, 0.2], [0.63, CHOSEN[0] + Math.cos(face) * 0.003, CHOSEN[1] + LIFT + 0.02, CHOSEN[2] + Math.sin(face) * 0.003, -0.98, 0.56, 0.075], [0.72, CHOSEN[0] + Math.cos(face) * 0.0068, CHOSEN[1] + LIFT + 0.0313, CHOSEN[2] + Math.sin(face) * 0.0068, -1.02, 0.5, 0.0075], [0.8, CHOSEN[0] + Math.cos(face) * 0.0068, CHOSEN[1] + LIFT + 0.0315, CHOSEN[2] + Math.sin(face) * 0.0068, -1.02, 0.48, 0.0016]]
+const OPEN = 1.6, face = FACE + OPEN / 2, METRES: Key[] = [[0.2, 0.12, 0.26, -0.05, -0.98, 0.58, 3], [0.38, CHOSEN[0], CHOSEN[1] + LIFT * 0.8, CHOSEN[2], -0.86, 0.34, 0.62], [0.55, CHOSEN[0], CHOSEN[1] + LIFT + 0.005, CHOSEN[2], -0.95, 0.42, 0.225], [0.63, CHOSEN[0] + Math.cos(face) * 0.003, CHOSEN[1] + LIFT + 0.02, CHOSEN[2] + Math.sin(face) * 0.003, -0.98, 0.56, 0.075], [0.72, CHOSEN[0] + Math.cos(face) * 0.0068, CHOSEN[1] + LIFT + 0.0313, CHOSEN[2] + Math.sin(face) * 0.0068, -1.02, 0.5, 0.0075], [0.8, CHOSEN[0] + Math.cos(face) * 0.0068, CHOSEN[1] + LIFT + 0.0315, CHOSEN[2] + Math.sin(face) * 0.0068, -1.02, 0.48, 0.0016]]
 const MICRONS: Key[] = [[0.72, 6, -12, -20, 0.34, 0.5, 900], [0.8, 4, -14, -16, 0.34, 0.46, 560], [0.94, 0, -8, 0, 0.12, 0.22, 90]]
 /** The camera at `d` on its way, eased between the places in the list; distances shrink by equal factors. */
 function path(keys: Key[], d: number, start: Rig): Rig {
@@ -59,6 +61,8 @@ export class Theatre {
   /** Battery temperature while charging. */
   packTemp = COLD
   onTick: (delta: number) => void = () => {}
+  /** Where the names go, in pixels, and whether each is to be seen. */
+  onPlace: (set: MarkSet, spots: Array<[x: number, y: number, seen: boolean]>) => void = () => {}
   opening = false
   seconds = 0
   /** Outside temperature on show; it follows the slider softly. */
@@ -75,6 +79,10 @@ export class Theatre {
   private bare = false
   private aim: Rig | null = null
   private spin = still()
+  private was: ModeId | '' = ''
+  private wasDeep = 0
+  /** How far the change from the last view to this one has come. */
+  private turn = 1
   readonly camera = new T.PerspectiveCamera(30, 1, 0.05, 900)
   private watch: ResizeObserver
   private stopHands: () => void
@@ -100,12 +108,29 @@ export class Theatre {
   }
   private paint(delta: number) {
     if (this.closed) return
-    const l = this.live, gl = this.stage.gl, quick = l.still, soft = (rate: number) => (quick ? 1 : 1 - Math.exp(-delta * rate)); this.seconds += quick ? 0 : delta; this.stage.fade = quick ? 1 : Math.min(1, this.stage.fade + delta / 0.9)
+    const l = this.live, quick = l.still, soft = (rate: number) => (quick ? 1 : 1 - Math.exp(-delta * rate)); this.seconds += quick ? 0 : delta; this.stage.fade = quick ? 1 : Math.min(1, this.stage.fade + delta / 0.9)
     this.temp = mix(this.temp, l.temp, soft(5)); const cold = clamp((WARM - this.temp) / (WARM - COLD))
     shared.uTime.value = this.seconds; shared.uCold.value = cold; shared.uSnow.value = ease(0.42, 0.86, cold); shared.uHeat.value = l.mode === 'inside' ? mix(1, 0.34, ease(0.18, 0.42, l.deep)) : 1
-    const to = rig(l.mode, this.narrow, this.wide / this.tall, this.opening, this.bare, this.tall < 480), a = this.aim ??= { ...to }, k = soft(2.6); for (const key of Object.keys(to) as Array<keyof Rig>) a[key] = mix(a[key], to[key], k)
+    const cut = this.was !== '' && (l.mode !== this.was ? !(l.mode === 'inside' && this.was === 'night' && l.deep < 0.2) : l.mode === 'inside' && Math.abs(l.deep - this.wasDeep) > 0.4)
+    if (cut) { this.stage.keep(); this.turn = 0; this.aim = null; this.spin = { ...l.hand } } this.was = l.mode; this.wasDeep = l.deep; this.turn = quick ? 1 : Math.min(1, this.turn + delta / 0.8)
+    const to = rig(l.mode === 'inside' ? 'night' : l.mode, this.narrow, this.wide / this.tall, this.opening, this.bare, this.tall < 480), a = this.aim ??= { ...to }, k = soft(2.6); for (const key of Object.keys(to) as Array<keyof Rig>) a[key] = mix(a[key], to[key], k)
     const s = this.spin, e = soft(7); s.yaw = mix(s.yaw, l.hand.yaw, e); s.pitch = mix(s.pitch, l.hand.pitch, e); s.zoom = mix(s.zoom, l.hand.zoom, e)
-    if (l.mode === 'miles') this.above(a, cold, soft(3.2)); else if (l.mode === 'inside') this.inward(a, cold, delta); else if (l.mode === 'charge') this.filling(a, delta); else this.outside(a, cold); film({ theatre: this, live: l, seconds: this.seconds, aim: a }); this.stage.show(); void gl
+    if (l.mode === 'miles') this.above(a, cold, soft(3.2)); else if (l.mode === 'inside') this.inward(a, cold, delta); else if (l.mode === 'charge') this.filling(a, delta); else this.outside(a, cold); if (this.turn < 1) this.stage.melt(1 - ease(0, 1, this.turn)); film({ theatre: this, live: l, seconds: this.seconds, aim: a }); this.stage.show(); this.name()
+  }
+  private spot = new T.Vector3()
+  private at(x: number, y: number, z: number, seen = true): [number, number, boolean] { const p = this.spot.set(x, y, z).project(this.camera); return [(p.x + 1) * 0.5 * this.wide, (1 - p.y) * 0.5 * this.tall, seen && p.z < 1] }
+  private name() {
+    const l = this.live, m = this.miles
+    if (l.mode === 'miles') { const t = trip(l.temp, l.way, l.help); this.onPlace('road', [...THIEVES.map((k, i) => this.at(m.places[i].x, m.places[i].y + 0.1, m.places[i].z, t.lost[k] / t.full > 0.022)), this.at(m.end.x, m.end.y + 2.5, m.end.z), this.at(m.here.x, m.here.y + 0.7, m.here.z)]) }
+    else if (l.mode === 'inside' && l.deep > 0.78 && l.deep < 0.885) this.onPlace('layers', ([['copper', 40], ['graphite', 26], ['separator', 62], ['cathode', 0], ['aluminium', 16]] as const).map(([k, top]) => this.at((STACK[k][0] + STACK[k][1]) / 2, top + 6, 0)))
+    else if (l.mode === 'inside' && l.deep > 0.95) this.onPlace('gap', GAP_MARKS.map(([x, y, z]) => this.at(x, y, z)))
+    else if (l.mode === 'charge') this.onPlace('fill', GAP_MARKS.map(([x, y, z], k) => this.at(k === 4 ? -12 : x, k === 4 ? 16 : y + 2, z, k !== 3 && (k !== 4 || this.micro.metal > 0.3))))
+    else this.onPlace('', [])
+  }
+  /** The picture without the page, for a shared card. */
+  snapshot() {
+    const { aim, bare, stage } = this, fade = stage.fade; this.bare = true; this.aim = null; stage.fade = 1; this.paint(1e-4); const picture = this.canvas.toDataURL('image/jpeg', 0.92)
+    this.aim = aim; this.bare = bare; stage.fade = fade; this.paint(1e-4); return picture
   }
   /** Points the camera at a place, with that place shifted on the screen to where there is room. */
   look(a: Rig, yaw: number, pitch: number, zoom: number) {
@@ -123,21 +148,21 @@ export class Theatre {
     this.power(delta, cold)
     const draw = (which: number, into: T.WebGLRenderTarget) => {
       if (which === 0) { const v = path(METRES, d, a); this.look(v, v.yaw + s.yaw * (1 - ease(0.6, 0.75, d) * 0.7), clamp(v.pitch + s.pitch * 0.6, 0.05, 1.4), s.zoom); this.garage(cold, d); gl.setRenderTarget(into); gl.clear(); this.night.draw(gl, this.camera, into.height) }
-      else if (which === 1) { const v = path(MICRONS, d, a); this.look(v, Math.PI / 2 + v.yaw + s.yaw * 0.4, clamp(v.pitch + s.pitch * 0.4, 0.05, 1.2), s.zoom); gl.setRenderTarget(into); gl.clear(); gl.render(this.layers.scene, this.camera) }
+      else if (which === 1) { const v = path(MICRONS, d, a); if (this.narrow) { v.away *= 1.5; v.y = this.bare ? 0 : -0.12 } else if (!this.bare) { const g = ease(0.86, 0.95, d); v.x = mix(this.tall < 480 ? 0.42 : 0.36, v.x, g); v.y = 0 } this.look(v, Math.PI / 2 + v.yaw + s.yaw * 0.4, clamp(v.pitch + s.pitch * 0.4, 0.05, 1.2), s.zoom); gl.setRenderTarget(into); gl.clear(); gl.render(this.layers.scene, this.camera) }
       else { this.gap(into, 1, ease(0.88, 1, d)) }
     }
     const first = Math.floor(melt), part = melt - first; if (part > 0.001 && first < 2) { draw(first, old); draw(first + 1, light); this.stage.melt(1 - part) } else draw(first, light)
   }
   /** The battery answers the foot on the pedal. */
-  private power(delta: number, cold: number) { const m = this.micro, t = WARM + (COLD - WARM) * cold; this.now = push(this.live.pedal ? FULL_KW : CRUISE_KW, t); m.way = 1; m.celsius = t; m.stuck = 0; m.amps = mix(m.amps, this.now.amps, 1 - Math.exp(-delta * 4)); if (this.live.deep > 0.86) m.tick(Math.min(delta, 0.05), 0) }
+  private power(delta: number, cold: number) { const m = this.micro, t = WARM + (COLD - WARM) * cold; this.now = push(this.live.pedal ? FULL_KW : CRUISE_KW, t); m.way = 1; m.celsius = t; m.stuck = 0; m.amps = mix(m.amps, this.now.amps, 1 - Math.exp(-delta * 4)); if (this.live.deep > 0.86) m.tick(Math.min(delta, 0.05) * (this.live.still ? 0.35 : 1), 0) }
   private gap(into: T.WebGLRenderTarget, way: 1 | -1, near: number) {
-    const gl = this.stage.gl, s = this.spin, v = rig(way > 0 ? 'inside' : 'charge', this.narrow, this.wide / this.tall, this.opening, this.bare, this.tall < 480), m = this.micro; const away = v.away * (1 + 1.4 * (1 - near) ** 2)
+    const gl = this.stage.gl, s = this.spin, v = rig(way > 0 ? 'inside' : 'charge', this.narrow, this.wide / this.tall, this.opening, this.bare, this.tall < 480), m = this.micro; m.wheel.visible = way > 0; const away = v.away * (1 + 1.4 * (1 - near) ** 2)
     this.look({ ...v, away }, Math.PI / 2 + v.yaw + clamp(s.yaw, -0.8, 0.8) + (this.live.still ? 0 : 0.03 * Math.sin(this.seconds * 0.17)), clamp(v.pitch + s.pitch * 0.7, -0.5, 1.2), s.zoom); m.u.uMilk.value = away / s.zoom - 34; m.u.uSize.value.set(into.width, into.height); m.u.uShift.value.set(v.x, v.y)
     gl.setRenderTarget(into); gl.clear(); gl.render(m.scene, this.camera)
   }
   private filling(a: Rig, delta: number) {
     void a; const l = this.live, m = this.micro, want = l.warmed ? 35 : COLD + 10, c = charge(powerAt(l.power), this.packTemp); this.packTemp = l.still ? want : this.packTemp + clamp(want - this.packTemp, -delta * 22, delta * 9); shared.uCold.value = clamp((WARM - this.packTemp) / (WARM - COLD))
-    m.way = -1; m.celsius = this.packTemp; m.stuck = c.stuck; m.amps = mix(m.amps, 1 + c.rate * 5, 1 - Math.exp(-delta * 3)); m.tick(Math.min(delta, 0.05), clamp(c.stuck * 1.1 * Math.min(1, 0.25 + c.rate / 1.6))); this.gap(this.stage.light, -1, 1)
+    m.way = -1; m.celsius = this.packTemp; m.stuck = c.stuck; m.amps = mix(m.amps, 1 + c.rate * 5, 1 - Math.exp(-delta * 3)); m.tick(Math.min(delta, 0.05) * (l.still ? 0.35 : 1), clamp(c.stuck * 1.1 * Math.min(1, 0.25 + c.rate / 1.6))); this.gap(this.stage.light, -1, 1)
   }
   /** Puts the car into the snow, takes it apart as far as `d` says, and lifts one cell out. */
   private garage(cold: number, d: number) {

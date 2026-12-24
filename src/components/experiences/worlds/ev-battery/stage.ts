@@ -54,6 +54,8 @@ void main() {
   /** The picture being left, while one view melts into the next. */
   readonly old = target({ depthBuffer: true })
   melt(part: number) { const u = this.copy.material.uniforms; u.uFrom.value = this.old.texture; u.uPart.value = part; this.gl.setRenderTarget(this.light); this.copy.draw(this.gl) }
+  /** Holds on to the picture on show, so that the next view can melt in over it. */
+  keep() { const u = this.copy.material.uniforms; u.uFrom.value = this.light.texture; u.uPart.value = 1; this.gl.setRenderTarget(this.old); this.copy.draw(this.gl) }
   resize(width: number, height: number, ratio: number) {
     this.gl.setPixelRatio(ratio); this.gl.setSize(width, height, false)
     const w = this.gl.domElement.width, h = this.gl.domElement.height, long = Math.max(w, h)
