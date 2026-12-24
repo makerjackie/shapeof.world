@@ -9,13 +9,14 @@ export const openingWords = { kicker: '约 48 亿年后的夜空', title: '仙�
 
 export function skyWords(d: Dance, t: number): Words {
   if (t < 0.12) return { title: '今晚，它在那儿', text: '仙女座星系离我们 250 万光年。它有六个满月那么宽，只是太暗，肉眼只看得见中间一小团。' }
-  if (t < 1.7) return { title: '海水干了', text: '太阳在慢慢变亮，十亿年亮一成。到那时海洋开始蒸发，直到烧干。往后的夜空，没有人在看。' }
+  if (t < 1.3) return { title: '太阳越来越亮', text: '十亿年大约亮一成。等到那时，海洋就开始蒸发了。' }
+  if (t < 1.9) return { title: '海水干了', text: '海洋一点点蒸发，直到烧干。往后的夜空，没有人在看。' }
   const p = d.passes[0].time
   if (t > 7.32) return { title: '到这里就看不到了', text: '再过不到两亿年，太阳胀成红巨星，会把地球吞进去。' }
   if (!torn(d)) return t < p - 0.8 ? { title: '它越来越近', text: '两个星系互相拉着，靠得越近，跑得越快。' } : { title: '它从远处飞过去了', text: '横着跑得快一点，它就擦不到我们，只是在天上变大，再慢慢变小。' }
   if (t < p - 0.1) return { title: '它越来越大', text: '两个星系互相拉着，靠得越近，跑得越快。' }
   if (t < p - 0.012) return { title: '铺满半边天', text: '它没有变亮，只是离得近了，占的地方大了。用肉眼看，会比画面暗很多。' }
-  if (t < p + 0.075) return { title: '它正穿过我们', text: '几千亿颗恒星擦身而过，几乎没有一颗相撞。' }
+  if (t < p + 0.11) return { title: '它正穿过我们', text: '几千亿颗恒星擦身而过，几乎没有一颗相撞。' }
   if (d.merged === null) return { title: '它又走远了', text: '这一次没有撞到一起，但两边都被拉乱了。' }
   const back = (d.passes[1]?.time ?? d.merged) - 0.14
   if (t < back) return { title: '回头，看见整个银河系', text: '太阳被甩到了外面，从这里能看见我们自己的星系。那时太阳到底在哪儿，谁也说不准，这是其中一种可能。' }

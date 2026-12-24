@@ -22,10 +22,10 @@
 .gc-mark.is-sun { margin: -9px 0 0 9px; color: #ffe08a; }
 .gc-mark i { position: absolute; left: -12px; top: 6px; width: 6px; height: 6px; border-radius: 50%; background: #ffe08a; box-shadow: 0 0 0 1.5px #0009, 0 0 8px #ffd35c; }
 
-.wk .gc-key { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; width: 100%; margin: 0; color: var(--wk-soft); font-size: 13px; }
-.gc-key i { width: 20px; height: 3px; border-radius: 2px; background: #6da8ff; }
-.gc-key i:not(:first-child) { margin-left: 12px; }
-.gc-key .is-hit { background: #ffb06a; }
+.wk .gc-key { display: flex; flex-wrap: wrap; gap: 6px 16px; width: 100%; margin: 0; color: var(--wk-soft); font-size: 13px; }
+.gc-key span { white-space: nowrap; }
+.gc-key span::before { content: ''; display: inline-block; width: 20px; height: 3px; margin-right: 8px; border-radius: 2px; background: #6da8ff; vertical-align: middle; }
+.gc-key .is-hit::before { background: #ffb06a; }
 
 .gc-photo { position: absolute; inset: 0; margin: 0; animation: gc-in .5s ease both; }
 .gc-photo img { position: absolute; right: 0; top: 0; height: 100%; width: min(100%, 100cqh); object-fit: cover; mask-image: linear-gradient(90deg, transparent, #000 16%); }
@@ -50,4 +50,5 @@
   .gc-facts { gap: 2px 14px; }
   .gc-facts dt { font-size: 10px; }
   .gc-facts dd { min-width: 0; font-size: 16px; }
+  .wk .gc-credit { bottom: 54px; max-width: 46cqw; font-size: 10px; }
 }

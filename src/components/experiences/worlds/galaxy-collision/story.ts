@@ -23,10 +23,12 @@ export const bandAt = (d: Dance, t: number) => torn(d) ? 1 - smooth(d.passes[0].
 
 /** The slider gives most of its length to the time when much happens. Pairs of slider place and time. */
 export function beats(d: Dance, end = END): [number, number][] {
+  // A few seconds under tonight's sky, a few more while the seas dry up, then faster.
+  const tonight: [number, number][] = [[0, 0], [0.05, 0.11], [0.14, 1.7]]
   const p = d.passes[0].time, last = (list: [number, number][]): [number, number][] => [...list.filter(b => b[1] < end - 0.25), [1, end]]
-  if (!torn(d)) return last([[0, 0], [0.8, Math.min(9.4, p)]])
-  if (d.merged === null) return last([[0, 0], [0.24, p - 0.5], [0.42, p - 0.06], [0.6, p + 0.1], [0.8, Math.min(9, p + 1)]])
-  return last([[0, 0], [0.2, p - 0.5], [0.36, p - 0.06], [0.52, p + 0.1], [0.68, Math.min(d.passes[1]?.time ?? d.merged, d.merged) - 0.12], [0.85, d.merged + 0.1]])
+  if (!torn(d)) return last([...tonight, [0.8, Math.min(9.4, p)]])
+  if (d.merged === null) return last([...tonight, [0.27, p - 0.5], [0.44, p - 0.06], [0.6, p + 0.1], [0.8, Math.min(9, p + 1)]])
+  return last([...tonight, [0.24, p - 0.5], [0.39, p - 0.06], [0.54, p + 0.1], [0.70, Math.min(d.passes[1]?.time ?? d.merged, d.merged) - 0.12], [0.85, d.merged + 0.1]])
 }
 const across = (list: [number, number][], x: number, from: 0 | 1) => {
   // A curve through the beats without corners or overshoot.

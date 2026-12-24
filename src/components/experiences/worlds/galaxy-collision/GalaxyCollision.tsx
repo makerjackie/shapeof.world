@@ -23,7 +23,7 @@ const MODES = ['sky', 'space', 'odds', 'stars', 'photos'] as const, PHOTOS = pho
 /** Sideways speed of the path that the sky and the view from space follow at first. */
 const USUAL = 19.4
 /** Seconds from today to the end. */
-const TELLING = 74
+const TELLING = 80
 type Fact = [name: string, value: string | number, unit: string]
 
 export function GalaxyCollision({ controls }: { controls: ExperienceControls }) {
@@ -123,7 +123,7 @@ export function GalaxyCollision({ controls }: { controls: ExperienceControls }) 
       <>
         <Tabs label={tx('谁量的速度')} value={source ?? ('' as Measured)} onChange={id => { const m = measured.find(x => x.id === id)!; setSource(id); change({ odds: m.across, error: m.spread }) }} tabs={measured.map(m => ({ id: m.id, label: tx(oddsWords[m.id].tab) }))} />
         <WorldTitle title={title} text={tx(words.text)}>
-          <p className="gc-key"><i className="is-hit" />{tx('撞上，合成一个')}<i />{tx('一百亿年内没撞上')}</p>
+          <p className="gc-key"><span className="is-hit">{tx('撞上，合成一个')}</span><span>{tx('一百亿年内没撞上')}</span></p>
           <Action icon={Play} onClick={() => watch('space', 0, Math.round(live.current.odds), !calm)}>{tx('放一遍看看')}</Action>
         </WorldTitle>
         <Transport label={tx('横着挪的速度')} value={ui.odds} min={0} max={200} step={1} onChange={odds => { setSource(null); change({ odds, error: 0 }) }} start={tx('直直冲来')} end={tx('擦身而过')} readout={`${Math.round(ui.odds)} ${tx('公里/秒')}`} note={tx('每条线是一种可能：质量、距离都在测量误差里随机取 · 星系画大了')} />
