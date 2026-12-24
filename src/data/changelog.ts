@@ -24,6 +24,16 @@ export type ChangelogRelease = {
 
 export const changelogReleases: readonly ChangelogRelease[] = [
   {
+    id: '2026-12-25-if-you-could-see-wifi',
+    date: '2026-12-25',
+    title: '重做：如果你能看见 Wi-Fi',
+    titleEn: 'Rebuilt: if you could see Wi-Fi',
+    body: '夜里的一栋房子剖开来看，换九双眼睛。拿着路由器满屋走，看哪间暗下去；把手机挪 3 厘米，信号就变；墙里还住着一只老鼠。',
+    bodyEn: 'A house at night, cut open and seen with nine pairs of eyes. Carry the router about and watch which rooms go dark, move a phone 3 cm and see the signal change, and find the mouse in the wall.',
+    worldIds: ['radio-spectrum'],
+    majorUpdateWorldIds: ['radio-spectrum'],
+  },
+  {
     id: '2026-12-25-pad-side-seat',
     date: '2026-12-25',
     title: '登月再升级：贴着发射台看点火',

@@ -530,27 +530,27 @@
     "poster": "/assets/posters/radio-spectrum.webp",
     "posterMobile": "/assets/posters/mobile/radio-spectrum.webp",
     "posterDesktop": "/assets/posters/desktop/radio-spectrum.webp",
-    "title": "无线电波在频谱中的位置",
-    "posterTitle": "为什么 2.4G 穿得过墙，5G 更快？",
-    "posterHook": "一条可以无限放大的频谱街道：从长波广播一路飞到可见光，看每一种电波住在哪、波长有多长、为什么有的绕得过墙角。",
-    "question": "此刻穿过你身体的电波有几十种，它们各自住在频谱的哪一段？",
-    "topicLabel": "无线电与频谱",
+    "title": "如果你能看见 Wi-Fi",
+    "posterTitle": "如果你能看见 Wi-Fi",
+    "posterHook": "同一个家，九双眼睛。拖一下旋钮，路由器成了屋里最亮的灯。",
+    "question": "如果能看见 Wi-Fi，你家会是什么样子？",
+    "topicLabel": "看不见的光",
     "translations": {
       "en": {
-        "title": "Where radio waves sit on the spectrum",
-        "posterTitle": "Why does 2.4 GHz get through walls while 5 GHz is faster?",
-        "posterHook": "An infinitely zoomable spectrum street: fly from longwave broadcasting all the way to visible light and see where each wave lives, how long it is, and why some bend around corners.",
-        "question": "Dozens of radio waves are passing through your body right now — which stretch of the spectrum does each one live on?",
-        "topicLabel": "Radio and spectrum"
+        "title": "If you could see Wi-Fi",
+        "posterTitle": "If you could see Wi-Fi",
+        "posterHook": "One home, nine pairs of eyes. Turn the dial and the router becomes the brightest lamp in the house.",
+        "question": "If you could see Wi-Fi, what would your home look like?",
+        "topicLabel": "Invisible light"
       }
     },
     "primaryCategoryId": "physics",
     "renderer": "radio-spectrum",
-    "runtime": "diagram-2d",
-    "difficulty": "standard",
-    "duration": 360,
-    "evidence": "verified",
-    "accent": "#b28dff",
+    "runtime": "scene-3d",
+    "difficulty": "intro",
+    "duration": 240,
+    "evidence": "modeled",
+    "accent": "#ffb765",
     "posterPosition": "50% 50%"
   },
   {

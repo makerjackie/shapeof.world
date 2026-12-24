@@ -17,7 +17,7 @@ export const homeFields: readonly HomeField[] = [
   },
   {
     id: 'physics', categoryId: 'physics', title: { zh: '物理', en: 'Physics' },
-    worldIds: ['snowflake', 'power-grid', 'light-speed', 'three-body', 'photon'],
+    worldIds: ['snowflake', 'radio-spectrum', 'power-grid', 'light-speed', 'three-body'],
   },
   {
     id: 'earth', categoryId: 'earth-climate', title: { zh: '地球', en: 'Earth' },

@@ -52,7 +52,7 @@ English pages add /en before the path, for example /en/tiangong. Pages may be qu
 - [池塘一滴水 / A drop of pond water](https://shapeof.world/pond-drop): Dive from a drop of water all the way down to a real molecular motor.
 - [插座里的电从哪来？ / Where does the power in your wall come from?](https://shapeof.world/power-grid): Push a magnet and a lamp lights up. Then follow the wires to whatever is pushing for you.
 - [走进清明上河图 / Inside the Qingming Scroll](https://shapeof.world/qingming-scroll): Walk from the fields to the city gate, then take the bridge apart to see why it needs no posts.
-- [为什么 2.4G 穿得过墙，5G 更快？ / Why does 2.4 GHz get through walls while 5 GHz is faster?](https://shapeof.world/radio-spectrum): An infinitely zoomable spectrum street: fly from longwave broadcasting all the way to visible light and see where each wave lives, how long it is, and why some bend around corners.
+- [如果你能看见 Wi-Fi / If you could see Wi-Fi](https://shapeof.world/radio-spectrum): One home, nine pairs of eyes. Turn the dial and the router becomes the brightest lamp in the house.
 - [彩虹为什么会有两道？ / Why are there two rainbows?](https://shapeof.world/rainbow): The outer bow is fainter, and its colours run backwards. Follow sunlight into a drop to see what one extra reflection changes.
 - [雪花为什么都是六个角？ / Why do snowflakes have six corners?](https://shapeof.world/snowflake): Drag the temperature and humidity, and grow a snowflake like no other.
 - [太阳系全家福 / Solar System Family Portrait](https://shapeof.world/solar-system): The planet nearest to Earth is not Venus.
