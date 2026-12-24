@@ -2,12 +2,12 @@
 import { Life, decodeSky, LIFE, type Build } from './life'
 
 export type Order =
-  | { kind: 'grow'; id: number; skies: string[]; radius: number; until: number; first?: boolean }
+  | { kind: 'grow'; id: number; skies: string[]; radius: number; until: number; first?: boolean; /** Only tell when it is finished. */ once?: boolean }
   | { kind: 'more'; id: number; sky: string; until: number }
   | { kind: 'drop'; id: number }
 /** Ice that has joined since the last piece of news. */
 export type News = { id: number; age: number; done: boolean; parts: Array<{ block: number; cells: Int32Array; ice: Float32Array; born: Float32Array }>; builds: Build[]; from: number }
-type Job = { id: number; lives: Life[]; until: number; told: number }
+type Job = { id: number; lives: Life[]; until: number; told: number; once: boolean }
 
 export class Grower {
   private jobs: Job[] = []
@@ -19,7 +19,7 @@ export class Grower {
     if (order.kind === 'drop') { this.jobs = this.jobs.filter(j => j.id !== order.id); return }
     if (order.kind === 'more') { const j = this.jobs.find(job => job.id === order.id); if (j) { j.lives[0].sky = decodeSky(order.sky); j.until = order.until } return }
     const lives = order.skies.map(s => { const l = new Life(decodeSky(s), order.radius); l.crystal.joined = []; for (let k = 0; k < l.crystal.cells && l.crystal.born[k] === 0; k++) l.crystal.joined.push(k); return l })
-    const job = { id: order.id, lives, until: order.until, told: 0 }; if (order.first) this.jobs.unshift(job); else this.jobs.push(job)
+    const job = { id: order.id, lives, until: order.until, told: 0, once: !!order.once }; if (order.first) this.jobs.unshift(job); else this.jobs.push(job)
   }
   /** Works for about `budget` milliseconds. */
   work(budget: number) {
@@ -28,7 +28,7 @@ export class Grower {
       let age = this.ready(j); if (age >= j.until) continue
       const was = age
       while (age < j.until - 1e-9) { for (const l of j.lives) if (l.age <= age + 1e-9) for (let k = 0; k < 3; k++) l.tick(); age = this.ready(j); if (performance.now() > end) break }
-      if (age > was) this.report(j, age)
+      if (age > was && (!j.once || age >= LIFE - 1e-6)) this.report(j, age)
       if (performance.now() > end) return
     }
   }

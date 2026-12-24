@@ -6,7 +6,7 @@ export class Fill {
   readonly material: T.ShaderMaterial
   private scene = new T.Scene()
   private camera = new T.Camera()
-  private geometry = new T.BufferGeometry()
+  readonly geometry = new T.BufferGeometry()
   constructor(fragmentShader: string, uniforms: Record<string, T.IUniform>, extra: Partial<T.ShaderMaterialParameters> = {}) {
     this.geometry.setAttribute('position', new T.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3))
     this.material = new T.ShaderMaterial({ vertexShader: 'varying vec2 vUv; void main() { vUv = position.xy * .5 + .5; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader, uniforms, depthTest: false, depthWrite: false, ...extra })
