@@ -33,7 +33,7 @@ export default {
   experiencePolicy: {entryMode: 'direct', shellMode: 'minimal'},
   duration: 1200,
   evidence: 'verified',
-  accent: '#91aebc',
+  accent: '#ffc27a',
   related: ['neural-playground', 'cnn-vision', 'chip-zoom'],
   sources: [
     {label: 'Brendan Bycroft · 已训练权重与参考中间值', labelEn: 'Brendan Bycroft · Trained weights and reference intermediates', url: 'https://github.com/bbycroft/llm-viz/tree/9da93742382f1bf36c020c38a1ace454e82c4490', note: 'MIT；保留权重、24 组参考中间值和完整许可，不使用上游主页或第三方素材。', noteEn: 'MIT. We retain the weights, 24 reference intermediate tensors and complete license. Homepage and third-party assets are not used.'},
