@@ -3,7 +3,6 @@ import type { WorldExperience } from '../../types'
 export default {
     id: 'cnn-vision',
     publication: 'public',
-    index: '220',
     title: '机器怎么认出手写的 3',
     poster: '/assets/posters/cnn-vision.webp',
     posterMobile: '/assets/posters/mobile/cnn-vision.webp',

@@ -33,7 +33,7 @@ const mix = (a: number, b: number, t: number) => a + (b - a) * t, clamp = (x: nu
 /** Slab `i` counted from the one in front: back, up and to the right. Slabs already passed slide out of the way. */
 function stand(i: number, narrow: boolean) { return i >= 0 ? narrow ? new T.Vector3(4.6 * i, 5.4 * i, -8 * i) : new T.Vector3(9.6 * i + (i > 3 ? 3 * (i - 3) : 0), 2.5 * i, -8.2 * i) : new T.Vector3(narrow ? -15 : -13, narrow ? -2 : -6, 12).multiplyScalar(-i) }
 /** Slabs further back are darker where words lie over them. */
-const light = (i: number, narrow: boolean, mode: ModeId) => i <= 0 ? 1 : narrow ? (mode === 'look' ? [0.3, 0.22, 0.2, 0.4] : [0.2, 0.13, 0.1, 0.1])[i - 1] : mode === 'look' ? 1 : [0.8, 0.6, 0.5, 0.6][i - 1]
+const light = (i: number, narrow: boolean, mode: ModeId) => i <= 0 ? 1 : narrow ? (mode === 'look' ? [0.3, 0.22, 0.2, 0.4] : [0.09, 0.06, 0.05, 0.05])[i - 1] : mode === 'look' ? 1 : [0.8, 0.6, 0.5, 0.6][i - 1]
 const corners = (x: number, y: number, at = new T.Vector3()) => [-1, 1].flatMap(a => [-1, 1].map(b => new T.Vector3(a * x, b * y, 0.4).add(at)))
 const HALF = HIGH / 2 + 0.3
 
@@ -153,15 +153,17 @@ export class Theatre {
   private free = { left: 0, right: 1, top: 0.12, bottom: 0.85 }
   private measured = 0
   private kept = ''
+  /** No words on the page: someone is taking a picture of it. */
+  private bare = false
   private measure(delta: number) {
     this.measured -= delta; if (this.drawing || (this.measured > 0 && this.placed)) return; this.measured = 0.15; const page = this.host.parentElement, box = this.host.getBoundingClientRect(); if (!page || !box.height) return
     const find = (name: string) => { const r = page.querySelector(name)?.getBoundingClientRect(); return r?.height ? r : undefined }, y = (v: number) => (v - box.top) / box.height, x = (v: number) => (v - box.left) / box.width
-    const words = find('.wk-title'), card = find('.wk-card'), bar = find('.wk-transport') ?? find('.wk-modes'), strip = find('.wk-tabs'), gap = 12 / box.height
-    const was = this.free
+    const words = find('.wk-title'), reach = (r: DOMRect) => { const one = document.createRange(); return Math.max(r.left, ...[...page.querySelectorAll('.wk-title h1, .wk-title p, .wk-title h2, .wk-actions > *')].map(e => { one.selectNodeContents(e); return one.getBoundingClientRect().right })) }, card = find('.wk-card'), bar = find('.wk-transport') ?? find('.wk-modes'), strip = find('.wk-tabs'), gap = 12 / box.height
+    const was = this.free; this.bare = !words
     if (this.narrow) { const below = card ?? find('.wk-transport'); this.free = { left: 0, right: 1, top: words ? Math.min(0.6, y(words.bottom) + gap) : 0.12, bottom: below ? y(below.top) - gap : 0.848 } }
-    else this.free = { left: words ? Math.min(0.42, x(words.right) + 0.008) : 0, right: card ? x(card.left) - 0.012 : 1, top: strip ? y(strip.bottom) + gap : 0, bottom: bar ? y(bar.top) - gap : 1 }
+    else this.free = { left: words ? Math.min(0.42, x(reach(words)) + 0.012) : 0, right: card ? x(card.left) - 0.012 : 1, top: strip ? y(strip.bottom) + gap : 0, bottom: bar ? y(bar.top) - gap : 1 }
     // The words change with every stroke; the board must not wander under the pen because of that.
-    const at = `${this.live.mode} ${box.width} ${box.height}`; if (at === this.kept && this.live.mode === 'write') this.free = { left: Math.max(was.left, this.free.left), right: this.free.right, top: Math.max(was.top, this.free.top), bottom: this.free.bottom }
+    const at = `${this.live.mode} ${box.width} ${box.height}`; if (words && at === this.kept && (this.live.mode === 'write' || this.live.mode === 'look')) this.free = { left: Math.max(was.left, this.free.left), right: this.free.right, top: Math.max(was.top, this.free.top), bottom: this.free.bottom }
     this.kept = at
   }
 
@@ -171,7 +173,7 @@ export class Theatre {
     if (l.mode === 'learn') { const s = this.classroom?.size; if (!s) return { points: corners(5, 4), yaw: 0, pitch: 0, fov: 26, room: [0.33, 0.95, 0.1, 0.75] }; const c = this.classroom!.root, beside = n ? [new T.Vector3(0, -s.wall[1] - 0.6 - 2 * s.patterns[1], 0)] : [new T.Vector3(s.wall[0] + 0.9 + 2 * s.patterns[0], 0, 0)]; c.position.set(0, 0, 0); return { points: [...corners(s.wall[0], s.wall[1]), ...beside], yaw: n ? -5 : -9, pitch: n ? 4 : 5, fov: 26, room: n ? [0.04, 0.96, top, bottom] : room(0.335, 0.965, 0.115, 0.75) } }
     if (l.mode === 'write') return { points: slab(0), yaw: n ? -4 : -12, pitch: n ? 3 : 4, fov: n ? 30 : 36, room: n ? [0.05, 0.95, top, bottom] : room(0.36, 0.73, 0.15, 0.85) }
     if (l.mode === 'layers') return { points: slab(0), yaw: n ? -10 : -17, pitch: 5, fov: n ? 34 : 40, room: n ? [0.05, 0.93, top, bottom] : room(0.33, 0.69, 0.16, 0.85) }
-    return n ? { points: slab(0), yaw: -15, pitch: 8, fov: 44, room: [0.04, 0.85, Math.max(0.46, top), bottom] } : { points: slab(0), yaw: -20, pitch: 5, fov: 42, room: room(0.355, 0.72, 0.15, 0.86) }
+    return n ? { points: slab(0), yaw: -15, pitch: 8, fov: 44, room: this.bare ? [0.04, 0.74, 0.42, 0.88] : [0.04, 0.85, Math.max(0.46, top), bottom] } : { points: slab(0), yaw: -20, pitch: 5, fov: 42, room: this.bare ? [0.13, 0.62, 0.09, 0.97] : room(0.355, 0.72, 0.15, 0.86) }
   }
   /** Finds the distance and the shift that put the subject exactly into the free part of the picture. */
   private frame(v: View) {
@@ -199,7 +201,7 @@ export class Theatre {
       if (l.mode === 'look' || (l.mode === 'layers' && !this.written)) { if (l.mode === 'layers') { this.clock = show.write + STEPS * show.look + 1; this.turn = this.turn === 0 ? 0 : -1 } this.perform(m, l.mode === 'look' ? delta : 0) }
       else { this.flow(delta); if (this.dirty) { think(m.net, this.ink, m.thought); this.dirty = false } m.look(0, 0) }
       if (l.mode !== 'look') m.reveal(this.ink, STEPS, l.layer, l.mode === 'layers' ? l.pick : -1)
-      const front = l.mode === 'layers' ? l.layer : 0, k = cut ? 1 : 1 - Math.exp(-3.4 * delta); m.slabs.forEach((g, i) => { g.position.lerp(stand(i - front, this.narrow), k); g.visible = g.position.z < 11; m.dim(i, this.dims[i] = mix(this.dims[i], light(i - front, this.narrow, l.mode), k)) })
+      const front = l.mode === 'layers' ? l.layer : 0, k = cut ? 1 : 1 - Math.exp(-3.4 * delta); m.slabs.forEach((g, i) => { g.position.lerp(stand(i - front, this.narrow), k); g.visible = g.position.z < 11; m.dim(i, this.dims[i] = mix(this.dims[i], light(i - front, this.narrow, l.mode) * (this.narrow && i === 4 && l.mode === 'layers' && front < 4 ? 0.25 : 1), k)) })
       if (m.step(delta, cut) || m.slabs.some((g, i) => g.position.distanceTo(stand(i - front, this.narrow)) > 0.004)) busy = true
     }
     this.measure(delta); const v = this.view(), f = this.frame(v), k = cut ? 1 : 1 - Math.exp(-3 * delta), h = l.hand; this.placed = true
@@ -259,6 +261,6 @@ export class Theatre {
     return () => { canvas.removeEventListener('pointerdown', press); canvas.removeEventListener('pointermove', move); canvas.removeEventListener('pointerup', lift); canvas.removeEventListener('pointercancel', lift); canvas.removeEventListener('wheel', wheel); canvas.removeEventListener('touchmove', hold) }
   }
 
-  snapshot(): string | null { try { this.paint(1 / 60); return this.canvas.toDataURL('image/jpeg', 0.92) } catch { return null } }
+  snapshot(): string | null { try { this.paint(1 / 60, true); return this.canvas.toDataURL('image/jpeg', 0.92) } catch { return null } }
   dispose() { this.closed = true; cancelAnimationFrame(this.raf); this.watch.disconnect(); this.stopHands(); this.machine?.dispose(); this.classroom?.dispose(); this.stage.dispose() }
 }

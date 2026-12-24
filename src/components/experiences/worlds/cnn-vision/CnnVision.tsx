@@ -18,7 +18,7 @@ import './styles/CnnVision.css'
 
 const MODES = ['look', 'write', 'layers', 'learn'] as const, PRESETS = presets.map(p => p.id), LAYERS = ['1', '2', '3', '4'] as const, FULL = 2 ** 36 - 1
 const cellKeys = Array.from({ length: 22 }, (_, i) => `c${i}`), mapsOn = [ONE, TWO, THREE, 0]
-type Seen = { shares: number[]; looked: number; written: boolean; drawn: number }
+type Seen = { shares: number[]; looked: number; written: boolean; drawn: number; school: boolean }
 
 export function CnnVision({ controls }: { controls: ExperienceControls }) {
   const tx = useExperienceI18n(), english = useI18n().locale === 'en', incoming = useIncomingShareState(), arrived = useArrivedFromShare(), calm = useWorldReducedMotion()
@@ -27,9 +27,9 @@ export function CnnVision({ controls }: { controls: ExperienceControls }) {
     const quiet = worldPrefersReducedMotion(), mode = readOption(incoming, 'mode', MODES, 'look'), layer = Number(readOption(incoming, 'layer', LAYERS, '1'))
     live.current = { mode, preset: null, layer, pick: Math.round(readNumber(incoming, 'pick', -1, { min: -1, max: Math.max(-1, mapsOn[layer - 1] - 1) })), lesson: readNumber(incoming, 'lesson', quiet ? 1 : 0, { min: 0, max: 1 }), playing: !quiet && !arrived, hand: still(), still: quiet }
   }
-  const [ui, show] = useState<Live>(() => ({ ...live.current })), [seen, setSeen] = useState<Seen>({ shares: [], looked: 0, written: false, drawn: 0 })
+  const [ui, show] = useState<Live>(() => ({ ...live.current })), [seen, setSeen] = useState<Seen>({ shares: [], looked: 0, written: false, drawn: 0, school: false })
   const change = useCallback((patch: Partial<Live>) => { Object.assign(live.current, patch); show({ ...live.current }) }, [])
-  useEffect(() => { live.current.still = calm }, [calm])
+  useEffect(() => { live.current.still = calm; if (calm && live.current.playing) change({ playing: false }) }, [calm, change])
 
   const host = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), theatre = useRef<Theatre | null>(null), [broken, setBroken] = useState(false)
   useShareCapture(useCallback(() => theatre.current?.snapshot() ?? null, []))
@@ -39,11 +39,11 @@ export function CnnVision({ controls }: { controls: ExperienceControls }) {
   const told = useRef(0)
   const tick = useCallback((delta: number) => {
     const l = live.current, t = theatre.current; if (!t) return
-    if (l.mode === 'learn' && l.playing && !l.still && t.classroom) { l.lesson = Math.min(1, l.lesson + delta / sceneSeconds); if (l.lesson >= 1) l.playing = false }
+    if (l.mode === 'learn' && l.playing && t.classroom) { l.lesson = Math.min(1, l.lesson + delta / sceneSeconds); if (l.lesson >= 1) l.playing = false }
     told.current += delta; if (told.current < 0.08) return; told.current = 0
     show(old => old.lesson === l.lesson && old.playing === l.playing ? old : { ...l })
     const shares = t.machine ? [...t.machine.shares].map(s => Math.round(s * 1000) / 1000) : []
-    setSeen(old => old.written === t.written && old.looked === Math.round(t.looked) && old.shares.length === shares.length && old.shares.every((s, i) => s === shares[i]) ? old : { ...old, shares, looked: Math.round(t.looked), written: t.written })
+    setSeen(old => old.school === !!t.classroom && old.written === t.written && old.looked === Math.round(t.looked) && old.shares.length === shares.length && old.shares.every((s, i) => s === shares[i]) ? old : { ...old, shares, looked: Math.round(t.looked), written: t.written, school: !!t.classroom })
   }, [])
   useEffect(() => {
     let t: Theatre
