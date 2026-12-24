@@ -24,6 +24,24 @@ export type ChangelogRelease = {
 
 export const changelogReleases: readonly ChangelogRelease[] = [
   {
+    id: '2026-12-24-euv-lithography',
+    date: '2026-12-24',
+    title: '新世界：比病毒还细的线，怎么画？',
+    titleEn: 'New world: how do you draw a line thinner than a virus?',
+    body: '芯片上的线是用光晒出来的。要得到这种光，得用激光在半空打中一滴熔化的锡，还要打两次。你来开这两枪，再跟着光走进一台公交车大小的机器，碰十一面镜子，最后自己画一张图，晒到硅片上。',
+    bodyEn: 'The lines on a chip are printed with light. To make that light, a laser has to hit a drop of molten tin in mid-air, twice. Fire both shots yourself, follow the light through eleven mirrors in a machine the size of a bus, then draw a picture and print it on silicon.',
+    worldIds: ['euv-lithography'],
+  },
+  {
+    id: '2026-12-24-rainbow-sky',
+    date: '2026-12-24',
+    title: '彩虹有了一片雨后的草地',
+    titleEn: 'The rainbow gets a meadow after the rain',
+    body: '彩虹背后换成了还在下雨的云，脚下是湿草地，水洼里能看见两道彩虹的倒影。另外，网络慢的时候，看过的页面会先打开，新的内容在后面更新。',
+    bodyEn: 'Behind the rainbow it is still raining; at your feet is a wet meadow with both bows mirrored in the puddles. Also, on a slow connection, pages you have seen before now open first and refresh behind.',
+    worldIds: ['rainbow'],
+  },
+  {
     id: '2026-12-24-solar-system-empty',
     date: '2026-12-24',
     title: '重做：开上「太阳系高速」，途中无服务区',

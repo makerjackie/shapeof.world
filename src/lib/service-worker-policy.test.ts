@@ -55,7 +55,8 @@ describe('service worker release policy', () => {
     expect(source).toContain('const SHELL_CACHE = `oneworld-shell-${VERSION}`')
     expect(source).toContain('const STATIC_CACHE = `oneworld-static-${VERSION}`')
     expect(source).toContain('const WORLD_CACHE = `oneworld-worlds-${VERSION}`')
-    expect(source).toContain('new Set([SHELL_CACHE, STATIC_CACHE, WORLD_CACHE])')
+    expect(source).toContain('const PAGE_CACHE = `oneworld-pages-${VERSION}`')
+    expect(source).toContain('new Set([SHELL_CACHE, STATIC_CACHE, WORLD_CACHE, PAGE_CACHE])')
     expect(source).toMatch(/keys\.filter\(\(key\) => key\.startsWith\('oneworld-'\) && !current\.has\(key\)\)\.map\(\(key\) => caches\.delete\(key\)\)/)
     expect(source).toContain("event.data?.type === 'SKIP_WAITING'")
   })
@@ -100,6 +101,48 @@ describe('service worker release policy', () => {
       await runtime.persistResponse('test-cache', new Request('https://shapeof.world/'), new Response('private data', { headers: { 'cache-control': policy } }), 80)
     }
     expect(caches.open).not.toHaveBeenCalled()
+  })
+
+  describe('opening a page', () => {
+    const address = 'https://shapeof.world/moon-pixel'
+    /** A visit: what is stored, how long the network takes, and how the page was asked for. */
+    async function visit({ storedDaysAgo, answer, cache = 'default', times = 1 }: { storedDaysAgo?: number; answer: (() => Response) | 'never' | 'offline'; cache?: string; times?: number }) {
+      const page = storedDaysAgo === undefined ? undefined : new Response('stored', { headers: { date: new Date(Date.now() - storedDaysAgo * 864e5).toUTCString() } })
+      const put = vi.fn(async () => {})
+      const caches = { open: vi.fn(async () => ({ match: async () => page?.clone(), put, keys: async () => [] })), match: vi.fn(async (wanted: unknown) => wanted === '/offline' ? new Response('offline') : page?.clone()) }
+      const fetch = vi.fn(() => answer === 'never' ? new Promise<Response>(() => {}) : answer === 'offline' ? Promise.reject(new TypeError('no line')) : Promise.resolve(answer()))
+      const runtime = runInNewContext(`${source}\n;({ navigationResponse })`, {
+        self: { addEventListener: () => {} }, caches, fetch, Response, URL, setTimeout: (done: () => void) => setTimeout(done, 5),
+      }) as { navigationResponse: (request: unknown, waitUntil: (work: Promise<unknown>) => void) => Promise<Response> }
+      let shown = ''
+      for (let i = 0; i < times; i++) shown = await Promise.race([
+        runtime.navigationResponse({ url: address, cache }, () => {}).then(response => response.text()),
+        new Promise<string>(done => { setTimeout(() => done('still waiting'), 60) }),
+      ])
+      return { shown, put }
+    }
+    const fresh = () => new Response('fresh', { headers: { 'cache-control': 'public, max-age=0' } })
+
+    it('shows the current page when the network answers, and stores it', async () => {
+      const { shown, put } = await visit({ storedDaysAgo: 1, answer: fresh })
+      expect(shown).toBe('fresh')
+      expect(put).toHaveBeenCalledOnce()
+    })
+    it('opens the stored page when the line is slow', async () => {
+      expect((await visit({ storedDaysAgo: 1, answer: 'never' })).shown).toBe('stored')
+      expect((await visit({ storedDaysAgo: 1, answer: 'offline' })).shown).toBe('stored')
+    })
+    it('waits for the network when nothing recent is stored', async () => {
+      expect((await visit({ answer: 'never' })).shown).toBe('still waiting')
+      expect((await visit({ storedDaysAgo: 8, answer: 'never' })).shown).toBe('still waiting')
+    })
+    it('never answers a reload, or a second try within a minute, from storage', async () => {
+      for (const cache of ['reload', 'no-cache', 'no-store']) expect((await visit({ storedDaysAgo: 1, answer: 'never', cache })).shown).toBe('still waiting')
+      expect((await visit({ storedDaysAgo: 1, answer: 'never', times: 2 })).shown).toBe('still waiting')
+    })
+    it('shows the offline page when there is neither network nor copy', async () => {
+      expect((await visit({ answer: 'offline' })).shown).toBe('offline')
+    })
   })
 
   it('checks for a fresh worker without relying on the browser HTTP cache', () => {

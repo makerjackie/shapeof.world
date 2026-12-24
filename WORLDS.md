@@ -78,6 +78,8 @@ src/i18n/experience-en-overrides/<id>.json    英文
 
 国内节点出问题时，页面会自己退回原来的地址。测试：网址后面加 `?assets=cn` 或 `?assets=origin`。相关代码在 `src/worker/china-assets.ts`。
 
+`world.01mvp.cn` 是给国内访客的整站镜像。每次发版时，把所有网页存成静态文件放到国内节点，接口和音乐由那里转给 shapeof.world。网址以外的内容和主站一样，搜索引擎只收录主站。页面里要区分两边时用 `src/lib/china-site.ts`。
+
 ## 上架
 
 1. 桌面、手机竖屏、手机横屏、英文各看一遍，每个模式都点到。
