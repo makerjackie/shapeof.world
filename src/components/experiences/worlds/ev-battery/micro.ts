@@ -10,7 +10,7 @@ import { door, flow } from './model'
 const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v)), TAU = Math.PI * 2
 export const EDGE_A = -19, EDGE_C = 19
 /** Where the names of things sit. */
-export const GAP_MARKS: Array<[number, number, number]> = [[EDGE_A - 13, -15, 14], [0, -20, 14], [EDGE_C + 13, -15, 14], [-24, 48.5, -5], [EDGE_A + 9.5, 31.5, 4]]
+export const GAP_MARKS: Array<[number, number, number]> = [[EDGE_A - 13, -15, 14], [0, -20, 14], [EDGE_C + 13, -15, 14], [28, 36.5, -5], [EDGE_A + 9.5, 31.5, 4]]
 const DEEP = 25, SHEETS = 10, GAP_A = 5.2, SLABS = 8, GAP_C = 6.9, HOP = 4.9, ROWS = 5, LANE_A = SHEETS - 1, LANE_C = SLABS - 1, HELD = 5, MOST = 170
 const rowZ = (i: number) => -19 + i * 7.4, laneA = (n: number) => ({ y: (Math.floor(n / ROWS) - (LANE_A - 1) / 2) * GAP_A, z: rowZ(n % ROWS) }), laneC = (n: number) => ({ y: (Math.floor(n / ROWS) - (LANE_C - 1) / 2) * GAP_C, z: rowZ(n % ROWS) })
 

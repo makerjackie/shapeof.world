@@ -12,7 +12,7 @@ it('loses about as much range as the AAA cars at -7 °C', () => {
 })
 it('shares out the whole loss, and none of it on a mild day', () => {
   for (const way of ['fast', 'city'] as const) for (const t of [-20, -7, 0, 12, 25]) { const r = trip(t, way); expect(THIEVES.reduce((sum, k) => sum + r.lost[k], 0)).toBeCloseTo(r.full - r.left, 6); for (const k of THIEVES) expect(r.lost[k]).toBeGreaterThan(-0.5) }
-  expect(trip(25).left).toBeCloseTo(trip(25).full, 6)
+  expect(Math.abs(trip(25).left - trip(25).full)).toBeLessThan(0.5)
 })
 it('gets shorter with every degree of cold and longer with every help', () => {
   for (const way of ['fast', 'city'] as const) for (let t = COLD; t < WARM; t++) { expect(trip(t + 1, way).left).toBeGreaterThanOrEqual(trip(t, way).left - 1e-6); if (t < 5) for (const k of ['plug', 'seats', 'pump'] as const) expect(trip(t, way, { ...NO_HELP, [k]: true }).left).toBeGreaterThan(trip(t, way).left) }

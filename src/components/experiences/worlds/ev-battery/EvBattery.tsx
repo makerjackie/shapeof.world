@@ -76,7 +76,7 @@ export function EvBattery({ controls }: { controls: ExperienceControls }) {
   /** The pedal goes down while it is held; a short tap still gives a good push. */
   const down = () => { clearTimeout(pressed.current); pressed.current = 0; change({ pedal: true }) }, up = (soon: boolean) => { if (!live.current.pedal) return; clearTimeout(pressed.current); pressed.current = window.setTimeout(() => change({ pedal: false }), soon ? 2600 : 250) }, since = useRef(0)
   useEffect(() => () => clearTimeout(pressed.current), [])
-  const degrees = (t: number) => (english ? `${t < 0 ? '−' : ''}${Math.abs(Math.round(t))} °C` : `${t < 0 ? '零下 ' : ''}${Math.abs(Math.round(t))} 度`), fill = (words: string, n: string | number) => tx(words).replace('{n}', String(n))
+  const degrees = (t: number) => (english ? `${t < 0 ? '−' : ''}${Math.abs(Math.round(t))} °C` : `${t < 0 ? '零下 ' : ''}${Math.abs(Math.round(t))} 度`), fill = (words: string, n: string | number) => tx(words).replace(' {n} ', `\u00a0${n}\u00a0`).replace('{n}', String(n))
   const warmth = <Transport label={tx('外面的温度')} value={ui.temp} min={COLD} max={WARM} step={1} onChange={temp => { setOpening(false); change({ temp }) }} start={tx('冷')} end={tx('暖')} readout={degrees(ui.temp)} note={ui.mode === 'inside' ? tx('原子的大小和远近是示意，快慢和电压是现算的') : tx(ui.way === 'city' && ui.mode === 'miles' ? '虚构的车，76 度电，在城里走走停停，车在外面冻了一夜' : '虚构的车，76 度电，时速 100 公里，车在外面冻了一夜')} />
 
   return (

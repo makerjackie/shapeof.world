@@ -58,7 +58,8 @@
   .ev-facts dd { font-size: 19px; }
   .wk:has(.ev-stage) .wk-title:not(.is-opening) .wk-actions { margin-top: 9px; gap: 7px 18px; }
   .wk .ev-helps p { display: none; }
-  .wk .ev-helps button { height: 34px; padding: 0 12px; gap: 6px; }
+  .ev-helps { gap: 5px; }
+  .wk .ev-helps button { height: 34px; padding: 0 9px; gap: 5px; font-size: 12.5px; }
   .wk .ev-helps button:not(:only-child) svg { display: none; }
   .wk .ev-marks > [data-tone='flag'] { translate: -50% calc(-100% - 12px); }
   .ev-drive { left: 50%; width: min(92cqw, 510px); bottom: calc(var(--wk-rail) + 150px); grid-template-columns: 1.25fr 1fr; gap: 8px 12px; padding: 10px; transform: translateX(-50%); }
