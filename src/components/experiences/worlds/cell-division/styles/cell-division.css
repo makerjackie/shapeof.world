@@ -44,7 +44,7 @@
   .wk:has(.cd-stages) .cd-count { bottom: calc(var(--wk-rail) + 180px); }
   .wk:has(.wk-transport):not(:has(.cd-stages)) .cd-count { bottom: calc(var(--wk-rail) + 150px); }
   .cd-chart span { font-size: 10px; }
-  .wk:has(.cd-chart) .cd-count { display: none; }
+  .wk:has(.cd-chart) :is(.cd-count, .wk-actions) { display: none; }
 }
 /* Phones held sideways. */
 @container (max-height: 510px) and (orientation: landscape) {

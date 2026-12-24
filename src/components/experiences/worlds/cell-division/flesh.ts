@@ -33,7 +33,7 @@ void main() { vec3 q = position; float w = noise(q * 1.9 + aWhich * 9.) - .5; ve
 void main() {
   float have = vWhich == 0. ? uWall : uNew; if (have <= 0.) discard; float z = -vAt.z, d = eye(texelFetch(uSolid, ivec2(gl_FragCoord.xy), 0).r); if (z > d) discard;
   float torn = noise(vOn * 4.) * .65 + noise(vOn * 11.) * .35, keep = smoothstep(have * 1.25 - .02, have * 1.25 - .14, torn), edge = keep * smoothstep(have * 1.25 - .22, have * 1.25 - .06, torn) * step(have, .97); if (keep <= 0.) discard;
-  float nv = abs(dot(normalize(vN), normalize(-vAt))), rim = pow(1. - nv, 2.2), dots = smoothstep(.62, .8, noise(vOn * 34.)); float a = (.07 + rim * .5 + dots * .13 * (.4 + nv)) * keep * (gl_FrontFacing ? 1. : .5);
+  float nv = min(1., abs(dot(normalize(vN), normalize(-vAt)))), rim = pow(1. - nv, 2.2), dots = smoothstep(.62, .8, noise(vOn * 34.)); float a = (.07 + rim * .5 + dots * .13 * (.4 + nv)) * keep * (gl_FrontFacing ? 1. : .5);
   vec3 c = mix(vec3(.24, .34, .78), vec3(.62, .78, 1.1), rim) + dots * vec3(.25, .22, .1) + edge * vec3(1.2, .6, .4); oColour = vec4(c * (a + edge * .25), a * .8);
 }` })
     const walls = new T.Mesh(wall, film); walls.frustumCulled = false; walls.renderOrder = 1; this.light.add(walls); this.things.push(ball, wall, film)

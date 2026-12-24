@@ -31,8 +31,6 @@ export class Theatre {
   readonly turn = { yaw: 0, pitch: 0, far: 1 }; private want = { yaw: 0, pitch: 0, far: 1 }
   view: View | null = null; /** Set by a film script to hold the camera. */ held: View | null = null
   now: Moment | null = null
-  /** Seconds of the cell's life in one second of ours, for the free ends of the ropes. */
-  pace = 14
   round: Round | null = null; private rounds = Math.floor(Math.random() * 40); private plan: Chart | null = null; private planKey = ''; private lay = 0; private mixed = new Float32Array(0); private sea: Sea | null = null
   shown: ModeId; private veil = 1; private pointer: { x: number; y: number; side: 0 | 1 } | null = null
   /** Called every frame: poles and loose hooks on screen, in pixels, while the visitor is the rope. */
@@ -89,12 +87,12 @@ export class Theatre {
     const { live, frame } = this, late = this.now ? smooth(60, 700, this.now.since) : 0, mode = this.shown, short = !frame.tall && frame.height < 700, flat = !frame.tall && frame.height < 450
     if (!live.started) return frame.tall ? { yaw: 0.42, pitch: 0.2, roll: 0.62, far: 74, at: [0, 0, 0], fov: 28, x: 0.03, y: 0.12 } : { yaw: 0.42, pitch: 0.2, roll: -0.16, far: 45, at: [0, 0, 0], fov: 28, x: 0.185, y: 0 }
     if (mode === 'count') {
-      const c = this.plan, half = Math.tan(T.MathUtils.degToRad(14)), w = c?.width ?? 30, h = c?.height ?? 26, room = frame.tall ? [0.94, live.set === 'two' ? 0.55 : 0.52] : [w > 40 ? 0.66 : 0.6, flat ? 0.6 : short ? 0.64 : 0.68]
-      return { yaw: 0, pitch: 0, roll: 0, far: Math.max(h / 2 / half / room[1], w / 2 / half / (frame.width / frame.height) / room[0]), at: [0, 0, 0], fov: 28, x: frame.tall ? 0 : w > 40 ? 0.135 : 0.08, y: frame.tall ? (live.set === 'two' ? 0.1 : 0.06) : flat ? 0.01 : 0.02 }
+      const c = this.plan, half = Math.tan(T.MathUtils.degToRad(14)), w = c?.width ?? 30, h = c?.height ?? 26, two = live.set === 'two', odd = two && !!c?.labels.some(l => l.count !== 2), room = frame.tall ? [0.94, odd ? 0.49 : two ? 0.55 : 0.52] : [w > 40 ? 0.66 : 0.6, flat ? 0.6 : short ? 0.64 : 0.68]
+      return { yaw: 0, pitch: 0, roll: 0, far: Math.max(h / 2 / half / room[1], w / 2 / half / (frame.width / frame.height) / room[0]), at: [0, 0, 0], fov: 28, x: frame.tall ? 0 : w > 40 ? 0.135 : 0.08, y: frame.tall ? (odd ? 0.13 : two ? 0.1 : 0.06) : flat ? 0.01 : 0.02 }
     }
     if (mode === 'now') { const o = live.out ** 1.15, far = 50 * Math.exp(o * Math.log(frame.tall ? 42 : 37)); return { yaw: 0.3 * (1 - o), pitch: mix(0.2, frame.tall ? 0.62 : 0.41, Math.min(1, o * 1.6)), roll: frame.tall ? 0.4 * (1 - o) : 0, far, at: [0, 0, 0], fov: 28, x: frame.tall ? 0 : 0.08 * (1 - o), y: frame.tall ? 0.1 : -0.035 + 0.115 * o } }
     if (mode === 'rope') return frame.tall ? { yaw: 0, pitch: 0, roll: 1.36, far: 70 + 30 * late, at: [0, 0, 0], fov: 28, x: 0, y: 0.045 } : { yaw: 0, pitch: 0, roll: 0, far: (flat ? 50 : short ? 48 : 43) + 12 * late, at: [0, 0, 0], fov: 28, x: frame.width < 1100 ? 0.1 : 0.06, y: -0.035 }
-    return frame.tall ? { yaw: 0.35, pitch: 0.16, roll: 0.75, far: 84 + 16 * late, at: [0, 0, 0], fov: 28, x: 0, y: 0.05 } : { yaw: 0.35, pitch: 0.16, roll: -0.1, far: (flat ? 62 : short ? 54 : 47) + 9 * late, at: [0, 0, 0], fov: 28, x: frame.width < 1100 ? 0.12 : 0.06, y: flat ? -0.09 : short ? -0.05 : -0.035 }
+    return frame.tall ? { yaw: 0.35, pitch: 0.16, roll: 0.75, far: 84 + 16 * late, at: [0, 0, 0], fov: 28, x: 0, y: 0.05 } : { yaw: 0.35, pitch: 0.16, roll: -0.1, far: (flat ? 62 : short ? 54 : 50) + 8 * late, at: [0, 0, 0], fov: 28, x: frame.width < 1100 ? 0.12 : 0.06, y: flat ? -0.09 : -0.05 }
   }
   /** Starts another cell with so many chromosomes still to be caught. */
   newRound(loose: number) { this.live.loose = loose; this.pointer = null; if (this.life) { this.round = new Round(this.life, loose, ++this.rounds); this.mine = new Set(this.round.strays); this.round.onPluck = (c, tight) => this.onPluck(c, tight) } this.onRound() }
@@ -129,7 +127,7 @@ export class Theatre {
     const sorted = this.sorted(m); this.show(sorted, this.lay); this.setHand()
     if (mode === 'now' || this.sea) { this.sea ??= this.sow(); const o = mode === 'now' ? smooth(0.05, 0.4, live.out) : 0; this.sea.own.uShow.value = o; this.sea.mesh.visible = o > 0.001 }
     const wide = mode === 'now' ? live.out : 0; this.tissue.mesh.visible = wide < 0.5; lens.uBlur.value = 0.35 * (1 - smooth(0, 0.25, wide)) * (1 - 0.85 * smooth(0.3, 1, this.lay)); glass.mood.uClear.value = smooth(0.05, 0.75, this.lay)
-    strings.step(live.still ? 0 : dt * (mode === 'rope' ? 26 : this.pace), m.held); if (this.lay > 0.98) strings.mesh.visible = false; else strings.mesh.visible = true
+    strings.step(live.still ? 0 : dt * (mode === 'rope' ? 26 : 14), m.held); if (this.lay > 0.98) strings.mesh.visible = false; else strings.mesh.visible = true
     if (!this.readyAt) this.readyAt = this.time; this.fade = live.still ? 1 : Math.min(1, this.fade + dt * 0.9); const seen = Math.min(this.fade, this.veil); glass.mood.uFade.value = seen * seen * (3 - 2 * seen)
     const calls = mode === 'rope' && played ? (played.phase === 'catch' ? 0.35 + 0.65 * clamp(played.left / 4) : 0) : t > 0 && s < 0 ? smooth(0, 60, t) * clamp(life.waiting(t) / 8) : 0; glass.mood.uWait.value = mix(glass.mood.uWait.value, mode === 'now' || mode === 'count' ? 0 : calls, live.still ? 1 : 1 - Math.exp(-dt * 2.5))
     const aim = this.aim(), k = 1 - Math.exp(-dt * 2.2), q = 1 - Math.exp(-dt * 11); this.view ??= { ...aim, at: [...aim.at] }
@@ -145,12 +143,12 @@ export class Theatre {
 
   /** Moves the chromosomes from where they are in the cell to their places in the chart. */
   private sorted(m: Moment): Moment {
-    const { live, life } = this; if (this.lay <= 0 || !life) { this.labels = []; return m }
+    const { life } = this; if (this.lay <= 0 || !life) { this.labels = []; return m }
     const sides = this.shown === 'count' ? this.sides() : null, key = sides ? sides.join('') + this.frame.tall : this.planKey
     if (!this.plan || key !== this.planKey) { this.plan = chart(life.chains, life.head.beads, sides!, this.frame.tall); this.planKey = key }
     if (this.mixed.length !== m.at.length) this.mixed = new Float32Array(m.at.length); const { plan, mixed } = this
     life.chains.forEach((c, i) => { const k = smooth(plan.order[i] * 0.45, plan.order[i] * 0.45 + 0.55, this.lay); for (let j = c.start * 3; j < (c.start + c.count) * 3; j++) mixed[j] = mix(m.at[j], plan.at[j], k) })
-    void live; return { ...m, at: mixed }
+    return { ...m, at: mixed }
   }
   /** The visitor's rope follows the finger and catches the hook it touches. */
   private pull(dt: number) {
@@ -190,4 +188,3 @@ export class Theatre {
   snapshot() { this.step(0); return this.canvas.toDataURL('image/jpeg', 0.92) }
   dispose() { this.gone = true; cancelAnimationFrame(this.raf); this.watch.disconnect(); this.undo.forEach(f => f()); this.yarn?.dispose(); this.strings?.dispose(); this.flesh.dispose(); this.tissue.dispose(); this.sea?.dispose(); this.outline.dispose(); this.barrels.dispose(); this.glass.dispose() }
 }
-export { HALF }

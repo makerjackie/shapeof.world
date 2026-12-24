@@ -7,7 +7,7 @@ const kinds: [string, number, number][] = [
 /** The cell shown is a woman's: 22 pairs and two X. */
 export const chromosomes = kinds.flatMap(([name, letters, waist], kind) => [0, 1].map(copy => ({ name, kind, copy, letters, waist })))
 /** One letter of DNA adds this much to the length of the thread, in nanometres. */
-export const RISE = 0.34
+const RISE = 0.34
 /** All the thread in one cell that is not dividing, in metres. */
 export const metres = chromosomes.reduce((sum, c) => sum + c.letters, 0) * 1e6 * RISE * 1e-9
 /** Packed for division: millions of letters in one micrometre of chromatid. Chromosome 1 comes out at 7.5 µm, close to what is seen under a microscope. */

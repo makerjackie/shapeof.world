@@ -16,7 +16,7 @@ export class Round {
   onPluck: (chromosome: number, tight: boolean) => void = () => {}
   /** The rope in the visitor's hand. */
   readonly hand = { side: -1, x: 0, y: 0, z: 0, length: 0, out: false, last: -1 }
-  private homes = new Map<number, number[]>(); private was: boolean[]; private moment: Moment; private held = new Float32Array(184); private before: number[]
+  private homes = new Map<number, number[]>(); private was: boolean[]; private moment: Moment; private held = new Float32Array(184); private before: number[]; private stopped = NaN
 
   constructor(life: Life, loose: number, seed: number) {
     const m = life.seek(life.head.released - 150), cell = this.cell = new Mitosis(1, m.time, 0), rand = chance(seed); cell.at.set(m.at); cell.half = m.half; cell.waits = false
@@ -39,8 +39,8 @@ export class Round {
       const home = this.homes.get(c)!, n = cell.chains[c * 2], j = (n.start + n.waist) * 3, k = Math.min(1, rate * dt), d = [0, 1, 2].map(q => (home[q] - cell.at[j + q]) * k); for (const s of [0, 1]) { const e = cell.chains[c * 2 + s]; for (let i = 0; i < e.count * 3; i++) cell.at[e.start * 3 + i] += d[i % 3] }
     }
   }
-  /** Seconds the cell has been waiting. */
-  get waited() { return this.cell.time - this.begun - 90 }
+  /** Seconds the cell waited until the last one was caught, or until it was told not to. */
+  get waited() { return (Number.isNaN(this.stopped) ? this.cell.time : this.stopped) - this.begun - 90 }
   get left() { return this.strays.filter(c => !this.cell.settled(c)).length }
   now(): Moment { const { moment, cell, held } = this; cell.hooks.forEach((h, i) => { held[i * 2] = h.held[0]; held[i * 2 + 1] = h.held[1] }); moment.time = cell.time; moment.since = cell.since; moment.half = cell.half; moment.shape = cell.shape; return moment }
 
@@ -56,7 +56,7 @@ export class Round {
   /** Lets the cell do it: its own ropes grow and snap until they have found every hook. */
   letItself() { this.alone = true; this.cell.wake(1400) }
   /** Switches the waiting off. */
-  skip() { if (this.phase !== 'catch') return; this.skipped = true; this.phase = 'split'; this.cell.letGo() }
+  skip() { if (this.phase !== 'catch') return; this.skipped = true; this.phase = 'split'; this.stopped = this.cell.time; this.cell.letGo() }
 
   step(dt: number) {
     const { cell } = this; let pace = PACE
@@ -64,7 +64,7 @@ export class Round {
     let left = dt * pace; while (left > 1e-4) { const d = Math.min(1, left); if (this.phase === 'catch') this.drift(d, 0.05); cell.step(d); left -= d }
     cell.hooks.forEach((h, i) => { const n = h.held[0] + h.held[1]; if (this.before[i] > 0 && n === 0 && this.phase === 'catch') this.tell('slip'); this.before[i] = n })
     for (const c of this.strays) { const ok = cell.settled(c) && cell.hooks[c * 2].tension > 0.05; if (ok && !this.was[c]) { this.was[c] = true; if (this.phase === 'catch') { this.tell('tight'); this.onPluck(c, true) } } else if (!cell.settled(c)) this.was[c] = false }
-    if (this.phase === 'catch' && this.left === 0 && this.strays.every(c => this.was[c])) this.phase = 'set', cell.waits = true, cell.tied = cell.time, cell.quiet()
+    if (this.phase === 'catch' && this.left === 0 && this.strays.every(c => this.was[c])) this.phase = 'set', this.stopped = cell.time, cell.waits = true, cell.tied = cell.time, cell.quiet()
     if (this.phase === 'set' && !Number.isNaN(cell.released)) this.phase = 'split'
     if (this.phase === 'split' && cell.since > 900) this.phase = 'done'
   }

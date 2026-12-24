@@ -47,7 +47,7 @@ describe('being the rope', () => {
   it('splits evenly once both sides are tied', () => {
     const r = new Round(life, 1, 3), c = r.strays[0]; run(r, 40, () => false); expect(r.phase).toBe('catch')
     r.tie(c * 2, 0); r.tie(c * 2 + 1, 1); run(r, 90, () => r.phase !== 'catch'); expect(r.phase).toBe('set'); run(r, 90, () => r.phase === 'done')
-    expect(r.phase).toBe('done'); expect(left(r.sides())).toBe(46); expect(r.skipped).toBe(false)
+    expect(r.phase).toBe('done'); expect(r.waited).toBeLessThan(r.cell.released - r.begun); expect(left(r.sides())).toBe(46); expect(r.skipped).toBe(false)
   })
   it('loses a rope that nothing pulls against', () => {
     const r = new Round(life, 1, 4), c = r.strays[0]; r.tie(c * 2, 0); r.tie(c * 2 + 1, 0); expect(r.news).toBe('same'); run(r, 60, () => r.news === 'slip'); expect(r.news).toBe('slip'); expect(r.phase).toBe('catch')

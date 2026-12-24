@@ -4,10 +4,10 @@
  */
 import * as T from 'three'
 import { lens, optics } from './glass'
-import { FULL, ropes, type Mitosis } from './mitosis'
+import { FULL, ropes } from './mitosis'
 
 /** Counted in three HeLa cells: 4,884, 8,047 and 5,904. */
-export const REAL_ROPES = 6000
+const REAL_ROPES = 6000
 const TIED = 92 * FULL, MINE = 8
 
 export class Strings {
@@ -89,4 +89,3 @@ void main() { if (vColour.a < .0004) discard; float d = eye(texelFetch(uSolid, i
   }
   dispose() { this.geometry.dispose(); this.look.dispose() }
 }
-export type { Mitosis }

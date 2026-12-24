@@ -3,7 +3,7 @@ import * as T from 'three'
 import { lens, optics } from './glass'
 
 /** Cells replaced in a person each day (Sender & Milo 2021). Numbers stay level, so about as many divisions finish. */
-export const PER_DAY = 0.33e12
+const PER_DAY = 0.33e12
 export const PER_SECOND = PER_DAY / 86400
 export class Sea {
   readonly mesh: T.Mesh; readonly count: number; private geometry = new T.InstancedBufferGeometry(); private look: T.ShaderMaterial
