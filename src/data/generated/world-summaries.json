@@ -208,25 +208,25 @@
     "poster": "/assets/posters/neural-playground.webp",
     "posterMobile": "/assets/posters/mobile/neural-playground.webp",
     "posterDesktop": "/assets/posters/desktop/neural-playground.webp",
-    "title": "神经网络如何从错误中学习",
-    "posterTitle": "神经网络怎样学会分类？",
-    "posterHook": "两种颜色的点混在一起，网络如何把它们分开？改变数据和学习速度，看边界怎样变化。",
-    "question": "神经网络是怎样从数据中学会分类的？",
-    "topicLabel": "深度学习",
+    "title": "机器怎么从错误里学会画画",
+    "posterTitle": "机器怎么学会画画？",
+    "posterHook": "一个只有 8,707 个数的小网络，从一团糊开始，十几秒学会画《戴珍珠耳环的少女》。就在你眼前学。",
+    "question": "一个什么都不会的网络，怎么靠犯错学会画画？",
+    "topicLabel": "人工智能",
     "translations": {
       "en": {
-        "title": "How a neural network learns from mistakes",
-        "posterTitle": "How does a neural network learn to classify?",
-        "posterHook": "Two colors of dots are mixed together. How can a network separate them? Change the data and learning rate to see the boundary respond.",
-        "question": "How do neural networks learn to classify from data?",
-        "topicLabel": "Deep learning"
+        "title": "How a machine learns to paint from its mistakes",
+        "posterTitle": "How does a machine learn to paint?",
+        "posterHook": "A tiny network of 8,707 numbers starts from a blur and learns to paint the Girl with a Pearl Earring in about a dozen seconds, right in front of you.",
+        "question": "How can a network that knows nothing learn to paint by making mistakes?",
+        "topicLabel": "artificial intelligence"
       }
     },
     "primaryCategoryId": "ai-learning",
     "renderer": "neural-playground",
-    "runtime": "diagram-2d",
-    "difficulty": "advanced",
-    "duration": 600,
+    "runtime": "particle-2d",
+    "difficulty": "intro",
+    "duration": 300,
     "evidence": "modeled",
     "accent": "#4dabf7",
     "posterPosition": "50% 50%"

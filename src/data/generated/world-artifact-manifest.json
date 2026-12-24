@@ -149,6 +149,35 @@
   ],
   "fallbackWorlds": [
     {
+      "id": "neural-playground",
+      "index": "08",
+      "poster": "/assets/posters/neural-playground.webp",
+      "posterMobile": "/assets/posters/mobile/neural-playground.webp",
+      "posterDesktop": "/assets/posters/desktop/neural-playground.webp",
+      "title": "机器怎么从错误里学会画画",
+      "posterTitle": "机器怎么学会画画？",
+      "posterHook": "一个只有 8,707 个数的小网络，从一团糊开始，十几秒学会画《戴珍珠耳环的少女》。就在你眼前学。",
+      "question": "一个什么都不会的网络，怎么靠犯错学会画画？",
+      "topicLabel": "人工智能",
+      "translations": {
+        "en": {
+          "title": "How a machine learns to paint from its mistakes",
+          "posterTitle": "How does a machine learn to paint?",
+          "posterHook": "A tiny network of 8,707 numbers starts from a blur and learns to paint the Girl with a Pearl Earring in about a dozen seconds, right in front of you.",
+          "question": "How can a network that knows nothing learn to paint by making mistakes?",
+          "topicLabel": "artificial intelligence"
+        }
+      },
+      "primaryCategoryId": "ai-learning",
+      "renderer": "neural-playground",
+      "runtime": "particle-2d",
+      "difficulty": "intro",
+      "duration": 300,
+      "evidence": "modeled",
+      "accent": "#4dabf7",
+      "posterPosition": "50% 50%"
+    },
+    {
       "id": "cow-anatomy",
       "index": "02",
       "poster": "/assets/posters/cow-anatomy.webp",
@@ -175,35 +204,6 @@
       "duration": 180,
       "evidence": "compiled",
       "accent": "#cf4b40",
-      "posterPosition": "50% 50%"
-    },
-    {
-      "id": "mandelbrot-zoom",
-      "index": "14",
-      "poster": "/assets/posters/mandelbrot-zoom.webp",
-      "posterMobile": "/assets/posters/mobile/mandelbrot-zoom.webp",
-      "posterDesktop": "/assets/posters/desktop/mandelbrot-zoom.webp",
-      "title": "曼德勃罗集边界的无限细节",
-      "posterTitle": "分形里，还有分形",
-      "posterHook": "沿着黑色与彩色的交界靠近，细小的卷须会展开成另一片山谷。",
-      "question": "为什么一个公式的边界，越放大越看不完？",
-      "topicLabel": "分形",
-      "translations": {
-        "en": {
-          "title": "Infinite detail along the Mandelbrot set boundary",
-          "posterTitle": "Fractals within fractals",
-          "posterHook": "Follow the edge between black and color. Tiny tendrils unfold into whole new valleys.",
-          "question": "Why does one formula’s boundary never run out as you zoom?",
-          "topicLabel": "Fractals"
-        }
-      },
-      "primaryCategoryId": "fractals-chaos",
-      "renderer": "mandelbrot-zoom",
-      "runtime": "diagram-2d",
-      "difficulty": "standard",
-      "duration": 420,
-      "evidence": "modeled",
-      "accent": "#a9d6cd",
       "posterPosition": "50% 50%"
     }
   ]

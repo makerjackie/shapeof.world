@@ -40,7 +40,7 @@ English pages add /en before the path, for example /en/tiangong. Pages may be qu
 - [分形里，还有分形 / Fractals within fractals](https://shapeof.world/mandelbrot-zoom): Follow the edge between black and color. Tiny tendrils unfold into whole new valleys.
 - [太阳系有多空？ / How empty is the solar system?](https://shapeof.world/moon-pixel): Ride a beam of light from the Sun. Earth is 8 minutes 19 seconds away.
 - [去月球，一路扔 / To the Moon, piece by piece](https://shapeof.world/moon-voyage): Ride Apollo 11 from ignition to touchdown. The last few hundred metres are yours to fly.
-- [神经网络怎样学会分类？ / How does a neural network learn to classify?](https://shapeof.world/neural-playground): Two colors of dots are mixed together. How can a network separate them? Change the data and learning rate to see the boundary respond.
+- [机器怎么学会画画？ / How does a machine learn to paint?](https://shapeof.world/neural-playground): A tiny network of 8,707 numbers starts from a blur and learns to paint the Girl with a Pearl Earring in about a dozen seconds, right in front of you.
 - [没有青藏高原，江南会不会变成沙漠？ / Without Tibet, would Jiangnan be a desert?](https://shapeof.world/no-tibet): Press the Tibetan Plateau down and watch the monsoon and its rain change.
 - [元素周期表 / Periodic table](https://shapeof.world/periodic-table): Lift an exhibit. Discover a transformation.
 - [一部手机的元素来自许多国家 / The elements in one phone come from many countries](https://shapeof.world/phone-elements): Strip it down and 53 metals are left. Cobalt is 76% one country, gallium 98% another—supply-chain risk you can draw on a map.

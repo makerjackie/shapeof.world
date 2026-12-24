@@ -343,19 +343,6 @@ describe('Freebar', () => {
     expect(rainbow).not.toContain('<FreebarTabs')
   })
 
-  it('keeps neural tools centered and restores real phone swipe rails', () => {
-    const source = worldSource('NeuralPlayground')
-    const css = worldCss('NeuralPlayground')
-
-    expect(source).toContain('primaryControlBudget={2}')
-    expect(source).toContain('secondaryDefault="closed"')
-    expect(source).toContain('<FreebarTabs')
-    expect(css).toMatch(/\.neural-freebar-shell \.experience-freebar-primary\s*\{[^}]*justify-content:\s*center;/s)
-    expect(css).toMatch(
-      /\.neural-freebar-shell \.experience-freebar-secondary \.neural-chip-rail,[\s\S]*?overflow-x:\s*auto\s*!important;[\s\S]*?touch-action:\s*pan-x;/s,
-    )
-  })
-
   it('keeps independent phone secondary chip rails swipeable', () => {
     const rails = [
       ['Rainbow', 'styles/Rainbow.css', 'rb-chip-rail'],

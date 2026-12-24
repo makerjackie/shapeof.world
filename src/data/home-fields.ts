@@ -29,7 +29,7 @@ export const homeFields: readonly HomeField[] = [
   },
   {
     id: 'matter', categoryId: 'chem-materials', title: { zh: '机器与物质', en: 'Machines & matter' },
-    worldIds: ['euv-lithography', 'watch-movement', 'cnn-vision', 'campfire', 'periodic-table'],
+    worldIds: ['euv-lithography', 'watch-movement', 'neural-playground', 'campfire', 'periodic-table'],
   },
   {
     id: 'math', categoryId: 'math-signals', title: { zh: '数学', en: 'Mathematics' },

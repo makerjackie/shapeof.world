@@ -1,1 +1,1 @@
-export { NeuralPlayground, NeuralPlayground as worldRenderer } from './NeuralPlayground'
+export { NeuralPlayground as worldRenderer } from './NeuralPlayground'
