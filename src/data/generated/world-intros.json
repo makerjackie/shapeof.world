@@ -3,44 +3,120 @@
   "worlds": {
     "cnn-vision": {
       "question": {
-        "zh": "卷积神经网络是怎样从笔画像认出数字的？",
-        "en": "How does a convolutional network turn pen strokes into a digit?"
+        "zh": "机器不认识字，它怎么认出你写的 3？",
+        "en": "A machine cannot read. So how does it know you wrote a 3?"
       },
       "hook": {
-        "zh": "画一个数字，或点示例。输入层亮起像素，卷积摸边缘，池化压缩，最后 Softmax 给 0–9 投票。",
-        "en": "Draw a digit or tap a sample. The input lights pixels, conv finds edges, pooling compresses, Softmax votes 0–9."
+        "zh": "在板上写一个数字，边写边看它怎么猜。给 3 补上两笔，看票怎么跑到 8。写个字母，或者画只猫，它照样一本正经地说是某个数字。再一层层拆开，看它在找什么；最后从头看它学一遍，从瞎猜到认对。",
+        "en": "Write a digit on the board and watch the guess change with every stroke. Add two strokes to a 3 and see the votes move to 8. Write a letter or draw a cat, and it will calmly tell you which digit it is. Take the network apart layer by layer, then watch it learn from scratch, from blind guesses to nearly no mistakes."
       },
       "payoff": {
-        "zh": "这是教育用的 LeNet 风格 MNIST 网络（约六千参数）：卷积提取局部特征，池化缩小图，全连接层做分类——现代视觉模型更深，但流水线思想一脉相承。",
-        "en": "An educational LeNet-style MNIST net (~6k params): convolution extracts local features, pooling shrinks maps, a dense layer classifies—modern vision models go deeper, but share this pipeline idea."
+        "zh": "机器不认识字。它先找边，再把边拼成弯和角，最后给十个数字投票，票数最高的当选。它只有十个答案，没有「不认识」这一项，所以看到字母和猫，它也会挑一个数字。",
+        "en": "The machine cannot read. It finds edges, joins them into bends and corners, and takes a vote among ten digits. It has ten answers and “I don’t know” is not one of them, so letters and cats get a digit too."
       },
       "topicLabel": {
-        "zh": "深度学习",
-        "en": "deep learning"
+        "zh": "人工智能",
+        "en": "artificial intelligence"
       },
       "evidence": "modeled",
-      "fieldNotes": [],
+      "fieldNotes": [
+        {
+          "label": {
+            "zh": "哪些是真的，哪些是示意",
+            "en": "What is real, what is illustrative"
+          },
+          "body": {
+            "zh": "网络是我们自己训练的，只有 9440 个数，就在你的浏览器里算。每根针的高低都是真实数值，不同的板之间不能比高矮。小窗口一格一格走，是为了看清楚放慢的，真的程序一下就算完整张纸。第一层的颜色表示边的朝向，后面几层的颜色只用来区分。板上和卡片上的字都是我们自己写的。",
+            "en": "We trained the network ourselves. It has only 9,440 numbers and runs in your browser. The height of every pin is a real value, though heights on different squares cannot be compared. The window moves cell by cell so that you can follow it; the real program handles the whole sheet at once. Colours in the first layer show which way an edge faces, and in later layers they only tell squares apart. We drew every digit on the board and the cards."
+          }
+        },
+        {
+          "label": {
+            "zh": "它真的在找边和弯吗",
+            "en": "Is it really looking for edges and bends?"
+          },
+          "body": {
+            "zh": "第一层是：九种花纹都挑方向。第二层多半是：我们拿直线、弯、拐角、线头和交叉去试，16 种里有 11 种，碰到后面这些比碰到直线至少强两成。第三层就说不清了，它一眼看到大半个字，要什么很难用一句话讲明白。常听说的「一层层找边、找角、找形状」来自大得多的照片识别网络。",
+            "en": "In the first layer, yes: all nine patterns care about direction. In the second, mostly: we tried straight lines, bends, corners, loose ends and crossings, and 11 of 16 patterns react at least a fifth more strongly to something other than a straight line. In the third it is hard to say, because each cell sees most of the digit. The familiar story of edges, then corners, then shapes comes from far larger networks trained on photographs."
+          }
+        },
+        {
+          "label": {
+            "zh": "它为什么不会说「不认识」",
+            "en": "Why it never says “I don’t know”"
+          },
+          "body": {
+            "zh": "它最后只做一件事：把十个数字的得分换成百分比，加起来一定是 100%。我们用七种手写风格的字体画了 22 个大写字母，共 154 张，六成的图它都有九成以上的把握说是某个数字。这个把握只是在十个答案里比出来的，不等于它真的看懂了。大得多的网络也有这个毛病。",
+            "en": "Its last step turns ten scores into shares that must add up to 100%. We drew 22 capital letters in seven handwriting-like fonts, 154 pictures in all, and in about six out of ten it was over 90% sure of some digit. That confidence only compares the ten answers with each other. It does not mean the machine understood anything. Much larger networks share this flaw."
+          }
+        },
+        {
+          "label": {
+            "zh": "它是怎么学会的",
+            "en": "How it learned"
+          },
+          "body": {
+            "zh": "每看 64 张字，先算出错了多少，再倒着推：这 9440 个数，每一个往哪边动一点，错会少一点。然后都动一点点。动得太大会来回乱跳，动得太小又学得太慢。六万张字看了二十四遍，另外一万张没见过的，认对 99.2%。六万张全考，认对 99.1%。",
+            "en": "After every 64 digits it measures how wrong it was, then works backwards: which way should each of the 9,440 numbers move to be a little less wrong? Then all of them move a tiny bit. Steps that are too big make it jump around, and steps that are too small take forever. After seeing 60,000 digits 24 times, it gets 99.2% of 10,000 unseen ones right, and 99.1% of a larger set of 60,000."
+          }
+        },
+        {
+          "label": {
+            "zh": "课堂讨论",
+            "en": "For the classroom"
+          },
+          "body": {
+            "zh": "1. 从 3 改到 8，补到哪一笔它才改口？ 2. 怎样写一个 7，能让它认成 1？ 3. 如果想让它会说「不认识」，你会怎么改？",
+            "en": "1. As you turn a 3 into an 8, at which stroke does it change its mind? 2. How would you write a 7 so that it reads a 1? 3. How would you change it so that it can say “I don’t know”?"
+          }
+        }
+      ],
       "sources": [
         {
           "label": {
-            "zh": "cnn-3d-visualization（Purna94 · MIT）",
-            "en": "cnn-3d-visualization (Purna94 · MIT)"
+            "zh": "Yadav、Bottou（2019）— 找回丢失的 MNIST 数字（QMNIST）",
+            "en": "Yadav & Bottou (2019) — Cold Case: The Lost MNIST Digits (QMNIST)"
+          },
+          "url": "https://arxiv.org/abs/1905.10498",
+          "note": {
+            "zh": "训练和考试用的手写数字。",
+            "en": "The handwritten digits used for training and testing."
+          }
+        },
+        {
+          "label": {
+            "zh": "LeCun 等（1998）— 用卷积网络读手写字",
+            "en": "LeCun et al. (1998) — Gradient-based learning applied to document recognition"
+          },
+          "url": "https://doi.org/10.1109/5.726791"
+        },
+        {
+          "label": {
+            "zh": "Zeiler、Fergus（2014）— 卷积网络每一层在看什么",
+            "en": "Zeiler & Fergus (2014) — Visualizing and understanding convolutional networks"
+          },
+          "url": "https://arxiv.org/abs/1311.2901"
+        },
+        {
+          "label": {
+            "zh": "Nguyen 等（2015）— 看不懂的图，它也敢打包票",
+            "en": "Nguyen et al. (2015) — Deep neural networks are easily fooled"
+          },
+          "url": "https://arxiv.org/abs/1412.1897"
+        },
+        {
+          "label": {
+            "zh": "NIST Special Database 19 — 手写表格原始扫描",
+            "en": "NIST Special Database 19 — The original scans of handwritten forms"
+          },
+          "url": "https://www.nist.gov/srd/nist-special-database-19"
+        },
+        {
+          "label": {
+            "zh": "cnn-3d-visualization（Purna94 · MIT）— 这个世界最早的版本",
+            "en": "cnn-3d-visualization (Purna94 · MIT) — The first version of this world"
           },
           "url": "https://github.com/Purna94/cnn-3d-visualization"
-        },
-        {
-          "label": {
-            "zh": "3D 神经网络可视化灵感（aharley/nn_vis）",
-            "en": "3D neural-net visualization inspiration (aharley/nn_vis)"
-          },
-          "url": "https://github.com/aharley/nn_vis"
-        },
-        {
-          "label": {
-            "zh": "MNIST 手写数字数据集",
-            "en": "MNIST handwritten digits dataset"
-          },
-          "url": "https://yann.lecun.com/exdb/mnist/"
         }
       ],
       "provenance": {
