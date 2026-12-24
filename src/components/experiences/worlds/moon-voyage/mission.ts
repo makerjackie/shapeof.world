@@ -18,7 +18,17 @@ export const weights = {
   s1: { all: 5023648 * LB, fuel: (3305786 + 1424889) * LB }, ring: { all: 11477 * LB, fuel: 0 }, s2: { all: 1058140 * LB, fuel: (819050 + 158116) * LB }, cone: { all: 8076 * LB, fuel: 0 }, s3: { all: 262613 * LB, fuel: (192497 + 43608) * LB },
   unit: { all: 4275 * LB, fuel: 0 }, shroud: { all: 3951 * LB, fuel: 0 }, lm: { all: 33278 * LB, fuel: (18184 + 5238) * LB }, sm: { all: (63507 - 12250) * LB, fuel: 40803 * LB }, cm: { all: 12250 * LB, fuel: 0 }, les: { all: 8910 * LB, fuel: 0 },
 } as const
+/** What the big tanks held, in kilograms: kerosene, liquid oxygen, liquid hydrogen. */
+export const tanks = { s1: [1424889 * LB, 3305786 * LB, 0], s2: [0, 819050 * LB, 158116 * LB], s3: [0, 192497 * LB, 43608 * LB] } as const
 export const TOTAL = 6477875 * LB
+export const FUEL = Object.values(weights).reduce((sum, w) => sum + w.fuel, 0)
+type Weight = { all: number; fuel: number; left: number }
+const heap = (...ids: (keyof typeof weights)[]) => ({ all: ids.reduce((s, i) => s + weights[i].all, 0), fuel: ids.reduce((s, i) => s + weights[i].fuel, 0) })
+/** The rocket in the six pieces it came apart in, from the bottom up, and what was left once each was gone. The escape tower goes with the second stage. */
+export const pieceMass = (() => {
+  const list = { s1: heap('s1', 'ring'), s2: heap('s2', 'cone', 'les'), s3: heap('s3', 'unit', 'shroud'), lm: heap('lm'), sm: heap('sm'), cm: heap('cm') } as const; let left = TOTAL
+  return Object.fromEntries(Object.entries(list).map(([id, w]) => [id, { ...w, left: (left -= w.all) }])) as Record<keyof typeof list, Weight>
+})()
 /** The command module when it hit the sea. */
 export const HOME = 10873 * LB
 
@@ -45,8 +55,11 @@ export const chapters: readonly { id: ChapterId; seconds: number; clock: readonl
   { id: 'tli', seconds: 24, clock: [[0, h(2, 45)], [12, h(2, 50, 40)], [12.01, h(3, 15, 0)], [24, h(3, 24, 0)]] },
   { id: 'coast', seconds: 17, clock: [[0, h(4, 40)], [4, h(9)], [17, h(71)]] },
   { id: 'moon', seconds: 28, clock: [[0, h(71, 20)], [8, h(73, 10)], [8.01, h(75, 50)], [17, h(75, 55, 30)], [17.01, h(76, 18)], [28, h(76, 22)]] },
-  { id: 'land', seconds: 34, clock: [[0, h(102, 33, 5)], [8, h(102, 39, 31)], [8.01, h(102, 41, 32)], [16, h(102, 43, 1)], [16.01, h(102, 45, 4)], [28, LANDED], [34, h(102, 46)]] },
+  // From the sixteenth second on, the clock keeps step with the recording in landing.mp3, where some silences are shortened.
+  { id: 'land', seconds: 63, clock: [[0, h(102, 33, 5)], [8, h(102, 39, 31)], [8.01, h(102, 41, 32)], [16, h(102, 43, 1)], [16.01, h(102, 45, 1.4)], [16.6, h(102, 45, 2)], [22.9, h(102, 45, 10)], [32.3, h(102, 45, 17)], [35.7, h(102, 45, 25)], [37.7, h(102, 45, 27)], [45.5, LANDED], [46.5, h(102, 45, 44)], [47.9, h(102, 45, 57)], [51.6, h(102, 45, 58)], [54.1, h(102, 46, 2)], [54.6, h(102, 46, 6)], [61.1, h(102, 46, 13)], [63, h(102, 46, 15)]] },
 ]
+/** Second of the chapter at which each recording begins. */
+export const recordings = { pad: { clip: 'launch', from: 0.45, long: 24.8 }, land: { clip: 'landing', from: 16.01, long: 45.1 } } as const
 export const rideSeconds = chapters.reduce((sum, c) => sum + c.seconds, 0)
 /** Splits the place on the timeline (0 to 1) into a chapter and the seconds into it. */
 export function chapterAt(ride: number) { let left = Math.min(1, Math.max(0, ride)) * rideSeconds; for (const c of chapters) { if (left < c.seconds || c === chapters[chapters.length - 1]) return { chapter: c, seconds: Math.min(left, c.seconds) }; left -= c.seconds } return { chapter: chapters[0], seconds: 0 } }
@@ -57,6 +70,6 @@ export const clockAt = (ride: number) => { const { chapter, seconds } = chapterA
 export function flightAt(get: number) {
   if (get < h(2, 50, 13)) return { earth: read(climb, get), moon: moonAt(get).length() - MOON, speed: get < 0 ? 0 : read(climb, get, 2) }
   if (get <= h(75, 49, 50)) { const p = shipAt(get), e = 1; return { earth: p.length() - EARTH, moon: p.distanceTo(moonAt(get)) - MOON, speed: shipAt(get + e).distanceTo(shipAt(get - e)) / (2 * e) } }
-  if (get >= h(102, 33, 5)) return { earth: moonAt(get).length() - EARTH, moon: read(descent, get) / 1000, speed: Math.hypot(read(descent, get, 2), read(descent, get, 3)) / 1000 }
+  if (get >= h(102, 33, 5)) return { earth: moonAt(get).length() - EARTH, moon: read(descent, get) / 1000, speed: get >= LANDED ? 0 : Math.hypot(read(descent, get, 2), read(descent, get, 3)) / 1000 }
   return { earth: moonAt(get).length() - EARTH, moon: get < h(76) ? 160 : 170, speed: get < h(75, 55, 48) ? 2.51 - (0.84 * (get - h(75, 49, 50))) / 358 : 1.62 }
 }

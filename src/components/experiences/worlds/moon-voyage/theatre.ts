@@ -3,14 +3,15 @@ import * as T from 'three'
 import { film } from '~/components/experiences/world-kit/film'
 import { still, Store, type Act, type Files, type Hand, type Moment, type Tools } from './act'
 import { BurnAct, CoastAct, OrbitAct, PadAct, StageAct } from './acts-earth'
-import { MoonAct, SiteAct } from './acts-moon'
+import { LEFT, MoonAct, SiteAct } from './acts-moon'
+import { PartsAct, stopAt } from './acts-parts'
 import { handover, type Flight } from './lander'
-import { clamp, mix } from './math'
+import { clamp, mix, RAD } from './math'
 import { chapterAt, chapters, clockAt, h, LANDED, rideSeconds, type ChapterId } from './mission'
 import { newBodies, PICTURES, Planets } from './planets'
 import { Stage } from './stage'
 
-export type ModeId = 'ride' | 'fly' | 'apart' | 'far'
+export type ModeId = 'ride' | 'fly' | 'apart'
 export type Live = {
   mode: ModeId
   /** The first picture, before the visitor sets off. */
@@ -19,14 +20,14 @@ export type Live = {
   ride: number
   /** Which part comes off next, 0 to 1. */
   strip: number
-  /** Place on the way from the Earth to the Moon, 0 to 1. */
-  way: number
   hand: Hand
   playing: boolean
   still: boolean
   flight: Flight | null
+  /** The visitor has taken the controls. */
+  flying: boolean
 }
-type Scene = 'open' | ChapterId | 'fly' | 'apart' | 'far'
+type Scene = 'open' | ChapterId | 'fly' | 'apart'
 
 /** Eagle alone, twenty minutes before the landing, with the Earth above the edge of the Moon. */
 class OpenAct implements Act {
@@ -71,13 +72,15 @@ export class Theatre {
   /** The scene on show has everything it needs. */
   get ready() { const s = this.now(); return this.act(s).ready }
   get site() { return this.act('fly') as SiteAct }
+  /** What the visitor's hands do in the cabin: stick to the right, stick forward, engine. Follows the way the eye looks. */
+  steer(right: number, ahead: number, burn: boolean) { const a = this.live.hand.yaw * RAD - LEFT, p = this.site.pilot, x = -ahead, z = -right; p.x = x * Math.cos(a) + z * Math.sin(a); p.z = z * Math.cos(a) - x * Math.sin(a); p.burn = burn }
 
   private now(): Scene { const l = this.live; return l.mode === 'ride' ? (l.open ? 'open' : chapterAt(l.ride).chapter.id) : l.mode }
   /** Scenes are built the first time they are needed. */
   private act(s: Scene): Act {
     const own = this.acts.get(s); if (own) return own
     const t = this.tools, share = <V extends Act>(key: Scene, make: () => V) => { let a = this.acts.get(key); if (!a) { a = make(); this.acts.set(key, a) } return a as V }
-    const made: Act = s === 'open' ? new OpenAct(share('moon', () => new MoonAct(t))) : s === 'pad' ? new PadAct(t) : s === 'stage' ? new StageAct(t) : s === 'orbit' ? new OrbitAct(t) : s === 'tli' ? new BurnAct(t) : s === 'coast' ? new CoastAct(t) : s === 'moon' ? new MoonAct(t) : share('land', () => new SiteAct(t))
+    const made: Act = s === 'open' ? new OpenAct(share('moon', () => new MoonAct(t))) : s === 'pad' ? new PadAct(t) : s === 'stage' ? new StageAct(t) : s === 'orbit' ? new OrbitAct(t) : s === 'tli' ? new BurnAct(t) : s === 'coast' ? new CoastAct(t) : s === 'moon' ? new MoonAct(t) : s === 'apart' ? new PartsAct(t) : share('land', () => new SiteAct(t))
     this.acts.set(s, made); return made
   }
 
@@ -100,7 +103,8 @@ export class Theatre {
     if (!l.still) this.alive += delta
     if (!act.ready) { this.waiting += delta; stage.fade = 0; stage.begin(); stage.show(); return }
     this.waiting = 0; stage.fade = Math.min(1, stage.fade + delta / 0.6)
-    const site = s === 'fly' || s === 'land' ? this.site : null; if (site) { if (s === 'fly' && !l.flight) l.flight = handover(); const f = s === 'fly' ? l.flight : null; if (site.flight !== f) site.restart(f); if (f) site.step(delta) }
+    const site = s === 'fly' || s === 'land' ? this.site : null; if (site) { if (s === 'fly' && !l.flight) l.flight = handover(); const f = s === 'fly' ? l.flight : null; if (site.flight !== f) site.restart(f); if (f && l.flying) site.step(delta) }
+    if (act instanceof PartsAct) act.stop = stopAt(l.strip)
     const at = s === 'open' || l.mode !== 'ride' ? 0 : chapterAt(l.ride).seconds, get = s === 'open' ? h(102, 17, 30) : l.mode === 'ride' ? clockAt(l.ride) : LANDED
     stage.begin()
     act.frame({ at, get, delta, alive: this.alive, hand: l.hand, narrow: this.narrow, aspect: this.wide / this.tall, calm: l.still, placed: near => film({ camera: near.camera, near, live: l, at, get, stage, bodies: this.tools.bodies, delta }) })

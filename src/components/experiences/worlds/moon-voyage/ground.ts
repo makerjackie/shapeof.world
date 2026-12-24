@@ -90,7 +90,7 @@ void main() {
     vec2 out_ = vAt.xz - uDust.xy; float r = length(out_), way = atan(out_.y, out_.x), t = uTime;
     float streak = wavy(vec2(way * 14., r * .05 - t * 2.4)) * .5 + wavy(vec2(way * 37. + 3., r * .11 - t * 3.6)) * .32 + wavy(vec2(way * 90., r * .3 - t * 6.)) * .18;
     float thick = uDust.w * smoothstep(.8, 5., r) * exp(-r / uDust.z) * smoothstep(.22, .75, streak + .12);
-    c = mix(c, vec3(.25, .24, .225) * (.45 + .8 * phase * phase + .35 * uSun.y) , clamp(thick * 1.25, 0., .93));
+    c = mix(c, vec3(.30, .29, .27) * (.5 + .7 * phase * phase + .35 * uSun.y) * (.2 + .8 * lit), clamp(thick * 1.25, 0., .93));
   }
   float edge = 1.; if (uEdge > 0.) { vec2 e = min(vUv, 1. - vUv) / uEdge; edge = smoothstep(0., 1., min(e.x, e.y)); }
   gl_FragColor = vec4(c * uGain * edge, edge);

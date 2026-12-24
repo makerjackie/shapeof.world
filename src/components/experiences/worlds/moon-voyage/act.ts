@@ -85,14 +85,14 @@ export class Near {
   /** The camera at `from` looking at `to`; the visitor's hand turns it around `to`. */
   aim(from: T.Vector3, to: T.Vector3, up: T.Vector3, fov: number, m: Moment, free = 1) {
     const c = this.camera, out = from.clone().sub(to), y = up.clone().normalize(), yaw = m.hand.yaw * RAD * free, side = out.clone().cross(y).normalize(), now = Math.asin(clamp(out.clone().normalize().dot(y), -1, 1)), pitch = clamp(now + m.hand.pitch * RAD * free, Math.min(now, -1.35), Math.max(now, 1.35)) - now
-    out.applyAxisAngle(side, -pitch).applyAxisAngle(y, yaw).divideScalar(m.hand.zoom); c.position.copy(to).add(out); c.up.copy(y); c.lookAt(to); c.fov = m.narrow ? tall(fov, m.aspect) : fov; c.aspect = m.aspect; this.lens(); m.placed?.(this)
+    out.applyAxisAngle(side, -pitch).applyAxisAngle(y, yaw).divideScalar(m.hand.zoom); c.position.copy(to).add(out); c.up.copy(y); c.lookAt(to); c.fov = m.narrow ? upright(fov, m.aspect) : fov; c.aspect = m.aspect; this.lens(); m.placed?.(this)
   }
   /** Moves the middle of the picture, to leave room for the words. */
   lens() { const c = this.camera; c.updateProjectionMatrix(); c.projectionMatrix.elements[8] = -this.shift.x; c.projectionMatrix.elements[9] = -this.shift.y; c.projectionMatrixInverse.copy(c.projectionMatrix).invert(); c.updateMatrixWorld() }
   draw(stage: Stage) { const { gl } = stage; gl.clearDepth(); gl.render(this.scene, this.camera) }
 }
 /** On an upright screen the picture is narrower, so it takes in more from top to bottom. */
-const tall = (fov: number, aspect: number) => 2 * Math.atan(Math.tan((fov * RAD) / 2) * clamp(1.28 / Math.sqrt(aspect + 0.15), 1, 1.9)) / RAD
+export const upright = (fov: number, aspect: number) => 2 * Math.atan(Math.tan((fov * RAD) / 2) * clamp(1.28 / Math.sqrt(aspect + 0.15), 1, 1.9)) / RAD
 
 /** Points a body's own +y one way and turns its +z toward another. */
 export function pose(o: T.Object3D, ahead: T.Vector3, side: T.Vector3) { const y = ahead.clone().normalize(), z = side.clone().addScaledVector(y, -side.dot(y)).normalize(), x = y.clone().cross(z); o.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(x, y, z)) }

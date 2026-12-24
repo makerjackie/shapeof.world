@@ -1,47 +1,85 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { ArrowClockwise, Crosshair, Path, RocketLaunch, Stack } from '@phosphor-icons/react'
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
+import { ArrowClockwise, ArrowCounterClockwise, Crosshair, Eye, RocketLaunch, Stack } from '@phosphor-icons/react'
 import type { ExperienceControls } from '~/components/ExperienceShell'
 import { useArrivedFromShare, useIncomingShareState, useShareableState, useShareCapture } from '~/components/experiences/useShareableState'
 import { Action, Hint, ModeBar, Tabs, Tool, Tools, Transport, WorldStage, WorldTitle } from '~/components/experiences/world-kit'
 import { useI18n } from '~/i18n'
 import { useExperienceI18n } from '~/i18n/experience'
 import { readBoolean, readNumber, readOption } from '~/lib/share-state'
+import { getSiteBgmController, useSiteBgm } from '~/lib/site-bgm'
+import { soundtrackSrcForWorld } from '~/lib/world-music'
 import { useWorldReducedMotion, worldPrefersReducedMotion } from '~/lib/world-motion'
+import { pieces, stopAt, STOPS, type PieceId } from './acts-parts'
 import eagle from './art/eagle.bin?url'
+import landing from './art/landing.mp3?url'
+import launch from './art/launch.mp3?url'
 import near from './art/near.bin?url'
 import plain from './art/plain.bin?url'
 import site from './art/site.bin?url'
-import { chapterAt, clockAt, flightAt, massAt, startOf } from './mission'
+import { hoverLeft, limits } from './lander'
+import { ease } from './math'
+import { chapterAt, clockAt, flightAt, FUEL, HOME, massAt, pieceMass, recordings, startOf, tanks, TOTAL } from './mission'
+import { VoyageSound } from './sound'
 import { still, Theatre, type Live, type ModeId } from './theatre'
-import { chapterIds, rideWords } from './words'
+import { calls, chapterIds, crashWords, partWords, rideWords, speakers, type Call } from './words'
 import './styles/MoonVoyage.css'
 
-const MODES = ['ride', 'fly', 'apart', 'far'] as const
-type Fact = [name: string, value: string | number, unit: string]
+const MODES = ['ride', 'fly', 'apart'] as const
+type Fact = [name: string, value: string | number, unit: string, state?: 'bad' | 'good']
+/** What the two hands hold: the stick from −1 to 1, and the engine button. */
+type Hands = { right: number; ahead: number; burn: boolean; keys: Set<string> }
+/** Second of the landing chapter where “Contact light” is said; a good landing by hand gets the same words. */
+const TOUCH = 45.4
 
 export function MoonVoyage({ controls }: { controls: ExperienceControls }) {
   const tx = useExperienceI18n(), english = useI18n().locale === 'en', incoming = useIncomingShareState(), arrived = useArrivedFromShare(), calm = useWorldReducedMotion()
   const live = useRef<Live>(null as unknown as Live)
   if (!live.current) {
     const quiet = worldPrefersReducedMotion(), mode = readOption(incoming, 'mode', MODES, 'ride'), ride = readNumber(incoming, 'ride', 0, { min: 0, max: 1 })
-    live.current = { mode, open: mode === 'ride' && !ride && !readBoolean(incoming, 'go', false), ride, strip: readNumber(incoming, 'strip', 0, { min: 0, max: 1 }), way: readNumber(incoming, 'way', 0, { min: 0, max: 1 }), hand: still(), playing: !quiet && !arrived, still: quiet, flight: null }
+    live.current = { mode, open: mode === 'ride' && !ride && !readBoolean(incoming, 'go', false), ride, strip: readNumber(incoming, 'strip', 0, { min: 0, max: 1 }), hand: still(), playing: !quiet && !arrived, still: quiet, flight: null, flying: false }
   }
   const [ui, show] = useState<Live>(() => ({ ...live.current }))
   const change = useCallback((patch: Partial<Live>) => { Object.assign(live.current, patch); show({ ...live.current }) }, [])
   useEffect(() => { live.current.still = calm }, [calm])
   const round = (v: number, k = 1000) => Math.round(v * k) / k
-  useShareableState({ state: { mode: ui.mode, ...(ui.mode === 'ride' ? (ui.open ? {} : { ride: round(ui.ride), go: true }) : ui.mode === 'apart' ? { strip: round(ui.strip) } : ui.mode === 'far' ? { way: round(ui.way) } : {}) } })
+  useShareableState({ state: { mode: ui.mode, ...(ui.mode === 'ride' ? (ui.open ? {} : { ride: round(ui.ride), go: true }) : ui.mode === 'apart' ? { strip: round(ui.strip) } : {}) } })
 
   const host = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), theatre = useRef<Theatre | null>(null)
   const [broken, setBroken] = useState(false)
   useShareCapture(useCallback(() => theatre.current?.snapshot() ?? null, []))
 
-  const told = useRef(0)
+  // The recordings and the engines take the place of the site's music; in between, where space is silent, the music plays.
+  const { muted } = useSiteBgm(), sound = useRef<VoyageSound | null>(null), quiet = useRef(muted), own = useRef(false)
+  const loud = !ui.open && (ui.mode === 'fly' || (ui.mode === 'ride' && ['pad', 'land'].includes(chapterAt(ui.ride).chapter.id)))
+  useEffect(() => { quiet.current = muted; if (muted) sound.current?.mute(); else sound.current?.start() }, [muted])
+  useEffect(() => {
+    const music = getSiteBgmController(), hush = () => { if (own.current && music.isActive()) music.yieldPlayback() }
+    own.current = loud; hush(); if (!loud && !music.isActive()) music.requestPlay(soundtrackSrcForWorld('moon-voyage')); return music.subscribe(hush)
+  }, [loud])
+  useEffect(() => {
+    const player = sound.current = new VoyageSound({ launch, landing }), wake = () => { if (!quiet.current) player.start() }
+    window.addEventListener('pointerup', wake); window.addEventListener('keydown', wake)
+    return () => { window.removeEventListener('pointerup', wake); window.removeEventListener('keydown', wake); player.dispose(); sound.current = null; own.current = false }
+  }, [])
+
+  const hands = useRef<Hands>({ right: 0, ahead: 0, burn: false, keys: new Set() }), told = useRef(0), reply = useRef(-1)
   const tick = useCallback((delta: number) => {
-    const l = live.current, t = theatre.current
-    if (l.playing && !l.still && l.mode === 'ride' && !l.open) { l.ride = Math.min(1, l.ride + delta / (t?.rideSeconds ?? 160)); if (l.ride >= 1) l.playing = false }
+    const l = live.current, t = theatre.current, s = sound.current
+    if (l.playing && !l.still) {
+      if (l.mode === 'ride' && !l.open) { l.ride = Math.min(1, l.ride + delta / (t?.rideSeconds ?? 190)); if (l.ride >= 1) l.playing = false }
+      if (l.mode === 'apart') { l.strip = Math.min(1, l.strip + delta / 46); if (l.strip >= 1) l.playing = false }
+    }
+    if (l.mode === 'fly' && t && l.flight) {
+      const h = hands.current, k = h.keys, on = (...names: string[]) => names.some(n => k.has(n)) ? 1 : 0, right = h.right + on('ArrowRight', 'KeyD') - on('ArrowLeft', 'KeyA'), ahead = h.ahead + on('ArrowUp', 'KeyW') - on('ArrowDown', 'KeyS'), burn = h.burn || !!on('Space', 'ShiftLeft', 'ShiftRight')
+      t.steer(right, ahead, burn); if (!l.flying && l.flight.state === 'flying' && (right || ahead || burn)) { l.flying = true; show({ ...l }) }
+      if (l.flight.state === 'flying') reply.current = -1; else if (l.flight.state === 'down') { if (reply.current < 0) { s?.beep(); reply.current = 0 } else reply.current += delta }
+      s?.update({ clip: 'landing', at: reply.current > 0.5 ? TOUCH - recordings.land.from + reply.current - 0.5 : -1, running: reply.current < 9.6, roar: 0, hum: l.flying ? l.flight.thrust * 1.6 : 0 })
+    } else {
+      const { chapter, seconds } = chapterAt(l.ride), tape = l.mode === 'ride' && !l.open && (chapter.id === 'pad' || chapter.id === 'land') ? recordings[chapter.id] : null, get = clockAt(l.ride)
+      s?.update({ clip: tape?.clip ?? null, at: tape ? seconds - tape.from : -1, running: l.playing && !l.still, roar: chapter.id === 'pad' && tape ? ease(-6.8, -4, get) * (get > 6 ? 0.75 : 1) : 0, hum: chapter.id === 'land' && tape && seconds < 46 ? 0.4 : 0 })
+    }
     told.current += delta
-    if (told.current > 0.1) { told.current = 0; show(old => old.ride === l.ride && old.playing === l.playing ? old : { ...l }) }
+    if (told.current > 0.1) { told.current = 0; show(old => l.mode !== 'fly' && old.ride === l.ride && old.strip === l.strip && old.playing === l.playing ? old : { ...l }) }
   }, [])
   useEffect(() => {
     let t: Theatre
@@ -49,23 +87,31 @@ export function MoonVoyage({ controls }: { controls: ExperienceControls }) {
     t.onTick = tick; if (import.meta.env.DEV) (window as unknown as { __moon?: Theatre }).__moon = t
     return () => { t.dispose(); theatre.current = null }
   }, [tick])
+  useEffect(() => {
+    if (ui.mode !== 'fly') return
+    const held = hands.current.keys, ours = (e: KeyboardEvent) => /^(Arrow(Up|Down|Left|Right)|Key[WASD]|Space|Shift(Left|Right))$/.test(e.code) && !e.metaKey && !e.ctrlKey && !e.altKey
+    const down = (e: KeyboardEvent) => { if (!ours(e) || (e.target instanceof HTMLElement && (e.target.closest('button, a, input, dialog') && e.code === 'Space' && !live.current.flying))) return; e.preventDefault(); held.add(e.code) }, up = (e: KeyboardEvent) => { held.delete(e.code) }, drop = () => held.clear()
+    window.addEventListener('keydown', down); window.addEventListener('keyup', up); window.addEventListener('blur', drop)
+    return () => { window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); window.removeEventListener('blur', drop); drop() }
+  }, [ui.mode])
 
   const enter = (mode: ModeId) => {
     if (mode === live.current.mode && mode !== 'ride') return
-    change({ mode, hand: still(), playing: !calm, ...(mode === 'ride' ? { open: false, ride: 0 } : mode === 'fly' ? { flight: null } : mode === 'apart' ? { strip: 0 } : { way: 0 }) })
+    change({ mode, hand: still(), playing: !calm, flight: null, flying: false, ...(mode === 'ride' ? { open: false, ride: 0 } : mode === 'apart' ? { strip: 0 } : {}) })
   }
   const playLabel = tx(ui.playing ? '暂停' : '播放'), count = (v: number, digits = 0) => v.toLocaleString(english ? 'en-US' : 'zh-CN', { minimumFractionDigits: digits, maximumFractionDigits: digits })
+  const chapter = ui.mode === 'ride' && !ui.open ? chapterAt(ui.ride) : null
 
   return (
-    <WorldStage id="moon-voyage" label={tx('四天抵达月球')} controls={controls} shade="side">
+    <WorldStage id="moon-voyage" label={tx('去月球，一路扔')} controls={controls} shade={chapter?.chapter.id === 'pad' ? 'ends' : 'side'}>
       <div ref={host} className="mv-stage" data-mode={ui.mode}><canvas ref={canvas} aria-hidden="true" /></div>
       {broken && <p className="mv-broken" role="status">{tx('这台设备画不出三维画面，换一个新一点的浏览器试试。')}</p>}
       {ui.mode === 'ride' && (ui.open ? opening() : rideView())}
-      <ModeBar label={tx('选择体验')} value={ui.mode} onChange={enter} modes={[
-        { id: 'ride', label: tx('坐船去'), icon: RocketLaunch }, { id: 'fly', label: tx('亲手落'), icon: Crosshair }, { id: 'apart', label: tx('拆开看'), icon: Stack }, { id: 'far', label: tx('有多远'), icon: Path },
-      ]} />
-      <Hint>{tx('拖动旋转 · 滚轮或双指缩放')}</Hint>
-      <Tools><Tool icon={ArrowClockwise} label={tx('视角复位')} onClick={() => change({ hand: still() })} /></Tools>
+      {ui.mode === 'fly' && flyView()}
+      {ui.mode === 'apart' && apartView()}
+      <ModeBar label={tx('选择体验')} value={ui.mode} onChange={enter} modes={[{ id: 'ride', label: tx('坐船去'), icon: RocketLaunch }, { id: 'fly', label: tx('亲手落'), icon: Crosshair }, { id: 'apart', label: tx('拆开看'), icon: Stack }]} />
+      {ui.mode !== 'fly' && <Hint>{tx('拖动旋转 · 滚轮或双指缩放')}</Hint>}
+      {ui.mode !== 'fly' && <Tools><Tool icon={ArrowClockwise} label={tx('视角复位')} onClick={() => change({ hand: still() })} /></Tools>}
     </WorldStage>
   )
 
@@ -76,25 +122,90 @@ export function MoonVoyage({ controls }: { controls: ExperienceControls }) {
       </WorldTitle>
     )
   }
+
   function rideView() {
-    const { chapter, seconds } = chapterAt(ui.ride), get = clockAt(ui.ride), own = rideWords[chapter.id], words = [...own.lines].reverse().find(l => seconds >= l.from)!
+    const { chapter, seconds } = chapterAt(ui.ride), get = clockAt(ui.ride), own = rideWords[chapter.id], words = [...own.lines].reverse().find(l => seconds >= l.from)!, said = calls[chapter.id]?.find(c => seconds >= c.from && seconds < c.to), over = ui.ride >= 0.999
     return (
       <>
         <Tabs label={tx('走到哪一段')} value={chapter.id} onChange={id => change({ ride: startOf(id), hand: still(), playing: !calm })} tabs={chapterIds.map(id => ({ id, label: tx(rideWords[id].tab) }))} />
-        <WorldTitle title={tx(words.title)} text={tx(words.text)}><Facts items={facts(chapter.id, get)} /></WorldTitle>
-        <Transport label={tx('走到哪里了')} value={ui.ride} onChange={ride => change({ ride, playing: false })} playing={ui.playing} onPlay={() => change(live.current.ride >= 0.999 ? { ride: 0, playing: true } : { playing: !live.current.playing })} playLabel={playLabel} readout={clock(get)} />
+        <WorldTitle title={tx(words.title)} text={tx(words.text)}><Facts items={rideFacts(chapter.id, get)} />{over && <Action primary icon={Crosshair} onClick={() => enter('fly')}>{tx('换你来落')}</Action>}</WorldTitle>
+        <Said call={said} />
+        <Transport label={tx('走到哪里了')} value={ui.ride} step={0.0005} onChange={ride => change({ ride, playing: false })} playing={ui.playing} onPlay={() => change(live.current.ride >= 0.999 ? { ride: 0, playing: true } : { playing: !live.current.playing })} playLabel={playLabel} readout={clock(get)} />
       </>
     )
   }
-  function facts(id: string, get: number): Fact[] {
-    const f = flightAt(get), above = id === 'moon' ? f.moon : id === 'land' ? f.moon : f.earth, far = above > 1000
-    const height: Fact = above < 1 ? [tx(id === 'land' ? '离月面' : '离地'), count(Math.max(0, above * 1000)), tx('米')] : [tx(id === 'land' || id === 'moon' ? '离月面' : '离地'), count(far ? Math.round(above / 100) * 100 : above, above < 20 ? 1 : 0), tx('公里')]
-    const speed: Fact = f.speed < 0.2 ? [tx('速度'), count(f.speed * 1000), tx('米/秒')] : [tx('速度'), count(f.speed, f.speed < 10 ? 2 : 1), tx('公里/秒')], left = massAt(get)
+  function Said({ call }: { call?: Call }) {
+    if (!call) return null
+    return <p className="mv-said" data-experience-overlay="true"><span>{speakers[call.who][english ? 1 : 0]}</span>{english ? call.en : call.zh}{!english && <small lang="en">{call.en}</small>}</p>
+  }
+  function rideFacts(id: string, get: number): Fact[] {
+    const f = flightAt(get), moon = id === 'moon' || id === 'land', above = moon ? f.moon : f.earth, far = above > 1000, name = tx(moon ? '离月面' : '离地'), left = massAt(get)
+    const height: Fact = above < 1 ? [name, count(Math.max(0, above * 1000)), tx('米')] : [name, count(far ? Math.round(above / 100) * 100 : above, above < 20 ? 1 : 0), tx('公里')]
+    const speed: Fact = f.speed < 0.2 ? [tx('速度'), count(f.speed * 1000, f.speed < 0.01 ? 1 : 0), tx('米/秒')] : [tx('速度'), count(f.speed, f.speed < 10 ? 2 : 1), tx('公里/秒')]
     return [height, speed, [tx(id === 'land' ? '登月舱还重' : '还剩'), count(left, left < 100 ? 1 : 0), tx('吨')]]
   }
   function clock(get: number) { const s = Math.abs(Math.round(get)), two = (v: number) => String(v).padStart(2, '0'); return `${get < -0.5 ? '−' : '+'}${two(Math.floor(s / 3600))}:${two(Math.floor(s / 60) % 60)}:${two(s % 60)}` }
+
+  function flyView() {
+    const f = ui.flight, end = f && f.state !== 'flying' ? f : null, again = () => { hands.current.burn = false; hands.current.right = hands.current.ahead = 0; change({ flight: null, flying: false, hand: still() }) }
+    if (end) {
+      const good = end.state === 'down', away = Math.round(Math.hypot(end.x, end.z)), left = Math.round(hoverLeft(end)), words = good ? null : crashWords[end.why ?? 'fast'], said = good ? calls.land!.find(c => reply.current - 0.5 + TOUCH >= c.from && reply.current - 0.5 + TOUCH < c.to && c.from < 54) : undefined
+      return (
+        <>
+          <WorldTitle title={tx(good ? '落稳了' : words!.title)} text={good ? tx(left < 45 ? '比阿姆斯特朗还惊险。他落地时，燃料还够飞四十五秒。' : '阿姆斯特朗落地时，燃料只够再飞四十五秒。他在找没有石头的地方，多飞了好一阵。') : tx(words!.text)}>
+            <Facts items={[[tx('落地速度'), count(end.hit.down, 1), tx('米/秒'), end.hit.down > limits.down ? 'bad' : 'good'], [tx('横着滑'), count(end.hit.side, 1), tx('米/秒'), end.hit.side > limits.side ? 'bad' : 'good'], [tx('燃料还能飞'), left, tx('秒')], [tx('离他们当年'), count(away), tx('米')]]} />
+            <Action primary icon={ArrowCounterClockwise} onClick={again}>{tx('再来一次')}</Action>
+            <Action icon={Eye} onClick={() => change({ mode: 'ride', open: false, ride: startOf('land') + 16.1 / (theatre.current?.rideSeconds ?? 190), hand: still(), playing: !calm, flight: null, flying: false })}>{tx('看他怎么落')}</Action>
+          </WorldTitle>
+          <Said call={said} />
+        </>
+      )
+    }
+    const high = f ? Math.max(0, f.y - (theatre.current?.site.ground(f.x, f.z) ?? 0)) : 165, down = f ? -f.vy : 4.6, side = f ? Math.hypot(f.vx, f.vz) : 20, left = f ? hoverLeft(f) : 179, close = high < 25
+    return (
+      <>
+        <WorldTitle title={tx(ui.flying ? (high > 60 ? '飞过大坑' : '圈变绿，就能落') : '轮到你了')} text={ui.flying ? undefined : tx('电脑正把你往一个大坑里送。按住「推力」减慢下落，用摇杆挪地方，找一块平地。慢一点，轻轻放下去。')}>
+          <Facts items={[[tx('离月面'), count(high), tx('米')], [tx('往下'), count(down, 1), tx('米/秒'), close && down > limits.down ? 'bad' : undefined], [tx('横着飞'), count(side, 1), tx('米/秒'), close && side > limits.side ? 'bad' : undefined], [tx('燃料还能飞'), Math.round(left), tx('秒'), left < 30 ? 'bad' : undefined]]} />
+        </WorldTitle>
+        <Stick label={tx('摇杆：推向哪边，就往哪边飞')} onMove={(right, ahead) => { hands.current.right = right; hands.current.ahead = ahead }} />
+        <button type="button" className="mv-burn wk-glass" data-experience-overlay="true" data-on={(f?.thrust ?? 0) > 0.3 || undefined} aria-label={tx('推力')} onContextMenu={e => e.preventDefault()}
+          onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); hands.current.burn = true }} onPointerUp={() => { hands.current.burn = false }} onPointerCancel={() => { hands.current.burn = false }} onLostPointerCapture={() => { hands.current.burn = false }}><RocketLaunch aria-hidden="true" weight="fill" /><span>{tx('推力')}</span></button>
+        <p className="mv-keys" data-experience-overlay="true"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> {tx('挪地方')}<i /><kbd>{tx('空格')}</kbd> {tx('推力')}</p>
+      </>
+    )
+  }
+
+  function apartView() {
+    const s = Math.round(stopAt(ui.strip)), id = s ? pieces[s - 1] : null, words = partWords[id ?? 'whole'], own = id ? pieceMass[id] : null
+    const facts: Fact[] = !own ? [[tx('起飞时重'), count(TOTAL / 1000), tx('吨')], [tx('其中燃料'), count(FUEL / 1000), tx('吨')], [tx('占了'), Math.round((FUEL / TOTAL) * 100), '%']]
+      : id === 'cm' ? [[tx('落海时重'), count(HOME / 1000, 1), tx('吨')], [tx('占起飞时的'), ((HOME / TOTAL) * 100).toFixed(2), '%']]
+        : [[tx('这一截'), count(own.all / 1000, own.all < 1e5 ? 1 : 0), tx('吨')], [tx('其中燃料'), count(own.fuel / 1000, own.fuel < 1e5 ? 1 : 0), tx('吨')], [tx('扔掉后剩'), count(own.left / 1000, own.left < 1e5 ? 1 : 0), tx('吨')]]
+    return (
+      <>
+        <Tabs label={tx('看哪一截')} value={id ?? 'whole'} onChange={to => change({ strip: to === 'whole' ? 0 : (pieces.indexOf(to) + 1) / STOPS, playing: false, hand: still() })} tabs={(['whole', ...pieces] as const).map(p => ({ id: p, label: tx(partWords[p].tab) }))} />
+        <WorldTitle title={tx(words.title)} text={tx(words.text)}><Facts items={facts} /><Weights at={id} names={[tx('煤油'), tx('液氧'), tx('液氢'), tx('壳和飞船')]} /></WorldTitle>
+        <Transport label={tx('拆到哪里了')} value={ui.strip} onChange={strip => change({ strip, playing: false })} playing={ui.playing} onPlay={() => change(live.current.strip >= 0.999 ? { strip: 0, playing: true } : { playing: !live.current.playing })} playLabel={playLabel} start={tx('整枚')} end={tx('回来的')} />
+      </>
+    )
+  }
 }
 
 function Facts({ items }: { items: Fact[] }) {
-  return <dl className="mv-facts">{items.map(([name, value, unit]) => <div key={name}><dt>{name}</dt><dd>{value}{unit && <small>{unit}</small>}</dd></div>)}</dl>
+  return <dl className="mv-facts">{items.map(([name, value, unit, state]) => <div key={name} data-state={state}><dt>{name}</dt><dd>{value}{unit && <small>{unit}</small>}</dd></div>)}</dl>
+}
+
+/** The whole rocket as one bar, by weight, in the colours of its tanks. */
+const paints = ['#ee9a2c', '#58aee6', '#f4f8fc', '#6c7686'] as const
+function Weights({ at, names }: { at: PieceId | null; names: string[] }) {
+  const now = at ? pieces.indexOf(at) : -1, part = (p: PieceId) => { const { all } = pieceMass[p], inside = p in tanks ? tanks[p as keyof typeof tanks] : [0, 0, 0]; let from = 0; return `linear-gradient(90deg, ${paints.map((c, i) => { const a = from; from = i === 3 ? 100 : from + ((inside[i] ?? 0) / all) * 100; return `${c} ${a.toFixed(2)}% ${from.toFixed(2)}%` }).join(', ')})` }
+  return <figure className="mv-weights"><div aria-hidden="true">{pieces.map((p, i) => <i key={p} data-gone={i < now || undefined} style={{ flexGrow: pieceMass[p].all, background: p === 'cm' ? undefined : part(p) }} />)}</div><figcaption>{names.map((name, i) => <span key={name}><b style={{ background: paints[i] }} />{name}</span>)}</figcaption></figure>
+}
+
+/** A stick for a thumb or a mouse. */
+function Stick({ label, onMove }: { label: string; onMove: (right: number, ahead: number) => void }) {
+  const base = useRef<HTMLDivElement>(null), knob = useRef<HTMLElement>(null), held = useRef(false)
+  const move = (e: PointerEvent) => { if (!held.current || !base.current) return; const b = base.current.getBoundingClientRect(), r = b.width / 2, x = (e.clientX - b.left - r) / (r * 0.72), y = (e.clientY - b.top - r) / (r * 0.72), l = Math.max(1, Math.hypot(x, y)); knob.current!.style.transform = `translate(${(x / l) * r * 0.6}px, ${(y / l) * r * 0.6}px)`; onMove(x / l, -y / l) }
+  const free = () => { held.current = false; if (knob.current) knob.current.style.transform = ''; onMove(0, 0) }
+  useEffect(() => () => onMove(0, 0), []) // eslint-disable-line react-hooks/exhaustive-deps
+  return <div ref={base} className="mv-stick wk-glass" role="application" aria-label={label} data-experience-overlay="true" onContextMenu={e => e.preventDefault()} onPointerDown={e => { held.current = true; e.currentTarget.setPointerCapture(e.pointerId); move(e) }} onPointerMove={move} onPointerUp={free} onPointerCancel={free}><b ref={knob} /></div>
 }
