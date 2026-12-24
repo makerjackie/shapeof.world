@@ -5,9 +5,9 @@
 .im-stage:is([data-phase='vessel'], [data-phase='airway']) { cursor: pointer; }
 /* Folds and spikes can be bright right behind the words. */
 .wk:has(.im-stage) .wk-title { text-shadow: 0 1px 3px #12040cb8, 0 0 20px #12040cd0; }
-.wk:has(.im-stage) .wk-title:not(.is-opening)::before { content: ''; position: absolute; inset: -46px -70px -44px -60px; z-index: -1; background: radial-gradient(closest-side, rgba(20, 5, 14, .6), rgba(20, 5, 14, .38) 58%, transparent); }
+.wk:has(.im-stage) .wk-title:not(.is-opening)::before { content: ''; position: absolute; inset: -46px -70px -44px -60px; z-index: -1; background: radial-gradient(closest-side, rgba(20, 5, 14, .74), rgba(20, 5, 14, .5) 58%, transparent); }
 
-@container (min-width: 721px) and (min-aspect-ratio: 9/10) { .wk:has(.im-stage) .wk-title.is-opening > p { max-width: 33cqw; text-wrap: pretty; } }
+@container (min-width: 721px) and (min-aspect-ratio: 9/10) { .wk:has(.im-stage) .wk-title.is-opening > p { max-width: 34cqw; text-wrap: balance; } }
 
 .im-choice { display: flex; align-items: center; gap: 8px; }
 .im-choice span { margin-right: 6px; font-size: 14px; }
@@ -29,6 +29,7 @@
 .im-course [data-line='antibodies'] { --line: #a9d0ff; }
 
 @container (max-width: 720px) or (max-aspect-ratio: 9/10) {
+  .wk:has(.im-stage):has(.wk-transport) .wk-readout { bottom: calc(var(--wk-rail) + 152px); }
   .im-course { --im-tall: 82px; width: min(88cqw, 510px); bottom: calc(var(--wk-rail) + 154px); }
   .im-course figcaption { font-size: 12px; }
  }

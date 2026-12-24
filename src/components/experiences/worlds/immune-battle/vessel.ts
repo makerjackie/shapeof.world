@@ -27,7 +27,7 @@ type White = { step: 'wait' | 'roll' | 'stop' | 'crawl' | 'cross' | 'leave' | 'a
 export function createVessel(light: Light, detail: number) {
   const group = new Group(), random = seeded(17), rough = detail < 1, trash: { dispose(): void }[] = []
   const whites: White[] = Array.from({ length: 5 }, (_, i) => ({ step: 'wait', clock: 0, x: 0, y: 0, z: 0, turn: random() * 6, aside: [0, 7, -6, 4, -9][i]!, pace: 0.85 + random() * 0.3, seed: random(), flat: 0, speed: 0 }))
-  const state = { seconds: 0, site: 6, alarm: 1, x: -6, next: 0, turn: 0, near: 0 }
+  const state = { seconds: 0, site: 6, alarm: 1, x: -6, next: 0, near: 0, slim: false }
   Object.assign(whites[0]!, { step: 'roll', x: -14 }); Object.assign(whites[1]!, { step: 'roll', x: -62 }); state.next = 19
   const holes = { value: whites.map(() => new Vector2(0, 0)) }, call = { value: new Vector2(state.site, 1) }, along = { value: 0 }
 
@@ -130,7 +130,7 @@ export function createVessel(light: Light, detail: number) {
     read(): VesselReport { const w = lead(); return { step: w.step === 'cross' ? 'cross' : w.step === 'stop' || w.step === 'crawl' ? 'stop' : w.step === 'leave' ? 'out' : 'roll', through: through(w) } },
     tint(light: Light) { light.uNear.value.set('#ff7a52'); light.uMiddle.value.set('#8c1f2c'); light.uFar.value.set('#1c0710'); light.uShade.value.set('#4e3350'); light.uRim.value.set('#ffa184'); light.uLampColor.value.set('#fff1e4'); light.uGlow.value.set(0.7, 0.72, 0.66) },
     shot({ upright, low }: Size): Shot {
-      const close = state.near
+      const close = state.near; state.slim = upright
       return { at: at.set(state.x, mix(5.2, 1.4, close), 0), distance: (upright ? 66 : low ? 48 : 47) * mix(1, 0.78, close), yaw: -0.2 + Math.sin(state.seconds * 0.07) * 0.1, pitch: 0.2, x: upright ? 0.5 : 0.56, y: upright ? 0.55 : 0.5, open: 0.02, pace: 1.2, turn: [0.8, 0.12, 0.5] }
     },
     /** The wall calls from wherever it is touched. */
@@ -163,7 +163,7 @@ export function createVessel(light: Light, detail: number) {
         bodyHow.setXYZW(i, w.turn, w.flat, f, w.speed)
       })
       bodyAt.needsUpdate = bodyHow.needsUpdate = true
-      const front = lead(), aim = front.step === 'wait' ? state.site : clamp(front.x + 2, state.site - 12, state.site + 4), slow = 1 - Math.exp(-delta * 0.9); state.x = mix(state.x, aim, slow); state.near = mix(state.near, front.step === 'cross' || front.step === 'crawl' ? 1 : 0, 1 - Math.exp(-delta * 0.8))
+      const front = lead(), rolls = front.step === 'roll' ? 1 : 0, aim = front.step === 'wait' ? state.site : clamp(front.x + (state.slim ? 0 : 2) + rolls * 3, state.site - 14, state.site + 4), slow = 1 - Math.exp(-delta * 1.4); state.x = mix(state.x, aim, slow); state.near = mix(state.near, front.step === 'cross' || front.step === 'crawl' ? 1 : 0, 1 - Math.exp(-delta * 0.8))
       call.value.set(state.site, ease(state.alarm)); along.value = state.x
       flow.forEach((r, i) => { r.x += r.speed * delta; if (r.x - state.x > half) r.x -= half * 2; else if (r.x - state.x < -half) r.x += half * 2; r.turn += r.spin * delta; turn.setFromAxisAngle(r.axis, r.turn); redAt.setXYZW(i, r.x, r.y + Math.sin(state.seconds + i) * 0.3, r.z, (i * 0.618) % 1); redTurn.setXYZW(i, turn.x, turn.y, turn.z, turn.w) }); redAt.needsUpdate = redTurn.needsUpdate = true
     },

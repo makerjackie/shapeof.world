@@ -39,4 +39,4 @@ export function createRig() {
     },
   }
 }
-export type Rig = ReturnType<typeof createRig>
+

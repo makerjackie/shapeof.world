@@ -74,7 +74,7 @@ const vertexShader = /* glsl */ `
     // Fingers sway a little, and the whole outline is never still.
     float loose = smoothstep(.4, 1., aOpen);
     p += (vec3(cloud(position * 1.7 + uSeconds * .9), cloud(position * 1.7 + 9. + uSeconds * .8), cloud(position * 1.7 + 19. - uSeconds * .85)) - .5) * loose * .2;
-    float swell = cloud(normal * 1.4 + iBody.w * 60. + uSeconds * .32) - .5; p += n * swell * r * .16;
+    vec3 way = normalize(position); float swell = cloud(way * 1.4 + iBody.w * 60. + uSeconds * .32) - .5; p += way * swell * r * .16;
     // Two halves coming apart: each is flat where it faces the other.
     if (iBody.z != 0.) {
       float side = iBody.z, gap = p.x * side + iBody.y * r;

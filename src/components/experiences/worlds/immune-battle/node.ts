@@ -55,7 +55,7 @@ export function createNode(light: Light, detail: number) {
   const group = new Group(), count = Math.round(3400 * (detail < 1 ? 0.5 : 1)), flock = createFlock(light, detail, count + 4200), scout = createScout(light, detail), fibres = net(light), clone = createClone()
   group.add(flock.group, scout.group, fibres.mesh)
   let random = seeded(101)
-  const cells = new Float32Array((count + 2 ** drawn) * width), family = cells.subarray(count * width), way = new Float32Array(count * 3), pace = new Float32Array(count), held = new Float32Array(count)
+  const cells = new Float32Array((count + 2 ** drawn) * width), family = cells.subarray(count * width), way = new Float32Array(count * 3), pace = new Float32Array(count), held = new Float32Array(count), full = new Float32Array(count)
   const turn = new Quaternion(), dir = new Vector3(), at = new Vector3(), tip = new Vector3(), second = new Vector3(), away = new Quaternion()
   /** Of those that remember, enough to see some wherever one looks. */
   const memory = 0.05
@@ -64,8 +64,8 @@ export function createNode(light: Light, detail: number) {
 
   const put = (i: number, fresh = false) => {
     const o = i * width
-    dir.set(random() - 0.5, random() - 0.5, random() - 0.5).normalize(); way.set([dir.x, dir.y, dir.z], i * 3); pace[i] = 0.55 + random() * 0.9; held[i] = 0; turn.setFromUnitVectors(X, dir)
-    cells.set([0.93 + random() * 0.16, turn.x, turn.y, turn.z, turn.w, 0.6, 0, 0, random(), random(), 0, state.run === 'second' && random() < memory ? 0.8 : 0, 0.5], o + 3)
+    dir.set(random() - 0.5, random() - 0.5, random() - 0.5).normalize(); way.set([dir.x, dir.y, dir.z], i * 3); pace[i] = 0.55 + random() * 0.9; held[i] = 0; full[i] = 0.93 + random() * 0.16; turn.setFromUnitVectors(X, dir)
+    cells.set([fresh ? 0.02 : full[i]!, turn.x, turn.y, turn.z, turn.w, 0.6, 0, 0, random(), random(), 0, state.run === 'second' && random() < memory ? 0.8 : 0, 0.5], o + 3)
     if (!fresh) cells.set([(random() * 2 - 1) * room.x + state.place.x, (random() * 2 - 1) * room.y + state.place.y, (random() * 2 - 1) * room.z + state.place.z], o)
   }
   /** Where the one stands in the first picture: beside the words, whatever the shape of the screen. */
@@ -104,7 +104,7 @@ export function createNode(light: Light, detail: number) {
       for (let s = 0; s < 2; s++) {
         const line = s ? second : sight, long = s ? far2 : far; if (s && !long) break
         const ex = x - eye.x, ey = y - eye.y, ez = z - eye.z, deep = ex * line.x + ey * line.y + ez * line.z; if (deep < 0 || deep > long) continue
-        const lx = ex - line.x * deep, ly = ey - line.y * deep, lz = ez - line.z * deep, off = Math.sqrt(lx * lx + ly * ly + lz * lz), gap = s ? 9 : mix(12, open, deep / long); if (off < gap) { const push = Math.min(5, gap - off) / Math.max(off, 0.1) * 0.35; px += lx * push; py += ly * push; pz += lz * push }
+        const lx = ex - line.x * deep, ly = ey - line.y * deep, lz = ez - line.z * deep, off = Math.sqrt(lx * lx + ly * ly + lz * lz), gap = s ? 9 : mix(12, open, deep / long); if (off < gap) { const push = Math.min(5, gap - off) / Math.max(off, 0.1) * (off < gap - 4 ? 0.8 : 0.35); px += lx * push; py += ly * push; pz += lz * push }
       }
       // A cell right in front of the lens would hide everything.
       { const dx = x - eye.x, dy = y - eye.y, dz = z - eye.z, d = Math.sqrt(dx * dx + dy * dy + dz * dz), keep = Math.min(38, far * 0.42); if (d < keep) { const push = Math.min(6, keep - d) / Math.max(d, 0.1) * 0.4; px += dx * push; py += dy * push; pz += dz * push } }
@@ -120,6 +120,8 @@ export function createNode(light: Light, detail: number) {
       if (z - place.z > room.z) { z -= room.z * 2; round = true } else if (z - place.z < -room.z) { z += room.z * 2; round = true }
       cells[o] = x; cells[o + 1] = y; cells[o + 2] = z
       if (round) { put(i, true); continue }
+      // They come and go at the edges of the space without a jump.
+      const rim = Math.min(room.x - Math.abs(x - place.x), room.y - Math.abs(y - place.y), room.z - Math.abs(z - place.z)); cells[o + 3] = mix(cells[o + 3]!, full[i]! * clamp(rim / 7, 0.02, 1), 1 - Math.exp(-delta * 4))
       turn.setFromUnitVectors(X, dir.set(way[w]!, way[w + 1]!, way[w + 2]!))
       const e = 1 - Math.exp(-delta * 2.2), sign = turn.x * cells[o + 4]! + turn.y * cells[o + 5]! + turn.z * cells[o + 6]! + turn.w * cells[o + 7]! < 0 ? -1 : 1
       const a = mix(cells[o + 4]!, turn.x * sign, e), b = mix(cells[o + 5]!, turn.y * sign, e), c = mix(cells[o + 6]!, turn.z * sign, e), d = mix(cells[o + 7]!, turn.w * sign, e), q = 1 / Math.sqrt(a * a + b * b + c * c + d * d)

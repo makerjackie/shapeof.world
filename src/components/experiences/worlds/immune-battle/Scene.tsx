@@ -53,7 +53,7 @@ function Lab({ control, opening, onRead, onSlow }: Props & { onSlow: (dpr: numbe
     const delta = isWorldPaused() ? 0 : Math.min(raw, 0.05), now = state.current, { light, rig } = world, wanted = control.current.place, view = control.current.view
     // Smooth motion matters more than the last bit of sharpness: a machine that cannot keep up draws fewer pixels.
     if (raw < 0.2) { now.frames++; now.waited += raw }
-    if (now.waited > 1.5) { if (now.frames / now.waited < 48 && viewport.dpr > 0.9) onSlow(Math.max(0.9, viewport.dpr * 0.84)); now.frames = now.waited = 0 }
+    if (now.waited > 1.5) { const least = size.width <= 720 ? 1.2 : 0.9; if (now.frames / now.waited < 48 && viewport.dpr > least) onSlow(Math.max(least, viewport.dpr * 0.84)); now.frames = now.waited = 0 }
     if (now.place !== wanted || (wanted === 'shapes' && now.view !== view) || control.current.later) {
       const same = !control.current.later && now.place !== wanted && now.place && world.made[now.place] === world.made[wanted] && world.made[wanted]
       if (!now.place || same || (now.out += raw) >= veil.out) {
