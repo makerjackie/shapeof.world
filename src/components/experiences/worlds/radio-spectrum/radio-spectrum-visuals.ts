@@ -325,7 +325,7 @@ export function drawWavePanel(
 
   const groundY = box.bottom - (box.mobile ? 24 : 28)
   const waveY = box.top + height * (box.mobile ? 0.36 : 0.4)
-  const amp = Math.min(height * 0.17, box.mobile ? 19 : 28)
+  const amp = Math.min(height * 0.17, box.mobile ? 34 : 28)
 
   panelTitle(ctx, box, labels.title)
 
@@ -372,7 +372,7 @@ export function drawWavePanel(
     const startMetres = ((phase / TAU) * lambda) % lambda
     const x0 = box.x0 + startMetres * pxPerMetre
     const x1 = x0 + waveWidth
-    const barY = waveY + amp + (box.mobile ? 13 : 17)
+    const barY = waveY + amp + (box.mobile ? 30 : 17)
     ctx.strokeStyle = `rgba(${INK.beam}, 0.62)`
     ctx.lineWidth = 1
     ctx.beginPath()
@@ -450,9 +450,10 @@ export function drawWallPanel(
   const height = box.bottom - box.top
   if (width < 60 || height < 60) return
   const material = WALL_MATERIALS[0]
-  const curveTop = box.top + (box.mobile ? 13 : 16)
-  const curveH = height * (box.mobile ? 0.3 : 0.32)
-  const curveBottom = curveTop + curveH
+  // A phone shows the wall alone, without the graph of losses above it.
+  const curveTop = box.top + 16
+  const curveH = height * 0.32
+  const curveBottom = box.mobile ? box.top + 10 : curveTop + curveH
   const maxDb = 60
   const yOf = (db: number) => curveBottom - clamp(db / maxDb, 0, 1) * curveH
 
@@ -461,6 +462,9 @@ export function drawWallPanel(
   ctx.save()
   ctx.globalAlpha = reveal
 
+  const throughDb = wallLossDb(frequency, material)
+  const aroundDb = diffractionLossDb(frequency)
+  if (!box.mobile) {
   ctx.strokeStyle = INK.hair
   ctx.lineWidth = 1
   ctx.beginPath()
@@ -533,12 +537,10 @@ export function drawWallPanel(
   ctx.fillStyle = 'rgba(255, 168, 108, 0.92)'
   ctx.fillText(labels.through, box.x1, curveTop + 1)
   ctx.fillStyle = 'rgba(120, 210, 255, 0.85)'
-  ctx.fillText(labels.around, box.x1, curveTop + (box.mobile ? 12 : 14))
+  ctx.fillText(labels.around, box.x1, curveTop + 14)
   ctx.fillStyle = INK.faint
-  ctx.fillText(labels.extrapolated, box.x1, curveTop + (box.mobile ? 23 : 27))
+  ctx.fillText(labels.extrapolated, box.x1, curveTop + 27)
 
-  const throughDb = wallLossDb(frequency, material)
-  const aroundDb = diffractionLossDb(frequency)
   if (frequency >= left && frequency <= right) {
     const cx = xOf(frequency)
     ctx.strokeStyle = 'rgba(255, 233, 186, 0.24)'
@@ -556,6 +558,7 @@ export function drawWallPanel(
       ctx.arc(cx, yOf(loss), 3.2, 0, TAU)
       ctx.fill()
     }
+  }
   }
 
   /* 走廊 */
@@ -577,7 +580,7 @@ export function drawWallPanel(
   const groundY = sceneBottom
   const edgeY = sceneTop + sceneH * 0.1
   const axisY = sceneTop + sceneH * 0.72
-  const amp = Math.min(sceneH * 0.19, 24)
+  const amp = Math.min(sceneH * (box.mobile ? 0.12 : 0.19), 24)
   const throughGain = clamp(10 ** (-throughDb / 20), 0.006, 1)
   const aroundGain = clamp(10 ** (-aroundDb / 20), 0.006, 1)
   const phase = time * 2.4
@@ -682,9 +685,9 @@ export function drawWallPanel(
   ctx.font = `600 12px ${MONO}`
   ctx.textAlign = 'left'
   ctx.fillStyle = 'rgba(255, 178, 118, 0.95)'
-  ctx.fillText(`−${throughDb.toFixed(0)} dB`, wallX + wallW + 7, axisY + (box.mobile ? 4 : 6))
+  ctx.fillText(`${box.mobile ? `${labels.through} ` : ''}−${throughDb.toFixed(0)} dB`, wallX + wallW + 7, axisY + (box.mobile ? 22 : 6))
   ctx.fillStyle = 'rgba(140, 216, 255, 0.92)'
-  ctx.fillText(`−${aroundDb.toFixed(0)} dB`, wallX + wallW + 7, edgeY + (box.mobile ? 12 : 16))
+  ctx.fillText(`${box.mobile ? `${labels.around} ` : ''}−${aroundDb.toFixed(0)} dB`, wallX + wallW + 7, edgeY + (box.mobile ? 40 : 16))
 
   ctx.restore()
 }

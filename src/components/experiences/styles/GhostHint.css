@@ -1,15 +1,22 @@
 /* ============================================================
    GhostHint · 幽灵手势提示（轻量、不遮挡、碰一下就消失）
+   手、光圈和文字各自定位；放在哪由 GhostHint.tsx 按画面上的空处算。
    ============================================================ */
 .ghost-hint {
   position: fixed;
   z-index: 26;
-  transform: translate(-50%, -50%);
+  inset: 0;
   pointer-events: none;
-  transition: left 0.7s cubic-bezier(0.3, 0.7, 0.3, 1), top 0.7s cubic-bezier(0.3, 0.7, 0.3, 1), opacity 0.35s;
+  transition: opacity 0.35s;
 }
-.ghost-hint.is-enter { opacity: 0.85; }
+.ghost-hint.is-hidden,
 .ghost-hint.is-leave { opacity: 0; }
+.ghost-hint > * { position: fixed; }
+.ghost-hand {
+  translate: -50% -50%;
+  opacity: 0.92;
+  transition: left 0.7s cubic-bezier(0.3, 0.7, 0.3, 1), top 0.7s cubic-bezier(0.3, 0.7, 0.3, 1);
+}
 .ghost-cursor {
   display: grid;
   place-items: center;
@@ -37,37 +44,36 @@
   from { transform: scale(0.6); opacity: 1; }
   to { transform: scale(1.9); opacity: 0; }
 }
+.ghost-ring {
+  box-sizing: border-box;
+  border: 2px solid rgba(255, 255, 255, 0.9);
+  animation: ghost-ring 1.15s ease-out infinite;
+}
+@keyframes ghost-ring {
+  from { box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.5); }
+  to { box-shadow: 0 0 0 12px rgba(255, 255, 255, 0); }
+}
 .ghost-label {
-  position: absolute;
-  top: calc(100% + 10px);
-  left: 50%;
-  /* 父级只有光标约 40px 宽：必须 max-content + nowrap，否则中文会被压成两字一行 */
+  box-sizing: border-box;
+  /* 先隐身量好大小，再放到空处。长句（英文）可以折行。 */
   width: max-content;
-  max-width: min(280px, calc(100vw - 32px));
-  padding: 6px 12px;
+  max-width: min(300px, calc(100vw - 32px));
+  padding: 6px 13px;
   color: #f4f0e8;
   border: 1px solid rgba(255, 255, 255, 0.22);
-  border-radius: 999px;
+  border-radius: 17px;
   background: rgba(4, 8, 14, 0.88);
   backdrop-filter: blur(10px);
-  font-size: 12px;
-  line-height: 1.3;
+  font-size: 13px;
+  line-height: 1.4;
   text-align: center;
-  white-space: nowrap;
-  transform: translateX(-50%);
-  animation: ghost-label-in 0.3s ease;
+  text-wrap: balance;
+  opacity: 0;
+  translate: -50% calc(-50% + 6px);
+  transition: opacity 0.3s, translate 0.3s;
 }
-/* freebar / 贴底控件：文案翻到光标上方，避免出屏 */
-.ghost-hint.is-label-above .ghost-label {
-  top: auto;
-  bottom: calc(100% + 10px);
-  animation-name: ghost-label-in-above;
-}
-@keyframes ghost-label-in {
-  from { opacity: 0; transform: translate(-50%, 6px); }
-  to { opacity: 1; transform: translate(-50%, 0); }
-}
-@keyframes ghost-label-in-above {
-  from { opacity: 0; transform: translate(-50%, -6px); }
-  to { opacity: 1; transform: translate(-50%, 0); }
+.ghost-label.is-shown { opacity: 1; translate: -50% -50%; }
+@media (prefers-reduced-motion: reduce) {
+  .ghost-hand, .ghost-label { transition: none; }
+  .ghost-ring, .ghost-ripple { animation: none; }
 }

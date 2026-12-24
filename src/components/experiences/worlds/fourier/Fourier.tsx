@@ -11,11 +11,22 @@ import { useStoryFreeMode } from '~/components/experiences/useStoryFreeMode'
 import { Action, Explain, Readout, WorldTitle } from '~/components/experiences/world-ui'
 import { useExperienceI18n } from '~/i18n/experience'
 
-type Harmonic = { freq: number; amp: number; phase: number }
-type WaveKind = 'square' | 'sawtooth' | 'triangle' | 'custom'
+import { TREX, TREX_CENTRE } from './trex'
 
+type Harmonic = { freq: number; amp: number; phase: number }
+type WaveKind = 'square' | 'sawtooth' | 'triangle'
+/** 画一幅画（霸王龙、手绘），或者把笔尖的高低拉开成一条波。 */
+type Kind = 'trex' | 'custom' | WaveKind
+/** 一圈里转 freq 圈（负数是反着转）、半径 amp 的圆。 */
+type Drawing = { centre: readonly [number, number]; circles: Array<Harmonic> }
+
+const isWave = (kind: Kind): kind is WaveKind => kind !== 'trex' && kind !== 'custom'
 const MAX_TERMS = 32
+const MAX_CIRCLES = 100
+/** 画一幅画时，一圈用的秒数。 */
+const LOOP_SECONDS = 15
 const SAMPLE_COUNT = 256
+const PATH_STEPS = 900
 const TAU = Math.PI * 2
 
 const CYAN = '#4dd0e1'
@@ -24,7 +35,7 @@ const PURPLE = '#b15cff'
 const RED = '#ff6b6b'
 
 /** 内置波形的解析傅里叶系数（基波周期 2π） */
-function analyticHarmonics(kind: Exclude<WaveKind, 'custom'>, terms: number): Array<Harmonic> {
+function analyticHarmonics(kind: WaveKind, terms: number): Array<Harmonic> {
   const out: Array<Harmonic> = []
   for (let n = 1; out.length < terms && n <= 128; n++) {
     if (kind === 'square') {
@@ -41,7 +52,7 @@ function analyticHarmonics(kind: Exclude<WaveKind, 'custom'>, terms: number): Ar
   return out
 }
 
-function targetValue(kind: Exclude<WaveKind, 'custom'>, x: number) {
+function targetValue(kind: WaveKind, x: number) {
   const p = ((x % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2)
   if (kind === 'square') return p < Math.PI ? 1 : -1
   // Σ (−1)ⁿ⁺¹·2/(πn)·sin(nx) = x/π on (−π, π): the drop sits at π
@@ -50,45 +61,133 @@ function targetValue(kind: Exclude<WaveKind, 'custom'>, x: number) {
   return p < Math.PI ? (2 / Math.PI) * p - 1 : 3 - (2 / Math.PI) * p
 }
 
-/** 对手绘波形做实数 DFT */
-function dftHarmonics(samples: Float32Array, terms: number): Array<Harmonic> {
-  const n = samples.length
-  let mean = 0
-  for (let i = 0; i < n; i++) mean += samples[i]
-  mean /= n
-  const out: Array<Harmonic> = []
-  for (let k = 1; k <= terms; k++) {
-    let re = 0
-    let im = 0
-    for (let i = 0; i < n; i++) {
-      const angle = (2 * Math.PI * k * i) / n
-      re += (samples[i] - mean) * Math.cos(angle)
-      im -= (samples[i] - mean) * Math.sin(angle)
-    }
-    re = (re * 2) / n
-    im = (im * 2) / n
-    const amp = Math.hypot(re, im)
-    if (amp > 1e-4) out.push({ freq: k, amp, phase: Math.atan2(im, re) })
+const drawingOf = (centre: readonly [number, number], terms: ReadonlyArray<readonly [number, number, number]>): Drawing =>
+  ({ centre, circles: terms.map(([freq, re, im]) => ({ freq, amp: Math.hypot(re, im), phase: Math.atan2(im, re) })) })
+const TREX_DRAWING = drawingOf(TREX_CENTRE, TREX)
+
+/** 访客的一笔：首尾相连，沿线等距取点，做复数傅里叶变换，大圆在前。 */
+function drawingFromStroke(stroke: ReadonlyArray<readonly [number, number]>): Drawing {
+  const at = [0]
+  for (let i = 1; i <= stroke.length; i++) {
+    const a = stroke[i - 1], b = stroke[i % stroke.length]
+    at.push(at[i - 1] + Math.hypot(b[0] - a[0], b[1] - a[1]))
   }
-  return out
+  const N = 512, points: Array<[number, number]> = []
+  for (let n = 0, i = 0; n < N; n++) {
+    const here = (n / N) * at[stroke.length]
+    while (at[i + 1] < here) i++
+    const a = stroke[i], b = stroke[(i + 1) % stroke.length], mix = (here - at[i]) / (at[i + 1] - at[i] || 1)
+    points.push([a[0] + (b[0] - a[0]) * mix, a[1] + (b[1] - a[1]) * mix])
+  }
+  const terms: Array<[number, number, number]> = []
+  for (let k = -60; k <= 60; k++) {
+    let re = 0, im = 0
+    points.forEach(([x, y], n) => {
+      const angle = (-TAU * k * n) / N
+      re += (x * Math.cos(angle) - y * Math.sin(angle)) / N
+      im += (x * Math.sin(angle) + y * Math.cos(angle)) / N
+    })
+    terms.push([k, re, im])
+  }
+  const [, x, y] = terms[60]
+  return drawingOf([x, y], terms.filter(([k]) => k !== 0).sort((a, b) => Math.hypot(b[1], b[2]) - Math.hypot(a[1], a[2])).slice(0, MAX_CIRCLES))
+}
+
+/** 画的位置和大小：电脑上让开左上角的标题。 */
+const pictureFrame = (w: number, h: number) => w < 720
+  ? { x: w * 0.5, y: h * 0.5, scale: Math.min(w * 0.46, h * 0.4) }
+  : { x: w * 0.56, y: h * 0.5, scale: Math.min(w * 0.33, h * 0.64) }
+
+type Picture = { centre: readonly [number, number]; circles: Array<Harmonic>; path: Float32Array }
+
+/** 一串圆和它画出的线：整幅画淡淡垫在下面，笔尖刚走过的一段最亮。 */
+function drawPicture(ctx: CanvasRenderingContext2D, frame: { x: number; y: number; scale: number }, picture: Picture | null, phase: number, stroke: ReadonlyArray<readonly [number, number]>) {
+  const px = (x: number) => frame.x + x * frame.scale
+  const py = (y: number) => frame.y - y * frame.scale
+  ctx.lineJoin = 'round'
+  ctx.lineCap = 'round'
+  if (stroke.length > 1) {
+    ctx.beginPath()
+    stroke.forEach(([x, y], i) => (i ? ctx.lineTo(px(x), py(y)) : ctx.moveTo(px(x), py(y))))
+    ctx.strokeStyle = CYAN
+    ctx.lineWidth = 3
+    ctx.stroke()
+  }
+  if (!picture) return
+  const { path } = picture
+  const line = (from: number, to: number) => {
+    ctx.beginPath()
+    for (let i = from; i <= to; i++) {
+      const at = ((i % PATH_STEPS) + PATH_STEPS) % PATH_STEPS
+      if (i === from) ctx.moveTo(px(path[at * 2]), py(path[at * 2 + 1]))
+      else ctx.lineTo(px(path[at * 2]), py(path[at * 2 + 1]))
+    }
+  }
+  line(0, PATH_STEPS)
+  ctx.fillStyle = 'rgba(112,92,255,0.13)'
+  ctx.fill()
+  ctx.strokeStyle = 'rgba(158,176,255,0.34)'
+  ctx.lineWidth = 1.4
+  ctx.stroke()
+
+  // 从旧到新一段段画：紫变青，越新越亮
+  const now = Math.floor((phase / TAU) * PATH_STEPS)
+  const PIECES = 30, length = Math.floor(PATH_STEPS * 0.86)
+  for (const [width, strength] of [[11, 0.12], [2.8, 1]]) {
+    for (let k = 0; k < PIECES; k++) {
+      const age = k / (PIECES - 1)
+      line(now - length + Math.floor((k / PIECES) * length), now - length + Math.floor(((k + 1) / PIECES) * length))
+      ctx.strokeStyle = `rgba(${Math.round(177 - 100 * age)},${Math.round(92 + 132 * age)},${Math.round(255 - 24 * age)},${strength * (0.25 + 0.75 * age)})`
+      ctx.lineWidth = width
+      ctx.stroke()
+    }
+  }
+
+  let x = picture.centre[0], y = picture.centre[1]
+  for (const { freq, amp, phase: start } of picture.circles) {
+    const angle = freq * phase + start
+    const nx = x + amp * Math.cos(angle), ny = y + amp * Math.sin(angle)
+    if (amp * frame.scale > 1) {
+      ctx.beginPath()
+      ctx.arc(px(x), py(y), amp * frame.scale, 0, TAU)
+      ctx.strokeStyle = 'rgba(206,176,255,0.4)'
+      ctx.lineWidth = 1
+      ctx.stroke()
+    }
+    ctx.beginPath()
+    ctx.moveTo(px(x), py(y))
+    ctx.lineTo(px(nx), py(ny))
+    ctx.strokeStyle = 'rgba(255,209,102,0.92)'
+    ctx.lineWidth = 1.5
+    ctx.stroke()
+    x = nx
+    y = ny
+  }
+  const tip = ctx.createRadialGradient(px(x), py(y), 0, px(x), py(y), 20)
+  tip.addColorStop(0, 'rgba(255,255,255,0.95)')
+  tip.addColorStop(0.22, 'rgba(120,235,255,0.75)')
+  tip.addColorStop(1, 'rgba(77,208,225,0)')
+  ctx.fillStyle = tip
+  ctx.beginPath()
+  ctx.arc(px(x), py(y), 20, 0, TAU)
+  ctx.fill()
 }
 
 export function Fourier({ controls }: { controls: ExperienceControls }) {
   const tx = useExperienceI18n()
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const { storyMode, enterFree, enterStory } = useStoryFreeMode('fourier')
-  const [terms, setTerms] = useState(3)
-  const [kind, setKind] = useState<WaveKind>('square')
+  const [terms, setTerms] = useState(80)
+  const [kind, setKind] = useState<Kind>('trex')
   const [playing, setPlaying] = useState(true)
   const [whyOpen, setWhyOpen] = useState(false)
-  const [customSamples, setCustomSamples] = useState<Float32Array | null>(null)
+  const [sketch, setSketch] = useState<Drawing | null>(null)
   const [drawing, setDrawing] = useState(false)
   const [errorPct, setErrorPct] = useState(0)
 
-  const stateRef = useRef({ terms, kind, customSamples, playing, phase: 0, lastNow: 0, errorPct: 0 })
+  const stateRef = useRef({ terms, kind, playing, phase: 5.2, lastNow: 0 })
   stateRef.current.terms = terms
   stateRef.current.kind = kind
-  stateRef.current.customSamples = customSamples
   stateRef.current.playing = playing
 
   useEffect(() => {
@@ -96,25 +195,37 @@ export function Fourier({ controls }: { controls: ExperienceControls }) {
   }, [controls])
 
   // 当前谐波表
-  const harmonics = useMemo(() => {
-    if (kind === 'custom') {
-      if (!customSamples) return []
-      return dftHarmonics(customSamples, terms)
-    }
-    return analyticHarmonics(kind, terms)
-  }, [kind, terms, customSamples])
+  const harmonics = useMemo(() => (isWave(kind) ? analyticHarmonics(kind, terms) : []), [kind, terms])
   const harmonicsRef = useRef(harmonics)
   harmonicsRef.current = harmonics
+
+  // 画：用前 terms 个圆转一整圈，得到笔尖走过的线
+  const picture = useMemo(() => {
+    const source = kind === 'trex' ? TREX_DRAWING : kind === 'custom' ? sketch : null
+    if (!source) return null
+    const circles = source.circles.slice(0, terms)
+    const path = new Float32Array((PATH_STEPS + 1) * 2)
+    for (let i = 0; i <= PATH_STEPS; i++) {
+      let [x, y] = source.centre
+      for (const circle of circles) {
+        const angle = (circle.freq * TAU * i) / PATH_STEPS + circle.phase
+        x += circle.amp * Math.cos(angle)
+        y += circle.amp * Math.sin(angle)
+      }
+      path[i * 2] = x
+      path[i * 2 + 1] = y
+    }
+    return { centre: source.centre, circles, path }
+  }, [kind, terms, sketch])
+  const pictureRef = useRef(picture)
+  pictureRef.current = picture
 
   // 目标波形采样（用于误差与绘制）
   const targetSamples = useMemo(() => {
     const out = new Float32Array(SAMPLE_COUNT)
-    for (let i = 0; i < SAMPLE_COUNT; i++) {
-      const x = (i / SAMPLE_COUNT) * Math.PI * 2
-      out[i] = kind === 'custom' ? (customSamples ? customSamples[i] : 0) : targetValue(kind, x)
-    }
+    if (isWave(kind)) for (let i = 0; i < SAMPLE_COUNT; i++) out[i] = targetValue(kind, (i / SAMPLE_COUNT) * TAU)
     return out
-  }, [kind, customSamples])
+  }, [kind])
   const targetRef = useRef(targetSamples)
   targetRef.current = targetSamples
 
@@ -138,6 +249,9 @@ export function Fourier({ controls }: { controls: ExperienceControls }) {
     setErrorPct(computedError)
   }, [computedError])
 
+  /** 手绘时手指走过的点，松手前先直接画出来。 */
+  const strokeRef = useRef<Array<[number, number]>>([])
+
   // 主渲染循环
   useEffect(() => {
     const canvas = canvasRef.current
@@ -159,7 +273,7 @@ export function Fourier({ controls }: { controls: ExperienceControls }) {
       // 推进相位
       const dt = st.lastNow ? Math.min((now - st.lastNow) / 1000, 0.1) : 0
       st.lastNow = now
-      if (st.playing) st.phase += dt * 0.9
+      if (st.playing) st.phase += dt * (isWave(st.kind) ? 0.9 : TAU / LOOP_SECONDS)
       const cyclePhase = st.phase % TAU
 
       // 背景
@@ -170,6 +284,12 @@ export function Fourier({ controls }: { controls: ExperienceControls }) {
       grad.addColorStop(1, 'rgba(0,0,0,0)')
       ctx.fillStyle = grad
       ctx.fillRect(0, 0, w, h)
+
+      if (!isWave(st.kind)) {
+        drawPicture(ctx, pictureFrame(w, h), pictureRef.current, cyclePhase, strokeRef.current)
+        raf = requestAnimationFrame(frame)
+        return
+      }
 
       const mobile = w < 720
       // Phone story chapters keep their caption in the top band, so the circle chain sits lower and a little smaller.
@@ -241,7 +361,7 @@ export function Fourier({ controls }: { controls: ExperienceControls }) {
       const pxPerRad = waveWidth / WINDOW
 
       // 目标波形（灰白虚线，全周期参考）
-      if (!(st.kind === 'custom' && !st.customSamples)) {
+      {
         ctx.beginPath()
         ctx.strokeStyle = 'rgba(255,255,255,0.18)'
         ctx.setLineDash([4, 5])
@@ -336,65 +456,61 @@ export function Fourier({ controls }: { controls: ExperienceControls }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // 手绘波形
-  const drawingRef = useRef<Float32Array | null>(null)
+  // 手绘：一笔画完，松手就拆成圆
   const onDrawStart = (e: ReactPointerEvent<HTMLCanvasElement>) => {
-    if (kind !== 'custom') return
     const canvas = canvasRef.current
-    if (!canvas) return
+    if (kind !== 'custom' || !canvas || e.button !== 0) return
     const rect = canvas.getBoundingClientRect()
-    const w = rect.width
-    const h = rect.height
-    const mobile = w < 720
-    const waveLeft = mobile ? w * 0.07 : w * 0.5
-    const waveRight = w * 0.95
-    const waveMidY = mobile ? h * 0.69 : h * 0.46
-    const waveAmpPx = Math.min(h * 0.2, 130)
-    const x = e.clientX - rect.left
-    const y = e.clientY - rect.top
-    if (x < waveLeft - 20) return // 只响应波形区
+    const frame = pictureFrame(rect.width, rect.height)
+    const put = (event: { clientX: number; clientY: number }) => {
+      strokeRef.current.push([(event.clientX - rect.left - frame.x) / frame.scale, (frame.y - (event.clientY - rect.top)) / frame.scale])
+    }
     controls.registerInteraction()
     setDrawing(true)
-    const samples = new Float32Array(SAMPLE_COUNT)
-    drawingRef.current = samples
-    const put = (px: number, py: number) => {
-      const t = Math.min(1, Math.max(0, (px - waveLeft) / (waveRight - waveLeft)))
-      const idx = Math.round(t * (SAMPLE_COUNT - 1))
-      samples[idx] = Math.max(-1.2, Math.min(1.2, (waveMidY - py) / waveAmpPx))
-    }
-    put(x, y)
-    const move = (ev: PointerEvent) => {
-      put(ev.clientX - rect.left, ev.clientY - rect.top)
-      setCustomSamples(new Float32Array(samples))
-    }
+    setSketch(null)
+    strokeRef.current = []
+    put(e)
     const up = () => {
-      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointermove', put)
       window.removeEventListener('pointerup', up)
-      // 首尾闭合：未画的点做线性插值
-      let lastIdx = -1
-      for (let i = 0; i < SAMPLE_COUNT; i++) if (samples[i] !== 0) { lastIdx = i; break }
-      // 简单前向填充空缺
-      let lastVal = samples[0]
-      for (let i = 0; i < SAMPLE_COUNT; i++) {
-        if (samples[i] === 0) samples[i] = lastVal
-        else lastVal = samples[i]
+      window.removeEventListener('pointercancel', up)
+      if (strokeRef.current.length > 8) {
+        setSketch(drawingFromStroke(strokeRef.current))
+        stateRef.current.phase = 0
       }
-      setCustomSamples(new Float32Array(samples))
-      drawingRef.current = null
+      strokeRef.current = []
       setDrawing(false)
     }
-    window.addEventListener('pointermove', move)
+    window.addEventListener('pointermove', put)
     window.addEventListener('pointerup', up)
+    window.addEventListener('pointercancel', up)
   }
 
-  const waveButtons: Array<{ id: WaveKind; label: string }> = [
-    { id: 'square', label: '方波' },
-    { id: 'sawtooth', label: '锯齿波' },
-    { id: 'triangle', label: '三角波' },
+  const waveButtons: Array<{ id: Kind; label: string }> = [
+    { id: 'trex', label: '霸王龙' },
     { id: 'custom', label: '手绘' },
+    { id: 'square', label: '方波' },
+    { id: 'sawtooth', label: '锯齿' },
+    { id: 'triangle', label: '三角' },
   ]
 
   const growTimer = useRef(0)
+  /** 圆从少到多，一档一档加回去。 */
+  const growCircles = (stops: ReadonlyArray<number>) => {
+    window.clearInterval(growTimer.current)
+    let at = 0
+    setTerms(stops[0])
+    growTimer.current = window.setInterval(() => {
+      at += 1
+      setTerms(stops[at])
+      if (at >= stops.length - 1) window.clearInterval(growTimer.current)
+    }, 1100)
+  }
+  const show = (next: Kind) => {
+    window.clearInterval(growTimer.current)
+    setKind(next)
+    setTerms(count => (isWave(next) ? (isWave(kind) ? count : 12) : isWave(kind) ? 80 : count))
+  }
   const growTerms = (from: number, to: number) => {
     window.clearInterval(growTimer.current)
     setTerms(from)
@@ -409,33 +525,34 @@ export function Fourier({ controls }: { controls: ExperienceControls }) {
 
   const guideSteps: Array<GuideStep> = [
     {
-      title: '一个圆，只能画出正弦',
-      body: '左边的圆链首尾相接，末端的光点描出右边的波。现在只有 1 个圆在转，所以波形是一条正弦。',
+      title: '一串圆圈，画出一只霸王龙',
+      body: '每个圆都匀速转，一个架在另一个的边上。笔尖在最后那个圆上，转完一圈，就画完一只。',
       action: () => {
-        growTerms(1, 1)
-        setKind('square')
+        window.clearInterval(growTimer.current)
+        setKind('trex')
+        setTerms(80)
         setPlaying(true)
       },
     },
     {
-      title: '加圆，长出棱角',
-      body: '圆一个个加上去，加到 12 个。方波的平顶和棱角，就从这一串圆里长出来。',
+      title: '只剩 3 个圆呢？',
+      body: '只是一团弯线。圆一批批加回去：大圆定身子，小圆修出嘴和爪子。',
+      action: () => {
+        setKind('trex')
+        growCircles([3, 5, 8, 12, 20, 35, 80])
+      },
+    },
+    {
+      title: '拉开来看，就是一条波',
+      body: '只看笔尖的高低，再往右拉开，就成了波。圆加到 12 个，方波的平顶和棱角就出来了。MP3 和 JPEG 压缩，用的就是它的近亲。',
       action: () => {
         setKind('square')
         growTerms(1, 12)
       },
     },
     {
-      title: '换一种波形',
-      body: '这是锯齿波，同样只用圆。看完故事点「手绘」，画一条你自己的曲线，它也能拆成圆。',
-      action: () => {
-        setKind('sawtooth')
-        growTerms(1, 12)
-      },
-    },
-    {
-      title: '误差与过冲',
-      body: '项数越多误差越小；但跳变处约 9% 的红色过冲（吉布斯现象）永远不会消失。点「为什么」看完整解释。',
+      title: '有个小尖，怎么也磨不掉',
+      body: '圆加到 24 个，跳变的地方还是会冲过头，大约 9%。再加多少圆它都在，这叫吉布斯现象。',
       action: () => {
         growTerms(24, 24)
         setKind('square')
@@ -454,20 +571,20 @@ export function Fourier({ controls }: { controls: ExperienceControls }) {
 
       {!storyMode && <WorldTitle
         title={tx('一串旋转的圆，能画出任何曲线？')}
-        text={tx('每个圆是一个频率不同的正弦分量，首尾相接，末端就能描出方波、锯齿——甚至你随手画的线。')}
+        text={tx('每个圆都匀速转，一个架在另一个的边上。笔尖能画出恐龙、方波，还有你随手画的一笔。')}
       >
         <Action icon={Question} onClick={() => setWhyOpen(true)}>{tx('为什么')}</Action>
       </WorldTitle>}
 
       <Readout
-        rows={[[tx('谐波项数'), terms], [tx('拟合误差'), `${errorPct.toFixed(1)}%`]]}
-        note={errorPct > 0 && errorPct < 5 && tx('误差低于 5%，肉眼几乎分不出差别')}
+        rows={[[tx('圆的个数'), terms], isWave(kind) && [tx('拟合误差'), `${errorPct.toFixed(1)}%`]]}
+        note={isWave(kind) && errorPct > 0 && errorPct < 5 && tx('误差低于 5%，肉眼几乎分不出差别')}
       />
 
-      {kind === 'custom' && !customSamples && (
+      {kind === 'custom' && !sketch && !drawing && (
         <div className="fourier-draw-hint" data-experience-overlay="true">
           <PencilLine weight="bold" />
-          <span>{tx("在右侧波形区按住拖动，随手画一条曲线")}</span>
+          <span>{tx('按住拖动，一笔画个东西')}</span>
         </div>
       )}
 
@@ -487,9 +604,10 @@ export function Fourier({ controls }: { controls: ExperienceControls }) {
                   aria-label={tx('重置')}
                   onClick={() => {
                     controls.registerInteraction()
-                    setTerms(3)
-                    setKind('square')
-                    setCustomSamples(null)
+                    window.clearInterval(growTimer.current)
+                    setTerms(80)
+                    setKind('trex')
+                    setSketch(null)
                     setPlaying(true)
                   }}
                 >
@@ -512,20 +630,21 @@ export function Fourier({ controls }: { controls: ExperienceControls }) {
               </div>
               <div className="experience-freebar-field fourier-param-terms">
                 <div>
-                  <span>{tx('谐波项数')}</span>
+                  <span>{tx('圆的个数')}</span>
                   <strong>{tx(terms)}</strong>
                 </div>
                 <input
                   type="range"
                   min={1}
-                  max={MAX_TERMS}
+                  max={isWave(kind) ? MAX_TERMS : MAX_CIRCLES}
                   step={1}
                   value={terms}
                   onChange={(e) => {
                     controls.registerInteraction()
+                    window.clearInterval(growTimer.current)
                     setTerms(Number(e.target.value))
                   }}
-                  aria-label={tx('谐波项数')}
+                  aria-label={tx('圆的个数')}
                 />
               </div>
             </div>
@@ -549,10 +668,11 @@ export function Fourier({ controls }: { controls: ExperienceControls }) {
                 className={b.id === kind ? 'is-active' : undefined}
                 onClick={() => {
                   controls.registerInteraction()
-                  setKind(b.id)
+                  show(b.id)
+                  if (b.id === 'custom') setSketch(null)
                 }}
               >
-                {tx(b.label === '锯齿波' ? '锯齿' : b.label === '三角波' ? '三角' : b.label)}
+                {tx(b.label)}
               </button>
             ))}
           </div>
@@ -569,7 +689,7 @@ export function Fourier({ controls }: { controls: ExperienceControls }) {
             <strong>{tx("紫色圆")}</strong>{tx("），每个分量的频率是基波的整数倍，幅度 Aₖ 由曲线形状决定。 方波只含奇次谐波、幅度按 1/k 衰减——所以前几个圆就搭出了轮廓，后面的圆只负责修棱角。")}</p>
           <p>
             {tx("项数再多，跳变处仍会出现约 9% 的过冲（")}<strong>{tx("吉布斯现象")}</strong>{tx("）： 它不会消失，只会被挤到越来越窄的区间里。这不是画错了，而是无穷级数在不连续点的本性。")}</p>
-          <small>{tx("假设：周期信号满足 Dirichlet 条件；手绘曲线经 256 点 DFT 分解。吉布斯过冲幅度约为跳变量的 8.95%。")}</small>
+          <small>{tx("假设：周期信号满足 Dirichlet 条件；手绘的一笔首尾相连，取 512 个点做变换。吉布斯过冲幅度约为跳变量的 8.95%。")}</small>
         </Explain>
       )}
 
@@ -584,10 +704,14 @@ export function Fourier({ controls }: { controls: ExperienceControls }) {
           { position: 'top-right', mobilePosition: 'top-center', motion: 'fade', width: 'normal', treatment: 'annotation', cue: 'left' },
           { position: 'bottom-right', mobilePosition: 'top-center', motion: 'scale', width: 'wide', treatment: 'monumental', cue: 'up' },
         ]}
-        onExit={enterFree}
+        onExit={() => {
+          show('trex')
+          setTerms(80)
+          enterFree()
+        }}
       />
       {!storyMode && (
-        <GhostHint worldId="fourier" gesture={{ type: 'scrub', target: '.fourier-param-terms input', label: '拨动谐波项数' }} />
+        <GhostHint worldId="fourier" gesture={{ type: 'scrub', target: '.fourier-param-terms input', label: '加减圆的个数' }} />
       )}
     </div>
   )

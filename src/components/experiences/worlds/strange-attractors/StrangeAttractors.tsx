@@ -1,16 +1,17 @@
 import './styles/StrangeAttractors.css'
 
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
-import { Question, FilmStrip } from '@phosphor-icons/react'
+import { ArrowRight, Question, FilmStrip } from '@phosphor-icons/react'
 
 import type { ExperienceControls } from '~/components/ExperienceShell'
 import { Freebar } from '~/components/experiences/Freebar'
 import { GhostHint } from '~/components/experiences/GhostHint'
 import { GuideTour, replayGuide, type GuideStep } from '~/components/experiences/GuideTour'
 import { useStoryFreeMode } from '~/components/experiences/useStoryFreeMode'
-import { Explain, Readout, WorldTitle } from '~/components/experiences/world-ui'
+import { Action, Explain, Readout, WorldTitle } from '~/components/experiences/world-ui'
 import { useI18n } from '~/i18n/index'
 import { useExperienceI18n } from '~/i18n/experience'
+import { worldPath } from '~/lib/world-urls'
 
 /* ============================================================
    Attractor definitions
@@ -31,6 +32,8 @@ type AttractorDef = {
   initSpread: number
   center: [number, number, number]
   view: [number, number]
+  /** Draws z upwards, the way this shape is usually shown. */
+  zUp?: boolean
   stepsPerFrame: number
 }
 
@@ -39,8 +42,8 @@ const ATTRACTORS: Array<AttractorDef> = [
     id: 'lorenz',
     name: '洛伦兹',
     nameEn: 'Lorenz',
-    note: '双翼形状 · 简化大气方程长时间跑出的轨迹',
-    noteEn: 'Twin wings · the long-run trail of a simplified weather equation',
+    note: '1963 年，从天气里算出来的',
+    noteEn: 'Found in 1963, in the weather',
     equations: ['ẋ = σ(y − x)', 'ẏ = x(ρ − z) − y', 'ż = xy − βz'],
     accent: [174, 105, 255],
     params: [
@@ -54,10 +57,11 @@ const ATTRACTORS: Array<AttractorDef> = [
       out[2] = x * y - p.beta * z
     },
     dt: 0.003,
-    scale: 6.2,
+    scale: 4.9,
     initSpread: 15,
     center: [0, 0, 25],
-    view: [0.42, -0.1],
+    view: [0.12, -0.5],
+    zUp: true,
     stepsPerFrame: 4,
   },
   {
@@ -241,7 +245,7 @@ export function StrangeAttractors({ controls }: { controls: ExperienceControls }
   const activeIdxRef = useRef(0)
   const storyModeRef = useRef(storyMode)
   const paramRef = useRef(paramValues)
-  const rotRef = useRef({ rx: 0.42, ry: -0.1, autoRy: 0, dragging: false, lastX: 0, lastY: 0 })
+  const rotRef = useRef({ rx: ATTRACTORS[0].view[0], ry: ATTRACTORS[0].view[1], autoRy: 0, dragging: false, lastX: 0, lastY: 0 })
   const particlesRef = useRef<Array<Particle>>([])
 
   activeIdxRef.current = activeIdx
@@ -337,30 +341,10 @@ export function StrangeAttractors({ controls }: { controls: ExperienceControls }
     initParticles(def)
   }, [initParticles])
 
-  /* ---- Mount: complete onboarding, init particles, auto-cycle ---- */
+  /* ---- Mount: complete onboarding, init particles ---- */
   useEffect(() => {
     controls.completeOnboarding()
     initParticles(ATTRACTORS[0])
-
-    let cycleTimer: number
-    let cycleIdx = 0
-    const startCycle = () => {
-      cycleTimer = window.setInterval(() => {
-        if (storyModeRef.current) return
-        if (interactedRef.current) {
-          window.clearInterval(cycleTimer)
-          return
-        }
-        cycleIdx = (cycleIdx + 1) % ATTRACTORS.length
-        switchAttractor(cycleIdx)
-      }, 5000)
-    }
-    const t = window.setTimeout(startCycle, 2000)
-
-    return () => {
-      window.clearTimeout(t)
-      window.clearInterval(cycleTimer)
-    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [controls])
 
@@ -431,7 +415,8 @@ export function StrangeAttractors({ controls }: { controls: ExperienceControls }
       if (!rot.dragging && !reducedMotion) {
         rot.autoRy += 0.0012
       }
-      const ry = rot.ry + rot.autoRy
+      // The butterfly rocks so both wings stay in view; the others turn all the way round.
+      const ry = rot.ry + (ATTRACTORS[activeIdxRef.current].zUp ? Math.sin(rot.autoRy * 2) * 0.4 : rot.autoRy)
       const rx = rot.rx
 
       const cosRy = Math.cos(ry)
@@ -450,7 +435,7 @@ export function StrangeAttractors({ controls }: { controls: ExperienceControls }
       // On phones in story mode the caption owns the top third, so the figure is a little smaller and sits lower.
       const phoneStory = w < 720 && storyModeRef.current
       const stageScale = w < 720
-        ? (phoneStory ? 0.55 : 0.68)
+        ? (phoneStory ? 0.55 : 0.6)
         : Math.max(0.84, Math.min(1, h / 900))
       // The Langford shell is wide; keep it inside the phone frame below the caption.
       const scale = def.scale * stageScale * (phoneStory && def.id === 'aizawa' ? 0.72 : 1)
@@ -492,8 +477,9 @@ export function StrangeAttractors({ controls }: { controls: ExperienceControls }
 
       /* -- Keep the original luminous density while batching tens of
              thousands of trail segments by age, depth, and velocity. -- */
-      const cx = w / 2
-      const cy = h * (w < 720 ? (phoneStory ? 0.63 : 0.4) : 0.45)
+      // On a wide screen the words are on the left, so the figure sits right of centre.
+      const cx = w * (w < 720 ? 0.5 : 0.62)
+      const cy = h * (w < 720 ? (phoneStory ? 0.63 : 0.52) : 0.45)
       const minDepth = CAM_DIST - 150
       const maxDepth = CAM_DIST + 150
       const trailPaths = Array.from(
@@ -509,8 +495,8 @@ export function StrangeAttractors({ controls }: { controls: ExperienceControls }
         if (reducedDensity && i % 4 === 0) continue
         const p = particles[i]
         const sx3 = (p.x - def.center[0]) * scale
-        const sy3 = (p.y - def.center[1]) * scale
-        const sz3 = (p.z - def.center[2]) * scale
+        const sy3 = (def.zUp ? def.center[2] - p.z : p.y - def.center[1]) * scale
+        const sz3 = (def.zUp ? p.y - def.center[1] : p.z - def.center[2]) * scale
 
         const rx1 = sx3 * cosRy - sz3 * sinRy
         const rz1 = sx3 * sinRy + sz3 * cosRy
@@ -552,8 +538,10 @@ export function StrangeAttractors({ controls }: { controls: ExperienceControls }
           const trailIndex = (oldest + t) % TRAIL_LENGTH
           const trailOffset = trailIndex * 3
           const tx3 = (p.trail[trailOffset] - def.center[0]) * scale
-          const ty3 = (p.trail[trailOffset + 1] - def.center[1]) * scale
-          const tz3 = (p.trail[trailOffset + 2] - def.center[2]) * scale
+          const trailY3 = p.trail[trailOffset + 1] - def.center[1]
+          const trailZ3 = p.trail[trailOffset + 2] - def.center[2]
+          const ty3 = (def.zUp ? -trailZ3 : trailY3) * scale
+          const tz3 = (def.zUp ? trailY3 : trailZ3) * scale
           const trx = tx3 * cosRy - tz3 * sinRy
           const trz = tx3 * sinRy + tz3 * cosRy
           const try_ = ty3 * cosRx - trz * sinRx
@@ -690,34 +678,34 @@ export function StrangeAttractors({ controls }: { controls: ExperienceControls }
   /* ---- Guide steps ---- */
   const guideSteps: Array<GuideStep> = [
     {
-      title: tx('这些图形是咋来的？'),
-      body: tx('不是随机涂鸦，也不是预画好的 3D 模型。有一套公式在说：「状态下一刻往哪走」。光点跟着规则跑，跑久了就留下这团形状。'),
+      title: tx('这只蝴蝶，是从天气里算出来的'),
+      body: tx('1963 年，气象学家洛伦兹想弄明白天气为什么难报。他把空气受热翻滚的过程简化成三条算式，一步步往下算，画出来就是这个样子。'),
       action: () => switchAttractor(0),
-      durationMs: 5600,
+      durationMs: 8000,
     },
     {
-      title: tx('光点 = 状态，不是星星'),
-      body: tx('每个光点代表系统此刻的三个数 (x, y, z)。位置不是前后左右的真实空间，而是「状态地图」上的坐标。右上角公式只做一件事：根据此刻算出下一小步。'),
+      title: tx('一个光点，就是某一刻的三个数'),
+      body: tx('空气翻滚得多快，上升和下沉的两股气差几度，上下的温度偏了多少。算式管的是下一刻这三个数变成多少，光点就往那儿挪一步。'),
       action: () => switchAttractor(0),
-      durationMs: 5800,
+      durationMs: 8000,
     },
     {
-      title: tx('被吸住，却停不下'),
-      body: tx('无论从附近哪点出发，轨迹都会被吸进同一片区域——像碗底。但不会停在一点，也不会画出完全相同的一圈。这就是「吸引子」。'),
+      title: tx('一直在绕，却没有一圈重样'),
+      body: tx('左边绕几圈，再到右边绕几圈，没有规律。跑多久都不出这个范围，也不会回到走过的路上。这种形状叫奇异吸引子。'),
+      action: () => switchAttractor(0),
+      durationMs: 7500,
+    },
+    {
+      title: tx('换三条算式，就换一个样子'),
+      body: tx('1976 年，罗斯勒找到一套更简单的，画出来是一条折起来的带子。这里一共六套，每套都有自己的形状。'),
       action: () => switchAttractor(1),
-      durationMs: 5600,
+      durationMs: 6500,
     },
     {
-      title: tx('换方程，换肖像'),
-      body: tx('洛伦兹长出双翼，罗斯勒像一条螺旋带，朗福德绕成空心球壳……点底部名字切换，右上角公式会跟着换。形状是方程长时间运行后留下的几何痕迹。'),
-      action: () => switchAttractor(3),
-      durationMs: 5200,
-    },
-    {
-      title: tx('拉伸再折回'),
-      body: tx('方程把相邻状态拉开，又折回有限区域——像揉面。所以形状有界却永不闭合。规则里没有骰子，长期却仍难精确预测。拖动画布旋转，再自己换一种方程。'),
+      title: tx('拉开，再折回来'),
+      body: tx('为什么不重样？靠得很近的两个点会被拉开，又被折回来，像揉面。真实的天气也这样，所以两周以后的就报不准了。'),
       action: () => switchAttractor(0),
-      durationMs: 6200,
+      durationMs: 7000,
     },
   ]
 
@@ -735,7 +723,10 @@ export function StrangeAttractors({ controls }: { controls: ExperienceControls }
         onPointerCancel={onPointerUp}
       />
 
-      {!storyMode && <WorldTitle title={tx('这些发光的形状从哪来？')} text={tx('每套公式规定状态如何更新；光点跟着跑，久了就织成永不重复的几何肖像。点底部名字切换方程，拖动画布旋转。')} />}
+      {!storyMode && <WorldTitle title={tx('算式跑出来的形状')} text={tx('光点照着三条算式一步步挪，跑久了就是这个样子。底下换一套，拖动转着看。')}>
+        <Action icon={Question} onClick={() => setWhyOpen(true)}>{tx('看懂')}</Action>
+        <Action icon={ArrowRight} onClick={() => window.location.assign(worldPath('butterfly-effect', isEnglish ? 'en' : 'zh'))}>{tx('差一点点会怎样')}</Action>
+      </WorldTitle>}
 
       <Readout note={isEnglish ? activeDef.noteEn : activeDef.note}>
         <strong>{isEnglish ? activeDef.nameEn : activeDef.name}</strong>
@@ -772,9 +763,6 @@ export function StrangeAttractors({ controls }: { controls: ExperienceControls }
                   </label>
                 )
               })}
-              <button type="button" className="sa-why-chip" onClick={() => setWhyOpen(true)}>
-                <Question weight="bold" /> {tx('看懂')}
-              </button>
             </div>
           )}
         >
@@ -812,29 +800,21 @@ export function StrangeAttractors({ controls }: { controls: ExperienceControls }
       {whyOpen && (
         <Explain title={tx('图形是怎么画出来的？')} closeLabel={tx('关闭')} onClose={() => setWhyOpen(false)}>
           <p>
-            {tx('先选一套微分方程——它只回答「状态下一刻往哪走」。从某个起点开始，按公式一小步一小步往前算，把经过的状态连成轨迹。跑够久，轨迹就会被吸进一片有限区域，留下你看到的双翼、螺旋或球壳。')}
+            {tx('每一套都是三条算式，只回答一件事：这三个数，下一刻变成多少。从一个起点开始，一小步一小步往前算，把走过的地方连起来，跑久了就是你看到的双翼、带子或空心球。')}
           </p>
           <p>
             <strong>{tx('为什么叫「吸引子」？')}</strong>
-            {tx('许多不同的起点经过一段时间后，都会被带到同一片区域附近。轨迹被它吸住，却不会停下，也不会画出完全相同的一圈。')}
+            {tx('从许多不同的地方出发，过一会儿都会被带到同一片区域。它被吸在那里，却不会停下，也不会画出一模一样的一圈。')}
           </p>
           <p>
-            <strong>{tx('为什么又叫「奇异」？')}</strong>
-            {tx('方程会把靠得很近的状态拉开，再把它们折回有限区域——像揉面。两条起初几乎重合的轨迹，后来可能去往双翼的不同一侧。规则没有随机数，长期结果却难以精确预测。')}
-          </p>
-          <p>
-            {tx('1963 年，气象学家爱德华·洛伦兹用简化的大气对流方程展示了这种「确定但难以预测」的运动。相邻轨迹的快速分离，数学上可用正的李雅普诺夫指数描述；反复拉伸与折回留下的集合则具有分形结构。')}
+            <strong>{tx('这和天气有什么关系？')}</strong>
+            {tx('洛伦兹的三条算式，是把一层空气底下热、上面冷、来回翻滚的过程简化到不能再简。算式里没有一点随机，算久了却还是说不准：起点差一丝，后来可能一个在左边，一个在右边。这一段在「蝴蝶效应」里专门讲。')}
           </p>
           <p>
             <strong>{isEnglish ? activeDef.nameEn : activeDef.name}</strong>
             {activeDef.equations.map((equation) => <code key={equation}>{equation}</code>)}
-            <small>{tx('圆点不是装饰：每一帧都在按这三行规则向前走。')}</small>
           </p>
-          <p>
-            <strong>{tx('边界条件：')}</strong>
-            {tx('本页用有限粒子和欧拉法近似计算，再把三维状态投影到屏幕。它展示的是方程的几何行为，不是天气预报器；经典参数下洛伦兹吸引子的分形维数约为 2.06。')}
-          </p>
-          <small>{tx('继续探索：切换六种方程，再轻轻拖动参数，观察稳定形状如何变形或消失。')}</small>
+          <small>{tx('光点是照着算式一步步算出来的，不是画好的动画；它只是三个数的走法，不是在预报天气。')}</small>
         </Explain>
       )}
 
@@ -844,10 +824,10 @@ export function StrangeAttractors({ controls }: { controls: ExperienceControls }
         defaultOpen={storyMode}
         placement="stage"
         stagePlan={[
-          { position: 'top-left', mobilePosition: 'top-left', treatment: 'monumental', width: 'wide' },
-          { position: 'top-right', mobilePosition: 'top-left', treatment: 'annotation', cue: 'left' },
-          { position: 'bottom-left', mobilePosition: 'top-left', treatment: 'caption', cue: 'right' },
-          { position: 'bottom-right', mobilePosition: 'top-left', treatment: 'editorial' },
+          { position: 'top-left', mobilePosition: 'top-left', treatment: 'monumental' },
+          { position: 'top-left', mobilePosition: 'top-left', treatment: 'editorial' },
+          { position: 'top-left', mobilePosition: 'top-left', treatment: 'editorial' },
+          { position: 'top-left', mobilePosition: 'top-left', treatment: 'editorial' },
           { position: 'top-left', mobilePosition: 'top-left', treatment: 'monumental' },
         ]}
         showReplayChip={false}

@@ -4,6 +4,7 @@
 	--et-gold: #dfb781;
 	--et-mint: #91cfb2;
 	--et-line: #9bb7b324;
+	--wk-behind: none; /* the legend sits right under the title */
 	position: relative;
 	width: 100%;
 	height: 100%;

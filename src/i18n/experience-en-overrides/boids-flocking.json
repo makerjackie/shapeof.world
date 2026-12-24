@@ -1,0 +1,8 @@
+{
+  "只数": "Birds",
+  "朝同一边飞": "Flying the same way",
+  "手指划过去，惊散鸟群": "Sweep a finger to scatter them",
+  "移动鼠标，惊散鸟群": "Move the mouse to scatter them",
+  "这里的鸟只在平面上飞（电脑上 2500 只，手机上 420 只），没有高低、没有风，每只都一样。真实鸟群还受视觉遮挡、反应延迟和捕食压力影响。": "These birds fly on a flat plane (2,500 on a computer, 420 on a phone), with no height and no wind, and every bird is the same. Real flocks also deal with blocked views, slow reactions and predators.",
+  "「朝同一边飞」算的是所有鸟的方向有多一致：0 是各飞各的，100% 是全朝一边。当对齐力超过噪声时，系统发生「有序化相变」，类似铁磁体中自旋的自发排列。": "“Flying the same way” measures how far their headings agree: 0 means every bird goes its own way, 100% means all go one way. When the pull to align beats the noise, the flock suddenly falls into order, much as the spins in a magnet line up."
+}

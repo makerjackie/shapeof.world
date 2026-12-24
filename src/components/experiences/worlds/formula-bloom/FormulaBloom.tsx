@@ -237,18 +237,21 @@ type LoopState = {
   count: number
   /** Soft trail strength 0..1 (higher = longer afterimage). */
   trail: number
+  /** 0..1: how far the phone picture has moved up for the formula. */
+  room: number
 }
 
 export function FormulaBloom({ controls }: { controls: ExperienceControls }) {
   const tx = useExperienceI18n()
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const glowRef = useRef<HTMLCanvasElement>(null)
   // 科学可视化：首次用故事把「公式 → 点 → 形」讲清楚
   const { storyMode, enterFree, enterStory } = useStoryFreeMode(WORLD_ID, {
     firstVisit: 'story',
   })
 
   const [speed, setSpeed] = useState(1)
-  const [density, setDensity] = useState(0.85)
+  const [density, setDensity] = useState(1)
   const [morph, setMorph] = useState(0.55)
   const [presetId, setPresetId] = useState<PresetId>('jellyfish')
   const [hud, setHud] = useState({ t: 0, points: DESKTOP_COUNT, form: '水母' })
@@ -271,7 +274,9 @@ export function FormulaBloom({ controls }: { controls: ExperienceControls }) {
    * 自由探索默认简洁；故事模式用详细版配合分镜高亮。
    */
   const [showDetailedFormula, setShowDetailedFormula] = useState(false)
-  const detailedFormulaVisible = storyMode || showDetailedFormula
+  /** 故事第一幕只看水母，不摆公式。 */
+  const [formulaHidden, setFormulaHidden] = useState(storyMode)
+  const detailedFormulaVisible = storyMode ? !formulaHidden : showDetailedFormula
   const storyRef = useRef(storyMode)
   storyRef.current = storyMode
   /** 故事分镜：控制粒子预算，用来演示「点如何堆出形」 */
@@ -291,7 +296,7 @@ export function FormulaBloom({ controls }: { controls: ExperienceControls }) {
       t: 1.2, // non-zero so first frame already shows a full creature
       lastNow: 0,
       speed: 1,
-      density: 0.85,
+      density: 1,
       morph: 0.55,
       coeffs: { ...PRESETS[0] },
       targetId: 'jellyfish',
@@ -304,6 +309,7 @@ export function FormulaBloom({ controls }: { controls: ExperienceControls }) {
       hudAt: 0,
       count: DESKTOP_COUNT,
       trail: 0.22,
+      room: 0,
     }
   }
 
@@ -384,6 +390,24 @@ export function FormulaBloom({ controls }: { controls: ExperienceControls }) {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
     }
 
+    // A small copy of the picture, blurred and tinted by CSS, is the light around the points.
+    const glow = glowRef.current?.getContext('2d') ?? null
+    const drawGlow = () => {
+      if (!glow) return
+      const { canvas: small } = glow
+      const w = Math.max(1, Math.round(width / 6)), h = Math.max(1, Math.round(height / 6))
+      if (small.width !== w || small.height !== h) { small.width = w; small.height = h }
+      glow.globalCompositeOperation = 'copy'
+      glow.drawImage(canvas, 0, 0, w, h)
+      glow.globalCompositeOperation = 'multiply'
+      const tint = glow.createLinearGradient(0, h * 0.2, w * 0.3, h * 0.8)
+      tint.addColorStop(0, '#58e0ff')
+      tint.addColorStop(0.55, '#4f86ff')
+      tint.addColorStop(1, '#b06bff')
+      glow.fillStyle = tint
+      glow.fillRect(0, 0, w, h)
+    }
+
     const observer = new ResizeObserver(resize)
     observer.observe(canvas)
     resize()
@@ -426,11 +450,13 @@ export function FormulaBloom({ controls }: { controls: ExperienceControls }) {
       ctx.fillRect(0, 0, width, height)
 
       // Fit original 400-space form into the stage with breathing room
-      const fit = mobile ? 0.92 : 0.88
+      // On a phone the creature makes room while the formula is up.
+      s.room += ((mobile && detailedFormulaVisibleRef.current ? 1 : 0) - s.room) * (1 - Math.exp(-dt * 3))
+      const fit = mobile ? lerp(1.42, 1.12, s.room) : 1
       const scale = (Math.min(width, height) / 400) * fit
       const cx = width * 0.5
       // Slightly above geometric center so freebar doesn't clip the tail
-      const cy = height * (mobile ? 0.46 : 0.48)
+      const cy = height * (mobile ? lerp(0.52, 0.42, s.room) : 0.48)
 
       // Use one of the indices actually drawn in this frame, so the circled
       // sample and its numeric trace always describe the same white point.
@@ -489,6 +515,8 @@ export function FormulaBloom({ controls }: { controls: ExperienceControls }) {
         ctx.fillRect(px, py, baseSize * 0.85, baseSize * 0.85)
       }
 
+      drawGlow()
+
       if (detailedFormulaVisibleRef.current) {
         ctx.save()
         ctx.strokeStyle = 'rgba(250, 250, 244, 0.9)'
@@ -539,10 +567,25 @@ export function FormulaBloom({ controls }: { controls: ExperienceControls }) {
   const guideSteps: Array<GuideStep> = useMemo(
     () => [
       {
-        title: tx('每个点，只是算了一次公式'),
-        body: tx('右边是参数方程。粒子编号 i 与时间 t 代进去，就得到一个平面坐标 (x, y)。没有贴图、没有手绘轮廓——白影完全由公式吐出来。'),
+        title: tx('这只水母，是一条公式画的'),
+        body: tx('没有画笔，也没有模型。几千个白点各算一遍同一条公式，落点凑在一起，就成了它。'),
         action: () => {
           applyPreset('jellyfish', false)
+          setFormulaHidden(true)
+          setFormulaStage(0)
+          setStoryCap(0)
+          setSpeed(0.8)
+          setMorph(0.55)
+          setDensity(1)
+        },
+        durationMs: 7200,
+      },
+      {
+        title: tx('只留 900 个点再看'),
+        body: tx('给每个点一个编号 i，加上时间 t，代进公式，就算出它该落在哪。圈出来的那个点就是这样来的。'),
+        action: () => {
+          applyPreset('jellyfish', false)
+          setFormulaHidden(false)
           setFormulaStage(1)
           setStoryCap(900)
           setSpeed(0.55)
@@ -552,10 +595,11 @@ export function FormulaBloom({ controls }: { controls: ExperienceControls }) {
         durationMs: 7200,
       },
       {
-        title: tx('距离项 d：把点拧出“厚度”'),
-        body: tx('k 与 e 先各自用 cos 算出，再取 √(k²+e²) 得到 d。这一步像量半径：远处的点被推开，近处的点挤成脊线，生物才有体积感。'),
+        title: tx('算出远近，才有身子'),
+        body: tx('左右起伏 k 和上下位置 e 合成一个距离 d。离得远的点被推开，近的挤成一条脊，它就有了厚度。'),
         action: () => {
           applyPreset('jellyfish', false)
+          setFormulaHidden(false)
           setFormulaStage(2)
           setStoryCap(2800)
           setSpeed(0.7)
@@ -564,10 +608,11 @@ export function FormulaBloom({ controls }: { controls: ExperienceControls }) {
         durationMs: 7000,
       },
       {
-        title: tx('时间 t：公式开始呼吸'),
-        body: tx('t 每帧往前走一点点，套在 sin/cos 里。同一串 i 的落点随之缓慢移动，画面因此持续变化。'),
+        title: tx('时间一走，它就活了'),
+        body: tx('公式里还有时间 t。t 往前走一点，每个点就挪一点，整只水母开始游。'),
         action: () => {
           applyPreset('jellyfish', false)
+          setFormulaHidden(false)
           setFormulaStage(3)
           setStoryCap(0)
           setSpeed(1.15)
@@ -577,9 +622,10 @@ export function FormulaBloom({ controls }: { controls: ExperienceControls }) {
         durationMs: 7000,
       },
       {
-        title: tx('改系数 = 换一种生物'),
-        body: tx('公式骨架不变，只改振幅与频率：水母、脊骨、丝带。数学上这叫同一参数族里的不同成员——形态差很多，规则只有一套。'),
+        title: tx('改几个数，换一种生物'),
+        body: tx('公式还是那一条，只改里面几个数，水母就变成脊骨，再变成丝带。接下来你来拧。'),
         action: () => {
+          setFormulaHidden(true)
           setFormulaStage(0)
           setStoryCap(0)
           applyPreset('spine', false)
@@ -588,19 +634,6 @@ export function FormulaBloom({ controls }: { controls: ExperienceControls }) {
           window.setTimeout(() => applyPreset('ribbon', false), 2600)
         },
         durationMs: 7800,
-      },
-      {
-        title: tx('轮到你：改形变，转相位'),
-        body: tx('自由探索时可以拧形变/密度，或拖动画布弯折相位。记住：画面再怪，也只是 i 与 t 代进公式的结果——这就是生成艺术背后的数学。'),
-        action: () => {
-          applyPreset('jellyfish', false)
-          setFormulaStage(0)
-          setStoryCap(0)
-          setMorph(0.55)
-          setSpeed(1)
-          setDensity(0.85)
-        },
-        durationMs: 6500,
       },
     ],
     [applyPreset, tx],
@@ -686,7 +719,7 @@ export function FormulaBloom({ controls }: { controls: ExperienceControls }) {
   )
 
   return (
-    <div className={`oss-experience formula-bloom-experience${storyMode ? ' is-story' : ' is-free'}`}>
+    <div className={`oss-experience formula-bloom-experience${storyMode ? ' is-story' : ' is-free'}${showDetailedFormula && !storyMode ? ' is-reading' : ''}`}>
       <canvas
         ref={canvasRef}
         className="fb-canvas"
@@ -697,8 +730,9 @@ export function FormulaBloom({ controls }: { controls: ExperienceControls }) {
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
       />
+      <canvas ref={glowRef} className="fb-glow" aria-hidden="true" />
 
-      {!storyMode && <WorldTitle title={tx('一万个点被一条公式唤醒')} text={tx('参数方程把索引 i 与时间 t 映射成平面上的白影')} />}
+      {!storyMode && <WorldTitle title={tx('一条公式，画活一只水母')} text={tx('每个白点都只算一遍公式：一个编号，一个时刻，得到一个落点。')} />}
 
       {detailedFormulaVisible && probe.ready && (
         <div
@@ -714,14 +748,14 @@ export function FormulaBloom({ controls }: { controls: ExperienceControls }) {
       )}
 
       {/* 简洁版只列公式；详细版解释 i / y / k / e 等符号。默认简洁。 */}
-      <aside
+      {!(storyMode && formulaHidden) && <aside
         className={`fb-formula${storyMode ? ' is-story' : ''}${detailedFormulaVisible ? ' is-detailed' : ' is-simple'}${storyMode && formulaStage === 0 ? ' is-summary' : ''}`}
         data-experience-overlay="true"
         data-freebar-clearance={!storyMode ? 'true' : undefined}
         aria-label={tx('参数方程')}
       >
         <div className="fb-formula-head">
-          <span>{detailedFormulaVisible ? tx('详细公式') : tx('简洁公式')}</span>
+          <span>{tx('公式')}</span>
           <strong>t = {hud.t.toFixed(1)}</strong>
           {!storyMode && (
             <button
@@ -733,7 +767,7 @@ export function FormulaBloom({ controls }: { controls: ExperienceControls }) {
               }}
               aria-expanded={showDetailedFormula}
             >
-              {showDetailedFormula ? tx('简洁版') : tx('详细版')}
+              {showDetailedFormula ? tx('收起') : tx('展开')}
             </button>
           )}
         </div>
@@ -787,7 +821,7 @@ export function FormulaBloom({ controls }: { controls: ExperienceControls }) {
             {tx('最后，坐标会被缩放并移到画布中央；画面中的每一颗白点都来自一个这样的落点。')}
           </p>
         )}
-      </aside>
+      </aside>}
 
       {!storyMode && (
         <aside className="fb-hud" data-experience-overlay="true" data-freebar-clearance="true">
@@ -905,10 +939,13 @@ export function FormulaBloom({ controls }: { controls: ExperienceControls }) {
           { position: 'center-left', mobilePosition: 'bottom-right', motion: 'drift-right', tone: 'light', width: 'narrow', treatment: 'annotation', cue: 'right' },
           { position: 'bottom-left', mobilePosition: 'bottom-left', motion: 'fade', tone: 'light', width: 'normal', treatment: 'caption' },
           { position: 'top-left', mobilePosition: 'bottom-right', motion: 'scale', tone: 'light', width: 'normal', treatment: 'caption' },
-          { position: 'bottom-left', mobilePosition: 'bottom-center', motion: 'rise', tone: 'light', width: 'wide', treatment: 'editorial' },
         ]}
         showReplayChip={false}
         onExit={() => {
+          applyPreset('jellyfish', false)
+          setMorph(0.55)
+          setSpeed(1)
+          setDensity(1)
           setStoryCap(0)
           setFormulaStage(0)
           enterFree()

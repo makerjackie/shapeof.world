@@ -6,7 +6,8 @@
 .pm-world:not([data-capture=true]) .pm-toolbar{width:100%;margin-bottom:6px;padding-top:8px;flex-shrink:0}
 .pm-world:not([data-capture=true]) .pm-stage{width:100%;flex:1;min-height:0;margin:0 auto}
 .pm-world:not([data-capture=true]) .pm-table-scroll{height:100%;padding:6px 0;overflow:auto}
-.pm-world:not([data-capture=true]) .pm-table:not(.is-expanded){height:100%;min-width:0;grid-template-rows:repeat(7,minmax(0,1fr)) 12px repeat(2,minmax(0,1fr));gap:5px}
+.pm-world:not([data-capture=true]) .pm-table:not(.is-expanded){height:100%;min-width:0;gap:5px}
+@media(min-width:701px){.pm-world:not([data-capture=true]) .pm-table{height:100%;min-width:0;grid-template-rows:repeat(7,minmax(0,1fr)) 12px repeat(2,minmax(0,1fr));gap:5px}}
 .pm-world:not([data-capture=true]) .pm-footer{margin:6px auto 0;width:100%;max-width:1440px;flex-shrink:0}
 .pm-world:not([data-capture=true]) .pm-album{overflow:auto;min-height:0;width:100%;flex:1}
 .pm-world .pm-inspector{inset:0;padding: max(12px,env(safe-area-inset-top)) max(14px,3vw) max(14px,env(safe-area-inset-bottom));z-index:45}
@@ -50,4 +51,14 @@
 @media(min-width:701px) and (max-width:1050px){
  .pm-world:not([data-capture=true]) .pm-cell>small{display:none}
  .pm-world:not([data-capture=true]) .pm-cell>b{font-size:12px}
+}
+/* The phone table opens at this size: a cell is 50 px, so its symbol reads and a finger hits it. The button shows it all at once. */
+@media(max-width:700px){
+ .pm-table.is-expanded{min-width:968px;grid-template-columns:repeat(18,50px);grid-template-rows:clamp(140px,21dvh,180px) repeat(7,54px) 10px repeat(2,54px);gap:4px}
+ .pm-table.is-expanded .pm-cell>b{font-size:15px;top:2px;right:2px}
+ .pm-table.is-expanded .pm-cell>small{top:4px;left:3px;font-size:12px;letter-spacing:-.06em}
+ .pm-table.is-expanded .pm-cell>span{bottom:2px;left:4px;font-size:12px}
+ .pm-table.is-expanded .pm-cell img{inset:15px 3px 5px 8px;width:calc(100% - 11px);height:calc(100% - 20px)}
+ .pm-world[data-locale=en] .pm-table.is-expanded .pm-cell>span{display:none}
+ .pm-table-scroll{scrollbar-width:none}.pm-table-scroll::-webkit-scrollbar{display:none}
 }

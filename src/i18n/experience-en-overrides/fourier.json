@@ -6,6 +6,18 @@
   "手绘": "Draw",
   "圆链末端的高度": "Height of the last circle’s tip",
   "= 波形前沿的高度": "= height of the wave’s front",
-  "圆一个个加上去，加到 12 个。方波的平顶和棱角，就从这一串圆里长出来。": "Circles join one at a time, up to 12. The flat tops and corners of a square wave grow out of the chain.",
-  "这是锯齿波，同样只用圆。看完故事点「手绘」，画一条你自己的曲线，它也能拆成圆。": "A sawtooth, still made only of circles. After the story, tap Draw and sketch your own curve: it splits into circles too."
+  "一串圆圈，画出一只霸王龙": "A chain of circles draws a T. rex",
+  "每个圆都匀速转，一个架在另一个的边上。笔尖在最后那个圆上，转完一圈，就画完一只。": "Every circle turns at a steady speed, each riding on the rim of the one before. The pen sits on the last one; one full turn finishes the drawing.",
+  "只剩 3 个圆呢？": "What if only 3 circles are left?",
+  "只是一团弯线。圆一批批加回去：大圆定身子，小圆修出嘴和爪子。": "Just a bent loop. Put the circles back in batches: big ones set the body, small ones carve the mouth and claws.",
+  "拉开来看，就是一条波": "Stretch it out and it is a wave",
+  "只看笔尖的高低，再往右拉开，就成了波。圆加到 12 个，方波的平顶和棱角就出来了。MP3 和 JPEG 压缩，用的就是它的近亲。": "Follow only the height of the pen and stretch it to the right: a wave. With 12 circles the flat tops and corners of a square wave appear. MP3 and JPEG compression use close relatives of this.",
+  "有个小尖，怎么也磨不掉": "One little spike never goes away",
+  "圆加到 24 个，跳变的地方还是会冲过头，大约 9%。再加多少圆它都在，这叫吉布斯现象。": "Even with 24 circles the line overshoots each jump by about 9%. Add as many as you like, it stays. This is the Gibbs phenomenon.",
+  "每个圆都匀速转，一个架在另一个的边上。笔尖能画出恐龙、方波，还有你随手画的一笔。": "Every circle turns steadily, each riding on the one before. The pen can trace a dinosaur, a square wave, or any single stroke of yours.",
+  "圆的个数": "Circles",
+  "按住拖动，一笔画个东西": "Hold and drag to draw something in one stroke",
+  "霸王龙": "T. rex",
+  "加减圆的个数": "Add or remove circles",
+  "吉布斯过冲 ≈9%（再多项也不会消失）": "Gibbs overshoot ≈9%, however many circles"
 }

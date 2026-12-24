@@ -20,16 +20,18 @@ function hex(value: string): Rgb {
 /** 海拔色阶（米）：海滩、低地草木、山林、裸岩、高山碎石、积雪。 */
 const ELEVATION_RAMP: Array<[number, Rgb]> = [
   [0, hex('#c9b98c')],
-  [3, hex('#6f9c4c')],
-  [120, hex('#5a8c45')],
-  [500, hex('#4e7d3f')],
-  [1100, hex('#80724f')],
-  [1700, hex('#9a958a')],
-  [2100, hex('#eef2f4')],
+  [4, hex('#7d9455')],
+  [160, hex('#5c7d43')],
+  [650, hex('#42663b')],
+  [1200, hex('#5f6644')],
+  [1750, hex('#7d7362')],
+  [2300, hex('#9a958c')],
+  [2750, hex('#f1f5f8')],
 ]
 const RIVER = hex('#4aa8e0')
 const RIVER_GLOW = hex('#8be8ff')
 const HARD_ROCK = hex('#9b8fb8')
+const BARE_ROCK = hex('#85725c')
 const LOG_RIVER = Math.log10(RIVER_AREA_M2)
 const LOG_TRUNK = Math.log10(4e8)
 /** 河流功率 √A·S（米）达到这个值时河道画成全蓝；稳态山脉里约为 U/K = 400。 */
@@ -79,6 +81,8 @@ export type SceneView = {
   riverGlow: number
   /** 0–1：镜头往前推近的程度（“看”这一拍凑近看河网）。 */
   focus: number
+  /** 0–1：开场镜头，贴近山脉，慢慢绕。 */
+  opening: number
   /** 降雨倍数，决定雨线的数量和速度。 */
   rain: number
   /** 底部卡片占掉的高度（CSS 像素），画面相应上移。 */
@@ -99,15 +103,24 @@ export class LandscapeScene {
   private rainDrops: Float32Array
   private raycaster = new THREE.Raycaster()
   private size: number
+  private shape: Float32Array
+  private water: Float32Array
+  private scratch: Float32Array
   private width: number
   private colourScratch: Rgb = [0, 0, 0]
   private viewport = { width: 1, height: 1 }
   private disposables: Array<{ dispose: () => void }> = []
   /** 卡片高度变化时镜头慢慢跟过去，而不是跳一下。 */
   private insets: { top: number; bottom: number } | null = null
+  /** 开场镜头的程度和绕过的角度。 */
+  private near: number | null = null
+  private turn = 0
 
   constructor(canvas: HTMLCanvasElement, size: number) {
     this.size = size
+    this.shape = new Float32Array(size * size)
+    this.water = new Float32Array(size * size)
+    this.scratch = new Float32Array(size * size)
     this.width = (size - 1) * CELL_M * KM
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, preserveDrawingBuffer: true })
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5))
@@ -117,9 +130,18 @@ export class LandscapeScene {
     this.scene.background = new THREE.Color('#0b1218')
     this.scene.fog = new THREE.Fog('#0b1218', 120, 260)
 
-    this.scene.add(new THREE.HemisphereLight('#d8ecff', '#3a3024', 1.5))
-    const sun = new THREE.DirectionalLight('#fff1d6', 2.4)
-    sun.position.set(-34, 42, 14)
+    this.scene.add(new THREE.HemisphereLight('#cfe4ff', '#3a3024', 1.25))
+    const sun = new THREE.DirectionalLight('#ffe9c4', 3.1)
+    sun.position.set(-40, 30, 10)
+    // 斜照的影子落在谷里，山脊才立得起来。
+    this.renderer.shadowMap.enabled = true
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap
+    sun.castShadow = true
+    sun.shadow.mapSize.set(1024, 1024)
+    sun.shadow.radius = 3
+    sun.shadow.normalBias = 0.25
+    const reach = this.width * 0.72
+    Object.assign(sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: 1, far: 110 })
     this.scene.add(sun)
 
     // 地表：自己建索引网格，格点 (x, y) 对应场景的 (x, z)。
@@ -148,6 +170,8 @@ export class LandscapeScene {
     // 包围球固定成能装下最高的山，每帧就不用重算。
     geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0, 0), this.width)
     this.terrain = new THREE.Mesh(geometry, material)
+    this.terrain.castShadow = true
+    this.terrain.receiveShadow = true
     this.scene.add(this.terrain)
 
     // 地块下面的岩层：只画四个侧面，顶面被地表盖住。
@@ -189,7 +213,7 @@ export class LandscapeScene {
   }
 
   /** 让整块地落在问题和底部卡片之间：斜 45° 看过去，像桌上的一块沙盘。 */
-  private frame(view: SceneView) {
+  private frame(view: SceneView, seconds: number) {
     const { width, height } = this.viewport
     const want = { top: view.topInset, bottom: view.bottomInset }
     if (!this.insets) this.insets = want
@@ -201,8 +225,11 @@ export class LandscapeScene {
     const usable = Math.max(120, height - bottom - top)
     const vertical = THREE.MathUtils.degToRad(this.camera.fov)
     const portrait = width / height < 0.8
-    const elevation = THREE.MathUtils.degToRad(portrait ? 40 : 32)
-    const azimuth = THREE.MathUtils.degToRad(38)
+    this.near = this.near === null ? view.opening : this.near + (view.opening - this.near) * Math.min(1, seconds * 2.2)
+    if (!view.reducedMotion) this.turn += seconds * this.near
+    const near = this.near
+    const elevation = THREE.MathUtils.degToRad(THREE.MathUtils.lerp(portrait ? 40 : 32, portrait ? 33 : 21, near))
+    const azimuth = THREE.MathUtils.degToRad(38 + near * (Math.sin(this.turn * 0.12) * 26 - (portrait ? 60 : 8)))
     // 转了角度以后，地块在屏幕上的宽度接近对角线；高度约为宽度的 sin(仰角) 加上山高。
     const screenWidth = this.width * 1.42 * (portrait ? 1.32 : 0.92)
     const screenHeight = this.width * 1.42 * Math.sin(elevation) * 0.82 + 4
@@ -210,21 +237,35 @@ export class LandscapeScene {
     const distance = Math.max(
       screenWidth / (2 * tan * (width / height)),
       (screenHeight / (2 * tan)) * (height / usable),
-    ) * (1 - 0.2 * view.focus)
+    ) * (1 - 0.2 * view.focus) * THREE.MathUtils.lerp(1, portrait ? 0.34 : 0.6, near)
     this.camera.position.set(
       Math.sin(azimuth) * Math.cos(elevation) * distance,
       Math.sin(elevation) * distance,
       Math.cos(azimuth) * Math.cos(elevation) * distance,
     )
-    this.camera.lookAt(0, 0.8, 0)
+    this.camera.lookAt(0, 0.8 + near * 1.6, 0)
     // 雾只用来让远处的海和背景接上，跟着镜头距离走，竖屏离得远也不会变暗。
     const fog = this.scene.fog as THREE.Fog
     fog.near = distance * 1.1
     fog.far = distance * 2.6
     // 把画面中心挪到可用区域中间。
     const shift = (bottom - top) / 2
-    this.camera.setViewOffset(width, height, 0, shift, width, height)
+    // 电脑上标题在左边，开场的山往右让一点。
+    this.camera.setViewOffset(width, height, portrait ? 0 : -width * 0.12 * near, shift, width, height)
     this.camera.updateProjectionMatrix()
+  }
+
+  /** 3 × 3 的轻微模糊，边界不动。 */
+  private soften(field: Float32Array) {
+    const { size, scratch } = this
+    scratch.set(field)
+    for (let y = 1; y < size - 1; y += 1) {
+      for (let x = 1; x < size - 1; x += 1) {
+        const i = y * size + x
+        field[i] = scratch[i] * 0.25 + (scratch[i - 1] + scratch[i + 1] + scratch[i - size] + scratch[i + size]) * 0.125
+          + (scratch[i - size - 1] + scratch[i - size + 1] + scratch[i + size - 1] + scratch[i + size + 1]) * 0.0625
+      }
+    }
   }
 
   render(landscape: Landscape, view: SceneView, frameSeconds: number) {
@@ -240,10 +281,33 @@ export class LandscapeScene {
       RIVER[1] + (RIVER_GLOW[1] - RIVER[1]) * glow,
       RIVER[2] + (RIVER_GLOW[2] - RIVER[2]) * glow,
     ]
+    // 画的时候把高度和河水都匀开一点：格子之间的小台阶不露出来，模型本身不变。
+    const { shape, water } = this
+    shape.set(height)
+    this.soften(shape)
+    this.soften(shape)
+    for (let i = 0; i < size * size; i += 1) {
+      const h = height[i], r = receiver[i], logArea = Math.log10(area[i]), logRiver = LOG_RIVER - 0.3 * glow
+      water[i] = 0
+      if (logArea <= logRiver || h <= 0.5 || r === i) continue
+      const run = (Math.abs((i % size) - (r % size)) + Math.abs(((i / size) | 0) - ((r / size) | 0))) === 2 ? CELL_M * Math.SQRT2 : CELL_M
+      const power = Math.sqrt(area[i]) * Math.max(0, h - height[r]) / run
+      const cutting = Math.min(1, (power / STREAM_POWER_FULL) * (1 + 1.2 * glow))
+      const width = Math.min(1, (logArea - logRiver) / (LOG_TRUNK - logRiver))
+      water[i] = Math.min(1, cutting * (0.45 + 0.55 * width) * (1 + 0.5 * glow))
+    }
+    this.soften(water)
     for (let i = 0; i < size * size; i += 1) {
       const h = height[i]
-      positions[i * 3 + 1] = h * KM * VERTICAL_EXAGGERATION
+      positions[i * 3 + 1] = shape[i] * KM * VERTICAL_EXAGGERATION
       elevationColour(h, out)
+      // 陡坡上挂不住土，露出岩石。
+      const r = receiver[i]
+      const drop = r === i ? 0 : (h - height[r]) / CELL_M
+      const bare = Math.max(0, Math.min(0.85, (drop - 0.34) * 2.4)) * (h < 2500 ? 1 : 0.35)
+      out[0] += (BARE_ROCK[0] - out[0]) * bare
+      out[1] += (BARE_ROCK[1] - out[1]) * bare
+      out[2] += (BARE_ROCK[2] - out[2]) * bare
       if (rock[i] < 1) {
         const t = 0.4 * (1 - rock[i]) / (1 - HARD_ROCK_FACTOR)
         out[0] += (HARD_ROCK[0] - out[0]) * t
@@ -252,19 +316,10 @@ export class LandscapeScene {
       }
       // 河只画在“正在下切”的地方：河流功率 √A·S 越大越蓝。低地上水流得慢，颜色就淡。
       // “看”的时候河更宽、更亮：细一些的支流也画出来，树枝的形状才看得清。
-      const logArea = Math.log10(area[i])
-      const r = receiver[i]
-      const logRiver = LOG_RIVER - 0.3 * glow
-      if (logArea > logRiver && h > 0.5 && r !== i) {
-        const run = (Math.abs((i % size) - (r % size)) + Math.abs(((i / size) | 0) - ((r / size) | 0))) === 2 ? CELL_M * Math.SQRT2 : CELL_M
-        const power = Math.sqrt(area[i]) * Math.max(0, h - height[r]) / run
-        const cutting = Math.min(1, (power / STREAM_POWER_FULL) * (1 + 1.2 * glow))
-        const width = Math.min(1, (logArea - logRiver) / (LOG_TRUNK - logRiver))
-        const mix = Math.min(1, cutting * (0.45 + 0.55 * width) * (1 + 0.5 * glow))
-        out[0] += (river[0] - out[0]) * mix
-        out[1] += (river[1] - out[1]) * mix
-        out[2] += (river[2] - out[2]) * mix
-      }
+      const wet = Math.min(1, water[i] * 1.7)
+      out[0] += (river[0] - out[0]) * wet
+      out[1] += (river[1] - out[1]) * wet
+      out[2] += (river[2] - out[2]) * wet
       colours[i * 3] = out[0]
       colours[i * 3 + 1] = out[1]
       colours[i * 3 + 2] = out[2]
@@ -289,7 +344,7 @@ export class LandscapeScene {
       ;(this.rain.geometry.getAttribute('position') as THREE.BufferAttribute).needsUpdate = true
     }
 
-    this.frame(view)
+    this.frame(view, frameSeconds)
     this.renderer.render(this.scene, this.camera)
   }
 

@@ -79,7 +79,8 @@ export function PeriodicTable({controls}:{controls:ExperienceControls}) {
  const heat=isHeatmap?view:'weight'
  const viewLabel=tableViews.find(v=>v.id===view)!.label
  const [query,setQuery]=useState('')
- const [tableZoom,setTableZoom]=useState(false)
+ const [tableZoom,setTableZoom]=useState(true)
+ const tableScroll=useRef<HTMLDivElement>(null)
  const [collection,setCollection]=useState<Set<string>>(()=>readCollection('elements'))
  const [discoveries,setDiscoveries]=useState<Set<string>>(()=>readCollection('experiments'))
  const [filter,setFilter]=useState<'all'|'play'|'seen'|'hunt'>('all')
@@ -145,9 +146,17 @@ export function PeriodicTable({controls}:{controls:ExperienceControls}) {
   node.addEventListener('pointermove',move);node.addEventListener('pointerleave',reset)
   return()=>{cancelAnimationFrame(frame);reset();node.removeEventListener('pointermove',move);node.removeEventListener('pointerleave',reset)}
  },[reduced,selected])
+ // On a phone the table is wider than the screen. It opens at its colourful right end, where the specimen on show also sits.
+ useEffect(()=>{const node=tableScroll.current;if(node&&tableZoom)node.scrollLeft=node.scrollWidth},[tableZoom])
  const interact=()=>controls.registerInteraction()
  const exactSearch=elements.find(e=>e.symbol.toLowerCase()===query.trim().toLowerCase()||String(e.atomicNumber)===query.trim())
  const match=(e:Element,includeUncollected=false)=>(exactSearch?e===exactSearch:!query.trim()||`${e.atomicNumber} ${e.symbol} ${e.name} ${chineseNames[e.atomicNumber-1]}`.toLowerCase().includes(query.trim().toLowerCase()))&&(!family||sameFamily(anchor,e))&&(filter==='all'||filter==='hunt'||(filter==='play'?experimentSymbols.has(e.symbol):includeUncollected||collection.has(e.symbol)))
+ useEffect(()=>{
+  if(!query.trim())return
+  const only=exactSearch??(found=>found.length===1?found[0]:undefined)(elements.filter(e=>match(e)))
+  if(only)tableScroll.current?.querySelector(`[data-element="${only.symbol}"]`)?.scrollIntoView({inline:'center',block:'nearest',behavior:'smooth'})
+ // eslint-disable-next-line react-hooks/exhaustive-deps
+ },[query])
  function choose(e:Element,node:HTMLButtonElement) {
   if(!muted&&!reduced)(sound.current??=new CardSound()).play(cardRating(e.symbol))
   setNewDiscovery(!collection.has(e.symbol))
@@ -241,7 +250,7 @@ export function PeriodicTable({controls}:{controls:ExperienceControls}) {
    {filter==='seen'&&<Suspense fallback={null}><CardAlbum returning={closing?selected?.symbol:undefined} collected={collection} match={e=>match(e,true)} picture={e=>picture(e,'album')} onChoose={choose} onExplore={()=>{interact();setFilter('all');setQuery('')}}/></Suspense>}
    {filter==='hunt'&&<Suspense fallback={null}><ElementDetective picture={e=>picture(e,'preview')} onChoose={choose} onInteract={interact}/></Suspense>}
    <div className="pm-stage" hidden={filter==='seen'||filter==='hunt'}>
-    <div className="pm-table-scroll" tabIndex={0} aria-label={tx('横向滚动查看完整周期表')}><div data-series-focus={seriesFocus??undefined} className={`pm-table${isHeatmap?' is-heatmap':''}${tableZoom?' is-expanded':''}`}>
+    <div ref={tableScroll} className="pm-table-scroll" tabIndex={0} aria-label={tx('横向滚动查看完整周期表')}><div data-series-focus={seriesFocus??undefined} className={`pm-table${isHeatmap?' is-heatmap':''}${tableZoom?' is-expanded':''}`}>
      {isHeatmap?<div className="pm-table-title"><span>{tx(viewLabel)}</span><small>{tx('色深对应数值；— 表示缺少数据。密度与相变取决于测量条件。')}</small></div>:<section className="pm-spotlight" style={{'--specimen-color':previewColor} as CSSProperties} aria-label={tx('标本预览')}>
       <button data-element={preview.symbol} data-returning={closing&&selected?.symbol===preview.symbol||undefined} ref={spotlight} className="pm-feature" onClick={ev=>choose(preview,ev.currentTarget)} aria-label={`${tx('取出观察')} ${tx(chineseNames[preview.atomicNumber-1])}`}>
        <div className="pm-feature-photo" key={preview.symbol}>{picture(preview,'preview',false,true)}<span className="pm-feature-orbit"/></div>

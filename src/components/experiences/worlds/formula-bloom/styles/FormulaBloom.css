@@ -31,6 +31,19 @@
   background: #000000;
 }
 
+/* 白点周围的光：把画面缩小、染色、化开，再加亮叠回去。 */
+.fb-glow {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  opacity: 0.85;
+  filter: blur(9px) brightness(2.2);
+  mix-blend-mode: screen;
+  pointer-events: none;
+}
+
 .fb-canvas:active {
   cursor: grabbing;
 }
@@ -403,17 +416,16 @@
   }
 
   .fb-formula-toggle {
-    min-height: 24px;
-    padding-inline: 8px;
+    min-height: 32px;
+    padding-inline: 14px;
   }
 
-  .fb-formula.is-simple .fb-formula-list { gap: 3px; }
-  .fb-formula.is-simple .fb-formula-line { flex-direction: row; gap: 8px; }
-  .fb-formula.is-simple .fb-formula-line-head b { min-width: 2.6em; }
-
-  .fb-formula.is-simple .fb-formula-foot {
-    display: none;
-  }
+  /* 手机先看画面；公式点「展开」再看，这时画面退到后面。 */
+  .fb-canvas, .fb-glow { transition: opacity 300ms; }
+  .is-reading > :is(.fb-canvas, .fb-glow) { opacity: 0.22; }
+  .fb-formula.is-simple :is(.fb-formula-list, .fb-formula-foot) { display: none; }
+  .fb-formula.is-simple .fb-formula-head { justify-content: flex-start; margin-bottom: 0; }
+  .fb-formula.is-simple .fb-formula-head strong { margin-left: 0; }
 
   /* The story text has the top band, so the formula sits above the story bar. */
   .fb-formula.is-story {

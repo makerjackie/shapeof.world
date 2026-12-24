@@ -1,3 +1,21 @@
 {
-  "许多不同的起点经过一段时间后，都会被带到同一片区域附近。轨迹被它吸住，却不会停下，也不会画出完全相同的一圈。": "After a while, many different starting points are drawn into the same region. The path is held there, but it never stops and never draws exactly the same loop twice."
+  "这只蝴蝶，是从天气里算出来的": "This butterfly came out of the weather",
+  "1963 年，气象学家洛伦兹想弄明白天气为什么难报。他把空气受热翻滚的过程简化成三条算式，一步步往下算，画出来就是这个样子。": "In 1963 the meteorologist Edward Lorenz wanted to know why weather is so hard to forecast. He boiled down the churning of heated air to three equations, worked them forward step by step, and this is what they drew.",
+  "一个光点，就是某一刻的三个数": "One point is three numbers at one moment",
+  "空气翻滚得多快，上升和下沉的两股气差几度，上下的温度偏了多少。算式管的是下一刻这三个数变成多少，光点就往那儿挪一步。": "How fast the air is turning, how much warmer the rising air is than the sinking air, and how far the temperature from bottom to top is off balance. The equations say what the three numbers become next, and the point takes a step there.",
+  "一直在绕，却没有一圈重样": "Round and round, never the same loop",
+  "左边绕几圈，再到右边绕几圈，没有规律。跑多久都不出这个范围，也不会回到走过的路上。这种形状叫奇异吸引子。": "A few loops on the left, a few on the right, with no pattern. However long it runs, it never leaves this region and never returns to its own track. Such a shape is called a strange attractor.",
+  "换三条算式，就换一个样子": "Three other equations, another shape",
+  "1976 年，罗斯勒找到一套更简单的，画出来是一条折起来的带子。这里一共六套，每套都有自己的形状。": "In 1976 Otto Rössler found a simpler set, which draws a band folded onto itself. There are six sets here, each with its own shape.",
+  "拉开，再折回来": "Pulled apart, then folded back",
+  "为什么不重样？靠得很近的两个点会被拉开，又被折回来，像揉面。真实的天气也这样，所以两周以后的就报不准了。": "Why does it never repeat? Two points close together are pulled apart, then folded back, like kneading dough. Real weather does the same, which is why forecasts fail beyond about two weeks.",
+  "算式跑出来的形状": "Shapes drawn by equations",
+  "光点照着三条算式一步步挪，跑久了就是这个样子。底下换一套，拖动转着看。": "Points move step by step as three equations tell them, and in time this appears. Pick another set below, or drag to turn it.",
+  "看懂": "How it works",
+  "差一点点会怎样": "What if it starts slightly off?",
+  "每一套都是三条算式，只回答一件事：这三个数，下一刻变成多少。从一个起点开始，一小步一小步往前算，把走过的地方连起来，跑久了就是你看到的双翼、带子或空心球。": "Each set is three equations that answer one question: what do these three numbers become next? Start somewhere, work forward in small steps, join up the places visited, and in time you get the wings, the band or the hollow ball.",
+  "从许多不同的地方出发，过一会儿都会被带到同一片区域。它被吸在那里，却不会停下，也不会画出一模一样的一圈。": "Start from many different places and before long you end up in the same region. The path is held there, but it never stops and never draws exactly the same loop twice.",
+  "这和天气有什么关系？": "What does this have to do with weather?",
+  "洛伦兹的三条算式，是把一层空气底下热、上面冷、来回翻滚的过程简化到不能再简。算式里没有一点随机，算久了却还是说不准：起点差一丝，后来可能一个在左边，一个在右边。这一段在「蝴蝶效应」里专门讲。": "Lorenz's three equations are the barest version of a layer of air, warm below and cool above, turning over and over. Nothing in them is random, yet far ahead they cannot be pinned down: start a hair apart and later one may be on the left and the other on the right. The world “Butterfly effect” is all about that.",
+  "光点是照着算式一步步算出来的，不是画好的动画；它只是三个数的走法，不是在预报天气。": "The points are worked out from the equations as you watch. They show how three numbers move; they do not forecast any weather."
 }

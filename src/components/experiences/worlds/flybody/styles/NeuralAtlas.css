@@ -40,6 +40,26 @@
 	border-radius: 8px;
 	padding: 10px 20px;
 }
+.fly-waiting {
+	position: absolute;
+	top: calc(7% + 72px);
+	left: 60%;
+	transform: translateX(-50%);
+	margin: 0;
+	padding: 7px 15px;
+	border-radius: 99px;
+	background: rgba(24, 17, 31, 0.78);
+	color: #e2d3ea;
+	font-size: 13px;
+	z-index: 2;
+	animation: fly-neural-enter 0.3s;
+}
+@media (max-width: 720px) {
+	.fly-waiting {
+		top: 27%;
+		left: 50%;
+	}
+}
 [data-overlays-hidden='true'] .fly-neural-stage {
 	inset: 0;
 }

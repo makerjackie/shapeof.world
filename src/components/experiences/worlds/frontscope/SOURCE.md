@@ -7,3 +7,5 @@ Source of truth: the FrontScope-Launch-Kit supplied by the project owner. Its or
 The native renderer uses ShadowRoot isolation rather than an iframe. The website owns locale and immersive mode. ScopedWorld releases browser effects when leaving the route. The website integration reuses the same simulation and bilingual content as the original launch kit.
 
 The repository's proprietary terms and more specific adjacent source/asset notices apply. This integration grants no new third-party rights.
+
+The layout differs from the launch kit: `styles/frontscope.css` folds both side panels at every width, floats the bar of time over the picture, and hides the kit's own name, language, full-screen and start card, which the site already has.

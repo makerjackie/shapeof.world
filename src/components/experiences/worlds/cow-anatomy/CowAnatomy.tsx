@@ -1,6 +1,6 @@
 import { useEffect, useState, type CSSProperties } from 'react';
 import type { ExperienceControls } from '~/components/ExperienceShell';
-import { BeatResult, BeatSteps, Conclusion, DoHint, GuessCard, useFiveBeats } from '~/components/experiences/five-beat';
+import { BeatResult, Conclusion, DoHint, useFiveBeats } from '~/components/experiences/five-beat';
 import { useI18n } from '~/i18n/index';
 import { useExperienceI18n } from '~/i18n/experience';
 import { ClientOnly } from '~/components/ClientOnly';
@@ -9,7 +9,7 @@ import { copy } from './copy';
 import { NECK_KG, NECK_SOURCE_KG, cuts, primals } from './cow-data';
 import { CowMap } from './CowMap';
 import { CowScene } from './CowScene';
-import { guesses, guessIsRight, servings, type Guess } from './yield-model';
+import { servings } from './yield-model';
 import './styles/CowAnatomy.css';
 
 /** The next question on the size path: from a cow taken apart to your own body. */
@@ -19,7 +19,7 @@ export function CowAnatomy({ controls, worldId = 'cow-anatomy' }: { controls: Ex
 	const tx = useExperienceI18n();
 	const { locale } = useI18n();
 	const l = locale === 'en' ? 'en' : 'zh';
-	const { beat, guess, goto, choose, restart: replay } = useFiveBeats<Guess>(controls);
+	const { beat, goto, restart: replay } = useFiveBeats(controls, { start: 'do' });
 	const [stage, setStage] = useState(0);
 	const lab = beat === 'lab';
 	const [cutId, setCutId] = useState('neck');
@@ -45,7 +45,6 @@ export function CowAnatomy({ controls, worldId = 'cow-anatomy' }: { controls: Ex
 	return (
 		<div className={`ca-world ${lab ? 'ca-lab' : ''}`} data-world={worldId}>
 			<header className="ca-question" data-experience-overlay="true">
-				<BeatSteps beat={beat} />
 				<h1>{tx(lab ? '最贵的脖仁，一头牛有多少？' : '一头牛，能变成多少肉？')}</h1>
 			</header>
 
@@ -99,13 +98,6 @@ export function CowAnatomy({ controls, worldId = 'cow-anatomy' }: { controls: Ex
 							{tx('再切一头牛')}
 						</button>
 					</div>
-				) : beat === 'guess' ? (
-					<GuessCard
-						question={tx('先猜：一头牛，最后有多少能变成肉？')}
-						options={guesses.map((g) => ({ id: g.id, label: tx(g.label) }))}
-						onChoose={choose}
-						skip={tx('不猜，直接切')}
-					/>
 				) : beat === 'do' ? (
 					<>
 						{stage === 1 && <p>{copy.firstCut(l)}</p>}
@@ -126,13 +118,11 @@ export function CowAnatomy({ controls, worldId = 'cow-anatomy' }: { controls: Ex
 					</>
 				) : beat === 'see' ? (
 					<BeatResult
-						verdict={guess && copy.verdict(l, guess)}
-						right={guess !== null && guessIsRight(guess)}
 						next={{ label: `${tx('原来如此')} →`, onClick: () => goto('know') }}
 					>
 						<p className="ca-big-line">{copy.result(l)}</p>
 						<p>{copy.feel(l)}</p>
-						<p className="ca-src">{tx('剩下的红块就是肉。左下是第一刀拿走的，右下是第二刀拿走的。')}</p>
+						<p className="ca-src">{tx('剩下的红块就是肉，一块 1 公斤。左边是第一刀拿走的，右边是第二刀拿走的。')}</p>
 					</BeatResult>
 				) : (
 					<Conclusion

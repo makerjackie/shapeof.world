@@ -66,6 +66,7 @@
   "Im": "Im",
   "Re": "Re",
   "Tc": "Tc",
+  "？": "?",
   "人": "people",
   "常": "Normal",
   "大气": "Atmosphere",
@@ -161,9 +162,6 @@
   "迟到的巨响": "The sound arrives late",
   "海啸到了": "The tsunami arrives",
   "外海的浪超过 100 米。画面会自己升高，让你从上面看。": "Out at sea the wave is over 100 m high. The view rises by itself so you can look down on it.",
-  "天黑": "Darkness",
-  "太阳不见了": "The sun is gone",
-  "细灰和烟尘铺满高空。太阳还在，光却下不来。": "Fine dust and soot fill the high air. The sun is still there, but its light cannot get down.",
   "海水退下去，又涌上来": "The sea draws back, then comes in",
   "北大西洋很多海岸，离岸的浪就有 10 米以上。": "Off many North Atlantic coasts the wave was already over 10 m high.",
   "夜空亮成了红色": "The night sky turns red",
@@ -230,5 +228,8 @@
   "离得太远，不一定听得见。空气里的压力波这时传到，气压会突然变化。": "This far away it may not be heard. The pressure wave in the air arrives now, and the air pressure suddenly shifts.",
   "气压波": "Air pressure wave",
   "气压忽然一变": "The air pressure jumps",
-  "约": "~"
+  "约": "~",
+  "天亮了": "Daybreak",
+  "天亮了，太阳却没露面": "Morning comes, but no sun",
+  "细灰和烟尘铺满高空，白天只剩一点昏光。之后两周越来越暗，直到植物没法生长。": "Fine dust and soot fill the high air, and day is only a dim glow. Over the next two weeks it gets darker still, until plants can no longer grow."
 }

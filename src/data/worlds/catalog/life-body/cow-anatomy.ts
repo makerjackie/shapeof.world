@@ -12,7 +12,7 @@ export default {
     posterSource: '田纳西大学推广处 PB1829 · 潮州 DB4451/T 9—2024',
     posterPosition: '50% 50%',
     question: '一头牛，能变成多少肉？',
-    hook: '600 个方块拼成一头 600 kg 的牛。先猜，再拖两刀：去掉皮、头、蹄、内脏，再剔掉骨头和肥油，看最后剩下多少肉。',
+    hook: '一头 600 kg 的牛站在你面前。拖两刀：先去掉皮、头、蹄、内脏，再剔掉骨头和肥油，看最后剩下多少肉。',
     payoff: '一头牛，不到一半能变成肉：600 kg 的牛约切出 244 kg 肉。最贵的脖仁，一头牛只有约 0.5–1 kg。',
     topicLabel: '动物与饮食',
     translations: {
@@ -22,7 +22,7 @@ export default {
         posterHook: 'Less than half of a cow becomes meat.',
         posterSource: 'University of Tennessee Extension PB1829 · Chaozhou DB4451/T 9—2024',
         question: 'How much of a cow ends up as meat?',
-        hook: 'A 600 kg cow made of 600 blocks. Guess first, then make two cuts: hide, head, feet and organs, then bone and fat. See how much meat is left.',
+        hook: 'A 600 kg cow stands in front of you. Make two cuts: hide, head, feet and organs, then bone and fat. See how much meat is left.',
         payoff: 'Less than half of a cow becomes meat: a 600 kg cow gives about 244 kg. The prized neck cut is only about 0.5–1 kg per cow.',
         topicLabel: 'Animals & Food',
       },
@@ -69,13 +69,20 @@ export default {
         note: '口感秒数不是安全线，吃之前要熟透。',
         noteEn: 'Texture timings are not a safety line; cook meat through.',
       },
+      {
+        label: '照片：短角牛，H. A. Strohmeyer 摄，约 1920 年代（公有领域）',
+        labelEn: 'Photo: Shorthorn bull by H. A. Strohmeyer, about 1920s (public domain)',
+        url: 'https://commons.wikimedia.org/wiki/File:Shorthorn_Bull_(22803759305).jpg',
+        note: '去掉了背景，调亮了颜色。这头牛的真实体重没有记录，600 kg 是用来算账的数字。',
+        noteEn: 'Background removed and colours lifted. Its real weight is not recorded; 600 kg is the figure used for the arithmetic.',
+      },
     ],
     fieldNotes: [
       {
         label: '这头牛是谁',
         labelEn: 'Which cow',
-        body: '比例来自美国的一头育肥阉牛。潮汕常用的本地黄牛个头更小，屠宰率也更低，所以真实比例会更少一些。各部位占比是带骨的胴体比例。盘子插画由 AI 生成，是示意，不是照片。',
-        bodyEn: 'The shares come from a US feedlot steer. The local yellow cattle common in Chaoshan are smaller and dress out lower, so the real share is somewhat less. Primal shares are of the bone-in carcass. The plate illustrations are AI-generated, not photographs.',
+        body: '出肉的比例来自美国的一头育肥阉牛，照片是另一头：一头短角公牛。潮汕常用的本地黄牛个头更小，屠宰率也更低，所以真实比例会更少一些。各部位占比是带骨的胴体比例。盘子插画由 AI 生成，是示意，不是照片。',
+        bodyEn: 'The yield shares come from a US feedlot steer; the photo is a different animal, a Shorthorn bull. The local yellow cattle common in Chaoshan are smaller and dress out lower, so the real share is somewhat less. Primal shares are of the bone-in carcass. The plate illustrations are AI-generated, not photographs.',
       },
     ],
     provenance: {
