@@ -86,6 +86,7 @@ export const filmKeywords: Readonly<Record<string, string>> = {
   BV1bqxQ6FEWC: '历史 地球 瘟疫 | history plague',
   AMCWLuPueJg: '历史 瘟疫 | history plague',
   BV1D24369Em4: '历史 朝代 王朝 | history dynasty',
+  'ev-battery': '电动车 电车 新能源车 电动汽车 冬天 续航 掉电 里程焦虑 锂电池 动力电池 锂离子 电解液 石墨 正极 负极 隔膜 快充 充电 充电桩 析锂 枝晶 热泵 磷酸铁锂 三元锂 诺贝尔奖 初中化学 高中化学 初中物理 | electric car EV winter range cold weather battery lithium ion electrolyte graphite cathode anode separator fast charging charger plating dendrite heat pump LFP NMC Nobel chemistry physics',
   BV1834w6oEvU: '钱 家族 经济 | money family',
   BV1yvxs61EdX: '房子 买房 钱 经济 | housing money',
   BV1m1xc6DEhb: '房子 买房 楼房 城市 | housing building city',
