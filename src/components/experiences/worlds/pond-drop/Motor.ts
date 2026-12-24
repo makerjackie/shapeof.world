@@ -35,7 +35,7 @@ const shade = /* glsl */ `
   varying vec3 vOut, vView, vColor; varying float vLight, vGlass;
   void main() {
     vec3 n = normalize(vOut), v = normalize(-vView);
-    float facing = max(dot(n, v), 0.);
+    float facing = clamp(dot(n, v), 0., 1.); // rounding can take it past 1, and pow() of a negative number blacks out the whole picture
     float key = max(dot(n, normalize(vec3(-.48, .70, .53))), 0.), open = clamp(vLight, 0., 1.);
     vec3 color = vColor * (key * .92 * mix(.35, 1., open) + mix(vec3(.05, .07, .16), vec3(.26, .29, .36), .5 + .5 * n.y) * open);
     color += vColor * vColor * pow(1. - facing, 1.6) * .20 * open; // light that has soaked through

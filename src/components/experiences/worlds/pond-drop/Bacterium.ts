@@ -154,7 +154,7 @@ const tubeFragment = /* glsl */ `
   void main() {
     if (vAlong < vFrom || vShow < .01) discard;
     vec3 n = normalize(vNormal), v = normalize(-vView);
-    float facing = max(dot(n, v), 0.);
+    float facing = clamp(dot(n, v), 0., 1.); // rounding can take it past 1, and pow() of a negative number blacks out the whole picture
     vec3 gold = vec3(1.25, .82, .32);
     vec3 thin = gold * (.25 + .9 * facing) * mix(.55, 1., vSharp) * vSharp * 1.5;
     // Close enough, it is a tube laid from eleven strands that wind slowly round it.
