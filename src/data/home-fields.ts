@@ -13,11 +13,11 @@ export type HomeField = {
 export const homeFields: readonly HomeField[] = [
   {
     id: 'space', categoryId: 'cosmos', title: { zh: '宇宙', en: 'Space' },
-    worldIds: ['black-hole-flyby', 'solar-system', 'galaxy-collision', 'moon-voyage', 'three-body'],
+    worldIds: ['black-hole-flyby', 'solar-system', 'eclipses', 'three-body', 'moon-voyage'],
   },
   {
     id: 'earth', categoryId: 'earth-climate', title: { zh: '地球', en: 'Earth' },
-    worldIds: ['typhoon-eye', 'no-tibet', 'earth-and-nature', 'aurora', 'vegetation-atlas'],
+    worldIds: ['typhoon-eye', 'aurora', 'last-day', 'no-tibet', 'earth-spin-orbit'],
   },
   {
     id: 'life', categoryId: 'life-body', title: { zh: '生命', en: 'Life' },
@@ -29,7 +29,7 @@ export const homeFields: readonly HomeField[] = [
   },
   {
     id: 'math', categoryId: 'math-signals', title: { zh: '数学', en: 'Mathematics' },
-    worldIds: ['mandelbrot-zoom', 'equation-wormhole', 'butterfly-effect', 'complex-mapping', 'fluid-sim'],
+    worldIds: ['fourth-dimension', 'mandelbrot-zoom', 'butterfly-effect', 'equation-wormhole', 'fluid-sim'],
   },
   {
     id: 'art', categoryId: 'works', title: { zh: '名画', en: 'Paintings' },

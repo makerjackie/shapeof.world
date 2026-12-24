@@ -3,7 +3,7 @@
   "pageSize": 48,
   "tailAbsorb": 12,
   "bucketCount": 256,
-  "total": 51,
+  "total": 52,
   "pageCount": 1,
   "categories": [
     {
@@ -23,7 +23,7 @@
     },
     {
       "id": "beautiful-math",
-      "count": 1,
+      "count": 2,
       "pageCount": 1
     },
     {
@@ -118,7 +118,7 @@
     },
     {
       "id": "math-signals",
-      "count": 10,
+      "count": 11,
       "pageCount": 1
     },
     {

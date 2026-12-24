@@ -24,6 +24,34 @@ export type ChangelogRelease = {
 
 export const changelogReleases: readonly ChangelogRelease[] = [
   {
+    id: '2026-12-24-fourth-dimension',
+    date: '2026-12-24',
+    title: '新世界：四维的东西，路过一间屋子',
+    titleEn: 'New: something four-dimensional passes through a room',
+    body: '锁好的保险柜，柜门没开，里面的鸭子到了外面。先对纸上的小人做一遍，再看同一件事发生在我们身上。还可以转一转四维方块的影子，把八个立方体折成一个。',
+    bodyEn: 'The safe is locked, the door never opened, and the duck is outside. Do it first to the people drawn on paper, then watch it happen in our room. Turn the shadow of a four-dimensional cube, and fold one out of eight ordinary cubes.',
+    worldIds: ['fourth-dimension'],
+    majorUpdateWorldIds: ['fourth-dimension'],
+  },
+  {
+    id: '2026-12-24-closer-look',
+    date: '2026-12-24',
+    title: '走近看：心脏、清明上河图、池塘',
+    titleEn: 'A closer look at the heart, the Qingming scroll and the pond',
+    body: '心脏的主动脉整条剖开了，切面看得见肌肉的纹理。清明上河图里，桥上抛绳的人站到了栏杆外，骆驼长出了长毛。池塘里，细菌的马达和尾巴接上了实测的结构。',
+    bodyEn: 'The aorta is now open along its whole length and the cut walls show their muscle. On the Qingming bridge the man with the rope stands outside the rail, and the camels have their winter coats. In the pond, the bacterial motor meets its tail through a measured structure.',
+    worldIds: ['heartbeat', 'qingming-scroll', 'pond-drop'],
+  },
+  {
+    id: '2026-12-24-worlds-tidied',
+    date: '2026-12-24',
+    title: '老世界在手机上更好看清',
+    titleEn: 'Older worlds are easier to read on a phone',
+    body: '十几个世界放大了小字，标签不再叠在一起。用圆画曲线那里改正了两处数学错误，恐龙灭绝那一天不再偶尔黑一下。银河系会不会撞上仙女座，也按最新的测量重新写了。',
+    bodyEn: 'Small print is larger in a dozen worlds and labels no longer sit on top of each other. Two mathematical slips are fixed in the drawing circles, the last day of the dinosaurs no longer blinks, and the odds of the Milky Way meeting Andromeda follow the latest measurements.',
+    worldIds: ['fourier', 'last-day', 'galaxy-collision'],
+  },
+  {
     id: '2026-12-24-find-worlds',
     date: '2026-12-24',
     title: '搜得到了，首页也更快了',

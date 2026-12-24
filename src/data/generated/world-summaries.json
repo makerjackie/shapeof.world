@@ -1492,5 +1492,34 @@
     "evidence": "modeled",
     "accent": "#ffb468",
     "posterPosition": "62% 50%"
+  },
+  {
+    "id": "fourth-dimension",
+    "index": "52",
+    "poster": "/assets/posters/fourth-dimension.webp",
+    "posterMobile": "/assets/posters/mobile/fourth-dimension.webp",
+    "posterDesktop": "/assets/posters/desktop/fourth-dimension.webp",
+    "title": "四维空间",
+    "posterTitle": "四维空间",
+    "posterHook": "四维的东西路过一间屋子，会看见什么？先去问问纸上的小人。",
+    "question": "四维的东西来到我们屋里，会是什么样子？",
+    "topicLabel": "几何",
+    "translations": {
+      "en": {
+        "title": "The fourth dimension",
+        "posterTitle": "The fourth dimension",
+        "posterHook": "Something four-dimensional passes through a room. What would you see? Ask the people who live on paper.",
+        "question": "What would a four-dimensional thing look like in our room?",
+        "topicLabel": "geometry"
+      }
+    },
+    "primaryCategoryId": "beautiful-math",
+    "renderer": "fourth-dimension",
+    "runtime": "scene-3d",
+    "difficulty": "intro",
+    "duration": 300,
+    "evidence": "modeled",
+    "accent": "#ffbe6b",
+    "posterPosition": "56% 48%"
   }
 ]

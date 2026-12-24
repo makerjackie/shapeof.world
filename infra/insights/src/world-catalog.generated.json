@@ -306,6 +306,12 @@
     "poster": "/assets/posters/thumb/typhoon-eye.webp"
   },
   {
+    "id": "fourth-dimension",
+    "title": "四维空间",
+    "titleEn": "The fourth dimension",
+    "poster": "/assets/posters/thumb/fourth-dimension.webp"
+  },
+  {
     "id": "agent-cutaway",
     "title": "Agent 的修复循环",
     "titleEn": "An Agent’s Repair Loop",
