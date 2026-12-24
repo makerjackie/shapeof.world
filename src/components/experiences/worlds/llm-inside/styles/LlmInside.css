@@ -13,15 +13,18 @@
 @keyframes li-in { from { opacity: 0 } }
 
 .li-line { font-weight: 660; }
+.li-line span { white-space: nowrap; }
 .li-line [data-given] { color: #ffc98a; }
-.li-line[data-phase='read'] > span { animation: li-read .5s calc(var(--at) * .85s) both; }
+.li-line[data-phase='read'] span { animation: li-read .5s calc(var(--at) * .85s) both; }
 @keyframes li-read { 0% { opacity: .45 } 45% { opacity: 1; text-shadow: 0 0 18px #ffce8d } 100% { opacity: 1 } }
 .li-line i { display: inline-block; width: 1.5em; height: 2px; margin-left: .25em; vertical-align: -.12em; background: var(--wk-accent); animation: li-blink 1.1s steps(2, jump-none) infinite; }
 @keyframes li-blink { from { opacity: 1 } to { opacity: .25 } }
-.wk .wk-title .li-now { min-height: 3.2em; margin-top: 20px; max-width: 26em; font-size: clamp(17px, 1.5cqw, 26px); line-height: 1.6; }
+.wk .wk-title.is-opening p.li-now { min-height: 3.2em; margin-top: 20px; max-width: 21em; font-size: clamp(18px, 1.9cqw, 34px); line-height: 1.6; }
 @media (prefers-reduced-motion: reduce) { .li-line *, .li-line i, .wk .li-mark { animation: none !important; } }
 .wk .wk-title.is-opening h1 { word-break: keep-all; }
 .is-back .li-mark { animation: none; }
 .li-near { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .wk .li-near button { height: 34px; padding: 0 13px; border: 1px solid var(--wk-rule); border-radius: 18px; font-size: 15px; }
 .wk .li-near button:hover { color: var(--wk-accent); }
+/* On a phone the two river tools stand above the slider. */
+@container (max-width: 720px) or (max-aspect-ratio: 9/10) { .wk:has(.li-stage) .wk-transport ~ .wk-tools { display: flex; bottom: calc(var(--wk-rail) + 146px); } }

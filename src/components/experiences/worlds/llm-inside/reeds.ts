@@ -60,7 +60,7 @@ void main() {
   // Light from behind runs along the upper edges.
   c += uEdge * edge * (.05 + .95 * max(slope.y * 2.2 + slope.x * sign(uSun.x - view.x) * 1.1, 0.)) * (.10 + .90 * into * into * into * into) * smoothstep(.05, .8, vKind.x);
   vec3 away = vWorld - uLampAt; c += vec3(1., .50, .16) * uLamp * .55 / (1. + 1.3 * dot(away, away)) * (.4 + edge);
-  c += vPool * (.10 + .55 * edge) * (.4 + .6 * vKind.x);
+  c += vPool * (.10 + .55 * edge) * (.4 + .6 * vKind.x); c *= 1. - .62 * uAbove;
   gl_FragColor = vec4(far(c, vWorld), clamp((s.r - .12) * 1.5, 0., 1.));
 }` })); this.mesh.frustumCulled = false
   }

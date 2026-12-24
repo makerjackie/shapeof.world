@@ -41,7 +41,7 @@ export const HOURS = {
     cloudLit: [1.0, .98, .95], cloudDark: [.58, .67, .78], clouds: .55,
     deep: [.004, .115, .195], shallow: [.095, .52, .49], soil: [.20, .185, .095], moss: [.085, .17, .050], sand: [.78, .66, .45],
     foot: [.02, .04, .02], reed: [.09, .17, .05], reedToo: [.16, .16, .05], edge: [.7, .75, .42],
-    fog: .0042, lamp: 0, paper: [1, .98, .94], paperSide: [.42, .42, .42],
+    fog: .0042, lamp: 0, paper: [1, .98, .94], paperSide: [.10, .075, .05],
   },
   mist: {
     sun: [4, 17], sunColour: [.60, .72, .82], top: [.018, .050, .078], mid: [.060, .125, .155], low: [.235, .33, .345], glow: [.13, .19, .20],
@@ -58,13 +58,15 @@ const u = (name: string) => `u${name[0].toUpperCase()}${name.slice(1)}`
 
 /** The uniforms every part shares; changing the hour changes them all at once. */
 export class Light {
-  readonly uniforms: Record<string, T.IUniform> = { uSun: { value: new T.Vector3() }, uTime: { value: 0 }, uEye: { value: new T.Vector3() }, uLampAt: { value: new T.Vector3() }, uNoise: { value: noiseTexture() }, uRipple: { value: rippleTexture() } }
+  readonly uniforms: Record<string, T.IUniform> = { uSun: { value: new T.Vector3() }, uTime: { value: 0 }, uEye: { value: new T.Vector3() }, uLampAt: { value: new T.Vector3() }, uAbove: { value: 0 }, uNoise: { value: noiseTexture() }, uRipple: { value: rippleTexture() } }
   private now: Record<string, number[]> = {}
+  /** Turns the sun further to the right, out of a narrow picture. */
+  aside = 0
   constructor(hour: HourId) { for (const n of NAMES) this.uniforms[u(n)] = { value: new T.Vector3() }; for (const n of SINGLE) this.uniforms[u(n)] = { value: 0 }; this.go(hour, 1) }
   /** Moves the light a part of the way (`k`, 0 to 1) to an hour. */
   go(hour: HourId, k: number) {
     const to = HOURS[hour] as Hour, step = (name: string, goal: readonly number[]) => { const was = this.now[name] ??= [...goal]; goal.forEach((g, i) => { was[i] += (g - was[i]) * k }); return was }
-    const [turn, height] = step('sun', to.sun).map(v => v * Math.PI / 180); this.uniforms.uSun.value.set(Math.sin(turn) * Math.cos(height), Math.sin(height), -Math.cos(turn) * Math.cos(height))
+    const [turn, height] = step('sun', to.sun).map((v, i) => (i ? v : v + this.aside) * Math.PI / 180); this.uniforms.uSun.value.set(Math.sin(turn) * Math.cos(height), Math.sin(height), -Math.cos(turn) * Math.cos(height))
     for (const n of NAMES) { const [r, g, b] = step(n, to[n]); this.uniforms[u(n)].value.set(r, g, b) }
     for (const n of SINGLE) this.uniforms[u(n)].value = step(n, [to[n]])[0]
   }
@@ -72,7 +74,7 @@ export class Light {
 }
 
 export const skyGlsl = /* glsl */`
-uniform vec3 uSun, uSunColour, uTop, uMid, uLow, uGlow, uCloudLit, uCloudDark, uEye; uniform float uTime, uClouds, uFog; uniform sampler2D uNoise;
+uniform vec3 uSun, uSunColour, uTop, uMid, uLow, uGlow, uCloudLit, uCloudDark, uEye; uniform float uTime, uClouds, uFog, uAbove; uniform sampler2D uNoise;
 float power(float x, float n) { return pow(clamp(x, 1e-4, 1.), n); }
 vec3 air(vec3 d) {
   float h = max(d.y, 0.), s = max(dot(d, uSun), 0.);

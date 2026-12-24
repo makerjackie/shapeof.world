@@ -97,7 +97,7 @@ export const mapGlsl = /* glsl */`uniform sampler2D uMap, uPool; uniform vec3 uF
 vec3 poolAt(vec2 p) { return texture(uPool, (p - uFrame.xy) / uFrame.z * .5 + .5).rgb; }`
 
 const groundGlsl = /* glsl */`
-uniform sampler2D uField, uRipple; uniform mat4 uBack; uniform vec4 uBoat; uniform vec3 uLampAt, uDeep, uShallow, uSoil, uMoss, uSand, uReed, uFoot; uniform float uLamp, uIslands; varying vec2 vUv;
+uniform sampler2D uField, uRipple; uniform mat4 uBack; uniform vec4 uBoat; uniform vec3 uLampAt, uDeep, uShallow, uSoil, uMoss, uSand, uReed, uFoot, uEdge; uniform float uLamp, uIslands; varying vec2 vUv;
 ${skyGlsl}${mapGlsl}
 vec2 ripple(vec2 p) { return texture2D(uRipple, p).rg * 2. - 1.; }
 void main() {
@@ -112,6 +112,7 @@ void main() {
   // Land.
   float grain = texture2D(uNoise, p * .9).b, patches = smoothstep(.36, .64, texture2D(uNoise, p * .027 + .37).g);
   vec3 land = mix(uSoil, uMoss, patches) * (.55 + .9 * grain) * (.7 + .8 * (n2 + .5));
+  float above = uAbove, clump = texture2D(uNoise, p * .11).b * .6 + texture2D(uNoise, p * .047 + .5).b * .4; land *= mix(1., .30 + .8 * smoothstep(.35, .75, clump), above); land += uEdge * .035 * above * smoothstep(.55, .8, clump);
   float beach = 1. - smoothstep(.02, .16 + .3 * (n2 + .5) + uIslands * .5, d); land = mix(land, uSand * (.72 + .5 * grain), beach * .85); land *= mix(.38, 1., smoothstep(-.02, .10, d));
   // Low light catches the side of the ground that faces it.
   float slope = texture2D(uNoise, p * .16).r - texture2D(uNoise, p * .16 - uSun.xz * .012).r; land *= 1. + clamp(slope * 9., -.6, 1.6) * near;
@@ -131,7 +132,9 @@ void main() {
   mirror = mix(mirror, mix(uFoot, uReed, .45) * 1.4 + air(vec3(r.x, .05, r.z)) * .05, hidden * .86);
   float glint = power(max(dot(r, uSun), 0.), 260.);
   vec3 water = mix(body, mirror, glass) + uSunColour * glint * 2.2 * (1. - hidden) + wake * air(vec3(ray.x, .3, ray.z)) * .30;
-  water += f.w * uGlow * (.32 + .55 * power(1. - up, 1.5)) * (1. + rough.x * .5);
+  // From high up the whole delta mirrors the bright sky; the road taken shines most.
+  vec3 thread = (uMid * .50 + uLow * .34) * (.85 + .5 * n2 + .35 * rough.x), road = (uSunColour + uLow * .25) * (1.02 + .45 * rough.x + .35 * n2);
+  water = mix(water, mix(thread, road, clamp(f.w, 0., 1.)), above * .92);
   float foam = smoothstep(.10, 0., abs(d + .05 + .05 * sin(uTime * .8 + n1 * 30.))) * uIslands; water = mix(water, vec3(.9), foam * .5);
 
   // The lamp on the boat.
