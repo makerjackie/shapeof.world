@@ -24,6 +24,16 @@ export type ChangelogRelease = {
 
 export const changelogReleases: readonly ChangelogRelease[] = [
   {
+    id: '2026-12-24-tiangong-cabin',
+    date: '2026-12-24',
+    title: '走进天宫课堂，看看睡袋旁边的小圆窗',
+    titleEn: 'A look through the porthole beside a Tiangong sleeping bag',
+    body: '从天和的折叠桌出发，去问天找睡袋旁的舷窗，再到梦天看看头顶和脚下的实验柜。12 个课堂视角都能接着自由漫游。点「看对照」，还能比较三舱刚进驻时的物资摆放，看看哪些细节有照片可查。',
+    bodyEn: 'Start at the folding table in Tianhe, find the porthole in Wentian and look above and below for racks in Mengtian. Move freely from any of the 12 class views. Open Compare to see the stowage on arrival and check which details the photos support.',
+    worldIds: ['tiangong'],
+    majorUpdateWorldIds: ['tiangong'],
+  },
+  {
     id: '2026-12-24-aurora',
     date: '2026-12-24',
     title: '极光重做：站在挪威峡湾边，抬头就是',
