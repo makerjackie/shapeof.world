@@ -12,6 +12,8 @@ export const dyes = {
   skin: '#f3b13f', skinPale: '#ffdf8c',
   pump: ['#c8568a', '#f0b8c4', '#8a4c93', '#e7d3a8'], gate: ['#3b8fa3'], rab: ['#5a9e54', '#a9c969'], syt: ['#e98a72'],
   atp: '#ffe14a',
+  /** The letters of the message and of DNA; U and T share one. */
+  letters: { A: '#f8c33c', U: '#ee5b49', T: '#ee5b49', G: '#27a58c', C: '#3f86dd' },
 } as const
 
 /** The crowd: two or three tones for each kind. */

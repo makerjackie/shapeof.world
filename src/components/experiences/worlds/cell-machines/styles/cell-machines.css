@@ -6,3 +6,22 @@
 .wk:has(.cm-stage) .wk-title h1 { white-space: pre-line; }
 .wk[data-shade='side']:has(.cm-stage)::before { background: linear-gradient(180deg, rgba(6, 44, 58, .5), transparent 100px), linear-gradient(90deg, rgba(5, 44, 60, .8), rgba(7, 56, 70, .4) 30%, transparent 54%), linear-gradient(0deg, rgba(4, 34, 50, .6), transparent 22%); }
 .wk[data-shade='ends']:has(.cm-stage)::before { background: linear-gradient(180deg, rgba(6, 44, 58, .5), transparent 100px), linear-gradient(90deg, rgba(5, 44, 60, .5), transparent 34%), linear-gradient(0deg, rgba(4, 34, 50, .6), transparent 22%); }
+.wk .cm-count { bottom: calc(var(--wk-rail) + 84px); }
+
+/* The word that can be changed: three wheels of four letters. */
+.cm-word { position: absolute; z-index: 2; right: var(--wk-edge); top: 50%; display: grid; grid-template-columns: repeat(3, 46px); justify-content: center; gap: 8px; padding: 16px 18px 14px; border-radius: 20px; transform: translateY(-50%); }
+.cm-word p { grid-column: 1 / -1; font-size: 14px; font-weight: 600; text-align: center; }
+.cm-word small { display: block; color: var(--wk-soft); font-size: 12px; font-weight: 450; }
+.cm-letters { display: grid; gap: 5px; }
+.wk .cm-letters button { height: 36px; border-radius: 11px; color: #ffffffb8; background: #ffffff12; font-size: 16px; font-weight: 640; }
+.wk .cm-letters [aria-pressed='true'] { color: #10202a; background: var(--hue); box-shadow: 0 0 0 2px #ffffff40; }
+.cm-letters [data-letter='A'] { --hue: #f8c33c; } .cm-letters :is([data-letter='U'], [data-letter='T']) { --hue: #f2705f; } .cm-letters [data-letter='G'] { --hue: #3cc0a5; } .cm-letters [data-letter='C'] { --hue: #6aa9f0; }
+.cm-word output { grid-column: 1 / -1; font-size: 14px; text-align: center; }
+.cm-word output b { letter-spacing: .08em; }
+@media (hover: hover) { .wk .cm-letters button:not([aria-pressed='true']):hover { background: #ffffff26; color: #fff; } }
+@container (max-width: 720px) or (max-aspect-ratio: 9/10) {
+  .cm-word { right: 4cqw; left: 4cqw; top: auto; bottom: calc(var(--wk-rail) + 150px); grid-template-columns: 1fr; gap: 5px; padding: 10px 14px; transform: none; }
+  .cm-word p { display: flex; justify-content: space-between; } .cm-word small { align-self: center; }
+  .cm-letters { grid-template-columns: repeat(4, 1fr); } .wk .cm-letters button { height: 32px; font-size: 14px; }
+  .wk:has(.cm-word) .cm-count { display: none; }
+}

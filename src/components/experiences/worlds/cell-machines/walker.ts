@@ -49,11 +49,12 @@ export class Walker {
     const atoms = parts.get('atp')![0], dots = geometry(grow([atoms], { step: 0.11, blur: 0.115, level: 0.42 })); this.food = add(dots, paint(dyes.atp, 12)); this.crumbs = add(dots, paint('#f7b733', 13))
   }
   /** Poses everything for where the walk has got to. `scroll` is how far the world has moved under it. */
-  pose(walk: Walk, scroll: number, hold: T.Vector3, time: number) {
+  pose(walk: Walk, scroll: number, hold: T.Vector3, time: number, jolt = 0) {
     const now = stand(walk.walked), a = new T.Vector3(), b = new T.Vector3()
     now.feet.forEach((f, i) => {
       const mesh = this.feet[i], k = f.air
-      mesh.position.set(f.x - scroll + this.centre.x, this.centre.y + f.lift, this.centre.z + f.side); mesh.rotation.set(Math.sin(time * 9 + i) * 0.12 * k + f.side * 0.1, f.side * 0.09, -0.75 * k)
+      const shake = () => (Math.random() - 0.5) * jolt * (f.air > 0.02 ? 5 : 0.7)
+      mesh.position.set(f.x - scroll + this.centre.x + shake(), this.centre.y + f.lift + shake(), this.centre.z + f.side + shake()); mesh.rotation.set(Math.sin(time * 9 + i) * 0.12 * k + f.side * 0.1, f.side * 0.09, -0.75 * k)
     })
     const settle = 1 - Math.min(1, walk.bite * 1.6) * 0.16
     this.neck.set(now.neck - scroll + this.centre.x + 2.2, this.centre.y + 4.7 + Math.sin(Math.PI * now.swing) * 0.7 - (1 - settle) * 2.5, this.centre.z + 0.7)
@@ -61,7 +62,7 @@ export class Walker {
     this.hold.copy(hold)
     // The rope hangs slack when the parcel is near and straightens when it is far.
     const [p0, p1, p2, p3] = this.rope.path; p0.copy(this.neck); p3.copy(hold); b.subVectors(hold, this.neck); const d = b.length(), slack = Math.sqrt(Math.max(0, ROPE * ROPE - d * d)) * 0.62; a.set(-b.y, b.x, 0).normalize()
-    p1.copy(p0).addScaledVector(b, 0.3).addScaledVector(a, -slack * 0.35); p1.y += 5; p2.copy(p0).addScaledVector(b, 0.72).addScaledVector(a, slack * 0.55); p2.z += Math.sin(time * 0.7) * 2
+    p1.copy(p0).addScaledVector(b, 0.3).addScaledVector(a, -slack * 0.35); p1.y += 5; if (jolt) { p1.x += (Math.random() - 0.5) * 7 * jolt; p1.z += (Math.random() - 0.5) * 7 * jolt } p2.copy(p0).addScaledVector(b, 0.72).addScaledVector(a, slack * 0.55); p2.z += Math.sin(time * 0.7) * 2
     b.subVectors(p3, p2).normalize(); this.grips.forEach((g, i) => { g.position.copy(p3).addScaledVector(b, -2.4); g.position.z += i ? -3.1 : 3.1; g.position.x += i ? 1 : -1; g.rotation.set(i ? 0.4 : -0.5, i ? 2.2 : 0.3, 0.8 + Math.sin(time + i) * 0.1) })
     // Food arrives at the front foot; what is left of it drops off the back one.
     const front = this.feet[now.back ? 0 : 1], bite = walk.bite, e = 1 - (1 - bite) ** 3; a.copy(this.pocket).applyEuler(front.rotation).add(front.position)

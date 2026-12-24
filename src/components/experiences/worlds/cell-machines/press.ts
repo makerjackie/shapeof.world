@@ -76,7 +76,7 @@ void main() {
   float other = step(.5, abs(a.w - f.w)) + step(.5, abs(b.w - f.w)) + step(.5, abs(c.w - f.w)) + step(.5, abs(e.w - f.w)); float close = min(min(abs(a.z - d), abs(b.z - d)), min(abs(c.z - d), abs(e.z - d)));
   if (d < 9000.) line = max(line, min(other, 2.) * .36);
   line = max(line, rim);
-  if (d > 9000.) { oColour = vec4(air, 0.); return; }
+  if (d > 9000.) { oColour = vec4(air, 1.); return; }
   vec2 gap = texture(uGaps, vUv).rg; vec3 col = tint.rgb;
   float shut = 1. - gap.r * mix(1., gap.g, .75);
   float rich = smoothstep(.08, .5, max(col.r, max(col.g, col.b)) - min(col.r, min(col.g, col.b))); col = mix(col, col * mix(uShade, col, rich * .8), clamp(shut, 0., 1.) * .95);
@@ -87,7 +87,7 @@ void main() {
   float grey = dot(col, vec3(.3, .55, .15)); col = mix(col, mix(vec3(grey), air, .6), far * .55); col = mix(col, air, far * .93);
   oColour = vec4(col, tint.a);
 }`, { uTint: { value: tint }, uForm: { value: form }, uGaps: { value: this.soft2.texture }, uLine: { value: 1 }, ...this.lens, ...this.air })
-    this.last = new Fill(/* glsl */`uniform sampler2D uSheet, uForm; uniform vec2 uDot, uTan; uniform vec3 uSmear; uniform mat4 uTurn; uniform float uFade, uSeed;
+    this.last = new Fill(/* glsl */`uniform sampler2D uSheet, uForm; uniform vec2 uDot, uTan; uniform vec3 uSmear; uniform vec3 uTop, uMiddle, uBottom; uniform mat4 uTurn; uniform float uFade, uSeed;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 vec3 at(vec2 p) { return texture(uSheet, p).rgb; }
 float luma(vec3 c) { return dot(c, vec3(.299, .587, .114)); }
@@ -100,14 +100,14 @@ void main() {
   // The road and the crowd smear when the walker runs; it does not.
   if (dot(uSmear, uSmear) > .01) {
     vec3 sum = vec3(0.); float all = 0., j = hash(gl_FragCoord.xy + uSeed) - .5;
-    vec4 f = texture(uForm, vUv); float dd = min(f.z, 1200.); vec3 p = vec3((vUv * 2. - 1.) * uTan * dd, -dd); vec4 q = uTurn * vec4(p + uSmear, 1.); vec2 to = (q.xy / q.w * .5 + .5 - vUv);
+    vec4 f = texture(uForm, vUv); float dd = f.z > 9000. ? 140. : f.z; vec3 p = vec3((vUv * 2. - 1.) * uTan * dd, -dd); vec4 q = uTurn * vec4(p + uSmear, 1.); vec2 to = (q.xy / q.w * .5 + .5 - vUv);
     float size = length(to); to *= min(1., .22 / max(size, 1e-4));
     for (int i = 0; i < 13; i++) { vec4 s = texture(uSheet, vUv + to * ((float(i) + j) / 12. - .5)); sum += s.rgb * (s.a + .002); all += s.a + .002; }
     col = mix(col, sum / all, here.a);
   }
   col += (hash(gl_FragCoord.xy + uSeed) - .5) * .012;
-  oColour = vec4(mix(vec3(.027, .035, .043), col, uFade), 1.);
-}`, { uSheet: { value: this.sheet.texture }, uForm: { value: form }, uFade: { value: 1 }, uSeed: { value: 0 }, ...this.lens, ...this.smear })
+  vec3 veil = mix(mix(uBottom, uMiddle, smoothstep(0., .5, vUv.y)), uTop, smoothstep(.42, 1., vUv.y)); oColour = vec4(mix(veil, col, uFade), 1.);
+}`, { uSheet: { value: this.sheet.texture }, uForm: { value: form }, uFade: { value: 1 }, uSeed: { value: 0 }, ...this.lens, ...this.smear, ...this.air })
   }
   paint(air: Air) { const u = this.air; u.uTop.value.copy(colour(air.top)); u.uMiddle.value.copy(colour(air.middle)); u.uBottom.value.copy(colour(air.bottom)); u.uInk.value.copy(colour(air.ink)); u.uShade.value.copy(colour(air.shade)); u.uLit.value.copy(colour(air.lit)); u.uHaze.value.set(air.from, air.reach) }
   resize(width: number, height: number, ratio: number) {
