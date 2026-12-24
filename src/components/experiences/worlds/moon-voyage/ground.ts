@@ -78,7 +78,10 @@ void main() {
   lean += ((s1.rg * 2. - 1.) * .8 + k2 * .75 + (s3.rg * 2. - 1.) * .75 + k4 * .7) * uRepeat.w;
   tone *= mix(1., (s1.b + s2.b + s3.b + s4.b) * .5, .55);
   vec3 up = normalize(vAt - uCentre), east = normalize(cross(uPole, up)), north = cross(up, east), n = normalize(up + east * lean.x + north * lean.y), eye = normalize(cameraPosition - vAt);
-  float sun = max(dot(n, uSun), 0.), look = max(dot(n, eye), .02), phase = dot(eye, uSun);
+  // Far off, one pixel holds many small slopes, some lit and some dark: their light runs together instead of switching between black and white.
+  vec2 ax = dFdx(a), ay = dFdy(a); vec4 lost = smoothstep(vec4(6.), vec4(200.), sqrt(max(dot(ax, ax), dot(ay, ay))) * 1024. * vec4(1., 2.63, uRepeat.z, uRepeat.z * 3.1));
+  float mixed = .02 + .17 * uRepeat.w * sqrt(dot(lost, vec4(.64, .56, .56, .49))), toward = dot(n, uSun), sun = .5 * (toward + sqrt(toward * toward + mixed * mixed * .25));
+  float look = max(mix(dot(n, eye), dot(up, eye), .3), 0.) + .025, phase = dot(eye, uSun);
   vec3 base = vec3(.132, .127, .118);
   if (uTinted > 0.) { vec3 k = texture2D(uTint, (vUv - uTintBox.xy) * uTintBox.zw).rgb; base = k * k * (k * .3 + .7) * vec3(1., .97, .92); }
   if (uFineBox.w > 0.) { vec2 at = (vUv - uFineBox.xy) * uFineBox.zw + ((s3.rg + s4.rg) * 2. - 2.) * vec2(.0011, .003), in_ = smoothstep(vec2(0.), vec2(.02, .06), at) * smoothstep(vec2(1.), vec2(.98, .94), at); float k = texture2D(uFine, at).g * 2.; base *= mix(1., k * k * .5 + k * .5, in_.x * in_.y); tone = mix(1., tone, .6) * (1. + (s3.b + s4.b - 1.) * 1.5); }
@@ -86,7 +89,7 @@ void main() {
   // Shadow of the ship, softer the longer it is.
   if (uCraft.w > 0.) { vec4 q = uShadowTo * vec4(vAt, 1.); vec2 at = q.xy * .5 + .5; if (all(greaterThan(at, vec2(0.))) && all(lessThan(at, vec2(1.)))) { float long_ = length(vAt - uCraft.xyz); lit *= 1. - textureLod(uShadow, at, clamp(log2(max(long_ * .0093 / .035, 1.)), 0., 7.)).r * uCraft.w; } }
   float back = uTinted > 0. ? 2.1 : 2.6 * (1. + .75 * exp((phase - 1.) * 9.) + .22 * phase);
-  vec3 c = base * (lit * sun / (sun + look + .06 * uTinted) * back + .012 * (1. + dot(n, up)));
+  vec3 c = base * (lit * sun / (sun + look + .06 * uTinted) * back + .014 * (1. + dot(n, up)) + .03 * max(.1 - toward, 0.));
   // Dust blown out along the ground by the engine.
   if (uDust.w > 0.) {
     vec2 out_ = vAt.xz - uDust.xy; float r = length(out_), way = atan(out_.y, out_.x), t = uTime;
