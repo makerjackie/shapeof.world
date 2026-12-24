@@ -45,10 +45,12 @@ void main() { gl_FragColor = vec4(at(vec2(0.)) * .25 + (at(vec2(-1.)) + at(vec2(
 vec3 at(vec2 o) { return texture2D(uFrom, vUv + o * uStep).rgb; }
 void main() { gl_FragColor = vec4(at(vec2(0.)) * .25 + (at(vec2(1., 0.)) + at(vec2(-1., 0.)) + at(vec2(0., 1.)) + at(vec2(0., -1.))) * .125 + (at(vec2(1.)) + at(vec2(-1.)) + at(vec2(1., -1.)) + at(vec2(-1., 1.))) * .0625, 1.); }`, { uFrom: { value: null }, uStep: { value: new T.Vector2() } }, adding)
   private finish: Fill
-  constructor(canvas: HTMLCanvasElement, samples: number) {
+  private nothing = new T.Scene()
+  private eye = new T.Camera()
+  constructor(canvas: HTMLCanvasElement, private samples: number) {
     this.gl = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false, depth: false })
     this.gl.autoClear = false; this.gl.outputColorSpace = T.LinearSRGBColorSpace; this.gl.toneMapping = T.NoToneMapping
-    this.light = target(2, 2, { depthBuffer: true, samples })
+    this.light = target(2, 2, { depthBuffer: true, samples, resolveDepthBuffer: false })
     this.finish = new Fill(/* glsl */`uniform sampler2D uLight, uGlow; uniform float uSeed, uFade; uniform vec2 uShape; varying vec2 vUv;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 void main() {
@@ -64,9 +66,11 @@ void main() {
     const w = this.gl.domElement.width, h = this.gl.domElement.height, long = Math.max(w, h)
     this.light.setSize(w, h); this.glow.forEach((g, i) => g.setSize(Math.max(2, w >> (i + 1)), Math.max(2, h >> (i + 1)))); this.finish.material.uniforms.uShape.value.set(w / long, h / long)
   }
+  /** Everything until `show` is drawn into `light`. three.js would merge the four samples of every pixel after each layer; once, at the end, is enough. */
+  begin() { this.gl.setRenderTarget(this.light); this.gl.clear(); this.light.samples = 0 }
   /** Everything drawn into `light` goes to the page. */
   show() {
-    const { gl } = this, { material: down } = this.down, { material: up } = this.up; let from = this.light
+    this.light.samples = this.samples; this.gl.render(this.nothing, this.eye); const { gl } = this, { material: down } = this.down, { material: up } = this.up; let from = this.light
     for (const g of this.glow) { down.uniforms.uFrom.value = from.texture; down.uniforms.uStep.value.set(1 / from.width, 1 / from.height); gl.setRenderTarget(g); this.down.draw(gl); from = g }
     for (let i = LEVELS - 1; i > 0; i--) { up.uniforms.uFrom.value = this.glow[i].texture; up.uniforms.uStep.value.set(1 / this.glow[i].width, 1 / this.glow[i].height); gl.setRenderTarget(this.glow[i - 1]); this.up.draw(gl) }
     const u = this.finish.material.uniforms; u.uFade.value = this.fade * this.fade; u.uSeed.value = (u.uSeed.value + 1.37) % 97; gl.setRenderTarget(null); this.finish.draw(gl)
