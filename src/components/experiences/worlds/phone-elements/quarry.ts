@@ -44,7 +44,7 @@ void main() {
   float glit = smoothstep(.40, .60, f.b * .7 + s.b * .45) * mix(.35, 1., named); base = mix(base, c, glit * .75);
   vec3 q = n * n, side = vec3(n.x > 0. ? vNear.x : vNear.y, n.y > 0. ? vNear.z : vFar.x, n.z > 0. ? vFar.y : vFar.z); float open = dot(q, side); open *= mix(open, 1., .35);
   vec3 e = normalize(cameraPosition - vP), half0 = normalize(e + SUN); float lit = sunny(vP, n) * smoothstep(-.02, .12, dot(n, SUN)); float shine = pow(max(dot(m, half0), 0.), mix(14., 60., glit)) * mix(.10, 1.6, glit);
-  vec3 col = base * ((around(m) * 1.05 + vec3(1.25, 1.12, 1.02) * lamplit(m)) * open + SUNLIGHT * max(dot(m, SUN), 0.) * lit * .52) + mix(vec3(1.), c, glit) * SUNLIGHT * shine * lit * .5 + mix(vec3(.04), c, glit) * around(reflect(-e, m)) * open * mix(.35, .9, glit) * (.25 + .75 * pow(1. - max(dot(e, m), 0.), 3.));
+  vec3 col = base * ((around(m) * 1.05 + vec3(1.25, 1.12, 1.02) * lamplit(m)) * open + SUNLIGHT * max(dot(m, SUN), 0.) * lit * .52) + mix(vec3(1.), c, glit) * SUNLIGHT * shine * lit * .5 + mix(vec3(.04), c, glit) * around(reflect(-e, m)) * open * mix(.35, .9, glit) * (.25 + .75 * pow(clamp(1. - dot(e, m), 0., 1.), 3.));
   gl_FragColor = vec4(haze(col + base * uLit, vP), 1.);
 }`
 const groundFragment = /* glsl */`

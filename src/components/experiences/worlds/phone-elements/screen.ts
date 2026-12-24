@@ -67,7 +67,7 @@ ${s.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_
 export const touchCoat = () => new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending, uniforms: { uOn: { value: 1 }, uGone: { value: 0 }, uTime: { value: 0 } }, vertexShader: 'varying vec3 vP, vN, vE; void main() { vP = position; vec4 p = modelViewMatrix * vec4(position, 1.); vN = normalMatrix * normal; vE = -p.xyz; gl_Position = projectionMatrix * p; }', fragmentShader: /* glsl */`
 varying vec3 vP, vN, vE; uniform float uOn, uGone, uTime;
 void main() {
-  float c = abs(dot(normalize(vN), normalize(vE))), f = 1. - c; vec2 q = vec2(vP.x + vP.y, vP.x - vP.y) * 2.1; vec2 g = abs(fract(q) - .5); float w = fwidth(q.x) * 1.4, line = smoothstep(.045 + w, .045, .5 - max(g.x, g.y)), row = step(.5, fract((floor(q.x) + floor(q.y)) * .5));
+  float c = abs(dot(normalize(vN), normalize(vE))), f = clamp(1. - c, 0., 1.); vec2 q = vec2(vP.x + vP.y, vP.x - vP.y) * 2.1; vec2 g = abs(fract(q) - .5); float w = fwidth(q.x) * 1.4, line = smoothstep(.045 + w, .045, .5 - max(g.x, g.y)), row = step(.5, fract((floor(q.x) + floor(q.y)) * .5));
   vec3 oil = .5 + .5 * cos(6.283 * (vec3(0., .33, .67) + c * 1.7 + vP.y * .035 + vP.x * .05)); vec3 col = oil * (.012 + .30 * pow(f, 2.2)) * (row > .5 ? 1. : .72) + oil.zxy * line * (.015 + .30 * f * f);
   float edge = smoothstep(.10, 0., min(3.37 - abs(vP.x), 7.27 - abs(vP.y))); col += vec3(.95, .7, .4) * edge * .25; if (uGone > 0.) { float n = fract(sin(dot(floor(vP.xy * 9.), vec2(12.99, 78.23))) * 43758.5); col *= step(uGone, n); }
   gl_FragColor = vec4(col * uOn, 1.); }` })

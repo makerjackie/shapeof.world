@@ -37,7 +37,7 @@ export default {
   duration: 300,
   evidence: 'compiled',
   accent: '#7cc4ff',
-  related: ['periodic-table'],
+  related: ['periodic-table', 'euv-lithography'],
   sources: [
     { label: '德国联邦地球科学与自然资源研究所（BGR）：手机里的原料', labelEn: 'BGR, Germany: Raw materials in smartphones (Commodity TopNews 77)', url: 'https://doi.org/10.25928/4wyp-bk53', note: '2026 年 5 月。拆开 2024 年全球卖得最多的两款手机，逐一测出每种金属有多重。330 公斤金矿石和 159 部旧手机也来自这里。', noteEn: 'May 2026, in German. The two best-selling phones of 2024, taken apart and measured metal by metal. Also the source for 330 kg of gold ore and 159 old phones.' },
     { label: 'Nassar 等（2022）：挖一公斤金属要动多少石头', labelEn: 'Nassar et al. (2022): Rock-to-metal ratio', url: 'https://doi.org/10.1021/acs.est.1c07875', note: '2018 年全世界的平均值，矿石和剥掉的废石都算。', noteEn: 'World averages for 2018, counting both ore and waste rock.' },
