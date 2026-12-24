@@ -631,6 +631,205 @@
         "origin": "multi-model"
       }
     },
+    "euv-lithography": {
+      "question": {
+        "zh": "芯片上的线比病毒还细，是怎么画上去的？",
+        "en": "Lines on a chip are thinner than a virus. How are they drawn?"
+      },
+      "hook": {
+        "zh": "亲手开两枪，把一滴飞着的锡先压扁、再打成火球；跟着它发出的光在一台公交车大小的机器里折来折去，看它每碰一面镜子就少三成；再在掩模上画个图案，缩小四倍晒到硅片上，换一种光看它糊不糊。最后从指尖一路放大到一根 13 纳米的线。",
+        "en": "Fire twice at a flying drop of tin: flatten it, then turn it into a ball of fire. Follow its light through a machine the size of a bus, where every mirror takes 30 % away. Draw on the mask, see it printed four times smaller on silicon, and switch the light to see it blur. Then zoom from a fingertip all the way to a single line 13 nm wide."
+      },
+      "payoff": {
+        "zh": "芯片上的线不是刻出来的，是用光晒上去的。线越细，光的波长就得越短。13.5 纳米的光连空气和玻璃都能把它吃掉，所以整台机器抽成真空，只用镜子。光来自熔化的锡：每秒五万滴，每滴在半空挨两次激光。衍射成像是现算的；机器里的镜子按公开的示意图排布，具体位置是我们定的，光的颜色也是示意。",
+        "en": "The lines on a chip are not carved. They are printed with light, and thinner lines need a shorter wavelength. Air and glass both swallow light at 13.5 nm, so the whole machine is a vacuum with nothing but mirrors inside. The light comes from molten tin: 50,000 drops a second, each hit twice by a laser in mid-air. The diffraction is computed as you watch. The mirrors follow published schematics, but their exact places and the colour of the light are ours."
+      },
+      "topicLabel": {
+        "zh": "光刻机",
+        "en": "Chip lithography"
+      },
+      "evidence": "modeled",
+      "fieldNotes": [
+        {
+          "label": {
+            "zh": "哪些是真的，哪些是示意",
+            "en": "What is real, what is illustrative"
+          },
+          "body": {
+            "zh": "13.5 纳米的光眼睛看不见，紫色是画上去的，激光也是红外的，画成了红色。锡滴、锡饼、病毒、头发和线条的大小按真实比例来，只有锡饼的厚度画厚了，真的只有几十纳米。机器里镜子的次序、掩模上的 6 度斜角来自公开示意图，具体位置和外形是我们设计的，每一次反射都符合反射定律。旁边的机柜和管子只是大概的样子。晒图案那里省去了中间六面镜子，光画成了直直落下来。",
+            "en": "No eye can see light at 13.5 nm, so the violet is added. The lasers are infrared and drawn red. The drop, the sheet, the virus, the hair and the lines are to scale. Only the thickness of the sheet is exaggerated, since the real one is some tens of nanometres. The order of the mirrors and the 6° tilt at the mask come from published schematics. Their exact places and shapes are ours, laid out so that every bounce obeys the law of reflection. Cabinets and pipes are only roughly right. In the printing scene the six mirrors in between are left out and the light is drawn as if it fell straight."
+          }
+        },
+        {
+          "label": {
+            "zh": "图案怎么算出来的",
+            "en": "How the printed pattern is computed"
+          },
+          "body": {
+            "zh": "每动一下滑杆，就按衍射重新算一遍：光从许多方向照到掩模上，镜子只收得进一部分衍射光，所有方向的图加起来，再算上光子一颗颗落下来的随机起伏、胶里电子的扩散。没有算偏振、掩模的厚度和镜子的误差，也没有像工厂那样预先修正图案，所以拐角和线头比真实产品更圆。",
+            "en": "Every move of the slider runs the diffraction again. Light reaches the mask from many directions, the mirrors catch only part of what the pattern scatters, and the pictures of all directions add up. Then come the randomness of single photons and the spread of electrons in the resist. Polarisation, the thickness of the mask and mirror errors are left out. Fabs also correct the pattern beforehand, which is not done here, so corners and line ends come out rounder than in real chips."
+          }
+        },
+        {
+          "label": {
+            "zh": "两种机型，别混在一起",
+            "en": "Two kinds of machine"
+          },
+          "body": {
+            "zh": "画的是数值孔径 0.33 的机型。它一次晒到 13 纳米，新的型号每小时能晒 220 片以上。数值孔径 0.55 的机型镜子更大，最细 8 纳米，两个方向缩小的倍数不一样，一个 4 倍，一个 8 倍，这里没有画。芯片广告里说的“几纳米”是工艺的名字，不是线的宽度。重量 180 吨说的是 0.33 的一种型号。",
+            "en": "The machine drawn here has an aperture of 0.33. It prints 13 nm in one go, and recent models handle over 220 wafers an hour. Machines with an aperture of 0.55 have bigger mirrors and reach 8 nm. They shrink the pattern four times one way and eight times the other, which is not shown. The “nanometres” in chip advertising name a process and are not the width of a line. The 180 tonnes belong to one 0.33 model."
+          }
+        }
+      ],
+      "sources": [
+        {
+          "label": {
+            "zh": "ASML：光刻用的光和激光",
+            "en": "ASML: light and lasers for lithography"
+          },
+          "url": "https://www.asml.com/en/technology/lithography-principles/light-and-lasers",
+          "note": {
+            "zh": "锡滴约 25 微米，每秒 70 米，每秒 5 万滴；先用弱激光压扁，再用强激光汽化。193 纳米的光最细晒到 38 纳米。",
+            "en": "Tin drops about 25 µm wide at 70 m/s, 50,000 a second. A weak pulse flattens each one and a strong one vaporises it. Light at 193 nm prints down to 38 nm."
+          }
+        },
+        {
+          "label": {
+            "zh": "ASML：极紫外光刻机",
+            "en": "ASML: EUV lithography systems"
+          },
+          "url": "https://www.asml.com/en/products/euv-lithography-systems",
+          "note": {
+            "zh": "数值孔径 0.33 的机型分辨率 13 纳米，0.55 的 8 纳米；图案缩小四倍；光会被空气吸收，所以要真空。",
+            "en": "Resolution is 13 nm at an aperture of 0.33 and 8 nm at 0.55. The pattern shrinks four times. Air absorbs the light, hence the vacuum."
+          }
+        },
+        {
+          "label": {
+            "zh": "ASML：镜头和镜子",
+            "en": "ASML: lenses and mirrors"
+          },
+          "url": "https://www.asml.com/en/technology/lithography-principles/lenses-and-mirrors",
+          "note": {
+            "zh": "一面镜子一百多层膜；放大到德国那么大，最高的鼓包约 1 毫米。",
+            "en": "More than a hundred layers on a mirror. Scaled up to the size of Germany, the tallest bump would be about 1 mm."
+          }
+        },
+        {
+          "label": {
+            "zh": "ASML：瑞利公式",
+            "en": "ASML: the Rayleigh criterion"
+          },
+          "url": "https://www.asml.com/en/technology/lithography-principles/rayleigh-criterion",
+          "note": {
+            "zh": "最细的线 = k₁ × 波长 ÷ 数值孔径，k₁ 不能小于 0.25。",
+            "en": "Smallest line = k₁ × wavelength ÷ aperture, and k₁ cannot go below 0.25."
+          }
+        },
+        {
+          "label": {
+            "zh": "Fomenkov 等，2017：量产用的极紫外光源",
+            "en": "Fomenkov et al., 2017: light sources for high-volume EUV lithography"
+          },
+          "url": "https://doi.org/10.1515/aot-2017-0029",
+          "note": {
+            "zh": "锡滴 20 到 30 微米，每秒 4 万到 10 万滴；不压扁约 1% 的激光变成极紫外，压扁后可到约 6%。",
+            "en": "Drops of 20 to 30 µm, 40,000 to 100,000 a second. Without flattening about 1 % of the laser light becomes EUV. With it, up to about 6 %."
+          }
+        },
+        {
+          "label": {
+            "zh": "Fomenkov，2019：光源的幻灯片",
+            "en": "Fomenkov, 2019: slides on the light source"
+          },
+          "url": "https://www.euvlitho.com/2019/S1.pdf",
+          "note": {
+            "zh": "锡滴 27 微米、每秒 80 米；第一枪光斑 100 微米，第二枪和锡饼都是 400 微米；周围有约 100 帕的氢气。",
+            "en": "A 27 µm drop at 80 m/s. The first pulse is 100 µm wide, the main pulse and the target 400 µm. Hydrogen at about 100 Pa fills the space around."
+          }
+        },
+        {
+          "label": {
+            "zh": "IEEE Spectrum，2025：极紫外光源里的冲击波",
+            "en": "IEEE Spectrum, 2025: shock waves in the EUV source"
+          },
+          "url": "https://spectrum.ieee.org/euv-light-source",
+          "note": {
+            "zh": "火球比太阳表面热约 40 倍；红色的冲击波和超新星爆发用同一个公式；机器有公交车那么大。",
+            "en": "The plasma is about 40 times hotter than the surface of the Sun. Its red shock wave follows the same formula as a supernova. The machine is as big as a bus."
+          }
+        },
+        {
+          "label": {
+            "zh": "Versolato，2019：用激光把锡变成等离子体",
+            "en": "Versolato, 2019: physics of laser-driven tin plasma"
+          },
+          "url": "https://doi.org/10.1088/1361-6595/ab3302",
+          "note": {
+            "zh": "发光的时候，电子温度约 20 到 40 电子伏，合二十多万到四十多万度。",
+            "en": "Electron temperatures of about 20 to 40 eV while it shines, or some 230,000 to 460,000 K."
+          }
+        },
+        {
+          "label": {
+            "zh": "蔡司，2018：极紫外光学系统",
+            "en": "Zeiss, 2018: EUV optics"
+          },
+          "url": "https://www.euvlitho.com/2018/P22.pdf",
+          "note": {
+            "zh": "收集镜、照明镜、掩模和六面投影镜的次序；镜面起伏约 50 皮米。",
+            "en": "The order of collector, illumination mirrors, mask and six projection mirrors. Mirror surfaces are true to about 50 pm."
+          }
+        },
+        {
+          "label": {
+            "zh": "Shintake，2024：极紫外光刻机的光学设计",
+            "en": "Shintake, 2024: optical design of an EUV scanner"
+          },
+          "url": "https://arxiv.org/abs/2405.11717",
+          "note": {
+            "zh": "常见设计是 4 面照明镜加 6 面投影镜，光到硅片只剩约 1%。",
+            "en": "The usual design has four illumination and six projection mirrors, and about 1 % of the light reaches the wafer."
+          }
+        },
+        {
+          "label": {
+            "zh": "CXRO：X 射线和物质的相互作用",
+            "en": "CXRO: X-ray interactions with matter"
+          },
+          "url": "https://henke.lbl.gov/optical_constants/",
+          "note": {
+            "zh": "用它的散射因子自己算：空气里 0.14 毫米、石英玻璃里 100 纳米，光就降到约 37%；40 对钼硅膜反射 73%。",
+            "en": "Our own sums with its scattering factors: light drops to 37 % after 0.14 mm of air or 100 nm of fused silica, and 40 pairs of molybdenum and silicon reflect 73 %."
+          }
+        },
+        {
+          "label": {
+            "zh": "Laser Focus World，2019：机器的重量",
+            "en": "Laser Focus World, 2019: the weight of the machine"
+          },
+          "url": "https://www.laserfocusworld.com/blogs/article/14039015/how-does-the-laser-technology-in-euv-lithography-work",
+          "note": {
+            "zh": "NXE:3400B 重 180 吨，零件超过 10 万个。",
+            "en": "The NXE:3400B weighs 180 tons and has over 100,000 parts."
+          }
+        },
+        {
+          "label": {
+            "zh": "Harris 等，2006：流感病毒的三维样子",
+            "en": "Harris et al., 2006: influenza virus in three dimensions"
+          },
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC1748186/",
+          "note": {
+            "zh": "球形病毒宽 84 到 170 纳米，平均 120。",
+            "en": "Round virions are 84 to 170 nm wide, 120 on average."
+          }
+        }
+      ],
+      "provenance": {
+        "origin": "human-led"
+      }
+    },
     "watch-movement": {
       "question": {
         "zh": "没有电池，机械表是怎么走的？",
@@ -5436,8 +5635,8 @@
             "en": "What changes when you walk"
           },
           "body": {
-            "zh": "彩虹由太阳、水滴和你的眼睛共同决定。你移动时，给你送光的雨滴换了，但它们仍在相近的角度上，所以不能像靠近一座桥那样走到彩虹脚下。左右走到雨幕边缘，弧会缺一块；走出这片雨后，如果前方不再有水滴，彩虹就消失。",
-            "en": "The Sun, the drops and your eye together determine the rainbow. As you move, different drops send light at nearly the same angles. You cannot approach its foot as you would a bridge. Move towards the edge of the rain curtain and part of the arc disappears; pass beyond it with no droplets ahead and the bow vanishes."
+            "zh": "彩虹由太阳、水滴和你的眼睛共同决定。你移动时，给你送光的雨滴换了，但它们仍在相近的角度上，所以不能像靠近一座桥那样走到彩虹脚下。左右走到雨幕边缘，弧会缺一块；走出这片雨后，如果前方不再有水滴，彩虹就消失。水洼里那道也不是头顶这道的倒影：光来自另一批雨滴，先落到水面，再进你的眼睛。",
+            "en": "The Sun, the drops and your eye together determine the rainbow. As you move, different drops send light at nearly the same angles. You cannot approach its foot as you would a bridge. Move towards the edge of the rain curtain and part of the arc disappears; pass beyond it with no droplets ahead and the bow vanishes. The arc in a puddle is not a picture of the one above, either: its light comes from other drops, meeting the water first and your eye second."
           }
         },
         {

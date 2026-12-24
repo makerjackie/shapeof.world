@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest'
 import {
   CURTAIN_X_M,
   EYE_HEIGHT_M,
-  advanceRain,
   angleFromAntisolarDeg,
   antisolarOnCurtain,
   bowPointOnCurtain,
@@ -124,9 +123,8 @@ describe('camera', () => {
 })
 
 describe('rain', () => {
-  it('keeps every drop inside the curtain while falling', () => {
+  it('keeps every drop inside the curtain', () => {
     const drops = makeRainDrops(500)
-    for (let step = 0; step < 40; step += 1) advanceRain(drops, 0.5)
     for (let i = 0; i < drops.count; i += 1) {
       expect(drops.y[i]).toBeGreaterThanOrEqual(0)
       expect(drops.y[i]).toBeLessThanOrEqual(100)

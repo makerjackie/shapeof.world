@@ -148,8 +148,8 @@ export default {
       {
         label: '走近彩虹，换了哪些雨滴',
         labelEn: 'What changes when you walk',
-        body: '彩虹由太阳、水滴和你的眼睛共同决定。你移动时，给你送光的雨滴换了，但它们仍在相近的角度上，所以不能像靠近一座桥那样走到彩虹脚下。左右走到雨幕边缘，弧会缺一块；走出这片雨后，如果前方不再有水滴，彩虹就消失。',
-        bodyEn: 'The Sun, the drops and your eye together determine the rainbow. As you move, different drops send light at nearly the same angles. You cannot approach its foot as you would a bridge. Move towards the edge of the rain curtain and part of the arc disappears; pass beyond it with no droplets ahead and the bow vanishes.'
+        body: '彩虹由太阳、水滴和你的眼睛共同决定。你移动时，给你送光的雨滴换了，但它们仍在相近的角度上，所以不能像靠近一座桥那样走到彩虹脚下。左右走到雨幕边缘，弧会缺一块；走出这片雨后，如果前方不再有水滴，彩虹就消失。水洼里那道也不是头顶这道的倒影：光来自另一批雨滴，先落到水面，再进你的眼睛。',
+        bodyEn: 'The Sun, the drops and your eye together determine the rainbow. As you move, different drops send light at nearly the same angles. You cannot approach its foot as you would a bridge. Move towards the edge of the rain curtain and part of the arc disappears; pass beyond it with no droplets ahead and the bow vanishes. The arc in a puddle is not a picture of the one above, either: its light comes from other drops, meeting the water first and your eye second.'
       },
       {
         label: '雨滴的形状与模型边界',
