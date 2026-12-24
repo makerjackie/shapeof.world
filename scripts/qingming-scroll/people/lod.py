@@ -12,14 +12,20 @@ def grid_lod(p, level):
     nr = min(nr, nv); sm = {0: 0, 1: 2, 2: 6}[level] if big else 0; S = X
     if closed or big: S = blur(X, sm) if sm else X
     if sm: S[0], S[-1] = X[0], X[-1]
+    br = p.get('waist')
+    if sm and br: S[br] = X[br]
     N = normals(blur(X, 1 if big else 0) if closed or 'u' in p else X, closed or 'u' in p); u0, u1 = p.get('u', (0, 1)); wrap = closed or 'u' in p; t = np.linspace(0, 1, nc + 1) if wrap else np.linspace(0, 1, nc); w = np.linspace(0, 1, nr)
     # The neck keeps every row it has; it is where the cloth turns sharpest.
     if big and p['rect'][:2] == (0, 0) and level < 2: q = 4 - 2 * level; w = np.r_[np.arange(q), np.linspace(q + .4, nv - 1, nr - q + 2 - level)] / (nv - 1); nr = len(w)
+    # So does the waist: without that row the coat closes over the belt.
+    if br: w[1 + int(np.argmin(np.abs(w[1:-1] - br / (nv - 1))))] = br / (nv - 1)
+    if br and level == 1: w = np.unique(np.r_[w, [min(nv - 1, max(0, br + q)) / (nv - 1) for q in (-3, 3)]]); nr = len(w)
     U, V = np.meshgrid(u0 + (u1 - u0) * t, w)
     if wrap: pos, nrm, wt = sample(S, U, V), sample(N, U, V), sample(W, U, V)
     else:
         b = U * (nu - 1); i = np.minimum(np.floor(b).astype(int), nu - 2); f = (b - i)[..., None]; g = lambda A: (lambda a: (lambda j, h: (a(j, i) * (1 - f) + a(j, i + 1) * f) * (1 - h) + (a(j + 1, i) * (1 - f) + a(j + 1, i + 1) * f) * h)(np.minimum(np.floor(V * (nv - 1)).astype(int), nv - 2), (V * (nv - 1) - np.minimum(np.floor(V * (nv - 1)).astype(int), nv - 2))[..., None]))(lambda j, i: A[j, i]); pos, nrm, wt = g(X), g(N), g(W)
-    nrm = norm(nrm)
+    nrm = norm(nrm); fat = p.get('fat', (0, 0, 0))[level]
+    if fat: out = norm((pos - pos.mean((0, 1))) * [1, 0, 1]); pos = pos + out * fat
     if 'on' in p:
         # The head of a sleeve borrows the light of the coat it is cut from.
         P, Q, top = p['on']; mx = np.array([-1, 1, 1]) if p.get('flip') else np.ones(3); q = Q[cKDTree(P).query((pos * mx).reshape(-1, 3))[1]].reshape(pos.shape) * mx * (-1 if p.get('flip') else 1); sg = np.sign((nrm * q).sum()) or 1; a = (1 - ss(top * .45, top * 1.25, V))[..., None]; nrm = norm(nrm * (1 - a) + q * sg * a); p['_part'] = (.10 + (-.06 if p.get('flip') else .06) * ss(top * .6, top * 2.2, V)).reshape(-1)

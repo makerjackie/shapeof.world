@@ -13,6 +13,8 @@ export const look = () => ({
   uMist: { value: 1 }, uFar: { value: 170 },
   uLamps: { value: null as T.Texture | null }, uSigns: { value: null as T.Texture | null }, uNoise: { value: null as T.Texture | null },
   uLampBox: { value: new T.Vector4(-330, -120, 440, 240) },
+  /** Half a hand's width, measured on the shadow map. */
+  uPenumbra: { value: 0.0016 },
 })
 
 export const COMMON = /* glsl */`
@@ -72,7 +74,21 @@ vec3 brushwork(vec3 base, vec4 k, vec3 w, inout vec3 glow, inout float cut) {
     // Cart ruts and scuffed earth down the middle of the road.
     float off = p.x + (cloudy(vec2(p.y * .009, .3)) - .5) * 3.2, rut = 0.; for (int i = 0; i < 3; i++) { float at = float(i) * 1.9 - 2.4, d = min(abs(off - at), abs(off - at - 1.84)); rut = max(rut, (1. - smoothstep(.05, .2, d)) * smoothstep(.38, .6, cloudy(vec2(p.y * .013 + float(i) * .31, .7)))); }
     c *= 1. - .3 * rut * near_; c *= 1. + .1 * (1. - smoothstep(1., 4.5, abs(p.x))) * smoothstep(.4, .7, grain(w.xz * .05));
-  } else if (kind == 13) { float l = (p.x * .78 + p.y) / .3; c *= 1. - .4 * rule(l, .06); c *= .9 + .2 * fine; }
+    // The town wall: grass holds on where it can, and rain has cut down to the beaten layers between.
+    float bank = smoothstep(.12, .3, 1. - normalize(vFacing).y) * (1. - smoothstep(13., 15., abs(w.x + 186.)));
+    if (bank > 0.) {
+      vec3 n = abs(normalize(vFacing)); float run = n.z > n.x ? w.x : w.z, turn = smoothstep(0., .35, abs(n.z - n.x)), gully = mix(.5, grain(vec2(run * .085, w.y * .009 + .37)), turn), bare = smoothstep(.50, .61, .62 * cloudy(vec2((w.x + w.z) * .021, w.y * .034 + .2)) + .38 * gully);
+      vec3 soil = vec3(.47, .365, .235) * (.74 + .34 * grain(vec2(run * .31, w.y * .55)) + .22 * gully); soil *= 1. - .16 * rule(w.y / .42 + 1.3 * cloudy(vec2(run * .045, .1)), .05) * smoothstep(.45, .6, cloudy(vec2(run * .09, w.y * .2)));
+      c = mix(c * (.80 + .34 * grain(vec2(run * .19, w.y * .16))), soil, bare * .85 * bank); c *= 1. - .3 * bank * turn * smoothstep(.60, .70, grain(vec2(run * .043 + .5, w.y * .006)));
+    }
+  } else if (kind == 13) {
+    // Thin bricks laid on the slant, drawn by hand: the courses waver, no two bricks match, and patches have worn back to the earth behind.
+    float l = (p.x * .62 + p.y + .34 * (cloudy(p * .045 + id) - .5) + .05 * (cloudy(p * .31 + id) - .5)) / .172, row = floor(l), a = (p.x - .62 * p.y) / 1.18 / .43 + .5 * mod(row, 2.) + .5 * grain(vec2(row * .173, id));
+    float worn = smoothstep(.57, .68, .72 * cloudy(p * .052 + id * 3.7) + .28 * grain(p * .11 + id)), near_ = 1. - smoothstep(.12, .5, fwidth(l)), press = .45 + 1.1 * grain(vec2(p.x * .07, row * .19 + id));
+    c *= mix(1., .80 + .40 * grain(vec2(floor(a) * .137 + id, row * .231)), near_ * (1. - worn)); c = mix(c, vec3(.60, .475, .315) * (.8 + .36 * fine), worn * .55);
+    c *= 1. - .46 * rule(l, .075) * press * (1. - .75 * worn); c *= 1. - .30 * rule(a, .035) * near_ * (1. - worn) * press;
+    c *= (.90 + .2 * fine) * (1. - .22 * smoothstep(1.6, .1, p.y + cloudy(p * .1) * .8)) * (1. - .20 * smoothstep(.56, .74, grain(vec2(p.x * .13 + id, p.y * .006))) * smoothstep(2., 8., p.y));
+  }
   else if (kind == 21) { float near_ = 1. - smoothstep(.006, .03, fwidth(p.y)); c *= .76 + .42 * grain(vec2(p.x * .045 + id * 3., p.y * .9 + id * 5.)); c *= 1. - .16 * smoothstep(.5, .8, grain(vec2(p.x * .15, p.y * 4.3 + id))) * near_; c *= 1. - .5 * smoothstep(.70, .76, grain(vec2(p.x * .017 + id, p.y * 1.9 + id * 9.))) * near_; }
   else if (kind == 22) {
     float row = p.y / .118, i = floor(row), t = fract(row), w_ = fwidth(row), show = 1. - smoothstep(.22, .6, w_), own = fract(sin(i * 12.9898 + floor(p.x / 2.62) * 4.1 + id * 78.233) * 43758.5453);
@@ -85,7 +101,10 @@ vec3 brushwork(vec3 base, vec4 k, vec3 w, inout vec3 glow, inout float cut) {
   else if (kind == 17) { float g = grain(vec2(p.x * 2.1, p.y * .12) + id); c = base * (.62 + .9 * g); }
   else if (kind == 18) { vec2 q = p / vec2(.115, .15); q.x += .5 * mod(floor(q.y), 2.); c = base * (.82 + .3 * grain(floor(q) * .137 + id)); c *= 1. - .55 * max(rule(q.x, .03), rule(q.y, .03)); }
   else if (kind == 19) { c = base * (.86 + .3 * fine); }
-  else if (kind == 20) { c = mix(base, vec3(.80, .74, .60), .45) * (.94 + .1 * sin(p.x * 60.)); float hole = fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(.06711056, .00583715)))); if (hole > .36 + .3 * smoothstep(.0, .25, abs(fract(p.x * 9.) - .5))) cut = 1.; }
+  else if (kind == 20) {
+    // Thin silk: pale, light comes through it, and it gathers darker where a fold turns away. A narrow hem.
+    float turned = 1. - abs(dot(normalize(vFacing), normalize(cameraPosition - w))); c = mix(base, vec3(.90, .84, .70), .62) * (1.12 - .34 * turned * turned) * (.95 + .07 * fine); c *= 1. - .3 * rule((p.y - .282) / 4., .0004);
+  }
   #endif
   return c;
 }`
@@ -103,9 +122,20 @@ mat4 qmBones() {
 vec3 qmPlace(vec3 p) { p *= iB.x; float low = 1. - smoothstep(.3, 1.1, p.y / iB.x); p.y += (iC.y * p.z + iC.z * p.x) * low; float c = cos(iA.w), s = sin(iA.w); return vec3(p.x * c + p.z * s, p.y, p.z * c - p.x * s) + iA.xyz; }
 vec3 qmTurn(vec3 n) { float c = cos(iA.w), s = sin(iA.w); return vec3(n.x * c + n.z * s, n.y, n.z * c - n.x * s); }`
 
-export type PaintOptions = { figure?: boolean; twigs?: T.Texture; double?: boolean; sway?: number; /** Signs and thin silk: painted edges cut out, at some cost. */ holes?: boolean }
+/** Shadows on people. Sunlight through a tree has no hard spots, and a face or a fold is too small a thing for the noise that softens the edge of a roof. */
+const FOLK_SHADOW = (taps: 5 | 9) => /* glsl */`
+#if defined(USE_SHADOWMAP) && defined(SHADOWMAP_TYPE_PCF)
+uniform float uPenumbra;
+float qmShadow(sampler2DShadow map, vec2 size, float share, float bias, float radius, vec4 at) {
+  vec3 p = at.xyz / at.w; p.z += bias; if (p.x < 0. || p.x > 1. || p.y < 0. || p.y > 1. || p.z > 1.) return 1.; float s = 0.;
+  ${taps === 9 ? 'for (int i = 0; i < 9; i++) s += texture(map, vec3(p.xy + vec2(float(i % 3 - 1), float(i / 3 - 1)) * uPenumbra, p.z)) * (i == 4 ? .2 : .1);' : 'for (int i = 0; i < 4; i++) s += texture(map, vec3(p.xy + vec2(float(i & 1) * 2. - 1., float(i >> 1) * 2. - 1.) * uPenumbra * .8, p.z)) * .2; s += texture(map, p) * .2;'}
+  return mix(1., s, share);
+}
+#define getShadow qmShadow
+#endif`
+export type PaintOptions = { /** Wider, finer shadows on people. */ fine?: boolean; figure?: boolean; twigs?: T.Texture; double?: boolean; sway?: number; /** Signs and thin silk: painted edges cut out, at some cost. */ holes?: boolean }
 /** Lit by one sun, one sky and the lamps, then handed to the ink pass with its outline number. */
-export function paint(shared: Look, { figure, twigs, double, holes, sway = 0 }: PaintOptions = {}): T.MeshLambertMaterial {
+export function paint(shared: Look, { figure, fine, twigs, double, holes, sway = 0 }: PaintOptions = {}): T.MeshLambertMaterial {
   const m = new T.MeshLambertMaterial({ side: double ? T.DoubleSide : T.FrontSide })
   if (twigs) { m.map = twigs; m.alphaTest = 0.36; m.alphaToCoverage = true }
   const folk = { uBones: { value: null as T.Texture | null }, uLooks: { value: null as T.Texture | null }, uFaces: { value: null as T.Texture | null }, uCloth: { value: null as T.Texture | null } }
@@ -114,7 +144,7 @@ export function paint(shared: Look, { figure, twigs, double, holes, sway = 0 }: 
     d.onBeforeCompile = s => { Object.assign(s.uniforms, folk); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${FOLK_VERTEX}`).replace('#include <begin_vertex>', // The plain figure that throws the shadow is kept inside the finer one that is seen, or it would spot it.
       'vec3 transformed = qmPlace((qmBones() * vec4(position + iD.xyz - normal * (iD.w > .5 ? .024 : .01), 1.)).xyz); vTrim = vec3(0.);') }
   }
-  m.customProgramCacheKey = () => `qm-${!!figure}-${!!twigs}-${!!holes}-${sway}`
+  m.customProgramCacheKey = () => `qm-${!!figure}-${!!fine}-${!!twigs}-${!!holes}-${sway}`
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, shared, figure ? folk : {})
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
@@ -135,6 +165,7 @@ export function paint(shared: Look, { figure, twigs, double, holes, sway = 0 }: 
       vAt = qmAt.xyz;`)
       .replace('#include <defaultnormal_vertex>', '#include <defaultnormal_vertex>\n vFacing = inverseTransformDirection(transformedNormal, viewMatrix);')
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n layout(location = 1) out highp vec4 gInfo;\n varying vec3 vTone;\n ${PATTERN} ${LAMPLIGHT}`)
+      .replace('#include <shadowmap_pars_fragment>', `#include <shadowmap_pars_fragment>${figure ? FOLK_SHADOW(fine ? 9 : 5) : ''}`)
       .replace('#include <color_fragment>', `
       vec3 glow = vec3(0.); float cut = 0.;
       ${twigs ? 'diffuseColor.rgb *= vTone * vec3(1.62, 1.6, 1.36) * (.8 + .4 * cloudy(vAt.xz * .05));' : 'diffuseColor.rgb = brushwork(vTone, vKind, vAt, glow, cut);'}${holes ? ' if (cut > .5) discard;' : ''}`)
