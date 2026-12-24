@@ -17,10 +17,12 @@ function drawWindow() {
   const sky = g.createLinearGradient(0, 0, 0, 680); sky.addColorStop(0, '#b9d6f5'); sky.addColorStop(0.45, '#f3f1ea'); sky.addColorStop(0.72, '#ffd9a0'); sky.addColorStop(1, '#e8a566'); g.fillStyle = sky; g.fillRect(0, 0, 512, 680)
   g.filter = 'blur(3px)'
   g.fillStyle = '#8a8f98'; for (let i = 0; i < 9; i++) { const x = i * 62 - 20, h = 60 + d() * 90; g.fillRect(x, 560 - h, 58, 200) }
-  g.fillStyle = '#4b4a3c'; for (let i = 0; i < 60; i++) { g.beginPath(); g.arc(60 + d() * 150, 380 + d() * 150, 8 + d() * 22, 0, 7); g.fill() } g.fillRect(128, 480, 12, 200)
+  g.fillStyle = '#4b4a3c'; for (let i = 0; i < 90; i++) { g.beginPath(); g.arc(20 + d() * 200, 500 + d() * 170, 6 + d() * 20, 0, 7); g.fill() }
   // Someone at the window.
-  g.filter = 'blur(2px)'; g.fillStyle = '#0c0a0c'; g.beginPath(); g.ellipse(338, 318, 42, 54, 0, 0, 7); g.fill(); g.beginPath(); g.ellipse(334, 298, 47, 48, 0, 0, 7); g.fill()
-  g.fillRect(320, 350, 38, 50); g.beginPath(); g.moveTo(238, 680); g.bezierCurveTo(232, 470, 250, 410, 318, 394); g.lineTo(360, 394); g.bezierCurveTo(430, 410, 446, 470, 440, 680); g.fill()
+  g.filter = 'blur(2px)'; g.fillStyle = '#0c0a0c'; g.beginPath(); g.ellipse(340, 316, 37, 49, 0, 0, 7); g.fill(); g.beginPath(); g.ellipse(338, 300, 43, 42, 0, 0, 7); g.fill(); g.beginPath(); g.ellipse(343, 252, 17, 16, 0, 0, 7); g.fill()
+  // Waving.
+  g.strokeStyle = '#0c0a0c'; g.lineCap = g.lineJoin = 'round'; g.lineWidth = 36; g.beginPath(); g.moveTo(262, 446); g.lineTo(206, 392); g.stroke(); g.lineWidth = 27; g.beginPath(); g.moveTo(206, 392); g.lineTo(186, 300); g.stroke(); g.lineWidth = 9; for (const x of [168, 178, 189, 200]) { g.beginPath(); g.moveTo(187, 284); g.lineTo(x, 252); g.stroke() }
+  g.fillRect(324, 350, 32, 50); g.beginPath(); g.moveTo(238, 680); g.bezierCurveTo(232, 470, 250, 410, 318, 394); g.lineTo(360, 394); g.bezierCurveTo(430, 410, 446, 470, 440, 680); g.fill()
   g.filter = 'none'; g.fillStyle = '#0b0808'; g.fillRect(0, 0, 512, 26); g.fillRect(0, 656, 512, 24); g.fillRect(0, 0, 24, 680); g.fillRect(488, 0, 24, 680); g.fillRect(247, 0, 18, 680); g.fillRect(0, 212, 512, 14); g.fillRect(0, 440, 512, 12)
   for (const [x, w] of [[24, 86], [402, 86]] as const) for (let i = 0; i < w; i += 2) { g.fillStyle = `rgba(${205 + 40 * Math.sin(i * 0.33)}, ${190 + 34 * Math.sin(i * 0.33)}, 168, .62)`; g.fillRect(x + i, 26, 2, 630) }
   const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; t.anisotropy = 4; return t
@@ -202,14 +204,14 @@ export function createMacro(control: Control, iris: ReturnType<typeof createIris
   return {
     group, pupil: () => state.pupil,
     shot(size) {
-      if (control.flight > 0) return { at: centre, distance: 2.4, yaw: 0, pitch: 0, x: 0.5, y: 0.5, fov: 32, open: 0.004, pace: 2.6, turn: [0, 0, 0], near: [0, 0] }
+      if (control.flight > 0) return { at: centre, distance: 2.4, yaw: 0, pitch: 0, x: 0.5, y: 0.5, fov: 32, open: 0.004, pace: 3.1, turn: [0, 0, 0], near: [0, 0] }
       const tall = size.upright ? Math.max(23, 11.9 * size.height / size.width) : size.low ? 14.2 : 13.6, distance = tall / 2 / Math.tan(16 * Math.PI / 180)
       return { at: centre, distance, yaw: 0, pitch: 0, x: size.upright ? 0.5 : control.set.opening ? 0.665 : 0.63, y: size.upright ? 0.55 : size.low ? 0.48 : 0.5, fov: 32, open: size.upright ? 0.085 : 0.075, pace: 1.6, turn: [0.42, 0.25, 0.3], near: [-0.12, 0.85] }
     },
     update(delta, camera, size) {
       const s = control.set, level = brightness(s.light), rods = rodShare(level); state.clock += delta
       // The pupil shuts in a second and opens over several; it never quite stands still.
-      const want = (control.flight > 0 ? 8.6 : pupilFor(level)) / 1.13 / 2 * (1 + 0.012 * Math.sin(state.clock * 1.7) + 0.009 * Math.sin(state.clock * 4.1 + 1)); state.pupil = damp(state.pupil, want, want < state.pupil ? 4.2 : control.flight > 0 ? 2.5 : 1.3, delta)
+      const want = (control.flight > 0 ? 8.6 : pupilFor(level)) / 1.13 / 2 * (1 + 0.012 * Math.sin(state.clock * 1.7) + 0.009 * Math.sin(state.clock * 4.1 + 1)); state.pupil = damp(state.pupil, want, want < state.pupil ? 4.2 : control.flight > 0 ? 3.2 : 1.3, delta)
       gaze.wait -= delta; if (gaze.wait < 0) { gaze.wait = 0.5 + Math.random() * 2.2; gaze.toX = control.pointer.x * 0.11 + (Math.random() - 0.5) * 0.035; gaze.toY = control.pointer.y * 0.07 + (Math.random() - 0.5) * 0.025 }
       if (control.flight > 0) gaze.toX = gaze.toY = 0
       gaze.x = damp(gaze.x, gaze.toX, 26, delta); gaze.y = damp(gaze.y, gaze.toY, 26, delta)

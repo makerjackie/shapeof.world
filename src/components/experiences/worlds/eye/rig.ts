@@ -23,7 +23,8 @@ export function createRig() {
   let fresh = true, limits: Shot | null = null
   return {
     now, hand,
-    cut() { fresh = true; Object.assign(hand, { yaw: 0, pitch: 0, near: 0, aimYaw: 0, aimPitch: 0, aimNear: 0 }) },
+    /** Next shot at once, or carried on from where another left off. */
+    cut(from?: Partial<typeof now>) { fresh = !from; Object.assign(now, from); Object.assign(hand, { yaw: 0, pitch: 0, near: 0, aimYaw: 0, aimPitch: 0, aimNear: 0 }) },
     still() { hand.aimYaw = hand.aimPitch = hand.aimNear = 0 },
     turn(dx: number, dy: number) { const s = limits?.inside ? -1 : 1; hand.aimYaw -= dx * s; hand.aimPitch += dy * s },
     zoom(by: number) { hand.aimNear += by },

@@ -55,8 +55,8 @@ export const fundusGlsl = /* glsl */ `
     float r = length(m); vec2 o = (m - vec2(${disc.x}, ${disc.y})) / vec2(${disc.wide}, ${disc.high}); float q = length(o), a = atan(o.y, o.x);
     vec3 c = mix(vec3(.70, .200, .058), vec3(.40, .085, .030), smoothstep(1., 17., r));
     // The vessel layer behind the retina shimmers through as a coarse net.
-    vec2 w = m + vec2(cloud(vec3(m * .8, 1.)), cloud(vec3(m * .8, 5.))) * 1.1; float net = 1. - abs(cloud(vec3(w * 1.25, 3.)) * 2. - 1.), net2 = 1. - abs(cloud(vec3(w * 2.6, 8.)) * 2. - 1.);
-    c *= .74 + .34 * smoothstep(.55, 1., net) * smoothstep(1.5, 7., r) + .16 * smoothstep(.6, 1., net2) + .16 * clouds(vec3(m * 7., 4.));
+    vec2 w = m + vec2(cloud(vec3(m * .8, 1.)), cloud(vec3(m * .8, 5.))) * 1.1; float net = 1. - abs(cloud(vec3(w * 1.7, 3.)) * 2. - 1.), net2 = 1. - abs(cloud(vec3(w * 3.9, 8.)) * 2. - 1.);
+    c *= .82 + .20 * smoothstep(.55, 1., net) * smoothstep(1.5, 7., r) + .12 * smoothstep(.6, 1., net2) + .16 * clouds(vec3(m * 7., 4.));
     c = mix(c, vec3(.34, .070, .020), .74 * exp(-r * r / 3.4)); c = mix(c, vec3(.22, .038, .012), .6 * exp(-r * r / .32)); c += vec3(.30, .17, .06) * exp(-r * r / .012);
     // Nerve fibres stream towards the disc.
     float fibre = cloud(vec3(a * 34., q * .5, 2.)) * cloud(vec3(a * 11., q * .3, 6.)); c += vec3(.30, .15, .08) * fibre * smoothstep(7.5, 1.2, q) * .55 * (1. - exp(-r * r / 6.));

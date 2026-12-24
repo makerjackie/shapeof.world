@@ -14,5 +14,14 @@
 .experience-page[data-overlays-hidden='true'] :is(.ey-tag, .ey-part) { display: none; }
 
 @container (min-width: 721px) and (min-aspect-ratio: 9/10) { .wk:has(.ey-stage) .wk-title.is-opening { max-width: 38cqw; } .wk:has(.ey-stage[data-place='myopia']) .wk-title { max-width: 350px; } }
-@container (max-width: 720px) or (max-aspect-ratio: 9/10) { .ey-tag { font-size: 12px; } .ey-part { display: none; } }
-@container (max-height: 510px) and (orientation: landscape) { .ey-tag { font-size: 11px; } .ey-part { display: none; } }
+@container (max-width: 720px) or (max-aspect-ratio: 9/10) {
+  .ey-tag { font-size: 12px; } .ey-part { display: none; }
+  .wk:has(.ey-stage):has(.wk-transport) .wk-readout { bottom: calc(var(--wk-rail) + 150px); }
+  .wk:has(.ey-stage):has(.wk-transport > p) .wk-readout { bottom: calc(var(--wk-rail) + 170px); }
+}
+@container (max-height: 510px) and (orientation: landscape) {
+  .ey-tag { font-size: 11px; } .ey-tag.is-view { font-size: 12px; } .ey-part { display: none; }
+  .wk:has(.ey-stage) .wk-title.is-opening { word-break: keep-all; }
+  .wk:has(.ey-stage[data-place='myopia']) .wk-title { top: calc(var(--wk-top) + 30px); max-width: 262px; }
+  .wk:has(.ey-stage) .wk-readout { inset: auto 16px 12px auto; width: 128px; min-width: 0; font-size: 11px; gap: 6px; }
+}

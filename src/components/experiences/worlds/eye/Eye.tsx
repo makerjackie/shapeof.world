@@ -7,7 +7,7 @@ import { Readout } from '~/components/experiences/world-ui'
 import { useExperienceI18n } from '~/i18n/experience'
 import { readBoolean, readNumber, readOption } from '~/lib/share-state'
 import { brightness, card, laser, lengthFor, look, pupilFor, refraction, rest, rodShare } from './optics'
-import { layout, places, sky, start, steps, type Control, type PinSpot, type PlaceId, type Settings, type Size, type StepId } from './places'
+import { flight, layout, places, sky, start, steps, type Control, type PinSpot, type PlaceId, type Settings, type Size, type StepId } from './places'
 import { Scene } from './Scene'
 import { duskPupil } from './section'
 import { useStage } from './useStage'
@@ -32,7 +32,9 @@ export function Eye({ controls }: { controls: ExperienceControls }) {
   const book = useMemo(() => ({ heading: tx('静夜思'), lines: [tx('床前明月光'), tx('疑是地上霜'), tx('举头望明月'), tx('低头思故乡')] }), [tx])
 
   const go = (id: PlaceId) => { setPicked(null); setWhy(false); setBehind(false); control.current.flight = 0; change({ place: id, opening: false, ...(id === 'blind' ? { found: false, moon: 0 } : {}) }) }
-  const dive = () => { setPicked(null); control.current.flight = 1.9; change({ opening: false, signal: false }); window.setTimeout(() => setSet(now => now.place === 'pupil' ? { ...now, place: control.current.set.place } : now), 2000) }
+  const dive = () => { setPicked(null); control.current.flight = flight; change({ opening: false, signal: false }) }
+  // The flight ends inside the eye without a click.
+  const read = (next: Reading) => { setReading(next); const { place } = control.current.set; setSet(now => now.place === place ? now : { ...now, place }) }
   const turnBack = () => { control.current.turn(behind ? Math.PI : -Math.PI, 0); setBehind(!behind); setPicked(null) }
   const toStep = (id: StepId) => { setWhy(false); change({ step: id, near: 0, glasses: 0, cut: 0, ...((id === 'glasses' || id === 'laser') && set.length < rest.length + 0.15 ? { length: lengthFor(-3) } : {}) }) }
 
@@ -49,7 +51,7 @@ export function Eye({ controls }: { controls: ExperienceControls }) {
 
   return (
     <WorldStage id="eye" label={tx('近视，是眼睛哪里变了？')} controls={controls} shade={opening ? 'side' : 'ends'}>
-      <div ref={stage} className="ey-stage" data-place={place} data-signal={set.signal || undefined}><Scene control={control} book={book} onRead={setReading} /></div>
+      <div ref={stage} className="ey-stage" data-place={place} data-signal={set.signal || undefined}><Scene control={control} book={book} onRead={read} /></div>
 
       {opening && <WorldTitle opening title={tx('近视，是眼睛哪里变了？')} text={tx('先钻进这只眼睛，看看世界落在眼底是什么样子。')}><Action primary icon={ArrowRight} onClick={dive}>{tx('钻进瞳孔')}</Action></WorldTitle>}
 
@@ -111,7 +113,7 @@ export function Eye({ controls }: { controls: ExperienceControls }) {
       </>}
 
       <ModeBar label={tx('去哪里看')} value={opening ? ('' as PlaceId) : place} onChange={go} modes={[{ id: 'pupil', label: tx('瞳孔'), icon: Aperture }, { id: 'retina', label: tx('眼底'), icon: EyeIcon }, { id: 'myopia', label: tx('近视'), icon: Eyeglasses }, { id: 'blind', label: tx('盲点'), icon: MoonStars }]} />
-      <Hint>{live === 'blind' ? tx('月亮也可以拖着走') : live === 'retina' && set.signal ? tx('格子画大了 5 倍 · 移动鼠标或手指换个地方看') : live === 'pupil' ? tx('它会看着你的鼠标 · 滚轮放大') : tx('拖动旋转 · 滚轮或双指放大')}</Hint>
+      <Hint>{live === 'blind' ? tx('月亮也可以拖着走') : live === 'retina' && set.signal ? tx('格子画大了 5 倍 · 滑一滑，换个地方看') : live === 'pupil' ? tx('它会跟着你看 · 滚轮或双指放大') : tx('拖动旋转 · 滚轮或双指放大')}</Hint>
     </WorldStage>
   )
   function degrees2(d: number) { return abroad ? `${d.toFixed(1)} D` : `${Math.round(d * 10) * 10} ${tx('度')}` }

@@ -1,6 +1,6 @@
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
-import type { PerspectiveCamera } from 'three'
+import { Vector3, type PerspectiveCamera } from 'three'
 import { film } from '~/components/experiences/world-kit/film'
 import { isWorldPaused } from '~/lib/world-playback'
 import { createBlind } from './blind'
@@ -9,7 +9,7 @@ import { createIris } from './iris'
 import { createLens } from './lens'
 import { createMacro } from './macro'
 import { smooth } from './math'
-import type { Control, PinSpot, Place, PlaceId, Size } from './places'
+import { places, type Control, type PinSpot, type Place, type PlaceId, type Size } from './places'
 import { createRig } from './rig'
 import { createSection } from './section'
 import { createStreet } from './street'
@@ -34,21 +34,23 @@ function Lab({ control, book, onRead, onSlow }: Props & { onSlow: (dpr: number) 
     return () => { for (const place of Object.values(world.made)) { scene.remove(place.group); place.dispose() } world.iris.dispose(); world.street.dispose(); lens.dispose() }
   }, [scene, world, lens, control])
   useEffect(() => { lens.resize(size.width, size.height, viewport.dpr) }, [lens, size, viewport.dpr])
-  const state = useRef({ place: null as PlaceId | null, shutting: 0, risen: 0, read: 0, frames: 0, waited: -3 })
+  const state = useRef({ place: null as PlaceId | null, shutting: 0, risen: 0, read: 0, frames: 0, waited: -3, flown: false })
 
   useFrame((_, raw) => {
     const delta = isWorldPaused() ? 0 : Math.min(raw, 0.05), now = state.current, c = control.current, { rig } = world
     // Smooth motion matters more than the last bit of sharpness: a machine that cannot keep up draws fewer pixels.
     if (raw < 0.2) { now.frames++; now.waited += raw }
     if (now.waited > 1.5) { const least = size.width <= 720 ? 1.2 : 0.9; if (now.frames / now.waited < 46 && viewport.dpr > least) onSlow(Math.max(least, viewport.dpr * 0.84)); now.frames = now.waited = 0 }
-    if (c.flight > 0) { c.flight -= delta; if (c.flight <= 0) { c.flight = 0; c.set.place = 'retina' } }
+    if (c.flight > 0) { c.flight -= delta; if (c.flight <= 0) { c.flight = 0; c.set.place = 'retina'; now.flown = true } }
     if (now.place !== c.set.place) {
-      if (!now.place || (now.shutting += raw) >= blink.shut) {
+      if (!now.place || now.flown || (now.shutting += raw) >= blink.shut) {
         for (const place of Object.values(world.made)) place.group.visible = false
-        world.get(c.set.place).group.visible = true; rig.cut(); now.place = c.set.place; now.shutting = 0; now.risen = 0; now.waited = -1.2; now.frames = 0
+        world.get(c.set.place).group.visible = true; rig.cut(now.flown ? { at: new Vector3(0, 0, -2.4), distance: 7.5, yaw: 0, pitch: 0, x: 0.5, y: 0.5, fov: 26 } : undefined); now.flown = false; now.place = c.set.place; now.shutting = 0; now.risen = 0; now.waited = -1.2; now.frames = 0
       }
     }
     now.risen += raw
+    // The places not yet seen are made ready one by one while the eye rests on this one.
+    if (now.risen > 1.6 && c.flight <= 0) { const next = places.find(id => !world.made[id]); if (next) { gl.compileAsync(world.get(next).group, eye, scene); now.risen = 0.8; now.waited = -0.5; now.frames = 0 } }
     const place = world.get(now.place!), room: Size = { width: size.width, height: size.height, upright: size.width <= 720 || size.width / size.height < 0.9, low: size.height <= 510 && size.width > size.height }
     const shot = place.shot(room)
     film({ camera: eye, rig, place, control: c, delta, lens, set: c.set })

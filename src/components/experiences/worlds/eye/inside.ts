@@ -108,10 +108,10 @@ export function createInside(control: Control, street: Street, detail: number): 
       }`,
   })); sent.frustumCulled = false; sent.renderOrder = 20; group.add(sent)
 
-  const state = { clock: 0, hop: 1.2, pick: 0, touched: -9, last: { x: 0, y: 0 } }, eye = new Vector3(0, 0, -2.4), spot = new Vector3(), flat2 = (sent.material as ShaderMaterial).uniforms
+  const state = { clock: 0, hop: 1.2, pick: 0, touched: -9, last: { x: 0, y: 0 } }, eye = new Vector3(0, 0, -2.4), tallEye = new Vector3(1.7, 0.5, -2.4), spot = new Vector3(), flat2 = (sent.material as ShaderMaterial).uniforms
   return {
     group, gaze,
-    shot: size => ({ at: eye, distance: 7.2, focus: 14, yaw: 0.62, pitch: 0.24, x: size.upright ? 0.5 : 0.5, y: size.upright ? 0.5 : 0.5, fov: size.upright ? 80 : 66, open: 0.004, turn: [Math.PI * 1.2, 1.1, 0.95], near: [0, 0.9] }),
+    shot: size => ({ at: size.upright ? tallEye : eye, distance: 7.2, focus: 14, yaw: size.upright ? 0.2 : 0.62, pitch: size.upright ? 0.16 : 0.24, x: size.upright ? 0.5 : 0.5, y: size.upright ? 0.5 : 0.5, fov: size.upright ? 84 : 66, open: 0.004, turn: [Math.PI * 1.2, 1.1, 0.95], near: [0, 0.9] }),
     update(delta, _camera, size) {
       const s = control.set; state.clock += delta; shared.uSeconds.value = state.clock; room.visible = !s.signal; sent.visible = s.signal
       if (!s.signal) return
