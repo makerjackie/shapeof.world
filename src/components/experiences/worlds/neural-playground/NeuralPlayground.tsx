@@ -504,6 +504,7 @@ function layoutGraph(net: NeuralNetwork, w: number, h: number): { pos: NodePos[]
   const L = net.layers.length
   const padX = Math.max(30, w * 0.08)
   const padY = clamp(h * 0.16, 24, 48)
+  const drop = h < 170 ? 9 : 0 // a short card: move the nodes clear of the layer names
   const usable = Math.max(12, h - padY * 2)
   const pos: NodePos[][] = []
   const gaps: number[] = []
@@ -513,7 +514,7 @@ function layoutGraph(net: NeuralNetwork, w: number, h: number): { pos: NodePos[]
     const gap = Math.min(56, count > 1 ? usable / (count - 1) : usable)
     gaps.push(gap)
     const col: NodePos[] = []
-    for (let j = 0; j < count; j++) col.push({ x, y: h / 2 + (j - (count - 1) / 2) * gap })
+    for (let j = 0; j < count; j++) col.push({ x, y: h / 2 + drop + (j - (count - 1) / 2) * gap })
     pos.push(col)
   }
   return { pos, gaps }
@@ -541,7 +542,7 @@ function drawGraph(
   ctx.fillStyle = 'rgba(255,255,255,0.38)'
   for (let l = 0; l < L; l++) {
     const name = l === 0 ? '输入层' : l === L - 1 ? '输出层' : `隐藏层 ${l}`
-    ctx.fillText(tx(name), pos[l][0].x, 18)
+    ctx.fillText(tx(name), pos[l][0].x, h < 170 ? 12 : 18)
   }
 
   for (let l = 0; l < L - 1; l++) {
