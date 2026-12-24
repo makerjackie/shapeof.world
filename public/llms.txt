@@ -12,6 +12,7 @@ English pages add /en before the path, for example /en/tiangong. Pages may be qu
 - [蝴蝶效应：吸引子的美妙 / Butterfly Effect: The Beauty of Attractors](https://shapeof.world/butterfly-effect): A gold and a cyan light follow the very same equations, starting only 0.000001 apart—watch them tear into two futures on glowing butterfly wings.
 - [梵高画框外的街道，通向哪里？ / Where does the street beyond Van Gogh’s frame lead?](https://shapeof.world/cafe-terrace): Walk among tables in warm lamplight, turn into an alley and look back over the rooftops.
 - [一团火，里面有什么？ / What is inside a fire?](https://shapeof.world/campfire): Walk around a campfire, then slice through temperature, soot and reactions.
+- [谁在你身体里走路？ / Who is walking inside you?](https://shapeof.world/cell-machines): Feed it one ATP and watch it take a step under its huge parcel.
 - [机器怎么认出这个 3 / How does a machine read this 3?](https://shapeof.world/cnn-vision): A small window sweeps over a handwritten 3, finds edges and bends, then takes a vote. Write your own and watch it guess.
 - [复指数，也有波峰与波谷 / The exponential has peaks and valleys](https://shapeof.world/complex-mapping): Along the imaginary direction, the real part of the exponential oscillates. Along the real direction, its amplitude grows exponentially, lifting a shallow mesh into tall peaks and deep valleys.
 - [一头牛，能变成多少肉？ / How much of a cow ends up as meat?](https://shapeof.world/cow-anatomy): Less than half of a cow becomes meat.
@@ -37,6 +38,7 @@ English pages add /en before the path, for example /en/tiangong. Pages may be qu
 - [一根针掉头，最少需要多大地方？ / How little room does a needle need to turn around?](https://shapeof.world/kakeya-needle): Turning on the spot takes space. Could moving the needle as it turns use less area?
 - [恐龙灭绝那一天 / The day the dinosaurs died](https://shapeof.world/last-day): Start one minute before the asteroid lands: a mountain rises in the crater, rock falls worldwide, then almost two years of darkness.
 - [为什么追不上光？ / Why can’t you catch light?](https://shapeof.world/light-speed): You ride a ship at 99% of light speed and the whole sky crowds ahead. Turn on the headlight: its beam still leaves you at light speed.
+- [大模型是怎么接话的？ / How does AI know what to say next?](https://shapeof.world/llm-inside): It only ever guesses the next word. After each one the river divides: the wider the water, the likelier the word.
 - [分形里，还有分形 / Fractals within fractals](https://shapeof.world/mandelbrot-zoom): Follow the edge between black and color. Tiny tendrils unfold into whole new valleys.
 - [太阳系有多空？ / How empty is the solar system?](https://shapeof.world/moon-pixel): Ride a beam of light from the Sun. Earth is 8 minutes 19 seconds away.
 - [去月球，一路扔 / To the Moon, piece by piece](https://shapeof.world/moon-voyage): Ride Apollo 11 from ignition to touchdown. The last few hundred metres are yours to fly.
@@ -46,6 +48,7 @@ English pages add /en before the path, for example /en/tiangong. Pages may be qu
 - [你的手机是石头变的 / Your phone was once rock](https://shapeof.world/phone-elements): One phone takes about 40 kg of dug-up rock. Nearly half of it is for a grain of gold less than a millimeter wide.
 - [双缝实验，一次一个光子 / The double slit, one photon at a time](https://shapeof.world/photon): Dots land one by one, and nobody can say where. Pile up enough of them and stripes appear.
 - [池塘一滴水 / A drop of pond water](https://shapeof.world/pond-drop): Dive from a drop of water all the way down to a real molecular motor.
+- [插座里的电从哪来？ / Where does the power in your wall come from?](https://shapeof.world/power-grid): Push a magnet and a lamp lights up. Then follow the wires to whatever is pushing for you.
 - [走进清明上河图 / Inside the Qingming Scroll](https://shapeof.world/qingming-scroll): Walk from the fields to the city gate, then take the bridge apart to see why it needs no posts.
 - [为什么 2.4G 穿得过墙，5G 更快？ / Why does 2.4 GHz get through walls while 5 GHz is faster?](https://shapeof.world/radio-spectrum): An infinitely zoomable spectrum street: fly from longwave broadcasting all the way to visible light and see where each wave lives, how long it is, and why some bend around corners.
 - [彩虹为什么会有两道？ / Why are there two rainbows?](https://shapeof.world/rainbow): The outer bow is fainter, and its colours run backwards. Follow sunlight into a drop to see what one extra reflection changes.

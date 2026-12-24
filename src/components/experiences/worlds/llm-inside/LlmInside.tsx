@@ -1,107 +1,163 @@
-import {Component,useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from 'react'
-import {ArrowCounterClockwise,ArrowLeft,ArrowRight,Info,Pause,Play,SkipForward,X} from '@phosphor-icons/react'
-import type {ExperienceControls} from '~/components/ExperienceShell'
-import {GuideTour} from '~/components/experiences/GuideTour'
-import {useWorldLoadProgress} from '~/components/experiences/WorldLoadProgress'
-import {useExperienceI18n} from '~/i18n/experience'
-import {isWorldPaused,subscribeWorldPlayback} from '~/lib/world-playback'
-import {encode,forward,lastLogits,LETTERS,sample,seededRandom,softmax,tensorRange,type Intervention,type Model,type Tensor} from './model'
-import {BLOCK_NAMES,MATRICES,matrixFor,tensorIndex,PHASES,type MatrixKey} from './inspection'
-import {cellCalculation} from './cell-calculation'
-import {LlmScene,type Selection,type View} from './Scene'
-import {loadModel} from './load-model'
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { ArrowArcLeft, ArrowClockwise, Boat, GitFork, Ghost, Island, Eye, TreeStructure } from '@phosphor-icons/react'
+import type { ExperienceControls } from '~/components/ExperienceShell'
+import { useIncomingShareState, useShareableState, useShareCapture } from '~/components/experiences/useShareableState'
+import { Action, Card, Hint, ModeBar, Tabs, Tool, Tools, Transport, WorldStage, WorldTitle } from '~/components/experiences/world-kit'
+import { useI18n } from '~/i18n'
+import { useExperienceI18n } from '~/i18n/experience'
+import { readNumber, readOption } from '~/lib/share-state'
+import { useWorldReducedMotion, worldPrefersReducedMotion } from '~/lib/world-motion'
+import { closed, joined, unfold, type Packed, type Tale } from './model'
+import type { Atlas } from './isles'
+import type { Gaze } from './lookback'
+import { atlasFiles, gazeFiles, GAZES, MYTHS, openAtlas, reedWords, tales as shelf, TALES, type GazeId, type PackedAtlas, type TaleId } from './tales'
+import { SEA } from './isles'
+import { Theatre, type Live, type ModeId } from './theatre'
+import type { Branch } from './delta'
+import type { Phase } from './voyage'
 import './styles/LlmInside.css'
 
-const VIEWS:{id:View;label:string;en:string;caption:string;captionEn:string}[]=[
- {id:'network',label:'完整模型',en:'Whole model',caption:'一次真实的计算，从词元到下一个词元。',captionEn:'One real calculation, from tokens to the next token.'},
- {id:'attention',label:'注意力',en:'Attention',caption:'只看当前与过去，组合不同位置的信息。',captionEn:'Mix information from the present and past.'},
- {id:'ffn',label:'前馈网络',en:'Feed-forward',caption:'48 维展开到 192 维，再回到残差通路。',captionEn:'Expand 48 features to 192, then return to the residual stream.'},
- {id:'residual',label:'残差通路',en:'Residual stream',caption:'保留原来的表示，再把新结果加回来。',captionEn:'Keep the original representation and add the new result.'},
- {id:'matrix',label:'数值与权重',en:'Values and weights',caption:'每一个格子，都能查到它的实际数值。',captionEn:'Every cell has a real value you can inspect.'},
-]
-class SceneBoundary extends Component<{children:ReactNode;message:string},{failed:boolean}>{state={failed:false};static getDerivedStateFromError(){return {failed:true}}render(){return this.state.failed?<div className="li-failed" role="alert">{this.props.message}</div>:this.props.children}}
-const format=(v:number)=>Number.isFinite(v)?Math.abs(v)>=100?v.toFixed(2):v.toFixed(6):'−∞'
-function Slider({label,value,min=0,max=1,step=.01,onChange,output}:{label:string;value:number;min?:number;max?:number;step?:number;onChange:(n:number)=>void;output:string}){return <label className="li-slider"><span>{label}<output>{output}</output></span><input type="range" aria-label={label} {...{value,min,max,step}} onChange={e=>onChange(Number(e.target.value))}/></label>}
-function MiniMatrix({value,onPick,label,selected,probability=false}:{value:Tensor;probability?:boolean;onPick:(r:number,c:number)=>void;label:string;selected:[number,number]}){
- const canvas=useRef<HTMLCanvasElement>(null)
- useEffect(()=>{const c=canvas.current!.getContext('2d')!,[rows,cols]=value.shape,{absolute}=tensorRange(value);c.clearRect(0,0,560,240);for(let r=0;r<rows;r++)for(let col=0;col<cols;col++){const v=value.data[r*cols+col],t=Number.isFinite(v)?Math.min(1,probability?Math.max(0,v):Math.abs(v)/absolute):0,base=[30,46,58],end=probability?[161,197,169]:v>=0?[212,164,119]:[102,143,171];c.fillStyle=Number.isFinite(v)?`rgb(${base.map((n,i)=>Math.round(n+(end[i]-n)*t)).join(',')})`:'#0d1720';c.fillRect(col*560/cols,r*240/rows,Math.ceil(560/cols),Math.ceil(240/rows))}c.strokeStyle='#efcfa2';c.lineWidth=2;c.strokeRect(selected[1]*560/cols,selected[0]*240/rows,560/cols,240/rows)},[value,selected[0],selected[1],probability])
- return <canvas ref={canvas} width={560} height={240} className="li-mini-matrix" aria-label={label} role="img" onClick={e=>{const box=e.currentTarget.getBoundingClientRect();onPick(Math.min(value.shape[0]-1,Math.floor((e.clientY-box.top)/box.height*value.shape[0])),Math.min(value.shape[1]-1,Math.floor((e.clientX-box.left)/box.width*value.shape[1])))}}/>
+const MODES = ['drift', 'back', 'map', 'myth'] as const
+/** Numbers in the model, and years of 365.25 days if someone did one sum a second. */
+const NUMBERS = 1_720_574_976, YEARS = NUMBERS / 31_557_600
+type Fork = { step: number; phase: Phase; given: string[]; words: string[]; ways: { branch: Branch; word: string; share: number }[]; rest: number }
+const nothing: Fork = { step: 0, phase: 'read', given: [], words: [], ways: [], rest: 0 }
+
+export function LlmInside({ controls }: { controls: ExperienceControls }) {
+  const tx = useExperienceI18n(), lang = useI18n().locale === 'en' ? 'en' : 'zh', incoming = useIncomingShareState(), calm = useWorldReducedMotion()
+  const live = useRef<Live>(null as unknown as Live), tales = useRef<{ drift: TaleId; myth: TaleId }>(null as unknown as { drift: TaleId; myth: TaleId })
+  if (!live.current) {
+    const mode = readOption(incoming, 'mode', MODES, 'drift'), tale = readOption<TaleId | ''>(incoming, 'tale', [...TALES, ...MYTHS], '')
+    live.current = { mode, started: mode !== 'drift' || tale !== '', bold: readNumber(incoming, 'bold', 1, { min: 0, max: 2 }), auto: mode === 'drift' && tale === '', high: false, gaze: Math.round(readNumber(incoming, 'word', -1, { min: -1, max: 40 })), pick: Math.round(readNumber(incoming, 'pick', -1, { min: -1, max: 4000 })), still: worldPrefersReducedMotion() }
+    tales.current = { drift: TALES.find(t => t === tale) ?? TALES[0], myth: MYTHS.find(t => t === tale) ?? MYTHS[0] }
+  }
+  const [ui, show] = useState<Live>(() => ({ ...live.current })), [tale, setTale] = useState(() => ({ ...tales.current })), [fork, setFork] = useState<Fork>(nothing), [broken, setBroken] = useState(false)
+  const change = useCallback((patch: Partial<Live>) => { Object.assign(live.current, patch); show({ ...live.current }) }, [])
+  useEffect(() => { live.current.still = calm }, [calm])
+  const [gazeId, setGazeId] = useState<GazeId>(() => readOption(incoming, 'look', GAZES, GAZES[0])), [gazes, setGazes] = useState<Record<GazeId, Gaze & { ask: number }> | null>(null), [atlas, setAtlas] = useState<Atlas | null>(null)
+  const host = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), theatre = useRef<Theatre | null>(null), marks = useRef(new Map<number, HTMLElement>()), steps = useRef(0), told = useRef(0), kept = useRef(new Map<string, Tale>())
+  useShareCapture(useCallback(() => theatre.current?.snapshot() ?? null, []))
+  const river = ui.mode === 'drift' || ui.mode === 'myth', id = ui.mode === 'myth' ? tale.myth : tale.drift
+  useShareableState({ state: { ...(ui.mode !== 'drift' ? { mode: ui.mode } : {}), ...(river && ui.started ? { tale: id } : {}), ...(ui.mode === 'back' ? { look: gazeId, word: ui.gaze } : {}), ...(ui.mode === 'map' && ui.pick >= 0 ? { pick: ui.pick } : {}), ...(ui.mode === 'drift' && Math.abs(ui.bold - 1) > .01 ? { bold: Math.round(ui.bold * 20) / 20 } : {}) } })
+
+  const read = useCallback(() => {
+    const v = theatre.current?.voyage; if (!v) return; const f = v.fork
+    setFork({ step: steps.current, phase: v.phase, given: v.tale.given, words: v.words, ways: v.phase === 'choose' || v.phase === 'read' ? f.kids.map(b => ({ branch: b, word: b.node.word, share: b.share })) : [], rest: Math.max(0, 1 - f.kids.reduce((a, c) => a + c.share, 0)) })
+  }, [])
+  useEffect(() => {
+    let t: Theatre
+    try { t = theatre.current = new Theatre(canvas.current!, host.current!, live.current) } catch { setBroken(true); return }
+    t.plant(reedWords[lang]); t.onTick = d => { told.current += d; if (told.current > .12 && t.voyage && t.voyage.phase !== 'sail') { told.current = 0; read() } }
+    t.onPick = pick => { if (pick >= 0) goTo(pick) }; t.onName = i => { const n = t.isles?.atlas.names[i]; if (n) t.fly(n[1] * SEA, n[2] * SEA, t.narrow ? 51 : 44) }; t.onPlaced = at => { const here = t.marks; for (const [i, el] of marks.current) { const m = here[i]; if (!m) { el.style.visibility = 'hidden'; continue } const top = at(m.x, m.y, m.z), foot = at(m.x, 0, m.z); el.style.visibility = top.seen ? 'visible' : 'hidden'; el.style.transform = `translate(${top.x.toFixed(1)}px, ${top.y.toFixed(1)}px)`; el.style.setProperty('--tall', `${Math.max(30, foot.y - top.y).toFixed(0)}px`); el.style.setProperty('--real', `${(foot.y - top.y).toFixed(1)}px`) } }
+    return () => { t.dispose(); theatre.current = null }
+  }, [lang, read])
+  useEffect(() => {
+    const t = theatre.current; if (!t || !river) return; let gone = false; const { file } = shelf[lang][id]
+    const go = (tale: Tale) => { if (gone || theatre.current !== t) return; const v = t.launch(tale); v.onStep = () => { steps.current++; if (v.phase === 'done') { if (live.current.auto || live.current.started) change({ high: true }) } read() }; read() }
+    const had = kept.current.get(file); if (had) go(had); else void fetch(file).then(a => a.ok ? a.json() as Promise<Packed> : Promise.reject(new Error(file))).then(d => { const made = unfold(d); kept.current.set(file, made); go(made) }).catch(() => {})
+    return () => { gone = true }
+  }, [lang, id, river, read, change])
+  useEffect(() => {
+    if (ui.mode !== 'back') return; const file = gazeFiles[lang]; let gone = false
+    void fetch(file).then(a => a.ok ? a.json() as Promise<Record<GazeId, Gaze & { ask: number }>> : Promise.reject(new Error(file))).then(d => { if (!gone) setGazes(d) }).catch(() => {})
+    return () => { gone = true }
+  }, [ui.mode, lang])
+  useEffect(() => { const g = gazes?.[gazeId], t = theatre.current; if (!g || !t) return; if (live.current.gaze < 0 || live.current.gaze >= g.words.length) change({ gaze: g.ask }); t.ask(g) }, [gazes, gazeId, lang, change])
+  useEffect(() => {
+    if (ui.mode !== 'map') return; const file = atlasFiles[lang]; let gone = false
+    void fetch(file).then(a => a.ok ? a.json() as Promise<PackedAtlas> : Promise.reject(new Error(file))).then(d => { const t = theatre.current; if (gone || !t) return; const a = openAtlas(d); t.chart(a); setAtlas(a); const p = live.current.pick; if (p >= 0 && p < a.words.length) goTo(p, a); else change({ pick: -1 }) }).catch(() => {})
+    return () => { gone = true }
+  }, [ui.mode, lang, change])
+  const goTo = useCallback((pick: number, from?: Atlas) => { const t = theatre.current, a = from ?? t?.isles?.atlas; if (!t || !a) return; change({ pick }); t.isles?.light(pick, pick >= 0 ? a.near[pick] : []); if (pick >= 0) t.fly(a.x[pick] * SEA, a.z[pick] * SEA, Math.min(t.over.far, 46)) }, [change])
+  // The show starts over by itself for as long as nobody has taken the helm.
+  useEffect(() => { if (fork.phase !== 'done' || ui.started) return; const wait = setTimeout(() => { change({ high: false }); theatre.current?.voyage?.restart() }, 7000); return () => clearTimeout(wait) }, [fork.phase, ui.started, change])
+
+  const enter = (mode: ModeId) => { if (mode === live.current.mode && live.current.started) return; theatre.current?.recentre(); change({ mode, started: true, high: false, auto: false, bold: mode === 'myth' ? 1 : live.current.bold }) }
+  const again = (auto = live.current.auto) => { change({ high: false, auto }); theatre.current?.voyage?.restart() }
+  const take = (b: Branch) => { if (!live.current.started) change({ started: true }); change({ auto: false }); theatre.current?.voyage?.take(b) }
+  const percent = (s: number) => s >= .995 ? '99%+' : s >= .01 ? `${Math.round(s * 100)}%` : '<1%'
+  const fill = (text: string, values: Record<string, string | number>) => Object.entries(values).reduce((s, [k, v]) => s.replace(`{${k}}`, String(v)), tx(text))
+  const line = useMemo(() => <Line fork={fork} lang={lang} />, [fork, lang])
+
+  return (
+    <WorldStage id="llm-inside" label={tx('大模型是怎么接话的')} controls={controls} shade="side">
+      <div ref={host} className="li-stage" data-mode={ui.mode}><canvas ref={canvas} aria-hidden="true" /></div>
+      {broken && <p className="li-broken" role="status">{tx('这台设备画不出三维画面，换一个新一点的浏览器试试。')}</p>}
+      {river && !ui.high && <div className="li-marks" role="group" aria-label={tx('下一个词')} data-experience-overlay="true">{fork.ways.map((w, i) => <button key={`${fork.words.length} ${i}`} type="button" className="li-mark" style={{ '--n': [...w.word].length } as CSSProperties} aria-label={`${w.word} ${percent(w.share)}`} ref={el => { if (el) marks.current.set(i, el); else marks.current.delete(i) }} onClick={() => take(w.branch)}><span>{percent(w.share)}</span></button>)}</div>}
+      {ui.mode === 'drift' && (ui.started ? driftView() : openingView())}
+      {ui.mode === 'myth' && mythView()}
+      {ui.mode === 'back' && backView()}
+      {ui.mode === 'map' && mapView()}
+      <ModeBar label={tx('选择体验')} value={ui.mode} onChange={enter} modes={[{ id: 'drift', label: tx('漂流'), icon: Boat }, { id: 'back', label: tx('回头看'), icon: Eye }, { id: 'map', label: tx('词的群岛'), icon: Island }, { id: 'myth', label: tx('没有的事'), icon: Ghost }]} />
+    </WorldStage>
+  )
+
+  function openingView() {
+    return (
+      <WorldTitle opening title={tx('大模型是怎么\u200b接话的？')} text={tx('它每次只猜下一个词。河在每个词后面分岔，水越宽，越可能。')} more={<p className="li-now">{line}</p>}>
+        <Action primary icon={GitFork} onClick={() => { change({ started: true, auto: false }); if (fork.phase === 'done') again(false) }}>{tx('我来选路')}</Action>
+      </WorldTitle>
+    )
+  }
+  function ending() { const n = fork.words.length, years = Math.round(YEARS * n); return fill('没走的路还有这么多。每猜一个词，模型里的 17 亿个数全都要算一遍。一个人一秒算一个，猜一个词要 54 年，这句话要 {years} 年。', { years: years.toLocaleString('en-US') }) }
+  function driftView() {
+    const done = fork.phase === 'done', text = done ? ending() : tx(ui.bold <= .1 ? '胆子最小：永远走最宽的那条。来多少次，都是同一句话。' : ui.bold > 1.35 ? '胆子太大：水漫得到处都是，什么词都可能冒出来。' : id === 'poem' ? '这首它见过太多遍，河几乎不分岔。把胆子调大，看它会不会背错。' : '水越宽，越可能。点一个词，走那条岔道。')
+    return (
+      <>
+        <Tabs label={tx('换一句开头')} value={tale.drift} onChange={(drift: TaleId) => { change({ high: false }); setTale(t => ({ ...t, drift })) }} tabs={TALES.map(t => ({ id: t, label: shelf[lang][t].name }))} />
+        <WorldTitle className="li-title" title={line} text={text}>{done && <Action primary icon={ArrowClockwise} onClick={() => again()}>{tx('再漂一次')}</Action>}</WorldTitle>
+        <Transport label={tx('胆子大小')} value={ui.bold} min={0} max={2} step={.05} onChange={bold => change({ bold })} playing={ui.auto} onPlay={() => { if (fork.phase === 'done') again(true); else change({ auto: !live.current.auto }) }} playLabel={tx(ui.auto ? '停下' : '让它自己漂')} start={tx('胆小')} end={tx('胆大')} readout={ui.bold.toFixed(2)} />
+        {riverTools()}
+      </>
+    )
+  }
+  function mythView() {
+    const done = fork.phase === 'done'
+    return (
+      <>
+        <Tabs label={tx('换一句开头')} value={tale.myth} onChange={(myth: TaleId) => { change({ high: false }); setTale(t => ({ ...t, myth })) }} tabs={MYTHS.map(t => ({ id: t, label: shelf[lang][t].name }))} />
+        <WorldTitle className="li-title" title={line} text={tx(done ? '它没有去查资料，只是一直在猜哪个词接着最顺。听着再像真的，也可能是编的。' : id === 'body' ? '鲸鱼没有第三只眼。可水总得往前流，没有一条岔道写着“没这回事”。' : '月亮上没有海水。可水总得往前流，没有一条岔道写着“没这回事”。')}>{done && <Action primary icon={ArrowClockwise} onClick={() => again()}>{tx('再漂一次')}</Action>}</WorldTitle>
+        {riverTools()}
+      </>
+    )
+  }
+  function backView() {
+    const g = gazes?.[gazeId], pick = Math.max(0, Math.min(ui.gaze, (g?.words.length ?? 1) - 1)), row = g?.look[pick] ?? [], best = row.slice(0, pick).reduce((b, v, i) => v > (row[b] ?? 0) ? i : b, 0), word = g?.words[pick] ?? ''
+    return (
+      <>
+        <Tabs label={tx('换一句话')} value={gazeId} onChange={(id: GazeId) => { change({ gaze: -1 }); setGazeId(id) }} tabs={GAZES.map(id => ({ id, label: gazes ? tail(gazes[id], lang) : tx(gazeNames[id]) }))} />
+        {g && <div className="li-marks is-back" role="group" aria-label={tx('点一个词，看它回头看谁')} data-experience-overlay="true">{g.words.map((w, i) => <button key={i} type="button" className="li-mark" aria-pressed={i === pick} style={{ '--n': [...w].length * (lang === 'en' ? .62 : 1) } as CSSProperties} aria-label={i < pick && row[i] >= .01 ? `${w} ${percent(row[i])}` : w} ref={el => { if (el) marks.current.set(i, el); else marks.current.delete(i) }} onClick={() => change({ gaze: i })}>{i < pick && row[i] >= .03 && <span>{percent(row[i])}</span>}</button>)}</div>}
+        <WorldTitle title={g ? fill('“{word}”在回头看谁？', { word }) : tx('回头看')} text={!g ? '' : pick === 0 ? tx('第一个词前面什么都没有，没处可看。点后面的词试试。') : `${fill('它把 {share} 的注意力给了“{best}”。', { best: g.words[best], share: percent(row[best] ?? 0) })}${lang === 'en' ? ' ' : ''}${tx(gazeId !== 'one' && pick === g.ask ? '另一句只换了这一个词，它看的就不是同一个了。' : '每猜一个词，前面的词都要这样再看一遍。这样的眼睛它有 448 双，这里借的是最好懂的一双。')}`} />
+        <Hint>{tx('点一个词，看它回头看谁')}</Hint>
+      </>
+    )
+  }
+  function mapView() {
+    const a = atlas, pick = a && ui.pick >= 0 ? ui.pick : -1
+    return (
+      <>
+        <WorldTitle title={tx('意思近的词，住得也近')} text={tx('在模型心里，每个词是 2,048 个数。把它们压平成一张地图，意思近的词自己聚成了岛，没人教过它怎么分。')} />
+        {a && pick >= 0 && <Card kicker={tx('离它最近的词')} title={a.words[pick]} onClose={() => goTo(-1)} closeLabel={tx('关闭')}><ol className="li-near">{a.near[pick].map(i => <li key={i}><button type="button" onClick={() => goTo(i)}>{a.words[i]}</button></li>)}</ol><p>{tx('远近是用全部 2,048 个数量的。压成平的以后会走样，所以有的邻居在图上隔得远。')}</p></Card>}
+        <Hint>{tx('点一座岛飞过去 · 再点一个词')}</Hint>
+        <Tools><Tool icon={ArrowClockwise} label={tx('看整片海')} onClick={() => { goTo(-1); const t = theatre.current; t?.fly(0, 0, t.farthest) }} /></Tools>
+      </>
+    )
+  }
+  function riverTools() {
+    return (
+      <Tools>
+        <Tool icon={ArrowArcLeft} label={tx('退回一个词')} onClick={() => { change({ high: false, auto: false }); theatre.current?.voyage?.undo() }} />
+        <Tool icon={TreeStructure} label={tx(ui.high ? '回到船上' : '看整条河')} pressed={ui.high} onClick={() => change({ high: !live.current.high })} />
+      </Tools>
+    )
+  }
 }
-export function LlmInside({controls}:{controls:ExperienceControls}){
- const tx=useExperienceI18n(),progress=useWorldLoadProgress(),[model,setModel]=useState<Model|null>(null),[failed,setFailed]=useState(false),[retry,setRetry]=useState(0),[worldPaused,setWorldPaused]=useState(isWorldPaused)
- const [prefix,setPrefix]=useState('CBABAC'),[draft,setDraft]=useState('CBABAC'),[generated,setGenerated]=useState<number[]>([]),[temperature,setTemperature]=useState(1),[topK,setTopK]=useState(3),[seed,setSeed]=useState(42)
- const [view,setView]=useState<View>('network'),[layer,setLayer]=useState(0),[head,setHead]=useState(0),[row,setRow]=useState(5),[column,setColumn]=useState(0),[matrix,setMatrix]=useState<MatrixKey>('embedding')
- const [phase,setPhase]=useState(0),[playing,setPlaying]=useState(true),[speed,setSpeed]=useState(1),[follow,setFollow]=useState(true),[labels,setLabels]=useState(true),[revision,setRevision]=useState(0),[panel,setPanel]=useState<'sample'|'inspect'|'experiment'>('sample'),[panelOpen,setPanelOpen]=useState(()=>typeof window==='undefined'||!matchMedia('(max-width:700px)').matches),[details,setDetails]=useState(false),[guide,setGuide]=useState(false),[expanded,setExpanded]=useState(false),[intervention,setIntervention]=useState<Intervention>({})
- const finished=useRef(false),modal=useRef<HTMLElement>(null)
- const interact=useCallback(()=>controls.registerInteraction(),[controls.registerInteraction])
- useEffect(()=>{const abort=new AbortController();setFailed(false);loadModel(abort.signal,(loaded,total)=>progress.report({loaded,total,label:tx('正在读取已训练权重')})).then(data=>{if(!abort.signal.aborted)setModel(data)}).catch(()=>{if(!abort.signal.aborted)setFailed(true)}).finally(()=>{if(!abort.signal.aborted)progress.finish()});return()=>{abort.abort();progress.finish()}},[retry,progress.report,progress.finish,tx])
- const contextKey=`${prefix}:${generated.slice(0,5).join('')}`
- const context=useMemo(()=>[...encode(prefix),...generated.slice(0,5)],[contextKey])
- const baseline=useMemo(()=>model?forward(model,context):null,[model,context]),trace=useMemo(()=>model&&baseline?(intervention.head||intervention.ffnLayer!==undefined?forward(model,context,intervention):baseline):null,[model,baseline,intervention,context])
- const probabilities=trace?softmax(lastLogits(trace),temperature,topK):[1/3,1/3,1/3],baseProb=baseline?Array.from(baseline.probabilities.data.subarray((context.length-1)*3)):probabilities
- const rawProb=trace?Array.from(trace.probabilities.data.subarray((context.length-1)*3)):probabilities
- const current=PHASES[Math.min(phase,PHASES.length-1)],info=MATRICES.find(m=>m.id===matrix)!,inspected=useMemo(()=>model&&trace?matrixFor(matrix,trace,model,layer,head):null,[model,trace,matrix,layer,head])
- const r=tensorIndex(row,inspected?.shape[0]??1),c=tensorIndex(column,inspected?.shape[1]??1),range=inspected?tensorRange(inspected):{min:0,max:0,absolute:0},cell=inspected?.data[r*inspected.shape[1]+c]??0
- const calculation=trace&&model?cellCalculation(matrix,trace,model,layer,head,r,c):null
- const resetGeneration=useCallback((value=prefix)=>{interact();setPrefix(value);setDraft(value);setGenerated([]);setPhase(0);setRow(5);setPlaying(true);setFollow(true);finished.current=false},[prefix,interact])
- const append=useCallback(()=>{if(!trace||generated.length>=6)return;const rng=seededRandom(seed+generated.length*104729),next=sample(softmax(lastLogits(trace),temperature,topK),rng());setGenerated(p=>p.length<6?[...p,next]:p);setPhase(generated.length===5?21:0);if(generated.length===5){setPlaying(false);if(!finished.current){finished.current=true;controls.finish()}}},[trace,generated.length,seed,temperature,topK,interact,controls.finish])
- useEffect(()=>{if(!model||!playing||worldPaused||generated.length>=6)return;const timer=setTimeout(()=>{if(isWorldPaused())return;if(phase<PHASES.length-1)setPhase(p=>p+1);else append()},850/speed);return()=>clearTimeout(timer)},[model,playing,worldPaused,phase,speed,generated.length,append])
- useEffect(()=>{if(!follow)return;setMatrix(current.matrix);if(current.layer>=0)setLayer(current.layer);setRow(context.length-1);setColumn(0)},[phase,follow,context.length])
- useEffect(()=>subscribeWorldPlayback({onPause:()=>setWorldPaused(true),onResume:()=>setWorldPaused(false)}),[])
- useEffect(()=>{const mq=matchMedia('(prefers-reduced-motion: reduce)');if(mq.matches)setPlaying(false);const handler=()=>{if(mq.matches)setPlaying(false)};mq.addEventListener('change',handler);return()=>mq.removeEventListener('change',handler)},[])
- useEffect(()=>{if(!details)return;const previous=document.activeElement as HTMLElement|null;modal.current?.querySelector('button')?.focus();return()=>{if(previous?.isConnected)previous.focus()}},[details])
- const chooseView=(next:View)=>{interact();setView(next);setFollow(false);setPlaying(false);if(next==='attention'){setMatrix('attention');setRow(context.length-1);setColumn(0)}if(next==='ffn'){setMatrix('gelu');setRow(context.length-1);setColumn(0)}if(next==='residual'){setMatrix('attentionResidual');setRow(context.length-1);setColumn(0)}if(next!=='network')setPanel('inspect')}
- const pick=(p:Selection)=>{interact();setMatrix(p.matrix);setLayer(p.layer);setHead(p.head);setRow(p.row);setColumn(p.column);setFollow(false);setPlaying(false);setPanel('inspect');setPanelOpen(true)}
- const selectMatrix=(value:MatrixKey)=>{interact();setMatrix(value);setRow(0);setColumn(0);setFollow(false);setPlaying(false)}
- const output=generated.map(id=>LETTERS[id]).join(''),expected=[...prefix].sort().join(''),complete=generated.length===6
- const viewInfo=VIEWS.find(v=>v.id===view)!
- const guideSteps=[
-  {title:tx('它已经学会排序'),body:tx('这份公开权重经过训练。给它六个 A、B、C，它逐个预测排序后的六个字母；本地运行，不调用聊天接口。'),action:()=>{if(matchMedia('(max-width:700px)').matches)setPanelOpen(false);setView('network');setPanel('sample');resetGeneration('CBABAC')}},
-  {title:tx('每一块，都是实际张量'),body:tx('点一个小格子，暂停演算并查看数值。也可以切到矩阵视图，把一张权重表放大到整个画面。'),action:()=>{setPlaying(false);setMatrix('wqkv');setView('matrix');setPanel('inspect');setFollow(false)}},
-  {title:tx('看看这个位置能看到谁'),body:tx('换一层、一个头或一个查询位置。未来位置的注意力为零，连线粗细来自实际权重。'),action:()=>chooseView('attention')},
-  {title:tx('展开，再收回来'),body:tx('每个位置的 48 个特征独立扩展到 192 个，经过 GELU，再收回 48 个。选择一个单元查看它的点积。'),action:()=>chooseView('ffn')},
-  {title:tx('动一次真正的干预'),body:tx('在实验面板关闭一个头或跳过一层前馈。后续数值与概率会真实重算，可以与完整模型比较。'),action:()=>{setPlaying(false);setView('network');setPanel('experiment')}},
-  {title:tx('最后，让概率作选择'),body:tx('恢复完整模型，改温度与 top-k，再生成一次。温度为零选最高分，较高温度会增加较低分选项的机会。'),action:()=>{setIntervention({});setView('network');setPanel('sample');resetGeneration()}},
- ]
- return <div className="li-world" data-view={view} data-phase={Math.min(phase,21)} data-generated={generated.length} data-playing={playing} data-panel-open={panelOpen} data-ready={!!model}>
-  <div className="li-stage" aria-label={tx('可以旋转放大的真实 Transformer 计算结构')}>{model&&trace?<SceneBoundary message={tx('三维场景无法启动，仍可使用右侧数值实验。')}><LlmScene {...{model,trace,view,layer,head,row:r,column:c,matrix,phase,playing,speed,revision,labels,tx}} onPick={pick} onInteract={interact}/></SceneBoundary>:<div className="li-loading" role="status">{failed?<>{tx('权重读取失败')}<button onClick={()=>setRetry(n=>n+1)}>{tx('重试')}</button></>:tx('正在展开已训练的小模型')}</div>}</div>
-  <div className="li-heading"><span className="li-eyebrow">{tx('计算的内部')}<i/> GPT / 85,728</span><h1>{view==='network'?tx('走进一次生成。'):tx(viewInfo.label)}</h1><p>{tx(viewInfo.caption)}</p><div className="li-trained" data-intervened={!!intervention.head||intervention.ffnLayer!==undefined}>{intervention.head||intervention.ffnLayer!==undefined?tx('已训练权重 · 干预中'):tx('真实已训练权重')}<span>{tx('三层')} · {tx('三个头')} · 48 {tx('维')}</span></div></div>
-  <nav className="li-views" aria-label={tx('探索计算结构')}>{VIEWS.map((v,i)=><button key={v.id} aria-pressed={view===v.id} onClick={()=>chooseView(v.id)}><small>{String(i+1).padStart(2,'0')}</small><span>{tx(v.label)}</span></button>)}</nav>
-  <div className="li-phase"><span>{tx('展示慢放')}<i/>{String(Math.min(phase,21)+1).padStart(2,'0')} / 22</span><p>{current.layer>=0?`${tx(BLOCK_NAMES[current.layer])} · `:''}{tx(current.label)}</p><input type="range" aria-label={tx('演算步骤')} min={0} max={21} step={1} value={Math.min(phase,21)} onChange={e=>{interact();setPlaying(false);setPhase(Number(e.target.value))}}/><label><input type="checkbox" checked={follow} onChange={e=>setFollow(e.target.checked)}/>{tx('跟随演算查看数值')}</label></div>
-  <aside className="li-panel" aria-label={tx('模型仪器面板')}><button className="li-panel-toggle" aria-controls="li-model-instruments" aria-expanded={panelOpen} onClick={()=>setPanelOpen(v=>!v)}>{tx('模型仪器')}<span>{panelOpen?'−':'+'}</span></button><div className="li-panel-inner" id="li-model-instruments"><div className="li-panel-tabs">{(['sample','inspect','experiment'] as const).map((id,i)=><button key={id} aria-pressed={panel===id} onClick={()=>{interact();setPanel(id)}}>{tx(['生成','检查','干预'][i])}</button>)}</div>
-   {panel==='sample'?<>
-    <div className="li-section-title">{tx('学会排序的微型 GPT')}<span>ABC / 6 → 6</span></div><p className="li-copy">{tx('这个模型的词表只有 A、B、C。六个输入之后，它预测排序输出；这里可以看见与 GPT 同类的实际计算结构。')}</p>
-    <form className="li-input-form" onSubmit={e=>{e.preventDefault();if(/^[ABC]{6}$/.test(draft))resetGeneration(draft)}}><label htmlFor="li-sequence">{tx('输入六个字母')}</label><div><input id="li-sequence" aria-label={tx('输入六个字母')} value={draft} maxLength={6} spellCheck={false} autoComplete="off" onChange={e=>setDraft(e.target.value.toUpperCase())}/><button disabled={!/^[ABC]{6}$/.test(draft)} type="submit" aria-label={tx('应用输入')}><ArrowRight size={16}/></button></div></form>
-    <div className="li-presets">{['CBABAC','ABCABC','CCCCCC'].map(value=><button key={value} onClick={()=>resetGeneration(value)}>{value}</button>)}</div>
-    <div className="li-section-title">{tx('下一个词元的采样分布')}</div><div className="li-probabilities">{LETTERS.map((letter,i)=><div key={letter}><span>{letter}</span><i><b style={{width:`${probabilities[i]*100}%`}}/></i><output>{(probabilities[i]*100).toFixed(2)}<small>%</small></output></div>)}</div>
-    <Slider label={tx('采样温度')} value={temperature} min={0} max={3} step={.05} output={temperature===0?tx('最高分'):temperature.toFixed(2)} onChange={n=>{interact();setTemperature(n)}}/>
-    <label className="li-select-label">top-k<select aria-label="top-k" value={topK} onChange={e=>{interact();setTopK(Number(e.target.value))}}>{[1,2,3].map(k=><option key={k} value={k}>{k} / 3</option>)}</select></label>
-    <label className="li-select-label">{tx('随机种子')}<input aria-label={tx('随机种子')} type="number" min={0} max={4294967295} value={seed} onChange={e=>{interact();setSeed(Number(e.target.value)||0)}}/></label>
-    <button className="li-line-action" disabled={!model||complete} onClick={()=>{interact();append()}}>{tx('直接生成下一个词元')}<SkipForward size={15}/></button>
-    {complete&&<p className="li-verdict" data-correct={output===expected}>{output===expected?tx('六个字母已正确排序。'):tx('这次采样没有得到正确排序。')}<small>{tx('目标')} {expected}</small></p>}
-    <p className="li-note">{tx('改变温度会改变采样分布，不会修改权重。每次新增词元，都重新计算当前上下文。')}</p>
-   </>:panel==='inspect'?<>
-    <div className="li-select-pair"><label>{tx('层')}<select aria-label={tx('选择层')} value={layer} onChange={e=>{setLayer(Number(e.target.value));setFollow(false);setPlaying(false);interact()}}>{[0,1,2].map(v=><option key={v} value={v}>{v+1} / 3</option>)}</select></label><label>{tx('头')}<select aria-label={tx('选择注意力头')} value={head} onChange={e=>{setHead(Number(e.target.value));setFollow(false);setPlaying(false);interact()}}>{[0,1,2].map(v=><option key={v} value={v}>{v+1} / 3</option>)}</select></label></div>
-    <label className="li-matrix-select">{tx('检查一张矩阵')}<select value={matrix} aria-label={tx('检查一张矩阵')} onChange={e=>selectMatrix(e.target.value as MatrixKey)}>{MATRICES.map(m=><option key={m.id} value={m.id}>{tx(m.label)}</option>)}</select></label>
-    {inspected&&<><div className="li-matrix-dim"><span>{inspected.shape.join(' × ')}</span><b>{info.kind==='weight'?tx('已训练参数'):tx('本次实际激活')}</b></div><MiniMatrix value={inspected} probability={info.kind==='probability'} selected={[r,c]} label={tx('可以点选单元的实际数值热图')} onPick={(row,column)=>pick({matrix,layer,head,row,column})}/><div className="li-cell-inputs"><label>{tx('行')}<input aria-label={tx('矩阵行')} type="number" min={0} max={inspected.shape[0]-1} value={r} onChange={e=>{interact();setRow(tensorIndex(e.target.value,inspected.shape[0]));setFollow(false);setPlaying(false)}}/></label><label>{tx('列')}<input aria-label={tx('矩阵列')} type="number" min={0} max={inspected.shape[1]-1} value={c} onChange={e=>{interact();setColumn(tensorIndex(e.target.value,inspected.shape[1]));setFollow(false);setPlaying(false)}}/></label></div><output className="li-cell-value">{format(cell)}</output><span className="li-cell-address">[{r}, {c}] · {tx('从零开始编号')}</span><div className="li-colour-scale" data-probability={info.kind==='probability'}><i/><span>{info.kind==='probability'?'0':`−${range.absolute.toFixed(3)}`}</span><span>{info.kind==='probability'?'0.5':'0'}</span><span>{info.kind==='probability'?'1':`+${range.absolute.toFixed(3)}`}</span></div></>}
-    <p className="li-formula">{info.formula}</p><p className="li-copy">{tx(info.description)}</p>
-    {matrix==='attentionResidual'&&trace&&<p className="li-equality">{format(trace.blocks[layer].input.data[r*48+c])} + {format(trace.blocks[layer].projection.data[r*48+c])} = {format(cell)}</p>}
-    {matrix==='gelu'&&trace&&<p className="li-equality">GELU({format(trace.blocks[layer].up.data[r*192+c])}) = {format(cell)}</p>}
-    {matrix==='scores'&&c>r&&<p className="li-note">{tx('这个点积随后被因果掩码替换为负无穷。')}</p>}{matrix==='down'&&intervention.ffnLayer===layer&&<p className="li-note">{tx('此层前馈输出已被干预置零；下方点积是置零之前的计算。')}</p>}{calculation&&<><button className="li-line-action" aria-expanded={expanded} onClick={()=>setExpanded(v=>!v)}>{tx('展开这一次点积')}<span>{calculation.terms.length}</span></button>{expanded&&<div className="li-calculation"><div className="li-calc-header">{tx('特征')}<span>{tx('输入 × 权重')}</span><b>{tx('贡献')}</b></div>{[...calculation.terms].sort((a,b)=>Math.abs(b.product)-Math.abs(a.product)).slice(0,8).map(term=><div key={term.index}><span>{term.index}</span><span>{term.a.toFixed(3)} × {term.b.toFixed(3)}</span><b>{term.product.toFixed(5)}</b></div>)}<p>Σ {calculation.terms.length} + {calculation.bias.toFixed(5)}{calculation.scale!==1?` / ${calculation.scale}`:''} = {calculation.sum.toFixed(6)}</p><small>{tx('只列绝对贡献最大的八项；总和包含全部项。')}</small></div>}</>}
-    <button className="li-line-action" onClick={()=>chooseView(view==='matrix'?'network':'matrix')}>{view==='matrix'?tx('回到完整模型'):tx('放大这张矩阵')}<ArrowRight size={15}/></button>
-    <p className="li-note">{tx('有符号数值按本矩阵归一化，概率固定为0到1；格子高度与空间距离为展示设计。')}</p>
-   </>:<>
-    <div className="li-section-title">{tx('给真实模型做一次干预')}</div><p className="li-copy">{tx('关闭一个注意力头，或跳过一层前馈。保留原始权重，临时改变计算通路，再与完整模型的同一上下文比较。')}</p>
-    <div className="li-select-pair"><label>{tx('层')}<select aria-label={tx('干预层')} value={layer} onChange={e=>{setLayer(Number(e.target.value));setFollow(false);setPlaying(false)}}>{[0,1,2].map(v=><option key={v} value={v}>{v+1} / 3</option>)}</select></label><label>{tx('头')}<select aria-label={tx('干预头')} value={head} onChange={e=>{setHead(Number(e.target.value));setFollow(false);setPlaying(false)}}>{[0,1,2].map(v=><option key={v} value={v}>{v+1} / 3</option>)}</select></label></div>
-    <button className="li-intervention" aria-pressed={intervention.head?.layer===layer&&intervention.head.head===head} onClick={()=>{interact();setFollow(false);setPlaying(false);setIntervention(p=>({...p,head:p.head?.layer===layer&&p.head.head===head?undefined:{layer,head}}))}}>{tx('关闭选中的注意力头')}<i/></button><button className="li-intervention" aria-pressed={intervention.ffnLayer===layer} onClick={()=>{interact();setFollow(false);setPlaying(false);setIntervention(p=>({...p,ffnLayer:p.ffnLayer===layer?undefined:layer}))}}>{tx('跳过选中层的前馈')}<i/></button>
-    {intervention.head&&<p className="li-intervention-status">{tx('已关闭')} {tx(BLOCK_NAMES[intervention.head.layer])} / {tx('头')} {intervention.head.head+1}</p>}{intervention.ffnLayer!==undefined&&<p className="li-intervention-status">{tx('已跳过')} {tx(BLOCK_NAMES[intervention.ffnLayer])} / FFN</p>}<div className="li-section-title">{tx('原始概率的变化')}<span>T = 1</span></div><div className="li-compare-header"><span>{tx('词元')}</span><span>{tx('完整模型')}</span><span>{tx('干预后')}</span></div>{LETTERS.map((letter,i)=><div key={letter} className="li-compare-row"><b>{letter}</b><span>{(baseProb[i]*100).toFixed(5)}%</span><span>{(rawProb[i]*100).toFixed(5)}%</span></div>)}
-    <p className="li-equality">Δp max = {Math.max(...rawProb.map((v,i)=>Math.abs(v-baseProb[i]))).toExponential(3)}</p><button className="li-line-action" onClick={()=>{interact();setIntervention({})}}>{tx('恢复完整计算')}<ArrowCounterClockwise size={15}/></button><p className="li-note">{tx('注意力连线不是完整的思想解释。干预显示这个小模型在这次输入上的变化，不能推广为所有模型的普遍分工。')}</p>
-   </>}
-  </div></aside>
-  <div className="li-token-strip"><div><span>{tx('输入')}</span>{[...prefix].map((letter,i)=><button key={i} aria-label={`${tx('输入位置')} ${i+1}`} onClick={()=>{const value=[...prefix];value[i]=LETTERS[(LETTERS.indexOf(letter as typeof LETTERS[number])+1)%3];resetGeneration(value.join(''))}}>{letter}<small>{i}</small></button>)}</div><ArrowRight size={15}/><div><span>{tx('生成')}</span>{Array.from({length:6},(_,i)=><span className="li-token-output" key={i} data-filled={i<generated.length}>{i<generated.length?LETTERS[generated[i]]:'·'}<small>{i+6}</small></span>)}</div></div>
-  <div className="li-bottom"><div className="li-playback"><button aria-label={playing?tx('暂停演算'):tx('继续演算')} onClick={()=>{interact();if(complete)resetGeneration();else setPlaying(v=>!v)}}>{playing?<Pause size={16} weight="fill"/>:<Play size={16} weight="fill"/>}</button><select aria-label={tx('展示速度')} value={speed} onChange={e=>{interact();setSpeed(Number(e.target.value))}}>{[.25,1,4].map(v=><option key={v} value={v}>{v}×</option>)}</select><button aria-label={tx('下一步演算')} disabled={!model||complete} onClick={()=>{interact();setPlaying(false);if(phase===21)append();else setPhase(p=>p+1)}}><SkipForward size={17}/></button><i/><button aria-label={tx('重置生成和镜头')} onClick={()=>{resetGeneration();setRevision(n=>n+1)}}><ArrowCounterClockwise size={17}/></button><button onClick={()=>{interact();setGuide(true)}}>{tx('导览')}</button><button aria-label={tx('模型事实与来源')} onClick={()=>setDetails(true)}><Info size={18}/></button></div><button className="li-label-toggle" aria-pressed={labels} onClick={()=>setLabels(v=>!v)}>{tx('结构标注')}</button></div>
-  <div className="li-corner"><span>{tx('拖动旋转 · 滚轮深入 · 点格子查数值')}</span><small>{model?`${model.parameters.toLocaleString('en')} ${tx('个已训练参数')} · ${trace?.milliseconds.toFixed(2)} ms ${tx('本次本机推理')} · ${((trace?.operations??0)/1e6).toFixed(2)}M MAC`:tx('本地读取权重')}</small></div>
-  {details&&<div className="li-modal-shade" onClick={()=>setDetails(false)}><section ref={modal} className="li-modal" role="dialog" aria-modal="true" aria-label={tx('模型事实与来源')} onClick={e=>e.stopPropagation()} onKeyDown={e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();setDetails(false);return}if(e.key!=='Tab')return;const nodes=modal.current?.querySelectorAll<HTMLElement>('button,a[href]');if(!nodes?.length)return;const first=nodes[0],last=nodes[nodes.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus()}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}}}><button className="li-close" aria-label={tx('关闭')} onClick={()=>setDetails(false)}><X size={21}/></button><span className="li-eyebrow">{tx('真实权重 · 实际计算')}</span><h2>{tx('这是什么模型？')}</h2><p>{tx('Brendan Bycroft 发布、来自 minGPT 排序任务的微型 GPT：3 层、每层 3 个头、48 维表示、192 维前馈、11 个上下文位置、3 个词元，共 85,728 个可训练参数。模型已经训练，不是随机权重。')}</p><p>{tx('六个输入字母之后，逐个生成六个排序字母。它没有聊天能力。最后一次预测使用 11 个上下文词元；生成完的第十二个字母不会再次送回模型。')}</p><p>{tx('完整 JavaScript 前向计算在浏览器 CPU 上运行，三维场景展示实际张量。显示慢放不等于计算耗时，伪彩、方格高度、流动光点与空间距离用于阅读。')}</p><p>{tx('与公开参考的三个样本、24 组中间张量逐元素对照，最大绝对误差低于 0.000003；温度为零时，729 种六字母输入全部正确排序。')}</p><div className="li-scale-table"><span/><b>{tx('本次实际运行')}</b><b>GPT-2 small</b><span>{tx('层')}</span><span>3</span><span>12</span><span>{tx('表示维度')}</span><span>48</span><span>768</span><span>{tx('注意力头')}</span><span>3</span><span>12</span><span>{tx('上下文')}</span><span>11</span><span>1024</span></div><small className="li-note">{tx('右列仅比较公开架构尺寸，没有下载或展示大模型权重。')}</small><a href="https://github.com/bbycroft/llm-viz" target="_blank" rel="noreferrer">Brendan Bycroft · LLM Visualization · MIT</a><a href="https://github.com/karpathy/minGPT" target="_blank" rel="noreferrer">Andrej Karpathy · minGPT · MIT</a><a href="https://arxiv.org/abs/1706.03762" target="_blank" rel="noreferrer">Attention Is All You Need</a><p className="li-note">{tx('权重、参考数值与许可随源码保留。三维画面和交互为本作品原创，不使用上游主页、字体或图像。')}</p></section></div>}
-  <GuideTour worldId="llm-inside" steps={guideSteps} defaultOpen={guide} placement="stage" stagePlan={[{position:'bottom-left',mobilePosition:'top-left',treatment:'caption',tone:'light',width:'narrow',motion:'fade'}]} onExit={()=>setGuide(false)} exitLabel={tx('自由探索')}/>
- </div>
+const gazeNames: Record<GazeId, string> = { one: '第一句', two: '第二句', three: '第三句' }
+/** The last words of a sentence, enough to tell it from the others. */
+const tail = (g: Gaze, lang: 'zh' | 'en') => { const from = Math.max(0, g.words.length - (lang === 'en' ? 4 : 3)); return `…${g.words.slice(from).map((w, i, all) => joined(all, i, lang) + w).join('')}` }
+
+/** The sentence so far. It lights up from the first word whenever the model reads it again. */
+function Line({ fork, lang }: { fork: Fork; lang: 'zh' | 'en' }) {
+  const all = [...fork.given, ...fork.words], n = all.length
+  return <span className="li-line" data-phase={fork.phase} key={`${n} ${fork.phase === 'sail'}`}>{all.map((w, i) => <Fragment key={i}>{joined(all, i, lang)}<span data-given={i < fork.given.length || undefined} style={{ '--at': i / n } as CSSProperties}>{w}</span></Fragment>)}{fork.phase === 'done' ? closed(all) : <i aria-hidden="true" />}</span>
 }

@@ -1,0 +1,45 @@
+/* Only what the shared controls do not already do. */
+.cm-stage { position: absolute; inset: 0; background: #69b7b6; }
+.cm-stage canvas { width: 100%; height: 100%; cursor: grab; }
+.cm-stage canvas[data-grab='true'] { cursor: ew-resize; }
+.cm-stage canvas:active { cursor: grabbing; }
+.wk .cm-broken { position: absolute; left: 50%; top: 50%; z-index: 2; max-width: 80cqw; transform: translate(-50%, -50%); }
+.wk:has(.cm-stage) .wk-title h1 { white-space: pre-line; }
+.wk[data-shade='side']:has(.cm-stage)::before { background: linear-gradient(180deg, rgba(6, 44, 58, .5), transparent 100px), linear-gradient(90deg, rgba(5, 44, 60, .8), rgba(7, 56, 70, .4) 30%, transparent 54%), linear-gradient(0deg, rgba(4, 34, 50, .6), transparent 22%); }
+.wk[data-shade='ends']:has(.cm-stage)::before { background: linear-gradient(180deg, rgba(6, 44, 58, .5), transparent 100px), linear-gradient(90deg, rgba(5, 44, 60, .5), transparent 34%), linear-gradient(0deg, rgba(4, 34, 50, .6), transparent 22%); }
+.wk .cm-count { bottom: calc(var(--wk-rail) + 84px); }
+
+/* The word that can be changed: three wheels of four letters. */
+.cm-word { position: absolute; z-index: 2; right: var(--wk-edge); top: 50%; display: grid; grid-template-columns: repeat(3, 46px); justify-content: center; gap: 8px; padding: 16px 18px 14px; border-radius: 20px; transform: translateY(-50%); }
+.cm-word p { grid-column: 1 / -1; font-size: 14px; font-weight: 600; text-align: center; }
+.cm-word small { display: block; color: var(--wk-soft); font-size: 12px; font-weight: 450; }
+.cm-letters { display: grid; gap: 5px; }
+.wk .cm-letters button { height: 36px; border-radius: 11px; color: #ffffffb8; background: #ffffff12; font-size: 16px; font-weight: 640; }
+.wk .cm-letters [aria-pressed='true'] { color: #10202a; background: var(--hue); box-shadow: 0 0 0 2px #ffffff40; }
+:is(.cm-letters, .cm-pick) [data-letter='A'] { --hue: #f8c33c; } :is(.cm-letters, .cm-pick) :is([data-letter='U'], [data-letter='T']) { --hue: #f2705f; } :is(.cm-letters, .cm-pick) [data-letter='G'] { --hue: #3cc0a5; } :is(.cm-letters, .cm-pick) [data-letter='C'] { --hue: #6aa9f0; }
+.cm-word output { grid-column: 1 / -1; font-size: 14px; text-align: center; }
+.cm-word output b { letter-spacing: .08em; }
+/* Four letters to choose from. */
+.cm-pick { position: absolute; z-index: 2; left: 50%; bottom: calc(var(--wk-rail) + 76px); display: flex; align-items: center; gap: 8px; padding: 10px 12px 10px 18px; border-radius: 20px; transform: translateX(-50%); white-space: nowrap; }
+.cm-pick p { display: flex; align-items: center; gap: 8px; margin-right: 6px; font-size: 14px; }
+.cm-pick :is(b, button) { color: #10202a; background: var(--hue); font-weight: 700; }
+.cm-pick b { display: grid; width: 30px; height: 30px; place-items: center; border-radius: 9px; }
+.wk .cm-pick button { width: 54px; height: 46px; border-radius: 13px; font-size: 19px; }
+.wk .cm-pick button:active { transform: scale(.94); }
+.wk .cm-pick button[data-no] { opacity: .45; animation: cm-no .28s; }
+@keyframes cm-no { 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+@media (hover: hover) { .wk .cm-letters button:not([aria-pressed='true']):hover { background: #ffffff26; color: #fff; } }
+@container (max-width: 720px) or (max-aspect-ratio: 9/10) {
+  .cm-word { right: 4cqw; left: 4cqw; top: auto; bottom: calc(var(--wk-rail) + 150px); grid-template-columns: repeat(3, 1fr); gap: 8px 12px; padding: 10px 14px 12px; transform: none; }
+  .cm-word p { display: flex; justify-content: space-between; grid-column: 1 / 3; text-align: left; } .cm-word small { display: none; }
+  .cm-word output { grid-column: 3; grid-row: 1; text-align: right; } .cm-word output b { display: none; }
+  .cm-letters { grid-template-columns: 1fr 1fr; gap: 4px; } .wk .cm-letters button { height: 32px; font-size: 14px; }
+  .cm-pick { right: 4cqw; left: 4cqw; bottom: calc(var(--wk-rail) + 84px); justify-content: space-between; padding: 10px 12px; transform: none; } .wk .cm-pick button { flex: 1; width: auto; } .cm-pick p { font-size: 13px; }
+  .wk:has(.cm-word) .cm-count { display: none; }
+}
+/* Phones held sideways. */
+@container (max-height: 510px) and (orientation: landscape) {
+  .wk .cm-count { bottom: calc(var(--wk-rail) + 2px); max-width: 24cqw; }
+  .cm-word { top: calc(var(--wk-top) + 2px); grid-template-columns: repeat(3, 40px); gap: 6px; padding: 9px 12px; transform: none; } .cm-word small { display: none; } .wk .cm-letters button { height: 27px; font-size: 14px; }
+  .cm-pick { bottom: calc(var(--wk-rail) + 60px); padding: 7px 8px 7px 14px; } .wk .cm-pick button { height: 38px; }
+}

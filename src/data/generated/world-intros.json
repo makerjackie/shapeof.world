@@ -125,6 +125,143 @@
         "sourceUrl": "https://github.com/Purna94/cnn-3d-visualization"
       }
     },
+    "llm-inside": {
+      "question": {
+        "zh": "它怎么知道下一句该说什么？",
+        "en": "How does it know what comes next?"
+      },
+      "hook": {
+        "zh": "一只纸船载着一句话往前漂。每说完一个词，河就分成好多岔道，水越宽的越可能。你来选路，再把“胆子”调大，看它从每次都一样，漂到满嘴胡话。",
+        "en": "A paper boat carries a sentence downstream. After every word the river divides, and the likeliest words get the most water. Choose the way yourself, then turn up the boldness and watch it drift from the same line every time to pure nonsense."
+      },
+      "payoff": {
+        "zh": "它没有想好整句再说。每次只猜一个词，猜完从头看一遍，再猜下一个。每猜一个词，17 亿个数全都要算一遍。",
+        "en": "It never plans the whole sentence. It guesses one word, reads everything again from the start, and guesses the next. Each guess uses all 1.7 billion numbers inside it."
+      },
+      "topicLabel": {
+        "zh": "大语言模型",
+        "en": "language models"
+      },
+      "evidence": "verified",
+      "fieldNotes": [
+        {
+          "label": {
+            "zh": "哪些是真的",
+            "en": "What is real"
+          },
+          "body": {
+            "zh": "百分比、注意力、词的位置，都是 Qwen3-1.7B-Base 真算出来的，事先算好存成了小文件，所以没有在你的设备上跑模型。中文和英文各算各的，不是翻译。",
+            "en": "The percentages, the attention and the places of the words all come from the real Qwen3-1.7B-Base. They were worked out beforehand and stored, so no model runs on your device. Chinese and English were worked out separately, not translated."
+          }
+        },
+        {
+          "label": {
+            "zh": "哪些是画的",
+            "en": "What was drawn"
+          },
+          "body": {
+            "zh": "河、船、岛、灯都是比方。河道的宽度按概率画；群岛的名字是我们起的；“回头看”画的是 448 个注意力头里最好懂的一个。",
+            "en": "River, boat, islands and lamp are only pictures. Channels are drawn as wide as their chances; the names of the islands are ours; “Looking back” shows the easiest to read of the 448 attention heads."
+          }
+        },
+        {
+          "label": {
+            "zh": "开头那句提示",
+            "en": "The line it read first"
+          },
+          "body": {
+            "zh": "在每句话前面，模型先读了一行“童话故事”或“动物百科”这样的标题，不然它会接成别的腔调。粗话、真人、打打杀杀的词都拿掉了，它们的水算进了边上的小水沟。",
+            "en": "Before each sentence the model read a heading such as “Bedtime Stories for Children”, or it would have slipped into another tone. Rude words, real people and violence were taken out; their share went into the small rivulets."
+          }
+        },
+        {
+          "label": {
+            "zh": "词和词元",
+            "en": "Words and tokens"
+          },
+          "body": {
+            "zh": "模型其实按“词元”来猜，一个词可能要分两三步。这里把它们拼回完整的词，概率乘在一起。“胆子大小”在程序里叫“温度”。",
+            "en": "The model really guesses “tokens”; one word may take two or three of them. Here they are joined into whole words and their chances multiplied. “Boldness” is called “temperature” in programs."
+          }
+        },
+        {
+          "label": {
+            "zh": "聊天机器人多了什么",
+            "en": "What chatbots add"
+          },
+          "body": {
+            "zh": "这里用的是没学过聊天的“底子”。聊天机器人在它上面又练了很久，学会答问题、说“我不知道”，有的还会上网查。可每一个字，还是这样一个一个猜出来的。",
+            "en": "This is the raw model, before it learns to chat. Chatbots train much longer: they learn to answer, to say “I don’t know”, and some can search the web. Yet every word still comes out like this, one guess at a time."
+          }
+        },
+        {
+          "label": {
+            "zh": "课堂上可以这样玩",
+            "en": "In the classroom"
+          },
+          "body": {
+            "zh": "先遮住屏幕，让全班猜“冰箱门一打开，里面坐着一只”后面是什么，数一数票，再和河的宽度比一比。",
+            "en": "Cover the screen and let the class finish “The penguin put on his hat and went out to buy a …”. Count the votes, then compare them with the widths of the river."
+          }
+        }
+      ],
+      "sources": [
+        {
+          "label": {
+            "zh": "通义千问：Qwen3-1.7B-Base",
+            "en": "Qwen team: Qwen3-1.7B-Base"
+          },
+          "url": "https://huggingface.co/Qwen/Qwen3-1.7B-Base",
+          "note": {
+            "zh": "这里所有的百分比、注意力和词的位置，都是用它算的。1,720,574,976 个数，Apache 2.0 许可。",
+            "en": "Every percentage, every look back and every place on the map was worked out with it. 1,720,574,976 numbers, Apache 2.0 licence."
+          }
+        },
+        {
+          "label": {
+            "zh": "Qwen3 技术报告",
+            "en": "Qwen3 Technical Report"
+          },
+          "url": "https://arxiv.org/abs/2505.09388"
+        },
+        {
+          "label": {
+            "zh": "Vaswani 等：注意力就够了",
+            "en": "Vaswani et al. 2017: Attention Is All You Need"
+          },
+          "url": "https://arxiv.org/abs/1706.03762",
+          "note": {
+            "zh": "“回头看”这个办法就出自这篇论文，今天的大模型几乎都在用。",
+            "en": "Where this way of looking back comes from. Nearly every large model uses it today."
+          }
+        },
+        {
+          "label": {
+            "zh": "Kalai 等：大模型为什么会编",
+            "en": "Kalai et al. 2025: Why Language Models Hallucinate"
+          },
+          "url": "https://arxiv.org/abs/2509.04664",
+          "note": {
+            "zh": "考试只给猜对的加分，不给“我不知道”加分，它就学会了总要猜一个。",
+            "en": "Tests reward a lucky guess and give nothing for “I don’t know”, so models learn to guess."
+          }
+        },
+        {
+          "label": {
+            "zh": "McInnes 等：UMAP",
+            "en": "McInnes et al. 2018: UMAP"
+          },
+          "url": "https://arxiv.org/abs/1802.03426",
+          "note": {
+            "zh": "把 2,048 个数压成平面地图的办法。",
+            "en": "The method that presses 2,048 numbers flat onto a map."
+          }
+        }
+      ],
+      "provenance": {
+        "origin": "ai-prototype"
+      }
+    },
     "neural-playground": {
       "question": {
         "zh": "一个什么都不会的网络，怎么靠犯错学会画画？",
@@ -3859,6 +3996,238 @@
         "origin": "ai-prototype"
       }
     },
+    "cell-machines": {
+      "question": {
+        "zh": "你的细胞里，谁在搬东西？",
+        "en": "Who carries things around inside your cells?"
+      },
+      "hook": {
+        "zh": "跟着一台驱动蛋白走路：喂一口 ATP，它迈一步 8 纳米；推到真实速度，一秒上百步；往回拽它的包裹，看它扛不扛得住。再看它怎么被造出来，改一个字母，它就走几步就掉。你还能亲手抄几个 DNA 字母，最后一路拉远，看到一个细胞、一根神经，和整个你。",
+        "en": "Walk along with a kinesin. Feed it one ATP and it takes a step of 8 nanometres. Push it to its real speed, about a hundred steps a second, or pull its parcel back and see how much it can take. Then watch one being built, change a single letter and see it fall off the road. Copy a few letters of DNA by hand, and zoom out to one cell, one nerve and all of you."
+      },
+      "payoff": {
+        "zh": "细胞里挤满了蛋白质做的机器，都靠 ATP 干活。图纸写在 DNA 里，抄成信使 RNA，核糖体照着它一颗一颗接出链子，链子自己折成零件；差一个字母，脚就可能抓不牢路。一天用掉的 ATP 加起来，差不多和你一样重。分子的形状按实测结构来，步子、速度和力气按实验来；画面放慢了，也清走了挤在周围的大半分子，颜色是加上去的。",
+        "en": "Cells are packed with machines made of protein, and ATP keeps them running. The plans are written in DNA and copied into messenger RNA. The ribosome reads that copy and joins a chain bead by bead, and the chain folds itself into a part. One wrong letter, and a foot may no longer hold the road. The ATP you use in a day adds up to about your own weight. The shapes come from measured structures, and the steps, speed and strength from experiments. The motion is slowed down, most of the crowd is cleared away and the colours are added."
+      },
+      "topicLabel": {
+        "zh": "细胞",
+        "en": "Cells"
+      },
+      "evidence": "modeled",
+      "fieldNotes": [
+        {
+          "label": {
+            "zh": "哪些是真的，哪些是示意",
+            "en": "What is real, what is illustrative"
+          },
+          "body": {
+            "zh": "每个分子的形状和大小都来自测出来的结构，这里只抹平了细节。颜色是加的，它们比光的波长还小，本来没有颜色。真实的细胞里蛋白质一个挨一个，画面清走了大半，点「真实的样子」能看到更挤、更抖的版本。绳子的走向、周围分子站在哪里，是摆出来的。复制 DNA 时，另一条链真的一段有两百来个字母，这里缩短了。拉远看时，轨道和包裹都画粗了几倍，不然看不见。",
+            "en": "Every molecule has the shape and size of a measured structure, only smoother. The colours are added: these things are smaller than light waves and have none. In a real cell protein stands next to protein. Most of them are cleared away here, and the button How it really looks brings back more of the crowd and the shaking. The curve of the rope and the places of the neighbours are arranged. When DNA is copied, the pieces on the other strand are really about 200 letters long and are shortened here. In the zoomed-out views tracks and parcels are drawn several times too thick, or you could not see them."
+          }
+        },
+        {
+          "label": {
+            "zh": "放慢了多少",
+            "en": "How much it is slowed down"
+          },
+          "body": {
+            "zh": "开场大约放慢了八十倍。真的迈一步，脚甩过去只要几十微秒，大部分时间在等下一颗 ATP。滑块推到最右边、或者点「真实速度」，步子就是真的那么快。",
+            "en": "The opening runs about eighty times slower than life. In a real step the foot swings across within some tens of microseconds, and most of the time goes into waiting for the next ATP. With the slider at the far right, or Real speed switched on, the pace is the real one."
+          }
+        },
+        {
+          "label": {
+            "zh": "还没有定论的",
+            "en": "What is still open"
+          },
+          "body": {
+            "zh": "能让驱动蛋白停下的力，各家测出来从 5 到 8 皮牛不等，这里取 7。拉力和速度的关系画成了直线，真实的更弯。真实的包裹常常由几台机器一起拉，方向还可能相反，谁说了算仍在研究。复制 DNA 的起点有几万个还是十万个，测法不同，答案也不同。一天用掉多少 ATP 是按耗能算出来的，动得多，用得更多。",
+            "en": "The force that stops kinesin has been measured at anything from 5 to 8 piconewtons, and 7 is used here. Speed falls in a straight line with the pull, while the real curve is more bent. Real parcels are often hauled by several machines, sometimes in opposite directions, and how they settle it is still being studied. Whether copying starts from some tens of thousands of places or a hundred thousand depends on the method. The daily amount of ATP is worked out from energy use, and moving more uses more."
+          }
+        }
+      ],
+      "sources": [
+        {
+          "label": {
+            "zh": "Yildiz 等，2004：驱动蛋白是左脚右脚地走",
+            "en": "Yildiz et al., 2004: kinesin walks hand over hand"
+          },
+          "url": "https://doi.org/10.1126/science.1093753",
+          "note": {
+            "zh": "整个分子每步走约 8.3 纳米，一只脚一次迈约 17 纳米。",
+            "en": "The molecule moves about 8.3 nm a step, and one foot swings about 17 nm."
+          }
+        },
+        {
+          "label": {
+            "zh": "Schnitzer、Block，1997：走一步吃一颗 ATP",
+            "en": "Schnitzer & Block, 1997: one ATP for each step"
+          },
+          "url": "https://doi.org/10.1038/41111",
+          "note": {
+            "zh": "一步 8 纳米用掉一颗 ATP，松脚之前能走约一百步。",
+            "en": "Each 8 nm step uses one ATP, and it takes about a hundred steps before it lets go."
+          }
+        },
+        {
+          "label": {
+            "zh": "Carter、Cross，2005：拽它，看它停下和后退",
+            "en": "Carter & Cross, 2005: pulling kinesin to a stop and back"
+          },
+          "url": "https://doi.org/10.1038/nature03528",
+          "note": {
+            "zh": "约 7 皮牛时停住，再使劲就一步步往后退。",
+            "en": "It stalls at about 7 pN and steps backwards beyond that."
+          }
+        },
+        {
+          "label": {
+            "zh": "Maday 等，2014：神经细胞里的长途运输",
+            "en": "Maday et al., 2014: long-distance transport in nerve cells"
+          },
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4269290/",
+          "note": {
+            "zh": "驱动蛋白一秒走约 0.5 到 1 微米；神经最长约一米，快的包裹一天能走 400 毫米。",
+            "en": "Kinesin-1 moves about 0.5 to 1 µm a second. Nerve fibres reach about a metre, and fast parcels cover up to 400 mm a day."
+          }
+        },
+        {
+          "label": {
+            "zh": "Ebbing 等，2008：改了一个字母的驱动蛋白",
+            "en": "Ebbing et al., 2008: kinesin with one letter changed"
+          },
+          "url": "https://doi.org/10.1093/hmg/ddn014",
+          "note": {
+            "zh": "测了四种会致病的改动，其中一种就是第 280 颗换成半胱氨酸，没有一种能多走几步。",
+            "en": "Four changes that cause disease were tested, cysteine at 280 among them. None of them walked more than a few steps."
+          }
+        },
+        {
+          "label": {
+            "zh": "UniProt：人的 KIF5A 和它已知的改动",
+            "en": "UniProt: human KIF5A and its known variants"
+          },
+          "url": "https://www.uniprot.org/uniprotkb/Q12840/entry",
+          "note": {
+            "zh": "第 280 颗由精氨酸换成半胱氨酸、组氨酸或亮氨酸，都在遗传性痉挛性截瘫 10 型的家族里见过。",
+            "en": "Arginine 280 replaced by cysteine, histidine or leucine has been found in families with spastic paraplegia type 10."
+          }
+        },
+        {
+          "label": {
+            "zh": "Ingolia 等，2011：核糖体接得多快",
+            "en": "Ingolia et al., 2011: how fast ribosomes build"
+          },
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC3225288/",
+          "note": {
+            "zh": "小鼠干细胞里，一秒 5.6 颗氨基酸。",
+            "en": "5.6 amino acids a second in mouse stem cells."
+          }
+        },
+        {
+          "label": {
+            "zh": "Jonkers 等，2014：抄一段 RNA 有多快",
+            "en": "Jonkers et al., 2014: how fast RNA is written"
+          },
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4001325/",
+          "note": {
+            "zh": "平均一分钟约两千个字母，各个基因差别很大。",
+            "en": "About two thousand letters a minute on average, with large differences between genes."
+          }
+        },
+        {
+          "label": {
+            "zh": "Cortez，2015：复制 DNA 的机器有多少、多快",
+            "en": "Cortez, 2015: how many copying forks, and how fast"
+          },
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4522347/",
+          "note": {
+            "zh": "人的细胞从 3 万到 5 万个地方开工，每分钟抄 1,000 到 2,000 个字母，约 8 小时抄完。也有实验测出更慢的机器和更多的起点。",
+            "en": "A human cell starts from 30,000 to 50,000 places at 1,000 to 2,000 letters a minute and needs about 8 hours. Other experiments found slower forks and more starting points."
+          }
+        },
+        {
+          "label": {
+            "zh": "Werner 等，2020：每分裂一次，留下几个错字",
+            "en": "Werner et al., 2020: mistakes left by each division"
+          },
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7042311/",
+          "note": {
+            "zh": "人的健康组织里，每次细胞分裂平均多出 1.1 到 1.4 处改动。",
+            "en": "In healthy human tissue, 1.1 to 1.4 new mutations for each cell division on average."
+          }
+        },
+        {
+          "label": {
+            "zh": "Milo，2013：一个细胞里有多少蛋白质",
+            "en": "Milo, 2013: how many proteins a cell holds"
+          },
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC3910158/",
+          "note": {
+            "zh": "每立方微米 200 万到 400 万个，一个常见的哺乳动物细胞约一百亿个。",
+            "en": "2 to 4 million in each cubic micrometre, so about ten billion in a typical mammalian cell."
+          }
+        },
+        {
+          "label": {
+            "zh": "Sender 等，2016：一个人有多少个细胞",
+            "en": "Sender et al., 2016: how many cells a person has"
+          },
+          "url": "https://doi.org/10.1371/journal.pbio.1002533",
+          "note": {
+            "zh": "约 30 万亿个，大多是红细胞。",
+            "en": "About 30 trillion, most of them red blood cells."
+          }
+        },
+        {
+          "label": {
+            "zh": "Ruprecht 等，2019：一天用掉和自己一样重的 ATP",
+            "en": "Ruprecht et al., 2019: your own weight in ATP every day"
+          },
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC6349463/",
+          "note": {
+            "zh": "每颗 ATP 一天来回用上一千多次。",
+            "en": "Each molecule of ATP is recycled more than a thousand times a day."
+          }
+        },
+        {
+          "label": {
+            "zh": "蛋白质数据库：走路的零件",
+            "en": "Protein Data Bank: the walker and its road"
+          },
+          "url": "https://www.rcsb.org/structure/3J8Y",
+          "note": {
+            "zh": "踩在路上的脚（3J8Y）、微管（6DPV）、包裹上的蛋白（6WM2、4PYP、1ZBD、5KJ7），周围的蛋白质也都是测出来的。CC0。",
+            "en": "The foot on its road (3J8Y), the microtubule (6DPV) and proteins on the parcel (6WM2, 4PYP, 1ZBD, 5KJ7). The neighbours are measured structures too. CC0."
+          }
+        },
+        {
+          "label": {
+            "zh": "蛋白质数据库：建造和抄写的机器",
+            "en": "Protein Data Bank: the machines that build and copy"
+          },
+          "url": "https://www.rcsb.org/structure/6Y0G",
+          "note": {
+            "zh": "人的核糖体（6Y0G），拆开双链的机器（7PFO），两台抄写机（9B8T、6TNY），写 RNA 的机器（5FLM，来自牛）。CC0。",
+            "en": "A human ribosome (6Y0G), the machine that opens DNA (7PFO), two copiers (9B8T, 6TNY) and the one that writes RNA (5FLM, from cattle). CC0."
+          }
+        },
+        {
+          "label": {
+            "zh": "MakeHuman：画里的那个人",
+            "en": "MakeHuman: the person in the picture"
+          },
+          "url": "https://github.com/makehumancommunity/makehuman",
+          "note": {
+            "zh": "人体的外形来自它的基础模型（CC0），神经是照着解剖位置手画的示意。",
+            "en": "The body starts from its base mesh (CC0). The nerves are drawn by hand along their usual course."
+          }
+        }
+      ],
+      "provenance": {
+        "origin": "human-led"
+      }
+    },
     "cow-anatomy": {
       "question": {
         "zh": "一头牛，能变成多少肉？",
@@ -5765,6 +6134,117 @@
           "note": {
             "zh": "1101 人回答：哥本哈根诠释 36%，多世界一类 15%，导航波 7%。",
             "en": "1,101 replies: Copenhagen 36%, many worlds and similar 15%, pilot wave 7%."
+          }
+        }
+      ],
+      "provenance": {
+        "origin": "ai-prototype"
+      }
+    },
+    "power-grid": {
+      "question": {
+        "zh": "插座里的电是从哪来的？",
+        "en": "Where does the electricity in a wall socket come from?"
+      },
+      "hook": {
+        "zh": "拿起磁铁在线圈里上下推，手快灯就亮，手停灯就灭。然后顺着电线飞一千公里，走进切开的三峡发电机；再把电压往上拖，看小镇亮起来；最后钻进铜线，看电子到底走了多远。",
+        "en": "Push a magnet up and down in a coil. Move fast and a lamp lights; stop and it goes dark. Then fly a thousand kilometres along the wires and into a Three Gorges generator, cut open. Drag up the voltage and watch a town light up. Last, dive into a copper wire to see how far the electrons really go."
+      },
+      "payoff": {
+        "zh": "发电厂做的事，跟你推磁铁是同一件：让磁铁从铜线旁边扫过去，一秒 50 个来回。灯的亮度、路上丢掉的电、电子晃动的大小，都是按公式现场算的；机组尺寸来自安装论文。厂房、人和小镇的样子是示意。",
+        "en": "A power station does what you did by hand: it sweeps magnets past copper, back and forth 50 times a second. The brightness of the lamps, the power lost on the way and the sway of the electrons are all worked out as you watch, and the size of the machine comes from its installation paper. The hall, the people and the town are illustrative."
+      },
+      "topicLabel": {
+        "zh": "电磁感应",
+        "en": "Electromagnetic induction"
+      },
+      "evidence": "modeled",
+      "fieldNotes": [
+        {
+          "label": {
+            "zh": "哪些是算出来的",
+            "en": "What is computed"
+          },
+          "body": {
+            "zh": "灯和电压表按电磁感应公式，用手推磁铁的速度现场算。发电机的转速、每秒来回几次，以及线路上丢掉多少电，也都是算的。线路按真实的长度、导线粗细和送电量计算，没有算换流站的损失。停掉一座大电站以后的快慢，是按 1 亿千瓦的电网算的，反应快慢用教科书的常见数值，不是哪一张真实电网。",
+            "en": "The lamps and the meter follow the law of induction, using the speed of your hand. The speed of the generator, its frequency and the power lost on the line are computed too. The line uses the real length, conductors and power; losses in the converter stations are left out. What happens after a power station trips is worked out for a 100 GW grid with textbook response times, not for any real grid."
+          }
+        },
+        {
+          "label": {
+            "zh": "哪些是示意",
+            "en": "What is illustrative"
+          },
+          "body": {
+            "zh": "桌上线圈的铜线画粗了，真的更细、有 2400 圈。发电机里的铜条外面本来裹着绝缘，这里露出铜色；磁极上的红蓝色是加的；厂房、人、水流的线条、山谷和小镇都是示意。“同一拍”里的四台机器是同一台按比例改的。电子染成蓝色是为了看清。",
+            "en": "The wire on the desk coil is drawn thicker than it would be; there are 2,400 turns. The copper bars in the generator are really wrapped in insulation, and the red and blue on the poles are added. The hall, the people, the streaks in the water, the valley and the town are illustrative. The four machines in “One beat” are scaled copies of the same one. The electrons are dyed blue so you can follow them."
+          }
+        },
+        {
+          "label": {
+            "zh": "放慢了多少",
+            "en": "How much it is slowed"
+          },
+          "body": {
+            "zh": "发电机的画面放慢 15 倍，看水的时候放慢 5 倍，也可以切换到真实速度。电子的晃动放慢 50 倍，大小没有放大。“一直往前走”和“同一拍”是真实速度。频闪灯没有真的在屏幕上闪。",
+            "en": "The generator is slowed 15 times, or 5 times in the view of the water, and can be switched to real speed. The sway of the electrons is slowed 50 times but not enlarged. “One way only” and “One beat” run at real speed. The strobe does not really flash on your screen."
+          }
+        }
+      ],
+      "sources": [
+        {
+          "label": {
+            "zh": "三峡左岸 ALSTOM 机组定子安装（论文转载）",
+            "en": "Installing the stator of the ALSTOM units, Three Gorges left bank (reposted paper, in Chinese)"
+          },
+          "url": "https://blog.sina.com.cn/s/blog_0106f5400100t7b6.html",
+          "note": {
+            "zh": "5 号机：定子内径 18.8 米，铁心高 2.954 米，540 槽，80 个磁极，每分钟 75 圈，70 万千瓦。",
+            "en": "Unit 5: stator bore 18.8 m, core height 2.954 m, 540 slots, 80 poles, 75 rpm, 700 MW."
+          }
+        },
+        {
+          "label": {
+            "zh": "邵建雄等，2011：三峡机组（中国工程科学）",
+            "en": "Shao et al., 2011: the Three Gorges units (Engineering Sciences, in Chinese)"
+          },
+          "url": "https://www.engineering.org.cn/sscae/EN/PDF/1160098965733564935",
+          "note": {
+            "zh": "水轮直径 9.8 米，额定水头 80.6 米。每秒用水量由功率和水头算出。",
+            "en": "Turbine runner 9.8 m across, rated head 80.6 m. The flow of water is worked out from power and head."
+          }
+        },
+        {
+          "label": {
+            "zh": "三峡集团，2006：三峡至上海 ±500 千伏直流工程",
+            "en": "China Three Gorges Corporation, 2006: the ±500 kV DC line to Shanghai (in Chinese)"
+          },
+          "url": "https://www.ctg.com.cn/sxjt/xwzx55/jtyw44/2024081104394658260/index.html",
+          "note": {
+            "zh": "全长 1048.6 公里，送电 300 万千瓦。",
+            "en": "1,048.6 km long, carrying 3,000 MW."
+          }
+        },
+        {
+          "label": {
+            "zh": "The Physics Factbook：头发有多粗",
+            "en": "The Physics Factbook: diameter of a human hair"
+          },
+          "url": "https://hypertextbook.com/facts/1999/BrianLey.shtml",
+          "note": {
+            "zh": "17 到 181 微米，这里取 70 微米。",
+            "en": "From 17 to 181 µm; 70 µm is used here."
+          }
+        },
+        {
+          "label": {
+            "zh": "ENTSO-E，2018：欧洲电网频率偏低",
+            "en": "ENTSO-E, 2018: continuing frequency deviation in Europe"
+          },
+          "url": "https://www.entsoe.eu/news/2018/03/06/press-release-continuing-frequency-deviation-in-the-continental-european-power-system-originating-in-serbia-kosovo-political-solution-urgently-needed-in-addition-to-technical/",
+          "note": {
+            "zh": "2018 年 1 月中到 3 月初，平均 49.996 次/秒，靠电网走的钟慢了将近 6 分钟。",
+            "en": "From mid-January to early March 2018 the average was 49.996 Hz, and mains clocks fell almost six minutes behind."
           }
         }
       ],
