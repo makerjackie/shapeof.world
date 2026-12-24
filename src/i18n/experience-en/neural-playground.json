@@ -138,7 +138,7 @@
   "你画，它学": "You draw, it learns",
   "在你的画上添几笔，它马上跟着改。": "Add a few strokes to your drawing and it follows at once.",
   "换一幅给它学": "Give it another painting",
-  "同一个网络，从头来过。它原来背下的东西，全忘了。": "The same kind of network, starting from nothing. All it had memorised is gone.",
+  "从头来过。它原来背下的东西，全忘了。": "It starts again from nothing. All it had memorised is gone.",
   "643 个数，只够画个大概": "643 numbers are only enough for a rough idea",
   "数太少，记不下这么多细节。换大一点的网络试试。": "Too few numbers to hold so much detail. Try a larger network.",
   "8,707 个数，画得挺像": "8,707 numbers come quite close",

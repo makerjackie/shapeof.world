@@ -159,7 +159,7 @@ export function NeuralPlayground({ controls }: { controls: ExperienceControls })
   }
   function playView() {
     const own = ui.copy === 'mine', done = !own && seen.done && !seen.looking, sizes: [Size, string][] = [['small', '小网络'], ['middle', '中网络'], ['large', '大网络']]
-    const [title, text] = own ? ['你画，它学', '在你的画上添几笔，它马上跟着改。'] : !done ? ['换一幅给它学', '同一个网络，从头来过。它原来背下的东西，全忘了。'] : { small: ['643 个数，只够画个大概', '数太少，记不下这么多细节。换大一点的网络试试。'], middle: ['8,707 个数，画得挺像', '细小的地方还差一点。'], large: ['33,795 个数，细节也记住了', '数多了，记得更细，每一步也算得更慢。'] }[ui.size]
+    const [title, text] = own ? ['你画，它学', '在你的画上添几笔，它马上跟着改。'] : !done ? ['换一幅给它学', '从头来过。它原来背下的东西，全忘了。'] : { small: ['643 个数，只够画个大概', '数太少，记不下这么多细节。换大一点的网络试试。'], middle: ['8,707 个数，画得挺像', '细小的地方还差一点。'], large: ['33,795 个数，细节也记住了', '数多了，记得更细，每一步也算得更慢。'] }[ui.size]
     const strokes = (change: (s: Stroke[]) => Stroke[], paper = art.paper) => { const drawing = change(art.drawing), t = theatre.current; setArt(a => ({ ...a, drawing, paper })); if (t) { t.play.strokes = [...drawing]; t.play.paper = paper; t.play.redraw(live.current) } }
     return (
       <>
