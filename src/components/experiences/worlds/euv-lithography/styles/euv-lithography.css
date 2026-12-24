@@ -1,0 +1,3 @@
+/* Only what the shared controls do not cover. */
+.euv-stage { position: absolute; inset: 0; background: #05060d; cursor: grab; touch-action: none; }
+.euv-stage:active { cursor: grabbing; }
