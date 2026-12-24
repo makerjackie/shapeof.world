@@ -5,7 +5,7 @@ import { WorldCard } from '~/components/WorldCard'
 import type { HomeField } from '~/data/home-fields'
 import type { WorldSummary } from '~/data/world-summaries'
 import { useI18n } from '~/i18n'
-import { heroPoster } from '~/lib/home-hero'
+import { heroPoster, shelfPoster } from '~/lib/home-hero'
 
 /** One field of the home page: a big picture and up to four smaller ones beside it. */
 export function HomeShelf({ field, count, worldById, isNew, visited }: {
@@ -34,7 +34,7 @@ export function HomeShelf({ field, count, worldById, isNew, visited }: {
         </Link>}
       </header>
       <div className="home-shelf-grid">
-        <WorldCard world={lead} size="large" className="home-shelf-lead" image={heroPoster(lead.id)}
+        <WorldCard world={lead} size="large" className="home-shelf-lead" image={shelfPoster(lead.id)} imageLarge={heroPoster(lead.id)}
           label={label(lead) ?? worldText(lead, 'posterHook')} viewed={visited.has(lead.id)} />
         <div className="home-shelf-rest">
           {rest.map((world) => (

@@ -1,4 +1,4 @@
-const HTML_CACHE_CONTROL = 'public, s-maxage=3600, stale-while-revalidate=86400'
+const HTML_CACHE_CONTROL = 'public, max-age=0, s-maxage=3600, stale-while-revalidate=86400'
 
 export function shouldCacheAnonymousHtml(request: Request): boolean {
   if (request.method !== 'GET' && request.method !== 'HEAD') return false
@@ -36,7 +36,13 @@ export async function cachedAnonymousHtmlFetch(
 
   const cacheKey = htmlCacheKey(request, buildId)
   const cached = await cache.match(cacheKey)
-  if (cached) return cached
+  if (cached) {
+    // Cloudflare writes its own hours-long browser lifetime onto what it hands
+    // back. A browser that kept the page would miss the next release.
+    const fresh = new Response(cached.body, cached)
+    fresh.headers.set('cache-control', HTML_CACHE_CONTROL)
+    return fresh
+  }
 
   const response = await fetchDocument(request)
   if (!canStoreAnonymousHtml(response)) return response
