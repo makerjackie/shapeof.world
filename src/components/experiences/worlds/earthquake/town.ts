@@ -51,13 +51,13 @@ void main() {
   const material = new T.ShaderMaterial({
     uniforms: { ...uniforms, ...sway }, vertexShader: vertex, fragmentShader: /* glsl */`precision highp float; varying vec3 vL, vN, vQ, vW; varying vec4 vI; ${NOISE} ${LIT} ${SHADOW}
 void main() {
-  bool roof = vN.y > .5; float id = vI.w; vec3 wall = id < .22 ? vec3(.34, .27, .19) : id < .66 ? vec3(.06, .13, .18) : id < .84 ? vec3(.1, .2, .19) : vec3(.3, .13, .075); if (id < 0.) wall = vec3(1.1, .75, .3);
+  bool roof = vN.y > .5; float id = vI.w; vec3 wall = id < .22 ? vec3(.34, .27, .19) : id < .66 ? vec3(.06, .13, .18) : id < .84 ? vec3(.1, .2, .19) : vec3(.3, .13, .075); wall = mix(id < .5 ? vec3(.7, .6, .45) : id < .78 ? vec3(.2, .4, .42) : vec3(.55, .25, .12), wall, smoothstep(.12, .62, uDim)); if (id < 0.) wall = vec3(1.1, .75, .3);
   float sun = max(dot(vN, LAMP), 0.) * shade(vQ + vN * .03); vec3 glow = vec3(0.), a = wall;
   float s = abs(vN.x) > .5 ? vL.z : vL.x, wide = abs(vN.x) > .5 ? vI.z : vI.x;
-  if (roof) a = mix(wall * .8, vec3(.09, .17, .17), step(.5, fract(id * 7.3))) * (.8 + .2 * step(.12, abs(vL.x) / vI.x));
+  if (roof) a = mix(wall * .8, mix(vec3(.08, .27, .34), vec3(.09, .17, .17), smoothstep(.12, .62, uDim)), step(.4, fract(id * 7.3))) * (.8 + .2 * step(.12, abs(vL.x) / vI.x));
   else if (id >= 0. && wide > .12) {
     vec2 g = vec2(s / wide * max(2., floor(wide / .13)), vL.y / .19), c = floor(g), e = abs(fract(g) - .5), w = fwidth(g); float pane = smoothstep(.36 + w.x, .36 - w.x, e.x) * smoothstep(.32 + w.y, .32 - w.y, e.y), far = clamp(max(w.x, w.y) * 1.2 - .5, 0., 1.); pane = mix(pane, .5, far);
-    float r = hash1(c + vN.xz * 17. + id * 91.), home = .6 + .28 * fract(id * 13.7), lit = mix(smoothstep(home, home + .04, r), smoothstep(home, home + .1, hash1(floor(c * .5) + vN.xz * 17. + id * 91.)) * .9, far); a = mix(wall, vec3(.07, .1, .13), pane * .8); vec3 warm = mix(vec3(1., .5, .14), vec3(1., .76, .42), step(.84, hash1(c * 1.7 + id))); glow = warm * pane * lit * (2.3 + 2.1 * uDim) * (1. + far * .9);
+    float r = hash1(c + vN.xz * 17. + id * 91.), home = .6 + .28 * fract(id * 13.7), lit = mix(smoothstep(home, home + .04, r), smoothstep(home, home + .1, hash1(floor(c * .5) + vN.xz * 17. + id * 91.)) * .9, far); a = mix(wall, vec3(.07, .1, .13), pane * .8); vec3 warm = mix(vec3(1., .5, .14), vec3(1., .76, .42), step(.84, hash1(c * 1.7 + id))); glow = warm * pane * lit * (.8 + 3.7 * uDim) * (1. + far * .9);
   }
   float low = smoothstep(-.1, .9, vL.y); vec3 c = a * (lamp() * sun + room() * (.45 + .75 * low) * (roof ? 1.1 : .85)) + glow + (a + .04) * vec3(1.5, .62, .18) * exp(-vL.y * 1.5) * (.6 + uDim) * (roof ? .4 : 1.); gl_FragColor = vec4(c, clamp(abs(distance(vW, uEye) - uFocus.x) * uFocus.y - .05, 0., 1.));
 }` })

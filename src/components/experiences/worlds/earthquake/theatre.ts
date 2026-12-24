@@ -177,7 +177,7 @@ void main() { vec2 p = (vUv - vec2(.6, .56)) * uShape; float d = length(p * vec2
       const from = this.clock; this.clock += delta; const d = across(live.town), n = Math.max(1, Math.ceil(delta / 0.004)), h = delta / n
       for (let i = 0; i < n; i++) { const t = from + i * h, a = (motion(d, live.town, t + 0.01).speed - motion(d, live.town, t - 0.01).speed) / 0.02; for (const s of this.swing) { s.v += (-a - s.w * s.w * s.x - 2 * 0.04 * s.w * s.v) * h; s.x += s.v * h } }
     } else for (const s of this.swing) { s.x = near(s.x, 0, 3, delta); s.v = 0 }
-    sway.uSway.value.set(...(this.swing.map(s => clamp(s.x * LARGER * 0.55, -0.9, 0.9)) as [number, number, number, number]))
+    sway.uSway.value.set(...(this.swing.map(s => clamp(s.x * LARGER, -1.5, 1.5)) as [number, number, number, number]))
     if (racing) { world.uT.value = this.clock; world.uPower.value = LARGER * Math.exp(source()) } else { world.uT.value = this.wave.t; world.uPower.value = this.wave.power * (1 - smooth(20, 45, this.wave.t)) }
     world.uAlarm.value = racing && this.clock >= ALERT ? this.clock - ALERT : -1; call.uCall.value = racing && this.clock >= ALERT - 0.35 ? (this.clock - ALERT + 0.35) / 0.35 : -1
     this.town?.tick(delta, racing && this.clock > ALERT && this.clock < arrival(across(live.town), VS) + 30)
@@ -186,10 +186,12 @@ void main() { vec2 p = (vUv - vec2(.6, .56)) * uShape; float d = length(p * vec2
     const apart = live.mode === 'push' && live.apart; world.uOpen.value = near(world.uOpen.value, apart ? 74 : 0, 2.6, delta); patches.uFaceOn.value = near(patches.uFaceOn.value, apart ? 1 : 0, 3, delta); world.uTime.value = this.seconds
   }
 
+  /** From shortly before the slow wave reaches the city until the shaking dies down. */
+  get close() { const { live, clock } = this, slow = arrival(across(live.town), VS); return live.mode === 'race' && !live.still && clock > slow - 3.4 && clock < slow + 17 }
   private paint(delta: number) {
-    const { stage, live, camera } = this, { gl } = stage, aim = shotFor(live, this.narrow, this.tall <= 510 && !this.narrow, this.bare, this.sized)
+    const { stage, live, camera } = this, { gl } = stage, aim = shotFor(live, this.narrow, this.tall <= 510 && !this.narrow, this.bare, this.sized, this.close)
     const s = this.shot; if (this.showing !== live.mode && (this.showing === 'towers' || live.mode === 'towers' || this.showing === 'size' || live.mode === 'size')) { this.shot = null; stage.fade = 0 } this.showing = live.mode
-    if (!s || !this.shot || live.still && !this.settled) { this.shot = { ...aim }; this.settled = true } else for (const k of Object.keys(aim) as Array<keyof Shot>) s[k] = near(s[k], aim[k], live.opening ? 2 : 2.4, delta)
+    if (!s || !this.shot || live.still && !this.settled) { this.shot = { ...aim }; this.settled = true } else for (const k of Object.keys(aim) as Array<keyof Shot>) s[k] = near(s[k], aim[k], live.opening ? 2 : live.mode === 'race' && this.clock > 0 ? 1.15 : 2.4, delta)
     const v = this.shot!, drift = live.still ? 0 : Math.sin(this.seconds * 0.13) * v.sway, yaw = v.yaw + this.hand.yaw + drift, pitch = clamp(v.pitch + this.hand.pitch, 0.09, 1.35), half = Math.tan((FOV * Math.PI) / 360), aspect = this.wide / this.tall
     const away = Math.max(v.tall / (2 * half * v.h), v.span / (2 * half * aspect * v.w)) * this.hand.zoom
     camera.aspect = aspect; camera.position.set(v.x + Math.sin(yaw) * Math.cos(pitch) * away, v.y + Math.sin(pitch) * away, v.z + Math.cos(yaw) * Math.cos(pitch) * away); camera.lookAt(v.x, v.y, v.z)
@@ -206,7 +208,7 @@ void main() { vec2 p = (vUv - vec2(.6, .56)) * uShape; float d = length(p * vec2
   spot(x: number, y: number, z: number): [number, number] | null { const p = this.point.set(x, y, z).project(this.camera); return p.z > 1 ? null : [((p.x + 1) / 2) * this.wide, ((1 - p.y) / 2) * this.tall] }
   private place() {
     const { mode, opening, apart } = this.live, race = mode === 'race', roofs = mode === 'towers' ? PLACES.map((p, i) => this.spot(p.x + this.house.table.x * LOUD, p.y + (i === 2 ? 6.5 : 0), 0)) : [null, null, null]
-    this.onPlace([race ? this.spot(world.uTown.value, 10.5, TOWN_Z) : null, race ? this.spot(0, heightAt(this.map!, 0, 34) + 0.5, 34.6) : null, mode === 'push' && !opening && !apart ? this.spot(-15, 9, 14 + world.uPush.value * 0.8) : null, ...roofs])
+    this.onPlace([race && !this.close ? this.spot(world.uTown.value, 11.5, TOWN_Z) : null, race ? this.spot(0, heightAt(this.map!, 0, 34) + 0.5, 34.6) : null, mode === 'push' && !opening && !apart ? this.spot(-15, 9, 14 + world.uPush.value * 0.8) : null, ...roofs])
   }
 
   /** Page pixels to a place on level ground. */
