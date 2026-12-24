@@ -67,6 +67,13 @@ export default {
       noteEn: 'In mice, one T cell kills 2 to 16 infected cells a day, and often several have to cooperate.',
     },
     {
+      label: 'Ritter 等，2015：T 细胞贴住目标之后的几分钟',
+      labelEn: 'Ritter et al., 2015: the minutes after a T cell meets its target',
+      url: 'https://doi.org/10.1016/j.immuni.2015.04.013',
+      note: '在显微镜下，贴上约 6 分钟，杀伤用的颗粒就送到了接触的地方。',
+      noteEn: 'Under the microscope, the killing granules reach the point of contact about 6 minutes after touch.',
+    },
+    {
       label: 'Woodfin 等，2011：中性粒细胞穿过血管壁',
       labelEn: 'Woodfin et al., 2011: neutrophils crossing the vessel wall',
       url: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC3145149/',
