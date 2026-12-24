@@ -1,6 +1,6 @@
 /** Between the Earth and the Moon, to scale: seven planets are laid into the space, pole to pole. */
 import * as T from 'three'
-import { BODIES, FILLERS, gapFor, lengthOf, LIGHT_KM, mix, rowLength, type Filler } from './model'
+import { BODIES, FILLERS, gapFor, lengthOf, LIGHT_KM, mix, rowLength, type Filler, clamp, MOON } from './model'
 import { Globe } from './globe'
 import type { Frame } from './road'
 import type { Sky } from './sky'
@@ -25,7 +25,10 @@ export class Gap {
   private beam = 0
   /** Put a planet in, or take it out. */
   onPick: (id: Filler) => void = () => {}
+  /** The Moon, dragged nearer or farther. */
+  onApart: (km: number) => void = () => {}
   private held: { x: number; y: number } | null = null
+  private grab: { x: number; y: number; apart: number } | null = null
   constructor(private sky: Sky, private pictures: Pictures) {
     this.scene.add(this.earth.group, this.moon.group)
     this.balls = FILLERS.map(id => { const globe = new Globe(id, 0); globe.near = true; this.scene.add(globe.group); return { id, globe, x: 0, v: 0, off: 0, show: 0, in: false } })
@@ -82,9 +85,16 @@ void main() { vec2 p = (vUv - .5) * uSize; float x = vUv.x * uSize.x, d = (uAt *
     for (const b of this.balls) if (b.in) { const p = b.globe.group.position, d = Math.hypot(px - p.x, py - p.y), r = Math.max(BODIES[b.id].wide / this.km, 18); if (d < r && d / r < near) { near = d / r; best = b } }
     return best
   }
-  down(x: number, y: number) { this.held = { x, y } }
-  move(x: number, y: number) { if (this.held && Math.hypot(x - this.held.x, y - this.held.y) > 14) this.held = { x: -1e6, y: 0 } }
-  up() { const h = this.held; this.held = null; if (h && h.x > -1e5) { const b = this.hit(h.x, h.y); if (b) this.onPick(b.id) } }
+  down(x: number, y: number) {
+    const p = this.moon.group.position
+    if (Math.hypot(x - this.frame.width / 2 - p.x, this.frame.height / 2 - y - p.y) < 30) { this.grab = { x, y, apart: this.apart }; return }
+    this.held = { x, y }
+  }
+  move(x: number, y: number) {
+    const g = this.grab; if (g) return this.onApart(clamp(g.apart + (this.frame.tall ? g.y - y : x - g.x) * this.km, MOON.near, MOON.far))
+    if (this.held && Math.hypot(x - this.held.x, y - this.held.y) > 14) this.held = { x: -1e6, y: 0 }
+  }
+  up() { const h = this.held; this.held = this.grab = null; if (h && h.x > -1e5) { const b = this.hit(h.x, h.y); if (b) this.onPick(b.id) } }
   marks() {
     const { width, height, tall } = this.frame, out: { id: string; x: number; y: number; show: boolean }[] = []
     const add = (id: string, g: T.Group, r: number, show = true) => {

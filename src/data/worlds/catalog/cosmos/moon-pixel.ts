@@ -3,7 +3,6 @@ import type { WorldExperience } from '../../types'
 export default {
     id: 'moon-pixel',
     publication: 'public',
-    index: '56',
     title: '太阳系有多空？',
     poster: '/assets/posters/moon-pixel.webp',
     posterMobile: '/assets/posters/mobile/moon-pixel.webp',

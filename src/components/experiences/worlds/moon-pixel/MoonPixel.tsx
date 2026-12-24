@@ -64,6 +64,7 @@ export function MoonPixel({ controls }: { controls: ExperienceControls }) {
     try { t = theatre.current = new Theatre(canvas.current!, host.current!, { disc, limb, sky, city: { a: cityA, b: cityB, c: cityC, d: cityD, e: cityE, shapes, region } }, live.current, english, names.current, marks.current) } catch { setBroken(true); return }
     t.onTick = tick; t.onChange = change; t.onStart = () => change({ started: true })
     t.road.ride.onLand = km => { if (km > 1e6) setLeap({ km, n: ++clock.current.leaps }) }
+    t.gap.onApart = apart => change({ apart, month: false })
     t.gap.onPick = id => change({ filled: live.current.filled.filter(f => f !== id) })
     if (first.current && live.current.mode === 'ride') t.road.ride.jump(first.current)
     return () => { t.dispose(); theatre.current = null }
@@ -133,7 +134,7 @@ export function MoonPixel({ controls }: { controls: ExperienceControls }) {
     const near = nearest(ui.place), [star] = targetsFor(ui.place), name = (c: { zh: string; en: string }) => english ? c.en : c.zh, far = near.off > 900, by = near.off > 60, city = name(near.city)
     return (
       <>
-        <WorldTitle title={english ? `Ball ${far ? 'out here' : by ? `near ${city}` : `in ${city}`}, next star in ${name(star.city)}` : `篮球在${far ? '这里' : by ? `${city}附近` : city}，最近的恒星在${name(star.city)}`} text={tx('比邻星只有乒乓球那么大，要放在 6,930 公里外，红圈上的任何一处。两颗球之间，除了几粒沙子，什么都没有。点地球，把篮球放到你那里。')} />
+        <WorldTitle title={tx(far ? '篮球在这里，最近的恒星在{star}' : by ? '篮球在{city}附近，最近的恒星在{star}' : '篮球在{city}，最近的恒星在{star}').replace('{city}', city).replace('{star}', name(star.city))} text={tx('比邻星只有乒乓球那么大，要放在 6,930 公里外，红圈上的任何一处。两颗球之间，除了几粒沙子，什么都没有。点地球，把篮球放到你那里。')} />
         <Tabs label={tx('篮球放在哪里')} value={near.off < 5 ? near.city.en : ''} onChange={(en: string) => change({ place: { ...HOMES.find(c => c.en === en)! } })} tabs={HOMES.map(c => ({ id: c.en, label: name(c) }))} />
         <Tools><Tool icon={Buildings} label={tx('回到城市')} onClick={() => change({ view: 'rise', rise: riseFor(9000) })} /></Tools>
       </>
