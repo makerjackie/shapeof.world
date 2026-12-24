@@ -2413,8 +2413,8 @@
             "en": "What is real, what is illustrative"
           },
           "body": {
-            "zh": "时刻、重量、高度和速度来自 NASA 的任务记录。去月球的那段路，是按地球、月球和太阳的引力算出来的，所以地球变小、月亮变大的样子都是真的。落点两公里内是月球轨道器量出来的地形，小坑和石头是撒上去的。火、烟、冰和尘土是画的，真实的落月灰更大，几乎看不清地面。云不是 1969 年那天的云。录音是当年的，其中一些停顿被影片剪短了。",
-            "en": "Times, weights, heights and speeds come from NASA’s records of the flight. The coast to the Moon is worked out from the pull of the Earth, Moon and Sun, so the Earth shrinks and the Moon grows just as they did. The ground within two kilometres of the landing place was measured from lunar orbit; small craters and boulders are scattered on top. Fire, smoke, ice and dust are drawn, and the real dust was thick enough to hide the ground. The clouds are not those of that day in 1969. The voices are original, with some pauses cut short by the film they come from."
+            "zh": "关键时刻、重量、高度和速度来自 NASA 的任务记录。两个记录点之间的读数由程序估算，火箭姿态和空壳翻滚的角度是示意。去月球的那段路，是按地球、月球和太阳的引力算出来的，所以地球变小、月亮变大的样子都是真的。落点两公里内是月球轨道器量出来的地形，小坑和石头是撒上去的。火、烟、冰和尘土是画的，真实的落月灰更大，几乎看不清地面。云不是 1969 年那天的云。发射倒数和落月通话来自当年的录音，影片剪短了部分停顿。发射轰鸣、舱内设备和分离声是模拟音效。进入太空后，你听到的是舱内声音和机身传来的振动。",
+            "en": "Key times, masses, heights and speeds come from NASA’s flight records. The simulation estimates values between those points and illustrates how the rocket turns and spent stages tumble. The coast to the Moon is worked out from the pull of the Earth, Moon and Sun, so the Earth shrinks and the Moon grows just as they did. The ground within two kilometres of the landing place was measured from lunar orbit; small craters and boulders are scattered on top. Fire, smoke, ice and dust are drawn, and the real dust was thick enough to hide the ground. The clouds are not those of that day in 1969. The countdown and landing voices are original recordings. The film shortened some pauses. The launch roar, onboard equipment and separations use simulated sound. In space you hear the cabin and vibrations conducted through the hull."
           }
         },
         {
@@ -2469,6 +2469,50 @@
           "note": {
             "zh": "每一级的重量、燃料，每次点火的时刻。",
             "en": "Weights and fuel of every stage, and the time of every burn."
+          }
+        },
+        {
+          "label": {
+            "zh": "NASA — 阿波罗 11 号时间表",
+            "en": "NASA — Apollo 11 Timeline"
+          },
+          "url": "https://www.nasa.gov/wp-content/uploads/static/history/SP-4029/Apollo_11i_Timeline.htm",
+          "note": {
+            "zh": "从第一台发动机点火到分级、对接和登月舱分离。",
+            "en": "Ignition, staging, docking and the separation of Eagle from Columbia."
+          }
+        },
+        {
+          "label": {
+            "zh": "NASA — 阿波罗 11 号上升段",
+            "en": "NASA — Apollo 11 Ascent Phase"
+          },
+          "url": "https://www.nasa.gov/wp-content/uploads/static/history/SP-4029/Apollo_11d_Ascent_Phase.htm",
+          "note": {
+            "zh": "上升途中的高度、速度和进入停泊轨道的时刻。",
+            "en": "Altitude, velocity and the time of parking orbit insertion."
+          }
+        },
+        {
+          "label": {
+            "zh": "NASA — 阿波罗 11 号绕月飞行",
+            "en": "NASA — Apollo 11 Lunar Orbit Phase"
+          },
+          "url": "https://www.nasa.gov/wp-content/uploads/static/history/SP-4029/Apollo_11g_Lunar_Orbit_Phase.htm",
+          "note": {
+            "zh": "绕月刹车前后的高度、速度和第一圈轨道。",
+            "en": "Height and speed during lunar orbit insertion and the first elliptical orbit."
+          }
+        },
+        {
+          "label": {
+            "zh": "NASA — 阿波罗 11 号新闻资料",
+            "en": "NASA — Apollo 11 Press Kit"
+          },
+          "url": "https://assets.science.nasa.gov/content/dam/science/psd/solar/2023/09/a/Apollo_11.pdf#page=101",
+          "note": {
+            "zh": "39A 发射台、塔架和摆臂。",
+            "en": "Launch Complex 39A, the tower and the swing arms."
           }
         },
         {

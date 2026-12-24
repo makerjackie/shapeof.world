@@ -1,54 +1,208 @@
-/**
- * What you hear: the two real recordings, kept in step with the mission clock, and the shaking of the engines, made on the spot.
- * Nothing carries sound in space, so between the launch and the landing this stays silent and the site's music plays.
- */
-export type ClipId = 'launch' | 'landing'
-export type Mood = { clip: ClipId | null; /** Seconds into the recording. */ at: number; running: boolean; /** How hard the rocket shakes the ground, 0 to 1. */ roar: number; /** The lunar module's engine, felt through its frame, 0 to 1. */ hum: number }
+/** Mix short recordings in real time. Only the two archive voices have an
+ * absolute tape position. The three beds can run at their natural speed even
+ * at quarter speed. */
+import { cuesBetween, hardware, launchEnd, lunarApproach, type Cue, type Mix, type Voice } from './soundscape'
+
+type Bed = 'cabin' | 'ascent' | 'engine'
+type Clip = Bed | Voice['id'] | 'hardware'
+type Track = { source: AudioBufferSourceNode; level: GainNode }
+type Loop = Track & { volume: number; rate: number }
+type Bus = { ctx: AudioContext; master: GainNode }
 
 export class VoyageSound {
-  private context: AudioContext | null = null
-  private master: GainNode | null = null
-  private roar: GainNode | null = null
-  private hum: GainNode | null = null
-  private clips = new Map<ClipId, AudioBuffer | 'coming'>()
-  private voice: { id: ClipId; source: AudioBufferSourceNode; level: GainNode; begun: number } | null = null
-  private on = false
-  private closed = false
-  constructor(private files: Record<ClipId, string>) {}
+  private bus: Bus | null = null
+  private clips = new Map<Clip, AudioBuffer>()
+  private fetching = new Set<Clip>()
+  private retry = new Map<Clip, number>()
+  private cancel = new AbortController()
+  private loops = new Map<Bed, Loop>()
+  private shots = new Set<Track>()
+  private voice: (Track & { id: Voice['id']; begun: number }) | null = null
+  private last: Mix | null = null
+  private enabled = false
+  private lastTap = -1
 
-  /** Browsers allow sound only after a tap or a key, so this is called from one. */
+  constructor(private files: Record<Clip, string>) {}
+
+  /** Called from a real gesture. A denied or interrupted audio context should
+   * never stop the 3D scene, and the next gesture can unlock it again. */
   start() {
-    if (this.closed || typeof window === 'undefined' || !window.AudioContext) return
-    if (!this.context) this.build(new window.AudioContext())
-    void this.context!.resume().catch(() => {}); this.on = true; this.master!.gain.setTargetAtTime(1, this.context!.currentTime, 0.2)
+    if (this.cancel.signal.aborted || document.hidden || !window.AudioContext) return
+    if (!this.bus) {
+      try {
+        const ctx = new window.AudioContext(), master = ctx.createGain(), guard = ctx.createDynamicsCompressor()
+        guard.threshold.value = -9
+        guard.knee.value = 7
+        guard.ratio.value = 6
+        guard.attack.value = 0.003
+        guard.release.value = 0.17
+        master.connect(guard).connect(ctx.destination)
+        this.bus = { ctx, master }
+      } catch { return }
+    }
+    const { ctx } = this.bus
+    this.enabled = true
+    if (ctx.state !== 'running') void ctx.resume().catch(() => {})
+    this.prepare('hardware')
+    this.prepare('cabin')
   }
-  mute() { this.on = false; if (this.context && this.master) this.master.gain.setTargetAtTime(0, this.context.currentTime, 0.06) }
 
-  private build(c: AudioContext) {
-    this.context = c; const gain = (v: number) => { const g = c.createGain(); g.gain.value = v; return g }, filter = (type: BiquadFilterType, at: number, q = 0.7) => { const f = c.createBiquadFilter(); f.type = type; f.frequency.value = at; f.Q.value = q; return f }
-    const master = this.master = gain(0), squeeze = c.createDynamicsCompressor(); master.connect(squeeze).connect(c.destination)
-    const long = c.sampleRate * 5, noise = c.createBuffer(1, long, c.sampleRate), d = noise.getChannelData(0); let slow = 0; for (let i = 0; i < long; i++) { slow = slow * 0.985 + (Math.random() * 2 - 1) * 0.12; d[i] = slow } for (let i = 0; i < 4000; i++) d[i] = d[i] * (i / 4000) + d[long - 4000 + i] * (1 - i / 4000)
-    const loop = (rate: number) => { const s = c.createBufferSource(); s.buffer = noise; s.loop = true; s.loopEnd = 5 - 4000 / c.sampleRate; s.playbackRate.value = rate; s.start(); return s }, sway = (speed: number, depth: number, to: AudioParam) => { const o = c.createOscillator(), g = gain(depth); o.frequency.value = speed; o.connect(g).connect(to); o.start() }
-    // The crackle of a big rocket: deep noise whose strength jumps about.
-    this.roar = gain(0); this.roar.connect(master); const deep = filter('lowpass', 210), tear = filter('bandpass', 620, 0.5), flap = gain(0.35); loop(0.8).connect(deep).connect(this.roar); loop(1.7).connect(tear).connect(flap).connect(this.roar); sway(13.7, 0.22, flap.gain); sway(8.3, 0.2, flap.gain)
-    this.hum = gain(0); this.hum.connect(master); const low = filter('lowpass', 130, 1.2); loop(0.6).connect(low).connect(this.hum)
+  private prepare(id: Clip) {
+    if (!this.bus || this.clips.has(id) || this.fetching.has(id) || (this.retry.get(id) ?? 0) > performance.now()) return
+    const { ctx } = this.bus, { signal } = this.cancel
+    this.fetching.add(id)
+    void fetch(this.files[id], { signal })
+      .then(response => {
+        if (!response.ok) throw new Error(String(response.status))
+        return response.arrayBuffer()
+      })
+      .then(bytes => ctx.decodeAudioData(bytes))
+      .then(buffer => { if (!signal.aborted) this.clips.set(id, buffer) })
+      .catch(() => { if (!signal.aborted) this.retry.set(id, performance.now() + 8000) })
+      .finally(() => this.fetching.delete(id))
   }
-  /** Fetches a recording before it is needed. */
-  prepare(id: ClipId) {
-    const c = this.context; if (!c || this.clips.has(id)) return
-    this.clips.set(id, 'coming'); void fetch(this.files[id]).then(a => a.arrayBuffer()).then(b => c.decodeAudioData(b)).then(b => { this.clips.set(id, b) }).catch(() => { this.clips.delete(id) })
-  }
-  private hush() { const v = this.voice, c = this.context; if (!v || !c) return; this.voice = null; v.level.gain.setTargetAtTime(0, c.currentTime, 0.04); try { v.source.stop(c.currentTime + 0.25) } catch { /* already over */ } }
 
-  update({ clip, at, running, roar, hum }: Mood) {
-    const c = this.context; if (!c || c.state !== 'running') return
-    const now = c.currentTime; this.roar!.gain.setTargetAtTime(this.on && running ? roar * 1.5 : 0, now, 0.25); this.hum!.gain.setTargetAtTime(this.on && running ? hum * 1.6 : 0, now, 0.12)
-    if (clip) this.prepare(clip); const data = clip ? this.clips.get(clip) : undefined
-    if (!clip || !running || !this.on || !(data instanceof AudioBuffer) || at < 0 || at >= data.duration - 0.05) { this.hush(); return }
-    if (this.voice?.id === clip && Math.abs(now - this.voice.begun - at) < 0.3) return
-    this.hush(); const source = c.createBufferSource(), level = c.createGain(); source.buffer = data; level.gain.value = 0; level.gain.setTargetAtTime(1.15, now, 0.03); source.connect(level).connect(this.master!); source.start(now, at); this.voice = { id: clip, source, level, begun: now - at }
+  private track(data: AudioBuffer, volume: number, pan = 0): Track {
+    const { ctx, master } = this.bus!, source = ctx.createBufferSource(), level = ctx.createGain()
+    source.buffer = data
+    level.gain.value = volume
+    source.connect(level)
+    if (pan && ctx.createStereoPanner) {
+      const panner = ctx.createStereoPanner()
+      panner.pan.value = pan
+      level.connect(panner).connect(master)
+    } else level.connect(master)
+    return { source, level }
   }
-  /** The blue light on Eagle's panel came on when a probe under a foot touched the ground. */
-  beep() { const c = this.context; if (!c || !this.on) return; const o = c.createOscillator(), g = c.createGain(), t = c.currentTime; o.frequency.value = 880; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.12, t + 0.02); g.gain.setTargetAtTime(0, t + 0.16, 0.05); o.connect(g).connect(this.master!); o.start(t); o.stop(t + 0.6) }
-  dispose() { this.closed = true; this.hush(); void this.context?.close().catch(() => {}); this.context = null }
+
+  private fade(track: Track, seconds = 0.055) {
+    const now = this.bus!.ctx.currentTime
+    track.level.gain.setTargetAtTime(0, now, seconds / 5)
+    track.source.stop(now + seconds)
+  }
+
+  private bed(id: Bed, volume: number, rate: number) {
+    const { ctx } = this.bus!, now = ctx.currentTime
+    let loop = this.loops.get(id)
+    if (!volume) {
+      if (loop) { this.fade(loop, 0.19); this.loops.delete(id) }
+      return
+    }
+    if (!loop) {
+      const data = this.clips.get(id)
+      if (!data) { this.prepare(id); return }
+      loop = { ...this.track(data, 0), volume: 0, rate }
+      loop.source.loop = true
+      loop.source.playbackRate.value = rate
+      loop.source.start(now, now % data.duration)
+      this.loops.set(id, loop)
+    }
+    if (Math.abs(loop.volume - volume) > 0.001) {
+      loop.level.gain.setTargetAtTime(volume, now, id === 'cabin' ? 0.12 : 0.065)
+      loop.volume = volume
+    }
+    if (Math.abs(loop.rate - rate) > 0.002) {
+      loop.source.playbackRate.setTargetAtTime(rate, now, 0.085)
+      loop.rate = rate
+    }
+  }
+
+  private shot = ([cue, volume, rate = 1, pan]: Cue) => {
+    const data = this.clips.get('hardware')
+    if (!data || !this.enabled || !this.bus) return
+    const now = this.bus.ctx.currentTime
+    if (this.last?.scene === 'fly' && (cue === 'valve' || cue === 'puff')) {
+      if (now - this.lastTap < 0.11) return
+      this.lastTap = now
+    }
+    const [at, length] = hardware[cue]
+    const t = this.track(data, volume, pan)
+    this.shots.add(t)
+    t.source.onended = () => { this.shots.delete(t) }
+    t.source.playbackRate.value = rate
+    t.source.start(now, at, length)
+  }
+
+  /** The output device can drift a little relative to animation frames. Keep
+   * speech at native speed and gently steer the picture towards its position.
+   * Called only for the ride and the post-landing reply, never the physics. */
+  spokenStep(delta: number) {
+    const tape = this.last?.voice
+    if (!tape || !this.voice || this.bus?.ctx.state !== 'running') return delta
+    const drift = this.bus.ctx.currentTime - this.voice.begun - (tape.at + delta)
+    const limit = delta * 0.08
+    return delta + Math.max(-limit, Math.min(limit, drift * 0.2))
+  }
+
+  private archive(v?: Voice) {
+    const now = this.bus!.ctx.currentTime
+    if (this.voice && v && this.voice.id === v.id) {
+      const elapsed = now - this.voice.begun
+      // A slow frame can put the audio clock ahead. Never rewind the last
+      // syllable when the recording has already finished or is about to end.
+      if (elapsed >= this.voice.source.buffer!.duration - 0.25 || Math.abs(elapsed - v.at) < 0.25) return
+    }
+    if (this.voice) { this.fade(this.voice); this.voice = null }
+    if (!v) return
+    const data = this.clips.get(v.id)
+    if (!data) { this.prepare(v.id); return }
+    if (v.at < 0 || v.at >= data.duration - 0.2) return
+    const track = this.track(data, 0)
+    track.level.gain.setTargetAtTime(1, now, 0.012)
+    track.source.start(now, v.at)
+    this.voice = { ...track, id: v.id, begun: now - v.at }
+  }
+
+  update(m: Mix | null) {
+    if (!this.enabled || !this.bus) return
+    if (!m || this.bus.ctx.state !== 'running') { if (this.last) this.pause(); return }
+    if (this.last && (this.last.scene !== m.scene || m.time < this.last.time || m.time - this.last.time > 0.11)) this.pause()
+
+    this.prepare('hardware')
+    if (m.scene === 'open' || (m.scene === 'ride' && m.time < launchEnd)) {
+      this.prepare('launch')
+      this.prepare('ascent')
+    }
+    if (m.scene === 'fly' || (m.scene === 'ride' && m.time >= lunarApproach)) this.prepare('landing')
+    if (m.scene !== 'open') this.prepare('engine')
+
+    this.archive(m.voice)
+    // Duck only while the archive is audible. Without the archive, the beds
+    // also carry quarter-speed playback and a slow or failed recording fetch.
+    const duck = this.voice ? 0.44 : 1
+    this.bed('cabin', m.cabin * (this.voice ? 0.63 : 1), m.scene === 'apart' ? 0.78 : 1)
+    this.bed('ascent', m.ascent * duck, 0.95)
+    this.bed('engine', m.engine * duck, m.rpm)
+    cuesBetween(this.last, m, this.shot)
+    this.last = m
+  }
+
+  /** The caller has already parked the timeline on the selected part. */
+  selectPart(index: number) {
+    this.shot(['latch', 0.32, 0.82 + 0.06 * index])
+  }
+
+  pause() {
+    if (!this.last && !this.voice && !this.shots.size && !this.loops.size) return
+    for (const track of this.loops.values()) this.fade(track)
+    for (const track of this.shots) this.fade(track)
+    if (this.voice) this.fade(this.voice)
+    this.loops.clear()
+    this.shots.clear()
+    this.voice = null
+    this.last = null
+  }
+
+  mute() {
+    this.enabled = false
+    this.pause()
+  }
+
+  dispose() {
+    this.mute()
+    this.cancel.abort()
+    this.clips.clear()
+    void this.bus?.ctx.close().catch(() => {})
+    this.bus = null
+  }
 }
