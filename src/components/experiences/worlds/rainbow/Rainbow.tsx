@@ -24,7 +24,6 @@ import {
   CURTAIN_TOP_M,
   CURTAIN_X_M,
   EYE_HEIGHT_M,
-  advanceRain,
   antisolarOnCurtain,
   bowPointOnCurtain,
   bowTopElevationDeg,
@@ -38,6 +37,8 @@ import {
   type Camera,
   type Vec3,
 } from '~/components/experiences/worlds/rainbow/rainbow-scene'
+import { openWeather } from '~/components/experiences/worlds/rainbow/weather'
+import { film } from '~/components/experiences/world-kit/film'
 import { Readout, WorldTitle } from '~/components/experiences/world-ui'
 import { useExperienceI18n } from '~/i18n/experience'
 
@@ -57,9 +58,6 @@ const GAUGE_MAX_DEG = 60
  */
 const GLOW_GAIN = 0.3
 const DROP_COUNT = 5600
-/** Pixel budget for the sky raster while the camera moves, and once it settles. */
-const RASTER_PIXELS_MOVING = 52_000
-const RASTER_PIXELS_STILL = 240_000
 /** Walking speed of the observer, metres per second. */
 const WALK_SPEED = 2.4
 
@@ -108,38 +106,11 @@ type SceneStore = {
   sweepTarget: number
   profile: RainbowProfile
   reducedMotion: boolean
-  lastRaster: string
-  rasterStillAt: number
 }
 
 function approach(current: number, target: number, rate: number, dt: number): number {
   const next = current + (target - current) * (1 - Math.exp(-rate * dt))
   return Math.abs(next - target) < 1e-3 ? target : next
-}
-
-/** Cheap hashed value noise for the storm cloud behind the rain. */
-function hash2(x: number, y: number): number {
-  const h = Math.sin(x * 127.1 + y * 311.7) * 43758.5453
-  return h - Math.floor(h)
-}
-
-function valueNoise(x: number, y: number): number {
-  const ix = Math.floor(x)
-  const iy = Math.floor(y)
-  const fx = x - ix
-  const fy = y - iy
-  const ux = fx * fx * (3 - 2 * fx)
-  const uy = fy * fy * (3 - 2 * fy)
-  const a = hash2(ix, iy)
-  const b = hash2(ix + 1, iy)
-  const c = hash2(ix, iy + 1)
-  const d = hash2(ix + 1, iy + 1)
-  return a + (b - a) * ux + (c - a) * uy + (a - b - c + d) * ux * uy
-}
-
-/** Three octaves are plenty: the cloud is a mood, not a forecast. */
-function cloudField(x: number, y: number): number {
-  return valueNoise(x, y) * 0.55 + valueNoise(x * 2.1 + 7.3, y * 2.1 - 3.1) * 0.3 + valueNoise(x * 4.3 - 1.7, y * 4.3 + 5.9) * 0.15
 }
 
 function rgba(r: number, g: number, b: number, a: number) {
@@ -149,6 +120,8 @@ function rgba(r: number, g: number, b: number, a: number) {
 export function Rainbow({ controls }: { controls: ExperienceControls }) {
   const tx = useExperienceI18n()
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const skyRef = useRef<HTMLCanvasElement>(null)
+  const weatherRef = useRef<ReturnType<typeof openWeather>>(null)
   const notesRef = useRef<HTMLCanvasElement>(null)
   const closeupRef = useRef<{ cx: number; cy: number; radius: number; rotation: number } | null>(null)
   const { storyMode, enterFree, enterStory } = useStoryFreeMode(WORLD_ID)
@@ -211,13 +184,8 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
     sweepTarget: 1,
     profile,
     reducedMotion: false,
-    lastRaster: '',
-    rasterStillAt: 0,
   })
-  if (scene.current.profile !== profile) {
-    scene.current.profile = profile
-    scene.current.lastRaster = ''
-  }
+  scene.current.profile = profile
 
   const orbitBeforeDrop = useRef(1)
   const applyView = useCallback((next: ViewId) => {
@@ -258,6 +226,16 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
 
   // --- drawing -----------------------------------------------------------
   useEffect(() => {
+    const canvas = skyRef.current
+    if (!canvas) return
+    weatherRef.current = openWeather(canvas, makeRainDrops(DROP_COUNT))
+    return () => {
+      weatherRef.current?.close()
+      weatherRef.current = null
+    }
+  }, [])
+
+  useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas) return
     const context = canvas.getContext('2d')
@@ -267,13 +245,6 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
     const onMotionChange = () => { scene.current.reducedMotion = worldPrefersReducedMotion() }
     const stopObservingMotion = observeWorldReducedMotion(onMotionChange)
 
-    const drops = makeRainDrops(DROP_COUNT)
-    const raster = document.createElement('canvas')
-    const rasterContext = raster.getContext('2d')
-    if (!rasterContext) return
-    let rasterImage: ImageData | null = null
-    // The raster belongs to this effect run; a re-run (language change) starts blank.
-    scene.current.lastRaster = ''
     const gaugeCanvas = document.createElement('canvas')
     const gaugeContext = gaugeCanvas.getContext('2d')
     if (!gaugeContext) return
@@ -291,122 +262,6 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
     const store = scene.current
 
     const eyeOf = (): Vec3 => [store.walk, EYE_HEIGHT_M, store.side]
-
-    /**
-     * Sky, ground, the grey of the rain curtain and — only once the camera has
-     * reached the eye — the rainbow itself, painted per direction from the same
-     * profile that colours the drops. Rendered small and stretched: all of it
-     * varies smoothly with direction.
-     */
-    const paintRaster = (camera: Camera, eye: Vec3, bowWeight: number, pixelBudget: number) => {
-      const aspect = camera.width / camera.height
-      const rw = Math.max(48, Math.round(Math.sqrt(pixelBudget * aspect)))
-      const rh = Math.max(48, Math.round(rw / aspect))
-      if (raster.width !== rw || raster.height !== rh || !rasterImage) {
-        raster.width = rw
-        raster.height = rh
-        rasterImage = rasterContext.createImageData(rw, rh)
-      }
-      const pixels = rasterImage.data
-      const [fx, fy, fz] = camera.forward
-      const [rx, ry, rz] = camera.right
-      const [ux, uy, uz] = camera.up
-      const [px, py, pz] = camera.position
-      const sun = sunlightDirection(store.sunElevation)
-      const focal = camera.focal * (rw / camera.width)
-      const profileNow = store.profile
-
-      for (let j = 0; j < rh; j += 1) {
-        const sy = (rh * 0.5 - (j + 0.5)) / focal
-        for (let i = 0; i < rw; i += 1) {
-          const sx = ((i + 0.5) - rw * 0.5) / focal
-          let dx = fx + rx * sx + ux * sy
-          let dy = fy + ry * sx + uy * sy
-          let dz = fz + rz * sx + uz * sy
-          const norm = Math.hypot(dx, dy, dz)
-          dx /= norm
-          dy /= norm
-          dz /= norm
-
-          let r: number
-          let g: number
-          let b: number
-          if (dy < 0) {
-            // Ground: lit by the low sun behind you, so it is brighter than the
-            // storm cloud ahead, fading into the haze at the horizon.
-            const t = -py / dy
-            const fog = 1 - Math.exp(-t / 220)
-            const lit = Math.max(0.2, 1 - store.sunElevation / 70)
-            r = lerp(30 + 34 * lit, 50, fog)
-            g = lerp(30 + 28 * lit, 52, fog)
-            b = lerp(30 + 18 * lit, 62, fog)
-            // Wet ground catches a long warm sheen where the low sun rakes across it.
-            const sheen = Math.max(dx * sun[0] + dz * sun[2], 0) * 0.08 * (1 - fog)
-            r += 60 * sheen
-            g += 48 * sheen
-            b += 30 * sheen
-          } else {
-            const elevation = Math.asin(Math.min(dy, 1))
-            const height = Math.min(elevation / 1.05, 1)
-            const zenith = Math.pow(height, 0.75)
-            // A storm sky: rainbows show best against the dark rain cloud.
-            r = lerp(56, 9, zenith)
-            g = lerp(62, 13, zenith)
-            b = lerp(80, 24, zenith)
-            // Rolling cloud base, seen in perspective on a plane overhead.
-            const lift = Math.max(dy, 0.035)
-            const cu = (dx / lift) * 0.22
-            const cv = (dz / lift) * 0.22 + 0.6 * dy
-            const billow = cloudField(cu, cv)
-            const reach = smoothstep(0.03, 0.22, dy) * (1 - 0.45 * zenith)
-            const shade = (billow - 0.5) * reach
-            r += 110 * shade
-            g += 114 * shade
-            b += 130 * shade
-            // Warm rake along the horizon: the sun is behind the viewer and low.
-            const rake = Math.exp(-elevation / 0.11) * Math.max(0.25, 1 - store.sunElevation / 60)
-            r += 34 * rake
-            g += 18 * rake
-            b += 0 * rake
-          }
-
-          // Inside the curtain the air is full of water, so it reads slightly
-          // greyer and brighter; and, seen from the eye, it carries the bow.
-          if (dx > 1e-4 && px < CURTAIN_X_M) {
-            const t = (CURTAIN_X_M - px) / dx
-            const hy = py + dy * t
-            const hz = pz + dz * t
-            if (hy > -0.5 && hy < CURTAIN_TOP_M + 6 && Math.abs(hz) < CURTAIN_HALF_WIDTH_M + 8) {
-              const feather = smoothstep(0, 14, CURTAIN_TOP_M + 6 - hy)
-                * smoothstep(0, 18, CURTAIN_HALF_WIDTH_M + 8 - Math.abs(hz))
-              r = lerp(r, 92, 0.14 * feather)
-              g = lerp(g, 98, 0.14 * feather)
-              b = lerp(b, 112, 0.14 * feather)
-              if (bowWeight > 0.001) {
-                const vx = CURTAIN_X_M - eye[0]
-                const vy = hy - eye[1]
-                const vz = hz - eye[2]
-                const vn = Math.hypot(vx, vy, vz)
-                const cosine = clamp((vx * sun[0] + vy * sun[1] + vz * sun[2]) / vn, -1, 1)
-                const theta = Math.acos(cosine) / DEG
-                sampleGraded(profileNow, theta, colour, GLOW_GAIN)
-                const gain = 235 * bowWeight * feather * (1 + (store.showSecondary ? 1.5 * smoothstep(47, 50, theta) : 0))
-                r += colour[0] * gain
-                g += colour[1] * gain
-                b += colour[2] * gain
-              }
-            }
-          }
-
-          const offset = (j * rw + i) * 4
-          pixels[offset] = Math.min(r, 255)
-          pixels[offset + 1] = Math.min(g, 255)
-          pixels[offset + 2] = Math.min(b, 255)
-          pixels[offset + 3] = 255
-        }
-      }
-      rasterContext.putImageData(rasterImage, 0, 0)
-    }
 
     const drawSunbeams = (camera: Camera, alpha: number) => {
       if (alpha < 0.01) return
@@ -458,67 +313,6 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
       }
     }
 
-    /** Every drop is coloured by its own angle from the eye's antisolar direction. */
-    const drawDrops = (camera: Camera, eye: Vec3, alpha: number, bowWeight: number) => {
-      if (alpha < 0.01) return
-      const quiet = 1 - 0.78 * bowWeight
-      const [fx, fy, fz] = camera.forward
-      const [rx, ry, rz] = camera.right
-      const [ux, uy, uz] = camera.up
-      const [px, py, pz] = camera.position
-      const sun = sunlightDirection(store.sunElevation)
-      const halfW = camera.width * 0.5
-      const halfH = camera.height * 0.5
-      const focal = camera.focal
-      const profileNow = store.profile
-      context.save()
-      context.globalCompositeOperation = 'lighter'
-      // Plain rain shares one style and one path; only drops on a bow get their own colour.
-      context.beginPath()
-      const plainAlpha = alpha * quiet * 0.5
-      for (let i = 0; i < drops.count; i += 1) {
-        const wx = drops.x[i]
-        const wy = drops.y[i]
-        const wz = drops.z[i]
-        const relX = wx - px
-        const relY = wy - py
-        const relZ = wz - pz
-        const depth = relX * fx + relY * fy + relZ * fz
-        if (depth < 0.5) continue
-        const sx = halfW + ((relX * rx + relY * ry + relZ * rz) / depth) * focal
-        const sy = halfH - ((relX * ux + relY * uy + relZ * uz) / depth) * focal
-        if (sx < -4 || sy < -4 || sx > camera.width + 4 || sy > camera.height + 4) continue
-
-        const vx = wx - eye[0]
-        const vy = wy - eye[1]
-        const vz = wz - eye[2]
-        const vn = Math.hypot(vx, vy, vz)
-        const cosine = clamp((vx * sun[0] + vy * sun[1] + vz * sun[2]) / vn, -1, 1)
-        const theta = Math.acos(cosine) / DEG
-        sampleGraded(profileNow, theta, colour, GLOW_GAIN)
-        const luma = Math.max(colour[0], colour[1], colour[2])
-        // Drops on the bow glint a little larger, but stay streaks: big blocks read as pixels.
-        const size = clamp((96 / depth) * drops.size[i], 0.6, 2.4) * (1 + 0.35 * Math.min(luma, 1))
-        if (luma < 0.035) {
-          // Falling rain reads as short vertical streaks, not dust.
-          context.rect(sx - size * 0.4, sy - size * 1.1, size * 0.8, size * 2.2)
-          continue
-        }
-        const glint = 0.05 + 0.04 * drops.size[i]
-        context.fillStyle = rgba(
-          Math.min((glint * 0.9 + colour[0]) * 255, 255),
-          Math.min((glint * 0.95 + colour[1]) * 255, 255),
-          Math.min((glint + colour[2]) * 255, 255),
-          alpha * quiet * Math.min(0.22 + luma * 0.4, 0.7),
-        )
-        context.fillRect(sx - size * 0.3, sy - size * 1.2, size * 0.6, size * 2.4)
-        context.beginPath()
-      }
-      context.fillStyle = rgba(150, 158, 170, plainAlpha)
-      context.fill()
-      context.restore()
-    }
-
     const drawObserver = (camera: Camera, eye: Vec3, alpha: number) => {
       const feet = camera.project([eye[0], 0, eye[2]])
       const crown = camera.project([eye[0], 1.76, eye[2]])
@@ -565,53 +359,6 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
       context.restore()
     }
 
-    /** Half-widths (metres) of a standing person's shadow, from the feet (0) to the top of the head (1). */
-    const SHADOW_OUTLINE: Array<[number, number]> = [
-      [0, 0.13], [0.06, 0.17], [0.46, 0.19], [0.56, 0.22], [0.8, 0.25], [0.85, 0.2], [0.875, 0.08],
-    ]
-    const drawShadow = (camera: Camera, eye: Vec3, alpha: number) => {
-      if (alpha < 0.01) return
-      // The observer's own shadow, stretched towards the antisolar point: the
-      // head of it sits exactly where the bow is centred.
-      const shadow = headShadowPoint(eye, store.sunElevation, CURTAIN_X_M - 2 - eye[0])
-      const ax = shadow[0] - eye[0]
-      const az = shadow[2] - eye[2]
-      const length = Math.hypot(ax, az)
-      if (length < 0.2) return
-      const ux = ax / length
-      const uz = az / length
-      // Ground point at fraction t of the way to the head, w metres to the side.
-      const at = (t: number, w: number) => camera.project([eye[0] + ux * length * t - uz * w, 0.01, eye[2] + uz * length * t + ux * w])
-      const outline: Array<[number, number]> = []
-      for (const [t, w] of SHADOW_OUTLINE) outline.push([t, w])
-      for (let k = 0; k <= 10; k += 1) {
-        const angle = -Math.PI / 2 + (k / 10) * Math.PI
-        outline.push([0.94 + Math.sin(angle) * 0.06, Math.cos(angle) * 0.11 + 0.0001])
-      }
-      for (let k = SHADOW_OUTLINE.length - 1; k >= 0; k -= 1) outline.push([SHADOW_OUTLINE[k][0], -SHADOW_OUTLINE[k][1]])
-      const points = outline.map(([t, w]) => at(t, w))
-      const feet = at(0, 0)
-      const head = at(1, 0)
-      if (!head) return
-      context.save()
-      context.globalAlpha = alpha * 0.7
-      const grad = context.createLinearGradient(feet ? feet[0] : head[0], feet ? feet[1] : camera.height, head[0], head[1])
-      grad.addColorStop(0, 'rgba(2, 3, 6, 0.95)')
-      grad.addColorStop(1, 'rgba(2, 3, 6, 0.55)')
-      context.fillStyle = grad
-      context.beginPath()
-      let open = false
-      for (const point of points) {
-        if (!point) continue
-        if (!open) context.moveTo(point[0], point[1])
-        else context.lineTo(point[0], point[1])
-        open = true
-      }
-      context.closePath()
-      context.fill()
-      context.restore()
-    }
-
     const ringPath = (camera: Camera, eye: Vec3, bowDeg: number, aboveGround: boolean, fraction = 1) => {
       const path = new Path2D()
       let open = false
@@ -638,6 +385,8 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
       context.save()
       context.globalAlpha = alpha
       context.lineWidth = 1.2
+      context.shadowColor = '#05080f'
+      context.shadowBlur = 6
 
       const sweep = clamp(store.sweep, 0, 1)
       const bows = store.showSecondary && sweep >= 1 ? [PRIMARY_DEG, SECONDARY_DEG] : [PRIMARY_DEG]
@@ -1260,7 +1009,7 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
         ] as Array<[number, number, string, number]> : []),
       ]
       nc.globalAlpha = alpha
-      nc.font = '12px Manrope, system-ui, sans-serif'
+      nc.font = '600 12.5px Manrope, system-ui, sans-serif'
       nc.textAlign = 'center'
       nc.textBaseline = 'middle'
       for (const [theta, phi, label, offset] of notes) {
@@ -1272,13 +1021,14 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
         const x = clamp(at[0], halfText, camera.width - halfText)
         const y = at[1] + offset
         if (y < (portrait ? Math.max(160, storyEnd) : 90) || y > camera.height * 0.72) continue
-        nc.shadowColor = '#06111f'
-        nc.shadowBlur = 7
-        nc.fillStyle = 'rgba(234, 241, 251, 0.88)'
+        nc.shadowColor = '#04080f'
+        nc.shadowBlur = 9
+        nc.fillStyle = 'rgba(246, 250, 255, 0.98)'
+        nc.fillText(label, x, y)
         nc.fillText(label, x, y)
         nc.shadowBlur = 0
         if (offset) {
-          nc.strokeStyle = 'rgba(217, 230, 246, 0.42)'
+          nc.strokeStyle = 'rgba(232, 240, 250, 0.7)'
           nc.beginPath()
           nc.moveTo(x, y - Math.sign(offset) * 10)
           nc.lineTo(at[0], at[1] + Math.sign(offset) * 5)
@@ -1302,13 +1052,13 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
           nc.stroke()
           nc.textAlign = 'left'
           nc.shadowColor = '#05080f'
-          nc.shadowBlur = 8
-          nc.font = `600 ${portrait ? 12 : 13}px Manrope, system-ui, sans-serif`
-          nc.fillStyle = 'rgba(255, 228, 182, 0.95)'
-          nc.fillText(tx('你的影子'), x, y)
-          nc.font = '12px Manrope, system-ui, sans-serif'
-          nc.fillStyle = 'rgba(214, 224, 238, 0.7)'
-          nc.fillText(tx('太阳在你身后'), x, y + 16)
+          nc.shadowBlur = 10
+          nc.font = `700 ${portrait ? 12 : 13}px Manrope, system-ui, sans-serif`
+          nc.fillStyle = 'rgba(255, 232, 192, 1)'
+          for (let k = 0; k < 2; k += 1) nc.fillText(tx('你的影子'), x, y)
+          nc.font = '600 12px Manrope, system-ui, sans-serif'
+          nc.fillStyle = 'rgba(240, 245, 252, 0.95)'
+          for (let k = 0; k < 2; k += 1) nc.fillText(tx('太阳在你身后'), x, y + 16)
           nc.shadowBlur = 0
         }
       }
@@ -1343,7 +1093,6 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
             ? store.sideTarget
             : store.side + Math.sign(store.sideTarget - store.side) * stepM
         }
-        if (!reduced) advanceRain(drops, dt)
 
         const dpr = Math.min(window.devicePixelRatio || 1, 2)
         const width = canvas.clientWidth
@@ -1365,28 +1114,7 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
         const eye = eyeOf()
         const camera = buildCamera({ eye, orbit: store.orbit, sunElevationDeg: store.sunElevation, width, height })
         const bowWeight = smoothstep(0.6, 1, store.orbit)
-        const insideDrop = store.magnify >= 0.999
-
-        // Repaint the raster only when the view it depends on has changed, at
-        // low resolution while moving and full resolution once it settles.
-        const rasterKey = [
-          store.orbit.toFixed(3), store.sunElevation.toFixed(2), store.walk.toFixed(2), store.side.toFixed(2),
-          width, height, store.showSecondary ? 's' : 'n',
-        ].join('|')
-        const changed = rasterKey !== store.lastRaster && `${rasterKey}|hi` !== store.lastRaster
-        if (changed) store.rasterStillAt = now
-        const settled = now - store.rasterStillAt > 220
-        const wantHigh = settled && (store.magnify < 0.98)
-        const highKey = `${rasterKey}|hi`
-        if (!insideDrop) {
-          if (changed || (wantHigh && store.lastRaster !== highKey)) {
-            paintRaster(camera, eye, bowWeight, wantHigh ? RASTER_PIXELS_STILL : RASTER_PIXELS_MOVING)
-            store.lastRaster = wantHigh ? highKey : rasterKey
-          }
-          context.imageSmoothingEnabled = true
-          context.imageSmoothingQuality = 'high'
-          context.drawImage(raster, 0, 0, width, height)
-        }
+        film({ camera, store, delta: dt })
 
         if (Math.abs(store.walk - shownPosition[0]) > 0.3 || Math.abs(store.side - shownPosition[1]) > 0.3) {
           shownPosition = [store.walk, store.side]
@@ -1394,9 +1122,12 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
         }
         const sceneAlpha = 1 - smoothstep(0.15, 0.85, store.magnify)
         const nearEye = smoothstep(0.86, 1, store.orbit)
+        // The magnified drop covers the whole sky: nothing to paint behind it.
+        if (store.magnify < 0.999) weatherRef.current?.draw({
+          camera, eye, sunElevation: store.sunElevation, bow: bowWeight, second: store.showSecondary, time: clock,
+          drops: sceneAlpha * (1 - 0.78 * bowWeight), profile: store.profile,
+        })
         drawSunbeams(camera, (1 - nearEye) * sceneAlpha)
-        drawShadow(camera, eye, sceneAlpha)
-        drawDrops(camera, eye, sceneAlpha, bowWeight)
         drawGeometry(camera, eye, store.geometry * sceneAlpha)
         drawReturnRays(camera, eye, store.rays * sceneAlpha)
         drawObserver(camera, eye, sceneAlpha)
@@ -1689,6 +1420,7 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
 
   return (
     <div className={`oss-experience rb-experience${storyMode ? ' is-story' : ' is-free'}`}>
+      <canvas ref={skyRef} className="rb-sky" aria-hidden="true" />
       <canvas
         ref={canvasRef}
         className="rb-canvas"

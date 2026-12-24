@@ -1,9 +1,11 @@
-const VERSION = 'v70'
+const VERSION = 'v71'
 // Same as src/lib/asset-host.ts.
 const CHINA_ASSET_HOST = 'https://sow-assets.01mvp.cn'
 const SHELL_CACHE = `oneworld-shell-${VERSION}`
 const STATIC_CACHE = `oneworld-static-${VERSION}`
 const WORLD_CACHE = `oneworld-worlds-${VERSION}`
+// Pages have their own shelf, so that the many files of one world never push them out.
+const PAGE_CACHE = `oneworld-pages-${VERSION}`
 const SHELL = [
   '/',
   '/offline',
@@ -14,6 +16,12 @@ const SHELL = [
 const WORLD_ASSET = /\.(?:glb|gltf|bin|dat|hdr|bcif|pdb|nii|nii\.gz|wasm)(?:$|\?)/i
 const MAX_STATIC_ENTRIES = 80
 const MAX_WORLD_ENTRIES = 18
+const MAX_PAGE_ENTRIES = 40
+// From mainland China a page can take many seconds to arrive. After this wait, a page
+// seen in the last week opens from storage while the fresh one is stored for next time.
+const PAGE_WAIT_MS = 1200
+const PAGE_KEEP_MS = 7 * 24 * 3600 * 1000
+const KEPT_AGAIN_MS = 60 * 1000
 const MAX_CACHEABLE_WORLD_BYTES = 10 * 1024 * 1024
 const MUTABLE_STATIC_PREFIXES = ['/assets/posters/', '/vendor/']
 // Explicit user-requested removals. Do not replay previously cached world pages offline.
@@ -38,7 +46,7 @@ self.addEventListener('install', (event) => {
 })
 
 self.addEventListener('activate', (event) => {
-  const current = new Set([SHELL_CACHE, STATIC_CACHE, WORLD_CACHE])
+  const current = new Set([SHELL_CACHE, STATIC_CACHE, WORLD_CACHE, PAGE_CACHE])
   event.waitUntil(
     caches.keys().then((keys) => Promise.all(keys.filter((key) => key.startsWith('oneworld-') && !current.has(key)).map((key) => caches.delete(key)))),
   )
@@ -74,11 +82,36 @@ function cacheInBackground(cacheName, request, response, limit, waitUntil) {
   return waitUntil ? Promise.resolve() : work
 }
 
-async function navigationResponse(request, waitUntil) {
+/** Addresses just opened from storage: asked for again within a minute, they come from the network. */
+const openedFromStorage = new Map()
+
+async function storedPage(request) {
+  // Reloading always means "give me the current page".
+  if (request.cache === 'reload' || request.cache === 'no-cache' || request.cache === 'no-store') return undefined
+  if (Date.now() - (openedFromStorage.get(request.url) || 0) < KEPT_AGAIN_MS) return undefined
   try {
-    const response = await fetch(request)
-    if (response.ok) await cacheInBackground(STATIC_CACHE, request, response, MAX_STATIC_ENTRIES, waitUntil)
+    const page = await (await caches.open(PAGE_CACHE)).match(request)
+    const age = Date.now() - Date.parse(page?.headers.get('date') || '')
+    return age < PAGE_KEEP_MS ? page : undefined
+  } catch { return undefined }
+}
+
+async function navigationResponse(request, waitUntil) {
+  const network = fetch(request).then(async (response) => {
+    if (response.ok) await cacheInBackground(PAGE_CACHE, request, response, MAX_PAGE_ENTRIES, waitUntil)
     return response
+  })
+  const settled = network.catch(() => undefined)
+  if (waitUntil) waitUntil(settled)
+  const stored = await storedPage(request)
+  if (stored) {
+    const soon = await Promise.race([settled, new Promise((done) => setTimeout(done, PAGE_WAIT_MS))])
+    if (soon && soon.status < 500) return soon
+    openedFromStorage.set(request.url, Date.now())
+    return stored
+  }
+  try {
+    return await network
   } catch {
     return (await caches.match(request))
       || (await caches.match('/offline'))

@@ -35,6 +35,7 @@ export const worldKeywords: Readonly<Record<string, string>> = {
   'mandelbrot-zoom': '分形 曼德博 曼德勃罗 无限放大 复数 数学 数学之美 | fractal Mandelbrot infinite zoom complex numbers math',
   'moon-pixel': '太阳系 月亮 月球 行星 太阳 宇宙 距离 比例 光年 光速 空 冥王星 旅行者 比邻星 篮球 一个像素 | solar system moon planets sun universe distance scale light year speed of light empty Pluto Voyager Proxima basketball one pixel',
   'moon-voyage': '月亮 月球 登月 阿波罗 阿波罗11号 阿姆斯特朗 火箭 土星五号 登月舱 飞船 航天 宇航员 燃料 分级 轨道 引力 高中物理 | moon lunar landing Apollo 11 Armstrong Aldrin Saturn V rocket lunar module spacecraft astronaut fuel staging orbit gravity NASA',
+  'euv-lithography': '光刻机 光刻 芯片 极紫外 半导体 硅片 晶圆 掩模 激光 锡 等离子体 镜子 衍射 纳米 摩尔定律 物理 | EUV lithography chip semiconductor wafer mask extreme ultraviolet laser tin plasma mirror diffraction nanometer nanometre Moore law physics',
   'immune-battle': '免疫 免疫系统 流感 感冒 病毒 发烧 疫苗 抗体 白细胞 T 细胞 中性粒细胞 淋巴结 生病 人体 医学 健康 | immune system immunity flu influenza virus fever vaccine antibody white blood cell T cell neutrophil lymph node sick human body medicine health',
   'neural-playground': '人工智能 AI 机器学习 深度学习 神经网络 训练 梯度下降 学习率 反向传播 损失函数 过拟合 泛化 AI 绘画 戴珍珠耳环的少女 维米尔 星月夜 神奈川冲浪里 | AI artificial intelligence machine learning deep learning neural network training gradient descent learning rate backpropagation loss landscape overfitting memorization AI painting Girl with a Pearl Earring Vermeer SIREN',
   'no-tibet': '青藏高原 喜马拉雅 西藏 季风 气候 沙漠 降水 雨带 江南 地理 高中地理 | Tibetan Plateau Himalaya monsoon climate desert rainfall geography China',

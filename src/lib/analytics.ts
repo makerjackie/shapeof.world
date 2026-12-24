@@ -1,3 +1,4 @@
+import { isChinaSite } from '~/lib/china-site'
 import { parseWorldPath } from './world-urls'
 import worldFirstSeen from '../data/generated/world-first-seen.json'
 
@@ -438,7 +439,8 @@ export function trackEvent(payload: EventPayload, pagePath?: string): void {
   // Local/preview traffic and a QA tab must never enter product metrics.
   const params = new URLSearchParams(window.location.search)
   if (params.get('qa') === '1') safeSessionStorage.set('oneworld.analytics.qa', '1')
-  if (window.location.hostname !== 'shapeof.world' || navigator.webdriver
+  const { hostname } = window.location
+  if ((hostname !== 'shapeof.world' && !isChinaSite(hostname)) || navigator.webdriver
     || safeSessionStorage.get('oneworld.analytics.qa') === '1') return
   if (pagePath) { context.path = pagePath; context.documentLanguage = pagePath === '/en' || pagePath.startsWith('/en/') ? 'en' : 'zh' }
 
