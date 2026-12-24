@@ -5,7 +5,7 @@
 .wk .mv-broken { position: absolute; left: 50%; top: 50%; z-index: 2; max-width: 80cqw; transform: translate(-50%, -50%); }
 /* Clouds, smoke and the sunlit Moon can lie right behind the words. */
 .wk:has(.mv-stage) .wk-title { text-shadow: 0 1px 3px #02060cb0, 0 0 20px #02060cc0; }
-.wk:has(.mv-stage) .is-opening p { color: #f2f6fa; text-shadow: 0 1px 2px #000, 0 0 10px #000, 0 0 26px #000, 0 0 40px #000; }
+.wk:has(.mv-stage) .is-opening > p:not(.wk-kicker) { color: #f2f6fa; text-shadow: 0 1px 2px #000, 0 0 10px #000, 0 0 26px #000, 0 0 40px #000; }
 .wk:has(.mv-stage) .wk-title:not(.is-opening)::before { content: ''; position: absolute; inset: -150px -190px -130px -260px; z-index: -1; background: radial-gradient(closest-side, rgba(4, 12, 24, .62), rgba(4, 12, 24, .54) 32%, rgba(4, 12, 24, .32) 58%, rgba(4, 12, 24, .1) 82%, transparent); pointer-events: none; }
 
 .mv-facts { display: flex; flex-wrap: wrap; gap: 8px 26px; margin: 0; width: 100%; font-variant-numeric: tabular-nums; }

@@ -13,7 +13,7 @@ import { frameOf, moonAt, moonTurn, overMoon, setBodies, shipAt, sunAt } from '.
 /** A strip of the Moon under the orbit, 30 degrees long. */
 class Strip {
   readonly scene = new T.Scene()
-  readonly camera = new T.PerspectiveCamera(40, 1, 0.8, 4000)
+  readonly camera = new T.PerspectiveCamera(40, 1, 4, 3000)
   private light: GroundLight = groundLight()
   private patch: GroundPatch | null = null
   private opening = false
@@ -25,7 +25,7 @@ class Strip {
   private lay(tile: Tile, tint: T.Texture, fine: T.Texture) {
     const R = 1737.4, l = this.light; l.uCentre.value.set(0, -R, 0); l.uPole.value.set(0, 0, -1); l.uSmall.value = this.t.store.craters; tint.wrapS = T.RepeatWrapping; fine.flipY = false; fine.colorSpace = T.NoColorSpace; fine.anisotropy = 16; fine.minFilter = T.LinearMipmapLinearFilter; fine.needsUpdate = true
     const wide = tile.w * tile.stepX, high = tile.h * tile.stepY, u0 = (this.lon - wide / 2 + 180) / 360, v0 = 0.5 + high / 360
-    this.patch = layGround(tile, l, lightTile(tile, (MOON_M * Math.PI) / 180, ...this.sun), this.t.store.light ? 3 : 2, (x, y, height, out) => { const a = (x - this.lon) * RAD, b = y * RAD, r = R + height / 1000; out.set(r * Math.cos(b) * Math.sin(a), r * Math.cos(b) * Math.cos(a) - R, -r * Math.sin(b)) }, [25, 15.8, 12.7, 0.8], { tint, tintBox: [-u0 / (wide / 360), v0 / (high / 180), wide / 360, -high / 180], fine, finePart: this.name === 'rise' ? [24 / 30, 8 / 15] : [1, 1], edge: 0.12 })
+    this.patch = layGround(tile, l, lightTile(tile, (MOON_M * Math.PI) / 180, ...this.sun), this.t.store.light ? 3 : 2, (x, y, height, out) => { const a = (x - this.lon) * RAD, b = y * RAD, r = R + height / 1000; out.set(r * Math.cos(b) * Math.sin(a), r * Math.cos(b) * Math.cos(a) - R, -r * Math.sin(b)) }, [25, 15.8, 12.7, 0.8], { tint, tintBox: [-u0 / (wide / 360), v0 / (high / 180), wide / 360, -high / 180], fine, finePart: this.name === 'rise' ? [24 / 30, 8 / 15] : [1, 1], edge: 0.12, west: this.name === 'rise' })
     this.scene.add(this.patch.mesh)
   }
   draw(near: Near, lon: number, lat: number, km: number, sun: T.Vector3) {
@@ -81,7 +81,7 @@ export class MoonAct implements Act {
     const earth = bodies.earth.clone().normalize(), across = earth.dot(south)
     if (alone) {
       assemble(r, ['lm']); r.legs(true); const lean = up.clone().multiplyScalar(0.86).addScaledVector(west, -0.42).addScaledVector(south, 0.26).normalize(); pose(r.root, lean, south.clone().multiplyScalar(0.85).addScaledVector(west, -0.5).applyAxisAngle(up, Math.sin(u * 0.16) * 0.12)); r.root.position.copy(lean).multiplyScalar(-(89.7))
-      this.near.shift.set(n ? 0 : 0, n ? 0 : 0); const fov = n ? 13 : 15, dist = 62, look = limb.clone().addScaledVector(south, across + (n ? 0.036 : -0.018)).addScaledVector(rise, n ? -0.012 : 0.016).normalize(), at = look.clone().multiplyScalar(dist).addScaledVector(south, n ? -1.6 : -9.4).addScaledVector(rise, n ? -5.4 : -2.5), eye = at.clone().negate()
+      this.near.shift.set(n ? 0 : 0, n ? 0 : 0); const fov = n ? 13 : 15, dist = 62, look = limb.clone().addScaledVector(south, across + (n ? 0.036 : -0.018)).addScaledVector(rise, n ? -0.012 : 0.016).normalize(), at = look.clone().multiplyScalar(dist).addScaledVector(south, n ? -0.9 : -8.3).addScaledVector(rise, n ? -5.4 : -2.5), eye = at.clone().negate()
       r.root.position.add(vec(0, Math.sin(u * 0.35) * 0.25, 0)); this.look(eye, look, rise, fov, m, dist)
     } else {
       assemble(r, ['lm', 'sm', 'cm']); joined(r); const axis = south.clone().multiplyScalar(0.8).addScaledVector(west, 0.45).addScaledVector(up, 0.3).normalize(); pose(r.root, axis, up); r.root.position.copy(axis).multiplyScalar(-MID)
@@ -105,7 +105,7 @@ const RING = 72
 /** Metres before the pattern of small craters repeats. */
 const PATCH = 96
 /** Where the eye follows the visitor's ship from, in radians: the side, so the low Sun rakes across the craters. With the Sun behind the eye they look like bumps. */
-export const viewTurn = (narrow: boolean) => narrow ? -1.1 : -1.4
+export const viewTurn = (narrow: boolean) => narrow ? -1.25 : -1.4
 /** The landing place, in metres around the spot where Eagle stands. */
 export class SiteAct implements Act {
   readonly near: Near

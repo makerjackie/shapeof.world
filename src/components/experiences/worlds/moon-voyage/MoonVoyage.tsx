@@ -66,7 +66,7 @@ export function MoonVoyage({ controls }: { controls: ExperienceControls }) {
   const hands = useRef<Hands>({ right: 0, ahead: 0, burn: false, keys: new Set() }), told = useRef(0), reply = useRef(-1)
   const tick = useCallback((delta: number) => {
     const l = live.current, t = theatre.current, s = sound.current
-    if (l.playing && !l.still) {
+    if (l.playing) {
       if (l.mode === 'ride' && !l.open) { l.ride = Math.min(1, l.ride + delta / (t?.rideSeconds ?? 190)); if (l.ride >= 1) l.playing = false }
       if (l.mode === 'apart') { l.strip = Math.min(1, l.strip + delta / 46); if (l.strip >= 1) l.playing = false }
     }
@@ -77,7 +77,7 @@ export function MoonVoyage({ controls }: { controls: ExperienceControls }) {
       s?.update({ clip: 'landing', at: reply.current > 0.5 ? TOUCH - recordings.land.from + reply.current - 0.5 : -1, running: reply.current < 9.6, roar: 0, hum: l.flying ? l.flight.thrust * 1.6 : 0 })
     } else {
       const { chapter, seconds } = chapterAt(l.ride), tape = l.mode === 'ride' && !l.open && (chapter.id === 'pad' || chapter.id === 'land') ? recordings[chapter.id] : null, get = clockAt(l.ride)
-      s?.update({ clip: tape?.clip ?? null, at: tape ? seconds - tape.from : -1, running: l.playing && !l.still, roar: chapter.id === 'pad' && tape ? ease(-6.8, -4, get) * (get > 6 ? 0.75 : 1) : 0, hum: chapter.id === 'land' && tape && seconds < 46 ? 0.4 : 0 })
+      s?.update({ clip: tape?.clip ?? null, at: tape ? seconds - tape.from : -1, running: l.playing, roar: chapter.id === 'pad' && tape ? ease(-6.8, -4, get) * (get > 6 ? 0.75 : 1) : 0, hum: chapter.id === 'land' && tape && seconds < 46 ? 0.4 : 0 })
     }
     told.current += delta
     if (told.current > 0.1) { told.current = 0; show(old => l.mode !== 'fly' && old.ride === l.ride && old.strip === l.strip && old.playing === l.playing ? old : { ...l }) }

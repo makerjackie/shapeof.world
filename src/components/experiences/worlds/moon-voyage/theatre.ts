@@ -99,13 +99,20 @@ export class Theatre {
   }
   private paint(delta: number) {
     const l = this.live, { stage } = this, s = this.now(), act = this.act(s)
-    if (s !== this.scene) { if (this.scene) this.act(this.scene).leave?.(); stage.fade = 0; this.scene = s; this.counted = 0; this.slow = 0 }
+    if (s !== this.scene) {
+      if (this.scene) this.act(this.scene).leave?.(); stage.fade = 0; this.scene = s
+      // The last scene ran smoothly, so this one may try a sharper picture again.
+      if (this.quality < 1 && this.slow > 0 && this.slow < 0.0176) { this.quality = Math.min(1, this.quality / 0.72); this.fit() }
+      this.counted = 0; this.slow = 0
+    }
     if (!l.still) this.alive += delta
     if (!act.ready) { this.waiting += delta; stage.fade = 0; stage.begin(); stage.show(); return }
     this.waiting = 0; stage.fade = Math.min(1, stage.fade + delta / 0.6)
     const site = s === 'fly' || s === 'land' ? this.site : null; if (site) { if (s === 'fly' && !l.flight) l.flight = handover(); const f = s === 'fly' ? l.flight : null; if (site.flight !== f) site.restart(f); if (f && l.flying) site.step(delta) }
     if (act instanceof PartsAct) act.stop = stopAt(l.strip)
     const at = s === 'open' || l.mode !== 'ride' ? 0 : chapterAt(l.ride).seconds, get = s === 'open' ? h(102, 17, 30) : l.mode === 'ride' ? clockAt(l.ride) : LANDED
+    // Seen from the Moon the lights of the cities are far too faint.
+    this.planets.uniforms.uNightGain.value = s === 'open' || s === 'moon' || s === 'coast' ? 0 : 1
     stage.begin()
     act.frame({ at, get, delta, alive: this.alive, hand: l.hand, narrow: this.narrow, aspect: this.wide / this.tall, calm: l.still, placed: near => film({ camera: near.camera, near, live: l, at, get, stage, bodies: this.tools.bodies, delta }) })
     stage.show(); this.prepare()
