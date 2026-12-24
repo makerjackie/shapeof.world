@@ -8,6 +8,8 @@
 .wk:has(.ls-stage) .wk-title { text-shadow: 0 1px 3px #020408b0, 0 0 20px #020408d0; }
 .wk:has(.ls-stage) .wk-title:not(.is-opening)::before { content: ''; position: absolute; inset: -46px -64px -44px -60px; z-index: -1; background: radial-gradient(closest-side, rgba(2, 5, 11, .56), rgba(2, 5, 11, .36) 58%, transparent); }
 
+.wk:has(.ls-stage) .wk-title.is-opening p { max-width: 390px; }
+
 .ls-facts { display: flex; flex-wrap: wrap; gap: 8px 26px; margin: 0; width: 100%; font-variant-numeric: tabular-nums; }
 .ls-facts dt { color: var(--wk-soft); font-size: 12px; line-height: 1.5; }
 .ls-facts dd { min-width: 62px; margin: 0; font-size: 24px; font-weight: 580; line-height: 1.3; letter-spacing: -.015em; white-space: nowrap; }

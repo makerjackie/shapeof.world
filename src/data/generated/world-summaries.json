@@ -889,23 +889,23 @@
     "posterDesktop": "/assets/posters/desktop/light-speed.webp",
     "title": "为什么追不上光？",
     "posterTitle": "为什么追不上光？",
-    "posterHook": "飞船越来越快，测得的光速却始终相同。",
-    "question": "如果追着光飞，为什么测得的光速不变？这与时间和空间有什么关系？",
+    "posterHook": "你坐在 99% 光速的飞船里，满天星星挤到正前方。打开前灯，那束光照样以光速离开你。",
+    "question": "飞得够快，能追上自己的前灯吗？",
     "topicLabel": "光速与时空",
     "translations": {
       "en": {
         "title": "Why can’t you catch light?",
         "posterTitle": "Why can’t you catch light?",
-        "posterHook": "The ship gets faster. Its measured speed of light stays the same.",
-        "question": "Why does chasing light leave its measured speed unchanged? What does that have to do with space and time?",
+        "posterHook": "You ride a ship at 99% of light speed and the whole sky crowds ahead. Turn on the headlight: its beam still leaves you at light speed.",
+        "question": "Go fast enough, and can you catch your own headlight?",
         "topicLabel": "Light speed and spacetime"
       }
     },
     "primaryCategoryId": "light-magic",
     "renderer": "light-speed",
     "runtime": "scene-3d",
-    "difficulty": "standard",
-    "duration": 430,
+    "difficulty": "intro",
+    "duration": 300,
     "evidence": "modeled",
     "accent": "#b7ddff",
     "posterPosition": "50% 50%"

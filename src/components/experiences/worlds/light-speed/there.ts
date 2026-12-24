@@ -35,7 +35,7 @@ function crowd(n: number) {
   while (k < n) {
     const r = 0.06 * (240 ** some()), z = 2 * some() - 1, a = 6.2831853 * some(), kind = some(); p.set(Math.sqrt(1 - z * z) * Math.cos(a), Math.sqrt(1 - z * z) * Math.sin(a), z).multiplyScalar(r); if (some() > Math.min(1, r / 9)) continue
     const [m, t] = kind < 0.02 ? [-3.8 + bell(), 24000] : kind < 0.2 ? [-1.4 + 0.8 * bell(), 3700 + 300 * bell()] : kind < 0.62 ? [0.8 + 0.6 * bell(), 4600 + 250 * bell()] : [3.4 + bell(), 5900 + 500 * bell()]
-    p.sub(eye); const d = p.length(), seen = m + 5 * Math.log10(d / 32.6) + 10.4; if (seen > 8.6) continue
+    p.sub(eye); const d = p.length(), seen = m + 5 * Math.log10(d / 32.6) + 10.1; if (seen > 8.6) continue
     p.divideScalar(d).toArray(at, k * 3); mag[k] = Math.max(0.2, seen); heat[k] = Math.log(Math.max(2000, t) / 2000) / Math.log(25); k++
   }
   return cast(at, mag, heat)

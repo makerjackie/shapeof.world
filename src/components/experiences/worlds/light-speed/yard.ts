@@ -46,12 +46,12 @@ export class Yard {
     low.group.visible = this.skies[1].sky.group.visible = kind === 'lamp'
     const calm = new T.Vector3(0.62, 0.66, 0.72), none = new T.Vector3(0.10, 0.12, 0.16), l = this.lanes, r = this.reading
     if (kind === 'lamp') {
-      const split = l.split = Math.round(tall * (narrow ? 0.625 : 0.575)), long = l.long = narrow ? 150 : 300, x = wide * (narrow ? 0.44 : 0.33), scale = (wide * (narrow ? 0.91 : 0.92) - x) / long
-      l.ship = { scale, x, y: tall * (narrow ? 0.545 : 0.435) }; l.mark = { scale, x, y: tall * (narrow ? 0.725 : 0.70) }
+      const split = l.split = Math.round(tall * (narrow ? 0.625 : 0.60)), long = l.long = narrow ? 150 : 300, x = wide * (narrow ? 0.44 : 0.33), scale = (wide * (narrow ? 0.91 : 0.92) - x) / long
+      l.ship = { scale, x, y: tall * (narrow ? 0.545 : 0.475) }; l.mark = { scale, x, y: tall * (narrow ? 0.725 : 0.725) }
       this.side(0, push, 0.12, [height - split * ratio, 1e5]); this.side(1, 0, 0.12, [0, height - split * ratio])
       const t = this.run, far = Math.max(0, t), lit = (at: number, front: number) => at > 0 && at < front ? 2.2 * Math.exp(-(front - at) / 28) : 0, ends = [-x / scale, (wide - x) / scale] as const, blue = new T.Vector3(0.55, 0.78, 1.3)
       // On board: the ship is at rest, the marks stream past, closer together.
-      top.light(blue.clone().multiplyScalar(0.12 + 0.5 * clamp(push / 2.6)), calm.clone().multiplyScalar(0.55 * Math.exp(-push * 0.35) + 0.12)); top.putShip(l.ship, 0, 1); const gap = Math.max(100 / g, 2.4 / scale); top.putMarks(l.ship, -((b * t) % gap), gap, g, ends[0], ends[1], at => lit(at, far)); top.putFlash(l.ship, LAMP - NOSE, t > 0 ? far + 3 : -1, BEAM, 1); top.putClocks(l.ship, 0, 0, 0, 1, 0, 0)
+      top.light(blue.clone().multiplyScalar(0.12 + 0.5 * clamp(push / 2.6)), calm.clone().multiplyScalar(0.55 * Math.exp(-push * 0.35) + 0.12)); top.putShip(l.ship, 0, 1); const gap = 100 / g; top.putMarks(l.ship, -((b * t) % gap), gap, g, ends[0], ends[1], at => lit(at, far)); top.putFlash(l.ship, LAMP - NOSE, t > 0 ? far + 3 : -1, BEAM, 1); top.putClocks(l.ship, 0, 0, 0, 1, 0, 0)
       // By the road: the marks are at rest, the ship comes by, shortened, right behind its own light.
       low.light(none, calm); low.putShip(l.mark, b * t, g); low.putMarks(l.mark, 0, 100, 1, ends[0], ends[1], at => lit(at, far)); low.putFlash(l.mark, 0, t > 0 ? far : -1, BEAM * Math.exp(-push), 1); low.putClocks(l.mark, 0, 0, 0, 1, 0, 0)
       r.light = far; r.ship = far; r.mark = far * (1 - b)

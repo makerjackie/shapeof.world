@@ -45,7 +45,7 @@ void main() {
   float near = a * uGrow, far = b / uGrow, sum = near + far, shift = sum * .5; vec3 p = d - f * dot(d, f); float l = length(p);
   vec3 seen = f * ((near - far) / sum) + (l > 1e-6 ? p / l : vec3(0.)) * (2. * sqrt(a * b) / sum);
   float kelvin = 2000. * pow(25., aHeat); vec4 now = warmth(kelvin * shift);
-  float stops = now.a - warmth(kelvin).a - 2. * log2(shift), power = exp2(clamp((stops - (aMag - 2.4) * 1.32877) * ${SQUEEZE.toFixed(2)}, -20., 6.));
+  float stops = now.a - warmth(kelvin).a - 2. * log2(shift), power = exp2(clamp((stops - (aMag - 2.9) * 1.32877) * ${SQUEEZE.toFixed(2)}, -20., 6.));
   gl_Position = onScreen(seen);
   float size = clamp(1.5 + 1.15 * pow(power, .5), 1.5, 7.);
   gl_PointSize = size * uPixel; vColour = mix(vec3(1.), now.rgb, 1.1) * min(power * 2.1, 16.) * uGain;
@@ -62,14 +62,14 @@ void main() {
   float near = a / uGrow, far = b * uGrow, sum = near + far, shift = 2. / sum; vec3 p = s - f * dot(s, f); float l = length(p);
   vec3 d = (f * ((near - far) / sum) + (l > 1e-6 ? p / l : vec3(0.)) * (2. * sqrt(a * b) / sum)) * uSky;
   // One pixel covers more of the sky where it is squeezed, so read a coarser copy of the map.
-  float wide = length(fwidth(s)) * shift, lod = clamp(log2(wide * ${(3072 / 2 / Math.PI).toFixed(1)}), 0., 9.);
+  float wide = length(fwidth(s)) * shift, lod = clamp(log2(wide * ${(4096 / 2 / Math.PI).toFixed(1)}), 0., 9.);
   vec2 at = vec2(fract(.5 - atan(d.y, d.x) / 6.2831853), .5 + asin(clamp(d.z, -1., 1.)) / 3.14159265);
   vec3 band = textureLod(uBand, at, lod).rgb; band *= band; float light = dot(band, vec3(.3, .5, .2));
   // At rest the map keeps its own colours; the shift moves them as it would move those of a warm body.
   float kelvin = mix(4400., 7600., clamp(band.b / max(band.r, .002) - .45, 0., 1.)); vec4 now = warmth(kelvin * shift), then = warmth(kelvin);
   float power = exp2(clamp((now.a - then.a) * ${SQUEEZE.toFixed(2)}, -20., 9.)); vec3 own = mix(vec3(1.), band / max(light, .001), .6 * smoothstep(.0, .02, light));
   vec3 c = mix(vec3(1.), min(own * now.rgb / then.rgb, 6.), .92) * (pow(clamp(light, 0., 1.), 1.5) * .62 + .0020) * power * uHaze * uGain;
-  if (uSwarm != 0.) c = mix(vec3(1.), warmth(4400. * shift).rgb, .8) * (.0012 + .010 * exp(-2.6 * (1. - uSwarm * (near - far) / sum)) + .10 * exp(-26. * (1. - uSwarm * (near - far) / sum))) * power * uGain;
+  if (uSwarm != 0.) c = mix(vec3(1.), warmth(4400. * shift).rgb, .8) * (.0006 + .0035 * exp(-2.2 * (1. - uSwarm * (near - far) / sum)) + .10 * exp(-26. * (1. - uSwarm * (near - far) / sum))) * power * uGain;
   // The afterglow of the Big Bang, once it has been shifted into light we can see.
   if (uSun.a > 0.) {
     float off = sqrt(2. * b), rays = 0.; vec2 q = vec2(dot(lo, uRight), dot(lo, uOver)); float turn = atan(q.y, q.x);

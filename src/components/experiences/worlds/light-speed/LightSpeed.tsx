@@ -157,10 +157,10 @@ export function LightSpeed({ controls }: { controls: ExperienceControls }) {
     )
   }
   function clockView() {
-    const w = clockWords[ui.push < 0.1 ? 'rest' : 'going'], g = gammaOf(ui.push)
+    const w = clockWords[ui.push < 0.1 ? 'rest' : 'going'], g = gammaOf(ui.push), ticks = english ? '' : '下'
     return (
       <>
-        <WorldTitle title={tx(w.title)} text={tx(w.text)}><Facts items={[[tx('船上响'), '1', tx('下')], [tx('路边响'), g < 1.0005 ? '1' : g < 10 ? g.toFixed(2) : g.toFixed(1), tx('下')]]} />{ui.push > 0.1 && <Action primary icon={RocketLaunch} onClick={() => enter('far')}>{tx('那就去远方')}</Action>}<Action icon={Info} onClick={() => setMore(true)}>{tx('谁的钟慢')}</Action></WorldTitle>
+        <WorldTitle title={tx(w.title)} text={tx(w.text)}><Facts items={[[tx('船上响'), '1', ticks], [tx('路边响'), g < 1.0005 ? '1' : g < 10 ? g.toFixed(2) : g.toFixed(1), ticks]]} />{ui.push > 0.1 && <Action primary icon={RocketLaunch} onClick={() => enter('far')}>{tx('那就去远方')}</Action>}<Action icon={Info} onClick={() => setMore(true)}>{tx('谁的钟慢')}</Action></WorldTitle>
         {mark('tick-ship', <>{tx('船上的钟')}<b data-value /></>, 'is-tick')}{mark('tick-mark', <>{tx('路边的钟')}<b data-value /></>, 'is-tick')}
         {throttle()}
       </>

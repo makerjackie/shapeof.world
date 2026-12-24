@@ -29,7 +29,7 @@ void main() { vUv = uv; vM = uHalf.zw + position.xy * uHalf.xy; vec2 p = positio
 #endif
 }`
 const bodyFragment = (kind: 'ship' | 'mark') => /* glsl */`
-uniform sampler2D uFront, uSky, uOwn; uniform vec3 uAhead, uAround, uSelf; uniform float uGlare; varying vec2 vUv, vM;
+uniform sampler2D uFront, uSky, uOwn; uniform vec3 uAhead, uAround, uSelf; uniform float uFade; varying vec2 vUv, vM;
 #ifdef MANY
 varying float vLit;
 #endif
@@ -39,7 +39,7 @@ void main() {
   lit = vLit;
 #endif
   vec3 c = a * a * ${f(sides[`${kind}-front`])} * uAhead + s.rgb * s.rgb * ${f(sides[`${kind}-sky`])} * (uAround + lit * vec3(.75, .9, 1.2)) + o * o * ${f(sides[`${kind}-own`])} * uSelf;
-  gl_FragColor = vec4(c * s.a, s.a);
+  gl_FragColor = vec4(c, 1.) * s.a * uFade;
 }`
 /** Shared by everything that glows. */
 const adding = { transparent: true, depthTest: false, depthWrite: false, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneFactor } as const
@@ -79,7 +79,7 @@ void main() {
   gl_FragColor = vec4(c * uPower * smoothstep(12., 8.5, abs(vM.y)) * smoothstep(8., 2., abs(vM.x)), 1.);
 }`
 
-const MANY = 320
+const MANY = 420
 type Quad = { mesh: T.Mesh; u: Record<string, T.IUniform> }
 /** Everything in one strip: a ship, a row of road marks, light. */
 export class Scene {
@@ -99,7 +99,7 @@ export class Scene {
       const u = { uAt: { value: new T.Vector4() }, uHalf: { value: new T.Vector4(1, 1, 0, 0) }, ...uniforms }, m = new T.ShaderMaterial({ uniforms: u, vertexShader: quadVertex, fragmentShader, defines: row ? { MANY: 1 } : {}, ...(glow ? adding : { transparent: true, depthTest: false, depthWrite: false, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor }) })
       const mesh = new T.Mesh(row ? many : plane, m); mesh.frustumCulled = false; mesh.renderOrder = order + z; this.group.add(mesh); return { mesh, u }
     }
-    const paint = (kind: 'ship' | 'mark') => ({ uFront: textures[`${kind}Front`], uSky: textures[`${kind}Sky`], uOwn: textures[`${kind}Own`], uAhead: { value: new T.Vector3() }, uAround: { value: new T.Vector3() }, uSelf: { value: new T.Vector3(1, 1, 1) } })
+    const paint = (kind: 'ship' | 'mark') => ({ uFront: textures[`${kind}Front`], uSky: textures[`${kind}Sky`], uOwn: textures[`${kind}Own`], uAhead: { value: new T.Vector3() }, uAround: { value: new T.Vector3() }, uSelf: { value: new T.Vector3(1, 1, 1) }, uFade: { value: 1 } })
     this.marks = make(bodyFragment('mark'), paint('mark'), false, true, 1); this.bounce = make(bounceFragment, { uRun: { value: new T.Vector4() }, uPower: { value: 1 }, uPixel: { value: 1 } }, true, true, 2)
     this.flash = make(flashFragment, { uFlash: { value: new T.Vector2() }, uPower: { value: 1 } }, true, false, 4); this.zigzag = make(zigzagFragment, { uRun: { value: new T.Vector4() }, uPower: { value: 1 }, uPixel: { value: 1 } }, true, false, 5); this.ship = make(bodyFragment('ship'), paint('ship'), false, false, 3)
   }
@@ -115,7 +115,8 @@ export class Scene {
   putMarks(lane: Lane, first: number, gap: number, gamma: number, from: number, to: number, lit: (x: number) => number, y = 0, size = 1) {
     const list = this.spots.array as Float32Array; let n = 0
     for (let k = Math.ceil((from - first) / gap); n < MANY; k++) { const x = first + k * gap; if (x > to) break; list[n * 2] = x * lane.scale / this.wide * 2; list[n * 2 + 1] = lit(x); n++ }
-    this.spots.needsUpdate = true; (this.marks.mesh.geometry as T.InstancedBufferGeometry).instanceCount = n
+    // Marks rushing past closer than a few pixels apart run together and are left out.
+    this.marks.u.uFade.value = Math.min(1, Math.max(0, (gap * lane.scale - 3.5) / 7)); this.spots.needsUpdate = true; (this.marks.mesh.geometry as T.InstancedBufferGeometry).instanceCount = n
     this.at(this.marks, lane, 0, y, Math.max(HALF.mark[0] / gamma, 0.8 / lane.scale) * size, HALF.mark[1] * size); this.at(this.bounce, lane, 0, y, 8 * size, 12 * size, [8, 12, 0, 0])
   }
   /** A flash that has gone `far` metres from x. */
