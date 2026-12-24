@@ -124,13 +124,18 @@ export class Theatre {
     this.onTick(delta); this.seconds += delta; this.stage.fade = Math.min(1, this.stage.fade + (this.ready ? delta * 1.6 : 0)); this.paint(delta)
   }
 
+  /** With the words and buttons hidden there is nothing to make room for: the picture moves to the middle and fills the page. */
+  private aim(): View {
+    const v = this.goal(); if (!this.host.closest('[data-overlays-hidden="true"]')) return v; const { mode, opening } = this.live
+    v.sx = 0; v.sy = mode === 'open' ? 0 : v.sy * 0.4; if (mode === 'open') v.reach *= this.narrow ? (opening ? 0.80 : 0.94) : 0.86; return v
+  }
   /** Where the eye and the phone belong right now. */
   private goal(): View {
     const { live: l, narrow, short } = this, h = l.hand, A = this.wide / this.tall, fit = (half: number) => half / A
     if (l.mode === 'open') {
       const beside = l.opening && !narrow, card = !!l.part && !narrow && !l.opening // the card stands on the right, so the phone steps aside
       return narrow ? { x: 0, y: 24, z: 0, yaw: 0, pitch: 0.12, reach: Math.max(17, mix(fit(6.4), fit(9.6), l.apart)) * (l.opening ? 1.2 : 1) / h.zoom, sx: 0, sy: l.opening ? 0.155 : 0.045, rx: 0, ry: 24, rz: 0, ryaw: mix(0.42, 0.66, l.apart) + h.yaw, rpitch: mix(-0.10, -0.98, l.apart) + h.pitch, book: 0 }
-        : { x: 0, y: 24, z: 0, yaw: 0, pitch: 0.012, reach: (short ? 12.6 : card ? 13.2 : 12) / h.zoom, sx: beside ? 0.165 : card ? -0.01 : 0.10, sy: beside ? 0 : card ? -0.045 : -0.03, rx: 0, ry: 24, rz: 0, ryaw: mix(0.42, 0.80, l.apart) + h.yaw, rpitch: 0.10 + h.pitch, book: 0 }
+        : { x: 0, y: 24, z: 0, yaw: 0, pitch: 0.012, reach: (short ? 12.6 : card ? 13.2 : beside ? 12.5 : 12) / h.zoom, sx: beside ? 0.165 : card ? -0.01 : 0.10, sy: beside ? 0 : card ? -0.045 : -0.03, rx: 0, ry: 24, rz: 0, ryaw: mix(0.42, 0.80, l.apart) + h.yaw, rpitch: 0.10 + h.pitch, book: 0 }
     }
     if (l.mode === 'pull') {
       const single = l.pull === 'in' || l.pull === 'ir' || l.pull === 'k', yaw = single ? 0.16 : 0.10
@@ -139,9 +144,9 @@ export class Theatre {
     }
     if (l.mode === 'weigh') {
       const { stops, half } = this.bench, n = HEAPS.length, f = clamp(l.walk) * n, i = Math.floor(f), k = ease((f - i - 0.22) / 0.56), last = n
-      const at = (j: number): [number, number, number, number, number] => { if (j <= 0 || !stops.length) return [0, 0.4, narrow ? 1.6 : 0.9, (narrow ? Math.max(half.y * 1.24, fit(half.x * 1.16)) : Math.max(half.y * 1.02, fit(half.x * 1.36))), narrow ? 0.86 : 0.70]; const s = stops[Math.min(j, last) - 1], end = j >= last; return [s.at.x + (end ? 0.07 : 0), s.tall * 0.35, s.at.z + (end ? -0.03 : 0), end ? (narrow ? fit(0.72) : 0.62) : Math.max(narrow ? fit(s.reach * 1.5) : s.reach * 1.75, 0.42), end ? 0.5 : 0.44] }
+      const at = (j: number): [number, number, number, number, number] => { if (j <= 0 || !stops.length) return [0, 0.4, narrow ? 1.6 : 0.9, (narrow ? Math.max(half.y * 1.36, fit(half.x * 1.16)) : Math.max(half.y * 1.02, fit(half.x * 1.36))), narrow ? 0.86 : 0.70]; const s = stops[Math.min(j, last) - 1], end = j >= last; return [s.at.x + (end ? 0.07 : 0), s.tall * 0.35, s.at.z + (end ? -0.03 : 0), end ? (narrow ? fit(0.72) : 0.62) : Math.max(narrow ? fit(s.reach * 1.5) : s.reach * 1.75, 0.42), end ? 0.5 : 0.44] }
       const a = at(i), b = at(Math.min(last, i + 1)), reach = Math.exp(mix(Math.log(a[3]), Math.log(b[3]), k)) / h.zoom; this.stop = Math.round(f)
-      return { x: SLAB.x + mix(a[0], b[0], k), y: SLAB.y + mix(a[1], b[1], k), z: SLAB.z + mix(a[2], b[2], k), yaw: h.yaw * 0.6 + (narrow ? 0 : -0.12), pitch: clamp(mix(a[4], b[4], k) + h.pitch * 0.6, 0.12, 1.3), reach, sx: narrow ? 0 : 0.13, sy: narrow ? 0.075 : -0.02, rx: SLAB.x + (narrow ? 0 : half.x - 5.2), ry: SLAB.y + 0.42, rz: SLAB.z + (narrow ? -half.y - 40 : -1), ryaw: -0.10, rpitch: -Math.PI / 2, book: 0 }
+      return { x: SLAB.x + mix(a[0], b[0], k), y: SLAB.y + mix(a[1], b[1], k), z: SLAB.z + mix(a[2], b[2], k), yaw: h.yaw * 0.6 + (narrow ? 0 : -0.12), pitch: clamp(mix(a[4], b[4], k) + h.pitch * 0.6, 0.12, 1.3), reach, sx: narrow ? 0 : 0.13, sy: narrow ? mix(0.025, 0.075, clamp(l.walk * n)) : -0.02, rx: SLAB.x + (narrow ? 0 : half.x - 5.2), ry: SLAB.y + 0.42, rz: SLAB.z + (narrow ? -half.y - 70 : -1), ryaw: -0.10, rpitch: -Math.PI / 2, book: 0 }
     }
     const phone = { rx: narrow ? 17 : 25, ry: 7.42, rz: -26, ryaw: -0.18, rpitch: -0.16, book: 0 }, turn = h.yaw * 0.6, tip = (p: number) => clamp(p + h.pitch * 0.6, 0.02, 1.3)
     if (l.rock === 'one') return { ...phone, x: narrow ? 2 : 2, y: 13, z: -62, yaw: turn - 0.10, pitch: tip(0.11), reach: (narrow ? fit(41) : 34) / h.zoom, sx: narrow ? 0 : 0.10, sy: narrow ? 0.10 : 0.05 }
@@ -159,7 +164,7 @@ export class Theatre {
   private paint(delta: number) {
     const { live: l, camera: c, quarry: q, stage, narrow } = this, gl = stage.gl; this.screen.step(l.still ? 0 : delta); if (!this.ready) return
     if (l.mode === 'weigh') this.bench.lay(narrow)
-    const key = `${l.mode}`, goal = this.goal(); if (key !== this.key) { if (this.key && (key === 'weigh' || this.key === 'weigh' || l.still)) { stage.cut(); this.v = undefined } this.key = key; this.moved = 0; if (l.mode !== 'pull') this.faults?.rest() }
+    const key = `${l.mode}`, goal = this.aim(); if (key !== this.key) { if (this.key && (key === 'weigh' || this.key === 'weigh' || l.still)) { stage.cut(); this.v = undefined } this.key = key; this.moved = 0; if (l.mode !== 'pull') this.faults?.rest() }
     stage.keep = Math.max(0, stage.keep - delta / 0.6); this.moved += delta
     // The eye follows softly: it starts slowly, then settles.
     const v = this.v ??= { ...goal }, rate = l.still ? 1 : 1 - Math.exp(-delta * (l.mode === 'weigh' ? 7 : 3.4) * Math.min(1, 0.12 + this.moved * 1.3)); for (const k of Object.keys(goal) as (keyof View)[]) v[k] = k === 'reach' ? Math.exp(mix(Math.log(v[k]), Math.log(goal[k]), rate)) : mix(v[k], goal[k], rate)
@@ -199,6 +204,7 @@ export class Theatre {
       const on = l.opening && narrow ? 0 : ease((this.now - 0.55) / 0.35), ties = TIES.map(t => { const [x, y] = this.spot(this.phone.parts[t.part].mesh.localToWorld(w.set(...t.at))); return { ...t, x, y, to: 0 } }), step = narrow ? 47 : this.short ? 40 : 50
       for (const group of narrow ? [ties.filter(t => t.left), ties.filter(t => !t.left)] : [ties.filter(t => t.low), ties.filter(t => !t.low)]) {
         const along = narrow ? 'y' : 'x'; group.sort((a, b) => a[along] - b[along]); group.forEach(t => { t.to = t[along] }); for (let n = 0; n < 24; n++) for (let i = 1; i < group.length; i++) { const over = step - (group[i].to - group[i - 1].to); if (over > 0) { group[i].to += over / 2; group[i - 1].to -= over / 2 } }
+        if (narrow) { const down = Math.max(0, 226 - group[0].to); if (!group[0].left) for (const t of group) t.to += down }
         const edge = narrow ? (group[0].left ? 30 : wide - 30) : group[0].low ? Math.min(tall - 178, Math.max(...group.map(t => t.y)) + 44) : Math.max(92, Math.min(...group.map(t => t.y)) - 46); for (const t of group) this.put(`tile-${t.id}`, narrow ? edge : t.to, narrow ? t.to : edge, on, [t.x, t.y])
       }
     } else if (l.mode === 'pull' && this.faults) { const [x, y] = this.spot(this.phone.group.localToWorld(w.copy(this.faults.lumpAt))); this.put('lump', x, y, ease((this.faults.out - 0.7) / 0.25)) }

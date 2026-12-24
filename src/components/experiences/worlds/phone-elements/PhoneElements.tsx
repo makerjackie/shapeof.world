@@ -112,7 +112,7 @@ export function PhoneElements({ controls }: { controls: ExperienceControls }) {
           {ui.gone ? <Action icon={ArrowUUpLeft} onClick={() => { auto.current = 0; change({ gone: false }) }}>{tx('放回去')}</Action> : <Action primary icon={HandGrabbing} onClick={() => { auto.current = 0; change({ gone: true }) }}>{english ? `Take out the ${tx(p.name).toLowerCase()}` : `抽走${p.name}`}</Action>}
           {ui.gone && <Action primary icon={ArrowRight} onClick={() => take(next)}>{english ? `Next: ${tx(pulls[next].name).toLowerCase()}` : `下一种：${pulls[next].name}`}</Action>}
         </WorldTitle>
-        {mark('lump', <><b>{p.symbol}</b><span>{tx(p.name)}<small>{p.much ? <>{tx(p.much)}<br />{tx('按真实大小画')}</> : tx('只有极少一点')}</small></span></>, 'is-lump')}
+        {mark('lump', <><b>{p.symbol}</b><span>{tx(p.name)}<small>{p.much ? <>{tx(p.much)}<br />{tx('按真实大小画')}</> : tx(p.where ?? '')}</small></span></>, 'is-lump')}
       </>
     )
   }
@@ -139,7 +139,7 @@ export function PhoneElements({ controls }: { controls: ExperienceControls }) {
           {ui.rock === 'sort' && <Action primary icon={ArrowRight} onClick={() => change({ rock: 'old', hand: still() })}>{tx('有没有省事的办法')}</Action>}
         </WorldTitle>
         {oreKg.map((kg, i) => mark(`ore-${i}`, <>{names[i] ? tx(names[i]) : tx('其他')}<b>{Math.round(kg)}<small>{tx('公斤')}</small></b></>, `is-ore${i ? '' : ' is-now'}`))}
-        {mark('old-ore', <>{tx('金矿石')}<b>330<small>{tx('公斤')}</small></b></>, 'is-ore')}{mark('old-phones', <>{tx('旧手机')}<b>159<small>{tx('部')}</small></b></>, 'is-ore is-now')}
+        {mark('old-ore', <>{tx('金矿石')}<b>330<small>{tx('公斤')}</small></b></>, 'is-ore')}{mark('old-phones', <>{tx('旧手机')}<b>159{!english && <small>部</small>}</b></>, 'is-ore is-now')}
       </>
     )
   }
