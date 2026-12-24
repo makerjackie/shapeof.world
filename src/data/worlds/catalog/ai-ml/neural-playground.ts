@@ -29,15 +29,11 @@ export default {
     },
     primaryCategoryId: 'ai-learning',
     provenance: { origin: 'ai-prototype', initialModel: 'kimi-k3' },
-    runtime: 'diagram-2d',
-    difficulty: 'advanced',
+    runtime: 'scene-3d',
+    difficulty: 'intro',
     lane: 'structure',
     renderer: 'neural-playground',
-    experiencePolicy: {
-      entryMode: 'guided',
-      guideStyle: 'story',
-      shellMode: 'standard',
-    },
+    experiencePolicy: { entryMode: 'direct', shellMode: 'minimal' },
     duration: 600,
     evidence: 'modeled',
     accent: '#4dabf7',
@@ -46,8 +42,6 @@ export default {
       {label: 'TensorFlow Playground 灵感', labelEn: 'TensorFlow Playground inspiration', url: 'https://playground.tensorflow.org'}
     ],
     presentation: 'full-bleed',
-    hasEmbeddedGuide: true,
-    onboardingVersion: 1,
     transferBudgetMb: 1,
-    fallback: 'text',
+    fallback: 'poster',
   } satisfies WorldExperience
