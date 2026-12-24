@@ -1523,8 +1523,37 @@
     "posterPosition": "50% 50%"
   },
   {
-    "id": "fourth-dimension",
+    "id": "eye",
     "index": "53",
+    "poster": "/assets/posters/eye.webp",
+    "posterMobile": "/assets/posters/mobile/eye.webp",
+    "posterDesktop": "/assets/posters/desktop/eye.webp",
+    "title": "近视，是眼睛哪里变了？",
+    "posterTitle": "近视，是眼睛哪里变了？",
+    "posterHook": "钻进瞳孔，看见倒着的世界，再把眼球拉长一毫米。",
+    "question": "近视的人看远处，为什么是糊的？",
+    "topicLabel": "眼睛",
+    "translations": {
+      "en": {
+        "title": "What makes an eye nearsighted?",
+        "posterTitle": "What makes an eye nearsighted?",
+        "posterHook": "Dive through the pupil, see the world upside down, then stretch the eye by a millimetre.",
+        "question": "Why is everything far away blurred when you are nearsighted?",
+        "topicLabel": "The eye"
+      }
+    },
+    "primaryCategoryId": "life-body",
+    "renderer": "eye",
+    "runtime": "scene-3d",
+    "difficulty": "intro",
+    "duration": 300,
+    "evidence": "modeled",
+    "accent": "#ffb45e",
+    "posterPosition": "50% 50%"
+  },
+  {
+    "id": "fourth-dimension",
+    "index": "54",
     "poster": "/assets/posters/fourth-dimension.webp",
     "posterMobile": "/assets/posters/mobile/fourth-dimension.webp",
     "posterDesktop": "/assets/posters/desktop/fourth-dimension.webp",
@@ -1553,7 +1582,7 @@
   },
   {
     "id": "immune-battle",
-    "index": "54",
+    "index": "55",
     "poster": "/assets/posters/immune-battle.webp",
     "posterMobile": "/assets/posters/mobile/immune-battle.webp",
     "posterDesktop": "/assets/posters/desktop/immune-battle.webp",

@@ -2,7 +2,7 @@ import type { WorldExperience } from '../../types'
 
 export default {
   id: 'eye',
-  publication: 'making',
+  publication: 'public',
   title: '近视，是眼睛哪里变了？',
   poster: '/assets/posters/eye.webp',
   posterMobile: '/assets/posters/mobile/eye.webp',
