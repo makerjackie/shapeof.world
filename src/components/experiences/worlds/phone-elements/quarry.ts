@@ -6,12 +6,13 @@ import { skyGlsl, SUN } from './light'
 const ORE: [string, string, string][] = [['#8f7f6b', '#5d4a38', '#ffc24a'], ['#4a4650', '#2b2a33', '#8ea0c8'], ['#5f7a63', '#6a4a35', '#3fc99a'], ['#a79c98', '#7f6f78', '#f4e8ff'], ['#54402f', '#33271f', '#c9a27a'], ['#6f7072', '#46484c', '#eef4ff'], ['#7a5340', '#4b342b', '#d8b48a']]
 export type RockTable = { names: string[]; at: number[]; reach: number[]; count: number; shapes: number[][]; half: number[] }
 
-const surface = /* glsl */`
-uniform sampler2D uRock; uniform sampler2D uDepth; uniform mat4 uFromSun; uniform vec2 uDepthStep; uniform float uShadow;
+/** Rock skin, bumps, sun shadows and haze. Needs skyGlsl before it. */
+export const surface = /* glsl */`
+uniform sampler2D uRock; uniform sampler2D uDepth; uniform mat4 uFromSun; uniform vec2 uDepthStep; uniform float uShadow, uReach;
 vec3 skin(vec3 p, vec3 n) { vec3 w = abs(n); w *= w; w *= w; w /= w.x + w.y + w.z; return texture2D(uRock, p.yz).rgb * w.x + texture2D(uRock, p.zx).rgb * w.y + texture2D(uRock, p.xy).rgb * w.z; }
 vec3 bump(vec3 p, vec3 n, float h) { vec3 dx = dFdx(p), dy = dFdy(p), a = cross(dy, n), b = cross(n, dx); float d = dot(dx, a); return normalize(abs(d) * n - sign(d) * (dFdx(h) * a + dFdy(h) * b) + 1e-9 * n); }
 float grainAt(vec2 p) { return fract(52.9829 * fract(dot(p, vec2(.06711, .00584)))); }
-float sunny(vec3 p, vec3 n) { vec4 q = uFromSun * vec4(p + n * .35, 1.); vec3 s = q.xyz * .5 + .5; vec2 far = abs(q.xy); if (max(far.x, far.y) > .98 || uShadow <= 0.) return 1.; float a = grainAt(gl_FragCoord.xy) * 6.283, lit = 0.; mat2 m = mat2(cos(a), sin(a), -sin(a), cos(a));
+float sunny(vec3 p, vec3 n) { vec4 q = uFromSun * vec4(p + n * .0058 * uReach, 1.); vec3 s = q.xyz * .5 + .5; vec2 far = abs(q.xy); if (max(far.x, far.y) > .98 || uShadow <= 0.) return 1.; float a = grainAt(gl_FragCoord.xy) * 6.283, lit = 0.; mat2 m = mat2(cos(a), sin(a), -sin(a), cos(a));
   for (int i = 0; i < 6; i++) { float t = float(i) * 2.4, r = sqrt(float(i) + .4) * .75; lit += step(s.z - .0012, texture2D(uDepth, s.xy + m * vec2(cos(t), sin(t)) * r * uDepthStep).r); } return mix(1., lit / 6., uShadow); }
 /** What the sky and the ground give to a face that looks towards n. */
 vec3 around(vec3 n) { float w = .5 + .5 * dot(n, normalize(vec3(SUN.x, 0., SUN.z))); vec3 side = mix(vec3(.25, .29, .39), vec3(1.05, .62, .38), w * w * w); return n.y > 0. ? mix(side, vec3(.30, .37, .54), n.y) : mix(side, vec3(.17, .115, .08), -n.y); }
@@ -77,7 +78,7 @@ function terraces(around: number) {
   for (let i = 0; i <= around; i++) {
     const u = i / around, a = u * Math.PI * 2, tall = 0.55 + 0.75 * wave(u * 7, 1, 7) ** 1.5; let r = 19000 + wave(u * 9, 2, 9) * 7000, y = -40; P.push(Math.sin(a) * r, y, -Math.cos(a) * r); B.push(0)
     for (let k = 0; k < steps; k++) {
-      const rough = (wave(u * 60, 3 + k, 60) - 0.5) * 700 + (wave(u * 210, 20 + k, 210) - 0.5) * 160, up = 520 * tall * (0.75 + 0.5 * wave(u * 11, 40 + k, 11)), out = 330 + rough; r += Math.max(60, out); y += up; P.push(Math.sin(a) * r, y + (wave(u * 160, 60 + k, 160) - 0.5) * 60, -Math.cos(a) * r); B.push(k + 0.5)
+      const rough = (wave(u * 60, 3 + k, 60) - 0.5) * 700 + (wave(u * 210, 20 + k, 210) - 0.5) * 160, up = 330 * tall * (0.75 + 0.5 * wave(u * 11, 40 + k, 11)), out = 330 + rough; r += Math.max(60, out); y += up; P.push(Math.sin(a) * r, y + (wave(u * 160, 60 + k, 160) - 0.5) * 60, -Math.cos(a) * r); B.push(k + 0.5)
       r += 900 + wave(u * 13, 80 + k, 13) * 900 - rough * 0.8; P.push(Math.sin(a) * r, y + 30, -Math.cos(a) * r); B.push(k + 1)
     }
     P.push(Math.sin(a) * (r + 9000), y - 2500, -Math.cos(a) * (r + 9000)); B.push(steps)
@@ -90,7 +91,7 @@ export class Quarry {
   readonly group = new T.Group()
   readonly heap = new T.Group()
   table?: RockTable
-  readonly set = { uRock: { value: null as T.Texture | null }, uOne: { value: null as T.Texture | null }, uRow: { value: null as T.Texture | null }, uDepth: { value: null as T.Texture | null }, uFromSun: { value: new T.Matrix4() }, uDepthStep: { value: new T.Vector2() }, uShadow: { value: 1 }, uSort: { value: 0 }, uName: { value: 0 }, uLit: { value: 0 }, uBig: { value: 10 }, uHeap: { value: new T.Vector3() }, uHalf: { value: new T.Vector2(6.4, 13) }, uOre: { value: ORE.flat().map(c => new T.Color(c)) } }
+  readonly set = { uRock: { value: null as T.Texture | null }, uOne: { value: null as T.Texture | null }, uRow: { value: null as T.Texture | null }, uDepth: { value: null as T.Texture | null }, uFromSun: { value: new T.Matrix4() }, uDepthStep: { value: new T.Vector2() }, uShadow: { value: 1 }, uReach: { value: 60 }, uSort: { value: 0 }, uName: { value: 0 }, uLit: { value: 0 }, uBig: { value: 10 }, uHeap: { value: new T.Vector3() }, uHalf: { value: new T.Vector2(6.4, 13) }, uOre: { value: ORE.flat().map(c => new T.Color(c)) } }
   /** The slab of the phone, for its shadow only. */
   readonly block = new T.Mesh(new T.BoxGeometry(7.2, 15, 0.8))
   private stones = new T.ShaderMaterial({ vertexShader: stoneVertex, fragmentShader: stoneFragment, uniforms: this.set })
@@ -126,11 +127,13 @@ export class Quarry {
     }
     this.block.material = this.plain; this.shadeScene.add(this.block)
   }
-  /** Looks at the stones from the sun and keeps how far each lit spot is. Only when something moved. */
-  shadows(gl: T.WebGLRenderer, middle: T.Vector3, reach: number, key: string) {
-    this.set.uHeap.value.copy(this.heap.position); if (key === this.was || !this.meshes.length) return; this.was = key
-    const c = this.shadeCamera; c.left = c.bottom = -reach; c.right = c.top = reach; c.near = 10; c.far = 900; c.position.copy(middle).addScaledVector(SUN, 450); c.lookAt(middle); c.updateProjectionMatrix(); c.updateMatrixWorld(); this.set.uFromSun.value.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse)
-    for (const m of this.meshes) m.material = this.stonesDark; this.shadeScene.add(this.heap); gl.setRenderTarget(this.shade); gl.clear(); gl.render(this.shadeScene, c); this.group.add(this.heap); for (const m of this.meshes) m.material = this.stones
+  /** Looks from the sun and keeps how far each lit spot is. Only when something moved. `more` also casts shadows. */
+  shadows(gl: T.WebGLRenderer, middle: T.Vector3, reach: number, key: string, more: readonly T.Object3D[] = []) {
+    this.set.uHeap.value.copy(this.heap.position); if (key === this.was || !this.meshes.length) return; this.was = key; this.set.uReach.value = reach
+    const c = this.shadeCamera; c.left = c.bottom = -reach; c.right = c.top = reach; c.near = reach / 6; c.far = reach * 15; c.position.copy(middle).addScaledVector(SUN, reach * 7.5); c.lookAt(middle); c.updateProjectionMatrix(); c.updateMatrixWorld(); this.set.uFromSun.value.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse)
+    const homes = more.map(o => o.parent), worn: [T.Mesh, T.Material | T.Material[]][] = []; for (const o of more) { o.updateWorldMatrix(true, true); o.traverse(m => { if ((m as T.Mesh).isMesh) { worn.push([m as T.Mesh, (m as T.Mesh).material]); (m as T.Mesh).material = this.plain } }) }
+    for (const m of this.meshes) m.material = this.stonesDark; this.shadeScene.add(this.heap); const holds = more.map(o => { const h = new T.Group(); if (o.parent) { h.matrix.copy(o.parent.matrixWorld); h.matrixAutoUpdate = false } h.add(o); this.shadeScene.add(h); return h })
+    gl.setRenderTarget(this.shade); gl.clear(); gl.render(this.shadeScene, c); this.group.add(this.heap); more.forEach((o, i) => { homes[i]?.add(o); this.shadeScene.remove(holds[i]) }); for (const m of this.meshes) m.material = this.stones; for (const [m, was] of worn) m.material = was
   }
   dispose() { this.group.traverse(o => { const m = o as T.Mesh; m.geometry?.dispose(); (m.material as T.Material | undefined)?.dispose() }); this.block.geometry.dispose(); this.plain.dispose(); this.stonesDark.dispose(); this.shade.depthTexture?.dispose(); this.shade.dispose(); for (const k of ['uRock', 'uOne', 'uRow'] as const) this.set[k].value?.dispose() }
 }

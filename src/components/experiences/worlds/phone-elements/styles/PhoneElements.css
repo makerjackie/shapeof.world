@@ -1,1 +1,49 @@
-.pe-stage { position: absolute; inset: 0; } .pe-stage canvas { width: 100%; height: 100%; }
+/* Only what the shared controls do not already do. */
+.pe-stage { position: absolute; inset: 0; background: #0a0d14; }
+.pe-stage canvas { width: 100%; height: 100%; cursor: grab; }
+.pe-stage canvas:active { cursor: grabbing; }
+.pe-stage[data-draw] canvas { cursor: crosshair; }
+.wk .pe-broken { position: absolute; left: 50%; top: 50%; z-index: 2; max-width: 80cqw; transform: translate(-50%, -50%); }
+.wk:has(.pe-stage) .wk-title { text-shadow: 0 1px 3px #05060aa8, 0 0 22px #05060ab8; }
+.wk:has(.pe-stage) .wk-title:not(.is-opening)::before { content: ''; position: absolute; inset: -46px -64px -44px -60px; z-index: -1; background: radial-gradient(closest-side, rgba(7, 7, 11, .56), rgba(7, 7, 11, .34) 58%, transparent); }
+.wk:has(.pe-stage) .wk-title.is-opening p { max-width: 420px; }
+.wk:has(.pe-stage) .wk-explain section { margin-top: 16px; }
+
+.wk .pe-big { width: 100%; font-size: 38px; font-weight: 620; line-height: 1.2; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.pe-big small { margin-right: 8px; color: var(--wk-soft); font-size: 14px; font-weight: 450; letter-spacing: 0; }
+
+/* Names the picture moves around. */
+.pe-mark { position: absolute; left: 0; top: 0; z-index: 2; visibility: hidden; pointer-events: none; color: #fff7ec; font-size: 13px; line-height: 18px; white-space: nowrap; text-shadow: 0 0 3px #0a0806, 0 0 9px #0a0806; font-variant-numeric: tabular-nums; }
+.experience-page[data-overlays-hidden='true'] .pe-mark { display: none; }
+.pe-mark.is-tile i { position: absolute; left: 0; top: 0; height: 1px; background: linear-gradient(90deg, #ffffffc4, #ffffff38); transform-origin: 0 0; }
+.pe-mark.is-tile i::after { content: ''; position: absolute; right: -2px; top: -2px; width: 5px; height: 5px; border-radius: 50%; background: #fff; }
+.wk .pe-tile { position: absolute; left: -20px; top: -21px; display: block; width: 40px; height: 42px; border: 1px solid #ffffff5c; border-radius: 6px; background: #14161cd6; color: #fff; text-align: left; text-shadow: none; pointer-events: auto; }
+.pe-mark[style*='hidden'] .pe-tile { pointer-events: none; }
+.pe-tile small { position: absolute; left: 5px; top: 3px; color: #ffffffa8; font-size: 9px; font-weight: 500; line-height: 10px; }
+.pe-tile b { position: absolute; left: 5px; bottom: 3px; font-size: 19px; font-weight: 640; line-height: 21px; letter-spacing: -.02em; }
+.wk .pe-tile:is(:hover, [aria-pressed='true']) { border-color: var(--wk-accent); background: #2a2212f0; color: var(--wk-accent); }
+.pe-mark.is-lump { display: flex; gap: 10px; align-items: center; margin: 26px 0 0 -22px; }
+.pe-mark.is-lump b { display: grid; place-items: center; width: 44px; height: 46px; border: 1px solid #ffffff80; border-radius: 7px; background: #14161cd9; font-size: 21px; font-weight: 640; text-shadow: none; }
+.pe-mark.is-lump small { display: block; color: #ffeedb; font-size: 12px; opacity: .85; }
+.pe-mark.is-lump span { font-size: 15px; font-weight: 580; }
+.pe-mark.is-heap { width: 120px; margin-left: -60px; text-align: center; color: #f3e6d6; }
+.pe-mark.is-heap.is-now { color: var(--wk-accent); font-weight: 620; }
+.pe-mark.is-ore { width: 120px; margin-left: -60px; text-align: center; font-size: 13px; }
+.pe-mark.is-ore b { display: block; margin-top: 1px; font-size: 24px; font-weight: 640; line-height: 26px; }
+.pe-mark.is-ore small { margin-left: 3px; font-size: 12px; font-weight: 450; }
+.pe-mark.is-ore.is-now b { color: var(--wk-accent); }
+
+@container (max-width: 720px) or (max-aspect-ratio: 9/10) {
+  .wk .pe-big { font-size: 28px; }
+  .wk .pe-tile { left: -18px; top: -19px; width: 36px; height: 38px; }
+  .pe-tile b { font-size: 17px; }
+  .pe-mark.is-heap { font-size: 12px; }
+  .pe-mark.is-ore b { font-size: 19px; }
+  .pe-mark.is-lump { margin: 0 0 0 20px; transform-origin: 0 0; }
+}
+@container (max-height: 510px) and (orientation: landscape) {
+  .wk .pe-big { font-size: 24px; }
+  .wk .pe-tile { left: -16px; top: -17px; width: 32px; height: 34px; }
+  .pe-tile b { font-size: 15px; line-height: 17px; }
+  .pe-tile small { font-size: 8px; }
+}

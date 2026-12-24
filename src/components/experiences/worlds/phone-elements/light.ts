@@ -14,6 +14,11 @@ vec3 airAt(vec3 d) {
   vec3 c = mix(low, mid, smoothstep(0., .16, h)); c = mix(c, top, smoothstep(.08, .55, h));
   return c + vec3(1.3, .62, .26) * pow(s, 7.) * .55 + vec3(2.4, 1.5, .8) * pow(s, 60.) + vec3(14., 9., 5.) * smoothstep(.9994, .9998, s);
 }
+/** The same sky with thin high clouds, lit from below; only the sky itself needs them. */
+vec3 skyAt(vec3 d) {
+  vec3 c = airAt(d); float h = max(d.y, .015); vec2 p = d.xz / (h + .10); mat2 m = mat2(.86, .5, -.5, .86); vec2 w = m * p * vec2(.34, 1.5); float n = noise2(w * 1.1 + noise2(w * .6) * 1.6) * .55 + noise2(m * w * 2.7) * .27 + noise2(w * 6.1) * .12 + noise2(m * w * 14.) * .06;
+  float veil = smoothstep(.42, .80, n) * smoothstep(.0, .10, d.y) * (1. - smoothstep(.45, .8, d.y)), s = max(dot(d, SUN), 0.); vec3 glow = mix(vec3(.62, .40, .42), vec3(1.9, .95, .48), pow(s, 2.)); return mix(c, glow, veil * mix(.38, .72, s));
+}
 `
 /** What metal sees: the evening, the ground, and two large soft lamps a photographer would bring. */
 export function surroundings(gl: T.WebGLRenderer) {
