@@ -1,4 +1,4 @@
-/* One live scene in the middle; the question on top; one card at the bottom walks the five beats. */
+/* One live scene in the middle; the question on top; one card at the bottom says what to do and what came of it. */
 .ca-world {
 	--ca-bg: #17110e;
 	--ca-ink: #f4eadb;
@@ -51,10 +51,6 @@
 	justify-items: center;
 	text-align: center;
 }
-/* The five-beat steps come from the shared shell; only the pill width differs. */
-.ca-world .beat-steps li {
-	padding: 2px 9px;
-}
 .ca-question h1 {
 	margin: 0;
 	font-family: var(--font-serif, 'Noto Serif SC'), 'Songti SC', serif;
@@ -98,37 +94,7 @@
 	margin: 0;
 	line-height: 1.6;
 }
-/* Shell pieces (guess card, hint, verdict, conclusion) where the cow looks different.
-   `.ca-world button` resets borders and backgrounds, so buttons restate theirs here. */
-.ca-world .beat-options {
-	grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-.ca-world .beat-option {
-	min-height: 48px;
-	padding: 10px 12px;
-	border: 1px solid var(--ca-line);
-	background: rgba(255, 255, 255, 0.05);
-	font-size: 16px;
-	font-weight: 600;
-	text-align: center;
-}
-.ca-world .beat-option:hover {
-	border-color: var(--ca-accent);
-}
-.ca-world .beat-skip {
-	display: inline-block;
-	min-height: 0;
-	padding: 4px 0;
-	color: var(--ca-muted);
-	font-size: 13px;
-}
-.ca-world .beat-result {
-	font-size: 13px;
-	line-height: normal;
-}
-.ca-world .beat-verdict {
-	letter-spacing: 0.04em;
-}
+/* `.ca-world button` resets borders and backgrounds, so the shared buttons restate theirs here. */
 .ca-big-line {
 	font-size: 18px;
 	font-weight: 700;
@@ -180,22 +146,30 @@
 	outline: none;
 }
 .ca-region-fill {
-	transition:
-		filter 0.18s,
-		opacity 0.18s;
+	fill-opacity: 0.55;
+	stroke: #ffe9d0;
+	stroke-width: 1.4;
+	stroke-linejoin: round;
+	transition: fill-opacity 0.18s;
 }
 .ca-region:hover .ca-region-fill {
-	filter: brightness(1.15);
+	fill-opacity: 0.8;
 }
 .ca-region.selected .ca-region-fill {
 	fill: var(--ca-accent);
+	fill-opacity: 0.88;
 }
 .ca-map-label text {
-	fill: var(--ca-ink);
+	fill: #fff8ee;
 	text-anchor: middle;
+	paint-order: stroke;
+	stroke: rgba(30, 14, 8, 0.55);
+	stroke-width: 3px;
+	stroke-linejoin: round;
 }
 .ca-map-label.selected text {
 	fill: #1d150f;
+	stroke: none;
 }
 .ca-map-label-outside text,
 .ca-map-label-outside.selected text {
@@ -265,13 +239,6 @@
 		padding: 14px;
 		gap: 8px;
 	}
-	.ca-world .beat-options {
-		grid-template-columns: 1fr;
-	}
-	.ca-world .beat-option {
-		min-height: 44px;
-		text-align: left;
-	}
 	.ca-cut {
 		grid-template-columns: 72px 1fr;
 	}
@@ -283,7 +250,10 @@
 		font-size: 20px;
 	}
 	.ca-region-name {
-		font-size: 21px;
+		font-size: 24px;
+	}
+	.ca-region-name[data-locale='en'] {
+		font-size: 22px;
 	}
 	.ca-region-number {
 		display: none;

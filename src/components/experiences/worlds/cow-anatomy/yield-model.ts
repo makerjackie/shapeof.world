@@ -30,19 +30,6 @@ export function yieldKg(live = LIVE_KG) {
 	return { offal, trim: live - offal - meat, meat };
 }
 
-export type Guess = 'most' | 'half' | 'less';
-export const guesses: ReadonlyArray<{ id: Guess; label: string }> = [
-	{ id: 'most', label: '八成以上' },
-	{ id: 'half', label: '六成左右' },
-	{ id: 'less', label: '不到一半' },
-];
-
-export function guessIsRight(guess: Guess, meatShare = yieldShares().meat) {
-	if (guess === 'most') return meatShare >= 0.75;
-	if (guess === 'half') return meatShare >= 0.5 && meatShare < 0.75;
-	return meatShare < 0.5;
-}
-
 /** Hotpot servings, using the Chaozhou standard's 100–125 g per dunk. */
 export function servings(kgLow: number, kgHigh: number) {
 	return { low: Math.floor((kgLow * 1000) / 125), high: Math.floor((kgHigh * 1000) / 100) };
@@ -55,8 +42,13 @@ export function seeded(index: number, seed: number) {
 
 export type Cell = { x: number; y: number };
 
+/** In front of the line from behind the ear to the throat, or below the hocks. */
+export const isHeadOrFoot = (c: Cell) => c.y > 455 || (c.y < 225 && c.x + (c.y - 101) * 0.44 < 230);
+/** The top of the animal in the photo, from the neck to the rump. */
+const backLine = (x: number) => 101 + Math.max(0, Math.min(1, (x - 230) / 310)) * 64;
+
 /**
- * Decide which block of the cow leaves in which cut. Head, feet, tail and the
+ * Decide which block of the cow leaves in which cut. Head, feet and the
  * belly (where the organs sit) go first; bone and fat are taken from the spine
  * and scattered through the body; what is left is meat.
  */
@@ -67,14 +59,14 @@ export function assignFates(cells: ReadonlyArray<Cell>, live = LIVE_KG): Array<F
 	const trimCount = Math.round((total * kg.trim) / live);
 	const fates: Array<Fate> = cells.map(() => 'meat');
 	const offalScore = (c: Cell, i: number) => {
-		if (c.x < 205 || c.x > 745 || c.y > 365) return 10 + seeded(i, 1);
-		const dx = (c.x - 470) / 150;
-		const dy = (c.y - 285) / 70;
+		if (isHeadOrFoot(c)) return 10 + seeded(i, 1);
+		const dx = (c.x - 512) / 150;
+		const dy = (c.y - 292) / 74;
 		return 4 - Math.hypot(dx, dy) + seeded(i, 2) * 0.4;
 	};
 	const order = cells.map((c, i) => i).sort((a, b) => offalScore(cells[b], b) - offalScore(cells[a], a));
 	order.slice(0, offalCount).forEach((i) => (fates[i] = 'offal'));
-	const trimScore = (c: Cell, i: number) => (c.y < 165 ? 0.6 : 0) + seeded(i, 3);
+	const trimScore = (c: Cell, i: number) => (c.y < backLine(c.x) + 26 ? 0.6 : 0) + seeded(i, 3);
 	const rest = order.slice(offalCount).sort((a, b) => trimScore(cells[b], b) - trimScore(cells[a], a));
 	rest.slice(0, trimCount).forEach((i) => (fates[i] = 'trim'));
 	return fates;

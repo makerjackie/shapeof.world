@@ -1,12 +1,9 @@
-import { LIVE_KG, PERSON_KG, guessIsRight, yieldKg, yieldShares, type Guess } from './yield-model';
+import { LIVE_KG, PERSON_KG, yieldKg, yieldShares } from './yield-model';
 
 type Locale = 'zh' | 'en';
 const kg = yieldKg();
 const meatPercent = Math.round(yieldShares().meat * 100);
 const people = Math.round(kg.meat / PERSON_KG);
-
-const guessEn: Record<Guess, string> = { most: 'more than 80%', half: 'about 60%', less: 'less than half' };
-const guessZh: Record<Guess, string> = { most: '八成以上', half: '六成左右', less: '不到一半' };
 
 /** Sentences that carry numbers. Static labels go through tx(). */
 export const copy = {
@@ -18,12 +15,6 @@ export const copy = {
 		l === 'zh'
 			? `第二刀：骨头、肥油、修下的边角和风干掉的水，${kg.trim} kg。`
 			: `Cut two: bone, fat, trimmings and water lost while it chills, ${kg.trim} kg.`,
-	verdict: (l: Locale, guess: Guess | null) => {
-		if (!guess) return '';
-		const right = guessIsRight(guess);
-		if (l === 'zh') return right ? `你猜「${guessZh[guess]}」，猜对了。` : `你猜「${guessZh[guess]}」，其实不到一半：约 ${meatPercent}%。`;
-		return right ? `You guessed ${guessEn[guess]}. Right.` : `You guessed ${guessEn[guess]}. It is actually less than half: about ${meatPercent}%.`;
-	},
 	result: (l: Locale) =>
 		l === 'zh'
 			? `${LIVE_KG} kg 的牛，最后只切出约 ${kg.meat} kg 肉，约 ${meatPercent}%。`
