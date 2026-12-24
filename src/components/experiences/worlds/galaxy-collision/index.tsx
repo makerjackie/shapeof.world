@@ -1,1 +1,1 @@
-export { GalaxyCollision, GalaxyCollision as worldRenderer } from './GalaxyCollision'
+export { GalaxyCollision as worldRenderer } from './GalaxyCollision'
