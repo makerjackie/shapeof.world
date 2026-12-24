@@ -56,7 +56,7 @@ export function Flight({ controls }: { controls: ExperienceControls }) {
     try { t = theatre.current = new Theatre(host.current!, live.current, handUrl) } catch (error) { console.error(error); setBroken(true); return }
     t.onTick = tick; t.onMove = change; t.onReady = () => { setSettled(true); if (live.current.view === 'over' && !live.current.behind && !arrived && !live.current.calm) t.opening = 0 }
     t.onAway = () => change({ view: 'over', behind: false, speed: 0, nose: false, turn: ahead() })
-    const put = (e: HTMLElement | null, at: [number, number] | null) => { if (!e) return; e.style.visibility = at ? 'visible' : 'hidden'; if (at) e.style.transform = `translate(${at[0].toFixed(1)}px, ${at[1].toFixed(1)}px)` }
+    const put = (e: HTMLElement | null, at: [number, number] | null) => { if (!e) return; e.style.visibility = at ? 'visible' : 'hidden'; if (at) e.style.transform = `translate(${at[0].toFixed(1)}px, ${Math.max(at[1], e.dataset.side === 'over' && window.innerHeight <= 510 ? 152 : 0).toFixed(1)}px)` }
     t.onTags = (over, under) => { put(overTag.current, over); put(underTag.current, under) }
     return () => { t.dispose(); theatre.current = null }
   }, [tick, change, arrived])

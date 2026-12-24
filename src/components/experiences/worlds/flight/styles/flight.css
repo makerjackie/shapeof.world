@@ -5,8 +5,9 @@
 .wk .fl-broken { position: absolute; left: 50%; top: 50%; z-index: 2; max-width: 80cqw; color: #16283f; transform: translate(-50%, -50%); }
 .wk:has(.fl-stage)::before { background: radial-gradient(ellipse 74cqw 92cqh at -8% 46%, rgba(20, 40, 72, .80), rgba(24, 44, 78, .52) 42%, transparent 74%), linear-gradient(180deg, rgba(16, 32, 60, .46), transparent 118px), linear-gradient(0deg, rgba(16, 32, 60, .58), transparent 26%); }
 .wk:has(.fl-stage:not([data-opening]))::before { background: radial-gradient(ellipse 58cqw 68cqh at -4% 14%, rgba(20, 40, 72, .84), rgba(24, 44, 78, .5) 48%, transparent 76%), linear-gradient(180deg, rgba(16, 32, 60, .40), transparent 118px), linear-gradient(0deg, rgba(16, 32, 60, .55), transparent 24%); }
-.wk:has(.fl-stage[data-view='hand'])::before { background: radial-gradient(ellipse 48cqw 64cqh at -3% 14%, rgba(20, 40, 72, .8), rgba(24, 44, 78, .46) 46%, transparent 76%), linear-gradient(180deg, rgba(16, 32, 60, .40), transparent 118px), linear-gradient(0deg, rgba(16, 32, 60, .45), transparent 20%); }
+.wk:has(.fl-stage[data-view='hand'])::before { background: radial-gradient(ellipse 53cqw 70cqh at -3% 16%, rgba(20, 40, 72, .84), rgba(24, 44, 78, .6) 48%, transparent 78%), linear-gradient(180deg, rgba(16, 32, 60, .40), transparent 118px), linear-gradient(0deg, rgba(16, 32, 60, .45), transparent 20%); }
 .wk:has(.fl-stage) :is(.wk-title, .wk-hint)::after { content: none; }
+.wk:has(.fl-stage) .wk-title { --wk-soft: #eef2f6eb; }
 .wk:has(.fl-stage) .wk-title.is-opening > p:not(.wk-kicker) { max-width: 25cqw; }
 .wk:has(.fl-stage) .wk-hint { color: #f3ede6; text-shadow: 0 1px 7px #10203ccc; }
 .wk:has(.fl-stage) .wk-transport > p { color: #eef1f4; text-shadow: 0 1px 7px #10203c; }
@@ -34,6 +35,7 @@
 }
 @container (max-height: 510px) and (orientation: landscape) {
   .wk:has(.fl-stage:not([data-opening]))::before { background: linear-gradient(90deg, rgba(20, 40, 72, .84), rgba(22, 42, 76, .62) 24%, transparent 42%), linear-gradient(180deg, rgba(16, 32, 60, .40), transparent 70px); }
+  .wk:has(.fl-stage) .wk-tabs { right: calc(20px + env(safe-area-inset-right)); left: auto; transform: none; }
   .wk:has(.fl-facts) .wk-title { max-width: 30cqw; }
   .wk:has(.fl-facts) .wk-actions { gap: 4px 12px; margin-top: 6px; }
   .fl-facts > div { display: flex; align-items: baseline; gap: 8px; }
