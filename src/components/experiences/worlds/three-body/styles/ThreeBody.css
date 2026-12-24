@@ -7,6 +7,11 @@
 .wk:has(.tb-stage)::before { background: linear-gradient(180deg, rgba(2, 6, 13, .42), transparent 104px), linear-gradient(0deg, rgba(1, 5, 10, .6), transparent 27%), radial-gradient(ellipse 52% 78% at 0 20%, rgba(2, 7, 15, .74), rgba(2, 7, 15, .64) 38%, rgba(2, 7, 15, .36) 66%, rgba(2, 7, 15, .1) 87%, transparent); }
 .wk:has(.tb-stage[data-opening])::before { background: linear-gradient(180deg, rgba(2, 6, 13, .42), transparent 104px), linear-gradient(90deg, rgba(2, 6, 13, .6), rgba(4, 9, 15, .3) 30%, transparent 56%), linear-gradient(0deg, rgba(1, 5, 10, .6), transparent 27%); }
 .wk:has(.tb-stage) .wk-title { text-shadow: 0 1px 3px #020911b0, 0 0 18px #020911c0; }
+/* In English the words of the opening title ran together on a wide screen. */
+@container (min-width: 721px) and (min-aspect-ratio: 9/10) {
+  .wk:has(.tb-stage) .is-opening h1:lang(en) { font-size: clamp(38px, 5cqw, 104px); letter-spacing: -.02em; word-spacing: .1em; }
+  .wk:has(.tb-stage) .is-opening > p:lang(en) { text-wrap: balance; }
+}
 
 .tb-facts { display: flex; flex-wrap: wrap; gap: 8px 26px; margin: 0; width: 100%; font-variant-numeric: tabular-nums; }
 .tb-facts dt { color: var(--wk-soft); font-size: 12px; line-height: 1.5; }
