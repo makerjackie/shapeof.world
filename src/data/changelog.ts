@@ -24,6 +24,15 @@ export type ChangelogRelease = {
 
 export const changelogReleases: readonly ChangelogRelease[] = [
   {
+    id: '2026-12-25-electric-car-in-the-cold',
+    date: '2026-12-25',
+    title: '新世界：冬天，电动车为什么跑不远？',
+    titleEn: 'New world: why do electric cars lose range in the cold?',
+    body: '拖低温度，看一条路被暖气、电池、空气和轮胎一段段拿走。再钻进一节电池踩一脚油门，看冻着快充怎么长出金属霜。',
+    bodyEn: 'Drop the temperature and watch heating, battery, air and tyres take the road away piece by piece. Dive into a single cell, floor the pedal, and see a frozen fast charge grow metal frost.',
+    worldIds: ['ev-battery'],
+  },
+  {
     id: '2026-12-25-seconds-before-the-quake',
     date: '2026-12-25',
     title: '新世界：地震还没到，手机怎么先响了？',

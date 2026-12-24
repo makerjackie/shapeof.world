@@ -486,6 +486,138 @@
         "sourceUrl": "https://github.com/Leonxlnx/procedural-fire"
       }
     },
+    "ev-battery": {
+      "question": {
+        "zh": "冬天，电动车少掉的那些公里去哪了？",
+        "en": "Where do an electric car’s missing winter miles go?"
+      },
+      "hook": {
+        "zh": "把温度从 25 度拖到零下 20 度，看一条路被一段一段拿走。掀开车壳，抽出一节电池，一直钻到两层之间：锂走里面，电子走外面，推着轮子转。再踩一脚油门，或者在冻透的电池上硬来一次快充。",
+        "en": "Drag the temperature from 25 °C down to −20 °C and watch the road being taken away, piece by piece. Lift off the shell, pull out one cell and dive until you are between two layers: lithium goes through, electrons go round and turn the wheel. Then floor the pedal, or force a fast charge on a frozen battery."
+      },
+      "payoff": {
+        "zh": "电没有少，是冻得出不来。液体变稠，锂离子挪不动，电压早早掉到底。车里没有发动机的余热，暖气也得吃电。天暖了，路就回来了。",
+        "en": "The charge is still there; it is too cold to come out. The liquid thickens, the ions crawl, and the voltage hits bottom early. With no engine heat to spare, the heater eats electricity too. When it warms up, the miles come back."
+      },
+      "topicLabel": {
+        "zh": "冬天的电动车",
+        "en": "electric cars in winter"
+      },
+      "evidence": "modeled",
+      "fieldNotes": [
+        {
+          "label": {
+            "zh": "少掉的路怎么算的",
+            "en": "How the missing miles are computed"
+          },
+          "body": {
+            "zh": "车是虚构的：76 度电，两吨重，在外面冻了一夜，从满电一直开到没电。四样东西一起作用，谁先算谁后算会差一点，所以把所有先后都算一遍取平均，分给暖气、电池、空气和轮胎。",
+            "en": "The car is made up: 76 kWh, two tonnes, left outside overnight and driven from full to empty. The four causes act together and the order in which you count them matters a little, so every order is tried and averaged to share the loss between heating, battery, air and tyres."
+          }
+        },
+        {
+          "label": {
+            "zh": "真车会差多少",
+            "en": "How much real cars differ"
+          },
+          "body": {
+            "zh": "差得不少。有没有热泵、路上走走停停还是一直开、车里开多暖，都会变。零下 7 度时，这里算出高速少 33%，城里少 51%，美国汽车协会 5 台车的平均是 41%。轮胎那一份最没把握，各家测出来的差得远。",
+            "en": "Quite a lot. A heat pump, stop-and-go traffic and a warmer cabin all change it. At −7 °C this model gives 33% less on the highway and 51% less in town; the average of AAA’s five cars was 41%. The share for tyres is the least certain, as published measurements disagree widely."
+          }
+        },
+        {
+          "label": {
+            "zh": "哪些是示意",
+            "en": "What is illustrative"
+          },
+          "body": {
+            "zh": "车壳到五层薄片，尺寸都是真的。最后两层之间的原子放大了、摆稀了，锂离子和电子的个数也少画了。它们走得快还是慢、排不排队，跟着温度和电流变。",
+            "en": "From the shell down to the five layers, sizes are true. Between the layers the atoms are enlarged and spread out, and only a few ions and electrons are drawn. How fast they go and whether they queue follows temperature and current."
+          }
+        },
+        {
+          "label": {
+            "zh": "金属霜",
+            "en": "Metal frost"
+          },
+          "body": {
+            "zh": "多冷、充多快会结霜，照着论文里一种厚电极的电芯。零下的数字是往下推的，不同电池差别很大。真的金属锂要小得多，多半藏在石墨表面，也常常是苔藓一样的一团。真车有保护，不会让它长成这样。",
+            "en": "When frost forms follows a thick-electrode cell from one paper; values below freezing are carried on, and batteries differ widely. Real lithium deposits are far smaller, often a mossy film on the graphite. A real car’s protection would not let it get this far."
+          }
+        }
+      ],
+      "sources": [
+        {
+          "label": {
+            "zh": "AAA：电动车续航测试（2019）",
+            "en": "AAA: Electric vehicle range testing (2019)"
+          },
+          "url": "https://www.aaa.com/AAA/common/AAR/files/AAA-Electric-Vehicle-Range-Testing-Report.pdf",
+          "note": {
+            "zh": "5 台车，零下 6.7 度，开暖气平均少跑 41%，不开少 12%。续航是照着它调的。",
+            "en": "Five cars at −6.7 °C: 41% less range with the heater on, 12% with it off. The range model is tuned to this."
+          }
+        },
+        {
+          "label": {
+            "zh": "Steinstraeter 等：低温对电动车续航的影响（2021）",
+            "en": "Steinstraeter et al.: Effect of low temperature on electric vehicle range (2021)"
+          },
+          "url": "https://www.mdpi.com/2032-6653/12/3/115",
+          "note": {
+            "zh": "路测里暖气最多拿走 31.9%，刹车少回收最多拿走 21.7%。零下 20 度的电芯最多少放 23% 的电。",
+            "en": "On the road, heating took up to 31.9% and weaker braking recovery up to 21.7%. At −20 °C a cell gave up to 23% less."
+          }
+        },
+        {
+          "label": {
+            "zh": "Landesfeind 和 Gasteiger：电解液的导电能力（2019）",
+            "en": "Landesfeind and Gasteiger: Transport properties of lithium-ion electrolytes (2019)"
+          },
+          "url": "https://iopscience.iop.org/article/10.1149/2.0571912jes",
+          "note": {
+            "zh": "从零下 10 度量到 50 度。更冷的部分是照同一个式子往下推的。",
+            "en": "Measured from −10 to 50 °C. Anything colder is carried on with the same formula."
+          }
+        },
+        {
+          "label": {
+            "zh": "Yang 等：任何温度下都能快充的电池（2018）",
+            "en": "Yang et al.: Fast charging of lithium-ion batteries at all temperatures (2018)"
+          },
+          "url": "https://www.pnas.org/doi/10.1073/pnas.1807115115",
+          "note": {
+            "zh": "多冷的时候，充多快会结出金属锂。",
+            "en": "How fast a cell can charge at each temperature before metal forms."
+          }
+        },
+        {
+          "label": {
+            "zh": "Chen 等：一节 21700 电芯的拆解数据（2020）",
+            "en": "Chen et al.: Parameters of a 21700 cell (2020)"
+          },
+          "url": "https://iopscience.iop.org/article/10.1149/1945-7111/ab9050",
+          "note": {
+            "zh": "每一层有多厚、薄片有多长。",
+            "en": "How thick each layer is and how long the strip."
+          }
+        },
+        {
+          "label": {
+            "zh": "汽车之家冬季测试，36 氪报道（2025）",
+            "en": "Autohome winter test, reported by 36Kr (2025)"
+          },
+          "url": "https://eu.36kr.com/zh/p/3617975386653955",
+          "note": {
+            "zh": "32 台车，零下 25 到零下 10 度，平均跑出标称的 42%。",
+            "en": "Thirty-two cars at −25 to −10 °C reached 42% of their label on average."
+          }
+        }
+      ],
+      "provenance": {
+        "origin": "ai-prototype"
+      }
+    },
     "periodic-table": {
       "question": {
         "zh": "元素符号背后，物质是什么模样？",

@@ -1753,5 +1753,34 @@
     "evidence": "modeled",
     "accent": "#ffb468",
     "posterPosition": "50% 50%"
+  },
+  {
+    "id": "ev-battery",
+    "index": "61",
+    "poster": "/assets/posters/ev-battery.webp",
+    "posterMobile": "/assets/posters/mobile/ev-battery.webp",
+    "posterDesktop": "/assets/posters/desktop/ev-battery.webp",
+    "title": "冬天，电动车为什么跑不远？",
+    "posterTitle": "冬天，电动车为什么跑不远？",
+    "posterHook": "把车冻到零下 20 度，再钻进电池，看锂离子怎么走不动。",
+    "question": "冬天，电动车少掉的那些公里去哪了？",
+    "topicLabel": "冬天的电动车",
+    "translations": {
+      "en": {
+        "title": "Why do electric cars lose range in the cold?",
+        "posterTitle": "Why do electric cars lose range in the cold?",
+        "posterHook": "Freeze the car to −20 °C, then dive into the battery and watch the ions slow to a crawl.",
+        "question": "Where do an electric car’s missing winter miles go?",
+        "topicLabel": "electric cars in winter"
+      }
+    },
+    "primaryCategoryId": "chem-materials",
+    "renderer": "ev-battery",
+    "runtime": "scene-3d",
+    "difficulty": "intro",
+    "duration": 300,
+    "evidence": "modeled",
+    "accent": "#ff8a5c",
+    "posterPosition": "50% 50%"
   }
 ]

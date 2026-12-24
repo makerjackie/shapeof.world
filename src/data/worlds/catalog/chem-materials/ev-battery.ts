@@ -2,7 +2,7 @@ import type { WorldExperience } from '../../types'
 
 export default {
   id: 'ev-battery',
-  publication: 'making',
+  publication: 'public',
   title: '冬天，电动车为什么跑不远？',
   poster: '/assets/posters/ev-battery.webp',
   posterMobile: '/assets/posters/mobile/ev-battery.webp',
