@@ -1869,5 +1869,34 @@
     "evidence": "modeled",
     "accent": "#ffb468",
     "posterPosition": "50% 50%"
+  },
+  {
+    "id": "volcano",
+    "index": "65",
+    "poster": "/assets/posters/volcano.webp",
+    "posterMobile": "/assets/posters/mobile/volcano.webp",
+    "posterDesktop": "/assets/posters/desktop/volcano.webp",
+    "title": "山，为什么会炸？",
+    "posterTitle": "山，为什么会炸？",
+    "posterHook": "推着岩浆往上冲的不是火，是气泡。亲手打开盖子看看。",
+    "question": "一座安静的山，为什么会突然炸开？",
+    "topicLabel": "火山",
+    "translations": {
+      "en": {
+        "title": "Why does a mountain explode?",
+        "posterTitle": "Why does a mountain explode?",
+        "posterHook": "Bubbles, not fire, drive the melt upwards. Lift the lid and see.",
+        "question": "Why would a quiet mountain suddenly blow up?",
+        "topicLabel": "volcanoes"
+      }
+    },
+    "primaryCategoryId": "earth-climate",
+    "renderer": "volcano",
+    "runtime": "scene-3d",
+    "difficulty": "intro",
+    "duration": 300,
+    "evidence": "modeled",
+    "accent": "#ff7a33",
+    "posterPosition": "50% 50%"
   }
 ]

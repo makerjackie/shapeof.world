@@ -69,6 +69,7 @@ English pages add /en before the path, for example /en/tiangong. Pages may be qu
 - [飞进台风眼 / Into the eye of a typhoon](https://shapeof.world/typhoon-eye): Dive from space through the wildest wall of cloud, then look up at blue sky.
 - [尤克里里的四根弦，怎么弹出一首歌？ / How do four ukulele strings play a whole song?](https://shapeof.world/ukulele): One fret higher: 5.6% shorter string, one semitone up.
 - [树冠之下，还有一片世界 / A world beneath the canopy](https://shapeof.world/vegetation-atlas): Explore canopy, undergrowth and roots; compare six vegetation scenes and seasonal change.
+- [山，为什么会炸？ / Why does a mountain explode?](https://shapeof.world/volcano): Bubbles, not fire, drive the melt upwards. Lift the lid and see.
 - [时间的机芯 / The machinery of time](https://shapeof.world/watch-movement): No battery, no chip. Take a mechanical watch off the wrist and apart, layer by layer.
 
 ## More

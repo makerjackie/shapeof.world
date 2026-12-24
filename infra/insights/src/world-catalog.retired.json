@@ -1384,11 +1384,6 @@
     "titleEn": "On the checkerboard, which square is darker — A or B?"
   },
   {
-    "id": "volcano",
-    "title": "凭什么有的火山流淌，有的火山爆炸？",
-    "titleEn": "Why do some volcanoes flow while others explode?"
-  },
-  {
     "id": "voronoi-duality-lab",
     "title": "为什么最近点分区背后藏着一张三角网？",
     "titleEn": "Why does a nearest-site partition hide a triangular network?",

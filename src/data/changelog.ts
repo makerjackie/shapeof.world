@@ -24,6 +24,15 @@ export type ChangelogRelease = {
 
 export const changelogReleases: readonly ChangelogRelease[] = [
   {
+    id: '2026-12-25-why-a-mountain-explodes',
+    date: '2026-12-25',
+    title: '新世界：山，为什么会炸？',
+    titleEn: 'New world: why does a mountain explode?',
+    body: '推着岩浆往上冲的不是火，是气泡，跟摇过的汽水一开盖一样。亲手把盖子往上拖，看气泡把岩浆撕成碎片；再顺着管子往下潜 8 公里，和真的喷发比比高。',
+    bodyEn: 'Bubbles, not fire, drive the melt upwards, as in a shaken bottle of soda. Lift the lid and watch them tear the melt apart, dive 8 km down the pipe, and compare real eruptions at true scale.',
+    worldIds: ['volcano'],
+  },
+  {
     id: '2026-12-25-how-a-cell-splits',
     date: '2026-12-25',
     title: '新世界：细胞怎么把自己分成两个？',

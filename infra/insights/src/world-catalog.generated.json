@@ -384,6 +384,12 @@
     "poster": "/assets/posters/thumb/flight.webp"
   },
   {
+    "id": "volcano",
+    "title": "山，为什么会炸？",
+    "titleEn": "Why does a mountain explode?",
+    "poster": "/assets/posters/thumb/volcano.webp"
+  },
+  {
     "id": "agent-cutaway",
     "title": "Agent 的修复循环",
     "titleEn": "An Agent’s Repair Loop",
@@ -2273,13 +2279,6 @@
     "title": "棋盘上 A 和 B，哪一块更深？",
     "titleEn": "On the checkerboard, which square is darker — A or B?",
     "poster": "/assets/posters/thumb/visual-illusions.webp",
-    "retired": true
-  },
-  {
-    "id": "volcano",
-    "title": "凭什么有的火山流淌，有的火山爆炸？",
-    "titleEn": "Why do some volcanoes flow while others explode?",
-    "poster": "/assets/posters/thumb/volcano.webp",
     "retired": true
   },
   {
