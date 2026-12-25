@@ -3124,6 +3124,181 @@
         "origin": "supplied-prototype"
       }
     },
+    "tidal-disruption": {
+      "question": {
+        "zh": "黑洞是怎么把一颗星撕碎的？碎片又去了哪里？",
+        "en": "How does a black hole tear a star apart, and where do the pieces go?"
+      },
+      "hook": {
+        "zh": "满屏一颗沸腾的恒星，边上一颗黑洞，背后的星光绕着它弯。抓住黑洞拖过去，星先鼓成水滴，尖头被扯出一条火河，绕着黑洞转成亮盘。再按真的大小扔一颗太阳过去，看它擦过多近才会碎。",
+        "en": "A boiling star fills the screen. Beside it sits a black hole, bending the starlight behind it. Drag the hole closer: the star swells into a drop, and its tip runs out into a river of fire that winds round the hole. Then throw a Sun past a hole at true size, and find out how close is too close."
+      },
+      "payoff": {
+        "zh": "黑洞不是吸尘器。它撕得碎一颗星，是因为近的一面被拉得比远的一面狠。碎片一半飞走，一半回来，亮上好几个月。最意外的是，黑洞越大越温柔：重到约一亿个太阳以上，太阳还没碎就整颗掉进去了。",
+        "en": "A black hole is no vacuum cleaner. It tears a star because it pulls the near side harder than the far side. Half the pieces leave, half come back and shine for months. And the bigger the hole, the gentler it is: beyond about 100 million Suns, a star like ours falls in before it can break."
+      },
+      "topicLabel": {
+        "zh": "黑洞撕星",
+        "en": "black holes tearing stars"
+      },
+      "evidence": "modeled",
+      "fieldNotes": [
+        {
+          "label": {
+            "zh": "哪些是真比例",
+            "en": "What is to scale"
+          },
+          "body": {
+            "zh": "「扔」里黑洞、太阳、撕裂线和路线都按真的比例画，黑洞有一百万个太阳重，比太阳宽四倍多。「撕」里不是：三个太阳重的黑洞只有约 9 公里，画出来根本看不见，所以放大了约八千倍，拉力还是按三个太阳算。「多重」里黑洞和撕裂线是真比例，太阳画大了。",
+            "en": "On the page of the throw, hole, Sun, tearing line and path are all to scale: a hole of a million Suns, a little over four times as wide as the Sun. On the first page they are not. A hole of three Suns has a radius of only about 9 km and would be invisible, so it is drawn about 8,000 times too large, while its pull is still that of three Suns. On the page of weights, hole and tearing line are to scale and the Sun is drawn too large."
+          }
+        },
+        {
+          "label": {
+            "zh": "气体是怎么算的",
+            "en": "How the gas is computed"
+          },
+          "body": {
+            "zh": "一颗星拆成最多 65 万个粒子，手机上 16 万个。每个粒子受黑洞拉、受星剩下的部分拉，还受原来撑着它的压力。粒子之间不相撞，这比研究用的气体模拟简单得多。所以掉多少不靠它猜：「扔」里直接用气体模拟得出的公式。",
+            "en": "The star is split into up to 650,000 particles, 160,000 on phones. Each feels the hole, what is left of the star, and the pressure that used to hold it up. They do not bump into each other, so this is far simpler than the gas simulations used in research. That is why how much the thrown Sun loses is not left to it: we use the formula those simulations gave."
+          }
+        },
+        {
+          "label": {
+            "zh": "颜色是为了看清",
+            "en": "Colours are for clarity"
+          },
+          "body": {
+            "zh": "真的盘热到主要发紫外线和 X 光，肉眼看不到这种金色。星光绕着黑洞弯，是按相对论的公式算的：盘后面的光被拐到上面来，所以能看见它的背面。",
+            "en": "A real disc is so hot that it shines mostly in ultraviolet and X-rays; you would not see this gold. How light bends round the hole does follow relativity. Light from behind the hole is turned over the top, which is why you can see the back of the disc."
+          }
+        },
+        {
+          "label": {
+            "zh": "还没有弄清的",
+            "en": "What is not settled"
+          },
+          "body": {
+            "zh": "回来的碎片到底怎么变成盘，光主要来自盘、来自碎片互撞，还是来自被吹出来的气体，现在还在争论。这里只让靠近的气体慢慢转圆，没有画吹出来的气体，也没有画喷流。",
+            "en": "How exactly the returning pieces form a disc, and whether the light comes mainly from the disc, from streams running into each other or from gas blown outwards, is still debated. Here gas near the hole simply settles into circles. We draw neither the outflow nor jets."
+          }
+        },
+        {
+          "label": {
+            "zh": "1 亿这条界限",
+            "en": "The limit of 100 million"
+          },
+          "body": {
+            "zh": "这是把撕裂线和不转的黑洞的半径画等号得到的，约 1.1 亿个太阳重。黑洞转得快，洞口会缩小，能撕到约 7 亿。星比太阳大、比太阳松散，也更容易被撕。所以它不是一条硬线。",
+            "en": "It comes from setting the tearing line equal to the radius of a hole that does not spin: about 110 million Suns. If the hole spins fast its edge shrinks, and it can tear stars up to about 700 million Suns. A star larger and looser than the Sun is easier to tear, too. So this is not a hard line."
+          }
+        }
+      ],
+      "sources": [
+        {
+          "label": {
+            "zh": "Rees：一百万到一亿个太阳重的黑洞怎么撕碎恒星（《自然》，1988）",
+            "en": "Rees: Tidal disruption of stars by black holes of 10⁶–10⁸ solar masses (Nature, 1988)"
+          },
+          "url": "https://doi.org/10.1038/333523a0",
+          "note": {
+            "zh": "碎片一半逃走、一半回来的说法从这里来。我们只看到摘要，公式按后面几篇核对。",
+            "en": "Where half away and half back comes from. We could read only the abstract; the formulas were checked in the papers below."
+          }
+        },
+        {
+          "label": {
+            "zh": "Gezari：被潮汐撕碎的恒星，综述（2021）",
+            "en": "Gezari: Tidal Disruption Events, a review (2021)"
+          },
+          "url": "https://arxiv.org/abs/2104.14580",
+          "note": {
+            "zh": "最早的碎片多久回来（式 4），多大的黑洞撕不动太阳（式 16），一共看到过多少次。",
+            "en": "When the first pieces return (eq. 4), which holes are too heavy to tear a Sun (eq. 16), and how many events have been seen."
+          }
+        },
+        {
+          "label": {
+            "zh": "Guillochon 和 Ramirez-Ruiz：擦过多近，掉多少（2013）",
+            "en": "Guillochon and Ramirez-Ruiz: How close, and how much is lost (2013)"
+          },
+          "url": "https://doi.org/10.1088/0004-637X/767/1/25",
+          "note": {
+            "zh": "「扔」里太阳掉多少，按他们的气体模拟算（式 A10）。",
+            "en": "How much the thrown Sun loses follows their gas simulations (eq. A10)."
+          }
+        },
+        {
+          "label": {
+            "zh": "Kesden：转动的黑洞怎么撕碎恒星（2012）",
+            "en": "Kesden: Tidal disruption by spinning black holes (2012)"
+          },
+          "url": "https://doi.org/10.1103/PhysRevD.85.024037",
+          "note": {
+            "zh": "不转的黑洞，界限约 1.1 亿个太阳重；转得很快的，约 7 亿。",
+            "en": "The limit is about 110 million Suns for a hole that does not spin, and about 700 million for one that spins fast."
+          }
+        },
+        {
+          "label": {
+            "zh": "Nicholl 等：AT2019qiz，很近的一次（2020）",
+            "en": "Nicholl et al.: The nearby event AT2019qiz (2020)"
+          },
+          "url": "https://doi.org/10.1093/mnras/staa2824",
+          "note": {
+            "zh": "「扔」里右边那条亮度曲线，是这篇论文的拟合。",
+            "en": "The brightness curve on the page of the throw is the fit in this paper."
+          }
+        },
+        {
+          "label": {
+            "zh": "欧洲南方天文台：一颗星的最后时刻（2020）",
+            "en": "ESO: Last moments of a star devoured by a black hole (2020)"
+          },
+          "url": "https://www.eso.org/public/news/eso2018/",
+          "note": {
+            "zh": "距离刚过 2.15 亿光年，星和太阳差不多重，掉了大约一半。",
+            "en": "Just over 215 million light-years away; the star weighed about as much as the Sun and lost about half of that."
+          }
+        },
+        {
+          "label": {
+            "zh": "GRAVITY 合作组：银河系中心的黑洞有多重（2022）",
+            "en": "GRAVITY Collaboration: The mass of the hole in our galaxy (2022)"
+          },
+          "url": "https://arxiv.org/abs/2112.07478",
+          "note": {
+            "zh": "约 430 万个太阳重。",
+            "en": "About 4.3 million Suns."
+          }
+        },
+        {
+          "label": {
+            "zh": "事件视界望远镜：M87 中心的黑洞（2019）",
+            "en": "Event Horizon Telescope: The black hole in M87 (2019)"
+          },
+          "url": "https://arxiv.org/abs/1906.11238",
+          "note": {
+            "zh": "约 65 亿个太阳重，上下差 7 亿。",
+            "en": "About 6.5 billion Suns, give or take 0.7 billion."
+          }
+        },
+        {
+          "label": {
+            "zh": "Paczyński 和 Wiita：黑洞拉力的简单写法（1980）",
+            "en": "Paczyński and Wiita: A simple pull for a black hole (1980)"
+          },
+          "url": "https://ui.adsabs.harvard.edu/abs/1980A%26A....88...23P/abstract",
+          "note": {
+            "zh": "星和碎片受的拉力按它算，是近似。",
+            "en": "The pull on the star and its pieces follows it. It is an approximation."
+          }
+        }
+      ],
+      "provenance": {
+        "origin": "ai-prototype"
+      }
+    },
     "deep-time": {
       "question": {
         "zh": "大陆一直在漂，那四亿多年前，你家脚下是什么地方？",

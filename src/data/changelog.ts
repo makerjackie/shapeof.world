@@ -24,6 +24,15 @@ export type ChangelogRelease = {
 
 export const changelogReleases: readonly ChangelogRelease[] = [
   {
+    id: '2026-12-25-tear-a-star',
+    date: '2026-12-25',
+    title: '新世界：黑洞怎么撕碎一颗星？',
+    titleEn: 'New world: how does a black hole tear a star apart?',
+    body: '抓住黑洞，拖到星旁边，看它把一颗星扯成一条火河。再按真的大小扔一颗太阳过去，看擦过多近才会碎。最意外的是，黑洞越大越温柔：银河系中心那颗会撕碎太阳，M87 中心那颗大得多，反而一口吞下，外面什么也看不见。',
+    bodyEn: 'Grab the black hole, drag it to the star, and watch a river of fire pour out. Then throw a Sun past one at true size and find out how close is too close. The surprise: bigger holes are gentler. The one in the middle of our galaxy would tear the Sun apart; the far heavier one in M87 swallows it whole, and from outside there is nothing to see.',
+    worldIds: ['tidal-disruption'],
+  },
+  {
     id: '2026-12-25-where-was-home',
     date: '2026-12-25',
     title: '新世界：四亿多年前，你家在哪？',

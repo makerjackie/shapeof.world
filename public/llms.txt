@@ -67,6 +67,7 @@ English pages add /en before the path, for example /en/tiangong. Pages may be qu
 - [天气里算出来的一只蝴蝶 / A butterfly found in the weather](https://shapeof.world/strange-attractors): A meteorologist asked why weather is hard to forecast. Three equations drew this.
 - [头顶有三个太阳 / Under three suns](https://shapeof.world/three-body): Sunrise keeps no hours here, and neither do heat and cold. Move one sun by 1 metre, and three years later the planet’s fate has changed.
 - [中国空间站 / Tiangong Space Station](https://shapeof.world/tiangong): Float through three modules, take the whole station apart, then get it all in one photo.
+- [黑洞怎么撕碎一颗星？ / How does a black hole tear a star apart?](https://shapeof.world/tidal-disruption): Grab the black hole, drag it to the star, and watch a river of fire pour out.
 - [关掉一条海峡，世界要多绕多远？ / Close one strait — how much farther must the world sail?](https://shapeof.world/trade-chokepoints): Four fifths of world trade by volume goes by sea, through just seven needle eyes. Swing the Suez gates shut and the Asia–Europe lane slides to the Cape of Good Hope.
 - [买一件 T 恤，钱去了哪里？ / Buy a T-shirt. Where does the money go?](https://shapeof.world/tshirt-world): Begin with one shirt. Gradually reveal the shops, factories and economic town behind it.
 - [飞进台风眼 / Into the eye of a typhoon](https://shapeof.world/typhoon-eye): Dive from space through the wildest wall of cloud, then look up at blue sky.

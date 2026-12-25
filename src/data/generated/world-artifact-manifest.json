@@ -3,7 +3,7 @@
   "pageSize": 48,
   "tailAbsorb": 12,
   "bucketCount": 256,
-  "total": 68,
+  "total": 69,
   "pageCount": 2,
   "categories": [
     {
@@ -48,7 +48,7 @@
     },
     {
       "id": "cosmos",
-      "count": 10,
+      "count": 11,
       "pageCount": 1
     },
     {
@@ -58,7 +58,7 @@
     },
     {
       "id": "deep-cosmos",
-      "count": 1,
+      "count": 2,
       "pageCount": 1
     },
     {
@@ -123,7 +123,7 @@
     },
     {
       "id": "physics",
-      "count": 18,
+      "count": 19,
       "pageCount": 1
     },
     {

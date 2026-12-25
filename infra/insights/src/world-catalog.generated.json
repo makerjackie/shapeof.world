@@ -402,6 +402,12 @@
     "poster": "/assets/posters/thumb/scale-of-everything.webp"
   },
   {
+    "id": "tidal-disruption",
+    "title": "黑洞怎么撕碎一颗星？",
+    "titleEn": "How does a black hole tear a star apart?",
+    "poster": "/assets/posters/thumb/tidal-disruption.webp"
+  },
+  {
     "id": "volcano",
     "title": "山，为什么会炸？",
     "titleEn": "Why does a mountain explode?",

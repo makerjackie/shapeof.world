@@ -1962,8 +1962,40 @@
     "posterPosition": "50% 50%"
   },
   {
-    "id": "volcano",
+    "id": "tidal-disruption",
     "index": "68",
+    "poster": "/assets/posters/tidal-disruption.webp",
+    "posterMobile": "/assets/posters/mobile/tidal-disruption.webp",
+    "posterDesktop": "/assets/posters/desktop/tidal-disruption.webp",
+    "title": "黑洞怎么撕碎一颗星？",
+    "posterTitle": "黑洞怎么撕碎一颗星？",
+    "posterHook": "抓住黑洞，拖到星旁边。看它把一颗星扯成一条火河。",
+    "question": "黑洞是怎么把一颗星撕碎的？碎片又去了哪里？",
+    "topicLabel": "黑洞撕星",
+    "translations": {
+      "en": {
+        "title": "How does a black hole tear a star apart?",
+        "posterTitle": "How does a black hole tear a star apart?",
+        "posterHook": "Grab the black hole, drag it to the star, and watch a river of fire pour out.",
+        "question": "How does a black hole tear a star apart, and where do the pieces go?",
+        "topicLabel": "black holes tearing stars"
+      }
+    },
+    "primaryCategoryId": "deep-cosmos",
+    "additionalCategoryIds": [
+      "physics"
+    ],
+    "renderer": "tidal-disruption",
+    "runtime": "scene-3d",
+    "difficulty": "intro",
+    "duration": 300,
+    "evidence": "modeled",
+    "accent": "#ffb468",
+    "posterPosition": "50% 50%"
+  },
+  {
+    "id": "volcano",
+    "index": "69",
     "poster": "/assets/posters/volcano.webp",
     "posterMobile": "/assets/posters/mobile/volcano.webp",
     "posterDesktop": "/assets/posters/desktop/volcano.webp",
