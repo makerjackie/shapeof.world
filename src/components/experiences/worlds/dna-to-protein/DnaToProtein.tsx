@@ -138,7 +138,7 @@ export function DnaToProtein({ controls }: { controls: ExperienceControls }) {
           {!passing && !ui.inside && !malaria && copies === 2 && <Action primary icon={ArrowRight} onClick={() => set({ copies: 1, malaria: true })}>{tx('那它为什么没消失？')}</Action>}
           {ui.inside && <Action primary icon={MagnifyingGlassMinus} onClick={() => place('blood')}>{tx('退回血管')}</Action>}
         </WorldTitle>
-        {!passing && !ui.inside && <Readout className="dp-count" rows={[!malaria && [tx('变成镰刀的'), `${seen.turned}%`], [tx('快慢'), tx('慢了 {n} 倍').replace('{n}', String(SLOWED))]]} />}
+        {!passing && !ui.inside && <Readout className="dp-count" rows={[!malaria && [tx('变成镰刀的（示意）'), `${seen.turned}%`], [tx('快慢'), tx('慢了 {n} 倍').replace('{n}', String(SLOWED))]]} />}
         {!passing && <><Tabs label={tx('两份基因')} value={String(copies)} onChange={k => set({ copies: Number(k) as 0 | 1 | 2 })} tabs={[{ id: '0', label: tx('都没变') }, { id: '1', label: tx('变了一份') }, { id: '2', label: tx('两份都变') }]} />
         {!malaria && <Transport label={tx('血里的氧气')} value={oxygen} min={0} max={1} step={0.01} onChange={v => set({ oxygen: v })} start={tx('氧气少')} end={tx('氧气多')} />}
         <Tools>{!ui.inside && <Tool icon={MagnifyingGlassPlus} label={tx('钻进红细胞')} onClick={() => { set({ malaria: false }); place('inside') }} />}{!ui.inside && <Tool icon={Virus} label={tx(malaria ? '拿走疟原虫' : '放进疟原虫')} pressed={malaria} onClick={() => set({ malaria: !malaria })} />}</Tools></>}
