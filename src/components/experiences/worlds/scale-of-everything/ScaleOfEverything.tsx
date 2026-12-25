@@ -17,7 +17,7 @@ import { MARKS, Theatre } from './theatre'
 import { stopAt, STOPS } from './words'
 import './styles/scale.css'
 
-const BASE = '/assets/scale-of-everything/v2/'
+const BASE = '/assets/scale-of-everything/v3/'
 const TICKS = Array.from({ length: DECADES + 1 }, (_, i) => LOW + i)
 /** Words beside the ruler: a few places to aim for. */
 const PLACES: [number, string][] = [[-14, '原子核'], [-10, '原子'], [-7.7, 'DNA'], [-4.8, '细胞'], [0.2, '人'], [3.5, '城市'], [7.3, '地球'], [12.6, '太阳系'], [16.7, '星星'], [21, '银河系'], [25, '宇宙网'], [27, '尽头']]
