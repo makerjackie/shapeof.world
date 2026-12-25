@@ -11,15 +11,15 @@ def webp(a, path, q, most):
         im.save(path, quality=q, method=6)
         if os.path.getsize(path) <= most * 1024 or q <= 46: return
         q -= 6
-NEW = [('far', 'web', s, f'../out/web-{s}.tif') for s in ('1.15e+27', '4.2e+26', '1.5e+26', '8.5e+25', '4.6e+25', '2.5e+25', '1.4e+25', '4e+24', '1.3e+24')] + [('far', 'galaxy', s, None) for s in ('5e+22', '1.7e+22', '6e+21', '2.2e+21', '8.5e+20', '3.4e+20', '1.35e+20', '5.4e+19', '2.1e+19')]
+NEW = [('far', 'web', s, f'../out/web-{s}.tif') for s in ('1.15e+27', '7e+26', '4.2e+26', '2.5e+26', '1.5e+26', '8.5e+25', '4.6e+25', '2.5e+25', '1.4e+25', '4e+24', '1.3e+24')] + [('far', 'galaxy', s, None) for s in ('5e+22', '1.7e+22', '6e+21', '2.2e+21', '8.5e+20', '3.4e+20', '1.35e+20', '5.4e+19', '2.1e+19')]
 ATOM = [f for f in ('21', '8.5', '3.5', '1.5', '0.65') if os.path.exists(f'../out/dens-{f}.npy')]; NEW += [('near', 'chroma', f'{float(s) * 1e-9:g}', f'../out/dens-{s}.npy') for s in ATOM]
 base = json.load(open(J)); gone = lambda p: p['kind'] in ('web', 'galaxy') or (ATOM and p['kind'] == 'chroma' and p['size'] < 3e-8); kept = [p for p in base if not gone(p)]; free = sorted(set(range(64)) - {p['tile'] for p in kept})
 sheet = np.asarray(Image.open(f'{B}/all.webp').convert('RGB'), np.float32) / 255; sheet = sheet.copy(); total = small = 0; rows = []; count = {'far': 0, 'near': 0}
 # The same stretch of sky is equally bright in every picture of it.
 linear = lambda a: np.where(a < .04045, a / 12.92, ((a + .055) / 1.055) ** 2.4); unlin = lambda a: np.where(a < .0031308, a * 12.92, 1.055 * np.maximum(a, 1e-6) ** (1 / 2.4) - .055); LEVEL = {}; was = None
-for s in ('4e+24', '1.4e+25', '4.6e+25', '1.5e+26', '4.2e+26', '1.15e+27'):
+for s in ('4e+24', '1.4e+25', '2.5e+25', '4.6e+25', '8.5e+25', '1.5e+26', '2.5e+26', '4.2e+26', '7e+26', '1.15e+27'):
     I = linear(tifffile.imread(f'../out/web-{s}.tif').astype(np.float32) / 65535); l = I.mean(-1)
-    if was: h = int(N * was[0] / float(s) / 2); LEVEL[s] = float(np.clip(was[1] * 1.0 / l[N // 2 - h:N // 2 + h, N // 2 - h:N // 2 + h].mean(), .3, 2.5))
+    if was: h = int(N * was[0] / float(s) / 2); LEVEL[s] = float(np.clip(was[1] * 1.05 / l[N // 2 - h:N // 2 + h, N // 2 - h:N // 2 + h].mean(), .3, 2.5))
     was = (float(s), float(l.mean()) * LEVEL.get(s, 1)); print('level', s, LEVEL.get(s, 1))
 for group, kind, size, path in NEW:
     z = None

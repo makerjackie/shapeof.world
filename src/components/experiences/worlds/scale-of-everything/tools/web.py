@@ -89,19 +89,21 @@ def specks(size, all_):
     return G(I, (.62, .62, 0)) * 1.25 + G(I, (1.9, 1.9, 0)) * .8
 def show(I): I = np.maximum(I, 0); t = I.max(-1, keepdims=True); s = 1 - np.exp(-t * 1.2); I = I / np.maximum(t, 1e-6) * s; I = I + s ** 3 * .3 * (1 - I); return np.where(I < .0031308, I * 12.92, 1.055 * np.maximum(I, 1e-6) ** (1 / 2.4) - .055)
 lit = lambda I: float((1 - np.exp(-np.maximum(I, 0).max(-1) * 1.2)).mean()); was = None
-SIZES = [float(v) for v in sys.argv[4:]] or [1.3e24, 4e24, 1.4e25, 2.5e25, 4.6e25, 8.5e25, 1.5e26, 4.2e26, 1.15e27]; AT = [25.66, 26.18, 26.62, 27.06]
+SIZES = [float(v) for v in sys.argv[4:]] or [1.3e24, 4e24, 1.4e25, 2.5e25, 4.6e25, 8.5e25, 1.5e26, 2.5e26, 4.2e26, 7e26, 1.15e27]; AT = [25.66, 26.18, 26.62, 27.06]
 for size in SIZES:
     F, H = field(size); F = F / np.interp(np.hypot(*np.meshgrid(np.arange(N) - N / 2 + .5, np.arange(N) - N / 2 + .5)) * size / MPC / N, RR, FR); px = size / MPC / N; yy, xx = np.mgrid[0:N, 0:N]; rr = np.hypot(xx + .5 - N / 2, yy + .5 - N / 2) * px / 1000; z = zof(np.minimum(rr, 13.8))
     I = paint(F * (1 + .45 * z), H, size) + specks(size, size > 1e26) * float(ss(23.9, 25.0, np.log10(size)))
     # What stands out from its surroundings is kept, the even part is held back, so that the farther pictures do not fill up with light.
     if size > 2e25: L0 = I @ np.array([.3, .5, .2]); I = I * (np.clip(L0 / (G(L0, 9) + 1e-3), .10, 2.4)[..., None] ** np.interp(np.log10(size), AT, [.25, .75, 1.5, 1.3]))
+    # Seen from this far the threads are finer than a dot, and what is left to see are the great lumps and hollows, a hundred million light-years and more across. They are really there; here they stand out more than they would.
+    if size > 3e25: s0 = 34 / px; broad = G(F, s0) / (G(F, s0 * 7) + 1e-3); I = I * (np.clip(broad, .3, 2.6)[..., None] ** np.interp(np.log10(size), [25.5, 26., 26.45], [0, 1.1, 2.1]))
     # Far is long ago: dimmer and redder, and nothing before the first galaxies.
     t = ss(.15, 4., z)[..., None]; lum = I @ np.array([.3, .5, .2]); I = I * (1 - t) + lum[..., None] * np.array([1.95, .60, .28]) * t; I = I * ((1 / (1 + .55 * z)) * (1 - ss(8.0, 11.2, rr)))[..., None]
     if size > 1e26: w = float(ss(26.0, 26.7, np.log10(size))) * .8; l0 = I @ np.array([.3, .5, .2]); I = I * (1 - w) + w * l0[..., None] * ((1 - t) * np.array([1.42, .88, .52]) + t * np.array([1.95, .60, .28]))
     # The same stretch of sky is about equally bright in every picture of it.
     if was and size > 5e24:
         c = int(N * was[0] / size / 2); k = 1.
-        for _ in range(6): k *= was[1] * (1.22 if size > 1e26 else 1.10) / lit(I[N // 2 - c:N // 2 + c, N // 2 - c:N // 2 + c] * k)
+        for _ in range(6): k *= was[1] * (size / was[0]) ** (.195 if size > 1e26 else .16) / lit(I[N // 2 - c:N // 2 + c, N // 2 - c:N // 2 + c] * k)
         I = I * k; print('level %.2f' % k)
     was = (size, lit(I))
     if size > 3e26: I = edge(size, I)
