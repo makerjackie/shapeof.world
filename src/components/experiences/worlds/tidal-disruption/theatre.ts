@@ -200,7 +200,7 @@ export class Theatre {
     if (this.auto && !this.live.calm) this.eye.far = mix(this.eye.far, open ? 7.45 : mix(7.45, 5.4, ease(0.03, 0.5, 1 - this.env.mass)), k * 0.7); this.eye.at = plus(this.eye.at, plus(at, this.eye.at, -1), k); this.eye.shift = [mix(this.eye.shift[0], shift[0], k), mix(this.eye.shift[1], shift[1], k)]
   }
   /** Lets the first stream run before anybody looks. */
-  private begin() { if (!this.flying) { this.warm(260); if (this.live.moment !== 'none') { this.freeze(PULLS[this.live.moment]); this.stage.fade = 0.55 } } this.ready = true; this.onReady() }
+  private begin() { if (!this.flying) { const first = this.live.moment !== 'none' && PULLS[this.live.moment].way[0]; if (first) { this.want = [first[1], first[2], 0]; this.env.hole = [...this.want]; this.settle(1e9) } this.warm(260); if (this.live.moment !== 'none') { this.freeze(PULLS[this.live.moment]); this.stage.fade = 0.55 } } this.ready = true; this.onReady() }
   private warm(steps: number) { for (let k = 0; k < steps; k++) this.advance(0.022, 0.0176) }
   /** Runs a pull up to one moment and lets time almost stop there. */
   freeze({ way, stop, eye }: Pull) { this.feeding = false; this.held = this.moved = true; Object.assign(this.eye, eye); this.guided = false; for (let t = 0; t < stop; t += 1 / 60) { this.want = along(way, t); this.advance(RATE / 60, 1 / 60) } this.rate = 0.12; this.held = false }
