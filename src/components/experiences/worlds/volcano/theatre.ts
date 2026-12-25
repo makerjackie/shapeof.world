@@ -1,6 +1,7 @@
 /** Runs the picture: which view is on, the camera, the visitor's hand on it, and how much the machine can take. */
 import * as T from 'three'
 import { film } from '~/components/experiences/world-kit/film'
+import { Fine } from '~/lib/fine-screen'
 import { skyGlsl } from './dusk'
 import { Land, loadLand, VENT } from './land'
 import { AIRLINER, cubeSide, DEEP, eruption, LID, pipeAt, stepUnder, under, underAt, type EruptionId, type Under } from './model'
@@ -93,6 +94,7 @@ export class Theatre {
   private counted = 0
   /** How much is left out, for each view on its own: 0 is everything. */
   private levels: Record<View, number> = { erupt: 0, lid: 0, thick: 0, dive: 0, size: 0 }
+  private fine = new Fine()
   private wide = 1
   private tall = 1
   private bare = false
@@ -148,7 +150,7 @@ export class Theatre {
   }
   private fit() {
     const box = this.host.getBoundingClientRect(); if (box.width < 2 || box.height < 2) return
-    this.wide = box.width; this.tall = box.height; const pipe = this.inPipe(this.shown ?? this.live.view), cut = [1, 0.72, 0.5, 0.34][this.level], budget = (pipe ? (this.small ? 0.6e6 : 1.1e6) : this.small ? 1.25e6 : 2.6e6) * cut, ratio = Math.min(clamp(window.devicePixelRatio || 1, 1, 2), Math.sqrt(budget / (box.width * box.height)))
+    this.wide = box.width; this.tall = box.height; const pipe = this.inPipe(this.shown ?? this.live.view), cut = [1, 0.72, 0.5, 0.34][this.level], budget = (pipe ? (this.small ? 0.6e6 : 1.1e6) : this.small ? 1.25e6 : 2.6e6) * cut, ratio = this.fine.ratio(box.width, box.height, Math.min(clamp(window.devicePixelRatio || 1, 1, 2), Math.sqrt(budget / (box.width * box.height))))
     this.stage.resize(box.width, box.height, ratio); const { width, height } = this.stage.light, most = (this.small ? 1.1e5 : 3e5) * [1, 0.78, 0.58, 0.42][this.level], share = Math.min(0.5, Math.sqrt(most / (width * height)))
     this.hill?.plume.resize(width * share, height * share)
   }
@@ -156,6 +158,7 @@ export class Theatre {
   private step(now: number) {
     const delta = Math.min(0.1, (now - this.last) / 1000); this.last = now; if (delta <= 0 || this.closed) return
     if (this.counted++ % 20 === 0) this.bare = this.host.closest('.experience-page')?.getAttribute('data-overlays-hidden') === 'true'
+    if (this.counted > 0 && !this.making && this.fine.tick(delta)) { this.counted = 0; this.slow = 0; this.fit() }
     // A machine that cannot keep up gets a softer picture instead of a jerky one.
     if (this.counted > 0 && !this.making) { this.slow = mix(this.slow || delta, delta, 0.05); if (this.counted > 80 && this.slow > 0.0225 && this.level < 3) { this.levels[this.shown ?? this.live.view]++; this.counted = -10; this.slow = 0; this.fit() } }
     const l = this.live, s = this.stage, quick = l.calm; this.seconds += quick ? 0 : delta
@@ -165,7 +168,7 @@ export class Theatre {
     if (!this.shown) return
     s.fade = quick ? 1 : Math.min(1, s.fade + delta / 0.8)
     const e = quick ? 1 : 1 - Math.exp(-delta * 7), t = this.spin; t.yaw = mix(t.yaw, l.turn.yaw, e); t.pitch = mix(t.pitch, l.turn.pitch, e); t.zoom = mix(t.zoom, l.turn.zoom, e)
-    s.grade = GRADES[this.shown]; if (this.shown === 'lid') this.paintLid(delta); else if (this.shown === 'dive') this.paintDive(delta); else this.paintHill(delta); s.show(); this.onTick(delta, this.news)
+    s.grade = GRADES[this.shown]; if (this.shown === 'lid') this.paintLid(delta); else if (this.shown === 'dive') this.paintDive(delta); else this.paintHill(delta); s.show(); this.fine.show(s.gl); this.onTick(delta, this.news)
   }
 
   /** Points the camera, with the subject moved aside to leave room for the words. */

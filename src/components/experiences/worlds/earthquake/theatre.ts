@@ -1,6 +1,7 @@
 /** Runs the picture: which view is on, where the camera stands, what the visitor's hand does, and the clock of a quake. */
 import * as T from 'three'
 import { film } from '~/components/experiences/world-kit/film'
+import { Fine } from '~/lib/fine-screen'
 import { CELLS, Fault, LONG, METRES, TALL, YEARS, type Break } from './fault'
 import { heightAt, Land, loadMap, patches, type Map } from './land'
 import { HYPO, LARGER, TOWN_Y, TOWN_Z, world, X0, Z0, Z1 } from './shade'
@@ -66,7 +67,7 @@ void main() { vec2 p = (vUv - vec2(.6, .56)) * uShape; float d = length(p * vec2
   private last = 0
   private slow = 0
   private counted = 0
-  private quality = 1
+  private quality = 1; private fine = new Fine()
   private tries = 0
   wide = 1
   tall = 1
@@ -111,11 +112,12 @@ void main() { vec2 p = (vUv - vec2(.6, .56)) * uShape; float d = length(p * vec2
   private fit() {
     const box = this.host.getBoundingClientRect(); if (box.width < 2 || box.height < 2) return
     this.wide = box.width; this.tall = box.height
-    const budget = (this.light ? 1.5e6 : 3e6) * this.quality, ratio = Math.min(clamp(window.devicePixelRatio || 1, 1.25, 2), Math.sqrt(budget / (box.width * box.height)))
+    const budget = (this.light ? 1.5e6 : 3e6) * this.quality, ratio = this.fine.ratio(box.width, box.height, Math.min(clamp(window.devicePixelRatio || 1, 1.25, 2), Math.sqrt(budget / (box.width * box.height))))
     this.stage.resize(box.width, box.height, ratio); this.back.material.uniforms.uShape.value.set(Math.max(1, box.width / box.height), Math.max(1, box.height / box.width)); call.uShape.value = box.width / box.height
   }
   private step(now: number) {
     const delta = Math.min(0.1, (now - this.last) / 1000); this.last = now; if (delta <= 0) return
+    if (this.fine.tick(delta)) { this.counted = 0; this.slow = 0; this.fit() }
     // A machine that cannot keep up gets a softer picture instead of a jerky one.
     this.slow = mix(this.slow || delta, delta, 0.05); if (this.counted++ % 20 === 0) this.bare = this.host.closest('.experience-page')?.getAttribute('data-overlays-hidden') === 'true'
     if (this.counted > 90 && this.slow > 0.0235 && this.quality > 0.3) { this.quality *= 0.74; this.counted = 0; this.slow = 0; this.fit() }
@@ -124,7 +126,7 @@ void main() { vec2 p = (vUv - vec2(.6, .56)) * uShape; float d = length(p * vec2
     if (!this.map) return
     this.seconds += delta; const { mode } = this.live; if (mode === 'towers') this.house.step(delta); if (mode === 'size' && !this.field) { this.field = new Field(this.map, this.light); this.field.scene.add(this.back.behind()) }
     this.sized = Math.abs(this.live.size - this.sized) < 0.004 ? this.live.size : near(this.sized, this.live.size, 1.9, delta); count.uMany.value = Math.max(1, worth(this.sized)); count.uEdge.value = near(count.uEdge.value, clamp(Math.abs(this.live.size - this.sized) * 25), 6, delta); count.uSmall.value = Math.min(1, Math.cbrt(worth(this.sized)))
-    this.push(delta); this.run(delta); this.onTick(delta); this.paint(delta)
+    this.push(delta); this.run(delta); this.onTick(delta); this.paint(delta); this.fine.show(this.stage.gl)
   }
 
   /** Metres the rock is bent right now, and the years of plate motion that took. */

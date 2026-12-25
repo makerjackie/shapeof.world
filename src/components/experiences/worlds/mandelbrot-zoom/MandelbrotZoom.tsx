@@ -1,5 +1,6 @@
 import './styles/MandelbrotZoom.css'
 import { useEffect, useRef, useState } from 'react'
+import { Fine } from '~/lib/fine-screen'
 import { ArrowCounterClockwise, FilmStrip, Palette, Pause, Play } from '@phosphor-icons/react'
 import type { ExperienceControls } from '~/components/ExperienceShell'
 import { Freebar } from '~/components/experiences/Freebar'
@@ -113,7 +114,7 @@ export function MandelbrotZoom({ controls }: { controls: ExperienceControls }) {
     const canvas = canvasRef.current
     if (!canvas) return
     const s = state.current
-    const gl = canvas.getContext('webgl', { alpha: false, antialias: false })
+    const gl = canvas.getContext('webgl2', { alpha: false, antialias: false }) ?? canvas.getContext('webgl', { alpha: false, antialias: false })
     if (!gl) { setGlStatus('error'); return }
     const shaders: WebGLShader[] = []
     let program: WebGLProgram | null = null
@@ -151,17 +152,18 @@ export function MandelbrotZoom({ controls }: { controls: ExperienceControls }) {
     }
     const uniforms = Object.fromEntries(['resolution', 'centerRe', 'centerIm', 'scale', 'maxIter', 'palette', 'juliaMode', 'juliaC'].map((key) => [key, gl.getUniformLocation(program!, `u_${key}`)]))
     let pw = 1, ph = 1
+    const fine = new Fine()
     const resize = () => {
       const width = canvas.clientWidth, height = canvas.clientHeight
       // Bound fragment work on Retina displays while keeping thin branches readable.
-      const dpr = Math.min(devicePixelRatio || 1, 1.75, Math.sqrt(2_400_000 / Math.max(1, width * height)))
+      const dpr = fine.ratio(width, height, Math.min(devicePixelRatio || 1, 1.75, Math.sqrt(2_400_000 / Math.max(1, width * height))))
       pw = Math.max(1, Math.round(width * dpr)); ph = Math.max(1, Math.round(height * dpr))
       if (canvas.width !== pw || canvas.height !== ph) { canvas.width = pw; canvas.height = ph; s.dirty = true }
     }
     const render = (now: number) => {
       raf = 0
       if (disposed || document.hidden || gl.isContextLost()) return
-      const dt = s.last ? Math.min((now - s.last) / 1000, 0.05) : 0
+      const since = s.last ? (now - s.last) / 1000 : 0, dt = Math.min(since, 0.05)
       s.last = now
       if (s.flight) {
         s.flight.elapsed += dt
@@ -189,6 +191,7 @@ export function MandelbrotZoom({ controls }: { controls: ExperienceControls }) {
         gl.uniform1f(uniforms.juliaMode, s.julia ? 1 : 0)
         gl.uniform2f(uniforms.juliaC, 0.7885 * Math.cos(s.angle), 0.7885 * Math.sin(s.angle))
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
+        fine.show(gl); if (fine.tick(since)) resize()
       }
       if (now - s.hudAt > 100) { s.hudAt = now; setHud((old) => old.cx === s.camera.cx && old.cy === s.camera.cy && old.zoom === s.camera.zoom ? old : { ...s.camera }) }
       raf = requestAnimationFrame(render)

@@ -1,6 +1,7 @@
 /** Runs the picture: which scene is on, where the eye is, what the hand does. */
 import * as T from 'three'
 import { film } from '~/components/experiences/world-kit/film'
+import { Fine } from '~/lib/fine-screen'
 import { Beams, type Beam } from './beams'
 import { Boat } from './boat'
 import { LONG } from './delta'
@@ -72,7 +73,7 @@ export class Theatre {
   private hand = { yaw: 0, pitch: 0, zoom: 1 }
   private watch: ResizeObserver
   private lite: boolean
-  private quality = 1
+  private quality = 1; private fine = new Fine()
   private slow = 0
   private counted = 0
   private stopHands: () => void
@@ -95,13 +96,14 @@ export class Theatre {
 
   private fit() {
     const box = this.host.getBoundingClientRect(); if (box.width < 2 || box.height < 2) return
-    this.wide = box.width; this.tall = box.height; const budget = (this.lite ? 1.1e6 : 3.2e6) * this.quality, ratio = Math.min(clamp(window.devicePixelRatio || 1, 1, 2), Math.sqrt(budget / (box.width * box.height)))
+    this.wide = box.width; this.tall = box.height; const budget = (this.lite ? 1.1e6 : 3.2e6) * this.quality, ratio = this.fine.ratio(box.width, box.height, Math.min(clamp(window.devicePixelRatio || 1, 1, 2), Math.sqrt(budget / (box.width * box.height))))
     this.stage.resize(box.width, box.height, ratio); const w = this.stage.gl.domElement.width, h = this.stage.gl.domElement.height; this.ground.resize(w, h); this.view.set(w, h); if (this.voyage) this.voyage.delta.narrow = this.narrow; if (this.lookback && this.lookback.narrow !== this.narrow) this.ask(this.lookback.gaze)
   }
   private step(now: number) {
     const delta = Math.min(.1, (now - this.last) / 1000); this.last = now; if (delta <= 0) return
+    if (this.fine.tick(delta)) { this.counted = 0; this.slow = 0; this.fit() }
     this.slow = mix(this.slow || delta, delta, .05); this.counted++; if (this.counted > 90 && this.slow > .0225 && this.quality > .35) { this.quality *= .75; this.counted = 0; this.slow = 0; this.fit() }
-    this.onTick(delta); this.paint(delta)
+    this.onTick(delta); this.paint(delta); this.fine.show(this.stage.gl)
   }
 
   /** Behind the boat, or above the whole river. */

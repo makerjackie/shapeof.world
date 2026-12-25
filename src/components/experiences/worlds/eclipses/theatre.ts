@@ -170,12 +170,13 @@ export class Theatre {
   private step(now: number) {
     const delta = Math.min(.1, (now - this.last) / 1000); this.last = now
     if (delta <= 0) return
+    if (this.stage.fine.tick(delta)) { this.stage.cap = this.cap; this.counted = 0; this.slow = 0 }
     // A machine that cannot keep up gets a slightly softer picture instead of a jerky one.
     this.slow = mix(this.slow || delta, delta, .06); this.counted++
     if (this.counted > 70 && this.slow > .027 && this.cap > .85) { this.cap = this.cap > 1.6 ? 1.5 : this.cap > 1.2 ? 1.15 : .85; this.stage.cap = this.cap; this.counted = 0; this.slow = 0 }
     if (!this.live.still) this.seconds += delta
     this.onTick(delta)
-    this.paint(delta)
+    this.paint(delta); this.stage.fine.show(this.stage.gl)
   }
 
   /** Where the Sun and the horizon should sit on the pane; from that, which way to look and how wide. */

@@ -1,4 +1,5 @@
 import { PerformanceMonitor } from '@react-three/drei'
+import { useFine } from '~/components/experiences/world-kit/fine'
 import { Canvas, useFrame } from '@react-three/fiber'
 import { Bloom, EffectComposer, SMAA, ToneMapping, Vignette } from '@react-three/postprocessing'
 import { ToneMappingMode } from 'postprocessing'
@@ -24,10 +25,11 @@ export function Scene({ mode, opening, layer, place, clear, now, onTick, tags, c
   mode: ModeId; opening: boolean; layer: LayerId; place: PlaceId; clear: boolean; now: Now; onTick: (delta: number) => void
   tags: Record<PlaceId, string>; crater: string; labels: CraterLabels; onPick: (p: PlaceId) => void; reset: number; still: boolean
 }) {
-  const [dpr, setDpr] = useState(() => Math.min(1.5, typeof window === 'undefined' ? 1 : window.devicePixelRatio))
+  const [usual, setUsual] = useState(() => Math.min(1.5, typeof window === 'undefined' ? 1 : window.devicePixelRatio)), [dpr, watching, finer] = useFine(usual)
   return (
     <Canvas flat dpr={dpr} camera={{ fov: 38, near: .05, far: 6000 }} gl={{ antialias: false, powerPreference: 'high-performance', stencil: false }}>
-      <PerformanceMonitor bounds={() => [38, 58]} flipflops={3} onDecline={() => setDpr(d => Math.max(.75, d * .8))} />
+      {watching}
+      <PerformanceMonitor bounds={() => [38, 58]} flipflops={3} onDecline={() => { if (!finer) setUsual(d => Math.max(.75, d * .8)) }} />
       <color attach="background" args={['#05070a']} />
       <Clock onTick={onTick} />
       <Suspense fallback={null}>

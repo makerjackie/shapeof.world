@@ -1,4 +1,5 @@
 /** Draws the black hole with its glowing disc. Every view of this world except the Milky Way one goes through here. */
+import { Fine } from '~/lib/fine-screen'
 import { BLUE_NOISE } from './blue-noise'
 import { makeProgram, makeTarget, makeTexture, openGl, useProgram, type Program, type Uniform } from './gl'
 import * as S from './shaders'
@@ -54,7 +55,7 @@ export class GasRenderer {
   private before: GasView | null = null
   W = 0; H = 0; w = 0; h = 0
   private cssW = 1; private cssH = 1
-  private quality = 1; private ceiling = 1.13; private slow = 0; private seen = 0
+  readonly fine = new Fine(); private quality = 1; private ceiling = 1.13; private slow = 0; private seen = 0
   readonly small: boolean
   /** Set to render at a fixed share of full size (screenshots, posters). */
   fixedScale = 0
@@ -142,7 +143,7 @@ export class GasRenderer {
   resize(cssW = this.cssW, cssH = this.cssH) {
     this.cssW = Math.max(2, cssW); this.cssH = Math.max(2, cssH)
     const gl = this.gl
-    const dpr = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt((this.small ? 1.7e6 : 3.4e6) / (this.cssW * this.cssH)))
+    const dpr = this.fine.ratio(this.cssW, this.cssH, Math.min(window.devicePixelRatio || 1, 2, Math.sqrt((this.small ? 1.7e6 : 3.4e6) / (this.cssW * this.cssH))))
     const W = Math.max(2, Math.round(this.cssW * dpr)), H = Math.max(2, Math.round(this.cssH * dpr))
     const scale = this.fixedScale || Math.min(1, Math.sqrt((this.small ? .5e6 : 1.05e6) * this.quality / (W * H)))
     const w = Math.max(2, Math.round(W * scale)), h = Math.max(2, Math.round(H * scale))
@@ -187,9 +188,11 @@ export class GasRenderer {
 
   /** Fewer rays when frames come late, more again after a calm spell. `ms` is the time since the last frame. */
   pace(ms: number) {
-    if (this.fixedScale || ms > 200 || ++this.seen <= 40) return
+    if (this.fixedScale) return
+    if (this.fine.tick(ms / 1000)) { this.slow = 16; this.seen = 0; this.resize(); return }
+    if (ms > 200 || ++this.seen <= 40) return
     this.slow = this.slow ? this.slow + (ms - this.slow) * .04 : 16
-    if (this.slow > 21 && this.quality > .26) { this.ceiling = this.quality * .95; this.quality *= .84; this.slow = 16; this.seen = 0; this.resize() }
+    if (this.slow > 21 && !this.fine.on && this.quality > .26) { this.ceiling = this.quality * .95; this.quality *= .84; this.slow = 16; this.seen = 0; this.resize() }
     else if (this.slow < 17.6 && this.seen > 600 && this.quality * 1.12 < this.ceiling) { this.quality = Math.min(1, this.quality * 1.12); this.seen = 0; this.resize() }
   }
 

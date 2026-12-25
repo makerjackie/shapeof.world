@@ -1,4 +1,5 @@
 import { Html, OrbitControls, PerformanceMonitor } from '@react-three/drei'
+import { useFine } from '~/components/experiences/world-kit/fine'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { EffectComposer, N8AO, SMAA, ToneMapping, Vignette } from '@react-three/postprocessing'
 import { ToneMappingMode } from 'postprocessing'
@@ -94,8 +95,10 @@ export function Scene({ view, trip, mode, shot, shotKey, reset, spin, pins, pick
 }) {
   const simple = useMemo(() => typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches, []), [sharp, setSharp] = useState(2), [wall, setWall] = useState<T.Texture | null>(null)
   useEffect(() => { const t = backdrop(); setWall(t); return () => t.dispose() }, [])
+  const [dpr, watching] = useFine([1, sharp], 0.5)
   return (
-    <Canvas shadows={{ type: T.PCFShadowMap }} dpr={[1, sharp]} camera={{ fov: 24, near: 10, far: 2400 }} gl={{ antialias: false, stencil: true, powerPreference: 'high-performance' }}>
+    <Canvas shadows={{ type: T.PCFShadowMap }} dpr={dpr} camera={{ fov: 24, near: 10, far: 2400 }} gl={{ antialias: false, stencil: true, powerPreference: 'high-performance' }}>
+      {watching}
       <PerformanceMonitor flipflops={2} onDecline={() => setSharp(d => Math.max(1, d - .35))} />
       {wall ? <primitive attach="background" object={wall} /> : <color attach="background" args={['#4a6a78']} />}
       <Clock onTick={onTick} />

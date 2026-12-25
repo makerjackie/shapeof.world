@@ -4,6 +4,7 @@
  * colours and fades from one act to the next.
  */
 import * as T from 'three'
+import { Fine } from '~/lib/fine-screen'
 
 /** A painter's piece of the screen, in shares of the canvas measured from the top left. */
 export type Pane = { x: number; y: number; w: number; h: number }
@@ -56,6 +57,8 @@ export class Stage {
   private fadeSeconds = 1
   private hold = false
 
+  readonly fine = new Fine()
+
   constructor(canvas: HTMLCanvasElement, private ratioCap: number) {
     this.gl = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false, depth: false })
     this.gl.autoClear = false
@@ -107,7 +110,7 @@ void main() { gl_FragColor = vec4(mix(texture2D(uOld, vUv).rgb, texture2D(uNew, 
 
   resize(width: number, height: number) {
     this.width = Math.max(1, width); this.height = Math.max(1, height)
-    this.gl.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.ratioCap))
+    this.gl.setPixelRatio(this.fine.ratio(this.width, this.height, Math.min(window.devicePixelRatio || 1, this.ratioCap)))
     this.gl.setSize(this.width, this.height, false)
     const size = this.gl.getDrawingBufferSize(new T.Vector2())
     this.target.setSize(size.x, size.y); this.kept.setSize(size.x, size.y); this.shown.setSize(size.x, size.y)

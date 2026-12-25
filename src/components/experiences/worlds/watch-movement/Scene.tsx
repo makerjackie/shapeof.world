@@ -1,4 +1,5 @@
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
+import { useFine } from '~/components/experiences/world-kit/fine'
 import { Html, OrbitControls, PerformanceMonitor } from '@react-three/drei'
 import { DepthOfField, EffectComposer, N8AO, SMAA, ToneMapping, Vignette } from '@react-three/postprocessing'
 import { ToneMappingMode, type DepthOfFieldEffect } from 'postprocessing'
@@ -263,8 +264,10 @@ export function Scene({ state, view, stage, open, quiet, focus, back, reset, spi
   const simple = useMemo(() => typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches, [])
   const [sharp, setSharp] = useState(2), [glow, setGlow] = useState<T.Texture | null>(null)
   useEffect(() => { const t = backdrop(); setGlow(t); return () => t.dispose() }, [])
+  const [dpr, watching] = useFine([1, sharp], 0.5)
   return (
-    <Canvas shadows={{ type: T.PCFShadowMap }} dpr={[1, sharp]} camera={{ fov: 26, near: 1, far: 900 }} gl={{ antialias: false, powerPreference: 'high-performance' }}>
+    <Canvas shadows={{ type: T.PCFShadowMap }} dpr={dpr} camera={{ fov: 26, near: 1, far: 900 }} gl={{ antialias: false, powerPreference: 'high-performance' }}>
+      {watching}
       <PerformanceMonitor flipflops={2} onDecline={() => setSharp(d => Math.max(1, d - .35))} />
       {glow ? <primitive attach="background" object={glow} /> : <color attach="background" args={['#424e60']} />}
       <primitive object={light} />

@@ -4,6 +4,7 @@
  * far in it goes, and time slows as things get smaller.
  */
 import { Html } from '@react-three/drei'
+import { useFine } from '~/components/experiences/world-kit/fine'
 import { Canvas, createPortal, useFrame, useThree } from '@react-three/fiber'
 import { BloomEffect, Effect, EffectComposer, EffectPass, RenderPass } from 'postprocessing'
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
@@ -550,10 +551,11 @@ function Dot({ at, ...pin }: { at: Vector3; label: string; always: boolean; onCl
 const mostPixels = 3_400_000
 
 export function Scene(props: Props) {
-  const [dpr, setDpr] = useState(() => Math.min(window.devicePixelRatio, 2, Math.max(1, Math.sqrt(mostPixels / (window.innerWidth * window.innerHeight)))))
+  const [usual, setUsual] = useState(() => Math.min(window.devicePixelRatio, 2, Math.max(1, Math.sqrt(mostPixels / (window.innerWidth * window.innerHeight))))), [dpr, watching, finer] = useFine(usual)
   return (
     <Canvas flat dpr={dpr} camera={{ fov: 34, near: 0.05, far: 200 }} gl={{ antialias: false, alpha: false, powerPreference: 'high-performance' }}>
-      <Lab {...props} onSlow={setDpr} />
+      {watching}
+      <Lab {...props} onSlow={now => { if (!finer) setUsual(now) }} />
     </Canvas>
   )
 }

@@ -1,6 +1,7 @@
 /** Runs the picture: which age is shown, the eye, the visitor's hand on the globe, and how much the machine can take. */
 import * as T from 'three'
 import { film } from '~/components/experiences/world-kit/film'
+import { Fine } from '~/lib/fine-screen'
 import { Eras } from './eras'
 import { Globe, type Pictures, type Scene } from './globe'
 import { Marks } from './marks'
@@ -66,7 +67,7 @@ export class Theatre {
   private slow = 0
   private counted = 0
   /** How much is left out: 0 is everything. */
-  level = 0
+  level = 0; private fine = new Fine()
   private raised = 0
   private wide = 1
   private tall = 1
@@ -117,7 +118,7 @@ export class Theatre {
   private leaning(lat: number) { return clamp(lat * 0.62 + 5 + Math.min(0, lat + 40) * 0.5, -66, 58) }
   private fit() {
     const box = this.host.getBoundingClientRect(); if (box.width < 2 || box.height < 2) return
-    this.wide = box.width; this.tall = box.height; const budget = (this.small ? 0.95e6 : 2.5e6) * [1, 0.7, 0.48, 0.32][this.level], ratio = Math.min(clamp(window.devicePixelRatio || 1, 1, 2), Math.sqrt(budget / (box.width * box.height)))
+    this.wide = box.width; this.tall = box.height; const budget = (this.small ? 0.95e6 : 2.5e6) * [1, 0.7, 0.48, 0.32][this.level], ratio = this.fine.ratio(box.width, box.height, Math.min(clamp(window.devicePixelRatio || 1, 1, 2), Math.sqrt(budget / (box.width * box.height))))
     this.stage.resize(box.width, box.height, ratio); this.globe?.resize(this.stage.light.width, this.stage.light.height)
   }
 
@@ -125,6 +126,7 @@ export class Theatre {
     const delta = Math.min(0.1, (time - this.last) / 1000); this.last = time; if (delta <= 0 || this.closed) return
     if (this.counted++ % 20 === 0) this.bare = this.host.closest('.experience-page')?.getAttribute('data-overlays-hidden') === 'true'
     if (!this.globe || !this.plates) return
+    if (this.counted > 0 && this.fine.tick(delta)) { this.counted = 0; this.slow = 0; this.fit() }
     // A machine that cannot keep up gets a softer picture instead of a jerky one.
     if (this.counted > 0) { this.slow = mix(this.slow || delta, delta, 0.05); if (this.counted > 80 && this.slow > 0.0225 && this.level < 3) { this.level++; this.counted = -10; this.slow = 0; this.fit() } else if (this.counted > 1200 && this.slow < 0.0175 && this.level && this.raised < 2) { this.raised++; this.level--; this.counted = -10; this.slow = 0; this.fit() } }
     const l = this.live, n = this.now, s = this.stage, quick = l.calm, before = n.age; this.seconds += quick ? 0 : delta; this.more()
@@ -136,7 +138,7 @@ export class Theatre {
     }
     const pace = (n.age - before) / delta; this.moving = mix(this.moving, pace, 0.2); this.eras.want(n.age, Math.abs(this.moving) < 0.2 ? 0 : Math.sign(this.moving), l.opening && !quick ? 20 : 5) // the opening does with one picture in four
     const era = this.eras.around(n.age); if (!era) return
-    s.fade = quick ? 1 : Math.min(1, s.fade + delta / 1.1); this.paint(delta, era); s.show()
+    s.fade = quick ? 1 : Math.min(1, s.fade + delta / 1.1); this.paint(delta, era); s.show(); this.fine.show(s.gl)
   }
 
   private paint(delta: number, era: NonNullable<ReturnType<Eras['around']>>) {

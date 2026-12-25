@@ -1,5 +1,6 @@
 import './styles/ButterflyEffect.css'
 import { useWorldReducedMotion } from '~/lib/world-motion'
+import { useFine } from '~/components/experiences/world-kit/fine'
 
 import { useEffect, useMemo, useRef, useState, type ComponentRef, type MutableRefObject } from 'react'
 import { Canvas, useFrame } from '@react-three/fiber'
@@ -1044,6 +1045,8 @@ export function ButterflyEffect({ controls }: { controls: ExperienceControls }) 
   const readoutVisible = scene === 'split' || scene === 'portrait' || scene === 'free'
   const saturated = hud.bActive && hud.sep > 2
 
+  const [dpr, watching] = useFine([1, 2])
+
   return (
     <div className={`oss-experience bf-experience${storyMode ? ' is-story' : ' is-free'} is-${scene} is-style-${effectiveStyle.id}`}>
       <div
@@ -1052,7 +1055,7 @@ export function ButterflyEffect({ controls }: { controls: ExperienceControls }) 
         aria-label={tx('蝴蝶效应模拟：两个初始状态几乎相同的光点，在混沌吸引子上逐渐飞向不同的未来')}
       >
         <Canvas
-          dpr={[1, 2]}
+          dpr={dpr}
           frameloop="always"
           gl={{ antialias: true, alpha: false, powerPreference: 'high-performance' }}
           camera={{
@@ -1062,6 +1065,7 @@ export function ButterflyEffect({ controls }: { controls: ExperienceControls }) 
             far: 220,
           }}
         >
+          {watching}
           <ButterflyScene
             loop={loop as MutableRefObject<LoopState>}
             style={effectiveStyle}

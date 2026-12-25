@@ -3,6 +3,8 @@ import * as T from 'three'
 import { hill, smooth } from './axis'
 import { AU, FAR, moon, PARSEC, path, planet, planetPath, POLE, random, VOYAGER, type Vec } from './sky'
 import { adding, Fill, over, Single } from './stage'
+import smallDay from './art/earth-day-small.webp?url&no-inline'
+import smallMore from './art/earth-more-small.webp?url&no-inline'
 
 const EARTH = planet('earth'), SUN: Vec = [-EARTH[0], -EARTH[1], -EARTH[2]], MOON = moon(), EARTH_RADIUS = 6.371e6
 export const sunAt: Vec = SUN.map(v => v * AU) as Vec, moonAt = MOON
@@ -109,23 +111,28 @@ void main() { vec2 p = (vUv * 2. - 1.) * uReach * uHalf - uSun.xy; vec3 q = vec3
 vec3 linear(vec3 c) { return mix(c / 12.92, pow(clamp((c + .055) / 1.055, 0., 1.), vec3(2.4)), step(.04045, c)); }
 void main() { float r = length(vP), z = sqrt(max(1. - r * r, 0.)); vec3 n = vec3(vP, z); vec2 q = n.xy * sqrt(2. / (1. + z)) / 1.6383; vec2 uv = vec2(q.x, -q.y) * .5 + .5; float lit = dot(n, S), day = smoothstep(-.10, .22, lit), sun = max(lit, 0.) / .4673; sun = sun < 1. ? sun : 1. + (sun - 1.) * .30;
   vec3 more = texture(uMore, uv).rgb; float cloud = smoothstep(.12, .85, more.g) * uCloud, body = 1. - smoothstep(1. - uPx, 1. + uPx, r); vec3 warm = mix(vec3(1., .56, .34), vec3(1.), smoothstep(-.02, .26, lit));
-  if (uOnly < .5) { o = vec4(linear(texture(uDay, uv).rgb) * uHas, 1.) * body; return; }
+  if (uOnly < .5) { o = vec4(mix(vec3(.004, .012, .035), linear(texture(uDay, uv).rgb), uHas), 1.) * body; return; }
   // The second time round: light and shade, clouds, city lights and air, over the land already drawn.
   float rim = pow(1. - z, 2.6), light = sun * day; vec3 h = normalize(S + vec3(0., 0., 1.)), add = vec3(1., .82, .58) * pow(max(dot(n, h), 0.), 90.) * more.b * .55 * day * (1. - cloud);
   add += vec3(1., .66, .30) * pow(max(more.r - .22, 0.) / .78, 1.9) * 1.7 * (1. - smoothstep(-.18, .05, lit)) * (1. - cloud * .8) + vec3(.94, .96, 1.) * warm * light * cloud * .92 * (1. - rim * .55) + vec3(.0045, .0016, .0012) * smoothstep(-.08, .06, lit) * smoothstep(.30, .08, lit);
   vec3 air = mix(vec3(.24, .50, 1.), vec3(1., .42, .2), smoothstep(.16, -.08, lit) * .6); add += air * rim * day * 1.05; float beyond = exp(-max(r - 1., 0.) / .013) * smoothstep(1. - uPx, 1. + uPx * .5, r) * (1. - smoothstep(1.06, 1.10, r));
   o = vec4((add * uHas * body + air * beyond * day * .85) * uAir, mix(1., mix(1., light * (1. - cloud * .94) * (1. - rim * .55), body), uAir)); }` })
     this.ball = new Single(new T.Mesh(new T.PlaneGeometry(2, 2), this.globe))
-    void this.load(base, light)
+    this.load(base, light)
   }
-  private async load(base: string, light: boolean) {
-    const file = async (name: string) => { const r = await fetch(`${base}${name}`); if (!r.ok) throw new Error(name); return r }
-    try { const data = await (await file('stars.bin')).arrayBuffer(); if (!this.gone) this.stars = new Stars(data) } catch (error) { console.warn(error) }
-    try {
-      const images = await Promise.all([`earth-day${light ? '-s' : ''}.webp`, `earth-more${light ? '-s' : ''}.webp`].map(async n => createImageBitmap(await (await file(n)).blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })))
-      if (this.gone) return images.forEach(i => i.close())
-      this.maps = images.map(i => { const t = new T.Texture(i as unknown as HTMLImageElement); t.flipY = false; t.generateMipmaps = true; t.minFilter = T.LinearMipmapLinearFilter; t.colorSpace = T.NoColorSpace; t.anisotropy = 4; t.needsUpdate = true; return t }); this.globe.uniforms.uDay.value = this.maps[0]; this.globe.uniforms.uMore.value = this.maps[1]
-    } catch (error) { console.warn(error) }
+  private load(base: string, light: boolean) {
+    const file = async (url: string) => { const r = await fetch(url); if (!r.ok) throw new Error(url); return r }
+    // One lost file must not leave a hole for the rest of the visit.
+    const keepTrying = (get: () => Promise<void>) => { void get().catch(error => { console.warn(error); if (!this.gone) window.setTimeout(() => keepTrying(get), 3000) }) }
+    const globe = async (urls: string[], fine: boolean) => {
+      const images = await Promise.all(urls.map(async url => createImageBitmap(await (await file(url)).blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })))
+      if (this.gone || (!fine && this.maps.length)) return images.forEach(i => i.close())
+      const old = this.maps; this.maps = images.map(i => { const t = new T.Texture(i as unknown as HTMLImageElement); t.flipY = false; t.generateMipmaps = true; t.minFilter = T.LinearMipmapLinearFilter; t.colorSpace = T.NoColorSpace; t.anisotropy = 4; t.needsUpdate = true; return t }); old.forEach(t => t.dispose()); this.globe.uniforms.uDay.value = this.maps[0]; this.globe.uniforms.uMore.value = this.maps[1]
+    }
+    // The whole Earth is behind the pictures of the ground, which end in a square. A small one comes first, for those who fly out before the large one is here.
+    keepTrying(() => globe([smallDay, smallMore], false))
+    keepTrying(async () => { const data = await (await file(`${base}stars.bin`)).arrayBuffer(); if (!this.gone) this.stars = new Stars(data) })
+    keepTrying(() => globe([`earth-day${light ? '-s' : ''}.webp`, `earth-more${light ? '-s' : ''}.webp`].map(name => base + name), true))
   }
   get ready() { return !!this.stars }
   /** The stars around us and behind the planets. Farther out they sink, each by its own distance, into the light of the whole disc. */

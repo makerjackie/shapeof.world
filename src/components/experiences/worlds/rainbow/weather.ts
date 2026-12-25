@@ -4,6 +4,8 @@
  * from `rainbow-optics.ts` alone — the profile is handed over as a strip of colours by angle, and every pixel, every
  * puddle and every drop looks up its own angle from the antisolar direction.
  */
+import { Fine } from '~/lib/fine-screen'
+
 import type { RainbowProfile } from './rainbow-optics'
 import { CURTAIN_HALF_WIDTH_M, CURTAIN_TOP_M, CURTAIN_X_M, sunlightDirection, type Camera, type RainDrops, type Vec3 } from './rainbow-scene'
 
@@ -349,6 +351,7 @@ export function openWeather(canvas: HTMLCanvasElement, drops: RainDrops) {
   let profileTexture: WebGLTexture | null = null, noiseTexture: WebGLTexture | null = null, shownProfile: RainbowProfile | null = null
   let bladeShape: WebGLVertexArrayObject | null = null, rainShape: WebGLVertexArrayObject | null = null, plain: WebGLVertexArrayObject | null = null
   let budget = phone ? 1_000_000 : 2_300_000, slow = 0, seen = 0, last = 0
+  const fine = new Fine(0.5)
 
   const build = (vertex: string, fragment: string, names: string[] = []) => {
     const program = gl.createProgram()!
@@ -427,12 +430,13 @@ export function openWeather(canvas: HTMLCanvasElement, drops: RainDrops) {
       /* a machine that cannot keep up gets fewer pixels, not fewer frames */
       const now = performance.now(), gap = now - last
       last = now
-      if (gap < 200) { slow += gap; seen++ }
+      if (fine.tick(gap / 1000) || fine.on) slow = seen = 0
+      else if (gap < 200) { slow += gap; seen++ }
       if (seen === 45) {
         if (slow / seen > 21 && budget > 420_000) budget *= 0.72
         slow = seen = 0
       }
-      const ratio = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(budget / (camera.width * camera.height)))
+      const ratio = fine.ratio(camera.width, camera.height, Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(budget / (camera.width * camera.height))))
       const w = Math.round(camera.width * ratio), h = Math.round(camera.height * ratio)
       if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h }
       gl.viewport(0, 0, w, h)
@@ -478,6 +482,7 @@ export function openWeather(canvas: HTMLCanvasElement, drops: RainDrops) {
         gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, BLADE_POINTS, blades)
       }
       gl.bindVertexArray(null)
+      fine.show(gl)
     },
     close() {
       canvas.removeEventListener('webglcontextlost', lost)

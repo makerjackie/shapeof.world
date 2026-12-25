@@ -297,6 +297,7 @@ export class Director {
     this.last = view
     const flying = wish.mode === 'ship' && wish.leg !== 'hover'
     gas.render(view, this.calm && !(flying && wish.playing) ? 0 : (flying ? (wish.playing ? this.news.rate : 0) : GAS_RATE) * delta)
+    gas.fine.show(gas.gl)
     if (!this.calm) gas.pace(ms)
     this.tellNews(view, ms)
     return true

@@ -16,7 +16,7 @@
 |---|---|---|
 | 荷塘、小瀛洲、西湖 | 自己用 Blender 渲的 | 岸线、路、房子和树：OpenStreetMap，ODbL，© OpenStreetMap contributors。荷叶长在哪里：哨兵二号卫星图 |
 | 杭州到长三角 | 卫星照片拼的 | Contains modified Copernicus Sentinel data 2025（2025-09-16，<https://registry.opendata.aws/sentinel-2-l2a-cogs/>） |
-| 地球的陆地、夜里的灯、云 | NASA 图，换成从荷塘正上方看的样子 | Blue Marble Next Generation、Black Marble 2016、Blue Marble Clouds，公有领域，NASA Earth Observatory / Goddard |
+| 地球的陆地、夜里的灯、云 | NASA 图，换成从荷塘正上方看的样子。`art/earth-day-small.webp`、`art/earth-more-small.webp` 是同两张图缩到 256 像素，大图没到之前先用 | Blue Marble Next Generation、Black Marble 2016、Blue Marble Clouds，公有领域，NASA Earth Observatory / Goddard |
 | 荷叶表面、细胞、细胞核 | 自己建模渲的 | 小疙瘩每平方毫米 3431 个，蜡管长 0.3–1 微米、粗 80–120 纳米：Ensikat 等，2011，<https://www.beilstein-journals.org/bjnano/articles/2/19> |
 | 染色质、核小体、原子 | 自己渲的，核小体上每颗原子的位置是真的。25 纳米以内按电子云画：每颗原子的电子往外大约每 0.033 纳米淡到三分之一，云厚到透不过光的地方就是看见的表面，没有硬壳 | PDB 1KX5（Davey 等，2002）、1BNA（Drew 等，1981），CC0 |
 | 电子云 | 页面上实时算 | 碳原子的 Hartree–Fock 波函数：Koga 等，1999。旁边的原子用同一条曲线按范德华半径缩放，是近似 |

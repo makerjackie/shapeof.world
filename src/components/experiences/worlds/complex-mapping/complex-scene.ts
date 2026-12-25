@@ -4,6 +4,8 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js'
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+import { Fine } from '~/lib/fine-screen'
+
 import { type ComplexFnId } from './complex-mapping-model'
 import { sampleComplexSurface, type SurfaceComponent, type SurfaceSample } from './complex-surface-model'
 
@@ -82,7 +84,6 @@ function bounds(fn: ComplexFnId) {
 
 export function createComplexScene(canvas: HTMLCanvasElement, onFailure: () => void) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' })
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
   renderer.setClearColor(0x030508, 0)
   const scene = new THREE.Scene()
   const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 100)
@@ -140,6 +141,7 @@ export function createComplexScene(canvas: HTMLCanvasElement, onFailure: () => v
   let nextPositions: Float32Array | null = null
   let transitionStart = 0
   let lastSize = ''
+  const usual = Math.min(window.devicePixelRatio, 2), fine = new Fine()
   let isMobile = false
   let lastFrame = 0
   let raf = 0
@@ -157,11 +159,13 @@ export function createComplexScene(canvas: HTMLCanvasElement, onFailure: () => v
   function resize() {
     const w = canvas.clientWidth, h = canvas.clientHeight
     if (!w || !h) return
-    const key = `${w}:${h}`
+    const ratio = fine.ratio(w, h, usual), key = `${w}:${h}:${ratio}`
     if (key === lastSize) return
     const wasMobile = isMobile
     isMobile = w < 720
+    renderer.setPixelRatio(ratio)
     renderer.setSize(w, h, false)
+    composer.setPixelRatio(ratio)
     composer.setSize(w, h)
     camera.aspect = w / h
     camera.fov = isMobile ? 43 : 36
@@ -251,10 +255,11 @@ export function createComplexScene(canvas: HTMLCanvasElement, onFailure: () => v
     if (document.hidden) { lastFrame = now; return }
     const dt = Math.min((now - lastFrame) / 1000, 0.05)
     lastFrame = now
+    if (fine.tick(dt)) resize()
     material.uniforms.transition.value = reduced ? 1 : THREE.MathUtils.smoothstep((now - transitionStart) / 850, 0, 1)
     orbit.autoRotate = settings.rotating && !settings.mapping && !reduced
     orbit.update(dt)
-    try { composer.render(dt) } catch (error) {
+    try { composer.render(dt); fine.show(renderer) } catch (error) {
       cancelAnimationFrame(raf)
       console.error('Complex surface render failed', error)
       onFailure()

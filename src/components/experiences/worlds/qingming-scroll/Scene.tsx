@@ -1,4 +1,5 @@
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
+import { useFine } from '~/components/experiences/world-kit/fine'
 import { PerformanceMonitor, useTexture } from '@react-three/drei'
 import { Suspense, useEffect, useRef, useState, type MutableRefObject, type RefObject } from 'react'
 import { Pin } from '~/components/experiences/world-kit'
@@ -38,11 +39,12 @@ function Stage({ first, engine, marks, layer, near, handlers }: { first: Shot; e
 /** Draws the town and keeps the dots on their places. All words come in already translated. */
 export function Scene({ first, engine, marks, near = 1e9, onReady, onTap, onTwice, onMoved, onPin, onFrame }: { first: Shot; engine: MutableRefObject<World | null>; marks: readonly Mark[]; near?: number; onReady: (w: World) => void; onTap: Taps['tap']; onTwice: Taps['twice']; onMoved: Taps['moved']; onPin: (id: string) => void; onFrame: () => void }) {
   const layer = useRef<HTMLDivElement>(null), handlers = useRef<Handlers>(null!); handlers.current = { onReady, onFrame, tap: onTap, twice: onTwice, moved: onMoved }
-  const [sharp, setSharp] = useState(() => window.matchMedia('(pointer: coarse)').matches ? 1.5 : 1.75)
+  const [sharp, setSharp] = useState(() => window.matchMedia('(pointer: coarse)').matches ? 1.5 : 1.75), [dpr, watching, finer] = useFine([1, sharp])
   return (
     <>
-      <Canvas shadows="percentage" dpr={[1, sharp]} gl={{ antialias: false, powerPreference: 'high-performance', alpha: false, stencil: false }} flat>
-        <PerformanceMonitor flipflops={3} bounds={() => [33, 58]} onDecline={() => { if (sharp > 1) setSharp(d => Math.max(1, d - 0.25)); else engine.current?.relax() }} />
+      <Canvas shadows="percentage" dpr={dpr} gl={{ antialias: false, powerPreference: 'high-performance', alpha: false, stencil: false }} flat>
+        {watching}
+        <PerformanceMonitor flipflops={3} bounds={() => [33, 58]} onDecline={() => { if (finer) return; if (sharp > 1) setSharp(d => Math.max(1, d - 0.25)); else engine.current?.relax() }} />
         <Suspense fallback={null}><Stage first={first} engine={engine} marks={marks} layer={layer} near={near} handlers={handlers} /></Suspense>
       </Canvas>
       <div ref={layer} className="qm-pins" data-experience-overlay="true">

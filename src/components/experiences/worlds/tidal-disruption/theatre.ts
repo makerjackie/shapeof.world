@@ -1,5 +1,6 @@
 /** Runs the picture: the hole in the visitor's hand, the star, the eye, and how much the machine can take. */
 import { film } from '~/components/experiences/world-kit/film'
+import { Fine } from '~/lib/fine-screen'
 import { BENDS, bendTable, ROWS, seenTable, TURNS } from './bend'
 import { Flight, MILLION, NEAR, type Eye, type Phase, type View } from './flight'
 import { fillTexture, FULL, isBuilt, makeNoise, makeProgram, makeTexture, openGl, useProgram, type Program } from './gl'
@@ -83,7 +84,7 @@ export class Theatre {
   private last = 0
   private slow = 0
   private counted = 0
-  private level = 0
+  private level = 0; private fine = new Fine(0.7)
   private wide = 1
   private tall = 1
   private closed = false
@@ -109,7 +110,7 @@ export class Theatre {
   get narrow() { return this.wide <= 720 || this.wide / this.tall < 0.9 }
   private fit() {
     const box = this.host.getBoundingClientRect(); if (box.width < 2 || box.height < 2) return
-    this.wide = box.width; this.tall = box.height; const budget = (this.small ? 0.9e6 : 2.6e6) * [1, 0.72, 0.5, 0.34][this.level], ratio = Math.min(clamp(window.devicePixelRatio || 1, 1, 2), Math.sqrt(budget / (box.width * box.height)))
+    this.wide = box.width; this.tall = box.height; const budget = (this.small ? 0.9e6 : 2.6e6) * [1, 0.72, 0.5, 0.34][this.level], ratio = this.fine.ratio(box.width, box.height, Math.min(clamp(window.devicePixelRatio || 1, 1, 2), Math.sqrt(budget / (box.width * box.height))))
     this.canvas.width = Math.round(box.width * ratio); this.canvas.height = Math.round(box.height * ratio); this.stage.resize(this.canvas.width, this.canvas.height); this.swarm.rows = Math.round(this.swarm.down * [1, 0.8, 0.6, 0.45][this.level])
   }
 
@@ -177,11 +178,12 @@ export class Theatre {
   private frame(now: number) {
     const delta = Math.min(0.05, (now - this.last) / 1000); this.last = now; if (delta <= 0 || this.closed) return
     if (!this.ready) { if (![this.space, ...this.stage.programs, ...this.swarm.programs].every(p => isBuilt(this.gl, p))) return; this.begin(); return }
+    if (this.fine.tick(delta)) { this.counted = 0; this.slow = 0; this.fit() }
     this.counted++; this.slow = mix(this.slow || delta, delta, 0.05); if (this.counted > 90 && this.slow > 0.0225 && this.level < 3) { this.level++; this.counted = -20; this.slow = 0; this.fit() }
     this.seconds += delta; this.stage.fade = Math.min(1, this.stage.fade + delta / 0.9); this.star = Math.min(1, this.star + delta / 0.8)
     if (this.flying) {
       const f = this.flight; f.narrow = this.narrow; f.calm = this.live.calm; film({ theatre: this, flight: f, eye: this.eye, env: this.env, live: this.live }); f.update(delta, this.swarm, () => this.physics()); this.clock = f.clock; this.star = f.star; this.stage.flash = f.flash; const [hx, hy] = this.spot(this.env.hole); this.stage.flashAt = [hx / this.wide, 1 - hy / this.tall]
-      this.lean = f.along; if (f.phase === 'fly' || f.phase === 'away') this.wobble(delta); this.draw(); this.onMarks(this.marks())
+      this.lean = f.along; if (f.phase === 'fly' || f.phase === 'away') this.wobble(delta); this.draw(); this.fine.show(this.gl); this.onMarks(this.marks())
       this.onNews({ mass: this.env.mass, far: len(this.env.hole), held: f.held, moved: true, at: [0, 0], phase: f.phase, days: f.days, share: f.share, closest: f.way.falls ? 0 : f.way.closest, curve: f.curve }); return
     }
     this.stage.flash = 0
@@ -190,7 +192,7 @@ export class Theatre {
     film({ theatre: this, eye: this.eye, env: this.env, live: this.live })
     // Time runs slower while the star comes apart: that is the part to look at.
     this.pace = mix(this.pace, this.moved ? mix(1, 0.42, ease(0.02, 0.2, 1 - this.env.mass) * ease(0, 1.4, this.pace && this.sinceWhole < 9 ? 1.4 : 0)) : 1, 1 - Math.exp(-delta * 4)); if (this.env.mass < 0.97) this.sinceWhole += delta
-    this.advance(delta * this.rate * this.pace, delta); this.draw()
+    this.advance(delta * this.rate * this.pace, delta); this.draw(); this.fine.show(this.gl)
     this.onNews({ mass: this.env.mass, far: len(this.env.hole), held: this.held, moved: this.moved, at: this.spot(this.env.hole), phase: 'aim', days: 0, share: 0, closest: 0, curve: 0 })
   }
   /** The eye stays on the star while there is one, and then on the hole. */
