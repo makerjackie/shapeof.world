@@ -26,7 +26,7 @@
 @media (prefers-reduced-motion: reduce) { .wk .dp-word button[data-try] { animation: none; box-shadow: 0 0 0 3px #ffffffd8; } }
 @container (max-width: 1080px) { .dp-gene { gap: 8px; padding: 10px 10px 8px; } .wk .dp-word button { width: 24px; } .dp-word small { font-size: 11px; } }
 @container (max-width: 720px) or (max-aspect-ratio: 9/10) {
-  .dp-gene { right: 4cqw; left: 4cqw; bottom: calc(var(--wk-rail) + 66px); display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px 4px; padding: 10px 8px 8px; transform: none; }
+  .dp-gene { right: 4cqw; left: 4cqw; bottom: calc(var(--wk-rail) + 84px); display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px 4px; padding: 10px 8px 8px; transform: none; }
   .wk:has(.dp-stage[data-started]) .wk-hint { display: none; } .wk:has(.wk-transport) .dp-count { right: 112px; bottom: calc(var(--wk-rail) + 148px); }
   .wk:has(.dp-stage):has(.wk-transport) .wk-tools { display: flex; bottom: calc(var(--wk-rail) + 142px); }
   .dp-word { gap: 2px; } .wk .dp-word button { width: 31px; height: 34px; }

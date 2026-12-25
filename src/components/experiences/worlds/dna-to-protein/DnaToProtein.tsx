@@ -27,7 +27,7 @@ export function DnaToProtein({ controls }: { controls: ExperienceControls }) {
   const live = useRef<Live>(null as unknown as Live)
   if (!live.current) {
     const mode = readOption(incoming, 'mode', ['', ...modes] as const, ''), at = readNumber(incoming, 'at', -1, { min: -1, max: OPEN - 1 }), to = readOption(incoming, 'to', ['', ...LETTERS] as const, ''), copies = readOption(incoming, 'copies', ['0', '1', '2'] as const, '2')
-    live.current = { mode: mode || 'letters', started: mode !== '', still: worldPrefersReducedMotion(), letter: Math.round(readNumber(incoming, 'letter', HERE, { min: 1, max: GENE })), run: true, real: readBoolean(incoming, 'real', false), open: readBoolean(incoming, 'open', true), change: at >= 0 && to ? { at: Math.round(at), letter: to } : null, copies: Number(copies) as 0 | 1 | 2, oxygen: readNumber(incoming, 'oxygen', 0.3, { min: 0, max: 1 }), malaria: readBoolean(incoming, 'malaria', false), inside: readBoolean(incoming, 'inside', false) }
+    live.current = { mode: mode || 'letters', started: mode !== '', still: worldPrefersReducedMotion(), letter: Math.round(readNumber(incoming, 'letter', HERE, { min: 1, max: GENE })), run: !worldPrefersReducedMotion(), real: readBoolean(incoming, 'real', false), open: readBoolean(incoming, 'open', true), change: at >= 0 && to ? { at: Math.round(at), letter: to } : null, copies: Number(copies) as 0 | 1 | 2, oxygen: readNumber(incoming, 'oxygen', 0.3, { min: 0, max: 1 }), malaria: readBoolean(incoming, 'malaria', false), inside: readBoolean(incoming, 'inside', false) }
   }
   const [ui, show] = useState<Live>(() => ({ ...live.current })), [seen, look] = useState<Seen>(blank), [broken, setBroken] = useState(false), [tried, setTried] = useState(live.current.change !== null)
   const set = useCallback((patch: Partial<Live>) => { Object.assign(live.current, patch); show({ ...live.current }) }, [])
@@ -49,7 +49,7 @@ export function DnaToProtein({ controls }: { controls: ExperienceControls }) {
   /** The word that holds the changed letter, counted with the first one. */
   function first() { const c = live.current.change; return c ? Math.floor(c.at / 3) + 1 : Math.floor(THE_ONE / 3) + 1 }
   const enter = (mode: ModeId) => {
-    const t = theatre.current, was = live.current.mode; set({ started: true, run: true, real: false, ...(mode === 'blood' ? { inside: false } : {}) })
+    const t = theatre.current, was = live.current.mode; set({ started: true, run: !live.current.still, real: false, ...(mode === 'blood' ? { inside: false } : {}) })
     if (mode === 'change' && was !== 'change' && t) t.ribosome.jump(Math.max(1, first() - 1)); if (mode === 'make' && was === 'change') t?.ribosome.jump(1)
     t?.go(mode); show({ ...live.current })
   }
@@ -118,9 +118,9 @@ export function DnaToProtein({ controls }: { controls: ExperienceControls }) {
         </WorldTitle>
         <div className="dp-gene wk-glass" role="group" aria-label={tx('基因开头的字母')} data-experience-overlay="true">
           {Array.from({ length: OPEN / 3 }, (_, w) => { const now = changed(w + 1, c), amino = read(now), mine = c && Math.floor(c.at / 3) === w; return (
-            <div key={w} className="dp-word" data-now={seen.made === w || undefined} data-changed={mine || undefined}>
+            <div key={w} className="dp-word" data-now={(what !== 'start' && seen.made === w) || undefined} data-changed={mine || undefined}>
               <div>{spots.slice(w * 3, w * 3 + 3).map(i => { const l = letterAt(i, c); return <button key={i} type="button" data-letter={l} data-new={c?.at === i || undefined} data-try={!tried && i === THE_ONE || undefined} aria-label={`${i + 1} ${l} → ${after(l)}`} onClick={() => put(i)}>{l}</button> })}</div>
-              <small>{mine && amino !== read(wordAt(w + 1)) ? <b>{tx(names[amino])}</b> : tx(names[amino])}</small>
+              <small>{mine && what === 'start' ? '–' : mine && amino !== read(wordAt(w + 1)) ? <b>{tx(names[amino])}</b> : tx(names[amino])}</small>
             </div>
           ) })}
         </div>

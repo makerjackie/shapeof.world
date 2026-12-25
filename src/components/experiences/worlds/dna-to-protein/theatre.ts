@@ -133,7 +133,7 @@ export class Theatre {
     const t = 1 - Math.exp(-dt * 11); for (const key of ['yaw', 'pitch', 'far'] as const) this.turn[key] = live.still ? this.want[key] : mix(this.turn[key], this.want[key], t)
     this.front = live.started ? Math.max(0, live.still ? 0 : this.front - dt * 0.8) : 1; const { u } = this, view = this.view = this.held ?? (this.front ? this.cover(this.aim(u), soft(this.front)) : this.aim(u)); this.look(view, camera)
     const lead = this.lead(u), eye = this.p.set(...view.at), deep = u > 3.72; n.group.visible = eye.x > GATE[0] - 150 && !deep; r.group.visible = eye.x < GATE[0] + 40 && u < 3.55
-    if (live.mode === 'copy' && live.run) { n.wrote += dt * (n.wrote < 14 ? 22 : live.real ? WRITE_RATE : COPY); if (n.wrote > 1608) n.wrote = -20 } else if (live.mode === 'letters' && n.wrote > -26) n.wrote = live.still || n.wrote < -25.9 ? -26 : mix(n.wrote, -26, 1 - Math.exp(-dt * 4))
+    if (live.mode === 'copy' && live.still && n.wrote < 60) n.wrote = 60; if (live.mode === 'copy' && live.run) { n.wrote += dt * (n.wrote < 14 ? 22 : live.real ? WRITE_RATE : COPY); if (n.wrote > 1608) n.wrote = -20 } else if (live.mode === 'letters' && n.wrote > -26) n.wrote = live.still || n.wrote < -25.9 ? -26 : mix(n.wrote, -26, 1 - Math.exp(-dt * 4))
     n.lift = soft(1 - u / 0.4); if (n.group.visible) n.step(this.time, dt, camera, eye.clone(), lead, live.still, u < 0.45 ? this.letter : 0)
     this.work(dt); r.late = Math.max(0, n.toYard + START + (Math.floor(r.made) - 1) * 3 + HELD * 2 - lead); if (r.group.visible) r.step(dt, this.time, camera, live.still); this.inside(dt)
     this.onTick(dt); film({ theatre: this, camera, live, time: this.time })
@@ -169,7 +169,7 @@ export class Theatre {
     p.hooked = u > 3.59 && live.oxygen < 0.7 ? 1 : 0; if (p.group.visible) { p.lay.copy(r.lay); p.step(dt, this.time, this.q.copy(r.heap).add(r.group.position).sub(AFLOAT), live.still) }
     if (!this.blood && (u > 3 || (this.packed.ready && this.time > 5))) this.blood = new Blood(this.growth, this.frame.small)
     const b = this.blood; if (!b || u < 3.6) return
-    b.copies = live.copies; b.oxygen = live.started || u < 3.9 ? live.oxygen : 0.85; b.malaria = live.malaria; b.pace = live.started || u < 3.9 ? 1 : 0.4; b.hold = soft((3.995 - u) / 0.05); b.cut = soft((3.93 - u) / 0.06); b.star = live.copies === 2 && live.oxygen < 0.7 ? 1 : 0; b.step(dt, this.second)
+    b.copies = live.copies; b.oxygen = live.started || u < 3.9 ? live.oxygen : 0.85; b.malaria = live.malaria; b.pace = live.still ? 0.3 : live.started || u < 3.9 ? 1 : 0.4; b.hold = soft((3.995 - u) / 0.05); b.cut = soft((3.93 - u) / 0.06); b.star = live.copies === 2 && live.oxygen < 0.7 ? 1 : 0; b.step(dt, this.second)
   }
   private q = new T.Vector3(); private c = new T.Vector3()
   /** Where the haemoglobin that is followed is by then. */

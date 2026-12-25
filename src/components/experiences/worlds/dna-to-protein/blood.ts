@@ -31,8 +31,8 @@ export class Blood {
   copies = 2; oxygen = 1; malaria = false
   /** 0: the followed cell floats freely; 1: it is held in place, cut open. */
   hold = 0; cut = 0; /** Share of the usual speed. */ pace = 1; /** Shape of the followed cell while it is held. */ star = 0; readonly knife = knife(1)
-  /** Capillaries that let nothing through, and the share of cells that have turned or caught the parasite. */
-  jammed = 0; turned = 0; infected = 0
+  /** The share of cells that have turned, and of those that have caught the parasite. */
+  turned = 0; infected = 0
   private cells: Cell[] = []; private bin: { dispose(): void }[] = []; private lines = ways.map(w => new T.CatmullRomCurve3(w.map(p => new T.Vector3(p[0], p[1], p[2])), false, 'centripetal')); private along: { p: T.Vector3[]; t: T.Vector3[]; r: number[]; mouth: number; long: number }[]
   private spot!: T.InstancedBufferAttribute; private turn!: T.InstancedBufferAttribute; private how!: T.InstancedBufferAttribute; private way!: T.InstancedBufferAttribute; private g!: T.InstancedBufferGeometry; private one!: T.Mesh; private u = { uStarve: { value: new T.Vector3() }, uAir: { value: 1 }, uMix: { value: new T.Vector2() } }; private flow = [1, 1, 1]; private random = rolls(23); private gone = false; private bugs: { p: T.Vector3; v: T.Vector3; q: T.Quaternion; s: number }[] = []; private bugSpot!: T.InstancedBufferAttribute; private bugTurn!: T.InstancedBufferAttribute; private bugGeo!: T.InstancedBufferGeometry; private starved = [0, 0, 0]
   constructor(private growth: Growth, private small: boolean) {
@@ -43,7 +43,7 @@ export class Blood {
   }
   private enter(c: Cell, s: number) { const { p, r } = this.along[c.way], i = clamp(Math.round(s * 2), 0, p.length - 1), a = this.random() * 6.28, o = Math.max(0, r[i] - 3) * Math.sqrt(this.random()); c.s = s; c.p.copy(p[i]).add(this.w.set(0, Math.cos(a) * o, Math.sin(a) * o)); c.stuck = 0; c.slip = 0; c.ill = 0 }
   private async build() {
-    const { small, scene } = this, S = pigmentSet(this.u)
+    const { small, scene } = this, S = pigments
     // ---- the cells
     const orb = new T.IcosahedronGeometry(1, small ? 14 : 24); orb.deleteAttribute('uv'); const n = orb.getAttribute('position').count, marks = new Uint8Array(n * 4); for (let i = 0; i < n; i++) marks[i * 4] = 255; orb.setAttribute('aMark', new T.BufferAttribute(marks, 4))
     const g = this.g = new T.InstancedBufferGeometry(); for (const k of Object.keys(orb.attributes)) g.setAttribute(k, orb.getAttribute(k)); g.index = orb.index; const most = this.cells.length, list = () => { const a = new T.InstancedBufferAttribute(new Float32Array(most * 4), 4); a.setUsage(T.DynamicDrawUsage); return a }; this.spot = list(); this.turn = list(); this.how = list(); this.way = list(); g.setAttribute('iSpot', this.spot); g.setAttribute('iTurn', this.turn); g.setAttribute('iHow', this.how); g.setAttribute('iWay', this.way)
@@ -67,8 +67,6 @@ export class Blood {
   private uSpot = { value: new T.Vector4() }; private uTurn = { value: new T.Vector4(0, 0, 0, 1) }; private uHow = { value: new T.Vector4() }
   /** The share of oxygen below which a cell turns. With one plain copy it does not happen at what the body offers. */
   private limit(c: Cell) { return this.copies < 2 ? -1 : c.seed < 0.08 ? 2 : 0.12 + c.seed * 0.66 }
-  /** Everything at once as it is after a while. */
-  settle() { for (let i = 0; i < 240; i++) this.step(1 / 20, null) }
   step(dt: number, camera: T.PerspectiveCamera | null) {
     if (camera) sharpen(this.knife, camera); const { cells, along, v, w } = this, k = Math.min(dt, 0.05); let turned = 0, ill = 0; const blocked = [0, 0, 0]
     this.knife.uKnife.value[0].set(0, 0, 1, CORE.z + (1 - this.cut) * 6.2)
@@ -93,11 +91,11 @@ export class Blood {
     })
     // ---- neighbours and walls keep them where they can be
     for (let round = 0; round < 2; round++) {
-      for (let i = 0; i < cells.length; i++) for (let j = i + 1; j < cells.length; j++) { const a = cells[i], b = cells[j]; v.subVectors(b.p, a.p); if (Math.abs(v.x) > 8 || (a.squeeze > 0.25 && b.squeeze > 0.25 && a.way === b.way)) continue; const held = i === 0 && this.hold > 0.5; if (held) { v.z *= 0.55; v.x *= 0.8 } const need = held ? 9.2 : 5.1 + 0.7 * (a.bent + b.bent) + 0.9 * Math.min(a.squeeze, b.squeeze) - 1.4 * Math.max(a.squeeze, b.squeeze), l = v.length() || 1; if (l >= need) continue; v.multiplyScalar((need - l) / l * 0.32); if (held) { v.x *= 0.1; v.y = (v.y || 0.1) * 1.6 } const ha = i === 0 && this.hold > 0.5 ? 0 : a.stuck > 0 ? 0.08 : 1, hb = b.stuck > 0 ? 0.08 : 1; a.p.addScaledVector(v, -ha); b.p.addScaledVector(v, hb) }
+      for (let i = 0; i < cells.length; i++) for (let j = i + 1; j < cells.length; j++) { const a = cells[i], b = cells[j]; v.subVectors(b.p, a.p); if (Math.abs(v.x) > 8 || (a.squeeze > 0.25 && b.squeeze > 0.25 && a.way === b.way)) continue; const held = i === 0 && this.hold > 0.5; if (held) { v.z *= 1.7; v.x *= 0.8 } const need = held ? 9.2 : 5.1 + 0.7 * (a.bent + b.bent) + 0.9 * Math.min(a.squeeze, b.squeeze) - 1.4 * Math.max(a.squeeze, b.squeeze), l = v.length() || 1; if (l >= need) continue; v.multiplyScalar((need - l) / l * 0.32); if (held) { v.x *= 0.1; v.z *= 0.6; v.y = (v.y || 0.1) * 1.6 } const ha = i === 0 && this.hold > 0.5 ? 0 : a.stuck > 0 ? 0.08 : 1, hb = b.stuck > 0 ? 0.08 : 1; a.p.addScaledVector(v, -ha); b.p.addScaledVector(v, hb) }
       cells.forEach((c, i) => { if (i === 0 && this.hold > 0.5) return; const need = mix(3.1, 2.4, c.bent), room = -outside(c.p.x, c.p.y, c.p.z), gap = Math.min(need, 0.98 * (this.along[c.way].r[clamp(Math.round(c.s * 2), 0, this.along[c.way].r.length - 1)])) - room; if (gap > 0) { const h = 0.3, gx = outside(c.p.x + h, c.p.y, c.p.z) - outside(c.p.x - h, c.p.y, c.p.z), gy = outside(c.p.x, c.p.y + h, c.p.z) - outside(c.p.x, c.p.y - h, c.p.z), gz = outside(c.p.x, c.p.y, c.p.z + h) - outside(c.p.x, c.p.y, c.p.z - h), l = Math.hypot(gx, gy, gz) || 1; c.p.addScaledVector(v.set(gx / l, gy / l, gz / l), -gap * 0.6) } if (c.p.z > 0.9) c.p.z = mix(c.p.z, 0.9, 0.3) })
     }
     for (const c of cells) { const a = along[c.way]; let best = c.s, d = 1e9; for (let s = c.s - 1.5; s <= c.s + 3; s += 0.5) { const j = Math.round(s * 2); if (j < 0 || j >= a.p.length) continue; const l = a.p[j].distanceToSquared(c.p); if (l < d) { d = l; best = s } } c.s = Math.max(c.s - 0.5, best) }
-    this.jammed = blocked.reduce((s, b) => s + b, 0); this.turned = turned / cells.length; this.infected = ill / cells.length; if (!this.g) return
+    this.turned = turned / cells.length; this.infected = ill / cells.length; if (!this.g) return
     let at = 0; cells.forEach((c, i) => {
       if (i === 0 && this.cut > 0.001) { this.uSpot.value.set(c.p.x, c.p.y, c.p.z, c.seed); this.uTurn.value.set(lies.x, lies.y, lies.z, lies.w); this.uHow.value.set(c.bent, 0, 0, 1); return }
       const a = along[c.way], t = a.t[clamp(Math.round(c.s * 2), 0, a.t.length - 1)]; this.q.setFromUnitVectors(X, t); if (i === 0 && this.hold > 0) c.q.slerp(lies, 1 - Math.exp(-k * 12 * this.hold)); this.r.copy(this.q).invert().multiply(c.q); this.spot.setXYZW(at, c.p.x, c.p.y, c.p.z, c.seed); this.turn.setXYZW(at, this.r.x, this.r.y, this.r.z, this.r.w); this.how.setXYZW(at, c.bent, c.squeeze, c.ill, 1); this.way.setXYZW(at, this.q.x, this.q.y, this.q.z, this.q.w); at++
@@ -112,7 +110,7 @@ export class Blood {
 const X = new T.Vector3(1, 0, 0), Y = new T.Vector3(0, 1, 0), Z = new T.Vector3(0, 0, 1)
 
 /** How cells, lining and tissue are coloured. */
-function pigmentSet(_: object) {
+const pigments = (() => {
   const c = (hex: string) => { const q = rgb(hex); return `vec3(${q.r.toFixed(3)}, ${q.g.toFixed(3)}, ${q.b.toFixed(3)})` }
   return {
     head: /* glsl */`uniform vec3 uStarve; uniform float uAir; uniform vec2 uMix;
@@ -146,4 +144,4 @@ function pigmentSet(_: object) {
       // The thin wall of the vessel, and what goes without oxygen behind a stopper.
       col = mix(col, ${c('#c9625f')}, smoothstep(1.25, 1., d) * .85); float mid = exp(-pow((vAt.y + 2.) / 9., 2.)), up_ = smoothstep(7., 15., vAt.y), low_ = smoothstep(-7., -15., vAt.y), lost = dot(uStarve, vec3(mid, up_, low_)) * smoothstep(-6., 16., vAt.x) * smoothstep(120., 80., vAt.x); col = mix(col, col * vec3(.62, .62, .95) + vec3(.02, .02, .06), clamp(lost, 0., 1.) * .85);`,
   }
-}
+})()

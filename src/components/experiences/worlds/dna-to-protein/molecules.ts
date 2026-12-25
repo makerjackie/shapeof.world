@@ -94,9 +94,10 @@ export function grow(parts: Part[], look: Look, whole = false, copies?: ArrayLik
   if (copies) { const last = into.at.length / 3, end = into.index.length; copies.forEach((m, c) => { if (c) again(into, 0, last, 0, end, m, c) }) }
   return into
 }
-export type Flesh = { at: Float32Array; out: Int8Array; marks: Uint8Array; index: Uint16Array | Uint32Array }
-export function flesh({ at, out, open, tone, more, index }: Skin): Flesh {
-  const n = at.length / 3, faces = new Int8Array(n * 4), marks = new Uint8Array(n * 4)
-  for (let i = 0; i < n; i++) { faces[i * 4] = out[i * 3] * 127; faces[i * 4 + 1] = out[i * 3 + 1] * 127; faces[i * 4 + 2] = out[i * 3 + 2] * 127; marks[i * 4] = open[i] * 255; marks[i * 4 + 1] = Math.round(tone[i]); marks[i * 4 + 2] = more[i] }
+export type Flesh = { at: Float32Array; out: Int8Array | Int16Array; marks: Uint8Array; index: Uint16Array | Uint32Array }
+/** `fine` keeps the ways it faces precisely, for large smooth walls. */
+export function flesh({ at, out, open, tone, more, index }: Skin, fine = false): Flesh {
+  const n = at.length / 3, faces = fine ? new Int16Array(n * 4) : new Int8Array(n * 4), full = fine ? 32767 : 127, marks = new Uint8Array(n * 4)
+  for (let i = 0; i < n; i++) { faces[i * 4] = out[i * 3] * full; faces[i * 4 + 1] = out[i * 3 + 1] * full; faces[i * 4 + 2] = out[i * 3 + 2] * full; marks[i * 4] = open[i] * 255; marks[i * 4 + 1] = Math.round(tone[i]); marks[i * 4 + 2] = more[i] }
   return { at: new Float32Array(at), out: faces, marks, index: n > 65535 ? new Uint32Array(index) : new Uint16Array(index) }
 }
