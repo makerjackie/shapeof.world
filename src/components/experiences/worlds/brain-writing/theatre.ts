@@ -1,6 +1,7 @@
 /** Runs the picture: the camera around the brain, the pen on its wire, and the firing that moves it. */
 import * as T from 'three'
 import { film } from '~/components/experiences/world-kit/film'
+import { Fine } from '~/lib/fine-screen'
 import { Chips, MIDDLE, PLACES } from './chips'
 import type { Cortex, Region } from './cortex'
 import { Ink, layTalk, layWord, strokeOf, Wire, type Stroke } from './ink'
@@ -89,7 +90,7 @@ export class Theatre {
   private last = 0
   private slow = 0
   private counted = 0
-  private quality = 1
+  private quality = 1; private fine = new Fine()
   private wide = 1
   private tall = 1
   private light: boolean
@@ -114,14 +115,15 @@ export class Theatre {
   get narrow() { return this.wide <= 720 || this.wide / this.tall < 0.9 }
   private fit() {
     const b = this.host.getBoundingClientRect(); if (b.width < 2 || b.height < 2) return
-    this.wide = b.width; this.tall = b.height; const budget = (this.light ? 1.5e6 : 3.7e6) * this.quality; this.studio.resize(b.width, b.height, Math.min(clamp(window.devicePixelRatio || 1, 1.35, 2), Math.sqrt(budget / (b.width * b.height))))
+    this.wide = b.width; this.tall = b.height; const budget = (this.light ? 1.5e6 : 3.7e6) * this.quality; this.studio.resize(b.width, b.height, this.fine.ratio(b.width, b.height, Math.min(clamp(window.devicePixelRatio || 1, 1.35, 2), Math.sqrt(budget / (b.width * b.height)))))
   }
   private step(now: number) {
     const delta = Math.min(0.1, (now - this.last) / 1000); this.last = now; if (delta <= 0) return
+    if (this.fine.tick(delta)) { this.counted = 0; this.slow = 0; this.fit() }
     // A machine that cannot keep up gets a softer picture instead of a jerky one.
     this.slow = mix(this.slow || delta, delta, 0.05); if (this.counted++ % 20 === 0) this.bare = this.host.closest('.experience-page')?.getAttribute('data-overlays-hidden') === 'true'
     if (this.counted > 90 && this.slow > 0.0235 && this.quality > 0.3) { this.quality *= 0.74; this.counted = 0; this.slow = 0; this.fit() }
-    this.onTick(delta); this.paint(delta)
+    this.onTick(delta); this.paint(delta); this.fine.show(this.studio.gl)
   }
 
   /** Puts a letter, or a word, under the pen. */

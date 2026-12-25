@@ -1,6 +1,7 @@
 /** Runs the desk: what the machine draws, where the eye is, what the visitor's hand does. */
 import * as T from 'three'
 import { film } from '~/components/experiences/world-kit/film'
+import { Fine } from '~/lib/fine-screen'
 import { battlements, height, penAt, putTogether, wave, type Chain, type Point, type Turner } from './circles'
 import { CRANE, CRANE_AT, CRANE_EYE, CRANE_PAINT } from './crane'
 import { CAT, doodle, type Doodle } from './doodle'
@@ -88,7 +89,7 @@ export class Theatre {
   private last = 0
   private slow = 0
   private counted = 0
-  private quality = 1
+  private quality = 1; private fine = new Fine()
   private climbs = 0
   private placed = false
   private measured = 0
@@ -107,14 +108,15 @@ export class Theatre {
   private fit() {
     const box = this.host.getBoundingClientRect(); if (box.width < 2 || box.height < 2) return
     Object.assign(this.page, { wide: box.width, tall: box.height, narrow: box.width / box.height < 0.9 || (box.width < 720 && box.height > 520), low: box.height < 520 && box.width / box.height > 1.2 })
-    const budget = (this.page.light ? 1.25e6 : 3.6e6) * this.quality, ratio = Math.min(clamp(window.devicePixelRatio || 1, 1, 2), Math.sqrt(budget / (box.width * box.height))); this.stage.resize(box.width, box.height, ratio); this.placed = false
+    const budget = (this.page.light ? 1.25e6 : 3.6e6) * this.quality, ratio = this.fine.ratio(box.width, box.height, Math.min(clamp(window.devicePixelRatio || 1, 1, 2), Math.sqrt(budget / (box.width * box.height)))); this.stage.resize(box.width, box.height, ratio); this.placed = false
   }
   private beat(now: number) {
     const delta = Math.min(0.1, (now - this.last) / 1000); this.last = now; if (delta <= 0) return
+    if (this.fine.tick(delta)) { this.counted = 0; this.slow = 0; this.fit() }
     this.slow = mix(this.slow || delta, delta, 0.05); this.counted++
     const step = (by: number) => { this.quality = clamp(this.quality * by, 0.3, 1); this.counted = 0; this.slow = 0; this.fit() }
     if (this.counted > 90 && this.stage.fade > 0.99 && this.slow > 0.0225 && this.quality > 0.31) step(0.75); else if (this.counted > 400 && this.slow < 0.0178 && this.quality < 1 && this.climbs < 2) { this.climbs++; step(1 / 0.75) }
-    this.onTick(delta); this.paint(delta)
+    this.onTick(delta); this.paint(delta); this.fine.show(this.stage.gl)
   }
 
   // ———————————————————————————————— what is on the desk

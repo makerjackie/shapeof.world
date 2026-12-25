@@ -1,6 +1,7 @@
 /** Runs the picture: which view is on, which crystal is shown and how old it is, what the visitor's hand does. */
 import * as T from 'three'
 import { film } from '~/components/experiences/world-kit/film'
+import { Fine } from '~/lib/fine-screen'
 import { Flake, Growers } from './flake'
 import { Form } from './form'
 import { Backdrop, Plate, type Pose } from './ice'
@@ -64,7 +65,7 @@ export class Theatre {
   private last = 0
   private slow = 0
   private counted = 0
-  private quality = 1
+  private quality = 1; private fine = new Fine()
   private wide = 1
   private tall = 1
   private light: boolean
@@ -101,15 +102,16 @@ export class Theatre {
   private fit() {
     const box = this.host.getBoundingClientRect(); if (box.width < 2 || box.height < 2) return
     this.wide = box.width; this.tall = box.height
-    const budget = (this.light ? 1.6e6 : 4e6) * this.quality, ratio = Math.min(clamp(window.devicePixelRatio || 1, 1.6, 2), Math.sqrt(budget / (box.width * box.height)))
+    const budget = (this.light ? 1.6e6 : 4e6) * this.quality, ratio = this.fine.ratio(box.width, box.height, Math.min(clamp(window.devicePixelRatio || 1, 1.6, 2), Math.sqrt(budget / (box.width * box.height))))
     this.stage.resize(box.width, box.height, ratio); for (const half of [this.behind, this.sky]) half.setSize(this.stage.light.width >> 1, this.stage.light.height >> 1); this.lens.set((TAN * this.wide) / this.tall, TAN)
   }
   private step(now: number) {
     const delta = Math.min(0.1, (now - this.last) / 1000); this.last = now; if (delta <= 0) return
+    if (this.fine.tick(delta)) { this.counted = 0; this.slow = 0; this.fit() }
     // A machine that cannot keep up gets a softer picture instead of a jerky one.
     this.slow = mix(this.slow || delta, delta, 0.05); if (this.counted++ % 20 === 0) this.bare = this.host.closest('.experience-page')?.getAttribute('data-overlays-hidden') === 'true'
     if (this.counted > 90 && this.slow > 0.0235 && this.quality > 0.3) { this.quality *= 0.72; this.counted = 0; this.slow = 0; this.fit() }
-    this.growers.tick(); this.onTick(delta); this.paint(delta)
+    this.growers.tick(); this.onTick(delta); this.paint(delta); this.fine.show(this.stage.gl)
   }
 
   /** Shows a crystal; the one before it fades out first. */

@@ -1,6 +1,7 @@
 /** Runs the picture: the clock of the cell, the camera and the hand. */
 import * as T from 'three'
 import { film } from '~/components/experiences/world-kit/film'
+import { Fine } from '~/lib/fine-screen'
 import { barrels, Flesh, Tissue } from './flesh'
 import { Glass, lens, Outline } from './glass'
 import { HALF, poles, readLife, smooth, type Life, type Moment } from './life'
@@ -57,7 +58,8 @@ export class Theatre {
   }
   onBroken: () => void = () => {}
   private measure() { const width = Math.max(1, this.host.clientWidth), height = Math.max(1, this.host.clientHeight); this.frame = { width, height, tall: width <= 720 || width / height < 0.9, small: Math.min(width, height) <= 520 } }
-  private resize() { this.measure(); const { width, height, small } = this.frame, dpr = Math.min(window.devicePixelRatio || 1, 2); if (!this.ratio) this.ratio = small ? Math.min(dpr, 1.7) : clamp(dpr, 1.25, 1.6); this.glass.resize(width, height, this.ratio) }
+  private fine = new Fine(0.6)
+  private resize() { this.measure(); const { width, height, small } = this.frame, dpr = Math.min(window.devicePixelRatio || 1, 2); if (!this.ratio) this.ratio = small ? Math.min(dpr, 1.7) : clamp(dpr, 1.25, 1.6); this.glass.resize(width, height, this.fine.ratio(width, height, this.ratio)) }
   private spot(e: PointerEvent) { const r = this.canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top } }
   private down(e: PointerEvent) {
     this.canvas.setPointerCapture(e.pointerId); const p = this.spot(e); this.fingers.set(e.pointerId, p)
@@ -78,8 +80,9 @@ export class Theatre {
 
   private run = (now: number) => {
     this.raf = requestAnimationFrame(this.run); const dt = this.last ? Math.min(0.1, (now - this.last) / 1000) : 1 / 60; this.last = now
+    if (this.ready && this.fine.tick(dt)) { this.slow = 0; this.resize() }
     // Draw fewer pixels when the frames come slowly.
-    this.slow = mix(this.slow, dt, 0.04); if (this.slow > 1 / 32 && this.ratio > 1 && this.time > 4 && this.ready) { this.ratio = Math.max(1, this.ratio * 0.84); this.slow = 0; this.resize() }
+    this.slow = mix(this.slow, dt, 0.04); if (this.slow > 1 / 32 && !this.fine.on && this.ratio > 1 && this.time > 4 && this.ready) { this.ratio = Math.max(1, this.ratio * 0.84); this.slow = 0; this.resize() }
     this.step(dt)
   }
   /** Where the eye would like to be. */
@@ -135,7 +138,7 @@ export class Theatre {
     this.view.at = this.view.at.map((v, i) => live.still ? aim.at[i] : mix(v, aim.at[i], k)) as View['at']
     for (const key of ['yaw', 'pitch', 'far'] as const) this.turn[key] = mix(this.turn[key], this.want[key], q)
     this.look(this.held ?? this.view); this.mark(); this.onTick(dt); film({ theatre: this, camera, live, time: this.time })
-    glass.print(this.scenes, camera)
+    glass.print(this.scenes, camera); if (dt) this.fine.show(glass.gl)
   }
   private sow() { const sea = new Sea(this.frame.small ? 12700 : 38200); this.scenes.light.add(sea.mesh); return sea }
   /** How many cells the wide view holds. */

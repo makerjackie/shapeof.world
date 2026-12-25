@@ -1,6 +1,7 @@
 /** Runs the picture: which view is on, the camera, the visitor's hand on it, and how much the machine can take. */
 import * as T from 'three'
 import { film } from '~/components/experiences/world-kit/film'
+import { Fine } from '~/lib/fine-screen'
 import { Clouds, WAKE } from './clouds'
 import { Drive, loadHand } from './drive'
 import { Ground } from './ground'
@@ -88,6 +89,7 @@ export class Theatre {
   private counted = 0
   /** How much is left out, for each view on its own: 0 is everything. */
   private levels: Record<View, number> = { over: 0, hand: 0, tunnel: 0, runway: 0 }
+  private fine = new Fine(0.6)
   private wide = 1
   private tall = 1
   private bare = false
@@ -140,7 +142,7 @@ export class Theatre {
   }
   private fit() {
     const box = this.host.getBoundingClientRect(); if (box.width < 2 || box.height < 2) return
-    this.wide = box.width; this.tall = box.height; const cut = [1, 0.74, 0.52, 0.36][this.level], budget = (this.small ? 1.4e6 : 2.7e6) * cut, ratio = Math.min(clamp(window.devicePixelRatio || 1, 1.25, 2), Math.sqrt(budget / (box.width * box.height)))
+    this.wide = box.width; this.tall = box.height; const cut = [1, 0.74, 0.52, 0.36][this.level], budget = (this.small ? 1.4e6 : 2.7e6) * cut, ratio = this.fine.ratio(box.width, box.height, Math.min(clamp(window.devicePixelRatio || 1, 1.25, 2), Math.sqrt(budget / (box.width * box.height))))
     this.stage.resize(box.width, box.height, ratio); const share = [0.5, 0.44, 0.38, 0.32][this.level] * (this.small ? 0.92 : 1), area = Math.sqrt(Math.min(1, ((this.small ? 1.2e5 : 2.6e5) * [1, 0.8, 0.62, 0.46][this.level]) / (this.stage.light.width * this.stage.light.height * share * share)))
     this.clouds?.resize(this.stage.light.width * share * area, this.stage.light.height * share * area); this.drive?.resize(this.aspect); this.layAir()
   }
@@ -156,6 +158,7 @@ export class Theatre {
     const delta = Math.min(0.1, (now - this.last) / 1000); this.last = now; if (delta <= 0 || this.closed) return
     if (this.counted++ % 20 === 0) this.bare = this.host.closest('.experience-page')?.getAttribute('data-overlays-hidden') === 'true'
     // A machine that cannot keep up gets a softer picture instead of a jerky one.
+    if (this.counted > 0 && !this.making && this.fine.tick(delta)) { this.counted = 0; this.slow = 0; this.fit() }
     if (this.counted > 0 && !this.making) { this.slow = mix(this.slow || delta, delta, 0.05); if (this.counted > 80 && this.slow > 0.0225 && this.level < 3) { this.levels[this.shown ?? this.live.view]++; this.counted = -10; this.slow = 0; this.fit() } }
     const l = this.live, s = this.stage, quick = l.calm; this.seconds += quick ? 0 : delta
     if (l.view !== this.shown && this.shown && !this.making) { s.veil = Math.min(1, s.veil + delta / (quick ? 0.12 : 0.34)); if (s.veil >= 1) void this.enter(l.view) }
@@ -165,7 +168,7 @@ export class Theatre {
     if (!this.shown) return
     s.fade = quick ? 1 : Math.min(1, s.fade + delta / 0.8)
     const e = quick ? 1 : 1 - Math.exp(-delta * 7), t = this.spin; t.yaw = mix(t.yaw, l.turn.yaw, e); t.pitch = mix(t.pitch, l.turn.pitch, e); t.zoom = mix(t.zoom, l.turn.zoom, e)
-    if (s.veil < 1 || this.away) this.paint(delta); s.show(); this.onTick(delta, this.news)
+    if (s.veil < 1 || this.away) this.paint(delta); s.show(); this.fine.show(s.gl); this.onTick(delta, this.news)
   }
   private paint(delta: number) { this.stage.grade = GRADES[this.shown!]; if (this.shown === 'over') this.paintOver(delta); else if (this.shown === 'hand') this.paintHand(delta); else if (this.shown === 'tunnel') this.paintTunnel(delta); else this.paintRunway(delta) }
 

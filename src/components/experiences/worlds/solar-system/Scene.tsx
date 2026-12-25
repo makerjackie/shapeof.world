@@ -4,6 +4,7 @@
  * steady as one next door, and lets one mode melt into any other.
  */
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
+import { useFine } from '~/components/experiences/world-kit/fine'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import * as T from 'three'
 import { isWorldPaused } from '~/lib/world-playback'
@@ -237,10 +238,11 @@ function Director({ view, live, flight, names, reset, still, watch, onTick, onPi
 }
 
 export function Scene(props: Props) {
-  const [ratio] = useState(() => Math.min(window.devicePixelRatio || 1, window.innerWidth <= 720 ? 2 : 1.75))
+  const [ratio] = useState(() => Math.min(window.devicePixelRatio || 1, window.innerWidth <= 720 ? 2 : 1.75)), [dpr, watching] = useFine(ratio)
   return (
-    <Canvas dpr={ratio} camera={{ position: [0, 0, 0], fov: FOV, near: .01, far: FAR * 1.6 }} gl={{ antialias: true, alpha: false, powerPreference: 'high-performance' }}
+    <Canvas dpr={dpr} camera={{ position: [0, 0, 0], fov: FOV, near: .01, far: FAR * 1.6 }} gl={{ antialias: true, alpha: false, powerPreference: 'high-performance' }}
       onCreated={({ gl }) => { gl.toneMapping = T.ACESFilmicToneMapping; gl.toneMappingExposure = 1 }}>
+      {watching}
       <Director {...props} />
     </Canvas>
   )

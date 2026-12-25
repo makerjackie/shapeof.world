@@ -1,6 +1,7 @@
 /** Runs the picture: which view is on, where the camera is, what the visitor's hand does. */
 import * as T from 'three'
 import { film } from '~/components/experiences/world-kit/film'
+import { Fine } from '~/lib/fine-screen'
 import { Car, cellAt, GRID, wheel } from './car'
 import { shared } from './light'
 import { WARM, COLD, type Help, type Way } from './model'
@@ -73,7 +74,7 @@ export class Theatre {
   private last = 0
   private slow = 0
   private counted = 0
-  private quality = 1
+  private quality = 1; private fine = new Fine()
   wide = 1
   tall = 1
   private light: boolean
@@ -101,14 +102,15 @@ export class Theatre {
   private fit() {
     const box = this.host.getBoundingClientRect(); if (box.width < 2 || box.height < 2) return
     this.wide = box.width; this.tall = box.height
-    const budget = (this.light ? 1.5e6 : 3.1e6) * this.quality; this.stage.resize(box.width, box.height, Math.min(clamp(window.devicePixelRatio || 1, 1, 2), Math.sqrt(budget / (box.width * box.height))))
+    const budget = (this.light ? 1.5e6 : 3.1e6) * this.quality; this.stage.resize(box.width, box.height, this.fine.ratio(box.width, box.height, Math.min(clamp(window.devicePixelRatio || 1, 1, 2), Math.sqrt(budget / (box.width * box.height)))))
   }
   private step(now: number) {
     const delta = Math.min(0.1, (now - this.last) / 1000); this.last = now; if (delta <= 0) return
+    if (this.fine.tick(delta)) { this.counted = 0; this.slow = 0; this.fit() }
     // A machine that cannot keep up gets a softer picture instead of a jerky one.
     this.slow = mix(this.slow || delta, delta, 0.05); if (this.counted++ % 20 === 0) this.bare = this.host.closest('.experience-page')?.getAttribute('data-overlays-hidden') === 'true'
     if (this.counted > 90 && this.slow > 0.0235 && this.quality > 0.3) { this.quality *= 0.72; this.counted = 0; this.slow = 0; this.fit() }
-    this.onTick(delta); this.paint(delta)
+    this.onTick(delta); this.paint(delta); this.fine.show(this.stage.gl)
   }
   private paint(delta: number) {
     if (this.closed) return

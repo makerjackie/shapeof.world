@@ -1,4 +1,5 @@
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
+import { useFine } from '~/components/experiences/world-kit/fine'
 import { useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react'
 import * as T from 'three'
 import { useShareCapture } from '~/components/experiences/useShareableState'
@@ -37,6 +38,6 @@ function Room<Id extends string>({ cast, shown, onSlow }: { cast: Cast<Id>; show
   return null
 }
 export function Stage<Id extends string>(props: { cast: Cast<Id>; shown: MutableRefObject<Shown<Id>> }) {
-  const [dpr, setDpr] = useState(() => Math.min(window.devicePixelRatio, 2, Math.max(1, Math.sqrt(3.6e6 / (window.innerWidth * window.innerHeight)))))
-  return <Canvas flat dpr={dpr} gl={{ antialias: true, alpha: false, powerPreference: 'high-performance' }} onCreated={({ gl }) => { gl.setClearColor('#03050a'); gl.toneMapping = T.NoToneMapping; gl.outputColorSpace = T.LinearSRGBColorSpace }}><Room {...props} onSlow={setDpr} /></Canvas>
+  const [usual, setUsual] = useState(() => Math.min(window.devicePixelRatio, 2, Math.max(1, Math.sqrt(3.6e6 / (window.innerWidth * window.innerHeight))))), [dpr, watching, finer] = useFine(usual)
+  return <Canvas flat dpr={dpr} gl={{ antialias: true, alpha: false, powerPreference: 'high-performance' }} onCreated={({ gl }) => { gl.setClearColor('#03050a'); gl.toneMapping = T.NoToneMapping; gl.outputColorSpace = T.LinearSRGBColorSpace }}>{watching}<Room {...props} onSlow={now => { if (!finer) setUsual(now) }} /></Canvas>
 }

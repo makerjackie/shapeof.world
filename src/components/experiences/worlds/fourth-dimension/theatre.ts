@@ -1,6 +1,7 @@
 /** Runs the picture: which act is on, where the eye is, what the visitor's hand does. */
 import * as T from 'three'
 import { film } from '~/components/experiences/world-kit/film'
+import { Fine } from '~/lib/fine-screen'
 import { GLASS } from './colours'
 import { Candle, Duck, Token } from './duck'
 import { Dust } from './dust'
@@ -108,7 +109,7 @@ export class Theatre {
   private last = 0
   private slow = 0
   private counted = 0
-  private quality = 1
+  private quality = 1; private fine = new Fine()
   private wide = 1
   private tall = 1
   private seconds = 0
@@ -152,15 +153,16 @@ export class Theatre {
   private fit() {
     const box = this.host.getBoundingClientRect(); if (box.width < 2 || box.height < 2) return
     this.wide = box.width; this.tall = box.height
-    const budget = (this.small ? 1.5e6 : 3.4e6) * this.quality, ratio = Math.min(clamp(window.devicePixelRatio || 1, 1, 2), Math.sqrt(budget / (box.width * box.height)))
+    const budget = (this.small ? 1.5e6 : 3.4e6) * this.quality, ratio = this.fine.ratio(box.width, box.height, Math.min(clamp(window.devicePixelRatio || 1, 1, 2), Math.sqrt(budget / (box.width * box.height))))
     this.stage.resize(box.width, box.height, ratio); this.set = false
   }
   private step(now: number) {
     const delta = Math.min(0.1, (now - this.last) / 1000); this.last = now; if (delta <= 0) return
+    if (this.fine.tick(delta)) { this.counted = 0; this.slow = 0; this.fit() }
     // A machine that cannot keep up gets a softer picture instead of a jerky one.
     this.slow = mix(this.slow || delta, delta, 0.05); this.counted++
     if (this.counted > 80 && this.stage.fade > 0.99 && this.slow > 0.0215 && this.quality > 0.3) { this.quality *= 0.72; this.counted = 0; this.slow = 0; this.fit() }
-    this.play(delta); this.onTick(delta); this.paint(delta)
+    this.play(delta); this.onTick(delta); this.paint(delta); this.fine.show(this.stage.gl)
   }
 
   /** Time passes by itself until the visitor takes over. */
