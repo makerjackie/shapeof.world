@@ -7,7 +7,7 @@ import { farAt, moonAt, planetAt, Space, sunAt, voyagerAt } from './space'
 import { AU, CENTRE_OF_GALAXY, GALAXIES, PARSEC, STARS, type Vec } from './sky'
 import { Stage } from './stage'
 import { Far, surface, swell } from './far'
-import { film } from '../../world-kit/film'
+import { film } from '~/components/experiences/world-kit/film'
 
 export type Mark = { id: string; text: string; at: Vec; from: number; to: number; side?: 'middle' }
 const R = 6.371e6, HOME = [30.24065, 120.13987].map(v => (v * Math.PI) / 180)
