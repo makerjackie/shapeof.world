@@ -24,6 +24,16 @@ export type ChangelogRelease = {
 
 export const changelogReleases: readonly ChangelogRelease[] = [
   {
+    id: '2026-12-25-a-real-eye',
+    date: '2026-12-25',
+    title: '「近视，是眼睛哪里变了？」换上了一只真的眼睛',
+    titleEn: 'The world about short sight now opens with a real eye',
+    body: '开场那只眼睛原来是画的，现在用了两张真实的微距照片：虹膜的纹路、睫毛、眼白上的血丝都是真的。它会跟着你看，会眨眼，光一变瞳孔就跟着收放。',
+    bodyEn: 'The eye you meet first used to be drawn. It is now made from two real close-up photographs, so the threads of the iris, the lashes and the fine veins are all real. It follows you, blinks, and its pupil opens and closes with the light.',
+    worldIds: ['eye'],
+    majorUpdateWorldIds: ['eye'],
+  },
+  {
     id: '2026-12-25-tear-a-star',
     date: '2026-12-25',
     title: '新世界：黑洞怎么撕碎一颗星？',
