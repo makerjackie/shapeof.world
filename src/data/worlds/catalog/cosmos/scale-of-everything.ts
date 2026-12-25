@@ -2,7 +2,7 @@ import type { WorldExperience } from '../../types'
 
 export default {
   id: 'scale-of-everything',
-  publication: 'making',
+  publication: 'public',
   title: '从原子到宇宙，要放大几次？',
   poster: '/assets/posters/scale-of-everything.webp',
   posterMobile: '/assets/posters/mobile/scale-of-everything.webp',
@@ -64,6 +64,6 @@ export default {
     { label: '宇宙真的有边吗', labelEn: 'Does the universe have an edge?', body: '画面最外面那圈，是我们能看到的边，不是宇宙的边。那里的光走了 138 亿年才到。因为空间一直在变大，发光的地方现在离我们已有约 465 亿光年。再往外很可能还有，只是光还没来得及到。', bodyEn: 'The ring at the end is the edge of what we can see, not of the universe. Its light took 13.8 billion years to arrive. Space has been growing all along, so the places it came from are now about 46.5 billion light-years away. There is very likely more beyond; its light has not had time to reach us.' },
   ],
   presentation: 'full-bleed',
-  transferBudgetMb: 14,
+  transferBudgetMb: 12,
   fallback: 'poster',
 } satisfies WorldExperience

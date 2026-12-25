@@ -24,6 +24,24 @@ export type ChangelogRelease = {
 
 export const changelogReleases: readonly ChangelogRelease[] = [
   {
+    id: '2026-12-25-forty-one-zooms',
+    date: '2026-12-25',
+    title: '新世界：从原子到宇宙，要放大几次？',
+    titleEn: 'New world: how many zooms from atom to universe?',
+    body: '每次十倍，只要 41 次。从西湖边的一片荷塘出发，往里滚到活细胞、DNA、原子核，往外滚到银河、宇宙网、看得见的宇宙的边，中间一刀不切。最意外的是，最后一格比前面四十格加起来还长九倍。',
+    bodyEn: 'Ten times each, and 41 will do. Start above a lotus pond on West Lake and scroll in to a living cell, DNA and an atomic nucleus, or out to the Milky Way, the cosmic web and the edge of what we can see, without a single cut. The last step is nine times longer than the forty before it put together.',
+    worldIds: ['scale-of-everything'],
+  },
+  {
+    id: '2026-12-25-name-on-phones',
+    date: '2026-12-25',
+    title: '手机上能看见网站名字了',
+    titleEn: 'The name of the site now shows on phones',
+    body: '手机页头直接写出「世界的形状」，音乐收进菜单。人体世界在平板上切开看时，两个人和旁边的名字都能完整显示。',
+    bodyEn: 'The header on phones now says Shape of the World, and Music has moved into the menu. On tablets, both bodies in the human atlas and all their names now fit when you cut them open.',
+    worldIds: ['human-atlas'],
+  },
+  {
     id: '2026-12-25-why-a-mountain-explodes',
     date: '2026-12-25',
     title: '新世界：山，为什么会炸？',

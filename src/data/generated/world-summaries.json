@@ -1871,8 +1871,41 @@
     "posterPosition": "50% 50%"
   },
   {
-    "id": "volcano",
+    "id": "scale-of-everything",
     "index": "65",
+    "poster": "/assets/posters/scale-of-everything.webp",
+    "posterMobile": "/assets/posters/mobile/scale-of-everything.webp",
+    "posterDesktop": "/assets/posters/desktop/scale-of-everything.webp",
+    "title": "从原子到宇宙，要放大几次？",
+    "posterTitle": "从原子到宇宙，要放大几次？",
+    "posterHook": "每次十倍，只要 41 次。从一片荷塘出发，一口气飞到头。",
+    "question": "从一个原子核，到看得见的整个宇宙，要放大几次十倍？",
+    "topicLabel": "大小",
+    "translations": {
+      "en": {
+        "title": "How many zooms from atom to universe?",
+        "posterTitle": "How many zooms from atom to universe?",
+        "posterHook": "Ten times each, and 41 will do. Start at a lotus pond and fly to either end.",
+        "question": "How many times must you zoom out by ten to get from an atomic nucleus to all the universe we can see?",
+        "topicLabel": "size"
+      }
+    },
+    "primaryCategoryId": "cosmos",
+    "additionalCategoryIds": [
+      "physics",
+      "math-signals"
+    ],
+    "renderer": "scale-of-everything",
+    "runtime": "scene-3d",
+    "difficulty": "intro",
+    "duration": 300,
+    "evidence": "modeled",
+    "accent": "#ffd08a",
+    "posterPosition": "50% 50%"
+  },
+  {
+    "id": "volcano",
+    "index": "66",
     "poster": "/assets/posters/volcano.webp",
     "posterMobile": "/assets/posters/mobile/volcano.webp",
     "posterDesktop": "/assets/posters/desktop/volcano.webp",

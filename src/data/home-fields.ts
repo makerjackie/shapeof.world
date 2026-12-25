@@ -13,7 +13,7 @@ export type HomeField = {
 export const homeFields: readonly HomeField[] = [
   {
     id: 'space', categoryId: 'cosmos', title: { zh: '宇宙', en: 'Space' },
-    worldIds: ['black-hole-flyby', 'galaxy-collision', 'moon-voyage', 'moon-pixel', 'solar-system'],
+    worldIds: ['black-hole-flyby', 'scale-of-everything', 'galaxy-collision', 'moon-voyage', 'solar-system'],
   },
   {
     id: 'physics', categoryId: 'physics', title: { zh: '物理', en: 'Physics' },

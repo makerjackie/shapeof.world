@@ -3,7 +3,7 @@
   "pageSize": 48,
   "tailAbsorb": 12,
   "bucketCount": 256,
-  "total": 65,
+  "total": 66,
   "pageCount": 2,
   "categories": [
     {
@@ -48,7 +48,7 @@
     },
     {
       "id": "cosmos",
-      "count": 9,
+      "count": 10,
       "pageCount": 1
     },
     {
@@ -118,12 +118,12 @@
     },
     {
       "id": "math-signals",
-      "count": 11,
+      "count": 12,
       "pageCount": 1
     },
     {
       "id": "physics",
-      "count": 17,
+      "count": 18,
       "pageCount": 1
     },
     {
