@@ -68,7 +68,7 @@ for size, n, gain in ((4.5e23, 2600, .20), (1.3e24, 6000, .36), (4e24, 24000, .6
     if only and size not in only: continue
     rho = G(close(size), {4.5e23: 3.2, 1.3e24: 1.6, 4e24: .8}[size]) if size < 5e24 else drop(size); I, hot = silk(rho, size, n, gain); px = size / MPC / N; rr = np.hypot(xx + .5 - N / 2, yy + .5 - N / 2) * px
     # Close to us the web is only a few galaxies, so its glow fades out towards home.
-    veil = np.clip((np.log10(rr * MPC + 1) - 22.75) / 1.15, 0, 1); veil = (veil * veil * (3 - 2 * veil))[..., None]; I = I * veil + (1 - veil) * np.array([.0035, .003, .010]) * gain if size < 5e24 else I
+    veil = np.clip((np.log10(rr * MPC + 1) - 23.0) / .95, 0, 1); veil = (veil * veil * (3 - 2 * veil))[..., None]; I = I * veil + (1 - veil) * np.array([.0035, .003, .010]) * gain if size < 5e24 else I
     if size == 4.5e23: np.save('haze.npy', (paint(smooth(rho) * 1.4, hot) * gain * veil).astype(np.float32))
     if size > 1e26: L = I.mean(-1); k = {1.5e26: .5, 4.2e26: 1.25}.get(size, 1.1); I = I * (np.clip(L / (G(L, 7) + 1e-3), .12, 2.6)[..., None] ** k) * {1.5e26: .92, 4.2e26: .74}.get(size, .9)
     if size < 5e24: I = group(size, I + deep_field(size, 2400, 5) * (size < 2e24))

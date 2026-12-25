@@ -21,9 +21,9 @@ export class Plates {
 
   constructor(private gl: T.WebGLRenderer, private base: string, private light: boolean, private most: number) {
     this.blank.needsUpdate = true
-    this.material = new T.RawShaderMaterial({ glslVersion: T.GLSL3, ...over, uniforms: { uMap: { value: null }, uSheet: { value: null }, uDeep: { value: null }, uTile: { value: new T.Vector2() }, uHalf: { value: new T.Vector2() }, uTilt: { value: new T.Vector2() }, uZ: { value: new T.Vector2() }, uMix: { value: 0 }, uSheeted: { value: 0 }, uAlpha: { value: 1 }, uGain: { value: 1 }, uCut: { value: -1 }, uLevel: { value: 1 }, uSoft: { value: 1 }, uThin: { value: 0 }, uEdge: { value: new T.Vector3() } },
+    this.material = new T.RawShaderMaterial({ glslVersion: T.GLSL3, ...over, uniforms: { uMap: { value: null }, uSheet: { value: null }, uDeep: { value: null }, uTile: { value: new T.Vector2() }, uHalf: { value: new T.Vector2() }, uTilt: { value: new T.Vector2() }, uZ: { value: new T.Vector2() }, uMix: { value: 0 }, uSheeted: { value: 0 }, uAlpha: { value: 1 }, uGain: { value: 1 }, uCut: { value: -1 }, uLevel: { value: 1 }, uSoft: { value: 1 }, uEdge: { value: new T.Vector3() } },
       vertexShader: 'in vec3 position; uniform vec2 uHalf; out vec2 vP; void main() { vP = position.xy; gl_Position = vec4(position.xy * uHalf, 0., 1.); }',
-      fragmentShader: /* glsl */`precision highp float; precision highp sampler2D; in vec2 vP; out vec4 o; uniform sampler2D uMap, uSheet, uDeep; uniform vec2 uTile, uTilt, uZ; uniform float uMix, uSheeted, uAlpha, uGain, uCut, uLevel, uSoft, uThin; uniform vec3 uEdge;
+      fragmentShader: /* glsl */`precision highp float; precision highp sampler2D; in vec2 vP; out vec4 o; uniform sampler2D uMap, uSheet, uDeep; uniform vec2 uTile, uTilt, uZ; uniform float uMix, uSheeted, uAlpha, uGain, uCut, uLevel, uSoft; uniform vec3 uEdge;
 vec3 linear(vec3 c) { return mix(c / 12.92, pow(clamp((c + .055) / 1.055, 0., 1.), vec3(2.4)), step(.04045, c)); }
 void main() {
   vec2 q = vP * vP; float d = sqrt(sqrt(q.x * q.x + q.y * q.y)), a = (1. - smoothstep(.70, .985, d)) * uAlpha; if (a <= 0.) discard;
@@ -33,7 +33,7 @@ void main() {
   if (uMix < 1. && uSheeted > 0.) c = linear(texture(uSheet, (uTile + clamp(uv, .004, .996)) / ${SMALL}.).rgb);
   if (uMix > 0.) c = mix(c, texture(uMap, uv).rgb, uMix);
   a *= max(uMix, uSheeted); c *= uGain;
-  if (uCut >= 0.) { float k = (uLevel - h) / uSoft, line = (uLevel - h) / max(fwidth(h) * 3., 1e-4); a *= smoothstep(-1., 1., k) * smoothstep(1., .86, uCut); c += uEdge * exp(-k * k * .8 - line * line * uThin) * smoothstep(0., .08, uCut) * smoothstep(1., .8, uCut); }
+  if (uCut >= 0.) { float k = (uLevel - h) / uSoft; a *= smoothstep(-1., 1., k) * smoothstep(1., .86, uCut); c += uEdge * exp(-k * k * .8) * smoothstep(0., .08, uCut) * smoothstep(1., .8, uCut); }
   o = vec4(c * a, a);
 }` })
     const g = new T.PlaneGeometry(2, 2); this.single = new Single(new T.Mesh(g, this.material))
@@ -64,7 +64,7 @@ void main() {
   has(kind: Kind) { return this.all.some(p => p.kind === kind && p.map) }
   get sheeted() { return !!this.sheet }
   /** Draws one kind, from the widest to the closest. f: metres across the smaller side; ax, ay: how far the picture reaches, in halves of it. */
-  draw(kinds: readonly Kind[], f: number, ax: number, ay: number, tilt: readonly [number, number], alpha: number, gain: (p: Plate) => number, cut = -1, slice: readonly [top: number, bottom: number, soft: number, thin?: number] = [1, 0, 1], edge: readonly [number, number, number] = [0, 0, 0]) {
+  draw(kinds: readonly Kind[], f: number, ax: number, ay: number, tilt: readonly [number, number], alpha: number, gain: (p: Plate) => number, cut = -1, slice: readonly [top: number, bottom: number, soft: number] = [1, 0, 1], edge: readonly [number, number, number] = [0, 0, 0]) {
     if (alpha <= 0.002) return
     const u = this.material.uniforms, mine = this.all.filter(p => kinds.includes(p.kind)); let first = 0
     // Whatever lies entirely behind a closer picture need not be drawn.
@@ -76,7 +76,7 @@ void main() {
       if (!p.map && !this.sheet) return
       u.uMap.value = p.map ?? this.blank; u.uSheet.value = this.sheet ?? this.blank; u.uSheeted.value = this.sheet ? 1 : 0; u.uDeep.value = p.deep ?? this.blank; u.uMix.value = p.map ? p.shown * p.shown * (3 - 2 * p.shown) : 0; u.uTile.value.set(p.tile % SMALL, Math.floor(p.tile / SMALL)); u.uHalf.value.set(r / ax, r / ay)
       if (p.z && p.deep) { u.uZ.value.set(p.z[0], p.z[1]); u.uTilt.value.set(tilt[0] / p.size, tilt[1] / p.size) } else u.uZ.value.set(0, 0)
-      u.uAlpha.value = a; u.uGain.value = k; u.uCut.value = p.deep ? cut : cut < 0 ? -1 : cut > 0.5 ? 1 : 0; u.uEdge.value.set(...edge); if (p.z && cut >= 0) { const tall = p.z[1] - p.z[0]; u.uLevel.value = (slice[0] + (slice[1] - slice[0]) * cut - p.z[0]) / tall; u.uSoft.value = slice[2] / tall; u.uThin.value = slice[3] ?? 0 }
+      u.uAlpha.value = a; u.uGain.value = k; u.uCut.value = p.deep ? cut : cut < 0 ? -1 : cut > 0.5 ? 1 : 0; u.uEdge.value.set(...edge); if (p.z && cut >= 0) { const tall = p.z[1] - p.z[0]; u.uLevel.value = (slice[0] + (slice[1] - slice[0]) * cut - p.z[0]) / tall; u.uSoft.value = slice[2] / tall }
       this.single.draw(this.gl)
     })
   }
