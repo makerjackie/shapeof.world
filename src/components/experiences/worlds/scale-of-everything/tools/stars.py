@@ -1,0 +1,7 @@
+"""The stars around the Sun for this world, from the HYG file made by the earlier version. Out: float32 x y z (parsecs, our picture's own directions), then int16 brightness*100 and colour*1000."""
+import numpy as np, struct, frame, sys
+raw = open('hyg-stars.bin', 'rb').read(); n = struct.unpack('<I', raw[4:8])[0]; a = np.frombuffer(raw, dtype=[('p', '<f4', 3), ('m', '<i2'), ('c', '<i2')], count=n, offset=8); g = np.array([frame.GC, frame.GY, frame.NGP])
+p = a['p'] @ g; d = np.linalg.norm(a['p'], axis=1); m = a['m'] / 100; keep = (d < 26) | ((m < 1.2) & (d < 420)) | (m + 5 * np.log10(d / 10) < 5.2)
+print(n, keep.sum(), 'near', (d < 26).sum(), 'bright', (m < 1.2).sum()); k = np.where(keep)[0]; out = np.zeros(len(k) + 1, dtype=[('p', '<f4', 3), ('m', '<i2'), ('c', '<i2')]); out['p'][:-1] = p[k]; out['m'][:-1] = a['m'][k]; out['c'][:-1] = a['c'][k]
+al = frame.look(219.902, -60.834, 1.3384); out[-1] = (tuple(al), 438, 710); out = out[np.argsort(out['m'])]; open(sys.argv[1] + '/stars.bin', 'wb').write(out.tobytes()); print(out.nbytes // 1024, 'KB')
+for name, ra, de, dd in (('天狼星', 101.287, -16.716, 2.637), ('比邻星', 217.429, -62.679, 1.3012), ('巴纳德星', 269.452, 4.693, 1.828), ('织女星', 279.235, 38.784, 7.68), ('牛郎星', 297.696, 8.868, 5.13), ('大角星', 213.915, 19.182, 11.26), ('沃尔夫359', 164.12, 7.014, 2.409), ('毕宿五', 68.98, 16.509, 20.4), ('昴星团', 56.75, 24.12, 136.2), ('参宿四', 88.793, 7.407, 168.), ('北极星', 37.955, 89.264, 132.), ('M42', 83.82, -5.39, 412.)): print(name, [round(float(v), 4) for v in frame.look(ra, de, dd)])
