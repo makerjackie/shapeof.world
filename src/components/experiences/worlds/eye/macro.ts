@@ -96,7 +96,7 @@ export function createMacro(control: Control, iris: ReturnType<typeof createIris
       void main() {
         float out_ = length(vAt.xy); vec3 ray = normalize(vAt - uFrom), here = uTurn * vAt;
         vec2 p = front(here), lids = openAt(edgesAt(p.x)); float under = lids.x - p.y;
-        if (min(under, p.y - lids.y) < -.6) discard;
+        if (min(under, p.y - lids.y) < -4.) discard;    // well under a lid, even seen from the side
         // Through the cornea the iris seems to lie in a plane a little in front of where it is.
         vec2 q = vAt.xy + ray.xy * ((${plane.toFixed(1)} - vAt.z) / ray.z), on = mix(q, front(vAt), smoothstep(5.6, 6.8, out_));
         vec3 c = texture2D(uWhite, (on - PART.xy) / PART.zw).rgb;
@@ -128,11 +128,11 @@ export function createMacro(control: Control, iris: ReturnType<typeof createIris
     fragmentShader: /* glsl */ `
       ${shared} varying vec2 vOn; uniform sampler2D uLids;
       const vec4 PART = ${frame(0, 0, trace.wide, trace.tall)};
-      /* The photograph; near its edge it goes dark, and past it it is mirrored and soft. The step between pixels is given, for the lids cut the picture in two. */
+      /* The photograph; near its edge it goes dark, and past it it is mirrored and soft. The step between pixels is given, for the lids cut the picture in two. A soft above 0 blurs over that many millimetres. */
       vec2 stepX, stepY;
       vec3 at(float y, float soft) {
-        vec2 uv = (vec2(vOn.x, y) - PART.xy) / PART.zw, off = (abs(uv - .5) - .5) * PART.zw; float past = length(max(off, 0.)), wide = exp2(min(6., soft + past * 2.));
-        return textureGrad(uLids, uv, stepX * wide, stepY * wide).rgb * exp(-.40 * length(max(off + 1.6, 0.)));
+        vec2 uv = (vec2(vOn.x, y) - PART.xy) / PART.zw, off = (abs(uv - .5) - .5) * PART.zw; float past = length(max(off, 0.)), wide = exp2(min(6., past * 2.));
+        return (soft > 0. ? textureGrad(uLids, uv, vec2(soft, 0.) / PART.zw, vec2(0., soft) / PART.zw) : textureGrad(uLids, uv, stepX * wide, stepY * wide)).rgb * exp(-.40 * length(max(off + 1.6, 0.)));
       }
       void main() {
         stepX = dFdx(vOn) / PART.zw; stepY = dFdy(vOn) / PART.zw; vec4 e = edgesAt(vOn.x); vec2 lids = openAt(e); float y = vOn.y, over = y - lids.x, below = lids.y - y;
@@ -142,7 +142,7 @@ export function createMacro(control: Control, iris: ReturnType<typeof createIris
           // A glance moves the lid a little: the skin up to the fold stretches. In a blink the lashes ride down with the edge, and smooth skin unrolls behind them.
           float gap = e.b - lids.x, was = e.b - e.r, near = y; if (over < gap) near = e.r + over * was / gap;
           c = at(near, 0.); float far = smoothstep(.05, .22, uShut);
-          if (far > 0.) { vec3 plain = at(near, 5.5); vec3 ride = mix(plain / (.9 + 2.5 * plain.g), at(e.r + over, 0.), smoothstep(4.6, 2.8, over)); c = mix(c, mix(ride, at(y, 0.), smoothstep(gap - .5, gap + .3, over)), far); }
+          if (far > 0.) { vec3 plain = at(near, 2.6); vec3 ride = mix(plain / (.9 + 2.5 * plain.g), at(e.r + over, 0.), smoothstep(4.6, 2.8, over)); c = mix(c, mix(ride, at(y, 0.), smoothstep(gap - .5, gap + .3, over)), far); }
         } else c = at(y - (lids.y - e.g) * smoothstep(6., 0., below), 0.);
         gl_FragColor = done(c, cover);
       }`,
