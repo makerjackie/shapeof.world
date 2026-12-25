@@ -1,91 +1,80 @@
-# Shape of the World
+<h1 align="center">世界的形状</h1>
 
-[English](./README.md) · [中文](./README.zh.md)
+<p align="center"><b>能亲手玩的 3D 世界，看见万物怎么运行。</b><br>
+钻进黑洞，剖开一颗跳动的心脏，把手表一层层拆开。免费，浏览器打开就能玩。</p>
 
-Shape of the World（世界的形状）：看见世界如何运行。一组面向普通人的可玩视觉世界：先用美、惊喜和触感把人留下来，再让科普自然发生。网站：[shapeof.world](https://shapeof.world)。
+<p align="center">
+  <a href="https://shapeof.world/zh"><b>在线玩：shapeof.world</b></a>
+  &nbsp;·&nbsp; <a href="https://shapeof.world/zh/worlds">全部世界</a>
+  &nbsp;·&nbsp; <a href="https://shapeof.world/zh/films">短片</a>
+  &nbsp;·&nbsp; <a href="./README.md">English</a>
+</p>
 
-本仓库包含网站、世界运行时和世界本身。旧的私有仓 `oneworld` 仅作为历史档案保留。本站不出售任何东西。
+<a href="https://shapeof.world/zh/black-hole-flyby"><img src="./.github/cover.webp" alt="在近处看一个黑洞，发光的圆盘被引力掰到了头顶" width="100%"></a>
 
-根目录 [`AGENTS.md`](./AGENTS.md) 记录全仓仅有的几条事实和规则。
+<table>
+  <tr>
+    <td width="25%" align="center"><a href="https://shapeof.world/zh/scale-of-everything"><img src="./public/assets/posters/thumb/scale-of-everything.webp" alt="从原子到宇宙" width="100%"><br>从原子到宇宙</a></td>
+    <td width="25%" align="center"><a href="https://shapeof.world/zh/eclipses"><img src="./public/assets/posters/thumb/eclipses.webp" alt="站进月亮的影子里" width="100%"><br>站进月亮的影子里</a></td>
+    <td width="25%" align="center"><a href="https://shapeof.world/zh/watch-movement"><img src="./public/assets/posters/thumb/watch-movement.webp" alt="拆开一块机械表" width="100%"><br>拆开一块机械表</a></td>
+    <td width="25%" align="center"><a href="https://shapeof.world/zh/heartbeat"><img src="./public/assets/posters/thumb/heartbeat.webp" alt="心脏跳一下" width="100%"><br>心脏跳一下</a></td>
+  </tr>
+  <tr>
+    <td width="25%" align="center"><a href="https://shapeof.world/zh/moon-voyage"><img src="./public/assets/posters/thumb/moon-voyage.webp" alt="去月球，一路扔" width="100%"><br>去月球，一路扔</a></td>
+    <td width="25%" align="center"><a href="https://shapeof.world/zh/typhoon-eye"><img src="./public/assets/posters/thumb/typhoon-eye.webp" alt="飞进台风眼" width="100%"><br>飞进台风眼</a></td>
+    <td width="25%" align="center"><a href="https://shapeof.world/zh/cell-machines"><img src="./public/assets/posters/thumb/cell-machines.webp" alt="谁在你身体里走路？" width="100%"><br>谁在你身体里走路？</a></td>
+    <td width="25%" align="center"><a href="https://shapeof.world/zh/aurora"><img src="./public/assets/posters/thumb/aurora.webp" alt="站在极光下面" width="100%"><br>站在极光下面</a></td>
+  </tr>
+</table>
 
-## 本地开发
+每个世界都是拿来动手的：转一转，拆开，改一个数，看会发生什么。里面的数字要么是算出来的，要么来自公开的数据，每个世界都列出来源。手机和电脑都能玩，中英双语，不用安装，也不用注册。
+
+## 在自己电脑上跑起来
+
+需要 [Node.js](https://nodejs.org) 24 以上和 [pnpm](https://pnpm.io)。
 
 ```sh
+git clone https://github.com/makerjackie/shapeof.world.git
+cd shapeof.world
 pnpm install
 pnpm dev
 ```
 
-打开 `http://localhost:3000`。默认语言是简体中文；英文页面在 `/en` 下。
+打开 `http://localhost:3000`。英文在 `/`，中文在 `/zh`，第一次打开会跟着浏览器的语言走。
 
-官方 Three.js 元素周期表示例的上游快照与本项目的改编版本保存在
-`vendor/three-periodic-table/`；改动后运行 `pnpm build:periodic-table`。
+最大的模型和贴图不在 Git 里。开发服务器会在世界第一次用到时从 shapeof.world 取回来，所以每个世界在本地都能跑。
 
-## 验证
+## 参与
 
-```sh
-pnpm check
-```
+- **有错、有毛病、翻译别扭，或者有想法**：[提 issue](https://github.com/makerjackie/shapeof.world/issues)，写上是哪个世界、你本来以为会看到什么。
+- **PR** 暂时不收。项目另有商业授权，需要持有发布内容的全部权利：[CONTRIBUTING.md](./CONTRIBUTING.md)。
+- **做自己的版本**：按下面的许可 fork 一份，做自己的世界。`pnpm world:new` 直接生成能跑的骨架。
+- **打个招呼**：网站的[反馈页](https://shapeof.world/zh/feedback)，或 X 上的 [@maker_jackie](https://x.com/maker_jackie)。
 
-`pnpm check` 是本地质量门禁：类型、单元与基础设施测试、生成器、生产构建、
-客户端资产预算与 Worker 打包预算。仓库不配置 GitHub Actions，发布者在干净的
-工作区上运行该命令。
+## 许可
 
-单个世界的开发循环用 `pnpm world:check --id <world-id>`。
+| 内容 | 许可 |
+| --- | --- |
+| 代码 | [AGPL-3.0](./LICENSE)。用在闭源产品里要另签[商业授权](./COMMERCIAL_LICENSE.md)。 |
+| 我们自己的文字和画面 | [CC BY-NC 4.0](./CONTENT_LICENSE.md) |
+| 第三方代码、数据、模型、字体和声音 | 各自的许可，写在每个世界旁边，汇总在 [OSS_NOTICES.md](./OSS_NOTICES.md) 和 [DATA_SOURCES.md](./DATA_SOURCES.md) |
+| “Shape of the World / 世界的形状”名称和标志 | 不开放：[TRADEMARKS.md](./TRADEMARKS.md) |
 
-## 部署
+完整边界见 [LICENSING.md](./LICENSING.md)。
 
-生产环境是 Cloudflare Workers：Worker `shape-of-the-world` 服务 `shapeof.world`。
-2026-10-21 之前的旧版网站保留在 `v2.shapeof.world`，不被搜索引擎收录。统计
-（`infra/insights`）和视频发布套件（`infra/press`）各自是独立的 Worker。
+## 给开发者
 
-[短片目录](https://shapeof.world/films)提供成片、制作介绍和数据来源。
+- **一个世界在哪**：`src/components/experiences/worlds/<id>/`，文字、来源和署名都在代码旁边；目录信息在 `src/data/worlds/catalog/`。怎么做一个世界见 [WORLDS.md](./WORLDS.md)。
+- **用了什么**：TanStack Start、React、Three.js 和 React Three Fiber，个别世界另用 deck.gl、MapLibre、MuJoCo。跑在 Cloudflare Workers 上。
+- **加载**：每个世界单独下载，带自己的样式和词典；列表只用小缩略图。打开一个世界，不用等别的世界。
+- **别的文件夹**：`apps/music` 是 [music.shapeof.world](https://music.shapeof.world)；`infra/insights` 是匿名统计，`infra/press` 是短片的发布套件。`vendor/three-periodic-table` 改编自 Three.js 官方示例，改动后跑 `pnpm build:periodic-table`。
+- **检查**：单个世界用 `pnpm world:check --id <world-id>`；全部用 `pnpm check`（类型、测试、生成文件、生产构建和体积上限）。没有托管的 CI。
+- **部署**：`pnpm build && npx wrangler deploy`。Worker `shape-of-the-world` 服务 shapeof.world；2026-10-21 之前的旧站留在 `v2.shapeof.world`。
 
-```sh
-pnpm check
-pnpm build
-npx wrangler deploy
-```
-
-## 产品架构
-
-- TanStack Start + TanStack Router：服务端渲染与路由
-- 客户端体验注册表：每个世界的主组件、私有 CSS 与英文词典并行懒加载；大型浏览器引擎不进入 Worker 服务端包
-- 384×256 目录缩略图：目录与系列卡片不会下载 2560px 海报
-- deck.gl / Flowmap.gl、model-viewer、Mol* 与 Three.js 适配器：流网络、结构、分子、行星影像与原生互动实验
-- Cloudflare Workers：边缘部署、同源资产与匿名事件
-- 构建预算：Worker、全局 CSS、共享体验运行时、单个 JS chunk 与 Cloudflare 静态资产体积
-- 可安装的 PWA 外壳
-- 匿名产品事件：打开、真实互动、有效停留、收藏、分享与远程资产加载失败；不记录知识内容与个人身份
-
-## 世界与来源
-
-每个世界都在代码旁自带来源与权利记录；项目只发布自绘自建，或第三方许可为
-「无需申请、署名即可、允许商用」的素材。新世界的进仓门槛见
-[`AGENTS.md`](./AGENTS.md)。
-
-- 第三方代码与资产：[OSS_NOTICES.md](./OSS_NOTICES.md)
-- 数据来源与依据：[DATA_SOURCES.md](./DATA_SOURCES.md)
-- 产品范围与术语：[CONTEXT.md](./CONTEXT.md)
-
-## 许可与商业条款
-
-- 本仓项目方软件：[`AGPL-3.0-only`](./LICENSE)。完整履行相应用途下 AGPL
-  义务的商业使用无需付费许可；超出 AGPL 授权范围把代码用于闭源产品时，需另签
-  [商业授权](./COMMERCIAL_LICENSE.md)。
-- 项目方原创文案与视觉内容：[`CC BY-NC 4.0`](./CONTENT_LICENSE.md)；超出
-  `NonCommercial` 范围且依法需要版权许可时须另行授权。
-- 第三方代码、模型、数据、图片、字体、音频与服务继续遵循各自许可证，不因位于
-  本仓而重新授权。
-- “Shape of the World / 世界的形状”名称、标识与品牌不随代码或内容授权开放：
-  [TRADEMARKS.md](./TRADEMARKS.md)。
-
-完整边界见 [LICENSING.md](./LICENSING.md)；欢迎提 issue，暂不接受
-PR，见 [CONTRIBUTING.md](./CONTRIBUTING.md)。
-
-## 贡献者
+## 人
 
 - [MakerJackie](https://github.com/makerjackie)：创作与维护。
-- 历史贡献者：余（[yuzerofish](https://github.com/yuzerofish)），2026 年 7 月至 10 月参与设计与开发。
+- 余（[yuzerofish](https://github.com/yuzerofish)）：2026 年 7 月至 10 月参与设计与开发。
 
 ## 赞助
 

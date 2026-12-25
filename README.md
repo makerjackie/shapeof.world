@@ -1,98 +1,80 @@
-# Shape of the World
+<h1 align="center">Shape of the World</h1>
 
-[English](./README.md) · [中文](./README.zh.md)
+<p align="center"><b>Interactive 3D worlds that show how things work.</b><br>
+Fall toward a black hole, open a beating heart, take a watch apart. Free, in your browser.</p>
 
-Shape of the World (世界的形状) — see how the world works. A set of playable visual worlds for a general audience: beauty, surprise, and touch come first, and the science follows. Live at [shapeof.world](https://shapeof.world).
+<p align="center">
+  <a href="https://shapeof.world"><b>Play online at shapeof.world</b></a>
+  &nbsp;·&nbsp; <a href="https://shapeof.world/worlds">All worlds</a>
+  &nbsp;·&nbsp; <a href="https://shapeof.world/films">Films</a>
+  &nbsp;·&nbsp; <a href="./README.zh.md">中文</a>
+</p>
 
-This repository holds the web experience, the world runtime and the worlds themselves. The retired private repository `oneworld` is kept only as an archive. The site does not sell anything.
+<a href="https://shapeof.world/black-hole-flyby"><img src="./.github/cover.webp" alt="A black hole seen from close by, its glowing disc bent over the top by gravity" width="100%"></a>
 
-Root [`AGENTS.md`](./AGENTS.md) holds the few facts and rules that apply across the repository.
+<table>
+  <tr>
+    <td width="25%" align="center"><a href="https://shapeof.world/scale-of-everything"><img src="./public/assets/posters/thumb/scale-of-everything.webp" alt="From atom to universe" width="100%"><br>From atom to universe</a></td>
+    <td width="25%" align="center"><a href="https://shapeof.world/eclipses"><img src="./public/assets/posters/thumb/eclipses.webp" alt="Inside the Moon’s shadow" width="100%"><br>Inside the Moon’s shadow</a></td>
+    <td width="25%" align="center"><a href="https://shapeof.world/watch-movement"><img src="./public/assets/posters/thumb/watch-movement.webp" alt="Inside a mechanical watch" width="100%"><br>Inside a mechanical watch</a></td>
+    <td width="25%" align="center"><a href="https://shapeof.world/heartbeat"><img src="./public/assets/posters/thumb/heartbeat.webp" alt="One heartbeat" width="100%"><br>One heartbeat</a></td>
+  </tr>
+  <tr>
+    <td width="25%" align="center"><a href="https://shapeof.world/moon-voyage"><img src="./public/assets/posters/thumb/moon-voyage.webp" alt="To the Moon, piece by piece" width="100%"><br>To the Moon, piece by piece</a></td>
+    <td width="25%" align="center"><a href="https://shapeof.world/typhoon-eye"><img src="./public/assets/posters/thumb/typhoon-eye.webp" alt="Into the eye of a typhoon" width="100%"><br>Into the eye of a typhoon</a></td>
+    <td width="25%" align="center"><a href="https://shapeof.world/cell-machines"><img src="./public/assets/posters/thumb/cell-machines.webp" alt="Who is walking inside you?" width="100%"><br>Who is walking inside you?</a></td>
+    <td width="25%" align="center"><a href="https://shapeof.world/aurora"><img src="./public/assets/posters/thumb/aurora.webp" alt="Under the northern lights" width="100%"><br>Under the northern lights</a></td>
+  </tr>
+</table>
 
-## Local development
+Every world is something to do, not something to read. Turn it, take it apart, change a value and watch what happens. The numbers are calculated or come from published data, and each world lists its sources. It all runs on phones and computers, in English and Chinese, with nothing to install and no sign-up.
+
+## Run it on your computer
+
+You need [Node.js](https://nodejs.org) 24 or newer and [pnpm](https://pnpm.io).
 
 ```sh
+git clone https://github.com/makerjackie/shapeof.world.git
+cd shapeof.world
 pnpm install
 pnpm dev
 ```
 
-Open `http://localhost:3000`. Simplified Chinese is the default locale; English pages live under `/en`.
+Open `http://localhost:3000`. English is at `/`, Chinese at `/zh`; the first visit follows the language of your browser.
 
-The exact upstream snapshot of the official Three.js periodic-table example and
-this project's adaptation live in `vendor/three-periodic-table/`. After changing
-it, run `pnpm build:periodic-table`.
+The largest models and textures are not in Git. The dev server fetches them from shapeof.world the first time a world asks for them, so every world works locally.
 
-## Verification
+## Take part
 
-```sh
-pnpm check
-```
+- **Something wrong, broken or badly translated? Have an idea?** [Open an issue](https://github.com/makerjackie/shapeof.world/issues). It helps to name the world and what you expected to see.
+- **Pull requests** are not accepted for now. The project also offers a commercial licence, so it has to hold the rights to everything it ships: [CONTRIBUTING.md](./CONTRIBUTING.md).
+- **Your own version**: fork it and build your own worlds under the licences below. `pnpm world:new` writes a working skeleton.
+- **Say hello**: [@maker_jackie](https://x.com/maker_jackie) on X, or the [feedback page](https://shapeof.world/feedback).
 
-`pnpm check` is the local quality gate: types, unit and infrastructure tests, the
-generators, the production build, the client asset budget and the Worker bundle
-budget. The repository does not configure GitHub Actions; the publisher runs this
-command on a clean worktree.
+## Licences
 
-For a single world, `pnpm world:check --id <world-id>`.
+| What | Licence |
+| --- | --- |
+| Code | [AGPL-3.0](./LICENSE). For use in a closed product there is a separate [commercial licence](./COMMERCIAL_LICENSE.md). |
+| Our own text and visual work | [CC BY-NC 4.0](./CONTENT_LICENSE.md) |
+| Third-party code, data, models, fonts and sound | Their own licences, listed beside each world and in [OSS_NOTICES.md](./OSS_NOTICES.md) and [DATA_SOURCES.md](./DATA_SOURCES.md) |
+| The name “Shape of the World / 世界的形状” and the logo | Not licensed: [TRADEMARKS.md](./TRADEMARKS.md) |
 
-## Deploy
+The exact boundaries are in [LICENSING.md](./LICENSING.md).
 
-Production is Cloudflare Workers: Worker `shape-of-the-world` serves
-`shapeof.world`. The site as it stood before 2026-10-21 stays online, unindexed,
-at `v2.shapeof.world`. Analytics (`infra/insights`) and the video press kits
-(`infra/press`) deploy as their own Workers.
+## For developers
 
-The [film catalog](https://shapeof.world/en/films) includes videos, production notes, and research sources.
+- **Where a world lives**: `src/components/experiences/worlds/<id>/`, with its texts, sources and credits next to the code. Its entry in the catalogue is in `src/data/worlds/catalog/`. [WORLDS.md](./WORLDS.md) (in Chinese) describes how one is made.
+- **Built with** TanStack Start, React, Three.js and React Three Fiber, plus deck.gl, MapLibre and MuJoCo where a world needs them. It runs on Cloudflare Workers.
+- **Loading**: each world is a separate download with its own styles and dictionary, and lists use small thumbnails, so opening one world never pays for the others.
+- **Other folders**: `apps/music` is [music.shapeof.world](https://music.shapeof.world); `infra/insights` holds the anonymous statistics, `infra/press` the press kits of the films. `vendor/three-periodic-table` adapts the official Three.js example; run `pnpm build:periodic-table` after changing it.
+- **Checks**: `pnpm world:check --id <world-id>` for one world; `pnpm check` for everything (types, tests, generated files, a production build and size limits). There is no hosted CI.
+- **Deploy**: `pnpm build && npx wrangler deploy`. The Worker `shape-of-the-world` serves shapeof.world; the site as it was before 21 October 2026 stays at `v2.shapeof.world`.
 
-```sh
-pnpm check
-pnpm build
-npx wrangler deploy
-```
-
-## Product architecture
-
-- TanStack Start + TanStack Router: server rendering and routing
-- Client experience registry: each world’s component, private CSS and English dictionary lazy-load in parallel; large browser engines stay out of the Worker server bundle
-- 384×256 catalogue thumbnails: catalogue and series cards never download a 2560px poster
-- deck.gl / Flowmap.gl, model-viewer, Mol* and Three.js adapters: flow networks, structure, molecules, planetary imagery and native interactive experiments
-- Cloudflare Workers: edge deploy, same-origin assets and anonymous events
-- Build budgets: Worker, global CSS, shared experience runtime, individual JS chunks and Cloudflare static asset size
-- An installable PWA shell
-- Anonymous product events: opens, real interaction, meaningful dwell, saves, shares and remote-asset load failures; no knowledge content and no personal identity
-
-## Worlds and their sources
-
-Every world carries its own source and rights record beside its code, and the
-project only ships material that is either drawn by the project or licensed by a
-third party for reuse with attribution, without a permission request and without
-a non-commercial restriction. The entry rule for new worlds is in
-[AGENTS.md](./AGENTS.md).
-
-- Third-party code and assets: [OSS_NOTICES.md](./OSS_NOTICES.md)
-- Data sources and evidence: [DATA_SOURCES.md](./DATA_SOURCES.md)
-- Product scope and vocabulary: [CONTEXT.md](./CONTEXT.md)
-
-## Licensing and commercial terms
-
-- Project-owned software in this repository: [`AGPL-3.0-only`](./LICENSE).
-  Commercial use that fully meets the AGPL obligations for that use needs no paid
-  licence. Using the code in a closed-source product or service beyond the AGPL
-  grant requires a separate [commercial licence](./COMMERCIAL_LICENSE.md).
-- Original editorial copy and project-owned visual work: [`CC BY-NC 4.0`](./CONTENT_LICENSE.md).
-  Uses outside that NonCommercial grant that legally need a copyright licence
-  require separate written permission.
-- Third-party code, models, data, images, fonts, audio and embedded services keep
-  their own licences; this repository’s terms do not relicense them.
-- The name “Shape of the World / 世界的形状”, the logo and brand marks are not
-  licensed with the code or content: [TRADEMARKS.md](./TRADEMARKS.md).
-
-Full boundaries: [LICENSING.md](./LICENSING.md). Issues are welcome; pull
-requests are not accepted for now: [CONTRIBUTING.md](./CONTRIBUTING.md).
-
-## Contributors
+## People
 
 - [MakerJackie](https://github.com/makerjackie): creator and maintainer.
-- Past contributor: Yu ([yuzerofish](https://github.com/yuzerofish)), design and development, July to October 2026.
+- Yu ([yuzerofish](https://github.com/yuzerofish)): design and development, July to October 2026.
 
 ## Sponsors
 
