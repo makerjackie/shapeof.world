@@ -106,21 +106,21 @@ export default defineConfig(({ command }) => ({
       project: './project.inlang',
       outdir: './src/paraglide',
       outputStructure: 'message-modules',
-      cookieName: 'oneworld.locale.v1',
-      strategy: ['url', 'cookie', 'preferredLanguage', 'baseLocale'],
+      // The address is the language. Who gets which address: src/worker/language.ts.
+      strategy: ['url', 'baseLocale'],
       urlPatterns: [
         {
           pattern: '/',
           localized: [
-            ['en', '/en'],
-            ['zh', '/'],
+            ['zh', '/zh'],
+            ['en', '/'],
           ],
         },
         {
           pattern: '/:path(.*)?',
           localized: [
-            ['en', '/en/:path(.*)?'],
-            ['zh', '/:path(.*)?'],
+            ['zh', '/zh/:path(.*)?'],
+            ['en', '/:path(.*)?'],
           ],
         },
       ],

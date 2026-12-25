@@ -21,12 +21,12 @@ describe('generated sitemap', () => {
     for (const record of records) {
       const loc = record.getElementsByTagName('loc')[0].textContent!
       const pathname = new URL(loc).pathname
-      const basePath = pathname === '/en' ? '/' : pathname.replace(/^\/en\//, '/')
-      const englishPath = basePath === '/' ? '/en' : `/en${basePath}`
+      const basePath = pathname === '/zh' ? '/' : pathname.replace(/^\/zh\//, '/')
+      const chinesePath = basePath === '/' ? '/zh' : `/zh${basePath}`
       const links = [...record.getElementsByTagNameNS('http://www.w3.org/1999/xhtml', 'link')]
       expect(links.map((link) => [link.getAttribute('hreflang'), link.getAttribute('href')])).toEqual([
-        ['zh-Hans', `https://shapeof.world${basePath}`],
-        ['en', `https://shapeof.world${englishPath}`],
+        ['en', `https://shapeof.world${basePath}`],
+        ['zh-Hans', `https://shapeof.world${chinesePath}`],
         ['x-default', `https://shapeof.world${basePath}`],
       ])
       for (const link of links) expect(locations).toContain(link.getAttribute('href'))
@@ -36,14 +36,14 @@ describe('generated sitemap', () => {
 
   it('includes both languages for the routes index and every public category', () => {
     expect(locations).toContain('https://shapeof.world/routes')
-    expect(locations).toContain('https://shapeof.world/en/routes')
+    expect(locations).toContain('https://shapeof.world/zh/routes')
     for (const route of paths) {
-      for (const prefix of ['', '/en']) {
+      for (const prefix of ['', '/zh']) {
         expect(locations).toContain(`https://shapeof.world${prefix}/routes/${route.slug}`)
       }
     }
     for (const category of allCategories) {
-      for (const prefix of ['', '/en']) {
+      for (const prefix of ['', '/zh']) {
         expect(locations.includes(`https://shapeof.world${prefix}/category/${category.id}`))
           .toBe(category.publication === 'public')
       }
@@ -52,7 +52,7 @@ describe('generated sitemap', () => {
 
   it('includes exactly the discoverable worlds, excluding every other lifecycle state', () => {
     for (const world of worldCatalog) {
-      for (const prefix of ['', '/en']) {
+      for (const prefix of ['', '/zh']) {
         expect(locations.includes(`https://shapeof.world${prefix}/${world.id}`))
           .toBe(isWorldDiscoverable(world))
       }
@@ -61,7 +61,7 @@ describe('generated sitemap', () => {
 
   it('does not list the retired atlas, story, bookshelf and model pages', () => {
     for (const path of ['/atlas', '/story', '/bookshelf', '/made-with']) {
-      for (const prefix of ['', '/en']) {
+      for (const prefix of ['', '/zh']) {
         expect(locations.some((location) => location.startsWith(`https://shapeof.world${prefix}${path}`))).toBe(false)
       }
     }

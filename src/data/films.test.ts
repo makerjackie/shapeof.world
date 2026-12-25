@@ -20,7 +20,7 @@ describe('films', () => {
     expect(catalog.map((item) => item.publishedAt)).toEqual(catalog.map((item) => item.publishedAt).sort().reverse())
   })
   it('combines Bilibili and site films once, newest first', () => {
-    const catalog = loadFilmCatalog()
+    const catalog = loadFilmCatalog('zh')
     expect(new Set(catalog.map((film) => film.id)).size).toBe(catalog.length)
     expect(new Set(bilibiliVideos.map((film) => film.bvid)).size).toBe(bilibiliVideos.length)
     const siteBvids = new Set((entries as FilmEntry[]).filter((film) => film.publishedAt).map((film) => bilibiliBvid(film.watch.bilibili)))

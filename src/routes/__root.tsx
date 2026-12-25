@@ -14,7 +14,7 @@ import { NotFound } from '~/components/NotFound'
 import { SiteSearchProvider } from '~/components/SiteSearch'
 import { I18nProvider, type Locale } from '~/i18n'
 import { contentSecurityPolicy, contentUsage } from '~/lib/security'
-import { localeCookieName, localeFromPathname, publicPathnameFromHref, readLocaleCookie, readLocaleSearch, resolveRequestLocale } from '~/lib/locale'
+import { localeCookieMaxAge, localeCookieName, localeFromPathname, publicPathnameFromHref, readLocaleCookie, readLocaleSearch, resolveRequestLocale } from '~/lib/locale'
 import { resolveLegacyEntryHref } from '~/lib/legacy-entry-paths'
 import { localizedPublicUrl } from '~/lib/share-url'
 import { legacyWorldRedirects } from '~/data/legacy-redirects'
@@ -64,15 +64,14 @@ const getInitialLocale = createServerFn({ method: 'GET' })
       publicPathname: data.pathname,
       requestPathname: requestUrl.pathname,
       // Compatibility URLs must reach their 301/404 handler before language-query cleanup.
-      search: /^\/(?:en\/)?explore(?:\/|$)/.test(data.pathname)
+      search: /^\/explore(?:\/|$)/.test(stripLocalePrefix(data.pathname))
         || missingWorld || Object.hasOwn(legacyWorldRedirects, stripLocalePrefix(data.pathname).slice(1)) ? '' : data.search,
       hash: data.hash,
       cookie: readLocaleCookie(getRequestHeader('cookie')),
-      acceptLanguage: getRequestHeader('accept-language'),
     })
     if (resolved.redirectTo && readLocaleSearch(data.search)) {
       // Preserve an explicit language choice for requests without a page URL.
-      setCookie(localeCookieName, resolved.locale, { path: '/', maxAge: 34560000, sameSite: 'lax' })
+      setCookie(localeCookieName, resolved.locale, { path: '/', maxAge: localeCookieMaxAge, sameSite: 'lax' })
       setResponseHeader('cache-control', 'private, no-store')
     }
     return resolved
@@ -84,14 +83,14 @@ const setDocumentCachePolicy = createServerFn({ method: 'GET' })
   const cookie = getRequestHeader('cookie')
   if (cookie) {
     setResponseHeader('cache-control', 'private, no-store')
-    setResponseHeader('vary', 'Cookie')
+    setResponseHeader('vary', 'Cookie, Accept-Language')
     return
   }
   // First-time video visitors have no locale cookie. Caching that HTML at the
   // edge is the cheapest TTFB cut for the traffic that currently bounces.
   // The cache key carries the build, so a release never meets an older page.
   setResponseHeader('cache-control', 'public, max-age=0, s-maxage=3600, stale-while-revalidate=86400')
-  setResponseHeader('vary', 'Cookie')
+  setResponseHeader('vary', 'Cookie, Accept-Language')
 })
 
 export const Route = createRootRoute({
@@ -118,7 +117,7 @@ export const Route = createRootRoute({
   },
   loader: ({ context }) => context.locale,
   head: ({ loaderData }) => {
-    const locale = loaderData ?? 'zh'
+    const locale = loaderData ?? 'en'
     const chinese = locale === 'zh'
     return ({
     meta: [
@@ -172,7 +171,7 @@ export const Route = createRootRoute({
         sizes: '16x16',
         href: '/favicon-16x16.png?v=6',
       },
-      { rel: 'manifest', href: '/site.webmanifest' },
+      { rel: 'manifest', href: chinese ? '/site.zh.webmanifest' : '/site.webmanifest' },
     ],
     })
   },

@@ -1,5 +1,5 @@
 /** The worlds the home page opens on. The first is the one a visitor sees; the rest are one click away. */
-export const HERO_WORLD_IDS = ['tiangong', 'scale-of-everything', 'black-hole-flyby', 'eclipses', 'watch-movement'] as const
+export const HERO_WORLD_IDS = ['black-hole-flyby', 'scale-of-everything', 'eclipses', 'watch-movement', 'tiangong'] as const
 
 /** Phones held upright get the tall poster, everything else the wide one. */
 export const HERO_TALL_MEDIA = '(max-width: 720px) and (orientation: portrait)'

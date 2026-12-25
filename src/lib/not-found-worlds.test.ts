@@ -12,7 +12,7 @@ describe('404 world suggestions', () => {
   })
 
   it('puts a clearly named selected world first for a mistyped world URL', () => {
-    for (const path of ['/explore/periodic', '/explore/periodic-tabl', '/en/explore/periodic-tabel']) {
+    for (const path of ['/explore/periodic', '/explore/periodic-tabl', '/zh/explore/periodic-tabel']) {
       const ids = selectNotFoundWorldIds(available, path, 3)
       expect(ids[0]).toBe('periodic-table')
       expect(ids).toHaveLength(6)

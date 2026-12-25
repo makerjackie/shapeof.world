@@ -3,12 +3,12 @@
  * 精选卡片、海报球与精选连续探索共用本名单；完整目录保持独立。
  */
 export const recommendedWorldIds = [
-  'tiangong',
-  'equation-wormhole',
   'black-hole-flyby',
+  'equation-wormhole',
   'periodic-table',
   'formula-bloom',
   'eclipses',
+  'tiangong',
   'cow-anatomy',
   'kakeya-needle',
   'galaxy-collision',

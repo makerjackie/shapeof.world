@@ -46,10 +46,10 @@ describe('default world-music policy', () => {
   })
 
   it('plays the default bed only inside worlds that do not own music', () => {
-    for (const path of ['/solar-system', '/en/solar-system', '/solar-system/', '/explore/solar-system', '/en/explore/solar-system']) {
+    for (const path of ['/solar-system', '/zh/solar-system', '/solar-system/', '/explore/solar-system', '/zh/explore/solar-system']) {
       expect(worldIdFromPath(path), path).toBe('solar-system')
     }
-    for (const path of ['/', '/en', '/about', '/en/about', '/worlds', '/not-a-real-world']) {
+    for (const path of ['/', '/zh', '/about', '/zh/about', '/worlds', '/not-a-real-world']) {
       expect(worldIdFromPath(path), path).toBeUndefined()
     }
     expect(worldOwnsMusic('eclipses')).toBe(true)
@@ -61,7 +61,7 @@ describe('default world-music policy', () => {
     expect(shouldPlayDefaultWorldMusic('/explore/black-hole-flyby')).toBe(false)
     expect(shouldPlayDefaultWorldMusic('/explore/rainbow')).toBe(true)
     expect(shouldPlayDefaultWorldMusic('/rainbow')).toBe(true)
-    expect(shouldPlayDefaultWorldMusic('/en/rainbow')).toBe(true)
+    expect(shouldPlayDefaultWorldMusic('/zh/rainbow')).toBe(true)
     expect(shouldPlayDefaultWorldMusic('/solar-system')).toBe(false)
   })
 

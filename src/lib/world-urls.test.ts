@@ -12,15 +12,15 @@ import { assertWorldRouteNames, isReservedWorldName, reservedRouteNames, mounted
 describe('world URLs and route ownership', () => {
   it('builds both canonical languages and explicit compatibility probes', () => {
     expect(worldPath('rainbow')).toBe('/rainbow')
-    expect(worldPath('rainbow', 'en')).toBe('/en/rainbow')
-    expect(worldPath('rainbow', 'en', { legacy: true })).toBe('/en/explore/rainbow')
+    expect(worldPath('rainbow', 'zh')).toBe('/zh/rainbow')
+    expect(worldPath('rainbow', 'zh', { legacy: true })).toBe('/zh/explore/rainbow')
     expect(() => worldPath('../about')).toThrow('Invalid world id')
   })
-  it.each(['/rainbow', '/en/rainbow', '/explore/rainbow', '/en/explore/rainbow?path=sky'])('parses current and historical path %s', path => {
-    expect(parseWorldPath(path)?.worldId).toBe('rainbow')
+  it.each(['/rainbow', '/zh/rainbow', '/en/rainbow', '/explore/rainbow', '/en/explore/rainbow?path=sky'])('parses current and historical path %s', path => {
+    expect(parseWorldPath(path)).toMatchObject({ worldId: 'rainbow', locale: path.startsWith('/zh/') ? 'zh' : 'en' })
   })
   it('does not interpret system pages or mounted namespaces as worlds', () => {
-    for (const path of ['/about', '/en/privacy', '/api', '/explore/admin', '/rainbow/extra']) expect(parseWorldPath(path)).toBeUndefined()
+    for (const path of ['/about', '/en/privacy', '/zh/privacy', '/zh', '/api', '/explore/admin', '/rainbow/extra']) expect(parseWorldPath(path)).toBeUndefined()
     expect(isReservedWorldName('external-work', ['external-work'])).toBe(true)
     expect(isReservedWorldName('external-work-extra', ['external-work'])).toBe(true)
     expect(mountedWorks).toEqual([])
@@ -45,7 +45,7 @@ describe('world URLs and route ownership', () => {
       writeFileSync(join(root, 'src/routeTree.gen.ts'), "const tree = { fullPath: '/from-tree/child' }")
       writeFileSync(join(root, 'src/routes/new-page.tsx'), "createFileRoute('/new-page')({})")
       writeFileSync(join(root, 'project.inlang/settings.json'), JSON.stringify({ locales: ['zh', 'en'] }))
-      writeFileSync(join(root, 'src/lib/legacy-entry-paths.ts'), "const legacyHomeEntryNames = ['old']; const legacyWorldEntryPrefix = 'w'; const legacyChineseEntryPrefix = 'zh'")
+      writeFileSync(join(root, 'src/lib/legacy-entry-paths.ts'), "const legacyHomeEntryNames = ['old']; const legacyWorldEntryPrefix = 'w'")
       const names = collectRouteReservations(root)
       expect(names.topLevelRoutes).toEqual(['from-tree', 'new-page'])
       expect(names.staticNames).toContain('new-static')

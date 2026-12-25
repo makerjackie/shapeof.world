@@ -39,7 +39,7 @@ describe('service worker release policy', () => {
       self: { location: { origin: 'https://shapeof.world' }, addEventListener: (name: string, handler: (event: unknown) => void) => handlers.set(name, handler) },
       URL, caches, fetch, Response,
     }) as { isRemovedWorldResource: (path: string) => boolean }
-    for (const path of ['/explore/collision-threshold', '/en/explore/osmosis-membrane/', '/assets/posters/mobile/osmosis-membrane.webp', '/assets/worlds/collision-threshold/review-2026-10-02/desktop.webp']) {
+    for (const path of ['/explore/collision-threshold', '/en/explore/osmosis-membrane/', '/zh/osmosis-membrane', '/assets/posters/mobile/osmosis-membrane.webp', '/assets/worlds/collision-threshold/review-2026-10-02/desktop.webp']) {
       const respondWith = vi.fn()
       handlers.get('fetch')!({ request: { method: 'GET', url: `https://shapeof.world${path}?lang=en`, mode: 'navigate' }, respondWith })
       expect((await respondWith.mock.calls[0][0]).status).toBe(410)
@@ -66,7 +66,6 @@ describe('service worker release policy', () => {
     const heavyweight = /\.(?:glb|gltf|bin|hdr|bcif|pdb|nii(?:\.gz)?|wasm)(?:$|\?)/i
 
     expect(shell).toEqual([
-      '/',
       '/offline',
       '/site.webmanifest',
       '/favicon-32x32.png',
@@ -75,6 +74,24 @@ describe('service worker release policy', () => {
     expect(shell.some((entry) => heavyweight.test(entry))).toBe(false)
     expect(source.match(/addAll\(/g)).toHaveLength(1)
     expect(source).toContain('cache.addAll(SHELL)')
+  })
+
+  it('keeps the home page in the language it opens in, as an answer that can open a page', async () => {
+    const put = vi.fn(async (_path: string, _answer: Response) => undefined)
+    const visit = async (url: string, redirected: boolean) => {
+      const answer = new Response('<html></html>', { headers: { 'content-type': 'text/html' } })
+      Object.defineProperties(answer, { url: { value: url }, redirected: { value: redirected } })
+      const runtime = runInNewContext(`${source}\n;({ keepHome })`, {
+        self: { addEventListener: () => {} }, caches: {}, fetch: async () => answer, Response, URL,
+      }) as { keepHome: (cache: unknown) => Promise<void> }
+      await runtime.keepHome({ put })
+      return put.mock.lastCall!
+    }
+    expect((await visit('https://shapeof.world/', false))[0]).toBe('/')
+    const [path, kept] = await visit('https://shapeof.world/zh', true)
+    expect(path).toBe('/zh')
+    expect(kept.redirected).toBe(false)
+    expect(kept.headers.get('content-type')).toBe('text/html')
   })
 
   it('keeps world assets on demand, bounded, and disabled under data saver', () => {

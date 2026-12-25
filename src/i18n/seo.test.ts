@@ -23,18 +23,17 @@ describe('route SEO locale', () => {
 })
 
 describe('language discovery links', () => {
-  it('keeps the Chinese homepage on the pretty URL and points English at /en', () => {
-    expect(languageDiscoveryLinks('https://shapeof.world/', 'zh')).toEqual([
-      { rel: 'canonical', href: 'https://shapeof.world/' },
-      { rel: 'alternate', hrefLang: 'zh-Hans', href: 'https://shapeof.world/' },
-      { rel: 'alternate', hrefLang: 'en', href: 'https://shapeof.world/en' },
+  it('gives English the plain URL, Chinese /zh, and everyone else English', () => {
+    const alternates = [
+      { rel: 'alternate', hrefLang: 'en', href: 'https://shapeof.world/' },
+      { rel: 'alternate', hrefLang: 'zh-Hans', href: 'https://shapeof.world/zh' },
       { rel: 'alternate', hrefLang: 'x-default', href: 'https://shapeof.world/' },
+    ]
+    expect(languageDiscoveryLinks('https://shapeof.world/', 'en')).toEqual([
+      { rel: 'canonical', href: 'https://shapeof.world/' }, ...alternates,
     ])
-    expect(languageDiscoveryLinks('https://shapeof.world/en', 'en')).toEqual([
-      { rel: 'canonical', href: 'https://shapeof.world/en' },
-      { rel: 'alternate', hrefLang: 'zh-Hans', href: 'https://shapeof.world/' },
-      { rel: 'alternate', hrefLang: 'en', href: 'https://shapeof.world/en' },
-      { rel: 'alternate', hrefLang: 'x-default', href: 'https://shapeof.world/' },
+    expect(languageDiscoveryLinks('https://shapeof.world/zh', 'zh')).toEqual([
+      { rel: 'canonical', href: 'https://shapeof.world/zh' }, ...alternates,
     ])
   })
 })

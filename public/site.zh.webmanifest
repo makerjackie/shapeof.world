@@ -1,0 +1,49 @@
+{
+  "name": "世界的形状 — 看见世界如何运行",
+  "short_name": "世界的形状",
+  "id": "/?source=pwa",
+  "lang": "zh-CN",
+  "dir": "ltr",
+  "description": "看见世界如何运行：改变参数，观察结果，亲手理解世界背后的规律。",
+  "start_url": "/zh",
+  "scope": "/",
+  "icons": [
+    {
+      "src": "/android-chrome-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/android-chrome-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ],
+  "theme_color": "#f1ecdf",
+  "background_color": "#f1ecdf",
+  "display": "standalone",
+  "display_override": [
+    "window-controls-overlay",
+    "standalone",
+    "minimal-ui"
+  ],
+  "orientation": "any",
+  "categories": [
+    "education",
+    "science",
+    "reference"
+  ],
+  "shortcuts": [
+    {
+      "name": "全部互动世界",
+      "short_name": "全部世界",
+      "url": "/zh/worlds?source=shortcut",
+      "icons": [
+        {
+          "src": "/android-chrome-192x192.png",
+          "sizes": "192x192"
+        }
+      ]
+    }
+  ]
+}

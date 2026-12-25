@@ -99,7 +99,7 @@ export const Route = createFileRoute('/category/$categoryId')({
     return { ...data, locale: context.locale }
   },
   head: ({ loaderData }) => {
-    const locale = loaderData?.locale ?? 'zh'
+    const locale = loaderData?.locale ?? 'en'
     const category = loaderData?.category
     const page = loaderData?.page ?? 1
     const pageCount = loaderData?.pageCount ?? 1

@@ -48,8 +48,7 @@
     "index.html",
     "lab",
     "t",
-    "w",
-    "zh"
+    "w"
   ],
   "staticNames": [
     "android-chrome-192x192.png",
@@ -72,6 +71,7 @@
     "offline.html",
     "robots.txt",
     "site.webmanifest",
+    "site.zh.webmanifest",
     "sitemap.xml",
     "sw.js",
     "third-party-notices.txt",

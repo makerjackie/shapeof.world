@@ -8,8 +8,8 @@ export function languageDiscoveryLinks(rawUrl: string, locale: Locale) {
   const xDefault = publicUrlWithoutLocale(rawUrl)
   return [
     { rel: 'canonical' as const, href: languageCanonicalUrl(xDefault, locale) },
-    { rel: 'alternate' as const, hrefLang: 'zh-Hans' as const, href: localizedPublicUrl(xDefault, 'zh') },
     { rel: 'alternate' as const, hrefLang: 'en' as const, href: localizedPublicUrl(xDefault, 'en') },
+    { rel: 'alternate' as const, hrefLang: 'zh-Hans' as const, href: localizedPublicUrl(xDefault, 'zh') },
     { rel: 'alternate' as const, hrefLang: 'x-default' as const, href: xDefault },
   ]
 }
@@ -154,7 +154,7 @@ export function localeFromRouteMatches(
     const fromLoader = localeFromUnknown(match.loaderData)
     if (fromLoader) return fromLoader
   }
-  return 'zh'
+  return 'en'
 }
 
 function updateMeta(selector: string, content: string) {

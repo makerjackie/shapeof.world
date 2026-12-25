@@ -11,6 +11,7 @@ import {
 
 import type { Category, Path } from '~/data/content-graph'
 import type { WorldExperience, WorldLocalizedCopy, WorldSource } from '~/data/worlds/types'
+import { localeCookie } from '~/lib/locale'
 import { setLocale as setParaglideLocale } from '~/paraglide/runtime'
 
 export type Locale = 'en' | 'zh'
@@ -657,7 +658,6 @@ export const messages: Record<Locale, Record<string, string>> = {
 type I18nContextValue = {
   locale: Locale
   setLocale: (locale: Locale) => void
-  toggleLocale: () => void
   t: (key: string, values?: Record<string, string | number>) => string
   worldText: (world: WorldTextSource, key: keyof WorldTranslation) => string
   sourceText: (source: WorldSource) => string
@@ -680,28 +680,26 @@ export function formatMessage(
 
 const I18nContext = createContext<I18nContextValue | null>(null)
 
-export function I18nProvider({ children, initialLocale = 'zh' }: { children: ReactNode; initialLocale?: Locale }) {
+export function I18nProvider({ children, initialLocale = 'en' }: { children: ReactNode; initialLocale?: Locale }) {
   const [locale, setLocaleState] = useState<Locale>(initialLocale)
 
   useLayoutEffect(() => {
     setLocaleState(initialLocale)
-    setParaglideLocale(initialLocale, { reload: false })
   }, [initialLocale])
 
   useLayoutEffect(() => {
     document.documentElement.lang = locale === 'zh' ? 'zh-CN' : 'en'
   }, [locale])
 
+  // Only ever called by a visitor's own choice, so it is remembered. Then the page opens at its other address.
   const setLocale = useCallback((next: Locale) => {
+    document.cookie = localeCookie(next)
+    // Pages the service worker kept for slow lines were opened before this choice.
+    void globalThis.caches?.keys()
+      .then((names) => Promise.all(names.filter((name) => name.startsWith('oneworld-pages-')).map((name) => caches.delete(name))))
+      .catch(() => undefined)
     setLocaleState(next)
     setParaglideLocale(next)
-  }, [])
-  const toggleLocale = useCallback(() => {
-    setLocaleState((current) => {
-      const next = current === 'en' ? 'zh' : 'en'
-      setParaglideLocale(next)
-      return next
-    })
   }, [])
   const t = useCallback((key: string, values: Record<string, string | number> = {}) => (
     formatMessage(locale, key, values)
@@ -726,8 +724,8 @@ export function I18nProvider({ children, initialLocale = 'zh' }: { children: Rea
   ), [locale])
 
   const value = useMemo(
-    () => ({ locale, setLocale, toggleLocale, t, worldText, sourceText, categoryText, pathText }),
-    [categoryText, locale, pathText, setLocale, sourceText, t, toggleLocale, worldText],
+    () => ({ locale, setLocale, t, worldText, sourceText, categoryText, pathText }),
+    [categoryText, locale, pathText, setLocale, sourceText, t, worldText],
   )
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>
 }

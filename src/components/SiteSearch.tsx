@@ -17,6 +17,7 @@ import { Link, useNavigate } from '@tanstack/react-router'
 import { ArrowRight, MagnifyingGlass, X } from '@phosphor-icons/react'
 
 import { useI18n } from '~/i18n'
+import { stripLocalePrefix } from '~/lib/locale'
 import { isSiteSearchShortcut } from '~/lib/site-search-shortcut'
 import { SearchTries, SearchWish } from '~/components/SearchHelp'
 import { FilmSearchResult } from '~/components/FilmCard'
@@ -36,7 +37,7 @@ const VISIBLE_RESULT_COUNT = 6
 const VISIBLE_FILM_COUNT = 3
 
 function currentHomeQuery(): string {
-  if (typeof window === 'undefined' || window.location.pathname !== '/') return ''
+  if (typeof window === 'undefined' || stripLocalePrefix(window.location.pathname) !== '/') return ''
   return new URLSearchParams(window.location.search).get('q') ?? ''
 }
 

@@ -30,16 +30,16 @@ async function main() {
   })
 
   const cases = [
-    { ctx: desktop, name: 'home-zh', url: `${base}/` },
-    { ctx: desktop, name: 'home-en', url: `${base}/?lang=en` },
-    { ctx: desktop, name: 'about-zh', url: `${base}/about` },
-    { ctx: desktop, name: 'solar-zh', url: `${base}${worldPath('solar-system')}` },
+    { ctx: desktop, name: 'home-zh', url: `${base}/zh` },
+    { ctx: desktop, name: 'home-en', url: `${base}/` },
+    { ctx: desktop, name: 'about-zh', url: `${base}/zh/about` },
+    { ctx: desktop, name: 'solar-zh', url: `${base}${worldPath('solar-system', 'zh')}` },
     { ctx: desktop, name: 'solar-en', url: `${base}${worldPath('solar-system', 'en')}` },
-    { ctx: desktop, name: 'eclipses-zh', url: `${base}${worldPath('eclipses')}` },
+    { ctx: desktop, name: 'eclipses-zh', url: `${base}${worldPath('eclipses', 'zh')}` },
     { ctx: desktop, name: 'eclipses-en', url: `${base}${worldPath('eclipses', 'en')}` },
-    { ctx: desktop, name: 'flyby-zh', url: `${base}${worldPath('black-hole-flyby')}` },
-    { ctx: mobile, name: 'solar-mobile-zh', url: `${base}${worldPath('solar-system')}` },
-    { ctx: mobile, name: 'eclipses-mobile-zh', url: `${base}${worldPath('eclipses')}` },
+    { ctx: desktop, name: 'flyby-zh', url: `${base}${worldPath('black-hole-flyby', 'zh')}` },
+    { ctx: mobile, name: 'solar-mobile-zh', url: `${base}${worldPath('solar-system', 'zh')}` },
+    { ctx: mobile, name: 'eclipses-mobile-zh', url: `${base}${worldPath('eclipses', 'zh')}` },
   ]
 
   for (const item of cases) {

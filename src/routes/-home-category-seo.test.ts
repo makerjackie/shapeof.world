@@ -52,12 +52,12 @@ describe('discovery page structured data', () => {
       meta: Array<{ title?: string }>
       links: Array<{ rel: string; href: string; hrefLang?: string }>
     }
-    const base = `https://shapeof.world/${locale === 'en' ? 'en/' : ''}category/physics`
+    const base = `https://shapeof.world/${locale === 'zh' ? 'zh/' : ''}category/physics`
     expect(head.links).toContainEqual({ rel: 'canonical', href: `${base}?page=2` })
     expect(head.links).toContainEqual({ rel: 'prev', href: base })
     expect(head.links).toContainEqual({ rel: 'next', href: `${base}?page=3` })
-    expect(head.links).toContainEqual({ rel: 'alternate', hrefLang: 'en', href: 'https://shapeof.world/en/category/physics?page=2' })
-    expect(head.links).toContainEqual({ rel: 'alternate', hrefLang: 'zh-Hans', href: 'https://shapeof.world/category/physics?page=2' })
+    expect(head.links).toContainEqual({ rel: 'alternate', hrefLang: 'en', href: 'https://shapeof.world/category/physics?page=2' })
+    expect(head.links).toContainEqual({ rel: 'alternate', hrefLang: 'zh-Hans', href: 'https://shapeof.world/zh/category/physics?page=2' })
     expect(head.meta.find((tag) => tag.title)?.title).toContain(locale === 'en' ? 'Page 2' : '第 2 页')
   })
 

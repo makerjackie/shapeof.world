@@ -123,10 +123,10 @@ describe('release integrity', () => {
   it('publishes every public world in the sitemap', () => {
     const sitemap = readFileSync(resolve(root, 'public/sitemap.xml'), 'utf8')
     expect(sitemap).toContain('<loc>https://shapeof.world/</loc>')
-    expect(sitemap).toContain('<loc>https://shapeof.world/en</loc>')
+    expect(sitemap).toContain('<loc>https://shapeof.world/zh</loc>')
     for (const world of worlds) {
       expect(sitemap, world.id).toContain(`<loc>https://shapeof.world/${world.id}</loc>`)
-      expect(sitemap, world.id).toContain(`<loc>https://shapeof.world/en/${world.id}</loc>`)
+      expect(sitemap, world.id).toContain(`<loc>https://shapeof.world/zh/${world.id}</loc>`)
     }
     for (const archivedWorldId of archivedWorldIds) {
       expect(sitemap, archivedWorldId).not.toContain(`<loc>https://shapeof.world/${archivedWorldId}</loc>`)

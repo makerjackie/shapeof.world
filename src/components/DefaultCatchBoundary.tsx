@@ -8,11 +8,12 @@ import { useEffect } from 'react'
 
 import { messages, useOptionalI18n } from '~/i18n'
 import { recoverFromChunkError } from '~/lib/chunk-load-recovery'
+import { localeFromPathname } from '~/lib/locale'
 
 export function DefaultCatchBoundary({ error }: ErrorComponentProps) {
   const router = useRouter()
   const i18n = useOptionalI18n()
-  const fallbackLocale = typeof window !== 'undefined' && /^\/en(?:\/|$)/.test(window.location.pathname) ? 'en' : 'zh'
+  const fallbackLocale = localeFromPathname(typeof window === 'undefined' ? '/' : window.location.pathname)
   const t = i18n?.t ?? ((key: string) => messages[fallbackLocale][key] ?? key)
   const isRoot = useLocation({
     select: (location) => location.pathname === '/',

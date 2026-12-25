@@ -4,6 +4,7 @@ import { SiteFooter } from '~/components/SiteFooter'
 import { useI18n } from '~/i18n'
 import { languageDiscoveryLinks, localeFromRouteMatches } from '~/i18n/seo'
 import { feedbackEmail } from '~/lib/feedback'
+import { localizePathname } from '~/lib/locale'
 import { localizedPublicUrl } from '~/lib/share-url'
 import { seo, siteTitle } from '~/utils/seo'
 import '~/styles/site-forms.css'
@@ -27,9 +28,9 @@ function TermsPage() {
       <p>{t('terms.intro')}</p>
       {(['operator', 'free', 'license', 'science', 'warranty', 'changes'] as const).map((section) => <section key={section}>
         <h2 className="section-title">{t(`terms.${section}Title`)}</h2><p>{t(`terms.${section}Body`)}</p>
-        {section === 'license' && <p><a href={locale === 'en' ? '/en/sources' : '/sources'}>{t('terms.sourcesLink')}</a></p>}
+        {section === 'license' && <p><a href={localizePathname('/sources', locale)}>{t('terms.sourcesLink')}</a></p>}
       </section>)}
-      <p>{t('terms.privacy')} <a href={locale === 'en' ? '/en/privacy' : '/privacy'}>{t('privacy.title')}</a></p>
+      <p>{t('terms.privacy')} <a href={localizePathname('/privacy', locale)}>{t('privacy.title')}</a></p>
       <p>{t('terms.contact')} <a href={`mailto:${feedbackEmail}`}>{feedbackEmail}</a></p>
     </article><SiteFooter />
   </main>

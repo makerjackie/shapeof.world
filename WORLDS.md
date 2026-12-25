@@ -39,6 +39,7 @@ src/i18n/experience-en-overrides/<id>.json    英文
 - 点中一样东西，才出现讲它的卡片。
 - 同一个意思只说一遍。说明写在卡片里，不写在画面上。
 - 位置和状态写进网址，分享出去能回到同一处。
+- 没有前缀的网址是英文，中文在 `/zh/` 下，第一次来的人按浏览器语言自动去对的那边（`src/worker/language.ts`）。站内链接用路由的 `<Link>`，或 `localizePathname('/xxx', locale)`、`worldPath(id, locale)`，不要自己拼前缀。
 
 | 控件 | 用在哪 |
 | --- | --- |
@@ -99,7 +100,7 @@ const steps: Step<Chapter>[] = [
 
 国内节点出问题时，页面会自己退回原来的地址。测试：网址后面加 `?assets=cn` 或 `?assets=origin`。相关代码在 `src/worker/china-assets.ts`。
 
-`world.01mvp.cn` 是给国内访客的整站镜像。每次发版时，把所有网页存成静态文件放到国内节点，接口和音乐由那里转给 shapeof.world。网址以外的内容和主站一样，搜索引擎只收录主站。页面里要区分两边时用 `src/lib/china-site.ts`。
+`world.01mvp.cn` 是给国内访客的整站镜像。每次发版时，把所有网页存成静态文件放到国内节点，接口和音乐由那里转给 shapeof.world。网址以外的内容和主站一样，搜索引擎只收录主站。那边没有前缀的网址直接是中文页，英文页存在 `/en/` 下，页头一小段脚本再把地址栏改成和主站一样（`scripts/lib/china-pages.mjs`）。页面里要区分两边时用 `src/lib/china-site.ts`。
 
 ## 上架
 

@@ -42,7 +42,7 @@ describe('I18nProvider locale handling', () => {
   })
 
   it('uses the locale chosen on the server for rendering and the document language', () => {
-    window.history.replaceState(null, '', '/en/explore/seasons')
+    window.history.replaceState(null, '', '/seasons')
 
     mount(createElement(I18nProvider, { initialLocale: 'en', children: createElement(BrandLine) }))
 

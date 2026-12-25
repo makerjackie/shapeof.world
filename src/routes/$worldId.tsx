@@ -143,7 +143,7 @@ export const Route = createFileRoute('/$worldId')({
     return { ...result, locale: context.locale }
   },
   head: ({ loaderData }) => {
-    const locale = loaderData?.locale ?? 'zh'
+    const locale = loaderData?.locale ?? 'en'
     const discoveryPolicy = loaderData
       ? getExperienceDiscoveryPolicy(loaderData.visibility)
       : undefined

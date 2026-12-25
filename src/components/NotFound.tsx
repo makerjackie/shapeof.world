@@ -63,7 +63,7 @@ function NotFoundWorlds() {
 // inside the providers only, where the router location is available.
 function LegacyArchive() {
   const i18n = useOptionalI18n()
-  const archiveUrl = legacyArchiveUrl(useLocation({ select: (location) => location.pathname }))
+  const archiveUrl = legacyArchiveUrl(useLocation({ select: (location) => location.pathname }), i18n?.locale)
   if (!i18n || !archiveUrl) return null
   return (
     <div className="nf-legacy">

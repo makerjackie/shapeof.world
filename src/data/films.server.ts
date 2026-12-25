@@ -46,7 +46,7 @@ export function loadFilms(): FilmSummary[] {
   return published().map(summarize)
 }
 
-export function loadFilmCatalog(locale: Locale = 'zh'): FilmCatalogItem[] {
+export function loadFilmCatalog(locale: Locale = 'en'): FilmCatalogItem[] {
   if (locale === 'en') {
     return youtubeVideos
       .map((film) => ({ id: film.videoId, kind: 'youtube' as const, film, publishedAt: film.publishedAt }))

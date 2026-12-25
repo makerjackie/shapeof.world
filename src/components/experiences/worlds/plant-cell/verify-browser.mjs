@@ -40,7 +40,7 @@ async function state(page) {
   })
 }
 async function navigate(page, query) {
-  await page.goto(`${base}/plant-cell?ghost=0&${query}`, { waitUntil:'domcontentloaded', timeout:60000 })
+  await page.goto(`${base}/zh/plant-cell?ghost=0&${query}`, { waitUntil:'domcontentloaded', timeout:60000 })
   await page.locator('.pc-scene canvas[data-scale]').waitFor({ timeout:60000 })
   await wait(2500)
   return state(page)
@@ -213,7 +213,7 @@ try {
   await navigate(page,'scale=-3.86&capture=1')
   const centered=await state(page)
   check('capture removes desktop panel offset',centered.viewOffset===0,{viewOffset:centered.viewOffset})
-  await page.goto(`${base}/en/plant-cell?scale=-3.86&water=saltwater&speed=0&ghost=0`)
+  await page.goto(`${base}/plant-cell?scale=-3.86&water=saltwater&speed=0&ghost=0`)
   await page.waitForFunction(()=>document.querySelector('.pc-heading h1')?.textContent==='Mesophyll cell',{},{timeout:20000})
   const english=await state(page)
   check('English water readouts',english.readouts.includes('Relative cell volume')&&!english.readouts.includes('水势'),{readouts:english.readouts})

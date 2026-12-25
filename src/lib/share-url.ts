@@ -1,4 +1,4 @@
-import { CHINA_SITE_HOST } from './china-site'
+import { CHINA_SITE_HOST, isChinaSite } from './china-site'
 import { parseWorldPath, worldPath } from './world-urls'
 import { localizePathname, stripLocalePrefix, type SupportedLocale } from './locale'
 
@@ -19,10 +19,9 @@ export function localizedPublicUrl(rawUrl: string, locale: SupportedLocale): str
   return url.toString()
 }
 
-/** Chinese keeps the pretty default URL. English self-canonicalizes under `/en`. */
+/** English keeps the plain URL. Chinese self-canonicalizes under `/zh`. */
 export function languageCanonicalUrl(rawUrl: string, locale: SupportedLocale): string {
-  const xDefault = publicUrlWithoutLocale(rawUrl)
-  return locale === 'en' ? localizedPublicUrl(xDefault, 'en') : xDefault
+  return localizedPublicUrl(rawUrl, locale)
 }
 
 export function localizedShareUrl(rawUrl: string, locale: SupportedLocale): string {
@@ -48,6 +47,8 @@ export function attributedShareUrl(
 ): string {
   const url = new URL(localizedShareUrl(rawUrl, locale))
   if (globalThis.__assets && locale === 'zh' && url.hostname === 'shapeof.world') url.hostname = CHINA_SITE_HOST
+  // Over there a plain address opens in Chinese.
+  if (locale === 'en' && isChinaSite(url.hostname)) url.hostname = 'shapeof.world'
   url.searchParams.set('utm_source', 'share')
   url.searchParams.set('utm_campaign', attribution.worldId)
   url.searchParams.set('utm_content', attribution.content ?? 'moment')

@@ -20,8 +20,13 @@ export function preferredLocale(): Locale {
 
 export function cleanSearch(): Record<string, never> { return {} }
 
-export function worldUrl(worldId: string, _locale: Locale): string {
-  return `https://shapeof.world/explore/${encodeURIComponent(worldId)}`
+/** The main site keeps English at the plain address and Chinese under /zh. */
+export function siteUrl(locale: Locale): string {
+  return locale === 'zh' ? 'https://shapeof.world/zh' : 'https://shapeof.world/'
+}
+
+export function worldUrl(worldId: string, locale: Locale): string {
+  return `https://shapeof.world/${locale === 'zh' ? 'zh/' : ''}${encodeURIComponent(worldId)}`
 }
 
 export function worldLabel(worldId: string): string { return worldId.replaceAll('-', ' ') }

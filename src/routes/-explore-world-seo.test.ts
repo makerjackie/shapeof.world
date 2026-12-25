@@ -71,8 +71,8 @@ describe('pilot worlds', () => {
 
   test.each(searchPilotWorldIds)('%s exposes complete indexing metadata in Chinese', (worldId) => {
     const head = headFor(worldId)
-    const zhUrl = `${SITE}/${worldId}`
-    const enUrl = `${SITE}/en/${worldId}`
+    const zhUrl = `${SITE}/zh/${worldId}`
+    const enUrl = `${SITE}/${worldId}`
 
     expect(robotsMeta(head)).toHaveLength(0)
     expect(head.meta[0]?.title).toBeTruthy()
@@ -82,7 +82,7 @@ describe('pilot worlds', () => {
     const alternates = Object.fromEntries(
       head.links.filter((link) => link.rel === 'alternate').map((link) => [link.hrefLang, link.href]),
     )
-    expect(alternates).toEqual({ 'zh-Hans': zhUrl, en: enUrl, 'x-default': zhUrl })
+    expect(alternates).toEqual({ 'zh-Hans': zhUrl, en: enUrl, 'x-default': enUrl })
 
     expect(head.scripts).toHaveLength(1)
     expect(jsonLd(head)).toMatchObject({
@@ -96,14 +96,14 @@ describe('pilot worlds', () => {
 
   test('the English page canonicalizes to itself while hreflang still points both ways', () => {
     const head = headFor('solar-system', 'en')
-    const zhUrl = `${SITE}/solar-system`
-    const enUrl = `${SITE}/en/solar-system`
+    const zhUrl = `${SITE}/zh/solar-system`
+    const enUrl = `${SITE}/solar-system`
 
     expect(head.links.filter((link) => link.rel === 'canonical')).toEqual([{ rel: 'canonical', href: enUrl }])
     const alternates = Object.fromEntries(
       head.links.filter((link) => link.rel === 'alternate').map((link) => [link.hrefLang, link.href]),
     )
-    expect(alternates).toEqual({ 'zh-Hans': zhUrl, en: enUrl, 'x-default': zhUrl })
+    expect(alternates).toEqual({ 'zh-Hans': zhUrl, en: enUrl, 'x-default': enUrl })
 
     expect(jsonLd(head)).toMatchObject({ url: enUrl, inLanguage: 'en' })
   })

@@ -15,7 +15,7 @@ page.on('pageerror',e=>report.errors.push(e.message));page.on('console',m=>{if(m
 const shot=async name=>{const path=join(out,`round-2-${name}.png`);await page.screenshot({path});return path}
 const world=page.locator('.cz-world')
 async function settled(){await page.waitForFunction(()=>document.querySelector('.cz-world')?.getAttribute('data-flying')==='false');await page.waitForTimeout(500)}
-async function go(query='',mobile=false,en=false){await page.setViewportSize(mobile?{width:390,height:844}:{width:1600,height:1000});await page.goto(`${base}/${en?'en/':''}chip-zoom${query}`,{waitUntil:'networkidle'});await page.locator('.cz-world[data-ready="true"]').waitFor({timeout:30000});await settled()}
+async function go(query='',mobile=false,en=false){await page.setViewportSize(mobile?{width:390,height:844}:{width:1600,height:1000});await page.goto(`${base}/${en?'':'zh/'}chip-zoom${query}`,{waitUntil:'networkidle'});await page.locator('.cz-world[data-ready="true"]').waitFor({timeout:30000});await settled()}
 async function scale(id){const labels={phone:'手机',package:'封装',die:'硅片',layers:'开放电路',cell:'标准单元',transistor:'晶体管',atoms:'原子'};await page.locator('.cz-ladder>button').filter({hasText:labels[id]}).click();await settled();assert.equal(await world.getAttribute('data-view'),id)}
 async function task(id,run){const result={id,steps:[],seconds:0,pass:false};await shot(`${id}-00-start`);const start=performance.now();const step=async(label,action)=>{const t=performance.now();await action();await settled();result.steps.push({label,seconds:(performance.now()-t)/1000,screenshot:await shot(`${id}-${String(result.steps.length+1).padStart(2,'0')}`)})};await run(step);result.seconds=(performance.now()-start)/1000;result.pass=true;report.tasks.push(result)}
 try{

@@ -63,11 +63,11 @@ const hasText = (value) => typeof value === 'string' && value.trim().length > 0
 
 // ---- page inspection ------------------------------------------------------
 
-export function inspectSeoHtml(html, worldId, locale = 'zh') {
+export function inspectSeoHtml(html, worldId, locale = 'en') {
   const english = locale === 'en'
-  const zhUrl = `${SITE}${worldPath(worldId)}`
+  const zhUrl = `${SITE}${worldPath(worldId, 'zh')}`
   const enUrl = `${SITE}${worldPath(worldId, 'en')}`
-  const selfUrl = english ? enUrl : `${SITE}${worldPath(worldId, locale)}`
+  const selfUrl = english ? enUrl : zhUrl
   const language = english ? 'en' : 'zh-Hans'
 
   const htmlLang = startTags(html, 'html')[0]?.get('lang') ?? null
@@ -108,7 +108,7 @@ export function inspectSeoHtml(html, worldId, locale = 'zh') {
     canonicalCorrect: canonical === selfUrl,
     hreflangZhCorrect: alternates['zh-Hans'] === zhUrl,
     hreflangEnCorrect: alternates.en === enUrl,
-    hreflangDefaultCorrect: alternates['x-default'] === zhUrl,
+    hreflangDefaultCorrect: alternates['x-default'] === enUrl,
     structuredDataValid: structuredDataOk,
   }
 
@@ -135,8 +135,8 @@ export function inspectSeoHtml(html, worldId, locale = 'zh') {
 // ---- crawling ---------------------------------------------------------------
 
 function exploreAllowed(robotsTxt, locale) {
-  const blocked = locale === 'en'
-    ? /^disallow:\s*\/en(?:\/explore)?\/?\s*$/iu
+  const blocked = locale === 'zh'
+    ? /^disallow:\s*\/zh(?:\/explore)?\/?\s*$/iu
     : /^disallow:\s*\/explore\/?\s*$/iu
   const blockAll = /^disallow:\s*\/\s*$/iu
   for (const raw of robotsTxt.split(/\r?\n/u)) {

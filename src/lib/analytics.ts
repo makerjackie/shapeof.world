@@ -3,7 +3,7 @@ import { parseWorldPath } from './world-urls'
 import worldFirstSeen from '../data/generated/world-first-seen.json'
 
 import { analyticsPreference } from './analytics-preference'
-import { stripLocalePrefix } from './locale'
+import { localeFromPathname, stripLocalePrefix } from './locale'
 
 import { isFailedWorldId } from '~/data/failed-worlds'
 
@@ -190,9 +190,9 @@ function normalizeAnalyticsPath(path: string): string {
 
 function isKnownAnalyticsPath(path: string): boolean {
   const normalized = normalizeAnalyticsPath(path)
-  const world = parseWorldPath(normalized)
+  const world = stripLocalePrefix(normalized) === normalized ? parseWorldPath(normalized) : undefined
   return knownExactPaths.has(normalized)
-    || Boolean(world && world.locale === 'zh' && (world.legacy || currentWorldRouteIds.has(world.worldId)))
+    || Boolean(world && (world.legacy || currentWorldRouteIds.has(world.worldId)))
     || /^\/routes\/[a-z0-9]+(?:-[a-z0-9]+)*$/.test(normalized)
     || /^\/films\/[a-z0-9]+(?:-[a-z0-9]+)*$/.test(normalized)
     || /^\/category\/[a-z0-9]+(?:-[a-z0-9]+)*$/.test(normalized)
@@ -209,7 +209,6 @@ function isAnalyticsPath(value: string): boolean {
 export function coarsenAnalyticsPath(path: string): string {
   const normalized = stripLocalePrefix(normalizeAnalyticsPath(path))
   if (isKnownAnalyticsPath(normalized)) return normalized
-  if (/^\/(?:zh|en)(?:\/|$)/i.test(normalized)) return '/legacy'
   if (/^\/(?:t|lab|history|w)(?:\/|$)/i.test(normalized)) return '/legacy'
   if (/^\/explore\//i.test(normalized)) return '/explore-unknown'
   return '/not-found'
@@ -442,7 +441,11 @@ export function trackEvent(payload: EventPayload, pagePath?: string): void {
   const { hostname } = window.location
   if ((hostname !== 'shapeof.world' && !isChinaSite(hostname)) || navigator.webdriver
     || safeSessionStorage.get('oneworld.analytics.qa') === '1') return
-  if (pagePath) { context.path = pagePath; context.documentLanguage = pagePath === '/en' || pagePath.startsWith('/en/') ? 'en' : 'zh' }
+  if (pagePath) {
+    context.path = pagePath
+    // On the copy in mainland China a plain address holds the Chinese page.
+    if (!isChinaSite(hostname)) context.documentLanguage = localeFromPathname(pagePath)
+  }
 
   const body = JSON.stringify(buildAnalyticsPayload(payload, context))
 

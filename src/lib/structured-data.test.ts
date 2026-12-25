@@ -13,12 +13,12 @@ describe('site structured data', () => {
     expect(chinese['@graph']).toEqual(expect.arrayContaining([
       expect.objectContaining({
         '@type': 'WebSite',
-        url: 'https://shapeof.world/',
+        url: 'https://shapeof.world/zh',
         inLanguage: 'zh-Hans',
         potentialAction: expect.objectContaining({
           '@type': 'SearchAction',
           target: expect.objectContaining({
-            urlTemplate: 'https://shapeof.world/worlds?q={search_term_string}',
+            urlTemplate: 'https://shapeof.world/zh/worlds?q={search_term_string}',
           }),
         }),
       }),
@@ -29,10 +29,11 @@ describe('site structured data', () => {
       }),
     ]))
 
-    expect(websiteJsonLd('en').url).toBe('https://shapeof.world/en')
+    expect(websiteJsonLd('en').url).toBe('https://shapeof.world/')
+    expect(websiteJsonLd('zh').url).toBe('https://shapeof.world/zh')
     expect(websiteJsonLd('en').potentialAction).toEqual(expect.objectContaining({
       target: expect.objectContaining({
-        urlTemplate: 'https://shapeof.world/en/worlds?q={search_term_string}',
+        urlTemplate: 'https://shapeof.world/worlds?q={search_term_string}',
       }),
     }))
   })
@@ -54,9 +55,9 @@ describe('site structured data', () => {
       expect.objectContaining({
         '@type': 'BreadcrumbList',
         itemListElement: [
-          expect.objectContaining({ position: 1, name: 'Home', item: 'https://shapeof.world/en' }),
-          expect.objectContaining({ position: 2, name: 'Science', item: 'https://shapeof.world/en/category/science' }),
-          expect.objectContaining({ position: 3, name: 'Physics', item: 'https://shapeof.world/en/category/physics' }),
+          expect.objectContaining({ position: 1, name: 'Home', item: 'https://shapeof.world/' }),
+          expect.objectContaining({ position: 2, name: 'Science', item: 'https://shapeof.world/category/science' }),
+          expect.objectContaining({ position: 3, name: 'Physics', item: 'https://shapeof.world/category/physics' }),
         ],
       }),
       expect.objectContaining({
@@ -65,7 +66,7 @@ describe('site structured data', () => {
         itemListElement: [
           expect.objectContaining({
             position: 1,
-            url: 'https://shapeof.world/en/double-pendulum',
+            url: 'https://shapeof.world/double-pendulum',
           }),
         ],
       }),

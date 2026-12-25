@@ -1,14 +1,13 @@
+import { localizePathname } from './locale'
 import { parseWorldPath, worldPath } from './world-urls'
 import { legacyWorldRedirects, legacyWorldSceneRedirects } from '../data/legacy-redirects'
 import firstSeen from '../data/generated/world-first-seen.json'
-import routeReservations from '../data/generated/route-reservations.json'
 
 export const legacyHomeEntryNames = ['index.html', 'index.htm', 't', 'lab', 'history'] as const
 export const legacyWorldEntryPrefix = 'w'
-export const legacyChineseEntryPrefix = 'zh'
 
 /**
- * Old-site and locale-prefixed URLs that still arrive on shapeof.world.
+ * Old-site URLs, and the `/en` prefix English pages had until December 2026.
  * Send them into the current site. Never send them to v1.
  */
 
@@ -18,58 +17,51 @@ function normalizePathname(pathname: string): string {
   return collapsed || '/'
 }
 
+const shortWorldPath = new RegExp(`^/${legacyWorldEntryPrefix}/([a-z0-9]+(?:-[a-z0-9]+)*)$`, 'i')
+
+/**
+ * Where a path without a language leads today. `entry` marks the old names that no
+ * route answers any more; old world names are answered by their routes as well.
+ */
+function settle(path: string): { path: string; scene?: string; entry: boolean } {
+  if ((legacyHomeEntryNames as readonly string[]).includes(path.slice(1))) return { path: '/', entry: true }
+  const short = shortWorldPath.exec(path)
+  const world = short ? { worldId: short[1].toLowerCase(), legacy: true } : parseWorldPath(path)
+  if (!world) return { path, entry: false }
+  const merged = Object.hasOwn(legacyWorldSceneRedirects, world.worldId) ? legacyWorldSceneRedirects[world.worldId] : undefined
+  if (merged) return { path: worldPath(merged.worldId), scene: merged.scene, entry: true }
+  const moved = Object.hasOwn(legacyWorldRedirects, world.worldId)
+  const target = moved ? legacyWorldRedirects[world.worldId] : world.worldId
+  // An unknown world stays where it is and gets its 404 there.
+  if ((!world.legacy && !moved) || !Object.hasOwn(firstSeen, target)) return { path, entry: false }
+  return { path: worldPath(target), entry: Boolean(short) }
+}
+
+function withQuery(path: string, search: string, scene?: string): string {
+  const query = !search || search.startsWith('?') ? search : `?${search}`
+  if (!scene) return `${path}${query}`
+  const parameters = new URLSearchParams(query)
+  parameters.set('scene', scene)
+  return `${path}?${parameters}`
+}
+
+/** The present address for a path without a language, all moves in one step. */
+export function settledHref(pathname: string, search = ''): string {
+  const { path, scene } = settle(normalizePathname(pathname))
+  return withQuery(path, search, scene)
+}
+
 /**
  * Returns a same-origin href when the incoming path is a known leftover from
- * the previous site or a `/zh` prefix. English `/en` is the live English site
- * and is left alone. Query strings, including UTM, are preserved. Returns
- * null when the router should 404 as usual.
+ * the previous site or carries the former `/en` prefix. Query strings, including
+ * UTM, are preserved. Returns null when the router should answer as usual.
  */
 export function resolveLegacyEntryHref(pathname: string, search = ''): string | null {
-  const query = !search || search.startsWith('?') ? search : `?${search}`
-  const incoming = new URL(`https://shapeof.world${pathname}${query}`)
-  const original = normalizePathname(incoming.pathname)
-  const mergedWorld = parseWorldPath(original.replace(/^\/(?:zh|w)\//, '/'))
-  const mergedScene = mergedWorld && Object.hasOwn(legacyWorldSceneRedirects, mergedWorld.worldId)
-    ? legacyWorldSceneRedirects[mergedWorld.worldId] : undefined
-  if (mergedScene && mergedWorld) {
-    incoming.pathname = worldPath(mergedScene.worldId, mergedWorld.locale)
-    incoming.searchParams.set('scene', mergedScene.scene)
-    return `${incoming.pathname}${incoming.search}${incoming.hash}`
-  }
-  let path = original
-  let locale: 'zh' | 'en' | undefined
-
-  const localeMatch = path.match(new RegExp(`^/${legacyChineseEntryPrefix}(/.*)?$`, 'i'))
-  if (localeMatch) {
-    locale = 'zh'
-    path = normalizePathname(localeMatch[1] || '/')
-  }
-
-  if ((legacyHomeEntryNames as readonly string[]).includes(path.slice(1))) path = '/'
-
-  const shortWorld = path.match(new RegExp(`^/${legacyWorldEntryPrefix}/([a-z0-9]+(?:-[a-z0-9]+)*)$`, 'i'))
-  if (shortWorld) {
-    const id = shortWorld[1].toLowerCase()
-    const target = Object.hasOwn(legacyWorldRedirects, id) ? legacyWorldRedirects[id] : id
-    if (!Object.hasOwn(firstSeen, target)) return null
-    path = worldPath(target)
-  }
-
-  const unchanged = path === original && !locale
-  if (unchanged) return null
-
-  const world = parseWorldPath(path)
-  if (world && (world.legacy || Object.hasOwn(legacyWorldRedirects, world.worldId))) {
-    const target = Object.hasOwn(legacyWorldRedirects, world.worldId) ? legacyWorldRedirects[world.worldId] : world.worldId
-    if (!Object.hasOwn(firstSeen, target)) return null
-    path = worldPath(target, world.locale)
-  }
-
-  if (locale && path.split('/').filter(Boolean).length <= 1
-    && !routeReservations.exactPagePaths.includes(path)
-    && !Object.hasOwn(firstSeen, path.slice(1))) return null
-
-  incoming.pathname = path
-  incoming.searchParams.delete('lang')
-  return `${incoming.pathname}${incoming.search}${incoming.hash}`
+  const original = normalizePathname(pathname)
+  const prefix = /^\/(zh|en)(?=\/|$)/i.exec(original)
+  const locale = prefix?.[1].toLowerCase() === 'zh' ? 'zh' : 'en'
+  const bare = normalizePathname(original.slice(prefix?.[0].length ?? 0))
+  const settled = settle(bare)
+  if (!settled.entry && localizePathname(bare, locale) === original) return null
+  return withQuery(localizePathname(settled.path, locale), search, settled.scene)
 }

@@ -53,7 +53,7 @@
     "land": "node scripts/land.mjs",
     "smoke:production": "node scripts/smoke-production.mjs --base https://new.shapeof.world",
     "cf-typegen": "wrangler types",
-    "paraglide:compile": "paraglide-js compile --project ./project.inlang --outdir ./src/paraglide --strategy url cookie preferredLanguage baseLocale --output-structure message-modules",
+    "paraglide:compile": "paraglide-js compile --project ./project.inlang --outdir ./src/paraglide --strategy url baseLocale --output-structure message-modules",
     "postinstall": "pnpm paraglide:compile && WRANGLER_LOG=warn pnpm --silent cf-typegen",
     "build:prepare": "node scripts/generate-route-reservations.mjs && pnpm data:world-music && pnpm data:world-artifacts && node scripts/generate-sitemap.mjs"
   },

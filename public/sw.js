@@ -1,4 +1,4 @@
-const VERSION = 'v71'
+const VERSION = 'v72'
 // Same as src/lib/asset-host.ts.
 const CHINA_ASSET_HOST = 'https://sow-assets.01mvp.cn'
 const SHELL_CACHE = `oneworld-shell-${VERSION}`
@@ -7,7 +7,6 @@ const WORLD_CACHE = `oneworld-worlds-${VERSION}`
 // Pages have their own shelf, so that the many files of one world never push them out.
 const PAGE_CACHE = `oneworld-pages-${VERSION}`
 const SHELL = [
-  '/',
   '/offline',
   '/site.webmanifest',
   '/favicon-32x32.png',
@@ -26,7 +25,7 @@ const MAX_CACHEABLE_WORLD_BYTES = 10 * 1024 * 1024
 const MUTABLE_STATIC_PREFIXES = ['/assets/posters/', '/vendor/']
 // Explicit user-requested removals. Do not replay previously cached world pages offline.
 function isRemovedWorldResource(pathname) {
-  return /^\/(?:en\/)?(?:explore\/)?(?:collision-threshold|osmosis-membrane)\/?$/.test(pathname)
+  return /^\/(?:(?:en|zh)\/)?(?:explore\/)?(?:collision-threshold|osmosis-membrane)\/?$/.test(pathname)
     || /^\/assets\/worlds\/(?:collision-threshold|osmosis-membrane)\//.test(pathname)
     || /^\/assets\/posters\/(?:desktop\/|mobile\/|orb\/|social\/|thumb\/)?(?:collision-threshold|osmosis-membrane)\.(?:webp|jpg)$/.test(pathname)
 }
@@ -41,8 +40,18 @@ async function purgeRemovedWorldResources() {
   }
 }
 
+/**
+ * '/' sends Chinese readers on to '/zh'. A forwarded answer may not open a page, so it is
+ * kept as a plain one, under the address it came from.
+ */
+async function keepHome(cache) {
+  const home = await fetch('/')
+  if (!home.ok) throw new Error('No home page to keep')
+  await cache.put(new URL(home.url).pathname, home.redirected ? new Response(home.body, { headers: home.headers }) : home)
+}
+
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(SHELL_CACHE).then((cache) => cache.addAll(SHELL)))
+  event.waitUntil(caches.open(SHELL_CACHE).then(async (cache) => { await cache.addAll(SHELL); await keepHome(cache) }))
 })
 
 self.addEventListener('activate', (event) => {

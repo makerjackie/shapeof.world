@@ -13,7 +13,7 @@ function request(url: string, init?: RequestInit) {
 
 describe('anonymous HTML cache', () => {
   it('does not reuse HTML or old chunk references across releases', async () => {
-    const req = request('https://shapeof.world/en?query=retained')
+    const req = request('https://shapeof.world/zh?query=retained')
     const oldKey = htmlCacheKey(req, 'old-commit').url
     const newKey = htmlCacheKey(req, 'new-commit').url
     expect(newKey).not.toBe(oldKey)
@@ -28,24 +28,21 @@ describe('anonymous HTML cache', () => {
   })
   it('only caches anonymous document GET requests', () => {
     expect(shouldCacheAnonymousHtml(request('https://shapeof.world/'))).toBe(true)
-    expect(shouldCacheAnonymousHtml(request('https://shapeof.world/en/explore/seasons'))).toBe(true)
+    expect(shouldCacheAnonymousHtml(request('https://shapeof.world/zh/seasons'))).toBe(true)
     expect(shouldCacheAnonymousHtml(request('https://shapeof.world/api/event', { method: 'POST' }))).toBe(false)
     expect(shouldCacheAnonymousHtml(request('https://shapeof.world/api/health'))).toBe(false)
     expect(shouldCacheAnonymousHtml(request('https://shapeof.world/', {
-      headers: { cookie: 'oneworld.locale.v1=en' },
+      headers: { cookie: 'sow.language=en' },
     }))).toBe(false)
     expect(shouldCacheAnonymousHtml(request('https://shapeof.world/assets/brand/app-icon-56.webp'))).toBe(false)
   })
 
-  it('shares cache entries across browser languages while keeping localized URLs separate', () => {
-    const chinese = htmlCacheKey(request('https://shapeof.world/', {
-      headers: { 'accept-language': 'zh-CN,zh;q=0.9' },
-    }))
-    const english = htmlCacheKey(request('https://shapeof.world/', {
-      headers: { 'accept-language': 'en-US,en;q=0.8' },
-    }))
-    expect(chinese.url).toBe(english.url)
-    expect(htmlCacheKey(request('https://shapeof.world/en')).url).not.toBe(chinese.url)
+  // Chinese readers never reach the cache at a plain address: src/worker/language.test.ts.
+  it('keeps the two languages apart by their addresses', () => {
+    const english = htmlCacheKey(request('https://shapeof.world/', { headers: { 'accept-language': 'en-US,en;q=0.8' } }))
+    const french = htmlCacheKey(request('https://shapeof.world/', { headers: { 'accept-language': 'fr-FR' } }))
+    expect(french.url).toBe(english.url)
+    expect(htmlCacheKey(request('https://shapeof.world/zh')).url).not.toBe(english.url)
   })
 
   it('refuses to store redirects, cookies, or non-HTML', () => {
@@ -54,7 +51,7 @@ describe('anonymous HTML cache', () => {
       headers: { 'content-type': 'application/json' },
     }))).toBe(false)
     expect(canStoreAnonymousHtml(new Response('<html></html>', {
-      headers: { 'content-type': 'text/html', 'set-cookie': 'oneworld.locale.v1=en' },
+      headers: { 'content-type': 'text/html', 'set-cookie': 'sow.language=en' },
     }))).toBe(false)
     expect(canStoreAnonymousHtml(new Response('<html></html>', {
       headers: { 'content-type': 'text/html', 'cache-control': 'private, no-store' },

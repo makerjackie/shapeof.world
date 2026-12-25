@@ -84,7 +84,7 @@ export const Route = createFileRoute('/making')({
     return { locale: context.locale, worlds }
   },
   head: ({ loaderData }) => {
-    const locale = loaderData?.locale ?? 'zh'
+    const locale = loaderData?.locale ?? 'en'
     const copy = pageCopy[locale]
     const seoCopy = getLocalizedSeo('making', locale)
     return {

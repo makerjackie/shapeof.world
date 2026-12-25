@@ -189,24 +189,25 @@ describe('analytics payload enrichment', () => {
 })
 
 describe('localized public path classification', () => {
-  it('keeps English routes on the same page dimension and removes query content', () => {
+  it('keeps both languages on the same page dimension and removes query content', () => {
     for (const path of ['/', '/about', '/feedback', '/privacy', '/logo', '/category/physics', '/explore/ferrofluid']) {
-      expect(coarsenAnalyticsPath(`/en${path === '/' ? '' : path}?q=private`)).toBe(path)
+      expect(coarsenAnalyticsPath(`${path}?q=private`)).toBe(path)
+      expect(coarsenAnalyticsPath(`/zh${path === '/' ? '' : path}?q=private`)).toBe(path)
     }
-    expect(coarsenAnalyticsPath('/en/private/person@example.com')).toBe('/not-found')
+    expect(coarsenAnalyticsPath('/zh/private/person@example.com')).toBe('/not-found')
   })
 
   it('records the terms page under its own path instead of /not-found', () => {
     expect(coarsenAnalyticsPath('/terms')).toBe('/terms')
-    expect(coarsenAnalyticsPath('/en/terms')).toBe('/terms')
+    expect(coarsenAnalyticsPath('/zh/terms')).toBe('/terms')
     expect(coarsenAnalyticsPath('/terms/unknown-page')).toBe('/not-found')
   })
 })
 
 it('accepts new world URLs while keeping historical world URLs queryable', () => {
   expect(coarsenAnalyticsPath('/rainbow?qa=1')).toBe('/rainbow')
-  expect(coarsenAnalyticsPath('/en/rainbow')).toBe('/rainbow')
+  expect(coarsenAnalyticsPath('/zh/rainbow')).toBe('/rainbow')
   expect(coarsenAnalyticsPath('/explore/rainbow')).toBe('/explore/rainbow')
-  expect(coarsenAnalyticsPath('/en/explore/phantom-jam')).toBe('/explore/phantom-jam')
+  expect(coarsenAnalyticsPath('/zh/explore/phantom-jam')).toBe('/explore/phantom-jam')
   expect(coarsenAnalyticsPath('/an-invented-world')).toBe('/not-found')
 })

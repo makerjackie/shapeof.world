@@ -30,7 +30,7 @@ async function session(id, mobile, run, locale = 'zh') {
     page.on('pageerror', error => report.errors.push({ id, message: error.message }))
     page.on('console', message => { if (message.type() === 'warning') report.warnings.push(message.text()) })
     const start = performance.now()
-    await page.goto(`${base}/${locale === 'en' ? 'en/' : ''}chip-zoom`, { waitUntil: 'networkidle' })
+    await page.goto(`${base}/${locale === 'zh' ? 'zh/' : ''}chip-zoom`, { waitUntil: 'networkidle' })
     await page.locator('.cz-world[data-ready="true"]').waitFor({ timeout: 30000 })
     const loadSeconds = (performance.now() - start) / 1000
     const result = { id, viewport: mobile ? '390×844' : '1600×1000', loadSeconds, steps: [], seconds: 0, pass: false }

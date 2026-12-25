@@ -67,15 +67,15 @@ const entries = [
   })),
 ]
 
-function englishPath(path) {
-  return path === '/' ? '/en' : `/en${path}`
+function chinesePath(path) {
+  return path === '/' ? '/zh' : `/zh${path}`
 }
 
-/** Chinese stays on the pretty URL; English is a first-class `/en` loc. */
+/** English has the plain URL; Chinese is a first-class `/zh` loc. */
 function alternates(path) {
   return [
-    `<xhtml:link rel="alternate" hreflang="zh-Hans" href="${origin}${path}"/>`,
-    `<xhtml:link rel="alternate" hreflang="en" href="${origin}${englishPath(path)}"/>`,
+    `<xhtml:link rel="alternate" hreflang="en" href="${origin}${path}"/>`,
+    `<xhtml:link rel="alternate" hreflang="zh-Hans" href="${origin}${chinesePath(path)}"/>`,
     `<xhtml:link rel="alternate" hreflang="x-default" href="${origin}${path}"/>`,
   ].join('')
 }
@@ -94,7 +94,7 @@ const urls = entries.flatMap(({path, changefreq, priority}) => {
   const rest = {changefreq, priority}
   return [
     urlBlock(path, path, rest),
-    urlBlock(path, englishPath(path), rest),
+    urlBlock(path, chinesePath(path), rest),
   ]
 })
 const sitemap = [
@@ -108,14 +108,14 @@ const sitemap = [
 // llmstxt.org: one page an AI assistant can read to know what is here.
 const worldLine = (world) => {
   const { en } = world.translations
-  return `- [${world.posterTitle} / ${en.posterTitle}](${origin}${worldPath(world.id)}): ${en.posterHook}`
+  return `- [${en.posterTitle} / ${world.posterTitle}](${origin}${worldPath(world.id)}): ${en.posterHook}`
 }
 const llms = [
   '# Shape of the World (世界的形状)',
   '',
-  '> Free, open-source interactive 3D worlds that show how things work: turn them, take them apart, change a value and watch what happens. Every world runs in the browser, in Chinese and English, and lists its sources.',
+  '> Free, open-source interactive 3D worlds that show how things work: turn them, take them apart, change a value and watch what happens. Every world runs in the browser, in English and Chinese, and lists its sources.',
   '',
-  'English pages add /en before the path, for example /en/tiangong. Pages may be quoted and linked in answers; they may not be used for training.',
+  'Chinese pages add /zh before the path, for example /zh/aurora. Pages may be quoted and linked in answers; they may not be used for training.',
   '',
   '## Worlds',
   '',

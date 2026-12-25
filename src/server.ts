@@ -1,5 +1,6 @@
 import { webBuild } from './lib/web-build'
 import { usesChinaAssets, withChinaAssets } from './worker/china-assets'
+import { keepPickedLanguage, languageRedirect } from './worker/language'
 import { handleMusic } from './worker/music'
 import { picturesFirst } from './worker/pictures-first'
 import { handleWorldAsset } from './worker/world-assets'
@@ -8,6 +9,7 @@ import handler from '@tanstack/react-start/server-entry'
 
 import { cachedAnonymousHtmlFetch } from '~/lib/anonymous-html-cache'
 import { LEGACY_SITE_HOST } from '~/lib/legacy-site'
+import { stripLocalePrefix } from '~/lib/locale'
 export { FeedbackDelivery } from './worker/FeedbackDelivery'
 
 type WorkerCaches = { readonly default: Pick<Cache, 'match' | 'put'> }
@@ -52,18 +54,21 @@ async function routeRequest(req: Request, env: LegacyEnv, ctx?: ExecutionContext
   if (pathname.startsWith('/media/music/')) return handleMusic(req)
   // Static files are served before the Worker runs, so only R2-backed world assets reach here.
   if (pathname.startsWith('/assets/')) return handleWorldAsset(req, env.WORLD_ASSETS)
+  const redirect = languageRedirect(req)
+  if (redirect) return redirect
   const china = usesChinaAssets(req, webBuild.channel !== 'local' && url.hostname === 'shapeof.world')
-  return paraglideMiddleware(req, () => cachedAnonymousHtmlFetch(
+  const page = await paraglideMiddleware(req, () => cachedAnonymousHtmlFetch(
     req,
     async (request) => {
       const page = await handler.fetch(request)
-      const response = /^\/(?:en\/?)?$/.test(url.pathname) ? picturesFirst(page) : page
+      const response = stripLocalePrefix(pathname) === '/' ? picturesFirst(page) : page
       return china ? withChinaAssets(response) : response
     },
     webBuild.channel === 'local' ? undefined : workerCache(),
     ctx?.waitUntil.bind(ctx),
     china ? `${webBuild.commit}-cn` : webBuild.commit,
   ))
+  return keepPickedLanguage(req, page)
 }
 
 export default { fetch: routeRequest }
