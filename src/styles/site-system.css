@@ -207,6 +207,9 @@ html[lang^='zh'] .section-title { letter-spacing: 0; }
 }
 @media (max-width: 640px) {
   .work-card-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
+  /* room for eight Chinese characters, so a title does not leave one alone on a second line */
+  .work-card-grid .work-card-body { padding-inline: var(--space-3); }
+  .work-card-grid .work-card-title { font-size: 17px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .work-card { transition: none; }

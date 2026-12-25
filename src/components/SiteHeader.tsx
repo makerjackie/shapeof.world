@@ -196,6 +196,7 @@ export function SiteHeader() {
               <Link to="/worlds" onClick={closeNavigation}>{t('nav.worlds')}</Link>
               <Link to="/routes" onClick={closeNavigation}>{t('nav.routes')}</Link>
               <Link to="/films" onClick={closeNavigation}>{t('nav.films')}</Link>
+              <a className="site-navigation-music" href="https://music.shapeof.world">{t('nav.music')}</a>
             </div>
             <Link to="/about" onClick={closeNavigation}>{t('nav.about')}</Link>
             <Link to="/collaborate" onClick={closeNavigation}>{t('collaborate.navLabel')}</Link>

@@ -10,7 +10,7 @@
 .wk:has(.vo-stage) .wk-title { --wk-soft: #ece6e2eb; }
 .wk:has(.vo-stage) .wk-title.is-opening > p:not(.wk-kicker) { max-width: 24cqw; }
 .wk:has(.vo-stage) .wk-hint { color: #f0e6de; text-shadow: 0 1px 7px #080b18cc; }
-.wk:has(.vo-stage) .wk-transport > p { color: #f0e9e4; text-shadow: 0 1px 7px #080b18; }
+.wk:has(.vo-stage) .wk-transport > p { width: fit-content; margin-inline: auto; padding: 2px 10px; border-radius: 10px; background: rgba(8, 11, 24, .5); color: #f0e9e4; text-shadow: 0 1px 4px #080b18; }
 @container (min-width: 721px) and (min-height: 511px) { .wk:has(.vo-stage) .wk-title:not(.is-opening) { max-width: 25cqw; } }
 .wk:has(.vo-stage) .wk-title :is(h1, h2):lang(zh) { word-break: keep-all; overflow-wrap: anywhere; }
 
@@ -26,6 +26,7 @@
 .vo-tag[data-tag='peak'] b { bottom: auto; top: 0; }
 .vo-tag[data-tag='top'] b { padding: 4px 12px; border-radius: 20px; background: #fbf4ec; color: #241a22; font-size: 15px; font-weight: 640; text-shadow: none; }
 
+@container (min-width: 721px) and (min-height: 511px) and (min-aspect-ratio: 9/10) { .wk:has(.vo-stage[data-view='size']) .vo-note { right: 28px; left: auto; text-align: right; transform: none; } }
 @container (min-width: 721px) and (min-height: 511px) and (max-height: 700px) { .wk:has(.vo-stage) .wk-title.is-opening :is(h1, h2) { font-size: 8.6cqh; } }
 @container (max-width: 720px) or (max-aspect-ratio: 9/10) {
   .wk:has(.vo-stage)::before, .wk:has(.vo-stage:not([data-opening]))::before { background: linear-gradient(180deg, rgba(8, 11, 24, .88), rgba(9, 12, 26, .68) 25%, rgba(10, 13, 28, .26) 39%, transparent 48%, transparent 72%, rgba(8, 10, 20, .7) 95%); }
