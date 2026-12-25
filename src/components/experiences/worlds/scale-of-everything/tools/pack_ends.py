@@ -26,9 +26,12 @@ for group, kind, size, path in NEW:
     if path is None: a = LG.show(LG.grade(LG.load(size)))
     elif path.endswith('tif'): a = unlin(linear(tifffile.imread(path).astype(np.float32) / 65535) * LEVEL.get(size, 1.))
     else: d = np.load(path, allow_pickle=True).item(); a, z = d['a'].astype(np.float32), d['z']
+    if len(a) < N: a = np.clip(np.stack([np.asarray(Image.fromarray(a[..., i]).resize((N, N), Image.BICUBIC)) for i in range(3)], -1), 0, 1)     # the last two are smooth, and were marched at half size
     name = f'{group}-{count[group]:02d}'; count[group] += 1; tile = free.pop(0); sheet[tile // 8 * 256:tile // 8 * 256 + 256, tile % 8 * 256:tile % 8 * 256 + 256] = a.reshape(256, 8, 256, 8, 3).mean((1, 3))
     webp(a, f'{O}/{name}.webp', 84, 520); webp(a.reshape(1024, 2, 1024, 2, 3).mean((1, 3)), f'{O}/{name}-s.webp', 80, 180); row = dict(name=name, size=float(size), kind=kind, tile=tile)
-    if z is not None: Image.fromarray((d['h'] * 255 + .5).clip(0, 255).astype(np.uint8)).save(f'{O}/{name}-z.webp', quality=88, method=6); row['z'] = z
+    if z is not None:
+        # Heights far below the surface are cut off, as in pack.py.
+        top = z[1]; low = max(z[0], top - .6 * float(size)); h = (z[0] + d['h'] * (z[1] - z[0]) - low) / (top - low); Image.fromarray((h * 255 + .5).clip(0, 255).astype(np.uint8)).save(f'{O}/{name}-z.webp', quality=95, method=6); row['z'] = [low, top]
     rows.append(row); l, s = os.path.getsize(f'{O}/{name}.webp'), os.path.getsize(f'{O}/{name}-s.webp'); total += l; small += s; print(name, kind, size, l // 1024, s // 1024, 'KB', flush=True)
 Image.fromarray((sheet.clip(0, 1) * 255).astype(np.uint8)).save(f'{O}/all.webp', quality=72, method=6)
 for f in ('stars.bin', 'disc.bin', 'galaxies.bin'): shutil.copy(f'../out/{f}', O)

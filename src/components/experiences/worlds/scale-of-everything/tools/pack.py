@@ -8,7 +8,7 @@ OUT = sys.argv[1]; ONLY = sys.argv[2].split(',') if len(sys.argv) > 2 else None;
 def series(name, sizes, unit, kind, heights=None, ext='png'): return [dict(id=f'{name}-{s}', file=f'p/{name}-{s}.{ext}', size=float(s) * unit, kind=kind, z=heights(float(s)) if heights else None) for s in sizes.split(',')]
 far = lambda lo, hi, u=1.: (lambda s: (lo * u, hi * u))
 ALL = (series('web', '1.15e+27,4.2e+26,1.5e+26,4.6e+25,1.4e+25,4e+24,1.3e+24,4.5e+23', 1, 'web', ext='tif') + series('group', '1.5e+23,5e+22,1.7e+22,6e+21', 1, 'web', ext='tif') + series('galaxy', '2.2e+21,8.5e+20,3.4e+20,1.35e+20,5.4e+19,2.1e+19', 1, 'galaxy', ext='tif')
-  + series('ground', '4600000,1700000,650000,250000,100000,40000,16000,6500', 1, 'ground', ext='tif') + series('lake', '2600,1100,460,190,80,33,14,6,2.5,1.1,0.45,0.18,0.075,0.03,0.012', 1, 'lake', lambda s: (-.5, 9.5) if s > 60 else (-.1, 1.9))
+  + series('ground', '4600000,1700000,650000,250000,100000,40000,16000,6500', 1, 'ground', ext='tif') + series('lake', '2600,1100,460,190,80,33,14,6,2.5,1.1,0.45,0.18,0.075,0.03,0.012', 1, 'lake', lambda s: (-.5, 9.5) if s > 60 else (-.1, 1.9) if s > .3 else None)
   + series('skin', '8000,3300,1300,550,220,90', 1e-6, 'skin', far(-2, 16, 1e-6)) + series('cells', '160,68,28,12', 1e-6, 'cells', far(-14, 3, 1e-6))
   + series('chroma', '5000,2000,800,330', 1e-9, 'chroma', far(-220, 10, 1e-9)) + series('chroma', '130,52', 1e-9, 'chroma', far(-60, 6, 1e-9)) + series('chroma', '21,8.5,3.5,1.5,0.65', 1e-9, 'chroma', far(-12, 1.2, 1e-9)))
 SOFT = {('ground', 'lake'), ('lake', 'skin'), ('cells', 'chroma')}
@@ -31,6 +31,8 @@ def webp(a, path, q, most):
         im.save(path, quality=q, method=6)
         if os.path.getsize(path) <= most * 1024 or q <= 46: return
         q -= 6
+# Everything leans about one point: the leaf in the middle, which stands well above the water that the lake's heights are counted from.
+LEAF = np.asarray(Image.open('p/lake-0.012-z.png')); LEAF = LEAF[..., 0] if LEAF.ndim > 2 else LEAF; m = LEAF.shape[0] // 2; LEAF = -.1 + 2. * float(np.median(LEAF[m - 40:m + 40, m - 40:m + 40])) / (65535 if LEAF.max() > 255 else 255); print('leaf stands at', LEAF)
 sheet = np.zeros((8 * 256, 8 * 256, 3), np.float32); listing = []; outer = None; was = None; total = 0
 for n, p in enumerate(ALL):
     if not os.path.exists(p['file']): print('missing', p['id']); outer = None; continue
@@ -40,7 +42,10 @@ for n, p in enumerate(ALL):
     outer, was = I, p; s = shown(I); t = s.reshape(256, 8, 256, 8, 3).mean((1, 3)); sheet[(n // 8) * 256:(n // 8 + 1) * 256, (n % 8) * 256:(n % 8 + 1) * 256] = t; name = f"{p['kind']}-{n:02d}"
     if not ONLY or p['kind'] in ONLY:
         webp(s, f'{OUT}/{name}.webp', 84, 600); webp(s.reshape(1024, 2, 1024, 2, 3).mean((1, 3)), f'{OUT}/{name}-s.webp', 80, 190)
-        if p['z']: z = Image.open(p['file'][:-4] + '-z.png'); a = np.asarray(z); a = a[..., 0] if a.ndim > 2 else a; a = a.astype(np.float32) / (65535 if a.max() > 255 else 255); Image.fromarray((np.asarray(Image.fromarray(a).resize((512, 512), Image.BOX)) * 255 + .5).clip(0, 255).astype(np.uint8)).save(f'{OUT}/{name}-z.webp', quality=88, method=6)
+        if p['z']:
+            # Heights use the whole range that is really there; far below the surface they are cut off.
+            a = np.asarray(Image.open(p['file'][:-4] + '-z.png')); a = a[..., 0] if a.ndim > 2 else a; a = a.astype(np.float32) / (65535 if a.max() > 255 else 255); lo, hi = p['z']; h = lo + a * (hi - lo) - (LEAF if p['kind'] == 'lake' else 0.); top = float(np.percentile(h, 99.97)) + 1e-4 * p['size']; low = max(float(np.percentile(h, .3)), top - .6 * p['size']); p['z'] = (low, top); a = np.clip((h - low) / (top - low), 0, 1)
+            Image.fromarray((np.asarray(Image.fromarray(a).resize((512, 512), Image.BOX)) * 255 + .5).clip(0, 255).astype(np.uint8)).save(f'{OUT}/{name}-z.webp', quality=95, method=6)
     size = sum(os.path.getsize(f'{OUT}/{name}{e}') for e in ('.webp',) if os.path.exists(f'{OUT}/{name}{e}')); total += size; print(name, p['id'], size // 1024, 'KB', 'drift %.2f' % drift, flush=True)
     listing.append(dict(name=name, size=p['size'], kind=p['kind'], tile=n, **(dict(z=[p['z'][0], p['z'][1]]) if p['z'] else {})))
 Image.fromarray((sheet.clip(0, 1) * 255).astype(np.uint8)).save(f'{OUT}/all.webp', quality=72, method=6); json.dump(listing, open('plates.json', 'w')); print('plates', len(listing), 'large', total // 1024, 'KB', 'sheet', os.path.getsize(f'{OUT}/all.webp') // 1024)

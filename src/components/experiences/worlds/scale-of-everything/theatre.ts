@@ -94,7 +94,7 @@ export class Theatre {
     if (Math.floor(this.x + 1e-6) !== Math.floor(was + 1e-6)) { const up = this.x > was; this.stage.flash = this.calm ? 0 : 1; this.onStep(up ? Math.floor(this.x + 1e-6) : Math.floor(was + 1e-6), up, Math.abs(this.speed)) }
     this.stage.flash *= Math.exp(-dt * 5)
     // When all is still, the eye moves a little, so that near things slide over far ones.
-    const idle = this.calm ? 0 : smooth(2.5, 6, this.time - this.hovered), t = this.time, aim: [number, number] = this.calm ? [0, 0] : [this.lean[0] * 0.09 * (1 - idle) + Math.sin(t * 0.31) * 0.026 * idle, this.lean[1] * 0.09 * (1 - idle) + Math.sin(t * 0.23 + 1) * 0.022 * idle]
+    const idle = this.calm ? 0 : smooth(2.5, 6, this.time - this.hovered), t = this.time, aim: [number, number] = this.calm ? [0, 0] : [this.lean[0] * 0.035 * (1 - idle) + Math.sin(t * 0.31) * 0.026 * idle, this.lean[1] * 0.035 * (1 - idle) + Math.sin(t * 0.23 + 1) * 0.022 * idle]
     for (const k of [0, 1]) this.tilt[k] += (aim[k] - this.tilt[k]) * (1 - Math.exp(-dt * 2.6))
     this.onNow({ x: this.x, speed: this.speed, moving: Math.abs(this.speed) > 0.02 })
   }
@@ -106,7 +106,7 @@ export class Theatre {
     if (!this.open && (plates.all.some(p => p.map) || plates.sheeted)) { this.open = true; this.onReady() }
     if (!plates.sheeted && !this.sent && (this.open || this.time > 2.5)) { this.sent = true; const get = () => plates.small().catch(() => { if (!this.gone) window.setTimeout(get, 3000) }); void get() }
     stage.fade = Math.min(stage.fade + (this.open ? dt * 1.6 : 0), 1); const fade = stage.fade; stage.fade = fade * (1 - this.dip)
-    const look = { x, f, ax, ay, px, tilt: this.tilt as readonly [number, number], time: this.time, calm: this.calm }, one = () => 1, draw = (k: Kind[], alpha = 1, gain: (p: { size: number }) => number = one, cut = -1, edge?: [number, number, number]) => plates.draw(k, f, ax, ay, this.tilt, alpha, gain, cut, edge)
+    const look = { x, f, ax, ay, px, tilt: this.tilt as readonly [number, number], time: this.time, calm: this.calm }, one = () => 1, draw = (k: Kind[], alpha = 1, gain: (p: { size: number }) => number = one, cut = -1, slice?: [number, number, number, number?], edge?: [number, number, number]) => plates.draw(k, f, ax, ay, this.tilt, alpha, gain, cut, slice, edge)
     stage.glow = 0.05 + 0.05 * hill(10, 11.5, 17, 19, x) + 0.05 * (1 - smooth(-11, -9.5, x)) 
     stage.begin()
     if (x > 22.4) { const g = surface(x); draw(['web'], 1, () => g) }
@@ -116,7 +116,7 @@ export class Theatre {
     if (x > 5.9) space.earth(look, dt, false)
     if (x > -3.2 && x < 7.7) draw(['ground', 'lake'])
     if (x > 5.9) space.earth(look, dt, true)
-    if (x > -4.75 && x < -0.9) { const cut = 1 - smooth(-4.62, -4.10, x); if (cut > 0) draw(['cells']); if (cut < 1) draw(['skin'], 1, one, cut > 0 ? cut : -1, [0.30, 0.52, 0.16]) } else if (x < -4.6 && x > -7) draw(['cells'])
+    if (x > -4.75 && x < -0.9) { const cut = 1 - smooth(-4.62, -4.10, x); if (cut > 0) draw(['cells']); if (cut < 1) draw(['skin'], 1, one, cut > 0 ? cut : -1, [17e-6, -1.6e-6, 0.55e-6], [0.30, 0.52, 0.16]) } else if (x < -4.6 && x > -7) draw(['cells'])
     if (x < -4.6 && x > -9.8) draw(['chroma'])
     // The skin of an atom is only where its cloud gets thick. Closer, one sees into it.
     if (x < -9.2) this.atom.draw({ ...look, side }, 1 - smooth(-9.78, -9.2, x))

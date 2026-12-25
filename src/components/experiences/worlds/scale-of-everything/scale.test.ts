@@ -35,6 +35,9 @@ describe('the pictures', () => {
     for (let i = 1; i < list.length; i++) { const a = list[i - 1], b = list[i], r = a.size / b.size; if ((a.kind === 'galaxy' && b.kind === 'ground') || (a.kind === 'web' && b.kind === 'galaxy')) continue; if (a.kind === 'skin' && b.kind === 'cells') { expect(r).toBeGreaterThan(0.4); continue } expect(r, b.name).toBeGreaterThan(1.4); expect(r, b.name).toBeLessThan(3.6) }
     expect(list.length).toBeLessThanOrEqual(64); expect(new Set(list.map(p => p.tile)).size).toBe(list.length)
   })
+  it('lean about a point close to their own surface, so the eye can move without dragging in their edges', () => {
+    for (const p of list as { size: number; name: string; z?: number[] }[]) if (p.z) { expect(p.z[1], p.name).toBeGreaterThan(p.z[0]); expect(Math.max(...p.z.map(Math.abs)) / p.size, p.name).toBeLessThan(0.65) }
+  })
 })
 describe('the sky at 16:40 on 25 July 2026', () => {
   it('has the Sun, the Moon and the planets where they belong', () => {

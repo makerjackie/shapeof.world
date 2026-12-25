@@ -66,13 +66,14 @@ export function ScaleOfEverything({ controls }: { controls: ExperienceControls }
   }, [start, english])
   const unitText = useRef((u: string) => u), metre = useRef('米'); unitText.current = tx; metre.current = english ? 'm' : '米'
 
-  // Wheel, fingers, a drag up or down and the arrow keys all move along the same line.
+  // Wheel, fingers, a drag up or down and the arrow keys all move along the same line. Set up once: the shell renders again on every touch, and fingers already down must not be forgotten.
+  const shell = useRef(controls); shell.current = controls
   useEffect(() => {
     const e = host.current; if (!e) return
     const fingers = new Map<number, [number, number]>(); let apart = 0, last = 0
-    const moved = () => { setOpening(false); setFlying(false); controls.registerInteraction() }
+    const moved = () => { setOpening(false); setFlying(false); shell.current.registerInteraction() }
     const wheel = (w: WheelEvent) => { w.preventDefault(); const lines = w.deltaMode === 1 ? 32 : w.deltaMode === 2 ? 400 : 1; theatre.current?.nudge(Math.min(Math.max(w.deltaY * lines, -240), 240) * (w.ctrlKey ? 0.009 : 0.0021)); moved() }
-    const down = (p: PointerEvent) => { fingers.set(p.pointerId, [p.clientX, p.clientY]); e.setPointerCapture(p.pointerId); last = p.clientY; if (fingers.size === 2) { const [a, b] = [...fingers.values()]; apart = Math.hypot(a[0] - b[0], a[1] - b[1]) } }
+    const down = (p: PointerEvent) => { if (theatre.current?.auto != null) { theatre.current.stop(); moved() } fingers.set(p.pointerId, [p.clientX, p.clientY]); e.setPointerCapture(p.pointerId); last = p.clientY; if (fingers.size === 2) { const [a, b] = [...fingers.values()]; apart = Math.hypot(a[0] - b[0], a[1] - b[1]) } }
     const move = (p: PointerEvent) => {
       if (!fingers.has(p.pointerId)) return; fingers.set(p.pointerId, [p.clientX, p.clientY])
       if (fingers.size === 2) { const [a, b] = [...fingers.values()], now = Math.hypot(a[0] - b[0], a[1] - b[1]); if (apart > 0 && now > 0) theatre.current?.nudge(-Math.log10(now / apart) * 1.5); apart = now; moved() }
@@ -82,7 +83,7 @@ export function ScaleOfEverything({ controls }: { controls: ExperienceControls }
     const key = (k: KeyboardEvent) => { if ((k.target as HTMLElement | null)?.closest?.('input, textarea, [role="slider"]')) return; const by = k.key === 'ArrowUp' || k.key === 'ArrowRight' ? 0.25 : k.key === 'ArrowDown' || k.key === 'ArrowLeft' ? -0.25 : k.key === 'PageUp' ? 1 : k.key === 'PageDown' ? -1 : 0; if (by) { k.preventDefault(); theatre.current?.nudge(by); moved() } }
     e.addEventListener('wheel', wheel, { passive: false }); e.addEventListener('pointerdown', down); e.addEventListener('pointermove', move); e.addEventListener('pointerup', up); e.addEventListener('pointercancel', up); window.addEventListener('keydown', key)
     return () => { e.removeEventListener('wheel', wheel); e.removeEventListener('pointerdown', down); e.removeEventListener('pointermove', move); e.removeEventListener('pointerup', up); e.removeEventListener('pointercancel', up); window.removeEventListener('keydown', key) }
-  }, [controls])
+  }, [])
 
   const fly = (to: number) => { setOpening(false); setFlying(true); theatre.current?.fly(to) }
   const halt = () => { setFlying(false); theatre.current?.stop() }
