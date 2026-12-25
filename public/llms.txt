@@ -18,6 +18,7 @@ English pages add /en before the path, for example /en/tiangong. Pages may be qu
 - [机器怎么认出这个 3 / How does a machine read this 3?](https://shapeof.world/cnn-vision): A small window sweeps over a handwritten 3, finds edges and bends, then takes a vote. Write your own and watch it guess.
 - [复指数，也有波峰与波谷 / The exponential has peaks and valleys](https://shapeof.world/complex-mapping): Along the imaginary direction, the real part of the exponential oscillates. Along the real direction, its amplitude grows exponentially, lifting a shallow mesh into tall peaks and deep valleys.
 - [一头牛，能变成多少肉？ / How much of a cow ends up as meat?](https://shapeof.world/cow-anatomy): Less than half of a cow becomes meat.
+- [四亿多年前，你家在哪？ / Where was home 480 million years ago?](https://shapeof.world/deep-time): Continents never stop drifting. Drag time and follow your home out of a warm sea.
 - [30 亿个字母，错一个会怎样？ / Three billion letters. What if one is wrong?](https://shapeof.world/dna-to-protein): Swap one letter by hand and watch a round red cell turn into a sickle.
 - [把一块地推成山，再下一百万年雨，它会变成什么样？ / Push up a mountain and let it rain for a million years. What does it become?](https://shapeof.world/earth-and-nature): Hold the ground to push it up, and watch the rain carve valleys that branch like a tree.
 - [歪着转的地球 / The Leaning Earth](https://shapeof.world/earth-spin-orbit): Summer heat is not about being closer to the Sun. Stand the axis up and the seasons vanish.

@@ -21,7 +21,7 @@ export const homeFields: readonly HomeField[] = [
   },
   {
     id: 'earth', categoryId: 'earth-climate', title: { zh: '地球', en: 'Earth' },
-    worldIds: ['volcano', 'typhoon-eye', 'earthquake', 'aurora', 'last-day'],
+    worldIds: ['deep-time', 'volcano', 'typhoon-eye', 'earthquake', 'aurora'],
   },
   {
     id: 'life', categoryId: 'life-body', title: { zh: '生命', en: 'Life' },

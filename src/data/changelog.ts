@@ -24,6 +24,15 @@ export type ChangelogRelease = {
 
 export const changelogReleases: readonly ChangelogRelease[] = [
   {
+    id: '2026-12-25-where-was-home',
+    date: '2026-12-25',
+    title: '新世界：四亿多年前，你家在哪？',
+    titleEn: 'New world: where was home 480 million years ago?',
+    body: '往回拖时间，看大陆真的漂起来，你家跟着它从热带的浅海一路走到今天。再往前，地球冻成过雪球，也烧成过一片岩浆。把 46 亿年压成一天，恐龙在 23 点 39 分消失，人只赶上最后 6 秒。',
+    bodyEn: 'Drag time back and watch the continents drift, carrying your home out of a warm shallow sea to where it is today. Further back the Earth is a snowball, then an ocean of molten rock. Squeezed into one day, the dinosaurs go at 23:39 and people get the last six seconds.',
+    worldIds: ['deep-time'],
+  },
+  {
     id: '2026-12-25-one-letter',
     date: '2026-12-25',
     title: '新世界：30 亿个字母，错一个会怎样？',

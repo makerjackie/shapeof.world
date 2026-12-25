@@ -1784,8 +1784,37 @@
     "posterPosition": "50% 50%"
   },
   {
-    "id": "dna-to-protein",
+    "id": "deep-time",
     "index": "62",
+    "poster": "/assets/posters/deep-time.webp",
+    "posterMobile": "/assets/posters/mobile/deep-time.webp",
+    "posterDesktop": "/assets/posters/desktop/deep-time.webp",
+    "title": "四亿多年前，你家在哪？",
+    "posterTitle": "四亿多年前，你家在哪？",
+    "posterHook": "大陆一直在漂。拖一下时间，看你家从热带的海里一路走到今天。",
+    "question": "大陆一直在漂，那四亿多年前，你家脚下是什么地方？",
+    "topicLabel": "地球的历史",
+    "translations": {
+      "en": {
+        "title": "Where was home 480 million years ago?",
+        "posterTitle": "Where was home 480 million years ago?",
+        "posterHook": "Continents never stop drifting. Drag time and follow your home out of a warm sea.",
+        "question": "Continents drift all the time. What was under your home 480 million years ago?",
+        "topicLabel": "the history of the Earth"
+      }
+    },
+    "primaryCategoryId": "earth-climate",
+    "renderer": "deep-time",
+    "runtime": "scene-3d",
+    "difficulty": "intro",
+    "duration": 300,
+    "evidence": "modeled",
+    "accent": "#ffd166",
+    "posterPosition": "50% 50%"
+  },
+  {
+    "id": "dna-to-protein",
+    "index": "63",
     "poster": "/assets/posters/dna-to-protein.webp",
     "posterMobile": "/assets/posters/mobile/dna-to-protein.webp",
     "posterDesktop": "/assets/posters/desktop/dna-to-protein.webp",
@@ -1814,7 +1843,7 @@
   },
   {
     "id": "earthquake",
-    "index": "63",
+    "index": "64",
     "poster": "/assets/posters/earthquake.webp",
     "posterMobile": "/assets/posters/mobile/earthquake.webp",
     "posterDesktop": "/assets/posters/desktop/earthquake.webp",
@@ -1843,7 +1872,7 @@
   },
   {
     "id": "ev-battery",
-    "index": "64",
+    "index": "65",
     "poster": "/assets/posters/ev-battery.webp",
     "posterMobile": "/assets/posters/mobile/ev-battery.webp",
     "posterDesktop": "/assets/posters/desktop/ev-battery.webp",
@@ -1872,7 +1901,7 @@
   },
   {
     "id": "flight",
-    "index": "65",
+    "index": "66",
     "poster": "/assets/posters/flight.webp",
     "posterMobile": "/assets/posters/mobile/flight.webp",
     "posterDesktop": "/assets/posters/desktop/flight.webp",
@@ -1901,7 +1930,7 @@
   },
   {
     "id": "scale-of-everything",
-    "index": "66",
+    "index": "67",
     "poster": "/assets/posters/scale-of-everything.webp",
     "posterMobile": "/assets/posters/mobile/scale-of-everything.webp",
     "posterDesktop": "/assets/posters/desktop/scale-of-everything.webp",
@@ -1934,7 +1963,7 @@
   },
   {
     "id": "volcano",
-    "index": "67",
+    "index": "68",
     "poster": "/assets/posters/volcano.webp",
     "posterMobile": "/assets/posters/mobile/volcano.webp",
     "posterDesktop": "/assets/posters/desktop/volcano.webp",

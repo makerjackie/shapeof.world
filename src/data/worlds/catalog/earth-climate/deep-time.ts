@@ -2,7 +2,7 @@ import type { WorldExperience } from '../../types'
 
 export default {
   id: 'deep-time',
-  publication: 'making',
+  publication: 'public',
   title: '四亿多年前，你家在哪？',
   poster: '/assets/posters/deep-time.webp',
   posterMobile: '/assets/posters/mobile/deep-time.webp',
