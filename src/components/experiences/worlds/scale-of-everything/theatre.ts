@@ -91,7 +91,7 @@ export class Theatre {
     if (this.auto !== null && Math.abs(this.auto - this.goal) < 0.012) { this.goal = this.auto; this.auto = null; this.onArrive() }
     const d = (this.goal - this.x) * (1 - Math.exp(-dt * (this.calm ? 30 : 8))), most = 15 * dt; this.x = Math.abs(this.goal - this.x) < 1e-5 ? this.goal : this.x + Math.min(Math.max(d, -most), most)
     this.speed += ((this.x - was) / dt - this.speed) * (1 - Math.exp(-dt * 10))
-    if (Math.floor(this.x + 1e-6) !== Math.floor(was + 1e-6)) { const up = this.x > was; this.stage.flash = this.calm ? 0 : 1; this.onStep(up ? Math.floor(this.x + 1e-6) : Math.floor(was + 1e-6), up, Math.abs(this.speed)) }
+    if (Math.floor(this.x + 1e-6) !== Math.floor(was + 1e-6)) { const up = this.x > was; const quick = Math.max(Math.abs(this.speed), Math.abs(this.x - was) / dt); /* One light for each step of ten. Going fast they would run together into two bright bars that stay. */ this.stage.flash = this.calm ? 0 : Math.max(this.stage.flash, 1 - smooth(1.4, 3.2, quick)); this.onStep(up ? Math.floor(this.x + 1e-6) : Math.floor(was + 1e-6), up, Math.abs(this.speed)) }
     this.stage.flash *= Math.exp(-dt * 5)
     // When all is still, the eye moves a little, so that near things slide over far ones.
     const idle = this.calm ? 0 : smooth(2.5, 6, this.time - this.hovered), t = this.time, aim: [number, number] = this.calm ? [0, 0] : [this.lean[0] * 0.035 * (1 - idle) + Math.sin(t * 0.31) * 0.026 * idle, this.lean[1] * 0.035 * (1 - idle) + Math.sin(t * 0.23 + 1) * 0.022 * idle]
