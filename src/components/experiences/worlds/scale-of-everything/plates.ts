@@ -21,9 +21,9 @@ export class Plates {
 
   constructor(private gl: T.WebGLRenderer, private base: string, private light: boolean, private most: number) {
     this.blank.needsUpdate = true
-    this.material = new T.RawShaderMaterial({ glslVersion: T.GLSL3, ...over, uniforms: { uMap: { value: null }, uSheet: { value: null }, uDeep: { value: null }, uTile: { value: new T.Vector2() }, uHalf: { value: new T.Vector2() }, uTilt: { value: new T.Vector2() }, uZ: { value: new T.Vector2() }, uMix: { value: 0 }, uSheeted: { value: 0 }, uAlpha: { value: 1 }, uGain: { value: 1 }, uCut: { value: -1 }, uEdge: { value: new T.Vector3() } },
+    this.material = new T.RawShaderMaterial({ glslVersion: T.GLSL3, ...over, uniforms: { uMap: { value: null }, uSheet: { value: null }, uDeep: { value: null }, uTile: { value: new T.Vector2() }, uHalf: { value: new T.Vector2() }, uTilt: { value: new T.Vector2() }, uZ: { value: new T.Vector2() }, uMix: { value: 0 }, uSheeted: { value: 0 }, uAlpha: { value: 1 }, uGain: { value: 1 }, uCut: { value: -1 }, uEdge: { value: new T.Vector3() }, uKey: { value: 0 }, uDusk: { value: 0 } },
       vertexShader: 'in vec3 position; uniform vec2 uHalf; out vec2 vP; void main() { vP = position.xy; gl_Position = vec4(position.xy * uHalf, 0., 1.); }',
-      fragmentShader: /* glsl */`precision highp float; precision highp sampler2D; in vec2 vP; out vec4 o; uniform sampler2D uMap, uSheet, uDeep; uniform vec2 uTile, uTilt, uZ; uniform float uMix, uSheeted, uAlpha, uGain, uCut; uniform vec3 uEdge;
+      fragmentShader: /* glsl */`precision highp float; precision highp sampler2D; in vec2 vP; out vec4 o; uniform sampler2D uMap, uSheet, uDeep; uniform vec2 uTile, uTilt, uZ; uniform float uMix, uSheeted, uAlpha, uGain, uCut, uKey, uDusk; uniform vec3 uEdge;
 vec3 linear(vec3 c) { return mix(c / 12.92, pow(clamp((c + .055) / 1.055, 0., 1.), vec3(2.4)), step(.04045, c)); }
 void main() {
   vec2 q = vP * vP; float d = sqrt(sqrt(q.x * q.x + q.y * q.y)), a = (1. - smoothstep(.70, .985, d)) * uAlpha; if (a <= 0.) discard;
@@ -32,7 +32,8 @@ void main() {
   vec3 c = vec3(0.);
   if (uMix < 1. && uSheeted > 0.) c = linear(texture(uSheet, (uTile + clamp(uv, .004, .996)) / ${SMALL}.).rgb);
   if (uMix > 0.) c = mix(c, texture(uMap, uv).rgb, uMix);
-  a *= max(uMix, uSheeted); c *= uGain;
+  // A galaxy alone in the night: the black around it does not cover what is behind.
+  a *= max(uMix, uSheeted) * mix(1., clamp(max(c.r, max(c.g, c.b)) * 30., 0., 1.), uKey); c *= mix(vec3(uGain), pow(vec3(uGain), vec3(1.16, 1.10, .84)), uDusk);
   if (uCut >= 0.) { float level = mix(1.12, -.14, uCut), k = level - h; a *= smoothstep(-.035, .035, k); c += uEdge * exp(-k * k * 900.) * smoothstep(0., .1, uCut) * smoothstep(1., .8, uCut); }
   o = vec4(c * a, a);
 }` })
@@ -76,7 +77,7 @@ void main() {
       if (!p.map && !this.sheet) return
       u.uMap.value = p.map ?? this.blank; u.uSheet.value = this.sheet ?? this.blank; u.uSheeted.value = this.sheet ? 1 : 0; u.uDeep.value = p.deep ?? this.blank; u.uMix.value = p.map ? p.shown * p.shown * (3 - 2 * p.shown) : 0; u.uTile.value.set(p.tile % SMALL, Math.floor(p.tile / SMALL)); u.uHalf.value.set(r / ax, r / ay)
       if (p.z && p.deep) { u.uZ.value.set(p.z[0], p.z[1]); u.uTilt.value.set(tilt[0] / p.size, tilt[1] / p.size) } else u.uZ.value.set(0, 0)
-      u.uAlpha.value = a; u.uGain.value = k; u.uCut.value = p.deep ? cut : cut < 0 ? -1 : cut > 0.5 ? 1 : 0; u.uEdge.value.set(...edge)
+      u.uAlpha.value = a; u.uGain.value = k; u.uDusk.value = p.kind === 'web' && f < 1e25 ? 1 : 0; u.uKey.value = p.kind === 'galaxy' && p.size > 2e21 ? 1 : 0; u.uCut.value = p.deep ? cut : cut < 0 ? -1 : cut > 0.5 ? 1 : 0; u.uEdge.value.set(...edge)
       this.single.draw(this.gl)
     })
   }

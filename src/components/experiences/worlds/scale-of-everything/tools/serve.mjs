@@ -1,0 +1,5 @@
+// A small server for the labs: /film the film's code, /three the library, /lab these pages, POST /put/<name> writes into ./out
+import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'
+const HERE = import.meta.dirname, ROOT = { film: process.env.SCALE_FILM, three: path.resolve('node_modules/three'), lab: HERE, out: path.join(HERE, '../out') }
+fs.mkdirSync(ROOT.out, { recursive: true })
+export const start = (port = 3505) => new Promise(ok => { const s = http.createServer((q, r) => { const u = decodeURIComponent(q.url.split('?')[0]).split('/').slice(1); if (q.method === 'POST' && u[0] === 'put') { const f = fs.createWriteStream(path.join(ROOT.out, path.basename(u[1]))); q.pipe(f); f.on('finish', () => r.end('ok')); return } const p = path.join(ROOT[u[0]] ?? '/nope', ...u.slice(1)); fs.readFile(p, (e, b) => { if (e) { r.statusCode = 404; return r.end() } r.setHeader('content-type', p.endsWith('.html') ? 'text/html' : p.endsWith('js') ? 'text/javascript' : p.endsWith('.json') ? 'application/json' : 'application/octet-stream'); r.end(b) }) }).listen(port, '127.0.0.1', () => ok(s)) })

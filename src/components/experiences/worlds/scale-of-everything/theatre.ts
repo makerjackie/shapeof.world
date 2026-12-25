@@ -6,6 +6,7 @@ import { Plates, type Kind } from './plates'
 import { farAt, moonAt, planetAt, Space, sunAt, voyagerAt } from './space'
 import { AU, CENTRE_OF_GALAXY, GALAXIES, PARSEC, STARS, type Vec } from './sky'
 import { Stage } from './stage'
+import { Far, surface, swell } from './far'
 import { film } from '../../world-kit/film'
 
 export type Mark = { id: string; text: string; at: Vec; from: number; to: number; side?: 'middle' }
@@ -35,7 +36,7 @@ const LIGHT: [number, number][] = [[17.6, 0], [18, 0.03], [19, 0.13], [19.5, 0.2
 const inside = (x: number) => { if (x <= LIGHT[0][0]) return 0; for (let i = 1; i < LIGHT.length; i++) if (x < LIGHT[i][0]) { const [a, p] = LIGHT[i - 1], [b, q] = LIGHT[i]; return p + ((q - p) * (x - a)) / (b - a) } return 1 }
 
 export class Theatre {
-  readonly stage: Stage; readonly plates: Plates; private space: Space; private atom: Atom
+  readonly stage: Stage; readonly plates: Plates; private space: Space; private far: Far; private atom: Atom
   x: number; goal: number
   /** -1 closer, 1 wider, 0 let go. */
   hold = 0
@@ -58,7 +59,7 @@ export class Theatre {
     this.x = this.goal = keep(start); this.calm = calm; host.appendChild(this.canvas)
     const small = Math.min(window.screen.width, window.screen.height); this.phone = small < 700; this.best = Math.min(window.devicePixelRatio || 1, this.phone ? 2 : 1.75); this.ratio = this.best
     try { this.stage = new Stage(this.canvas) } catch (error) { this.canvas.remove(); throw error }
-    this.plates = new Plates(this.stage.gl, base, this.phone, this.phone ? 9 : 11); this.space = new Space(this.stage.gl, base, this.phone); this.atom = new Atom(this.stage.gl)
+    this.plates = new Plates(this.stage.gl, base, this.phone, this.phone ? 9 : 11); this.space = new Space(this.stage.gl, base, this.phone); this.far = new Far(this.stage.gl, base, this.phone); this.atom = new Atom(this.stage.gl)
     this.watch = new ResizeObserver(() => this.resize()); this.watch.observe(host); this.resize()
     host.addEventListener('pointermove', this.move); document.addEventListener('visibilitychange', this.wake); this.canvas.addEventListener('webglcontextlost', this.lost)
     this.last = performance.now(); this.frame = requestAnimationFrame(this.loop)
@@ -108,14 +109,17 @@ export class Theatre {
     const look = { x, f, ax, ay, px, tilt: this.tilt as readonly [number, number], time: this.time, calm: this.calm }, one = () => 1, draw = (k: Kind[], alpha = 1, gain: (p: { size: number }) => number = one, cut = -1, edge?: [number, number, number]) => plates.draw(k, f, ax, ay, this.tilt, alpha, gain, cut, edge)
     stage.glow = 0.05 + 0.05 * hill(10, 11.5, 17, 19, x) + 0.05 * (1 - smooth(-11, -9.5, x)) 
     stage.begin()
-    if (x > 17.5) { const g = inside(x); draw(['web', 'galaxy'], 1, () => g) }
-    if (x > 6.5) { space.sky(look); space.system(look); space.crowd(look) }
+    if (x > 22.4) { const g = surface(x); draw(['web'], 1, () => g) }
+    if (x > 17.5 && x < 24.2) { const g = inside(x); plates.draw(['galaxy'], f / swell(x), ax, ay, this.tilt, 1, () => g) }
+    if (x > 15.9) this.far.draw(look)
+    if (x > 6.5) { space.sky(look); space.system(look) }
     if (x > 5.9) space.earth(look, dt, false)
     if (x > -3.2 && x < 7.7) draw(['ground', 'lake'])
     if (x > 5.9) space.earth(look, dt, true)
     if (x > -4.75 && x < -0.9) { const cut = 1 - smooth(-4.62, -4.10, x); if (cut > 0) draw(['cells']); if (cut < 1) draw(['skin'], 1, one, cut > 0 ? cut : -1, [0.30, 0.52, 0.16]) } else if (x < -4.6 && x > -7) draw(['cells'])
-    if (x < -8.95) this.atom.draw(look)
-    if (x < -4.6) { const cut = 1 - smooth(-9.66, -9.26, x); if (cut < 1) draw(['chroma'], 1, one, cut > 0 ? cut : -1, [0.55, 0.42, 0.95]) }
+    if (x < -4.6 && x > -9.8) draw(['chroma'])
+    // The skin of an atom is only where its cloud gets thick. Closer, one sees into it.
+    if (x < -9.2) this.atom.draw({ ...look, side }, 1 - smooth(-9.78, -9.2, x))
     // The frames, each ten times the one inside it.
     const n0 = Math.floor(x), frames: { x: number; y: number; text: string; on: number }[] = []
     for (let i = 0; i < 4; i++) { const n = n0 - 1 + i, s = 10 ** (n - x), on = n < LOW || n > HIGH || now.plain ? 0 : smooth(0.05, 0.22, s) * (1 - smooth(1.02, 1.9, s)); stage.frames[i].set((s * side * px) / 2, on * 0.24); if (on > 0.05 && s > 0.09 && s < 0.985) frames.push({ x: width / 2 + (s * side) / 2, y: height / 2 + (s * side) / 2, text: raised(n), on: on * smooth(0.09, 0.2, s) * (1 - smooth(0.93, 0.985, s)) }) }
@@ -135,5 +139,5 @@ export class Theatre {
   }
   snapshot() { this.draw(0.001); try { return this.canvas.toDataURL('image/jpeg', 0.92) } catch { return null } }
   get size() { return { width: this.width, height: this.height, ratio: this.ratio, pace: this.slow, share: (this.x - LOW) / DECADES } }
-  dispose() { this.gone = true; cancelAnimationFrame(this.frame); this.watch.disconnect(); this.host.removeEventListener('pointermove', this.move); document.removeEventListener('visibilitychange', this.wake); this.plates.dispose(); this.space.dispose(); this.atom.dispose(); this.stage.dispose(); this.canvas.remove() }
+  dispose() { this.gone = true; cancelAnimationFrame(this.frame); this.watch.disconnect(); this.host.removeEventListener('pointermove', this.move); document.removeEventListener('visibilitychange', this.wake); this.plates.dispose(); this.space.dispose(); this.far.dispose(); this.atom.dispose(); this.stage.dispose(); this.canvas.remove() }
 }

@@ -6,7 +6,9 @@
 2. `prep_lake.py`，`veins.py`，然后 `blender -b -P lake.py -- p 2048 80 2600,1100,460,190,80,33,14,6,2.5,1.1,0.45,0.18,0.075,0.03,0.012`：荷塘和西湖。
 3. `blender -b -P micro.py -- skin p 2048 96 8000,3300,1300,550`，`… skin … 220,90`，`… cells p 2048 110 160,68,28,12`：叶面和细胞。
 4. `prep_chroma.py`，然后 `blender -b -P chroma.py -- far p 2048 96 5000,2000,800,330`，`… near … 130,52`，`… atoms … 21,8.5,3.5,1.5,0.65`：染色质到原子。
-5. `ground.py`：卫星图和地球。`make_galaxy_map.py gmap.png 3072`，`galaxy.py gmap.png`：银河系。`cosmos.py all group`：邻居星系、宇宙网和宇宙的边。
-6. `stars.py 输出文件夹`，`globe.py 输出文件夹`，`pack.py 输出文件夹`：压成网页用的文件，写出 `art/plates.json`。
+5. `density.py 1kx5数据 输出 第4步的图 2048 21 8.5 3.5 1.5 0.65`：把 25 纳米以内的五张换成按电子云画的。
+6. `ground.py`：卫星图和地球。
+7. 银河系以外。用的是本站短片《从夸克到宇宙》的银河系模型和宇宙模拟，那些文件不在这个仓库里，用 `SCALE_FILM` 指过去。`milkyway.mjs`（打开 `milkyway.html`，用显卡画）和 `milkyway_colour.py`：银河系；`web.py … plates`：近处的星系、宇宙网和宇宙的边；`web.py … live`：`galaxies.bin`；`disc.mjs`：银河系里的散星。
+8. `stars.py 输出文件夹`，`stars_small.py`，`globe.py 输出文件夹`，`pack.py 输出文件夹`，`pack_ends.py`：压成网页用的文件，写出 `art/plates.json`。
 
-内存要留足：第 5 步每个脚本占几个 GB，一次只跑一个。
+内存要留足：第 6、7 步每个脚本占几个 GB，一次只跑一个。

@@ -1,0 +1,29 @@
+<!doctype html><meta charset="utf8"><script type="importmap">{"imports":{"three":"/three/build/three.module.js"}}</script>
+<script type="module">
+import * as THREE from 'three'
+import { buildGalaxyMap, packGalaxyMap, MAP_EXT, OLD_N, BAR_U, BAR_V, LOOK, Y_MAX, TAU_MAX } from '/film/src/layers/galaxy_map.js'
+import { GLSL_NOISE } from '/film/src/util.js'
+const src = await (await fetch('/film/src/layers/galaxy.js')).text()
+// The shader of the sheet, as it is in the film.
+const body = src.slice(src.indexOf('const FRAG = /* glsl */`') + 'const FRAG = /* glsl */`'.length); let frag = body.slice(0, body.indexOf('`;'))
+const f1 = v => v.toFixed(4), v3 = a => `vec3(${a.map(f1).join(', ')})`
+LOOK.kOb = .42
+frag = frag.replace('0.22*hii2', '0.05*hii2').replace('0.30*ob2', '0.13*ob2')
+frag = new Function('GLSL_NOISE', 'BAR_U', 'BAR_V', 'MAP_EXT', 'LOOK', 'Y_MAX', 'TAU_MAX', 'f1', 'v3', 'return `' + frag + '`')(GLSL_NOISE, BAR_U, BAR_V, MAP_EXT, LOOK, Y_MAX, TAU_MAX, f1, v3)
+const data = await (await fetch('/film/assets/data/milkyway.json')).json(), M = buildGalaxyMap(data), packed = packGalaxyMap(M)
+const N = 2048, gl = new THREE.WebGLRenderer({ antialias: false }); gl.setPixelRatio(1); gl.setSize(N, N); gl.toneMapping = THREE.NoToneMapping; gl.outputColorSpace = THREE.LinearSRGBColorSpace
+const mt = new THREE.DataTexture(packed.map, M.N, M.N, THREE.RGBAFormat, THREE.UnsignedByteType); mt.magFilter = THREE.LinearFilter; mt.minFilter = THREE.LinearMipmapLinearFilter; mt.generateMipmaps = true; mt.anisotropy = 4; mt.needsUpdate = true
+const ot = new THREE.DataTexture(packed.old, OLD_N, OLD_N, THREE.RGBAFormat, THREE.UnsignedByteType); ot.minFilter = ot.magFilter = THREE.LinearFilter; ot.needsUpdate = true
+const m = new THREE.ShaderMaterial({ uniforms: { uGain: { value: 1 }, uPxKpc: { value: .02 }, uKnots: { value: 1 }, tMap: { value: mt }, tOld: { value: ot }, uA: { value: new THREE.Vector4() } }, vertexShader: 'uniform vec4 uA; varying vec2 vP; void main() { vP = mat2(uA.xy, uA.zw) * position.xy + vec2(-8.2, 0.); gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: frag, depthTest: false })
+const scene = new THREE.Scene(); scene.add(Object.assign(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m), { frustumCulled: false })); const cam = new THREE.Camera(), rt = new THREE.WebGLRenderTarget(N, N, { type: THREE.FloatType, format: THREE.RGBAFormat })
+const KPC = 3.0857e19, GC = [0.839538, -0.542480], GY = [0.543255, 0.838180]
+window.shoot = async (size, gc, gy, name) => {
+  const h = size / KPC / 2, d = gc[0] * gy[1] - gc[1] * gy[0]
+  // picture -> galactic: x = (X gy1 - Y gy0) / d, y = (Y gc0 - X gc1) / d
+  m.uniforms.uA.value.set(h * gy[1] / d, -h * gc[1] / d, -h * gy[0] / d, h * gc[0] / d); m.uniforms.uPxKpc.value = size / KPC / N
+  gl.setRenderTarget(rt); gl.render(scene, cam); const px = new Float32Array(N * N * 4); gl.readRenderTargetPixels(rt, 0, 0, N, N, px)
+  await fetch('/put/' + name, { method: 'POST', body: px.buffer }); return [px[0], px[4 * (N * N / 2 + N / 2)]]
+}
+window.starts = () => M.armAt
+window.map = M; window.ok = true
+</script>

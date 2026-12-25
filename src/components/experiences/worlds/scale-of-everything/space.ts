@@ -46,25 +46,30 @@ void main() { vec2 a = (aA.xy + uTilt * aA.z) * uScale / uReach * uHalf, b = (aB
   dispose() { this.single.dispose() }
 }
 
-/** The stars of the catalogue, at their true places. */
+/** Stars, eight bytes each: the direction folded onto a square, the distance and the brightness as logarithms, the colour. */
+function unfold(data: ArrayBuffer) {
+  const n = data.byteLength / 8, a = new Int16Array(data), d = new Uint16Array(data), b = new Uint8Array(data), p = new Float32Array(n * 3), look = new Float32Array(n * 2), far = Math.log(4e5)
+  for (let i = 0; i < n; i++) { let x = a[i * 4] / 32767, y = a[i * 4 + 1] / 32767; const z = 1 - Math.abs(x) - Math.abs(y); if (z < 0) { const u = x; x = (1 - Math.abs(y)) * (u < 0 ? -1 : 1); y = (1 - Math.abs(u)) * (y < 0 ? -1 : 1) } const r = (0.5 * Math.exp((d[i * 4 + 2] / 65535) * far)) / Math.hypot(x, y, z); p[i * 3] = x * r; p[i * 3 + 1] = y * r; p[i * 3 + 2] = z * r; look[i * 2] = (b[i * 8 + 6] / 255) * 27 - 12; look[i * 2 + 1] = (b[i * 8 + 7] / 255) * 2.5 - 0.5 }
+  return { p, look }
+}
+/** The stars of the catalogue, at their true places; or, farther out than it goes, the bright stars of a model of our Galaxy. */
 class Stars {
   private near: Single; private sky: Single; private a: T.RawShaderMaterial; private b: T.RawShaderMaterial
   constructor(data: ArrayBuffer) {
-    const n = data.byteLength / 16, view = new DataView(data), p = new Float32Array(n * 3), look = new Float32Array(n * 2)
-    for (let i = 0; i < n; i++) { for (let k = 0; k < 3; k++) p[i * 3 + k] = view.getFloat32(i * 16 + k * 4, true); look[i * 2] = view.getInt16(i * 16 + 12, true) / 100; look[i * 2 + 1] = view.getInt16(i * 16 + 14, true) / 1000 }
+    const { p, look } = unfold(data)
     const geometry = () => { const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(p, 3)); g.setAttribute('aLook', new T.BufferAttribute(look, 2)); return g }
     const tint = 'vec3 tint(float c) { float t = clamp((c + .3) / 1.9, 0., 1.); return t < .32 ? mix(vec3(.56, .70, 1.), vec3(.92, .95, 1.), t / .32) : t < .6 ? mix(vec3(.92, .95, 1.), vec3(1., .86, .62), (t - .32) / .28) : mix(vec3(1., .86, .62), vec3(1., .55, .30), (t - .6) / .4); }'
-    const make = (body: string) => new T.RawShaderMaterial({ glslVersion: T.GLSL3, ...adding, fragmentShader: GLOW, uniforms: { uReach: { value: new T.Vector2() }, uTilt: { value: new T.Vector2() }, uScale: { value: 1 }, uAway: { value: 1 }, uPx: { value: 1 }, uGlow: { value: 1 } }, vertexShader: `in vec3 position; in vec2 aLook; uniform vec2 uReach, uTilt; uniform float uScale, uAway, uPx, uGlow; out vec3 vColour; out float vPx; ${tint}\nvoid main() { ${body} }` })
+    const make = (body: string) => new T.RawShaderMaterial({ glslVersion: T.GLSL3, ...adding, fragmentShader: GLOW, uniforms: { uReach: { value: new T.Vector2() }, uTilt: { value: new T.Vector2() }, uScale: { value: 1 }, uAway: { value: 1 }, uPx: { value: 1 }, uGlow: { value: 1 }, uLimit: { value: 20 }, uLong: { value: 0 } }, vertexShader: `in vec3 position; in vec2 aLook; uniform vec2 uReach, uTilt; uniform float uScale, uAway, uPx, uGlow, uLimit, uLong; out vec3 vColour; out float vPx; ${tint}\nvoid main() { ${body} }` })
     const paint = 'float k = pow(10., -.4 * (m - 4.4)); float bright = pow(k, .42), size = clamp(.72 + .62 * log2(1. + bright), .7, 4.2); vColour = tint(aLook.y) * min(bright, 3.2) * uGlow; vPx = size * uPx; gl_PointSize = max(vPx * 5., 3.); if (bright < .035) gl_Position = vec4(3., 3., 3., 1.);'
-    // As if seen from as far away as the picture is wide.
-    this.a = make(`gl_Position = vec4((position.xy + uTilt * position.z) * uScale / uReach, 0., 1.); float m = aLook.x + 5. * log2(uAway / 10.) * .30103; ${paint}`)
+    // As if seen from as far away as the picture is wide. Faint stars are only known, and only kept, close to the Sun: each kind goes when the picture gets wider than the place it fills, or there would be a ball of stars around us.
+    this.a = make(`gl_Position = vec4((position.xy + uTilt * clamp(position.z, -4. * uAway, .8 * uAway)) * uScale / uReach, 0., 1.); float m = aLook.x + 5. * log2(uAway / 10.) * .30103 + 9. * smoothstep(uLimit - .4, uLimit + .5, aLook.x) - uLong; ${paint}`)
     // The sky behind the planets: only the direction counts.
     this.b = make(`float d = length(position); vec3 v = position / d; gl_Position = v.z > -.35 ? vec4(3., 3., 3., 1.) : vec4((v.xy / -v.z * 1.5 + uTilt * .5) / uReach, 0., 1.); float m = (aLook.x + 5. * log2(d / 10.) * .30103 - 3.2) * 1.5 + 4.6; ${paint}`)
     this.near = new Single(new T.Points(geometry(), this.a)); this.sky = new Single(new T.Points(geometry(), this.b))
   }
   draw(gl: T.WebGLRenderer, l: Look, near: number, sky: number) {
     if (sky > 0.003) { const u = this.b.uniforms; u.uReach.value.set(l.ax, l.ay); u.uTilt.value.set(...l.tilt); u.uPx.value = l.px; u.uGlow.value = sky; this.sky.draw(gl) }
-    if (near > 0.003) { const u = this.a.uniforms; u.uReach.value.set(l.ax, l.ay); u.uTilt.value.set(...l.tilt); u.uScale.value = (2 * PARSEC) / l.f; u.uAway.value = Math.max((l.f / PARSEC) * 1.1, 0.2); u.uPx.value = l.px; u.uGlow.value = near; this.near.draw(gl) }
+    if (near > 0.003) { const u = this.a.uniforms; u.uReach.value.set(l.ax, l.ay); u.uTilt.value.set(...l.tilt); u.uScale.value = (2 * PARSEC) / l.f; u.uAway.value = Math.max((l.f / PARSEC) * 1.1, 0.2); u.uPx.value = l.px; u.uGlow.value = near; u.uLimit.value = l.x < 17.8 ? 20 : Math.min(6 - 5.6 * smooth(17.8, 18.6, l.x), 0.4 - 5 * Math.log10(Math.max(1, (0.55 * l.f) / (620 * PARSEC)))); u.uLong.value = 2.3 * smooth(17.9, 19.3, l.x); this.near.draw(gl) }
   }
   dispose() { this.near.dispose(); this.sky.dispose() }
 }
@@ -72,24 +77,22 @@ class Stars {
 const PLANETS: [string, Vec, number, number][] = [['mercury', [0.9, 0.82, 0.74], 2.4397e6, 1.7], ['venus', [1, 0.93, 0.74], 6.0518e6, 2.5], ['mars', [1, 0.55, 0.32], 3.3962e6, 2], ['jupiter', [1, 0.86, 0.68], 7.1492e7, 3.2], ['saturn', [1, 0.88, 0.62], 6.0268e7, 2.9], ['uranus', [0.66, 0.92, 0.96], 2.5559e7, 2.4], ['neptune', [0.5, 0.68, 1], 2.4764e7, 2.4]]
 
 export class Space {
-  private stars: Stars | null = null
+  private stars: Stars | null = null; private disc: Stars | null = null; private asked = false
   private planets = new Dots([...PLANETS.map(([name, c, , size]) => ({ p: planet(name), c, size, glow: 1.25 }))], AU, SUN)
   private paths = new Trails([...PLANETS.map(([name, c]) => ({ points: planetPath(name, 540).map(shifted), c, wide: 0.8, keep: 0.13 })), { points: planetPath('earth', 3000).map(shifted), c: [0.42, 0.72, 1] as Vec, wide: 0.95, keep: 0.16 }], AU)
   private belt: Dots; private kuiper: Dots; private cloud: Dots; private moonDot: Dots; private home: Dots; private moonPath: Trails; private far: Trails
-  private crowds: Dots[]
   private dust: Fill; private sun: Fill; private globe: T.RawShaderMaterial; private ball: Single
   private maps: T.Texture[] = []; private gone = false; globeReady = 0
 
-  constructor(private gl: T.WebGLRenderer, base: string, light: boolean) {
+  constructor(private gl: T.WebGLRenderer, private base: string, light: boolean) {
     const r = random(5), many = light ? 0.6 : 1
     const flat = (radius: number, spread: number, angle: number): Vec => { const h = (r() + r() + r() - 1.5) * spread * radius, x = Math.cos(angle) * radius, y = Math.sin(angle) * radius; return plane(x, y, h) }
     this.belt = new Dots(Array.from({ length: Math.round(2600 * many) }, () => ({ p: flat(2.1 + 1.25 * (r() * 0.6 + r() * 0.4), 0.09, r() * 6.283), c: [1, 0.82, 0.62] as Vec, size: 0.62 + 0.4 * r() ** 4, glow: 0.10 + 0.34 * r() ** 5 })), AU, SUN)
     this.kuiper = new Dots(Array.from({ length: Math.round(3600 * many) }, () => { const loose = r() < 0.22, a = loose ? 34 + 60 * r() ** 2.2 : 38 + 10 * (0.5 * r() + 0.5 * r()); return { p: flat(a, loose ? 0.26 : 0.07, r() * 6.283), c: [0.66, 0.80, 1] as Vec, size: 0.62 + 0.4 * r() ** 4, glow: 0.10 + 0.36 * r() ** 5 } }), AU, SUN)
     this.cloud = new Dots(Array.from({ length: Math.round(9000 * many) }, () => { const inner = r() < 0.42, a = inner ? 1700 * (12 ** r()) : 14000 * (6.4 ** r()), z = r() * 2 - 1, q = r() * 6.283, s = Math.sqrt(1 - z * z), lie = inner && a < 9000 ? 0.45 : 1, w = plane(a * s * Math.cos(q) / 1000, a * s * Math.sin(q) / 1000, (a * z * lie) / 1000), big = r() ** 7; return { p: w, c: (r() < 0.8 ? [0.62, 0.80, 1] : [1, 0.86, 0.7]) as Vec, size: 0.70 + 1.3 * big, glow: 0.24 + 1.5 * big } }), AU * 1000, [0, 0, 0], 0.6)
-    this.crowds = Array.from({ length: 5 }, () => new Dots(Array.from({ length: Math.round(5200 * many) }, () => { const big = r() ** 9, t = r(); return { p: [(r() - 0.5) * 6, (r() - 0.5) * 6, (r() - 0.5) * 0.4], c: (t < 0.3 ? [0.62, 0.76, 1] : t < 0.75 ? [1, 0.95, 0.88] : [1, 0.74, 0.48]) as Vec, size: 0.62 + 1.2 * big, glow: 0.10 + 0.25 * r() ** 3 + 1.2 * big } }), 1))
     const at = Math.hypot(...MOON), side = cross(MOON, turnUp(MOON)), ring: Vec[] = Array.from({ length: 361 }, (_, i) => { const a = (-i / 360) * 2 * Math.PI, c = Math.cos(a), s = Math.sin(a); return [0, 1, 2].map(k => (MOON[k] * c + (side[k] / Math.hypot(...side)) * at * s) / 1e8) as Vec })
     this.moonPath = new Trails([{ points: ring, c: [0.86, 0.88, 0.94], wide: 0.75, keep: 0.09 }], 1e8); this.moonDot = new Dots([{ p: MOON.map(v => v / 1e8) as Vec, c: [0.95, 0.94, 0.9], size: 2.3, glow: 1.2 }], 1e8); this.home = new Dots([{ p: [0, 0, 0], c: [0.42, 0.70, 1], size: 3.1, glow: 1.5 }], AU)
-    const wander = Array.from({ length: 13 }, (_, i): Trail => { const a = 900 * 26 ** (i / 12), e = 0.60 + 0.34 * r(); return { points: path([a, e, Math.acos(r() * 2 - 1) * 57.3, r() * 360, r() * 360, 20 + r() * 320], 700).map(p => p.map(v => v / 1000) as Vec), c: [0.40, 0.56, 0.80], wide: 0.6, keep: 0.05 } })
+    const wander = Array.from({ length: 7 }, (_, i): Trail => { const a = 1100 * 20 ** (i / 6), e = 0.60 + 0.34 * r(); return { points: path([a, e, Math.acos(r() * 2 - 1) * 57.3, r() * 360, r() * 360, 20 + r() * 320], 700).map(p => p.map(v => v / 1000) as Vec), c: [0.34, 0.46, 0.66], wide: 0.6, keep: 0.05 } })
     this.far = new Trails([...Object.entries(FAR).map(([name, o]) => ({ points: path(o, 900).map(p => p.map(v => v / 1000) as Vec), c: (name === 'sedna' ? [1, 0.62, 0.44] : [0.42, 0.68, 0.84]) as Vec, wide: name === 'sedna' ? 0.85 : 0.6, keep: name === 'sedna' ? 0.25 : 0.10 })), ...wander], AU * 1000)
     // Dust that shines around the Sun (the zodiacal light), the two belts, and the bubble blown by the wind of the Sun.
     this.dust = new Fill(/* glsl */`uniform vec2 uReach; uniform vec3 uSun, uPole; uniform float uHalf, uTime, uBubble, uWarm; float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); } float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hash(i), hash(i + vec2(1., 0.)), f.x), mix(hash(i + vec2(0., 1.)), hash(i + vec2(1.)), f.x), f.y); }
@@ -125,17 +128,18 @@ void main() { float r = length(vP), z = sqrt(max(1. - r * r, 0.)); vec3 n = vec3
     } catch (error) { console.warn(error) }
   }
   get ready() { return !!this.stars }
-  /** The stars around us and behind the planets. */
-  sky(l: Look) { this.stars?.draw(this.gl, l, hill(15.75, 16.7, 18.7, 19.45, l.x), 0.50 * hill(6.7, 7.4, 15.2, 16.4, l.x)) }
-  /** Stars of the disc, more of them the farther out one is. Their places are made up; the real ones are in the catalogue. */
-  crowd(l: Look) { this.crowds.forEach((c, i) => c.draw(this.gl, l, 2.1 * hill(-0.75, -0.35, 0.30, 0.62, l.x - 18.75 - i * 0.45), 10 ** (18.75 + i * 0.45))) }
+  /** The stars around us and behind the planets. Farther out they sink, each by its own distance, into the light of the whole disc. */
+  sky(l: Look) {
+    if (l.x > 15.5 && !this.asked) { this.asked = true; void fetch(`${this.base}disc.bin`).then(async r => { if (!r.ok) throw new Error('disc'); const data = await r.arrayBuffer(); if (!this.gone) this.disc = new Stars(data) }).catch(() => { window.setTimeout(() => { this.asked = false }, 4000) }) }
+    const near = hill(15.75, 16.7, 21.6, 22, l.x); this.stars?.draw(this.gl, l, near, 0.50 * hill(6.7, 7.4, 15.2, 16.4, l.x)); this.disc?.draw(this.gl, l, near * smooth(18.0, 18.6, l.x), 0)
+  }
   /** Everything that belongs to the Sun. */
   system(l: Look) {
     const { gl } = this, { x, f } = l, s = 2 / f, reach = [l.ax, l.ay] as const, calm = l.tilt
     const warm = 0.12 * hill(9.8, 10.8, 14, 14.9, x) + 0.88 * hill(10.7, 11.7, 14.0, 14.9, x), bubble = hill(13.0, 13.6, 14.5, 15.3, x)
     if (warm + bubble > 0.003) { const u = this.dust.u; u.uReach.value.set(...reach); u.uSun.value.set(SUN[0], SUN[1], SUN[2]); u.uHalf.value = f / AU / 2; u.uTime.value = l.calm ? 0 : l.time; u.uWarm.value = warm; u.uBubble.value = bubble; this.dust.draw(gl) }
     this.paths.draw(gl, l, 0.8 * hill(8.9, 10.2, 13.6, 14.4, x)); this.moonPath.draw(gl, l, 0.75 * hill(7.7, 8.5, 9.9, 10.7, x))
-    this.belt.draw(gl, l, 1.2 * hill(11.1, 11.7, 12.8, 13.5, x)); this.kuiper.draw(gl, l, 1.2 * hill(12.3, 12.9, 13.9, 14.7, x)); this.far.draw(gl, l, 0.75 * hill(13.5, 14.3, 16.0, 16.8, x)); this.cloud.draw(gl, l, 1.35 * (1 - 0.72 * smooth(15.5, 16.4, x)) * hill(14.3, 15.1, 16.5, 17.3, x))
+    this.belt.draw(gl, l, 1.2 * hill(11.1, 11.7, 12.8, 13.5, x)); this.kuiper.draw(gl, l, 1.2 * hill(12.3, 12.9, 13.9, 14.7, x)); this.far.draw(gl, l, 0.42 * hill(13.5, 14.3, 15.9, 16.7, x)); this.cloud.draw(gl, l, 1.35 * (1 - 0.72 * smooth(15.5, 16.4, x)) * hill(14.3, 15.1, 16.5, 17.3, x))
     const sun = hill(8.0, 11.2, 40, 41, x) * (1 - 0.62 * smooth(15.6, 17.0, x)) * (1 - 0.6 * smooth(17.4, 18.6, x)) * (1 - smooth(18.8, 19.6, x)); if (sun > 0.003) { const u = this.sun.u; u.uReach.value.set(...reach); u.uAt.value.set((sunAt[0] + calm[0] * sunAt[2]) * s, (sunAt[1] + calm[1] * sunAt[2]) * s); u.uCore.value = Math.max(6.957e8 * s, 0.0052 * (1 - 0.5 * smooth(14, 17, x))); u.uGlow.value = sun; u.uWide.value = 0.35 + 1.4 * (1 - smooth(10.5, 12.6, x)); this.sun.draw(gl) }
     this.planets.draw(gl, l, hill(10.2, 10.9, 13.4, 14.2, x)); this.moonDot.draw(gl, l, hill(7.6, 8.3, 9.8, 10.5, x)); this.home.draw(gl, l, hill(8.7, 9.2, 12.7, 13.6, x))
   }
@@ -147,7 +151,7 @@ void main() { float r = length(vP), z = sqrt(max(1. - r * r, 0.)); vec3 n = vec3
     this.globe.blendDst = only ? T.SrcAlphaFactor : T.OneMinusSrcAlphaFactor
     this.ball.draw(this.gl)
   }
-  dispose() { this.gone = true; this.stars?.dispose(); for (const d of [this.planets, this.paths, this.belt, this.kuiper, this.cloud, ...this.crowds, this.moonDot, this.home, this.moonPath, this.far, this.ball]) d.dispose(); this.dust.dispose(); this.sun.dispose(); this.maps.forEach(m => m.dispose()) }
+  dispose() { this.gone = true; this.stars?.dispose(); this.disc?.dispose(); for (const d of [this.planets, this.paths, this.belt, this.kuiper, this.cloud, this.moonDot, this.home, this.moonPath, this.far, this.ball]) d.dispose(); this.dust.dispose(); this.sun.dispose(); this.maps.forEach(m => m.dispose()) }
 }
 const shifted = (p: Vec): Vec => [p[0] + SUN[0], p[1] + SUN[1], p[2] + SUN[2]]
 const cross = (a: Vec, b: Vec): Vec => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]

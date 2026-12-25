@@ -31,8 +31,8 @@ describe('the line', () => {
 })
 describe('the pictures', () => {
   it('sit one inside the next with no gap', () => {
-    // The empty stretch between the stars and the Earth is drawn live, and the cells lie under the skin that is cut away.
-    for (let i = 1; i < list.length; i++) { const a = list[i - 1], b = list[i], r = a.size / b.size; if (a.kind === 'galaxy' && b.kind === 'ground') continue; if (a.kind === 'skin' && b.kind === 'cells') { expect(r).toBeGreaterThan(0.4); continue } expect(r, b.name).toBeGreaterThan(1.4); expect(r, b.name).toBeLessThan(3.6) }
+    // The empty stretch between the stars and the Earth is drawn live, and so are the galaxies between the web and our own; the cells lie under the skin that is cut away.
+    for (let i = 1; i < list.length; i++) { const a = list[i - 1], b = list[i], r = a.size / b.size; if ((a.kind === 'galaxy' && b.kind === 'ground') || (a.kind === 'web' && b.kind === 'galaxy')) continue; if (a.kind === 'skin' && b.kind === 'cells') { expect(r).toBeGreaterThan(0.4); continue } expect(r, b.name).toBeGreaterThan(1.4); expect(r, b.name).toBeLessThan(3.6) }
     expect(list.length).toBeLessThanOrEqual(64); expect(new Set(list.map(p => p.tile)).size).toBe(list.length)
   })
 })
