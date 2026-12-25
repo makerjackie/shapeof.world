@@ -1,0 +1,20 @@
+/* Only what the shared controls do not already do. */
+.td-stage { position: absolute; inset: 0; background: #07090b; }
+.td-stage canvas { width: 100%; height: 100%; }
+.wk .td-broken { position: absolute; left: 50%; top: 50%; z-index: 2; max-width: 80cqw; color: #f4ece2; transform: translate(-50%, -50%); }
+.wk:has(.td-stage)::before { background: linear-gradient(180deg, rgba(4, 7, 14, .5), transparent 96px), linear-gradient(0deg, rgba(4, 6, 12, .5), transparent 18%); }
+.wk:has(.td-stage[data-opening])::before { background: radial-gradient(ellipse 52cqw 62cqh at 6% 50%, rgba(4, 7, 14, .78), rgba(5, 8, 16, .45) 48%, transparent 76%), linear-gradient(180deg, rgba(4, 7, 14, .5), transparent 96px); }
+.wk:has(.td-stage:not([data-opening])):has(.wk-title)::before { background: radial-gradient(ellipse 46cqw 56cqh at 0% 18%, rgba(4, 7, 14, .8), rgba(5, 8, 16, .45) 48%, transparent 76%), linear-gradient(180deg, rgba(4, 7, 14, .5), transparent 96px), linear-gradient(0deg, rgba(4, 6, 12, .5), transparent 18%); }
+.wk:has(.td-stage) :is(.wk-title, .wk-hint)::after { content: none; }
+.wk:has(.td-stage) .wk-title { --wk-soft: #ece6e2eb; }
+.wk:has(.td-stage) .wk-title :is(h1, h2):lang(zh) { word-break: keep-all; overflow-wrap: anywhere; }
+
+@container (min-width: 721px) and (min-height: 511px) { .wk:has(.td-stage) .wk-title.is-opening { top: 54%; max-width: 38cqw; } }
+.wk:has(.td-stage) .wk-title.is-opening > p:not(.wk-kicker) { font-size: clamp(17px, 1.5cqw, 26px); }
+
+/* A hand on the hole that shows the way to the star. */
+.td-hand { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; }
+.td-hand i { position: absolute; left: -15px; top: -15px; color: #fff; filter: drop-shadow(0 2px 7px #000c); animation: td-hand 3.4s cubic-bezier(.45, 0, .25, 1) infinite; }
+.td-hand svg { display: block; width: 34px; height: 34px; }
+@keyframes td-hand { 0%, 12% { opacity: 0; transform: none; } 24% { opacity: 1; transform: none; } 68% { opacity: 1; transform: translate(9cqw, 9cqh); } 84%, 100% { opacity: 0; transform: translate(9cqw, 9cqh); } }
+@media (prefers-reduced-motion: reduce) { .td-hand i { animation: none; } }
