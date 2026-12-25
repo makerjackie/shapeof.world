@@ -106,7 +106,7 @@ export class Theatre {
     if (!this.open && (plates.all.some(p => p.map) || plates.sheeted)) { this.open = true; this.onReady() }
     if (!plates.sheeted && !this.sent && (this.open || this.time > 2.5)) { this.sent = true; const get = () => plates.small().catch(() => { if (!this.gone) window.setTimeout(get, 3000) }); void get() }
     stage.fade = Math.min(stage.fade + (this.open ? dt * 1.6 : 0), 1); const fade = stage.fade; stage.fade = fade * (1 - this.dip)
-    const look = { x, f, ax, ay, px, tilt: this.tilt as readonly [number, number], time: this.time, calm: this.calm }, one = () => 1, draw = (k: Kind[], alpha = 1, gain: (p: { size: number }) => number = one, cut = -1, slice?: [number, number, number, number?], edge?: [number, number, number]) => plates.draw(k, f, ax, ay, this.tilt, alpha, gain, cut, slice, edge)
+    const look = { x, f, ax, ay, px, tilt: this.tilt as readonly [number, number], time: this.time, calm: this.calm }, one = () => 1, draw = (k: Kind[], alpha = 1, gain: (p: { size: number }) => number = one, cut = -1, slice?: [number, number, number], edge?: [number, number, number]) => plates.draw(k, f, ax, ay, this.tilt, alpha, gain, cut, slice, edge)
     stage.glow = 0.05 + 0.05 * hill(10, 11.5, 17, 19, x) + 0.05 * (1 - smooth(-11, -9.5, x)) 
     stage.begin()
     if (x > 22.4) { const g = surface(x); draw(['web'], 1, () => g) }
