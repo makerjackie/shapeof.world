@@ -43,7 +43,9 @@ def linear(a): return np.where(a < .04045, a / 12.92, ((a + .055) / 1.055) ** 2.
 def behind(size, cover):
     """The older picture of the same place, with our own nucleosome taken out: only what is left far below shows."""
     N, S = len(cover), 512; im = Image.open(f'{BEHIND}/chroma-{size:g}.png').convert('RGB'); read = lambda n: linear(np.asarray(im.resize((n, n), Image.LANCZOS), f4) / 255)
-    mask = lambda c, w: np.clip(1 - G((c > .02).astype(f4), w * .7) * 14, 0, 1); full = read(N); k = mask(cover, .10 * N / size); q = N // S; b = read(S); w = .10 * S / size; ks = mask(cover.reshape(S, q, S, q).max((1, 3)), w); fill = np.zeros_like(b); left = np.ones((S, S), f4)
+    mask = lambda c, w: np.clip(1 - G((c > .02).astype(f4), w * .7) * 14, 0, 1); cover = cover.copy()
+    if size == 21: yy, xx = np.mgrid[0:N, 0:N] / N; cover[np.hypot(xx - .2153, yy - .5850) < .019] = 1      # a blotch left by the denoiser
+    full = read(N); k = mask(cover, .10 * N / size); q = N // S; b = read(S); w = .10 * S / size; ks = mask(cover.reshape(S, q, S, q).max((1, 3)), w); fill = np.zeros_like(b); left = np.ones((S, S), f4)
     for s in (w * .5, w * 1.5, w * 5, min(w * 20, 160)): m = G(ks, s, mode='nearest'); g = np.stack([G(b[..., i] * ks, s, mode='nearest') for i in range(3)], -1) / (m[..., None] + 1e-6); t = left * np.clip(m * 12, 0, 1); fill += g * t[..., None]; left -= t
     fill += FOG * left[..., None]; fill = np.stack([np.asarray(Image.fromarray(fill[..., i].astype(f4)).resize((N, N), Image.BICUBIC)) for i in range(3)], -1); return full * k[..., None] + fill * (1 - k)[..., None]
 def render(size):

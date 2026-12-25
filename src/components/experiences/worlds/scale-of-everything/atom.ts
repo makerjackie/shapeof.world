@@ -60,7 +60,7 @@ void main() {
     const { x, f } = l, u = this.fill.u
     u.uReach.value.set(l.ax, l.ay); u.uTilt.value.set(...l.tilt); u.uBohr.value = f / BOHR; u.uFm.value = f / 1e-15; u.uX.value = x; u.uCell.value = 46 / l.side; u.uTime.value = l.calm ? 3 : l.time; u.uShow.value = show
     // It grows dim on the way in: the same few electrons, over an emptiness that only gets larger.
-    u.uCloud.value = 0.03 * smooth(-13.0, -12.0, x) + 0.17 * smooth(-12.3, -11.1, x) + 0.8 * smooth(-11.3, -9.8, x); u.uPeak.value = Math.max(this.lined((f / BOHR) * 0.13), 0.9); u.uWarm.value = smooth(-9.95, -9.35, x)
+    u.uCloud.value = 0.03 * smooth(-13.0, -12.0, x) + 0.17 * smooth(-12.3, -11.1, x) + 0.8 * smooth(-11.3, -9.8, x); u.uPeak.value = Math.max(this.lined((f / BOHR) * 0.13), 0.9); u.uWarm.value = smooth(-9.62, -9.28, x)
     u.uSpecks.value = hill(-13.7, -12.8, -9.9, -9.4, x); u.uStar.value = smooth(-13.45, -12.4, x) ** 2 * (1 - smooth(-10.5, -9.75, x)); u.uCore.value = 1 - smooth(-12.5, -12.15, x); this.fill.draw(this.gl)
   }
   dispose() { this.fill.dispose(); this.table.dispose() }
