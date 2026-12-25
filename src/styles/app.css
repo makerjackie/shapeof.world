@@ -700,10 +700,6 @@ html[lang^='zh'] .site-search-form input {
   .reveal-drawer { position: fixed; right: 10px; bottom: 10px; left: 10px; display: block; padding: 16px; }
 }
 
-@media (max-width: 430px) {
-  .site-header .wordmark > span { display: none; }
-}
-
 /* OneWorld iteration two: language, story and richer world stages */
 html[lang^='zh'] {
   --serif: 'Songti SC', 'STSong', 'Noto Serif CJK SC', 'Source Han Serif SC', serif;

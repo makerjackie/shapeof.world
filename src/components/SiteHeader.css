@@ -123,7 +123,6 @@
 .site-header .locale-menu-item { min-height: 44px; }
 .site-header .locale-menu-item:hover { background: rgba(255, 255, 255, 0.07); }
 @media (max-width: 600px) {
-  .site-header .wordmark > span { display: none; }
   .site-header .site-nav { gap: 4px; }
 }
 
@@ -184,13 +183,23 @@
 }
 .site-community-contact .wechat-id { color: #f4f0e8; }
 
-/* Phones: the mark and the music link are as easy to hit as the buttons beside them. */
+/* Phones: the name stays beside the mark, so the music link moves into the menu. */
+.site-header .site-navigation-links .site-navigation-music { display: none; }
 @media (max-width: 600px) {
   .site-header .wordmark {
-    justify-content: center;
-    min-width: 44px;
+    gap: 8px;
     min-height: 44px;
-    margin-left: -8px;
+    margin-left: -4px;
+    font-size: 17px;
+    white-space: nowrap;
   }
-  .site-header .site-nav > .site-header-music { padding-inline: 8px; }
+  .site-header .site-nav > .site-header-music { display: none; }
+  .site-header .site-navigation-links .site-navigation-music { display: flex; }
+}
+@media (max-width: 385px) {
+  .site-header .site-community-trigger { min-width: 44px; }
+  .site-header .site-community-trigger span { display: none; }
+}
+@media (max-width: 339px) {
+  .site-header .wordmark > span { display: none; }
 }

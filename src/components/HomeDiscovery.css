@@ -241,6 +241,7 @@ html[lang] .home-page .home-hero-copy h1 {
 }
 
 .home-page .home-hero-world p {
+  text-wrap: pretty;
   max-inline-size: 30em;
   margin: 18px 0 30px;
   color: var(--site-on-dark-muted);
