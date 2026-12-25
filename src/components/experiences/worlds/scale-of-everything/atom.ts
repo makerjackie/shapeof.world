@@ -27,7 +27,7 @@ float specks(vec2 s, float d, float much) {
   float a = atan(s.y, s.x) / 6.2831853 + .5, l = log(d + 1e-6) + uX * 2.3025851, want = log2(max(6.2831853 * d / uCell, 8.)), sum = 0.;
   for (int k = 0; k < 2; k++) {
     float level = floor(want) + float(k), n = exp2(level), share = k == 0 ? 1. - fract(want) : fract(want); vec2 u = vec2(a * n, l * n / 6.2831853), g = floor(u), f = u - g; g.x = mod(g.x, n); g += level * 7.;
-    float seed = hash(g), on = smoothstep(0., .10, much - seed) * (.55 + .45 * sin(uTime * (.5 + seed) + seed * 90.)); vec2 off = (f - .25 - .5 * vec2(hash(g + 5.3), hash(g + 11.7))) * 6.2831853 * d / n / uCell; sum += share * on * exp(-dot(off, off) * 120.);
+    float seed = hash(g), on = smoothstep(0., .10, much - seed) * (.55 + .45 * sin(uTime * (.5 + seed) + seed * 90.)); vec2 off = (f - .25 - .5 * vec2(hash(g + 5.3), hash(g + 11.7))) * 6.2831853 * d / n / uCell; sum += share * on * exp(-dot(off, off) * 150.);
   }
   return sum;
 }
@@ -40,7 +40,7 @@ void main() {
       float v = k / uPeak; v = v / (1. + .42 * v); float t = 1. - exp(-k * .72), near = exp(min(a.z, 0.) * .24); light = light * (1. - t * .55) + (mix(uCool[i], uHot[i], uWarm) * (.36 * v + .030 * sqrt(v)) + vec3(.45, .70, 1.) * v * v * .040) * near; }
     c += light * uCloud;
   }
-  if (uSpecks > 0.) c += (vec3(.10, .20, .50) + c * 2.6) * specks(s, d, clamp(dot(c, vec3(.5, .7, .5)) * .9, .07, .62)) * uSpecks;
+  if (uSpecks > 0.) c += (vec3(.045, .12, .36) + c * 2.2) * specks(s, d, clamp(dot(c, vec3(.5, .7, .5)) * .9, .11, .60)) * uSpecks;
   if (uCore > 0.) {
     vec2 p = s * uFm * .5; vec3 light = vec3(0.); float cover = 0.;
     for (int i = 0; i < 12; i++) {
@@ -58,10 +58,10 @@ void main() {
   private lined(b: number) { return column(Math.max(b, 1e-3)) / this.whole }
   draw(l: { x: number; f: number; ax: number; ay: number; side: number; tilt: readonly [number, number]; time: number; calm: boolean }, show: number) {
     const { x, f } = l, u = this.fill.u
-    u.uReach.value.set(l.ax, l.ay); u.uTilt.value.set(...l.tilt); u.uBohr.value = f / BOHR; u.uFm.value = f / 1e-15; u.uX.value = x; u.uCell.value = 46 / l.side; u.uTime.value = l.calm ? 3 : l.time; u.uShow.value = show
+    u.uReach.value.set(l.ax, l.ay); u.uTilt.value.set(...l.tilt); u.uBohr.value = f / BOHR; u.uFm.value = f / 1e-15; u.uX.value = x; u.uCell.value = 88 / l.side; u.uTime.value = l.calm ? 3 : l.time; u.uShow.value = show
     // It grows dim on the way in: the same few electrons, over an emptiness that only gets larger.
-    u.uCloud.value = 0.03 * smooth(-13.0, -12.0, x) + 0.17 * smooth(-12.3, -11.1, x) + 0.8 * smooth(-11.3, -9.8, x); u.uPeak.value = Math.max(this.lined((f / BOHR) * 0.13), 0.9); u.uWarm.value = smooth(-9.62, -9.28, x)
-    u.uSpecks.value = hill(-13.7, -12.8, -9.9, -9.4, x); u.uStar.value = smooth(-13.45, -12.4, x) ** 2 * (1 - smooth(-10.5, -9.75, x)); u.uCore.value = 1 - smooth(-12.5, -12.15, x); this.fill.draw(this.gl)
+    u.uCloud.value = 0.03 * smooth(-13.0, -12.0, x) + 0.17 * smooth(-12.3, -11.1, x) + 0.8 * smooth(-11.3, -9.8, x); u.uPeak.value = Math.max(this.lined((f / BOHR) * 0.13), 0.9); u.uWarm.value = smooth(-9.58, -9.24, x)
+    u.uSpecks.value = hill(-13.9, -13.0, -10.0, -9.5, x); u.uStar.value = smooth(-13.45, -12.4, x) ** 2 * (1 - smooth(-10.5, -9.75, x)); u.uCore.value = 1 - smooth(-12.5, -12.15, x); this.fill.draw(this.gl)
   }
   dispose() { this.fill.dispose(); this.table.dispose() }
 }

@@ -117,9 +117,9 @@ export class Theatre {
     if (x > -3.2 && x < 7.7) draw(['ground', 'lake'])
     if (x > 5.9) space.earth(look, dt, true)
     if (x > -4.75 && x < -0.9) { const cut = 1 - smooth(-4.62, -4.10, x); if (cut > 0) draw(['cells']); if (cut < 1) draw(['skin'], 1, one, cut > 0 ? cut : -1, [17e-6, -1.6e-6, 0.55e-6], [0.30, 0.52, 0.16]) } else if (x < -4.6 && x > -7) draw(['cells'])
-    if (x < -4.6 && x > -9.8) { const dim = 0.12 + 0.88 * smooth(-9.74, -9.22, x); draw(['chroma'], 1, () => dim) }
+    if (x < -4.6 && x > -9.95) { const dim = 0.10 + 0.90 * smooth(-9.86, -9.20, x); draw(['chroma'], 1, () => dim) }
     // The skin of an atom is only where its cloud gets thick. Closer, one sees into it.
-    if (x < -9.2) this.atom.draw({ ...look, side }, 1 - smooth(-9.78, -9.24, x))
+    if (x < -9.2) this.atom.draw({ ...look, side }, 1 - smooth(-9.93, -9.22, x))
     // The frames, each ten times the one inside it.
     const n0 = Math.floor(x), frames: { x: number; y: number; text: string; on: number }[] = []
     for (let i = 0; i < 4; i++) { const n = n0 - 1 + i, s = 10 ** (n - x), on = n < LOW || n > HIGH || now.plain ? 0 : smooth(0.05, 0.22, s) * (1 - smooth(1.02, 1.9, s)); stage.frames[i].set((s * side * px) / 2, on * 0.24); if (on > 0.05 && s > 0.09 && s < 0.985) frames.push({ x: width / 2 + (s * side) / 2, y: height / 2 + (s * side) / 2, text: raised(n), on: on * smooth(0.09, 0.2, s) * (1 - smooth(0.93, 0.985, s)) }) }
