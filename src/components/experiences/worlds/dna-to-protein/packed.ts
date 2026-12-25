@@ -16,6 +16,20 @@ const PITCH = 270, ROWS = [3, 4, 4, 3], APART = 5.3
 /** How far the slab reaches that is filled with molecules. */
 const WIDE = 215, HIGH = 150
 const rolls = (seed: number) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296 }
+/** Pushes whatever is closer than `least` apart, a few times over, so that a random crowd stands side by side without overlapping. */
+function spread(list: number[][], least: number) {
+  for (let round = 0; round < 9; round++) {
+    const boxes = new Map<number, number[]>(), key = (x: number, y: number, z: number) => (Math.floor(x / least) + 200) * 160000 + (Math.floor(y / least) + 200) * 400 + Math.floor(z / least) + 200
+    list.forEach((p, i) => { const k = key(p[0], p[1], p[2]), b = boxes.get(k); if (b) b.push(i); else boxes.set(k, [i]) })
+    list.forEach((p, i) => {
+      for (let x = -1; x <= 1; x++) for (let y = -1; y <= 1; y++) for (let z = -1; z <= 1; z++) for (const j of boxes.get(key(p[0] + x * least, p[1] + y * least, p[2] + z * least)) ?? []) {
+        if (j <= i) continue; const q = list[j], dx = q[0] - p[0], dy = q[1] - p[1], dz = q[2] - p[2], l = Math.hypot(dx, dy, dz) || 0.01; if (l >= least) continue
+        const k = (least - l) / l * 0.45; p[0] -= dx * k; p[1] -= dy * k; p[2] -= dz * k; q[0] += dx * k; q[1] += dy * k; q[2] += dz * k
+      }
+      p[2] = Math.min(3, Math.max(-44, p[2]))
+    })
+  }
+}
 /** The way all fibres here run. */
 export const SLANT = 0.32
 
@@ -51,20 +65,21 @@ export class Packed {
       seats.push(at.x, at.y, at.z, order); turns.push(turn.x, turn.y, turn.z, turn.w)
     }
     // Drifting, they fill the same slab about as tightly as in a red cell.
-    const count = seats.length / 4, gap = Math.cbrt(wide * 2 * high * 2 * 44 / count), list: number[][] = []; for (let x = -wide; x < wide; x += gap) for (let y = -high; y < high; y += gap) for (let z = -42; z < 2; z += gap) list.push([x + random() * gap * 0.3, y + random() * gap * 0.3, z + random() * gap * 0.3])
+    const count = seats.length / 4, gap = Math.cbrt(wide * 2 * high * 2 * 44 / count), list: number[][] = []; for (let x = -wide; x < wide; x += gap) for (let y = -high; y < high; y += gap) for (let z = -42; z < 2; z += gap) list.push([x + random() * gap, y + random() * gap, z + random() * gap])
+    spread(list, 5.7)
     // The nearest home for every seat, roughly: both sorted along the same line through the slab.
     const key = (x: number, y: number) => Math.floor((x + wide) / 26) * 1000 + y, order = Array.from({ length: count }, (_, i) => i).sort((a, b) => key(seats[a * 4], seats[a * 4 + 1]) - key(seats[b * 4], seats[b * 4 + 1])); list.sort((a, b) => key(a[0], a[1]) - key(b[0], b[1]))
     const near: number[] = [], away: number[] = [], room = (h: number[]) => Math.hypot(h[0], h[1], h[2] * 1.1) < 5.6; order.forEach((i, k) => { const h = list[Math.min(list.length - 1, Math.floor(k * list.length / count))]; homes[i * 4] = h[0]; homes[i * 4 + 1] = h[1]; homes[i * 4 + 2] = room(h) ? h[2] - 9 : h[2]; homes[i * 4 + 3] = random() * 900; ((Math.hypot(seats[i * 4], seats[i * 4 + 1]) < (small ? 26 : 42) && seats[i * 4 + 2] > -20) || (Math.hypot(h[0], h[1]) < (small ? 14 : 26) && h[2] > -24) ? near : away).push(i) })
     const place = /* glsl */`float s = iHome.w, on = uHook * (1.15) - iSeat.w; on = clamp(on / .1, 0., 1.); on = on * on * (3. - 2. * on);
       vec3 u = vec3(hash1(s), hash1(s + 1.3), hash1(s + 2.7)); vec4 q = vec4(sqrt(1. - u.x) * sin(6.2832 * u.y), sqrt(1. - u.x) * cos(6.2832 * u.y), sqrt(u.x) * sin(6.2832 * u.z), sqrt(u.x) * cos(6.2832 * u.z)); float a = uTime * (.1 + .25 * hash1(s + 5.)); vec3 w = normalize(vec3(hash1(s + 3.), hash1(s + 4.), hash1(s + 6.)) - .5) * sin(a); float c = cos(a); q = vec4(w * q.w + q.xyz * c + cross(w, q.xyz), c * q.w - dot(w, q.xyz));
       q = dot(q, iTurn) < 0. ? -q : q; q = normalize(mix(q, iTurn, on)); vec3 home = iHome.xyz + vec3(sin(uTime * (.5 + hash1(s)) + s), sin(uTime * (.4 + hash1(s + 1.)) + s * 2.), sin(uTime * (.45 + hash1(s + 2.)) + s * 3.)) * .7;
-      float size = smoothstep(0., .22, uFill * 1.25 - clamp(length(iHome.xy) / 220., 0., 1.)); vec3 p = mix(home, iSeat.xyz, on); at = p + spin(q, at) * size; out_ = spin(q, out_); if (size < .02) at = vec3(0., 0., -900.); vHue = vec4(s, hash1(s + 9.), 0., 0.); vId = 9000. + mod(floor(s * 7.), 2000.) * 6. + mod(vMore, 6.);`
+      float size = smoothstep(0., .07, uFill * 1.1 - .55 * hash1(s + 11.) - .45 * clamp(length(iHome.xy) / 220., 0., 1.)); vec3 p = mix(home, iSeat.xyz, on); at = p + spin(q, at) * size; out_ = spin(q, out_); if (size < .02) at = vec3(0., 0., -900.); vHue = vec4(s, hash1(s + 9.), 0., 0.); vId = 9000. + mod(floor(s * 7.), 2000.) * 6. + mod(vMore, 6.);`
     const some = async (which: number[], look: { step: number; blur: number; level: number }, spot: number) => {
       const shape = await growth.grow({ url, group: 'half', whole: true, copies: two, look }); if (this.gone) return
       const g = new T.InstancedBufferGeometry(); g.index = shape.index; for (const k of Object.keys(shape.attributes)) g.setAttribute(k, shape.getAttribute(k)); const pick = (from: number[]) => new T.InstancedBufferAttribute(new Float32Array(which.flatMap(i => from.slice(i * 4, i * 4 + 4))), 4); g.setAttribute('iHome', pick(homes)); g.setAttribute('iSeat', pick(seats)); g.setAttribute('iTurn', pick(turns)); g.instanceCount = which.length
       const m = pigment({ uniforms: { ...U, uWide: { value: spot } }, attrs: 'in vec4 iHome, iSeat, iTurn;', head: `${head} uniform float uFill, uHook;`, place, dye }), mesh = new T.Mesh(g, m); mesh.frustumCulled = false; this.group.add(mesh); this.crowd.push(mesh); this.bin.push(g, m)
     }
-    await some(near, small ? { step: 0.6, blur: 0.42, level: 3 } : { step: 0.36, blur: 0.27, level: 1.9 }, 0.8); await some(away, small ? { step: 1.35, blur: 0.8, level: 7.5 } : { step: 1.15, blur: 0.68, level: 6 }, 1.1); this.ready = true
+    await some(near, small ? { step: 0.46, blur: 0.32, level: 2.3 } : { step: 0.36, blur: 0.27, level: 1.9 }, 0.8); await some(away, small ? { step: 1.35, blur: 0.8, level: 7.5 } : { step: 1.15, blur: 0.68, level: 6 }, 1.1); this.ready = true
   }
   /** `from` is where the chain hangs above the ribosome, seen from here. */
   step(dt: number, time: number, from: T.Vector3, still: boolean) {

@@ -27,3 +27,9 @@ export const inside = {
   some: { title: '粘的和不粘的，混在一起', text: '黄色是变了的那一颗。身边多半是不粘的，长纤维连不起来。' },
   fibre: { title: '十四股，拧成一根', text: '黄色就是变了的那一颗，正好卡进邻居身上的一个小坑。一个搭一个，越接越长，顶住细胞的皮，细胞只好跟着变形。' },
 } satisfies Record<string, Say>
+/** Said on the way from the ribosome to the blood. */
+export const legs: Say[] = [
+  { title: '自己折成一团', text: '接完就松手。没有谁来捏，长链自己折成了形。' },
+  { title: '四条凑成一个', text: '两条这样的 β 链，加上两条 α 链，就是一个血红蛋白。' },
+  { title: '装进红细胞', text: '一个红细胞里，约有两亿七千万个，挤得满满的。' },
+]

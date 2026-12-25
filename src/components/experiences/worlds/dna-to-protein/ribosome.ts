@@ -38,7 +38,7 @@ export class Ribosome {
   readonly heap = new T.Vector3(0, 12, 1); folded = 0; /** Turn of the fold, shared with the skin that takes over from the beads. */ readonly lay = new T.Quaternion(); /** 1 hides the beads. */ skinned = 0
   private bin: { dispose(): void }[] = []; private body = new T.Mesh(); private head = new T.Mesh(); private large = new T.Mesh(); private bodies: T.Mesh[] = []; private heads: T.Mesh[] = []
   private trnas: T.Mesh[] = []; private carrier = new T.Mesh(); private pusher = new T.Mesh(); private seats!: Record<Seat, Spot>; private halves!: Record<string, { body: Spot; head: Spot }>; private tapes!: Record<'pre' | 'hybrid' | 'post' | 'new', Spot[]>
-  private tip = new T.Vector3(); private home!: Way; private beads!: Many; private native: T.Vector3[] = []; private chain: T.Vector3[] = []; private others: T.Mesh[] = []; private carried = new Spot(); private pushed = new Spot(); private gone = false
+  private tip = new T.Vector3(); private home!: Way; private beads!: Many; private native: T.Vector3[] = []; private chain: T.Vector3[] = []; /** The other ribosomes on the same message. */ readonly others: T.Mesh[] = []; private carried = new Spot(); private pushed = new Spot(); private gone = false
   constructor(private growth: Growth, files: { ribosome: string; nucleus: string; blood: string }, private small: boolean) { this.tape = new Letters(growth, files.nucleus, 420, small); this.group.add(this.tape.group); void this.build(files).catch(e => console.error(e)) }
 
   private async build(files: { ribosome: string; blood: string }) {

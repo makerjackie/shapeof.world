@@ -15,11 +15,11 @@ import { SLOWED } from './blood'
 import { EXONS, GENE } from './chromosome'
 import { after, BUILD_RATE, changed, LETTERS, letterAt, LONG, message, names, OPEN, outcome, read, START, THE_ONE, wordAt, WRITE_RATE, type Letter } from './gene'
 import { COPY, modes, SLOW, Theatre, type Live, type ModeId } from './theatre'
-import { blood, inside, outcomes } from './words'
+import { blood, inside, legs, outcomes } from './words'
 import './styles/dna-to-protein.css'
 
-type Seen = { made: number; done: boolean; halted: boolean; wrote: number; turned: number; jammed: number; ill: number }
-const blank: Seen = { made: 1, done: false, halted: false, wrote: 0, turned: 0, jammed: 0, ill: 0 }
+type Seen = { made: number; done: boolean; halted: boolean; wrote: number; turned: number; /** Which part of the road to the blood is passing by; 0 anywhere else. */ leg: number }
+const blank: Seen = { made: 1, done: false, halted: false, wrote: 0, turned: 0, leg: 0 }
 const HERE = START + THE_ONE + 1, spots = Array.from({ length: OPEN }, (_, i) => i)
 
 export function DnaToProtein({ controls }: { controls: ExperienceControls }) {
@@ -39,7 +39,7 @@ export function DnaToProtein({ controls }: { controls: ExperienceControls }) {
   const tick = useCallback((dt: number) => {
     told.current += dt; if (told.current < 0.12) return
     told.current = 0; const t = theatre.current; if (!t) return; const { ribosome: r, nucleus: n, blood: b } = t
-    look(old => { const next: Seen = { made: Math.floor(r.made + 1e-6), done: r.freed >= 0, halted: r.halted, wrote: Math.max(0, Math.floor(n.wrote)), turned: Math.round((b?.turned ?? 0) * 100), jammed: b?.jammed ?? 0, ill: Math.round((b?.infected ?? 0) * 100) }; return (Object.keys(next) as (keyof Seen)[]).every(k => next[k] === old[k]) ? old : next })
+    look(old => { const next: Seen = { made: Math.floor(r.made + 1e-6), done: r.freed >= 0, halted: r.halted, wrote: Math.max(0, Math.floor(n.wrote)), turned: Math.round((b?.turned ?? 0) * 100), leg: t.travelling && t.u > 3.03 && t.u < 3.78 ? t.u < 3.29 ? 1 : t.u < 3.45 ? 2 : t.u < 3.61 ? 3 : 4 : 0 }; return (Object.keys(next) as (keyof Seen)[]).every(k => next[k] === old[k]) ? old : next })
   }, [])
   useEffect(() => {
     let t: Theatre
@@ -106,7 +106,7 @@ export function DnaToProtein({ controls }: { controls: ExperienceControls }) {
     )
   }
 
-  function put(at: number) { const to = after(letterAt(at, ui.change)); setTried(true); set({ change: to === message[START + at] ? null : { at, letter: to }, run: true }); theatre.current?.ribosome.jump(Math.max(1, Math.floor(at / 3))) }
+  function put(at: number) { const to = after(letterAt(at, ui.change)); setTried(true); set({ change: to === message[START + at] ? null : { at, letter: to }, run: true }); theatre.current?.rewind(Math.max(1, Math.floor(at / 3))) }
   function changeView() {
     const c = ui.change, what = outcome(c), n = first(), was = read(wordAt(n)), word = changed(n, c), now = read(word), say = outcomes[what]
     const fill = (s: string) => tx(s).replace('{word}', word).replace('{was}', tx(names[was])).replace('{now}', tx(names[now])).replace('{n}', String(n - 1)).replace('{got}', String(n - 1))
@@ -114,7 +114,7 @@ export function DnaToProtein({ controls }: { controls: ExperienceControls }) {
       <>
         <WorldTitle title={fill(say.title)} text={fill(say.text)}>
           {what === 'sickle' && <Action primary icon={Drop} onClick={() => { set({ copies: 2, oxygen: 0.3, malaria: false }); enter('blood') }}>{tx('到血里看看')}</Action>}
-          {what !== 'none' && <Action icon={ArrowCounterClockwise} onClick={() => { set({ change: null }); theatre.current?.ribosome.jump(n - 1 || 1) }}>{tx('改回去')}</Action>}
+          {what !== 'none' && <Action icon={ArrowCounterClockwise} onClick={() => { set({ change: null }); theatre.current?.rewind(n - 1 || 1) }}>{tx('改回去')}</Action>}
         </WorldTitle>
         <div className="dp-gene wk-glass" role="group" aria-label={tx('基因开头的字母')} data-experience-overlay="true">
           {Array.from({ length: OPEN / 3 }, (_, w) => { const now = changed(w + 1, c), amino = read(now), mine = c && Math.floor(c.at / 3) === w; return (
@@ -130,17 +130,18 @@ export function DnaToProtein({ controls }: { controls: ExperienceControls }) {
 
   function bloodView() {
     const { copies, oxygen, malaria } = ui, low = oxygen < 0.7
-    const say = ui.inside ? (copies === 2 && low ? inside.fibre : copies ? { ...inside.some, ...(copies === 2 ? { title: '装着氧，就搭不上', text: '黄色是变了的那一颗。血红蛋白带着氧的时候，邻居身上那个小坑是合着的。' } : {}) } : inside.loose) : malaria ? [blood.ill0, blood.ill1, blood.ill2][copies] : copies === 0 ? blood.round : copies === 1 ? blood.one : low ? blood.two : blood.rich
+    const passing = live.current.mode === 'blood' ? seen.leg === 4 ? copies === 2 && low ? inside.fibre : undefined : legs[seen.leg - 1] : undefined
+    const say = passing ?? (ui.inside ? (copies === 2 && low ? inside.fibre : copies ? { ...inside.some, ...(copies === 2 ? { title: '装着氧，就搭不上', text: '黄色是变了的那一颗。血红蛋白带着氧的时候，邻居身上那个小坑是合着的。' } : {}) } : inside.loose) : malaria ? [blood.ill0, blood.ill1, blood.ill2][copies] : copies === 0 ? blood.round : copies === 1 ? blood.one : low ? blood.two : blood.rich)
     return (
       <>
         <WorldTitle title={tx(say.title)} text={tx(say.text)}>
-          {!ui.inside && !malaria && copies === 2 && <Action primary icon={ArrowRight} onClick={() => set({ copies: 1, malaria: true })}>{tx('那它为什么没消失？')}</Action>}
+          {!passing && !ui.inside && !malaria && copies === 2 && <Action primary icon={ArrowRight} onClick={() => set({ copies: 1, malaria: true })}>{tx('那它为什么没消失？')}</Action>}
           {ui.inside && <Action primary icon={MagnifyingGlassMinus} onClick={() => place('blood')}>{tx('退回血管')}</Action>}
         </WorldTitle>
-        {!ui.inside && <Readout className="dp-count" rows={[malaria ? [tx('住进了疟原虫'), `${seen.ill}%`] : [tx('变成镰刀的'), `${seen.turned}%`], [tx('快慢'), tx('慢了 {n} 倍').replace('{n}', String(SLOWED))]]} />}
-        <Tabs label={tx('两份基因')} value={String(copies)} onChange={k => set({ copies: Number(k) as 0 | 1 | 2 })} tabs={[{ id: '0', label: tx('都没变') }, { id: '1', label: tx('变了一份') }, { id: '2', label: tx('两份都变') }]} />
+        {!passing && !ui.inside && <Readout className="dp-count" rows={[!malaria && [tx('变成镰刀的'), `${seen.turned}%`], [tx('快慢'), tx('慢了 {n} 倍').replace('{n}', String(SLOWED))]]} />}
+        {!passing && <><Tabs label={tx('两份基因')} value={String(copies)} onChange={k => set({ copies: Number(k) as 0 | 1 | 2 })} tabs={[{ id: '0', label: tx('都没变') }, { id: '1', label: tx('变了一份') }, { id: '2', label: tx('两份都变') }]} />
         {!malaria && <Transport label={tx('血里的氧气')} value={oxygen} min={0} max={1} step={0.01} onChange={v => set({ oxygen: v })} start={tx('氧气少')} end={tx('氧气多')} />}
-        <Tools>{!ui.inside && <Tool icon={MagnifyingGlassPlus} label={tx('钻进红细胞')} onClick={() => { set({ malaria: false }); place('inside') }} />}{!ui.inside && <Tool icon={Virus} label={tx(malaria ? '拿走疟原虫' : '放进疟原虫')} pressed={malaria} onClick={() => set({ malaria: !malaria })} />}</Tools>
+        <Tools>{!ui.inside && <Tool icon={MagnifyingGlassPlus} label={tx('钻进红细胞')} onClick={() => { set({ malaria: false }); place('inside') }} />}{!ui.inside && <Tool icon={Virus} label={tx(malaria ? '拿走疟原虫' : '放进疟原虫')} pressed={malaria} onClick={() => set({ malaria: !malaria })} />}</Tools></>}
       </>
     )
   }
