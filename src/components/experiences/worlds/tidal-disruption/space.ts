@@ -27,14 +27,23 @@ vec3 surface(vec3 n, float z, float r) {
   vec3 w = vec3(fb3(p + drift), fb3(p.zxy + 31. - drift), fb3(p.yzx + 79. + drift.yzx)) - .5; float c = fb3(p * 1.8 + w * 3.1 + drift), f = fb(p * 7.2 + 8. * w + 3. * c + drift * 1.84), cell = fb(m * 118. + w * 24. + t * .07);
   // Towards the hole the gas already streams.
   float mu = dot(n, uLean), pulled = smoothstep(.30, .97, mu) * uSpill; if (pulled > 0.) { vec3 e = normalize(n - uLean * mu + 1e-4); float x = acos(clamp(mu, -1., 1.)); vec3 k = e * 7. + uLean * (x * 2.2 + t * .9) + w * 1.1; f = mix(f, fb(k) * .55 + fb(k * vec3(3.1) + 9.) * .45, pulled * .8); cell = mix(cell, fb(e * 34. + uLean * (x * 5. + t * 1.9)), pulled); }
-  float spots = smoothstep(.63, .80, c) * smoothstep(.47, .70, f), heat = .50 + 1.28 * (f - .5) + .62 * (cell - .5) + .78 * (c - .5) - .62 * spots; heat += .34 * z - .30 + pulled * .10 + (r - 1.) * .05 + uBare;
-  return fire(clamp(heat, .02, 1.)) * vec3(.92, .80, .70) * (.30 + .60 * z);
+  float spots = smoothstep(.63, .80, c) * smoothstep(.47, .70, f), heat = .50 + 1.28 * (f - .5) + .62 * (cell - .5) + .78 * (c - .5) - .62 * spots; heat += .24 * z - .19 + pulled * .10 + (r - 1.) * .05 + uBare;
+  return fire(clamp(heat, .02, 1.)) * vec3(.92, .80, .70) * (.46 + .44 * z) + vec3(1., .30, .05) * pow(1. - z, 4.) * .9;
+}
+/** How far above the star's edge a ray passes, as a share of its radius there: the least along its way. */
+float above(vec3 from, vec3 d, float b, float most, out vec3 where_) {
+  float t = clamp(b, 0., most); where_ = from + d * t; float l = length(where_), low = l / rim(where_ / max(l, 1e-4)).x; if (l > uTop * 3.7) return 9.;
+  float gap = uTop * .24, k = 0., before = 0., after = 0.; float list[9];
+  for (int i = 0; i < 9; i++) { vec3 q = from + d * clamp(b + (float(i) - 4.) * gap, 0., most); float r = length(q); list[i] = r / rim(q / max(r, 1e-4)).x; }
+  int at = 4; low = list[4]; for (int i = 0; i < 9; i++) if (list[i] < low) { low = list[i]; at = i; }
+  if (at > 0 && at < 8) { before = list[at - 1]; after = list[at + 1]; float bend = before + after - 2. * low; if (bend > 1e-4) { k = .5 * (before - after) / bend; low -= .25 * (before - after) * k; } }
+  where_ = from + d * clamp(b + (float(at) - 4. + k) * gap, 0., most); return low - 1.;
 }
 /** Looks for the star along a ray. Returns the distance, or −1; over_ is how far above its edge the ray passes, as a share of its radius. */
 float star(vec3 from, vec3 d, float most, out vec3 at, out float over_, out vec3 where_) {
-  float b = -dot(from, d), t = clamp(b, 0., most); where_ = from + d * t; float l = length(where_); over_ = l / rim(where_ / l).x - 1.; at = where_;
-  float disc = b * b - dot(from, from) + uTop * uTop; if (disc < 0.) return -1.; disc = sqrt(disc); float end = min(b + disc, most); t = max(b - disc, 0.);
-  for (int i = 0; i < 44 && t < end; i++) { at = from + d * t; l = length(at); float gap = l - rim(at / l).x; if (gap < .0012) return t; t += max(gap * .62, .0025); }
+  float b = -dot(from, d); over_ = above(from, d, b, most, where_); at = where_;
+  float disc = b * b - dot(from, from) + uTop * uTop; if (disc < 0.) return -1.; disc = sqrt(disc); float end = min(b + disc, most), t = max(b - disc, 0.);
+  for (int i = 0; i < 44 && t < end; i++) { at = from + d * t; float l = length(at), gap = l - rim(at / l).x; if (gap < .0012) return t; t += max(gap * .5, .0025); }
   return -1.;
 }
 vec3 lit(vec3 at, vec3 d) { float r = length(at); vec3 n = at / r; vec2 e = rim(n); float mu = clamp(dot(n, uLean), -1., 1.), s = sqrt(max(1e-4, 1. - mu * mu)); vec3 turn = (n * mu - uLean) / s, N = normalize(n - turn * e.y / max(r, .05)); return surface(n, clamp(-dot(N, d), 0., 1.), r); }

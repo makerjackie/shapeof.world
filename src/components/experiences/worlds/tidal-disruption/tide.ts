@@ -18,6 +18,8 @@ export type Env = {
   axis: V3; spin: number
   /** How strongly the star's mass is gathered at its centre. */
   core: number
+  /** True for a star that flies past by itself: then the frame keeps falling along the star's old way, star or no star. */
+  free?: boolean
 }
 
 /** Share of the star's mass inside x radii, for a density that falls exponentially. With core 10.7 half of it lies inside a quarter of the radius, as in the Sun. */
@@ -27,10 +29,11 @@ export const len = (a: ArrayLike<number>) => Math.hypot(a[0], a[1], a[2])
 const SOFT = 0.45, mix = (a: number, b: number, t: number) => a + (b - a) * t
 /** The frame falls with the star only as long as there is a star. */
 const falls = (mass: number) => { const t = Math.min(1, Math.max(0, (mass - 0.05) / 0.85)); return t * t * (3 - 2 * t) }
+const near0 = (d: number, rs: number) => Math.max(d - rs, SOFT * rs)
 /** The pull at p, for something that rested at r0 inside the star; written into `out`. */
 export function pullAt(out: V3, p: ArrayLike<number>, v: ArrayLike<number>, r0: number, e: Env) {
   const r = Math.max(1e-3, len(p)), own = ((e.mass * inside(r, e.core)) / (r * r + 1e-3)) * (1 - Math.min(r0 / r, 2.4)), [hx, hy, hz] = e.hole, d = Math.max(0.9, len(e.hole))
-  const qx = p[0] - hx, qy = p[1] - hy, qz = p[2] - hz, s = Math.max(1e-3, Math.hypot(qx, qy, qz)), near = Math.max(s - e.rs, SOFT * e.rs), g = e.pull / (near * near * s), fall = (e.pull / (d * d * d)) * falls(e.mass)
+  const qx = p[0] - hx, qy = p[1] - hy, qz = p[2] - hz, s = Math.max(1e-3, Math.hypot(qx, qy, qz)), near = Math.max(s - e.rs, SOFT * e.rs), g = e.pull / (near * near * s), fall = (e.pull / (near0(d, e.rs) ** 2 * d)) * (e.free ? 1 : falls(e.mass))
   const [nx, ny, nz] = e.axis, w = e.spin * Math.exp(-r * r * 0.12), along = (p[0] * nx + p[1] * ny + p[2] * nz)
   out[0] = (-p[0] / r) * own - qx * g - hx * fall + w * w * (p[0] - nx * along) - 2 * w * (ny * v[2] - nz * v[1])
   out[1] = (-p[1] / r) * own - qy * g - hy * fall + w * w * (p[1] - ny * along) - 2 * w * (nz * v[0] - nx * v[2])
@@ -38,12 +41,12 @@ export function pullAt(out: V3, p: ArrayLike<number>, v: ArrayLike<number>, r0: 
 }
 
 export const tideGlsl = /* glsl */`
-uniform vec3 uHole, uAxis; uniform float uPull, uRs, uMass, uBody, uSpin, uCore;
+uniform vec3 uHole, uAxis; uniform float uPull, uRs, uMass, uBody, uSpin, uCore, uFree;
 float inside(float x) { float k = uCore * x; return 1. - (1. + k + k * k * .5) * exp(-k); }
 vec3 pullAt(vec3 p, vec3 v, float r0) {
   float r = max(length(p), 1e-3), own = uMass * inside(r) / (r * r + 1e-3) * (1. - min(r0 / r, 2.4)), d = max(.9, length(uHole));
   vec3 q = p - uHole; float s = max(length(q), 1e-3), near = max(s - uRs, ${SOFT} * uRs), w = uSpin * exp(-r * r * .12);
-  return -p / r * own - q * (uPull / (near * near * s)) - uHole * (uPull / (d * d * d) * smoothstep(.05, .9, uMass)) + w * w * (p - uAxis * dot(p, uAxis)) - 2. * w * cross(uAxis, v);
+  return -p / r * own - q * (uPull / (near * near * s)) - uHole * (uPull / (pow(max(d - uRs, ${SOFT} * uRs), 2.) * d) * max(uFree, smoothstep(.05, .9, uMass))) + w * w * (p - uAxis * dot(p, uAxis)) - 2. * w * cross(uAxis, v);
 }
 `
 
@@ -82,23 +85,25 @@ export class Tracers {
 }
 
 export const ANGLES = 96
+const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v)), smooth = (v: number) => { const t = clamp(v); return t * t * (3 - 2 * t) }
 /**
  * The outline of the star that is left. Entry i is its radius at angle π·i/(ANGLES−1) from the direction of the hole.
  * The surface rises where the hole's pull lowers the ground under it: the first-order tide of a star whose mass sits
- * at its centre. When the near side can no longer be held it grows a tongue. Returns how much spills, 0 to 1.
+ * at its centre. When the near side can no longer be held, the round shape runs out into a drop, and a star that has
+ * lost much of itself is drawn out into a strip. The drop is the curve x = cos θ, y = sin θ · sinᵐ(θ/2): a circle for
+ * m = 0, always round but for its tip. Returns how much spills, 0 to 1.
  */
 export function outline(out: Float32Array, e: Env): number {
-  const R = Math.max(0.02, e.body), m = Math.max(0.05, e.mass), D = Math.max(2.08, len(e.hole) / R), far = len(e.hole), M = (e.pull / m) , w = (e.spin * e.spin * R ** 3) / m
-  const over = (side: number) => M * (1 / (D - side) ** 2 - 1 / D ** 2) * side + w - 1, spill = Math.min(1, Math.max(0, (over(1) + 0.35) * 0.9)), back = Math.min(1, Math.max(0, (over(-1) + 0.45) * 0.8))
-  const long = 0.5 * (1 - m), tide = (c: number) => { const x = M * (1 / Math.sqrt(1 + D * D - 2 * D * c) - 1 / D - c / (D * D)) + (w / 2) * (0.5 * c * c - 1 / 6); return (x > 0 ? x / (1 + 1.1 * x) : Math.max(x, -0.6) / (1 - 0.9 * x)) + long * (c * c - 0.4) }
-  // A spilling star runs out into a point that never reaches into the hole: a cone that touches the round part.
-  const tip = Math.min(R * (1 + tide(1) + 0.55 * spill * spill), Math.max(0.22 * R, far - 3.2 * e.rs)), side = R * (1 + tide(0.3) * 0.5), slope = Math.min(1.08, Math.asin(Math.min(1, side / tip)) * 0.94), k = Math.min(1, Math.max(0, (spill - 0.12) / 0.5)), pointed = k * k * (3 - 2 * k)
-  for (let i = 0; i < ANGLES; i++) {
-    const a = (Math.PI * i) / (ANGLES - 1), c = Math.cos(a), round = R * (1 + tide(c) + 0.16 * back * Math.exp(-(Math.PI - a) / 0.2)); let r = round
-    if (pointed > 0 && a + slope < 2.9) { const body = R * (1 + (c > 0 ? tide(0.3) * 0.5 * c + Math.min(0, tide(c)) * (1 - c) : tide(c)) ), cone = (tip * Math.sin(slope)) / Math.sin(a + slope), touch = tip > side ? Math.acos(side / tip) : 9, sharp = a < touch && tip > side ? cone : Math.min(body, cone); r = c > 0 ? mix(round, sharp, pointed) : round }
-    out[i] = r
-  }
-  for (let pass = 0; pass < 60; pass++) { let before = out[1]; for (let i = 0; i < ANGLES; i++) { const now = out[i], next = i < ANGLES - 1 ? out[i + 1] : now; const soft = Math.min(1, Math.max(0, (i - 1) / 9)); out[i] = mix(now, (before + 2 * now + next) / 4, soft); before = now } }
+  const R = Math.max(0.02, e.body), m = Math.max(0.05, e.mass), far = len(e.hole), D = Math.max(2.08, far / R), M = e.pull / m, w = (e.spin * e.spin * R ** 3) / m
+  const over = (side: number) => M * (1 / (D - side) ** 2 - 1 / D ** 2) * side + w - 1, spill = clamp((over(1) + 0.35) * 0.9), alike = clamp((D - 5) / 14)
+  const tide = (c: number) => { const x = M * (1 / Math.sqrt(1 + D * D - 2 * D * c) - 1 / D - c / (D * D)) + (w / 2) * (0.5 * c * c - 1 / 6); return x > 0 ? x / (1 + 1.1 * x) : Math.max(x, -0.6) / (1 - 0.9 * x) }
+  const drawnOut = smooth((1 - e.mass) / 0.75), long = 1 + 1.5 * drawnOut, thin = 1 / Math.sqrt(1 + 0.9 * drawnOut), room = Math.max(0.2 * R, far - 2.4 * e.rs)
+  const top = R * (1 + tide(1) + 0.5 * spill * spill) * long, tip = room - Math.log1p(Math.exp((room - top) * 9)) / 9, back = R * (1 + mix(tide(-1), tide(1) + 0.3 * spill, alike)) * (1 + 0.9 * drawnOut), wide = R * (1 + tide(0) * 0.8) * thin, drop = 1.15 * smooth((spill - 0.05) / 0.9) * (1 - alike)
+  // The curve, laid out finely, then read off at even angles as seen from the centre.
+  const half = (Math.max(tip, 0.15 * R) + back) / 2, mid = Math.max(tip, 0.15 * R) - half, fat = -drop / (2 + drop), most = Math.sqrt(1 - fat * fat) * ((1 - fat) / 2) ** (drop / 2), both = 0.55 * alike * spill
+  let j = 0, a0 = 0, r0 = mid + half; const N = 240, point = (k: number) => { const q = (Math.PI * k) / N, x = mid + half * Math.cos(q), y = (wide * Math.sin(q) * Math.sin(q / 2) ** drop * Math.sin(q) ** both) / most; return [Math.atan2(y, x), Math.hypot(x, y)] }
+  let [a1, r1] = point(++j)
+  for (let i = 0; i < ANGLES; i++) { const a = (Math.PI * i) / (ANGLES - 1); while (a1 < a && j < N) { a0 = a1; r0 = r1; [a1, r1] = point(++j) } out[i] = mix(r0, r1, clamp((a - a0) / Math.max(1e-6, a1 - a0))) }
   return spill
 }
 
