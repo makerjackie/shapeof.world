@@ -13,19 +13,19 @@ export type HomeField = {
 export const homeFields: readonly HomeField[] = [
   {
     id: 'space', categoryId: 'cosmos', title: { zh: '宇宙', en: 'Space' },
-    worldIds: ['tidal-disruption', 'scale-of-everything', 'black-hole-flyby', 'moon-voyage', 'galaxy-collision'],
+    worldIds: ['black-hole-flyby', 'tidal-disruption', 'scale-of-everything', 'solar-system', 'galaxy-collision'],
   },
   {
     id: 'physics', categoryId: 'physics', title: { zh: '物理', en: 'Physics' },
-    worldIds: ['snowflake', 'radio-spectrum', 'flight', 'light-speed', 'three-body'],
+    worldIds: ['snowflake', 'light-speed', 'photon', 'radio-spectrum', 'rainbow'],
   },
   {
     id: 'earth', categoryId: 'earth-climate', title: { zh: '地球', en: 'Earth' },
-    worldIds: ['deep-time', 'volcano', 'typhoon-eye', 'earthquake', 'aurora'],
+    worldIds: ['deep-time', 'aurora', 'eclipses', 'no-tibet', 'earth-spin-orbit'],
   },
   {
     id: 'life', categoryId: 'life-body', title: { zh: '生命', en: 'Life' },
-    worldIds: ['dna-to-protein', 'cell-division', 'brain-writing', 'human-atlas', 'pond-drop'],
+    worldIds: ['pond-drop', 'dna-to-protein', 'immune-battle', 'human-atlas', 'cell-machines'],
   },
   {
     id: 'ai', categoryId: 'ai-ml', title: { zh: '人工智能', en: 'Artificial intelligence' },
@@ -33,7 +33,7 @@ export const homeFields: readonly HomeField[] = [
   },
   {
     id: 'matter', categoryId: 'chem-materials', title: { zh: '机器与物质', en: 'Machines & matter' },
-    worldIds: ['euv-lithography', 'ev-battery', 'power-grid', 'phone-elements', 'watch-movement'],
+    worldIds: ['watch-movement', 'euv-lithography', 'ev-battery', 'power-grid', 'phone-elements'],
   },
   {
     id: 'math', categoryId: 'math-signals', title: { zh: '数学', en: 'Mathematics' },
