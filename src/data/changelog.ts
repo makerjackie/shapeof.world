@@ -24,6 +24,15 @@ export type ChangelogRelease = {
 
 export const changelogReleases: readonly ChangelogRelease[] = [
   {
+    id: '2026-12-25-one-letter',
+    date: '2026-12-25',
+    title: '新世界：30 亿个字母，错一个会怎样？',
+    titleEn: 'New world: three billion letters. What if one is wrong?',
+    body: '从血管里一个镰刀形的红细胞出发，一路钻到出错的那个字母。看它被抄走，看核糖体三个字母接一颗珠子，再亲手换掉任意一个字母，看后面会变成什么。最意外的是，这个会让人生病的字母，为什么一直没有消失。',
+    bodyEn: 'Start from a sickle-shaped cell in a vessel and fly down to the one wrong letter. Watch it copied, watch a ribosome add one bead for every three letters, then swap any letter yourself and see what follows. The surprise is why a letter that makes people ill has never died out.',
+    worldIds: ['dna-to-protein'],
+  },
+  {
     id: '2026-12-25-forty-one-zooms',
     date: '2026-12-25',
     title: '新世界：从原子到宇宙，要放大几次？',

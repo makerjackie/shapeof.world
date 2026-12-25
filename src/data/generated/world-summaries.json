@@ -1784,8 +1784,37 @@
     "posterPosition": "50% 50%"
   },
   {
-    "id": "earthquake",
+    "id": "dna-to-protein",
     "index": "62",
+    "poster": "/assets/posters/dna-to-protein.webp",
+    "posterMobile": "/assets/posters/mobile/dna-to-protein.webp",
+    "posterDesktop": "/assets/posters/desktop/dna-to-protein.webp",
+    "title": "30 亿个字母，错一个会怎样？",
+    "posterTitle": "30 亿个字母，错一个会怎样？",
+    "posterHook": "亲手换掉一个字母，看一个圆圆的红细胞变成镰刀。",
+    "question": "DNA 里错一个字母，身体会怎样？",
+    "topicLabel": "基因",
+    "translations": {
+      "en": {
+        "title": "Three billion letters. What if one is wrong?",
+        "posterTitle": "Three billion letters. What if one is wrong?",
+        "posterHook": "Swap one letter by hand and watch a round red cell turn into a sickle.",
+        "question": "What happens when one letter of DNA is wrong?",
+        "topicLabel": "Genes"
+      }
+    },
+    "primaryCategoryId": "life-body",
+    "renderer": "dna-to-protein",
+    "runtime": "scene-3d",
+    "difficulty": "intro",
+    "duration": 300,
+    "evidence": "modeled",
+    "accent": "#ffb468",
+    "posterPosition": "62% 50%"
+  },
+  {
+    "id": "earthquake",
+    "index": "63",
     "poster": "/assets/posters/earthquake.webp",
     "posterMobile": "/assets/posters/mobile/earthquake.webp",
     "posterDesktop": "/assets/posters/desktop/earthquake.webp",
@@ -1814,7 +1843,7 @@
   },
   {
     "id": "ev-battery",
-    "index": "63",
+    "index": "64",
     "poster": "/assets/posters/ev-battery.webp",
     "posterMobile": "/assets/posters/mobile/ev-battery.webp",
     "posterDesktop": "/assets/posters/desktop/ev-battery.webp",
@@ -1843,7 +1872,7 @@
   },
   {
     "id": "flight",
-    "index": "64",
+    "index": "65",
     "poster": "/assets/posters/flight.webp",
     "posterMobile": "/assets/posters/mobile/flight.webp",
     "posterDesktop": "/assets/posters/desktop/flight.webp",
@@ -1872,7 +1901,7 @@
   },
   {
     "id": "scale-of-everything",
-    "index": "65",
+    "index": "66",
     "poster": "/assets/posters/scale-of-everything.webp",
     "posterMobile": "/assets/posters/mobile/scale-of-everything.webp",
     "posterDesktop": "/assets/posters/desktop/scale-of-everything.webp",
@@ -1905,7 +1934,7 @@
   },
   {
     "id": "volcano",
-    "index": "66",
+    "index": "67",
     "poster": "/assets/posters/volcano.webp",
     "posterMobile": "/assets/posters/mobile/volcano.webp",
     "posterDesktop": "/assets/posters/desktop/volcano.webp",

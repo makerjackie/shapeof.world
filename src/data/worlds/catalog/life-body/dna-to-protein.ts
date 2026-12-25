@@ -2,7 +2,7 @@ import type { WorldExperience } from '../../types'
 
 export default {
   id: 'dna-to-protein',
-  publication: 'making',
+  publication: 'public',
   title: '30 亿个字母，错一个会怎样？',
   poster: '/assets/posters/dna-to-protein.webp',
   posterMobile: '/assets/posters/mobile/dna-to-protein.webp',

@@ -366,6 +366,12 @@
     "poster": "/assets/posters/thumb/cell-division.webp"
   },
   {
+    "id": "dna-to-protein",
+    "title": "30 亿个字母，错一个会怎样？",
+    "titleEn": "Three billion letters. What if one is wrong?",
+    "poster": "/assets/posters/thumb/dna-to-protein.webp"
+  },
+  {
     "id": "earthquake",
     "title": "地震还没到，手机怎么先响了？",
     "titleEn": "How does a phone beat an earthquake?",
