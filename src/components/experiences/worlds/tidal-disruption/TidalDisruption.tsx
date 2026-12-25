@@ -35,7 +35,7 @@ export function TidalDisruption({ controls }: { controls: ExperienceControls }) 
     t.onAim = near => change({ near })
     t.onNews = now => {
       if (hand.current) hand.current.style.transform = `translate(${now.at[0].toFixed(1)}px, ${now.at[1].toFixed(1)}px)`
-      if (now.moved && live.current.view === 'tear' && live.current.moment === 'none' || now.held && live.current.view === 'tear') { setOpening(false); if (live.current.moment !== 'none') change({ moment: 'none' }) }
+      if (now.moved && live.current.view === 'tear' && live.current.moment === 'none' || now.held && live.current.view === 'tear') { setOpening(false); live.current.moment = 'none'; show(old => (old.moment === 'none' ? old : { ...live.current })) }
       if (++told % 6 === 0) tell(old => (old.phase === now.phase && old.moved === now.moved && Math.abs(old.mass - now.mass) < 0.004 && Math.abs(old.far - now.far) < 0.05 && Math.abs(old.days - now.days) < 0.01 && Math.abs(old.curve - now.curve) < 0.3 && old.closest === now.closest ? old : now))
     }
     t.onMarks = (at: Marks) => {
