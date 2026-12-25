@@ -24,6 +24,15 @@ export type ChangelogRelease = {
 
 export const changelogReleases: readonly ChangelogRelease[] = [
   {
+    id: '2026-12-25-finer-pictures',
+    date: '2026-12-25',
+    title: '普通屏幕上，画面也干净了',
+    titleEn: 'Cleaner pictures on ordinary screens',
+    body: '近三十个世界在普通显示器上重新画细了：黑洞的光环、日全食的边缘、机械表的刻线不再有锯齿。电脑带不动时会自动退回来。另外，日全食拖动时间时天空不再忽明忽暗；黑洞从恒星正中穿过时，不再闪出一块硬边。',
+    bodyEn: 'Nearly thirty worlds are drawn finer on ordinary monitors: the ring of the black hole, the edge of the eclipsed Sun and the lines of the watch no longer look jagged. Slower computers step back by themselves. The sky no longer flickers when you drag time during an eclipse, and no hard edge flashes up when the black hole passes through the middle of the star.',
+    worldIds: ['black-hole-flyby', 'eclipses', 'watch-movement', 'tidal-disruption'],
+  },
+  {
     id: '2026-12-25-a-real-eye',
     date: '2026-12-25',
     title: '「近视，是眼睛哪里变了？」换上了一只真的眼睛',
