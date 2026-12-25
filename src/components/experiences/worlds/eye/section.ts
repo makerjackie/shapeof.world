@@ -50,14 +50,14 @@ export function createSection(control: Control, gl: WebGLRenderer, scene: Scene,
       c = mix(c, band, smoothstep(teeth, teeth + .02, a)); c += vec3(1., .7, .45) * pow(clamp(dot(n, normalize(KEY + v)), 0., 1.), 40.) * .16;
       gl_FragColor = vec4(c, 1.);
     }`))
-  add(grid(90, 60, (u, v) => wallAt(outer(u * last), u * last, v * half)), paint(/* glsl */ `${light} void main() { vec3 v = normalize(cameraPosition - vP), n = facing(normalize(vN), v); float l = clamp(dot(n, KEY) * .55 + .45, 0., 1.); gl_FragColor = vec4(vec3(.62, .55, .49) * (.06 + l * l) * (.85 + .3 * clouds(vP)), 1.); }`))
+  add(grid(90, 60, (u, v) => wallAt(outer(u * last) - 0.07 * (1 - smooth(0, 0.06, Math.min(v, 1 - v))), u * last, v * half)), paint(/* glsl */ `${light} void main() { vec3 v = normalize(cameraPosition - vP), n = facing(normalize(vN), v); float l = clamp(dot(n, KEY) * .55 + .45, 0., 1.); gl_FragColor = vec4(vec3(.62, .55, .49) * (.06 + l * l) * (.85 + .3 * clouds(vP)), 1.); }`))
   // Its cut edge: retina, the dark vessel layer, and the white coat, and the ciliary muscle in front.
   const edge = paint(/* glsl */ `
     ${light} void main() {
-      float a = vUv.x * ${last}, thick = mix(1.35, .78, smoothstep(.2, 1.7, a)) - .55 * smoothstep(2.3, ${last}, a), m = 1.75 * exp(-pow((a - 2.44) / .155, 2.)), w = vUv.y * (thick + m) - m, along = a * 11.;
+      float a = vUv.x * ${last}, thick = mix(1.35, .78, smoothstep(.2, 1.7, a)) - .55 * smoothstep(2.3, ${last}, a), m = 1.75 * exp(-pow((a - 2.44) / .155, 2.)), w = vUv.y * (thick + m) - m, along = a * 11., f = fwidth(w), thin = f * 15.;
       float grain = cloud(vec3(along * 1.4, w * 26., 2.)) * .6 + cloud(vec3(along * 4., w * 60., 5.)) * .4;
-      vec3 white = vec3(.70, .62, .54) * (.72 + .5 * grain), dark = vec3(.21, .030, .022) * (.6 + .9 * cloud(vec3(along * 3., w * 18., 1.))), rose = mix(vec3(.90, .47, .33), vec3(.74, .30, .20), step(.5, fract(w * 15.))) * (.8 + .4 * grain);
-      vec3 c = mix(dark, white, smoothstep(.50, .56, w)); c = mix(rose, c, smoothstep(.25, .29, w)); float front = smoothstep(1.93, 1.96, a); c = mix(c, mix(vec3(.36, .10, .065) * (.55 + .8 * cloud(vec3(along * 5., w * 5. + along, 3.))), white, smoothstep(.30, .40, w)), front);
+      vec3 white = vec3(.70, .62, .54) * (.72 + .5 * grain), dark = vec3(.21, .030, .022) * (.6 + .9 * cloud(vec3(along * 3., w * 18., 1.))), rose = mix(vec3(.90, .47, .33), vec3(.74, .30, .20), mix(smoothstep(-min(thin, .5), min(thin, .5), .25 - abs(fract(w * 15.) - .75)), .5, smoothstep(.3, .7, thin))) * (.8 + .4 * grain);
+      vec3 c = mix(dark, white, smoothstep(.50 - f, .56 + f, w)); c = mix(rose, c, smoothstep(.25 - f, .29 + f, w)); float front = smoothstep(1.93, 1.96, a); c = mix(c, mix(vec3(.36, .10, .065) * (.55 + .8 * cloud(vec3(along * 5., w * 5. + along, 3.))), white, smoothstep(.30, .40, w)), front);
       float pit = exp(-a * a / .004); c = mix(c, dark, pit * smoothstep(.12, .0, w)); c *= .92; c += vec3(1., .85, .7) * .05 * smoothstep(.06, 0., min(vUv.y, 1. - vUv.y));
       gl_FragColor = vec4(c, 1.);
     }`)
@@ -65,7 +65,7 @@ export function createSection(control: Control, gl: WebGLRenderer, scene: Scene,
 
   // ---------- the nerve leaves through the disc
   const root = new Vector3(...wallAt(bowl + 0.2, Math.hypot(disc.x, disc.y) / bowl, Math.atan2(disc.x, disc.y))), run = new Vector3(0.86, 0.02, -0.5)
-  add(grid(60, 40, (u, v) => { const a = v * Math.PI * 2, r = mix(0.95, 1.95, smooth(0, 0.18, u)) + 0.05 * Math.sin(v * 40), bow = u * u * 2.2; return [root.x + run.x * u * 17, root.y + Math.cos(a) * r - bow * 0.4, root.z + run.z * u * 17 + bow + Math.sin(a) * r * 0.9] }), paint(/* glsl */ `${light} void main() { vec3 v = normalize(cameraPosition - vP), n = facing(normalize(vN), v); n = normalize(n + bumps(vec3(vUv.y * 60., vUv.x * 6., 2.)) * .22); float l = clamp(dot(n, KEY) * .55 + .45, 0., 1.); vec3 c = mix(vec3(.66, .50, .36), vec3(.82, .68, .50), cloud(vec3(vUv.y * 46., vUv.x * 5., 1.))) * (.05 + l * l); gl_FragColor = vec4(c * smoothstep(1., .45, vUv.x), smoothstep(1., .55, vUv.x)); }`, { transparent: true }))
+  add(grid(60, 40, (u, v) => { const a = v * Math.PI * 2, r = mix(0.95, 1.95, smooth(0, 0.18, u)) + 0.05 * Math.sin(v * 40), bow = u * u * 2.2; return [root.x + run.x * u * 17, root.y + Math.cos(a) * r - bow * 0.4, root.z + run.z * u * 17 + bow + Math.sin(a) * r * 0.9] }), paint(/* glsl */ `${light} void main() { vec3 v = normalize(cameraPosition - vP), n = facing(normalize(vN), v); float side = smoothstep(.02, .28, dot(n, v)); n = normalize(n + bumps(vec3(vUv.y * 60., vUv.x * 6., 2.)) * .22); float l = clamp(dot(n, KEY) * .55 + .45, 0., 1.); vec3 c = mix(vec3(.66, .50, .36), vec3(.82, .68, .50), cloud(vec3(vUv.y * 46., vUv.x * 5., 1.))) * (.05 + l * l); gl_FragColor = vec4(c * smoothstep(1., .45, vUv.x), smoothstep(1., .55, vUv.x) * side); }`, { transparent: true }))
 
   // ---------- cornea, iris, lens
   const cut = { value: 7.8 }, arc = (R: number, r: number) => R - Math.sqrt(R * R - r * r)
@@ -82,7 +82,7 @@ export function createSection(control: Control, gl: WebGLRenderer, scene: Scene,
     }`, { transparent: true, uniforms: { uCut: { value: 0 }, uShown: { value: 0 } } }, false)
   add(grid(90, 24, (u, v) => { const r = (u * 2 - 1) * 5.95; return [arc(7.8, r) - 12 + v * (0.55 + 0.012 * r * r), r, 0.005] }), slice, 6)
   const pupilNow = duskPupil / 1.13 / 2, plane = 3.35
-  const irisFace = paint(/* glsl */ `${light} ${irisGlsl} void main() { vec2 q = vec2(-vP.z, vP.y); float r = length(q), t = (r - uPupil) / (RIM - uPupil); vec4 s = strandAt(q); float e = .03, hx = strandAt(q + vec2(e, 0.)).r - strandAt(q - vec2(e, 0.)).r, hy = strandAt(q + vec2(0., e)).r - strandAt(q - vec2(0., e)).r; float l = clamp(.55 + (hx * .4 - hy) * 1.6, 0., 1.4); gl_FragColor = vec4(pigment(s, t, q) * (.35 + 1.5 * l), 1.); }`, { defines: { TALL: '.3' }, uniforms: { uIris: { value: iris.map }, uIrisSize: { value: iris.size }, uPupil: { value: pupilNow }, uFine: { value: 40 } } }, false)
+  const irisFace = paint(/* glsl */ `${light} ${irisGlsl} void main() { float t, l = clamp(dot(facing(normalize(vN), normalize(cameraPosition - vP)), KEY) * .55 + .45, 0., 1.); gl_FragColor = vec4(irisAt(vec2(-vP.z, vP.y), vec2(0.), t) * (.22 + 1.05 * l), 1.); }`, { uniforms: { uIris: { value: iris.map }, uPupil: { value: pupilNow } } }, false)
   add(grid(24, 90, (u, v) => { const r = mix(pupilNow, 5.95, u); return [plane - 0.28 * (1 - u) - 12, r * Math.cos(v * half), -r * Math.sin(v * half)] }), irisFace)
   const irisCut = paint(/* glsl */ `void main() { gl_FragColor = vec4(mix(vec3(.10, .03, .015), vec3(.34, .13, .05), cloud(vec3(vUv * vec2(30., 5.), 1.))) * (1. - .7 * smoothstep(.7, 1., vUv.y)), 1.); }`, {}, false)
   for (const s of [1, -1]) add(grid(30, 6, (u, v) => { const r = mix(pupilNow, 6.35, u), w = 0.2 + 0.28 * Math.sin(Math.min(1, u * 1.25) * Math.PI) ** 0.6; return [plane - 0.28 * (1 - u) - 12 + v * w, s * r, 0.004] }), irisCut)

@@ -64,12 +64,17 @@
 
 - **雨后的老街**（`art/street-wide.webp`、`art/street-far.webp`）：自己在 Blender 里搭的场景，`tools/street.py` 生成，没有用任何照片或别人的模型。招牌的字用 Noto Sans SC Black（SIL OFL），字体文件不在仓库里，重新渲染时放到 `tools/sign.ttf`。图里存的是 `√(v / (1 + v))`，灯才留得住真实的亮度。
 - **月亮**（`art/moon.webp`）：NASA [CGI Moon Kit](https://svs.gsfc.nasa.gov/4720) 的月面图，公有领域；NASA 科学可视化工作室，Ernie Wright，LROC 影像来自亚利桑那州立大学。`tools/moon.py` 把它贴成一个圆。
-- 眼睛的里外、虹膜、睫毛、血管、眼镜都是代码画的。窗里的人影也是画的，不是某个人。
+- **开场的眼皮、睫毛和眼白**（`art/lids*.webp`、`art/white*.webp`）：照片 [Blue eye (DSCF4057).jpg](https://commons.wikimedia.org/wiki/File:Blue_eye_(DSCF4057).jpg)，作者 Trougnouf，2018 年，[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。
+- **虹膜**（`art/iris*.webp`，开场和近视的剖面都用）：照片 [Green iris.jpg](https://commons.wikimedia.org/wiki/File:Green_iris.jpg)，作者 Lizapopova143，2019 年，[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。两张的许可页都在 2026-12-25 打开核对过，都是作者自己上传的。
+- 改过什么：把眼皮和眼白分成两层，挖掉原来的虹膜和倒影，看不见的地方用周围的颜色补满，整体调亮调暖，洗掉一点相机的噪点。原图存成 `lids.jpg` 和 `iris.jpg`，`tools/photo.py` 会重新切一遍，眼皮的边描在 `art/lids.json` 里，切完用 `pnpm assets:shrink` 压小。封面里也是这两张照片。
+- 眼球里面、血管、剖面、眼镜都是代码画的。窗里的人影也是画的，不是某个人。
 
 ## 示意的部分
 
 - 颜色和亮度。真的眼底暗得多，光来自瞳孔这一个小孔。
-- 虹膜的纤维按纹理的规律随机长出来，立体感加强了一点。
+- 开场那只眼睛是两个人的照片拼的：眼皮和眼白是一只蓝眼睛，虹膜换成了另一只。瞳孔放大缩小时，虹膜的照片从瞳孔边向外均匀拉伸，真的虹膜会起褶。照片里瞳孔偏向鼻子那边 0.4 毫米左右，保留了下来。
+- 虹膜按直径 11.8 毫米算，用来定照片的比例，照片本身没有尺子。
+- 角膜上的倒影按角膜的半径（7.8 毫米）算位置，窗子画得比真的更鼓一点，亮度是调出来的。眨眼时眼皮是把照片往下拉，睫毛没有转方向。
 - 近视那一屏，晶状体的变形画大了 2 倍；光线只画几条，真的光充满整个瞳孔；书固定在 33 厘米处。
 - 眼球拉长只往后拉。真的眼球各个方向都会变，眼底也不会这么圆。
 - 盲点那一屏，月亮比真的大。找到以后画出的洞，按盲点离注视点 15.5° 时的比例算，不是给你量出来的。

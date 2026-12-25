@@ -109,6 +109,20 @@ export default {
       noteEn: 'The Munnerlyn formula: depth is about the zone diameter squared, times the dioptres, divided by three.',
     },
     {
+      label: '照片：眼皮、睫毛和眼白，Trougnouf（CC BY 4.0）',
+      labelEn: 'Photograph of the lids, lashes and white: Trougnouf (CC BY 4.0)',
+      url: 'https://commons.wikimedia.org/wiki/File:Blue_eye_(DSCF4057).jpg',
+      note: '开场那只眼睛的外面。分成了几层，去掉了原来的虹膜，调亮调暖。许可：creativecommons.org/licenses/by/4.0。',
+      noteEn: 'The outside of the eye in the opening scene. Cut into layers, its own iris taken out, made lighter and warmer. Licence: creativecommons.org/licenses/by/4.0.',
+    },
+    {
+      label: '照片：虹膜，Lizapopova143（CC BY 4.0）',
+      labelEn: 'Photograph of the iris: Lizapopova143 (CC BY 4.0)',
+      url: 'https://commons.wikimedia.org/wiki/File:Green_iris.jpg',
+      note: '另一个人的眼睛。洗掉了一点噪点，瞳孔的大小由亮度算出来，虹膜跟着拉伸。许可：creativecommons.org/licenses/by/4.0。',
+      noteEn: 'The eye of someone else. A little grain removed; the pupil is sized by the light and the iris stretches with it. Licence: creativecommons.org/licenses/by/4.0.',
+    },
+    {
       label: 'NASA 月球贴图（CGI Moon Kit）',
       labelEn: 'NASA CGI Moon Kit',
       url: 'https://svs.gsfc.nasa.gov/4720',
@@ -120,8 +134,8 @@ export default {
     {
       label: '哪些是算出来的，哪些是示意',
       labelEn: 'What is computed, what is illustrative',
-      body: '光聚在哪里、度数是多少、一个点散成多大一片，都由一只简化的眼睛算出来，尺寸取自常用的标准眼。真的眼睛还有别的小毛病，不会散成这么干净的圆。眼底的画面按光线穿过的方向倒过来、铺到弧面上，颜色和亮度调亮了，血管的走法是画的。晶状体的变形画大了 2 倍，「传给脑子的」格子画大了 5 倍，也没有画出脑子怎样加工颜色和动静。街景、眼睑和虹膜都是自己做的模型，不是照片。',
-      bodyEn: 'Where the light meets, the dioptres and the size of each blurred disc come from a simplified eye with the dimensions of a standard schematic one. A real eye has other small flaws and its blur is not such a clean circle. The picture on the retina is turned over and laid on the curve by following the light, but it is brightened, and the vessels are drawn by hand rules. The lens changes shape twice as much as it should, and the cells in “What the brain gets” are five times too large. How the brain handles colour and motion is left out. The street, the lids and the iris are models made for this page, not photographs.',
+      body: '光聚在哪里、度数是多少、一个点散成多大一片，都由一只简化的眼睛算出来，尺寸取自常用的标准眼。真的眼睛还有别的小毛病，不会散成这么干净的圆。眼底的画面按光线穿过的方向倒过来、铺到弧面上，颜色和亮度调亮了，血管的走法是画的。晶状体的变形画大了 2 倍，「传给脑子的」格子画大了 5 倍，也没有画出脑子怎样加工颜色和动静。街景是自己做的模型。开场的眼睛是两张真照片拼的，眼皮和虹膜来自两个人，瞳孔、转动和倒影是算出来的。',
+      bodyEn: 'Where the light meets, the dioptres and the size of each blurred disc come from a simplified eye with the dimensions of a standard schematic one. A real eye has other small flaws and its blur is not such a clean circle. The picture on the retina is turned over and laid on the curve by following the light, but it is brightened, and the vessels are drawn by hand rules. The lens changes shape twice as much as it should, and the cells in “What the brain gets” are five times too large. How the brain handles colour and motion is left out. The street is a model made for this page. The eye in the opening scene is put together from two real photographs, the lids of one person and the iris of another, while the pupil, the turning and the reflection are computed.',
     },
     {
       label: '1 毫米到底是多少度',
