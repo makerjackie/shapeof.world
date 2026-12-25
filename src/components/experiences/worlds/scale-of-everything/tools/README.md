@@ -12,3 +12,5 @@
 8. `stars.py 输出文件夹`，`stars_small.py`，`globe.py 输出文件夹`，`pack.py 输出文件夹`，`pack_ends.py`：压成网页用的文件，写出 `art/plates.json`。
 
 内存要留足：第 6、7 步每个脚本占几个 GB，一次只跑一个。
+
+`blend_leaf.py` runs last: it puts the two sets together and gives every leaf picture between 8 mm and 0.1 mm the broad light and dark of the wider one, so the veins run on and no patch shows in the middle.

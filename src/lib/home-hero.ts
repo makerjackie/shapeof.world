@@ -1,5 +1,5 @@
 /** The worlds the home page opens on. The first is the one a visitor sees; the rest are one click away. */
-export const HERO_WORLD_IDS = ['tiangong', 'typhoon-eye', 'pond-drop', 'black-hole-flyby', 'qingming-scroll'] as const
+export const HERO_WORLD_IDS = ['tiangong', 'scale-of-everything', 'typhoon-eye', 'black-hole-flyby', 'qingming-scroll'] as const
 
 /** Phones held upright get the tall poster, everything else the wide one. */
 export const HERO_TALL_MEDIA = '(max-width: 720px) and (orientation: portrait)'
@@ -19,6 +19,6 @@ export const heroNames: Readonly<Record<(typeof HERO_WORLD_IDS)[number], { zh: s
   tiangong: { zh: '中国空间站', en: 'Tiangong Space Station' },
   'black-hole-flyby': { zh: '看清一个黑洞', en: 'A black hole, in focus' },
   'typhoon-eye': { zh: '飞进台风眼', en: 'Into a typhoon’s eye' },
-  'pond-drop': { zh: '池塘一滴水', en: 'A drop of pond water' },
+  'scale-of-everything': { zh: '从原子到宇宙', en: 'From atom to universe' },
   'qingming-scroll': { zh: '走进清明上河图', en: 'Inside the Qingming Scroll' },
 }
