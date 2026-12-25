@@ -157,7 +157,7 @@ void main() {
       base = mix(base, vec3(.05, .036, .028) * (max(0., mu) * 1.6 + .1), min(.86, f * 1.4) * smoothstep(3.2, .2, r - 2.4 * (1. - f)) * .8);
       base = mix(base, vec3(.21, .135, .09) * (max(0., mu) * (.25 + 2.6 * smoothstep(.3, .75, puff)) + .06), f * smoothstep(.36, .27, s) * .97); float heat = smoothstep(.24, .02, s) * (.12 + 1.5 * smoothstep(.4, .68, puff));
       base += f * heat * mix(vec3(1.5, .2, .02), vec3(4.2, 1.7, .42), heat) + f * f * vec3(6., 4.1, 2.2) * exp(-s * s / .0011) * 2.6 + f * vec3(.5, .47, .42) * exp(-pow(clamp(abs(r - .5 + (rag.g - .5) * .03) / .014, 0., 9.), 2.)) * max(0., mu) * (.15 + .7 * big.g); }
-    if (uLine > 0.) { float w = uPix * t / max(facing, .2); float dash = step(.42, fract(atan(p.y, p.x) * 36. / PI)); base += vec3(.95, .9, .75) * uLine * dash * smoothstep(1.1, .4, abs(p.z) / w) * smoothstep(.05, .3, facing) * .34; }
+    if (uLine > 0.) { float w = uPix * t / max(facing, .2); float dash = step(.42, fract(atan(p.y, p.x) * 36. / PI)); base += vec3(.95, .9, .75) * uLine * dash * smoothstep(1.1, .4, abs(p.z) / w) * smoothstep(.05, .3, facing) * .34 * smoothstep(-.02, .14, mu); }
     c = base;
   }
   // The air between: light scattered once toward the eye.
