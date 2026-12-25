@@ -45,4 +45,4 @@
 - 0.2 微米以下没有颜色，颜色都是配的。云是 2002 年拍的合成图，不是那一天的天气。
 
 ## 文件
-大图在 `/assets/scale-of-everything/v2/`（R2）：每张 2048 见方和 1024 见方各一份，`-z` 是高度，`all.webp` 是所有大图的缩略拼图，飞得再快也有东西可看。`stars.bin`、`disc.bin`、`galaxies.bin` 都是每颗 8 字节，后两份飞到附近才下载。做图的脚本在 `tools/`，按 `tools/README.md` 的顺序跑。
+大图在 `/assets/scale-of-everything/v3/`（R2）：每张 2048 见方和 1024 见方各一份，`-z` 是高度，`all.webp` 是所有大图的缩略拼图，飞得再快也有东西可看。`stars.bin`、`disc.bin`、`galaxies.bin` 都是每颗 8 字节，后两份飞到附近才下载。做图的脚本在 `tools/`，按 `tools/README.md` 的顺序跑。
