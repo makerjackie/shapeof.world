@@ -128,6 +128,7 @@ vec3 through(float amount) { return exp(-min(amount, 60.) * (uAir.rgb * uAir.a +
 float veil(vec3 p, float lod) {
   float a = uSpin, s = sin(a), c = cos(a); vec3 q = vec3(c * p.x - s * p.y, s * p.x + c * p.y, p.z); float v = textureLod(uClouds, flatten(q), lod).r;
   vec4 n = texture(uNoise, q * 3.1 + .2), k = texture(uNoise, q * 11.), j = texture(uNoise, q * 34.);
+  v *= mix(1., .1 + .72 * smoothstep(.36, .7, n.r * .78 + k.r * .12 + j.g * .1), smoothstep(.84, .95, abs(p.z))); // the photograph is solid white over the poles, which would pass for ice
   v += uStorm.z * (.52 * smoothstep(.36, .66, n.r * .8 + k.r * .2) - v * .4); v += ((k.g - .5) * .34 + (j.g - .5) * .24 * smoothstep(.012, .002, uPix)) * v * (1.3 - v) * 1.5;
   v = clamp((v - uStorm.x) / uStorm.y, 0., 1.); return v * (1.42 - .42 * v);
 }

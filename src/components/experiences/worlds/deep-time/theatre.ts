@@ -113,7 +113,8 @@ export class Theatre {
   }
   get narrow() { return this.wide <= 720 || this.wide / this.tall < 0.9 }
   private get flat() { return this.tall < 480 }
-  private leaning(lat: number) { return clamp(lat * 0.62 + 5, -52, 58) }
+  /** Where the eye stands for a home at this latitude: near enough to see it above the time bar, far enough to see it move north and south. */
+  private leaning(lat: number) { return clamp(lat * 0.62 + 5 + Math.min(0, lat + 40) * 0.5, -66, 58) }
   private fit() {
     const box = this.host.getBoundingClientRect(); if (box.width < 2 || box.height < 2) return
     this.wide = box.width; this.tall = box.height; const budget = (this.small ? 0.95e6 : 2.5e6) * [1, 0.7, 0.48, 0.32][this.level], ratio = Math.min(clamp(window.devicePixelRatio || 1, 1, 2), Math.sqrt(budget / (box.width * box.height)))

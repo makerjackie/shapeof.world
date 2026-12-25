@@ -37,12 +37,15 @@ export function DeepTime({ controls }: { controls: ExperienceControls }) {
 
   const host = useRef<HTMLDivElement>(null), theatre = useRef<Theatre | null>(null), home = useRef<HTMLSpanElement>(null), equator = useRef<HTMLSpanElement>(null)
   useShareCapture(useCallback(() => theatre.current?.snapshot() ?? null, []))
-  const told = useRef(0)
+  const told = useRef(0), away = useRef(false)
   const tick = useCallback((delta: number, now: News) => { told.current += delta; if (told.current < 0.11) return; told.current = 0; tell(old => (old && old.metres === now.metres && old.warmer === now.warmer && Math.abs(old.age - now.age) < 1e-7 && old.lat === now.lat ? old : { ...now, metres: now.metres ?? (old && Math.abs(old.age - now.age) < 3 ? old.metres : null) })) }, [])
   useEffect(() => {
     let t: Theatre
     try { t = theatre.current = new Theatre(host.current!, live.current, URLS) } catch (error) { console.error(error); setBroken(true); return }
-    t.onTick = tick; t.onMove = change; t.onReady = () => setSettled(true)
+    t.onTick = tick; t.onMove = change; t.onReady = () => {
+      setSettled(true); const seen = live.current.opening ? undefined : (Object.keys(SIGHTS) as (keyof typeof SIGHTS)[]).find(id => AGES[id] === live.current.age) // a link to a moment that happened far from home
+      if (seen) { away.current = true; change({ turn: t.toward(SIGHTS[seen], AGES[seen]) }) }
+    }
     t.onPick = place => { setGone(!place); if (!place) return; setCity('none'); change({ ...place, turn: { ...live.current.turn, yaw: 0, pitch: 0 } }) }
     t.onTags = tags => { for (const [node, at] of [[home.current, tags.home], [equator.current, tags.line]] as const) if (node) { node.style.visibility = at ? 'visible' : 'hidden'; if (at) node.style.transform = `translate(${at[0].toFixed(1)}px, ${at[1].toFixed(1)}px)` } }
     return () => { t.dispose(); theatre.current = null }
@@ -50,7 +53,6 @@ export function DeepTime({ controls }: { controls: ExperienceControls }) {
   useEffect(() => { if (!gone) return; const k = setTimeout(() => setGone(false), 3200); return () => clearTimeout(k) }, [gone])
 
   const enter = (span: Span, age = live.current.opening ? oldest(span) : Math.min(live.current.age, oldest(span)), playing = false) => { setSheet(-1); setPicking(false); change({ span, age, playing, opening: false }) }
-  const away = useRef(false)
   const go = (moment: Moment) => { const sight = moment in SIGHTS ? SIGHTS[moment as keyof typeof SIGHTS] : null, turn = sight ? theatre.current?.toward(sight, AGES[moment]) : away.current ? ahead() : undefined; away.current = !!sight; change({ age: AGES[moment], playing: false, ...(turn ? { turn } : {}) }) }
   const settle = (id: Exclude<CityId, 'none'>) => { setCity(id); change({ lat: CITIES[id].lat, lon: CITIES[id].lon, turn: { ...live.current.turn, yaw: 0, pitch: 0 } }) }
   const name = city === 'none' ? tx('你家') : tx(CITIES[city].name), words = storyAt(ui.age), number = (v: number, digits = 0) => v.toLocaleString(english ? 'en-US' : 'zh-CN', { maximumFractionDigits: digits })
