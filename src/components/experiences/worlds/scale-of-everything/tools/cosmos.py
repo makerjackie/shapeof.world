@@ -14,7 +14,7 @@ def stamp(I, size, x, y, d, incl, pa, kind, gain=1., flip=1):
     """One galaxy: x, y and diameter in metres; seen at an angle."""
     px = size / N; u0, v0 = N / 2 + x / px, N / 2 - y / px; R = d / 2 / px
     if R < .9: iu, iv = int(round(u0)), int(round(v0)); return I[iv, iu].__iadd__(np.array([1., .86, .66]) * min(2., .5 + R * 1.2)) if 0 <= iu < N and 0 <= iv < N else None
-    h = int(R * 1.7) + 3; a, b = max(0, int(v0) - h), min(N, int(v0) + h); e, f = max(0, int(u0) - h), min(N, int(u0) + h)
+    h = int(R * 2.1) + 3; a, b = max(0, int(v0) - h), min(N, int(v0) + h); e, f = max(0, int(u0) - h), min(N, int(u0) + h)
     if a >= b or e >= f: return
     V, U = np.mgrid[a:b, e:f]; dx, dy = (U - u0) / R, -(V - v0) / R; t = np.radians(pa); p, q = dx * np.cos(t) + dy * np.sin(t), (-dx * np.sin(t) + dy * np.cos(t)); ci = max(np.cos(np.radians(incl)), .13); w = q / ci
     if kind == 'S':
@@ -38,10 +38,10 @@ def group(size, bg, dwarfs=0):
         global lev_; stamp_(I, size, p[0], p[1], kpc * 1e-3 * MPC, inc, ang, kind)
     return I
 def stamp_(I, size, x, y, d, incl, ang, kind):
-    global lev; R = d / 2 / (size / N); lev = int(np.clip(np.log2(max(HALF / max(R, .5), 1)), 0, 8)); globals()['lev'] = lev; big = min(max((15. if kind == 'S' else 7.) / max(R, .1), 1), 40); stamp(I, size, x, y, d * big, incl, ang, kind, 1.05 if kind == 'S' else 1.)
+    global lev; R = d / 2 / (size / N); big = min(max((15. if kind == 'S' else 7.) / max(R, .1), 1), 40); lev = int(np.clip(np.log2(max(HALF / max(R * big, .5), 1)), 0, 8)); globals()['lev'] = lev; stamp(I, size, x, y, d * big, incl, ang, kind, 1.05 if kind == 'S' else 1.)
 def deep_field(size, n, seed):
     r = np.random.default_rng(seed); I = np.zeros((N, N, 3), np.float32); L = np.clip(r.pareto(1.5, n) * .12 + .02, 0, 1.6); col = np.where(r.random(n)[:, None] < .6, np.array([1., .72, .48]), np.array([.6, .75, 1.])); np.add.at(I, (r.integers(0, N, n), r.integers(0, N, n)), col * L[:, None]); I = G(I, (.62, .62, 0)) * 2.2
-    for _ in range(620): x, y, a, t = *r.integers(12, N - 12, 2), min(r.uniform(1.2, 3.2) * r.uniform(.6, 1) ** -2.2, 5.6), r.uniform(0, 3.14); V, U0 = np.mgrid[-11:12, -11:12]; p, q = U0 * np.cos(t) + V * np.sin(t), -U0 * np.sin(t) + V * np.cos(t); I[y - 11:y + 12, x - 11:x + 12] += np.exp(-(np.hypot(p / a, q / (a * r.uniform(.25, .9)))) ** 1.3)[..., None] * (np.array([1., .70, .42]) if r.random() < .6 else np.array([.55, .72, 1.])) * r.uniform(.03, .30)
+    for _ in range(620): x, y, a, t = *r.integers(12, N - 12, 2), min(r.uniform(1.2, 3.2) * r.uniform(.6, 1) ** -2.2, 5.6), r.uniform(0, 3.14); V, U0 = np.mgrid[-21:22, -21:22]; p, q = U0 * np.cos(t) + V * np.sin(t), -U0 * np.sin(t) + V * np.cos(t); x, y = np.clip([x, y], 22, N - 23); I[y - 21:y + 22, x - 21:x + 22] += (np.clip(1 - (np.hypot(U0, V) / 21.) ** 4, 0, 1))[..., None] * np.exp(-(np.hypot(p / a, q / (a * r.uniform(.25, .9)))) ** 1.3)[..., None] * (np.array([1., .70, .42]) if r.random() < .6 else np.array([.55, .72, 1.])) * r.uniform(.03, .30)
     return I
 what = sys.argv[1:] or ['group', 'all']
 if 'all' in what: exec(open('edge.py').read())

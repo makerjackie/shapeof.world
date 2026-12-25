@@ -93,7 +93,7 @@ export class Theatre {
     if (Math.floor(this.x + 1e-6) !== Math.floor(was + 1e-6)) { const up = this.x > was; this.stage.flash = this.calm ? 0 : 1; this.onStep(up ? Math.floor(this.x + 1e-6) : Math.floor(was + 1e-6), up, Math.abs(this.speed)) }
     this.stage.flash *= Math.exp(-dt * 5)
     // When all is still, the eye moves a little, so that near things slide over far ones.
-    const idle = this.calm ? 0 : smooth(2.5, 6, this.time - this.hovered), t = this.time, aim: [number, number] = this.calm ? [0, 0] : [this.lean[0] * 0.09 * (1 - idle) + Math.sin(t * 0.31) * 0.026 * idle, this.lean[1] * 0.09 * (1 - idle) + Math.sin(t * 0.23 + 1) * 0.022 * idle]
+    const idle = this.calm ? 0 : smooth(2.5, 6, this.time - this.hovered), t = this.time, aim: [number, number] = this.calm ? [0, 0] : [this.lean[0] * 0.035 * (1 - idle) + Math.sin(t * 0.31) * 0.026 * idle, this.lean[1] * 0.035 * (1 - idle) + Math.sin(t * 0.23 + 1) * 0.022 * idle]
     for (const k of [0, 1]) this.tilt[k] += (aim[k] - this.tilt[k]) * (1 - Math.exp(-dt * 2.6))
     this.onNow({ x: this.x, speed: this.speed, moving: Math.abs(this.speed) > 0.02 })
   }
@@ -105,7 +105,7 @@ export class Theatre {
     if (!this.open && (plates.all.some(p => p.map) || plates.sheeted)) { this.open = true; this.onReady() }
     if (!plates.sheeted && !this.sent && (this.open || this.time > 2.5)) { this.sent = true; const get = () => plates.small().catch(() => { if (!this.gone) window.setTimeout(get, 3000) }); void get() }
     stage.fade = Math.min(stage.fade + (this.open ? dt * 1.6 : 0), 1); const fade = stage.fade; stage.fade = fade * (1 - this.dip)
-    const look = { x, f, ax, ay, px, tilt: this.tilt as readonly [number, number], time: this.time, calm: this.calm }, one = () => 1, draw = (k: Kind[], alpha = 1, gain: (p: { size: number }) => number = one, cut = -1, edge?: [number, number, number]) => plates.draw(k, f, ax, ay, this.tilt, alpha, gain, cut, edge)
+    const look = { x, f, ax, ay, px, tilt: this.tilt as readonly [number, number], time: this.time, calm: this.calm }, one = () => 1, draw = (k: Kind[], alpha = 1, gain: (p: { size: number }) => number = one, cut = -1, slice?: [number, number, number, number?], edge?: [number, number, number]) => plates.draw(k, f, ax, ay, this.tilt, alpha, gain, cut, slice, edge)
     stage.glow = 0.05 + 0.05 * hill(10, 11.5, 17, 19, x) + 0.05 * (1 - smooth(-11, -9.5, x)) 
     stage.begin()
     if (x > 17.5) { const g = inside(x); draw(['web', 'galaxy'], 1, () => g) }
@@ -113,9 +113,9 @@ export class Theatre {
     if (x > 5.9) space.earth(look, dt, false)
     if (x > -3.2 && x < 7.7) draw(['ground', 'lake'])
     if (x > 5.9) space.earth(look, dt, true)
-    if (x > -4.75 && x < -0.9) { const cut = 1 - smooth(-4.62, -4.10, x); if (cut > 0) draw(['cells']); if (cut < 1) draw(['skin'], 1, one, cut > 0 ? cut : -1, [0.30, 0.52, 0.16]) } else if (x < -4.6 && x > -7) draw(['cells'])
+    if (x > -4.75 && x < -0.9) { const cut = 1 - smooth(-4.62, -4.10, x); if (cut > 0) draw(['cells']); if (cut < 1) draw(['skin'], 1, one, cut > 0 ? cut : -1, [17e-6, -1.6e-6, 0.55e-6], [0.30, 0.52, 0.16]) } else if (x < -4.6 && x > -7) draw(['cells'])
     if (x < -8.95) this.atom.draw(look)
-    if (x < -4.6) { const cut = 1 - smooth(-9.66, -9.26, x); if (cut < 1) draw(['chroma'], 1, one, cut > 0 ? cut : -1, [0.55, 0.42, 0.95]) }
+    if (x < -4.6) { const cut = Math.min(1, Math.max(0, (-9.24 - x) / 0.48)); if (cut < 1) draw(['chroma'], 1, one, cut > 0 ? cut : -1, [0.42e-9, -0.78e-9, 0.012e-9, 1], [0.20, 0.20, 0.34]) }
     // The frames, each ten times the one inside it.
     const n0 = Math.floor(x), frames: { x: number; y: number; text: string; on: number }[] = []
     for (let i = 0; i < 4; i++) { const n = n0 - 1 + i, s = 10 ** (n - x), on = n < LOW || n > HIGH || now.plain ? 0 : smooth(0.05, 0.22, s) * (1 - smooth(1.02, 1.9, s)); stage.frames[i].set((s * side * px) / 2, on * 0.24); if (on > 0.05 && s > 0.09 && s < 0.985) frames.push({ x: width / 2 + (s * side) / 2, y: height / 2 + (s * side) / 2, text: raised(n), on: on * smooth(0.09, 0.2, s) * (1 - smooth(0.93, 0.985, s)) }) }

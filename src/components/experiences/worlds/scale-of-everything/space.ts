@@ -109,7 +109,7 @@ void main() { float r = length(vP), z = sqrt(max(1. - r * r, 0.)); vec3 n = vec3
   if (uOnly < .5) { o = vec4(linear(texture(uDay, uv).rgb) * uHas, 1.) * body; return; }
   // The second time round: light and shade, clouds, city lights and air, over the land already drawn.
   float rim = pow(1. - z, 2.6), light = sun * day; vec3 h = normalize(S + vec3(0., 0., 1.)), add = vec3(1., .82, .58) * pow(max(dot(n, h), 0.), 90.) * more.b * .55 * day * (1. - cloud);
-  add += vec3(1., .66, .30) * pow(more.r, 1.7) * 1.5 * (1. - smoothstep(-.18, .05, lit)) * (1. - cloud * .8) + vec3(.94, .96, 1.) * warm * light * cloud * .92 * (1. - rim * .55) + vec3(.016, .004, .0) * smoothstep(-.08, .06, lit) * smoothstep(.30, .08, lit);
+  add += vec3(1., .66, .30) * pow(max(more.r - .22, 0.) / .78, 1.9) * 1.7 * (1. - smoothstep(-.18, .05, lit)) * (1. - cloud * .8) + vec3(.94, .96, 1.) * warm * light * cloud * .92 * (1. - rim * .55) + vec3(.0045, .0016, .0012) * smoothstep(-.08, .06, lit) * smoothstep(.30, .08, lit);
   vec3 air = mix(vec3(.24, .50, 1.), vec3(1., .42, .2), smoothstep(.16, -.08, lit) * .6); add += air * rim * day * 1.05; float beyond = exp(-max(r - 1., 0.) / .013) * smoothstep(1. - uPx, 1. + uPx * .5, r) * (1. - smoothstep(1.06, 1.10, r));
   o = vec4((add * uHas * body + air * beyond * day * .85) * uAir, mix(1., mix(1., light * (1. - cloud * .94) * (1. - rim * .55), body), uAir)); }` })
     this.ball = new Single(new T.Mesh(new T.PlaneGeometry(2, 2), this.globe))
