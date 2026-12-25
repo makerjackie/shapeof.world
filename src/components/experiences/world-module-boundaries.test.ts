@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from 'node:fs'
+import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { dirname, isAbsolute, relative, resolve } from 'node:path'
 import ts from 'typescript'
 import { describe, expect, it } from 'vitest'
@@ -114,5 +114,14 @@ describe('world package module boundaries', () => {
         }
       }
     }
+  })
+
+  it('does not let a small file that is fetched be packed into the page', () => {
+    // Files up to 4 KB become data: links in the real build, and the security rules forbid fetching those.
+    const packed = collectSourceFiles(worldsDirectory).flatMap((file) => importSpecifiers(file)
+      .filter((specifier) => /^\.{1,2}\/.+\?url$/.test(specifier) && !/\.(?:json|bin|wasm|glb|gltf|csv|txt)\?url$/.test(specifier))
+      .filter((specifier) => statSync(resolve(dirname(file), specifier.replace('?url', ''))).size <= 4096)
+      .map((specifier) => `${relative(worldsDirectory, file)} -> ${specifier}: write ?url&no-inline`))
+    expect(packed).toEqual([])
   })
 })
