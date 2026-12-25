@@ -22,7 +22,7 @@ function Lab({ control, book, onRead, onSlow }: Props & { onSlow: (dpr: number) 
   const { gl, scene, camera, size, viewport } = useThree(), eye = camera as PerspectiveCamera
   const detail = size.width * size.height < 420_000 ? 0.62 : 1
   const world = useMemo(() => {
-    const iris = createIris(gl, detail), street = createStreet(gl), made: Partial<Record<PlaceId, Place>> = {}
+    const iris = createIris(detail), street = createStreet(gl), made: Partial<Record<PlaceId, Place>> = {}
     const makers: Record<PlaceId, () => Place> = { pupil: () => createMacro(control.current, iris, detail), retina: () => createInside(control.current, street, detail), myopia: () => createSection(control.current, gl, scene, street, iris, detail, book), blind: () => createBlind(control.current) }
     const get = (id: PlaceId) => { const found = made[id]; if (found) return found; const place = makers[id](); made[id] = place; scene.add(place.group); place.group.visible = false; return place }
     return { iris, street, made, get, rig: createRig() }
@@ -67,5 +67,6 @@ function Lab({ control, book, onRead, onSlow }: Props & { onSlow: (dpr: number) 
 
 export function Scene(props: Props) {
   const [dpr, setDpr] = useState(1.75)
-  return <Canvas dpr={[Math.min(1, dpr), dpr]} camera={{ fov: 32, near: 0.2, far: 400 }} gl={{ antialias: false, powerPreference: 'high-performance' }}><Lab {...props} onSlow={setDpr} /></Canvas>
+  // An ordinary screen gets half as many pixels again, so that thin outlines stay smooth.
+  return <Canvas dpr={[Math.min(1.5, dpr), dpr]} camera={{ fov: 32, near: 0.2, far: 400 }} gl={{ antialias: false, powerPreference: 'high-performance' }}><Lab {...props} onSlow={setDpr} /></Canvas>
 }
