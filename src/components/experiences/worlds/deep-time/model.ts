@@ -32,8 +32,13 @@ export const STOPS: Record<Span, readonly Moment[]> = {
   minute: ['ice', 'people', 'today'],
   second: ['glacial', 'farming', 'today'],
 }
+/** Two moments happened in one place, far from most homes: the globe turns there. Chicxulub in Mexico, and Africa. */
+export const SIGHTS = { dinosaurs: [21.3, -89.5], people: [14, 8] } as const
 /** Seconds it takes to play a whole ruler. */
 export const PLAY: Record<Span, number> = { day: 48, hours: 46, minute: 22, second: 18 }
+
+/** Playing the whole day goes slower where a lot happens at once: the molten start, the snowball, the last hours. */
+export const slowly = (age: number) => line([[540, 0.55], [628, 0.22], [725, 0.22], [770, 1.15], [4340, 1.15], [4390, 0.4]], age)
 
 export const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v))
 export const mix = (a: number, b: number, t: number) => a + (b - a) * t
@@ -65,23 +70,23 @@ export function underIce(lat: number, lon: number, age: number) {
   return SHEETS.some(([a, b, reach]) => 1 - Math.acos(clamp(Math.sin(lat * r) * Math.sin(a * r) + Math.cos(lat * r) * Math.cos(a * r) * Math.cos((lon - b) * r), -1, 1)) / r / reach > (1 - ice) * 0.9)
 }
 /** Metres the sea stood below today's shore. */
-export const seaDrop = (age: number) => 125 * iceAge(age)
+export const seaDrop = (age: number) => 130 * iceAge(age)
 
-/** Distance of the Moon in Earth radii. Today 60.3; 2.46 billion years ago about 50.5 (Lantink 2022); the start is indicated only. */
-export const moonAt = (age: number) => line([[0, 60.3], [650, 57.5], [1400, 54], [2460, 50.5], [3200, 46], [4000, 36], [4300, 22], [4420, 11], [4500, 5.2], [4540, 4.2]], age)
+/** Distance of the Moon in Earth radii. Today 60.3; 1.4 billion years ago 53.5 (Meyers 2018), 2.46 billion years ago 50.5 (Lantink 2022); the start is indicated only. */
+export const moonAt = (age: number) => line([[0, 60.3], [650, 57.5], [1400, 53.5], [2460, 50.5], [3200, 46], [4000, 36], [4300, 22], [4420, 11], [4500, 5.2], [4540, 4.2]], age)
 
 export type Look = { lava: number; cloudy: number; haze: number; blue: number; green: number; rust: number; plants: number; snow: number; sink: number; heat: number; lights: number; ice: number; hit: number; known: number }
 /** Everything the picture needs to know about an age, all of it changing smoothly. */
 export function lookAt(age: number): Look {
   return {
     lava: line([[4385, 0], [4450, 1]], age),
-    cloudy: line([[0, 0.5], [540, 0.5], [636, 0.52], [652, 0.24], [660, 0.42], [664, 0.24], [716, 0.24], [724, 0.5], [2300, 0.54], [2600, 0.5], [3600, 0.54], [4300, 0.56], [4362, 0.62], [4392, 1], [4425, 0.7], [4470, 0.12]], age),
+    cloudy: line([[0, 0.45], [540, 0.45], [636, 0.52], [652, 0.24], [660, 0.42], [664, 0.24], [716, 0.24], [724, 0.5], [2300, 0.54], [2600, 0.5], [3600, 0.54], [4300, 0.56], [4362, 0.62], [4392, 1], [4425, 0.7], [4470, 0.12]], age),
     haze: line([[2340, 0], [2480, 0.86], [2560, 1], [2760, 1], [3050, 0]], age),
     blue: line([[2300, 1], [2600, 0.8], [4000, 0.9], [4400, 1], [4470, 0.35]], age),
     green: line([[540, 0], [900, 0.25], [2200, 0.45], [2500, 1], [3600, 0.9], [4300, 0.35]], age),
     rust: line([[380, 0.35], [470, 0.75], [2100, 1], [2360, 0]], age),
     plants: line([[0, 1], [330, 1], [360, 0.92], [385, 0.7], [410, 0.36], [435, 0.16], [470, 0.05], [485, 0]], age),
-    snow: Math.max(line([[659, 0], [661.5, 1], [717, 1], [727, 0]], age), line([[634, 0], [636, 1], [641, 1], [650, 0]], age)),
+    snow: Math.max(line([[658, 0], [660.5, 1], [717, 1], [726, 0]], age), line([[634, 0], [636, 1], [640, 1], [647, 0]], age)),
     sink: line([[540, 0], [1000, 0.12], [1900, 0.5], [2600, 0.95], [3200, 1.6], [4000, 3.4], [4300, 5]], age),
     heat: line([[4500, 1], [4540, 1.25]], age) * line([[4385, 0.5], [4500, 1]], age),
     lights: 1 - ease(0.00006, 0.00016, age),
@@ -98,6 +103,8 @@ export function groundOf(metres: number, warmest: number): Ground {
   if (warmest < -1) return 'ice'
   if (metres < 18) return 'shore'; if (metres < 900) return 'land'; if (metres < 2600) return 'hills'; return 'high'
 }
+/** The yearly mean against today, in words: the simulations are not good enough for a number of degrees. */
+export const warmth = (more: number) => (more > 9 ? '比今天热得多' : more > 2.5 ? '比今天热' : more > -2.5 ? '和今天差不多热' : more > -9 ? '比今天冷' : '比今天冷得多')
 export type Belt = 'equator' | 'tropics' | 'subtropics' | 'middle' | 'high' | 'polar'
 export const beltOf = (lat: number): Belt => { const a = Math.abs(lat); return a < 8 ? 'equator' : a < 23.5 ? 'tropics' : a < 35 ? 'subtropics' : a < 55 ? 'middle' : a < 66.5 ? 'high' : 'polar' }
 

@@ -36,10 +36,10 @@ export class Eras {
     const old = [...this.got.values()].filter(e => !always(e.age)).sort((a, b) => a.used - b.used)
     while (this.got.size > this.most && old.length) { const e = old.shift()!; if (e.used >= this.tick - 2) break; e.texture.dispose(); this.got.delete(e.age) }
   }
-  /** Asks for what is needed around an age; `ahead` is the way time is moving. */
-  want(age: number, ahead: number) {
-    this.tick++; const a = Math.min(LAST, Math.floor(Math.min(age, LAST) / STEP) * STEP), list = [a, a + STEP]
-    for (let k = 1; k < 5; k++) list.push(ahead < 0 ? a - k * STEP : a + STEP + k * STEP, ...(k < 3 ? [ahead < 0 ? a + STEP + k * STEP : a - k * STEP] : []))
+  /** Asks for what is needed around an age; `ahead` is the way time is moving; `step` is how fine it has to be. */
+  want(age: number, ahead: number, step = STEP) {
+    this.tick++; const a = Math.min(LAST, Math.floor(Math.min(age, LAST) / step) * step), list = [a, a + step]
+    if (step === STEP) for (let k = 1; k < 5; k++) list.push(ahead < 0 ? a - k * STEP : a + STEP + k * STEP, ...(k < 3 ? [ahead < 0 ? a + STEP + k * STEP : a - k * STEP] : []))
     if (age < 3.2 && !ahead) list.length = 2
     const rough = [60, 120, 180, 240, 300, 360, 420, 480, 540, 0].sort((x, y) => Math.abs(x - age) - Math.abs(y - age))
     for (const v of [...list.slice(0, 2), ...rough, ...list.slice(2)]) { if (this.busy.size >= this.lanes) break; if (v >= 0 && v <= LAST) void this.load(v) }
@@ -57,6 +57,7 @@ export class Eras {
     const s = (at(x % WIDE, Math.min(359, y)) - 127.5) / 127.5, warm = (k: number) => (at(k * 180 + Math.min(179, x / 4), 360 + Math.min(89, y / 4)) / 255) * 110 - 60
     return { metres: 8000 * s * Math.abs(s), warmest: warm(0), mean: warm(1) }
   }
+  at(age: number) { return this.got.get(age) }
   get count() { return this.got.size }
   dispose() { this.closed = true; for (const e of this.got.values()) e.texture.dispose(); this.got.clear(); this.raw.clear() }
 }

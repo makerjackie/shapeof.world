@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import { ArrowClockwise, ClockCounterClockwise, GlobeHemisphereEast, HouseLine, Pause, Play, Question, Snowflake, Sun, Timer } from '@phosphor-icons/react'
 import type { ExperienceControls } from '~/components/ExperienceShell'
 import { useArrivedFromShare, useIncomingShareState, useShareableState, useShareCapture } from '~/components/experiences/useShareableState'
@@ -10,7 +10,7 @@ import { useWorldReducedMotion, worldPrefersReducedMotion } from '~/lib/world-mo
 import groundUrl from './art/ground.webp?url'
 import platesUrl from './art/plates.webp?url'
 import turnsUrl from './art/turns.bin?url'
-import { AGES, along, beltOf, clamp, clockText, groundOf, oldest, seaDrop, SPANS, STOPS, underIce, type Moment, type Span } from './model'
+import { AGES, along, beltOf, clamp, clockText, groundOf, oldest, seaDrop, SIGHTS, SPANS, STOPS, underIce, warmth, type Moment, type Span } from './model'
 import { CITIES, CITY_IDS, SHOWN, type CityId } from './places'
 import { ahead, FIRST, Theatre, type Live, type News } from './theatre'
 import { AGO, BELT, GROUND, NAMES, notes, SPAN_NAMES, storyAt } from './words'
@@ -38,7 +38,7 @@ export function DeepTime({ controls }: { controls: ExperienceControls }) {
   const host = useRef<HTMLDivElement>(null), theatre = useRef<Theatre | null>(null), home = useRef<HTMLSpanElement>(null), equator = useRef<HTMLSpanElement>(null)
   useShareCapture(useCallback(() => theatre.current?.snapshot() ?? null, []))
   const told = useRef(0)
-  const tick = useCallback((delta: number, now: News) => { told.current += delta; if (told.current < 0.11) return; told.current = 0; tell(old => (old && old.metres === now.metres && Math.abs(old.age - now.age) < 1e-7 && old.lat === now.lat ? old : { ...now, metres: now.metres ?? (old && Math.abs(old.age - now.age) < 3 ? old.metres : null) })) }, [])
+  const tick = useCallback((delta: number, now: News) => { told.current += delta; if (told.current < 0.11) return; told.current = 0; tell(old => (old && old.metres === now.metres && old.warmer === now.warmer && Math.abs(old.age - now.age) < 1e-7 && old.lat === now.lat ? old : { ...now, metres: now.metres ?? (old && Math.abs(old.age - now.age) < 3 ? old.metres : null) })) }, [])
   useEffect(() => {
     let t: Theatre
     try { t = theatre.current = new Theatre(host.current!, live.current, URLS) } catch (error) { console.error(error); setBroken(true); return }
@@ -51,8 +51,7 @@ export function DeepTime({ controls }: { controls: ExperienceControls }) {
 
   const enter = (span: Span, age = live.current.opening ? oldest(span) : Math.min(live.current.age, oldest(span)), playing = false) => { setSheet(-1); setPicking(false); change({ span, age, playing, opening: false }) }
   const away = useRef(false)
-  /** The asteroid fell far from most homes: look there, and come back with the next stop. */
-  const go = (moment: Moment) => { const there = moment === 'dinosaurs', turn = there ? theatre.current?.toCrater() : away.current ? ahead() : undefined; away.current = there; change({ age: AGES[moment], playing: false, ...(turn ? { turn } : {}) }) }
+  const go = (moment: Moment) => { const sight = moment in SIGHTS ? SIGHTS[moment as keyof typeof SIGHTS] : null, turn = sight ? theatre.current?.toward(sight, AGES[moment]) : away.current ? ahead() : undefined; away.current = !!sight; change({ age: AGES[moment], playing: false, ...(turn ? { turn } : {}) }) }
   const settle = (id: Exclude<CityId, 'none'>) => { setCity(id); change({ lat: CITIES[id].lat, lon: CITIES[id].lon, turn: { ...live.current.turn, yaw: 0, pitch: 0 } }) }
   const name = city === 'none' ? tx('你家') : tx(CITIES[city].name), words = storyAt(ui.age), number = (v: number, digits = 0) => v.toLocaleString(english ? 'en-US' : 'zh-CN', { maximumFractionDigits: digits })
 
@@ -66,9 +65,9 @@ export function DeepTime({ controls }: { controls: ExperienceControls }) {
   const where = () => {
     const n = news; if (!n) return ''; if (n.age > 4000) return tx('今天的陆地，一块都还没有'); if (n.age > 2500) return tx('这块地多半还没长出来'); if (n.age > 545) return tx('太久了，说不准在哪')
     if (n.since < 1000 && n.since < n.age) return tx('这块地还没长出来')
-    const lat = tx(n.lat >= 0 ? '北纬 {n}°' : '南纬 {n}°').replace('{n}', Math.abs(n.lat).toFixed(0)), belt = tx(BELT[beltOf(n.lat)]); if (n.metres === null) return `${belt} · ${lat}`
+    const lat = tx(n.age > 400 ? (n.lat >= 0 ? '大约北纬 {n}°' : '大约南纬 {n}°') : n.lat >= 0 ? '北纬 {n}°' : '南纬 {n}°').replace('{n}', Math.abs(n.lat).toFixed(0)), belt = tx(BELT[beltOf(n.lat)]); if (n.metres === null) return `${belt} · ${lat}`
     if (underIce(ui.lat, ui.lon, n.age)) return `${tx('压在几百米厚的冰底下')} · ${lat}`
-    const ground = groundOf(n.metres, n.warmest); return tx('{belt}，{ground}').replace('{belt}', belt).replace('{ground}', tx(GROUND[ground])) + ` · ${lat} · ${seaDrop(n.age) > 25 ? tx('比今天冷') : tx('平均 {t}°C').replace('{t}', n.mean.toFixed(0))}`
+    const ground = groundOf(n.metres, n.warmest), warm = n.age < 0.0002 || (n.age > 0.13 && n.age < 3.2) ? null : seaDrop(n.age) > 25 ? -6 : n.warmer; return tx('{belt}，{ground}').replace('{belt}', belt).replace('{ground}', tx(GROUND[ground])) + ` · ${lat}${warm === null ? '' : ` · ${tx(warmth(warm))}`}`
   }
 
   return (
@@ -118,7 +117,7 @@ export function DeepTime({ controls }: { controls: ExperienceControls }) {
           <div className="dt-track">
             <Slider label={tx('时间')} value={Math.round(at * STEPS)} min={0} max={STEPS} step={1} readout={`${clock}，${ago(ui.age)}`} onChange={v => change({ age: Math.max(0, (1 - v / STEPS) * long), playing: false })} />
             {next < 1 && <i className="dt-next" style={{ left: `calc(7px + (100% - 14px) * ${Math.min(next, 0.994)})` }} />}
-            {stops.map((id, k) => { const x = along(ui.span, AGES[id]), on = Math.abs(ui.age - AGES[id]) < long * 0.012; return <button key={id} type="button" className="dt-stop" data-end={k === stops.length - 1 || undefined} data-low={k % 2 === 1 || undefined} aria-pressed={on} style={{ left: `calc(7px + (100% - 14px) * ${x})` }} onClick={() => go(id)}><span>{tx(NAMES[id])}</span></button> })}
+            {stops.map((id, k) => { const left = `calc(7px + (100% - 14px) * ${along(ui.span, AGES[id])})`; return <Fragment key={id}><i className="dt-tick" style={{ left }} /><button type="button" className="dt-stop" data-id={id} data-end={k === stops.length - 1 || undefined} data-low={k % 2 === 1 || undefined} aria-pressed={Math.abs(ui.age - AGES[id]) < long * 0.012} style={{ left }} onClick={() => go(id)}>{tx(NAMES[id])}</button></Fragment> })}
           </div>
         </div>
       </div>
