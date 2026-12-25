@@ -91,14 +91,14 @@ const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v)), smooth =
  * The surface rises where the hole's pull lowers the ground under it: the first-order tide of a star whose mass sits
  * at its centre. When the near side can no longer be held, the round shape runs out into a drop, and a star that has
  * lost much of itself is drawn out into a strip. The drop is the curve x = cos θ, y = sin θ · sinᵐ(θ/2): a circle for
- * m = 0, always round but for its tip. Returns how much spills, 0 to 1.
+ * m = 0, always round but for its tip. `round` takes the tip away again, 0 to 1. Returns how much spills, 0 to 1.
  */
-export function outline(out: Float32Array, e: Env): number {
+export function outline(out: Float32Array, e: Env, round = 0): number {
   const R = Math.max(0.02, e.body), m = Math.max(0.05, e.mass), far = len(e.hole), D = Math.max(2.08, far / R), M = e.pull / m, w = (e.spin * e.spin * R ** 3) / m
   const over = (side: number) => M * (1 / (D - side) ** 2 - 1 / D ** 2) * side + w - 1, spill = clamp((over(1) + 0.35) * 0.9), alike = clamp((D - 5) / 14)
   const tide = (c: number) => { const x = M * (1 / Math.sqrt(1 + D * D - 2 * D * c) - 1 / D - c / (D * D)) + (w / 2) * (0.5 * c * c - 1 / 6); return x > 0 ? x / (1 + 1.1 * x) : Math.max(x, -0.6) / (1 - 0.9 * x) }
   const drawnOut = smooth((1 - e.mass) / 0.75), long = 1 + 1.5 * drawnOut, thin = 1 / Math.sqrt(1 + 0.9 * drawnOut), room = Math.max(0.2 * R, far - 2.9 * e.rs)
-  const top = R * (1 + tide(1) + 0.5 * spill * spill) * long, tip = room - Math.log1p(Math.exp((room - top) * 9)) / 9, back = R * (1 + mix(tide(-1), tide(1) + 0.3 * spill, alike)) * (1 + 0.9 * drawnOut), wide = R * (1 + tide(0) * 0.8) * thin, drop = 1.15 * smooth((spill - 0.05) / 0.9) * (1 - alike)
+  const top = R * (1 + tide(1) + 0.5 * spill * spill) * long, tip = room - Math.log1p(Math.exp((room - top) * 9)) / 9, back = R * (1 + mix(tide(-1), tide(1) + 0.3 * spill, alike)) * (1 + 0.9 * drawnOut), wide = R * (1 + tide(0) * 0.8) * thin, drop = 1.15 * smooth((spill - 0.05) / 0.9) * (1 - alike) * (1 - round)
   // The curve, laid out finely, then read off at even angles as seen from the centre.
   const half = (Math.max(tip, 0.15 * R) + back) / 2, mid = Math.max(tip, 0.15 * R) - half, fat = -drop / (2 + drop), most = Math.sqrt(1 - fat * fat) * ((1 - fat) / 2) ** (drop / 2), both = 0.55 * alike * spill
   let j = 0, a0 = 0, r0 = mid + half; const N = 240, point = (k: number) => { const q = (Math.PI * k) / N, x = mid + half * Math.cos(q), y = (wide * Math.sin(q) * Math.sin(q / 2) ** drop * Math.sin(q) ** both) / most; return [Math.atan2(y, x), Math.hypot(x, y)] }

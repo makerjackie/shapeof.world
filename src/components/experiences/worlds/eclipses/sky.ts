@@ -232,6 +232,8 @@ export class Sky implements Painter {
   /** Share of sunlight left at the spot, for sound and words. */
   light = 1
   private opened = -1
+  /** The moment painted last. */
+  private before = 0
   private air: T.WebGLRenderTarget
   private sky: Fill
   private scene: Fill
@@ -289,9 +291,10 @@ export class Sky implements Painter {
     const scale = 2 / (view.l1 + view.l2)
     u.uOff.value.set(view.dx / scale, view.dy / scale); u.uCone.value.set(scale, view.ratio, Math.abs(view.l2), view.l2 < 0 ? 1 : .25)
     const left = beads(view); this.light = left.light
-    // The eye opens slowly in the dark and closes fast in the light.
-    const want = 1 / (Math.pow(left.light, .92) + DIMMEST)
-    this.opened = this.opened < 0 || delta > .4 ? want : T.MathUtils.damp(Math.log(this.opened), Math.log(want), want > this.opened ? 2.2 : 7, delta)
+    // The eye opens slowly in the dark and closes fast in the light. Where the show, or a hand on the slider, runs
+    // through minutes of the eclipse in a moment, the eye has had those minutes too, so the sky does not sink and recover.
+    const want = 1 / (Math.pow(left.light, .92) + DIMMEST), had = delta + Math.max(0, Math.abs(time - this.before) / 1000 - 4 * delta); this.before = time
+    this.opened = this.opened < 0 || delta > .4 ? want : T.MathUtils.damp(Math.log(this.opened), Math.log(want), want > this.opened ? 2.2 : 7, had)
     if (this.opened !== want) this.opened = Math.exp(this.opened)
     const low = Math.max(view.altitude, 3), day = 5.6 * Math.pow(38 / low, .35)
     u.uOpen.value = this.opened * day; u.uOpenSun.value = T.MathUtils.lerp(Math.min(this.opened, 30), 1, filter)

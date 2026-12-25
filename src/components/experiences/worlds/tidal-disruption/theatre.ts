@@ -73,6 +73,8 @@ export class Theatre {
   private feeding = true
   private lean: V3 = [1, 0, 0]
   private spill = 0
+  /** 1 while the hole is near the middle of the star, and wearing off after that. */
+  private round = 0
   private star = 1
   private held = false
   /** False while a film moves the eye itself. */
@@ -115,14 +117,14 @@ export class Theatre {
   }
 
   /** Goes to the page that `live` names. */
-  enter() { const f = this.flight; this.show = null; this.shape.fill(1); this.speed.fill(0); this.spill = 0; f.near = this.live.near; f.suns = this.live.view === 'heavy' ? this.live.suns : MILLION; f.narrow = this.narrow; if (this.flying) { f.enter(this.live.view, this.swarm); this.lean = unit(f.env.hole) } else { this.guided = this.auto = true; this.rate = RATE; this.again(); if (this.ready) this.warm(90) } if (this.ready) this.stage.fade = Math.min(this.stage.fade, 0.25) }
+  enter() { const f = this.flight; this.show = null; this.shape.fill(1); this.speed.fill(0); this.spill = this.round = 0; f.near = this.live.near; f.suns = this.live.view === 'heavy' ? this.live.suns : MILLION; f.narrow = this.narrow; if (this.flying) { f.enter(this.live.view, this.swarm); this.lean = unit(f.env.hole) } else { this.guided = this.auto = true; this.rate = RATE; this.again(); if (this.ready) this.warm(90) } if (this.ready) this.stage.fade = Math.min(this.stage.fade, 0.25) }
   /** The aim, or the weight of the hole, has been changed on the page. */
   aim(held = false) { const f = this.flight; f.near = this.live.near; f.suns = this.live.view === 'heavy' ? this.live.suns : MILLION; f.held = held; if (f.phase !== 'aim') { f.turn = [0, 0]; f.reset(this.swarm); this.shape.fill(1); if (f.view === 'throw') { f.settle(); this.stage.fade = 0.2 } } else f.aim(); f.seconds = 0 }
   throw() { const f = this.flight; if (f.phase !== 'aim') this.aim(); f.held = false; f.star = Math.max(f.star, 0.6); f.go() }
   /** A whole new star, and the hole back at its place. */
   again() {
     if (this.flying) { this.aim(); return }
-    this.swarm.reset(); this.tracers.reset(); Object.assign(this.env, { mass: 1, body: 1 }); this.star = this.ready ? 0 : 1; this.feeding = true; this.held = this.moved = false; this.sinceWhole = 0; this.pace = 1; this.spill = 0; this.shape.fill(1); this.speed.fill(0); this.holeV = [0, 0, 0]
+    this.swarm.reset(); this.tracers.reset(); Object.assign(this.env, { mass: 1, body: 1 }); this.star = this.ready ? 0 : 1; this.feeding = true; this.held = this.moved = false; this.sinceWhole = 0; this.pace = 1; this.spill = this.round = 0; this.shape.fill(1); this.speed.fill(0); this.holeV = [0, 0, 0]
     this.want = this.place(this.narrow ? [-0.29, -0.09] : [-0.04, 0.53]); this.env.hole = [...this.want]; this.settle(1e9)
   }
   /** The place in the plane of the star, facing the eye, under a point of the picture (−1 to 1). */
@@ -153,12 +155,17 @@ export class Theatre {
   /** The plane of the disc turns with the hole, always seen a little from above. */
   private settle(delta: number) {
     const { F } = this.view(), e = this.env, toEye: V3 = [-F[0], -F[1], -F[2]], D = Math.max(0.3, len(e.hole)), out = unit(e.hole), side = cross(toEye, out), n = unit(plus([toEye[0] * Math.cos(HAND.slant), toEye[1] * Math.cos(HAND.slant), toEye[2] * Math.cos(HAND.slant)], side, Math.sin(HAND.slant) * -1)), k = 1 - Math.exp(-delta * 5)
-    e.axis = unit(plus(e.axis, plus(n, e.axis, -1), k)); this.lean = unit(plus(this.lean, plus(out, this.lean, -1), 1 - Math.exp(-delta * 8))); e.spin = HAND.turning * Math.sqrt((e.pull + 1) / Math.max(1.5, D) ** 3) * ease(0.1, 0.8, e.mass)
+    // A hole that goes right through the middle is on the other side in an instant. The star is not swung round after
+    // it: the same outline is read from its other end, and flows from there into its new shape.
+    if (dot(out, this.lean) < 0) { this.lean = [-this.lean[0], -this.lean[1], -this.lean[2]]; this.shape.reverse(); this.speed.reverse() }
+    e.axis = unit(plus(e.axis, plus(n, e.axis, -1), k)); this.lean = unit(plus(this.lean, plus(out, this.lean, -1), 1 - Math.exp(-delta * 8 * ease(0.1, 0.6, len(e.hole))))); e.spin = HAND.turning * Math.sqrt((e.pull + 1) / Math.max(1.5, D) ** 3) * ease(0.1, 0.8, e.mass)
   }
   /** The outline swings into its new shape like jelly. */
   private wobble(seconds: number) {
-    const open = outline(this.goal, this.env); this.spill = mix(this.spill, open, 1 - Math.exp(-seconds * 6)); const steps = Math.max(1, Math.ceil(seconds / 0.012)), h = seconds / steps
-    for (let j = 0; j < steps; j++) for (let i = 0; i < ANGLES; i++) { this.speed[i] += ((this.goal[i] - this.shape[i]) * 46 - this.speed[i] * 7) * h; this.shape[i] += this.speed[i] * h }
+    // With the hole near the middle there is no side to lean to: what is left draws together into a ball, and has no tip for a while.
+    const deep = this.flying ? 0 : 1 - ease(0.12, 0.5, len(this.env.hole)), ball = 0.72 * this.env.body; this.round = Math.max(deep, this.round - seconds * 0.6)
+    const open = outline(this.goal, this.env, this.round); this.spill = mix(this.spill, open, 1 - Math.exp(-seconds * 6)); const steps = Math.max(1, Math.ceil(seconds / 0.012)), h = seconds / steps, grip = 1 - Math.exp(-h * 26 * deep)
+    for (let j = 0; j < steps; j++) for (let i = 0; i < ANGLES; i++) { this.speed[i] += ((mix(this.goal[i], ball, deep) - this.shape[i]) * 46 - this.speed[i] * 7) * h; this.speed[i] *= 1 - grip; this.shape[i] += this.speed[i] * h + (ball - this.shape[i]) * grip }
     fillTexture(this.gl, this.outline, ANGLES, 1, this.shape)
   }
   /** Moves everything on by `span` units of star time. */
@@ -213,7 +220,7 @@ export class Theatre {
   draw() {
     const { gl, stage, swarm } = this, v = this.view(), e = this.env, w = stage.light.width, h = stage.light.height
     const f = this.flight, flying = this.flying, scale = !flying || f.phase === 'glow' ? 1 : (f.phase === 'spread' ? this.eye.far : Math.min(this.eye.far, len(v.eye))) / 7.45, idle = flying && (f.phase === 'aim' || f.phase === 'gone' || f.share < 0.002)
-    const all: Values = { ...this.physics(), uEye: v.eye, uF: v.F, uR: v.R, uU: v.U, uTan: v.tan, uShift: this.eye.shift, uBend: this.bend, uSeen: this.seen, uOutline: this.outline, uLean: this.lean, uTime: this.clock, uSize: [w, h], uShutter: flying && f.phase !== 'glow' ? 0.007 : 0.024, uPixel: (2 * v.tan[1]) / h, uTop: Math.max(...this.shape) * 1.01, uSpill: this.spill, uBorn: this.star, uBare: 0.2 * (1 - e.body), uStar: ease(0.02, 0.24, e.mass), uSky: 1, uStrand: flying && f.phase === 'fly' ? 0.92 : 0, uScale: scale, uDim: flying ? f.gleam(scale) : 1 }
+    const all: Values = { ...this.physics(), uEye: v.eye, uF: v.F, uR: v.R, uU: v.U, uTan: v.tan, uShift: this.eye.shift, uBend: this.bend, uSeen: this.seen, uOutline: this.outline, uLean: this.lean, uTime: this.clock, uSize: [w, h], uShutter: flying && f.phase !== 'glow' ? 0.007 : 0.024, uPixel: (2 * v.tan[1]) / h, uTop: Math.max(...this.shape) * 1.01, uSpill: this.spill * (flying ? 1 : ease(0.05, 0.6, len(e.hole))), uBorn: this.star, uBare: 0.2 * (1 - e.body), uStar: ease(0.02, 0.24, e.mass), uSky: 1, uStrand: flying && f.phase === 'fly' ? 0.92 : 0, uScale: scale, uDim: flying ? f.gleam(scale) : 1 }
     stage.space.bind(); gl.disable(gl.BLEND); useProgram(gl, this.space, all); gl.drawArrays(gl.TRIANGLES, 0, 3)
     const many = swarm.across * swarm.rows, share = 655360 / many
     stage.gas.bind(true); if (idle) { stage.sparks.bind(true); stage.show(this.noise, this.clock, 1); return } const small: Values = { ...all, uSize: [stage.gas.width, stage.gas.height], uGain: 0.034 * Math.sqrt(share) * (flying && f.view === 'heavy' ? 0.5 : 1), uThin: 0.22 * share }; swarm.drawGas(small, 1); swarm.drawGas({ ...small, uThin: small.uThin as number * 3 }, -1, 0.33)

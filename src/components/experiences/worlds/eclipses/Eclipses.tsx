@@ -32,7 +32,7 @@ const opensAt = () => tarifaStory().progressOf(tarifa().inStart! - 11 * SECOND)
 const darkest = () => tarifaStory().progressOf(tarifa().inStart! + 60 * SECOND)
 const chaseFrom = () => { const [a, b] = chaseTrack(); return (tarifa().most - a) / (b - a) }
 
-type State = Live & { playing: boolean }
+type State = Live
 
 export function Eclipses({ controls }: { controls: ExperienceControls }) {
   const tx = useExperienceI18n(), english = useI18n().locale === 'en', incoming = useIncomingShareState(), arrived = useArrivedFromShare(), calm = useWorldReducedMotion()

@@ -31,6 +31,7 @@ export type Live = {
   hand: Hand
   globe: Hand
   still: boolean
+  playing: boolean
 }
 export const still = (): Hand => ({ yaw: 0, pitch: 0, zoom: 1 })
 
@@ -85,6 +86,7 @@ export class Theatre {
   private sight = 0
   private far = 0
   private flat = 0
+  private slid = 0
   private wide = 1
   private tall = 1
   private pane: { sky: Pane; globe: Pane } = { sky: WHOLE, globe: WHOLE }
@@ -201,6 +203,9 @@ export class Theatre {
     s.zoom = Math.exp(mix(Math.log(zoom), 0, k)); s.filter = k; s.rise = 0
   }
 
+  /** One pixel of the slider is worth up to two minutes of the eclipse, so under a hand the sky glides from one pixel to the next. */
+  private glide(to: number, delta: number) { return this.slid = this.live.playing || this.live.still ? to : T.MathUtils.clamp(T.MathUtils.damp(this.slid, to, 16, delta), to - .006, to + .006) }
+
   private paint(delta: number) {
     const l = this.live, { narrow, short } = this, aspect = this.wide / this.tall
     const act = l.mode === 'tilt' ? 'tilt' : l.mode === 'moon' ? `moon-${l.from}` : l.mode, changed = act !== this.key
@@ -213,7 +218,7 @@ export class Theatre {
     this.since += delta
     let shot: Shot, glow = 1
     if (l.mode === 'under') {
-      const time = tarifaStory().timeAt(l.at)
+      const time = tarifaStory().timeAt(this.glide(l.at, delta))
       if (narrow) this.skyState(delta, '2027', TARIFA, time, WHOLE, (l.opening ? .53 : .525) + (short ? .07 : 0), l.opening ? .83 : .81, .5, l.opening ? .60 : .58)
       else this.skyState(delta, '2027', TARIFA, time, WHOLE, .34, .79, .655, .44)
       shot = [{ painter: this.sky, pane: WHOLE }]
@@ -266,7 +271,7 @@ export class Theatre {
 
   private paintPlay(delta: number, narrow: boolean): Shot {
     const { live: l, short } = this, story = storyFor(l.eclipse, l.place.lat, l.place.lon), e = ECLIPSES[l.eclipse], track = trackOf(e)
-    const time = story ? story.timeAt(l.play) : track[0] + (track[1] - track[0]) * l.play
+    const at = this.glide(l.play, delta), time = story ? story.timeAt(at) : track[0] + (track[1] - track[0]) * at
     this.pane = narrow ? { sky: { x: 0, y: 0, w: 1, h: .545 }, globe: { x: 0, y: .545, w: 1, h: .455 } } : { sky: { x: 0, y: 0, w: .66, h: 1 }, globe: { x: .66, y: 0, w: .34, h: 1 } }
     const { sky, globe } = this.pane
     if (narrow) this.skyState(delta, l.eclipse, l.place, time, sky, .77, .985, .5, short ? .86 : .84, short ? .24 : .3)
