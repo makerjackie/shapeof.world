@@ -3,7 +3,6 @@
 .td-stage canvas { width: 100%; height: 100%; }
 .wk .td-broken { position: absolute; left: 50%; top: 50%; z-index: 2; max-width: 80cqw; color: #f4ece2; transform: translate(-50%, -50%); }
 .wk:has(.td-stage)::before { background: linear-gradient(180deg, rgba(4, 7, 14, .5), transparent 96px), linear-gradient(0deg, rgba(4, 6, 12, .5), transparent 18%); }
-/* Phones hold the words above the picture. */
 .wk:has(.td-stage[data-opening])::before { background: radial-gradient(ellipse 52cqw 62cqh at 6% 50%, rgba(4, 7, 14, .78), rgba(5, 8, 16, .45) 48%, transparent 76%), linear-gradient(180deg, rgba(4, 7, 14, .5), transparent 96px); }
 .wk:has(.td-stage:not([data-opening])):has(.wk-title)::before { background: radial-gradient(ellipse 46cqw 56cqh at 0% 18%, rgba(4, 7, 14, .8), rgba(5, 8, 16, .45) 48%, transparent 76%), linear-gradient(180deg, rgba(4, 7, 14, .5), transparent 96px), linear-gradient(0deg, rgba(4, 6, 12, .5), transparent 18%); }
 .wk:has(.td-stage) :is(.wk-title, .wk-hint)::after { content: none; }
@@ -52,6 +51,9 @@
 .td-curve b { color: #ffd7a8; font-weight: 560; }
 
 @container (max-width: 720px) or (max-aspect-ratio: 9/10) {
+  /* Here the words stand above the picture, so the shade stays off the hole. */
+  .wk:has(.td-stage[data-opening])::before,
+  .wk:has(.td-stage:not([data-opening])):has(.wk-title)::before { background: linear-gradient(180deg, rgba(4, 7, 14, .62), rgba(4, 7, 14, .42) 22%, transparent 40%), linear-gradient(0deg, rgba(4, 6, 12, .5), transparent 18%); }
   .td-facts { gap: 4px 20px; }
   .td-facts dd { font-size: 19px; }
   .td-tag b { font-size: 12px; }
