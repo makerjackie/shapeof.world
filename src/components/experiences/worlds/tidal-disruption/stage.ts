@@ -6,7 +6,8 @@ const MERGE = /* glsl */`
 in vec2 vUv; out vec4 o; uniform sampler2D uSpace, uGas, uFlow, uSparks; uniform float uTime, uThick; uniform vec2 uSize;
 ${noiseGlsl}
 void main() {
-  vec3 c = texture(uSpace, vUv).rgb; vec4 g = texture(uGas, vUv), f = texture(uFlow, vUv);
+  // Thin gas in front of the shadow would only grey it: there it takes a real stream to be seen.
+  vec4 far = texture(uSpace, vUv), g = texture(uGas, vUv), f = texture(uFlow, vUv); vec3 c = far.rgb, spark = texture(uSparks, vUv).rgb; g *= mix(1., smoothstep(.02, .30, g.a * uThick), far.a); spark *= mix(1., smoothstep(.02, .3, spark.r), far.a);
   if (g.a > 1e-4) {
     // The gas flows along f: noise smeared that way gives it strands finer than the specks it is made of.
     vec2 way = f.xy / max(length(f.xy), 1e-4), px = 900. / vec2(uSize.y); float sure = smoothstep(.15, .7, length(f.xy) / max(f.z, 1e-4)), sum = 0., fine = 0.;
@@ -14,7 +15,7 @@ void main() {
     float strand = mix(.5, sum / 13., sure), hair = mix(.5, fine / 13., sure); float body = clamp(.5 + (strand - .5) * 3.6 + (hair - .5) * 3.8, 0., 1.6);
     float deep = g.a * uThick * (.35 + 1.3 * body), cover = 1. - exp(-deep); vec3 hue = g.rgb / g.a; c = c * exp(-deep * .85) + hue * cover * (.12 + .74 * body * body);
   }
-  o = vec4(c + texture(uSparks, vUv).rgb, 1.);
+  o = vec4(c + spark, 1.);
 }`
 const DOWN = /* glsl */`in vec2 vUv; uniform sampler2D uFrom; uniform vec2 uStep; uniform float uMost; out vec4 o; vec3 at(vec2 k) { return min(max(texture(uFrom, vUv + k * uStep).rgb, 0.), vec3(uMost)); }
 void main() { o = vec4(at(vec2(0.)) * .25 + (at(vec2(-1.)) + at(vec2(1., -1.)) + at(vec2(-1., 1.)) + at(vec2(1.))) * .125 + (at(vec2(-2., 0.)) + at(vec2(2., 0.)) + at(vec2(0., 2.)) + at(vec2(0., -2.))) * .0625, 1.); }`

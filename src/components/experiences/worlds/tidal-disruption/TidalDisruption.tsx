@@ -41,7 +41,7 @@ export function TidalDisruption({ controls }: { controls: ExperienceControls }) 
     t.onMarks = (at: Marks) => {
       ring.current?.setAttribute('d', at.ring); way.current?.setAttribute('d', at.way)
       const put = (key: string, p?: [number, number]) => { const e = tags.current[key]; if (!e) return; e.style.visibility = p ? 'visible' : 'hidden'; if (p) e.style.transform = `translate(${p[0].toFixed(1)}px, ${p[1].toFixed(1)}px)` }
-      put('star', at.way ? at.star : undefined); put('line', at.ring ? at.edge : undefined); put('off', at.ends[0]); put('back', at.ends[1])
+      put('star', at.way ? at.star : undefined); put('line', at.ring ? at.edge : undefined); put('off', at.ends[0]); put('back', at.ends[1]); put('rest', at.rest)
     }
     return () => { t.dispose(); theatre.current = null }
   }, [change])
@@ -58,7 +58,7 @@ export function TidalDisruption({ controls }: { controls: ExperienceControls }) 
       <div ref={host} className="td-stage" data-view={ui.view} data-phase={ui.view === 'tear' ? undefined : news.phase} data-ready={settled || undefined} data-opening={opening || undefined} />
       {broken && <p className="td-broken" role="status">{tx('这台设备画不出这个画面，换一个新一点的浏览器试试。')}</p>}
       {ui.view !== 'tear' && <svg className="td-lines" data-experience-overlay="true" aria-hidden="true"><path ref={ring} className="td-ring" /><path ref={way} className="td-way" /></svg>}
-      {ui.view !== 'tear' && ([['star', '太阳'], ['line', '撕裂线'], ['off', '飞走的一半'], ['back', '回来的一半']] as const).map(([key, name]) => <span key={key} ref={node => { tags.current[key] = node }} className="td-tag" data-tag={key} data-experience-overlay="true" aria-hidden="true" style={{ visibility: 'hidden' }}><b>{tx(name)}</b></span>)}
+      {ui.view !== 'tear' && ([['star', '太阳'], ['line', '撕裂线'], ['off', '飞走的一半'], ['back', '回来的一半'], ['rest', '剩下的太阳']] as const).map(([key, name]) => <span key={key} ref={node => { tags.current[key] = node }} className="td-tag" data-tag={key} data-experience-overlay="true" aria-hidden="true" style={{ visibility: 'hidden' }}><b>{tx(name)}</b></span>)}
       {ui.view === 'tear' ? tearView() : ui.view === 'throw' ? throwView() : heavyView()}
       {sheet >= 0 && sheetView()}
       <ModeBar label={tx('选择体验')} value={ui.view} onChange={enter} modes={[{ id: 'tear', label: tx('撕'), icon: Spiral }, { id: 'throw', label: tx('扔'), icon: HandSwipeRight }, { id: 'heavy', label: tx('多重'), icon: Scales }]} />
@@ -94,7 +94,7 @@ export function TidalDisruption({ controls }: { controls: ExperienceControls }) 
           {facts.length > 0 && <Facts items={facts} />}
           {over && <><Action primary icon={ArrowClockwise} onClick={again}>{tx('再扔一颗')}</Action>{phase === 'glow' && <Action icon={Question} onClick={() => setSheet(0)}>{tx('真的看到过吗')}</Action>}</>}
         </WorldTitle>
-        {phase === 'glow' && <Curve now={curve} label={tx('真的一次：AT2019qiz，2019 年')} unit={tx('最亮：94 亿个太阳')} first={tx('开始变亮')} last={tx('半年后')} value={tx('现在：{n} 亿个太阳').replace('{n}', count(Number(((bright(curve) / SUNLIGHT) / 1e8).toPrecision(2)), 1))} />}
+        {phase === 'glow' && <Curve now={curve} label={tx('真的一次：AT2019qiz，2019 年')} unit={tx('最亮：94 亿个太阳')} first={tx('开始变亮')} last={tx('半年后')} value={tx('现在：{n} 亿个太阳').replace('{n}', count(Number((bright(curve) / SUNLIGHT / (english ? 1e9 : 1e8)).toPrecision(2)), english ? 2 : 1))} />}
         {phase === 'aim' && <Transport label={tx('擦过黑洞多近')} value={ui.near} min={NEAR[0]} max={NEAR[1]} step={1} onChange={value => { change({ near: value }); theatre.current?.aim() }} onPlay={() => theatre.current?.throw()} playLabel={tx('扔出去')} start={tx('正中')} end={tx('远')} readout={`${far} ${unit}`} note={tx('大小和远近都是真比例，黑洞有一百万个太阳重')} />}
         {(phase === 'glow' || phase === 'spread') && <p className="td-note" data-experience-overlay="true">{tx(phase === 'glow' ? '盘转得比真的慢很多；真的盘主要发紫外线和 X 光，颜色是为了看清' : '碎流画粗了；时间越走越快')}</p>}
       </>

@@ -1,6 +1,6 @@
 /**
  * Numbers and orbits for a sunlike star that passes a black hole. Lengths in radii of the Sun, masses in Suns,
- * G = 1: one unit of time is 1594 seconds. Sources for every number are in SOURCE.md.
+ * G = 1: one unit of time is 1593 seconds. Sources for every number are in SOURCE.md.
  */
 import { inside, type V3 } from './tide'
 
@@ -55,10 +55,10 @@ export function wayOf(pull: number, rs: number, from: V3, near: number, end: num
 /** One Kepler step of any length round a pull at the origin, in place (universal variables; Vallado, algorithm 8). */
 export function coast(p: V3, v: V3, pull: number, span: number) {
   const r0 = Math.hypot(...p), k = Math.sqrt(pull / r0 ** 3), w = v.map(x => x / (r0 * k)) as V3, t = span * k, a = 2 - (w[0] ** 2 + w[1] ** 2 + w[2] ** 2), d = (p[0] * w[0] + p[1] * w[1] + p[2] * w[2]) / r0
-  let s = t, c2 = 0.5, c3 = 1 / 6, r = 1
-  for (let i = 0; i < 60; i++) {
+  let s = a > 0.01 ? Math.min(t, Math.max(t * a, 0.5 * Math.cbrt(t))) : t / (1 + Math.cbrt(t) ** 2), low = 0, high = Infinity, c2 = 0.5, c3 = 1 / 6, r = 1
+  for (let i = 0; i < 90; i++) {
     const z = a * s * s; if (z > 1e-3) { const q = Math.sqrt(z); c2 = (1 - Math.cos(q)) / z; c3 = (q - Math.sin(q)) / q ** 3 } else if (z < -1e-3) { const q = Math.sqrt(-z); c2 = (Math.cosh(q) - 1) / -z; c3 = (Math.sinh(q) - q) / q ** 3 } else { c2 = 0.5 - z / 24; c3 = 1 / 6 - z / 120 }
-    const f = s * (1 - z * c3) + d * s * s * c2 + s ** 3 * c3 - t; r = 1 - z * c2 + d * s * (1 - z * c3) + s * s * c2; const h = f / r; s -= h; if (Math.abs(h) < 1e-12 * Math.max(1, Math.abs(s))) break
+    const f = s * (1 - z * c3) + d * s * s * c2 + s ** 3 * c3 - t; r = 1 - z * c2 + d * s * (1 - z * c3) + s * s * c2; if (f > 0) high = s; else low = s; let next = s - f / r; if (!(next > low && next < high)) next = high < Infinity ? (low + high) / 2 : s * 2; const h = next - s; s = next; if (Math.abs(h) < 1e-12 * Math.max(1, s)) break
   }
   const f = 1 - s * s * c2, g = t - s ** 3 * c3, z = a * s * s, fd = (s * (z * c3 - 1)) / r, gd = 1 - (s * s * c2) / r
   for (let i = 0; i < 3; i++) { const P = p[i], W = w[i] * r0; p[i] = f * P + g * W; v[i] = (fd * P + gd * W) * k }

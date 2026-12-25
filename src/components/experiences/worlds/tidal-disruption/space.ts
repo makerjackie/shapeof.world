@@ -54,7 +54,7 @@ vec3 corona(float h, vec3 q) {
   return vec3(1., .241, .033) * glow * smoothstep(2.6, 1.4, h);
 }
 void main() {
-  vec3 d = rayAt(vUv * 2. - 1.), ray = d, at, q, c = vec3(0.), veil = vec3(0.); float over_, hit = -1., gate = 1.;
+  vec3 d = rayAt(vUv * 2. - 1.), ray = d, at, q, c = vec3(0.), veil = vec3(0.); float over_, hit = -1., gate = 1., dark = 0.;
   // Straight up to the point nearest the hole, bent there, straight again.
   vec3 to = uHole - uEye; float near = dot(to, d), b = length(to - d * near) / uRs; bool past = near > 0.;
   if (uStar > 0.) { hit = star(uEye, d, past ? near : 1e4, at, over_, q); veil = corona(over_, q) * uStar; }
@@ -66,11 +66,12 @@ void main() {
   if (hit < 0. || solid < .99) {
     vec3 front = c; c = vec3(0.); hit = -1.;
     if (past) {
-      gate = smoothstep(EDGE, EDGE * 1.012, b);
+      gate = smoothstep(EDGE, EDGE * 1.012, b); dark = (1. - gate) * (1. - solid * step(1e-5, front.r));
       if (gate > 0.) { vec3 inward = normalize(to - d * near); float turn = bending(b); ray = d * cos(turn) + inward * sin(turn); if (uStar > 0.) { turn *= smoothstep(15., 7., b); vec3 way = d * cos(turn) + inward * sin(turn); hit = star(uEye + d * near, way, 1e4, at, over_, q); if (hit >= 0.) c = lit(at, way) * uStar * uBorn; else c = corona(over_, q) * uStar * (1. - step(corona(over_, q).r, veil.r)); } }
     }
     if (hit < 0. && gate > 0.) c += sky(ray);
-    c = front + (c * gate + veil) * (1. - solid * step(1e-5, front.r));
+    c = front + (c * gate + veil * mix(1., .10, dark)) * (1. - solid * step(1e-5, front.r));
   }
-  o = vec4(min(c, 30.), 1.);
+  // The last channel marks the shadow of the hole.
+  o = vec4(min(c, 30.), dark);
 }`

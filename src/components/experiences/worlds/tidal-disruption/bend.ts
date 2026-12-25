@@ -8,11 +8,11 @@ export const EDGE = 1.5 * Math.sqrt(3)
 const STEPS = 28
 
 /** Angle swept between far away and u, before the closest point; `turn` tells that u is that closest point. */
-function swept(b: number, u: number) {
+function swept(b: number, u: number, steps = STEPS) {
   const q = 1 / (b * b); let sum = 0
   // u = x(1 − s²) takes the sting out of the closest point, where the plain integral runs off.
-  for (let i = 0; i < STEPS; i++) { const s = (i + 0.5) / STEPS, x = u * (1 - s * s); sum += (2 * u * s) / Math.sqrt(Math.max(1e-14, q - x * x * (1 - x))) }
-  return sum / STEPS
+  for (let i = 0; i < steps; i++) { const s = (i + 0.5) / steps, x = u * (1 - s * s); sum += (2 * u * s) / Math.sqrt(Math.max(1e-14, q - x * x * (1 - x))) }
+  return sum / steps
 }
 /** 1/r at the closest point of a ray that gets away. */
 export function closest(b: number) {
@@ -21,7 +21,7 @@ export function closest(b: number) {
   return low
 }
 /** Total bending of a ray that passes by. */
-export const bending = (b: number) => 2 * swept(b, closest(b)) - Math.PI
+export const bending = (b: number) => 2 * swept(b, closest(b), 160) - Math.PI
 
 export const BENDS = 512
 /** Bending against s, where b = EDGE / (1 − s²). */

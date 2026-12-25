@@ -1,7 +1,7 @@
 /** Runs the picture: the hole in the visitor's hand, the star, the eye, and how much the machine can take. */
 import { film } from '~/components/experiences/world-kit/film'
 import { BENDS, bendTable, ROWS, seenTable, TURNS } from './bend'
-import { Flight, MILLION, NEAR, SIDE, type Eye, type Phase, type View } from './flight'
+import { Flight, MILLION, NEAR, type Eye, type Phase, type View } from './flight'
 import { fillTexture, FULL, isBuilt, makeNoise, makeProgram, makeTexture, openGl, useProgram, type Program } from './gl'
 import { NOISE } from './looks'
 import { SPACE } from './space'
@@ -20,7 +20,7 @@ export type News = {
   phase: Phase; days: number; share: number; closest: number; curve: number
 }
 /** Lines and places for the drawing on top of the picture, in pixels. */
-export type Marks = { ring: string; way: string; star: [number, number]; hole: [number, number]; /** A place on the tearing line for its name. */ edge: [number, number]; ends: [number, number][] }
+export type Marks = { ring: string; way: string; star: [number, number]; hole: [number, number]; /** A place on the tearing line for its name. */ edge: [number, number]; ends: [number, number][]; /** Where the star is that got away with a part of itself, too small to be seen from so far. */ rest?: [number, number] }
 
 /** The first picture. Lengths in star radii, masses in star masses. The hole is drawn far too large; see SOURCE.md. */
 export const HAND = { pull: 3, rs: 0.1, core: 6, turning: 0.75, slant: 1.31, reach: 1.2 }
@@ -52,7 +52,6 @@ export class Theatre {
   private shape = Float32Array.from({ length: ANGLES }, () => 1)
   private speed = new Float32Array(ANGLES)
   private goal = new Float32Array(ANGLES)
-  readonly rate0 = RATE
   private ownEye: Eye = { yaw: 0, pitch: 0, far: 7.45, fov: 27, shift: [0.52, -0.2], at: [0, 0, 0] }
   private ownEnv: Env = { hole: [-3, 1, 0], pull: HAND.pull, rs: HAND.rs, mass: 1, body: 1, axis: [0, 0, 1], spin: 0, core: HAND.core }
   /** The star that flies by itself, on the other two pages. */
@@ -87,7 +86,6 @@ export class Theatre {
   private level = 0
   private wide = 1
   private tall = 1
-  private bare = false
   private closed = false
   private ready = false
   private watch: ResizeObserver
@@ -118,13 +116,13 @@ export class Theatre {
   /** Goes to the page that `live` names. */
   enter() { const f = this.flight; this.show = null; this.shape.fill(1); this.speed.fill(0); this.spill = 0; f.near = this.live.near; f.suns = this.live.view === 'heavy' ? this.live.suns : MILLION; f.narrow = this.narrow; if (this.flying) { f.enter(this.live.view, this.swarm); this.lean = unit(f.env.hole) } else { this.guided = this.auto = true; this.rate = RATE; this.again(); if (this.ready) this.warm(90) } if (this.ready) this.stage.fade = Math.min(this.stage.fade, 0.25) }
   /** The aim, or the weight of the hole, has been changed on the page. */
-  aim(held = false) { const f = this.flight; f.near = this.live.near; f.suns = this.live.view === 'heavy' ? this.live.suns : MILLION; f.held = held; if (f.phase !== 'aim') { f.reset(this.swarm); this.shape.fill(1) } else f.aim(); f.seconds = 0 }
+  aim(held = false) { const f = this.flight; f.near = this.live.near; f.suns = this.live.view === 'heavy' ? this.live.suns : MILLION; f.held = held; if (f.phase !== 'aim') { f.turn = [0, 0]; f.reset(this.swarm); this.shape.fill(1); if (f.view === 'throw') { f.settle(); this.stage.fade = 0.2 } } else f.aim(); f.seconds = 0 }
   throw() { const f = this.flight; if (f.phase !== 'aim') this.aim(); f.held = false; f.star = Math.max(f.star, 0.6); f.go() }
   /** A whole new star, and the hole back at its place. */
   again() {
     if (this.flying) { this.aim(); return }
     this.swarm.reset(); this.tracers.reset(); Object.assign(this.env, { mass: 1, body: 1 }); this.star = this.ready ? 0 : 1; this.feeding = true; this.held = this.moved = false; this.sinceWhole = 0; this.pace = 1; this.spill = 0; this.shape.fill(1); this.speed.fill(0); this.holeV = [0, 0, 0]
-    this.want = this.place(this.narrow ? [-0.35, 0.02] : [-0.04, 0.53]); this.env.hole = [...this.want]; this.settle(1e9)
+    this.want = this.place(this.narrow ? [-0.29, -0.09] : [-0.04, 0.53]); this.env.hole = [...this.want]; this.settle(1e9)
   }
   /** The place in the plane of the star, facing the eye, under a point of the picture (−1 to 1). */
   private place(at: [number, number]): V3 {
@@ -135,10 +133,22 @@ export class Theatre {
     const { yaw, pitch, far, fov } = this.eye, at = this.flying ? plus(this.eye.at, this.env.hole) : this.eye.at, back: V3 = [Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)], eye = plus(at, back, far), F: V3 = [-back[0], -back[1], -back[2]], R = unit(cross(F, [0, 1, 0])), U = cross(R, F), half = Math.tan((fov * Math.PI) / 360) * clamp(1.35 / (this.wide / this.tall), 1, 2.2)
     return { eye, F, R, U, tan: [(half * this.wide) / this.tall, half] as [number, number] }
   }
-  /** The place on the plane of the orbit under a point of the picture, measured from the hole. */
-  private floor(at: [number, number]): V3 { const { eye, F, R, U, tan } = this.view(), d = unit(plus(plus(F, R, (at[0] - this.eye.shift[0]) * tan[0]), U, (at[1] - this.eye.shift[1]) * tan[1])); return plus(plus(eye, d, eye[1] / Math.max(0.05, -d[1])), this.env.hole, -1) }
+  /** How many pixels the waiting star moves to the side when it aims one length farther out. */
+  private get aimStep() { const a = this.spot([0, 0, 0]), b = this.spot([0, 0, 1 / 9]); return Math.max(1, Math.abs(b[0] - a[0])) * Math.sign(b[0] - a[0] || 1) }
   private line(points: V3[], close = false) { const h = this.env.hole; let out = '', pen = false; for (const q of points) { const p = plus(q, h), { eye, F } = this.view(); if (dot(plus(p, eye, -1), F) < 1) { pen = false; continue } const [x, y] = this.spot(p); if (Math.abs(x) > 9e3 || Math.abs(y) > 9e3) { pen = false; continue } out += `${pen ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`; pen = true } return close && out ? `${out}Z` : out }
-  private marks(): Marks { const f = this.flight, h = this.env.hole, t = f.tearing, glow = f.phase === 'glow'; return { ring: glow || f.phase === 'spread' ? '' : this.line(Array.from({ length: 96 }, (_, i) => [Math.cos((i / 48) * Math.PI) * t, 0, Math.sin((i / 48) * Math.PI) * t] as V3), true), way: f.phase === 'aim' && f.view === 'throw' ? this.line(f.way.points) : '', star: this.spot([0, 0, 0]), hole: this.spot(h), edge: this.spot(plus(h, [t * 0.5, 0, t * 0.866])), ends: f.phase === 'spread' && f.seconds > 2.6 ? f.ends.map(e => this.spot(plus(e.p, h))) : [] } }
+  private marks(): Marks {
+    const f = this.flight, h = this.env.hole, t = f.tearing, glow = f.phase === 'glow', round = Array.from({ length: 96 }, (_, i) => [Math.cos((i / 48) * Math.PI) * t, 0, Math.sin((i / 48) * Math.PI) * t] as V3)
+    // The name of the line goes to its near side, right of the middle.
+    let edge: [number, number] = [-999, 0]; const { eye, F } = this.view(); for (const q of round) { const p = plus(q, h); if (dot(plus(p, eye, -1), F) < 1) continue; const at = this.spot(p); if (at[0] > this.wide * 0.54 && at[0] < this.wide * (this.narrow ? 0.86 : 0.72) && at[1] > edge[1]) edge = at }
+    return { ring: glow || f.phase === 'spread' ? '' : this.line(round, true), way: f.phase === 'aim' && f.view === 'throw' ? this.line(f.way.points) : '', star: this.spot([0, 1.35, 0]), hole: this.spot(h), edge, ends: f.phase === 'spread' ? this.tips(f.ends.map(e => this.spot(plus(e.p, h)))) : [], rest: f.phase === 'spread' && f.seconds > 0.6 && this.env.mass > 0.03 ? this.spot([0, 0, 0]) : undefined }
+  }
+  /** Names stand just past the two ends of the stream, once it is long enough to have two. */
+  private tips([a, b]: [number, number][]): [number, number][] {
+    const x = b[0] - a[0], y = b[1] - a[1], long = Math.hypot(x, y); if (long < Math.max(170, this.wide * 0.17)) return []
+    const off = 12 + Math.min((this.narrow ? 34 : 40) / Math.max(0.01, Math.abs(x / long)), 11 / Math.max(0.01, Math.abs(y / long)))
+    const out = (p: [number, number], k: number): [number, number] => { const q = p[0] + (x / long) * k * off, edge = clamp(q, 44, this.wide - 44); return [edge, p[1] + (y / long) * k * off - (Math.abs(q - edge) > 1 ? 26 : 0)] }
+    return [out(a, -1), out(b, 1)]
+  }
   /** The plane of the disc turns with the hole, always seen a little from above. */
   private settle(delta: number) {
     const { F } = this.view(), e = this.env, toEye: V3 = [-F[0], -F[1], -F[2]], D = Math.max(0.3, len(e.hole)), out = unit(e.hole), side = cross(toEye, out), n = unit(plus([toEye[0] * Math.cos(HAND.slant), toEye[1] * Math.cos(HAND.slant), toEye[2] * Math.cos(HAND.slant)], side, Math.sin(HAND.slant) * -1)), k = 1 - Math.exp(-delta * 5)
@@ -167,11 +177,10 @@ export class Theatre {
   private frame(now: number) {
     const delta = Math.min(0.05, (now - this.last) / 1000); this.last = now; if (delta <= 0 || this.closed) return
     if (!this.ready) { if (![this.space, ...this.stage.programs, ...this.swarm.programs].every(p => isBuilt(this.gl, p))) return; this.begin(); return }
-    if (this.counted++ % 20 === 0) this.bare = this.host.closest('.experience-page')?.getAttribute('data-overlays-hidden') === 'true'
-    this.slow = mix(this.slow || delta, delta, 0.05); if (this.counted > 90 && this.slow > 0.0225 && this.level < 3) { this.level++; this.counted = -20; this.slow = 0; this.fit() }
+    this.counted++; this.slow = mix(this.slow || delta, delta, 0.05); if (this.counted > 90 && this.slow > 0.0225 && this.level < 3) { this.level++; this.counted = -20; this.slow = 0; this.fit() }
     this.seconds += delta; this.stage.fade = Math.min(1, this.stage.fade + delta / 0.9); this.star = Math.min(1, this.star + delta / 0.8)
     if (this.flying) {
-      const f = this.flight; f.narrow = this.narrow; film({ theatre: this, flight: f, eye: this.eye, env: this.env, live: this.live }); f.update(delta, this.swarm, () => this.physics()); this.clock = f.clock; this.star = f.star; this.stage.flash = f.flash; const [hx, hy] = this.spot(this.env.hole); this.stage.flashAt = [hx / this.wide, 1 - hy / this.tall]
+      const f = this.flight; f.narrow = this.narrow; f.calm = this.live.calm; film({ theatre: this, flight: f, eye: this.eye, env: this.env, live: this.live }); f.update(delta, this.swarm, () => this.physics()); this.clock = f.clock; this.star = f.star; this.stage.flash = f.flash; const [hx, hy] = this.spot(this.env.hole); this.stage.flashAt = [hx / this.wide, 1 - hy / this.tall]
       this.lean = f.along; if (f.phase === 'fly' || f.phase === 'away') this.wobble(delta); this.draw(); this.onMarks(this.marks())
       this.onNews({ mass: this.env.mass, far: len(this.env.hole), held: f.held, moved: true, at: [0, 0], phase: f.phase, days: f.days, share: f.share, closest: f.way.falls ? 0 : f.way.closest, curve: f.curve }); return
     }
@@ -187,11 +196,11 @@ export class Theatre {
   /** The eye stays on the star while there is one, and then on the hole. */
   private follow(delta: number) {
     if (!this.guided) return; const gone = 1 - ease(0.05, 0.6, this.env.mass), k = 1 - Math.exp(-delta * (this.held ? 0.8 : 1.4)), slab = this.narrow, open = !this.moved
-    const at: V3 = [this.env.hole[0] * gone * 0.8, this.env.hole[1] * gone * 0.8, this.env.hole[2] * gone * 0.8], shift: [number, number] = slab ? [0, -0.1] : open ? [0.52, -0.2] : [0.3 * (1 - gone) + 0.04, -0.08 * (1 - gone)]
-    if (this.auto) this.eye.far = mix(this.eye.far, open ? 7.45 : mix(7.45, 5.4, ease(0.03, 0.5, 1 - this.env.mass)), k * 0.7); this.eye.at = plus(this.eye.at, plus(at, this.eye.at, -1), k); this.eye.shift = [mix(this.eye.shift[0], shift[0], k), mix(this.eye.shift[1], shift[1], k)]
+    const at: V3 = [this.env.hole[0] * gone * 0.8, this.env.hole[1] * gone * 0.8, this.env.hole[2] * gone * 0.8], shift: [number, number] = slab ? [open ? 0.02 : 0, open ? -0.22 : -0.1] : open ? [0.52, -0.2] : [0.3 * (1 - gone) + 0.04, -0.08 * (1 - gone)]
+    if (this.auto && !this.live.calm) this.eye.far = mix(this.eye.far, open ? 7.45 : mix(7.45, 5.4, ease(0.03, 0.5, 1 - this.env.mass)), k * 0.7); this.eye.at = plus(this.eye.at, plus(at, this.eye.at, -1), k); this.eye.shift = [mix(this.eye.shift[0], shift[0], k), mix(this.eye.shift[1], shift[1], k)]
   }
   /** Lets the first stream run before anybody looks. */
-  private begin() { if (!this.flying) { this.warm(260); if (this.live.moment !== 'none') this.freeze(PULLS[this.live.moment]) } this.ready = true; this.onReady() }
+  private begin() { if (!this.flying) { this.warm(260); if (this.live.moment !== 'none') { this.freeze(PULLS[this.live.moment]); this.stage.fade = 0.55 } } this.ready = true; this.onReady() }
   private warm(steps: number) { for (let k = 0; k < steps; k++) this.advance(0.022, 0.0176) }
   /** Runs a pull up to one moment and lets time almost stop there. */
   freeze({ way, stop, eye }: Pull) { this.feeding = false; this.held = this.moved = true; Object.assign(this.eye, eye); this.guided = false; for (let t = 0; t < stop; t += 1 / 60) { this.want = along(way, t); this.advance(RATE / 60, 1 / 60) } this.rate = 0.12; this.held = false }
@@ -211,16 +220,16 @@ export class Theatre {
   }
 
   private hands() {
-    const el = this.canvas, held = new Map<number, [number, number]>(); let gap = 0, off: V3 = [0, 0, 0]
+    const el = this.canvas, held = new Map<number, [number, number]>(); let gap = 0, off: V3 = [0, 0, 0], aimed: V3 = [0, 0, 1]
     const at = (e: PointerEvent): [number, number] => { const box = el.getBoundingClientRect(); return [((e.clientX - box.left) / box.width) * 2 - 1, 1 - ((e.clientY - box.top) / box.height) * 2] }
     const over = (e: PointerEvent) => { const p = this.place(at(e)), d = len(plus(p, this.env.hole, -1)); return d < Math.max(0.62, this.env.rs * 4.2) }
     // On the page of the throw the star itself is taken by the hand, and let go.
     const onStar = (e: PointerEvent) => { if (this.live.view !== 'throw' || this.flight.phase !== 'aim') return false; const box = el.getBoundingClientRect(), [x, y] = this.spot([0, 0, 0]); return Math.hypot(e.clientX - box.left - x, e.clientY - box.top - y) < 46 }
-    const down = (e: PointerEvent) => { if (e.button) return; el.setPointerCapture(e.pointerId); held.set(e.pointerId, [e.clientX, e.clientY]); gap = 0; if (this.flying) { if (held.size === 1 && onStar(e)) this.flight.held = true; return } if (held.size === 1 && over(e)) { this.show = null; if (this.live.moment !== 'none') { this.guided = true; this.live.moment = 'none' } this.rate = RATE; this.held = this.moved = true; this.feeding = false; off = plus(this.env.hole, this.place(at(e)), -1) } }
+    const down = (e: PointerEvent) => { if (e.button) return; el.setPointerCapture(e.pointerId); held.set(e.pointerId, [e.clientX, e.clientY]); gap = 0; if (this.flying) { if (held.size === 1 && onStar(e)) { this.flight.held = true; aimed = [this.live.near, e.clientX, this.aimStep] } return } if (held.size === 1 && over(e)) { this.show = null; if (this.live.moment !== 'none') { this.guided = true; this.live.moment = 'none' } this.rate = RATE; this.held = this.moved = true; this.feeding = false; off = plus(this.env.hole, this.place(at(e)), -1) } }
     const move = (e: PointerEvent) => {
       const old = held.get(e.pointerId); if (!old) { el.style.cursor = (this.flying ? onStar(e) : over(e)) ? 'grab' : 'default'; return } const dx = e.clientX - old[0], dy = e.clientY - old[1]; held.set(e.pointerId, [e.clientX, e.clientY]); el.style.cursor = 'grabbing'
       if (held.size === 2) { const [a, b] = [...held.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (gap) zoom(gap / d); gap = d; return }
-      if (this.flying) { const f = this.flight; if (f.held) { const z = this.floor(at(e))[2] * SIDE; this.live.near = Math.round(clamp(z, NEAR[0], NEAR[1])); this.aim(true); this.onAim(this.live.near, false) } else { f.turn[0] -= (dx / this.wide) * 3; f.turn[1] = clamp(f.turn[1] + (dy / this.tall) * 2, -0.9, 0.9) } return }
+      if (this.flying) { const f = this.flight; if (f.held) { this.live.near = Math.round(clamp(aimed[0] + (e.clientX - aimed[1]) / aimed[2], NEAR[0], NEAR[1])); this.aim(true); this.onAim(this.live.near, false) } else { f.turn[0] -= (dx / this.wide) * 3; f.turn[1] = clamp(f.turn[1] + (dy / this.tall) * 2, -0.9, 0.9) } return }
       if (this.held) this.want = plus(this.place(at(e)), off); else { this.eye.yaw -= (dx / this.wide) * 3; this.eye.pitch = clamp(this.eye.pitch + (dy / this.tall) * 2, -1.2, 1.2) }
     }
     const up = (e: PointerEvent) => { held.delete(e.pointerId); gap = 0; if (held.size) return; this.held = false; if (this.flying && this.flight.held) { this.throw(); this.onAim(this.live.near, true) } }
@@ -228,8 +237,6 @@ export class Theatre {
     el.addEventListener('pointerdown', down); el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('wheel', wheel, { passive: false })
     return () => { el.removeEventListener('pointerdown', down); el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up); el.removeEventListener('wheel', wheel) }
   }
-  /** For checking: how many specks are alive, out of the star, near the hole. */
-  census() { const { gl, swarm } = this, w = swarm.across, h = swarm.rows, d = new Float32Array(w * h * 4); gl.bindFramebuffer(gl.FRAMEBUFFER, (swarm as unknown as { now: { frame: WebGLFramebuffer } }).now.frame); gl.readBuffer(gl.COLOR_ATTACHMENT0); gl.readPixels(0, 0, w, h, gl.RGBA, gl.FLOAT, d); let alive = 0, out = 0, near = 0, bad = 0; const H = this.env.hole; for (let i = 0; i < d.length; i += 4) { if (Number.isNaN(d[i])) bad++; if (!(d[i + 3] >= 0)) continue; alive++; if (Math.hypot(d[i], d[i + 1], d[i + 2]) > 1.15) out++; if (Math.hypot(d[i] - H[0], d[i + 1] - H[1], d[i + 2] - H[2]) < 1) near++ } return { all: w * h, alive, out, near, bad } }
   snapshot() { try { this.draw(); return this.canvas.toDataURL('image/jpeg', 0.92) } catch { return null } }
   dispose() {
     this.closed = true; cancelAnimationFrame(this.raf); this.watch.disconnect(); this.stopHands(); this.canvas.remove(); const { gl } = this; this.stage.dispose(); this.swarm.dispose(); for (const t of [this.bend, this.seen, this.noise, this.outline]) gl.deleteTexture(t); gl.deleteProgram(this.space.program); gl.getExtension('WEBGL_lose_context')?.loseContext()

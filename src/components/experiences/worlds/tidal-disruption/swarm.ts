@@ -99,7 +99,7 @@ void main() {
   float strand = noise(H.xyz * 7.) * .7 + noise(H.xyz * 23.) * .6; strand = .25 + 1.5 * strand * strand;
   vec3 light = fire(clamp(hot, .05, 1.)) * strand * shift * shift * seen_;
   // Stray gas in front of the shadow would only grey it; the disc itself may cross.
-  if (b < EDGE && uSide > 0.) { float lift = dot(q, uAxis) / max(length(q), 1e-4); seen_ *= mix(1., exp(-lift * lift * 90.), smoothstep(EDGE, EDGE * .86, b) * smoothstep(9., 5., s)); light *= seen_; }
+  if (b < EDGE && uSide > 0.) { float lift = dot(q, uAxis) / max(length(q), 1e-4); seen_ *= mix(1., exp(-lift * lift * 260.), smoothstep(EDGE, EDGE * .86, b) * smoothstep(45., 30., s)); light *= seen_; }
   if (uSide < 0.) light *= .16 * smoothstep(16., 11., s);
   vec2 px = (A.xy - B.xy) * uSize * .5; float L = length(px);
   // A speck whose picture is torn in two by the bending is not drawn as one stroke.
