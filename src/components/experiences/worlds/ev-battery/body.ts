@@ -9,8 +9,8 @@ type P = [number, number, number]
 type Slice = { x: number; sweep: number; top: number; edge: number; drop: number; belt: number; glass: number; wide: number; sill: number; floor: number }
 const s = (x: number, sweep: number, top: number, edge: number, drop: number, belt: number, glass: number, wide: number, sill: number, floor: number): Slice => ({ x, sweep, top, edge, drop, belt, glass, wide, sill, floor })
 const SLICES: Slice[] = [
-  s(2.4, 0.02, 0.58, 0.2, 0.01, 0.56, 0.27, 0.3, 0.26, 0.4),
-  s(2.41, 0.09, 0.665, 0.42, 0.012, 0.64, 0.6, 0.68, 0.62, 0.25),
+  s(2.4, 0.03, 0.661, 0.234, 0.008, 0.631, 0.31, 0.34, 0.326, 0.217),
+  s(2.392, 0.087, 0.686, 0.48, 0.012, 0.648, 0.609, 0.68, 0.678, 0.211),
   s(2.33, 0.27, 0.735, 0.55, 0.016, 0.7, 0.78, 0.89, 0.8, 0.19),
   s(2.12, 0.27, 0.79, 0.6, 0.016, 0.765, 0.83, 0.955, 0.86, 0.175),
   s(1.86, 0.12, 0.84, 0.62, 0.014, 0.815, 0.84, 0.965, 0.87, 0.17),
@@ -41,7 +41,7 @@ function net(): P[][] {
       at(belt + 0.004, glass + (wide - glass) * 0.3), at(belt - 0.045, wide), at(mid + 0.06, wide - 0.004), at(mid - 0.1, wide - 0.022), at(low + 0.02, sill + 0.02), at(floor + 0.005, sill - 0.05), at(floor, sill * 0.55), at(floor, 0)]
   })
   // The two ends close in a point.
-  return [Array.from({ length: ACROSS + 1 }, (): P => [2.395, 0.5, 0]), ...rows, Array.from({ length: ACROSS + 1 }, (): P => [-2.35, 0.6, 0])]
+  return [Array.from({ length: ACROSS + 1 }, (): P => [2.401, 0.415, 0]), ...rows, Array.from({ length: ACROSS + 1 }, (): P => [-2.35, 0.6, 0])]
 }
 const NET = net(), ALONG = NET.length - 1
 const cubic = (t: number) => [(1 - t) ** 3 / 6, (3 * t ** 3 - 6 * t ** 2 + 4) / 6, (-3 * t ** 3 + 3 * t ** 2 + 3 * t + 1) / 6, t ** 3 / 6]
@@ -54,6 +54,8 @@ function knot(i: number, j: number): P {
 }
 /** The surface at u (0 nose to ALONG tail) and v (0 top to ACROSS underside). */
 export function skin(u: number, v: number): P {
+  if (u <= 0) return [2.401, .415, 0]
+  if (u >= ALONG) return [-2.35, .6, 0]
   const i = Math.min(ALONG - 1, Math.floor(u)), j = Math.min(ACROSS - 1, Math.floor(v)), a = cubic(u - i), b = cubic(v - j), out: P = [0, 0, 0]
   for (let m = 0; m < 4; m++) for (let n = 0; n < 4; n++) { const p = knot(i + m - 1, j + n - 1), w = a[m] * b[n]; out[0] += p[0] * w; out[1] += p[1] * w; out[2] += p[2] * w }
   return out

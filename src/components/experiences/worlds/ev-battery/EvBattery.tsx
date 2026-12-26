@@ -1,217 +1,487 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
-import { ArrowClockwise, BatteryCharging, CarProfile, Drop, Fire, MagnifyingGlassPlus, Path, Plug, Question, Seat, Thermometer } from '@phosphor-icons/react'
+import { ArrowClockwise, BatteryCharging, CarProfile, Eye, Fire, MagnifyingGlassPlus, Path, Plug, Question, Seat, Thermometer } from '@phosphor-icons/react'
 import type { ExperienceControls } from '~/components/ExperienceShell'
-import { useArrivedFromShare, useIncomingShareState, useShareableState, useShareCapture } from '~/components/experiences/useShareableState'
-import { Action, Card, Hint, ModeBar, Tabs, Tool, Tools, Transport, WorldStage, WorldTitle } from '~/components/experiences/world-kit'
-import { useI18n } from '~/i18n'
+import { useIncomingShareState, useShareableState, useShareCapture } from '~/components/experiences/useShareableState'
+import { Action, Card, Hint, Slider, StepBar, Tool, Tools, Transport, WorldStage, WorldTitle, type Step } from '~/components/experiences/world-kit'
 import { useExperienceI18n } from '~/i18n/experience'
-import { readBoolean, readNumber, readOption, readPattern } from '~/lib/share-state'
 import { useSiteBgm } from '~/lib/site-bgm'
 import { useWorldReducedMotion, worldPrefersReducedMotion } from '~/lib/world-motion'
-import { charge, COLD, CUT_OFF, FULL_KW, PACK_KWH, powerAt, THIEVES, trip, WARM, type Help, type Push, type Thief } from './model'
+import { experiment, focus, restore, scrub, setup, share, STEPS, still, type Live, type ModeId, type StepId } from './lab'
+import { placeLabels } from './labels'
+import { atDistance, charging, COLD, CRUISE_KW, CUT_OFF, FULL_KW, heating, NIGHT, parked, powerAt, push, THIEVES, trip, WARM } from './model'
 import { TINTS } from './miles'
 import { Sound } from './sound'
-import { still, Theatre, type Live, type MarkSet, type ModeId } from './theatre'
-import { chargePages, chargeWords, helpNames, insidePages, insideWords, mildWords, milesPages, milesWords, nightWords, thiefNames, thiefPages, type Page } from './words'
+import { Theatre, type MarkSet } from './theatre'
+import { chargePages, chargeWords, heatPages, helpNames, insidePages, insideWords, milesPages, nightPages, thiefNames, thiefPages, type Page } from './words'
 import './styles/ev-battery.css'
 
-const MODES = ['night', 'miles', 'inside', 'charge'] as const, WAYS = ['fast', 'city'] as const, HELPS = [['plug', Plug], ['seats', Seat], ['pump', Fire]] as const
-/** The dive takes this long, in seconds. */
-const DIVE = 17
-type Fact = [name: string, value: string | number, unit: string]
-type Sheet = { pages: Page[]; at: number } | { thief: Thief } | null
-type Reading = { now: Push; volts: number; pack: number; metal: number }
+const HELPS = [['plug',Plug],['seats',Seat],['pump',Fire]] as const
+const PAGES = { night:nightPages, miles:milesPages, heat:heatPages, inside:insidePages, charge:chargePages }
+type Fact = [name:string, value:string|number, unit?:string]
+type Sheet = { pages:Page[]; at:number; route?:boolean }
+const degree = (t:number) => Math.round(t*10)/10 + '°C'
+const clock = (hours:number, offset=0) => {
+  const minutes = Math.round(hours*60)
+  return [Math.floor(minutes/60+offset)%24,minutes%60].map(n=>String(n).padStart(2,'0')).join(':')
+}
+const limited = (v:number) => Math.max(0,Math.min(1,v))
 
-export function EvBattery({ controls }: { controls: ExperienceControls }) {
-  const tx = useExperienceI18n(), english = useI18n().locale === 'en', incoming = useIncomingShareState(), arrived = useArrivedFromShare(), calm = useWorldReducedMotion()
-  const live = useRef<Live>(null as unknown as Live)
-  if (!live.current) {
-    const quiet = worldPrefersReducedMotion(), mode = readOption(incoming, 'mode', MODES, 'night'), deep = readNumber(incoming, 'deep', -1, { min: -1, max: 1 }), help = readPattern(incoming, 'help', /^[01]{3}$/, '000')
-    live.current = { mode, temp: Math.round(readNumber(incoming, 'temp', COLD, { min: COLD, max: WARM })), way: readOption(incoming, 'way', WAYS, 'fast'), help: { plug: help[0] === '1', seats: help[1] === '1', pump: help[2] === '1' }, deep: mode !== 'inside' ? 0 : deep >= 0 ? deep : quiet ? 1 : 0, playing: mode === 'inside' && deep < 0 && !quiet, pedal: false, power: readNumber(incoming, 'power', 0, { min: 0, max: 1 }), warmed: readBoolean(incoming, 'warmed', false), hand: still(), still: quiet }
+export function EvBattery({ controls }:{ controls:ExperienceControls }) {
+  const tx = useExperienceI18n(), incoming = useIncomingShareState()
+  const live = useRef<Live>(null!)
+  if (!live.current) live.current = restore(incoming,worldPrefersReducedMotion())
+  const [ui,show] = useState<Live>(()=>({ ...live.current }))
+  const [sheet,setSheet] = useState<Sheet|null>(null)
+  const [names,setNames] = useState<MarkSet>('')
+  const [broken,setBroken] = useState(false)
+  const host = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null)
+  const scope = useRef<HTMLCanvasElement>(null), marks = useRef<HTMLDivElement>(null)
+  const theatre = useRef<Theatre|null>(null), sound = useRef<Sound|null>(null)
+  const { muted } = useSiteBgm(), quiet = useRef(muted), calm = useWorldReducedMotion()
+  const present = focus(ui), opening = present === 'clock' && ui.hours === 0 && !ui.tried && !ui.playing
+  const tried = useRef<StepId>(present)
+  const change = useCallback((patch:Partial<Live>,didTry=true)=>{
+    const l = live.current
+    Object.assign(l,patch)
+    l.tried = didTry
+    tried.current = focus(l)
+    show({ ...l })
+  },[])
+  const enter = (id:StepId) => {
+    setSheet(null)
+    change(setup(id,live.current),false)
   }
-  const [ui, show] = useState<Live>(() => ({ ...live.current })), [opening, setOpening] = useState(ui.mode === 'night' && !arrived), [sheet, setSheet] = useState<Sheet>(null), [names, setNames] = useState<MarkSet>(''), [reading, setReading] = useState<Reading | null>(null)
-  const change = useCallback((patch: Partial<Live>) => { Object.assign(live.current, patch); show({ ...live.current }) }, [])
-  useEffect(() => { live.current.still = calm }, [calm])
-  const helped = `${+ui.help.plug}${+ui.help.seats}${+ui.help.pump}`
-  useShareableState({ state: { mode: ui.mode, ...(ui.mode !== 'charge' ? { temp: ui.temp } : { power: Math.round(ui.power * 100) / 100, ...(ui.warmed ? { warmed: true } : {}) }), ...(ui.mode === 'miles' ? { way: ui.way, ...(helped !== '000' ? { help: helped } : {}) } : {}), ...(ui.mode === 'inside' && !ui.playing ? { deep: Math.round(ui.deep * 100) / 100 } : {}) } })
+  const perform = () => {
+    setSheet(null)
+    change(experiment(live.current))
+  }
 
-  const host = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), scope = useRef<HTMLCanvasElement>(null), theatre = useRef<Theatre | null>(null), marks = useRef<HTMLDivElement>(null), [broken, setBroken] = useState(false)
-  useShareCapture(useCallback(() => theatre.current?.snapshot() ?? null, []))
-  useEffect(() => { if (theatre.current) { theatre.current.opening = opening; theatre.current.carded = !!sheet } }, [opening, sheet])
+  useShareableState({ state:share(ui), summary:summary() })
+  useShareCapture(useCallback(()=>theatre.current?.snapshot() ?? null,[]))
 
-  // The speaker button in the top bar also works for this world's sound, which takes the place of the site's music.
-  const { muted } = useSiteBgm(), sound = useRef<Sound | null>(null), quiet = useRef(muted)
-  useEffect(() => { quiet.current = muted; if (muted) sound.current?.setOn(false); else sound.current?.start() }, [muted])
-  useEffect(() => {
-    const player = sound.current = new Sound(), wake = () => { if (!quiet.current) player.start() }
-    window.addEventListener('pointerup', wake); window.addEventListener('keydown', wake)
-    return () => { window.removeEventListener('pointerup', wake); window.removeEventListener('keydown', wake); player.dispose(); sound.current = null }
-  }, [])
-
-  const told = useRef(0), felt = useRef(3.7), trace = useRef<number[]>([]), pressed = useRef(0)
-  const tick = useCallback((delta: number) => {
-    const l = live.current, t = theatre.current; if (!t) return
-    if (l.mode === 'inside' && l.playing) { l.deep = Math.min(1, l.deep + delta / DIVE); if (l.deep >= 1) l.playing = false }
-    const cold = (WARM - t.temp) / (WARM - COLD), near = l.mode === 'charge' ? 1 : l.mode === 'inside' ? Math.max(0, (l.deep - 0.86) / 0.14) : 0, m = t.micro
-    felt.current += (t.now.volts - felt.current) * Math.min(1, delta * 9); trace.current.push(felt.current); if (trace.current.length > 260) trace.current.shift(); if (scope.current) draw(scope.current, trace.current)
-    sound.current?.update({ cold, wind: l.mode === 'inside' ? Math.max(0, 0.6 - l.deep) : l.mode === 'charge' ? 0 : 0.6, fan: l.mode === 'night' ? cold : 0, work: l.mode === 'charge' ? Math.min(1, m.amps / 14) : Math.min(1, m.amps / 17), charging: l.mode === 'charge', inside: near })
-    if (near > 0.4) { if (m.blocked) sound.current?.home(0, true); else if (m.arrived) sound.current?.home(m.celsius > 5 ? 1 : 0) } m.arrived = 0; m.blocked = 0
-    told.current += delta; if (told.current < 0.1) return; told.current = 0
-    show(old => (old.deep === l.deep && old.playing === l.playing ? old : { ...l })); if (l.mode === 'inside' || l.mode === 'charge') setReading({ now: t.now, volts: felt.current, pack: t.packTemp, metal: m.metal })
-  }, [])
-
-  useEffect(() => {
-    let t: Theatre
-    try { t = theatre.current = new Theatre(canvas.current!, host.current!, live.current) } catch (error) { console.error(error); setBroken(true); return }
-    t.opening = live.current.mode === 'night' && !arrived; t.onTick = tick; let shown: MarkSet = ''
-    t.onPlace = (set, spots) => {
-      if (set !== shown) { shown = set; setNames(set) } const box = marks.current; if (!box || box.dataset.set !== set) return; const floor = box.clientHeight < 510 ? 104 : 166
-      const list = [...box.children] as HTMLElement[], taken: number[][] = [], head = box.parentElement?.querySelector('.wk-title')?.getBoundingClientRect(), at = box.getBoundingClientRect(), wideness = box.clientWidth > 720 ? 30 : 17
-      if (head) taken.push([(head.left + head.right) / 2 - at.left, (head.top + head.bottom) / 2 - at.top, head.width / 2, head.height / 2])
-      // Laid in this order; a name that would cover another goes below the road, or higher up, or stays away.
-      for (const k of set === 'road' ? [5, 4, 0, 1, 3, 2] : list.keys()) {
-        const e = list[k], p = spots[k]; if (!e) continue; let seen = !!p?.[2] && p[1] > 60 && p[1] < box.clientHeight - floor && p[0] > 14 && p[0] < box.clientWidth - 14
-        if (seen && head && set !== 'road' && p[0] - e.offsetWidth / 2 < head.right - at.left && p[1] - e.offsetHeight / 2 < head.bottom - at.top) seen = false
-        if (seen && set === 'road') {
-          const w = e.offsetWidth / 2 + 2, h = e.offsetHeight, wide = e.dataset.tone === 'flag', x = p[0] + (wide ? w + wideness : 0), free = (y: number) => y > 74 && x - w > 4 && x + w < box.clientWidth - 4 && !taken.some(([a, b, c, d]) => Math.abs(a - x) < c + w && Math.abs(b - y) < h / 2 + d + 3)
-          const y = (wide ? [p[1]] : [p[1] - 11 - h / 2, ...(e.dataset.tone ? [] : [p[1] + 11 + h / 2, p[1] - 15 - h * 1.5])]).find(free); seen = y !== undefined
-          if (seen) { taken.push([x, y!, w, h / 2]); e.dataset.under = y! > p[1] ? 'true' : 'false'; e.style.setProperty('--rise', `${Math.max(11, p[1] - h / 2 - y!)}px`) }
-        }
-        e.dataset.off = seen ? 'false' : 'true'; const edge = set === 'road' ? 0 : e.offsetWidth / 2 + 8, x = Math.min(box.clientWidth - edge, Math.max(edge, p?.[0] ?? 0)); if (seen) e.style.transform = `translate(${x.toFixed(1)}px, ${p[1].toFixed(1)}px)`
-      }
+  // The site speaker is the sole switch. An old signal must not survive backgrounding or unmount.
+  useEffect(()=>{
+    quiet.current = muted
+    if (muted) sound.current?.setOn(false)
+    else if (navigator.userActivation?.hasBeenActive) sound.current?.start()
+  },[muted])
+  useEffect(()=>{
+    const player = sound.current = new Sound()
+    let unlocked = !!navigator.userActivation?.hasBeenActive
+    const wake = () => {
+      unlocked = true
+      if (!quiet.current) player.start()
     }
-    return () => { t.dispose(); theatre.current = null }
-  }, [tick, arrived])
+    const visibility = () => {
+      if (document.hidden) player.setOn(false)
+      else if (unlocked && !quiet.current) player.start()
+    }
+    visibility()
+    window.addEventListener('pointerdown',wake)
+    window.addEventListener('pointerup',wake)
+    window.addEventListener('keydown',wake)
+    document.addEventListener('visibilitychange',visibility)
+    return ()=>{
+      window.removeEventListener('pointerdown',wake)
+      window.removeEventListener('pointerup',wake)
+      window.removeEventListener('keydown',wake)
+      document.removeEventListener('visibilitychange',visibility)
+      player.dispose()
+      sound.current = null
+    }
+  },[])
+  useEffect(()=>{
+    const l = live.current
+    l.still = calm
+    if (calm) l.playing = false
+    show({ ...l })
+  },[calm])
 
-  const enter = (mode: ModeId) => { setSheet(null); setOpening(false); if (mode === live.current.mode && mode !== 'inside') return; trace.current = []; change({ mode, hand: still(), pedal: false, ...(mode === 'inside' ? { deep: calm ? 1 : 0, playing: !calm } : { playing: false }) }) }
-  /** The pedal goes down while it is held; a short tap still gives a good push. */
-  const down = () => { clearTimeout(pressed.current); pressed.current = 0; change({ pedal: true }) }, up = (soon: boolean) => { if (!live.current.pedal) return; clearTimeout(pressed.current); pressed.current = window.setTimeout(() => change({ pedal: false }), soon ? 2600 : 250) }, since = useRef(0)
-  useEffect(() => () => clearTimeout(pressed.current), [])
-  const degrees = (t: number) => (english ? `${t < 0 ? '−' : ''}${Math.abs(Math.round(t))} °C` : fill(t < 0 ? '零下 {n} 度' : '{n} 度', Math.abs(Math.round(t)))), fill = (words: string, n: string | number) => tx(words).replace(' {n} ', `\u00a0${n}\u00a0`).replace('{n}', String(n))
-  const warmth = <Transport label={tx('外面的温度')} value={ui.temp} min={COLD} max={WARM} step={1} onChange={temp => { setOpening(false); change({ temp }) }} start={tx('冷')} end={tx('暖')} readout={degrees(ui.temp)} note={ui.mode === 'inside' ? tx('原子的大小和远近是示意，快慢和电压是现算的') : tx(ui.way === 'city' && ui.mode === 'miles' ? '虚构的车，76 度电，在城里走走停停，车在外面冻了一夜' : '虚构的车，76 度电，时速 100 公里，车在外面冻了一夜')} />
+  useEffect(()=>{
+    const l = live.current
+    let t: Theatre
+    try { t = new Theatre(canvas.current!,host.current!,l) }
+    catch { setBroken(true); return }
+    theatre.current = t
+    let elapsed = 0, set:MarkSet = '', wasMeter = false
+    const trace:number[] = []
+    t.onTick = dt=>scrub(l,dt)
+    t.onHand = ()=>show({ ...l })
+    t.onFrame = dt=>{
+      const step = focus(l), m = t.particles
+      sound.current?.update(l,step,dt,m?.amps ?? 0,t.now.held,m?.arrived ?? 0,m?.blocked ?? 0)
+      if (m) { m.arrived = 0; m.blocked = 0 }
+      if (scope.current && step === 'pedal') {
+        if (!wasMeter) trace.length = 0
+        trace.push(t.now.volts)
+        if (trace.length > 260) trace.shift()
+        draw(scope.current,trace)
+        wasMeter = true
+      } else wasMeter = false
+      elapsed += dt
+      if (elapsed < .085) return
+      elapsed = 0
+      if (step !== tried.current) {
+        tried.current = step
+        l.tried = false
+      }
+      show(old=>old.hours === l.hours && old.road === l.road && old.deep === l.deep && old.playing === l.playing &&
+        old.chargingTemp === l.chargingTemp && old.metal === l.metal ? old : { ...l })
+    }
+    t.onPlace = (next,spots)=>{
+      if (next !== set) { set = next; setNames(next) }
+      if (marks.current && marks.current.dataset.set === next) placeLabels(marks.current,spots)
+    }
+    return ()=>{ t.dispose(); theatre.current = null }
+  },[])
+  useEffect(()=>{
+    if (!theatre.current) return
+    theatre.current.opening = opening
+    theatre.current.carded = !!sheet
+  },[opening,sheet])
+
+  useEffect(()=>{
+    if (!sheet) return
+    const close = (event:KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return
+      const page = host.current?.closest('.experience-page')
+      if (page?.matches('[data-panel-open=true], [data-overlays-hidden=true]') || document.querySelector('dialog[open]')) return
+      event.preventDefault()
+      setSheet(null)
+    }
+    document.addEventListener('keydown',close)
+    return ()=>document.removeEventListener('keydown',close)
+  },[sheet])
+
+  function summary() {
+    const l = ui, label = STEPS.find(([id])=>id===present)![2]
+    const step = tx(label)
+    if (l.mode === 'night') return [
+      clock(l.hours,19), tx('室外')+' '+degree(l.temp),
+      tx('电池')+' '+degree(parked(l.temp,l.hours).pack),
+    ].join(' · ')
+    if (l.mode === 'miles') {
+      const route = trip(l.temp,l.way,l.help,l.hours)
+      const progress = atDistance(route,l.road)
+      return [
+        degree(l.temp), tx(l.way==='city'?'市区':'高速'),
+        Math.round(progress.km)+' / '+Math.round(route.left)+' km',
+        progress.spent.toFixed(1)+' kWh',
+      ].join(' · ')
+    }
+    if (l.mode === 'heat') {
+      const h = heating(l.temp,l.help)
+      return [step,degree(l.temp),(h.input+h.seats).toFixed(2)+' kW'].join(' · ')
+    }
+    if (l.mode === 'charge') {
+      const request = powerAt(l.power)
+      return [step,degree(l.chargingTemp),charging(request,l.chargingTemp,l.limit).actual.toFixed(1)+' kW'].join(' · ')
+    }
+    if (present !== 'pedal') return tx(insideWords(l).title)
+    const result = push(l.pedal ? FULL_KW : CRUISE_KW,l.temp)
+    return [tx('电芯'),degree(l.temp),result.volts.toFixed(2)+' V',Math.round(result.kilowatts)+' kW'].join(' · ')
+  }
+
+  const fill = (s:string,n:string|number) => tx(s).replace('{n}',String(n))
+  const km = tx('公里'), kw = tx('千瓦'), kwh = tx('千瓦时')
+  const duration = clock(ui.hours,19)
+  const cold = parked(ui.temp,ui.hours)
+  const computed = (help=ui.help)=>trip(ui.temp,ui.way,help,ui.hours)
+  const info = () => setSheet({ pages:PAGES[ui.mode],at:0 })
+  const temperature = (name:string) => (
+    <div className="ev-temperature">
+      <span aria-hidden="true">{name}</span>
+      <Slider label={name} min={COLD} max={WARM} step={1} value={ui.temp} readout={degree(ui.temp)} onChange={temp=>change({ temp })}/>
+      <output>{degree(ui.temp)}</output>
+    </div>
+  )
+  const steps:Step<ModeId>[] = STEPS.map(([id,chapter,title])=>({
+    id,chapter,title:tx(title),enter:()=>enter(id),
+    show:id === 'warm' ? undefined : perform,
+    seconds:id === 'drive' ? 8 : 7,
+  }))
+
+  const seek = (n:number) => {
+    if (ui.mode === 'night') change({ hours:n,playing:false })
+    if (ui.mode === 'miles') change({ road:n,playing:false })
+    if (ui.mode === 'inside') {
+      const next = focus({ ...ui,deep:n })
+      change({ deep:n,playing:false,pedal:false }, next !== 'pedal')
+    }
+  }
+  const play = () => {
+    const playing = !ui.playing
+    if (ui.mode === 'night') change({ hours:ui.hours >= NIGHT ? 0 : ui.hours,playing })
+    if (ui.mode === 'miles') change({ road:ui.road >= 1 ? 0 : ui.road,playing })
+    if (ui.mode === 'inside') change({ deep:ui.deep >= 1 ? 0 : ui.deep,playing,pedal:false })
+  }
+  const playback = { playing:ui.playing,onPlay:play,playLabel:tx(ui.playing?'暂停':'播放'),onChange:seek }
+  const press = useRef<{ since:number; latched:boolean }|null>(null)
+  const down = () => {
+    if (press.current) return
+    press.current = { since:performance.now(), latched:live.current.pedal }
+    change({ pedal:true,playing:false })
+  }
+  const up = (cancelled=false) => {
+    const p = press.current
+    if (!p) return
+    press.current = null
+    if (focus(live.current) !== 'pedal') return
+    change({ pedal:!cancelled && !p.latched && performance.now()-p.since<240 })
+  }
 
   return (
-    <WorldStage id="ev-battery" label={tx('冬天，电动车为什么跑不远？')} controls={controls} shade="side">
-      <div ref={host} className="ev-stage" data-mode={ui.mode}><canvas ref={canvas} aria-hidden="true" /></div>
+    <WorldStage id="ev-battery" label={tx('冬天，电动车为什么跑不远？')} controls={controls}>
+      <div className="ev-stage" ref={host} data-mode={ui.mode} data-focus={present}>
+        <canvas ref={canvas} aria-hidden="true" />
+      </div>
       {broken && <p className="ev-broken" role="status">{tx('这台设备画不出三维画面，换一个新一点的浏览器试试。')}</p>}
-      {names && <div ref={marks} className="ev-marks" data-set={names} data-experience-overlay="true">{markNames()}</div>}
+      {names && <div className="ev-marks" ref={marks} data-set={names} data-experience-overlay="true">{annotations()}</div>}
       {ui.mode === 'night' && nightView()}
-      {ui.mode === 'miles' && milesView()}
-      {ui.mode === 'inside' && insideView()}
+      {ui.mode === 'miles' && roadView()}
+      {ui.mode === 'heat' && heatView()}
+      {ui.mode === 'inside' && cellView()}
       {ui.mode === 'charge' && chargeView()}
       {sheet && sheetView(sheet)}
-      <ModeBar label={tx('选择体验')} value={ui.mode} onChange={enter} modes={[
-        { id: 'night', label: tx('雪夜'), icon: CarProfile }, { id: 'miles', label: tx('里程'), icon: Path }, { id: 'inside', label: tx('钻进去'), icon: MagnifyingGlassPlus }, { id: 'charge', label: tx('快充'), icon: BatteryCharging },
-      ]} />
+      <StepBar world="ev-battery" label={tx('选择体验')} steps={steps} now={present} shown={ui.tried} chapters={[
+        {id:'night',label:tx('雪夜'),icon:CarProfile},
+        {id:'miles',label:tx('续航'),icon:Path},
+        {id:'heat',label:tx('供暖'),icon:Fire},
+        {id:'inside',label:tx('电芯'),icon:MagnifyingGlassPlus},
+        {id:'charge',label:tx('快充'),icon:BatteryCharging},
+      ]}/>
       <Hint>{tx('拖动转一转 · 滚轮放大')}</Hint>
-      <Tools><Tool icon={ArrowClockwise} label={tx('视角复位')} onClick={() => change({ hand: still() })} /></Tools>
+      {!sheet && <Tools>
+        <Tool icon={Question} label={tx('模型与实测')} onClick={info}/>
+        <Tool icon={ArrowClockwise} label={tx('视角复位')} onClick={()=>change({ hand:still() },ui.tried)}/>
+      </Tools>}
     </WorldStage>
   )
 
-  function markNames() {
-    const plain = (list: Array<[string, string?]>) => list.map(([name, tone]) => <span key={name} data-off="true" data-tone={tone}>{tx(name)}</span>)
-    if (names === 'layers') return plain([['铜箔'], ['石墨'], ['隔膜'], ['正极'], ['铝箔']])
-    if (names === 'gap') return plain([['石墨'], ['隔膜'], ['正极'], ['电子走外面', 'electron'], ['锂离子走里面', 'ion']])
-    if (names === 'fill') return plain([['石墨'], ['隔膜'], ['正极'], [''], ['金属霜', 'frost']])
-    const t = trip(ui.temp, ui.way, ui.help)
-    return (
-      <>
-        {THIEVES.map(k => <button key={k} type="button" data-off="true" style={{ '--tint': TINTS[k] } as CSSProperties} onClick={() => setSheet({ thief: k })}><b>{tx(thiefNames[k])}</b> {Math.round(Math.max(0, t.lost[k]))} {tx('公里')}</button>)}
-        <span data-off="true" data-tone="flag">{fill('夏天能到这儿，{n} 公里', Math.round(t.full))}</span>
-        <span data-off="true" data-tone="here">{Math.round(t.left)} {tx('公里')}</span>
-      </>
-    )
-  }
-
   function nightView() {
-    if (opening) return (
-      <>
-        <WorldTitle opening kicker={tx('零下二十度的晚上')} title={tx('冬天，电动车为什么跑不远？').replace('为什么', '\u200b为什么')} text={tx('电没有少，是冻得出不来。车里也没有发动机的余热，暖气一样要吃电。')}>
-          <Action primary icon={Path} onClick={() => enter('miles')}>{tx('看少掉的路去哪了')}</Action>
-          <Action icon={MagnifyingGlassPlus} onClick={() => enter('inside')}>{tx('钻进电池里看')}</Action>
-        </WorldTitle>
-        {warmth}
-      </>
-    )
-    const t = trip(ui.temp, 'fast'), w = nightWords(ui.temp), less = Math.round((1 - t.left / t.full) * 100)
-    return (
-      <>
-        <WorldTitle title={tx(w.title)} text={tx(w.text)}>
-          <Facts items={[[tx('充满能跑'), Math.round(t.left), tx('公里')], [tx('比夏天少'), Math.max(0, less), '%']]} />
-          <Action icon={Path} onClick={() => enter('miles')}>{tx('少掉的路去哪了')}</Action>
-          <Action icon={Question} onClick={() => setSheet({ pages: milesPages, at: 0 })}>{tx('真车也这样吗？')}</Action>
-        </WorldTitle>
-        {warmth}
-      </>
-    )
+    const range = Math.round(trip(ui.temp,'fast',undefined,ui.hours).left)
+    const title = opening ? tx('冬天，电动车为什么跑不远？').replace('为什么','\u200b为什么')
+      : ui.scan ? tx('车厢和电池，谁先冷？')
+      : ui.hours >= NIGHT ? tx('早上七点，准备出发') : tx('车停下后，温度还在变')
+    const text = opening ? tx('把时间拖到清晨，看看电池还剩多少余温。')
+      : ui.scan ? tx('蓝色更冷，橙色更暖。拖动时间，比较两条降温曲线。')
+      : tx('关掉暖气，电池比车厢降温慢。续航按此刻出发估算。')
+    return <>
+      <WorldTitle opening={opening} title={title} text={text}
+        kicker={opening ? tx('雪夜停车实验') : duration + ' · ' + fill('停车 {n} 小时',Math.round(ui.hours*10)/10)}
+        more={<>
+          <Facts items={[[tx('车厢'),degree(cold.cabin)],[tx('电池'),degree(cold.pack)],[tx('高速续航'),range,km]]}/>
+          {ui.scan && <Cooling hours={ui.hours} temp={ui.temp} label={tx('车厢和电池降温曲线')}/>}
+          {temperature(tx('室外'))}
+        </>}>
+        <Action outline icon={Eye} onClick={()=>change({ scan:!ui.scan },false)}>
+          {tx(ui.scan ? '看车身' : '看温度剖面')}
+        </Action>
+      </WorldTitle>
+      <Transport {...playback} label={tx('停车时间')} value={ui.hours} min={0} max={NIGHT} step={.05} start={tx('停车')} end={tx('清晨')}
+        readout={duration} note={tx('模拟停车 12 小时，忽略待机耗电')}/>
+    </>
   }
 
-  function milesView() {
-    const t = trip(ui.temp, ui.way, ui.help), lost = Math.round(t.full - t.left), mild = lost / t.full < 0.06, w = mild ? mildWords : milesWords[ui.way]
-    return (
-      <>
-        <Tabs label={tx('在哪儿开')} value={ui.way} onChange={way => change({ way })} tabs={[{ id: 'fast', label: tx('跑高速') }, { id: 'city', label: tx('城里堵着') }]} />
-        <WorldTitle title={fill(w.title, lost)} text={tx(w.text)}>
-          <Facts items={[[tx('充满能跑'), Math.round(t.left), tx('公里')], [tx('比夏天少'), Math.round((lost / t.full) * 100), '%']]} />
-          <div className="ev-helps" role="group" aria-label={tx('把路找回来')}>
-            <p>{tx('把路找回来')}</p>
-            {HELPS.map(([k, Icon]) => { const back = Math.round(trip(ui.temp, ui.way, { ...ui.help, [k]: true }).left - trip(ui.temp, ui.way, { ...ui.help, [k]: false }).left); return <button key={k} type="button" aria-pressed={ui.help[k]} onClick={() => change({ help: { ...ui.help, [k]: !ui.help[k] } as Help })}><Icon aria-hidden="true" /><span>{tx(helpNames[k])}</span>{back > 0 && <small>+{back}</small>}</button> })}
+  function roadView() {
+    const answer = computed(), meter = atDistance(answer,ui.road)
+    const loss = Math.max(0,Math.round(answer.full)-Math.round(answer.left))
+    const direction = ui.way === 'city' ? tx('市区') : tx('高速')
+    const title = fill('满电能开 {n} 公里',Math.round(answer.left))
+    const hundred = Math.abs(meter.km-100) < .1
+    const text = hundred && ui.way === 'city' && !ui.help.plug
+      ? fill('同跑 100 公里，市区多花 2 小时 20 分。供暖用电 {n} 千瓦时。',meter.cabinHeat.toFixed(1))
+      : loss < 1 ? tx('气温温和。试着把室外温度调低。')
+      : ui.help.plug ? fill('预热用了 {n} 千瓦时外接电，单独计量。',answer.grid.toFixed(1))
+      : fill('比 25°C 少 {n} 公里。点虚线上的标签查看原因。',loss)
+    const switchWay = (way:Live['way'])=>change({ way,playing:false,road:1 },false)
+    return <>
+      <WorldTitle title={title} text={text} kicker={direction+' · '+(ui.way==='city'?'30':'100')+' km/h'}
+        more={<>
+          <Facts items={[[tx('已行驶'),Math.round(meter.km),km],[tx('已耗电'),meter.spent.toFixed(1),kwh],[tx('用时'),clock(meter.hours)]]}/>
+          <div className="ev-row" role="group" aria-label={tx('在哪儿开')}>
+            <button type="button" data-action="fast" aria-pressed={ui.way==='fast'} onClick={()=>switchWay('fast')}>{tx('高速')}</button>
+            <button type="button" data-action="city" aria-pressed={ui.way==='city'} onClick={()=>switchWay('city')}>{tx('市区')}</button>
+            <button type="button" data-action="loss" onClick={()=>breakdown(0)}>{tx('里程分解')}</button>
           </div>
-          <Action icon={Question} onClick={() => setSheet({ pages: milesPages, at: 0 })}>{tx('真车也这样吗？')}</Action>
-        </WorldTitle>
-        {warmth}
-      </>
-    )
+          <div className="ev-row" role="group" aria-label={tx('改善续航')}>
+            {HELPS.map(([key,Icon])=>{
+              const active = ui.help[key]
+              const other = { ...ui.help,[key]:!active }
+              const gain = Math.round((active ? 1 : -1)*(answer.left-computed(other).left))
+              return <button type="button" key={key} data-action={key} aria-pressed={active}
+                onClick={()=>change({ help:other,playing:false })}>
+                <Icon aria-hidden="true"/>{tx(helpNames[key])}
+                {gain>0 && <small>{'+'+gain}</small>}
+              </button>
+            })}
+          </div>
+          {temperature(tx('室外'))}
+        </>}/>
+      <Transport {...playback} label={tx('行驶距离')} value={ui.road} start={tx('出发')} end={tx('终点')}
+        readout={Math.round(meter.km)+' '+km}
+        note={fill('全程每百公里用电约 {n} 千瓦时',answer.per100.toFixed(1))}/>
+    </>
   }
 
-  function insideView() {
-    const now = reading?.now, end = ui.deep > 0.93, w = insideWords(ui.deep, ui.temp, ui.pedal, !!now?.held)
-    return (
-      <>
-        <WorldTitle title={tx(w.title)} text={fill(w.text, Math.round(now?.kilowatts ?? 0))}>
-          {end && <Action icon={MagnifyingGlassPlus} onClick={() => enter('inside')}>{tx('从车外再钻一次')}</Action>}
-          <Action icon={Question} onClick={() => setSheet({ pages: insidePages, at: 0 })}>{tx(end ? '搬了多少锂？' : '哪些是真的？')}</Action>
-        </WorldTitle>
-        {end ? (
-          <>
-            <div className="ev-drive wk-glass" data-experience-overlay="true">
-              <div className="ev-scope"><canvas ref={scope} aria-hidden="true" /><span>{tx('一节电芯的电压')}</span><em>{tx('红线：再低就得收手')}</em></div>
-              <dl><div><dt>{tx('电压')}</dt><dd>{(reading?.volts ?? 3.7).toFixed(2)}<small>{tx('伏')}</small></dd></div><div data-short={ui.pedal && now?.held}><dt>{tx('给出')}</dt><dd>{Math.round(now?.kilowatts ?? 18)}<small>{ui.pedal ? `/ ${FULL_KW} ` : ''}{tx('千瓦')}</small></dd></div></dl>
-              <button type="button" className="ev-pedal" aria-pressed={ui.pedal} onPointerDown={e => { since.current = performance.now(); e.currentTarget.setPointerCapture(e.pointerId); down() }} onPointerUp={() => up(performance.now() - since.current < 350)} onPointerCancel={() => up(false)} onKeyDown={e => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); since.current = performance.now(); down() } }} onKeyUp={() => up(performance.now() - since.current < 350)} onBlur={() => up(false)} onContextMenu={e => e.preventDefault()}>{tx(ui.pedal ? '松开' : '踩住油门')}</button>
-            </div>
-            {warmth}
-          </>
-        ) : <Transport label={tx('往里钻')} value={ui.deep} onChange={deep => change({ deep, playing: false })} playing={ui.playing} onPlay={() => change(ui.deep >= 1 ? { deep: 0, playing: true } : { playing: !ui.playing })} playLabel={tx(ui.playing ? '暂停' : '播放')} start={tx('一辆车')} end={tx('两层之间')} />}
-      </>
-    )
+  function heatView() {
+    const h = heating(ui.temp,ui.help)
+    const { pump,seats } = ui.help
+    const title = !h.heat ? tx('现在无需供暖') : seats ? tx('先暖座椅，再少开暖风') : pump ? tx('热泵从空气里取热') : tx('电阻丝把电变成热')
+    const caption = !h.heat ? tx('把室外温度调低，观察供暖回路。')
+      : seats ? tx('车厢目标降到 16°C，座椅另用 120 瓦。')
+      : pump ? tx('蓝线吸热，橙线放热。气温越低，热泵通常越难省电。')
+      : tx('保持车厢 21°C。切换热泵，比较用电功率。')
+    const route = computed()
+    const total = h.input + h.seats
+    const set = (pump:boolean,seats:boolean)=>change({ help:{...ui.help,pump,seats} },false)
+    return <>
+      <WorldTitle title={title} text={caption} kicker={fill('车厢目标 {n}°C',h.target)}
+        more={<>
+          <Facts items={[[tx('用电'),total.toFixed(2),kw],[tx('从室外取热'),h.air.toFixed(2),kw],[tx('供热'),(h.heat+h.seats).toFixed(2),kw]]}/>
+          <div className="ev-budget" aria-hidden="true">
+            <i style={{ width:limited(total/4.2)*100+'%' }}/>
+            <i style={{ width:limited(h.air/4.2)*100+'%' }}/>
+          </div>
+          <div className="ev-row" role="group" aria-label={tx('供暖方式')}>
+            <button type="button" data-action="resistive" aria-pressed={!pump} onClick={()=>set(false,seats)}>{tx('电阻')}</button>
+            <button type="button" data-action="pump" aria-pressed={pump} onClick={()=>set(true,seats)}>{tx('热泵')}</button>
+            <button type="button" data-action="seats" aria-pressed={seats} onClick={()=>set(pump,!seats)}><Seat aria-hidden="true"/>{tx('座椅')}</button>
+          </div>
+          <div className="ev-range">{tx(ui.way==='city'?'市区续航':'高速续航')} <b>{Math.round(route.left)}</b> {km}</div>
+        </>}/>
+      <Transport label={tx('室外温度')} min={COLD} max={WARM} value={ui.temp} step={1} onChange={temp=>change({ temp })}
+        start={tx('冷')} end={tx('暖')} readout={degree(ui.temp)}
+        note={tx('显示维持车温的功率，续航另计冷启动')}/>
+    </>
+  }
+
+  function cellView() {
+    const word = insideWords(ui), end = present === 'pedal'
+    const result = push(ui.pedal ? FULL_KW : CRUISE_KW,ui.temp)
+    const button = present === 'cell' ? (ui.deep < .47 ? tx('切开外壳') : tx('合上外壳')) :
+      present === 'pack' ? (ui.deep < .15 ? tx('掀开车身') : tx('装回车身')) :
+      present === 'foil' ? tx('放大隔膜') : tx('从车外再钻一次')
+    const jump = present === 'cell' ? (ui.deep < .47 ? .575 : .401) : present === 'pack' ? (ui.deep < .15 ? .217 : 0) :
+      present === 'foil' ? .855 : 0
+    const sizes = present === 'pack' ? '76 kWh' : present === 'cell' ? '21700' : present === 'foil' ? '201 μm' : tx('单节电量 60%')
+    return <>
+      <WorldTitle title={tx(word.title)} text={tx(word.text)} kicker={sizes}
+        more={end ? <>
+          <Facts items={[[tx('单节电压'),result.volts.toFixed(2),'V'],[tx('输出'),Math.round(result.kilowatts),kw]]}/>
+          <div className="ev-scope">
+            <canvas ref={scope} aria-hidden="true"/>
+            <small>{tx('下限 2.5 V')}</small>
+          </div>
+          {temperature(tx('电芯'))}
+        </> : undefined}>
+        {end && <button type="button" className="ev-pedal" data-action="pedal" aria-pressed={ui.pedal}
+          onPointerDown={e=>{ e.currentTarget.setPointerCapture(e.pointerId); down() }}
+          onPointerUp={()=>up()} onPointerCancel={()=>up(true)} onLostPointerCapture={()=>up(true)}
+          onKeyDown={e=>{ if ((e.key===' ' || e.key==='Enter') && !e.repeat) { e.preventDefault(); down() } }}
+          onKeyUp={e=>{ if (e.key===' ' || e.key==='Enter') { e.preventDefault(); up() } }}
+          onClick={e=>{ if (e.detail===0) change({ pedal:!ui.pedal,playing:false }) }}
+          onBlur={()=>up(true)} onContextMenu={e=>e.preventDefault()}>
+          {tx(ui.pedal?'松开踏板':'踩下踏板')}
+        </button>}
+        {!end && <Action outline icon={MagnifyingGlassPlus} onClick={()=>seek(jump)}>{button}</Action>}
+      </WorldTitle>
+      <Transport {...playback} label={tx('电池剖面')} value={ui.deep} start={tx('整车')} end={tx('离子')}
+        note={end ? tx('按住加速，轻点可保持。粒子大小和间距为示意。') : tx('自由拖动，或播放完整剖切过程')}/>
+    </>
   }
 
   function chargeView() {
-    const kw = powerAt(ui.power), c = charge(kw, ui.warmed ? 35 : COLD + 10), pack = reading?.pack ?? COLD + 10, w = chargeWords(c.stuck, ui.warmed, reading?.metal ?? 0, ui.power), minutes = c.hours * 60, long = minutes >= 90
-    return (
-      <>
-        <WorldTitle title={tx(w.title)} text={tx(w.text)}>
-          <Facts items={[[tx('电池温度'), degrees(pack), ''], [tx('从 10% 充到 80%'), long ? (Math.round(c.hours * 10) / 10).toString() : Math.round(minutes), tx(long ? '小时' : '分钟')], [tx('不结霜最多充'), Math.round(c.limit * PACK_KWH), tx('千瓦')]]} />
-          <div className="ev-helps"><button type="button" aria-pressed={ui.warmed} onClick={() => change({ warmed: !ui.warmed })}><Thermometer aria-hidden="true" /><span>{tx('先给电池暖身')}</span></button></div>
-          <Action icon={Question} onClick={() => setSheet({ pages: chargePages, at: 0 })}>{tx('真车会这样吗？')}</Action>
-        </WorldTitle>
-        <Transport label={tx('充电功率')} value={ui.power} step={0.01} onChange={power => change({ power })} start={tx('慢充')} end={tx('快充')} readout={`${kw < 10 ? kw.toFixed(0) : Math.round(kw)} ${tx('千瓦')}`} note={tx('真车的电脑会拦住，不让它结霜。这里把保护关掉了')} />
-      </>
-    )
+    const request = powerAt(ui.power), c = charging(request,ui.chargingTemp,ui.limit)
+    const w = chargeWords(ui), long = c.hours*60>=90
+    const displayTime = long ? c.hours.toFixed(1) : Math.round(c.hours*60)
+    const resume = ui.chargeHeld && ui.warmed && ui.chargingTemp < 34.9
+    const compare = (limit:boolean,warmed:boolean)=>change({
+      limit,warmed,metal:0,chargeHeld:false,
+      chargingTemp:warmed && ui.still ? 35 : warmed && resume ? ui.chargingTemp : -10,
+    },false)
+    return <>
+      <WorldTitle title={tx(w.title)} text={tx(w.text)} kicker={tx(ui.limit?'车载限流模型':'独立电芯模拟')}
+        more={<>
+          <Facts items={[
+            [tx('电芯'),degree(ui.chargingTemp)],
+            [tx('接收功率'),Math.round(c.actual*10)/10,kw],
+            [tx('10% 到 80%'),displayTime,tx(long?'小时':'分钟')],
+          ]}/>
+          <div className="ev-budget" data-capped={c.capped} aria-hidden="true">
+            <i style={{ width:c.actual/160*100+'%' }}/>
+            <i style={{ width:(request-c.actual)/160*100+'%' }}/>
+          </div>
+          <div className="ev-row" role="group" aria-label={tx('充电对照')}>
+            <button type="button" data-action="protect" aria-pressed={ui.limit && !ui.warmed} onClick={()=>compare(true,false)}>{tx('冷车限流')}</button>
+            <button type="button" data-action="metal" aria-pressed={!ui.limit} onClick={()=>compare(false,false)}>{tx('析锂模型')}</button>
+            <button type="button" data-action="warm" aria-pressed={ui.warmed} onClick={()=>compare(true,true)}>
+              <Thermometer aria-hidden="true"/>{tx(resume?'继续预热':'预热')}
+            </button>
+          </div>
+        </>}/>
+      <Transport label={tx('充电请求')} value={ui.power} step={.005} onChange={power=>change({ power, chargeHeld:false })}
+        start={tx('请求')} readout={Math.round(request)+' '+kw} note={tx('估算从 10% 充至 80% 的时间，真实功率会变化')}/>
+    </>
   }
 
-  function sheetView(s: NonNullable<Sheet>) {
-    const page = 'thief' in s ? thiefPages[s.thief] : s.pages[s.at], many = 'thief' in s ? 0 : s.pages.length, turn = (by: number) => { if (!('thief' in s)) setSheet({ pages: s.pages, at: (s.at + by + many) % many }); else setSheet({ thief: THIEVES[(THIEVES.indexOf(s.thief) + by + 4) % 4] }) }
-    return (
-      <Card kicker={'thief' in s ? `${Math.round(Math.max(0, trip(ui.temp, ui.way, ui.help).lost[s.thief]))} ${tx('公里')}` : `${s.at + 1} / ${many}`} title={tx(page.title)} onClose={() => setSheet(null)} closeLabel={tx('关闭')} onPrevious={() => turn(-1)} onNext={() => turn(1)} previousLabel={tx('上一个')} nextLabel={tx('下一个')}>
-        <p>{tx(page.text)}</p>{page.url && <a href={page.url} target="_blank" rel="noreferrer">{tx(page.source!)}</a>}
-      </Card>
-    )
+  function breakdown(at:number) {
+    const pages = THIEVES.map(k=>thiefPages[k])
+    setSheet({ pages,at,route:true })
+  }
+  function annotations() {
+    const plain = (items:string[],tone:string[]=[])=>items.map((name,i)=>
+      <span key={i} data-off="true" data-tone={tone[i]}>{tx(name)}</span>)
+    if (names === 'layers') return plain(['铜箔','石墨','隔膜','正极','铝箔'])
+    if (names === 'gap') return plain(['石墨','隔膜','正极','电子走外面','锂离子走里面'],['','','','blue','orange'])
+    if (names === 'fill') return plain(['石墨','隔膜','正极','','金属锂'],['','','','','blue'])
+    if (names === 'thermal') return plain(['车外换热器','压缩机','暖风','电池包','加热丝'],['blue','','orange','','orange'])
+    if (names === 'cut') return plain(['端盖','卷芯'])
+    if (names === 'temperatures') return <>
+      <span data-off="true" data-tone={cold.cabin<0?'blue':'orange'}>{tx('车厢')} {degree(cold.cabin)}</span>
+      <span data-off="true" data-tone={cold.pack<0?'blue':'orange'}>{tx('电池')} {degree(cold.pack)}</span>
+    </>
+    if (names !== 'road') return null
+    const result = computed()
+    return <>
+      {THIEVES.map((k,i)=><button key={k} type="button" data-off="true" style={{ '--tint':TINTS[k] } as CSSProperties}
+        onClick={()=>breakdown(i)}><b>{tx(thiefNames[k])}</b> {Math.round(Math.max(0,result.lost[k]))} {km}</button>)}
+      <span data-off="true" data-tone="flag">25°C · {Math.round(result.full)} {km}</span>
+      <span data-off="true" data-tone="here">{Math.round(result.left*ui.road)} {km}</span>
+    </>
+  }
+  function sheetView(s:Sheet) {
+    const page = s.pages[s.at]
+    const turn = (by:number)=>setSheet({ ...s,at:(s.at+by+s.pages.length)%s.pages.length })
+    const kicker = s.route ? Math.max(0,Math.round(computed().lost[THIEVES[s.at]]))+' '+km : (s.at+1)+' / '+s.pages.length
+    return <Card kicker={kicker} title={tx(page.title)} onClose={()=>setSheet(null)} closeLabel={tx('关闭')}
+      onPrevious={()=>turn(-1)} onNext={()=>turn(1)} previousLabel={tx('上一个')} nextLabel={tx('下一个')}>
+      <p>{tx(page.text)}</p>
+      {page.url && <a href={page.url} target="_blank" rel="noreferrer">{tx(page.source!)}</a>}
+    </Card>
   }
 }
 
-function Facts({ items }: { items: Fact[] }) {
-  return <dl className="ev-facts">{items.map(([name, value, unit]) => <div key={name}><dt>{name}</dt><dd>{value}{unit && <small>{unit}</small>}</dd></div>)}</dl>
+function Facts({ items }:{ items:Fact[] }) {
+  return <dl className="ev-facts">
+    {items.map(([name,value,unit])=><div key={name}>
+      <dt>{name}</dt><dd>{value}{unit && <small>{unit}</small>}</dd>
+    </div>)}
+  </dl>
+}
+
+function Cooling({ hours,temp,label }:{ hours:number;temp:number;label:string }) {
+  const y = (degrees:number)=>4+(25-degrees)*1.04
+  const path = (key:'pack'|'cabin')=>Array.from({ length:61 },(_,i)=>i*4.8+','+y(parked(temp,i/5)[key])).join(' ')
+  const x = 288*hours/NIGHT
+  return <svg className="ev-cooling" viewBox="-3 0 294 56" role="img" aria-label={label} preserveAspectRatio="none">
+    <line x1="0" x2="288" y1={y(0)} y2={y(0)} stroke="#98adbb" strokeDasharray="2 4"/>
+    <line x1={x} x2={x} y1="0" y2="56" stroke="#f3f5f8" opacity=".68"/>
+    {(['pack','cabin'] as const).map((key,i)=><g key={key} color={i ? '#7edafe' : '#ff9b69'}>
+      <polyline points={path(key)} fill="none" stroke="currentColor" strokeWidth="1.8"/>
+      <circle cx={x} cy={y(parked(temp,hours)[key])} r="3" fill="currentColor"/>
+    </g>)}
+  </svg>
 }
 
 /** The voltage of the last few seconds, with the line it may not cross. */

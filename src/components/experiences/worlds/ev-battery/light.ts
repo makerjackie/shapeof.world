@@ -8,6 +8,8 @@ export const shared = {
   uCold: { value: 1 },
   uSnow: { value: 1 },
   uTime: { value: 0 },
+  uNight: { value: 0 },
+  uPack: { value: 0 },
   uEye: { value: new T.Vector3() },
   /** Light that comes out of the pack. */
   uHeat: { value: 1 },
@@ -28,30 +30,56 @@ float soft3(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f)
 float cloud(vec2 p) { return soft(p) * .5 + soft(p * 2.03 + 7.1) * .27 + soft(p * 4.1 + 3.7) * .15 + soft(p * 8.3 + 1.3) * .08; }
 `
 export const LIGHT = /* glsl */`
-uniform float uCold, uSnow, uTime, uHeat, uBeam; uniform vec3 uEye; uniform sampler2D uShade; uniform mat4 uShadeView, uHome;
+uniform float uCold, uSnow, uTime, uHeat, uBeam, uNight, uPack; uniform vec3 uEye; uniform sampler2D uShade; uniform mat4 uShadeView, uHome;
 const vec3 MOON = vec3(${MOON.toArray().map(v => v.toFixed(5)).join(', ')});
 const vec3 AMBER = vec3(1., .33, .055);
-vec3 moonColour() { return mix(vec3(.8, .4, .26) * .62, vec3(.27, .47, .95) * .42, uCold); }
-/** Colour of the sky in direction d. The last light of the evening is behind the car. */
+vec3 moonColour() {
+  float twilight = smoothstep(.31, .5, abs(uNight - .5));
+  vec3 winter = mix(vec3(.16, .29, .52), vec3(.58, .62, .73), twilight);
+  return mix(vec3(.83, .45, .24), winter, uCold) * mix(.48, .8, twilight);
+}
+/** Above the snow, the horizon warms at dusk, then again on the opposite side before sunrise. */
 vec3 sky(vec3 d) {
-  float h = max(d.y, 0.), side = dot(normalize(vec3(d.x, 0., d.z) + 1e-5), normalize(vec3(-.35, 0., 1.))) * .5 + .5;
-  vec3 warm = mix(mix(vec3(.1, .07, .14), vec3(1.1, .36, .12), side * side * side), vec3(.13, .075, .17), smoothstep(0., .22, h)); warm = mix(warm, vec3(.014, .026, .085), smoothstep(.12, .7, h));
-  vec3 cold = mix(mix(vec3(.014, .034, .085), vec3(.07, .165, .29), side * side), vec3(.01, .031, .095), smoothstep(0., .24, h)); cold = mix(cold, vec3(.0025, .008, .034), smoothstep(.1, .6, h));
-  vec3 c = mix(warm, cold, smoothstep(0., .75, uCold));
-  return c + moonColour() * (.1 * pow(clamp(dot(d, MOON), 0., 1.), 12.));
+  float h = max(d.y, 0.);
+  vec3 horizon = normalize(vec3(d.x, 0., d.z) + 1e-5);
+  vec3 dusk = normalize(vec3(-.25, 0., 1.));
+  vec3 dawn = normalize(vec3(-1., 0., .32));
+  float glow = pow(max(0., dot(horizon, dusk)), 3.) * (1. - smoothstep(.0,.21,uNight)) +
+               pow(max(0., dot(horizon, dawn)), 3.) * smoothstep(.77, 1., uNight);
+  float night = smoothstep(.26,.49,abs(uNight-.5));
+  vec3 deep = mix(vec3(.0014,.004,.016), vec3(.009,.035,.092),night);
+  vec3 haze = mix(vec3(.015,.048,.104), vec3(.09,.205,.35),night);
+  vec3 c = mix(haze, deep, smoothstep(-.04,.4,h));
+  c += mix(vec3(.32,.067,.02),vec3(.8,.31,.12),1.-uCold) * glow * exp(-h * 17.);
+  c += vec3(.055,.016,.026) * glow * exp(-h * 7.);
+  c += mix(vec3(.04,.011,.002), vec3(0.), uCold) * exp(-h * 6.);
+  return c + moonColour() * .14 * pow(clamp(dot(d, MOON), 0., 1.), 12.);
 }
 vec3 fogged(vec3 c, vec3 p) { vec3 d = p - uEye; float far = length(d), k = 1. - exp(-pow(far * mix(.0045, .0062, uCold), 1.6)); return mix(c, sky(normalize(vec3(d.x, max(d.y, 0.) * .5, d.z))) * .92, k); }
 /** Warm light from the pack: it spills out along both sides and under the floor. */
 vec3 hearth(vec3 p, vec3 n) {
   float e = 0.; p = (uHome * vec4(p, 1.)).xyz; n = normalize(mat3(uHome) * n);
   for (int k = 0; k < 4; k++) { vec3 l = vec3(-.72 + .48 * float(k), .2, 0.); l.z = clamp(p.z, -.66, .66); l -= p; float d = dot(l, l); e += max(dot(n, l) / sqrt(d + .0004) + .12, 0.) / (d + .11); }
-  return AMBER * e * .24 * uHeat;
+  return mix(vec3(.035, .42, 1.), AMBER, smoothstep(.08,.91,uPack)) * e * .18 * uHeat;
 }
 /** Headlamps in front, tail lamps behind. */
 vec3 lamps(vec3 p, vec3 n) {
-  vec3 e = vec3(0.); p = (uHome * vec4(p, 1.)).xyz; n = normalize(mat3(uHome) * n);
-  for (int k = 0; k < 2; k++) { float s = k == 0 ? -.66 : .66; vec3 l = vec3(2.2, .62, s) - p; float d = length(l); l /= d; float cone = smoothstep(.9, .995, dot(-l, normalize(vec3(1., -.045, s * .02)))); e += vec3(1., .93, .8) * cone * max(dot(n, l) * 1.6 + .06, 0.) * 5. / (d * d + 9.); }
-  vec3 t = vec3(-2.5, .86, clamp(p.z, -.7, .7)) - p; float d = dot(t, t); e += vec3(1., .05, .03) * max(dot(n, t) / sqrt(d) + .1, 0.) * .42 / (d + .35);
+  vec3 e = vec3(0.);
+  p = (uHome * vec4(p, 1.)).xyz;
+  n = normalize(mat3(uHome) * n);
+  for (int k = 0; k < 2; k++) {
+    float s = k == 0 ? -.68 : .68;
+    vec3 l = vec3(2.16, .645, s) - p;
+    float along = max(.03, -l.x);
+    vec2 spread = vec2(l.z / (.18 + along * .39), (l.y - along * .13) / (.08 + along * .17));
+    float cone = (1. - smoothstep(.42, 1.8, length(spread))) * smoothstep(0.,.48, -l.x);
+    float d2 = dot(l,l);
+    float bounce = max(dot(n,l) * inversesqrt(d2 + .04) + .09, 0.);
+    e += vec3(.97,.97,1.) * cone * bounce * 30. / (d2 + 13.);
+  }
+  vec3 t = vec3(-2.34, .86, clamp(p.z, -.76, .76)) - p;
+  float d = dot(t,t);
+  e += vec3(1., .021, .006) * max(dot(n,t) * inversesqrt(d + .05) + .1, 0.) * .37 / (d+.42);
   return e * uBeam;
 }
 float moonShade(vec3 p) {
@@ -66,6 +94,7 @@ vec3 lit(vec3 p, vec3 n, vec3 v, vec3 tint, float rough, float metal, float moon
   vec3 h = normalize(MOON + v); float gloss = 2. / (rough * rough * rough * rough + .002) - 2., s = pow(clamp(dot(n, h), 0., 1.), gloss) * (gloss + 8.) * .04;
   float f = pow(1. - clamp(dot(n, v), 0., 1.), 5.); vec3 f0 = mix(vec3(.04), tint, metal), spec = f0 + (1. - f0) * f * (1. - rough * .7);
   vec3 r = reflect(-v, n), mirror = sky(vec3(r.x, abs(r.y) + rough * .3, r.z)) * mix(1., .35, step(r.y, 0.)) + hearth(p, r) * .5;
+  mirror += vec3(.77,.82,.91) * smoothstep(.012,.16,r.y) * (1. - smoothstep(.18,.54,r.y)) * (.13 + .55 * metal);
   return tint * (1. - metal) * all + spec * (mirror * (1. - rough * .55) + moonColour() * s * moon) + tint * metal * all * .35;
 }
 `

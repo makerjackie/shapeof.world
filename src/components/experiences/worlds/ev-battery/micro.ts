@@ -15,18 +15,40 @@ const DEEP = 25, SHEETS = 10, GAP_A = 5.2, SLABS = 8, GAP_C = 6.9, HOP = 4.9, RO
 const rowZ = (i: number) => -19 + i * 7.4, laneA = (n: number) => ({ y: (Math.floor(n / ROWS) - (LANE_A - 1) / 2) * GAP_A, z: rowZ(n % ROWS) }), laneC = (n: number) => ({ y: (Math.floor(n / ROWS) - (LANE_C - 1) / 2) * GAP_C, z: rowZ(n % ROWS) })
 
 const LOOK = /* glsl */`uniform float uCold, uTime, uMilk; uniform vec3 uEye; varying vec3 vPos, vNormal2, vTint, vFinish;
-vec3 depthOf(vec2 s) { float r = length(s * vec2(.8, 1.)); vec3 warm = mix(vec3(1.05, .5, .2), vec3(.13, .035, .04), smoothstep(.0, 1.25, r)), cold = mix(vec3(.2, .47, .74), vec3(.012, .04, .11), smoothstep(.0, 1.25, r)); return mix(warm, cold, smoothstep(.05, .85, uCold)) * .62; }
-vec3 murk(vec3 c, vec3 p, vec2 s) { float d = length(p - uEye), k = 1. - exp(-pow(max(d - uMilk, 0.) / mix(105., 62., uCold), 1.5)); return mix(c, depthOf(s), clamp(k, 0., .94)); }
+vec3 depthOf(vec2 s) { float r = length(s * vec2(.8, 1.)); vec3 warm = mix(vec3(1.05, .5, .2), vec3(.13, .035, .04), smoothstep(.0, 1.25, r)), cold = mix(vec3(.2, .47, .74), vec3(.012, .04, .11), smoothstep(.0, 1.25, r)); return mix(warm, cold, smoothstep(.05, .85, uCold)) * .285; }
+vec3 murk(vec3 c, vec3 p, vec2 s) { float d = length(p - uEye), k = 1. - exp(-pow(max(d - uMilk, 0.) / mix(122., 94., uCold), 1.7)); return mix(c, depthOf(s), clamp(k, 0., .94)); }
 vec3 matter(vec3 p, vec3 n, vec3 v, vec3 hue, float rough, float metal) {
-  vec3 key = normalize(vec3(.3, .85, .55)), back = normalize(vec3(.1, .15, -1.)), side = normalize(vec3(-.8, .1, .3)); vec3 k = mix(vec3(1.25, .98, .72), vec3(.78, .95, 1.2), uCold), b = depthOf(vec2(0.)) * 1.5; float nv = clamp(dot(n, v), 0., 1.), f = pow(1. - nv, 3.);
-  float s = pow(clamp(dot(n, normalize(key + v)), 0., 1.), mix(110., 10., rough)) * mix(1.5, .3, rough); vec3 r = reflect(-v, n), room = mix(depthOf(vec2(.9)), b * 1.7, smoothstep(-.3, .8, r.y * .6 - r.z * .6)) + k * pow(clamp(dot(r, key), 0., 1.), 9.) * .8;
-  return hue * (1. - metal) * (k * (max(dot(n, key), 0.) * 1.05 + max(dot(n, side), 0.) * .25) + b * (max(dot(n, back), 0.) * .9 + .42 + .2 * n.y)) + mix(vec3(.045), hue, metal) * (k * s + room * mix(.35, 1.15, metal)) + b * f * .5;
+  vec3 key = normalize(vec3(.3, .85, .55)), back = normalize(vec3(.1, .15, -1.)), side = normalize(vec3(-.8, .1, .3)); vec3 k = mix(vec3(1.25, .98, .72), vec3(.89, 1., 1.22), uCold), b = depthOf(vec2(0.)) * 2.35; float nv = clamp(dot(n, v), 0., 1.), f = pow(1. - nv, 3.);
+  float s = pow(clamp(dot(n, normalize(key+v)),0.,1.), mix(130.,18.,rough))*mix(2.7,.74,rough);
+  float contact = mix(.65,1.,smoothstep(-.75,.55,n.y));
+  hue *= contact; vec3 r = reflect(-v, n), room = mix(depthOf(vec2(.9)), b * 1.7, smoothstep(-.3, .8, r.y * .6 - r.z * .6)) + k * pow(clamp(dot(r, key), 0., 1.), 9.) * .8;
+  return hue * (1. - metal) * (k * (max(dot(n, key), 0.) * 1.31 + max(dot(n, side), 0.) * .19) + b * (max(dot(n, back), 0.) * .9 + .42 + .2 * n.y)) + mix(vec3(.045), hue, metal) * (k * s + room * mix(.35, 1.15, metal)) + b * f * .5;
 }`
 const FRAME = 'uniform vec2 uSize; vec2 spot() { return gl_FragCoord.xy / uSize * 2. - 1. - uShift; }'
 const FINISH = 'gl_FragColor = vec4(murk(c, vPos, spot()), 1.); }'
 
 type Swimmer = { x: number; y: number; z: number; lane: number; coat: number; wait: number; seed: number; from: number }
 type Lane = { q: number; goal: number; ready: number }
+
+/** A current source closes the external circuit in the charge view, in place of the driven wheel. */
+function powerModule() {
+  const pile = new Pile()
+  const ceramic = { rough:.33, metal:.37 }, steel = { rough:.28, metal:.86 }
+  pile.add(softBox(19,11.6,6,.35,7),'#465462',ceramic)
+  pile.add(softBox(17.7,9.9,1.2,.3,8),'#141d24',ceramic,[0,0,2.85])
+  for (const side of [-1,1]) {
+    pile.add(new T.CylinderGeometry(1.95,1.95,4.1,16),'#c4c8cd',steel,[side*10.4,0,0],[0,0,Math.PI/2])
+    for (let i=0; i<3; i++) pile.add(new T.TorusGeometry(1.77,.34,6,16),'#222934',ceramic,
+      [side*(11.7+i*.88),0,0],[0,Math.PI/2,0])
+    for (const y of [-3.55,3.55]) {
+      pile.add(new T.CylinderGeometry(.45,.45,.29,10),'#c1c7c8',steel,[side*7.38,y,3.48],[Math.PI/2,0,0])
+    }
+  }
+  for (let i=0; i<7; i++) {
+    pile.add(softBox(1.3,4.1,.47,.35,4),'#75dcff',{rough:.3,glow:(i+.5)/7},[(i-3)*2,0,3.54])
+  }
+  return pile.geometry()
+}
 
 export class Micro {
   readonly scene = new T.Scene()
@@ -43,6 +65,8 @@ export class Micro {
   arrived = 0
   blocked = 0
   readonly wheel: T.Mesh
+  readonly supply: T.Mesh
+  private lineMap:T.DataTexture
   private roll = dice(41)
   private a: Lane[] = Array.from({ length: LANE_A * ROWS }, () => { const q = this.roll(); return { q, goal: q, ready: 0 } })
   private c: Lane[] = Array.from({ length: LANE_C * ROWS }, () => { const q = this.roll(); return { q, goal: q, ready: 0 } })
@@ -91,6 +115,20 @@ export class Micro {
     // Electrons: sparks in the wire. They sit on the curve at a fixed spacing and all move together.
     const beads = 96, table = line.getSpacedPoints(255), tex = new T.DataTexture(new Float32Array(table.flatMap(p => [p.x, p.y, p.z, 1])), 256, 1, T.RGBAFormat, T.FloatType); tex.needsUpdate = true; const eg = new T.InstancedBufferGeometry(), eb = ball(1); eg.index = eb.index; for (const n of ['position', 'normal']) eg.setAttribute(n, eb.getAttribute(n)); eg.setAttribute('aK', new T.InstancedBufferAttribute(new Float32Array(Array.from({ length: beads }, (_, k) => k / beads)), 1)); eg.instanceCount = beads
     const sparks = new T.Mesh(eg, new T.ShaderMaterial({ uniforms: { ...this.u, uLine: { value: tex } }, vertexShader: 'attribute float aK; uniform sampler2D uLine; uniform float uRun, uSpark; varying vec3 vC; void main() { float s = fract(aK + uRun) * 255., i = floor(s); vec3 p = mix(texelFetch(uLine, ivec2(int(i), 0), 0).xyz, texelFetch(uLine, ivec2(int(min(i + 1., 255.)), 0), 0).xyz, s - i); vC = vec3(.35, .85, 1.) * (2.2 + 1.8 * uSpark) + 1.2 * max(normal.y, 0.); gl_Position = projectionMatrix * viewMatrix * vec4(p + position * (.52 + .14 * uSpark), 1.); }', fragmentShader: 'varying vec3 vC; void main() { gl_FragColor = vec4(vC, 1.); }' })); sparks.frustumCulled = false; sparks.renderOrder = 2; this.scene.add(sparks)
+    this.lineMap = tex
+    this.supply = new T.Mesh(powerModule(),new T.ShaderMaterial({
+      uniforms:this.u,
+      vertexShader:plate.material.vertexShader,
+      fragmentShader:'uniform float uSpark; '+fragment(`
+        vec3 c = matter(vPos,n,v,vTint,vFinish.x,vFinish.y);
+        if (vFinish.z>.01) {
+          float on = smoothstep(vFinish.z-.06,vFinish.z+.06,uSpark*1.14);
+          c = vTint * (.047 + on * 2.32);
+        }
+      `),
+    }))
+    this.supply.position.set(0,43,-5)
+    this.scene.add(this.supply)
     this.wheel = new T.Mesh(wheel, plate.material); this.wheel.scale.setScalar(27); this.wheel.position.set(0, 43, -4); this.scene.add(this.wheel)
     // Solvent: small molecules with two oxygens that like lithium. They tremble, less so in the cold.
     const drop = new Pile(); for (const [x, y, z, r, c] of [[0, 0, 0, 0.62, '#8f98a3'], [0.95, 0.35, 0, 0.6, '#8fd0d6'], [-0.6, 0.85, 0.1, 0.55, '#8fd0d6'], [-0.7, -0.75, 0, 0.62, '#8f98a3'], [0.35, -1.05, 0.2, 0.5, '#e2eaee']] as const) drop.add(ball(1), c, { rough: 0.3 }, new T.Matrix4().makeTranslation(x, y, z).multiply(new T.Matrix4().makeScale(r, r, r))); const dg = drop.geometry(), solvents = light ? 170 : 420, spots: number[] = []; for (let k = 0; k < solvents; k++) spots.push(EDGE_A + 3 + roll() * (EDGE_C - EDGE_A - 6), (roll() - 0.5) * 56, zFar - 8 + roll() * (zNear - zFar + 2), roll())
@@ -124,11 +162,22 @@ export class Micro {
     this.amps = 4; for (let k = 0; k < 220; k++) this.tick(0.05, 0); this.amps = 1.2; this.arrived = 0
   }
 
+  /** A specimen and its external circuit change together at a chapter boundary. */
+  restart(direction: 1 | -1) {
+    this.way = direction
+    this.swim.length = 0
+    this.due = this.arrived = this.blocked = this.metal = 0
+    for (const side of [this.a,this.c]) for (const lane of side) {
+      lane.goal = lane.q
+      lane.ready = 0
+    }
+  }
+
   /** Moves everything on by `delta` seconds. */
   tick(delta: number, metalWants: number) {
     const roll = this.roll, k = flow(this.celsius), d = clamp(door(this.celsius), 0.1, 1.6), out = this.way > 0 ? this.a : this.c, into = this.way > 0 ? this.c : this.a, startX = this.way > 0 ? EDGE_A : EDGE_C, spotOut = this.way > 0 ? laneA : laneC, spotIn = this.way > 0 ? laneC : laneA, endX = -startX
     this.solvent.instanceCount = Math.round(this.solvents * (this.way > 0 ? 1 : 0.4 - 0.32 * this.metal)); this.u.uStir.value += delta * (0.35 + 2.4 * k ** 1.3); const run = (0.012 + 0.0125 * this.amps) * this.way * delta; this.u.uRun.value = (this.u.uRun.value + run + 1) % 1; this.u.uSpark.value = clamp(this.amps / 12); this.wheel.rotation.z -= this.way > 0 ? delta * (0.5 + 0.62 * this.amps) : 0
-    this.metal += clamp(metalWants - this.metal, -delta * 0.16, delta * 0.13); this.u.uMetal.value = this.metal; this.metalMesh.instanceCount = this.metal > 0.002 ? this.grown : 0; this.ferns.visible = this.metal > 0.15
+    this.metal += clamp(metalWants - this.metal, -delta * .55, delta * .34); this.u.uMetal.value = this.metal; this.metalMesh.instanceCount = this.metal > 0.002 ? this.grown : 0; this.ferns.visible = this.metal > 0.15
     // Ions leave their gap one after another, as many as the current asks for.
     this.due += delta * (3.6 + 1.25 * this.amps); while (this.due > 1) { this.due -= 1; if (this.swim.length < MOST) { const free = out.filter(l => l.goal - l.q < 0.2 && l.ready <= 0); if (free.length) free[Math.floor(roll() * free.length)].goal += 1 } }
     const slide = delta * (1.3 + 0.32 * this.amps) * (0.35 + 0.65 * Math.min(1, d)); out.forEach((l, n) => { if (l.goal > l.q) { const was = Math.floor(l.q); l.q = Math.min(l.goal, l.q + slide); if (Math.floor(l.q) > was && this.swim.length < ROOM) { const p = spotOut(n); this.swim.push({ x: startX, y: p.y, z: p.z, lane: this.toLane(p, into.length, spotIn), coat: 0, wait: 0, seed: roll() * 100, from: 0 }) } } })
@@ -155,5 +204,15 @@ export class Micro {
     this.coatMesh.instanceCount = m; this.coats.needsUpdate = true; this.coatTurn.needsUpdate = true
   }
   get swimming() { return this.swim.length }
-  dispose() { this.scene.traverse(o => { if (o instanceof T.Mesh) { o.geometry.dispose(); (o.material as T.Material).dispose() } }) }
+  dispose() {
+    this.lineMap.dispose()
+    const materials = new Set<T.Material>()
+    this.scene.traverse(o=>{
+      if (o instanceof T.Mesh) {
+        o.geometry.dispose()
+        materials.add(o.material)
+      }
+    })
+    for (const m of materials) m.dispose()
+  }
 }

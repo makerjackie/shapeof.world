@@ -1,19 +1,35 @@
-/** Where the camera stands in each view. The target is in the units of that view; x and y say where it sits on the screen (-1 to 1). */
-import type { ModeId } from './theatre'
+/** Camera offsets are normalised to the viewport, with positive y pointing upward. */
+import type { ModeId } from './lab'
 
 export type Rig = { tx: number; ty: number; tz: number; yaw: number; pitch: number; away: number; fov: number; x: number; y: number }
-/** Far enough back for something `wide` units across to fit into this part of the screen's width. */
-const fit = (wide: number, fov: number, aspect: number, part = 1) => wide / 2 / (Math.tan((fov * Math.PI) / 360) * aspect * part)
-export function rig(mode: ModeId, narrow: boolean, aspect: number, opening: boolean, bare: boolean, short: boolean): Rig {
-  const side = (v: number) => (bare ? 0 : v * Math.min(1.1, aspect / 1.6)), lift = (v: number) => (bare ? 0 : v)
-  if (narrow) {
-    if (mode === 'miles') return { tx: -3.4, ty: 0, tz: 4.6, yaw: -1.5708, pitch: 0.86, away: Math.max(56, fit(27, 30, aspect)), fov: 30, x: 0, y: lift(-0.34) }
-    if (mode === 'inside') return { tx: 0, ty: 7, tz: -5, yaw: -0.36, pitch: 0.2, away: fit(122, 30, aspect), fov: 30, x: 0, y: lift(0.12) }
-    if (mode === 'charge') return { tx: -6, ty: 0, tz: -4, yaw: -0.3, pitch: 0.18, away: fit(80, 30, aspect), fov: 30, x: 0, y: lift(-0.22) }
-    return { tx: 0.05, ty: 0.62, tz: 0, yaw: -0.96, pitch: 0.13, away: Math.max(8.6, fit(4.85, 34, aspect)), fov: 34, x: 0, y: bare ? -0.13 : opening ? -0.31 : -0.2 }
+const fit = (width:number, fov:number, aspect:number) => width / (2 * Math.tan(fov * Math.PI / 360) * aspect)
+
+export function rig(mode:ModeId, portrait:boolean, aspect:number, opening:boolean, bare:boolean, short:boolean):Rig {
+  const side = (offset:number) => bare || portrait ? 0 : offset
+  const top = (offset:number) => bare ? 0 : offset
+  if (mode === 'miles') {
+    const away = bare ? 57 : portrait ? 107 : short ? 99 : 71
+    return {
+      tx:-3.1, ty:0, tz:2.6, yaw:-Math.PI/2, pitch:portrait ? .78 : .708,
+      away:Math.max(away,fit(26,30,aspect)), fov:30, x:side(short ? .407 : .32), y:top(portrait ? -.177 : short ? .125 : .061),
+    }
   }
-  if (mode === 'miles') return { tx: -3.6, ty: 0, tz: 4.4, yaw: -1.5708, pitch: 0.7, away: short ? 62 : 50, fov: 30, x: side(short ? 0.4 : 0.3), y: lift(short ? -0.16 : -0.1) }
-  if (mode === 'inside') return { tx: 0, ty: 9, tz: -5, yaw: -0.42, pitch: 0.24, away: short ? 230 : 214, fov: 30, x: side(short ? 0.36 : 0.24), y: lift(short ? 0.06 : 0.09) }
-  if (mode === 'charge') return { tx: -8, ty: 0, tz: -4, yaw: -0.36, pitch: 0.2, away: 128, fov: 30, x: side(0.33), y: lift(0.05) }
-  return { tx: 0.1, ty: 0.62, tz: 0, yaw: -0.86, pitch: 0.115, away: bare ? 7.7 : opening ? 9 : 8.6, fov: 30, x: side(0.37), y: bare ? -0.13 : -0.16 }
+  if (mode === 'inside') return {
+    tx:0, ty:9, tz:-5, yaw:portrait ? -.29 : -.4, pitch:.19,
+    away:Math.max(bare ? 188 : short ? 350 : 259,fit(156,30,aspect)), fov:30, x:side(short ? .41 : .29), y:top(portrait ? -.223 : short ? .117 : .096),
+  }
+  if (mode === 'charge') return {
+    tx:portrait ? -.9 : -1.5, ty:8, tz:-4, yaw:-.28, pitch:.189,
+    away:Math.max(short ? 305 : 225,fit(portrait ? 131 : 121,30,aspect)), fov:30, x:side(short ? .43 : .33), y:top(portrait ? -.163 : short ? .135 : .062),
+  }
+  if (mode === 'heat') return {
+    tx:.33, ty:.67, tz:-.07, yaw:-1.043, pitch:.41,
+    away:Math.max(bare ? 8.7 : short ? 11.94 : 9.66,fit(portrait ? 5.37 : 7.94,30,aspect)), fov:30,
+    x:side(.368), y:top(portrait ? -.181 : short ? .137 : .031),
+  }
+  const fov = portrait ? 34 : 30
+  const away = portrait ? Math.max(10.4, fit(bare ? 4.87 : 5.08, fov, aspect))
+    : Math.max(bare ? 7.89 : short ? 10.35 : opening ? 9.32 : 9.16, fit(bare ? 5.13 : 7.82, fov, aspect))
+  return { tx:.1, ty:.7, tz:0, yaw:portrait ? -.933 : -.856, pitch:.159, away, fov,
+    x:side(short ? .391 : .346), y:bare ? -.111 : portrait ? -.218 : short ? .138 : -.061 }
 }

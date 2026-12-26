@@ -1,41 +1,170 @@
-/** Quiet sound made on the spot, no recordings: cold wind, warm air from the vents, the hum of the motor or the charger, and a soft note for each ion that gets home. */
-export type Mood = { cold: number; wind: number; fan: number; /** Current, 0 to 1. */ work: number; charging: boolean; inside: number }
-export class Sound {
-  private context: AudioContext | null = null
-  private master: GainNode | null = null
-  private parts: { wind: GainNode; band: BiquadFilterNode; fan: GainNode; hum: GainNode; low: BiquadFilterNode; tones: OscillatorNode[] } | null = null
-  private on = false
-  private closed = false
-  private last = 0
+/** Filtered wind, road hiss, compressor and electrical transients. No samples or music are loaded. */
+import type { Live, StepId } from './lab'
+import { charging, heating, powerAt } from './model'
 
-  /** Browsers allow sound only after a tap or a key, so this is called from one. */
+function filter(c:AudioContext, type:BiquadFilterType, frequency:number, q:number) {
+  const node = c.createBiquadFilter()
+  node.type = type
+  node.frequency.value = frequency
+  node.Q.value = q
+  return node
+}
+
+function graph(c:AudioContext) {
+  const gain = () => {
+    const g = c.createGain()
+    g.gain.value = 0
+    return g
+  }
+  const master = gain(), high = filter(c,'highpass',39,.7)
+  master.connect(high).connect(c.destination)
+  const buffer = c.createBuffer(2,c.sampleRate*5,c.sampleRate)
+  const blend = Math.round(c.sampleRate*.25)
+  for(let ch=0;ch<2;ch++) {
+    const d = buffer.getChannelData(ch)
+    for (let i=0;i<d.length;i++) d[i] = 2*Math.random()-1
+    for (let i=0;i<blend;i++) {
+      const t = i / blend
+      d[i] = d[d.length-blend+i]*(1-t) + d[i]*t
+    }
+  }
+  const noise = c.createBufferSource()
+  noise.buffer = buffer
+  noise.loop = true
+  noise.loopEnd = (buffer.length-blend)/c.sampleRate
+  const band = filter(c,'bandpass',380,.84)
+  const wind = gain(), road = gain(), fan = gain(), hum = gain()
+  noise.connect(band).connect(wind).connect(master)
+  noise.connect(filter(c,'bandpass',1270,.74)).connect(road).connect(master)
+  noise.connect(filter(c,'lowpass',598,.55)).connect(fan).connect(master)
+  noise.start()
+  const harmonics = [1,2.004,4.008,8.01].map((ratio,i)=>{
+    const oscillator = c.createOscillator(), layer = gain()
+    oscillator.type = 'sine'
+    oscillator.frequency.value = 66*ratio
+    layer.gain.value = [.8,.42,.236,.102][i]
+    oscillator.connect(layer).connect(hum)
+    oscillator.start()
+    return { oscillator, ratio }
+  })
+  hum.connect(master)
+  return { master, band, wind, road, fan, hum, harmonics, buffer }
+}
+
+export class Sound {
+  private context?: AudioContext
+  private parts?: ReturnType<typeof graph>
+  private enabled = false
+  private closed = false
+  private lastIon = 0
+  private lastEvent = 0
+  private previous:StepId | '' = ''
+  private pedal = false
+  private limited = false
+  private lastSpeed = 0
+  private distance = 0
+  private lastDepth = 0
+  private lastClock = 0
+
   start() {
-    if (this.closed || typeof window === 'undefined' || !window.AudioContext) return
-    if (!this.context) this.build(new window.AudioContext())
-    void this.context!.resume().catch(() => {}); this.setOn(true)
+    if (this.closed || typeof window === 'undefined' || !window.AudioContext || document.hidden) return
+    try {
+      if (!this.context) {
+        this.context = new window.AudioContext()
+        this.parts = graph(this.context)
+      }
+      if (this.context.state === 'suspended') void this.context.resume().catch(()=>{})
+      this.setOn(true)
+    } catch { this.setOn(false) }
   }
-  setOn(on: boolean) { this.on = on; if (this.context && this.master) this.master.gain.setTargetAtTime(on ? 0.5 : 0, this.context.currentTime, on ? 0.9 : 0.1) }
-  private build(c: AudioContext) {
-    this.context = c; const master = this.master = c.createGain(); master.gain.value = 0; master.connect(c.destination)
-    const noise = c.createBuffer(2, c.sampleRate * 6, c.sampleRate)
-    for (let ch = 0; ch < 2; ch++) { const d = noise.getChannelData(ch); let low = 0; for (let k = 0; k < d.length; k++) { low += (Math.random() * 2 - 1 - low) * 0.06; d[k] = low * 2.4 } const n = c.sampleRate >> 2; for (let k = 0; k < n; k++) { const f = k / n; d[k] = d[k] * f + d[d.length - n + k] * (1 - f) } }
-    const source = c.createBufferSource(); source.buffer = noise; source.loop = true; source.loopEnd = 5.75
-    const quiet = () => { const g = c.createGain(); g.gain.value = 0; return g }, filter = (type: BiquadFilterType, frequency: number, q: number) => { const f = c.createBiquadFilter(); f.type = type; f.frequency.value = frequency; f.Q.value = q; return f }
-    const band = filter('bandpass', 420, 0.9), wind = quiet(), warm = filter('lowpass', 520, 0.3), fan = quiet(), low = filter('lowpass', 420, 0.7), hum = quiet()
-    source.connect(band).connect(wind).connect(master); source.connect(warm).connect(fan).connect(master); source.start()
-    const tones = [1, 1.004, 2.01, 3.98].map((k, i) => { const o = c.createOscillator(), v = c.createGain(); o.type = i < 2 ? 'sawtooth' : 'sine'; o.frequency.value = 72 * k; v.gain.value = [0.5, 0.4, 0.4, 0.16][i]; o.connect(v).connect(low); o.start(); return o }); low.connect(hum).connect(master)
-    this.parts = { wind, band, fan, hum, low, tones }
+
+  setOn(on:boolean) {
+    if (this.enabled === on) return
+    this.enabled = on
+    const master = this.parts?.master.gain
+    if (!this.context || !master) return
+    const t = this.context.currentTime
+    master.cancelScheduledValues(t)
+    master.setTargetAtTime(on ? .47 : 0,t,on ? .069 : .012)
+    if (!on) master.setValueAtTime(0,t+.1)
   }
-  update(m: Mood) {
-    const c = this.context, p = this.parts; if (!c || !p) return; const t = c.currentTime, gust = 0.5 + 0.3 * Math.sin(t * 0.23) + 0.2 * Math.sin(t * 0.61)
-    p.wind.gain.setTargetAtTime(m.wind * (0.05 + 0.42 * m.cold * gust), t, 0.5); p.band.frequency.setTargetAtTime(330 + 260 * m.cold * gust + 40 * Math.sin(t * 0.47), t, 0.5); p.fan.gain.setTargetAtTime(m.fan * 0.16, t, 0.5)
-    p.hum.gain.setTargetAtTime(m.inside * (0.012 + 0.075 * m.work), t, 0.15); p.low.frequency.setTargetAtTime(260 + 900 * m.work, t, 0.15); const f = m.charging ? 100 : 58 + 120 * m.work; p.tones.forEach((o, i) => o.frequency.setTargetAtTime(f * [1, 1.004, 2.01, 3.98][i], t, 0.2))
+
+  /** A short filtered noise impulse, with no sustained pitch. */
+  private tap(frequency:number,level:number,length:number,pan=0) {
+    const c = this.context,p = this.parts
+    if (!c || !p || !this.enabled || c.state !== 'running') return
+    const now = c.currentTime
+    const g = c.createGain(), stereo = c.createStereoPanner(), source = c.createBufferSource()
+    source.buffer = p.buffer
+    const click = filter(c,'bandpass',frequency,2.9)
+    click.frequency.exponentialRampToValueAtTime(frequency*.63,now+length)
+    stereo.pan.value = pan
+    g.gain.setValueAtTime(.0001,now)
+    g.gain.linearRampToValueAtTime(level,now+.004)
+    g.gain.exponentialRampToValueAtTime(.0001,now+length)
+    source.connect(click).connect(g).connect(stereo).connect(p.master)
+    source.start(now,Math.random()*4.1)
+    source.stop(now+length+.01)
+    source.onended = ()=>{ source.disconnect(); click.disconnect(); g.disconnect(); stereo.disconnect() }
   }
-  /** An ion slips into its place; warm ones ring brighter. */
-  home(warmth: number, dull = false) {
-    const c = this.context; if (!c || !this.on || !this.master || c.state !== 'running' || c.currentTime - this.last < 0.07) return
-    const now = this.last = c.currentTime, g = c.createGain(), pan = c.createStereoPanner(), o = c.createOscillator(), step = [0, 2, 4, 7, 9, 12, 14][Math.floor(Math.random() * 7)] - (dull ? 24 : 12 * (1 - Math.round(warmth))); o.type = dull ? 'triangle' : 'sine'; o.frequency.value = 523.25 * 2 ** (step / 12); pan.pan.value = (Math.random() - 0.5) * 0.8
-    g.gain.setValueAtTime(0, now); g.gain.linearRampToValueAtTime(dull ? 0.05 : 0.022 + 0.02 * warmth, now + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, now + (dull ? 0.35 : 0.9)); o.connect(g).connect(pan).connect(this.master); o.start(now); o.stop(now + 1); o.addEventListener('ended', () => { o.disconnect(); g.disconnect(); pan.disconnect() })
+
+  update(l:Live, step:StepId, delta:number, amps:number, limited:boolean, arrived:number, blocked:number) {
+    const c = this.context,p = this.parts
+    if (!c || !p || !this.enabled || c.state !== 'running') return
+    const t = c.currentTime
+    const night = l.mode === 'night', road = l.mode === 'miles', heat = l.mode === 'heat'
+    const charge = l.mode === 'charge', inside = l.mode === 'inside'
+    const cell = inside && l.deep >= .87
+    const cold = Math.max(0, Math.min(1,(25-l.temp)/45))
+    const gust = .56+.24*Math.sin(t*.46)+.14*Math.sin(t*1.12)
+    const moving = road && (l.playing || Math.abs(this.distance-l.road) > .0002)
+    this.distance = l.road
+    this.lastSpeed = moving ? (l.way === 'fast' ? 1 : .29+.1*Math.sin(t*2.63)) : Math.max(0,this.lastSpeed-delta*1.8)
+    const speed = road ? this.lastSpeed : 0
+    const warmth = heat ? heating(l.temp,l.help) : null
+    const blower = warmth ? Math.min(1,warmth.heat/3) : 0
+    const flow = Math.min(1,amps/16)
+    const compressor = heat && l.help.pump ? Math.min(1,(warmth?.input ?? 0)/2.1) : 0
+    const outside = night ? 1 : road || heat ? .59 : inside ? 1-l.deep : 0
+    const wind = outside*(.12+.48*cold*gust)
+    p.wind.gain.setTargetAtTime(wind,t,.19)
+    p.band.frequency.setTargetAtTime(236 + 358*gust*cold + 110*speed,t,.18)
+    p.fan.gain.setTargetAtTime(blower*.31 + (charge && l.warmed && !l.chargeHeld && l.chargingTemp<35 ? .16 : 0),t,.18)
+    p.road.gain.setTargetAtTime(speed*(.18+.06*cold)+.021*outside,t,.11)
+    // Retain some midrange on small speakers when the motor drops below 100 Hz.
+    const work = charge || cell ? .021+.05*flow : inside ? .014+.014*l.deep : .03*compressor+.036*speed
+    p.hum.gain.setTargetAtTime(work,t,.071)
+    const hz = charge ? 99+17*flow : cell ? 61+81*flow : inside ? 59+21*l.deep : heat ? 76+44*compressor : 52+104*speed
+    for (const { oscillator,ratio } of p.harmonics) oscillator.frequency.setTargetAtTime(hz*ratio,t,.074)
+    const cut = charge ? charging(powerAt(l.power),l.chargingTemp,l.limit).capped : cell && limited
+    if (this.previous && this.previous !== step) this.tap(heat ? 578 : 851,.29,.122)
+    if (cut !== this.limited || this.pedal !== l.pedal) this.tap(cut ? 393 : 760,.53,.145,-.15)
+    if (t-this.lastEvent>.12) {
+      if (inside && Math.abs(l.deep-this.lastDepth)>.001) {
+        this.tap(470+1640*l.deep,.113,.119)
+        this.lastEvent = t
+      } else if (night && Math.floor(l.hours)!==Math.floor(this.lastClock)) {
+        this.tap(1326,.14,.071,.18)
+        this.lastEvent = t
+      }
+    }
+    if ((cell || charge) && (arrived || blocked) && t-this.lastIon>.116) {
+      this.tap(blocked ? 556 : 1745 + Math.random()*390,blocked ? .23 : .113,.092,(Math.random()-.5)*.81)
+      this.lastIon = t
+    }
+    this.previous = step
+    this.lastDepth = l.deep
+    this.lastClock = l.hours
+    this.pedal = l.pedal
+    this.limited = cut
   }
-  dispose() { this.closed = true; if (this.context) void this.context.close().catch(() => {}); this.context = null; this.master = null; this.parts = null }
+
+  dispose() {
+    this.closed = true
+    this.enabled = false
+    this.parts?.master.disconnect()
+    if (this.context) void this.context.close().catch(()=>{})
+    this.context = undefined
+    this.parts = undefined
+  }
 }

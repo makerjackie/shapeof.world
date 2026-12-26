@@ -53,7 +53,9 @@ void main() { vec3 p = vPos, v = normalize(uEye - p); float d = vWay.x, e = .05,
     const rg = new T.BufferGeometry(); rg.setAttribute('position', new T.Float32BufferAttribute(rp, 3)); rg.setAttribute('aWay', new T.Float32BufferAttribute(rs, 2)); rg.setIndex(ri)
     const road = new T.Mesh(rg, make('attribute vec2 aWay; varying vec2 vWay; varying vec3 vPos; void main() { vWay = aWay; vPos = position; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }', /* glsl */`varying vec2 vWay; varying vec3 vPos;
 void main() { float s = vWay.x, x = abs(vWay.y); vec4 who = owner(s); float dash = smoothstep(.42, .5, abs(fract(s * 95.) - .5) * 2.), run = pow(.5 + .5 * sin(s * 150. - uTime * 3.2), 6.), core = smoothstep(1., .35, x);
-  vec3 warm = AMBER * (1.3 + run * 1.5) * (.35 + core) + vec3(1., .75, .4) * core * core * .5, lost = who.rgb * (.12 + .85 * dash * smoothstep(.62, .4, x)); vec3 c = mix(lost, warm, who.a) + gate(s) * vec3(1.) * .9; gl_FragColor = vec4(fogged(c, vPos), 1.); }`, { side: T.DoubleSide })); road.renderOrder = 1; this.scene.add(road)
+  vec3 warm = AMBER * (1.3 + run * 1.5) * (.35 + core) + vec3(1., .75, .4) * core * core * .5, lost = who.rgb * (.12 + .85 * dash * smoothstep(.62, .4, x)); float travelled = 1. - smoothstep(uShown-.002,uShown+.002,s);
+  warm = mix(vec3(.32,.18,.059) + vec3(.47,.291,.094)*core, warm, travelled);
+  vec3 c = mix(lost, warm, who.a) + gate(s) * vec3(1.) * .9; gl_FragColor = vec4(fogged(c, vPos), 1.); }`, { side: T.DoubleSide })); road.renderOrder = 1; this.scene.add(road)
     // Woods in clumps, off the road, off the ice.
     const many = light ? 420 : 1100, trees = new T.InstancedMesh(spruce(light ? 4 : 6, 9), new T.ShaderMaterial({ uniforms: lightUniforms(), vertexShader: 'attribute float aRim; varying vec3 vPos; varying float vRim; varying vec2 vSeat; void main() { vRim = aRim; vSeat = position.xz; vec4 p = instanceMatrix * vec4(position, 1.); vPos = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }',
       fragmentShader: `${NOISE}${LIGHT}${SUN} varying vec3 vPos; varying float vRim; varying vec2 vSeat; void main() { vec3 n = normalize(vec3(vSeat.x, .12, vSeat.y)); float heap = uSnow * smoothstep(.2, .5, soft(vPos.xz * 9. + vPos.y * 7.) + .3 * (1. - vRim)) * (1. - .8 * smoothstep(.8, .97, vRim)); vec3 tint = mix(mix(vec3(.022, .04, .034), vec3(.03, .045, .018), 1. - uCold), vec3(.66, .74, .86), heap); gl_FragColor = vec4(fogged(lit(vPos, n, normalize(uEye - vPos), tint * mix(.25, 1., smoothstep(.2, .8, vRim)), .9, 0., 1.) + sunny(n, tint), vPos), 1.); }`, side: T.DoubleSide }), many), o = new T.Object3D(); let put = 0
@@ -68,10 +70,11 @@ void main() { float s = vWay.x, x = abs(vWay.y); vec4 who = owner(s); float dash
   }
   at(s: number) { const k = Math.min(1, Math.max(0, s)), p = this.path.getPointAt(k), i = k * (this.heights.length - 1), j = Math.min(this.heights.length - 2, Math.floor(i)); p.y = this.heights[j] + (this.heights[j + 1] - this.heights[j]) * (i - j) + 0.06; return p }
   /** Lays the road out for this trip and drives the car to where it ends. */
-  lay(t: Trip, car: T.Object3D, scale: number, ease: number) {
+  lay(t: Trip, car: T.Object3D, scale: number, ease: number, progress: number) {
     const n = this.now, reach = t.left / t.full; n.reach += (reach - n.reach) * ease; let s = reach; THIEVES.forEach((k, i) => { s += Math.max(0, t.lost[k]) / t.full; n.cuts[i] += (s - n.cuts[i]) * ease }); this.u.uReach.value = n.reach; this.u.uCuts.value.set(n.cuts[0], n.cuts[1], n.cuts[2], n.cuts[3])
     let from = n.reach; THIEVES.forEach((_, i) => { this.places[i].copy(this.at((from + n.cuts[i]) / 2)); from = n.cuts[i] })
-    const stop = Math.min(0.985, n.reach - 0.004), p = this.at(stop), a = this.at(Math.max(0, stop - 0.008)), b = this.at(Math.min(1, stop + 0.008)); this.here.copy(p); car.position.copy(p); car.scale.setScalar(scale); car.quaternion.setFromUnitVectors(new T.Vector3(1, 0, 0), b.sub(a).setY(0).normalize()); car.updateMatrixWorld(true); shared.uHome.value.copy(car.matrixWorld).invert()
+    this.u.uShown.value = n.reach * progress
+    const stop = Math.min(0.99, n.reach * progress), p = this.at(stop), a = this.at(Math.max(0, stop - 0.008)), b = this.at(Math.min(1, stop + 0.008)); this.here.copy(p); car.position.copy(p); car.scale.setScalar(scale); car.quaternion.setFromUnitVectors(new T.Vector3(1, 0, 0), b.sub(a).setY(0).normalize()); car.updateMatrixWorld(true); shared.uHome.value.copy(car.matrixWorld).invert()
   }
-  dispose() { this.scene.traverse(o => { if (o instanceof T.Mesh) { o.geometry.dispose(); (o.material as T.Material).dispose() } }) }
+  dispose() { this.scene.traverse(o => { if (o instanceof T.InstancedMesh) o.dispose(); if (o instanceof T.Mesh) { o.geometry.dispose(); (o.material as T.Material).dispose() } }) }
 }

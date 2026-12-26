@@ -78,42 +78,134 @@ type On = Record<Thief, boolean>
 
 const CAR = { mass: 2000, drag: 0.23, area: 2.4, roll: 0.0095, wheels: 0.9, extras: 0.3 }
 const WAYS = { fast: { speed: 100, stopGo: 0.03, regen: 0.04 }, city: { speed: 30, stopGo: 1.05, regen: 0.22 } } as const
-/** Heat the cabin loses per degree of difference, W/K, fresh air included. Set so that the trip agrees with the AAA tests. */
-const CABIN = 90, CABIN_STORE = 0.022, PACK_STORE = 0.1, PACK_LEAK = 0.012, PACK_HEATER = 3, PACK_WANTS = 10
-/** Heat moved per unit of electricity. */
-const PUMP: ReadonlyArray<readonly [number, number]> = [[-20, 1.05], [-10, 1.3], [0, 2.2], [10, 3], [20, 3.4]]
-/** Share of the charge that comes out when the cells are this cold. */
-const KEPT: ReadonlyArray<readonly [number, number]> = [[-20, 0.77], [-10, 0.86], [0, 0.93], [10, 0.97], [25, 1]]
-
-/** Kilometres from full to empty, starting after a night outside. Everything not in `on` stays as on a mild day. */
-function drive(out: number, way: Way, help: Help, on: On) {
-  const w = WAYS[way], speed = w.speed / 3.6, air = 353 / ((on.air ? out : WARM) + KELVIN), roll = CAR.roll * (1 + (on.tyres ? 0.0105 * (WARM - out) : 0))
-  const force = 0.5 * air * CAR.drag * CAR.area * speed ** 2 * (way === 'city' ? 1.9 : 1) + roll * CAR.mass * 9.81
-  const steady = ((force * speed) / 1000 / CAR.wheels) * 1, stops = (way === 'city' ? 150 : 14) * w.stopGo * speed / 1000
-  const cabinWants = help.seats ? 16 : 21, need = on.heat ? Math.max(0, (CABIN * (cabinWants - out) - 150) / 1000) : 0, gain = help.pump ? read(PUMP, out) : 0.95
-  let pack = on.battery ? (help.plug ? Math.max(out, 20) : out) : WARM, left = PACK_KWH * PACK.usable, km = 0
-  if (on.heat && !help.plug && need > 0) left -= (CABIN_STORE * (cabinWants - out)) / gain
-  const step = way === 'fast' ? 0.05 : 0.2
-  for (let k = 0; k < 400; k++) {
-    const share = clamp((pack + 5) / 15), move = (steady + stops) * (1 + w.regen * (1 - share)), warm = pack < PACK_WANTS ? PACK_HEATER : 0
-    const power = move + need / gain + (help.seats && on.heat && need > 0 ? 0.12 : 0) + CAR.extras + warm, amps = (power * 1000) / CELLS / 3.65, lost = ((3.72 - volts(amps, pack, 0.5)) / 3.72) * power
-    pack += on.battery ? ((warm + lost - PACK_LEAK * (pack - out)) * step) / PACK_STORE : 0
-    const kept = PACK_KWH * PACK.usable * (1 - read(KEPT, pack)), use = (power + lost) * step
-    if (left - use <= kept) return km + (Math.max(0, left - kept) / use) * w.speed * step
-    left -= use; km += w.speed * step
-  }
-  return km
+// Lumped heat capacities in kWh/K and conductances in kW/K. Moving air and ventilation increase cabin losses.
+const CABIN_STORE = 0.022, CABIN_PARK = 0.036, CABIN_DRIVE = 0.09
+const PACK_STORE = 0.1, PACK_LEAK = 0.018, PACK_HEATER = 3, PACK_WANTS = 10
+export const NIGHT = 12, USABLE = PACK_KWH * PACK.usable
+export function parked(out: number, hours: number) {
+  // Start after a drive, then park with the heaters off. No standby drain is included.
+  const cool = (start: number, loss: number, capacity: number) =>
+    out + Math.max(0, start - out) * Math.exp(-loss * Math.max(0, hours) / capacity)
+  return { pack: cool(20, PACK_LEAK, PACK_STORE), cabin: cool(21, CABIN_PARK, CABIN_STORE) }
 }
 
-export type Trip = { full: number; left: number; lost: Record<Thief, number> }
-const NAMES = THIEVES.map((_, k) => k), WEIGHT = [1 / 4, 1 / 12, 1 / 12, 1 / 4]
+/** Effective heating COP, including auxiliary heating. An illustration, not a manufacturer's curve. */
+const PUMP: ReadonlyArray<readonly [number, number]> = [[-20, 1.05], [-10, 1.3], [0, 2.2], [10, 3], [20, 3.4]]
+/** Share of the charge accessible when the cells are this cold. */
+const KEPT: ReadonlyArray<readonly [number, number]> = [[-20, 0.77], [-10, 0.86], [0, 0.93], [10, 0.97], [25, 1]]
+
+export function heating(out: number, help: Help) {
+  const target = help.seats ? 16 : 21
+  const heat = Math.max(0, CABIN_DRIVE * (target - out) - 0.15)
+  const cop = help.pump ? read(PUMP, out) : 0.95
+  const input = heat / cop
+  // Steady operation only. The initial warm-up is accounted for separately.
+  return { target, heat, input, cop, air: Math.max(0, heat - input), seats: help.seats && heat > 0 ? 0.12 : 0 }
+}
+
+export type Sample = {
+  km: number
+  hours: number
+  pack: number
+  /** Energy removed from the battery, cabin and pack heating included, kWh. */
+  spent: number
+  cabinHeat: number
+  packHeat: number
+}
+export type Trip = {
+  full: number
+  left: number
+  lost: Record<Thief, number>
+  route: Sample[]
+  /** External energy used before departure. Never added to usable battery energy. */
+  grid: number
+  per100: number
+}
+
+/** Compute the departure heat budget once, using the same parked temperatures as the clock. */
+function departure(out: number, hours: number, help: Help) {
+  const cold = parked(out, hours), hvac = heating(out, help)
+  const pack = help.plug ? Math.max(cold.pack, 20) : cold.pack
+  const warmUp = Math.max(0, hvac.target - cold.cabin) * CABIN_STORE / hvac.cop
+  const grid = help.plug ? (pack - cold.pack) * PACK_STORE / 0.95 + warmUp : 0
+  return { pack, hvac, grid, startHeat: help.plug ? 0 : warmUp }
+}
+
+/** Kilometres from full to empty. Factors switched off by the attribution calculation stay at mild-day values. */
+function drive(out: number, way: Way, start: ReturnType<typeof departure>, on: On, route?: Sample[]) {
+  const w = WAYS[way], speed = w.speed / 3.6
+  const air = 353 / ((on.air ? out : WARM) + KELVIN)
+  const roll = CAR.roll * (1 + (on.tyres ? 0.0105 * (WARM - out) : 0))
+  const force = 0.5 * air * CAR.drag * CAR.area * speed ** 2 * (way === 'city' ? 1.9 : 1) + roll * CAR.mass * 9.81
+  const steady = force * speed / 1000 / CAR.wheels
+  const stops = (way === 'city' ? 150 : 14) * w.stopGo * speed / 1000
+  const cabinLoad = on.heat ? start.hvac.input + start.hvac.seats : 0
+  let pack = on.battery ? start.pack : WARM
+  let pending = on.heat ? start.startHeat : 0
+  let hours = 0, spent = 0, cabinHeat = 0, packHeat = 0
+  const dt = 0.05, release = 1 - Math.exp(-dt / 0.16)
+  const record = () => route?.push({ km: hours * w.speed, hours, pack, spent, cabinHeat, packHeat })
+  record()
+  for (let i = 0; i < 720; i++) {
+    const regen = clamp((pack + 5) / 15)
+    const move = (steady + stops) * (1 + w.regen * (1 - regen))
+    const cabin = cabinLoad + pending * release / dt
+    pending *= 1 - release
+    const leak = (pack - out) * PACK_LEAK
+    // A thermostat tapers the heater near its set point. A hard switch here causes range jumps.
+    const warm = on.battery ? clamp((PACK_WANTS - pack) * PACK_STORE / dt + leak, 0, PACK_HEATER) : 0
+    const power = move + cabin + CAR.extras + warm
+    const amps = power * 1000 / CELLS / 3.65
+    const loss = Math.max(0, (3.72 - volts(amps, Math.min(WARM, pack), 0.5)) / 3.72) * power
+    const rise = on.battery ? (warm + loss - leak) * dt / PACK_STORE : 0
+    const reserve = USABLE * (1 - read(KEPT, pack + rise))
+    const duration = clamp((USABLE - reserve - spent) / (power + loss), 0, dt)
+    pack += rise * duration / dt
+    hours += duration
+    spent += (power + loss) * duration
+    cabinHeat += cabin * duration
+    packHeat += warm * duration
+    record()
+    if (duration < dt) break
+  }
+  return hours * w.speed
+}
+
+const WEIGHT = [1 / 4, 1 / 12, 1 / 12, 1 / 4]
 const seen = new Map<string, Trip>()
-/** Range on this day and who took the rest. The four causes act together, so each gets its fair share over every order of adding them (Shapley). */
-export function trip(outside: number, way: Way = 'fast', help: Help = NO_HELP): Trip {
-  const out = Math.round(outside * 4) / 4, key = `${out}${way}${+help.pump}${+help.seats}${+help.plug}`, old = seen.get(key); if (old) return old
-  const km = Array.from({ length: 16 }, (_, bits) => drive(out, way, help, Object.fromEntries(THIEVES.map((t, k) => [t, !!(bits & (1 << k))])) as On))
-  const lost = Object.fromEntries(THIEVES.map((t, k) => [t, NAMES.length && km.reduce((sum, v, bits) => { if (bits & (1 << k)) return sum; const others = bits.toString(2).split('1').length - 1; return sum + WEIGHT[others] * (v - km[bits | (1 << k)]) }, 0)])) as Record<Thief, number>
-  const result = { full: km[0], left: km[15], lost }; if (seen.size > 4000) seen.clear(); seen.set(key, result); return result
+const FACTORS = Array.from({ length: 16 }, (_, bits) =>
+  Object.fromEntries(THIEVES.map((name, i) => [name, !!(bits & (1 << i))])) as On)
+
+/** Average each factor's marginal range loss across all possible orderings (Shapley value). */
+export function trip(outside: number, way: Way = 'fast', help: Help = NO_HELP, hours = NIGHT): Trip {
+  const out = Math.round(outside * 4) / 4, parkedHours = Math.round(clamp(hours, 0, NIGHT) * 60) / 60
+  const key = [out, parkedHours, way, +help.pump, +help.seats, +help.plug].join('/')
+  const old = seen.get(key)
+  if (old) return old
+  const route: Sample[] = [], start = departure(out, parkedHours, help)
+  const km = FACTORS.map((on, i) => drive(out, way, start, on, i === 15 ? route : undefined))
+  const lost = Object.fromEntries(THIEVES.map((name, k) => {
+    const loss = km.reduce((sum, value, bits) => {
+      if (bits & (1 << k)) return sum
+      const others = bits.toString(2).split('1').length - 1
+      return sum + WEIGHT[others] * (value - km[bits | (1 << k)])
+    }, 0)
+    return [name, loss]
+  })) as Record<Thief, number>
+  const result = { full: km[0], left: km[15], lost, route, grid: start.grid, per100: 100 * route[route.length - 1].spent / km[15] }
+  if (seen.size >= 96) seen.clear()
+  seen.set(key, result)
+  return result
+}
+
+/** Interpolate by distance; the final interval is usually shorter than three minutes. */
+export function atDistance({ route, left }: Trip, fraction: number): Sample {
+  const km = left * clamp(fraction)
+  const index = Math.min(route.length - 2, Math.floor(km / route[1].km))
+  const a = route[index], b = route[index + 1]
+  const t = clamp((km - a.km) / Math.max(1e-8, b.km - a.km))
+  const blend = (key: keyof Sample) => a[key] + (b[key] - a[key]) * t
+  return { km, hours: blend('hours'), pack: blend('pack'), spent: blend('spent'), cabinHeat: blend('cabinHeat'), packHeat: blend('packHeat') }
 }
 
 /* ---------- Charging ---------- */
@@ -130,3 +222,11 @@ export function charge(kilowatts: number, celsius: number): Charge {
 export const gentleHours = (celsius: number) => 0.7 / fastest(celsius)
 /** Slider position 0 to 1 to kilowatts: equal steps multiply the power. */
 export const powerAt = (v: number) => SLOW_KW * (FAST_KW / SLOW_KW) ** clamp(v)
+
+/** A toy current ceiling for comparing two scenarios. Real battery controllers also monitor state of charge and cell voltage. */
+export function charging(request: number, temperature: number, protectedPack = true) {
+  const limit = fastest(temperature) * PACK_KWH
+  const actual = protectedPack ? Math.min(request, limit) : request
+  const state = charge(actual, temperature)
+  return { ...state, limitKW: limit, actual, capped: actual + 1e-6 < request, stuck: protectedPack ? 0 : state.stuck }
+}
