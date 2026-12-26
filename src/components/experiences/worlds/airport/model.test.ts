@@ -1,10 +1,40 @@
 import { describe, expect, it } from 'vitest'
 import {
   BOOK, CAPACITY, DEFAULTS, RUNWAY, TASKS, TARGET, clock, flight, ground, lineUp,
-  minuteAt, plan, preceding, queuePan, releaseAt, taxiIn, TOW, towOut, tugPose,
+  minuteAt, plan, preceding, queuePan, rearRoad, releaseAt, taxiIn, TOW, towOut, tugPose,
 } from './model'
 
 const base = plan(DEFAULTS)
+
+describe('traffic crossing the path to A12', () => {
+  it('brakes clear of the wings and waits across the cut to the stand', () => {
+    for (let i = 0; i < 6; i++) {
+      expect(rearRoad(i, 'taxi', 1)).toEqual(rearRoad(i, 'dock', 0))
+      for (const [shot, , length] of BOOK) {
+        if (shot !== 'taxi' && shot !== 'dock' && shot !== 'push') continue
+        let previous = rearRoad(i, shot, 0).travel
+        let fastest = 0, slowest = 6, clearance = Infinity
+        for (let j = 0; j <= length * 30; j++) {
+          const u = j / (length * 30)
+          const { x, z } = flight(shot, u, base)
+          const road = rearRoad(i, shot, u)
+          const speed = (road.travel - previous) * 30
+          previous = road.travel
+          fastest = Math.max(fastest, speed)
+          slowest = Math.min(slowest, speed)
+          if (Math.abs(x + 39.5) < 25) clearance = Math.min(clearance, Math.abs(road.z - z))
+        }
+        expect(fastest).toBeLessThanOrEqual(6.00001)
+        expect(slowest).toBeGreaterThanOrEqual(0)
+        expect(clearance).toBeGreaterThan(32)
+      }
+    }
+    expect(rearRoad(4, 'dock', .26)).toEqual(rearRoad(4, 'dock', 0))
+    expect(rearRoad(4, 'dock', 0).z).toBeCloseTo(38)
+    expect(rearRoad(4, 'dock', .7).z).toBeLessThan(38)
+    expect(rearRoad(4, 'push', .81)).toEqual(rearRoad(4, 'push', .78))
+  })
+})
 
 describe('A12 turn', () => {
   it('keeps the 150-person example separate from the timetable', () => {

@@ -3,7 +3,7 @@ import { Batch, group, pi, random, vec } from './craft'
 import { createVehicle, type VehicleKind } from './vehicles'
 import { sorter, suitcase } from './baggage'
 import { baggageTrain, CLEAR_CHUTE, equipmentAt, firstDolly, handoff, highLoaderPose, returnTrain, STAGING } from './connections'
-import { duration, envelope, fade, ground, lerp, ramp, TOW, tugPose, type Plan, type Shot } from './model'
+import { duration, envelope, fade, ground, lerp, ramp, rearRoad, TOW, tugPose, type Plan, type Shot } from './model'
 
 const east = -pi / 2, west = pi / 2
 
@@ -105,12 +105,14 @@ export function apron(scene: T.Scene, contact: T.Texture) {
     }
     for (const [i, v] of through.entries()) {
       const k = i % 2 ? 1 : -1
-      const x = i < 6 ? -39.5 - k * 2.44 : 26 - k * 1.6
-      const d = i < 6 ? i * 137 + time * 6 : 76 + (i - 6) * 89 + u * duration(shot) * 3.6
-      // Leave the A12 crossing free for the two baggage trains.
-      const z = k * (i < 6 ? (d + 50) % 680 - 340 : d)
-      const crossed = i < 6 && Math.abs(z) < 42 && (shot === 'push' || shot === 'taxi')
-      place(v, x, z, east * k, 0, d, nearby && !crossed && !inside)
+      if (i < 6) {
+        const { z, travel } = rearRoad(i, shot, u)
+        place(v, -39.5 - k * 2.44, z, east * k, 0, travel, nearby && !inside)
+      } else {
+        // Keep the terminal-side junction free for the baggage trains.
+        const travel = 76 + (i - 6) * 89 + u * duration(shot) * 3.6
+        place(v, 26 - k * 1.6, k * travel, east * k, 0, travel, nearby && !inside)
+      }
     }
     for (const { v, x, z, yaw } of wait) place(v, x, z, yaw, 1, 0, nearby && !inside)
     cases.root.visible = shot === 'sort' || shot === 'dispatch'

@@ -89,6 +89,34 @@ export type Chapter = typeof BOOK[number][1]
 export const SHOTS = BOOK.map(x => x[0])
 export function duration(shot: Shot) { return BOOK.find(x => x[0] === shot)![2] }
 
+/** Background traffic runs in screen seconds, independently of time compression. */
+export const sceneSeconds = (shot: Shot, u: number) => 10 + SHOTS.indexOf(shot) * 21 + duration(shot) * u
+
+/** Rear service road. Preserve the phase across the cut into A12. Traffic
+ * approaching the crossing brakes to a stop, then accelerates once the jet
+ * is clear. Distance also drives the wheels, so seeking is reversible. */
+export function rearRoad(index: number, shot: Shot, u: number) {
+  const speed = 6, circuit = 680
+  const start = 137 * index + speed * sceneSeconds(shot === 'dock' ? 'taxi' : shot, 0)
+  const t = (shot === 'dock' ? duration('taxi') : 0) + duration(shot) * u
+  let travel = start + t * speed
+  if (shot === 'taxi' || shot === 'dock' || shot === 'push') {
+    const release = shot === 'push' ? .83 * duration('push') : duration('taxi') + .3 * duration('dock')
+    // The centre of the vehicle stops 38 m before A12. At 2 m/s² the
+    // braking and acceleration ramps each take 3 s and cover 9 m.
+    const stopLine = circuit / 2 - 50 - 38
+    const stop = stopLine + circuit * Math.ceil((start - stopLine) / circuit)
+    const brake = (stop - 9 - start) / speed
+    if (brake >= 0 && brake + 3 <= release && t > brake) {
+      const before = Math.max(0, brake + 3 - t)
+      const after = clamp(t - release, 0, 3)
+      travel = stop - before ** 2 + after ** 2 + speed * Math.max(0, t - release - 3)
+    }
+  }
+  const z = (index % 2 ? 1 : -1) * ((travel + 50) % circuit - circuit / 2)
+  return { travel, z }
+}
+
 /** Edited time: separate shots can replay concurrent work from another angle. */
 export function minuteAt(shot: Shot, u: number, p: Plan) {
   u = clamp(u)

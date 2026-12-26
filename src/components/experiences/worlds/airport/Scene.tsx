@@ -4,7 +4,7 @@ import { useExperienceI18n } from '~/i18n/experience'
 import { Fine } from '~/lib/fine-screen'
 import { subscribeWorldPlayback } from '~/lib/world-playback'
 import type { Director } from './director'
-import { clamp, duration, SHOTS } from './model'
+import { clamp, sceneSeconds } from './model'
 import { SCRIPT } from './script'
 import { Pin } from '~/components/experiences/world-kit'
 import { SERVICE, STATIONS, type Station } from './stations'
@@ -179,7 +179,7 @@ export function Scene({ director, mixer }: { director: Director; mixer: { curren
       // Replaying the same instant also restores rolling stock, walkers and beacons.
       const sound = port.render({
         shot: v.step, u: v.u, cut, night, schedule: director.schedule(),
-        time: 10 + SHOTS.indexOf(v.step) * 21 + duration(v.step) * v.u,
+        time: sceneSeconds(v.step, v.u),
         orbit, immersive, playing: director.playing() && v.u < 1,
         detail: detail.amount > 0 ? detail : undefined,
         reading: reading.amount > 0 ? reading : undefined,
