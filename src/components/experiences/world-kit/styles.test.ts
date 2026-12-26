@@ -26,4 +26,3 @@ it('does not style the current World Kit from a neighbouring world bundle', () =
   }
   expect(unscoped).toEqual([])
 })
-
