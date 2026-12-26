@@ -64,7 +64,10 @@ export function buildSongxi(scene: T.Scene, renderer: T.WebGLRenderer, paper: T.
   const cliffInk = createPaintMaterial(cliffBrush, paper, .018, 1.7, '#252b27', .025, 'rock')
   const stone = createPaintMaterial(masonry, paper, .13, 1.20)
   const paving = createPaintMaterial(masonry, paper, .24, .85)
-  const canopyMaterial = stone.clone(); canopyMaterial.side = T.DoubleSide
+  // Cloning the shader also clones its texture before the loader supplies its
+  // image. Keep separate uniforms for the canopy and share the live texture.
+  const canopyMaterial = createPaintMaterial(masonry, paper, .13, 1.20)
+  canopyMaterial.side = T.DoubleSide
   const bankWash = createPaintMaterial(cun, paper, .028, .64, '#5b604b', .07, 'earth')
   const plaster = createPaintMaterial(cun, paper, .05, .17)
   const timber = new T.MeshBasicMaterial({ color: '#514a3b' })
