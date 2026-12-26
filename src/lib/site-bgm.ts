@@ -72,6 +72,24 @@ export function createSiteBgmController(options: SiteBgmOptions = {}): SiteBgmCo
     startupTimer = null
   }
 
+  /** A missing or undecodable theme must not silence the entire visit. */
+  function useBundledTrack(el: HTMLAudioElement) {
+    if (disposed || !active || audio !== el || el.src.endsWith(SITE_BGM_SRC)) return false
+    clearStartupTimer()
+    el.src = SITE_BGM_SRC
+    el.load?.()
+    bindGestureUnlock()
+    void tryPlay()
+    return true
+  }
+
+  function handleMediaError() {
+    const el = audio
+    if (!el?.error || el.error.code === 1) return // MEDIA_ERR_ABORTED
+    if (el.currentSrc && el.currentSrc !== el.src) return
+    useBundledTrack(el)
+  }
+
   function watchStartup(el: HTMLAudioElement, src: string) {
     clearStartupTimer()
     if (src === SITE_BGM_SRC) return
@@ -81,10 +99,7 @@ export function createSiteBgmController(options: SiteBgmOptions = {}): SiteBgmCo
       if (el.src !== src && !el.src.endsWith(src)) return
       // The remote stream can return headers without delivering playable data.
       // Use the bundled soundtrack so the world does not remain silent.
-      el.src = SITE_BGM_SRC
-      el.load?.()
-      bindGestureUnlock()
-      void tryPlay()
+      useBundledTrack(el)
     }, SOUNDTRACK_START_TIMEOUT_MS)
   }
 
@@ -94,6 +109,7 @@ export function createSiteBgmController(options: SiteBgmOptions = {}): SiteBgmCo
     if (audio) return audio
     audio = createAudio()
     audio.addEventListener?.('stalled', handleStalled)
+    audio.addEventListener?.('error', handleMediaError)
     audio.loop = true
     audio.volume = SITE_BGM_VOLUME
     audio.muted = muted
@@ -158,20 +174,24 @@ export function createSiteBgmController(options: SiteBgmOptions = {}): SiteBgmCo
       if (el.readyState > 0) unbindGesture()
       return
     }
+    // Requests for different worlds reuse this element. An old promise
+    // settling late must not replace the newer world's music or its unlock.
+    const requested = el.src
     try {
       await el.play()
       if (disposed || audio !== el || !active || isDocumentHidden()) {
         el.pause()
         return
       }
-      unbindGesture()
+      if (requested === el.src) unbindGesture()
     } catch (error) {
-      if (disposed || audio !== el || !active) return
+      if (disposed || audio !== el || !active || requested !== el.src) return
       const name = typeof error === 'object' && error !== null && 'name' in error ? error.name : undefined
       if (name === 'NotAllowedError') {
         bindGestureUnlock()
       } else if (name !== 'AbortError') {
-        // Network/codec failures cannot be repaired by every subsequent click.
+        if (useBundledTrack(el)) return
+        // The local track also failed. Repeated clicks cannot fix its codec.
         unbindGesture()
         console.warn('World music playback failed', error)
       }
@@ -239,6 +259,7 @@ export function createSiteBgmController(options: SiteBgmOptions = {}): SiteBgmCo
       listeners.clear()
       if (audio) {
         audio.removeEventListener?.('stalled', handleStalled)
+        audio.removeEventListener?.('error', handleMediaError)
         audio.pause()
         audio.src = ''
         audio = null

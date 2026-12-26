@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   createSiteBgmController,
   SITE_BGM_MUTE_KEY,
+  SITE_BGM_SRC,
   SITE_BGM_VOLUME,
 } from './site-bgm'
 import { createSafeStorage, type StorageArea } from './storage'
@@ -308,6 +309,54 @@ describe('site BGM controller', () => {
     expect(audio.play).toHaveBeenCalledTimes(2)
     expect(state.paused).toBe(false)
     controller.dispose()
+  })
+
+  it('uses the local track immediately when the requested theme fails to decode', async () => {
+    const { audio } = mockAudio()
+    const first = audio.play
+    audio.play = vi.fn().mockRejectedValueOnce(new DOMException('Missing', 'NotSupportedError')).mockImplementation(first)
+    audio.load = vi.fn()
+    const controller = createSiteBgmController({ createAudio: () => audio })
+    controller.setMuted(true)
+    controller.requestPlay('/media/music/axon-fire/v1/preview.mp3')
+    await Promise.resolve()
+    expect(audio.src).toBe(SITE_BGM_SRC)
+    expect(audio.muted).toBe(true)
+    expect(audio.load).toHaveBeenCalledOnce()
+    expect(audio.play).toHaveBeenCalledTimes(2)
+    controller.dispose()
+  })
+
+  it('leaves a new theme alone when an earlier request rejects after a switch', async () => {
+    const { audio } = mockAudio()
+    let fail!: (reason: Error) => void
+    audio.play = vi.fn().mockImplementationOnce(() => new Promise<void>((_, reject) => { fail = reject })).mockResolvedValue(undefined)
+    const controller = createSiteBgmController({ createAudio: () => audio })
+    controller.requestPlay('/media/music/axon-fire/v1/preview.mp3')
+    controller.requestPlay('/media/music/two-paths/v1/preview.mp3')
+    fail(new DOMException('Missing', 'NotSupportedError'))
+    await Promise.resolve()
+    expect(audio.src).toContain('two-paths')
+    expect(audio.play).toHaveBeenCalledTimes(2)
+    controller.dispose()
+  })
+
+  it('falls back on a mid-stream media error, once, and removes its listener', () => {
+    const { audio } = mockAudio()
+    const bus = new EventTarget()
+    audio.addEventListener = bus.addEventListener.bind(bus)
+    audio.removeEventListener = bus.removeEventListener.bind(bus)
+    audio.load = vi.fn()
+    Object.defineProperty(audio, 'error', { get: () => ({ code: 2 }) })
+    const controller = createSiteBgmController({ createAudio: () => audio })
+    controller.requestPlay('/media/music/two-paths/v1/preview.mp3')
+    bus.dispatchEvent(new Event('error'))
+    bus.dispatchEvent(new Event('error'))
+    expect(audio.src).toBe(SITE_BGM_SRC)
+    expect(audio.load).toHaveBeenCalledOnce()
+    controller.dispose()
+    bus.dispatchEvent(new Event('error'))
+    expect(audio.load).toHaveBeenCalledOnce()
   })
 
   it('uses the bundled soundtrack if a remote stream never yields playable data', async () => {
