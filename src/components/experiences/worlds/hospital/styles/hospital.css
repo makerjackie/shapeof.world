@@ -114,8 +114,14 @@
   .hospital-stage .wk:has(.wk-card) .wk-tools { display: none; }
 }
 @container (max-height: 510px) and (orientation: landscape) {
+  /* Keep the scene full bleed while the user can reach either side of the screen. */
+  .hospital-stage {
+    --hospital-inset: env(safe-area-inset-left, 0px);
+    --hospital-tools-right: max(9px, calc(env(safe-area-inset-right, 0px) + 6px));
+  }
   .hospital-stage .hospital-title, .hospital-stage .hospital-title.is-opening {
-    top: max(56px, var(--wk-top)); left: 22px; max-width: 30cqw; transform: none;
+    top: max(56px, var(--wk-top)); left: max(22px, calc(var(--hospital-inset) + 6px));
+    max-width: min(30cqw, calc(33cqw - var(--hospital-inset))); transform: none;
   }
   .hospital-stage .hospital-title h1 { font-size: clamp(26px, 4.35cqw, 37px); max-width: 5.4em; margin: 0 0 8px; }
   .hospital-stage .hospital-title h2 { font-size: 19px; margin: 4px 0; line-height: 1.24; }
@@ -126,7 +132,7 @@
   .hospital-stage .wk-title .wk-tabs { position: relative; inset: auto; padding: 2px; max-width: 33cqw; }
   .hospital-stage .wk-title .wk-tabs button { height: 30px; padding-inline: 8px; font-size: 12px; }
   .hospital-stage .wk-tools, .hospital-stage:has(.wk-transport) .wk-tools {
-    display: flex; flex-direction: column; gap: 3px; right: 9px;
+    display: flex; flex-direction: column; gap: 3px; right: var(--hospital-tools-right);
     bottom: calc(var(--wk-rail) + 57px); left: auto; top: auto;
   }
   .hospital-stage .wk-tools button { width: 34px; height: 34px; }
@@ -134,19 +140,29 @@
   .hospital-stage .wk-transport { bottom: calc(var(--wk-rail) + 49px); width: min(59cqw, 470px); }
   .hospital-stage .wk-transport:not(.hospital-adjust) > div { height: 37px; font-size: 12px; }
   .hospital-stage .wk-transport .wk-round { height: 30px; width: 30px; }
-  .hospital-stage .hospital-adjust { width: min(61cqw, 514px); left: 60%; }
+  /* A strip centred at 60% has 40% of the screen on its right. Leave room for tools. */
+  .hospital-stage .hospital-adjust {
+    width: min(61cqw, 514px, calc(80cqw - 2 * (var(--hospital-tools-right) + 42px)));
+    left: 60%;
+  }
   .hospital-stage .hospital-adjust > div { padding: 4px 11px; gap: 0; border-radius: 16px; }
   .hospital-stage .hospital-adjust label { grid-template-columns: 76px 1fr 70px; font-size: 12px; }
   .hospital-adjust .wk-slider { height: 24px; }
   .hospital-stage[data-busy] .wk-actions { display: none; }
-  .hospital-queues { margin-top: 9px; width: 27cqw; }
+  .hospital-queues { margin-top: 9px; width: min(27cqw, calc(30cqw - var(--hospital-inset))); }
   .hospital-queues ol { display: grid; margin-top: 4px; gap: 1px; }
   .hospital-queues li { display: grid; grid-template-columns: 56px 1fr 39px; font-size: 12px; }
   .hospital-queues i { order: 0; }
-  .hospital-slice { width: min(18cqw, 33cqh); top: 43%; transform: translateY(-50%); right: 58px; bottom: auto; }
+  .hospital-slice {
+    width: min(18cqw, 33cqh); top: 43%; transform: translateY(-50%);
+    right: calc(var(--hospital-tools-right) + 49px); bottom: auto;
+  }
   .hospital-slice label { display: flex; margin-top: 0; gap: 4px; font-size: 12px; }
   .hospital-slice .wk-slider { height: 27px; }
-  .hospital-stage .wk-card { top: 48%; bottom: auto; left: auto; transform: translateY(-50%); max-height: 58cqh; width: min(302px, 39cqw); }
+  .hospital-stage .wk-card {
+    top: 48%; bottom: auto; left: auto; right: max(18px, var(--hospital-tools-right));
+    transform: translateY(-50%); max-height: 58cqh; width: min(302px, 39cqw);
+  }
 }
 
 /* The card and the equipment share the frame, leaving the model fully exposed. */
