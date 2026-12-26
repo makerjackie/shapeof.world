@@ -120,7 +120,7 @@ function AboutPage() {
       </div>
 
       {locale === 'zh' ? (
-        <section className="about-community" aria-labelledby="about-community-title">
+        <section id="community" className="about-community" aria-labelledby="about-community-title">
           <div className="about-community-copy">
             <h2 id="about-community-title" className="section-title">{t('about.communityTitle')}</h2>
             <p>{t('about.communityBody')}</p>

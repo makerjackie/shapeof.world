@@ -65,8 +65,7 @@ describe('responsive shell policy', () => {
     }
   })
 
-  it('owns next-world presentation in shell overrides with a narrow-phone fallback', () => {
-    expect(appStyles.match(/experience-next-link/g)).toHaveLength(1)
+  it('names the next world in words, with the arrow alone on the narrowest phones', () => {
     expect(appStyles).toContain(
       ".experience-page[data-overlays-hidden='true'] .experience-discovery-nav",
     )
@@ -84,13 +83,9 @@ describe('responsive shell policy', () => {
     expect(shellStyles).toMatch(
       /@media \(max-width: 720px\)[\s\S]*data-panel-open='true'\] \.experience-discovery-nav\s*\{[^}]*display:\s*none;/,
     )
-    // 超窄屏：悬浮卡退回短标题形态，不占满舞台
-    expect(shellStyles).toContain('@media (max-width: 359px)')
+    expect(experienceShellSource).toContain("t(mobile ? 'experience.nextShort' : 'experience.next')")
     expect(shellStyles).toMatch(
-      /@media \(max-width: 359px\)[\s\S]*\.experience-next-title-full\s*\{[^}]*display:\s*none;/,
-    )
-    expect(shellStyles).toMatch(
-      /@media \(max-width: 359px\)[\s\S]*\.experience-next-link\s*\{[^}]*var\(--next-world-accent\)/,
+      /@media \(max-width: 359px\)[\s\S]*\.experience-mobile-next-link > span\s*\{[^}]*display:\s*none;/,
     )
   })
 
@@ -151,7 +146,6 @@ describe('responsive shell policy', () => {
     expect(toolbar).not.toContain('<LocaleToggle')
     expect(toolbar).toContain("renderMoreButton(compactMoreButtonRef, 'experience-mobile-more-button')")
     expect(experienceShellSource).not.toContain('experience-mobile-fullscreen')
-    expect(experienceShellSource).toContain("'--next-world-accent': nextWorld.accent")
     // the more button controls the same sheet that the desktop button opens
     expect(experienceShellSource).toContain('id={`experience-more-${world.id}`}')
 
@@ -160,8 +154,6 @@ describe('responsive shell policy', () => {
     expect(phone).toMatch(
       /:is\(\.experience-header-actions--desktop, \.experience-discovery-nav\)\s*\{[^}]*display:\s*none/,
     )
-    // the capsule takes its tint from the next world's accent colour
-    expect(phone).toMatch(/\.experience-mobile-next-link\s*\{[^}]*color-mix\(in srgb, var\(--next-world-accent\)/)
   })
 
   it('keeps AI model browsing and the retired record pages out of the site', () => {

@@ -183,24 +183,6 @@ img, svg, canvas { display: block; }
   text-transform: none;
 }
 
-.site-header {
-  position: relative;
-  z-index: 30;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  /* viewport-fit=cover 后页面延伸到状态栏之下，站头自身让出安全区 */
-  height: calc(72px + env(safe-area-inset-top, 0px));
-  padding:
-    env(safe-area-inset-top, 0px)
-    max(5vw, env(safe-area-inset-right, 0px))
-    0
-    max(5vw, env(safe-area-inset-left, 0px));
-  border-bottom: 1px solid var(--line);
-  color: var(--text);
-  background: var(--bg);
-}
-
 .wordmark, .experience-brand, .footer-mark {
   display: inline-flex;
   align-items: center;
@@ -219,66 +201,6 @@ img, svg, canvas { display: block; }
   object-fit: cover;
   flex: none;
 }
-.site-nav { display: flex; align-items: center; gap: 22px; font-size: var(--fs-support); letter-spacing: 0.08em; text-transform: uppercase; }
-.site-header-actions { display: flex; align-items: center; gap: 18px; }
-.site-search-trigger {
-  display: inline-flex;
-  align-items: center;
-  min-height: 30px;
-  gap: 7px;
-  padding: 0;
-  border: 0;
-  color: inherit;
-  background: none;
-  cursor: pointer;
-  font: inherit;
-  font-size: var(--fs-support);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  opacity: 0.68;
-  transition: opacity 180ms ease;
-}
-.site-search-trigger:hover,
-.site-search-trigger[aria-expanded='true'] { opacity: 1; }
-.site-search-trigger svg { width: 15px; height: 15px; }
-.site-nav > a,
-.site-nav .site-community-trigger {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  opacity: 0.68;
-  transition: opacity 180ms ease;
-  background: none;
-  border: 0;
-  padding: 0;
-  color: inherit;
-  font: inherit;
-  letter-spacing: inherit;
-  text-transform: inherit;
-  cursor: pointer;
-}
-.site-nav > a:hover,
-.site-nav > a[aria-current='page'],
-.site-nav .site-community-trigger:hover,
-.site-nav .site-community-trigger.is-open { opacity: 1; }
-.site-nav > a[aria-current='page']::after { position: absolute; right: 0; bottom: -27px; left: 0; height: 1px; content: ''; background: var(--text); }
-.site-community-trigger svg { width: 15px; height: 15px; }
-
-/* 覆盖在首页首屏上的页头：去掉底边线，只留一条渐隐的暗纱保证可读 */
-.home-hero .site-header {
-  position: absolute;
-  top: 0;
-  right: 0;
-  left: 0;
-  color: var(--site-on-dark);
-  border-bottom: 0;
-  background: linear-gradient(to bottom, rgba(5, 9, 12, 0.62), rgba(5, 9, 12, 0));
-}
-.site-header .site-search-trigger { color: inherit; }
-.site-header .locale-toggle { border-color: rgba(255, 255, 255, 0.3); }
-.site-header .site-nav > a[aria-current='page']::after { background: currentColor; }
-
 .site-search-dialog {
   position: fixed;
   inset: clamp(84px, 11vh, 128px) auto auto 50%;
@@ -611,7 +533,6 @@ html[lang^='zh'] .site-search-form input {
 .reveal-close { white-space: nowrap; }
 
 .nf-shell { min-height: 100vh; min-height: 100svh; background: var(--bg); }
-.nf-shell > .site-header { position: relative; background: var(--site-dark); }
 .nf-page { position: relative; display: flex; min-height: 100vh; min-height: 100svh; flex-direction: column; align-items: center; justify-content: center; overflow: hidden; padding: 6vw; text-align: center; background: var(--bg); }
 .nf-shell .nf-page { min-height: 0; justify-content: flex-start; padding: clamp(48px, 8vw, 104px) var(--site-gutter) clamp(56px, 8vw, 96px); }
 .nf-hero { position: relative; display: flex; width: 100%; justify-content: center; }
@@ -642,17 +563,6 @@ html[lang^='zh'] .site-search-form input {
 }
 
 @media (max-width: 680px) {
-  .site-header {
-    height: calc(60px + env(safe-area-inset-top, 0px));
-    padding:
-      env(safe-area-inset-top, 0px)
-      max(20px, env(safe-area-inset-right, 0px))
-      0
-      max(20px, env(safe-area-inset-left, 0px));
-  }
-  .site-header-actions { gap: 8px; }
-  .site-search-trigger { min-width: 44px; min-height: 44px; justify-content: center; }
-  .site-search-trigger span { display: none; }
   .site-search-dialog {
     inset: max(12px, env(safe-area-inset-top, 0px)) auto auto 50%;
     width: calc(100vw - 24px);
@@ -673,8 +583,6 @@ html[lang^='zh'] .site-search-form input {
   .site-search-all { margin-right: 18px; margin-left: 18px; }
   .site-search-footer { padding: 10px 18px 14px; }
   .wordmark { font-size: var(--fs-lead); }
-  .site-nav { gap: 10px; font-size: var(--fs-label); }
-  .site-nav > a[aria-current='page']::after { bottom: -23px; }
   .home-hero { min-height: 784px; }
   .home-hero::before { inset: 18px; }
   .home-hero::after { left: 28%; }
@@ -712,24 +620,25 @@ html[lang^='zh'] .experience-copy h1 {
   line-height: 1.02;
 }
 
-.site-nav { gap: 24px; }
 .locale-toggle-wrap { position: relative; display: inline-flex; }
 .locale-toggle {
   display: inline-flex;
+  min-width: 44px;
+  min-height: 44px;
   align-items: center;
   justify-content: center;
-  min-width: 32px;
-  min-height: 30px;
-  padding: 0 8px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
+  gap: 5px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius-card);
   color: inherit;
-  background: rgba(255,255,255,.08);
+  background: none;
+  font: inherit;
+  font-size: var(--fs-support);
   cursor: pointer;
 }
-.locale-toggle svg { width: 16px; height: 16px; }
-.locale-toggle--compact { min-width: 29px; min-height: 27px; padding: 0 6px; }
-.locale-toggle--compact svg { width: 15px; height: 15px; }
+.locale-toggle svg { width: 10px; height: 10px; flex: none; opacity: .7; transition: transform var(--dur-hover) ease; }
+.locale-toggle[aria-expanded='true'] svg { transform: rotate(180deg); }
 .locale-menu {
   position: absolute;
   top: calc(100% + 10px);
@@ -764,7 +673,6 @@ html[lang^='zh'] .experience-copy h1 {
 .locale-menu-item.is-active { font-weight: 700; }
 .locale-menu-item svg { width: 13px; height: 13px; }
 .footer-meta .locale-menu { top: auto; bottom: calc(100% + 10px); }
-.footer-meta .locale-toggle { border-color: rgba(255,255,255,.2); }
 .experience-header-actions { display: flex; align-items: center; justify-self: end; gap: 15px; }
 
 .earth-stats {
@@ -790,17 +698,7 @@ html[lang^='zh'] .experience-copy h1 {
 
 .city-pulse canvas { background: #07141a; }
 
-@media (max-width: 900px) {
-  .site-nav { gap: 15px; }
-}
-
 @media (max-width: 680px) {
-  .site-header-actions { gap: 8px; }
-  .site-nav { gap: 10px; }
-  /* Keep: about, community (zh). worlds hidden via a:first-child above. */
-  .site-community-trigger span { display: none; }
-  .site-community-panel { right: -12px; }
-  .locale-toggle { min-width: 44px; min-height: 44px; justify-content: center; padding: 0 7px; }
   .experience-header-actions .locale-toggle { display: inline-flex; }
   .experience-header-actions { gap: 9px; }
   .earth-stats { top: 58px; right: 15px; }
@@ -922,12 +820,8 @@ html[lang^='zh'] .experience-copy h1 {
       max(14px, env(safe-area-inset-left, 0px));
   }
   .experience-progress { display: none; }
-  .experience-brand { font-size: var(--fs-lead); }
   .experience-brand { display: inline-flex; min-width: 44px; min-height: 44px; align-items: center; }
-  .experience-brand svg,
-  .experience-brand .brand-mark { width: 22px; height: 22px; }
   .experience-header-actions .experience-info-button { min-width: 44px; min-height: 44px; justify-content: center; font-size: 0; }
-  .experience-header-actions .locale-toggle { min-width: 44px; min-height: 44px; justify-content: center; }
   .experience-header-actions .experience-info-button svg { width: 17px; height: 17px; }
   .experience-layout,
   .experience-stage,
@@ -944,32 +838,43 @@ html[lang^='zh'] .experience-copy h1 {
 }
 
 /* Final shell overrides live after the legacy experience rules. */
-/* 体验顶栏：纯暗角工具条 —— 无磨砂玻璃，避免打断沉浸主体 */
+/* Inside a world the bar is the site's own, laid over the picture: the same name, the same
+   20px pictures, the language in words. Its ends line up with the words a world puts on its
+   stage. No glass; a little shade from the top edge keeps it readable over clouds and paper. */
+.experience-page { --experience-ink: rgb(246 241 232 / .9); --experience-ink-strong: #fff8ee; --experience-hover: rgb(0 0 0 / .28); }
+/* Worlds on light paper write in dark ink and need no shade. */
+.experience-page:is([data-world-id='periodic-table'], [data-world-id='standard-model'], [data-world-id='ink-landscape']) {
+  --experience-ink: #46564f;
+  --experience-ink-strong: #28382f;
+  --experience-hover: rgb(67 90 73 / .1);
+  --experience-icon-shadow: 0 0 0 transparent;
+  --experience-brand-shadow: none;
+  --experience-shade: 0;
+}
 .experience-header {
+  --experience-edge: clamp(24px, 3.9vw, 92px);
   grid-template-columns: auto 1fr auto;
   height: 56px;
-  padding: 0 14px;
+  padding: 0 var(--experience-edge);
   border-bottom-color: transparent;
   background: transparent;
   backdrop-filter: none;
 }
-.experience-header-icon,
-.experience-header .locale-toggle {
-  text-shadow: 0 1px 12px rgba(0, 0, 0, 0.85);
+.experience-header::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 auto;
+  height: 96px;
+  background: linear-gradient(rgb(5 9 12 / .5), rgb(5 9 12 / .2) 52%, transparent);
+  content: '';
+  opacity: var(--experience-shade, 1);
+  pointer-events: none;
 }
-.experience-header-icon,
-.experience-header .locale-toggle {
-  /* 极轻热区，不铺整条玻璃 */
-  background: transparent;
-}
-.experience-header-icon:hover,
-.experience-header-icon:focus-visible,
-.experience-header-icon[aria-pressed='true'],
-.experience-header-icon[aria-expanded='true'],
-.experience-header .locale-toggle:hover,
-.experience-header .locale-toggle:focus-visible {
-  background: rgba(0, 0, 0, 0.28);
-}
+.experience-page[data-overlays-hidden='true'] .experience-header::before { content: none; }
+.experience-page[data-world-id='periodic-table'] .experience-header { --experience-edge: 2.5vw; }
+/* The mark is a black ball: on a dark ground a faint halo keeps it round. */
+.site-header .brand-mark,
+.experience-header .brand-mark { box-shadow: 0 0 0 1px rgb(140 196 212 / .16), 0 0 12px rgb(140 196 212 / .2); }
 .experience-progress-sr {
   position: absolute;
   width: 1px;
@@ -986,6 +891,7 @@ html[lang^='zh'] .experience-copy h1 {
   align-items: center;
   justify-self: end;
   gap: 2px;
+  margin-inline-end: -12px;
 }
 .experience-more-button { display: none; }
 .experience-header-icon {
@@ -995,21 +901,19 @@ html[lang^='zh'] .experience-copy h1 {
   align-items: center;
   justify-content: center;
   padding: 0;
-  color: rgba(246, 241, 232, 0.92);
+  color: var(--experience-ink);
   border: 0;
   border-radius: 50%;
   background: transparent;
   cursor: pointer;
-  opacity: 0.9;
-  transition: opacity 160ms ease, background 160ms ease, color 160ms ease;
+  transition: background 160ms ease, color 160ms ease;
 }
 .experience-header-icon:hover,
 .experience-header-icon:focus-visible,
 .experience-header-icon[aria-pressed='true'],
 .experience-header-icon[aria-expanded='true'] {
-  color: #fff8ee;
-  background: rgba(255, 255, 255, 0.08);
-  opacity: 1;
+  color: var(--experience-ink-strong);
+  background: var(--experience-hover);
 }
 .experience-header-icon:focus-visible {
   outline: 2px solid var(--world-accent, #e8c27a);
@@ -1020,43 +924,34 @@ html[lang^='zh'] .experience-copy h1 {
   height: 20px;
   flex: none;
 }
-/* Clouds and snow can sit right behind the bar, so the icons carry their own shade.
-   Worlds on light paper use dark icons and need none. */
-.experience-page:is([data-world-id='periodic-table'], [data-world-id='standard-model'], [data-world-id='ink-landscape']) { --experience-icon-shadow: 0 0 0 transparent; }
-.experience-header :is(.experience-header-icon, .locale-toggle) svg {
+/* Clouds and snow can sit right behind the bar, so everything on it carries its own shade. */
+.experience-header :is(.experience-header-icon, .locale-toggle, .experience-next-link, .experience-mobile-next-link) {
+  text-shadow: var(--experience-brand-shadow, 0 1px 3px rgba(0, 0, 0, 0.6));
+}
+.experience-header :is(.experience-header-icon, .locale-toggle, .experience-next-link, .experience-mobile-next-link) > svg {
   filter: drop-shadow(var(--experience-icon-shadow, 0 0 3px rgba(0, 0, 0, 0.7)));
 }
-/* 左上角 wordmark：Logo + 站名；右上角才是纯 icon 工具 */
 .experience-header .experience-brand {
   display: inline-flex;
   min-height: 44px;
   align-items: center;
   gap: 10px;
   justify-self: start;
-  padding: 0 8px 0 2px;
-  color: var(--experience-brand-ink, rgba(246, 241, 232, 0.94));
+  padding: 0;
+  color: var(--experience-brand-ink, var(--experience-ink));
   background: transparent;
   text-shadow: var(--experience-brand-shadow, 0 1px 3px rgba(0, 0, 0, 0.45));
   font-family: var(--serif);
-  font-size: var(--fs-lead);
-  font-weight: 400;
+  font-size: var(--fs-card);
+  font-weight: 500;
   letter-spacing: -0.02em;
-  opacity: 0.88;
-  transition: opacity 160ms ease, color 160ms ease;
+  transition: color 160ms ease;
   -webkit-user-select: none;
   user-select: none;
 }
 .experience-header .experience-brand:hover,
 .experience-header .experience-brand:focus-visible {
-  color: var(--experience-brand-ink, #fff8ee);
-  opacity: 1;
-}
-.experience-header .experience-brand svg,
-.experience-header .experience-brand .brand-mark {
-  width: 22px;
-  height: 22px;
-  flex: none;
-  border-radius: 50%;
+  color: var(--experience-brand-ink, var(--experience-ink-strong));
 }
 .experience-header .experience-brand span {
   max-width: 12em;
@@ -1064,39 +959,13 @@ html[lang^='zh'] .experience-copy h1 {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-@media (max-width: 420px) {
-  .experience-header .experience-brand span {
-    max-width: 6.5em;
-  }
-}
 .experience-header .locale-toggle {
-  display: inline-flex;
-  width: 44px;
-  height: 44px;
-  min-width: 44px;
-  min-height: 44px;
-  align-items: center;
-  justify-content: center;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
-  color: rgba(246, 241, 232, 0.92);
-  opacity: 0.9;
+  border-radius: 999px;
+  color: var(--experience-ink);
 }
-.experience-header .locale-toggle:hover,
-.experience-header .locale-toggle:focus-visible {
-  background: rgba(255, 255, 255, 0.08);
-  opacity: 1;
-}
-/* 体验顶栏：语言只显示 Translate 图标（覆盖全站窄屏「藏 icon 留文字」） */
-.experience-header .locale-toggle span {
-  display: none !important;
-}
-.experience-header .locale-toggle svg {
-  display: block !important;
-  width: 20px;
-  height: 20px;
+.experience-header .locale-toggle:is(:hover, :focus-visible, [aria-expanded='true']) {
+  color: var(--experience-ink-strong);
+  background: var(--experience-hover);
 }
 .experience-info-button,
 .experience-overlay-toggle {

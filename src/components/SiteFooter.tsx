@@ -36,6 +36,7 @@ export function SiteFooter() {
           <Link to="/about">{t('nav.about')}</Link>
           <Link to="/collaborate">{t('collaborate.navLabel')}</Link>
           <Link to="/feedback">{t('feedback.title')}</Link>
+          {locale === 'zh' && <Link to="/about" hash="community">{t('nav.community')}</Link>}
           {locale === 'zh'
             ? <WechatId />
             : <a href={AUTHOR_X_URL} aria-label={t('nav.authorX')} target="_blank" rel="noreferrer">X {AUTHOR_X_HANDLE}</a>}

@@ -46,28 +46,38 @@ function useSiteSearch() {
   return value
 }
 
+/** Which keys open the search, in the visitor's own words. Empty until the page knows the computer. */
+function useShortcutLabel() {
+  const [label, setLabel] = useState('')
+  useEffect(() => setLabel(/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘K' : 'Ctrl K'), [])
+  return label
+}
+
 export function SiteSearchButton() {
   const { t } = useI18n()
   const { open, openSearch } = useSiteSearch()
+  const shortcut = useShortcutLabel()
 
   return (
     <button
       type="button"
       className="site-search-trigger"
       onClick={openSearch}
-      aria-label={`${t('header.search.open')} (Ctrl K)`}
+      aria-label={t('header.search.title')}
       aria-haspopup="dialog"
       aria-expanded={open}
-      title={`${t('header.search.open')} (Ctrl K)`}
+      aria-keyshortcuts="Meta+K Control+K"
     >
-      <MagnifyingGlass aria-hidden="true" weight="thin" />
-      <span>{t('header.search.open')}</span>
+      <MagnifyingGlass aria-hidden="true" />
+      <span>{t('header.search.title')}</span>
+      <kbd aria-hidden="true">{shortcut}</kbd>
     </button>
   )
 }
 
 export function SiteSearchProvider({ children }: { children: ReactNode }) {
   const { locale, t, worldText } = useI18n()
+  const shortcut = useShortcutLabel()
   const navigate = useNavigate()
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
@@ -274,7 +284,7 @@ export function SiteSearchProvider({ children }: { children: ReactNode }) {
           )}
 
           <footer className="site-search-footer">
-            <span>Ctrl K</span>
+            <span>{shortcut}</span>
             <span>Esc</span>
           </footer>
         </div>

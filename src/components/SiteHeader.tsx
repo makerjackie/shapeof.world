@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { Link } from '@tanstack/react-router'
-import { CaretDown, GithubLogo, List, UsersThree, X, XLogo } from '@phosphor-icons/react'
+import { ArrowUpRight, CaretDown, DotsThree, GithubLogo, List, Translate, UsersThree, X, XLogo } from '@phosphor-icons/react'
 
 import { BrandMark } from '~/components/BrandMark'
 import { LocaleToggle } from '~/components/LocaleToggle'
@@ -9,94 +9,78 @@ import { WechatId } from '~/components/WechatId'
 import { AUTHOR_X_HANDLE, AUTHOR_X_URL, WECHAT_GROUP_QR } from '~/lib/contact'
 import { SOURCE_REPOSITORY_URL } from '~/lib/site'
 import { useI18n } from '~/i18n'
-import '~/styles/about.css'
 import './SiteHeader.css'
 
+/** Where to go stays on the left beside the name; tools stay on the right. */
 export function SiteHeader() {
-  const { t, locale } = useI18n()
-  const [communityOpen, setCommunityOpen] = useState(false)
-  const [navigationOpen, setNavigationOpen] = useState(false)
-  const navigationId = useId()
-  const navigationPanelRef = useRef<HTMLDivElement>(null)
-  const navigationRef = useRef<HTMLElement>(null)
-  const navigationTriggerRef = useRef<HTMLButtonElement>(null)
-  const communityTriggerRef = useRef<HTMLButtonElement>(null)
-  const panelId = useId()
-  const communityRef = useRef<HTMLDivElement>(null)
+  const { t, locale, setLocale } = useI18n()
+  const [menuOpen, setMenuOpen] = useState(false)
+  const [groupOpen, setGroupOpen] = useState(false)
+  const [scrolled, setScrolled] = useState(false)
+  const menuId = useId()
+  const groupId = useId()
+  const menuRef = useRef<HTMLDivElement>(null)
+  const menuAreaRef = useRef<HTMLDivElement>(null)
+  const triggerRef = useRef<HTMLButtonElement>(null)
 
-  const closeNavigation = () => {
-    setNavigationOpen(false)
-    setCommunityOpen(false)
+  const closeMenu = () => {
+    setMenuOpen(false)
+    setGroupOpen(false)
   }
 
+  // Over the big picture the bar is clear; once the page moves it gets a ground of its own.
   useEffect(() => {
-    const panel = navigationPanelRef.current
-    if (!panel) return
-    if (!navigationOpen) {
-      panel.hidePopover()
+    const read = () => setScrolled(window.scrollY > 24)
+    read()
+    window.addEventListener('scroll', read, { passive: true })
+    return () => window.removeEventListener('scroll', read)
+  }, [])
+
+  useEffect(() => {
+    const menu = menuRef.current
+    if (!menu) return
+    if (!menuOpen) {
+      menu.hidePopover()
       return
     }
-    const header = navigationTriggerRef.current?.closest('header')
-    panel.style.top = `${(header?.getBoundingClientRect().bottom ?? 72) + 4}px`
-    panel.showPopover()
-    const close = () => {
-      setNavigationOpen(false)
-      setCommunityOpen(false)
-    }
-    window.addEventListener('resize', close)
-    window.addEventListener('scroll', close)
-    return () => {
-      window.removeEventListener('resize', close)
-      window.removeEventListener('scroll', close)
-    }
-  }, [navigationOpen])
-
-  useEffect(() => {
-    if (!navigationOpen) return
+    const header = triggerRef.current?.closest('header')
+    menu.style.top = `${header?.getBoundingClientRect().bottom ?? 72}px`
+    menu.showPopover()
+    const width = window.innerWidth
+    // Phones fire resize when their address bar folds; only a new width closes the menu.
+    const onResize = () => { if (window.innerWidth !== width) closeMenu() }
     const onPointer = (event: PointerEvent) => {
-      if (!navigationRef.current?.contains(event.target as Node)) {
-        setNavigationOpen(false)
-        setCommunityOpen(false)
-      }
+      if (!menuAreaRef.current?.contains(event.target as Node)) closeMenu()
     }
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !communityOpen) {
-        setNavigationOpen(false)
-        navigationTriggerRef.current?.focus()
-      }
+      if (event.key !== 'Escape') return
+      closeMenu()
+      triggerRef.current?.focus()
     }
+    window.addEventListener('resize', onResize)
+    window.addEventListener('scroll', closeMenu)
     window.addEventListener('pointerdown', onPointer)
     window.addEventListener('keydown', onKey)
     return () => {
+      window.removeEventListener('resize', onResize)
+      window.removeEventListener('scroll', closeMenu)
       window.removeEventListener('pointerdown', onPointer)
       window.removeEventListener('keydown', onKey)
     }
-  }, [navigationOpen, communityOpen])
+  }, [menuOpen])
 
-  useEffect(() => {
-    if (!communityOpen) return
-    const onPointer = (event: MouseEvent) => {
-      if (!communityRef.current?.contains(event.target as Node)) setCommunityOpen(false)
-    }
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setCommunityOpen(false)
-        communityTriggerRef.current?.focus()
-      }
-    }
-    window.addEventListener('pointerdown', onPointer)
-    window.addEventListener('keydown', onKey)
-    return () => {
-      window.removeEventListener('pointerdown', onPointer)
-      window.removeEventListener('keydown', onKey)
-    }
-  }, [communityOpen])
-
-  // Chinese pages offer the WeChat group and ID; English pages link to X.
-  const showCommunity = locale === 'zh'
+  const places = (
+    <>
+      <Link to="/worlds" onClick={closeMenu}>{t('nav.worlds')}</Link>
+      <Link to="/routes" onClick={closeMenu}>{t('nav.routes')}</Link>
+      <Link to="/films" onClick={closeMenu}>{t('nav.films')}</Link>
+      <a href="https://music.shapeof.world">{t('nav.music')}</a>
+    </>
+  )
+  const otherLocale = locale === 'zh' ? 'en' : 'zh'
 
   return (
-    <header className="site-header">
+    <header className="site-header" data-scrolled={scrolled}>
       <a className="skip-link" href="#content" onClick={(event) => {
         event.preventDefault()
         const title = document.querySelector<HTMLElement>('main h1')
@@ -108,101 +92,71 @@ export function SiteHeader() {
         <BrandMark />
         <span>{t('brand.name')}</span>
       </Link>
-      <div className="site-header-actions">
-        <nav
-          className="site-nav"
-          aria-label={t('nav.primary')}
-          ref={navigationRef}
+      <nav className="site-nav" aria-label={t('nav.primary')}>{places}</nav>
+      <div className="site-tools">
+        <SiteSearchButton />
+        <LocaleToggle compact />
+        <a className="site-tool site-tool-github" href={SOURCE_REPOSITORY_URL}
+          target="_blank" rel="noreferrer" aria-label={t('nav.github')} title={t('nav.github')}>
+          <GithubLogo aria-hidden="true" />
+        </a>
+        <div className="site-menu-area" ref={menuAreaRef}
           onBlur={(event) => {
-            if (!event.currentTarget.contains(event.relatedTarget as Node | null)) closeNavigation()
-          }}
-        >
-          <Link to="/worlds" onClick={closeNavigation}>
-            {t('nav.worlds')}
-          </Link>
-          <Link to="/routes" onClick={closeNavigation}>{t('nav.routes')}</Link>
-          <Link to="/films" onClick={closeNavigation}>{t('nav.films')}</Link>
-          <a className="site-header-music" href="https://music.shapeof.world">{t('nav.music')}</a>
-          {showCommunity && (
-            <div className="site-community" ref={communityRef}>
-              <button
-                type="button"
-                className={communityOpen ? 'site-community-trigger is-open' : 'site-community-trigger'}
-                ref={communityTriggerRef}
-                aria-label={t('nav.community')}
-                aria-expanded={communityOpen}
-                aria-controls={panelId}
-                onClick={() => { setNavigationOpen(false); setCommunityOpen((open) => !open) }}
-              >
-                <UsersThree aria-hidden="true" weight="regular" />
-                <span>{t('nav.community')}</span>
-              </button>
-              {communityOpen && (
-                <div id={panelId} className="site-community-panel" role="dialog" aria-label={t('nav.community')}>
-                  <button
-                    type="button"
-                    className="site-community-close"
-                    onClick={() => setCommunityOpen(false)}
-                    aria-label={t('community.close')}
-                  >
-                    <X aria-hidden="true" weight="bold" />
-                  </button>
-                  <p className="site-community-title">{t('community.title')}</p>
-                  <p className="site-community-body">{t('community.body')}</p>
-                  <img
-                    className="site-community-qr"
-                    src={WECHAT_GROUP_QR}
-                    alt={t('community.qrAlt')}
-                    width={220}
-                    height={262}
-                    decoding="async"
-                  />
-                  <p className="site-community-contact">{t('contact.workWithMe')}<WechatId /></p>
-                </div>
-              )}
-            </div>
-          )}
-          {!showCommunity && (
-            <a className="site-community-trigger" href={AUTHOR_X_URL} target="_blank" rel="noreferrer" aria-label={t('nav.authorX')}>
-              <XLogo aria-hidden="true" /><span>{AUTHOR_X_HANDLE}</span>
-            </a>
-          )}
-          <div className="site-header-tools" onPointerDownCapture={closeNavigation}>
-            <SiteSearchButton />
-            <LocaleToggle compact />
-            <a className="site-header-github" href={SOURCE_REPOSITORY_URL}
-              target="_blank" rel="noreferrer" aria-label="GitHub" title="GitHub">
-              <GithubLogo aria-hidden="true" weight="regular" />
-            </a>
-          </div>
+            if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget as Node)) closeMenu()
+          }}>
           <button
             type="button"
-            className="site-navigation-trigger"
-            ref={navigationTriggerRef}
+            className="site-tool site-menu-trigger"
+            ref={triggerRef}
             aria-label={t('nav.more')}
-            aria-expanded={navigationOpen}
-            aria-controls={navigationId}
-            onClick={() => {
-              setNavigationOpen((open) => !open)
-              setCommunityOpen(false)
-            }}
+            title={t('nav.more')}
+            aria-expanded={menuOpen}
+            aria-controls={menuId}
+            onClick={() => { setMenuOpen((open) => !open); setGroupOpen(false) }}
           >
-            <span className="site-navigation-label">{t('nav.more')}</span>
-            <CaretDown className="site-navigation-caret" aria-hidden="true" />
-            {navigationOpen ? <X className="site-navigation-mobile-icon" aria-hidden="true" /> : <List className="site-navigation-mobile-icon" aria-hidden="true" />}
+            <DotsThree className="site-menu-dots" aria-hidden="true" weight="bold" />
+            {menuOpen
+              ? <X className="site-menu-lines" aria-hidden="true" />
+              : <List className="site-menu-lines" aria-hidden="true" />}
           </button>
-          <div id={navigationId} ref={navigationPanelRef} popover="manual" className="site-navigation-links" data-open={navigationOpen}>
-            <div className="site-navigation-mobile-primary">
-              <Link to="/worlds" onClick={closeNavigation}>{t('nav.worlds')}</Link>
-              <Link to="/routes" onClick={closeNavigation}>{t('nav.routes')}</Link>
-              <Link to="/films" onClick={closeNavigation}>{t('nav.films')}</Link>
-              <a className="site-navigation-music" href="https://music.shapeof.world">{t('nav.music')}</a>
+          <div id={menuId} ref={menuRef} popover="manual" className="site-menu" data-open={menuOpen}>
+            <div className="site-menu-places">{places}</div>
+            <div>
+              <Link to="/about" onClick={closeMenu}>{t('nav.about')}</Link>
+              <Link to="/collaborate" onClick={closeMenu}>{t('collaborate.navLabel')}</Link>
+              <Link to="/feedback" onClick={closeMenu}>{t('feedback.nav')}</Link>
             </div>
-            <Link to="/about" onClick={closeNavigation}>{t('nav.about')}</Link>
-            <Link to="/collaborate" onClick={closeNavigation}>{t('collaborate.navLabel')}</Link>
-            <Link to="/feedback" onClick={closeNavigation}>{t('feedback.nav')}</Link>
+            <div>
+              <a className="site-menu-github" href={SOURCE_REPOSITORY_URL} target="_blank" rel="noreferrer">
+                <GithubLogo aria-hidden="true" /><span>GitHub</span><ArrowUpRight className="site-menu-out" aria-hidden="true" />
+              </a>
+              {/* Chinese pages offer the WeChat group and ID; English pages link to X. */}
+              {locale === 'zh' ? (
+                <>
+                  <button type="button" aria-expanded={groupOpen} aria-controls={groupId} onClick={() => setGroupOpen((open) => !open)}>
+                    <UsersThree aria-hidden="true" /><span>{t('nav.community')}</span><CaretDown className="site-menu-out" aria-hidden="true" />
+                  </button>
+                  {groupOpen && (
+                    <div id={groupId} className="site-menu-group">
+                      <p>{t('community.body')}</p>
+                      <img src={WECHAT_GROUP_QR} alt={t('community.qrAlt')} width={220} height={262} decoding="async" />
+                    </div>
+                  )}
+                  <WechatId />
+                </>
+              ) : (
+                <a href={AUTHOR_X_URL} target="_blank" rel="noreferrer" aria-label={`${t('nav.authorX')} ${AUTHOR_X_HANDLE}`}>
+                  <XLogo aria-hidden="true" /><span>{AUTHOR_X_HANDLE}</span><ArrowUpRight className="site-menu-out" aria-hidden="true" />
+                </a>
+              )}
+            </div>
+            <div className="site-menu-locale">
+              <button type="button" lang={otherLocale === 'zh' ? 'zh-CN' : 'en'} onClick={() => { closeMenu(); setLocale(otherLocale) }}>
+                <Translate aria-hidden="true" /><span>{otherLocale === 'zh' ? '简体中文' : 'English'}</span>
+              </button>
+            </div>
           </div>
-        </nav>
+        </div>
       </div>
     </header>
   )

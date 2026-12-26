@@ -1,11 +1,11 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { Check, Translate } from '@phosphor-icons/react'
+import { CaretDown, Check } from '@phosphor-icons/react'
 
 import { useI18n, type Locale } from '~/i18n'
 
-const LOCALES: Array<{ id: Locale; label: string; lang: string }> = [
-  { id: 'zh', label: '简体中文', lang: 'zh-CN' },
-  { id: 'en', label: 'English', lang: 'en' },
+const LOCALES: Array<{ id: Locale; label: string; short: string; lang: string }> = [
+  { id: 'zh', label: '简体中文', short: '中文', lang: 'zh-CN' },
+  { id: 'en', label: 'English', short: 'EN', lang: 'en' },
 ]
 
 export function LocaleToggle({ compact = false }: { compact?: boolean }) {
@@ -13,6 +13,7 @@ export function LocaleToggle({ compact = false }: { compact?: boolean }) {
   const [open, setOpen] = useState(false)
   const menuId = useId()
   const rootRef = useRef<HTMLSpanElement>(null)
+  const current = LOCALES.find((item) => item.id === locale)?.short
 
   useEffect(() => {
     if (!open) return
@@ -41,13 +42,14 @@ export function LocaleToggle({ compact = false }: { compact?: boolean }) {
         type="button"
         className={compact ? 'locale-toggle locale-toggle--compact' : 'locale-toggle'}
         onClick={() => setOpen((value) => !value)}
-        aria-label={t('header.language')}
+        aria-label={`${t('header.language')} (${current})`}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={menuId}
         title={t('header.language')}
       >
-        <Translate aria-hidden="true" weight="regular" />
+        <span>{current}</span>
+        <CaretDown aria-hidden="true" weight="bold" />
       </button>
       {open && (
         <span id={menuId} className="locale-menu" role="menu" aria-label={t('header.language')}>

@@ -1,4 +1,3 @@
-.site-utility-page > .site-header { position: relative; }
 .site-form-page { width: min(var(--site-content-width), calc(100% - 2 * var(--site-gutter))); margin: 72px auto 100px; color: var(--text); }
 .site-form-page > * { max-width: 680px; }
 .site-form-page h1 { margin: 0 0 24px; }

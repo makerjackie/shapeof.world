@@ -210,11 +210,7 @@ function ExperienceShellView({
     : nextKind === 'issue'
       ? t('experience.next.issue')
       : t('experience.next.recommended')
-  const nextShortTitle = nextWorld ? worldText(nextWorld, 'posterTitle') : ''
-  const nextTitle = nextIssueCopy?.question ?? nextShortTitle
-  const mobileNextEyebrow = nextKind === 'path' && pathPosition
-    ? nextLabel
-    : categoryText(rootCategory, 'title')
+  const nextTitle = nextIssueCopy?.question ?? (nextWorld ? worldText(nextWorld, 'posterTitle') : '')
   const randomWorldId = navigation.randomWorldIds.find((candidateId) => (
     candidateId !== nextWorld?.id && !atlas.visited.includes(candidateId)
   )) ?? navigation.randomWorldIds.find((candidateId) => candidateId !== nextWorld?.id)
@@ -603,25 +599,30 @@ function ExperienceShellView({
     setShareOpen(false)
   }
 
+  /** The words at the end of the bar; `card` shows what they lead to, on computers only. */
+  function nextWords(mobile: boolean, card?: ReactNode) {
+    return (
+      <>
+        <span>{t(mobile ? 'experience.nextShort' : 'experience.next')}</span>
+        <ArrowRight aria-hidden="true" />
+        {!mobile && card && <span className="experience-next-card" aria-hidden="true">{card}</span>}
+      </>
+    )
+  }
+
   function renderExplorationNext(mobile: boolean) {
     const className = mobile ? 'experience-mobile-next-link' : 'experience-next-link'
     if (!exploration.nextId && exploration.ready) {
-      return <Link to="/worlds" className={className} style={{ gridTemplateColumns: 'minmax(0, 1fr)' }}>{t('exploration.directory')}</Link>
+      return <Link to="/worlds" className={className}>{t(mobile ? 'nav.worlds' : 'exploration.directory')}</Link>
     }
     if (!exploration.nextId) {
-      return (
-        <button className={className} style={{ gridTemplateColumns: 'minmax(0, 1fr)' }} type="button" disabled={!exploration.error} onClick={exploration.retry}
-          aria-label={exploration.error ? t('exploration.loadError') : t('home.collection.loading')}>
-          {exploration.error ? t('system.retry') : t('home.collection.loading')}
-        </button>
-      )
+      return exploration.error
+        ? <button className={className} type="button" onClick={exploration.retry} aria-label={t('exploration.loadError')}>{t('system.retry')}</button>
+        : <span className={className} aria-busy="true">{nextWords(mobile)}</span>
     }
     const label = t(exploreFeatured
       ? exploration.complete ? 'home.featured.revisit' : 'home.featured.next'
       : exploration.complete ? 'exploration.revisit' : 'exploration.nextUnviewed')
-    const visibleLabel = mobile && exploreFeatured
-      ? t(exploration.complete ? 'home.featured.revisitShort' : 'home.featured.nextShort')
-      : label
     return (
       <Link
         ref={mobile ? undefined : nextLinkRef}
@@ -630,17 +631,14 @@ function ExperienceShellView({
         search={exploreFeatured ? { collection: 'featured' } : { exploreAll: true }}
         className={className}
         aria-label={label}
-        title={label}
         viewTransition
         {...worldIntentHandlers(exploration.nextId)}
       >
-        <img className={mobile ? 'experience-mobile-next-thumb' : 'experience-next-thumb'}
-          src={worldThumbnail({ id: exploration.nextId })} alt="" width={32} height={32} loading="lazy" decoding="async" />
-        <span className={mobile ? 'experience-mobile-next-copy' : 'experience-next-copy'}>
+        {nextWords(mobile, <>
+          <img src={worldThumbnail({ id: exploration.nextId })} alt="" loading="lazy" decoding="async" />
           <small>{exploration.ids.filter((id) => id === world.id || atlas.visited.includes(id)).length} / {exploration.ids.length}</small>
-          <strong>{visibleLabel}</strong>
-        </span>
-        <ArrowRight aria-hidden="true" />
+          <strong>{label}</strong>
+        </>)}
       </Link>
     )
   }
@@ -703,48 +701,24 @@ function ExperienceShellView({
 
   function renderNextLink(placement: 'bar' | 'toolbar') {
     if (!nextWorld) return null
-    const inToolbar = placement === 'toolbar'
-    const prefix = inToolbar ? 'experience-mobile-next' : 'experience-next'
+    const mobile = placement === 'toolbar'
     return (
       <Link
-        ref={inToolbar ? undefined : nextLinkRef}
+        ref={mobile ? undefined : nextLinkRef}
         to={worldRoute}
         params={{ worldId: nextWorld.id }}
         search={nextSearch}
-        className={inToolbar ? `${prefix}-link` : 'experience-next-link'}
+        className={mobile ? 'experience-mobile-next-link' : 'experience-next-link'}
         viewTransition
-        style={{ '--next-world-accent': nextWorld.accent } as CSSProperties}
-        title={`${nextLabel}: ${nextTitle}`}
         aria-label={`${t('experience.next')}: ${nextTitle}`}
         onClick={trackNextNavigation}
         {...worldIntentHandlers(nextWorld.id)}
       >
-        <img
-          className={`${prefix}-thumb`}
-          src={worldThumbnail(nextWorld)}
-          alt=""
-          aria-hidden="true"
-          loading="lazy"
-          decoding="async"
-          fetchPriority="low"
-        />
-        <span className={`${prefix}-copy`}>
-          {inToolbar ? (
-            <>
-              <small>{mobileNextEyebrow}</small>
-              <strong>{nextTitle}</strong>
-            </>
-          ) : (
-            <>
-              <small>{nextLabel}</small>
-              <strong className="experience-next-title-full">{nextTitle}</strong>
-              <strong className="experience-next-title-short">{nextShortTitle}</strong>
-            </>
-          )}
-        </span>
-        {inToolbar
-          ? <span className="experience-mobile-next-arrow" aria-hidden="true">→</span>
-          : <ArrowRight aria-hidden="true" weight="regular" />}
+        {nextWords(mobile, <>
+          <img src={worldThumbnail(nextWorld)} alt="" loading="lazy" decoding="async" fetchPriority="low" />
+          <small>{nextLabel}</small>
+          <strong>{nextTitle}</strong>
+        </>)}
       </Link>
     )
   }
@@ -856,13 +830,12 @@ function ExperienceShellView({
         </div>
 
         <div className="experience-mobile-toolbar">
-          {explorationActive && renderExplorationNext(true)}
-          {!explorationActive && renderNextLink('toolbar')}
-
           {renderSourcesButton(compactSourcesButtonRef)}
           {renderShareButton(' experience-mobile-share')}
           {showDefaultMusic && <SiteBgmToggle className="experience-header-icon experience-mobile-sound" />}
           {renderMoreButton(compactMoreButtonRef, 'experience-mobile-more-button')}
+          {explorationActive && renderExplorationNext(true)}
+          {!explorationActive && renderNextLink('toolbar')}
         </div>
       </header>
 
