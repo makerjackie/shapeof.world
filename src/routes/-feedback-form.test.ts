@@ -1,9 +1,9 @@
 import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { FeedbackPage } from './feedback'
+import { Route } from './feedback'
 
-vi.mock('@tanstack/react-router', () => ({ createFileRoute: () => () => ({ useSearch: () => ({ world: 'ferrofluid', kind: 'problem' }) }), Link: ({ children }: { children: React.ReactNode }) => createElement('a', null, children) }))
+vi.mock('@tanstack/react-router', () => ({ createFileRoute: () => (options: unknown) => ({ options, useSearch: () => ({ world: 'ferrofluid', kind: 'problem' }) }), Link: ({ children }: { children: React.ReactNode }) => createElement('a', null, children) }))
 vi.mock('~/components/SiteHeader', () => ({ SiteHeader: () => null }))
 vi.mock('~/components/SiteFooter', () => ({ SiteFooter: () => null }))
 vi.mock('~/lib/analytics', () => ({ trackEvent: vi.fn() }))
@@ -19,7 +19,7 @@ describe('feedback form recovery', () => {
     const container = document.createElement('div'); document.body.appendChild(container)
     const root = createRoot(container)
     try {
-      await act(async () => root.render(createElement(FeedbackPage)))
+      await act(async () => root.render(createElement(Route.options.component as React.ComponentType)))
       const textarea = container.querySelector('textarea')!
       await act(async () => {
         Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(textarea, '页面一直停在加载画面。')

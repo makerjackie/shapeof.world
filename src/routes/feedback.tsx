@@ -26,7 +26,7 @@ export const Route = createFileRoute('/feedback')({
   component: FeedbackPage,
 })
 
-export function FeedbackPage() {
+function FeedbackPage() {
   const { t, locale } = useI18n()
   const { world, kind, about } = Route.useSearch()
   const [category, setCategory] = useState<FeedbackCategory>(kind ?? 'suggestion')
