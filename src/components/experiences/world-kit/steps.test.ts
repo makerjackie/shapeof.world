@@ -83,6 +83,28 @@ describe('StepBar', () => {
     click(button()); expect(follow).toHaveBeenCalledOnce()
   })
 
+  it('changes Start to Next after a hands-on first step without advancing twice', () => {
+    const enter = vi.fn()
+    function Clock() {
+      const [tried, setTried] = useState(false)
+      return createElement(StepBar, {
+        world: 'clock', label: 'Time', now: 'night', shown: tried,
+        chapters: [{ id: 'evening', label: 'Evening', icon: Eye }],
+        steps: [
+          { id: 'night', title: 'Park', chapter: 'evening', enter: () => setTried(false), show: () => setTried(true) },
+          { id: 'scan', title: 'Read temperature', chapter: 'evening', enter },
+        ],
+      })
+    }
+    act(() => root.render(createElement(I18nProvider, { initialLocale: 'en', children: createElement(Clock) })))
+    expect(button().textContent).toBe('Start')
+    click(button())
+    expect(enter).not.toHaveBeenCalled()
+    expect(button().textContent).toBe('Next')
+    click(button())
+    expect(enter).toHaveBeenCalledOnce()
+  })
+
   it('goes back step by step and stops at the first', () => {
     click(tab('Walk')); const back = box.querySelector('.wk-steps-back')!
     const seen = []; for (let i = 0; i < 6; i++) { click(back); seen.push(at) }

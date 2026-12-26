@@ -94,6 +94,7 @@ export function StepBar<Chapter extends string>({ world, label, chapters, steps,
   }, [world, playing, now, shown, coming, seconds])
 
   const last = coming === 'leave'
+  const starting = at === 0 && !(steps[0].show && shown)
   const reported = useRef<string | null>(null)
   useEffect(() => {
     if (!last || reported.current === world) return
@@ -177,7 +178,7 @@ export function StepBar<Chapter extends string>({ world, label, chapters, steps,
       </div>
       <button type="button" className="wk-next" data-leave={(last && !!next) || undefined} aria-label={last && next ? [t('experience.next'), next.title].filter(Boolean).join(': ') : undefined} onClick={moves.forward}>
         {last && next ? <><img src={next.image} alt="" /><span>{next.title && <small>{t('experience.next')}</small>}{next.title ?? t('experience.next')}</span></>
-          : <span>{t(last ? 'steps.again' : at === 0 ? 'steps.start' : 'steps.next')}</span>}
+          : <span>{t(last ? 'steps.again' : starting ? 'steps.start' : 'steps.next')}</span>}
         <ArrowRight weight="bold" aria-hidden="true" />
       </button>
     </nav>
