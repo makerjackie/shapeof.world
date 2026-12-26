@@ -108,6 +108,7 @@
   "从传送带到机坪": "From belt to apron",
   "分拣完成的箱子按航班集结，再分批送到机位。本例用散装行李和拖斗。另一些航班使用集装箱。交接、等待和绕行距离已压缩。": "Crews group bags by flight and take them to the stand in batches. Here they travel loose on a cart. Some aircraft use containers. The scene shortens the trip and skips some handoffs and waiting time.",
   "一架飞机，几组人": "One jet, many crews",
+  "17:10。清洁、配餐和加油都在进行。": "At 17:10, crews are cleaning the cabin, delivering meals and refuelling the aircraft.",
   "回到 17:10。各组穿插作业，点圆点看分工。": "Back at 17:10, crews work in parallel. Tap a dot to follow a job.",
   "为什么时间不能相加？": "Why not add the times?",
   "几组工作可以并行，开工和收尾的时刻各不相同。这一班把清洁、配餐和加油都完成，再留 2 分钟检查才登机。这里采用一种排班，实际协同受安全程序、机型和现场条件限制。": "Several crews work in parallel and finish at different times. In this scenario boarding waits for cleaning, catering, fuelling and a two-minute check. Actual sequencing depends on safety procedures, aircraft and local conditions.",
