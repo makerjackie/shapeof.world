@@ -386,7 +386,9 @@ describe('shell standard hard bans (SHELL_STANDARD.md)', () => {
 
   it('announces the final story step from the guide tour', () => {
     const guideSource = readFileSync(resolve(import.meta.dirname, 'experiences/GuideTour.tsx'), 'utf8')
-    expect(guideSource).toContain("export const GUIDE_LAST_STEP_EVENT = 'oneworld:guide-last-step'")
+    const events = readFileSync(resolve(import.meta.dirname, 'experiences/guide-events.ts'), 'utf8')
+    expect(events).toContain("export const GUIDE_LAST_STEP_EVENT = 'oneworld:guide-last-step'")
+    expect(guideSource).toContain('new CustomEvent(GUIDE_LAST_STEP_EVENT')
     expect(guideSource).toContain('index !== steps.length - 1')
   })
 

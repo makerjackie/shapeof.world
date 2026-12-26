@@ -5,7 +5,7 @@ import { Eye } from '@phosphor-icons/react'
 
 import { I18nProvider } from '~/i18n'
 import { NextWorldContext } from '../next-world'
-import { GUIDE_AUTOPLAY_EVENT } from '../GuideTour'
+import { GUIDE_AUTOPLAY_EVENT, GUIDE_LAST_STEP_EVENT } from '../guide-events'
 import { StepBar } from './StepBar'
 import { openChapter, press, type Step } from './steps'
 
@@ -91,6 +91,45 @@ describe('StepBar', () => {
     key('ArrowRight', document.body, { repeat: true }); expect(at).toBe('once')
     key('ArrowRight', document.body, { metaKey: true }); expect(at).toBe('once')
     key('ArrowRight', button()); expect(at).toBe('twice')
+  })
+
+  it('leaves sliders, text composition, dialogs and toolbar controls alone', () => {
+    key(' ', box.querySelector('input')!)
+    key('ArrowRight', document.body, { isComposing: true })
+    const slider = box.appendChild(document.createElement('div'))
+    slider.setAttribute('role', 'slider')
+    key('ArrowRight', slider)
+    const popup = box.appendChild(document.createElement('dialog'))
+    popup.setAttribute('open', '')
+    key('ArrowRight')
+    popup.remove()
+    const outer = document.body.appendChild(document.createElement('button'))
+    box.className = 'experience-stage'
+    try {
+      key('ArrowRight', outer)
+      expect(at).toBe('bows')
+      key('ArrowRight', button())
+      expect(at).toBe('once')
+    } finally { outer.remove() }
+  })
+
+  it('labels each selectable tick and announces completion once, after the last experiment', () => {
+    const ended = vi.fn()
+    window.addEventListener(GUIDE_LAST_STEP_EVENT, ended)
+    try {
+      click(tab('Drop'))
+      const marks = box.querySelectorAll<HTMLButtonElement>('.wk-steps-marks button')
+      expect(Array.from(marks, m => m.getAttribute('aria-label'))).toEqual(['once', 'twice', 'band'])
+      click(marks[2]); expect(at).toBe('band')
+      expect(box.querySelector('[aria-live]')?.textContent).toContain('4 / 5')
+      click(button()); expect(at).toBe('side')
+      expect(ended).not.toHaveBeenCalled()
+      click(button()); expect(ended).toHaveBeenCalledOnce()
+      expect(ended.mock.calls[0][0].detail).toEqual({ worldId: 'test', stepCount: LIST.length })
+      key('ArrowLeft'); key('ArrowRight'); key('ArrowRight')
+      expect(ended).toHaveBeenCalledOnce()
+      expect(follow).not.toHaveBeenCalled()
+    } finally { window.removeEventListener(GUIDE_LAST_STEP_EVENT, ended) }
   })
 
   it('walks through by itself when the page asks for it, and stops when someone takes over', () => {

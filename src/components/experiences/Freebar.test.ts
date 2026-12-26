@@ -324,6 +324,18 @@ describe('Freebar', () => {
     }
   })
 
+  it('keeps the Rainbow experiment controls local to their chapter after it leaves Freebar', () => {
+    const source = worldSource('Rainbow')
+    expect(source).not.toMatch(/<Freebar(?:Tabs)?\b/)
+    expect(source).toContain('<StepBar world={WORLD_ID}')
+    expect(source).toContain("step === 'once' || step === 'twice'")
+    expect(source).toContain('onChange={applyImpact}')
+    expect(source).toContain('onChange={applySun}')
+    expect(source).toContain('applySize(Number')
+    expect(source).toContain('role="group" aria-label={tx(\'走动\')}')
+    expect(source).toContain('useShareableState(')
+  })
+
   it('keeps every mobile freebar bounded and its disclosure scrollable', () => {
     const css = readFileSync(resolve(import.meta.dirname, 'styles/Freebar.css'), 'utf8')
 
