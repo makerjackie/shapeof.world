@@ -61,6 +61,8 @@ export function Airport({ controls }: { controls: ExperienceControls }) {
   const opening = step === 'approach', lab = step === 'delay', runway = step === 'queue'
   const manual = v.zoom !== 1 || v.lift !== 0 || v.turn !== 0
   const prompt = SCRIPT[step]
+  const title = tx(prompt.title)
+  const split = opening && locale === 'zh' ? title.indexOf('是如何') : -1
   const info = v.station === 'none' ? prompt : SERVICE[v.station]
   const [source, url] = REFERENCES[info.reference]
   const extra = v.station === 'none' ? tx('湾港国际机场 · 情景示意')
@@ -69,7 +71,7 @@ export function Airport({ controls }: { controls: ExperienceControls }) {
   const time = clock(minuteAt(step, v.u, p), true)
   const flight = ['approach', 'touchdown', 'taxi'].includes(step) ? 'BY 217' : step === 'dock' ? 'BY 217 → BY 218' : 'BY 218'
   const stamp = opening ? 'BAYPORT   ·   BY 217' : flight + '   /   ' + time
-  const summary = [tx(prompt.title), flight, time, v.delay && tx(WORK[v.task]) + ' +' + v.delay + ' ' + tx('分钟')].filter(Boolean).join(' · ')
+  const summary = [title, flight, time, v.delay && tx(WORK[v.task]) + ' +' + v.delay + ' ' + tx('分钟')].filter(Boolean).join(' · ')
   useShareableState({ state: { ...v }, summary, question: tx('哪项工作会让下一班也晚点？') })
   useEffect(() => { director.reduce(reduced) }, [director, reduced])
   useEffect(() => {
@@ -111,7 +113,7 @@ export function Airport({ controls }: { controls: ExperienceControls }) {
       <Scene director={director} mixer={audio.mixer} />
       <WorldTitle key={step} className={'airport-copy airport-' + step} opening={opening}
         kicker={stamp}
-        title={opening && locale === 'zh' ? <>一座国际机场<br />是如何运作的？</> : tx(prompt.title)}
+        title={split > 0 ? <>{title.slice(0, split)}<br />{title.slice(split)}</> : title}
         text={description}
         more={lab ? <Dispatch director={director} view={v} schedule={p} /> :
           runway || step === 'climb' ? <Outcome p={p} queue={runway} /> : undefined}>

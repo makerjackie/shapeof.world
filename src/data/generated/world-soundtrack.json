@@ -4,6 +4,7 @@
   "pageOrigin": "https://music.shapeof.world",
   "worlds": {
     "air-conditioner": "fold-memory",
+    "airport": "flock-rule",
     "aurora": "bent-light",
     "black-hole-flyby": "invisible-halo",
     "boids-flocking": "flock-rule",
