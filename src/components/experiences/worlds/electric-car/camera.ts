@@ -114,12 +114,14 @@ function compose(s:Visit,w:number,h:number,lift:number,auto:number,clean:boolean
   if(id==='inverter'&&!clean) {
     if(tall) {
       // Keep the upright lid below the scope so the whole lift is grabbable.
-      const compact=1-fade(h,720,875)
-      width=.949;height=lerp(.921,1.045,compact)
-      distance=lerp(1.17,1.36,compact)
-      centreX=.545;centreY=.596
+      const compact=1-fade(h,720,875),small=1-fade(h,568,640)
+      width=.949;height=lerp(.921,1.045,compact)+.335*small
+      distance=lerp(1.17,1.36,compact)+.264*small
+      centreX=.545;centreY=.596-.014*small
+    } else if(short) {
+      width=1.01;height=.815;distance=1.27;centreY=.462
     } else {
-      width=1.01;height=.672;centreY=short?.48:.491
+      width=1.01;height=.672;centreY=.491
     }
   }
   if(id==='motor'&&!close&&!tall&&!short) {

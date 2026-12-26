@@ -88,6 +88,28 @@ describe('Electric car • direct manipulation in projected coordinates',()=>{
     advance(s,.1,true)
     expect(s.car.charging).toBe(false)
   })
+  it('keeps the inverter lid clear of the action and the board clear of the phone controls',()=>{
+    for(const [w,h] of [[320,568],[360,640],[375,667],[390,844],[568,320],[640,360],[844,390]]) {
+      const s=start('inverter'),camera=new Director()
+      camera.update(s,0,w,h,0,false,false,0)
+      const screenY=(p:Point)=>h*(1-new Vector3(...p).project(camera.eye).y)/2
+      const raisedCorner=screenY([1.507,.945,-.278])
+      const boardCorner=screenY([1.138,.407,.252])
+      const grip=screenY([1.3225,.671,-.224])
+      expect(raisedCorner).toBeGreaterThan(w<h?220:3)
+      expect(boardCorner).toBeLessThan(h-(w<h?178:96))
+      expect(grip).toBeGreaterThan(raisedCorner+33)
+      expect(grip).toBeLessThan(boardCorner-33)
+    }
+  })
+  it('keeps the front bumper above the grade readout on the shortest phones',()=>{
+    for(const [w,h] of [[320,568],[360,640],[375,667],[390,844]]) {
+      const s=start('grade'),camera=new Director()
+      camera.update(s,0,w,h,0,false,false,0)
+      const bumper=new Vector3(-2.36,.31,.7).project(camera.eye)
+      expect(h*(1-bumper.y)/2).toBeLessThan(h-222)
+    }
+  })
   it('lets the finger stop exactly over the socket in both landscape and portrait',()=>{
     for(const [w,h] of [[1440,900],[390,844],[360,640],[320,568],[844,390],[667,375],[768,1024]]) {
       for(const skin of [0,1,2]) {
