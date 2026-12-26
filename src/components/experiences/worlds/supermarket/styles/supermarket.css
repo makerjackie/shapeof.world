@@ -132,6 +132,11 @@
 .sm-replay .sm-setting > span { padding-left: 0; font-size: 12px; }
 .sm-world .sm-replay .wk-tabs { width: 100%; }
 .sm-world .sm-replay .wk-tabs button { font-variant-numeric: tabular-nums; font-size: 13px; padding-inline: 3px; height: 34px; }
+@container (max-height: 694px) {
+  .sm-replay.is-live .sm-setting { display: grid; grid-template-columns: 56px minmax(0, 1fr); align-items: center; }
+  .sm-replay.is-live .sm-setting > span { line-height: 1.24; }
+  .sm-world .sm-replay.is-live .wk-tabs button { font-size: 12px; padding-inline: 2px; }
+}
 .sm-replay:not(.is-live) .sm-setting { display: grid; grid-template-columns: minmax(74px, 1fr) 3fr; align-items: center; }
 @container (max-height: 500px) {
   .sm-replay.is-live { gap: 3px; }

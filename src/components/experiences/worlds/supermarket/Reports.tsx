@@ -360,7 +360,7 @@ function LotView({ session: v, move }: { session: MarketSession; move: (delta: n
       : v.section === 1
         ? row.coldEarly
           ? '橙签今晚到期，每趟先取这批。闭店时，架上和库里的余货都要撤下。'
-          : '冷库里这批已经清空。货架和购物篮里可能还有橙签的奶。'
+          : '冷库里的橙签奶已清空。货架上的另计，闭店时核对余货。'
         : row.t < DELIVERY
           ? '蓝签那批 14:00 才入库。现在只能从橙签那批补货。'
           : '蓝签明天还可以卖。橙签用完后再动这批，今天剩下的可以结转。'

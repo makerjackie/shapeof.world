@@ -212,9 +212,9 @@
   "蓝签": "Blue",
   "按到期日查看批次": "Inspect lots by expiry",
   "冷库盒数": "Cartons in storage",
-  "橙签今晚到期，每趟先取这批。闭店时，架上和库里的余货都要撤下。": "Orange tags expire tonight. Take these first and remove any left on the shelf or in storage at closing.",
-  "冷库里这批已经清空。货架和购物篮里可能还有橙签的奶。": "No orange-tagged cartons remain in storage. Check the shelf and shoppers’ baskets separately.",
+  "橙签今晚到期，每趟先取这批。闭店时，架上和库里的余货都要撤下。": "Milk with orange tags expires tonight. Take it first and remove any left on the shelf or in storage at closing.",
   "蓝签那批 14:00 才入库。现在只能从橙签那批补货。": "The blue lot arrives at 14:00. Until then, only the orange lot can supply the shelf.",
   "蓝签明天还可以卖。橙签用完后再动这批，今天剩下的可以结转。": "The blue lot is good through tomorrow. Use it after the orange lot and carry the rest over.",
-  "1 个收银台": "1 lane"
+  "1 个收银台": "1 lane",
+  "冷库里的橙签奶已清空。货架上的另计，闭店时核对余货。": "The orange lot is gone from storage. Shelf stock is counted separately and checked at closing."
 }

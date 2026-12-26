@@ -270,7 +270,19 @@ export function director(
           c = full()
           break
         }
-        c = shot(guest.x, 0.994, guest.z, fit(5.2, 0.965), 0.55, 0.657, 40, bias, vertical, 0.232)
+        const shortPhone = phone && h < 695 && (v.shot === 'day' || v.shot === 'result')
+        c = shot(
+          guest.x,
+          0.994,
+          guest.z,
+          fit(5.2, 0.965),
+          0.55,
+          0.657,
+          40,
+          compact ? -0.382 : bias,
+          shortPhone ? 0.322 : vertical,
+          0.232,
+        )
         // Move to the shopper's side on approaching the till. This keeps the
         // lane number clear of the trolley and reveals the people ahead.
         const visit = v.day.visits[v.guest]
@@ -281,12 +293,12 @@ export function director(
             guest.x + 0.134,
             1.017,
             guest.z + 0.31 + lineDepth * 1.02,
-            fit(5.66 + 1.44 * lineDepth, 1.04),
+            fit((5.66 + 1.44 * lineDepth) * (compact ? 1.096 : 1), 1.04),
             -0.94,
             0.769,
             40,
-            phone ? -0.03 : -0.213,
-            phone ? 0.298 : 0.041,
+            phone ? -0.03 : compact ? (w < 720 ? -0.478 : -0.385) : -0.273,
+            shortPhone ? 0.413 : phone ? 0.298 : compact ? 0.093 : 0.041,
             0.17,
           )
           c = blend(c, side, weight)
