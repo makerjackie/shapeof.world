@@ -14,7 +14,7 @@ const types = {
   short:[375,667], tablet:[1024,768], mini:[320,568], narrow:[360,720], tall:[768,1024]
 }
 const shots = ['whole','fissure','slice','pulp','canals','socket','mineral','cavity','filling','endo','cap','implant','arches','contact']
-const demos = new Set(['canals','cavity','filling','endo','cap','implant','arches','contact'])
+const demos = new Set(['canals','mineral','cavity','filling','endo','cap','implant','arches','contact'])
 const entries = [0,2,6,8,12]
 const quick = process.env.REDUCED==='1'
 const movie = process.env.RECORD==='1'
@@ -75,9 +75,16 @@ async function checkCase(name){
       }
     }
     if(window.WebGL2RenderingContext){
-      const clear=WebGL2RenderingContext.prototype.clear
-      WebGL2RenderingContext.prototype.clear=function(...args){
-        if(this.canvas.classList?.contains('teeth-canvas'))window.__paints++
+      const api=WebGL2RenderingContext.prototype
+      // Count display frames only. The optional depth-of-field pass also
+      // clears an offscreen framebuffer while drawing a single frame.
+      const framebuffers=new WeakMap(), bind=api.bindFramebuffer, clear=api.clear
+      api.bindFramebuffer=function(target,framebuffer){
+        if(target===this.FRAMEBUFFER||target===this.DRAW_FRAMEBUFFER)framebuffers.set(this,framebuffer)
+        return bind.apply(this,arguments)
+      }
+      api.clear=function(...args){
+        if(this.canvas.classList?.contains('teeth-canvas')&&!framebuffers.get(this))window.__paints++
         return clear.apply(this,args)
       }
     }
@@ -164,7 +171,13 @@ async function checkCase(name){
       if(i===2)check('distance on section',!!s.bounds['.teeth-gauge span']||height<420,s.bounds)
       if(movie||[0,2,6,9,11,12,13].includes(i))await shoot(id)
       if(demos.has(id)){
+        if(id==='endo'){
+          await click('.wk-title .wk-action')
+          await page.waitForTimeout(280)
+        }
         await click('.wk-next')
+        if(id==='endo')check('guided view reopens cut',await state().getAttribute('data-section')==='true',null)
+        if(id==='mineral')check('guided mineral recovery',await loc('.teeth-field').getAttribute('data-protect')==='true',null)
         if(!quick)await loc('.teeth-field[data-playing=true]').waitFor({state:'attached'})
         if(movie&&!quick){
           await page.waitForTimeout(id==='cavity'?4950:id==='endo'?4400:820)
@@ -183,7 +196,20 @@ async function checkCase(name){
         const after=await inspect(page)
         check(id+' demonstrate',after.scene===id&&after.value===1,after.value)
         layout(after,id+' done')
+        if(id==='canals'&&width>=375&&height>=390){
+          const pinned=after.pins.map(p=>p[0]).sort()
+          check('marks the three distinct canals',pinned.join(',')==='d,mb,ml',pinned)
+        }
         if(movie||id==='endo'||id==='contact')await shoot(id+'-done')
+        if(id==='endo'){
+          await click('.wk-title .wk-action')
+          await loc('.teeth-field[data-through=true]').waitFor({state:'attached'})
+          await page.waitForTimeout(quick?210:1130)
+          const filled=await inspect(page)
+          layout(filled,'filled canals')
+          if(width>=375&&height>=390)check('all three fillings',filled.pins.filter(p=>['mb','ml','d'].includes(p[0])).length===3,filled.pins)
+          await shoot('third-canal')
+        }
       }
       if(i<shots.length-1)await click('.wk-next')
     }
@@ -194,7 +220,14 @@ async function checkCase(name){
       check('running sounds',advanced.sound.length>7&&advanced.sound.every(([state])=>state==='running'),advanced.sound.slice(-8))
       await click(sound)
     }
-    await click('.wk-title .wk-action')
+    // Making worlds restart naturally. A later public release may point to another world.
+    if(await loc('.wk-next').getAttribute('data-leave')!=='true'){
+      await click('.wk-next')
+    }else{
+      await click('.wk-title .wk-action')
+      await loc('.teeth-field[data-scene=fissure]').waitFor({state:'attached'})
+      await click('.wk-steps-back')
+    }
     await loc('.teeth-field[data-scene=whole]').waitFor({state:'attached'})
     await page.waitForTimeout(140)
     check('mute after reset',(await inspect(page)).sound.length===advanced.sound.length,null)
@@ -229,7 +262,7 @@ async function checkCase(name){
     check('remove pins',!(await pin.isVisible()),null)
     await click('.wk-tools button:first-child')
     await click('.wk-title .wk-action')
-    await page.waitForTimeout(220)
+    await loc('.teeth-field[data-stat="0.000"]').waitFor({state:'attached'})
     check('close section',(await inspect(page)).value===0,null)
     await click('.wk-title .wk-action')
     await slide(.51)
@@ -237,6 +270,27 @@ async function checkCase(name){
     check('slide half',hand.value>.35&&hand.value<.67,hand.value)
     await click('.wk-tools button:nth-last-child(2)')
     check('restore step',(await inspect(page)).value===1,null)
+    if(!mobile){
+      const canvas=loc('canvas.teeth-canvas')
+      const pulse=async()=>{const p=(await inspect(page)).pins.find(a=>a[0]==='pulp');return p?.[2]?.slice(0,2)}
+      await page.waitForTimeout(quick?220:1030)
+      const before=await pulse()
+      await canvas.press('a')
+      await canvas.press('=')
+      await canvas.press('=')
+      await page.waitForTimeout(230)
+      const enlarged=await pulse()
+      check('keyboard orbit and zoom',before&&enlarged&&Math.hypot(before[0]-enlarged[0],before[1]-enlarged[1])>7,[before,enlarged])
+      await canvas.press('Home')
+      await page.waitForTimeout(quick?145:770)
+      const reset=await pulse()
+      check('home resets the camera',reset&&before&&Math.hypot(reset[0]-before[0],reset[1]-before[1])<16,[reset,before])
+      await canvas.press('ArrowRight')
+      await loc('.teeth-field[data-scene=pulp]').waitFor({state:'attached'})
+      await canvas.press('ArrowLeft')
+      await loc('.teeth-field[data-scene=slice]').waitFor({state:'attached'})
+      check('left and right navigate steps',(await inspect(page)).scene==='slice',null)
+    }
     await click('.wk-tools button:last-child')
     await loc('.wk-explain').waitFor()
     const sources=await page.locator('.teeth-citations a').allTextContents()

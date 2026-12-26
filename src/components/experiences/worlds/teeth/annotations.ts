@@ -5,12 +5,13 @@ import { MOLAR, ROOF, sectionZ, type Part, type Visit } from './model'
 type Bounds = { left:number; top:number; right:number; bottom:number }
 type Marker = { element:HTMLElement; id:Part; width:number; lead:number }
 const hits = (a:Bounds,b:Bounds) => a.right+5>b.left && b.right+5>a.left && a.bottom+4>b.top && b.bottom+4>a.top
-const preferLeft:Part[]=['fissure','dentin','cementum','nerve','canal','ligament','spot','lesion','porcelain','fixture','incisor']
+const preferLeft:Part[]=['fissure','dentin','cementum','nerve','canal','ml','mb','ligament','spot','lesion','porcelain','fixture','incisor']
 
 /** The dots follow the actual section. Reserve the real, translated width of
  * each World Kit label, and never route one through the tools or a neighbour. */
-export function annotations(stage:HTMLElement, camera:PerspectiveCamera, anchor:(id:Part)=>Vector3|undefined) {
+export function annotations(stage:HTMLElement, camera:PerspectiveCamera, anchor:(id:Part, alternative?:number)=>Vector3|undefined) {
   let markers:Marker[]=[], reserved:Bounds[]=[], gauge:HTMLElement|null=null
+  let gaugeHalf=39, gaugeTall=13
   const update=()=>{
     const rect=stage.getBoundingClientRect()
     const controls=stage.querySelectorAll<HTMLElement>('.wk-tools,.wk-title,.wk-transport,.wk-steps,.wk-hint')
@@ -19,6 +20,12 @@ export function annotations(stage:HTMLElement, camera:PerspectiveCamera, anchor:
       return {left:r.left-rect.left,top:r.top-rect.top,right:r.right-rect.left,bottom:r.bottom-rect.top}
     }).filter(b=>b.right>b.left)
     gauge=stage.querySelector<HTMLElement>('.teeth-gauge')
+    if(gauge){
+      gauge.hidden=false
+      const metric=gauge.querySelector('span')!
+      gaugeHalf=Math.ceil(metric.offsetWidth/2)
+      gaugeTall=Math.ceil(metric.offsetHeight/2)
+    }
     const pins=stage.querySelectorAll<HTMLElement>('[data-tooth-pin]')
     for(const el of pins)el.hidden=false
     markers=Array.from(pins,element=>{
@@ -40,7 +47,7 @@ export function annotations(stage:HTMLElement, camera:PerspectiveCamera, anchor:
       const tip=(y:number)=>screen(new Vector3(-.46,y,sectionZ(-.46,y,cut)))
       const a=tip(MOLAR.fossa),b=tip(ROOF)
       const line=Math.hypot(b.x-a.x,b.y-a.y), x=(b.x+a.x)/2,y=(b.y+a.y)/2
-      const bounds={left:x-39,right:x+39,top:y-13,bottom:y+13}
+      const bounds={left:x-gaugeHalf,right:x+gaugeHalf,top:y-gaugeTall,bottom:y+gaugeTall}
       gauge.hidden=!settled||turned||cut<.978||line<48||b.y<=a.y||!clear(bounds)||!a.visible||!b.visible||a.y<22||b.y>height-24
       if(!gauge.hidden){
         used.push(bounds)
@@ -51,26 +58,34 @@ export function annotations(stage:HTMLElement, camera:PerspectiveCamera, anchor:
       }
     }
     for(const {element,id,width:w,lead} of markers){
-      const point=anchor(id)
-      if(!point||!settled){element.hidden=true;continue}
-      const behind=turned && ((cut>.55&&visit.shot!=='canals')||visit.shot==='contact'||visit.shot==='arches')
-      const {x,y,visible}=screen(point)
-      const dot={left:x-12,right:x+12,top:y-15,bottom:y+15}
-      if(behind||!visible||!clear(dot)||y<Math.max(27,l.py-l.safeHeight*.55)||y>l.py+l.safeHeight*.55){
-        element.hidden=true
-        continue
+      const behind=turned && ((cut>.35&&!visit.through&&(visit.shot!=='canals'||visit.value<.5))||visit.shot==='contact'||visit.shot==='arches')
+      if(behind||!settled){element.hidden=true;continue}
+      // Labels on one canal can otherwise hide a neighbouring canal when the
+      // projection is foreshortened. Try a second point on the same anatomy.
+      const attempts=(id==='mb'||id==='ml'||id==='d')?6:visit.shot==='slice'&&id==='dentin'?3:visit.shot==='slice'&&id==='enamel'?2:1
+      let placed=false
+      for(let attempt=0;attempt<attempts;attempt++){
+        const point=anchor(id,attempt)
+        if(!point)break
+        const {x,y,visible}=screen(point)
+        const dot={left:x-9,right:x+9,top:y-9,bottom:y+9}
+        if(!visible||!clear(dot)||y<Math.max(27,l.py-l.safeHeight*.55)||y>l.py+l.safeHeight*.55)continue
+        const side=Math.abs(x-l.px)<width*.057?preferLeft.includes(id):x<l.px
+        const candidates=[side,!side].map(left=>({
+          left,bounds:{top:y-15,bottom:y+15,left:left?x-w-lead:x+lead,right:left?x-lead:x+w+lead}
+        }))
+        const choice=candidates.find(c=>clear(c.bounds)&&clear({
+          top:y-2,bottom:y+2,left:c.left?x-lead:x,right:c.left?x:x+lead
+        }))
+        if(!choice)continue
+        used.push(choice.bounds,dot,{top:y-2,bottom:y+2,left:choice.left?x-lead:x,right:choice.left?x:x+lead})
+        const left=String(choice.left)
+        if(element.dataset.left!==left)element.dataset.left=left
+        element.style.transform='translate3d('+x+'px,'+y+'px,0)'
+        placed=true
+        break
       }
-      const side=Math.abs(x-l.px)<width*.057?preferLeft.includes(id):x<l.px
-      const candidates=[side,!side].map(left=>({
-        left,bounds:{...dot,left:left?x-w-lead:dot.left,right:left?dot.right:x+w+lead}
-      }))
-      const choice=candidates.find(c=>clear(c.bounds))
-      element.hidden=!choice
-      if(!choice)continue
-      used.push(choice.bounds)
-      const left=String(choice.left)
-      if(element.dataset.left!==left)element.dataset.left=left
-      element.style.transform='translate3d('+x+'px,'+y+'px,0)'
+      element.hidden=!placed
     }
   }
   return {update,draw}

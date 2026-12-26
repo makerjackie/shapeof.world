@@ -71,6 +71,26 @@ describe('the section and the shell come from one anatomical field',()=>{
         update({...arrive('endo'),value:1})
         expect(sample(canalAt('d',-6.16).x,-6.16)).toBe('seal')
       }
+      camera.position.set(-39,12,26)
+      camera.lookAt(0,-2,0)
+      camera.updateMatrixWorld()
+      for(const v of [{...arrive('canals'),value:1},{...arrive('endo'),value:1,through:true}]){
+        update(v)
+        for (const part of CANALS) {
+          const dot=exhibit.anchor(part)!.project(camera)
+          expect(exhibit.pick(camera,dot.x,dot.y)).toBe(part)
+        }
+      }
+      update(arrive('slice'))
+      for(const id of ['enamel','dentin'] as const){
+        for(let level=0;level<(id==='enamel'?2:3);level++){
+          const a=exhibit.anchor(id,level)!
+          const t=distanceAt(field,a.x,a.y,a.z,1)
+          expect(distanceAt(field,a.x,a.y,a.z)).toBeLessThan(0)
+          expect(t<0?'dentin':'enamel',id+' '+level).toBe(id)
+          expect(distanceAt(field,a.x,a.y,a.z,2)).toBeGreaterThan(0)
+        }
+      }
     }finally{exhibit.dispose()}
   },10000)
 

@@ -18,7 +18,7 @@
 - **脱矿与再矿化。** [美国国立牙科和颅颌面研究所（NIDCR）](https://www.nidcr.nih.gov/health-info/tooth-decay/more-info/tooth-decay-process)说明产酸、矿物流失、唾液和氟化物的作用。从同一块表面完整的早期白斑出发，金色点向外表示流失，青色点向内表示回补。方向为示意，不计粒子数量。白斑有多种成因。
 - **龋坏的深浅。** 洞口、缺损和褐色影响区分别绘制，参考[窝沟龋光学成像研究](https://pmc.ncbi.nlm.nih.gov/articles/PMC5367963/)。一条可能的演变路径依次经过完整、白斑、成洞、牙本质受累、靠近牙髓。真实龋损的形状、是否成洞和进展速度各异。滑杆无日历单位，向回拖只重放过去的阶段。再矿化无法补回已缺失的外形。
 - **补牙。** [NIDCR 充填说明](https://www.nidcr.nih.gov/health-info/dental-fillings)。处理后的局部窝洞与蓝色填料外形相配，牙髓和牙根保留。把填料整体取出只为说明占据范围。
-- **根管治疗。** [美国牙髓病学会（AAE）](https://www.aae.org/patients/root-canal-treatment/what-is-a-root-canal/)说明清除病变牙髓、清洁消毒、充填封闭与后续修复。演示从已建立入口的牙开始，橙色标识根管充填，蓝色标识上方修复。进度比例服务于讲解，清理和材料出现的动效不表示器械操作顺序。
+- **根管治疗。** [美国牙髓病学会（AAE）](https://www.aae.org/patients/root-canal-treatment/what-is-a-root-canal/)说明清除病变牙髓、清洁消毒、充填封闭与后续修复。演示从已建立入口的牙开始，橙色标识三条根管的充填，蓝色标识上方修复。曲面剖切只显示其中两条，按「找第三条根管」可转到侧面透视核对。进度比例服务于讲解，清理和材料出现的动效不表示器械操作顺序。
 - **修复冠。** [美国牙医协会（ADA）](https://www.mouthhealthy.org/all-topics-a-z/crowns)。带内腔的冠套在修整后的天然牙体上。根管治疗之后也可能需要冠修复。
 - **种植修复。** [美国食品药品监督管理局（FDA）](https://www.fda.gov/medical-devices/dental-devices/dental-implants-what-you-should-know)。从缺牙情景开始，将种植体、基台和人工冠分开。螺纹、旋转角度、连接结构和材质为通用示意，省略外科操作、骨结合与愈合。留有天然牙根的场景独立展示。
 
@@ -41,7 +41,12 @@
 | 白斑回补 | `?s=shot:mineral,v:0.7,protect:1` |
 | 釉质下方的病变 | `?s=shot:cavity,v:0.76` |
 | 根管充填和上方修复 | `?s=shot:endo,v:1` |
+| 从侧面核对三条充填根管 | `?s=shot:endo,v:1,through:1,done:1` |
 | 分开的种植组件 | `?s=shot:implant,v:0` |
 | 咬合对位 | `?s=shot:contact,v:1` |
+
+- 鼠标拖动旋转，滚轮或双指缩放。键盘聚焦模型后用 W、A、S、D 旋转，加减号缩放，Home 复位。左右方向键切换步骤。填料、人工冠、种植组件和对应标记都能上下拖动。
+- 点击「下一步」按顺序进入 14 个视角。需要动手时，第一次点击先演示。也可以直接拖滑杆，或点部位打开说明卡。点最后的「重看这条沟」能回到最初的窝沟。
+- 运行 `node src/components/experiences/worlds/teeth/verify-browser.mjs <本地预览地址> <截图目录>`，用 Playwright 检查中英文桌面和手机横竖屏。可指定第三个参数筛选场景，例如 `desktop-zh,portrait-en,compact-en`。环境变量 `REDUCED=1` 测减少动态效果，`RECORD=1` 完整播放并保存更多过程帧，`BROWSER=webkit` 选择本地已安装的 Playwright WebKit。脚本使用独立浏览器环境，不发送分享。
 
 运行 `pnpm world:check --id teeth` 可检查类型、自动测试、目录、双语和封面。封面取自实时剖面，运行 `pnpm posters teeth --query 's=shot:slice,v:1' --wait 3500` 可重新生成。

@@ -74,15 +74,17 @@ export function minerals(u:TissueUniforms) {
         opacity=sin(t*3.14159)*intensity;
         vec4 pos=modelViewMatrix*vec4(p,1.);
         gl_Position=projectionMatrix*pos;
-        gl_PointSize=clamp((.066+seed.z*.11)*pixels/-pos.z,1.,32.);
+        gl_PointSize=clamp((.15+seed.z*.155)*pixels/-pos.z,1.5,32.);
       }`,
     fragmentShader:`
       uniform float direction;
       varying float opacity;
       void main(){
         float r=length(gl_PointCoord-vec2(.5));
-        vec3 color=direction>0.?vec3(1.,.68,.3):vec3(.34,1.,.89);
-        float alpha=.47*(1.-smoothstep(.02,.49,r))+.51*(1.-smoothstep(.07,.16,r));
+        vec3 color=direction>0.?vec3(1.,.63,.105):vec3(.055,.92,.79);
+        vec3 edge=direction>0.?vec3(.34,.15,.034):vec3(.013,.29,.31);
+        float alpha=.41*(1.-smoothstep(.02,.49,r))+.68*(1.-smoothstep(.11,.27,r));
+        color=mix(color,edge,.73*smoothstep(.115,.206,r));
         gl_FragColor=vec4(mix(color,vec3(1.),.5*(1.-smoothstep(.0,.18,r))),opacity*alpha);
       }`,
   })

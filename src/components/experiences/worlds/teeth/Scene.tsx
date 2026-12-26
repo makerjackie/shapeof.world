@@ -4,7 +4,7 @@ import { useShareCapture } from '~/components/experiences/useShareableState'
 import { Action } from '~/components/experiences/world-kit'
 import { useExperienceI18n } from '~/i18n/experience'
 import { isWorldPaused } from '~/lib/world-playback'
-import { aim, blend, ease, frame, layout, position, travelTime, type Frame } from './camera'
+import { aim, blend, clearShell, ease, frame, layout, position, travelTime, type Frame } from './camera'
 import { annotations } from './annotations'
 import { createExhibit } from './exhibit'
 import { makeVolume } from './anatomy'
@@ -26,10 +26,11 @@ function start(canvas:HTMLCanvasElement,data:Uint8Array,get:()=>Props) {
   let macro=aperture[get().visit.shot]??0, allowBlur=true
   const screen=()=>layout(stage,get().visit.shot==='whole')
   let l=screen(), fit=l, ratio=0, limit=2, age=0, last=0, raf=0, measure=0
+  let suspended=false
   let visible=true,dirty=true,needsLayout=true, travel=1, duration=0, from:Frame|null=null
   let visit=get().visit, reset=get().reset, step=visit.shot, previous=toothState(visit)
   let hand={...get().initial}, free=hand.yaw!==0||hand.pitch!==0||hand.zoom!==1
-  let current=frame(aim(visit,0,free||get().reduced),l,hand)
+  let current=frame(aim(visit,0,free||get().reduced,free?1:previous.cut),l,hand)
   let cut=previous.cut, ghost=previous.xray, reveal=Number(previous.arch), seat=Number(previous.support&&!previous.implant)
   let cutStart=cut, ghostStart=ghost, revealStart=reveal, seatStart=seat
   let hovered:Part|null=null
@@ -46,13 +47,14 @@ function start(canvas:HTMLCanvasElement,data:Uint8Array,get:()=>Props) {
     needsLayout=false;dirty=true
   }
   function render() {
-    position(camera,current,l)
+    const view=free?clearShell(current,data,cut):current
+    position(camera,view,l)
     exhibit.bg.target.value.set(current.px/l.width,1-current.py/l.height)
     exhibit.bg.aspect.value=l.width/l.height
     exhibit.update(visit,age,cut,ghost,reveal,seat,hovered,canvas.height)
     // Pull focus towards the visible upper crown during the final approach.
     const bias=step==='contact'?2.63:step==='filling'?.8:0
-    lens.render(exhibit.scene,camera,current.radius-bias,macro)
+    lens.render(exhibit.scene,camera,view.radius-bias,macro)
     pins.draw(l,visit,travel>.75||!from,cut)
     dirty=false
     if(!canvas.hasAttribute('data-ready'))canvas.dataset.ready='true'
@@ -60,7 +62,9 @@ function start(canvas:HTMLCanvasElement,data:Uint8Array,get:()=>Props) {
   function draw(dt:number) {
     const props=get()
     if(props.paused||isWorldPaused())return
-    const jump=step!==props.visit.shot||reset!==props.reset
+    const revealing=visit.through!==props.visit.through
+    const jump=step!==props.visit.shot||reset!==props.reset||revealing
+    if(revealing)props.onHand(NEUTRAL)
     if(visit!==props.visit||jump)dirty=true
     if(jump || visit.part!==props.visit.part || visit.section!==props.visit.section)needsLayout=true
     visit=props.visit
@@ -84,7 +88,8 @@ function start(canvas:HTMLCanvasElement,data:Uint8Array,get:()=>Props) {
     // Drop the photographic effect before reducing interaction quality.
     const desired=allowBlur&&!free?(aperture[step]??0):0
     macro=mix(macro,desired,props.reduced?1:1-Math.exp(-dt*7))
-    const target=frame(aim(visit,age,free||props.reduced),l,hand)
+    const amount=free?1:from||props.reduced?next.cut:cut
+    const target=frame(aim(visit,age,free||props.reduced,amount),l,hand)
     if(from&&travel<1){
       current=blend(from,target,travel)
       const p=ease(ramp(.04,.96,travel))
@@ -105,7 +110,7 @@ function start(canvas:HTMLCanvasElement,data:Uint8Array,get:()=>Props) {
     render()
   }
   function loop(now:number){
-    if(!visible||document.hidden){last=0;return}
+    if(!visible||document.hidden||suspended){last=0;return}
     const dt=last?Math.min(.06,(now-last)*.001):1/60
     last=now
     if(dt>0&&!get().paused&&!get().reduced&&!isWorldPaused()) {
@@ -124,7 +129,7 @@ function start(canvas:HTMLCanvasElement,data:Uint8Array,get:()=>Props) {
   const sync=()=>{
     cancelAnimationFrame(raf)
     last=0;dirty=true
-    if(visible&&!document.hidden)raf=requestAnimationFrame(loop)
+    if(visible&&!document.hidden&&!suspended)raf=requestAnimationFrame(loop)
   }
   const monitor=new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;sync()})
   monitor.observe(canvas)
@@ -148,19 +153,60 @@ function start(canvas:HTMLCanvasElement,data:Uint8Array,get:()=>Props) {
     return exhibit.pick(camera,(clientX-r.left)*2/r.width-1,1-(clientY-r.top)*2/r.height)
   }
   const engage=()=>{
+    get().onHold()
     if(!free) {
-      const base=aim(visit,age,true)
+      const base=aim(visit,age,true,1)
       // Preserve the orbit at the end of this flight. Cancelling its pan
       // and dolly would teleport straight from the fissure to the full arch.
-      const pose=from?aim(visit,age,get().reduced):current
+      const pose=from?aim(visit,age,get().reduced,cut):current
       hand.yaw=Math.atan2(Math.sin(pose.yaw-base.yaw),Math.cos(pose.yaw-base.yaw))
       hand.pitch=pose.pitch-base.pitch
       free=true
     }
     dirty=true
   }
+  const isHandle=(id:Part|null)=>(step==='filling'&&id==='resin')||(step==='cap'&&id==='porcelain')||
+    (step==='implant'&&['porcelain','abutment','fixture'].includes(id??''))||step==='arches'||step==='contact'
+  const displacement=(dy:number)=>clamp(startValue+dy/Math.min(239,l.safeHeight*.43))
+  // A label can cover the whole of a small filling on touch screens. Treat a
+  // drag on the label just like a drag on the object, but preserve taps and
+  // keyboard activation on the World Kit button.
+  let pinDrag:{id:number;x:number;y:number;button:HTMLElement;sliding:boolean}|null=null
+  let cancelClick:HTMLElement|null=null
+  const pinDown=(e:PointerEvent)=>{
+    cancelClick=null
+    if(e.button!==0||points.size||pinDrag||get().paused)return
+    const button=(e.target as Element).closest<HTMLElement>('.teeth-anchor button')
+    const key=button?.closest<HTMLElement>('[data-tooth-pin]')?.dataset.toothPin as Part|undefined
+    if(!button||!key||!isHandle(key))return
+    button.setPointerCapture(e.pointerId)
+    pinDrag={id:e.pointerId,x:e.clientX,y:e.clientY,button,sliding:false}
+    startValue=get().visit.value
+  }
+  const pinMove=(e:PointerEvent)=>{
+    if(!pinDrag||pinDrag.id!==e.pointerId)return
+    const dy=e.clientY-pinDrag.y
+    if (!pinDrag.sliding){
+      if(Math.abs(dy)<5||Math.abs(e.clientX-pinDrag.x)>Math.abs(dy))return
+      pinDrag.sliding=true
+      get().onHold()
+    }
+    get().onSlide(displacement(dy))
+  }
+  const pinUp=(e:PointerEvent)=>{
+    if(pinDrag?.id!==e.pointerId)return
+    cancelClick=pinDrag.sliding?pinDrag.button:null
+    pinDrag=null
+  }
+  const blockDraggedPin=(e:MouseEvent)=>{
+    if(e.detail>0 && cancelClick?.contains(e.target as Node)){
+      e.stopPropagation()
+      e.preventDefault()
+    }
+    cancelClick=null
+  }
   function down(e:PointerEvent){
-    if(e.button!==0 || get().paused)return
+    if(e.button!==0 || get().paused || pinDrag)return
     canvas.setPointerCapture(e.pointerId)
     points.set(e.pointerId,{x:e.clientX,y:e.clientY})
     if(points.size===1){
@@ -178,10 +224,7 @@ function start(canvas:HTMLCanvasElement,data:Uint8Array,get:()=>Props) {
     if(!moved){
       if(Math.hypot(sx,sy)<4)return
       moved=true
-      const handle=(step==='filling'&&part==='resin')||(step==='cap'&&part==='porcelain')||
-        (step==='implant'&&['porcelain','abutment','fixture'].includes(part??''))||step==='arches'||step==='contact'
-      slide=handle&&Math.abs(sy)>Math.abs(sx)
-      if(slide)get().onHold()
+      slide=isHandle(part)&&Math.abs(sy)>Math.abs(sx)
       engage()
     }
     points.set(e.pointerId,{x:e.clientX,y:e.clientY})
@@ -189,14 +232,10 @@ function start(canvas:HTMLCanvasElement,data:Uint8Array,get:()=>Props) {
     if(points.size>1){
       if(span>1)zoomTo(baseZoom*pinch()/span)
     }else if(slide){
-      get().onSlide(clamp(startValue+sy/Math.min(239,l.safeHeight*.43)))
+      get().onSlide(displacement(sy))
     }else{
       const scale=3.84/Math.max(290,Math.min(l.width,l.height))
-      if(from){from.yaw-=dx*scale;from.pitch=clamp(from.pitch+dy*scale,-1.47,1.47)}
-      hand.yaw-=dx*scale
-      hand.yaw=Math.atan2(Math.sin(hand.yaw),Math.cos(hand.yaw))
-      const base=aim(visit,age,true).pitch
-      hand.pitch=clamp(hand.pitch+dy*scale,-1.47-base,1.47-base)
+      orbit(-dx*scale,dy*scale)
     }
     canvas.style.cursor=slide?'ns-resize':'grabbing'
   }
@@ -208,12 +247,43 @@ function start(canvas:HTMLCanvasElement,data:Uint8Array,get:()=>Props) {
     if(moved)get().onHand({...hand})
     part=null
   }
+  function orbit(yaw:number,pitch:number){
+    if(from){
+      from.yaw+=yaw
+      from.pitch=clamp(from.pitch+pitch,-1.47,1.47)
+    }
+    const angle=hand.yaw+yaw
+    hand.yaw=Math.atan2(Math.sin(angle),Math.cos(angle))
+    const base=aim(visit,age,true,1).pitch
+    hand.pitch=clamp(hand.pitch+pitch,-1.47-base,1.47-base)
+  }
   function zoomTo(value:number){
     const next=clamp(value,.55,3.6)
     if (from) from.radius*=hand.zoom/next
     hand.zoom=next
   }
+  // Leave left/right, space and the range inputs to the shared controls.
+  function keyboard(e:KeyboardEvent){
+    if(e.ctrlKey||e.metaKey||e.altKey||e.isComposing||get().paused||isWorldPaused())return
+    const key=e.key.toLowerCase()
+    if(!['a','d','w','s','=','+','-','home'].includes(key))return
+    e.preventDefault()
+    engage()
+    const amount=e.shiftKey?.045:.163
+    if(key==='home'){
+      hand={...NEUTRAL}
+      free=false
+      from=current
+      travel=0
+      duration=.56
+      cutStart=cut;ghostStart=ghost;seatStart=seat;revealStart=reveal
+    }else if(key==='+'||key==='='||key==='-'){
+      zoomTo(hand.zoom*(key==='-'?1/1.15:1.15))
+    }else orbit(key==='a'?-amount:key==='d'?amount:0,key==='w'?amount:key==='s'?-amount:0)
+    get().onHand({...hand})
+  }
   function wheel(e:WheelEvent){
+    if(get().paused||isWorldPaused())return
     e.preventDefault()
     engage()
     zoomTo(hand.zoom*Math.exp(-clamp(e.deltaY*(e.deltaMode===1?14:1),-140,140)*.00175))
@@ -225,6 +295,12 @@ function start(canvas:HTMLCanvasElement,data:Uint8Array,get:()=>Props) {
     dirty=true
   }
   function leave(){hovered=null;dirty=true}
+  stage.addEventListener('pointerdown',pinDown)
+  stage.addEventListener('pointermove',pinMove)
+  stage.addEventListener('pointerup',pinUp)
+  stage.addEventListener('pointercancel',pinUp)
+  stage.addEventListener('lostpointercapture',pinUp)
+  stage.addEventListener('click',blockDraggedPin,true)
   stage.addEventListener('pointerover',focus)
   stage.addEventListener('focusin',focus)
   stage.addEventListener('focusout',leave)
@@ -233,16 +309,27 @@ function start(canvas:HTMLCanvasElement,data:Uint8Array,get:()=>Props) {
   canvas.addEventListener('pointerup',up)
   canvas.addEventListener('pointercancel',up)
   canvas.addEventListener('lostpointercapture',up)
+  canvas.addEventListener('keydown',keyboard)
   canvas.addEventListener('wheel',wheel,{passive:false})
   resize()
   render()
   sync()
   return {
-    capture() {render();return canvas.toDataURL('image/jpeg',.92)},
+    hold(lost:boolean) {
+      suspended=lost
+      sync()
+    },
+    capture() {if(suspended)return null;render();return canvas.toDataURL('image/jpeg',.92)},
     dispose(){
       cancelAnimationFrame(raf)
       observer.disconnect();ui.disconnect();monitor.disconnect()
       document.removeEventListener('visibilitychange',sync)
+      stage.removeEventListener('pointerdown',pinDown)
+      stage.removeEventListener('pointermove',pinMove)
+      stage.removeEventListener('pointerup',pinUp)
+      stage.removeEventListener('pointercancel',pinUp)
+      stage.removeEventListener('lostpointercapture',pinUp)
+      stage.removeEventListener('click',blockDraggedPin,true)
       stage.removeEventListener('pointerover',focus)
       stage.removeEventListener('focusin',focus)
       stage.removeEventListener('focusout',leave)
@@ -251,6 +338,7 @@ function start(canvas:HTMLCanvasElement,data:Uint8Array,get:()=>Props) {
       canvas.removeEventListener('pointerup',up)
       canvas.removeEventListener('pointercancel',up)
       canvas.removeEventListener('lostpointercapture',up)
+      canvas.removeEventListener('keydown',keyboard)
       canvas.removeEventListener('wheel',wheel)
       lens.dispose()
       exhibit.dispose()
@@ -263,6 +351,7 @@ function start(canvas:HTMLCanvasElement,data:Uint8Array,get:()=>Props) {
 export function Scene(props:Props) {
   const tx=useExperienceI18n()
   const ref=useRef<HTMLCanvasElement>(null), latest=useRef(props)
+  const anatomy=useRef<Uint8Array|null>(null)
   latest.current=props
   const [failed,setFailed]=useState(false), [serial,retry]=useState(0)
   const render=useRef<ReturnType<typeof start>|null>(null)
@@ -271,28 +360,46 @@ export function Scene(props:Props) {
     const canvas=ref.current!
     let stopped=false, worker:Worker|undefined, timer=0
     const build=(data:Uint8Array)=>{
-      if(stopped)return
+      if(stopped || render.current)return
       worker?.terminate()
+      anatomy.current=data
       try {render.current=start(canvas,data,()=>latest.current)}
       catch(error){console.error(error);setFailed(true)}
     }
     const fallback=()=>{worker?.terminate();timer=window.setTimeout(()=>{if(!stopped)build(makeVolume())},0)}
-    try {
+    // A lost graphics context does not invalidate the CPU volume. Keep its
+    // single buffer alive for a manual retry and for native driver recovery.
+    const cached=anatomy.current
+    if(cached)timer=window.setTimeout(()=>build(cached),0)
+    else try {
       worker=new Worker(new URL('./anatomy.worker.ts',import.meta.url),{type:'module'})
       worker.onmessage=(e:MessageEvent<Uint8Array>)=>build(e.data)
       worker.onerror=fallback
       worker.postMessage(null)
     }catch{fallback()}
-    const lost=(e:Event)=>{e.preventDefault();setFailed(true)}
+    const lost=(e:Event)=>{
+      e.preventDefault()
+      latest.current.onHold()
+      render.current?.hold(true)
+      delete canvas.dataset.ready
+      setFailed(true)
+    }
+    const restored=()=>{
+      if(!render.current||stopped)return
+      render.current.hold(false)
+      setFailed(false)
+    }
+    canvas.addEventListener('webglcontextrestored',restored)
     canvas.addEventListener('webglcontextlost',lost)
     return ()=>{
       stopped=true;worker?.terminate();window.clearTimeout(timer)
       canvas.removeEventListener('webglcontextlost',lost)
+      canvas.removeEventListener('webglcontextrestored',restored)
       render.current?.dispose();render.current=null
     }
   },[serial])
   return <>
-    <canvas ref={ref} key={serial} className="teeth-canvas" aria-label={tx('牙齿三维模型，可拖动旋转，点击组织查看说明')} />
+    <canvas ref={ref} key={serial} className="teeth-canvas" tabIndex={0} aria-keyshortcuts="W A S D + - Home" aria-label={tx('牙齿三维模型。拖动或用 W A S D 旋转，加减键缩放，Home 复位。点击组织查看说明。')} />
     {failed&&<div className="teeth-error" role="alert">
       <p>{tx('当前无法启动三维画面。可先阅读模型说明。')}</p>
       <Action outline onClick={()=>{setFailed(false);retry(n=>n+1)}}>{tx('重试加载')}</Action>

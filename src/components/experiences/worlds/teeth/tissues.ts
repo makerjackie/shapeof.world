@@ -8,20 +8,21 @@ export function tissueUniforms(data: Uint8Array) {
     volume: { value: volumeTexture(data) }, grain: { value: patinaTexture() },
     origin: { value: new T.Vector3(X0 - DX * .5, Y0 - DX * .5, Z0 - DX * .5) },
     span: { value: new T.Vector3(NX * DX, NY * DX, NZ * DX) },
+    uPath: { value: 0 }, uElapsed: { value: 0 },
     uCut: { value: 0 }, uGhost: { value: 0 }, uPhase: { value: 0 },
     uDamage: { value: 0 }, uLesion: { value: new T.Vector4() }, uAccess: { value: 0 },
-    uClean: { value: 0 }, uSeal: { value: 0 }, uCore: { value: 0 },
+    uCore: { value: 0 },
     uEdges: { value: new T.Vector3(2.83, -14.2, FLOOR) }, uTrim: { value: 0 }, uHover: { value: 0 },
-    uBone: { value: 0 }, uImplant: { value: 0 }, uCrown: { value: 0 }, uBite: { value: 0 },
+    uBone: { value: 0 }, uBite: { value: 0 },
   }
 }
 export type TissueUniforms = ReturnType<typeof tissueUniforms>
 
 const common = `
-  uniform float uCut, uGhost, uPhase, uDamage, uAccess, uClean, uSeal, uTrim, uHover, uBone, uImplant, uCrown, uBite;
+  uniform float uCut, uGhost, uPhase, uDamage, uAccess, uTrim, uHover, uBone, uBite;
   uniform vec4 uLesion;
   uniform vec3 uEdges;
-  uniform float uCore;
+  uniform float uCore, uPath, uElapsed;
   const float chamberFloor = ${FLOOR.toFixed(3)};
   uniform highp sampler3D volume;
   uniform sampler2D grain;
@@ -121,7 +122,7 @@ const lesion = `
   }
   bool inPit(vec3 p) {
     float d = 5.38-p.y, depth=depthLimit();
-    if (uAccess<.5 && uDamage<=.33) return false;
+    if (uAccess<.5 && uDamage<.33) return false;
     if(d>=depth)return false;
     vec2 uv=pitCoords(p);
     return length(uv)<radiusAt(atan(uv.x,uv.y+.000001),d,depth);
@@ -134,11 +135,17 @@ const lesion = `
     float halo = uLesion.w*(.49+.58*smoothstep(.27,1.16,d));
     float variation = sin(uv.x*2.82-d*2.24)*.068 + sin(uv.y*5.6+uv.x*4.7+d*3.9)*.048;
     // Local changes follow the enamel–dentin boundary and then fan inward.
-    float radial=r/max(.06,halo);
+    // At the surface, a chalky rim extends beyond the small breach.
+    // Avoid a round stamp by letting opacity follow the local fissures.
+    float superficial = exp(-.76*max(0.,d))*uLesion.x;
+    float along = 1.+.25*sin(uv.x*11.+uv.y*4.3)+.12*cos(uv.y*18.-uv.x*6.);
+    float radial=r/max(.06,halo+.203*superficial*along);
     float front=length(vec2(radial,max(0.,d)/uLesion.z)) + variation + .08*uv.x;
     float micro = dot(grains,vec3(.077,.055,.041))+.016*sin(p.x*42.+p.y*16.3)+.069*speckle(p,.026).y;
     float loss = (1.-smoothstep(.81,1.115,front+micro))*uLesion.x;
-    vec3 chalk = vec3(.975,.984,.98)+.047*grains.r;
+    float flecks=speckle(p,.69).x;
+    vec3 chalk=vec3(.97,.976,.96)+.036*grains.r+.054*flecks;
+    chalk-=vec3(.12,.087,.057)*smoothstep(.47,1.1,front+micro)*(.68+.44*flecks);
     vec3 umber = mix(vec3(.327,.156,.063),vec3(.697,.418,.21),sat(.85*front+.4*grains.x));
     color = mix(color,vec3(.84,.59,.28),smoothstep(.28,.61,uDamage)*.61*(1.-smoothstep(.96,1.27,front+micro)));
     return mix(color,mix(chalk,umber,smoothstep(.27,.52,uDamage)),loss*.98);
@@ -186,6 +193,21 @@ const skin = `
     vec3 color = lightbox(n,v,pigment,polish,ao);
     #ifndef CERAMIC
       color = damage(p,color,grain0);
+      // Follow one continuous branch of the fissure. A travelling glint
+      // moves from the cheek to the pit and takes the reverse path in the bite.
+      if(abs(uPath)>.001 && p.y>4.46 && p.z>-.26 && abs(p.x+.5)<.8){
+        float x=mix(-.46,-.36,sat((p.z-.1)/1.31));
+        x=mix(x,-.63,sat((p.z-1.41)/.74));
+        x=mix(x,-.52,sat((p.z-2.15)/2.8));
+        x-=.035*sin(8.4*p.z+x)+.014*sin(17.*p.z);
+        float t=sat((p.z-.1)/4.85);
+        float travel=uPath>0.?1.-t:t;
+        float phase=mod(uElapsed+1.21,5.8);
+        float mark=bell((travel-sat((phase-1.)/2.36))*6.)*(1.-smoothstep(3.3,4.8,phase));
+        float groove=bell((p.x-x)*9.)*smoothstep(-.21,.1,p.z)*smoothstep(4.46,5.69,p.y);
+        float a=groove*(.19+.76*mark)*abs(uPath);
+        color=mix(color,vec3(1.,.73,.28),a)+vec3(.19,.143,.049)*a;
+      }
       color = highlight(color,enamel>.5?1.:5.);
       color += uBite*vec3(.041,.067,.067)*smoothstep(1.6,6.8,p.y);
     #else
@@ -204,7 +226,8 @@ const crossSection = `
   void main() {
     vec3 p = vPos;
     vec4 value=tissue(p);
-    if (value.r>-.009 || inPit(p)) discard;
+    // A fraction of a voxel overlaps the smoothed shell at grazing angles.
+    if (value.r>.014 || inPit(p)) discard;
     vec3 v=normalize(vView);
     vec3 normal=normalize(cross(dFdx(p),dFdy(p)));
     vec3 fine=speckle(p,.21), coarse=speckle(p,.034), dots=speckle(p,.86);
@@ -264,14 +287,24 @@ const pulp = `
     float plane = cutAt(p.xy);
     if (uGhost<.008 && p.z>plane+.17) discard;
     bool filled=p.y<uEdges.y;
-    if (p.y>uEdges.x && !filled) discard;
+    bool core=uAccess>1.5 && uCore>.001 && p.y>=chamberFloor && p.y<uEdges.z;
+    if (p.y>uEdges.x && !filled && !core) discard;
     vec3 grain0=speckle(p,.157);
     float pulse=.5+.5*sin(uPhase*3.7-.67*p.y);
     vec3 color = mix(vec3(.628,.116,.115),vec3(.942,.359,.277),.61+.19*pulse+grain0.z*.31);
-    if(filled) color=vec3(.942,.534,.202)+grain0.x*.053;
+    if(filled) color=vec3(.997,.566,.209)+grain0.x*.053;
+    if(core) color=vec3(.494,.829,.891)+grain0.x*.05;
 
     color = lightbox(n,v,color,filled?.51:.81, .93);
-    color = highlight(color,filled?10.:3.);
+    // The same anatomical division is used for ray picking in channelAt().
+    float branch = p.x>0.?17.:(p.z>-.04?15.:16.);
+    float inside = 1.-smoothstep(chamberFloor-.26,chamberFloor+.04,p.y);
+    if(uHover>14.5 && !core){
+      float selected=1.-step(.3,abs(uHover-branch));
+      color *= mix(1.,.72,(1.-selected)*inside);
+      color = mix(color,vec3(1.,.72,.25),.68*selected*inside);
+    }
+    color = highlight(color,core?9.:filled?10.:3.);
     gl_FragColor=vec4(color,smoothstep(.005,.56,uGhost));
   }
 `

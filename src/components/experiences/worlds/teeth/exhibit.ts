@@ -1,8 +1,8 @@
 import * as T from 'three'
-import { distanceAt } from './anatomy'
+import { distanceAt, occlusal } from './anatomy'
 import { createArch } from './arch'
 import { backdrop, minerals } from './micro'
-import { CLEAN_END, SEAL_END, canalAt, clamp, lesionAt, lumenPart, mix, pitCenter, pitRadius, ramp, sectionZ, toothState, treatment, type Part, type Shot, type Visit } from './model'
+import { CLEAN_END, SEAL_END, canalAt, channelAt, clamp, lesionAt, lumenPart, mix, pitCenter, pitRadius, ramp, sectionZ, toothState, treatment, type Part, type Shot, type Visit } from './model'
 import { assembly, cavity, filling, implantParts, restoration } from './restorations'
 import { support } from './support'
 import { cutGeometry, shellGeometry } from './surface'
@@ -11,7 +11,7 @@ import { neurovascularBundle } from './vessels'
 
 const index:Partial<Record<Part,number>>={
   enamel:1, dentin:2, pulp:3, nerve:4, cementum:5, ligament:6, bone:7, gum:8, resin:9,
-  seal:10, stump:11, porcelain:12, fixture:13, abutment:14, canal:3,
+  seal:10, stump:11, porcelain:12, fixture:13, abutment:14, canal:3, mb:15, ml:16, d:17,
 }
 
 /** Each marker is attached to anatomy in 3D. Only the landmarks relevant to
@@ -22,13 +22,14 @@ export function landmarks(v:Visit):Part[] {
     case 'fissure':return ['fissure']
     case 'slice':return v.section && v.value>.92 ? ['enamel','dentin','pulp','cementum']:['enamel','cementum']
     case 'pulp':return v.section?['nerve','pulp','dentin']:['enamel','cementum']
-    case 'canals':return ['canal','pulp']
+    case 'canals':return v.value>.57?['ml','mb','d']:['canal','pulp']
     case 'socket':return v.section?['gum','ligament','bone']:['gum','bone']
     case 'mineral':return v.protect&&v.value>.86?['enamel']:['spot']
     case 'cavity':return v.value<.085?['enamel']:v.value<.33?['spot']:v.section?['lesion','pulp']:['lesion']
     case 'filling':return v.section?['resin','pulp']:['resin']
     case 'endo':{
       const t=v.value
+      if(v.through)return ['ml','mb','d','resin']
       if(!v.section) return t>.91?['resin']:['enamel']
       if(t>=.91) return ['resin','seal']
       if(t>SEAL_END-.04) return ['seal']
@@ -64,7 +65,7 @@ export function createExhibit(data:Uint8Array) {
   natural.add(skin,section,pulp,vessels,hole.wall,plug,access,ceramic.core,ceramic.crown,bone,dust.plumes)
   scene.add(bg.sheet,natural,prosthesis,arch.group)
   const cast=new T.Raycaster()
-  let active:Shot='whole', current:Visit
+  let active:Shot='whole', current:Visit, enteredAt=0
   const v3=(x:number,y:number,z:number)=>new T.Vector3(x,y,z)
   const atCut=(x:number,y:number)=>v3(x,y,sectionZ(x,y,u.uCut.value))
   const clampCut=(p:T.Vector3)=>{ p.z=Math.min(p.z,sectionZ(p.x,p.y,u.uCut.value));return p }
@@ -83,20 +84,31 @@ export function createExhibit(data:Uint8Array) {
   }
   const cement=rootMargin(-7.81,.05), attachment=rootMargin(-6.43,-.18)
 
-  function anchor(part:Part) {
+  const edgeOfSpot=v3(-.81,occlusal(-.81,.11).height,.11)
+  function anchor(part:Part, level=0) {
     const implantOn=active==='implant', t=current.value
     switch(part){
-      case 'fissure':case 'spot':return v3(-.46,5.39,.1)
+      case 'fissure':return v3(-.46,5.39,.1)
+      case 'spot':return active==='mineral'?edgeOfSpot.clone():v3(-.46,5.39,.1)
       case 'lesion':return current.section?atCut(-.46,5.38-u.uLesion.value.z*.48):v3(-.46,5.39,.1)
-      case 'dentin':return active==='pulp'?atCut(-2.71,2.44):atCut(-3.44,2.33)
+      case 'dentin':return active==='pulp'?atCut(-2.71,2.44):level===0?atCut(-3.44,2.33):atCut(-3.85,level===1?1.54:.63)
       case 'enamel':return active==='mineral'?atCut(-1.9,5.33)
-        :active==='slice'&&t>.55?atCut(3.58,5.41)
+        :active==='slice'&&t>.55?level===0?atCut(3.58,5.41):atCut(4.36,4.26)
         :active==='cavity'?atCut(2.13,5.22):clampCut(v3(1.72,3.99,4.72))
       case 'nerve':return atCut(-1.7,-.01).add(v3(0,0,.26))
       case 'pulp':return active==='pulp'?atCut(1.12,-.37):atCut(1.62,.04)
       case 'cementum':return u.uCut.value>.94?cement.clone():clampCut(v3(-3.55,-7.81,2.25))
+      case 'mb':case 'ml':case 'd':{
+        // Stagger attachment levels so two canals in the same root remain
+        // individually accessible on a phone with a short viewport.
+        const options=part==='ml'?[-3.5,-4.26,-5.3]:part==='mb'?[-8.9,-9.71,-7.8]:[-5.99,-7.42,-4.67,-9.26,-3.41,-10.82]
+        const y=options[level]
+        if(y===undefined)return undefined
+        const c=canalAt(part,y)
+        return v3(c.x,y,c.z)
+      }
       case 'canal': {
-        const y=active==='endo'&&t>CLEAN_END?Math.max(-4.93,treatment(t).sealEdge+.5):-5.07, c=canalAt(active==='canals'&&current.value>.53?'ml':'mb',y)
+        const y=active==='endo'&&t>CLEAN_END?Math.max(-4.93,treatment(t).sealEdge+.5):-5.07, c=canalAt('mb',y)
         return v3(c.x,y,c.z)
       }
       case 'gum':return v3(5.71,-.24,sectionZ(5.71,-.24,1))
@@ -128,18 +140,19 @@ export function createExhibit(data:Uint8Array) {
   /** Motion of the section is independent of the user's camera. A slider
    * always takes precedence over the interpolated chapter entrance. */
   function update(v:Visit,time:number,cut:number,ghost:number,reveal:number,seat:number,hover:Part|null,pixels:number) {
+    if(active!==v.shot)enteredAt=time
     active=v.shot
     current=v
     const s=toothState(v), t=v.value
     u.uPhase.value=time
+    u.uElapsed.value=time-enteredAt
+    u.uPath.value=active==='fissure'?1:active==='contact'?-1:0
     u.uHover.value=index[hover??v.part??'fissure']??0
     u.uCut.value=cut
     section.position.z=(1-cut)*5.65
     u.uGhost.value=ghost
     u.uDamage.value=s.damage
     u.uTrim.value=Number(s.crown)
-    u.uClean.value=s.clean
-    u.uSeal.value=s.seal
     u.uCore.value=s.core
     u.uEdges.value.set(s.cleanEdge,s.sealEdge,s.coreEdge)
     u.uAccess.value=s.access
@@ -181,6 +194,7 @@ export function createExhibit(data:Uint8Array) {
       arch.focus(hover??v.part)
     }
     hole.update()
+    if(v.through&&ghost>.42)hole.wall.visible=false
     plug.visible=active==='filling'
     plug.position.y=4.53*(1-t)
     access.visible=active==='endo' && s.coreEdge>-.09
@@ -204,7 +218,7 @@ export function createExhibit(data:Uint8Array) {
       if(mesh===skin || mesh===section) {
         if(mesh===skin && (p.z>sectionZ(p.x,p.y,cut) || (active==='cap'&&p.y>.32) || u.uGhost.value>.48))continue
         if(mesh===section){
-          if(distanceAt(data,p.x,p.y,p.z)>-.009||u.uGhost.value>.48)continue
+          if(distanceAt(data,p.x,p.y,p.z)>.014||u.uGhost.value>.48)continue
         }
         const depth=5.38-p.y, access=u.uAccess.value
         const center=pitCenter(depth,access)
@@ -226,7 +240,13 @@ export function createExhibit(data:Uint8Array) {
         if(mesh===mount&&Math.abs(p.x)<1.96&&p.y>-13.84)continue
         return p.y>-1.3?'gum':mesh===bone&&distanceAt(data,p.x,p.y,p.z)<.4?'ligament':'bone'
       }
-      if(mesh===pulp)return p.y<-.86?'canal':'pulp'
+      if(mesh===pulp){
+        if(current.through || (active==='canals'&&current.value>.57)){
+          const branch=channelAt(p.x,p.y,p.z)
+          return current.through&&branch==='pulp'?'resin':branch
+        }
+        return p.y<-.86?'canal':'pulp'
+      }
       if(mesh===vessels && (p.y>u.uEdges.value.x || distanceAt(data,p.x,p.y,p.z-.13,2)>.025))continue
       if(mesh===hole.wall){
         if(p.z>sectionZ(p.x,p.y,cut)||distanceAt(data,p.x,p.y,p.z)>.02)continue

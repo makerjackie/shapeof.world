@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { decodeShareState, encodeShareState } from '~/lib/share-state'
 import { press } from '~/components/experiences/world-kit/steps'
-import { CANALS, FLOOR, FORK, MOLAR, ROOF, SHOTS, arrive, canalAt, decayStage, lesionAt, pitCenter, pitRadius, publish, restore, sectionZ, toothState, treatment, lumenPart } from './model'
+import { CANALS, FLOOR, FORK, MOLAR, ROOF, SHOTS, arrive, canalAt, channelAt, decayStage, lesionAt, pitCenter, pitRadius, publish, restore, sectionZ, toothState, treatment, lumenPart } from './model'
 import { aim, blend, ease } from './camera'
 import { assembly } from './restorations'
 import { landmarks } from './exhibit'
-import { demos, explain, track } from './guide'
+import { demos, explain, guidedVisit, track } from './guide'
 import { anatomy, scenes } from './story'
 
 describe('a reversible visit', () => {
@@ -28,10 +28,29 @@ describe('a reversible visit', () => {
       }
     }
   })
+  it('shows the recovery branch and opens a cutaway for a guided repair',()=>{
+    expect(guidedVisit(arrive('mineral')).protect).toBe(true)
+    for(const shot of ['cavity','filling','endo'] as const){
+      const outside={...arrive(shot),section:false}
+      const inside=guidedVisit(outside)
+      expect(inside.section).toBe(true)
+      expect(toothState(inside).cut).toBe(1)
+      expect(outside.section).toBe(false)
+    }
+  })
   it('constrains the inputs to a known shot, allowed parts and the visible range', () => {
     const result=restore({shot:'unknown',part:'__proto__',v:'-2',yaw:'Infinity',pitch:'-100',zoom:'23',protect:'true'})
     expect(result.visit).toEqual(arrive('whole'))
     expect(result.view).toEqual({yaw:0,pitch:-3,zoom:3.6})
+  })
+  it('moves the cavity lens with the cut, and describes seating at the end',()=>{
+    const cavity=arrive('cavity')
+    const pitch=(amount:number)=>aim(cavity,0,true,amount).pitch
+    expect(pitch(.5)).toBeCloseTo((pitch(1)+pitch(0))*.5)
+    for(const shot of ['cap','filling','implant'] as const){
+      expect(explain({...arrive(shot),value:.89})).toBe(scenes[shot].body)
+      expect(explain({...arrive(shot),value:1})).not.toBe(scenes[shot].body)
+    }
   })
   it('uses the short way around the tooth even after an interrupted turn',()=>{
     const f={x:0,y:0,z:0,yaw:3.1,pitch:0,roll:0,radius:34,px:200,py:250}
@@ -55,6 +74,20 @@ describe('anatomy and conditions',()=>{
       expect(Math.abs(sectionZ(mb.x,y,1)-mb.z)).toBeLessThan(mb.radius)
       expect(Math.abs(sectionZ(d.x,y,1)-d.z)).toBeLessThan(d.radius)
       expect(sectionZ(ml.x,y,1)).toBeGreaterThan(ml.z+ml.radius)
+    }
+  })
+  it('names and picks each of the three canals in the transparent view',()=>{
+    const v=arrive('canals')
+    expect(landmarks(v)).toEqual(['canal','pulp'])
+    expect(new Set(landmarks({...v,value:1}))).toEqual(new Set(CANALS))
+    expect(channelAt(0,FLOOR+.01,0)).toBe('pulp')
+    for(const id of CANALS){
+      for(let y=-12.8;y<FLOOR;y+=.13){
+        const c=canalAt(id,y)
+        expect(channelAt(c.x,y,c.z)).toBe(id)
+      }
+      const packed=encodeShareState(publish({...v,value:1,part:id}, {yaw:0,pitch:0,zoom:1}))
+      expect(restore(decodeShareState(packed)).visit.part).toBe(id)
     }
   })
   it('keeps mineral recovery in the intact range and enlarges advanced lesions below the surface',()=>{
@@ -96,6 +129,18 @@ describe('anatomy and conditions',()=>{
     expect(lumenPart(-1.4,.55)).toBe('canal')
     expect(lumenPart(.5,1)).toBe('resin')
     expect(lumenPart(-1.4,1)).toBe('seal')
+  })
+  it('reveals the hidden filled canal only in a completed and open endodontic example',()=>{
+    const v={...arrive('endo'),value:1,through:true,done:true}
+    const packed=encodeShareState(publish(v,{yaw:0,pitch:0,zoom:1}))
+    expect(restore(decodeShareState(packed)).visit).toEqual(v)
+    expect(toothState(v)).toMatchObject({xray:1,seal:1,core:1,clean:1})
+    expect(landmarks(v)).toEqual(['ml','mb','d','resin'])
+    for(const [shot,t,cut] of [['endo','0.87','1'],['endo','1','0'],['filling','1','1']]){
+      const restored=restore({shot,v:t,cut,through:'1'}).visit
+      expect(restored.through).toBe(false)
+      expect(toothState(restored).xray).toBe(0)
+    }
   })
   it('distinguishes local restoration, canal cleaning, crown and replacement cases',()=>{
     const fill=toothState({...arrive('filling'),value:1})

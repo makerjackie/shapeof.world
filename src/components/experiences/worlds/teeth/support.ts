@@ -41,7 +41,7 @@ export function support(uniforms: TissueUniforms, implant: boolean) {
       uniform sampler2D grain;
       uniform highp sampler3D volume;
       uniform vec3 origin,span;
-      uniform float uHover,uPhase,uBone,uImplant,uBite,uSeat;
+      uniform float uHover,uPhase,uBone,uBite,uSeat;
       float sat(float x){return clamp(x,0.,1.);}
       ${studio}
       float pore(vec2 uv){

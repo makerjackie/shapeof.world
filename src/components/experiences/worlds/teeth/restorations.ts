@@ -52,7 +52,7 @@ function alloy(u: TissueUniforms, pigment: string, gloss: number, highlightId: n
       }`,
     fragmentShader:`
       varying vec3 vN,vPos,vV;
-      uniform float spec,id,uHover,uCrown;
+      uniform float spec,id,uHover;
       uniform vec3 tint;
       uniform sampler2D grain;
       float sat(float x){return clamp(x,0.,1.);}
@@ -100,7 +100,7 @@ export function cavity(u: TissueUniforms) {
   let last=''
   function update() {
     const access=u.uAccess.value, lesion=u.uLesion.value
-    wall.visible=access>0 || u.uDamage.value>.33
+    wall.visible=access>0 || u.uDamage.value>=.33
     if (!wall.visible) return
     const key=access+':'+u.uDamage.value.toFixed(4)
     if (key===last) return

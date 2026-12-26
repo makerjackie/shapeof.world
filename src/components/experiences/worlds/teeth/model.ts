@@ -50,6 +50,12 @@ export function canalAt(id: Canal, y: number) {
   }
 }
 
+/** In the transparent model the dividing planes lie between the three
+ * canal centrelines. The pulpal floor is the boundary with the chamber. */
+export function channelAt(x:number, y:number, z:number): Canal | 'pulp' {
+  return y>=FLOOR ? 'pulp' : x>0 ? 'd' : z>-.04 ? 'mb' : 'ml'
+}
+
 /** The final cut follows the buccal canal and returns to the central fissure at the top. */
 export function sectionZ(x: number, y: number, amount: number) {
   const weight = 1 - ramp(-2.16, .58, x)
@@ -65,7 +71,7 @@ export const SHOTS = [
 ] as const
 export type Shot = (typeof SHOTS)[number]
 export const PARTS = [
-  'enamel', 'fissure', 'dentin', 'pulp', 'nerve', 'cementum', 'canal', 'ligament', 'bone', 'gum',
+  'enamel', 'fissure', 'dentin', 'pulp', 'nerve', 'cementum', 'canal', 'mb', 'ml', 'd', 'ligament', 'bone', 'gum',
   'spot', 'lesion', 'resin', 'seal', 'stump', 'porcelain', 'fixture', 'abutment', 'incisor', 'canine',
   'premolar', 'molar',
 ] as const
@@ -74,12 +80,12 @@ export type Part = (typeof PARTS)[number]
 export type Gesture = { yaw: number; pitch: number; zoom: number }
 export const NEUTRAL: Gesture = { yaw: 0, pitch: 0, zoom: 1 }
 export type Visit = {
-  shot: Shot; value: number; done: boolean; section: boolean; protect: boolean; part: Part | null
+  shot: Shot; value: number; done: boolean; section: boolean; through: boolean; protect: boolean; part: Part | null
 }
 export function arrive(shot: Shot): Visit {
   return {
     shot, value: shot === 'contact' ? .77 : shot === 'mineral' ? .35 : shot === 'cavity' ? .2 : shot === 'slice' ? 1 : 0,
-    done: false, section: true, protect: false, part: null,
+    done: false, section: true, through: false, protect: false, part: null,
   }
 }
 export function restore(src: Record<string, string>): { visit: Visit; view: Gesture; labels: boolean } {
@@ -88,6 +94,7 @@ export function restore(src: Record<string, string>): { visit: Visit; view: Gest
   state.value = readNumber(src, 'v', state.value, { min: 0, max: 1 })
   state.done = readBoolean(src, 'done', false)
   state.section = shot === 'slice' || !['pulp','cavity','filling','endo','socket'].includes(shot) || readBoolean(src, 'cut', true)
+  state.through = shot === 'endo' && state.section && state.value >= .999 && readBoolean(src, 'through', false)
   state.protect = shot === 'mineral' && readBoolean(src, 'protect', false)
   state.part = readOption(src, 'part', [...PARTS, ''] as const, '') || null
   return {
@@ -101,7 +108,7 @@ export function restore(src: Record<string, string>): { visit: Visit; view: Gest
   }
 }
 export function publish(v: Visit, view: Gesture, labels = true) {
-  return { shot: v.shot, v: v.value, cut: v.section, done: v.done, protect: v.protect, part: v.part ?? '', labels, ...view }
+  return { shot: v.shot, v: v.value, cut: v.section, done: v.done, through: v.through, protect: v.protect, part: v.part ?? '', labels, ...view }
 }
 
 /** These are illustrative milestones, never clinical intervals or indications for a treatment. */
@@ -134,6 +141,7 @@ export function pitRadius(angle:number,d:number,depth:number,access:number,openi
 
 // Motion boundaries drive text, picking and both the volume and mesh shaders.
 export const CLEAN_END = .43, SEAL_END = .82
+export const SEATED = { filling: .95, cap: .965, implant: .96 } as const
 export function treatment(t: number) {
   const clean = ramp(0, CLEAN_END, t)
   const seal = ramp(CLEAN_END, SEAL_END, t)
@@ -153,7 +161,7 @@ export function lumenPart(y: number, t: number): Part {
   return 'pulp'
 }
 
-export function toothState({ shot, section, value: t, protect }: Visit) {
+export function toothState({ shot, section, through, value: t, protect }: Visit) {
   const endo = shot === 'endo', filling = shot === 'filling'
   const arch = shot === 'arches' || shot === 'contact'
   // The two early paths both start at the same intact surface. Turning back a
@@ -163,7 +171,7 @@ export function toothState({ shot, section, value: t, protect }: Visit) {
   const outside = shot === 'whole' || shot === 'fissure' || arch || shot === 'cap' || shot === 'implant'
   const cut = outside || !section ? 0 : shot === 'slice' ? t : shot === 'mineral' ? .96 : 1
   return {
-    cut, damage, arch, xray: shot === 'canals' ? t : 0,
+    cut, damage, arch, xray: shot === 'canals' ? t : Number(endo && section && through && t>=.999),
     access: filling ? 1 : endo ? 2 : 0, restoration: filling ? t : 0,
     ...treatment(endo ? t : 0),
     crown: shot === 'cap', implant: shot === 'implant', support: shot === 'socket' || shot === 'implant',
