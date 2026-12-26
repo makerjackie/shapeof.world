@@ -122,10 +122,11 @@
 }
 @container (orientation:landscape) and (max-height:510px) {
   .ec-room[data-place] + .ec-shade { background:linear-gradient(90deg,#010b18df,#03101b80 25%,transparent 50%),linear-gradient(#01060d9e,transparent 25% 69%,#01070ec4); }
-  .wk .ec-title.is-opening { top:45%; left:4cqw; width:34cqw; transform:translateY(-50%); }
+  /* Leave both short edges clear on full-bleed, notched displays. */
+  .wk .ec-title.is-opening { top:45%; left:max(4cqw, env(safe-area-inset-left, 0px)); width:34cqw; transform:translateY(-50%); }
   .ec-title.is-opening h1, .ec-title.is-opening:lang(en) h1 { font-size:clamp(25px,4.8cqw,41px); }
   .wk .ec-title.is-opening > p:not(.wk-kicker) { font-size:13px; max-width:30cqw; }
-  .wk .ec-title:not(.is-opening) { top:calc(var(--wk-top) - 2px); width:28cqw; left:2.6cqw; }
+  .wk .ec-title:not(.is-opening) { top:calc(var(--wk-top) - 2px); width:28cqw; left:max(2.6cqw, env(safe-area-inset-left, 0px)); }
   .wk .ec-title:not(.is-opening) .wk-kicker { gap:9px; letter-spacing:.035em; }
   .wk .ec-title:not(.is-opening) .wk-kicker::before { width:21px; }
   .wk .ec-title h2 { font-size:18px; }
@@ -133,7 +134,10 @@
   .ec-room ~ .ec-title .wk-actions { margin-top:7px; }
   .ec-room ~ .ec-title .wk-action { min-height:31px; padding:0 12px; font-size:12px; }
   .ec-phases { width:132px; margin-top:8px; }
-  .ec-room ~ .ec-values { display:flex; width:25cqw; left:2.6cqw; bottom:calc(var(--wk-rail) + 53px); flex-direction:column; gap:3px; }
+  .ec-room ~ .ec-values {
+    display:flex; width:25cqw; max-width:calc(32cqw - env(safe-area-inset-left, 0px));
+    left:max(2.6cqw, env(safe-area-inset-left, 0px)); bottom:calc(var(--wk-rail) + 53px); flex-direction:column; gap:3px;
+  }
   .ec-room ~ .ec-values > div { width:100%; border:0; padding:0; flex-direction:row; gap:3px; }
   .ec-room ~ .ec-values small { font-size:12px; }
   .ec-room ~ .ec-values strong { font-size:13px; }
@@ -141,8 +145,12 @@
   .ec-room ~ .wk-transport > div { gap:9px; font-size:12px; height:39px; }
   .ec-room ~ .wk-transport output { min-width:34px; }
   .ec-room[data-place="grade"] ~ .wk-transport { left:51%; width:36cqw; }
-  .ec-room ~ .ec-grade { left:71cqw; width:23cqw; padding:0 10px; gap:6px; font-size:12px; bottom:calc(var(--wk-rail) + 52px); height:39px; }
-  .ec-room ~ .wk-tools, .wk:has(> .ec-room) .wk-tools { bottom:calc(var(--wk-rail) + 103px); top:auto; right:1.5cqw; display:flex; flex-direction:column; gap:3px; }
+  .ec-room ~ .ec-grade {
+    left:71cqw; width:23cqw; max-width:calc(29cqw - env(safe-area-inset-right, 0px) - 4px);
+    padding:0 10px; gap:6px; font-size:12px; bottom:calc(var(--wk-rail) + 52px); height:39px;
+  }
+  .ec-room ~ .wk-card { right:max(18px, env(safe-area-inset-right, 0px)); }
+  .ec-room ~ .wk-tools, .wk:has(> .ec-room) .wk-tools { bottom:calc(var(--wk-rail) + 103px); top:auto; right:max(1.5cqw, env(safe-area-inset-right, 0px)); display:flex; flex-direction:column; gap:3px; }
   .wk:has(> .ec-room) .wk-tools .wk-round { width:34px; height:34px; }
   .wk:has(> .ec-room) .wk-hint { display:none; }
 }
