@@ -89,7 +89,7 @@
   .ec-room ~ .wk-transport output { min-width:40px; }
   .ec-room ~ .ec-grade { box-sizing:border-box; left:3cqw; width:94cqw; height:38px; bottom:calc(var(--wk-rail) + 124px); }
   .ec-room[data-place="grade"] ~ .ec-values { bottom:calc(var(--wk-rail) + 169px); }
-  .ec-phases { width:152px; margin:8px 0 0; }
+  .ec-phases { position:absolute; bottom:0; right:max(0px, 100% - 298px); width:min(36cqw, 142px); margin:0; }
   .wk:has(> .ec-room) .wk-tools { display:flex; bottom:calc(var(--wk-rail) + 135px); right:3.5cqw; flex-direction:column; gap:4px; }
   .wk:has(> .ec-room[data-place="grade"]) .wk-tools { bottom:calc(var(--wk-rail) + 166px); }
   .wk:has(> .ec-room[data-place="frame"]) .wk-tools, .wk:has(> .ec-room[data-place="whole"]) .wk-tools,
@@ -108,7 +108,7 @@
   .ec-room ~ .ec-values strong { font-size:14px; }
   .ec-room ~ .ec-title .wk-actions { margin-top:6px; }
   .ec-room ~ .ec-title .wk-action { min-height:32px; }
-  .ec-phases { display:none; }
+  .ec-phases { width:min(33cqw, 121px); }
 }
 @container (orientation:landscape) and (max-height:510px) {
   .ec-room[data-place] + .ec-shade { background:linear-gradient(90deg,#010b18df,#03101b80 25%,transparent 50%),linear-gradient(#01060d9e,transparent 25% 69%,#01070ec4); }

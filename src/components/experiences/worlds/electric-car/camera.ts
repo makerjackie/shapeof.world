@@ -98,8 +98,16 @@ function compose(s:Visit,w:number,h:number,lift:number,auto:number,clean:boolean
   if(id==='plug'&&s.skin!==0&&tall) {
     from.set(-.92,1.22,.761);origin.set(.579,.54,.66);width=6.287;height=5.37
   }
-  if(id==='inverter'&&!tall&&!clean) {
-    width=1.01;height=.672;centreY=short?.48:.491
+  if(id==='inverter'&&!clean) {
+    if(tall) {
+      // Keep the upright lid below the scope so the whole lift is grabbable.
+      const compact=1-fade(h,720,875)
+      width=.949;height=lerp(.921,1.045,compact)
+      distance=lerp(1.17,1.36,compact)
+      centreX=.545;centreY=.596
+    } else {
+      width=1.01;height=.672;centreY=short?.48:.491
+    }
   }
   if(id==='motor'&&!close&&!tall&&!short) {
     width=.558;height=.423; distance=.796
