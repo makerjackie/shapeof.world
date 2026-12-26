@@ -7,7 +7,7 @@
  * The world keeps its own state and says where the visitor is (`now`), so links, tabs and things picked in
  * the picture can all move them and the button carries on from there.
  */
-import { ArrowRight, CaretLeft } from '@phosphor-icons/react'
+import { ArrowRight, CaretLeft, ListBullets, X } from '@phosphor-icons/react'
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 
 import { worldPrefersReducedMotion } from '~/lib/world-motion'
@@ -31,12 +31,14 @@ export function StepBar<Chapter extends string>({ world, label, chapters, steps,
   /** True once the thing to try at this step has been done, by the visitor or by the button. */
   shown?: boolean
 }) {
-  const { t } = useI18n(), next = useNextWorld()
+  const { t, locale } = useI18n(), next = useNextWorld()
   const bar = useRef<HTMLElement>(null), row = useRef<HTMLDivElement>(null), left = useRef<Record<string, string>>({})
   const [playing, setPlaying] = useState(false)
+  const [menu, setMenu] = useState<Chapter | null>(null)
   const at = Math.max(0, steps.findIndex(step => step.id === now)), { chapter } = steps[at], coming = press(steps, now, shown)
   useRegisterExperienceCapabilities(`steps:${world}`, { hasGuide: true })
   useEffect(() => { left.current[chapter] = now }, [chapter, now])
+  useEffect(() => { setMenu(null) }, [chapter])
 
   const forward = () => {
     if (coming === 'show') steps[at].show!()
@@ -148,11 +150,22 @@ export function StepBar<Chapter extends string>({ world, label, chapters, steps,
       <div ref={row} className="wk-steps-tabs">
         {chapters.map(({ id, label: name, icon: Glyph }) => {
           const here = id === chapter, own = steps.filter(step => step.chapter === id), place = own.findIndex(step => step.id === now)
+          // In long chapters individual marks can be less than two pixels
+          // wide on a phone. Keep the whole current tab as one large target.
+          const dense = here && own.length > 12
+          const caption = (locale === 'en' ? 'Choose a step · ' : '选择步骤 · ') + name
+          const Icon = dense ? ListBullets : Glyph
           return (
             <div key={id} className="wk-steps-tab" data-here={here || undefined}>
-              <button type="button" aria-current={here ? 'step' : undefined} aria-label={here ? `${name}, ${place + 1} / ${own.length}` : undefined}
-                disabled={own.length === 0} onClick={byHand(() => steps[openChapter(steps, id, now, left.current[id])]?.enter())}><Glyph aria-hidden="true" /><span>{name}</span></button>
-              {here && own.length > 1 && (
+              <button type="button" aria-current={here ? 'step' : undefined} aria-label={here ? `${dense ? caption : name}, ${place + 1} / ${own.length}` : undefined}
+                aria-haspopup={dense ? 'dialog' : undefined} title={dense ? caption : undefined}
+                disabled={own.length === 0} onClick={byHand(() => {
+                  if (dense) setMenu(id)
+                  else steps[openChapter(steps, id, now, left.current[id])]?.enter()
+                })}><Icon aria-hidden="true" /><span>{name}</span></button>
+              {dense && <div className="wk-long-progress" aria-hidden="true"><i style={{ transform: 'scaleX(' + ((place + (own[place]?.show && !shown ? .5 : 1)) / own.length) + ')' }} /></div>}
+              {dense && menu === id && <StepList title={caption} steps={own} position={place} close={() => setMenu(null)} />}
+              {here && !dense && own.length > 1 && (
                 <div className="wk-steps-marks" style={{ '--wk-count': own.length } as CSSProperties}>
                   {own.map((step, i) => <button key={step.id} type="button" aria-label={step.title} aria-current={i === place ? 'step' : undefined} title={step.title} onClick={byHand(step.enter)}
                     style={{ '--filled': i < place ? 1 : i > place ? 0 : step.show && !shown ? .5 : 1 } as CSSProperties} />)}
@@ -168,5 +181,41 @@ export function StepBar<Chapter extends string>({ world, label, chapters, steps,
         <ArrowRight weight="bold" aria-hidden="true" />
       </button>
     </nav>
+  )
+}
+
+function StepList({ title, steps, position, close }: {
+  title: string; steps: readonly Step[]; position: number; close: () => void
+}) {
+  const { t } = useI18n()
+  const dialog = useRef<HTMLDialogElement>(null)
+  useLayoutEffect(() => {
+    const node = dialog.current!
+    const focus = node.querySelector<HTMLElement>('[aria-current]')
+    const previous = document.activeElement
+    if (typeof node.showModal === 'function') node.showModal()
+    else node.setAttribute('open', '')
+    focus?.focus({ preventScroll:true })
+    focus?.scrollIntoView?.({ block:'center' })
+    return () => {
+      node.close?.()
+      if (previous instanceof HTMLElement && previous.isConnected) previous.focus({ preventScroll:true })
+    }
+  }, [])
+  return (
+    <dialog ref={dialog} className="wk-step-list" aria-label={title} onCancel={close}
+      onClick={e => { if (e.target === e.currentTarget) close() }}>
+      <div>
+        <header>{title}<button type="button" aria-label={t('moment.close')} onClick={close}><X aria-hidden="true" /></button></header>
+        <div className="wk-step-choices">
+          {steps.map((step, i) => (
+            <button key={step.id} type="button" aria-current={i === position ? 'step' : undefined}
+              onClick={() => { close(); step.enter() }}>
+              <span>{String(i+1).padStart(2, '0')}</span>{step.title}
+            </button>
+          ))}
+        </div>
+      </div>
+    </dialog>
   )
 }

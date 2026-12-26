@@ -149,6 +149,33 @@ describe('StepBar', () => {
     } finally { window.removeEventListener(GUIDE_LAST_STEP_EVENT, ended) }
   })
 
+  it('replaces a dense row of marks with a single accessible list and restores keyboard focus', () => {
+    const enter = vi.fn()
+    const items = Array.from({ length: 23 }, (_, i) => ({
+      id: 'beat' + i, title: 'Moment ' + i, chapter: 'walk' as const, enter: () => enter(i),
+    }))
+    act(() => root.render(createElement(I18nProvider, { initialLocale: 'en', children: createElement(StepBar<Chapter>, {
+      world: 'long', label: 'Chapters', chapters: [{ id:'walk', label:'Walk', icon:Eye }], steps: items, now:'beat10',
+    }) })))
+    const trigger = tab('Walk') as HTMLButtonElement
+    expect(trigger.getAttribute('aria-haspopup')).toBe('dialog')
+    expect(box.querySelector('.wk-steps-marks')).toBeNull()
+    expect(box.querySelector<HTMLElement>('.wk-long-progress i')?.style.transform).toBe('scaleX(' + 11 / 23 + ')')
+    trigger.focus()
+    click(trigger)
+    expect(document.activeElement?.textContent).toContain('Moment 10')
+    expect(box.querySelectorAll('.wk-step-choices button')).toHaveLength(23)
+    key('ArrowRight')
+    expect(enter).not.toHaveBeenCalled()
+    click(box.querySelectorAll('.wk-step-choices button')[21])
+    expect(enter).toHaveBeenCalledWith(21)
+    expect(box.querySelector('dialog')).toBeNull()
+    expect(document.activeElement).toBe(trigger)
+    click(trigger)
+    click(box.querySelector('.wk-step-list header button')!)
+    expect(enter).toHaveBeenCalledOnce()
+  })
+
   it('fades only edges with more chapters to scroll to', () => {
     const row = box.querySelector('.wk-steps-tabs')!
     Object.defineProperties(row, { clientWidth: { value: 200 }, scrollWidth: { value: 300 } })
