@@ -1,4 +1,5 @@
 import './styles/GuideTour.css'
+import { GUIDE_REPLAY_EVENT, GUIDE_AUTOPLAY_EVENT, GUIDE_AUTOPLAY_STATE_EVENT, GUIDE_COMPLETE_EVENT, GUIDE_LAST_STEP_EVENT } from './guide-events'
 
 import { useGuideCanvasExit } from './useGuideCanvasExit'
 import { ownsExperienceStageInput } from './experience-input'
@@ -107,15 +108,8 @@ function stageFrameFor(worldId: string, index: number, plan?: GuideStagePlan): R
   }
 }
 
-export const GUIDE_REPLAY_EVENT = 'oneworld:guide-replay'
-/** 壳层 / 世界触发：{ worldId, playing } */
-export const GUIDE_AUTOPLAY_EVENT = 'oneworld:guide-autoplay'
-/** GuideTour 广播当前自动播放状态：{ worldId, playing, active } */
-export const GUIDE_AUTOPLAY_STATE_EVENT = 'oneworld:guide-autoplay-state'
-/** Story finished (not skipped): { worldId } */
-export const GUIDE_COMPLETE_EVENT = 'oneworld:guide-complete'
-/** The visitor reached the final story step: { worldId } */
-export const GUIDE_LAST_STEP_EVENT = 'oneworld:guide-last-step'
+export { GUIDE_REPLAY_EVENT, GUIDE_AUTOPLAY_EVENT, GUIDE_AUTOPLAY_STATE_EVENT, GUIDE_COMPLETE_EVENT, GUIDE_LAST_STEP_EVENT } from './guide-events'
+
 /** GuideTour 统一广播运行状态；用户只点「下一步」。 */
 
 function storageKey(worldId: string) {

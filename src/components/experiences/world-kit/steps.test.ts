@@ -1,0 +1,105 @@
+import { act, createElement, useState } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { Eye } from '@phosphor-icons/react'
+
+import { I18nProvider } from '~/i18n'
+import { NextWorldContext } from '../next-world'
+import { GUIDE_AUTOPLAY_EVENT } from '../GuideTour'
+import { StepBar } from './StepBar'
+import { openChapter, press, type Step } from './steps'
+
+type Chapter = 'sky' | 'drop' | 'walk'
+const LIST: ReadonlyArray<[id: string, chapter: Chapter, tries: boolean]> = [['bows', 'sky', false], ['once', 'drop', false], ['twice', 'drop', true], ['band', 'drop', false], ['side', 'walk', true]]
+const way = LIST.map(([id, chapter, tries]) => ({ id, chapter, show: tries ? () => {} : undefined }))
+
+describe('the way through a world', () => {
+  it('shows what there is to try before it goes on, and leaves after the last step', () => {
+    expect(press(way, 'bows', false)).toBe(1)
+    expect(press(way, 'twice', false)).toBe('show')
+    expect(press(way, 'twice', true)).toBe(3)
+    expect(press(way, 'side', false)).toBe('show')
+    expect(press(way, 'side', true)).toBe('leave')
+  })
+  it('opens a chapter where the visitor left it, and from the start once it is finished or already open', () => {
+    expect(openChapter(way, 'drop', 'bows')).toBe(1)
+    expect(openChapter(way, 'drop', 'bows', 'twice')).toBe(2)
+    expect(openChapter(way, 'drop', 'bows', 'band')).toBe(1)
+    expect(openChapter(way, 'drop', 'band', 'twice')).toBe(1)
+    expect(openChapter(way, 'walk', 'bows', 'nonsense')).toBe(4)
+  })
+})
+
+describe('StepBar', () => {
+  let box: HTMLDivElement, root: Root, follow: ReturnType<typeof vi.fn<() => void>>, at: string, shown: string[]
+  function World() {
+    const [now, setNow] = useState('bows'), [done, setDone] = useState<string[]>([])
+    at = now; shown = done
+    const steps: Step<Chapter>[] = LIST.map(([id, chapter, tries]) => ({
+      id, chapter, title: id, enter: () => { setNow(id); setDone(d => d.filter(x => x !== id)) }, show: tries ? () => setDone(d => [...d, id]) : undefined,
+    }))
+    return createElement('div', null, createElement('input', { type: 'range' }), createElement(StepBar<Chapter>, {
+      world: 'test', label: 'Chapters', steps, now, shown: done.includes(now),
+      chapters: [{ id: 'sky', label: 'Sky', icon: Eye }, { id: 'drop', label: 'Drop', icon: Eye }, { id: 'walk', label: 'Walk', icon: Eye }],
+    }))
+  }
+  const button = () => box.querySelector<HTMLButtonElement>('.wk-next')!
+  const click = (what: Element) => act(() => { (what as HTMLElement).click() })
+  const key = (name: string, target: EventTarget = document.body, more: KeyboardEventInit = {}) => act(() => { target.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true, ...more })) })
+  const tab = (name: string) => [...box.querySelectorAll('.wk-steps-tab > button')].find(b => b.textContent === name)!
+
+  beforeEach(() => {
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+    follow = vi.fn<() => void>(); box = document.body.appendChild(document.createElement('div')); root = createRoot(box)
+    act(() => root.render(createElement(I18nProvider, { initialLocale: 'en', children: createElement(NextWorldContext.Provider, { value: { title: 'Aurora', image: '/a.webp', follow } }, createElement(World)) })))
+  })
+  afterEach(() => { act(() => root.unmount()); box.remove(); vi.unstubAllGlobals(); vi.useRealTimers() })
+
+  it('reaches every step with one button and then the next world', () => {
+    expect(button().textContent).toBe('Start')
+    const seen = [at]
+    for (let i = 0; i < 20 && !button().textContent!.includes('Next world'); i++) { click(button()); seen.push(at) }
+    expect([...new Set(seen)]).toEqual(LIST.map(([id]) => id))
+    expect(seen).toHaveLength(LIST.length + 2)
+    expect(button().textContent).toContain('Aurora')
+    expect(follow).not.toHaveBeenCalled()
+    click(button()); expect(follow).toHaveBeenCalledOnce()
+  })
+
+  it('goes back step by step and stops at the first', () => {
+    click(tab('Walk')); const back = box.querySelector('.wk-steps-back')!
+    const seen = []; for (let i = 0; i < 6; i++) { click(back); seen.push(at) }
+    expect(seen).toEqual(['band', 'twice', 'once', 'bows', 'bows', 'bows'])
+    expect((back as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it('carries on from wherever a tab leads', () => {
+    click(tab('Drop')); expect(at).toBe('once')
+    click(button()); expect(at).toBe('twice')
+    click(tab('Sky')); expect(at).toBe('bows')
+    click(tab('Drop')); expect(at).toBe('twice')
+    click(button()); expect([at, shown.includes('twice')]).toEqual(['twice', true])
+    click(button()); expect(at).toBe('band')
+  })
+
+  it('listens to the arrows and the space bar, but leaves focused controls their own keys', () => {
+    key('ArrowRight'); expect(at).toBe('once')
+    key(' '); expect(at).toBe('twice')
+    key('ArrowLeft'); expect(at).toBe('once')
+    key('ArrowRight', box.querySelector('input')!); expect(at).toBe('once')
+    key(' ', button()); expect(at).toBe('once')
+    key('ArrowRight', document.body, { repeat: true }); expect(at).toBe('once')
+    key('ArrowRight', document.body, { metaKey: true }); expect(at).toBe('once')
+    key('ArrowRight', button()); expect(at).toBe('twice')
+  })
+
+  it('walks through by itself when the page asks for it, and stops when someone takes over', () => {
+    vi.useFakeTimers()
+    const play = (playing: boolean) => act(() => { window.dispatchEvent(new CustomEvent(GUIDE_AUTOPLAY_EVENT, { detail: { worldId: 'test', playing } })) })
+    play(true); act(() => { vi.advanceTimersByTime(7100) }); expect(at).toBe('once')
+    key('ArrowRight'); expect(at).toBe('twice')
+    act(() => { vi.advanceTimersByTime(30000) }); expect([at, shown.includes('twice')]).toEqual(['twice', false])
+    play(true); for (let i = 0; i < 12; i++) act(() => { vi.advanceTimersByTime(7100) })
+    expect(at).toBe('side'); expect(follow).not.toHaveBeenCalled()
+  })
+})

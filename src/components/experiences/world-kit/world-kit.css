@@ -33,6 +33,37 @@
 .wk .wk-modes [aria-current='page'] { background: #d9e5f424; color: #fff; }
 .wk-modes [aria-current='page'] svg { color: var(--wk-accent); }
 
+/* The bar that leads through a world. Its width does not depend on the step or on the length of the button's
+   words, so the button never moves; at the very end it only grows to the left, to name the next world. */
+.wk-steps { position: absolute; left: 50%; bottom: var(--wk-rail); display: flex; align-items: center; gap: 4px; box-sizing: border-box; width: min(700px, 100cqw - 224px); padding: 6px; border-radius: 40px; transform: translateX(-50%); }
+.wk-step-status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.wk .wk-steps button:focus-visible { outline: 2px solid var(--wk-accent); outline-offset: -3px; }
+.wk .wk-next:focus-visible { outline-color: #15110e; }
+.wk .wk-steps-back { width: 44px; height: 47px; }
+.wk .wk-steps-back:disabled { opacity: .26; cursor: default; }
+.wk-steps-tabs { position: relative; display: flex; flex: 1; gap: 3px; min-width: 0; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+.wk-steps-tab { position: relative; scroll-margin-inline: 4px; flex: 1 0 auto; border-radius: 32px; transition: background .19s; }
+.wk-steps-tab[data-here] { background: #d9e5f424; }
+.wk .wk-steps-tab > button { width: 100%; height: 47px; padding: 0 16px; border-radius: 32px; color: #e2e9ef; font-size: 14px; font-weight: 490; letter-spacing: .02em; }
+.wk .wk-steps-tab[data-here] > button { color: #fff; }
+.wk-steps-tab[data-here] > button svg { color: var(--wk-accent); }
+.wk-steps-marks { position: absolute; left: 20px; right: 20px; bottom: 0; display: flex; gap: 3px; }
+.wk .wk-steps-marks button { position: relative; flex: 1; height: 14px; }
+.wk-steps-marks button::before, .wk-steps-marks button::after { content: ''; position: absolute; inset: 6px 0 5px; border-radius: 2px; background: #a0b5d14d; }
+.wk-steps-marks button::after { background: var(--wk-accent); transform: scaleX(var(--filled)); transform-origin: 0 0; transition: transform .3s ease-out; }
+.wk .wk-next { flex: none; justify-content: center; box-sizing: border-box; width: 156px; height: 47px; padding: 0 18px; border-radius: 32px; background: var(--wk-accent); color: #15110e; font-size: 15px; font-weight: 640; transition: background .19s, transform .1s, width .35s; }
+.wk .wk-next svg { width: 18px; height: 18px; }
+.wk .wk-next[data-leave] { justify-content: flex-start; width: 236px; padding: 0 16px 0 6px; }
+.wk-next img { flex: none; width: 36px; height: 36px; border-radius: 50%; object-fit: cover; }
+.wk-next[data-leave] span { flex: 1; min-width: 0; overflow: hidden; font-size: 14px; line-height: 1.3; text-align: left; text-overflow: ellipsis; }
+.wk-next small { display: block; font-size: 12px; font-weight: 500; opacity: .78; }
+/* The words of a new step rise into place, so each press is seen at once. */
+.wk:has(.wk-steps) .wk-title:not(.is-opening) { animation: wk-words .4s ease-out; }
+@keyframes wk-words { from { opacity: 0; translate: 0 8px; } }
+/* Playing by itself in the picture-only view, the words stay. */
+.experience-page[data-overlays-hidden='true'][data-guide-autoplay='true'] .wk:has(.wk-steps) .wk-title { display: block !important; }
+.experience-page[data-overlays-hidden='true'] .wk-title .wk-actions { display: none; }
+
 .wk-tabs { position: absolute; left: 50%; top: calc(var(--wk-top) + 22px); display: flex; max-width: 92cqw; overflow-x: auto; padding: 4px; border-radius: 34px; transform: translateX(-50%); scrollbar-width: none; }
 .wk .wk-tabs button { height: 37px; padding: 0 19px; border-radius: 32px; font-size: 14px; }
 .wk .wk-tabs [aria-pressed='true'] { background: #d2e5ff1c; color: var(--wk-accent); }
@@ -68,9 +99,12 @@
 .wk-pin:is(:hover, :focus-visible)::before { background: var(--wk-accent); transform: scale(1.19); }
 
 @media (hover: hover) {
-  .wk :is(.wk-round, .wk-modes button, .wk-tabs button):hover { background: #f6f9ff1f; }
+  .wk :is(.wk-round:enabled, .wk-modes button, .wk-tabs button, .wk-steps-tab:not([data-here]) > button):hover { background: #f6f9ff1f; }
+  .wk .wk-next:hover { background: color-mix(in srgb, var(--wk-accent), #fff 18%); }
+  .wk-steps-marks button:hover::before { background: var(--wk-ink); }
   .wk .wk-action:not(.is-primary):hover { color: var(--wk-accent); }
 }
+@container (max-width: 1280px) { .wk:has(.wk-steps) .wk-hint { display: none; } }
 @container (max-width: 1100px) {
   .wk .wk-hint { display: none; }
   .wk-tools { right: 17px; }
@@ -82,6 +116,7 @@
 @container (max-height: 660px) and (min-width: 721px) {
   .wk { --wk-rail: 14px; }
   .wk .wk-modes button { height: 38px; }
+  .wk :is(.wk-steps-tab > button, .wk-next, .wk-steps-back) { height: 40px; }
   .wk-transport { bottom: calc(var(--wk-rail) + 62px); }
 }
 
@@ -95,8 +130,17 @@
   .wk .wk-title > p:not(.wk-kicker) { font-size: 14px; line-height: 1.65; }
   .wk-modes { width: min(93cqw, 535px); border-radius: 24px; }
   .wk .wk-modes button { flex: 1; min-width: 0; height: 56px; flex-direction: column; gap: 4px; padding: 6px 0; border-radius: 17px; font-size: 12px; letter-spacing: 0; }
+  .wk-steps { width: min(94cqw, 535px); gap: 2px; padding: 5px; border-radius: 30px; }
+  .wk .wk-steps-back { width: 42px; height: 48px; }
+  .wk .wk-steps-tab > button { height: 48px; padding: 0 9px; font-size: 13px; letter-spacing: 0; }
+  .wk .wk-steps-tab svg { display: none; }
+  .wk-steps-marks { left: 11px; right: 11px; gap: 2px; }
+  .wk .wk-next { width: 108px; height: 48px; gap: 6px; padding: 0 8px; }
+  .wk .wk-next[data-leave] { width: min(204px, 53cqw); padding: 0 12px 0 6px; }
   .wk .wk-hint { display: block; bottom: calc(var(--wk-rail) + 90px); max-width: 55cqw; font-size: 12px; }
+  .wk:has(.wk-steps) .wk-hint { display: block; bottom: calc(var(--wk-rail) + 76px); }
   .wk-tools { right: var(--wk-edge); bottom: calc(var(--wk-rail) + 79px); }
+  .wk:has(.wk-steps) .wk-tools { bottom: calc(var(--wk-rail) + 66px); }
   .wk:has(.wk-transport) :is(.wk-hint, .wk-tools), .wk:has(.wk-card) :is(.wk-hint, .wk-tools) { display: none; }
   .wk-tabs { top: calc(var(--wk-top) + 4px); }
   .wk .wk-tabs button { height: 34px; padding: 0 14px; font-size: 13px; }
@@ -119,6 +163,16 @@
   .wk-modes { padding: 4px; }
   .wk .wk-modes button { min-width: 88px; height: 31px; gap: 6px; padding: 0 10px; font-size: 12px; }
   .wk .wk-modes svg { width: 16px; height: 16px; }
+  .wk-steps { width: min(560px, 100cqw - 190px); padding: 4px; }
+  .wk .wk-steps-back { width: 34px; height: 34px; }
+  .wk .wk-steps-tab > button { height: 34px; gap: 6px; padding: 0 10px; font-size: 12px; }
+  .wk .wk-steps-tab svg { width: 16px; height: 16px; }
+  .wk-steps-marks { bottom: -3px; }
+  .wk .wk-next { width: 116px; height: 34px; font-size: 13px; }
+  .wk .wk-next[data-leave] { width: 190px; padding-left: 4px; }
+  .wk .wk-next[data-leave] small { display: none; }
+  .wk-next img { width: 27px; height: 27px; }
+  .wk:has(.wk-steps) .wk-hint { display: none; }
   .wk-tools { right: 12px; bottom: 9px; }
   .wk .wk-tools .wk-round { width: 32px; height: 32px; }
   .wk-tabs { top: calc(var(--wk-top) - 6px); }
@@ -128,4 +182,6 @@
   .wk .wk-transport .wk-round { width: 32px; height: 32px; }
   .wk-card { top: calc(var(--wk-top) - 4px); right: 18px; width: 280px; max-height: calc(100cqh - var(--wk-top) - 50px); padding: 12px 15px; transform: none; }
 }
-@media (prefers-reduced-motion: reduce) { .wk *, .wk *::before { transition-duration: 0s !important; } }
+@media (prefers-reduced-motion: reduce) { .wk *, .wk *::before, .wk *::after { transition-duration: 0s !important; } .wk .wk-title { animation: none !important; } }
+/* The note about following us comes up over the bottom of the page: keep the button free. */
+@media (max-width: 1500px) { .experience-page:has(.wk-steps) .follow-stay--chip { bottom: calc(env(safe-area-inset-bottom, 0px) + 122px); } }

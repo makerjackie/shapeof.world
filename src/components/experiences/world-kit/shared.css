@@ -24,6 +24,8 @@
 :is(.wk, .guide-tour, .wk-title) .wk-action svg { color: var(--wk-accent); }
 :is(.wk, .guide-tour, .wk-title) .wk-action.is-primary { min-height: 48px; padding: 0 23px; border-radius: 30px; background: var(--wk-accent); color: #15110e; font-weight: 620; text-shadow: none; }
 :is(.wk, .guide-tour, .wk-title) .wk-action.is-primary svg { color: inherit; }
+/* Something to try, beside a page whose one filled button leads on. */
+:is(.wk, .wk-title) .wk-action.is-outline { padding: 0 21px; border: 1px solid #e6eef866; border-radius: 30px; background: #0a122047; }
 :is(.wk, .guide-tour, .wk-explain) .wk-round { width: 41px; height: 41px; flex: none; border-radius: 50%; }
 
 /* The title: same place and type as the story text. */

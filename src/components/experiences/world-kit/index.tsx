@@ -2,8 +2,8 @@
  * The controls every world shares, so each new world looks and works like the
  * others and only has to build its own scene. See WORLDS.md.
  *
- * One title on the left, one row of modes at the bottom, and each mode shows
- * only its own controls. The kit places everything clear of the site header and
+ * One title on the left, one bar at the bottom that leads through the world
+ * (StepBar), and each chapter shows only its own controls. The kit places everything clear of the site header and
  * handles phones, phones held sideways, keyboards and the picture-only view.
  * Pass text that is already translated: tx('中文').
  */
@@ -16,6 +16,8 @@ import { Action, Slider, WorldTitle } from '../world-ui'
 import './world-kit.css'
 
 export { Action, Slider, WorldTitle }
+export { StepBar } from './StepBar'
+export type { Step } from './steps'
 
 type Overlay = { children?: ReactNode; className?: string }
 
@@ -41,7 +43,7 @@ export function WorldStage({ id, label, controls, shade = 'side', children }: {
 
 export type Mode<Id extends string> = { id: Id; label: string; icon: Icon }
 
-/** What the visitor can do here: two to five modes, always in the same place. */
+/** What the visitor can do here: two to five modes, always in the same place. New worlds use StepBar, which has the same tabs and also leads the way. */
 export function ModeBar<Id extends string>({ label, modes, value, onChange }: {
   label: string
   modes: readonly Mode<Id>[]

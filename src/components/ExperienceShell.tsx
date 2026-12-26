@@ -1,6 +1,6 @@
 import { assetUrl } from '~/lib/asset-host'
 import { worldRoute } from '~/lib/world-urls'
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
 import { Link } from '@tanstack/react-router'
 import {
   ArrowRight,
@@ -25,6 +25,7 @@ import { LocaleToggle } from '~/components/LocaleToggle'
 import { SiteBgmToggle } from '~/components/SiteBgmToggle'
 import { ExperienceCapabilitiesProvider, useExperienceCapabilities } from '~/components/experiences/ExperienceCapabilities'
 import { ownsExperienceStageInput } from '~/components/experiences/experience-input'
+import { NextWorldContext, type NextWorld } from '~/components/experiences/next-world'
 import { getWorldExperiencePolicy } from '~/data/worlds/experience-policy'
 import { FollowStayPrompt, hasDismissedFollowPrompt } from '~/components/FollowStayPrompt'
 import { MomentCard } from '~/components/MomentCard'
@@ -217,6 +218,13 @@ function ExperienceShellView({
   const randomWorldId = navigation.randomWorldIds.find((candidateId) => (
     candidateId !== nextWorld?.id && !atlas.visited.includes(candidateId)
   )) ?? navigation.randomWorldIds.find((candidateId) => candidateId !== nextWorld?.id)
+  // A world that leads its visitors step by step ends at the same next world as the header.
+  const upNextId = explorationActive ? exploration.nextId : nextWorld?.id
+  const upNext = useMemo<NextWorld | null>(() => upNextId ? {
+    title: explorationActive ? undefined : nextTitle,
+    image: worldThumbnail({ id: upNextId }),
+    follow: () => nextLinkRef.current?.click(),
+  } : null, [upNextId, explorationActive, nextTitle])
   const displayIndex = navigation.displayPosition
     ? String(navigation.displayPosition).padStart(2, '0')
     : (world.index ?? '')
@@ -388,8 +396,13 @@ function ExperienceShellView({
     setFollowPromptDue(false)
     const timer = window.setTimeout(() => setFollowPromptDue(true), FOLLOW_PROMPT_DWELL_MS)
     const handler = (event: Event) => {
-      const detail = (event as CustomEvent<{ worldId?: string }>).detail
-      if (detail?.worldId === world.id) setFollowPromptDue(true)
+      const detail = (event as CustomEvent<{ worldId?: string; stepCount?: number }>).detail
+      if (detail?.worldId !== world.id) return
+      if (detail.stepCount) {
+        const n = detail.stepCount
+        trackEvent({ event: 'guide_complete', worldId: world.id, value: 'step_' + n + '_of_' + n })
+      }
+      setFollowPromptDue(true)
     }
     window.addEventListener(GUIDE_LAST_STEP_EVENT, handler)
     return () => {
@@ -928,7 +941,9 @@ function ExperienceShellView({
       <section className="experience-layout is-started" inert={moreOpen ? true : undefined}>
         <div ref={stageRef} className="experience-stage" tabIndex={-1}>
           <ShareStateContext.Provider value={shareStore}>
-            {children({ interacted, complete, registerInteraction, completeOnboarding, finish })}
+            <NextWorldContext.Provider value={upNext}>
+              {children({ interacted, complete, registerInteraction, completeOnboarding, finish })}
+            </NextWorldContext.Provider>
           </ShareStateContext.Provider>
         </div>
 

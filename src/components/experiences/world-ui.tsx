@@ -45,15 +45,16 @@ const wordBreaks = (title: ReactNode): ReactNode => {
   })
 }
 
-/** `primary` is the single filled button of a screen. */
-export function Action({ icon: Glyph, primary = false, onClick, children }: {
+/** `primary` is the single filled button of a screen; `outline` is the thing to try where StepBar has that button. */
+export function Action({ icon: Glyph, primary = false, outline = false, onClick, children }: {
   icon?: Icon
   primary?: boolean
+  outline?: boolean
   onClick: () => void
   children: ReactNode
 }) {
   return (
-    <button type="button" className={primary ? 'wk-action is-primary' : 'wk-action'} onClick={onClick}>
+    <button type="button" className={`wk-action ${primary ? 'is-primary' : outline ? 'is-outline' : ''}`.trim()} onClick={onClick}>
       {Glyph && <Glyph aria-hidden="true" />}{children}
     </button>
   )
