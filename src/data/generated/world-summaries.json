@@ -651,14 +651,14 @@
     "posterDesktop": "/assets/posters/desktop/moon-voyage.webp",
     "title": "去月球，一路扔",
     "posterTitle": "去月球，一路扔",
-    "posterHook": "坐上阿波罗 11 号，从点火一直到落月。最后几百米，你来开。",
+    "posterHook": "从发射塔看五台发动机点火，接手最后几百米，再随指令舱落进太平洋。",
     "question": "将近三千吨的火箭飞去月球，最后回来的有多少？",
     "topicLabel": "载人航天",
     "translations": {
       "en": {
         "title": "To the Moon, piece by piece",
         "posterTitle": "To the Moon, piece by piece",
-        "posterHook": "Ride Apollo 11 from ignition to touchdown. The last few hundred metres are yours to fly.",
+        "posterHook": "Watch five engines light from the tower, land Eagle yourself, then ride Columbia down to the Pacific.",
         "question": "A rocket of almost 3,000 tonnes left for the Moon. How much came back?",
         "topicLabel": "human spaceflight"
       }

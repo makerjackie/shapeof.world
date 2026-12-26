@@ -2383,12 +2383,12 @@
         "en": "A rocket of almost 3,000 tonnes left for the Moon. How much came back?"
       },
       "hook": {
-        "zh": "跟着阿波罗 11 号走一趟：看五台发动机点着，看烧空的一级被扔掉，看地球越来越小，绕到月亮背后刹车，再听着当年的录音落下去。然后换你来：最后几百米，自己控制推力和方向，躲开大坑。最后把土星五号按真实大小拆开，看每一截有多少是燃料。",
-        "en": "Go along with Apollo 11. Watch five engines light, the empty first stage fall away and the Earth shrink behind you, brake behind the Moon, then go down to the surface with the original voices in your ears. After that it is your turn: fly the last few hundred metres and keep clear of the big crater. Then take the Saturn V apart at true scale and see how much of each piece is fuel."
+        "zh": "在发射塔上看土星五号从身边升起。听着当年的通话落向静海，随时接管最后几百米，找块没有石头的平地。返航时，留意登月舱把哪一半留在了月球。最后看看指令舱怎样穿过大气层，挂在三顶橙白相间的降落伞下落进太平洋。",
+        "en": "Stand on the tower as Saturn V rises past you. Listen to the original radio calls on the way down to Tranquility Base. Take the controls in the last few hundred metres and steer clear of the boulders. Watch which half of Eagle stays on the Moon, then ride Columbia through the atmosphere and down to the Pacific under three orange and white parachutes."
       },
       "payoff": {
-        "zh": "起飞前将近三千吨，九成多是燃料。烧完一截就扔掉一截，不然推不动剩下的。最后落回太平洋的只有顶上那个小锥子，不到五吨，还不到起飞时的千分之二。",
-        "en": "Almost 3,000 tonnes stood on the pad, and more than nine tenths of that was fuel. Each piece was dropped as soon as it was empty, or the rest could never have been pushed along. Only the small cone at the top came back to the Pacific: under five tonnes, less than two thousandths of the start."
+        "zh": "起飞前接近三千吨，九成多是燃料和氧化剂。每抛掉一级，后面的发动机就能少推一套空箱子。最终落进太平洋的指令舱只有约 4.93 吨，不到起飞质量的千分之二。",
+        "en": "Fuel and oxidizer made up over nine tenths of the nearly 3,000 tonnes on the pad. Shedding each set of spent tanks lightened the load for the next engine. The command module that reached the Pacific weighed about 4.93 tonnes, less than two thousandths of the mass at launch."
       },
       "topicLabel": {
         "zh": "载人航天",
@@ -2402,8 +2402,8 @@
             "en": "What is real, what is illustrative"
           },
           "body": {
-            "zh": "关键时刻、重量、高度和速度来自 NASA 的任务记录。两个记录点之间的读数由程序估算，火箭姿态和空壳翻滚的角度是示意。去月球的那段路，是按地球、月球和太阳的引力算出来的，所以地球变小、月亮变大的样子都是真的。落点两公里内是月球轨道器量出来的地形，小坑和石头是撒上去的。火、烟、冰和尘土是画的，真实的落月灰更大，几乎看不清地面。云不是 1969 年那天的云。发射倒数和落月通话来自当年的录音，影片剪短了部分停顿。发射轰鸣、舱内设备和分离声是模拟音效。进入太空后，你听到的是舱内声音和机身传来的振动。",
-            "en": "Key times, masses, heights and speeds come from NASA’s flight records. The simulation estimates values between those points and illustrates how the rocket turns and spent stages tumble. The coast to the Moon is worked out from the pull of the Earth, Moon and Sun, so the Earth shrinks and the Moon grows just as they did. The ground within two kilometres of the landing place was measured from lunar orbit; small craters and boulders are scattered on top. Fire, smoke, ice and dust are drawn, and the real dust was thick enough to hide the ground. The clouds are not those of that day in 1969. The countdown and landing voices are original recordings. The film shortened some pauses. The launch roar, onboard equipment and separations use simulated sound. In space you hear the cabin and vibrations conducted through the hull."
+            "zh": "关键时刻、质量、高度和速度来自 NASA 的记录。程序按地球、月球和太阳的引力计算地月往返航迹。落点周围约两公里有月球轨道器测得的地形，小坑和石块由程序补充。近距离会合、再入和开伞姿态是示意，云层使用后来的卫星图。倒数声和落月通话来自当年的录音。太空中听到的发动机和分离声模拟了通过舱体传来的振动。",
+            "en": "NASA records supply key times, masses, altitudes and speeds. Gravity from Earth, the Moon and the Sun shapes both coast trajectories. Orbital measurements cover about two kilometres around the landing site. Code adds the small craters and rocks. The close approach, reentry and parachute motions are illustrative. Clouds use later satellite images. The countdown and landing calls are archival recordings. In space, engine sounds and separations simulate vibrations carried through the hull."
           }
         },
         {
@@ -2412,8 +2412,8 @@
             "en": "Why it all had to go"
           },
           "body": {
-            "zh": "火箭往前飞，靠的是把燃料往后喷。想飞得更快，就得多带燃料；多带的燃料自己也有重量，又要更多燃料来推它。烧空的箱子和发动机留着，每一步都得白白推着它走。所以分成几级，烧完一级扔一级，剩下的越来越轻，同样的推力能推得越来越快。",
-            "en": "A rocket moves by throwing fuel out behind it. To go faster it must carry more, but that extra fuel has weight too, and needs yet more fuel to push it. Empty tanks and engines would have to be pushed along for nothing. So the rocket is built in stages, and each is dropped once it is empty. What remains is lighter, and the same push makes it go faster."
+            "zh": "火箭靠向后喷出高速气体前进。想飞得更快，要多带推进剂，而推进剂本身也很重。留下空箱子和耗尽燃料的发动机，此后每次加速都得带着它们一起走。分级抛掉这些重量，同样的推力就能让剩下的飞船加速得更快。",
+            "en": "A rocket moves forward by expelling hot gas at high speed. Going faster requires more propellant, which itself adds mass. Carrying empty tanks and spent engines would cost propellant at every later burn. Dropping each stage lets the same thrust accelerate the remaining craft more quickly."
           }
         },
         {
@@ -2445,8 +2445,8 @@
           },
           "url": "https://www.nasa.gov/wp-content/uploads/static/apollo50th/pdf/A11_MissionReport.pdf",
           "note": {
-            "zh": "去月球的起点和终点、下降时的高度和速度。",
-            "en": "Start and end of the coast to the Moon, heights and speeds of the descent."
+            "zh": "地月往返轨道、月面起飞和再入参数，以及溅落后的翻正过程。",
+            "en": "Outbound and return trajectories, lunar liftoff, entry conditions and the post-splashdown uprighting sequence."
           }
         },
         {
@@ -2500,8 +2500,52 @@
           },
           "url": "https://assets.science.nasa.gov/content/dam/science/psd/solar/2023/09/a/Apollo_11.pdf#page=101",
           "note": {
-            "zh": "39A 发射台、塔架和摆臂。",
-            "en": "Launch Complex 39A, the tower and the swing arms."
+            "zh": "39A 发射台、摆臂、喷水时序和级间辅助发动机。",
+            "en": "Launch Complex 39A, swing arms, water deluge timing and staging motors."
+          }
+        },
+        {
+          "label": {
+            "zh": "NASA — 阿波罗 11 号发射日照片",
+            "en": "NASA — Apollo 11 Image Gallery"
+          },
+          "url": "https://www.nasa.gov/wp-content/uploads/static/history/ap11ann/kippsphotos/apollo.html",
+          "note": {
+            "zh": "对照点火、离架与越过塔顶时的火焰和烟柱。",
+            "en": "Photographic references for ignition, liftoff and tower clearance."
+          }
+        },
+        {
+          "label": {
+            "zh": "NASA — 鹰号归来",
+            "en": "NASA — Eagle’s Return"
+          },
+          "url": "https://science.nasa.gov/resource/eagles-return/",
+          "note": {
+            "zh": "月轨会合时，从指令舱望向上升级和远处的地球。",
+            "en": "Lunar rendezvous seen from Columbia, with Earth in the distance."
+          }
+        },
+        {
+          "label": {
+            "zh": "阿波罗飞行日志 — 再入和溅落",
+            "en": "Apollo Flight Journal — Entry and Splashdown"
+          },
+          "url": "https://www.apollojournals.org/afj/ap11fj/27day9-entry.html",
+          "note": {
+            "zh": "防热盾周围的颜色、降落伞开启次序和无线电中断。",
+            "en": "Heat shield colours, parachute deployment sequence and the radio blackout."
+          }
+        },
+        {
+          "label": {
+            "zh": "NASA — 大黄蜂号回收阿波罗 11 号",
+            "en": "NASA — Hornet + 3, the recovery of Apollo 11"
+          },
+          "url": "https://www.nasa.gov/history/50-years-ago-hornet-3-the-recovery-of-apollo-11/",
+          "note": {
+            "zh": "回收区天气、落水和翻正照片。",
+            "en": "Pacific weather, splashdown and photographs of the capsule turning upright."
           }
         },
         {
