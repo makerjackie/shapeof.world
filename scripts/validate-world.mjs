@@ -3,6 +3,8 @@
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { resolve } from 'node:path'
 import ts from 'typescript'
+import { worldPath } from '../src/lib/world-urls.ts'
+import { archivedWorldIds, isWorldDiscoverable, rightsBlockedWorldIds } from './lib/world-lifecycle.mjs'
 
 const repositoryRoot = resolve(import.meta.dirname, '..')
 const argumentsList = process.argv.slice(2)
@@ -487,12 +489,21 @@ checkPoster('poster mobile', `public/assets/posters/mobile/${worldId}.webp`, 117
 checkPoster('poster thumbnail', `public/assets/posters/thumb/${worldId}.webp`, 384, 256, 1, 25_000)
 checkPoster('poster social', `public/assets/posters/social/${worldId}.jpg`, 1200, 630, 8_000, 200_000)
 
+const discoverable = catalogEntry && isWorldDiscoverable({
+  id: worldId,
+  publication: stringValue(catalogEntry.object, 'publication'),
+})
 try {
   const summaries = JSON.parse(read('src/data/generated/world-summaries.json'))
-  if (Array.isArray(summaries) && summaries.some((world) => world.id === worldId)) {
-    pass('generated data: world summary is present')
-  } else {
+  if (!Array.isArray(summaries)) {
+    warn('generated data: expected an array of world summaries')
+  } else if (summaries.some(world => world.id === worldId)) {
+    if (discoverable) pass('generated data: world summary is present')
+    else fail('generated data: a non-public world appears in the public summaries')
+  } else if (discoverable) {
     warn('generated data: world summary is not on this branch yet; generate it during main integration')
+  } else {
+    pass('generated data: non-public world is absent from public summaries')
   }
 } catch (error) {
   warn(`generated data: could not read world summaries (${error.message})`)
@@ -500,24 +511,24 @@ try {
 
 try {
   const sitemap = read('public/sitemap.xml')
-  if (sitemap.includes(`https://shapeof.world/explore/${worldId}`)) {
-    pass('generated data: sitemap route is present')
+  const paths = ['en', 'zh'].map(locale => worldPath(worldId, locale))
+  const listed = paths.filter(path => sitemap.includes(`<loc>https://shapeof.world${path}</loc>`))
+  if (discoverable && listed.length === paths.length) {
+    pass('generated data: sitemap includes both canonical language routes')
+  } else if (discoverable) {
+    const missing = paths.filter(path => !listed.includes(path))
+    warn(`generated data: sitemap missing ${missing.join(', ')}. Regenerate during main integration.`)
+  } else if (listed.length) {
+    fail('generated data: a non-public world appears in the sitemap')
   } else {
-    warn('generated data: sitemap route is not on this branch yet; generate it during main integration')
+    pass('generated data: non-public world is absent from the sitemap')
   }
 } catch (error) {
   warn(`generated data: could not read sitemap (${error.message})`)
 }
 
-const worldStateSource = read('src/data/world-state.ts')
-const archivedBlock = worldStateSource.match(/export const archivedWorldIds:[^=]+=[\s\S]*?new Set\(\[([\s\S]*?)\]\)/u)?.[1] ?? ''
-const rightsBlockedBlock = worldStateSource.match(/export const rightsBlockedWorldIds:[^=]+=[\s\S]*?new Set\(\[([\s\S]*?)\]\)/u)?.[1] ?? ''
-if (new RegExp(`['"]${escapedWorldId}['"]`, 'u').test(archivedBlock)) {
-  fail('catalog: world remains in archivedWorldIds')
-}
-if (new RegExp(`['"]${escapedWorldId}['"]`, 'u').test(rightsBlockedBlock)) {
-  fail('catalog: world remains in rightsBlockedWorldIds')
-}
+if (archivedWorldIds.has(worldId)) fail('catalog: world remains in archivedWorldIds')
+if (rightsBlockedWorldIds.has(worldId)) fail('catalog: world remains in rightsBlockedWorldIds')
 
 pass('git: validator ignores unrelated dirty files; review and stage the owned slice separately')
 
