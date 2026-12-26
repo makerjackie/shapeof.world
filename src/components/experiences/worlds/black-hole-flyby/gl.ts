@@ -1,4 +1,4 @@
-/** Small WebGL2 helpers shared by the two pictures of this world. */
+/** Small WebGL2 helpers. */
 export type Uniform = number | boolean | ArrayLike<number> | WebGLTexture | null
 type Slot = { at: WebGLUniformLocation | null; type: number; unit?: number }
 export type Program = { name: string; program: WebGLProgram; fragment: WebGLShader; slots: Record<string, Slot> | null }
@@ -25,6 +25,12 @@ export function makeProgram(gl: WebGL2RenderingContext, name: string, vertex: st
   return { name, program, fragment: fs, slots: null }
 }
 
+/** True once the browser has built these programs; using one before that would block the page. */
+export function isCompiled(gl: WebGL2RenderingContext, programs: Program[]) {
+  const parallel = gl.getExtension('KHR_parallel_shader_compile')
+  return !parallel || programs.every(item => gl.getProgramParameter(item.program, parallel.COMPLETION_STATUS_KHR))
+}
+
 /** Looks up the uniforms the first time a program is used, so that compiling can go on in parallel. */
 export function useProgram(gl: WebGL2RenderingContext, item: Program, values: Record<string, Uniform>) {
   gl.useProgram(item.program)
@@ -35,7 +41,7 @@ export function useProgram(gl: WebGL2RenderingContext, item: Program, values: Re
     for (let i = 0, n = gl.getProgramParameter(item.program, gl.ACTIVE_UNIFORMS) as number; i < n; i++) {
       const info = gl.getActiveUniform(item.program, i)!
       const slot: Slot = { at: gl.getUniformLocation(item.program, info.name), type: info.type }
-      if (info.type === gl.SAMPLER_2D || info.type === gl.SAMPLER_3D || info.type === gl.SAMPLER_CUBE) { slot.unit = unit; gl.uniform1i(slot.at, unit++) }
+      if (info.type === gl.SAMPLER_2D || info.type === gl.SAMPLER_3D || info.type === gl.SAMPLER_CUBE || info.type === gl.SAMPLER_2D_ARRAY) { slot.unit = unit; gl.uniform1i(slot.at, unit++) }
       item.slots[info.name] = slot
     }
   }
@@ -44,11 +50,12 @@ export function useProgram(gl: WebGL2RenderingContext, item: Program, values: Re
     if (!slot) continue
     if (slot.unit !== undefined) {
       gl.activeTexture(gl.TEXTURE0 + slot.unit)
-      gl.bindTexture(slot.type === gl.SAMPLER_3D ? gl.TEXTURE_3D : slot.type === gl.SAMPLER_CUBE ? gl.TEXTURE_CUBE_MAP : gl.TEXTURE_2D, value as WebGLTexture)
-    } else if (slot.type === gl.FLOAT) gl.uniform1f(slot.at, value as number)
+      gl.bindTexture(slot.type === gl.SAMPLER_3D ? gl.TEXTURE_3D : slot.type === gl.SAMPLER_CUBE ? gl.TEXTURE_CUBE_MAP : slot.type === gl.SAMPLER_2D_ARRAY ? gl.TEXTURE_2D_ARRAY : gl.TEXTURE_2D, value as WebGLTexture)
+    } else if (slot.type === gl.FLOAT) { if (typeof value === 'number') gl.uniform1f(slot.at, value); else gl.uniform1fv(slot.at, value as Float32List) }
     else if (slot.type === gl.INT || slot.type === gl.BOOL) gl.uniform1i(slot.at, Number(value))
     else if (slot.type === gl.FLOAT_VEC2) gl.uniform2fv(slot.at, value as Float32List)
     else if (slot.type === gl.FLOAT_VEC3) gl.uniform3fv(slot.at, value as Float32List)
+    else if (slot.type === gl.FLOAT_VEC4) gl.uniform4fv(slot.at, value as Float32List)
     else if (slot.type === gl.FLOAT_MAT3) gl.uniformMatrix3fv(slot.at, false, value as Float32List)
     else if (slot.type === gl.FLOAT_MAT4) gl.uniformMatrix4fv(slot.at, false, value as Float32List)
   }

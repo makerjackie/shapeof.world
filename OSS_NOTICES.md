@@ -36,7 +36,6 @@ texts copied from the inspected repositories are deployed with the app:
 | Open 3D Viewer Google Cow | archived Google Code source | Apache-2.0 | `public/assets/oss-source/LICENSE-google-cow.txt` |
 | Three.js CSS3D Periodic Table | Three.js revision `f9fb68d` | MIT | `public/assets/oss-source/LICENSE-three-periodic-table.txt` |
 | ashemag/human-atlas | inspected upstream `7a383d3` | MIT | `public/assets/oss-source/LICENSE-human-atlas.txt` |
-| Eric Bruneton Black Hole Shader | revision `e72b3f293409893a6fa25528b29572c96fc57f57`; spaceship mesh and textures only | BSD-3-Clause | `public/assets/oss-source/LICENSE-black-hole-shader.txt` |
 
 WorldWide Telescope is used through its official Research App embed and
 documented message API, so its engine and scientific tiles are not redistributed
@@ -52,16 +51,7 @@ relicensed under the project's software license. Copyright notices and the
 complete OFL text are deployed at
 `public/assets/oss-source/LICENSE-fonts-ofl.txt`.
 
-## Black-hole flyby — spaceship and Milky Way
-
-The spaceship mesh and its three textures in
-`src/components/experiences/worlds/black-hole-flyby/assets/` are by Eric
-Bruneton, from [black_hole_shader](https://github.com/ebruneton/black_hole_shader)
-revision `e72b3f293409893a6fa25528b29572c96fc57f57`, BSD-3-Clause. The mesh is
-repacked, its shape is unchanged. The full licence is at
-`public/assets/oss-source/LICENSE-black-hole-shader.txt`. The black hole itself
-is drawn by this project's own renderer; none of his shaders or lookup tables
-are used.
+## Black-hole flyby — Milky Way
 
 The Milky Way in `/assets/black-hole-flyby/v1/` is derived from two ESO images,
 credit ESO/S. Brunier and ESO/S. Guisard (www.eso.org/~sguisard), CC BY 4.0,

@@ -15,12 +15,6 @@ export const UNIT_HOURS = RADIUS_KM * 1000 / C / 3600
 export const weightAt = (r: number) => C ** 2 / (2 * RADIUS_KM * 1000 * 9.80665) / (r * r * Math.sqrt(1 - 1 / r))
 /** How much faster a far-away clock runs than one hovering here. */
 export const hoverClock = (r: number) => 1 / Math.sqrt(1 - 1 / r)
-/** Half the angle the shadow covers in the sky of someone hovering at r. */
-export const shadowAngle = (r: number) => {
-  const half = Math.asin(Math.min(1, 1.5 * Math.sqrt(3) / r * Math.sqrt(1 - 1 / r)))
-  return r < 1.5 ? Math.PI - half : half
-}
-
 export type Fall = { r: number; rate: number; angle: number; time: number; readonly energy: number; readonly spin: number }
 
 /** Engine off at distance r, with the given speed (light speeds, as someone hovering there sees it), aimed `off` radians beside the centre. */

@@ -21,7 +21,8 @@ function rf(x: number, y: number, z: number) {
 const GX = [.1834346424956498, .525532409916329, .7966664774136267, .9602898564975363]
 const GW = [.362683783378362, .3137066458778873, .2223810344533745, .1012285362903763]
 
-export const edgeOfShadow = (r: number) => Math.asin(REACH / r * Math.sqrt(1 - 1 / r))
+/** Half the angle the shadow covers; from inside 1.5 radii it is more than half of everything. */
+export const edgeOfShadow = (r: number) => { const half = Math.asin(Math.min(1, REACH / r * Math.sqrt(1 - 1 / r))); return r < 1.5 ? Math.PI - half : half }
 
 export function theta(a: number, r: number) {
   const u0 = 1 / r, b = r * Math.sin(a) / Math.sqrt(1 - u0)

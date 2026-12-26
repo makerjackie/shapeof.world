@@ -50,17 +50,17 @@ vec3 bb(float T){ vec3 c = bb0(T); return c/dot(c,vec3(.2126,.7152,.0722)); }
 
 /** Disc atlas: (angle, ln r) -> height, density, turbulence. */
 export const GEO = HEAD + COMMON + `
-uniform sampler3D uN; uniform vec2 uSize; uniform float uCyc, uLod; out vec4 o;
+uniform sampler3D uN; uniform vec2 uSize; uniform float uCyc, uLod; uniform vec3 uFlow; out vec4 o;   // uFlow: how often banks and strands repeat round the disc (whole numbers), and how fine the strands are
 vec4 N(vec3 p, float l){ return textureLod(uN,p,l+uLod); }
 vec4 layer(float phi, float lr, float r, float seed){
   float f = phi/TAU; vec3 sd = vec3(seed*.37, seed*.61, seed*.23);
   vec3 q = vec3(phi, lr, seed*5.1);
   float wx = sin(2.*q.x+4.7*q.y+q.z)*.40 + sin(5.*q.x-7.9*q.y+q.z*1.7)*.32 + sin(11.*q.x+13.*q.y+q.z*2.3)*.17 + sin(23.*q.x-19.*q.y+q.z*3.1)*.09;
   float wy = sin(3.*q.x-5.3*q.y+q.z*1.3)*.45 + sin(7.*q.x+11.*q.y+q.z*.7)*.33 + sin(17.*q.x-21.*q.y+q.z*2.9)*.14;
-  float l2 = lr + wx*.045, f2 = f + wy*.012;
+  float l2 = lr + wx*mix(.045,.028,smoothstep(5.,10.,r)), f2 = f + wy*.012;
   vec4 A = N(vec3(f2*2., l2*1.5, .37)+sd, 0.);           // broad swells
-  vec4 B = N(vec3(f2*3., l2*4.9, .71)+sd, 1.);           // cloud banks
-  vec4 C = N(vec3(f2*3., l2*13., .53)+sd, 2.);          // streaks
+  vec4 B = N(vec3(f2*uFlow.x, l2*4.9, .71)+sd, 1.);           // cloud banks
+  vec4 C = N(vec3(f2*uFlow.y, l2*13.*uFlow.z, .53)+sd, 2.);          // streaks
   vec4 D = N(vec3(f2*2., l2*19., .19)+sd, 2.8);          // fine grooves of the inner disc
   float swell = A.x*.55 + A.w*.45, bank = B.x*.5 + B.w*.5, str = C.y*.5 + C.w*.5;
   return vec4(swell, bank, mix((D.y*.6+D.w*.4-.5)*1.2+.5, str, smoothstep(5.,10.,r)), B.z);
@@ -102,29 +102,16 @@ void main(){
   o = vec4(s0/r, s1/r, clamp(dh*1.5+.5,0.,1.), clamp(1.-hz/e1,0.,1.));
 }`
 
-/** Faint glow of the invented background sky; the stars themselves are drawn as points. */
-export const SKY = HEAD + `
-uniform sampler3D uN; uniform int uFace; uniform float uS; out vec4 o;
-vec3 dirOf(vec2 p){ if(uFace==0) return vec3(1.,-p.y,-p.x); if(uFace==1) return vec3(-1.,-p.y,p.x); if(uFace==2) return vec3(p.x,1.,p.y); if(uFace==3) return vec3(p.x,-1.,-p.y); if(uFace==4) return vec3(p.x,-p.y,1.); return vec3(-p.x,-p.y,-1.); }
-void main(){
-  vec2 p = gl_FragCoord.xy/uS*2.-1.; vec3 d = normalize(dirOf(p)); vec3 c = vec3(0.);
-  vec3 ax = normalize(vec3(.34,-.52,.79)); float b = dot(d,ax);
-  vec3 q = d*.5+.5; vec4 n1 = textureLod(uN,q*1.1,0.), n2 = textureLod(uN,q*2.7+n1.xyz*.12,0.), n3=textureLod(uN,q*6.1+n2.xyz*.1,0.);
-  float band = exp(-b*b*(9.+n1.x*10.)); float dust = smoothstep(.42,.75,n2.w*.65+n3.x*.45);
-  float neb = band*(.35+1.2*n2.x*n3.y*2.);
-  c += neb*mix(vec3(.050,.060,.092),vec3(.105,.078,.062), smoothstep(.45,.75,n1.y))*(1.-.82*dust*smoothstep(.2,0.,abs(b)));
-  o = vec4(c,1.);
-}`
-
 /** Main pass: follows each ray of light backwards through curved space, and gathers the disc's glow. */
 export const MARCH = HEAD + COMMON + HEIGHT + `
-uniform sampler2D uGeo, uLight, uBlue; uniform sampler3D uN; uniform samplerCube uSky;
+uniform sampler2D uGeo, uLight, uBlue; uniform sampler3D uN;
 uniform vec2 uRes, uJit, uTan, uShift; uniform vec3 uCam, uF, uR, uU, uBeta; uniform float uGam, uFrame, uCyc, uPix, uDt;
 uniform vec3 uPCam, uPF, uPR, uPU, uPBeta; uniform vec2 uPTan, uPShift; uniform float uPGam;
 uniform float uMass;        // 1: the real black hole. 0: nothing there, light goes straight. Every value in between is solved exactly.
 uniform float uTint;        // paints the two faces of the disc in different colours
 uniform float uShiftOn;     // Doppler and gravitational colour shift on or off
-uniform float uTPeak, uInner, uSheet, uGlow, uLightGain, uEmber, uStars;
+uniform float uBeam;        // the eye sees only a narrow band of colours, and that band brightens faster than the whole: extra powers of the shift
+uniform float uTPeak, uInner, uSheet, uGlow, uLightGain, uEmber, uKey;
 layout(location=0) out vec4 oC; layout(location=1) out vec4 oM;
 const int STEPS = 170;
 const float RESC = 15.5;
@@ -136,24 +123,8 @@ float rimFade(float r, vec4 g){ return smoothstep(ROUT,ROUT-3.6,r+((g.w-.5)*5.+(
 // frequency shift of gas on a circular orbit, seen by a hovering observer (exact)
 float redshift(float r, float E, float Lz){ float ut = inversesqrt(max(1.-1.5*uMass/r,.02)); return mix(1., 1./(ut*(E+omega(r)*sqrt(uMass)*Lz)), uShiftOn); }
 vec3 curl(vec3 a){ return vec3(.20,.085,.07)*(sin(TAU*(a.yzx*vec3(2.,1.,2.)+a.zxy*vec3(1.,2.,1.)))+.55*sin(TAU*(a.yzx*vec3(5.,3.,4.)-a.zxy*vec3(3.,4.,3.)))); }
-uvec3 h3(uvec3 v){ v = v*1664525u + 1013904223u; v.x += v.y*v.z; v.y += v.z*v.x; v.z += v.x*v.y; v ^= v>>16u; v.x += v.y*v.z; v.y += v.z*v.x; v.z += v.x*v.y; return v; }
-vec3 tint(float k){ return k<.5 ? mix(vec3(1.,.60,.34),vec3(1.,.90,.78),k*2.) : mix(vec3(1.,.95,.9),vec3(.58,.74,1.),k*2.-1.); }
 // the upper face stays warm, the lower face turns blue
 vec3 paint(vec3 c, float side){ if(uTint<=0.) return c; float l = dot(c,vec3(.2126,.7152,.0722)); return mix(c, l*(side>0. ? vec3(1.42,.94,.30) : vec3(.30,1.05,2.30)), uTint); }
-// point stars, drawn at a constant size in screen pixels and brightened by the lens magnification
-vec3 stars(vec3 d, vec3 dx, vec3 dy, float omega0){
-  vec3 a = abs(d); int face; vec3 q=d, qx=dx, qy=dy;
-  if(a.x>=a.y && a.x>=a.z){ q=d.yzx; qx=dx.yzx; qy=dy.yzx; face=0; } else if(a.y>=a.z){ q=d.zxy; qx=dx.zxy; qy=dy.zxy; face=1; } else face=2;
-  face = face*2 + (q.z>0.?1:0); float iz=1./q.z; vec2 uv=q.xy*iz; vec2 ux=(qx.xy-uv*qx.z)*iz, uy=(qy.xy-uv*qy.z)*iz;
-  float det = ux.x*uy.y-ux.y*uy.x; float sz = length(ux)+length(uy); if(abs(det)<1e-12) return vec3(0.);
-  mat2 inv = mat2(uy.y,-ux.y,-uy.x,ux.x)/det; float amp = clamp(omega0/max(length(cross(dx,dy)),1e-12),.05,3.);
-  vec3 c = vec3(0.);
-  for(int L=0;L<3;L++){ float g = L==0?70.:(L==1?26.:9.), w = smoothstep(1.5,.7,sz*g); if(w<=0.) continue;    // the sky squeezed together: the faint ones go first
-    vec2 p=(uv*.5+.5)*g; ivec2 b=ivec2(floor(p-.5));
-    for(int k=0;k<4;k++){ ivec2 cc=b+ivec2(k&1,k>>1); vec3 r=vec3(h3(uvec3(cc+17,face*7+L*31+5)))/4294967295.; vec2 sp=((vec2(cc)+.5+(r.xy-.5)*.96)/g-.5)*2.;
-      vec2 o = inv*(sp-uv); float m = (L==0?.16:(L==1?.9:4.))*pow(r.z,3.5)+.015; c += w*tint(fract(r.z*57.3+r.x*9.1))*m*exp(-dot(o,o)*1.5); } }
-  return c*amp;
-}
 // screen point -> direction for someone hovering here; D: how much bluer the moving ship sees that light
 vec3 dirAt(vec2 ndc, out float D){
   vec3 d = normalize(uF + (ndc.x-uShift.x)*uTan.x*uR + (ndc.y-uShift.y)*uTan.y*uU);
@@ -166,10 +137,10 @@ vec3 trace(vec3 n, float D, float bn, out bool esc, out vec3 v, out float Tr, ou
   float cyc0 = uTime/uCyc; float ph0=fract(cyc0), ph1=fract(cyc0+.5), k0=mod(floor(cyc0),64.), k1=mod(floor(cyc0+.5),64.);
   float w0 = 1.-abs(2.*ph0-1.), w1 = 1.-w0; w0=w0*w0*(3.-2.*w0); w1=w1*w1*(3.-2.*w1); float wn = 1./sqrt(w0*w0+w1*w1);
   float hzp=-1., dsp=0.; int cross_=0; bool landed=false;
-  float fine = smoothstep(2.6,1.6,r); int most = STEPS+int(fine*160.);    // from close to the hole the thin rings around the sky need finer steps
+  float fine = (1.-smoothstep(1.6,2.6,r)); int most = STEPS+int(fine*160.);    // from close to the hole the thin rings around the sky need finer steps
   for(int i=0;i<most;i++){
     r = length(x); float rv = dot(x,v);
-    if(r<1.5*uMass && rv<0.){ Tr=0.; break; }            // inside the photon sphere and moving in: captured
+    if(r<1.5*uMass && rv<0.) break;                      // inside the photon sphere and moving in: captured, nothing shines from there
     if(r>RESC && rv>0.){                                 // clear of the disc: add the small bend that is left, and stop
       esc=true; float V=length(v); vec3 u=v/V; float ca=rv/(r*V); vec3 pe=x-u*dot(x,u); float bb=length(pe);
       v = bb>1e-4 ? u-pe/bb*(2.-3.*ca+ca*ca*ca)*.5*uMass/bb : u; break; }
@@ -188,7 +159,7 @@ vec3 trace(vec3 n, float D, float bn, out bool esc, out vec3 v, out float Tr, ou
       float foot = dist*uPix; float lod = max(log2(foot/(.0032*rs)),0.) + min(bend*6.,1.7);
       vec4 g = textureLod(uGeo, uv, lod);
       float H = g.x*hs, wis=.5, det=0., det2=0., dl0=0., dl=0.; vec3 a0=vec3(0.), a1=a0;
-      float dfade = smoothstep(22.,8.,dist)*smoothstep(4.6,6.6,rs);     // near-field detail, sheared with the flow
+      float dfade = (1.-smoothstep(8.,22.,dist))*smoothstep(4.6,6.6,rs);     // near-field detail, sheared with the flow
       if(dfade>0. && za<H+.42*hs){
         float om = omega(rs), p0=(phi-om*(ph0*uCyc+uCyc*.35))/TAU, p1=(phi-om*(ph1*uCyc+uCyc*.35))/TAU;
         dl = max(log2(foot/(rs*.0006*clamp(abs(v.z)*2.4,.4,1.))),0.);
@@ -197,9 +168,13 @@ vec3 trace(vec3 n, float D, float bn, out bool esc, out vec3 v, out float Tr, ou
         vec4 d0=textureLod(uN,a0,dl), d1=textureLod(uN,a1,dl);
         wis = mix(.5, d0.x*w0/(w0+w1)+d1.x*w1/(w0+w1), dfade);
         det  = ((d0.w*.75+d0.y*.25-.5)*w0 + (d1.w*.75+d1.y*.25-.5)*w1)*wn*dfade;
-        float f2 = smoothstep(17.,9.,dist)*dfade;                       // finest octave only where it can be resolved
-        if(f2>0.){ vec4 e0=textureLod(uN,a0*vec3(4.,3.3,3.)+curl(a0),dl+1.9), e1=textureLod(uN,a1*vec3(4.,3.3,3.)+curl(a1),dl+1.9);
-          det2 = ((e0.w*.7+e0.y*.3-.5)*w0 + (e1.w*.7+e1.y*.3-.5)*w1)*wn*f2; }
+        float f2 = (1.-smoothstep(9.,18.,dist))*dfade;                       // finest octave only where it can be resolved
+        if(f2>0.){
+          // Hot filaments stretch along the flow, not vertically through it.
+          // Keep the angle periodic at the seam and use the same sheared coordinates as the cloud.
+          const vec3 strand=vec3(1.5,3.2,.72);
+          vec4 e0=textureLod(uN,a0*strand+curl(a0)*.55,dl+1.35), e1=textureLod(uN,a1*strand+curl(a1)*.55,dl+1.35);
+          det2 = ((e0.w*.5+e0.y*.5-.5)*w0 + (e1.w*.5+e1.y*.5-.5)*w1)*wn*f2; }
       }
       float relief = det*1.15+det2*.40; relief = relief>0. ? relief*.8 : relief*1.25;
       float hz = H + relief*hs - za;                     // height below the local cloud top
@@ -220,9 +195,9 @@ vec3 trace(vec3 n, float D, float bn, out bool esc, out vec3 v, out float Tr, ou
         float deep = clamp(hz/(hs*.55),0.,1.);
         float inner = 1.-vol(rs);
         float Ti = uTPeak*prof(rs)*(1.+(g.w-.5)*.25);
-        float hot = deep*smoothstep(1.15,.15,za/hs);
+        float hot = deep*(1.-smoothstep(.15,1.15,za/hs));
         float To = 2050.*sqrt(14./rs)*(.70+.36*hot+(det*.55+det2*.34));
-        vec3 thin = bb(Ti*gd)*pow(Ti*gd/uTPeak,4.)*uInner*(.45+.55*g.y)*max(1.+det*1.5+det2*1.1,.25);
+        vec3 thin = bb(Ti*gd)*pow(Ti*gd/uTPeak,4.)*pow(gd,uBeam)*uInner*(.45+.55*g.y)*max(1.+det*1.5+det2*1.1,.25);
         vec3 em = mix(bb(To*gd)*vec3(1.,.62,.6)*uEmber*pow(To*gd/2000.,4.) + thin*uGlow*(.35+.65*deep), thin, inner);
         // light from the inner disc and its bent arch, with real shadows between the clouds
         if(dfade>0. && Tr>.10){ vec3 to = vec3(0.,-22.*.0045,0.);
@@ -237,7 +212,8 @@ vec3 trace(vec3 n, float D, float bn, out bool esc, out vec3 v, out float Tr, ou
         float g2 = gd*gd; vec3 lcol = bb(3900.*gd)*g2*g2*uLightGain/(rs*rs);
         vec3 ALB = pow(vec3(1.,.64,.32), vec3(.55+1.4*clamp(dz/(hs*.22)+.22-det2*1.3,0.,1.2)));   // every extra scattering makes the light redder
         vec3 sc = lcol*(ALB*vis*hg*selfT + ALB*ALB*(.03+.06*g.x)*exp(-dz/(hs*.4)));
-        vec3 S = paint(em*(dens/(dens+haze)) + sc, xs.z);
+        float streak=clamp(1.+det2*2.2,.5,1.65);
+        vec3 S = paint((em*(dens/(dens+haze)) + sc)*streak, xs.z);
         float a = 1.-exp(-sig*ds);
         C += Tr*a*S; float w = Tr*a; Xs += w*xs; Ds += w*dist; Ws += w; Tr *= 1.-a;
         if(Tr<.015){ Tr=0.; break; }
@@ -250,11 +226,26 @@ vec3 trace(vec3 n, float D, float bn, out bool esc, out vec3 v, out float Tr, ou
       float k = xo.z/(xo.z-x.z); vec3 xc = mix(xo,x,k); float rs = length(xc.xy), e = 1.-vol(rs);
       if(rs>2.3 && rs<ROUT){
         float lr=log(rs), phi=atan(xc.y,xc.x), cz = abs(v.z)/length(v); vec2 uv = vec2(phi/TAU,(lr-LR0)/(LR1-LR0));
-        float lod = max(log2(dist*uPix/(.0032*rs)/sqrt(max(cz,.04))),0.) + min(bend*3.,1.);
+        float arch = smoothstep(.25,1.2,bend);    // the far side, lifted over the hole: many fine strands, so more contrast
+        float lod = max(log2(dist*uPix/(.0032*rs)/sqrt(max(cz,.04)))-.5*arch,0.);
         vec4 g = textureLod(uGeo, uv, lod);
         float gd = redshift(rs,E,L.z)*D, st = (g.w-.5), rim = smoothstep(2.55,3.25,rs);
-        float T0 = uTPeak*prof(rs)*(1.+st*.16+(g.x-.42)*.16);
-        vec3 em = paint(bb(T0*gd)*pow(T0*gd/uTPeak,4.)*uInner*clamp(.74*exp(st*uStreak+(g.y-.55)*.35+(g.x-.45)*uSwell),.08,2.6)*mix(1.,.45,smoothstep(8.,ROUT,rs)), xo.z);
+        float T0 = uTPeak*prof(rs)*(1.+(st+g.x-.42)*mix(.16,.9,arch));
+        vec3 em = paint(bb(T0*gd)*pow(T0*gd/uTPeak,4.)*pow(gd,uBeam)*uInner*clamp(mix(.74,.54,arch)*exp(st*uStreak*mix(1.,4.,arch)+(g.y-.55)*.35+(g.x-.45)*uSwell),.05,2.6)*mix(1.,.45,smoothstep(8.,ROUT,rs)), xo.z);
+        // The nearby, receding side spans far more pixels than the atlas.
+        // Resolve its narrow streams at the plane crossing, once per ray.
+        float spacing=dist*uPix/(rs*max(cz,.08));
+        float strands=uCloud*smoothstep(3.5,6.,rs)*(1.-smoothstep(.006,.016,spacing));
+        if(strands>.01 && Tr>.025){
+          float lodF=max(log2(max(1.,spacing*2300.)),0.);
+          float advect=omega(rs)*uCyc/TAU;
+          vec2 p=phi/TAU-advect*(vec2(ph0,ph1)+.35);
+          float l=(lr+(g.w-.5)*.009+(g.x-.5)*.006)*41.;
+          vec4 s0=textureLod(uN,vec3(p.x*5.,l,.41+k0*.37),lodF);
+          vec4 s1=textureLod(uN,vec3(p.y*5.,l,.91+k1*.37),lodF);
+          vec2 f=((s0.yw-.5)*w0+(s1.yw-.5)*w1)*wn;
+          em*=clamp(1.+dot(f,vec2(1.35,1.6))*strands,.48,1.8);
+        }
         e = max(e*rimFade(rs,g), uSheet*rimFade(rs,g)*(.35+.65*g.y)); em *= mix(1.,uGlow,vol(rs));     // under the clouds the thin sheet goes on
         float tau = (.6+2.4*g.y)*rim*1.6/max(cz,.12); float a = (1.-exp(-tau))*e;
         C += Tr*a*em; float w = Tr*a; Xs += w*xc; Ds += w*dist; Ws += w; Tr *= 1.-a; if(Tr<.015){ Tr=0.; break; }
@@ -269,49 +260,49 @@ void main(){
   bool esc; vec3 v, Xs; float Tr, bend; vec2 WD; vec3 C = trace(n,D,bn,esc,v,Tr,Xs,WD,bend); float Ws=WD.x, Ds=WD.y;
   { vec3 L=cross(uCam,n); float m2 = uMass*uMass, b2 = dot(L,L)/(1.-uMass/length(uCam));   // impact parameter squared; the photon ring sits at 27/4
     if(m2>.002 && b2>6.65*m2 && b2<8.6*m2 && dot(n,uCam)<0.) { bool e2; vec3 v2,X2; float T2,q1,D2; vec2 W2;
-      for(int k=0;k<3;k++){ vec2 o = k==0?vec2(.5,.17):(k==1?vec2(-.17,.5):vec2(-.4,-.35)); vec3 n2 = dirAt(ndc+o*2./uRes,D2); C += trace(n2,D2,bn,e2,v2,T2,X2,W2,q1); Tr+=T2*(e2?1.:0.); } C*=.25; Tr*=.25; } }
-  vec3 dir = normalize(v), ddx = dFdx(dir), ddy = dFdy(dir); float om0 = length(cross(dFdx(n),dFdy(n)));
-  if(esc && uStars>0.) { float gs = D/sqrt(1.-uMass/length(uCam)); vec3 sk = textureLod(uSky, dir, 0.).rgb*.045 + stars(dir,ddx,ddy,om0)*.55*smoothstep(2.6,.4,bend); C += Tr*sk*min(gs*gs*gs*gs,24.)*uStars; }
+      for(int k=0;k<3;k++){ vec2 o = k==0?vec2(.5,.17):(k==1?vec2(-.17,.5):vec2(-.4,-.35)); vec3 n2 = dirAt(ndc+o*2./uRes,D2); C += trace(n2,D2,bn,e2,v2,T2,X2,W2,q1); Tr+=T2; } C*=.25; Tr*=.25; } }
   // motion of the first visible gas (straight-line position; good enough near the camera)
   float Dh = length(uCam); vec3 ap, dX = vec3(0.);
-  if(Ws>.05){ float Dm = Ds/Ws; vec3 X = Xs/Ws; float direct = smoothstep(.35,.1, length(X-(uCam+n*Dm))/max(Dm,.1));
+  if(Ws>.05){ float Dm = Ds/Ws; vec3 X = Xs/Ws; float direct = (1.-smoothstep(.1,.35, length(X-(uCam+n*Dm))/max(Dm,.1)));
     float rr = max(length(X.xy),3.); dX = -omega(rr)*vec3(-X.y,X.x,0.)*uDt*direct*smoothstep(.05,.4,Ws); ap = uCam+n*mix(Dh,Dm,direct)+dX; }
   else ap = uCam+n*mix(400.,Dh,smoothstep(.03,.12,bend));
   vec3 rel = normalize(ap-uPCam); float kb = dot(uPBeta,rel); rel += (uPGam*uPGam/(uPGam+1.)*kb+uPGam)*uPBeta;
   float zf = max(dot(rel,uPF),1e-3); vec2 pn = vec2(dot(rel,uPR)/uPTan.x, dot(rel,uPU)/uPTan.y)/zf + uPShift;
   oM = vec4((ndc-pn)*.5, Ws, 0.);
-  oC = vec4(min(C,vec3(200.)),1.);
+  C *= uKey;                                           // more than 1 for the ship: the disc is what lights it
+  oC = vec4(min(C,vec3(200.)),Tr);                     // alpha: how much of the sky behind comes through the gas
 }`
 
 /** Blends each frame with the ones before it: smooth edges, and full size from fewer rays. */
 export const TAA = HEAD + `
 uniform sampler2D uC, uM, uH; uniform vec2 uLo, uHi, uJit; uniform float uReset, uRush; out vec4 o;
-vec3 ty(vec3 c){ c = c/(1.+max(c.r,max(c.g,c.b))); return vec3(dot(c,vec3(.25,.5,.25)), dot(c,vec3(.5,0.,-.5)), dot(c,vec3(-.25,.5,-.25))); }
-vec3 fy(vec3 y){ float t=y.x-y.z; vec3 c = max(vec3(t+y.y, y.x+y.z, t-y.y),0.); return c/max(1.-max(c.r,max(c.g,c.b)),1e-3); }
-vec3 hist(vec2 uv){ vec2 p=uv*uHi-.5, f=fract(p), i=floor(p)+.5; vec2 w0=f*(-.5+f*(1.-.5*f)), w1=1.+f*f*(-2.5+1.5*f), w2=f*(.5+f*(2.-1.5*f)), w3=f*f*(-.5+.5*f);
+vec4 ty(vec4 v){ vec3 c = v.rgb/(1.+max(v.r,max(v.g,v.b))); return vec4(dot(c,vec3(.25,.5,.25)), dot(c,vec3(.5,0.,-.5)), dot(c,vec3(-.25,.5,-.25)), v.a); }
+vec3 fy(vec4 y){ float t=y.x-y.z; vec3 c = max(vec3(t+y.y, y.x+y.z, t-y.y),0.); return c/max(1.-max(c.r,max(c.g,c.b)),1e-3); }
+vec4 hist(vec2 uv){ vec2 p=uv*uHi-.5, f=fract(p), i=floor(p)+.5; vec2 w0=f*(-.5+f*(1.-.5*f)), w1=1.+f*f*(-2.5+1.5*f), w2=f*(.5+f*(2.-1.5*f)), w3=f*f*(-.5+.5*f);
   vec2 w12=w1+w2, t0=(i-1.)/uHi, t3=(i+2.)/uHi, t12=(i+w2/w12)/uHi;
-  vec4 s = vec4(textureLod(uH,vec2(t12.x,t12.y),0.).rgb,1.)*w12.x*w12.y + vec4(textureLod(uH,vec2(t0.x,t12.y),0.).rgb,1.)*w0.x*w12.y + vec4(textureLod(uH,vec2(t3.x,t12.y),0.).rgb,1.)*w3.x*w12.y
-    + vec4(textureLod(uH,vec2(t12.x,t0.y),0.).rgb,1.)*w12.x*w0.y + vec4(textureLod(uH,vec2(t12.x,t3.y),0.).rgb,1.)*w12.x*w3.y;
-  return max(s.rgb/s.a,0.); }
+  float W = 0.; vec4 s = vec4(0.);
+#define TAP(u,w) { float k = w; s += textureLod(uH,u,0.)*k; W += k; }
+  TAP(t12,w12.x*w12.y) TAP(vec2(t0.x,t12.y),w0.x*w12.y) TAP(vec2(t3.x,t12.y),w3.x*w12.y) TAP(vec2(t12.x,t0.y),w12.x*w0.y) TAP(vec2(t12.x,t3.y),w12.x*w3.y)
+  return max(s/W,0.); }
 void main(){
   vec2 uv = gl_FragCoord.xy/uHi, q = uv*uLo-.5-uJit; ivec2 b = ivec2(round(q)), mx = ivec2(uLo)-1;
-  vec3 c=vec3(0.), m1=vec3(0.), m2=vec3(0.); float ws=0., near=0., wq=0.;
-  for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){ ivec2 k=clamp(b+ivec2(x,y),ivec2(0),mx); vec3 s=ty(texelFetch(uC,k,0).rgb); vec2 d=vec2(b+ivec2(x,y))-q;
+  vec4 c=vec4(0.), m1=vec4(0.), m2=vec4(0.); float ws=0., near=0., wq=0.;
+  for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){ ivec2 k=clamp(b+ivec2(x,y),ivec2(0),mx); vec4 s=ty(texelFetch(uC,k,0)); vec2 d=vec2(b+ivec2(x,y))-q;
     float w=exp(-2.3*dot(d,d)); float wb=exp(-.5*dot(d,d)); c+=s*w; ws+=w; near=max(near,w); m1+=s*wb; m2+=s*s*wb; wq+=wb; }
   c/=ws; m1/=wq; m2/=wq;
-  vec3 sg=sqrt(max(m2-m1*m1,0.));
+  vec4 sg=sqrt(max(m2-m1*m1,0.));
   vec2 mv = textureLod(uM, uv, 0.).xy; vec2 pu = uv-mv;
   float a = mix(.05,.15,near); a = mix(a,.35,uRush);
-  vec3 h;
+  vec4 h;
   if(uReset>.5 || any(lessThan(pu,vec2(0.))) || any(greaterThan(pu,vec2(1.)))){ h=c; a=1.; }
-  else { h = ty(hist(pu)); float px=length(mv*uHi), st=smoothstep(2.5,.4,px), gk=mix(2.1,3.,st);
+  else { h = ty(hist(pu)); float px=length(mv*uHi), st=(1.-smoothstep(.4,2.5,px)), gk=mix(2.1,3.,st);
     h=clamp(h,m1-gk*sg,m1+gk*sg); a = mix(a, min(a*1.8,1.), smoothstep(2.,24.,px)); }
-  o = vec4(fy(mix(h,c,a)),1.);
+  h = mix(h,c,a); o = vec4(fy(h),clamp(h.a,0.,1.));
 }`
 
 export const DOWN = HEAD + `
-uniform sampler2D uT; uniform vec2 uPx; uniform float uFirst; out vec4 o;
-vec3 S(vec2 u){ return textureLod(uT,u,0.).rgb; }
+uniform sampler2D uT, uK; uniform vec2 uPx; uniform float uFirst, uShip, uExp; out vec4 o;
+vec3 S(vec2 u){ vec3 c=textureLod(uT,u,0.).rgb; if(uShip>0.){ vec4 k=textureLod(uK,u,0.); c=c*(1.-k.a*uShip)+k.rgb/max(1.-max(k.r,max(k.g,k.b)),.02)*uShip/uExp; } return c; }
 float K(vec3 c){ return 1./(1.+max(c.r,max(c.g,c.b))*uFirst); }
 void main(){ vec2 u = gl_FragCoord.xy*2.*uPx;
   vec3 a=S(u+uPx*vec2(-2,-2)),b=S(u+uPx*vec2(0,-2)),c=S(u+uPx*vec2(2,-2)),d=S(u+uPx*vec2(-2,0)),e=S(u),f=S(u+uPx*vec2(2,0)),g=S(u+uPx*vec2(-2,2)),h=S(u+uPx*vec2(0,2)),i=S(u+uPx*vec2(2,2)),
@@ -335,7 +326,7 @@ void main(){ vec2 tx=1./vec2(textureSize(uT,0)), uv=gl_FragCoord.xy*tx; float k=
   o=vec4(c/W,1.); }`
 
 export const FINAL = HEAD + `
-uniform sampler2D uC, uB, uS, uK, uBlue; uniform vec2 uHi; uniform float uExp, uBloom, uFade, uAsp, uSoft, uPhoto, uPhotoExp, uShip; out vec4 o;
+uniform sampler2D uC, uB, uS, uK, uBlue, uSkyT, uSkyB; uniform vec2 uHi; uniform float uExp, uBloom, uFade, uAsp, uSoft, uPhoto, uPhotoExp, uShip, uGas, uStars, uSkyGlow; uniform vec4 uSkyTone; out vec4 o;
 vec3 bspline(sampler2D s, vec2 uv){ vec2 sz=vec2(textureSize(s,0)); vec2 p=uv*sz-.5, i=floor(p), f=p-i;
   vec2 w0=(1.-f)*(1.-f)*(1.-f)/6., w1=(4.-6.*f*f+3.*f*f*f)/6., w3=f*f*f/6., w2=1.-w0-w1-w3, g0=w0+w1, g1=w2+w3, h0=(i-.5+w1/g0)/sz, h1=(i+1.5+w3/g1)/sz;
   return g0.y*(g0.x*textureLod(s,h0,0.).rgb+g1.x*textureLod(s,vec2(h1.x,h0.y),0.).rgb)+g1.y*(g0.x*textureLod(s,vec2(h0.x,h1.y),0.).rgb+g1.x*textureLod(s,h1,0.).rgb); }
@@ -343,14 +334,19 @@ float cv(float x){ x=pow(max(x,0.),1.32); return x/(x+.473); }
 vec3 curve(vec3 x){ // half per-channel, half hue-preserving, so hot gas keeps its colour until it is really bright
   float m = max(x.r,max(x.g,x.b))+1e-6, t = cv(m); vec3 h = x/m; h = mix(h,vec3(1.),pow(t,7.)); return mix(vec3(cv(x.r),cv(x.g),cv(x.b)), h*t, .62); }
 void main(){ vec2 uv=gl_FragCoord.xy/uHi; vec3 c=vec3(0.);
-  if(uSoft<1.) c=textureLod(uC,uv,0.).rgb;
+  float through=1.;
+  if(uGas>0.){ vec4 g=textureLod(uC,uv,0.); c=g.rgb; through=mix(1.,g.a,uGas); }
   if(uSoft>0.) c=mix(c,bspline(uS,uv),uSoft);
   vec3 ph=vec3(0.);
   if(uPhoto>0.){ float I=dot(c,vec3(.2126,.7152,.0722))*uPhotoExp; I/=1.+max(I-.75,0.)*.8; ph=pow(clamp(2.*I-vec3(0.,.5,1.),0.,1.),vec3(2.2)); }   // one measured brightness, coloured orange like the published picture
-  c = mix(c,textureLod(uB,uv,0.).rgb,uBloom)*uExp;
-  if(uShip>0.){ vec4 k=textureLod(uK,uv,0.); c = c*(1.-k.a*uShip)+k.rgb*uShip; }
+  if(uShip>0.){ vec4 k=textureLod(uK,uv,0.); c = c*(1.-k.a*uShip)+k.rgb/max(1.-max(k.r,max(k.g,k.b)),.02)*uShip/uExp; through*=1.-k.a*uShip; }
+  if(uGas>0.) c = mix(c,textureLod(uB,uv,0.).rgb,uBloom)*uExp*uGas;
   { float l0=dot(c,vec3(.2126,.7152,.0722)); c=max(mix(vec3(l0),c,1.16),0.)*vec3(1.,1.,1.03); } vec2 q=(uv-.5)*vec2(min(uAsp,1.4),1.); c*=mix(1.,.62,smoothstep(.25,.95,length(q)*1.15));
-  c = curve(c); c = pow(c, mix(vec3(1.),vec3(.96,1.13,1.10),smoothstep(1.,.35,max(c.r,max(c.g,c.b)))*.55+.45)); float l=dot(c,vec3(.2126,.7152,.0722)); c = max(mix(vec3(l),c,1.12),0.);
+  c = curve(c); c = pow(c, mix(vec3(1.),vec3(.96,1.13,1.10),(1.-smoothstep(.35,1.,max(c.r,max(c.g,c.b))))*.55+.45)); float l=dot(c,vec3(.2126,.7152,.0722)); c = max(mix(vec3(l),c,1.12),0.);
+  if(uStars>0.){ // the sky keeps its own exposure, as if by a second, longer picture; the gas glows on top of it
+    vec3 k=(texelFetch(uSkyT,ivec2(gl_FragCoord.xy),0).rgb+textureLod(uSkyB,uv,0.).rgb*uSkyGlow)*through*mix(1.,.80,smoothstep(.3,1.05,length(q)*1.15));
+    k=mix(vec3(dot(k,vec3(.2126,.7152,.0722))),k,uSkyTone.w)*uSkyTone.rgb*uStars;
+    k=k/pow(1.+pow(k,vec3(3.)),vec3(1./3.)); c=1.-(1.-min(c,1.))*(1.-k); }
   c = mix(c,ph,uPhoto);
   c = mix(c*12.92, 1.055*pow(max(c,1e-5),vec3(1./2.4))-.055, step(.0031308,c))*uFade;
   float n0=texelFetch(uBlue,ivec2(gl_FragCoord.xy)&63,0).r, n1=texelFetch(uBlue,(ivec2(gl_FragCoord.xy)+31)&63,0).r;

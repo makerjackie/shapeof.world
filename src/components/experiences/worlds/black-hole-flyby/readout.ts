@@ -1,4 +1,4 @@
-import { HOVER } from './director'
+import { HOVER } from './journey'
 import { UNIT_HOURS } from './orbit'
 
 /** How much more time passes far away while an hour passes for you. */

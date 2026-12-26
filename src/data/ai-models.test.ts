@@ -59,9 +59,8 @@ describe('AI model collections', () => {
     }
   })
 
-  it('keeps Eric Bruneton credited for the spaceship near the black hole', () => {
-    // The black hole itself is drawn by our own renderer now; the ship is still his.
+  it('names no model for the black hole, and keeps the photographers of the sky behind it', () => {
     expect(getWorld('black-hole-flyby')?.provenance).toEqual({ origin: 'human-led' })
-    expect(getWorld('black-hole-flyby')?.sources.map((source) => source.url)).toContain('https://github.com/ebruneton/black_hole_shader')
+    expect(getWorld('black-hole-flyby')?.sources.map((source) => source.url)).toEqual(expect.arrayContaining(['https://www.eso.org/public/images/eso0932a/', 'https://www.eso.org/public/images/eso0934a/']))
   })
 })

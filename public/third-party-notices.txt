@@ -118,11 +118,6 @@ d3-hierarchy 3.1.2
   Source: https://github.com/d3/d3-hierarchy
   License: ISC (full text below)
 
-Eric Bruneton Black Hole Shader — BSD-3-Clause
-  Spaceship mesh and textures of the black hole world.
-  Source: https://github.com/ebruneton/black_hole_shader
-  Full license: /assets/oss-source/LICENSE-black-hole-shader.txt
-
 -------------------------------------------------------------------------------
 MOL* — MIT LICENSE
 -------------------------------------------------------------------------------
