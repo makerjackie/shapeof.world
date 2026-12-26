@@ -104,6 +104,13 @@ export function markers(container:HTMLElement) {
     if(!stage)return
     const b=stage.getBoundingClientRect()
     reserved.length=0
+    // The world canvas extends under the display cutout. A projected
+    // landmark must remain at its physical anchor, with its label in view.
+    const insets=getComputedStyle(stage)
+    const left=parseFloat(insets.getPropertyValue('--city-left'))
+    const right=parseFloat(insets.getPropertyValue('--city-right'))
+    if(left>0)reserved.push({x:0,y:0,r:left,b:b.height})
+    if(right>0)reserved.push({x:b.width-right,y:0,r:b.width,b:b.height})
     const map=container.classList.contains('city-map')
     captions.length=0
     if(map)for(const caption of container.querySelectorAll('.wk-pin span')){

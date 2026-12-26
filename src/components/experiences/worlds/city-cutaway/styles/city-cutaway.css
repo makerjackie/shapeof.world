@@ -30,13 +30,23 @@
   .wk:has(.city-scene) .wk-transport span { font-size:12px; }
 }
 @container (max-height:510px) and (orientation:landscape) {
-  .wk:has(.city-scene) .wk-readout { left:auto; bottom:auto; top:calc(var(--wk-top) + 6px); right:18px; min-width:124px; display:grid; gap:2px; font-size:12px; }
+  /* Keep the world full bleed, but leave the camera cutout clear in either orientation. */
+  .wk:has(.city-scene) {
+    --city-left: env(safe-area-inset-left, 0px);
+    --city-right: env(safe-area-inset-right, 0px);
+    --city-side: max(var(--city-left), var(--city-right));
+  }
+  .wk:has(.city-scene) .wk-steps {
+    left:calc(50% - min(52px, var(--city-side)));
+    width:min(570px, 100cqw - 172px, 100cqw - 130px - 2 * var(--city-side));
+  }
+  .wk:has(.city-scene) .wk-readout { left:auto; bottom:auto; top:calc(var(--wk-top) + 6px); right:max(18px, var(--city-right) + 6px); min-width:124px; display:grid; gap:2px; font-size:12px; }
   .wk:has(.city-scene) .wk-readout > div { gap:8px; }
-  .wk:has(.city-scene):has(.wk-steps) .wk-tools { right:8px; bottom:calc(var(--wk-rail) + 5px); }
-  .wk:has(.city-scene) .wk-title { max-width:min(36cqw,260px); top:calc(var(--wk-top) - 4px); }
+  .wk:has(.city-scene):has(.wk-steps) .wk-tools { display:flex; right:calc(8px + var(--city-right)); bottom:calc(var(--wk-rail) + 5px); }
+  .wk:has(.city-scene) .wk-title { margin-left:max(0px, var(--city-left) - 10px); max-width:min(36cqw,260px); top:calc(var(--wk-top) - 4px); }
   .wk:has(.city-scene) .wk-title.is-opening { max-width:51cqw; }
-  .wk:has(.city-scene) .wk-card { left:auto; right:14px; width:min(36cqw,280px); }
-  .wk:has(.city-scene):has(.wk-transport) .wk-card { bottom:auto; max-height:calc(100cqh - var(--wk-top) - 99px); }
+  .wk:has(.city-scene) .wk-card { left:auto; right:max(14px, var(--city-right) + 6px); width:min(36cqw,280px); }
+  .wk:has(.city-scene):has(.wk-transport) .wk-card { bottom:auto; max-height:calc(100cqh - var(--wk-top) - var(--wk-rail) - 101px); }
   .wk:has(.city-scene) .wk-card-body { font-size:13px; line-height:1.5; }
   .wk:has(.city-meter) .wk-title { top:calc(var(--wk-top) - 4px); }
   .wk .city-meter .wk-tabs button { min-width:42px; padding:0 7px; height:29px; font-size:12px; }
@@ -45,7 +55,7 @@
 }
 @container (max-height:510px) and (orientation:landscape) and (max-width:804px) {
   /* Leave the three tools a clear 114px at the end of the step bar. */
-  .wk:has(.city-scene) .wk-steps { left:calc(50% - 50px); width:calc(100cqw - 130px); }
+  .wk:has(.city-scene) .wk-steps { left:calc(50% - 50px); width:calc(100cqw - 130px - 2 * var(--city-side)); }
   .wk:has(.city-scene) .wk-transport { bottom:calc(var(--wk-rail) + 53px); }
   .wk:has(.city-scene) .wk-title { max-width:38cqw; left:18px; }
   .wk:has(.city-scene) .wk-readout { font-size:12px; line-height:1.25; }
@@ -53,11 +63,15 @@
   .wk:has(.city-scene) .wk-tools { flex-direction:row; }
 }
 @container (max-height:345px) and (orientation:landscape) {
+  .wk:has(.city-scene) .wk-readout { top:calc(var(--wk-top) - 4px); gap:1px; line-height:1.25; }
   .wk:has(.city-scene) .wk-title h2 { font-size:16px; }
   .wk:has(.city-scene) .wk-title > p:not(.wk-kicker) { line-height:1.36; }
   .wk:has(.city-scene) .wk-action.is-outline { min-height:31px; }
 }
-
+@container (max-height:350px) and (max-width:640px) and (orientation:landscape) {
+  /* Leave the full rain controls visible below the two-line tide question. */
+  .wk:has(.city-meter) .wk-title { max-width:min(54cqw, 100cqw - 222px - var(--city-left) - var(--city-right)); }
+}
 
 /* The panorama fits each label around the projected landmark. Keep all
    four tappable even when there is little distance between the far sites. */

@@ -197,6 +197,19 @@ describe('Tidewater Bay guide',()=>{
     const lookingAway=anchors.map((p,i)=>({...p,out:i===0}))
     expect(locateNames(lookingAway,occupied,320,568)[0]).toBeUndefined()
   })
+  it('keeps the labels inside both side insets without moving a landmark',()=>{
+    const edges=[{x:0,y:0,r:59,b:393},{x:793,y:0,r:852,b:393}]
+    const landmarks=[85,767].map(x=>({x,y:176,width:94,height:30,out:false}))
+    const pins=locateNames(landmarks,edges,852,393)
+    for(const [i,pin] of pins.entries()){
+      if(!pin?.caption)throw Error('The name should fit beside the marker')
+      expect(pin.x).toBe(landmarks[i].x)
+      expect(pin.x+pin.caption[0]).toBeGreaterThanOrEqual(59)
+      expect(pin.x+pin.caption[0]+landmarks[i].width).toBeLessThanOrEqual(793)
+    }
+    const clipped=landmarks.map(a=>({...a,x:55}))
+    expect(locateNames(clipped,edges,852,393)[0]).toBeUndefined()
+  })
   it('opens the rolling stock only while it is stationary at the platform',()=>{
     let open=false
     for(let i=0;i<2800;i++){
