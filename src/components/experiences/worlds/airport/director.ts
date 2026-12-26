@@ -2,7 +2,7 @@ import { readBoolean, readNumber, readOption } from '~/lib/share-state'
 import { SCAN_AT } from './connections'
 import { BOARD_READ, TRANSIT_READ } from './concourse'
 import { STATIONS, type Station } from './stations'
-import { clamp, DEFAULTS, duration, plan, releaseAt, SHOTS, TARGET, TASKS, TOUCH_AT, type Scenario, type Shot } from './model'
+import { clamp, comparisonAt, DEFAULTS, duration, plan, releaseAt, SHOTS, TASKS, TOUCH_AT, type Scenario, type Shot } from './model'
 import { DEFAULT_ORBIT, type Orbit } from './shots'
 import type { AirportCue, createAirportSound } from './sound'
 
@@ -23,8 +23,15 @@ export function initialView(incoming: Record<string, string>, reduced: boolean) 
     delay: Math.round(readNumber(incoming, 'delay', 0, { min: 0, max: 20 })),
     occupied: readBoolean(incoming, 'occupied', false),
   }
+  let u = readNumber(incoming, 'u', reduced ? .47 : 0, { min: 0, max: 1 })
+  if (step === 'delay') {
+    // The shared URL rounds u to five decimals. Restore this exact milestone
+    // within half a step, so reopening it never reads 17:45:59.
+    const at = comparisonAt(plan(item))
+    if (Math.abs(u - at) <= .000005) u = at
+  }
   return {
-    ...item, step, u: readNumber(incoming, 'u', reduced ? .47 : 0, { min: 0, max: 1 }),
+    ...item, step, u,
     cut: readBoolean(incoming, 'cut', sectionFor(step)),
     night: readBoolean(incoming, 'night', false),
     paused: reduced || readBoolean(incoming, 'paused', false),
@@ -87,7 +94,7 @@ export function createDirector(incoming: Record<string, string>, reduced: boolea
     // Compare jobs at the original planned departure. Scrubbing back shows
     // which teams were still out on the apron at any given minute.
     const timing = view.step === 'delay' ? {
-      tried: view.tried || !!delay, u: demo && !wasReduced ? .565 : clamp((TARGET - 4) / (after.push - 4)),
+      tried: view.tried || !!delay, u: demo && !wasReduced ? .565 : comparisonAt(after),
       paused: !demo || wasReduced,
     } : view.step === 'queue' ? { u: 0, paused: wasReduced } : {}
     hold = 0

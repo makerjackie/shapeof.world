@@ -1,7 +1,7 @@
 import * as T from 'three'
 import type { Station } from './stations'
 import { pi, vec, type XYZ } from './craft'
-import { clamp, fade, flight, lerp, ramp, smooth, type Shot } from './model'
+import { clamp, fade, flight, lerp, smooth, type Shot } from './model'
 
 export type Frame = {
   center: T.Vector3
@@ -17,21 +17,24 @@ function viewpoint(shot: Shot, u: number, pose: Plane, person: T.Vector3, bag: T
   const narrow = clamp((1.44 - aspect) / .88)
   const hero = vec(pose.x, pose.y, pose.z)
   const h = smooth(u)
-  const frame = (center: T.Vector3, offset: XYZ, fov = 35, x = .598, y = .48, fit = 1): Frame => {
+  // On narrow screens prefer extra camera distance, except in front of
+  // the terminal. Keep the eye on the apron there and widen the lens instead.
+  const frame = (center: T.Vector3, offset: XYZ, fov = 35, x = .598, y = .48, fit = 1, dolly = 1): Frame => {
     const boom = vec(...offset)
     const v = (1 + (Math.max(1, 1.39 / aspect) - 1) * fit)
-    boom.multiplyScalar(Math.min(2.15, v))
-    const field = 360 / pi * Math.atan(Math.tan(fov * pi / 360) * Math.max(1, v / 2.15))
+    const extension = lerp(1, Math.min(2.15, v), dolly)
+    boom.multiplyScalar(extension)
+    const field = 360 / pi * Math.atan(Math.tan(fov * pi / 360) * v / extension)
     return {
       center, boom, fov: field,
       x: immersive ? .5 : lerp(x, .5, narrow),
       y: immersive ? .5 : portrait ? .53 : wide ? y + .013 : y,
     }
   }
-  const onPlane = (at: XYZ, boom: XYZ, fov = 35, x = .59, y = .483, fit = 1): Frame => {
+  const onPlane = (at: XYZ, boom: XYZ, fov = 35, x = .59, y = .483, fit = 1, dolly = 1): Frame => {
     const quaternion = new T.Quaternion().setFromAxisAngle(vec(0, 1, 0), pose.yaw)
     const focus = hero.clone().add(vec(...at).applyQuaternion(quaternion))
-    return frame(focus, vec(...boom).applyQuaternion(quaternion).toArray(), fov, x, y, fit)
+    return frame(focus, vec(...boom).applyQuaternion(quaternion).toArray(), fov, x, y, fit, dolly)
   }
   if (cut && ['approach', 'touchdown', 'taxi', 'push', 'queue', 'climb'].includes(shot)) {
     return onPlane([1.75, 3.54, 0], [8.3, 23.2, 24.6], 44, shot === 'approach' ? .669 : .594, .48, .85)
@@ -51,9 +54,12 @@ function viewpoint(shot: Shot, u: number, pose: Plane, person: T.Vector3, bag: T
     }
     case 'dock': {
       const a = fade(u, .13, .79)
-      const f = frame(vec(lerp(pose.x + 5, 13.78, a), 3.6, -2.2), [lerp(25.7, 7.46, a), lerp(11, 3.1, a), lerp(17.8, -7.7, a)], 42, .605, .48, .47)
-      // Round the nose outside the aircraft rather than flying through it.
-      f.boom.x += 2.81 * Math.sin(pi * a)
+      const f = frame(vec(lerp(pose.x + 5, 13.78, a), 3.6, -2.2),
+        [lerp(25.7, 7.46, a), lerp(11, 3.1, a), lerp(17.8, -7.16, a)],
+        42, .605, .48, .47, 0)
+      // The arc must fit between the canopy braces and the fixed jetway.
+      // Even on a phone, hold the same eye position beside the windows.
+      f.boom.x += 2.81 * Math.sin(pi * a) - 4.13 * fade(u, .09, .25) * (1 - fade(u, .47, .64))
       return f
     }
     case 'transfer': {
@@ -63,13 +69,21 @@ function viewpoint(shot: Shot, u: number, pose: Plane, person: T.Vector3, bag: T
     case 'sort': {
       if (cut > .5) return frame(bag.clone(), [4.5, 13.4, 4.5], 43, .572, .51, .32)
       const over = fade(u, .44, .71)
-      const guard = Math.sin(pi * ramp(u, .17, .464))
-      return frame(bag.clone(), [1.51 - .92 * guard + .37 * over, .92 + .68 * over, -1.7 + .28 * guard + .78 * over],
-        43 + 6 * over, .58, .51, .22)
+      // Run through the scanner aperture behind the tag. The lens has to
+      // clear both uprights and the low, suspended A12 sign after the bend.
+      const reader = fade(u, .15, .296) * (1 - fade(u, .415, .524))
+      const sign = fade(u, .643, .725) * (1 - fade(u, .799, .895))
+      return frame(bag.clone(), [1.51 - 1.35 * reader + .37 * over,
+        .92 - .26 * reader + .68 * over - .59 * sign, -1.7 - .12 * reader + .78 * over],
+        43 + 6 * over, .58, .51, .22, 0)
     }
     case 'dispatch': {
       if (cut > .5) return frame(vec(lerp(30.6, 18.3, h), .93, lerp(-21, 2.73, h)), [-6.1, 37, 11.7], 43, .582, .489, .78)
-      return frame(bag.clone(), [-7.42 + 5.55 * h, 3.2 + 4.37 * h, 3.41 + 5.5 * h], 41, .595, .521, .46)
+      // Travel alongside the cart under the bridge, then crane up as the
+      // train leaves the service road and turns towards the belt loader.
+      const under = fade(u, .185, .334) * (1 - fade(u, .486, .628))
+      return frame(bag.clone(), [-7.42 + 5.55 * h, lerp(3.2 + 4.37 * h, 1.72, under), 3.41 + 5.5 * h],
+        41, .595, .521, .46, 0)
     }
     case 'service':
       return frame(vec(0, 3.51, 1.92), [-39 + 24 * h, 20 + 12.1 * h + 16 * cut, 45 + h * 4],
@@ -81,12 +95,15 @@ function viewpoint(shot: Shot, u: number, pose: Plane, person: T.Vector3, bag: T
     }
     case 'board': {
       const turn = fade(u, .618, .756)
-      if (cut < .5) return frame(vec(19, 4, -8.15), [2 - 5 * h, 8.44, -19], 41, .58, .51, .57)
+      if (cut < .5) return frame(vec(19, 4, -8.15), [2 - 5 * h, 8.44, -19], 41, .58, .51, .57, 0)
       // Rise over the open doorway and finish on the exposed side of the aisle.
       const reach = fade(u, .79, .993)
       const arc = Math.sin(reach * pi)
-      return frame(person.clone(), [3.62 - turn * 3.08 + reach * 1.33 + 1.36 * arc,
-        3.3 + .38 * reach + 1.32 * arc, -2.48 - turn * .67 + 6.48 * reach], 46, .564, .525, .31)
+      // Move in behind Yao to pass through A12, below its sign and frame.
+      const gate = fade(u, .142, .254) * (1 - fade(u, .39, .51))
+      return frame(person.clone(), [3.62 - turn * 3.08 + reach * 1.33 + 1.36 * arc - .41 * gate,
+        3.3 + .38 * reach + 1.32 * arc - 2.39 * gate, -2.48 - turn * .67 + 6.48 * reach + 1.84 * gate],
+        46, .564, .525, .31, 1 - gate)
     }
     case 'load': {
       // Look over the near safety rail, then align with the open hold.
@@ -95,7 +112,7 @@ function viewpoint(shot: Shot, u: number, pose: Plane, person: T.Vector3, bag: T
         41, .587, .53, .38)
     }
     case 'together': {
-      if (cut < .5) return frame(vec(10.97, 3.12, 0), [10.51, 3.56, 15.8], 36, .597, .51, .53)
+      if (cut < .5) return frame(vec(10.97, 3.12, 0), [10.51, 3.56, 15.8], 36, .597, .51, .53, .26)
       return frame(vec(10.91, 3.37, 1.04), [2.25 - 3.2 * h, 1.13 - 1.03 * h, 6.07 + .57 * h], 42, .584, .492, .23)
     }
     case 'delay':
@@ -103,7 +120,11 @@ function viewpoint(shot: Shot, u: number, pose: Plane, person: T.Vector3, bag: T
       return frame(vec(1.1, 3.64, 1.3), [-24 + 31 * h, 44 - 9 * h, 49 + 7 * h], 38, .675, .476, .8)
     case 'push': {
       const away = fade(u, .16, .81)
-      return onPlane([lerp(15.25, 6, away), 2.74, 0], [lerp(11.4, 15, away), 4.33 + 11 * away, lerp(18.8, 42, away)], 41, .594, .49, .57)
+      // Hold close to the tug until the aircraft has backed clear of the
+      // apron light mast. Then lift and widen out over the taxiway.
+      return onPlane([lerp(15.25, 6, away), 2.74, 0],
+        [lerp(11.4, 15, away), 4.33 + 11 * away, lerp(18.8, 42, away)],
+        41, .594, .49, .57, fade(u, .16, .48))
     }
     case 'queue': {
       // Look down the runway from behind the hold point. This leaves the
@@ -192,6 +213,18 @@ export function setLens(camera: T.PerspectiveCamera, frame: Frame, orbit: Orbit,
   if (shot === 'transfer') position.y = clamp(position.y, 4.68, cut > .06 ? 180 : 13.1)
   if (shot === 'sort' && cut <= .06) position.y = Math.min(position.y, 3.55)
   if (shot === 'board' && cut > .06) position.y = Math.max(position.y, frame.center.y - .64)
+  // When orbiting on the ramp, stop short of the glazed hall and roof.
+  // Release the dolly progressively once the sightline clears the roof.
+  // The walking and sorting views deliberately look through the building.
+  if (frame.center.x < 25 && position.x > 26.75 && shot !== 'transfer' && shot !== 'sort' &&
+      shot !== 'dispatch' && !(shot === 'board' && cut > .06)) {
+    const limit = (26.75 - frame.center.x) / (position.x - frame.center.x)
+    const z = lerp(frame.center.z, position.z, limit)
+    const heightAtEdge = lerp(frame.center.y, position.y, limit)
+    const clear = Math.max(fade(heightAtEdge, 23, 33), fade(Math.abs(z), 353, 365))
+    position.lerp(frame.center, (1 - limit) * (1 - clear))
+    sphere.radius = position.distanceTo(frame.center)
+  }
   camera.position.copy(position)
   camera.up.set(0, 1, 0)
   camera.lookAt(frame.center)

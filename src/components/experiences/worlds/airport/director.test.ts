@@ -36,6 +36,15 @@ describe('airport director', () => {
       task: 'other', note: 'onclick', paused: 'false' }, true)
     expect(wrong).toMatchObject({ step: 'approach', task: 'bags', delay: 20, u: 1, zoom: 1, lift: 1.56, note: false, paused: true })
   })
+  it('preserves the 17:46 comparison on every delay link despite URL rounding', () => {
+    const d = createDirector({ step: 'delay' }, false)
+    for (const task of ['bags', 'clean', 'fuel'] as const) for (let delay = 0; delay <= 20; delay++) {
+      d.change({ task, delay })
+      const copy = initialView(decodeShareState(encodeShareState({ ...d.snapshot() })), false)
+      expect(clock(minuteAt(copy.step, copy.u, plan(copy)), true)).toBe('17:46:00')
+    }
+    expect(initialView({ step: 'delay', u: '.59', delay: '9' }, false).u).toBe(.59)
+  })
   it('restores the selected vehicle and leaves its close-up on the next step', () => {
     const d = createDirector({ step: 'service' }, false)
     d.inspectStation('catering')

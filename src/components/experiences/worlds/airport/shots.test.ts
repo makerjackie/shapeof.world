@@ -1,6 +1,9 @@
 import * as T from 'three'
 import { describe, expect, it } from 'vitest'
-import { DEFAULTS, flight, minuteAt, plan, preceding, queuePan } from './model'
+import { bridgeWalk } from './bridge'
+import { gateWalk } from './concourse'
+import { baggageTrain, beltPose, CLEAR_CHUTE, firstDolly, handoff, routeLength } from './connections'
+import { DEFAULTS, flight, minuteAt, plan, preceding, queuePan, TOW, tugPose } from './model'
 import { DEFAULT_ORBIT, frameNote, framing, setLens } from './shots'
 
 const sizes = [[1440, 900], [1024, 768], [844, 390], [667, 375], [390, 844], [320, 568], [768, 1024]]
@@ -38,6 +41,108 @@ describe('documentary camera', () => {
         }
         expect(visible, shot + ' ' + w + '×' + h).toBe(true)
       }
+    }
+  })
+  it('clears the terminal, its braces and ramp light masts on every apron close-up', () => {
+    const p = plan(DEFAULTS), lens = new T.PerspectiveCamera(), v = new T.Vector3()
+    const start = bridgeWalk(0), joint = bridgeWalk(.64)
+    const bridge = new T.Line3(new T.Vector3(start.x, 0, start.z), new T.Vector3(joint.x, 0, joint.z))
+    for (const [w, h] of [...sizes, [360, 892], [412, 915], [540, 720]]) {
+      for (const shot of ['dock', 'push', 'board', 'cabin', 'together'] as const) {
+        let xMax = -Infinity, clearance = Infinity, tugInFrame = true, clipped = false
+        for (let i = 0; i <= 160; i++) {
+          const u = i / 160, s = flight(shot, u, p)
+          const f = framing(shot, u, s, v, v, 0, w / h, false)
+          setLens(lens, f, DEFAULT_ORBIT, w, h, shot, 0)
+          xMax = Math.max(xMax, lens.position.x)
+          // The orbit collision stop must never be needed for a directed shot.
+          clipped ||= lens.position.distanceTo(f.center.clone().add(f.boom)) > .001
+          const { x, z } = f.center, dx = lens.position.x - x, dz = lens.position.z - z
+          for (const mast of [21, -33]) {
+            const t = Math.max(0, Math.min(1, ((19.76 - x) * dx + (mast - z) * dz) / (dx * dx + dz * dz)))
+            clearance = Math.min(clearance, Math.hypot(x + dx * t - 19.76, z + dz * t - mast))
+          }
+          if (shot === 'dock') {
+            const eye = lens.position.clone().setY(0)
+            const axis = bridge.closestPointToPoint(eye, true, new T.Vector3())
+            // 1.42 m half width, plus room for the near plane.
+            clearance = Math.min(clearance, eye.distanceTo(axis))
+          }
+          if (shot === 'push' && u <= .16) {
+            const tug = tugPose(s)
+            for (const pt of [new T.Vector3(tug.x, 1.32, tug.z), new T.Vector3(s.x + TOW.nose, .55, s.z)]) {
+              pt.project(lens)
+              tugInFrame &&= Math.abs(pt.x) < .92 && Math.abs(pt.y) < .89 && Math.abs(pt.z) < 1
+            }
+          }
+        }
+        const label = shot + ' ' + w + '×' + h
+        expect(xMax, label).toBeLessThan(27)
+        expect(clipped, label).toBe(false)
+        expect(clearance, label).toBeGreaterThan(1.9)
+        expect(tugInFrame, label).toBe(true)
+      }
+    }
+  })
+  it('tracks the bag and passenger through the apertures without shooting through a wall', () => {
+    const p = plan(DEFAULTS), lens = new T.PerspectiveCamera()
+    const block = (x: number, y: number, z: number, w: number, h: number, d: number) =>
+      new T.Box3().setFromCenterAndSize(new T.Vector3(x, y, z), new T.Vector3(w, h, d)).expandByScalar(.07)
+    const obstructions = {
+      sort: [
+        block(44.74, 1.28, -30.1, .24, 2.46, .86), block(43.26, 1.28, -30.1, .24, 2.46, .86),
+        block(44, 2.31, -30.1, 1.77, .54, .98), block(46, 2, -27, .42, 4, .48),
+        block(40.87, 2.68, -21, .1, .75, 2.25),
+      ],
+      board: [
+        block(32.25, 7.56, -13.5, .28, .93, 3.89), block(31.95, 6.36, -11.87, .38, 3.94, .51),
+        block(31.95, 6.36, -15.13, .38, 3.94, .51),
+      ],
+      // The underside of the fixed bridge above the road slopes from 4.06 to 3.49 m.
+      dispatch: [block(0, 5.38, 0, 18.54, 3.8, 2.92)],
+    }
+    const bridgeAxes = new T.Matrix4().makeRotationY(-Math.atan2(3.25, 32 - 13.76))
+      .multiply(new T.Matrix4().makeTranslation(-23, 0, 11.88))
+    for (const shot of ['sort', 'dispatch', 'board'] as const) {
+      for (const [w, h] of sizes) {
+        let collision = -1
+        for (let i = 0; i <= 200; i++) {
+          const u = i / 200
+          const s = flight(shot, u, p), walk = gateWalk(u)
+          const at = shot === 'sort' ? beltPose(8 + (routeLength - 8) * u)
+            : u < CLEAR_CHUTE ? handoff(u) : firstDolly(baggageTrain(u))
+          const person = new T.Vector3(walk.x, walk.y + 1.04, walk.z)
+          const bag = new T.Vector3(at.x, at.y + .175, at.z)
+          const f = framing(shot, u, s, person, bag, +(shot === 'board'), w / h, false)
+          setLens(lens, f, DEFAULT_ORBIT, w, h, shot, +(shot === 'board'))
+          const from = lens.position.clone(), to = f.center.clone()
+          if (shot === 'dispatch') {
+            from.applyMatrix4(bridgeAxes)
+            to.applyMatrix4(bridgeAxes)
+          }
+          const ray = new T.Ray(from, to.clone().sub(from).normalize())
+          for (const box of obstructions[shot]) {
+            const hit = ray.intersectBox(box, new T.Vector3())
+            if (hit && hit.distanceTo(from) < from.distanceTo(to)) collision = u
+          }
+        }
+        expect(collision, shot + ' ' + w + '×' + h).toBe(-1)
+      }
+    }
+  })
+  it('prevents a low manual orbit from entering the terminal but permits an overhead view', () => {
+    const lens = new T.PerspectiveCamera(), v = new T.Vector3()
+    for (const shot of ['service', 'dock', 'push', 'board', 'cabin', 'together'] as const) {
+      const s = flight(shot, .15, plan(DEFAULTS))
+      const f = framing(shot, .15, s, v, v, 0, .48, false)
+      const pole = new T.Spherical().setFromVector3(f.boom)
+      const orbit = { turn: Math.PI / 2 - pole.theta, lift: Math.PI / 2 - pole.phi, zoom: 3 }
+      const radius = setLens(lens, f, orbit, 390, 844, shot, 0)
+      expect(lens.position.x).toBeCloseTo(26.75)
+      expect(radius).toBeCloseTo(lens.position.distanceTo(f.center))
+      orbit.lift = .211 - pole.phi
+      setLens(lens, f, orbit, 390, 844, shot, 0)
+      expect(lens.position.distanceTo(f.center)).toBeCloseTo(pole.radius * 3)
     }
   })
   it('fits a stopped shot next to its note without moving the eye point', () => {

@@ -60,6 +60,12 @@ export function plan({ task, delay, occupied }: Scenario) {
 }
 export type Plan = ReturnType<typeof plan>
 
+const DISPATCH_START = 4
+/** All slider changes compare the apron at the same scheduled push time. */
+export function comparisonAt(p: Plan) {
+  return (TARGET - DISPATCH_START) / (p.push - DISPATCH_START)
+}
+
 export function clock(offset: number, seconds = false) {
   const value = ((Math.floor((START + offset) * 60 + 1e-6) % 86400) + 86400) % 86400
   const two = (v: number) => String(Math.floor(v)).padStart(2, '0')
@@ -133,7 +139,7 @@ export function minuteAt(shot: Shot, u: number, p: Plan) {
     case 'board': return lerp(p.boarding, p.seated, u)
     case 'load': return lerp(p.bags - 4, p.bags - 1, u)
     case 'together': return lerp(Math.max(p.seated, p.bags - 1), p.ready, u)
-    case 'delay': return lerp(4, p.push, u)
+    case 'delay': return lerp(DISPATCH_START, p.push, u)
     case 'push': return p.push + u * 1.4
     case 'queue': {
       const release = releaseAt(p)
