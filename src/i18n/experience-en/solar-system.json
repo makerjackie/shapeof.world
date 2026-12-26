@@ -12,6 +12,7 @@
   "冰巨星": "ice giant",
   "波": "wave",
   "播放": "Play",
+  "步": "steps",
   "采样": "sampling",
   "侧面": "Side",
   "层": "layer",
@@ -408,7 +409,7 @@
   "从北面俯看轨道，蓝色箭头是你的航向": "Orbits seen from ecliptic north. The blue arrow shows your heading.",
   "正在接近目标。相机会自动减速，停在星球外面，让你看清全貌。": "On approach, the camera brakes and stops above the surface to keep the whole world in view.",
   "停在这里": "Stop here",
-  "光已走过": "Elapsed at c",
+  "光已飞行 {min} 分 {sec} 秒": "Light travel time {min} min {sec} s",
   "回到这一天": "See that date",
   "回到统计结果": "Back to results"
 }
