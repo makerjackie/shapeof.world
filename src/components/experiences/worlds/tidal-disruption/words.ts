@@ -1,40 +1,72 @@
-/** What the page says. Every sentence here has its English in experience-en-overrides/tidal-disruption.json. */
-import type { Phase } from './flight'
 import { EVEN } from './orbit'
+import { room } from './tide'
+import type { Cue } from './course'
 
+/** Mass estimates in solar units from GRAVITY (2022) and EHT (2019). */
+export const MILKY = 4.297e6, M87 = 6.5e9
+/** An idealised Sun filling its Roche lobe on a circular orbit (Eggleton 1983). */
+export const SPILL = 1 / room(1, MILKY)
 export type Words = { title: string; text: string }
 
-/** By the share of the star that still holds together, and how near the hole is. */
-export function tearWords(mass: number, far: number): Words {
-  if (mass <= 0.02) return { title: '碎了', text: '一半被甩向太空，再也不回来。另一半被抓住，绕着黑洞转成一张发光的盘。' }
-  if (mass < 0.55) return { title: '它拉不住自己了', text: '近的一面被拉得最狠，远的一面落在后面。两头一扯，星就成了一条河。' }
-  if (mass < 0.97) return far > 2.5 ? { title: '拖走，剩下的缩回去', text: '黑洞不是吸尘器。离远一点，星还是一颗星，只是少了一层皮。' } : { title: '皮先被扯下来', text: '星自己的重力，也在拼命往回拉。再近一点，它就输了。' }
-  return { title: '星被拉长了', text: '黑洞拉近的一面，比拉远的一面更用力。这个差别叫潮汐，月亮就是这样拉起海水的。' }
-}
-
-/** The thrown Sun. share: how much of it comes off in the end; after: units of time since the closest point. */
-export function throwWords(phase: Phase, share: number, mass: number, curve: number, falls: boolean): Words {
-  if (phase === 'aim') return { title: '扔一颗太阳过去', text: '拖动太阳，选它擦过黑洞多近，松手就扔。虚线圈是撕裂线，进得越深，碎得越彻底。' }
-  if (phase === 'gone' || (phase === 'fly' && falls && mass < 0.97)) return { title: '一头扎进去了', text: '瞄得太正。离得这么近，连碎片都逃不掉，外面几乎什么也没剩下。' }
-  if (phase === 'away') return { title: '没事，走了', text: '黑洞不是吸尘器。离得够远，星只是拐个弯，接着赶路。' }
-  if (phase === 'glow') return curve < 20 ? { title: '第一批碎片回来，亮了', text: '回来的碎片撞在一起，转成盘，烧得滚烫。那条曲线，是真的看到过的一次。' } : { title: '慢慢暗下去', text: '回来的碎片一天比一天少，盘也一天比一天暗。几个月后，黑洞又看不见了。' }
-  if (phase === 'spread') return share > 0.97 ? { title: '一半飞走，一半回来', text: '外侧的碎片快了一点，再也不回来。里侧的慢了一点，被黑洞抓住，正在掉头。' } : { title: '掉了一层皮', text: '星还在，只是瘦了，继续赶路。掉下来的那些，一半飞走，一半会回来。' }
-  if (mass < 0.97) return share > 0.97 ? { title: '撕开了', text: '近的一面被拉得更狠，远的一面跟不上。一个多小时，太阳就成了一条线。' } : { title: '外层保不住了', text: '进了撕裂线，但进得不深。外面几层被扯走，里面还抱得住。' }
-  return { title: '它自己掉过去', text: '黑洞没有去吸它。星只是往下掉，越掉越快。' }
-}
-
-export const MILKY = 4.3e6, M87 = 6.5e9
 export function heavyWords(suns: number): Words {
-  if (Math.abs(Math.log10(suns / MILKY)) < 0.04) return { title: '银河系中心这颗，撕得动', text: '它有约 430 万个太阳重。太阳要是掉过去，会在黑洞外面碎掉，亮上好几个月。' }
-  if (Math.abs(Math.log10(suns / M87)) < 0.04) return { title: 'M87 中心这颗，一口吞下', text: '它有约 65 亿个太阳重。太阳完完整整掉进去，外面几乎看不出动静。' }
-  if (suns < 1.6e6) return { title: '小个子，撕得最狠', text: '撕裂线远在黑洞外面。太阳还没到洞口，早就散了。' }
-  if (suns < EVEN) return { title: '黑洞越大，越温柔', text: '黑洞变大，比撕裂线变远快得多。洞越大，洞口的拉扯反而越轻。' }
-  return { title: '撕裂线掉进洞里了', text: '太阳还没碎，就先过了回不来的那条线。整颗吞下，外面什么也看不见。' }
+  if (Math.abs(Math.log10(suns / MILKY)) < .003) return {
+    title: '银河系中心的黑洞',
+    text: '它约有 430 万个太阳重。橙线仍比蓝线长，恒星在视界外就会被拉散。继续增加黑洞的质量。',
+  }
+  if (Math.abs(Math.log10(suns / M87)) < .003) return {
+    title: 'M87* 能整颗吞下太阳吗？',
+    text: '这个黑洞约有 65 亿个太阳重。太阳可能完整地越过视界。跨过这道边界后，它发出的光就无法再传到外面。',
+  }
+  if (suns < 1.6e6) return {
+    title: '黑影很小，潮汐却很强',
+    text: '两条线用同一把尺子。恒星离视界还很远，两端的气体就已经被拉走了。',
+  }
+  if (suns < EVEN) return {
+    title: '黑洞越重，视界越大',
+    text: '黑洞质量变成 8 倍，视界半径也会变成 8 倍，撕裂半径只增至 2 倍。蓝线正在追上橙线。',
+  }
+  return {
+    title: '撕裂半径落入视界',
+    text: '按这个简化估算，太阳还来不及被撕开就可能越过视界。黑洞自转、恒星结构和轨道都会影响结果。',
+  }
+}
+
+export function explanation(cue: Cue, mass: number) {
+  switch (cue) {
+    case 'intro': return '抓住这颗星，往黑洞那边拖。'
+    case 'safe': return '距离远时，恒星两侧受到的引力相差很小。恒星自身的引力足以留住表面的气体。'
+    case 'spill': return '与星心相比，靠近黑洞的一侧受到的引力更强，远侧更弱。从星心看，气体正往相反的方向流走。'
+    case 'edge': return '这颗恒星与太阳一样大。模型估算，距黑洞中心约 1.13 亿公里时，它会被撕开。再拖近一点试试。'
+    case 'stretch': return mass > .55
+      ? '近侧气体进入更小的轨道，跑到前面。远侧的气体转得慢，落在后面。'
+      : '内外两股气流越拉越长，星心也被拉散了。真实的结果还取决于擦过黑洞时靠得有多近。'
+    case 'ring': return '碎片绕回时，气流可能相撞、升温，逐渐形成一个发光的盘。这里将漫长的过程压缩成几秒。'
+    case 'peak': return '2019 年，天文学家在另一个星系看见类似的闪光。约一个月后，炽热的气体亮到相当于 94 亿个太阳。'
+    case 'fade': return '从最高点沿曲线往右拖。最亮的时刻过去两个月后，这团气体还剩几成亮度？'
+    default: return ''
+  }
 }
 
 export type Note = { title: string; text: string; source: string; url: string }
 export const notes: Note[] = [
-  { title: '真的看到过吗？', text: '看到过，已经有几十次。最仔细的一次是 2019 年的 AT2019qiz，离我们约 2.15 亿光年。一颗和太阳差不多重的星，被约一百万个太阳重的黑洞撕开。它用了约 30 天亮到最亮，相当于 94 亿个太阳一起发光，然后几个月里暗了下去。', source: 'Nicholl 等，《皇家天文学会月报》，2020', url: 'https://doi.org/10.1093/mnras/staa2824' },
-  { title: '为什么是一半一半？', text: '撕开的那一刻，碎片几乎一样快。离黑洞近的那半，能量少一点点，飞不出去，会沿着很长的圈绕回来。远的那半多一点点，刚好够逃走。对一百万个太阳重的黑洞，最早的一批大约 41 天后回来。', source: 'Rees，《自然》，1988', url: 'https://doi.org/10.1038/333523a0' },
-  { title: '为什么越大越温柔？', text: '撕碎一颗星，靠的不是拉力大，是两头拉力差得多。黑洞越大，洞口离中心越远，一颗星的宽度就越不算什么。不转的黑洞，到约 1 亿个太阳重就撕不动太阳了。转得很快的，能撑到约 7 亿。', source: 'Kesden，《物理评论 D》，2012', url: 'https://doi.org/10.1103/PhysRevD.85.024037' },
+  {
+    title: '望远镜真的看到过吗？',
+    text: 'AT2019qiz 距我们约 2.15 亿光年，黑洞约有一百万个太阳重。曲线用论文拟合的上升和衰减斜率绘制，以最亮的一天为第 0 天。这是另一个星系的观测实例，用来和前面的银河系模型对照。',
+    source: 'Nicholl 等，2020', url: 'https://doi.org/10.1093/mnras/staa2824',
+  },
+  {
+    title: '恒星会这样慢慢靠近吗？',
+    text: '有这种可能。这里选的是近圆轨道，气体可以提前溢出。多数被发现的事件中，恒星从远处掠过黑洞，一次近距离相遇就可能被撕开。',
+    source: 'Linial 和 Quataert，2024', url: 'https://arxiv.org/abs/2407.00149',
+  },
+  {
+    title: '有些碎片还能逃走吗？',
+    text: '恒星从远处沿近抛物线轨道飞来，完全解体后，可能有约一半的碎片逃走，另一半沿长轨道返回。对一百万个太阳重的黑洞，最早一批大约 41 天后回来。',
+    source: 'Gezari，2021', url: 'https://arxiv.org/abs/2104.14580',
+  },
+  {
+    title: '黑洞越大，潮汐越弱？',
+    text: '在各自视界附近比较，黑洞越重，恒星两端的引力差越小。线段比较撕裂半径与不自转黑洞的视界半径。画面把恒星放在稳定轨道上，最近到视界半径的 3 倍。真实的黑洞自转也会改变结果。',
+    source: 'Kesden，2012', url: 'https://doi.org/10.1103/PhysRevD.85.024037',
+  },
 ]
