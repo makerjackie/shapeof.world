@@ -142,9 +142,10 @@ export class Theatre {
     // Exclude downloads, tab switching and the first shader compilations.
     if (this.waiting === 0 && !idle && delta < 0.099 && this.stage.fade >= 1) {
       this.slow = mix(this.slow || delta, delta, 0.05); this.counted++
-      // The bell close-up is brief. Keep a steady full-size image above 32 fps
-      // instead of re-allocating the heavy render targets during ignition.
-      const frameBudget = this.scene === 'pad' ? 1 / 32 : .026
+      // Keep brief, hot close-ups (F-1 engines and the reentry plasma) at
+      // full size above 32 fps. Reallocating the render targets mid-shot
+      // costs more than a few marginally slower frames.
+      const frameBudget = this.scene === 'pad' || this.scene === 'entry' ? 1 / 32 : .026
       if (this.counted > 80 && this.slow > frameBudget && this.quality > 0.3) {
         this.quality *= 0.72; this.counted = 0; this.slow = 0; this.fit()
       }
