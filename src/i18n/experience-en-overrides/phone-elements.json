@@ -223,6 +223,8 @@
   "三维画面暂时无法加载，请检查网络或浏览器的硬件加速。": "The 3D view could not load. Check your connection and browser graphics settings.",
   "重新加载": "Retry",
   "正在加载模型": "Loading model…",
+  "材料模型暂时无法加载，仍可继续拆解手机。": "Materials could not load. You can still explore the phone.",
+  "回到手机": "Back to phone",
   "零件和实验": "Parts and experiments",
   "复位视角": "Reset view",
   "触摸层": "Touch film",

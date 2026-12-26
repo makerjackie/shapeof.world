@@ -183,8 +183,14 @@ export function PhoneElements({ controls }: { controls: ExperienceControls }) {
       <div ref={host} className="pe-stage" data-draw={ui.part === 'touch' || ui.mode === 'pull' && ui.pull === 'in' || undefined}>
         <canvas ref={canvas} key={retry} tabIndex={0} aria-label={tx('拖动旋转，滚轮或双指缩放。方向键旋转，加减键缩放，按 0 复位。')} />
       </div>
-      {!ready && <div className="pe-loading" role="status" data-error={load === 'error' || undefined}>
-        {load === 'error' ? <><p>{tx('三维画面暂时无法加载，请检查网络或浏览器的硬件加速。')}</p><Action outline onClick={restart}>{tx('重新加载')}</Action></> : <span>{tx('正在加载模型')}</span>}
+      {!ready && <div className="pe-loading" role={load === 'loading' ? 'status' : 'alert'} data-error={load !== 'loading' || undefined}>
+        {load === 'loading' ? <span>{tx('正在加载模型')}</span> : <>
+          <p>{load === 'materials' ? tx('材料模型暂时无法加载，仍可继续拆解手机。') : tx('三维画面暂时无法加载，请检查网络或浏览器的硬件加速。')}</p>
+          <div className="pe-recovery">
+            <Action outline onClick={restart}>{tx('重新加载')}</Action>
+            {load === 'materials' && <Action onClick={() => visit({ kind: 'layers' })}>{tx('回到手机')}</Action>}
+          </div>
+        </>}
       </div>}
       {header(current)}
       {ready && ui.mode === 'open' && !ui.part && !ui.closing && ties.map(({ id }) =>

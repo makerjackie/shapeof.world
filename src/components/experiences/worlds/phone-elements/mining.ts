@@ -22,6 +22,8 @@ export class Mining {
   private v?: View
   private rocks?: Promise<void>
   private heaps?: Promise<void>
+  private rocksFailed = false
+  private heapsFailed = false
   private sorted = 0
   private grown = 1
   private key = ''
@@ -32,10 +34,14 @@ export class Mining {
     this.old = new OldPhones(this.quarry, env)
     this.group.add(this.sky, this.quarry.group, this.bench.group, this.old.group)
   }
-  prepare(mode: Live['mode'], issue: (e: unknown) => void) {
-    this.rocks ??= this.quarry.open(this.files, this.files.table, this.fine).catch(issue)
-    if (mode === 'weigh') this.heaps ??= this.bench.open(this.files.heaps).catch(issue)
-    return !!this.quarry.table && (mode !== 'weigh' || this.bench.ready)
+  // A late response belongs to the chapter that requested it. It must
+  // never stop the phone if the reader has already walked back to it.
+  prepare(mode: Live['mode']): 'loading' | 'ready' | 'materials' {
+    this.rocks ??= this.quarry.open(this.files, this.files.table, this.fine).catch(() => { this.rocksFailed = true })
+    const weigh = mode === 'weigh'
+    if (weigh) this.heaps ??= this.bench.open(this.files.heaps).catch(() => { this.heapsFailed = true })
+    if (this.rocksFailed || (weigh && this.heapsFailed)) return 'materials'
+    return this.quarry.table && (!weigh || this.bench.ready) ? 'ready' : 'loading'
   }
   /** Frame the piles by their measured radii, including every grain in the
    * overview. Logarithmic distance interpolation keeps the tiny end legible. */

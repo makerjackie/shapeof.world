@@ -16,7 +16,7 @@ import { FitPhone, LENS, Studio } from './studio'
 import type { PartId } from './words'
 
 export type Files = MiningFiles & { phone: string; paint: string }
-export type Loading = 'loading' | 'ready' | 'error'
+export type Loading = 'loading' | 'ready' | 'error' | 'materials'
 
 export class Theatre {
   readonly stage: Stage
@@ -52,7 +52,13 @@ export class Theatre {
   private env: T.WebGLRenderTarget | null
   private watch: ResizeObserver
   private stopHands: () => void
-  ready = false
+  private status: Loading = 'loading'
+  get ready() { return this.status === 'ready' }
+  private report(status: Loading) {
+    if (status === this.status) return
+    this.status = status
+    this.onState(status)
+  }
   focus: PartId | null = null
   onTick: (delta: number) => void = () => {}
   onVisit: (part: Stop) => void = () => {}
@@ -100,9 +106,9 @@ export class Theatre {
   private issue = (error: unknown) => {
     if (this.closed || this.failed) return
     if (import.meta.env.DEV) console.warn('phone-elements', error)
-    this.failed = true; this.ready = false
+    this.failed = true
     cancelAnimationFrame(this.raf)
-    this.onState('error')
+    this.report('error')
   }
   private lost = (e: Event) => { e.preventDefault(); this.issue('context lost') }
   private restore = () => { if (!this.closed && this.failed) this.onRefresh() }
@@ -148,8 +154,9 @@ export class Theatre {
       if (this.live.mode === 'rock' || this.live.mode === 'weigh') {
         this.mining ??= new Mining(this.files, this.scene.environment, this.fine)
         if (!this.mining.group.parent) this.scene.add(this.mining.group)
-        if (!this.mining.prepare(this.live.mode, this.issue)) {
-          if (this.ready) { this.ready = false; this.onState('loading') }
+        const prepared = this.mining.prepare(this.live.mode)
+        if (prepared !== 'ready') {
+          this.report(prepared)
           return
         }
       }
@@ -158,7 +165,7 @@ export class Theatre {
       this.stage.fade = this.live.still ? 1 : Math.min(1, this.stage.fade + dt * 3.1)
       if (!this.live.still && !this.live.held) this.seconds += dt
       this.paint(this.live.held ? 0 : dt)
-      if (!this.ready) { this.ready = true; this.onState('ready') }
+      this.report('ready')
     } catch (e) { this.issue(e) }
   }
   private place(room: Room, dt: number, book: number, instant: boolean) {
