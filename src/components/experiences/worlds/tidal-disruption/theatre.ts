@@ -411,7 +411,18 @@ export class Theatre {
     console.error(error)
     this.onError()
   }
-  snapshot() { try { this.draw(); return this.canvas.toDataURL('image/jpeg', 0.92) } catch { return null } }
+  snapshot() {
+    if (!this.ready || this.closed) return null
+    // A share can arrive during a fade from black. Exposure for the card
+    // should not depend on the delay between the tap and the first frame.
+    const scene = this.scene, fade = scene.fade
+    try {
+      scene.fade = 1
+      this.draw()
+      return this.canvas.toDataURL('image/jpeg', .92)
+    } catch { return null }
+    finally { scene.fade = fade }
+  }
   dispose() {
     this.closed = true
     document.removeEventListener('visibilitychange', this.idle)

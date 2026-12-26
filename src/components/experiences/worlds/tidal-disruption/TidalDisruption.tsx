@@ -28,13 +28,15 @@ function arrival(incoming: Record<string, string>) {
   const cue: Cue = view === 'heavy' ? massCue(suns)
     : moment === 'edge' ? 'edge' : moment === 'flood' ? 'stretch' : step
   const away = readNumber(incoming, 'r', DISTANCES[cue as keyof typeof DISTANCES] ?? START, { min: NEAR, max: FAR })
-  const day = readNumber(incoming, 'day', DAYS[cue as keyof typeof DAYS] ?? -BEFORE, { min: -BEFORE, max: LAST })
-  const fragment = moment === 'flood' && incoming.m !== undefined
-    ? { radius: away, mass: readNumber(incoming, 'm', .7, { min: .03, max: 1 }) }
-    : undefined
-  const seconds = step === 'ring' && incoming.t !== undefined
-    ? readNumber(incoming, 't', 3.2, { min: 0, max: 9 }) : undefined
-  return { cue, view, moment, suns, away, day, fragment, seconds }
+  // A malformed value must not freeze an otherwise live guide. Use a
+  // sentinel outside the valid range for absent or non-numeric fields.
+  const day = readNumber(incoming, 'day', NaN, { min: -BEFORE, max: LAST })
+  const mass = readNumber(incoming, 'm', NaN, { min: .03, max: 1 })
+  const time = readNumber(incoming, 't', NaN, { min: 0, max: 9 })
+  const fragment = moment === 'flood' && Number.isFinite(mass) ? { radius: away, mass } : undefined
+  const seconds = step === 'ring' && Number.isFinite(time) ? time : undefined
+  const fixedDay = Number.isFinite(day)
+  return { cue, view, moment, suns, away, day: fixedDay ? day : DAYS[cue as keyof typeof DAYS] ?? -BEFORE, fixedDay, fragment, seconds }
 }
 
 export function TidalDisruption({ controls }: { controls: ExperienceControls }) {
@@ -110,7 +112,7 @@ export function TidalDisruption({ controls }: { controls: ExperienceControls }) 
       }
     } else if (next === 'peak' || next === 'fade') {
       t.seek('glow', initial ? start.day : DAYS[next])
-      if (initial && incoming.day !== undefined) { t.setDay(start.day); setPaused(true) }
+      if (initial && start.fixedDay) { t.setDay(start.day); setPaused(true) }
     }
   }
 
