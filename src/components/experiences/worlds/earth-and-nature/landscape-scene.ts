@@ -135,7 +135,7 @@ export class LandscapeScene {
     sun.position.set(-40, 30, 10)
     // 斜照的影子落在谷里，山脊才立得起来。
     this.renderer.shadowMap.enabled = true
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap
+    this.renderer.shadowMap.type = THREE.PCFShadowMap
     sun.castShadow = true
     sun.shadow.mapSize.set(1024, 1024)
     sun.shadow.radius = 3
