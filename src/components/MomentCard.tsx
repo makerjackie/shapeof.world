@@ -7,6 +7,7 @@ import { useI18n } from '~/i18n'
 
 import { coverRect, worldThumbnail } from '~/lib/posters'
 
+import { cardLines } from './moment-lines'
 import './MomentCard.css'
 
 /**
@@ -133,33 +134,6 @@ function drawCover(
   context.drawImage(source, crop.x, crop.y, crop.width, crop.height, x, y, width, height)
 }
 
-function wrapText(
-  context: CanvasRenderingContext2D,
-  text: string,
-  maxWidth: number,
-  maxLines: number,
-): Array<string> {
-  const lines: Array<string> = []
-  let line = ''
-  // Chinese breaks between any two characters, other scripts between words;
-  // closing punctuation stays with what it follows.
-  for (const character of text.match(/(?:[\p{Script=Latin}\p{N}'’%$¥-]+|[^])[，。？！、；：》」）,.?!;:)”]*\s*/gu) ?? []) {
-    const candidate = line + character
-    if (context.measureText(candidate).width > maxWidth && line) {
-      lines.push(line)
-      line = character
-      if (lines.length === maxLines) break
-    } else {
-      line = candidate
-    }
-  }
-  if (lines.length < maxLines && line) lines.push(line)
-  if (lines.length === maxLines && line && lines[maxLines - 1] !== line) {
-    lines[maxLines - 1] = `${lines[maxLines - 1].slice(0, -1)}…`
-  }
-  return lines
-}
-
 export function MomentCard({ open, ...props }: MomentCardProps) {
   // Each opening owns its preview, file and clipboard status. A previous
   // result must never be downloadable while the next canvas is rendering.
@@ -249,12 +223,13 @@ function OpenMomentCard(props: Omit<MomentCardProps, 'open'>) {
       if (generation !== generationRef.current) return
       const qrSize = qr?.size ?? 0
       const textWidth = CARD_WIDTH - margin * 2 - qrSize - 40
+      const measure = (value: string) => context.measureText(value).width
       let cursor = imageHeight + 34
 
       if (summary) {
         context.font = '600 40px system-ui, -apple-system, "PingFang SC", sans-serif'
         context.fillStyle = accent
-        for (const line of wrapText(context, summary, textWidth, 2)) {
+        for (const line of cardLines(measure, summary, textWidth, 2)) {
           context.fillText(line, margin, cursor + 34)
           cursor += 54
         }
@@ -263,7 +238,7 @@ function OpenMomentCard(props: Omit<MomentCardProps, 'open'>) {
 
       context.font = '700 52px system-ui, -apple-system, "PingFang SC", sans-serif'
       context.fillStyle = '#f2f6fb'
-      for (const line of wrapText(context, question, textWidth, summary ? 2 : 3)) {
+      for (const line of cardLines(measure, question, textWidth, summary ? 2 : 3)) {
         context.fillText(line, margin, cursor + 44)
         cursor += 70
       }
