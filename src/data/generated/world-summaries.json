@@ -1386,14 +1386,14 @@
     "title": "心脏跳一下",
     "posterTitle": "心脏跳一下",
     "posterHook": "剖开一颗正在跳的心脏，跟着一个红细胞走一圈，看电信号怎样先到一步。",
-    "question": "心脏跳一下，里面发生了什么？",
+    "question": "心脏跳一下，会发生什么？",
     "topicLabel": "心脏",
     "translations": {
       "en": {
         "title": "One heartbeat",
         "posterTitle": "One heartbeat",
         "posterHook": "Open a beating heart, ride along with a red cell, and see the signal arrive before the squeeze.",
-        "question": "What happens inside the heart in one beat?",
+        "question": "What happens in one heartbeat?",
         "topicLabel": "The heart"
       }
     },
