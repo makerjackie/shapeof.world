@@ -1,16 +1,33 @@
 import { PerspectiveCamera, Vector3 } from 'three'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { distanceAt, makeVolume, occlusal, onSection } from './anatomy'
+import { distanceAt, occlusal, onSection } from './anatomy'
+import { buildAnatomy, type PreparedAnatomy } from './contours'
 import { CANALS, MOLAR, ROOF, SHOTS, arrive, canalAt, sectionZ, toothState, type Visit } from './model'
 import { cutGeometry, shellGeometry } from './surface'
 import { createExhibit, landmarks } from './exhibit'
 
 let field: Uint8Array
+let model: PreparedAnatomy
 beforeAll(() => {
-  field = makeVolume()
+  model = buildAnatomy()
+  field = model.field
 }, 15000)
 
 describe('the section and the shell come from one anatomical field', () => {
+  it('reuses transferred geometry and preserves every surface index', () => {
+    for (const [channel, shape] of [
+      [0, model.exterior],
+      [2, model.pulp],
+    ] as const) {
+      const g = shellGeometry(field, channel, shape)
+      expect(g.getAttribute('position').array).toBe(shape.xyz)
+      expect(g.index!.array).toBe(shape.indices)
+      const count = shape.xyz.length / 3
+      expect(shape.indices.BYTES_PER_ELEMENT).toBe(count > 65535 ? 4 : 2)
+      expect(shape.indices.every((index) => index < count)).toBe(true)
+      g.dispose()
+    }
+  })
   it('has a thin floor of enamel under the pit and thicker cusps', () => {
     const pit = occlusal(-0.46, 0.1)
     expect(pit.height).toBeCloseTo(MOLAR.fossa, 1)
@@ -80,7 +97,7 @@ describe('the section and the shell come from one anatomical field', () => {
     }
     plane.dispose()
     expect(largest).toBeLessThan(1e-5)
-    const exhibit = createExhibit(field)
+    const exhibit = createExhibit(field, model)
     const update = (v: Visit) => {
       const s = toothState(v)
       exhibit.update(v, 1.5, s.cut, s.xray, Number(s.arch), Number(s.support && !s.implant), null, 900)

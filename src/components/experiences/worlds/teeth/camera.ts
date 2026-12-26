@@ -37,7 +37,7 @@ export function aim(v: Visit, time: number, free: boolean, amount = Number(v.sec
         0,
         -2.65,
         0,
-        -0.34 + (free ? 0 : 0.32 * Math.sin(time * 0.31 - 0.63)),
+        -0.34 + 0.32 * Math.sin((free ? 0 : time * 0.31) - 0.63),
         0.39 + drift,
         -0.135 + drift * 0.39,
         16,

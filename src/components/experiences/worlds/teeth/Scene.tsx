@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import * as T from 'three'
 import { useShareCapture } from '~/components/experiences/useShareableState'
 import { Action } from '~/components/experiences/world-kit'
@@ -7,9 +7,10 @@ import { isWorldPaused } from '~/lib/world-playback'
 import { aim, blend, clearShell, ease, frame, layout, position, travelTime, type Frame } from './camera'
 import { annotations } from './annotations'
 import { createExhibit } from './exhibit'
-import { makeVolume } from './anatomy'
+import { buildAnatomy, type PreparedAnatomy } from './contours'
+import arrival from './arrival.webp?inline'
 import { aperture, macroLens } from './optics'
-import { NEUTRAL, clamp, mix, ramp, toothState, type Gesture, type Part, type Visit } from './model'
+import { NEUTRAL, arrive, clamp, mix, ramp, toothState, type Gesture, type Part, type Visit } from './model'
 import type { PlayFoley } from './foley'
 
 type Props = {
@@ -26,16 +27,18 @@ type Props = {
   onHold: () => void
 }
 
-function start(canvas: HTMLCanvasElement, data: Uint8Array, get: () => Props) {
+function start(canvas: HTMLCanvasElement, model: PreparedAnatomy, get: () => Props, opening: boolean) {
+  const data = model.field
   const stage = canvas.closest<HTMLElement>('.wk')!
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' })
   const camera = new T.PerspectiveCamera(27, 1, 0.18, 1010)
-  const exhibit = createExhibit(data)
+  const exhibit = createExhibit(data, model)
   const lens = macroLens(renderer)
   let macro = aperture[get().visit.shot] ?? 0,
     allowBlur = true
   const screen = () => layout(stage, get().visit.shot === 'whole')
-  let l = screen(),
+  const approaching = opening && get().visit.shot === 'fissure'
+  let l = approaching ? layout(stage, true) : screen(),
     fit = l,
     ratio = 0,
     limit = 2,
@@ -50,7 +53,9 @@ function start(canvas: HTMLCanvasElement, data: Uint8Array, get: () => Props) {
     travel = 1,
     duration = 0,
     from: Frame | null = null
-  let visit = get().visit,
+  // If Start was pressed during construction, keep the same continuous
+  // approach from the opening photograph to the groove.
+  let visit = approaching ? arrive('whole') : get().visit,
     reset = get().reset,
     step = visit.shot,
     previous = toothState(visit)
@@ -464,11 +469,50 @@ function start(canvas: HTMLCanvasElement, data: Uint8Array, get: () => Props) {
   }
 }
 
+// This small transparent WebP is the actual shell rendered with the opening
+// camera. Size it with the same optical centre and the same scale as WebGL.
+function FirstPose({ steady }: { steady: boolean }) {
+  const ref = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const node = ref.current!
+    const stage = node.closest<HTMLElement>('.wk')!
+    const pose = aim(arrive('whole'), 0, false)
+    const fit = () => {
+      const l = layout(stage, true)
+      const scale = Math.min(l.safeWidth / pose.width, l.safeHeight / pose.height)
+      node.style.left = l.px + 'px'
+      node.style.top = l.py + 'px'
+      node.style.width = pose.width * scale + 'px'
+      node.style.height = pose.height * scale + 'px'
+    }
+    node.style.setProperty('--tooth-photo', 'url("' + arrival + '")')
+    fit()
+    const observer = new ResizeObserver(fit)
+    observer.observe(stage)
+    const title = stage.querySelector('.wk-title')
+    if (title) observer.observe(title)
+    return () => observer.disconnect()
+  }, [])
+  return (
+    <div className="teeth-first" aria-hidden="true" data-steady={steady} ref={ref}>
+      <img src={arrival} alt="" draggable={false} decoding="sync" width={640} height={956} />
+    </div>
+  )
+}
+
 export function Scene(props: Props) {
   const tx = useExperienceI18n()
   const ref = useRef<HTMLCanvasElement>(null),
     latest = useRef(props)
-  const anatomy = useRef<Uint8Array | null>(null)
+  const anatomy = useRef<PreparedAnatomy | null>(null)
+  const first = useRef(
+    props.visit.shot === 'whole' &&
+      !props.visit.part &&
+      !props.initial.yaw &&
+      !props.initial.pitch &&
+      props.initial.zoom === 1,
+  )
+  const [opening, setOpening] = useState(first.current)
   latest.current = props
   const [failed, setFailed] = useState(false),
     [serial, retry] = useState(0)
@@ -479,12 +523,12 @@ export function Scene(props: Props) {
     let stopped = false,
       worker: Worker | undefined,
       timer = 0
-    const build = (data: Uint8Array) => {
+    const build = (data: PreparedAnatomy) => {
       if (stopped || render.current) return
       worker?.terminate()
       anatomy.current = data
       try {
-        render.current = start(canvas, data, () => latest.current)
+        render.current = start(canvas, data, () => latest.current, first.current && serial === 0)
       } catch (error) {
         console.error(error)
         setFailed(true)
@@ -493,17 +537,16 @@ export function Scene(props: Props) {
     const fallback = () => {
       worker?.terminate()
       timer = window.setTimeout(() => {
-        if (!stopped) build(makeVolume())
+        if (!stopped) build(buildAnatomy())
       }, 0)
     }
-    // A lost graphics context does not invalidate the CPU volume. Keep its
-    // single buffer alive for a manual retry and for native driver recovery.
+    // The sampled volume and both surfaces survive a graphics reset.
     const cached = anatomy.current
     if (cached) timer = window.setTimeout(() => build(cached), 0)
     else
       try {
         worker = new Worker(new URL('./anatomy.worker.ts', import.meta.url), { type: 'module' })
-        worker.onmessage = (e: MessageEvent<Uint8Array>) => build(e.data)
+        worker.onmessage = (e: MessageEvent<PreparedAnatomy>) => build(e.data)
         worker.onerror = fallback
         worker.postMessage(null)
       } catch {
@@ -535,9 +578,13 @@ export function Scene(props: Props) {
   }, [serial])
   return (
     <>
+      {opening && !serial && !failed && <FirstPose steady={props.paused || props.reduced} />}
       <canvas
         ref={ref}
         key={serial}
+        onTransitionEnd={(e) => {
+          if (e.propertyName === 'opacity' && e.currentTarget.hasAttribute('data-ready')) setOpening(false)
+        }}
         className="teeth-canvas"
         tabIndex={0}
         aria-keyshortcuts="W A S D + - Home"

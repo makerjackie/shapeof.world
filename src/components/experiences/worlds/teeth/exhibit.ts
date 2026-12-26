@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { distanceAt, occlusal, onSection } from './anatomy'
+import type { Contour } from './contours'
 import { createArch } from './arch'
 import { backdrop, minerals } from './micro'
 import {
@@ -90,13 +91,13 @@ export function landmarks(v: Visit): Part[] {
   }
 }
 
-export function createExhibit(data: Uint8Array) {
+export function createExhibit(data: Uint8Array, prepared?: { exterior: Contour; pulp: Contour }) {
   const scene = new T.Scene(),
     u = tissueUniforms(data)
-  const exterior = shellGeometry(data, 0)
+  const exterior = shellGeometry(data, 0, prepared?.exterior)
   const skin = new T.Mesh(exterior, tissueMaterial(u, 'skin'))
   const section = new T.Mesh(cutGeometry(), tissueMaterial(u, 'section'))
-  const pulp = new T.Mesh(shellGeometry(data, 2), tissueMaterial(u, 'pulp'))
+  const pulp = new T.Mesh(shellGeometry(data, 2, prepared?.pulp), tissueMaterial(u, 'pulp'))
   const vessels = neurovascularBundle(u)
   const natural = new T.Group()
   const bg = backdrop(u),
