@@ -78,6 +78,12 @@
   .wk:has(.typhoon-canvas) .wk-tools .wk-round { width: 34px; height: 34px; }
   .typhoon-profile, .typhoon-trace { display: none; }
 }
+/* Three weather readings stack on the smallest landscape screens. Keep
+   scrubbing clear of the last value and align it with the scene on the right. */
+@container (max-height: 510px) and (max-width: 830px) and (orientation: landscape) {
+  .wk:has(.typhoon-canvas) .wk-transport { left: 65cqw; width: 62cqw; }
+  .wk:has(.typhoon-canvas) .wk-transport > div { gap: 10px; }
+}
 @container (max-height: 360px) and (orientation: landscape) {
   .wk:has(.typhoon-canvas) .wk-title > p:not(.wk-kicker) { font-size: 11px; line-height: 1.4; }
   .wk:has(.typhoon-canvas) .wk-title h2 { font-size: 16px; }
