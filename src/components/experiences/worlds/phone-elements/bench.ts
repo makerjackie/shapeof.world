@@ -51,9 +51,10 @@ export class Bench {
   private counts: number[]
   private slab?: T.Mesh
   private narrow?: boolean
-  constructor(private quarry: Quarry, private env: T.Texture, fine: boolean) { this.shape = lump(fine ? 3 : 2); this.counts = HEAPS.map(h => Math.max(1, Math.round(h.grams / PIECE))); this.group.position.copy(SLAB); this.group.add(this.casters); this.group.visible = false }
+  constructor(private quarry: Quarry, private env: T.Texture | null, fine: boolean) { this.shape = lump(fine ? 3 : 2); this.counts = HEAPS.map(h => Math.max(1, Math.round(h.grams / PIECE))); this.group.position.copy(SLAB); this.group.add(this.casters); this.group.visible = false }
   async open(url: string) {
     const raw = await fetch(url).then(r => r.ok ? r.arrayBuffer() : Promise.reject(new Error(url))), n = raw.byteLength / 15, q = new Uint16Array(raw, 0, n * 7), at = new Float32Array(n * 7), first: number[] = []; let sum = 0
+    if (n !== BAKED.reduce((a, b) => a + b, 0)) throw new Error('Incomplete heaps')
     for (let i = 0; i < n * 7; i++) at[i] = i < n * 3 ? q[i] / 65535 * 48 - 24 : q[i] / 65535 * 2 - 1
     for (const c of BAKED) { first.push(sum); sum += c } this.data = { at, open: new Uint8Array(raw, n * 14, n), first }
   }
@@ -61,7 +62,7 @@ export class Bench {
   /** Lays the heaps out in rows, the largest at the back. A phone screen gets a narrower slab. */
   lay(narrow: boolean) {
     if (!this.data || narrow === this.narrow) return; this.narrow = narrow
-    for (const c of [...this.casters.children]) { this.casters.remove(c); (c as T.InstancedMesh).dispose?.(); ((c as T.Mesh).material as T.Material).dispose() } if (this.slab) { this.group.remove(this.slab); this.slab.geometry.dispose(); (this.slab.material as T.Material).dispose() }
+    for (const c of [...this.casters.children]) { this.casters.remove(c); (c as T.Mesh).geometry.dispose(); (c as T.InstancedMesh).dispose?.(); ((c as T.Mesh).material as T.Material).dispose() } if (this.slab) { this.group.remove(this.slab); this.slab.geometry.dispose(); (this.slab.material as T.Material).dispose() }
     const { at, open, first } = this.data, n = at.length / 7, made = HEAPS.map((h, k) => {
       const count = this.counts[k], R = ball(Math.min(h.grams, PIECE), h.dense) / 2, pieces: { p: T.Vector3; q: T.Quaternion; open: number }[] = []
       if (count > 30) { // the big heaps fell and came to rest in tools/nuggets.py
@@ -94,7 +95,15 @@ export class Bench {
     rice.position.set(g.at.x + 0.42, 0.095, g.at.z - 0.16); rice.rotation.y = 0.5; seed.position.set(g.at.x - 0.27, 0.045, g.at.z - 0.09); seed.rotation.y = -0.6; for (const m of [rice, seed]) { m.name = 'grain'; m.geometry.setAttribute('aOpen', new T.BufferAttribute(new Float32Array(m.geometry.getAttribute('position').count).fill(1), 1)); m.frustumCulled = false; this.casters.add(m) }
     this.dark.value[22].set(rice.position.x, rice.position.z, 0.2, 0.7); this.dark.value[23].set(seed.position.x, seed.position.z, 0.11, 0.6); this.build()
   }
-  private coat(color: string, roughness: number, metalness: number, glass = false) { return sunlit(new T.MeshStandardMaterial({ color, roughness, metalness, envMap: this.env, envMapIntensity: metalness ? 1.15 : 0.9, ...(glass ? { transparent: true, opacity: 0.5 } : {}) }), this.quarry) }
+  private coat(color: string, roughness: number, metalness: number, glass = false) {
+    // Without an HDR reflection texture leave enough diffuse colour for the
+    // individual grains to remain recognisable under the hemisphere light.
+    return sunlit(new T.MeshStandardMaterial({
+      color, roughness, metalness: this.env ? metalness : metalness * .43,
+      envMap: this.env, envMapIntensity: metalness ? 1.15 : .9,
+      ...(glass ? { transparent: true, opacity: .5 } : {}),
+    }), this.quarry)
+  }
   private build() {
     const shape = new T.Shape(), w = 95, h = 80, edge = (i: number, k: number) => (rand(i * 3.7 + k) - 0.5) * 0.10 - (rand(i * 1.3 + k * 9) < 0.08 ? 0.22 : 0), n = 60, pts: T.Vector2[] = []
     for (let i = 0; i < n; i++) pts.push(new T.Vector2(-w + 2 * w * i / n, -h + edge(i, 1))); for (let i = 0; i < n; i++) pts.push(new T.Vector2(w + edge(i, 2), -h + 2 * h * i / n)); for (let i = 0; i < n; i++) pts.push(new T.Vector2(w - 2 * w * i / n, h + edge(i, 3))); for (let i = 0; i < n; i++) pts.push(new T.Vector2(-w + edge(i, 4), h - 2 * h * i / n))
@@ -112,7 +121,7 @@ void main() {
   gl_FragColor = vec4(col, 1.);
 }` }); this.slab = new T.Mesh(g, m); this.slab.frustumCulled = false; this.group.add(this.slab)
   }
-  dispose() { this.group.traverse(o => { const m = o as T.Mesh; if (m.isMesh) { m.geometry.dispose(); (m.material as T.Material).dispose() } }); this.shape.dispose() }
+  dispose() { this.group.traverse(o => { const m = o as T.Mesh; if (m.isMesh) { if (m instanceof T.InstancedMesh) m.dispose(); m.geometry.dispose(); (m.material as T.Material).dispose() } }); this.shape.dispose() }
 }
 /** How many pieces tools/nuggets.py let fall for each of its heaps. */
 const BAKED = [350, 318, 250, 140, 96, 81, 75, 29, 21, 11, 11, 9, 6, 6, 5]

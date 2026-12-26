@@ -43,12 +43,15 @@ export class Screen {
   /** Redraws what stands on the picture. */
   draw(paint: (g: CanvasRenderingContext2D, w: number, h: number) => void) { const g = this.canvas.getContext('2d')!; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, 512, 1108); g.save(); paint(g, 512, 1108); g.restore(); this.words.needsUpdate = true }
   touch(x: number, y: number) { this.touches[this.next].set(x, y, 0, 1); this.next = (this.next + 1) % TOUCHES }
-  step(delta: number) { this.material.uniforms.uTime.value += delta; for (const t of this.touches) if (t.w > 0) { t.z += delta * 0.9; if (t.z >= 1) t.w = 0 } }
+  clearTouches() {
+    for (const t of this.touches) t.w = 0
+  }
+  step(delta: number, still: boolean) { if (!still) this.material.uniforms.uTime.value += delta; for (const t of this.touches) if (t.w > 0) { t.z += delta * 0.9; if (t.z >= 1) t.w = 0 } }
   dispose() { this.material.dispose(); this.words.dispose() }
 }
 
 /** Glass only shows what it mirrors: light is added on top of whatever is behind it. A blow at uHit spreads cracks, and every splinter then mirrors its own piece of sky. */
-export function glassCoat(env: T.Texture) {
+export function glassCoat(env: T.Texture | null) {
   const m = new T.MeshPhysicalMaterial({ color: 0x000000, roughness: 0.04, metalness: 0, ior: 1.7, envMap: env, envMapIntensity: 1.25, transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.FrontSide }), marks = { uCrack: { value: 0 }, uHit: { value: new T.Vector2(0.9, 2.4) } }
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, marks); s.vertexShader = `varying vec3 vHere;\n${s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vHere = position;')}`
@@ -59,7 +62,7 @@ vec3 crackAt(vec2 p) { vec2 q = p - uHit; float d = length(q), a = atan(q.y, q.x
   for (int k = 0; k < 2; k++) { float n = k == 0 ? 13. : 7., s = a * n + (h1(floor(a * n + .5) + 4. * float(k)) - .5) * .55 + sin(d * 1.3 + a * 40.) * .10 + sin(d * 5.3 + a * 90.) * .03, i = floor(s), f = s - i, wide = d * 6.28318 / n; float born = k == 0 ? 0. : 2.2; if (d < born) continue; float side = min(f, 1. - f) * wide; lines += smoothstep(w * 1.2 + .005, .001, side) * (k == 0 ? 1. : .6) * (.35 + .65 * h1(i * 5. + floor(d * 1.7)));
     float ringAt = pow(d, .8) * (k == 0 ? .92 : .60) + h1(i + 3. * float(k)) * 1.7 + (f - .5) * (h1(i * 7. + 1.) - .5) * 1.8, j = floor(ringAt), g = ringAt - j; if (h1(i * 13. + j * 5.) < .5) lines += smoothstep(w * 1.2 + .006, .001, min(g, 1. - g) * .85) * (.25 + .55 * h1(j * 3.3 + i)); lean += vec2(h1(i * 3.1 + j * 17.7) - .5, h1(i * 9.7 + j * 4.3) - .5); }
   lines += smoothstep(.34, .0, d) * (.6 + .6 * h1(floor(a * 40.) + floor(d * 26.) * 9.)); return vec3(clamp(lines, 0., 1.4), lean); }
-${s.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n if (uCrack > 0.) { vec3 k = crackAt(vHere.xy) * smoothstep(uCrack, uCrack - 1.2, length(vHere.xy - uHit)); crackLine = k.x; normal = normalize(normal + vec3(k.yz * .30, 0.)); }').replace('#include <emissivemap_fragment>', 'float edge = 1. - abs(normalize(vNormal).z); totalEmissiveRadiance += vec3(.45, .62, .66) * .012 + vec3(.5, .72, .75) * pow(clamp(edge, 0., 1.), 5.) * .35 + vec3(.92, .97, 1.) * crackLine * .75;')}`
+${s.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n if (uCrack > 0.) { vec3 k = crackAt(vHere.xy) * smoothstep(uCrack, uCrack - 1.2, length(vHere.xy - uHit)); crackLine = k.x; normal = normalize(normal + vec3(k.yz * .30, 0.)); }').replace('#include <emissivemap_fragment>', 'float edge = 1. - abs(dot(normalize(vNormal),normalize(vViewPosition))); vec2 q=abs(vHere.xy) - vec2(2.72,6.60); float bevel = 1.-smoothstep(.018,.082,abs(length(max(q,0.))-.83)); float streak=dot(vHere.xy,vec2(.82,-.37))+vNormal.x*5.3+vNormal.y*2.4; float line=exp(-18.*abs(streak-3.04))*.15+exp(-1.4*abs(streak-2.37))*.044; totalEmissiveRadiance += vec3(.32, .65, .89) * (.012+line)+vec3(.42,.79,1.1)*bevel*.21+vec3(.5, .72, .75)*pow(clamp(edge, 0., 1.), 4.5)*.79+vec3(.92, .97, 1.)*crackLine*.75;')}`
   }
   return Object.assign(m, { marks })
 }
@@ -69,5 +72,7 @@ varying vec3 vP, vN, vE; uniform float uOn, uGone, uTime;
 void main() {
   float c = abs(dot(normalize(vN), normalize(vE))), f = clamp(1. - c, 0., 1.); vec2 q = vec2(vP.x + vP.y, vP.x - vP.y) * 2.1; vec2 g = abs(fract(q) - .5); float w = fwidth(q.x) * 1.4, line = smoothstep(.045 + w, .045, .5 - max(g.x, g.y)), row = step(.5, fract((floor(q.x) + floor(q.y)) * .5));
   vec3 oil = .5 + .5 * cos(6.283 * (vec3(0., .33, .67) + c * 1.7 + vP.y * .035 + vP.x * .05)); vec3 col = oil * (.012 + .30 * pow(f, 2.2)) * (row > .5 ? 1. : .72) + oil.zxy * line * (.015 + .30 * f * f);
+  float train = sin(uTime * 1.75 + vP.x * .8 + vP.y * .3) * .5 + .5;
+  col += vec3(.09, .74, 1.) * (.2 + line*.66) * smoothstep(1.1, 1.65, uOn) * (.12 + train * .32);
   float edge = smoothstep(.10, 0., min(3.37 - abs(vP.x), 7.27 - abs(vP.y))); col += vec3(.95, .7, .4) * edge * .25; if (uGone > 0.) { float n = fract(sin(dot(floor(vP.xy * 9.), vec2(12.99, 78.23))) * 43758.5); col *= step(uGone, n); }
   gl_FragColor = vec4(col * uOn, 1.); }` })

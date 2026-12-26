@@ -109,8 +109,11 @@ export class Quarry {
     const ground = new T.Mesh(new T.CircleGeometry(26000, 64).rotateX(-Math.PI / 2), new T.ShaderMaterial({ vertexShader: worldVertex, fragmentShader: groundFragment, uniforms: this.set })), wall = new T.Mesh(terraces(fine ? 900 : 500), new T.ShaderMaterial({ vertexShader: worldVertex, fragmentShader: wallFragment, uniforms: this.set, side: T.DoubleSide }))
     ground.frustumCulled = wall.frustumCulled = false; this.group.add(ground, wall, this.heap)
   }
+  private closed = false
   async open(files: { rocks: string; skin: string; one: string; row: string }, table: RockTable, fine: boolean) {
     const load = new T.TextureLoader(), [data, skin, one, row] = await Promise.all([fetch(files.rocks).then(r => r.ok ? r.arrayBuffer() : Promise.reject(new Error(files.rocks))), load.loadAsync(files.skin), load.loadAsync(files.one), load.loadAsync(files.row)])
+    if (this.closed) { skin.dispose(); one.dispose(); row.dispose(); return }
+    if (data.byteLength !== table.count * 44 + table.shapes.reduce((sum, [v, t]) => sum + (v + t) * 6, 0)) throw new Error('Incomplete rock layout')
     skin.wrapS = skin.wrapT = T.RepeatWrapping; skin.anisotropy = 8; this.set.uRock.value = skin; this.set.uOne.value = one; this.set.uRow.value = row; this.table = table; this.set.uHalf.value.fromArray(table.half)
     const n = table.count, rows = new Uint16Array(data, 0, n * 16), light = new Uint8Array(data, n * 32, n * 12), v = (k: number, i: number, lo: number, hi: number) => rows[k * n + i] / 65535 * (hi - lo) + lo
     let at = n * 44; const shapes = table.shapes.map(([verts, tris]) => { const q = new Uint16Array(data.slice(at, at + verts * 6)), t = new Uint16Array(data.slice(at + verts * 6, at + verts * 6 + tris * 6)); at += verts * 6 + tris * 6; const p = new Float32Array(verts * 3), c = (k: number, i: number) => q[k * verts + i] / 65535 * 4.4 - 2.2; for (let i = 0; i < verts; i++) { p[i * 3] = c(0, i); p[i * 3 + 1] = c(2, i); p[i * 3 + 2] = -c(1, i) } const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(p, 3)); g.setIndex(new T.BufferAttribute(t, 1)); g.computeVertexNormals(); return g })
@@ -137,5 +140,5 @@ export class Quarry {
     for (const m of this.meshes) m.material = this.stonesDark; this.shadeScene.add(this.heap); const holds = more.map(o => { const h = new T.Group(); if (o.parent) { h.matrix.copy(o.parent.matrixWorld); h.matrixAutoUpdate = false } h.add(o); this.shadeScene.add(h); return h })
     gl.setRenderTarget(this.shade); gl.clear(); gl.render(this.shadeScene, c); this.group.add(this.heap); more.forEach((o, i) => { homes[i]?.add(o); this.shadeScene.remove(holds[i]) }); for (const m of this.meshes) m.material = this.stones; for (const [m, was] of worn) m.material = was
   }
-  dispose() { this.group.traverse(o => { const m = o as T.Mesh; m.geometry?.dispose(); (m.material as T.Material | undefined)?.dispose() }); this.block.geometry.dispose(); this.plain.dispose(); this.stonesDark.dispose(); this.shade.depthTexture?.dispose(); this.shade.dispose(); for (const k of ['uRock', 'uOne', 'uRow'] as const) this.set[k].value?.dispose() }
+  dispose() { this.closed = true; this.group.traverse(o => { const m = o as T.Mesh; m.geometry?.dispose(); (m.material as T.Material | undefined)?.dispose() }); this.block.geometry.dispose(); this.plain.dispose(); this.stonesDark.dispose(); this.shade.depthTexture?.dispose(); this.shade.dispose(); for (const k of ['uRock', 'uOne', 'uRow'] as const) this.set[k].value?.dispose() }
 }

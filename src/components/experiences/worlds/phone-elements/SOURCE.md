@@ -1,12 +1,14 @@
 # Your phone was once rock / 你的手机是石头变的
 
 The world with the id `phone-elements`. It asks how much rock it takes to make a phone.
-Project code and everything drawn here: AGPL-3.0-only. No pictures, models or data files
-from anyone else are used, only published numbers.
+The original illustrations and code use AGPL-3.0-only. The sources below supply
+physical principles and measurements. The geometry, labels, diagrams and sounds are
+made for this experience.
 
-Four views, all in one place and all in centimetres at true size: the phone opens up;
-one element is taken out and something stops working; the phone lies on a slab as little
-heaps; and the rock that was dug for it stands beside it.
+Five chapters cover the outer layers, internal mechanisms, eight material-removal
+experiments, the comparison of 22 materials by mass and volume, and a quarry with a
+gold-content comparison. The model uses centimetres. The camera zooms independently
+for each close-up. Labels show projected length at the active focal plane.
 
 ## Numbers
 
@@ -27,11 +29,11 @@ took apart the two best-selling phones of 2024 and measured them.
 The same study gives 52 g of gold in a tonne of phones without batteries, 3 g in a tonne of
 average gold ore, and so 330 kg of ore or 159 phones for one gram.
 
-The battery is worked out, not measured. An ordinary lithium cobalt oxide cell is 34%
+The battery material breakdown is estimated. An ordinary lithium cobalt oxide cell is 34%
 LiCoO2, 16% graphite, 7% copper and 20% aluminium by weight
 ([Frontiers in Microbiology 2023](https://doi.org/10.3389/fmicb.2023.1197081), quoting
 Duan 2022). For 46.8 g that makes 9.6 g of cobalt, 1.1 g of lithium, 7.5 g of graphite,
-3.3 g of copper and 9.4 g of aluminium. News reports give 5 to 10 g of cobalt for a phone.
+3.3 g of copper and 9.4 g of aluminium.
 The oxygen, the liquid, the separator and the glue are not laid out, which is why the heaps
 weigh less than the phone.
 
@@ -52,11 +54,10 @@ When a mine yields several metals, the rock is shared out by their price.
 | Nickel, gallium, palladium, aluminium, zinc and the rest | | | 1.9 kg |
 | Together | | | 40.7 kg |
 
-Rare earths, iridium and tungsten are left out: we found no figure of the same kind for them.
-Glass and plastic are left out too. Mines differ a lot, so the page says "about".
-
-As a check, David Michaud's estimate for an iPhone 6, quoted by Brian Merchant, is 34 kg of
-ore, more than half of it for gold.
+This comparison covers the 16 metals in `ROCK` only. It excludes rare earths,
+iridium, tungsten, glass and plastic. Studies with other boundaries, such as
+[USGS research on rare-earth ratios](https://pubs.usgs.gov/publication/70241883),
+are kept separate. Mines differ a lot, so the page says "about".
 
 The page gives two figures for gold. 330 kg for a gram is ore alone. With waste rock it is
 3,046 kg for a gram, so 19.2 kg for the 6.3 mg in one phone.
@@ -86,13 +87,36 @@ Below a tenth of a gram there is one grain at its true size. The gold would be a
 This is what would happen to this phone at this moment. For several of these elements there
 are substitutes: batteries without cobalt, other clear conductors, other emitters.
 
+## Mechanisms
+
+The diagrams in `circuits.ts` and `assembly.ts` illustrate common architectures.
+Their distances, current markers, wavefronts and mechanical rates are exaggerated.
+The four ray segments on each camera module indicate a common image point. Lens
+travel uses a normalised thin lens with object distance 15 to 2.6 focal lengths.
+The coil alignment changes the field illustration and does not predict charging
+power. The moving battery dots indicate inward and outward paths. They do not count
+ions or electrons. During discharge the lithium ions cross the separator from the
+graphite side to the positive electrode. Electrons reach it via the outer circuit.
+Current arrows reverse on charge. The camera actuator, solder grid and haptic
+mechanism depict working principles and do not match a specific device layout.
+
+- [University of Washington · Inside a lithium-ion battery](https://www.cei.washington.edu/research/energy-storage/lithium-ion-battery/)
+- [Alps Alpine · Lens-drive actuators](https://tech.alpsalpine.com/e/products/category/actuators/)
+- [Wireless Power Consortium · How Qi works](https://www.wirelesspowerconsortium.com/knowledge-base/magnetic-induction/how-qi-works/)
+- [Precision Microdrives · Horizontal linear resonant actuators](https://www.precisionmicrodrives.com/understanding-horizontal-linear-resonant-actuators)
+- [Georgia State University · How a voice coil moves a speaker](https://hyperphysics.phy-astr.gsu.edu/hbase/Audio/spk.html)
+
 ## What is drawn
 
 - The phone is our own design. The parts look and sit as they do in common phones; the gaps between the layers are made wider. The text on the battery names no maker.
 - Sub-pixels are drawn far larger than life when the eye goes close.
 - The streams of atoms, the rings of sound and radio, and the light under the finger are signs.
 - The heap is 383 stones with a total of 40.8 kg (the last stone tips it over) at 2.7 g per cubic centimetre. Colours follow the ore (pale quartz with rust for gold, green for copper, lilac for lithium, brown for tin) and are stronger than in nature. Most real ore is plain grey.
-- The 330 kg of gold ore is the same heap at twice the size: eight times the rock.
+- For each phone we count 6.3 mg of gold. At 3 g/t, that means 2.1 kg of ore per
+  phone. For 159 phones this is 1.0017 g of gold and 333.9 kg of ore, about 330 kg.
+  The heap scales by the cube root of ore mass divided by the model total. The
+  phone shapes in the stacks identify devices. The comparison uses battery-free
+  mass and assumes no loss in gold recovery. It is a content comparison only.
 - The quarry, the sky and the evening light are made up.
 
 ## How it is made
@@ -104,16 +128,20 @@ screens into one picture, and `tools/pack.mjs` squeezes the geometry with meshop
 
 | File | What | Size |
 |---|---|---|
-| `art/phone.bin`, `art/phone.webp` | The phone in 22 parts, and its painted faces | 610 + 362 KB |
+| `art/phone.bin`, `art/phone.webp` | The phone in 23 mesh groups, and its painted faces | 610 + 359 KB |
 | `art/rocks.bin`, `art/rock.webp`, `art/rocks.json` | Eight stones and where each one lies, sorted and unsorted | 71 + 96 KB |
 | `art/ground-*.webp` | Soft shade under the stones | 2 KB |
 | `art/heaps.bin` | Where each nugget lies | 21 KB |
 
-Sounds are made in the browser (`sound.ts`): a ring, a knock, parts falling. They follow the
-sound button of the site.
+The browser synthesises a quiet room, wind and object sounds in `sound.ts`.
+The shared site sound button controls this audio. Playback waits for user
+interaction and pauses with the page.
 
 ## Share links
 
-`mode` = `open`, `pull`, `weigh`, `rock`; `apart` 0 to 1; `pull` = `nd in ir li co ga sn k`;
-`out` = the element is gone; `walk` 0 to 1 along the heaps; `rock` = `one`, `sort`, `old`.
-The older version of this world had none, and its links open the first view.
+`mode` accepts `open`, `pull`, `weigh` and `rock`, including existing links.
+`part` and `drive` identify an internal mechanism and its setting. The assembly
+uses `apart`, `intro` and `close`. The removal experiments use `pull` and `out`.
+`walk` is the position along the material bench. `rock`, `ore` and `phones` choose
+the quarry experiment. `yaw`, `pitch`, `zoom` and `tried` preserve the view and
+which action the Next button should perform. Links reopen paused.

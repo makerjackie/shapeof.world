@@ -13,7 +13,7 @@ function slab(w: number, h: number, r: number, thick: number, bevel: number) {
 }
 export class OldPhones {
   readonly group = new T.Group()
-  constructor(quarry: Quarry, env: T.Texture) {
+  constructor(quarry: Quarry, env: T.Texture | null) {
     const n = GRAM.phones, look = (color: string, roughness: number, metalness: number) => sunlit(new T.MeshStandardMaterial({ color, roughness, metalness, envMap: env }), quarry)
     const body = new T.InstancedMesh(slab(7.1, 14.8, 1.0, 0.80, 0.09), [look('#ffffff', 0.24, 0), look('#a7a9ac', 0.3, 0.9)], n), bump = new T.InstancedMesh(slab(2.6, 2.6, 0.5, 0.16, 0.04), look('#15161a', 0.16, 0.2), n), M = new T.Matrix4(), q = new T.Quaternion(), up = new T.Vector3(0, 1, 0), one = new T.Vector3(1, 1, 1), c = new T.Color()
     for (let i = 0; i < n; i++) {
@@ -22,5 +22,8 @@ export class OldPhones {
     }
     for (const m of [body, bump]) { m.frustumCulled = false; this.group.add(m) } this.group.visible = false
   }
-  dispose() { this.group.traverse(o => { const m = o as T.Mesh; if (m.isMesh) { m.geometry.dispose(); for (const k of [m.material].flat()) k.dispose() } }) }
+  setCount(n: number) {
+    for (const m of this.group.children) if (m instanceof T.InstancedMesh) m.count = n
+  }
+  dispose() { this.group.traverse(o => { const m = o as T.Mesh; if (m.isMesh) { if (m instanceof T.InstancedMesh) m.dispose(); m.geometry.dispose(); for (const k of [m.material].flat()) k.dispose() } }) }
 }
