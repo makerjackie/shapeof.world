@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { containAnchor, layoutLabels } from './anatomy'
 describe('annotations remain reachable when their measured anchors leave the view',()=>{
-  for(const [w,h] of [[1600,1000],[390,844],[390,484]]) it(`contains eight targets at ${w}×${h}`,()=>{
+  for(const [w,h] of [[1600,1000],[390,844],[390,484],[320,568],[568,320],[667,375]]) it(`contains eight targets at ${w}×${h}`,()=>{
     const points=Array.from({length:8},(_,i)=>containAnchor({id:String(i),x:i%2?-300:2000,y:-200+i*250},w,h))
     for(const p of points){expect(p.x).toBeGreaterThanOrEqual(0);expect(p.x).toBeLessThan(w);expect(p.y).toBeGreaterThanOrEqual(0);expect(p.y).toBeLessThan(h)}
     const labels=layoutLabels(points,w,h)

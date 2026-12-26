@@ -2,8 +2,8 @@ import { useState } from 'react'
 import { X } from '@phosphor-icons/react'
 import { useExperienceI18n } from '~/i18n/experience'
 import { FIELDS, INITIAL_SLICE, explainReading, type Reading, type Slice } from '../fields'
-export function InspectionPanel({ slice, reading, saved, paused, blue, onSlice, onSave, onClear, onBlue, onCompare, onModel, onMolecules }: {
-  slice: Slice; reading: Reading | null; saved: Reading | null; paused: boolean; blue: boolean;
+export function InspectionPanel({ slice, reading, saved, pair, paused, blue, onSlice, onSave, onClear, onBlue, onCompare, onModel, onMolecules }: {
+  slice: Slice; reading: Reading | null; saved: Reading | null; pair: { yellow: Reading; base: Reading } | null; paused: boolean; blue: boolean;
   onSlice(patch: Partial<Slice>): void; onSave(): void; onClear(): void; onBlue(): void;
   onCompare(id:'yellow'|'root'): void; onModel(): void; onMolecules(): void;
 }) {
@@ -17,6 +17,11 @@ export function InspectionPanel({ slice, reading, saved, paused, blue, onSlice, 
       <input className="cf-position" aria-label={tx('移动剖面')} type="range" min={slice.horizontal?.03:-.55} max={slice.horizontal?1.5:.55} step={.01} value={slice.offset} onChange={e=>onSlice({offset:Number(e.target.value)})}/>
       <label className="cf-field-label" htmlFor="cf-opacity">{tx('场图不透明度')}</label><input id="cf-opacity" className="cf-position" type="range" min={0} max={1} step={.05} value={slice.opacity} onChange={e=>onSlice({opacity:Number(e.target.value)})}/>
       <button className="cf-blue-toggle" aria-pressed={blue} onClick={onBlue}>{tx('蓝光增强显示')} ×40</button></details>
+    {pair && paused && <div className="cf-pair-delta" role="status">
+      <span>{tx('黄色火焰')} {Math.round(pair.yellow.temperature)} K · {pair.yellow.soot.toFixed(2)} ppm</span>
+      <span>{tx('火根')} {Math.round(pair.base.temperature)} K · {pair.base.soot.toFixed(2)} ppm</span>
+      <small>{tx('同一刻比较两处的温度和烟炱。')}</small>
+    </div>}
     <div className="cf-probe-head"><strong>{tx('探针')}</strong><span>{tx(paused?'时间已冻结':'跟随火焰变化')}</span></div>
     <div className="cf-pick-pair"><span>{tx('对照两处')}</span><button onClick={()=>onCompare('yellow')}>{tx('黄色火焰')}</button><button onClick={()=>onCompare('root')}>{tx('火根')}</button></div>
     {!reading?<p className="cf-probe-empty">{tx('点切口上的任何位置，读出温度、烟炱和年龄。')}</p>:<>

@@ -69,6 +69,13 @@ export class MeasurementHistory {
   fast: FastMeasurement[] = []
   private lastSpectrum = -Infinity
   private spectra: Instruments['spectra'] = []
+  /** A spectrum needs one uninterrupted window at fixed settings. Keep the
+   * time series so the response to changing the controls remains visible. */
+  resetFrequency() {
+    this.fast = []
+    this.spectra = []
+    this.lastSpectrum = -Infinity
+  }
   addFast(row: FastMeasurement) {
     this.fast.push(row); this.fast = this.fast.filter(r => r.time >= row.time - MEASUREMENT_WINDOW - .2)
   }

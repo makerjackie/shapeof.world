@@ -1,12 +1,20 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { moleculeScene, type MolecularStation, type Element, type Bond } from '../molecules'
+import { atomAt, projectAtoms } from './atom-projection'
 const COLORS:Record<Element,string>={C:'#50565c',H:'#e9e5dd',O:'#ad4a3e'}
 export default function MoleculeStage({ station, progress, label }: { station:MolecularStation; progress:number; label:string }) {
+  const [software,setSoftware]=useState(false)
   const host=useRef<HTMLDivElement>(null),phase=useRef(progress);phase.current=progress
   useEffect(()=>{
-    const el=host.current!,scene=new THREE.Scene(),renderer=new THREE.WebGLRenderer({antialias:true,alpha:true})
+    const el=host.current!, model=moleculeScene(station)
+    const canvas=document.createElement('canvas')
+    const context=software ? null : canvas.getContext('webgl2',{antialias:true,alpha:true})
+    if(!context) return projectAtoms(el,label,station,model,phase)
+    const scene=new THREE.Scene(),renderer=new THREE.WebGLRenderer({canvas,context,antialias:true,alpha:true})
+    const lost = () => setSoftware(true)
+    canvas.addEventListener('webglcontextlost',lost)
     renderer.setPixelRatio(Math.min(window.devicePixelRatio,1.5));renderer.setClearColor(0x071017,0);renderer.outputColorSpace=THREE.SRGBColorSpace
     renderer.domElement.setAttribute('aria-label',label);renderer.domElement.tabIndex=0;el.appendChild(renderer.domElement)
     const camera=new THREE.PerspectiveCamera(38,1,.1,100),controls=new OrbitControls(camera,renderer.domElement)
@@ -14,7 +22,7 @@ export default function MoleculeStage({ station, progress, label }: { station:Mo
     scene.add(new THREE.HemisphereLight(0xd9e5ef,0x17232c,2.1))
     const key=new THREE.DirectionalLight(0xffe3bd,3.5);key.position.set(-4,5,7);scene.add(key)
     const rim=new THREE.DirectionalLight(0x86bed6,2.5);rim.position.set(4,2,-3);scene.add(rim)
-    const model=moleculeScene(station),root=new THREE.Group();scene.add(root)
+    const root=new THREE.Group();scene.add(root)
     const sphere=new THREE.SphereGeometry(1,28,20),cylinder=new THREE.CylinderGeometry(1,1,1,10)
     const textures:THREE.Texture[]=[],materials:THREE.Material[]=[],counts={C:0,H:0,O:0}
     const spheres=model.atoms.map(a=>{
@@ -36,8 +44,8 @@ export default function MoleculeStage({ station, progress, label }: { station:Mo
     const observer=new ResizeObserver(resize);observer.observe(el);resize()
     let raf=0
     const draw=()=>{
-      const t=phase.current,m=Math.max(0,Math.min(1,(t-.18)/.64)),ease=m*m*(3-2*m)
-      model.atoms.forEach((a,i)=>{const p=a.from.map((v,j)=>v+(a.to[j]-v)*ease) as [number,number,number];p[2]+=Math.sin(m*Math.PI)*((i%3)-1)*.65;spheres[i].mesh.position.set(...p);spheres[i].tag.position.copy(spheres[i].mesh.position);spheres[i].tag.position.addScaledVector(camera.position.clone().sub(spheres[i].mesh.position).normalize(),a.element==='H'?.2:.31)})
+      const t=phase.current
+      model.atoms.forEach((a,i)=>{const p=atomAt(a,i,t);spheres[i].mesh.position.set(...p);spheres[i].tag.position.copy(spheres[i].mesh.position);spheres[i].tag.position.addScaledVector(camera.position.clone().sub(spheres[i].mesh.position).normalize(),a.element==='H'?.2:.31)})
       const unchanged=station==='soot'||station==='exhaust'
       for(const [bonds,alpha] of [[before,unchanged?1:1-Math.min(1,t/.24)],[after,unchanged?0:Math.max(0,(t-.76)/.24)]] as const)for(const b of bonds){
         const a=spheres[b.a].mesh.position,c=spheres[b.b].mesh.position;direction.copy(c).sub(a);offset.crossVectors(direction,new THREE.Vector3(0,0,1)).normalize().multiplyScalar(b.offset)
@@ -45,7 +53,7 @@ export default function MoleculeStage({ station, progress, label }: { station:Mo
       }
       controls.update();renderer.render(scene,camera);raf=requestAnimationFrame(draw)
     };draw()
-    return()=>{cancelAnimationFrame(raf);observer.disconnect();controls.dispose();sphere.dispose();cylinder.dispose();materials.forEach(m=>m.dispose());textures.forEach(t=>t.dispose());renderer.dispose();renderer.forceContextLoss();renderer.domElement.remove()}
-  },[station,label])
+    return()=>{cancelAnimationFrame(raf);observer.disconnect();controls.dispose();sphere.dispose();cylinder.dispose();materials.forEach(m=>m.dispose());textures.forEach(t=>t.dispose());canvas.removeEventListener('webglcontextlost',lost);renderer.dispose();renderer.forceContextLoss();renderer.domElement.remove()}
+  },[station,label,software])
   return <div ref={host} className="cf-molecule-stage"/>
 }
