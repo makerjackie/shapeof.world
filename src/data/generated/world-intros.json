@@ -4249,8 +4249,18 @@
             "en": "What is real, what is illustrative"
           },
           "body": {
-            "zh": "云系轮廓、云顶高度和风眼大小取自 NASA 卫星 2010 年 10 月 17 日的观测。俯瞰时，斜照的阳光勾出云顶的起伏。程序模拟并加快了云层的运动，越靠近眼墙，云转得越快。雨和闪电由程序绘制，海浪随风速实时计算。剖面高度放大 3 倍，气流路径经过简化。风雨、海浪和雷声由 AI 生成。闪电每远 1 公里，雷声约晚 3 秒传来。",
-            "en": "The storm outline, cloud heights and eye size come from NASA observations on 17 October 2010. Low sunlight reveals the contours of the cloud tops. The model speeds up cloud motion, with faster rotation near the eyewall. Rain and lightning are procedural, and the waves respond to wind speed. The cutaway exaggerates height by a factor of three and simplifies the paths of air parcels. Wind, rain, surf and thunder are AI-generated. Thunder arrives about three seconds later for each kilometre of distance."
+            "zh": "云系轮廓和风眼大小取自 NASA 卫星在 2010 年 10 月 17 日的观测。模型根据红外亮温估算云顶高度，补出云里的细节。俯瞰时，眼墙附近的云转得快，外圈慢，整个过程加速展示。飞行路线由程序设计。进入风眼和切开台风时，程序用预先算好的光照和深度重建云墙，按你的视角实时绘制。剖面保留真实的高宽比例，简化了气流绕行的路线。",
+            "en": "The cloud pattern and eye size come from NASA satellite observations on 17 October 2010. The model estimates cloud heights from infrared temperatures and generates finer structure. From above, clouds near the eye turn faster than the outer bands. The motion is sped up and the flight path is simulated. In the eye and the cutaway, the model uses precomputed lighting and depth to draw the moving cloud wall from your viewpoint in real time. The cutaway keeps height to scale and simplifies how the air spirals."
+          }
+        },
+        {
+          "label": {
+            "zh": "为什么先看见闪电，后听见雷声？",
+            "en": "Why does thunder follow lightning?"
+          },
+          "body": {
+            "zh": "光比声音传得快得多。闪电发生的位置每远 1 公里，你就会晚约 3 秒听到雷声。风、雨、海浪和雷声由 AI 生成。程序按你所在的位置和风速实时调整各层声音，从眼墙飞进风眼时，风声和雨声就会减弱。",
+            "en": "Light travels much faster than sound. In this model each kilometre adds about three seconds to the delay. The wind, rain, waves and thunder are AI-generated. The mix depends on your position and the wind speed. Wind and rain fade as you fly through the wall into the eye."
           }
         },
         {
@@ -4269,8 +4279,8 @@
             "en": "The rule behind the sea slider"
           },
           "body": {
-            "zh": "每个海水温度，对应西北太平洋台风历史上能达到的强度上限。真实台风通常到不了上限，这里按比例调低，让 29 °C 正好养出鲇鱼。海水低于约 26.5 °C 时，雷雨云难以维持，这一段是示意。真实的台风还会受风切变、陆地和自己搅起的冷水影响，这里没有算。",
-            "en": "Each sea temperature has an upper limit on strength, taken from past typhoons in the western North Pacific. Real storms rarely reach it, so the value is scaled down until 29 °C gives Megi. Below about 26.5 °C thunderstorms struggle to survive, and that part is illustrative. Wind shear, land and the cold water a storm stirs up are left out."
+            "zh": "模型里 1 秒约等于半天。风力减弱时，碎云会逐渐填入风眼，螺旋雨带也会散开。每个海水温度对应西北太平洋台风历史上能达到的强度上限。真实台风通常到不了上限，这里按比例调低，让 29 °C 正好养出鲇鱼。海水低于约 26.5 °C 时，雷雨云难以维持，这一段是示意。真实的台风还会受风切变、陆地和自己搅起的冷水影响，这里没有算。",
+            "en": "One second represents about half a day. As winds ease, clouds fill the eye and the spiral bands break apart. Each sea temperature has an upper limit on strength, taken from past typhoons in the western North Pacific. Real storms rarely reach it, so the value is scaled down until 29 °C gives Megi. Below about 26.5 °C thunderstorms struggle to survive, and that part is illustrative. Wind shear, land and the cold water a storm stirs up are left out."
           }
         },
         {
@@ -4305,6 +4315,28 @@
           "note": {
             "zh": "风眼、眼墙和螺旋雨带的结构。",
             "en": "The eye, eyewall and spiral rain bands."
+          }
+        },
+        {
+          "label": {
+            "zh": "NASA — 从空间站俯瞰超强台风美莎克",
+            "en": "NASA — Super Typhoon Maysak from the space station"
+          },
+          "url": "https://www.nasa.gov/image-article/space-station-flies-over-super-typhoon-maysak/",
+          "note": {
+            "zh": "用来比对低角度阳光下眼墙的层次。画面中的台风仍为鲇鱼。",
+            "en": "A visual reference for the sunlit rim of an eyewall. The simulated storm is Megi."
+          }
+        },
+        {
+          "label": {
+            "zh": "NOAA — 飞入哈维、艾尔玛飓风",
+            "en": "NOAA — Hurricane Hunters fly into Harvey and Irma"
+          },
+          "url": "https://www.aoml.noaa.gov/noaa-hurricane-hunters-fly-harvey-irma/",
+          "note": {
+            "zh": "用来比对飞机从风眼内部看到的云墙。",
+            "en": "A reference for the view of the eyewall from inside the eye."
           }
         },
         {
