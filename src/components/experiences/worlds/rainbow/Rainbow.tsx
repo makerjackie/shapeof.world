@@ -2,13 +2,10 @@ import { observeWorldReducedMotion, worldPrefersReducedMotion } from '~/lib/worl
 import './styles/Rainbow.css'
 
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowCounterClockwise, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, FilmStrip } from '@phosphor-icons/react'
+import { ArrowCounterClockwise, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Drop, Eye, EyeSlash, PersonSimpleWalk, Rainbow as Bow, SlidersHorizontal, UserFocus } from '@phosphor-icons/react'
 
 import type { ExperienceControls } from '~/components/ExperienceShell'
-import { Freebar } from '~/components/experiences/Freebar'
-import { GhostHint } from '~/components/experiences/GhostHint'
-import { GuideTour, replayGuide, type GuideStep } from '~/components/experiences/GuideTour'
-import { useStoryFreeMode } from '~/components/experiences/useStoryFreeMode'
+import { useIncomingShareState, useShareableState } from '~/components/experiences/useShareableState'
 import {
   buildRainbowProfile,
   exitDirection,
@@ -38,9 +35,10 @@ import {
   type Vec3,
 } from '~/components/experiences/worlds/rainbow/rainbow-scene'
 import { openWeather } from '~/components/experiences/worlds/rainbow/weather'
+import { Action, Hint, StepBar, Tool, Transport, WorldStage, WorldTitle, type Step } from '~/components/experiences/world-kit'
 import { film } from '~/components/experiences/world-kit/film'
-import { Readout, WorldTitle } from '~/components/experiences/world-ui'
 import { useExperienceI18n } from '~/i18n/experience'
+import { readNumber, readOption } from '~/lib/share-state'
 
 const WORLD_ID = 'rainbow'
 
@@ -75,6 +73,11 @@ const SECONDARY_IMPACT = Math.sin(Math.acos(Math.sqrt((MID_INDEX * MID_INDEX - 1
 const DEG = Math.PI / 180
 
 type ViewId = 'drop' | 'sky'
+
+const CHAPTERS = ['sky', 'drop', 'change', 'walk'] as const
+type Chapter = (typeof CHAPTERS)[number]
+const STEPS = ['bows', 'once', 'twice', 'gap', 'sun', 'mist', 'walk'] as const
+type StepId = (typeof STEPS)[number]
 
 type SceneStore = {
   view: ViewId
@@ -124,20 +127,21 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
   const weatherRef = useRef<ReturnType<typeof openWeather>>(null)
   const notesRef = useRef<HTMLCanvasElement>(null)
   const closeupRef = useRef<{ cx: number; cy: number; radius: number; rotation: number } | null>(null)
-  const { storyMode, enterFree, enterStory } = useStoryFreeMode(WORLD_ID)
+  const incoming = useIncomingShareState()
+  const [step, setStep] = useState<StepId>(() => readOption(incoming, 'step', STEPS, 'bows'))
 
-  // Both the story and a return visit open on the rainbow itself.
+  // It opens on the rainbow itself.
   const [view, setView] = useState<ViewId>('sky')
   const [sunElevation, setSunElevation] = useState(12)
   const [dropRadiusMm, setDropRadiusMm] = useState(0.5)
   const [showSecondary, setShowSecondary] = useState(true)
-  const [inspectOrder, setInspectOrder] = useState<1 | 2>(1)
-  const [showGeometry, setShowGeometry] = useState(false)
+  const [scanning, setScanning] = useState(false)
+  /** Looking from beside the rain, or through the observer's own eyes. */
+  const [aside, setAside] = useState(false)
   const [impact, setImpact] = useState(0.5)
   const [exitDeg, setExitDeg] = useState(0)
   /** Observer position mirrored for the readout, metres forward and to the right. */
   const [position, setPosition] = useState<[number, number]>([0, 0])
-  const interactedRef = useRef(false)
 
   // Rebuilding the profile costs tens of milliseconds, so the slider stays live
   // and the optics catch up a frame later.
@@ -150,12 +154,6 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
     samples: 2000,
     slices: 26,
   }), [deferredRadius, deferredSecondary])
-
-  const markInteraction = useCallback(() => {
-    if (interactedRef.current) return
-    interactedRef.current = true
-    controls.registerInteraction()
-  }, [controls])
 
   /** Everything the animation loop reads. Story steps and controls both write here. */
   const scene = useRef<SceneStore>({
@@ -175,7 +173,7 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
     raysTarget: 0,
     labels: true,
     showSecondary: true,
-    scanning: true,
+    scanning: false,
     impact: 0.5,
     colourNotes: false,
     dropDetail: 'rays',
@@ -209,11 +207,9 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
     setShowSecondary(next)
     scene.current.showSecondary = next
     scene.current.inspectOrder = next ? 2 : 1
-    setInspectOrder(next ? 2 : 1)
   }, [])
 
   const applyGeometry = useCallback((next: boolean) => {
-    setShowGeometry(next)
     scene.current.geometryTarget = next ? 1 : 0
   }, [])
 
@@ -221,6 +217,7 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
     const store = scene.current
     store.scanning = false
     store.impact = next
+    setScanning(false)
     setImpact(next)
   }, [])
 
@@ -998,7 +995,7 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
       const portrait = camera.height > camera.width
       if (portrait && storyAge-- <= 0) {
         storyAge = 20
-        const copy = document.querySelector('.guide-stage-copy')?.getBoundingClientRect()
+        const copy = document.querySelector('.wk-title')?.getBoundingClientRect()
         storyEnd = copy?.height ? copy.bottom - overlay.getBoundingClientRect().top + 12 : 0
       }
       const notes: Array<[number, number, string, number]> = [
@@ -1206,28 +1203,26 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
     store.sideTarget = 0
   }, [])
 
-  // Arrow keys and WASD walk in free mode; the story owns the arrows while it runs.
+  // W, A, S, D and the up and down arrows walk; left and right belong to the steps.
   useEffect(() => {
-    if (storyMode) return
+    if (step !== 'walk') return
     const onKey = (event: KeyboardEvent) => {
+      if (event.altKey || event.ctrlKey || event.metaKey) return
       const target = event.target
-      if (target instanceof Element && target.closest('input, textarea, select, button, [contenteditable="true"]')) return
-      const step = 8
+      if (target instanceof Element && target.closest('input, textarea, select, [contenteditable="true"]')) return
+      const pace = 8
       const moves: Record<string, [number, number]> = {
-        ArrowUp: [step, 0], w: [step, 0], W: [step, 0],
-        ArrowDown: [-step, 0], s: [-step, 0], S: [-step, 0],
-        ArrowLeft: [0, -step], a: [0, -step], A: [0, -step],
-        ArrowRight: [0, step], d: [0, step], D: [0, step],
+        ArrowUp: [pace, 0], w: [pace, 0], ArrowDown: [-pace, 0], s: [-pace, 0], a: [0, -pace], d: [0, pace],
       }
-      const move = moves[event.key]
+      const move = moves[event.key.length === 1 ? event.key.toLowerCase() : event.key]
       if (!move) return
       event.preventDefault()
-      markInteraction()
+      event.stopPropagation()
       walkBy(move[0], move[1])
     }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [markInteraction, storyMode, walkBy])
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
+  }, [step, walkBy])
 
   // --- pointer: pick a ray on the drop, or swing the camera round the scene --
   const drag = useRef<{ x: number; y: number; orbit: number } | null>(null)
@@ -1246,15 +1241,13 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
   }, [applyImpact])
 
   const onPointerDown = useCallback((event: React.PointerEvent<HTMLCanvasElement>) => {
-    if (storyMode) return
     drag.current = { x: event.clientX, y: event.clientY, orbit: scene.current.orbitTarget }
     event.currentTarget.setPointerCapture(event.pointerId)
-    markInteraction()
     if (view === 'drop') pickRay(event)
-  }, [markInteraction, storyMode, view])
+  }, [pickRay, view])
 
   const onPointerMove = useCallback((event: React.PointerEvent<HTMLCanvasElement>) => {
-    if (!drag.current || storyMode) return
+    if (!drag.current) return
     if (view === 'drop') {
       pickRay(event)
       return
@@ -1262,20 +1255,22 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
     const width = canvasRef.current?.clientWidth || 1
     const next = clamp(drag.current.orbit + ((event.clientX - drag.current.x) / width) * 1.6, 0, 1)
     scene.current.orbitTarget = next
-  }, [pickRay, storyMode, view])
+    setAside(next < 0.6)
+  }, [pickRay, view])
 
   const onPointerUp = useCallback(() => {
     drag.current = null
   }, [])
 
-  /** Reset every story-only flag so a beat starts from a known state. */
+  /** Every step starts from the same known state. */
   const settle = useCallback(() => {
     setDropRadiusMm(0.5)
     applySun(12)
     const store = scene.current
     store.raysTarget = 0
     store.geometryTarget = 0
-    setShowGeometry(false)
+    setAside(false)
+    setScanning(false)
     store.walkTarget = 0
     store.sideTarget = 0
     store.labels = false
@@ -1287,347 +1282,121 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
     store.sweepTarget = 1
   }, [applySun])
 
-  const guideSteps: Array<GuideStep> = [
-    {
-      // The world's one question, in everyday words: the same line as the poster.
-      title: tx('彩虹为什么会有两道？'),
-      body: tx('里面鲜亮的是主虹，外面较淡的是副虹。仔细看：两圈的颜色顺序正好相反，红色都朝着中间的暗带。'),
-      action: () => {
-        settle()
-        const store = scene.current
-        applyView('sky')
-        store.orbitTarget = 1
-        applySun(12)
-        applySecondary(true)
-        applyGeometry(false)
-        setDropRadiusMm(0.5)
-        store.walkTarget = 0
-        store.sideTarget = 0
-        store.labels = true
-      },
-      durationMs: 7000,
-    },
-    {
-      title: tx('一道彩虹，一次反射'),
-      body: tx('阳光进入水滴时分开颜色，在内壁反射一次，再折出水面。跟着亮点走：标着 1 的地方就是反射。许多光线集中在约 42° 的方向，形成主虹。'),
-      action: () => {
-        settle()
-        const store = scene.current
-        applyView('drop')
-        applySun(12)
-        applySecondary(false)
-        applyImpact(CAUSTIC_IMPACT)
-      },
-      durationMs: 7500,
-    },
-    {
-      title: tx('外面那道，多反射了一次'),
-      body: tx('另一部分光在水滴里反射两次才出来。跟着亮点数 1、2：多一次反射，留下的光更少，亮边移到约 51°，颜色也反过来。这就是副虹。'),
-      action: () => {
-        settle()
-        const store = scene.current
-        applyView('drop')
-        applySecondary(true)
-        applyImpact(SECONDARY_IMPACT)
-      },
-      durationMs: 8500,
-    },
-    {
-      title: tx('两道彩虹，把暗带夹在中间'),
-      body: tx('回到天空：主虹内侧和副虹外侧都有额外的雨滴散射光，两圈之间却少了这部分光，于是显得更暗。这圈较暗的天空叫亚历山大暗带，并不是完全没有光。'),
-      action: () => {
-        settle()
-        const store = scene.current
-        applyView('sky')
-        store.orbitTarget = 1
-        applySecondary(true)
-        store.labels = true
-      },
-      durationMs: 7500,
-    },
-    {
-      title: tx('太阳升高，两道彩虹一起下沉'),
-      body: tx('把太阳从 12° 升到 45°。主虹先落到地平线下，外圈还剩一小段。能不能看见彩虹，要看太阳有多高、那个方向有没有水滴，不能只看是不是正午。'),
-      action: () => {
-        settle()
-        const store = scene.current
-        applyView('sky')
-        store.orbitTarget = 1
-        applySecondary(true)
-        applySun(45)
-      },
-      durationMs: 7500,
-    },
-    {
-      title: tx('雨滴变小，彩虹渐渐发白'),
-      body: tx('把水滴缩到雾滴大小，光的波动效应让色带变宽、互相重叠，彩虹便淡成白色的雾虹。把水滴调大，颜色又会分开。'),
-      action: () => {
-        settle()
-        const store = scene.current
-        applyView('sky')
-        store.orbitTarget = 1
-        applySun(12)
-        applySecondary(false)
-        setDropRadiusMm(0.01)
-      },
-      durationMs: 7500,
-    },
-    {
-      title: tx('你走一步，换一批雨滴送光'),
-      body: tx('从侧面看，彩虹围绕你的头影方向。你向前走，送光的雨滴换了，角度却几乎不变，所以总也走不到彩虹脚下。底部的方向键可以让你自己试。'),
-      action: () => {
-        settle()
-        const store = scene.current
-        applyView('sky')
-        store.orbitTarget = 0.2
-        applySun(12)
-        setDropRadiusMm(0.5)
-        applySecondary(true)
-        applyGeometry(true)
-        store.raysTarget = 1
-        store.walkTarget = 10
-      },
-      durationMs: 8000,
-    },
-    {
-      title: tx('回到雨后，自己找一找'),
-      body: tx('在「天空」「主虹光路」「副虹光路」之间切换，比较一次和两次反射。展开底栏，还能改变太阳高度、水滴大小，或走动看看彩虹怎样跟着你变。'),
-      action: () => {
-        settle()
-        const store = scene.current
-        applyView('sky')
-        store.orbitTarget = 1
-        applySun(12)
-        setDropRadiusMm(0.5)
-        applySecondary(true)
-        applyGeometry(false)
-        store.walkTarget = 0
-        store.labels = true
-      },
-      durationMs: 6500,
-    },
-  ]
+  const lookAside = (next: boolean) => {
+    setAside(next)
+    scene.current.orbitTarget = next ? 0.2 : 1
+  }
+  const applySize = (radiusMm: number) => {
+    setDropRadiusMm(radiusMm)
+    scene.current.labels = radiusMm >= 0.04
+  }
 
+  const chapterOf: Record<StepId, Chapter> = { bows: 'sky', once: 'drop', twice: 'drop', gap: 'drop', sun: 'change', mist: 'change', walk: 'walk' }
+  const words: Record<StepId, { title: string; text: string }> = {
+    // The world's one question, in everyday words: the same line as the poster.
+    bows: { title: tx('彩虹为什么会有两道？'), text: tx('里面鲜亮的是主虹，外面较淡的是副虹。仔细看：两圈的颜色顺序正好相反，红色都朝着中间的暗带。') },
+    once: { title: tx('一道彩虹，一次反射'), text: tx('阳光进入水滴时分开颜色，在内壁反射一次，再折出水面。跟着亮点走：标着 1 的地方就是反射。许多光线集中在约 42° 的方向，形成主虹。') },
+    twice: { title: tx('外面那道，多反射了一次'), text: tx('另一部分光在水滴里反射两次才出来。跟着亮点数 1、2：多一次反射，留下的光更少，亮边移到约 51°，颜色也反过来。这就是副虹。') },
+    gap: { title: tx('两道彩虹，把暗带夹在中间'), text: tx('回到天空：主虹内侧和副虹外侧都有额外的雨滴散射光，两圈之间却少了这部分光，于是显得更暗。这圈较暗的天空叫亚历山大暗带，并不是完全没有光。') },
+    sun: { title: tx('太阳升高，两道彩虹一起下沉'), text: tx('把太阳从 12° 升到 45°。主虹先落到地平线下，外圈还剩一小段。能不能看见彩虹，要看太阳有多高、那个方向有没有水滴，不能只看是不是正午。') },
+    mist: { title: tx('雨滴变小，彩虹渐渐发白'), text: tx('把水滴缩到雾滴大小，光的波动效应让色带变宽、互相重叠，彩虹便淡成白色的雾虹。把水滴调大，颜色又会分开。') },
+    walk: { title: tx('你走一步，换一批雨滴送光'), text: tx('从侧面看，彩虹围绕你的头影方向。你向前走，送光的雨滴换了，角度却几乎不变，所以总也走不到彩虹脚下。底部的方向键可以让你自己试。') },
+  }
+  const enter: Record<StepId, () => void> = {
+    bows: () => { applyView('sky'); applySecondary(true); scene.current.labels = true },
+    once: () => { applyView('drop'); applySecondary(false); applyImpact(CAUSTIC_IMPACT) },
+    twice: () => { applyView('drop'); applySecondary(true); applyImpact(SECONDARY_IMPACT) },
+    gap: () => { applyView('sky'); applySecondary(true); scene.current.labels = true },
+    sun: () => { applyView('sky'); applySecondary(true); applySun(45) },
+    mist: () => { applyView('sky'); applySecondary(false); setDropRadiusMm(0.01) },
+    walk: () => {
+      const store = scene.current
+      applyView('sky')
+      applySecondary(true)
+      applyGeometry(true)
+      setAside(true)
+      store.orbitTarget = 0.2
+      store.raysTarget = 1
+      store.walkTarget = 10
+    },
+  }
+  const go = (next: StepId) => {
+    const store = scene.current
+    settle()
+    // Out of the drop the sky is seen from the ground again.
+    orbitBeforeDrop.current = 1
+    if (store.view === 'sky') store.orbitTarget = 1
+    enter[next]()
+    setStep(next)
+  }
+  // Set the picture up for the step a shared link names, and for its slider.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    go(step)
+    if (step === 'sun') applySun(readNumber(incoming, 'sun', 45, { min: 0, max: 55 }))
+    if (step === 'mist') setDropRadiusMm(readNumber(incoming, 'size', 0.01, { min: 0.005, max: 2 }))
+  }, [])
+  useShareableState({ state: step === 'sun' ? { step, sun: sunElevation } : step === 'mist' ? { step, size: dropRadiusMm } : { step } })
+
+  const steps: Step<Chapter>[] = STEPS.map((id) => ({ id, chapter: chapterOf[id], title: words[id].title, enter: () => go(id), seconds: 9 }))
   const bowTop = bowTopElevationDeg(sunElevation, PRIMARY_DEG)
   const rainDistance = CURTAIN_X_M - position[0]
-  const insideRain = Math.abs(position[0] - CURTAIN_X_M) <= 3
-  const beyondRain = position[0] > CURTAIN_X_M + 3
-  const dropLabel = dropRadiusMm >= 0.5
-    ? tx('雨滴')
-    : dropRadiusMm >= 0.1
-      ? tx('细雨')
-      : tx('雾滴')
+  const toRain = position[0] > CURTAIN_X_M + 3 ? tx('已走出雨') : Math.abs(rainDistance) <= 3 ? tx('雨里') : `${tx('到雨幕')} ${Math.round(rainDistance)} m`
+  const scan = () => { scene.current.scanning = !scanning; setScanning(!scanning) }
 
   return (
-    <div className={`oss-experience rb-experience${storyMode ? ' is-story' : ' is-free'}`}>
-      <canvas ref={skyRef} className="rb-sky" aria-hidden="true" />
-      <canvas
-        ref={canvasRef}
-        className="rb-canvas"
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={onPointerUp}
-        onPointerCancel={onPointerUp}
-      />
-
+    <WorldStage id={WORLD_ID} label={tx('彩虹为什么会有两道？')} controls={controls} shade="side">
+      <div className="rb-experience" data-view={view}>
+        <canvas ref={skyRef} className="rb-sky" aria-hidden="true" />
+        <canvas
+          ref={canvasRef}
+          className="rb-canvas"
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={onPointerUp}
+          onPointerCancel={onPointerUp}
+        />
+      </div>
       <canvas ref={notesRef} className="rb-notes" data-experience-overlay="true" aria-hidden="true" />
 
-      {!storyMode && <WorldTitle
-        title={view === 'sky' ? tx('彩虹为什么会有两道？') : inspectOrder === 2 ? tx('副虹：水滴里反射两次') : tx('主虹：水滴里反射一次')}
-        text={view === 'drop'
-            ? tx('跟着亮点数反射；拖动光线，看出射方向怎样改变。')
-            : dropRadiusMm < 0.04
-              ? tx('雾滴让色带变宽、重叠，形成近乎白色的雾虹。')
-              : sunElevation >= 54
-                ? tx('两道彩虹都已落到地平线下。降低太阳，彩虹会重新升起。')
-                : !showSecondary
-                  ? tx('主虹外红内紫。打开第二道彩虹，比较相反的颜色顺序。')
-              : sunElevation > 43
-                ? tx('主虹已在地平线下；副虹要到太阳更高时才消失。')
-                : tx('外圈更淡、颜色反过来，两圈之间的天空更暗。')}
-      />}
+      <WorldTitle key={step} title={words[step].title} text={words[step].text}>
+        {step === 'gap' && <Action outline icon={showSecondary ? EyeSlash : Eye} onClick={() => applySecondary(!showSecondary)}>{tx(showSecondary ? '去掉外面那道' : '放回外面那道')}</Action>}
+        {step === 'walk' && <Action outline icon={UserFocus} onClick={() => lookAside(!aside)}>{tx(aside ? '从自己眼里看' : '从侧面看')}</Action>}
+      </WorldTitle>
 
-      {!storyMode && <Readout rows={[
-        ...(view === 'sky' ? [
-          [tx('太阳高度'), `${sunElevation}°`] as const,
-          dropRadiusMm >= 0.04 && [tx('彩虹顶'), bowTop > 0 ? `${bowTop.toFixed(0)}°` : tx('地平线下')] as const,
-          [tx('到雨幕'), beyondRain ? tx('已走出雨') : insideRain ? tx('雨里') : `${Math.round(rainDistance)} m`] as const,
-          Math.abs(position[1]) > 0.5 && [tx('偏离起点'), `${position[1] > 0 ? tx('右') : tx('左')} ${Math.round(Math.abs(position[1]))} m`] as const,
-        ] : [
-          [tx('光打在离中心'), `${Math.round(Math.abs(impact) * 100)}%`] as const,
-          [tx('偏离回头方向'), `${exitDeg.toFixed(1)}°`] as const,
-          [inspectOrder === 2 ? tx('副虹亮边') : tx('主虹亮边'), `${(inspectOrder === 2 ? SECONDARY_DEG : PRIMARY_DEG).toFixed(1)}°`] as const,
-        ]),
-        [tx('水滴'), dropLabel],
-      ]} />}
-
-      {!storyMode && (
-        <Freebar
-          className="rb-freebar"
-          ariaLabel={tx('彩虹控制')}
-          primaryControlBudget={3}
-          secondaryDefault="auto"
-          mobileDensity="comfortable"
-          secondary={(
-            <div className="rb-tray">
-          {view === 'sky' ? (
-            <label className="rb-field">
-              <span>{tx('太阳高度')}</span>
-              <input
-                type="range"
-                min="0"
-                max="55"
-                step="1"
-                value={sunElevation}
-                onChange={(event) => { markInteraction(); applySun(Number(event.target.value)) }}
-              />
-              <b>{sunElevation}°</b>
-            </label>
-          ) : (
-            <label className="rb-field">
-              <span>{tx('入射位置')}</span>
-              <input
-                type="range"
-                min="0.03"
-                max="0.985"
-                step="0.005"
-                value={Math.abs(impact)}
-                onChange={(event) => { markInteraction(); applyImpact(Number(event.target.value)) }}
-              />
-              <b>{Math.abs(impact).toFixed(2)}</b>
-            </label>
-          )}
-              <label className="rb-field experience-freebar-field">
-                <span>{tx('水滴半径')}</span>
-                <input
-                  type="range"
-                  min="-2.3"
-                  max="0.3"
-                  step="0.05"
-                  value={Math.log10(dropRadiusMm)}
-                  onChange={(event) => {
-                    markInteraction()
-                    const radius = Number((10 ** Number(event.target.value)).toFixed(4))
-                    setDropRadiusMm(radius)
-                    scene.current.labels = radius >= 0.04
-                  }}
-                />
-                <b>{dropRadiusMm >= 0.1 ? `${dropRadiusMm.toFixed(2)}mm` : `${Math.round(dropRadiusMm * 1000)}µm`}</b>
-              </label>
-              <div className="rb-chip-rail experience-freebar-chips" role="group" aria-label={tx('显示')}>
-                <button
-                  type="button"
-                  className={`rb-chip${showSecondary ? ' is-active' : ''}`}
-                  aria-pressed={showSecondary}
-                  onClick={() => { markInteraction(); applySecondary(!showSecondary) }}
-                >
-                  {tx('第二道彩虹')}
-                </button>
-                <button
-                  type="button"
-                  className={`rb-chip${showGeometry ? ' is-active' : ''}`}
-                  aria-pressed={showGeometry}
-                  onClick={() => { markInteraction(); applyGeometry(!showGeometry) }}
-                >
-                  {tx('几何线')}
-                </button>
-                <div className="rb-walk" role="group" aria-label={tx('走动')}>
-                  <span className="rb-walk-label">{tx('走动')}</span>
-                  <button type="button" className="rb-walk-btn" aria-label={tx('往左走 8 米')} onClick={() => { markInteraction(); walkBy(0, -8) }}>
-                    <ArrowLeft weight="bold" />
-                  </button>
-                  <button type="button" className="rb-walk-btn" aria-label={tx('往前走 8 米')} onClick={() => { markInteraction(); walkBy(8, 0) }}>
-                    <ArrowUp weight="bold" />
-                  </button>
-                  <button type="button" className="rb-walk-btn" aria-label={tx('往后退 8 米')} onClick={() => { markInteraction(); walkBy(-8, 0) }}>
-                    <ArrowDown weight="bold" />
-                  </button>
-                  <button type="button" className="rb-walk-btn" aria-label={tx('往右走 8 米')} onClick={() => { markInteraction(); walkBy(0, 8) }}>
-                    <ArrowRight weight="bold" />
-                  </button>
-                  <button type="button" className="rb-walk-btn" aria-label={tx('回到起点')} onClick={() => { markInteraction(); walkHome() }}>
-                    <ArrowCounterClockwise weight="bold" />
-                  </button>
-                </div>
-                <button
-                  type="button"
-                  className="experience-freebar-story"
-                  onClick={() => {
-                    markInteraction()
-                    enterStory()
-                    replayGuide(WORLD_ID)
-                  }}
-                  aria-label={tx('重播故事')}
-                >
-                  <FilmStrip weight="fill" />
-                  <span>{tx('故事')}</span>
-                </button>
-              </div>
-            </div>
-          )}
-        >
-          <div className="experience-freebar-seg" role="group" aria-label={tx('视角')}>
-            <button type="button" className={view === 'sky' ? 'is-active' : undefined} aria-pressed={view === 'sky'}
-              onClick={() => { markInteraction(); applyView('sky'); applySecondary(true); scene.current.orbitTarget = 1; scene.current.labels = dropRadiusMm >= 0.04 }}>
-              {tx('天空')}
-            </button>
-            <button type="button" className={view === 'drop' && inspectOrder === 1 ? 'is-active' : undefined} aria-pressed={view === 'drop' && inspectOrder === 1}
-              onClick={() => { markInteraction(); applyView('drop'); applySecondary(false); applyImpact(CAUSTIC_IMPACT) }}>
-              {tx('主虹光路')}
-            </button>
-            <button type="button" className={view === 'drop' && inspectOrder === 2 ? 'is-active' : undefined} aria-pressed={view === 'drop' && inspectOrder === 2}
-              onClick={() => { markInteraction(); applyView('drop'); applySecondary(true); applyImpact(SECONDARY_IMPACT) }}>
-              {tx('副虹光路')}
-            </button>
+      {(step === 'once' || step === 'twice') && (
+        <Transport label={tx('入射位置')} value={Math.abs(impact)} min={0.03} max={0.985} step={0.005} start={tx('中心')} end={tx('边缘')}
+          playing={scanning} onPlay={scan} playLabel={tx(scanning ? '暂停' : '从中心扫到边缘')}
+          readout={`${exitDeg.toFixed(1)}°`} note={`${tx('右边是光出来的角度，最亮的地方在')} ${(step === 'twice' ? SECONDARY_DEG : PRIMARY_DEG).toFixed(1)}°`} onChange={applyImpact} />
+      )}
+      {step === 'sun' && (
+        <Transport label={tx('太阳高度')} value={sunElevation} max={55} step={1} start={tx('太阳高度')} readout={`${sunElevation}°`}
+          note={`${tx('彩虹顶')} ${bowTop > 0 ? `${bowTop.toFixed(0)}°` : tx('地平线下')}`} onChange={applySun} />
+      )}
+      {step === 'mist' && (
+        <Transport label={tx('水滴半径')} value={Math.log10(dropRadiusMm)} min={-2.3} max={0.3} step={0.05} start={tx('雾滴')} end={tx('雨滴')}
+          readout={dropRadiusMm >= 0.1 ? `${dropRadiusMm.toFixed(2)} mm` : `${Math.round(dropRadiusMm * 1000)} µm`} onChange={(value) => applySize(Number((10 ** value).toFixed(4)))} />
+      )}
+      {step === 'walk' && (
+        <div className="wk-transport rb-walk" role="group" aria-label={tx('走动')} data-experience-overlay="true">
+          <div className="wk-glass">
+            <Tool icon={ArrowLeft} label={tx('往左走 8 米')} onClick={() => walkBy(0, -8)} />
+            <Tool icon={ArrowUp} label={tx('往前走 8 米')} onClick={() => walkBy(8, 0)} />
+            <Tool icon={ArrowDown} label={tx('往后退 8 米')} onClick={() => walkBy(-8, 0)} />
+            <Tool icon={ArrowRight} label={tx('往右走 8 米')} onClick={() => walkBy(0, 8)} />
+            <output>{toRain}</output>
+            <Tool icon={ArrowCounterClockwise} label={tx('回到起点')} onClick={walkHome} />
           </div>
-
-        </Freebar>
+        </div>
       )}
 
-      <GuideTour
-        worldId={WORLD_ID}
-        steps={guideSteps}
-        defaultOpen={storyMode}
-        placement="stage"
-        stagePlan={[
-          { position: 'bottom-left', mobilePosition: 'bottom-left', width: 'wide', treatment: 'editorial' },
-          { position: 'bottom-right', mobilePosition: 'bottom-left', width: 'wide', treatment: 'editorial' },
-          { position: 'bottom-right', mobilePosition: 'bottom-left', width: 'wide', treatment: 'editorial' },
-          { position: 'bottom-left', mobilePosition: 'bottom-left', width: 'wide', treatment: 'editorial' },
-          { position: 'bottom-left', mobilePosition: 'bottom-left', width: 'wide', treatment: 'editorial' },
-          { position: 'bottom-left', mobilePosition: 'bottom-left', width: 'wide', treatment: 'editorial' },
-          { position: 'top-left', mobilePosition: 'bottom-left', width: 'wide', treatment: 'editorial' },
-          { position: 'bottom-left', mobilePosition: 'bottom-left', width: 'wide', treatment: 'editorial' },
-        ]}
-        showReplayChip={false}
-        onExit={() => {
-          settle()
-          const store = scene.current
-          applyView('sky')
-          applySun(12)
-          applySecondary(true)
-          applyGeometry(false)
-          setDropRadiusMm(0.5)
-          store.labels = true
-          store.walkTarget = 0
-          store.sideTarget = 0
-          store.raysTarget = 0
-          store.orbitTarget = 1
-          enterFree()
-        }}
-      />
-      {!storyMode && view === 'sky' && (
-        <GhostHint
-          worldId={WORLD_ID}
-          gesture={{
-            type: 'drag',
-            target: '.rb-canvas',
-            dx: -90,
-            dy: 0,
-            label: tx('左右拖动换个角度'),
-          }}
-        />
-      )}
-    </div>
+      <StepBar world={WORLD_ID} label={tx('彩虹控制')} steps={steps} now={step} chapters={[
+        { id: 'sky', label: tx('看彩虹'), icon: Bow },
+        { id: 'drop', label: tx('进水滴'), icon: Drop },
+        { id: 'change', label: tx('变一变'), icon: SlidersHorizontal },
+        { id: 'walk', label: tx('走过去'), icon: PersonSimpleWalk },
+      ]} />
+      <Hint>{tx(view === 'drop' ? '拖动光线，换个地方照进去' : '左右拖动换个角度')}</Hint>
+    </WorldStage>
   )
 }

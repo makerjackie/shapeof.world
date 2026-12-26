@@ -30,27 +30,21 @@
 }
 /* Bright steel fills the close-ups, so the words get a deeper shade behind them. */
 @container (min-width: 721px) and (min-aspect-ratio: 9/10) {
-  .wk[aria-label]:has(.wk-tabs)::before { background: linear-gradient(90deg, rgba(12, 17, 25, .8), rgba(12, 17, 25, .62) 24%, rgba(12, 17, 25, .24) 37%, transparent 52%), linear-gradient(0deg, rgba(10, 15, 22, .6), transparent 30%); }
+  .wk[aria-label]:has(.wk-steps[data-chapter='how'])::before { background: linear-gradient(90deg, rgba(12, 17, 25, .8), rgba(12, 17, 25, .62) 24%, rgba(12, 17, 25, .24) 37%, transparent 52%), linear-gradient(0deg, rgba(10, 15, 22, .6), transparent 30%); }
 }
 @container (min-width: 721px) and (min-aspect-ratio: 9/10) {
-  .wk[aria-label]:not(:has(.wk-tabs))::before { background: linear-gradient(90deg, rgba(12, 17, 25, .62), rgba(12, 17, 25, .3) 28%, transparent 50%), linear-gradient(0deg, rgba(10, 15, 22, .55), transparent 28%); }
+  .wk[aria-label]:not(:has(.wk-steps[data-chapter='how']))::before { background: linear-gradient(90deg, rgba(12, 17, 25, .62), rgba(12, 17, 25, .3) 28%, transparent 50%), linear-gradient(0deg, rgba(10, 15, 22, .55), transparent 28%); }
 }
 @container (max-width: 720px) or (max-aspect-ratio: 9/10) {
   .wk[aria-label]::before { background: linear-gradient(180deg, rgba(12, 17, 25, .78), rgba(12, 17, 25, .58) 22%, transparent 42%, transparent 66%, rgba(10, 15, 22, .66) 93%); }
-  .wk[aria-label]:has(.wk-tabs)::before { background: linear-gradient(180deg, rgba(12, 17, 25, .84), rgba(12, 17, 25, .7) 30%, transparent 47%, transparent 68%, rgba(10, 15, 22, .66) 90%); }
+  .wk[aria-label]:has(.wk-steps[data-chapter='how'])::before { background: linear-gradient(180deg, rgba(12, 17, 25, .84), rgba(12, 17, 25, .7) 30%, transparent 47%, transparent 68%, rgba(10, 15, 22, .66) 90%); }
 }
 /* The hands themselves are there to be caught. */
 .wm-still, .wk[aria-label] .wm-still .wk-pin { pointer-events: none !important; }
 .wm-note { display: block; margin-top: 6px; font-size: .78em; opacity: .7; }
-/* The larger title would meet the chapter tabs, so it starts below them. */
-@container (min-width: 721px) and (min-height: 511px) and (min-aspect-ratio: 9/10) {
-  .wk[aria-label]:has(.wk-tabs) .wk-title { top: calc(var(--wk-top) + 84px); }
-}
-@container (max-height: 510px) and (orientation: landscape) {
-  .wk[aria-label] .wk-tabs { left: auto; right: 18px; transform: none; }
-  .wk[aria-label] .wk-tabs button { padding: 0 12px; }
-}
+/* One piece on its own: the arrows to its neighbours stand on the line that counts them. */
+.wm-shelf { display: inline-flex; align-items: center; }
+.wk[aria-label] .wm-shelf .wk-round { width: 34px; height: 34px; margin: -10px 0; color: var(--wk-ink); }
+.wk[aria-label] .wm-shelf .wk-round:first-of-type { margin-left: 8px; }
+.wk[aria-label] .wm-shelf svg { width: 16px; height: 16px; }
 @container (max-height: 510px) and (orientation: landscape) { .wk[aria-label] .wk-pin span { padding: 4px 7px; font-size: 11px; } }
-/* On a phone the chapter tabs already lead back, so the third button gives its row to the picture. */
-@container (max-width: 720px) or (max-aspect-ratio: 9/10) { .wk[aria-label]:has(.wk-tabs) .wk-action:nth-child(3) { display: none; } }
-@container (max-height: 510px) and (orientation: landscape) { .wk[aria-label]:has(.wk-tabs) .wk-action:nth-child(3) { display: none; } }

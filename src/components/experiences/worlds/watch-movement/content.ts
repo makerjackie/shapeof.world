@@ -101,45 +101,44 @@ export const TALL_MARKS: Mark[] = [
   { piece: 'back', part: 'caseBack', at: [-13, 8, 6], always: true },
 ]
 
-export const CHAPTERS = ['spring', 'train', 'escape', 'balance', 'hands'] as const
-export type Chapter = (typeof CHAPTERS)[number]
+export type Chapter = 'spring' | 'train' | 'escape' | 'balance' | 'hands'
 export const CHAPTER_NAMES: Record<Chapter, string> = { spring: '动力', train: '传力', escape: '守门', balance: '节拍', hands: '报时' }
 
 /** One stop of the tour: what to read, and the one thing to do. `after` replaces the text once it is done. */
 export const STEPS = ['spring', 'train', 'gate', 'push', 'kick', 'lock', 'balance', 'seconds', 'minutes', 'hours', 'hands'] as const
 export type StepId = (typeof STEPS)[number]
-export const TOUR: Record<StepId, { chapter: Chapter; title: string; text: string; act?: string; after?: { title: string; text: string }; next: string }> = {
+export const TOUR: Record<StepId, { chapter: Chapter; title: string; text: string; act?: string; after?: { title: string; text: string } }> = {
   spring: {
     chapter: 'spring', title: '力气从这里来', text: '表里没有电池，只有一条卷着的薄钢片，叫发条。拧表冠，就是把它越卷越紧。', act: '拧一拧表冠',
-    after: { title: '它一直想弹开', text: '松开手，发条就慢慢弹开，推着外面的盒子转。拧满 20 圈，够走 40 小时。' }, next: '力气传到哪去',
+    after: { title: '它一直想弹开', text: '松开手，发条就慢慢弹开，推着外面的盒子转。拧满 20 圈，够走 40 小时。' },
   },
   train: {
     chapter: 'train', title: '齿轮把力气往后传', text: '发条盒推着一串齿轮转，越往后越快。头一个 8 小时才转一圈，最后一个不到 4 秒。', act: '拿掉刹车试试',
-    after: { title: '一下就放光了', text: '没有东西拦着，40 小时的力气转眼就跑完。所以得有人守门，一次只放一点点。' }, next: '谁来守门',
+    after: { title: '一下就放光了', text: '没有东西拦着，40 小时的力气转眼就跑完。所以得有人守门，一次只放一点点。' },
   },
-  gate: { chapter: 'escape', title: '守门的是这把小叉子', text: '擒纵轮一直想转，被叉子上的红宝石挡住了。你听到的滴答声，就在这里。放慢了一步步看。', next: '第一步：推开' },
-  push: { chapter: 'escape', title: '摆轮把门推开', text: '摆轮荡回来，轴上的红宝石钉撞进叉口，把叉子拨向一边。挡着的那块红宝石往外抽，齿就要松开了。', next: '第二步：推一把' },
-  kick: { chapter: 'escape', title: '齿回推摆轮一把', text: '齿一脱锁，就顺着红宝石的斜面滑过去，顶着叉子反过来推摆轮。摆轮靠这一把补上力气，才不会停。', next: '第三步：锁住' },
-  lock: { chapter: 'escape', title: '啪，又锁住了', text: '轮子刚转半个齿，另一块红宝石就接住了下一枚齿。这一撞，就是一声“滴”。一秒钟 8 次。', next: '谁在打拍子' },
+  gate: { chapter: 'escape', title: '守门的是这把小叉子', text: '擒纵轮一直想转，被叉子上的红宝石挡住了。你听到的滴答声，就在这里。放慢了一步步看。' },
+  push: { chapter: 'escape', title: '摆轮把门推开', text: '摆轮荡回来，轴上的红宝石钉撞进叉口，把叉子拨向一边。挡着的那块红宝石往外抽，齿就要松开了。' },
+  kick: { chapter: 'escape', title: '齿回推摆轮一把', text: '齿一脱锁，就顺着红宝石的斜面滑过去，顶着叉子反过来推摆轮。摆轮靠这一把补上力气，才不会停。' },
+  lock: { chapter: 'escape', title: '啪，又锁住了', text: '轮子刚转半个齿，另一块红宝石就接住了下一枚齿。这一撞，就是一声“滴”。一秒钟 8 次。' },
   balance: {
     chapter: 'balance', title: '打拍子的是摆轮', text: '摆轮连着一圈细弹簧，叫游丝。它停着，门就不开，整块表都停着。', act: '拨它一下',
-    after: { title: '一来一回，四分之一秒', text: '荡得大一点小一点，用的时间都几乎一样，表就靠它数时间。拖动滑块，换个快慢试试。' }, next: '最后变成时间',
+    after: { title: '一来一回，四分之一秒', text: '荡得大一点小一点，用的时间都几乎一样，表就靠它数时间。拖动滑块，换个快慢试试。' },
   },
   seconds: {
     chapter: 'hands', title: '秒针：把滴答攒起来', text: '小叉子每响 8 下，正好一秒。齿轮把这些小步一下下攒起来，带着小小的秒针走。', act: '快进一分钟',
-    after: { title: '走满一圈，一分钟', text: '秒针就插在这个齿轮的轴上。齿轮转一圈，针也转一圈，中间什么都不用换算。' }, next: '分针怎么走',
+    after: { title: '走满一圈，一分钟', text: '秒针就插在这个齿轮的轴上。齿轮转一圈，针也转一圈，中间什么都不用换算。' },
   },
   minutes: {
     chapter: 'hands', title: '分针：慢 60 倍', text: '秒针的齿轮，是被正中间的大轮隔着一级推动的。大轮一小时才转一圈，分针就套在它的轴上。', act: '快进一小时',
-    after: { title: '秒针 60 圈，分针 1 圈', text: '齿数早就配好了，两根针永远差 60 倍。金色的弧线，就是分针走过的时间。' }, next: '时针怎么走',
+    after: { title: '秒针 60 圈，分针 1 圈', text: '齿数早就配好了，两根针永远差 60 倍。金色的弧线，就是分针走过的时间。' },
   },
   hours: {
     chapter: 'hands', title: '时针：再慢 12 倍', text: '分针轴上的小齿轮，先推旁边的轮子，再由它推回中间。这么绕一下，就慢了 12 倍，带着时针走。', act: '让分针走一圈',
-    after: { title: '分针一圈，时针一格', text: '一格就是一小时。抓住分针拨一拨，时针会跟着慢慢挪。给手表对时间，拨的就是这里。' }, next: '合起来看时间',
+    after: { title: '分针一圈，时针一格', text: '一格就是一小时。抓住分针拨一拨，时针会跟着慢慢挪。给手表对时间，拨的就是这里。' },
   },
   hands: {
     chapter: 'hands', title: '合起来，就是时间', text: '短的时针走过了几，就是几点；长的分针指着多少分；小的秒针在数秒。拖动指针，拨到你想要的时间。', act: '让时间跑起来',
-    after: { title: '整块表就这样走起来', text: '发条出力，齿轮传力，叉子一格一格放，摆轮打拍子，指针把数好的时间指给你看。' }, next: '合上，戴回手上',
+    after: { title: '整块表就这样走起来', text: '发条出力，齿轮传力，叉子一格一格放，摆轮打拍子，指针把数好的时间指给你看。' },
   },
 }
 

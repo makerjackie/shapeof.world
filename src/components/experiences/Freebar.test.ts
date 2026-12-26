@@ -20,16 +20,6 @@ function worldSource(pascal: string) {
   throw new Error(`Missing world source ${pascal}.tsx`)
 }
 
-function worldCss(pascal: string) {
-  const worlds = resolve(import.meta.dirname, 'worlds')
-  for (const entry of readdirSync(worlds, { withFileTypes: true })) {
-    if (!entry.isDirectory()) continue
-    const path = resolve(worlds, entry.name, 'styles', `${pascal}.css`)
-    if (existsSync(path)) return readFileSync(path, 'utf8')
-  }
-  throw new Error(`Missing world css ${pascal}.css`)
-}
-
 describe('Freebar', () => {
   it('renders desktop secondary content open even when the phone default is closed', () => {
     const html = renderToStaticMarkup(
@@ -331,29 +321,6 @@ describe('Freebar', () => {
       expect(source, world).toContain('<Freebar')
       expect(source, world).toContain('secondary={')
       expect(source, world).toMatch(/data-freebar-clearance="true"|<Readout/)
-    }
-  })
-
-  it('keeps the Rainbow pilot to a few primary controls and one plain tray', () => {
-    /** Rainbow is the simple pilot: its secondary tray has no category rail. */
-    const rainbow = worldSource('Rainbow')
-    expect(rainbow).toContain('primaryControlBudget={3}')
-    expect(rainbow).toContain('className="experience-freebar-seg"')
-    expect(rainbow).toContain('className="rb-tray"')
-    expect(rainbow).not.toContain('<FreebarTabs')
-  })
-
-  it('keeps independent phone secondary chip rails swipeable', () => {
-    const rails = [
-      ['Rainbow', 'styles/Rainbow.css', 'rb-chip-rail'],
-    ] as const
-
-    for (const [world, , rail] of rails) {
-      const css = worldCss(world)
-      expect(css, world).toContain(`.experience-freebar-secondary .${rail}`)
-      expect(css, world).toMatch(/overflow-x:\s*auto\s*!important;/)
-      expect(css, world).toContain('touch-action: pan-x;')
-      expect(css, world).toContain('justify-content: flex-start !important;')
     }
   })
 

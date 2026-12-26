@@ -158,11 +158,7 @@ export default {
         bodyEn: 'Small drops are nearly spherical; larger raindrops flatten in the airflow. The model uses spherical drops, refraction, one or two reflections, dispersion and Fresnel energy losses. The size control reports radius: 0.5 mm corresponds to a diameter of about 1 mm. Fogbow width uses an approximate diffraction model; full wave optics, polarization and nonspherical drops are omitted. Sky, ground and brightness are artistically graded; the secondary is modestly brightened for readability. Visible drops are enlarged and rain is simplified to a vertical curtain. The side view shows the light sent to the observer, not the colours a separate camera would actually see.'
       },
     ],
-    experiencePolicy: {
-      entryMode: 'guided',
-      guideStyle: 'story',
-      shellMode: 'standard',
-    },
+    experiencePolicy: { entryMode: 'direct', shellMode: 'minimal' },
     provenance: {
       origin: 'multi-model',
     },
