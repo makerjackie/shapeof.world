@@ -333,7 +333,7 @@ function dashboard(f:ReturnType<typeof alloy>) {
     c.textAlign='center';c.fillStyle='#f1f9ff';c.font='500 148px system-ui'
     c.fillText(String(Math.round(s.speedKmh)),384,164)
     c.fillStyle='#9fb9cb';c.font='500 28px system-ui';c.fillText('km/h',384,212)
-    c.fillStyle='#73e8db';c.font='600 46px system-ui';c.fillText(s.speedKmh>.1?'D':'P',103,127)
+    c.fillStyle='#73e8db';c.font='600 46px system-ui';c.fillText(s.speed>0?'D':'P',103,127)
     c.font='500 33px system-ui';c.fillText(Math.round(s.soc*100)+'%',657,134)
     for(let j=0;j<2;j++) for(let i=0;i<24;i++) {
       c.fillStyle=i<(j?s.soc:s.speedKmh/190)*24?'#82fbec':'#2d475d'
@@ -412,7 +412,7 @@ export function createCabin() {
   root.add(dash.root,...cases,...shadows)
   let stamp=''
   function update(car:CarState,slide:number,loaded:number,inside:boolean) {
-    const next=[Math.round(car.speedKmh),Math.round(car.soc*100),Math.round(car.voltage),Math.round(car.power*10)].join()
+    const next=[car.speed>0,Math.round(car.speedKmh),Math.round(car.soc*100),Math.round(car.voltage),Math.round(car.power*10)].join()
     if(inside && next!==stamp || stamp==='') { dash.update(car); stamp=next }
     seats.sliders.position.x=slide
     // Each case clears the sill before dropping the last few centimetres.

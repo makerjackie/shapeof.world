@@ -60,6 +60,32 @@ describe('Electric car • traction, load and shaft motion', () => {
 		balance(s)
 	})
 
+	it('brings a zero cruise request to a true stop without applying drive torque to creep', () => {
+		for (const hz of [10, 60, 120]) {
+			for (const grade of [-8, 0, 8]) {
+				const s = createCar({speedKmh: 110})
+				const input = {cruiseKmh: 0, grade, loadKg: 75}
+				let peak = 0
+				for (let i = 0; i < 12 * hz; i++) {
+					stepCar(s, input, 1 / hz)
+					peak = Math.max(peak, s.torque)
+				}
+				expect(peak).toBe(0)
+				expect(s.speed).toBe(0)
+				expect(s.torque).toBe(0)
+				expect(s.rpm).toBe(0)
+				expect(s.power).toBe(0)
+				expect(s.recoveredWh).toBeGreaterThan(0)
+				const atRest = s.distance
+				stepCar(s, input, 1)
+				expect(s.distance).toBe(atRest)
+				expect(stepCar(s, {charging: true}, .1).charging).toBe(true)
+				expect(stepCar(s, {cruiseKmh: 52}, 1).speed).toBeGreaterThan(0)
+				balance(s)
+			}
+		}
+	})
+
 	it('holds a stopped car on steep hills, respects empty batteries and cools at rest', () => {
 		const s = createCar({soc: 0, packC: 42, motorC: 80})
 		stepCar(s, {throttle: 1, grade: 8}, 5)

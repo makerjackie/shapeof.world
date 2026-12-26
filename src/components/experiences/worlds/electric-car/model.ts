@@ -140,8 +140,13 @@ function evaluate(s: CarState, input: DriveInput, dt: number) {
 	else if (throttle > 0) demand = throttle * peak
 	else if (input.cruiseKmh != null) {
 		const target = clamp(input.cruiseKmh, 0, CAR.maxKmh) / 3.6
-		demand = road + inertia * clamp((target - speed) * 2, -3.5, 3)
-		if (target === 0 && speed === 0) demand = 0
+		// With a zero target, proportional control alone would creep forever
+		// and eventually use positive torque to cancel rolling resistance.
+		// Let the brakes finish the last 0.54 km/h at 0.3 m/s². The normal
+		// zero crossing below accounts for the remaining stopping distance.
+		demand = target === 0
+			? Math.min(0, road - inertia * clamp(speed * 2, .3, 3.5))
+			: road + inertia * clamp((target - speed) * 2, -3.5, 3)
 	} else demand = -mass * lift
 
 	// Speed governor can ask for brakes downhill. On a slope below stall
