@@ -79,6 +79,19 @@ function compose(s:Visit,w:number,h:number,lift:number,auto:number,clean:boolean
   if(onTestRoad(id)&&tall&&!disc) {
     from.set(id==='lift'||id==='brake'? .985:-.955,.883,.675)
     width=id==='brake'?4.86:4.42;height=3.81;distance=7.87
+    if(!clean) {
+      const compact=1-fade(h,640,845)
+      if(id==='lift')centreX=.436
+      if(id==='grade') {
+        // Leave the second slider and the power readings clear of the bonnet.
+        centreY-=.061*compact
+        height+=.38*compact+.59*(1-fade(h,555,640))
+        from.x+=.32*compact;from.y-=.08*compact;from.z+=.185*compact
+      } else if(id==='launch'||id==='lift') {
+        centreY-=.013*compact
+        height+=.21*compact+.36*(1-fade(h,555,640))
+      }
+    }
   }
   if(id==='plug'&& !tall&& !clean) {
     origin.set(1.51,.742,.795)
