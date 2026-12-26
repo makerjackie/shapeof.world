@@ -1,7 +1,7 @@
 .fo-stage { position: absolute; inset: 0; background: #0b0705; }
 .fo-stage canvas { width: 100%; height: 100%; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
-.wk .wk-title :is(h1, h2):lang(zh) { word-break: keep-all; }
-.wk .wk-title.is-opening > p:not(.wk-kicker) { max-width: 27em; }
+:where([data-world-id='fourier']) .wk .wk-title :is(h1, h2):lang(zh) { word-break: keep-all; }
+:where([data-world-id='fourier']) .wk .wk-title.is-opening > p:not(.wk-kicker) { max-width: 27em; }
 .fo-facts { display: flex; flex-wrap: wrap; gap: 12px 30px; margin: 0; }
 .fo-facts dt { color: var(--wk-soft); font-size: 12px; }
 .fo-facts dd { margin: 2px 0 0; font: 620 25px/1.2 Inter, var(--wk-font); font-variant-numeric: tabular-nums; white-space: nowrap; }

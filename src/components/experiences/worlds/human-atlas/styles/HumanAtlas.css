@@ -1,44 +1,44 @@
 /* This world is read by people new to anatomy: larger words than the shared default. */
-.wk[aria-label] .wk-title:not(.is-opening) { max-width: min(33cqw, 640px); }
-.wk[aria-label] .wk-title h2 { font-size: clamp(32px, 3.1cqw, 54px); line-height: 1.22; margin: 10px 0 12px; }
-.wk[aria-label] .wk-title > p:not(.wk-kicker) { font-size: clamp(17px, 1.32cqw, 23px); line-height: 1.75; }
-.wk[aria-label] .wk-title .wk-kicker { font-size: 14px; }
-.wk[aria-label] .wk-title.is-opening > p:not(.wk-kicker) { max-width: 25em; font-size: clamp(18px, 1.45cqw, 25px); }
+[data-world-id='human-atlas'] .wk .wk-title:not(.is-opening) { max-width: min(33cqw, 640px); }
+[data-world-id='human-atlas'] .wk .wk-title h2 { font-size: clamp(32px, 3.1cqw, 54px); line-height: 1.22; margin: 10px 0 12px; }
+[data-world-id='human-atlas'] .wk .wk-title > p:not(.wk-kicker) { font-size: clamp(17px, 1.32cqw, 23px); line-height: 1.75; }
+[data-world-id='human-atlas'] .wk .wk-title .wk-kicker { font-size: 14px; }
+[data-world-id='human-atlas'] .wk .wk-title.is-opening > p:not(.wk-kicker) { max-width: 25em; font-size: clamp(18px, 1.45cqw, 25px); }
 /* The Chinese title carries its own line break. */
-.wk[aria-label] .wk-title :is(h1, h2) { white-space: pre-line; }
-.wk[aria-label] .wk-action { font-size: 16px; }
-.wk[aria-label] .wk-card-body { font-size: 16px; }
-.wk[aria-label] .wk-card h3 { font-size: 22px; }
-.wk[aria-label] .wk-transport > p { font-size: 13px; }
-.wk[aria-label] .wk-pin span { font-size: 14px; }
+[data-world-id='human-atlas'] .wk .wk-title :is(h1, h2) { white-space: pre-line; }
+[data-world-id='human-atlas'] .wk .wk-action { font-size: 16px; }
+[data-world-id='human-atlas'] .wk .wk-card-body { font-size: 16px; }
+[data-world-id='human-atlas'] .wk .wk-card h3 { font-size: 22px; }
+[data-world-id='human-atlas'] .wk .wk-transport > p { font-size: 13px; }
+[data-world-id='human-atlas'] .wk .wk-pin span { font-size: 14px; }
 @container (max-width: 720px) or (max-aspect-ratio: 9/10) {
-  .wk[aria-label] .wk-title:not(.is-opening) { max-width: 87cqw; }
-  .wk[aria-label] .wk-title h2 { margin: 4px 0 6px; font-size: clamp(27px, 7.4cqw, 48px); }
-  .wk[aria-label] .wk-title > p:not(.wk-kicker), .wk[aria-label] .wk-title.is-opening > p:not(.wk-kicker) { font-size: clamp(16px, 4.1cqw, 22px); line-height: 1.6; }
-  .wk[aria-label] .wk-title .wk-kicker { font-size: 13px; }
-  .wk[aria-label] .wk-actions { gap: 8px 18px; margin-top: 12px; }
+  [data-world-id='human-atlas'] .wk .wk-title:not(.is-opening) { max-width: 87cqw; }
+  [data-world-id='human-atlas'] .wk .wk-title h2 { margin: 4px 0 6px; font-size: clamp(27px, 7.4cqw, 48px); }
+  [data-world-id='human-atlas'] .wk .wk-title > p:not(.wk-kicker), [data-world-id='human-atlas'] .wk .wk-title.is-opening > p:not(.wk-kicker) { font-size: clamp(16px, 4.1cqw, 22px); line-height: 1.6; }
+  [data-world-id='human-atlas'] .wk .wk-title .wk-kicker { font-size: 13px; }
+  [data-world-id='human-atlas'] .wk .wk-actions { gap: 8px 18px; margin-top: 12px; }
 }
 @container (max-height: 510px) and (orientation: landscape) {
-  .wk[aria-label] .wk-title:not(.is-opening) { max-width: 40cqw; }
-  .wk[aria-label] .wk-title h2 { margin: 2px 0 4px; font-size: 24px; }
-  .wk[aria-label] .wk-title > p:not(.wk-kicker), .wk[aria-label] .wk-title.is-opening > p:not(.wk-kicker) { font-size: 14px; line-height: 1.5; }
-  .wk[aria-label] .wk-actions { gap: 4px 16px; margin-top: 8px; }
-  .wk[aria-label] .wk-action { min-height: 38px; font-size: 14px; }
+  [data-world-id='human-atlas'] .wk .wk-title:not(.is-opening) { max-width: 40cqw; }
+  [data-world-id='human-atlas'] .wk .wk-title h2 { margin: 2px 0 4px; font-size: 24px; }
+  [data-world-id='human-atlas'] .wk .wk-title > p:not(.wk-kicker), [data-world-id='human-atlas'] .wk .wk-title.is-opening > p:not(.wk-kicker) { font-size: 14px; line-height: 1.5; }
+  [data-world-id='human-atlas'] .wk .wk-actions { gap: 4px 16px; margin-top: 8px; }
+  [data-world-id='human-atlas'] .wk .wk-action { min-height: 38px; font-size: 14px; }
 }
 @container (max-width: 720px) or (max-aspect-ratio: 9/10) {
-  .wk[aria-label]::before { background: linear-gradient(180deg, rgba(12, 17, 25, .78), rgba(12, 17, 25, .58) 22%, transparent 42%, transparent 66%, rgba(10, 15, 22, .66) 93%); }
-  .wk[aria-label]:has(.wk-tabs)::before { background: linear-gradient(180deg, rgba(12, 17, 25, .84), rgba(12, 17, 25, .7) 30%, transparent 47%, transparent 68%, rgba(10, 15, 22, .66) 90%); }
+  [data-world-id='human-atlas'] .wk::before { background: linear-gradient(180deg, rgba(12, 17, 25, .78), rgba(12, 17, 25, .58) 22%, transparent 42%, transparent 66%, rgba(10, 15, 22, .66) 93%); }
+  [data-world-id='human-atlas'] .wk:has(.wk-tabs)::before { background: linear-gradient(180deg, rgba(12, 17, 25, .84), rgba(12, 17, 25, .7) 30%, transparent 47%, transparent 68%, rgba(10, 15, 22, .66) 90%); }
 }
 @container (max-height: 510px) and (orientation: landscape) {
-  .wk[aria-label] .wk-tabs { left: auto; right: 18px; transform: none; }
-  .wk[aria-label] .wk-tabs button { padding: 0 12px; }
+  [data-world-id='human-atlas'] .wk .wk-tabs { left: auto; right: 18px; transform: none; }
+  [data-world-id='human-atlas'] .wk .wk-tabs button { padding: 0 12px; }
 }
-@container (max-height: 510px) and (orientation: landscape) { .wk[aria-label] .wk-pin span { padding: 4px 7px; font-size: 11px; } }
+@container (max-height: 510px) and (orientation: landscape) { [data-world-id='human-atlas'] .wk .wk-pin span { padding: 4px 7px; font-size: 11px; } }
 /* The larger title would meet the chapter tabs, so it starts below them. */
 @container (min-width: 721px) and (min-height: 511px) and (min-aspect-ratio: 9/10) {
-  .wk[aria-label]:has(.wk-tabs) .wk-title { top: calc(var(--wk-top) + 84px); }
+  [data-world-id='human-atlas'] .wk:has(.wk-tabs) .wk-title { top: calc(var(--wk-top) + 84px); }
 }
-.wk[aria-label] .wk-transport output { min-width: 96px; }
+[data-world-id='human-atlas'] .wk .wk-transport output { min-width: 96px; }
 .ha-panel { position: absolute; z-index: 6; right: 24px; top: calc(var(--wk-top) + 8px); bottom: 150px; width: 300px; display: flex; flex-direction: column; gap: 12px; padding: 18px; box-sizing: border-box; border-radius: 22px; }
 .ha-panel header { display: flex; align-items: center; justify-content: space-between; }
 .ha-panel h3 { margin: 0; font-size: 20px; }
@@ -50,7 +50,7 @@
 .ha-list i { width: 10px; height: 10px; border-radius: 50%; }
 .ha-list input { width: 18px; height: 18px; accent-color: var(--wk-accent, #e8c9a0); }
 .wk-card .ha-list { max-height: 180px; margin-top: 10px; }
-.wk-card .wk-actions { margin-top: 10px; }
+:where([data-world-id='human-atlas']) .wk-card .wk-actions { margin-top: 10px; }
 .wk-card .ha-list button { justify-content: flex-start; }
 .ha-fact { font-size: 13px; opacity: .65; }
 .ha-quick { display: flex; gap: 8px; }
@@ -96,7 +96,7 @@
 .ha-legend li { display: flex; align-items: center; gap: 9px; min-height: 28px; }
 .ha-legend i { flex: none; width: 14px; height: 14px; border-radius: 4px; }
 .ha-legend small { margin-left: auto; opacity: .65; }
-@container (min-width: 721px) and (min-height: 511px) and (min-aspect-ratio: 9/10) { .wk[aria-label] .wk-title:has(+ .wk-transport) { max-width: min(31cqw, 560px); } }
+@container (min-width: 721px) and (min-height: 511px) and (min-aspect-ratio: 9/10) { [data-world-id='human-atlas'] .wk .wk-title:has(+ .wk-transport) { max-width: min(31cqw, 560px); } }
 @container (max-width: 720px) or (max-aspect-ratio: 9/10) {
   .ha-side { top: auto; right: auto; left: var(--wk-edge); bottom: calc(var(--wk-rail) + 132px); }
   .wk:has(.wk-transport) .ha-side { bottom: calc(var(--wk-rail) + 146px); }

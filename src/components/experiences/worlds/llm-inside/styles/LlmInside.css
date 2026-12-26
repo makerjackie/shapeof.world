@@ -21,7 +21,7 @@
 @keyframes li-blink { from { opacity: 1 } to { opacity: .25 } }
 .wk .wk-title.is-opening p.li-now { min-height: 3.2em; margin-top: 20px; max-width: 21em; font-size: clamp(18px, 1.9cqw, 34px); line-height: 1.6; }
 @media (prefers-reduced-motion: reduce) { .li-line *, .li-line i, .wk .li-mark { animation: none !important; } }
-.wk .wk-title.is-opening h1 { word-break: keep-all; }
+:where([data-world-id='llm-inside']) .wk .wk-title.is-opening h1 { word-break: keep-all; }
 .is-back .li-mark { animation: none; }
 .li-near { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .wk .li-near button { height: 34px; padding: 0 13px; border: 1px solid var(--wk-rule); border-radius: 18px; font-size: 15px; }

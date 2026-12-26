@@ -3,23 +3,23 @@
 .qm-shade[data-ready] { opacity: 1; }
 .qm-shade[data-dark] { background: linear-gradient(90deg, rgba(8, 10, 18, .72), rgba(8, 10, 18, .4) 26%, transparent 50%), linear-gradient(0deg, rgba(6, 8, 14, .7), transparent 28%); }
 .experience-page[data-overlays-hidden='true'] .qm-shade { display: none; }
-.wk[aria-label] .qm-pins { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+[data-world-id='qingming-scroll'] .wk .qm-pins { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
 .qm-pin { position: absolute; left: -20px; top: -20px; visibility: hidden; }
 .qm-pin .wk-pin { pointer-events: auto; }
-.wk[aria-label] .qm-pin .wk-pin::before { background: #3a2415a8; }
+[data-world-id='qingming-scroll'] .wk .qm-pin .wk-pin::before { background: #3a2415a8; }
 
-.wk[aria-label] .wk-title:not(.is-opening) { max-width: min(31cqw, 560px); }
-.wk[aria-label] .wk-title h2 { font-size: clamp(27px, 2.7cqw, 48px); line-height: 1.26; }
-.wk[aria-label] .wk-title > p:not(.wk-kicker) { font-size: clamp(16px, 1.22cqw, 21px); line-height: 1.75; color: #f3ead8; }
-.wk[aria-label] .wk-title.is-opening > p:not(.wk-kicker) { max-width: 23em; font-size: clamp(17px, 1.34cqw, 24px); }
-.wk[aria-label] .wk-title h1 { font-size: clamp(42px, 5.2cqw, 104px); }
-.wk[aria-label] .wk-kicker { font-size: 14px; letter-spacing: .08em; }
-.wk[aria-label] .wk-title, .wk[aria-label] .wk-hint { text-shadow: 0 1px 12px #20140ccc; }
-.wk[aria-label] .wk-card-body { font-size: 16px; }
-.wk[aria-label] .wk-card h3 { font-size: 21px; }
-.wk[aria-label] .wk-glass { background: linear-gradient(130deg, #2a1f16db, #1b130ddf); border-color: #e8cf9c38; }
-.wk[aria-label] .wk-transport output { min-width: 96px; }
-.wk[aria-label] .wk-transport > p { color: #f6ecd8; text-shadow: 0 1px 3px #1a1008, 0 0 14px #1a1008; }
+[data-world-id='qingming-scroll'] .wk .wk-title:not(.is-opening) { max-width: min(31cqw, 560px); }
+[data-world-id='qingming-scroll'] .wk .wk-title h2 { font-size: clamp(27px, 2.7cqw, 48px); line-height: 1.26; }
+[data-world-id='qingming-scroll'] .wk .wk-title > p:not(.wk-kicker) { font-size: clamp(16px, 1.22cqw, 21px); line-height: 1.75; color: #f3ead8; }
+[data-world-id='qingming-scroll'] .wk .wk-title.is-opening > p:not(.wk-kicker) { max-width: 23em; font-size: clamp(17px, 1.34cqw, 24px); }
+[data-world-id='qingming-scroll'] .wk .wk-title h1 { font-size: clamp(42px, 5.2cqw, 104px); }
+[data-world-id='qingming-scroll'] .wk .wk-kicker { font-size: 14px; letter-spacing: .08em; }
+[data-world-id='qingming-scroll'] .wk .wk-title, [data-world-id='qingming-scroll'] .wk .wk-hint { text-shadow: 0 1px 12px #20140ccc; }
+[data-world-id='qingming-scroll'] .wk .wk-card-body { font-size: 16px; }
+[data-world-id='qingming-scroll'] .wk .wk-card h3 { font-size: 21px; }
+[data-world-id='qingming-scroll'] .wk .wk-glass { background: linear-gradient(130deg, #2a1f16db, #1b130ddf); border-color: #e8cf9c38; }
+[data-world-id='qingming-scroll'] .wk .wk-transport output { min-width: 96px; }
+[data-world-id='qingming-scroll'] .wk .wk-transport > p { color: #f6ecd8; text-shadow: 0 1px 3px #1a1008, 0 0 14px #1a1008; }
 
 /* The painting itself as a strip above the modes. */
 .qm-ribbon { position: absolute; left: 50%; bottom: calc(var(--wk-rail) + 76px); width: min(980px, 64cqw); transform: translateX(-50%); }
@@ -47,16 +47,16 @@
 .qm-stick { position: absolute; left: var(--wk-edge); bottom: calc(var(--wk-rail) + 82px); width: 116px; height: 116px; border-radius: 50%; display: none; place-items: center; touch-action: none; }
 .qm-stick span { display: grid; width: 46px; height: 46px; place-items: center; border-radius: 50%; background: var(--wk-accent); color: #2b1c10; pointer-events: none; }
 .qm-stick svg { width: 24px; height: 24px; }
-@media (pointer: coarse) { .qm-stick { display: grid; } .wk[aria-label] .wk-hint { display: block; bottom: calc(var(--wk-rail) + 210px); max-width: 60cqw; font-size: 14px; } }
+@media (pointer: coarse) { .qm-stick { display: grid; } [data-world-id='qingming-scroll'] .wk .wk-hint { display: block; bottom: calc(var(--wk-rail) + 210px); max-width: 60cqw; font-size: 14px; } }
 
-@container (min-width: 721px) and (min-height: 511px) and (min-aspect-ratio: 9/10) { .wk[aria-label]:has(.wk-tabs) .wk-title { top: calc(var(--wk-top) + 78px); } }
+@container (min-width: 721px) and (min-height: 511px) and (min-aspect-ratio: 9/10) { [data-world-id='qingming-scroll'] .wk:has(.wk-tabs) .wk-title { top: calc(var(--wk-top) + 78px); } }
 @container (max-width: 720px) or (max-aspect-ratio: 9/10) {
   .qm-shade, .qm-shade[data-dark] { background: linear-gradient(180deg, rgba(28, 19, 12, .84), rgba(30, 20, 12, .66) 24%, rgba(30, 20, 12, .1) 46%, transparent 60%, rgba(24, 16, 10, .72) 92%); }
-  .wk[aria-label] .wk-title:not(.is-opening) { max-width: 87cqw; }
-  .wk[aria-label] .wk-title h2 { margin: 4px 0 6px; font-size: clamp(25px, 6.8cqw, 44px); }
-  .wk[aria-label] .wk-title h1 { font-size: clamp(36px, 10.4cqw, 72px); }
-  .wk[aria-label] .wk-title > p:not(.wk-kicker), .wk[aria-label] .wk-title.is-opening > p:not(.wk-kicker) { font-size: clamp(15.5px, 4cqw, 21px); line-height: 1.6; }
-  .wk[aria-label] .wk-actions { gap: 6px 18px; margin-top: 10px; }
+  [data-world-id='qingming-scroll'] .wk .wk-title:not(.is-opening) { max-width: 87cqw; }
+  [data-world-id='qingming-scroll'] .wk .wk-title h2 { margin: 4px 0 6px; font-size: clamp(25px, 6.8cqw, 44px); }
+  [data-world-id='qingming-scroll'] .wk .wk-title h1 { font-size: clamp(36px, 10.4cqw, 72px); }
+  [data-world-id='qingming-scroll'] .wk .wk-title > p:not(.wk-kicker), [data-world-id='qingming-scroll'] .wk .wk-title.is-opening > p:not(.wk-kicker) { font-size: clamp(15.5px, 4cqw, 21px); line-height: 1.6; }
+  [data-world-id='qingming-scroll'] .wk .wk-actions { gap: 6px 18px; margin-top: 10px; }
   .qm-ribbon { width: 92cqw; bottom: calc(var(--wk-rail) + 82px); }
   .qm-ribbon > div { height: 54px; }
   .wk:has(.qm-ribbon) .wk-tools { bottom: calc(var(--wk-rail) + 146px); }
@@ -68,22 +68,22 @@
   .wk .qm-beams button { flex: 1; min-width: 0; height: 50px; flex-direction: column; gap: 5px; padding: 0; font-size: 12px; }
 }
 @container (max-height: 510px) and (orientation: landscape) {
-  .wk[aria-label] .wk-title:not(.is-opening) { max-width: 38cqw; }
-  .wk[aria-label] .wk-title.is-opening { max-width: 46cqw; }
-  .wk[aria-label] .wk-title h1 { font-size: 36px; }
-  .wk[aria-label] .wk-title h2 { margin: 2px 0 4px; font-size: 21px; }
-  .wk[aria-label] .wk-title > p:not(.wk-kicker), .wk[aria-label] .wk-title.is-opening > p:not(.wk-kicker) { font-size: 13.5px; line-height: 1.5; }
-  .wk[aria-label] .wk-actions { gap: 4px 16px; margin-top: 6px; }
-  .wk[aria-label] .wk-action { min-height: 36px; font-size: 14px; }
-  .wk[aria-label] .wk-tabs { left: auto; right: 18px; transform: none; }
-  .wk[aria-label] .wk-tabs button { padding: 0 11px; }
+  [data-world-id='qingming-scroll'] .wk .wk-title:not(.is-opening) { max-width: 38cqw; }
+  [data-world-id='qingming-scroll'] .wk .wk-title.is-opening { max-width: 46cqw; }
+  [data-world-id='qingming-scroll'] .wk .wk-title h1 { font-size: 36px; }
+  [data-world-id='qingming-scroll'] .wk .wk-title h2 { margin: 2px 0 4px; font-size: 21px; }
+  [data-world-id='qingming-scroll'] .wk .wk-title > p:not(.wk-kicker), [data-world-id='qingming-scroll'] .wk .wk-title.is-opening > p:not(.wk-kicker) { font-size: 13.5px; line-height: 1.5; }
+  [data-world-id='qingming-scroll'] .wk .wk-actions { gap: 4px 16px; margin-top: 6px; }
+  [data-world-id='qingming-scroll'] .wk .wk-action { min-height: 36px; font-size: 14px; }
+  [data-world-id='qingming-scroll'] .wk .wk-tabs { left: auto; right: 18px; transform: none; }
+  [data-world-id='qingming-scroll'] .wk .wk-tabs button { padding: 0 11px; }
   .qm-ribbon { bottom: 52px; width: 72cqw; }
   .qm-ribbon > div { height: 34px; }
   .qm-original { top: calc(var(--wk-top) - 4px); width: 44cqw; padding: 6px; }
   .qm-beams { bottom: 52px; padding: 4px; }
   .wk .qm-beams button { height: 32px; padding: 0 10px; font-size: 12px; }
   .qm-stick { bottom: 54px; width: 92px; height: 92px; }
-  .wk[aria-label] .wk-hint { bottom: 154px; max-width: 34cqw; font-size: 12px; }
+  [data-world-id='qingming-scroll'] .wk .wk-hint { bottom: 154px; max-width: 34cqw; font-size: 12px; }
 }
 @media (prefers-reduced-motion: reduce) { .qm-original { animation: none; } }
 /* The closed notes drawer of the page shell throws its shadow onto the left edge of the picture. */

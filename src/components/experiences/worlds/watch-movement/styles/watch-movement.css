@@ -1,50 +1,50 @@
 /* The slowdown changes all the time; a fixed width keeps the slider still. */
-.wk[aria-label] .wk-transport output { min-width: 88px; }
+[data-world-id='watch-movement'] .wk .wk-transport output { min-width: 88px; }
 /* Names float beside moving parts, so they stay quiet until pointed at. */
-.wk[aria-label] .wk-pin::before { width: 13px; height: 13px; }
-.wk[aria-label] .wk-pin::after { width: 5px; height: 5px; }
+[data-world-id='watch-movement'] .wk .wk-pin::before { width: 13px; height: 13px; }
+[data-world-id='watch-movement'] .wk .wk-pin::after { width: 5px; height: 5px; }
 /* This world is read by people new to watches: larger words than the shared default. */
-.wk[aria-label] .wk-title:not(.is-opening) { max-width: min(33cqw, 640px); }
-.wk[aria-label] .wk-title h2 { font-size: clamp(32px, 3.1cqw, 54px); line-height: 1.22; margin: 10px 0 12px; }
-.wk[aria-label] .wk-title > p:not(.wk-kicker) { font-size: clamp(17px, 1.32cqw, 23px); line-height: 1.75; }
-.wk[aria-label] .wk-title .wk-kicker { font-size: 14px; }
-.wk[aria-label] .wk-title.is-opening > p:not(.wk-kicker) { max-width: 25em; font-size: clamp(18px, 1.45cqw, 25px); }
-.wk[aria-label] .wk-action { font-size: 16px; }
-.wk[aria-label] .wk-card-body { font-size: 16px; }
-.wk[aria-label] .wk-card h3 { font-size: 22px; }
-.wk[aria-label] .wk-transport > p { font-size: 13px; }
-.wk[aria-label] .wk-pin span { font-size: 14px; }
+[data-world-id='watch-movement'] .wk .wk-title:not(.is-opening) { max-width: min(33cqw, 640px); }
+[data-world-id='watch-movement'] .wk .wk-title h2 { font-size: clamp(32px, 3.1cqw, 54px); line-height: 1.22; margin: 10px 0 12px; }
+[data-world-id='watch-movement'] .wk .wk-title > p:not(.wk-kicker) { font-size: clamp(17px, 1.32cqw, 23px); line-height: 1.75; }
+[data-world-id='watch-movement'] .wk .wk-title .wk-kicker { font-size: 14px; }
+[data-world-id='watch-movement'] .wk .wk-title.is-opening > p:not(.wk-kicker) { max-width: 25em; font-size: clamp(18px, 1.45cqw, 25px); }
+[data-world-id='watch-movement'] .wk .wk-action { font-size: 16px; }
+[data-world-id='watch-movement'] .wk .wk-card-body { font-size: 16px; }
+[data-world-id='watch-movement'] .wk .wk-card h3 { font-size: 22px; }
+[data-world-id='watch-movement'] .wk .wk-transport > p { font-size: 13px; }
+[data-world-id='watch-movement'] .wk .wk-pin span { font-size: 14px; }
 @container (max-width: 720px) or (max-aspect-ratio: 9/10) {
-  .wk[aria-label] .wk-title:not(.is-opening) { max-width: 87cqw; }
-  .wk[aria-label] .wk-title h2 { margin: 4px 0 6px; font-size: clamp(27px, 7.4cqw, 48px); }
-  .wk[aria-label] .wk-title > p:not(.wk-kicker), .wk[aria-label] .wk-title.is-opening > p:not(.wk-kicker) { font-size: clamp(16px, 4.1cqw, 22px); line-height: 1.6; }
-  .wk[aria-label] .wk-title .wk-kicker { font-size: 13px; }
-  .wk[aria-label] .wk-actions { gap: 8px 18px; margin-top: 12px; }
+  [data-world-id='watch-movement'] .wk .wk-title:not(.is-opening) { max-width: 87cqw; }
+  [data-world-id='watch-movement'] .wk .wk-title h2 { margin: 4px 0 6px; font-size: clamp(27px, 7.4cqw, 48px); }
+  [data-world-id='watch-movement'] .wk .wk-title > p:not(.wk-kicker), [data-world-id='watch-movement'] .wk .wk-title.is-opening > p:not(.wk-kicker) { font-size: clamp(16px, 4.1cqw, 22px); line-height: 1.6; }
+  [data-world-id='watch-movement'] .wk .wk-title .wk-kicker { font-size: 13px; }
+  [data-world-id='watch-movement'] .wk .wk-actions { gap: 8px 18px; margin-top: 12px; }
 }
 @container (max-height: 510px) and (orientation: landscape) {
-  .wk[aria-label] .wk-title:not(.is-opening) { max-width: 40cqw; }
-  .wk[aria-label] .wk-title h2 { margin: 2px 0 4px; font-size: 24px; }
-  .wk[aria-label] .wk-title > p:not(.wk-kicker), .wk[aria-label] .wk-title.is-opening > p:not(.wk-kicker) { font-size: 14px; line-height: 1.5; }
-  .wk[aria-label] .wk-actions { gap: 4px 16px; margin-top: 8px; }
-  .wk[aria-label] .wk-action { min-height: 38px; font-size: 14px; }
+  [data-world-id='watch-movement'] .wk .wk-title:not(.is-opening) { max-width: 40cqw; }
+  [data-world-id='watch-movement'] .wk .wk-title h2 { margin: 2px 0 4px; font-size: 24px; }
+  [data-world-id='watch-movement'] .wk .wk-title > p:not(.wk-kicker), [data-world-id='watch-movement'] .wk .wk-title.is-opening > p:not(.wk-kicker) { font-size: 14px; line-height: 1.5; }
+  [data-world-id='watch-movement'] .wk .wk-actions { gap: 4px 16px; margin-top: 8px; }
+  [data-world-id='watch-movement'] .wk .wk-action { min-height: 38px; font-size: 14px; }
 }
 /* Bright steel fills the close-ups, so the words get a deeper shade behind them. */
 @container (min-width: 721px) and (min-aspect-ratio: 9/10) {
-  .wk[aria-label]:has(.wk-steps[data-chapter='how'])::before { background: linear-gradient(90deg, rgba(12, 17, 25, .8), rgba(12, 17, 25, .62) 24%, rgba(12, 17, 25, .24) 37%, transparent 52%), linear-gradient(0deg, rgba(10, 15, 22, .6), transparent 30%); }
+  [data-world-id='watch-movement'] .wk:has(.wk-steps[data-chapter='how'])::before { background: linear-gradient(90deg, rgba(12, 17, 25, .8), rgba(12, 17, 25, .62) 24%, rgba(12, 17, 25, .24) 37%, transparent 52%), linear-gradient(0deg, rgba(10, 15, 22, .6), transparent 30%); }
 }
 @container (min-width: 721px) and (min-aspect-ratio: 9/10) {
-  .wk[aria-label]:not(:has(.wk-steps[data-chapter='how']))::before { background: linear-gradient(90deg, rgba(12, 17, 25, .62), rgba(12, 17, 25, .3) 28%, transparent 50%), linear-gradient(0deg, rgba(10, 15, 22, .55), transparent 28%); }
+  [data-world-id='watch-movement'] .wk:not(:has(.wk-steps[data-chapter='how']))::before { background: linear-gradient(90deg, rgba(12, 17, 25, .62), rgba(12, 17, 25, .3) 28%, transparent 50%), linear-gradient(0deg, rgba(10, 15, 22, .55), transparent 28%); }
 }
 @container (max-width: 720px) or (max-aspect-ratio: 9/10) {
-  .wk[aria-label]::before { background: linear-gradient(180deg, rgba(12, 17, 25, .78), rgba(12, 17, 25, .58) 22%, transparent 42%, transparent 66%, rgba(10, 15, 22, .66) 93%); }
-  .wk[aria-label]:has(.wk-steps[data-chapter='how'])::before { background: linear-gradient(180deg, rgba(12, 17, 25, .84), rgba(12, 17, 25, .7) 30%, transparent 47%, transparent 68%, rgba(10, 15, 22, .66) 90%); }
+  [data-world-id='watch-movement'] .wk::before { background: linear-gradient(180deg, rgba(12, 17, 25, .78), rgba(12, 17, 25, .58) 22%, transparent 42%, transparent 66%, rgba(10, 15, 22, .66) 93%); }
+  [data-world-id='watch-movement'] .wk:has(.wk-steps[data-chapter='how'])::before { background: linear-gradient(180deg, rgba(12, 17, 25, .84), rgba(12, 17, 25, .7) 30%, transparent 47%, transparent 68%, rgba(10, 15, 22, .66) 90%); }
 }
 /* The hands themselves are there to be caught. */
-.wm-still, .wk[aria-label] .wm-still .wk-pin { pointer-events: none !important; }
+.wm-still, [data-world-id='watch-movement'] .wk .wm-still .wk-pin { pointer-events: none !important; }
 .wm-note { display: block; margin-top: 6px; font-size: .78em; opacity: .7; }
 /* One piece on its own: the arrows to its neighbours stand on the line that counts them. */
 .wm-shelf { display: inline-flex; align-items: center; }
-.wk[aria-label] .wm-shelf .wk-round { width: 34px; height: 34px; margin: -10px 0; color: var(--wk-ink); }
-.wk[aria-label] .wm-shelf .wk-round:first-of-type { margin-left: 8px; }
-.wk[aria-label] .wm-shelf svg { width: 16px; height: 16px; }
-@container (max-height: 510px) and (orientation: landscape) { .wk[aria-label] .wk-pin span { padding: 4px 7px; font-size: 11px; } }
+[data-world-id='watch-movement'] .wk .wm-shelf .wk-round { width: 34px; height: 34px; margin: -10px 0; color: var(--wk-ink); }
+[data-world-id='watch-movement'] .wk .wm-shelf .wk-round:first-of-type { margin-left: 8px; }
+[data-world-id='watch-movement'] .wk .wm-shelf svg { width: 16px; height: 16px; }
+@container (max-height: 510px) and (orientation: landscape) { [data-world-id='watch-movement'] .wk .wk-pin span { padding: 4px 7px; font-size: 11px; } }

@@ -41,4 +41,4 @@
   .wk .ld-spot[data-place=europe] .wk-pin span { left: 34px; bottom: 10px; transform: none; }
 }
 @container (max-aspect-ratio: 9/10) { .ld-crater b { right: auto; left: 16px; } }
-@container (max-height: 510px) and (orientation: landscape) { .wk .wk-title .wk-kicker { gap: 7px; font-size: 10px; letter-spacing: .02em; white-space: nowrap; } .wk-title .wk-kicker::before { width: 14px; } }
+@container (max-height: 510px) and (orientation: landscape) { :where([data-world-id='last-day']) .wk .wk-title .wk-kicker { gap: 7px; font-size: 10px; letter-spacing: .02em; white-space: nowrap; } :where([data-world-id='last-day']) .wk-title .wk-kicker::before { width: 14px; } }

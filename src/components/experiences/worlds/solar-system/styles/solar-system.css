@@ -26,7 +26,7 @@
 @container (max-width: 720px) or (max-aspect-ratio: 9/10) {
   .wk .ss-name .wk-pin span { font-size: 12px; }
   .ss-name small { font-size: 10px; }
-  .wk-tabs { justify-content: flex-start; }
+  :where([data-world-id='solar-system']) .wk-tabs { justify-content: flex-start; }
   /* Here the row stands upright, so names go left and right. */
   .ss-names[data-step='row'] .ss-name .wk-pin, .ss-names[data-step='row'] .ss-name[data-odd] .wk-pin { left: calc(var(--lift) + 4px); top: -17px; width: 52px; }
   .ss-names[data-step='row'] .ss-name[data-odd] .wk-pin { left: calc(-1 * var(--lift) - 56px); }
