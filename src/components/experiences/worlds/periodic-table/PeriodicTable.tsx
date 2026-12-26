@@ -92,7 +92,7 @@ export function PeriodicTable({controls}:{controls:ExperienceControls}) {
  const collect=(e:Element)=>setCollection(current=>new Set([...current,e.symbol]))
  const discover=(id:string)=>setDiscoveries(current=>new Set([...current,id]))
  const [seriesFocus,setSeriesFocus]=useState<string|null>(null)
- const [preview,setPreview]=useState(elements[82])
+ const [lastPreview,setPreview]=useState(elements[82])
  const spotlight=useRef<HTMLButtonElement>(null)
  const [massChoice,setMassChoice]=useState<number|null>(null)
  const [shell,setShell]=useState<number|null>(null)
@@ -164,17 +164,36 @@ export function PeriodicTable({controls}:{controls:ExperienceControls}) {
  const interact=()=>controls.registerInteraction()
  const exactSearch=elements.find(e=>e.symbol.toLowerCase()===query.trim().toLowerCase()||String(e.atomicNumber)===query.trim())
  const match=(e:Element,includeUncollected=false)=>(exactSearch?e===exactSearch:!query.trim()||`${e.atomicNumber} ${e.symbol} ${e.name} ${chineseNames[e.atomicNumber-1]}`.toLowerCase().includes(query.trim().toLowerCase()))&&(!family||sameFamily(anchor,e))&&(filter==='all'||filter==='hunt'||(filter==='play'?experimentSymbols.has(e.symbol):includeUncollected||collection.has(e.symbol)))
- useEffect(()=>{
-  if(!query.trim())return
-  const only=exactSearch??(found=>found.length===1?found[0]:undefined)(elements.filter(e=>match(e)))
-  if(only){
-   setPreview(only)
-   tableScroll.current?.querySelector(`.pm-cell[data-element="${only.symbol}"]`)?.scrollIntoView({
-    inline:'center',block:'nearest',behavior:reduced?'instant':'smooth',
+ // Scrolling a result under a stationary pointer also fires pointerenter.
+ // A unique search result owns the readout until the search changes.
+ const matches=query.trim()?elements.filter(e=>match(e,filter==='seen')):[]
+ const only=matches.length===1?matches[0]:null
+ const preview=only??lastPreview
+ useLayoutEffect(()=>{
+  if(!only||filter==='seen'||filter==='hunt')return
+  const scroller=tableScroll.current
+  const tile=scroller?.querySelector<HTMLButtonElement>(`.pm-cell[data-element="${only.symbol}"]`)
+  if(!scroller||!tile)return
+  const reveal=(smooth:boolean)=>{
+   const frame=scroller.getBoundingClientRect(), cell=tile.getBoundingClientRect()
+   const left=cell.left-frame.left+scroller.scrollLeft, top=cell.top-frame.top+scroller.scrollTop
+   scroller.scrollTo({
+    left:left+(cell.width-scroller.clientWidth)/2,
+    top:top+cell.height<=scroller.clientHeight?0:top+(cell.height-scroller.clientHeight)/2,
+    behavior:smooth&&!reduced?'smooth':'instant',
    })
   }
- // eslint-disable-next-line react-hooks/exhaustive-deps
- },[query,tableZoom,reduced])
+  reveal(true)
+  let w=scroller.clientWidth,h=scroller.clientHeight
+  const resize=new ResizeObserver(()=>{
+   if(w===scroller.clientWidth&&h===scroller.clientHeight)return
+   w=scroller.clientWidth
+   h=scroller.clientHeight
+   reveal(false)
+  })
+  resize.observe(scroller)
+  return ()=>resize.disconnect()
+ },[only,tableZoom,filter,reduced])
  function choose(e:Element,node:HTMLButtonElement) {
   if(!muted&&!reduced)(sound.current??=new CardSound()).play(cardRating(e.symbol))
   setNewDiscovery(!collection.has(e.symbol))
@@ -265,7 +284,7 @@ export function PeriodicTable({controls}:{controls:ExperienceControls}) {
    <header className="pm-heading" data-experience-overlay="true"><div><span className="pm-kicker">{tx('物质的收藏 · 001—118')}</span><h1>{tx('元素周期表')}</h1></div><span className="pm-edition">{tx('元素收藏')}<small>{tx('已发现')} {collection.size} / 118</small></span></header>
    <nav className="pm-toolbar" data-experience-overlay="true" aria-label={tx('展厅视图')}>
     <div className="pm-tabs"><button aria-pressed={filter==='all'} onClick={()=>{interact();setFilter('all')}}>{tx('全部展品')}</button><button aria-pressed={filter==='hunt'} onClick={()=>{interact();setFilter('hunt')}}><MagnifyingGlass size={14}/>{tx('元素侦探')}</button><button aria-pressed={filter==='play'} onClick={()=>{interact();setFilter('play')}}><Flask size={14}/>{tx('可做实验')}</button><button aria-pressed={filter==='seen'} onClick={()=>{interact();setFilter('seen')}}>{tx('元素卡册')} <small>{collection.size}</small></button></div><label className="pm-view-select"><span>{tx('展厅视图')}</span><select aria-label={tx('展厅视图')} value={view} onChange={e=>{interact();setView(e.target.value as typeof view)}}>{tableViews.map(v=><option key={v.id} value={v.id}>{tx(v.label)}</option>)}</select></label><button className="pm-random" onClick={randomExhibit} title={tx('随机取出')}><Shuffle size={15}/><span>{tx('随机取出')}</span></button>
-    <label className="pm-search"><MagnifyingGlass size={16}/><input aria-label={tx('搜索元素')} placeholder={tx('名称 / 符号 / 序数')} value={query} onKeyDown={ev=>{if(ev.key==='Enter'){ev.preventDefault();ev.stopPropagation();const matches=elements.filter(e=>match(e,filter==='seen'));if(matches.length===1){const node=root.current?.querySelector<HTMLButtonElement>(`${filter==='seen'?'.pm-album-grid button':'.pm-cell'}[data-element="${matches[0].symbol}"]`);if(node)choose(matches[0],node)}}}} onChange={ev=>{interact();setQuery(ev.target.value)}}/>{query&&<button aria-label={tx('清除搜索')} onClick={()=>setQuery('')}><X size={15}/></button>}</label>
+    <label className="pm-search"><MagnifyingGlass size={16}/><input aria-label={tx('搜索元素')} placeholder={tx('名称 / 符号 / 序数')} value={query} onKeyDown={ev=>{if(ev.key==='Enter'){ev.preventDefault();ev.stopPropagation();if(only){const node=root.current?.querySelector<HTMLButtonElement>(`${filter==='seen'?'.pm-album-grid button':'.pm-cell'}[data-element="${only.symbol}"]`);if(node)choose(only,node)}}}} onChange={ev=>{interact();setQuery(ev.target.value)}}/>{query&&<button aria-label={tx('清除搜索')} onClick={()=>setQuery('')}><X size={15}/></button>}</label>
    </nav>
    <button hidden={filter==='hunt'||filter==='seen'} className="pm-map-zoom" data-experience-overlay="true" aria-pressed={tableZoom} onClick={()=>{interact();setTableZoom(!tableZoom)}}>{tableZoom?<Minus size={14}/>:<Plus size={14}/>} {tx(tableZoom?'查看全表':'放大表格')}</button>
    {filter==='seen'&&<Suspense fallback={null}><CardAlbum returning={closing?selected?.symbol:undefined} collected={collection} match={e=>match(e,true)} picture={e=>picture(e,'album')} onChoose={choose} onExplore={()=>{interact();setFilter('all');setQuery('')}}/></Suspense>}
@@ -280,7 +299,7 @@ export function PeriodicTable({controls}:{controls:ExperienceControls}) {
        <div className="pm-feature-photo" key={preview.symbol}>{picture(preview,'preview',false,true)}<span className="pm-feature-orbit"/></div>
        <div className="pm-feature-copy" key={`${preview.symbol}-copy`}><span className="pm-feature-index">{String(preview.atomicNumber).padStart(3,'0')} / {preview.symbol} <i/> {kindLabel(elementPhotos[preview.symbol].kind)}{displayImageFor(preview.symbol)&&<em>{tx('AI 展示图')}</em>}</span><h2>{tx(chineseNames[preview.atomicNumber-1])}{locale==='en'?': ':'：'}{previewQuestion}</h2><CardRating symbol={preview.symbol} locale={locale} note/><p>{previewNote}</p><div className="pm-preview-facts"><span>{tx('原子量')}<b>{preview.atomicMass}</b></span><span>{tx('熔点')}<b>{previewProperties?.melt??'—'}{previewProperties?.melt!=null?' °C':''}</b></span><span>{tx('电子层')}<b>{previewProperties?.shells?.join(' · ')??'—'}</b></span></div><span className="pm-feature-action">{tx('取出观察')} <ArrowUpRight size={17}/></span></div>
       </button>
-      <div className="pm-feature-choices" aria-label={tx('从这些标本开始')}>{featured.map(symbol=><button key={symbol} aria-label={`${tx('预览')} ${tx(chineseNames[elements.find(e=>e.symbol===symbol)!.atomicNumber-1])}`} aria-pressed={preview.symbol===symbol} onPointerEnter={ev=>{if(ev.pointerType==='mouse')previewElement(elements.find(e=>e.symbol===symbol)!)}} onFocus={()=>setPreview(elements.find(e=>e.symbol===symbol)!)} onClick={()=>{interact();setPreview(elements.find(e=>e.symbol===symbol)!)}}>{symbol}<span>{tx(chineseNames[elements.find(e=>e.symbol===symbol)!.atomicNumber-1])}</span></button>)}</div>
+      <div className="pm-feature-choices" aria-label={tx('从这些标本开始')}>{featured.map(symbol=><button key={symbol} aria-label={`${tx('预览')} ${tx(chineseNames[elements.find(e=>e.symbol===symbol)!.atomicNumber-1])}`} aria-pressed={preview.symbol===symbol} onPointerEnter={ev=>{if(ev.pointerType==='mouse')previewElement(elements.find(e=>e.symbol===symbol)!)}} onFocus={()=>setPreview(elements.find(e=>e.symbol===symbol)!)} onClick={()=>{interact();setQuery('');setPreview(elements.find(e=>e.symbol===symbol)!)}}>{symbol}<span>{tx(chineseNames[elements.find(e=>e.symbol===symbol)!.atomicNumber-1])}</span></button>)}</div>
      </section>}
      {tableSeries.map(series=><div className="pm-series-pair" key={series.first}>
       <button className="pm-series-gap" data-series={series.name} aria-label={`${tx('显示下方展开行')} · ${tx(series.name)} ${series.first}–${series.last}`} aria-pressed={seriesFocus===series.name} style={{gridColumn:3,gridRow:series.period,'--element-row':series.period} as CSSProperties} onClick={()=>toggleSeries(series.name)}><b>{series.first}–{series.last}</b><span><em>{series.marker}</em> {tx(series.name)}</span><i aria-hidden="true">↓</i></button>
@@ -295,7 +314,7 @@ export function PeriodicTable({controls}:{controls:ExperienceControls}) {
        data-element={e.symbol} data-returning={closing&&selected?.symbol===e.symbol||undefined}
        data-playable={experimentSymbols.has(e.symbol)||undefined} data-series={e.series} data-photo-kind={category}
        data-missing={isHeatmap&&value===null||undefined}
-       onPointerEnter={ev=>{if(ev.pointerType==='mouse')previewElement(e)}}
+       onPointerEnter={ev=>{if(ev.pointerType==='mouse'&&!only&&match(e))previewElement(e)}}
        onFocus={()=>{if(hoverTimer.current)clearTimeout(hoverTimer.current);setPreview(e)}}
        style={{
         gridColumn:e.layoutColumn,gridRow:e.layoutRow,'--element-row':e.layoutRow,

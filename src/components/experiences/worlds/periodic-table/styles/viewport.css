@@ -54,7 +54,8 @@
 /* A full-sized grid scrolls inside the cabinet, not behind the page controls. */
 .pm-world:not([data-capture=true]) .pm-table-scroll { overscroll-behavior:contain; container: cases / size; }
 .pm-world .pm-room .pm-map-zoom[hidden] { display:none; }
-.pm-world .pm-search input { text-overflow:ellipsis; }
+.pm-world .pm-search input { text-overflow:ellipsis; color:var(--ink); caret-color:var(--ink); }
+.pm-world .pm-search input::placeholder { color:#686758; opacity:1; }
 .pm-world:not([data-capture=true]) .pm-table-scroll:focus-visible { outline:2px solid #7f9074; outline-offset:1px; }
 .pm-world:not([data-capture=true]) .pm-cell>span { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
 .pm-world:not([data-capture=true]) .pm-series-gap { min-height:0; align-self:stretch; gap:1px; overflow:hidden; }
@@ -148,7 +149,6 @@
   .pm-world:not([data-capture=true]) .pm-footer button { padding:5px 0; }
   .pm-world:not([data-capture=true]) .pm-footer small { display:none; }
   .pm-world:not([data-capture=true]) .pm-map-zoom { min-height:28px; }
-
 }
 @media(max-width:700px) and (max-height:540px) {
   .pm-world:not([data-capture=true]) .pm-tabs button,
@@ -181,6 +181,26 @@
     .pm-world .pm-table:not(.is-expanded) .pm-cell img { display:none; }
     .pm-world:not([data-capture=true]) .pm-table:not(.is-expanded) .pm-cell>b { top:50%; transform:translateY(-50%); }
   }
+}
+
+/* A short landscape overview still needs all nine rows at once. */
+@media(min-width:481px) and (max-width:700px) and (max-height:420px) {
+  .pm-world:not([data-capture=true]) .pm-room:has(.pm-stage:not([hidden]) .pm-table:not(.is-expanded)) .pm-heading {
+    position:absolute; width:1px; height:1px; min-height:0; padding:0; clip-path:inset(50%); overflow:hidden;
+  }
+  .pm-world:not([data-capture=true]) .pm-room:has(.pm-stage:not([hidden]) .pm-table:not(.is-expanded)) .pm-tabs {
+    margin-right:116px;
+  }
+  .pm-world:not([data-capture=true]) .pm-table:not(.is-expanded) { min-height:0; row-gap:1px; }
+}
+@media(min-width:701px) and (min-height:680px) {
+  .pm-world:not([data-capture=true]) .pm-table { min-height:459px; }
+}
+@media(max-width:700px) {
+  .pm-world[data-locale=zh]:not([data-capture=true]) .pm-table.is-expanded .pm-cell img { inset:15px 3px 15px; width:calc(100% - 6px); height:calc(100% - 30px); }
+}
+@media(min-width:701px) and (max-width:935px) {
+  .pm-world[data-locale=zh]:not([data-capture=true]) .pm-cell img { inset:14px 2px 15px; width:calc(100% - 4px); height:calc(100% - 29px); }
 }
 
 /* Exact measurements stay in the readout and data sheet when a cell can only fit a symbol. */
