@@ -4080,7 +4080,9 @@
           "url": "https://commons.wikimedia.org/wiki/File:BlackMarble20161km.jpg"
         }
       ],
-      "provenance": null
+      "provenance": {
+        "origin": "ai-prototype"
+      }
     },
     "last-day": {
       "question": {
