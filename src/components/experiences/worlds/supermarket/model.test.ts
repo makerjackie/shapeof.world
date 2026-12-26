@@ -12,6 +12,7 @@ import {
   FRESH,
   MILK,
   OLD,
+  RACK_OFFSET,
   SUGGESTED,
   TRIP_LIMIT,
   bareTime,
@@ -21,6 +22,8 @@ import {
   ledgerEarnings,
   makeBaskets,
   meanWait,
+  mix,
+  rackMotion,
   pose,
   present,
   restocker,
@@ -41,6 +44,30 @@ it('rounds display amounts symmetrically and suppresses signed zero', () => {
   expect(yuan(-50)).toBe('−¥1')
   expect(yuan(50)).toBe('¥1')
   expect(yuan(103068, true)).toBe('+¥1,031')
+})
+
+it('clears the neighbouring racks throughout both a guided swap and a direct drag', () => {
+  for (const start of BAYS)
+    for (const end of BAYS) {
+      const source = BAYS.filter((x) => x !== start)
+      const target = BAYS.filter((x) => x !== end)
+      for (const drag of [null, end, end - 0.54, end + 0.54]) {
+        for (let step = 0; step <= 100; step++) {
+          const { across, offset } = rackMotion(step / 100, drag === null ? 0 : 1)
+          const dairy = mix(drag ?? start, end, across)
+          const other = source.map((x, i) => mix(x, target[i], across))
+          if (offset * RACK_OFFSET < 1.24 && other.some((x) => Math.abs(x - dairy) < 4.79)) {
+            throw new Error('Overlapping fixtures at ' + step + '%')
+          }
+          if (step === 100) {
+            expect(offset).toBe(0)
+            expect(dairy).toBeCloseTo(end)
+            expect(other[0]).toBeCloseTo(target[0])
+            expect(other[1]).toBeCloseTo(target[1])
+          }
+        }
+      }
+    }
 })
 
 describe('counterfactual day', () => {

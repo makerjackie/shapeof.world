@@ -119,6 +119,19 @@ export function smooth(x: number) {
   return u * u * (3 - 2 * u)
 }
 
+/** Slide the dairy case into the aisle first. Move the other two bays only
+ * while the case is clear, even if a drag ends directly over another shelf. */
+export const RACK_OFFSET = 1.78
+export function rackMotion(progress: number, initialOffset = 0) {
+  const initial = clamp(initialOffset)
+  const clearBy = (1 - initial) * 0.22
+  const clear = clearBy ? mix(initial, 1, smooth(progress / clearBy)) : 1
+  return {
+    across: smooth((progress - clearBy) / (0.78 - clearBy)),
+    offset: clear * (1 - smooth((progress - 0.78) / 0.22)),
+  }
+}
+
 function random(seed: number) {
   let s = seed >>> 0
   return () => {

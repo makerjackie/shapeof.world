@@ -1,5 +1,19 @@
 import * as THREE from 'three'
-import { AISLES, BACK, BAYS, CAPACITY, CLOSE, DELIVERY, FRESH, OLD, clamp, mix, smooth } from './model'
+import {
+  AISLES,
+  BACK,
+  BAYS,
+  CAPACITY,
+  CLOSE,
+  DELIVERY,
+  FRESH,
+  OLD,
+  RACK_OFFSET,
+  clamp,
+  mix,
+  rackMotion,
+  smooth,
+} from './model'
 import { film, type MarketSession, type ScenePin } from './tour'
 import { handledMilk, placeCamera, Rig, truckPose } from './camera'
 import { createStore, BREAD, FRUIT } from './fixtures'
@@ -15,7 +29,6 @@ import { attachInteraction, type Crowd } from './interaction'
 import type { MarketSound } from './sound'
 
 const PI = Math.PI
-const values = (a: number, b: number, k: number) => mix(a, b, smooth(k))
 function set(obj: THREE.Object3D, x: number, z: number, theta = 0) {
   obj.rotation.y = theta
   obj.position.set(x, 0, z)
@@ -134,6 +147,7 @@ export function createMarket(
   const targetX = (): number[] => [v.shelfX, ...BAYS.filter((x) => x !== v.shelfX)]
   let x0 = targetX(),
     x1 = targetX(),
+    fromOffset = 0,
     timer = 1
   const p = new THREE.Vector3()
   function resize() {
@@ -157,21 +171,22 @@ export function createMarket(
     if (to[0] !== x1[0]) {
       x0 = cabinets.map((c) => c.position.x)
       x1 = to
+      fromOffset = (goods.dairy.position.z - BACK) / RACK_OFFSET
       timer = v.shot === 'layout' || v.shot === 'day' || v.shot === 'result' ? 0 : 1
     }
     if (drag !== null) {
       x0 = [drag, cabinets[1].position.x, cabinets[2].position.x]
+      fromOffset = 1
       timer = 0
     } else timer = still ? 1 : clamp(timer + dt / 0.99)
+    const { across, offset } = rackMotion(timer, fromOffset)
     cabinets.forEach((cab, i) => {
-      const x = values(x0[i], x1[i], timer)
-      const out = i === 0 ? (drag !== null ? 1 : smooth(Math.abs(x1[i] - x0[i]) / 0.7) * Math.sin(Math.PI * timer)) : 0
-      const z = BACK + out * 1.78
-      const lift = out * 0.317
-      // During the move the cabinet slides along the clear service lane.
-      cab.position.set(x, lift, z)
-      cab.rotation.z = -out * 0.033
+      const x = mix(x0[i], x1[i], across)
+      const out = i === 0 ? offset : 0
+      cab.position.set(x, out * 0.142, BACK + out * RACK_OFFSET)
+      cab.rotation.z = -out * 0.016
       store.headings[i].position.copy(cab.position)
+      store.headings[i].quaternion.copy(cab.quaternion)
     })
   }
 
@@ -197,7 +212,8 @@ export function createMarket(
     hand.group.visible = false
     milk.rotation.set(0, 0, 0)
     milk.scale.setScalar(1)
-    milk.position.set(goods.dairy.position.x, 1.05 + goods.dairy.position.y, goods.dairy.position.z + 0.405)
+    milk.position.set(0, 1.05, 0.405).applyQuaternion(goods.dairy.quaternion).add(goods.dairy.position)
+    if (shelf) milk.quaternion.copy(goods.dairy.quaternion)
     if (using) {
       const loc = handledMilk(v, t)
       hand.reach(shot === 'take' ? u : 1 - smooth(u / 0.135))
@@ -295,7 +311,9 @@ export function createMarket(
       const a = (width * (1 + p.x)) / 2,
         b = (height * (1 - p.y)) / 2
       if (a < 34 || b < 78 || a > width - 34 || b > height - 98) return
-      if (width < 720 && b < 159) return
+      // A short landscape screen still has room for a pin to the right of
+      // the title. Keep the stockroom reachable at 568 × 320 and 667 × 375.
+      if (width < 720 && b < 159 && (height >= width || a < width * 0.49)) return
       if (dots.some((d) => Math.hypot(d.x - a, d.y - b) < Math.min(103, width * 0.141))) return
       dots.push({ id, x: Math.round(a), y: Math.round(b) })
     }
@@ -309,7 +327,7 @@ export function createMarket(
       }
       if (v.shot === 'dock') add('delivery', -9.24, 1.467, -11.048)
       if (v.shot === 'cold' && cut > 0.89) add('cooler', -0.231, 1.718, -10.4)
-      if (v.shot === 'supply') add('milk', v.shelfX, 2.156, BACK + 0.5)
+      if (v.shot === 'supply') add('milk', v.shelfX, height < 380 ? 1.14 : 2.156, BACK + 0.5)
       if (v.shot === 'queue') add('checkout', -6.691, 2.648, 7.163)
     }
     const key = dots.map((d) => [d.id, d.x, d.y].join('/')).join()
