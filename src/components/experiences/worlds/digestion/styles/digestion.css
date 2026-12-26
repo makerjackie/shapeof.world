@@ -1,0 +1,229 @@
+.digestion-scene {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  background: #130e14;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.digestion-scene[data-drag] { cursor: grabbing; }
+.digestion-column { display: contents; }
+.wk .digestion-title h1 { font-size: clamp(37px,4.87cqw,99px); line-height: 1.21; white-space: nowrap; }
+.wk .digestion-title:is(.wk-title) { max-width: min(32cqw,405px); }
+.wk .digestion-title.is-opening { max-width: 43cqw; }
+.wk .digestion-title .wk-kicker { line-height: 1.45; }
+.digestion-title .wk-actions { gap: 12px; }
+.digestion-title .wk-tabs {
+  position: relative;
+  top: auto;
+  left: auto;
+  width: max-content;
+  max-width: 100%;
+  transform: none;
+  pointer-events: auto;
+}
+.digestion-food { flex-basis: 100%; min-width: 0; }
+.wk .digestion-food .wk-tabs button { padding-inline: clamp(11px,1.17cqw,23px); }
+.wk .digestion-title .digestion-trace {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 15px;
+  color: var(--wk-accent);
+  font-variant-numeric: tabular-nums;
+  font-size: 14px;
+  font-weight: 550;
+}
+.digestion-trace i {
+  width: 9px;
+  height: 9px;
+  flex: none;
+  border-radius: 50%;
+  background: #ffdf9a;
+  box-shadow: 0 0 8px 3px #ffad4e55;
+}
+.digestion-pin { position: absolute; top: -20px; left: -20px; visibility: hidden; }
+.digestion-pin .wk-pin { z-index: 2; }
+.digestion-pin .wk-pin span { bottom: 49px; white-space: nowrap; }
+.digestion-pin:nth-child(3) .wk-pin span { top: 44px; bottom: auto; }
+.digestion-pin .wk-pin::after { box-shadow: 0 0 5px #fdb04764; }
+.wk:has(.digestion-scene) .wk-card { z-index: 4; }
+.digestion-touch { display: none; }
+@media (pointer: coarse) {
+  .digestion-touch { display: inline; }
+  .digestion-hint { display: none; }
+}
+.digestion-load, .digestion-failed {
+  position: absolute;
+  inset: auto 50% 19% auto;
+  transform: translateX(50%);
+  color: #f6e9cf;
+  font-size: 13px;
+  letter-spacing: .04em;
+  pointer-events: none;
+  text-shadow: 0 1px 6px #000;
+}
+.digestion-failed { inset: 0; transform: none; display: grid; place-items: center; z-index: 5; }
+.digestion-failed img { position: absolute; width: 100%; height: 100%; object-fit: cover; }
+.digestion-failed p { transform: translateY(21cqh); padding: 12px 15px; border-radius: 22px; background: #08111de6; }
+.wk .digestion-failed button { padding: 0 9px; color: var(--wk-accent); pointer-events: auto; }
+
+@container (min-width: 721px) and (min-height: 511px) and (min-aspect-ratio: 9/10) {
+  .wk:has(.digestion-scene) .digestion-title.is-opening { top: 46%; }
+  .wk:has(.digestion-scene) .digestion-title:not(.is-opening) { top: calc(var(--wk-top) + 30px); }
+  .wk:has(.digestion-scene) .wk-tools { gap: 0; }
+  .wk:has(.digestion-scene) .wk-transport { bottom: calc(var(--wk-rail) + 78px); }
+}
+/* Give selected details the free space below the story on large screens. */
+@container (min-width: 1061px) and (min-height: 700px) and (min-aspect-ratio: 9/10) {
+  .wk .digestion-column:has(.wk-card) {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: clamp(16px,2.8cqh,34px);
+    max-height: calc(100cqh - var(--wk-top) - var(--wk-rail) - 117px);
+    top: calc(var(--wk-top) + 30px);
+    left: var(--wk-edge);
+    z-index: 4;
+    pointer-events: none;
+  }
+  .wk .digestion-column:has(.wk-card):has(.is-opening) {
+    left: var(--wk-start);
+    top: 46%;
+    transform: translateY(-50%);
+  }
+  .wk:has(.digestion-scene) .digestion-column:has(.wk-card) :is(.digestion-title,.wk-card) {
+    position: relative;
+    inset: auto;
+    transform: none;
+  }
+  .wk .digestion-column .digestion-title { flex: none; }
+  .wk .digestion-column .wk-card { width: min(29cqw,360px); max-height: 40cqh; pointer-events: auto; }
+}
+@container (min-width: 721px) and (max-width: 1060px) and (min-height: 511px) and (min-aspect-ratio: 9/10) {
+  .wk .digestion-title:not(.is-opening) { max-width: 35cqw; }
+  .wk .digestion-title .wk-tabs button { padding-inline: 10px; font-size: 13px; }
+  .wk .digestion-title > p:not(.wk-kicker) { line-height: 1.55; }
+  .wk:has(.digestion-scene) .wk-steps { width: min(700px,100cqw - 304px); }
+}
+@container (max-width: 720px) or (max-aspect-ratio: 9/10) {
+  .wk:has(.digestion-scene) .digestion-title {
+    left: var(--wk-start);
+    top: calc(var(--wk-top) + 9px);
+    max-width: 87cqw;
+    transform: none;
+  }
+  .wk .digestion-title h1 { font-size: clamp(30px,8.9cqw,59px); margin: 8px 0; }
+  .wk .digestion-title .wk-kicker { letter-spacing: .055em; }
+  .wk .digestion-title .wk-actions { margin-top: 10px; gap: 8px; align-items: center; }
+  .wk .digestion-title .wk-tabs button { height: 34px; padding-inline: clamp(10px,3.3cqw,19px); }
+  .wk .digestion-title .wk-action.is-outline { min-height: 42px; font-size: 13px; padding-inline: 15px; }
+  .wk .digestion-title .digestion-trace { margin-top: 6px; font-size: 13px; }
+  .wk .digestion-title:not(.is-opening) h2 { margin: 6px 0 4px; }
+  .wk .digestion-title:not(.is-opening) > p:not(.wk-kicker) { line-height: 1.55; }
+  .wk .digestion-pin .wk-pin span { font-size: 12px; padding: 4px 7px; }
+  .wk:has(.digestion-scene) .wk-transport { bottom: calc(var(--wk-rail) + 70px); }
+  .wk:has(.digestion-scene) .wk-transport > p { margin-bottom: 6px; }
+  .wk:has(.digestion-scene) .wk-transport > div { gap: 9px; }
+  .wk:has(.digestion-scene) .wk-card { bottom: calc(var(--wk-rail) + 68px); }
+  .wk:has(.digestion-scene):has(.wk-transport) .wk-card { bottom: calc(var(--wk-rail) + 132px); }
+}
+@container ((max-width: 720px) and (orientation: portrait)) or (max-aspect-ratio: 9/10) {
+  .wk:has(.digestion-scene[data-scene="fates"]):not(:has(.wk-card)) .wk-tools {
+    display: flex;
+    gap: 1px;
+    bottom: calc(var(--wk-rail) + 66px);
+  }
+  .wk:has(.digestion-scene[data-scene="fates"]):not(:has(.wk-card)) .wk-transport {
+    bottom: calc(var(--wk-rail) + 115px);
+  }
+  .wk:has(.digestion-scene[data-scene="fates"]) .wk-transport > p {
+    position: absolute;
+    left: 7px;
+    top: calc(100% + 14px);
+    width: calc(100% - 151px);
+    line-height: 1.35;
+    text-align: left;
+    text-wrap: pretty;
+  }
+}
+@container (max-height: 710px) and (orientation: portrait) {
+  .wk .digestion-title h1 { font-size: clamp(28px,8.5cqw,39px); }
+  .wk .digestion-title .wk-actions { margin-top: 7px; }
+  .wk .digestion-title:not(.is-opening) > p:not(.wk-kicker) { font-size: 13px; line-height: 1.42; }
+  .wk .digestion-title:not(.is-opening) h2 { font-size: 21px; }
+  .wk .digestion-title .wk-tabs button { height: 30px; padding-inline: 11px; }
+  .wk .digestion-title .wk-action.is-outline { min-height: 37px; }
+  .wk:has(.digestion-scene[data-scene="fates"]) .wk-transport > p { display: none; }
+}
+@container (max-height: 510px) and (orientation: landscape) {
+  .wk:has(.digestion-scene) .digestion-title, .wk:has(.digestion-scene) .digestion-title.is-opening {
+    top: calc(var(--wk-top) - 4px);
+    left: var(--wk-start);
+    max-width: 39cqw;
+    transform: none;
+  }
+  .wk:has(.digestion-scene) .digestion-title.is-opening { top: 46%; transform: translateY(-50%); max-width: 42cqw; }
+  .wk .digestion-title h1 { font-size: clamp(23px,4.6cqw,9cqh); margin: 6px 0; }
+  .wk .digestion-title .wk-kicker { font-size: 12px; letter-spacing: .02em; }
+  .wk .digestion-title .wk-actions { margin-top: 8px; gap: 6px; }
+  .wk .digestion-title .wk-tabs { padding: 3px; }
+  .wk .digestion-title .wk-tabs button { height: 29px; padding-inline: clamp(7px,1.57cqw,14px); font-size: 12px; }
+  .wk .digestion-title .wk-action.is-outline { min-height: 35px; padding-inline: 14px; font-size: 12px; }
+  .wk .digestion-title .digestion-trace { font-size: 12px; margin-top: 4px; }
+  .wk:has(.digestion-scene) .wk-steps { width: min(570px,100cqw - 206px); }
+  .wk:has(.digestion-scene) .wk-tools { bottom: calc(var(--wk-rail) + 5px); right: 6px; display: flex; gap: 0; }
+  .wk:has(.digestion-scene) .wk-hint { display: none; }
+  .wk:has(.digestion-scene) .wk-transport { width: min(64cqw,440px); bottom: calc(var(--wk-rail) + 47px); left: 59%; }
+  .wk:has(.digestion-scene) .wk-card { left: auto; right: var(--wk-edge); top: var(--wk-top); width: min(44cqw,305px); bottom: auto; max-height: calc(100cqh - var(--wk-top) - 65px); }
+  .wk:has(.digestion-scene) .wk-transport { z-index: 3; }
+  .wk .digestion-pin .wk-pin span { padding: 3px 7px; font-size: 12px; bottom: 32px; }
+  .wk .digestion-pin:nth-child(3) .wk-pin span { bottom: 32px; top: auto; }
+}
+
+/* On compact phones the meal clock and activity switch share the lower
+   panel. This keeps the three selectable destinations in the open space. */
+@container (max-height: 770px) and (orientation: portrait) {
+  .wk:has(.digestion-scene) .digestion-title {
+    top: calc(var(--wk-top) + 3px);
+  }
+  .wk .digestion-title .wk-kicker { font-size: 11px; letter-spacing: .02em; gap: 9px; }
+  .wk .digestion-title .wk-actions { gap: 7px; }
+  .wk .digestion-title .digestion-effort button { padding-inline: 9px; font-size: 13px; }
+  .wk .digestion-title .wk-action.is-outline { padding-inline: 10px; gap: 7px; }
+  .wk:has(.digestion-scene[data-scene="fates"]) .digestion-effort {
+    position: absolute;
+    left: 0;
+    top: calc(100cqh - var(--wk-top) - var(--wk-rail) - 110px);
+  }
+  .wk:has(.digestion-scene[data-scene="fates"]):has(.wk-card) .digestion-effort,
+  .wk:has(.digestion-scene[data-scene="fates"]) .wk-transport > p { display: none; }
+  .wk .digestion-pin .wk-pin span { bottom: 34px; }
+  .wk .digestion-pin:nth-child(3) .wk-pin span { bottom: auto; top: 34px; }
+}
+@container (max-height: 635px) and (orientation: portrait) {
+  .wk .digestion-title.is-opening h1 { margin: 5px 0; }
+  .wk .digestion-title.is-opening > p:not(.wk-kicker) { font-size: 13px; line-height: 1.4; }
+  .wk .digestion-title:not(.is-opening) h2 { margin: 4px 0; font-size: 20px; }
+  .wk .digestion-title .wk-actions { margin-top: 6px; }
+  .wk .digestion-title .wk-tabs { padding: 3px; }
+  .wk .digestion-title .wk-tabs button { font-size: 12px; }
+  .wk:has(.digestion-scene[data-scene="fates"]) .wk-transport > div { height: 46px; }
+  .wk .digestion-pin .wk-pin span { padding: 3px 6px; }
+}
+@container (max-height: 510px) and (max-width: 735px) and (orientation: landscape) {
+  .wk:has(.digestion-scene) .digestion-title.is-opening { top: 49%; }
+  .wk .digestion-title .wk-kicker { font-size: 11px; line-height: 1.27; letter-spacing: 0; gap: 7px; }
+  .wk .digestion-title .wk-actions { margin-top: 6px; gap: 5px; }
+  .wk .digestion-title .wk-action.is-outline { padding-inline: 10px; gap: 6px; }
+  .wk .digestion-title .digestion-effort .wk-tabs button { padding-inline: 8px; }
+  .wk:has(.digestion-scene[data-scene="uptake"]) .wk-action.is-outline svg { display: none; }
+  .wk .digestion-title .digestion-trace { margin-top: 3px; gap: 7px; }
+  .wk:has(.digestion-scene) .wk-transport { width: 49cqw; left: 73%; }
+  .wk:has(.digestion-scene) .wk-transport > div { gap: 7px; padding-inline: 6px 12px; }
+  .wk:has(.digestion-scene) .wk-transport output { min-width: 34px; }
+  .wk:has(.digestion-scene) .wk-steps { width: calc(100cqw - 214px); }
+}
