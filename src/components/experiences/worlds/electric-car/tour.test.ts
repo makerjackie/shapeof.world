@@ -236,6 +236,20 @@ describe('Electric car • statements track actual power and speed',()=>{
 })
 
 describe('Electric car • shared discoveries',()=>{
+  it('uses the motion preference for missing or malformed pause flags and honors explicit playback',()=>{
+    expect(restore({},true).paused).toBe(true)
+    expect(restore({hold:'play'},true).paused).toBe(true)
+    expect(restore({hold:'0'},true).paused).toBe(false)
+    expect(restore({hold:'true'}).paused).toBe(true)
+    expect(restore({hold:'?'}).paused).toBe(false)
+  })
+  it('hands the camera to the viewer only for a valid shared yaw, including zero',()=>{
+    for(const yaw of ['NaN','Infinity','',' ','oops']) {
+      expect(restore({yaw,zoom:'2'}).view).toEqual(start('car').view)
+    }
+    expect(restore({yaw:'0',zoom:'2'}).view).toEqual({yaw:0,pitch:0,zoom:2,manual:true})
+    expect(restore({yaw:'9',pitch:'9',zoom:'0'}).view).toEqual({yaw:Math.PI,pitch:1.54,zoom:.26,manual:true})
+  })
   it('round-trips every step and manual view through the public codec without dropping any key',()=>{
     for(const [id] of ROUTE) {
       const s=start(id)

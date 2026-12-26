@@ -185,11 +185,7 @@ function Scope({s}:{s:Visit}) {
 export function ElectricCar({controls}:{controls:ExperienceControls}) {
   const tx=useExperienceI18n(),incoming=useIncomingShareState(),sound=useCarSound()
   const reduced=useWorldReducedMotion()
-  const [initial]=useState(()=>{
-    const value=restore(incoming)
-    if(worldPrefersReducedMotion()&&!incoming.hold)value.paused=true
-    return value
-  })
+  const [initial]=useState(()=>restore(incoming,worldPrefersReducedMotion()))
   const live=useRef(initial)
   const [ui,draw]=useState(()=>({...initial,car:{...initial.car}}))
   const [selected,pick]=useState<Part|null>(null)

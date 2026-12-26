@@ -210,12 +210,12 @@ export function publish(s:Visit):ShareState {
   return state
 }
 
-export function restore(args:Record<string,string>) {
+export function restore(args:Record<string,string>,pauseByDefault=false) {
   const id=readOption(args,'step',ROUTE.map(r=>r[0]),'car')
   const s=start(id)
   const num=(key:string,def:number,min:number,max:number)=>readNumber(args,key,def,{min,max})
   s.tried=readBoolean(args,'done',false)
-  s.paused=readBoolean(args,'hold',false)
+  s.paused=readBoolean(args,'hold',pauseByDefault)
   s.pins=readBoolean(args,'pins',s.pins)
   s.open=num('open',s.open,0,1)
   if(onRoad(id)||id==='plug') s.skin=Math.round(num('layer',s.skin,0,2))
@@ -256,7 +256,9 @@ export function restore(args:Record<string,string>) {
     s.car.speed=s.car.speedKmh=0
     if(s.angle>ONE_TURN-.00001)s.angle=ONE_TURN
   }
-  if(args.yaw!==undefined) s.view={manual:true,yaw:num('yaw',0,-Math.PI,Math.PI),pitch:num('pitch',0,-1.4,1.54),zoom:num('zoom',1,.26,2.65)}
+  // Only a finite, explicit yaw means someone took over the camera.
+  const yaw=num('yaw',Number.NaN,-Math.PI,Math.PI)
+  if(Number.isFinite(yaw)) s.view={manual:true,yaw,pitch:num('pitch',0,-1.4,1.54),zoom:num('zoom',1,.26,2.65)}
   stepCar(s.car,commands(s),0)
   return s
 }
