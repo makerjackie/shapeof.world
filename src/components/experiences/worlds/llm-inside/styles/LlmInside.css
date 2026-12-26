@@ -7,6 +7,13 @@
 .li-marks { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 /* The button lies over the word in the picture; only the share is drawn here. */
 .wk .li-mark { position: absolute; left: 0; top: 0; visibility: hidden; width: calc(var(--tall) * (var(--n) * .72 + .4)); min-width: 44px; height: calc(var(--tall) + 26px); margin: -26px 0 0 calc(var(--tall) * (var(--n) * -.36 - .2)); align-items: flex-start; border-radius: 8px; pointer-events: auto; transition: none; animation: li-in .5s both; }
+/* At a fork, the hit area of a long word can cover the next word's badge.
+   Anchor each target to its projected centre and limit it on the shorter axis. */
+.wk .li-marks:not(.is-back) .li-mark {
+  width: clamp(44px, calc(var(--real) * (var(--n) * .5 + .35)), 15cqmin);
+  margin-left: 0;
+  translate: -50% 0;
+}
 .wk .li-mark:active { transform: none; }
 .li-mark span { padding: 2px 8px; border-radius: 12px; background: #0a0c12a8; color: #ffe3b8; font-size: 14px; font-weight: 640; line-height: 1.35; font-variant-numeric: tabular-nums; }
 .li-mark:is(:hover, :focus-visible) span { background: var(--wk-accent); color: #15110e; }
