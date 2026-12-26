@@ -30,3 +30,13 @@ export function openChapter(steps: Way, chapter: string, now: string, left?: str
   const here = steps.find(step => step.id === now)?.chapter === chapter
   return unfinished && !here ? was : steps.findIndex(step => step.chapter === chapter)
 }
+
+/** Show whole chapter names at rest. When all titles fit, keep the natural
+ * flex widths. Otherwise every snap position exposes the same number of tabs. */
+export function chapterStrip(width: number, sizes: readonly number[], gap: number, selected: number) {
+  const total = sizes.reduce((sum, w) => sum + w + gap, -gap)
+  if (width <= 0 || total <= width) return { count: sizes.length, start: 0 }
+  const count = Math.max(1, Math.floor((width + gap) / (Math.max(...sizes) + gap)))
+  const start = Math.max(0, Math.min(sizes.length - count, selected - Math.floor((count - 1) / 2)))
+  return { count, start }
+}

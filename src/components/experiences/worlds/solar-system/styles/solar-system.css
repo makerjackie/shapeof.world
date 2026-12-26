@@ -18,8 +18,8 @@
 .ss-progress::after { content: ''; }
 .ss-progress i { background: currentColor; }
 .ss-progress i::after { content: ''; position: absolute; right: -3px; bottom: -2px; background: currentColor; width: 6px; height: 6px; border-radius: 50%; box-shadow: 0 0 8px #ffb347aa; }
-.ss-scene ~ .wk-steps[data-chapter='voyager'] .wk-steps-tab[data-here] { min-width: 164px; }
-.ss-scene ~ .wk-steps[data-chapter='outer'] .wk-steps-tab[data-here] { min-width: 130px; }
+.ss-scene ~ .wk-steps[data-chapter='voyager'] .wk-steps-tabs:not([data-paged]) .wk-steps-tab[data-here] { flex-grow: 5; }
+.ss-scene ~ .wk-steps[data-chapter='outer'] .wk-steps-tabs:not([data-paged]) .wk-steps-tab[data-here] { flex-grow: 3; }
 .ss-scene ~ .wk-steps .wk-steps-marks { gap: 2px; }
 .ss-scene ~ .wk-steps[data-chapter='voyager'] .wk-steps-marks { gap: 1px; }
 .ss-scene ~ .wk-transport > p { min-height: 16px; font-variant-numeric: tabular-nums; }

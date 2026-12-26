@@ -7,7 +7,7 @@ import { I18nProvider } from '~/i18n'
 import { NextWorldContext } from '../next-world'
 import { GUIDE_AUTOPLAY_EVENT, GUIDE_LAST_STEP_EVENT } from '../guide-events'
 import { StepBar } from './StepBar'
-import { openChapter, press, type Step } from './steps'
+import { chapterStrip, openChapter, press, type Step } from './steps'
 
 type Chapter = 'sky' | 'drop' | 'walk'
 const LIST: ReadonlyArray<[id: string, chapter: Chapter, tries: boolean]> = [['bows', 'sky', false], ['once', 'drop', false], ['twice', 'drop', true], ['band', 'drop', false], ['side', 'walk', true]]
@@ -20,6 +20,23 @@ describe('the way through a world', () => {
     expect(press(way, 'twice', true)).toBe(3)
     expect(press(way, 'side', false)).toBe('show')
     expect(press(way, 'side', true)).toBe('leave')
+  })
+  it('fits complete chapter labels on a phone, including the narrower last step', () => {
+    const titles = [80,81,85]
+    expect(chapterStrip(260, titles, 3, 2)).toEqual({ count:3, start:0 })
+    expect(chapterStrip(201, titles, 3, 1)).toEqual({ count:2, start:1 })
+    expect(chapterStrip(201, titles, 3, 2)).toEqual({ count:2, start:1 })
+    expect(chapterStrip(100, titles, 3, 2)).toEqual({ count:1, start:2 })
+    expect(chapterStrip(74,[130,164],3,0)).toEqual({ count:1, start:0 })
+  })
+  it('keeps the selected chapter in view after rotation, font load and a locale change', () => {
+    for (const sizes of [[52,52,52,52,52],[57,71,47,37,61],[80,81,85]]) {
+      for (let width = 72; width <= 400; width += 7) for (let i = 0; i < sizes.length; i++) {
+        const { count, start } = chapterStrip(width, sizes, 3, i)
+        expect(start <= i && i < start + count && start + count <= sizes.length).toBe(true)
+        if (count > 1 && count < sizes.length) expect(count * (Math.max(...sizes)+3)-3).toBeLessThanOrEqual(width)
+      }
+    }
   })
   it('opens a chapter where the visitor left it, and from the start once it is finished or already open', () => {
     expect(openChapter(way, 'drop', 'bows')).toBe(1)

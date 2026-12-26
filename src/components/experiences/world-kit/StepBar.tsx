@@ -8,14 +8,15 @@
  * the picture can all move them and the button carries on from there.
  */
 import { ArrowRight, CaretLeft } from '@phosphor-icons/react'
-import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 
+import { worldPrefersReducedMotion } from '~/lib/world-motion'
 import { useI18n } from '~/i18n'
 import { useRegisterExperienceCapabilities } from '../ExperienceCapabilities'
 import { GUIDE_AUTOPLAY_EVENT, GUIDE_AUTOPLAY_STATE_EVENT, GUIDE_LAST_STEP_EVENT } from '../guide-events'
 import { useNextWorld } from '../next-world'
 import type { Mode } from './index'
-import { openChapter, press, type Step } from './steps'
+import { chapterStrip, openChapter, press, type Step } from './steps'
 
 const SECONDS = 7
 
@@ -98,34 +99,47 @@ export function StepBar<Chapter extends string>({ world, label, chapters, steps,
     window.dispatchEvent(new CustomEvent(GUIDE_LAST_STEP_EVENT, { detail: { worldId: world, stepCount: steps.length } }))
   }, [last, world, steps.length])
 
-  // Indicate the scrollable edge(s), including on first paint, after rotating a
-  // phone and as the space available to the tabs changes on the last step.
-  useEffect(() => {
-    const box = row.current, tab = box?.querySelector<HTMLElement>('[data-here]')
-    if (!box || !tab) return
+  const titles = chapters.map(item => item.label).join('\n')
+  useLayoutEffect(() => {
+    const box = row.current
+    if (!box) return
+    const tabs = Array.from(box.querySelectorAll<HTMLElement>('.wk-steps-tab'))
+    const selected = tabs.findIndex(item => item.hasAttribute('data-here'))
+    if (selected < 0) return
+    const buttons = tabs.map(tab => tab.querySelector('button')!)
+    const labels = buttons.map(b => b.querySelector('span')!)
     const edges = () => {
       box.toggleAttribute('data-left', box.scrollLeft > 1)
       box.toggleAttribute('data-right', box.scrollWidth - box.clientWidth - box.scrollLeft > 1)
     }
-    const follow = (smooth: boolean) => {
-      const left = tab.offsetLeft - Math.max(0, (box.clientWidth - tab.offsetWidth) / 2)
-      const animate = smooth && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-      box.scrollTo?.({ left, behavior: animate ? 'smooth' : 'instant' })
+    // Measure text and icons, never the widths we just assigned to the tabs.
+    // This keeps a font swap from starting another layout on every frame.
+    let previous = ''
+    const fit = (smooth: boolean) => {
+      const gap = parseFloat(getComputedStyle(box).columnGap) || 0
+      const sizes = buttons.map((button, i) => {
+        const css = getComputedStyle(button)
+        const icon = button.querySelector('svg')?.getBoundingClientRect().width ?? 0
+        return Math.max(44, Math.ceil(labels[i].scrollWidth + (parseFloat(css.paddingInlineStart) || 0)
+          + (parseFloat(css.paddingInlineEnd) || 0) + (icon ? icon + (parseFloat(css.columnGap) || 0) : 0)))
+      })
+      const stamp = [box.clientWidth, gap, ...sizes].join('/')
+      if (previous === stamp) return
+      previous = stamp
+      const { count, start } = chapterStrip(box.clientWidth, sizes, gap, selected)
+      if (count < tabs.length) box.style.setProperty('--wk-slots', String(count))
+      else box.style.removeProperty('--wk-slots')
+      box.toggleAttribute('data-paged', count < tabs.length)
+      const animate = smooth && !!window.matchMedia && !worldPrefersReducedMotion()
+      box.scrollTo?.({ left: tabs[start].offsetLeft, behavior: animate ? 'smooth' : 'instant' })
       edges()
     }
-    follow(true)
+    fit(true)
     box.addEventListener('scroll', edges, { passive: true })
-    // Ignore the initial observation so it does not cut short the smooth scroll.
-    let width = box.clientWidth, tabWidth = tab.offsetWidth
-    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => {
-      if (width === box.clientWidth && tabWidth === tab.offsetWidth) { edges(); return }
-      width = box.clientWidth; tabWidth = tab.offsetWidth
-      follow(false)
-    })
-    observer?.observe(box)
-    observer?.observe(tab)
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => fit(false))
+    for (const element of [box, ...labels]) observer?.observe(element)
     return () => { observer?.disconnect(); box.removeEventListener('scroll', edges) }
-  }, [chapter, last])
+  }, [chapter, last, titles])
 
   return (
     <nav ref={bar} className="wk-steps wk-glass" aria-label={label} data-chapter={chapter} data-step={now} data-experience-overlay="true">
@@ -139,7 +153,7 @@ export function StepBar<Chapter extends string>({ world, label, chapters, steps,
               <button type="button" aria-current={here ? 'step' : undefined} aria-label={here ? `${name}, ${place + 1} / ${own.length}` : undefined}
                 disabled={own.length === 0} onClick={byHand(() => steps[openChapter(steps, id, now, left.current[id])]?.enter())}><Glyph aria-hidden="true" /><span>{name}</span></button>
               {here && own.length > 1 && (
-                <div className="wk-steps-marks">
+                <div className="wk-steps-marks" style={{ '--wk-count': own.length } as CSSProperties}>
                   {own.map((step, i) => <button key={step.id} type="button" aria-label={step.title} aria-current={i === place ? 'step' : undefined} title={step.title} onClick={byHand(step.enter)}
                     style={{ '--filled': i < place ? 1 : i > place ? 0 : step.show && !shown ? .5 : 1 } as CSSProperties} />)}
                 </div>
