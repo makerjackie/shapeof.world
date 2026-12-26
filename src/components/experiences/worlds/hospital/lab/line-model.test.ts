@@ -50,6 +50,8 @@ describe('A17 specimen line', () => {
     expect(visible).toContain(spring.name)
     expect(visible).not.toContain('A17')
     expect(sample.parent).toBe(carrier)
+    // Box3 updates the measured mesh, but the belt frame is its parent.
+    root.updateMatrixWorld(true)
     const bounds = new Box3().setFromObject(spring, true)
     expect(bounds.min.y).toBeCloseTo(.917, 5)
     sample.visible = true
