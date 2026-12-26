@@ -11,11 +11,27 @@ licence, below.
   [download](https://dbarchive.biosciencedbc.jp/en/bodyparts3d/download.html);
   Mitsuhashi et al. 2009, [doi:10.1093/nar/gkn613](https://doi.org/10.1093/nar/gkn613).
   Taken from the chunks already used by this site's `human-atlas`. Changes:
-  walls and vessels hollowed out and joined, ends cut open, meshes simplified,
-  valves added, squeezed poses computed.
+  all parts melted into one closed outer skin and one closed inner skin, fat,
+  small vessels and muscle ridges added, valves added, squeezed poses computed.
 
-Everything else is made here: valves, cords, wiring, blood, lung and body vessels
-(`scripts/heartbeat/` and the scene code). The two heart sounds are synthesized.
+Everything else is made here: surface pictures, valves, cords, wiring, blood, lung
+and body vessels (`scripts/heartbeat/` and the scene code). The two heart sounds are
+synthesized. No photograph is used in any picture: photographs of living and
+transplanted hearts were only looked at, to judge colour, fat and wetness.
+
+## How the picture is made
+
+- Blender Cycles computes the light that travels through the flesh and the
+  shadows it casts. The page computes the wet reflections under the same lamps,
+  so the shine slides over the surface as the heart beats.
+- The inner walls use three lighting samples for each of the two cuts. Where
+  the cut exposes a vessel beyond that range, the shader lights it directly.
+  The material coordinates move with the wall.
+- For the four-chamber cut, a flood fill in the original volume measures the
+  depth where each branch rejoins the heart. A disconnected tip fades as
+  the cut passes its junction. This is an illustration technique.
+- The covers show the electrical wave at 173 ms in the working scene. The glow
+  traces the simulated impulse. It would be invisible in living tissue.
 
 ## Numbers
 
@@ -26,6 +42,7 @@ Everything else is made here: valves, cords, wiring, blood, lung and body vessel
 | Bundle of His, Purkinje fibres | 1 m/s, 4 m/s | [Lange](https://doctorlib.org/physiology/pathophysiology-disease-clinical-medicine-7/10.html) |
 | Passive filling | 70–80 % (78 % used) | [OpenStax A&P 2e, 19.3](https://openstax.org/books/anatomy-and-physiology-2e/pages/19-3-cardiac-cycle) |
 | One circuit at rest | about a minute | [Keener & Sneyd, Mathematical Physiology II, ch. 11](https://doi.org/10.1007/978-0-387-79388-7_1) |
+| Twist of the squeezed heart | tip 11°, base 3° the other way | 171 healthy adults: 9.6 ± 3.5° and 4.3 ± 2.1°, together 13.9 ± 3.7° ([Nemes et al. 2024](https://doi.org/10.21037/qims-24-140)) |
 | Left ventricle, full | 98 ml | measured in the mesh |
 | Stroke | 60 ml | chosen for this heart (61 % of full); textbooks give 70–80 ml. See below |
 
@@ -34,22 +51,48 @@ Everything else is made here: valves, cords, wiring, blood, lung and body vessel
 - Above 110 beats a minute the timing is extrapolated. Isovolumic phases, the
   shape of the volume curve and the length of relaxation are typical values.
 - The squeeze moves the walls inwards and the valve plane towards the tip until
-  the volumes above are met. No twist, no wall mechanics, no fluid simulation.
+  the volumes above are met, and the whole wrings a little (table above). No wall
+  mechanics, no fluid simulation.
+- Drawn, not scanned: where the fat lies and how thick it is, the small vessels
+  between the large coronary ones, the direction of the muscle strands, the ridges
+  (trabeculae) and papillary muscles inside, the wrinkles of the outer membrane.
+  They follow anatomy in kind and direction; no single one of them is a real one.
+  The large coronary vessels follow the scanned ones and are drawn a little prouder.
+- The great vessels end in the dark because the model ends there.
 - The stroke is kept at 60 ml at every rate. Why not 70: this left ventricle holds
   98 ml, so 70 ml would be 71 % of it, the upper edge of normal at rest. It would
   also mean new squeezed poses for every part (`SV` in `scripts/heartbeat/build.py`).
   The pin on the left ventricle says that textbooks often give 70 ml.
-- Blood cells ride along centre lines. Next to a shut valve their speed is zero.
-  A shut valve pushes the cells next to it away, so none sticks in the door.
-  In the cut view, cells from the removed half are shown just behind the cut, inside
-  the same chamber.
+- The opened rooms are drawn full of blood up to the cut, as a beating heart is; a
+  heart that was really cut open would run empty. Real blood is opaque after about a
+  millimetre. Here it is thinned some fifty times so that the walls can be seen.
+- The clouds in it ride along centre lines. Next to a shut valve their speed is zero,
+  and a shut valve pushes them away. Blood from the removed half is shown just behind
+  the cut, inside the same room.
+- Blood without oxygen is dark red, never blue. The blue and red light in the lungs and
+  the body is a label.
 - The front cut is flat except along the aorta, where it bends forward with the
   vessel so that the arch opens in one piece. Coronary vessels end 2.5 mm short of it.
 - The muscle strands on the cut face are drawn: they follow the wall in layers, as
   heart muscle does, but no scan gives their exact paths.
-- The mesh of the aorta had a tear where the right atrium leans against it. `load.ts`
-  covers it with a small patch.
-- Cells are drawn 400 to 1000 times too large. Lung and body vessels are a sketch
-  and much shorter than real ones.
-- The ECG is a sum of bell curves timed to the model, not a recording.
-- Slow-motion factors are on screen in each mode. Rate mode and the opening run at true speed.
+- The red cell shape follows the biconcave profile fitted to Evans and Fung's
+  measurements. The [published coefficients](https://pmc.ncbi.nlm.nih.gov/articles/PMC5438868/)
+  are rounded to three decimal places. The cell is enlarged about 1,000 times.
+  The pulmonary and systemic vessels are shortened illustrations. Each bed has
+  two branching trees joined by small loops. The vessel roots deform with the
+  measured heart poses, keeping the cell on the same path across each junction.
+- The [first sound](https://www.ncbi.nlm.nih.gov/books/NBK333/) accompanies
+  closure of the atrioventricular valves. The [second sound](https://www.ncbi.nlm.nih.gov/books/NBK341/)
+  accompanies closure of the aortic and pulmonary valves. The scene synthesizes
+  these vibrations with two decaying components per sound. The first pair drops
+  from 58 and 74 Hz to 34 and 42 Hz, the second from 84 and 70 Hz to 50 and 44 Hz.
+  Their chosen delays are 26 and 34 ms. A 210 Hz low-pass filter and a short
+  synthetic impulse response suggest the effect of the chest wall.
+- [OpenStax on conduction and ECG](https://openstax.org/books/pharmacology/pages/16-3-conduction-of-electrical-impulses)
+  describes the P wave, QRS complex and T wave. The curve here sums bell curves
+  timed to the model. In the guided signal view, amber at the AV node marks the
+  delay and blue follows the travelling signal. The markers, muscle deformation,
+  valve motion, sounds and ECG all use one clock.
+- The opening and heart rate views run at the selected tempo. In the other
+  views the beat is slowed so viewers can compare individual events. A complete
+  trip through the illustrated vessels takes less time than in the body.

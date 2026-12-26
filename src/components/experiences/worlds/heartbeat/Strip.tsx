@@ -1,31 +1,117 @@
 import { useEffect, useRef, type MutableRefObject } from 'react'
-import { ecgAt, timesAt, workAndRest } from './model'
+import { ecgAt, REST, timesAt, workAndRest } from './model'
 import type { View } from './Heart'
 
-/** The electrical trace, drawn up to the moment the heart is at. */
-export function Trace({ view, label, note }: { view: MutableRefObject<View>; label: string; note: string }) {
+const PLOT = timesAt(REST)
+
+function drawTrace(c: CanvasRenderingContext2D, w: number, h: number, ms: number) {
+  const x = (at: number) => 8 + at / PLOT.beat * (w - 16)
+  const y = (at: number) => h * (.76 - ecgAt(at, PLOT) * .48)
+  c.clearRect(0, 0, w, h)
+  c.lineJoin = c.lineCap = 'round'
+  c.beginPath()
+  for (let t = 0; t <= PLOT.beat; t += 40) {
+    c.moveTo(x(t), h * .16)
+    c.lineTo(x(t), h * .94)
+  }
+  for (let i = 1; i <= 4; ++i) {
+    c.moveTo(x(0), h * .19 * i)
+    c.lineTo(x(PLOT.beat), h * .19 * i)
+  }
+  c.lineWidth = 1
+  c.strokeStyle = '#9fcbea18'
+  c.stroke()
+
+  // Labels stay in the same position while the leading dot sweeps across.
+  if (h >= 30 && w >= 175) {
+    c.font = '500 ' + (h >= 70 ? 12 : 10) + 'px system-ui'
+    c.textAlign = 'center'
+    for (const [name, peak, offset] of [['P', 48, 0], ['QRS', PLOT.qrs + 33, 23], ['T', PLOT.stop - 88, 0]] as const) {
+      c.fillStyle = Math.abs(peak - ms) < 42 ? '#b4f6ff' : '#aebfd0'
+      c.fillText(name, x(peak) + offset, h * .39)
+    }
+  }
+  const line = (to: number, color: string, width: number) => {
+    c.beginPath()
+    for (let at = 0; at < to; at += 2) c.lineTo(x(at), y(at))
+    c.lineTo(x(to), y(to))
+    c.strokeStyle = color
+    c.lineWidth = width
+    c.stroke()
+  }
+  line(PLOT.beat, '#b8cfde85', 1.55)
+  line(ms, '#8ff0ff', 2.35)
+  const px = x(ms), py = y(ms)
+  c.beginPath()
+  c.moveTo(px, h * .1)
+  c.lineTo(px, h * .97)
+  c.strokeStyle = '#8ff0ff70'
+  c.lineWidth = 1
+  c.stroke()
+  c.beginPath()
+  c.arc(px, py, h >= 44 ? 4.5 : 3.5, 0, Math.PI * 2)
+  c.shadowColor = '#59dffe'
+  c.shadowBlur = 9
+  c.fillStyle = '#fff'
+  c.fill()
+  c.shadowBlur = 0
+}
+
+/** A native range above the plot makes scrubbing work with touch and keyboard. */
+export function Trace({ view, label, note, part, onChange, readout }: {
+  view: MutableRefObject<View>; label: string; note: string; part: number
+  onChange: (value: number) => void; readout: string
+}) {
   const canvas = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
-    let frame = 0
+    const el = canvas.current, c = el?.getContext('2d')
+    if (!el || !c) return
+    let frame = 0, last = -1
     const draw = () => {
-      frame = requestAnimationFrame(draw); const el = canvas.current, c = el?.getContext('2d'); if (!el || !c) return
-      const dpr = Math.min(2, devicePixelRatio), w = el.clientWidth, h = el.clientHeight; if (el.width !== Math.round(w * dpr) || el.height !== Math.round(h * dpr)) { el.width = Math.round(w * dpr); el.height = Math.round(h * dpr) }
-      const t = timesAt(view.current.rate), ms = ((view.current.ms % t.beat) + t.beat) % t.beat, x = (at: number) => 8 + at / t.beat * (w - 16), y = (mv: number) => h * .74 - mv * h * .5
-      c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h); c.lineJoin = 'round'
-      const line = (to: number, color: string, wide: number) => { c.beginPath(); for (let at = 0; at <= to; at += 2) c.lineTo(x(at), y(ecgAt(at, t))); c.strokeStyle = color; c.lineWidth = wide; c.stroke() }
-      line(t.beat, 'rgba(255,255,255,.28)', 1.5); line(ms, '#8ff0ff', 2.6); c.beginPath(); c.arc(x(ms), y(ecgAt(ms, t)), 5, 0, 7); c.fillStyle = '#fff'; c.fill()
+      frame = requestAnimationFrame(draw)
+      const w = el.clientWidth, h = el.clientHeight, scale = Math.min(2, devicePixelRatio)
+      if (!w || !h) return
+      const ms = ((view.current.ms % PLOT.beat) + PLOT.beat) % PLOT.beat
+      const width = Math.round(w * scale), height = Math.round(h * scale)
+      if (el.width !== width || el.height !== height) {
+        el.width = width
+        el.height = height
+        c.setTransform(scale, 0, 0, scale, 0, 0)
+      } else if (ms === last) return
+      last = ms
+      drawTrace(c, w, h, ms)
     }
-    draw(); return () => cancelAnimationFrame(frame)
+    draw()
+    return () => cancelAnimationFrame(frame)
   }, [view])
-  return <figure className="hb-trace wk-glass" data-experience-overlay="true"><figcaption><b>{label}</b><span>{note}</span></figcaption><canvas ref={canvas} aria-label={label} /></figure>
+  return <figure className="hb-trace wk-glass" data-experience-overlay="true">
+    <figcaption><b>{label}</b><span>{note}</span></figcaption>
+    <div className="hb-plot">
+      <canvas ref={canvas} aria-hidden="true" />
+      <input type="range" aria-label={label} aria-valuetext={readout} min={0} max={Math.floor(PLOT.beat)} step={1} value={Math.round(part)}
+        onChange={event => onChange(event.currentTarget.valueAsNumber)} />
+    </div>
+  </figure>
 }
 
 const FULL_WIDTH = 1.5
 /** One beat as a bar: the part spent squeezing, and the part left for resting. */
-export function Shares({ rate, work, rest, seconds, note }: { rate: number; work: string; rest: string; seconds: string; note: string }) {
+export function Shares({ view, rate, work, rest, seconds, note }: { view: MutableRefObject<View>; rate: number; work: string; rest: string; seconds: string; note: string }) {
+  const marker = useRef<HTMLSpanElement>(null)
+  useEffect(() => {
+    let frame = 0
+    const draw = () => {
+      const v = view.current, t = timesAt(v.rate)
+      const sinceShut = (((v.ms - t.shut) % t.beat) + t.beat) % t.beat
+      if (marker.current) marker.current.style.left = (sinceShut / (1000 * FULL_WIDTH) * 100) + '%'
+      frame = requestAnimationFrame(draw)
+    }
+    draw()
+    return () => cancelAnimationFrame(frame)
+  }, [view])
   const s = workAndRest(rate), show = (v: number) => `${v.toFixed(2)} ${seconds}`
   return <figure className="hb-shares wk-glass" data-experience-overlay="true">
-    <div className="hb-bar"><i className="is-work" style={{ width: `${s.work / FULL_WIDTH * 100}%` }} /><i className="is-rest" style={{ width: `${s.rest / FULL_WIDTH * 100}%` }} /></div>
+    <div className="hb-bar"><i className="is-work" style={{ width: `${s.work / FULL_WIDTH * 100}%` }} /><i className="is-rest" style={{ width: `${s.rest / FULL_WIDTH * 100}%` }} /><span ref={marker} /></div>
     <figcaption><span className="is-work">{work} <b>{show(s.work)}</b></span><span className="is-rest">{rest} <b>{show(s.rest)}</b></span><small>{note}</small></figcaption>
   </figure>
 }

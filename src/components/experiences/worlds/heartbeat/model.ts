@@ -29,6 +29,26 @@ export function timesAt(rate: number): Times {
   const shut = qrs + pre * .48, eject = qrs + pre, stop = eject + out, fill = stop + 80 - .25 * Math.max(0, rate - REST)
   return { beat, qrs, kick: 62, kickEnd: qrs + 12, shut, eject, stop, fill }
 }
+/**
+ * Retiming at a slider change. Keep the position between successive valve
+ * events, including when the second sound is in the next electrical beat.
+ * A linear scaling of the whole beat skips or repeats a knock at high rates.
+ */
+export function retime(ms: number, from: Times, to: Times): number {
+  const x = since(ms, from)
+  const edges = (t: Times) => [t.shut, t.eject, t.stop, t.fill, t.shut + t.beat]
+  const before = edges(from), after = edges(to)
+  let i = 0
+  while (i < 3 && x >= before[i + 1]) i++
+  const progress = (x - before[i]) / (before[i + 1] - before[i])
+  return after[i] + progress * (after[i + 1] - after[i])
+}
+
+/** A crossed event on a circular clock; seeking never queues the skipped knocks. */
+export function crossed(from: number, to: number, event: number, beat: number): boolean {
+  return Math.floor((to - event) / beat) > Math.floor((from - event) / beat)
+}
+
 /** Seconds the ventricles work and rest in one beat. */
 export function workAndRest(rate: number) { const t = timesAt(rate); return { work: (t.stop - t.shut) / 1000, rest: (t.beat - t.stop + t.shut) / 1000 } }
 
