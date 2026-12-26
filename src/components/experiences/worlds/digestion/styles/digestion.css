@@ -159,10 +159,20 @@
   .wk .digestion-title .wk-action.is-outline { min-height: 37px; }
   .wk:has(.digestion-scene[data-scene="fates"]) .wk-transport > p { display: none; }
 }
+/* The device cutout can move to either side. Reserve both edges so the
+   chapter bar stays centered and its tools remain within reach. */
+@media (min-width: 721px) and (max-height: 510px) and (orientation: landscape) {
+  .experience-page[data-world-id="digestion"] .experience-header {
+    --experience-edge: max(3.9vw, env(safe-area-inset-left, 0px) + 10px, env(safe-area-inset-right, 0px) + 10px);
+  }
+}
 @container (max-height: 510px) and (orientation: landscape) {
+  .wk:has(.digestion-scene) {
+    --digestion-inset: max(env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));
+  }
   .wk:has(.digestion-scene) .digestion-title, .wk:has(.digestion-scene) .digestion-title.is-opening {
     top: calc(var(--wk-top) - 4px);
-    left: var(--wk-start);
+    left: max(var(--wk-start), var(--digestion-inset) + 10px);
     max-width: 39cqw;
     transform: none;
   }
@@ -174,11 +184,11 @@
   .wk .digestion-title .wk-tabs button { height: 29px; padding-inline: clamp(7px,1.57cqw,14px); font-size: 12px; }
   .wk .digestion-title .wk-action.is-outline { min-height: 35px; padding-inline: 14px; font-size: 12px; }
   .wk .digestion-title .digestion-trace { font-size: 12px; margin-top: 4px; }
-  .wk:has(.digestion-scene) .wk-steps { width: min(570px,100cqw - 206px); }
-  .wk:has(.digestion-scene) .wk-tools { bottom: calc(var(--wk-rail) + 5px); right: 6px; display: flex; gap: 0; }
+  .wk:has(.digestion-scene) .wk-steps { width: min(570px, 100cqw - 214px - 2 * var(--digestion-inset)); }
+  .wk:has(.digestion-scene) .wk-tools { bottom: calc(var(--wk-rail) + 5px); right: calc(var(--digestion-inset) + 6px); display: flex; gap: 0; }
   .wk:has(.digestion-scene) .wk-hint { display: none; }
   .wk:has(.digestion-scene) .wk-transport { width: min(64cqw,440px); bottom: calc(var(--wk-rail) + 47px); left: 59%; }
-  .wk:has(.digestion-scene) .wk-card { left: auto; right: var(--wk-edge); top: var(--wk-top); width: min(44cqw,305px); bottom: auto; max-height: calc(100cqh - var(--wk-top) - 65px); }
+  .wk:has(.digestion-scene) .wk-card { left: auto; right: max(var(--wk-edge), var(--digestion-inset) + 10px); top: var(--wk-top); width: min(44cqw,305px); bottom: auto; max-height: calc(100cqh - var(--wk-top) - 65px); }
   .wk:has(.digestion-scene) .wk-transport { z-index: 3; }
   .wk .digestion-pin .wk-pin span { padding: 3px 7px; font-size: 12px; bottom: 32px; }
   .wk .digestion-pin:nth-child(3) .wk-pin span { bottom: 32px; top: auto; }
@@ -222,8 +232,7 @@
   .wk .digestion-title .digestion-effort .wk-tabs button { padding-inline: 8px; }
   .wk:has(.digestion-scene[data-scene="uptake"]) .wk-action.is-outline svg { display: none; }
   .wk .digestion-title .digestion-trace { margin-top: 3px; gap: 7px; }
-  .wk:has(.digestion-scene) .wk-transport { width: 49cqw; left: 73%; }
+  .wk:has(.digestion-scene) .wk-transport { width: 49cqw; left: min(73%, 75.5% - var(--digestion-inset) - 6px); }
   .wk:has(.digestion-scene) .wk-transport > div { gap: 7px; padding-inline: 6px 12px; }
   .wk:has(.digestion-scene) .wk-transport output { min-width: 34px; }
-  .wk:has(.digestion-scene) .wk-steps { width: calc(100cqw - 214px); }
 }

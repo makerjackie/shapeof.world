@@ -78,7 +78,9 @@ function framing(w: number, h: number, beat: Beat, clean: boolean, stage: HTMLEl
   let fit = Math.min(height, width * ratio / span) * scale
   // A compact phone can lose over half its height to browser chrome,
   // controls and wrapped text. Frame within the actual remaining band.
-  if (stage && upright && !clean && h < 820) {
+  // The day view has pins above and below the organs. On a tall phone
+  // the status bar and home indicator also consume part of that band.
+  if (stage && upright && !clean && (h < 820 || time)) {
     const title = stage.querySelector<HTMLElement>('.digestion-title')
     const lower = stage.querySelector<HTMLElement>(time ? '.wk-transport' : '.wk-tools')
     if (title?.offsetHeight) {
