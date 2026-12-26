@@ -37,7 +37,7 @@ Chinese pages add /zh before the path, for example /zh/aurora. Pages may be quot
 - [The fourth dimension / 四维空间](https://shapeof.world/fourth-dimension): Something four-dimensional passes through a room. What would you see? Ask the people who live on paper.
 - [Weather changes at the boundary / 天气，沿着冷暖交界改变](https://shapeof.world/frontscope): Move a front across a landscape and watch clouds, rain, temperature and pressure change.
 - [Will Andromeda hit the Milky Way? / 银河系会撞上仙女座吗](https://shapeof.world/galaxy-collision): Stand on Earth and watch another galaxy come down over your head.
-- [A few hub cities connect the global flight network / 全球航线由少数枢纽城市连接](https://shapeof.world/global-flight-network): Screening 216 high-connectivity airports from a 2014 historical snapshot, comparing four completely different hub structures.
+- [How far can one airport take you? / 一座机场，能去多远？](https://shapeof.world/global-flight-network): Close a hub. Who can fly around it and who gets stranded at home?
 - [One heartbeat / 心脏跳一下](https://shapeof.world/heartbeat): Open a beating heart, ride along with a red cell, and see the signal arrive before the squeeze.
 - [A woman and a man, taken apart into nearly 4,500 pieces / 一女一男，拆成四千多件](https://shapeof.world/human-atlas): Peel away skin, muscle, vessels and organs down to the bones. Slice level or lengthwise and look inside. Then open a heart, a brain or a uterus up close.
 - [How your body beats the flu / 打赢一次流感](https://shapeof.world/immune-battle): Find the one cell among thousands that knows the flu, then watch it become an army.

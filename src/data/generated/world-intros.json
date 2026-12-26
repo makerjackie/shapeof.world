@@ -3974,51 +3974,110 @@
     },
     "global-flight-network": {
       "question": {
-        "zh": "如果拿掉国名，世界会被哪些城市重新组织？",
-        "en": "If country names were removed, which cities would the world be reorganized by?"
+        "zh": "从恩施到纽约，如果拿掉武汉，还能全程坐飞机吗？",
+        "en": "Could you fly from Enshi to New York without going through Wuhan?"
       },
       "hook": {
-        "zh": "沿五站网络旅程比较亚特兰大、伦敦、北京与新加坡的直连机场、覆盖国家和最长连接，再点击任意机场自由探索。",
-        "en": "Compare the direct airports, covered countries and longest connections of Atlanta, London, Beijing and Singapore along the five-stop network journey, then click on any airport to explore freely."
+        "zh": "转动夜色里的地球，跟一段航线从恩施飞到武汉，再把 2014 年的航线网络拆开重连。",
+        "en": "Turn the globe at night, follow a flight from Enshi to Wuhan, then disconnect and reconnect airports in a 2014 route network."
       },
       "payoff": {
-        "zh": "枢纽并不是同一种“大机场”：有的汇拢国内支线，有的跨越国界，有的把小城市变成横跨半个地球的节点。",
-        "en": "Hubs are not all the same kind of “big airport”: some bring together domestic feeder lines, some cross national borders, and some turn small cities into nodes spanning half the world."
+        "zh": "目的地的数量和可替代的走法是两件事。试着移除同一条路上的两个不同机场，比较剩下的选择。",
+        "en": "A long list of destinations can still depend on a single route. Close different airports along the way and compare the paths that survive."
       },
       "topicLabel": {
-        "zh": "流动网络",
-        "en": "mobile network"
+        "zh": "全球航线",
+        "en": "Flight networks"
       },
       "evidence": "compiled",
-      "fieldNotes": [],
+      "fieldNotes": [
+        {
+          "label": {
+            "zh": "光点代表什么",
+            "en": "What moves on the globe?"
+          },
+          "body": {
+            "zh": "开场抽取了部分连接，光点只表示方向。弧线高度、光点速度和声音都是演示效果。地面灯光来自 2016 年夜景图，两类亮度都不能用来推算客流。",
+            "en": "The opening shows a sample. Lights indicate direction. Arc heights, speeds and sounds are illustrative. The ground lights come from a 2016 image. Neither layer measures passenger traffic."
+          }
+        },
+        {
+          "label": {
+            "zh": "怎样数航线",
+            "en": "What counts as a link?"
+          },
+          "body": {
+            "zh": "原始数据有 67,663 行。去掉无法匹配两端机场、有中途停站和起终点相同的记录，再按方向合并重复行。剩下 3,214 座机场、36,906 条有向连接，其中 3,052 条仅有代码共享记录。国家和地区沿用原数据分组。",
+            "en": "From 67,663 records we exclude unmatched endpoints, intermediate stops and self-loops. Combining listings by direction gives 3,214 airports and 36,906 links, including 3,052 with only codeshare records. Regions follow the source directory."
+          }
+        },
+        {
+          "label": {
+            "zh": "地球上的短弧",
+            "en": "The shorter arc"
+          },
+          "body": {
+            "zh": "地球按半径 6,371 公里的球体计算。两点分别与地心连线，夹角的弧度值乘以半径，得到大圆短弧的长度。地图虚线则沿经纬度等比例变化的路线在同一球面上量。",
+            "en": "Use a sphere of radius 6,371 km. Multiply the central angle in radians by that radius. For the ruler line, change latitude and longitude linearly and measure the trace on the same sphere."
+          }
+        },
+        {
+          "label": {
+            "zh": "少转机与少绕路",
+            "en": "Changes versus distance"
+          },
+          "body": {
+            "zh": "先找换乘最少的路径，再挑球面总长最短的一条。移除机场时同时删掉进出该机场的边。没有找到路径只说明这份记录有缺口，不能用它判断实际能否购票。",
+            "en": "Minimize changes first, then total arc distance. Removing an airport removes incoming and outgoing links. Missing connections in this snapshot cannot establish which tickets were actually available."
+          }
+        }
+      ],
       "sources": [
         {
           "label": {
-            "zh": "Flowmap.gl（Apache-2.0）",
-            "en": "Flowmap.gl（Apache-2.0）"
+            "zh": "OpenFlights · 历史航线和机场数据库",
+            "en": "OpenFlights · Airports and historical routes"
           },
-          "url": "https://github.com/FlowmapBlue/flowmap.gl"
+          "url": "https://openflights.org/data",
+          "note": {
+            "zh": "ODbL 1.0 / DbCL 1.0。航线更新截至 2014 年 6 月。机场名和坐标来自较晚的目录。",
+            "en": "ODbL 1.0 / DbCL 1.0. Routes stopped updating in June 2014. Names and coordinates come from a later directory."
+          }
         },
         {
           "label": {
-            "zh": "deck.gl（MIT）",
-            "en": "deck.gl（MIT）"
+            "zh": "OpenFlights · 本页使用的数据版本",
+            "en": "OpenFlights · Source snapshot"
           },
-          "url": "https://github.com/visgl/deck.gl"
+          "url": "https://github.com/jpatokal/openflights/tree/2e38b7b630b1ad1341e36357ede6eb8b8247d544/data"
         },
         {
           "label": {
-            "zh": "OpenFlights 历史航线数据库（ODbL-1.0）",
-            "en": "OpenFlights Historical Route Database (ODbL-1.0)"
+            "zh": "航线衍生数据库的格式和下载说明",
+            "en": "Derived database and reconstruction notes"
           },
-          "url": "https://openflights.org/data"
+          "url": "https://github.com/makerjackie/shapeof.world/blob/main/public/assets/flow/NOTICE.md"
         },
         {
           "label": {
-            "zh": "Natural Earth 110m 国界底图（Public Domain）",
-            "en": "Natural Earth 110m national boundary base map (Public Domain)"
+            "zh": "USGS · 地图投影与大圆",
+            "en": "USGS · Map projections and great circles"
           },
-          "url": "https://www.naturalearthdata.com/"
+          "url": "https://pubs.usgs.gov/gip/70047422/report.pdf"
+        },
+        {
+          "label": {
+            "zh": "NASA · 蓝色弹珠地表和云层",
+            "en": "NASA · Blue Marble surface and clouds"
+          },
+          "url": "https://visibleearth.nasa.gov/collection/1484/blue-marble"
+        },
+        {
+          "label": {
+            "zh": "NASA / NOAA · 2016 年的夜间灯光",
+            "en": "NASA / NOAA · Night lights in 2016"
+          },
+          "url": "https://commons.wikimedia.org/wiki/File:BlackMarble20161km.jpg"
         }
       ],
       "provenance": null

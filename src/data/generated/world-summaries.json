@@ -2,31 +2,31 @@
   {
     "id": "global-flight-network",
     "index": "01",
-    "poster": "/assets/posters/global-flights.webp",
+    "poster": "/assets/posters/global-flight-network.webp",
     "posterMobile": "/assets/posters/mobile/global-flight-network.webp",
     "posterDesktop": "/assets/posters/desktop/global-flight-network.webp",
-    "title": "全球航线网络中的枢纽城市",
-    "posterTitle": "全球航线由少数枢纽城市连接",
-    "posterHook": "从 2014 年历史快照筛出 216 座高连接机场，比较四种完全不同的枢纽结构。",
-    "question": "如果拿掉国名，世界会被哪些城市重新组织？",
-    "topicLabel": "流动网络",
+    "title": "一座机场，能去多远？",
+    "posterTitle": "一座机场，能去多远？",
+    "posterHook": "试着关闭一座中转机场，看看谁能绕路，谁会被困在起点。",
+    "question": "从恩施到纽约，如果拿掉武汉，还能全程坐飞机吗？",
+    "topicLabel": "全球航线",
     "translations": {
       "en": {
-        "title": "Hub cities in the global flight network",
-        "posterTitle": "A few hub cities connect the global flight network",
-        "posterHook": "Screening 216 high-connectivity airports from a 2014 historical snapshot, comparing four completely different hub structures.",
-        "question": "If country names were removed, which cities would the world be reorganized by?",
-        "topicLabel": "mobile network"
+        "title": "How far can one airport take you?",
+        "posterTitle": "How far can one airport take you?",
+        "posterHook": "Close a hub. Who can fly around it and who gets stranded at home?",
+        "question": "Could you fly from Enshi to New York without going through Wuhan?",
+        "topicLabel": "Flight networks"
       }
     },
     "primaryCategoryId": "global-data-theatre",
-    "renderer": "global-flight-flow",
+    "renderer": "global-flight-network",
     "runtime": "globe-3d",
-    "difficulty": "standard",
-    "duration": 600,
+    "difficulty": "intro",
+    "duration": 240,
     "evidence": "compiled",
-    "accent": "#56d4c3",
-    "posterPosition": "50% 50%"
+    "accent": "#ffcd89",
+    "posterPosition": "59% 48%"
   },
   {
     "id": "cow-anatomy",
