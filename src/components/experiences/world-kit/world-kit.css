@@ -128,7 +128,7 @@
 @container (max-height: 660px) and (min-width: 721px) {
   .wk { --wk-rail: 14px; }
   .wk .wk-modes button { height: 38px; }
-  .wk :is(.wk-steps-tab > button, .wk-next, .wk-steps-back) { height: 40px; }
+  .wk .wk-steps-tab > button, .wk .wk-next, .wk .wk-steps-back { height: 40px; }
   .wk-transport { bottom: calc(var(--wk-rail) + 62px); }
 }
 
