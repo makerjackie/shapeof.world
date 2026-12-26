@@ -47,7 +47,7 @@
 
 /* Controls stay out of the guide and the camera controls always expose a label. */
 .mv-stage:focus { outline: none; }
-.wk:has(.mv-stage) .wk-steps-tab[data-here]:has(.wk-steps-marks button:nth-child(6)) { min-width: 114px; }
+.wk:has(.mv-stage) .wk-steps-tabs:not([data-paged]) .wk-steps-tab[data-here]:has(.wk-steps-marks button:nth-child(6)) { flex-grow: 3; }
 .wk:has(.mv-stage) { --wk-behind: none; }
 .wk:has(.mv-stage) .mv-rate { font-weight: 620; font-size: 15px; }
 .wk:has(.mv-stage) .wk-tools .wk-action:has(.mv-rate[data-slow]) { color: var(--wk-accent); border-color: #9fdcff94; }
