@@ -30,6 +30,8 @@ export default {
   runtime: 'globe-3d', difficulty: 'intro', lane: 'flow', renderer: 'global-flight-network',
   duration: 240, evidence: 'compiled', accent: '#ffcd89', related: ['flight', 'earth-spin-orbit', 'trade-chokepoints'],
   audioPolicy: 'world-owned-with-site-mute',
+  // The current globe and transfer experiment replace the earlier Flowmap view.
+  provenance: { origin: 'ai-prototype', initialModel: 'gpt-6' },
   sources: [
     { label: 'OpenFlights · 历史航线和机场数据库', labelEn: 'OpenFlights · Airports and historical routes', url: 'https://openflights.org/data',
       note: 'ODbL 1.0 / DbCL 1.0。航线更新截至 2014 年 6 月。机场名和坐标来自较晚的目录。', noteEn: 'ODbL 1.0 / DbCL 1.0. Routes stopped updating in June 2014. Names and coordinates come from a later directory.' },
