@@ -2,8 +2,10 @@ import { useFrame, useLoader, useThree, type ThreeEvent } from '@react-three/fib
 import { useEffect, useMemo, useRef, type MutableRefObject, type ReactNode, type RefObject } from 'react'
 import * as T from 'three'
 import type { PieceId } from './content'
+import { upright } from './layout'
+import { gripFor, useDrag, type Adjust, type Turn } from './drag'
 import { makeFinish, makeStudio, toneOf } from './finish'
-import { Hairspring } from './hairspring'
+import { Hairspring, indexPins } from './hairspring'
 import { PackedLoader } from './load'
 import { Mainspring } from './mainspring'
 import { arborAngle, BALANCE, balanceAngle, ESCAPEMENT_TURN, forkAngle, handSeconds, smallSeconds, TAU, wheel, wheelAngle, WHEELS, type Settings, type WatchState } from './model'
@@ -12,7 +14,7 @@ import { Strap } from './strap'
 
 export const MODEL_URL = '/assets/watch-movement/v1/movement.bin'
 /** What the scene is showing. The UI writes it, every frame reads it. */
-export type View = { stage: Stage; open: number; loose: boolean; settings: Settings; picked: PieceId | null; hover: PieceId | null
+export type View = { stage: Stage; traveling: boolean; open: number; loose: boolean; settings: Settings; picked: PieceId | null; hover: PieceId | null
   /** The hands are being run forward: too fast for the small seconds to be read. */
   rush: boolean }
 type Part = { name: string; body: T.Object3D; home: T.Vector3; away: T.Vector3; fade: number; dim: number; glow: number; skins: T.Material[] }
@@ -37,14 +39,15 @@ function collect(root: T.Object3D): Parts {
   return parts
 }
 
-export function Watch({ state, view, parts: shared, watch, arm, onPick, onHover, onTurn, children }: {
+export function Watch({ state, view, parts: shared, watch, arm, onPick, onHover, onTurn, onAdjust, children }: {
   state: MutableRefObject<WatchState>; view: MutableRefObject<View>; parts: MutableRefObject<Parts>
   /** The group that turns with the watch, and the one that stays with the wrist. */
   watch: RefObject<T.Group | null>; arm: RefObject<T.Group | null>
   onPick: (piece: PieceId) => void; onHover: (piece: PieceId | null) => void
   /** The visitor is turning a hand, by this many seconds. */
-  onTurn: (seconds: number) => void; children?: ReactNode
+  onTurn: Turn; onAdjust: Adjust; children?: ReactNode
 }) {
+  const drag = useDrag(view.current.stage)
   const gltf = useLoader(PackedLoader, MODEL_URL)
   const { gl, scene, size } = useThree(), get = useThree(s => s.get)
   const dawn = useRef(0), worn = useRef(view.current.stage === 'worn' ? 0 : 1), power = useRef(POWER[view.current.stage]), pointer = useRef(0)
@@ -59,9 +62,11 @@ export function Watch({ state, view, parts: shared, watch, arm, onPick, onHover,
     const blue = makeFinish('spring'), steel = makeFinish('steelPolish'), hair = new Hairspring(blue), main = new Mainspring(steel)
     add('hairspring', hair.mesh, [BALANCE[0], BALANCE[1], 0], blue); add('mainspring', main.mesh, [wheel('barrel').x, wheel('barrel').y, 0], steel)
     // The hands are thin, so each gets a wider invisible handle to be caught by.
+    const grips: T.Mesh<T.PlaneGeometry, T.MeshBasicMaterial>[] = []
     for (const [name, long, z] of [['minuteHand', 14, -3.6], ['hourHand', 8.8, -3.1]] as const) {
-      const grip = new T.Mesh(new T.PlaneGeometry(3.6, long).translate(0, -long / 2, z), new T.MeshBasicMaterial({ side: T.DoubleSide })); grip.visible = false; grip.userData.grip = name
+      const grip = new T.Mesh(new T.PlaneGeometry(3.6, long).translate(0, -long / 2, z), new T.MeshBasicMaterial({ side: T.DoubleSide })); grip.visible = false; grip.userData = { grip: name, z }
       parts.get(name)?.body.add(grip)
+      grips.push(grip)
     }
     // A strap half is many meshes, one per material; each bends the same way.
     const straps = (['six', 'twelve'] as const).flatMap(half => {
@@ -69,7 +74,17 @@ export function Watch({ state, view, parts: shared, watch, arm, onPick, onHover,
     })
     const wrist = ['arm', 'sleeve'].map(name => parts.get(name)!).filter(Boolean)
     for (const p of wrist) { p.body.removeFromParent(); parts.delete(p.name) }
-    return { root, parts, hair, main, straps, wrist }
+    // In the winding lesson the ratchet is raised to expose the spring.
+    // Extend its square drive by exactly the separation of those two pieces.
+    const arbor = parts.get('arbor')!
+    const drive = new T.Mesh(new T.BoxGeometry(.55, .55, 1), arbor.skins[0])
+    drive.castShadow = true; drive.receiveShadow = true; drive.visible = false
+    arbor.body.add(drive)
+    const regulator = parts.get('regulator')!, spring = parts.get('hairspring')!
+    const stud = makeFinish('brassPolish')
+    spring.skins.push(stud)
+    const pins = indexPins(regulator.body, regulator.skins[0], spring.body, stud)
+    return { root, parts, hair, main, straps, wrist, drive, pins, grips }
   }, [gltf])
 
   useEffect(() => { shared.current = kit.parts }, [kit, shared])
@@ -83,7 +98,8 @@ export function Watch({ state, view, parts: shared, watch, arm, onPick, onHover,
     return () => { scene.environment = null; target.dispose() }
   }, [gl, scene])
   useEffect(() => () => {
-    kit.hair.dispose(); kit.main.dispose(); kit.straps.forEach(s => s.dispose())
+    for (const grip of kit.grips) { grip.geometry.dispose(); grip.material.dispose() }
+    kit.pins.dispose(); kit.drive.geometry.dispose(); kit.hair.dispose(); kit.main.dispose(); kit.straps.forEach(s => s.dispose())
     for (const p of [...kit.parts.values(), ...kit.wrist]) p.skins.forEach(m => m.dispose())
   }, [kit])
 
@@ -97,7 +113,7 @@ export function Watch({ state, view, parts: shared, watch, arm, onPick, onHover,
     for (const w of WHEELS) turn(w.id, wheelAngle(w, s, settings))
     turn('fork', ESCAPEMENT_TURN + forkAngle(s, settings))
     const swing = balanceAngle(s, settings); turn('balance', swing); turn('collet', swing); kit.hair.set(swing)
-    // The pointer moves the way the spring shortens: towards the stud for a faster watch.
+    // Moving the pins away from the fixed stud shortens the working coil.
     pointer.current = damp(pointer.current, (settings.length - 1) * 1.15, 8, dt); turn('regulator', pointer.current)
     const arbor = arborAngle(s, settings), barrel = wheelAngle(wheel('barrel'), s, settings)
     turn('arbor', arbor); turn('ratchet', arbor); turn('crownWheel', -arbor * 80 / 62); turn('mainspring', barrel); turn('barrelLid', barrel); kit.main.set(s.reserve)
@@ -107,11 +123,27 @@ export function Watch({ state, view, parts: shared, watch, arm, onPick, onHover,
 
     const quick = stage === 'apart' ? 11 : stage === 'part' ? 6 : 3.6, family = stage === 'apart' ? hover : null
     for (const p of kit.parts.values()) {
-      const to = placeOf(stage, p.name, open, loose, size.width / size.height < .9 || size.width <= 720 ? TALL_REACH : 1, picked), mine = pieceOf(p.name) === family
+      const to = placeOf(stage, p.name, open, loose, upright(size) ? TALL_REACH : 1, picked), mine = pieceOf(p.name) === family
       p.away.set(damp(p.away.x, to.x, quick, dt), damp(p.away.y, to.y, quick, dt), damp(p.away.z, to.z, quick, dt)); p.body.position.copy(p.home).add(p.away)
       const fade = rush && p.name === 'secondHand' ? .7 : to.fade; p.fade = damp(p.fade, fade, fade > p.fade ? 5.5 : 4, dt); p.dim = damp(p.dim, family && !mine ? .3 : to.dim, 5, dt); p.glow = damp(p.glow, family && mine ? .55 : to.glow * .5, 5, dt)
       show(p)
     }
+    kit.pins.lift(stage === 'balance' ? T.MathUtils.clamp(kit.parts.get('regulator')!.away.z, 0, 1.2) : 0)
+    const lift = kit.parts.get('ratchet')!.away.z - kit.parts.get('arbor')!.away.z
+    kit.drive.visible = stage === 'spring' && lift > .01
+    if (kit.drive.visible) {
+      kit.drive.scale.z = lift
+      kit.drive.position.z = 3.18 + lift / 2
+    }
+    const click = kit.parts.get('click')!
+    // One rise and release at the tip of the click for each ratchet tooth.
+    const tooth = T.MathUtils.euclideanModulo((128 / 360 - arbor / TAU) * 80 + .5, 1)
+    const rise = .058 * Math.max(0, 1 - Math.abs(tooth - .5) * 3.6)
+    const x = wheel('barrel').x + 5.35 * Math.cos(150 / 360 * TAU)
+    const y = wheel('barrel').y + 5.35 * Math.sin(150 / 360 * TAU)
+    click.body.rotation.z = rise
+    click.body.position.x += x * (1 - Math.cos(rise)) + y * Math.sin(rise)
+    click.body.position.y += y * (1 - Math.cos(rise)) - x * Math.sin(rise)
     worn.current = damp(worn.current, stage === 'worn' ? 0 : 1, 2.6, dt)
     for (const strap of kit.straps) strap.bend(worn.current < .003 ? 0 : worn.current > .997 ? 1 : worn.current)
     for (const p of kit.wrist) { p.fade = damp(p.fade, stage === 'worn' ? 0 : 1, stage === 'worn' ? 2.2 : 4.5, dt); p.body.position.z = p.home.z + worn.current * 46; show(p) }
@@ -133,7 +165,7 @@ export function Watch({ state, view, parts: shared, watch, arm, onPick, onHover,
   const point = (piece: PieceId | null) => { if (hovering.current !== piece) { hovering.current = piece; onHover(piece) } }
   const move = (e: ThreeEvent<PointerEvent>) => {
     const { stage } = view.current, grip = (stage === 'hours' || stage === 'hands') && e.intersections.some(h => h.object.userData.grip)
-    gl.domElement.style.cursor = grip ? 'grab' : ''
+    gl.domElement.style.cursor = grip || gripFor(stage, under(e)) ? 'grab' : ''
     if (stage !== 'apart' || e.pointerType !== 'mouse' || e.buttons) return point(null)
     const piece = under(e) ?? null; if (piece) gl.domElement.style.cursor = 'pointer'
     point(piece)
@@ -141,28 +173,36 @@ export function Watch({ state, view, parts: shared, watch, arm, onPick, onHover,
   const leave = () => { gl.domElement.style.cursor = ''; point(null) }
   const grab = (e: ThreeEvent<PointerEvent>) => {
     const { stage } = view.current, grip = e.intersections.find(h => h.object.userData.grip)?.object
-    if ((stage !== 'hours' && stage !== 'hands') || !grip || !watch.current) return
-    const orbit = get().controls as unknown as { enabled: boolean } | null, ray = new T.Raycaster(), at = new T.Vector3(), plane = new T.Plane(), hour = grip.userData.grip === 'hourHand', frame = watch.current
+    if (!e.nativeEvent.isPrimary || e.button !== 0) return
+    const which = gripFor(stage, under(e))
+    if (!which && ((stage !== 'hours' && stage !== 'hands') || !grip)) return
+    if (!watch.current) return
+    const orbit = get().controls as unknown as { enabled: boolean } | null
+    e.stopPropagation()
+    if (orbit) orbit.enabled = false
+    const release = () => { if (orbit) orbit.enabled = true; gl.domElement.style.cursor = '' }
+    if (which) return drag.adjust(e.nativeEvent, which, onAdjust, release)
+    if (!grip) return release()
+    const ray = new T.Raycaster(), at = new T.Vector3(), plane = new T.Plane(), hour = grip.userData.grip === 'hourHand', frame = watch.current
     const angle = (x: number, y: number) => {
       const box = gl.domElement.getBoundingClientRect()
       ray.setFromCamera(new T.Vector2((x - box.left) / box.width * 2 - 1, 1 - (y - box.top) / box.height * 2), get().camera)
-      plane.set(new T.Vector3(0, 0, 1), 3.4).applyMatrix4(frame.matrixWorld)
+      // Read the angle on the grabbed hand's own plane. The hour and
+      // minute hands sit at different depths, especially in the open view.
+      plane.set(new T.Vector3(0, 0, 1), -grip.userData.z).applyMatrix4(grip.matrixWorld)
       return ray.ray.intersectPlane(plane, at) ? (frame.worldToLocal(at), Math.atan2(at.x, -at.y)) : null
     }
-    let last = angle(e.nativeEvent.clientX, e.nativeEvent.clientY); const id = e.pointerId
-    e.stopPropagation(); if (orbit) orbit.enabled = false
-    const drag = (m: PointerEvent) => {
-      if (m.pointerId !== id) return
+    let last = angle(e.nativeEvent.clientX, e.nativeEvent.clientY)
+    drag.start(e.nativeEvent, m => {
       const now = angle(m.clientX, m.clientY); gl.domElement.style.cursor = 'grabbing'
-      if (now !== null && last !== null) onTurn(Math.atan2(Math.sin(now - last), Math.cos(now - last)) / TAU * 3600 * (hour ? 12 : 1))
+      if (now !== null && last !== null) onTurn(Math.atan2(Math.sin(now - last), Math.cos(now - last)) / TAU * 3600 * (hour ? 12 : 1), true)
       last = now
-    }
-    const end = (m: PointerEvent) => {
-      if (m.pointerId !== id) return
-      if (orbit) orbit.enabled = true
-      gl.domElement.style.cursor = ''; window.removeEventListener('pointermove', drag); window.removeEventListener('pointerup', end); window.removeEventListener('pointercancel', end)
-    }
-    window.addEventListener('pointermove', drag); window.addEventListener('pointerup', end); window.addEventListener('pointercancel', end)
+    }, () => {
+      release()
+      // A new explanation can change the projection on a small phone.
+      // Leave the dial under the finger until it has lifted.
+      if (drag.moved.current && view.current.stage === stage) onTurn(0)
+    })
   }
   return <group ref={watch}><primitive object={kit.root} onClick={pick} onPointerMove={move} onPointerOut={leave} onPointerDown={grab} />{children}</group>
 }

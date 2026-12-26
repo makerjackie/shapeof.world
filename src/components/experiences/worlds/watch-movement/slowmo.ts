@@ -84,6 +84,10 @@ export function stepAt(state: WatchState): Step {
 /** Jump to a step of the current beat; `until` is the screen time it runs before holding still. */
 export function cue(state: WatchState, step: Step): { state: WatchState; until: number } {
   const { beat, side } = place(state), f = film(side)
-  const from = f.steps[step] - (step === 'push' ? .3 : 0), to = step === 'push' ? f.steps.kick : step === 'kick' ? f.steps.lock : f.steps.lock + 2
+  // Hold before the impulse. The click belongs to the following close-up
+  // and must fall inside it, even on a 20 Hz screen.
+  const kick = f.steps.kick - .16
+  const from = step === 'kick' ? kick : f.steps[step] - (step === 'push' ? .3 : 0)
+  const to = step === 'push' ? kick : step === 'kick' ? f.steps.lock : f.steps.lock + 2
   return { state: seek(state, ((beat % 2) + from / f.length) / 2), until: to - from }
 }

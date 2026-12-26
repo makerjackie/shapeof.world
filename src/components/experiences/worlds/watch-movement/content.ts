@@ -61,7 +61,7 @@ export const MARKS: Partial<Record<Stage, Mark[]>> = {
   balance: [
     { piece: 'balance', part: 'balance', at: [7.5, -6.6, 3], always: true },
     { piece: 'hairspring', part: 'hairspring', at: [3, -5.8, 3.4], always: true },
-    { piece: 'regulator', part: 'regulator', at: [2.9, -11, 4.7], always: true },
+    { piece: 'regulator', part: 'regulator', at: [-.563, 2.896, 4.7], turns: true, always: true },
   ],
   seconds: [
     { piece: 'hands', part: 'secondHand', at: [0, -5.1, -2.8], name: '秒针', label: '1 分钟一圈', always: true, turns: true },
@@ -109,8 +109,8 @@ export const STEPS = ['spring', 'train', 'gate', 'push', 'kick', 'lock', 'balanc
 export type StepId = (typeof STEPS)[number]
 export const TOUR: Record<StepId, { chapter: Chapter; title: string; text: string; act?: string; after?: { title: string; text: string } }> = {
   spring: {
-    chapter: 'spring', title: '力气从这里来', text: '表里没有电池，只有一条卷着的薄钢片，叫发条。拧表冠，就是把它越卷越紧。', act: '拧一拧表冠',
-    after: { title: '它一直想弹开', text: '松开手，发条就慢慢弹开，推着外面的盒子转。拧满 20 圈，够走 40 小时。' },
+    chapter: 'spring', title: '力气从这里来', text: '发条是一条卷起来的薄钢片。按住右边的表冠向上搓，看发条卷紧，还能走几小时？', act: '拧一拧表冠',
+    after: { title: '它一直想弹开', text: '松手时，小钩子会卡住上弦轮。再向上搓几下表冠，拧满 20 圈能走 40 小时。' },
   },
   train: {
     chapter: 'train', title: '齿轮把力气往后传', text: '发条盒推着一串齿轮转，越往后越快。头一个 8 小时才转一圈，最后一个不到 4 秒。', act: '拿掉刹车试试',
@@ -122,7 +122,7 @@ export const TOUR: Record<StepId, { chapter: Chapter; title: string; text: strin
   lock: { chapter: 'escape', title: '啪，又锁住了', text: '轮子刚转半个齿，另一块红宝石就接住了下一枚齿。这一撞，就是一声“滴”。一秒钟 8 次。' },
   balance: {
     chapter: 'balance', title: '打拍子的是摆轮', text: '摆轮连着一圈细弹簧，叫游丝。它停着，门就不开，整块表都停着。', act: '拨它一下',
-    after: { title: '一来一回，四分之一秒', text: '荡得大一点小一点，用的时间都几乎一样，表就靠它数时间。拖动滑块，换个快慢试试。' },
+    after: { title: '摆轮一来一回', text: '游丝能弹动的部分越短，摆轮来回就越快。左右拖动快慢针或滑块，听滴答声怎么变。' },
   },
   seconds: {
     chapter: 'hands', title: '秒针：把滴答攒起来', text: '小叉子每响 8 下，正好一秒。齿轮把这些小步一下下攒起来，带着小小的秒针走。', act: '快进一分钟',

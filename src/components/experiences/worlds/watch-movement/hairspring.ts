@@ -1,9 +1,31 @@
 import * as T from 'three'
 import { LINE } from './model'
 
-const TURNS = 11.5, INNER = .52, OUTER = 2.95, HALF = .017, LOW = 3.24, HIGH = 3.38, STEPS = 1100
+const TAIL = .42, TURNS = 11.5 + TAIL / (2 * Math.PI), INNER = .52, OUTER = 2.95, HALF = .017, LOW = 3.24, HIGH = 3.38, STEPS = 1100
 /** The outer end is pinned to the stud on the balance cock. */
-const STUD = (LINE + 118) * Math.PI / 180
+export const INDEX = (LINE + 118) * Math.PI / 180
+const STUD = INDEX + TAIL
+
+/** Two curb pins straddle the outer coil. The arm lifts in the close-up,
+ * the lower ends of the pins still have to reach the live spring. */
+export function indexPins(arm: T.Object3D, steel: T.Material, hairspring: T.Object3D, collet: T.Material) {
+  const pin = new T.CylinderGeometry(.042, .042, 1, 14).rotateX(Math.PI / 2)
+  const pins = [2.84, 3.035].map(r => {
+    const mesh = new T.Mesh(pin, steel)
+    mesh.position.set(r * Math.cos(INDEX), r * Math.sin(INDEX), 0)
+    arm.add(mesh)
+    return mesh
+  })
+  const stud = new T.Mesh(new T.CylinderGeometry(.11, .085, .48, 20).rotateX(Math.PI / 2), collet)
+  stud.position.set(OUTER * Math.cos(STUD), OUTER * Math.sin(STUD), 3.43)
+  hairspring.add(stud)
+  return {
+    lift: (z: number) => {
+      for (const p of pins) { p.scale.z = 1.34 + z; p.position.z = 4.54 - p.scale.z * .5 }
+    },
+    dispose: () => { pin.dispose(); stud.geometry.dispose() },
+  }
+}
 
 /** A flat spiral with real edges. The inner end follows the balance staff, the outer end stays put. */
 export class Hairspring {
