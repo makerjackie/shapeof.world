@@ -1179,14 +1179,14 @@
     "posterDesktop": "/assets/posters/desktop/black-hole-flyby.webp",
     "title": "看清一个黑洞",
     "posterTitle": "看清一个黑洞",
-    "posterHook": "头顶那道光，其实是一张平盘。让光走直线，看它当场倒下。",
+    "posterHook": "黑洞头顶的光，从盘的远端绕来。让光走直线，看弧光落回盘里。",
     "question": "黑洞头顶那道光是什么？",
     "topicLabel": "引力",
     "translations": {
       "en": {
         "title": "A black hole, in focus",
         "posterTitle": "A black hole, in focus",
-        "posterHook": "The light standing over it is really a flat disc. Make light go straight and watch it fall.",
+        "posterHook": "The arch of light comes from the far side of a flat disc. Straighten the rays and watch it settle back into the disc.",
         "question": "What is the light standing over a black hole?",
         "topicLabel": "Gravity"
       }

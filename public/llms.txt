@@ -7,7 +7,7 @@ Chinese pages add /zh before the path, for example /zh/aurora. Pages may be quot
 ## Worlds
 
 - [Under the northern lights / 站在极光下面](https://shapeof.world/aurora): A winter night on a Norwegian fjord, green light moving overhead. Rise up and see how high it is.
-- [A black hole, in focus / 看清一个黑洞](https://shapeof.world/black-hole-flyby): The light standing over it is really a flat disc. Make light go straight and watch it fall.
+- [A black hole, in focus / 看清一个黑洞](https://shapeof.world/black-hole-flyby): The arch of light comes from the far side of a flat disc. Straighten the rays and watch it settle back into the disc.
 - [Three local rules produce flocking behavior / 三条局部规则形成鸟群运动](https://shapeof.world/boids-flocking): Each bird does just three things: avoid collisions, follow the flow, and stay with the group. The whole flock turns together.
 - [Can you write just by thinking? / 光靠想，能写字吗？](https://shapeof.world/brain-writing): His hand cannot move. The letters came straight from his brain.
 - [Butterfly Effect: The Beauty of Attractors / 蝴蝶效应：吸引子的美妙](https://shapeof.world/butterfly-effect): A gold and a cyan light follow the very same equations, starting only 0.000001 apart—watch them tear into two futures on glowing butterfly wings.
