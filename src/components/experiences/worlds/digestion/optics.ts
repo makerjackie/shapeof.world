@@ -81,7 +81,9 @@ export function optics(renderer: T.WebGLRenderer) {
       uniform vec2 size;
       uniform float scale, radius;
       vec3 view(vec2 uv) {
-        float depth = texture2D(depthTex,uv).r;
+        // These targets have only level zero. Fetch it explicitly so that
+        // lanes exiting early never affect a neighbour's implicit gradient.
+        float depth = textureLod(depthTex,uv,0.).r;
         vec4 p = inverseProjection * vec4(uv*2.-1.,depth*2.-1.,1.);
         return p.xyz/p.w;
       }
@@ -133,7 +135,8 @@ export function optics(renderer: T.WebGLRenderer) {
       vec2 ray = vec2(.0,1.);
       mat2 spin = mat2(.809017,.587785,-.587785,.809017);
       for (int i=0; i<10; i++) {
-        sum += texture2D(picture, p + pixel * ray * rad * (.5+.5*mod(float(i),2.))).rgb;
+        // In-focus pixels exit before this loop. No mip derivatives here.
+        sum += textureLod(picture, p + pixel * ray * rad * (.5+.5*mod(float(i),2.)), 0.).rgb;
         ray = spin*ray;
       }
       return sum / 11.45;
