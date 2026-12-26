@@ -18,13 +18,14 @@ In a cylinder view, scrubbing the crank stops at the chosen angle. The four stro
 | Crank and four strokes | `CadEngine.tsx`, `Combustion*.tsx`, `combustion-*.ts`, `model.ts` |
 | Gearbox and final drive | `driveline.ts`, `transmission-model.ts`, `transmission-geometry.ts`, `Transmission.tsx`, `Clutch.tsx` |
 | Motion on the road | `steering-model.ts`, `brake-model.ts`, `suspension-model.ts`, `rolling-model.ts`, `AckermannPlan.tsx`, `BrakeSection.tsx`, `RoadLab.tsx`, `SpringTrace.tsx` |
-| Sound | `motor-audio.ts` handles site mute, visibility and scheduling. `motor-audio-voice.ts` converts mechanical events into stereo samples. `motor-audio-buffer.ts` bridges short frame delays. |
+| Sound | `motor-audio.ts` handles site mute, visibility and scheduling. `motor-audio-voice.ts` converts mechanical events into stereo samples. `motor-audio-buffer.ts` bridges short frame delays. A long interruption fades to low air noise and discards expired impact tails before playback recovers. |
 | Inspection | `teardown-registry.ts`, `subassemblies.ts`, `part-notes.ts`, `part-hit.ts`, `mesh-parts.ts`, `TeardownPart.tsx` |
 | Configuration and restoration | `vehicle-spec.ts`, `asset-config.ts`, `share-pose.ts` |
 
 ## Rendering
 
 - No transmissive materials. In Three r183 any `transmission > 0` material makes every frame re-render all opaque objects into a multisampled half-float target (twice for double-sided glass, again inside the reflection pass). CarConcept glazing is replaced in `stageGlass` by tinted transparent glass with environment reflections; glass casts no shadow.
+- The bonnet and crank retain their local clipping planes between shots. The studio keeps one short-range point light, driven by the active charge in the single-bore view. The engine bay prepares the actual section materials in advance, with the hidden bore excluded from animation, picking and drawing. This keeps a change in the light or clip count from relinking the material set during the dive.
 - The key light's shadow map is updated on demand (`gl.shadowMap.autoUpdate = false`): on view/assembly changes, up to 24 Hz while a selected mechanism runs, about 5 Hz in the exploded overview and 12 Hz during idle rotation.
 - Floor reflection refreshes on camera, view or assembly changes (≤ 30 Hz) and at 8 Hz while only the idle turntable turns; running mechanisms never refresh it. The contact shadow is captured once per view and rotated with the turntable; it re-renders only for steering and suspension, where wheels move.
 - As a control or shot takes over, the turntable settles to rest (exponential damping alone never reaches zero and kept both caches refreshing forever).

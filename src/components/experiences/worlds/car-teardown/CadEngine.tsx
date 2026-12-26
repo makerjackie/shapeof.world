@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
-import { useFrame } from './animation'
+import { AnimationScope, useFrame } from './animation'
+import { guardHiddenGroup } from './visibility'
+import { primeMaterials } from './prime-materials'
 import * as T from 'three'
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js'
 import { cloneAsset, disposeAssetMaterials } from './ConceptCar'
@@ -193,6 +195,7 @@ function inSection(node: T.Object3D, single: boolean) {
 
 export function CadEngine({
 	asset,
+	flash,
 	angleRef,
 	unwrappedAngleRef,
 	pausedRef,
@@ -203,6 +206,7 @@ export function CadEngine({
 	inspection,
 }: {
 	asset: GLTF
+	flash: T.PointLight
 	angleRef: RefObject<number>
 	unwrappedAngleRef?: RefObject<number>
 	pausedRef?: RefObject<boolean>
@@ -214,9 +218,10 @@ export function CadEngine({
 }) {
 	const section = mode === 'section'
 	const single = section && cutaway === 'single'
+	const oneBore = single || mode === 'bay'
 	const travel = mode === 'assembly' ? explode : 0
 	const offsets = useMemo(() => displayLanes(travel), [travel])
-	const { scene, disposeDetails } = useMemo(() => {
+	const { scene, disposeDetails, planes } = useMemo(() => {
 		const clone = cloneAsset(asset.scene, true)
 		// Every CAD node belongs to one inspectable engine group (engine-parts.ts).
 		for (const node of clone.children) {
@@ -225,7 +230,17 @@ export function CadEngine({
 			finishCadPart(node)
 		}
 		const disposeDetails = addMachinedHardware(clone)
-		return { scene: clone, disposeDetails }
+		// The bay and inspection views share this crank. Only the position
+		// of its two cut planes changes when the camera enters cylinder one.
+		const planes = [new T.Plane(new T.Vector3(-1, 0, 0), 20), new T.Plane(new T.Vector3(1, 0, 0), 20)]
+		clone.traverse((o) => {
+			if (!(o instanceof T.Mesh) || o.parent?.userData.teardownId !== 'crankshaft') return
+			for (const material of Array.isArray(o.material) ? o.material : [o.material]) {
+				material.clippingPlanes = planes
+				material.clipShadows = true
+			}
+		})
+		return { scene: clone, disposeDetails, planes }
 	}, [asset])
 	const frame = useRef<T.Group>(null)
 	const [root, setRoot] = useState<T.Group | null>(null)
@@ -233,7 +248,15 @@ export function CadEngine({
 		frame.current = group
 		setRoot(group)
 	}, [])
-	const planes = useMemo(() => [new T.Plane(new T.Vector3(-1, 0, 0), firstX + 0.01), new T.Plane(new T.Vector3(1, 0, 0), -0.096)], [])
+	// Prime the real casting, gas and spark programs during the bay shot.
+	// Wait for the first pose and the studio passes, then prepare the
+	// section before the main draw (1) can synchronize on each material.
+	const prepared = useRef(false)
+	useFrame(({ gl, camera, scene: stage }) => {
+		if (mode !== 'bay' || prepared.current || !frame.current) return
+		prepared.current = true
+		primeMaterials(gl, camera, stage, frame.current)
+	}, 0.9)
 	useEffect(
 		() => () => {
 			disposeDetails()
@@ -241,19 +264,6 @@ export function CadEngine({
 		},
 		[scene, disposeDetails],
 	)
-	useEffect(() => {
-		scene.traverse((o) => {
-			if (o instanceof T.Mesh)
-				for (const material of Array.isArray(o.material) ? o.material : [o.material]) {
-					const m = material as T.MeshStandardMaterial
-					const parent = o.parent?.userData
-					m.clippingPlanes = single && parent?.teardownId === 'crankshaft' ? planes : null
-					m.clipShadows = true
-					m.needsUpdate = true
-				}
-		})
-	}, [single, scene, planes])
-	// After the section effect above, so highlight copies inherit the current clipping planes.
 	const handlers = useMeshPartInspection(root, inspection ?? { active: false, hovered: null, selected: null }, mode + cutaway)
 	useFrame(() => {
 		if (single && frame.current) {
@@ -265,6 +275,8 @@ export function CadEngine({
 				new T.Vector3(1, 0, 0).transformDirection(frame.current.matrixWorld),
 				frame.current.localToWorld(new T.Vector3(0.096, 0, 0)),
 			)
+		} else {
+			planes[0].constant = planes[1].constant = 20
 		}
 		const states = cylinders.map((c) => cylinderState(angleRef.current, c, rpm))
 		for (const node of scene.children) {
@@ -327,17 +339,29 @@ export function CadEngine({
 				</>
 			)}
 			{single && <CrankPinFace angleRef={angleRef} />}
-			{section && (
-				<group position-x={single ? firstX : 0} rotation-y={single ? Math.PI / 2 : 0}>
-					<CombustionCasting single={single} />
-					{cylinders
-						.filter((c) => !single || c === 1)
-						.map((c) => (
-							<group key={c} position-x={single ? 0 : cylinderX(c) - ENGINE_CENTER_X}>
-								<Combustion {...{ angleRef, unwrappedAngleRef, pausedRef, rpm, single }} cylinder={c} />
-							</group>
-						))}
-				</group>
+			{mode !== 'assembly' && (
+				<AnimationScope.Provider value={section}>
+					<group
+						visible={section}
+						onUpdate={guardHiddenGroup}
+						position-x={oneBore ? firstX : 0}
+						rotation-y={oneBore ? Math.PI / 2 : 0}
+					>
+						<CombustionCasting single={oneBore} />
+						{cylinders
+							.filter((c) => !oneBore || c === 1)
+							.map((c) => (
+								<group key={c} position-x={oneBore ? 0 : cylinderX(c) - ENGINE_CENTER_X}>
+									<Combustion
+										{...{ angleRef, unwrappedAngleRef, pausedRef, rpm }}
+										single={oneBore}
+										flash={single ? flash : undefined}
+										cylinder={c}
+									/>
+								</group>
+							))}
+					</group>
+				</AnimationScope.Provider>
 			)}
 		</group>
 	)

@@ -126,10 +126,16 @@ export function measureUnit(unit: Unit, root: T.Object3D, center: T.Vector3, sel
 export function useMeshPartInspection(root: T.Object3D | null, inspection: PartInspection, revision = '') {
 	const { camera, size } = useThree()
 	const indexRef = useRef(new Map<string, Entry>())
-	useEffect(() => {
-		indexRef.current = indexParts(root)
-	}, [root, revision])
 	const { active, hovered, selected, anchorsRef } = inspection
+	useEffect(() => {
+		// The guided camera does not use the hundreds of pick bounds.
+		if (!active) return
+		const entries = (indexRef.current = indexParts(root))
+		return () => {
+			if (anchorsRef) for (const id of entries.keys()) if (anchorsRef.current[id]) anchorsRef.current[id].visible = false
+			entries.clear()
+		}
+	}, [active, root, revision, anchorsRef])
 	useEffect(() => {
 		if (!active || (!hovered && !selected)) return
 		const index = indexRef.current
@@ -148,10 +154,6 @@ export function useMeshPartInspection(root: T.Object3D | null, inspection: PartI
 		}
 		return () => restores.forEach((restore) => restore())
 	}, [root, revision, active, hovered, selected])
-	useEffect(() => {
-		if (active || !anchorsRef) return
-		for (const id of indexRef.current.keys()) if (anchorsRef.current[id]) anchorsRef.current[id].visible = false
-	}, [active, revision, anchorsRef])
 	const next = useRef(0)
 	const point = useMemo(() => new T.Vector3(), []),
 		sum = useMemo(() => new T.Vector3(), [])

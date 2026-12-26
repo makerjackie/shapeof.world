@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { getSiteBgmController } from '~/lib/site-bgm'
 import { isWorldAudioMuted, isWorldPaused, subscribeWorldPlayback } from '~/lib/world-playback'
 import { caliperTravel } from './brake-model'
-import { DECAY, HOLD, MotorBuffer, motorWindow, RELEASE } from './motor-audio-buffer'
+import { createMotorAir, DECAY, HOLD, MOTOR_LEVEL, MotorBuffer, motorWindow, RELEASE } from './motor-audio-buffer'
 import { MOTOR_RATE, MotorVoice, meshPulsePhase, type MotorFrame } from './motor-audio-voice'
 import type { SceneProps } from './Scene'
 import { VEHICLE_SPEC as S } from './vehicle-spec'
@@ -111,6 +111,7 @@ type Packet = { node: AudioBufferSourceNode; fade: GainNode; end: number }
 class MotorAudio {
 	private context?: AudioContext
 	private level?: GainNode
+	private air?: ReturnType<typeof createMotorAir>
 	private voice?: MotorVoice
 	private cursor = 0
 	private remainder = 0
@@ -146,6 +147,7 @@ class MotorAudio {
 				this.level = c.createGain()
 				this.level.gain.value = 0
 				this.level.connect(c.destination)
+				this.air = createMotorAir(c, this.level)
 			}
 			// Always forward explicit resumes, even while a suspend is in flight.
 			if (this.sleeping || this.context.state !== 'running') {
@@ -166,7 +168,9 @@ class MotorAudio {
 		const immediate = document.hidden || isWorldPaused() || c.state !== 'running'
 		if (immediate) gain.setValueAtTime(0, now)
 		else gain.setTargetAtTime(0, now, 0.002)
-		for (const { node } of this.active) node.stop(immediate ? now : now + 0.014)
+		const stop = immediate ? now : now + 0.014
+		this.air?.stop(stop)
+		for (const { node } of this.active) node.stop(stop)
 		this.active.clear()
 		this.cursor = this.remainder = this.overlap = 0
 		this.previous = undefined
@@ -208,7 +212,7 @@ class MotorAudio {
 		this.inPage = this.focused = true
 		this.level?.disconnect()
 		void this.context?.close().catch(() => {})
-		this.context = this.level = undefined
+		this.context = this.level = this.air = undefined
 	}
 
 	frame(p: Source, dt: number, distance?: number) {
@@ -229,7 +233,10 @@ class MotorAudio {
 		if (!this.voice || !this.history) {
 			this.voice = new MotorVoice()
 			this.history = new MotorBuffer()
-			this.level!.gain.setTargetAtTime(1, now, 0.003)
+			this.level!.gain.setTargetAtTime(MOTOR_LEVEL, now, 0.003)
+		} else if (start >= this.cursor + RELEASE) {
+			this.voice = this.voice.afterGap()
+			this.history = new MotorBuffer()
 		}
 
 		const f = motorFrame(p, distance)
@@ -242,6 +249,7 @@ class MotorAudio {
 		const at = start - prefix / MOTOR_RATE
 		const cross = prefix ? prefix / MOTOR_RATE : Math.min(0.007, count / (2 * MOTOR_RATE))
 		const end = (this.cursor = start + count / MOTOR_RATE)
+		this.air!.cue(at, end, this.voice.ambient)
 
 		// Audio-thread envelopes cover GPU stalls without replaying missed wall
 		// time. On a normal frame both packets contain the same 3 ms of PCM.

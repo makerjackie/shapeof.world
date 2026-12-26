@@ -215,6 +215,20 @@ export class MotorVoice {
 		return this.gain * (0.002 + 0.28 * this.intake + 0.15 * this.motion + 0.11 * this.brake + 0.19 * this.rolling)
 	}
 
+	/** Discard expired resonances and delayed impacts while retaining the
+	 * mechanism edge detectors, firing phase and continuous air levels. */
+	afterGap() {
+		const fresh = new MotorVoice()
+		fresh.clock = this.clock
+		fresh.previous = this.previous
+		fresh.seed = this.seed
+		fresh.gain = this.gain
+		fresh.intake = this.intake
+		fresh.brake = this.brake
+		fresh.rolling = this.rolling
+		return fresh
+	}
+
 	render(f: MotorFrame, dt: number, left: Float32Array, right: Float32Array) {
 		const p = this.previous ?? f
 		this.previous = f

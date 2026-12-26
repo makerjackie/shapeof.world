@@ -80,6 +80,9 @@ function Contents(current: SceneProps) {
 	const { view: p, phase, rebase, pulling, seating } = useContinuity(current)
 	const { gl, scene, size, camera } = useThree()
 	const motor = useMotorAudio()
+	// A point-light count change invalidates every physically lit material.
+	// Keep the flash in the studio rig, dark except in the firing chamber.
+	const [flash] = useState(() => new T.PointLight(0xffffff, 0, 0.135))
 	const incomingWheel = useRef({ shot: -1, angle: 0 })
 	const [car, setCar] = useState<GLTF | null>(null),
 		[engine, setEngine] = useState<GLTF | null>(null)
@@ -172,6 +175,7 @@ function Contents(current: SceneProps) {
 			})
 	}, [needDetails, detailRequested, gl])
 	useFrame(({ camera, clock }, delta) => {
+		flash.intensity = 0
 		// The R3F root can commit one frame after the controls. Never
 		// advance a newly cued angle with the outgoing shot's speed.
 		if (p.shot !== p.requestedShot.current) return
@@ -365,6 +369,7 @@ function Contents(current: SceneProps) {
 	return (
 		<CarAssetContext.Provider value={car}>
 			<color attach="background" args={[STAGE.background]} />
+			<primitive object={flash} />
 			<hemisphereLight args={['#d6e0ea', '#07090b', 0.55]} />
 			<directionalLight
 				position={[2, 7, 4]}
@@ -431,6 +436,7 @@ function Contents(current: SceneProps) {
 									<Suspense fallback={null}>
 										<CadEngine
 											asset={engine}
+											flash={flash}
 											angleRef={p.angleRef}
 											rpm={p.rpm}
 											mode={p.place === 'shaft' ? 'section' : p.selected ? p.engineView : 'assembly'}

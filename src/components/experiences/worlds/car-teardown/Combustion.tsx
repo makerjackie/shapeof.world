@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, type RefObject } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from 'react'
 import * as T from 'three'
 import { isWorldPaused } from '~/lib/world-playback'
 import { useFrame } from './animation'
@@ -265,11 +265,12 @@ type ChamberProps = {
 	rpm: number
 	cylinder: CylinderNumber
 	single: boolean
+	flash?: T.PointLight
 }
 
 /** Local +Z faces out of the half bore. The casting and the gas rotate
  * together between the single-cylinder and four-cylinder inspection cuts. */
-export function Combustion({ angleRef, unwrappedAngleRef, pausedRef, rpm, cylinder, single }: ChamberProps) {
+export function Combustion({ angleRef, unwrappedAngleRef, pausedRef, rpm, cylinder, single, flash }: ChamberProps) {
 	const map = useMemo(turbulence, [])
 	const uniforms = useMemo(
 		() => ({
@@ -281,11 +282,14 @@ export function Combustion({ angleRef, unwrappedAngleRef, pausedRef, rpm, cylind
 		}),
 		[map],
 	)
-	const light = useRef<T.PointLight>(null)
 	const chamber = useRef<T.Group>(null)
 	const previous = useRef<number | undefined>(undefined)
 	const frame = useRef(chamberFrame(angleRef.current, cylinder, rpm))
 	useEffect(() => () => map.dispose(), [map])
+	// Waking a previously hidden bore must not replay the spark it missed.
+	useLayoutEffect(() => {
+		previous.current = undefined
+	}, [flash, single])
 	useFrame(() => {
 		const angle = angleRef.current
 		const time = unwrappedAngleRef?.current ?? angle
@@ -296,10 +300,10 @@ export function Combustion({ angleRef, unwrappedAngleRef, pausedRef, rpm, cylind
 		uniforms.gas.value.set(state.height / radius, state.fresh, state.heat, state.front)
 		uniforms.phase.value.set(Math.cos(turn), Math.sin(turn), state.intake, state.exhaust)
 		uniforms.ignition.value.x = state.flash
-		if (light.current) {
-			light.current.position.y = GAS_ROOF - state.height * 0.44
-			light.current.intensity = 0.013 * state.heat + 0.005 * state.flash
-			light.current.color.setRGB(1, 0.155 + 0.5 * state.flash, 0.018 + 0.9 * state.flash)
+		if (flash && chamber.current) {
+			chamber.current.localToWorld(flash.position.set(0, GAS_ROOF - state.height * 0.44, 0.004))
+			flash.intensity = 0.013 * state.heat + 0.005 * state.flash
+			flash.color.setRGB(1, 0.155 + 0.5 * state.flash, 0.018 + 0.9 * state.flash)
 		}
 		if (chamber.current) {
 			chamber.current.userData.height = state.height
@@ -319,7 +323,6 @@ export function Combustion({ angleRef, unwrappedAngleRef, pausedRef, rpm, cylind
 				<>
 					<PortFlow intake frame={frame} />
 					<PortFlow intake={false} frame={frame} />
-					<pointLight ref={light} position={[0, GAS_ROOF, 0.004]} intensity={0} distance={0.135} />
 				</>
 			)}
 		</group>

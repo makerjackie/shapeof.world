@@ -7,6 +7,8 @@ const FLOOR = 960
 export const HOLD = 0.18
 export const DECAY = 0.011
 export const RELEASE = 0.26
+// Leave an extra 0.54 dB for device resampling and fractional boundaries.
+export const MOTOR_LEVEL = 0.94
 
 /** Schedule in audio time, never DOM time. After an overdue callback the
  * previous packet's safety loop bridges the gap. Do not add the stalled wall
@@ -27,10 +29,8 @@ export function motorWindow(now: number, cursor: number, dt: number, overlap: nu
 
 // A low-level filtered texture, with no impacts. Used only if the renderer
 // misses a deadline while individual valve/gear events are being inspected.
-function surface() {
-	const noise = new Float32Array(FLOOR)
-	let seed = 9485,
-		v = 0
+function surface(noise: Float32Array, seed: number) {
+	let v = 0
 	for (let i = 0; i < noise.length; i++) {
 		seed = (Math.imul(seed, 1664525) + 1013904223) | 0
 		v += 0.24 * (seed / 2147483648 - v)
@@ -38,7 +38,54 @@ function surface() {
 	}
 	return noise
 }
-const texture = surface()
+const texture = surface(new Float32Array(FLOOR), 9485)
+
+// A late frame cancels the remaining automation, never the past. Exponential
+// targets resume from the current value, even halfway through a previous fade.
+function cueMotorAir(gain: Pick<AudioParam, 'cancelScheduledValues' | 'setTargetAtTime'>, at: number, end: number, air: number) {
+	gain.cancelScheduledValues(at)
+	gain.setTargetAtTime(0, at, 0.002)
+	gain.setTargetAtTime(Math.max(0.003, Math.min(0.045, air * 0.7)), end + HOLD - 0.02, 0.012)
+	gain.setTargetAtTime(0, end + 0.96, 0.026)
+}
+
+/** One filtered noise source per running session. No recorded engine or
+ * impact samples enter this path. The native audio clock covers shader
+ * compilation even when no JS can run for nearly a second. */
+export function createMotorAir(c: AudioContext, output: AudioNode) {
+	const buffer = c.createBuffer(2, RATE, RATE)
+	for (let ch = 0; ch < 2; ch++) {
+		const data = surface(buffer.getChannelData(ch), 8153 + ch * 239)
+		for (let i = 0; i < SEAM; i++) {
+			const j = data.length - 1 - i
+			data[j] = data[0] + (data[j] - data[0]) * (i / SEAM)
+		}
+	}
+	const fade = c.createGain()
+	fade.gain.value = 0
+	fade.connect(output)
+	let node: AudioBufferSourceNode | undefined
+	return {
+		cue(at: number, end: number, air: number) {
+			if (!node) {
+				const source = c.createBufferSource()
+				source.buffer = buffer
+				source.loop = true
+				source.connect(fade)
+				source.onended = () => source.disconnect()
+				source.start(at)
+				node = source
+			}
+			cueMotorAir(fade.gain, at, end, air)
+		},
+		stop(when: number) {
+			fade.gain.cancelScheduledValues(when)
+			fade.gain.setValueAtTime(0, when)
+			node?.stop(when)
+			node = undefined
+		},
+	}
+}
 
 /** A short history of *actual synthesized PCM*. A timely next frame replaces
  * the tail before it is heard. At speed, repeat whole firing intervals through
@@ -54,7 +101,7 @@ export class MotorBuffer {
 		const p = this.previous
 		this.previous = f
 		const displayRpm = f.rpm / f.slowdown
-		const running = displayRpm >= 460 && (f.view === 'engine' || f.view === 'body' || f.view === 'single')
+		const running = f.slowdown === 1 && displayRpm >= 460 && (f.view === 'engine' || f.view === 'body' || f.view === 'single')
 		// A moving shell has one-off latch sounds even during full-speed
 		// reassembly. Never feed these, or a previous speed, to the hold loop.
 		const opening = p && p.view === f.view && (p.parts !== f.parts || p.explode !== f.explode)

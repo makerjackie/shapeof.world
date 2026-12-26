@@ -8,6 +8,7 @@ import type { MeshReflectorMaterial as ReflectorComponent } from '@react-three/d
 import { MeshReflectorMaterial } from '@react-three/drei/materials/MeshReflectorMaterial'
 import { BlurPass } from '@react-three/drei/materials/BlurPass'
 import * as T from 'three'
+import { primeMaterials } from './prime-materials'
 
 type Props = ComponentProps<typeof ReflectorComponent> & {
 	moving: () => boolean
@@ -53,6 +54,7 @@ export function StudioReflection({ moving, pose, revision, mobile, resolution = 
 			lastProjection: new T.Matrix4(),
 		}
 	}, [gl, resolution])
+	const prepared = useRef(false)
 	const last = useRef(-Infinity),
 		dirty = useRef(true),
 		lastPose = useRef(NaN),
@@ -135,6 +137,9 @@ export function StudioReflection({ moving, pose, revision, mobile, resolution = 
 		gl.autoClear = true
 		try {
 			gl.setRenderTarget(cache.target)
+			// Linear floor reflections and the tone-mapped screen require
+			// different shader variants, even for exactly the same body.
+			if (!prepared.current && scene.environment) prepared.current = primeMaterials(gl, virtual, scene, scene, false)
 			gl.state.buffers.depth.setMask(true)
 			gl.render(scene, virtual)
 			cache.blurPass.render(gl, cache.target, cache.blurred)

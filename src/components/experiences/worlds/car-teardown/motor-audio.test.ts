@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { advanceCrankAngle, ignitionAdvance, sparkIntensity, wrapDegrees } from './model'
-import { HOLD, MotorBuffer, motorWindow } from './motor-audio-buffer'
+import { createMotorAir, HOLD, MOTOR_LEVEL, MotorBuffer, motorWindow } from './motor-audio-buffer'
 import { CrankEvents, MOTOR_RATE, meshPulsePhase, MotorVoice, type MotorFrame } from './motor-audio-voice'
 import { VEHICLE_SPEC as S } from './vehicle-spec'
 
@@ -201,10 +201,82 @@ describe('audio scheduling while the graphics thread stalls', () => {
 		expect(b.prepare({ ...f, explode: 0.39 }, 400).repeat).toBe(false)
 	})
 
-	it('never repeats an isolated spark, latch or shift in a held slow frame', () => {
-		for (const view of ['single', 'body', 'gearbox'] as const) {
+	it('bridges 900 ms with quiet air, cancels it on recovery and stops it on pause', () => {
+		const noise = [new Float32Array(MOTOR_RATE), new Float32Array(MOTOR_RATE)]
+		const events: { value: number; time: number; tau: number }[] = []
+		let starts = 0,
+			stop = 0
+		const gain = {
+			value: 0,
+			cancelScheduledValues(time: number) {
+				while (events.length && events[events.length - 1].time >= time) events.pop()
+			},
+			setTargetAtTime(value: number, time: number, tau: number) {
+				events.push({ value, time, tau })
+			},
+			setValueAtTime(value: number, time: number) {
+				events.push({ value, time, tau: 0 })
+			},
+		}
+		const level = (at: number) => {
+			let v = 0
+			for (let i = 0; i < events.length && events[i].time <= at; i++) {
+				const { value, time, tau } = events[i]
+				const dt = Math.min(at, events[i + 1]?.time ?? at) - time
+				v = tau ? value + (v - value) * Math.exp(-dt / tau) : value
+			}
+			return v
+		}
+		const ctx = {
+			createBuffer: () => ({ getChannelData: (ch: number) => noise[ch] }),
+			createGain: () => ({ gain, connect() {} }),
+			createBufferSource: () => ({ connect() {}, start: () => starts++, stop: (t: number) => (stop = t) }),
+		} as unknown as AudioContext
+		const bed = createMotorAir(ctx, {} as AudioNode)
+		bed.cue(1, 1.016, 0.4)
+		bed.cue(1.013, 1.032, 0)
+		expect(level(1.18)).toBe(0)
+		for (const age of [0.26, 0.65, 0.9]) {
+			const volume = MOTOR_LEVEL * level(1.032 + age)
+			const signal = noise[0].subarray(MOTOR_RATE * age, MOTOR_RATE * (age + 0.05))
+			const rms = volume * Math.sqrt(signal.reduce((sum, x) => sum + x * x, 0) / signal.length)
+			expect(rms).toBeGreaterThan(0.0002)
+			expect(rms).toBeLessThan(0.0015)
+		}
+		expect(level(2.3)).toBeLessThan(0.000001)
+		bed.cue(1.932, 1.96, 0.4)
+		expect(level(1.96)).toBeLessThan(0.00001)
+		expect(starts).toBe(1)
+		expect(level(2.3)).toBeGreaterThan(0)
+		bed.stop(2.3)
+		expect(stop).toBe(2.3)
+		expect(level(2.3)).toBe(0)
+	})
+
+	it('leaves resampling headroom without reducing quiet events by a full decibel', () => {
+		expect(0.954895 * MOTOR_LEVEL).toBeLessThan(0.91)
+		expect(MOTOR_LEVEL).toBeGreaterThan(0.9)
+	})
+
+	it('discards a stale selector rebound but preserves the next live gear contact', () => {
+		const v = new MotorVoice()
+		const l = new Float32Array(MOTOR_RATE / 50),
+			r = new Float32Array(l.length)
+		const f = state({ view: 'gearbox', angle: 100, rpm: 1200, slowdown: 80 })
+		const engaged = { ...f, gear: 1, shift: 'engage-clutch', angle: 101.8 } as const
+		v.render(f, 0.02, l, r)
+		v.render(engaged, 0.02, l, r)
+		const fresh = v.afterGap()
+		fresh.render({ ...engaged, angle: 103.6 }, 0.02, l, r)
+		expect(l.reduce((peak, x) => Math.max(peak, Math.abs(x)), 0)).toBeLessThan(0.02)
+		fresh.render({ ...engaged, shift: 'return-neutral', angle: 105.4 }, 0.02, l, r)
+		expect(l.reduce((peak, x) => Math.max(peak, Math.abs(x)), 0)).toBeGreaterThan(0.1)
+	})
+
+	it('never repeats an isolated spark, latch, shift or brake contact in a held slow frame', () => {
+		for (const view of ['single', 'body', 'gearbox', 'brake'] as const) {
 			const b = new MotorBuffer(),
-				f = state({ view, rpm: 1200, slowdown: 80 })
+				f = state({ view, rpm: 6500, slowdown: 10 })
 			const { loop, repeat, bridge } = b.prepare(f, 1200)
 			const l = new Float32Array(1200 + bridge + loop),
 				r = new Float32Array(l.length)

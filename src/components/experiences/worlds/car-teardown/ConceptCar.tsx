@@ -1,5 +1,6 @@
 import { createContext, useContext, useLayoutEffect, useMemo, useRef, type RefObject } from 'react'
 import { retain } from './resource-lifetime'
+import { primeMaterials } from './prime-materials'
 import { useMeshPartInspection, type PartInspection } from './mesh-parts'
 import { conceptBodyGroupOf } from './concept-body'
 import { ROAD_TEARDOWN_SPEC } from './road-teardown-spec'
@@ -113,45 +114,38 @@ export function ConceptBody({
 	bodyOnly?: boolean
 	inspection?: PartInspection
 }) {
+	// Keep the sweep attached. Adding a plane at the start of the dive
+	// forces ANGLE to relink every paint, glass and trim variant in one frame.
+	const sweep = useMemo(() => new T.Plane(new T.Vector3(-1, 0, 0), 20), [])
 	const model = useMemo(() => {
 		const clone = cloneAsset(asset.scene)
 		stagePaint(clone)
 		stageGlass(clone)
+		const planes = [sweep]
+		clone.traverse((o) => {
+			if (!(o instanceof T.Mesh)) return
+			for (const material of Array.isArray(o.material) ? o.material : [o.material]) {
+				material.clippingPlanes = planes
+				material.clipShadows = true
+			}
+		})
 		for (const node of clone.children) node.userData.teardownId = conceptBodyGroupOf(node.name) ?? undefined
 		// Door travel direction is fixed by the bind pose; measuring bounds every frame cost a traversal per door node.
 		for (const node of clone.children)
 			if (node.userData.kind === 'door') node.userData.side = Math.sign(new T.Box3().setFromObject(node).getCenter(new T.Vector3()).z) || 1
 		return clone
-	}, [asset])
+	}, [asset, sweep])
 	useLayoutEffect(() => retain(model, disposeAssetMaterials), [model])
-	// Cut the bonnet and nose from front to back before the travelling
-	// lens can cross the carbon lining. Set up clipping when the bay first
-	// opens so the dive uses an already-linked shader on mobile.
-	const sweep = useMemo(() => new T.Plane(new T.Vector3(-1, 0, 0), 4), [])
-	useLayoutEffect(() => {
-		if (!hood) return
-		const skins = new Set<T.Material>()
-		model.traverse((o) => {
-			if (!(o instanceof T.Mesh)) return
-			for (const m of Array.isArray(o.material) ? o.material : [o.material]) skins.add(m)
-		})
-		const planes = [sweep]
-		for (const m of skins) {
-			m.clippingPlanes = planes
-			m.clipShadows = true
-			m.needsUpdate = true
-		}
-		return () => {
-			for (const m of skins) {
-				m.clippingPlanes = null
-				m.clipShadows = false
-				m.needsUpdate = true
-			}
-		}
-	}, [sweep, hood, model])
+	const prepared = useRef<T.Group | null>(null)
+	useFrame(({ gl, camera, scene }) => {
+		if (prepared.current === model) return
+		prepared.current = model
+		// The wheels are siblings, with their own materials and attributes.
+		primeMaterials(gl, camera, scene, model.parent ?? model, false)
+	}, 0.9)
 	const handlers = useMeshPartInspection(model, inspection ?? { active: false, hovered: null, selected: null })
 	useFrame((_, delta) => {
-		sweep.constant = dive ? T.MathUtils.lerp(2.85, 0.54, T.MathUtils.smoothstep(dive.current, 0.09, 0.395)) : 4
+		sweep.constant = dive ? T.MathUtils.lerp(2.85, 0.54, T.MathUtils.smoothstep(dive.current, 0.09, 0.395)) : 20
 		for (const node of model.children) {
 			const { kind, bindOrigin = [0, 0, 0] } = node.userData
 			node.visible = kind !== 'wheel' && (!bodyOnly || kind === 'body' || kind === 'door' || kind === 'hood' || kind === 'hatch')
