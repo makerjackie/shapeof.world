@@ -1,6 +1,6 @@
 import { PerspectiveCamera, Vector3 } from 'three'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { distanceAt, makeVolume, occlusal } from './anatomy'
+import { distanceAt, makeVolume, occlusal, onSection } from './anatomy'
 import { CANALS, MOLAR, ROOF, SHOTS, arrive, canalAt, sectionZ, toothState, type Visit } from './model'
 import { cutGeometry, shellGeometry } from './surface'
 import { createExhibit, landmarks } from './exhibit'
@@ -32,6 +32,42 @@ describe('the section and the shell come from one anatomical field', () => {
     }
     expect(Math.abs(roof - ROOF)).toBeLessThan(0.2)
     expect(Math.abs(top - roof - MOLAR.roofDepth)).toBeLessThan(0.2)
+  })
+
+  it('seals the cut against the irregular enamel around the intact central groove', () => {
+    const shell = shellGeometry(field, 0)
+    const point = shell.getAttribute('position')
+    const ix = shell.index!.array
+    for (const id of ['slice', 'mineral'] as const) {
+      const z = sectionZ(-0.46, 5.3, toothState(arrive(id)).cut)
+      let checked = 0
+      for (let i = 0; i < ix.length; i += 3) {
+        const a = ix[i]
+        if (point.getY(a) < 4.7 || Math.abs(point.getX(a) + 0.46) > 1 || Math.abs(point.getZ(a) - z) > 0.25) continue
+        const line: Vector3[] = []
+        for (let k = 0; k < 3; k++) {
+          const b = ix[i + k],
+            c = ix[i + ((k + 1) % 3)]
+          const u = point.getZ(b),
+            v = point.getZ(c)
+          if (u < z === v < z) continue
+          line.push(
+            new Vector3().fromBufferAttribute(point, b).lerp(new Vector3().fromBufferAttribute(point, c), (z - u) / (v - u)),
+          )
+        }
+        if (line.length !== 2) continue
+        for (let k = 0; k <= 6; k++) {
+          const p = line[0].clone().lerp(line[1], k / 6)
+          expect(
+            onSection(field, p.x, p.y, z),
+            `${id} gap at (${p.x}, ${p.y}, ${p.z}), distance ${distanceAt(field, p.x, p.y, z)} mm`,
+          ).toBe(true)
+          checked++
+        }
+      }
+      expect(checked).toBeGreaterThan(100)
+    }
+    shell.dispose()
   })
 
   it('keeps picking on the same curved section even during an oblique view', () => {

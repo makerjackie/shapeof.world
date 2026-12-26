@@ -152,6 +152,8 @@ function start(canvas: HTMLCanvasElement, data: Uint8Array, get: () => Props) {
     macro = mix(macro, desired, props.reduced ? 1 : 1 - Math.exp(-dt * 7))
     const amount = free ? 1 : from || props.reduced ? next.cut : cut
     const target = frame(aim(visit, age, free || props.reduced, amount), l, hand)
+    // In a short portrait viewport the far cusp can rise behind the mineral control.
+    if (step === 'mineral' && l.width < l.height) target.py += clamp((350 - l.safeHeight) * 0.24, 0, 36)
     if (from && travel < 1) {
       current = blend(from, target, travel)
       const p = ease(ramp(0.04, 0.96, travel))

@@ -101,18 +101,29 @@ export function occlusal(x: number, z: number) {
 }
 
 export const encodeDistance = (d: number) => clamp(Math.round(d * 56 + 128), 0, 255)
-export function distanceAt(field: Uint8Array, x: number, y: number, z: number, channel = 0) {
+export function distanceAt(field: Uint8Array, x: number, y: number, z: number, channel: 0 | 1 | 2 | 3 = 0) {
   const u = (x - X0) / DX,
     v = (y - Y0) / DX,
     w = (z - Z0) / DX
-  if (u < 0 || u > NX - 1 || v < 0 || v > NY - 1 || w < 0 || w > NZ - 1) return 2
+  if (u < 0 || u > NX - 1 || v < 0 || v > NY - 1 || w < 0 || w > NZ - 1) return channel === 3 ? 0 : 2
   const i = Math.min(NX - 2, Math.floor(u)),
     j = Math.min(NY - 2, Math.floor(v)),
     k = Math.min(NZ - 2, Math.floor(w))
   const n = 4 * (i + j * NX + k * STRIDE) + channel
   const row = (a: number) => mix(field[a], field[a + 4], u - i)
   const layer = (a: number) => mix(row(a), row(a + 4 * NX), v - j)
-  return (mix(layer(n), layer(n + 4 * STRIDE), w - k) - 128) / 56
+  const sample = mix(layer(n), layer(n + 4 * STRIDE), w - k)
+  return channel === 3 ? sample / 255 : (sample - 128) / 56
+}
+
+// Surface nets bridge sharp valleys inside a grid cell. Give the cap just
+// enough overlap in these grooves to meet the shell. All values are in mm.
+export const SECTION_FIT = { rim: 0.014, groove: 0.051, start: 0.2, end: 0.64 } as const
+export function onSection(field: Uint8Array, x: number, y: number, z: number) {
+  const d = distanceAt(field, x, y, z)
+  const { rim, groove, start, end } = SECTION_FIT
+  if (d <= rim) return true
+  return d <= rim + groove && d <= rim + groove * ramp(start, end, distanceAt(field, x, y, z, 3))
 }
 
 /** Channel order: signed outer surface, dentin boundary, pulp, occlusal occlusion.

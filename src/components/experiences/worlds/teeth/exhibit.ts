@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { distanceAt, occlusal } from './anatomy'
+import { distanceAt, occlusal, onSection } from './anatomy'
 import { createArch } from './arch'
 import { backdrop, minerals } from './micro'
 import {
@@ -333,7 +333,7 @@ export function createExhibit(data: Uint8Array) {
         if (mesh === skin && (p.z > sectionZ(p.x, p.y, cut) || (active === 'cap' && p.y > 0.32) || u.uGhost.value > 0.48))
           continue
         if (mesh === section) {
-          if (distanceAt(data, p.x, p.y, p.z) > 0.014 || u.uGhost.value > 0.48) continue
+          if (u.uGhost.value > 0.48 || !onSection(data, p.x, p.y, p.z)) continue
         }
         const depth = 5.38 - p.y,
           access = u.uAccess.value

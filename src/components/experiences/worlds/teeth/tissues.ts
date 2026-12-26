@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { DX, NX, NY, NZ, X0, Y0, Z0 } from './anatomy'
+import { DX, NX, NY, NZ, SECTION_FIT, X0, Y0, Z0 } from './anatomy'
 import { FLOOR } from './model'
 import { patinaTexture, volumeTexture } from './surface'
 
@@ -238,7 +238,8 @@ const crossSection = `
     vec3 p = vPos;
     vec4 value=tissue(p);
     // A fraction of a voxel overlaps the smoothed shell at grazing angles.
-    if (value.r>.014 || inPit(p)) discard;
+    float overlap = ${SECTION_FIT.rim} + ${SECTION_FIT.groove} * smoothstep(${SECTION_FIT.start},${SECTION_FIT.end},value.a);
+    if (value.r>overlap || inPit(p)) discard;
     vec3 v=normalize(vView);
     vec3 normal=normalize(cross(dFdx(p),dFdy(p)));
     vec3 fine=speckle(p,.21), coarse=speckle(p,.034), dots=speckle(p,.86);

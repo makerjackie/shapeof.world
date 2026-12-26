@@ -78,6 +78,7 @@
   .wk .teeth-words { max-width:88cqw; }
   .wk .teeth-words .wk-actions { margin-top:8px; }
   .wk .teeth-words .wk-action { min-height:36px; font-size:13px; padding:0 14px; gap:6px; }
+  .wk .teeth-words .wk-action:not(:hover) { background-color:#0c202ae8; }
   .wk .teeth-words h1 { font-size:clamp(34px,9.2cqw,64px); }
   .wk .teeth-words h2 { font-size:clamp(22px,6cqw,35px); }
   .wk .teeth-words .wk-kicker { font-size:12px; }
@@ -103,6 +104,10 @@
   .wk .teeth-words > p:not(.wk-kicker) { font-size:13px; }
   .wk:has(.teeth-canvas) .wk-card { max-height:35cqh; padding:8px 14px; }
   .wk:has(.teeth-canvas) .wk-tools .wk-round { width:34px; height:34px; }
+  .wk:has(.teeth-canvas) .wk-transport > p {
+    width:fit-content; max-width:calc(100% - 121px); border-radius:4px;
+    background-color:#081923ac; box-shadow:0 0 8px 4px #081923ac;
+  }
 }
 @container (max-height:625px) and (orientation:portrait) {
   .teeth-gauge span { line-height:1.1; padding:1px 4px; }
@@ -131,6 +136,10 @@
   .wk:has(.teeth-canvas) .wk-transport > div { height:39px; gap:7px; padding:0 12px 0 4px; font-size:12px; }
   .wk:has(.teeth-canvas) .wk-tools { display:flex; flex-direction:column; right:9px; bottom:calc(var(--wk-rail) + 54px); gap:2px; }
   .wk:has(.teeth-canvas) .wk-tools .wk-round { width:34px; height:34px; }
+  .wk:has(.teeth-canvas) .wk-transport > p {
+    width:fit-content; max-width:calc(100% - 121px); border-radius:4px;
+    background-color:#081923ac; box-shadow:0 0 8px 4px #081923ac;
+  }
   .wk .teeth-anchor { --lead:clamp(19px,3.6cqw,55px); }
   .wk .teeth-anchor .wk-pin span { font-size:12px; padding:3px 7px; }
 }
