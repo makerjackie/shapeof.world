@@ -4,7 +4,7 @@ import { Check, Copy, DownloadSimple, ShareNetwork, X } from '@phosphor-icons/re
 
 import { useI18n } from '~/i18n'
 
-import { worldThumbnail } from '~/lib/posters'
+import { coverRect, worldThumbnail } from '~/lib/posters'
 
 import './MomentCard.css'
 
@@ -50,12 +50,13 @@ function captureStage(): HTMLCanvasElement | null {
   const canvases = Array.from(document.querySelectorAll<HTMLCanvasElement>('.experience-stage canvas'))
   // Largest visible canvas is the stage; small ones are overlays or sparklines.
   const stage = canvases
-    .filter((item) => item.width > 64 && item.height > 64)
-    .sort((a, b) => b.width * b.height - a.width * a.height)[0]
+    .filter((item) => item.width > 64 && item.height > 64 && item.clientHeight && item.clientWidth
+      && !item.closest('[hidden]') && getComputedStyle(item).visibility !== 'hidden')
+    .sort((a, b) => b.clientWidth * b.clientHeight - a.clientWidth * a.clientHeight)[0]
   return stage ?? null
 }
 
-function isBlank(source: HTMLCanvasElement): boolean {
+function isBlank(source: HTMLCanvasElement | HTMLImageElement): boolean {
   try {
     const probe = document.createElement('canvas')
     probe.width = 24
@@ -64,8 +65,14 @@ function isBlank(source: HTMLCanvasElement): boolean {
     if (!context) return true
     context.drawImage(source, 0, 0, 24, 24)
     const { data } = context.getImageData(0, 0, 24, 24)
+    // Some renderers clear to a very dark blue before their assets arrive.
+    // A uniform clear colour is just as empty as a transparent canvas.
+    let low = 255, high = 0
     for (let i = 0; i < data.length; i += 4) {
-      if (data[i + 3] > 8 && (data[i] > 8 || data[i + 1] > 8 || data[i + 2] > 8)) return false
+      const value = Math.max(data[i], data[i + 1], data[i + 2]) * data[i + 3] / 255
+      low = Math.min(low, value)
+      high = Math.max(high, value)
+      if (high - low > 5) return false
     }
     return true
   } catch {
@@ -117,10 +124,10 @@ function drawCover(
   width: number,
   height: number,
 ) {
-  const scale = Math.max(width / sourceWidth, height / sourceHeight)
-  const drawWidth = sourceWidth * scale
-  const drawHeight = sourceHeight * scale
-  context.drawImage(source, x + (width - drawWidth) / 2, y + (height - drawHeight) / 2, drawWidth, drawHeight)
+  // Crop the source. Scaling a tall canvas past the destination painted the
+  // stage into the text and QR code below the image, after the fade ended.
+  const crop = coverRect(sourceWidth, sourceHeight, width, height)
+  context.drawImage(source, crop.x, crop.y, crop.width, crop.height, x, y, width, height)
 }
 
 function wrapText(
@@ -193,15 +200,17 @@ export function MomentCard({
 
       // A world that knows how to redraw itself wins: WebGL canvases are blank
       // to anyone reading them outside the render loop.
-      const supplied = capture?.()
-      if (supplied) {
-        try {
+      try {
+        const supplied = capture?.()
+        if (supplied) {
           const frame = await loadImage(supplied)
-          drawCover(context, frame, frame.naturalWidth, frame.naturalHeight, 0, 0, CARD_WIDTH, imageHeight)
-          painted = true
-        } catch {
-          /* fall through to reading the canvas directly */
+          if (!isBlank(frame)) {
+            drawCover(context, frame, frame.naturalWidth, frame.naturalHeight, 0, 0, CARD_WIDTH, imageHeight)
+            painted = true
+          }
         }
+      } catch {
+        // A lost graphics context can fail during capture as well as decoding.
       }
 
       const stage = painted ? null : captureStage()

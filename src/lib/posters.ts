@@ -23,3 +23,11 @@ export const SOCIAL_CARD_HEIGHT = 630
 export function worldSocialCard(world: Pick<WorldExperience, 'id'>): string {
   return `/assets/posters/social/${world.id}.jpg`
 }
+
+/** Centre crop in pixels of the source. Never extends past the target box. */
+export function coverRect(sourceWidth: number, sourceHeight: number, width: number, height: number) {
+  const scale = Math.min(sourceWidth / width, sourceHeight / height)
+  const w = Math.min(sourceWidth, width * scale)
+  const h = Math.min(sourceHeight, height * scale)
+  return { x: (sourceWidth - w) / 2, y: (sourceHeight - h) / 2, width: w, height: h }
+}
