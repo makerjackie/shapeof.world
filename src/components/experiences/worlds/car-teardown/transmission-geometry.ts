@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {machinedGear} from './gear-web'
 import { createInvoluteGearGeometry, gearDimensions, type GearParameters } from './gear-geometry'
 import { freeGearAngle, type TransmissionState } from './transmission-model'
 import { TRANSMISSION_GEOMETRY as G, VEHICLE_SPEC as S, type Gear } from './vehicle-spec'
@@ -154,8 +155,20 @@ export function gearboxGearAngle(
 	return rotation + node.phase
 }
 
-export function createGearboxGear(node: GearNode): T.BufferGeometry {
-	return createInvoluteGearGeometry(node, G.gearWidth, G.gearBore).rotateY(HALF_PI)
+/**
+ * An idealised synchronizer aligns one dog pitch while the sleeve is
+ * still clear. Once it enters, the hub and dogs share tooth centres.
+ * Only the index of the coupling ring changes, never the meshing gears.
+ */
+export function dogIndex(gearPhase:number, freeAngle:number, outputAngle:number, insertion:number) {
+	const pitch = Math.PI*2/G.dogTeeth
+	const distance = outputAngle-freeAngle
+	const match = distance - Math.round(distance/pitch)*pitch
+	return -gearPhase + T.MathUtils.smoothstep(insertion,0,.45)*match
+}
+
+export function createGearboxGear(node: GearNode, detail = 12): T.BufferGeometry {
+	return machinedGear(node,detail)
 }
 
 /** Hollow shaft/sleeve, axis X; the bore stays a physical opening in X-ray. */
@@ -211,7 +224,7 @@ export function createGearboxCase(section?: 'front' | 'rear'): T.BufferGeometry 
 }
 
 export function createBellHousing(): T.BufferGeometry {
-	const front = G.inputFrontX
+	const front = G.flywheelFaceX + S.engine.geometry.flywheelThickness
 	const back = G.bellRearX
 	const points = [
 		[G.bellFrontRadius, front],

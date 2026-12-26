@@ -21,7 +21,11 @@ export function createDifferentialBevel(teeth: number, mateTeeth: number, bore: 
 	const p = geometry.attributes.position
 	for (let i = 0; i < p.count; i++) {
 		const f = inner + (p.getZ(i) / thickness + 0.5) * (1 - inner)
-		p.setXYZ(i, p.getX(i) * f, p.getY(i) * f, axial * f)
+		// The outer flanks taper to the apex. Unlike the splined side
+		// gear, the small pinion rides on a straight, cylindrical cross-pin.
+		const planetBore = bore === G.planetGearBore && Math.abs(Math.hypot(p.getX(i),p.getY(i))-bore)<1e-6
+		const scale = planetBore ? (G.planetAxleRadius+.00011)/bore : f
+		p.setXYZ(i, p.getX(i) * scale, p.getY(i) * scale, axial * f)
 	}
 	geometry.computeVertexNormals()
 	geometry.computeBoundingBox()
@@ -34,7 +38,10 @@ export function createDifferentialResources() {
 	return {
 		side: createDifferentialBevel(d.sideTeeth, d.planetTeeth, G.sideGearBore),
 		planet: createDifferentialBevel(d.planetTeeth, d.sideTeeth, G.planetGearBore),
-		ring: createFinalDriveGear(final.driven, final.driver, G.carrierRadius).rotateY(Math.PI),
+		// +X is forward, +Z is right. The ring faces +Z so a +X input
+		// drives both wheels about −Z. At contact, its +X tooth sees
+		// the odd-tooth pinion's local −X gap (no extra phase offset).
+		ring: createFinalDriveGear(final.driven, final.driver, G.carrierRadius),
 		pinion: createFinalDriveGear(final.driver, final.driven, G.halfshaftRadius * 0.6).rotateY(
 			Math.PI / 2,
 		),
@@ -123,10 +130,10 @@ export function createRackPinion() {
 	)
 	return geometry
 }
-/** Local X follows the rack, local Y points down to the pinion, Z is the shaft. */
+/** Local X follows −Z, Y points up to the pinion, Z follows the column. */
 export function rackPinionQuaternion() {
 	const matrix = new T.Matrix4().makeBasis(
-		new T.Vector3(0, 0, 1),
+		new T.Vector3(0, 0, -1),
 		new T.Vector3(...RACK_NORMAL),
 		new T.Vector3(...COLUMN_AXIS),
 	)

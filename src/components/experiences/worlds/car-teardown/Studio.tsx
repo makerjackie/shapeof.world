@@ -1,8 +1,9 @@
-import {useEffect, useMemo, type RefObject} from 'react'
+import { useOwnedResource } from './resource-lifetime'
+import { useMemo, type RefObject } from 'react'
 import * as T from 'three'
-import {StudioReflection} from './StudioReflection'
-import {StudioShadows} from './StudioShadows'
-import {STUDIO_SPEC as G} from './vehicle-spec'
+import { StudioReflection } from './StudioReflection'
+import { StudioShadows } from './StudioShadows'
+import { STUDIO_SPEC as G } from './vehicle-spec'
 
 /** Dark stage colours. The far floor resolves exactly to the page/clear colour, so the canvas has no edge. */
 export const STAGE = {
@@ -38,6 +39,8 @@ export function createStageFloor() {
 
 /** Faint, blurred floor reflection plus contact shadows. Both caches refresh only while something moves. */
 export function Studio({
+	reflection,
+	contact,
 	mobile,
 	moving,
 	shadowMoving,
@@ -46,6 +49,8 @@ export function Studio({
 	pose,
 }: {
 	mobile: boolean
+	reflection: boolean
+	contact: boolean
 	moving: () => boolean
 	shadowMoving: () => boolean
 	shadowPose: RefObject<number>
@@ -68,60 +73,56 @@ export function Studio({
 		texture.needsUpdate = true
 		return texture
 	}, [])
-	useEffect(
-		() => () => {
-			floor.dispose()
-			fade.dispose()
-		},
-		[floor, fade],
-	)
+	useOwnedResource(floor)
+	useOwnedResource(fade)
 	return (
 		<>
 			{/* Studio surfaces live on layer 2: the main camera sees them; reflection, shadow capture and picking do not. */}
 			<mesh geometry={floor} rotation-x={-Math.PI / 2} position-y={G.floorY} onUpdate={(mesh) => mesh.layers.set(2)}>
 				<meshBasicMaterial vertexColors toneMapped={false} depthWrite />
 			</mesh>
-			<mesh rotation-x={-Math.PI / 2} position-y={G.floorY + 0.002} onUpdate={(mesh) => mesh.layers.set(2)}>
-				<planeGeometry args={[G.floorRadius * 2, G.floorRadius * 2]} />
-				<StudioReflection
-					moving={moving}
-					pose={pose}
-					revision={revision}
-					mobile={mobile}
-					onUpdate={(material) => {
-						if (material.userData.stageReflection) return
-						material.userData.stageReflection = true
-						const prepare = material.onBeforeCompile.bind(material)
-						material.onBeforeCompile = (shader) => {
-							prepare(shader)
-							// Only the blurred reflected image is added over the unlit floor; lights never tint the disc.
-							shader.fragmentShader = shader.fragmentShader.replace(
-								'#include <opaque_fragment>',
-								'outgoingLight = clamp(newMerge.rgb, 0.0, 4.0) * 0.16;\n#include <opaque_fragment>',
-							)
-						}
-						material.needsUpdate = true
-					}}
-					blending={T.AdditiveBlending}
-					depthWrite={false}
-					transparent
-					alphaMap={fade}
-					envMapIntensity={0}
-					// Refreshed only on view changes and a few times a second while the turntable turns, so the
-					// target can be large enough not to show blur-kernel steps on Retina posters.
-					resolution={mobile ? 512 : 1024}
-					blur={[400, 200]}
-					mixBlur={1}
-					mixStrength={1}
-					roughness={1}
-					metalness={0}
-					depthScale={0}
-					minDepthThreshold={0.4}
-					maxDepthThreshold={1.4}
-					mirror={0}
-				/>
-			</mesh>
-			<StudioShadows mobile={mobile} moving={shadowMoving} revision={revision} pose={shadowPose} />
+			{reflection && (
+				<mesh rotation-x={-Math.PI / 2} position-y={G.floorY + 0.002} onUpdate={(mesh) => mesh.layers.set(2)}>
+					<planeGeometry args={[G.floorRadius * 2, G.floorRadius * 2]} />
+					<StudioReflection
+						moving={moving}
+						pose={pose}
+						revision={revision}
+						mobile={mobile}
+						onUpdate={(material) => {
+							if (material.userData.stageReflection) return
+							material.userData.stageReflection = true
+							const prepare = material.onBeforeCompile.bind(material)
+							material.onBeforeCompile = (shader) => {
+								prepare(shader)
+								// Only the blurred reflected image is added over the unlit floor; lights never tint the disc.
+								shader.fragmentShader = shader.fragmentShader.replace(
+									'#include <opaque_fragment>',
+									'outgoingLight = clamp(newMerge.rgb, 0.0, 4.0) * 0.095;\n#include <opaque_fragment>',
+								)
+							}
+							material.needsUpdate = true
+						}}
+						blending={T.AdditiveBlending}
+						depthWrite={false}
+						transparent
+						alphaMap={fade}
+						envMapIntensity={0}
+						// Start with a half-resolution reflection, then low-pass before the broad floor blur.
+						resolution={mobile ? 256 : 512}
+						blur={[400, 200]}
+						mixBlur={1}
+						mixStrength={1}
+						roughness={1}
+						metalness={0}
+						depthScale={0}
+						minDepthThreshold={0.4}
+						maxDepthThreshold={1.4}
+						mirror={0}
+					/>
+				</mesh>
+			)}
+			{contact && <StudioShadows mobile={mobile} moving={shadowMoving} revision={revision} pose={shadowPose} />}
 		</>
 	)
 }

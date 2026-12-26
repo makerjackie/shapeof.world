@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest'
-import {brakePad, brakeRing, floatingCaliperBody} from './brake-geometry'
+import {brakePad, brakeRing, caliperLayout, floatingCaliperBody} from './brake-geometry'
 import {BRAKE_GEOMETRY as B, VEHICLE_SPEC as S} from './vehicle-spec'
 import {BRAKE_PARTS} from './brake-parts'
 
@@ -12,6 +12,16 @@ const segmentRadius = (a: [number, number], b: [number, number]) => {
 
 describe('brake geometry clearance', () => {
 	for (const front of [true, false]) {
+		it((front ? 'front' : 'rear') + ' guide pins and boots clear the rotor and stay in both slider bores', () => {
+			const {guideX,guideZ,backZ,fluidZ,pistonBack,mountZ} = caliperLayout(front)
+			const disc = (front ? S.brakes.front : S.brakes.rear).diameter/2
+			const gap = B.padGap*B.gapMagnification
+			expect(Math.hypot(guideX,B.guidePinOffsetY)-B.guidePinRadius*2.02).toBeGreaterThan(disc)
+			expect(guideZ-B.guidePinLength/2).toBeCloseTo(mountZ,8)
+			expect(mountZ).toBeLessThan(backZ-.5*B.caliperWall-gap)
+			expect(guideZ+B.guidePinLength/2).toBeGreaterThan(backZ+2.5*B.caliperWall)
+			expect(pistonBack-fluidZ).toBeGreaterThan(0)
+		})
 		const name = front ? 'front' : 'rear',
 			spec = front ? S.brakes.front : S.brakes.rear
 		it(`${name} caliper bridges go around the rotor rim rather than through its faces`, () => {

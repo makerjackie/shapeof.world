@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useRef, type RefObject } from 'react'
+import {useOwnedResource, useOwnedGroup} from './resource-lifetime'
+import {PinionEnd, SplinedEnd, RingFlange, CarrierWeb, AxleWitness} from './AxleCouplings'
+import { useMemo, useRef, type RefObject } from 'react'
 import { useFrame } from './animation'
-import { Html } from '@react-three/drei'
+import {AckermannPlan} from './AckermannPlan'
 import * as T from 'three'
-import { useExperienceI18n } from '~/i18n/experience'
 import { TeardownPart, useTeardownProgress, useTeardown } from './TeardownPart'
 import { ROAD_TEARDOWN_SPEC as R, outwardOffset } from './road-teardown-spec'
 import { Wheel, type WheelPose } from './Wheels'
@@ -42,7 +43,7 @@ const STEEL = S.materials.steel
 const AMBER = '#cfaa72'
 function useGeometry(factory: () => T.BufferGeometry) {
 	const geometry = useMemo(factory, [])
-	useEffect(() => () => geometry.dispose(), [geometry])
+	useOwnedResource(geometry)
 	return geometry
 }
 function Rod({
@@ -100,8 +101,8 @@ function Universal({
 		if (rotating.current)
 			rotating.current.rotation.z =
 				spin === 'wheel'
-					? (stateRef.current.wheelAngle * Math.PI) / 180
-					: stateRef.current.columnMiddleAngle
+					? -(stateRef.current.wheelAngle * Math.PI) / 180
+					: -stateRef.current.columnMiddleAngle
 	})
 	return (
 		<TeardownPart id="steer-universals" anchor={position}>
@@ -156,9 +157,9 @@ function SteeringColumn({ stateRef }: Clock) {
 	)
 	const middleLength = new T.Vector3(...UPPER_JOINT).distanceTo(new T.Vector3(...LOWER_JOINT))
 	useFrame(() => {
-		if (wheel.current) wheel.current.rotation.z = (stateRef.current.wheelAngle * Math.PI) / 180
-		if (middle.current) middle.current.rotation.z = stateRef.current.columnMiddleAngle
-		if (lower.current) lower.current.rotation.z = stateRef.current.pinionAngle
+		if (wheel.current) wheel.current.rotation.z = -(stateRef.current.wheelAngle * Math.PI) / 180
+		if (middle.current) middle.current.rotation.z = -stateRef.current.columnMiddleAngle
+		if (lower.current) lower.current.rotation.z = -stateRef.current.pinionAngle
 	})
 	return (
 		<>
@@ -271,10 +272,10 @@ function Rack({ stateRef }: Clock) {
 		).rotateY(Math.PI / 2),
 	)
 	const xray = useMemo(createXrayMaterial, [])
-	useEffect(() => () => xray.dispose(), [xray])
+	useOwnedResource(xray)
 	useFrame(() => {
 		if (rack.current) rack.current.position.z = stateRef.current.rackTravel
-		if (pinion.current) pinion.current.rotation.z = stateRef.current.pinionAngle
+		if (pinion.current) pinion.current.rotation.z = -stateRef.current.pinionAngle
 	})
 	return (
 		<>
@@ -375,7 +376,7 @@ function AssistMotor() {
 		</TeardownPart>
 	)
 }
-function SteeringCorner({ id, stateRef }: Clock & { id: SteeringWheelId }) {
+function SteeringCorner({ id, stateRef, inspection }: Clock & { id: SteeringWheelId; inspection:boolean }) {
 	const compact = !!useTeardown().assembly
 	const front = id.startsWith('front'),
 		side = id.endsWith('Left') ? -1 : 1,
@@ -415,7 +416,7 @@ function SteeringCorner({ id, stateRef }: Clock & { id: SteeringWheelId }) {
 	}, -0.1)
 	return (
 		<>
-			{!compact && (
+			{!compact && !inspection && (
 				<Wheel axle={front ? 'front' : 'rear'} side={side} poseRef={pose} spinRef={spin} />
 			)}
 			{front && (
@@ -486,25 +487,19 @@ export function SteeringDifferential({ stateRef, closeup = false }: Clock & { cl
 			Math.PI / 2,
 		),
 	)
-	useEffect(
-		() => () => {
-			Object.values(resources).forEach((g) => g.dispose())
-			xray.dispose()
-		},
-		[resources, xray],
-	)
+	useOwnedGroup(resources)
+	useOwnedResource(xray)
 	useFrame(() => {
 		const s = stateRef.current
-		if (carrier.current) carrier.current.rotation.z = s.carrierAngle
+		if (carrier.current) carrier.current.rotation.z = -s.carrierAngle
 		if (pinion.current) pinion.current.rotation.x = s.drivePinionAngle
-		if (left.current) left.current.rotation.z = s.wheelAngles.rearLeft
-		if (right.current) right.current.rotation.z = s.wheelAngles.rearRight
-		if (planetA.current) planetA.current.rotation.z = -s.planetSpinAngle
-		if (planetB.current) planetB.current.rotation.z = -s.planetSpinAngle
+		if (left.current) left.current.rotation.z = -s.wheelAngles.rearLeft
+		if (right.current) right.current.rotation.z = -s.wheelAngles.rearRight
+		if (planetA.current) planetA.current.rotation.z = s.planetSpinAngle
+		if (planetB.current) planetB.current.rotation.z = s.planetSpinAngle
 	})
 	return (
 		<group position={[S.dimensions.rearAxleX, S.wheels.radius, 0]}>
-			{closeup && <DifferentialLabels stateRef={stateRef} />}
 			<mesh geometry={housing} material={xray} userData={{ partId: 'differential-housing' }} />
 			<lineSegments geometry={edges}>
 				<lineBasicMaterial
@@ -515,6 +510,7 @@ export function SteeringDifferential({ stateRef, closeup = false }: Clock & { cl
 				/>
 			</lineSegments>
 			<group ref={pinion} userData={{ partId: 'final-drive-pinion' }}>
+				<PinionEnd />
 				<mesh geometry={resources.pinion}>
 					<meshStandardMaterial {...STEEL} color="#b0a185" />
 				</mesh>
@@ -548,8 +544,9 @@ export function SteeringDifferential({ stateRef, closeup = false }: Clock & { cl
 				)}
 			</group>
 			<group ref={carrier} userData={{ partId: 'differential' }}>
+				<RingFlange />
 				<mesh geometry={resources.ring} userData={{ partId: 'final-drive-ring' }}>
-					<meshStandardMaterial {...STEEL} color="#c0c6ca" />
+					<meshStandardMaterial {...STEEL} color="#b7c6d3" roughness={.33} metalness={.78} />
 				</mesh>
 				{[-1, 1].map((side) => (
 					<mesh
@@ -561,14 +558,7 @@ export function SteeringDifferential({ stateRef, closeup = false }: Clock & { cl
 						<meshStandardMaterial {...STEEL} color="#77848f" />
 					</mesh>
 				))}
-				{[0, Math.PI].map((a) => (
-					<group key={a} rotation-z={a}>
-						<mesh position={[G.carrierRadius - G.carrierWall / 2, 0, 0]}>
-							<boxGeometry args={[G.carrierWall, G.carrierWall * 3, G.carrierLength]} />
-							<meshStandardMaterial {...STEEL} color="#77848f" />
-						</mesh>
-					</group>
-				))}
+				{[-1,1].map(side=><CarrierWeb side={side} key={side}/>)}
 				{Array.from({ length: G.carrierBoltCount }, (_, i) => (
 					<mesh
 						key={i}
@@ -598,7 +588,7 @@ export function SteeringDifferential({ stateRef, closeup = false }: Clock & { cl
 							userData={{ partId: `differential-planet-${i + 1}` }}
 						>
 							<mesh geometry={resources.planet}>
-								<meshStandardMaterial {...STEEL} color="#ba9a66" roughness={0.3} />
+								<meshStandardMaterial {...STEEL} color="#d18c43" roughness={0.35} metalness={.68} emissive="#cd7934" emissiveIntensity={.13} />
 							</mesh>
 							<mesh
 								position={[
@@ -616,12 +606,14 @@ export function SteeringDifferential({ stateRef, closeup = false }: Clock & { cl
 			</group>
 			{[-1, 1].map((side, i) => (
 				<group key={side} ref={i === 0 ? left : right}>
+					<SplinedEnd side={side}/>
+					{closeup && <AxleWitness side={side} end={R.steering.differentialStubLength}/>}
 					<mesh
 						rotation-y={side < 0 ? Math.PI : 0}
 						geometry={resources.side}
 						userData={{ partId: `differential-side-gear-${i + 1}` }}
 					>
-						<meshStandardMaterial {...STEEL} color="#a8b5be" />
+						<meshStandardMaterial {...STEEL} color={side<0?"#87bce0":"#d6ab7c"} roughness={.34} metalness={.72} />
 					</mesh>
 					<Rod
 						from={[0, 0, (side * G.carrierLength) / 2]}
@@ -653,244 +645,6 @@ export function SteeringDifferential({ stateRef, closeup = false }: Clock & { cl
 					)}
 				</group>
 			))}
-		</group>
-	)
-}
-
-/** Screen-space leaders stay legible through AO and have a fixed, short
- * pixel length even when the camera moves closer to the differential. */
-function DifferentialLabel({
-	position,
-	name,
-	teeth,
-	dx,
-	dy,
-}: {
-	position: SteeringPoint
-	name: string
-	teeth: number
-	dx: number
-	dy: number
-}) {
-	const tx = useExperienceI18n(),
-		left = dx < 0
-	return (
-		<Html position={position} zIndexRange={[20, 0]} style={{ pointerEvents: 'none' }}>
-			<svg
-				width="1"
-				height="1"
-				style={{ overflow: 'visible', position: 'absolute' }}
-				aria-hidden="true"
-			>
-				<path
-					d={`M0 0 L${dx * 0.7} ${dy} H${dx}`}
-					fill="none"
-					stroke="#b2c3cf"
-					strokeWidth=".8"
-					opacity=".9"
-				/>
-				<circle r="1.8" fill="#e4bd83" />
-			</svg>
-			<span
-				style={{
-					position: 'absolute',
-					left: dx + (left ? -6 : 6),
-					top: dy - 7,
-					transform: left ? 'translateX(-100%)' : undefined,
-					color: '#c9d5df',
-					fontSize: 11,
-					whiteSpace: 'nowrap',
-					letterSpacing: '.04em',
-					textShadow: '0 1px 5px #08090c',
-				}}
-			>
-				{name}{' '}
-				<span style={{ color: '#aabac6', fontSize: 10 }}>
-					· {teeth} {tx('齿')}
-				</span>
-			</span>
-		</Html>
-	)
-}
-
-/** The planet label's anchor orbits with its actual gear. The left/top/right
- * label sectors keep the three short leaders apart at the close-up camera. */
-function DifferentialLabels({ stateRef }: Clock) {
-	const tx = useExperienceI18n()
-	const planet = useRef<T.Group>(null)
-	const planetAnchor = useMemo(
-		() => new T.Vector3(0, (G.bevelModule * S.transmission.differential.sideTeeth) / 2, 0),
-		[],
-	)
-	useFrame(() => {
-		if (planet.current)
-			planet.current.position
-				.copy(planetAnchor)
-				.applyAxisAngle(Z_AXIS, stateRef.current.carrierAngle)
-	})
-	return (
-		<group>
-			<DifferentialLabel
-				position={[
-					G.axleHousingRadius * 0.55,
-					G.axleHousingRadius * 0.55,
-					(-G.bevelModule * S.transmission.finalDrive.driver) / 2,
-				]}
-				name={tx('齿圈')}
-				teeth={S.transmission.finalDrive.driven}
-				dx={85}
-				dy={-48}
-			/>
-			<DifferentialLabel
-				position={[
-					0,
-					G.bevelModule * S.transmission.differential.sideTeeth * 0.35,
-					(G.bevelModule * S.transmission.differential.planetTeeth) / 2,
-				]}
-				name={tx('半轴齿轮')}
-				teeth={S.transmission.differential.sideTeeth}
-				dx={-105}
-				dy={-58}
-			/>
-			<group ref={planet}>
-				<DifferentialLabel
-					position={[0, 0, 0]}
-					name={tx('行星齿轮')}
-					teeth={S.transmission.differential.planetTeeth}
-					dx={100}
-					dy={86}
-				/>
-			</group>
-		</group>
-	)
-}
-
-function AckermannConstruction({ stateRef }: Clock) {
-	const tx = useExperienceI18n(),
-		centre = useRef<T.Group>(null),
-		centreLabel = useRef<HTMLSpanElement>(null)
-	const lines = useMemo(
-		() =>
-			STEERING_WHEELS.map((_, i) => {
-				const normal = new T.BufferGeometry().setAttribute(
-					'position',
-					new T.BufferAttribute(new Float32Array(6), 3),
-				)
-				const arc = new T.BufferGeometry().setAttribute(
-					'position',
-					new T.BufferAttribute(new Float32Array(129 * 3), 3),
-				)
-				const normalLine = new T.Line(
-					normal,
-					new T.LineDashedMaterial({
-						color: '#93b1c8',
-						dashSize: 0.055,
-						gapSize: 0.05,
-						transparent: true,
-						opacity: G.constructionLineOpacity,
-						depthWrite: false,
-					}),
-				)
-				const arcLine = new T.Line(
-					arc,
-					new T.LineBasicMaterial({
-						color: i % 2 === 0 ? '#a6bed2' : '#d4b582',
-						transparent: true,
-						opacity: 0.65,
-						depthWrite: false,
-					}),
-				)
-				return { normal, arc, normalLine, arcLine }
-			}),
-		[],
-	)
-	const previous = useRef(NaN)
-	useEffect(
-		() => () =>
-			lines.forEach(({ normal, arc, normalLine, arcLine }) => {
-				normal.dispose()
-				arc.dispose()
-				normalLine.material.dispose()
-				arcLine.material.dispose()
-			}),
-		[lines],
-	)
-	useFrame(() => {
-		const s = stateRef.current
-		if (s.wheelAngle === previous.current) return
-		previous.current = s.wheelAngle
-		const visible = !!s.turnCenter && s.radius <= G.constructionMaxRadius
-		if (centre.current) {
-			centre.current.visible = visible
-			if (s.turnCenter) centre.current.position.set(...s.turnCenter)
-		}
-		if (centreLabel.current) {
-			centreLabel.current.textContent = `R ${s.radius.toFixed(2)} m`
-			if (centreLabel.current.parentElement)
-				centreLabel.current.parentElement.style.display = visible ? '' : 'none'
-		}
-		STEERING_WHEELS.forEach((id, i) => {
-			const n = lines[i].normalLine,
-				a = lines[i].arcLine
-			if (n) n.visible = visible
-			if (a) a.visible = visible
-			if (!visible || !s.turnCenter) return
-			const p = wheelPosition(id),
-				c = s.turnCenter,
-				normal = lines[i].normal.attributes.position as T.BufferAttribute
-			normal.setXYZ(0, p[0], G.constructionY, p[2])
-			normal.setXYZ(1, c[0], G.constructionY, c[2])
-			normal.needsUpdate = true
-			lines[i].normal.computeBoundingSphere()
-			n?.computeLineDistances()
-			const radius = s.wheelRadii[id],
-				start = Math.atan2(p[2] - c[2], p[0] - c[0]),
-				extent = G.constructionArcLength / radius
-			const arc = lines[i].arc.attributes.position as T.BufferAttribute
-			for (let j = 0; j < 129; j++) {
-				const angle = start + (j / 128 - 0.5) * extent
-				arc.setXYZ(
-					j,
-					c[0] + radius * Math.cos(angle),
-					G.constructionY,
-					c[2] + radius * Math.sin(angle),
-				)
-			}
-			arc.needsUpdate = true
-			lines[i].arc.computeBoundingSphere()
-			a?.computeLineDistances()
-		})
-	})
-	return (
-		<group>
-			{lines.map(({ normalLine, arcLine }, i) => (
-				<group key={i}>
-					<primitive object={normalLine} />
-					<primitive object={arcLine} />
-				</group>
-			))}
-			<group ref={centre}>
-				<mesh rotation-x={-Math.PI / 2}>
-					<ringGeometry args={[G.constructionMarkerRadius * 0.8, G.constructionMarkerRadius, 36]} />
-					<meshBasicMaterial color="#d0b181" side={T.DoubleSide} />
-				</mesh>
-				<Html
-					position={[0, 0, -G.constructionMarkerRadius * 3]}
-					center
-					zIndexRange={[3, 0]}
-					style={{
-						pointerEvents: 'none',
-						color: '#b9c7d0',
-						fontSize: 10,
-						whiteSpace: 'nowrap',
-						letterSpacing: '.08em',
-					}}
-				>
-					<span>
-						{tx('转弯中心')} · <span ref={centreLabel} />
-					</span>
-				</Html>
-			</group>
 		</group>
 	)
 }
@@ -933,9 +687,13 @@ function SteeringContext() {
 	})
 	return (
 		<group name="steering-body-reference">
+			{[-1,1].map(side => <mesh key={side} position={[0,C.crossmember.y,side*C.rail.z]}>
+				<boxGeometry args={[S.dimensions.wheelbase,.056,.055]}/>
+				<meshStandardMaterial color="#566879" metalness={.72} roughness={.42} />
+			</mesh>)}
 			<lineSegments geometry={outline}>
 				<lineBasicMaterial
-					color="#8aa0b1"
+					color="#abd1ed"
 					transparent
 					opacity={R.steering.outlineOpacity}
 					depthWrite={false}
@@ -953,13 +711,13 @@ function SteeringContext() {
 									from={p(-length / 2, side * C.rail.z)}
 									to={p(length / 2, side * C.rail.z)}
 									radius={C.subframe.beamRadius}
-									color="#35424c"
+									color="#788b99"
 								/>
 								<Rod
 									from={p(-length / 2, side * C.rail.z)}
 									to={axle === 'front' ? p(length / 2, 0) : p(-length / 2, -side * C.rail.z)}
 									radius={C.subframe.beamRadius}
-									color="#35424c"
+									color="#788b99"
 								/>
 							</group>
 						))}
@@ -967,7 +725,7 @@ function SteeringContext() {
 							from={p(length / 2, -C.rail.z)}
 							to={p(length / 2, C.rail.z)}
 							radius={C.subframe.beamRadius}
-							color="#35424c"
+							color="#788b99"
 						/>
 					</group>
 				)
@@ -975,67 +733,13 @@ function SteeringContext() {
 		</group>
 	)
 }
-function SteeringAngle({ stateRef, side }: Clock & { side: -1 | 1 }) {
-	const label = useRef<HTMLSpanElement>(null)
-	const arc = useMemo(() => {
-		const geometry = new T.BufferGeometry().setAttribute(
-			'position',
-			new T.BufferAttribute(new Float32Array((R.steering.angleArcSegments + 1) * 3), 3),
-		)
-		return new T.Line(
-			geometry,
-			new T.LineBasicMaterial({ color: AMBER, transparent: true, opacity: 0.8, depthWrite: false }),
-		)
-	}, [])
-	useEffect(
-		() => () => {
-			arc.geometry.dispose()
-			arc.material.dispose()
-		},
-		[arc],
-	)
-	useFrame(() => {
-		const angle = side < 0 ? stateRef.current.leftAngle : stateRef.current.rightAngle
-		const position = arc.geometry.getAttribute('position')
-		for (let i = 0; i <= R.steering.angleArcSegments; i++) {
-			const a = (angle * i) / R.steering.angleArcSegments
-			position.setXYZ(
-				i,
-				Math.cos(a) * R.steering.angleArcRadius,
-				G.constructionY * 2,
-				-Math.sin(a) * R.steering.angleArcRadius,
-			)
-		}
-		position.needsUpdate = true
-		arc.geometry.computeBoundingSphere()
-		if (label.current)
-			label.current.textContent = `${((Math.abs(angle) * 180) / Math.PI).toFixed(1)}°`
-	})
-	return (
-		<group position={[S.dimensions.frontAxleX, 0, (side * S.wheels.frontTrack) / 2]}>
-			<primitive object={arc} />
-			<Html
-				position={[
-					R.steering.angleArcRadius,
-					G.constructionY * 2,
-					side * R.steering.angleArcRadius * 0.45,
-				]}
-				center
-				zIndexRange={[3, 0]}
-				style={{ pointerEvents: 'none', color: AMBER, fontSize: 10, whiteSpace: 'nowrap' }}
-			>
-				<span ref={label} />
-			</Html>
-		</group>
-	)
-}
-
 export function SteeringMechanism({
 	stateRef,
 	showConstruction,
+	inspection = false,
 	closeup = false,
 	assembly,
-}: Clock & { showConstruction: boolean; closeup?: boolean; assembly?: string }) {
+}: Clock & { showConstruction: boolean; inspection?:boolean; closeup?: boolean; assembly?: string }) {
 	const amount = useTeardownProgress()
 	const detail = closeup && amount < 0.01
 	return (
@@ -1045,17 +749,15 @@ export function SteeringMechanism({
 					<SteeringColumn stateRef={stateRef} />
 					<Rack stateRef={stateRef} />
 					{STEERING_WHEELS.map((id) => (
-						<SteeringCorner key={id} id={id} stateRef={stateRef} />
+						<SteeringCorner inspection={inspection} key={id} id={id} stateRef={stateRef} />
 					))}
 				</>
 			)}
-			{!assembly && <SteeringDifferential stateRef={stateRef} closeup={detail} />}
+			{!assembly && !inspection && <SteeringDifferential stateRef={stateRef} closeup={detail} />}
 			{showConstruction && amount < 0.02 && (
 				<>
 					<SteeringContext />
-					<AckermannConstruction stateRef={stateRef} />
-					<SteeringAngle stateRef={stateRef} side={-1} />
-					<SteeringAngle stateRef={stateRef} side={1} />
+					<AckermannPlan stateRef={stateRef} />
 				</>
 			)}
 		</group>

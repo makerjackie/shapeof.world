@@ -1,5 +1,6 @@
 /** Contact-shadow pass adapted from drei (MIT, see DREI-LICENSE.txt). */
-import { useEffect, useMemo, useRef, type RefObject } from 'react'
+import { retain } from './resource-lifetime'
+import { useLayoutEffect, useEffect, useMemo, useRef, type RefObject } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { HorizontalBlurShader } from 'three/examples/jsm/shaders/HorizontalBlurShader.js'
 import { VerticalBlurShader } from 'three/examples/jsm/shaders/VerticalBlurShader.js'
@@ -55,18 +56,12 @@ export function StudioShadows({
 	useEffect(() => {
 		dirty.current = true
 	}, [revision, resources])
-	useEffect(
-		() => () => {
-			for (const r of [
-				resources.target,
-				resources.blur,
-				resources.depth,
-				resources.geometry,
-				resources.horizontal,
-				resources.vertical,
-			])
-				r.dispose()
-		},
+	useLayoutEffect(
+		() =>
+			retain(resources, () => {
+				for (const r of [resources.target, resources.blur, resources.depth, resources.geometry, resources.horizontal, resources.vertical])
+					r.dispose()
+			}),
 		[resources],
 	)
 	useFrame(({ clock }) => {
@@ -120,19 +115,9 @@ export function StudioShadows({
 	}, 0.7)
 	return (
 		<group ref={group}>
-			<mesh
-				position={[0, G.floorY + 0.004, 0]}
-				rotation={[-Math.PI / 2, 0, 0]}
-				scale={[1, -1, 1]}
-				onUpdate={(mesh) => mesh.layers.set(2)}
-			>
+			<mesh position={[0, G.floorY + 0.004, 0]} rotation={[-Math.PI / 2, 0, 0]} scale={[1, -1, 1]} onUpdate={(mesh) => mesh.layers.set(2)}>
 				<planeGeometry args={[12, 12]} />
-				<meshBasicMaterial
-					map={resources.target.texture}
-					transparent
-					opacity={0.85}
-					depthWrite={false}
-				/>
+				<meshBasicMaterial map={resources.target.texture} transparent opacity={0.85} depthWrite={false} />
 			</mesh>
 		</group>
 	)

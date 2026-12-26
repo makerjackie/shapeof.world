@@ -110,6 +110,16 @@ describe('three-shaft constant-mesh transmission', () => {
 			previous = next
 		}
 	})
+	it('keeps a paused selection seated across a stale render of the old selector', () => {
+		const selected = run(3)
+		const paused = {dt: 1 / 60, rpm: 800, slowdown: 40, paused: true}
+		const stale = advanceTransmission(selected, {...paused, requestedGear: 1})
+		const fresh = advanceTransmission(stale, {...paused, requestedGear: 3})
+		expect(fresh).toMatchObject({gear: 3, targetGear: 3, shiftPhase: 'steady', shiftProgress: 1})
+		expect(fresh.sleevePositions).toEqual(sleevePositions(3))
+		expect(fresh.wheelRpm).toBeCloseTo(137.02, 2)
+		expect(fresh.outputAngle).toBe(selected.outputAngle)
+	})
 	it('queues a new request until the current sleeve has finished, and freezes on pause', () => {
 		let state = advanceTransmission(createTransmissionState(1), {
 			dt: 0.2,

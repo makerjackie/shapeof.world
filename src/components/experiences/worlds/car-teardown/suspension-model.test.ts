@@ -1,5 +1,5 @@
-import {describe, expect, it} from 'vitest'
-import {SUSPENSION_GEOMETRY as G, VEHICLE_SPEC as S} from './vehicle-spec'
+import { describe, expect, it } from 'vitest'
+import { SUSPENSION_GEOMETRY as G, VEHICLE_SPEC as S } from './vehicle-spec'
 import {
 	advanceSuspension,
 	createSuspensionState,
@@ -20,8 +20,8 @@ const parameters = {
 	restartToken: 0,
 }
 function run(duration: number, fps = 60, damping: number = S.suspension.damping, slowdown = 1) {
-	const state = createSuspensionState({damping})
-	for (let i = 0; i < Math.round(duration * fps); i++) advanceSuspension(state, {...parameters, damping, slowdown, dt: 1 / fps})
+	const state = createSuspensionState({ damping })
+	for (let i = 0; i < Math.round(duration * fps); i++) advanceSuspension(state, { ...parameters, damping, slowdown, dt: 1 / fps })
 	return state
 }
 
@@ -92,8 +92,8 @@ describe('fixed-step RK4 and damping', () => {
 		for (const speedKmh of G.speedRange)
 			for (const bumpHeight of G.bumpRange)
 				for (const damping of G.dampingPresets) {
-					const state = createSuspensionState({speedKmh, bumpHeight, damping})
-					for (let i = 0; i < 600; i++) advanceSuspension(state, {...parameters, speedKmh, bumpHeight, damping, dt: 1 / 60})
+					const state = createSuspensionState({ speedKmh, bumpHeight, damping })
+					for (let i = 0; i < 600; i++) advanceSuspension(state, { ...parameters, speedKmh, bumpHeight, damping, dt: 1 / 60 })
 					expect(state.settled).toBe(true)
 					for (const p of state.history) {
 						expect(Number.isFinite(p.body + p.wheel)).toBe(true)
@@ -115,20 +115,40 @@ describe('fixed-step RK4 and damping', () => {
 	it('pauses every quantity together, settles once and can replay or reset parameters', () => {
 		const state = run(1)
 		const frozen = structuredClone(state)
-		advanceSuspension(state, {...parameters, dt: 5, paused: true})
+		advanceSuspension(state, { ...parameters, dt: 5, paused: true })
 		expect(state).toEqual(frozen)
-		for (let i = 0; i < 600; i++) advanceSuspension(state, {...parameters, dt: 1 / 60})
+		for (let i = 0; i < 600; i++) advanceSuspension(state, { ...parameters, dt: 1 / 60 })
 		expect(state.active).toBe(false)
 		expect(state.settled).toBe(true)
 		const stoppedAt = state.time
-		advanceSuspension(state, {...parameters, dt: 5})
+		advanceSuspension(state, { ...parameters, dt: 5 })
 		expect(state.time).toBe(stoppedAt)
-		advanceSuspension(state, {...parameters, restartToken: 1, dt: 0})
+		advanceSuspension(state, { ...parameters, restartToken: 1, dt: 0 })
 		expect(state.time).toBe(0)
 		expect(state.active).toBe(true)
 		expect(state.history).toHaveLength(1)
-		advanceSuspension(state, {...parameters, speedKmh: 30, dt: 0})
+		advanceSuspension(state, { ...parameters, speedKmh: 30, dt: 0 })
 		expect(state.parameters.speedKmh).toBe(30)
 		expect(state.front.body).toBe(0)
 	})
+})
+
+it('measures front peaks at full integration rate and clears them on replay', () => {
+	const state = createSuspensionState()
+	let wheel = 0,
+		body = 0
+	for (let i = 0; i < Math.round(2 / G.fixedStep); i++) {
+		advanceSuspension(state, { ...parameters, dt: G.fixedStep })
+		wheel = Math.max(wheel, Math.abs(state.front.wheel))
+		body = Math.max(body, Math.abs(state.front.body))
+	}
+	expect(wheel).toBeGreaterThan(body)
+	expect(body).toBeGreaterThan(0)
+	for (const fps of [24, 60, 120]) {
+		const coarse = run(2, fps)
+		expect(coarse.peakWheel).toBeCloseTo(wheel, 10)
+		expect(coarse.peakBody).toBeCloseTo(body, 10)
+	}
+	advanceSuspension(state, { ...parameters, dt: 0, restartToken: 1 })
+	expect([state.peakWheel, state.peakBody]).toEqual([0, 0])
 })

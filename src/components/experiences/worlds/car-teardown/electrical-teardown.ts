@@ -4,8 +4,8 @@ import {
 	CHASSIS_GEOMETRY as G,
 	VEHICLE_SPEC as S,
 } from './vehicle-spec'
-const E = A.electrical,
-	engine = S.engine.geometry
+import { ELECTRICAL_INSTALL as I } from './electrical-install'
+const E = A.electrical
 const def = (
 	id: string,
 	zh: string,
@@ -16,7 +16,7 @@ const def = (
 	offset: readonly [number, number, number],
 	anchor: [number, number, number],
 	partIds: string[],
-	value: string,
+	value: string | { label: ReturnType<typeof b>; value: string },
 	material = b('铜、铝与绝缘材料', 'Copper, aluminum and insulation'),
 ): TeardownDefinition => ({
 	id,
@@ -27,7 +27,7 @@ const def = (
 	offset,
 	anchor,
 	partIds,
-	data: [{ label: b('关键数据', 'Key data'), value }],
+	data: [typeof value === 'string' ? { label: b('关键数据', 'Key data'), value } : value],
 })
 export const ELECTRICAL_TEARDOWN: readonly TeardownDefinition[] = [
 	def(
@@ -51,9 +51,12 @@ export const ELECTRICAL_TEARDOWN: readonly TeardownDefinition[] = [
 		'Converts engine rotation into electricity and recharges the battery.',
 		2,
 		E.alternator,
-		[engine.accessoryDriveX, engine.alternatorY, engine.alternatorZ],
+		[...I.pulley],
 		['alternator', 'alternator-pulley'],
-		'2.05 × rpm',
+		{
+			label: b('发电机 / 曲轴转速比', 'Alternator / crankshaft speed ratio'),
+			value: `${S.electrical.alternatorPulleyRatio.toFixed(2)}∶1`,
+		},
 	),
 	def(
 		'electrical-starter',
@@ -63,7 +66,7 @@ export const ELECTRICAL_TEARDOWN: readonly TeardownDefinition[] = [
 		'Uses battery power to turn the flywheel during starting.',
 		1,
 		E.starter,
-		[S.transmission.clutchX, engine.starterY, engine.starterZ],
+		[...I.starter],
 		['starter'],
 		'12 V',
 	),
@@ -101,9 +104,9 @@ export const ELECTRICAL_TEARDOWN: readonly TeardownDefinition[] = [
 		'Raises battery voltage to fire each spark plug.',
 		4,
 		E.coils,
-		[S.engine.cylinder1X - S.engine.cylinderSpacing * 1.5, engine.camY, 0],
+		[...I.coilBank],
 		[1, 2, 3, 4].map((n) => `ignition-coil-${n}`),
-		'4 × 12 V',
+		{ label: b('单只初级供电', 'Primary supply per coil'), value: '12 V' },
 	),
 	def(
 		'electrical-headlights',

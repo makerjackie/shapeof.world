@@ -39,15 +39,15 @@ describe('steering and differential working geometry', () => {
 			Math.PI / 2,
 			12,
 		)
-		// Relative to the carrier, the right side gear rotates at +delta.
-		// Both opposed planets rotate negatively about their own outward axes.
+		// Relative to the carrier, the faster right wheel rotates about −Z at delta.
+		// Both opposed planets rotate positively about their own outward axes.
 		for (const planetSide of [-1, 1]) {
 			const delta = 3.7,
 				contact = new T.Vector3(0, planetSide * sideRadius, planetRadius)
-			const sideVelocity = new T.Vector3(0, 0, delta).cross(contact)
+			const sideVelocity = new T.Vector3(0, 0, -delta).cross(contact)
 			const planetVelocity = new T.Vector3(
 				0,
-				(-planetSide * delta * sideRadius) / planetRadius,
+				(planetSide * delta * sideRadius) / planetRadius,
 				0,
 			).cross(contact)
 			expect(planetVelocity.x).toBeCloseTo(sideVelocity.x, 12)
@@ -61,9 +61,9 @@ describe('steering and differential working geometry', () => {
 		// faces a gap at +/-Y in its own XY plane, so no extra half-pitch is added.
 		expect(Math.cos((Math.PI / 2) * S.transmission.differential.sideTeeth)).toBeCloseTo(1, 12)
 		expect(Math.cos((Math.PI / 2) * S.transmission.differential.planetTeeth)).toBeCloseTo(-1, 12)
-		// The reversed 41-tooth ring meets the pinion at its local -X gap.
-		expect(Math.cos(Math.PI * S.transmission.finalDrive.driven)).toBeCloseTo(-1, 12)
-		expect(Math.cos(0 * S.transmission.finalDrive.driver)).toBe(1)
+		// The forward-facing 11-tooth pinion presents its −X gap to the ring’s +X tooth.
+		expect(Math.cos(Math.PI * S.transmission.finalDrive.driver)).toBeCloseTo(-1, 12)
+		expect(Math.cos(0 * S.transmission.finalDrive.driven)).toBe(1)
 	})
 	it('orients the pinion shaft and rack pitch line orthogonally', () => {
 		const quaternion = rackPinionQuaternion()
@@ -77,4 +77,13 @@ describe('steering and differential working geometry', () => {
 		expect(fullTravel).toBeCloseTo(0.084823, 6)
 		expect(2 * fullTravel).toBeLessThan(G.rackTeeth * Math.PI * G.rackModule)
 	})
+})
+
+it('passes a cylindrical cross pin all the way through the planet bore', () => {
+	const pieces = createDifferentialResources()
+	const a = pieces.planet.getAttribute('position')
+	let min=Infinity
+	for (let i=0;i<a.count;i++) min = Math.min(min,Math.hypot(a.getX(i),a.getY(i)))
+	expect(min - G.planetAxleRadius).toBeCloseTo(.00011,7)
+	Object.values(pieces).forEach(g=>g.dispose())
 })

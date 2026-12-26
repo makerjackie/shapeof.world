@@ -13,7 +13,7 @@ export const COLUMN_AXIS: SteeringPoint = [
 	-Math.sin(G.columnInclination),
 	0,
 ]
-export const RACK_NORMAL: SteeringPoint = [COLUMN_AXIS[1], -COLUMN_AXIS[0], 0]
+export const RACK_NORMAL: SteeringPoint = [-COLUMN_AXIS[1], COLUMN_AXIS[0], 0]
 export const PINION_POSITION: SteeringPoint = [
 	S.steering.rackPosition[0] + RACK_NORMAL[0] * (G.rackRadius + RACK_PINION_RADIUS),
 	S.steering.rackPosition[1] + RACK_NORMAL[1] * (G.rackRadius + RACK_PINION_RADIUS),

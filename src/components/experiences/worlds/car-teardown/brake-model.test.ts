@@ -61,6 +61,24 @@ describe('floating-caliper hydraulic chain', () => {
 			advanceBrake(released, {...step, dt: 0.075, pedalForceN: 300}).pressureFrontProgress,
 		).toBeCloseTo(0.25, 8)
 	})
+	it('clamps on the first force sample even when the circuit highlight is far upstream', () => {
+		const initial = createBrakeState(40)
+		const first = advanceBrake(initial, {...step, dt: 1/120, slowdown: 2, pedalForceN: 300})
+		expect(first.speedMps).toBeLessThan(initial.speedMps)
+		expect(first.pressureFrontProgress).toBeLessThan(.03)
+		expect(caliperTravel(first).engagement).toBe(1)
+		const coast = advanceBrake(first, step)
+		expect(caliperTravel(coast).engagement).toBe(0)
+		expect(coast.speedMps).toBe(first.speedMps)
+		expect(coast.distanceM - first.distanceM).toBeCloseTo(first.speedMps * step.dt, 12)
+	})
+	it('keeps the pads closed when a paused test is reset under pressure', () => {
+		const applied = advanceBrake(createBrakeState(), {...step,paused:true,pedalForceN:300})
+		const reset = advanceBrake(applied, {...step,paused:true,pedalForceN:300,speedKmh:60})
+		expect(caliperTravel(reset).engagement).toBe(1)
+		expect(reset.distanceM).toBe(0)
+		expect(reset.speedKmh).toBe(60)
+	})
 	it('pauses both clocks and restarts only from an explicit speed or restart change', () => {
 		const moving = advanceBrake(createBrakeState(), {...step, pedalForceN: 300})
 		const paused = advanceBrake(moving, {...step, dt: 1, pedalForceN: 300, paused: true})

@@ -1,10 +1,10 @@
-import {useEffect, useMemo, useRef, type RefObject} from 'react'
+import {useOwnedResource} from './resource-lifetime'
+import {useMemo, useRef, type RefObject} from 'react'
 import {useFrame} from './animation'
 import * as T from 'three'
-import {BODY_GEOMETRY as B, CHASSIS_GEOMETRY as C, SUSPENSION_GEOMETRY as G, VEHICLE_SPEC as S} from './vehicle-spec'
-import {TeardownPart, useTeardownProgress, useTeardown} from './TeardownPart'
+import {CHASSIS_GEOMETRY as C, SUSPENSION_GEOMETRY as G, VEHICLE_SPEC as S} from './vehicle-spec'
+import {TeardownPart, useTeardown} from './TeardownPart'
 import {ROAD_TEARDOWN_SPEC as R, outwardOffset} from './road-teardown-spec'
-import {bodyPoint, cabinPoint} from './body-geometry'
 import type {SuspensionState} from './suspension-model'
 import {Wheel} from './Wheels'
 
@@ -105,7 +105,7 @@ function MovingSpring({stateRef, from, to, id}: {stateRef: StateRef; from: Point
 			quaternion: new T.Quaternion(),
 		}
 	}, [])
-	useEffect(() => () => cache.geometry.dispose(), [cache])
+	useOwnedResource(cache.geometry)
 	useFrame(() => {
 		if (!mesh.current) return
 		from(stateRef.current, cache.a)
@@ -155,7 +155,7 @@ function MovingSpring({stateRef, from, to, id}: {stateRef: StateRef; from: Point
 	return (
 		<group userData={{partId: id}}>
 			<mesh ref={mesh} geometry={cache.geometry} castShadow>
-				<meshStandardMaterial color={G.springColor} metalness={0.85} roughness={0.25} />
+				<meshStandardMaterial color={G.springColor} metalness={.45} roughness={.3} />
 			</mesh>
 			{[lowerSeat, upperSeat].map((ref, i) => (
 				<mesh
@@ -186,7 +186,7 @@ function Damper({stateRef, from, to, id, bodyLength}: {stateRef: StateRef; from:
 	}, [from, to, bodyLength])
 	return (
 		<group userData={{partId: id}}>
-			<MovingBar stateRef={stateRef} from={from} to={middle} radius={G.shockRadius} color="#46596c" />
+			<MovingBar stateRef={stateRef} from={from} to={middle} radius={G.shockRadius} color="#496f8c" />
 			<MovingBar
 				stateRef={stateRef}
 				from={middle}
@@ -428,140 +428,9 @@ function Subframes({stateRef}: {stateRef: StateRef}) {
 	)
 }
 
-function BodyOutline({stateRef}: {stateRef: StateRef}) {
-	const group = useRef<T.Group>(null)
-	const geometry = useMemo(() => {
-		const vertices: number[] = []
-		const add = (fn: (t: number) => T.Vector3) => {
-			for (let i = 0; i < G.outlineSegments; i++)
-				vertices.push(...fn(i / G.outlineSegments).toArray(), ...fn((i + 1) / G.outlineSegments).toArray())
-		}
-		const start = B.sections[0][0],
-			end = B.sections[B.sections.length - 1][0]
-		for (const side of [-1, 1]) {
-			for (const angle of [B.shoulderParameter * Math.PI, B.flankParameter * Math.PI])
-				add((t) => bodyPoint(T.MathUtils.lerp(start, end, t), side * angle))
-			add((t) =>
-				cabinPoint(
-					T.MathUtils.lerp(B.cabinSections[0][0], B.cabinSections[B.cabinSections.length - 1][0], t),
-					side * B.glazing.sideTopAngle,
-				),
-			)
-		}
-		for (const x of [start, end]) add((t) => bodyPoint(x, t * Math.PI * 2))
-		const g = new T.BufferGeometry()
-		g.setAttribute('position', new T.Float32BufferAttribute(vertices, 3))
-		return g
-	}, [])
-	useEffect(() => () => geometry.dispose(), [geometry])
-	useFrame(() => {
-		if (group.current) {
-			group.current.position.y = stateRef.current.heave
-			group.current.rotation.z = stateRef.current.pitch
-		}
-	})
-	return (
-		<group ref={group} name="suspension-body-outline">
-			<lineSegments geometry={geometry}>
-				<lineBasicMaterial color="#91a5b8" transparent opacity={G.outlineOpacity} depthWrite={false} />
-			</lineSegments>
-		</group>
-	)
-}
-
-function MovingRoad({stateRef}: {stateRef: StateRef}) {
-	const asphalt = useMemo(() => {
-		const material = new T.MeshPhysicalMaterial({
-			color: R.suspension.asphaltColor,
-			specularIntensity: 0.04,
-			envMapIntensity: 0.06,
-			roughness: 1,
-			metalness: 0,
-		})
-		material.onBeforeCompile = (shader) => {
-			shader.vertexShader = 'varying vec3 vRoadPosition;\n' + shader.vertexShader
-			shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvRoadPosition=position;')
-			shader.fragmentShader = 'varying vec3 vRoadPosition;\n' + shader.fragmentShader
-			shader.fragmentShader = shader.fragmentShader.replace(
-				'#include <color_fragment>',
-				`#include <color_fragment>
-float aggregate=fract(sin(dot(floor(vRoadPosition.xz*${R.suspension.grainFrequency.toFixed(1)}),vec2(127.1,311.7)))*43758.5453);
-diffuseColor.rgb*=1.0+(aggregate-.5)*${R.suspension.grainStrength.toFixed(2)};`,
-			)
-		}
-		material.customProgramCacheKey = () => 'car-asphalt-grain-r4'
-		return material
-	}, [])
-	useEffect(() => () => asphalt.dispose(), [asphalt])
-	const bump = useRef<T.Mesh>(null),
-		marks = useRef<T.Group>(null)
-	const geometry = useMemo(() => {
-		const positions: number[] = [],
-			indices: number[] = [],
-			segments = G.outlineSegments
-		for (let i = 0; i <= segments; i++) {
-			const t = i / segments
-			for (const side of [-1, 1]) positions.push(t * G.bumpWidth, (1 - Math.cos(t * Math.PI * 2)) / 2, (side * G.roadWidth) / 2)
-			if (i < segments) {
-				const a = i * 2
-				indices.push(a, a + 2, a + 1, a + 1, a + 2, a + 3)
-			}
-		}
-		const g = new T.BufferGeometry()
-		g.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
-		g.setIndex(indices)
-		g.computeVertexNormals()
-		return g
-	}, [])
-	useEffect(() => () => geometry.dispose(), [geometry])
-	useFrame(() => {
-		const state = stateRef.current
-		if (bump.current) {
-			bump.current.position.x = S.dimensions.frontAxleX + (G.firstContactTime * state.parameters.speedKmh) / 3.6 - state.distance
-			bump.current.scale.y = state.parameters.bumpHeight
-			bump.current.visible = Math.abs(bump.current.position.x) < G.roadLength / 2
-		}
-		if (marks.current)
-			for (let i = 0; i < marks.current.children.length; i++)
-				marks.current.children[i].position.x =
-					T.MathUtils.euclideanModulo(Math.floor(i / 2) * G.roadMarkSpacing - state.distance, G.roadLength) - G.roadLength / 2
-	})
-	return (
-		<group name="suspension-moving-road">
-			<mesh position={[0, -G.roadThickness / 2, 0]} receiveShadow material={asphalt}>
-				<boxGeometry args={[G.roadLength, G.roadThickness, G.roadWidth]} />
-			</mesh>
-			<mesh ref={bump} geometry={geometry} receiveShadow>
-				<meshPhysicalMaterial
-					specularIntensity={0.04}
-					color={R.suspension.bumpColor}
-					envMapIntensity={0.06}
-					roughness={1}
-					metalness={0}
-					side={T.DoubleSide}
-				/>
-			</mesh>
-			<group ref={marks}>
-				{Array.from({length: Math.ceil(G.roadLength / G.roadMarkSpacing)}, (_, i) =>
-					[-1, 1].map((side) => (
-						<mesh key={`${i}-${side}`} position={[0, G.roadMarkY, side * G.roadEdgeZ]} rotation={[-Math.PI / 2, 0, 0]}>
-							<planeGeometry args={[G.roadMarkLength, G.roadMarkWidth]} />
-							<meshBasicMaterial color="#687680" transparent opacity={0.4} depthWrite={false} />
-						</mesh>
-					)),
-				)}
-			</group>
-		</group>
-	)
-}
-
-/** All motion comes from stateRef: no independent oscillator or animation clock. */
 export function SuspensionMechanism({stateRef, assembly, corner = false}: {corner?: boolean; stateRef: StateRef; assembly?: string}) {
-	const amount = useTeardownProgress()
 	return (
 		<group name="suspension-mechanism">
-			{!assembly && !corner && <MovingRoad stateRef={stateRef} />}
-			{false && amount < 0.01 && <BodyOutline stateRef={stateRef} />}
 			{!assembly && !corner && <Subframes stateRef={stateRef} />}
 			{(['front', 'rear'] as const).flatMap((axle, a) =>
 				([-1, 1] as const).map((side, i) =>

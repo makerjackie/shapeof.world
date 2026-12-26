@@ -1,12 +1,15 @@
-import {createContext, useContext, useEffect, useMemo, useRef, type RefObject} from 'react'
-import {useMeshPartInspection, type PartInspection} from './mesh-parts'
-import {conceptBodyGroupOf} from './concept-body'
-import {useTeardown} from './TeardownPart'
-import {useFrame} from '@react-three/fiber'
+import { createContext, useContext, useLayoutEffect, useMemo, useRef, type RefObject } from 'react'
+import { retain } from './resource-lifetime'
+import { useMeshPartInspection, type PartInspection } from './mesh-parts'
+import { conceptBodyGroupOf } from './concept-body'
+import { ROAD_TEARDOWN_SPEC } from './road-teardown-spec'
+import { useTeardown } from './TeardownPart'
+import { wheelRepresentative } from './part-hit'
+import { useFrame } from '@react-three/fiber'
 import * as T from 'three'
-import type {GLTF} from 'three/addons/loaders/GLTFLoader.js'
-import type {WheelPose} from './Wheels'
-import {VEHICLE_SPEC as S} from './vehicle-spec'
+import type { GLTF } from 'three/addons/loaders/GLTFLoader.js'
+import type { WheelPose } from './Wheels'
+import { VEHICLE_SPEC as S } from './vehicle-spec'
 
 export const CarAssetContext = createContext<GLTF | null>(null)
 export const useCarAsset = () => useContext(CarAssetContext)
@@ -41,9 +44,8 @@ export function disposeAssetMaterials(scene: T.Group) {
 	})
 	seen.forEach((m) => m.dispose())
 }
-/** The asset's dark teal paint vanishes on the dark stage. A light graphite metallic keeps the body's
- * form readable and leaves amber free for the active part. Only the main paint changes; the lower trim stays dark. */
-const STAGE_PAINT = {color: '#8a9199', metalness: 0.88, roughness: 0.3}
+/** Clear-coated copper paint on the exterior panels. The dark sill trim is retained. */
+const STAGE_PAINT = { color: '#dd5024', metalness: 0.71, roughness: 0.235 }
 function stagePaint(model: T.Object3D) {
 	model.traverse((o) => {
 		if (!(o instanceof T.Mesh)) return
@@ -60,7 +62,7 @@ function stagePaint(model: T.Object3D) {
  * (twice for double-sided glass, again inside the floor-reflection pass): the whole-car view sat at
  * about 11 fps on an M1. Tinted, environment-reflecting transparent glass keeps the cabin readable
  * without the extra pass. Glass does not cast shadows, so the cabin is lit through it. */
-const STAGE_GLASS = {color: '#141b21', opacity: 0.4, roughness: 0.04, envMapIntensity: 1.6}
+const STAGE_GLASS = { color: '#141b21', opacity: 0.4, roughness: 0.04, envMapIntensity: 1.6 }
 export function stageGlass(model: T.Object3D) {
 	const replaced = new Map<T.Material, T.Material>()
 	model.traverse((o) => {
@@ -100,12 +102,14 @@ export function ConceptBody({
 	asset,
 	amount,
 	hood,
+	dive,
 	bodyOnly = false,
 	inspection,
 }: {
 	asset: GLTF
 	amount: number
 	hood: boolean
+	dive?: RefObject<number>
 	bodyOnly?: boolean
 	inspection?: PartInspection
 }) {
@@ -119,20 +123,46 @@ export function ConceptBody({
 			if (node.userData.kind === 'door') node.userData.side = Math.sign(new T.Box3().setFromObject(node).getCenter(new T.Vector3()).z) || 1
 		return clone
 	}, [asset])
-	useEffect(() => () => disposeAssetMaterials(model), [model])
-	const handlers = useMeshPartInspection(model, inspection ?? {active: false, hovered: null, selected: null})
-	useFrame(() => {
+	useLayoutEffect(() => retain(model, disposeAssetMaterials), [model])
+	// Cut the bonnet and nose from front to back before the travelling
+	// lens can cross the carbon lining. Set up clipping when the bay first
+	// opens so the dive uses an already-linked shader on mobile.
+	const sweep = useMemo(() => new T.Plane(new T.Vector3(-1, 0, 0), 4), [])
+	useLayoutEffect(() => {
+		if (!hood) return
+		const skins = new Set<T.Material>()
+		model.traverse((o) => {
+			if (!(o instanceof T.Mesh)) return
+			for (const m of Array.isArray(o.material) ? o.material : [o.material]) skins.add(m)
+		})
+		const planes = [sweep]
+		for (const m of skins) {
+			m.clippingPlanes = planes
+			m.clipShadows = true
+			m.needsUpdate = true
+		}
+		return () => {
+			for (const m of skins) {
+				m.clippingPlanes = null
+				m.clipShadows = false
+				m.needsUpdate = true
+			}
+		}
+	}, [sweep, hood, model])
+	const handlers = useMeshPartInspection(model, inspection ?? { active: false, hovered: null, selected: null })
+	useFrame((_, delta) => {
+		sweep.constant = dive ? T.MathUtils.lerp(2.85, 0.54, T.MathUtils.smoothstep(dive.current, 0.09, 0.395)) : 4
 		for (const node of model.children) {
-			const {kind, bindOrigin = [0, 0, 0]} = node.userData
+			const { kind, bindOrigin = [0, 0, 0] } = node.userData
 			node.visible = kind !== 'wheel' && (!bodyOnly || kind === 'body' || kind === 'door' || kind === 'hood' || kind === 'hatch')
 			// Remove the canopy glazing only in the inspection view; it overhangs the engine.
 			if (hood && /BodyWindshield/.test(node.name)) node.visible = false
 			node.position.fromArray(bindOrigin)
-			if (kind === 'interior') node.position.y += layerProgress(amount, 0.2) * 0.92
-			else if (node.name === 'BodyUnderside') node.position.y += layerProgress(amount, 0.2) * 0.55
-			else node.position.y += layerProgress(amount, 0) * 1.85
+			if (kind === 'interior') node.position.y += layerProgress(amount, 0.2) * 1.26
+			else if (node.name === 'BodyUnderside') node.position.y += layerProgress(amount, 0.2) * 1.05
+			else node.position.y += layerProgress(amount, 0) * S.explosion.body[1]
 			if (kind === 'door') node.position.z += (node.userData.side ?? 1) * amount * 0.55
-			if (kind === 'hood') node.rotation.z = T.MathUtils.damp(node.rotation.z, hood ? -1.04 : 0, 8, 0.016)
+			if (kind === 'hood') node.rotation.z = T.MathUtils.damp(node.rotation.z, hood ? -1.04 : 0, 5, Math.min(delta, 0.06))
 		}
 	})
 	return <primitive object={model} {...handlers} />
@@ -164,17 +194,21 @@ export function ConceptWheel({
 			if (node.userData.key === key) {
 				const wheel = node.clone(true)
 				wheel.userData.teardownId = /-tire$/.test(node.name) ? 'susp-tyres' : 'susp-rims'
+				wheel.userData.baseZ = wheel.position.z
 				group.add(wheel)
 			}
 		return group
 	}, [asset, key])
 	// Wheels inside a chassis teardown are inspectable like its procedural parts.
 	const teardown = useTeardown()
+	const inspecting = teardown.system === 'chassis' && teardown.parts.some((part) => part.id === 'susp-tyres')
 	const handlers = useMeshPartInspection(model, {
-		active: teardown.system === 'chassis' && teardown.parts.some((part) => part.id === 'susp-tyres'),
+		active: inspecting,
 		hovered: teardown.hovered,
 		selected: teardown.selected,
-		anchorsRef: teardown.anchorsRef,
+		// Four simultaneous writers made a stored tyre link focus one wheel
+		// while the label jumped to whichever other corner rendered last.
+		anchorsRef: wheelRepresentative(axle, side) ? teardown.anchorsRef : undefined,
 		onHover: teardown.onHover,
 		onSelect: teardown.onSelect,
 	})
@@ -184,15 +218,20 @@ export function ConceptWheel({
 			pose.current.position.set(
 				axle === 'front' ? S.dimensions.frontAxleX : S.dimensions.rearAxleX,
 				S.wheels.radius + (poseRef?.current.heave ?? 0),
-				side * (track / 2 + explode * 0.56),
+				side * (track / 2 + explode * S.explosion.wheelOutward),
 			)
 			pose.current.rotation.y = poseRef?.current.steer ?? 0
 		}
-		if (spin.current) spin.current.rotation.z = (spinRef ?? (axle === 'rear' ? rearSpinRef : undefined))?.current ?? 0
+		for (const piece of model.children) {
+			const tyre = piece.userData.teardownId === 'susp-tyres'
+			const distance = ROAD_TEARDOWN_SPEC.suspension[tyre ? 'tyres' : 'rims'][2]
+			piece.position.z = piece.userData.baseZ + (inspecting ? side * distance * teardown.amount : 0)
+		}
+		if (spin.current) spin.current.rotation.z = -((spinRef ?? (axle === 'rear' ? rearSpinRef : undefined))?.current ?? 0)
 	})
 	return (
 		<group ref={pose}>
-			<group ref={spin}>
+			<group ref={spin} name={key + '-spin'}>
 				<primitive object={model} {...handlers} />
 			</group>
 		</group>

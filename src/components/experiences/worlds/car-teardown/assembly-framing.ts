@@ -15,7 +15,7 @@ export function assemblyFrame(
 		up = new T.Vector3().crossVectors(direction, right)
 	const tan = Math.tan((fov * Math.PI) / 360),
 		width = mobile ? 0.82 : 0.6,
-		height = mobile ? 0.32 : 0.63
+		height = mobile ? 0.392 : 0.63
 	const corners =
 		vertices ??
 		[box.min.x, box.max.x].flatMap((x) =>
