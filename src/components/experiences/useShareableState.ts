@@ -16,6 +16,8 @@ export type PublishedShareState = {
    * 52% of its distance — look what happened to the ocean".
    */
   summary?: string
+  /** A scene can ask a more specific question after the visitor changes the experiment. */
+  question?: string
 }
 
 /**
@@ -61,10 +63,9 @@ function readIncomingState(): Record<string, string> {
   }
 }
 
-export type ShareableStateInput = {
+export type ShareableStateInput = Pick<PublishedShareState, 'summary' | 'question'> & {
   /** Current state, small and flat. Restored by `useIncomingShareState`. */
   state: ShareState
-  summary?: string
 }
 
 /**
@@ -94,12 +95,12 @@ export function useIncomingShareState(): Record<string, string> {
  * Publish the world's current state so the shell can build a share link that
  * restores it. Worlds call this on every render with their live values.
  */
-export function useShareableState({ state, summary }: ShareableStateInput): string {
+export function useShareableState({ state, summary, question }: ShareableStateInput): string {
   const store = useContext(ShareStateContext)
   const packed = encodeShareState(state)
 
-  const latest = useRef<PublishedShareState>({ packed, summary })
-  latest.current = { packed, summary }
+  const latest = useRef<PublishedShareState>({ packed, summary, question })
+  latest.current = { packed, summary, question }
   if (store) store.current = latest.current
 
   return packed

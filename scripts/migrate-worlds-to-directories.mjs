@@ -76,7 +76,7 @@ const FILE_ALIASES = {
   'apollo-tour': 'model-viewer-rover',
   'apollonian-model': 'descartes-circle-packing',
   'pocket-beaker-model': 'beaker-reactions',
-  'flight-network-journey': 'global-flight-flow',
+  'flight-network-journey': 'global-flight-network',
   'manhattan-journey': 'allmaps-manhattan',
   'hook-length-model': 'young-hook-length',
   'entanglement-model': 'quantum-entanglement',

@@ -26,17 +26,19 @@ designed textures, not scientific or location recordings. 音频来源逐条记�
 
 ## 3. Historical global flight network
 
-- Renderer: [Flowmap.gl](https://github.com/FlowmapBlue/flowmap.gl) 9.4.0
-  (Apache-2.0) on [deck.gl](https://github.com/visgl/deck.gl) 9.3.6 (MIT).
-- Routes and airports: [OpenFlights](https://openflights.org/data), ODbL-1.0
-  / DbCL-1.0. The route source stopped updating in June 2014, so the interface
-  says **historical snapshot** and never presents it as current traffic.
-- Derived database: `public/assets/flow/global-routes.json`, containing the 220
-  best-connected airports and 1,800 strongest aggregated airport pairs from
-  the 67,663-record source. It remains available under ODbL-1.0.
-- Boundaries: Natural Earth 110m countries, public domain. They are visual
-  context, not a political-boundary claim.
-- Rebuild: `node scripts/build-openflights-data.mjs`.
+- [OpenFlights](https://openflights.org/data) stopped updating routes in
+  June 2014. Airport names and coordinates come from a later directory.
+  The engine uses route codes at the time of the snapshot.
+- [The derived dataset](public/assets/flow/NOTICE.md) uses ODbL-1.0 for
+  the databases and DbCL-1.0 for their contents. The active file
+  `public/assets/flow/nonstop-2014.bin` has 3,214 airports and 36,906
+  directed nonstop links, including 3,052 with codeshare-only evidence.
+  The old `global-routes.json` remains available for earlier versions.
+- Rebuild with `node scripts/build-openflights-data.mjs`. To work offline,
+  pass a folder containing both input files from the pinned revision.
+- The site projects the globe and flat map directly with WebGL2 and Canvas.
+  A software projection handles missing graphics support. Image credits,
+  tests, sampling and model assumptions are in the [scene notes](src/components/experiences/worlds/global-flight-network/SOURCE.md).
 - Shared land mask: `public/assets/submarine-cables/land.json` is a simplified
   public-domain Natural Earth derivative retained for `earth-spin-orbit`.
   Rebuild with `node scripts/generate-earth-land-mask.mjs`; provenance is

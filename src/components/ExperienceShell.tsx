@@ -1038,7 +1038,7 @@ function ExperienceShellView({
         onClose={closeShare}
         capture={shareStore.capture}
         url={shareOpen ? buildShareUrl() : ''}
-        question={issueCopy?.question ?? worldText(world, 'question')}
+        question={issueCopy?.question ?? shareStore.current.question ?? worldText(world, 'question')}
         summary={shareStore.current.summary}
         posterUrl={assetUrl(world.posterDesktop ?? world.poster)}
         accent={world.accent}

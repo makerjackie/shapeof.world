@@ -474,14 +474,8 @@ Exact license: /assets/oss-source/LICENSE-model-viewer.txt
 OpenSeadragon 6.0.2 — BSD-3-Clause
 Exact license: /assets/oss-source/LICENSE-openseadragon.txt
 
-Flowmap.gl 9.4.0 — Apache-2.0
-Exact license: /assets/oss-source/LICENSE-flowmap.txt
-
 WorldWide Telescope WebGL engine — MIT
 Exact inspected upstream license: /assets/oss-source/LICENSE-worldwide-telescope.txt
-
-deck.gl 9.3.6 — MIT
-Exact license: /assets/oss-source/LICENSE-deck-gl.txt
 
 Three.js CSS3D Periodic Table — MIT
 Exact inspected upstream license: /assets/oss-source/LICENSE-three-periodic-table.txt
@@ -492,8 +486,17 @@ publisher-hosted Zoomify tile pyramid. Credit: NASA, ESA, B. Williams
 (University of Washington). Source: https://esahubble.org/images/heic2501a/
 
 The historical flight network is a derivative of the OpenFlights airport and
-route databases, available under ODbL-1.0 / DbCL-1.0. The derived JSON remains
-available under those terms. Source: https://openflights.org/data
+route databases, available under ODbL-1.0 / DbCL-1.0. Both derived databases
+remain available under those terms. Source: https://openflights.org/data
+Current network: /assets/flow/nonstop-2014.bin
+Legacy snapshot: /assets/flow/global-routes.json
+Reconstruction notes and license links: /assets/flow/NOTICE.md
+
+Legacy rendering engines for the former network view
+Flowmap.gl 9.4.0 — Apache-2.0
+Exact license: /assets/oss-source/LICENSE-flowmap.txt
+deck.gl 9.3.6 — MIT
+Exact license: /assets/oss-source/LICENSE-deck-gl.txt
 
 --------------------------------------------------------------------------------
 ashemag/human-atlas — MIT

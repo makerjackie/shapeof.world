@@ -12,7 +12,7 @@ export type BilingualText = {
 }
 
 export type IssueExperience =
-  | {renderer: 'global-flight-flow'; focus: 'hubs'}
+  | {renderer: 'global-flight-network'; focus: 'hubs'}
   | {renderer: 'solar-system'; focus: 'falling-sideways'}
   | {renderer: 'cow-anatomy'; focus: 'body-systems-and-cuts'}
   | {renderer: 'periodic-table'; focus: 'four-orders'}
@@ -64,10 +64,10 @@ export const dailyIssues: Array<DailyIssue> = [
     publishedOn: '2026-07-09',
     isLive: false,
     estimatedMinutes: 4,
-    question: {en: 'Which cities reorganize the world without borders?', zh: '如果拿掉国名，世界会被哪些城市重新组织？'},
-    hook: {en: 'Explore 67,663 historical airline routes.', zh: '拖动 67,663 条开放历史航线，点一座机场，看枢纽怎样把远方变成邻居。'},
-    conclusion: {en: 'Globalization depends on a small set of hubs.', zh: '全球化并不是均匀覆盖地球，而是依靠少数枢纽把大量城市串成网络。'},
-    experience: {renderer: 'global-flight-flow', focus: 'hubs'},
+    question: {en: 'What if the airport you need to change planes closes?', zh: '中转机场关闭了，还能飞到目的地吗？'},
+    hook: {en: 'Remove an airport and retrace your journey.', zh: '转动地球，试着从 2014 年的航线图中移除一座机场，看看还能怎么走。'},
+    conclusion: {en: 'In the 2014 data Wuhan had several ways to reach New York. Enshi depended on Wuhan for the first leg.', zh: '在这份 2014 年的记录中，武汉去纽约有多个中转选择。从恩施出发，第一段却都要先飞到武汉。'},
+    experience: {renderer: 'global-flight-network', focus: 'hubs'},
   },
   {
     id: 'inside-a-cow',
