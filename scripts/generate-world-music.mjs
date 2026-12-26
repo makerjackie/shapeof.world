@@ -57,13 +57,13 @@ function readWorldMusicIds() {
     const id = readProperty(object, 'id', path)
     const audioPolicy = readProperty(object, 'audioPolicy', path)
     if (!id || !WORLD_ID_PATTERN.test(id)) throw new Error(`Invalid or missing world id in ${path}`)
-    if (audioPolicy !== undefined && audioPolicy !== 'world-owned') {
+    if (audioPolicy !== undefined && audioPolicy !== 'world-owned' && audioPolicy !== 'world-owned-with-site-mute') {
       throw new Error(`Unsupported audioPolicy ${audioPolicy} in ${path}`)
     }
     return {id, audioPolicy}
   })
 
-  const ids = worlds.filter(({audioPolicy}) => audioPolicy === 'world-owned').map(({id}) => id).sort()
+  const ids = worlds.filter(({audioPolicy}) => audioPolicy !== undefined).map(({id}) => id).sort()
   if (new Set(ids).size !== ids.length) throw new Error('Duplicate world id with world-owned audio policy')
   return ids
 }

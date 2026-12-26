@@ -3,6 +3,7 @@ import type { WorldExperience } from '../../types'
 export default {
   id: 'scale-of-everything',
   publication: 'public',
+  audioPolicy: 'world-owned-with-site-mute',
   title: '从原子到宇宙，要放大几次？',
   poster: '/assets/posters/scale-of-everything.webp',
   posterMobile: '/assets/posters/mobile/scale-of-everything.webp',

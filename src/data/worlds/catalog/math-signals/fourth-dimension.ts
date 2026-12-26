@@ -3,6 +3,7 @@ import type { WorldExperience } from '../../types'
 export default {
   id: 'fourth-dimension',
   publication: 'public',
+  audioPolicy: 'world-owned-with-site-mute',
   title: '四维空间',
   poster: '/assets/posters/fourth-dimension.webp',
   posterMobile: '/assets/posters/mobile/fourth-dimension.webp',

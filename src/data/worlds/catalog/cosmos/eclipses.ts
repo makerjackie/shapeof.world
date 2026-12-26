@@ -3,7 +3,7 @@ import type { WorldExperience } from '../../types'
 export default {
   id: 'eclipses',
   publication: 'public',
-  audioPolicy: 'world-owned',
+  audioPolicy: 'world-owned-with-site-mute',
   title: '日食和月食',
   poster: '/assets/posters/eclipses.webp',
   posterMobile: '/assets/posters/mobile/eclipses.webp',

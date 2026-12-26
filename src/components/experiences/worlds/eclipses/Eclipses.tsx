@@ -6,7 +6,7 @@ import { Action, Hint, ModeBar, Tabs, Tool, Tools, Transport, WorldStage, WorldT
 import { useI18n } from '~/i18n'
 import { useExperienceI18n } from '~/i18n/experience'
 import { readBoolean, readNumber, readOption } from '~/lib/share-state'
-import { getSiteBgmController, useSiteBgm } from '~/lib/site-bgm'
+import { useSiteBgm } from '~/lib/site-bgm'
 import { useWorldReducedMotion, worldPrefersReducedMotion } from '~/lib/world-motion'
 import { ECLIPSES, contactsAt, runAt, shadowAt, viewFrom } from './besselian'
 import corona from './corona.webp'
@@ -66,12 +66,6 @@ export function Eclipses({ controls }: { controls: ExperienceControls }) {
   // The speaker button in the top bar also works for this world's sound.
   const { muted } = useSiteBgm(), sound = useRef<ShadowSound | null>(null), quiet = useRef(muted)
   useEffect(() => { quiet.current = muted; if (muted) sound.current?.setOn(false); else sound.current?.start() }, [muted])
-  useEffect(() => {
-    // The world's own sound takes the place of the site's music while it is open.
-    const music = getSiteBgmController(), hush = () => { if (music.isActive()) music.yieldPlayback() }
-    hush()
-    return music.subscribe(hush)
-  }, [])
   useEffect(() => {
     const player = sound.current = new ShadowSound(), wake = () => { if (!quiet.current) player.start() }
     window.addEventListener('pointerup', wake); window.addEventListener('keydown', wake)

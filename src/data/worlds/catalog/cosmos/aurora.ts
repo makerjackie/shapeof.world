@@ -3,6 +3,7 @@ import type { WorldExperience } from '../../types'
 export default {
   id: 'aurora',
   publication: 'public',
+  audioPolicy: 'world-owned-with-site-mute',
   title: '站在极光下面',
   poster: '/assets/posters/aurora.webp',
   posterMobile: '/assets/posters/mobile/aurora.webp',

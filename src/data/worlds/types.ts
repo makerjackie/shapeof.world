@@ -17,7 +17,12 @@ export type WorldLane = 'live' | 'structure' | 'flow' | 'time'
 
 export type WorldPublication = 'public' | 'making'
 
-export type WorldAudioPolicy = 'world-owned'
+/**
+ * Both values give the stage exclusive audio. A world with its own mute
+ * control needs no second button. Otherwise the shell supplies the switch
+ * and the stage follows useSiteBgm().muted, including on first entry.
+ */
+export type WorldAudioPolicy = 'world-owned' | 'world-owned-with-site-mute'
 
 /** How a World starts. These are operational, not a closed creative taxonomy. */
 export type WorldEntryMode = 'guided' | 'direct' | 'autoplay'

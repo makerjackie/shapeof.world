@@ -3,6 +3,7 @@ import type { WorldExperience } from '../../types'
 export default {
   id: 'earthquake',
   publication: 'public',
+  audioPolicy: 'world-owned-with-site-mute',
   title: '地震还没到，手机怎么先响了？',
   poster: '/assets/posters/earthquake.webp',
   posterMobile: '/assets/posters/mobile/earthquake.webp',

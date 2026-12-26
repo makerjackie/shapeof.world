@@ -5,7 +5,7 @@ import { useArrivedFromShare, useIncomingShareState, useShareableState, useShare
 import { Action, Card, Hint, ModeBar, Slider, Tool, Tools, Transport, WorldStage, WorldTitle } from '~/components/experiences/world-kit'
 import { useExperienceI18n } from '~/i18n/experience'
 import { readNumber, readOption, readPattern } from '~/lib/share-state'
-import { getSiteBgmController, useSiteBgm } from '~/lib/site-bgm'
+import { useSiteBgm } from '~/lib/site-bgm'
 import { useWorldReducedMotion, worldPrefersReducedMotion } from '~/lib/world-motion'
 import decoder from './art/decoder.bin?url'
 import { Cortex, type Region } from './cortex'
@@ -35,7 +35,6 @@ export function BrainWriting({ controls }: { controls: ExperienceControls }) {
   // The speaker button in the top bar also works for this world's sound, which takes the place of the site's music.
   const { muted } = useSiteBgm(), quiet = useRef(muted)
   useEffect(() => { quiet.current = muted; if (muted) ear.current?.setOn(false); else ear.current?.start() }, [muted])
-  useEffect(() => { const music = getSiteBgmController(), hush = () => { if (music.isActive()) music.yieldPlayback() }; hush(); return music.subscribe(hush) }, [])
   useEffect(() => { const wake = () => { if (!quiet.current) ear.current?.start() }; window.addEventListener('pointerup', wake); window.addEventListener('keydown', wake); return () => { window.removeEventListener('pointerup', wake); window.removeEventListener('keydown', wake) } }, [])
 
   const write = useCallback(async (again: boolean) => {

@@ -3,6 +3,7 @@ import type { WorldExperience } from '../../types'
 export default {
   id: 'volcano',
   publication: 'public',
+  audioPolicy: 'world-owned-with-site-mute',
   title: '山，为什么会炸？',
   poster: '/assets/posters/volcano.webp',
   posterMobile: '/assets/posters/mobile/volcano.webp',

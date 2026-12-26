@@ -55,7 +55,6 @@ import {
   exitMobileBrowserFullscreen,
   requestMobileBrowserFullscreen,
 } from '~/lib/mobile-browser-fullscreen'
-import { worldOwnsMusic } from '~/lib/world-music'
 import { warmWorldOnIntent, worldIntentHandlers } from '~/lib/world-prefetch'
 import { useAtlas } from '~/state/atlas'
 import { useExploration } from '~/lib/exploration'
@@ -226,7 +225,7 @@ function ExperienceShellView({
     ? String(navigation.displayPosition).padStart(2, '0')
     : (world.index ?? '')
   const displayTotal = navigation.displayTotal
-  const showDefaultMusic = !worldOwnsMusic(world.id)
+  const showSoundToggle = world.audioPolicy !== 'world-owned'
   useEffect(() => {
     const shellClass = 'experience-shell-active'
     document.documentElement.classList.add(shellClass)
@@ -790,7 +789,7 @@ function ExperienceShellView({
               sharing. Neither belongs behind the More menu. */}
           {renderSourcesButton(sourcesButtonRef)}
           {renderShareButton()}
-          {showDefaultMusic && <SiteBgmToggle />}
+          {showSoundToggle && <SiteBgmToggle />}
           <button
             type="button"
             className="experience-header-icon experience-overlay-toggle"
@@ -833,7 +832,7 @@ function ExperienceShellView({
         <div className="experience-mobile-toolbar">
           {renderSourcesButton(compactSourcesButtonRef)}
           {renderShareButton(' experience-mobile-share')}
-          {showDefaultMusic && <SiteBgmToggle className="experience-header-icon experience-mobile-sound" />}
+          {showSoundToggle && <SiteBgmToggle className="experience-header-icon experience-mobile-sound" />}
           {renderMoreButton(compactMoreButtonRef, 'experience-mobile-more-button')}
           {explorationActive && renderExplorationNext(true)}
           {!explorationActive && renderNextLink('toolbar')}

@@ -6,7 +6,7 @@ import { Action, Card, Hint, ModeBar, Tabs, Tool, Tools, Transport, WorldStage, 
 import { useI18n } from '~/i18n'
 import { useExperienceI18n } from '~/i18n/experience'
 import { readBoolean, readNumber, readOption, readPattern } from '~/lib/share-state'
-import { getSiteBgmController, useSiteBgm } from '~/lib/site-bgm'
+import { useSiteBgm } from '~/lib/site-bgm'
 import { useWorldReducedMotion, worldPrefersReducedMotion } from '~/lib/world-motion'
 import { charge, COLD, CUT_OFF, FULL_KW, PACK_KWH, powerAt, THIEVES, trip, WARM, type Help, type Push, type Thief } from './model'
 import { TINTS } from './miles'
@@ -42,7 +42,6 @@ export function EvBattery({ controls }: { controls: ExperienceControls }) {
   // The speaker button in the top bar also works for this world's sound, which takes the place of the site's music.
   const { muted } = useSiteBgm(), sound = useRef<Sound | null>(null), quiet = useRef(muted)
   useEffect(() => { quiet.current = muted; if (muted) sound.current?.setOn(false); else sound.current?.start() }, [muted])
-  useEffect(() => { const music = getSiteBgmController(), hush = () => { if (music.isActive()) music.yieldPlayback() }; hush(); return music.subscribe(hush) }, [])
   useEffect(() => {
     const player = sound.current = new Sound(), wake = () => { if (!quiet.current) player.start() }
     window.addEventListener('pointerup', wake); window.addEventListener('keydown', wake)

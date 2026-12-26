@@ -3,6 +3,7 @@ import type { WorldExperience } from '../../types'
 export default {
   id: 'light-speed',
   publication: 'public',
+  audioPolicy: 'world-owned-with-site-mute',
   title: '为什么追不上光？',
   posterTitle: '为什么追不上光？',
   poster: '/assets/posters/light-speed.webp',

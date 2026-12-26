@@ -3,6 +3,7 @@ import type { WorldExperience } from '../../types'
 export default {
   id: 'photon',
   publication: 'public',
+  audioPolicy: 'world-owned-with-site-mute',
   title: '双缝实验，一次一个光子',
   poster: '/assets/posters/photon.webp',
   posterMobile: '/assets/posters/mobile/photon.webp',

@@ -6,7 +6,7 @@ import { Action, Card, Hint, ModeBar, Tabs, Tool, Tools, Transport, WorldStage, 
 import { useI18n } from '~/i18n'
 import { useExperienceI18n } from '~/i18n/experience'
 import { readNumber, readOption } from '~/lib/share-state'
-import { getSiteBgmController, useSiteBgm } from '~/lib/site-bgm'
+import { useSiteBgm } from '~/lib/site-bgm'
 import { useWorldReducedMotion, worldPrefersReducedMotion } from '~/lib/world-motion'
 import { RANGE, rightGuess, spread, START, stripe, visibility, wavesApart } from './optics'
 import { Taps } from './sound'
@@ -44,7 +44,6 @@ export function DoubleSlit({ controls }: { controls: ExperienceControls }) {
   // The speaker button in the top bar also works for this world's sound, which takes the place of the site's music.
   const { muted } = useSiteBgm(), sound = useRef<Taps | null>(null), quiet = useRef(muted)
   useEffect(() => { quiet.current = muted; if (muted) sound.current?.setOn(false); else sound.current?.start() }, [muted])
-  useEffect(() => { const music = getSiteBgmController(), hush = () => { if (music.isActive()) music.yieldPlayback() }; hush(); return music.subscribe(hush) }, [])
   useEffect(() => {
     const player = sound.current = new Taps(), wake = () => { if (!quiet.current) player.start() }
     window.addEventListener('pointerup', wake); window.addEventListener('keydown', wake)

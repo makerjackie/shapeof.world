@@ -37,7 +37,7 @@ describe('default world-music policy', () => {
 
   it('keeps catalog metadata, JSON and web ownership indexes aligned', () => {
     const catalogIds = worldCatalog
-      .filter((world) => world.audioPolicy === 'world-owned')
+      .filter((world) => world.audioPolicy !== undefined)
       .map((world) => world.id)
     const expectedIds = sortedIds(catalogIds)
     expect(expectedIds.length).toBeGreaterThan(0)
@@ -63,6 +63,15 @@ describe('default world-music policy', () => {
     expect(shouldPlayDefaultWorldMusic('/rainbow')).toBe(true)
     expect(shouldPlayDefaultWorldMusic('/zh/rainbow')).toBe(true)
     expect(shouldPlayDefaultWorldMusic('/solar-system')).toBe(false)
+  })
+
+  it('leaves the header mute switch in charge of locally generated sound', () => {
+    for (const id of ['eclipses', 'flight', 'tidal-disruption', 'earthquake', 'brain-writing']) {
+      expect(getWorld(id)?.audioPolicy, id).toBe('world-owned-with-site-mute')
+      expect(shouldPlayDefaultWorldMusic('/' + id), id).toBe(false)
+      expect(shouldPlayDefaultWorldMusic('/zh/' + id), id).toBe(false)
+    }
+    expect(getWorld('moon-voyage')?.audioPolicy).toBe('world-owned')
   })
 
   it('yields the default bed for every generated world-owned id', () => {

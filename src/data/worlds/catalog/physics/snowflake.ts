@@ -3,6 +3,7 @@ import type { WorldExperience } from '../../types'
 export default {
   id: 'snowflake',
   publication: 'public',
+  audioPolicy: 'world-owned-with-site-mute',
   title: '雪花为什么都是六个角？',
   poster: '/assets/posters/snowflake.webp',
   posterMobile: '/assets/posters/mobile/snowflake.webp',

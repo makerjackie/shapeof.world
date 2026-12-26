@@ -7,7 +7,7 @@ import { Explain } from '~/components/experiences/world-ui'
 import { useI18n } from '~/i18n'
 import { useExperienceI18n } from '~/i18n/experience'
 import { readBoolean, readNumber, readOption } from '~/lib/share-state'
-import { getSiteBgmController, useSiteBgm } from '~/lib/site-bgm'
+import { useSiteBgm } from '~/lib/site-bgm'
 import { useWorldReducedMotion, worldPrefersReducedMotion } from '~/lib/world-motion'
 import cabin from './art/cabin.bin?url'
 import stars from './art/stars.bin?url'
@@ -73,7 +73,6 @@ export function LightSpeed({ controls }: { controls: ExperienceControls }) {
   // The speaker button in the top bar also works for this world's sound, which takes the place of the site's music.
   const { muted } = useSiteBgm(), sound = useRef<CabinSound | null>(null), quiet = useRef(muted), heard = useRef({ ship: 0, earth: 0, lit: false })
   useEffect(() => { quiet.current = muted; if (muted) sound.current?.setOn(false); else sound.current?.start() }, [muted])
-  useEffect(() => { const music = getSiteBgmController(), hush = () => { if (music.isActive()) music.yieldPlayback() }; hush(); return music.subscribe(hush) }, [])
   useEffect(() => {
     const player = sound.current = new CabinSound(), wake = () => { if (!quiet.current) player.start() }, sleep = () => player.setOn(!document.hidden && !quiet.current)
     window.addEventListener('pointerup', wake); window.addEventListener('keydown', wake); document.addEventListener('visibilitychange', sleep)

@@ -3,6 +3,7 @@ import type { WorldExperience } from '../../types'
 export default {
   id: 'tidal-disruption',
   publication: 'public',
+  audioPolicy: 'world-owned-with-site-mute',
   title: '黑洞怎么撕碎一颗星？',
   poster: '/assets/posters/tidal-disruption.webp',
   posterMobile: '/assets/posters/mobile/tidal-disruption.webp',
