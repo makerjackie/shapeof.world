@@ -8,6 +8,9 @@ const pivot = -10.25
 export const GATE = -13.5
 const joint = 3.83
 
+// Run the service stairs along the facade, clear of the road under the bridge.
+export const SERVICE_STAIRS = { x: 30.22, z: -11.89, width: 1.14, landing: .98, count: 19, tread: .251 }
+
 /** Normalised gate walk from terminal to the aisle, also used for deplaning. */
 export function bridgeWalk(f: number, z = 0) {
   const u = clamp(f)
@@ -111,12 +114,34 @@ export function jetway(parent: T.Group, detail = true) {
   cap.box(0, 5.86, -.04, 2.45, .26, 1.56, trim)
   truck.box(0, 3.41, .56, 1.54, .073, 1.19, '#636867')
   if (detail) {
-    for (let i = 0; i < 10; i++) {
-      base.box(24.8 + i * .32, 3.77 - .322 * i, -14.4, .34, .078, 1.15, '#909a9e', 'steel')
-      if (!(i % 2)) base.box(24.8 + i * .32, 4.33 - .322 * i, -14.99, .061, 1.04, .061, yellow)
+    const { x, z, width, landing, count, tread } = SERVICE_STAIRS
+    const height = lerp(LOBBY, joint, (32 - x) / (32 - X))
+    const rise = height / (count + 1), top = z + landing, foot = top + count * tread
+    const door = new Batch()
+    door.box(2.05, 1.14, -1.47, 1.04, 2.28, .094, steel)
+    door.box(2.05, 1.14, -1.53, .94, 2.19, .067, trim)
+    door.box(2.05, 1.56, -1.57, .64, .82, .033, '#264654', 'glass')
+    door.box(1.76, .98, -1.61, .29, .043, .079, carbon)
+    door.finish(A.roof, true)
+    base.box(x, height - .078, z + landing * .5, width, .156, landing, steel, 'steel')
+    for (let i = 1; i <= count; i++) {
+      const y = height - i * rise, at = top + (i - .5) * tread
+      base.box(x, y - .036, at, width, .072, tread + .015, '#909a9e', 'steel')
+      base.box(x, y + .004, at + .10, width, .011, .045, yellow)
     }
-    base.beam([24.8, 4.85, -15], [28.2, 1.44, -15], .036, yellow)
-    base.beam([24.7, 3.68, -15], [28.24, .12, -15], .087, steel)
+    for (const k of [-1, 1]) {
+      const side = x + k * width * .47
+      base.beam([side, height - .15, top], [side, .083, foot], .084, steel, 'steel', true)
+      base.beam([side, .04, top], [side, height, top], .067, steel)
+      for (const h of [.51, .99]) {
+        base.beam([side, height + h, z + .21], [side, height + h, top], .029, yellow)
+        base.beam([side, height + h, top], [side, rise + h, foot], .029, yellow)
+      }
+      for (let i = 0; i <= 5; i++) {
+        const t = i / 5, y = lerp(height, rise, t), at = lerp(top, foot, t)
+        base.beam([side, y - .15, at], [side, y + 1, at], .031, yellow)
+      }
+    }
     for (let i = 0; i < 6; i++) {
       base.box(13.76, .54 + .11 * i, pivot - .625, 1.2, .06, .05, i % 2 ? carbon : yellow)
     }

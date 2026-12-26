@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { baggageTrain, beltPose, CLEAR_CHUTE, diverter, equipmentAt, firstDolly, handoff, highLoaderPose, neighbour, returnTrain, routeLength, SCAN_AT, STAGING } from './connections'
 import { DEFAULTS, ground, plan, TASKS } from './model'
 import { DOLLY, dollyPose } from './dolly'
+import { SERVICE_STAIRS } from './bridge'
 
 describe('from the scan to the belt loader', () => {
   it('sounds the scan when the case reaches the beam and follows the curved branch', () => {
@@ -47,6 +48,23 @@ describe('from the scan to the belt loader', () => {
     expect(finish.x).toBeCloseTo(10.64)
     expect(finish.z).toBeCloseTo(10.8)
     expect(finish.yaw).toBeCloseTo(-Math.PI)
+  })
+  it('leaves the entire baggage train lane clear under the bridge', () => {
+    const { x, z, width, landing, count, tread } = SERVICE_STAIRS
+    const bottom = z + landing + count * tread
+    let gap = Infinity, passes = 0
+    for (let i = 0; i <= 400; i++) {
+      const train = baggageTrain(i / 400)
+      for (const a of [{ x: 0, z: 0 }, ...train.angles.map((_, j) => dollyPose(train.angles, j))]) {
+        const X = train.x + a.x * Math.cos(train.yaw) + a.z * Math.sin(train.yaw)
+        const Z = train.z - a.x * Math.sin(train.yaw) + a.z * Math.cos(train.yaw)
+        if (Z < z - 1.8 || Z > bottom + 1.8) continue
+        passes++
+        gap = Math.min(gap, x - width / 2 - X - .98)
+      }
+    }
+    expect(passes).toBeGreaterThan(0)
+    expect(gap).toBeGreaterThan(1.5)
   })
   it('takes both trains back around the equipment, clear of the fuel line', () => {
     expect(returnTrain(0)).toEqual(baggageTrain(1))
