@@ -2,61 +2,30 @@
 import * as T from 'three'
 import { Near, type Act, type Moment, type Tools } from './act'
 import { assemble, CLOSED } from './acts-earth'
-import { engineStarts, padHeight, release, thrustAt } from './ascent'
+import { padDrift, padHeight, release, thrustAt } from './ascent'
 import { Cape } from './cape'
+import { Exhaust } from './exhaust'
 import { fallingIce, Smoke, type Puff } from './fire'
 import { dice, ease, mix, RAD, vec } from './math'
 import { buildPad } from './pad'
 
-/** A continuous blanket along the flame trench, billows rising at its edges, then
- * steam from the deck. Birth times and trajectories stay identical on rewind. */
-function exhaust(light: boolean) {
-  const random = dice(39), list: Puff[] = [], n = light ? 245 : 390
-  for (let i = 0; i < n; i++) {
-    const birth = -6.15 + i / n * 22, side = i % 2 ? 1 : -1
-    const billow = i % 5 < 2, deck = i % 7 === 4
-    const push = (billow ? 64 : 101) + random() * 32
-    const size = billow ? 6 : 4
-    const scale = 0.55 + 0.45 * ease(-6, -2, birth)
-    list.push({
-      birth: deck ? birth + 1.65 : birth, life: 23 + random() * 9,
-      from: [(random() - 0.5) * 13, deck ? -1 : -13, side * (deck ? 6 : 28 + random() * 5)],
-      push: [(random() - 0.54) * (deck ? 18 : 37), (billow ? 4 : 0) + random() * (deck ? 4 : 6.3), side * (deck ? 22 : push) * scale],
-      drag: deck ? 0.9 : 0.46 + random() * 0.24,
-      rise: deck ? .36 : billow ? 1.2 + random() * 1.18 : 0.47 + random() * 0.51,
-      size: size + random() * 4, grow: (deck ? 4.2 : billow ? 11.5 : 9.3) * scale + random() * 3.9,
-      thick: deck ? 0.34 : 0.89,
-    })
-  }
-  return list
-}
-
-/** Brief ignition transients. Each bank starts at its own bell, never at the tower. */
-function starter() {
-  const roll = dice(11)
-  return Array.from({ length: 114 }, (_, i): Puff => {
-    const group = i % 5, a = (45 + 90 * group) * RAD
-    const x = group ? Math.sin(a) * 4.62 : 0, z = group ? Math.cos(a) * 4.62 : 0
-    const late = i / 114, reach = 1 - 0.75 * late
-    return {
-      birth: engineStarts[group ? (group % 2 ? 2 : 1) : 0] + late * 3.8,
-      life: 0.44 + roll() * 0.92, from: [x, -1.41, z],
-      push: [x * 0.7 + roll() * 2.8 - 1.4, (1.86 + roll() * 6) * reach, z * 0.7 + roll() * 2.8 - 1.4],
-      drag: 1.6, rise: 0.18, size: 0.43 + 0.64 * roll(), grow: 1.17 + roll() * 1.23, thick: 0.61,
-    }
-  })
-}
-
 function vents(light: boolean) {
   const roll = dice(55)
-  const sockets = [[-3.4, 38.4, 3.64], [-4.68, 63.4, 1.7], [2.9, 81.85, 1.34], [4.53, 25.2, 2.27]]
-  return Array.from({ length: light ? 82 : 136 }, (_, i): Puff => {
-    const [x, y, z] = sockets[i % 4]
+  // Separate service ports drift in the same light crosswind. Cold gas sinks
+  // along the first stage while the higher vent sweeps out across the tower.
+  const outlets = [
+    [-3.4, 38.4, 3.64, 6.6, -3.7, 1.1], [-4.68, 63.4, 1.7, 8.9, -.61, .76],
+    [2.9, 81.85, 1.34, 4.1, -2.66, .55], [4.53, 25.2, 2.27, 2.3, -5.34, .6],
+  ]
+  return Array.from({ length: light ? 163 : 304 }, (): Puff => {
+    const n = roll()
+    const [x, y, z, lateral, down, scale] = outlets[n < .38 ? 0 : n < .69 ? 1 : n < .78 ? 2 : 3]
+    const wind = lateral * (.72 + roll() * .64)
     return {
-      birth: roll() * 7, life: 4.5 + roll() * 2.1, from: [x, y, z],
-      push: [-4.6 - roll() * 5.6, -3.2 - roll() * 5.6, 0.7 + roll() * 2.3],
-      drag: 0.66, rise: -0.38 + roll() * 0.7, size: 0.23 + roll() * 0.4,
-      grow: 1.2 + roll() * 1.43, thick: 0.16 + 0.24 * roll(),
+      birth: roll() * 5.2, life: 4.8 + roll() * .75, from: [x, y, z],
+      push: [-wind, down + (roll() - .5) * 2.4, .52 + roll() * 2.86],
+      drag: .31 + .2 * roll(), rise: -.8 + roll() * 1.1, size: .19 + roll() * .38,
+      grow: (1.21 + roll() * 1.16) * scale, thick: .065 + .135 * roll(),
     }
   })
 }
@@ -64,13 +33,12 @@ function vents(light: boolean) {
 export class PadAct implements Act {
   readonly near: Near
   private pad: ReturnType<typeof buildPad>
-  private smoke: Smoke
+  private exhaust: Exhaust
   private vapour: Smoke
-  private burst: Smoke
   private ice: ReturnType<typeof fallingIce>
   private fire = new T.PointLight(0xff792b, 0, 64, 1.55)
   private cape: Cape
-  private sun = vec(-0.63, 0.60, 0.49).normalize()
+  private sun = vec(-.803,.589,.092).normalize()
   private jets = vec()
   private primed = false
 
@@ -82,29 +50,22 @@ export class PadAct implements Act {
     this.pad = buildPad(store.ship, store.light)
     scene.add(this.pad.root)
     const map = store.puffs.texture
-    this.smoke = new Smoke(exhaust(store.light), map, [0.79, 0.77, 0.73])
-    this.smoke.look.uFloor.value = -14.59
-    this.smoke.look.uFog.value = 0.00022
+    this.exhaust = new Exhaust(store.noise, this.sun, store.light)
     this.vapour = new Smoke(vents(store.light), map, [0.89, 0.95, 1])
     this.vapour.look.uLoop.value = 1
-    for (const cloud of [this.smoke, this.vapour]) {
-      cloud.look.uSun.value.copy(this.sun)
-      cloud.look.uSunlight.value.setRGB(1.46, 1.32, 1.17)
-      cloud.look.uSky.value.setRGB(0.22, 0.32, 0.5)
-    }
-    this.burst = new Smoke(starter(), map, [1, 1, 1])
-    this.burst.look.uGlow.value = 1.24
-    this.burst.mesh.renderOrder = 6
-    this.ice = fallingIce(store.light ? 640 : 1320)
+    this.vapour.look.uSun.value.copy(this.sun)
+    this.vapour.look.uSunlight.value.setRGB(1.46, 1.32, 1.17)
+    this.vapour.look.uSky.value.setRGB(0.22, 0.32, 0.5)
+    this.ice = fallingIce(store.light ? 1430 : 3220)
     this.ice.material.uniforms.uSun.value.copy(this.sun)
-    scene.add(this.smoke.mesh, this.vapour.mesh, this.burst.mesh, this.ice, this.fire)
-    this.near.sun.intensity = 3.63
+    scene.add(this.vapour.mesh, this.ice, this.fire)
+    this.near.sun.intensity = 4.16
     this.near.sun.color.setRGB(1, 0.926, 0.81)
-    this.near.fill.color.set(0x9abdec)
-    this.near.fill.groundColor.set(0xbba895)
-    this.near.fill.intensity = 0.67
+    this.near.fill.color.set(0xa9c8ef)
+    this.near.fill.groundColor.set(0x9d856c)
+    this.near.fill.intensity = 0.46
     scene.environment = store.surroundings('pad', [0.065, 0.161, 0.34], [0.45, 0.56, 0.72], [0.145, 0.133, 0.118], this.sun)
-    scene.environmentIntensity = 0.47
+    scene.environmentIntensity = 0.27
     this.cape = new Cape(this.sun, store.noise, store.light)
   }
 
@@ -116,7 +77,7 @@ export class PadAct implements Act {
     const space = m.aspect > 2.1
     const drift = m.calm ? 0 : Math.sin(m.alive * 0.12)
     const jolt = vec(Math.sin(t * 71) + Math.sin(t * 43), Math.sin(t * 83 + 1) + Math.sin(t * 37), 0)
-      .multiplyScalar(m.calm ? 0 : power * 0.023)
+      .multiplyScalar(m.calm ? 0 : power * (0.014 + 0.019 * ease(-2.1, 0.5, t)))
     let from: T.Vector3, to: T.Vector3, fov: number
     const full = open ? !m.tracking : m.tracking || t >= 4.4
     if (full && open) {
@@ -126,29 +87,44 @@ export class PadAct implements Act {
       to = vec(1, n ? 43 : 44, 0)
       near.shift.set(n ? -0.06 : 0.35, n ? -0.245 : 0.015)
       fov = n ? 58 : 68
+    } else if (m.tower) {
+      // A remote camera near the crane. The hatch comes up past the lens,
+      // followed by both oxygen tanks, the ice shed from them and the bells.
+      const rise = up + 89
+      const gaze = rise - Math.log1p(Math.exp((rise - 114) * .25)) * 4
+        + Math.log1p(Math.exp((up - 117) * .1)) * 10
+      from = vec(9.2, 116.84, -7.75).addScaledVector(jolt, .56)
+      to = vec(padDrift(t), gaze, 0)
+      near.shift.set(n ? -.055 : .26, n ? -.086 : .043)
+      fov = 79
     } else if (full) {
-      const k = ease(3.9, 15, t)
-      const a = mix(-54, -34, k) * RAD
-      const range = mix(235, 334, k)
-      from = vec(Math.sin(a) * range, mix(6.9, 49, k), Math.cos(a) * range)
-      to = vec(1.8, up + 44 - mix(2, 28, k), 0)
-      near.shift.set(n ? -0.04 : 0.23, n ? -0.131 : -0.041)
-      fov = n ? mix(39, 35, k) : mix(43, 39, k)
-    } else if (t < 1.72) {
-      // Across the deck: the tips of the fins and the five separate jets.
-      const k = open ? 0.21 + drift * 0.11 : ease(-9, 1.72, t)
-      const angle = mix(-66, -71, k) * RAD, range = mix(18, 23, k)
-      from = vec(Math.sin(angle) * range, mix(0.05, 3.9, k), Math.cos(angle) * range).add(jolt)
-      to = vec(0, mix(2.5, 1.18, k) + up * 0.65, 0)
-      near.shift.set(n ? 0 : open ? 0.37 : 0.23, n ? -0.025 : 0.065)
-      fov = n ? 60 : 46
+      // Follow liftoff from the ground with a long lens. Widen as the
+      // vehicle clears the tower. Tracking keeps the whole stack in frame.
+      const k = ease(4.15, 15, t)
+      const framed = m.tracking ? 1 : ease(5.06, 8.96, t)
+      const a = mix(-34, -48, k) * RAD
+      const range = mix(158, mix(240, 350, k), framed)
+      from = vec(Math.sin(a) * range, mix(17, 35, k), Math.cos(a) * range)
+      to = vec(1.2, up + mix(7.4, mix(43, 26, k), framed), 0).addScaledVector(jolt, 2 + 2 * framed)
+      near.shift.set(n ? -.026 : mix(.273, .32, framed), n ? -.085 : mix(.035, .016, framed))
+      fov = n ? mix(30, mix(36, 32, k), framed) : mix(34, mix(42, 38, k), framed)
+    } else if (t < 1.61) {
+      // Look between two hold-down arms. Tracking the nearest bell leaves
+      // both adjacent jets and the moving hydraulics in the picture.
+      const k = open ? 0.21 + drift * 0.11 : ease(-9, 1.61, t)
+      const angle = mix(-39, -54, k) * RAD, range = mix(16.4, 13.9, k)
+      from = vec(Math.sin(angle) * range, mix(1.46, 0.28, k), Math.cos(angle) * range).add(jolt)
+      to = vec(0, mix(1.13, 0.66, k) + up * 0.58, 0)
+      near.shift.set(n ? 0 : open ? 0.37 : 0.26, n ? -0.041 : 0.155)
+      fov = n ? 59 : 48
     } else {
-      // Look down past the frost at the first motion of the vehicle and the separating arms.
-      const k = ease(release, 4.42, t)
-      from = vec(mix(-16, -18, k), mix(42, 44, k), mix(25, 31, k)).add(jolt)
-      to = vec(1.24, mix(23, 30, k), 0)
-      near.shift.set(n ? -0.04 : 0.18, n ? -0.045 : 0.02)
-      fov = n ? 48 : 61
+      // Looking down the length of the oxygen tank gives the falling ice
+      // and the receding launch deck a common frame of reference.
+      const k = ease(1.37, 4.58, t)
+      from = vec(mix(-16, -19, k), mix(54, 76, k), mix(23, 17, k)).add(jolt)
+      to = vec(1.24, mix(23, 38, k), 0)
+      near.shift.set(n ? -0.042 : 0.21, n ? -0.071 : 0.12)
+      fov = n ? 47 : 48
     }
     if (!n && space && !open) near.shift.x += 0.03
     camera.near = full ? 0.64 : 0.17
@@ -156,6 +132,11 @@ export class PadAct implements Act {
     // Keep a dragged eye above the pad floor, and outside the tower and the nozzle cluster.
     const eye = camera.position
     const clear = Math.hypot(eye.x, eye.z)
+    if (m.tower && clear < 8.31) {
+      const side = vec(eye.x || .01, 0, eye.z).setLength(8.31)
+      eye.x = side.x; eye.z = side.z
+      camera.lookAt(to); near.lens()
+    }
     if (eye.y < deckFloor || (clear < 9.3 && eye.y < 15) || (eye.x > 10 && eye.x < 26 && Math.abs(eye.z) < 8 && eye.y < 112)) {
       eye.y = Math.max(eye.y, deckFloor)
       if (clear < 9.3 && eye.y < 15) { eye.x *= 9.3 / Math.max(clear, 0.01); eye.z *= 9.3 / Math.max(clear, 0.01) }
@@ -172,31 +153,22 @@ export class PadAct implements Act {
     this.jets.set(thrustAt(t, 0), thrustAt(t, 1), thrustAt(t, 2))
     const power = this.jets.dot(meanPower)
     const flick = 0.94 + 0.065 * Math.sin(time * 47) * Math.sin(time * 31)
-    stage.exposure = 0.88; stage.glowing = 0.77
+    stage.exposure = 0.77; stage.glowing = 0.66
     assemble(r, CLOSED)
     if (r.root.parent !== scene) scene.add(r.root)
     const flame = store.flame
     if (flame.mesh.parent !== r.root) r.root.add(flame.mesh)
     r.root.position.y = up
-    r.root.position.x = -Math.min(1.6, Math.max(0, t - 1.7) * 0.2)
+    r.root.position.x = padDrift(t)
     r.root.rotation.z = ease(13.2, 15, t) * RAD
     this.pad.at(t)
     this.camera(m, up, power)
-    flame.set(camera, time, this.jets, Math.min(170, up * 1.53 + 15.2), mix(0.37, 1, ease(0, 24, up)))
+    flame.set(camera, time, this.jets, Math.min(170, up * 1.53 + 15.2), mix(0.43, 1, ease(0, 24, up)))
     this.fire.position.copy(r.root.position).y -= 3.45
-    this.fire.intensity = power * 356 * flick
-    store.ship.userData.heat.set(this.fire.position.x, up - 2.28, 0, power * flick * 1.76)
+    this.fire.intensity = power * 189 * flick
+    store.ship.userData.frost.set(ease(10, 4, t), ease(-0.63, 6.1, t) * 0.83)
+    store.ship.userData.heat.set(this.fire.position.x, up - 2.28, 0, power * flick * 1.41)
     this.near.light(this.sun, vec(0, 48 + up, 0))
-    this.smoke.mesh.visible = t > -6.15
-    const s = this.smoke.look
-    s.uTime.value = t
-    const hand = m.hand
-    s.uInspect.value = ease(0, 12, Math.abs(hand.yaw) + Math.abs(hand.pitch) + 9 * Math.abs(hand.zoom - 1))
-    s.uFade.value = mix(0.12, 1, ease(24, 160, camera.position.length()))
-    s.uFire.value.set(0, Math.min(23, up * 0.49 - 4.2), 0, power * 4.64 * flick * ease(190, 61, up))
-    this.burst.mesh.visible = t > -6.4 && t < -1.96
-    this.burst.look.uTime.value = t
-    this.burst.look.uFade.value = ease(-1.96, -4.08, t)
     this.vapour.look.uTime.value = time
     this.vapour.look.uFade.value = ease(2.7, -0.72, t)
     this.vapour.mesh.visible = t < 2.7
@@ -204,23 +176,26 @@ export class PadAct implements Act {
     // Submit the instanced ice once at zero size on the opening frame. On
     // some GPUs the first draw also prepares the vertex buffers and pipeline.
     this.ice.visible = t < 11 && (t >= -0.9 || !this.primed)
-    ice.uTime.value = Math.max(-1, t); ice.uFire.value = power * 1.26; ice.uGrowth.value = 1.01
+    ice.uTime.value = Math.max(-1, t); ice.uFire.value = power * 1.44
     this.cape.draw(stage.gl, camera, this.near.shift, time, power * ease(120, 0, up))
     if (power > 0 && !m.calm && !store.light) stage.heat(camera, r.root.position, store.noise, time, power)
     this.near.draw(stage)
-    // The flame and exhaust are hidden during the opening shot. Compile
-    // them against this pass's lights and target before the countdown needs them.
+    stage.lit = this.exhaust.draw(stage.gl, stage.light, camera, t, up, power, r.root.position.x)
+    // Compile the hidden effects while the visitor reads the opening text.
     if (!this.primed) {
       this.primed = true
-      for (const object of [flame.mesh, this.smoke.mesh, this.burst.mesh]) {
-        stage.gl.compile(object, camera, scene)
-      }
+      stage.gl.compile(flame.mesh, camera, scene)
     }
   }
-  leave() { this.t.store.flame.mesh.removeFromParent(); this.t.store.ship.userData.heat.w = 0 }
+  leave() {
+    const { store } = this.t
+    store.flame.mesh.removeFromParent()
+    store.ship.userData.heat.w = 0
+    store.ship.userData.frost.set(0, 0)
+  }
   dispose() {
     this.pad.dispose(); this.cape.dispose()
-    for (const smoke of [this.smoke, this.burst, this.vapour]) smoke.dispose()
+    this.exhaust.dispose(); this.vapour.dispose()
     this.ice.geometry.dispose(); this.ice.material.dispose(); this.near.sun.shadow.dispose()
   }
 }

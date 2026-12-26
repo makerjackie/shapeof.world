@@ -2,6 +2,7 @@ import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { stopAt, STOPS } from './acts-parts'
+import { DOCK } from './arrival'
 import { fly, handover, hoverLeft, limits, slopeAt, type Flight, type Pilot } from './lander'
 import { chapterAt, chapters, clockAt, flightAt, FUEL, h, HOME, LANDED, massAt, pieceMass, recordings, rideSeconds, startOf, tanks, TOTAL, weights } from './mission'
 import { EARTH, moonAt, shipAt } from './where'
@@ -37,9 +38,17 @@ describe('what it weighed', () => {
     expect(FUEL / TOTAL).toBeGreaterThan(0.92); expect(FUEL / TOTAL).toBeLessThan(0.94); expect(HOME / TOTAL).toBeLessThan(0.002)
     for (const id of ['s1', 's2', 's3'] as const) expect(tanks[id].reduce((s, v) => s + v, 0)).toBeCloseTo(weights[id].fuel, 3)
   })
-  it('gets lighter with every piece and never heavier on the way', () => {
+  it('loses mass throughout the flight except when Columbia joins Eagle', () => {
     const left = Object.values(pieceMass).map(p => p.left); expect([...left].sort((a, b) => b - a)).toEqual(left); expect(Math.abs(left[left.length - 1])).toBeLessThan(TOTAL * 0.0005)
-    let last = Infinity; for (let i = 0; i <= 400; i++) { const m = massAt(clockAt(i / 400)); expect(m).toBeLessThanOrEqual(last + 1e-9); last = m }
+    let last = Infinity, time = -Infinity, joins = 0
+    for (let i = 0; i <= 1200; i++) {
+      const next = clockAt(i / 1200), m = massAt(next)
+      if (time < DOCK && next >= DOCK) { joins++; expect(m - last).toBeGreaterThan(16) }
+      else expect(m).toBeLessThanOrEqual(last + 1e-9)
+      last = m; time = next
+    }
+    expect(joins).toBe(1)
+    expect(last).toBeCloseTo(HOME / 1000, 5)
   })
   it('rests at every stop when taken apart', () => { for (let i = 0; i <= STOPS; i++) expect(stopAt(i / STOPS)).toBeCloseTo(i, 6) })
 })
@@ -57,8 +66,8 @@ describe('the ride', () => {
     }
   })
   it('touches down when Aldrin calls the contact light', () => {
-    const call = calls.land!.find(c => c.en === 'Contact light.')!, before = chapters.slice(0, -1).reduce((s, c) => s + c.seconds, 0), at = (s: number) => clockAt((before + s) / rideSeconds)
-    expect(at(call.from - 0.6)).toBeLessThan(LANDED); expect(at(call.to)).toBeGreaterThan(LANDED); expect(recordings.land.from + recordings.land.long).toBeLessThanOrEqual(chapters[chapters.length - 1].seconds)
+    const call = calls.land!.find(c => c.en === 'Contact light.')!, before = startOf('land') * rideSeconds - .001, at = (s: number) => clockAt((before + s) / rideSeconds)
+    expect(at(call.from - 0.6)).toBeLessThan(LANDED); expect(at(call.to)).toBeGreaterThan(LANDED); expect(recordings.land.from + recordings.land.long).toBeLessThanOrEqual(chapters.find(c => c.id === 'land')!.seconds)
   })
   it('meets the Moon where the mission report says', () => {
     const get = h(75, 49, 50); expect(shipAt(get).distanceTo(moonAt(get)) - 1738).toBeGreaterThan(100); expect(shipAt(get).distanceTo(moonAt(get)) - 1738).toBeLessThan(260)

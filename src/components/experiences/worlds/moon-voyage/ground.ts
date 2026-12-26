@@ -108,12 +108,12 @@ export function* smallCraters(size: number): Generator<void, CraterMap> {
   const map: CraterMap = Object.assign(new T.DataTexture(out, size, size), { rise: (u: number, v: number) => h[(((Math.floor(v * size) % size) + size) % size) * size + (((Math.floor(u * size) % size) + size) % size)] / size }); map.wrapS = map.wrapT = T.RepeatWrapping; map.magFilter = T.LinearFilter; map.minFilter = T.LinearMipmapLinearFilter; map.generateMipmaps = true; map.anisotropy = 8; map.needsUpdate = true; return map
 }
 
-export type GroundLight = { uSun: T.IUniform<T.Vector3>; uCentre: T.IUniform<T.Vector3>; uPole: T.IUniform<T.Vector3>; uSmall: T.IUniform<T.Texture | null>; uCraft: T.IUniform<T.Vector4>; uShadow: T.IUniform<T.Texture | null>; uShadowTo: T.IUniform<T.Matrix4>; uDust: T.IUniform<T.Vector4>; uTime: T.IUniform<number>; uGain: T.IUniform<number> }
-export const groundLight = (): GroundLight => ({ uSun: { value: new T.Vector3(1, 0.2, 0) }, uCentre: { value: new T.Vector3(0, -MOON, 0) }, uPole: { value: new T.Vector3(0, 0, -1) }, uSmall: { value: null }, uCraft: { value: new T.Vector4() }, uShadow: { value: null }, uShadowTo: { value: new T.Matrix4() }, uDust: { value: new T.Vector4() }, uTime: { value: 0 }, uGain: { value: 1 } })
+export type GroundLight = { uSun: T.IUniform<T.Vector3>; uCentre: T.IUniform<T.Vector3>; uPole: T.IUniform<T.Vector3>; uSmall: T.IUniform<T.Texture | null>; uCraft: T.IUniform<T.Vector4>; uPads: T.IUniform<T.Vector3[]>; uShadow: T.IUniform<T.Texture | null>; uShadowTo: T.IUniform<T.Matrix4>; uDust: T.IUniform<T.Vector4>; uTime: T.IUniform<number>; uGain: T.IUniform<number> }
+export const groundLight = (): GroundLight => ({ uSun: { value: new T.Vector3(1, 0.2, 0) }, uCentre: { value: new T.Vector3(0, -MOON, 0) }, uPole: { value: new T.Vector3(0, 0, -1) }, uSmall: { value: null }, uCraft: { value: new T.Vector4() }, uPads: { value: Array.from({ length: 4 }, () => new T.Vector3()) }, uShadow: { value: null }, uShadowTo: { value: new T.Matrix4() }, uDust: { value: new T.Vector4() }, uTime: { value: 0 }, uGain: { value: 1 } })
 
 /** Light on lunar soil: hardly dimmer toward the edge, brightest with the Sun behind you. */
 const soil = /* glsl */`
-uniform vec3 uSun, uCentre, uPole; uniform sampler2D uSmall, uMap, uTint, uFine, uShadow; uniform vec4 uCraft, uDust, uRepeat, uTintBox, uFineBox; uniform mat4 uShadowTo; uniform float uTime, uGain, uTinted, uCrisp, uEdge, uWest;
+uniform vec3 uSun, uCentre, uPole; uniform sampler2D uSmall, uMap, uTint, uFine, uShadow; uniform vec3 uPads[4]; uniform vec4 uCraft, uDust, uRepeat, uTintBox, uFineBox; uniform mat4 uShadowTo; uniform float uTime, uGain, uTinted, uCrisp, uEdge, uWest;
 varying vec3 vAt; varying vec2 vUv;
 float hashy(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float wavy(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hashy(i), hashy(i + vec2(1., 0.)), f.x), mix(hashy(i + vec2(0., 1.)), hashy(i + vec2(1.)), f.x), f.y); }
@@ -135,6 +135,17 @@ void main() {
   base *= tone;
   // Shadow of the ship, softer the longer it is.
   if (uCraft.w > 0.) { vec4 q = uShadowTo * vec4(vAt, 1.); vec2 at = q.xy * .5 + .5; if (all(greaterThan(at, vec2(0.))) && all(lessThan(at, vec2(1.)))) { float long_ = length(vAt - uCraft.xyz); lit *= 1. - textureLod(uShadow, at, clamp(log2(max(long_ * .0093 / .035, 1.)), 0., 7.)).r * uCraft.w; } }
+  // The ground receives less bounced light within a few centimetres
+  // of each 1 m landing pad. The pads rise and bank with the legs.
+  if (uCraft.w > 0. && abs(vAt.y - uPads[0].y) < 1.9 && distance(vAt.xz, uCraft.xz) < 6.) {
+    float near_ = 0.;
+    for (int i = 0; i < 4; ++i) {
+      vec3 d = vAt - uPads[i];
+      near_ = max(near_, (1. - smoothstep(.12, .84, dot(d.xz, d.xz))) * (1. - smoothstep(.06, .62, abs(d.y))));
+    }
+    base *= 1. - .81 * near_;
+    lit *= 1. - .68 * near_;
+  }
   float back = uTinted > 0. ? 2.1 : 2.6 * (1. + .75 * exp((phase - 1.) * 9.) + .22 * phase);
   vec3 c = base * (lit * sun / (sun + look + .06 * uTinted) * back + .014 * (1. + dot(n, up)) + .03 * max(.1 - toward, 0.));
   // Dust blown out along the ground by the engine.
@@ -154,7 +165,7 @@ export type GroundPatch = { mesh: T.Mesh<T.BufferGeometry, T.ShaderMaterial>; ti
  * `place` puts column, row and height into the scene. `thin` skips map points; `skip` leaves a hole for a finer patch.
  * `repeat`: how often the small craters repeat across and down, how much smaller the second set is, how strong they are.
  */
-export function* layGround(tile: Tile, light: GroundLight, map: T.Texture, thin: number, place: (x: number, y: number, h: number, out: T.Vector3) => void, repeat: [number, number, number, number], options: { skip?: (x: number, y: number) => boolean; height?: (x: number, y: number, h: number) => number; tint?: T.Texture; tintBox?: [number, number, number, number]; fine?: T.Texture; /** Share of the tile the fine picture covers: from its west edge, and around its middle. */ finePart?: [number, number]; crisp?: number; edge?: number; /** The west edge does not fade: it lies behind the horizon. */ west?: boolean } = {}): Generator<void, GroundPatch> {
+export function* layGround(tile: Tile, light: GroundLight, map: T.Texture, thin: number, place: (x: number, y: number, h: number, out: T.Vector3) => void, repeat: [number, number, number, number], options: { skip?: (x: number, y: number) => boolean; height?: (x: number, y: number, h: number) => number; tint?: T.Texture; tintBox?: [number, number, number, number]; crisp?: number; edge?: number; /** The west edge does not fade: it lies behind the horizon. */ west?: boolean } = {}): Generator<void, GroundPatch> {
   const nx = Math.floor((tile.w - 1) / thin) + 1, ny = Math.floor((tile.h - 1) / thin) + 1
   const at = new Float32Array(nx * ny * 3), uv = new Float32Array(nx * ny * 2), p = new T.Vector3()
   const corners = new Uint32Array((nx - 1) * (ny - 1) * 6)
@@ -182,7 +193,7 @@ export function* layGround(tile: Tile, light: GroundLight, map: T.Texture, thin:
   g.setAttribute('position', new T.BufferAttribute(at, 3)); g.setAttribute('uv', new T.BufferAttribute(uv, 2))
   g.setIndex(new T.BufferAttribute(corners.subarray(0, count), 1))
   g.computeBoundingSphere()
-  const material = new T.ShaderMaterial({ side: T.DoubleSide, uniforms: { ...light, uMap: { value: map }, uRepeat: { value: new T.Vector4(...repeat) }, uTint: { value: options.tint ?? map }, uTinted: { value: options.tint ? 1 : 0 }, uTintBox: { value: new T.Vector4(...(options.tintBox ?? [0, 0, 1, 1])) }, uFine: { value: options.fine ?? map }, uFineBox: { value: options.fine ? new T.Vector4(0, (1 - (options.finePart?.[1] ?? 1)) / 2, 1 / (options.finePart?.[0] ?? 1), 1 / (options.finePart?.[1] ?? 1)) : new T.Vector4() }, uCrisp: { value: options.crisp ?? 1 }, uEdge: { value: options.edge ?? 0 }, uWest: { value: options.west ? 1 : 0 } }, ...(options.edge ? { ...over, depthTest: true, depthWrite: true } : {}), forceSinglePass: true, vertexShader: standing, fragmentShader: `precision highp float; ${soil}` })
+  const material = new T.ShaderMaterial({ side: T.DoubleSide, uniforms: { ...light, uMap: { value: map }, uRepeat: { value: new T.Vector4(...repeat) }, uTint: { value: options.tint ?? map }, uTinted: { value: options.tint ? 1 : 0 }, uTintBox: { value: new T.Vector4(...(options.tintBox ?? [0, 0, 1, 1])) }, uFine: { value: map }, uFineBox: { value: new T.Vector4() }, uCrisp: { value: options.crisp ?? 1 }, uEdge: { value: options.edge ?? 0 }, uWest: { value: options.west ? 1 : 0 } }, ...(options.edge ? { ...over, depthTest: true, depthWrite: true } : {}), forceSinglePass: true, vertexShader: standing, fragmentShader: `precision highp float; ${soil}` })
   const mesh = new T.Mesh(g, material)
   // Where the edge fades you could look through one hill at the next. Drawing the depth first leaves only the nearest.
   if (options.edge) { const first = new T.Mesh(g, new T.ShaderMaterial({ side: T.DoubleSide, colorWrite: false, vertexShader: standing, fragmentShader: 'void main() { gl_FragColor = vec4(0.); }' })); first.renderOrder = -1; mesh.add(first) }

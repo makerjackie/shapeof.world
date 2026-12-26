@@ -11,21 +11,35 @@ import path from './path.json'
 export const EARTH = 6371, MOON = 1737.4
 const DAY0 = 2440418.5 + (13 + 32 / 60) / 24 - 2451545
 
+const home = path.home as number[][]
 const ship = path.ship as number[][], moons = path.moon as number[][], suns = path.sun as number[][]
 export const coastFrom = ship[0][0], coastTo = ship[ship.length - 1][0]
-/** The ship on its way between the burn toward the Moon and the braking burn behind it. */
-export function shipAt(get: number, out = vec()) {
-  const t = Math.min(coastTo, Math.max(coastFrom, get)); let i = 1; while (i < ship.length - 1 && ship[i][0] < t) i++
-  const a = ship[i - 1], b = ship[i], w = b[0] - a[0], s = (t - a[0]) / w, s2 = s * s, s3 = s2 * s, h = [2 * s3 - 3 * s2 + 1, (s3 - 2 * s2 + s) * w, 3 * s2 - 2 * s3, (s3 - s2) * w]
-  return out.set(...([1, 2, 3].map(k => h[0] * a[k] + h[1] * a[k + 3] + h[2] * b[k] + h[3] * b[k + 3]) as [number, number, number]))
+/** A Hermite interpolation between position and velocity fixes, independent
+ * of frame rate. The inbound journey has its own samples near each body. */
+function onArc(points: number[][], get: number, out: T.Vector3) {
+  const t = Math.min(points[points.length - 1][0], Math.max(points[0][0], get))
+  let i = 1
+  while (i < points.length - 1 && points[i][0] < t) i++
+  const a = points[i - 1], b = points[i], w = b[0] - a[0], x = (t-a[0])/w, u = x*x, v = u*x
+  const value = (k: number) => (2*v-3*u+1)*a[k] + (v-2*u+x)*w*a[k+3]
+    + (3*u-2*v)*b[k] + (v-u)*w*b[k+3]
+  return out.set(value(1), value(2), value(3))
 }
+export const shipAt = (get: number, out = vec()) => onArc(ship, get, out)
+export const returnAt = (get: number, out = vec()) => onArc(home, get, out)
+export const returnFrom = home[0][0], returnTo = home[home.length-1][0]
 /** Kilometres a second, seen from the Earth. */
 export function speedAt(get: number) { const t = Math.min(coastTo - 1, Math.max(coastFrom + 1, get)); return shipAt(t + 1).distanceTo(shipAt(t - 1)) / 2 }
 export function moonAt(get: number, out = vec()) {
   const x = Math.min(moons.length - 1.001, Math.max(0, get / 14400)), i = Math.floor(x), f = x - i, at = (j: number, k: number) => moons[Math.min(moons.length - 1, Math.max(0, j))][k], c = (k: number) => { const p = [at(i - 1, k), at(i, k), at(i + 1, k), at(i + 2, k)]; if (!i) p[0] = 2 * p[1] - p[2]; return p[1] + (f / 2) * (p[2] - p[0] + f * (2 * p[0] - 5 * p[1] + 4 * p[2] - p[3] + f * (3 * (p[1] - p[2]) + p[3] - p[0]))) }
   return out.set(c(1), c(2), c(3))
 }
-export const sunAt = (get: number, out = vec()) => { const f = get / 388800; return out.set(mix(suns[0][0], suns[1][0], f), mix(suns[0][1], suns[1][1], f), mix(suns[0][2], suns[1][2], f)).normalize() }
+export const sunAt = (get: number, out = vec()) => {
+  const i = get <= 388800 ? 0 : 1
+  const f = i ? (get - 388800) / (705600 - 388800) : get / 388800
+  const value = (k: number) => mix(suns[i][k], suns[i + 1][k], f)
+  return out.set(value(0), value(1), value(2)).normalize()
+}
 
 /** Greenwich sidereal angle in radians. */
 export const spin = (get: number) => (((280.46061837 + 360.98564736629 * (DAY0 + get / 86400)) % 360) + 360) % 360 * RAD

@@ -1,4 +1,7 @@
 /** Sound follows the same clocks as the spacecraft. No timeouts or wall-clock cue queue. */
+import { CORRECTION, DOCK, DROGUE, ENTRY, JETTISON, LUNAR_START, LUNAR_STOP, MAINS, REEF, SM_DROP, SPLASH, TEI, UPRIGHT } from './arrival'
+import { entryState, UNCOVER } from './reentry'
+import type { ReturnHit } from './return-sound'
 import { firstSplit, ignition, outerStop, release, ringDrop, secondBurn, secondCentreStop, secondSplit, secondStop, thirdBurn, thirdStop, thrustAt, towerDrop } from './ascent'
 import type { Flight } from './lander'
 import { clamp, ease, mix, read } from './math'
@@ -10,7 +13,7 @@ export const hardware = {
   contact: [2.75, 1.22], jet: [3.97, 0.57], puff: [4.54, 0.20],
   radio: [4.74, 0.66], close: [5.40, 0.56], light: [5.96, 1.62],
 } as const
-export type Cue = readonly [sound: keyof typeof hardware, volume: number, rate?: number, pan?: number]
+export type Cue = readonly [sound: keyof typeof hardware | ReturnHit, volume: number, rate?: number, pan?: number]
 export type Voice = { id: 'launch' | 'landing'; at: number }
 export type Mix = {
   scene: 'open' | 'ride' | 'apart' | 'fly'
@@ -19,6 +22,9 @@ export type Mix = {
   ascent: number
   engine: number
   rpm: number
+  pressure?: number
+  wind?: number
+  ocean?: number
   voice?: Voice
   contact?: Flight['state']
   firing?: boolean
@@ -37,6 +43,7 @@ function inChapter(id: ChapterId) {
 const pad = inChapter('pad'), climb = inChapter('climb'), stage = inChapter('stage'), orbit = inChapter('orbit')
 const burn = inChapter('tli'), coast = inChapter('coast'), moon = inChapter('moon'), land = inChapter('land')
 
+const lift = inChapter('lift'), meet = inChapter('meet'), home = inChapter('home'), entry = inChapter('entry')
 export const launchEnd = pad.at(recordings.pad.from + recordings.pad.long)
 export const lunarApproach = moon.at(0)
 export const events: readonly (readonly [at: number, cue: Cue])[] = [
@@ -81,6 +88,43 @@ export const events: readonly (readonly [at: number, cue: Cue])[] = [
   [land.get(LANDED), ['contact', 0.61]],
   [land.get(LANDED) + 0.7, ['switch', 0.26]],
   [land.at(61.3), ['close', 0.19]],
+  // In vacuum the crew hears the vehicle through its structure, plus
+  // headset clicks. There is no external exhaust or wind bed.
+  [lift.at(.6), ['switch', .27]],
+  [lift.get(LUNAR_START), ['bolt', .76, 1.08]],
+  [lift.get(LUNAR_START) + .08, ['valve', .49, .92]],
+  [meet.get(LUNAR_STOP), ['switch', .28, .87]],
+  [meet.at(5.3), ['radio', .33, 1.03]],
+  [meet.at(7.21), ['puff', .27, .75, .25]],
+  [meet.get(DOCK) - .31, ['latch', .43, .91]],
+  [meet.get(DOCK), ['contact', .85, .81]],
+  [meet.get(DOCK) + .44, ['latch', .57, .86, -.15]],
+  [meet.get(JETTISON), ['bolt', .67, 1.13]],
+  [meet.get(JETTISON) + .33, ['valve', .29, .93, .24]],
+  [home.get(TEI.from), ['valve', .62, .69]],
+  [home.get(TEI.to), ['switch', .36]],
+  [home.at(7.74), ['radio', .26]],
+  [home.get(CORRECTION.from), ['puff', .48, .82, -.16]],
+  [home.get(CORRECTION.to), ['puff', .38, .88, .17]],
+  [home.at(16.4), ['switch', .32]],
+  [home.get(SM_DROP), ['bolt', .77, .84]],
+  [home.get(SM_DROP) + .18, ['latch', .65, .64, -.22]],
+  [home.at(22.25), ['radio', .36]],
+  [entry.get(ENTRY + 27), ['close', .23, 1.04]],
+  [entry.get(ENTRY + 237), ['radio', .35, 1.05]],
+  [entry.get(UNCOVER), ['bolt', .52, 1.28]],
+  [entry.get(DROGUE), ['latch', .41, .75]],
+  [entry.get(DROGUE) + .24, ['cloth', .64, 1.12, .12]],
+  [entry.get(MAINS), ['valve', .35, .93]],
+  [entry.get(MAINS) + .63, ['cloth', .71, 1.22, -.15]],
+  [entry.get(MAINS + REEF), ['latch', .38, .8]],
+  [entry.get(MAINS + REEF) + .21, ['cloth', .89, .78, .2]],
+  [entry.at(24), ['radio', .26, .99]],
+  [entry.get(SPLASH), ['water', .97]],
+  [entry.get(SPLASH) + .208, ['contact', .48, .65]],
+  [entry.get(SPLASH + 28), ['switch', .23]],
+  [entry.get(SPLASH + 201), ['valve', .31, .71, .12]],
+  [entry.get(UPRIGHT), ['radio', .24, .92]],
 ]
 
 export function rideMix(ride: number, slow: boolean, tracking: boolean): Mix {
@@ -113,7 +157,25 @@ export function rideMix(ride: number, slow: boolean, tracking: boolean): Mix {
   } else if (id === 'land') {
     m.engine = get < LANDED ? mix(0.61, 0.34, ease(0, 21, seconds)) : 0
     m.rpm = mix(1.08, 0.89, ease(7, 30, seconds))
-    m.cabin = 0.27 * ease(rideSeconds, rideSeconds - 0.45, m.time)
+    m.cabin = .27
+  } else if (id === 'lift' || id === 'meet') {
+    const active = ease(LUNAR_START, LUNAR_START + .24, get) * ease(LUNAR_STOP + .03, LUNAR_STOP - 7, get)
+    m.engine = .58 * active
+    m.rpm = .91 + active * .14
+    m.cabin = .31 - active * .05
+  } else if (id === 'home') {
+    const active = ease(TEI.from, TEI.from + 3, get) * ease(TEI.to, TEI.to - 2.45, get)
+    m.engine = .66 * active
+    m.rpm = 1.03
+    m.cabin = .28 - .05 * ease(6.1, 15.5, seconds)
+  } else if (id === 'entry') {
+    const e = entryState(get)
+    const wet = ease(SPLASH - 1.2, SPLASH + .25, get)
+    const end = ease(rideSeconds, rideSeconds - .59, m.time)
+    m.cabin = (.28 - .12 * wet) * end
+    m.pressure = ease(ENTRY + 19, ENTRY + 77, get) * ease(ENTRY + 446, ENTRY + 304, get) * (.27 + .59 * e.heat)
+    m.wind = ease(ENTRY + 124, ENTRY + 351, get) * mix(.61, .21, ease(DROGUE - 26, MAINS + 12, get)) * (1 - wet)
+    m.ocean = .59 * ease(308, 0, e.height * 1000) * end
   }
   return m
 }

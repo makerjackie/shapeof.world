@@ -18,18 +18,66 @@ export type Flight = {
 }
 export type Why = 'fast' | 'side' | 'tilt' | 'slope' | 'rocks'
 /** What the pilot does: push the stick from -1 to 1 each way; hold the engine button. */
-export type Pilot = { x: number; z: number; burn: boolean }
+type Ground = (x: number, z: number) => number
+type Hazard = (x: number, z: number) => 'rocks' | 'slope' | null
+type Aim = { x: number; z: number }
+export type Pilot = { x: number; z: number; burn: boolean; aim?: Aim | null }
 /** Where the computer hands over: 165 m up, 640 m short of the place Eagle came down, West Crater straight ahead. */
 export const handover = (): Flight => ({ x: 640, y: 165, z: -78, vx: -20, vy: -4.6, vz: 0, lean: 0.12, bank: 0, fuel: 768, thrust: 0.3, time: 0, state: 'flying', why: null, hit: { down: 0, side: 0 }, since: 0 })
 export const massOf = (f: Flight) => eagle.dry + f.fuel
-/** Seconds of hovering left. */
-export const hoverLeft = (f: Flight) => { const use = (massOf(f) * GRAVITY) / eagle.exhaust; return f.fuel / use }
+/** Seconds of hover left. Thrust (and fuel flow) falls with the remaining
+ * mass, so the integrated rocket equation is more accurate than a fixed rate. */
+export const hoverLeft = (f: Flight) => eagle.exhaust / GRAVITY * Math.log1p(f.fuel / eagle.dry)
+
+/** Project the hands-off footprint with the same engine, braking and landing
+ * gear. Look for a nearby patch with room for a small miss in any direction.
+ * This runs once below 28 m. The pilot still has to fly there. */
+function divert(f: Flight, ground: Ground, bad: Hazard): Aim | null {
+  const projected = { ...f }, p: Pilot = { x: 0, z: 0, burn: false }
+  for (let i = 0; i < 800 && projected.state === 'flying'; i++) {
+    assist(p, projected, ground)
+    fly(projected, p, 1 / 40, ground, () => null)
+  }
+  const clear = (x: number, z: number) => !bad(x, z) && !bad(x + .65, z) && !bad(x - .65, z)
+    && !bad(x, z + .65) && !bad(x, z - .65)
+  if (clear(projected.x, projected.z)) return null
+  for (let r = 2; r <= 24; r += 2) {
+    for (let i = 0; i < 16; i++) {
+      const a = i * Math.PI / 8
+      const x = projected.x + r * Math.cos(a), z = projected.z + r * Math.sin(a)
+      if (clear(x, z)) return { x, z }
+    }
+  }
+  return null
+}
+
+function steer(distance: number, speed: number) {
+  const goal = Math.sign(distance) * Math.min(2.7, Math.sqrt(.65 * Math.abs(distance)), .58 * Math.abs(distance))
+  return clamp((goal - speed) * 1.85, -1, 1)
+}
+
+/** Demonstrate a controlled descent through the very same engine and contact
+ * model. Stay above the ground while flying around a crater or boulder. */
+export function assist(p: Pilot, f: Flight, ground: Ground, bad?: Hazard) {
+  const height = Math.max(0, f.y - ground(f.x, f.z))
+  let sink = clamp(Math.sqrt(1.38 * height), .85, 8)
+  p.x = p.z = 0
+  if (bad && p.aim === undefined && height <= 28 && height > 3) p.aim = divert(f, ground, bad)
+  if (p.aim) {
+    const dx = p.aim.x - f.x, dz = p.aim.z - f.z
+    p.x = steer(dx, f.vx)
+    p.z = steer(dz, f.vz)
+    if (Math.hypot(dx, dz) > 1.3 || Math.hypot(f.vx, f.vz) > .75)
+      sink = Math.min(sink, clamp((height - 9) * .35, -1, 3))
+  }
+  p.burn = -f.vy > sink
+}
 
 /** How steep the ground is where the four feet would stand, in degrees. */
 export function slopeAt(x: number, z: number, ground: (x: number, z: number) => number) { return Math.max(Math.abs(Math.atan2(ground(x + 4.7, z) - ground(x - 4.7, z), 9.4)), Math.abs(Math.atan2(ground(x, z + 4.7) - ground(x, z - 4.7), 9.4))) * 57.3 }
 
 /** One small step. `ground` gives the height of the land; `bad` says what is wrong with the place, if anything. */
-export function fly(f: Flight, p: Pilot, dt: number, ground: (x: number, z: number) => number, bad: (x: number, z: number) => 'slope' | 'rocks' | null) {
+export function fly(f: Flight, p: Pilot, dt: number, ground: Ground, bad: Hazard) {
   if (f.state !== 'flying') { f.since += dt; return f }
   f.time += dt; const mass = massOf(f), hover = (mass * GRAVITY) / eagle.push
   // Holding the button pushes 1.75 times the weight; letting go keeps a small flame, so the ship sinks gently.

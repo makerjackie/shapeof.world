@@ -3,6 +3,8 @@ import * as T from 'three'
 import { film } from '~/components/experiences/world-kit/film'
 import { still, Store, type Act, type Files, type Hand, type Moment, type Tools } from './act'
 import { BurnAct, ClimbAct, CoastAct, OrbitAct, StageAct } from './acts-earth'
+import { EntryAct } from './acts-entry'
+import { HomeAct, MeetAct } from './acts-return'
 import { PadAct } from './launch'
 import { viewTurn, MoonAct, SiteAct } from './acts-moon'
 import { PartsAct, stopAt } from './acts-parts'
@@ -18,6 +20,7 @@ export type Live = {
   /** The first picture, before the visitor sets off. */
   open: boolean
   tracking: boolean
+  tower: boolean
   slowMotion: boolean
   /** Place on the ride, 0 to 1. */
   ride: number
@@ -29,6 +32,7 @@ export type Live = {
   flight: Flight | null
   /** The visitor has taken the controls. */
   flying: boolean
+  demo: boolean
 }
 type Scene = 'open' | ChapterId | 'fly' | 'apart'
 
@@ -80,8 +84,27 @@ export class Theatre {
   /** Scenes are built the first time they are needed. */
   private act(s: Scene): Act {
     const own = this.acts.get(s); if (own) return own
-    const t = this.tools, share = <V extends Act>(key: Scene, make: () => V) => { let a = this.acts.get(key); if (!a) { a = make(); this.acts.set(key, a) } return a as V }
-    const made: Act = s === 'open' || s === 'pad' ? share('pad', () => new PadAct(t)) : s === 'climb' ? new ClimbAct(t) : s === 'stage' ? new StageAct(t) : s === 'orbit' ? new OrbitAct(t) : s === 'tli' ? new BurnAct(t) : s === 'coast' ? new CoastAct(t) : s === 'moon' ? new MoonAct(t) : s === 'apart' ? new PartsAct(t) : share('land', () => new SiteAct(t))
+    const t = this.tools
+    const make = (key: Scene): Act => {
+      switch (key) {
+        case 'open': return this.act('pad')
+        case 'pad': return new PadAct(t)
+        case 'climb': return new ClimbAct(t)
+        case 'stage': return new StageAct(t)
+        case 'orbit': return new OrbitAct(t)
+        case 'tli': return new BurnAct(t)
+        case 'coast': return new CoastAct(t)
+        case 'moon': return new MoonAct(t)
+        case 'land': return new SiteAct(t)
+        case 'fly':
+        case 'lift': return this.act('land')
+        case 'meet': return new MeetAct(t)
+        case 'home': return new HomeAct(t)
+        case 'entry': return new EntryAct(t)
+        case 'apart': return new PartsAct(t)
+      }
+    }
+    const made = make(s)
     this.acts.set(s, made); return made
   }
 
@@ -102,7 +125,7 @@ export class Theatre {
       : l.open ? l.still : !l.playing
     const filmActive = '__film' in globalThis
     if (idle && this.stage.fade === 1 && !filmActive) {
-      const key = [this.now(), l.flight?.state, l.ride, l.strip, l.tracking, l.hand.yaw, l.hand.pitch, l.hand.zoom, this.tools.store.revision].join('/')
+      const key = [this.now(), l.flight?.state, l.flight?.time, l.ride, l.strip, l.tracking, l.tower, l.hand.yaw, l.hand.pitch, l.hand.zoom, this.tools.store.revision].join('/')
       if (this.lastPaint === key && this.waiting === 0) {
         this.steady += delta
         // Once the playhead stops moving, resolve one sharp still even if playback
@@ -119,7 +142,10 @@ export class Theatre {
     // Exclude downloads, tab switching and the first shader compilations.
     if (this.waiting === 0 && !idle && delta < 0.099 && this.stage.fade >= 1) {
       this.slow = mix(this.slow || delta, delta, 0.05); this.counted++
-      if (this.counted > 80 && this.slow > 0.026 && this.quality > 0.3) {
+      // The bell close-up is brief. Keep a steady full-size image above 32 fps
+      // instead of re-allocating the heavy render targets during ignition.
+      const frameBudget = this.scene === 'pad' ? 1 / 32 : .026
+      if (this.counted > 80 && this.slow > frameBudget && this.quality > 0.3) {
         this.quality *= 0.72; this.counted = 0; this.slow = 0; this.fit()
       }
     }
@@ -148,13 +174,14 @@ export class Theatre {
     }
     if (this.waiting >= 0.55) this.onBuffer('ready')
     this.waiting = 0; stage.fade = Math.min(1, stage.fade + delta / 0.6)
-    const site = s === 'fly' || s === 'land' ? this.site : null; if (site) { if (s === 'fly' && !l.flight) l.flight = handover(); const f = s === 'fly' ? l.flight : null; if (site.flight !== f) site.restart(f); if (f && l.flying) site.step(delta) }
+    const site = s === 'fly' || s === 'land' || s === 'lift' ? this.site : null; if (site) { if (s === 'fly' && !l.flight) l.flight = handover(); const f = s === 'fly' ? l.flight : null; if (site.flight !== f) site.restart(f); if (f && l.flying) site.step(delta, l.demo) }
     if (act instanceof PartsAct) act.stop = stopAt(l.strip)
     const at = s === 'open' || l.mode !== 'ride' ? 0 : chapterAt(l.ride).seconds, get = s === 'open' ? -12 : l.mode === 'ride' ? clockAt(l.ride) : LANDED
     // Seen from the Moon the lights of the cities are far too faint.
+    this.planets.uniforms.uAirglow.value = s === 'home' || s === 'entry' ? 1 : 0
     this.planets.uniforms.uNightGain.value = s === 'open' || s === 'moon' || s === 'coast' ? 0 : 1
     stage.begin()
-    act.frame({ at, get, delta, alive: this.alive, tracking: l.tracking, short: l.mode === 'ride' && this.short, hand: l.hand, narrow: this.narrow, aspect: this.wide / this.tall, calm: l.still || (s === 'fly' && idle), placed: near => film({ camera: near.camera, near, live: l, at, get, stage, bodies: this.tools.bodies, delta }) })
+    act.frame({ at, get, delta, alive: this.alive, tracking: l.tracking, tower: s === 'pad' && l.tower, short: l.mode === 'ride' && this.short, compact: this.tall < 705, hand: l.hand, narrow: this.narrow, aspect: this.wide / this.tall, calm: l.still || (s === 'fly' && idle), placed: near => film({ camera: near.camera, near, live: l, at, get, stage, bodies: this.tools.bodies, delta }) })
     stage.show(); this.prepare()
   }
   /** Fetches what the next part of the ride needs while this one plays. */

@@ -3,9 +3,9 @@ import * as T from 'three'
 import { Kit, looks, put, type Look } from './kit'
 import { RAD, vec } from './math'
 
-const nickel: Look = [0.39, 0.39, 0.38, 0.84, 0.34, 0]
-const titanium: Look = [0.24, 0.2, 0.172, 0.74, 0.38, -1]
-const fairing: Look = [0.72, 0.724, 0.70, 0.1, 0.52, -2]
+const nickel: Look = [0.27, 0.286, 0.29, 0.78, 0.45, -3]
+const titanium: Look = [0.164, 0.138, 0.124, 0.72, 0.47, -1]
+const fairing: Look = [0.68, 0.685, 0.65, 0.08, 0.63, -2]
 const liner: Look = [0.048, 0.036, 0.027, 0.44, 0.76, 0]
 const shadow: Look = [0.039, 0.045, 0.056, 0.25, 0.56, 0]
 const edge: Look = [0.47, 0.48, 0.47, 0.47, 0.39, 0]

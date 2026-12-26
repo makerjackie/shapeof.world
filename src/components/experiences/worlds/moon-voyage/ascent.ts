@@ -13,6 +13,7 @@ export const secondCentreStop = 460.62
 export const secondStop = 548.22
 export const secondSplit = 549
 export const thirdBurn = 552.2
+export const ullageDrop = 561
 export const thirdStop = 699.33
 export const insertion = 709.33
 
@@ -26,6 +27,7 @@ export function thrustAt(t: number, group: 0 | 1 | 2) {
 
 /** Nozzle plane above the launcher. Shared by the camera, frost and instruments. */
 export const padHeight = (t: number) => Math.max(0, t - release) ** 2
+export const padDrift = (t: number) => -Math.min(1.6, Math.max(0, t - 1.7) * 0.2)
 export const padSpeed = (t: number) => 2 * Math.max(0, t - release)
 
 /**

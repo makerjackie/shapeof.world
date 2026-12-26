@@ -56,7 +56,7 @@ const finish = /* glsl */`
     float near = 1. - smoothstep(.025, .15, footprint);
     vec3 grain = textureLod(uScuff, xy * .017, 0.).rgb - .5;
     vec3 grit = textureLod(uScuff, xy * .43, 0.).rgb - .5;
-    float wear = grain.r * .26 + grit.r * .18 * near;
+    float wear = (grain.r * .26 + grit.r * .14) * near;
     roughnessFactor = clamp(roughnessFactor + wear * .38, .18, .95);
     if (vSkin.z > -1.5) {
       // Dull nickel alloy, vertical cooling passages and burnt metal around the welds.
@@ -69,11 +69,11 @@ const finish = /* glsl */`
       diffuseColor.rgb *= (.82 + wear * 1.72 + .22 * channel - soot) * mix(vec3(1.21,1.,.79), vec3(.72,.89,1.1), grain.g + .5);
       roughnessFactor = clamp(roughnessFactor + soot * .33 + .05 * channel, .16, .8);
     } else if (vSkin.z > -2.5) {
-      float drip = textureLod(uScuff, vec2(xy.x * .24, xy.y * .009), 0.).g;
+      float drip = textureLod(uScuff, vec2(xy.x * .24, xy.y * .009), 0.).g * near;
       float base = 1. - smoothstep(2.19, 3.31, local.y);
       diffuseColor.rgb *= .94 + wear * .42 - (.07 + .24 * base) * drip;
     } else {
-      float streak = textureLod(uScuff, xy * vec2(.011, .13), 0.).r;
+      float streak = textureLod(uScuff, xy * vec2(.011, .13), 0.).r * near;
       diffuseColor.rgb *= max(.24, .90 + wear * 2. + .16 * streak);
       if (vSkin.z < -3.5) {
         float dist = max(abs(local.x), abs(local.z));
@@ -103,13 +103,16 @@ export function shipMaterial(scuff: T.Texture) {
           vec3 rel = (cameraPosition - vViewPosition * mat3(viewMatrix)) - uHeat.xyz;
           vec3 dir = mat3(viewMatrix) * normalize(-rel);
           float rim = pow(1. - abs(dot(normal,normalize(vViewPosition))), 3.);
-          float glow = (.07 + max(0.,dot(normal,dir)) + .26 * rim) * uHeat.w / (1. + dot(rel,rel) * .033);
-          outgoingLight += vec3(1.,.325,.055) * glow * (vec3(.7) + diffuseColor.rgb);
+          float glow = (.027 + max(0.,dot(normal,dir)) + .27 * rim) * uHeat.w / (1. + dot(rel,rel) * .033);
+          outgoingLight += vec3(1.,.27,.031) * glow * (vec3(.49) + diffuseColor.rgb);
         }
         #include <opaque_fragment>`)
   }
   m.addEventListener('dispose', () => foil.value.dispose())
-  m.userData.heat = heat.value; return m
+  m.userData.heat = heat.value
+  m.userData.frost = new T.Vector2()
+  m.userData.scuff = scuff
+  return m
 }
 
 /** NASA's lunar module, thinned by tools/pack_lm.py: feet at 0, hatch toward +z. */

@@ -1,10 +1,12 @@
 /** Mix short recordings in real time. Only the two archive voices have an
  * absolute tape position. The three beds can run at their natural speed even
  * at quarter speed. */
+import { generateEffect, type ReturnBed, type ReturnSound } from './return-sound'
 import { cuesBetween, hardware, launchEnd, lunarApproach, type Cue, type Mix, type Voice } from './soundscape'
 
-type Bed = 'cabin' | 'ascent' | 'engine'
-type Clip = Bed | Voice['id'] | 'hardware'
+type Recorded = 'cabin' | 'ascent' | 'engine'
+type Bed = Recorded | ReturnBed
+type Clip = Recorded | Voice['id'] | 'hardware'
 type Track = { source: AudioBufferSourceNode; level: GainNode }
 type Loop = Track & { volume: number; rate: number }
 type Bus = { ctx: AudioContext; master: GainNode }
@@ -12,6 +14,8 @@ type Bus = { ctx: AudioContext; master: GainNode }
 export class VoyageSound {
   private bus: Bus | null = null
   private clips = new Map<Clip, AudioBuffer>()
+  private making = new Map<ReturnSound, ReturnType<typeof generateEffect>>()
+  private effects = new Map<ReturnSound, AudioBuffer>()
   private fetching = new Set<Clip>()
   private retry = new Map<Clip, number>()
   private cancel = new AbortController()
@@ -81,6 +85,25 @@ export class VoyageSound {
     track.source.stop(now + seconds)
   }
 
+  private effect(id: ReturnSound, warm = false) {
+    const made = this.effects.get(id)
+    if (made) return made
+    if (!this.bus || !this.bus.ctx.createBuffer) return
+    try {
+      let build = this.making.get(id)
+      if (!build) {
+        build = generateEffect(this.bus.ctx, id)
+        this.making.set(id, build)
+      }
+      let next = build.next()
+      if (warm && !next.done) return
+      while (!next.done) next = build.next()
+      this.making.delete(id)
+      this.effects.set(id, next.value)
+      return next.value
+    } catch { return }
+  }
+
   private bed(id: Bed, volume: number, rate: number) {
     const { ctx } = this.bus!, now = ctx.currentTime
     let loop = this.loops.get(id)
@@ -89,8 +112,9 @@ export class VoyageSound {
       return
     }
     if (!loop) {
-      const data = this.clips.get(id)
-      if (!data) { this.prepare(id); return }
+      const recorded = id === 'cabin' || id === 'ascent' || id === 'engine'
+      const data = recorded ? this.clips.get(id) : this.effect(id)
+      if (!data) { if (recorded) this.prepare(id); return }
       loop = { ...this.track(data, 0), volume: 0, rate }
       loop.source.loop = true
       loop.source.playbackRate.value = rate
@@ -108,14 +132,15 @@ export class VoyageSound {
   }
 
   private shot = ([cue, volume, rate = 1, pan]: Cue) => {
-    const data = this.clips.get('hardware')
+    const special = cue === 'cloth' || cue === 'water'
+    const data = special ? this.effect(cue) : this.clips.get('hardware')
     if (!data || !this.enabled || !this.bus) return
     const now = this.bus.ctx.currentTime
     if (this.last?.scene === 'fly' && (cue === 'valve' || cue === 'puff')) {
       if (now - this.lastTap < 0.11) return
       this.lastTap = now
     }
-    const [at, length] = hardware[cue]
+    const [at, length] = special ? [0, data.duration] : hardware[cue]
     const t = this.track(data, volume, pan)
     this.shots.add(t)
     t.source.onended = () => { this.shots.delete(t) }
@@ -166,6 +191,13 @@ export class VoyageSound {
     if (m.scene === 'fly' || (m.scene === 'ride' && m.time >= lunarApproach)) this.prepare('landing')
     if (m.scene !== 'open') this.prepare('engine')
 
+    // Prepare short slices on the coast. A deep link directly into
+    // reentry still gets its active sound immediately.
+    if (m.scene === 'ride' && m.time >= 244) {
+      for (const id of ['pressure', 'wind', 'cloth', 'ocean', 'water'] as const) {
+        if (!this.effects.has(id)) { this.effect(id, true); break }
+      }
+    }
     this.archive(m.voice)
     // Duck only while the archive is audible. Without the archive, the beds
     // also carry quarter-speed playback and a slow or failed recording fetch.
@@ -173,6 +205,9 @@ export class VoyageSound {
     this.bed('cabin', m.cabin * (this.voice ? 0.63 : 1), m.scene === 'apart' ? 0.78 : 1)
     this.bed('ascent', m.ascent * duck, 0.95)
     this.bed('engine', m.engine * duck, m.rpm)
+    this.bed('pressure', m.pressure ?? 0, .87 + (m.pressure ?? 0) * .25)
+    this.bed('wind', m.wind ?? 0, .74 + (m.wind ?? 0) * .64)
+    this.bed('ocean', m.ocean ?? 0, 1)
     cuesBetween(this.last, m, this.shot)
     this.last = m
   }
@@ -202,6 +237,8 @@ export class VoyageSound {
     this.mute()
     this.cancel.abort()
     this.clips.clear()
+    this.effects.clear()
+    this.making.clear()
     void this.bus?.ctx.close().catch(() => {})
     this.bus = null
   }

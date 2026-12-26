@@ -24,6 +24,8 @@ const LEVELS = 6
 export class Stage {
   readonly gl: T.WebGLRenderer
   readonly light: T.WebGLRenderTarget
+  /** The pad can composite its volume at a lower resolution before bloom. */
+  lit: T.WebGLRenderTarget
   exposure = 1
   glowing = 1
   /** 0 is black; used to pass from one view to the next. */
@@ -44,7 +46,8 @@ void main() { gl_FragColor = vec4(at(vec2(0.)) * .25 + (at(vec2(1., 0.)) + at(ve
     this.gl = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false, depth: false })
     this.gl.autoClear = false; this.gl.outputColorSpace = T.LinearSRGBColorSpace; this.gl.toneMapping = T.NoToneMapping
     this.gl.shadowMap.enabled = true; this.gl.shadowMap.type = T.PCFShadowMap
-    this.light = target(2, 2, { depthBuffer: true, samples: light ? 2 : 4 })
+    this.light = target(2, 2, { depthBuffer: true, depthTexture: new T.DepthTexture(2, 2), samples: light ? 2 : 4 })
+    this.lit = this.light
     this.finish = new Fill(/* glsl */`uniform sampler2D uLight, uGlow, uNoise; uniform vec4 uPlume, uFlow; uniform float uGain, uGlowing, uSeed, uFade; varying vec2 vUv;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 void main() {
@@ -73,7 +76,9 @@ void main() {
 }`, { uNoise: { value: null }, uPlume: { value: this.plume }, uFlow: { value: this.flow }, uLight: { value: this.light.texture }, uGlow: { value: this.glow[0].texture }, uGain: { value: 1 }, uGlowing: { value: 1 }, uFade: { value: 1 }, uSeed: { value: 0 } })
   }
   resize(width: number, height: number, ratio: number) {
-    this.gl.setPixelRatio(ratio); this.gl.setSize(width, height, false)
+    // setPixelRatio also resizes the drawing buffer. Set all three together
+    // so a quality change never reallocates the canvas twice in one frame.
+    this.gl.setDrawingBufferSize(width, height, ratio)
     const w = this.gl.domElement.width, h = this.gl.domElement.height
     this.light.setSize(w, h); this.glow.forEach((g, i) => g.setSize(Math.max(2, w >> (i + 1)), Math.max(2, h >> (i + 1))))
   }
@@ -89,14 +94,14 @@ void main() {
     this.flow.set(camera.aspect, y / length, -x / length, time)
     this.finish.material.uniforms.uNoise.value = noise
   }
-  begin() { this.plume.w = 0; const { gl } = this; gl.setRenderTarget(this.light); gl.setClearColor(0, 1); gl.clear() }
+  begin() { this.lit = this.light; this.plume.w = 0; const { gl } = this; gl.setRenderTarget(this.light); gl.setClearColor(0, 1); gl.clear() }
   /** Everything drawn into `light` goes to the screen. */
   show() {
     const { gl } = this, { material: down } = this.down, { material: up } = this.up
-    let from = this.light
+    let from = this.lit
     for (const g of this.glow) { down.uniforms.uFrom.value = from.texture; down.uniforms.uStep.value.set(1 / from.width, 1 / from.height); gl.setRenderTarget(g); this.down.draw(gl); from = g }
     for (let i = LEVELS - 1; i > 0; i--) { up.uniforms.uFrom.value = this.glow[i].texture; up.uniforms.uStep.value.set(1 / this.glow[i].width, 1 / this.glow[i].height); gl.setRenderTarget(this.glow[i - 1]); this.up.draw(gl) }
-    const u = this.finish.material.uniforms; u.uGain.value = this.exposure; u.uGlowing.value = this.glowing; u.uFade.value = this.fade * this.fade; u.uSeed.value = (u.uSeed.value + 1.37) % 97
+    const u = this.finish.material.uniforms; u.uLight.value = this.lit.texture; u.uGain.value = this.exposure; u.uGlowing.value = this.glowing; u.uFade.value = this.fade * this.fade; u.uSeed.value = (u.uSeed.value + 1.37) % 97
     gl.setRenderTarget(null); this.finish.draw(gl)
   }
   dispose() { this.light.dispose(); this.glow.forEach(g => g.dispose()); for (const f of [this.down, this.up, this.finish]) f.dispose(); this.gl.dispose() }

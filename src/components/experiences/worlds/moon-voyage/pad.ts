@@ -3,17 +3,18 @@ import * as T from 'three'
 import { Kit, looks, put, type Look } from './kit'
 import { ease, vec } from './math'
 import { release } from './ascent'
+import { deckPorts, deluge } from './deluge'
 
 const deck = -1.38
 const cx = 18.3, half = 6.1, level = 6.1
-const rust: Look = [0.33, 0.052, 0.029, 0.21, 0.66, 0]
-const sunRed: Look = [0.56, 0.104, 0.053, 0.14, 0.54, 0]
-const oxide: Look = [0.17, 0.036, 0.024, 0.34, 0.74, 0]
+const rust: Look = [0.245, 0.028, 0.012, 0.14, 0.74, -3]
+const sunRed: Look = [0.447, 0.069, 0.026, 0.11, 0.68, -3]
+const oxide: Look = [0.12, 0.024, 0.013, 0.27, 0.77, -3]
 const charcoal: Look = [0.072, 0.081, 0.084, 0.38, 0.61, -3]
 const rail: Look = [0.68, 0.39, 0.095, 0.28, 0.48, 0]
 const plate: Look = [0.164, 0.187, 0.199, 0.45, 0.57, -3]
-const pipe: Look = [0.37, 0.397, 0.4, 0.67, 0.4, -3]
-const floor: Look = [0.158, 0.179, 0.188, 0.48, 0.63, -4]
+const pipe: Look = [0.263, 0.285, 0.29, 0.6, 0.55, -3]
+const floor: Look = [0.097, 0.111, 0.118, 0.39, 0.72, -4]
 const legs = [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const
 
 function railing(k: Kit, a: T.Vector3, b: T.Vector3, n: number) {
@@ -67,17 +68,28 @@ function platform(k: Kit, fine: boolean) {
       k.rod(pipe, vec(d * s, top + 0.15, -6.68), vec(d * s, top + 0.15, 6.68), 0.13, 9)
     }
     for (const f of [-1, 1]) {
-      const corner = vec(s * 7.89, top + 0.15, f * 7.89)
-      k.rod(pipe, vec(s * 7.89, top + 0.15, f * 6.67), corner, 0.13, 9)
-      k.rod(pipe, vec(s * 6.67, top + 0.18, f * 7.89), corner, 0.13, 9)
-      k.rod(plate, corner, vec(s * 7.89, top - 0.12, f * 7.89), 0.18, 7)
-      k.rod(rust, vec(s * 6.68, top + 0.18, f * 7.44), vec(s * 7.7, top + 0.15, f * 7.44), 0.12, 7)
+      // Two concentric headers turn the corner over the edge of the trench.
+      for (const d of [7.44, 7.89]) {
+        const path = new T.CatmullRomCurve3(Array.from({ length: 5 }, (_, i) => {
+          const q = i * Math.PI / 8
+          return vec(s * (6.68 + (d - 6.68) * Math.cos(q)), top + .15 + .03 * i / 4, f * (6.68 + (d - 6.68) * Math.sin(q)))
+        }))
+        k.add(d < 7.5 ? rust : pipe, new T.TubeGeometry(path, fine ? 8 : 5, .126, 9, false))
+        for (const u of [2.1, 4.8, 6.59]) {
+          for (const [x, z, dx, dz] of [[d, u, 0, .046], [u, d, .046, 0]]) {
+            const y = top + (dx ? .18 : .15)
+            k.rod(plate, vec(s * x - dx, y, f * z - dz), vec(s * x + dx, y, f * z + dz), .154, 10)
+            if (fine) k.box(looks.steel, .082, .073, .084, s * x, y + .154, f * z)
+          }
+        }
+      }
     }
-    for (let i = 0; i < 9; i++) {
-      const u = i * 1.35 - 5.4
-      k.box(rust, 0.76, 0.18, 0.25, u, top + 0.1, s * 7.33)
-      if (fine) k.rod(pipe, vec(u, top + 0.25, s * 7.4), vec(u, top - 0.12, s * 6.65), 0.09, 6)
-    }
+  }
+  for (const { port, dir } of deckPorts) {
+    const bottom = port.clone().setY(top + .16), bend = port.clone().setY(top + .52)
+    k.rod(rust, bottom, bend, .119, 8)
+    k.rod(pipe, bend, bend.clone().addScaledVector(dir,.32).setY(top + .56), .115, 9, .066)
+    k.rod(plate, bend.clone().addScaledVector(dir,.20).setY(top + .55), bend.clone().addScaledVector(dir,.26).setY(top + .56), .108, 9)
   }
   // Three tail service masts with protective housings.
   for (const a of [0.34, 2.78, 3.49]) {
@@ -182,6 +194,29 @@ function tower(k: Kit, fine: boolean) {
   k.box(looks.white, 4.8, 3.4, 3, cx - 2.5, roof + 1.86, 2.6)
   k.box(charcoal, 4.45, 1.08, 0.15, cx - 2.5, roof + 2.62, 4.12)
   k.rod(oxide, vec(cx, roof, 0), vec(cx, roof + 5.3, 0), 2, 12)
+  // Deck joints, hatches, service rails and the cable runs by the crane.
+  const ledge = roof + .255
+  for (const side of [-1, 1]) {
+    railing(k, vec(cx - 6.2, ledge, side*6.23), vec(cx + 6.2, ledge, side*6.23), 7)
+    railing(k, vec(cx + side*6.2, ledge, -6.23), vec(cx + side*6.2, ledge, 6.23), 7)
+    for (let j = 0; j < 3; ++j) {
+      const z = (3.41 + j*.26)*side
+      k.rod(j===1 ? pipe : charcoal, vec(cx - 5.9, ledge+.16, z), vec(cx + 5.3, ledge+.16, z), .083, 7)
+      k.rod(oxide, vec(cx - 5.4, ledge, z), vec(cx - 5.4, ledge+.3, z), .112, 6)
+    }
+    for (let j = 1; j < 5; j++) {
+      const x = cx + j*1.23*side
+      k.box(oxide, .045,.053,12.32, x,ledge,0)
+      k.box(oxide, 12.34,.053,.045, cx,ledge,1.29*j*side)
+      k.box(plate, .17,.32,1.13, x,ledge+.14,-3.63)
+    }
+  }
+  for (const dx of [-3.8,-1.25]) {
+    k.box(plate, 1.79,.19,1.76, cx+dx,roof+3.64,2.62)
+    if (fine) for (let i = 0; i < 9; i++) k.box(charcoal, .076,.051,1.39, cx+dx+.16*(i-4),roof+3.76,2.62)
+  }
+  k.box(charcoal,1.17,.08,1.54,cx-4.2,ledge+.042,-1.26)
+  k.box(plate,.94,.12,1.21,cx-4.2,ledge+.092,-1.26)
   const boom = (x: number, y: number, z: number) => vec(cx + x, roof + y, z)
   for (const s of [-1, 1]) {
     for (const y of [5.1, 6.9]) k.rod(sunRed, boom(-7, y, s), boom(17, y, s), 0.18, 4)
@@ -297,6 +332,27 @@ function holdDown(ship: T.Material, base: Kit, root: T.Group, a: number) {
 }
 
 function facilities(k: Kit) {
+  // Pump houses, pad access and exposed service channels. The arrangement is
+  // simplified, based on the far shore in the tower-camera launch photographs.
+  for (const s of [-1,1]) {
+    for (let j = 0; j < 3; ++j) {
+      const x = (57 + j*16)*s, z = (j === 0 ? -61 : -52)*s
+      k.box(looks.concrete,13,4.4,17.5,x,-12.46,z)
+      k.box(plate,13.6,.29,18,x,-10.14,z)
+      k.box(looks.white,11,.42,14,x,-9.85,z)
+      k.box(looks.steel,3.8,.78,3.4,x-1,-9.39,z-2)
+      for (const g of [-1,1]) k.box(charcoal,2.1,2.95,.12,x+3*g,-13,z+8.77)
+    }
+    for (let j = 0; j < 4; ++j) {
+      const z = 26*s+j*.77
+      k.rod(j%2 ? looks.white : pipe,vec(-94,-13.86,z),vec(-15,-13.86,z),.23,7)
+      k.rod(plate,vec(-94,-13.86,z),vec(-94,-13.86,z+65*s),.25,7)
+    }
+    for (let j = 0; j < 8; ++j) {
+      k.box(looks.concrete, .86,1.04,4.13,-88+9.37*j,-14.28,26*s+1.26)
+      k.box(rust, 1.33,.71,.82, s*(48+j*5.82),-14.34,38*s)
+    }
+  }
   // Reservoirs, transfer pipes and blockhouses give the eye a ground scale.
   for (const s of [-1, 1]) {
     const x = s * 182, z = s * 137
@@ -323,6 +379,8 @@ function facilities(k: Kit) {
 export function buildPad(ship: T.Material, light: boolean) {
   const root = new T.Group(), base = new Kit()
   platform(base, !light)
+  const water = deluge(deck, light)
+  root.add(water.mesh)
   tower(base, !light)
   const clamps = [0, 1, 2, 3].map(i => holdDown(ship, base, root, i * Math.PI / 2))
   root.add(base.mesh(ship))
@@ -337,10 +395,12 @@ export function buildPad(ship: T.Material, light: boolean) {
   return {
     root,
     at(t: number) {
+      water.at(t)
       arms.forEach((arm, i) => { arm.rotation.y = ease(start[i], start[i] + 2.1 + 0.18 * i, t) * (i === 8 ? 1.46 : -1.65) })
       clamps.forEach(arm => { arm.rotation.x = ease(release, release + 0.52, t) * 1.45 })
     },
     dispose() {
+      water.dispose()
       floors.dispose()
       root.traverse(o => { if (o instanceof T.Mesh) o.geometry.dispose() })
     },

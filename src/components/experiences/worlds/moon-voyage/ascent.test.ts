@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ascentAt, centreStop, deploymentAt, engineStarts, firstSplit, ignition, insertion, outerStop, padHeight, release, ringDrop, secondBurn, secondSplit, secondStop, thirdBurn, thirdStop, thrustAt, towerDrop } from './ascent'
+import { ascentAt, centreStop, deploymentAt, engineStarts, firstSplit, ignition, insertion, outerStop, padDrift, padHeight, padSpeed, release, ringDrop, secondBurn, secondSplit, secondStop, thirdBurn, thirdStop, thrustAt, towerDrop } from './ascent'
 import { chapterAt, clockAt, flightAt, h, LANDED, legacyRide, massAt, rideSeconds, weights } from './mission'
 
 const clock = (seconds: number) => clockAt(seconds / rideSeconds)
@@ -17,6 +17,15 @@ describe('Saturn V on the launcher', () => {
     expect(padHeight(release + 1)).toBe(1)
     expect(power(centreStop + 1)).toEqual([0, 1, 1])
     expect(power(firstSplit)).toEqual([0, 0, 0])
+  })
+  it('gives each released ice flake the current vehicle velocity', () => {
+    expect(padDrift(release)).toBeCloseTo(0)
+    for (let i = 1; i < 150; i++) {
+      const t = release + i / 10
+      expect((padHeight(t + .001) - padHeight(t - .001)) / .002).toBeCloseTo(padSpeed(t), 6)
+      expect(padDrift(t)).toBeLessThanOrEqual(padDrift(t - .1))
+      expect(padDrift(t)).toBeGreaterThanOrEqual(-1.6)
+    }
   })
   it('keeps the camera, clock and telemetry continuous at tower clearance', () => {
     expect(clock(24)).toBeCloseTo(15, 8)
@@ -86,10 +95,11 @@ describe('Separation and rendezvous at the displayed times', () => {
     expect(flightAt(clock(148)).speed).toBeLessThan(1.67)
   })
   it('keeps links from the 190-second version in the right chapter', () => {
-    expect(rideSeconds).toBe(217)
+    expect(rideSeconds).toBe(307)
     for (const [time, id] of [[4, 'pad'], [25, 'stage'], [44, 'orbit'], [59, 'tli'], [90, 'coast'], [103, 'moon'], [169, 'land']] as const) {
       expect(chapterAt(legacyRide(time / 190)).chapter.id).toBe(id)
     }
-    expect(legacyRide(1)).toBe(1)
+    expect(chapterAt(legacyRide(1)).chapter.id).toBe('land')
+    expect(legacyRide(1) * rideSeconds).toBeCloseTo(217, 2)
   })
 })

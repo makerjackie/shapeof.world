@@ -1,13 +1,14 @@
 /** Leaving the Earth: the launch, dropping the first stage, one turn around the planet and the burn toward the Moon. */
 import * as T from 'three'
 import { Near, pose, type Act, type Moment, type Tools } from './act'
-import { LowClouds } from './cape'
+import { LowClouds, windAt } from './cape'
 import { Smoke, thinFlame, type Puff } from './fire'
 import { clamp, dice, ease, glide, mix, RAD, vec } from './math'
 import { h, tliBurn } from './mission'
 import { PICTURES } from './planets'
 import { joints, type PartId, type Rocket } from './rocket'
-import { ascentAt, deploymentAt, firstSplit, ringDrop, secondBurn, secondCentreStop, secondSplit, secondStop, thirdBurn, thirdStop, thrustAt, towerDrop } from './ascent'
+import { ascentAt, deploymentAt, firstSplit, ringDrop, secondBurn, secondCentreStop, secondSplit, secondStop, thirdBurn, thirdStop, thrustAt, towerDrop, ullageDrop } from './ascent'
+import { SolidBurns, Vent } from './separation'
 import { frameOf, overEarth, setBodies, shipAt, sunAt } from './where'
 
 const ALL: PartId[] = ['s1', 'ring', 's2', 'cone', 's3', 'unit', 'shroud', 'lm', 'sm', 'cm', 'les']
@@ -16,24 +17,28 @@ export const CLOSED = ALL.filter(x => x !== 'lm')
 /** Puts the ship back together, showing only these parts. */
 export function assemble(r: Rocket, show: readonly PartId[]) {
   for (const id of ALL) { const p = r.parts[id]; p.visible = show.includes(id); p.position.set(0, id === 'lm' ? joints.shroud + 0.5 : joints[id === 's1' ? 's1' : id], 0); p.quaternion.identity() }
+  r.cases(show.includes('s1') ? 0 : Infinity)
   r.antenna.visible = !show.includes('shroud')
   r.antenna.scale.setScalar(1)
   r.petals.forEach((p, i) => { const a = (i + 0.5) * 90 * RAD; p.visible = true; p.rotation.set(0, a, 0); p.position.set(Math.sin(a) * 3, 1.9, Math.cos(a) * 3) }); r.root.position.set(0, 0, 0); r.root.quaternion.identity(); r.root.visible = true; r.legs(false)
 }
 
 /** Scenes high above the Earth share the way they light the ship and draw the planet. */
-abstract class SpaceAct implements Act {
+export abstract class SpaceAct implements Act {
   readonly near: Near
   constructor(protected t: Tools, reach = 34) { this.near = new Near(reach, t.store.light ? 1024 : 2048); this.near.camera.far = 6000; this.near.sun.intensity = 4.1 }
   protected get maps() { const { store, planets } = this.t, u = planets.uniforms; const day = store.picture(PICTURES.day), night = store.picture(PICTURES.night), clouds = store.cloudMap(); if (day && u.uDay.value !== day) planets.picture('uDay', day); if (night && u.uNight.value !== night) planets.picture('uNight', night); if (clouds && u.uClouds.value !== clouds) planets.picture('uClouds', clouds); return !!day && !!clouds }
-  protected patch(name: 'florida' | 'canary' | null) { const { store, planets } = this.t, u = planets.uniforms, map = name ? store.patchMap(name) : null; u.uPatchOn.value = map ? 1 : 0; if (!name || !map) return !name; if (u.uPatch.value !== map) planets.picture('uPatch', map); u.uBox.value.set(name === 'florida' ? -85.2 : -22, 24, 1 / 10.25, 1 / 9); return true }
+  protected patch(name: 'florida' | 'canary' | null) { const { store, planets } = this.t, u = planets.uniforms, map = name ? store.patchMap(name) : null; u.uPatchOn.value = map ? 1 : 0; if (!name || !map) return map !== undefined; if (u.uPatch.value !== map) planets.picture('uPatch', map); u.uBox.value.set(name === 'florida' ? -85.2 : -22, 24, 1 / 10.25, 1 / 9); return true }
   get ready() { return !!this.t.store.rocket && this.maps }
+  protected get environment() {
+    return this.t.store.surroundings('space', [0.004, 0.005, 0.008], [0.03, 0.04, 0.06], [0.28, 0.36, 0.5])
+  }
   /** `eye` is where the scene's zero lies; the camera may stand some metres away from it. */
   protected space(m: Moment, eye: T.Vector3, up: T.Vector3, light = 1) {
-    const { planets, bodies, stage, store } = this.t, n = this.near; setBodies(bodies, m.get, eye); n.light(bodies.sun, vec()); void up
+    const { planets, bodies, stage } = this.t, n = this.near; setBodies(bodies, m.get, eye); n.light(bodies.sun, vec()); void up
     // Light thrown back by the sunlit Earth below.
     const down = bodies.earth.clone().normalize(), day = clamp(-down.dot(bodies.sun) * 0.9 + 0.25), size = clamp((6371 / bodies.earth.length()) ** 2); n.fill.position.copy(down).negate(); n.fill.color.setRGB(0.01, 0.012, 0.018); n.fill.groundColor.setRGB(0.55, 0.72, 1); n.fill.intensity = 1.9 * day * size * light + 0.05
-    n.scene.environment = store.surroundings('space', [0.004, 0.005, 0.008], [0.03, 0.04, 0.06], [0.28, 0.36, 0.5]); n.scene.environmentIntensity = 0.12 + 0.8 * day * size; n.scene.environmentRotation.setFromQuaternion(new T.Quaternion().setFromUnitVectors(vec(0, 1, 0), down.clone().negate()))
+    n.scene.environment = this.environment; n.scene.environmentIntensity = 0.12 + 0.8 * day * size; n.scene.environmentRotation.setFromQuaternion(new T.Quaternion().setFromUnitVectors(vec(0, 1, 0), down.clone().negate()))
     planets.uniforms.uGround.value = 0; planets.uniforms.uCorona.value = 0; stage.exposure = 0.95; stage.glowing = 1; planets.starlight = 0
   }
   /** Fixed off the side of a coasting ship, with the forward axis held in frame. */
@@ -90,19 +95,21 @@ export class ClimbAct extends SpaceAct {
     const patch = this.patch('florida')
     return super.ready && patch
   }
-  // The first global view needs four maps. Upload one per frame after the
-  // visitor starts the countdown, keeping the opening free of extra downloads.
+  // Prepare the first global view over several frames after countdown starts.
+  // Keep the extra maps and reflections off the initial loading path.
   private uploaded = 0
   prime() {
-    const { planets, stage: { gl } } = this.t
-    if (this.uploaded === 0) {
-      planets.compile(gl)
-      this.layer.compile(gl)
-    }
+    const { planets, stage: { gl, light } } = this.t
     const u = planets.uniforms, maps = [u.uDay, u.uClouds, u.uPatch, u.uNight]
-    const image = maps[this.uploaded++]?.value
-    if (image) gl.initTexture(image)
-    return this.uploaded >= maps.length
+    const pass = this.uploaded++
+    if (pass === 0) planets.compile(gl)
+    else if (pass === 1) this.layer.prepare(gl, light)
+    else if (pass === 2) this.near.scene.environment = this.environment
+    else {
+      const image = maps[pass - 3]?.value
+      if (image) gl.initTexture(image)
+    }
+    return this.uploaded >= maps.length + 3
   }
   frame(m: Moment) {
     const { store, stage, bodies } = this.t, r = store.rocket
@@ -137,8 +144,23 @@ export class ClimbAct extends SpaceAct {
     // playhead for the exhaust as the rocket comes through the cloud deck.
     const room = n || m.tracking ? 0 : ease(88, 48, t)
     fov += 4.3 * room
-    const right = 0.21 + 0.186 * clamp((m.aspect - 1.6) / 0.44) * room
-    this.near.shift.set(n ? 0 : right, n ? -0.075 : t < 93 ? -0.027 + 0.069 * room : 0.02)
+    let right = 0.21 + 0.186 * clamp((m.aspect - 1.6) / 0.44) * room
+    const bridge = ease(37, 15, t)
+    stage.exposure = mix(.95,.77,bridge)
+    stage.glowing = mix(1,.66,bridge)
+    if (t < 49 && !m.tracking) {
+      // At T+15 match the pad observer in east/up/south, including the
+      // hardware's 51 m origin offset. Then arc around to a side-on view.
+      const step = ease(49,15,t), vertical = eye.dot(p.up)
+      const radius = mix(Math.sqrt(Math.max(0, eye.lengthSq()-vertical*vertical)),350,bridge)
+      const azimuth = mix(Math.atan2(eye.dot(p.east),-eye.dot(p.north)),132*RAD,step)
+      eye.copy(p.east).multiplyScalar(Math.sin(azimuth)*radius)
+        .addScaledVector(p.north,-Math.cos(azimuth)*radius).addScaledVector(p.up,mix(vertical,-218,bridge))
+      aim.lerp(p.up.clone().multiplyScalar(-25).addScaledVector(p.east,-1.2),bridge)
+      right = mix(right,.32,bridge)
+      fov = mix(fov,n ? 32 : 38,bridge)
+    }
+    this.near.shift.set(n ? 0 : right, n ? -.075 : t < 93 ? -.027+.069*room-.026*bridge : .02)
     this.near.aim(eye, aim, p.up, fov, m)
     this.jets.set(thrustAt(t, 0), thrustAt(t, 1), thrustAt(t, 2))
     flame.set(this.near.camera, m.at + 31, this.jets, mix(192, 134, u), 1, ease(4, 60, height))
@@ -147,8 +169,8 @@ export class ClimbAct extends SpaceAct {
     this.cloud.look.uFade.value = 0.56 * ease(58, 65, t) * ease(75, 67, t)
     this.cloud.look.uSun.value.copy(bodies.sun)
     this.sky()
-    const offset = vec((lon + 80.6041) * 97.6 + 0.279, height, (28.61 - lat) * 111.2 + 0.124)
-    this.layer.draw(stage.gl, this.near.camera, this.near.shift, frameOf(p), bodies.sun, offset)
+    const offset = windAt(t, height + .051 * bridge, (lon+80.604)*97.6, (28.61-lat)*111.2)
+    this.layer.draw(stage.gl, this.near.camera, this.near.shift, frameOf(p), bodies.sun, offset, bridge, t+16)
     this.near.draw(stage)
   }
   leave() { this.t.store.flame.mesh.removeFromParent(); this.cloud.mesh.removeFromParent() }
@@ -161,7 +183,8 @@ export class StageAct extends SpaceAct {
   private second = Array.from({ length: 5 }, () => thinFlame([0.48, 0.67, 1], 0.985, 32, 5.4, 1.16))
   private third = thinFlame([0.58, 0.76, 1], 0.985, 48, 7, 1.55)
   private escape = thinFlame([1, 0.62, 0.3], 0.28, 14, 3, 3.6)
-  private spray: Smoke
+  private spray: Vent
+  private solids = new SolidBurns()
   private flakes: T.InstancedMesh<T.BufferGeometry, T.MeshStandardMaterial>
   private group = new T.Group()
   private flash = new T.PointLight(0xffbe79, 0, 30, 1.76)
@@ -186,20 +209,11 @@ export class StageAct extends SpaceAct {
       jet.position.set(Math.cos(a) * r, joints.s2 - 3.3, Math.sin(a) * r)
     })
     this.third.position.y = joints.s3 - 3.5
-    const random = dice(8)
-    const list: Puff[] = Array.from({ length: 68 }, (_, i) => {
-      const a = (i + random() * 0.7) * 2.4, c = Math.cos(a), s = Math.sin(a)
-      return {
-        birth: (i / 68) * 0.4, life: 1.2 + random() * 1.4, from: [c * 5, 0, s * 5],
-        push: [c * (10 + random() * 7), -3.4 + random() * 5.2, s * (10 + random() * 7)], drag: 0.62, rise: 0,
-        size: 0.38 + random() * 0.16, grow: 1.85 + random() * 0.93, thick: 0.072 + random() * 0.049,
-      }
-    })
-    this.spray = new Smoke(list, t.store.puffs.texture, [0.91, 0.91, 0.94])
+    this.spray = new Vent(t.store.noise, t.store.light)
     this.flakes = new T.InstancedMesh(new T.TetrahedronGeometry(1), new T.MeshStandardMaterial({ color: 0xe8eff7, roughness: 0.46 }), this.debris.length)
     this.flakes.instanceMatrix.setUsage(T.DynamicDrawUsage)
     this.flakes.frustumCulled = false
-    this.group.add(...this.second, this.third, this.escape, this.flakes, this.spray.mesh, this.flash)
+    this.group.add(...this.second, this.third, this.escape, this.flakes, this.spray.mesh, this.solids.root, this.flash)
     this.near.scene.add(this.group)
   }
 
@@ -227,20 +241,14 @@ export class StageAct extends SpaceAct {
     this.escape.quaternion.copy(b.les.quaternion)
   }
 
-  private particles(age: number, y: number) {
-    this.spray.mesh.visible = age >= 0 && age < 3.1
-    this.spray.mesh.position.y = y
-    this.spray.look.uTime.value = age
-    this.spray.look.uSun.value.copy(this.t.bodies.sun)
-    this.spray.look.uSunlight.value.setRGB(1.52, 1.47, 1.36)
-    this.spray.look.uSky.value.setRGB(0.1, 0.15, 0.24)
+  private particles(age: number, y: number, size: number) {
     this.flash.position.set(0, y, 0)
     this.flash.intensity = 235 * ease(-0.07, 0.03, age) * ease(0.54, 0.1, age)
     this.flakes.visible = age > 0 && age < 6.6
     if (!this.flakes.visible) return
     this.debris.forEach((p, i) => {
       const dt = Math.max(0, age - p.delay)
-      const radius = 4.92 + p.kick * dt
+      const radius = size - .08 + p.kick * dt
       this.pt.set(p.x * radius, y - dt * (1.68 + 2 * p.kick) - dt ** 2 * 1.7, p.z * radius)
       this.rot.setFromEuler(this.angle.set(p.x + dt * p.kick * 6, dt * 4 * p.kick, p.z))
       this.scale.set(1, 0.39, 0.82).multiplyScalar(p.scale * ease(0, 0.12, dt) * ease(6, 4.8, dt))
@@ -264,7 +272,8 @@ export class StageAct extends SpaceAct {
     r.root.position.copy(nose).multiplyScalar(-seam)
     this.group.position.copy(r.root.position); this.group.quaternion.copy(r.root.quaternion)
     this.separate(r, t)
-    this.particles(dt, seam)
+    this.solids.at(r, t)
+    this.particles(dt, seam, last ? 3.3 : 5.03)
 
     const run = (j: typeof this.third, power: number) => {
       j.visible = power > 0.001
@@ -295,6 +304,7 @@ export class StageAct extends SpaceAct {
     }
     this.near.shift.set(n ? 0 : 0.155, n ? -0.08 : 0)
     this.near.aim(eye, focus, p.up, fov, m)
+    this.spray.at(this.near.camera, dt, seam, last ? 3.3 : 5.03)
     const flame = store.flame
     if (flame.mesh.parent !== r.parts.s1) r.parts.s1.add(flame.mesh)
     this.jets.set(0, thrustAt(t, 1), thrustAt(t, 2))
@@ -305,7 +315,7 @@ export class StageAct extends SpaceAct {
   dispose() {
     super.dispose()
     for (const j of [...this.second, this.third, this.escape]) { j.geometry.dispose(); j.material.dispose() }
-    this.spray.dispose(); this.flakes.dispose(); this.flakes.geometry.dispose(); this.flakes.material.dispose()
+    this.solids.dispose(); this.spray.dispose(); this.flakes.dispose(); this.flakes.geometry.dispose(); this.flakes.material.dispose()
   }
 }
 const axisY = vec(0, 1, 0)
@@ -333,6 +343,7 @@ export class OrbitAct extends SpaceAct {
     const ahead = t < thirdStop ? trajectory(t).nose : sideAt.at.sub(p.at).normalize()
     const side = ahead.clone().cross(p.up).normalize()
     this.space(m, p.at, p.up); assemble(r, SHUT); seat(r, this.near.scene)
+    r.cases(t - ullageDrop)
     pose(r.root, ahead, side); r.root.position.copy(ahead).multiplyScalar(-(joints.s3 + 15))
     this.jet.visible = t < thirdStop
     this.jet.quaternion.copy(r.root.quaternion)

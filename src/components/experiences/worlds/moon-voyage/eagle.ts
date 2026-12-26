@@ -3,7 +3,7 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { Kit, looks, put, type Look } from './kit'
-import { vec } from './math'
+import { dice, vec } from './math'
 
 const mylar: Look = [0.026, 0.023, 0.019, 0.17, 0.46, 0.12]
 const alloy: Look = [0.36, 0.35, 0.32, 0.61, 0.38, 0.04]
@@ -71,4 +71,102 @@ export function cabin(hull: T.BufferGeometry) {
   const mesh = mergeGeometries([hull, extra])!
   hull.dispose(); extra.dispose()
   return mesh
+}
+
+/** Split the indexed LM in metres, once. The porch, ladder, RCS plume
+ * deflectors and their outriggers belong to the descent stage and reach
+ * above the cabin floor. A single height cut slices through these parts.
+ * Each connected set of triangles in the packed model stays on one side. */
+export function splitEagle(hull: T.BufferGeometry) {
+  const faces = hull.index!, { position: p, aSkin: skin } = hull.attributes
+  const upper: number[] = [], lower: number[] = []
+  for (let i = 0; i < faces.count; i += 3) {
+    const a = faces.getX(i), b = faces.getX(i + 1), c = faces.getX(i + 2)
+    const x = (p.getX(a) + p.getX(b) + p.getX(c)) / 3
+    const z = (p.getZ(a) + p.getZ(b) + p.getZ(c)) / 3
+    const u = p.getY(a), v = p.getY(b), w = p.getY(c)
+    const panel = skin.getZ(a) > .10 && skin.getZ(a) < .20
+    const cabin = Math.max(u, v, w) > 4.155 ||
+      (Math.min(u, v, w) > 3.31 && (panel || ((u + v + w) / 3 > 3.81 && Math.hypot(x, z) < 2.275)))
+    const to = cabin ? upper : lower
+    to.push(a, b, c)
+  }
+  // Close the two formerly hidden faces. The nozzle fits into a central
+  // recess in the octagonal deck until the staging bolts fire.
+  const top = new Kit(), bottom = new Kit()
+  const shield: Look = [.105, .092, .081, .51, .52, .38]
+  top.turned(shield, [[.36, 3.34], [1.55, 3.35], [1.72, 3.48]], 12)
+  top.turned(looks.bell, [[.35, 2.86], [.275, 2.99], [.116, 3.38], [.18, 3.51]], 32)
+  top.turned(mylar, [[0, 3.31], [.104, 3.32], [.26, 2.99], [.333, 2.86]], 32)
+  top.turned(alloy, [[.33, 2.86], [.355, 2.86], [.355, 2.89], [.334, 2.89]], 32)
+  bottom.turned(looks.amber, [[2.28, 3.23], [2.285, 3.29], [1.14, 3.29]], 8, put(0, 0, 0, 0, Math.PI / 8))
+  bottom.turned(shield, [[1.2, 3.24], [1.2, 3.32], [.51, 3.31], [.51, 2.49], [0, 2.43]], 32)
+  for (let i = 0; i < 8; i++) {
+    const a = (i + .5) * Math.PI / 4, d = vec(Math.sin(a), 0, Math.cos(a))
+    bottom.rod(alloy, vec(0, 3.314, 0).addScaledVector(d, .55), vec(0, 3.318, 0).addScaledVector(d, 2.21), .024)
+    if (i % 2 === 0) top.box(looks.dark, .16, .16, .16, d.x * 1.51, 3.4, d.z * 1.51, 0, a)
+  }
+  // Compact the two index sets so the moving stage gets valid bounds and
+  // carries no copy of the landing gear in its vertex buffers.
+  const finish = (indices: number[], k: Kit) => {
+    const used: number[] = [], map = new Int32Array(p.count).fill(-1)
+    const half = new T.BufferGeometry()
+    half.setIndex(indices.map(i => {
+      if (map[i] === -1) map[i] = used.push(i) - 1
+      return map[i]
+    }))
+    for (const [name, attr] of Object.entries(hull.attributes)) {
+      const buf = new T.BufferAttribute(new Float32Array(used.length * 3), 3)
+      used.forEach((j, i) => buf.setXYZ(i, attr.getX(j), attr.getY(j), attr.getZ(j)))
+      half.setAttribute(name, buf)
+    }
+    const cap = k.geometry()
+    cap.setIndex(Array.from({ length: cap.attributes.position.count }, (_, i) => i))
+    const merged = mergeGeometries([half, cap])!
+    half.dispose(); cap.dispose()
+    return merged
+  }
+  const ascent = finish(upper, top), descent = finish(lower, bottom)
+  return { ascent, descent, dispose() { ascent.dispose(); descent.dispose() } }
+}
+
+/** The LM ascent blast tears scraps of insulation off the lower stage.
+ * In vacuum the pieces carry on tumbling on ballistic arcs. Drive them by
+ * elapsed mission time so seeking, pausing and playing backwards agree. */
+export function insulation() {
+  const rand = dice(1107), count = 198, marker = new T.Object3D()
+  const scraps = Array.from({ length: count }, (_, i) => {
+    const angle = Math.PI * 2 * rand(), speed = 6 + rand() * 20
+    return {
+      when: .01 + .38 * rand() ** 2, dx: Math.sin(angle), dz: Math.cos(angle),
+      radius: 1.65 + .55 * rand(), speed, vy: -1.1 + 9 * rand(),
+      size: (i < 8 ? .14 : .021) + .09 * rand() ** 3,
+      width: .25 + rand() * .62, spin: (rand() - .5) * 33,
+    }
+  })
+  const flecks = new T.InstancedMesh(
+    new T.PlaneGeometry(), new T.MeshStandardMaterial({ side: T.DoubleSide, roughness: .24, metalness: .69 }), count)
+  flecks.frustumCulled = false
+  scraps.forEach((_, i) => flecks.setColorAt(i, new T.Color(i % 3 ? 0xffd685 : 0xe6ecec)))
+  return {
+    flecks,
+    update(t: number, y: number) {
+      flecks.visible = t > 0 && t < 12
+      if (!flecks.visible) return
+      flecks.position.y = y
+      for (let i = 0; i < count; i++) {
+        const q = scraps[i], age = t - q.when
+        const height = 3.32 + q.vy * age - .811 * age * age
+        const r = q.radius + age * q.speed
+        marker.position.set(q.dx * r, height, q.dz * r)
+        marker.rotation.set(i + q.spin * age, q.spin * age * .44, age * 11 + i)
+        const size = age > 0 && height > 0 ? q.size : 0
+        marker.scale.set(size, size * q.width, 1)
+        marker.updateMatrix()
+        flecks.setMatrixAt(i, marker.matrix)
+      }
+      flecks.instanceMatrix.needsUpdate = true
+    },
+    dispose() { flecks.removeFromParent(); flecks.dispose(); flecks.geometry.dispose(); flecks.material.dispose() },
+  }
 }

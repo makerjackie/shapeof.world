@@ -1,7 +1,9 @@
 /** The Saturn V and the Apollo ship on top of it, in metres, nozzles at 0. Sizes: SOURCE.md. */
 import * as T from 'three'
+import { commandModule } from './capsule'
 import { f1, fairings, flange, j2, serviceRuns, thrustFrame } from './hardware'
 import { Kit, looks, put, type Look } from './kit'
+import { motorCases } from './separation'
 import { dice, mix, RAD, vec } from './math'
 
 /** Heights of the joints above the nozzle ends. */
@@ -97,7 +99,44 @@ function bell(k: Kit, look: Look, exit: number, throat: number, tall: number, at
 /** Liquids inside, by colour. */
 export const fuels = { kerosene: 0xe08a24, oxygen: 0x5fa4dc, hydrogen: 0xdfeefb } as const
 type Fuel = keyof typeof fuels
-export type Rocket = { parts: Record<PartId, T.Group>; root: T.Group; petals: T.Group[]; antenna: T.Mesh; legs: (out: boolean) => void; dispose: () => void }
+export type Rocket = { parts: Record<PartId, T.Group>; root: T.Group; petals: T.Group[]; antenna: T.Mesh; cases: (age: number) => void; legs: (out: boolean) => void; dispose: () => void }
+
+/** This weathering follows the hull, including through a seek. A mapped
+ * oxygen-tank band sheds frost in patches once the rocket starts moving.
+ * Position is in metres on the stage, so the grain stays put on a close-up. */
+function cryogenicSkin(m: T.MeshStandardMaterial, ship: T.Material, low: number, high: number) {
+  m.onBeforeCompile = shader => {
+    shader.uniforms.uTank = { value: new T.Vector2(low, high) }
+    shader.uniforms.uScuff = { value: ship.userData.scuff }
+    shader.uniforms.uFrost = { value: ship.userData.frost }
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vHull;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvHull = position;')
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vHull; uniform sampler2D uScuff; uniform vec2 uTank, uFrost;')
+      .replace('#include <roughnessmap_fragment>', /* glsl */`
+        float roughnessFactor = roughness;
+        float near = 1. - smoothstep(.027, .21, max(length(dFdx(vHull)), length(dFdy(vHull))));
+        vec2 hull = vec2(vMapUv.x, vHull.y);
+        vec3 vertical = textureLod(uScuff, hull * vec2(2., .018), 0.).rgb - .5;
+        vec3 speckle = textureLod(uScuff, hull * vec2(7., .35), 0.).rgb - .5;
+        float level = vHull.y + vertical.g*.37 + speckle.r*.11;
+        float edge = min(level-uTank.x, uTank.y-level);
+        float frost = smoothstep(-.15, .34, edge) * uFrost.x;
+        vec2 streak = hull * vec2(1.,.041);
+        float plate = textureLod(uScuff, streak, 0.).g*.63 + .37*(vertical.r+.5);
+        frost *= smoothstep(uFrost.y-.094, uFrost.y+.004, plate);
+        diffuseColor.rgb *= 1. - (.08 - .09*vertical.g - .036*speckle.g)*near;
+        vec3 hoar = vec3(.82,.88,.935)*(.96 + (.15*vertical.r + .21*speckle.b)*near);
+        diffuseColor.rgb = mix(diffuseColor.rgb, hoar, frost*.78);
+        roughnessFactor = mix(roughness + vertical.r*.16*near, .86, frost);
+      `)
+      .replace('#include <normal_fragment_maps>', /* glsl */`
+        #include <normal_fragment_maps>
+        normal = normalize(normal + frost * near * (speckle * .22 + vertical * .047));
+      `)
+  }
+}
 
 /** `open`: the skin is cut away so the tanks show. */
 export function buildRocket(ship: T.Material, eagle: T.BufferGeometry, folded: T.BufferGeometry, open: boolean): Rocket {
@@ -110,6 +149,9 @@ export function buildRocket(ship: T.Material, eagle: T.BufferGeometry, folded: T
     const bump = id === 'shroud' || id === 'sm' || id === 'unit' ? null : wrap(tall, paints[id](true), true)
     const shell = id === 'ring' || id === 'cone' || id === 'shroud'
     const m = new T.MeshStandardMaterial({ map, bumpMap: bump, bumpScale: 0.43, roughness: id === 'sm' ? 0.33 : 0.6, metalness: id === 'sm' ? 0.56 : 0.07, side: shell || (open && !whole) ? T.DoubleSide : T.FrontSide })
+    if (id === 's1') cryogenicSkin(m, ship, 26.84, 39.37)
+    if (id === 's2') cryogenicSkin(m, ship, 2.32, 16.15)
+    if (id === 's3') cryogenicSkin(m, ship, 2.42, 9.1)
     const mesh = new T.Mesh(shape, m)
     // The thin shells cast from both sides, matching the tower's depth pass.
     // Paint does not cut holes into the hull, so its texture is unnecessary here.
@@ -150,6 +192,7 @@ export function buildRocket(ship: T.Material, eagle: T.BufferGeometry, folded: T
 
   if (!open) {
     k = new Kit()
+    motorCases(k, 'ring')
     for (const y of [0.08, 5.43]) flange(k, looks.dark, 4.82, y, 0.24, 0.077, 80)
     for (let i = 0; i < 32; i++) {
       const a = TAU * i / 32
@@ -172,11 +215,36 @@ export function buildRocket(ship: T.Material, eagle: T.BufferGeometry, folded: T
 
   g = part('cone', joints.cone); skin(g, 'cone', [[R1, 0], [R3, 5.7]], 5.7)
 
+  if (!open) { k = new Kit(); motorCases(k, 'cone'); join(g, k) }
+
   // Third stage
   g = part('s3', joints.s3); k = new Kit(); j2(k, 0, 0); { const m = k.mesh(ship); m.position.y = -3.5; g.add(m); made.push(m.geometry) } k = new Kit()
   skin(g, 's3', [[R3, 0], [R3, 12.15]], 12.15); k.turned(looks.grey, [[0.01, -0.6], [2, -0.5], [R3 - 0.04, 0.3]], 40)
   for (const a of open ? [2.4] : [0.6, 0.6 + Math.PI]) { k.turned(looks.white, [[0.001, 0], [0.45, 0.5], [0.45, 1.7], [0.001, 2.4]], 12, put(Math.sin(a) * (R3 + 0.12), 0.2, Math.cos(a) * (R3 + 0.12))); k.box(looks.white, 0.24, 9.4, 0.2, Math.sin(a + 0.8) * (R3 + 0.08), 6.4, Math.cos(a + 0.8) * (R3 + 0.08), 0, a + 0.8) }
   thrustFrame(k, R3, -0.38, 14)
+  // The two little S-IVB solids leave their cases in orbit once the J-2
+  // has settled into its burn. Rotate each about its own centre of mass.
+  const shells = open ? [] : [1, -1].map(side => {
+    const metal = new Kit()
+    motorCases(metal, 's3', side)
+    const mesh = join(g, metal)
+    mesh.geometry.computeBoundingBox()
+    const hub = mesh.geometry.boundingBox!.getCenter(vec())
+    const radial = hub.clone().setY(0).normalize()
+    mesh.geometry.translate(-hub.x, -hub.y, -hub.z)
+    mesh.position.copy(hub)
+    return { mesh, hub, radial, side }
+  })
+  const cases = (age: number) => {
+    const dt = Math.max(0, age)
+    for (const { mesh, hub, radial, side } of shells) {
+      mesh.visible = dt < 6
+      if (!mesh.visible) continue
+      mesh.position.copy(hub).addScaledVector(radial, dt * 3.6)
+      mesh.position.y -= dt*(1.5 + 3.7*dt)
+      mesh.rotation.set(dt * .56 * side, dt * .34, dt * 1.1)
+    }
+  }
   serviceRuns(k, R3, 2.4, 6.55, 3, open)
   if (!open) for (const y of [0.05, 2.2, 9.08, 12.1]) flange(k, looks.grey, R3, y, 0.056, 0.04, 64)
   if (open) { tank(g, 'oxygen', [...dome(3.16, 2.5, 2.1, false), ...dome(3.16, 2.5, 1.6, true)]); tank(g, 'hydrogen', [[3.16, 3.2], [3.16, 9], ...dome(3.16, 9, 2.1, true)]) }
@@ -252,27 +320,15 @@ export function buildRocket(ship: T.Material, eagle: T.BufferGeometry, folded: T
   antenna.visible = open
 
   // The command module: the only part that comes home.
-  g = part('cm', joints.cm); k = new Kit(); k.turned(looks.dark, [[0.01, -0.28], [0.9, -0.22], [1.6, -0.06], [1.9, 0.12]], 48); k.turned(looks.silver, [[1.9, 0.12], [1.955, 0.3], [1.9, 0.46], [1.05, 2.1], [0.62, 2.72], [0.42, 2.86], [0.42, 3.1], [0.001, 3.12]], 48)
-  for (const [a, y, w, h] of [[0, 1.55, 0.34, 0.36], [0.75, 1.3, 0.3, 0.34], [-0.75, 1.3, 0.3, 0.34], [0.32, 1.95, 0.22, 0.3], [-0.32, 1.95, 0.22, 0.3]] as const) {
-    const r = mix(1.9, 1.05, (y - 0.46) / 1.64)
-    const frame = put(0, 0, 0, 0, a).multiply(put(0, y, r + 0.018, -Math.atan(0.85 / 1.64)))
-    k.add(looks.steel, new T.BoxGeometry(w + 0.09, h + 0.09, 0.052), frame)
-    k.add(looks.glass, new T.BoxGeometry(w, h, 0.04), frame.clone().multiply(put(0, 0, 0.024)))
-  }
-  flange(k, looks.dark, 0.416, 3.015, 0.055, 0.046)
-  flange(k, looks.steel, 0.418, 3.08, 0.046, 0.028)
-  for (let i = 0; i < 12; i++) {
-    const a = i * Math.PI / 6 + 0.15
-    const station = (r: number, h: number) => vec(Math.sin(a) * r, h, Math.cos(a) * r)
-    k.rod(looks.dark, station(1.904, 0.46), station(1.053, 2.1), 0.008, 4)
-    k.rod(looks.steel, station(1.053, 2.1), station(0.622, 2.72), 0.009, 4)
-  }
-  for (let i = 0; i < 6; i++) { const a = i * 60 * RAD + 0.4; k.add(looks.black, new T.SphereGeometry(0.075, 8, 6), put(Math.sin(a) * 1.78, 0.72, Math.cos(a) * 1.78)) } join(g, k)
+  g = part('cm', joints.cm)
+  k = new Kit()
+  commandModule(k)
+  join(g, k)
 
   // The escape tower with the cover it pulls off.
   g = part('les', joints.les); k = new Kit(); if (!open) k.turned(looks.white, [[1.97, -3.05], [1.95, -2.6], [1.1, -0.9], [0.66, -0.2], [0.5, 0]], 40)
   const legs = [[1, 1], [1, -1], [-1, -1], [-1, 1]] as const; legs.forEach(([x, z], i) => { const a = vec(x * 0.52, -0.6, z * 0.52), b = vec(x * 0.3, 2.6, z * 0.3), [u, w] = legs[(i + 1) % 4]; k.rod(looks.white, a, b, 0.055); for (let j = 0; j < 3; j++) { const s = j / 3, t = (j + 1) / 3; k.rod(looks.white, a.clone().lerp(b, s), vec(u * 0.52, -0.6, w * 0.52).lerp(vec(u * 0.3, 2.6, w * 0.3), t), 0.035, 5) } })
   k.turned(looks.white, [[0.5, 2.5], [0.42, 3.1], [0.33, 3.3], [0.33, 7.7], [0.3, 8], [0.12, 8.9], [0.02, 9.2]], 24); k.turned(looks.black, [[0.335, 6.6], [0.335, 6.9]], 24); for (let i = 0; i < 4; i++) { const a = i * 90 * RAD; k.add(looks.dark, new T.CylinderGeometry(0.1, 0.24, 0.6, 12, 1, true), put(Math.cos(a) * 0.52, 2.55, Math.sin(a) * 0.52, Math.sin(a) * 0.6, 0, -Math.cos(a) * -0.6)) } join(g, k)
-  return { parts, root, petals, antenna, legs: gear, dispose: () => made.forEach(m => m.dispose()) }
+  return { parts, root, petals, antenna, cases, legs: gear, dispose: () => made.forEach(m => m.dispose()) }
 }
 function tuple(m: T.Matrix4): [number, number, number] { const e = m.elements; return [e[12], e[13], e[14]] }

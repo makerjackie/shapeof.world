@@ -1,9 +1,10 @@
 /** What happened when, and what was left of the ship. Sources: SOURCE.md. */
 import { ascentAt, centreStop, firstSplit, ignition, insertion, outerStop, ringDrop, secondBurn, secondCentreStop, secondSplit, secondStop, thirdBurn, thirdStop, towerDrop } from './ascent'
-import { clamp, mix, read } from './math'
+import { returnChapters, returnFlight, returnMass, LUNAR_START, type ReturnId } from './arrival'
+import { clamp, glide, h, mix, read } from './math'
 import { coastFrom, coastTo, EARTH, moonAt, MOON, shipAt } from './where'
 
-export const h = (hours: number, minutes = 0, seconds = 0) => hours * 3600 + minutes * 60 + seconds
+export { h } from './math'
 export const LANDED = h(102, 45, 39.9)
 export const tliBurn = { id: 'tli', from: h(2, 44, 16.2), to: h(2, 50, 3.03) } as const
 export const lunarBurn = { id: 'loi', from: h(75, 49, 50.37), to: h(75, 55, 47.9) } as const
@@ -55,7 +56,8 @@ const mass: [number, number][] = [
   [thirdStop, 135.3], [h(2, 44, 16), 134.4], [h(2, 50, 3), 63.6], [h(3, 17), 61.8],
   [h(4, 17, 2.999), 61.8], [h(4, 17, 3), 43.8], [h(75, 49, 50), 43.6], [h(75, 55, 48), 32.7],
   [h(80, 11, 54), 32.2], [h(100, 11, 59.999), 32.1], [h(100, 12), 15.3],
-  [h(102, 33, 5), 15.1], [h(102, 39, 31), 10.2], [LANDED, 7.3],
+  [h(102, 33, 5), 15.1], [h(102, 39, 31), 10.2], [LANDED, 16153.2 * LB / 1000],
+  ...returnMass,
 ]
 export const massAt = (get: number) => read(mass, get)
 
@@ -67,7 +69,7 @@ export const descent: [number, number, number, number, number, number][] = [
   [h(102, 43, 26), 122, 2.7, 17.7, 570, 4], [h(102, 43, 46), 91, 1.1, 14.3, 330, 7], [h(102, 44, 7), 76, 0.8, 5.8, 170, 9], [h(102, 44, 24), 61, 1.4, 3.4, 100, 6], [h(102, 44, 45), 30, 1.1, 2.7, 46, 4], [h(102, 45, 8), 18, 0.8, 0.6, 14, 2], [h(102, 45, 21), 9, 0.8, 0.9, 6, 2], [LANDED, 0, 0.5, 0, 0, 0],
 ]
 
-export type ChapterId = 'pad' | 'climb' | 'stage' | 'orbit' | 'tli' | 'coast' | 'moon' | 'land'
+export type ChapterId = 'pad' | 'climb' | 'stage' | 'orbit' | 'tli' | 'coast' | 'moon' | 'land' | ReturnId
 /** The ride: how many seconds each part takes on screen, and the mission clock along it. */
 export const chapters: readonly { id: ChapterId; seconds: number; clock: readonly (readonly [number, number])[] }[] = [
   { id: 'pad', seconds: 24, clock: [[0, -9], [24, 15]] },
@@ -78,7 +80,8 @@ export const chapters: readonly { id: ChapterId; seconds: number; clock: readonl
   { id: 'coast', seconds: 17, clock: [[0, h(4, 40)], [4, h(9)], [17, h(71)]] },
   { id: 'moon', seconds: 28, clock: [[0, h(71, 20)], [8, h(73, 10)], [8.01, lunarBurn.from - 1], [8.3, lunarBurn.from], [16.65, lunarBurn.to], [17, lunarBurn.to + 2], [17.01, h(76, 18)], [23.5, h(76, 22)], [23.51, h(100, 11, 56)], [24, h(100, 12)], [28, h(100, 13, 15)]] },
   // From the sixteenth second on, the clock keeps step with the recording in landing.mp3, where some silences are shortened.
-  { id: 'land', seconds: 63, clock: [[0, h(102, 33, 5)], [8, h(102, 39, 31)], [8.01, h(102, 41, 32)], [16, h(102, 43, 1)], [16.01, h(102, 45, 1.4)], [16.6, h(102, 45, 2)], [22.9, h(102, 45, 10)], [32.3, h(102, 45, 17)], [35.7, h(102, 45, 25)], [37.7, h(102, 45, 27)], [45.5, LANDED], [46.5, h(102, 45, 44)], [47.9, h(102, 45, 57)], [51.6, h(102, 45, 58)], [54.1, h(102, 46, 2)], [54.6, h(102, 46, 6)], [61.1, h(102, 46, 13)], [63, h(102, 46, 15)]] },
+  { id: 'land', seconds: 63, clock: [[0, h(102, 33, 5)], [8, h(102, 39, 31)], [8.01, h(102, 41, 32)], [12.7, h(102, 43, 1)], [13.4, h(102, 43, 16)], [14.5, h(102, 43, 46)], [15.35, h(102, 44, 24)], [16.01, h(102, 45, 1.4)], [16.6, h(102, 45, 2)], [22.9, h(102, 45, 10)], [32.3, h(102, 45, 17)], [35.7, h(102, 45, 25)], [37.7, h(102, 45, 27)], [45.5, LANDED], [46.5, h(102, 45, 44)], [47.9, h(102, 45, 57)], [51.6, h(102, 45, 58)], [54.1, h(102, 46, 2)], [54.6, h(102, 46, 6)], [61.1, h(102, 46, 13)], [63, h(102, 46, 15)]] },
+  ...returnChapters,
 ]
 /** Second of the chapter at which each recording begins. */
 export const recordings = { pad: { clip: 'launch', from: 0.45, long: 24.8 }, land: { clip: 'landing', from: 16.01, long: 45.1 } } as const
@@ -86,7 +89,7 @@ export const rideSeconds = chapters.reduce((sum, c) => sum + c.seconds, 0)
 /** A shared link made before the climb and the second separation were added. */
 export function legacyRide(ride: number) {
   const seconds = ride * 190
-  return (seconds + (seconds >= 24 ? 16 : 0) + (seconds >= 43 ? 11 : 0)) / rideSeconds
+  return Math.min(216.999, seconds + (seconds >= 24 ? 16 : 0) + (seconds >= 43 ? 11 : 0)) / rideSeconds
 }
 /** Splits the place on the timeline (0 to 1) into a chapter and the seconds into it. */
 export function chapterAt(ride: number) { let left = Math.min(1, Math.max(0, ride)) * rideSeconds; for (const c of chapters) { if (left < c.seconds || c === chapters[chapters.length - 1]) return { chapter: c, seconds: Math.min(left, c.seconds) }; left -= c.seconds } return { chapter: chapters[0], seconds: 0 } }
@@ -115,6 +118,7 @@ export function lunarOrbit(get: number) {
 
 /** Kilometres from the ground of the Earth, from the ground of the Moon, and kilometres a second. */
 export function flightAt(get: number) {
+  if (get >= LUNAR_START - 3) return returnFlight(get)
   if (get <= thirdStop) {
     const { height, speed } = ascentAt(get)
     return { earth: height, moon: moonAt(get).length() - MOON, speed }
@@ -128,6 +132,6 @@ export function flightAt(get: number) {
     if (get >= h(71, 20)) velocity.sub(moonAt(b).sub(moonAt(a)))
     return { earth: p.length() - EARTH, moon: p.distanceTo(moonAt(get)) - MOON, speed: velocity.length() / (b - a) }
   }
-  if (get >= h(102, 33, 5)) return { earth: moonAt(get).length() - EARTH, moon: read(descent, get) / 1000, speed: get >= LANDED ? 0 : Math.hypot(read(descent, get, 2), read(descent, get, 3)) / 1000 }
+  if (get >= h(102, 33, 5)) return { earth: moonAt(get).length() - EARTH, moon: glide(descent, get) / 1000, speed: get >= LANDED ? 0 : Math.hypot(read(descent, get, 2), read(descent, get, 3)) / 1000 }
   return { earth: moonAt(get).length() - EARTH, ...lunarOrbit(get) }
 }

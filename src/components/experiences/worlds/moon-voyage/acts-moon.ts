@@ -2,12 +2,15 @@
 import * as T from 'three'
 import { Near, pose, type Act, type Moment, type Tools } from './act'
 import { assemble, joined, MID } from './acts-earth'
+import { LUNAR_START, riseAt } from './arrival'
+import { approach } from './crew'
+import { insulation } from './eagle'
 import { dustSheet, thinFlame } from './fire'
 import { advanceGround, groundLight, heightAt, layGround, lightTile, type CraterMap, type GroundLight, type GroundPatch, type Tile } from './ground'
-import { fly, limits, slopeAt, type Flight, type Pilot } from './lander'
-import { clamp, ease, glide, mix, RAD, vec } from './math'
+import { assist, fly, limits, slopeAt, type Flight, type Pilot } from './lander'
+import { clamp, ease, mix, RAD, vec } from './math'
 import { ejecta, scatter } from './rocks'
-import { descent, LANDED, lunarBurn, lunarOrbit } from './mission'
+import { LANDED, lunarBurn, lunarOrbit } from './mission'
 import { PICTURES } from './planets'
 import { frameOf, moonAt, moonTurn, overMoon, setBodies, shipAt } from './where'
 
@@ -20,20 +23,38 @@ class Strip {
   constructor(private t: Tools, private name: 'rise' | 'back', readonly lon: number, private sun: [number, number]) {}
   private building?: Generator<void>
   prepare(budgetMs: number) {
-    if (this.patch) return true
-    const { store } = this.t, data = store.tile(`${this.name}.bin`), tint = store.picture(PICTURES.moon), fine = store.landMap(this.name)
-    const craters = store.craters(budgetMs)
-    if (data && tint && fine && craters) {
-      this.building ??= this.lay(data, tint, fine, craters)
+    const { store } = this.t, data = store.orbitTile(this.name), tint = store.picture(PICTURES.moon), fine = store.landMap(this.name)
+    // A failed orbital strip exposes the shaded globe below. The landing site
+    // still requires all three height tiles, even if the view is degraded.
+    if (data === null) return true
+    if (!data || !tint || fine === undefined) return false
+    if (!this.patch) {
+      const craters = store.craters(budgetMs)
+      if (!craters) return false
+      this.building ??= this.lay(data, tint, craters)
       advanceGround(this.building, budgetMs)
     }
-    return !!this.patch
+    return this.applyMaps(tint, fine)
   }
-  private *lay(tile: Tile, tint: T.Texture, fine: T.Texture, craters: CraterMap) {
-    const R = 1737.4, l = this.light; l.uCentre.value.set(0, -R, 0); l.uPole.value.set(0, 0, -1); l.uSmall.value = craters; tint.wrapS = T.RepeatWrapping; fine.flipY = false; fine.colorSpace = T.NoColorSpace; fine.anisotropy = 16; fine.minFilter = T.LinearMipmapLinearFilter; fine.needsUpdate = true
+  private applyMaps(tint: T.Texture, fine: T.Texture | null) {
+    if (!this.patch) return false
+    const u = this.patch.mesh.material.uniforms
+    u.uTint.value = tint
+    if (fine && u.uFine.value !== fine) {
+      fine.flipY = false; fine.colorSpace = T.NoColorSpace; fine.anisotropy = 16
+      fine.minFilter = T.LinearMipmapLinearFilter; fine.needsUpdate = true
+      // The sharper strip is centred in latitude, starting at the west edge.
+      const [width, height] = this.name === 'rise' ? [24 / 30, 8 / 15] : [1, 1]
+      u.uFine.value = fine
+      u.uFineBox.value.set(0, (1 - height) / 2, 1 / width, 1 / height)
+    }
+    return true
+  }
+  private *lay(tile: Tile, tint: T.Texture, craters: CraterMap) {
+    const R = 1737.4, l = this.light; l.uCentre.value.set(0, -R, 0); l.uPole.value.set(0, 0, -1); l.uSmall.value = craters; tint.wrapS = T.RepeatWrapping
     const wide = tile.w * tile.stepX, high = tile.h * tile.stepY, u0 = (this.lon - wide / 2 + 180) / 360, v0 = 0.5 + high / 360
     const map = yield* lightTile(tile, (MOON_M * Math.PI) / 180, ...this.sun)
-    this.patch = yield* layGround(tile, l, map, this.t.store.light ? 3 : 2, (x, y, height, out) => { const a = (x - this.lon) * RAD, b = y * RAD, r = R + height / 1000; out.set(r * Math.cos(b) * Math.sin(a), r * Math.cos(b) * Math.cos(a) - R, -r * Math.sin(b)) }, [25, 15.8, 12.7, 0.8], { tint, tintBox: [-u0 / (wide / 360), v0 / (high / 180), wide / 360, -high / 180], fine, finePart: this.name === 'rise' ? [24 / 30, 8 / 15] : [1, 1], edge: 0.12, west: this.name === 'rise' })
+    this.patch = yield* layGround(tile, l, map, this.t.store.light ? 3 : 2, (x, y, height, out) => { const a = (x - this.lon) * RAD, b = y * RAD, r = R + height / 1000; out.set(r * Math.cos(b) * Math.sin(a), r * Math.cos(b) * Math.cos(a) - R, -r * Math.sin(b)) }, [25, 15.8, 12.7, 0.8], { tint, tintBox: [-u0 / (wide / 360), v0 / (high / 180), wide / 360, -high / 180], edge: 0.12, west: this.name === 'rise' })
     this.scene.add(this.patch.mesh)
   }
   draw(near: Near, lon: number, lat: number, km: number, sun: T.Vector3) {
@@ -156,6 +177,11 @@ export class SiteAct implements Act {
   private tiles: { site: Tile; near: Tile; plain: Tile; craters: CraterMap } | null = null
   private building?: Generator<void>
   private ship = new T.Group()
+  private body!: T.Mesh
+  private base?: T.Mesh
+  private scraps = insulation()
+  private exhaust = thinFlame([.91, .8, 1], .35, 6.8, 2.06, .87)
+  private flash = new T.PointLight(0xffe7bd, 0, 8, 1.6)
   private jet = thinFlame([0.85, 0.86, 1], 0.7, 6, 2.6, 0.2)
   private dust = dustSheet()
   private mask: T.WebGLRenderTarget
@@ -172,7 +198,7 @@ export class SiteAct implements Act {
   /** What is wrong with the ground under the visitor's ship. */
   bad: 'rocks' | 'slope' | null = null
   constructor(private t: Tools) {
-    const { store } = t; this.near = new Near(8, store.light ? 1024 : 2048); this.near.camera.far = 7000; this.near.scene.add(this.ship, this.jet, this.dust.root, this.ring, this.plumb); this.ring.frustumCulled = false; this.ring.renderOrder = 7; this.ring.geometry.setAttribute('position', new T.BufferAttribute(new Float32Array(RING * 6), 3)); this.ring.geometry.setIndex(Array.from({ length: RING }, (_, i) => { const a = i * 2, b = ((i + 1) % RING) * 2; return [a, a + 1, b, b, a + 1, b + 1] }).flat()); this.mask = new T.WebGLRenderTarget(256, 256, { generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter }); this.maskCamera.layers.set(1)
+    const { store } = t; this.near = new Near(8, store.light ? 1024 : 2048); this.near.camera.far = 7000; this.near.scene.add(this.ship, this.jet, this.exhaust, this.scraps.flecks, this.flash, this.dust.root, this.ring, this.plumb); this.ring.frustumCulled = false; this.ring.renderOrder = 7; this.ring.geometry.setAttribute('position', new T.BufferAttribute(new Float32Array(RING * 6), 3)); this.ring.geometry.setIndex(Array.from({ length: RING }, (_, i) => { const a = i * 2, b = ((i + 1) % RING) * 2; return [a, a + 1, b, b, a + 1, b + 1] }).flat()); this.mask = new T.WebGLRenderTarget(256, 256, { generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter }); this.maskCamera.layers.set(1)
   }
   get ready() { return this.prepare(12) }
   prepare(budgetMs: number) {
@@ -188,7 +214,7 @@ export class SiteAct implements Act {
   }
   /** Height of the land. */
   ground = (x: number, z: number) => { const t = this.tiles; if (!t) return 0; return heightAt(t.site, x, -z) ?? heightAt(t.near, x, -z) ?? heightAt(t.plain, x, -z) ?? 0 }
-  rocky = (x: number, z: number) => this.stones.some(s => s.r > 0.75 && Math.hypot(s.x - x, s.z - z) < 4.2 + s.r)
+  rocky = (x: number, z: number) => this.stones.some(s => s.r > 0.75 && (s.x - x) ** 2 + (s.z - z) ** 2 < (4.2 + s.r) ** 2)
   /** Depth of the small craters that are only painted on, as strong as the paint makes them look. */
   private dent = (x: number, z: number) => { if (!this.tiles) return 0; const t = this.tiles.site; return this.tiles.craters.rise(((x - t.west) / t.stepX + 0.5) / t.w * (2048 / PATCH), ((t.north + z) / t.stepY + 0.5) / t.h * (1536 / PATCH)) * PATCH * 0.64 }
   /** What would go wrong if the ship came down here. */
@@ -204,7 +230,7 @@ export class SiteAct implements Act {
     const b = yield* layGround(near, l, yield* lightTile(near, 1, ...sun), store.light ? 2 : 1, place, [13.3, 10.7, 12.6, 0.8], { height: blend(near, plain, 2400), skip: inside(site, 90) })
     const c = yield* layGround(plain, l, yield* lightTile(plain, 1, ...sun), store.light ? 2 : 1, place, [19.1, 6.3, 11.4, 0.8], { skip: inside(near, 2400), edge: 0.06 })
     this.near.scene.add(a.mesh); this.wide.add(b.mesh, c.mesh)
-    const body = new T.Mesh(store.eagle!, store.ship); body.castShadow = body.receiveShadow = true; body.layers.enable(1); body.rotation.y = Math.PI / 2; this.ship.add(body)
+    const body = new T.Mesh(store.eagle!, store.ship); body.castShadow = body.receiveShadow = true; body.layers.enable(1); body.rotation.y = Math.PI / 2; this.ship.add(body); this.body = body
     yield
     this.stones = ejecta(westCrater, store.light)
     this.rockShade = scatter(this.near.scene, a, spacing, this.stones, l, store.noise)
@@ -213,19 +239,69 @@ export class SiteAct implements Act {
   frame(m: Moment) {
     const { store, planets, bodies, stage } = this.t; if (!this.tiles || !store.eagle) return
     const n = m.narrow, f = this.flight, get = f ? LANDED : m.get, camera = this.near.camera, el = SITE.sunHeight * RAD; planets.uniforms.uPatchOn.value = 0; planets.uniforms.uCorona.value = 0; planets.uniforms.uGround.value = 0; planets.uniforms.uMoonGain.value = 1; planets.starlight = 0; stage.exposure = 1.27; stage.glowing = 0.7
+    const lift = !f && get >= LUNAR_START - 3, age = lift ? get - LUNAR_START : -1
+    if (lift && !this.base) {
+      this.base = new T.Mesh(store.eagleStages!.descent, store.ship)
+      this.base.castShadow = this.base.receiveShadow = true
+      this.base.layers.enable(1)
+      this.base.rotation.y = Math.PI / 2
+      this.base.position.y = this.ground(0, 0)
+      this.near.scene.add(this.base)
+    }
+    this.body.geometry = lift ? store.eagleStages!.ascent : store.eagle
+    if (this.base) this.base.visible = lift
+    this.scraps.update(age, this.ground(0, 0))
+    this.flash.position.set(0, this.ground(0, 0) + 3.56, 0)
+    this.flash.intensity = age > 0 ? 55 * Math.exp(-age * 3) : 0
     let x: number, y: number, z: number, lean: number, bank = 0, burn: number; const land = this.ground, bend = (px: number, pz: number) => (px * px + pz * pz) / (2 * 1737400)
-    if (f) { x = f.x; y = f.y; z = f.z; lean = f.lean; bank = f.bank; burn = f.thrust * 2 } else { x = glide(descent, get, 4); const high = glide(descent, get, 1); z = x > 20 ? -Math.min(1, x / 700) * 60 * Math.min(1, 2000 / Math.max(x, 1)) : 0; y = high + (high < 400 ? mix(land(x, z), 0, ease(0, 400, high)) : 0); lean = glide(descent, get, 5) * RAD; burn = get < LANDED ? 0.6 : 0 }
-    if (!f && get >= LANDED) y = land(0, 0) + 0
+    if (lift) {
+      x = -.08 * Math.max(0, age - 7) ** 2
+      y = land(0, 0) + riseAt(get).km * 1000
+      z = 0
+      lean = -.24 * ease(7, 22, age)
+      burn = ease(0, .09, age)
+    } else {
+      const where = f ?? approach(get, land)
+      x = where.x; y = where.y; z = where.z; lean = where.lean
+      bank = f?.bank ?? 0
+      burn = f ? f.thrust * 2 : get < LANDED ? .6 : 0
+    }
+    if (!f && !lift && get >= LANDED) y = land(0, 0)
     y -= bend(x, z); this.ship.position.set(x, y, z); this.ship.rotation.set(bank, 0, -lean, 'ZXY'); if (f?.state === 'crashed') { this.ship.rotation.set(bank + 0.5, 0.3, -lean - 0.85); this.ship.position.y -= 0.6 }
-    const up = vec(0, 1, 0).applyQuaternion(this.ship.quaternion), foot = this.ship.position.clone().addScaledVector(up, 0.55); this.jet.position.copy(foot); this.jet.quaternion.copy(this.ship.quaternion); const j = (this.jet.material as T.ShaderMaterial).uniforms; j.uPower.value = burn; j.uTime.value = f ? f.time : m.at
+    const up = vec(0, 1, 0).applyQuaternion(this.ship.quaternion)
+    const jet = lift ? this.exhaust : this.jet
+    this.jet.visible = !lift && burn > 0
+    this.exhaust.visible = lift && burn > 0
+    jet.position.copy(this.ship.position).addScaledVector(up, lift ? 2.88 : .55)
+    jet.quaternion.copy(this.ship.quaternion)
+    const j = (jet.material as T.ShaderMaterial).uniforms
+    j.uPower.value = burn
+    j.uTime.value = f ? f.time : m.at
     const over = Math.max(0, y + bend(x, z) - land(x, z))
-    const stir = Math.min(1, burn * ease(26, 3, over) * 0.78 + (f?.state === 'crashed' ? 1.1 * Math.exp(-f.since * 0.9) : 0))
+    const stir = lift ? burn * .41 * ease(2, .2, age) : Math.min(1, burn * ease(26, 3, over) * 0.78 + (f?.state === 'crashed' ? 1.1 * Math.exp(-f.since * 0.9) : 0))
     const dustTime = f ? f.time + f.since : m.at
     this.light.uDust.value.set(x, z, 34, stir)
     this.light.uTime.value = dustTime
     this.dust.root.position.set(x, land(x, z), z)
     this.dust.set(dustTime, stir, 58)
-    this.light.uCraft.value.set(x, y + 3, z, ease(2600, 700, over)); const sun = this.light.uSun.value, mc = this.maskCamera; mc.position.set(x, y + 3.6, z).addScaledVector(sun, 30); mc.up.set(0, 1, 0); mc.lookAt(x, y + 3.6, z); mc.updateMatrixWorld(); this.light.uShadowTo.value.copy(mc.projectionMatrix).multiply(mc.matrixWorldInverse)
+    // Keep the lower stage in the shadow map when the cabin leaves the deck.
+    const anchor = lift ? vec(0, land(0, 0) + 3.1 + Math.min(5, over/2), 0) : vec(x, y + 3.6, z)
+    this.light.uCraft.value.set(anchor.x, anchor.y, anchor.z, lift ? 1 : ease(2600, 700, over))
+    // Centres measured on the four foot pads of the indexed mesh (metres).
+    const legs = lift ? this.base! : this.ship
+    this.light.uPads.value.forEach((pad, i) => {
+      const r = i % 2 ? 4.18 : -4.18
+      pad.set(i < 2 ? r : 0, .036, i < 2 ? 0 : r).applyQuaternion(legs.quaternion).add(legs.position)
+    })
+    const sun = this.light.uSun.value, mc = this.maskCamera
+    const elevation = lift ? 21.6 * RAD : el
+    sun.set(Math.sin(SITE.azimuth * RAD) * Math.cos(elevation), Math.sin(elevation), -Math.cos(SITE.azimuth * RAD) * Math.cos(elevation))
+    const height = lift ? 7.5 + Math.min(29, over * .9) : 7.5
+    mc.top = height; mc.bottom = -height
+    mc.updateProjectionMatrix()
+    mc.position.copy(anchor).addScaledVector(sun, 30)
+    mc.up.set(0, 1, 0); mc.lookAt(anchor); mc.updateMatrixWorld()
+    this.light.uShadowTo.value.copy(mc.projectionMatrix).multiply(mc.matrixWorldInverse)
     const { gl } = stage, back = gl.getRenderTarget(); gl.setRenderTarget(this.mask); gl.setClearColor(0, 1); gl.clear(); this.near.scene.overrideMaterial = this.maskMaterial; const shadows = gl.shadowMap.autoUpdate; gl.shadowMap.autoUpdate = false; gl.render(this.near.scene, mc); gl.shadowMap.autoUpdate = shadows; this.near.scene.overrideMaterial = null; gl.setRenderTarget(back)
     // Under the visitor's ship: a ring on the ground, green where the legs would stand.
     const guide = !!f && f.state === 'flying'; this.ring.visible = this.plumb.visible = guide
@@ -250,7 +326,19 @@ export class SiteAct implements Act {
       // Keep the projected footprint between the two thumb controls on approach.
       const clearance = n && flying ? ease(3, 19, over) * ease(128, 68, over) : 0
       fov = flying ? (n ? 50 + 8 * clearance : 56) : 43
-      shift = n ? [0, -0.044 + 0.065 * clearance] : [0.16, 0.055]
+      shift = n ? [0, (m.compact ? -.16 : -.044) + .065 * clearance] : [.16, .055]
+      if (m.compact && !n) { shift = [.31, .08]; fov *= 1.17 }
+      if (m.compact && n && !flying) { shift = [.12, -.218]; fov = 49 }
+    }
+    else if (lift) {
+      const climb = ease(2, 9, age), u = ease(-3, 6.8, age)
+      const angle = m.tracking ? -.72 : mix(-.92, .42, u)
+      const range = (n ? 1.18 : 1) * (m.tracking ? 19 : mix(18.7, 18.4, u) + 4.8 * Math.sin(Math.PI * climb))
+      from = ship.clone().add(vec(Math.cos(angle) * range, m.tracking ? 7 : mix(.3, 18.4, climb), Math.sin(angle) * range))
+      const lead = m.tracking ? 1.4 : mix(.56, 1.4, ease(.2, 3.8, age)) - 1.08 * Math.sin(Math.PI * ease(.2, 4.2, age))
+      to = ship.clone().add(vec(-.2, lead, 0))
+      fov = mix(42, 36, climb)
+      shift = n ? [0, -.05] : [.17, .006]
     }
     else if (m.tracking) {
       // A continuous inspection view, high over the descent stage and its landing site.
@@ -277,19 +365,38 @@ export class SiteAct implements Act {
       fov = mix(43, 39, u)
       shift = n ? [0, -0.012] : [0.15, 0.008]
     }
+    // Make space for the approach notes and live takeover button on a short upright phone.
+    if (n && m.compact && !f && !lift) { shift[1] -= .068; fov *= 1.12 }
     if (f && e.set && !m.calm) { const k = 1 - Math.exp(-m.delta * 3.2); e.from.add(vec(f.vx, f.vy, f.vz).multiplyScalar(f.state === 'flying' ? m.delta : 0)).lerp(from, k); e.to.add(vec(f.vx, f.vy, f.vz).multiplyScalar(f.state === 'flying' ? m.delta : 0)).lerp(to, k) } else { e.from.copy(from); e.to.copy(to); e.set = !!f }
     this.near.shift.set(...shift); this.near.aim(e.from, e.to, vec(0, 1, 0), fov, m, f ? 1 : 0.8); const low = land(camera.position.x, camera.position.z) - bend(camera.position.x, camera.position.z) + 1.4; if (camera.position.y < low) { camera.position.y = low; camera.lookAt(e.to); this.near.lens() }
     camera.near = over > 2000 ? 2 : 0.4; this.near.lens(); const s = overMoon(get, SITE.lat, SITE.lon, 0), frame = frameOf(s); setBodies(bodies, get, s.at, frame); bodies.earth.sub(camera.position.clone().multiplyScalar(0.001)); bodies.moon.sub(camera.position.clone().multiplyScalar(0.001)); bodies.sun.copy(sun)
     lightNear(this.near, this.t, 0.4 * ease(3000, 0, over) + 0.12); this.near.sun.intensity = 3.4; this.near.light(sun, ship); this.near.fill.position.set(0, 1, 0)
     planets.uniforms.uGround.value = over < 200 ? 1 : 0; planets.draw(gl, camera, this.near.shift, bodies); gl.clearDepth(); const w = this.wideCamera; w.position.copy(camera.position); w.quaternion.copy(camera.quaternion); w.projectionMatrix.copy(camera.projectionMatrix); const a = w.projectionMatrix.elements, nearest = clamp(over * 0.2, 6, 400), farthest = 700000; a[10] = -(farthest + nearest) / (farthest - nearest); a[14] = (-2 * farthest * nearest) / (farthest - nearest); w.projectionMatrixInverse.copy(w.projectionMatrix).invert(); w.updateMatrixWorld(); gl.render(this.wide, w); this.near.draw(stage)
   }
-  /** Moves the visitor's flight on by this much time. */
-  step(delta: number) { const f = this.flight; if (!f || !this.tiles) return; let left = Math.min(delta, 0.1); while (left > 0) { const dt = Math.min(left, 1 / 120); fly(f, this.pilot, dt, this.ground, this.check); left -= dt } }
-  restart(f: Flight | null) { this.flight = f; this.eye.set = false }
+  /** Consume whole steps only. A phone running at 30 Hz and a desktop at
+   * 144 Hz now replay the same thrust sequence against the same terrain. */
+  private pendingSteps = 0
+  step(delta: number, demo: boolean) {
+    const f = this.flight
+    if (!f || !this.tiles) return
+    this.pendingSteps += Math.min(delta, .1) * (demo && f.state === 'flying' ? 3 : 1) * 120
+    while (this.pendingSteps >= 1) {
+      if (demo && f.state === 'flying') assist(this.pilot, f, this.ground, this.check)
+      fly(f, this.pilot, 1 / 120, this.ground, this.check)
+      this.pendingSteps--
+    }
+  }
+  restart(f: Flight | null) {
+    this.flight = f
+    this.pendingSteps = 0
+    this.pilot.aim = undefined
+    this.eye.set = false
+  }
   dispose() {
     this.near.sun.shadow.dispose()
     this.mask.dispose(); this.maskMaterial.dispose()
-    for (const o of [this.ring, this.plumb, this.jet]) { o.geometry.dispose(); (o.material as T.Material).dispose() }
+    this.scraps.dispose()
+    for (const o of [this.ring, this.plumb, this.jet, this.exhaust]) { o.geometry.dispose(); (o.material as T.Material).dispose() }
     this.dust.dispose()
     this.rockShade?.geometry.dispose(); this.rockShade?.material.dispose()
     const materials = new Set<T.Material>()

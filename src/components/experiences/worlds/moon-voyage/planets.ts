@@ -31,12 +31,15 @@ float wave(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
 const shader = (steps: number) => /* glsl */`
 precision highp float;
 varying vec2 vUv; ${lookGlsl} ${noise}
-uniform vec3 uEarth, uMoon, uSun; uniform mat3 uEarthTurn, uMoonTurn; uniform sampler2D uDay, uNight, uClouds, uPatch, uMoonMap, uMoonShape; uniform vec4 uBox; uniform float uPatchOn, uCorona, uGround, uNightGain, uMoonGain, uCloudTurn, uAir;
+uniform vec3 uEarth, uMoon, uSun; uniform mat3 uEarthTurn, uMoonTurn; uniform sampler2D uDay, uNight, uClouds, uPatch, uMoonMap, uMoonShape, uPits; uniform float uHasPits, uAirglow; uniform vec4 uBox; uniform float uPatchOn, uCorona, uGround, uNightGain, uMoonGain, uCloudTurn, uAir;
 const float PI = 3.14159265, RE = 6371., AIR = 100., RM = 1737.4;
 const vec3 BLUE = vec3(5.6e-3, 13.2e-3, 32.4e-3), OZONE = vec3(.75e-3, 2.1e-3, .1e-3); const float DUST = 3.4e-3;
 /** Entry and exit of a ball around c. */
 vec2 ball(vec3 c, vec3 d, float r) { float b = dot(c, d); vec3 q = c - b * d; float h = r * r - dot(q, q); if (h < 0.) return vec2(1e9, -1e9); h = sqrt(h); return vec2(b - h, b + h); }
 /** How much more air there is along a slanted line than straight up (Schueler 2012). */
+float distanceInLayer(vec2 hits, float a, float b) {
+  return max(0.,min(hits.y,b)-max(hits.x,a));
+}
 float slant(float x, float up) { float c = sqrt(1.5708 * x); if (up >= 0.) return c / ((c - 1.) * up + 1.); float s = sqrt(max(0., 1. - up * up)); return 2. * exp(min(x - x * s, 60.)) * sqrt(1.5708 * x * s) - c / ((c - 1.) * -up + 1.); }
 vec3 sunlight(float r, float up) { float h = max(r - RE, 0.); return exp(-(BLUE + OZONE) * 8. * exp(-h / 8.) * slant(r / 8., up) - DUST * 1.1 * 1.4 * exp(-h / 1.4) * slant(r / 1.4, up)); }
 vec2 onMap(vec3 g) { return vec2(atan(g.y, g.x) / (2. * PI) + .5, asin(clamp(g.z, -1., 1.)) / PI + .5); }
@@ -69,6 +72,22 @@ void main() {
     vec3 n = normalize(d * hm.x - uMoon), g = uMoonTurn * n, gx = dFdx(g), gy = dFdy(g);
     if (onMoon && uGround < .5) {
       vec2 uv = onMap(g); vec3 map = paint(mapped(uMoonMap, uv, g, gx, gy).rgb); vec2 bend = slopes(uv, g, gx, gy);
+      // Below the resolution of the global mosaic, layer the same seeded
+      // crater field as the landing site. Gradients are in surface space,
+      // so the relief remains attached to the Moon as the camera moves.
+      if (uHasPits > .5 && hm.x < 1400.) {
+        vec4 dk = reach(g,gx,gy)*vec4(97.,-48.5,97.,-48.5);
+        vec2 a = (uv-.5)*vec2(97.,-48.5);
+        mat2 spin = mat2(.8,.6,-.6,.8);
+        vec3 sea = textureGrad(uPits,spin*a*.166-.18,spin*dk.xy*.166,spin*dk.zw*.166).rgb;
+        vec3 one = textureGrad(uPits,a,dk.xy,dk.zw).rgb;
+        vec3 two = textureGrad(uPits,spin*a*3.62+.31,spin*dk.xy*3.62,spin*dk.zw*3.62).rgb;
+        vec3 three = textureGrad(uPits,a*12.8-.43,dk.xy*12.8,dk.zw*12.8).rgb;
+        float w = .56 * (1.-smoothstep(460.,1400.,hm.x)) * (1.-smoothstep(.68,.89,abs(g.z)));
+        vec2 lean = ((sea.rg-.5)*spin*.74 + (one.rg-.5) + (two.rg-.5)*spin*.88 + (three.rg-.5)*.76);
+        bend -= lean*vec2(1.,-1.)*w;
+        map *= 1.+(sea.b+one.b+two.b+three.b-2.)*.94*w;
+      }
       vec3 east = normalize(vec3(-g.y, g.x, 1e-6)), north = cross(g, east), m = normalize(g - (east * bend.x - north * bend.y) * 2.2), s = uMoonTurn * uSun, v = uMoonTurn * -d;
       float sun = max(dot(m, s), 0.) * smoothstep(-.02, .05, dot(g, s)), eye = max(dot(g, v), .03); vec3 toEarth = normalize(uMoonTurn * (uEarth - uMoon));
       float shine = max(dot(m, toEarth), 0.) * smoothstep(-.02, .05, dot(g, toEarth));
@@ -123,6 +142,17 @@ void main() {
     vec3 glow = (sum * BLUE * rayleigh + haze * DUST * mie) * uAir;
     // Light bounced a second time keeps the lit edge from going too dark.
     glow += sum * BLUE * .02 * uAir; vec3 through = exp(-thick);
+    if (uAirglow > 0.) {
+      // Weak nightglow is visible for a long path along the limb. Take
+      // differences of chord lengths instead of a narrow, aliased stripe.
+      vec3 tip = normalize(eye + d * mid);
+      float dark = 1. - smoothstep(-.16,.04,dot(tip,uSun));
+      float upper = distanceInLayer(ball(uEarth,d,RE+99.),near,far);
+      float lower = distanceInLayer(ball(uEarth,d,RE+89.),near,far);
+      float low = distanceInLayer(ball(uEarth,d,RE+80.),near,far);
+      vec3 emission = vec3(.024,.068,.049)*(upper-lower) + vec3(.065,.029,.013)*(lower-low);
+      glow += uAirglow * dark * (.61 + .54*wave(tip.xy*67.)) * emission/705.;
+    }
     c = behind * through + glow; alpha = max(alpha, 1. - dot(through, vec3(.333)));
   }
   gl_FragColor = vec4(c, alpha);
@@ -134,6 +164,7 @@ export class Planets {
   readonly uniforms = {
     ...lookUniforms(), uEarth: { value: new T.Vector3() }, uMoon: { value: new T.Vector3() }, uSun: { value: new T.Vector3() }, uEarthTurn: { value: new T.Matrix3() }, uMoonTurn: { value: new T.Matrix3() },
     uDay: { value: null as T.Texture | null }, uNight: { value: null as T.Texture | null }, uClouds: { value: null as T.Texture | null }, uPatch: { value: null as T.Texture | null }, uMoonMap: { value: null as T.Texture | null }, uMoonShape: { value: null as T.Texture | null },
+    uPits: { value: null as T.Texture | null }, uAirglow: { value: 0 }, uHasPits: { value: 0 },
     uBox: { value: new T.Vector4(0, 0, 1, 1) }, uPatchOn: { value: 0 }, uCorona: { value: 0 }, uGround: { value: 0 }, uNightGain: { value: 1 }, uMoonGain: { value: 1 }, uCloudTurn: { value: 0 }, uAir: { value: 9 },
   }
   /** How bright the stars are drawn. Beside sunlit things a camera hardly sees any. */
