@@ -8,6 +8,7 @@ import { archivedWorldIds, getWorld, worlds } from './worlds'
 const root = resolve(import.meta.dirname, '../..')
 const flagshipAssets = [
   'public/assets/flow/global-routes.json',
+  'public/assets/flow/nonstop-2014.bin',
   'public/assets/flow/countries.geojson',
   'public/assets/oss-source/LICENSE-openseadragon.txt',
   'public/assets/oss-source/LICENSE-flowmap.txt',

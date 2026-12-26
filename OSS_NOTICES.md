@@ -105,10 +105,10 @@ been removed.
 
 ## OpenFlights derived database
 
-`public/assets/flow/global-routes.json` is a dated derivative of the OpenFlights
-airport and route databases under ODbL-1.0 / DbCL-1.0. It is made publicly
-available under the same database terms, credits OpenFlights in the interface,
-and is explicitly labeled a June 2014 historical snapshot. Natural Earth
+`public/assets/flow/nonstop-2014.bin` and `public/assets/flow/global-routes.json`
+are derivatives of the OpenFlights airport and route databases under ODbL-1.0 /
+DbCL-1.0. Both are available under the same terms. The interface credits
+OpenFlights and labels the route snapshot as June 2014. See the [data notice](public/assets/flow/NOTICE.md). Natural Earth
 country geometry is public domain.
 
 ## NASA Earth imagery
