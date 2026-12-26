@@ -135,8 +135,8 @@ export default {
     {
       label: '这是一家虚构医院',
       labelEn: 'A fictional hospital',
-      body: 'A17 是故事代号，实际工作需要完整的身份和申请核对。路径、显示屏、声音和运行速度都是示意。检验管放大 3 倍，发光的路线帮助追踪。不同医院的流程可能不同，验血、CT 与取药是三段独立案例。',
-      bodyEn: 'A17 is a story identifier. Real staff verify patient identity and the order. Routes, screens, sounds and timing are illustrative. The tube is enlarged threefold. Lab work, CT and dispensing are separate examples and vary by hospital.',
+      body: 'A17 是故事代号，实际工作需要完整的身份和申请核对。路线、移载夹具、显示屏、声音和运行速度都是示意。检验管放大 3 倍，发光的路线帮助追踪。不同医院的流程可能不同，验血、CT 与取药是三段独立案例。',
+      bodyEn: 'A17 is a story identifier. Real staff verify patient identity and the order. Routes, the transfer gripper, displays, sounds and timing are illustrative. The tube is enlarged threefold. Lab work, CT and dispensing are separate examples and vary by hospital.',
     },
     {
       label: '从投影到 96 层胸腔',

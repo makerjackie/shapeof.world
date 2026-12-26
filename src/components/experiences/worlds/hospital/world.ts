@@ -13,6 +13,7 @@ import { createRig } from './framing'
 import { createDisplay, setLights, freeScene } from './light'
 import { createPeople } from './people'
 import { createLab } from './lab'
+import { createTransfer, landed, pickup } from './lab/transfer'
 import { createPharmacy } from './pharmacy'
 import { sliceY } from './imaging/layers'
 import { createScanner } from './imaging/scanner'
@@ -35,7 +36,7 @@ function cues(audio: HospitalSound, s: Story, previous: number, car: boolean) {
   function cross(p: number, cue: HospitalCue, stereo = 0) {
     if (previous < p && s.p >= p && s.p - previous < .118) audio.cue(cue, stereo)
   }
-  if (s.step === 'fork') { cross(.227, 'door', -.2); cross(.321, 'switch', -.46); cross(.909, 'arrival', -.48) }
+  if (s.step === 'fork') { cross(.227, 'door', -.2); cross(.321, 'switch', -.46); cross(pickup, 'click', -.47); cross(landed, 'arrival', -.48) }
   if (s.step === 'pharmacy') { cross(.22, 'click'); cross(.53, 'arrival'); cross(.88, 'barcode'); cross(.959, 'click') }
   if (s.step === 'report') cross(reportReceipt, 'report', .074)
   if (s.step === 'network') cross(replayReceipt, 'report', .074)
@@ -123,6 +124,8 @@ export function createHospital(canvas: HTMLCanvasElement, chinese: boolean, audi
   const people = createPeople()
   const journey = createJourney()
   const lab = createLab(), pharmacy = createPharmacy(), scanner = createScanner()
+  const transfer = createTransfer()
+  town.add(transfer.root)
 
   town.add(site.root, skyline.root, top, walls.shell, ...levels.map(floor => floor.root), lift.root, people.root, journey.root)
   place(levels[0].root, pharmacy.root, PHARMACY_X, 0, PHARMACY_Z)
@@ -235,6 +238,8 @@ export function createHospital(canvas: HTMLCanvasElement, chinese: boolean, audi
       }
       lab.root.visible = step !== 'ct'
       lab.sample.visible = leg !== 'fork'
+      transfer.root.visible = levels[1].root.visible && lab.root.visible
+      if (transfer.root.visible) transfer.update(leg === 'fork' ? phase : leg === 'lab' ? 1 + phase * 1.4 : 0)
       scanner.root.visible = step !== 'lab'
       pharmacy.root.visible = !['fork', 'identity', 'report'].includes(step)
       pharmacy.parcel.getWorldPosition(parcel)

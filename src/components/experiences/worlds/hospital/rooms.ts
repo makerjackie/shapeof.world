@@ -331,7 +331,7 @@ export function createRoom(floor: number, chinese: boolean) {
     b.soft(ivory, -13.27, .529, .201, .71, .938, .794, .059)
     b.soft(rail, -13.27, .069, .201, .788, .131, .832, .042, 'alloy')
     b.box(steel, -13.36, .616, -.162, .45, 1.223, .11, 'alloy')
-    for (let k = 0; k < 2; k++) b.cyl(rail, -13.363, .989 + k * .197, .21, .234, .058, 'alloy')
+    for (let k = 0; k < 2; k++) b.loop(rail, -13.363, .989 + k * .197, .21, .207, .028, 'alloy', X, 36)
     b.cyl(rail, -13.263, .394, .61, .197, .074, 'alloy', X, 24)
     b.cyl(ink, -13.263, .394, .647, .161, .021, 'matte', X, 24)
     b.loop('#5dccc5', -13.263, .394, .66, .147, .01, 'lamp')

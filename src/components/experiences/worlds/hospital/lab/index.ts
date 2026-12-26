@@ -53,16 +53,20 @@ export function createLab() {
   metal.finish(root, stainless(), 'Line / stainless fittings')
   leds.finish(root, light(), 'Line / embedded displays')
 
+  // The carrier waits on the belt while the traveller is still in flight.
+  // Hide only the local tube during that interval, never its support.
+  const carrier = new T.Group()
   const sample = createTube()
-  mountCarrier(sample)
-  root.add(sample)
+  mountCarrier(carrier)
+  carrier.add(sample)
+  root.add(carrier)
   const update = (t: number, progress: number) => {
     const p = Math.max(0, Math.min(1, progress))
-    sample.position.set(sampleX(p), LAB.tubeY, LAB.laneZ)
+    carrier.position.set(sampleX(p), LAB.tubeY, LAB.laneZ)
     scan(p)
     machine(t, p)
     record(t, p)
   }
   update(0, 0)
-  return { root, sample, update }
+  return { root, sample, carrier, update }
 }

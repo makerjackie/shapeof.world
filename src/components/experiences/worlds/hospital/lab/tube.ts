@@ -62,7 +62,7 @@ export function createTube() {
   return tube
 }
 
-export function mountCarrier(tube: T.Group) {
+export function mountCarrier(carrier: T.Group) {
   const body = new Batch(), marker = new Batch()
   body.turn(0, 0, 0, [
     [-0.035, 0], [-0.035, 0.046, C.rubber], [-0.032, 0.052, C.graphite],
@@ -77,6 +77,6 @@ export function mountCarrier(tube: T.Group) {
   }
   marker.disc(0, -0.015, 0, 0.0584, 0.006, C.amber, 32)
   marker.ring(0, -0.004, 0, 0.054, 0.046, C.amber, 32)
-  body.finish(tube, ceramic(), 'Carrier / spring cuff')
-  marker.finish(tube, light(), 'Carrier / tracking band')
+  body.finish(carrier, ceramic(), 'Carrier / spring cuff')
+  marker.finish(carrier, light(), 'Carrier / tracking band')
 }

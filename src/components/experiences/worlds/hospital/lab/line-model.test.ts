@@ -41,6 +41,24 @@ describe('A17 specimen line', () => {
     }
   })
 
+  it('keeps an empty carrier on the conveyor before the travelling tube arrives', () => {
+    const { sample, carrier, root, update } = createLab()
+    sample.visible = false
+    const spring = root.getObjectByName('Carrier / spring cuff')!
+    const visible: string[] = []
+    root.traverseVisible(object => visible.push(object.name))
+    expect(visible).toContain(spring.name)
+    expect(visible).not.toContain('A17')
+    expect(sample.parent).toBe(carrier)
+    const bounds = new Box3().setFromObject(spring, true)
+    expect(bounds.min.y).toBeCloseTo(.917, 5)
+    sample.visible = true
+    for (const p of [0, .85, .17, 1, 0]) {
+      update(2, p)
+      expect(sample.getWorldPosition(new Vector3()).distanceTo(spring.getWorldPosition(new Vector3()))).toBeLessThan(1e-6)
+    }
+  })
+
   it('fits the allocated bench and batches details into a bounded number of draws', () => {
     const { root } = createLab()
     let draws = 0, triangles = 0

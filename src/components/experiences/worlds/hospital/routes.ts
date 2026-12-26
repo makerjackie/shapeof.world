@@ -1,13 +1,13 @@
 import * as T from 'three'
 import { createTube } from './lab'
 import { createCart } from './pharmacy'
-import { LAB } from './lab/path'
+import { receiveAt } from './lab/transfer'
 import { Parts, Pools, glowMap, place, Graphics, type V, ivory, steel, rail, ink, signal } from './geometry'
 import { FLOOR as H, LIFT_X, LAB_X, LAB_Z, smooth, mix, clamp, followCase, durations, inCarrier, reportReceipt, type Stop } from './model'
 
 export const PERSON = '#ffc067', SAMPLE = '#ff8076', MESSAGE = '#6effe3'
 export const sampleStart: V = [-10.339, 1.108, .325]
-export const sampleEnd: V = [LAB_X - 3.02, H + LAB.tubeY + .113, LAB_Z + LAB.laneZ]
+export { sampleEnd } from './lab/transfer'
 export const display: V = [1.886, 1.24, -.102]
 export const reportStart: V = [LAB_X + 2.78, H + 1.3, LAB_Z + .05]
 export const walk: V[] = [
@@ -20,7 +20,7 @@ export const toDoctor: V[] = [
 export const capsule: V[] = [
   sampleStart, [-10.494, 1.418, .468], [-11.472, 1.429, .657],
   [-12.564, 1.597, .506], [-13.361, 1.827, .212],
-  [-13.361, H + .543, .212], [-13.01, H + .937, .251], sampleEnd,
+  ...[.784, .81, .84, .879, .893, .915, .939, .954, .972].map(p => receiveAt(p).toArray() as V),
 ]
 export const transmit: V[] = [
   reportStart, [LAB_X + 2.645, H + 1.377, 1.395], [-5.156, H + 1.638, 2.002],
@@ -63,7 +63,7 @@ export function movement(step: Stop, p: number) {
   const travel = smooth(.29, .784, fork)
   const pod = fork < .29 ? dispatch.getPointAt(smooth(.042, .29, fork))
     : fork < .784 ? new T.Vector3(-13.361, mix(1.827, H + .543, travel), .212)
-    : receive.getPointAt(smooth(.784, .972, fork))
+    : receiveAt(fork)
   return {
     person: loc.setY(0), angle, sit, walking: f > .001 && f < .999,
     stride: smooth(0, .048, f) * (1 - smooth(.947, 1, f)),

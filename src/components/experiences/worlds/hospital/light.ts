@@ -202,6 +202,14 @@ export function createDisplay(canvas: HTMLCanvasElement) {
   }
   function dispose() {
     surface.dispose(); quad.geometry.dispose(); shader.dispose()
+    // Locale changes can rebuild Three on this same canvas. Its next 3D
+    // placeholder textures require the WebGL defaults for pixel uploads.
+    const gl = renderer.getContext()
+    if (!gl.isContextLost()) {
+      renderer.resetState()
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, 0)
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, 0)
+    }
     renderer.dispose()
   }
   return { renderer, draw, dispose }

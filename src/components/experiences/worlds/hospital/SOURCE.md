@@ -4,7 +4,7 @@
 
 ## 一份样本和一次报告
 
-- [英国北米德兰兹大学医院的样本接收说明](https://www.uhnm.nhs.uk/hospitals-and-services/pathology/departments/biochemistry/specimen-reception/)介绍人工或气动送检、申请核对、条码追踪和分析仪分配。气动传输是医院可能采用的方式之一。
+- [英国北米德兰兹大学医院的样本接收说明](https://www.uhnm.nhs.uk/hospitals-and-services/pathology/departments/biochemistry/specimen-reception/)介绍人工或气动送检、申请核对、条码追踪和分析仪分配。气动传输是医院可能采用的方式之一。接收端的小型移载夹具为虚构的动作示意，用来区分装载样本的传送筒和检验线上的试管底托。实际装卸、接收和核对方式因医院而异。
 - [国家卫生健康委员会 WS/T 804—2022 第 10 节](https://www.nhc.gov.cn/fzs/c100048/202211/e4256c200b2c4c9b99d2763ac971bc1f/files/1733125087879_52534.pdf#page=10)是报告核验和分时记录的依据。这里展示检验信息系统把核验后的结果送回诊室，没有演示检验操作，也不推测具体医院的开放时限。
 - [BD 产品页的公开外形尺寸](https://www.bd.com/en-us/products-and-solutions/products/product-page.369714)提供 13 × 75 毫米的量级参照。主线样本管约放大三倍。颜色、标签和发光轨迹只帮助追踪。运营实验的队列图标另行夸张，数量可读优先。
 
