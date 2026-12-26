@@ -132,3 +132,47 @@
     gap: 12px;
   }
 }
+
+.moment-card-info {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  flex: none;
+  min-width: 0;
+}
+.moment-card-actions button {
+  justify-content: center;
+  min-height: 44px;
+  min-width: 0;
+  padding-inline: 10px;
+}
+@media (max-width: 360px) {
+  .moment-card-actions button { font-size: 14px; gap: 5px; white-space: nowrap; }
+}
+.moment-card-preview img:not(.moment-card-placeholder) { object-fit: contain; }
+
+@media (max-height: 670px) and (orientation: landscape) and (min-width: 464px) {
+  .moment-card {
+    padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
+      max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  }
+  .moment-card-sheet {
+    flex-direction: row;
+    align-items: center;
+    width: min(100%, 602px, calc(80dvh + 220px));
+    padding: 12px;
+    gap: 16px;
+  }
+  .moment-card-preview {
+    flex: 0 1 min(344px, calc(80dvh - 48px));
+    min-width: 0;
+    min-height: 0;
+  }
+  .moment-card-info { flex: 1 0 180px; padding-top: 44px; }
+  .moment-card-close { right: 8px; top: 6px; }
+  .moment-card-actions { grid-template-columns: 1fr; }
+  .moment-card-note { font-size: 12px; line-height: 1.4; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .moment-card-skeleton { animation: none; }
+}

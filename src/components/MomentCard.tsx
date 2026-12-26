@@ -348,8 +348,6 @@ export function MomentCard({
   return (
     <dialog ref={dialogRef} className="moment-card" aria-label={t('experience.share')} onCancel={event => { event.preventDefault(); onClose() }}>
       <div className="moment-card-sheet" style={{ ['--moment-accent' as string]: accent }}>
-        {buildError && <p role="alert">{t('share.previewError')} <button type="button" onClick={() => void build()}>{t('system.retry')}</button></p>}
-        {copyError && <p role="alert">{t('share.copyError')}</p>}
         <button
           ref={closeRef}
           type="button"
@@ -368,20 +366,24 @@ export function MomentCard({
               : <div className="moment-card-skeleton" aria-hidden="true" />}
         </div>
 
-        <div className="moment-card-actions">
-          {!inWechat && <button type="button" className="btn-primary moment-card-primary" onClick={() => void shareNative()} disabled={busy}>
-            <ShareNetwork weight="bold" /> {t('experience.share')}
-          </button>}
-          <button type="button" className={inWechat ? 'btn-primary moment-card-primary' : 'btn-secondary'} onClick={() => void copyLink()}>
-            {copied ? <Check weight="bold" /> : <Copy weight="bold" />}
-            {copied ? t('moment.copied') : t('moment.copyLink')}
-          </button>
-          {!inWechat && <button type="button" className="btn-secondary" onClick={download} disabled={!preview}>
-            <DownloadSimple weight="bold" /> {t('moment.save')}
-          </button>}
-        </div>
+        <div className="moment-card-info">
+          {buildError && <p role="alert">{t('share.previewError')} <button type="button" onClick={() => void build()}>{t('system.retry')}</button></p>}
+          {copyError && <p role="alert">{t('share.copyError')}</p>}
+          <div className="moment-card-actions">
+            {!inWechat && <button type="button" className="btn-primary moment-card-primary" onClick={() => void shareNative()} disabled={busy}>
+              <ShareNetwork weight="bold" /> {t('experience.share')}
+            </button>}
+            <button type="button" className={inWechat ? 'btn-primary moment-card-primary' : 'btn-secondary'} onClick={() => void copyLink()}>
+              {copied ? <Check weight="bold" /> : <Copy weight="bold" />}
+              {copied ? t('moment.copied') : t('moment.copyLink')}
+            </button>
+            {!inWechat && <button type="button" className="btn-secondary" onClick={download} disabled={!preview}>
+              <DownloadSimple weight="bold" /> {t('moment.save')}
+            </button>}
+          </div>
 
-        <p className="moment-card-note">{t(inWechat ? 'moment.wechat' : 'moment.note')}</p>
+          <p className="moment-card-note">{t(inWechat ? 'moment.wechat' : 'moment.note')}</p>
+        </div>
       </div>
       <button type="button" className="moment-card-scrim" onClick={onClose} aria-hidden="true" tabIndex={-1} />
     </dialog>
