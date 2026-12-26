@@ -60,6 +60,15 @@ describe('share state encoding', () => {
     expect(readNumber(decodeShareState('wind:abc'), 'wind', 0.09)).toBe(0.09)
   })
 
+  it('leaves defaults intact when a parameter is incomplete', () => {
+    const clipped = decodeShareState('x:,y:%20,on:tr,off:0,z:0')
+    expect(readNumber(clipped, 'x', 70)).toBe(70)
+    expect(readNumber(clipped, 'y', 23)).toBe(23)
+    expect(readNumber(clipped, 'z', 7)).toBe(0)
+    expect(readBoolean(clipped, 'on', true)).toBe(true)
+    expect(readBoolean(clipped, 'off', true)).toBe(false)
+  })
+
   it('adds and strips the parameter without disturbing the rest of the URL', () => {
     const base = 'https://shapeof.world/explore/fluid-sim?issue=x'
     const withState = withShareState(base, 'shape:cube')

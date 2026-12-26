@@ -1,5 +1,5 @@
 import { readFileSync, readdirSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { dirname, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 /**
@@ -18,44 +18,72 @@ const shellSource = read('ExperienceShell.tsx')
 const routeSource = readFileSync(resolve(import.meta.dirname, '../routes/$worldId.tsx'), 'utf8')
 const cardSource = read('MomentCard.tsx')
 
-function collectTsx(directory: string): string[] {
+function collectModules(directory: string): string[] {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
     const path = resolve(directory, entry.name)
-    if (entry.isDirectory()) return collectTsx(path)
-    return entry.name.endsWith('.tsx') && !entry.name.endsWith('.test.tsx') ? [path] : []
+    if (entry.isDirectory()) return collectModules(path)
+    return /\.tsx?$/.test(entry.name) && !/\.(?:test|d)\.tsx?$/.test(entry.name) ? [path] : []
   })
 }
 
-const experienceFiles = collectTsx(experienceDir)
-const publishing = experienceFiles.filter((path) =>
-  readFileSync(path, 'utf8').includes('useShareableState({'),
-)
+const experienceFiles = collectModules(experienceDir)
+const modules = new Map(experienceFiles.map(path => [path, readFileSync(path, 'utf8')]))
+const publishing = experienceFiles.filter(path => /^\s*useShareableState\(\{/m.test(modules.get(path)!))
+
+// The entry may restore a scene that publishes inside a lazy child, or that
+// scene may import a hook to do the reading. Only follow real local imports.
+function imports(path: string) {
+  const files: string[] = []
+  for (const match of modules.get(path)!.matchAll(/(?:from\s+|import\(\s*)['"](\.[^'"]+)['"]/g)) {
+    const base = resolve(dirname(path), match[1])
+    for (const name of [base + '.ts', base + '.tsx', resolve(base, 'index.tsx')]) {
+      if (modules.has(name)) files.push(name)
+    }
+  }
+  return files
+}
+
+const reads = (path: string) => /\bincoming\s*=\s*useIncomingShareState\(\)/.test(modules.get(path)!)
+const readers = experienceFiles.filter(reads)
+function readerFor(path: string) {
+  if (reads(path)) return path
+  return imports(path).find(reads) ?? readers.find(parent => imports(parent).includes(path))
+}
+
+function guarded(source: string, param: string) {
+  const bare = new RegExp('\\b' + param + '\\s*(?:\\?\\.|\\[|\\.\\w)')
+  const validated = new RegExp('\\bread(?:Number|Option|Boolean|Pattern)(?:<[^>]+>)?\\(\\s*' + param + '\\b')
+  return !bare.test(source) && validated.test(source)
+}
+
+function validates(path: string) {
+  const source = modules.get(path)!
+  if (/\bincoming\s*(?:\?\.|\[|\.\w)/.test(source)) return false
+  if (guarded(source, 'incoming')) return true
+  // Check the imported parser used on the incoming value itself, including
+  // any helpers in that module which work with the same parameter.
+  for (const match of source.matchAll(/\b(\w+)\(\s*incoming\s*[,)]/g)) {
+    const signature = new RegExp('export function ' + match[1] + '\\(\\s*(\\w+)\\s*:')
+    for (const file of imports(path)) {
+      const parser = modules.get(file)!
+      const arg = parser.match(signature)?.[1]
+      if (arg && guarded(parser, arg)) return true
+    }
+  }
+  return false
+}
 
 describe('share contract', () => {
-  // The checks below run over every world that publishes share state. No world
-  // publishes one right now (wind-tunnel was the last), so they pass trivially
-  // until the next world calls `useShareableState`.
-
-  it('reads back everything it publishes', () => {
-    // A world that publishes state but never reads `incoming` produces links
-    // that look right and restore nothing.
+  it('restores state at each publishing scene or its connected entry point', () => {
+    expect(publishing.length).toBeGreaterThan(0)
     for (const path of publishing) {
-      const source = readFileSync(path, 'utf8')
-      expect(source, `${path}: publishes state but never restores it`).toContain('useIncomingShareState')
+      expect(readerFor(path), path + ': publishes state but never restores it').toBeDefined()
     }
   })
 
-  it('never trusts a value straight out of a stranger URL', () => {
-    for (const path of publishing) {
-      const source = readFileSync(path, 'utf8')
-      // Every read of `incoming` must go through a validating reader, not a
-      // bare property access that would let a link set anything it likes.
-      const bare = source.match(/incoming\s*\[|incoming\.\w+/g)
-      expect(bare, `${path}: reads incoming state without validation`).toBeNull()
-      expect(
-        /read(Number|Option|Boolean)\(\s*incoming/.test(source),
-        `${path}: should read incoming state through readNumber/readOption/readBoolean`,
-      ).toBe(true)
+  it('checks incoming values in the component or its imported parser', () => {
+    for (const path of readers) {
+      expect(validates(path), path + ': read incoming state through a validating reader').toBe(true)
     }
   })
 

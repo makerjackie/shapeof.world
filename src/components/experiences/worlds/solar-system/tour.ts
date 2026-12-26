@@ -55,11 +55,12 @@ export function readTour(raw: Record<string, string>, tall: boolean, still: bool
     page = { mode, step }
     if (step === 'fly') {
       startAtEarth(flight, live.eye, tall)
-      if (['x', 'y', 'z'].every(key => raw[key] !== undefined && Number.isFinite(Number(raw[key])))) {
+      if (['x', 'y', 'z'].every(key => Number.isFinite(readNumber(raw, key, NaN)))) {
         const read = (key: string) => bounded(raw, key, 0, -1e8, 1e8)
         live.eye.set(read('x'), read('y'), read('z'))
         flight.yaw = pose.yaw; flight.pitch = pose.pitch
-        flight.target = raw.target === 'free' ? null : readOption(raw, 'target', DESTINATIONS, 'jupiter')
+        const target = readOption(raw, 'target', [...DESTINATIONS, 'free'] as const, 'jupiter')
+        flight.target = target === 'free' ? null : target
         flight.arrived = readBoolean(raw, 'arrived', false) && !!flight.target
         flight.travelled = bounded(raw, 'travelled', 0, 0, 1e9)
         if (insideObstacle(flight, live.eye)) startAtEarth(flight, live.eye, tall)
@@ -67,7 +68,7 @@ export function readTour(raw: Record<string, string>, tall: boolean, still: bool
     }
   } else if (mode === 'time') page = { mode, centre: readOption(raw, 'centre', CENTRES_LIST, 'earth') }
   else page = { mode }
-  const guess: PlanetId | null = raw.guess ? readOption(raw, 'guess', GUESSES, 'mercury') : null
+  const guess: PlanetId | null = readOption(raw, 'guess', [...GUESSES, ''] as const, '') || null
   const metric = readOption(raw, 'metric', METRICS, 'mean')
   return { page, live, flight, metric, guess, shown: readBoolean(raw, 'seen', false) || live.at > 0 || live.spread > 0 || live.row !== .5 || live.orbit > 0 || (page.mode === 'visit' && page.more) }
 }

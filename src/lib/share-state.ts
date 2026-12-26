@@ -88,7 +88,7 @@ export function readNumber(
   range?: { min: number; max: number },
 ): number {
   const raw = source[key]
-  if (raw === undefined) return fallback
+  if (typeof raw !== 'string' || !raw.trim()) return fallback
   const value = Number(raw)
   if (!Number.isFinite(value)) return fallback
   if (!range) return value
@@ -123,8 +123,9 @@ export function readBoolean(
   fallback: boolean,
 ): boolean {
   const raw = source[key]
-  if (raw === undefined) return fallback
-  return raw === '1' || raw === 'true'
+  if (raw === '1' || raw === 'true') return true
+  if (raw === '0' || raw === 'false') return false
+  return fallback
 }
 
 /** Put the packed state onto a URL, or strip the parameter when empty. */

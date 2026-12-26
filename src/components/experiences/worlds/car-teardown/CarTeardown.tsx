@@ -3,7 +3,7 @@ import {CarGuide} from './CarGuide'
 import {assemblyFor, assemblyParts, ASSEMBLIES} from './subassemblies'
 import {Component, useCallback, useContext, useEffect, useRef, useState, type ReactNode} from 'react'
 import {ShareStateContext, useIncomingShareState, useShareCapture} from '~/components/experiences/useShareableState'
-import {encodeShareState, readBoolean, readNumber, type ShareState} from '~/lib/share-state'
+import {encodeShareState, readBoolean, readNumber, readOption, type ShareState} from '~/lib/share-state'
 import type {ExperienceControls} from '~/components/ExperienceShell'
 import {useExperienceI18n} from '~/i18n/experience'
 import {CarScene, type AnchorMap} from './Scene'
@@ -314,20 +314,23 @@ export function CarTeardown({controls, label}: {controls: ExperienceControls; la
 			const value = query.get(legacy)
 			if (value !== null) src[key] = value
 		}
+		const assemblyIds = ASSEMBLIES.map((a) => a.id)
+		setAssemblyId(readOption(incoming, 'asm', assemblyIds, readOption(src, 'asm', assemblyIds, '')))
 		Object.assign(src, incoming)
-		setAssemblyId(src.asm ?? '')
 		if (query.get('tour') === '1') setGuideOpen(true)
-		const requested = src.sys
+		const requested = readOption<SystemId | ''>(src, 'sys', SYSTEMS.map((s) => s.id), '')
 		if (capture) {
 			setCaptureMode(true)
 			pausedRef.current = true
 			setPaused(true)
 		}
-		const view = src.view
+		const view = readOption(src, 'view', [
+			'bay', 'section', 'assembly', 'side', 'rear', 'top', 'perspective',
+			'differential', 'caliper', 'overview', 'gearbox', 'path',
+		], '')
 		if (view === 'bay' || view === 'section' || view === 'assembly') setEngineView(view)
 		if (view === 'side' || view === 'rear') interactionRef.current = true
-		if (['top', 'perspective', 'differential'].includes(view ?? ''))
-			mechanisms.setSteeringView(view as 'top' | 'perspective' | 'differential')
+		if (view === 'top' || view === 'perspective' || view === 'differential') mechanisms.setSteeringView(view)
 		if (view === 'caliper' || view === 'overview') mechanisms.setBrakeView(view)
 		if (view === 'gearbox' || view === 'path') setTransmissionView(view)
 		if (src.wheel !== undefined) mechanisms.setWheelAngle(readNumber(src, 'wheel', 360, {min: -540, max: 540}))
@@ -344,12 +347,12 @@ export function CarTeardown({controls, label}: {controls: ExperienceControls; la
 		if (requested || (capture && src.explode === undefined)) {
 			interactionRef.current = true
 			setExplode(1)
-			if (SYSTEMS.some((system) => system.id === requested)) {
-				setSelected(requested as SystemId)
+			if (requested) {
+				setSelected(requested)
 				if (requested === 'powertrain' && src.xray !== '0') setXray(true)
 				setPartsExplode(readNumber(src, 'parts', 0, {min: 0, max: 1}))
-				if (isRoadMechanism(requested as SystemId)) setSlowdown(10)
-				if (src.part && teardownParts(requested as SystemId).some((part) => part.id === src.part)) setSelectedPart(src.part)
+				if (isRoadMechanism(requested)) setSlowdown(10)
+				if (src.part && teardownParts(requested).some((part) => part.id === src.part)) setSelectedPart(src.part)
 			}
 		}
 		if (src.rpm !== undefined) {

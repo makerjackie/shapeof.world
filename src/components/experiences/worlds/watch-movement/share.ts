@@ -73,7 +73,8 @@ export function restore(q: Params): Moment {
   const shown = back || rate !== 0 || !!act || readBoolean(q, 'shown', false)
   const loose = (stage === 'train' && shown) || (stage === 'seconds' && !!act)
   const spin = readBoolean(q, 'spin', !back)
-  const bearing = q.turn === undefined ? null : {
+  const provided = (key: string) => Number.isFinite(readNumber(q, key, NaN))
+  const bearing = !provided('turn') ? null : {
     turn: readNumber(q, 'turn', 0, { min: -Math.PI, max: Math.PI }),
     tilt: readNumber(q, 'tilt', 0, { min: -Math.PI, max: Math.PI }),
     range: readNumber(q, 'range', 1, { min: .02, max: 20 }),
@@ -81,7 +82,7 @@ export function restore(q: Params): Moment {
 
   let state = stateFor(stage, initialState()), focus: Focus = null, hold: number | null = null
   let running = stage === 'balance' && shown
-  if (q.beat !== undefined && mode !== 'whole') {
+  if (provided('beat') && mode !== 'whole') {
     const position = readNumber(q, 'beat', state.beats + state.phase, { min: 0, max: 1e8 })
     const beats = Math.floor(position)
     state = {
@@ -95,7 +96,7 @@ export function restore(q: Params): Moment {
   if (stage === 'escape') {
     running = readBoolean(q, 'playing', false)
     if (isSlowStep(step)) {
-      if (q.beat === undefined) {
+      if (!provided('beat')) {
         // A chapter link plays the cue. A shared instant keeps its exact beat and stone.
         const c = cue(state, step)
         state = c.state; hold = c.until; running = true
@@ -103,7 +104,7 @@ export function restore(q: Params): Moment {
       } else {
         const stone = readOption(q, 'focus', ['entry', 'exit', 'off'] as const, 'off')
         if (stone !== 'off') focus = { step, exit: stone === 'exit' }
-        if (q.hold !== undefined) hold = readNumber(q, 'hold', 0, { min: 0, max: 6 })
+        if (provided('hold')) hold = readNumber(q, 'hold', 0, { min: 0, max: 6 })
       }
     }
   }

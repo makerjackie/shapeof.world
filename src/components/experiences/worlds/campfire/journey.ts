@@ -40,8 +40,8 @@ export type Setup = {
 export function readSetup(source: Record<string, string>, legacyCandle: boolean, calm: boolean): Setup {
   const at = readOption(source,'at',STOPS.map(s => s.id),legacyCandle ? 'whole' : 'watch')
   const value = (key: string, fallback: number, min: number, max: number) =>
-    source[key]?.trim() ? readNumber(source, key, fallback, { min, max }) : fallback
-  const valid = (...keys: string[]) => keys.every(k => source[k]?.trim() && Number.isFinite(Number(source[k])))
+    readNumber(source, key, fallback, { min, max })
+  const valid = (...keys: string[]) => keys.every(k => Number.isFinite(readNumber(source,k,NaN)))
   const horizontal = readBoolean(source,'h',false)
   const slicing = at === 'section' || at === 'compare' || labAt(at) && readBoolean(source,'slice',false)
   const slice: Slice = slicing ? {

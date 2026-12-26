@@ -4,7 +4,7 @@ import type { ExperienceControls } from '~/components/ExperienceShell'
 import { useIncomingShareState, useShareableState } from '~/components/experiences/useShareableState'
 import { Action, Card, Hint, StepBar, Tool, Tools, Transport, WorldStage, WorldTitle, type Step } from '~/components/experiences/world-kit'
 import { useExperienceI18n } from '~/i18n/experience'
-import { readNumber, readOption, type ShareState } from '~/lib/share-state'
+import { readBoolean, readNumber, readOption, type ShareState } from '~/lib/share-state'
 import { LEGS, legAt, type Leg, type Place } from './circuit'
 import { BEAT, FOLLOW, FRONT, PINS, STEPS, SURFACE, TRIP, WAVE, WAVES, type PinId, type StepId, type WaveId } from './content'
 import type { View } from './Heart'
@@ -25,7 +25,7 @@ const phase = (ms: number) => ((ms % NORMAL.beat) + NORMAL.beat) % NORMAL.beat
 function Heartbeat({ controls }: { controls: ExperienceControls }) {
   const tx = useExperienceI18n(), incoming = useIncomingShareState()
   const [mode, setMode] = useState<Mode>(() => readOption(incoming, 'mode', modes, 'beat'))
-  const [surface, setSurface] = useState(incoming.detail === 'surface')
+  const [surface, setSurface] = useState(() => readOption(incoming, 'detail', ['cut', 'surface'], 'cut') === 'surface')
   const [step, setStep] = useState<StepId>(() => readOption(incoming, 'step', STEPS, 'rooms'))
   const [wave, setWave] = useState<WaveId>(() => readOption(incoming, 'wave', WAVES, 'start'))
   const [cut, setCut] = useState(() => readNumber(incoming, 'cut', 1, { min: 0, max: 1 }))
@@ -43,7 +43,7 @@ function Heartbeat({ controls }: { controls: ExperienceControls }) {
   const told = mode === 'open' ? BEAT[step] : mode === 'signal' ? WAVE[wave] : null
   const slow = told?.slow ?? (mode === 'follow' ? TRIP_SLOW : 1)
   const span = told?.span?.(NORMAL)
-  const still = incoming.still === '1' && (mode === 'follow' || !!span)
+  const still = readBoolean(incoming, 'still', false) && (mode === 'follow' || !!span)
   const start = still || mode === 'follow' ? readNumber(incoming, 'ms', 0, { min: 0, max: NORMAL.beat }) : span?.[0] ?? 0
   const [running, setRunning] = useState(!still)
   const spin = useRef(true)
