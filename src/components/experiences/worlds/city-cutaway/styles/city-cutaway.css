@@ -61,6 +61,10 @@
 
 /* The panorama fits each label around the projected landmark. Keep all
    four tappable even when there is little distance between the far sites. */
+@container (max-width:720px) {
+  /* A label can sit just outside the title but inside its soft backdrop. */
+  .wk:has(.city-map) .wk-title { --wk-behind:none; }
+}
 .wk .city-map .wk-pin[data-always] span {
   top:50%;
   bottom:auto;
