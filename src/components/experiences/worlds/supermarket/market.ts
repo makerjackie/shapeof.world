@@ -67,7 +67,6 @@ export function createMarket(
   const small = economy || matchMedia('(pointer: coarse)').matches || Math.min(innerWidth, innerHeight) < 520
   const renderer = new THREE.WebGLRenderer({
     canvas,
-    powerPreference: economy ? 'default' : 'high-performance',
     alpha: false,
     antialias: false,
   })

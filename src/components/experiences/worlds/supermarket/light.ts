@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { clamp, mix } from './model'
+import { studioPixels } from './studio'
 
 /** Studio sky around a tabletop model. A row of broad softboxes produces
  * visible edges on glass, metal and the folded coating of a milk carton. */
@@ -18,9 +19,12 @@ function sky() {
   g.fillRect(0, 0, 512, 256)
   g.fillStyle = '#ffffff'
   for (let i = 0; i < 9; i++) g.fillRect(11 + i * 62, 51, 36, 51)
-  const map = new THREE.CanvasTexture(c)
-  map.mapping = THREE.EquirectangularReflectionMapping
-  map.colorSpace = THREE.SRGBColorSpace
+  const { image, width, height } = studioPixels(g.getImageData(0, 0, c.width, c.height).data, c.width, c.height)
+  const map = new THREE.DataTexture(image, width, height)
+  map.mapping = THREE.CubeUVReflectionMapping
+  map.minFilter = map.magFilter = THREE.LinearFilter
+  map.colorSpace = THREE.LinearSRGBColorSpace
+  map.needsUpdate = true
   return map
 }
 
