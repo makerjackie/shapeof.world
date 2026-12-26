@@ -1,0 +1,82 @@
+import { PerspectiveCamera, Vector3 } from 'three'
+import { BODY_IDS, type BodyId } from './bodies'
+import type { Box, Frame } from './frame'
+import type { Slots, View } from './layout'
+
+type Label = {
+  holder: HTMLElement
+  note: HTMLElement | null
+  last?: number
+  width: number
+}
+export type Names = Map<BodyId, Label>
+type Mark = { id: BodyId; x: number; y: number; r: number; distance: number }
+const a = new Vector3()
+const overlap = (a: Box, b: Box) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top
+const dirs = [[0, 1], [0, -1], [-1, 0], [1, 0], [1, 1], [-1, 1], [1, -1], [-1, -1]] as const
+const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(v, hi))
+const blocksMark = (b: Box, p: Mark) => {
+  const x = clamp(p.x, b.left, b.right), y = clamp(p.y, b.top, b.bottom)
+  return (x - p.x) ** 2 + (y - p.y) ** 2 < (Math.min(p.r, 2000) + 3) ** 2
+}
+
+/** Lay out labels in screen pixels. Keep the previous choice if still clear of controls, other labels and bodies. */
+export function labelBodies(names: Names, slots: Slots, view: View, frame: Frame, camera: PerspectiveCamera,
+  width: number, height: number, fade: number, focus: BodyId | null, onDistance: (id: BodyId, units: number) => void) {
+  if (frame.clean || !names.size) return
+  const marks: Mark[] = []
+  const scale = camera.projectionMatrix.elements[5] * height / 2
+  for (const id of BODY_IDS) {
+    const slot = slots[id]
+    if (!slot.on || slot.p.z > -.001 || (id === 'sun' && view.mode !== 'time' && !names.has(id))) continue
+    a.copy(slot.p).applyMatrix4(camera.projectionMatrix)
+    const x = (a.x + 1) / 2 * width, y = (1 - a.y) / 2 * height
+    if (x < -2 || x > width + 2 || y < 0 || y > height) continue
+    const distance = slot.p.length()
+    const r = slot.r * scale / Math.sqrt(Math.max(slot.p.z ** 2 - slot.r ** 2, .0001))
+    marks.push({ id, x, y, r, distance })
+  }
+  const occupied = [...frame.blocks]
+  const labels = [...names]
+  if (focus) labels.sort(([a], [b]) => Number(b === focus) - Number(a === focus))
+  for (const [id, entry] of labels) {
+    const { holder, note } = entry, p = marks.find(mark => mark.id === id)
+    const hide = () => { if (holder.style.visibility !== 'hidden') holder.style.visibility = 'hidden' }
+    const selected = view.mode === 'time' && id === focus
+    const inner = view.mode === 'time' && (view.centre === 'jupiter' || view.centre === 'neptune')
+      && (id === 'mercury' || id === 'venus' || id === 'earth' || id === 'mars')
+    if (!p || fade < .05 || !selected && (inner || marks.some(o => o.distance < p.distance && Math.hypot(o.x - p.x, o.y - p.y) < o.r * .98))) {
+      hide(); continue
+    }
+    const { x, y, r } = p
+    const w = Math.min(150, Math.max(note ? 90 : 40, entry.width)) * .5 + 2, h = note ? 20 : 14
+    const row = view.mode === 'real' && view.step === 'row'
+    const wide = row && frame.w < frame.h
+    const preferred = row ? (wide ? 2 : 0) + BODY_IDS.indexOf(id) % 2 : 0
+    const choices = [entry.last, preferred, ...(wide ? [2, 3, 0, 1] : [0, 1, 2, 3]), 4, 5, 6, 7]
+    let placed = false
+    for (const i of choices) {
+      if (i === undefined) continue
+      const [dx, dy] = dirs[i], gap = Math.max(r, selected && inner ? 18 : 3) * (i >= 4 ? .76 : 1)
+      const cx = x + dx * (gap + w + 3), cy = y + dy * (gap + h + 3)
+      const b = { left: cx - w, top: cy - h, right: cx + w, bottom: cy + h }
+      if (b.left < 2 || b.right > width - 2 || b.bottom > height || b.top < 0 || occupied.some(block => overlap(b, block))) continue
+      if (marks.some(mark => mark.id !== id && blocksMark(b, mark))) continue
+      entry.last = i; occupied.push(b)
+      holder.style.visibility = 'visible'
+      holder.style.transform = `translate3d(${cx.toFixed(1)}px,${cy.toFixed(1)}px,0)`
+      holder.style.setProperty('--sx', `${(x - cx).toFixed(1)}px`)
+      holder.style.setProperty('--sy', `${(y - cy).toFixed(1)}px`)
+      holder.style.opacity = fade < .999 ? fade.toFixed(2) : '1'
+      holder.toggleAttribute('data-dot', r < 3.4 || selected && inner)
+      holder.toggleAttribute('data-aim', id === focus)
+      if (note) {
+        const fromEarth = view.mode === 'real' && view.step === 'apart'
+        if (fromEarth && id === 'earth') note.textContent = ''
+        else onDistance(id, fromEarth ? slots.earth.p.distanceTo(slots[id].p) : p.distance)
+      }
+      placed = true; break
+    }
+    if (!placed) hide()
+  }
+}

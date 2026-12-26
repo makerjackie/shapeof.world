@@ -1,3 +1,4 @@
+import { PLANET_IDS } from '../bodies'
 import { AU_KM, UNITS_PER_AU } from '../scale-model'
 export type Vec3 = [number, number, number]
 export type Track = {
@@ -69,16 +70,30 @@ export function worldPosition(km: Vec3): Vec3 {
 }
 export function validateEphemeris(value: unknown, mission: 1 | 2): Ephemeris {
 	const d = value as Ephemeris
-	if (d?.version !== 1 || d.mission !== mission || !(d.start < d.end) || !d.planets || !Array.isArray(d.encounters))
+	if (!Number.isFinite(d?.start) || !Number.isFinite(d?.end) || d?.version !== 1 || d.mission !== mission || !(d.start < d.end) || !d.planets || !Array.isArray(d.encounters))
 		throw new Error('Invalid ephemeris')
+	if (d.encounters.some(e => typeof e?.id !== 'string' || !Number.isFinite(e.closest) || !e.moons)) throw new Error('Invalid encounter')
 	const tracks = [d.craft, ...Object.values(d.planets), ...d.encounters.flatMap((e) => [e.body, ...Object.values(e.moons)])]
 	for (const track of tracks) {
 		if (
 			!Array.isArray(track?.rows) ||
 			track.rows.length < 2 ||
-			track.rows.some((r, i) => r.length !== 7 || r.some((n) => !Number.isFinite(n)) || (i > 0 && r[0] <= track.rows[i - 1][0]))
+			track.rows.some((r, i) => !Array.isArray(r) || r.length !== 7 || r.some((n) => !Number.isFinite(n)) || (i > 0 && r[0] <= track.rows[i - 1][0]))
 		)
 			throw new Error('Invalid ephemeris track')
+	}
+	for (const track of [d.craft, ...PLANET_IDS.map(id => d.planets[id])]) {
+		if (!track || !covers(track, d.start) || !covers(track, d.end)) throw new Error('Incomplete orbit coverage')
+	}
+	const stops = mission === 1 ? ['jupiter', 'titan', 'saturn'] : ['jupiter', 'saturn', 'uranus', 'neptune', 'triton']
+	let source = d.start
+	for (const id of stops) {
+		const stop = d.encounters.find(e => e.id === id)
+		const window = id === 'titan' ? 7200 : id === 'triton' ? 18000 : 2 * DAY
+		if (!stop || stop.closest <= source || stop.closest >= d.end ||
+			!covers(stop.body, stop.closest - window) || !covers(stop.body, stop.closest + window))
+			throw new Error('Incomplete flyby coverage')
+		source = stop.closest
 	}
 	return d
 }

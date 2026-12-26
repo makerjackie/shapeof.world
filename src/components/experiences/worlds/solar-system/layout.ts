@@ -1,171 +1,207 @@
 /**
- * Where everything stands in each mode, and where the camera is. Lengths are in
- * Earth radii, except in the orbits view, where one AU is ten units.
+ * All lengths use Earth equatorial radii except the comparison, where 1 AU
+ * spans ten scene units. The camera works relative to its target to retain
+ * precision at the distance of Neptune. Only the final projection uses floats.
  */
 import { Euler, Quaternion, Vector3 } from 'three'
 import { BODIES, BODY_IDS, moonsOf, PLANET_IDS, SUN_AU, type BodyId, type PlanetId } from './bodies'
-import { AU, CENTRES, EARTH_MOON_KM, placeOf, rowPlaces, UNIT_KM, type Centre } from './model'
+import { longSpan } from './elements'
+import { DESTINATIONS, type Flight } from './flight'
+import { isLow, isTall, type Frame } from './frame'
+import { AU, dayAt, EARTH_MOON_KM, moonDistance, placeOf, rowPlaces, spareRoom, spanFor, UNIT_KM, type Centre } from './model'
+import { hasMoons, moonPlane, moonPoint, outerDistance, revolution, TRACKS } from './satellites'
 
 export type RealStep = 'apart' | 'row' | 'fly'
 export type View =
   | { mode: 'family' }
-  | { mode: 'visit'; body: BodyId; more: boolean }
+  | { mode: 'visit'; body: BodyId; more: boolean; orbit: boolean }
   | { mode: 'real'; step: RealStep }
   | { mode: 'time'; centre: Centre }
-export const keyOf = (v: View) => v.mode === 'visit' ? `visit ${v.body}` : v.mode === 'real' ? `real ${v.step}` : v.mode === 'time' ? `time ${v.centre}` : v.mode
+export const keyOf = (v: View) => v.mode === 'visit' ? (v.orbit ? 'orbit-' : '') + v.body : v.mode === 'real' ? v.step : v.mode === 'time' ? 'near-' + v.centre : v.mode
 
 export type Slot = { on: boolean; p: Vector3; r: number; q: Quaternion; sun: Vector3 }
 export type Slots = Record<BodyId, Slot>
 export const makeSlots = () => Object.fromEntries(BODY_IDS.map(id => [id, { on: false, p: new Vector3(), r: 1, q: new Quaternion(), sun: new Vector3(1, 0, 0) }])) as Slots
-
 export type Camera = {
   target: Vector3
-  /** Distance from the target; 0 means the camera only looks about from one spot. */
+  /** Zero means look around from a fixed point. */
   away: number
   yaw: number; pitch: number
   limits: { yaw: number; pitch: readonly [number, number]; zoom: readonly [number, number] }
-  /** Centre of the free part of the screen, as shares of its width and height. */
   room: { x: number; y: number }
 }
 export type Shape = 'wide' | 'tall' | 'low'
-export const shapeOf = (width: number, height: number): Shape => width <= 720 || width / height < .9 ? 'tall' : height <= 510 ? 'low' : 'wide'
+export const shapeOf = (width: number, height: number): Shape => isLow(width, height) ? 'low' : isTall(width, height) ? 'tall' : 'wide'
 export const FOV = 36
-const HALF = Math.tan(FOV / 2 * Math.PI / 180)
+export const HALF = Math.tan(FOV / 2 * Math.PI / 180)
 
-/** The family portrait: real sizes, made-up places, all about equally far from the camera so that sizes can be compared. */
+type Pair = readonly [number, number]
 type Place = readonly [number, number, number]
-const PORTRAIT: Record<'wide' | 'tall', Record<'sun' | PlanetId | 'moon', Place>> = {
+// Centres on one plane, in Earth radii. The positions alone are composed.
+const PORTRAIT: Record<'wide' | 'tall', Record<PlanetId | 'moon', Pair>> = {
   wide: {
-    sun: [160, 4, -96], mercury: [35.5, 11.6, -92], venus: [34.2, 2, -92], earth: [33.9, -9.3, -92], moon: [36.2, -8, -92], mars: [29.9, 18.9, -92],
-    jupiter: [15.9, 9.3, -92], saturn: [8.6, -12.6, -92], uranus: [-3, 17, -92], neptune: [-12.4, 18.2, -92],
+    mercury: [20.3, 10], venus: [20.3, 2], earth: [20.3, -6.2], moon: [22.1, -5.2], mars: [20.3, 18.1],
+    jupiter: [4.4, 11], saturn: [-2, -11.3], uranus: [-13, 14.2], neptune: [-23, 15.4],
   },
   tall: {
-    sun: [111, 103, -175], mercury: [21.4, 8.8, -171], venus: [21.4, .9, -171], earth: [21.4, -7, -171], moon: [23.7, -6, -171], mars: [21.4, -14.9, -171],
-    jupiter: [5.3, -.4, -171], saturn: [-3.3, -26.2, -171], uranus: [-17.5, 4.9, -171], neptune: [-17.5, -8.3, -171],
+    mercury: [18.3, 18.1], venus: [18.3, 7.9], earth: [18.3, -2.3], moon: [20.1, -1.3], mars: [18.3, -12.5],
+    jupiter: [0, 9.2], saturn: [-2.3, -13.1], uranus: [-19, 17.4], neptune: [-19, 6.3],
   },
 }
-const PORTRAIT_SUN = new Vector3(.88, .20, .30).normalize()
-/** In the tour the light always comes from the right and a little from behind the camera. */
-export const TOUR_SUN = new Vector3(.80, .10, .59).normalize()
-
-const Z = new Vector3(0, 0, 1), Y = new Vector3(0, 1, 0), X = new Vector3(1, 0, 0), euler = new Euler(), v = new Vector3(), w = new Vector3()
-const lean = (q: Quaternion, id: BodyId, round = 0) => q.setFromAxisAngle(Y, round).multiply(turn.setFromAxisAngle(Z, -BODIES[id].tilt * Math.PI / 180))
-const turn = new Quaternion()
+// In a clean phone portrait the controls no longer occupy either end.
+// Spread the same coplanar globes vertically so the rings have breathing room.
+const PHONE: Record<PlanetId | 'moon', Pair> = {
+  mercury: [15.5, 18], venus: [15.5, 9], earth: [15.5, .2], moon: [17.3, 1.2], mars: [15.5, -9.1],
+  jupiter: [0, 13.8], saturn: [-.8, -14.2], uranus: [-15.6, 9.3], neptune: [-14.1, 26.8],
+}
+const PORTRAIT_SUN = new Vector3(.86, .23, .44).normalize()
+export const TOUR_SUN = new Vector3(.86, .14, .51).normalize()
+const SATURN_SUN = new Vector3(.76, -.14, .64).normalize()
+const JUPITER_SUN = new Vector3(.8, 0, .6)
+const Z = new Vector3(0, 0, 1), Y = new Vector3(0, 1, 0), X = new Vector3(1, 0, 0), euler = new Euler()
+const v = new Vector3(), w = new Vector3(), pose = new Quaternion()
+const lean = (q: Quaternion, id: BodyId) => q.setFromAxisAngle(Z, -BODIES[id].tilt * Math.PI / 180)
 export const sizeOf = (id: BodyId) => BODIES[id].km / UNIT_KM
 export const lookFrom = (out: Quaternion, yaw: number, pitch: number) => out.setFromEuler(euler.set(-pitch, yaw, 0, 'YXZ'))
 
-/** Moons wait beside the planet: right, up and towards the camera, in planet radii. Their true distances are far larger. */
-const WAITING: Partial<Record<BodyId, Place>> = {
-  moon: [1.04, .46, 1.5], io: [1.12, .16, 1.9], europa: [.86, .55, 1.8], ganymede: [.98, -.36, 1.9], callisto: [-.92, -.34, 1.9],
-  enceladus: [1.2, 1.02, 1.5], titan: [1.9, .62, 1], triton: [1.3, .42, .9],
+/** Second look: yaw, pitch, relative distance. */
+const SECOND: Partial<Record<BodyId, readonly [number, number, number]>> = {
+  mercury: [-.82, .22, .76], earth: [-2.15, 1.12, .89], mars: [-.29, .25, .59],
+  saturn: [-1.42, -.23, 1.025], uranus: [.96, .08, 1], neptune: [.44, -.49, .64],
+  moon: [-.71, .03, .73], jupiter: [.28, .05, .72], enceladus: [-1.42, -.11, 1.38],
+  // Almost opposite TOUR_SUN. The camera sees the Sun eclipsed through Titan’s haze.
+  titan: [-2.055, -.137, 1.14],
 }
-/** On a phone there is more room above and below than at the sides. */
-const WAITING_TALL: typeof WAITING = {
-  moon: [.62, -.6, 1.5], io: [.66, -.6, 1.9], europa: [.7, .55, 1.8], ganymede: [.2, -.72, 1.9], callisto: [-.62, -.62, 1.9],
-  enceladus: [.9, 1.5, 1.5], titan: [1.7, 1, 1], triton: [.75, -.8, .9],
+const PITCH: Partial<Record<BodyId, number>> = { saturn: .19, uranus: .24, earth: .24, sun: .08, jupiter: .07, mars: .1, enceladus: -.55, triton: -.27, pluto: .25 }
+
+/** State that the animation reads through a ref instead of a React render per frame. */
+export type Live = {
+  spread: number; row: number; at: number; orbit: number; elapsed: number
+  today: number; eye: Vector3; pose: { yaw: number; pitch: number; zoom: number }; restore: { yaw: number; pitch: number; zoom: number } | null
 }
-/** What the second look does to the camera: turn and tilt, in radians. */
-const SECOND: Partial<Record<BodyId, readonly [number, number]>> = { earth: [-2.42, .16], saturn: [-2.62, -.36] }
-const HOME_PITCH: Partial<Record<BodyId, number>> = { saturn: .36, uranus: .2, earth: .28, sun: .05, jupiter: .1, mars: .1, enceladus: -.62, triton: -.3, pluto: .3 }
-
-/** What the visitor sets while looking; read every frame. */
-export type Live = { spread: number; at: number; start: number; today: number; eye: Vector3 }
-
-export function arrange(slots: Slots, view: View, live: Live, shape: Shape, aspect: number): Camera {
+const range = (yaw: number, pitch: Pair, zoom: Pair) => ({ yaw, pitch, zoom })
+export function arrange(slots: Slots, view: View, live: Live, frame: Frame, height: number, flight: Flight): Camera {
   for (const id of BODY_IDS) slots[id].on = false
-  const put = (id: BodyId, p: Vector3 | Place, r = sizeOf(id), sun: Vector3 = TOUR_SUN, round = 0) => {
+  const put = (id: BodyId, p: Vector3 | Place, r = sizeOf(id), sun: Vector3 = TOUR_SUN) => {
     const s = slots[id]
-    s.on = true; s.r = r; s.sun.copy(sun); lean(s.q, id, round)
-    if (p instanceof Vector3) s.p.copy(p); else s.p.set(p[0], p[1], p[2])
+    s.on = true; s.r = r; s.sun.copy(sun); lean(s.q, id)
+    if (p instanceof Vector3) s.p.copy(p); else s.p.set(...p)
     return s
   }
-  const upright = shape === 'tall'
+  const upright = frame.w < frame.h, { w: width, h } = frame, focal = height / (2 * HALF)
+  const room = { x: frame.x, y: frame.y }
+  const camera = (away: number, pitch: number, limits: Camera['limits'], target = new Vector3(), yaw = 0) => ({ target, away, yaw, pitch, limits, room })
   if (view.mode === 'family' || (view.mode === 'real' && view.step === 'apart')) {
-    const places = PORTRAIT[upright ? 'tall' : 'wide'], stretch = view.mode === 'real' ? live.spread : 0
-    // A window that is wider or narrower than the portrait was composed for keeps everyone in it.
-    const squeeze = upright ? Math.min(1.12, aspect / .47) : Math.min(1.25, Math.max(.8, aspect / 1.6))
-    const home = placeOf('earth', live.today)
-    for (const id of ['sun', ...PLANET_IDS] as const) {
-      const [x, y, z] = places[id], s = put(id, [id === 'sun' && !upright ? x + (aspect / 1.6 - 1) * 48 : x * squeeze, y, z], sizeOf(id), PORTRAIT_SUN, id === 'saturn' ? .25 : 0)
-      if (id === 'saturn') s.q.premultiply(turn.setFromAxisAngle(X, .2))
-      if (stretch > 0 && id !== 'earth') {
-        const there = id === 'sun' ? v.set(0, 0, 0) : v.set(...placeOf(id, live.today))
-        const far = there.distanceTo(w.set(...home)) * AU, near = s.p.length()
-        s.p.multiplyScalar((far / near) ** stretch)
-      }
+    const narrow = width <= height * .75 && width < 460
+    const tall = width / h < (narrow ? 1.4 : .98)
+    const phone = frame.clean && h > width * 1.52
+    const places = phone ? PHONE : PORTRAIT[tall ? 'tall' : 'wide'], stretch = view.mode === 'real' ? live.spread : 0
+    const scale = Math.min(width / (phone ? 49 : tall ? 56 : 61), h / (phone ? 75 : tall ? 57 : 55)), d = focal / scale
+    const sunR = sizeOf('sun')
+    // Exact angular tangent. Keep the Sun's edge in the frame even on very wide displays.
+    const rim = (width * (tall ? .45 : .433)) / focal
+    const sun = put('sun', [rim * d + sunR * Math.sqrt(1 + rim * rim), phone ? 15 : tall ? 28 : 7, -d], sunR, PORTRAIT_SUN)
+    for (const id of [...PLANET_IDS, 'moon'] as const) {
+      const [x, y] = places[id], s = put(id, [x, y, -d], sizeOf(id), PORTRAIT_SUN)
+      if (id === 'saturn') s.q.premultiply(pose.setFromAxisAngle(Y, .25)).premultiply(pose.setFromAxisAngle(X, .18))
     }
-    const [x, y, z] = places.moon, moon = put('moon', [x * squeeze, y, z], sizeOf('moon'), PORTRAIT_SUN)
     if (stretch > 0) {
-      v.copy(moon.p).sub(slots.earth.p); const near = v.length(), far = EARTH_MOON_KM / UNIT_KM
-      moon.p.copy(slots.earth.p).add(v.normalize().lerp(w.set(-.16, .1, -1).normalize(), stretch).normalize().multiplyScalar(near * (far / near) ** stretch))
+      const home = slots.earth.p
+      for (const id of ['sun', ...PLANET_IDS] as const) {
+        if (id === 'earth') continue
+        // Preserve the ray, but hit exactly the desired distance from Earth's centre at the endpoint.
+        const point = id === 'sun' ? sun.p : slots[id].p
+        const far = flight.at[id].distanceTo(flight.at.earth), along = v.copy(point).normalize().dot(home)
+        const target = along + Math.sqrt(far * far - home.lengthSq() + along * along)
+        point.multiplyScalar((target / point.length()) ** stretch)
+      }
+      const moon = slots.moon.p
+      v.copy(moon).sub(home)
+      const near = v.length(), far = EARTH_MOON_KM / UNIT_KM
+      moon.copy(home).add(v.normalize().lerp(w.set(-.43, .025, -.9).normalize(), stretch).normalize().multiplyScalar(near * (far / near) ** stretch))
     }
-    if (view.mode === 'real') return { target: new Vector3(), away: 0, yaw: 0, pitch: 0, limits: { yaw: .5, pitch: [-.35, .35], zoom: [1, 1] }, room: { x: .5, y: upright ? .5 : .47 } }
-    return { target: new Vector3(0, 0, upright ? -171 : -92), away: upright ? 171 : 92, yaw: 0, pitch: 0, limits: { yaw: .5, pitch: [-.3, .4], zoom: [.55, 1.5] }, room: { x: .5, y: .5 } }
+    if (view.mode === 'real') return camera(0, 0, range(.72, [-.48, .48], [.48, 1.7]))
+    return camera(d, 0, range(.5, [-.3, .4], [.55, 1.55]), new Vector3(0, 0, -d))
   }
   if (view.mode === 'visit') {
-    const { body } = view, r = sizeOf(body), parent = BODIES[body].parent
-    const self = put(body, [0, 0, 0])
-    // Pluto's north, the half New Horizons saw, points below the plane of the planets. Here it is up.
+    const { body } = view, r = sizeOf(body), parent = BODIES[body].parent, light = body === 'jupiter' ? JUPITER_SUN : body === 'saturn' ? SATURN_SUN : TOUR_SUN
+    const self = put(body, [0, 0, 0], r, light)
     if (body === 'pluto') self.q.setFromAxisAngle(Z, -.3)
-    const stop = parent ?? body
-    if (parent) {
-      // The planet hangs behind its moon, exactly as large as it looks from there.
-      v.set(upright ? .16 : .34, upright ? .26 : .17, -1).normalize().multiplyScalar(BODIES[body].away! / UNIT_KM + r)
-      put(parent, v)
-    } else for (const id of moonsOf(body)) { const [x, y, z] = (upright ? WAITING_TALL : WAITING)[id]!; put(id, [x * r, y * r, z * r]) }
-    if (stop !== 'sun') put('sun', v.copy(TOUR_SUN).multiplyScalar(SUN_AU[stop as keyof typeof SUN_AU] * AU))
-    const shown = body === 'saturn' ? (upright ? 1.95 : 1.62) : body === 'uranus' ? 1.3 : 1
-    const share = upright ? Math.min(.62 * aspect / .47, .8) * aspect * .67 : shape === 'low' ? .31 : .312
-    const second = view.more ? SECOND[body] : undefined, pitch = HOME_PITCH[body] ?? .14
-    return {
-      target: new Vector3(), away: r * shown / (HALF * share * 2), yaw: second ? second[0] : 0, pitch: second ? second[1] : pitch,
-      limits: { yaw: Infinity, pitch: [-1.5, 1.5], zoom: [.36, 3.2] }, room: upright ? { x: .5, y: .575 } : { x: .615, y: .515 },
+    if (view.orbit && hasMoons(body)) {
+      for (const id of moonsOf(body)) {
+        const track = TRACKS[id]
+        const moon = put(id, moonPoint(v, id, live.orbit * revolution(body)), sizeOf(id) * track.marker, light)
+        // A synchronous satellite spins about the orbit normal, including retrograde Triton.
+        moonPlane(moon.q, id)
+      }
+      const fit = Math.min(width * .42, h * .47)
+      const distance = outerDistance(body) * Math.hypot(1, focal / fit)
+      return camera(distance, body === 'saturn' ? .92 : body === 'neptune' ? 1.28 : .80, range(Infinity, [-1.56, 1.56], [.24, 2]))
     }
+    const pitch = PITCH[body] ?? .14, second = view.more ? SECOND[body] : undefined
+    if (parent) {
+      // Keep the correct angular size of the parent in a composed view of the moon.
+      const offset = Math.min(.46, Math.max(.08, width * .39 / focal)), lift = Math.min(.25, h * .27 / focal)
+      v.set(offset, body === 'titan' ? lift * 1.33 : lift, -1).normalize().multiplyScalar(BODIES[body].away! / UNIT_KM).applyAxisAngle(X, -pitch)
+      put(parent, v)
+    }
+    if (body === 'enceladus' && view.more) room.y -= h * .096 / height
+    if (body === 'sun' && view.more) put('earth', [-1.105 * r, .06 * r, 0], undefined, TOUR_SUN)
+    const host = parent ?? body
+    if (host !== 'sun') put('sun', v.copy(light).multiplyScalar(SUN_AU[host as keyof typeof SUN_AU] * AU))
+    const ring = body === 'saturn' ? 2.42 : body === 'uranus' ? 2.05 : 1
+    const fit = body === 'saturn' ? Math.min(width * .45 / ring, h * .41 / 1.55) : body === 'uranus'
+      ? Math.min(width * .43 / 1.35, h * .44 / ring)
+      : Math.min(width * .427, h * (frame.clean ? .395 : .414))
+    const away = r * Math.hypot(1, focal / fit)
+    const distance = Math.max(away * (second?.[2] ?? 1), r * 1.65)
+    return camera(distance, second?.[1] ?? pitch, range(Infinity, [-1.56, 1.56], [Math.max(.24, r * (ring > 1 ? ring + .08 : 1.22) / distance), 3.2]), new Vector3(), second?.[0] ?? (body === 'uranus' ? .22 : 0))
   }
   if (view.mode === 'real' && view.step === 'row') {
-    // Side by side on a wide window, one below the other on a tall one.
-    const sun = v.set(.34, .42, .84).normalize().clone(), places = rowPlaces(), end = EARTH_MOON_KM / UNIT_KM
-    const spot = (far: number, out = 0): Place => { const x = Math.sqrt(far * far - out * out); return upright ? [0, -x, out] : [x, 0, out] }
-    put('earth', [0, 0, 0], undefined, sun)
-    for (const id of PLANET_IDS) if (id !== 'earth') put(id, spot(places[id] / UNIT_KM), undefined, sun)
-    // Saturn's axis lies along the row.
-    slots.saturn.q.setFromAxisAngle(Z, upright ? 0 : -Math.PI / 2)
-    slots.venus.q.setFromAxisAngle(Z, Math.PI)
-    // The Moon stands a touch nearer the camera, or Neptune would hide it.
-    put('moon', spot(end, 4.2), undefined, sun)
-    const half = end / 2
-    return {
-      target: upright ? new Vector3(0, -half, 0) : new Vector3(half, 0, 0), away: upright ? half / (HALF * .47) : end * (shape === 'low' ? .86 : .59) / (HALF * aspect), yaw: upright ? 0 : -.16, pitch: .12,
-      limits: { yaw: 1.3, pitch: [-1.2, 1.2], zoom: [.12, 1.6] }, room: { x: shape === 'low' ? .65 : .5, y: upright ? .655 : shape === 'low' ? .5 : .6 },
+    const light = v.set(.39, .32, .866).normalize().clone(), km = moonDistance(live.row)
+    const places = rowPlaces(km), distance = km / UNIT_KM, shortage = Math.max(0, -spareRoom(km)) / UNIT_KM
+    const spot = (along: number, side = 0): Place => upright ? [side, -along, 0] : [along, side, 0]
+    for (const id of PLANET_IDS) {
+      const s = put(id, spot(places[id] / UNIT_KM), undefined, light)
+      // All equators lie along the row, except Saturn. Count no other ring systems.
+      s.q.setFromAxisAngle(Z, (upright !== (id === 'saturn')) ? -Math.PI / 2 : 0)
     }
+    // At perigee, shift the Moon sideways along an arc rather than letting solids intersect.
+    const last = sizeOf('neptune') + sizeOf('moon')
+    const side = Math.sqrt(Math.max(0, 2 * last * shortage - shortage * shortage)) * 1.12
+    put('moon', spot(Math.sqrt(distance * distance - side * side), side), undefined, light)
+    const half = distance * .5
+    const scale = Math.min((upright ? h : width) / 70, (upright ? width : h) / 49)
+    return camera(focal / scale, upright ? .06 : .025, range(1.15, [-1.15, 1.15], [.29, 1.8]), new Vector3(...spot(half)), upright ? .02 : -.065)
   }
   if (view.mode === 'real') {
-    for (const id of PLANET_IDS) {
-      const [x, y, z] = placeOf(id, live.today)
-      v.set(x, y, z).multiplyScalar(AU); w.copy(v).normalize().negate(); put(id, v, undefined, w.clone())
+    for (const id of DESTINATIONS) {
+      const position = flight.at[id]
+      put(id, position, undefined, id === 'sun' ? TOUR_SUN : w.copy(position).normalize().negate())
     }
-    put('sun', [0, 0, 0])
-    v.copy(slots.earth.p).add(w.set(.62, .2, .75).normalize().multiplyScalar(EARTH_MOON_KM / UNIT_KM)); put('moon', v, undefined, slots.earth.sun)
-    return { target: live.eye, away: 0, yaw: 0, pitch: 0, limits: { yaw: Infinity, pitch: [-1.5, 1.5], zoom: [1, 1] }, room: { x: .5, y: .5 } }
+    return camera(0, 0, range(Infinity, [-1.56, 1.56], [.25, 1.55]), live.eye)
   }
-  const { centre } = view as Extract<View, { mode: 'time' }>, days = live.start + live.at * CENTRES[centre] * 365.25
-  const reach = { earth: 1.62, mars: 1.72, jupiter: 10.4, neptune: 31 }[centre] * 10
-  const away = reach / (HALF * (upright ? aspect * .7 : Math.min(.74, aspect * .45)))
-  const mark = away * (upright ? .0125 : .0105)
-  put('sun', [0, 0, 0], mark * 1.5)
+  const { centre } = view, days = dayAt(centre, live.today, live.at), long = longSpan(live.today, spanFor(centre))
+  const reach = { earth: 1.76, mars: 1.76, jupiter: 10.6, neptune: 31.2 }[centre] * 10
+  const away = reach * Math.hypot(1, focal / Math.min(width * .44, h * .49))
+  // Leave the gold connector visible between Earth and Venus even near conjunction.
+  const markerFraction = centre === 'earth' || centre === 'mars' ? .0205 : .027
+  const mark = away * Math.min(.0102, Math.min(width, h) * markerFraction / focal)
+  put('sun', [0, 0, 0], mark * 1.27)
   for (const id of PLANET_IDS) {
-    if ((centre === 'earth' || centre === 'mars') && PLANET_IDS.indexOf(id) > 3) continue
-    const inner = PLANET_IDS.indexOf(id) < 4, crowded = !inner || centre === 'earth' || centre === 'mars' ? 1 : .42
-    v.set(...placeOf(id, days)).multiplyScalar(10); w.copy(v).normalize().negate()
-    put(id, v, mark * crowded * (inner ? { mercury: .74, venus: .98, earth: 1, mars: .84 }[id as 'mercury'] : id === 'saturn' ? 1.05 : 1.25), w.clone())
+    const order = PLANET_IDS.indexOf(id)
+    if (order >= (centre === 'jupiter' ? 6 : centre === 'neptune' ? 8 : 4)) continue
+    const crowd = (centre === 'neptune' && order < 5) || (centre === 'jupiter' && order < 4)
+    v.set(...placeOf(id, days, long)).multiplyScalar(10)
+    put(id, v, mark * (crowd ? .29 : id === centre ? 1.2 : id === 'mercury' ? .8 : 1), w.copy(v).normalize().negate())
   }
-  return { target: new Vector3(), away, yaw: 0, pitch: 1.0, limits: { yaw: Infinity, pitch: [.12, 1.52], zoom: [.16, 2.2] }, room: upright ? { x: .5, y: .45 } : { x: .5, y: .46 } }
+  return camera(away, 1.07, range(Infinity, [.12, 1.56], [.14, 2.2]))
 }
 
-/** Bodies that carry a name in each view. */
 export function named(view: View): readonly BodyId[] {
   if (view.mode === 'family') return PLANET_IDS
-  if (view.mode === 'visit') return BODIES[view.body].parent ? [BODIES[view.body].parent!] : moonsOf(view.body)
-  if (view.mode === 'time') return ['sun', ...(view.centre === 'earth' || view.centre === 'mars' ? PLANET_IDS.slice(0, 4) : view.centre === 'jupiter' ? PLANET_IDS.slice(4, 6) : PLANET_IDS.slice(4))]
-  return view.step === 'row' ? ['earth', 'mercury', 'venus', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune', 'moon'] : view.step === 'fly' ? ['sun', ...PLANET_IDS, 'moon'] : ['sun', ...PLANET_IDS]
+  if (view.mode === 'visit' && view.body === 'sun' && view.more) return ['earth']
+  if (view.mode === 'visit') return view.orbit ? [view.body, ...moonsOf(view.body)] : BODIES[view.body].parent ? [BODIES[view.body].parent!] : []
+  if (view.mode === 'time') return ['sun', ...PLANET_IDS]
+  return view.step === 'row' ? ['earth', 'mercury', 'venus', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune', 'moon'] : DESTINATIONS
 }

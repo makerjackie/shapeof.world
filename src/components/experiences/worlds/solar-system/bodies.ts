@@ -4,6 +4,7 @@
  * sheets listed in SOURCES.md.
  */
 import type { OrbitalElements } from './orbital-model'
+import { elementsAt } from './elements'
 
 export const PLANET_IDS = ['mercury', 'venus', 'earth', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune'] as const
 export type PlanetId = (typeof PLANET_IDS)[number]
@@ -54,32 +55,23 @@ export const BODIES: Record<BodyId, Body> = {
   jupiter: { id: 'jupiter', name: '木星', km: 71492, flat: 0.06487, tilt: 3.13, hours: 9.925, skin: 'map', maps: [1, 2, 3], tone: '#bfa583', air: ['#e2c9a6', 0.007, 0.35], face: 0.88 },
   saturn: { id: 'saturn', name: '土星', km: 60268, flat: 0.09796, tilt: 26.73, hours: 10.656, skin: 'map', maps: [1, 2], tone: '#d8c08d', air: ['#f0dba8', 0.009, 0.35] },
   uranus: { id: 'uranus', name: '天王星', km: 25559, flat: 0.02293, tilt: 97.77, hours: 17.24, skin: 'uranus', maps: [], tone: '#b7dcdf', air: ['#c5f0f2', 0.012, 0.5] },
-  neptune: { id: 'neptune', name: '海王星', km: 24764, flat: 0.01708, tilt: 28.32, hours: 16.11, skin: 'neptune', maps: [], tone: '#9cc6de', air: ['#a9dcf7', 0.012, 0.6] },
+  neptune: { id: 'neptune', name: '海王星', km: 24764, flat: 0.01708, tilt: 28.32, hours: 16.11, skin: 'neptune', face: .038, maps: [], tone: '#9cc6de', air: ['#a9dcf7', 0.012, 0.6] },
   pluto: { id: 'pluto', name: '冥王星', km: 1188.3, flat: 0, tilt: 119.6, hours: 153.29, skin: 'map', maps: [2], tone: '#9b7d68', air: ['#7fb2ee', 0.03, 0.45], face: 0.79 },
   moon: { id: 'moon', name: '月球', km: 1737.4, flat: 0, tilt: 1.54, hours: 655.7, skin: 'map', maps: [1, 2, 3], relief: true, tone: '#8d877e', parent: 'earth', away: 384400, face: 0.75 },
   io: { id: 'io', name: '木卫一', km: 1821.5, flat: 0, tilt: 0, hours: 42.46, skin: 'map', maps: [2], tone: '#c9b45a', parent: 'jupiter', away: 421800, face: 0.5 },
   europa: { id: 'europa', name: '木卫二', km: 1560.8, flat: 0, tilt: 0, hours: 85.23, skin: 'map', maps: [2], tone: '#cbbda6', parent: 'jupiter', away: 671100, face: 0.8 },
   ganymede: { id: 'ganymede', name: '木卫三', km: 2631.2, flat: 0, tilt: 0, hours: 171.7, skin: 'map', maps: [2], tone: '#93877b', parent: 'jupiter', away: 1070400, face: 0.95 },
   callisto: { id: 'callisto', name: '木卫四', km: 2410.3, flat: 0, tilt: 0, hours: 400.5, skin: 'map', maps: [2], tone: '#6d6255', parent: 'jupiter', away: 1882700, face: 0.65 },
-  enceladus: { id: 'enceladus', name: '土卫二', km: 252.1, flat: 0, tilt: 0, hours: 32.89, skin: 'map', maps: [2], tone: '#dfe4e8', parent: 'saturn', away: 238042, face: 0.9 },
-  titan: { id: 'titan', name: '土卫六', km: 2574.7, flat: 0, tilt: 0, hours: 382.7, skin: 'titan', maps: [], tone: '#d59b45', air: ['#c8a4e0', 0.05, 0.7], parent: 'saturn', away: 1221865 },
-  triton: { id: 'triton', name: '海卫一', km: 1353.4, flat: 0, tilt: 0, hours: 141.04, skin: 'map', maps: [2], tone: '#b9b0a6', air: ['#a9c9ee', 0.02, 0.2], parent: 'neptune', away: 354759, face: 0.78 },
+  enceladus: { id: 'enceladus', name: '土卫二', km: 252.1, flat: 0, tilt: 0, hours: 32.89, skin: 'map', maps: [2], tone: '#dfe4e8', parent: 'saturn', away: 238400, face: 0.9 },
+  titan: { id: 'titan', name: '土卫六', km: 2574.7, flat: 0, tilt: 0, hours: 382.7, skin: 'titan', maps: [], tone: '#d59b45', air: ['#9dbaf8', 0.045, 0.85], parent: 'saturn', away: 1221900 },
+  triton: { id: 'triton', name: '海卫一', km: 1353.4, flat: 0, tilt: 0, hours: 141.04, skin: 'map', maps: [2], tone: '#b9b0a6', air: ['#a9c9ee', 0.02, 0.2], parent: 'neptune', away: 354800, face: 0.78 },
 }
 export const moonsOf = (id: BodyId) => MOON_IDS.filter(m => BODIES[m].parent === id)
 /** The tab a body belongs to: moons sit under their planet. */
 export const stopOf = (id: BodyId): StopId => (BODIES[id].parent ?? id) as StopId
 
 /** Mean orbits for the year 2000, from JPL's table of approximate positions. */
-export const ORBITS: Record<PlanetId, OrbitalElements> = {
-  mercury: { a: 0.387099, e: 0.205636, i: 7.004979, L: 252.250324, lp: 77.457796, node: 48.330766 },
-  venus: { a: 0.723336, e: 0.006777, i: 3.394676, L: 181.9791, lp: 131.602467, node: 76.679843 },
-  earth: { a: 1.000003, e: 0.016711, i: -0.000015, L: 100.464572, lp: 102.937682, node: 0 },
-  mars: { a: 1.52371, e: 0.093394, i: 1.849691, L: -4.553432, lp: -23.94363, node: 49.559539 },
-  jupiter: { a: 5.202887, e: 0.048386, i: 1.304397, L: 34.396441, lp: 14.72848, node: 100.473909 },
-  saturn: { a: 9.536676, e: 0.053862, i: 2.485992, L: 49.954244, lp: 92.598878, node: 113.662424 },
-  uranus: { a: 19.189165, e: 0.047257, i: 0.772638, L: 313.238105, lp: 170.954276, node: 74.016925 },
-  neptune: { a: 30.069923, e: 0.00859, i: 1.770043, L: -55.12003, lp: 44.964762, node: 131.784226 },
-}
+export const ORBITS = Object.fromEntries(PLANET_IDS.map(id => [id, elementsAt(id, 0)])) as Record<PlanetId, OrbitalElements>
 /** Mean distance from the Sun in AU, for bodies the tour visits. */
 export const SUN_AU: Record<Exclude<StopId, 'sun'>, number> = { mercury: 0.387, venus: 0.723, earth: 1, mars: 1.524, jupiter: 5.203, saturn: 9.537, uranus: 19.19, neptune: 30.07, pluto: 39.48 }
 
@@ -89,31 +81,34 @@ export type Story = {
   more?: { act: string; back: string; text: string }
 }
 export const STORIES: Record<BodyId, Story> = {
-  sun: { text: '太阳系 99.8% 的质量都在这里。行星、卫星、小行星全加起来，只是零头。' },
-  mercury: { text: '离太阳最近，却不是最热的行星。它几乎没有大气保温，夜里能降到零下 180 度。' },
-  venus: {
-    text: '最热的行星。厚厚的云和二氧化碳把热量捂在里面，地面约 465 度，能熔化铅。',
-    more: { act: '拨开云层', back: '把云放回去', text: '云下面是火山和熔岩平原。没有相机能从太空直接看到这里，这是麦哲伦号用雷达扫出来的，颜色是后加的。' },
-  },
-  earth: {
-    text: '目前知道的唯一有生命的地方。白天从太空几乎看不出人的痕迹，转到夜里就不一样了。',
-    more: { act: '看夜面', back: '回到白天', text: '人就住在这些光点里。灯光画出了海岸线、河流和铁路。' },
-  },
-  moon: { text: '它比多数人想的远得多。地球和月球之间，能排下其余七颗行星。' },
-  mars: { text: '红色来自铁锈。画面中间偏左那座奥林帕斯山，大约有三座珠穆朗玛峰那么高。' },
-  jupiter: { text: '其他行星全加起来，还不到它的一半重。大红斑是一场风暴，比整个地球还宽。' },
-  io: { text: '太阳系里火山最活跃的地方。那些黑点大多是火山口，黄色来自硫。' },
-  europa: { text: '冰壳下面很可能有一片海，水量大约是地球所有海洋的两倍。' },
-  ganymede: { text: '太阳系最大的卫星，个头比水星还大。' },
-  callisto: { text: '全身都是撞击坑，太阳系里数它最密。几十亿年来，几乎没有东西把旧伤抹平。' },
-  saturn: {
-    text: '光环从一头到另一头超过 27 万公里，厚度通常却只有 10 米左右。它由无数冰块组成。',
-    more: { act: '绕到背光面', back: '回到向阳面', text: '太阳在背后时，光从冰块之间漏过来：最厚的地方反而最暗。这一面的样子也来自卡西尼号的照片。' },
-  },
-  enceladus: { text: '宽度只有 500 公里，南极的裂缝却一直往太空喷水。喷出的冰粒铺成了土星又宽又淡的 E 环。' },
-  titan: { text: '除了地球，只有这里的地面上有湖和海。里面装的不是水，是液态甲烷和乙烷。' },
-  uranus: { text: '它躺着转。冬天来的时候，半个星球要连着黑 21 年。' },
-  neptune: { text: '常见照片里的深蓝色是处理出来的。重新校准以后，它和天王星颜色差不多，只稍微蓝一点。' },
-  triton: { text: '它绕海王星倒着转，多半是被抓来的。上面那片没有细节的地方，还没有探测器拍到过。' },
-  pluto: { text: '2006 年起不再算行星。它比月球还小，却有冰山、薄雾和一片心形的氮冰平原。下面那片空白还没拍到过。' },
+  sun: { text: '太阳占太阳系总质量的 99.8%。表面像沸水一样翻动，暗斑比周围更冷。',
+    more: { act: '和地球比大小', back: '收起地球', text: '旁边的蓝点是地球。把它排成一行，大约 109 颗才抵得上太阳的直径。' } },
+  mercury: { text: '水星离太阳最近，大气却稀薄得留不住热。夜间温度能降到 −180 °C。',
+    more: { act: '看晨昏线', back: '看全貌', text: '光线贴着地面照过来，亮面与暗面交界处叫晨昏线。陨石撞出来的坑遍布水星。' } },
+  venus: { text: '金星的浓密大气以二氧化碳为主。地表约 465 °C，足以熔化铅。',
+    more: { act: '拨开云层', back: '合上云层', text: '麦哲伦号用雷达穿透云层，测出下方的火山和平原。地表颜色为后期着色。' } },
+  earth: { text: '白天，云层盖过城市。绕到背光的一侧，看看人类怎样照亮海岸和河谷。',
+    more: { act: '转到夜面', back: '回到白天', text: '灯火勾出城市的轮廓。夜光来自 2016 年卫星观测，云层取自历史合成图。' } },
+  moon: { text: '月球几乎没有空气。阳光斜照时，坑壁的阴影把地形勾了出来。',
+    more: { act: '探看环形山', back: '看全貌', text: '激光测高给出了坡度。这里把坡度放大到 2.2 倍，让坑沿的明暗更容易看清。' } },
+  mars: { text: '铁矿物氧化，让火星呈现锈红色。找找圆形的奥林帕斯山，山顶有一圈凹陷。',
+    more: { act: '靠近火山', back: '看全貌', text: '几次塌陷留下了山顶的破火山口。起伏来自 MOLA 激光测高，坡度放大到 2.2 倍。' } },
+  jupiter: { text: '云带顺着纬线奔流。大红斑是一场比地球还宽的风暴，黑色小圆点又是什么？',
+    more: { act: '追踪黑点', back: '看全貌', text: '木卫一挡住阳光，把影子投在木星云顶。这里按平均轨道演示凌影，时间加快 400 倍。' } },
+  io: { text: '黄褐色的地表富含硫。木星和其他卫星的引力反复挤压木卫一，让内部发热，火山不断喷发。' },
+  europa: { text: '褐色裂纹交织在冰面上。冰壳下很可能有一片咸水海洋，水量约为地球海洋的两倍。' },
+  ganymede: { text: '太阳系最大的卫星比水星还大。明亮的沟槽区和古老的深色地形交错在一起。' },
+  callisto: { text: '一个坑叠着另一个坑。这里很少有新的地质活动，古老的撞击痕迹一直留在表面。' },
+  saturn: { text: '光环横跨 27 万多公里，主环厚度通常只有约 10 米。留意环在云层上投下的影子。',
+    more: { act: '绕到背光面', back: '回到向阳面', text: '阳光从冰粒间穿过。密集的 B 环变暗，稀疏的环带亮起来。明暗取自卡西尼号影像。' } },
+  enceladus: { text: '直径只有约 500 公里。南极的长裂缝通向地下海洋，冰粒和水汽从那里喷向太空。',
+    more: { act: '看冰喷泉', back: '看南极', text: '细小的冰粒从南极喷出，给土星的 E 环补充物质。喷流的位置和亮度为示意。' } },
+  titan: { text: '橙色雾霾笼罩着土卫六。雾层下有河流、湖泊和海，流淌着液态甲烷和乙烷。',
+    more: { act: '转到背光面', back: '回到向阳面', text: '土卫六挡住了太阳。阳光穿过大气边缘，照亮一圈薄雾。最外面那道细线是一层独立的高空雾霾。' } },
+  uranus: { text: '它的自转轴倾斜约 98°，像躺着一样公转。仔细看，细暗的环也跟着倾斜。',
+    more: { act: '转向环面', back: '侧面看', text: '这组暗环贴着赤道。这里画出九条主要窄环，按观测半径排列，环宽做了放大。' } },
+  neptune: { text: '海王星只比天王星略蓝。许多早期照片增强了对比度和蓝色，方便辨认云带。',
+    more: { act: '寻找大暗斑', back: '看全貌', text: '1989 年，旅行者 2 号拍到大暗斑和周围的亮云。这里用程序重现当年的风暴。' } },
+  triton: { text: '海卫一逆着海王星自转的方向公转，可能是被捕获的天体。北部缺少近照，保留为素色。' },
+  pluto: { text: '冥王星比月球小。新视野号拍到了心形的明亮区域，左半边是辽阔的氮冰平原。' },
 }

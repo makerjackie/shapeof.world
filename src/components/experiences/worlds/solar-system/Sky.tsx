@@ -25,7 +25,7 @@ export function starGeometry(data: Uint8Array): T.BufferGeometry {
   return geometry
 }
 
-export function Sky({ group, pictures, radius = 900, power = 1 }: { group?: RefObject<T.Group | null>; pictures: Pictures; radius?: number; power?: number }) {
+export function Sky({ group, pictures, radius = 900, power = 1, cruising = false }: { cruising?: boolean; group?: RefObject<T.Group | null>; pictures: Pictures; radius?: number; power?: number }) {
   const gl = useThree(s => s.gl), [stars, setStars] = useState<T.BufferGeometry | null>(null)
   useEffect(() => {
     const stop = new AbortController()
@@ -46,7 +46,7 @@ void main() {
   vec2 at = vec2(fract(.5 - atan(q.y, q.x) / 6.2831853), .5 - asin(clamp(q.z, -1., 1.)) / 3.14159265);
   vec3 light = textureLod(uMap, at, 0.).rgb;
   light = mix(vec3(dot(light, vec3(.3, .5, .2))), light, .5);
-  gl_FragColor = vec4(vec3(.0012, .0017, .0026) + light * light * vec3(.17, .18, .21) * uReady * uPower, 1.);
+  gl_FragColor = vec4(vec3(.00085, .0014, .0025) + light * (.31 + .69 * light) * vec3(.154, .17, .21) * uReady * uPower, 1.);
   #include <colorspace_fragment>
 }` }), [power])
   const points = useMemo(() => new T.ShaderMaterial({
@@ -56,15 +56,17 @@ void main() {
 attribute vec4 look; uniform float uRatio, uPower; varying vec3 vColour;
 void main() {
   float bright = pow(2.512, 2.2 - look.w);
-  gl_PointSize = clamp(1.25 + .85 * sqrt(bright), 1.4, 4.6) * uRatio;
-  vColour = look.rgb * clamp(.24 + .5 * bright, .16, 1.5) * uPower;
+  gl_PointSize = clamp(1.9 + 1.08 * sqrt(bright), 2.2, 7.4) * uRatio;
+  vColour = look.rgb * clamp(.12 + .59 * bright, .11, 1.65) * uPower;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
 }`,
-    fragmentShader: 'varying vec3 vColour; void main() { float d = length(gl_PointCoord - .5) * 2.; gl_FragColor = vec4(vColour * exp(-d * d * 3.6) * (1. - smoothstep(.8, 1., d)), 1.);\n#include <colorspace_fragment>\n}',
+    fragmentShader: 'varying vec3 vColour; void main() { float d = length(gl_PointCoord - .5) * 2.; gl_FragColor = vec4(vColour * (exp(-d * d * 6.8) + .034 * exp(-d * d * 1.55)) * (1. - smoothstep(.8, 1., d)), 1.);\n#include <colorspace_fragment>\n}',
   }), [power])
   useEffect(() => () => { band.dispose(); points.dispose() }, [band, points])
   useFrame((_, dt) => {
-    points.uniforms.uRatio.value = gl.getPixelRatio()
+    const gain = points.uniforms.uPower
+    gain.value += ((cruising ? 1.78 : 1) * power - gain.value) * Math.min(1, dt * 2.6)
+    points.uniforms.uRatio.value = gl.getPixelRatio() * (1 + .34 * (gain.value / power - 1))
     const map = pictures.get('milky-way-2k.webp')
     if (map) { band.uniforms.uMap.value = map; band.uniforms.uReady.value = Math.min(1, band.uniforms.uReady.value + dt) }
   })

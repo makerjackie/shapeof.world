@@ -1,379 +1,259 @@
-import { useEffect, useMemo, useRef, type ComponentRef, type MutableRefObject } from 'react'
+import { useEffect, useMemo, useRef, type ComponentRef, type RefObject } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
-import { Html, OrbitControls } from '@react-three/drei'
-import * as THREE from 'three'
-import { useExperienceI18n } from '~/i18n/experience'
-import { BODIES, ORBITS, PLANET_IDS, type BodyId } from '../bodies'
+import { OrbitControls } from '@react-three/drei'
+import * as T from 'three'
+import { film } from '~/components/experiences/world-kit/film'
+import { isWorldPaused } from '~/lib/world-playback'
+import { BODIES, PLANET_IDS, type BodyId } from '../bodies'
+import { elementsAt } from '../elements'
+import { useFrameRoom, type Frame } from '../frame'
 import { Globe } from '../globe'
+import { J2000 } from '../model'
 import { orbitPathPoints } from '../orbital-model'
+import { ribbon } from '../ribbon'
 import { kmToUnits, UNITS_PER_AU } from '../scale-model'
 import { Sky } from '../Sky'
 import { Pictures } from '../textures'
 import { bodyPosition, bodyTrack, covers, craftPosition, sampleTrack, worldPosition, DAY, type Ephemeris } from './ephemeris'
+import { encounterNormal, isLocal, orbitPose, perspective, restorePose, shot, type CameraMode, type OrbitPose, type Sample } from './framing'
 import { sampleJourney, type Journey } from './journey'
-export type CameraMode = 'cinema' | 'observer' | 'ship' | 'free'
+import { probeGeometry, probeMaterial } from './probe'
+import { buildTrail } from './trail'
+
+export type { CameraMode } from './framing'
 const KM = kmToUnits(1)
 const isBody = (id: string): id is BodyId => Object.hasOwn(BODIES, id)
-const ORBIT_TINT = new THREE.Color('#cfe0f5')
+const origin = new T.Vector3()
 
-/** Original schematic geometry in metres; dish diameter 3.7 m, boom ~13 m. */
-function Spacecraft({ inspection = false }: { inspection?: boolean }) {
-	const dish = useMemo(
-		() =>
-			new THREE.LatheGeometry(
-				Array.from({ length: 25 }, (_, i) => {
-					const r = (1.85 * i) / 24
-					return new THREE.Vector2(r, (r * r) / 6)
-				}),
-				48,
-			),
-		[],
-	)
-	useEffect(() => () => dish.dispose(), [dish])
-	return (
-		<group scale={inspection ? 1 : KM / 1000} rotation={[0.5, 0, 0.3]}>
-			<mesh geometry={dish}>
-				<meshStandardMaterial color="#e2dacc" roughness={0.48} metalness={0.3} side={THREE.DoubleSide} />
-			</mesh>
-			<mesh position={[0, -0.5, 0]}>
-				<cylinderGeometry args={[0.9, 0.9, 0.7, 10]} />
-				<meshStandardMaterial color="#b89b4e" metalness={0.65} roughness={0.4} />
-			</mesh>
-			<mesh position={[0, 0.9, 0]}>
-				<cylinderGeometry args={[0.04, 0.04, 1.8, 8]} />
-				<meshStandardMaterial color="#bec5ca" />
-			</mesh>
-			<mesh position={[5, -0.6, 0]} rotation={[0, 0, Math.PI / 2]}>
-				<cylinderGeometry args={[0.025, 0.025, 10, 6]} />
-				<meshStandardMaterial color="#b7bdc4" />
-			</mesh>
-			<mesh position={[-2.4, -0.8, 0]} rotation={[0, 0, Math.PI / 2]}>
-				<cylinderGeometry args={[0.035, 0.035, 4, 6]} />
-				<meshStandardMaterial color="#c1c5c8" />
-			</mesh>
-			{[0, 1, 2].map((i) => (
-				<mesh key={i} position={[-3.3 - i * 0.5, -0.8, 0]} rotation={[0, 0, Math.PI / 2]}>
-					<cylinderGeometry args={[0.23, 0.23, 0.44, 12]} />
-					<meshStandardMaterial color="#42464d" metalness={0.7} roughness={0.7} />
-				</mesh>
-			))}
-			<mesh position={[0, -0.85, 0.7]} rotation={[Math.PI / 2, 0, 0]}>
-				<cylinderGeometry args={[0.16, 0.16, 0.025, 32]} />
-				<meshStandardMaterial color="#c5a24a" metalness={0.8} roughness={0.25} />
-			</mesh>
-		</group>
-	)
+/** In the local inspection frame a metre is one unit. Flight views rely on a clearly identified marker. */
+function Probe() {
+  const geometry = useMemo(probeGeometry, []), material = useMemo(probeMaterial, [])
+  useEffect(() => () => { geometry.dispose(); material.dispose() }, [geometry, material])
+  return <mesh geometry={geometry} material={material} />
 }
 
-/** A planet or moon at its archived place, wearing the same pictures as in the tour. */
-function Body({ id, data, time, pictures, still }: { id: BodyId; data: Ephemeris; time: MutableRefObject<number>; pictures: Pictures; still: boolean }) {
-	const globe = useMemo(() => {
-		const value = new Globe(id)
-		value.group.scale.setScalar(BODIES[id].km * KM)
-		value.group.rotation.z = -THREE.MathUtils.degToRad(BODIES[id].tilt)
-		return value
-	}, [id])
-	const { size } = useThree()
-	const spare = useMemo(() => ({ light: new THREE.Vector3(), at: new THREE.Vector3() }), [])
-	useEffect(() => () => globe.dispose(), [globe])
-	useFrame(({ camera, clock }, delta) => {
-		if (id !== 'sun') {
-			const t = Math.min(time.current, data.end)
-			const track = bodyTrack(data, id, t)
-			globe.group.visible = !!track && covers(track, t)
-			if (!globe.group.visible) return
-			globe.group.position.set(...worldPosition(sampleTrack(track!, t)))
-		}
-		globe.group.updateWorldMatrix(true, false)
-		spare.at.setFromMatrixPosition(globe.group.matrixWorld)
-		const pixels = ((BODIES[id].km * KM) / spare.at.distanceTo(camera.position)) * size.height
-		globe.group.visible = id === 'sun' || pixels > 0.2
-		if (!globe.group.visible) return
-		globe.near = pixels > 90
-		globe.pixels = pixels
-		spare.light.copy(globe.group.position).normalize().negate()
-		globe.update(camera as THREE.PerspectiveCamera, pictures, spare.light, still ? 0 : (clock.elapsedTime * 0.12) / BODIES[id].hours, Math.min(delta, 0.05), clock.elapsedTime)
-	}, -0.5)
-	return <primitive object={globe.group} />
-}
-
-function OrbitLine({ id }: { id: (typeof PLANET_IDS)[number] }) {
-	const line = useMemo(() => {
-		const points = orbitPathPoints(ORBITS[id], 420).map((v) => v * UNITS_PER_AU)
-		const geometry = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(points, 3))
-		return new THREE.LineLoop(geometry, new THREE.LineBasicMaterial({ color: new THREE.Color(BODIES[id].tone).lerp(ORBIT_TINT, 0.35), transparent: true, opacity: 0.42 }))
-	}, [id])
-	useEffect(
-		() => () => {
-			line.geometry.dispose()
-			line.material.dispose()
-		},
-		[line],
-	)
-	return <primitive object={line} />
-}
-
-function Trail({
-	data,
-	journey,
-	elapsed,
-	origin,
-}: {
-	data: Ephemeris
-	journey: Journey
-	elapsed: MutableRefObject<number>
-	origin: MutableRefObject<THREE.Vector3>
+type Clock = RefObject<Sample>
+function Body({ id, data, sample, pictures, still }: {
+  id: BodyId; data: Ephemeris; sample: Clock; pictures: Pictures; still: boolean
 }) {
-	const geometry = useMemo(() => {
-		const value = new THREE.BufferGeometry()
-		value.setAttribute('position', new THREE.BufferAttribute(new Float32Array(600 * 3), 3))
-		return value
-	}, [])
-	const material = useMemo(
-		() =>
-			new THREE.LineBasicMaterial({
-				color: data.mission === 1 ? '#edc98a' : '#9cc9e7',
-				transparent: true,
-				opacity: 0.64,
-				depthTest: false,
-			}),
-		[data.mission],
-	)
-	const line = useMemo(() => new THREE.Line(geometry, material), [geometry, material])
-	const positions = geometry.attributes.position.array as Float32Array
-	const last = useRef('')
-	useEffect(
-		() => () => {
-			geometry.dispose()
-			material.dispose()
-		},
-		[geometry, material],
-	)
-	useFrame(() => {
-		const key = `${elapsed.current}:${origin.current.x}:${origin.current.y}:${origin.current.z}`
-		if (last.current === key) return
-		last.current = key
-		const s = sampleJourney(journey, elapsed.current)
-		const local = !['overview', 'future'].includes(s.chapter.target)
-		const from = local ? s.chapter.from : data.start
-		const to = Math.max(from + 1, s.time)
-		for (let i = 0; i < 600; i++) {
-			const t = from + ((to - from) * i) / 599
-			const p = new THREE.Vector3(...worldPosition(craftPosition(data, t)))
-			if (local) {
-				// Encounter arc is explicitly planet-relative, not a frozen heliocentric path.
-				const track = bodyTrack(data, s.chapter.target, t)
-				if (track && covers(track, t)) p.sub(new THREE.Vector3(...worldPosition(sampleTrack(track, t))))
-				p.add(new THREE.Vector3(...worldPosition(bodyPosition(data, s.chapter.target, s.time)))).sub(origin.current)
-			} else p.sub(origin.current)
-			p.toArray(positions, i * 3)
-		}
-		geometry.attributes.position.needsUpdate = true
-		geometry.setDrawRange(0, 600)
-		line.frustumCulled = false
-	})
-	return <primitive object={line} />
+  const globe = useMemo(() => {
+    const obj = new Globe(id)
+    obj.group.scale.setScalar(BODIES[id].km * KM)
+    obj.group.rotation.z = -T.MathUtils.degToRad(BODIES[id].tilt)
+    return obj
+  }, [id])
+  const spare = useMemo(() => ({ light: new T.Vector3(), at: new T.Vector3(), tilt: new T.Quaternion() }), [])
+  const seconds = useRef(0)
+  useEffect(() => () => globe.dispose(), [globe])
+  useFrame(({ camera, size, gl }, dt) => {
+    const { time, chapter, progress } = sample.current
+    if (id !== 'sun') {
+      const t = Math.min(time, data.end), track = bodyTrack(data, id, t)
+      if (!track || !covers(track, t)) { globe.group.visible = false; return }
+      globe.group.position.set(...worldPosition(sampleTrack(track, t)))
+    }
+    globe.group.updateWorldMatrix(true, false)
+    spare.at.setFromMatrixPosition(globe.group.matrixWorld)
+    const c = camera as T.PerspectiveCamera
+    const pixels = BODIES[id].km * KM / Math.max(1e-9, spare.at.distanceTo(camera.position)) * perspective(c.fov, size.height)
+    globe.group.visible = id === 'sun' || pixels > .21
+    if (!globe.group.visible) return
+    globe.near = pixels > 84; globe.pixels = pixels; globe.pixelRatio = gl.getPixelRatio()
+    globe.glarePower = isLocal(chapter) ? .51 : chapter.future ? .056 : .18
+    spare.light.copy(globe.group.position).normalize().negate()
+    // The ephemeris fixes positions, not surface longitude. Pose each map once
+    // relative to its sunward meridian, then rotate with journey progress.
+    const local = spare.at.copy(spare.light).applyQuaternion(spare.tilt.copy(globe.group.quaternion).invert())
+    const azimuth = Math.atan2(local.x, local.z) / (Math.PI * 2)
+    const face = (BODIES[id].face ?? 0) + azimuth + (progress - .5) * .098
+      + (id === 'neptune' ? -.16 : 0)
+    if (!still && !isWorldPaused() && !document.hidden) seconds.current += Math.min(dt, .075)
+    globe.update(c, pictures, spare.light, face, Math.min(dt, .075), seconds.current)
+  }, -.45)
+  return <primitive object={globe.group} />
 }
 
-/** The sky keeps its distance wherever the camera goes. */
-function Follow({ pictures }: { pictures: Pictures }) {
-	const group = useRef<THREE.Group>(null)
-	useFrame(({ camera }) => {
-		group.current?.position.copy(camera.position)
-		group.current?.scale.setScalar(Math.max((camera as THREE.PerspectiveCamera).near * 4, 1e-6))
-	}, -0.4)
-	return <Sky group={group} pictures={pictures} radius={1} />
+function OrbitLine({ id, sample }: { id: (typeof PLANET_IDS)[number]; sample: Clock }) {
+  const line = useMemo(() => ribbon(320, new T.Color(BODIES[id].tone).lerp(new T.Color('#d3e8ff'), .48), 'orbit'), [id])
+  const year = useRef(NaN)
+  useEffect(() => () => line.dispose(), [line])
+  useFrame(({ size }) => {
+    const days = (sample.current.time - J2000 / 1000) / DAY
+    const next = Math.round(days / 365.25)
+    if (year.current !== next) {
+      year.current = next
+      const points = orbitPathPoints(elementsAt(id, days), 320)
+      for (let i = 0; i < points.length; i++) line.source[i] = points[i] * UNITS_PER_AU
+      line.commit()
+    }
+    line.set(size.width, size.height, .355)
+  })
+  return <primitive object={line.mesh} />
 }
 
-export function VoyagerScene({
-	data,
-	journey,
-	elapsed,
-	cameraMode,
-	reducedMotion,
-	onFree,
-}: {
-	data: Ephemeris
-	journey: Journey
-	elapsed: MutableRefObject<number>
-	cameraMode: CameraMode
-	reducedMotion: boolean
-	onFree: () => void
-}) {
-	const tx = useExperienceI18n()
-	const { camera, size, gl } = useThree()
-  const immersive = useRef(false)
-  useEffect(() => {
-    const shell = gl.domElement.closest('[data-overlays-hidden]')
-    const update = () => { immersive.current = shell?.getAttribute('data-overlays-hidden') === 'true' }
-    update()
-    const observer = new MutationObserver(update)
-    if (shell) observer.observe(shell, { attributes: true, attributeFilter: ['data-overlays-hidden'] })
-    return () => observer.disconnect()
-  }, [gl])
-	const pictures = useMemo(() => new Pictures(gl), [gl])
-	useEffect(() => () => pictures.dispose(), [pictures])
-	useFrame(() => pictures.step(), -4)
-	const orbit = useRef<ComponentRef<typeof OrbitControls>>(null)
-	const universe = useRef<THREE.Group>(null),
-		craft = useRef<THREE.Group>(null),
-		marker = useRef<THREE.Group>(null)
-	const time = useRef(data.start),
-		days = useRef(0),
-		origin = useRef(new THREE.Vector3())
-	const state = useRef(sampleJourney(journey, elapsed.current))
-	const first = useRef(true),
-		originChapter = useRef('')
-	const localBodies = useMemo(
-		() =>
-			Array.from(new Set(data.encounters.flatMap((e) => [e.id, ...Object.keys(e.moons)]))).filter(isBody).filter((id) => BODIES[id].parent),
-		[data],
-	)
-	useFrame(() => {
-		const s = sampleJourney(journey, elapsed.current)
-		state.current = s
-		time.current = s.time
-		days.current = (Math.min(s.time, data.end) - 946728000) / DAY
-		const close = !['overview', 'future'].includes(s.chapter.target)
-		const globalCamera = camera.position.clone().add(origin.current)
-		if (cameraMode === 'ship') origin.current.set(...worldPosition(craftPosition(data, s.time)))
-		else if (close) origin.current.set(...worldPosition(bodyPosition(data, s.chapter.target, s.time)))
-		else origin.current.set(0, 0, 0)
-		if (originChapter.current !== s.chapter.id + cameraMode) {
-			camera.position.copy(globalCamera).sub(origin.current)
-			originChapter.current = s.chapter.id + cameraMode
-		}
-		universe.current?.position.copy(origin.current).negate()
-		const ship = new THREE.Vector3(...worldPosition(craftPosition(data, s.time)))
-		craft.current?.position.copy(ship)
-		marker.current?.position.copy(ship)
-		if (universe.current) universe.current.visible = cameraMode !== 'ship'
-	}, -3)
-	useFrame((_, delta) => {
-		const s = state.current,
-			close = !['overview', 'future'].includes(s.chapter.target)
-		const ship = new THREE.Vector3(...worldPosition(craftPosition(data, s.time))).sub(origin.current)
-		const c = camera as THREE.PerspectiveCamera
-		c.fov = cameraMode === 'observer' ? 60 : 46
-		c.near = cameraMode === 'ship' ? 0.01 : 1e-10
-		c.far = Math.max(60000, ship.length() * 8)
-		if (size.width <= 720 && !immersive.current && cameraMode === 'cinema' && close) c.setViewOffset(size.width, size.height, 0, size.height * .06, size.width, size.height)
-    else c.clearViewOffset()
-    c.updateProjectionMatrix()
-		if (craft.current) craft.current.visible = cameraMode !== 'observer'
-		if (cameraMode === 'ship') {
-			const direction = new THREE.Vector3(-0.6, 0.5, 1).normalize()
-			camera.position.copy(direction).multiplyScalar(18 / Math.min(1, size.width / size.height))
-			camera.lookAt(0, 0, 0)
-			orbit.current?.target.set(0, 0, 0)
-			first.current = true
-		} else if (cameraMode === 'observer') {
-			camera.position.copy(ship)
-			const target = close ? new THREE.Vector3() : new THREE.Vector3().sub(origin.current)
-			camera.lookAt(target)
-			if (orbit.current) orbit.current.target.copy(target)
-		} else if (cameraMode === 'cinema') {
-			const body = isBody(s.chapter.target) ? s.chapter.target : 'earth'
-			const r = BODIES[body].km * KM
-			const extent = close ? (r * (body === 'saturn' ? 7 : 4.3) * (size.width <= 720 && !immersive.current ? 1.15 : 1)) / Math.min(1, size.width / size.height) : Math.max(35, ship.length() * 1.8) / Math.min(1, size.width / size.height)
-			const sunward = origin.current.clone().negate().normalize()
-			const direction = close
-				? new THREE.Vector3(sunward.x * 0.8 - sunward.z * 0.55, 0.38, sunward.z * 0.8 + sunward.x * 0.55).normalize()
-				: new THREE.Vector3(0.15, 0.85, 1).normalize()
-			// Slow orbit makes the illuminated limb legible; no motion with reduced-motion.
-			if (!reducedMotion) direction.applyAxisAngle(new THREE.Vector3(0, 1, 0), (s.progress - 0.5) * 0.22)
-			const target = close ? new THREE.Vector3() : ship.clone().multiplyScalar(0.4)
-			const desired = target.clone().addScaledVector(direction, extent)
-			if (first.current || reducedMotion) {
-				camera.position.copy(desired)
-				first.current = false
-			} else {
-				const current = camera.position.clone().sub(target),
-					length = Math.max(current.length(), 1e-10)
-				const mix = 1 - Math.exp(-Math.min(delta, 0.05) * 4)
-				camera.position.copy(target).add(
-					current
-						.normalize()
-						.lerp(direction, mix)
-						.normalize()
-						.multiplyScalar(Math.exp(THREE.MathUtils.lerp(Math.log(length), Math.log(extent), mix))),
-				)
-			}
-			camera.lookAt(target)
-			orbit.current?.target.copy(target)
-		} else orbit.current?.update()
-		if (craft.current)
-			craft.current.lookAt(new THREE.Vector3(...worldPosition(bodyPosition(data, 'earth', Math.min(s.time, data.end)))).sub(origin.current))
-	}, -1)
-	const initial = sampleJourney(journey, elapsed.current)
-	const future = initial.chapter.future
-	const overview = ['overview', 'future'].includes(initial.chapter.target)
-	return (
-		<>
-			<color attach="background" args={['#02050a']} />
-			<ambientLight intensity={0.35} color="#b8c5d9" />
-			<Follow pictures={pictures} />
-			<group ref={universe}>
-				<Body id="sun" data={data} time={time} pictures={pictures} still={reducedMotion} />
-				{overview && (
-					<Html center zIndexRange={[1, 0]}>
-						<span className="vg-ship-marker" data-sun="true">
-							<i />
-							{tx('太阳')}
-						</span>
-					</Html>
-				)}
-				{!future && PLANET_IDS.map((id) => <Body key={id} id={id} data={data} time={time} pictures={pictures} still={reducedMotion} />)}
-				{overview && !future && PLANET_IDS.map((id) => <OrbitLine key={id} id={id} />)}
-				{!future && localBodies.map((id) => <Body key={id} id={id} data={data} time={time} pictures={pictures} still={reducedMotion} />)}
-				<group ref={craft}>
-					<Spacecraft />
-				</group>
-				{cameraMode !== 'observer' && cameraMode !== 'ship' && (
-					<group ref={marker}>
-						<Html center zIndexRange={[1, 0]}>
-							<span className="vg-ship-marker">
-								<i />
-								{tx(data.mission === 1 ? '旅行者 1 号' : '旅行者 2 号')}
-							</span>
-						</Html>
-					</group>
-				)}
-				{['interstellar', 'present'].includes(initial.chapter.id) && (
-					<mesh rotation={[Math.PI / 2, 0, 0]}>
-						<ringGeometry args={[119.8 * UNITS_PER_AU, 120.2 * UNITS_PER_AU, 256]} />
-						<meshBasicMaterial color="#849ca9" opacity={0.35} transparent side={THREE.DoubleSide} />
-					</mesh>
-				)}
-				{future && (
-					<group rotation={[Math.PI / 2, 0, 0]}>
-						{[2000, 100000].map((au) => (
-							<mesh key={au}>
-								<ringGeometry args={[au * UNITS_PER_AU * 0.999, au * UNITS_PER_AU * 1.001, 256]} />
-								<meshBasicMaterial color="#697589" opacity={0.35} transparent side={THREE.DoubleSide} />
-							</mesh>
-						))}
-					</group>
-				)}
-			</group>
-			{cameraMode === 'ship' ? (
-				<>
-					<Spacecraft inspection />
-					<directionalLight position={[4, 6, 8]} intensity={3} />
-				</>
-			) : (
-				<Trail data={data} journey={journey} elapsed={elapsed} origin={origin} />
-			)}
-			<OrbitControls
-				ref={orbit}
-				makeDefault
-				enabled={cameraMode !== 'observer' && cameraMode !== 'ship'}
-				enablePan={false}
-				enableDamping={!reducedMotion}
-				minDistance={1e-9}
-				maxDistance={1e8}
-				onStart={onFree}
-			/>
-		</>
-	)
+function Trail({ data, sample, chapter, ship }: { data: Ephemeris; sample: Clock; chapter: Sample['chapter']; ship: T.Vector3 }) {
+  const trail = useMemo(() => buildTrail(data, chapter), [data, chapter])
+  useEffect(() => () => trail.dispose(), [trail])
+  useFrame(() => {
+    const s = sample.current
+    trail.line.visible = chapter === s.chapter
+    if (trail.line.visible) trail.update(s.time, ship)
+  })
+  return <primitive object={trail.line} />
+}
+
+/** A projected pin remains readable on short screens and never covers the controls. */
+export type Markers = { sun: HTMLDivElement | null; ship: HTMLDivElement | null }
+const projected = new T.Vector3()
+type Pin = { x: number; y: number; tx: number; ty: number; half: number }
+function mark(node: HTMLDivElement | null, p: T.Vector3, camera: T.Camera, room: Frame, width: number, height: number, show: boolean, other?: Pin) {
+  if (!node) return
+  node.style.visibility = 'hidden'
+  if (!show || room.clean) return
+  projected.copy(p).applyMatrix4(camera.matrixWorldInverse)
+  if (projected.z > 0) return
+  projected.applyMatrix4(camera.projectionMatrix)
+  const x = (1 + projected.x) * width / 2, y = (1 - projected.y) * height / 2
+  const cx = room.x * width, cy = room.y * height
+  if (Math.abs(x - cx) > room.w * .5 || Math.abs(y - cy) > room.h * .5) return
+  const half = node.hasAttribute('data-sun') ? 18 : 42
+  const right = x > cx, bottom = y > cy
+  // Place names outside the flight path first. Narrow screens sometimes
+  // need the two names on opposite sides of the dots, or only a marker.
+  const horizontal = right ? [0, 1] : [1, 0], vertical = bottom ? [2, 3] : [3, 2]
+  const directions = room.w < 395 ? [...vertical, ...horizontal] : [...horizontal, ...vertical]
+  const pin = { x, y, tx: x, ty: y, half }
+  let direction = -1
+  for (const i of directions) {
+    const tx = x + (i === 0 ? 1 : i === 1 ? -1 : 0) * (half + 11)
+    const ty = y + (i === 2 ? 20 : i === 3 ? -20 : 0)
+    if (Math.abs(tx - cx) + half > room.w * .5 || Math.abs(ty - cy) + 10 > room.h * .5) continue
+    if (other && (Math.abs(tx - other.tx) < half + other.half && Math.abs(ty - other.ty) < 23
+      || Math.abs(tx - other.x) < half + 7 && Math.abs(ty - other.y) < 18)) continue
+    pin.tx = tx; pin.ty = ty; direction = i
+    break
+  }
+  node.style.visibility = 'visible'
+  node.style.transform = 'translate3d(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px,0)'
+  node.toggleAttribute('data-left', direction === 1)
+  node.toggleAttribute('data-above', direction === 3)
+  node.toggleAttribute('data-below', direction === 2)
+  node.toggleAttribute('data-short', direction < 0)
+  return pin
+}
+
+type Props = {
+  data: Ephemeris; journey: Journey; elapsed: RefObject<number>; cameraMode: CameraMode; reducedMotion: boolean
+  detail: number; pose?: OrbitPose; markers: RefObject<Markers>
+  onFree: () => void; onPose: (pose: OrbitPose) => void
+}
+export function VoyagerScene({ data, journey, elapsed, cameraMode, reducedMotion, detail, pose, markers, onFree, onPose }: Props) {
+  const { camera: anyCamera, size, gl } = useThree(), camera = anyCamera as T.PerspectiveCamera
+  const sample = useRef(sampleJourney(journey, elapsed.current))
+  const { chapter } = sampleJourney(journey, elapsed.current), overview = !isLocal(chapter), future = !!chapter.future
+  const inspect = cameraMode === 'ship', observer = cameraMode === 'observer'
+  const room = useFrameRoom(gl.domElement, size.width, size.height, chapter.id + cameraMode + detail)
+  const orbit = useRef<ComponentRef<typeof OrbitControls>>(null), sky = useRef<T.Group>(null), universe = useRef<T.Group>(null)
+  const pictures = useMemo(() => new Pictures(gl), [gl])
+  useEffect(() => () => pictures.dispose(), [pictures])
+  const moons = useMemo(() => Array.from(new Set(data.encounters.flatMap(e => [e.id, ...Object.keys(e.moons)])))
+    .filter(isBody).filter(id => BODIES[id].parent), [data])
+  const normal = useMemo(() => encounterNormal(data, chapter), [data, chapter])
+  const rig = useMemo(() => ({
+    shot: shot(), origin: new T.Vector3(), ship: new T.Vector3(), target: new T.Vector3(), vector: new T.Vector3(),
+    offset: new T.Vector2(), previous: '', first: true, manual: false, last: 0, saved: '',
+  }), [])
+  useFrame((_, delta) => {
+    const s = sampleJourney(journey, elapsed.current)
+    sample.current = s
+    pictures.step()
+    const close = isLocal(s.chapter), frame = room.current
+    if (close) rig.origin.set(...worldPosition(bodyPosition(data, s.chapter.target, s.time)))
+    else rig.origin.set(0, 0, 0)
+    universe.current?.position.copy(rig.origin).negate()
+    rig.ship.set(...worldPosition(craftPosition(data, s.time))).sub(rig.origin)
+    const home = rig.shot.read(s, rig.origin, rig.ship, normal, cameraMode, detail, frame, size.height)
+    const key = inspect ? 'ship-' + detail : s.chapter.id + cameraMode
+    const reset = rig.first || key !== rig.previous
+    const smooth = reducedMotion || rig.first ? 1 : 1 - Math.exp(-Math.min(delta, .07) * 6.3)
+    const controls = orbit.current
+    camera.fov = home.fov; camera.near = inspect ? .022 : 1e-10
+    camera.far = inspect ? 1200 : Math.max(60000, rig.ship.length() * 12)
+    if (reset) {
+      const otherFrame = rig.previous.startsWith('ship-') !== inspect
+      rig.manual = cameraMode === 'free' || (rig.first && inspect && !!pose)
+      if (rig.first && pose && rig.manual) {
+        rig.target.copy(home.target)
+        restorePose(camera.position, pose, home.distance).add(home.target)
+        controls?.target.copy(rig.target)
+      } else if (otherFrame || rig.first || cameraMode !== 'free' && !inspect) {
+        rig.target.copy(home.target)
+        camera.position.copy(home.target).addScaledVector(home.direction, home.distance)
+      }
+      rig.previous = key; rig.first = false
+    }
+    if (controls) {
+      controls.minDistance = inspect ? .37 : Math.max(1e-8, home.radius * 1.11 + home.target.length())
+      controls.maxDistance = inspect ? 165 : Math.max(1, home.distance * 60)
+    }
+    if (rig.manual && controls) {
+      // OrbitControls has already applied pointer input in its own earlier frame.
+      rig.target.copy(controls.target)
+      rig.last += delta
+      if (rig.last > .115) {
+        rig.last = 0
+        const next = orbitPose(camera, rig.target, home.distance)
+        const label = [next.pitch, next.yaw, next.zoom].map(n => n.toFixed(4)).join('/')
+        if (rig.saved !== label) { rig.saved = label; onPose(next) }
+      }
+    } else {
+      const dir = rig.vector.copy(camera.position).sub(rig.target)
+      const from = Math.max(1e-11, dir.length())
+      const k = observer ? 1 : smooth
+      const to = Math.exp(T.MathUtils.lerp(Math.log(from), Math.log(Math.max(1e-11, home.distance)), k))
+      rig.target.lerp(home.target, k)
+      dir.normalize().lerp(home.direction, k).normalize()
+      camera.position.copy(rig.target).addScaledVector(dir, to)
+      if (observer) camera.position.copy(rig.ship)
+      camera.lookAt(rig.target)
+      controls?.target.copy(rig.target)
+    }
+    const { width: w, height: h } = size
+    rig.offset.x += ((.5 - frame.x) * w - rig.offset.x) * smooth
+    rig.offset.y += ((.5 - frame.y) * h - rig.offset.y) * smooth
+    camera.setViewOffset(w, h, rig.offset.x, rig.offset.y, w, h)
+    camera.updateMatrixWorld()
+    sky.current?.position.copy(camera.position)
+    sky.current?.scale.setScalar(inspect ? 10 : Math.max(1e-6, camera.near * 4))
+    const points = markers.current
+    const sun = mark(points.sun, origin, camera, frame, w, h, !close && !inspect)
+    // Occlude the marker correctly if a globe lies between camera and spacecraft.
+    const ray = rig.vector.copy(rig.ship).sub(camera.position)
+    const t = T.MathUtils.clamp(-camera.position.dot(ray) / Math.max(1e-25, ray.lengthSq()), 0, 1)
+    const clear = !close || ray.multiplyScalar(t).add(camera.position).length() > home.radius
+    mark(points.ship, rig.ship, camera, frame, w, h, !inspect && !observer && clear, sun)
+    film({ voyager: s, camera, rig, home, frame, cameraMode, detail, view: { mode: 'voyager' } })
+  }, -.76)
+
+  return <>
+    <color attach="background" args={['#02050a']} />
+    <Sky group={sky} pictures={pictures} radius={1} />
+    {inspect ? <Probe /> : <>
+      <group ref={universe}>
+        <Body id="sun" data={data} sample={sample} pictures={pictures} still={reducedMotion} />
+        {!future && PLANET_IDS.map(id => <Body key={id} id={id} data={data} sample={sample} pictures={pictures} still={reducedMotion} />)}
+        {!future && moons.map(id => <Body key={id} id={id} data={data} sample={sample} pictures={pictures} still={reducedMotion} />)}
+        {overview && !future && !observer && PLANET_IDS.map(id => <OrbitLine key={id} id={id} sample={sample} />)}
+        {!observer && (future || ['interstellar', 'present'].includes(chapter.id)) &&
+          <group rotation={[Math.PI / 2, 0, 0]}>{(future ? [2000, 100000] : [120]).map(au =>
+            <mesh key={au}>
+              <ringGeometry args={[au * UNITS_PER_AU * .9982, au * UNITS_PER_AU * 1.0018, 320]} />
+              <meshBasicMaterial color="#afcbe3" opacity={.42} transparent depthWrite={false} side={T.DoubleSide} />
+            </mesh>)}</group>}
+      </group>
+      {!observer && <Trail data={data} sample={sample} chapter={chapter} ship={rig.ship} />}
+    </>}
+    <OrbitControls ref={orbit} makeDefault enabled={!observer} enablePan={false} enableDamping={!reducedMotion}
+      onStart={() => { rig.manual = true; onFree() }} />
+  </>
 }

@@ -42,27 +42,128 @@ NAS 5-26555.
 
 Voyager's tracks and photographs: [voyager/SOURCES.md](../../../../../public/assets/solar-system/voyager/SOURCES.md).
 
-## What is drawn, not photographed
+## How the appearance was reconstructed
 
-No spacecraft has a usable map of the whole globe of these, so the pattern is
-made from noise and only the overall look follows real pictures: the clouds of
-Venus, Uranus, Neptune, Titan, the Sun with its spots, and the rings of Uranus
-(radii from the [NASA ring fact sheet](https://nssdc.gsfc.nasa.gov/planetary/factsheet/uranringfact.html)).
-Neptune's colour follows Irwin et al. 2024. Shadows on Mars and the Moon are
-2.2 times too steep so that relief can be seen from afar. The air above each
-edge is thicker than in reality. Clouds on the Earth are an old composite, not
-today's weather.
+The clouds of Venus, the ice giants, Titan’s haze and solar granulation are
+shaded procedurally. The Venus surface under the clouds comes from the
+Magellan radar mosaic above. The [Uranian ring radii](https://nssdc.gsfc.nasa.gov/planetary/factsheet/uranringfact.html)
+follow the NASA ring table. The nine bands are widened to be legible.
+The ice giants use the pale colours described by Irwin et al. (2024).
+The 1989 storm on Neptune, narrow bright clouds, Saturn’s polar jet and
+short-scale cloud motion are illustrations. They do not predict the weather.
+Relief on the Moon and Mars is amplified by 2.2. Air above the limb is
+thicker than in reality. Earth’s daylight, cloud and night maps have different
+observation dates. Unmapped areas such as northern Triton remain plain.
+
+The orange hydrocarbon haze on Titan uses [Cassini natural colour](https://science.nasa.gov/resource/cassinis-view-of-titan-natural-color-composite/)
+as a reference. Move to the night side to see the [detached upper haze](https://science.nasa.gov/photojournal/ring-of-twilight/)
+in simulated forward-scattered light. Haze heights, colour and contrast
+are illustrative. The source for the backlit structure is a blue-filter view.
+
+The south polar spray of Enceladus uses four bands of procedural vents
+following the pattern of the [tiger stripes](https://science.nasa.gov/photojournal/tiger-stripes-on-enceladus-fracture-zones-and-plumes-sources/).
+The light scattering and falling density were guided by [backlit Cassini views](https://science.nasa.gov/resource/spray-above-enceladus-iii/).
+Vent locations, particle speeds and brightness are schematic. Saturn’s
+rings receive an analytic shadow from its oblate globe. Ring opacity in
+turn darkens the clouds. The two Cassini profiles show different faces of
+the same rings.
 
 ## Sizes, distances and orbits
 
-- Equatorial radii, flattening, tilt and rotation: [JPL planetary physical parameters](https://ssd.jpl.nasa.gov/planets/phys_par.html), [satellite parameters](https://ssd.jpl.nasa.gov/sats/phys_par/), [NASA fact sheets](https://nssdc.gsfc.nasa.gov/planetary/factsheet/).
-- Orbits: [JPL approximate positions of the planets](https://ssd.jpl.nasa.gov/planets/approx_pos.html), fixed elements for the year 2000. Good for the average distances counted here, not for pointing a telescope. Towards the end of the 500 years counted from Neptune they are a simplification.
-- Portrait: real sizes, made-up places. Moons beside a planet are real in size and far too close.
-- Planets between Earth and Moon: mean distance 384,400 km, diameters at the equator, Saturn's axis along the row. They do not fit when the Moon is at its nearest.
-- In fast-forward, planets and the Sun are drawn far too large; their paths are to scale.
+- [JPL planetary physical parameters](https://ssd.jpl.nasa.gov/planets/phys_par.html),
+  [satellite parameters](https://ssd.jpl.nasa.gov/sats/phys_par/) and the
+  [NASA fact sheets](https://nssdc.gsfc.nasa.gov/planetary/factsheet/) provide
+  radii, flattening, tilt and rotation. The opening compares diameters at a
+  common depth with posed locations. Surface longitudes and spin axes in
+  the tour are composed for visibility. The Sun’s reference radius is
+  695,700 km. The Moon’s is 1,737.4 km.
+- The distance experiment freezes the eight planets at the chosen day’s
+  00:00 UTC. It preserves the directions of the portrait while restoring the
+  actual lengths from Earth at the slider’s endpoint. Lunar range is fixed
+  at its mean. Flight instead uses full heliocentric vectors and a posed
+  lunar phase. The throttle maps screen time to model time, starting at the
+  vacuum speed of light (299,792.458 km/s). The upper end is 10,000 times
+  faster on screen. The camera steers around obstacles and brakes several
+  radii from a locked destination. Distances and one-way light times are to
+  the body’s centre. No acceleration limits, bending of light, signal
+  propagation corrections or relativistic optics are modelled.
+- For the Earth–Moon row, use [representative perigee and apogee](https://science.nasa.gov/moon/supermoons/)
+  of 363,300 and 405,500 km. At the mean 384,400 km, subtract the equatorial
+  Earth radius and mean lunar radius to get 376,284.5 km of free space.
+  Measure Saturn across its poles (flattening 0.09796) and the other six
+  planets across their equators. The sum of 376,135.3 km leaves about
+  149.2 km. Changing the radii, orientation or lunar distance can change
+  the answer. Rings, atmosphere and gravity are ignored. The Moon is offset
+  sideways when there is a shortfall, preserving its centre distance.
+- The four moon systems follow [JPL mean elements](https://ssd.jpl.nasa.gov/sats/elem/)
+  and the [Galilean satellite periods](https://nssdc.gsfc.nasa.gov/planetary/factsheet/joviansatfact.html).
+  Circular orbits use mean distances, sidereal periods, approximate
+  inclinations and staged phases. The Earth–Moon plane uses the ecliptic
+  reference. Other planes approximate the host equator. The experiment
+  omits precession and tidal evolution. Triton’s 157.3° inclination puts
+  it in retrograde motion. The initial Laplace angle is 180° for the
+  [near 4:2:1 resonance](https://science.nasa.gov/jupiter/jupiter-moons/ganymede/facts/).
+  Satellite radius multipliers on the orbit views are 1 for the Moon, 8
+  for the Galilean moons, 28 for Enceladus, 5 for Titan and 2 for Triton.
+  The real-time light pulse runs along the current Earth–Moon baseline
+  independently of the compressed orbit clock. In the Jupiter close-up
+  Io’s shadow is projected using its real radius and orbit at 400× speed.
+  Satellite centre crossings approximate eclipses. The shading omits
+  penumbra, refraction and the Sun’s angular extent.
+
+## Which planet is nearest
+
+Positions use the mean ecliptic and equinox of J2000 and Julian centuries
+from 2000-01-01 12:00. [JPL’s time-dependent elements](https://ssd.jpl.nasa.gov/planets/approx_pos.html)
+use Table 1 for a run contained within 1800–2050. Other runs use Tables
+2a and 2b, including the periodic outer-planet corrections, for the entire
+run. Civil time approximates TDB. Earth stands for the Earth–Moon
+barycentre. One astronomical unit is 149,597,870.7 km. The experiment is
+intended for comparing geometric distances, not telescope pointing.
+
+Earth and Mars sample once per day for approximately 8 and 15 Julian
+years. Jupiter samples every 5 days for 60 years, Neptune every 15 days
+for 500 years. Round the number of intervals to the nearest whole number
+and include both endpoints. Every sample compares the other seven planets,
+even where some orbits are outside the frame. Report the arithmetic mean,
+smallest sampled separation and fraction of samples for which each body
+was closest. The true minimum can lie between samples. The golden segment
+connects the instantaneous nearest pair. Marker sizes are exaggerated.
+The tests compare both element sets with an independent set of 200
+archived NAIF vectors across 1978–2026. This checks the formulas during
+the modern era and does not establish accuracy across five centuries.
+
+## Voyager
+
+See the [NASA spacecraft description](https://science.nasa.gov/mission/voyager/spacecraft/),
+[science instruments](https://science.nasa.gov/mission/voyager/instruments/) and
+[NASA reference diagram](https://ntrs.nasa.gov/citations/19880001821).
+The code builds a 3.66 m dish, ten-sided bus, three finned power units,
+a scanning platform, a 13 m magnetometer boom and two 10 m whips. The
+inspection camera shows a model in metres under studio lighting. Small
+components and the Golden Record cover are schematic. No archive music
+or message is played.
+
+Spacecraft and planets follow the local NAIF archive through 2026-09-18
+UTC. The trajectory uses cubic Hermite interpolation with explicit
+source handoffs. Flyby trails are planet-relative at each instant.
+The observer camera uses the archived position, turning towards a limb
+on close passes. Its apparent diameter uses a reference sphere. Archive
+photos retain their own dates even as the mission clock advances. The
+interval after the archive extrapolates constant heliocentric velocity.
+The 120 AU and 2,000–100,000 AU rings indicate orders of magnitude.
+Signal times divide geometric separation by the speed of light. All
+sounds are synthesized locally, including planet-size cues, changes of
+nearest neighbour and the original procedural Voyager score.
+
+## First paint
+
+The first frame draws broad zonal bands and a coarse radial opacity profile
+while the Jupiter and Saturn strips are in flight. The preview fades into
+the maps listed above. Ring transparency is an artistic estimate.
 
 ## Facts
 
-- Mercury is the nearest planet on average, to the Earth and to every other planet: T. Stockman, G. Monroe, S. Cordner, [Venus is not Earth's closest neighbor](https://physicstoday.aip.org/opinion/venus-is-not-earths-closest-neighbor), *Physics Today*, 12 March 2019 (1.04 AU against 1.14 AU for Venus). The share of days shown on screen is counted here, not taken from the article.
+- In the circular-orbit, long-time model, Mercury has the smallest mean distance to Earth and each of the other planets. Finite intervals on eccentric orbits can give different answers. See T. Stockman, G. Monroe, S. Cordner, [Venus is not Earth's closest neighbor](https://physicstoday.aip.org/opinion/venus-is-not-earths-closest-neighbor), *Physics Today*, 12 March 2019 (1.04 AU against 1.14 AU for Venus). Shares are recomputed over the stated sampling interval.
 - Neptune's and Uranus's colours: P. Irwin et al., [Modelling the seasonal cycle of Uranus's colour and magnitude, and comparison with Neptune](https://doi.org/10.1093/mnras/stad3761), *MNRAS*, 2024.
 - NASA fact pages, checked 2026-12-23: [Sun](https://science.nasa.gov/sun/facts/) (99.8% of the mass), [Mercury](https://science.nasa.gov/mercury/facts/) (−180 °C), [Venus](https://science.nasa.gov/venus/venus-facts/) (hot enough to melt lead), [Mars](https://science.nasa.gov/mars/facts/) (rust, Olympus Mons), [Jupiter](https://science.nasa.gov/jupiter/jupiter-facts/), [Io](https://science.nasa.gov/jupiter/jupiter-moons/io/), [Europa](https://science.nasa.gov/jupiter/jupiter-moons/europa/europa-facts/) (twice the Earth's water), [Ganymede](https://science.nasa.gov/jupiter/jupiter-moons/ganymede/), [Callisto](https://science.nasa.gov/jupiter/jupiter-moons/callisto/), [Saturn](https://science.nasa.gov/saturn/facts/) (rings about 10 m thick), [Enceladus](https://science.nasa.gov/saturn/moons/enceladus/) (E ring), [Titan](https://science.nasa.gov/saturn/moons/titan/), [Uranus](https://science.nasa.gov/uranus/facts/) (21-year winter), [Triton](https://science.nasa.gov/neptune/neptune-moons/triton/) (captured, backwards), [Pluto](https://science.nasa.gov/dwarf-planets/pluto/facts/) (reclassified in 2006).
