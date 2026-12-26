@@ -1,5 +1,6 @@
 import { trackEvent } from '~/lib/analytics'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { cardShareUrl } from '~/lib/share-url'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Check, Copy, DownloadSimple, ShareNetwork, X } from '@phosphor-icons/react'
 
 import { useI18n } from '~/i18n'
@@ -91,26 +92,28 @@ function loadImage(src: string): Promise<HTMLImageElement> {
   })
 }
 
-/** A phone pointed at the saved picture opens the world; a picture on its own leads nowhere. */
-async function drawQr(context: CanvasRenderingContext2D, url: string, x: number, y: number, size: number) {
+/** Use integer pixels and a four-module quiet zone so a recompressed JPEG
+ * still scans. Longer links get more space rather than losing the scene. */
+async function cardCode(url: string) {
   const { encode } = await import('uqr')
-  const target = new URL(url)
-  target.searchParams.delete('utm_campaign')
-  target.searchParams.set('utm_content', 'qr')
-  // A long saved state would make the squares too small to scan.
-  if (target.href.length > 160) target.searchParams.delete('s')
-  const { data } = encode(target.href, { ecc: 'M', border: 0 })
-  const quiet = 14
-  const cell = (size - quiet * 2) / data.length
-  context.fillStyle = '#f4f0e8'
-  context.beginPath()
-  context.roundRect(x, y, size, size, 14)
-  context.fill()
-  context.fillStyle = '#07090d'
-  data.forEach((row, rowIndex) => row.forEach((dark, column) => {
-    // The extra half pixel closes the hairlines between neighbouring squares.
-    if (dark) context.fillRect(x + quiet + column * cell, y + quiet + rowIndex * cell, cell + 0.5, cell + 0.5)
-  }))
+  const { data } = encode(cardShareUrl(url), { ecc: 'M', border: 0 })
+  const count = data.length + 8
+  const cell = Math.max(3, Math.round(240 / count))
+  const size = count * cell
+  if (size > 360) return null
+  return {
+    size,
+    draw(context: CanvasRenderingContext2D, x: number, y: number) {
+      context.fillStyle = '#f4f0e8'
+      context.beginPath()
+      context.roundRect(x, y, size, size, 3 * cell)
+      context.fill()
+      context.fillStyle = '#07090d'
+      data.forEach((row, i) => row.forEach((dark, j) => {
+        if (dark) context.fillRect(x + (4 + j) * cell, y + (4 + i) * cell, cell, cell)
+      }))
+    },
+  }
 }
 
 /** Cover-fit a source into a box, cropping the overflow. */
@@ -157,18 +160,17 @@ function wrapText(
   return lines
 }
 
-export function MomentCard({
-  open,
-  worldId,
-  onClose,
-  capture,
-  url,
-  question,
-  summary,
-  posterUrl,
-  accent = '#e8c27a',
-  onShared,
-}: MomentCardProps) {
+export function MomentCard({ open, ...props }: MomentCardProps) {
+  // Each opening owns its preview, file and clipboard status. A previous
+  // result must never be downloadable while the next canvas is rendering.
+  return open ? <OpenMomentCard {...props} /> : null
+}
+
+function OpenMomentCard(props: Omit<MomentCardProps, 'open'>) {
+  // A moving scene can publish a new link every frame. Keep the QR code,
+  // copy action and image tied to the same opening of the dialog.
+  const [moment] = useState(props)
+  const { worldId, onClose, capture, url, question, summary, posterUrl, accent = '#e8c27a', onShared } = moment
   const { t } = useI18n()
   const [preview, setPreview] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -243,7 +245,9 @@ export function MomentCard({
       context.fillRect(0, imageHeight - 220, CARD_WIDTH, 220)
 
       const margin = 76
-      const qrSize = 196
+      const qr = await cardCode(url).catch(() => null)
+      if (generation !== generationRef.current) return
+      const qrSize = qr?.size ?? 0
       const textWidth = CARD_WIDTH - margin * 2 - qrSize - 40
       let cursor = imageHeight + 34
 
@@ -267,8 +271,7 @@ export function MomentCard({
       context.font = '500 32px system-ui, -apple-system, "PingFang SC", sans-serif'
       context.fillStyle = 'rgba(160, 176, 194, 0.92)'
       context.fillText(`${t('brand.name')}  ·  shapeof.world`, margin, CARD_HEIGHT - 68)
-      try { await drawQr(context, url, CARD_WIDTH - margin - qrSize, CARD_HEIGHT - 60 - qrSize, qrSize) }
-      catch { /* The picture still names the site. */ }
+      qr?.draw(context, CARD_WIDTH - margin - qrSize, CARD_HEIGHT - 60 - qrSize)
 
       const blob = await new Promise<Blob | null>((resolve) => card.toBlob(resolve, 'image/jpeg', 0.92))
       if (generation !== generationRef.current) return
@@ -282,22 +285,21 @@ export function MomentCard({
   }, [accent, capture, posterUrl, question, summary, t, url])
 
   useEffect(() => {
-    if (!open) return
     void build()
-    window.requestAnimationFrame(() => closeRef.current?.focus({ preventScroll: true }))
-  }, [open, build])
+  }, [build])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const dialog = dialogRef.current
-    if (!open || !dialog) return
+    if (!dialog) return
     const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null
     dialog.showModal()
+    closeRef.current?.focus({ preventScroll: true })
     return () => {
       generationRef.current += 1
       dialog.close()
       if (previous?.isConnected) previous.focus({ preventScroll: true })
     }
-  }, [open])
+  }, [])
 
   const [copyError, setCopyError] = useState(false)
 
@@ -343,10 +345,10 @@ export function MomentCard({
     }
   }, [copyLink, onShared, question, summary, url, worldId])
 
-  if (!open) return null
-
   return (
-    <dialog ref={dialogRef} className="moment-card" aria-label={t('experience.share')} onCancel={event => { event.preventDefault(); onClose() }}>
+    <dialog ref={dialogRef} className="moment-card" aria-label={t('experience.share')}
+      onKeyDown={event => event.stopPropagation()}
+      onCancel={event => { event.preventDefault(); onClose() }}>
       <div className="moment-card-sheet" style={{ ['--moment-accent' as string]: accent }}>
         <button
           ref={closeRef}
@@ -370,7 +372,7 @@ export function MomentCard({
           {buildError && <p role="alert">{t('share.previewError')} <button type="button" onClick={() => void build()}>{t('system.retry')}</button></p>}
           {copyError && <p role="alert">{t('share.copyError')}</p>}
           <div className="moment-card-actions">
-            {!inWechat && <button type="button" className="btn-primary moment-card-primary" onClick={() => void shareNative()} disabled={busy}>
+            {!inWechat && <button type="button" className="btn-primary moment-card-primary" onClick={() => void shareNative()} disabled={busy || (!preview && !buildError)}>
               <ShareNetwork weight="bold" /> {t('experience.share')}
             </button>}
             <button type="button" className={inWechat ? 'btn-primary moment-card-primary' : 'btn-secondary'} onClick={() => void copyLink()}>

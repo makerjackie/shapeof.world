@@ -54,3 +54,28 @@ export function attributedShareUrl(
   url.searchParams.set('utm_content', attribution.content ?? 'moment')
   return url.toString()
 }
+
+/** QR payload for the saved card. Trim attribution before any scene state.
+ * Colons and commas are safe inside a query value. A literal escaped comma
+ * inside a packed value stays double-encoded until the share reader runs. */
+export function cardShareUrl(rawUrl: string): string {
+  const url = new URL(rawUrl)
+  url.searchParams.delete('utm_campaign')
+  url.searchParams.set('utm_content', 'qr')
+  const compact = () => {
+    const query = url.search.replace(/%3A/gi, ':').replace(/%2C/gi, ',')
+    return url.origin + url.pathname + query + url.hash
+  }
+  if (compact().length > 720) {
+    // Leave room for a full packed state on links carrying long referrers.
+    const state = url.searchParams.get('s')
+    url.hash = ''
+    if (state && state.length <= 600) {
+      url.search = ''
+      url.searchParams.set('s', state)
+      url.searchParams.set('utm_source', 'share')
+      url.searchParams.set('utm_content', 'qr')
+    }
+  }
+  return compact()
+}

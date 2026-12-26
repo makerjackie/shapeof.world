@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   attributedShareUrl,
+  cardShareUrl,
   languageCanonicalUrl,
   localizedPublicUrl,
   localizedShareUrl,
@@ -55,5 +56,32 @@ describe('localized public URLs', () => {
       expect(share('https://world.01mvp.cn/zh/rainbow', 'zh')).toBe('world.01mvp.cn')
       expect(share('https://world.01mvp.cn/rainbow', 'en')).toBe('shapeof.world')
     } finally { delete globalThis.__assets }
+  })
+})
+
+describe('saved card URLs', () => {
+  it('keeps both links on the same screen after the old length cutoff', () => {
+    const original = new URL('https://shapeof.world/zh/global-flight-network?issue=today#test')
+    const state = 'at:plan,a:JFK,b:ENH,done:0,x:117.11756,y:-6.9739,z:0.80969,map:1,tag:a%2Cb%3Ac%26d'
+    original.searchParams.set('s', state)
+    const link = attributedShareUrl(original.href, 'zh', { worldId: 'global-flight-network' })
+    expect(link.length).toBeGreaterThan(160)
+    const qr = new URL(cardShareUrl(link))
+    expect(qr.searchParams.get('s')).toBe(state)
+    expect(qr.searchParams.get('issue')).toBe('today')
+    expect(qr.searchParams.get('utm_content')).toBe('qr')
+    expect(qr.hash).toBe('#test')
+    expect(qr.href).toContain('s=at:plan,a:JFK')
+  })
+
+  it('gives a long scene priority over unrelated parameters', () => {
+    const original = new URL('https://world.01mvp.cn/zh/solar-system')
+    const state = Array.from({ length: 23 }, (_, i) => 't' + i + ':' + 'v'.repeat(21)).join(',')
+    original.searchParams.set('s', state)
+    original.searchParams.set('ref', 'x'.repeat(1200))
+    const qr = new URL(cardShareUrl(original.href))
+    expect(qr.origin + qr.pathname).toBe(original.origin + original.pathname)
+    expect(qr.searchParams.get('s')).toBe(state)
+    expect(qr.href.length).toBeLessThan(720)
   })
 })
