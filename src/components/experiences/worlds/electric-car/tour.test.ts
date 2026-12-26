@@ -190,7 +190,7 @@ describe('Electric car • statements track actual power and speed',()=>{
     expect(s.slide).toBeCloseTo(.105)
     expect(description(s)).toBe(WORDS.rear[1])
     const restored=restore({step:'rear',slide:'-0.08'})
-    expect(description(restored)).toBe(WORDS.rear[1])
+    expect(description(restored)).toContain('多出')
     restored.slide=0
     expect(description(restored)).toBe(WORDS.rear[0])
   })

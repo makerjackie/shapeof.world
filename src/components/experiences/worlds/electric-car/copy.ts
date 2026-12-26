@@ -43,7 +43,9 @@ export function description(s:Visit) {
   if(id==='motor'&&!s.detail&&s.generator)return '转子仍向前转，电磁转矩却反过来阻碍它。下坡时，车轮带动电机发电。'
   if(id==='motor'||id==='pack'||id==='gears') return s.detail?note[1]!:note[0]
   if(id==='rotor') return s.open>.55?note[1]!:note[0]
-  if(id==='rear') return s.slide!==0?note[1]!:note[0]
+  if(id==='rear') return s.slide<0?
+    '前排和后排共用一段轴距。前座往前移多少，后排就多出多少空间。':
+    s.slide>0?note[1]!:note[0]
   if(id==='cargo') return s.bags===3?note[1]!:s.bags>0?'向里推一只，往外拉一只。每只箱子都会改变试驾时的车重。':note[0]
   const c=s.car
   if(id==='grade') {

@@ -323,5 +323,6 @@
   "一部分动能回到电池，另一部分通过制动盘摩擦变成热。": "Some energy returns to the pack. Friction turns part of the rest into heat at the discs.",
   "电量超过 80% 后，充电功率逐渐降低。再充入相同的电量，需要的时间更长。": "Power drops after 80% in this car. Adding the same amount of energy now takes longer.",
   "电机在行李厢下方。从门槛向里推，放入一只 18 kg 的箱子。": "The motor sits under the boot. Drag inwards from the sill to load an 18 kg case.",
-  "向里推一只，往外拉一只。每只箱子都会改变试驾时的车重。": "Push to load or pull to unload. Each case changes the mass on your next drive."
+  "向里推一只，往外拉一只。每只箱子都会改变试驾时的车重。": "Push to load or pull to unload. Each case changes the mass on your next drive.",
+  "前排和后排共用一段轴距。前座往前移多少，后排就多出多少空间。": "Both rows share one wheelbase. Each centimetre the front seats move forward gives the rear row a centimetre more legroom."
 }
