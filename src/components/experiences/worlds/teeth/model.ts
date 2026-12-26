@@ -6,12 +6,21 @@ import { readBoolean, readNumber, readOption } from '~/lib/share-state'
  * teaching dimensions and the CBCT measurements are cited in SOURCE.md.
  */
 export const MOLAR = {
-  width: 11, depth: 10.5, neck: 9, crown: 7.5, root: 14,
-  fossa: 5.38, roofDepth: 4.75, floorDepth: 6.29, forkDepth: 8.53,
+  width: 11,
+  depth: 10.5,
+  neck: 9,
+  crown: 7.5,
+  root: 14,
+  fossa: 5.38,
+  roofDepth: 4.75,
+  floorDepth: 6.29,
+  forkDepth: 8.53,
   cusps: [
     // x, z, height, and artistic radii of the triangular ridges.
-    [-2.67, 2.64, 7.16, 2.07, 1.81], [1.56, 2.43, 6.96, 1.82, 1.72],
-    [4.06, .63, 6.5, 1.24, 1.55], [-2.54, -2.83, 7.5, 1.79, 1.68],
+    [-2.67, 2.64, 7.16, 2.07, 1.81],
+    [1.56, 2.43, 6.96, 1.82, 1.72],
+    [4.06, 0.63, 6.5, 1.24, 1.55],
+    [-2.54, -2.83, 7.5, 1.79, 1.68],
     [2.37, -2.65, 7.31, 1.72, 1.58],
   ],
 } as const
@@ -27,7 +36,7 @@ export function ramp(a: number, b: number, x: number) {
 export const square = (x: number) => x * x
 export function softMin(a: number, b: number, k: number) {
   const h = Math.max(0, k - Math.abs(a - b))
-  return Math.min(a, b) - h * h * .25 / k
+  return Math.min(a, b) - (h * h * 0.25) / k
 }
 export function softMax(a: number, b: number, k: number) {
   return -softMin(-a, -b, k)
@@ -35,57 +44,103 @@ export function softMax(a: number, b: number, k: number) {
 
 /** Two roots. The mesial canals are one behind the other, not side by side. */
 export function rootAxis(mesial: boolean, y: number) {
-  const u = clamp((-y - .9) / (mesial ? 13.1 : 12.14))
-  return mesial ? -1.94 - 1.55 * Math.sin(u * 2.5) + .19 * u : 2 + 1.44 * u + .42 * Math.sin(u * 2.9)
+  const u = clamp((-y - 0.9) / (mesial ? 13.1 : 12.14))
+  return mesial ? -1.94 - 1.55 * Math.sin(u * 2.5) + 0.19 * u : 2 + 1.44 * u + 0.42 * Math.sin(u * 2.9)
 }
 export type Canal = 'mb' | 'ml' | 'd'
 export const CANALS: Canal[] = ['mb', 'ml', 'd']
 export function canalAt(id: Canal, y: number) {
   const mesial = id !== 'd'
-  const u = clamp((-y - .9) / (mesial ? 13.1 : 12.14))
-  const z = mesial ? (id === 'mb' ? 1 : -1) * (1.34 - 1.02 * u + .08 * Math.sin(u * 5)) - .04 : -.16 + .21 * u
+  const u = clamp((-y - 0.9) / (mesial ? 13.1 : 12.14))
+  const z = mesial ? (id === 'mb' ? 1 : -1) * (1.34 - 1.02 * u + 0.08 * Math.sin(u * 5)) - 0.04 : -0.16 + 0.21 * u
   return {
-    x: rootAxis(mesial, y) + (id === 'mb' ? .09 : id === 'ml' ? -.1 : .02) * (1 - u),
-    z, radius: (mesial ? .43 : .54) * (1 - .76 * u) + .19 * ramp(-3.4, -.52, y),
+    x: rootAxis(mesial, y) + (id === 'mb' ? 0.09 : id === 'ml' ? -0.1 : 0.02) * (1 - u),
+    z,
+    radius: (mesial ? 0.43 : 0.54) * (1 - 0.76 * u) + 0.19 * ramp(-3.4, -0.52, y),
   }
 }
 
 /** In the transparent model the dividing planes lie between the three
  * canal centrelines. The pulpal floor is the boundary with the chamber. */
-export function channelAt(x:number, y:number, z:number): Canal | 'pulp' {
-  return y>=FLOOR ? 'pulp' : x>0 ? 'd' : z>-.04 ? 'mb' : 'ml'
+export function channelAt(x: number, y: number, z: number): Canal | 'pulp' {
+  return y >= FLOOR ? 'pulp' : x > 0 ? 'd' : z > -0.04 ? 'mb' : 'ml'
 }
 
 /** The final cut follows the buccal canal and returns to the central fissure at the top. */
 export function sectionZ(x: number, y: number, amount: number) {
-  const weight = 1 - ramp(-2.16, .58, x)
+  const weight = 1 - ramp(-2.16, 0.58, x)
   const offset = mix(canalAt('d', y).z, canalAt('mb', y).z, weight)
-  return (1 - amount) * 5.65 + mix(offset, .02, ramp(-1.4, 3.7, y))
+  return (1 - amount) * 5.65 + mix(offset, 0.02, ramp(-1.4, 3.7, y))
 }
 
 export const CHAPTERS = ['look', 'inside', 'decay', 'repair', 'bite'] as const
 export type Chapter = (typeof CHAPTERS)[number]
 export const SHOTS = [
-  'whole', 'fissure', 'slice', 'pulp', 'canals', 'socket', 'mineral', 'cavity',
-  'filling', 'endo', 'cap', 'implant', 'arches', 'contact',
+  'whole',
+  'fissure',
+  'slice',
+  'pulp',
+  'canals',
+  'socket',
+  'mineral',
+  'cavity',
+  'filling',
+  'endo',
+  'cap',
+  'implant',
+  'arches',
+  'contact',
 ] as const
 export type Shot = (typeof SHOTS)[number]
 export const PARTS = [
-  'enamel', 'fissure', 'dentin', 'pulp', 'nerve', 'cementum', 'canal', 'mb', 'ml', 'd', 'ligament', 'bone', 'gum',
-  'spot', 'lesion', 'resin', 'seal', 'stump', 'porcelain', 'fixture', 'abutment', 'incisor', 'canine',
-  'premolar', 'molar',
+  'enamel',
+  'fissure',
+  'dentin',
+  'pulp',
+  'nerve',
+  'cementum',
+  'canal',
+  'mb',
+  'ml',
+  'd',
+  'ligament',
+  'bone',
+  'gum',
+  'spot',
+  'lesion',
+  'resin',
+  'seal',
+  'stump',
+  'porcelain',
+  'fixture',
+  'abutment',
+  'incisor',
+  'canine',
+  'premolar',
+  'molar',
 ] as const
 export type Part = (typeof PARTS)[number]
 
 export type Gesture = { yaw: number; pitch: number; zoom: number }
 export const NEUTRAL: Gesture = { yaw: 0, pitch: 0, zoom: 1 }
 export type Visit = {
-  shot: Shot; value: number; done: boolean; section: boolean; through: boolean; protect: boolean; part: Part | null
+  shot: Shot
+  value: number
+  done: boolean
+  section: boolean
+  through: boolean
+  protect: boolean
+  part: Part | null
 }
 export function arrive(shot: Shot): Visit {
   return {
-    shot, value: shot === 'contact' ? .77 : shot === 'mineral' ? .35 : shot === 'cavity' ? .2 : shot === 'slice' ? 1 : 0,
-    done: false, section: true, through: false, protect: false, part: null,
+    shot,
+    value: shot === 'contact' ? 0.77 : shot === 'mineral' ? 0.35 : shot === 'cavity' ? 0.2 : shot === 'slice' ? 1 : 0,
+    done: false,
+    section: true,
+    through: false,
+    protect: false,
+    part: null,
   }
 }
 export function restore(src: Record<string, string>): { visit: Visit; view: Gesture; labels: boolean } {
@@ -93,8 +148,9 @@ export function restore(src: Record<string, string>): { visit: Visit; view: Gest
   const state = arrive(shot)
   state.value = readNumber(src, 'v', state.value, { min: 0, max: 1 })
   state.done = readBoolean(src, 'done', false)
-  state.section = shot === 'slice' || !['pulp','cavity','filling','endo','socket'].includes(shot) || readBoolean(src, 'cut', true)
-  state.through = shot === 'endo' && state.section && state.value >= .999 && readBoolean(src, 'through', false)
+  state.section =
+    shot === 'slice' || !['pulp', 'cavity', 'filling', 'endo', 'socket'].includes(shot) || readBoolean(src, 'cut', true)
+  state.through = shot === 'endo' && state.section && state.value >= 0.999 && readBoolean(src, 'through', false)
   state.protect = shot === 'mineral' && readBoolean(src, 'protect', false)
   state.part = readOption(src, 'part', [...PARTS, ''] as const, '') || null
   return {
@@ -103,58 +159,76 @@ export function restore(src: Record<string, string>): { visit: Visit; view: Gest
     view: {
       yaw: readNumber(src, 'yaw', 0, { min: -Math.PI, max: Math.PI }),
       pitch: readNumber(src, 'pitch', 0, { min: -3, max: 3 }),
-      zoom: readNumber(src, 'zoom', 1, { min: .55, max: 3.6 }),
+      zoom: readNumber(src, 'zoom', 1, { min: 0.55, max: 3.6 }),
     },
   }
 }
 export function publish(v: Visit, view: Gesture, labels = true) {
-  return { shot: v.shot, v: v.value, cut: v.section, done: v.done, through: v.through, protect: v.protect, part: v.part ?? '', labels, ...view }
+  return {
+    shot: v.shot,
+    v: v.value,
+    cut: v.section,
+    done: v.done,
+    through: v.through,
+    protect: v.protect,
+    part: v.part ?? '',
+    labels,
+    ...view,
+  }
 }
 
 /** These are illustrative milestones, never clinical intervals or indications for a treatment. */
 export function decayStage(t: number) {
-  return t < .085 ? 0 : t < .33 ? 1 : t < .53 ? 2 : t < .81 ? 3 : 4
+  return t < 0.085 ? 0 : t < 0.33 ? 1 : t < 0.53 ? 2 : t < 0.81 ? 3 : 4
 }
 export function lesionAt(t: number) {
   // A small breach can undermine a broad area at the enamel/dentin junction.
   return {
-    spot: ramp(.04, .26, t), opening: ramp(.32, .64, t),
-    depth: .18 + .93 * ramp(.05, .48, t) + 3.54 * ramp(.43, 1.1, t),
-    width: .14 + .5 * ramp(.1, .49, t) + 1.43 * ramp(.42, .95, t),
+    spot: ramp(0.04, 0.26, t),
+    opening: ramp(0.32, 0.64, t),
+    depth: 0.18 + 0.93 * ramp(0.05, 0.48, t) + 3.54 * ramp(0.43, 1.1, t),
+    width: 0.14 + 0.5 * ramp(0.1, 0.49, t) + 1.43 * ramp(0.42, 0.95, t),
   }
 }
 
 /** The cavity opening, shadow and points picked in the cut are tied to
  * one uneven cross section. A prepared access is smoother than a lesion. */
-export function pitCenter(depth:number, access:number) {
-  const t=access?0:ramp(-.3,2.9,depth)
-  return {x:-.46+t*(.26+.058*Math.sin(depth*4.1)), z:.1-.14*t}
+export function pitCenter(depth: number, access: number) {
+  const t = access ? 0 : ramp(-0.3, 2.9, depth)
+  return { x: -0.46 + t * (0.26 + 0.058 * Math.sin(depth * 4.1)), z: 0.1 - 0.14 * t }
 }
-export function pitRadius(angle:number,d:number,depth:number,access:number,opening:number,width:number){
-  let r=access===2?1.38-.045*d:access===1?1.22-.052*d:.54+.591*ramp(.29,1.5,d)
-  if(!access){
-    const uneven=1+.093*Math.sin(3*angle+1.16*d)+.063*Math.sin(7*angle-1.74*d)+.03*Math.cos(11*angle+4.41*d)
-    r*=uneven*(.12+.89*opening)*Math.min(1,width*.82)
+export function pitRadius(angle: number, d: number, depth: number, access: number, opening: number, width: number) {
+  let r = access === 2 ? 1.38 - 0.045 * d : access === 1 ? 1.22 - 0.052 * d : 0.54 + 0.591 * ramp(0.29, 1.5, d)
+  if (!access) {
+    const uneven =
+      1 +
+      0.093 * Math.sin(3 * angle + 1.16 * d) +
+      0.063 * Math.sin(7 * angle - 1.74 * d) +
+      0.03 * Math.cos(11 * angle + 4.41 * d)
+    r *= uneven * (0.12 + 0.89 * opening) * Math.min(1, width * 0.82)
   }
-  return r*Math.sqrt(Math.max(.00001,1-square(Math.max(0,d-depth*.68)/(.32*depth))))
+  return r * Math.sqrt(Math.max(0.00001, 1 - square(Math.max(0, d - depth * 0.68) / (0.32 * depth))))
 }
 
 // Motion boundaries drive text, picking and both the volume and mesh shaders.
-export const CLEAN_END = .43, SEAL_END = .82
-export const SEATED = { filling: .95, cap: .965, implant: .96 } as const
+export const CLEAN_END = 0.43,
+  SEAL_END = 0.82
+export const SEATED = { filling: 0.95, cap: 0.965, implant: 0.96 } as const
 export function treatment(t: number) {
   const clean = ramp(0, CLEAN_END, t)
   const seal = ramp(CLEAN_END, SEAL_END, t)
   const core = ramp(SEAL_END, 1, t)
   return {
-    clean, seal, core,
+    clean,
+    seal,
+    core,
     cleanEdge: mix(2.83, -14.2, clean),
     sealEdge: mix(-14.2, FLOOR, seal),
     coreEdge: mix(FLOOR, 6.53, core),
   }
 }
 export function lumenPart(y: number, t: number): Part {
-  const {cleanEdge, sealEdge, coreEdge} = treatment(t)
+  const { cleanEdge, sealEdge, coreEdge } = treatment(t)
   if (t > SEAL_END && y >= FLOOR && y <= coreEdge) return 'resin'
   if (y <= sealEdge) return 'seal'
   if (y > cleanEdge || y < FLOOR) return 'canal'
@@ -162,18 +236,25 @@ export function lumenPart(y: number, t: number): Part {
 }
 
 export function toothState({ shot, section, through, value: t, protect }: Visit) {
-  const endo = shot === 'endo', filling = shot === 'filling'
+  const endo = shot === 'endo',
+    filling = shot === 'filling'
   const arch = shot === 'arches' || shot === 'contact'
   // The two early paths both start at the same intact surface. Turning back a
   // timeline is replay, never evidence that a hole has regrown.
-  const damage = shot === 'mineral' ? (.19 + (protect ? -.17 : .124) * t)
-    : shot === 'cavity' ? t : filling ? .745 : endo ? 1 : 0
+  const damage =
+    shot === 'mineral' ? 0.19 + (protect ? -0.17 : 0.124) * t : shot === 'cavity' ? t : filling ? 0.745 : endo ? 1 : 0
   const outside = shot === 'whole' || shot === 'fissure' || arch || shot === 'cap' || shot === 'implant'
-  const cut = outside || !section ? 0 : shot === 'slice' ? t : shot === 'mineral' ? .96 : 1
+  const cut = outside || !section ? 0 : shot === 'slice' ? t : shot === 'mineral' ? 0.96 : 1
   return {
-    cut, damage, arch, xray: shot === 'canals' ? t : Number(endo && section && through && t>=.999),
-    access: filling ? 1 : endo ? 2 : 0, restoration: filling ? t : 0,
+    cut,
+    damage,
+    arch,
+    xray: shot === 'canals' ? t : Number(endo && section && through && t >= 0.999),
+    access: filling ? 1 : endo ? 2 : 0,
+    restoration: filling ? t : 0,
     ...treatment(endo ? t : 0),
-    crown: shot === 'cap', implant: shot === 'implant', support: shot === 'socket' || shot === 'implant',
+    crown: shot === 'cap',
+    implant: shot === 'implant',
+    support: shot === 'socket' || shot === 'implant',
   }
 }

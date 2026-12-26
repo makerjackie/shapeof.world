@@ -4,26 +4,37 @@ import type { Shot } from './model'
 /** Aperture is in screen heights per unit of defocus. The centre band is
  * deliberately generous: the two sides of the DEJ must read together. */
 export const aperture: Partial<Record<Shot, number>> = {
-  fissure:.042, pulp:.031, mineral:.041, cavity:.032, filling:.019, contact:.048,
+  fissure: 0.042,
+  pulp: 0.031,
+  mineral: 0.041,
+  cavity: 0.032,
+  filling: 0.019,
+  contact: 0.048,
 }
 
 /** One-pass circular aperture. The scene is shaded in display space so each
  * colour sample is squared before averaging. No CPU readback or image blur.
  * On slow hardware the renderer goes straight to the canvas. */
-export function macroLens(renderer:T.WebGLRenderer) {
-  const depth=new T.DepthTexture(1,1,T.UnsignedIntType)
-  depth.magFilter=depth.minFilter=T.NearestFilter
-  const image=new T.WebGLRenderTarget(1,1,{depthTexture:depth,depthBuffer:true,stencilBuffer:false})
-  const u={
-    image:{value:image.texture}, depths:{value:depth}, size:{value:new T.Vector2(1,1)},
-    nearFar:{value:new T.Vector2()}, focus:{value:1}, aperture:{value:0}
+export function macroLens(renderer: T.WebGLRenderer) {
+  const depth = new T.DepthTexture(1, 1, T.UnsignedIntType)
+  depth.magFilter = depth.minFilter = T.NearestFilter
+  const image = new T.WebGLRenderTarget(1, 1, { depthTexture: depth, depthBuffer: true, stencilBuffer: false })
+  const u = {
+    image: { value: image.texture },
+    depths: { value: depth },
+    size: { value: new T.Vector2(1, 1) },
+    nearFar: { value: new T.Vector2() },
+    focus: { value: 1 },
+    aperture: { value: 0 },
   }
-  const material=new T.ShaderMaterial({
-    uniforms:u,depthTest:false,depthWrite:false,
-    vertexShader:`
+  const material = new T.ShaderMaterial({
+    uniforms: u,
+    depthTest: false,
+    depthWrite: false,
+    vertexShader: `
       varying vec2 vUv;
       void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }`,
-    fragmentShader:`
+    fragmentShader: `
       uniform sampler2D image,depths;
       uniform vec2 size,nearFar;
       uniform float focus,aperture;
@@ -56,37 +67,39 @@ export function macroLens(renderer:T.WebGLRenderer) {
         gl_FragColor=vec4(mix(c,result,smoothstep(.4,1.37,radius)),1.);
       }`,
   })
-  const scene=new T.Scene(), lens=new T.OrthographicCamera(-1,1,1,-1,0,1)
-  const sheet=new T.Mesh(new T.PlaneGeometry(2,2),material)
-  sheet.frustumCulled=false
+  const scene = new T.Scene(),
+    lens = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1)
+  const sheet = new T.Mesh(new T.PlaneGeometry(2, 2), material)
+  sheet.frustumCulled = false
   scene.add(sheet)
-  const render=(world:T.Scene,camera:T.PerspectiveCamera,focus:number,amount:number)=>{
-    if(amount<.002){
-      renderer.render(world,camera)
+  const render = (world: T.Scene, camera: T.PerspectiveCamera, focus: number, amount: number) => {
+    if (amount < 0.002) {
+      renderer.render(world, camera)
       return
     }
-    const {width,height}=renderer.domElement
-    if(image.width!==width||image.height!==height){
+    const { width, height } = renderer.domElement
+    if (image.width !== width || image.height !== height) {
       // Limit the memory cost of the extra targets. At high DPI prefer native
       // pixels, on standard displays multisample only the offscreen scene.
-      image.samples=renderer.getPixelRatio()<1.4&&width*height<1500000?Math.min(2,renderer.capabilities.maxSamples):0
-      image.setSize(width,height)
-      u.size.value.set(width,height)
+      image.samples =
+        renderer.getPixelRatio() < 1.4 && width * height < 1500000 ? Math.min(2, renderer.capabilities.maxSamples) : 0
+      image.setSize(width, height)
+      u.size.value.set(width, height)
     }
-    u.nearFar.value.set(camera.near,camera.far)
-    u.focus.value=focus
-    u.aperture.value=amount
+    u.nearFar.value.set(camera.near, camera.far)
+    u.focus.value = focus
+    u.aperture.value = amount
     renderer.setRenderTarget(image)
-    renderer.render(world,camera)
+    renderer.render(world, camera)
     renderer.setRenderTarget(null)
-    renderer.render(scene,lens)
+    renderer.render(scene, lens)
   }
-  function dispose(){
+  function dispose() {
     sheet.geometry.dispose()
     material.dispose()
     image.dispose()
     depth.dispose()
     scene.clear()
   }
-  return {render,dispose}
+  return { render, dispose }
 }

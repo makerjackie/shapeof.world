@@ -4,15 +4,16 @@ import type { TissueUniforms } from './tissues'
 
 /** The backdrop is lit by the same warm left and cool right soft boxes as
  * the hero. It follows the optical centre, including in portrait framing. */
-export function backdrop(u:TissueUniforms) {
-  const target={value:new T.Vector2(.66,.51)}, aspect={value:1}
-  const m=new T.ShaderMaterial({
-    uniforms:{grain:u.grain,uPhase:u.uPhase,target,aspect},
-    vertexShader:`
+export function backdrop(u: TissueUniforms) {
+  const target = { value: new T.Vector2(0.66, 0.51) },
+    aspect = { value: 1 }
+  const m = new T.ShaderMaterial({
+    uniforms: { grain: u.grain, uPhase: u.uPhase, target, aspect },
+    vertexShader: `
       varying vec2 vUv;
       void main(){vUv=uv;gl_Position=vec4(position.xy,.99998,1.);}
     `,
-    fragmentShader:`
+    fragmentShader: `
       uniform sampler2D grain;
       uniform float uPhase,aspect;
       uniform vec2 target;
@@ -33,34 +34,45 @@ export function backdrop(u:TissueUniforms) {
         c*=1.-.37*smoothstep(.53,1.29,r);
         gl_FragColor=vec4(c,1.);
       }`,
-    depthTest:false,depthWrite:false,
+    depthTest: false,
+    depthWrite: false,
   })
-  const sheet=new T.Mesh(new T.PlaneGeometry(2,2),m)
-  sheet.frustumCulled=false
-  sheet.renderOrder=-100
-  sheet.raycast=()=>{}
-  return {sheet,target,aspect}
+  const sheet = new T.Mesh(new T.PlaneGeometry(2, 2), m)
+  sheet.frustumCulled = false
+  sheet.renderOrder = -100
+  sheet.raycast = () => {}
+  return { sheet, target, aspect }
 }
 
 /** Local mineral exchange. Particles are signs for direction only. The
  * surface stays intact in both paths and time is not a dosage scale. */
-export function minerals(u:TissueUniforms) {
-  const seed: number[] = [], sites: number[] = []
-  let state=723001
-  const rnd=()=>{state=(Math.imul(state,1664525)+1013904223)>>>0;return state/4294967296}
-  for(let i=0;i<66;i++){
-    const a=rnd()*Math.PI*2, r=.078+rnd()*.61
-    const x=-.46+r*Math.cos(a), z=.1+r*Math.sin(a)
-    sites.push(x,occlusal(x,z).height,z)
-    seed.push(rnd(),rnd(),rnd())
+export function minerals(u: TissueUniforms) {
+  const seed: number[] = [],
+    sites: number[] = []
+  let state = 723001
+  const rnd = () => {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0
+    return state / 4294967296
   }
-  const geo=new T.BufferGeometry()
-  geo.setAttribute('position',new T.Float32BufferAttribute(sites,3))
-  geo.setAttribute('seed',new T.Float32BufferAttribute(seed,3))
-  const direction={value:1}, intensity={value:1}, pixels={value:1}
-  const mat=new T.ShaderMaterial({
-    uniforms:{uPhase:u.uPhase,direction,intensity,pixels},transparent:true,depthWrite:false,
-    vertexShader:`
+  for (let i = 0; i < 66; i++) {
+    const a = rnd() * Math.PI * 2,
+      r = 0.078 + rnd() * 0.61
+    const x = -0.46 + r * Math.cos(a),
+      z = 0.1 + r * Math.sin(a)
+    sites.push(x, occlusal(x, z).height, z)
+    seed.push(rnd(), rnd(), rnd())
+  }
+  const geo = new T.BufferGeometry()
+  geo.setAttribute('position', new T.Float32BufferAttribute(sites, 3))
+  geo.setAttribute('seed', new T.Float32BufferAttribute(seed, 3))
+  const direction = { value: 1 },
+    intensity = { value: 1 },
+    pixels = { value: 1 }
+  const mat = new T.ShaderMaterial({
+    uniforms: { uPhase: u.uPhase, direction, intensity, pixels },
+    transparent: true,
+    depthWrite: false,
+    vertexShader: `
       attribute vec3 seed;
       varying float opacity;
       uniform float uPhase,direction,intensity,pixels;
@@ -76,7 +88,7 @@ export function minerals(u:TissueUniforms) {
         gl_Position=projectionMatrix*pos;
         gl_PointSize=clamp((.15+seed.z*.155)*pixels/-pos.z,1.5,32.);
       }`,
-    fragmentShader:`
+    fragmentShader: `
       uniform float direction;
       varying float opacity;
       void main(){
@@ -88,8 +100,8 @@ export function minerals(u:TissueUniforms) {
         gl_FragColor=vec4(mix(color,vec3(1.),.5*(1.-smoothstep(.0,.18,r))),opacity*alpha);
       }`,
   })
-  const plumes=new T.Points(geo,mat)
-  plumes.raycast=()=>{}
-  plumes.renderOrder=22
-  return {plumes,direction,intensity,pixels}
+  const plumes = new T.Points(geo, mat)
+  plumes.raycast = () => {}
+  plumes.renderOrder = 22
+  return { plumes, direction, intensity, pixels }
 }

@@ -8,50 +8,75 @@ const pathology = [
   '洞口看起来不大，龋坏却可能在釉质下面向两侧铺开。',
   '病变越来越靠近牙髓，可能引起炎症。牙髓状况要由牙医检查判断。',
 ]
-const stages=['完好','白斑','成洞','进入牙本质','靠近牙髓']
+const stages = ['完好', '白斑', '成洞', '进入牙本质', '靠近牙髓']
 
-export const demos:Partial<Record<Shot,number>>={
-  canals:3.35, mineral:4.75, cavity:8.8, filling:2.64, endo:7.65, cap:3.12, implant:5.8, arches:4.4, contact:2.67,
+export const demos: Partial<Record<Shot, number>> = {
+  canals: 3.35,
+  mineral: 4.75,
+  cavity: 8.8,
+  filling: 2.64,
+  endo: 7.65,
+  cap: 3.12,
+  implant: 5.8,
+  arches: 4.4,
+  contact: 2.67,
 }
-export const repeatable:Partial<Record<Shot,number>>={...demos, slice:3.48}
-export const canClose=(shot:Shot)=>['slice','pulp','cavity','filling','endo','mineral','socket'].includes(shot)
+export const repeatable: Partial<Record<Shot, number>> = { ...demos, slice: 3.48 }
+export const canClose = (shot: Shot) => ['slice', 'pulp', 'cavity', 'filling', 'endo', 'mineral', 'socket'].includes(shot)
 
 /** Restore the section for guided treatments. Scrubbing by hand can
  * still show any stage from the outside, including just the small entry. */
-export function guidedVisit(v:Visit):Visit {
-  if(v.shot==='mineral')return {...v,protect:true}
-  return v.shot==='endo'||v.shot==='filling'||v.shot==='cavity'?{...v,section:true,through:false}:v
+export function guidedVisit(v: Visit): Visit {
+  if (v.shot === 'mineral') return { ...v, protect: true }
+  return v.shot === 'endo' || v.shot === 'filling' || v.shot === 'cavity' ? { ...v, section: true, through: false } : v
 }
-export function explain(v:Visit) {
-  const {shot,value:t}=v
-  if(!v.section&&canClose(shot)&&shot!=='cavity'&&shot!=='mineral')return '牙釉质包住牙冠，牙骨质包住牙根。打开剖面，再看里面的结构。'
-  if(shot==='canals'&&t>.57)return '这颗牙有三条。靠近门牙的那根里有两条，一条朝脸颊，一条朝舌头。另一根里有一条。'
-  if(shot==='mineral'&&v.protect)return '青色小点向里走。表面还没破，唾液和氟化物能帮助牙釉质补回矿物质。'
-  if(shot==='cavity')return pathology[decayStage(t)]
-  if(shot==='filling'&&t>=SEATED.filling)return '蓝色填料补回局部缺损。往下看，这个例子里的牙髓和牙根都保留着。'
-  if(shot==='endo'&&v.through)return '转到侧面，第三条也露出来了。橙色标出根管里的材料，蓝色标出髓室和开口处的修复。'
-  if(shot==='endo'&&t>=.999)return '橙色材料填好三条根管，剖面里只看得见两条。蓝色材料修复上方开口，天然牙根还在。'
-  if(shot==='endo'&&t>=SEAL_END)return '根管已充填。现在用蓝色材料修复髓室和上方的开口。'
-  if(shot==='endo'&&t>=CLEAN_END)return '清洁、消毒后，牙医用橙色所示的材料填实根管。'
-  if(shot==='endo'&&t>.04)return '沿着根管向下看。病变牙髓正在清除，牙根周围的硬组织留在原处。'
-  if(shot==='cap'&&t>=SEATED.cap)return '冠盖住了修整后的牙体。向回拖，把它取下，看看哪些地方仍是自己的牙。'
-  if(shot==='implant'&&t>=SEATED.implant)return '这里靠种植体支撑人工冠。向回拖，可依次看清人工冠、基台和种植体。'
-  if(shot==='arches'&&t>=.982)return '上牙略盖住下牙，后牙的牙尖彼此错开。拖动滑杆，慢慢重看。'
+export function explain(v: Visit) {
+  const { shot, value: t } = v
+  if (!v.section && canClose(shot) && shot !== 'cavity' && shot !== 'mineral')
+    return '牙釉质包住牙冠，牙骨质包住牙根。打开剖面，再看里面的结构。'
+  if (shot === 'canals' && t > 0.57) return '这颗牙有三条。靠近门牙的那根里有两条，一条朝脸颊，一条朝舌头。另一根里有一条。'
+  if (shot === 'mineral' && v.protect) return '青色小点向里走。表面还没破，唾液和氟化物能帮助牙釉质补回矿物质。'
+  if (shot === 'cavity') return pathology[decayStage(t)]
+  if (shot === 'filling' && t >= SEATED.filling) return '蓝色填料补回局部缺损。往下看，这个例子里的牙髓和牙根都保留着。'
+  if (shot === 'endo' && v.through) return '转到侧面，第三条也露出来了。橙色标出根管里的材料，蓝色标出髓室和开口处的修复。'
+  if (shot === 'endo' && t >= 0.999) return '橙色材料填好三条根管，剖面里只看得见两条。蓝色材料修复上方开口，天然牙根还在。'
+  if (shot === 'endo' && t >= SEAL_END) return '根管已充填。现在用蓝色材料修复髓室和上方的开口。'
+  if (shot === 'endo' && t >= CLEAN_END) return '清洁、消毒后，牙医用橙色所示的材料填实根管。'
+  if (shot === 'endo' && t > 0.04) return '沿着根管向下看。病变牙髓正在清除，牙根周围的硬组织留在原处。'
+  if (shot === 'cap' && t >= SEATED.cap) return '冠盖住了修整后的牙体。向回拖，把它取下，看看哪些地方仍是自己的牙。'
+  if (shot === 'implant' && t >= SEATED.implant) return '这里靠种植体支撑人工冠。向回拖，可依次看清人工冠、基台和种植体。'
+  if (shot === 'arches' && t >= 0.982) return '上牙略盖住下牙，后牙的牙尖彼此错开。拖动滑杆，慢慢重看。'
   return scenes[shot].body
 }
 
-export function track(v:Visit) {
-  const t=v.value
-  switch(v.shot) {
-    case 'slice':return {label:'剖切深度',start:'外表',end:'正中',readout:Math.round(t*100)+'%'}
-    case 'canals':return {label:'根管透视',start:'剖面',end:'透视',readout:Math.round(t*100)+'%'}
-    case 'mineral':return {label:'早期变化',start:'白斑',end:v.protect?'再矿化':'产酸'}
-    case 'cavity':return {label:'龋坏进程',start:'浅',end:'',readout:stages[decayStage(t)],note:'示意进程，回拖可重看'}
-    case 'filling':return {label:'装回填料',start:'分离',end:'就位'}
-    case 'endo':return {label:'清理与封闭',start:'清理',end:'',readout:t<CLEAN_END?'清洁消毒':t<SEAL_END?'充填根管':'修复开口'}
-    case 'cap':return {label:'修复冠拆装',start:'分离',end:'就位'}
-    case 'implant':return {label:'种植组件拆装',start:'分离',end:'就位',note:'省略愈合过程'}
-    case 'arches':case 'contact':return {label:'咬合程度',start:'张开',end:'合上'}
-    default:return null
+export function track(v: Visit) {
+  const t = v.value
+  switch (v.shot) {
+    case 'slice':
+      return { label: '剖切深度', start: '外表', end: '正中', readout: Math.round(t * 100) + '%' }
+    case 'canals':
+      return { label: '根管透视', start: '剖面', end: '透视', readout: Math.round(t * 100) + '%' }
+    case 'mineral':
+      return { label: '早期变化', start: '白斑', end: v.protect ? '再矿化' : '产酸' }
+    case 'cavity':
+      return { label: '龋坏进程', start: '浅', end: '', readout: stages[decayStage(t)], note: '示意进程，回拖可重看' }
+    case 'filling':
+      return { label: '装回填料', start: '分离', end: '就位' }
+    case 'endo':
+      return {
+        label: '清理与封闭',
+        start: '清理',
+        end: '',
+        readout: t < CLEAN_END ? '清洁消毒' : t < SEAL_END ? '充填根管' : '修复开口',
+      }
+    case 'cap':
+      return { label: '修复冠拆装', start: '分离', end: '就位' }
+    case 'implant':
+      return { label: '种植组件拆装', start: '分离', end: '就位', note: '省略愈合过程' }
+    case 'arches':
+    case 'contact':
+      return { label: '咬合程度', start: '张开', end: '合上' }
+    default:
+      return null
   }
 }

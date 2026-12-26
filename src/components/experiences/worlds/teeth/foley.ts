@@ -27,17 +27,17 @@ export type PlayFoley = (cue: FoleyCue, strength?: number) => void
 function render(context: AudioContext, cue: FoleyCue, grain = 0) {
   const [ms, , peak] = cues[cue]
   const rate = context.sampleRate
-  const buffer = context.createBuffer(1, Math.ceil(ms * rate / 1000), rate)
+  const buffer = context.createBuffer(1, Math.ceil((ms * rate) / 1000), rate)
   const samples = buffer.getChannelData(0)
   const tau = 2 * Math.PI
   let seed = 3157 + 997 * grain
 
   // A short impact excites two inharmonic modes. Harder surfaces ring a little longer.
   function tap(at: number, hz: number, decay: number, level: number, hardness: number) {
-    const offset = Math.round(at * rate / 1000)
+    const offset = Math.round((at * rate) / 1000)
     for (let i = offset; i < samples.length; i++) {
       const t = (i - offset) / rate
-      const d = t * 1000 / decay
+      const d = (t * 1000) / decay
       const phase = tau * hz * t
       const body = Math.sin(phase) + hardness * Math.sin(2.37 * phase) * Math.exp(-1.1 * d)
       samples[i] += level * body * Math.exp(-d) * (1 - Math.exp(-t * 1500))
@@ -46,13 +46,15 @@ function render(context: AudioContext, cue: FoleyCue, grain = 0) {
 
   // Swept, band-limited friction. A smooth window also keeps stops and direction changes quiet.
   function brush(at: number, length: number, from: number, to: number, level: number) {
-    const offset = Math.round(at * rate / 1000)
-    const size = Math.round(length * rate / 1000)
-    let low = 0, base = 0, smooth = 0
+    const offset = Math.round((at * rate) / 1000)
+    const size = Math.round((length * rate) / 1000)
+    let low = 0,
+      base = 0,
+      smooth = 0
     for (let i = 0; i < size && offset + i < samples.length; i++) {
       seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
       const u = i / size
-      const filter = 1 - Math.exp(-tau * (from + u * (to - from)) / rate)
+      const filter = 1 - Math.exp((-tau * (from + u * (to - from))) / rate)
       low += filter * (seed / 2147483648 - 1 - low)
       base += filter * 0.29 * (low - base)
       smooth += Math.min(1, filter * 1.7) * (low - base - smooth)
@@ -150,14 +152,17 @@ class Foley {
   wake = (event: Event) => {
     if (!event.isTrusted || blocked() || typeof AudioContext === 'undefined') return
     try {
-      const context = this.context ??= new AudioContext({ latencyHint: 'interactive' })
+      const context = (this.context ??= new AudioContext({ latencyHint: 'interactive' }))
       if (context.state === 'running') return
-      void context.resume().then(() => {
-        if (context !== this.context || !this.pending) return
-        const { cue, strength, at } = this.pending
-        this.pending = undefined
-        if (performance.now() - at < 150) this.play(cue, strength)
-      }).catch(() => {})
+      void context
+        .resume()
+        .then(() => {
+          if (context !== this.context || !this.pending) return
+          const { cue, strength, at } = this.pending
+          this.pending = undefined
+          if (performance.now() - at < 150) this.play(cue, strength)
+        })
+        .catch(() => {})
     } catch {
       // The rest of the exhibit still works if a browser denies audio output.
     }
@@ -222,9 +227,13 @@ export function useFoley() {
   const { muted, toggleMuted } = useSiteBgm()
   useEffect(() => {
     const site = getSiteBgmController()
-    const unsubscribe = site.subscribe(() => { if (site.isMuted()) player.close() })
+    const unsubscribe = site.subscribe(() => {
+      if (site.isMuted()) player.close()
+    })
     const off = subscribeWorldPlayback({ onPause: player.stop })
-    const hide = () => { if (document.hidden) player.stop() }
+    const hide = () => {
+      if (document.hidden) player.stop()
+    }
     const events = ['pointerdown', 'pointerup', 'keydown']
     for (const event of events) window.addEventListener(event, player.wake, true)
     // The shared speaker changes the preference in its click handler, after pointerup.

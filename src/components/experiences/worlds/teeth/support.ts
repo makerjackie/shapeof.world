@@ -9,16 +9,19 @@ function alveolus(implant: boolean) {
   const geometry = new T.BoxGeometry(2, 2, 2, 89, 84, 26)
   const points = geometry.getAttribute('position')
   for (let i = 0; i < points.count; i++) {
-    const a = points.getX(i), t = points.getY(i), b = points.getZ(i)
-    const depth = (1 - b) * .5
-    const round = .78 * ramp(.89,1,Math.abs(t)) + 2.32 * ramp(.51,1,depth)
-    const x = a * (8.58 - round - 1.06*clamp(-t) - .17*Math.sin(t*3.63 + depth))
-    const z = -depth * (7.18 - ramp(.78,1,Math.abs(a))*2.17 - .63*ramp(.82,1,Math.abs(t)))
-    const r = Math.hypot(x,z)
-    const crest = (implant ? .11 : .84) + .34*Math.cos(r*1.18) + .88*ramp(3.8,7.57,Math.abs(x)) - 1.22*ramp(6,8.6,r)
-    const y = mix(-16.48+1.21*ramp(.81,1,Math.abs(a))+.4*Math.cos(depth*4+a), crest, (t+1)*.5)
-    const front = implant ? 0 : sectionZ(x,y,1)
-    points.setXYZ(i, x, y, z + front*(1-ramp(.0,.57,depth)) - .04)
+    const a = points.getX(i),
+      t = points.getY(i),
+      b = points.getZ(i)
+    const depth = (1 - b) * 0.5
+    const round = 0.78 * ramp(0.89, 1, Math.abs(t)) + 2.32 * ramp(0.51, 1, depth)
+    const x = a * (8.58 - round - 1.06 * clamp(-t) - 0.17 * Math.sin(t * 3.63 + depth))
+    const z = -depth * (7.18 - ramp(0.78, 1, Math.abs(a)) * 2.17 - 0.63 * ramp(0.82, 1, Math.abs(t)))
+    const r = Math.hypot(x, z)
+    const crest =
+      (implant ? 0.11 : 0.84) + 0.34 * Math.cos(r * 1.18) + 0.88 * ramp(3.8, 7.57, Math.abs(x)) - 1.22 * ramp(6, 8.6, r)
+    const y = mix(-16.48 + 1.21 * ramp(0.81, 1, Math.abs(a)) + 0.4 * Math.cos(depth * 4 + a), crest, (t + 1) * 0.5)
+    const front = implant ? 0 : sectionZ(x, y, 1)
+    points.setXYZ(i, x, y, z + front * (1 - ramp(0.0, 0.57, depth)) - 0.04)
   }
   geometry.computeVertexNormals()
   return geometry
@@ -26,8 +29,9 @@ function alveolus(implant: boolean) {
 
 export function support(uniforms: TissueUniforms, implant: boolean) {
   const mat = new T.ShaderMaterial({
-    uniforms:{...uniforms,uSeat:{value:1}}, side:T.DoubleSide,
-    vertexShader:`
+    uniforms: { ...uniforms, uSeat: { value: 1 } },
+    side: T.DoubleSide,
+    vertexShader: `
       varying vec3 vPos,vN,vV;
       void main(){
         vN=normal;
@@ -36,7 +40,7 @@ export function support(uniforms: TissueUniforms, implant: boolean) {
         vV=cameraPosition-p.xyz;
         gl_Position=projectionMatrix*viewMatrix*p;
       }`,
-    fragmentShader:`
+    fragmentShader: `
       varying vec3 vPos,vN,vV;
       uniform sampler2D grain;
       uniform highp sampler3D volume;
@@ -102,10 +106,10 @@ export function support(uniforms: TissueUniforms, implant: boolean) {
         color=mix(color,highlight(gumColor,8.),gum);
         gl_FragColor=vec4(color,uSeat);
       }`,
-    defines:implant ? {FIXTURE:1}:{},
+    defines: implant ? { FIXTURE: 1 } : {},
   })
-  const mesh=new T.Mesh(alveolus(implant),mat)
-  mesh.name='support'
-  mesh.userData.part='bone'
+  const mesh = new T.Mesh(alveolus(implant), mat)
+  mesh.name = 'support'
+  mesh.userData.part = 'bone'
   return mesh
 }

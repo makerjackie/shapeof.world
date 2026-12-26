@@ -5,15 +5,24 @@ import { patinaTexture, volumeTexture } from './surface'
 
 export function tissueUniforms(data: Uint8Array) {
   return {
-    volume: { value: volumeTexture(data) }, grain: { value: patinaTexture() },
-    origin: { value: new T.Vector3(X0 - DX * .5, Y0 - DX * .5, Z0 - DX * .5) },
+    volume: { value: volumeTexture(data) },
+    grain: { value: patinaTexture() },
+    origin: { value: new T.Vector3(X0 - DX * 0.5, Y0 - DX * 0.5, Z0 - DX * 0.5) },
     span: { value: new T.Vector3(NX * DX, NY * DX, NZ * DX) },
-    uPath: { value: 0 }, uElapsed: { value: 0 },
-    uCut: { value: 0 }, uGhost: { value: 0 }, uPhase: { value: 0 },
-    uDamage: { value: 0 }, uLesion: { value: new T.Vector4() }, uAccess: { value: 0 },
+    uPath: { value: 0 },
+    uElapsed: { value: 0 },
+    uCut: { value: 0 },
+    uGhost: { value: 0 },
+    uPhase: { value: 0 },
+    uDamage: { value: 0 },
+    uLesion: { value: new T.Vector4() },
+    uAccess: { value: 0 },
     uCore: { value: 0 },
-    uEdges: { value: new T.Vector3(2.83, -14.2, FLOOR) }, uTrim: { value: 0 }, uHover: { value: 0 },
-    uBone: { value: 0 }, uBite: { value: 0 },
+    uEdges: { value: new T.Vector3(2.83, -14.2, FLOOR) },
+    uTrim: { value: 0 },
+    uHover: { value: 0 },
+    uBone: { value: 0 },
+    uBite: { value: 0 },
   }
 }
 export type TissueUniforms = ReturnType<typeof tissueUniforms>
@@ -42,7 +51,9 @@ const common = `
     return vec4((c.rgb*255. - 128.)/56., c.a);
   }
 `
-export const vertex = common + `
+export const vertex =
+  common +
+  `
   void main() {
     vPos = position;
     vNormal0 = normal;
@@ -328,8 +339,10 @@ const well = `
 export function tissueMaterial(uniforms: TissueUniforms, kind: 'skin' | 'section' | 'pulp' | 'ceramic' | 'well') {
   const text = kind === 'pulp' ? pulp : kind === 'section' ? crossSection : kind === 'well' ? well : skin
   return new T.ShaderMaterial({
-    uniforms, defines: kind === 'section' ? { CUT: 1 } : kind === 'ceramic' ? { CERAMIC: 1 } : {},
-    vertexShader: vertex, fragmentShader: common + studio + lesion + text,
+    uniforms,
+    defines: kind === 'section' ? { CUT: 1 } : kind === 'ceramic' ? { CERAMIC: 1 } : {},
+    vertexShader: vertex,
+    fragmentShader: common + studio + lesion + text,
     side: kind === 'skin' || kind === 'pulp' ? T.FrontSide : T.DoubleSide,
   })
 }

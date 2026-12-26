@@ -104,6 +104,15 @@
   .wk:has(.teeth-canvas) .wk-card { max-height:35cqh; padding:8px 14px; }
   .wk:has(.teeth-canvas) .wk-tools .wk-round { width:34px; height:34px; }
 }
+@container (max-height:625px) and (orientation:portrait) {
+  .teeth-gauge span { line-height:1.1; padding:1px 4px; }
+  .wk .teeth-words > p:not(.wk-kicker) { line-height:1.42; }
+  .wk .teeth-words .wk-actions { margin-top:5px; }
+}
+@container (max-width:360px) and (orientation:portrait) {
+  .wk:has(.teeth-canvas) .wk-transport > div { gap:6px; padding-right:12px; }
+  .wk:has(.teeth-canvas):has(.wk-transport > p) .wk-tools { bottom:calc(var(--wk-rail) + 171px); }
+}
 @container (max-height:510px) and (orientation:landscape) {
   .wk .teeth-words { left:var(--wk-start); width:35cqw; top:calc(var(--wk-top) - 4px); }
   .wk .teeth-words h2 { margin:4px 0; font-size:clamp(17px,2.35cqw,21px); line-height:1.24; }

@@ -17,7 +17,9 @@ const varying = `
   varying float vTooth;
   varying vec3 vContact;
 `
-const vertexShader = varying + `
+const vertexShader =
+  varying +
+  `
   attribute vec3 contact;
   #ifndef GINGIVA
     attribute float toothType;
@@ -37,7 +39,9 @@ const vertexShader = varying + `
     gl_Position = projectionMatrix * viewMatrix * world;
   }
 `
-const fragmentShader = varying + `
+const fragmentShader =
+  varying +
+  `
   uniform sampler2D grain;
   uniform float uHover, uReveal, uBite;
   float sat(float x) { return clamp(x, 0., 1.); }
@@ -93,13 +97,21 @@ export function createArch(texture?: T.Texture) {
   group.add(upper)
   const shared = {
     grain: { value: texture ?? patinaTexture() },
-    uBite: { value: 0 }, uHover: { value: 0 }, uReveal: { value: 1 },
+    uBite: { value: 0 },
+    uHover: { value: 0 },
+    uReveal: { value: 1 },
   }
-  const material = (gum: boolean) => new T.ShaderMaterial({
-    uniforms: shared, vertexShader, fragmentShader, vertexColors: true,
-    defines: gum ? { GINGIVA: 1 } : {}, toneMapped: false,
-  })
-  const enamel = material(false), tissue = material(true)
+  const material = (gum: boolean) =>
+    new T.ShaderMaterial({
+      uniforms: shared,
+      vertexShader,
+      fragmentShader,
+      vertexColors: true,
+      defines: gum ? { GINGIVA: 1 } : {},
+      toneMapped: false,
+    })
+  const enamel = material(false),
+    tissue = material(true)
   const meshes: T.Mesh[] = []
   const ranges = new Map<T.Object3D, ToothRange[]>()
   for (const above of [false, true]) {
@@ -128,11 +140,14 @@ export function createArch(texture?: T.Texture) {
   function toothAt(hit: T.Intersection) {
     const i = hit.faceIndex
     if (i == null) return
-    return ranges.get(hit.object)?.find(t => i >= t.firstFace && i < t.endFace)?.fdi
+    return ranges.get(hit.object)?.find((t) => i >= t.firstFace && i < t.endFace)?.fdi
   }
 
   return {
-    group, update, center, toothAt,
+    group,
+    update,
+    center,
+    toothAt,
     partAt(hit: T.Intersection): Kind | undefined {
       const id = toothAt(hit)
       if (id !== undefined) return kind(id)
@@ -141,18 +156,18 @@ export function createArch(texture?: T.Texture) {
     anchor(fdi: number) {
       if (fdi === 36) return group.localToWorld(new T.Vector3(0, 4.1, 5.08))
       for (const [mesh, teeth] of ranges) {
-        const t = teeth.find(t => t.fdi === fdi)
+        const t = teeth.find((t) => t.fdi === fdi)
         if (t) return mesh.localToWorld(t.anchor.clone())
       }
     },
     focus(part: string | null) {
-      shared.uHover.value = kinds.findIndex(k => k === part) + 1
+      shared.uHover.value = kinds.findIndex((k) => k === part) + 1
     },
     reveal(t: number) {
       shared.uReveal.value = T.MathUtils.clamp(t, 0, 1)
       for (const mesh of meshes) mesh.visible = t > 0
       for (const mat of [enamel, tissue]) {
-        if (mat.transparent !== (t < 1)) {
+        if (mat.transparent !== t < 1) {
           mat.transparent = t < 1
           mat.needsUpdate = true
         }
