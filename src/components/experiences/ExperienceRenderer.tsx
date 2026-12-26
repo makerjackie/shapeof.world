@@ -55,7 +55,7 @@ export function ExperienceRenderer({
 
   // SSR 与首次渲染必须和服务端一致，所以能力探测放在 mount 之后。
   const [blockedWorld, setBlockedWorld] = useState<string | null>(null)
-  const needsGl = runtimeNeedsWebgl(world.runtime, world.experiencePolicy.canvasFallback)
+  const needsGl = runtimeNeedsWebgl(world.runtime, world.experiencePolicy?.canvasFallback)
   useEffect(() => {
     if (!needsGl) return
     if (detectWebglSupport() !== 'unavailable') return

@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { ExperienceControls } from '~/components/ExperienceShell'
 import type { WorldExperience } from '~/data/worlds/types'
+import { resetWebglSupportCache } from '~/lib/webgl'
 import { getWorldDownload } from '~/lib/world-download'
 import { ExperienceRenderer } from './ExperienceRenderer'
 import { ClientExperienceRenderer } from './ExperienceRenderer.client'
@@ -48,6 +49,7 @@ describe('world renderer loading', () => {
   afterEach(() => {
     act(() => root.unmount())
     container.remove()
+    resetWebglSupportCache()
     vi.restoreAllMocks()
     vi.useRealTimers()
     vi.unstubAllGlobals()
@@ -139,6 +141,26 @@ describe('world renderer loading', () => {
     expect(container.querySelector('[role="alert"]')).not.toBeNull()
     expect(trackEvent).toHaveBeenCalledWith({ event: 'experience_error', worldId: world.id, value: 'error' })
     expect(trackEvent).not.toHaveBeenCalledWith(expect.objectContaining({ event: 'experience_load_timeout' }))
+  })
+
+  it('only blocks GL-dependent worlds, even when the next renderer is opened without remounting', async () => {
+    const context = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
+    const needsGL: WorldExperience = { ...world, runtime: 'scene-3d', experiencePolicy: { entryMode: 'direct', shellMode: 'minimal' } }
+    await act(async () => root.render(createElement(ExperienceRenderer, { world: needsGL, controls })))
+    expect(context).toHaveBeenCalledWith('webgl2')
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain('experience.fallback.webgl')
+    expect(trackEvent).toHaveBeenCalledWith({ event: 'experience_error', worldId: world.id, value: 'webgl-unavailable' })
+
+    const software: WorldExperience = {
+      ...needsGL, id: 'software-world', renderer: 'software-world',
+      experiencePolicy: { ...needsGL.experiencePolicy, canvasFallback: true },
+    }
+    await act(async () => root.render(createElement(ExperienceRenderer, { world: software, controls })))
+    await act(async () => vi.advanceTimersByTimeAsync(100))
+    await act(async () => resolveWorld({ default: () => createElement('canvas', { 'aria-label': '2D alternative' }) }))
+    expect(container.querySelector('canvas[aria-label="2D alternative"]')).not.toBeNull()
+    expect(container.querySelector('[role="alert"]')).toBeNull()
+    expect(trackEvent).not.toHaveBeenCalledWith(expect.objectContaining({ event: 'experience_error', worldId: software.id }))
   })
 
   it('renders the outer client-only boundary and resolves the world', async () => {
