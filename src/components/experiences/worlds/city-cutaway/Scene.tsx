@@ -1,0 +1,191 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { useShareCapture } from '~/components/experiences/useShareableState'
+import { Action, Pin } from '~/components/experiences/world-kit'
+import { useExperienceI18n } from '~/i18n/experience'
+import { Fine } from '~/lib/fine-screen'
+import { useWorldReducedMotion } from '~/lib/world-motion'
+import { cancelWorldFrame, requestWorldFrame, subscribeWorldPlayback } from '~/lib/world-playback'
+import { Director, experiment, watchpoint, type Guide } from './director'
+import { district } from './district'
+import { gestures } from './gestures'
+import type { Drainage } from './model'
+import { markers, pointsFor } from './points'
+import type { CitySound } from './sound'
+import type { StepId } from './story'
+import type { View } from './view'
+
+type SceneProps={
+  guide:Guide; audio:CitySound
+  sample:(water:Drainage)=>void
+  pick:(id:StepId)=>void
+  hold:(view:View,spread:number)=>void
+}
+
+export function Scene(props:SceneProps) {
+  const tx=useExperienceI18n()
+  const ref=useRef<HTMLCanvasElement>(null)
+  const pins=useRef<HTMLDivElement>(null)
+  const [fault,setFault]=useState(false)
+  const [attempt,retry]=useState(0)
+  // Keep the simulation independent of the WebGL context. A driver reset
+  // should only rebuild the renderer, not empty a well or restart the guide.
+  const simulation=useRef<Director|null>(null)
+  const read=useRef<()=>string|null>(()=>null)
+  useShareCapture(useCallback(()=>read.current(),[]))
+  const {guide,pick}=props
+  const reduced=useWorldReducedMotion()
+  const targets=pointsFor(guide)
+  const latest=useRef({...props,targets,reduced})
+  latest.current={...props,targets,reduced}
+
+  useEffect(()=>{
+    const canvas=ref.current, root=pins.current
+    if(!canvas||!root)return
+    let running=true,handle=0,detach:undefined|(()=>void)
+    const fail=(error:unknown)=>{
+      latest.current.audio.muteUntilNextFrame()
+      console.error('City cutaway',error)
+      if(running)setFault(true)
+      cancelWorldFrame(handle)
+      running=false
+    }
+    const mount=()=>{
+      if(!running)return
+      const d=simulation.current??=new Director(latest.current.guide,latest.current.reduced)
+      const mobile=matchMedia('(pointer:coarse)').matches || Math.max(canvas.clientHeight,canvas.clientWidth)<890
+      const city=district(canvas,mobile)
+      const fine=new Fine(.43)
+      const labels=markers(root)
+      let w=0,h=0,dpr=0,at=0,ready=false
+      let throttled=1,count=0,late=0,fast=0
+      let sampleAt=-1,spread=0,wait=0
+      let previous=latest.current.guide
+      const resize=()=>{
+        w=Math.max(1,canvas.clientWidth)
+        h=Math.max(1,canvas.clientHeight)
+        const max=Math.sqrt((mobile?1.68e6:3.54e6)/(w*h))
+        dpr=fine.ratio(w,h,Math.min(devicePixelRatio||1,mobile?1.84:1.64,max)*throttled)
+        d.resize(w,h)
+        city.resize(w,h,dpr)
+        labels.update()
+      }
+      const observer=new ResizeObserver(resize)
+      observer.observe(canvas)
+      resize()
+      const release=gestures(canvas,d,(x,y)=>{
+        const hit=city.pick(x,y)
+        if(hit)latest.current.pick(hit)
+      },v=>latest.current.hold(v,spread))
+      const rest=()=>{at=0;fine.rest();count=late=0}
+      const unsubscribe=subscribeWorldPlayback({onResume:rest,onPause:rest})
+      const visible=()=>{
+        cancelWorldFrame(handle)
+        rest()
+        if(!document.hidden&&running)handle=requestWorldFrame(render)
+      }
+      const restored=()=>{setFault(false);retry(n=>n+1)}
+      const lost=(e:Event)=>{
+        e.preventDefault()
+        canvas.dataset.ready='false'
+        fail(new Error('WebGL context lost'))
+        // Release this renderer before the driver supplies a fresh context.
+        // Its old buffer and vertex array handles cannot be deleted there.
+        detach?.()
+        detach=()=>canvas.removeEventListener('webglcontextrestored',restored)
+        canvas.addEventListener('webglcontextrestored',restored,{once:true})
+      }
+      canvas.addEventListener('webglcontextlost',lost)
+      document.addEventListener('visibilitychange',visible)
+      window.addEventListener('resize',resize)
+      const density=(s:number)=>{
+        if(fine.tick(s))resize()
+        if(fine.on || s<=0||s>.22)return
+        if(s>.034)late++
+        if(++count>=48){
+          if(late>15 && throttled>.65){
+            throttled=Math.max(.65,throttled*.836)
+            resize()
+          }
+          fast=late<2?fast+1:0
+          if(fast>=8 && throttled<1){throttled=Math.min(1,throttled+.09);fast=0;resize()}
+          count=late=0
+        }
+      }
+      function render(now:number) {
+        if(!running||document.hidden)return
+        try {
+          const live=latest.current
+          const settings=live.guide
+          const seconds=at?Math.max(0,(now-at)/1000):0
+          at=now
+          if(settings!==previous){
+            labels.update()
+            if(previous.visit!==settings.visit || previous.detail!==settings.detail || watchpoint(settings)!==watchpoint(previous))wait=.285
+            previous=settings
+          }
+          const delta=Math.min(seconds,.068)
+          const {f,moving,manual}=d.tick(settings,delta,live.reduced)
+          spread=f.cut
+          const {trainX,r}=city.paint(d.view,f,moving||manual)
+          fine.show(city.renderer)
+          if(!ready){
+            canvas!.dataset.ready='true'
+            ready=true
+            rest()
+          }
+          wait-=delta
+          labels.draw(city.camera,live.targets,w,h,wait>0 || (moving && !manual))
+          if(experiment(f.stage) && (sampleAt<0 || now-sampleAt>143)){
+            sampleAt=now
+            live.sample(d.water)
+          }
+          live.audio.update({
+            scene:settings.gate?'entrance':watchpoint(settings),barrier:f.rise,depth:f.pond,
+            cut:f.cut,distance:f.distance,rain:f.rain,pump:f.pump,slow:f.slow,
+            waterFlow:Math.max(f.flow,f.gravity),paused:experiment(f.stage)&&!settings.running,
+            train:trainX-d.view[0],proximity:Math.min(1,16/Math.max(1,r)),
+            action:f.action,elapsed:f.elapsed,
+          })
+          density(seconds)
+          handle=requestWorldFrame(render)
+        } catch(e){fail(e)}
+      }
+      read.current=()=>{
+        if(!running||!ready)return null
+        const {f}=d.tick(latest.current.guide,0,latest.current.reduced)
+        city.paint(d.view,f,true)
+        fine.show(city.renderer)
+        return canvas.toDataURL('image/jpeg',.92)
+      }
+      detach=()=>{
+        observer.disconnect()
+        unsubscribe()
+        release()
+        document.removeEventListener('visibilitychange',visible)
+        window.removeEventListener('resize',resize)
+        canvas.removeEventListener('webglcontextlost',lost)
+        labels.dispose()
+        city.dispose()
+      }
+      if(!document.hidden)render(performance.now())
+    }
+    handle=requestWorldFrame(()=>{try{mount()}catch(e){fail(e)}})
+    return ()=>{
+      running=false
+      cancelWorldFrame(handle)
+      detach?.()
+      read.current=()=>null
+    }
+  },[attempt])
+
+  return <>
+    <canvas key={attempt} ref={ref} className="city-scene" aria-label={tx('城市剖面')} data-scene={guide.step} />
+    <div className={guide.step==='return'&&guide.acted?'city-points city-map':'city-points'} ref={pins} data-experience-overlay="true">
+      {targets.map(([id,name])=><span key={id+name}><Pin label={tx(name)} always={targets.length>1} onClick={()=>pick(id)}/></span>)}
+    </div>
+    {fault&&<div className="city-fault" role="alert">
+      <p>{tx('三维画面暂时无法显示。')}</p>
+      <Action outline onClick={()=>{setFault(false);retry(n=>n+1)}}>{tx('再次加载场景')}</Action>
+    </div>}
+  </>
+}

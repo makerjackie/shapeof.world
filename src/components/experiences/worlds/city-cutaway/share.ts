@@ -1,0 +1,51 @@
+import { readBoolean, readNumber, readOption, type ShareState } from '~/lib/share-state'
+import { experiment, start, waterAtStart, type Guide } from './director'
+import { catchment, depth, initialDrainage, type Drainage } from './model'
+import { ids, story } from './story'
+import { maxExtent, maxSpan, type View } from './view'
+
+export function restore(link:Record<string,string>) {
+  const step=readOption(link,'step',ids,'street')
+  const p=start(step)
+  if(story[step].after) {
+    p.acted=readBoolean(link,'act',false)
+    if(p.acted)p.trial=1
+  }
+  p.detail=readBoolean(link,'detail',false)
+  p.spread=readNumber(link,'lift',1,{min:0,max:1})
+  if(experiment(step)) {
+    p.rain=readNumber(link,'rain',p.rain,{min:0,max:160})
+    p.running=readBoolean(link,'run',true)
+    p.gate=readBoolean(link,'gate',false)
+    p.away=!p.gate&&readBoolean(link,'away',false)
+    const source=waterAtStart(step)
+    p.initial=initialDrainage(readNumber(link,'d',depth(source)*1000,{min:0,max:catchment.kerb*1000}),
+      readNumber(link,'well',source.well,{min:0,max:catchment.wetWell}))
+    if(p.initial.well>catchment.pumpOff && p.initial.well<catchment.pumpOn)p.initial.pumping=readBoolean(link,'pump',false)
+    // A paused scene has no next integration step. Preserve its last measured
+    // flow rates separately from the latch that controls the next pump cycle.
+    const s=p.initial
+    s.pumpRate=readNumber(link,'qp',s.pumping?catchment.pump:0,{min:0,max:catchment.pump})
+    s.inletRate=readNumber(link,'qi',0,{min:0,max:catchment.inlet})
+    s.outletRate=s.pumpRate+readNumber(link,'qg',0,{min:0,max:catchment.gravity})
+  }
+  const ranges=[[-121,124],[-14,54],[-26,10],[-1.489,1.489],[-.119,1.315],[.58,maxSpan],[.53,maxExtent]]
+  const v=ranges.map(([min,max],i)=>readNumber(link,'v'+i,NaN,{min,max}))
+  if(v.every(Number.isFinite))p.hold=v as View
+  return p
+}
+export function describe(p:Guide,water:Drainage):ShareState {
+  const state:ShareState={step:p.step}
+  if(p.acted)state.act=true
+  if(p.detail)state.detail=true
+  if(p.step==='slice'||(p.hold && p.step==='street'))state.lift=p.spread
+  if(p.hold)p.hold.forEach((value,i)=>{state['v'+i]=value})
+  if(experiment(p.step)){
+    if(p.gate)state.gate=true
+    Object.assign(state,{
+      rain:p.rain,run:p.running,away:p.away,d:depth(water)*1000,well:water.well,pump:water.pumping,
+      qi:water.inletRate,qp:water.pumpRate,qg:Math.max(0,water.outletRate-water.pumpRate),
+    })
+  }
+  return state
+}

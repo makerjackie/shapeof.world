@@ -1,0 +1,90 @@
+.city-scene { position:absolute; inset:0; width:100%; height:100%; cursor:grab; background:#0b1926; }
+.city-scene[data-drag] { cursor:grabbing; }
+.city-fault { position:absolute; inset:0; display:flex; flex-direction:column; justify-content:center; align-items:center; gap:18px; }
+.city-points { position:absolute; inset:0; pointer-events:none; }
+.city-points > span { position:absolute; top:0; left:0; visibility:hidden; pointer-events:auto; }
+.city-touch { display:none; }
+@container (min-width:721px) and (max-width:1100px) and (min-height:511px) {
+  .wk:has(.city-scene) .wk-tools { flex-direction:column; }
+}
+.wk:has(.city-scene) .wk-readout { bottom:calc(var(--wk-rail) + 90px); }
+.wk:has(.city-meter) .wk-title { top:calc(var(--wk-top) + 30px); }
+.wk:has(.city-scene) .city-meter .wk-tabs { position:static; display:flex; pointer-events:auto; transform:none; gap:2px; padding:3px; width:fit-content; }
+.wk .city-meter .wk-tabs button { padding:0 11px; font-size:13px; min-width:52px; height:35px; }
+@media (pointer:coarse) {
+  .city-mouse { display:none; }
+  .city-touch { display:inline; }
+}
+@container ((max-width: 720px) or (max-aspect-ratio: 9/10)) and (min-height: 511px) {
+  .wk:has(.city-scene) .wk-readout { display:flex; flex-wrap:wrap; left:5cqw; right:5cqw; max-width:none; font-size:13px; gap:3px 16px; }
+  .wk:has(.city-scene) .wk-readout > div { gap:6px; }
+  .wk:has(.city-scene) .city-meter { bottom:calc(var(--wk-rail) + 137px); align-items:center; }
+  .wk:has(.city-scene) .city-cooling { right:74px; bottom:calc(var(--wk-rail) + 66px); }
+  .wk:has(.city-scene) .wk-tools { right:3cqw; }
+  .wk:has(.city-scene):has(.wk-transport) .wk-tools { display:flex; flex-direction:column; bottom:calc(var(--wk-rail) + 131px); }
+  .wk:has(.city-scene) .city-meter { right:65px; }
+  .wk:has(.city-meter) .wk-title { top:calc(var(--wk-top) + 14px); }
+  .wk:has(.city-cooling) .wk-tools { display:flex; flex-direction:column; bottom:calc(var(--wk-rail) + 66px); }
+  .wk:has(.city-scene) .wk-transport { bottom:calc(var(--wk-rail) + 66px); }
+  .wk:has(.city-scene) .wk-transport > div { gap:9px; }
+  .wk:has(.city-scene) .wk-transport span { font-size:12px; }
+}
+@container (max-height:510px) and (orientation:landscape) {
+  .wk:has(.city-scene) .wk-readout { left:auto; bottom:auto; top:calc(var(--wk-top) + 6px); right:18px; min-width:124px; display:grid; gap:2px; font-size:12px; }
+  .wk:has(.city-scene) .wk-readout > div { gap:8px; }
+  .wk:has(.city-scene):has(.wk-steps) .wk-tools { right:8px; bottom:calc(var(--wk-rail) + 5px); }
+  .wk:has(.city-scene) .wk-title { max-width:min(36cqw,260px); top:calc(var(--wk-top) - 4px); }
+  .wk:has(.city-scene) .wk-title.is-opening { max-width:51cqw; }
+  .wk:has(.city-scene) .wk-card { left:auto; right:14px; width:min(36cqw,280px); }
+  .wk:has(.city-scene):has(.wk-transport) .wk-card { bottom:auto; max-height:calc(100cqh - var(--wk-top) - 99px); }
+  .wk:has(.city-scene) .wk-card-body { font-size:13px; line-height:1.5; }
+  .wk:has(.city-meter) .wk-title { top:calc(var(--wk-top) - 4px); }
+  .wk .city-meter .wk-tabs button { min-width:42px; padding:0 7px; height:29px; font-size:12px; }
+  .wk:has(.city-scene) .wk-actions { margin-top:7px; }
+  .wk:has(.city-scene) .wk-action.is-outline { padding-inline:14px; min-height:35px; font-size:13px; }
+}
+@container (max-height:510px) and (orientation:landscape) and (max-width:804px) {
+  /* Leave the three tools a clear 114px at the end of the step bar. */
+  .wk:has(.city-scene) .wk-steps { left:calc(50% - 50px); width:calc(100cqw - 130px); }
+  .wk:has(.city-scene) .wk-transport { bottom:calc(var(--wk-rail) + 53px); }
+  .wk:has(.city-scene) .wk-title { max-width:38cqw; left:18px; }
+  .wk:has(.city-scene) .wk-readout { font-size:12px; line-height:1.25; }
+  .wk:has(.city-scene) .wk-readout > div { gap:6px; }
+  .wk:has(.city-scene) .wk-tools { flex-direction:row; }
+}
+@container (max-height:345px) and (orientation:landscape) {
+  .wk:has(.city-scene) .wk-title h2 { font-size:16px; }
+  .wk:has(.city-scene) .wk-title > p:not(.wk-kicker) { line-height:1.36; }
+  .wk:has(.city-scene) .wk-action.is-outline { min-height:31px; }
+}
+
+
+/* The panorama fits each label around the projected landmark. Keep all
+   four tappable even when there is little distance between the far sites. */
+.wk .city-map .wk-pin[data-always] span {
+  top:50%;
+  bottom:auto;
+  transform:var(--place,none);
+  opacity:var(--named,0);
+  transition:opacity .16s;
+  white-space:nowrap;
+  width:max-content;
+}
+@container (max-width:760px) or (max-height:510px) {
+  .wk .city-map .wk-pin[data-always] span { font-size:12px; padding:5px 8px; }
+}
+@container (max-height:780px) and (max-aspect-ratio:1/1) {
+  .wk:has(.city-map) .wk-title { top:calc(var(--wk-top) - 2px); }
+  .wk:has(.city-map) .wk-title h2 { margin:0 0 4px; font-size:21px; }
+  .wk:has(.city-map) .wk-title .wk-kicker { display:none; }
+  .wk:has(.city-map) .wk-title > p:not(.wk-kicker) { font-size:13px; line-height:1.48; }
+  .wk:has(.city-map) .wk-actions { margin-top:9px; }
+  .wk:has(.city-map) .wk-action.is-outline { font-size:13px; min-height:38px; padding-inline:14px; }
+}
+@container (max-height:630px) {
+  .wk:has(.city-map) .wk-hint { display:none; }
+}
+@container (max-height:415px) and (orientation:landscape) {
+  .wk:has(.city-map) .wk-title .wk-kicker { display:none; }
+  .wk:has(.city-map) .wk-title h2 { margin-top:0; }
+}
