@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { Batch, group, painted, pi, random, tau, vec } from './craft'
-import { clamp, lerp } from './model'
+import { clamp, fade, lerp } from './model'
 import { skyline } from './skyline'
 
 const direction = vec(.68, .292, .79).normalize()
@@ -112,18 +112,22 @@ function coast(root: T.Scene) {
   for (let ridge = 0; ridge < 3; ridge++) {
     const phase = rand() * tau
     const at = (i: number, r: number): [number, number, number] => {
-      const theta = i * tau / 360
+      const theta = i * tau / 720
       const radius = 2200 + 600 * ridge + Math.sin(theta * 4) * 260 + r * 620
-      const opening = clamp((Math.cos(theta) + .79) * 7)
-      const h = opening * (114 + 66 * ridge + 57 * Math.sin(5 * theta + phase)
-        + 42 * Math.sin(11 * theta - phase) + 26 * Math.cos(34 * theta + phase) + 16 * Math.sin(87 * theta))
-      return [Math.cos(theta) * radius, r ? Math.max(5, h) : -8, Math.sin(theta) * radius]
+      // Each headland must meet the water before its last segment ends.
+      // A fixed angular cut leaves a vertical cliff visible from the tug.
+      const opening = fade(Math.cos(theta), -.79 - .02 * ridge, -.6)
+      const h = 114 + 66 * ridge + 57 * Math.sin(5 * theta + phase)
+        + 42 * Math.sin(11 * theta - phase) + 26 * Math.cos(34 * theta + phase)
+        + 16 * Math.sin(87 * theta) + 4 * Math.cos(157 * theta - phase)
+      return [Math.cos(theta) * radius, r ? Math.max(5, h) * opening - 1 : -8, Math.sin(theta) * radius]
     }
-    for (let i = 0; i < 360; i++) {
-      if (i > 152 && i < 231) continue
+    for (let i = 0; i < 720; i++) {
+      const here = at(i, 1), next = at(i + 1, 1)
+      if (here[1] <= -1 && next[1] <= -1) continue
       const shade = new T.Color(['#4c6b74', '#556c80', '#778998'][ridge])
       shade.multiplyScalar(.92 + rand() * .08)
-      blocks.quad(at(i, 1), at(i, 0), at(i + 1, 0), at(i + 1, 1), shade, 'matte')
+      blocks.quad(here, at(i, 0), at(i + 1, 0), next, shade, 'matte')
     }
   }
   for (let i = 0; i < 30; i++) {
