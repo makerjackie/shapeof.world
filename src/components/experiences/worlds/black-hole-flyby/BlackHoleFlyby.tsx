@@ -6,6 +6,7 @@ import { useIncomingShareState, useShareableState, useShareCapture } from '~/com
 import { Action, Card, Hint, Slider, StepBar, Tool, Tools, Transport, WorldStage, WorldTitle, type Step } from '~/components/experiences/world-kit'
 import { useI18n } from '~/i18n'
 import { useExperienceI18n } from '~/i18n/experience'
+import { readBoolean } from '~/lib/share-state'
 import { useSiteBgm } from '~/lib/site-bgm'
 import { observeWorldReducedMotion, worldPrefersReducedMotion } from '~/lib/world-motion'
 import cabinStill from './assets/still-cabin.webp?url'
@@ -47,7 +48,10 @@ export function BlackHoleFlyby({ controls }: { controls: ExperienceControls }) {
   const [wish, setWish] = useState(start.wish)
   const [dials, setDials] = useState(start.dials)
   const [news, setNews] = useState<News | null>(null)
-  const [tried, setTried] = useState(() => wish.gone || dials.bend < .98 || dials.at > 0 || (wish.look === 'free' && !!(start.position.az || start.position.el)))
+  // Resetting a dial does not undo trying the experiment. Restore this
+  // separately from the camera so Next will not replay a completed demo.
+  const [tried, setTried] = useState(() => readBoolean(incoming, 'tried',
+    wish.gone || dials.bend < .98 || dials.at > 0 || (wish.look === 'free' && !!(start.position.az || start.position.el))))
   const [heading, setHeading] = useState<0 | 1 | null>(null)
   const [panel, setPanel] = useState(false)
   const [sky, setSky] = useState<Sky>('waiting')
@@ -60,7 +64,9 @@ export function BlackHoleFlyby({ controls }: { controls: ExperienceControls }) {
   const { sound, muted, toggle } = useFlightSound(failed)
   const { mode, leg, spot } = wish, now = stopFor(wish), aboard = mode === 'ship' && !wish.opening && now !== 'free'
 
-  useShareableState({ state: shareJourney(wish, dials, news?.position ?? start.position) })
+  const shared = shareJourney(wish, dials, news?.position ?? start.position)
+  if (tried) shared.tried = true
+  useShareableState({ state: shared })
   useShareCapture(useCallback(() => director.current?.snapshot() ?? null, []))
   const ask = (next: Partial<Wish>) => setWish(was => ({ ...was, ...next }))
   const dial = (next: Partial<Dials>) => {
