@@ -77,7 +77,7 @@ function Storm({ mode, live, view, sound, onTick, onSlow }: { mode: ModeId; live
   const calm = useMemo(() => worldPrefersReducedMotion(), [])
   const drag = useRef({ yaw: 0, pitch: 0, zoom: 1, vyaw: 0, vpitch: 0, held: false, touched: false })
   const move = useRef({ ready: false, seek: 0, mode, still: 0, clock: 0, wallTime: 0, version: 0, volume: false, sink: false, width: 0, height: 0 })
-  const look = useRef<StormLook>({ wind: megi.wind, wall: 9.5, eye: 1, tall: 1, cut: 1e5, tint: 0, cirrus: 1, glow: 0, sea: megi.sea, seaShow: 0, map: 0, air: 1, haze: 1, sun: new Vector3(...eyeSun), sunPower: 3, exposure: 0.8, glass: 0, mist: 0, spray: 0, near: 0, gale: 50, blow: new Vector2(1, 0), mixed: 0, swell: 1, going: new Vector3(0, 0, 1), flash: new Vector4(), speed: 1 })
+  const look = useRef<StormLook>({ wind: megi.wind, wall: 9.5, eye: 1, tall: 1, cut: 1e5, tint: 0, cirrus: 1, glow: 0, sea: megi.sea, seaShow: 0, map: 0, air: 1, haze: 1, sun: new Vector3(...eyeSun), sunPower: 3, exposure: 0.8, glass: 0, mist: 0, spray: 0, near: 0, gale: 50, blow: new Vector2(1, 0), mixed: 0, swell: 1, going: new Vector3(0, 0, 1), flash: new Vector4(0, 0, 0, 0), speed: 1 })
   const shower = useRef<Shower>({ amount: 0, flow: new Vector3(), light: 1, still: false })
   const bolt = useRef({ next: 1.9, gustNext: 4, lastFlight: 0, clock: 0 })
   const showing = useRef<Showing>({ first: null, second: null, depth: null, mix: 0, live: null, liveMix: 0, white: 0, fog: new Vector3(), ahead: new Vector2(0.5, 0.5), sun: new Vector3(), time: 0, aspect: 1, scale: 1 })
