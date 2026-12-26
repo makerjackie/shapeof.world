@@ -38,7 +38,7 @@ vec2 mapFor(vec2 p){ return .5+.5*asinh(p/KNEE)/WIDE; }
 vec2 placeFor(vec2 uv){ return KNEE*sinh((uv*2.-1.)*WIDE); }
 vec2 turnBy(vec2 p, float a){ float c = cos(a), s = sin(a); return vec2(c*p.x-s*p.y, s*p.x+c*p.y); }`
 
-/** Storm atlas before advection. r: cover, g: cloud-top height / 18 km, b: rain bands under the canopy, a: low clouds. */
+/** Storm atlas. r: cover, g: cloud-top height / 18 km, b: rain bands, a: low deck inside the eye, cirrus outside. */
 export const weatherFragment = head + mapping + /* glsl */ `
 uniform sampler2D uStorm, uRelief;
 uniform sampler3D uNoise;
@@ -99,9 +99,16 @@ void main(){
   // Torn stratocumulus below the inversion in the eye. Stretch the deck
   // around the rim and leave some windows onto the water.
   vec2 q = turnBy(p, -1.25*lr);
-  float low = smoothstep(.27,.63,textureLod(uNoise,vec3(q/17.,.45),0.).r*.62+
-    textureLod(uNoise,vec3(q/6.5,.2),0.).g*.38) * smoothstep(.3,6.,r);
-  outColor = vec4(cover,top,bands,low);
+  float low = smoothstep(.29,.65,textureLod(uNoise,vec3(q/17.,.45),0.).r*.62+
+    textureLod(uNoise,vec3(q/6.5,.2),0.).g*.38) * (.52+.48*smoothstep(.1,6.,r));
+  // Beyond the low deck in the eye, store thin ice streaming off the
+  // cloud tops. A logarithmic spiral turns the same cell noise into wisps.
+  vec2 sweep = turnBy(p,-2.14*lr+.07*warp);
+  float fibre = textureLod(uNoise,vec3(sweep/175.,lr*8.1+lift*.65),0.).a;
+  float wisp = textureLod(uNoise,vec3(sweep/78.,lr*16.4+crosswind*.44),0.).g;
+  float icy = smoothstep(.39,.85,.44*fibre+.31*crosswind+.25*wisp+.13*(ridge-.40));
+  icy *= whole*(1.-smoothstep(225.,495.,r))*(.48+.52*smoothstep(.22,.75,m.x));
+  outColor = vec4(cover,top,bands,mix(low,icy,smoothstep(19.,24.,r)));
 }`
 
 /** Geometry of the curved Earth and the storm's outline. */
@@ -169,10 +176,11 @@ float outline(vec3 p, Flow flow, float lump, out float h, out float top, out flo
   float floorKm = .31+.16*lump+.20*(1.-arm);
   float towers = clamp(arm*1.10 - .55*pow(clamp(h/max(reach,.5),0.,1.),2.), 0., .80) * ss(floorKm,floorKm+.82,h) * (1.-ss(reach-1.4,reach+2.8,h));
   float wall = grown * (1.-ss(inside+9., inside+19., r)) * ss(.23+.24*lump,.94+.34*lump,h) * (1.-ss(roof-1.7, roof+.35, h));
-  float deck = .50*w.w * ss(.64,.94,h) * (1.-ss(1.,1.95+lump*.54,h)) * (1.-eye) * uEye;
+  float deck = .96*w.w * ss(.40,.86,h) * (1.-ss(1.,2.16+lump*.54,h)) * (1.-eye) * uEye;
   wet = max(arm*arm*.8, wall>0.||h<.7 ? grown*(1.-ss(inside+9., inside+19., r)) : 0.) * eye * (1.-ss(.5,3.2,h));
   towers *= mix(1.,.47*ss(.6,5.7,h),cutaway);
-  float body = max(max(canopy, max(towers, wall))*open, deck);
+  float cirrus = w.w*ss(26.,45.,r)*ss(12.,14.1,h)*(1.-ss(14.,15.7+.5*lump,h));
+  float body = max(max(canopy, max(towers, wall))*open, max(deck,.32*cirrus));
   return body*(1.-cutaway*ss(72.,119.,r+lump*18.));
 }`
 
@@ -203,7 +211,7 @@ uniform vec3 uCam; uniform mat4 uUnproject; uniform vec2 uNudge;
 vec3 rayFor(vec2 uv){ vec4 q = uUnproject*vec4((uv+uNudge)*2.-1., .5, 1.); return normalize(q.xyz/q.w); }`
 
 export const cloudFragment = head + storm + phase + air + cameraRays + /* glsl */ `
-uniform int uSteps; uniform float uPixel, uTime, uFrame, uTint, uSunPower, uWarm; uniform vec4 uFlash;
+uniform int uSteps; uniform float uPixel, uTime, uFrame, uTint, uSunPower, uWarm, uCirrus; uniform vec4 uFlash;
 layout(location=0) out vec4 outColor; layout(location=1) out vec4 outDepth;
 /** Share both material coordinates through every scale of detail.
  * Buoyant billows slowly rise, while the cloud base stays at its altitude. */
@@ -249,7 +257,14 @@ float density(vec3 p, float t, int detail, out float body, out float h, out floa
     float knob = stretch(cell,.26,.70); float e = (1.-knob)*mix(.62,.34,high)*near*(1.-d*.62); d = clamp((d-e)/(1.-e),0.,1.); hollowness += (1.-knob)*.75*near;
     if(t<26.&&d>0.){ float crumb = stretch(cellAt(q, up, 1.7, max(lod+3.8,0.)).g,.26,.70); e = (1.-crumb)*.42*(1.-ss(9.,26.,t))*(1.-d*.8); d = clamp((d-e)/(1.-e),0.,1.); }
     if(t<6.&&d>0.){ float shred = stretch(cellAt(q, up, .43, max(lod+5.8,0.)).g,.26,.70); float e2 = (1.-shred)*.40*(1.-ss(2.,6.,t))*(1.-d*.7); d = clamp((d-e2)/(1.-e2),0.,1.); } }
-  return mix(min(1.,d*2.4), d*d, distant); }
+  if(h<2.6 && uEye>0. && length(p.xz)<uWall+3.){
+    float loose = ss(.15,.73,body+(billow-.52)*.39);
+    d = max(d,.60*loose);
+  }
+  // Scattered low cloud also catches light in the eye. Its thin wisps survive
+  // at a distance, where the little clumps are narrower than the pixel.
+  float veil = ss(.6,2.0,lod)*(1.-ss(1.9,3.6,h))*uEye*(1.-ss(uWall-2.,uWall+3.,length(p.xz)));
+  return max(veil*body*.68,mix(min(1.,d*2.4), d*d, distant)); }
 // Directional relief above the anvil. A broad shadow and a short slope
 // have different footprints, so the fine scales survive a distant orbit.
 vec2 anvil(vec2 p, float t, float roof){
@@ -280,6 +295,8 @@ void main(){
   // through clear air, then back up and refine the first cloud boundary.
   float stride = mix(1.,2.16,ss(150.,355.,near));
   float coarse = roomy ? .16 : min(3.5*uTall,max(span/float(uSteps)*1.7,.3*uTall)*stride);
+  // The sea is visible through the eye. Do not step straight over its shallow deck.
+  if (!roomy && uEye>.3 && sea.y>sea.x && length(o.xz+d.xz*sea.x)<uWall+4.) coarse = min(coarse,.26);
   float t = near+coarse*grain; vec3 light = vec3(0.); float through = 1., depthSum = 0., weight = 0.;
   vec3 sunLit = sunColor(8.,uSun.y)*uSunPower; bool fine = false; int hollow = 0; float before = coarse;
   vec2 shadeTop = vec2(1.,0.);
@@ -387,6 +404,10 @@ void main(){
       cap += (.039+.052*heightLight)*skylight*(1.-.8*shade);
       lit = mix(lit,cap,overhead);
     }
+    if(h<3.5 && uEye>0.){
+      float chamber = uEye*(1.-ss(uWall-1.,uWall+2.,length(p.xz)))*(1.-ss(1.9,3.5,h));
+      lit += chamber*vec3(.125,.188,.27)*exp(-over*1.35);
+    }
     if(uFlash.w>0.){ float fd = length((p-uFlash.xyz)); lit += vec3(.72,.82,1.)*uFlash.w*exp(-fd*.94)*1.28; }
     if(uTint>0.){ // On the cut face, colour shows how warm the air is.
       // Around the eye the same warmth reaches higher: the storm's warm core.
@@ -394,6 +415,34 @@ void main(){
       float grainy = .45+1.05*cellAt(materialAt(p.xz),h*2.2,16.,1.).r; float face = .61+.39*exp(-(uCut-p.z)*.06);
       lit = mix(lit, heat*(.15+.85*grainy)*(1.-.34*hole)*(.31+.51*dot(lit,vec3(.33))), uTint*face*.98); }
     float pass = exp(-ext*dt); light += through*lit*(1.-pass); float gone = through*(1.-pass); depthSum += t*gone; weight += gone; through *= pass; t += dt; }
+  // A gossamer layer of ice above the opaque cloud. Integrate the extra
+  // optical depth along the line of sight; its streaks travel with both
+  // generations of the very same wind rather than sitting over the view.
+  float sheet = uCirrus*ss(21.,56.,altitude(o))*ss(31.,65.,uWind);
+  if(sheet>0.){
+    float where = shell(o,d,16.4).x;
+    vec3 p = o+d*where;
+    float r = length(p.xz);
+    if(where>0. && r>19. && r<515.){
+      vec4 weather = weatherAt(p.xz);
+      float ice = weather.w;
+      float gap = (.075+1.03*ss(.05,.86,ice))*(.21+.79*ss(.08,.58,weather.x));
+      float cover = ss(18.,63.,r)*(1.-ss(190.,515.,r));
+      vec3 up = normalize(p+vec3(0.,R,0.));
+      float view = max(.24,-dot(d,up));
+      float depth = gap*sheet*cover/view;
+      float alpha = 1.-exp(-depth);
+      float daylight = ss(-.16,.70,dot(uSun,up)*2.+dot(uSun.xz,p.xz)*.0015);
+      float forward = pow(max(dot(uSun,d),0.),3.);
+      vec3 diffuse = vec3(.036,.068,.109);
+      vec3 beam = sunColor(16.4,max(dot(up,uSun),.07))*(.29+.11*forward)*(.51+.52*daylight);
+      vec3 iceLight = uSunPower*(beam+diffuse)*(.81+.31*ice);
+      light = mix(light,iceLight,alpha);
+      through *= 1.-alpha;
+      depthSum = mix(depthSum,where,alpha);
+      weight = mix(weight,1.,alpha);
+    }
+  }
   if(weight<=0.001){ outColor = vec4(light,through); return; }
   float depth = depthSum/weight; vec3 clear; vec3 haze = clearAir(o,d,0.,depth,6,clear);
   float cover = 1.-through; through = through<.02 ? 0. : (through-.02)/.98;
@@ -504,6 +553,16 @@ vec3 ground(vec3 p, vec3 d, float t){
   vec3 sunny = sunColor(0.,max(dot(n,uSun),.02))*uSunPower*shadow;
   vec3 water = vec3(.006,.028,.060)*(sunny*mu*.9+vec3(.35,.45,.6)*open) + min(fres,.75)*vec3(.20,.27,.36)*open*.7*mix(.45,1.,uHaze) + sunny*shine*vec3(1.,.93,.8)*.22*ss(.2,.7,uHaze);
   water += foam*(sunny*mu*.35+vec3(.20,.24,.27)*(open+.35));
+  // From high in the eye the sea still has whitecaps in the shadow of the wall.
+  if(r<16. && t>75. && uEye>0.){
+    Flow air = materialAt(p.xz);
+    vec2 q = turnBy(air.a,-1.12*log(max(1.,r)));
+    float swell = textureLod(uNoise,vec3(q*.28,.26),1.1).r;
+    float fleck = textureLod(uNoise,vec3(q*.84,.13),1.4).g;
+    float crest = ss(.49,.82,.54*swell+.46*fleck);
+    float foam = (.1+.8*ss(.0,12.,r))*crest;
+    water += vec3(.024,.057,.076)*(.26+foam)*ss(75.,140.,t)*uEye*(1.-ss(11.,16.,r));
+  }
   vec3 soil = land*2.4*(sunny*mu*.55+vec3(.09,.12,.16)*open);
   if(uSeaShow>0.){ vec3 heat = mix(seaHeat(uSea), mix(vec3(.02,.10,.20),vec3(1.,.36,.08),ss(14.,62.,wind)), uTint)*(.5+.8*mu*mix(1.,shadow,.55)); float near1 = uCut<700. ? 1.-ss(120.,330.,r) : 1.-ss(900.,2100.,r); water = mix(water, heat*(.8+.4*waves(q*.12)), uSeaShow*near1*.82); }
   vec3 c = mix(water,soil,isLand);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { coreRate, driftAt, innerRadius, outerRadius, outerRate, renewalAngle, shearAt, vortexPhase } from './vortex'
-import { eyeOpening, flight, flightPace, flightStageAt, flightStages, flightStops, gradeFor, heatLoop, loopStages, loopStarts, locateProbe, megi, nextWind, probeReach, pressureFor, risingAir, senses, settledWind, waveHeight, windAt, windMap } from './model'
+import { between, cloudVeil, cutView, eyeOpening, eyeStart, eyeStops, flight, flightPace, flightStageAt, flightStages, flightStops, gradeFor, heatLoop, loopStages, loopStarts, locateProbe, megi, nextWind, plates, probeReach, pressureFor, risingAir, senses, settledWind, lightingPhase, wallTurn, waveHeight, windAt, windMap } from './model'
 
 const after = (wind: number, sea: number, hours: number) => nextWind(wind, sea, hours)
 
@@ -82,6 +82,10 @@ describe('the air', () => {
   })
   it('has a stop for each stage and never jumps within the loop', () => {
     for (const id of loopStages) expect(heatLoop(loopStarts[id]).stage).toBe(id)
+    for (const join of [0.36, 0.62]) {
+      const a = heatLoop(join - 0.000001), b = heatLoop(join)
+      for (const key of ['radius', 'height', 'temperature', 'water'] as const) expect(a[key]).toBeCloseTo(b[key], 3)
+    }
     for (let s = 0; s < 0.81; s += 0.005) {
       const a = heatLoop(s), b = heatLoop(s + 0.005)
       expect(Math.hypot(a.radius - b.radius, (a.height - b.height) * 4)).toBeLessThan(6)
@@ -152,14 +156,68 @@ describe('wind probe', () => {
 })
 
 describe('arrival in the eye', () => {
-  it('clears the glass, levels out and looks up within a kilometre of the centre', () => {
+  it('keeps the cloud tops clear and veils only the change of view at the inner rim', () => {
+    expect(cloudVeil(0.28)).toBe(0)
+    expect(cloudVeil(0.31)).toBeLessThan(0.5)
+    expect(cloudVeil(eyeStart)).toBe(1)
+    expect(cloudVeil(eyeStops[0][1])).toBeLessThan(0.25)
+    for (const stage of flightStages) expect(cloudVeil(flightStops[stage])).toBe(0)
+  })
+
+  it('comes out of the wall below the rim and ends well inside, looking at the wall and the sky', () => {
     const stop = flightStops.eye
     const eye = flight(stop)
-    expect(eye.radius).toBeLessThan(1)
-    expect(eye.pitch).toBeGreaterThan(84)
+    expect(eye.radius).toBeLessThan(5)
+    // Level with the lower half of a wall 15 km tall, above the low cloud.
+    expect(eye.height).toBeGreaterThan(2)
+    expect(eye.pitch).toBeGreaterThan(10)
+    expect(eye.pitch).toBeLessThan(40)
     expect(senses(stop)).toMatchObject({ rain: 0, glass: 0, rough: 0, spray: 0, inEye: 1 })
-    expect(flight(1).pitch).toBeLessThan(90)
     expect(flight(flightStops.wall).radius).toBeGreaterThan(megi.windRadius)
     expect(flight(0.79).radius).toBeLessThan(megi.windRadius)
+  })
+})
+
+describe('pictures along the way', () => {
+  it('stands exactly where each picture was taken when it shows alone', () => {
+    const stops = eyeStops
+    for (const [id, at] of stops) {
+      const { x, z, height } = flight(at)
+      expect(Math.hypot(plates[id].at[0] - x, plates[id].at[1] - (height - (x * x + z * z) / 12742), plates[id].at[2] - z)).toBeLessThan(1e-9)
+      const [first, second, amount] = between(stops, at)
+      expect(first === id || second === null || amount === 0).toBe(true)
+    }
+  })
+  it('goes from one to the next without a jump', () => {
+    const stops = eyeStops
+    const low = stops[0][1], high = stops[stops.length - 1][1]
+    for (let i = 0; i < 200; i++) {
+      const share = (at: number) => { const [first, second, amount] = between(stops, at); return { [first]: 1 - amount, ...(second ? { [second]: amount } : {}) } as Record<string, number> }
+      const a = share(low + ((high - low) * i) / 200), b = share(low + ((high - low) * (i + 1)) / 200)
+      for (const [id] of stops) expect(Math.abs((a[id] ?? 0) - (b[id] ?? 0))).toBeLessThan(0.2)
+    }
+  })
+  it('turns continuously around the eye, including both material renewals', () => {
+    const dt = 0.0001
+    expect(wallTurn).toBeGreaterThan(0.01)
+    for (const time of [2.8, 5.6, 8.4, 11.2, 89.6]) {
+      const a = lightingPhase(time - dt), b = lightingPhase(time + dt)
+      expect(a.share).toBeCloseTo(b.share)
+      expect(b.turn - a.turn).toBeCloseTo(dt * 2 * wallTurn, 8)
+      expect(a.share < 0.5 ? b.young - a.young : b.old - a.old).toBeCloseTo(dt * 2, 8)
+    }
+  })
+
+  it('keeps every normal view inside the depth field', () => {
+    for (const aspect of [0.46, 0.68, 1.6, 2.15, 3.1]) {
+      const lens = aspect < 0.9 ? 66 : 38, shift = aspect < 0.9 ? 0 : 0.08
+      for (let at = 0; at <= 1; at += 0.005) {
+        const { yaw, pitch } = cutView(at, aspect, lens, shift, ...plates.cut.at)
+        const angle = lens * Math.PI / 360
+        expect(Math.abs(yaw) + Math.atan(Math.tan(angle) * aspect * (1 + 2 * shift))).toBeLessThan(1.34)
+        expect(pitch + angle).toBeLessThan(0.64)
+        expect(pitch - angle).toBeGreaterThan(-1.02)
+      }
+    }
   })
 })

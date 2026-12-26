@@ -9,7 +9,7 @@ export default {
   posterDesktop: '/assets/posters/desktop/typhoon-eye.webp',
   posterTitle: '飞进台风眼',
   posterHook: '从太空飞下去，穿过最狂的眼墙，抬头就是蓝天。',
-  posterSource: 'NASA 卫星实拍云图 · 云内结构为模型',
+  posterSource: '云系取自 NASA 卫星 · 实时模拟',
   posterPosition: '62% 50%',
   question: '最狂的风旁边，为什么会有一块蓝天？',
   hook: '飞进 2010 年的台风鲇鱼。从太空俯冲到海面，穿过雨带和眼墙，在风眼里抬头看天。再把测点从中心拖向外围，听风声在哪里最响。切开云层能看见暖湿空气的去向，改变海温还能观察风速的变化。',
@@ -20,7 +20,7 @@ export default {
       title: 'Into the eye of a typhoon',
       posterTitle: 'Into the eye of a typhoon',
       posterHook: 'Dive from space through the wildest wall of cloud, then look up at blue sky.',
-      posterSource: 'NASA satellite cloud maps · the inside is modelled',
+      posterSource: 'NASA satellite observations · Real-time simulation',
       question: 'Why is there blue sky right beside the wildest wind?',
       hook: 'Fly through Typhoon Megi in 2010. Skim the waves, cross the eyewall and look up from the eye. Drag a probe across the storm to hear where the wind peaks. Follow moist air in a cutaway and see how changing the sea temperature affects wind speed.',
       payoff: 'The strongest winds circle the eye in the eyewall. Warm, moist air rises rapidly there, building towering storm clouds. Inside the eye, descending air warms, so droplets evaporate and the sky can clear. The satellite view is based on observations. Cloud motion, the flight path and probe readings are simulated.',
@@ -41,6 +41,8 @@ export default {
   sources: [
     { label: 'NASA Worldview / GIBS — 台风鲇鱼，2010 年 10 月 17 日（MODIS）', labelEn: 'NASA Worldview / GIBS — Typhoon Megi, 17 October 2010 (MODIS)', url: 'https://worldview.earthdata.nasa.gov/?v=114,8,140,30&t=2010-10-17-T03%3A00%3A00Z&l=MODIS_Terra_CorrectedReflectance_TrueColor,Coastlines_15m', note: '云的厚薄来自可见光图，云顶高度由红外亮温换算。NASA 数据可自由使用。', noteEn: 'Cover comes from the visible image, cloud-top height from infrared temperature. NASA data are free to use.' },
     { label: 'NOAA — 热带气旋的结构', labelEn: 'NOAA — Tropical cyclone structure', url: 'https://www.noaa.gov/jetstream/tropical/tropical-cyclone-introduction/tropical-cyclone-structure', note: '风眼、眼墙和螺旋雨带的结构。', noteEn: 'The eye, eyewall and spiral rain bands.' },
+    { label: 'NASA — 从空间站俯瞰超强台风美莎克', labelEn: 'NASA — Super Typhoon Maysak from the space station', url: 'https://www.nasa.gov/image-article/space-station-flies-over-super-typhoon-maysak/', note: '用来比对低角度阳光下眼墙的层次。画面中的台风仍为鲇鱼。', noteEn: 'A visual reference for the sunlit rim of an eyewall. The simulated storm is Megi.' },
+    { label: 'NOAA — 飞入哈维、艾尔玛飓风', labelEn: 'NOAA — Hurricane Hunters fly into Harvey and Irma', url: 'https://www.aoml.noaa.gov/noaa-hurricane-hunters-fly-harvey-irma/', note: '用来比对飞机从风眼内部看到的云墙。', noteEn: 'A reference for the view of the eyewall from inside the eye.' },
     { label: '日本气象厅 — 2010 年台风年报', labelEn: 'Japan Meteorological Agency — Annual Report on Typhoons 2010', url: 'https://www.jma.go.jp/jma/jma-eng/jma-center/rsmc-hp-pub-eg/AnnualReport/2010/Text/Text2010.pdf', note: '鲇鱼最低中心气压 885 百帕。', noteEn: 'Megi’s lowest central pressure, 885 hPa.' },
     { label: 'Hsu 等（2019）— 五个热带气旋下的拖曳系数', labelEn: 'Hsu et al. (2019) — Drag coefficients under five tropical cyclones', url: 'https://doi.org/10.1029/2018GL081574', note: '鲇鱼最大风速 75 米/秒，出现在离中心 14 公里处。', noteEn: 'Megi’s strongest wind, 75 m/s, 14 km from the centre.' },
     { label: 'Zeng、Wang、Wu（2007）— 海温与台风强度上限', labelEn: 'Zeng, Wang & Wu (2007) — Sea temperature and the upper limit of typhoons', url: 'https://doi.org/10.1175/MWR3278.1' },
@@ -52,8 +54,14 @@ export default {
     {
       label: '哪些是真的，哪些是示意',
       labelEn: 'What is real, what is illustrative',
-      body: '云系轮廓、云顶高度和风眼大小取自 NASA 卫星 2010 年 10 月 17 日的观测。俯瞰时，斜照的阳光勾出云顶的起伏。程序模拟并加快了云层的运动，越靠近眼墙，云转得越快。雨和闪电由程序绘制，海浪随风速实时计算。剖面高度放大 3 倍，气流路径经过简化。风雨、海浪和雷声由 AI 生成。闪电每远 1 公里，雷声约晚 3 秒传来。',
-      bodyEn: 'The storm outline, cloud heights and eye size come from NASA observations on 17 October 2010. Low sunlight reveals the contours of the cloud tops. The model speeds up cloud motion, with faster rotation near the eyewall. Rain and lightning are procedural, and the waves respond to wind speed. The cutaway exaggerates height by a factor of three and simplifies the paths of air parcels. Wind, rain, surf and thunder are AI-generated. Thunder arrives about three seconds later for each kilometre of distance.',
+      body: '云系轮廓和风眼大小取自 NASA 卫星在 2010 年 10 月 17 日的观测。模型根据红外亮温估算云顶高度，补出云里的细节。俯瞰时，眼墙附近的云转得快，外圈慢，整个过程加速展示。飞行路线由程序设计。进入风眼和切开台风时，程序用预先算好的光照和深度重建云墙，按你的视角实时绘制。剖面保留真实的高宽比例，简化了气流绕行的路线。',
+      bodyEn: 'The cloud pattern and eye size come from NASA satellite observations on 17 October 2010. The model estimates cloud heights from infrared temperatures and generates finer structure. From above, clouds near the eye turn faster than the outer bands. The motion is sped up and the flight path is simulated. In the eye and the cutaway, the model uses precomputed lighting and depth to draw the moving cloud wall from your viewpoint in real time. The cutaway keeps height to scale and simplifies how the air spirals.',
+    },
+    {
+      label: '为什么先看见闪电，后听见雷声？',
+      labelEn: 'Why does thunder follow lightning?',
+      body: '光比声音传得快得多。闪电发生的位置每远 1 公里，你就会晚约 3 秒听到雷声。风、雨、海浪和雷声由 AI 生成。程序按你所在的位置和风速实时调整各层声音，从眼墙飞进风眼时，风声和雨声就会减弱。',
+      bodyEn: 'Light travels much faster than sound. In this model each kilometre adds about three seconds to the delay. The wind, rain, waves and thunder are AI-generated. The mix depends on your position and the wind speed. Wind and rain fade as you fly through the wall into the eye.',
     },
     {
       label: '测风读数是怎样算的',
@@ -64,8 +72,8 @@ export default {
     {
       label: '调海温用的是什么规则',
       labelEn: 'The rule behind the sea slider',
-      body: '每个海水温度，对应西北太平洋台风历史上能达到的强度上限。真实台风通常到不了上限，这里按比例调低，让 29 °C 正好养出鲇鱼。海水低于约 26.5 °C 时，雷雨云难以维持，这一段是示意。真实的台风还会受风切变、陆地和自己搅起的冷水影响，这里没有算。',
-      bodyEn: 'Each sea temperature has an upper limit on strength, taken from past typhoons in the western North Pacific. Real storms rarely reach it, so the value is scaled down until 29 °C gives Megi. Below about 26.5 °C thunderstorms struggle to survive, and that part is illustrative. Wind shear, land and the cold water a storm stirs up are left out.',
+      body: '模型里 1 秒约等于半天。风力减弱时，碎云会逐渐填入风眼，螺旋雨带也会散开。每个海水温度对应西北太平洋台风历史上能达到的强度上限。真实台风通常到不了上限，这里按比例调低，让 29 °C 正好养出鲇鱼。海水低于约 26.5 °C 时，雷雨云难以维持，这一段是示意。真实的台风还会受风切变、陆地和自己搅起的冷水影响，这里没有算。',
+      bodyEn: 'One second represents about half a day. As winds ease, clouds fill the eye and the spiral bands break apart. Each sea temperature has an upper limit on strength, taken from past typhoons in the western North Pacific. Real storms rarely reach it, so the value is scaled down until 29 °C gives Megi. Below about 26.5 °C thunderstorms struggle to survive, and that part is illustrative. Wind shear, land and the cold water a storm stirs up are left out.',
     },
     {
       label: '课堂讨论',

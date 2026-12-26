@@ -131,13 +131,15 @@ export const loopLeg = { sea: 0.36, wall: 0.62, out: 0.82 }
 
 /**
  * How far around the eye the followed air has gone. Real air circles many times on
- * the way in and up; here it turns less than half a circle, so it stays in view.
+ * the way in and up. Here it sweeps once across the open side, then climbs in front of the cut wall.
  */
 export function parcelTurn(at: number) {
   const s = clamp(at)
-  if (s < loopLeg.sea) return mix(-2.75, -1.95, (s / loopLeg.sea) ** 1.4)
-  if (s < loopLeg.wall) return mix(-1.95, -0.62, (s - loopLeg.sea) / (loopLeg.wall - loopLeg.sea))
-  if (s < loopLeg.out) return mix(-0.62, -0.22, 1 - (1 - (s - loopLeg.wall) / (loopLeg.out - loopLeg.wall)) ** 2)
+  if (s < loopLeg.sea) {
+    const t = s / loopLeg.sea
+    return mix(-2.86, -0.16, t ** 1.65 * (1 + 1.65 * (1 - t)))
+  }
+  if (s < loopLeg.out) return mix(-0.16, -0.10, (s - loopLeg.sea) / (loopLeg.out - loopLeg.sea))
   return -1.2
 }
 
@@ -152,20 +154,25 @@ export function heatLoop(at: number): { radius: number; height: number; temperat
   const s = clamp(at)
   if (s < 0.36) {
     const t = s / 0.36
-    const radius = mix(118, 17, t ** 0.9)
-    // Air spreads inward at nearly constant temperature while the sea keeps adding vapour.
-    return { radius, height: mix(0.9, 0.45, t), temperature: mix(27, 26.5, t), water: mix(16.5, risingAir(0).water, t ** 1.5), stage: 'sea' }
+    const foot = risingAir(0.45)
+    const along = 1 - (1 - t) ** 1.4
+    // The sea supplies water as air approaches the foot of the eyewall.
+    // Join the same point at 450 m, including the moisture and temperature.
+    return {
+      radius: mix(44, wallRadius(0.45) + 6, along), height: mix(0.9, 0.45, along),
+      temperature: mix(27, foot.temperature, t ** 1.5), water: mix(16.5, foot.water, t ** 1.5), stage: 'sea',
+    }
   }
   if (s < 0.62) {
     const t = (s - 0.36) / 0.26
     const height = mix(0.45, 14.6, t * t * (3 - 2 * t))
-    const bend = smooth(12, 14.8, height) * 8
+    const bend = smooth(12, 14.6, height) * 8
     return { radius: wallRadius(height) + 6 + bend, height, ...risingAir(height), stage: 'wall' }
   }
   if (s < 0.82) {
     const t = (s - 0.62) / 0.2
     const height = 14.6 + 0.7 * Math.sin(t * Math.PI * 0.5)
-    return { radius: wallRadius(14.6) + 14 + t * 100, height, ...risingAir(height), stage: 'out' }
+    return { radius: wallRadius(14.6) + 14 + t * 26, height, ...risingAir(height), stage: 'out' }
   }
   const t = (s - 0.82) / 0.18
   const height = mix(13.5, 2.2, t)
@@ -177,9 +184,22 @@ export function heatLoop(at: number): { radius: number; height: number; temperat
 /* ---------- The flight ---------- */
 
 export const flightStages = ['space', 'bands', 'sea', 'wall', 'eye'] as const
+/** Cross the inner edge just as the densest part of the wall fills the view. */
+export const eyeStart = 0.797
 export type FlightStage = (typeof flightStages)[number]
 export const flightStops: Record<FlightStage, number> = { space: 0, bands: 0.42, sea: 0.62, wall: 0.755, eye: 0.985 }
-export const flightStageAt = (s: number): FlightStage => (s < 0.3 ? 'space' : s < 0.555 ? 'bands' : s < 0.728 ? 'sea' : s < 0.797 ? 'wall' : 'eye')
+export const flightStageAt = (s: number): FlightStage => (s < 0.3 ? 'space' : s < 0.555 ? 'bands' : s < 0.728 ? 'sea' : s < eyeStart ? 'wall' : 'eye')
+
+/**
+ * The first cloud tops are live volumes. Keep the ridges visible until
+ * the plane is really inside, where thin wisps soften the change in light.
+ * Only the crossing into the eye needs an instant of complete whiteout.
+ */
+export function cloudVeil(s: number) {
+  const deck = smooth(0.292, 0.305, s) * (1 - smooth(0.315, 0.332, s))
+  const rim = smooth(0.784, eyeStart - 0.001, s) * (1 - smooth(eyeStart + 0.004, 0.817, s))
+  return 0.49 * deck + rim
+}
 
 /** How fast the flight plays: quick through blank white cloud, slower above the waves, slowest in the eyewall and the eye. */
 export function flightPace(s: number) {
@@ -192,28 +212,28 @@ export function flightPace(s: number) {
 
 /** Progress, distance from the centre, height, angle around it, and how far the view tilts up (degrees). */
 const route = [
-  [0, 900, 620, 0.0, -36],
-  [0.1, 560, 210, 0.05, -25],
-  [0.2, 250, 78, 0.14, -20],
-  [0.27, 195, 18.5, 0.24, -9],
-  [0.3, 178, 10.5, 0.28, -8],
-  [0.33, 160, 4.9, 0.32, -4],
-  [0.39, 118, 2.9, 0.44, 1],
-  [0.47, 72, 1.9, 0.66, 1],
-  [0.53, 46, 0.72, 0.84, -2],
-  [0.575, 34, 0.12, 0.95, -11],
-  [0.62, 31.4, 0.027, 1.0, -10],
-  [0.665, 30.6, 0.026, 1.03, -3],
-  [0.7, 29.6, 0.045, 1.06, 4],
-  [0.735, 25.5, 0.185, 1.16, 11],
-  [0.761, 18, 0.33, 1.34, 4],
-  [0.785, 13.2, 0.62, 1.5, 2],
-  [0.81, 9.3, 0.35, 1.56, 6],
-  [0.845, 7, 0.16, 1.62, 14],
-  [0.89, 4.5, 1.35, 1.75, 32],
-  [0.95, 2.1, 2.8, 1.87, 66],
-  [0.985, 0.9, 3.2, 1.92, 87],
-  [1, 0.55, 3.3, 1.94, 88],
+  [0, 520, 400, 0.0, -31.4],
+  [0.1, 345, 222, 0.0, -31],
+  [0.18, 230, 130, 0.0, -27],
+  [0.25, 183, 38, 0.01, -14],
+  [0.283, 171, 15.6, 0.03, -10],
+  [0.3, 166, 10.5, 0.05, -8],
+  [0.33, 158, 4.9, 0.08, -4],
+  [0.39, 118, 2.9, 0.17, 1],
+  [0.47, 72, 1.9, 0.27, 1],
+  [0.53, 46, 0.72, 0.33, -2],
+  [0.575, 34, 0.12, 0.36, -11],
+  [0.62, 31.4, 0.027, 0.38, -10],
+  [0.665, 30.6, 0.026, 0.40, -3],
+  [0.7, 29.6, 0.045, 0.42, 4],
+  [0.735, 25.5, 0.23, 0.45, 11],
+  [0.761, 18.2, 0.95, 0.47, 8],
+  [0.785, 13.2, 1.8, 0.49, 6],
+  [0.812, 8.34, 2.15, 0.5, 8],
+  [0.86, 6.8, 2.24, 0.57, 11],
+  [0.9, 5.75, 2.3, 0.655, 13],
+  [0.95, 4.2, 2.42, 0.82, 16],
+  [1, 3.2, 2.5, 1.0, 18],
 ] as const
 
 /** A curve through the stops without overshoot (Fritsch-Carlson). */
@@ -231,14 +251,18 @@ function curve(column: 1 | 2 | 3 | 4, log = false) {
     return log ? Math.exp(value) : value
   }
 }
+/** The flight comes in from the south, so the sun stands to the left all the way. */
+const start = -1.675
+/** Where the traveller ends up looking: a little west of north, along the edge between sunlit and shaded cloud. */
+const gaze = -2.80
 const far = curve(1, true), high = curve(2, true), around = curve(3), tilt = curve(4)
 
 /** Where the plane is and which way it looks. East is x, up is y, south is z. */
 export function flight(at: number) {
   const radius = far(at)
-  const angle = around(at) - 0.95
+  const angle = around(at) + start
   const place = (s: number) => {
-    const r = far(s), a = around(s) - 0.95
+    const r = far(s), a = around(s) + start
     return [r * Math.cos(a), -r * Math.sin(a)] as const
   }
   const [x, z] = place(at)
@@ -247,7 +271,80 @@ export function flight(at: number) {
   const forward = Math.atan2(nx - bx, nz - bz)
   const inward = Math.atan2(-x, -z)
   const turn = Math.atan2(Math.sin(inward - forward), Math.cos(inward - forward))
-  return { x, z, height: high(at), radius, angle, heading: forward + turn * mix(1, 0.55, smooth(0.2, 0.5, at)), pitch: tilt(at) }
+  const path = forward + turn * mix(1, 0.55, smooth(0.2, 0.5, at)), arrived = smooth(0.79, 0.93, at)
+  return { x, z, height: high(at), radius, angle, heading: path + Math.atan2(Math.sin(gaze - path), Math.cos(gaze - path)) * arrived, pitch: tilt(at) }
+}
+
+/* ---------- Pictures traced beforehand ---------- */
+
+/** Where the sun stands from the first sight to the eye: west, a little south, 46° up. (The day is stretched: from space it is drawn lower.) */
+export const eyeSun = [-0.684, 0.719, 0.121] as const
+
+/** Height at which pictures taken from straight above are laid out, km. */
+export const mapHeight = 14
+
+export const eyeStops = [['gate', 0.812], ['half', 0.9], ['eye', 1]] as const
+export type PlateId = 'cut' | (typeof eyeStops)[number][0]
+type Plate = {
+  /** Observer in the original volume, kilometres. */
+  at: [number, number, number]
+  /** Azimuth and elevation bounds, in degrees. North is 0. */
+  window: [number, number, number, number]
+}
+const panorama = (at: number): Plate => {
+  const { x, z, height } = flight(at)
+  return { at: [x, height - (x * x + z * z) / 12742, z], window: [-180, 180, 90, -90] }
+}
+export const plates: Record<PlateId, Plate> = {
+  gate: panorama(eyeStops[0][1]), half: panorama(eyeStops[1][1]), eye: panorama(eyeStops[2][1]),
+  cut: { at: [0, 17, 56], window: [-76.8, 76.8, 37, -59] },
+}
+
+/** Follow the air without letting a wide lens leave the traced section.
+ * Aim through a soft dead zone: near the wall the camera barely has to move. */
+export function cutView(at: number, aspect: number, lens: number, offset: number, x: number, y: number, z: number) {
+  const air = heatLoop(at), azimuth = parcelTurn(at)
+  const dx = air.radius * Math.cos(azimuth) - x, dz = z + air.radius * Math.sin(azimuth)
+  const dy = air.height - air.radius * air.radius / 12742 - y
+  const bearing = Math.atan2(dx, dz), centre = Math.atan2(-x, z)
+  const deg = Math.PI / 180
+  const half = lens * deg / 2, height = Math.tan(half), width = height * aspect
+  const follow = (difference: number, slack: number) => difference - Math.tanh(difference / slack) * slack
+  const limit = Math.max(0, 72 * deg - Math.atan(width * (1 + 2 * offset)))
+  const pan = centre + follow(bearing - centre, Math.atan(width * (bearing < centre ? 0.4 : 0.54)))
+  const yaw = clamp(pan, -limit, limit)
+  const angle = Math.atan2(dy, Math.hypot(dx, dz) * Math.cos(bearing - yaw))
+  const level = Math.atan2(6.5 - y, Math.hypot(x, z))
+  const elevation = level + follow(angle - level, Math.atan(height * (angle < level ? 0.29 : 0.50)))
+  return { yaw, pitch: clamp(elevation, -56 * deg + half, 34 * deg - half) }
+}
+
+/** The eye itself turns as a 3D surface. Wind shear, vertical billows and
+ * outflow need short-lived material coordinates: two moving generations,
+ * half a period apart. Each is invisible when its coordinates renew. */
+export const wallTurn = (megi.wind / (1000 * megi.windRadius)) * 2.4
+export function lightingPhase(time: number) {
+  const period = 5.6
+  const age = time % period
+  return {
+    young: age - period / 2,
+    old: ((age + period / 2) % period) - period / 2,
+    share: smooth(0, 1, Math.abs(2 * age / period - 1)),
+    turn: (time * wallTurn) % (2 * Math.PI),
+  }
+}
+
+/** Which two pictures surround a point of the flight, and how much of the second shows. */
+export function between(stops: ReadonlyArray<readonly [PlateId, number]>, at: number): [PlateId, PlateId | null, number] {
+  const last = stops.length - 1
+  if (at <= stops[0][1]) return [stops[0][0], null, 0]
+  for (let i = 0; i < last; i++) if (at < stops[i + 1][1]) {
+    const t = (at - stops[i][1]) / (stops[i + 1][1] - stops[i][1])
+    if (t <= 0.2) return [stops[i][0], null, 0]
+    if (t >= 0.8) return [stops[i + 1][0], null, 0]
+    return [stops[i][0], stops[i + 1][0], smooth(0.2, 0.8, t)]
+  }
+  return [stops[last][0], null, 0]
 }
 
 /* ---------- What it feels like on the way ---------- */

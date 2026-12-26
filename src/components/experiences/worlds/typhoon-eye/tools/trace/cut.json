@@ -1,0 +1,42 @@
+{
+  "w": 4096,
+  "h": 2560,
+  "spp": 24,
+  "cam": [
+    0,
+    17,
+    56
+  ],
+  "sunEl": 33,
+  "sunAz": -102,
+  "out": "cut.bin",
+  "jpg": "cut.jpg",
+  "maxSec": 3000,
+  "ev": 0.82,
+  "sat": 1.22,
+  "wb": [
+    0.788,
+    0.953,
+    1.135
+  ],
+  "haze": 0.01,
+  "hazeH": 1.4,
+  "airAmb": 0.3,
+  "airSun": 0.45,
+  "base": 1.0,
+  "loc": 1.8,
+  "bounces": 64,
+  "grain": 0.04,
+  "field": "field_cut.metal",
+  "far": 900,
+  "win": [
+    -76.8,
+    76.8,
+    37,
+    -59
+  ],
+  "pano": true,
+  "locs": 30,
+  "q": 95,
+  "wq": 88
+}

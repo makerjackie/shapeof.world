@@ -52,34 +52,29 @@
 @container (max-width: 720px) or (max-aspect-ratio: 9/10) {
   .wk:has(.typhoon-canvas) .wk-tools { display: flex; }
   .wk:has(.typhoon-canvas):has(.wk-transport) .wk-tools { bottom: calc(var(--wk-rail) + 151px); }
+  .wk:has(.typhoon-canvas):has(.wk-transport > p) .wk-tools { bottom: calc(var(--wk-rail) + 175px); }
   .typhoon-profile { display: none; }
-  .wk:has(.typhoon-canvas) .wk-transport > p { padding-right: 85px; text-align: left; margin-left: 9px; }
-  .wk:has(.typhoon-canvas) .wk-tabs button { padding-inline: clamp(8px, 3cqw, 14px); }
+  .wk:has(.typhoon-canvas) .wk-transport > p { margin-bottom: 8px; text-align: center; }
   .wk:has(.typhoon-canvas) .wk-tools .wk-round { width: 38px; height: 38px; }
   .typhoon-facts { gap: 5px 17px; }
   .typhoon-probe span { font-size: 12px; padding: 4px 7px; }
-  .wk:has(.typhoon-canvas) .wk-modes button { font-size: clamp(10px, 3cqw, 12px); }
 }
 @container (max-height: 720px) and (orientation: portrait) {
-  .wk:has(.typhoon-canvas) .wk-title:not(.is-opening) { top: calc(var(--wk-top) + 48px); }
+  .wk:has(.typhoon-canvas) .wk-title:not(.is-opening) { top: calc(var(--wk-top) + 8px); }
   .wk:has(.typhoon-canvas) .wk-title h2 { margin-block: 4px; font-size: 20px; }
   .wk:has(.typhoon-canvas) .wk-title > p:not(.wk-kicker) { font-size: 13px; line-height: 1.45; }
   .wk:has(.typhoon-canvas) .wk-title .wk-actions { margin-top: 6px; }
   .wk:has(.typhoon-canvas) .wk-transport { bottom: calc(var(--wk-rail) + 72px); }
   .wk:has(.typhoon-canvas) .wk-transport > div { height: 45px; gap: 8px; }
   .wk:has(.typhoon-canvas):has(.wk-transport) .wk-tools { bottom: calc(var(--wk-rail) + 125px); }
-  .wk:has(.typhoon-canvas) .wk-modes button { height: 45px; gap: 3px; }
+  .wk:has(.typhoon-canvas):has(.wk-transport > p) .wk-tools { bottom: calc(var(--wk-rail) + 151px); }
   .typhoon-trace { display: none; }
 }
 @container (max-height: 510px) and (orientation: landscape) {
-  .wk:has(.typhoon-canvas):has(.wk-tabs) .wk-title { left: 18px; top: calc(var(--wk-top) - 3px); width: 28cqw; }
+  .wk:has(.typhoon-canvas) .wk-title:not(.is-opening) { left: 18px; top: calc(var(--wk-top) - 3px); width: 28cqw; }
   .wk:has(.typhoon-canvas) .wk-title.is-opening { max-width: 43cqw; top: 47%; transform: translateY(-50%); }
   .wk:has(.typhoon-canvas) .wk-title h1 { font-size: clamp(24px,4.2cqw,36px); }
-  .wk:has(.typhoon-canvas) .wk-modes { width: min(67cqw, 515px); left: 48%; }
-  .wk:has(.typhoon-canvas) .wk-modes button { flex: 1; flex-direction: row; min-width: 0; padding: 0 3px; font-size: 11px; gap: 4px; }
-  .wk:has(.typhoon-canvas) .wk-tabs { left: 57%; }
-  .wk:has(.typhoon-canvas) .wk-tabs button { padding-inline: 1.65cqw; }
-  .wk:has(.typhoon-canvas) .wk-tools, .wk:has(.typhoon-canvas):has(.wk-transport) .wk-tools { right: 10px; bottom: 10px; }
+  .wk:has(.typhoon-canvas) .wk-tools, .wk:has(.typhoon-canvas):has(.wk-transport) .wk-tools, .wk:has(.typhoon-canvas):has(.wk-transport > p) .wk-tools { right: 10px; bottom: calc(var(--wk-rail) + 5px); }
   .wk:has(.typhoon-canvas) .wk-tools .wk-round { width: 34px; height: 34px; }
   .typhoon-profile, .typhoon-trace { display: none; }
 }
@@ -87,14 +82,14 @@
   .wk:has(.typhoon-canvas) .wk-title > p:not(.wk-kicker) { font-size: 11px; line-height: 1.4; }
   .wk:has(.typhoon-canvas) .wk-title h2 { font-size: 16px; }
   .wk:has(.typhoon-canvas) .wk-title.is-opening .wk-actions { margin-top: 7px; }
-  .wk:has(.typhoon-canvas) .wk-modes svg { display: none; }
 }
 @container (max-width: 380px) and (orientation: portrait) {
   .wk:has(.typhoon-canvas) .wk-hint { max-width: calc(100cqw - 168px); }
 }
-@container (min-width: 721px) and (max-width: 900px) and (min-height: 511px) {
-  .wk:has(.typhoon-canvas):has(.is-opening) .wk-tools { bottom: calc(var(--wk-rail) + 74px); }
+@container (min-width: 721px) and (max-width: 1070px) and (min-height: 511px) {
+  .wk:has(.typhoon-canvas):not(:has(.wk-transport)) .wk-tools { bottom: calc(var(--wk-rail) + 74px); }
 }
-@container (max-width: 710px) and (max-height: 510px) and (orientation: landscape) {
-  .wk:has(.typhoon-canvas):has(.is-opening) .wk-modes { left: calc(50% - 54px); width: min(72cqw, 100cqw - 138px); }
+/* Reserve a touch gap beside the three weather controls on short screens. */
+@container (max-width: 830px) and (max-height: 510px) and (orientation: landscape) {
+  .wk:has(.typhoon-canvas) .wk-steps { left: auto; right: 130px; width: min(570px, 100cqw - 148px); transform: none; }
 }

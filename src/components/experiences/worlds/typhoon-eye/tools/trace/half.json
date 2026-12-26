@@ -1,0 +1,41 @@
+{
+  "w": 6144,
+  "h": 3072,
+  "spp": 28,
+  "cam": [
+    3.0,
+    2.3,
+    4.9
+  ],
+  "look": [
+    -1.0,
+    5.3,
+    -8
+  ],
+  "fov": 102,
+  "sunEl": 46,
+  "sunAz": -100,
+  "out": "half.bin",
+  "jpg": "half.jpg",
+  "maxSec": 6000,
+  "ev": 0.76,
+  "sat": 1.45,
+  "wb": [
+    0.78,
+    0.98,
+    1.16
+  ],
+  "haze": 0.035,
+  "hazeH": 1.1,
+  "airAmb": 0.55,
+  "airSun": 0.7,
+  "base": 0.94,
+  "loc": 1.9,
+  "bounces": 64,
+  "grain": 0.04,
+  "pano": true,
+  "locs": 40,
+  "q": 95,
+  "interior": true,
+  "aux": 0
+}

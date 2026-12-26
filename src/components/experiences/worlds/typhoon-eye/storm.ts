@@ -18,6 +18,7 @@ export type StormLook = {
   /** Everything with z above this is cut away, km. */
   cut: number
   tint: number
+  cirrus: number
   /** Haze, 1 = life. Thinned where the camera stands far back beside the sea. */
   air: number
   /** Light in the haze: dim under the cloud shield. */
@@ -61,6 +62,7 @@ export class StormRenderer {
   private clouds: WebGLRenderTarget
   private history: [WebGLRenderTarget, WebGLRenderTarget]
   private ocean: Ocean | null = null
+  readonly picture = new WebGLRenderTarget(2, 2, { type: UnsignedByteType, format: RGBAFormat, minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: false })
   private frame = 0
   private clock = 0
   private weatherWind = -1
@@ -98,7 +100,7 @@ export class StormRenderer {
     this.uniforms = {
       uSlice: u(0), uStorm: u(textures.storm), uRelief: u(textures.relief), uFlow: u(new Vector4()), uFlowStep: u(0), uRise: u(0), uWallTurn: u(0), uSlot: { value: new Vector2() }, uFull: u(new Vector2()), uLand: u(textures.land), uCoast: u(textures.near), uWide: u(textures.wide),
       uNoise: u(null), uWeather: u(null), uClouds: u(null), uNow: u(null), uDepth: u(null), uBefore: u(null),
-      uTime: u(0), uFrame: u(0), uWind: u(75), uEye: u(1), uWall: u(9.5), uTall: u(1), uCut: u(1e5), uTint: u(0), uAir: u(1), uHaze: u(1), uWarm: u(0.012),
+      uTime: u(0), uFrame: u(0), uWind: u(75), uEye: u(1), uWall: u(9.5), uTall: u(1), uCut: u(1e5), uTint: u(0), uAir: u(1), uHaze: u(1), uWarm: u(0.012), uCirrus: u(0),
       uSun: u(new Vector3(0, 1, 0)), uSunPower: u(3), uLight: u(1), uSurface: u(null), uNear: u(0), uGlass: u(0), uMist: u(0), uSpray: u(0), uGrain: u(0.001), uGoing: u(new Vector3(0, 0, 1)), uGlow: u(0), uSea: u(29), uSeaShow: u(0), uFlash: u(new Vector4()),
       uCam: u(new Vector3()), uUnproject: u(new Matrix4()), uNudge: u(new Vector2()), uLastView: u(new Matrix4()), uLastCam: u(new Vector3()),
       uKeep: u(0), uTexel: u(new Vector2()), uSteps: u(this.steps), uPixel: u(0.001), uSize: u(new Vector2(1, 1)), uMap: u(0),
@@ -183,6 +185,7 @@ export class StormRenderer {
     }
     const time = stopped ? 0 : Math.min(interval, 0.2)
     u.uMap.value = look.map
+    u.uCirrus.value = look.cirrus
     u.uTime.value = (u.uTime.value + time) % 1000
     const step = time * look.speed * (look.wind / 75) * (14 / (look.wall + 4.5))
     this.clock += step
@@ -220,7 +223,9 @@ export class StormRenderer {
     this.draw(this.passes.history, this.history[1])
     this.history.reverse()
     u.uClouds.value = this.history[0].texture
-    this.draw(this.passes.picture, null)
+    if (this.picture.width !== this.size.x || this.picture.height !== this.size.y) this.picture.setSize(this.size.x, this.size.y)
+    this.draw(this.passes.picture, this.picture)
+    gl.setRenderTarget(null)
     gl.autoClear = auto
     this.lastView.copy(this.view); this.lastCam.copy(camera.position)
     this.frame++
@@ -272,7 +277,8 @@ export class StormRenderer {
     for (const fence of this.pending) this.gpu.deleteSync(fence)
     this.pending.length = 0
     this.ocean?.dispose()
+    for (const name of ['uLand', 'uCoast', 'uWide', 'uStorm', 'uRelief']) this.uniforms[name].value.dispose()
     Object.values(this.passes).forEach(material => material.dispose())
-    ;[this.noise, this.weather, this.clouds, ...this.history].forEach(target => target.dispose())
+    ;[this.noise, this.weather, this.clouds, this.picture, ...this.history].forEach(target => target.dispose())
   }
 }

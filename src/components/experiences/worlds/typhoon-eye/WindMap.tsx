@@ -1,9 +1,8 @@
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
 import { BufferAttribute, InstancedBufferAttribute, InstancedBufferGeometry, ShaderMaterial } from 'three'
-import { clamp, locateProbe, megi, probeReach, windAt, windMap, type Probe } from './model'
+import { clamp, locateProbe, mapHeight, megi, probeReach, windAt, windMap, type Probe } from './model'
 
-export const mapHeight = 14
 const segments = 7
 
 /** Draw the surface wind on top of the satellite view. Speeds follow the
