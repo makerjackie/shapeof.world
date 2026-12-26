@@ -14,6 +14,13 @@ describe('runtimeNeedsWebgl', () => {
     }
   })
 
+  it('keeps interactive software fallbacks reachable on a cold start', () => {
+    for (const runtime of ['scene-3d', 'globe-3d', 'volume-3d']) {
+      expect(runtimeNeedsWebgl(runtime, true), runtime).toBe(false)
+      expect(runtimeNeedsWebgl(runtime, false), runtime).toBe(true)
+    }
+  })
+
   it('leaves 2D runtimes alone so Canvas2D worlds never hit the fallback', () => {
     for (const runtime of ['diagram-2d', 'particle-2d']) {
       expect(runtimeNeedsWebgl(runtime), runtime).toBe(false)

@@ -35,7 +35,7 @@ export default {
   difficulty: 'intro',
   lane: 'structure',
   renderer: 'tidal-disruption',
-  experiencePolicy: { entryMode: 'direct', shellMode: 'minimal' },
+  experiencePolicy: { entryMode: 'direct', shellMode: 'minimal', canvasFallback: true },
   duration: 300,
   evidence: 'modeled',
   accent: '#ffb468',

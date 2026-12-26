@@ -22,7 +22,7 @@ export default {
   } },
   primaryCategoryId: 'chem-materials', runtime: 'volume-3d', difficulty: 'intro', lane: 'flow', renderer: 'campfire',
   duration: 420, evidence: 'modeled', accent: '#9ad9df', related: [], audioPolicy: 'world-owned-with-site-mute',
-  experiencePolicy: { entryMode: 'autoplay', shellMode: 'minimal' },
+  experiencePolicy: { entryMode: 'autoplay', shellMode: 'minimal', canvasFallback: true },
   sources: [
     {label:'NIST · 蜡烛火焰测量',labelEn:'NIST · Characterization of candle flames',url:'https://tsapps.nist.gov/publication/get_pdf.cfm?pub_id=101159'},
     {label:'NASA · 地球与微重力烛火',labelEn:'NASA · Candle flames in Earth gravity and microgravity',url:'https://www.nasa.gov/image-article/candle-flame-1g-vs-microgravity/'},

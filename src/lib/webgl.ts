@@ -47,8 +47,9 @@ export function detectWebglSupport(): WebglSupport {
 /** 这些 runtime 没有 WebGL 就画不出任何东西；2D 的用 Canvas2D，不受影响。 */
 const webglRuntimes = new Set(['scene-3d', 'globe-3d', 'molecule-3d', 'volume-3d'])
 
-export function runtimeNeedsWebgl(runtime: string): boolean {
-  return webglRuntimes.has(runtime)
+/** A world that provides its own Canvas2D path must be allowed to mount. */
+export function runtimeNeedsWebgl(runtime: string, canvasFallback = false): boolean {
+  return !canvasFallback && webglRuntimes.has(runtime)
 }
 
 /** 仅供测试重置缓存。 */

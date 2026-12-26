@@ -40,6 +40,8 @@ export type WorldExperiencePolicy = {
   entryMode: WorldEntryMode
   shellMode: WorldShellMode
   guideStyle?: WorldGuideStyle
+  /** The renderer can run the interactive experience without a GL context. */
+  canvasFallback?: boolean
 }
 
 export type WorldSource = {

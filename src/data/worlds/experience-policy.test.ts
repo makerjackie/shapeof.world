@@ -39,6 +39,12 @@ describe('open-ended experience policy', () => {
     expect(isWorldExperiencePolicy({ entryMode: 'guided', shellMode: 'standard', guideStyle: 'story' })).toBe(true)
   })
 
+  it('allows only a boolean to opt into interactive Canvas2D fallback', () => {
+    const policy = { entryMode: 'direct', shellMode: 'minimal' }
+    expect(isWorldExperiencePolicy({ ...policy, canvasFallback: true })).toBe(true)
+    expect(isWorldExperiencePolicy({ ...policy, canvasFallback: 'false' })).toBe(false)
+  })
+
   it('migrates every catalog record off experienceKind onto a behaviour policy', () => {
     const files = walk(catalogRoot)
     expect(files.length).toBeGreaterThan(0)

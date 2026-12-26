@@ -15,6 +15,7 @@ export function isWorldExperiencePolicy(value: unknown): value is WorldExperienc
   const record = value as Record<string, unknown>
   if (!ENTRY_MODES.has(record.entryMode as WorldEntryMode)) return false
   if (!SHELL_MODES.has(record.shellMode as WorldShellMode)) return false
+  if (record.canvasFallback !== undefined && typeof record.canvasFallback !== 'boolean') return false
   if (record.guideStyle !== undefined && !GUIDE_STYLES.has(record.guideStyle as WorldGuideStyle)) {
     return false
   }
