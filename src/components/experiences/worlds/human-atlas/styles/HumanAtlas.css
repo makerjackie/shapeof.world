@@ -61,7 +61,7 @@
 @container (max-width: 720px) or (max-aspect-ratio: 9/10) {
   .ha-panel { left: 12px; right: 12px; top: auto; bottom: 100px; width: auto; height: 48cqh; }
   .ha-status { left: 50%; top: 60%; }
-  .wk:has(.ha-panel) .wk-tools, .wk:has(.wk-card) .wk-title { display: none; }
+  .wk:has(.ha-panel) .wk-tools, [data-world-id='human-atlas'] .wk:has(.wk-card) .wk-title { display: none; }
 }
 @container (max-height: 510px) and (orientation: landscape) { .ha-panel { top: 56px; bottom: 58px; right: 12px; padding: 12px; } }
 /* Whom to look at, and the clothes. */
