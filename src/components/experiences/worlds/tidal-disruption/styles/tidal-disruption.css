@@ -117,7 +117,7 @@
   .wk:has(.td-stage) .wk-title > p:not(.wk-kicker) { font-size: 12px; line-height: 1.35; }
   .wk:has(.td-stage) .wk-title.is-opening h1 { margin: 0 0 6px; line-height: 1.12; }
   .wk:has(.td-stage) .wk-title.is-opening > p:not(.wk-kicker) { font-size: 13px; }
-  .wk:has(.td-stage[data-view='heavy']) .wk-transport { left: 65%; width: 54cqw; }
+  .wk:has(.td-stage[data-view='heavy']) .wk-transport { left: 68.5%; width: 53cqw; }
   .td-facts { margin-top: 5px; width: 34cqw; gap: 4px; }
   .td-facts dt { font-size: 11px; }
   .wk:has(.td-stage) .td-facts dd { font-size: 12px; }
