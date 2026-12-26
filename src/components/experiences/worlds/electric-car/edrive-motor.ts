@@ -415,7 +415,7 @@ export function motor(parent:T.Group) {
 		gauge.visible=measureGap&&cut>.96&&split<.01
 		exposure(side,1-section)
 		const drawCover=Math.max(1-cut,smooth(split,.32,.7))
-		cover.position.z=473*smooth(split,0,.92)+35*cut*(1-smooth(split,0,.3))
+		cover.position.z=540*smooth(split,0,.92)+35*cut*(1-smooth(split,0,.3))
 		exposure(cover,drawCover)
 		armature.position.z=335*smooth(split,.18,1)
 		armature.rotation.z=motorAngle

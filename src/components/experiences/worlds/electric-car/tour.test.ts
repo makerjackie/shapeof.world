@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { decodeShareState, encodeShareState } from '~/lib/share-state'
-import { CAR, kineticWh, storedEnergyWh } from './model'
+import { CAR, chargePercent, kineticWh, storedEnergyWh } from './model'
 import { description, WORDS } from './copy'
 import { advance, BAG_KG, commands, experiment, hasShow, pedal, publish, RATE, restore, ROUTE, start, type Visit } from './tour'
 
@@ -162,6 +162,25 @@ describe('Electric car • experiments along the guided route',()=>{
     expect(s.car.chargedWh).toBe(before)
     expect(s.car.chargeSeconds).toBe(time)
     expect(s.lead).toBe(0)
+  })
+  it('displays only charge points actually reached, including the last slow percent',()=>{
+    const s=start('plug')
+    s.limit=1
+    experiment(s)
+    const reached=new Set<number>()
+    for(let frame=0;frame<1500;frame++) {
+      advance(s,1/60)
+      const shown=chargePercent(s.car.soc)
+      reached.add(shown)
+      if(shown===100) {
+        expect(s.car.chargeKW).toBe(0)
+        break
+      }
+      expect(s.car.soc).toBeGreaterThanOrEqual(shown/100-1e-10)
+    }
+    expect([...reached]).toEqual(Array.from({length:33},(_,i)=>i+68))
+    expect(chargePercent(.95-1e-13)).toBe(95)
+    expect(chargePercent(.99999)).toBe(99)
   })
   it('splits the plug-in frame and the charge-limit frame at both 10 Hz and 120 Hz',()=>{
     const initial=storedEnergyWh(.68)

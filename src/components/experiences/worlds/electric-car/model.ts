@@ -55,6 +55,10 @@ export function storedEnergyWh(soc: number) {
 	return CAR.cellAh * soc * (V_EMPTY + .5 * V_RANGE * soc)
 }
 
+// Count completed percentage points. Rounding up would show 100% while
+// current is still flowing during the slow final part of a DC charge.
+export const chargePercent = (soc:number) => Math.floor((clamp(soc) + 1e-10) * 100)
+
 const accepted = (temp:number) => ramp(temp, -8, 16) * ramp(temp, 55, 38)
 
 /** Available DC power before the user-set charge limit is applied. */

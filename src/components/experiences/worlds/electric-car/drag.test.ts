@@ -88,6 +88,28 @@ describe('Electric car • direct manipulation in projected coordinates',()=>{
     advance(s,.1,true)
     expect(s.car.charging).toBe(false)
   })
+  it('leaves the two magnet colours legible and the bearing clear at the end of the pull',()=>{
+    for(const [w,h] of [[320,568],[390,844],[568,320],[667,375],[844,390],[1440,900]]) {
+      const s=start('rotor'),camera=new Director()
+      experiment(s)
+      camera.update(s,0,w,h,0,false,false,0)
+      const extent=(z:number,r:number)=>{
+        const xs=Array.from({length:64},(_,i)=>{
+          const a=2*Math.PI*i/64
+          const point=new Vector3(1.725+r*Math.cos(a),.32+r*Math.sin(a),z)
+          return w*(1+point.project(camera.eye).x)/2
+        })
+        return [Math.min(...xs),Math.max(...xs)]
+      }
+      const [left,right]=extent(.433,.075)
+      const [front,back]=extent(.535,.038)
+      const [rim,edge]=extent(.69,.156)
+      expect(right-left).toBeGreaterThan(26)
+      expect(left-back).toBeGreaterThan(4)
+      expect(front-edge).toBeGreaterThan(4)
+      expect(rim).toBeGreaterThan(10)
+    }
+  })
   it('keeps the inverter lid clear of the action and the board clear of the phone controls',()=>{
     for(const [w,h] of [[320,568],[360,640],[375,667],[390,844],[568,320],[640,360],[844,390]]) {
       const s=start('inverter'),camera=new Director()

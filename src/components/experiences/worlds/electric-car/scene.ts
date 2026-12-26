@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { motion, projectedPull, pullPart, releaseCase, releasePlug, spinGear, type Linkage } from './drag'
 import { Fine } from '~/lib/fine-screen'
+import { chargePercent } from './model'
 import { createCabin } from './cabin'
 import { Director,wrap } from './camera'
 import { clamp,fade,lerp,v,type Point } from './fabrication'
@@ -92,7 +93,7 @@ export class Showroom {
   private previousCases=0
   calm=false
   revision=0
-  onReading:()=>void=()=>{}
+  onReading:(sameFrame?:boolean)=>void=()=>{}
   onInspect:(part:Part|null)=>void=()=>{}
   onFailure:(e:unknown)=>void=()=>{}
   constructor(private canvas:HTMLCanvasElement,private host:HTMLDivElement,
@@ -224,7 +225,7 @@ export class Showroom {
         motorC:c.motorC,temperatureMap:p.temperatureMap,measureGap:s.id==='motor'&&s.detail,
       })
     }
-    this.director.update(s,dt,this.w,this.h,lift,this.calm,this.clean,this.revision)
+    this.director.update(s,dt,this.w,this.h,lift,this.calm,this.clean,this.revision,p.split)
   }
 
   private tick=(stamp:number)=>{
@@ -269,10 +270,12 @@ export class Showroom {
         }
       }
       this.sound.update(s.car,{inside:this.pose.inside,focus:this.pose.extract,servo,paused:s.paused})
-      const display=s.id==='plug'?Math.round(s.car.soc*100)*1000+Math.round(s.car.chargeKW):-1
-      if(((this.untilRead-=dt)<=0||this.plugReading!==display)&&this.waitingRead) {
+      const display=s.id==='plug'?chargePercent(s.car.soc)*1000+Math.round(s.car.chargeKW):-1
+      const meterChanged=display!==this.plugReading
+      if(((this.untilRead-=dt)<=0||meterChanged)&&this.waitingRead) {
         this.plugReading=display
-        this.onReading();this.untilRead=.105;this.waitingRead=false
+        this.onReading(meterChanged&&display>=0)
+        this.untilRead=.105;this.waitingRead=false
       }
       this.raf=requestAnimationFrame(this.tick)
     } catch(e) { this.onFailure(e) }
@@ -400,7 +403,7 @@ export class Showroom {
     }
     const distance=()=>{const [a,b]=[...pointers.values()];return a&&b?a.distanceTo(b):0}
     const take=()=>{
-      this.director.take(this.visit(),this.w,this.h,this.pose.layers,this.clean)
+      this.director.take(this.visit(),this.w,this.h,this.pose.layers,this.clean,this.pose.split)
       this.dirty=true
     }
     const zoom=(amount:number)=>{

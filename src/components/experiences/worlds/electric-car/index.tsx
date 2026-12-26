@@ -3,6 +3,7 @@ import {
   Lightning, Thermometer, MapPin, Package, Pause, Play, Plugs, Seat, Stack, SteeringWheel, Intersect, Disc, MagnifyingGlassPlus, MagnifyingGlassMinus,
 } from '@phosphor-icons/react'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import type { ExperienceControls } from '~/components/ExperienceShell'
 import { useIncomingShareState, useShareableState, useShareCapture } from '~/components/experiences/useShareableState'
 import { Action, Card, Hint, Pin, Slider, StepBar, Tool, Tools, Transport, WorldStage, WorldTitle, type Step } from '~/components/experiences/world-kit'
@@ -11,10 +12,10 @@ import { useExperienceI18n } from '~/i18n/experience'
 import { useWorldReducedMotion, worldPrefersReducedMotion } from '~/lib/world-motion'
 import { description, NOTES } from './copy'
 import { BAG_KG, bearing, chargeComplete, commands, experiment, hasShow, isMotor, loadedBags, matchedCruise, ONE_TURN, onRoad, pedal, publish, restore, ROUTE, start, type Chapter, type Part, type Stop, type Visit } from './tour'
-import { CAR, chargeEnvelopeKW, kineticWh, stepCar } from './model'
+import { CAR, chargeEnvelopeKW, chargePercent, kineticWh, stepCar } from './model'
 import { electricalPhase, phaseCurrent, PHASE_COLORS } from './edrive-kinematics'
 import { Showroom } from './scene'
-import { THERMAL_STOPS, heatPosition } from './thermal'
+import { THERMAL_STOPS, heatPosition, temperatureColor } from './thermal'
 import { useCarSound } from './sound'
 import './styles/electric-car.css'
 
@@ -46,7 +47,7 @@ const lines=(s:Visit,tx:Translate):Rows=>{
     case 'lift':return [speed,power,recovered]
     case 'brake':return [speed,recovered,[tx('摩擦生热'),c.frictionWh.toFixed(1)+' Wh']]
     case 'heat':return [[tx('电驱总成'),temp(c.motorC)],[tx('电池'),temp(c.packC)],[tx('排热'),kw(c.coolingKW)]]
-    case 'plug':return [[tx('电量'),pct(c.soc)],[tx('桩端功率'),kw(c.chargeKW)],[tx('已充入'),(c.chargedWh/1000).toFixed(2)+' kWh']]
+    case 'plug':return [[tx('电量'),chargePercent(c.soc)+'%'],[tx('桩端功率'),kw(c.chargeKW)],[tx('已充入'),(c.chargedWh/1000).toFixed(2)+' kWh']]
     case 'rear':return [[tx('后排空间变化'),cm(-s.slide)]]
     case 'cargo':return [[tx('行李'),loadedBags(s)*BAG_KG+' kg'],[tx('含驾驶员'),c.mass+' kg']]
     default:return []
@@ -71,13 +72,18 @@ function probes(s:Visit):Part[] {
   }
 }
 
+function HeatDot({celsius}:{celsius:number}) {
+  return <i className="ec-swatch" aria-hidden="true" style={{backgroundColor:temperatureColor(celsius).getStyle()}}/>
+}
+
 function eyebrow(s:Visit,tx:Translate) {
   if(s.id==='rotor')return tx('停机拆解')
   if(s.id==='gears'&&s.detail)return tx('转动演示 · 9∶1')
   if(s.id==='inverter'||s.id==='motor')return tx(s.generator?'6% 下坡':'4% 上坡')+' · '+tx('转动慢放 120 倍')
   if(isMotor(s.id))return tx('转动慢放 120 倍')
   if(onRoad(s.id)) {
-    if(s.id==='brake')return tx(s.full?'满电起步':'起始电量 62%')+' · '+tx(s.detail?'制动盘热图':'制动盘')+' '+temp(s.car.brakeC)
+    if(s.id==='brake')return <span>{tx(s.full?'满电起步':'起始电量 62%')} · {tx(s.detail?'制动盘热图':'制动盘')}{' '}
+      <span className="ec-degrees">{s.detail&&<HeatDot celsius={s.car.brakeC}/>}{temp(s.car.brakeC)}</span></span>
     if(s.car.speedKmh<.1)return tx('已停稳')
     if(s.car.regenKW>.01)return tx('后轮 → 电池')
     if(s.car.frictionKW>0&&s.car.torque<=0)return tx('摩擦制动')
@@ -206,6 +212,9 @@ export function ElectricCar({controls}:{controls:ExperienceControls}) {
   const row=ROUTE.find(item=>item[0]===id)!
   const title=tx(id==='motor'&&ui.detail?'隔空传递扭矩':id==='motor'&&ui.generator?'磁场落在后面':row[2])
   const rows=lines(ui,tx)
+  const displayRows=id==='heat'&&ui.open>.5?rows.map(([label,value],i)=>
+    [label,i<2?<><HeatDot celsius={i===0?ui.car.motorC:ui.car.packC}/>{value}</>:value] as const
+  ):rows
   const stopped=ui.car.speedKmh<.1
   const resting=ui.id==='plug'&&chargeComplete(ui)
   const text=tx(description(ui))
@@ -224,7 +233,9 @@ export function ElectricCar({controls}:{controls:ExperienceControls}) {
     catch(e){lost(e);return}
     theatre.current=stage
     stage.onInspect=part=>{pick(part);if(part)sound.hit('panel')}
-    stage.onReading=read
+    // A new integer on the 3D pedestal must reach the dashboard before
+    // the same paint. Keep normal telemetry on React's batched path.
+    stage.onReading=sameFrame=>{ if(sameFrame)flushSync(read);else read() }
     stage.onFailure=lost
     const screen=canvas.current!
     const context=(e:Event)=>{e.preventDefault();fail(true)}
@@ -348,7 +359,7 @@ export function ElectricCar({controls}:{controls:ExperienceControls}) {
         id==='grade'||id==='brake'?<Comparison s={ui} tx={tx}/>:null}>
       {primary}
     </WorldTitle>
-    {rows.length>0&&<Readout className="ec-values" rows={rows}/>}
+    {rows.length>0&&<Readout className="ec-values" rows={displayRows}/>}
     {id==='grade'&&<div className="ec-grade wk-glass" data-experience-overlay="true">
       <span>{tx('坡度')}</span>
       <Slider label={tx('坡度')} min={0} max={15} step={1} value={ui.grade} readout={ui.grade+'%'} onChange={grade=>change({grade,paused:false})}/>

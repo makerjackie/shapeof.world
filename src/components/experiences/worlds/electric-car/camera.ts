@@ -39,7 +39,7 @@ const facing = new T.Vector3()
 
 /** Frame the full projected vehicle within the space left by World Kit. A lens
  * shift keeps the body parallel to the film plane even with a left-hand title. */
-function compose(s:Visit,w:number,h:number,lift:number,auto:number,clean:boolean):Lens {
+function compose(s:Visit,w:number,h:number,lift:number,auto:number,clean:boolean,split:number):Lens {
   const {id,view}=s
   const close=s.detail
   const gap=close&&id==='motor'
@@ -72,8 +72,14 @@ function compose(s:Visit,w:number,h:number,lift:number,auto:number,clean:boolean
     if (tall) {from.x=-.761; from.y=.342}
   }
   if(id==='rotor'){
-    origin.z=lerp(.126,.273,s.open)
-    from.x=lerp(.56,.992,s.open)
+    // Travel with the shaft, then look back at the magnet faces as the
+    // bearing clears them. Use the real separation, not the slider target.
+    const turn=fade(split,.57,.99)
+    origin.z=lerp(.126,.277,split)
+    from.x=lerp(.56,.98,split)-.33*turn
+    from.z+=.178*turn
+    width-=.077*turn
+    height-=.058*turn
   }
   if(id==='brake'&&s.skin!==0&&!disc) origin.y=.396
   if(onTestRoad(id)&&tall&&!disc) {
@@ -186,7 +192,7 @@ export class Director {
   readonly eye=new T.PerspectiveCamera(38,1,.014,185)
   get settled(){return this.phase>=1}
 
-  update(s:Visit,dt:number,w:number,h:number,lift:number,calm:boolean,clean:boolean,epoch:number) {
+  update(s:Visit,dt:number,w:number,h:number,lift:number,calm:boolean,clean:boolean,epoch:number,split=s.open) {
     const revision=s.id+'-'+epoch+'-'+Number(s.detail)+'-'+(s.id==='plug'?s.skin:0)
     const changed=revision!==this.shot
     if(changed) {
@@ -196,7 +202,7 @@ export class Director {
       this.phase=this.previous&&!calm?0:1
     }
     if(!s.paused&&!calm&&!s.view.manual) s.lensTime+=dt
-    const goal=compose(s,w,h,lift,calm?0:s.lensTime,clean)
+    const goal=compose(s,w,h,lift,calm?0:s.lensTime,clean,split)
     this.phase=calm||s.view.manual?1:Math.min(1,this.phase+dt/this.seconds)
     const begin=this.previous
     if(begin&&this.phase<1) {
@@ -218,10 +224,10 @@ export class Director {
     cam.setViewOffset(w,h,(.5-goal.centreX)*w,(.5-goal.centreY)*h,w,h)
     cam.updateMatrixWorld()
   }
-  take(s:Visit,w:number,h:number,lift:number,clean:boolean) {
+  take(s:Visit,w:number,h:number,lift:number,clean:boolean,split=s.open) {
     if(!this.pose||s.view.manual) return
     s.view.manual=true
-    const home=compose(s,w,h,lift,0,clean)
+    const home=compose(s,w,h,lift,0,clean,split)
     s.view.yaw=wrap(this.pose.yaw-home.yaw)
     s.view.pitch=this.pose.pitch-home.pitch
     s.view.zoom=clamp(this.pose.span/home.span,.275,2.65)

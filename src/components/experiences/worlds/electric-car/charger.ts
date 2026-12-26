@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { alloy, Bench, clamp, energyTrace, fade, light, surface, tracer, up, v, type Point } from './fabrication'
-import type { CarState } from './model'
+import { chargePercent, type CarState } from './model'
 
 /** Socket-centred CCS-like silhouette, deliberately without a market-specific
  * pin-out. The lead follows the moving strain relief, including during reversal. */
@@ -105,7 +105,8 @@ export function createCharger() {
     glow.set(time*3.2,s.charging && t>.997 ? .9 : 0)
     returnFlow.set(-time*2.24,s.charging&&exposed?1:0,true)
     ready.color.setHex(s.charging?0x65ffca:0x86cbd7)
-    const key=[Math.round(100*s.soc),Math.round(s.chargeKW)].join()
+    const percent=chargePercent(s.soc)
+    const key=[percent,Math.round(s.chargeKW)].join()
     if(stamp===key) return
     stamp=key
     g.fillStyle='#071419';g.fillRect(0,0,384,418)
@@ -115,7 +116,7 @@ export function createCharger() {
       g.beginPath();g.arc(192,169,126,-Math.PI/2,(p*2-.5)*Math.PI);g.stroke()
     }
     g.fillStyle='#d7f9f2';g.textAlign='center'
-    g.font='600 70px system-ui';g.fillText(Math.round(s.soc*100)+'%',192,193)
+    g.font='600 70px system-ui';g.fillText(percent+'%',192,193)
     g.font='500 39px system-ui';g.fillText(Math.round(s.chargeKW)+' kW',192,381)
     tex.needsUpdate=true
   }
