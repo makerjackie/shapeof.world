@@ -1,0 +1,206 @@
+import * as T from 'three'
+import { clamp, fade, lerp, tau, v, type Point } from './fabrication'
+import { isMotor, onRoad as onTestRoad, within, type Stop, type Visit } from './tour'
+
+type Shot = {
+  aim:Point; from:Point; width:number; height:number; distance:number
+}
+const shot=(aim:Point,from:Point,width:number,height:number,distance:number):Shot=>({aim,from,width,height,distance})
+const shots:Record<Stop,Shot>={
+  car:shot([-.085,.706,0],[-.88,.235,1],5.04,2.23,7.96),
+  layers:shot([0,1.44,0],[-.41,.315,1],5.72,4.08,10.82),
+  frame:shot([0,.37,0],[-.54,.878,1],5.29,3.12,8.65),
+  pack:shot([0,.28,0],[.35,1.29,.97],2.91,1.99,4.38),
+  inverter:shot([1.345,.49,.055],[-.34,.68,.43],.93,.596,1.09),
+  motor:shot([1.725,.32,.10],[.32,.26,1],.614,.461,.842),
+  rotor:shot([1.725,.32,.26],[1,.38,.48],1.077,.693,1.53),
+  gears:shot([1.59,.34,-.26],[.38,.2,-1],.79,.555,1.02),
+  launch:shot([.05,.63,0],[-.455,.67,1],5.21,2.87,8.14),
+  grade:shot([0,.61,0],[-.15,.43,1],5.26,2.70,8.5),
+  lift:shot([0,.63,0],[.47,.633,1],5.32,2.768,8.06),
+  brake:shot([.28,.49,0],[.6,.71,1],5.51,3.23,8.62),
+  heat:shot([0,.337,0],[-.47,1.3,.85],5.24,3.37,8.12),
+  plug:shot([1.42,.802,.75],[.55,.38,1],4.95,2.69,6.2),
+  front:shot([-1.005,.886,.158],[.79,.319,.21],1.43,1.15,.882),
+  rear:shot([-.125,.707,.139],[.792,.438,.107],1.66,1.36,.911),
+  cargo:shot([1.594,.97,0],[1,.383,.23],2.94,2.12,3.57),
+  whole:shot([.02,.695,0],[.82,.21,1],5.27,2.51,7.66),
+}
+
+type Lens={
+  x:number;y:number;z:number
+  yaw:number;pitch:number;span:number;radius:number
+  centreX:number;centreY:number
+}
+const keys=['x','y','z','yaw','pitch','span','radius','centreX','centreY'] as const
+export const wrap=(a:number)=>T.MathUtils.euclideanModulo(a+Math.PI,tau)-Math.PI
+const flat = new T.Vector3()
+const facing = new T.Vector3()
+
+/** Frame the full projected vehicle within the space left by World Kit. A lens
+ * shift keeps the body parallel to the film plane even with a left-hand title. */
+function compose(s:Visit,w:number,h:number,lift:number,auto:number,clean:boolean):Lens {
+  const {id,view}=s
+  const close=s.detail
+  const gap=close&&id==='motor'
+  const disc=close&&id==='brake'
+  const base=gap?shot([1.725,.396,.095],[.016,-.02,.121],.158,.112,.124):
+    disc?shot([-1.433,.372,.908],[.495,.26,1],.718,.522,.899):
+    close&&id==='pack'?shot([.182,.454,.416],[.49,.465,.99],1.106,.782,1.542):shots[id]
+  const interior=within(id), tall=w/h<.9 || (w<=720 && w<h), short=h<=510&&!tall
+  const hero=id==='car', far=id==='whole'
+  const controls=!['car','frame','whole'].includes(id)
+  let centreX=clean? .5:tall? .5:hero? .661:short? .662:.616
+  let centreY=clean? .5:tall?hero? .567:controls? .513:.528:hero? .503:short? .467:controls? .45:.48
+  let roomX=clean? .92:tall? .957:hero? .635:short? .65:.718
+  let roomY=clean? .86:tall?hero? .449:.409:short?controls? .564:.624:controls? .644:.701
+  if(tall&&!clean) {
+    if(hero)centreX=.548
+    if(far)centreX=.437
+    if(id==='layers'||id==='frame')centreX=.527
+    if(id==='launch'||id==='grade')centreX=.546
+    if(id==='brake'&&!disc){centreX=.487;centreY=h>=805?.554:.512}
+  }
+  if(short&&!clean&&controls)centreY=.432
+  const origin=v(base.aim)
+  const from=v(base.from).normalize()
+  let width=base.width, height=base.height, distance=base.distance
+  if(id==='layers') {
+    origin.y=lerp(.676,1.795,lift)
+    height=lerp(2.19,4.81,lift)
+    if(!tall&&!short&&!clean)roomY=.678
+    if (tall) {from.x=-.761; from.y=.342}
+  }
+  if(id==='rotor'){
+    origin.z=lerp(.126,.273,s.open)
+    from.x=lerp(.56,.992,s.open)
+  }
+  if(id==='brake'&&s.skin!==0&&!disc) origin.y=.396
+  if(onTestRoad(id)&&tall&&!disc) {
+    from.set(id==='lift'||id==='brake'? .985:-.955,.883,.675)
+    width=id==='brake'?4.86:4.42;height=3.81;distance=7.87
+  }
+  if(id==='plug'&& !tall&& !clean) {
+    origin.set(1.51,.742,.795)
+    from.set(.09,.363,1)
+    height=short?3.04:2.94
+    centreY=short? .44:.422
+  }
+  if(id==='plug'&&s.skin!==0) {
+    from.set(-.32,.977,1)
+    origin.set(.793,.542,.523)
+    width=6.1;height=3.81
+  }
+  if(id==='plug' && tall) {
+    origin.set(2.012,.863,1.03);from.set(.16,.522,1); width=3.959;height=2.71;distance=5.82
+  }
+  if(id==='pack'&&tall&&!close){from.set(.82,1,.43);width=2.662;height=2.591}
+  if(id==='plug'&&s.skin!==0&&tall) {
+    from.set(-.92,1.22,.761);origin.set(.579,.54,.66);width=6.287;height=5.37
+  }
+  if(id==='inverter'&&!tall&&!clean) {
+    width=1.01;height=.672;centreY=short?.48:.491
+  }
+  if(id==='motor'&&!close&&!tall&&!short) {
+    width=.558;height=.423; distance=.796
+  }
+  if(gap&&!view.manual) {
+    // Glide along the lip of the rotor, where the four-millimetre model
+    // clearance, fixed teeth, copper and alternating poles meet.
+    from.x=.012*Math.cos(auto*.49)
+    from.y=-.016-.009*Math.sin(auto*.44)
+    distance*=1+.07*Math.sin(auto*.6)
+  }
+  if(id==='frame' && tall || id==='heat' && tall) {
+    from.set(-1.143,1.341,.605);width=4.07;height=4.47
+  }
+  if(hero||far) {
+    if(tall) {
+      from.x=(hero?-1:1)*1.16;from.y=.336;from.z=.88
+      width=4.603; height=2.988
+    }
+    if(!view.manual) {
+      const axis=hero?-1:1
+      from.applyAxisAngle(T.Object3D.DEFAULT_UP,axis*(.13*Math.cos(auto*.30)+.021*Math.sin(auto*.54)))
+      distance*=1+.04*Math.sin(auto*.37)
+    }
+  }
+  from.normalize()
+  const homeYaw=Math.atan2(from.x,from.z),homePitch=Math.asin(from.y)
+  const yaw=homeYaw+view.yaw, pitch=clamp(homePitch+view.pitch,interior?-.41:gap?-.506:.025,interior?1.048:1.525)
+  let span=Math.max(width/(roomX*w/h),height/roomY)
+  if(interior) {
+    // In-cabin controls pan around one fixed eye. They never orbit through the roof.
+    const eye=origin.clone().addScaledVector(from,distance)
+    if(id==='front') eye.x+=s.slide
+    eye.z=id==='front'? .377:.125
+    facing.set(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch))
+    origin.copy(eye).addScaledVector(facing,-distance)
+    span=distance*(tall?2.39:id==='front'?1.562:1.49)
+    centreX=clean? .5:tall? .5:.619
+    centreY=clean? .5:tall? .524:id==='front'? .455:.486
+  }
+  const zoom=clamp(view.zoom,interior? .68:.275,interior?1.36:2.65)
+  span*=zoom
+  if(!interior) {
+    distance*=Math.sqrt(zoom)
+    distance=Math.max(distance,span*.455)
+  }
+  // The motor is small enough for a true macro perspective. Keep the lens
+  // outside the machine when going in for a closer look with the scroll wheel.
+  if(isMotor(id)) distance=Math.max(distance,gap? .059:.48)
+  return {x:origin.x,y:origin.y,z:origin.z,yaw,pitch,span,radius:distance,centreX,centreY}
+}
+
+/** Blend lens and aim independently. Zoom out slightly half-way through long
+ * moves, and always travel the shortest arc when crossing the ±π seam. */
+export class Director {
+  private pose?:Lens
+  private previous?:Lens
+  private phase=1
+  private shot=''
+  private seconds=1.35
+  readonly eye=new T.PerspectiveCamera(38,1,.014,185)
+  get settled(){return this.phase>=1}
+
+  update(s:Visit,dt:number,w:number,h:number,lift:number,calm:boolean,clean:boolean,epoch:number) {
+    const revision=s.id+'-'+epoch+'-'+Number(s.detail)+'-'+(s.id==='plug'?s.skin:0)
+    const changed=revision!==this.shot
+    if(changed) {
+      this.previous=this.pose?{...this.pose}:undefined
+      this.seconds=within(s.id)||isMotor(s.id)?1.43:1.21
+      this.shot=revision
+      this.phase=this.previous&&!calm?0:1
+    }
+    if(!s.paused&&!calm&&!s.view.manual) s.lensTime+=dt
+    const goal=compose(s,w,h,lift,calm?0:s.lensTime,clean)
+    this.phase=calm||s.view.manual?1:Math.min(1,this.phase+dt/this.seconds)
+    const begin=this.previous
+    if(begin&&this.phase<1) {
+      const mix=fade(this.phase)
+      const orbit=Math.abs(wrap(goal.yaw-begin.yaw))
+      const bow=1+.12*Math.sin(mix*Math.PI)*Math.min(1,orbit)
+      goal.yaw=begin.yaw+wrap(goal.yaw-begin.yaw)
+      for(const key of keys) goal[key]=lerp(begin[key],goal[key],mix)
+      goal.radius*=bow;goal.span*=bow
+    }
+    this.pose=goal
+    const cam=this.eye
+    flat.set(goal.x,goal.y,goal.z)
+    facing.set(Math.sin(goal.yaw)*Math.cos(goal.pitch),Math.sin(goal.pitch),Math.cos(goal.yaw)*Math.cos(goal.pitch))
+    cam.position.copy(flat).addScaledVector(facing,goal.radius)
+    cam.lookAt(flat)
+    cam.fov=T.MathUtils.radToDeg(2*Math.atan(goal.span/(2*goal.radius)))
+    cam.near=clamp(goal.radius*.012,.00072,.084)
+    cam.setViewOffset(w,h,(.5-goal.centreX)*w,(.5-goal.centreY)*h,w,h)
+    cam.updateMatrixWorld()
+  }
+  take(s:Visit,w:number,h:number,lift:number,clean:boolean) {
+    if(!this.pose||s.view.manual) return
+    s.view.manual=true
+    const home=compose(s,w,h,lift,0,clean)
+    s.view.yaw=wrap(this.pose.yaw-home.yaw)
+    s.view.pitch=this.pose.pitch-home.pitch
+    s.view.zoom=clamp(this.pose.span/home.span,.275,2.65)
+  }
+}

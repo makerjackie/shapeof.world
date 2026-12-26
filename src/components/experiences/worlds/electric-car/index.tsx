@@ -1,0 +1,382 @@
+import {
+  ArrowCounterClockwise, ArrowUpRight, BatteryCharging, CarProfile, Footprints, Gauge,
+  Lightning, Thermometer, MapPin, Package, Pause, Play, Plugs, Seat, Stack, SteeringWheel, Intersect, Disc, MagnifyingGlassPlus, MagnifyingGlassMinus,
+} from '@phosphor-icons/react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import type { ExperienceControls } from '~/components/ExperienceShell'
+import { useIncomingShareState, useShareableState, useShareCapture } from '~/components/experiences/useShareableState'
+import { Action, Card, Hint, Pin, Slider, StepBar, Tool, Tools, Transport, WorldStage, WorldTitle, type Step } from '~/components/experiences/world-kit'
+import { Readout } from '~/components/experiences/world-ui'
+import { useExperienceI18n } from '~/i18n/experience'
+import { useWorldReducedMotion, worldPrefersReducedMotion } from '~/lib/world-motion'
+import { description, NOTES } from './copy'
+import { BAG_KG, bearing, chargeComplete, commands, experiment, hasShow, isMotor, loadedBags, matchedCruise, ONE_TURN, onRoad, pedal, publish, restore, ROUTE, start, type Chapter, type Part, type Stop, type Visit } from './tour'
+import { CAR, chargeEnvelopeKW, kineticWh, stepCar } from './model'
+import { electricalPhase, phaseCurrent, PHASE_COLORS } from './edrive-kinematics'
+import { Showroom } from './scene'
+import { THERMAL_STOPS, heatPosition } from './thermal'
+import { useCarSound } from './sound'
+import './styles/electric-car.css'
+
+type Translate=(s:string)=>string
+type Rows=[string,string][]
+const kw=(n:number)=>Math.abs(n).toFixed(1)+' kW'
+const temp=(n:number)=>n.toFixed(1)+' °C'
+const pct=(n:number)=>Math.round(n*100)+'%'
+const rev=(n:number)=>Math.round(n)+' rpm'
+const timer=(t:number)=>[Math.floor(t/60),Math.floor(t%60)].map(n=>String(n).padStart(2,'0')).join(':')
+const velocity=(n:number)=>Math.round(n)+' km/h'
+const cm=(n:number)=>(n>0?'+':'')+Math.round(n*1000)/10+' cm'
+const lines=(s:Visit,tx:Translate):Rows=>{
+  const c=s.car,r=s.id
+  const rotations=(turns:number)=>turns.toFixed(2)+' '+tx('圈')
+  const speed:[string,string]=[tx('车速'),velocity(c.speedKmh)]
+  const power:[string,string]=[tx(c.power<-.001?'电池充入':'电池输出'),kw(c.power)]
+  const rotor:[string,string]=[tx('电机'),rev(c.rpm)]
+  const recovered:[string,string]=[tx('已回收'),c.recoveredWh.toFixed(1)+' Wh']
+  switch(r) {
+    case 'frame':return [speed,power]
+    case 'pack':return s.detail?[[tx('一个模组'),'33.3 V'],[tx('整包标称'),'399.6 V']]:[[tx('开路电压'),Math.round(c.voltage)+' V'],[tx('电量'),pct(c.soc)]]
+    case 'inverter':return [[tx(s.generator?'直流输出':'直流输入'),Math.round(c.voltage)+' V'],[tx('电频率'),Math.round(c.frequency)+' Hz'],power]
+    case 'motor':return [rotor,[tx('扭矩'),Math.round(c.torque)+' N·m']]
+    case 'rotor':return [[tx('磁极'),tx('4 对')],[tx('定子'),tx('48 槽')]]
+    case 'gears':return s.detail?[[tx('输入轴'),rotations(s.angle*9/ONE_TURN)],[tx('中间轴'),rotations(-s.angle*3/ONE_TURN)],[tx('后轮'),rotations(s.angle/ONE_TURN)]]:[rotor,[tx('中间轴'),rev(c.rpm/3)],[tx('后轮'),rev(c.rpm/9)]]
+    case 'launch':return [speed,power,[tx('扭矩'),Math.round(c.torque)+' N·m']]
+    case 'grade':return [speed,power,[tx('克服坡阻'),kw(c.gradeKW)]]
+    case 'lift':return [speed,power,recovered]
+    case 'brake':return [speed,recovered,[tx('摩擦生热'),c.frictionWh.toFixed(1)+' Wh']]
+    case 'heat':return [[tx('电驱总成'),temp(c.motorC)],[tx('电池'),temp(c.packC)],[tx('排热'),kw(c.coolingKW)]]
+    case 'plug':return [[tx('电量'),pct(c.soc)],[tx('桩端功率'),kw(c.chargeKW)],[tx('已充入'),(c.chargedWh/1000).toFixed(2)+' kWh']]
+    case 'rear':return [[tx('后排空间变化'),cm(-s.slide)]]
+    case 'cargo':return [[tx('行李'),loadedBags(s)*BAG_KG+' kg'],[tx('含驾驶员'),c.mass+' kg']]
+    default:return []
+  }
+}
+
+function probes(s:Visit):Part[] {
+  if(!s.pins)return []
+  switch(s.id) {
+    case 'car':case 'whole':return ['shell','wheel']
+    case 'layers':return s.open>.5?['shell','cabin','pack','wheel']:['shell','wheel']
+    case 'pack':return s.detail?['pack']:['pack','inverter']
+    case 'inverter':return ['inverter']
+    case 'gears':return ['gear']
+    case 'motor':case 'rotor':return ['motor']
+    case 'front':return ['front']
+    case 'rear':return ['rear']
+    case 'cargo':return ['cargo']
+    case 'plug':return s.skin===0?['charge']:['charge','pack']
+    case 'heat':return ['cooling','pack','motor']
+    default:return s.id==='brake'&&s.detail?['wheel']:onRoad(s.id)&&s.skin===0 ? ['shell','wheel']:['cooling','pack','inverter','motor']
+  }
+}
+
+function eyebrow(s:Visit,tx:Translate) {
+  if(s.id==='rotor')return tx('停机拆解')
+  if(s.id==='gears'&&s.detail)return tx('转动演示 · 9∶1')
+  if(s.id==='inverter'||s.id==='motor')return tx(s.generator?'6% 下坡':'4% 上坡')+' · '+tx('转动慢放 120 倍')
+  if(isMotor(s.id))return tx('转动慢放 120 倍')
+  if(onRoad(s.id)) {
+    if(s.id==='brake')return tx(s.full?'满电起步':'起始电量 62%')+' · '+tx(s.detail?'制动盘热图':'制动盘')+' '+temp(s.car.brakeC)
+    if(s.car.speedKmh<.1)return tx('已停稳')
+    if(s.car.regenKW>.01)return tx('后轮 → 电池')
+    if(s.car.frictionKW>0&&s.car.torque<=0)return tx('摩擦制动')
+    if(s.car.torque<0)return tx('电机减速')
+    if(s.id==='grade'&&matchedCruise(s))return tx('定速巡航')
+    return tx('电池 → 后轮')
+  }
+  switch(s.id) {
+    case 'heat':return tx('温度快进 30 倍')+(s.open>.5?' · '+tx('温度着色'):'')
+    case 'plug':return tx('直流快充 · 快进 120 倍')+' · '+timer(s.car.chargeSeconds)
+    case 'frame':return tx('后轮驱动')
+    case 'pack':return tx('标称容量')+' 75.1 kWh'
+    case 'layers':return tx('分层示意')
+    case 'front':return tx('前排')
+    case 'rear':return tx('后排')
+    case 'cargo':return tx('行李厢')
+    case 'whole':return tx('整车示意')
+    default:return tx('纯电动 · 后轮驱动')
+  }
+}
+
+const gradient='linear-gradient(90deg,'+THERMAL_STOPS.map(([t,col])=>col+' '+pct(heatPosition(t))).join(',')+')'
+function Thermogram({s}:{s:Visit}) {
+  const marks=s.id==='heat'?[s.car.motorC,s.car.packC]:[s.car.brakeC]
+  return <div className="ec-temperature" aria-hidden="true">
+    <span>23 °C</span>
+    <div style={{background:gradient}}>
+      {marks.map((t,i)=><i key={i} style={{left:pct(heatPosition(t))}}/>)}
+    </div>
+    <span>73 °C</span>
+  </div>
+}
+
+function ChargeCurve({s}:{s:Visit}) {
+  const c=s.car, x=(soc:number)=>11+Math.max(0,(soc-.6)/.4)*187
+  const y=(kw:number)=>52-kw/CAR.dcMaxKW*34
+  const curve=Array.from({length:61},(_,i)=>{
+    const soc=.6+.4*i/60
+    return (i?'L':'M')+x(soc).toFixed(2)+' '+y(chargeEnvelopeKW(soc,c.packC)).toFixed(2)
+  }).join(' ')
+  const here=x(c.soc), power=y(c.chargeKW)
+  return <svg className="ec-curve" viewBox="0 0 216 75" aria-hidden="true">
+    <path d="M11 52H198M105 14V52" stroke="#93b9ca" strokeWidth=".75" strokeOpacity=".57" strokeDasharray="2 2" />
+    <path d={curve+'L198 52H11Z'} fill="#7bd9da" fillOpacity=".08" />
+    <path d={curve} stroke="#81e6d8" strokeWidth="1.75" fill="none"/>
+    <path d={'M'+x(s.limit)+' 13V52'} stroke="#f9c88b" strokeWidth="1.3"/>
+    <path d={'M'+here+' '+power+'V52'} stroke="#e3fff8" strokeOpacity=".65"/>
+    {[.6,.8,1].map(n=><text key={n} fill="#ccd9e2" x={x(n)} y="67" textAnchor="middle">{pct(n)}</text>)}
+    <text fill="#add7d3" x="10" y="11">150 kW</text>
+    <circle cx={here} cy={power} r="7" fill="#94fff3" fillOpacity=".2"/>
+    <circle cx={here} cy={power} r="3.4" fill="#f4fffe"/>
+  </svg>
+}
+
+function Comparison({s,tx}:{s:Visit,tx:Translate}) {
+  const c=s.car
+  if(s.id==='brake') {
+    if(!s.trial||s.pedal>0)return null
+    const initial=kineticWh(c.mass,100)
+    const motion=kineticWh(c.mass,c.speedKmh)
+    const other=initial-motion-c.frictionWh-c.recoveredWh
+    if(other<-.1)return null
+    const rows=[
+      [tx('已回收'),c.recoveredWh,'#72f2d3'],[tx('制动盘发热'),c.frictionWh,'#ffab72'],
+      [tx('其他损耗'),Math.max(0,other),'#a5a7d5'],[tx('仍在运动'),motion,'#64798f'],
+    ] as const
+    return <div className="ec-balance" role="group" aria-label={tx('能量分配')}>
+      <div className="ec-total"><span>{tx('初始动能')} {initial.toFixed(1)} Wh</span>
+        <strong>{tx('回收占比')} {pct(c.recoveredWh/initial)}</strong></div>
+      <div className="ec-share">
+        {rows.map(([label,value,color])=><i key={label} style={{width:value/initial*100+'%',background:color}}/>)}
+      </div>
+      <div className="ec-key">
+        {rows.map(([label,value,color])=><span key={label}><i style={{background:color}}/>{label}
+          <span className="ec-balance-number">{value.toFixed(1)} Wh</span></span>)}
+      </div>
+    </div>
+  }
+  if(!matchedCruise(s))return null
+  const level=stepCar({...c},{loadKg:c.mass-CAR.curbKg,grade:0,cruiseKmh:60},0).power
+  const rows=[[tx('平路'),level,'#89bebd'],[s.grade+'%',c.power,'#f8b867']] as const
+  return <div className="ec-comparison" aria-hidden="true">
+    {rows.map(([name,value,color],i)=><div key={i}>
+      <span>{name}</span>
+      <div><i style={{width:pct(Math.min(1,Math.max(0,value/60))),background:color}}/></div>
+      <span>{kw(value)}</span>
+    </div>)}
+  </div>
+}
+
+function Scope({s}:{s:Visit}) {
+  const phase=electricalPhase(s.angle*CAR.ratio,s.car.torque)
+  return <svg className="ec-phases" viewBox="0 0 198 52" aria-hidden="true">
+    <path d="M1 26H197M99 3V49" stroke="#adbfcd" strokeWidth=".75" strokeOpacity=".52" />
+    {PHASE_COLORS.map((color,i)=>{
+      const y=(x:number)=>26-19*phaseCurrent(phase+(x-99)*Math.PI/90,i)
+      return <g key={color} stroke={color} strokeWidth="1.55">
+        <path d={Array.from({length:67},(_,k)=>(k?'L':'M')+(k*3)+' '+y(k*3).toFixed(2)).join('')} fill="none"/>
+        <circle cx="99" cy={y(99)} r="2.6" fill={color}/>
+      </g>
+    })}
+  </svg>
+}
+
+export function ElectricCar({controls}:{controls:ExperienceControls}) {
+  const tx=useExperienceI18n(),incoming=useIncomingShareState(),sound=useCarSound()
+  const reduced=useWorldReducedMotion()
+  const [initial]=useState(()=>{
+    const value=restore(incoming)
+    if(worldPrefersReducedMotion()&&!incoming.hold)value.paused=true
+    return value
+  })
+  const live=useRef(initial)
+  const [ui,draw]=useState(()=>({...initial,car:{...initial.car}}))
+  const [selected,pick]=useState<Part|null>(null)
+  const [broken,fail]=useState(false)
+  const [attempt,retry]=useState(0)
+  const host=useRef<HTMLDivElement>(null),canvas=useRef<HTMLCanvasElement>(null),pins=useRef<HTMLDivElement>(null)
+  const theatre=useRef<Showroom|null>(null)
+  const read=useCallback(()=>{
+    const s=live.current
+    draw({...s,car:{...s.car},view:{...s.view}})
+  },[])
+  const sync=()=>{
+    stepCar(live.current.car,commands(live.current),0)
+    theatre.current?.invalidate()
+    read()
+  }
+  const {id}=ui
+  const row=ROUTE.find(item=>item[0]===id)!
+  const title=tx(id==='motor'&&ui.detail?'隔空传递扭矩':id==='motor'&&ui.generator?'磁场落在后面':row[2])
+  const rows=lines(ui,tx)
+  const stopped=ui.car.speedKmh<.1
+  const resting=ui.id==='plug'&&chargeComplete(ui)
+  const text=tx(description(ui))
+  useShareableState({state:publish(ui),summary:[title,...rows.slice(0,2).map(r=>r.join(' '))].join(' · ')})
+  useShareCapture(useCallback(()=>theatre.current?.snapshot()??null,[]))
+
+  useEffect(()=>{
+    let mounted=true
+    const lost=(e:unknown)=>{
+      if(!mounted)return
+      console.error('Electric car renderer',e)
+      fail(true)
+    }
+    let stage:Showroom
+    try { stage=new Showroom(canvas.current!,host.current!,pins.current!,()=>live.current,sound,worldPrefersReducedMotion()) }
+    catch(e){lost(e);return}
+    theatre.current=stage
+    stage.onInspect=part=>{pick(part);if(part)sound.hit('panel')}
+    stage.onReading=read
+    stage.onFailure=lost
+    const screen=canvas.current!
+    const context=(e:Event)=>{e.preventDefault();fail(true)}
+    screen.addEventListener('webglcontextlost',context)
+    return ()=>{
+      mounted=false
+      screen.removeEventListener('webglcontextlost',context)
+      stage.dispose();theatre.current=null
+    }
+  },[read,sound,attempt])
+  useEffect(()=>{
+    if(theatre.current)theatre.current.calm=reduced
+  },[reduced])
+  useEffect(()=>{
+    if(!selected)return
+    const close=(e:KeyboardEvent)=>{if(e.key==='Escape'&&!e.defaultPrevented){e.preventDefault();pick(null)}}
+    window.addEventListener('keydown',close)
+    return ()=>window.removeEventListener('keydown',close)
+  },[selected])
+
+  const enter=(stop:Stop,reset=false)=>{
+    const previous=live.current
+    const s=start(stop,reset?undefined:previous)
+    if(reduced)s.paused=true
+    live.current=s
+    if(theatre.current)theatre.current.revision++
+    pick(null)
+    if(stop!==previous.id) sound.hit(stop==='layers'||isMotor(stop)?'release':'latch')
+    sync()
+  }
+  const change=(values:Partial<Visit>,tried=true)=>{
+    Object.assign(live.current,values)
+    if(tried)live.current.tried=true
+    pick(null);sync()
+  }
+  const perform=()=>{
+    const s=live.current
+    if(s.id==='rotor'||s.id==='rear'||s.id==='pack')sound.hit('release')
+    experiment(s);pick(null);sync()
+  }
+  const hands=(value:number)=>{
+    pedal(live.current,value)
+    pick(null);sync()
+  }
+  const pause=()=>{
+    const s=live.current
+    if(s.id==='gears'&&s.detail&&s.angle>=ONE_TURN) change({angle:0,paused:false})
+    else change({paused:!s.paused},false)
+  }
+  const chapters=[
+    {id:'strip',label:tx('拆车'),icon:Stack},
+    {id:'drive',label:tx('电驱'),icon:Lightning},
+    {id:'road',label:tx('试驾'),icon:SteeringWheel},
+    {id:'energy',label:tx('补能'),icon:BatteryCharging},
+    {id:'space',label:tx('空间'),icon:Seat},
+  ] as const
+  const steps:Step<Chapter>[]=ROUTE.map(([stop,chapter,heading])=>({
+    id:stop,chapter,title:tx(heading),enter:()=>enter(stop),
+    show:hasShow(stop)?perform:undefined,
+    seconds:stop==='plug'||stop==='lift'?11:stop==='gears'?9:7,
+  }))
+  const play={playing:!ui.paused,onPlay:pause,playLabel:tx(ui.paused?'继续':'暂停')}
+  const backToSpeed=()=>{
+    const s=live.current
+    s.full=!s.full
+    s.tried=true
+    perform()
+  }
+  function action() {
+    if(id==='inverter')return <Action outline icon={Lightning} onClick={perform}>{tx(ui.generator?'上坡驱动':'下坡发电')}</Action>
+    if(id==='gears')return <Action outline icon={ArrowCounterClockwise} onClick={perform}>{tx(ui.detail?'接回电机':'试转九圈')}</Action>
+    if(id==='heat')return <Action outline icon={Thermometer} onClick={()=>change({open:ui.open>.5?0:1},false)}>{tx(ui.open>.5?'还原金属色':'显示温度着色')}</Action>
+    if(id==='pack'||id==='motor')return <Action outline icon={ui.detail?MagnifyingGlassMinus:MagnifyingGlassPlus} onClick={perform}>
+      {tx(id==='pack'?(ui.detail?'放回模组':'提起一个模组'):(ui.detail?'看整个电机':'钻进电机'))}
+    </Action>
+    if(id==='brake'&&ui.tried) return <Action outline icon={BatteryCharging} onClick={backToSpeed}>{tx(ui.full?'换回 62%':'换满电试试')}</Action>
+    if(id==='lift'&&ui.tried&&ui.pedal<=0)return <Action outline icon={ArrowCounterClockwise} onClick={perform}>{tx('再试一次')}</Action>
+    if(id==='plug')return <Action outline icon={Plugs} onClick={perform}>{tx(resting?'再充一次':ui.plugged?'拔下充电枪':'插入充电枪')}</Action>
+    if(id==='cargo')return <Action outline icon={Package} onClick={perform}>{tx(ui.bags===3?'取出行李':'装满三只')}</Action>
+    if(id==='grade'&&ui.cruise<0)return <Action outline icon={Gauge} onClick={()=>change({pedal:0,cruise:60,paused:false})}>{tx('恢复巡航')}</Action>
+    if(id==='whole')return <Action outline icon={SteeringWheel} onClick={()=>enter('grade')}>{tx(ui.bags?'带着行李试驾':'再去试驾')}</Action>
+    if((id==='launch'||id==='lift')&&ui.tried&&ui.pedal>0)return <Action outline icon={Footprints} onClick={()=>hands(0)}>{tx('松开电门')}</Action>
+    if(stopped&&onRoad(id))return <Action outline icon={ArrowCounterClockwise} onClick={()=>enter(id)}>{tx('重新起步')}</Action>
+    return null
+  }
+
+  function adjust() {
+    if(id==='car'||id==='frame'||id==='whole')return null
+    if(onRoad(id)){
+      const meter=ui.cruise>=0?tx('巡航'):ui.pedal===0?tx('松开'):pct(Math.abs(ui.pedal))
+      return <Transport {...play} label={tx('制动或加速')} min={-1} max={1} step={.01} value={ui.pedal}
+        start={tx('制动')} end={tx('加速')} readout={meter} onChange={hands}/>
+    }
+    if(id==='gears'&&ui.detail)return <Transport {...play} label={tx('输入轴圈数')} min={0} max={9} step={.01} value={ui.angle*9/ONE_TURN} start={tx('输入轴')} readout={(ui.angle*9/ONE_TURN).toFixed(2)+' / 9'} onChange={turns=>change({angle:turns/9*ONE_TURN,paused:true})}/>
+    if(id==='front')return <Transport {...play} label={tx('目标车速')} min={0} max={110} step={1} value={ui.cruise} start={tx('巡航')} readout={velocity(ui.cruise)} onChange={cruise=>change({cruise,paused:false})}/>
+    if(id==='rear')return <Transport {...play} label={tx('前座位置')} min={-.105} max={.105} step={.005} value={ui.slide} start={tx('前移')} end={tx('后移')} readout={cm(ui.slide)} onChange={slide=>change({slide})}/>
+    if(id==='cargo')return <Transport {...play} label={tx('行李数量')} min={0} max={3} step={1} value={ui.bags} start={tx('行李箱')} readout={ui.bags+' / 3'} onChange={bags=>change({bags,paused:false})}/>
+    if(id==='plug')return <Transport {...play} label={tx('充电上限')} min={.7} max={1} step={.01} value={ui.limit} start={tx('充电上限')} readout={pct(ui.limit)} onChange={limit=>change({limit},false)}/>
+    if(id==='heat')return <Transport {...play} label={tx('坡度')} min={0} max={15} step={1} value={ui.grade} start={tx('坡度')} readout={ui.grade+'%'} onChange={grade=>change({grade,paused:false})}/>
+    const labels=id==='layers'?['合上','拆开']:id==='rotor'?['装入','抽出']:id==='pack'||id==='inverter'?['合盖','开盖']:['闭合','剖开']
+    return <Transport {...play} label={tx('拆开程度')} value={ui.open} start={tx(labels[0])} end={tx(labels[1])} readout={pct(ui.open)} onChange={open=>change({open,detail:false,...(ui.detail?{view:bearing()}:{})},id==='rotor'||!hasShow(id))}/>
+  }
+  const control=adjust(),primary=action()
+  const opening=id==='car'
+  return <WorldStage id="electric-car" label={tx('拆开一辆新能源汽车')} controls={controls} shade="none">
+    <div ref={host} className="ec-room" data-place={id} data-road={onRoad(id)||undefined} data-caption={!!primary||undefined}
+      data-cabin={id==='rear'||id==='front'||undefined} data-pause={ui.paused||undefined}>
+      <canvas key={attempt} ref={canvas} aria-label={tx('可旋转、缩放和点选的纯电汽车模型')} />
+    </div>
+    <div className="ec-shade" data-experience-overlay="true"/>
+    <div className="ec-dots" ref={pins} data-experience-overlay="true">
+      {probes(ui).map(part=><div key={part} data-point={part}>
+        <Pin label={tx(NOTES[part][0])} onClick={()=>pick(part)}/>
+      </div>)}
+    </div>
+    <WorldTitle key={id} opening={opening} className="ec-title" kicker={eyebrow(ui,tx)}
+      title={opening?<>{tx('拆开一辆')}<br/>{tx('新能源汽车')}</>:title}
+      text={text} more={id==='inverter'&&ui.open>.4?<Scope s={ui}/>:
+        id==='plug'?<ChargeCurve s={ui}/>:
+        id==='heat'&&ui.open>.5||id==='brake'&&ui.detail?<Thermogram s={ui}/>:
+        id==='grade'||id==='brake'?<Comparison s={ui} tx={tx}/>:null}>
+      {primary}
+    </WorldTitle>
+    {rows.length>0&&<Readout className="ec-values" rows={rows}/>}
+    {id==='grade'&&<div className="ec-grade wk-glass" data-experience-overlay="true">
+      <span>{tx('坡度')}</span>
+      <Slider label={tx('坡度')} min={0} max={15} step={1} value={ui.grade} readout={ui.grade+'%'} onChange={grade=>change({grade,paused:false})}/>
+      <output>{ui.grade}%</output>
+    </div>}
+    {control}
+    <StepBar world="electric-car" label={tx('选择章节')} chapters={chapters} steps={steps} now={id} shown={ui.tried}/>
+    {opening&&<Hint>{tx('拖动旋转 · 滚轮或双指缩放')}</Hint>}
+    <Tools>
+      {!control&&<Tool icon={ui.paused?Play:Pause} label={play.playLabel} onClick={pause}/>}
+      {id==='motor'&&<Tool icon={Lightning} label={tx(ui.generator?'上坡驱动':'下坡发电')} pressed={ui.generator} onClick={()=>change({generator:!ui.generator},false)}/>}
+      {id==='brake'&&<Tool icon={Disc} label={tx(ui.detail?'看整车制动':'近看制动盘')} pressed={ui.detail} onClick={()=>change({detail:!ui.detail,view:bearing(),skin:ui.skin||1},false)}/>}
+      {(onRoad(id)||id==='plug')&&<Tool icon={ui.skin===2?CarProfile:Intersect} label={tx(ui.skin===2?'装上车身':ui.skin===1?'移走车身':'剖开车身')} pressed={ui.skin!==0} onClick={()=>change({skin:(ui.skin+1)%3,detail:false,...(ui.detail?{view:bearing()}:{})},false)}/>}
+      <Tool icon={MapPin} label={tx('部件标记')} pressed={ui.pins} onClick={()=>change({pins:!ui.pins},false)}/>
+      <Tool icon={ArrowCounterClockwise} label={tx('复位')} onClick={()=>enter(id,true)}/>
+    </Tools>
+    {selected&&!broken&&<Card kicker={tx('部件详解')} title={tx(NOTES[selected][0])} onClose={()=>pick(null)} closeLabel={tx('关闭')}>
+      <p>{tx(NOTES[selected][1])}</p>
+      {NOTES[selected][2]!==id&&<Action outline icon={ArrowUpRight} onClick={()=>enter(NOTES[selected][2])}>{tx('近看这里')}</Action>}
+    </Card>}
+    {broken&&<Card title={tx('三维画面暂时不可用')}>
+      <p>{tx('请在支持 WebGL 2 的浏览器中打开。')}</p>
+      <Action outline onClick={()=>{fail(false);retry(x=>x+1)}}>{tx('重试')}</Action>
+    </Card>}
+  </WorldStage>
+}
+export { ElectricCar as worldRenderer }
