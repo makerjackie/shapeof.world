@@ -1,0 +1,118 @@
+/* Tablet, keyboard, immersive mode and the chapter rail remain World Kit's. */
+.wk:has(.teeth-canvas) {
+  --wk-accent: #f6c581;
+  --wk-glass: linear-gradient(124deg, #11232ad9, #07151de6);
+  background: radial-gradient(ellipse at 64% 43%, #24424b, #071620 63%, #030b10);
+}
+.teeth-canvas { position:absolute; inset:0; width:100%; height:100%; cursor:grab; opacity:0; transition:opacity .54s; }
+.teeth-canvas[data-ready] { opacity:1; }
+.wk:has(.teeth-canvas)::before {
+  background: linear-gradient(180deg, #02091080, transparent 16%, transparent 76%, #00090e97),
+              linear-gradient(90deg, #020a10b0, #02091021 35%, transparent 59%);
+}
+.teeth-words .wk-kicker { text-transform:uppercase; letter-spacing:.13em; }
+.wk .teeth-words::after { --soft: brightness(.71); }
+.wk .teeth-words.is-opening::after { --soft:none; }
+.wk .teeth-words h1 { font-weight:600; letter-spacing:-.023em; }
+.wk .teeth-words h2 { line-height:1.29; }
+.wk .teeth-words > p:not(.wk-kicker) { color:#e0e9e9; }
+.teeth-field { position:absolute; inset:0; pointer-events:none; }
+.teeth-gauge {
+  position:absolute; top:0; left:0; width:0; transform-origin:0 0; pointer-events:none;
+  border-left:1.5px solid #413020de; filter:drop-shadow(0 1px 1px #fff8);
+}
+.teeth-gauge::before,.teeth-gauge::after { content:''; position:absolute; width:11px; left:-6px; height:1.5px; background:#342a26; }
+.teeth-gauge::before { top:0; }
+.teeth-gauge::after { bottom:0; }
+.teeth-gauge span {
+  position:absolute; top:50%; left:-1px; transform:translate(-50%,-50%) rotate(var(--level));
+  background:#fbebcbf5; border:1px solid #80664480; padding:3px 6px; border-radius:5px;
+  font:600 clamp(11px,.93cqw,15px)/1.36 var(--wk-font); font-variant-numeric:tabular-nums; color:#34281e;
+  white-space:nowrap;
+}
+.teeth-anchor { --lead:clamp(44px,5.1cqw,98px); position:absolute; top:0; left:0; width:0; height:0; will-change:transform; }
+.teeth-anchor[hidden] { display:none; }
+.wk .teeth-anchor .wk-pin { position:absolute; left:-20px; top:-20px; pointer-events:auto; }
+.wk .teeth-anchor .wk-pin::before { width:14px; height:14px; background:#442f1ac9; box-shadow:0 0 0 1px #fff8e8c9,0 1px 7px #050b11aa; }
+.wk .teeth-anchor .wk-pin::after { width:6px; height:6px; }
+.wk .teeth-anchor .wk-pin span {
+  left:calc(50% + var(--lead)); bottom:50%; transform:translateY(50%); font-size:13px; line-height:1.4;
+  background:#081a22e8; color:#fff9ee; border:1px solid #e3edec4a; border-radius:7px;
+  padding:5px 11px; box-shadow:0 2px 12px #07101b32; pointer-events:auto;
+}
+.teeth-anchor .wk-pin span::before { content:''; position:absolute; top:50%; right:100%; width:calc(var(--lead) - 8px); height:1px; background:#fff6dcbd; box-shadow:0 1px 3px #25160675; }
+.wk .teeth-anchor[data-left='true'] .wk-pin span { left:auto; right:calc(50% + var(--lead)); }
+.teeth-anchor[data-left='true'] .wk-pin span::before { right:auto; left:100%; }
+.wk .teeth-anchor .wk-pin:is(:hover,:focus-visible) span { border-color:var(--wk-accent); color:var(--wk-accent); }
+.wk:has(.teeth-canvas) .wk-card { box-sizing:border-box; left:var(--wk-edge); right:auto; top:calc(var(--wk-top) + 29px); width:min(29cqw,368px); transform:none; }
+.wk:has(.teeth-canvas) .wk-card-head span { color:var(--wk-accent); }
+.wk:has(.teeth-canvas) .wk-explain-card { overscroll-behavior:contain; }
+.teeth-citations { display:flex; flex-wrap:wrap; gap:9px 20px; }
+.teeth-citations a { color:#f6c581; text-underline-offset:4px; }
+.teeth-error { position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); text-align:center; z-index:8; }
+.teeth-error .wk-action { margin-top:12px; }
+
+@container (min-width:721px) and (min-height:511px) and (min-aspect-ratio:9/10) {
+  .wk .teeth-words:not(.is-opening) { top:clamp(calc(var(--wk-top) + 25px), 21cqh, 236px); left:clamp(32px,5cqw,134px); max-width:min(27.25cqw,406px); }
+  .wk .teeth-words:not(.is-opening) > p:not(.wk-kicker) { font-size:clamp(14px,1.09cqw,18px); line-height:1.78; }
+  .wk .teeth-words.is-opening { max-width:41cqw; }
+  .wk:has(.teeth-canvas) .wk-card { top:clamp(calc(var(--wk-top) + 25px), 21cqh, 236px); }
+  .wk:has(.teeth-canvas) .wk-transport { width:min(472px,43cqw); }
+  .wk:has(.teeth-canvas) .wk-tools { right:clamp(11px,2.7cqw,64px); }
+}
+@container (min-width:721px) and (max-width:1070px) and (min-aspect-ratio:9/10) and (min-height:511px) {
+  .wk:has(.teeth-canvas) .wk-tools { right:14px; bottom:calc(var(--wk-rail) + 76px); gap:0; }
+  .wk:has(.teeth-canvas) .wk-transport { width:46cqw; }
+}
+@container (max-width:720px) or (max-aspect-ratio:9/10) {
+  .wk:has(.teeth-canvas)::before { background:linear-gradient(#030c13b0, #03101760 24%, transparent 43%, transparent 75%, #020a10bd); }
+  .wk .teeth-words { max-width:88cqw; }
+  .wk .teeth-words .wk-actions { margin-top:8px; }
+  .wk .teeth-words .wk-action { min-height:36px; font-size:13px; padding:0 14px; gap:6px; }
+  .wk .teeth-words h1 { font-size:clamp(34px,9.2cqw,64px); }
+  .wk .teeth-words h2 { font-size:clamp(22px,6cqw,35px); }
+  .wk .teeth-words .wk-kicker { font-size:12px; }
+  .wk .teeth-words > p:not(.wk-kicker) { line-height:1.54; }
+  .wk:has(.teeth-canvas) .wk-tools { display:flex; right:3.1cqw; }
+  .wk:has(.teeth-canvas):has(.wk-transport) .wk-tools { bottom:calc(var(--wk-rail) + 146px); gap:0; }
+  .wk:has(.teeth-canvas) .wk-tools .wk-round { width:37px; height:38px; }
+  .wk:has(.teeth-canvas) .wk-transport { bottom:calc(var(--wk-rail) + 72px); }
+  .wk:has(.teeth-canvas) .wk-transport > div { height:48px; gap:10px; font-size:12px; }
+  .wk:has(.teeth-canvas) .wk-transport > p { margin:0 116px 9px 5px; text-align:left; }
+  .wk:has(.teeth-canvas) .wk-card { left:4cqw; top:calc(var(--wk-top) + 5px); bottom:auto; width:92cqw; max-height:31cqh; }
+  .wk:has(.teeth-canvas) .wk-card h3 { margin:-29px 44px 12px 0; }
+  .wk:has(.teeth-canvas) .wk-card-head span { visibility:hidden; }
+  .wk:has(.teeth-canvas) .wk-card-body { line-height:1.5; }
+  .wk:has(.teeth-canvas) .wk-card-foot { margin-top:5px; }
+  .wk .teeth-anchor { --lead:clamp(23px,6.5cqw,50px); }
+  .wk .teeth-anchor .wk-pin span { font-size:12px; padding:4px 7px; }
+}
+@container (max-height:690px) and (orientation:portrait) {
+  .wk .teeth-words:not(.is-opening) .wk-kicker { display:none; }
+  .wk .teeth-words { top:calc(var(--wk-top) + 1px); }
+  .wk .teeth-words h2 { margin-top:4px; }
+  .wk .teeth-words > p:not(.wk-kicker) { font-size:13px; }
+  .wk:has(.teeth-canvas) .wk-card { max-height:35cqh; padding:8px 14px; }
+  .wk:has(.teeth-canvas) .wk-tools .wk-round { width:34px; height:34px; }
+}
+@container (max-height:510px) and (orientation:landscape) {
+  .wk .teeth-words { left:var(--wk-start); width:34cqw; top:calc(var(--wk-top) + 1cqh); }
+  .wk .teeth-words.is-opening { top:43%; transform:translateY(-50%); }
+  .wk .teeth-words h1 { font-size:clamp(26px,4.8cqw,46px); }
+  .wk .teeth-words:not(.is-opening) .wk-kicker { display:none; }
+  .wk .teeth-words .wk-action { min-height:31px; padding:0 11px; font-size:12px; }
+  .wk .teeth-words .wk-actions { margin-top:7px; }
+  .wk .teeth-words > p:not(.wk-kicker) { font-size:12px; line-height:1.48; }
+  .wk:has(.teeth-canvas) .wk-card { width:35cqw; top:calc(var(--wk-top) - 2px); max-height:calc(100cqh - var(--wk-top) - 118px); left:14px; bottom:auto; padding:7px 13px; }
+  .wk:has(.teeth-canvas) .wk-card-head span { visibility:hidden; }
+  .wk:has(.teeth-canvas) .wk-card h3 { font-size:16px; margin:-27px 36px 9px 0; }
+  .wk:has(.teeth-canvas) .wk-card-body { font-size:12px; line-height:1.5; }
+  .wk:has(.teeth-canvas) .wk-card-foot { margin-top:4px; }
+  .wk:has(.teeth-canvas) .wk-transport { bottom:calc(var(--wk-rail) + 57px); width:35cqw; left:var(--wk-start); transform:none; }
+  .wk:has(.teeth-canvas) .wk-transport > div { height:39px; gap:7px; padding:0 12px 0 4px; font-size:12px; }
+  .wk:has(.teeth-canvas) .wk-tools { display:flex; flex-direction:column; right:9px; bottom:calc(var(--wk-rail) + 54px); gap:2px; }
+  .wk:has(.teeth-canvas) .wk-tools .wk-round { width:34px; height:34px; }
+  .wk .teeth-anchor { --lead:clamp(19px,3.6cqw,55px); }
+  .wk .teeth-anchor .wk-pin span { font-size:12px; padding:3px 7px; }
+}
+@media(prefers-reduced-motion: reduce) { .teeth-canvas { transition:none; } }

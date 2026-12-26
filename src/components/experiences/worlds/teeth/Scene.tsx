@@ -1,0 +1,301 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import * as T from 'three'
+import { useShareCapture } from '~/components/experiences/useShareableState'
+import { Action } from '~/components/experiences/world-kit'
+import { useExperienceI18n } from '~/i18n/experience'
+import { isWorldPaused } from '~/lib/world-playback'
+import { aim, blend, ease, frame, layout, position, travelTime, type Frame } from './camera'
+import { annotations } from './annotations'
+import { createExhibit } from './exhibit'
+import { makeVolume } from './anatomy'
+import { aperture, macroLens } from './optics'
+import { NEUTRAL, clamp, mix, ramp, toothState, type Gesture, type Part, type Visit } from './model'
+import type { PlayFoley } from './foley'
+
+type Props={
+  visit:Visit; initial:Gesture; reset:number; reduced:boolean; paused:boolean; labels:boolean
+  play:PlayFoley; onPick:(part:Part|null)=>void; onHand:(hand:Gesture)=>void; onSlide:(t:number)=>void; onHold:()=>void
+}
+
+function start(canvas:HTMLCanvasElement,data:Uint8Array,get:()=>Props) {
+  const stage=canvas.closest<HTMLElement>('.wk')!
+  const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'})
+  const camera=new T.PerspectiveCamera(27,1,.18,1010)
+  const exhibit=createExhibit(data)
+  const lens=macroLens(renderer)
+  let macro=aperture[get().visit.shot]??0, allowBlur=true
+  const screen=()=>layout(stage,get().visit.shot==='whole')
+  let l=screen(), fit=l, ratio=0, limit=2, age=0, last=0, raf=0, measure=0
+  let visible=true,dirty=true,needsLayout=true, travel=1, duration=0, from:Frame|null=null
+  let visit=get().visit, reset=get().reset, step=visit.shot, previous=toothState(visit)
+  let hand={...get().initial}, free=hand.yaw!==0||hand.pitch!==0||hand.zoom!==1
+  let current=frame(aim(visit,0,free||get().reduced),l,hand)
+  let cut=previous.cut, ghost=previous.xray, reveal=Number(previous.arch), seat=Number(previous.support&&!previous.implant)
+  let cutStart=cut, ghostStart=ghost, revealStart=reveal, seatStart=seat
+  let hovered:Part|null=null
+  const pins=annotations(stage,camera,exhibit.anchor)
+  let frames=0, sample=0
+  const resize=()=>{
+    fit=screen()
+    if(fit.width!==l.width||fit.height!==l.height||get().reduced||from)l=fit
+    pins.update()
+    const dpr=Math.min(window.devicePixelRatio||1,limit,Math.sqrt(3300000/(l.width*l.height)))
+    if (Math.abs(dpr-ratio)>.002 || Math.abs(canvas.width-l.width*dpr)>1 || Math.abs(canvas.height-l.height*dpr)>1){
+      renderer.setPixelRatio(dpr); renderer.setSize(l.width,l.height,false);ratio=dpr
+    }
+    needsLayout=false;dirty=true
+  }
+  function render() {
+    position(camera,current,l)
+    exhibit.bg.target.value.set(current.px/l.width,1-current.py/l.height)
+    exhibit.bg.aspect.value=l.width/l.height
+    exhibit.update(visit,age,cut,ghost,reveal,seat,hovered,canvas.height)
+    // Pull focus towards the visible upper crown during the final approach.
+    const bias=step==='contact'?2.63:step==='filling'?.8:0
+    lens.render(exhibit.scene,camera,current.radius-bias,macro)
+    pins.draw(l,visit,travel>.75||!from,cut)
+    dirty=false
+    if(!canvas.hasAttribute('data-ready'))canvas.dataset.ready='true'
+  }
+  function draw(dt:number) {
+    const props=get()
+    if(props.paused||isWorldPaused())return
+    const jump=step!==props.visit.shot||reset!==props.reset
+    if(visit!==props.visit||jump)dirty=true
+    if(jump || visit.part!==props.visit.part || visit.section!==props.visit.section)needsLayout=true
+    visit=props.visit
+    const next=toothState(visit)
+    if(jump){
+      duration=travelTime(step,visit.shot)
+      from=current;travel=0
+      cutStart=cut;ghostStart=ghost;revealStart=reveal;seatStart=seat
+      hand={...NEUTRAL};free=false;hovered=null
+      step=visit.shot;reset=props.reset
+    }
+    if(!props.reduced)age+=dt
+    if(needsLayout||(!props.reduced&&(measure+=dt)>.42)){resize();measure=0}
+    travel=props.reduced?1:clamp(travel+dt/Math.max(duration,.001))
+    if(l!==fit){
+      const w=props.reduced?1:1-Math.exp(-dt*15)
+      const delta=Math.abs(l.px-fit.px)+Math.abs(l.py-fit.py)+Math.abs(l.safeHeight-fit.safeHeight)+Math.abs(l.safeWidth-fit.safeWidth)
+      l=delta<.5?fit:{...fit,px:mix(l.px,fit.px,w),py:mix(l.py,fit.py,w),
+        safeHeight:mix(l.safeHeight,fit.safeHeight,w),safeWidth:mix(l.safeWidth,fit.safeWidth,w)}
+    }
+    // Drop the photographic effect before reducing interaction quality.
+    const desired=allowBlur&&!free?(aperture[step]??0):0
+    macro=mix(macro,desired,props.reduced?1:1-Math.exp(-dt*7))
+    const target=frame(aim(visit,age,free||props.reduced),l,hand)
+    if(from&&travel<1){
+      current=blend(from,target,travel)
+      const p=ease(ramp(.04,.96,travel))
+      cut=mix(cutStart,next.cut,p)
+      ghost=mix(ghostStart,next.xray,p)
+      reveal=mix(revealStart,Number(next.arch),ramp(0,.92,travel))
+      seat=mix(seatStart,Number(next.support&&!next.implant),ramp(.026,.79,travel))
+      if(Math.abs(next.cut-cutStart)>.4&&travel>.16&&travel<.8)props.play('slice',.26)
+    }else{
+      current=target;from=null
+      const response=props.reduced?1:1-Math.exp(-dt*13)
+      cut=step==='slice'||Math.abs(next.cut-cut)<.001?next.cut:mix(cut,next.cut,response)
+      ghost=next.xray;reveal=Number(next.arch);seat=Number(next.support&&!next.implant)
+    }
+    if(previous.cut!==next.cut||previous.xray!==next.xray)dirty=true
+    previous=next
+    if(!dirty && props.reduced)return
+    render()
+  }
+  function loop(now:number){
+    if(!visible||document.hidden){last=0;return}
+    const dt=last?Math.min(.06,(now-last)*.001):1/60
+    last=now
+    if(dt>0&&!get().paused&&!get().reduced&&!isWorldPaused()) {
+      frames++;sample+=dt
+      if(frames>=45) {
+        if(sample/frames>.032){
+          if(macro>.002&&allowBlur)allowBlur=false
+          else if(limit>1){limit=Math.max(1,limit-.25);needsLayout=true}
+        }
+        frames=0;sample=0
+      }
+    }
+    draw(dt)
+    raf=requestAnimationFrame(loop)
+  }
+  const sync=()=>{
+    cancelAnimationFrame(raf)
+    last=0;dirty=true
+    if(visible&&!document.hidden)raf=requestAnimationFrame(loop)
+  }
+  const monitor=new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;sync()})
+  monitor.observe(canvas)
+  const observer=new ResizeObserver(()=>{needsLayout=true})
+  observer.observe(stage)
+  const ui=new MutationObserver(()=>{needsLayout=true})
+  const shell=stage.closest('.experience-page')
+  if(shell)ui.observe(shell,{attributes:true,attributeFilter:['data-overlays-hidden','data-guide-autoplay']})
+  ui.observe(stage,{childList:true})
+  const field=stage.querySelector('.teeth-field')
+  if(field)ui.observe(field,{childList:true})
+  document.addEventListener('visibilitychange',sync)
+  const points=new Map<number,{x:number;y:number}>()
+  let downX=0,downY=0,moved=false,slide=false,startValue=0,span=0,baseZoom=1,part:Part|null=null
+  function pinch(){
+    const [a,b]=[...points.values()]
+    return b?Math.hypot(a.x-b.x,a.y-b.y):0
+  }
+  function pick(clientX:number,clientY:number) {
+    const r=canvas.getBoundingClientRect()
+    return exhibit.pick(camera,(clientX-r.left)*2/r.width-1,1-(clientY-r.top)*2/r.height)
+  }
+  const engage=()=>{
+    if(!free) {
+      const base=aim(visit,age,true)
+      // Preserve the orbit at the end of this flight. Cancelling its pan
+      // and dolly would teleport straight from the fissure to the full arch.
+      const pose=from?aim(visit,age,get().reduced):current
+      hand.yaw=Math.atan2(Math.sin(pose.yaw-base.yaw),Math.cos(pose.yaw-base.yaw))
+      hand.pitch=pose.pitch-base.pitch
+      free=true
+    }
+    dirty=true
+  }
+  function down(e:PointerEvent){
+    if(e.button!==0 || get().paused)return
+    canvas.setPointerCapture(e.pointerId)
+    points.set(e.pointerId,{x:e.clientX,y:e.clientY})
+    if(points.size===1){
+      downX=e.clientX;downY=e.clientY;moved=false;slide=false;startValue=visit.value
+      part=pick(downX,downY)
+    }else{
+      span=pinch();baseZoom=hand.zoom;moved=true;slide=false;engage()
+    }
+  }
+  function move(e:PointerEvent){
+    const prev=points.get(e.pointerId)
+    if(!prev)return
+    const dx=e.clientX-prev.x, dy=e.clientY-prev.y
+    const sx=e.clientX-downX,sy=e.clientY-downY
+    if(!moved){
+      if(Math.hypot(sx,sy)<4)return
+      moved=true
+      const handle=(step==='filling'&&part==='resin')||(step==='cap'&&part==='porcelain')||
+        (step==='implant'&&['porcelain','abutment','fixture'].includes(part??''))||step==='arches'||step==='contact'
+      slide=handle&&Math.abs(sy)>Math.abs(sx)
+      if(slide)get().onHold()
+      engage()
+    }
+    points.set(e.pointerId,{x:e.clientX,y:e.clientY})
+    dirty=true
+    if(points.size>1){
+      if(span>1)zoomTo(baseZoom*pinch()/span)
+    }else if(slide){
+      get().onSlide(clamp(startValue+sy/Math.min(239,l.safeHeight*.43)))
+    }else{
+      const scale=3.84/Math.max(290,Math.min(l.width,l.height))
+      if(from){from.yaw-=dx*scale;from.pitch=clamp(from.pitch+dy*scale,-1.47,1.47)}
+      hand.yaw-=dx*scale
+      hand.yaw=Math.atan2(Math.sin(hand.yaw),Math.cos(hand.yaw))
+      const base=aim(visit,age,true).pitch
+      hand.pitch=clamp(hand.pitch+dy*scale,-1.47-base,1.47-base)
+    }
+    canvas.style.cursor=slide?'ns-resize':'grabbing'
+  }
+  function up(e:PointerEvent){
+    if(!points.delete(e.pointerId))return
+    if(points.size)return
+    canvas.style.cursor=''
+    if(e.type==='pointerup'&&!moved&&shell?.getAttribute('data-overlays-hidden')!=='true')get().onPick(part)
+    if(moved)get().onHand({...hand})
+    part=null
+  }
+  function zoomTo(value:number){
+    const next=clamp(value,.55,3.6)
+    if (from) from.radius*=hand.zoom/next
+    hand.zoom=next
+  }
+  function wheel(e:WheelEvent){
+    e.preventDefault()
+    engage()
+    zoomTo(hand.zoom*Math.exp(-clamp(e.deltaY*(e.deltaMode===1?14:1),-140,140)*.00175))
+    get().onHand({...hand})
+  }
+  function focus(e:Event){
+    const elt=(e.target as Element)?.closest<HTMLElement>('[data-tooth-pin]')
+    hovered=elt?.dataset.toothPin as Part??null
+    dirty=true
+  }
+  function leave(){hovered=null;dirty=true}
+  stage.addEventListener('pointerover',focus)
+  stage.addEventListener('focusin',focus)
+  stage.addEventListener('focusout',leave)
+  canvas.addEventListener('pointerdown',down)
+  canvas.addEventListener('pointermove',move)
+  canvas.addEventListener('pointerup',up)
+  canvas.addEventListener('pointercancel',up)
+  canvas.addEventListener('lostpointercapture',up)
+  canvas.addEventListener('wheel',wheel,{passive:false})
+  resize()
+  render()
+  sync()
+  return {
+    capture() {render();return canvas.toDataURL('image/jpeg',.92)},
+    dispose(){
+      cancelAnimationFrame(raf)
+      observer.disconnect();ui.disconnect();monitor.disconnect()
+      document.removeEventListener('visibilitychange',sync)
+      stage.removeEventListener('pointerover',focus)
+      stage.removeEventListener('focusin',focus)
+      stage.removeEventListener('focusout',leave)
+      canvas.removeEventListener('pointerdown',down)
+      canvas.removeEventListener('pointermove',move)
+      canvas.removeEventListener('pointerup',up)
+      canvas.removeEventListener('pointercancel',up)
+      canvas.removeEventListener('lostpointercapture',up)
+      canvas.removeEventListener('wheel',wheel)
+      lens.dispose()
+      exhibit.dispose()
+      renderer.dispose()
+      delete canvas.dataset.ready
+    },
+  }
+}
+
+export function Scene(props:Props) {
+  const tx=useExperienceI18n()
+  const ref=useRef<HTMLCanvasElement>(null), latest=useRef(props)
+  latest.current=props
+  const [failed,setFailed]=useState(false), [serial,retry]=useState(0)
+  const render=useRef<ReturnType<typeof start>|null>(null)
+  useShareCapture(useCallback(()=>render.current?.capture()??null,[]))
+  useEffect(()=>{
+    const canvas=ref.current!
+    let stopped=false, worker:Worker|undefined, timer=0
+    const build=(data:Uint8Array)=>{
+      if(stopped)return
+      worker?.terminate()
+      try {render.current=start(canvas,data,()=>latest.current)}
+      catch(error){console.error(error);setFailed(true)}
+    }
+    const fallback=()=>{worker?.terminate();timer=window.setTimeout(()=>{if(!stopped)build(makeVolume())},0)}
+    try {
+      worker=new Worker(new URL('./anatomy.worker.ts',import.meta.url),{type:'module'})
+      worker.onmessage=(e:MessageEvent<Uint8Array>)=>build(e.data)
+      worker.onerror=fallback
+      worker.postMessage(null)
+    }catch{fallback()}
+    const lost=(e:Event)=>{e.preventDefault();setFailed(true)}
+    canvas.addEventListener('webglcontextlost',lost)
+    return ()=>{
+      stopped=true;worker?.terminate();window.clearTimeout(timer)
+      canvas.removeEventListener('webglcontextlost',lost)
+      render.current?.dispose();render.current=null
+    }
+  },[serial])
+  return <>
+    <canvas ref={ref} key={serial} className="teeth-canvas" aria-label={tx('牙齿三维模型，可拖动旋转，点击组织查看说明')} />
+    {failed&&<div className="teeth-error" role="alert">
+      <p>{tx('当前无法启动三维画面。可先阅读模型说明。')}</p>
+      <Action outline onClick={()=>{setFailed(false);retry(n=>n+1)}}>{tx('重试加载')}</Action>
+    </div>}
+  </>
+}
