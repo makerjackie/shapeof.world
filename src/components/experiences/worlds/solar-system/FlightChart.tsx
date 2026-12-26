@@ -26,6 +26,7 @@ export function FlightChart({ live, flight }: { live: Live; flight: Flight }) {
   const following = target === 'jupiter' && flight.demo !== null && flight.demo > 1.6 && deep
     && eye.distanceTo(at.jupiter) > BODIES.jupiter.km / BODIES.earth.km * 300
   useLayoutEffect(() => {
+    const travelTime = tx('光已飞行 {min} 分 {sec} 秒')
     let frame = 0
     const draw = () => {
       const g = canvas.current?.getContext('2d')
@@ -66,6 +67,8 @@ export function FlightChart({ live, flight }: { live: Live; flight: Flight }) {
       sweep.addColorStop(0, '#6ceaff63'); sweep.addColorStop(1, '#6ceaff00')
       g.fillStyle = sweep; g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, 79, -fan, fan); g.fill()
       g.restore()
+      const labels: Array<{ left: number; y: number; right: number }> = []
+      g.textBaseline = 'middle'
       if (following) {
         const from = px(at.earth)
         const ray = g.createLinearGradient(from, y, Math.max(from + .1, x), y)
@@ -74,15 +77,17 @@ export function FlightChart({ live, flight }: { live: Live; flight: Flight }) {
         g.beginPath(); g.moveTo(from, py(at.earth)); g.lineTo(x, y); g.stroke()
         g.textAlign = 'center'; g.font = '500 11px system-ui,sans-serif'; g.fillStyle = '#b8e9ff'
         const t = Math.round(flight.travelled / LIGHT)
-        g.fillText(tx('光已走过') + ' ' + Math.floor(t / 60) + ' min ' + String(t % 60).padStart(2, '0') + ' s', W * .5, H * .5 - 21)
+        const elapsed = travelTime.replace('{min}', String(Math.floor(t / 60))).replace('{sec}', String(t % 60).padStart(2, '0'))
+        const half = g.measureText(elapsed).width / 2, middle = H / 2 - 21
+        labels.push({ left: W / 2 - half, right: W / 2 + half, y: middle })
+        g.fillText(elapsed, W / 2, middle)
       }
       if (target) {
         g.strokeStyle = '#ffc466c2'; g.lineWidth = 1.25; g.setLineDash([3, 3])
         g.beginPath(); g.moveTo(x, y); g.lineTo(px(focus), py(focus)); g.stroke(); g.setLineDash([])
       }
       g.font = following ? '500 11px system-ui,sans-serif' : '500 13px system-ui,sans-serif'
-      g.textBaseline = 'middle'; g.shadowColor = '#000'; g.shadowBlur = 10
-      const labels: Array<{ left: number; y: number; right: number }> = []
+      g.shadowColor = '#000'; g.shadowBlur = 10
       const bodies = local ? ['earth', 'moon'] as const : mapDots
       for (const id of bodies) {
         const a = px(at[id]), b = py(at[id])
