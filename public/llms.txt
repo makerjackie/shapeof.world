@@ -26,7 +26,7 @@ Chinese pages add /zh before the path, for example /zh/aurora. Pages may be quot
 - [Stand in the Moon’s shadow / 站进月亮的影子里](https://shapeof.world/eclipses): Broad day turns dark in seconds and a corona lights up around the Sun. Chase the shadow and see why it does not come every month.
 - [Dive into a tunnel built of equations / 钻进一条由公式铺成的隧道](https://shapeof.world/equation-wormhole): White-hot typeset equations spiral toward a black mouth. Tap any one of them to read the problem it once solved.
 - [How do you draw a line thinner than a virus? / 比病毒还细的线，怎么画？](https://shapeof.world/euv-lithography): Hit a drop of tin in mid-air with a laser, then follow its light until it prints a pattern on silicon.
-- [Why do electric cars lose range in the cold? / 冬天，电动车为什么跑不远？](https://shapeof.world/ev-battery): Freeze the car to −20 °C, then dive into the battery and watch the ions slow to a crawl.
+- [Why do electric cars lose range in the cold? / 冬天，电动车为什么跑不远？](https://shapeof.world/ev-battery): Leave an EV at −20°C overnight and measure its range at dawn.
 - [What makes an eye nearsighted? / 近视，是眼睛哪里变了？](https://shapeof.world/eye): Dive through the pupil, see the world upside down, then stretch the eye by a millimetre.
 - [How does something that heavy fly? / 几百吨的飞机，为什么能飞？](https://shapeof.world/flight): Hold your hand out of a car window and the wind lifts it. A plane does the same.
 - [The vortices formed by stirring a fluid / 搅动流体时形成的涡旋](https://shapeof.world/fluid-sim): Drag your mouse or finger across the canvas to stir GPU fluid in real time—colorful dye stretches, curls, and diffuses in vortices.

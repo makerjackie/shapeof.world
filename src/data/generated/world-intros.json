@@ -492,12 +492,12 @@
         "en": "Where do an electric car’s missing winter miles go?"
       },
       "hook": {
-        "zh": "把温度从 25 度拖到零下 20 度，看一条路被一段一段拿走。掀开车壳，抽出一节电池，一直钻到两层之间：锂走里面，电子走外面，推着轮子转。再踩一脚油门，或者在冻透的电池上硬来一次快充。",
-        "en": "Drag the temperature from 25 °C down to −20 °C and watch the road being taken away, piece by piece. Lift off the shell, pull out one cell and dive until you are between two layers: lithium goes through, electrons go round and turn the wheel. Then floor the pedal, or force a fast charge on a frozen battery."
+        "zh": "把时钟拖到清晨，看车厢和电池怎样冷下来。量一次高速或市区续航，切换热泵，剖开电芯，再给冷车和预热后的车发出相同的充电请求。",
+        "en": "Drag the clock to dawn. Measure city and highway range, switch to a heat pump and cut through a cell. Ask cold and preheated packs to accept the same charging power."
       },
       "payoff": {
-        "zh": "电没有少，是冻得出不来。液体变稠，锂离子挪不动，电压早早掉到底。车里没有发动机的余热，暖气也得吃电。天暖了，路就回来了。",
-        "en": "The charge is still there; it is too cold to come out. The liquid thickens, the ions crawl, and the voltage hits bottom early. With no engine heat to spare, the heater eats electricity too. When it warms up, the miles come back."
+        "zh": "低温会限制电池能提供的功率。给车厢供暖、给电池加热也会消耗电能。换上热泵或插电预热，看看同一条路能多走多远。",
+        "en": "Cold limits the power a battery can deliver. Heating the cabin and the pack also uses energy. Compare the distance gained from a heat pump and preheating on grid power."
       },
       "topicLabel": {
         "zh": "冬天的电动车",
@@ -507,110 +507,132 @@
       "fieldNotes": [
         {
           "label": {
-            "zh": "少掉的路怎么算的",
-            "en": "How the missing miles are computed"
+            "zh": "车停下后",
+            "en": "After parking"
           },
           "body": {
-            "zh": "车是虚构的：76 度电，两吨重，在外面冻了一夜，从满电一直开到没电。四样东西一起作用，谁先算谁后算会差一点，所以把所有先后都算一遍取平均，分给暖气、电池、空气和轮胎。",
-            "en": "The car is made up: 76 kWh, two tonnes, left outside overnight and driven from full to empty. The four causes act together and the order in which you count them matters a little, so every order is tried and averaged to share the loss between heating, battery, air and tyres."
+            "zh": "这辆虚构的车重 2 吨，电池标称 76 千瓦时。默认出发时车厢 21°C，电池 20°C。停下后关闭加热，忽略待机和自放电。温度剖面、雪量和车灯仅辅助观察。",
+            "en": "The hypothetical car weighs two tonnes and has a 76 kWh battery. Parking starts with a 21°C cabin and a 20°C pack in cold weather. Heating stops and standby drain is omitted. Temperature colours, snow and lights aid interpretation."
           }
         },
         {
           "label": {
-            "zh": "真车会差多少",
-            "en": "How much real cars differ"
+            "zh": "里程差怎么算",
+            "en": "How the range gap is divided"
           },
           "body": {
-            "zh": "差得不少。有没有热泵、路上走走停停还是一直开、车里开多暖，都会变。零下 7 度时，这里算出高速少 33%，城里少 51%，美国汽车协会 5 台车的平均是 41%。轮胎那一份最没把握，各家测出来的差得远。",
-            "en": "Quite a lot. A heat pump, stop-and-go traffic and a warmer cabin all change it. At −7 °C this model gives 33% less on the highway and 51% less in town; the average of AAA’s five cars was 41%. The share for tyres is the least certain, as published measurements disagree widely."
+            "zh": "在相同路况下，把气温 25°C 作为对照。依次加入供暖、电池、空气密度和轮胎的影响，算遍所有先后顺序，取平均分摊少掉的里程。轮胎部分最不确定。",
+            "en": "The baseline is a 25°C day on the same route. We apply heating, battery, air density and tyre effects in every order and average each contribution. Tyres are the least certain."
           }
         },
         {
           "label": {
-            "zh": "哪些是示意",
-            "en": "What is illustrative"
+            "zh": "供暖对照",
+            "en": "Comparing heaters"
           },
           "body": {
-            "zh": "车壳到五层薄片，尺寸都是真的。最后两层之间的原子放大了、摆稀了，锂离子和电子的个数也少画了。它们走得快还是慢、排不排队，跟着温度和电流变。",
-            "en": "From the shell down to the five layers, sizes are true. Between the layers the atoms are enlarged and spread out, and only a few ions and electrons are drawn. How fast they go and whether they queue follows temperature and current."
+            "zh": "电阻和热泵都把车厢维持在 21°C。改用座椅加热时，额外用 120 瓦，车厢目标降到 16°C。插电预热消耗外接电，单独计量。",
+            "en": "Both heating systems maintain 21°C. Heated seats draw an extra 120 W and lower the cabin target to 16°C. Grid preheating is counted separately."
           }
         },
         {
           "label": {
-            "zh": "金属霜",
-            "en": "Metal frost"
+            "zh": "电芯和充电",
+            "en": "Cell and charging model"
           },
           "body": {
-            "zh": "多冷、充多快会结霜，照着论文里一种厚电极的电芯。零下的数字是往下推的，不同电池差别很大。真的金属锂要小得多，多半藏在石墨表面，也常常是苔藓一样的一团。真车有保护，不会让它长成这样。",
-            "en": "When frost forms follows a thick-electrode cell from one paper; values below freezing are carried on, and batteries differ widely. Real lithium deposits are far smaller, often a mossy film on the graphite. A real car’s protection would not let it get this far."
+            "zh": "电极厚度参考实测，离子、孔隙和金属沉积物按示意放大。充电功率是模型估计，零度以下是外推值。比较预热使用另一组电芯，不能据此推断损伤可逆。",
+            "en": "Electrode thicknesses follow published measurements. Ions, pores and deposits are enlarged. The charge ceiling is illustrative and extrapolated below freezing. The warm comparison uses fresh cells and does not imply that damage reverses."
           }
         }
       ],
       "sources": [
         {
           "label": {
-            "zh": "AAA：电动车续航测试（2019）",
-            "en": "AAA: Electric vehicle range testing (2019)"
+            "zh": "停车时的电池温度模型（2024）",
+            "en": "Battery temperature during parking (2024)"
           },
-          "url": "https://www.aaa.com/AAA/common/AAR/files/AAA-Electric-Vehicle-Range-Testing-Report.pdf",
+          "url": "https://www.mdpi.com/2032-6653/15/6/268",
           "note": {
-            "zh": "5 台车，零下 6.7 度，开暖气平均少跑 41%，不开少 12%。续航是照着它调的。",
-            "en": "Five cars at −6.7 °C: 41% less range with the heater on, 12% with it off. The range model is tuned to this."
+            "zh": "第 3.4.2 节用热容量和散热系数估算停车后的电池温度。本页为虚构车辆另设参数。",
+            "en": "Section 3.4.2 models parked battery temperatures from thermal capacity and heat transfer. This example uses its own vehicle parameters."
           }
         },
         {
           "label": {
-            "zh": "Steinstraeter 等：低温对电动车续航的影响（2021）",
-            "en": "Steinstraeter et al.: Effect of low temperature on electric vehicle range (2021)"
+            "zh": "热泵和电阻供暖对比试验（2026）",
+            "en": "Heat pumps and resistance heaters in the cold (2026)"
+          },
+          "url": "https://www.mdpi.com/2032-6653/17/4/168",
+          "note": {
+            "zh": "比较两辆同款车在低温下的供暖功耗与续航。极寒下热泵的优势通常减小。",
+            "en": "Two versions of the same car on a dynamometer. The heat pump generally saved less energy in deeper cold."
+          }
+        },
+        {
+          "label": {
+            "zh": "美国汽车协会电动车续航试验（2019）",
+            "en": "AAA electric vehicle range testing (2019)"
+          },
+          "url": "https://newsroom.aaa.com/wp-content/uploads/2019/06/AAA-Electric-Vehicle-Range-Testing-Report.pdf",
+          "note": {
+            "zh": "5 台车在约零下 7°C 的试验中，开暖气平均少跑 41%，不开暖气少 12%。",
+            "en": "The five cars lost 41% of range on average with heating at about −7°C, and 12% without heating."
+          }
+        },
+        {
+          "label": {
+            "zh": "Steinstraeter 等的低温路测（2021）",
+            "en": "Steinstraeter et al., EV operation in the cold (2021)"
           },
           "url": "https://www.mdpi.com/2032-6653/12/3/115",
           "note": {
-            "zh": "路测里暖气最多拿走 31.9%，刹车少回收最多拿走 21.7%。零下 20 度的电芯最多少放 23% 的电。",
-            "en": "On the road, heating took up to 31.9% and weaker braking recovery up to 21.7%. At −20 °C a cell gave up to 23% less."
+            "zh": "研究比较低温下供暖和制动回收对续航的影响。",
+            "en": "Effects of heating and reduced regenerative braking on range."
           }
         },
         {
           "label": {
-            "zh": "Landesfeind 和 Gasteiger：电解液的导电能力（2019）",
-            "en": "Landesfeind and Gasteiger: Transport properties of lithium-ion electrolytes (2019)"
+            "zh": "Landesfeind 和 Gasteiger 的电解液数据（2019）",
+            "en": "Landesfeind and Gasteiger, electrolyte conductivity (2019)"
           },
           "url": "https://iopscience.iop.org/article/10.1149/2.0571912jes",
           "note": {
-            "zh": "从零下 10 度量到 50 度。更冷的部分是照同一个式子往下推的。",
-            "en": "Measured from −10 to 50 °C. Anything colder is carried on with the same formula."
+            "zh": "从零下 10°C 量到 50°C。更冷时沿原式外推。",
+            "en": "Measurements from −10°C to 50°C. Lower values are extrapolated."
           }
         },
         {
           "label": {
-            "zh": "Yang 等：任何温度下都能快充的电池（2018）",
-            "en": "Yang et al.: Fast charging of lithium-ion batteries at all temperatures (2018)"
+            "zh": "Yang 等的低温快充研究（2018）",
+            "en": "Yang et al., cold fast charging (2018)"
           },
-          "url": "https://www.pnas.org/doi/10.1073/pnas.1807115115",
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC6048525/",
           "note": {
-            "zh": "多冷的时候，充多快会结出金属锂。",
-            "en": "How fast a cell can charge at each temperature before metal forms."
+            "zh": "参考厚电极电芯的温度与充电倍率关系。",
+            "en": "Temperature and charge rate for a thick-electrode cell."
           }
         },
         {
           "label": {
-            "zh": "Chen 等：一节 21700 电芯的拆解数据（2020）",
-            "en": "Chen et al.: Parameters of a 21700 cell (2020)"
+            "zh": "Chen 等测得的 21700 电芯参数（2020）",
+            "en": "Chen et al., parameters for a 21700 cell (2020)"
           },
           "url": "https://iopscience.iop.org/article/10.1149/1945-7111/ab9050",
           "note": {
-            "zh": "每一层有多厚、薄片有多长。",
-            "en": "How thick each layer is and how long the strip."
+            "zh": "卷绕材料的厚度与长度。",
+            "en": "Thickness and length of the wound materials."
           }
         },
         {
           "label": {
-            "zh": "汽车之家冬季测试，36 氪报道（2025）",
-            "en": "Autohome winter test, reported by 36Kr (2025)"
+            "zh": "Chen 等的石墨析锂研究（2025）",
+            "en": "Chen et al., lithium plating on graphite (2025)"
           },
-          "url": "https://eu.36kr.com/zh/p/3617975386653955",
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC12051203/",
           "note": {
-            "zh": "32 台车，零下 25 到零下 10 度，平均跑出标称的 42%。",
-            "en": "Thirty-two cars at −25 to −10 °C reached 42% of their label on average."
+            "zh": "低温和高倍率下的嵌锂与析锂。",
+            "en": "Intercalation and plating at low temperatures and high charging rates."
           }
         }
       ],
@@ -933,12 +955,12 @@
         "en": "How much rock does it take to make a phone?"
       },
       "hook": {
-        "zh": "把手机一层层拆开，再从里面抽走一种元素：没有钕，它不响也不抖；没有铟，它不认手指；没有钾，一碰就碎。然后把它摊成一小堆一小堆，从玻璃一直走到那粒金，最后回头看看为它挖开的石头。",
-        "en": "Open the phone layer by layer, then take one element out. No neodymium, and it can’t ring or buzz. No indium, and it ignores your finger. No potassium, and one knock shatters it. Then lay the phone out in little heaps, walk from the glass to the grain of gold, and turn round to see the rock dug up for it."
+        "zh": "拆开手机，掀起主板的屏蔽罩，拉近相机焦点，再看看电池充电时哪些电荷改变了方向。抽走一种元素，看哪里会失效。最后把手机摊成 22 堆材料，追到那粒金背后的矿山。",
+        "en": "Lift the shield on the board, focus the camera and reverse the flow in the battery. Remove an element to see what fails. Compare 22 materials, then follow a grain of gold back to the mine."
       },
       "payoff": {
-        "zh": "一部 169 克的手机，背后是大约 40 公斤挖开的石头，和一个 12 岁的孩子差不多重。快一半只为了 6.3 毫克金，揉成一颗球还不到 1 毫米。同样一吨，旧手机里的金是矿石的 17 倍。",
-        "en": "Behind a 169 g phone lie about 40 kg of dug-up rock, roughly the weight of a 12-year-old. Nearly half of it was for 6.3 mg of gold, a ball less than a millimeter wide. Tonne for tonne, old phones hold 17 times as much gold as ore."
+        "zh": "一部 169 克的手机，仅其中 16 种材料就对应约 40.7 公斤矿石和废石。仅 6.3 毫克金就分摊了近一半的岩石。按每吨含金量算，去掉电池的旧手机约为金矿石的 17 倍。",
+        "en": "In a 169 g phone, 16 materials account for an estimated 40.7 kg of ore and waste rock. Just 6.3 mg of gold accounts for nearly half. By weight, used phones without batteries contain about 17 times as much gold as the ore in this comparison."
       },
       "topicLabel": {
         "zh": "材料",
@@ -962,8 +984,8 @@
             "en": "What is drawn"
           },
           "body": {
-            "zh": "手机是我们自己设计的，不是哪个牌子。零件的样子和位置照着常见手机画，散开的距离放大过。声音和信号的圆圈是示意，石头的颜色按矿石分了类。那几堆金属和那粒金，都是真实大小。",
-            "en": "The phone is our own design, not any brand’s. Its parts look and sit as they do in common phones, spread wider than real gaps. The rings of sound and radio are drawn, and rock colors are chosen by ore. The heaps of metal and the grain of gold are at real size."
+            "zh": "原创机型按常见结构绘制。拆开距离、马达振幅、镜片行程都已放大。电池剖面、磁场、声波和焊点为原理示意。材料按密度换算体积，标尺跟随镜头缩放。",
+            "en": "This original design shows common phone assemblies. Gaps, vibrations and lens travel are exaggerated. The cell, magnetic fields, waves and solder grid illustrate principles. Volumes use material densities. The scale bar follows the camera."
           }
         }
       ],
@@ -1018,6 +1040,41 @@
             "en": "Corning: How glass is strengthened in potassium salt"
           },
           "url": "https://www.corning.com/gorillaglass/worldwide/en/faqs.html"
+        },
+        {
+          "label": {
+            "zh": "华盛顿大学清洁能源研究所的锂离子电池原理",
+            "en": "University of Washington · Inside a lithium-ion battery"
+          },
+          "url": "https://www.cei.washington.edu/research/energy-storage/lithium-ion-battery/"
+        },
+        {
+          "label": {
+            "zh": "阿尔卑斯阿尔派的相机对焦驱动器",
+            "en": "Alps Alpine · Lens-drive actuators"
+          },
+          "url": "https://tech.alpsalpine.com/e/products/category/actuators/"
+        },
+        {
+          "label": {
+            "zh": "无线充电联盟的电磁感应原理",
+            "en": "Wireless Power Consortium · How Qi works"
+          },
+          "url": "https://www.wirelesspowerconsortium.com/knowledge-base/magnetic-induction/how-qi-works/"
+        },
+        {
+          "label": {
+            "zh": "Precision Microdrives 的横向线性振动马达",
+            "en": "Precision Microdrives · Horizontal linear resonant actuators"
+          },
+          "url": "https://www.precisionmicrodrives.com/understanding-horizontal-linear-resonant-actuators"
+        },
+        {
+          "label": {
+            "zh": "佐治亚州立大学 HyperPhysics 的扬声器原理",
+            "en": "Georgia State University · How a voice coil moves a speaker"
+          },
+          "url": "https://hyperphysics.phy-astr.gsu.edu/hbase/Audio/spk.html"
         },
         {
           "label": {

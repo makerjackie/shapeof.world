@@ -1878,14 +1878,14 @@
     "posterDesktop": "/assets/posters/desktop/ev-battery.webp",
     "title": "冬天，电动车为什么跑不远？",
     "posterTitle": "冬天，电动车为什么跑不远？",
-    "posterHook": "把车冻到零下 20 度，再钻进电池，看锂离子怎么走不动。",
+    "posterHook": "在零下 20 度停一夜，量一量第二天的续航。",
     "question": "冬天，电动车少掉的那些公里去哪了？",
     "topicLabel": "冬天的电动车",
     "translations": {
       "en": {
         "title": "Why do electric cars lose range in the cold?",
         "posterTitle": "Why do electric cars lose range in the cold?",
-        "posterHook": "Freeze the car to −20 °C, then dive into the battery and watch the ions slow to a crawl.",
+        "posterHook": "Leave an EV at −20°C overnight and measure its range at dawn.",
         "question": "Where do an electric car’s missing winter miles go?",
         "topicLabel": "electric cars in winter"
       }
