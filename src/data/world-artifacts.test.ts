@@ -41,6 +41,12 @@ describe('World artifact contract', () => {
     const making: Array<{ id: string }> = JSON.parse(readFileSync(resolve(directory, 'making.json'), 'utf8'))
     expect(ids).toEqual(worldSummaries.map((world) => world.id))
     expect(new Set(ids).size).toBe(ids.length)
+    const titles = JSON.parse(readFileSync(resolve(directory, 'exploration-titles.json'), 'utf8'))
+    expect(Object.keys(titles).sort()).toEqual([...ids].sort())
+    for (const summary of worldSummaries) {
+      expect(titles[summary.id]).toEqual({ zh: summary.posterTitle, en: summary.translations.en.posterTitle })
+      expect(titles[summary.id].zh && titles[summary.id].en).toBeTruthy()
+    }
     const excluded = [
       ...archivedWorldIds, ...rightsBlockedWorldIds,
       ...failedWorlds.map((world) => world.worldId), ...making.map((world) => world.id),

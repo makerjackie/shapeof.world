@@ -122,6 +122,11 @@ const artifactDirectory = join(root, 'public/generated/world-artifacts')
 rmSync(artifactDirectory, {recursive: true, force: true})
 mkdirSync(artifactDirectory, {recursive: true})
 writeJson(join(artifactDirectory, 'exploration.json'), summaries.map((world) => world.id))
+// A short bilingual title per public id. The stage can show what comes next
+// without fetching the full detail bucket, or importing the catalogue.
+writeJson(join(artifactDirectory, 'exploration-titles.json'), Object.fromEntries(
+  summaries.map(({ id, posterTitle, translations }) => [id, { zh: posterTitle, en: translations.en.posterTitle }]),
+))
 
 const sourceCommit = execFileSync('git', ['rev-parse', 'HEAD'], {encoding: 'utf8'}).trim()
 const releaseId = `local-${sourceCommit.slice(0, 8)}`

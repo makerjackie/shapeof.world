@@ -216,11 +216,12 @@ function ExperienceShellView({
   )) ?? navigation.randomWorldIds.find((candidateId) => candidateId !== nextWorld?.id)
   // A world that leads its visitors step by step ends at the same next world as the header.
   const upNextId = explorationActive ? exploration.nextId : nextWorld?.id
+  const upNextTitle = explorationActive ? exploration.nextTitle?.[locale] : nextTitle
   const upNext = useMemo<NextWorld | null>(() => upNextId ? {
-    title: explorationActive ? undefined : nextTitle,
+    title: upNextTitle,
     image: worldThumbnail({ id: upNextId }),
     follow: () => nextLinkRef.current?.click(),
-  } : null, [upNextId, explorationActive, nextTitle])
+  } : null, [upNextId, upNextTitle])
   const displayIndex = navigation.displayPosition
     ? String(navigation.displayPosition).padStart(2, '0')
     : (world.index ?? '')
@@ -630,14 +631,14 @@ function ExperienceShellView({
         params={{ worldId: exploration.nextId }}
         search={exploreFeatured ? { collection: 'featured' } : { exploreAll: true }}
         className={className}
-        aria-label={label}
+        aria-label={upNextTitle ? [label, upNextTitle].join(' · ') : label}
         viewTransition
         {...worldIntentHandlers(exploration.nextId)}
       >
         {nextWords(mobile, <>
           <img src={worldThumbnail({ id: exploration.nextId })} alt="" loading="lazy" decoding="async" />
           <small>{exploration.ids.filter((id) => id === world.id || atlas.visited.includes(id)).length} / {exploration.ids.length}</small>
-          <strong>{label}</strong>
+          <strong>{upNextTitle ?? label}</strong>
         </>)}
       </Link>
     )
