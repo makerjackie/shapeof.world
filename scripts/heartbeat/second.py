@@ -9,6 +9,11 @@ src = open('build.py').read(); S1 = pickle.load(open('stage1.pkl', 'rb')); vz = 
 cav = {k: B(k) for k in ('lv', 'rv', 'ra', 'la')}; wall = B('wall'); pap = B('pap'); lumen = B('lumen'); slu = vz['slu']
 globals().update({k: S1[k] for k in ('mc', 'tc', 'apex', 'up', 'e1', 'e2', 'L', 'kl', 'kr', 'Re', 'Ro', 'gap', 'free', 'AC', 'V0', 'SV')}); nh, na = Re.shape
 exec(src[src.index('short = 13.5'):src.index('def moved(')])
+# The wringing of the beat: the tip turns one way, the base a little the other way. Same numbers as skin/pose.py.
+squeeze0 = squeeze
+def squeeze(p, a, b):
+    q = np.asarray(p, float) - apex; h = q @ up; u = np.clip(h / L, 0, 1); u = u * u * (3 - 2 * u); f = np.clip((h - L) / 55, 0, 1); t = (np.radians(-11.) * (1 - u) + np.radians(3.) * u) * (1 - f * f * (3 - 2 * f)); t = t[:, None]
+    g = q + squeeze0(p, a, b); k = up[None]; par = (g @ up)[:, None] * k; return par + (g - par) * np.cos(t) + np.cross(k, g) * np.sin(t) - q
 AT = {k: signed(nd.binary_closing(cav[k], iterations=1)) - 2 for k in ('ra', 'la')}
 exec(src[src.index('def kick('):src.index("for k, n in dict(ra='right atrium', la")])
 S = lambda x, y, z: np.array([x, y, z], float) - C
@@ -59,6 +64,7 @@ def ventricle_time(p):
     h = np.clip((p - apex) @ up / L, 0, 1.2); dl, dr = at(Dlv, p), at(Drv, p); r = (p - apex) - ((p - apex) @ up)[:, None] * up; right = r @ unit((tr - mr) - ((tr - mr) @ up) * up)
     sept = np.clip(right / 22, -1, 1); left = 164 + 22 * np.abs(h - .42) - 5 * sept + 4; rgt = 168 + 26 * np.abs(h - .35); return np.minimum(left + dl / .55, rgt + dr / .55)
 T['vent'] = np.clip(ventricle_time(ve.vertices), 160, 232); print('ventricles', T['vent'].min().round(), np.quantile(T['vent'], .5).round(), T['vent'].max().round())
+np.savez('when.npz', p=np.concatenate([mesh[k].vertices for k in ('vent', 'ra', 'la')]), t=np.concatenate([T[k] for k in ('vent', 'ra', 'la')]), k=np.concatenate([np.full(len(mesh[k].vertices), i) for i, k in enumerate(('vent', 'ra', 'la'))]))
 # ------------------------------------------------------------ the wiring
 WIRES = []
 def on(m, pts): return cKDTree(m.vertices).query(pts)[1]

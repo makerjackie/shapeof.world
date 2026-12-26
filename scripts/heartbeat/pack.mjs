@@ -6,6 +6,7 @@ await MeshoptEncoder.ready
 const [src, out] = process.argv.slice(2), meta = JSON.parse(readFileSync(src + '/meta.json')), read = (f, T) => { const b = readFileSync(`${src}/${f}`); return new T(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)) }
 const streams = []; let total = 0
 const push = u8 => { const at = total; streams.push(Buffer.from(u8)); total += u8.length; return [at, u8.length] }
+meta.parts = [] // the walls and valves come from skin/ now
 for (const p of meta.parts) {
   const f = read(p.name + '.f', Uint32Array), [remap, used] = MeshoptEncoder.reorderMesh(f, true, true), D = Object.fromEntries('vnskmt'.split('').map(k => [k, read(p.name + '.' + k, Float32Array)]))
   const quad = (a, per, w) => { const o = new Int16Array(used * 4); for (let i = 0; i < p.n; i++) { const j = remap[i]; if (j === 0xffffffff) continue; for (let c = 0; c < 3; c++) o[j * 4 + c] = Math.max(-32768, Math.min(32767, Math.round(a[i * 3 + c] * per))); if (w) o[j * 4 + 3] = Math.round(w[i] * 32) } return MeshoptEncoder.encodeVertexBuffer(new Uint8Array(o.buffer), used, 8) }
