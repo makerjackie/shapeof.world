@@ -94,15 +94,15 @@
     "posterDesktop": "/assets/posters/desktop/solar-system.webp",
     "title": "太阳系全家福",
     "posterTitle": "太阳系全家福",
-    "posterHook": "离地球最近的行星，其实不是金星。",
-    "question": "离地球最近的是哪颗行星？",
+    "posterHook": "把八颗行星放在一起，谁和地球最亲近？",
+    "question": "太阳系究竟有多大？",
     "topicLabel": "太阳系",
     "translations": {
       "en": {
         "title": "Solar System Family Portrait",
         "posterTitle": "Solar System Family Portrait",
-        "posterHook": "The planet nearest to Earth is not Venus.",
-        "question": "Which planet is nearest to Earth?",
+        "posterHook": "Over eight years, which planet stays closest to Earth?",
+        "question": "How big is the Solar System?",
         "topicLabel": "solar system"
       }
     },

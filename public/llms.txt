@@ -61,7 +61,7 @@ Chinese pages add /zh before the path, for example /zh/aurora. Pages may be quot
 - [Why are there two rainbows? / 彩虹为什么会有两道？](https://shapeof.world/rainbow): The outer bow is fainter, and its colours run backwards. Follow sunlight into a drop to see what one extra reflection changes.
 - [How many zooms from atom to universe? / 从原子到宇宙，要放大几次？](https://shapeof.world/scale-of-everything): Ten times each, and 41 will do. Start at a lotus pond and fly to either end.
 - [Why do snowflakes have six corners? / 雪花为什么都是六个角？](https://shapeof.world/snowflake): Drag the temperature and humidity, and grow a snowflake like no other.
-- [Solar System Family Portrait / 太阳系全家福](https://shapeof.world/solar-system): The planet nearest to Earth is not Venus.
+- [Solar System Family Portrait / 太阳系全家福](https://shapeof.world/solar-system): Over eight years, which planet stays closest to Earth?
 - [Where does your weight come from? / 你的体重是从哪儿来的？](https://shapeof.world/standard-model): Only about 1% of it is the quarks themselves.
 - [What lies behind the brushstrokes of The Starry Night? / 如果能走进《星月夜》，笔触会有多深？](https://shapeof.world/starry-night): Launch from the cypress lookout, skim the lanes, pass under the bridge and enter the painted sky.
 - [A butterfly found in the weather / 天气里算出来的一只蝴蝶](https://shapeof.world/strange-attractors): A meteorologist asked why weather is hard to forecast. Three equations drew this.
