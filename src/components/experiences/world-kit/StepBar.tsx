@@ -79,8 +79,15 @@ export function StepBar<Chapter extends string>({ world, label, chapters, steps,
   useEffect(() => {
     window.dispatchEvent(new CustomEvent(GUIDE_AUTOPLAY_STATE_EVENT, { detail: { worldId: world, playing, active: true } }))
     if (!playing) return
-    const timer = window.setTimeout(() => coming === 'leave' ? setPlaying(false) : latest.current.advance(), seconds * 1000)
-    return () => window.clearTimeout(timer)
+    // Keep the current experiment while the visitor is in another tab.
+    let timer = 0
+    const schedule = () => {
+      window.clearTimeout(timer)
+      if (!document.hidden) timer = window.setTimeout(() => coming === 'leave' ? setPlaying(false) : latest.current.advance(), seconds * 1000)
+    }
+    schedule()
+    document.addEventListener('visibilitychange', schedule)
+    return () => { window.clearTimeout(timer); document.removeEventListener('visibilitychange', schedule) }
   }, [world, playing, now, shown, coming, seconds])
 
   const last = coming === 'leave'
@@ -91,16 +98,33 @@ export function StepBar<Chapter extends string>({ world, label, chapters, steps,
     window.dispatchEvent(new CustomEvent(GUIDE_LAST_STEP_EVENT, { detail: { worldId: world, stepCount: steps.length } }))
   }, [last, world, steps.length])
 
-  // Chapters that do not fit slide sideways; keep the current one in sight.
+  // Indicate the scrollable edge(s), including on first paint, after rotating a
+  // phone and as the space available to the tabs changes on the last step.
   useEffect(() => {
-    const show = () => {
-      const box = row.current, tab = box?.querySelector<HTMLElement>('[data-here]')
-      if (box && tab) box.scrollTo?.({ left: tab.offsetLeft - (box.clientWidth - tab.offsetWidth) / 2, behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })
+    const box = row.current, tab = box?.querySelector<HTMLElement>('[data-here]')
+    if (!box || !tab) return
+    const edges = () => {
+      box.toggleAttribute('data-left', box.scrollLeft > 1)
+      box.toggleAttribute('data-right', box.scrollWidth - box.clientWidth - box.scrollLeft > 1)
     }
-    show()
-    // At the end the button takes some of their room; once it has grown, look again.
-    const grown = window.setTimeout(show, 400)
-    return () => window.clearTimeout(grown)
+    const follow = (smooth: boolean) => {
+      const left = tab.offsetLeft - Math.max(0, (box.clientWidth - tab.offsetWidth) / 2)
+      const animate = smooth && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+      box.scrollTo?.({ left, behavior: animate ? 'smooth' : 'instant' })
+      edges()
+    }
+    follow(true)
+    box.addEventListener('scroll', edges, { passive: true })
+    // Ignore the initial observation so it does not cut short the smooth scroll.
+    let width = box.clientWidth, tabWidth = tab.offsetWidth
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => {
+      if (width === box.clientWidth && tabWidth === tab.offsetWidth) { edges(); return }
+      width = box.clientWidth; tabWidth = tab.offsetWidth
+      follow(false)
+    })
+    observer?.observe(box)
+    observer?.observe(tab)
+    return () => { observer?.disconnect(); box.removeEventListener('scroll', edges) }
   }, [chapter, last])
 
   return (

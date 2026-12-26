@@ -132,6 +132,38 @@ describe('StepBar', () => {
     } finally { window.removeEventListener(GUIDE_LAST_STEP_EVENT, ended) }
   })
 
+  it('fades only edges with more chapters to scroll to', () => {
+    const row = box.querySelector('.wk-steps-tabs')!
+    Object.defineProperties(row, { clientWidth: { value: 200 }, scrollWidth: { value: 300 } })
+    const scroll = (left: number) => {
+      row.scrollLeft = left
+      row.dispatchEvent(new Event('scroll'))
+      return [row.hasAttribute('data-left'), row.hasAttribute('data-right')]
+    }
+    expect(scroll(0)).toEqual([false, true])
+    expect(scroll(40)).toEqual([true, true])
+    expect(scroll(99.5)).toEqual([true, false])
+    expect(scroll(-8)).toEqual([false, true])
+  })
+
+  it('keeps the current experiment visible for a full interval on returning to the page', () => {
+    vi.useFakeTimers()
+    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false)
+    const visibility = (value: boolean) => {
+      hidden.mockReturnValue(value)
+      document.dispatchEvent(new Event('visibilitychange'))
+    }
+    try {
+      act(() => { window.dispatchEvent(new CustomEvent(GUIDE_AUTOPLAY_EVENT, { detail: { worldId: 'test', playing: true } })) })
+      act(() => { vi.advanceTimersByTime(5000) })
+      visibility(true)
+      act(() => { vi.advanceTimersByTime(60000) }); expect(at).toBe('bows')
+      visibility(false)
+      act(() => { vi.advanceTimersByTime(6900) }); expect(at).toBe('bows')
+      act(() => { vi.advanceTimersByTime(200) }); expect(at).toBe('once')
+    } finally { hidden.mockRestore() }
+  })
+
   it('walks through by itself when the page asks for it, and stops when someone takes over', () => {
     vi.useFakeTimers()
     const play = (playing: boolean) => act(() => { window.dispatchEvent(new CustomEvent(GUIDE_AUTOPLAY_EVENT, { detail: { worldId: 'test', playing } })) })
