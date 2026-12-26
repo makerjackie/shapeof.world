@@ -9,7 +9,22 @@
   .wk:has(.airport-stage) .wk-tools { gap: 0; }
   .wk:has(.airport-stage) .wk-tools .wk-round { width: 39px; height: 41px; }
 }
-.airport-fallback { display: grid; align-items: end; justify-content: center; padding: 0 12% 22vh; background: #142d42 url(/assets/posters/airport.webp) center/cover; color: white; text-shadow: 0 1px 8px #142638; font-size: 14px; }
+.airport-fallback { background: #142d42 url(/assets/posters/airport.webp) center/cover; }
+.airport-fallback span {
+  position: absolute; z-index: 1; bottom: calc(var(--wk-rail) + 98px); right: 11cqw;
+  max-width: min(36cqw, 368px); padding: 10px 15px; border-radius: 14px;
+  color: white; background: #081923ed; text-wrap: balance; font-size: 14px; line-height: 1.42; text-align: center;
+}
+.wk:has(.wk-card) .airport-fallback span { visibility: hidden; }
+@container (max-width: 720px) or (max-aspect-ratio: 9/10) {
+  .airport-fallback span {
+    bottom: calc(var(--wk-rail) + 122px); left: 5cqw; right: 5cqw; margin-inline: auto;
+    max-width: 355px; font-size: 13px; padding: 8px 11px;
+  }
+}
+@container (max-height: 510px) and (orientation: landscape) {
+  .airport-fallback span { left: 49cqw; right: 12cqw; bottom: 50%; transform: translateY(50%); font-size: 12px; }
+}
 .wk:has(.airport-stage) { --wk-accent: #ffd174; }
 .wk:has(.airport-stage)::before {
   background: linear-gradient(180deg, #02122383, transparent 132px),

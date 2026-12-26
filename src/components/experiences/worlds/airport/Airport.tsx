@@ -54,12 +54,13 @@ export function Airport({ controls }: { controls: ExperienceControls }) {
   const incoming = useIncomingShareState()
   const reduced = useWorldReducedMotion()
   const [director] = useState(() => createDirector(incoming, reduced))
+  const [failed, setFailed] = useState(false)
   const audio = useAirportSound(director)
   const v = useSyncExternalStore(director.subscribe, director.snapshot, director.snapshot)
   const p = director.schedule()
   const { step, paused, note, cut, night } = v
   const opening = step === 'approach', lab = step === 'delay', runway = step === 'queue'
-  const manual = v.zoom !== 1 || v.lift !== 0 || v.turn !== 0
+  const manual = !failed && (v.zoom !== 1 || v.lift !== 0 || v.turn !== 0)
   const prompt = SCRIPT[step]
   const title = tx(prompt.title)
   const split = opening && locale === 'zh' ? title.indexOf('是如何') : -1
@@ -103,14 +104,14 @@ export function Airport({ controls }: { controls: ExperienceControls }) {
     : runway && v.occupied
       ? tx(p.blocked === 3 ? '飞机准点推出，要在跑道外多等 3 分钟。' :
         p.blocked ? '晚到的几分钟，抵掉了一部分跑道等待。' : '地面已经晚了至少 3 分钟，不必再多等。')
-      : tx(prompt.text)
+      : failed && step === 'service' ? tx('17:10。清洁、配餐和加油都在进行。') : tx(prompt.text)
   const cutLabel = tx(cut ? '合拢剖面' : sectionName(step))
-  const textAction = ['transfer', 'sort', 'dispatch', 'dock', 'cabin', 'board', 'service', 'load', 'together'].includes(step)
-  const timer = paused && !lab && !note
+  const textAction = !failed && ['transfer', 'sort', 'dispatch', 'dock', 'cabin', 'board', 'service', 'load', 'together'].includes(step)
+  const timer = !failed && paused && !lab && !note
   const toggleLabel = tx(v.u === 1 ? '重播这一幕' : paused ? '播放' : '暂停')
   return (
     <WorldStage id="airport" label={tx(SCRIPT.approach.title)} controls={controls}>
-      <Scene director={director} mixer={audio.mixer} />
+      <Scene director={director} mixer={audio.mixer} failed={failed} setFailed={setFailed} />
       <WorldTitle key={step} className={'airport-copy airport-' + step} opening={opening}
         kicker={stamp}
         title={split > 0 ? <>{title.slice(0, split)}<br />{title.slice(split)}</> : title}
@@ -141,13 +142,13 @@ export function Airport({ controls }: { controls: ExperienceControls }) {
           { id: 'control', label: tx('调度'), icon: ClockCountdown },
           { id: 'departure', label: tx('起飞'), icon: AirplaneTakeoff },
         ]} />
-      {opening && !timer && !note && <Hint>{tx('拖动环绕 · 双指或滚轮缩放')}</Hint>}
+      {!failed && opening && !timer && !note && <Hint>{tx('拖动环绕 · 双指或滚轮缩放')}</Hint>}
       {!note && <Tools>
-        {!timer && <Tool icon={paused || v.u === 1 ? Play : Pause} label={toggleLabel} onClick={director.toggle} />}
-        {(!textAction || manual) && <Tool icon={Scissors} label={cutLabel} pressed={cut} onClick={director.section} />}
+        {!failed && !timer && <Tool icon={paused || v.u === 1 ? Play : Pause} label={toggleLabel} onClick={director.toggle} />}
+        {!failed && (!textAction || manual) && <Tool icon={Scissors} label={cutLabel} pressed={cut} onClick={director.section} />}
         {lab && manual && <Tool icon={Crosshair} label={tx('回到跟拍')} onClick={director.track} />}
         <Tool icon={Info} label={tx('查看这一幕的依据')} onClick={director.inspect} />
-        <Tool icon={night ? Sun : Moon} label={tx(night ? '恢复日光' : '切换夜景')} pressed={night} onClick={director.toggleNight} />
+        {!failed && <Tool icon={night ? Sun : Moon} label={tx(night ? '恢复日光' : '切换夜景')} pressed={night} onClick={director.toggleNight} />}
         <Tool icon={audio.muted ? SpeakerSlash : SpeakerHigh} label={tx('机场现场声')} pressed={!audio.muted} onClick={audio.toggle} />
         <Tool icon={ArrowCounterClockwise} label={tx('复原视角和条件')} onClick={director.reset} />
       </Tools>}

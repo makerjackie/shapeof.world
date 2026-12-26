@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 import { useShareCapture } from '~/components/experiences/useShareableState'
 import { useExperienceI18n } from '~/i18n/experience'
 import { Fine } from '~/lib/fine-screen'
@@ -80,14 +80,20 @@ function gestures(surface: HTMLCanvasElement, director: Director, port: Port) {
   }
 }
 
-export function Scene({ director, mixer }: { director: Director; mixer: { current: Mixer | null } }) {
+type SceneProps = {
+  director: Director
+  mixer: { current: Mixer | null }
+  failed: boolean
+  setFailed: (value: boolean) => void
+}
+
+export function Scene({ director, mixer, failed, setFailed }: SceneProps) {
   const tx = useExperienceI18n()
   const canvas = useRef<HTMLCanvasElement>(null)
   const markers = useRef<HTMLDivElement>(null)
   const current = director.snapshot()
   const showJobs = current.step === 'service' && !current.note && current.zoom === 1 && current.turn === 0 && current.lift === 0
   const active = useRef<Port | null>(null)
-  const [failed, setFailed] = useState(false)
   const capture = useCallback(() => active.current?.picture() ?? null, [])
   useShareCapture(capture)
   useEffect(() => {
@@ -230,7 +236,7 @@ export function Scene({ director, mixer }: { director: Director; mixer: { curren
       active.current = null
       port.close()
     }
-  }, [director, mixer])
+  }, [director, mixer, setFailed])
 
   return <>
     <canvas ref={canvas} className="airport-stage" aria-label={tx('湾港国际机场三维场景')} />
