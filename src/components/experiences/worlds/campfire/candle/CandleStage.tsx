@@ -21,7 +21,7 @@ export function CandleStage({ gravity, peel, focus, transport, paused, label, on
       const render=(now:number)=>{
         raf=requestAnimationFrame(render)
         if(document.hidden) return
-        const dt=Math.min(.05,(now-last)/1000);last=now
+        const dt=Math.max(0,Math.min(.05,(now-last)/1000));last=now
         const t=target.current
         if(!t.paused)time+=dt
         const w=el.clientWidth,h=el.clientHeight
@@ -51,7 +51,7 @@ export function CandleStage({ gravity, peel, focus, transport, paused, label, on
       let time=0,last=performance.now(),g=target.current.gravity,cut=target.current.peel,motion=+target.current.transport,ready=false,stamp=''
       capture.current=()=>{gl.drawArrays(gl.TRIANGLES,0,6);return el.toDataURL('image/jpeg',.95)}
       const draw=(now:number)=>{
-        const dt=Math.min(.05,(now-last)/1000);last=now
+        const dt=Math.max(0,Math.min(.05,(now-last)/1000));last=now
         if(!document.hidden){const t=target.current;if(!t.paused)time+=dt;g=t.paused?t.gravity:relax(g,t.gravity,dt);cut=t.paused?t.peel:relax(cut,t.peel,dt);motion=t.paused?+t.transport:relax(motion,+t.transport,dt)
           const b=el.getBoundingClientRect(),ratio=Math.min(devicePixelRatio,1.4,1200/Math.max(b.width,b.height));const w=Math.max(1,Math.round(b.width*ratio)),h=Math.max(1,Math.round(b.height*ratio))
           const key=[w,h,time,g,cut,motion,t.focus].join('/')

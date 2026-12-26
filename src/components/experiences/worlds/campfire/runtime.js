@@ -125,7 +125,7 @@ export async function createCampfire(canvas, { signal, onProgress, onReading, on
       if(inFlight>=2){raf=requestAnimationFrame(loop);return;}
       try{
         if(document.hidden||state.occluded||(state.paused&&!dirty)){last=now;raf=requestAnimationFrame(loop);return;}
-        const elapsed=(now-last)/1000;last=now;profiler.begin();
+        const elapsed=Math.max(0,(now-last)/1000);last=now;profiler.begin();
         if(!state.paused){
           acc+=Math.min(elapsed,.05);let steps=0;
           while(acc>=preset.dt && steps<2){simStep(preset.dt*state.speed,profiler);acc-=preset.dt;steps++;}

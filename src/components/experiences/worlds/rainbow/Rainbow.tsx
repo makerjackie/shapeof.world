@@ -26,6 +26,8 @@ import {
   bowTopElevationDeg,
   buildCamera,
   clamp,
+  frameSeconds,
+  approach,
   headShadowPoint,
   lerp,
   makeRainDrops,
@@ -109,11 +111,6 @@ type SceneStore = {
   sweepTarget: number
   profile: RainbowProfile
   reducedMotion: boolean
-}
-
-function approach(current: number, target: number, rate: number, dt: number): number {
-  const next = current + (target - current) * (1 - Math.exp(-rate * dt))
-  return Math.abs(next - target) < 1e-3 ? target : next
 }
 
 function rgba(r: number, g: number, b: number, a: number) {
@@ -254,7 +251,7 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
     let shownImpact = -1
     let shownExit = -1
     let shownPosition: [number, number] = [0, 0]
-    let lastFrame = performance.now()
+    let lastFrame: number | undefined
     const colour: [number, number, number] = [0, 0, 0]
     const store = scene.current
 
@@ -1063,21 +1060,20 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
 
     const frame = (now: number) => {
       try {
-        const dt = Math.min((now - lastFrame) / 1000, 0.1)
+        const dt = frameSeconds(now, lastFrame)
         lastFrame = now
         const reduced = store.reducedMotion
         if (!reduced) clock += dt
 
         // Ease every continuous quantity towards its target.
-        const rate = reduced ? 1e6 : 1
-        store.orbit = approach(store.orbit, store.orbitTarget, 1.7 * rate, dt)
-        store.sunElevation = approach(store.sunElevation, store.sunTarget, 2.2 * rate, dt)
-        store.geometry = approach(store.geometry, store.geometryTarget, 3 * rate, dt)
-        store.rays = approach(store.rays, store.raysTarget, 2.6 * rate, dt)
+        store.orbit = approach(store.orbit, store.orbitTarget, 1.7, dt, reduced)
+        store.sunElevation = approach(store.sunElevation, store.sunTarget, 2.2, dt, reduced)
+        store.geometry = approach(store.geometry, store.geometryTarget, 3, dt, reduced)
+        store.rays = approach(store.rays, store.raysTarget, 2.6, dt, reduced)
         if (store.sweep < store.sweepTarget) {
           store.sweep = reduced ? store.sweepTarget : Math.min(store.sweep + dt / 4.5, store.sweepTarget)
         }
-        store.magnify = approach(store.magnify, store.view === 'drop' ? 1 : 0, 2.4 * rate, dt)
+        store.magnify = approach(store.magnify, store.view === 'drop' ? 1 : 0, 2.4, dt, reduced)
         if (store.walk !== store.walkTarget) {
           const stepM = reduced ? Infinity : WALK_SPEED * dt
           store.walk = Math.abs(store.walkTarget - store.walk) <= stepM
@@ -1094,6 +1090,10 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
         const dpr = Math.min(window.devicePixelRatio || 1, 2)
         const width = canvas.clientWidth
         const height = canvas.clientHeight
+        if (width <= 0 || height <= 0) {
+          raf = requestAnimationFrame(frame)
+          return
+        }
         if (canvas.width !== Math.round(width * dpr) || canvas.height !== Math.round(height * dpr)) {
           canvas.width = Math.round(width * dpr)
           canvas.height = Math.round(height * dpr)

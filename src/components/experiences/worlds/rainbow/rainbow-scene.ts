@@ -14,6 +14,18 @@
 
 export type Vec3 = [number, number, number]
 
+// A first animation callback can carry a timestamp from before mount.
+// Use the animation clock exclusively, and never extrapolate backwards.
+export function frameSeconds(now: number, previous?: number): number {
+  return previous === undefined ? 0 : Math.max(0,Math.min(.1,(now - previous) / 1000))
+}
+
+export function approach(current: number, target: number, rate: number, dt: number, reduced: boolean): number {
+  if (reduced) return target
+  const next = current + (target - current) * -Math.expm1(-rate * dt)
+  return Math.abs(next - target) < 1e-3 ? target : next
+}
+
 const DEG = Math.PI / 180
 
 export const EYE_HEIGHT_M = 1.65

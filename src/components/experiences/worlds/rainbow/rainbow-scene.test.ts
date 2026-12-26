@@ -10,6 +10,8 @@ import {
   buildCamera,
   coneDirection,
   fieldOfViewDeg,
+  approach,
+  frameSeconds,
   headShadowPoint,
   makeRainDrops,
   sunlightDirection,
@@ -17,6 +19,27 @@ import {
 } from './rainbow-scene'
 
 const eye: Vec3 = [0, EYE_HEIGHT_M, 0]
+
+describe('first paint and reduced motion', () => {
+  it('can paint without advancing the clock and never reverses a transition', () => {
+    expect(frameSeconds(1514)).toBe(0)
+    expect(frameSeconds(1514,1648.1)).toBe(0)
+    expect(frameSeconds(1468.6,1587.1)).toBe(0)
+    expect(frameSeconds(1530,1514)).toBeCloseTo(.016)
+    expect(frameSeconds(4500,1514)).toBe(.1)
+    expect(approach(1,0,1.7,0,false)).toBe(1)
+    expect(approach(1,0,1.7,.025,false)).toBeCloseTo(Math.exp(-1.7*.025))
+  })
+  it('lands directly on each requested value, including an unchanged sun and orbit', () => {
+    for (const dt of [-.1341, -.1185, 0, .016, .1]) {
+      const orbit = approach(1,1,1.7,dt,true)
+      const sunElevationDeg = approach(12,12,2.2,dt,true)
+      const camera = buildCamera({ eye, orbit, sunElevationDeg, width:390, height:844 })
+      expect(camera.project([CURTAIN_X_M, 8, 0])?.every(Number.isFinite)).toBe(true)
+      expect(approach(1,0,2.4,dt,true)).toBe(0)
+    }
+  })
+})
 
 describe('antisolar geometry', () => {
   it('puts the antisolar point as far below the horizon as the sun is above it', () => {
