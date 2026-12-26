@@ -24,23 +24,44 @@ void main(){
   vec3 d = vec3(cos(e)*sin(a),sin(e),-cos(e)*cos(a));
   vPlace = uAt+d*far;
   vFar = far;
-  vec3 p = vPlace;
-  float h = p.y+dot(p.xz,p.xz)/12742.;
-  float r = max(.1,length(p.xz));
-  // The observer is off centre. Rotate the actual range surface, including its
-  // low layers. Close to the gate the axis is brought towards the camera so
-  // that a high shoulder never swings through the traveller.
-  if(uSection<.5){
-    vec2 pivot = uAt.xz*mix(.08,.65,smoothstep(3.,8.3,length(uAt.xz)));
-    float c = cos(uPhase), s = sin(uPhase);
-    p.xz = pivot+mat2(c,-s,s,c)*(p.xz-pivot);
-  }
+  float h = vPlace.y+dot(vPlace.xz,vPlace.xz)/12742.;
+  float r = max(.1,length(vPlace.xz));
   // Billows rise with the air, while the sea and the section plane keep
   // their positions. The displacement tends to zero in the clear sky.
   float cover = smoothstep(.6,2.,h)*(1.-smoothstep(16.,21.,h));
   float plume = sin(.78*h+.50*r-.34*uClock+2.*sin(dot(vPlace.xz,vec2(.51,.13))+.22*uClock));
-  p.y += cover*(.065*plume+.056*sin(.87*r+.61*h-.51*uClock));
-  gl_Position = uView*vec4(p-uCam,1.);
+  float lift = cover*(.065*plume+.056*sin(.87*r+.61*h-.51*uClock));
+
+  vec3 ray = vPlace-uCam;
+  if(uSection<.5){
+    // The range grid jumps from a nearby cloud to the sky in one cell.
+    // A long orbit used to stretch that triangle across the entire eye.
+    // Carry the full turn on a smooth shell enclosing all three viewpoints.
+    // Project from flight altitude to the approximate radius of the upper rim (km).
+    const float radius = 17.5;
+    vec3 origin = uAt-vec3(0.,2.4,0.);
+    float b = dot(origin,d), gap = radius*radius-dot(origin,origin);
+    float invRange = (b+sqrt(b*b+gap))/gap;
+    float c = cos(uPhase), s = sin(uPhase);
+    mat2 spin = mat2(c,-s,s,c);
+    vec3 offset = uAt;
+    offset.xz = spin*offset.xz;
+    offset -= uCam;
+    ray = d*far;
+    ray.xz = spin*ray.xz;
+    float ratio = far*invRange;
+    ray += offset*ratio;
+
+    // Keep local parallax from the traced range, smoothly bounded to
+    // 0.2 degrees (one seventh of a grid cell), even across a skyline.
+    vec3 detail = offset*(1.-ratio);
+    float limit2 = dot(ray,ray)*.0035*.0035;
+    ray += detail*sqrt(limit2/(limit2+dot(detail,detail)));
+    // Even the closest billow may rise only a fraction of a cell.
+    lift *= min(1.,length(ray)*.020);
+  }
+  ray.y += lift;
+  gl_Position = uView*vec4(ray,1.);
 }`
 
 /** Transport cloud water through the cut instead of turning the cut itself.
