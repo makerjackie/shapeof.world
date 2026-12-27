@@ -36,17 +36,33 @@ export function brakePad(front: boolean) {
 
 /** Closed piston cup and two cast C ribs. The open throat straddles the disc,
  * while the reaction fingers press the outer pad; no broad rectangular shell. */
+export function caliperLayout(front:boolean) {
+	const spec = front ? S.brakes.front : S.brakes.rear
+	const innerFace = -spec.thickness / 2 - B.padGap * B.gapMagnification - B.padThickness
+	const pistonBack = innerFace - B.pistonLength
+	// Keep the pin axes outside the disc envelope and overlap both sliding
+	// bores throughout the two millimetres of illustrated body travel.
+	const guideX = -(spec.diameter/2 + 1.92*B.caliperWall)
+	const backZ = pistonBack - .010
+	const mountZ = backZ - B.caliperWall - B.bracketThickness/2 - .003
+	return {innerFace, pistonBack, guideX, backZ, mountZ,
+		guideZ:mountZ+B.guidePinLength/2,
+		bootZ:backZ+3.6*B.caliperWall,
+		cupLength:innerFace-backZ,
+		fluidZ:backZ+.8*B.caliperWall,
+	}
+}
 export function floatingCaliperBody(front: boolean) {
 	const spec = front ? S.brakes.front : S.brakes.rear
 	const gap = B.padGap * B.gapMagnification
-	const innerFace = -spec.thickness / 2 - gap - B.padThickness
+	const {innerFace,guideX,backZ,cupLength} = caliperLayout(front)
 	const outerFace = spec.thickness / 2 + gap + B.padThickness
 	const cup = brakeRing(
 		spec.pistonDiameter / 2 + B.pistonWall / 2,
 		spec.pistonDiameter / 2 + B.caliperWall,
-		B.pistonLength,
+		cupLength,
 	)
-	cup.translate(-B.caliperRadialPosition, 0, innerFace - B.pistonLength / 2)
+	cup.translate(-B.caliperRadialPosition, 0, innerFace - cupLength / 2)
 	const cap = new T.CylinderGeometry(
 		spec.pistonDiameter / 2 + B.caliperWall,
 		spec.pistonDiameter / 2 + B.caliperWall,
@@ -54,11 +70,10 @@ export function floatingCaliperBody(front: boolean) {
 		40,
 	).toNonIndexed()
 	cap.rotateX(Math.PI / 2)
-	cap.translate(-B.caliperRadialPosition, 0, innerFace - B.pistonLength - B.caliperWall / 2)
+	cap.translate(-B.caliperRadialPosition, 0, backZ - B.caliperWall / 2)
 	const pieces: T.BufferGeometry[] = [cup, cap]
 	const r = spec.diameter / 2,
-		wall = B.caliperWall,
-		backZ = innerFace - B.pistonLength
+		wall = B.caliperWall
 	const arc = (inner: number, outer: number, a: number, b: number, z: number, depth: number) => {
 		const shape = new T.Shape()
 		shape.moveTo(inner * Math.cos(a), inner * Math.sin(a))
@@ -87,7 +102,7 @@ export function floatingCaliperBody(front: boolean) {
 		const theta = Math.PI + side * half * 0.57
 		arc(r * 0.55, r + wall * 2.5, theta - half * 0.25, theta + half * 0.25, outerFace, wall * 1.8)
 		const boss = brakeRing(B.guidePinRadius * 1.18, B.guidePinRadius + wall * 1.3, wall * 3)
-		boss.translate(-B.caliperRadialPosition, side * B.guidePinOffsetY, backZ + wall)
+		boss.translate(guideX, side * B.guidePinOffsetY, backZ + wall)
 		pieces.push(boss)
 	}
 	// Machined inlet and bleed screw seats are part of the opaque casting.

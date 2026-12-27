@@ -96,8 +96,8 @@ export function involuteGearOutline(parameters: GearParameters, flankSteps = 12)
 	return points
 }
 
-export function involuteGearShape(parameters: GearParameters, boreRadius = 0): Shape {
-	const outline = involuteGearOutline(parameters)
+export function involuteGearShape(parameters: GearParameters, boreRadius = 0, flankSteps = 12): Shape {
+	const outline = involuteGearOutline(parameters, flankSteps)
 	const shape = new Shape(outline)
 	if (boreRadius > 0) {
 		if (boreRadius >= gearDimensions(parameters).rootRadius)
@@ -114,15 +114,16 @@ export function createInvoluteGearGeometry(
 	parameters: GearParameters,
 	thickness: number,
 	boreRadius = 0,
+	detail = 12,
 ): ExtrudeGeometry {
 	if (!(thickness > 0)) throw new RangeError('Gear thickness must be positive')
 	const helix = ((parameters.helixAngle ?? 0) * Math.PI) / 180
 	const d = gearDimensions(parameters)
-	const geometry = new ExtrudeGeometry(involuteGearShape(parameters, boreRadius), {
+	const geometry = new ExtrudeGeometry(involuteGearShape(parameters, boreRadius, detail), {
 		depth: thickness,
-		steps: helix ? 12 : 1,
+		steps: helix ? Math.max(3, Math.floor(detail)) : 1,
 		bevelEnabled: false,
-		curveSegments: 48,
+		curveSegments: Math.max(16, Math.floor(detail * 4)),
 	})
 	const vertices = geometry.attributes.position
 	for (let i = 0; i < vertices.count; i++) {

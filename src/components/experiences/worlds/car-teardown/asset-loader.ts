@@ -2,7 +2,7 @@ import * as T from 'three'
 import {GLTFLoader, type GLTF} from 'three/addons/loaders/GLTFLoader.js'
 import {DRACOLoader} from 'three/addons/loaders/DRACOLoader.js'
 import {KTX2Loader} from 'three/addons/loaders/KTX2Loader.js'
-import {RGBELoader} from 'three/addons/loaders/RGBELoader.js'
+import {HDRLoader} from 'three/addons/loaders/HDRLoader.js'
 import {carAssetUrl, CAR_ASSET_BYTES, type AssetProgress} from './asset-config'
 
 type Progress = (state: AssetProgress) => void
@@ -69,7 +69,7 @@ export async function loadCarAsset(
 const CAR_RESOURCE_PATH = () => carAssetUrl('')
 export async function loadStudio(progress: Progress) {
 	const data = await bytes('studio.hdr', 'body', progress)
-	const parsed = new RGBELoader().parse(data)
+	const parsed = new HDRLoader().parse(data)
 	const texture = new T.DataTexture(parsed.data, parsed.width, parsed.height, T.RGBAFormat, parsed.type)
 	texture.mapping = T.EquirectangularReflectionMapping
 	texture.colorSpace = T.LinearSRGBColorSpace

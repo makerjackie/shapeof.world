@@ -2,6 +2,7 @@ import { batchRigidMeshes } from './rigid-batch'
 import { inspectionEvents } from './pointer-events'
 import type { RootState, RootStore } from '@react-three/fiber'
 import { guardHiddenGroup } from './visibility'
+import { primeMaterials } from './prime-materials'
 import { describe, it, expect } from 'vitest'
 import * as T from 'three'
 import { radialGeometry } from './repeated-geometry'
@@ -194,4 +195,71 @@ it('batches identical rigid surfaces while preserving part boundaries and glass'
 		;(mesh.material as T.Material).dispose()
 	}
 	material.dispose()
+})
+
+describe('first-use shader preparation', () => {
+	it('submits distinct plane counts, including a hidden bore, without changing the model', () => {
+		const car = new T.Group()
+		const glass = new T.MeshStandardMaterial()
+		glass.clippingPlanes = [new T.Plane()]
+		const shaft = new T.MeshStandardMaterial()
+		shaft.clippingPlanes = [new T.Plane(), new T.Plane()]
+		const flame = new T.ShaderMaterial()
+		const geometry = new T.BoxGeometry()
+		const bore = new T.Group()
+		bore.visible = false
+		const burning = new T.Mesh(geometry, flame)
+		bore.add(burning)
+		car.add(new T.Mesh(geometry, [glass, shaft]), new T.Mesh(geometry, glass), bore)
+		const stage = new T.Scene()
+		const camera = new T.PerspectiveCamera()
+		const prior: T.Plane[] = []
+		const seen = new Map<number, T.Material[]>()
+		const renderer = {
+			autoClear: true,
+			shadowMap: { needsUpdate: true },
+			clippingPlanes: prior,
+			render(empty: T.Scene) {
+				expect(this.autoClear).toBe(false)
+				expect(this.shadowMap.needsUpdate).toBe(false)
+				expect(empty.children).toHaveLength(0)
+			},
+			compile(set: T.Group, view: T.Camera, target: T.Scene) {
+				expect(view).toBe(camera)
+				expect(target).toBe(stage)
+				seen.set(this.clippingPlanes.length, set.children.map((mesh) => (mesh as T.Mesh).material as T.Material))
+			},
+		}
+		primeMaterials(renderer as unknown as T.WebGLRenderer, camera, stage, car)
+		expect(seen.get(1)).toEqual([glass])
+		expect(seen.get(2)).toEqual([shaft])
+		expect(seen.get(0)).toEqual([flame])
+		expect(bore.visible).toBe(false)
+		expect(burning.parent).toBe(bore)
+		expect(car.children.every((child) => child.parent === car)).toBe(true)
+		expect(renderer.clippingPlanes).toBe(prior)
+		expect(renderer.autoClear).toBe(true)
+		expect(renderer.shadowMap.needsUpdate).toBe(true)
+		for (const resource of [geometry, glass, shaft, flame]) resource.dispose()
+	})
+
+	it('restores the caller’s render state if WebGL rejects a program', () => {
+		const mesh = new T.Mesh(new T.BufferGeometry(), new T.MeshBasicMaterial())
+		const planes = [new T.Plane()]
+		const renderer = {
+			autoClear: true,
+			shadowMap: { needsUpdate: true },
+			clippingPlanes: planes,
+			render() {},
+			compile() {
+				throw new Error('test context lost')
+			},
+		}
+		expect(() => primeMaterials(renderer as unknown as T.WebGLRenderer, new T.Camera(), new T.Scene(), mesh)).toThrow('test context lost')
+		expect(renderer.clippingPlanes).toBe(planes)
+		expect(renderer.autoClear).toBe(true)
+		expect(renderer.shadowMap.needsUpdate).toBe(true)
+		mesh.geometry.dispose()
+		mesh.material.dispose()
+	})
 })

@@ -1,3 +1,4 @@
+import {PinionEnd, SplinedEnd, RingFlange, CarrierWeb} from './AxleCouplings'
 import { useEffect, useMemo, useRef, type RefObject, type ReactNode } from 'react'
 import { useFrame } from './animation'
 import * as T from 'three'
@@ -81,37 +82,36 @@ export function AxleTeardown({ stateRef }: { stateRef: RefObject<SteeringState> 
 			))}
 			<TeardownPart id="drive-pinion">
 				<Rotation stateRef={stateRef} axis="x" angle={(s) => s.drivePinionAngle}>
+					<PinionEnd/>
 					<mesh geometry={resources.pinion} userData={{ partId: 'final-drive-pinion' }}>
 						{metal}
 					</mesh>
 				</Rotation>
 			</TeardownPart>
 			<TeardownPart id="drive-ring">
-				<Rotation stateRef={stateRef} angle={(s) => s.carrierAngle}>
+				<Rotation stateRef={stateRef} angle={(s) => -s.carrierAngle}>
+					<RingFlange/>
 					<mesh geometry={resources.ring} userData={{ partId: 'final-drive-ring' }}>
 						{metal}
 					</mesh>
 				</Rotation>
 			</TeardownPart>
 			<TeardownPart id="drive-differential">
-				<Rotation stateRef={stateRef} angle={(s) => s.carrierAngle}>
+				<Rotation stateRef={stateRef} angle={(s) => -s.carrierAngle}>
 					<group userData={{ partId: 'differential' }}>
 						{[-1, 1].map((side) => (
 							<group key={side}>
 								<mesh position-z={(side * G.carrierLength) / 2} geometry={resources.ends}>
 									{metal}
 								</mesh>
-								<mesh position-x={side * (G.carrierRadius - G.carrierWall / 2)}>
-									<boxGeometry args={[G.carrierWall, G.carrierWall * 3, G.carrierLength]} />
-									{metal}
-								</mesh>
+								<CarrierWeb side={side}/>
 							</group>
 						))}
 					</group>
 				</Rotation>
 			</TeardownPart>
 			<TeardownPart id="drive-cross">
-				<Rotation stateRef={stateRef} angle={(s) => s.carrierAngle}>
+				<Rotation stateRef={stateRef} angle={(s) => -s.carrierAngle}>
 					<mesh userData={{ partId: 'differential-cross-pin' }}>
 						<cylinderGeometry
 							args={[G.planetAxleRadius, G.planetAxleRadius, G.carrierRadius * 2, 20]}
@@ -129,7 +129,7 @@ export function AxleTeardown({ stateRef }: { stateRef: RefObject<SteeringState> 
 				>
 					<Rotation
 						stateRef={stateRef}
-						angle={(s) => s.wheelAngles[side < 0 ? 'rearLeft' : 'rearRight']}
+						angle={(s) => -s.wheelAngles[side < 0 ? 'rearLeft' : 'rearRight']}
 					>
 						<mesh
 							rotation-y={side < 0 ? Math.PI : 0}
@@ -143,9 +143,9 @@ export function AxleTeardown({ stateRef }: { stateRef: RefObject<SteeringState> 
 			))}
 			{[-1, 1].map((side, i) => (
 				<TeardownPart key={side} id="drive-planets" offset={[0, side, 0]} representative={side > 0}>
-					<Rotation stateRef={stateRef} angle={(s) => s.carrierAngle}>
+					<Rotation stateRef={stateRef} angle={(s) => -s.carrierAngle}>
 						<group rotation-x={(-side * Math.PI) / 2}>
-							<Rotation stateRef={stateRef} angle={(s) => -s.planetSpinAngle}>
+							<Rotation stateRef={stateRef} angle={(s) => s.planetSpinAngle}>
 								<mesh
 									geometry={resources.planet}
 									userData={{ partId: `drivetrain-planet-${i + 1}` }}
@@ -171,8 +171,9 @@ export function AxleTeardown({ stateRef }: { stateRef: RefObject<SteeringState> 
 				>
 					<Rotation
 						stateRef={stateRef}
-						angle={(s) => s.wheelAngles[side < 0 ? 'rearLeft' : 'rearRight']}
+						angle={(s) => -s.wheelAngles[side < 0 ? 'rearLeft' : 'rearRight']}
 					>
+						<SplinedEnd side={side}/>
 						<mesh
 							position-z={(side * (A.drivetrain.detailHalfSpan * 2 + G.carrierLength)) / 4}
 							rotation-x={Math.PI / 2}

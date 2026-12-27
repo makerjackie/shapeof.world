@@ -65,7 +65,9 @@ export function caliperGeometry(front: boolean) {
 		const casting = floatingCaliperBody(front)
 		return {
 			casting,
-			edges: new T.EdgesGeometry(casting, 40),
+			edges: new T.EdgesGeometry(casting, 52),
+			pistonBack: new T.CylinderGeometry(spec.pistonDiameter/2-B.pistonWall*.6,
+				spec.pistonDiameter/2-B.pistonWall*.6,B.pistonWall,56).rotateX(Math.PI/2),
 			boot: mergeOwned(
 				Array.from({ length: 5 }, (_, j) =>
 					new T.TorusGeometry(B.guidePinRadius * 1.6, B.guidePinRadius * 0.42, 8, 24).translate(

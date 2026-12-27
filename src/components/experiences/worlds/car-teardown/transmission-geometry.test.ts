@@ -3,6 +3,7 @@ import {Vector2} from 'three'
 import {gearDimensions, involuteGearOutline} from './gear-geometry'
 import {
 	createGearboxGear,
+	dogIndex,
 	GEARBOX_CENTRE_DISTANCE,
 	GEARBOX_GEARS,
 	GEARBOX_MESH_PAIRS,
@@ -158,6 +159,27 @@ describe('rendered helical gearbox meshes', () => {
 			expect(GEARBOX_GEARS.find((n) => n.id === `gearbox-free-${gear}`)!.teeth).toBe(
 				S.transmission.gears[gear].driven,
 			)
+		}
+	})
+})
+
+describe('synchronizer splines', () => {
+	it('retains hub overlap, clears the dog ring and engages the dogs at full stroke', () => {
+		expect((G.synchronizerHubWidth+G.sleeveWidth)/2-G.sleeveTravel).toBeCloseTo(.0065,7)
+		expect(G.sleeveSplineRoot).toBeGreaterThan(G.dogRadius)
+		expect(G.sleeveSplineRoot).toBeLessThan(G.dogRadius+.3*G.sleeveGroove)
+		expect(G.splineTip).toBeLessThan(G.sleeveBore)
+		expect(G.splineTip).toBeGreaterThan(G.sleeveSplineRoot)
+		const pitch = 2*Math.PI/G.dogTeeth
+		expect(.5*pitch*G.sleeveSplineRoot).toBeGreaterThan((G.splineWidth+.7*G.sleeveGroove)/2)
+	})
+	it('registers tooth with slot for both shift directions before axial overlap', () => {
+		for (let i=-30;i<30;i++) {
+			const a=i*.47,b=i*1.24,phase=-i*3.14
+			const aligned = a+phase+dogIndex(phase,a,b,.48)
+			const teeth = (aligned-b)*G.dogTeeth/(2*Math.PI)
+			expect(teeth).toBeCloseTo(Math.round(teeth),8)
+			expect(dogIndex(phase,a,b,0)).toBeCloseTo(-phase,10)
 		}
 	})
 })

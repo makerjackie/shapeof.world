@@ -103,16 +103,16 @@ describe('part inspection', () => {
 
 	it('reproduces the poster crop so the poster dissolves into the live first frame', () => {
 		// The capture viewport itself needs no correction.
-		expect(posterFraming(1600, 1000, false)).toEqual({cx: 740, cy: 520, scale: 1})
-		expect(posterFraming(390, 844, true)).toEqual({cx: 195, cy: 462, scale: 1})
-		// Same aspect: the cover crop only scales the offsets.
+		expect(posterFraming(1600, 1000, false)).toEqual({cx: 800, cy: 500, scale: 1})
+		expect(posterFraming(390, 844, true)).toEqual({cx: 195, cy: 422, scale: 1})
+		// A centred cover stays centred across viewports.
 		const laptop = posterFraming(1440, 900, false)
 		expect(laptop.scale).toBe(1)
-		expect(laptop.cx).toBeCloseTo(720 - 60 * 0.9, 6)
+		expect(laptop.cx).toBeCloseTo(720, 6)
 		// Wider than the poster: cover scales by width, so the subject grows by aspect / 1.6.
 		const wide = posterFraming(1920, 1080, false)
 		expect(wide.scale).toBeCloseTo(1920 / 1080 / (POSTER_FRAME.desktop.width / POSTER_FRAME.desktop.height), 6)
-		expect(wide.cy).toBeCloseTo(540 + 20 * 1.2, 6)
+		expect(wide.cy).toBeCloseTo(540, 6)
 		// Taller than the poster: cover scales by height, like the vertical field of view.
 		expect(posterFraming(1280, 1024, false).scale).toBe(1)
 	})

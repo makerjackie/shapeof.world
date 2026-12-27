@@ -9,7 +9,7 @@ const part = (
 	ids: string[],
 	materialZh = '钢与铝',
 	materialEn = 'Steel and aluminum',
-	value = '1',
+	value: string | ReturnType<typeof b> = '1',
 ): TeardownDefinition => ({
 	id,
 	name: b(zh, en),
@@ -48,7 +48,7 @@ export const DETAIL_PARTS: Partial<Record<SystemId, TeardownDefinition[]>> = {
 			Array.from({ length: 8 }, (_, i) => `caliper-boot-${i + 1}`),
 			'橡胶',
 			'Rubber',
-			'2 / corner',
+			b('每轮 2 件','2 per corner'),
 		),
 	],
 	drivetrain: [
@@ -71,7 +71,7 @@ export const DETAIL_PARTS: Partial<Record<SystemId, TeardownDefinition[]>> = {
 			['final-drive-pinion'],
 			'渗碳钢',
 			'Case-hardened steel',
-			'11 teeth',
+			b('11 齿','11 teeth'),
 		),
 		part(
 			'drive-ring',
@@ -82,7 +82,7 @@ export const DETAIL_PARTS: Partial<Record<SystemId, TeardownDefinition[]>> = {
 			['final-drive-ring'],
 			'渗碳钢',
 			'Case-hardened steel',
-			'41 teeth',
+			b('41 齿','41 teeth'),
 		),
 		part(
 			'drive-side-gears',
@@ -93,7 +93,7 @@ export const DETAIL_PARTS: Partial<Record<SystemId, TeardownDefinition[]>> = {
 			['drivetrain-side-1', 'drivetrain-side-2'],
 			'渗碳钢',
 			'Case-hardened steel',
-			'2 × 16 teeth',
+			b('2 × 16 齿','2 × 16 teeth'),
 		),
 		part(
 			'drive-planets',
@@ -104,7 +104,7 @@ export const DETAIL_PARTS: Partial<Record<SystemId, TeardownDefinition[]>> = {
 			['drivetrain-planet-1', 'drivetrain-planet-2'],
 			'渗碳钢',
 			'Case-hardened steel',
-			'2 × 10 teeth',
+			b('2 × 10 齿','2 × 10 teeth'),
 		),
 		part(
 			'drive-cross',

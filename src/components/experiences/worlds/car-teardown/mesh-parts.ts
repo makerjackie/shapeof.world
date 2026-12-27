@@ -1,8 +1,9 @@
-import {useEffect, useMemo, useRef, type RefObject} from 'react'
-import {useThree, type ThreeEvent} from '@react-three/fiber'
+import { partHit, type PartHit } from './part-hit'
+import { useEffect, useMemo, useRef, type RefObject } from 'react'
+import { useThree, type ThreeEvent } from '@react-three/fiber'
 import * as T from 'three'
-import {useFrame} from './animation'
-import type {PartAnchors} from './EnginePartsUI'
+import { useFrame } from './animation'
+import type { PartAnchors } from './EnginePartsUI'
 
 /** Part inspection for imported assets (CAD engine, CarConcept body and wheels). Their meshes cannot be
  * wrapped one by one in TeardownPart, so each mesh (or an ancestor) carries `userData.teardownId` and one
@@ -14,8 +15,8 @@ export type PartInspection = {
 	hovered: string | null
 	selected: string | null
 	anchorsRef?: RefObject<PartAnchors>
-	onHover?: (id: string | null) => void
-	onSelect?: (id: string) => void
+	onHover?: (id: string | null, hit?: PartHit) => void
+	onSelect?: (id: string, hit?: PartHit) => void
 }
 export function teardownIdOf(object: T.Object3D | null, root: T.Object3D | null): string | null {
 	for (let o = object; o; o = o.parent) {
@@ -49,8 +50,8 @@ export function highlightMaterial(original: T.Material) {
 /** A unit is the tagged node (a CAD part, a CarConcept node, a procedural group). Paired and repeated
  * parts (two doors, sixteen valves) are separate units; the label goes to the nearest large one, not to
  * the empty space between them. */
-type Unit = {meshes: T.Mesh[]; corners: T.Vector3[][]}
-type Entry = {meshes: T.Mesh[]; units: Unit[]}
+type Unit = { meshes: T.Mesh[]; corners: T.Vector3[][] }
+type Entry = { meshes: T.Mesh[]; units: Unit[] }
 function taggedNode(object: T.Object3D, root: T.Object3D) {
 	for (let o: T.Object3D | null = object; o; o = o.parent) {
 		if (typeof o.userData.teardownId === 'string') return o
@@ -58,7 +59,7 @@ function taggedNode(object: T.Object3D, root: T.Object3D) {
 	}
 	return object
 }
-function indexParts(root: T.Object3D | null) {
+export function indexParts(root: T.Object3D | null) {
 	const groups = new Map<string, Entry>()
 	const units = new Map<T.Object3D, Unit>()
 	root?.traverse((o) => {
@@ -70,11 +71,11 @@ function indexParts(root: T.Object3D | null) {
 		const corners = [0, 1, 2, 3, 4, 5, 6, 7].map(
 			(i) => new T.Vector3(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z),
 		)
-		const entry = groups.get(id) ?? {meshes: [], units: []}
+		const entry = groups.get(id) ?? { meshes: [], units: [] }
 		const node = taggedNode(o, root)
 		let unit = units.get(node)
 		if (!unit) {
-			unit = {meshes: [], corners: []}
+			unit = { meshes: [], corners: [] }
 			units.set(node, unit)
 			entry.units.push(unit)
 		}
@@ -90,13 +91,17 @@ const corner = new T.Vector3(),
 	high = new T.Vector3()
 /** World-space centre and size of a unit's visible meshes. Corners cut away by a section plane are moved
  * onto the plane, so a clipped casting is labelled where it is still drawn. */
-function measureUnit(unit: Unit, root: T.Object3D, center: T.Vector3) {
+export function measureUnit(unit: Unit, root: T.Object3D, center: T.Vector3, selected: boolean) {
 	let n = 0
 	low.set(Infinity, Infinity, Infinity)
 	high.set(-Infinity, -Infinity, -Infinity)
 	center.set(0, 0, 0)
 	unit.meshes.forEach((mesh, i) => {
 		if (!shownBelow(mesh, root)) return
+		// Projection runs at +0.4, before the renderer refreshes world matrices
+		// at +1. On direct links the first measurement becomes the fixed lens
+		// target. Update only the selected meshes and their ancestor chains.
+		if (selected) mesh.updateWorldMatrix(true, false)
 		const material = (Array.isArray(mesh.material) ? mesh.material[0] : mesh.material) as T.Material | undefined
 		const planes = material?.clippingPlanes ?? null
 		for (const local of unit.corners[i]) {
@@ -119,12 +124,18 @@ function measureUnit(unit: Unit, root: T.Object3D, center: T.Vector3) {
 /** `revision` must change whenever the meshes below `root` change. The index is rebuilt after commit,
  * so conditional children of the new view are included. */
 export function useMeshPartInspection(root: T.Object3D | null, inspection: PartInspection, revision = '') {
-	const {camera, size} = useThree()
+	const { camera, size } = useThree()
 	const indexRef = useRef(new Map<string, Entry>())
+	const { active, hovered, selected, anchorsRef } = inspection
 	useEffect(() => {
-		indexRef.current = indexParts(root)
-	}, [root, revision])
-	const {active, hovered, selected, anchorsRef} = inspection
+		// The guided camera does not use the hundreds of pick bounds.
+		if (!active) return
+		const entries = (indexRef.current = indexParts(root))
+		return () => {
+			if (anchorsRef) for (const id of entries.keys()) if (anchorsRef.current[id]) anchorsRef.current[id].visible = false
+			entries.clear()
+		}
+	}, [active, root, revision, anchorsRef])
 	useEffect(() => {
 		if (!active || (!hovered && !selected)) return
 		const index = indexRef.current
@@ -143,26 +154,26 @@ export function useMeshPartInspection(root: T.Object3D | null, inspection: PartI
 		}
 		return () => restores.forEach((restore) => restore())
 	}, [root, revision, active, hovered, selected])
-	useEffect(() => {
-		if (active || !anchorsRef) return
-		for (const id of indexRef.current.keys()) if (anchorsRef.current[id]) anchorsRef.current[id].visible = false
-	}, [active, revision, anchorsRef])
 	const next = useRef(0)
 	const point = useMemo(() => new T.Vector3(), []),
 		sum = useMemo(() => new T.Vector3(), [])
 	const sizes = useRef<number[]>([]),
 		centers = useRef<T.Vector3[]>([])
-	useFrame(({clock}) => {
-		if (!root || !active || !anchorsRef || clock.elapsedTime < next.current) return
-		next.current = clock.elapsedTime + 1 / 30
+	useFrame(({ clock }) => {
+		if (!root || !active || !anchorsRef) return
+		const sampleAll = clock.elapsedTime >= next.current
+		if (!sampleAll && !selected) return
+		if (sampleAll) next.current = clock.elapsedTime + 1 / 30
+		if (selected) camera.updateMatrixWorld()
 		for (const [id, entry] of indexRef.current) {
+			if (!sampleAll && selected !== id) continue
 			let largest = 0
 			entry.units.forEach((unit, i) => {
 				centers.current[i] ??= new T.Vector3()
-				sizes.current[i] = measureUnit(unit, root, centers.current[i])
+				sizes.current[i] = measureUnit(unit, root, centers.current[i], selected === id)
 				largest = Math.max(largest, sizes.current[i])
 			})
-			const anchor = (anchorsRef.current[id] ??= {x: 0, y: 0, visible: false})
+			const anchor = (anchorsRef.current[id] ??= { x: 0, y: 0, visible: false })
 			if (!largest) {
 				anchor.visible = false
 				continue
@@ -177,6 +188,9 @@ export function useMeshPartInspection(root: T.Object3D | null, inspection: PartI
 				}
 			})
 			point.copy(sum)
+			anchor.world ??= new T.Vector3()
+			anchor.world.copy(point)
+			anchor.span = largest
 			sum.project(camera)
 			anchor.x = ((sum.x + 1) / 2) * size.width
 			anchor.y = ((1 - sum.y) / 2) * size.height
@@ -189,14 +203,14 @@ export function useMeshPartInspection(root: T.Object3D | null, inspection: PartI
 			const id = teardownIdOf(event.object, root)
 			if (!id) return
 			event.stopPropagation()
-			if (id !== hovered) inspection.onHover?.(id)
+			if (!selected && id !== hovered) inspection.onHover?.(id, partHit(event.object, event.point))
 		},
 		onPointerOut: () => inspection.onHover?.(null),
 		onClick: (event: ThreeEvent<MouseEvent>) => {
 			const id = teardownIdOf(event.object, root)
 			if (!id || event.delta > 5) return
 			event.stopPropagation()
-			inspection.onSelect?.(id)
+			inspection.onSelect?.(id, partHit(event.object, event.point))
 		},
 	}
 }

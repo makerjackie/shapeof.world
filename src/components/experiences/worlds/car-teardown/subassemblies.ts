@@ -237,7 +237,11 @@ export const ASSEMBLIES: readonly Assembly[] = [
 		offsets: {},
 	},
 ]
+// The car-wide views give access to pieces spanning adjacent assemblies.
+export const hasOverview = (system: SystemId | null) =>
+	system === 'chassis' || system === 'steering' || system === 'electrical'
 export const assemblyFor = (system: SystemId | null, id?: string) =>
+	id === 'all' && hasOverview(system) ? undefined :
 	ASSEMBLIES.find((a) => a.system === system && a.id === id) ??
 	ASSEMBLIES.find((a) => a.system === system)
 export function assemblyParts(a: Assembly): TeardownDefinition[] {
@@ -253,11 +257,16 @@ export function assemblyParts(a: Assembly): TeardownDefinition[] {
 		return {
 			...p,
 			name:
-				a.system === 'chassis' && id === 'susp-knuckles' ? b('转向节', 'Steering knuckle') : p.name,
+				id === 'susp-knuckles' ?
+					a.id === 'susp-rear' ? b('后轮轴承座','Rear wheel carrier') : b('转向节','Steering knuckle')
+					: p.name,
 			count: oneCorner ? (counts?.[id] ?? 1) : p.count,
 			offset: (a.offsets[id] ?? [0, 0, 0]).map((n) => n * a.size) as [number, number, number],
 			data:
-				a.id === 'rear-axle' && (id === 'drive-halfshafts' || id === 'drive-axle')
+				id === 'susp-links' ? [{label:b('本侧连杆','Links on this side'),value:'5'}]
+				: id === 'susp-knuckles' ? [{label:b('位置','Position'),value:a.id === 'susp-rear' ?
+					b('右后轮','Right rear') : b('右前轮','Right front')}]
+				: a.id === 'rear-axle' && (id === 'drive-halfshafts' || id === 'drive-axle')
 					? [
 							...p.data,
 							{ label: b('画面', 'View'), value: b('远端截短示意', 'Outer ends shortened') },
@@ -267,4 +276,13 @@ export function assemblyParts(a: Assembly): TeardownDefinition[] {
 						: p.data,
 		}
 	})
+}
+
+/** Detail-only joints have individual controls on the corner bench. The
+ * complete suspension shows the four installed carriers and both frames. */
+export function benchParts(system:SystemId | null, assembly?:Assembly): readonly TeardownDefinition[] {
+	if (!system) return []
+	if (assembly) return assemblyParts(assembly)
+	const list = TEARDOWN_PARTS[system]
+	return system === 'chassis' ? list.filter(p => !['susp-top','susp-ball','susp-drop-link'].includes(p.id)) : list
 }

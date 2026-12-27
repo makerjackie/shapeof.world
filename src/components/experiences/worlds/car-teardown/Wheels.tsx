@@ -4,6 +4,7 @@ import {useEffect, useMemo, useRef, type RefObject} from 'react'
 import {useFrame} from './animation'
 import * as THREE from 'three'
 import {TeardownPart} from './TeardownPart'
+import {wheelRepresentative} from './part-hit'
 import {VEHICLE_SPEC as V, WHEEL_GEOMETRY as W} from './vehicle-spec'
 
 /** A moulded tyre section with rounded shoulders. Tread is a procedural bump
@@ -16,7 +17,7 @@ function createTyre() {
 	return geometry
 }
 
-function createRubber() {
+export function createRubber() {
 	const material = new THREE.MeshStandardMaterial(V.materials.rubber)
 	material.onBeforeCompile = (shader) => {
 		shader.vertexShader = 'varying vec3 vTyrePoint;\n' + shader.vertexShader
@@ -101,7 +102,7 @@ function ProceduralWheel({
 	const pose = useRef<THREE.Group>(null)
 	useFrame(() => {
 		const rotation = spinRef ?? (axle === 'rear' ? rearSpinRef : undefined)
-		if (spin.current && rotation) spin.current.rotation.z = side * rotation.current
+		if (spin.current && rotation) spin.current.rotation.z = -side * rotation.current
 		if (pose.current && poseRef) {
 			pose.current.position.y = V.wheels.radius + poseRef.current.heave
 			pose.current.rotation.y = (side < 0 ? Math.PI : 0) + poseRef.current.steer
@@ -145,10 +146,10 @@ function ProceduralWheel({
 			rotation={[0, side < 0 ? Math.PI : 0, 0]}
 		>
 			<group ref={spin}>
-				<TeardownPart id="susp-tyres" representative={axle === 'front' && side > 0} anchor={[0, 0, 0]}>
+				<TeardownPart id="susp-tyres" representative={wheelRepresentative(axle, side)} anchor={[0, 0, 0]}>
 					<mesh geometry={objects.tyre} material={objects.rubber} castShadow receiveShadow userData={{partId: `tyre-${corner}`}} />
 				</TeardownPart>
-				<TeardownPart id="susp-rims" representative={axle === 'front' && side > 0} anchor={[0, 0, 0]}>
+				<TeardownPart id="susp-rims" representative={wheelRepresentative(axle, side)} anchor={[0, 0, 0]}>
 					<group userData={{partId: `rim-${corner}`}}>
 						<mesh rotation={[Math.PI / 2, 0, 0]} castShadow>
 							<cylinderGeometry

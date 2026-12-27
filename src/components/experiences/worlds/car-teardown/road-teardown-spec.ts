@@ -37,7 +37,7 @@ export const ROAD_TEARDOWN_SPEC = {
 		motorPosition: [1.3, 0.36, 0.15],
 		differentialStubLength: 0.19,
 		differentialPropStub: 0.22,
-		outlineOpacity: 0.1,
+		outlineOpacity: 0.47,
 		angleArcRadius: 0.4,
 		angleArcSegments: 32,
 	},

@@ -17,10 +17,6 @@ node .local/car-prep/prepare-assets.mjs
 
 `prepare-assets.mjs` reads the compressed Khronos source, strips logos and placeholders, preserves native uniform scale, aligns wheel axes, moves the central controls rearward, and reconstructs rigid engine bind groups with semantic `kind`, cylinder and pivot metadata. The source engine's 45-degree pose is undone before runtime kinematics. Draco never merges different moving parts. KTX2 images stay embedded.
 
-The default public asset directory is intentionally unpopulated at this checkpoint. For local development:
+The project uses an existing v2 asset set. For local use, place a verified copy of the seven files under the ignored directory `public/assets/car-teardown/v2/`. From there, check `shasum -a 256 -c ../../../../src/components/experiences/worlds/car-teardown/assets.sha256`. The source models, temporary meshes and encoder are preparation inputs only. Keep the license notices and the full attribution chain in [SOURCES.md](../SOURCES.md).
 
-```sh
-VITE_CAR_ASSET_BASE=/@fs/ABSOLUTE/WORKTREE/.local/car-assets/v2 pnpm dev --port 3221
-```
-
-For a release, upload `car.glb`, `engine.glb`, `studio.hdr`, Draco/Basis decoder JS/WASM and their Apache-2.0 notices into one versioned asset directory; v2 lives in R2 bucket `shapeof-world-assets` under `car-teardown/v2/`, served at `/assets/car-teardown/v2/` by the site Worker; a new version goes in a new `v<n>/` prefix, added to `PREFIXES` in `src/worker/world-assets.ts`. Keep Khronos/DGG/Unity Fan attribution from `SOURCES.md`. Do not upload raw STEP, `engine-beveled.glb`, the encoder or reference screenshots. Publication requires its own approval.
+See [the world README](../README.md) for the browser test and poster commands.

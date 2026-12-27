@@ -167,7 +167,10 @@ export function advanceTransmission(
 	const omega = ((rpm / slowdown) * Math.PI) / 30
 	// At most one queued request can follow the currently active shift.
 	for (let iteration = 0; iteration < 3; iteration++) {
-		if (state.shiftElapsed >= G.shiftDuration && state.gear !== requestedGear) {
+		// A manual gear change on a paused rig has already seated the sleeve.
+		// An outgoing render can still supply the old selector for a frame.
+		// Leave both the mechanism and any half-finished shift still on pause.
+		if (!paused && state.shiftElapsed >= G.shiftDuration && state.gear !== requestedGear) {
 			state.fromGear = state.gear
 			state.targetGear = requestedGear
 			state.shiftElapsed = 0

@@ -1,45 +1,19 @@
 import {caliperGeometry, rotorGeometry} from './brake-render-geometry'
+import {useOwnedGroup, useOwnedResource} from './resource-lifetime'
 import {useEffect, useMemo, useRef, type RefObject} from 'react'
 import {useFrame} from './animation'
-import {Html, RoundedBox} from '@react-three/drei'
+import {RoundedBox} from '@react-three/drei'
 import * as T from 'three'
-import {useExperienceI18n} from '~/i18n/experience'
+import {BrakeSection, PadForces} from './BrakeSection'
 import {BRAKE_GEOMETRY as B, VEHICLE_SPEC as S, ROAD_TEARDOWN_SPEC as R} from './vehicle-spec'
 import {caliperTravel, type BrakeState} from './brake-model'
 import {TeardownPart, useTeardownProgress} from './TeardownPart'
-import {brakeRing, caliperXrayMaterial} from './brake-geometry'
+import {brakeRing, caliperXrayMaterial, caliperLayout} from './brake-geometry'
 
 type Point = [number, number, number]
 type StateRef = RefObject<BrakeState>
 const AXIS_X: Point = [0, 0, -Math.PI / 2]
 const AXIS_Z: Point = [Math.PI / 2, 0, 0]
-
-function CaliperLabel({position, label, dx, dy}: {position: Point; label: string; dx: number; dy: number}) {
-	const left = dx < 0
-	return (
-		<Html position={position} zIndexRange={[3, 0]} style={{pointerEvents: 'none'}}>
-			<svg width="1" height="1" style={{overflow: 'visible', position: 'absolute'}} aria-hidden="true">
-				<path d={`M0 0 L${dx * 0.65} ${dy} H${dx}`} fill="none" stroke="#a5b9c6" strokeWidth=".7" opacity=".8" />
-				<circle r="1.6" fill="#e4af70" />
-			</svg>
-			<span
-				style={{
-					position: 'absolute',
-					left: dx + (left ? -5 : 5),
-					top: dy - 7,
-					transform: left ? 'translateX(-100%)' : undefined,
-					color: '#36535f',
-					fontSize: 11,
-					whiteSpace: 'nowrap',
-					textShadow: '0 1px 4px #f4f7f4',
-					letterSpacing: '.04em',
-				}}
-			>
-				{label}
-			</span>
-		</Html>
-	)
-}
 
 function Cylinder({
 	position,
@@ -81,10 +55,10 @@ function Rotor({front, stateRef, index}: {front: boolean; stateRef: StateRef; in
 		})
 		return {...rotorGeometry(front), disc}
 	}, [front])
-	useEffect(() => () => Object.values(resources).forEach((resource) => resource.dispose()), [resources])
-	// Positive world-Z rotation rolls a wheel toward the vehicle's +X nose.
+	useOwnedGroup(resources)
+	// Negative world-Z rotation rolls a wheel toward the vehicle's +X nose.
 	useFrame(() => {
-		if (rotating.current) rotating.current.rotation.z = stateRef.current.wheelAngle
+		if (rotating.current) rotating.current.rotation.z = -stateRef.current.wheelAngle
 	})
 	const radius = spec.diameter / 2
 	return (
@@ -124,7 +98,7 @@ function Rotor({front, stateRef, index}: {front: boolean; stateRef: StateRef; in
 }
 
 export function FloatingCaliper({front, stateRef, closeup, index}: {front: boolean; stateRef: StateRef; closeup: boolean; index: number}) {
-	const tx = useExperienceI18n()
+	const {guideX, guideZ, mountZ, bootZ} = caliperLayout(front)
 	const amount = useTeardownProgress()
 	const body = useRef<T.Group>(null),
 		piston = useRef<T.Mesh>(null),
@@ -134,7 +108,7 @@ export function FloatingCaliper({front, stateRef, closeup, index}: {front: boole
 	const innerZ = -spec.thickness / 2 - gap - B.padThickness / 2
 	const pistonZ = innerZ - B.padThickness / 2 - B.pistonLength / 2
 	const resources = useMemo(() => ({...caliperGeometry(front), xray: caliperXrayMaterial()}), [front])
-	useEffect(() => () => Object.values(resources).forEach((resource) => resource.dispose()), [resources])
+	useOwnedGroup(resources)
 	useFrame(() => {
 		const travel = caliperTravel(stateRef.current)
 		if (body.current) body.current.position.z = travel.body
@@ -149,11 +123,11 @@ export function FloatingCaliper({front, stateRef, closeup, index}: {front: boole
 					<TeardownPart
 						id="brake-guide-pins"
 						representative={index % 2 === 0}
-						anchor={[-B.caliperRadialPosition, side * B.guidePinOffsetY, 0]}
+						anchor={[guideX, side * B.guidePinOffsetY, guideZ]}
 					>
 						<Cylinder
 							id={`brake-guide-pin-${(index - 1) * 2 + (side > 0 ? 2 : 1)}`}
-							position={[-B.caliperRadialPosition, side * B.guidePinOffsetY, 0]}
+							position={[guideX, side * B.guidePinOffsetY, guideZ]}
 							radius={B.guidePinRadius}
 							length={B.guidePinLength}
 						/>
@@ -161,10 +135,10 @@ export function FloatingCaliper({front, stateRef, closeup, index}: {front: boole
 					<TeardownPart
 						id="brake-boots"
 						representative={index % 2 === 0 && side > 0}
-						anchor={[-B.caliperRadialPosition, side * B.guidePinOffsetY, -B.guidePinLength / 4]}
+						anchor={[guideX, side * B.guidePinOffsetY, bootZ]}
 					>
 						<group
-							position={[-B.caliperRadialPosition, side * B.guidePinOffsetY, -B.guidePinLength / 4]}
+							position={[guideX, side * B.guidePinOffsetY, bootZ]}
 							userData={{partId: `caliper-boot-${(index - 1) * 2 + (side > 0 ? 2 : 1)}`}}
 						>
 							<mesh geometry={resources.boot}>
@@ -175,10 +149,10 @@ export function FloatingCaliper({front, stateRef, closeup, index}: {front: boole
 					<TeardownPart
 						id="brake-carriers"
 						representative={index % 2 === 0}
-						anchor={[-B.caliperRadialPosition, side * B.guidePinOffsetY, -B.guidePinLength / 2]}
+						anchor={[guideX + B.caliperWidth/2 - B.bracketThickness/2, side * B.guidePinOffsetY, mountZ]}
 					>
 						<mesh
-							position={[-B.caliperRadialPosition, side * B.guidePinOffsetY, -B.guidePinLength / 2]}
+							position={[guideX + B.caliperWidth/2 - B.bracketThickness/2, side * B.guidePinOffsetY, mountZ]}
 							castShadow
 							userData={{partId: `caliper-bracket-${index}`}}
 						>
@@ -188,9 +162,9 @@ export function FloatingCaliper({front, stateRef, closeup, index}: {front: boole
 					</TeardownPart>
 				</group>
 			))}
-			<TeardownPart id="brake-carriers" representative={index % 2 === 0} anchor={[-B.caliperRadialPosition, 0, -B.guidePinLength / 2]}>
+			<TeardownPart id="brake-carriers" representative={index % 2 === 0} anchor={[guideX + B.caliperWidth - B.bracketThickness, 0, mountZ]}>
 				<mesh
-					position={[-B.caliperRadialPosition + B.caliperWidth / 2 - B.bracketThickness / 2, 0, -B.guidePinLength / 2]}
+					position={[guideX + B.caliperWidth - B.bracketThickness, 0, mountZ]}
 					castShadow
 					userData={{partId: `caliper-bracket-${index}`}}
 				>
@@ -206,10 +180,10 @@ export function FloatingCaliper({front, stateRef, closeup, index}: {front: boole
 			>
 				<group ref={innerPad} position={[0, 0, innerZ]} userData={{partId: `brake-inner-pad-${index}`}}>
 					<mesh geometry={resources.pad} scale-z={0.7} position-z={1 * B.padThickness * 0.15} castShadow>
-						<meshStandardMaterial color={B.padColor} roughness={0.94} />
+						<meshStandardMaterial color="#5e4634" roughness={0.94} />
 					</mesh>
 					<mesh geometry={resources.pad} scale-z={0.3} position-z={-1 * B.padThickness * 0.35} castShadow>
-						<meshStandardMaterial color="#46515a" metalness={0.8} roughness={0.45} />
+						<meshStandardMaterial color="#6e95b3" metalness={0.61} roughness={0.45} />
 					</mesh>
 				</group>
 			</TeardownPart>
@@ -221,11 +195,12 @@ export function FloatingCaliper({front, stateRef, closeup, index}: {front: boole
 						castShadow={!closeup}
 						userData={{partId: `caliper-${index}`}}
 					>
-						{(!closeup || amount >= 0.05) && <meshStandardMaterial {...S.materials.caliper} />}
+						{(!closeup || amount >= 0.05) && <meshStandardMaterial {...S.materials.caliper} color="#ad4121" roughness={.38} /> }
 					</mesh>
+					{closeup && <BrakeSection geometry={resources.casting} front={front} stateRef={stateRef}/>}
 					{closeup && (
 						<lineSegments geometry={resources.edges}>
-							<lineBasicMaterial color={B.caliperXrayColor} transparent opacity={0.48} depthWrite={false} />
+							<lineBasicMaterial color="#c4d8e7" transparent opacity={0.35} depthWrite={false} />
 						</lineSegments>
 					)}
 				</TeardownPart>
@@ -237,7 +212,10 @@ export function FloatingCaliper({front, stateRef, closeup, index}: {front: boole
 						castShadow
 						userData={{partId: `caliper-piston-${index}`}}
 					>
-						<meshStandardMaterial {...S.materials.steel} />
+						<meshStandardMaterial {...S.materials.steel} color="#dbaf77" roughness={.26}/>
+						<mesh geometry={resources.pistonBack} position-z={(-B.pistonLength+B.pistonWall)/2}>
+							<meshStandardMaterial {...S.materials.steel} color="#ac8153"/>
+						</mesh>
 					</mesh>
 				</TeardownPart>
 				<TeardownPart id="brake-seals" representative={index % 2 === 0} anchor={[-B.caliperRadialPosition, 0, pistonZ]}>
@@ -249,31 +227,15 @@ export function FloatingCaliper({front, stateRef, closeup, index}: {front: boole
 				<TeardownPart id="brake-pads" offset={R.brakes.outerPad} representative={false} anchor={[-B.caliperRadialPosition, 0, -innerZ]}>
 					<group position={[0, 0, -innerZ]} userData={{partId: `brake-outer-pad-${index}`}}>
 						<mesh geometry={resources.pad} scale-z={0.7} position-z={-1 * B.padThickness * 0.15} castShadow>
-							<meshStandardMaterial color={B.padColor} roughness={0.94} />
+							<meshStandardMaterial color="#5e4634" roughness={0.94} />
 						</mesh>
 						<mesh geometry={resources.pad} scale-z={0.3} position-z={1 * B.padThickness * 0.35} castShadow>
-							<meshStandardMaterial color="#46515a" metalness={0.8} roughness={0.45} />
+							<meshStandardMaterial color="#6e95b3" metalness={0.61} roughness={0.45} />
 						</mesh>
 					</group>
 				</TeardownPart>
 			</group>
-			{closeup && amount < 0.05 && (
-				<>
-					<CaliperLabel position={[-B.caliperRadialPosition, 0, pistonZ - B.pistonLength / 2]} label={tx('活塞 · 内片')} dx={-42} dy={10} />
-					<CaliperLabel
-						position={[-B.caliperRadialPosition, B.guidePinOffsetY, -B.guidePinLength / 2]}
-						label={tx('导向销')}
-						dx={30}
-						dy={-38}
-					/>
-					<CaliperLabel
-						position={[-B.caliperRadialPosition, -B.guidePinOffsetY * 0.45, -innerZ]}
-						label={tx('外侧刹车片')}
-						dx={38}
-						dy={48}
-					/>
-				</>
-			)}
+			{closeup && <PadForces front={front} stateRef={stateRef}/>}
 		</group>
 	)
 }
@@ -540,7 +502,7 @@ export function BrakeCorner({
 	compact?: boolean
 }) {
 	const hub = useMemo(() => brakeRing(B.rotorBoreRadius, B.rotorHatRadius * 0.8, B.rotorHatDepth), [])
-	useEffect(() => () => hub.dispose(), [hub])
+	useOwnedResource(hub)
 	return (
 		<>
 			<TeardownPart id="brake-discs" representative={index % 2 === 0} anchor={[0, 0, 0]}>

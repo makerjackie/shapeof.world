@@ -6,6 +6,8 @@ import {
 } from './vehicle-spec'
 const D = A.drivetrain,
 	y = S.transmission.axisY
+const tubeLength = (Math.hypot(S.transmission.outputX-S.transmission.driveshaftEndX,
+	y-S.wheels.radius)-G.jointLength).toFixed(2)
 const def = (
 	id: string,
 	zh: string,
@@ -16,7 +18,7 @@ const def = (
 	offset: readonly [number, number, number],
 	anchor: [number, number, number],
 	partIds: string[],
-	value: string,
+	value: string | ReturnType<typeof b>,
 	material = b('合金钢', 'Alloy steel'),
 ): TeardownDefinition => ({
 	id,
@@ -38,9 +40,9 @@ export const DRIVETRAIN_TEARDOWN: readonly TeardownDefinition[] = [
 		'Stores rotational energy and supports the clutch friction face.',
 		1,
 		D.flywheel,
-		[G.inputFrontX, y, 0],
+		[G.flywheelFaceX, y, 0],
 		['clutch-flywheel'],
-		'Ø 266 mm',
+		'Ø 246 mm',
 	),
 	def(
 		'drive-disc',
@@ -131,8 +133,8 @@ export const DRIVETRAIN_TEARDOWN: readonly TeardownDefinition[] = [
 		'drive-output',
 		'输出轴与空套齿轮',
 		'Output shaft and free gears',
-		'空套齿轮一直在转，只有锁到轴上的一挡传力。',
-		'Free gears keep turning; only the locked gear drives the shaft.',
+		'结合套把选中的齿轮锁到轴上。四挡让输入轴直接带动输出轴。',
+		'A sleeve locks the selected gear to this shaft. Fourth connects it directly to the input.',
 		6,
 		D.output,
 		[G.stations[1], y, 0],
@@ -198,7 +200,7 @@ export const DRIVETRAIN_TEARDOWN: readonly TeardownDefinition[] = [
 		D.prop,
 		[-0.55, y, 0],
 		['driveshaft'],
-		'1.50 m',
+		b('管身长约 '+tubeLength+' m','Tube length ≈ '+tubeLength+' m'),
 	),
 	def(
 		'drive-joints',

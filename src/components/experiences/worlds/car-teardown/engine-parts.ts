@@ -59,8 +59,8 @@ export const ENGINE_PARTS: readonly EnginePart[] = [
 		'ignition-coils',
 		text('点火线圈与火花塞', 'Ignition coils & spark plugs'),
 		text(
-			'线圈升高电压，火花塞按点火顺序跳火。',
-			'Coils raise the voltage; plugs fire in cylinder order.',
+			'线圈升高电压，火花塞按 1–3–4–2 的顺序跳火。',
+			'Coils raise the voltage. Plugs fire in the order 1–3–4–2.',
 		),
 		text('铜、陶瓷与钢', 'Copper, ceramic and steel'),
 		8,
@@ -72,8 +72,8 @@ export const ENGINE_PARTS: readonly EnginePart[] = [
 		'cam-cover',
 		text('气门室盖', 'Cam cover'),
 		text(
-			'双拱壳体封住凸轮机构，中央留出火花塞井。',
-			'The twin-arched shell seals the cams around four plug wells.',
+			'盖住两根凸轮轴，中间留有四个火花塞井。',
+			'The cover encloses both camshafts and leaves four wells for the spark plugs.',
 		),
 		text('铝合金与橡胶密封', 'Aluminum with rubber seals'),
 		1,
@@ -125,8 +125,8 @@ export const ENGINE_PARTS: readonly EnginePart[] = [
 		[centerX, G.camY - E.timing.camBaseRadius, G.camZ],
 		valveIds('valve-spring'),
 		[
-			cad('弹簧（示意）', 'Spring (illustrative)', '6 圈 · Ø15 mm · 线径 2 mm'),
-			cad('自由长度', 'Free length', '25 mm'),
+			cad('弹簧（示意）', 'Spring (illustrative)', text('6 圈 · 中径 15 mm · 线径 2 mm', '6 turns · mean Ø15 mm · 2 mm wire')),
+			cad('气门关闭时高度', 'Height at zero lift', '25 mm'),
 		],
 	),
 	part(
@@ -290,7 +290,7 @@ export const ENGINE_PARTS: readonly EnginePart[] = [
 		4,
 		[G.timingFrontX, G.camY, 0],
 		['timing-chain', 'crank-sprocket', 'intake-sprocket', 'exhaust-sprocket'],
-		[cad('链轮半径', 'Sprocket radii', '10.5 / 21 mm'), cad('链节（示意）', 'Links (illustrative)', '128')],
+		[cad('链轮半径', 'Sprocket radii', '10.5 / 21 mm'), cad('链节（示意）', 'Links (illustrative)', '260')],
 	),
 	part(
 		'flywheel',
@@ -303,7 +303,7 @@ export const ENGINE_PARTS: readonly EnginePart[] = [
 		1,
 		[centerX - G.blockLength / 2 - G.shaftEnd / 2, E.crankY, 0],
 		['flywheel'],
-		[cad('外径', 'Outside diameter', '255 mm'), cad('厚度', 'Thickness', '24 mm')],
+		[cad('外径', 'Outside diameter', '246 mm'), cad('厚度', 'Thickness', '24 mm')],
 	),
 	part(
 		'accessory-drive',

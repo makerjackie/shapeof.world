@@ -32,6 +32,9 @@ export interface BrakeState extends ReturnType<typeof brakeForces> {
 	speedKmh: number
 	speedMps: number
 	wheelAngle: number
+	/** Distance since the first pedal input, including any subsequent coasting. */
+	braking: boolean
+	distanceM: number
 	pressureFrontProgress: number
 	initialSpeedKmh: number
 	restartToken: number
@@ -44,6 +47,8 @@ export function createBrakeState(speedKmh: number = B.initialSpeedKmh): BrakeSta
 		speedKmh: speed,
 		speedMps: speed / 3.6,
 		wheelAngle: 0,
+		braking: false,
+		distanceM: 0,
 		pressureFrontProgress: 0,
 		initialSpeedKmh: speed,
 		restartToken: 0,
@@ -79,13 +84,16 @@ export function advanceBrake(previous: BrakeState, input: BrakeStep): BrakeState
 	const speedMps = Math.max(0, base.speedMps - deceleration * physicalDt)
 	const pressureFrontProgress =
 		forces.pedalForceN > 0
-			? Math.min(1, base.pressureFrontProgress + screenDt / B.pressureIllustrationSeconds)
+			? input.paused && (reset || forces.pedalForceN !== previous.pedalForceN) ? 1 : Math.min(1, base.pressureFrontProgress + screenDt / B.pressureIllustrationSeconds)
 			: 0
 	return {
 		...base,
 		...forces,
 		speedMps,
-		speedKmh: speedMps * 3.6,
+		// Keep a stationary or paused instrument exactly at its set point.
+		speedKmh: speedMps === base.speedMps ? base.speedKmh : speedMps * 3.6,
+		braking: base.braking || forces.pedalForceN > 0,
+		distanceM: base.distanceM + (base.braking || forces.pedalForceN > 0 ? distance : 0),
 		wheelAngle: (base.wheelAngle + distance / S.wheels.radius) % (Math.PI * 2),
 		decelerationMps2: speedMps > 0 ? deceleration : 0,
 		absActive: speedMps > 0 && forces.absActive,
@@ -95,8 +103,9 @@ export function advanceBrake(previous: BrakeState, input: BrakeStep): BrakeState
 
 /** Positive = inner pad/piston moves outward; the floating body moves inward. */
 export function caliperTravel(state: BrakeState) {
-	const arrival = clamp((state.pressureFrontProgress - 0.75) / 0.25, 0, 1)
-	const engagement = state.pressureBar > 0 ? arrival : 0
+	// Quasistatic clamp. A rotor cannot lose speed to a pad that is still
+	// visibly clear of it. Only the illustrative fluid-line pulse is delayed.
+	const engagement = state.pressureBar > 0 ? 1 : 0
 	const gap = B.padGap * B.gapMagnification
 	return {
 		innerPad: gap * engagement,
