@@ -3,6 +3,18 @@ import { HILL, type DriveFrame } from '~/lib/drive-compare'
 import { temperatureColor } from './thermal'
 
 const width = 660, height = 274
+const cx = width / 2, cy = 176, angle = Math.atan(-HILL.grade / 100)
+const hubX = 489, hubY = 175
+/** The same rigid transform as the canvas, in fractions of its CSS box. */
+function pinAt(x:number,y:number) {
+  const u = x - cx, v = y - cy
+  return {
+    left: (cx + u*Math.cos(angle) - v*Math.sin(angle)) * 100/width + '%',
+    top: (cy + u*Math.sin(angle) + v*Math.cos(angle)) * 100/height + '%',
+  }
+}
+export const sketchPins = { pack:pinAt(321,173), wheel:pinAt(hubX,hubY) }
+
 const paths = new Map<string,Path2D>()
 function shape(d:string) {
   let path = paths.get(d)
@@ -36,7 +48,7 @@ function drawSection(g:CanvasRenderingContext2D, f:DriveFrame) {
   }
   const wheel = (x:number) => {
     g.save()
-    g.translate(x,175)
+    g.translate(x,hubY)
     ring(40,'#0b131e','#65768a')
     ring(30,'#182738','#bbd1de',3)
     ring(21,heat)
@@ -56,9 +68,9 @@ function drawSection(g:CanvasRenderingContext2D, f:DriveFrame) {
     g.restore()
   }
   g.save()
-  g.translate(330,176)
-  g.rotate(Math.atan(-HILL.grade/100))
-  g.translate(-330,-176)
+  g.translate(cx,cy)
+  g.rotate(angle)
+  g.translate(-cx,-cy)
   line('M0 222H660','#425265',10)
   line('M0 217H660',inZone?'#85eac8':'#93afbe',3)
   g.save()
@@ -97,7 +109,7 @@ function drawSection(g:CanvasRenderingContext2D, f:DriveFrame) {
     g.restore()
   }
   wheel(170)
-  wheel(489)
+  wheel(hubX)
   g.restore()
 }
 
@@ -111,7 +123,7 @@ export function HillSketch({ f }: { f:DriveFrame }) {
     g.clearRect(0,0,width,height)
     drawSection(g,f)
   },[f])
-  return <canvas ref={canvas} className="ec-hill-sketch" aria-hidden="true" width={width*1.5} height={height*1.5}/>
+  return <canvas ref={canvas} aria-hidden="true" width={width*1.5} height={height*1.5}/>
 }
 
 /** The publisher asks for a synchronous photograph, even during a context

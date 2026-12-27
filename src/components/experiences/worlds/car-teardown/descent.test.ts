@@ -1,13 +1,23 @@
 import { describe, expect, it } from 'vitest'
 import { balanceWh, driveLink, HILL, HZ, readInputs } from '~/lib/drive-compare'
 import { decodeShareState, encodeShareState, SHARE_STATE_PARAM } from '~/lib/share-state'
-import { press } from '../../world-kit/steps'
-import { clutchCutoff, compareBrakes, Descent, descentPose } from './descent'
+import { press } from '~/components/experiences/world-kit/steps'
+import { clutchCutoff, compareBrakes, Descent, descentPose, readDescentView, views } from './descent'
 import { journey, restoreSetup, sequence } from './journey'
 import { finalDriveRatio } from './model'
 import { VEHICLE_SPEC as S } from './vehicle-spec'
 
 describe('same-hill gasoline playback', () => {
+	it('only reopens one of the four supported inspection views', () => {
+		for (const look of views) {
+			expect(readDescentView(decodeShareState(encodeShareState({ look })))).toBe(look)
+		}
+		for (const look of ['', 'ENGINE', 'engine/axle', 'constructor', 'disc '.repeat(30)]) {
+			expect(readDescentView({ look })).toBeUndefined()
+		}
+		expect(readDescentView({})).toBeUndefined()
+	})
+
 	it('keeps the EV reference at the chosen instant without changing any combustion motion', () => {
 		for (const p of ['0', '0x27-42', '26', '98x9-26', '16']) {
 			const a = new Descent({ p }), b = new Descent({ p, near: '1' })

@@ -108,6 +108,22 @@ export class Descent {
     stepCar(this.car, this.command(), 0)
   }
 
+  /** Project one fixed decision on a private copy. Keep the old request
+   * until the next control sample, including the case where the car stops
+   * before that sample arrives. The caller caches this until the next edit. */
+  stopIfHeld(value: number) {
+    if (this.result !== 'rolling') return
+    const preview = new Descent()
+    preview.car = { ...this.car }
+    preview.tick = this.tick
+    preview.request = this.request
+    while (preview.result === 'rolling') {
+      preview.sample(value)
+      preview.step()
+    }
+    return preview.car.speed === 0 ? preview.car.distance : undefined
+  }
+
   private get brakeN() {
     return this.car.speed > 0 ? HILL.massKg * (MAX_BRAKE * this.request) : 0
   }

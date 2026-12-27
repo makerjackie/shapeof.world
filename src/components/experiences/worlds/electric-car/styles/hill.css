@@ -159,8 +159,15 @@
 .ec-hill .ec-hill-note { position:absolute; right:var(--wk-edge); bottom:calc(var(--wk-rail) + 75px); color:#f8dad0; font-size:12px; }
 .ec-hill-sr { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
 .ec-room[data-descent] ~ .ec-dots { z-index:2; }
-.ec-room[data-descent] ~ .ec-dots [data-point="wheel"] { --wk-accent:#ffb789; }
-.wk:has(> .ec-room[data-descent]):has(.wk-card) .ec-dots { display:none; }
+.ec-hill-sketch canvas { width:100%; height:auto; }
+.ec-hill-sketch [data-point] { position:absolute; width:0; height:0; }
+.ec-hill-sketch .wk-pin { left:-20px; top:-20px; }
+.ec-room[data-descent] ~ :is(.ec-dots,.ec-hill) [data-point="wheel"] { --wk-accent:#ffb789; }
+.ec-room[data-inspect] ~ :is(.ec-dots,.ec-hill) .wk-pin { display:none; }
+.ec-room[data-inspect] ~ :is(.ec-dots,.ec-hill) [data-point][data-selected]::after {
+  content:""; position:absolute; inset:-12px; border-radius:50%;
+  border:2px solid var(--wk-accent); box-shadow:0 0 0 1px #04131cc9,inset 0 0 0 1px #04131cc9;
+}
 .ec-hill-samples { width:100%; border-collapse:collapse; font-size:14px; }
 .ec-hill-samples :is(td,th) { padding:6px 0; border-bottom:1px solid var(--wk-rule); text-align:right; }
 .ec-hill-samples th { font-weight:550; }
@@ -170,17 +177,35 @@
 .ec-hill-samples[data-part="wheel"] tr[data-selected=true] { color:var(--warm); }
 .ec-hill-related { display:flex; gap:5px 16px; flex-wrap:wrap; align-items:center; }
 .ec-hill-related .wk-action { font-size:13px; min-height:36px; padding:0 12px; }
-.ec-hill .wk-card { z-index:5; top:50%; width:min(360px,36cqw); max-height:calc(100cqh - var(--wk-top) - var(--wk-rail) - 110px); }
+.ec-hill .wk-card { z-index:5; top:49%; left:var(--wk-edge); right:auto; width:min(360px,36cqw); max-height:calc(100cqh - var(--wk-top) - var(--wk-rail) - 110px); }
 .ec-hill .wk-card { display:flex; flex-direction:column; overflow:hidden; }
 .ec-hill .wk-card-body { line-height:1.5; min-height:0; overflow:auto; overscroll-behavior:contain; touch-action:pan-y; }
 .ec-hill .wk-card-head, .ec-hill .wk-card h3 { flex-shrink:0; }
+.ec-hill[data-ledger] .wk-card-body { display:flex; overflow:clip; }
+.ec-hill-book {
+  flex:1; min-width:0; overflow:auto; overscroll-behavior:contain; touch-action:pan-y;
+  scrollbar-width:thin; scrollbar-color:#80dace85 transparent; gap:inherit;
+}
+.ec-hill-book > div { display:grid; gap:inherit; }
+.ec-hill-book[tabindex] { padding-inline:5px; }
+.ec-hill-book:focus-visible { outline:1px solid var(--wk-accent); outline-offset:-1px; border-radius:5px; }
+/* On touch screens the native scrollbar usually vanishes. Keep a slim
+   position mark so a partial list cannot look like a complete balance. */
+@media (pointer:coarse) {
+  .ec-hill-book[tabindex] {
+    padding-right:10px;
+    background:linear-gradient(#87d7cfab,#87d7cfab) right var(--book-at,0%) / 2px var(--book-size) no-repeat,
+      linear-gradient(#aec9e029,#aec9e029) right top / 2px 100% no-repeat;
+  }
+}
 .ec-hill-ledger { margin:0; display:grid; font-size:13px; gap:3px; }
 .ec-hill-ledger > div { display:flex; align-items:baseline; justify-content:space-between; }
 .ec-hill-ledger > div:nth-child(4) { color:white; border-block:1px solid var(--wk-rule); padding-block:6px; margin-block:3px; font-weight:650; }
 .ec-hill-ledger > div:nth-child(6) { color:var(--wk-accent); }
 .ec-hill-ledger > div:nth-child(7) { color:var(--warm); }
 .ec-hill-ledger dd { margin:0; }
-.wk:has(.ec-hill):has(.wk-card) .ec-hill :is(.wk-tools,.ec-hill-compare-links,.ec-hill-controls) { visibility:hidden; }
+.ec-hill:has(.wk-card) :is(.ec-hill-title,.wk-tools,.ec-hill-compare-links,.ec-hill-controls,.ec-hill-note) { visibility:hidden; }
+.ec-hill:has(.wk-card) .ec-hill-sketch { left:70%; top:48%; width:min(53cqw,96cqh); }
 @container (max-width:1199px) and (min-height:511px) and (min-aspect-ratio:9/10) {
   .wk:has(> .ec-room[data-descent]) .ec-hill .wk-tools { right:12px; gap:1px; }
   .ec-hill .wk-tools button { height:37px; width:37px; }
@@ -206,6 +231,9 @@
   .ec-hill-sketch { left:46%; top:49%; width:min(87cqw,61cqh); }
   .ec-room[data-descent] + .ec-shade {
     background:linear-gradient(#020915e6 0%,#061420c9 25%,#08111c80 34%,transparent 46%,#030e19c7 70%,#020711f5);
+  }
+  .ec-room[data-descent][data-inspect] + .ec-shade {
+    background:linear-gradient(#020915d9,transparent 17%,transparent 43%,#030e1985 64%,#020711f5);
   }
   .ec-hill .ec-hill-title, .ec-hill .ec-hill-title.is-opening {
     display:grid; grid-template-columns:1fr auto; column-gap:9px;
@@ -234,8 +262,11 @@
   .wk:has(> .ec-room[data-descent]) .ec-hill .wk-tools { top:clamp(calc(var(--wk-top) + 195px),43cqh,calc(100cqh - var(--wk-rail) - 401px)); bottom:auto; right:2.5cqw; flex-direction:column; }
   .ec-hill .wk-tools .wk-round { width:37px; height:37px; }
   .ec-hill .ec-hill-note { right:auto; left:var(--wk-edge); bottom:calc(var(--wk-rail) + 266px); }
-  .wk:has(.wk-transport) .ec-hill .wk-card { bottom:calc(var(--wk-rail) + 72px); width:auto; max-height:calc(100cqh - var(--wk-rail) - var(--wk-top) - 105px); top:auto; }
-  .wk:has(.ec-hill):has(.wk-card) .ec-hill-title { visibility:hidden; }
+  .wk:has(.wk-transport) .ec-hill .wk-card {
+    left:5cqw; right:5cqw; top:auto; bottom:calc(var(--wk-rail) + 72px);
+    width:auto; max-height:calc(55cqh - var(--wk-rail) - 72px);
+  }
+  .ec-hill:has(.wk-card) .ec-hill-sketch { left:50%; top:27%; width:min(85cqw,48cqh); }
 }
 @container (max-height:744px) and (orientation:portrait) {
   .ec-hill .ec-hill-title, .ec-hill .ec-hill-title.is-opening { top:calc(var(--wk-top) + 1px); }
@@ -288,10 +319,11 @@
   .wk:has(> .ec-room[data-descent]) .ec-hill .wk-tools { bottom:calc(var(--wk-rail) + 80px); right:max(1.4cqw,env(safe-area-inset-right)); flex-direction:column; gap:3px; }
   .ec-hill .ec-hill-note { bottom:auto; top:var(--wk-top); right:10cqw; }
   .wk:has(.wk-transport) .ec-hill .wk-card {
-    left:auto; right:var(--wk-edge); top:calc(var(--wk-top) - 14px); bottom:auto;
-    width:min(368px,57cqw); max-height:calc(100cqh - var(--wk-top) - var(--wk-rail) - 40px);
+    left:var(--wk-edge); right:auto; top:calc(var(--wk-top) - 14px); bottom:auto;
+    width:min(360px,51cqw); max-height:calc(100cqh - var(--wk-top) - var(--wk-rail) - 40px);
     padding:9px 14px 11px;
   }
+  .ec-hill:has(.wk-card) .ec-hill-sketch { left:77%; top:46%; width:min(42cqw,79cqh); }
   .ec-hill .wk-card h3 { font-size:16px; margin:0 0 4px; }
   .ec-hill .wk-card-body { font-size:13px; gap:7px; }
   .ec-hill .ec-hill-ledger { gap:1px; }
@@ -364,4 +396,33 @@
   .ec-hill-distance { font-size:11px; }
   .ec-hill-distance strong { font-size:13px; }
   .ec-hill-controls .wk-transport > div { height:36px; }
+}
+
+/* Keep the action beside the readings even on a 320 px short edge.
+   The detailed energy ledger retains its own scroll area. */
+@container ((orientation:portrait) and (max-height:740px)) or ((orientation:landscape) and (max-height:432px)) {
+  .wk:has(.wk-transport) .ec-hill .wk-card:has(.ec-hill-samples,.ec-hill-ledger) {
+    display:grid; grid-template-rows:auto minmax(0,1fr); padding:7px 13px;
+  }
+  .ec-hill .wk-card:has(.ec-hill-samples,.ec-hill-ledger) .wk-card-head {
+    grid-area:1/1; font-size:12px; line-height:1.35; padding-bottom:4px;
+  }
+  .ec-hill .wk-card:has(.ec-hill-samples,.ec-hill-ledger) .wk-card-head > span { padding-top:19px; }
+  .ec-hill .wk-card:has(.ec-hill-samples,.ec-hill-ledger) h3 {
+    grid-area:1/1; align-self:start; pointer-events:none; margin:0; font-size:15px; line-height:1.27;
+  }
+  .ec-hill .wk-card-body:has(.ec-hill-samples) { font-size:13px; line-height:1.26; gap:5px; }
+  .ec-hill-samples { font-size:13px; }
+  .ec-hill-samples :is(td,th) { padding:2px 0; }
+  .ec-hill-samples ~ .ec-hill-related { gap:4px 12px; }
+  .ec-hill-samples ~ .ec-hill-related :is(.wk-action,a) { font-size:13px; min-height:35px; }
+  .ec-hill-samples ~ .ec-hill-related .wk-action { padding:0 10px; gap:5px; }
+}
+
+/* Keep a swipe started on the last visible row clear of the bottom rail. */
+@container (orientation:landscape) and (max-height:365px) {
+  .wk:has(.wk-transport) .ec-hill[data-ledger] .wk-card {
+    top:calc(var(--wk-top) - 17px); max-height:calc(100cqh - var(--wk-top) - var(--wk-rail) - 48px);
+    padding-bottom:18px;
+  }
 }

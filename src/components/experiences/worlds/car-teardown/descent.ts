@@ -1,5 +1,5 @@
 import { HILL, HZ, readInputs, runDescent, shareInputs, type DriveFrame } from '~/lib/drive-compare'
-import { readBoolean, readNumber, type ShareState } from '~/lib/share-state'
+import { readBoolean, readNumber, readOption, type ShareState } from '~/lib/share-state'
 import { brakeForces, createBrakeState, type BrakeState } from './brake-model'
 import { atCrank, revsForRoad, straightAxle, torqueFactor } from './driveline'
 import { wrapDegrees } from './model'
@@ -8,6 +8,11 @@ import { VEHICLE_SPEC as S } from './vehicle-spec'
 
 export const views = ['axle', 'engine', 'disc', 'energy'] as const
 export type DescentView = (typeof views)[number]
+
+export function readDescentView(incoming: Record<string, string>): DescentView | undefined {
+	return readOption(incoming, 'look', views, '') || undefined
+}
+
 const degrees = 180 / Math.PI
 const radius = S.wheels.radius
 const pedalGain = brakeForces(1).totalTorqueNm / radius

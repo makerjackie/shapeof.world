@@ -195,6 +195,28 @@ async function check(profile) {
     assert.equal(terms.length,10)
     assert(Math.abs(terms[3]-terms.slice(4).reduce((a,b)=>a+b))<.4)
     await shot('06-ledger',300)
+    const book = root.locator('.ec-hill-book')
+    report.balanceHeight = await book.evaluate(el=>[el.clientHeight, el.scrollHeight])
+    const [visible, total] = report.balanceHeight
+    if (total > visible + 1) {
+      // Tab reaches the figures before the two links. Space scrolls within
+      // the card and must not advance the tour or move the parked car.
+      await page.keyboard.press('Tab')
+      assert(await book.evaluate(el=>el === document.activeElement))
+      await page.keyboard.press('Space')
+      await page.waitForFunction(()=>document.querySelector('.ec-hill-book')?.scrollTop > 0)
+      await page.keyboard.press('End')
+      await page.waitForFunction(()=>{
+        const el = document.querySelector('.ec-hill-book')
+        return el && el.scrollHeight - el.clientHeight - el.scrollTop <= 1
+      })
+      same(await read('balanceEnd'),near)
+      await shot('06b-destinations')
+      await page.keyboard.press('Home')
+      await page.waitForFunction(()=>document.querySelector('.ec-hill-book')?.scrollTop === 0)
+    }
+    await page.keyboard.press('Tab')
+    assert(await root.locator('.ec-hill-related a').first().evaluate(el=>el === document.activeElement))
     await page.keyboard.press('Escape')
     await ledger.waitFor({state:'hidden'})
     await hit(next)

@@ -283,7 +283,7 @@ export class Showroom {
       })
     }
     const lens=s.downhill&&s.skin!==0&&!this.platform?{...s,skin:0,detail:false}:s
-    this.director.update(lens,dt,this.w,this.h,lift,this.calm,this.clean,this.revision,p.split)
+    this.director.update(lens,dt,this.w,this.h,lift,this.calm,this.clean,this.revision,p.split,this.host.hasAttribute('data-inspect'))
   }
 
   private tick=(stamp:number)=>{
@@ -326,7 +326,7 @@ export class Showroom {
         if(this.previousCases<Math.floor(s.loading)) this.sound.hit('bag')
         this.previousCases=Math.floor(s.loading)
       }
-      if(!sketch&&(this.dirty||!this.director.settled)) {
+      if(!sketch&&(this.dirty||!this.director.settled||this.director.reframing)) {
         this.place(s,dt)
         this.draw()
         this.marks(s)
@@ -550,6 +550,12 @@ export class Showroom {
         this.onReading()
       }
     }
+    // A raycast has already handled this tap on pointerup. Suppress its
+    // compatibility click before it can hit the newly opened card, even
+    // when the card itself has moved underneath the finger.
+    const tapped=(e:TouchEvent)=>{
+      if (this.visit().downhill && !dragged && e.cancelable) e.preventDefault()
+    }
     const scroll=(e:WheelEvent)=>{
       e.preventDefault()
       if(hand)release(true)
@@ -561,6 +567,7 @@ export class Showroom {
     screen.addEventListener('pointerup',up)
     screen.addEventListener('pointercancel',up)
     screen.addEventListener('lostpointercapture',up)
+    screen.addEventListener('touchend',tapped,{passive:false})
     screen.addEventListener('wheel',scroll,{passive:false})
     return ()=>{
       screen.removeEventListener('pointerdown',down)
@@ -568,6 +575,7 @@ export class Showroom {
       screen.removeEventListener('pointerup',up)
       screen.removeEventListener('pointercancel',up)
       screen.removeEventListener('lostpointercapture',up)
+      screen.removeEventListener('touchend',tapped)
       screen.removeEventListener('wheel',scroll)
     }
   }

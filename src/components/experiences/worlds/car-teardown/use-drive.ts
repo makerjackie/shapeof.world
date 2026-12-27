@@ -8,7 +8,7 @@ import { atCrank, scrubTransmission, sparkCue } from './driveline'
 import { journey, setup, type Place, type Setup } from './journey'
 import type { SystemId } from './parts'
 import { createBrakeState } from './brake-model'
-import { Descent, views, type DescentView } from './descent'
+import { Descent, readDescentView, type DescentView } from './descent'
 
 type Update = Partial<Setup>
 const ease = (t: number) => t * t * (3 - 2 * t)
@@ -26,7 +26,7 @@ export function useDrive() {
 	const [s, set] = useState(initial.s)
 	const [cut, setCut] = useState(0)
 	const [descentView, inspectDescent] = useState<DescentView | undefined>(() =>
-		initial.s.place === 'descent' ? views.find((v) => v === incoming.look) : undefined,
+		initial.s.place === 'descent' ? readDescentView(incoming) : undefined,
 	)
 	const descent = useMemo(
 		() => s.place === 'descent' ? new Descent(initial.s.place === 'descent' ? incoming : {}, cut === 0) : undefined,

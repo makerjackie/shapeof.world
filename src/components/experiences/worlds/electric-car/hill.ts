@@ -4,8 +4,7 @@ import {
   DEMO_INPUT, Descent, HILL, HZ, INPUT_HZ, SAMPLES, effort, frameAt, readInputs, runDescent,
   shareInputs, slotAt, type DriveFrame, type DriveRun,
 } from '~/lib/drive-compare'
-import { readBoolean, readNumber, type ShareState } from '~/lib/share-state'
-import { CAR, G, kineticWh, MAX_BRAKE } from './model'
+import { readBoolean, readNumber, readOption, type ShareState } from '~/lib/share-state'
 import type { Visit } from './tour'
 
 /** Classify intervals only while rolling. A single long initial compile,
@@ -24,6 +23,7 @@ export type Trial = {
   near: boolean
   slow: boolean
   request: number
+  prediction?: number
   inputs: number[]
   previous?: Previous
   live?: Descent
@@ -85,7 +85,9 @@ export function brake(s: Visit, request: number, calm = false) {
   if (h.source === 'ready') s.paused = calm
   h.source = 'hand'
   s.tried = true
-  h.request = effort(request)
+  const next = effort(request)
+  if (next !== h.request) h.prediction = h.live.stopIfHeld(next)
+  h.request = next
   sample(h)
   display(s, h.live.view())
 }
@@ -207,21 +209,6 @@ export function advanceHill(s: Visit, seconds: number) {
   display(s, playbackFrame(run, h.time))
 }
 
-/** Small hollow marker: stopping position if the driver keeps this force.
- * Integral of m v dv / (A + k v²). This continuum preview does not award
- * a stop; the actual discrete trajectory always decides the result. */
-export function forecast(f: DriveFrame, request: number): number | undefined {
-  const v = f.speedKmh / 3.6
-  const angle = Math.atan(HILL.grade / 100)
-  const a = HILL.massKg * (MAX_BRAKE * effort(request) + G * (Math.sin(angle) + CAR.crr * Math.cos(angle)))
-  if (a <= 0 || v <= 0) return
-  const k = .5 * CAR.airDensity * CAR.cd * CAR.area
-  const m = kineticWh(HILL.massKg, 3.6) * 7200
-  const time = m / Math.sqrt(a * k) * Math.atan(v * Math.sqrt(k / a))
-  const x = f.metres + m / (2 * k) * Math.log1p(k * v ** 2 / a)
-  if (time + f.time <= HILL.seconds && x <= HILL.end) return x
-}
-
 export function hillShare(s: Visit): ShareState {
   const h = s.hill!, { view } = s
   return {
@@ -235,13 +222,21 @@ export function hillShare(s: Visit): ShareState {
   }
 }
 
+/** Empty visits open at the top. The original car tour still owns every
+ * other named step, including the older full-charge comparison. */
+export function readHillStep(args: Record<string,string>) {
+  if (!Object.keys(args).length) return 'descent'
+  return readOption(args, 'step', ['descent', 'compare'] as const, '')
+}
+
 export function restoreHill(s: Visit, args: Record<string,string>) {
   resetHill(s)
   const h = s.hill!
-  const compare = args.step === 'compare'
-  if (compare || args.p) {
+  const compare = readHillStep(args) === 'compare'
+  const inputs = readInputs(args, compare ? DEMO_INPUT : [])
+  if (inputs.length) {
     h.source = 'link'
-    review(h, readInputs(args), compare)
+    review(h, inputs, compare)
     h.near = compare && readBoolean(args, 'near', true)
     s.tried = true
     seekHill(s, readNumber(args, 'at', HILL.seconds, { min:0, max:HILL.seconds }))

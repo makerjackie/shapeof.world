@@ -2,14 +2,14 @@ import {
   ArrowCounterClockwise, ArrowUpRight, BatteryCharging, CaretRight, CarProfile, Cube, Disc, FlagCheckered,
   Intersect, Path, Play, Repeat, Speedometer, Timer,
 } from '@phosphor-icons/react'
-import { useLayoutEffect, useRef, type ReactNode } from 'react'
-import { Action, Card, Tool, Tools, Transport, WorldTitle } from '~/components/experiences/world-kit'
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { Action, Card, Pin, Tool, Tools, Transport, WorldTitle } from '~/components/experiences/world-kit'
 import { useI18n } from '~/i18n'
 import { useExperienceI18n } from '~/i18n/experience'
 import { balanceWh, driveLink, frameAt, HILL, HZ, initialWh, INPUT_HZ, type DriveFrame } from '~/lib/drive-compare'
-import { brake, forecast, seekHill, swapPack, toggleHill, type Trial } from './hill'
+import { brake, seekHill, swapPack, toggleHill, type Trial } from './hill'
 import type { Visit } from './tour'
-import { HillSketch } from './HillSketch'
+import { HillSketch, sketchPins } from './HillSketch'
 import './styles/hill.css'
 
 type Translate = (zh: string) => string
@@ -79,7 +79,7 @@ function explanation(h: Trial, tx: Translate, calm: boolean, paused:boolean) {
       if (calm) return tx('调好力度，再看结果。')
       if (paused && !f.time) return tx('选好力度，按播放或空格。')
       if (!h.request) return tx('正在滑行。右拖制动。')
-      if (forecast(f,h.request) == null) return tx('按当前力度，本段内停不下。')
+      if (h.prediction == null) return tx('按当前力度，本段内停不下。')
       return tx('松手保持力度。圆圈是预计停车点。')
   }
 }
@@ -89,7 +89,7 @@ function explanation(h: Trial, tx: Translate, calm: boolean, paused:boolean) {
 function RoadScale({ h, tx }: { h: Trial; tx: Translate }) {
   const f = h.frame
   const x = (m:number) => 100 * m / HILL.end + '%'
-  const prediction = h.live && forecast(f, h.request)
+  const prediction = h.live && h.prediction
   const previous = h.second ? h.first?.last : h.previous
   return <div className="ec-hill-profile" data-experience-overlay="true">
     <div className="ec-hill-distance">
@@ -183,6 +183,41 @@ function Gauge({ h, tx, open }: { h: Trial; tx:Translate; open:()=>void }) {
   </button>
 }
 
+function markScroll(el: HTMLDivElement) {
+  const end = Math.max(1,el.scrollHeight - el.clientHeight)
+  el.style.setProperty('--book-at', Math.max(0, Math.min(100, 100 * el.scrollTop / end)) + '%')
+}
+
+/** Make the complete balance reachable before its two links. Native
+ * scrolling keeps touch, wheel and keyboard on the same element. */
+function LedgerBody({ label, children }: { label:string; children:ReactNode }) {
+  const pane = useRef<HTMLDivElement>(null)
+  const [scrolls, setScrolls] = useState(false)
+  useLayoutEffect(()=>{
+    const el = pane.current!
+    const update = () => {
+      const end = el.scrollHeight - el.clientHeight
+      setScrolls(end > 1)
+      markScroll(el)
+      el.style.setProperty('--book-size', 100 * el.clientHeight / Math.max(1,el.scrollHeight) + '%')
+    }
+    update()
+    const observer = new ResizeObserver(update)
+    observer.observe(el)
+    observer.observe(el.firstElementChild!)
+    return () => observer.disconnect()
+  },[])
+  return <div ref={pane} role="region" aria-label={label} className="ec-hill-book"
+    tabIndex={scrolls ? 0 : undefined}
+    onScroll={e=>markScroll(e.currentTarget)}
+    onKeyDown={e=>{
+      // Reserve Space for native page scrolling while the book has focus.
+      if (scrolls && e.key===' ' && e.target===e.currentTarget) e.stopPropagation()
+    }}>
+    <div>{children}</div>
+  </div>
+}
+
 function Ledger({ h, tx, close }: { h: Trial; tx: Translate; close:()=>void }) {
   const { locale } = useI18n()
   const f = h.frame, { available, road } = balanceWh(f)
@@ -191,33 +226,35 @@ function Ledger({ h, tx, close }: { h: Trial; tx: Translate; close:()=>void }) {
   const matched = h.first && h.first.peak
   return <Card title={tx('能量账本')} closeLabel={tx('关闭')} onClose={close}
     kicker={charge(h.near)+' · '+f.time.toFixed(1)+' s · '+metres(f.metres)}>
-    <p>{tx('两车各重 1,945 kg，初速 72 km/h，下坡还会释放势能。')}</p>
-    <dl className="ec-hill-ledger">
-      {row(tx('初始动能'),initialWh)}
-      {row(tx('释放的势能'),f.gravityWh)}
-      {row(tx('电池另支出'),f.consumedWh)}
-      {row(tx('合计输入'),available + f.consumedWh)}
-      {row(tx('仍在运动'),f.kineticWh)}
-      {row(tx('存入电池'),f.recoveredWh)}
-      {row(tx('摩擦生热'),f.frictionWh)}
-      {row(tx('风阻与滚阻'),road)}
-      {row(tx('机电与电池损耗'),f.conversionWh)}
-      {row(tx('车载用电'),f.auxWh)}
-    </dl>
-    <p>{tx(matched?.brakeKW===0
-      ? '全程滑行，两车都没有回收。'
-      : f.limited || h.near && h.second?.peak.limited
-      ? '近满电时电池限制回充。制动盘补足制动力，停车点不变。'
-      : '车轮带动电机发电，经逆变器回充。低速时主要靠制动盘。')}</p>
-    <p className="ec-hill-rounding">{tx('读数取一位小数，差值按原数算。')}</p>
-    {matched && <div className="ec-hill-related">
-      <a href={driveLink('ev-battery',locale,input,{soc:h.near ? HILL.near:HILL.soc})}>
-        {tx('查看电池限流')} <ArrowUpRight aria-hidden="true"/>
-      </a>
-      <a href={driveLink('car-teardown',locale,input,{at:f.time,near:h.near,done:true})}>
-        {tx('换燃油车看传动')} <ArrowUpRight aria-hidden="true"/>
-      </a>
-    </div>}
+    <LedgerBody label={tx('能量账本')}>
+      <p>{tx('两车各重 1,945 kg，初速 72 km/h，下坡还会释放势能。')}</p>
+      <dl className="ec-hill-ledger">
+        {row(tx('初始动能'),initialWh)}
+        {row(tx('释放的势能'),f.gravityWh)}
+        {row(tx('电池另支出'),f.consumedWh)}
+        {row(tx('合计输入'),available + f.consumedWh)}
+        {row(tx('仍在运动'),f.kineticWh)}
+        {row(tx('存入电池'),f.recoveredWh)}
+        {row(tx('摩擦生热'),f.frictionWh)}
+        {row(tx('风阻与滚阻'),road)}
+        {row(tx('机电与电池损耗'),f.conversionWh)}
+        {row(tx('车载用电'),f.auxWh)}
+      </dl>
+      <p>{tx(matched?.brakeKW===0
+        ? '全程滑行，两车都没有回收。'
+        : f.limited || h.near && h.second?.peak.limited
+        ? '近满电时电池限制回充。制动盘补足制动力，停车点不变。'
+        : '车轮带动电机发电，经逆变器回充。低速时主要靠制动盘。')}</p>
+      <p className="ec-hill-rounding">{tx('读数取一位小数，差值按原数算。')}</p>
+      {matched && <div className="ec-hill-related">
+        <a href={driveLink('ev-battery',locale,input,{soc:h.near ? HILL.near:HILL.soc})}>
+          {tx('查看电池限流')} <ArrowUpRight aria-hidden="true"/>
+        </a>
+        <a href={driveLink('car-teardown',locale,input,{at:f.time,near:h.near,done:true})}>
+          {tx('换燃油车看传动')} <ArrowUpRight aria-hidden="true"/>
+        </a>
+      </div>}
+    </LedgerBody>
   </Card>
 }
 
@@ -225,8 +262,8 @@ type SelectedPoint = 'wheel' | 'pack'
 /** A pair of component probes, only after the counterfactual exists. The
  * wheel follows the cursor. The pack compares the first maximum of required
  * wheel power, so even at rest its two currents refer to one stated event. */
-function HillPart({ h, part, close, inspect, detail, tx }: {
-  h:Trial; part:SelectedPoint; close:()=>void; inspect:()=>void; detail:boolean; tx:Translate
+function HillPart({ h, part, close, inspect, detail, simple, tx }: {
+  h:Trial; part:SelectedPoint; close:()=>void; inspect:()=>void; detail:boolean; simple:boolean; tx:Translate
 }) {
   const { locale } = useI18n()
   const wheel = part === 'wheel'
@@ -240,9 +277,13 @@ function HillPart({ h, part, close, inspect, detail, tx }: {
     <td>{wheel ? wh(sample.frictionWh) : reading(sample.regenKW)+' kW'}</td>
     <td>{wheel ? celsius(sample.brakeC) : reading(Math.max(0,-sample.currentA))+' A'}</td>
   </tr>
-  const note = wheel ? tx('红色卡钳不随车轮转。刹车片夹住旋转的盘，把一部分动能变成热。')
+  const extra = b.frictionWh - a.frictionWh
+  const note = wheel
+    ? extra >= .05
+      ? tx('同样制动，近满电时盘上多生热 {n}。').replace('{n}', wh(extra))
+      : tx('红色卡钳不随车轮转。刹车片夹住旋转的盘，把一部分动能变成热。')
     : !peak.brakeKW ? tx('全程滑行，两车都没有回收。')
-    : b.limited ? tx('近满电时电池限制回充。制动盘补足制动力，停车点不变。')
+    : b.limited ? tx('回充受限，制动盘分担更多。')
     : tx('车轮带动电机发电，经逆变器回充。低速时主要靠制动盘。')
   return <Card title={tx(wheel ? '车轮与制动盘' : '动力电池')} closeLabel={tx('关闭')} onClose={close} kicker={focus}>
     <table className="ec-hill-samples" data-part={part}>
@@ -252,21 +293,23 @@ function HillPart({ h, part, close, inspect, detail, tx }: {
     </table>
     <p>{note}</p>
     <div className="ec-hill-related">
-      {wheel ? <Action outline icon={Disc} onClick={inspect}>{tx(detail?'看整车制动':'近看制动盘')}</Action>
+      {wheel && !simple ? <Action outline icon={Disc} onClick={inspect}>{tx(detail?'看整车制动':'近看制动盘')}</Action>
         : <>
-          {peak.brakeKW>0 && <Action outline icon={Timer} onClick={inspect}>{tx('跳到这一刻')}</Action>}
-          <a href={driveLink('ev-battery',locale,h.inputs,{soc:h.near ? HILL.near:HILL.soc})}>
-            {tx('查看电池限流')} <ArrowUpRight aria-hidden="true"/>
-          </a>
+          {peak.brakeKW>0 && <Action outline icon={Timer} onClick={inspect}>
+            {wheel ? tx('制动峰值')+' · '+peak.time.toFixed(2)+' s' : tx('跳到这一刻')}
+          </Action>}
+          {!wheel && <a href={driveLink('ev-battery',locale,h.inputs,{soc:h.near ? HILL.near:HILL.soc})}>
+            {tx('电池限流')} <ArrowUpRight aria-hidden="true"/>
+          </a>}
         </>}
     </div>
   </Card>
 }
 
-export function HillView({ s, edit, calm, restart, compare, ledger, onLedger, simple, restoreScene, point, closePoint }: {
+export function HillView({ s, edit, calm, restart, compare, ledger, onLedger, simple, restoreScene, point, selectPoint, partInfo }: {
   s: Visit; edit: Edit; calm: boolean; restart:()=>void; compare:()=>void
   ledger:boolean; onLedger:(shown:boolean)=>void; simple:boolean; restoreScene:()=>void
-  point:SelectedPoint|null; closePoint:()=>void
+  point:SelectedPoint|null; selectPoint:(value:SelectedPoint|null)=>void; partInfo:ReactNode
 }) {
   const tx = useExperienceI18n()
   const h = s.hill!, f = h.frame, ready = h.source === 'ready'
@@ -294,22 +337,31 @@ export function HillView({ s, edit, calm, restart, compare, ledger, onLedger, si
   else if (complete && f.result==='parked') action = <Action outline icon={BatteryCharging} onClick={compare}>{tx('换 98% 重跑')}</Action>
   else if (complete) action = <Action outline icon={ArrowCounterClockwise} onClick={restart}>{tx('从坡顶再来')}</Action>
   else if (calm && h.live) action = <Action outline icon={FlagCheckered} onClick={play}>{tx('查看停车结果')}</Action>
+  const infoOpen = !!partInfo
   useLayoutEffect(()=>{
-    if (!ledger && !point) return
+    if (!ledger && !point && !infoOpen) return
     const panel = root.current!
     const previous = document.activeElement
     panel.querySelector<HTMLButtonElement>('.wk-card-head button')?.focus({preventScroll:true})
     return () => {
-      if (previous instanceof HTMLElement && previous.isConnected) previous.focus({preventScroll:true})
+      const origin = previous instanceof HTMLElement && previous.isConnected && previous!==document.body
+        ? previous : panel.querySelector<HTMLInputElement>('.wk-transport input')
+      origin?.focus({preventScroll:true})
     }
-  },[ledger,point])
+  },[ledger,point,infoOpen])
 
   return <div className="ec-hill" ref={root} data-source={h.source} data-result={f.result}
     data-pair={!!h.second} data-position={f.metres} data-time={f.time} data-near={h.near}
     data-playing={!s.paused} data-ledger={ledger || undefined} data-simple={simple || undefined}>
-    {simple && <HillSketch f={f}/>}
+    {simple && <div className="ec-hill-sketch">
+      <HillSketch f={f}/>
+      {h.second && s.paused && (['pack','wheel'] as const).map(part =>
+        <div key={part} data-point={part} style={sketchPins[part]} data-selected={point===part||undefined}>
+          <Pin label={tx(part==='pack'?'动力电池':'车轮与制动盘')} onClick={()=>selectPoint(part)}/>
+        </div>)}
+    </div>}
     <WorldTitle key={h.second?'compare':'descent'} kicker={kicker} opening={ready} className="ec-hill-title"
-      title={ready?tx('下坡到站'):outcome(f,tx)} text={explanation(h,tx,calm,s.paused)}
+      title={ready?tx('下坡到站'):outcome(f,tx)} text={explanation(h,tx,calm,s.paused).replace(/(\d) (?=Wh|km\/h|m\b)/g,'$1\u00a0')}
       more={<Gauge h={h} tx={tx} open={()=>onLedger(true)}/>}>{action}</WorldTitle>
     {h.second && !ledger && <div className="ec-hill-compare-links" data-experience-overlay="true">
       <CompareLinks h={h} />
@@ -346,8 +398,9 @@ export function HillView({ s, edit, calm, restart, compare, ledger, onLedger, si
     {((h.slow && !calm) || s.detail && !simple) && <p className="ec-hill-note" data-experience-overlay="true">
       {h.slow && !calm && '0.5×  '}{s.detail && !simple && <><b>{celsius(f.brakeC)}</b>{' '}<span>{tx('制动盘伪彩色 · 23–73 °C')}</span></>}</p>}
     <span className="ec-hill-sr" aria-live="polite" aria-atomic="true">{complete ? hillSummary(h,tx) : ''}</span>
-    {point && <HillPart h={h} tx={tx} part={point} close={closePoint} detail={s.detail}
-      inspect={point==='wheel' ? plate : ()=>edit(v=>seekHill(v,h.first!.peak.time))}/>}
+    {partInfo}
+    {point && <HillPart h={h} tx={tx} part={point} close={()=>selectPoint(null)} detail={s.detail} simple={simple}
+      inspect={point==='wheel' && !simple ? plate : ()=>edit(v=>seekHill(v,h.first!.peak.time))}/>}
     {ledger && <Ledger h={h} tx={tx} close={()=>onLedger(false)}/>}
   </div>
 }

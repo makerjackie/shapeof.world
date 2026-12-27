@@ -30,9 +30,11 @@ export function shareInputs(input: readonly number[]): ShareState {
   return result
 }
 
-export function readInputs(args: Record<string, string>): number[] {
+/** An empty default leaves an unstarted drive at the top. Explanatory
+ * scenes can instead open on the bounded example. */
+export function readInputs(args: Record<string, string>, defaultInput: readonly number[] = DEMO_INPUT): number[] {
   const { p, p2 = '', p3 = '' } = args
-  const fallback = () => DEMO_INPUT.slice()
+  const fallback = () => defaultInput.slice()
   if (typeof p !== 'string' || !p || [p, p2, p3].some(k => typeof k !== 'string' || k.length > 64)) return fallback()
   if (p.startsWith('~')) {
     if ((p2 && p.length !== 64) || (p3 && p2.length !== 64)) return fallback()

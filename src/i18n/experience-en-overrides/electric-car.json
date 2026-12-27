@@ -46,7 +46,7 @@
   "减速器与差速器": "Reduction and differential",
   "20 齿带动 60 齿，连续两次得到 9∶1。差速器再把扭矩分给两根半轴，图中是直线行驶。": "Two 20-to-60 tooth pairs give 9 to 1 overall. The differential sends torque to both half-shafts. Here the car travels straight.",
   "车轮与制动盘": "Wheel and disc",
-  "红色卡钳不随车轮转。刹车片夹住旋转的盘，把一部分动能变成热。": "The red caliper stays still as the disc spins. Pads squeeze the disc and turn some of the car’s kinetic energy into heat.",
+  "红色卡钳不随车轮转。刹车片夹住旋转的盘，把一部分动能变成热。": "The caliper stays still. Pads grip the spinning disc and generate heat.",
   "冷却回路": "Cooling loop",
   "蓝色示意较冷的供液，橙红色示意较热的回液。泵和风扇会随负载、温度调整。": "Blue shows the cooler supply and orange the warmer return. Pump and fan speeds respond to load and temperature.",
   "直流快充": "DC fast charging",
@@ -306,9 +306,10 @@
   "按当前力度，本段内停不下。": "Not enough road or time to stop.",
   "制动峰值": "Peak demand",
   "回充电流": "Charging current",
-  "跳到这一刻": "Go to this instant",
+  "跳到这一刻": "View peak",
   "恢复三维": "Restore 3D",
   "超出绿区 {n}，试着增大制动力。": "{n} past the bay. Try a stronger brake request.",
   "比上一次": "vs last run",
-  "相差不到 0.1 Wh": "Under 0.1 Wh apart"
+  "相差不到 0.1 Wh": "Under 0.1 Wh apart",
+  "同样制动，近满电时盘上多生热 {n}。": "At 98%, the discs generate {n} more heat."
 }

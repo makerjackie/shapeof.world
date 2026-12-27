@@ -2,6 +2,7 @@ import * as T from 'three'
 import { describe, expect, it } from 'vitest'
 import { HILL, runDescent } from '~/lib/drive-compare'
 import { Director } from './camera'
+import { resetHill, restoreHill } from './hill'
 import { recoveryLevel } from './edrive-kinematics'
 import { inverter } from './edrive-inverter'
 import { createPass, roadX } from './mountain-pass'
@@ -64,6 +65,66 @@ describe('Electric car • downhill stage',()=>{
       expect(visible(0)).toEqual(top)
       pass.place(0,pitch)
       expect(trees.count).toBe(total)
+    }
+  })
+
+  it('approaches the starting line without rolling or overriding a chosen view',()=>{
+    for(const [w,h] of [[1440,900],[390,844],[844,390]]) {
+      const s=resetHill(start('brake')), camera=new Director(), still=new Director()
+      still.update(s,0,w,h,0,true,false,0)
+      expect(still.settled).toBe(true)
+      camera.update(s,0,w,h,0,false,false,0)
+      expect(camera.settled).toBe(false)
+      expect(camera.eye.position.distanceTo(still.eye.position)).toBeGreaterThan(1)
+      for(let i=0;i<72;i++)camera.update(s,1/60,w,h,0,false,false,0)
+      expect(camera.settled).toBe(true)
+      expect(camera.eye.position.distanceTo(still.eye.position)).toBeLessThan(1e-8)
+      expect(s.hill!.frame.time).toBe(0)
+      expect(s.travel).toBe(0)
+      expect(s.tried).toBe(false)
+      const clean=new Director()
+      clean.update(s,0,w,h,0,false,true,0)
+      expect(clean.settled).toBe(true)
+      const manual=new Director()
+      manual.update(s,0,w,h,0,false,false,0)
+      manual.take(s,w,h,0,false)
+      const initial=manual.eye.position.clone()
+      manual.update(s,.12,w,h,0,false,false,0)
+      expect(manual.settled).toBe(true)
+      expect(manual.eye.position.distanceTo(initial)).toBeLessThan(.01)
+      const replay=new Director()
+      replay.update(restoreHill(start('brake'),{step:'compare',p:'26'}),0,w,h,0,false,false,0)
+      expect(replay.settled).toBe(true)
+    }
+  })
+
+  it('frames both downhill probes clear of the card, then restores the original projection',()=>{
+    for (const [w,h] of [[320,568],[390,844],[768,1024],[568,320],[844,390],[800,820],[1440,900]]) {
+      const s=restoreHill(start('brake'),{step:'compare',p:'26',layer:'1'}), camera=new Director()
+      const frame=(dt:number,card:boolean,calm=false)=>camera.update(s,dt,w,h,0,calm,false,0,s.open,card)
+      frame(0,false)
+      const projection=camera.eye.projectionMatrix.clone()
+      const view={...s.view}, time=s.hill!.frame.time
+      frame(.1,true)
+      expect(camera.reframing).toBe(true)
+      frame(.21,true)
+      expect(camera.reframing).toBe(false)
+      for(const [x,y,z] of [[.56,.295,-.39],[-1.45,.36,-1.34]]) {
+        const p=new T.Vector3(x,y,z).applyAxisAngle(vertical,pitch).project(camera.eye)
+        const cx=(1+p.x)*w/2, cy=(1-p.y)*h/2
+        expect(cx).toBeLessThan(w-20)
+        expect(cy).toBeGreaterThan(72)
+        expect(cy).toBeLessThan(h-90)
+        if(w/h<=.9) expect(cy+15).toBeLessThan(.45*h)
+        else expect(cx-15).toBeGreaterThan(Math.min(360,w*(h<=510?.51:.36))+(h<=510?18:.04*w))
+      }
+      frame(.30,false)
+      expect(camera.eye.projectionMatrix.equals(projection)).toBe(true)
+      frame(0,true,true)
+      expect(camera.reframing).toBe(false)
+      expect(camera.eye.projectionMatrix.equals(projection)).toBe(false)
+      expect(s.hill!.frame.time).toBe(time)
+      expect(s.view).toEqual(view)
     }
   })
 

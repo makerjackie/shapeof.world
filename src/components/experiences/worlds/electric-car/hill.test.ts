@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { balanceWh, DEMO_INPUT, frameAt, HILL, HZ, runDescent } from '~/lib/drive-compare'
 import { decodeShareState, encodeShareState } from '~/lib/share-state'
 import {
-  brake, compareHill, demoHill, forecast, hillShare, lastAttempt, lateFrames, resetHill,
+  brake, compareHill, demoHill, hillShare, lastAttempt, lateFrames, readHillStep, resetHill,
   restoreHill, returnToFirst, seekHill, swapPack, toggleHill,
 } from './hill'
 import { advance, publish, restore, start, type Visit } from './tour'
@@ -14,6 +14,25 @@ const elapsed = (v: Visit, seconds: number, fps: number) => {
 }
 
 describe('downhill controls', () => {
+  it('validates hill entry without capturing older steps or accepting malformed decisions', () => {
+    expect(readHillStep({})).toBe('descent')
+    for (const step of ['descent','compare']) expect(readHillStep({ step })).toBe(step)
+    for (const step of ['brake','plug','car','COMPARE','constructor','compare,brake']) {
+      expect(readHillStep({ step })).toBe('')
+    }
+    for (const p of ['', '25', '0x999-26', '~z', '68-NaN', '26'.repeat(33)]) {
+      const v = restoreHill(start('brake'), { step:'descent', p, at:'14.2', recoveredWh:'900' })
+      expect(v.hill!.source).toBe('ready')
+      expect(v.hill!.frame.metres).toBe(0)
+      expect(v.hill!.first).toBeUndefined()
+      expect(v.tried).toBe(false)
+    }
+    const coast = restoreHill(start('brake'), { step:'descent', p:'0' })
+    expect(coast.hill!.source).toBe('link')
+    expect(coast.hill!.frame.result).toBe('past')
+    expect(coast.hill!.frame.recoveredWh).toBe(0)
+  })
+
   it('only downgrades on consecutive slow frames and clears on a suspended clock', () => {
     const count = (intervals:number[]) => intervals.reduce(lateFrames,0)
     expect(count([.25,.016,.13,.25])).toBe(2)
@@ -81,12 +100,12 @@ describe('downhill controls', () => {
     for (const [input, result] of [[0,'past'],[.24,'late'],[.26,'parked'],[.28,'early'],[1,'early']] as const) {
       const v = fresh(), h = v.hill!
       brake(v, input, true)
-      const x = forecast(h.frame, input)
+      const x = h.prediction
       advance(v, 15)
       expect(v.travel).toBe(0)
       toggleHill(v, true)
       expect(h.frame.result).toBe(result)
-      if (input) expect(Math.abs(h.frame.metres - x!)).toBeLessThan(.12)
+      if (input) expect(x).toBe(h.frame.metres)
       else expect(x).toBeUndefined()
       expect(v.paused).toBe(true)
       const end = h.frame
@@ -104,6 +123,42 @@ describe('downhill controls', () => {
       expect(v.car.recoveredWh).toBe(0)
       expect(v.tried).toBe(false)
     }
+  })
+
+  it('forecasts the next sample rather than braking retroactively between ticks', () => {
+    for (const [delay,force,x] of [[2,.34,149.198907], [3,.42,149.232596]]) {
+      for (let offset=0; offset<10; offset++) {
+        const v = fresh(), h = v.hill!
+        toggleHill(v,false)
+        advance(v,delay-offset/HZ)
+        toggleHill(v,false)
+        const before = h.live!.view()
+        brake(v,force)
+        expect(h.prediction).toBeCloseTo(x,5)
+        if (offset) expect(h.live!.view()).toEqual(before)
+        toggleHill(v,false)
+        advance(v,20)
+        expect(h.prediction).toBe(h.frame.metres)
+      }
+    }
+  })
+
+  it('forecasts a stop before a pending release, and never promises a stop after the road ends', () => {
+    const v = fresh(), h = v.hill!
+    brake(v,1)
+    advance(v,267/HZ)
+    brake(v,0)
+    expect(h.prediction).toBeDefined()
+    advance(v,.1)
+    expect(h.prediction).toBe(h.frame.metres)
+    const other = fresh()
+    brake(other,.26)
+    expect(other.hill!.prediction).toBeDefined()
+    advance(other,3.05)
+    brake(other,0)
+    expect(other.hill!.prediction).toBeUndefined()
+    advance(other,20)
+    expect(other.hill!.frame.result).toBe('past')
   })
 
   it('keeps the driver’s first car on retry and excludes a projected or pre-recorded result', () => {
