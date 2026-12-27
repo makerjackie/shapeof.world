@@ -8,6 +8,30 @@ import { finalDriveRatio } from './model'
 import { VEHICLE_SPEC as S } from './vehicle-spec'
 
 describe('same-hill gasoline playback', () => {
+	it('keeps the EV reference at the chosen instant without changing any combustion motion', () => {
+		for (const p of ['0', '0x27-42', '26', '98x9-26', '16']) {
+			const a = new Descent({ p }), b = new Descent({ p, near: '1' })
+			expect(a.near).toBe(false)
+			expect(b.near).toBe(true)
+			expect(a.run.last.metres).toBe(b.run.last.metres)
+			for (const at of [b.run.peak.time, b.end * .5, b.end]) {
+				a.seek(at)
+				b.seek(at)
+				expect(b.frame.ice).toEqual(a.frame.ice)
+				expect(b.frame.recoveredWh).toBeLessThanOrEqual(a.frame.recoveredWh)
+				const { heatGapWh, electricWorkWh } = compareBrakes(b.frame)
+				expect(heatGapWh).toBeCloseTo(electricWorkWh - b.frame.ice.engineWh, 8)
+				const incoming = decodeShareState(encodeShareState({ p, near: true, at: b.frame.time }))
+				const restored = new Descent(incoming)
+				expect(restored.frame).toEqual(b.frame)
+				expect(restored.ended).toBe(b.ended)
+				const shared = new Descent(decodeShareState(encodeShareState(b.share(true,1))))
+				expect(shared.near).toBe(true)
+				expect(shared.frame).toEqual(b.frame)
+			}
+		}
+	})
+
 	it('offers a clutch comparison only on adjacent moving ticks at the same positive demand', () => {
 		for (const p of ['0', '2', '100x4-0', '0x100-100']) {
 			expect(new Descent({ p }).cutoff, p).toBeUndefined()

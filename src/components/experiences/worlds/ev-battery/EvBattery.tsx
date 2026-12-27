@@ -40,6 +40,7 @@ export function EvBattery({ controls }:{ controls:ExperienceControls }) {
   const scope = useRef<HTMLCanvasElement>(null), marks = useRef<HTMLDivElement>(null)
   const theatre = useRef<Theatre|null>(null), sound = useRef<Sound|null>(null)
   const { muted } = useSiteBgm(), quiet = useRef(muted), calm = useWorldReducedMotion()
+  const unlocked = useRef(false)
   const present = focus(ui), opening = present === 'clock' && ui.hours === 0 && !ui.tried && !ui.playing
   const tried = useRef<StepId>(present)
   const press = useRef<{ since:number; latched:boolean }|null>(null)
@@ -68,16 +69,19 @@ export function EvBattery({ controls }:{ controls:ExperienceControls }) {
   // The site speaker is the sole switch. An old signal must not survive backgrounding or unmount.
   useEffect(()=>{
     quiet.current = muted
-    if (muted) sound.current?.setOn(false)
-    else if (navigator.userActivation?.hasBeenActive) sound.current?.start()
+    if (muted || host.current?.closest('[data-panel-open=true]')) sound.current?.setOn(false)
+    else if (unlocked.current) sound.current?.start()
   },[muted])
   useEffect(()=>{
     if (broken) return
     const player = sound.current = new Sound()
-    let unlocked = !!navigator.userActivation?.hasBeenActive
-    const wake = () => {
-      unlocked = true
-      if (!quiet.current) { player.start(); theatre.current?.invalidate() }
+    // Gesture ownership stays with this visit. A previous world may have
+    // activated the browser already, but it cannot start this sound graph.
+    const covered = () => host.current?.closest('[data-panel-open=true]')
+    const wake = (event:Event) => {
+      if (!event.isTrusted) return
+      unlocked.current = true
+      if (!quiet.current && !covered()) { player.start(); theatre.current?.invalidate() }
     }
     const visibility = () => {
       if (document.hidden) {
@@ -88,7 +92,7 @@ export function EvBattery({ controls }:{ controls:ExperienceControls }) {
           show({ ...live.current })
         }
       }
-      else if (unlocked && !quiet.current) player.start()
+      else if (unlocked.current && !quiet.current && !covered()) player.start()
     }
     visibility()
     window.addEventListener('pointerdown',wake)
@@ -133,6 +137,10 @@ export function EvBattery({ controls }:{ controls:ExperienceControls }) {
     target.addEventListener('webglcontextlost',failed)
     let elapsed = 0, set:MarkSet = '', wasMeter = false
     const trace:number[] = []
+    t.onPanel = open=>{
+      if (open) sound.current?.setOn(false)
+      else if (unlocked.current && !quiet.current) sound.current?.start()
+    }
     t.onTick = dt=>scrub(l,dt)
     t.onHand = ()=>show({ ...l })
     t.onFrame = dt=>{

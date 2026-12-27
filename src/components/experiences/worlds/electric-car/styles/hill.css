@@ -9,6 +9,15 @@
   --warm:#ffb789; --soft:#c6d2dc; --track-width:min(40cqw,594px);
 }
 .ec-hill :is(input,button,a,.wk-card) { pointer-events:auto; }
+.ec-hill[data-simple] {
+  /* A discarded WebGL drawing buffer can turn white even for a hidden
+     canvas. Keep the whole instrument panel readable until restoration. */
+  background:radial-gradient(ellipse at 59% 44%,#273f56,#0a1828 53%,#040b14);
+}
+.ec-hill-sketch {
+  position:absolute; left:62%; top:45%; transform:translate(-50%,-50%);
+  width:min(59cqw,102cqh); filter:drop-shadow(0 14px 22px #01061066);
+}
 .ec-hill .ec-hill-title, .ec-hill .ec-hill-title.is-opening {
   left:var(--wk-start); width:min(27cqw,365px); max-width:27cqw; top:clamp(calc(var(--wk-top) + 20px),20cqh,220px);
   transform:none; --wk-behind:none;
@@ -176,6 +185,7 @@
   .ec-hill-road { height:37px; }
 }
 @container (max-aspect-ratio:9/10) or ((max-width:720px) and (min-height:511px)) {
+  .ec-hill-sketch { left:46%; top:49%; width:min(87cqw,61cqh); }
   .ec-room[data-descent] + .ec-shade {
     background:linear-gradient(#020915e6 0%,#061420c9 25%,#08111c80 34%,transparent 46%,#030e19c7 70%,#020711f5);
   }
@@ -229,6 +239,7 @@
   .ec-hill .ec-hill-title, .ec-hill .ec-hill-title.is-opening {
     top:calc(var(--wk-top) - 3px); left:max(2.7cqw,env(safe-area-inset-left)); width:31cqw; max-width:31cqw;
   }
+  .ec-hill-sketch { left:62%; top:38%; width:min(51cqw,81cqh); }
   .wk .ec-hill-title .wk-kicker { font-size:12px; letter-spacing:0; gap:8px; }
   .ec-hill-battery { width:26px; height:13px; }
   .wk .ec-hill-title h1, .wk .ec-hill-title h2 { font-size:24px; margin:6px 0 4px; }
@@ -290,6 +301,7 @@
   .ec-hill .ec-hill-note b { font-weight:550; }
 }
 @container (max-height:744px) and (orientation:portrait) {
+  .ec-hill-sketch { left:50%; top:50%; width:min(84cqw,48cqh); }
   .wk .ec-hill-title h2 { font-size:21px; }
   .wk .ec-hill-title .wk-actions { margin:2px 0; }
   .wk .ec-hill-title > p:not(.wk-kicker) { font-size:12px; line-height:1.32; }

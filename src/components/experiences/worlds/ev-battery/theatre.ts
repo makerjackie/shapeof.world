@@ -103,6 +103,8 @@ export class Theatre {
   private light: boolean
   private closed = false
   private bare = false
+  private panelOpen = false
+  onPanel: (open:boolean)=>void = ()=>{}
   private aim: Rig | null = null
   private spin = still()
   private was: ModeId | '' = ''
@@ -134,10 +136,15 @@ export class Theatre {
       const resizePicture = () => {
         // The guide keeps its title even with the other controls hidden.
         this.bare = page.getAttribute('data-overlays-hidden') === 'true' && page.getAttribute('data-guide-autoplay') !== 'true'
-        this.invalidate()
+        const open = page.getAttribute('data-panel-open') === 'true'
+        if (open !== this.panelOpen) {
+          this.panelOpen = open
+          this.onPanel(open)
+          this.visibility()
+        } else this.invalidate()
       }
       this.overlays = new MutationObserver(resizePicture)
-      this.overlays.observe(page, { attributes:true, attributeFilter:['data-overlays-hidden','data-guide-autoplay'] })
+      this.overlays.observe(page, { attributes:true, attributeFilter:['data-overlays-hidden','data-guide-autoplay','data-panel-open'] })
       resizePicture()
     }
     this.stopHands = this.hands()
@@ -149,18 +156,18 @@ export class Theatre {
   /** A still view needs one frame for a new input, a resize, or a changed
    * label. A user-started timeline can still play in reduced motion. */
   invalidate() {
-    if (!this.raf && !this.closed && !document.hidden) this.raf = requestAnimationFrame(this.frame)
+    if (!this.raf && !this.closed && !this.panelOpen && !document.hidden) this.raf = requestAnimationFrame(this.frame)
   }
   private visibility = () => {
     this.last = 0
-    if (document.hidden) {
+    if (document.hidden || this.panelOpen) {
       cancelAnimationFrame(this.raf)
       this.raf = 0
     } else this.invalidate()
   }
   private frame = (now:number) => {
     this.raf = 0
-    if (this.closed || document.hidden) return
+    if (this.closed || document.hidden || this.panelOpen) return
     this.step(now)
     if (!this.live.still || this.live.playing || '__film' in globalThis) this.invalidate()
     else this.last = 0

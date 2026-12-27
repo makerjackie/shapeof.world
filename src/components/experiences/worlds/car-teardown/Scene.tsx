@@ -104,17 +104,29 @@ function Contents(current: SceneProps) {
 		[engine, setEngine] = useState<GLTF | null>(null)
 	const [detailRequested, setDetailRequested] = useState(false)
 	const bankReady = useRef(false), chassisReady = useRef(false)
+	const shell = useRef<Element | null>(null)
+	const lostContext = useRef(false)
 	useEffect(() => {
 		const canvas = gl.domElement
-		const lost = () => p.onLost(true)
-		const restored = () => p.onLost(false)
+		shell.current = canvas.closest('.experience-page')
+		const lost = (event: Event) => {
+			event.preventDefault()
+			lostContext.current = true
+			motor.sleep()
+			p.onLost(true)
+		}
+		const restored = () => {
+			lostContext.current = false
+			motor.sync()
+			p.onLost(false)
+		}
 		canvas.addEventListener('webglcontextlost', lost)
 		canvas.addEventListener('webglcontextrestored', restored)
 		return () => {
 			canvas.removeEventListener('webglcontextlost', lost)
 			canvas.removeEventListener('webglcontextrestored', restored)
 		}
-	}, [gl, p.onLost])
+	}, [gl, motor, p.onLost])
 	const turntable = useRef<T.Group>(null),
 		rearSpin = useRef(0),
 		studioPose = useRef(0),
@@ -199,9 +211,11 @@ function Contents(current: SceneProps) {
 		// The R3F root can commit one frame after the controls. Never
 		// advance a newly cued angle with the outgoing shot's speed.
 		if (p.shot !== p.requestedShot.current) return
+		// An open share sheet must not consume the rest of a braking trace.
+		const covered = lostContext.current || shell.current?.getAttribute('data-panel-open') === 'true'
 		const dt = Math.min(delta, 0.06),
 			m = p.mechanisms,
-			paused = p.pausedRef.current || isWorldPaused() || document.hidden
+			paused = covered || p.pausedRef.current || isWorldPaused() || document.hidden
 		const waitingForRig = !!p.descent && (!engine || !car || !bankReady.current || !chassisReady.current)
 		if (p.descent) {
 			const replay = p.descent
@@ -263,7 +277,7 @@ function Contents(current: SceneProps) {
 		}
 		const drive = p.transmissionRef.current
 		rearSpin.current = drive.wheelAngle
-		motor.frame(waitingForRig ? { ...p, captureMode: true } : p, dt, p.distanceRef.current)
+		motor.frame(covered || waitingForRig ? { ...p, captureMode: true } : p, dt, p.distanceRef.current)
 		// The poster is this exact frame; report it once the car and the studio caches have been drawn.
 		const awaitingCad = waitingForRig || (!engine && (p.selected === 'powertrain' || p.place === 'layers' || p.place === 'shaft'))
 		if (car && !awaitingCad && firstFrames.current >= 0 && ++firstFrames.current > 8) {

@@ -61,19 +61,19 @@ export function DescentPanel({ drive, title, text, pins }: {
 	const source = t('同坡重放', 'Matched replay')
 	const conditions = HILL.massKg + ' kg · ' + HILL.speedKmh + ' km/h · ' + HILL.grade + '%'
 	const speed = metres(brake.distanceM) + ' · ' + status
-	const evStart = Math.round(HILL.soc * 100) + '%'
+	const evStart = Math.round((replay.near ? HILL.near : HILL.soc) * 100) + '%'
 	const pedal = t('制动请求 ', 'Request ') + Math.round(f.pedal * 100) + '%'
 	const noBrake = !replay.run.peak.brakeN
 	const { heatGapWh, electricWorkWh } = compareBrakes(f)
 	const gap = wh(Math.abs(heatGapWh))
-	const shortGap = t('相比电车 ', 'vs EV ') + (heatGapWh === 0 ? gap : Math.abs(heatGapWh) < .05 ? '< 0.1 Wh' : (heatGapWh > 0 ? '+' : '−') + gap)
+	const shortGap = t('相比电车 ', 'vs EV ') + evStart + ' ' + (heatGapWh === 0 ? gap : Math.abs(heatGapWh) < .05 ? '< 0.1 Wh' : (heatGapWh > 0 ? '+' : '−') + gap)
 	const comparison = heatGapWh === 0
 		? t('两车的四个制动盘产生了同样多的热。', 'Both cars produced the same amount of brake heat.')
 		: Math.abs(heatGapWh) < .05
 		? t('两车的制动盘生热相差不到 0.1 Wh。', 'The difference in brake heat is below 0.1 Wh.')
 		: t(
-			'同样制动，燃油车的四个刹车盘比电车' + (heatGapWh > 0 ? '多' : '少') + '产生 ' + gap + ' 的热量。',
-			'With the same braking input, the gasoline car’s discs produced ' + gap + (heatGapWh > 0 ? ' more' : ' less') + ' heat than the EV’s.',
+			'同样制动，燃油车的四个刹车盘比 ' + evStart + ' 起步的电车' + (heatGapWh > 0 ? '多' : '少') + '产生 ' + gap + ' 的热量。',
+			'With the same braking input, the gasoline car’s discs produced ' + gap + (heatGapWh > 0 ? ' more' : ' less') + ' heat than the EV starting at ' + evStart + '.',
 		)
 	const explanation = noBrake
 		? t('全程松开制动，发动机分离，刹车片也没有夹紧。到终点还剩多少动能？', 'No braking was requested. The clutch stays open and the pads stay clear. How much motion is left?')
@@ -133,14 +133,14 @@ export function DescentPanel({ drive, title, text, pins }: {
 	const readings = (rows: [string, string][]) =>
 		<dl>{rows.map(([key, value]) => <div key={key}><dt>{key}</dt><dd>{value}</dd></div>)}</dl>
 	const link = (
-		<a className="ct-matched-ev" href={driveLink('electric-car', locale, replay.input)}>
+		<a className="ct-matched-ev" href={driveLink('electric-car', locale, replay.input, { near: replay.near, at: f.time })}>
 			{replay.ended ? t('电车 ', 'EV ') + evStart + t(' 回收 ', ' · ') + wh(f.recoveredWh) : t('换电车重放', 'Replay in EV')}
 			<ArrowUpRight aria-hidden="true" />
 		</a>
 	)
 	return (
 		<div ref={root} className="ct-descent" data-metres={f.metres} data-disc-wh={ice.frictionWh} data-engine-wh={ice.engineWh}
-			data-ev-disc-wh={f.frictionWh} data-heat-gap-wh={heatGapWh}
+			data-ev-start={evStart} data-ev-disc-wh={f.frictionWh} data-heat-gap-wh={heatGapWh}
 			onKeyDown={(event) => {
 				if (!view || event.key !== 'Escape' || event.defaultPrevented) return
 				if (event.currentTarget.closest('[inert], [data-panel-open="true"]') || document.querySelector('dialog[open]')) return

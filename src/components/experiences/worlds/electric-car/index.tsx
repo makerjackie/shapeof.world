@@ -12,6 +12,7 @@ import { useExperienceI18n } from '~/i18n/experience'
 import { cancelWorldFrame, requestWorldFrame, subscribeWorldPlayback } from '~/lib/world-playback'
 import { compareHill, demoHill, hillShare, resetHill, restoreHill, returnToFirst } from './hill'
 import { HillView, hillSummary } from './HillView'
+import { hillCard } from './hill-card'
 import { useWorldReducedMotion, worldPrefersReducedMotion } from '~/lib/world-motion'
 import { description, NOTES } from './copy'
 import { advance, BAG_KG, bearing, chargeComplete, commands, experiment, hasShow, isMotor, loadedBags, matchedCruise, ONE_TURN, onRoad, pedal, publish, restore, ROUTE, start, type Chapter, type Part, type Stop, type Visit } from './tour'
@@ -227,16 +228,31 @@ export function ElectricCar({controls}:{controls:ExperienceControls}) {
   const resting=ui.id==='plug'&&chargeComplete(ui)
   const text=tx(description(ui))
   useShareableState(hill?{
-    state:hillShare(ui),summary:hillSummary(hill,tx),question:tx('同一段下坡，能多收回多少电？'),
+    state:hillShare(ui),summary:hillSummary(hill,tx,true),question:tx('同一段下坡，能多收回多少电？'),
   }:{state:publish(ui),summary:[title,...rows.slice(0,2).map(r=>r.join(' '))].join(' · ')})
-  useShareCapture(useCallback(()=>theatre.current?.snapshot()??null,[]))
+  // The URL and the card must describe the same published UI tick, even
+  // when the renderer was a frame ahead at the instant the dialog opened.
+  const published=useRef({hill,tx})
+  published.current={hill,tx}
+  useShareCapture(useCallback(()=>{
+    const {hill:h,tx}=published.current
+    return theatre.current?.snapshot(h?.second ? (canvas,x,y)=>hillCard(canvas,x,y,h,tx) : undefined)??null
+  },[]))
 
   useEffect(()=>{
-    if(broken)return
+    if(broken) {
+      const screen=canvas.current!
+      const restored=()=>fail(false)
+      screen.addEventListener('webglcontextrestored',restored)
+      return ()=>screen.removeEventListener('webglcontextrestored',restored)
+    }
     let mounted=true
     const lost=(e:unknown)=>{
       if(!mounted)return
       console.warn('Electric car is switching to the simplified view', e)
+      live.current.paused=true
+      pick(null)
+      read()
       fail(true)
     }
     let stage:Showroom
@@ -288,10 +304,14 @@ export function ElectricCar({controls}:{controls:ExperienceControls}) {
   useEffect(()=>{
     if(!broken||ui.paused)return
     let last=0, raf=0
+    const page=host.current?.closest('.experience-page')
     const tick=(now:number)=>{
+      if(document.hidden||page?.getAttribute('data-panel-open')==='true') {
+        last=0;raf=requestWorldFrame(tick);return
+      }
       const s=live.current
-      if(last&&!document.hidden)advance(s,Math.min(.1,(now-last)/1000))
-      last=document.hidden?0:now
+      if(last)advance(s,Math.min(.1,(now-last)/1000))
+      last=now
       read()
       if(!s.paused)raf=requestWorldFrame(tick)
     }
@@ -302,6 +322,7 @@ export function ElectricCar({controls}:{controls:ExperienceControls}) {
     return ()=>{resume();cancelWorldFrame(raf);document.removeEventListener('visibilitychange',hidden)}
   },[broken,ui.paused,read])
 
+  const restoreScene=()=>{fail(false);retry(x=>x+1)}
   const enter=(stop:Stop,reset=false)=>{
     const previous=live.current
     if(previous.hill) {
@@ -425,7 +446,7 @@ export function ElectricCar({controls}:{controls:ExperienceControls}) {
   return <WorldStage id="electric-car" label={tx('拆开一辆新能源汽车')} controls={controls} shade="none">
     <div ref={host} className="ec-room" data-place={here} data-descent={!!hill||undefined} data-road={onRoad(id)||undefined} data-caption={!!primary||undefined}
       data-cabin={id==='rear'||id==='front'||undefined} data-pause={ui.paused||undefined}>
-      <canvas key={attempt} ref={canvas} aria-label={tx('可旋转、缩放和点选的纯电汽车模型')} />
+      <canvas key={attempt} hidden={broken} ref={canvas} aria-label={tx('可旋转、缩放和点选的纯电汽车模型')} />
     </div>
     <div className="ec-shade" data-experience-overlay="true"/>
     <div className="ec-dots" ref={pins} data-experience-overlay="true">
@@ -434,7 +455,7 @@ export function ElectricCar({controls}:{controls:ExperienceControls}) {
       </div>)}
     </div>
     {hill?<HillView s={ui} edit={editHill} calm={reduced} compare={()=>enterHill('compare')} restart={()=>enterHill('reset')}
-      ledger={ledger} simple={broken} onLedger={yes=>{
+      ledger={ledger} simple={broken} restoreScene={restoreScene} onLedger={yes=>{
         pick(null);setLedger(yes)
         if(yes) {live.current.paused=true;sync()}
       }}/> : <>
@@ -470,7 +491,7 @@ export function ElectricCar({controls}:{controls:ExperienceControls}) {
     </Card>}
     {broken&&!hill&&<Card title={tx('三维画面暂时不可用')}>
       <p>{tx('请在支持 WebGL 2 的浏览器中打开。')}</p>
-      <Action outline onClick={()=>{fail(false);retry(x=>x+1)}}>{tx('重试')}</Action>
+      <Action outline onClick={restoreScene}>{tx('重试')}</Action>
     </Card>}
   </WorldStage>
 }

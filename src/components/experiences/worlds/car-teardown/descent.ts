@@ -1,5 +1,5 @@
 import { HILL, HZ, readInputs, runDescent, shareInputs, type DriveFrame } from '~/lib/drive-compare'
-import { readNumber, type ShareState } from '~/lib/share-state'
+import { readBoolean, readNumber, type ShareState } from '~/lib/share-state'
 import { brakeForces, createBrakeState, type BrakeState } from './brake-model'
 import { atCrank, revsForRoad, straightAxle, torqueFactor } from './driveline'
 import { wrapDegrees } from './model'
@@ -83,11 +83,12 @@ export function descentPose(frame: DriveFrame, next?: DriveFrame, seconds = fram
 	return { drive, steering, brake, angle, phase: wrapDegrees(angle) }
 }
 
-/** Only the input travels between worlds. All energies, temperatures and
+/** Only choices and a cursor travel between worlds. Energies, temperatures and
  * angles are recomputed together. Seeking backwards never integrates a
  * second time and cannot retain any of the later heat or recovered work. */
 export class Descent {
 	readonly input: number[]
+	readonly near: boolean
 	readonly run: ReturnType<typeof runDescent>
 	readonly cutoff: ReturnType<typeof clutchCutoff>
 	time = 0
@@ -96,7 +97,8 @@ export class Descent {
 
 	constructor(incoming: Record<string, string>, restoreTime = true) {
 		this.input = readInputs(incoming)
-		this.run = runDescent(this.input)
+		this.near = readBoolean(incoming, 'near', false)
+		this.run = runDescent(this.input, { soc: this.near ? HILL.near : HILL.soc })
 		this.cutoff = clutchCutoff(this.run.frames)
 		this.frame = this.run.frames[0]
 		this.pose = descentPose(this.frame)
@@ -105,7 +107,8 @@ export class Descent {
 			// URL precision can put a saved frame just before an input
 			// edge. Only snap here, never while advancing in slow motion.
 			const nearest = Math.round(t * HZ) / HZ
-			this.seek(t < this.end && Math.abs(t - nearest) <= .000005 ? nearest : t)
+			// The last crossing at 210 m need not be on the clock grid.
+			this.seek(t >= this.end - 5.1e-6 ? this.end : Math.abs(t - nearest) <= 5.1e-6 ? nearest : t)
 		}
 	}
 
@@ -128,6 +131,7 @@ export class Descent {
 		return {
 			step: 'descent',
 			...shareInputs(this.input),
+			...(this.near ? { near: true } : {}),
 			// All measurement links open still. Round the end upward before
 			// packing, so finite URL precision cannot un-finish a stop.
 			at: this.ended ? Math.ceil(this.end * 1e5) / 1e5 : this.time,

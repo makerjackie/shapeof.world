@@ -56,6 +56,7 @@ export class Sound {
   private parts?: ReturnType<typeof graph>
   private enabled = false
   private closed = false
+  private contacts = new Set<AudioBufferSourceNode>()
   private lastIon = 0
   private lastEvent = 0
   private previous:StepId | '' = ''
@@ -85,8 +86,18 @@ export class Sound {
     if (!this.context || !master) return
     const t = this.context.currentTime
     master.cancelScheduledValues(t)
-    master.setTargetAtTime(on ? .47 : 0,t,on ? .069 : .012)
-    if (!on) master.setValueAtTime(0,t+.1)
+    if (on) master.setTargetAtTime(.47,t,.069)
+    else {
+      // A suspended audio clock would otherwise replay a queued limit click
+      // when the tab becomes audible again.
+      for (const source of this.contacts) source.stop(t)
+      this.contacts.clear()
+      if (document.hidden || this.context.state !== 'running') master.setValueAtTime(0,t)
+      else {
+        master.setTargetAtTime(0,t,.012)
+        master.setValueAtTime(0,t+.1)
+      }
+    }
   }
 
   /** A short filtered noise impulse, with no sustained pitch. */
@@ -105,7 +116,11 @@ export class Sound {
     source.connect(click).connect(g).connect(stereo).connect(p.master)
     source.start(now,Math.random()*4.1)
     source.stop(now+length+.01)
-    source.onended = ()=>{ source.disconnect(); click.disconnect(); g.disconnect(); stereo.disconnect() }
+    this.contacts.add(source)
+    source.onended = ()=>{
+      this.contacts.delete(source)
+      source.disconnect(); click.disconnect(); g.disconnect(); stereo.disconnect()
+    }
   }
 
   update(l:Live, step:StepId, delta:number, amps:number, limited:boolean, arrived:number, blocked:number) {
@@ -163,7 +178,7 @@ export class Sound {
 
   dispose() {
     this.closed = true
-    this.enabled = false
+    this.setOn(false)
     this.parts?.master.disconnect()
     if (this.context) void this.context.close().catch(()=>{})
     this.context = undefined

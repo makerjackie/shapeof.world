@@ -70,6 +70,7 @@ export class Showroom {
   private ray=new T.Raycaster()
   private raf=0
   private observer:ResizeObserver
+  private panels?:MutationObserver
   private closeHands:()=>void
   private closePlayback:()=>void
   private last=0
@@ -138,8 +139,13 @@ export class Showroom {
     this.observer.observe(host)
     document.addEventListener('visibilitychange',this.visibility)
     canvas.addEventListener('webglcontextlost',this.lost)
-    // World playback parks the pending frame for menus and sharing. Only
-    // reset the clock here. Re-arming on resume would duplicate the frame.
+    // Shell dialogs leave the page visible. Park the existing clock while
+    // a player reads or shares, so a live run cannot finish behind a panel.
+    if(this.page) {
+      this.panels=new MutationObserver(this.visibility)
+      this.panels.observe(this.page,{attributes:true,attributeFilter:['data-panel-open']})
+    }
+    // The global pause guard keeps its pending frame on tab changes.
     const resetClock=()=>{this.last=0}
     this.closePlayback=subscribeWorldPlayback({onPause:resetClock,onResume:resetClock})
     this.size()
@@ -159,7 +165,11 @@ export class Showroom {
   private visibility=()=>{
     this.last=0
     cancelWorldFrame(this.raf)
-    if(!document.hidden&&!this.gone&&!this.failed)this.raf=requestWorldFrame(this.tick)
+    if(document.hidden||this.page?.getAttribute('data-panel-open')==='true') {
+      this.sound.silence()
+      return
+    }
+    if(!this.gone&&!this.failed)this.raf=requestWorldFrame(this.tick)
   }
   private lost=()=>{
     this.failed=true
@@ -337,13 +347,16 @@ export class Showroom {
   }
 
   invalidate(){this.dirty=true}
-  snapshot() {
+  snapshot(compose?:(canvas:HTMLCanvasElement,x:number,y:number)=>string|undefined) {
     if(this.gone||this.failed)return null
     // Sharing can park the frame immediately after an input event. Apply
     // pending wheel angles, colours and current direction without stepping.
     if(this.dirty)this.place(this.visit(),0)
     this.draw(true)
-    return this.canvas.toDataURL('image/jpeg',.94)
+    const lens=this.director.eye.view
+    const x=lens?.enabled ? .5-lens.offsetX/lens.fullWidth : .5
+    const y=lens?.enabled ? .5-lens.offsetY/lens.fullHeight : .5
+    return compose?.(this.canvas,x,y) ?? this.canvas.toDataURL('image/jpeg',.94)
   }
 
   private marks(s:Visit) {
@@ -541,6 +554,7 @@ export class Showroom {
     document.removeEventListener('visibilitychange',this.visibility)
     this.canvas.removeEventListener('webglcontextlost',this.lost)
     this.observer.disconnect()
+    this.panels?.disconnect()
     this.closePlayback()
     this.sound.silence()
     cancelWorldFrame(this.raf)
