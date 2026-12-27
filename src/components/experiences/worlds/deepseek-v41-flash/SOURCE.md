@@ -27,7 +27,7 @@
 1. [`plan_image_grid`](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/314113f8a7dadb388215396ba5fbee2c610a04d6/inference/image_processor.py#L101) 按宽、高和最低 295,936 像素规划尺寸。先按 14 像素向上对齐，若超过含边界的 1,024 个位置，则重新求解并向下取整。长宽比上限配置为空。小图裁窄后可能被放大，序列不一定缩短。例如 840 × 588 的样图从保留 60% 宽度改到 58%，规划尺寸从 504 × 588 变成 504 × 602，合并网格增加一行，序列由 184 变到 197 个位置。
 2. [`vision.py`](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/314113f8a7dadb388215396ba5fbee2c610a04d6/inference/vision.py#L87) 的 ViT 在一张图内做双向注意力。32 层、宽 1,024、16 头，图块为 14 × 14 像素。Aligner 将右边和下边不完整的特征组补零，按 3 × 3 重排后投影到宽 5,120。合并网格高、宽分别为图块行、列数除以 3 后向上取整。
 3. [`prepare_vl_inputs`](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/314113f8a7dadb388215396ba5fbee2c610a04d6/inference/image_processor.py#L140) 把一个图片占位符展开成起点、逐行图像格和行末分隔、终点，共 `h × (w + 1) + 2` 个位置，全部使用 ID 129264。类型依次为 0、1、2、3，文字为 −1。[`merge_image_embeddings`](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/314113f8a7dadb388215396ba5fbee2c610a04d6/inference/model.py#L1231) 用投影后的特征填入类型 1，其余图片位置使用学习得到的分隔向量。
-4. 作品实际运行[规划算法](evidence/grid.ts)。[浏览器图像实验](picture.ts) 以灰色边缘保比例适配，重采样到图块网格。RGB 加权亮度归一至 [−1, 1]，每九格求平均，越界格补零。此近似只给教学模型提供输入，未运行 ViT，也不识别物体。缩放、插值、透明区域与像素舍入可能因浏览器而异。教学分隔值与官方类型编号分开。
+4. 作品实际运行[规划算法](evidence/grid.ts)。[浏览器图像实验](picture.ts) 以灰色边缘保比例适配，重采样到图块网格。RGB 加权亮度归一至 [−1, 1]，每九格求平均，越界格补零。此近似只给教学模型提供输入，未运行 ViT，也不识别物体。[自绘样图](artwork.ts) 固定在 840 × 588 的不透明像素网格上。图形边缘每像素纵向取四条扫描线，横向按覆盖长度混色。[亮度积分表](sampleLight.ts) 用整数权重 2126、7152、722，按每块 14 × 14 在源图上的覆盖面积求平均，灰边按 127 混入。位置编号和教学亮度分开计算。本地文件仍由浏览器解码和插值，透明区域叠在灰色底上，结果可能因浏览器而异。教学分隔值与官方类型编号分开。
 
 ## 主干和条件记忆
 

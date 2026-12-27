@@ -179,8 +179,8 @@ function Facts({ ui }: Props) {
         'A 32-layer vision encoder feeds an aligner. It zero-pads incomplete 3 × 3 groups. merge_image_embeddings places features in cells and learned vectors at delimiters.')}</p>
       <Evidence type="mini">{w.mini} · {line('近似亮度', 'Approximate luminance')}</Evidence>
       <Row label={w.imageCell + ' #' + cell.slot}>{vision.features[cell.slot].toFixed(5)}</Row>
-      <p>{line('每个小块先重采样，按下式把亮度映射到 −1 至 1。再把 3 × 3 块取均值，空位按 0 算。序列格从深蓝到薄荷绿依次变亮。图片只留在本页内存里，这里没有识别图片内容。',
-        'Resample each patch and scale its luma to [−1, 1]. Average each 3 × 3 group with zero padding. Dark blue to mint shows increasing brightness. The image stays in memory. No recognition runs here.')}</p>
+      <p>{line('样图按覆盖面积取每块的平均亮度，本地图片由浏览器缩放。灰边计入亮度。按下式映射到 −1 至 1，再对 3 × 3 块取均值，缺块补 0。深蓝到薄荷绿表示由暗到亮。图只留在本页内存里，不做识别。',
+        'The drawing uses area averages. Your browser resizes local images. Gray borders count toward patch luma. Scale to [−1, 1], then average each 3 × 3 group with zero padding. Dark blue to mint means dark to bright. The image stays in memory. No recognition runs here.')}</p>
       <code>Y′ = (0.2126 R + 0.7152 G + 0.0722 B) / 127.5 − 1</code>
     </>
   }

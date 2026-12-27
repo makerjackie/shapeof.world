@@ -3,7 +3,7 @@ import type { Lang, MiniInput, SceneProps, TraceRecord } from './contract'
 import { examples, imageTokenId, layers, lookupRows } from './evidence'
 import { candidates, cedPlan, createMini, draw, sampleTrace, sparsePlan, workedGate } from './mini'
 import { ANCHOR, MAX_POSITION, difference, stageOf, sum, textInput, type Setup } from './model'
-import { makeVision, slotOf, stillLife, type Picture } from './picture'
+import { makeVision, sampleCache, slotOf, type Picture } from './picture'
 
 /** Do not count drawing another frame or moving the camera as a new model run. */
 export function createTrack() {
@@ -24,11 +24,23 @@ export function createTrack() {
 export function useLab(s: Setup, lang: Lang, local: Picture | null) {
   const [track] = useState(createTrack)
   const [otherTrack] = useState(createTrack)
-  const sample = useMemo(() => s.image && !local ? stillLife() : null, [s.image, local])
-  const vision = useMemo(() => {
-    const pic = local ?? sample
-    return s.image && pic ? makeVision(pic, s.crop) : null
-  }, [s.image, s.crop, local, sample])
+  const [sample] = useState(() => sampleCache())
+  const expectImage = s.at === 'context' || (s.at === 'tokens' && s.shown)
+  useEffect(() => {
+    if (local || (!s.image && !expectImage)) {
+      sample.clear()
+      return
+    }
+    if (s.image || typeof window.requestIdleCallback !== 'function') return
+    // Optional warm-up after engaging with a sentence. No work on first paint,
+    // no idle job after navigating away, no dependence on this API for results.
+    const pending = window.requestIdleCallback(() => {
+      if (document.visibilityState === 'visible') sample.read()
+    })
+    return () => window.cancelIdleCallback(pending)
+  }, [sample, local, expectImage, s.image])
+  const vision = useMemo(() => s.image ? makeVision(local ?? sample.read(), s.crop) : null,
+    [s.image, s.crop, local, sample])
   const slots = vision?.grid.count ?? 0
   const cell = vision ? slotOf(vision.grid, s.patch) : null
   const imageSlot = vision && cell ? [0, cell.slot, (cell.row + 1) * (vision.grid.w + 1), slots - 1][s.marker] : undefined
