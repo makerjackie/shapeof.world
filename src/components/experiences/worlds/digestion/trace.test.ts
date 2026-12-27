@@ -3,7 +3,7 @@ import { decodeShareState, encodeShareState } from '~/lib/share-state'
 import { defaultCut, neutral, oxidation, readVisit, writeVisit } from './model'
 import {
   advanceTrace, changes, clueAt, enterTrace, frameAt, isReturning, journey, lastChange, lastSecond,
-  moleculeAt, offset, reaction, readTrace, shotAt, stepAlong, tenth, traceTimes, verdict, writeTrace,
+  moleculeAt, offset, reaction, readTrace, shotAt, stepAlong, tenth, tracePanel, traceTimes, verdict, writeTrace,
 } from './trace'
 import { clues, results, traceCopy, traceTranslator } from './trace-copy'
 
@@ -17,6 +17,17 @@ describe('one tagged carbon • compressed playback', () => {
       expect(en(word)).toMatch(/[a-zA-Z]/)
       expect(en(word)).not.toMatch(/\p{Script=Han}/u)
     }
+  })
+
+  it('switches the camera layout as soon as playback starts, before the first tenth', () => {
+    const start = { time:0, pace:1 } as const
+    expect(tracePanel(start,false)).toBe('choose')
+    expect(tracePanel(start,true)).toBe('clue')
+    expect(tracePanel({...start,time:.1},true)).toBe('clue')
+    expect(tracePanel({...start,mark:0},false)).toBe('result')
+    expect(tracePanel({...start,mark:0,dismissed:true},false)).toBe('review')
+    expect(tracePanel({...start,mark:28,time:25,preview:true},true)).toBe('result')
+    expect(tracePanel({...start,mark:28,time:28},true)).toBe('review')
   })
 
   it('covers every tenth forward and backward, bypassing the colon and the fate comparison', () => {

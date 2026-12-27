@@ -8,7 +8,7 @@ import { useExperienceI18n } from '~/i18n/experience'
 import { ui } from './copy'
 import { clues, results, traceCopy as c, traceTranslator } from './trace-copy'
 import {
-  clueAt, lastChange, lastSecond, moleculeAt, offset, reaction, stepAlong, tenth, verdict,
+  clueAt, lastChange, lastSecond, moleculeAt, offset, reaction, stepAlong, tenth, tracePanel, verdict,
   type Form, type Pace, type Trace,
 } from './trace'
 
@@ -156,8 +156,8 @@ export function CarbonTrace(p: Props) {
   const tx = useTraceText()
   const t = tenth(trace.time)
   const [title, line] = clues[clueAt(t)]
-  const reveal = !trace.dismissed && trace.mark !== undefined && (!playing && trace.mark === t || trace.preview)
-  const choose = !t && !playing && trace.mark === undefined
+  const panel = tracePanel(trace,playing)
+  const reveal = panel === 'result', choose = panel === 'choose'
   return <>
     <div className="digestion-record" data-experience-overlay="true" data-clue={clueAt(t)}>
       {!info && !reveal && <WorldTitle className="digestion-title digestion-check"

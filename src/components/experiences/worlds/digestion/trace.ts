@@ -55,6 +55,15 @@ export function boundedTime(t: number) {
 }
 export const tenth = (t: number) => Math.round(boundedTime(t)*10)/10
 
+/** The camera and the overlay must agree on which controls occupy the screen
+ * before the first animation frame, even if the playback clock is still 0. */
+export function tracePanel(trace: Trace, playing: boolean) {
+  const t = tenth(trace.time)
+  if (!trace.dismissed && trace.mark !== undefined && (!playing && trace.mark === t || trace.preview)) return 'result'
+  if (!t && !playing && trace.mark === undefined) return 'choose'
+  return trace.mark === undefined ? 'clue' : 'review'
+}
+
 export function shotAt(t: number) {
   const time = boundedTime(t)
   const [start, end, beat, a, b] = journey.find(([,end]) => time < end) ?? journey[journey.length-1]

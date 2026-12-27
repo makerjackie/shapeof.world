@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { useShareCapture } from '~/components/experiences/useShareableState'
 import { useExperienceI18n } from '~/i18n/experience'
 import { assetUrl } from '~/lib/asset-host'
@@ -8,7 +8,7 @@ import { Director, type Live } from './director'
 import { ui, story } from './copy'
 import { makeFoley } from './foley'
 import { ceiling, cycleSeconds, hoursPerSecond, roundHour, transport } from './model'
-import { advanceTrace } from './trace'
+import { advanceTrace, tracePanel } from './trace'
 
 export type Controls = {
   eye: Director
@@ -100,6 +100,18 @@ export function Scene(props: Props) {
     current.current.onFailure(failed)
     if (failed && marker.current) marker.current.style.visibility = 'hidden'
   },[failed,marker])
+  // Pressing Play replaces three short choices with a taller molecular key.
+  // Fit that key and the real 3D atom in the same paint. Waiting for the next
+  // animation tick leaves the pin behind the flag button on short phones.
+  const panel = live.trace && (live.focus ? 'info' : tracePanel(live.trace,live.playing))
+  useLayoutEffect(() => {
+    const eye = api.current?.eye
+    const s = current.current.live
+    if (!panel || !s.trace || !eye?.readyFor(s.beat) || document.hidden || isWorldPaused()) return
+    try { eye.tick(s,0,true) }
+    catch (reason) { eye.onFailure(reason) }
+  },[api,panel])
+
   const ready = useRef(false)
   const mute = useRef(muted)
   mute.current = muted
