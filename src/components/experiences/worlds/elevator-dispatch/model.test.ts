@@ -56,3 +56,19 @@ describe('dispatch guide', () => {
     expect(reload(depart(pick(start()), base, 'hand', base.oldest)).method).toBe('hand')
   })
 })
+
+it('keeps the longest-wait suggestion attached to the real decision, not a supplied label', () => {
+  const run = simulate(10)
+  const trial = depart(pick(start()), run, 'demo', run.oldest)
+  expect(reload(trial).floor).toBe(run.oldest)
+  expect(restore({ step: 'report', floor: '1', via: 'demo' }).phase).toBe('pick')
+})
+
+it('only compares completed journeys and counts people who did not benefit', () => {
+  const base = simulate(27)
+  const hand = simulate(27, 'nearest', 1)
+  expect(advance(depart(pick(start(27)), base, 'hand', 1), hand, hand.duration - DECISION - .1).phase).toBe('ride')
+  const d = change(hand, base)
+  expect(d.worst.diff).toBeGreaterThan(0)
+  expect(d.sooner + d.later + hand.people.filter(p => p.wait === base.people[p.id].wait).length).toBe(base.people.length)
+})

@@ -12,10 +12,7 @@
   "比较等待时间": "Compare waits",
   "换个目标": "Try a new goal",
   "再看一次结果": "Review the replay",
-  "谁的时间变了？": "Whose wait changed?",
-  "满载的 A 梯开走了。帮黄衣小满早点上车，谁会多等？": "A leaves full. Help Mina in yellow board sooner. Who waits longer?",
   "同一批人，同一秒。点楼层改派，或选一个目标回放。": "Same people, same moment. Pick a floor or replay with a goal.",
-  "点亮框里的乘客，或拖动空闲的 B 梯。只能改派一次。": "Tap a highlighted group or drag the empty lift B. You get one call.",
   "逐一回放可选楼层，选出这批人平均等待最短的一次。": "Replaying the lowest mean wait among all possible first calls for this rush.",
   "空梯优先服务自己的区域，区内无人呼叫就跨区。": "Free lifts look in their zone first, then elsewhere.",
   "早高峰": "MORNING RUSH",
@@ -36,5 +33,8 @@
   "模拟时间": "Simulated time",
   "暂停": "Pause",
   "从大堂重新开始": "Restart in the lobby",
-  "调度导览": "Dispatch guide"
+  "调度导览": "Dispatch guide",
+  "等待变了多少？": "How did waits change?",
+  "点一下亮框里的乘客，或把空闲的 B 梯拖到那一层。": "Tap a highlighted group or drag B to their floor.",
+  "满载的 A 梯开走了。帮穿黄衣的小满早点上车，谁会多等？": "A leaves full. Help Mina in yellow board sooner. Who waits longer?"
 }

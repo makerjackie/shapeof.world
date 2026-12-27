@@ -5,8 +5,8 @@ import { change, type Method } from './model'
 
 export function planLabel(run: Run, method: Method, en: boolean) {
   const labels = en
-    ? { hand: 'Your call', auto: 'Automatic', demo: 'Demo', mean: 'Lowest mean', oldest: 'Longest in line' }
-    : { hand: '亲手派梯', auto: '自动派梯', demo: '示范', mean: '最低平均', oldest: '先接等最久的人' }
+    ? { hand: 'Chosen pickup', auto: 'Automatic', demo: 'Demo', mean: 'Lowest mean', oldest: 'Longest in line' }
+    : { hand: '指定接人', auto: '自动派梯', demo: '示范', mean: '最低平均', oldest: '先接等最久的人' }
   return labels[method] + ' · B → ' + (run.floor ?? run.auto) + (en ? 'F' : ' 层')
 }
 
@@ -36,6 +36,35 @@ export function comparison({ run, baseline, en }: Props) {
   if (sooner && later) return en ? good + ', but ' + bad + '.' : good + '，' + bad + '。'
   if (sooner) return en ? good + '. Nobody waits longer.' : good + '，没人多等。'
   return en ? 'No one saves time, and ' + bad + '.' : '没人更快上车，' + bad + '。'
+}
+
+/** Describe what has actually happened so far. Do not reveal a future boarding time. */
+export function rideStory({ run, baseline, en }: Props, t: number) {
+  const first = run.floor ?? run.auto
+  const person = run.people[MARKED]
+  const base = baseline.people[MARKED]
+  const picked = run.people.find(p => p.from === first && p.car === 1 && p.board >= DECISION)
+  const displaced = baseline.people.find(p => p.car === 1 && p.from === baseline.auto && p.board >= DECISION)
+  if (t < DECISION) return en ? 'Watch A leave the lobby full.' : '留意满载离开大堂的 A 梯。'
+  if (t < person.board) {
+    if (first !== baseline.auto && displaced && t >= displaced.board) {
+      return en ? `B went to floor ${first}. The rider on floor ${displaced.from} would already be aboard with nearest pickup.`
+        : `B 梯先去 ${first} 层。按就近方案，${displaced.from} 层那位乘客这时已经上车了。`
+    }
+    if (picked && t >= picked.board) return en ? 'B has picked up its first group. Mina is still waiting.'
+      : 'B 梯接到了人，小满还在大堂等。'
+    return en ? `B is heading to floor ${first}. Watch the yellow marker on floor 1.`
+      : `B 梯正赶往 ${first} 层。留意 1 层的黄色标记。`
+  }
+  const saved = base.wait - person.wait
+  if (t < person.exit) {
+    if (!saved) return en ? 'Mina boarded at the same time as with nearest pickup. How about the others?'
+      : '小满和就近方案同时上车。其他人呢？'
+    return en ? `Mina boards ${Math.abs(saved)} s ${saved > 0 ? 'sooner' : 'later'} than with nearest pickup. Who else was affected?`
+      : `比起就近派梯，小满${saved > 0 ? '少' : '多'}等了 ${Math.abs(saved)} 秒。还有谁受影响？`
+  }
+  return en ? 'Mina has arrived. Finish the rush to include everyone still waiting.'
+    : '小满到了。等最后一个人到站，才能算清全楼的等待。'
 }
 
 export function Results({ run, baseline, en, showDetails, retry }: Props & {
@@ -68,7 +97,7 @@ export function Results({ run, baseline, en, showDetails, retry }: Props & {
 }
 
 export function Details({ run, baseline, en, close }: Props & { close: () => void }) {
-  const { later, sooner } = change(run, baseline)
+  const { later, sooner, worst } = change(run, baseline)
   const { stats, people } = run
   const rider = people[MARKED]
   const scale = Math.max(...stats.histogram, ...baseline.stats.histogram, 1)
@@ -76,6 +105,9 @@ export function Details({ run, baseline, en, close }: Props & { close: () => voi
     onClose={close} closeLabel={en ? 'Close breakdown' : '收起分布'}>
     <p>{en ? `${people.length} people · ${sooner} sooner · ${later} later · ${stats.unboarded} unboarded`
       : `共 ${people.length} 人 · ${sooner} 人少等 · ${later} 人多等 · ${stats.unboarded} 人未上车`}</p>
+    {later > 0 && <p>{en
+      ? `Biggest delay · Floor ${worst.person.from} → ${worst.person.to}. This rider waited ${worst.person.wait} s instead of ${baseline.people[worst.person.id].wait} s.`
+      : `多等最久的一位从 ${worst.person.from} 层去 ${worst.person.to} 层，等待从 ${baseline.people[worst.person.id].wait} 秒变成 ${worst.person.wait} 秒。`}</p>}
     <div className="ed-hist">
       <p>{en ? 'Wait (s) · nearest / this run' : '等待秒数 · 就近人数 / 本次人数'}</p>
       {['0–9', '10–19', '20–29', '≥30'].map((bin, i) =>

@@ -17,6 +17,7 @@ type Props = {
 
 const floors = Array.from({ length: FLOORS }, (_, i) => FLOORS - i)
 const gold = '#ffcf50', mint = '#67f7df', coral = '#ff9875'
+const coats = ['#ec8b74', '#85c9f6', '#dabdfd', '#52bea7', '#e8eef5', '#74dce2', '#dea38b']
 const shafts = 372, bay = 194, right = shafts + bay * 3
 const levels = FLOORS + 1.04
 const row = (floor: number) => FLOORS - floor + .71
@@ -81,8 +82,8 @@ function shell({ h, box, poly, grad, light, disc }: Surface) {
   const metal = grad(0, top - .44 * h, 0, .44 * h, '#6387a3', '#2c4865', '#142a45')
   box(23, top - .44 * h, right - 23, bottom - top + .5 * h, '#0b1525')
   box(23, top - .44 * h, right - 23, .44 * h, metal)
-  poly('#496682', 23, top - .44*h, 52, top - .62*h, right + 29, top - .62*h, right, top - .44*h)
-  poly('#152a43', right, top - .44*h, right + 29, top - .62*h, right + 29, bottom - .1*h, right, bottom + .08*h)
+  poly('#496682', 23, top - .44 * h, 52, top - .62 * h, right + 29, top - .62 * h, right, top - .44 * h)
+  poly('#152a43', right, top - .44 * h, right + 29, top - .62 * h, right + 29, bottom - .1 * h, right, bottom + .08 * h)
   box(23, top - .44 * h, right - 23, 2, '#bbd3e3')
   box(31, top - .36 * h, 316, h * .25, '#0a1727')
   for (let x = 34; x < 346; x += 9) box(x, top - .34 * h, 4, h * .22, '#38516d')
@@ -115,25 +116,25 @@ function shell({ h, box, poly, grad, light, disc }: Surface) {
     }
     for (let x = 92; x <= 310; x += 54) box(x, y + h * .12, 5, h * .72, '#132539')
     box(88, y + h * .75, 227, h * .075, '#182636')
-    poly('#9cb7be1a', 192, y+h*.14, 218, y+h*.14, 172, base, 146, base)
-    box(31, y + h * .82, 338, h * .1, grad(0, base-h*.06, 0, h*.1, '#61728a', '#293c50'))
+    poly('#9cb7be1a', 192, y + h * .14, 218, y + h * .14, 172, base, 146, base)
+    box(31, y + h * .82, 338, h * .1, grad(0, base - h * .06, 0, h * .1, '#61728a', '#293c50'))
     light(207, y + h * .12, 165, h * .68, lightColor + '59')
     light(207, base, 128, h * .06, lightColor + '9a')
     box(132, y + h * .09, 150, h * .025, lightColor)
     box(32, y, 57, h * .91, grad(32, 0, 57, 0, '#13263d', '#233a56', '#1a2e43'))
     box(321, y, 43, h * .91, '#0c1a2a')
     box(365, y, 4, h, '#617996')
-    box(23, base + h*.016, 347, h*.095, grad(0, base, 0, h*.1, '#728fa2', '#395273', '#081527'))
+    box(23, base + h * .016, 347, h * .095, grad(0, base, 0, h * .1, '#728fa2', '#395273', '#081527'))
     box(23, base, 347, 1.4, '#b9ccdc')
     if (floor % 3 !== 0) {
       // Small plants beside the windows.
       const x = 108
       for (let j = -2; j <= 2; j++) {
-        const dx = j * 8, tip = base - h*(.47 - Math.abs(j)*.065)
-        poly(j % 2 ? '#34635c' : '#204745', x-3, base-6, x+dx, tip, x+dx+3, tip+10, x+4, base-6)
+        const dx = j * 8, tip = base - h * (.47 - Math.abs(j) * .065)
+        poly(j % 2 ? '#34635c' : '#204745', x - 3, base - 6, x + dx, tip, x + dx + 3, tip + 10, x + 4, base - 6)
       }
-      poly('#192638', x-11, base-h*.15, x+12, base-h*.15, x+8, base, x-8, base)
-      box(x-11, base-h*.15, 23, 2, '#92a0a7')
+      poly('#192638', x - 11, base - h * .15, x + 12, base - h * .15, x + 8, base, x - 8, base)
+      box(x - 11, base - h * .15, 23, 2, '#92a0a7')
     }
     for (let i = 0; i < 3; i++) {
       const x = center(i)
@@ -141,26 +142,30 @@ function shell({ h, box, poly, grad, light, disc }: Surface) {
       box(x - 94, base, 188, 1.3, '#304a62')
       for (const s of [-1, 1]) {
         const p = x + s * 80
-        box(p-9, base - 6, 18, 14, '#1d3651')
+        box(p - 9, base - 6, 18, 14, '#1d3651')
         disc(p, base, 2.4, 2.4, '#496780')
       }
     }
-    poly('#30485e', right, base, right+29, base-h*.18, right+29, base-h*.12, right, base+h*.06)
+    poly('#30485e', right, base, right + 29, base - h * .18, right + 29, base - h * .12, right, base + h * .06)
   }
-  // Front edge and steps down to street level.
+  // The lower façade falls into shadow under the street-level steps.
+  box(10, bottom, right - 4, h * .33, '#08111d')
+  light(right * .5, bottom + h * .27, 505, h * .1, '#030811de')
   for (let i = 0; i < 3; i++) {
     const x = 22 - i * 7, y = bottom + i * h * .082
     box(x, y, right - x + i * 8, h * .09, grad(0, y, 0, h * .09, '#5c7894', '#0a1627'))
+    box(x, y, right - x + i * 8, 1.3, grad(x, y, right - x, 0, '#3f5470', '#7b8faa', '#efbc8c'))
+    poly('#11213b', right + i * 8, y, right + 30, y - .12 * h, right + 30, y, right + i * 8, y + .09 * h)
   }
 }
 
-function rider({ c, box, disc, poly, light }: Surface, p: Person, x: number, feet: number, height: number, reaching = false) {
+function rider({ c, box, disc, poly, light, h }: Surface, p: Person, x: number, feet: number, height: number, reaching = false) {
   const marked = p.id === MARKED
-  const coat = marked ? gold : ['#ec8b74', '#85c9f6', '#dabdfd', '#52bea7', '#e8eef5'][p.id % 5]
+  const coat = marked ? gold : coats[p.id % coats.length]
   const skin = ['#ffce9f', '#ca8f6d', '#ffdfbe'][p.id % 3]
   c.save()
   c.translate(x, feet)
-  c.scale(height / 60, height / 60)
+  c.scale(Math.max(44, height) / 60, height / 60)
   disc(0, 0, 16, 3.4, '#03091499')
   if (marked) {
     light(0, -32, 32, 48, '#ffe247ad')
@@ -179,8 +184,10 @@ function rider({ c, box, disc, poly, light }: Surface, p: Person, x: number, fee
   poly('#0c174441', -8, -37, -4, -42, -4, -24, 5, -21, -9, -21)
   if (p.id % 2 === 0) box(-15, -24, 10, 12, marked ? '#91422a' : '#503537')
   if (reaching) {
-    poly(coat, 6, -41, 13, -36, 27, -37, 27, -32, 12, -30, 6, -34)
-    disc(28, -35, 3, 3, skin)
+    // Reach towards the upper call light regardless of screen proportions.
+    const hand = Math.max(-62, -.54 * h * 60 / height)
+    poly(coat, 5, -40, 16, -39, 27, hand - 1, 30, hand + 3, 19, -34, 6, -35)
+    disc(29, hand, 3, 3, skin)
   }
   c.restore()
 }
@@ -202,7 +209,7 @@ function lobby(s: Surface, frame: Frame, floor: number, option: boolean, active:
     c.strokeRect(27, y + 1, 339, h * .9 - 2)
     light(59, y + h * .46, 49, h * .42, '#45ffe977')
   }
-  text(String(floor), 60, y + h * .46, Math.min(39, h * .4), option ? mint : waiting ? '#fff6dd' : '#9ab5ce')
+  text(String(floor), 60, y + h * .46, Math.min(39, h * .52), option ? mint : waiting ? '#fff6dd' : '#9ab5ce')
   for (const dir of [-1, 1]) {
     const lit = line.some(p => Math.sign(p.to - p.from) === dir)
     const indicator = y + h * (.46 - dir * .13)
@@ -211,14 +218,19 @@ function lobby(s: Surface, frame: Frame, floor: number, option: boolean, active:
   }
   if (!waiting) return
   const seconds = Math.floor(frame.time - Math.min(...line.map(person => person.at)))
-  const size = Math.min(31, h * .365), cy = y + h * .47
-  box(94, cy - size * .73, 83, size * 1.46, '#071224d9')
-  text(seconds + 's', 135, cy, size, '#fdf5e1')
-  const count = Math.min(4, line.length)
-  if (line.length > count) text('+' + (line.length - count), 199, cy, size * .8, '#ffffff')
+  const count = Math.min(4, line.length), extra = line.length - count
+  const size = Math.min(extra ? 28 : 31, h * .48), cy = y + h * .47
+  const width = extra ? 71 : 83
+  box(94, cy - size * .73, width, size * 1.46, '#071224d9')
+  text(seconds + 's', 94 + width / 2, cy, size, '#fdf5e1')
+  if (extra) {
+    box(166, cy - 16, 48, 32, '#071224bf')
+    text('+' + extra, 190, cy, extra < 10 ? 24 : 21, '#ffffff')
+  }
   for (let i = count - 1; i >= 0; i--) {
-    const p = line[i], first = p.id === MARKED
-    rider(s, p, 303 - i * (line.length > count ? 25 : 31), y + h * .87, Math.min(h * (first ? .63 : .54), first ? 78 : 62), first && !reduced && frame.time < .95)
+    const p = line[i], marked = p.id === MARKED
+    const height = marked ? Math.min(78, h * .63) : Math.min(extra ? 54 : 62, h * .59)
+    rider(s, p, 303 - i * (extra ? 24 : 31), y + h * .87, height, marked && !reduced && frame.time < .95)
   }
 }
 
@@ -227,9 +239,10 @@ function cabin(s: Surface, car: Car, target: boolean, selected: boolean) {
   const x = center(car.id), y = row(car.floor) * h, load = car.riders.length
   const full = load === CAPACITY
   const color = full ? coral : mint
-  const lamp = target || selected ? mint : full ? coral : '#a1dffc'
+  const marked = car.riders.some(p => p.id === MARKED)
+  const lamp = marked ? gold : target || selected ? mint : full ? coral : '#a1dffc'
   const sign = (row(FLOORS) - .21) * h
-  const size = Math.min(35, h * .38)
+  const size = Math.min(35, h * .445)
   // The overhead display stays visible as the cabin moves.
   text(letter(car.id), x - 47, sign, size, '#e2efff')
   if (car.dir) triangle(s, x + 2, sign, Math.min(11, h * .1), car.dir, color)
@@ -239,38 +252,53 @@ function cabin(s: Surface, car: Car, target: boolean, selected: boolean) {
 
   c.save()
   c.translate(x, y)
-  const roof = Math.max(h * .25, Math.min(h * .34, 34)), deck = h * .87
-  if (target || selected) light(0, h * .42, bay * .91, h, '#70ffefa6')
-  for (let j = -2; j <= 2; j++) box(j * 7, row(FLOORS)*h - y, 2, y - row(FLOORS)*h, '#708daa')
+  // Short cross-sections keep the load readout beside the doors so nobody is squeezed under it.
+  const compact = h < 82
+  const roof = compact ? h * .1 : Math.max(h * .25, Math.min(h * .34, 34)), deck = h * .87
+  if (marked) light(0, h * .49, bay * .91, h, '#ffce4fd9')
+  else if (target || selected) light(0, h * .42, bay * .91, h, '#70ffefa6')
+  for (let j = -2; j <= 2; j++) box(j * 7, row(FLOORS) * h - y, 2, y - row(FLOORS) * h, '#708daa')
   // Chassis, brushed metal bevels, illuminated compartment, then the sliding glass panels.
   box(-84, 0, 168, h * .97, '#040f21')
-  box(-81, h*.016, 162, h*.93, grad(-81, 0, 162, 0, '#7195b6', '#d8ebf4', '#6689ac', '#436484', '#b9d4e1'))
-  box(-74, h*.03, 148, h*.875, '#102238')
-  box(-68, roof, 136, deck - roof, grad(0, roof, 0, deck-roof, '#e4f9f9', '#a1c4da', '#526e88'))
-  poly('#10243d62', -68, roof, -57, roof+5, -57, deck-4, -68, deck)
-  poly('#10243d62', 68, roof, 57, roof+5, 57, deck-4, 68, deck)
+  box(-81, h * .016, 162, h * .93, grad(-81, 0, 162, 0, '#7195b6', '#d8ebf4', '#6689ac', '#436484', '#b9d4e1'))
+  box(-74, h * .03, 148, h * .875, '#102238')
+  c.save()
+  if (compact) {
+    c.translate(24, 0)
+    c.scale(.68, 1)
+  }
+  box(-68, roof, 136, deck - roof, grad(0, roof, 0, deck - roof, '#e4f9f9', '#a1c4da', '#526e88'))
+  poly('#10243d62', -68, roof, -57, roof + 5, -57, deck - 4, -68, deck)
+  poly('#10243d62', 68, roof, 57, roof + 5, 57, deck - 4, 68, deck)
   box(-46, roof, 92, 2.5, '#f9ffff')
-  box(-66, h*.64, 132, 2, '#2f4e66')
-  box(-66, h*.78, 132, h*.09, '#8ea5b4')
-  for (let i = 0; i < load; i++) rider(s, car.riders[i], (i-(load-1)/2)*30, deck-1, Math.min(56, (deck - roof) * .79))
+  box(-66, h * .64, 132, 2, '#2f4e66')
+  box(-66, h * .78, 132, h * .09, '#8ea5b4')
+  // Stagger odd loads around the meeting point of the glass doors.
+  for (let i = 0; i < load; i++) {
+    const offset = (i - (load - 1) / 2) * 30 - (load % 2) * 14
+    const height = (deck - roof) * (car.riders[i].id === MARKED ? .78 : .87)
+    rider(s, car.riders[i], offset, deck - 1, Math.min(59, height))
+  }
   const panel = 68 * (1 - car.door)
   if (panel > .1) {
     for (const side of [-1, 1]) {
       const rail = side * 68, edge = rail - side * panel
-      box(rail, roof, edge-rail, deck-roof, grad(rail, 0, edge-rail, 0, '#03173177', '#32567911', '#285d8222'))
-      poly('#e1fbff25', rail, roof, rail - side*panel*.55, roof, rail, deck)
-      box(edge, roof, side * 2, deck-roof, '#36546b')
+      box(rail, roof, edge - rail, deck - roof, grad(rail, 0, edge - rail, 0, '#03173177', '#32567911', '#285d8222'))
+      poly('#e1fbff25', rail, roof, rail - side * panel * .55, roof, rail, deck)
+      box(edge, roof, side * 2, deck - roof, '#36546b')
     }
-  }
-  text(load + '/' + CAPACITY, 0, roof * .57, Math.min(29, roof * .83), color)
-  for (let i = 0; i < CAPACITY; i++) {
-    const u = (i < 2 ? -1 : 1) * (41 + (i % 2) * 13)
-    disc(u, roof * .56, 4, 4, i < load ? color : '#405166')
   }
   box(-68, deck, 136, 2.5, lamp)
   light(0, deck, 110, h * .09, lamp + '99')
-  if (target || selected || full) {
-    c.lineWidth = target ? 5 : 2
+  c.restore()
+  const labelSize = compact ? Math.min(27, h * .5) : Math.min(29, roof * .94)
+  text(load + '/' + CAPACITY, compact ? -48 : 0, compact ? h * .39 : roof * .56, labelSize, color)
+  for (let i = 0; i < CAPACITY; i++) {
+    const u = compact ? -66 + 12 * i : (i < 2 ? -1 : 1) * (41 + (i % 2) * 13)
+    disc(u, compact ? h * .75 : roof * .56, 4, 4, i < load ? color : '#405166')
+  }
+  if (target || selected || full || marked) {
+    c.lineWidth = target || marked ? 5 : 2
     c.strokeStyle = selected ? '#fff6e0' : lamp
     c.strokeRect(-84, 0, 168, h * .96)
   }
@@ -313,8 +341,8 @@ export function Building({ frame, options, chosen, selectedCar, onFloor, onCar, 
     function measure() {
       const { clientWidth: w, clientHeight: h } = node
       if (!w || !h) return
-      const dpr = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(2_000_000 / (w*h)))
-      const width = Math.round(w*dpr), height = Math.round(h*dpr)
+      const dpr = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(2_000_000 / (w * h)))
+      const width = Math.round(w * dpr), height = Math.round(h * dpr)
       setSize(prev => prev.width === width && prev.height === height ? prev : { width, height })
     }
     measure()

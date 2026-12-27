@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowCounterClockwise, ArrowsVertical, ChartBar, Clock, Eye, Person, SlidersHorizontal, UsersThree } from '@phosphor-icons/react'
 import type { ExperienceControls } from '~/components/ExperienceShell'
-import { useIncomingShareState, useShareableState } from '~/components/experiences/useShareableState'
+import { useIncomingShareState, useShareableState, useShareCapture } from '~/components/experiences/useShareableState'
 import { Action, Card, StepBar, Tabs, Tool, Transport, WorldStage, WorldTitle, type Step } from '~/components/experiences/world-kit'
 import { useI18n } from '~/i18n'
 import { useExperienceI18n } from '~/i18n/experience'
@@ -10,7 +10,7 @@ import { useWorldReducedMotion } from '~/lib/world-motion'
 import { cancelWorldFrame, requestWorldFrame, subscribeWorldPlayback } from '~/lib/world-playback'
 import { Building } from './Building'
 import { advance, depart, lab, pack, pick, report, restore, start, type Method, type Session } from './model'
-import { comparison, Details, planLabel, Results } from './Results'
+import { comparison, Details, planLabel, Results, rideStory } from './Results'
 import { Skyline } from './Scene'
 import { useLiftSound } from './sound'
 import { carStory, riderStory } from './story'
@@ -25,8 +25,33 @@ export function ElevatorDispatch({ controls }: { controls: ExperienceControls })
   const en = locale === 'en'
   const tx = useExperienceI18n()
   const incoming = useIncomingShareState()
+  const tower = useRef<HTMLDivElement>(null)
+  // Both canvases matter. Capturing only the larger layer would lose the people and cars.
+  useShareCapture(useCallback(() => {
+    const layers = tower.current?.querySelectorAll('canvas')
+    if (!layers?.length || layers[0].width < 2) return null
+    const photo = document.createElement('canvas')
+    photo.width = 1080
+    photo.height = 918
+    const ctx = photo.getContext('2d')
+    if (!ctx) return null
+    const sky = ctx.createLinearGradient(0, 0, 0, photo.height)
+    sky.addColorStop(0, '#101e31')
+    sky.addColorStop(.64, '#665768')
+    sky.addColorStop(1, '#07090d')
+    ctx.fillStyle = sky
+    ctx.fillRect(0, 0, photo.width, photo.height)
+    const ratio = layers[0].width / layers[0].height
+    const width = Math.min(1000, 800 * ratio)
+    for (const layer of layers) ctx.drawImage(layer, (photo.width - width) / 2, 30, width, width / ratio)
+    return photo.toDataURL('image/jpeg', .92)
+  }, []))
   const reduced = useWorldReducedMotion()
   const [s, set] = useState(() => restore(incoming))
+  const previous = useRef<Session | null>(null)
+  useEffect(() => {
+    if (s.phase === 'report' && !s.lab) previous.current = { ...s, details: false }
+  }, [s])
   const [inspect, setInspect] = useState<number | null>(null)
   const { phase, time, seed, strategy, playing } = s
   const opening = phase === 'lobby', choosing = phase === 'pick' || phase === 'lab'
@@ -67,7 +92,9 @@ export function ElevatorDispatch({ controls }: { controls: ExperienceControls })
   const question = tx('三部电梯，为什么我还在等？')
   useShareableState({
     state: pack(s), question,
-    summary: '#' + seed + ' · ' + rule + (finished || phase === 'ride' ? ' · ' + plan : ''),
+    summary: finished
+      ? plan + ' · ' + (en ? `Mina waited ${rider.wait} s` : `小满等了 ${rider.wait} 秒`)
+      : '#' + seed + ' · ' + rule + (phase === 'ride' ? ' · ' + plan : ''),
   })
 
   const move = (next: Session) => { setInspect(null); set(next) }
@@ -100,7 +127,11 @@ export function ElevatorDispatch({ controls }: { controls: ExperienceControls })
   })
   const nextSeed = SEEDS[(SEEDS.findIndex(n => n === seed) + 1) % SEEDS.length]
   const changeRule = (rule: Strategy) => move(lab(start(seed, rule)))
-  const goReport = (second: boolean) => move({ ...report(s, run), lab: second })
+  const goReport = (second: boolean) => {
+    const last = previous.current
+    if (!second && explore && last && last.seed === seed && last.strategy === strategy) move(last)
+    else move({ ...report(s, run), lab: second })
+  }
   const chapters = [
     { id: 'lobby', label: tx('大堂'), icon: Person },
     { id: 'pick', label: tx('派梯'), icon: ArrowsVertical },
@@ -118,16 +149,15 @@ export function ElevatorDispatch({ controls }: { controls: ExperienceControls })
   ]
   const now = opening ? 'lobby' : finished ? (s.lab ? 'end' : 'report') : s.lab ? 'lab' : 'pick'
   const story = riderStory(locale, rider, moment)
-  const hero = opening ? question : finished ? tx('谁的时间变了？') : explore ? tx('换个目标') :
+  const hero = opening ? (en ? question : <>三部电梯，<wbr/><span className="ed-line">为什么我还在等？</span></>) : finished ? tx('等待变了多少？') : explore ? tx('换个目标') :
     choosing ? tx('先接谁？') : plan
-  const copy = opening ? tx('满载的 A 梯开走了。帮黄衣小满早点上车，谁会多等？')
+  const copy = opening ? tx('满载的 A 梯开走了。帮穿黄衣的小满早点上车，谁会多等？')
     : finished ? comparison({ run, baseline: nearest, en })
     : explore ? tx('同一批人，同一秒。点楼层改派，或选一个目标回放。')
-    : choosing ? tx('点亮框里的乘客，或拖动空闲的 B 梯。只能改派一次。')
-    : s.method === 'mean' ? tx('逐一回放可选楼层，选出这批人平均等待最短的一次。')
-    : s.method === 'auto' && strategy === 'zone' ? tx('空梯优先服务自己的区域，区内无人呼叫就跨区。')
-    : en ? `B goes to floor ${run.floor ?? run.auto} first. Watch when Mina boards.`
-      : `B 梯先去 ${run.floor ?? run.auto} 层。留意小满什么时候上车。`
+    : choosing ? tx('点一下亮框里的乘客，或把空闲的 B 梯拖到那一层。')
+    : time >= DECISION && time < DECISION + 6 && s.method === 'mean' ? tx('逐一回放可选楼层，选出这批人平均等待最短的一次。')
+    : time >= DECISION && time < DECISION + 6 && s.method === 'auto' && strategy === 'zone' ? tx('空梯优先服务自己的区域，区内无人呼叫就跨区。')
+    : rideStory({ run, baseline: nearest, en }, time)
   const floorName = (floor: number) => en ? 'Floor ' + floor : floor + ' 层'
   const name = en ? 'Mina' : '小满'
   const kicker = finished ? plan + ' · #' + seed :
@@ -156,7 +186,7 @@ export function ElevatorDispatch({ controls }: { controls: ExperienceControls })
                   </>}
                   {phase === 'pick' &&
                     <div className="ed-calls">
-                      <p>{en ? 'B is free · 6 s in' : '第 6 秒 · B 梯空了'}</p>
+                      <p>{en ? 'B is free · One call at 6 s' : '第 6 秒 · B 梯空了 · 只能改派一次'}</p>
                       {base.options.map(f => <Action key={f} onClick={() => dispatch('hand', f)}>
                         <span>{floorName(f)}</span>
                         <span>{f === rider.from ? name : f === run.oldest ? tx('等得最久') : f === base.auto ? tx('自动首选') : tx('候梯中')}</span>
@@ -186,17 +216,18 @@ export function ElevatorDispatch({ controls }: { controls: ExperienceControls })
             </Card>}
             {s.details && <Details run={run} baseline={nearest} en={en} close={close}/>}
           </div>
-          <div className="ed-building">
+          <div className="ed-building" ref={tower}>
             <Building frame={frame} options={choosing ? base.options : none} chosen={s.floor ?? run.auto} selectedCar={s.car}
               onFloor={onFloor} onCar={onCar} en={en} reduced={reduced} readOnly={finished}/>
           </div>
           <div className="ed-tools" data-experience-overlay="true">
             {finished ? <div className="ed-still">
-              <span>{en ? `Boarding replay · Mina at ${moment} s` : `上车定格 · 小满在第 ${moment} 秒上车`}</span>
+              <span>{en ? `Mina boards · ${moment} s` : `小满上车 · 第 ${moment} 秒`}</span>
               <Action icon={Eye} onClick={replay}>{tx('重放')}</Action>
             </div> : choosing ?
               <div className="ed-still"><span>{en ? `Longest wait · floor ${run.oldest}` : `等得最久 · ${run.oldest} 层`}</span>
-                <Action icon={Eye} onClick={() => dispatch('auto')}>{en ? 'Watch ' + rule : '看' + rule}</Action>
+                {explore ? <span>{en ? 'Auto → ' + floorName(run.auto) : '自动首选 → ' + floorName(run.auto)}</span> :
+                  <Action icon={Eye} onClick={() => dispatch('auto')}>{en ? (strategy === 'nearest' ? 'Run nearest' : 'Run zones') : '看' + rule}</Action>}
               </div> :
               <Transport label={tx('模拟时间')} value={time} min={0} max={opening ? DECISION : run.duration} step={.1}
                 playing={playing} playLabel={playing ? tx('暂停') : tx('继续')} start={speed + '×'}

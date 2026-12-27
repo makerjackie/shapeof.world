@@ -6,6 +6,16 @@
   user-select: none;
   -webkit-user-select: none;
 }
+.lift-cutaway::before {
+  content: '';
+  position: absolute;
+  top: 99%;
+  left: 1%;
+  width: 95%;
+  height: 8%;
+  background: linear-gradient(to bottom, #08111d, #040a14aa 30%, #040a1400);
+  pointer-events: none;
+}
 .lift-cutaway canvas {
   position: absolute;
   inset: 0;
