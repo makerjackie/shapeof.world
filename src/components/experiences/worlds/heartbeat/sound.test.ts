@@ -71,6 +71,50 @@ describe('heart sound lifecycle', () => {
     expect(sources).toHaveLength(4)
   })
 
+  it('waits through a long render for the matching visible closure and fires only once', () => {
+    const { context, sources } = probe(), player = new Thump()
+    player.start()
+    player.play(true, 214)
+    player.present(200)
+    expect(sources).toHaveLength(0)
+    context.currentTime = .277
+    player.present(214)
+    player.present(215)
+    expect(sources).toHaveLength(4)
+    expect(sources[0].startAt).toBeCloseTo(.282)
+    player.play(false, 557)
+    context.currentTime = 2.81
+    player.present(559)
+    expect(sources).toHaveLength(8)
+    expect(sources[4].startAt).toBeCloseTo(2.815)
+    player.close()
+  })
+
+  it('discards a pending cue on interruption, hidden tabs, mute or a missed visual window', () => {
+    const { page, sources } = probe(), player = new Thump()
+    player.start()
+    player.play(true, 210)
+    player.hush()
+    player.present(210)
+    player.play(false, 557)
+    player.present(639)
+    player.present(557)
+    player.play(true, 212)
+    page.hidden = true
+    player.present(212)
+    page.hidden = false
+    player.present(213)
+    player.play(false, 557)
+    setWorldAudioMuted(true)
+    player.present(558)
+    setWorldAudioMuted(false)
+    player.present(558)
+    player.play(false, 557)
+    player.close()
+    player.present(557)
+    expect(sources).toHaveLength(0)
+  })
+
   it('silences both primary and delayed components, including the old chest response, before the next attack', () => {
     const { context, sources, outputs } = probe(), player = new Thump()
     player.start()

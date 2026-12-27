@@ -97,7 +97,7 @@ export function SoundCheck({ view, part, running, marked, focus, pending, reduce
           <span className="hb-brief">{tx(closure ? picked.result : picked.prompt)}</span>
         </p>
       </Card>}
-      <Trace view={view} part={part} paired={paired} onChange={scrub} label={tx('心电图')} note={note} readout={readout + ' · ' + note}>
+      <Trace view={view} part={part} paired={paired} held={!running} onChange={scrub} label={tx('心电图')} note={note} readout={readout + ' · ' + note}>
         <div className="hb-sounds" data-marks={marked} data-phase={stage} data-pending={pending ?? ''}>
           {SOUNDS.map(id => <SoundPoint key={id} id={id} check={check} marked={marked === 'both' || marked === id}
             active={focus === id} onset={onset === id} />)}

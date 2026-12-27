@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { decodeShareState, encodeShareState, readNumber, readOption } from '~/lib/share-state'
 import { crossed, ecgAt, FASTEST, FULL, leftHeartAt, poseAt, SLOWEST, STROKE, timesAt } from './model'
-import { limitedHeart } from './quality'
+import { limitedHeart, lowerHeartDensity } from './quality'
 import { addMark, closureAt, CYCLE, INTERVAL, LAST_MS, onsetAt, onTick, SOUND, SOUNDMARKS, SOUNDS, soundWindow, valveSound } from './sounds'
 
 describe('two closures on the same left ventricle', () => {
@@ -13,6 +13,18 @@ describe('two closures on the same left ventricle', () => {
     expect(limitedHeart({ deviceMemory: 2 })).toBe(true)
     expect(limitedHeart({ connection: { saveData: true } })).toBe(true)
     expect(limitedHeart({ connection: { effectiveType: 'slow-2g' } })).toBe(true)
+  })
+  it('keeps native detail through isolated stalls but reduces the buffer when most samples stay slow', () => {
+    const slow = Array(8).fill(14)
+    expect(lowerHeartDensity(2, 3, slow)).toBeCloseTo(1.35)
+    expect(lowerHeartDensity(1.35, 3, slow)).toBe(1)
+    expect(lowerHeartDensity(1, 3, slow)).toBe(.85)
+    expect(lowerHeartDensity(.85, 1, slow)).toBe(.85)
+    expect(lowerHeartDensity(2, 1, slow)).toBe(.85)
+    expect(lowerHeartDensity(2, 1, [0, 5])).toBe(2)
+    expect(lowerHeartDensity(1, 2, [4, 19, 24, 15, 10, 23, 39, 33])).toBe(1)
+    expect(lowerHeartDensity(1, 2, [4, 19, 24, 15, 10, 23, 24, 33])).toBe(.85)
+    expect(lowerHeartDensity(2, 2, [6, 29, 28, 30, 36, 35, 42, 32])).toBeCloseTo(1.65)
   })
   it('lets the same two decisions be checked in either order, only once per sound', () => {
     for (const id of SOUNDS) {

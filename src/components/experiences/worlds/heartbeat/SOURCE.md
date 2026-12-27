@@ -125,8 +125,15 @@ Playing one cycle takes about 6 seconds at 7× the modeled duration. Holding
 an event shows the preceding 65 ms over 0.91 seconds (14×). A tap, release
 or reduced-motion selection can land directly on the same closure. Sounds
 keep their original pitch and duration. Only their trigger times move.
-Manual comparisons and the guided example have distinct states. A seek
-does not play past sounds. No new external assets were added.
+Manual comparisons and the guided example have distinct states. On this
+comparison screen, the crossing requests one sound and the corresponding
+visible cue releases it as the controls update. This keeps the oscillator
+from getting a long frame ahead of the valve indicator. Seeking, pausing
+and leaving discard pending cues. A missed cue is not replayed later.
+Physical screen and speaker latency can still differ. The stopped comparison
+draws on demand. Once the camera, cut and blood shading have settled, the
+same 3D view and ECG need no repeated draws. Moving, resizing, or choosing
+another valve redraws the view. No new external assets were added.
 
 After a comparison, the warm band on the ECG measures the time from one
 closure to the other. Its height has no physiological meaning. Each button
@@ -139,3 +146,9 @@ to 75% of the standard cutaway. Neither the highlight nor that transparency
 is a property of blood. With Data Saver, a 2G-class connection, at most four
 logical CPUs or at most 4 GiB of reported memory, the scene keeps the
 1,024-pixel textures and omits the additional high-resolution downloads.
+If at least seven of eight short measurement windows stay below 25 frames
+per second, the 3D drawing buffer can step down to 0.85 pixels per CSS
+pixel after supersampling has been shed. It can return to one pixel per
+CSS pixel once the monitor reports sustained smooth frames. Labels and
+the ECG do not share that buffer. If WebGL resources are lost while a
+valve is parked, the blood layer is redrawn on restoration.

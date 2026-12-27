@@ -15,7 +15,7 @@ const CLEAR = { inlet: [6, 15], outlet: [9, 17] } as const
 type Gate = { k: 'inlet' | 'outlet'; mark: number; i: number; ring: { at: T.Vector3Tuple; axis: T.Vector3Tuple; radius: number }; x: number; y: number; z: number }
 /** Blood carried by the beat: it stops at a shut valve and rushes through an open one. Lies on the given sheet, which follows the cut. */
 export function Blood({ view, simple, sheet, section, across }: { view: MutableRefObject<View>; simple: boolean; sheet: T.BufferGeometry; section: Section; across: { uX: { value: T.Vector3 }; uY: { value: T.Vector3 } } }) {
-  const heart = useHeart(), { gl, camera, size } = useThree(), count = simple ? 700 : 1200, mesh = useRef<T.Mesh>(null)
+  const heart = useHeart(), { gl, camera, size, invalidate } = useThree(), count = simple ? 700 : 1200, mesh = useRef<T.Mesh>(null)
   const liquid = useMemo(() => new Ink(count, section, across), [count, section, across]), kit = useMemo(() => ({ at: new T.Vector3(), ahead: new T.Vector3(), side: new T.Vector3(), up: new T.Vector3(), way: new T.Vector3() }), [])
   /** Each route with its middle line as it lies in this frame, its two valves and how firmly they hold the blood back. */
   const paths = useMemo(() => ROUTE_NAMES.map((name, n) => {
@@ -26,12 +26,25 @@ export function Blood({ view, simple, sheet, section, across }: { view: MutableR
     valid: false, rate: 0, cut: new T.Vector4(), width: 0, height: 0,
     pose: new T.Matrix4(), lens: new T.Matrix4(), pixels: new T.Vector2(),
   }), [])
+  // A restored context has no offscreen density texture, even if the
+  // camera and clock are exactly where the visitor left them.
+  useEffect(() => {
+    const canvas = gl.domElement
+    const release = () => { cache.valid = false; liquid.dispose() }
+    const refresh = () => { cache.valid = false; invalidate() }
+    canvas.addEventListener('webglcontextlost', release)
+    canvas.addEventListener('webglcontextrestored', refresh)
+    return () => {
+      canvas.removeEventListener('webglcontextlost', release)
+      canvas.removeEventListener('webglcontextrestored', refresh)
+      liquid.dispose()
+    }
+  }, [cache, gl, invalidate, liquid])
   const drops = useMemo(() => Array.from({ length: count }, (_, i) => {
     const r = (n: number) => { const x = Math.sin(i * 127.1 + n * 311.7) * 43758.5453; return x - Math.floor(x) }, path = paths[i % 4]
     return { path, at: r(1) * path.route.length, wide: Math.sqrt(r(2)) * .55, angle: r(3) * 6.283, turn: (r(5) - .5) * .0016, pace: .82 + r(6) * .36, size: 3.6 + r(7) * r(7) * 6 }
   }), [paths, count])
   useEffect(() => { drops.forEach((d, i) => liquid.fresh.setX(i, d.path.fresh ? 1 : 0)); liquid.fresh.needsUpdate = true }, [drops, liquid])
-  useEffect(() => () => liquid.dispose(), [liquid])
   useFrame((_, delta) => {
     const v = view.current, on = beat.blood.value = T.MathUtils.damp(beat.blood.value, v.blood, 3, delta); beat.time.value += v.step * .001; if (mesh.current) mesh.current.visible = on > .01; if (on <= .01 || beat.cut.value.w > 94) return
     const plane = beat.cut.value, step = v.step, h = hold.current

@@ -38,14 +38,14 @@ export function useWarmHeart(inside: boolean) {
 const dress = (t: T.Texture, color: boolean, gl: T.WebGLRenderer) => { t.flipY = false; t.colorSpace = color ? T.SRGBColorSpace : T.NoColorSpace; t.anisotropy = Math.min(8, gl.capabilities.getMaxAnisotropy()); t.needsUpdate = true; return t }
 /** Loads finer pictures in the background and puts each in its place once the graphics card has it. */
 function useFiner(material: T.ShaderMaterial, list: readonly (readonly [slot: string, file: string, color: boolean])[]) {
-  const { gl } = useThree()
+  const { gl, invalidate } = useThree()
   useEffect(() => {
     if (limitedHeart(navigator) || gl.capabilities.maxTextureSize < 2048) return
     let here = true; const loader = new T.TextureLoader(), mine: T.Texture[] = []
-    for (const [slot, file, color] of list) loader.load(at(file), t => { if (!here) return t.dispose(); gl.initTexture(dress(t, color, gl)); mine.push(t); material.uniforms[slot].value = t })
+    for (const [slot, file, color] of list) loader.load(at(file), t => { if (!here) return t.dispose(); gl.initTexture(dress(t, color, gl)); mine.push(t); material.uniforms[slot].value = t; invalidate() })
     return () => { here = false; mine.forEach(t => t.dispose()) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [material, gl])
+  }, [material, gl, invalidate])
 }
 
 /** Warm only the small textures and sections. Defer the high-resolution
@@ -64,7 +64,7 @@ export function Body({ view, simple }: { view: MutableRefObject<View>; simple: b
     const timer = setTimeout(loadInside, 2500)
     return () => clearTimeout(timer)
   }, [inside, requested])
-  useFrame((_, delta) => {
+  useFrame(({ frameloop, invalidate }, delta) => {
     const v = view.current, t = timesAt(v.rate), pose = poseAt(v.ms, t)
     beat.squeeze.value = pose.squeeze; beat.kick.value = pose.kick; beat.inlet.value = pose.inlet; beat.outlet.value = pose.outlet
     beat.now.value = ((v.ms % t.beat) + t.beat) % t.beat; beat.back.value = Math.min(t.stop + 30, t.beat)
@@ -73,6 +73,13 @@ export function Body({ view, simple }: { view: MutableRefObject<View>; simple: b
     const cut = CUTS[v.cut]
     if (!v.ready || !v.tracking) moveCut(cut.n, T.MathUtils.lerp(cut.closed, cut.open, v.ready ? v.open : 0), delta, 6.5)
     const c = beat.cut.value; opened.value = T.MathUtils.smoothstep(94 - c.w, 0, 30); upright.value = T.MathUtils.smoothstep(c.z, .55, .85)
+    // Damping still has to finish if we landed directly on a held valve.
+    // Stop once the remaining cut offset and blend changes are subpixel.
+    if (frameloop === 'demand' && v.ready && (
+      Math.abs(c.w - cut.open) > .0001 ||
+      Math.abs(c.x - cut.n.x) + Math.abs(c.y - cut.n.y) + Math.abs(c.z - cut.n.z) > .00001 ||
+      Math.abs(beat.blood.value - v.blood) > .0005 || beat.tour.value > .0005 || beat.wave.value > .0005
+    )) invalidate()
   }, -4)
   return <><Outside simple={simple} />{(inside || requested) && <Suspense fallback={null}><Inside view={view} simple={simple} /></Suspense>}</>
 }
@@ -84,7 +91,7 @@ function Outside({ simple }: { simple: boolean }) {
 }
 const VALVES = ['mitral', 'tricuspid', 'aortic', 'pulmonary'] as const, SHEET = new T.PlaneGeometry(300, 300, 60, 150), FORWARD = new T.Vector3(0, 0, 1), turn = new T.Quaternion(), way = new T.Vector3()
 function Inside({ view, simple }: { view: MutableRefObject<View>; simple: boolean }) {
-  const { gl } = useThree(), skin = useLoader(Skins, at('skin.bin')).get('outer')!, all = useLoader(Skins, at('inside.bin')), section = useLoader(Cuts, at('section.bin')), group = useRef<T.Group>(null)
+  const { gl, invalidate } = useThree(), skin = useLoader(Skins, at('skin.bin')).get('outer')!, all = useLoader(Skins, at('inside.bin')), section = useLoader(Cuts, at('section.bin')), group = useRef<T.Group>(null)
   const pictures = useLoader(T.TextureLoader, INNER)
   useLayoutEffect(() => {
     const v = view.current
@@ -92,8 +99,9 @@ function Inside({ view, simple }: { view: MutableRefObject<View>; simple: boolea
     junctionUniforms.uJunctionAt.value.copy(section.bodyAt)
     junctionUniforms.uJunctionSize.value.copy(section.bodySize)
     v.ready = true
+    invalidate()
     return () => { v.ready = false; junctionUniforms.tJunction.value = null }
-  }, [section, view])
+  }, [section, view, invalidate])
   const kit = useMemo(() => {
     const [rooms, outlet, bump, grainA, grainB] = pictures.map((t, i) => dress(t, i < 2, gl)), across = { uX: { value: new T.Vector3(1, 0, 0) }, uY: { value: new T.Vector3(0, 1, 0) } }
     return {

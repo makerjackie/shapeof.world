@@ -1,4 +1,5 @@
 import { isWorldAudioMuted, isWorldPaused } from '~/lib/world-playback'
+import { onsetAt } from './sounds'
 
 /**
  * One knock: `at` seconds after the valve shuts, a low tone that sinks from `high` to `low` hertz and dies within `long` seconds.
@@ -61,6 +62,7 @@ export class Thump {
   private context: AudioContext | null = null
   private voice: { gate: GainNode; sources: AudioScheduledSourceNode[] } | null = null
   private enabled = false
+  private waiting: { first: boolean; frame: number } | null = null
 
   start() {
     if (typeof AudioContext === 'undefined' || document.hidden) return
@@ -71,9 +73,21 @@ export class Thump {
     if (this.context.state !== 'running') void this.context.resume().catch(() => {})
   }
 
-  play(first: boolean) {
+  /** A heavy frame can delay the React commit long after the model crossing.
+   * In the comparison, wait for the illuminated button before scheduling
+   * the oscillator. Ignore older renders and drop a missed cue, never replay
+   * it after a seek or on the next lap. Other views use the live clock. */
+  present(part: number) {
+    const cue = this.waiting
+    if (!cue || part < cue.frame) return
+    this.waiting = null
+    if (onsetAt(part) === (cue.first ? 's1' : 's2')) this.play(cue.first)
+  }
+
+  play(first: boolean, frame?: number) {
     const c = this.context
     if (!this.enabled || !c || c.state !== 'running' || document.hidden || isWorldPaused() || isWorldAudioMuted()) return
+    if (frame !== undefined) { this.waiting = { first, frame }; return }
     this.hush()
     // The gate is downstream of the chest. A fresh voice never receives
     // reverb left behind by the previous gesture or the preceding beat.
@@ -84,6 +98,7 @@ export class Thump {
   }
 
   hush() {
+    this.waiting = null
     const c = this.context, voice = this.voice
     if (!c || !voice) return
     this.voice = null

@@ -1,4 +1,4 @@
-import { useEffect, useRef, type MutableRefObject, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, type MutableRefObject, type ReactNode } from 'react'
 import { ecgAt, timesAt, workAndRest } from './model'
 import type { View } from './Heart'
 import { CYCLE as PLOT, INTERVAL } from './sounds'
@@ -82,22 +82,22 @@ function drawTrace(c: CanvasRenderingContext2D, w: number, h: number, ms: number
 }
 
 /** A native range above the plot makes scrubbing work with touch and keyboard. */
-export function Trace({ view, label, note, part, onChange, readout, children, paired = false }: {
+export function Trace({ view, label, note, part, onChange, readout, children, paired = false, held = false }: {
   view: MutableRefObject<View>; label: string; note: string; part: number
-  onChange: (value: number) => void; readout: string; children?: ReactNode; paired?: boolean
+  onChange: (value: number) => void; readout: string; children?: ReactNode; paired?: boolean; held?: boolean
 }) {
   const canvas = useRef<HTMLCanvasElement>(null)
-  const compare = !!children
-  useEffect(() => {
+  const compare = !!children, still = held ? part : undefined
+  useLayoutEffect(() => {
     const el = canvas.current, c = el?.getContext('2d')
     if (!el || !c) return
     let frame = 0, last = -1
     const draw = () => {
-      frame = requestAnimationFrame(draw)
+      if (still === undefined) frame = requestAnimationFrame(draw)
       const w = el.clientWidth, h = el.clientHeight, scale = Math.min(2, devicePixelRatio)
       if (!w || !h) return
       // Avoid round-off below a valve boundary on a paused positive tick.
-      const phase = view.current.ms % PLOT.beat
+      const phase = still ?? (view.current.ms % PLOT.beat)
       const ms = phase < 0 ? phase + PLOT.beat : phase
       const width = Math.round(w * scale), height = Math.round(h * scale)
       if (el.width !== width || el.height !== height) {
@@ -109,8 +109,10 @@ export function Trace({ view, label, note, part, onChange, readout, children, pa
       drawTrace(c, w, h, ms, compare, paired)
     }
     draw()
-    return () => cancelAnimationFrame(frame)
-  }, [view, compare, paired])
+    const resize = still === undefined ? null : new ResizeObserver(draw)
+    resize?.observe(el)
+    return () => { resize?.disconnect(); cancelAnimationFrame(frame) }
+  }, [view, compare, paired, still])
   return <figure className="hb-trace wk-glass" data-compare={compare || undefined} data-experience-overlay="true">
     <figcaption><b>{label}</b><span>{note}</span></figcaption>
     <div className="hb-plot">

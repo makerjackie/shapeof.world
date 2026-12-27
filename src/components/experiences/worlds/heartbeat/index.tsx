@@ -1,5 +1,5 @@
 import { ArrowCounterClockwise, ArrowsClockwise, CircleHalf, Drop, Heart as HeartIcon, Heartbeat as Pulse, Lightning, SpeakerHigh, SpeakerSlash } from '@phosphor-icons/react'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ExperienceControls } from '~/components/ExperienceShell'
 import { useIncomingShareState, useShareableState } from '~/components/experiences/useShareableState'
 import { Action, Card, Hint, StepBar, Tool, Tools, Transport, WorldStage, WorldTitle, type Step } from '~/components/experiences/world-kit'
@@ -64,6 +64,8 @@ function Heartbeat({ controls }: { controls: ExperienceControls }) {
   })
   const trip = useRef(newTrip(readNumber(incoming, 'trip', 0, { min: 0, max: 1 })))
   const [now, setNow] = useState(() => ({ part: phase(start), place: 'ra' as Place, share: trip.current.share }))
+  // Schedule the two comparison sounds only once the matching valve cue reaches the DOM.
+  useLayoutEffect(() => { if (checking) player.present(now.part) }, [checking, now, player])
   // A short lead-in gives the camera time to reach the valve before the sound.
   const hold = useRef<number | null>(still ? null : span?.[1] ?? null)
   const settle = useRef(span && !still ? .8 : 0), elapsed = useRef(0)
@@ -136,9 +138,9 @@ function Heartbeat({ controls }: { controls: ExperienceControls }) {
     if (ended && pending.current) record(pending.current)
     let sounded = false
     if (v.step) {
-      const t = timesAt(v.rate)
-      if (crossed(before, v.ms, t.shut, t.beat)) { player.play(true); sounded = true }
-      if (crossed(before, v.ms, t.stop, t.beat)) { player.play(false); sounded = true }
+      const t = timesAt(v.rate), frame = checking ? v.ms : undefined
+      if (crossed(before, v.ms, t.shut, t.beat)) { player.play(true, frame); sounded = true }
+      if (crossed(before, v.ms, t.stop, t.beat)) { player.play(false, frame); sounded = true }
     }
     // Updating the caption must not redraw the entire control tree at 60 Hz.
     if (mode === 'beat' || mode === 'rate') return
@@ -148,7 +150,7 @@ function Heartbeat({ controls }: { controls: ExperienceControls }) {
       setNow(n => part === n.part && p.place === n.place && p.share === n.share
         ? n : { part, place: p.place, share: p.share })
     }
-  }, [mode, player, record, setRunning, slow, tune])
+  }, [checking, mode, player, record, setRunning, slow, tune])
 
   const play = (cue?: [number, number], delay = 0) => {
     player.hush()
@@ -268,7 +270,7 @@ function Heartbeat({ controls }: { controls: ExperienceControls }) {
     } else {
       scrub(SOUND[id].at)
       record(id)
-      player.play(id === 's1')
+      player.play(id === 's1', SOUND[id].at)
     }
   }
   const seek = (value: number) => {
@@ -315,7 +317,7 @@ function Heartbeat({ controls }: { controls: ExperienceControls }) {
 
   return (
     <WorldStage id="heartbeat" label={tx('心脏跳一下')} controls={controls} shade="side">
-      <Scene view={view} trip={trip} mode={mode} shot={shot} shotKey={mode === 'follow' ? 'follow' : here}
+      <Scene view={view} trip={trip} mode={mode} resting={checking && !running} shot={shot} shotKey={mode === 'follow' ? 'follow' : here}
         reset={reset} spin={spin} pins={pins} picked={picked} pinName={name} onPick={inspect} onTick={tick} />
 
       {here === 'front' && <WorldTitle key={here} opening kicker={tx('静息时，每分钟 70 次')} title={tx('心脏跳一下')}
