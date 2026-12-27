@@ -189,13 +189,15 @@ function chemistry(main:T.Group) {
   // Keep the same gold atom. Only bring the oxygen symbols into view.
   core.visible = false
   const shine=glow(atoms,'#ffbe49',.86,1.36)
-  const trace = v3(), a = v3()
+  const trace = v3(), a = v3(), tangent = v3(), shift = v3()
+  const displacement = (out:T.Vector3, release:number, exit:number) =>
+    out.set(.47*release+exit*1.03, .23*release+exit*1.41, .42*release+.56*sin(exit*PI)+.33*exit)
   const shineLight = new T.PointLight('#ffb74e',1.23,1.89,1.02)
   main.add(shineLight)
   const path=new T.CatmullRomCurve3([[ -1.31,1.22,.51],[-.76,1.14,.5],[-.41,.625,.52],
     [-.29,.2,.553],[.14,-.155,.51]].map(p=>v3(...p)))
   return {
-    trace,
+    trace, tangent,
     show(seconds:number, cut:number) {
       const {t,split,enter,release,exit,visible} = oxidation(seconds)
       path.getPointAt(enter,a)
@@ -220,8 +222,14 @@ function chemistry(main:T.Group) {
         unit.visible = unit.scale.x>.005
       }
       const target=units[0].position
-      molecule.position.copy(target).add(v3(.47*release + exit*1.03,.23*release+exit*1.41,
-        .42*release+.56*sin(exit*PI)+.33*exit))
+      molecule.position.copy(target).add(displacement(shift,release,exit))
+      // Compute a local direction from the same curve as the carbon.
+      // A still, a rewind and a forward pass must give the same answer.
+      if (t>=5.45 && t<9.6) {
+        const next = oxidation(t+.09)
+        displacement(tangent,next.release,next.exit).sub(shift)
+      } else if (enter>0 && enter<1) path.getTangentAt(enter,tangent)
+      else tangent.setScalar(0)
       molecule.rotation.set(.006,.21*cos(t),-.37+exit*.79)
       molecule.scale.setScalar(visible*(1+.42*exit))
       left.scale.setScalar(release)
@@ -279,6 +287,11 @@ export function makeCell():Lens {
       atp.update()
       atp.cloud.visible=cut>.6
     },
-    marker(out) {main.updateWorldMatrix(true,false);out.copy(cycle.trace).applyMatrix4(main.matrixWorld);return visible},
+    marker(out,tangent) {
+      main.updateWorldMatrix(true,false)
+      out.copy(cycle.trace).applyMatrix4(main.matrixWorld)
+      tangent?.copy(cycle.tangent).transformDirection(main.matrixWorld)
+      return visible
+    },
   }
 }

@@ -197,12 +197,15 @@ export function Scene(props: Props) {
       } else elapsed = 0
     }
     eye.onView = view => current.current.update({view})
-    eye.onMarker = (x,y,visible) => {
+    eye.onMarker = (x,y,visible,angle) => {
       const node = marker.current
       if (!node) return
       node.style.visibility = visible ? 'visible' : 'hidden'
       if (visible) {
         node.style.transform = `translate3d(${Math.round(x)}px,${Math.round(y)}px,0)`
+        if (angle === undefined) node.style.removeProperty('--carbon-heading')
+        else node.style.setProperty('--carbon-heading',angle+'deg')
+        node.toggleAttribute('data-direction',angle !== undefined)
         const side = x < surface.clientWidth - 160 ? 'right' : 'left'
         if (node.dataset.side !== side) node.dataset.side = side
       }

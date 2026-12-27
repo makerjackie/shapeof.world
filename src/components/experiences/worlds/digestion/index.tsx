@@ -50,6 +50,7 @@ export function Digestion({ controls }: { controls: ExperienceControls }) {
   const api = useRef<Controls | null>(null), pins = useRef<HTMLDivElement>(null)
   const marker = useRef<HTMLDivElement>(null)
   const source = useRef<Live | null>(null)
+  const returnFocus = useRef(false)
   const [live,setLive] = useState<Live>(() => {
     const linked = readTrace(incoming)
     if (linked) return { ...linked, reduced, reset: 0 }
@@ -123,12 +124,14 @@ export function Digestion({ controls }: { controls: ExperienceControls }) {
   // This is one StepBar stop with its own seekable clock. The original
   // meal, local loops and 24-hour comparison remain freely accessible.
   function beginTrace(time = 0) {
+    returnFocus.current = false
     if (!trace) source.current = { ...live, ...api.current?.eye.timecode(), focus:null }
     api.current?.sound.cue('pick')
     setPhase(0)
     update({ ...enterTrace(live,{ time, pace:1 }), reset:live.reset+1 })
   }
-  function exitTrace() {
+  function exitTrace(byKey = false) {
+    returnFocus.current = byKey
     const previous = source.current
     if (!previous) return go('meal')
     source.current = null
@@ -211,9 +214,36 @@ export function Digestion({ controls }: { controls: ExperienceControls }) {
   escapeTrace.current = () => {
     if (focus) update({focus:null})
     else if (trace && !trace.dismissed && (trace.preview || !playing && trace.mark === tenth(trace.time))) dismissTrace()
-    else if (trace) exitTrace()
+    else if (trace) exitTrace(true)
   }
-  const canEscape = !!focus || !!trace
+  // The marker becomes focusable only after projecting it onto the new
+  // lens. Restore the keyboard's starting point unless the visitor has
+  // already moved elsewhere while the scene was loading.
+  const tracing = !!trace
+  useEffect(() => {
+    if (tracing || !returnFocus.current) return
+    const stage = document.querySelector('.wk:has(.digestion-scene)')
+    const surface = stage?.querySelector<HTMLElement>('.digestion-scene')
+    const pin = marker.current
+    const target = pin?.querySelector('button') ?? stage?.querySelector<HTMLButtonElement>(
+      opening || beat==='breath' ? '.digestion-title .wk-action' : '.wk-next',
+    )
+    if (!target || !surface) return
+    const restore = () => {
+      if (document.activeElement !== document.body) return true
+      if (pin && surface.dataset.beat !== beat) return false
+      target.focus({preventScroll:true})
+      return document.activeElement === target
+    }
+    if (restore()) { returnFocus.current = false; return }
+    const observer = new MutationObserver(() => {
+      if (restore()) { returnFocus.current = false; observer.disconnect() }
+    })
+    observer.observe(surface,{attributes:true,attributeFilter:['data-beat']})
+    if (pin) observer.observe(pin,{attributes:true,attributeFilter:['style']})
+    return () => observer.disconnect()
+  },[tracing, opening, beat, failed])
+  const canEscape = !!focus || tracing
   useEffect(() => {
     if (!canEscape) return
     const escape = (e:KeyboardEvent) => {
@@ -260,7 +290,7 @@ export function Digestion({ controls }: { controls: ExperienceControls }) {
       toggleInfo={traceInfo} cut={section} mark={leaveMark} seek={scrub} play={playTrace} speed={paceTrace}
       retry={()=>change({time:trace.mark ?? currentSecond(),pace:trace.pace,tried:true})}
       dismiss={dismissTrace}
-      exit={exitTrace} follow={followTrace}/> : <>
+      exit={()=>exitTrace(document.activeElement?.matches(':focus-visible'))} follow={followTrace}/> : <>
     {!failed && day && <div ref={pins} className="digestion-pins">
       {endpoints[pick].map(id=><div className="digestion-pin" key={id}>
         <Pin label={tx(notes[id].title)} always onClick={()=>inspect(id)} />

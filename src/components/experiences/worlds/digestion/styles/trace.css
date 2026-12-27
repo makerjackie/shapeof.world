@@ -1,6 +1,18 @@
 /* The pin is a hit target on the projected atom. The precise centre and
    its contrast ring live in the 3D scene and stay visible on light tissue. */
 .digestion-target { position: absolute; left: -20px; top: -20px; visibility: hidden; }
+.wk .digestion-target[data-kind="trace"][data-direction]::after {
+  content: '';
+  position: absolute;
+  left: 20px;
+  top: 20px;
+  width: 20px;
+  height: 20px;
+  pointer-events: none;
+  transform: translate(-50%,-50%) rotate(var(--carbon-heading)) translateX(clamp(28px,4.1cqmin,37px));
+  filter: drop-shadow(0 0 1px #1a0c00) drop-shadow(0 1px 2px #1a0c00);
+  background: center / contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' stroke='%23ffdb82' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round' viewBox='0 0 20 20'%3E%3Cpath d='M2 10h16m-6-6 6 6-6 6'/%3E%3C/svg%3E");
+}
 .wk .digestion-target .wk-pin::after { display: none; }
 .wk .digestion-target .wk-pin::before {
   width: 32px;
@@ -48,6 +60,7 @@
   transform: none;
 }
 .wk .digestion-record .wk-card { pointer-events: auto; }
+.wk .digestion-record .wk-card-body { grid-template-columns: minmax(0,1fr); }
 .wk .digestion-record .wk-actions, .digestion-verdict-actions {
   display: flex;
   align-items: center;
@@ -274,8 +287,9 @@
   .wk .digestion-compare .digestion-counter { min-width: 46px; font-size: 11px; }
 }
 @container (max-height: 356px) and (orientation: landscape) {
-  .wk .digestion-compare button { padding: 1px 4px 2px; }
-  .wk .digestion-compare .digestion-counter > svg { max-width: 46px; height: 22px; }
+  .wk .digestion-compare button { padding: 1px 4px 2px; gap: 3px; }
+  .wk .digestion-compare .digestion-counter { min-width: 34px; }
+  .wk .digestion-compare .digestion-counter > svg { max-width: 34px; height: 22px; }
   .wk .digestion-compare .digestion-counter > span:not(.wk-step-status) {
     position: absolute;
     width: 1px;

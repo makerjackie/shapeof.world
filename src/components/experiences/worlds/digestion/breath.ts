@@ -297,7 +297,7 @@ export function makeBreath():Lens {
   ])
   const marker = v3(), rnd=random(38)
   const breeze=Array.from({length:105},()=>({w:rnd(),a:rnd()*turn,u:rnd(),r:.005+.012*rnd()}))
-  let alive=false
+  let alive=false, fraction=0
   return {
     root, mist:{color:'#174157',near:8.9,far:14.1},
     shot:()=>({eye:[.61,.82,8.21],look:[.02,.04,.16],dive:[.1,.46,.16]}),
@@ -316,6 +316,7 @@ export function makeBreath():Lens {
       dust.rotation.y=.017*f.time
       const release=ramp(1.08,1.83,t)
       const u=t<1.63 ? .259*ramp(0,1.63,t) : t<3 ? mix(.259,.515,ramp(1.63,3,t)) : mix(.515,1,ramp(3,5.6,t))
+      fraction = u
       path.getPoint(u,tracer.position)
       tracer.position.x+=.021*sin(7.4*t)
       tracer.rotation.set(t*.36,.37*cos(t*2),1.12*sin(.85*t)-.35)
@@ -333,6 +334,10 @@ export function makeBreath():Lens {
       }
       air.update()
     },
-    marker(out){out.copy(marker);return alive},
+    marker(out,tangent) {
+      out.copy(marker)
+      if (tangent) path.getTangent(fraction,tangent).multiply(centre.scale)
+      return alive
+    },
   }
 }

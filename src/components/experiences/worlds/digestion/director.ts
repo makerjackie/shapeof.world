@@ -130,10 +130,10 @@ function locator() {
     const x=i%size+.5-size/2, y=Math.floor(i/size)+.5-size/2
     const d=Math.hypot(x,y)
     const rim=Math.abs(d-42)
-    const alpha=Math.max(1-ramp(4,10,rim),1-ramp(11,14,d))
-    const lit=Math.max(1-ramp(1.5,3.7,rim),1-ramp(7.5,9,d))
-    const glow = .062 + .938*lit
-    pixels.set([255*glow,201*glow,91*glow,255*alpha*(lit*.44+.55)],i*4)
+    const alpha=Math.max(1-ramp(6,10,rim),1-ramp(12,16,d))
+    const lit=Math.max(1-ramp(2,4,rim),1-ramp(7.5,10,d))
+    const glow = .005 + .995*lit
+    pixels.set([255*glow,190*glow,64*glow,255*alpha],i*4)
   }
   const map=new T.DataTexture(pixels,size,size)
   map.minFilter = map.magFilter = T.LinearFilter
@@ -185,10 +185,11 @@ export class Director {
   private loading = 0
   private point = v3()
   private projected = v3()
+  private tangent = v3()
   private traceMode = false
   private firstReady = false
   onPin: (index: number, x: number, y: number, shown: boolean) => void = () => {}
-  onMarker: (x: number, y: number, shown: boolean) => void = () => {}
+  onMarker: (x: number, y: number, shown: boolean, angle?: number) => void = () => {}
   onLoad: (busy: boolean) => void = () => {}
   onFailure: (err: unknown) => void = () => {}
   onView: (v: View) => void = () => {}
@@ -370,7 +371,8 @@ export class Director {
       (beat === 'villus' || beat === 'cell' || beat === 'breath')
     const shown = reveal ? { ...frame, cut: frame.cut * ramp(.49,.99,amount) } : frame
     lens.frame(shown)
-    const traced = !!lens.marker?.(this.point)
+    const tangent = this.traceMode ? this.tangent.setScalar(0) : undefined
+    const traced = !!lens.marker?.(this.point,tangent)
     if (traced) { lens.root.updateMatrix(); this.point.applyMatrix4(lens.root.matrix) }
     this.tracer.visible = traced && !(beat==='meal' && this.clean)
     const trip = this.travel
@@ -428,7 +430,16 @@ export class Director {
           py = nextY
         }
       }
-      this.onMarker(px,py,traced && amount>.74 && ndc.z<1 && px>=18 && px<=w-18 && py>=44 && py<=h-60)
+      let angle: number | undefined
+      if (traced && tangent && tangent.lengthSq() > 1e-9) {
+        // Project both points through the final camera, including any film
+        // offset. Panning the view must not change the direction of flow.
+        ndc.copy(this.point).project(eye)
+        const next = tangent.transformDirection(lens.root.matrix).multiplyScalar(.08).add(this.point).project(eye)
+        const dx = (next.x-ndc.x)*w, dy = (ndc.y-next.y)*h
+        if (dx*dx+dy*dy > 1) angle = Math.round(Math.atan2(dy,dx)*180/Math.PI)
+      }
+      this.onMarker(px,py,traced && amount>.74 && ndc.z<1 && px>=18 && px<=w-18 && py>=44 && py<=h-60,angle)
     }
     if (traced) {
       const radius = Math.max(.001, this.point.distanceTo(eye.position) * .65 / eye.zoom)
@@ -437,7 +448,7 @@ export class Director {
       this.tracer.scale.setScalar(radius * px / h * (1 + .082*Math.cos(frame.time*3.8)))
       this.halo.material.opacity = beat === 'meal' ? .94 : .96
       this.tag.visible = beat==='meal' || this.traceMode
-      this.tag.scale.setScalar(clamp(.041*Math.min(w,h),26,46)/px)
+      this.tag.scale.setScalar(clamp(.046*Math.min(w,h),31,48)/px)
     }
     this.sky.set(beat,x,y,w/h,frame.time)
     if (!old) film({ camera: eye, focus: this.target, root: lens.root, frame: shown, renderer: this.renderer, travel: amount })

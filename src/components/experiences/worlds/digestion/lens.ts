@@ -44,8 +44,9 @@ export type Lens = {
   mist?: { color: string; near: number; far: number }
   shot: (beat: Beat) => Shot
   frame: (f: Frame) => void
-  /** Optional moving tracked carbon marker centre in root coordinates. */
-  marker?: (out: Vector3) => boolean
+  /** Centre and optional forward tangent in the same local coordinates.
+   * Leave the tangent at zero when there is no clear direction of travel. */
+  marker?: (out: Vector3, tangent?: Vector3) => boolean
   /** Clean up exceptional resources only. Engine disposes all geometry, textures, materials. */
   dispose?: () => void
 }
