@@ -15,8 +15,7 @@ import { trackEvent } from '~/lib/analytics'
 import { useChinaSite } from '~/lib/china-site'
 import { loadExplorationIds, selectUnvisitedId } from '~/lib/exploration'
 import { homeRandomIds } from '~/lib/home-featured'
-import { HERO_WORLD_IDS } from '~/lib/home-hero'
-import { safeSessionStorage } from '~/lib/storage'
+import { HERO_WORLD_IDS, restoreHomePosition, saveHomePosition } from '~/lib/home-hero'
 import { useResumeWorld } from '~/lib/use-resume-world'
 import { parseWorldPath, worldRoute } from '~/lib/world-urls'
 import { useAtlas } from '~/state/atlas'
@@ -24,7 +23,6 @@ import { useAtlas } from '~/state/atlas'
 import './HomeDiscovery.css'
 
 const RETURN_POSITION_KEY = 'oneworld.home.return.v1'
-const saveHomePosition = () => safeSessionStorage.set(RETURN_POSITION_KEY, String(window.scrollY))
 
 export function HomeDiscovery({ shelf, films }: { shelf: HomeShelfArtifact; films: FilmCatalogItem[] }) {
   const { t } = useI18n()
@@ -64,13 +62,7 @@ export function HomeDiscovery({ shelf, films }: { shelf: HomeShelfArtifact; film
     return () => window.removeEventListener('hashchange', followOldLink)
   }, [navigate])
 
-  useEffect(() => {
-    const saved = safeSessionStorage.get(RETURN_POSITION_KEY)
-    if (!saved) return
-    safeSessionStorage.remove(RETURN_POSITION_KEY)
-    const frame = requestAnimationFrame(() => window.scrollTo({ top: Number(saved), behavior: 'instant' }))
-    return () => cancelAnimationFrame(frame)
-  }, [])
+  useEffect(() => restoreHomePosition(RETURN_POSITION_KEY), [])
 
   const release = shelf.release
   const fields = useMemo(() => shelf.fields?.flatMap(({ id, worldIds, hasLead }) => {
@@ -99,7 +91,9 @@ export function HomeDiscovery({ shelf, films }: { shelf: HomeShelfArtifact; film
   return (
     <main className="home-page home-landing" onClickCapture={(event) => {
       const link = (event.target as Element).closest('a')
-      if (link && parseWorldPath(link.pathname) && !event.metaKey && !event.ctrlKey && !event.shiftKey) saveHomePosition()
+      if (link && parseWorldPath(link.pathname) && !event.metaKey && !event.ctrlKey && !event.shiftKey) {
+        saveHomePosition(RETURN_POSITION_KEY)
+      }
     }}>
       <HomeHero worlds={heroWorlds} total={worldArtifactManifest.total} onRandom={visitRandomWorld}
         randomBusy={!atlasReady || randomBusy} resumeWorld={resumeWorld}

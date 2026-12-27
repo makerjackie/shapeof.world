@@ -1,3 +1,10 @@
+/* A history restoration must finish before the next gesture. An animated
+   restore can otherwise carry a directory offset into a newly opened shelf. */
+html:has(.home-landing),
+html:has(.worlds-page) {
+  scroll-behavior: auto;
+}
+
 /* ------------------------------------------------------------------
  * Home page tokens
  * ---------------------------------------------------------------- */

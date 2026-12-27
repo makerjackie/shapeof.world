@@ -1,6 +1,36 @@
 import { classicPicks } from '~/data/home-curation'
 import { worldArtifactManifest } from '~/data/world-artifacts'
 import { worldThumbnail } from '~/lib/posters'
+import { safeSessionStorage } from '~/lib/storage'
+
+// A same-origin language redirect can replace the router's state on the
+// static mirror. The browser's entry key survives that replacement.
+export function homeEntry(routerKey?: string): string | undefined {
+  const browser = window as Window & { navigation?: { currentEntry?: { key?: string } } }
+  return browser.navigation?.currentEntry?.key ?? routerKey ?? window.history.state?.__TSR_key
+}
+
+// Back should find the last card, while a fresh visit to the very same URL
+// should start at the top. Keep one bounded record per page in this tab.
+export function saveHomePosition(key: string, view = '') {
+  const entry = homeEntry()
+  if (entry) safeSessionStorage.set(key, `${entry}:${view}:${window.scrollY}`)
+}
+
+export function restoreHomePosition(key: string, view = '') {
+  const entry = homeEntry()
+  const saved = safeSessionStorage.get(key)
+  const scope = `${entry}:${view}:`
+  if (!entry || !saved?.startsWith(scope)) return
+  const top = Number(saved.slice(scope.length))
+  if (!Number.isFinite(top)) return
+  const frame = requestAnimationFrame(() => {
+    if (homeEntry() !== entry || safeSessionStorage.get(key) !== saved) return
+    safeSessionStorage.remove(key)
+    window.scrollTo({ top, behavior: 'instant' })
+  })
+  return () => cancelAnimationFrame(frame)
+}
 
 /** The route and the hero must preload and display the same cover. */
 export const HERO_WORLD_IDS: readonly string[] = worldArtifactManifest.heroWorldIds ?? classicPicks

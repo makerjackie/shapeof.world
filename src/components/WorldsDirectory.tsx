@@ -24,6 +24,7 @@ import { useLocalizedRouteSeo } from '~/i18n/seo'
 import { formatCompactMonthDay } from '~/lib/path-progress'
 import { isChinaSite } from '~/lib/china-site'
 import { loadExplorationIds } from '~/lib/exploration'
+import { restoreHomePosition, saveHomePosition } from '~/lib/home-hero'
 import { safeLocalStorage, safeSessionStorage } from '~/lib/storage'
 import { parseWorldPath } from '~/lib/world-urls'
 import { normalizeWorldSearch, searchWorlds } from '~/lib/world-search'
@@ -314,16 +315,7 @@ export function WorldsDirectory({ bootstrap }: { bootstrap: HomeBootstrapArtifac
 
   useEffect(() => {
     if (!preferencesReady || directoryLoading || directoryError) return
-    const saved = safeSessionStorage.get(RETURN_POSITION_KEY)
-    if (!saved) return
-    const frame = requestAnimationFrame(() => {
-      if (safeSessionStorage.get(RETURN_POSITION_KEY + '.view') === worldWindowKey) {
-        window.scrollTo({ top: Number(saved), behavior: 'instant' })
-      }
-      safeSessionStorage.remove(RETURN_POSITION_KEY)
-      safeSessionStorage.remove(RETURN_POSITION_KEY + '.view')
-    })
-    return () => cancelAnimationFrame(frame)
+    return restoreHomePosition(RETURN_POSITION_KEY, worldWindowKey)
   }, [preferencesReady, directoryLoading, directoryError, visibleWorlds.length, worldWindowKey])
 
   const gridRef = useScrollReveal<HTMLDivElement>('.work-card', {
@@ -375,16 +367,11 @@ export function WorldsDirectory({ bootstrap }: { bootstrap: HomeBootstrapArtifac
     return () => observer.disconnect()
   }, [directoryError, directoryLoading, hasMoreWorlds, revealMoreWorlds])
 
-  const saveHomePosition = () => {
-    safeSessionStorage.set(RETURN_POSITION_KEY, String(window.scrollY))
-    safeSessionStorage.set(RETURN_POSITION_KEY + '.view', worldWindowKey)
-  }
-
   return (
     <main className="home-page worlds-page" onClickCapture={(event) => {
       const link = (event.target as Element).closest('a')
       if ((Boolean(link && parseWorldPath(link.pathname)) || link?.pathname.includes('/routes')) && !event.metaKey && !event.ctrlKey && !event.shiftKey) {
-        saveHomePosition()
+        saveHomePosition(RETURN_POSITION_KEY, worldWindowKey)
       }
     }}>
       <SiteHeader />

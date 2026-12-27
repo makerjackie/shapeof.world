@@ -6,7 +6,7 @@ import { SiteHeader } from '~/components/SiteHeader'
 import type { WorldSummary } from '~/data/world-summaries'
 import { useI18n } from '~/i18n'
 import { useChinaSite } from '~/lib/china-site'
-import { HERO_TALL_MEDIA, heroNames, heroPoster } from '~/lib/home-hero'
+import { HERO_TALL_MEDIA, heroNames, heroPoster, homeEntry } from '~/lib/home-hero'
 import { worldThumbnail } from '~/lib/posters'
 import { encodeShareState } from '~/lib/share-state'
 import { safeSessionStorage } from '~/lib/storage'
@@ -18,13 +18,6 @@ import './HomeHero.css'
 type ReleaseCounts = { newCount: number; updatedCount: number }
 
 const PICK_KEY = 'oneworld.home.pick.v1'
-// A same-origin language redirect can replace the router's state on the
-// static mirror. The browser's entry key survives that replacement.
-function homeEntry(routerKey?: string) {
-  const browser = window as Window & { navigation?: { currentEntry?: { key?: string } } }
-  return browser.navigation?.currentEntry?.key ?? routerKey
-}
-
 const storm = {
   zh: { hook: '清走落叶，看看水泵会不会立刻启动。', enter: '试一场暴雨' },
   en: { hook: 'Clear the leaves. Will the pump start right away?', enter: 'Run the storm' },

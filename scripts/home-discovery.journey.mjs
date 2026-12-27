@@ -55,6 +55,10 @@ const releaseLink = '.home-hero a[href*="category=release"]'
 const sortKey = 'oneworld.home.sort.v1'
 const shot = (page, key, phase) => page.screenshot({ path: join(out, key + '-' + phase + '.png'), animations: 'disabled' })
 
+// A pending history animation can move a correctly placed heading on the next paint.
+const paintedScrollY = page => page.evaluate(() => new Promise(resolve =>
+  requestAnimationFrame(() => requestAnimationFrame(() => resolve(scrollY)))))
+
 async function open(page, path) {
   const url = new URL(path, origin)
   url.searchParams.set('qa', '1')
@@ -298,6 +302,7 @@ async function checkLinks(page, prefix, row) {
         return el.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2))
       }, [cards, index], { timeout: 4000 })
       entry.backY = await page.evaluate(() => scrollY)
+      assert.ok(Math.abs(entry.fromY - entry.backY) <= 1, 'Browser back shifted the release list')
       entry.returned = true
     } catch (error) {
       entry.failure = error.message
@@ -363,6 +368,36 @@ async function checkFallbacks(page, prefix, row) {
   if (expected.length) {
     await open(page, (prefix || '/en') + '/worlds?category=release')
     row.storageBlocked = (await releaseCards(page, prefix)).length
+  }
+}
+
+// A new visit to the same URL must not consume the scroll position left for Back.
+async function checkFreshVisits(page, prefix, row) {
+  row.freshVisits = []
+  for (const directory of [false, true]) {
+    const path = directory ? prefix + '/worlds?category=release' : prefix || '/'
+    const ready = async () => {
+      if (directory) await releaseCards(page, prefix)
+      else await page.locator('.home-hero-random:enabled').waitFor()
+    }
+    await open(page, path)
+    await ready()
+    const links = page.locator(directory ? cards : '.home-shelf a.work-card')
+    const index = await links.evaluateAll((items, ids) =>
+      items.findLastIndex(link => ids.includes(link.pathname.split('/').at(-1))), expected)
+    assert.ok(index >= 0)
+    const link = links.nth(index)
+    await link.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
+    const from = await page.evaluate(() => scrollY)
+    assert.ok(from > 0)
+    await link.click()
+    await page.locator('.experience-page nav[data-step]').waitFor()
+    await open(page, path)
+    await ready()
+    await visibleImages(page)
+    const after = await paintedScrollY(page)
+    row.freshVisits.push({ path, from, after })
+    assert.equal(after, 0, 'Fresh visit incorrectly restored an earlier history entry')
   }
 }
 
@@ -465,14 +500,17 @@ async function runCase(browser, row) {
     if (home.shelves.length) {
       const showcase = home.shelves.findIndex(shelf => shelf.ids.some(id => additions.includes(id)))
       const shelf = page.locator('.home-shelf').nth(Math.max(0, showcase))
-      await shelf.evaluate(node =>
-        node.scrollIntoView({ behavior: 'instant', block: 'start' }))
+      const landed = await shelf.evaluate(node => {
+        node.scrollIntoView({ behavior: 'instant', block: 'start' })
+        return scrollY
+      })
       await visibleImages(page)
       const lead = shelf.locator('.home-shelf-lead img')
       await page.waitForFunction(img => img.complete && img.naturalWidth > 0, await lead.elementHandle(), { timeout: 12_000 })
       row.shelfCover = await lead.evaluate(img => new URL(img.currentSrc).pathname)
-      row.scrollY = await page.evaluate(() => scrollY)
+      row.scrollY = await paintedScrollY(page)
       if (mode !== 'baseline') {
+        assert.ok(Math.abs(row.scrollY - landed) <= 1, 'Browser back moved the newly selected shelf')
         assert.ok(await shelf.locator('h2').evaluate(el =>
           el.getBoundingClientRect().top >= document.querySelector('.site-header').getBoundingClientRect().bottom - 1),
         'Shelf heading under the fixed header')
@@ -481,6 +519,7 @@ async function runCase(browser, row) {
     }
     if (size === 'phone' || size === 'desktop') await newest(page, prefix, row)
     if (mode === 'full' && size === 'narrow') await checkFallbacks(page, prefix, row)
+    if (mode === 'full' && currentEdition && row.key === 'phone-zh') await checkFreshVisits(page, prefix, row)
     assertClean(row)
   } catch (error) {
     row.failure = error.message
