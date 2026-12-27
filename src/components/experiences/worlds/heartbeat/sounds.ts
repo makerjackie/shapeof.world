@@ -16,11 +16,15 @@ export const SOUND = {
     at: CYCLE.shut, pin: 'mitral', call: '咚', title: '咚 · 入口合上',
     lead: '看左心室的入口，二尖瓣的两片瓣叶正在靠拢。',
     text: '心电图尖峰刚过，心室压力超过心房。二尖瓣和三尖瓣关闭，伴随第一声心音。',
+    prompt: '看左室入口处的两片二尖瓣瓣叶。',
+    result: 'R 峰后，二尖瓣和三尖瓣关闭。',
   },
   s2: {
     at: CYCLE.stop, pin: 'aortic', call: '哒', title: '哒 · 出口合上',
     lead: '看左心室的出口，主动脉瓣的三个小口袋正在合拢。',
     text: 'T 波峰后，心室压力低于动脉。主动脉瓣和肺动脉瓣关闭，伴随第二声心音。',
+    prompt: '看左室出口处的三片主动脉瓣瓣叶。',
+    result: 'T 波峰后，主动脉瓣和肺动脉瓣关闭。',
   },
 } as const
 
@@ -46,8 +50,16 @@ export function closureAt(ms: number): SoundId | null {
   return SOUNDS.find(id => Math.abs(SOUND[id].at - ms) < .0001) ?? null
 }
 
+/** A brief visual cue after an onset, independent of which valve is being
+ * followed. This uses model time and never schedules another sound. */
+export function onsetAt(ms: number): SoundId | null {
+  return SOUNDS.find(id => ms >= SOUND[id].at && ms < SOUND[id].at + 55) ?? null
+}
+
 /** The range and visible labels have millisecond ticks. Locate the event
  * inside its displayed tick, so dragging to “209 ms” matches tapping S1. */
 export function onTick(ms: number) {
+  const near = closureAt(ms)
+  if (near) return SOUND[near].at
   return ms === Math.round(CYCLE.shut) ? CYCLE.shut : ms
 }

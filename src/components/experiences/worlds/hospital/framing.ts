@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { FLOOR as H, CT_X, CT_Z, LAB_X, PHARMACY_X, PHARMACY_Z, mix, smooth, clamp, wide, isExperiment, isVolume, type Story, type View } from './model'
-import { sampleX } from './lab/path'
+import { LAB, sampleX } from './lab/path'
 import { type V } from './geometry'
 import { type movement, supplyPosition } from './routes'
 import { sliceY } from './imaging/layers'
@@ -146,9 +146,9 @@ export function createRig() {
     patient: ReturnType<typeof movement>, box: T.Vector3, manual: boolean, tracing = false) {
     const [w, h] = dimensions
     const frame = frameSpace(s, w, h, hidden, tracing)
-    const view = tracing && s.step === 'lab' && s.p === .3
+    const view = tracing && s.step === 'lab' && s.p === LAB.depart
       ? shot([LAB_X - 1.33, H + 1.106, .422], 2.16, 1.03, .15, .196)
-      : tracing && s.step === 'lab' && s.p >= .86
+      : tracing && s.step === 'lab' && s.p >= LAB.parked
         ? shot([LAB_X + 2.59, H + 1.238, .145], 2.494, 1.376, -.162, .164)
         : closeUp(s, patient, box) ?? destination(s, t, patient, box, manual || reduced)
     const a = w / h

@@ -5,10 +5,12 @@ export const waits = ['line', 'review'] as const
 export type Wait = typeof waits[number]
 export type PickedWait = Wait | 'demo' | ''
 
-// Seconds from the fictional 08:30 departure. The preceding hour's arrivals
-// start at 08:00. A17 is a probe with a fixed time, never an average visitor.
+// Seconds from the fictional 08:30 departure. The arrival period starts at
+// 08:00. A17 joins at a fixed time, so we can compare the same case twice.
 const departure = 30 * 60
 const delivery = 180
+const reception = 30
+export const handoff = delivery - reception
 const processing = 360
 const cadence = 300
 const checking = 60
@@ -72,9 +74,8 @@ export function caseFrame(clock: CaseClock, position: number, receipt: number) {
   const { transit, line, process, review, check, send } = clock
   if (t < transit.end) {
     // The final 30 seconds include handoff and receipt at the reader.
-    const handoff = transit.end - 30
     return t < handoff ? scene('transit', 'fork', t / handoff)
-      : scene('transit', 'lab', (t - handoff) / 30 * LAB.depart)
+      : scene('transit', 'lab', (t - handoff) / reception * LAB.depart)
   }
   if (t < line.end) {
     // Exclude the slot already in use. Each other sealed tube is one waiting order ahead.

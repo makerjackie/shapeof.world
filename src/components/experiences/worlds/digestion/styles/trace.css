@@ -221,3 +221,69 @@
   .wk .digestion-record .wk-action svg { display: none; }
   .wk .digestion-record .wk-tabs button { padding-inline: 7px; }
 }
+
+/* When the chopsticks approach the caption, put the label beside the
+   noodles, clear of the header and the ingredient choices. */
+@container ((max-height: 760px) and (orientation: portrait)) or ((max-height: 510px) and (orientation: landscape)) {
+  .wk .digestion-target[data-kind="start"] .wk-pin span {
+    left: 46px;
+    top: 50%;
+    bottom: auto;
+    transform: translateY(-50%);
+    padding: 6px 9px;
+  }
+  .wk .digestion-target[data-kind="start"][data-side="left"] .wk-pin span { right: 46px; left: auto; }
+  .wk .digestion-target[data-kind="start"] .wk-pin span::after { inset: 50% auto auto -11px; height: 1px; width: 11px; }
+  .wk .digestion-target[data-kind="start"][data-side="left"] .wk-pin span::after { right: -11px; left: auto; }
+}
+@media (hover: none) {
+  .wk .digestion-target[data-kind="trace"] .wk-pin:not(:focus-visible) span { opacity: 0; }
+}
+.wk:has(.digestion-result) .digestion-target .wk-pin:not(:focus-visible) span { opacity: 0; }
+@container (max-height: 356px) and (orientation: landscape) {
+  .wk .digestion-record { top: calc(var(--wk-top) - 14px); }
+  .wk .digestion-record .wk-card { padding: 2px 9px 6px; }
+  .wk .digestion-record .wk-card h3 { line-height: 1.16; font-size: 15px; }
+  .wk .digestion-record .wk-card-body { gap: 3px; }
+  .wk .digestion-result .digestion-change { margin: 0 0 2px; }
+  .digestion-counter > svg { height: 23px; }
+  .wk .digestion-record .wk-action { min-height: 30px; }
+}
+
+/* The two small molecule sketches are also time controls. A marked
+   interval stays visible when looking either side of the reaction. */
+.wk .digestion-compare { gap: 8px; margin-block: 3px; }
+.wk .digestion-compare button {
+  gap: 7px;
+  padding: 1px 9px 3px;
+  border-radius: 11px;
+  background: #ffffff08;
+  border: 1px solid #e7f2ff2e;
+}
+.wk .digestion-compare button small { font-size: 12px; color: #ffdc97; text-decoration: underline; text-underline-offset: 3px; }
+.wk .digestion-compare button:is(:hover,:focus-visible) { background: #ffcc6823; border-color: #ffca7399; }
+.digestion-ticks b {
+  position: absolute;
+  top: -5px;
+  height: 10px;
+  border: 1px solid #ffe2a47a;
+  border-radius: 5px;
+  background: #ffcf753b;
+}
+@container (max-width: 380px) or ((max-width: 815px) and (orientation: landscape)) {
+  .wk .digestion-compare { gap: 4px; }
+  .wk .digestion-compare button { padding-inline: 5px; gap: 4px; }
+  .wk .digestion-compare button small { font-size: 11px; }
+  .wk .digestion-compare .digestion-counter { min-width: 46px; font-size: 11px; }
+}
+@container (max-height: 356px) and (orientation: landscape) {
+  .wk .digestion-compare button { padding: 1px 4px 2px; }
+  .wk .digestion-compare .digestion-counter > svg { max-width: 46px; height: 22px; }
+  .wk .digestion-compare .digestion-counter > span:not(.wk-step-status) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}

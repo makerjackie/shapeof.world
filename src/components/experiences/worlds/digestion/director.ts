@@ -85,18 +85,27 @@ function framing(w: number, h: number, beat: Beat, clean: boolean, stage: HTMLEl
   if (panel && stage) {
     const lower = stage.querySelector<HTMLElement>('.digestion-rail')
     const bottom = lower?.offsetTop || h*.75
+    const edge = panel.offsetTop + panel.offsetHeight
+    // Keep the centre tappable during the last exhalation, especially
+    // under the phone header. Only the automatic camera follows the dot.
+    const bounds = {
+      left: upright ? 23 : panel.offsetLeft + panel.offsetWidth + 22,
+      top: upright ? edge+22 : Math.max(82, panel.offsetTop+17),
+      right: w - (upright && h < 690 ? 60 : 23),
+      bottom: bottom - 22,
+    }
     if (upright) {
-      const top = panel.offsetTop + panel.offsetHeight
-      const gap = Math.max(88, bottom - top)
-      const size = Math.min(fit, (gap-5)/h * (meal ? 1.08 : 1.02))
-      return { x: h < 690 ? .46 : x, y: (top + .49*gap)/h, fit: size }
+      const gap = Math.max(62, bottom-edge)
+      const scale = beat === 'cell' ? h<690 ? 2.4 : 1.26 : meal ? 1.08 : 1.02
+      const size = Math.min(fit, (gap-5)/h * scale)
+      return { x: h < 690 ? .46 : x, y: (edge+.49*gap)/h, fit: size, bounds }
     }
     const compact = sideways || h < 656
     if (compact) {
       const top = sideways ? 38 : 54
-      return { x: .704, y: (top + bottom)*.5/h, fit: Math.min(fit, (bottom-top)*1.1/h) }
+      return { x: .704, y: (top + bottom)*.5/h, fit: Math.min(fit, (bottom-top)*1.1/h), bounds }
     }
-    return { x: .656, y: .438, fit: Math.min(fit, bottom*.9/h) }
+    return { x: .656, y: .438, fit: Math.min(fit, bottom*.9/h), bounds }
   }
   if (stage && upright && !clean && (h < 820 || time)) {
     const title = stage.querySelector<HTMLElement>('.digestion-title')
@@ -110,7 +119,7 @@ function framing(w: number, h: number, beat: Beat, clean: boolean, stage: HTMLEl
       y = Math.min(.68, (top+.51*gap)/h)
     }
   }
-  return { x, y, fit }
+  return { x, y, fit, bounds: undefined }
 }
 
 /** A fine locator follows the selected ingredient in three dimensions.
@@ -163,6 +172,7 @@ export class Director {
   private lastView = neutral()
   private size = { w: 0, h: 0, ratio: 0 }
   private screen = { x: .5, y: .5, fit: .8 }
+  private bounds: ReturnType<typeof framing>['bounds']
   private detail = 1
   private pressure = 0
   private visibleSet?: T.Group
@@ -245,7 +255,7 @@ export class Director {
         beat, dt: 0, time: this.playingTime, age: live.at, work: live.work, hours: live.hours,
         focus: live.focus, reduced: live.reduced, nutrient: sample(beat, live.pick),
         effort: Number(live.exercise), cut: same && from && !live.trace ? from.frame.cut : open,
-        returning: live.trace ? isReturning(live.trace.time) : false,
+        tracing: !!live.trace, returning: live.trace ? isReturning(live.trace.time) : false,
       },
     }
     this.resetId = live.reset
@@ -405,7 +415,19 @@ export class Director {
     }
     if (!old) {
       const ndc = this.projected.copy(this.point).project(eye)
-      const px = (.5+.5*ndc.x)*w, py = (.5-.5*ndc.y)*h
+      let px = (.5+.5*ndc.x)*w, py = (.5-.5*ndc.y)*h
+      const b = this.bounds
+      const { yaw, pitch, zoom, anchor } = reel.view
+      if (traced && b && !yaw && !pitch && zoom===1 && anchor===undefined) {
+        const nextX = clamp(px,b.left,Math.max(b.left,b.right))
+        const nextY = clamp(py,Math.min(b.top,b.bottom),b.bottom)
+        if (px !== nextX || py !== nextY) {
+          // Offset the film gate, never the marker or molecule.
+          eye.setViewOffset(w,h,(.5-x)*w+px-nextX,(.5-y)*h+py-nextY,w,h)
+          px = nextX
+          py = nextY
+        }
+      }
       this.onMarker(px,py,traced && amount>.74 && ndc.z<1 && px>=18 && px<=w-18 && py>=44 && py<=h-60)
     }
     if (traced) {
@@ -457,6 +479,7 @@ export class Director {
         this.needs = true
       }
       if (f.reduced !== live.reduced || f.focus !== live.focus || f.hours !== live.hours || f.nutrient !== sample(f.beat, live.pick)) this.needs = true
+      f.tracing = !!live.trace
       f.focus = live.focus
       f.nutrient = sample(f.beat, live.pick)
       f.hours = live.hours
@@ -503,6 +526,7 @@ export class Director {
     const { w, h } = this.size
     this.clean = hide
     const room = framing(w,h,reel.beat,hide,this.canvas.parentElement)
+    this.bounds = room.bounds
     for (const k of ['x','y','fit'] as const) {
       if (room[k] === this.screen[k]) continue
       this.needs = true

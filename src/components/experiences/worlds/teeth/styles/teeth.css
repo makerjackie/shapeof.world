@@ -31,6 +31,7 @@
 .wk .teeth-words.is-opening::after { --soft:none; }
 .wk .teeth-words h1 { font-weight:600; letter-spacing:-.023em; }
 .wk .teeth-words h2 { line-height:1.29; }
+.wk .teeth-words .wk-actions:empty { display:none; }
 .wk .teeth-words > p:not(.wk-kicker) { color:#e0e9e9; }
 .teeth-field { position:absolute; inset:0; pointer-events:none; }
 /* Rulers follow the two wall intersections. The dashed prediction is
@@ -47,11 +48,19 @@
 .teeth-width::after { right:-1px; }
 .teeth-width[data-width='guess'] { border-top-style:dashed; color:#8ef9f5; }
 .teeth-width span {
-  position:absolute; top:9px; left:50%; transform:translateX(-50%) rotate(var(--level));
+  position:absolute; top:-1px; left:50%; transform-origin:top left;
+  transform:rotate(var(--level)) translate(-50%,11px);
   padding:3px 8px; border-radius:6px; background:#081a22f2; white-space:nowrap;
   font:600 clamp(12px,.93cqw,15px)/1.4 var(--wk-font); font-variant-numeric:tabular-nums;
 }
-.teeth-width[data-width='entrance'] span { top:auto; bottom:11px; }
+.teeth-width[data-width='entrance'][data-side='middle'] span { transform:rotate(var(--level)) translate(-50%,calc(-100% - 12px)); }
+.teeth-width[data-side='left'] span { left:0; transform:rotate(var(--level)) translate(calc(-100% - 12px),-50%); }
+.teeth-width[data-side='right'] span { left:100%; transform:rotate(var(--level)) translate(12px,-50%); }
+.teeth-width:is([data-side='left'],[data-side='right']) span::after {
+  content:''; position:absolute; top:50%; width:12px; height:1px; background:currentColor;
+}
+.teeth-width[data-side='left'] span::after { left:100%; }
+.teeth-width[data-side='right'] span::after { right:100%; }
 .teeth-verdict { font-variant-numeric:tabular-nums; }
 .teeth-verdict p:first-child { color:#ffedc4; font-weight:600; }
 .teeth-verdict p:nth-of-type(2):not(:last-child) { color:#8ef9f5; }
@@ -212,6 +221,9 @@
 @container (max-height:690px) and (orientation:portrait) {
   .wk:has(.teeth-verdict) .wk-card-body { font-size:13px; line-height:1.4; }
 }
+@container (max-width:375px) and (orientation:portrait) {
+  .wk:has(.teeth-field[data-predict]) .wk-tools { right:6px; flex-direction:column; }
+}
 @container (max-height:510px) and (orientation:landscape) {
   .wk:has(.teeth-verdict) .wk-card {
     width:36cqw; max-height:calc(100cqh - var(--wk-top) - var(--wk-rail) - 101px);
@@ -219,4 +231,12 @@
   .wk:has(.teeth-verdict) .wk-card h3 { font-size:16px; line-height:1.25; }
   .wk:has(.teeth-verdict) .wk-card-body { gap:4px; line-height:1.36; }
   .wk:has(.teeth-verdict) .wk-action { min-height:31px; font-size:12px; }
+}
+@container (max-height:345px) and (orientation:landscape) {
+  .wk:has(.teeth-verdict) .wk-card {
+    top:calc(var(--wk-top) - 10px); width:min(43cqw,244px); padding:6px 10px;
+    max-height:calc(100cqh - var(--wk-top) - var(--wk-rail) - 93px);
+  }
+  .wk:has(.teeth-verdict) .wk-card h3 { font-size:15px; }
+  .wk:has(.teeth-verdict) .wk-card-body { line-height:1.28; gap:3px; }
 }

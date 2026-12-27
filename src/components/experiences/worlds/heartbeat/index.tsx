@@ -10,10 +10,10 @@ import { subscribeWorldPlayback } from '~/lib/world-playback'
 import { LEGS, legAt, type Leg, type Place } from './circuit'
 import { BEAT, FOLLOW, FRONT, PINS, STEPS, SURFACE, TRIP, WAVE, WAVES, type PinId, type StepId, type WaveId } from './content'
 import type { View } from './Heart'
-import { crossed, FASTEST, REST, retime, SLOWEST, STROKE, timesAt, volumeAt } from './model'
+import { crossed, FASTEST, poseAt, REST, retime, SLOWEST, STROKE, timesAt, volumeAt } from './model'
 import { Scene, type Mode } from './Scene'
 import { SoundCheck, type SoundGesture } from './SoundCheck'
-import { addMark, CYCLE as NORMAL, LAST_MS, SLOW_MO, SOUND, SOUNDMARKS, soundWindow, valveSound, type SoundId, type SoundMarks } from './sounds'
+import { addMark, CYCLE as NORMAL, INTERVAL, LAST_MS, onTick, SLOW_MO, SOUND, SOUNDMARKS, soundWindow, valveSound, type SoundId, type SoundMarks } from './sounds'
 import { Shares, Trace } from './Strip'
 import { newTrip } from './Tour'
 import { useHeartSound } from './useHeartSound'
@@ -50,7 +50,8 @@ function Heartbeat({ controls }: { controls: ExperienceControls }) {
   const slow = told?.slow ?? (mode === 'follow' ? TRIP_SLOW : 1)
   const span = told?.span?.(NORMAL)
   const still = checking || (readBoolean(incoming, 'still', false) && (mode === 'follow' || !!span))
-  const start = still || mode === 'follow' ? readNumber(incoming, 'ms', 0, { min: 0, max: NORMAL.beat }) : span?.[0] ?? 0
+  const initial = still || mode === 'follow' ? readNumber(incoming, 'ms', 0, { min: 0, max: checking ? LAST_MS : NORMAL.beat }) : span?.[0] ?? 0
+  const start = checking ? onTick(initial) : initial
   const [running, setPlaying] = useState(!still)
   // A release or a step change can occur between the DOM and the canvas
   // commits. Stop the simulation clock before another frame can sound.
@@ -59,7 +60,7 @@ function Heartbeat({ controls }: { controls: ExperienceControls }) {
   const spin = useRef(true)
   const view = useRef<View>({
     ms: start, step: 0, rate: mode === 'rate' ? rate : REST, open: 0, cut: 'outlet', wave: false,
-    blood: 0, ready: false, tracking: false,
+    blood: 0, ready: false, tracking: false, focus: null,
   })
   const trip = useRef(newTrip(readNumber(incoming, 'trip', 0, { min: 0, max: 1 })))
   const [now, setNow] = useState(() => ({ part: phase(start), place: 'ra' as Place, share: trip.current.share }))
@@ -73,12 +74,14 @@ function Heartbeat({ controls }: { controls: ExperienceControls }) {
   view.current.open = mode === 'open' ? free ? cut : 1 : 0
   view.current.cut = mode === 'open' && step !== 'push' && step !== 'rest' && !checking ? 'rooms' : 'outlet'
   view.current.wave = mode === 'signal'
-  view.current.blood = mode === 'follow' || (mode === 'open' && !free) ? 1 : free ? .4 : 0
+  view.current.focus = !checking ? null : picked === 'mitral' || picked === 'aortic' ? picked : 'both'
+  view.current.blood = checking ? .75 : mode === 'follow' || (mode === 'open' && !free) ? 1 : free ? .4 : 0
 
   const frozen: ShareState = checking ? { still: 1, ms: Math.round(now.part * 100) / 100, marks }
     : !running ? { still: 1, ms: Math.round(now.part) } : {}
   if (picked) frozen.pin = picked
-  const summary = picked ? tx(PINS[picked].name)
+  const summary = checking && (marks === 'both' || marks === 'demo') ? tx('两声相隔约') + ' ' + INTERVAL + ' ms'
+    : picked ? tx(PINS[picked].name)
     : free ? `${tx('剖开')} ${Math.round(cut * 100)}%`
     : mode === 'signal' && !running ? `${tx('心电图')} · ${(now.part / 1000).toFixed(2)} ${tx('秒')}`
     : told ? tx(told.title)
@@ -96,7 +99,7 @@ function Heartbeat({ controls }: { controls: ExperienceControls }) {
 
   const tune = useCallback((next: number) => {
     const v = view.current
-    if (next === v.rate) return
+    if (next === v.rate) { setRate(next); return }
     v.ms = retime(v.ms, timesAt(v.rate), timesAt(next))
     v.rate = next
     setRate(next)
@@ -258,8 +261,9 @@ function Heartbeat({ controls }: { controls: ExperienceControls }) {
       if (gesture === 'cancel') { scrub(view.current.ms); setPicked(null); return }
     }
     setPicked(SOUND[id].pin)
-    if (gesture === 'press' && !reduced) {
-      play(soundWindow(id))
+    if (gesture === 'press') {
+      if (reduced) scrub(soundWindow(id)[0])
+      else play(soundWindow(id))
       pending.current = id
     } else {
       scrub(SOUND[id].at)
@@ -295,7 +299,12 @@ function Heartbeat({ controls }: { controls: ExperienceControls }) {
     }
   }, [scrub])
 
-  const name = useCallback((id: PinId) => tx(PINS[id].name), [tx])
+  const name = useCallback((id: PinId) => {
+    const label = tx(PINS[id].name)
+    if (!checking) return label
+    const pose = poseAt(now.part, NORMAL)
+    return label + ' · ' + tx((id === 'mitral' ? pose.inlet : pose.outlet) > 0 ? '开' : '关')
+  }, [tx, checking, now.part])
   const shot = told?.shot ?? (mode === 'follow' ? FOLLOW : here === 'surface' ? SURFACE : FRONT)
   const pins = here === 'surface' ? CORONARY : free && cut < .92 ? NONE : told?.pins ?? NONE
   const readout = mode === 'open'
@@ -310,7 +319,7 @@ function Heartbeat({ controls }: { controls: ExperienceControls }) {
         reset={reset} spin={spin} pins={pins} picked={picked} pinName={name} onPick={inspect} onTick={tick} />
 
       {here === 'front' && <WorldTitle key={here} opening kicker={tx('静息时，每分钟 70 次')} title={tx('心脏跳一下')}
-        text={tx('一天约十万次心跳。按住一声心音，看看哪道瓣膜合上了。')}>
+        text={tx(reduced ? '一天约十万次心跳。点一声心音，看看哪道瓣膜合上了。' : '一天约十万次心跳。按住一声心音，看看哪道瓣膜合上了。')}>
         <Action outline icon={Pulse} onClick={() => goBeat('sounds')}>{tx('核对两声心音')}</Action>
       </WorldTitle>}
       {here === 'surface' && <WorldTitle key={here} title={tx('谁给心脏供血？')}

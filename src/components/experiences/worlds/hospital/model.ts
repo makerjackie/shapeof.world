@@ -273,6 +273,7 @@ export function caseClock(arrivals: number) {
 export function inspectWait(s: Story, pick: PickedWait, arrivals = s.arrivals): Story {
   return {
     ...s, pick, arrivals, p: locationOf(caseClock(arrivals), pick),
-    running: false, demonstrated: !!pick, camera: { ...home }, revision: s.revision + 1,
+    running: false, demonstrated: !!pick, revision: s.revision + 1,
+    camera: pick && pick === s.pick ? s.camera : { ...home },
   }
 }

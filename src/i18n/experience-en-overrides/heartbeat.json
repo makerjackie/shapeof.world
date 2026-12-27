@@ -134,7 +134,17 @@
   "慢放中": "Slow motion",
   "开": "Open",
   "关": "Closed",
-  "先关入口，血从心室流出，再关出口。拖动心电图，看看中间发生了什么。": "Inlets close, blood leaves the ventricles, then outlets close. Drag the ECG to look between the sounds.",
   "重新核对两声": "Retry both sounds",
-  "慢放一拍": "Play one slow beat"
+  "慢放一拍": "Play one slow beat",
+  "松手定格": "Release to freeze",
+  "入口先关，出口后关。拖动心电图，看左心室在两声之间送出约 60 毫升血。": "The inlet closes first, then the outlet. Drag the ECG to see the left ventricle pump about 60 mL between sounds.",
+  "看左室入口处的两片二尖瓣瓣叶。": "Watch the two mitral leaflets at the inlet.",
+  "R 峰后，二尖瓣和三尖瓣关闭。": "The mitral and tricuspid valves close after the R peak.",
+  "看左室出口处的三片主动脉瓣瓣叶。": "Watch the three aortic leaflets at the outlet.",
+  "T 波峰后，主动脉瓣和肺动脉瓣关闭。": "The aortic and pulmonary valves close after the T peak.",
+  "一天约十万次心跳。点一声心音，看看哪道瓣膜合上了。": "Around 100,000 beats a day. Tap a sound to see which valves close.",
+  "倍速": "speed",
+  "拖动心电图，看左室在两声间送出约 60 毫升血。": "Drag the ECG. The LV pumps about 60 mL between sounds.",
+  "点「咚」或「哒」定格。两声隔多久？": "Tap Lub or Dub. How far apart are the two sounds?",
+  "按住一声慢放，松手定格，再试另一声。": "Hold to slow down. Release to freeze. Try both sounds."
 }

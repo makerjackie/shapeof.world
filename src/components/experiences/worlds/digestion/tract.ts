@@ -138,7 +138,7 @@ export function makeTract(): Lens {
     }
     marker.copy(bolus.root.position)
     marker.z += bolus.root.scale.x * .91
-    visible = bolus.root.visible && bolus.root.scale.x > .035
+    visible = (!!f.tracing || bolus.root.visible) && bolus.root.scale.x > .035
   }
   return {
     root,

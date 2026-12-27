@@ -39,6 +39,7 @@ export function explain(v: Visit) {
   if (shot === 'mineral' && v.protect) return '青色小点向里走。表面还没破，唾液和氟化物能帮助牙釉质补回矿物质。'
   if (shot === 'cavity') return pathology[decayStage(t)]
   if (shot === 'predict' && v.done) return '上下拖动牙面，逐层查看。洞口和内部形状始终不变。'
+  if (shot === 'predict' && v.guess !== null) return '横拖估计洞口下 1.5 mm 处的宽度，向下拖核对。'
   if (shot === 'filling' && t >= SEATED.filling) return '蓝色填料补回局部缺损。往下看，这个例子里的牙髓和牙根都保留着。'
   if (shot === 'endo' && v.through) return '转到侧面，第三条也露出来了。橙色标出根管里的材料，蓝色标出髓室和开口处的修复。'
   if (shot === 'endo' && t >= 0.999) return '橙色材料填好三条根管，剖面里只看得见两条。蓝色材料修复上方开口，天然牙根还在。'

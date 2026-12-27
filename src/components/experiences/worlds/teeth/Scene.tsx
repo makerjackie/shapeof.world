@@ -112,7 +112,10 @@ function start(canvas: HTMLCanvasElement, model: PreparedAnatomy, get: () => Pro
     const jump = step !== props.visit.shot || reset !== props.reset || revealing
     if (revealing) props.onHand(NEUTRAL)
     if (visit !== props.visit || jump) dirty = true
-    if (jump || visit.part !== props.visit.part || visit.section !== props.visit.section) needsLayout = true
+    if (
+      jump || visit.part !== props.visit.part || visit.section !== props.visit.section ||
+      (step === 'predict' && (visit.done !== props.visit.done || (visit.guess === null) !== (props.visit.guess === null)))
+    ) needsLayout = true
     visit = props.visit
     const next = toothState(visit)
     if (jump) {
@@ -345,7 +348,9 @@ function start(canvas: HTMLCanvasElement, model: PreparedAnatomy, get: () => Pro
       moved = true
       const crown = step === 'predict' && part !== null
       estimating = crown && !visit.done && Math.abs(sx) >= Math.abs(sy)
-      slide = (isHandle(part) || (crown && visit.done)) && Math.abs(sy) > Math.abs(sx)
+      const beginCut = crown && !visit.done && visit.guess !== null && sy > 0
+      slide = (isHandle(part) || (crown && visit.done) || beginCut) && Math.abs(sy) > Math.abs(sx)
+      if (slide && beginCut) startValue = 0
       if (estimating || (slide && crown)) get().onHold()
       else engage()
     }

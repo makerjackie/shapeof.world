@@ -216,12 +216,10 @@ export class HospitalSound {
 
   close() {
     const mix = this.mix
+    this.interrupt()
     this.mix = null
-    this.previous = null
-    this.lastMix = -1
     this.clips.clear()
     this.last.clear()
-    this.active.clear()
     if (mix) void mix.context.close().catch(() => {})
   }
 

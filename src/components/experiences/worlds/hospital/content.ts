@@ -25,7 +25,7 @@ export const captions: Record<Stop, Caption> = {
   timeline: {
     title: 'A17 在哪儿等得最久？',
     text: '08:30 送出。拖动三条线回看，点选更久的等待。斜纹表示排队。',
-    after: '样本要等检验，结果要等核验。来院人数翻倍，诊室晚 10 分钟看到报告。',
+    after: '运输和处理时间固定。人多时，样本可能要排队，结果也可能错过一轮核验。',
   },
   ct: {
     title: '圆环里，谁在转？',

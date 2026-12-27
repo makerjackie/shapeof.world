@@ -1,9 +1,19 @@
 import { describe, expect, it } from 'vitest'
 import { decodeShareState, encodeShareState, readNumber, readOption } from '~/lib/share-state'
 import { crossed, ecgAt, FASTEST, FULL, leftHeartAt, poseAt, SLOWEST, STROKE, timesAt } from './model'
-import { addMark, closureAt, CYCLE, INTERVAL, LAST_MS, onTick, SOUND, SOUNDMARKS, SOUNDS, soundWindow, valveSound } from './sounds'
+import { limitedHeart } from './quality'
+import { addMark, closureAt, CYCLE, INTERVAL, LAST_MS, onsetAt, onTick, SOUND, SOUNDMARKS, SOUNDS, soundWindow, valveSound } from './sounds'
 
 describe('two closures on the same left ventricle', () => {
+  it('keeps the small textures under resource or data constraints, without treating absent hints as zero', () => {
+    expect(limitedHeart({})).toBe(false)
+    expect(limitedHeart({ hardwareConcurrency: 0, deviceMemory: 0 })).toBe(false)
+    expect(limitedHeart({ hardwareConcurrency: 8, deviceMemory: 8 })).toBe(false)
+    expect(limitedHeart({ hardwareConcurrency: 4 })).toBe(true)
+    expect(limitedHeart({ deviceMemory: 2 })).toBe(true)
+    expect(limitedHeart({ connection: { saveData: true } })).toBe(true)
+    expect(limitedHeart({ connection: { effectiveType: 'slow-2g' } })).toBe(true)
+  })
   it('lets the same two decisions be checked in either order, only once per sound', () => {
     for (const id of SOUNDS) {
       const other = id === 's1' ? 's2' : 's1'
@@ -25,6 +35,8 @@ describe('two closures on the same left ventricle', () => {
       const { at, pin } = SOUND[id], [before, end] = soundWindow(id)
       const gate = id === 's1' ? 'inlet' : 'outlet'
       expect(onTick(Math.round(at))).toBe(end)
+      expect(onTick(at - .00001)).toBe(end)
+      expect(onTick(at - .01)).toBe(at - .01)
       expect(poseAt(before, CYCLE)[gate]).toBeGreaterThan(.2)
       expect(poseAt(end, CYCLE)[gate]).toBe(0)
       expect(crossed(before, end, at, CYCLE.beat)).toBe(true)
@@ -37,6 +49,23 @@ describe('two closures on the same left ventricle', () => {
       expect(closureAt(restored + 4)).toBeNull()
     }
     expect(readOption({ marks: 'other' }, 'marks', SOUNDMARKS, 'none')).toBe('none')
+  })
+
+  it('shows one onset per sound across a full replay even with one valve selected', () => {
+    const seen = new Set<string>()
+    for (let ms = 0; ms <= LAST_MS; ms++) {
+      const cue = onsetAt(ms)
+      if (cue) {
+        expect(ms).toBeGreaterThanOrEqual(SOUND[cue].at)
+        seen.add(cue)
+      }
+    }
+    expect([...seen]).toEqual(['s1', 's2'])
+    for (const id of SOUNDS) {
+      expect(onsetAt(SOUND[id].at - .001)).toBeNull()
+      expect(onsetAt(SOUND[id].at)).toBe(id)
+      expect(onsetAt(SOUND[id].at + 55)).toBeNull()
+    }
   })
 
   it('locates the electrical peaks before the associated valve markers', () => {

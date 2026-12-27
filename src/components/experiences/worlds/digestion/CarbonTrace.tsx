@@ -46,9 +46,19 @@ function Counter({ form }: { form: Form }) {
 const before: Record<Form,Form> = {
   starch:'starch', glucose:'starch', pyruvate:'glucose', gas:'pyruvate', bicarbonate:'gas',
 }
-function Change({ time, proof = false }: { time:number; proof?:boolean }) {
+function Change({ time, compare }: { time:number; compare?:(time:number)=>void }) {
   const tx = useExperienceI18n()
-  const now = proof && verdict(time)==='formed' ? 'gas' : moleculeAt(time)
+  const now = moleculeAt(time)
+  // Inspect the two sides in the real cell with the mark kept on the rail.
+  if (compare) return <div className="digestion-change digestion-compare" role="group" aria-label={tx(c.compare)}>
+    <button type="button" title={tx(c.cBefore)} onClick={()=>compare(24)}>
+      <Counter form="pyruvate"/><small>{tx(c.before)}</small>
+    </button>
+    <ArrowRight aria-hidden="true" size={18}/>
+    <button type="button" title={tx(c.cAfter)} onClick={()=>compare(30)}>
+      <Counter form="gas"/><small>{tx(c.after)}</small>
+    </button>
+  </div>
   const prior = now==='gas' && time>=36.5 ? 'bicarbonate' : before[now]
   return <div className="digestion-change" role="group" aria-label={tx(c.bond)}>
     {prior !== now && <><Counter form={prior}/><ArrowRight aria-hidden="true" size={18}/></>}
@@ -82,7 +92,7 @@ function Result({ trace, retry, follow, seek }: Pick<Props,'trace'|'retry'|'foll
   return <Card kicker={tx(trace.demo ? c.demo : c.mine)+' · '+readout} title={tx(heading)}
     onClose={retry} closeLabel={tx(c.retry)}>
     <div className="digestion-result" data-result={type} data-by={trace.demo?'demo':'player'} role="status">
-      <Change time={marked} proof/>
+      <Change time={marked} compare={caught ? seek : undefined}/>
       <p>{tx(line)}</p>
       {caught && <strong>{tx(c.releaseProof)}</strong>}
       {!caught && <strong>{tx(difference < 0 ? '比生成阶段早 {n} 演示秒' : '比生成阶段晚 {n} 演示秒')
@@ -92,7 +102,7 @@ function Result({ trace, retry, follow, seek }: Pick<Props,'trace'|'retry'|'foll
       {caught
         ? <Action outline icon={ArrowRight} onClick={follow}>{tx(c.continue)}</Action>
         : difference < 0
-          ? <Action outline icon={SkipForward} onClick={()=>seek(marked < 22 ? 24 : reaction.example)}>{tx(c.next)}</Action>
+          ? <Action outline icon={SkipForward} onClick={()=>seek(marked < 22 ? 24 : reaction.example)}>{tx(marked < 22 ? c.trio : c.ahead)}</Action>
           : <Action outline icon={Rewind} onClick={()=>seek(lastChange(marked))}>{tx(c.view)}</Action>}
       <Action icon={ArrowCounterClockwise} onClick={retry}>{tx(c.retry)}</Action>
     </div>
@@ -120,6 +130,9 @@ function CarbonRail({ trace, playing, seek, play, speed }: Pick<Props,'trace'|'p
         <Slider label={tx(c.timeline)} min={0} max={lastSecond} value={t} step={.1}
           onChange={seek} readout={readout+' · '+tx(clues[clueAt(t)][0])}/>
         <div aria-hidden="true" className="digestion-ticks">
+          {mark!==undefined && verdict(mark)==='formed' && <b style={{
+            left:(reaction.start/lastSecond*100)+'%', width:((reaction.end-reaction.start)/lastSecond*100)+'%',
+          }}/>}
           {[7.5,13,20,31,35].map(a=><i key={a} style={{left:(a/lastSecond*100)+'%'}}/>)}
           {mark !== undefined && <Flag weight="fill" style={{left:(mark/lastSecond*100)+'%'}}/>}
         </div>
@@ -139,7 +152,7 @@ export function CarbonTrace(p: Props) {
   return <>
     <div className="digestion-record" data-experience-overlay="true" data-clue={clueAt(t)}>
       {!info && !reveal && <WorldTitle className="digestion-title digestion-check"
-        kicker={tx(choose || trace.mark !== undefined ? c.key : c.task)}
+        kicker={tx(canCut && !open ? c.wall : choose || trace.mark !== undefined ? c.key : c.task)}
         title={tx(choose ? c.ask : title)}
         text={tx(choose ? c.intro : line)}
         more={!choose && <Change time={t}/>}>

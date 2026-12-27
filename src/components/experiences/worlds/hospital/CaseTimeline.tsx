@@ -1,7 +1,7 @@
 import { ArrowCounterClockwise, ArrowsLeftRight, Pause, Play } from '@phosphor-icons/react'
 import { Action, Card, Slider, Tabs, Tool } from '~/components/experiences/world-kit'
 import { useExperienceI18n } from '~/i18n/experience'
-import { caseFrame, chosenWait, longestWait, minuteSecond, waits, wallClock, type CaseClock, type PickedWait } from './case-clock'
+import { caseFrame, chosenWait, handoff, longestWait, minuteSecond, waits, wallClock, type CaseClock, type PickedWait } from './case-clock'
 import { caseClock, reportReceipt, type Story } from './model'
 import type { Update } from './Controls'
 
@@ -14,8 +14,10 @@ function delta(seconds: number) {
   return (seconds > 0 ? '+' : seconds < 0 ? '−' : '') + minuteSecond(Math.abs(seconds))
 }
 
-function Result({ clock, pick, retry }: { clock: CaseClock; pick: PickedWait; retry: () => void }) {
+function Result({ state, retry }: { state: Story; retry: () => void }) {
   const tx = useExperienceI18n()
+  const { arrivals, pick } = state
+  const clock = caseClock(arrivals)
   const selected = chosenWait(clock, pick)
   const longest = longestWait(clock)
   const baseline = caseClock(48)
@@ -29,13 +31,13 @@ function Result({ clock, pick, retry }: { clock: CaseClock; pick: PickedWait; re
       title={title + (longest.length ? ' · ' + minuteSecond(clock[longest[0]].seconds) : '')}
       onClose={retry} closeLabel={tx('同条件再试')}>
       <div className="hospital-answer" role="status" data-match={selected && longest.includes(selected) ? 'yes' : 'no'}>
-        {clock !== baseline ? <>
+        {arrivals !== 48 ? <>
           <strong>{wallClock(baseline.total)} → {wallClock(clock.total)} · {change > 0 ? '+' : ''}{change / 60} {tx('分钟')}</strong>
-          <p>{tx('相比每小时 48 人，等检验 {a}，等核验 {b}。')
+          <p>{tx('比 48 人/时，等检验 {a}，等核验 {b}。')
             .replace('{a}', delta(clock.line.seconds - baseline.line.seconds))
             .replace('{b}', delta(clock.review.seconds - baseline.review.seconds))}</p>
-        </> : <p>{tx('08:33 送到就能处理。08:39 出结果，等到 08:40 才轮到核验。')}</p>}
-        <p>{tx('这里假设每 5 分钟开始一轮核验。')}</p>
+        </> : <p>{tx('08:33 到就能处理。08:39 出结果，08:40 核验。')}</p>}
+        <p>{tx('假设每 5 分钟核验一批。')}</p>
       </div>
     </Card>
   )
@@ -45,19 +47,21 @@ function Result({ clock, pick, retry }: { clock: CaseClock; pick: PickedWait; re
 // Labels carry the state as text too. Only the two hatched intervals count.
 function Lanes({ clock, s, update }: { clock: CaseClock; s: Story; update: Update }) {
   const tx = useExperienceI18n()
-  const { phase, t } = caseFrame(clock, s.p, reportReceipt)
+  const { phase, t, ahead } = caseFrame(clock, s.p, reportReceipt)
   const { transit, line, process, review, check, send, total } = clock
-  const patient = t < 150 ? tx('去候诊') : t < send.start ? tx('候诊') : tx('回诊室')
-  const sample = t < process.end ? tx(names[phase]) : tx('样本留存')
+  const patient = t < handoff ? tx('去候诊') : t < send.start ? tx('候诊') : tx('回诊室')
+  const sample = ahead ? tx('前有 {n} 份').replace('{n}', String(ahead)) : t < process.end ? tx(names[phase]) : tx('样本留存')
   const result = t < review.start ? tx('尚无结果') : tx(names[phase])
-  const readout = wallClock(t) + ' · ' + tx(names[phase]) + (phase === 'visible' ? '' : ' ' + minuteSecond(clock[phase].seconds))
+  const duration = phase === 'visible' ? tx('全程') + ' ' + minuteSecond(clock.total)
+    : tx(names[phase]) + ' ' + minuteSecond(clock[phase].seconds)
+  const readout = wallClock(t) + ' · ' + duration
   const band = (duration: number, style = '') =>
     <i className={style} style={{ width: (duration * 100 / total) + '%' }} />
   return (
     <>
-      <div className="hospital-lanes">
-        <span>{tx('橙衣患者')}</span>
-        <div>{band(150)}{band(send.start - 150, 'is-still')}{band(send.seconds)}</div>
+      <div className="hospital-lanes" data-ahead={ahead}>
+        <span>{tx('A17 患者')}</span>
+        <div>{band(handoff)}{band(send.start - handoff, 'is-still')}{band(send.seconds)}</div>
         <span>{patient}</span>
         <span>{tx('A17 样本')}</span>
         <div>{band(transit.seconds, 'is-travel')}{band(line.seconds, 'is-wait')}
@@ -75,7 +79,7 @@ function Lanes({ clock, s, update }: { clock: CaseClock; s: Story; update: Updat
         <Tool icon={s.running ? Pause : s.p >= 1 ? ArrowCounterClockwise : Play}
           label={tx(s.running ? '暂停' : s.p >= 1 ? '重播' : '继续播放')}
           onClick={() => update({ p: s.p >= 1 ? 0 : s.p, running: !s.running })} />
-        <output data-phase={phase}>{readout}</output>
+        <output data-phase={phase} aria-live="off">{readout}</output>
         <small>{tx('用时 · 分:秒')}</small>
       </div>
     </>
@@ -90,7 +94,7 @@ export function CaseTimeline({ state: s, inspect, update }: {
   const selected = chosenWait(clock, s.pick)
   return (
     <>
-      {s.pick && <Result clock={clock} pick={s.pick} retry={() => inspect('')} />}
+      {s.pick && <Result state={s} retry={() => inspect('')} />}
       <section className="hospital-clock wk-glass" data-experience-overlay="true" aria-label={tx('A17 模拟时间线')}
         data-rate={s.arrivals} data-choice={s.pick || 'pending'}>
         <div className="hospital-clock-head">

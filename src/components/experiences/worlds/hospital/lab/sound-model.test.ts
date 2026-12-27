@@ -83,6 +83,21 @@ describe('Hospital Foley', () => {
     expect(f.close).toHaveBeenCalledOnce()
   })
 
+  it('ends in-flight effects before closing or reopening the mix', () => {
+    const f = fixture()
+    f.audio.unlock()
+    f.audio.cue('report')
+    f.audio.close()
+    f.audio.close()
+    expect(f.stop).toHaveBeenCalledOnce()
+    expect(f.close).toHaveBeenCalledOnce()
+    f.audio.unlock()
+    f.audio.cue('click')
+    f.audio.close()
+    expect(f.stop).toHaveBeenCalledTimes(2)
+    expect(f.close).toHaveBeenCalledTimes(2)
+  })
+
   it('sounds contacts on continuous forward travel, without replaying a seek or scene jump', () => {
     const { audio } = fixture()
     audio.unlock()

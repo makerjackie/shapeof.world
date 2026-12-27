@@ -127,3 +127,15 @@ or reduced-motion selection can land directly on the same closure. Sounds
 keep their original pitch and duration. Only their trigger times move.
 Manual comparisons and the guided example have distinct states. A seek
 does not play past sounds. No new external assets were added.
+
+After a comparison, the warm band on the ECG measures the time from one
+closure to the other. Its height has no physiological meaning. Each button
+lights for the next 55 model milliseconds as a visual cue, independent of
+the selected valve. That interval is for readability, not sound duration.
+
+An illustrative warm light follows the actual selected valve mesh. The
+same left-sided cut stays in place, with the blood shader's strength reduced
+to 75% of the standard cutaway. Neither the highlight nor that transparency
+is a property of blood. With Data Saver, a 2G-class connection, at most four
+logical CPUs or at most 4 GiB of reported memory, the scene keeps the
+1,024-pixel textures and omits the additional high-resolution downloads.

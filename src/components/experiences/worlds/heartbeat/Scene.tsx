@@ -13,6 +13,7 @@ import type { View } from './Heart'
 import { Wires } from './Signal'
 import { Body, useWarmHeart } from './Body'
 import { Film } from './tone'
+import { limitedHeart } from './quality'
 import { Tour, type Trip } from './Tour'
 import { film } from '~/components/experiences/world-kit/film'
 
@@ -79,6 +80,7 @@ type Controller = MutableRefObject<ComponentRef<typeof OrbitControls> | null>
 function Rig({ mode, shot, shotKey, reset, view, trip, spin, card, controls }: { controls: Controller; card: boolean; view: MutableRefObject<View>; mode: Mode; shot: Shot; shotKey: string; reset: number; trip: MutableRefObject<Trip>; spin: MutableRefObject<boolean> }) {
   const reduced = useWorldReducedMotion()
   const { camera, scene, size } = useThree(), room = useStageRoom(mode, shotKey, card)
+  const lastFit = useRef<{ distance: number; key: string; reset: number } | null>(null)
   const cutFrame = useRef(shotKey === 'rooms' ? 1 - T.MathUtils.smoothstep(view.current.open, .45, .90) : 0)
   const flight = useRef<{ t: number; from: T.Vector3; to: T.Vector3; a: T.Vector3; b: T.Vector3 } | null>(null), shift = useRef<{ x: number; y: number } | null>(null), first = useRef(true), sway = useRef(0), aim = useMemo(() => new T.Vector3(), [])
   useEffect(() => { sway.current = 0 }, [mode, reset])
@@ -86,6 +88,13 @@ function Rig({ mode, shot, shotKey, reset, view, trip, spin, card, controls }: {
     if (!(camera instanceof T.PerspectiveCamera)) return
     const half = Math.tan(T.MathUtils.degToRad(camera.fov / 2)), distance = Math.max(shot.radius / (half * room.height), shot.radius * (shot.wide ?? 1) / (half * size.width / size.height * room.width))
     const to = new T.Vector3(...shot.from).normalize().multiplyScalar(distance), orbit = controls.current, target = new T.Vector3(...shot.at)
+    // Following one leaflet should not undo the visitor's rotation or
+    // magnification each time a translated caption wraps onto another line.
+    const was = lastFit.current
+    if (orbit && shotKey === 'sounds' && was?.key === shotKey && was.reset === reset) {
+      to.copy(flight.current?.to ?? camera.position.clone().sub(orbit.target)).multiplyScalar(distance / was.distance)
+    }
+    lastFit.current = { distance, key: shotKey, reset }
     if (first.current || !orbit || reduced) { flight.current = null; camera.position.copy(target).add(to); orbit?.target.copy(target); camera.lookAt(target); orbit?.update(); first.current = false }
     else flight.current = { t: 0, from: camera.position.clone().sub(orbit.target), to, a: orbit.target.clone(), b: target }
     // Reframe on orientation changes and major layout changes, never during a pinch.
@@ -134,7 +143,9 @@ export function Scene({ view, trip, mode, shot, shotKey, reset, spin, pins, pick
   view: MutableRefObject<View>; trip: MutableRefObject<Trip>; mode: Mode; shot: Shot; shotKey: string; reset: number; spin: MutableRefObject<boolean>
   pins: readonly PinId[]; picked: PinId | null; pinName: (id: PinId) => string; onPick: (id: PinId) => void; onTick: (dt: number) => void
 }) {
-  const simple = useMemo(() => typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches, []), [sharp, setSharp] = useState(2), film_ = useMemo(() => new Film(), [])
+  const limited = useMemo(() => typeof navigator !== 'undefined' && limitedHeart(navigator), [])
+  const simple = useMemo(() => limited || (typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches), [limited])
+  const [sharp, setSharp] = useState(limited ? 1 : 2), film_ = useMemo(() => new Film(), [])
   const layer = useRef<HTMLDivElement>(null), controls = useRef<ComponentRef<typeof OrbitControls>>(null)
   const composer = useRef<ComponentRef<typeof EffectComposer>>(null)
   // WebGL discards the last frame. Redraw it only if a share card asks for it.
@@ -178,7 +189,7 @@ export function Scene({ view, trip, mode, shot, shotKey, reset, spin, pins, pick
   }, [mode, shot, view, trip]))
   useEffect(() => () => film_.dispose(), [film_])
   useWarmHeart(mode === 'open' || mode === 'follow')
-  const [dpr, watching] = useFine([1, sharp], 0.5)
+  const [dpr, watching] = useFine([1, sharp], limited ? 0 : .5)
   return (
     <>
       <Canvas className={mode === 'follow' ? 'hb-circuit' : undefined} dpr={dpr} camera={{ fov: 24, near: 10, far: 3000 }} gl={{ antialias: false, stencil: true, powerPreference: 'high-performance' }}>

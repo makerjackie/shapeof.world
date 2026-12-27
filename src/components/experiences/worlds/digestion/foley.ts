@@ -224,7 +224,7 @@ function createMix(c: AudioContext) {
 
   let lastCue = -1
   function cue(name: Cue, current: Beat) {
-    if (c.currentTime - lastCue < (name === 'seek' ? .095 : .035)) return
+    if (name !== 'mark' && name !== 'found' && c.currentTime - lastCue < (name === 'seek' ? .095 : .035)) return
     lastCue = c.currentTime
     switch (name) {
       case 'mark': hit('grain', .19, .8); break

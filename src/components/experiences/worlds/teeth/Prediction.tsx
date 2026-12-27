@@ -39,10 +39,10 @@ export function WidthResult({ guess, retry }: { guess: number | null; retry: () 
     <Card title={result} kicker={tx('模型里的洞宽')}>
       <div className="teeth-verdict" role="status">
         <p>
-          {tx('洞口')} {mm(ENTRANCE.mm)} → {tx('洞内')} {mm(INTERIOR.mm)}
+          {tx('洞口')} {ENTRANCE.mm.toFixed(1)} → {tx('洞内')} {mm(INTERIOR.mm)}
         </p>
         {guess !== null && <p>{tx('预测')} {mm(guess)}</p>}
-        <p>{tx('这颗牙的缺口在牙釉质下方变宽了。只看洞口，无法确定里面的范围。')}</p>
+        <p>{tx('这个洞在牙釉质下变宽了。只看洞口，猜不准里面的范围。')}</p>
       </div>
       <Action outline icon={ArrowCounterClockwise} onClick={retry}>
         {tx(guess === null ? '我来预测' : '再猜一次')}

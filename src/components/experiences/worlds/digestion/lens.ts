@@ -21,6 +21,8 @@ export interface Frame {
   /** Illustrative elapsed hours after the meal, 0-24, for 'fates'. */
   hours: number
   reduced: boolean
+  /** Project the location through the closed outer wall when following C. */
+  tracing?: boolean
   /** On the return trip blood carries inorganic carbon, not food. */
   returning?: boolean
   /** Currently selected subject. */

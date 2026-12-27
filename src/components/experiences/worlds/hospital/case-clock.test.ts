@@ -73,7 +73,9 @@ describe('A17 guide, retry and share', () => {
     expect([start.p, start.running, start.demonstrated, start.pick]).toEqual([1, false, false, ''])
     const picked = inspectWait(start, 'line')
     expect(picked.demonstrated).toBe(true)
-    const crowded = inspectWait(picked, picked.pick, 96)
+    const camera = { ...picked.camera, zoom: 1.5, yaw: .3 }
+    const crowded = inspectWait({ ...picked, camera }, picked.pick, 96)
+    expect(crowded.camera).toEqual(camera)
     expect(crowded.pick).toBe('line')
     expect(caseFrame(caseClock(96), crowded.p, reportReceipt).ahead).toBe(4)
     const guided = inspectWait(start, 'demo', 96)

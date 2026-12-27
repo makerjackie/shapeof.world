@@ -159,7 +159,11 @@ export function Scene(props: Props) {
       const node = marker.current
       if (!node) return
       node.style.visibility = visible ? 'visible' : 'hidden'
-      if (visible) node.style.transform = `translate3d(${Math.round(x)}px,${Math.round(y)}px,0)`
+      if (visible) {
+        node.style.transform = `translate3d(${Math.round(x)}px,${Math.round(y)}px,0)`
+        const side = x < surface.clientWidth - 160 ? 'right' : 'left'
+        if (node.dataset.side !== side) node.dataset.side = side
+      }
     }
     eye.onPin = (i,x,y,show) => {
       const node = pins.current?.children[i] as HTMLElement | undefined

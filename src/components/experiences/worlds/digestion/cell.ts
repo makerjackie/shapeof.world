@@ -266,7 +266,7 @@ export function makeCell():Lens {
       main.position.y=.042*sin(.84*time)
       lights.rotation.y=time*.026
       free.rotation.z=sin(time*.21)*.12
-      visible=cycle.show(age,cut)
+      visible=cycle.show(age,cut) || !!f.tracing
       const intensity=.44+effort*.45
       heads.emissiveIntensity=.4+.17*sin(elapsed*3.45)+intensity
       fill.intensity=2.34+intensity*.65+.36*sin(elapsed*3.45)

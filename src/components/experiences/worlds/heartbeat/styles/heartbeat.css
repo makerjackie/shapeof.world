@@ -223,6 +223,10 @@
 [data-world-id="heartbeat"] .wk .hb-sound:is([data-active="true"], :hover) .wk-action {
   border-color: #ffb29d; box-shadow: inset 0 0 16px #f9755330; color: #ffb29d;
 }
+[data-world-id="heartbeat"] .wk .hb-sound[data-onset="true"] .wk-action {
+  background: #f67a532e; color: #ffcfb5; border-color: #ffb29d;
+}
+.hb-brief { display: none; }
 .wk .hb-sounds > .wk-round { position: absolute; right: -8px; top: 0; }
 .wk:has(.hb-sounds) .hb-landmarks:is([data-selection="mitral"]) .hb-pin-mitral .wk-pin::before,
 .wk:has(.hb-sounds) .hb-landmarks:is([data-selection="aortic"]) .hb-pin-aortic .wk-pin::before {
@@ -234,6 +238,9 @@
 }
 .hb-trace[data-compare] figcaption { align-items: baseline; gap: 4px; }
 .hb-trace[data-compare] figcaption span { color: #e9edf3; text-align: right; }
+@container (orientation: portrait) {
+  [data-world-id="heartbeat"] .wk[aria-label]:has(.hb-sounds) .wk-transport > p { display: block; }
+}
 @container (max-width: 1100px) or (max-height: 760px) {
   .hb-trace[data-compare] figcaption { font-size: 12px; }
   .hb-sounds { height: 37px; }
@@ -269,4 +276,41 @@
   }
   [data-world-id="heartbeat"] .wk[aria-label]:has(.hb-sounds) .wk-card .wk-round { width: 28px; height: 28px; }
   [data-world-id="heartbeat"] .wk[aria-label]:has(.hb-sounds) .wk-card-body { line-height: 1.34; }
+  /* Keep the changing LV volume on the same transport, even when the
+     normal note above it would cover the ECG in landscape. */
+  [data-world-id="heartbeat"] .wk[aria-label]:has(.hb-sounds) .wk-transport > p {
+    display: block; position: absolute; right: 12px; bottom: 4px; width: auto;
+    margin: 0; z-index: 1; font-size: 11px; line-height: 1.15;
+    text-align: right; font-variant-numeric: tabular-nums;
+  }
+  [data-world-id="heartbeat"] .wk[aria-label]:has(.hb-sounds) .wk-transport > div { padding-right: 12px; }
+  [data-world-id="heartbeat"] .wk[aria-label]:has(.hb-sounds) .wk-transport output {
+    align-self: flex-start; margin-top: 4px; min-width: 112px; font-size: 12px; line-height: 1.15;
+  }
+}
+@container (orientation: landscape) and ((max-height: 389px) or ((max-height: 510px) and (max-width: 760px))) {
+  .hb-full { display: none; }
+  .hb-brief { display: inline; }
+  [data-world-id="heartbeat"] .wk[aria-label] .wk-title.hb-sound-title {
+    top: calc(var(--wk-top) - 14px); left: var(--wk-edge);
+  }
+  [data-world-id="heartbeat"] .wk[aria-label] .hb-sound-title h2 { font-size: 17px; }
+  [data-world-id="heartbeat"] .wk[aria-label]:has(.hb-sounds) .wk-card {
+    top: calc(var(--wk-top) - 14px); padding: 3px 10px 5px;
+    max-height: calc(100cqh - var(--wk-top) - 184px);
+  }
+  [data-world-id="heartbeat"] .wk[aria-label]:has(.hb-sounds) .wk-card-body { font-size: 12.5px; line-height: 1.25; }
+}
+@container (orientation: landscape) and (max-height: 359px) {
+  /* The pin and lit button already identify the sound. Keep its heading
+     available to assistive technology and prioritise the result on screen. */
+  [data-world-id="heartbeat"] .wk[aria-label]:has(.hb-sounds) .wk-card h3 {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
+  }
+  [data-world-id="heartbeat"] .wk[aria-label]:has(.hb-sounds) .wk-card-head { min-height: 20px; }
+  [data-world-id="heartbeat"] .wk[aria-label]:has(.hb-sounds) .wk-card .wk-round {
+    position: absolute; right: 4px; top: 0; width: 24px; height: 24px;
+  }
+  [data-world-id="heartbeat"] .wk[aria-label]:has(.hb-sounds) .wk-card-body { font-size: 12px; }
+  .hb-sound small { font-size: 11px; }
 }

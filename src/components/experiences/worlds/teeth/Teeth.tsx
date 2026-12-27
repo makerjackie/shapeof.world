@@ -304,7 +304,8 @@ export function Teeth({ controls }: { controls: ExperienceControls }) {
         data-guess={v.guess ?? undefined}
         data-experience-overlay="true"
       >
-        {labels && shot === 'predict' && !part && <PitRulers {...v} />}
+        {/* A retry must not inherit the last section's projected positions while the camera returns. */}
+        {labels && shot === 'predict' && !part && <PitRulers key={reset} {...v} />}
         {labels && shot === 'slice' && !part && (
           <div className="teeth-gauge" hidden aria-hidden="true">
             <span>{tx('约 4.8 毫米')}</span>
@@ -325,7 +326,7 @@ export function Teeth({ controls }: { controls: ExperienceControls }) {
           key={shot}
           className="teeth-words"
           opening={opening}
-          kicker={opening ? tx('下颌第一恒磨牙') : shot === 'predict' ? tx('模型里的洞宽') : tx(kicker)}
+          kicker={opening ? tx('下颌第一恒磨牙') : shot === 'predict' ? tx('长期龋坏示例') : tx(kicker)}
           title={tx(title)}
           text={predicting
             ? tx('洞口约 {w}。').replace('{w}', mm(ENTRANCE.mm)) + ' ' + tx(explain(v))
@@ -405,6 +406,7 @@ export function Teeth({ controls }: { controls: ExperienceControls }) {
       {!predicting && progress && (
         <Transport
           label={tx(progress.label)}
+          step={shot === 'predict' ? 0.01 : undefined}
           value={v.value}
           onChange={manual}
           onPlay={() => (playing ? stop() : demonstrate(v))}

@@ -7,6 +7,8 @@ import { Blood } from './Blood'
 import { CUTS, moveCut, type View } from './Heart'
 import { opened } from './lamps'
 import { poseAt, timesAt } from './model'
+import { limitedHeart } from './quality'
+import { CYCLE } from './sounds'
 import { capMaterial, counter, insideMaterial, junctionUniforms, membraneMaterial, readSection, readSkins, skinMaterial, upright } from './skin'
 
 /** A file read whole and turned into something to draw. */
@@ -38,6 +40,7 @@ const dress = (t: T.Texture, color: boolean, gl: T.WebGLRenderer) => { t.flipY =
 function useFiner(material: T.ShaderMaterial, list: readonly (readonly [slot: string, file: string, color: boolean])[]) {
   const { gl } = useThree()
   useEffect(() => {
+    if (limitedHeart(navigator) || gl.capabilities.maxTextureSize < 2048) return
     let here = true; const loader = new T.TextureLoader(), mine: T.Texture[] = []
     for (const [slot, file, color] of list) loader.load(at(file), t => { if (!here) return t.dispose(); gl.initTexture(dress(t, color, gl)); mine.push(t); material.uniforms[slot].value = t })
     return () => { here = false; mine.forEach(t => t.dispose()) }
@@ -57,8 +60,7 @@ export function Body({ view, simple }: { view: MutableRefObject<View>; simple: b
   useEffect(() => {
     if (inside) return
     if (requested) { setInside(true); return }
-    const connection = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection
-    if (connection?.saveData || connection?.effectiveType?.includes('2g')) return
+    if (limitedHeart(navigator)) return
     const timer = setTimeout(loadInside, 2500)
     return () => clearTimeout(timer)
   }, [inside, requested])
@@ -94,18 +96,34 @@ function Inside({ view, simple }: { view: MutableRefObject<View>; simple: boolea
   }, [section, view])
   const kit = useMemo(() => {
     const [rooms, outlet, bump, grainA, grainB] = pictures.map((t, i) => dress(t, i < 2, gl)), across = { uX: { value: new T.Vector3(1, 0, 0) }, uY: { value: new T.Vector3(0, 1, 0) } }
-    return { across, wall: insideMaterial(rooms, outlet, bump), cap: capMaterial(section, grainA, grainB, across), up: counter(T.BackSide), down: counter(T.FrontSide), inlet: membraneMaterial(false), outlet: membraneMaterial(true) }
+    return {
+      across, wall: insideMaterial(rooms, outlet, bump), cap: capMaterial(section, grainA, grainB, across),
+      up: counter(T.BackSide), down: counter(T.FrontSide),
+      mitral: membraneMaterial(false), tricuspid: membraneMaterial(false),
+      aortic: membraneMaterial(true), pulmonary: membraneMaterial(true),
+    }
   }, [pictures, section, gl])
   useFiner(kit.wall, simple || gl.capabilities.maxTextureSize < 4096 ? [['tBump', 'inner-bump-2048.webp', false]] : [['tRooms', 'inner-rooms-2048.webp', true], ['tOutlet', 'inner-outlet-2048.webp', true], ['tBump', 'inner-bump-4096.webp', false]])
   useEffect(() => () => Object.values(kit).forEach(m => { if (m instanceof T.Material) m.dispose() }), [kit])
   useFrame(() => {
+    const { focus, ms } = view.current
+    // A chosen gate stays lit. The other leaflet can still announce its
+    // own closure without moving the camera or clearing the selection.
+    const light = (gate: 'mitral' | 'aortic', at: number) => {
+      if (!focus) return 0
+      if (focus === gate) return 1
+      const idle = focus === 'both' ? .23 : 0
+      return T.MathUtils.lerp(1, idle, T.MathUtils.smoothstep(Math.abs(at - ms), 25, 80))
+    }
+    kit.mitral.uniforms.uFocus.value = light('mitral', CYCLE.shut)
+    kit.aortic.uniforms.uFocus.value = light('aortic', CYCLE.stop)
     const c = beat.cut.value; if (group.current) group.current.visible = c.w < 94; way.set(c.x, c.y, c.z); turn.setFromUnitVectors(FORWARD, way)
     kit.across.uX.value.set(1, 0, 0).applyQuaternion(turn); kit.across.uY.value.set(0, 1, 0).applyQuaternion(turn)
   }, -2)
   const inner = all.get('inner')!
   return <group ref={group} visible={false}>
     <mesh geometry={inner} material={kit.wall} frustumCulled={false} />
-    {VALVES.map(v => <mesh key={v} geometry={all.get(v)} material={v === 'mitral' || v === 'tricuspid' ? kit.inlet : kit.outlet} frustumCulled={false} />)}
+    {VALVES.map(v => <mesh key={v} geometry={all.get(v)} material={kit[v]} frustumCulled={false} />)}
     {[skin, inner].flatMap((g, i) => [kit.up, kit.down].map((m, j) => <mesh key={`${i}${j}`} geometry={g} material={m} renderOrder={1} frustumCulled={false} />))}
     <Blood view={view} simple={simple} sheet={SHEET} section={section} across={kit.across} />
     <mesh geometry={SHEET} material={kit.cap} renderOrder={2} frustumCulled={false} />

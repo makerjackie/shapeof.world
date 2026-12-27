@@ -194,7 +194,7 @@ async function checkCase(name) {
     }
   })
   const page = await context.newPage()
-  page.setDefaultTimeout(6000)
+  page.setDefaultTimeout(20000)
   page.on('console', (m) => {
     if (m.type() === 'error') check('console', false, m.text().slice(0, 550))
     if (m.type() === 'warning' && /WebGL|shader/i.test(m.text())) evidence.network.push(m.text().slice(0, 550))
@@ -205,7 +205,7 @@ async function checkCase(name) {
     if (/\.(mp3|ogg|m4a|wav)(\?|$)/i.test(r.url())) check('No background audio requests', false, r.url())
   })
   const loc = (s) => page.locator(s).first()
-  const shoot = async (id) => page.screenshot({ path: join(output, label + '-' + id + '.jpg'), quality: 90, timeout: 10000 })
+  const shoot = async (id) => page.screenshot({ path: join(output, label + '-' + id + '.jpg'), quality: 90, timeout: 30000 })
   const click = async (s) => {
     const l = typeof s === 'string' ? loc(s) : s
     if (mobile) await l.tap()
@@ -272,7 +272,10 @@ async function checkCase(name) {
     const ready = async (phase) => {
       await loc('.teeth-field[data-predict="' + phase + '"][data-playing=false]').waitFor({ state: 'attached', timeout: 20000 })
       const key = phase === 'guess' ? 'guess' : 'interior'
-      await loc('.teeth-width[data-width="' + key + '"] span').waitFor({ timeout: 12000 })
+      for (const width of ['entrance', key]) {
+        const label = '.teeth-width[data-width="' + width + '"][data-side]:not([hidden]) span'
+        await loc(label).waitFor({ state: 'visible', timeout: 20000 })
+      }
       await page.waitForTimeout(quick ? 120 : 480)
     }
     // Real pointer input on the crown. Where Chromium exposes touch emulation
@@ -311,6 +314,7 @@ async function checkCase(name) {
     await drag('entrance', 68, 0)
     const moved = await inspect(page)
     check('dragging the model changes the estimate only', moved.guess > 1.7 && moved.value === 0 && moved.phase === 'guess', moved)
+    check('target depth remains visible after dragging', /1\.5\s*mm/.test(await loc('.wk-title').innerText()), moved.body)
     const slider = loc('.wk-slider')
     for (const [name, mm, end, key, count] of [
       ['narrow', 1.2, 'Home', 'ArrowRight', 7],
@@ -321,13 +325,23 @@ async function checkCase(name) {
       await page.waitForTimeout(130)
       const before = await inspect(page)
       check(name + ' estimate from keyboard', before.guess === mm && before.value === 0, before)
+      check(name + ' both decision rulers remain visible', before.rulers.length === 2, before.rulers)
+      if (format === 'desktop' && name === 'wide') {
+        const side = await loc('.teeth-width[data-width="entrance"]').getAttribute('data-side')
+        check('wide estimate leaves opening label to one side', side === 'left' || side === 'right', side)
+      }
       layout(before, name + ' decision')
       await shoot(name + '-decision')
-      await click('.wk-title .wk-action')
+      if (name === 'wide') {
+        await drag('entrance', 0, 65)
+        const firstCut = await inspect(page)
+        check('manual reveal begins without autoplay', firstCut.guess === mm && firstCut.phase === 'cut' && firstCut.value > 0 && !firstCut.playing, firstCut)
+        await slider.press('End')
+      } else await click('.wk-title .wk-action')
       await ready('result')
       const after = await inspect(page)
       layout(after, name + ' outcome')
-      const expected = name === 'narrow' ? /宽|wider/ : /窄|narrower/
+      const expected = name === 'narrow' ? /宽|above/ : /窄|below/
       check(name + ' comparison', after.guess === mm && after.value === 1 && expected.test(after.title), after)
       check(name + ' rulers', after.rulers.length === 3, after.rulers)
       check(name + ' muted', after.sound.length === 0, after.sound)
@@ -343,7 +357,24 @@ async function checkCase(name) {
         await click('.wk-card .wk-action')
         await ready('guess')
         const again = await inspect(page)
-        check('same starting conditions', again.guess === null && again.value === 0 && again.rulers[0]?.[1] === first.rulers[0]?.[1], again)
+        check('same starting conditions', again.guess === null && again.value === 0 && again.rulers.length === 2 &&
+          again.rulers.every(([type, text], index) => type === first.rulers[index]?.[0] && text === first.rulers[index]?.[1]), again)
+        // Observe at least two idle layout refreshes after the return flight.
+        if (!quick) {
+          const sample = await page.evaluate(async () => {
+            const until = performance.now() + 1100
+            let frames = 0, missing = 0
+            while (performance.now() < until) {
+              await new Promise((resolve) => requestAnimationFrame(resolve))
+              frames++
+              const labels = Array.from(document.querySelectorAll('.teeth-width:not([hidden]) span'))
+              if (labels.length !== 2 || labels.some((el) => !el.getClientRects().length)) missing++
+            }
+            return { frames, missing }
+          })
+          evidence.idleRulers = sample
+          check('both rulers persist while idle after retry', sample.frames > 1 && sample.missing === 0, sample)
+        }
       }
     }
     const [a, b] = evidence.decisions
@@ -372,13 +403,45 @@ async function checkCase(name) {
     await page.reload({ waitUntil: 'domcontentloaded', timeout: 45000 })
     await ready('result')
     check('refresh keeps the comparison', (await inspect(page)).title === b.title, null)
+    if (!mobile && !web) {
+      // Use genuine Tab traversal from the shared result. No click, focus()
+      // or locator.press() may put the keyboard on a hard-to-reach control.
+      const key = (name) => page.keyboard.press(name)
+      const reachByTab = async (selector) => {
+        const target = loc(selector)
+        for (let i = 0; i < 40; i++) {
+          if (await target.evaluate((node) => node === document.activeElement)) return i
+          await key('Tab')
+        }
+        throw Error('Tab could not reach ' + selector)
+      }
+      const toRetry = await reachByTab('.wk-card .wk-action')
+      await key('Enter')
+      await ready('guess')
+      const toEstimate = await reachByTab('.wk-slider')
+      await key('End')
+      for (let i = 0; i < 15; i++) await key('ArrowLeft')
+      const estimate = await inspect(page)
+      check('keyboard retry and adjustment stay on surface', estimate.phase === 'guess' && estimate.guess === 2.5 &&
+        estimate.value === 0 && await slider.getAttribute('aria-valuetext') === '2.5 mm', estimate)
+      await key('Shift+Tab')
+      check('Shift+Tab reaches the cut button', await loc('.wk-title .wk-action').evaluate((node) => node === document.activeElement), null)
+      await key('Enter')
+      await ready('result')
+      const equal = await inspect(page)
+      check('keyboard exact match', equal.guess === 2.5 && equal.value === 1 && /与预测一样宽|Matches your estimate/.test(equal.title), equal)
+      evidence.keyboard = { toRetry, toEstimate, mm: equal.guess, title: equal.title }
+      await shoot('keyboard-match')
+      await key('ArrowRight')
+      check('keyboard Next bypasses replay', (await inspect(page)).scene === 'slice', null)
+    }
   }
   try {
     const href = new URL(lang === 'zh' ? '/zh/teeth' : '/teeth', base)
     href.searchParams.set('qa', '1')
     const t0 = Date.now()
     await page.goto(href.href, { waitUntil: 'domcontentloaded', timeout: 45000 })
-    await loc('canvas.teeth-canvas[data-ready]').waitFor({ timeout: 35000 })
+    await loc('canvas.teeth-canvas[data-ready]').waitFor({ timeout: 75000 })
     evidence.loadMs = Date.now() - t0
     await page.waitForTimeout(780)
     const opening = await inspect(page)

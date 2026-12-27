@@ -315,7 +315,7 @@ export function makeVillus(): Lens {
         cargo.place(i,p.x,p.y,p.z,r,fibre ? r*2.5 : r,r,0,i+t,i+.58*t)
       }
       cargo.update()
-      show = at>.012 && at<.986 && (fibre || at<.23 || f.cut>.42)
+      show = at>.012 && at<.986 && (fibre || at<.23 || f.cut>.42 || !!f.tracing)
       beacon.visible = show
     },
     marker(out) { hero.updateWorldMatrix(true,false); out.copy(beacon.position).applyMatrix4(hero.matrixWorld); return show },
