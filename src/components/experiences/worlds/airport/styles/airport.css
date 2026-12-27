@@ -3,7 +3,9 @@
 .airport-stage, .airport-fallback { position: absolute; inset: 0; width: 100%; height: 100%; }
 .airport-stage { background: linear-gradient(172deg, #465e70, #e2be88 49%, #515b59); cursor: grab; }
 .airport-stage:active { cursor: grabbing; }
-.airport-jobs .wk-pin { visibility: hidden; }
+/* Projected positions already follow the animation frame. Interpolating
+   them a second time makes the targets drift away during a rotation. */
+.wk .airport-jobs .wk-pin { visibility: hidden; transition: none; }
 .airport-jobs .wk-pin span { white-space: nowrap; }
 @container (max-width: 370px) and (orientation: portrait) {
   .wk:has(.airport-stage) .wk-tools { gap: 0; }
@@ -94,9 +96,15 @@
   .airport-result, .airport-outcome { margin-top: 4px; }
 }
 @container (max-height: 510px) and (orientation: landscape) {
+  .wk:has(.airport-stage) {
+    --wk-start: max(26px, calc(env(safe-area-inset-left, 0px) + 5px));
+    --wk-edge: max(18px, calc(env(safe-area-inset-left, 0px) + 5px));
+  }
   .wk:has(.airport-stage)::before { background: linear-gradient(90deg, #061425cb, transparent 55%), linear-gradient(0deg, #051220b0, transparent 29%), linear-gradient(180deg, #0007, transparent 25%); }
   .wk:has(.airport-stage) .airport-copy { top: calc(var(--wk-top) - 2px); max-width: 34cqw; }
-  .wk:has(.airport-stage) .airport-copy.is-opening { top: 47%; max-width: 44cqw; transform: translateY(-50%); }
+  .wk:has(.airport-stage) .airport-copy.is-opening {
+    top: 47%; max-width: calc(44.5cqw - var(--wk-start) - 7px); transform: translateY(-50%);
+  }
   .airport-copy.is-opening h1, .airport-copy.is-opening:lang(en) h1 { font-size: min(5.05cqw, 9cqh); }
   .wk:has(.airport-stage) .airport-copy > p:not(.wk-kicker) { line-height: 1.38; }
   .wk:has(.airport-stage) .wk-tools, .wk:has(.airport-stage):has(.wk-transport) .wk-tools {
@@ -133,12 +141,14 @@
 @container (orientation: landscape) and (max-height: 510px) {
   .wk:has(.airport-stage) .wk-card {
     left: auto; right: max(12px, env(safe-area-inset-right)); bottom: auto; width: min(43cqw, 290px);
-    max-height: calc(100cqh - var(--wk-top) - 52px); padding: 8px 13px;
+    max-height: calc(100cqh - var(--wk-top) - 45px - var(--wk-rail)); padding: 8px 13px;
   }
   .wk:has(.airport-stage) .wk-card h3 { font-size: 17px; margin: 0 0 4px; }
   .wk:has(.airport-stage) .wk-card-body { line-height: 1.42; font-size: 13px; gap: 6px; }
 }
 @container (orientation: landscape) and (max-height: 355px) {
+  .wk:has(.airport-stage) :is(.airport-queue, .airport-climb) { top: calc(var(--wk-top) - 6px); max-width: 38cqw; }
+  .airport-outcome { line-height: 1.22; }
   .wk:has(.airport-dispatch) .airport-copy { top: calc(var(--wk-top) - 10px); }
   .wk:has(.airport-stage) .airport-delay > p:not(.wk-kicker) { font-size: 12px; line-height: 1.26; }
   .wk:has(.airport-stage) .airport-delay h2 { font-size: 17px; margin: 2px 0; }

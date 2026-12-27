@@ -17,16 +17,19 @@ export function listenToCard(stage: Element, dismiss: () => void) {
 
 // Opening a card unmounts its trigger. Look up the new instance after React
 // restores the controls. A moving pin may have left the frame in the meantime.
-export function returnToTrigger(stage: Element, label: string, until = performance.now() + 1300) {
-  if (!stage.isConnected || covered(stage) || document.activeElement !== document.body) return
+export function returnToTrigger(stage: Element, label: string, owner: Element | null = null, until = performance.now() + 1300) {
+  // An upper panel can leave focus on its own trigger after it closes.
+  // Restore from there too, unless the visitor has since moved elsewhere.
+  const focused = document.activeElement
+  if (!stage.isConnected || covered(stage) || (focused !== document.body && focused !== owner)) return
   const buttons = stage.querySelectorAll<HTMLButtonElement>('.wk-tools button, .airport-jobs button')
   const trigger = Array.from(buttons).find(b => b.getAttribute('aria-label') === label)
   // Vehicle pins stay hidden as the camera pulls back. Allow twice the
   // normal pullback time, but never take focus from the visitor's next action.
   if (trigger?.style.visibility === 'hidden' && performance.now() < until) {
-    requestAnimationFrame(() => returnToTrigger(stage, label, until))
+    requestAnimationFrame(() => returnToTrigger(stage, label, owner, until))
     return
   }
   trigger?.focus({ preventScroll: true })
-  if (document.activeElement === document.body) stage.querySelector<HTMLElement>('.wk-next')?.focus({ preventScroll: true })
+  if (document.activeElement !== trigger) stage.querySelector<HTMLElement>('.wk-next')?.focus({ preventScroll: true })
 }

@@ -30,6 +30,16 @@ describe('airport information card', () => {
     expect(escape()).toBe(false)
     expect(dismiss).not.toHaveBeenCalled()
   })
+  it('returns from the sources button after two Escapes, respecting any later focus change', () => {
+    stage.innerHTML = '<button>Sources</button><div class="wk-tools"><button aria-label="Info"></button></div><button class="wk-next"></button>'
+    const [book, info, next] = Array.from(stage.querySelectorAll('button'))
+    book.focus()
+    returnToTrigger(stage, 'Info', book)
+    expect(document.activeElement).toBe(info)
+    next.focus()
+    returnToTrigger(stage, 'Info', book)
+    expect(document.activeElement).toBe(next)
+  })
   it('finds the remounted vehicle without taking focus from another control', () => {
     stage.innerHTML = '<div class="airport-jobs"><button aria-label="Belt"></button><button aria-label="Fuel"></button></div><button class="wk-next"></button>'
     returnToTrigger(stage, 'Fuel')

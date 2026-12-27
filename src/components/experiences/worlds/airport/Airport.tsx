@@ -82,8 +82,9 @@ export function Airport({ controls }: { controls: ExperienceControls }) {
   const dismiss = useCallback(() => {
     if (!director.view.note) return
     const stage = sourceLink.current?.closest('.wk')
+    const owner = document.activeElement
     director.inspect()
-    if (stage) requestAnimationFrame(() => returnToTrigger(stage, opener))
+    if (stage) requestAnimationFrame(() => returnToTrigger(stage, opener, owner))
   }, [director, opener])
   useEffect(() => {
     const stage = sourceLink.current?.closest('.wk')
