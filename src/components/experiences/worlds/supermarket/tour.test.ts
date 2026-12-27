@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { encodeShareState, decodeShareState } from '~/lib/share-state'
 import { BAYS, CLOSE, DEFAULT, DELIVERY, FRESH, SUGGESTED, clock, exampleShopper, sample, tripAt } from './model'
-import { MarketSession, SHOTS, demonstration, film } from './tour'
+import { readMarketSession, SHOTS, demonstration, film } from './tour'
 
 describe('the store guide and the day share a snapshot', () => {
   it('can visit all scenes in sequence and execute every unassisted demonstration', () => {
-    const v = new MarketSession()
+    const v = readMarketSession()
     for (const shot of SHOTS) {
       v.enter(shot)
       expect(v.shot).toBe(shot)
@@ -35,7 +35,7 @@ describe('the store guide and the day share a snapshot', () => {
   })
 
   it('changes the shelf, schedule and staffing at the same time without changing demand', () => {
-    const v = new MarketSession({ shot: 'day' })
+    const v = readMarketSession({ shot: 'day' })
     v.seek(0.5123)
     const t = v.t
     v.change({ bay: 1, every: 15, lanes: 4 })
@@ -58,24 +58,24 @@ describe('the store guide and the day share a snapshot', () => {
   })
 
   it('keeps a deliberately chosen baseline and uses a consistent example for direct chapter entry', () => {
-    const guided = new MarketSession({ shot: 'day' })
+    const guided = readMarketSession({ shot: 'day' })
     const shown = guided.work
     guided.enter('result')
     expect(guided.work).toBe(shown)
     expect(guided.plan).toEqual(SUGGESTED)
-    const manual = new MarketSession({ shot: 'layout' })
+    const manual = readMarketSession({ shot: 'layout' })
     manual.change({ bay: 2 })
     expect(manual.shown).toBe(true)
     manual.enter('day')
     manual.enter('result')
     expect(manual.plan).toEqual(DEFAULT)
-    const saved = new MarketSession(decodeShareState(encodeShareState(manual.shared)))
+    const saved = readMarketSession(decodeShareState(encodeShareState(manual.shared)))
     expect(saved.plan).toEqual(DEFAULT)
     expect(saved.ledger).toEqual(manual.ledger)
   })
 
   it('shows a real empty shelf, then a delivery by the very same trolley', () => {
-    const v = new MarketSession({ shot: 'gap' })
+    const v = readMarketSession({ shot: 'gap' })
     const r = tripAt(v.day, v.t)!
     expect(r).toBe(v.gapArrival)
     expect(v.ledger.shelf).toBe(0)
@@ -97,7 +97,7 @@ describe('the store guide and the day share a snapshot', () => {
   })
 
   it('can pause, inspect, rewind, scrub, restart and drop an old jump before entering any step', () => {
-    const v = new MarketSession({ shot: 'gap' })
+    const v = readMarketSession({ shot: 'gap' })
     v.perform()
     v.enter('rewind')
     expect(v.draggingTime).toBe(false)
@@ -136,7 +136,7 @@ describe('the store guide and the day share a snapshot', () => {
   })
 
   it('round-trips a manually framed shot and ignores unsupported configuration values', () => {
-    const v = new MarketSession({
+    const v = readMarketSession({
       shot: 'queue',
       lanes: '4',
       every: '15',
@@ -149,10 +149,10 @@ describe('the store guide and the day share a snapshot', () => {
     v.pins = false
     const packed = encodeShareState(v.shared)
     expect(packed.length).toBeGreaterThan(10)
-    const copy = new MarketSession(decodeShareState(packed))
+    const copy = readMarketSession(decodeShareState(packed))
     expect(copy.shared).toEqual(v.shared)
     expect(copy.ledger).toEqual(v.ledger)
-    const bad = new MarketSession({
+    const bad = readMarketSession({
       shot: 'store',
       bay: '9',
       lanes: '-8',
@@ -165,19 +165,19 @@ describe('the store guide and the day share a snapshot', () => {
     expect(bad.plan).toEqual(DEFAULT)
     expect(bad.cut).toBe(1)
     expect(bad.guest).toBe(-1)
-    expect(new MarketSession({ shot: 'mystery' }).shot).toBe('take')
+    expect(readMarketSession({ shot: 'mystery' }).shot).toBe('take')
   })
 })
 
 it('follows a single list to the exact milk decision or queue in both days', () => {
-  const v = new MarketSession({ shot: 'result' })
+  const v = readMarketSession({ shot: 'result' })
   const id = exampleShopper(v.base.day, v.work.day)
   const a = v.base.day.visits[id],
     b = v.work.day.visits[id]
   expect(a.basket).toBe(b.basket)
   expect(a.got).toBe(false)
   expect(b.got).toBe(true)
-  const snapshot = () => new MarketSession(decodeShareState(encodeShareState(v.shared)))
+  const snapshot = () => readMarketSession(decodeShareState(encodeShareState(v.shared)))
   for (const original of [true, false]) {
     const visit = original ? a : b
     for (const at of ['shelf', 'line'] as const) {
@@ -205,7 +205,7 @@ it('follows a single list to the exact milk decision or queue in both days', () 
 })
 
 it('uses the same inventory for the cold cutaway, both lot close-ups and the live clock', () => {
-  const v = new MarketSession({ shot: 'cold' })
+  const v = readMarketSession({ shot: 'cold' })
   v.perform()
   v.inspect('cooler')
   const row = v.coldLedger
@@ -214,7 +214,7 @@ it('uses the same inventory for the cold cutaway, both lot close-ups and the liv
   expect(row.coldEarly).toBeGreaterThan(0)
   v.moveDetail(2)
   expect(v.section).toBe(2)
-  const copy = new MarketSession(decodeShareState(encodeShareState(v.shared)))
+  const copy = readMarketSession(decodeShareState(encodeShareState(v.shared)))
   expect(copy.coldLedger).toEqual(row)
   expect(copy.section).toBe(2)
   v.enter('day')
@@ -229,7 +229,7 @@ it('uses the same inventory for the cold cutaway, both lot close-ups and the liv
 })
 
 it('lands on every chart minute without drifting across a clock boundary', () => {
-  const v = new MarketSession({ shot: 'day' })
+  const v = readMarketSession({ shot: 'day' })
   for (let t = 0; t <= CLOSE; t += 60) {
     v.seekSeconds(t)
     expect(v.ledger.t).toBe(t)
@@ -242,7 +242,7 @@ it('lands on every chart minute without drifting across a clock boundary', () =>
 })
 
 it('inspects the selected shelf, produce island and checkout and restores it from the URL', () => {
-  const v = new MarketSession({ shot: 'store' })
+  const v = readMarketSession({ shot: 'store' })
   for (const [type, n] of [
     ['goods', 8],
     ['produce', 4],
@@ -253,12 +253,53 @@ it('inspects the selected shelf, produce island and checkout and restores it fro
     v.moveDetail(1)
     expect(v.section).toBe(0)
     v.moveDetail(-1)
-    const copy = new MarketSession(decodeShareState(encodeShareState(v.shared)))
+    const copy = readMarketSession(decodeShareState(encodeShareState(v.shared)))
     expect(copy.detail).toBe(type)
     expect(copy.section).toBe(n - 1)
     expect(copy.shared).toEqual(v.shared)
     v.home()
     expect(v.section).toBe(0)
   }
-  expect(new MarketSession({ shot: 'day', item: 'goods', section: '99' }).section).toBe(7)
+  expect(readMarketSession({ shot: 'day', item: 'goods', section: '99' }).section).toBe(7)
+})
+
+describe('shared store links', () => {
+  it('falls back to the introduction when the shot name is absent or unknown', () => {
+    for (const query of ['lanes:4,play:0', 'shot:bad,bay:0,play:false', 'shot:%ZZ,edited:1']) {
+      expect(readMarketSession(decodeShareState(query)).shared).toEqual(readMarketSession().shared)
+    }
+  })
+
+  it('accepts the site boolean formats and rejects unsupported plan, speed and camera values', () => {
+    const v = readMarketSession(
+      decodeShareState(
+        'shot:day,bay:%20,lanes:1.5,every:22,edited:true,play:false,pins:false,shown:true,a:true,rate:3,t:Infinity,item:other,radius:bad,yaw:0,pitch:1',
+      ),
+    )
+    expect(v.plan).toEqual(DEFAULT)
+    expect(v.rate).toBe(600)
+    expect(v.playing).toBe(false)
+    expect(v.pins).toBe(false)
+    expect(v.shown).toBe(true)
+    expect(v.original).toBe(true)
+    expect(v.t).toBe(0)
+    expect(v.orbit).toBeNull()
+    expect(v.detail).toBeNull()
+    const cold = readMarketSession({ shot: 'cold', play: 'invalid', a: '1', pins: 'maybe' })
+    expect(cold.playing).toBe(false)
+    expect(cold.original).toBe(false)
+    expect(cold.pins).toBe(true)
+  })
+
+  it('never redirects an invalid shopper ID to a different shopper', () => {
+    for (const guest of ['-1', '42.5', '840', '1e999', '']) {
+      const v = readMarketSession({ shot: 'day', item: 'guest', guest })
+      expect(v.guest).toBe(-1)
+      expect(v.detail).toBeNull()
+    }
+    const first = readMarketSession({ shot: 'day', item: 'guest', guest: '0', pitch: '0', yaw: '0', radius: '2' })
+    expect(first.guest).toBe(0)
+    expect(first.detail).toBe('guest')
+    expect(first.orbit?.yaw).toBe(0)
+  })
 })

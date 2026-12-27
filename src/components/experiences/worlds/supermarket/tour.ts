@@ -1,4 +1,4 @@
-import { readNumber, readOption, type ShareState } from '~/lib/share-state'
+import { readBoolean, readNumber, readOption, type ShareState } from '~/lib/share-state'
 import {
   BAYS,
   CLOSE,
@@ -47,8 +47,8 @@ export const needsScrub = (shot: Shot) => ['rewind', 'dock', 'restock'].includes
 export const lengthOf = (shot: Shot) =>
   (({ take: 4.85, rewind: 9.4, dock: 8, cold: 5, restock: 10.5 }) as Partial<Record<Shot, number>>)[shot] ?? 0
 export const RATES = [2, 60, 600] as const
-const numeric = <T extends number>(raw: string, choices: readonly T[], fallback: T): T =>
-  choices.find((n) => n === Number(raw)) ?? fallback
+const numeric = <T extends number>(raw: number, choices: readonly T[], fallback: T): T =>
+  choices.find((n) => n === raw) ?? fallback
 
 export type DayPlan = {
   day: Day
@@ -71,7 +71,7 @@ export class MarketSession {
   readonly base = bake(DEFAULT)
   work = this.base
   shot: Shot = 'take'
-  plan: Plan = { ...DEFAULT }
+  plan: Plan
   u = 0
   t = 0
   rate: number = 2
@@ -91,42 +91,12 @@ export class MarketSession {
   private resumeRate: number | null = null
   reading = false
 
-  constructor(link: Record<string, string> = {}) {
-    const shot = readOption(link, 'shot', SHOTS, 'take')
-    this.plan = {
-      bay: numeric(link.bay, [0, 1, 2], DEFAULT.bay),
-      every: numeric(link.every, [15, 30, 60], DEFAULT.every),
-      lanes: numeric(link.lanes, [1, 2, 3, 4], DEFAULT.lanes),
-    }
-    this.edited = link.edited === '1' || !samePlan(this.plan, DEFAULT)
-    this.work = this.edited ? bake(this.plan) : this.base
+  constructor(shot: Shot = 'take', plan: Plan = DEFAULT, edited = false) {
+    this.plan = { ...plan }
+    const custom = !samePlan(this.plan, DEFAULT)
+    this.edited = edited || custom
+    if (custom) this.work = bake(this.plan)
     this.enter(shot)
-    if (link.shot !== shot) return
-    this.u = readNumber(link, 'u', this.u, { min: 0, max: 1 })
-    this.t = readNumber(link, 't', this.t, { min: 0, max: this.work.day.end })
-    this.rate = numeric(link.rate, RATES, this.rate as (typeof RATES)[number])
-    this.shown = link.shown === '1'
-    this.original = link.a === '1' && (shot === 'result' || shot === 'day')
-    if (link.play !== undefined) this.playing = link.play !== '0'
-    this.cut = readNumber(link, 'cut', this.cut, { min: 0, max: 1 })
-    this.detail = POINTS.find((p) => p === link.item) ?? null
-    this.section = Math.round(
-      readNumber(link, 'section', firstSection(this.detail), { min: 0, max: sectionCount(this.detail) - 1 }),
-    )
-    this.guest = Math.round(readNumber(link, 'guest', -1, { min: -1, max: this.day.visits.length - 1 }))
-    if (this.detail !== 'guest') this.guest = -1
-    this.pins = link.pins !== '0'
-    if (this.detail === 'guest' && this.guest < 0) this.detail = null
-    if (link.radius && link.pitch && link.yaw) {
-      this.orbit = {
-        x: readNumber(link, 'x', 0, { min: -24, max: 16 }),
-        y: readNumber(link, 'y', 1, { min: 0.1, max: 6 }),
-        z: readNumber(link, 'z', 0, { min: -14, max: 15 }),
-        radius: readNumber(link, 'radius', 20, { min: 0.29, max: 300 }),
-        yaw: readNumber(link, 'yaw', 0, { min: -Math.PI, max: Math.PI }),
-        pitch: readNumber(link, 'pitch', 0.7, { min: -0.26, max: 1.54 }),
-      }
-    }
   }
   get journey() {
     return manage(this.shot) && !this.original ? this.work : this.base
@@ -384,4 +354,50 @@ export class MarketSession {
       this.t = this.journey.peak
     }
   }
+}
+
+/** Construct a fresh store first so omitted fields inherit the chosen shot's
+ * clock, camera and playback defaults. Only validated values enter the model. */
+export function readMarketSession(link: Record<string, string> = {}): MarketSession {
+  const shot = readOption<Shot | ''>(link, 'shot', SHOTS, '')
+  if (!shot) return new MarketSession()
+  const plan: Plan = {
+    bay: numeric(readNumber(link, 'bay', DEFAULT.bay), [0, 1, 2], DEFAULT.bay),
+    every: numeric(readNumber(link, 'every', DEFAULT.every), [15, 30, 60], DEFAULT.every),
+    lanes: numeric(readNumber(link, 'lanes', DEFAULT.lanes), [1, 2, 3, 4], DEFAULT.lanes),
+  }
+  const v = new MarketSession(shot, plan, readBoolean(link, 'edited', false))
+  v.u = readNumber(link, 'u', v.u, { min: 0, max: 1 })
+  v.t = readNumber(link, 't', v.t, { min: 0, max: v.work.day.end })
+  v.rate = numeric(readNumber(link, 'rate', v.rate), RATES, v.rate)
+  v.shown = readBoolean(link, 'shown', false)
+  v.original = readBoolean(link, 'a', false) && (shot === 'result' || shot === 'day')
+  v.playing = readBoolean(link, 'play', v.playing)
+  v.cut = readNumber(link, 'cut', v.cut, { min: 0, max: 1 })
+  v.pins = readBoolean(link, 'pins', v.pins)
+  v.detail = readOption<Detail | ''>(link, 'item', POINTS, '') || null
+  if (v.detail === 'guest') {
+    const id = readNumber(link, 'guest', -1)
+    if (Number.isInteger(id) && id >= 0 && id < v.day.visits.length) v.guest = id
+    else v.detail = null
+  }
+  v.section = Math.round(
+    readNumber(link, 'section', firstSection(v.detail), { min: 0, max: sectionCount(v.detail) - 1 }),
+  )
+
+  // A partial camera should leave the subject framed by the guide.
+  const radius = readNumber(link, 'radius', Number.NaN, { min: 0.29, max: 300 })
+  const yaw = readNumber(link, 'yaw', Number.NaN, { min: -Math.PI, max: Math.PI })
+  const pitch = readNumber(link, 'pitch', Number.NaN, { min: -0.26, max: 1.54 })
+  if ([radius, yaw, pitch].every(Number.isFinite)) {
+    v.orbit = {
+      x: readNumber(link, 'x', 0, { min: -24, max: 16 }),
+      y: readNumber(link, 'y', 1, { min: 0.1, max: 6 }),
+      z: readNumber(link, 'z', 0, { min: -14, max: 15 }),
+      radius,
+      yaw,
+      pitch,
+    }
+  }
+  return v
 }

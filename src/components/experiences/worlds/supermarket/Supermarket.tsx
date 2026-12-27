@@ -35,7 +35,8 @@ import { useI18n } from '~/i18n'
 import { useExperienceI18n } from '~/i18n/experience'
 import { clock, type Plan } from './model'
 import {
-  MarketSession,
+  type MarketSession,
+  readMarketSession,
   SHOTS,
   RATES,
   demonstration,
@@ -107,7 +108,7 @@ export function Supermarket({ controls }: { controls: ExperienceControls }) {
   const tx = useExperienceI18n(),
     { locale } = useI18n()
   const incoming = useIncomingShareState()
-  const [v] = useState(() => new MarketSession(incoming))
+  const [v] = useState(() => readMarketSession(incoming))
   const [pins, setPins] = useState<ScenePin[]>([])
   const [, notify] = useReducer((n) => n + 1, 0)
   const { audio } = useMarketSound()
