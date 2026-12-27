@@ -5,8 +5,9 @@ import { Pin } from '~/components/experiences/world-kit'
 import type { Mark, PieceId } from './content'
 import { gripFor, useDrag, type Adjust } from './drag'
 import { around, caption, nearest, upright, type Position, type Rect, type Size } from './layout'
+import type { Press } from './repair'
 import type { Stage } from './stages'
-import { follow, type Parts } from './Watch'
+import { follow, type Parts, type View } from './Watch'
 
 type Tag = {
   mark: Mark
@@ -38,7 +39,7 @@ export function useLabels() {
 
 export function Labels({ board, stage, marks, measure, picked, hover, names, onPick, onAdjust }: {
   board: Sheet; stage: Stage; marks: Mark[]; measure: (size: Size, space: Margins) => void
-  picked: PieceId | null; hover: PieceId | null; names: (mark: Mark) => string; onPick: (piece: PieceId, mark: Mark) => void; onAdjust: Adjust
+  picked: PieceId | null; hover: PieceId | null; names: (mark: Mark) => string; onPick: (piece: PieceId, mark: Mark, point?: Press) => void; onAdjust: Adjust
 }) {
   const host = useRef<HTMLDivElement>(null), drag = useDrag(stage)
   useLayoutEffect(() => {
@@ -116,7 +117,10 @@ export function Labels({ board, stage, marks, measure, picked, hover, names, onP
         if (e.detail && adjustment(m) && drag.moved.current) e.stopPropagation()
       }}
       data-hand={m.piece === 'hands' && (stage === 'hours' || stage === 'hands') || undefined}>
-      <Pin label={names(m)} always={picked ? picked === m.piece : m.always || hover === m.piece} onClick={() => onPick(m.piece, m)} />
+      <Pin label={names(m)} always={picked ? picked === m.piece : m.always || hover === m.piece} onClick={(event?: React.MouseEvent) => {
+        const point = event?.detail ? { clientX: event.clientX, clientY: event.clientY, timeStamp: event.timeStamp } : undefined
+        onPick(m.piece, m, point)
+      }} />
     </div>)}</div>
   </div>
 }
@@ -160,7 +164,7 @@ function placeName(tag: Tag, center: Position, size: Size, taken: Rect[], spread
 
 /** Project after both the watch and the orbit rig have moved. Reserve the dots
  * before any words, so a long English label can never cover a neighbouring part. */
-export function ProjectLabels({ board, watch, parts }: { board: Sheet; watch: RefObject<Group | null>; parts: RefObject<Parts> }) {
+export function ProjectLabels({ board, watch, parts, view }: { view: RefObject<View>; board: Sheet; watch: RefObject<Group | null>; parts: RefObject<Parts> }) {
   const p = useMemo(() => new Vector3(), [])
   useFrame(({ camera, controls }) => {
     const group = watch.current, sheet = board.current
@@ -169,6 +173,7 @@ export function ProjectLabels({ board, watch, parts }: { board: Sheet; watch: Re
     camera.updateMatrixWorld()
     for (const t of sheet.tags) {
       const m = t.mark
+      if (m.part === 'stop' && !view.current.stopReady) { t.projected = undefined; continue }
       const v = follow(parts.current, m.part, m.at, !!m.turns, p).applyMatrix4(group.matrixWorld).project(camera)
       // A part outside the lens has no screen point to identify.
       t.projected = Math.abs(v.z) > 1 || Math.abs(v.x) > 1 || Math.abs(v.y) > 1

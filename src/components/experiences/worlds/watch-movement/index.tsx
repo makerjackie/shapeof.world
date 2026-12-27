@@ -266,7 +266,7 @@ export function WatchMovement({ controls }: { controls: ExperienceControls }) {
   return (
     <WorldStage id="watch-movement" label={tx('时间的机芯')} controls={controls} shade="side">
       <Scene {...scene} trial={trial} pins={pins} bearing={bearing} state={state} view={view} open={open} quiet={rush && stage === 'hands'} spin={spin} hover={hover}
-        onTick={onTick} names={names} onPick={trial ? (_, m) => { if (m) tapMark(work, m) } : mode === 'apart' ? inspect : setPiece}
+        onTick={onTick} names={names} onPick={trial ? (_, m, point) => { if (m) tapMark(work, m, point) } : mode === 'apart' ? inspect : setPiece}
         onHover={setHover} onTurn={turn} onAdjust={adjust} />
       {trial && <WorkshopPanel work={work} trial={trial} state={state.current} />}
       {!trial && mode === 'whole' && worn && (

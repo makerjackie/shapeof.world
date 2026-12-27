@@ -66,8 +66,10 @@ export function useDemo() {
       guide.current = false
       window.dispatchEvent(new CustomEvent(GUIDE_AUTOPLAY_EVENT, { detail: { worldId: WORLD, playing: false } }))
     }
-    if (move.current || live.playing || live.held || live.seat < 1) {
-      live.held = false; live.playing = false; live.seat = 1; move.current = null; refresh()
+    // An extra tap may interrupt the guide or rotate the camera. Let the
+    // magnets finish seating before the retry action replaces the refit.
+    if (move.current || live.playing || live.held) {
+      live.held = false; live.playing = false; move.current = null; refresh()
     }
   }, [live, refresh])
   const patch = useCallback((change: Partial<Live>) => {

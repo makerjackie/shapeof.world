@@ -11,7 +11,7 @@ import { Hairspring, indexPins } from './hairspring'
 import { PackedLoader } from './load'
 import { Mainspring } from './mainspring'
 import { arborAngle, BALANCE, balanceAngle, crossing, ESCAPEMENT_TURN, forkAngle, handSeconds, smallSeconds, TAU, wheel, wheelAngle, WHEELS, type Settings, type WatchState } from './model'
-import { probeFor, ProbeTap, sourceOf, TOOTH_MARKS, type Probe } from './repair'
+import { probeFor, ProbeTap, sourceOf, TOOTH_MARKS, type Press, type Probe } from './repair'
 import { pieceOf, placeOf, proofPlace, repairPlace, TALL_REACH, type Stage } from './stages'
 import { makeStop } from './stop'
 import { Strap } from './strap'
@@ -20,7 +20,8 @@ export const MODEL_URL = '/assets/watch-movement/v1/movement.bin'
 /** What the scene is showing. The UI writes it, every frame reads it. */
 export type View = { stage: Stage; traveling: boolean; open: number; loose: boolean; settings: Settings; picked: PieceId | null; hover: PieceId | null
   reduced?: boolean
-  repair?: { selected: Probe | null; pick: (part: Probe) => void; open: number; reduced: boolean; tooth?: number }
+  stopReady?: boolean
+  repair?: { selected: Probe | null; pick: (part: Probe, point?: Press) => void; open: number; reduced: boolean; tooth?: number }
   /** The hands are being run forward: too fast for the small seconds to be read. */
   rush: boolean }
 type Part = { name: string; body: T.Object3D; home: T.Vector3; away: T.Vector3; fade: number; dim: number; glow: number; skins: T.Material[] }
@@ -248,11 +249,15 @@ export function Watch({ state, view, parts: shared, watch, arm, onPick, onHover,
   const under = (e: ThreeEvent<PointerEvent | MouseEvent>) => pieceOf(partAt(e) ?? '')
   const probe = (e: ThreeEvent<PointerEvent>) => {
     const { repair, stage } = view.current
-    if (repair && stage === 'train' && repair.open >= .8) return probeFor(partAt(e) ?? '', repair.selected)
+    if (repair && stage === 'train' && repair.open >= .8) return probeFor(partAt(e) ?? '', repair.selected, !!view.current.stopReady)
   }
   const releaseTap = (e: ThreeEvent<PointerEvent>) => {
     const part = probe(e)
-    if (tap.finish(e.nativeEvent, part) && part) { e.stopPropagation(); overProbe.current = null; view.current.repair?.pick(part) }
+    if (!tap.finish(e.nativeEvent, part) || !part) return
+    e.stopPropagation()
+    overProbe.current = null
+    const { clientX, clientY, timeStamp } = e.nativeEvent
+    view.current.repair?.pick(part, { clientX, clientY, timeStamp })
   }
   const gripAt = (stage: Stage, part: PieceId | undefined) =>
     gripFor(view.current.repair && stage === 'held' ? 'spring' : stage, part)

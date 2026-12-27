@@ -4,7 +4,7 @@ import { useExperienceI18n } from '~/i18n/experience'
 import { elapsedOnDial, INSPECT, type Suspect, type Trial } from './challenge'
 import type { Mark } from './content'
 import { BALANCE, crossing, DEFAULT_SETTINGS, FORK, RESERVE_HOURS, wheel, type WatchState } from './model'
-import { sourceOf, STOP } from './repair'
+import { sourceOf, STOP, type Press } from './repair'
 import { progress, slowdown } from './slowmo'
 import type { Workshop } from './useWorkshop'
 
@@ -55,14 +55,14 @@ export function trialMarks(t: Trial): Mark[] | undefined {
   }))
 }
 
-export function tapMark(w: Workshop, m: Mark) {
+export function tapMark(w: Workshop, m: Mark, point?: Press) {
   const t = w.trial
   if (t?.view === 'dial') return m.part === 'crown' ? w.windCrown() : w.find()
   if (t?.view === 'proof') return m.part === 'fork' ? w.contact() : w.look('face')
   if (t?.view === 'contact') return w.step(0)
-  if (m.part === 'stop') return w.pick('stop')
+  if (m.part === 'stop') return w.pick('stop', point)
   const hit = INSPECT.find(id => id === m.part)
-  if (hit) w.pick(hit)
+  if (hit) w.pick(hit, point)
 }
 
 type Stride = -2 | -1 | 0 | 1 | 2

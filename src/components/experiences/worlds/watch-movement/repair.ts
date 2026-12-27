@@ -15,14 +15,24 @@ export function sourceOf(probe: Probe): Probe | undefined {
 
 /** The first tap on the stop inspects the fourth wheel. Only a separate tap
  * on the actual blade or handle in this close-up can lift it. */
-export function probeFor(part: string, selected: Probe | null): Probe | undefined {
+export function probeFor(part: string, selected: Probe | null, closeUp = true): Probe | undefined {
   switch (part) {
-    case 'stop': return selected === 'fourth' ? 'stop' : 'fourth'
+    case 'stop':
+      if (selected !== 'fourth') return 'fourth'
+      return closeUp ? 'stop' : undefined
     case 'arbor': case 'mainspring': return 'barrel'
     case 'hairspring': case 'collet': return 'balance'
     case 'barrel': case 'center': case 'third': case 'fourth':
     case 'escape': case 'fork': case 'balance': return part
   }
+}
+
+export type Press = Pick<MouseEvent, 'clientX' | 'clientY' | 'timeStamp'>
+/** With reduced motion the close-up can replace a wheel under the same
+ * finger between two taps. Only merge clicks in that same small patch. */
+export function repeatAtWheel(first?: Press, next?: Press) {
+  return !!first && !!next && next.timeStamp - first.timeStamp < 320 &&
+    Math.hypot(next.clientX - first.clientX, next.clientY - first.clientY) < 14
 }
 
 type Contact = Pick<PointerEvent, 'pointerId' | 'clientX' | 'clientY' | 'timeStamp'>

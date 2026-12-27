@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type MutableRefObject } from 'react'
 import { useWorldReducedMotion } from '~/lib/world-motion'
 import { advance, CROWN_TURNS, crossing, DEFAULT_SETTINGS, initialState, wind, type WatchState } from './model'
 import { freshTrial, inspect, retryTrial, type Trial, type TrialEntry } from './challenge'
-import { jammed, referenceTooth, release, stepLock, type Probe } from './repair'
+import { jammed, referenceTooth, release, repeatAtWheel, stepLock, type Press, type Probe } from './repair'
 import { realSeconds, seekReplay } from './slowmo'
 import type { Ticker } from './sound'
 import type { View } from './Watch'
@@ -92,9 +92,15 @@ export function useWorkshop(entry: TrialEntry | null, state: MutableRefObject<Wa
     movie.current = reduced ? null : { kind: 'result', t: 0 }
     update({ ...t, view: reduced ? 'proof' : 'train', selected: reduced ? null : 'fourth', playing: !reduced })
   }
-  const pick = (hit: Probe) => {
+  const wheelPress = useRef<Press | undefined>(undefined)
+  const pick = (hit: Probe, point?: Press) => {
     const t = live.current
     if (!t || t.outcome) return
+    if (hit === 'stop' && repeatAtWheel(wheelPress.current, point)) {
+      wheelPress.current = point
+      return
+    }
+    wheelPress.current = hit === 'fourth' ? point : undefined
     const next = inspect(t, state.current, hit)
     if (next.trial === t) return
     if (movie.current) stop()

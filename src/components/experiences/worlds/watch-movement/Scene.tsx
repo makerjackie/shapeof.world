@@ -13,7 +13,7 @@ import { isWorldPaused, subscribeWorldPlayback } from '~/lib/world-playback'
 import { useWorldReducedMotion } from '~/lib/world-motion'
 import { useExperienceI18n } from '~/i18n/experience'
 import { trialLens, type Trial } from './challenge'
-import { STOP } from './repair'
+import { STOP, type Press } from './repair'
 import { frameSeconds, RenderBudget } from './renderBudget'
 import { MARKS, TALL_MARKS, type Mark, type PieceId } from './content'
 import { BALANCE, FORK, handSeconds, LINE, smallSeconds, wheel, type Point, type WatchState } from './model'
@@ -211,6 +211,7 @@ function Rig({ stage, focus, back, reset, watch, spin, parts, piece, margins, be
       t: 0, from: camera.position.clone().sub(orbit.target), to, a: orbit.target.clone(), b: target, p: watch.current.quaternion.clone(), q: pose.clone(),
       seconds: lens ? lens === 'tooth' || lens === 'contact' ? .85 : 1.15 : stage === 'escape' && focus ? 1.1 : was.current === stage ? 1.6 : 2.2,
     }
+    view.current.stopReady = false
     view.current.traveling = !!flight.current
     was.current = stage
     // A new shot or a change of orientation sets the initial camera. Resizing the free
@@ -314,6 +315,9 @@ function Rig({ stage, focus, back, reset, watch, spin, parts, piece, margins, be
       const tilt = direction.phi - home.phi, range = direction.radius / base.current
       bearing.current = Math.abs(turn) + Math.abs(tilt) + Math.abs(range - 1) > .0001 ? { turn, tilt, range } : null
     }
+    // OrbitControls can finish a flight on pointerdown. Only the last
+    // rendered close-up can arm a pull, never a second tap on the wide view.
+    view.current.stopReady = lens === 'tooth' && !flight.current
     film({ camera, orbit, watch: watch.current, delta, stage, focus, shot: framing.current, flight: flight.current?.t })
   })
   // On the wrist the view stays on this side of the arm; off it, the watch can be turned all the way round.
@@ -432,7 +436,7 @@ export function Scene({ state, view, bearing, stage, open, quiet, focus, back, r
   bearing: RefObject<Bearing | null>; state: MutableRefObject<WatchState>; view: MutableRefObject<View>; stage: Stage; open: number; focus: Focus; back: boolean; reset: number; spin: MutableRefObject<boolean>
   /** Hides the names while the parts they point at are flying past. */
   quiet: boolean
-  picked: PieceId | null; hover: PieceId | null; onHover: (p: PieceId | null) => void; onTurn: Turn; onAdjust: Adjust; onTick: (dt: number) => void; names: (mark: Mark) => string; onPick: (p: PieceId, mark?: Mark) => void
+  picked: PieceId | null; hover: PieceId | null; onHover: (p: PieceId | null) => void; onTurn: Turn; onAdjust: Adjust; onTick: (dt: number) => void; names: (mark: Mark) => string; onPick: (p: PieceId, mark?: Mark, point?: Press) => void
 }) {
   const lens = trial && trialLens(trial), reduced = useWorldReducedMotion(), tx = useExperienceI18n()
   // A device reporting only one or two hardware threads cannot afford a
@@ -474,7 +478,7 @@ export function Scene({ state, view, bearing, stage, open, quiet, focus, back, r
           <Tracks stage={stage} state={state} proof={lens === 'proof'} reduced={reduced} />
         </Watch>
         <Rig view={view} lens={lens} reduced={reduced} keyboardLabel={tx('方向键旋转，加减键缩放，按 0 复位。')} stage={stage} focus={focus} back={back} reset={reset} watch={watch} spin={spin} parts={parts} piece={picked} margins={margins} bearing={bearing} capture={capture} composer={composer} />
-        <ProjectLabels board={board} watch={watch} parts={parts} />
+        <ProjectLabels board={board} watch={watch} parts={parts} view={view} />
       </Suspense>
       <Clock onTick={onTick} onSlow={lean ? undefined : () => setLean(true)} />
       <Lamps stage={stage} sun={light} reduced={reduced} />

@@ -45,6 +45,18 @@ type Panel = 'index' | 'data'
 export function PhoneElements({ controls }: { controls: ExperienceControls }) {
   const tx = useExperienceI18n()
   const { live, ui, enter, visit, toggle, show, patch, reset, tick, refresh, interrupt, diagnose, probe, fit, back, repair } = useDemo()
+  // In reduced motion the retry control replaces Refit immediately.
+  // Absorb a repeated tap at the same point, while allowing keyboard
+  // activation or a deliberate tap at a different position straight away.
+  const lastRefit = useRef<{ x: number; y: number; time: number } | null>(null)
+  const magnets = (e?: React.MouseEvent) => {
+    const retry = live.af === 'in', prev = lastRefit.current
+    const at = e?.detail ? { x: e.clientX, y: e.clientY, time: e.timeStamp } : null
+    lastRefit.current = at
+    if (retry && prev && at && at.time - prev.time < 320 && Math.hypot(at.x - prev.x, at.y - prev.y) < 14) return
+    if (retry) diagnose()
+    else fit()
+  }
   const canvas = useRef<HTMLCanvasElement>(null), host = useRef<HTMLDivElement>(null)
   const theatre = useRef<Theatre | null>(null), marks = useRef(new Map<string, HTMLElement>())
   const [panel, setPanel] = useState<Panel | null>(null), [load, setLoad] = useState<Loading>('loading'), [retry, setRetry] = useState(0)
@@ -156,8 +168,8 @@ export function PhoneElements({ controls }: { controls: ExperienceControls }) {
           </>} title={<span aria-live="polite" data-repair={repair}>{outcome}{repair === 'demo' && <small> · {tx('示范')}</small>}</span>}
             text={!ui.probe && tx(words)} more={ui.probe &&
               <div aria-live="polite"><Card title={tx(opticNames[ui.probe])}>{tx(clues[ui.probe])}</Card></div>}>
-            {fixed ? ui.seat === 1 && <Action outline icon={HandGrabbing} onClick={diagnose}>{tx('再抽走钕')}</Action>
-              : ui.probe === 'magnet' && <Action outline icon={ArrowUUpLeft} onClick={fit}>{tx('装回磁铁')}</Action>}
+            {fixed ? ui.seat === 1 && <Action outline icon={HandGrabbing} onClick={magnets}>{tx('再抽走钕')}</Action>
+              : ui.probe === 'magnet' && <Action outline icon={ArrowUUpLeft} onClick={magnets}>{tx('装回磁铁')}</Action>}
           </WorldTitle>
         }
         return <WorldTitle kicker={tx(pins[s.id]) + '　·　' + p.symbol + ' ' + tx(p.name)} title={title(s)} className={s.id === 'camera' ? 'pe-camera' : 'pe-detail'} text={tx(p.text)}>

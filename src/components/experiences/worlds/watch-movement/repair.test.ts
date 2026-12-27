@@ -7,7 +7,7 @@ import {
   advance, arborAngle, balanceAngle, carry, crossing, DEFAULT_SETTINGS as settings, escapeAdvance, ESCAPEMENT_TURN,
   forkAngle, handSeconds, runFree, smallSeconds, TAU, wheel, wheelAngle, WHEELS, wind, type WatchState,
 } from './model'
-import { BLADE, jammed, probeFor, ProbeTap, referenceTooth, release, sourceOf, stepLock, STOP, TOOTH_MARKS } from './repair'
+import { BLADE, jammed, probeFor, ProbeTap, referenceTooth, release, repeatAtWheel, sourceOf, stepLock, STOP, TOOTH_MARKS } from './repair'
 import { progress, seek, seekReplay } from './slowmo'
 import { lengthFor } from './share'
 import { makeStop } from './stop'
@@ -119,9 +119,21 @@ describe('a wound train held at the fourth wheel', () => {
       expect(probeFor('stop', part)).toBe(part === 'fourth' ? 'stop' : 'fourth')
     }
     expect(probeFor('stop', null)).toBe('fourth')
+    expect(probeFor('stop', null, false)).toBe('fourth')
+    expect(probeFor('stop', 'fourth', false)).toBeUndefined()
+    expect(probeFor('stop', 'fourth', true)).toBe('stop')
     expect(probeFor('hairspring', null)).toBe('balance')
     expect(probeFor('collet', 'fourth')).toBe('balance')
     for (const other of ['', 'plate', 'trainBridge', 'secondHand', 'glass']) expect(probeFor(other, 'fourth')).toBeUndefined()
+  })
+
+  it('requires a new press when the close-up instantly replaces the wide view under the finger', () => {
+    const a = { clientX: 98, clientY: 551, timeStamp: 700 }
+    expect(repeatAtWheel(a, { ...a, clientY: 544, timeStamp: 810 })).toBe(true)
+    expect(repeatAtWheel(a, { ...a, clientX: 132, timeStamp: 810 })).toBe(false)
+    expect(repeatAtWheel(a, { ...a, timeStamp: 1050 })).toBe(false)
+    expect(repeatAtWheel(undefined, a)).toBe(false)
+    expect(repeatAtWheel(a, undefined)).toBe(false)
   })
 
   it('ignores cancelled, multi-touch, long and out-and-back gestures and consumes a good tap once', () => {
