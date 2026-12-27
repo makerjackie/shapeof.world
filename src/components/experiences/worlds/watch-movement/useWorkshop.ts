@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type MutableRefObject } from 'react'
 import { useWorldReducedMotion } from '~/lib/world-motion'
 import { advance, CROWN_TURNS, crossing, DEFAULT_SETTINGS, initialState, wind, type WatchState } from './model'
-import { freshTrial, inspect, retryTrial, type Trial, type TrialEntry } from './challenge'
-import { jammed, referenceTooth, release, repeatAtWheel, stepLock, type Press, type Probe } from './repair'
+import { freshTrial, inspect, lockedTrial, playback, retryTrial, type Trial, type TrialEntry } from './challenge'
+import { jammed, release, repeatAtWheel, stepLock, type Press, type Probe } from './repair'
 import { realSeconds, seekReplay } from './slowmo'
 import type { Ticker } from './sound'
 import type { View } from './Watch'
@@ -129,7 +129,7 @@ export function useWorkshop(entry: TrialEntry | null, state: MutableRefObject<Wa
     const t = live.current
     if (!t?.outcome || state.current.jammed) return
     stop()
-    update({ ...t, view: where, selected: where === 'train' ? 'fourth' : null, locked: false, open: 1 })
+    update(playback({ ...t, view: where, selected: where === 'train' ? 'fourth' : null, open: 1 }, t.playing))
   }
   const contact = () => {
     stop()
@@ -140,7 +140,7 @@ export function useWorkshop(entry: TrialEntry | null, state: MutableRefObject<Wa
     // for the example and preserve a hand repair's own beat, however early.
     const s = !moving ? advance(before, .5, DEFAULT_SETTINGS) : before
     state.current = stepLock(s, 0)
-    update({ ...t, open: 1, selected: null, outcome: t.outcome ?? 'demo', view: 'contact', tooth: referenceTooth(state.current), locked: true, playing: false })
+    update(lockedTrial(t, state.current))
   }
   const step = (by: -2 | -1 | 0 | 1 | 2) => {
     const t = live.current
@@ -164,7 +164,7 @@ export function useWorkshop(entry: TrialEntry | null, state: MutableRefObject<Wa
     const t = live.current
     if (!t?.outcome || state.current.jammed) return
     stop()
-    update({ ...t, playing: !t.playing, locked: false, stepped: t.stepped || t.view === 'contact' })
+    update({ ...playback(t, !t.playing), stepped: t.stepped || t.view === 'contact' })
   }
 
   const tick = (dt: number) => {

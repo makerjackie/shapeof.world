@@ -37,6 +37,18 @@ export const trialLens = (t: Trial) => t.view === 'train' && t.selected === 'fou
 export function lockFocus(s: WatchState): Focus {
   return { step: 'lock', landing: true, exit: crossing(s, DEFAULT_SETTINGS).side === 'exit' }
 }
+/** Taking a look at the dial while paused must not repaint a different
+ * tooth on return. Normal running outside the replay starts a new inspection. */
+export function playback(t: Trial, playing: boolean): Trial {
+  const tooth = playing && t.view !== 'contact' ? undefined : t.tooth
+  return { ...t, playing, tooth, locked: false }
+}
+export function lockedTrial(t: Trial, state: WatchState): Trial {
+  return {
+    ...t, open: 1, selected: null, outcome: t.outcome ?? 'demo', view: 'contact',
+    tooth: t.tooth ?? referenceTooth(state), locked: true, playing: false,
+  }
+}
 const atRest = smallSeconds(jammed())
 export const elapsedOnDial = (s: WatchState) => smallSeconds(s) - atRest
 export function retryTrial(t: Trial, atWheel = false): TrialEntry {

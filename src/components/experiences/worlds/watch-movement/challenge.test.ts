@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { press } from '~/components/experiences/world-kit/steps'
 import { decodeShareState, encodeShareState } from '~/lib/share-state'
-import { elapsedOnDial, freshTrial, inspect, INSPECT, lockFocus, publishTrial, readTrial, retryTrial, trialShown, trialStep } from './challenge'
+import { elapsedOnDial, freshTrial, inspect, INSPECT, lockedTrial, lockFocus, playback, publishTrial, readTrial, retryTrial, trialShown, trialStep } from './challenge'
 import { advance, crossing, DEFAULT_SETTINGS as ref, smallSeconds, wheel, wheelAngle, wind } from './model'
 import { jammed, referenceTooth, release, stepLock } from './repair'
 import { publish, restore } from './share'
@@ -75,6 +75,25 @@ describe('the stopped watch', () => {
     expect(crossing(b.state, ref).stage).toBe('lock')
   })
 
+  it('keeps the same tooth across paused changes of view, but chooses anew after normal running', () => {
+    for (const beat of [8, 9]) {
+      const { trial, state } = readTrial({ mode: 'repair', view: 'contact', beat: String(beat), lock: '1' })!
+      for (const by of [1, 2] as const) {
+        const next = stepLock(state, by)
+        expect(referenceTooth(next)).not.toBe(trial.tooth)
+        const face = playback({ ...trial, view: 'face' }, false)
+        const proof = playback({ ...face, view: 'proof' }, false)
+        const back = lockedTrial(proof, next)
+        expect(back).toMatchObject({ tooth: trial.tooth, locked: true, outcome: 'shared', playing: false })
+        expect(playback(back, true).tooth).toBe(trial.tooth)
+        const running = playback(proof, true)
+        expect(running.tooth).toBeUndefined()
+        const later = stepLock(advance(next, 1, ref), 0)
+        expect(lockedTrial(playback(running, false), later).tooth).toBe(referenceTooth(later))
+        expect(retryTrial(back, true).trial.tooth).toBeUndefined()
+      }
+    }
+  })
   it('recovers both contact sides and the same physical tooth even after link rounding', () => {
     const bearing = { turn: -.91, tilt: .45, range: 1.2 }
     const trial = readTrial({ mode: 'repair', view: 'contact', shown: '1' })!.trial
