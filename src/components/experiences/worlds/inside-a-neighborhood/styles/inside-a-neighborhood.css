@@ -1,0 +1,30 @@
+@import './controls.css';
+.nh-scene { position:absolute; inset:0; width:100%; height:100%; background:#111c25; touch-action:none; }
+.nh-warmup { position:absolute; inset:0; overflow:hidden; pointer-events:none; background:#0e171f; }
+.nh-warmup img { position:absolute; top:47.5%; left:67.4%; transform:translate(-50%,-50%); width:min(82cqw,142cqh); height:auto; mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent); }
+.nh-scene[data-presented] + .nh-warmup { display:none; }
+.wk .nh-share-field { display:grid; gap:6px; min-width:0; font-size:13px; color:#dfebf7; }
+.wk .nh-share-field input { min-width:0; width:100%; border-radius:9px; padding:8px; background:#091321ae; border:1px solid #ffffff40; color:inherit; font-size:16px; user-select:text; -webkit-user-select:text; }
+.nh-wait { display:none; position:absolute; z-index:1; top:52%; left:62%; transform:translate(-50%,-50%); pointer-events:none; background:#101d2be8; border:1px solid #ffffff24; border-radius:34px; padding:9px 15px; font-size:13px; color:#fff; white-space:nowrap; }
+.nh-scene[aria-busy] ~ .nh-wait { display:inline-flex; align-items:center; gap:9px; }
+.nh-wait::before { content:""; width:7px; height:7px; border-radius:50%; background:#ffcb85; box-shadow:0 0 9px #ffbd7480; }
+@container (max-aspect-ratio:9/10) { .nh-wait { left:50%; } }
+@container (max-width:720px) or (max-aspect-ratio:9/10) {
+ .nh-warmup img { top:52%; left:50%; width:102%; }
+}
+.wk:has(.nh-scene) { --wk-accent:#ffc783; --world-accent:#ffc783; --wk-glass:linear-gradient(140deg,#1d2935d1,#0d1420eb); }
+.wk:has(.nh-scene) .wk-title.is-opening { max-width:38cqw; }
+.wk:has(.nh-scene) .wk-title h1 { font-size:clamp(38px,5.1cqw,104px); }
+.wk:has(.nh-scene) .wk-title.is-opening > p:not(.wk-kicker) { max-width:24em; }
+.nh-error { position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); background:#132434; color:white; padding:24px; border-radius:20px; z-index:3; }
+@container (max-width: 720px) or (max-aspect-ratio: 9/10) {
+ .wk:has(.nh-scene) .wk-title.is-opening { max-width:87cqw; }
+ .wk:has(.nh-scene) .wk-title h1 { font-size:clamp(34px,10cqw,64px); }
+}
+@container (max-height: 510px) and (orientation: landscape) {
+ .wk:has(.nh-scene) .wk-title.is-opening { max-width:34cqw; }
+ .wk:has(.nh-scene) .wk-title h1 { font-size:clamp(24px,4.5cqw,37px); }
+}
+.nh-indicators { pointer-events:none; position:absolute; inset:0; height:100%; width:100%; overflow:hidden; }
+.nh-indicators text { font:550 12px var(--wk-font); letter-spacing:.01em; font-variant-numeric:tabular-nums; user-select:none; }
+.nh-indicators g[style*="cursor: pointer"]:hover rect { fill:#234057; }
