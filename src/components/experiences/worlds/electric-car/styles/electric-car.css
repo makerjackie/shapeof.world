@@ -169,6 +169,27 @@
   .ec-room[data-place="brake"] ~ .ec-title { max-width:calc(90cqw - 43px); }
   .ec-room[data-place="brake"] ~ .ec-title h2 { font-size:19px; }
 }
+/* The header already clears the camera cutout. Reduce the space below it
+   on tall phones so the phase trace leaves the lifted lid visible. */
+@container (orientation:portrait) and (min-height:721px) and (max-width:600px) {
+  .ec-room ~ .ec-title:not(.is-opening) {
+    --ec-trim:clamp(0px, env(safe-area-inset-top, 0px) - 18px, 24px);
+    top:calc(var(--wk-top) + 11px - var(--ec-trim));
+  }
+  .ec-room ~ .ec-title:not(.is-opening) h2 {
+    font-size:calc(24px - var(--ec-trim) / 8);
+    margin:calc(8px - var(--ec-trim) / 6) 0 calc(5px - var(--ec-trim) / 12);
+  }
+  .ec-room ~ .ec-title:not(.is-opening) > p:not(.wk-kicker) { line-height:calc(1.65em - var(--ec-trim) / 6); }
+  .ec-room ~ .ec-title:not(.is-opening) .wk-actions { margin-top:calc(10px - var(--ec-trim) / 6); }
+}
+/* Keep the button beside the boot heading, off the open hatch. */
+@container (orientation:portrait) and (max-width:720px) {
+  .ec-room[data-place="cargo"] ~ .ec-title { display:grid; grid-template-columns:1fr auto; column-gap:8px; }
+  .ec-room[data-place="cargo"] ~ .ec-title > p:not(.wk-kicker) { grid-area:3 / 1 / 4 / -1; }
+  .ec-room[data-place="cargo"] ~ .ec-title .wk-actions { grid-area:1 / 2 / 3 / 3; align-self:center; margin:0; }
+  .ec-room[data-place="cargo"] ~ .ec-title .wk-action { padding-inline:11px; gap:6px; }
+}
 /* A split-screen tablet has room across the glass but little vertical space. */
 @container (min-width:721px) and (min-height:511px) and (max-height:660px) and (min-aspect-ratio:9/10) {
   .ec-room ~ .ec-title:not(.is-opening) h2 { font-size:clamp(19px,2.3cqw,23px); margin:6px 0; line-height:1.2; }

@@ -99,6 +99,15 @@ function compose(s:Visit,w:number,h:number,lift:number,auto:number,clean:boolean
       }
     }
   }
+  if(id==='cargo' && tall && !clean) {
+    // From this low rear viewpoint the lifted hatch reaches 1.87 projected
+    // metres above the aim point, much farther than the bumper reaches below.
+    const full=fade(h,655,768)
+    const top=lerp(174,218,full)
+    const usable=Math.max(146,h-top-lerp(195,248,full))
+    height=Math.max(height,3.04*roomY*h/usable)
+    centreY=(top+.62*usable)/h
+  }
   if(id==='plug'&& !tall&& !clean) {
     origin.set(1.51,.742,.795)
     from.set(.09,.363,1)

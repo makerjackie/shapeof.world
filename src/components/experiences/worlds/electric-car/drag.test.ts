@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { Vector3 } from 'three'
+import { Mesh, Vector3 } from 'three'
+import { createShell } from './shell'
 import { motion, projectedPull, pullPart, releaseCase, releasePlug, spinGear, type Pull } from './drag'
 import { Director } from './camera'
 import type { Point } from './fabrication'
@@ -122,6 +123,37 @@ describe('Electric car • direct manipulation in projected coordinates',()=>{
       expect(boardCorner).toBeLessThan(h-(w<h?178:96))
       expect(grip).toBeGreaterThan(raisedCorner+33)
       expect(grip).toBeLessThan(boardCorner-33)
+    }
+  })
+  it('frames the open liftgate below the phone caption and leaves the sill draggable',()=>{
+    const shell=createShell()
+    shell.update(0,0,1)
+    shell.root.updateMatrixWorld()
+    const lid=shell.root.getObjectByName('liftgate')!
+    for(const [w,h] of [[320,568],[360,640],[375,667],[375,812],[390,844],[402,874],[430,932]]){
+      const s=start('cargo'),camera=new Director(),point=new Vector3()
+      camera.update(s,0,w,h,0,false,false,0)
+      let top=h
+      lid.traverse(part=>{
+        if(!(part instanceof Mesh))return
+        const position=part.geometry.getAttribute('position')
+        for(let k=0;k<position.count;k++){
+          point.fromBufferAttribute(position,k).applyMatrix4(part.matrixWorld).project(camera.eye)
+          top=Math.min(top,h*(1-point.y)/2)
+        }
+      })
+      const project=(pt:Point)=>{
+        point.set(...pt).project(camera.eye)
+        return {x:w*(1+point.x)/2,y:h*(1-point.y)/2}
+      }
+      const axis=motion(s,'cargo')!
+      const sill=project(axis.from),end=project(axis.to)
+      const delta={x:end.x-sill.x,y:end.y-sill.y}
+      expect(top).toBeGreaterThan(h<=720?168:212)
+      expect(sill.y-top).toBeGreaterThan(135)
+      expect(sill.y).toBeLessThan(h-(h<=720?193:239))
+      expect(Math.hypot(delta.x,delta.y)).toBeGreaterThan(30)
+      expect(projectedPull(axis,project,delta)).toBeTypeOf('function')
     }
   })
   it('keeps the front bumper above the grade readout on the shortest phones',()=>{
