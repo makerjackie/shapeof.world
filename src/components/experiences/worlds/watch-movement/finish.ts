@@ -212,8 +212,18 @@ diffuseColor.rgb *= shade * (1. + mark * .3);`)
              totalEmissiveRadiance += (ruby + flash) * (.74 + .26 * edge) * (1. - .4 * rim);`
           : grain === 'none'
             ? 'radiance += getIBLRadiance(geometryViewDir, geometryNormal, material.roughness);'
-            : `for (int k = -3; k <= 3; k++) { float t = float(k) / 3.;
-              radiance += getIBLRadiance(geometryViewDir, normalize(geometryNormal + fanDir * t * uSpread * grainStrength), material.roughness + .03) * (.25 - .13 * abs(t)) * .807; }`))
+            : `
+#if NUM_DIR_LIGHT_SHADOWS > 0
+              for (int k = -3; k <= 3; k++) { float t = float(k) / 3.;
+                radiance += getIBLRadiance(geometryViewDir, normalize(geometryNormal + fanDir * t * uSpread * grainStrength), material.roughness + .03) * (.25 - .13 * abs(t)) * .807; }
+#else
+              // In the shadowless pass use one broader reflection. Tilt it
+              // across the same grooves to keep the grain visible on rotation.
+              float spread = uSpread * grainStrength;
+              vec3 satin = normalize(geometryNormal + fanDir * dot(geometryViewDir, fanDir) * spread * .65);
+              radiance += getIBLRadiance(geometryViewDir, satin, min(1., material.roughness + spread * .53));
+#endif
+`))
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
 #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
   // Whatever hides the lamp also hides it from the mirror finish.
@@ -271,7 +281,8 @@ export function makeStudio(renderer: T.WebGLRenderer): T.WebGLRenderTarget {
   lamp(16, 16, [0, -9, .5], .55, '#dfe8f6', .9)         // soft floor, for whoever looks from below
   lamp(.62, 8, [-9.8, 3.5, -3.6], 6.2, '#fff3dc', .6)   // picks out the edge of a screw or jewel
   lamp(8, .75, [1, 8, 6], 3.2, '#d5ebff', .65)         // reflected in the near side of the crystal
-  const pmrem = new T.PMREMGenerator(renderer), target = pmrem.fromScene(room, 0, .1, 60, { size: 512 })
+  const cores = typeof navigator === 'undefined' ? 0 : navigator.hardwareConcurrency
+  const pmrem = new T.PMREMGenerator(renderer), target = pmrem.fromScene(room, 0, .1, 60, { size: cores > 0 && cores <= 4 ? 256 : 512 })
   pmrem.dispose()
   room.traverse(o => { if (o instanceof T.Mesh) { o.geometry.dispose(); (o.material as T.Material).dispose() } })
   return target

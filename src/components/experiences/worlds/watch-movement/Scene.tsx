@@ -6,7 +6,7 @@ import { ToneMappingMode, type DepthOfFieldEffect, type EffectComposer as Compos
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type MutableRefObject, type RefObject } from 'react'
 import * as T from 'three'
 import type { Adjust, Turn } from './drag'
-import { ENTRY_STONE, EXIT_STONE, PALLET, PIN_R } from './escapement'
+import { ENTRY_STONE, EXIT_STONE, HEEL_R, PALLET, PIN_R } from './escapement'
 import { Labels, ProjectLabels, useLabels, type Margins } from './Labels'
 import { clamp, upright as isUpright } from './layout'
 import { isWorldPaused, subscribeWorldPlayback } from '~/lib/world-playback'
@@ -14,6 +14,7 @@ import { useWorldReducedMotion } from '~/lib/world-motion'
 import { useExperienceI18n } from '~/i18n/experience'
 import { trialLens, type Trial } from './challenge'
 import { STOP } from './repair'
+import { frameSeconds, RenderBudget } from './renderBudget'
 import { MARKS, TALL_MARKS, type Mark, type PieceId } from './content'
 import { BALANCE, FORK, handSeconds, LINE, smallSeconds, wheel, type Point, type WatchState } from './model'
 import { useShareCapture, type ShareCapture } from '~/components/experiences/useShareableState'
@@ -127,19 +128,20 @@ function Lamps({ stage, sun, reduced }: { stage: Stage; sun: T.DirectionalLight;
   return null
 }
 
-function Clock({ onTick }: { onTick: (dt: number) => void }) {
-  const skip = useRef(true)
+function Clock({ onTick, onSlow }: { onTick: (dt: number) => void; onSlow?: () => void }) {
+  const skip = useRef(true), budget = useMemo(() => new RenderBudget(), [])
   useEffect(() => {
-    const reset = () => { skip.current = true }
+    const reset = () => { skip.current = true; budget.reset() }
     const off = subscribeWorldPlayback({ onResume: reset, onPause: reset })
     document.addEventListener('visibilitychange', reset)
     return () => { off(); document.removeEventListener('visibilitychange', reset) }
-  }, [])
+  }, [budget])
   useFrame((_, delta) => {
     if (document.hidden || isWorldPaused()) return
     if (skip.current) { skip.current = false; return }
     // Preserve real cadence on a slow GPU, without replaying an idle tab.
-    onTick(Math.min(delta, .2))
+    if (onSlow && budget.over(delta)) onSlow()
+    onTick(frameSeconds(delta))
   }, -2)
   return null
 }
@@ -287,7 +289,7 @@ function Rig({ stage, focus, back, reset, watch, spin, parts, piece, margins, be
   }, [gl, camera, capture, composer])
   useFrame((_, delta) => {
     if (!(camera instanceof T.PerspectiveCamera)) return
-    const orbit = controls.current, f = flight.current, dt = Math.min(delta, .05)
+    const orbit = controls.current, f = flight.current, dt = frameSeconds(delta)
     if (f && orbit) {
       f.t = Math.min(1, f.t + dt / f.seconds)
       const e = f.t * f.t * f.t * (f.t * (f.t * 6 - 15) + 10), a = new T.Spherical().setFromVector3(f.from), b = new T.Spherical().setFromVector3(f.to)
@@ -364,14 +366,25 @@ function Tracks(props: TrackView) { return <>{TRACKS.map(t => <TrackRing key={t.
 function TrackRing({ track, stage, state, proof, reduced }: TrackView & { track: Track }) {
   const mesh = useRef<T.Mesh>(null), wide = track.radius * .045 + .14
   const material = useMemo(() => new T.ShaderMaterial({
-    transparent: true, side: T.DoubleSide, uniforms: { uAt: { value: 0 }, uArc: { value: 0 }, uShow: { value: 0 }, uIn: { value: track.radius - wide }, uWide: { value: wide * 2 }, uTicks: { value: track.ticks } },
-    vertexShader: 'varying vec2 vAt; void main() { vAt = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-    fragmentShader: `varying vec2 vAt; uniform float uAt, uArc, uShow, uIn, uWide, uTicks;
+    transparent: true, side: T.DoubleSide, uniforms: {
+      uAt: { value: 0 }, uArc: { value: 0 }, uShow: { value: 0 }, uIn: { value: track.radius - wide }, uWide: { value: wide * 2 }, uTicks: { value: track.ticks },
+      uWheel: { value: new T.Vector3(wheel('escape').x - track.x, wheel('escape').y - track.y, 1.9 - track.z) },
+      uFork: { value: new T.Vector3(FORK[0] - track.x, FORK[1] - track.y, 1.9 - track.z) }, uHeel: { value: HEEL_R },
+    },
+    vertexShader: `varying vec2 vAt; varying vec3 vEye, vWheel, vFork; uniform vec3 uWheel, uFork;
+      void main() {
+        vAt = position.xy;
+        vEye = (modelViewMatrix * vec4(position, 1.)).xyz;
+        vWheel = (modelViewMatrix * vec4(uWheel, 1.)).xyz;
+        vFork = (modelViewMatrix * vec4(uFork, 1.)).xyz;
+        gl_Position = projectionMatrix * vec4(vEye, 1.);
+      }`,
+    fragmentShader: `varying vec2 vAt; varying vec3 vEye, vWheel, vFork; uniform float uAt, uArc, uShow, uIn, uWide, uTicks, uHeel;
       void main() {
         float r = length(vAt), t = (r - uIn) / uWide, turn = fract(atan(vAt.x, -vAt.y) / 6.2831853 + 1.);
-        float edge = fwidth(r) / uWide, body = smoothstep(.3 - edge, .3 + edge, t) * smoothstep(.7 + edge, .7 - edge, t);
+        float edge = fwidth(r) / uWide, body = smoothstep(.3 - edge, .3 + edge, t) * (1. - smoothstep(.7 - edge, .7 + edge, t));
         float cell = turn * uTicks, off = abs(cell - floor(cell + .5)) / uTicks * 6.2831853 * r, five = uTicks > 12. ? step(.5, 1. - mod(floor(cell + .5), 5.)) : 1.;
-        float px = fwidth(r), tick = smoothstep(.035 + px, .035, off - five * .025) * smoothstep(mix(.3, 0., five) - edge, mix(.3, 0., five) + edge, t) * smoothstep(1. + edge, 1. - edge, t);
+        float px = fwidth(r), tick = (1. - smoothstep(.035, .035 + px, off - five * .025)) * smoothstep(mix(.3, 0., five) - edge, mix(.3, 0., five) + edge, t) * (1. - smoothstep(1. - edge, 1. + edge, t));
         float past = step(turn, uAt), head = exp(-max(0., uAt - turn) * 9.) * past;
         vec3 gold = vec3(1.5, .82, .24), pale = vec3(.62, .72, .86);
         float a = max(body * mix(.16, .72 + head * .28, past), tick * mix(.6, 1., past));
@@ -380,7 +393,12 @@ function TrackRing({ track, stage, state, proof, reduced }: TrackView & { track:
         if (uArc > .5) {
           float distanceToHand = abs(fract(turn - uAt + .5) - .5);
           float byHand = 1. - smoothstep(.065, .106, distanceToHand);
-          a *= byHand;
+          // Fade graduations along rays passing through the escapement.
+          // Unlike a missing sector on the scale, this follows the camera.
+          vec3 ray = normalize(vEye);
+          float rim = length(cross(ray, vWheel)) - uHeel;
+          float staff = length(cross(ray, vFork)) - 1.35;
+          a *= byHand * smoothstep(.0, .42, min(rim, staff));
           past = step(.0, fract(uAt - turn + .5) - .5);
           head = exp(-distanceToHand * 35.);
         }
@@ -417,15 +435,27 @@ export function Scene({ state, view, bearing, stage, open, quiet, focus, back, r
   picked: PieceId | null; hover: PieceId | null; onHover: (p: PieceId | null) => void; onTurn: Turn; onAdjust: Adjust; onTick: (dt: number) => void; names: (mark: Mark) => string; onPick: (p: PieceId, mark?: Mark) => void
 }) {
   const lens = trial && trialLens(trial), reduced = useWorldReducedMotion(), tx = useExperienceI18n()
-  const light = useMemo(() => { const l = new T.DirectionalLight('#fff2e0', 1.5); l.castShadow = true; l.shadow.mapSize.set(2048, 2048); l.shadow.radius = 5; l.shadow.bias = -.0004; return l }, [])
+  // A device reporting only one or two hardware threads cannot afford a
+  // full pass followed by shader recompilation just to see its first gear.
+  const cores = useMemo(() => typeof navigator === 'undefined' ? 0 : navigator.hardwareConcurrency, [])
+  const modest = cores > 0 && cores <= 4
+  const [lean, setLean] = useState(cores > 0 && cores <= 2)
+  const light = useMemo(() => {
+    const l = new T.DirectionalLight('#fff2e0', 1.5), side = modest ? 1024 : 2048
+    l.shadow.mapSize.set(side, side); l.shadow.radius = 5; l.shadow.bias = -.0004
+    return l
+  }, [modest])
+  useEffect(() => () => light.dispose(), [light])
   const watch = useRef<T.Group>(null), arm = useRef<T.Group>(null), parts = useRef<Parts>(new Map())
   // Touch devices get the lighter lens; every device drops resolution before it drops frames.
-  const simple = useMemo(() => typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches, [])
+  const touch = useMemo(() => typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches, [])
+  const simple = touch || modest
   const [sharp, setSharp] = useState(2), [glow, setGlow] = useState<T.Texture | null>(null)
   useEffect(() => { const t = backdrop(); setGlow(t); return () => t.dispose() }, [])
   // At 1× a second hand or a coil can be narrower than a pixel on a
   // small screen. The performance monitor may still ease the floor to 1.
-  const [dpr, watching] = useFine([simple ? 1.35 : 1, sharp], .5)
+  const ceiling = lean ? 1 : Math.min(sharp, modest ? 1.55 : 2)
+  const [dpr, watching] = useFine([touch ? 1.35 : 1, ceiling], .5)
   const composer = useRef<Composer>(null), capture = useRef<ShareCapture>(null)
   useShareCapture(useCallback(() => capture.current?.() ?? null, []))
   const { board, tall, margins, measure } = useLabels()
@@ -436,7 +466,7 @@ export function Scene({ state, view, bearing, stage, open, quiet, focus, back, r
       {watching}
       <PerformanceMonitor flipflops={2} onDecline={() => setSharp(d => Math.max(1, d - .35))} />
       {glow ? <primitive attach="background" object={glow} /> : <color attach="background" args={['#424e60']} />}
-      <primitive object={light} />
+      <primitive object={light} castShadow={!lean} />
       <Table stage={stage} />
       <group ref={arm} rotation={[Math.PI / 2, 0, 0]} />
       <Suspense fallback={null}>
@@ -446,14 +476,14 @@ export function Scene({ state, view, bearing, stage, open, quiet, focus, back, r
         <Rig view={view} lens={lens} reduced={reduced} keyboardLabel={tx('方向键旋转，加减键缩放，按 0 复位。')} stage={stage} focus={focus} back={back} reset={reset} watch={watch} spin={spin} parts={parts} piece={picked} margins={margins} bearing={bearing} capture={capture} composer={composer} />
         <ProjectLabels board={board} watch={watch} parts={parts} />
       </Suspense>
-      <Clock onTick={onTick} />
+      <Clock onTick={onTick} onSlow={lean ? undefined : () => setLean(true)} />
       <Lamps stage={stage} sun={light} reduced={reduced} />
-      <EffectComposer ref={composer} multisampling={simple ? 0 : 4}>
-        <N8AO aoRadius={1.1} distanceFalloff={.6} intensity={3.2} color="#05060a" halfRes quality={simple ? 'performance' : 'medium'} />
-        {simple ? <></> : <Lens stage={stage} />}
+      <EffectComposer ref={composer} multisampling={simple || lean ? 0 : 4}>
+        {lean ? <></> : <N8AO aoRadius={1.1} distanceFalloff={.6} intensity={3.2} color="#05060a" halfRes quality={simple ? 'performance' : 'medium'} />}
+        {simple || lean ? <></> : <Lens stage={stage} />}
         <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
         <Vignette offset={.28} darkness={.26} />
-        {simple ? <SMAA /> : <></>}
+        {simple && !lean ? <SMAA /> : <></>}
       </EffectComposer>
     </Canvas>
     <Labels board={board} stage={stage} marks={marks} measure={measure} picked={picked} hover={hover} names={names} onPick={onPick} onAdjust={onAdjust} />

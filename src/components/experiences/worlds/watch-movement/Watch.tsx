@@ -6,6 +6,7 @@ import { upright } from './layout'
 import { gripFor, useDrag, type Adjust, type Turn } from './drag'
 import { lockingContact } from './escapement'
 import { makeFinish, makeStudio, toneOf } from './finish'
+import { frameSeconds } from './renderBudget'
 import { Hairspring, indexPins } from './hairspring'
 import { PackedLoader } from './load'
 import { Mainspring } from './mainspring'
@@ -148,7 +149,7 @@ export function Watch({ state, view, parts: shared, watch, arm, onPick, onHover,
   }, [kit])
 
   useFrame((_, delta) => {
-    const dt = Math.min(delta, .05), { stage, open, loose, settings, picked, hover, rush, repair } = view.current, s = state.current
+    const dt = frameSeconds(delta), { stage, open, loose, settings, picked, hover, rush, repair } = view.current, s = state.current
     const reduced = view.current.reduced || !!repair?.reduced
     const damp = reduced ? snap : T.MathUtils.damp
     // The lamps come up once the parts are there.
