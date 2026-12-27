@@ -1,5 +1,6 @@
 import manifest from './generated/world-artifact-manifest.json'
 import type { OfflineWorldRecord, PublicWorldCard, PublicWorldDetail, WorldSearchDocument as CompiledWorldSearchDocument } from './world-compiler/types'
+import type { HomeRelease } from './home-release'
 import type { WorldState } from './world-state'
 import type { WorldSummary } from './world-summaries'
 import type { EvidenceLevel, WorldExperience, WorldSource } from './worlds/types'
@@ -19,6 +20,7 @@ export type WorldArtifactManifest = {
   pageCount: number
   categories: ReadonlyArray<WorldArtifactManifestCategory>
   fallbackWorlds: ReadonlyArray<WorldSummary>
+  heroWorldIds?: readonly string[]
 }
 
 export type WorldCatalogSort = 'recommended' | 'newest' | 'catalogue'
@@ -85,14 +87,20 @@ export type HomeBootstrapArtifact = {
   featuredWeek?: number
   worlds: ReadonlyArray<WorldSummary>
   initialPageIds: ReadonlyArray<string>
+  /** Full order, shared with paginated and filtered newest views. */
   freshWorldIds: ReadonlyArray<string>
+  release?: HomeRelease
+  releaseDates?: Readonly<Record<string, string>>
+  /** The route keeps only the first page. Ship just the missing release summaries. */
+  releaseExtras?: readonly WorldSummary[]
+  missingThumbnails?: readonly string[]
 }
 
 /** Only the worlds the home page shows, so the page itself stays small. */
 export type HomeShelfArtifact = {
   worlds: ReadonlyArray<WorldSummary>
-  /** When each world first appeared, newest first. */
-  addedOn: Readonly<Record<string, string>>
+  release?: HomeRelease
+  fields?: readonly { id: string; worldIds: readonly string[]; hasLead: boolean }[]
 }
 
 export type CuratedWorldArtifacts = {

@@ -11,18 +11,63 @@ import {
 import { worldSummaries } from './world-summaries'
 import { archivedWorldIds, rightsBlockedWorldIds } from './world-state'
 import { failedWorlds } from './failed-worlds'
-import { listFreshWorldIds } from './world-freshness'
+import { getWorldReleaseDate } from './world-freshness'
+import releaseManifest from './web-release.json'
+import firstSeen from './generated/world-first-seen.json'
+import { changelogReleases } from './changelog'
+import { buildHomeRelease } from './home-release'
+import type { HomeBootstrapArtifact, HomeShelfArtifact } from './world-artifacts'
+import { heroPoster, HERO_WORLD_IDS, shelfPoster } from '../lib/home-hero'
+import { existsSync } from 'node:fs'
 import { recommendedWorldIds } from './home-recommended'
 
 describe('World artifact contract', () => {
-  it('uses curated update dates consistently in the homepage bootstrap', () => {
-    const home = JSON.parse(readFileSync(resolve(import.meta.dirname, '../../public/generated/world-artifacts/home-bootstrap.json'), 'utf8'))
-    expect(home.freshWorldIds).toEqual(listFreshWorldIds({ withinDays: 36500, limit: 6, now: new Date('2099-01-01') }))
-    const included = new Set(home.worlds.map((world: { id: string }) => world.id))
-    expect(recommendedWorldIds.every((id) => included.has(id))).toBe(true)
+  const directory = resolve(import.meta.dirname, '../../public/generated/world-artifacts')
+  const publicIds = worldSummaries.map((world) => world.id)
+  const { release, newestIds } = buildHomeRelease({
+    manifest: releaseManifest, releases: changelogReleases, publicIds, firstSeen,
   })
+  it('exposes every released card on a direct directory load without downloading the search index', () => {
+    const home: HomeBootstrapArtifact = JSON.parse(readFileSync(resolve(directory, 'home-bootstrap.json'), 'utf8'))
+    expect(home.freshWorldIds).toEqual(newestIds)
+    expect(home.release).toEqual(release)
+    expect(new Set(newestIds)).toEqual(new Set(publicIds))
+    const included = new Set(home.worlds.map((world) => world.id))
+    expect(recommendedWorldIds.every((id) => included.has(id))).toBe(true)
+    // Match the route, which intentionally strips every summary beyond the first page.
+    const first = home.worlds.filter((world) => home.initialPageIds.includes(world.id))
+    const ids = [...first, ...(home.releaseExtras ?? [])].map((world) => world.id)
+    expect(ids.length).toBe(new Set(ids).size)
+    expect(release.ids.every((id) => ids.includes(id))).toBe(true)
+    for (const id of publicIds) expect(home.releaseDates?.[id]).toBe(getWorldReleaseDate(id))
+  })
+
+  it('keeps the preloaded hero, rendered home selection and actual posters in sync', () => {
+    const shelf: HomeShelfArtifact = JSON.parse(readFileSync(resolve(directory, 'home-shelf.json'), 'utf8'))
+    const onPage = [...HERO_WORLD_IDS, ...(shelf.fields ?? []).flatMap((field) => field.worldIds)]
+    expect(shelf.release).toEqual(release)
+    expect(onPage).toEqual(shelf.worlds.map((world) => world.id))
+    expect(new Set(onPage).size).toBe(onPage.length)
+    expect(onPage.every((id) => publicIds.includes(id))).toBe(true)
+    expect(worldArtifactManifest.heroWorldIds).toEqual(HERO_WORLD_IDS)
+    for (const id of HERO_WORLD_IDS) {
+      for (const tall of [true, false]) expect(existsSync(resolve(directory, '../..' + heroPoster(id, tall))), id).toBe(true)
+    }
+    for (const field of shelf.fields ?? []) {
+      if (field.hasLead) expect(existsSync(resolve(directory, '../..' + shelfPoster(field.worldIds[0])))).toBe(true)
+    }
+    if (releaseManifest.version === '2026.12.27.1') {
+      expect(HERO_WORLD_IDS[0]).toBe('city-cutaway')
+      expect(HERO_WORLD_IDS).toContain('black-hole-flyby')
+      expect(shelf.fields).toHaveLength(8)
+      expect(onPage).toHaveLength(41)
+      expect(release.newIds.every((id) => onPage.includes(id))).toBe(true)
+      expect(release.updatedIds.filter((id) => onPage.includes(id)).length).toBeGreaterThan(7)
+    }
+  })
+
   it('uses the same freshness order across every directory page and category', () => {
-    const expected = listFreshWorldIds({ withinDays: 36500, limit: 10000, now: new Date('2099-01-01') })
+    const expected = newestIds
     const categories = [undefined, ...worldArtifactManifest.categories.map((category) => category.id)]
     for (const category of categories) {
       const count = category ? worldArtifactManifest.categories.find((item) => item.id === category)!.pageCount : worldArtifactManifest.pageCount

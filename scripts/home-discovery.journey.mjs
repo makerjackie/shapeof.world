@@ -1,0 +1,400 @@
+/**
+ * Run with the site's local dev or preview server, after generating world artifacts.
+ * node scripts/home-discovery.journey.mjs --base http://127.0.0.1:47101 --out ./journey --mode full
+ * Use baseline on the old checkout for paired screenshots, smoke for a quick check.
+ * Add --video for silent WebM, or --mode full --only links-zh to exercise every release card.
+ * Each viewport is a separate, sequential Chromium context. No production requests.
+ */
+import assert from 'node:assert/strict'
+import { mkdir, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { parseArgs } from 'node:util'
+import { chromium } from 'playwright'
+import { changelogReleases } from '../src/data/changelog.ts'
+import { recommendedWorldIds } from '../src/data/home-recommended.ts'
+import firstSeen from '../src/data/generated/world-first-seen.json' with { type: 'json' }
+import release from '../src/data/web-release.json' with { type: 'json' }
+
+const { values: { base, out, mode, only, video } } = parseArgs({ options: {
+  base: { type: 'string', default: 'http://127.0.0.1:47101' },
+  out: { type: 'string', default: 'journey' },
+  mode: { type: 'string', default: 'smoke' },
+  only: { type: 'string' },
+  video: { type: 'boolean' },
+} })
+const origin = new URL(base)
+assert.ok(['baseline', 'smoke', 'full'].includes(mode), 'Use baseline, smoke or full')
+assert.ok(['127.0.0.1', 'localhost'].includes(origin.hostname) && origin.protocol === 'http:' &&
+  origin.href === origin.origin + '/', 'Pass a local HTTP origin')
+
+// Read the release independently of the generated homepage and directory.
+const announced = release.changelogIds.map(id => changelogReleases.find(item => item.id === id && item.date === release.date))
+const expected = [...new Set(announced.flatMap(item => item?.worldIds?.filter(id =>
+  !item.previewWorldIds?.includes(id) && Object.hasOwn(firstSeen, id) &&
+  (firstSeen[id] === item.date || item.majorUpdateWorldIds?.includes(id))) ?? []))]
+const additions = expected.filter(id => firstSeen[id] === release.date)
+const currentEdition = release.version === '2026.12.27.1'
+if (currentEdition) assert.deepEqual([additions.length, expected.length, Object.keys(firstSeen).length], [9, 21, 78])
+
+const sizes = { phone: [390, 844], narrow: [320, 568], landscape: [844, 390], desktop: [1440, 900] }
+const matrix = Object.keys(sizes).flatMap(size => [size + '-zh', size + '-en'])
+if (mode === 'full' && expected.length) matrix.push('links-zh')
+if (mode === 'full' && additions.length && expected.length > 2) matrix.push('returning-zh')
+const cases = only?.split(',') ?? (mode === 'smoke' ? ['phone-zh', 'desktop-en'] : matrix)
+assert.ok(cases.every(key => matrix.includes(key)), 'Unknown viewport or unsupported mode')
+const grid = '.worlds-page .work-card-grid'
+const cards = grid + ' a.work-card'
+const primary = '.home-hero-primary'
+const releaseLink = '.home-hero a[href*="category=release"]'
+const sortKey = 'oneworld.home.sort.v1'
+const shot = (page, key, phase) => page.screenshot({ path: join(out, key + '-' + phase + '.png'), animations: 'disabled' })
+
+async function open(page, path) {
+  const url = new URL(path, origin)
+  url.searchParams.set('qa', '1')
+  const response = await page.goto(url.href, { waitUntil: 'domcontentloaded' })
+  assert.ok(response?.ok(), `HTTP ${response?.status()} at ${url.pathname}`)
+}
+
+async function visibleImages(page) {
+  await page.evaluate(async () => {
+    await document.fonts.ready
+    const images = [...document.images].filter(image => {
+      const box = image.getBoundingClientRect()
+      return box.width && box.bottom > 0 && box.top < innerHeight && box.right > 0 && box.left < innerWidth
+    })
+    await Promise.race([Promise.allSettled(images.map(img => img.decode())), new Promise(done => setTimeout(done, 10_000))])
+  })
+}
+
+// Record actual hit targets before any locator action can scroll the document.
+async function readHome(page) {
+  await page.locator(primary).waitFor()
+  await visibleImages(page)
+  return page.evaluate(({ primary, releaseLink }) => {
+    const target = link => {
+      if (!link) return null
+      const { top, right, bottom, left } = link.getBoundingClientRect()
+      const hit = document.elementFromPoint((left + right) / 2, (top + bottom) / 2)
+      return {
+        label: link.innerText, href: link.getAttribute('href'), top, bottom,
+        usable: top >= -1 && bottom <= innerHeight + 1 && left >= -1 && right <= innerWidth + 1 && link.contains(hit),
+      }
+    }
+    const cover = document.querySelector('.home-hero-picture[data-active="true"] img')
+    const picks = [...document.querySelectorAll('.home-hero-picks button')].map(button => ({
+      id: new URL(button.querySelector('img').src).pathname.split('/').at(-1).replace(/\.webp$/, ''),
+      ...target(button),
+    }))
+    const shelves = [...document.querySelectorAll('.home-shelf')].map(section => ({
+      title: section.querySelector('h2').innerText, y: section.getBoundingClientRect().top,
+      ids: [...section.querySelectorAll('a.work-card')].map(link => link.pathname.split('/').at(-1)),
+    }))
+    return {
+      lang: document.documentElement.lang, scrollY, width: document.documentElement.scrollWidth,
+      primary: target(document.querySelector(primary)), release: target(document.querySelector(releaseLink)),
+      picks: picks.map(pick => pick.id), visiblePicks: picks.filter(pick => pick.usable).map(pick => pick.id), shelves,
+      cover: cover?.naturalWidth ? new URL(cover.currentSrc).pathname : null,
+      canvasCount: document.querySelectorAll('.home-hero canvas').length,
+    }
+  }, { primary, releaseLink })
+}
+
+async function directoryCards(page) {
+  return page.locator(cards).evaluateAll(links => links.map(link => ({
+    id: link.pathname.split('/').at(-1), date: link.querySelector('time')?.dateTime,
+    label: link.querySelector('.work-card-label')?.innerText,
+  })))
+}
+
+async function showDirectory(page, row, phase) {
+  const card = page.locator(cards).first()
+  // A phone held sideways can fit just the filters. The grid reveals cards on intersection.
+  if (await card.evaluate(node => node.getBoundingClientRect().top > innerHeight * 0.8)) {
+    await shot(page, row.key, phase + '-header')
+    await card.evaluate(node => node.scrollIntoView({ behavior: 'instant', block: 'center' }))
+  }
+  await card.and(page.locator('.is-in')).waitFor()
+  await visibleImages(page)
+  const first = card.locator('img')
+  if (await first.count()) await first.evaluate(image => image.decode())
+  await shot(page, row.key, phase)
+}
+
+async function newest(page, prefix, row) {
+  await open(page, prefix + '/worlds')
+  await page.locator(grid + '.reveal-ready').waitFor()
+  const button = page.locator('.home-sort button').nth(1)
+  await button.click()
+  await page.waitForFunction(key => localStorage.getItem(key) === 'newest', sortKey)
+  await showDirectory(page, row, 'newest')
+  row.newest = (await directoryCards(page)).slice(0, expected.length)
+  if (mode !== 'baseline' && currentEdition) {
+    assert.deepEqual(row.newest.map(item => item.id), expected, 'Same-day order must match the release')
+    assert.ok(row.newest.every(item => item.date === release.date), 'Every released card needs its date')
+  }
+}
+
+async function openStorm(page, prefix, row) {
+  const action = new URL(row.home.primary.href, origin)
+  if (currentEdition) assert.equal(action.pathname, prefix + '/city-cutaway')
+  if (action.pathname !== prefix + '/city-cutaway') return
+  assert.equal(action.searchParams.get('s'), 'step:storm')
+  const start = Date.now()
+  await page.locator(primary).click()
+  await page.waitForURL(url => url.pathname === action.pathname && url.searchParams.get('s') === 'step:storm')
+  const scene = page.locator('canvas[data-scene="storm"][data-ready="true"]')
+  await scene.waitFor({ timeout: 45_000 })
+  const step = await page.locator('[data-step="storm"] .wk-step-status').textContent()
+  assert.match(step, /^16\s*\//)
+  row.storm = { step, readyMs: Date.now() - start }
+  await shot(page, row.key, 'storm')
+  const clear = page.getByRole('button', { name: /^(调度清障|Clear the grate)$/ })
+  await clear.click()
+  await page.getByRole('button', { name: /^(让落叶堆回去|Block it again)$/ }).waitFor()
+  row.storm.after = await page.locator('.wk-title').innerText()
+  if (mode === 'full' && row.key === 'phone-zh') {
+    await shot(page, row.key, 'clear')
+    await page.reload({ waitUntil: 'domcontentloaded' })
+    await scene.waitFor({ timeout: 45_000 })
+    await clear.waitFor()
+  }
+  await page.goBack()
+  await page.locator(primary).waitFor()
+}
+
+async function releaseCards(page, prefix, category = 'release', ids = expected) {
+  await page.waitForURL(url => url.pathname === prefix + '/worlds' && url.searchParams.get('category') === category)
+  // SSR already includes the complete set. Wait for the client to attach before clicking or going back.
+  await page.locator(grid + '.reveal-ready').waitFor()
+  await page.waitForFunction(({ cards, count }) => document.querySelectorAll(cards).length === count,
+    { cards, count: ids.length })
+  const list = await directoryCards(page)
+  assert.deepEqual(list.map(item => item.id), ids, 'Every release item once, in release order')
+  assert.ok(list.every(item => item.date === release.date), 'Missing or stale release label')
+  return list
+}
+
+async function discover(page, prefix, row) {
+  const { home } = row
+  if (!expected.length) return assert.equal(home.release, null)
+  assert.ok(home.release?.usable, 'Release link is clipped or obscured')
+  assert.deepEqual(home.release.label.match(/\d+/g)?.map(Number),
+    [additions.length, expected.length - additions.length].filter(Boolean), 'Incorrect release counts')
+  assert.ok(home.canvasCount <= 1)
+  await page.waitForFunction(() => sessionStorage.getItem('oneworld.analytics.qa') === '1')
+  await openStorm(page, prefix, row)
+  if (home.picks.length > 1) {
+    const picks = page.locator('.home-hero-picks button')
+    await picks.first().press('ArrowRight')
+    await page.waitForFunction(({ primary, href }) => document.querySelector(primary)?.pathname === href,
+      { primary, href: prefix + '/' + home.picks[1] })
+    await picks.nth(1).press('Home')
+    assert.equal(await page.locator(primary).getAttribute('href'), home.primary.href)
+  }
+  await page.evaluate(key => localStorage.setItem(key, 'catalogue'), sortKey)
+  await page.locator(releaseLink).click()
+  row.release = await releaseCards(page, prefix)
+  await showDirectory(page, row, 'release')
+  if (mode === 'full' && ['phone-zh', 'desktop-en'].includes(row.key)) {
+    const kinds = page.getByRole('group', { name: /^(更新类型|Release type)$/ })
+    row.kinds = {}
+    for (const [category, name, ids] of [
+      ['release-new', /^(新作|New)\s/, additions],
+      ['release-updated', /^(改版|Updated)\s/, expected.filter(id => !additions.includes(id))],
+      ['release', /^(全部|All)\s/, expected],
+    ]) {
+      if (!ids.length) continue
+      await kinds.getByRole('button', { name }).click()
+      row.kinds[category] = (await releaseCards(page, prefix, category, ids)).map(item => item.id)
+      if (category === 'release-new') await showDirectory(page, row, category)
+    }
+  }
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  row.reloadedIds = (await releaseCards(page, prefix)).map(item => item.id)
+  row.savedSort = await page.evaluate(key => localStorage.getItem(key), sortKey)
+  assert.equal(row.savedSort, 'catalogue')
+  await page.goBack()
+  await page.locator(primary).waitFor()
+}
+
+async function checkLinks(page, prefix, row) {
+  const path = prefix + '/worlds?category=release'
+  await open(page, path)
+  await releaseCards(page, prefix)
+  row.links = []
+  for (const [index, id] of expected.entries()) {
+    const entry = { id }
+    row.links.push(entry)
+    try {
+      await page.locator(cards).nth(index).click()
+      await page.waitForURL(url => url.pathname === prefix + '/' + id)
+      const world = page.locator(`.experience-page[data-world-id="${id}"]`)
+      await world.waitFor()
+      entry.href = new URL(page.url()).pathname
+      // All worlds in the December edition have a step bar. A loading poster is not an entry.
+      const ui = world.locator(currentEdition ? 'nav[data-step]' : 'nav[data-step], .experience-stage canvas').first()
+      await ui.or(world.getByRole('alert')).first().waitFor()
+      assert.ok(await ui.isVisible(), `Failed to open ${id}`)
+      entry.step = await ui.getAttribute('data-step')
+      await page.goBack()
+      await releaseCards(page, prefix)
+      entry.returned = true
+    } catch (error) {
+      entry.failure = error.message
+      await shot(page, row.key, id).catch(() => {})
+      await open(page, path)
+      await releaseCards(page, prefix)
+    }
+    console.log(id, entry.returned ? 'opened and returned' : entry.failure)
+  }
+  assert.deepEqual(row.links.filter(item => !item.returned), [], 'Unreachable release cards')
+}
+
+async function checkFallbacks(page, prefix, row) {
+  await page.addInitScript(() => {
+    for (const key of ['localStorage', 'sessionStorage']) {
+      Object.defineProperty(window, key, { get() { throw new DOMException('Blocked', 'SecurityError') } })
+    }
+  })
+  await open(page, prefix + '/#home-worlds')
+  await page.waitForURL(url => url.pathname === prefix + '/worlds')
+  row.legacy = new URL(page.url()).pathname
+  if (expected.length) {
+    await open(page, (prefix || '/en') + '/worlds?category=release')
+    row.storageBlocked = (await releaseCards(page, prefix)).length
+  }
+}
+
+async function checkReturning(page, prefix, row) {
+  // One unseen launch makes the random result deterministic without replacing Math.random.
+  const target = additions.find(id => !row.home.picks.includes(id)) ?? additions[0]
+  const last = expected.find(id => id !== target && id !== row.home.picks[0])
+  await page.evaluate(atlas => localStorage.setItem('oneworld.atlas.v2', JSON.stringify(atlas)), {
+    visited: Object.keys(firstSeen).filter(id => id !== target), lastVisitedWorldId: last,
+  })
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  const resume = page.locator('.home-resume')
+  row.resume = await resume.getAttribute('href')
+  assert.equal(new URL(row.resume, origin).pathname, prefix + '/' + last)
+  await shot(page, row.key, 'resume')
+  await page.locator(releaseLink).click()
+  await releaseCards(page, prefix)
+  await page.locator('.home-view-filter button').first().click()
+  await page.waitForFunction(cards => document.querySelectorAll(cards).length === 1, cards)
+  assert.deepEqual((await directoryCards(page)).map(item => item.id), [target])
+  await open(page, prefix || '/')
+  await resume.waitFor()
+  const random = async () => {
+    await page.locator('.home-hero-random').click()
+    return page.locator('.experience-page').getAttribute('data-world-id')
+  }
+  row.unseenPick = await random()
+  assert.equal(row.unseenPick, target)
+  await page.waitForFunction(id => JSON.parse(localStorage.getItem('oneworld.atlas.v2')).lastVisitedWorldId === id, target)
+  await page.goBack()
+  await resume.waitFor()
+  row.replay = await random()
+  assert.notEqual(row.replay, target, 'Replayed the most recent world')
+  assert.ok(Object.hasOwn(firstSeen, row.replay) && [...expected, ...recommendedWorldIds].includes(row.replay))
+}
+
+async function runCase(browser, row) {
+  const [size, language] = row.key.split('-')
+  const [width, height] = sizes[size] ?? sizes.phone
+  const mobile = size !== 'desktop'
+  const prefix = language === 'zh' ? '/zh' : ''
+  const context = await browser.newContext({
+    viewport: { width, height }, isMobile: mobile, hasTouch: mobile,
+    locale: language === 'zh' ? 'zh-CN' : 'en-US', serviceWorkers: 'block',
+    reducedMotion: size === 'narrow' ? 'reduce' : 'no-preference',
+    recordVideo: video && size !== 'links' ? { dir: out, size: { width, height } } : undefined,
+  })
+  await context.route('**/*', route => {
+    const url = new URL(route.request().url())
+    if (url.origin !== origin.origin || url.pathname === '/api/event' || /\.(mp3|m4a|ogg|opus|flac)$/i.test(url.pathname)) {
+      row.blocked++
+      return route.fulfill({ status: 204 })
+    }
+    return route.continue()
+  })
+  const page = await context.newPage()
+  const recording = page.video()
+  page.setDefaultTimeout(45_000)
+  page.setDefaultNavigationTimeout(60_000)
+  page.on('pageerror', error => row.errors.push(error.message.slice(0, 240)))
+  page.on('console', message => {
+    if (message.type() === 'error' && !message.text().includes('Failed to load resource')) {
+      row.console.push(message.text().slice(0, 240))
+    }
+  })
+  page.on('response', response => {
+    if (response.status() >= 400) row.resources.push([response.status(), new URL(response.url()).pathname])
+  })
+  try {
+    if (size === 'links') {
+      await checkLinks(page, prefix, row)
+      return assert.deepEqual(row.errors, [], 'Uncaught page errors')
+    }
+    await open(page, prefix || '/')
+    row.home = await readHome(page)
+    await shot(page, row.key, 'first')
+    const { home } = row
+    assert.ok(home.lang.startsWith(language))
+    assert.equal(home.scrollY, 0)
+    assert.ok(home.width <= width + 1, 'Unexpected horizontal scroll')
+    assert.ok(home.cover, 'Hero poster did not load')
+    assert.ok(home.primary?.usable, 'Primary link is clipped or obscured')
+    if (currentEdition) {
+      assert.equal(new Set(home.picks).size, 5)
+      assert.equal(home.shelves.length, 8)
+    }
+    if (size === 'returning') {
+      await checkReturning(page, prefix, row)
+      return assert.deepEqual(row.errors, [], 'Uncaught page errors')
+    }
+    if (mode !== 'baseline') await discover(page, prefix, row)
+    if (home.shelves.length) {
+      const showcase = home.shelves.findIndex(shelf => shelf.ids.some(id => additions.includes(id)))
+      await page.locator('.home-shelf').nth(Math.max(0, showcase)).evaluate(node =>
+        node.scrollIntoView({ behavior: 'instant', block: 'start' }))
+      await visibleImages(page)
+      row.scrollY = await page.evaluate(() => scrollY)
+      await shot(page, row.key, 'scroll')
+    }
+    if (size === 'phone' || size === 'desktop') await newest(page, prefix, row)
+    if (mode === 'full' && size === 'narrow') await checkFallbacks(page, prefix, row)
+    assert.deepEqual(row.errors, [], 'Uncaught page errors')
+  } catch (error) {
+    row.failure = error.message
+    row.path = new URL(page.url()).pathname
+    await shot(page, row.key, 'failure').catch(() => {})
+    console.error(row.key, error)
+    process.exitCode = 1
+  } finally {
+    await context.close()
+    if (recording) {
+      await recording.saveAs(join(out, row.key + '.webm'))
+      await recording.delete()
+    }
+  }
+}
+
+await mkdir(out, { recursive: true })
+const browser = await chromium.launch({
+  headless: true, executablePath: process.env.CHROMIUM_PATH,
+  args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-background-networking',
+    '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1, EXCLUDE localhost'],
+})
+const report = { mode, version: release.version, browser: browser.version(), expected, additions, cases: [] }
+try {
+  for (const key of cases) {
+    const row = { key, blocked: 0, errors: [], console: [], resources: [] }
+    report.cases.push(row)
+    await runCase(browser, row)
+    await writeFile(join(out, 'journey.json'), JSON.stringify(report, null, 2) + '\n')
+    console.log(key, row.failure ? 'failed' : 'passed', `(${row.resources.length} resource errors)`)
+  }
+} finally {
+  await browser.close()
+}

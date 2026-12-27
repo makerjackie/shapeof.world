@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { ArrowRight } from '@phosphor-icons/react'
 
@@ -8,11 +8,11 @@ import { HomeShelf } from '~/components/HomeShelf'
 import { SiteFooter } from '~/components/SiteFooter'
 import type { FilmCatalogItem } from '~/data/films'
 import { homeFields } from '~/data/home-fields'
-import { recommendedWorldIds } from '~/data/home-recommended'
 import { worldArtifactManifest, type HomeShelfArtifact } from '~/data/world-artifacts'
 import { useI18n } from '~/i18n'
 import { useLocalizedRouteSeo } from '~/i18n/seo'
 import { loadExplorationIds, selectUnvisitedId } from '~/lib/exploration'
+import { homeRandomIds } from '~/lib/home-featured'
 import { HERO_WORLD_IDS } from '~/lib/home-hero'
 import { safeSessionStorage } from '~/lib/storage'
 import { useResumeWorld } from '~/lib/use-resume-world'
@@ -37,6 +37,7 @@ export function HomeDiscovery({ shelf, films }: { shelf: HomeShelfArtifact; film
   const { ready: atlasReady, visited, lastVisitedWorldId } = useAtlas()
   const visitedSet = useMemo(() => new Set(atlasReady ? visited : []), [atlasReady, visited])
   const [publicIds, setPublicIds] = useState<readonly string[]>()
+  const choosingRandom = useRef(false)
   const [randomBusy, setRandomBusy] = useState(false)
   const [randomError, setRandomError] = useState(false)
   const lastId = atlasReady ? lastVisitedWorldId ?? visited.at(-1) : undefined
@@ -63,25 +64,25 @@ export function HomeDiscovery({ shelf, films }: { shelf: HomeShelfArtifact; film
     return () => cancelAnimationFrame(frame)
   }, [])
 
-  // Decided after mount: the page is cached, so the server's date may be an hour behind.
-  const [recentSince, setRecentSince] = useState<string>()
-  useEffect(() => setRecentSince(new Date(Date.now() - 30 * 86_400_000).toISOString().slice(0, 10)), [])
-  // The newest few only: a label on every card says nothing.
-  const newest = useMemo(() => new Set(Object.entries(shelf.addedOn)
-    .filter(([, date]) => recentSince && date >= recentSince).slice(0, 6).map(([id]) => id)), [recentSince, shelf.addedOn])
-  const isNew = (id: string) => newest.has(id)
+  const release = shelf.release
+  const fields = useMemo(() => shelf.fields?.flatMap(({ id, worldIds, hasLead }) => {
+    const field = homeFields.find((item) => item.id === id)
+    return field ? [{ ...field, worldIds, hasLead }] : []
+  }) ?? homeFields.map((field) => ({ ...field, hasLead: true })), [shelf.fields])
 
   const visitRandomWorld = async () => {
-    if (randomBusy || !atlasReady) return
+    if (choosingRandom.current || !atlasReady) return
+    choosingRandom.current = true
     setRandomBusy(true)
     setRandomError(false)
     try {
       const ids = await loadExplorationIds()
-      const candidates = recommendedWorldIds.filter((id) => ids.includes(id))
-      const id = selectUnvisitedId(candidates, visited)
-      if (id) await navigate({ to: worldRoute, params: { worldId: id }, search: { collection: 'featured' } })
+      const candidates = homeRandomIds(ids, release?.ids)
+      const id = selectUnvisitedId(candidates, visited, candidates.length > 1 ? lastId : undefined)
+      if (!id) return setRandomError(true)
+      await navigate({ to: worldRoute, params: { worldId: id }, search: { collection: 'featured' } })
     } catch { setRandomError(true) }
-    finally { setRandomBusy(false) }
+    finally { choosingRandom.current = false; setRandomBusy(false) }
   }
 
   return (
@@ -90,17 +91,18 @@ export function HomeDiscovery({ shelf, films }: { shelf: HomeShelfArtifact; film
       if (link && parseWorldPath(link.pathname) && !event.metaKey && !event.ctrlKey && !event.shiftKey) saveHomePosition()
     }}>
       <HomeHero worlds={heroWorlds} total={worldArtifactManifest.total} onRandom={visitRandomWorld}
-        randomBusy={randomBusy} resumeWorld={resumeWorld} />
+        randomBusy={!atlasReady || randomBusy} resumeWorld={resumeWorld}
+        release={release && { newCount: release.newIds.length, updatedCount: release.updatedIds.length }} />
       {randomError && <p role="alert" className="home-exploration-error">{t('exploration.loadError')}</p>}
 
-      {homeFields.map((field) => (
-        <HomeShelf key={field.id} field={field} worldById={worldById} isNew={isNew} visited={visitedSet}
+      {fields.map((field) => (
+        <HomeShelf key={field.id} field={field} worldById={worldById} release={release} visited={visitedSet}
           count={worldArtifactManifest.categories.find((item) => item.id === field.categoryId)?.count ?? 0} />
       ))}
 
-      <div className="home-all">
+      {heroWorlds.length > 0 && <div className="home-all">
         <Link to="/worlds" className="btn-secondary">{t('home.all', { value: worldArtifactManifest.total })}<ArrowRight aria-hidden="true" /></Link>
-      </div>
+      </div>}
 
       <HomeFilms films={films} />
       <SiteFooter />

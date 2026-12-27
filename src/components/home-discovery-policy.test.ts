@@ -10,7 +10,9 @@ import { HERO_WORLD_IDS, shelfPoster } from '~/lib/home-hero'
 const source = readFileSync(resolve(import.meta.dirname, 'WorldsDirectory.tsx'), 'utf8')
 const home = readFileSync(resolve(import.meta.dirname, 'HomeDiscovery.tsx'), 'utf8')
 const journey = readFileSync(resolve(import.meta.dirname, 'PathJourney.tsx'), 'utf8')
-const styles = readFileSync(resolve(import.meta.dirname, 'HomeDiscovery.css'), 'utf8')
+const styles = ['HomeDiscovery.css', 'HomeHero.css'].map((name) =>
+  readFileSync(resolve(import.meta.dirname, name), 'utf8'),
+).join('\n')
 
 /** Every `name: value` declaration inside the style rules that list `selector`. */
 function declarationsFor(selector: string) {
@@ -110,7 +112,8 @@ describe('home world directory policy', () => {
   it('dates recently added or updated worlds on their catalogue card', () => {
     expect(source).toContain('<WorldCard')
     expect(source).toContain('className="home-recent-date" dateTime={releasedOn}')
-    expect(source).toContain('recent={recentIds.has(world.id)}')
+    expect(source).toContain('releasedOn={cardDate(world.id)}')
+    expect(source).not.toContain('HOME_FRESH_LIMIT')
     expect(valueOf('.home-page > .home-section .home-section-head p', 'font-family')).toBe('var(--home-font-ui)')
   })
 
@@ -139,8 +142,8 @@ describe('home world directory policy', () => {
 
   it('restricts homepage random discovery to public approved works', () => {
     expect(home).toContain('await loadExplorationIds()')
-    expect(home).toContain('recommendedWorldIds.filter((id) => ids.includes(id))')
-    expect(home).toContain('selectUnvisitedId(candidates, visited)')
+    expect(home).toContain('homeRandomIds(ids, release?.ids)')
+    expect(home).toContain('selectUnvisitedId(candidates, visited,')
     expect(home).toContain("collection: 'featured'")
   })
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { recommendedWorldIds, HOME_PRIMARY_COUNT } from '~/data/home-recommended'
-import { homeFeaturedWeek, selectHomeFeaturedIds } from './home-featured'
+import { homeFeaturedWeek, homeRandomIds, selectHomeFeaturedIds } from './home-featured'
 
 const availableIds = [...recommendedWorldIds, 'unreviewed-new-world']
 
@@ -44,5 +44,14 @@ describe('homepage selection', () => {
     expect(selectHomeFeaturedIds({ availableIds, visited: recommendedWorldIds, week: 100, page: 7 }).sort())
       .toEqual(['equation-wormhole', 'fluid-sim'])
     expect(selectHomeFeaturedIds({ availableIds: [], week: -1 })).toEqual([])
+  })
+})
+
+describe('random discovery from the home page', () => {
+  it('adds each public launch or update once and never lets a stale release revive a draft', () => {
+    const publicIds = ['black-hole-flyby', 'b', 'a', 'unreviewed']
+    expect(homeRandomIds(publicIds, ['a', 'black-hole-flyby', 'a', 'b', 'draft'])).toEqual(['a', 'black-hole-flyby', 'b'])
+    expect(homeRandomIds(publicIds)).toEqual(['black-hole-flyby'])
+    expect(homeRandomIds([], ['a'])).toEqual([])
   })
 })

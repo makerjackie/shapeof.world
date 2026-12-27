@@ -18,12 +18,13 @@ import {
   type HomeBootstrapArtifact,
   type WorldCatalogSort,
 } from '~/data/world-artifacts'
+import { releaseSelection, type ReleaseCategory } from '~/data/home-release'
 import { compareDefaultCatalogOrder } from '~/data/world-default-rank'
 import { getRootCategory, rootCategories, type CategoryId } from '~/data/content-graph'
 import type { WorldSummary } from '~/data/world-summaries'
 import { useI18n } from '~/i18n'
 import { useLocalizedRouteSeo } from '~/i18n/seo'
-import { formatCompactMonthDay, HOME_FRESH_LIMIT } from '~/lib/path-progress'
+import { formatCompactMonthDay } from '~/lib/path-progress'
 import { loadExplorationIds } from '~/lib/exploration'
 import { safeLocalStorage, safeSessionStorage } from '~/lib/storage'
 import { normalizeWorldSearch, searchWorlds } from '~/lib/world-search'
@@ -62,22 +63,24 @@ function HomeWorldCard({
   position = 0,
   viewed = false,
   searched = false,
-  recent = false,
+  releasedOn,
+  missingThumbnail,
 }: {
   world: WorldSummary
   position?: number
   viewed?: boolean
   searched?: boolean
-  recent?: boolean
+  releasedOn?: string
+  missingThumbnail?: boolean
 }) {
   const { t, worldText, categoryText } = useI18n()
   const worldCategory = rootCategoryById.get(rootCategoryId(world))
-  const releasedOn = recent ? getWorldReleaseDate(world.id) : undefined
 
   return (
     <WorldCard
       world={world}
       viewed={viewed}
+      image={missingThumbnail ? null : undefined}
       delay={(position % 9) * 45}
       label={releasedOn ? (
         <time className="home-recent-date" dateTime={releasedOn}>
@@ -91,37 +94,40 @@ function HomeWorldCard({
 
 /** Every public world, with search, categories and sorting. The home page only shows a selection. */
 export function WorldsDirectory({ bootstrap }: { bootstrap: HomeBootstrapArtifact }) {
-  const { locale, t, categoryText, worldText } = useI18n()
+  const { locale, t, categoryText } = useI18n()
   useLocalizedRouteSeo('worlds')
   const navigate = useNavigate()
   const bootstrapWorldById = useMemo(
-    () => new Map(bootstrap.worlds.map((world) => [world.id, world])),
-    [bootstrap.worlds],
+    () => new Map([...bootstrap.worlds, ...(bootstrap.releaseExtras ?? [])].map((world) => [world.id, world])),
+    [bootstrap.worlds, bootstrap.releaseExtras],
   )
   const initialPage = useMemo(() => bootstrap.initialPageIds
     .map((id) => bootstrapWorldById.get(id))
     .filter((world): world is WorldSummary => Boolean(world)),
   [bootstrap.initialPageIds, bootstrapWorldById])
 
+  const homeSearch = useSearch({ from: '/worlds' })
+  const release = bootstrap.release
+  // The existing route accepts a lowercase category slug. A shared release is a
+  // temporary view, independent of preferences and of the first 48 catalogue cards.
+  const releaseView = release?.ids.length ? releaseSelection(homeSearch.category, release) : undefined
+  const releaseIds = releaseView?.ids
+  const releaseSet = useMemo(() => new Set(releaseIds), [releaseIds])
+  const newestRank = useMemo(() => new Map(bootstrap.freshWorldIds.map((id, index) => [id, index])), [bootstrap.freshWorldIds])
   const { ready: atlasReady, visited } = useAtlas()
   const [publicIds, setPublicIds] = useState<readonly string[]>()
   const visitedSet = useMemo(() => new Set(visited), [visited])
-  const exploredCount = atlasReady && publicIds ? publicIds.filter((id) => visitedSet.has(id)).length : 0
-  const progressReady = atlasReady && Boolean(publicIds)
-  const totalWorlds = publicIds?.length ?? worldArtifactManifest.total
+  const scope = releaseIds ?? publicIds
+  const exploredCount = atlasReady && scope ? scope.filter((id) => visitedSet.has(id)).length : 0
+  const progressReady = atlasReady && Boolean(scope)
+  const totalWorlds = scope?.length ?? worldArtifactManifest.total
   useEffect(() => {
-    if (!atlasReady) return
+    if (!atlasReady || releaseIds) return
     let cancelled = false
     void loadExplorationIds().then((ids) => { if (!cancelled) setPublicIds(ids) }).catch(() => undefined)
     return () => { cancelled = true }
-  }, [atlasReady])
+  }, [atlasReady, releaseIds])
 
-  // Worlds added or updated in the last 30 days carry a date on their card.
-  const recentIds = useMemo(() => new Set(bootstrap.freshWorldIds.slice(0, HOME_FRESH_LIMIT).filter((id) => {
-    const releasedOn = getWorldReleaseDate(id)
-    return Boolean(releasedOn) && Date.now() - Date.parse(releasedOn!) < 30 * 86_400_000
-  })), [bootstrap.freshWorldIds])
-  const homeSearch = useSearch({ from: '/worlds' })
   const urlQuery = homeSearch.q ?? ''
   const [query, setQuery] = useState(urlQuery)
   const queryRef = useRef(query)
@@ -141,7 +147,6 @@ export function WorldsDirectory({ bootstrap }: { bootstrap: HomeBootstrapArtifac
     if (isComposingRef.current || queryRef.current.trim() === urlQuery.trim()) return
     // The search box in the header sent a new search to this page.
     setQuery(urlQuery)
-    if (urlQuery) { setCategoryState('all'); setViewFilterState('all') }
   }, [urlQuery])
   useEffect(() => {
     if (isComposingRef.current) return
@@ -154,41 +159,31 @@ export function WorldsDirectory({ bootstrap }: { bootstrap: HomeBootstrapArtifac
     return () => window.clearTimeout(timer)
   }, [query, syncSearchQuery, urlQuery])
 
-  const [category, setCategoryState] = useState<CategoryId | 'all'>('all')
+  const [savedCategory, setCategoryState] = useState<CategoryId | 'all'>('all')
   const [sortOrder, setSortOrder] = useState<HomeSortOrder>('recommended')
-  const [viewFilter, setViewFilterState] = useState<'all' | 'unviewed' | 'viewed'>('all')
+  const [savedView, setViewFilterState] = useState<'all' | 'unviewed' | 'viewed'>('all')
   const [preferencesReady, setPreferencesReady] = useState(false)
   const [resultLimit, setResultLimit] = useState(worldArtifactManifest.pageSize)
 
   useEffect(() => {
-    // A search sent here covers every world, whatever was filtered on the last visit.
-    setCategoryState(rootCategories.find((item) => item.id === homeSearch.category)?.id ?? (homeSearch.q ? 'all' : readSavedCategory()))
-    const savedView = homeSearch.viewed ?? (homeSearch.q ? 'all' : safeLocalStorage.get(VIEW_FILTER_KEY))
-    if (savedView === 'viewed' || savedView === 'unviewed') setViewFilterState(savedView)
+    setCategoryState(readSavedCategory())
+    const view = safeLocalStorage.get(VIEW_FILTER_KEY)
+    if (view === 'viewed' || view === 'unviewed') setViewFilterState(view)
     const savedSort = safeLocalStorage.get(SORT_KEY)
     if (savedSort === 'newest' || savedSort === 'catalogue') setSortOrder(savedSort)
     const savedLimit = Number(safeSessionStorage.get('oneworld.home.limit.v1'))
     if (savedLimit > 0) setResultLimit(savedLimit)
-    if (safeSessionStorage.get(RETURN_POSITION_KEY) && !homeSearch.viewed) {
-      try {
-        const saved = JSON.parse(safeSessionStorage.get('oneworld.worlds.return-state.v1') ?? '{}')
-        if (typeof saved.query === 'string') setQuery(saved.query)
-      } catch { /* A malformed return snapshot must not prevent browsing. */ }
-    }
     setPreferencesReady(true)
   }, [])
 
-  useEffect(() => {
-    if (homeSearch.viewed) setViewFilterState(homeSearch.viewed)
-  }, [homeSearch.viewed])
-  useEffect(() => {
-    const next = rootCategories.find((item) => item.id === homeSearch.category)?.id
-    if (next) setCategoryState(next)
-  }, [homeSearch.category])
-
+  const category = rootCategories.find((item) => item.id === homeSearch.category)?.id
+    ?? (homeSearch.category || urlQuery ? 'all' : savedCategory)
+  const viewFilter = homeSearch.viewed ?? (homeSearch.category || urlQuery ? 'all' : savedView)
   const setViewFilter = (next: 'all' | 'unviewed' | 'viewed') => {
-    setViewFilterState(next)
-    safeLocalStorage.set(VIEW_FILTER_KEY, next)
+    if (!releaseIds) {
+      setViewFilterState(next)
+      safeLocalStorage.set(VIEW_FILTER_KEY, next)
+    }
     setResultLimit(worldArtifactManifest.pageSize)
     void navigate({ to: '/worlds', search: (prev) => ({ ...prev, viewed: next }), replace: true, resetScroll: false })
   }
@@ -196,49 +191,67 @@ export function WorldsDirectory({ bootstrap }: { bootstrap: HomeBootstrapArtifac
     setSortOrder(next)
     safeLocalStorage.set(SORT_KEY, next)
   }
-
   const setCategory = (next: CategoryId | 'all') => {
     setCategoryState(next)
     safeLocalStorage.set(CATEGORY_FILTER_KEY, next)
-    if (homeSearch.category) void navigate({ to: '/worlds', search: (prev) => ({ ...prev, category: undefined }), replace: true, resetScroll: false })
+    void navigate({
+      to: '/worlds', search: (prev) => ({ ...prev, category: next, viewed: releaseIds ? undefined : prev.viewed }),
+      replace: !releaseIds, resetScroll: false,
+    })
+  }
+  const setRelease = (next: ReleaseCategory) => {
+    void navigate({
+      to: '/worlds', search: (prev) => ({ ...(releaseIds ? prev : {}), category: next }),
+      replace: Boolean(releaseIds), resetScroll: false,
+    })
   }
   const normalizedQuery = normalizeWorldSearch(query)
   const activeCategory = category
-  const catalogKey = `${activeCategory}\u0000${sortOrder}`
+  const catalogKey = releaseView?.category ?? `${activeCategory}\u0000${sortOrder}`
   const catalogTotal = activeCategory === 'all'
     ? worldArtifactManifest.total
     : worldArtifactManifest.categories.find((item) => item.id === activeCategory)?.count ?? 0
 
   const catalog = useWorldCatalog({
     category: activeCategory, sort: sortOrder, initialPage,
-    enabled: !normalizedQuery && viewFilter === 'all', total: catalogTotal,
+    enabled: !releaseIds && !normalizedQuery && viewFilter === 'all', total: catalogTotal,
   })
-  const useIndexedResults = Boolean(normalizedQuery) || viewFilter !== 'all'
+  const useIndexedResults = Boolean(normalizedQuery) || (!releaseIds && viewFilter !== 'all')
   const searchIndex = useWorldSearchIndex(locale, useIndexedResults)
-  const films = useSearchableFilms(locale, Boolean(normalizedQuery))
-  const matchingFilms = useMemo(() => normalizedQuery ? searchFilms(films, normalizedQuery) : [], [films, normalizedQuery])
+  const films = useSearchableFilms(locale, Boolean(normalizedQuery) && !releaseIds)
+  const matchingFilms = useMemo(() => normalizedQuery && !releaseIds ? searchFilms(films, normalizedQuery) : [], [films, normalizedQuery, releaseIds])
   const found = useMemo(() => {
-    const documents = searchIndex.documents ?? []
+    const documents = (searchIndex.documents ?? []).filter(({ world }) =>
+      (!releaseIds || releaseSet.has(world.id)) &&
+      (activeCategory === 'all' || [world.primaryCategoryId, ...(world.additionalCategoryIds ?? [])]
+        .some((id) => getRootCategory(id).id === activeCategory)) &&
+      (viewFilter === 'all' || visitedSet.has(world.id) === (viewFilter === 'viewed')))
     return normalizedQuery ? searchWorlds(documents, normalizedQuery) : { items: documents, near: false }
-  }, [normalizedQuery, searchIndex.documents])
+  }, [activeCategory, normalizedQuery, releaseIds, releaseSet, searchIndex.documents, viewFilter, visitedSet])
   const nearWorlds = found.near ? found.items.map(({ world }) => world) : []
   const matchingWorlds = useMemo(() => {
+    if (releaseIds && !normalizedQuery) {
+      return releaseIds.flatMap((id) => {
+        const world = bootstrapWorldById.get(id)
+        return world && (viewFilter === 'all' || visitedSet.has(id) === (viewFilter === 'viewed')) ? [world] : []
+      })
+    }
     if (!useIndexedResults) return catalog.worlds
-    const worlds = (found.near ? [] : found.items)
-      .filter(({ world }) => (activeCategory === 'all' || [world.primaryCategoryId, ...(world.additionalCategoryIds ?? [])].some((id) => getRootCategory(id).id === activeCategory))
-        && (viewFilter === 'all' || visitedSet.has(world.id) === (viewFilter === 'viewed')))
-      .map(({ world }) => world)
-    // The best match comes first unless another order was asked for.
-    if (normalizedQuery && sortOrder === 'recommended') return worlds
+    const worlds = (found.near ? [] : found.items).map(({ world }) => world)
+    if (releaseIds || (normalizedQuery && sortOrder === 'recommended')) return worlds
     return worlds.sort((a, b) => sortOrder === 'newest'
-        ? (getWorldReleaseDate(b.id) ?? '').localeCompare(getWorldReleaseDate(a.id) ?? '') || a.id.localeCompare(b.id)
-        : sortOrder === 'recommended'
-          ? compareDefaultCatalogOrder(a, b)
-          : Number(a.index) - Number(b.index))
-  }, [activeCategory, catalog.worlds, normalizedQuery, found, sortOrder, useIndexedResults, viewFilter, visitedSet])
+      ? (newestRank.get(a.id) ?? Infinity) - (newestRank.get(b.id) ?? Infinity)
+      : sortOrder === 'recommended'
+        ? compareDefaultCatalogOrder(a, b)
+        : Number(a.index) - Number(b.index))
+  }, [bootstrapWorldById, catalog.worlds, found, newestRank, normalizedQuery, releaseIds, sortOrder, useIndexedResults, viewFilter, visitedSet])
   const indexedLimit = matchingWorlds.length - resultLimit <= worldArtifactManifest.tailAbsorb ? matchingWorlds.length : resultLimit
-  const visibleWorlds = useIndexedResults ? matchingWorlds.slice(0, indexedLimit) : matchingWorlds
-  const matchingTotal = useIndexedResults ? matchingWorlds.length : catalogTotal
+  const visibleWorlds = useIndexedResults && !releaseIds ? matchingWorlds.slice(0, indexedLimit) : matchingWorlds
+  const matchingTotal = useIndexedResults || releaseIds ? matchingWorlds.length : catalogTotal
+  const cardDate = (id: string) => {
+    if (release?.ids.includes(id)) return release.date
+    return sortOrder === 'newest' ? bootstrap.releaseDates?.[id] ?? getWorldReleaseDate(id) : undefined
+  }
   const hasMoreWorlds = visibleWorlds.length < matchingTotal
   const worldWindowKey = `${catalogKey}\u0000${normalizedQuery}\u0000${viewFilter}`
   const directoryLoading = useIndexedResults ? searchIndex.loading : catalog.loading
@@ -260,11 +273,14 @@ export function WorldsDirectory({ bootstrap }: { bootstrap: HomeBootstrapArtifac
     const saved = safeSessionStorage.get(RETURN_POSITION_KEY)
     if (!saved) return
     const frame = requestAnimationFrame(() => {
-      window.scrollTo({ top: Number(saved), behavior: 'instant' })
+      if (safeSessionStorage.get(RETURN_POSITION_KEY + '.view') === worldWindowKey) {
+        window.scrollTo({ top: Number(saved), behavior: 'instant' })
+      }
       safeSessionStorage.remove(RETURN_POSITION_KEY)
+      safeSessionStorage.remove(RETURN_POSITION_KEY + '.view')
     })
     return () => cancelAnimationFrame(frame)
-  }, [preferencesReady, directoryLoading, directoryError, visibleWorlds.length])
+  }, [preferencesReady, directoryLoading, directoryError, visibleWorlds.length, worldWindowKey])
 
   const gridRef = useScrollReveal<HTMLDivElement>('.work-card', {
     contentKey: worldWindowKey,
@@ -299,7 +315,7 @@ export function WorldsDirectory({ bootstrap }: { bootstrap: HomeBootstrapArtifac
     const observer = new ResizeObserver(keepActiveVisible)
     observer.observe(filter)
     return () => observer.disconnect()
-  }, [category, locale])
+  }, [category, locale, releaseIds])
 
   useEffect(() => {
     const trigger = loadMoreRef.current
@@ -317,7 +333,7 @@ export function WorldsDirectory({ bootstrap }: { bootstrap: HomeBootstrapArtifac
 
   const saveHomePosition = () => {
     safeSessionStorage.set(RETURN_POSITION_KEY, String(window.scrollY))
-    safeSessionStorage.set('oneworld.worlds.return-state.v1', JSON.stringify({ query }))
+    safeSessionStorage.set(RETURN_POSITION_KEY + '.view', worldWindowKey)
   }
 
   return (
@@ -331,7 +347,13 @@ export function WorldsDirectory({ bootstrap }: { bootstrap: HomeBootstrapArtifac
       <section className="home-section" id="home-worlds" aria-labelledby="home-worlds-title">
         <header className="home-section-head">
           <div>
-            <h1 id="home-worlds-title" className="page-title" tabIndex={-1}>{t('home.collection.title')}</h1>
+            <h1 id="home-worlds-title" className="page-title" tabIndex={-1}>
+              {releaseView ? (locale === 'zh' ? '本期更新' : 'This release') : t('home.collection.title')}
+            </h1>
+            {releaseView && release && <Link className="directory-release-log" to="/changelog">
+              <time dateTime={release.date}>{release.date.replaceAll('-', '.')}</time>
+              {locale === 'zh' ? '更新日志' : 'Release notes'}
+            </Link>}
           </div>
           {/* Beside the title, so nothing moves when it appears. A first visit has nothing to sort by. */}
           {(exploredCount > 0 || viewFilter !== 'all') && <div className="home-view-filter" role="group" aria-label={t('home.viewStatus')}>
@@ -369,7 +391,19 @@ export function WorldsDirectory({ bootstrap }: { bootstrap: HomeBootstrapArtifac
           </div>
           <div className="home-discovery-meta">
             <span aria-live="polite">{directoryLoading ? directoryLoadingText : directoryError ? directoryErrorText : t('worlds.results', { value: matchingTotal })}</span>
-            <div className="home-sort" role="group" aria-label={t('home.sort.label')}>
+            {releaseView && release ? (
+              <div className="home-sort release-kinds" role="group" aria-label={locale === 'zh' ? '更新类型' : 'Release type'}>
+                {(['release', 'release-new', 'release-updated'] as const).map((slug) => {
+                  const option = releaseSelection(slug, release)
+                  if (!option) return null
+                  const active = releaseView.category === slug
+                  return <button type="button" key={slug} className={active ? 'is-active' : undefined}
+                    aria-pressed={active} onClick={() => setRelease(slug)}>
+                    {option.label[locale]} {option.ids.length}
+                  </button>
+                })}
+              </div>
+            ) : <div className="home-sort" role="group" aria-label={t('home.sort.label')}>
               <button
                 type="button"
                 className={sortOrder === 'recommended' ? 'is-active' : undefined}
@@ -394,19 +428,24 @@ export function WorldsDirectory({ bootstrap }: { bootstrap: HomeBootstrapArtifac
               >
                 {t('home.sort.catalogue')}
               </button>
-            </div>
+            </div>}
           </div>
         </div>
         <div className="home-filter-bar">
           <div ref={filterRef} className="home-filter chip-scroller" role="group" aria-label={t('home.filter')}>
             <button
               type="button"
-              className={activeCategory === 'all' ? 'is-active' : undefined}
-              aria-pressed={activeCategory === 'all'}
+              className={!releaseView && activeCategory === 'all' ? 'is-active' : undefined}
+              aria-pressed={!releaseView && activeCategory === 'all'}
               onClick={() => setCategory('all')}
             >
               {t('common.all')} <b>{worldArtifactManifest.total}</b>
             </button>
+            {Boolean(release?.ids.length) && <button type="button"
+              className={releaseView ? 'is-active' : undefined} aria-pressed={Boolean(releaseView)}
+              onClick={() => setRelease('release')}>
+              {locale === 'zh' ? '本期' : 'This release'} <b>{release?.ids.length}</b>
+            </button>}
             {rootCategories.map((item) => {
               const count = worldArtifactManifest.categories.find((entry) => entry.id === item.id)?.count ?? 0
               return (
@@ -427,7 +466,8 @@ export function WorldsDirectory({ bootstrap }: { bootstrap: HomeBootstrapArtifac
           <div className="home-collection-layout">
             <div className="work-card-grid" ref={gridRef}>
               {visibleWorlds.map((world, position) => (
-                <HomeWorldCard key={world.id} world={world} position={position} viewed={visitedSet.has(world.id)} recent={recentIds.has(world.id)} searched={Boolean(normalizedQuery)} />
+                <HomeWorldCard key={world.id} world={world} position={position} viewed={visitedSet.has(world.id)} releasedOn={cardDate(world.id)}
+                  missingThumbnail={bootstrap.missingThumbnails?.includes(world.id)} searched={Boolean(normalizedQuery)} />
               ))}
             </div>
           </div>
@@ -449,8 +489,14 @@ export function WorldsDirectory({ bootstrap }: { bootstrap: HomeBootstrapArtifac
             </> : <>
               <p>{t('worlds.empty')}</p>
               <button type="button" className="btn-secondary" onClick={() => {
-                setCategory('all')
-                setViewFilter('all')
+                setQuery('')
+                if (!releaseIds) {
+                  setCategoryState('all')
+                  setViewFilterState('all')
+                  safeLocalStorage.set(CATEGORY_FILTER_KEY, 'all')
+                  safeLocalStorage.set(VIEW_FILTER_KEY, 'all')
+                }
+                void navigate({ to: '/worlds', search: { category: releaseIds ? 'release' : 'all' }, replace: true, resetScroll: false })
               }}>
                 {t('worlds.resetFilters')}
               </button>

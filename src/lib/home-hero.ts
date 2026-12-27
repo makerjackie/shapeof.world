@@ -1,5 +1,8 @@
-/** The worlds the home page opens on. The first is the one a visitor sees; the rest are one click away. */
-export const HERO_WORLD_IDS = ['black-hole-flyby', 'scale-of-everything', 'eclipses', 'watch-movement', 'tiangong'] as const
+import { classicPicks } from '~/data/home-curation'
+import { worldArtifactManifest } from '~/data/world-artifacts'
+
+/** The route and the hero must preload and display the same cover. */
+export const HERO_WORLD_IDS: readonly string[] = worldArtifactManifest.heroWorldIds ?? classicPicks
 
 /** Phones held upright get the tall poster, everything else the wide one. */
 export const HERO_TALL_MEDIA = '(max-width: 720px) and (orientation: portrait)'
@@ -15,7 +18,9 @@ export function shelfPoster(id: string): string {
 }
 
 /** Short names for the opening screen, where a full question would crowd the picture. */
-export const heroNames: Readonly<Record<(typeof HERO_WORLD_IDS)[number], { zh: string; en: string }>> = {
+export const heroNames: Readonly<Record<string, { zh: string; en: string }>> = {
+  'city-cutaway': { zh: '雨水口清了，为什么还积水？', en: 'The drain is clear. Why is the street still flooded?' },
+  supermarket: { zh: '货架上的牛奶，够卖到晚上吗？', en: 'Will the milk last until closing?' },
   tiangong: { zh: '中国空间站', en: 'Tiangong Space Station' },
   'black-hole-flyby': { zh: '看清一个黑洞', en: 'A black hole, in focus' },
   eclipses: { zh: '站进月亮的影子里', en: 'Inside the Moon’s shadow' },

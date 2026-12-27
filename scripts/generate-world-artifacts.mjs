@@ -12,9 +12,10 @@ import {
 } from './lib/compile-world.mjs'
 import officialWorldIndex from '../src/data/generated/official-world-index.json' with { type: 'json' }
 
-import { homeFields } from '../src/data/home-fields.ts'
+import { buildHomeRelease } from '../src/data/home-release.ts'
+import { curateHome } from '../src/data/home-curation.ts'
+import webRelease from '../src/data/web-release.json' with { type: 'json' }
 import { worldKeywords } from '../src/data/search-keywords.ts'
-import { HERO_WORLD_IDS } from '../src/lib/home-hero.ts'
 import { readWorldCatalogFiles } from './lib/world-catalog-source.mjs'
 import { findStaticVariable, readStaticDefaultExport, staticLiteralValue } from './lib/static-typescript-data.mjs'
 import { isWorldDiscoverable, resolveWorldState } from './lib/world-lifecycle.mjs'
@@ -80,7 +81,6 @@ const DEFAULT_CATALOG_QUALITY = 0.35
 const DEFAULT_CATALOG_FRESHNESS = 0.5
 const DEFAULT_CATALOG_JITTER = 0.12
 const DEFAULT_CATALOG_HALF_LIFE_DAYS = 90
-const HOME_FRESH_LIMIT = 6
 
 function categoryAncestors(categoryId) {
   const result = new Set()
@@ -198,13 +198,10 @@ for (const [bucket, records] of buckets.entries()) {
 }
 
 const firstSeenDates = JSON.parse(readFileSync(join(root, 'src/data/generated/world-first-seen.json'), 'utf8'))
-const releaseDates = { ...firstSeenDates }
 const releases = staticLiteralValue(findStaticVariable(join(root, 'src/data/changelog.ts'), 'changelogReleases'))
-for (const release of releases) {
-  for (const id of release.majorUpdateWorldIds ?? []) {
-    if (publicIds.has(id) && release.date > (releaseDates[id] ?? '')) releaseDates[id] = release.date
-  }
-}
+const { release, newestIds: freshWorldIds, releaseDates } = buildHomeRelease({
+  manifest: webRelease, releases, publicIds, firstSeen: firstSeenDates,
+})
 function defaultCatalogScore(worldId) {
   const quality = flagshipIds.has(worldId) ? DEFAULT_CATALOG_QUALITY : 0
   const released = releaseDates[worldId]
@@ -215,7 +212,7 @@ function defaultCatalogScore(worldId) {
 }
 const sortedSummaries = {
   catalogue: summaries,
-  newest: [...summaries].sort((left, right) => (releaseDates[right.id] ?? '').localeCompare(releaseDates[left.id] ?? '') || left.id.localeCompare(right.id)),
+  newest: freshWorldIds.map((id) => summaryById.get(id)),
   recommended: [...summaries].sort((left, right) => (
     defaultCatalogScore(right.id) - defaultCatalogScore(left.id)
     || Number(left.index) - Number(right.index)
@@ -264,14 +261,11 @@ const pathWorldIds = readdirSync(join(root, 'src/data/content-graph/paths'), {wi
   .map((entry) => readStaticDefaultExport(join(root, 'src/data/content-graph/paths', entry.name)))
   .filter((path) => path.publication === 'public')
   .flatMap((path) => path.worldIds)
-const freshWorldIds = summaries.map((world) => world.id)
-  .sort((left, right) => (releaseDates[right] ?? '').localeCompare(releaseDates[left] ?? '') || left.localeCompare(right))
-  .slice(0, HOME_FRESH_LIMIT)
 const bootstrapIds = new Set([
   ...recommendedWorldIds.filter((id) => publicIds.has(id)),
   ...sortedSummaries.recommended.slice(0, 64).map((world) => world.id),
   ...pathWorldIds,
-  ...freshWorldIds,
+  ...release.ids,
 ])
 for (const category of categories.filter((item) => !item.primaryParentId && (item.publication ?? 'draft') === 'public')) {
   const rootWorlds = summaries.filter((world) => (
@@ -298,6 +292,7 @@ function slimHomeBootstrapWorld(world) {
     posterPosition: world.posterPosition,
     topicLabel: world.topicLabel,
     primaryCategoryId: world.primaryCategoryId,
+    additionalCategoryIds: world.additionalCategoryIds,
     accent: world.accent,
     duration: world.duration,
     translations: {
@@ -311,21 +306,30 @@ function slimHomeBootstrapWorld(world) {
   }
 }
 
+const hasPoster = (id, size = '') => existsSync(join(root, 'public/assets/posters', size, id + '.webp'))
+const hasThumb = (id) => hasPoster(id, 'thumb')
+const { hero, fields } = curateHome({
+  release, publicIds, hasThumb,
+  hasHero: (id) => hasPoster(id) && hasPoster(id, 'mobile'),
+  hasCard: (id) => hasPoster(id, 'card') && hasPoster(id),
+  belongsTo: (id, categoryId) => {
+    const world = summaryById.get(id)
+    return [world.primaryCategoryId, ...(world.additionalCategoryIds ?? [])]
+      .some((membership) => categoryAncestors(membership).has(categoryId))
+  },
+})
+const initialPageIds = (paginate(sortedSummaries.recommended)[0] ?? []).map((world) => world.id)
 writeJson(join(artifactDirectory, 'home-bootstrap.json'), {
   worlds: [...bootstrapIds].map((worldId) => slimHomeBootstrapWorld(summaryById.get(worldId))).filter(Boolean),
-  initialPageIds: paginate(sortedSummaries.recommended)[0].map((world) => world.id),
-  freshWorldIds,
+  initialPageIds, freshWorldIds, release, releaseDates,
+  releaseExtras: release.ids.filter((id) => !initialPageIds.includes(id)).map((id) => slimHomeBootstrapWorld(summaryById.get(id))),
+  missingThumbnails: [...publicIds].filter((id) => !hasThumb(id)),
 })
 
-const homeWorldIds = [...new Set([...HERO_WORLD_IDS, ...homeFields.flatMap((field) => field.worldIds)])]
-  .filter((id) => publicIds.has(id))
-// Newest first; on the same day, in the order of the update log. A rebuilt world keeps the day it first appeared.
-const announced = releases.flatMap((release) => release.worldIds ?? [])
-const announcedAt = (id) => announced.includes(id) ? announced.indexOf(id) : announced.length
+const homeWorldIds = [...new Set([...hero, ...fields.flatMap((field) => field.worldIds)])]
 writeJson(join(artifactDirectory, 'home-shelf.json'), {
-  worlds: homeWorldIds.map((worldId) => slimHomeShelfWorld(summaryById.get(worldId))),
-  addedOn: Object.fromEntries(homeWorldIds.map((id) => [id, firstSeenDates[id]]).filter(([, date]) => date)
-    .sort(([left, leftDate], [right, rightDate]) => rightDate.localeCompare(leftDate) || announcedAt(left) - announcedAt(right))),
+  worlds: homeWorldIds.map((id) => slimHomeShelfWorld(summaryById.get(id))),
+  fields, release,
 })
 
 writeJson(join(artifactDirectory, 'curated.json'), {
@@ -390,6 +394,7 @@ const manifest = {
   tailAbsorb,
   bucketCount,
   total: summaries.length,
+  heroWorldIds: hero,
   pageCount: allPages.length,
   categories: categoryEntries.sort((left, right) => left.id.localeCompare(right.id)),
   fallbackWorlds: sortedSummaries.recommended
