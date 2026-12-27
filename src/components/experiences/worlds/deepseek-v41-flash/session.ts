@@ -1,0 +1,198 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { useIncomingShareState, useShareableState, useShareCapture } from '~/components/experiences/useShareableState'
+import { decodeShareState, SHARE_STATE_PARAM, withShareState } from '~/lib/share-state'
+import { useWorldReducedMotion } from '~/lib/world-motion'
+import type { Lang, SceneProps } from './contract'
+import { useWords } from './copy'
+import { useLab } from './lab'
+import { chapters, demonstrate, edit, enter, feedback, initial, prefixFor, publish, restore, WORLD, type Setup, type Stop } from './model'
+import { localPicture, type Picture } from './picture'
+import { useSonifier, type Cue } from './sound'
+import { story } from './story'
+
+const publicCover = () => '/assets/posters/' + WORLD + '.webp'
+type Move = 'push' | 'replace' | 'restore'
+
+/** Only chapter jumps add history entries. Dragging and demonstrations update in place. */
+function useLocation(s: Setup, lang: Lang, local: boolean, summary: string, capture: () => string, open: (s: Setup) => void) {
+  const packed = useShareableState({ state: publish(s, lang, local), summary })
+  useShareCapture(local ? publicCover : capture)
+  const move = useRef<Move>('restore')
+  const path = useRef(typeof location !== 'undefined' ? location.pathname : '')
+  const newest = useRef(open)
+  newest.current = open
+  useEffect(() => {
+    path.current = location.pathname
+    const back = () => {
+      if (location.pathname !== path.current) return
+      move.current = 'restore'
+      const data = decodeShareState(new URL(location.href).searchParams.get(SHARE_STATE_PARAM))
+      newest.current(restore(data, lang))
+    }
+    window.addEventListener('popstate', back)
+    return () => window.removeEventListener('popstate', back)
+  }, [lang])
+  useEffect(() => {
+    if (move.current === 'restore') return
+    const save = () => {
+      if (path.current !== location.pathname || move.current === 'restore') return
+      const url = withShareState(location.href, packed)
+      try {
+        if (url !== location.href) {
+          if (move.current === 'push') history.pushState(history.state, '', url)
+          else history.replaceState(history.state, '', url)
+        }
+      } catch { /* The share store still works where history writes are restricted. */ }
+      move.current = 'replace'
+    }
+    if (move.current === 'push') { save(); return }
+    const timer = window.setTimeout(save, 85)
+    window.addEventListener('pagehide', save)
+    return () => { clearTimeout(timer); window.removeEventListener('pagehide', save) }
+  }, [packed])
+  return move
+}
+
+export function useSession(lang: Lang) {
+  const incoming = useIncomingShareState()
+  const [s, assign] = useState<Setup>(() => restore(incoming, lang))
+  const [local, setLocal] = useState<Picture | null>(null)
+  const [status, setStatus] = useState<'idle' | 'loading' | 'error'>('idle')
+  const [details, inspect] = useState(false)
+  const [reset, refresh] = useState(0)
+  const history = useRef<Setup[]>([])
+  const group = useRef('')
+  const request = useRef(0)
+  const w = useWords()
+  const reduced = useWorldReducedMotion()
+  const { muted, toggle, cues } = useSonifier()
+  const lab = useLab(s, lang, local)
+  const copy = story(lab, w)
+  const captureRef = useRef<(() => string | null) | null>(null)
+  const capture = useCallback(() => captureRef.current?.() ?? publicCover(), [])
+  const move = useLocation(s, lang, lab.local, copy.summary, capture, next => {
+    inspect(false)
+    history.current = []
+    request.current++
+    setStatus('idle')
+    setLocal(null)
+    assign(next)
+  })
+
+  const change = (next: Setup, cue: Cue = 'pick', value = .5, key = '', chapter = false) => {
+    if (local && !next.image) {
+      // Removing a private image drops its in-memory source and any image-dependent undo states.
+      setLocal(null)
+      request.current++
+      setStatus('idle')
+      history.current = []
+      next = { ...next, crop: 100, patch: -1, marker: 1 }
+    } else if (!key || group.current !== key) {
+      history.current.push(s)
+      if (history.current.length > 60) history.current.shift()
+    }
+    group.current = key
+    move.current = chapter ? 'push' : 'replace'
+    assign(next)
+    cues.play(cue, value)
+  }
+  const set = (fields: Partial<Setup>, key = '', value = .5) => change({ ...s, ...fields }, key ? 'edit' : 'pick', value, key)
+  const alter = (fields: Partial<Setup>, key = '', value = .5) => {
+    const changed = fields.scene == null ? fields : {cut: prefixFor(s, lang, fields.scene), ...fields}
+    change(edit(s, changed), key ? 'edit' : 'gather', value, key)
+  }
+  const go = (to: Stop) => {
+    inspect(false)
+    request.current++
+    setStatus('idle')
+    const next = enter(s, to)
+    if (to === 'again' && s.choice < 0) next.choice = lab.drawn.id
+    change(next, to === 'tokens' ? 'back' : 'gather', .55, '', chapters[s.at] !== chapters[to])
+  }
+  const show = () => {
+    inspect(false)
+    change(demonstrate(s, lab.next), s.at === 'sample' ? 'draw' : s.at === 'tokens' ? 'pick' : 'gather', lab.next.p)
+  }
+  const commit = () => change(feedback(s, lab.next), 'gather', lab.next.p)
+  const undo = () => {
+    const past = history.current.pop()
+    if (!past) return
+    group.current = ''
+    move.current = 'replace'
+    inspect(false)
+    request.current++
+    setStatus('idle')
+    assign(past)
+    cues.play('back')
+  }
+  const restart = () => {
+    move.current = 'replace'
+    inspect(false)
+    request.current++
+    setStatus('idle')
+    history.current = []
+    group.current = ''
+    setLocal(null)
+    refresh(x => x + 1)
+    assign(initial)
+    cues.play('back')
+  }
+  const load = async (file?: File) => {
+    const token = ++request.current
+    setStatus('loading')
+    try {
+      const photo = file ? await localPicture(file) : null
+      if (token !== request.current) return
+      setLocal(photo)
+      setStatus('idle')
+      // Never retain previous photo objects, even on the undo stack.
+      history.current = []
+      group.current = ''
+      move.current = 'replace'
+      assign(prev => edit(prev, { image: true, crop: 100, shown: prev.at === 'crop', focus: false }))
+      cues.play('gather')
+    } catch {
+      if (token === request.current) setStatus('error')
+    }
+  }
+  useEffect(() => () => { request.current++ }, [])
+  const onPick: SceneProps['onPick'] = (what, index) => {
+    if (what === 'token') {
+      const n = Math.min(index, lab.input.tokens.length - 1)
+      if (n < 0) return
+      if (s.at === 'context' && n > lab.input.end) { set({ future: false, pick: -1 }); return }
+      if (s.at === 'again' && s.shown) { set({ pick: n, focus: true }); return }
+      if (s.at !== 'tokens' && s.at !== 'context') {
+        change({ ...s, at: 'context', pick: n, shown: false, focus: true, choice: -1, tail: [] }, 'pick', .5, '', true)
+        return
+      }
+      set({ pick: n, shown: s.shown || (s.at === 'tokens' && n === lab.input.end), focus: true }, '', (n + 1) / lab.input.tokens.length)
+    }
+    if (what === 'layer') {
+      if (s.at === 'tokens' || s.at === 'again') {
+        change({ ...enter(s, 'ced'), layer: index, focus: true }, 'pick', index / 39, '', true)
+      } else set({ layer: index, focus: true, shown: s.shown || s.at === 'sparse' })
+    }
+    if (what === 'expert') set({ expert: index, focus: true }, '', index / 383)
+    if (what === 'patch') set({ patch: index, marker: 1, focus: true, shown: s.at === 'merge' || s.shown })
+    if (what === 'slot' && lab.vision && lab.cell) {
+      const marker = lab.vision.types[index] as Setup['marker']
+      const row = Math.floor(index / (lab.vision.grid.w + 1)) - 1
+      set({ marker, patch: marker === 2 ? row * lab.vision.grid.w + lab.cell.col : s.patch, shown: true })
+    }
+    if (what === 'position') {
+      if (s.at === 'ced') set({ split: Math.max(1, Math.min(lab.length - 1, index + 1)), shown: true })
+      else set({ cursor: index, shown: true })
+    }
+    if (what === 'candidate') {
+      const option = lab.choices.find(x => x.id === index)
+      if (option) change({ ...s, choice: index, manual: true, focus: true, shown: s.at === 'sample' }, 'draw', option.p)
+    }
+  }
+  const draw = () => change({ ...s, choice: lab.drawn.id, manual: false, shown: true, focus: true }, 'draw', lab.drawn.p)
+  const close = useCallback(() => inspect(false), [])
+  const open = () => { inspect(true); cues.play('pick', .35) }
+  return { lab, w, copy, set, alter, go, show, onPick, commit, draw, load, status, details, open, close,
+    captureRef: lab.local ? undefined : captureRef, undo, canUndo: history.current.length > 0, restart, toggle, muted, reduced, reset }
+}
+export type Session = ReturnType<typeof useSession>
