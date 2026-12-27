@@ -207,9 +207,6 @@
   "蓝线 · 本次": "Blue · This run",
   "橙线 · 上次": "Orange · Last run",
   "落点相距": "Sites apart",
-  "余量": "Fuel Δ",
-  "下落": "Descent Δ",
-  "横漂": "Drift Δ",
   "再飞最后一段": "Retry last leg",
   "从接管点重飞": "From handover",
   "松手下落": "Descend hands off",
@@ -232,5 +229,9 @@
   "逐帧核对": "Inspect frame",
   "余量差": "Fuel Δ",
   "下降速度差": "Descent Δ",
-  "横漂差": "Drift Δ"
+  "横漂差": "Drift Δ",
+  "落点相同，速度与燃料也相同。": "Same site, speeds and fuel.",
+  "辅助着陆": "Assisted flight",
+  "减到 0.5 米/秒就松手": "Release at 0.5 m/s down",
+  "松开推力": "Release thrust"
 }

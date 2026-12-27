@@ -92,7 +92,10 @@ export class Theatre {
   private slow = 0
   private counted = 0
   private level = 0
-  private fine = new Fine(0.5)
+  private stalls = 0
+  // Begin at native density on a 1× screen. Fine can raise it once
+  // rendering has settled; it must not undo a performance downgrade.
+  private fine = new Fine(.25)
   private wide = 1
   private tall = 1
   private ratio = 1
@@ -155,7 +158,10 @@ export class Theatre {
   private fit() {
     const box = this.host.getBoundingClientRect(); if (box.width < 2 || box.height < 2) return
     this.refresh()
-    this.wide = box.width; this.tall = box.height; const budget = (this.small ? 0.85e6 : 2.2e6) * [1, 0.7, 0.48, 0.32][this.level], ratio = this.ratio = this.fine.ratio(box.width, box.height, Math.min(clamp(window.devicePixelRatio || 1, 1, 2), Math.sqrt(budget / (box.width * box.height))))
+    this.wide = box.width; this.tall = box.height
+    const budget = (this.small ? .85e6 : 2.2e6) * [1, .7, .48, .32][this.level]
+    const usual = Math.min(clamp(window.devicePixelRatio || 1, 1, 2), Math.sqrt(budget / (box.width * box.height)))
+    const ratio = this.ratio = this.level ? usual : this.fine.ratio(box.width, box.height, usual)
     if (this.preview) {
       const k = Math.min(1, ratio)
       this.preview.canvas.width = Math.round(box.width * k)
@@ -312,14 +318,29 @@ export class Theatre {
     this.redraw -= delta
     this.scene.fade = Math.min(1, this.scene.fade + delta / (this.live.calm ? .12 : .65))
     this.born = Math.min(1, this.born + delta / .8)
-    if (!this.paused && !this.diagram && this.fine.tick(delta)) { this.counted = 0; this.slow = 0; this.fit() }
-    this.counted++; this.slow = mix(this.slow || delta, delta, 0.05); if (this.counted > 90 && this.slow > 0.0225 && this.level < 3) { this.level++; this.counted = -20; this.slow = 0; this.fit() }
+    if (!this.paused && this.ready) {
+      if (!this.level && !this.diagram && this.fine.tick(delta)) {
+        this.counted = this.slow = this.stalls = 0
+        this.fit()
+      }
+      this.counted++
+      this.slow = mix(this.slow || delta, delta, .05)
+      // Three consecutive stalls below 12 fps need relief before the
+      // normal 90-frame window. Ignore a single decode or tab switch.
+      this.stalls = this.counted > 2 && delta > .085 ? this.stalls + 1 : 0
+      const severe = this.stalls >= 3
+      if (this.level < 3 && (severe || (this.counted > 90 && this.slow > .0225))) {
+        this.level = Math.min(3, this.level + (severe ? 2 : 1))
+        this.counted = -20; this.slow = this.stalls = 0
+        this.fit()
+      }
+    }
     if (!this.paused) this.advance(delta)
     else if (this.guided) this.rest(1 - Math.exp(-delta * 5))
     film({ theatre: this, star: this.star, eye: this.eye, live: this.live }); this.draw()
     if (this.ready && this.preview) this.dropPreview()
     else if (this.preview && !this.preview.painted) { this.preview.painted = true; this.onReady() }
-    if (this.ready && this.scene instanceof Scene) this.fine.show(this.scene.gl)
+    if (!this.level && this.ready && this.scene instanceof Scene) this.fine.show(this.scene.gl)
     const { star } = this, p = this.phase === 'hold' || this.phase === 'tear' ? placeOf(this.view, [star.a, 0, 0]) : null
     this.onNews({ away: star.a, mass: star.mass, over: star.over, held: this.held, moved: this.moved, phase: this.phase, at: p ? [(p[0] * 0.5 + 0.5) * this.wide, (0.5 - p[1] * 0.5) * this.tall] : [-999, 0], wide: this.size, curve: this.curve, since: this.since })
   }

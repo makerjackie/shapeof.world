@@ -3,7 +3,7 @@ import { samples, type Snapshot } from './replay'
 
 /** Render in the ship's local lunar frame, with the same curvature term.
  * An open hoop marks the previous footprint, not a target or a collider. */
-export function trail(color: number) {
+export function trail(color: number, previous = false) {
   const group = new T.Group()
   const tube = new T.BufferGeometry()
   const positions = new T.BufferAttribute(new Float32Array(samples * 3), 3)
@@ -11,11 +11,12 @@ export function trail(color: number) {
   const ink = new T.LineBasicMaterial({ color, transparent: true, opacity: .92, depthWrite: false })
   const line = new T.Line(tube, ink)
   line.frustumCulled = false
-  line.renderOrder = 8
+  line.renderOrder = previous ? 8 : 9
   const hoop = new T.LineLoop(new T.BufferGeometry().setFromPoints(Array.from({ length: 64 }, (_, i) => {
     const a = i * Math.PI / 32
     return new T.Vector3(5 * Math.cos(a), 0, 5 * Math.sin(a))
   })), ink)
+  hoop.renderOrder = line.renderOrder
   group.add(line, hoop)
   group.visible = false
   let last: Snapshot | undefined

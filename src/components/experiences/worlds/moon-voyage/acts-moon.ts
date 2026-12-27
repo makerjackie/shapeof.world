@@ -200,7 +200,7 @@ export class SiteAct implements Act {
   pilot = neutral()
   log?: Descent
   private currentPath = trail(0x86eeff)
-  private previousPath = trail(0xffb85b)
+  private previousPath = trail(0xffb85b, true)
   /** What is wrong with the ground under the visitor's ship. */
   bad: 'rocks' | 'slope' | null = null
   constructor(private t: Tools) {

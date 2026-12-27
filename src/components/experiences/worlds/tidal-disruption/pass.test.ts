@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CLOSE_PASS, compare, FIRST_PASS, LIMIT, orbitOf, outcome, RANGE, readPass, SIDES } from './pass'
+import { CLOSE_PASS, compare, FIRST_PASS, LIMIT, orbitOf, outcome, RANGE, readPass, sharePass, SIDES } from './pass'
 import { decodeShareState, encodeShareState } from '~/lib/share-state'
 
 describe('one parcel on two independent parabolic flybys', () => {
@@ -12,7 +12,11 @@ describe('one parcel on two independent parabolic flybys', () => {
       expect(closer).toEqual({ radius: 80, side, compared: true })
       expect(outcome(start.radius, side)).toEqual({ ratio: 1, fate: 'together' })
       expect(outcome(closer.radius, side)).toEqual({ ratio: 8, fate: side === 'near' ? 'bound' : 'free' })
-      expect(compare(closer, FIRST_PASS).compared).toBe(true)
+      const restored = compare(closer, FIRST_PASS)
+      expect(restored.compared).toBe(true)
+      for (const state of [start, closer, restored]) {
+        expect(readPass(decodeShareState(encodeShareState(sharePass(state))))).toEqual(state)
+      }
       expect(compare(start, CLOSE_PASS)).toEqual(closer)
     }
   })

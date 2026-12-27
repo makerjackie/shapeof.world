@@ -61,6 +61,19 @@ describe('mission audio lifecycle', () => {
     expect(started).toHaveLength(8)
   })
 
+  it('stops old sources immediately even when the hidden tab has frozen its audio clock', async () => {
+    const { player, ctx, step, loaded, started } = cockpit()
+    player.start()
+    step(5)
+    await loaded()
+    step(5)
+    expect(started.length).toBeGreaterThan(0)
+    ctx.state = 'suspended'
+    player.mute()
+    for (const s of started) expect(s.stop).toHaveBeenCalledWith()
+    player.dispose()
+  })
+
   it.each([0.98, 1.02])('keeps the landing report continuous with an audio clock at %sx', async speed => {
     const { player, step, loaded, started, ctx } = cockpit()
     player.start()

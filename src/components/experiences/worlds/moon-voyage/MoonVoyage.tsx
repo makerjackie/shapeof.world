@@ -24,7 +24,7 @@ import { westCrater } from './acts-moon'
 import { canTakeOver, readFlight, readRide, takeOver, writeFlight } from './crew'
 import { deploymentAt, firstSplit, ignition, release } from './ascent'
 import { atFrame, drop, FPS, frameAt, windowAt } from './inspection'
-import { comparison } from './replay'
+import { comparison, thrustCue } from './replay'
 import { handover, hoverLeft, limits } from './lander'
 import { chapterAt, clockAt, flightAt, FUEL, HOME, massAt, pieceMass, rideSeconds, startOf, tanks, TOTAL } from './mission'
 import { VoyageSound } from './sound'
@@ -63,7 +63,7 @@ export function MoonVoyage({ controls }: { controls: ExperienceControls }) {
       if (live.current.tower && !patch.hand) live.current.hand = still()
       live.current.tower = false
     }
-    if (patch.flight) told.current = 1
+    if ('flight' in patch) told.current = 1
     Object.assign(live.current, patch)
     show({ ...live.current })
   }, [])
@@ -139,6 +139,12 @@ export function MoonVoyage({ controls }: { controls: ExperienceControls }) {
       }
       if (l.mode === 'apart') { l.strip = Math.min(1, l.strip + delta / partSeconds); if (l.strip >= 1) l.playing = false }
     }
+    // A guide jump can enter the historical shot before the height map
+    // arrives. Compute the true takeover height on the first ready tick.
+    if (l.mode === 'fly' && t && !l.flight) {
+      l.flight = takeOver(l.ride, t.site.ground)
+      told.current = 1
+    }
     if (l.mode === 'fly' && t && l.flight) {
       const h = hands.current, k = h.keys, on = (...names: string[]) => names.some(n => k.has(n)) ? 1 : 0, right = h.right + on('ArrowRight', 'KeyD') - on('ArrowLeft', 'KeyA'), ahead = h.ahead + on('ArrowUp', 'KeyW') - on('ArrowDown', 'KeyS'), burn = h.burn || !!on('Space', 'ShiftLeft', 'ShiftRight')
       if (l.flight.state === 'flying' && (right || ahead || burn) && (!l.flying || l.demo)) {
@@ -148,7 +154,7 @@ export function MoonVoyage({ controls }: { controls: ExperienceControls }) {
       }
       t.steer(right, ahead, burn)
       if (l.flight.state !== 'flying' && reply.current < 0) releaseControls()
-      reply.current = l.flight.state === 'flying' ? -1 : reply.current < 0 ? 0 : reply.current + (s?.spokenStep(delta) ?? delta)
+      if (l.flying) reply.current = l.flight.state === 'flying' ? -1 : reply.current < 0 ? 0 : reply.current + (s?.spokenStep(delta) ?? delta)
       const steer = Math.abs(right) > 0.25 ? Math.sign(right) : Math.abs(ahead) > 0.25 ? Math.sign(ahead) * 0.5 : 0
       const paused = !l.flying
       s?.update(paused ? null : pilotMix(l.flight, l.flying, reply.current, l.demo || l.aided ? t.site.pilot.burn : burn, steer, l.demo))
@@ -183,7 +189,7 @@ export function MoonVoyage({ controls }: { controls: ExperienceControls }) {
     if (ui.mode !== 'fly') return
     const held = hands.current.keys, ours = (e: KeyboardEvent) => /^(Arrow(Up|Down|Left|Right)|Key[WASD]|Space|Shift(Left|Right))$/.test(e.code) && !e.metaKey && !e.ctrlKey && !e.altKey
     const down = (e: KeyboardEvent) => {
-      if (!ours(e) || live.current.flight?.state !== 'flying' || e.defaultPrevented || e.isComposing || document.querySelector('dialog[open]')) return
+      if (!ours(e) || e.repeat || live.current.flight?.state !== 'flying' || e.defaultPrevented || e.isComposing || document.querySelector('dialog[open]')) return
       if (e.target instanceof Element && e.target.closest('a,input,textarea,select,dialog,[contenteditable],[role=dialog],[role=menu]')) return
       // Space after selecting the pilot tab should fire the engine. Keep it
       // available for controls like mute and retry when those have focus.
@@ -240,7 +246,10 @@ export function MoonVoyage({ controls }: { controls: ExperienceControls }) {
   const resetStick = useRef<(() => void) | null>(null)
   const engineTouch = useRef<{ node: HTMLButtonElement; id: number } | null>(null)
   function releaseControls() {
-    theatre.current?.releaseView()
+    const t = theatre.current
+    t?.releaseView()
+    // A hidden document may not get another animation frame for a while.
+    if (t && live.current.mode === 'fly') t.steer(0, 0, false)
     resetStick.current?.()
     const active = engineTouch.current
     engineTouch.current = null
@@ -259,7 +268,8 @@ export function MoonVoyage({ controls }: { controls: ExperienceControls }) {
   function playRide() {
     const l = live.current
     const range = l.detail && windowAt(l.ride)
-    if (range && l.ride >= atFrame(range.last)) change({ ride: atFrame(range.first), playing: true })
+    if (range && l.playing) change({ ride: atFrame(frameAt(l.ride)), playing: false })
+    else if (range && l.ride >= atFrame(range.last)) change({ ride: atFrame(range.first), playing: true })
     else change(l.ride >= 1 ? { ride: 0, playing: true } : { playing: !l.playing })
   }
 
@@ -276,14 +286,15 @@ export function MoonVoyage({ controls }: { controls: ExperienceControls }) {
 
   /** Keep the exact historical instant for a return trip, even after a crash. */
   function enterPilot() {
-    const l = live.current, fromShot = l.mode !== 'apart' && canTakeOver(l.ride) && !!theatre.current?.site.ready
+    const l = live.current, fromShot = l.mode !== 'apart' && canTakeOver(l.ride)
     const t = theatre.current
+    const pending = fromShot && t && !t.site.ready
     releaseControls()
     reply.current = -1
     sound.current?.pilotSession(false)
     change({
       mode: 'fly', open: false, playing: false, flying: false, demo: false, aided: false,
-      flight: fromShot && t ? takeOver(l.ride, t.site.ground) : handover(),
+      flight: pending ? null : fromShot && t ? takeOver(l.ride, t.site.ground) : handover(),
       ...(!fromShot && { ride: 0, tracking: false, slowMotion: false, hand: still() }),
     })
     // Space must fire the engine immediately after tab or keyboard navigation.
@@ -333,7 +344,7 @@ export function MoonVoyage({ controls }: { controls: ExperienceControls }) {
   const watched = (section: Section): Step<Section>[] => watch.filter(p => p.chapter === section).map(p => ({
     id: p.id, chapter: section, title: tx(p.title), enter: () => enterRide(p.seek), seconds: p.seconds * (ui.slowMotion ? 4 : 1),
   }))
-  const tried = ui.flying || !!ui.flight?.time || (ui.mode === 'fly' && ui.flight?.state !== 'flying')
+  const tried = ui.flying || !!ui.flight && (ui.flight.time > 0 || ui.flight.state !== 'flying')
   const steps: Step<Section>[] = [
     { id: 'open', chapter: 'launch', title: tx('去月球，一路扔'), enter: () => enterRide(0, true) },
     ...watched('launch'), ...watched('moon'),
@@ -460,24 +471,27 @@ export function MoonVoyage({ controls }: { controls: ExperienceControls }) {
 
   function flyView() {
     const f = ui.flight, end = f && f.state !== 'flying' ? f : null
-    const log = theatre.current?.site.log
+    const log = theatre.current?.site.flight === f ? theatre.current?.site.log : undefined
     const old = log?.prior
     if (end) {
       const good = end.state === 'down', away = Math.round(Math.hypot(end.x, end.z)), left = Math.round(hoverLeft(end)), words = good ? null : crashWords[end.why ?? 'fast'], said = good ? calls.land!.find(c => reply.current - 0.5 + contactLine >= c.from && reply.current - 0.5 + contactLine < c.to && c.from < 54) : undefined
       const delta = old && comparison(end, old)
-      const signed = (v: number, digits = 1) => (v >= .5 * 10 ** -digits ? '+' : '') + count(v, digits)
+      const signed = (v: number, digits = 1) => Math.abs(v) < .5 * 10 ** -digits ? count(0, digits) : (v > 0 ? '+' : '') + count(v, digits)
+      const same = delta && delta.down === 0 && delta.side === 0 && delta.fuel === 0 && delta.offset === 0
       const factor = end.why === 'fast' ? tx('下落超过 3 米/秒，要更早加推力。')
         : end.why === 'side' ? tx('横漂超过 1.2 米/秒，试着更早松杆。')
         : words ? tx(words.text) : tx('落在平地上，两项速度都在限值内。')
       return (
         <>
-          <WorldTitle className="mv-result" kicker={tx(ui.demo ? '示范着陆' : '触地记录')} title={tx(good ? '落稳了' : words!.title)} text={factor}>
+          <WorldTitle className="mv-result" kicker={tx(ui.demo ? '示范着陆' : ui.aided ? '辅助着陆' : '触地记录')} title={tx(good ? '落稳了' : words!.title)} text={factor}>
             <Facts items={[[tx('落地速度'), count(end.hit.down, 2), tx('米/秒'), end.hit.down > limits.down ? 'bad' : 'good'], [tx('横着滑'), count(end.hit.side, 2), tx('米/秒'), end.hit.side > limits.side ? 'bad' : 'good'], [tx('燃料还能飞'), left, tx('秒')], [tx('离他们当年'), count(away), tx('米')]]} />
             {log && <div className="mv-compare" role="status">
               <b>{tx('蓝线 · 本次')}</b>
               {delta && <><em>{tx('橙线 · 上次')}</em>
+                {same ? <span>{tx('落点相同，速度与燃料也相同。')}</span> : <>
                 <span>{tx('落点相距')} {count(delta.offset, 1)} m · {tx('余量差')} {signed(delta.fuel)} kg</span>
                 <span>{tx('下降速度差')} {signed(delta.down, 2)} · {tx('横漂差')} {signed(delta.side, 2)} m/s</span>
+                </>}
               </>}
             </div>}
             <div className="mv-retry">
@@ -490,7 +504,10 @@ export function MoonVoyage({ controls }: { controls: ExperienceControls }) {
       )
     }
     const high = f ? Math.max(0, f.y - (theatre.current?.site.ground(f.x, f.z) ?? 0)) : 165, down = f ? -f.vy : 4.6, side = f ? Math.hypot(f.vx, f.vz) : 20, left = f ? hoverLeft(f) : 179, close = high < 25, bad = theatre.current?.ready ? theatre.current.site.bad : null
-    const now = !ui.flying ? old ? '沿橙线换个落点' : tried ? '已暂停' : '轮到你了' : ui.demo ? '自动着陆 · 3×' : down > 3 && down * down > high * 1.9 ? '掉得太快，按住推力' : f && f.x > westCrater.x - westCrater.r && f.x < westCrater.x + westCrater.r && Math.abs(f.z - westCrater.z) < westCrater.r ? '前面是个大坑，飞过去' : bad === 'rocks' ? '底下有石头' : bad === 'slope' ? '底下太斜' : high > 45 ? '找块平地' : high > 10 ? '底下是平的，落吧' : '轻轻放下去'
+    const cue = !ui.aided && f && f.fuel > 0 && thrustCue(down, high, !!theatre.current?.site.input.burn)
+    const now = !ui.flying ? old ? '沿橙线换个落点' : tried ? '已暂停' : '轮到你了' : ui.demo ? '自动着陆 · 3×'
+      : cue === 'hold' ? '减到 0.5 米/秒就松手' : cue === 'release' ? '松开推力'
+      : cue === 'brake' ? '掉得太快，按住推力' : f && f.x > westCrater.x - westCrater.r && f.x < westCrater.x + westCrater.r && Math.abs(f.z - westCrater.z) < westCrater.r ? '前面是个大坑，飞过去' : bad === 'rocks' ? '底下有石头' : bad === 'slope' ? '底下太斜' : high > 45 ? '找块平地' : high > 10 ? '底下是平的，落吧' : '轻轻放下去'
     return (
       <>
         <WorldTitle title={tx(now)} text={ui.demo ? tx('推一下摇杆或按住推力，就能接手。') : !ui.flying ? tx('按推力减速，摇杆换落点。教学辅助会减速避障，松杆会自动消除横漂。') : undefined}>

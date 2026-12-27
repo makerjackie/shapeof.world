@@ -113,8 +113,11 @@ export class Theatre {
   private fit() {
     const box = this.host.getBoundingClientRect(); if (box.width < 2 || box.height < 2) return
     this.wide = box.width; this.tall = box.height; this.lastPaint = ''
-    const budget = (this.light ? 1.35e6 : 3e6) * (this.crisp ? 1 : this.quality), ratio = Math.min(clamp(window.devicePixelRatio || 1, 1.5, 2), Math.sqrt(budget / (box.width * box.height)))
-    this.stage.resize(box.width, box.height, ratio)
+    // Reduce from the actual full-size buffer. On a small display even a
+    // reduced pixel budget may still exceed the device's full resolution.
+    const budget = this.light ? 1.35e6 : 3e6
+    const full = Math.min(clamp(window.devicePixelRatio || 1, 1.5, 2), Math.sqrt(budget / (box.width * box.height)))
+    this.stage.resize(box.width, box.height, full * (this.crisp ? 1 : Math.sqrt(this.quality)))
   }
   private step(now: number) {
     const delta = Math.min(0.1, (now - this.last) / 1000); this.last = now; if (delta <= 0) return

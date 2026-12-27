@@ -271,6 +271,7 @@
 .ss-signal .wk-card-body { color: var(--wk-accent); font-size: 13px; line-height: 1.5; }
 .ss-scene[data-step='signal'] ~ .wk-transport > p { display: block; }
 .ss-scene[data-step='signal'] ~ .ss-names .ss-name[data-aim] { color: #91e8ff; }
+.ss-scene[data-step='signal'] ~ .ss-names .ss-name[data-aim][data-dot]::before { box-shadow: 0 0 0 4px #76dfff15, 0 0 9px #80dfff66; }
 .ss-scene[data-step='signal'] ~ .ss-names .wk-pin { left: -22px; top: -22px; width: 44px; height: 44px; }
 .ss-scene[data-step='signal'] canvas { cursor: crosshair; touch-action: none; }
 @container (max-height: 510px) and (orientation: landscape) {

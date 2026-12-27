@@ -73,7 +73,8 @@ function Director({ view, onEstimate, live, flight, names, reset, still, blocked
     previousReset.current = reset; previousMore.current = more
   }, [view, reset, still, before, now, spins, live])
 
-  useEffect(() => gestures(gl.domElement, camera, now, drag.current, props, flight), [gl, camera, now, flight])
+  const gestureStep = keyOf(view)
+  useEffect(() => gestures(gl.domElement, camera, now, drag.current, props, flight), [gl, camera, now, flight, gestureStep, reset])
 
   const review = useMemo(() => reviewAt == null ? null : { ...live.current, at: reviewAt }, [reviewAt, live])
   useFrame((_, raw) => {

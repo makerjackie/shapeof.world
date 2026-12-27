@@ -109,6 +109,11 @@ export function gestures(canvas: HTMLCanvasElement, camera: PerspectiveCamera, s
   for (const event of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) canvas.addEventListener(event, lift, { signal })
   canvas.addEventListener('wheel', wheel, { passive: false, signal })
   window.addEventListener('keydown', keys, { signal })
-  window.addEventListener('blur', () => down.clear(), { signal })
-  return () => events.abort()
+  const cancel = () => {
+    for (const id of down.keys()) if (canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id)
+    down.clear(); spread = moved = 0; multi = false
+  }
+  window.addEventListener('blur', cancel, { signal })
+  document.addEventListener('visibilitychange', cancel, { signal })
+  return () => { events.abort(); cancel() }
 }

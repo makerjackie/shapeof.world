@@ -1,9 +1,16 @@
-import { assist, fly, type Flight, type Pilot } from './lander'
+import { assist, fly, limits, type Flight, type Pilot } from './lander'
 
 type Ground = Parameters<typeof fly>[3]
 type Check = Parameters<typeof fly>[4]
 export type Snapshot = { flight: Flight; pilot: Pilot; aided: boolean }
 export const neutral = (): Pilot => ({ x: 0, z: 0, burn: false })
+
+// Advice only. Approximate the distance to brake at 0.95 m/s² and
+// leave a small sink rate when releasing, allowing for engine lag.
+export function thrustCue(speed: number, height: number, held: boolean) {
+  if (held) return speed > .5 ? 'hold' : 'release'
+  if (speed > limits.down && speed * speed > height * 1.9) return 'brake'
+}
 
 /** At a tick boundary there is no fractional simulation time to restore.
  * The pilot's three aim states (not checked, clear, divert) are distinct. */
@@ -17,11 +24,15 @@ export function capture(flight: Flight, pilot: Pilot, aided: boolean): Snapshot 
 
 export function advance(f: Flight, p: Pilot, input: Pilot, aided: boolean, ground: Ground, check: Check) {
   if (aided) {
-    assist(p, f, ground, check)
-    if (input.x || input.z) {
+    // A held stick chooses the site. Keep vertical braking, but don't
+    // compute (and immediately discard) a new divert target every tick.
+    // Recheck hazards once the pilot gives lateral control back.
+    const steering = input.x !== 0 || input.z !== 0
+    if (steering) p.aim = undefined
+    assist(p, f, ground, steering ? undefined : check)
+    if (steering) {
       p.x = input.x
       p.z = input.z
-      p.aim = undefined
     }
     if (input.burn) p.burn = true
   } else {
@@ -48,11 +59,10 @@ export const samples = 241
 /** 24 seconds at 10 Hz. Each stored state is exact, never interpolated.
  * Previous samples are only read by the comparison and line renderer. */
 export class Descent {
-  private count = 0
   private ticks = 0
   readonly samples: Snapshot[] = []
   previous: readonly Snapshot[] = []
-  start: Snapshot
+  readonly start: Snapshot
   checkpoint?: Snapshot
   constructor(f: Flight, aided: boolean) {
     this.start = capture(f, neutral(), aided)
@@ -63,7 +73,9 @@ export class Descent {
     const s = capture(f, pilot, aided)
     this.samples.push(s)
     if (this.samples.length > samples) this.samples.shift()
-    if (f.state === 'flying') return
+    // Keep the same decision point across attempts. Repeatedly selecting
+    // the last third of a short descent would eventually erase the choice.
+    if (f.state === 'flying' || this.checkpoint) return
     // Try eight seconds back, then earlier instants. A very short attempt
     // can still have a useful decision a few seconds after handover.
     const n = this.samples.length
@@ -82,11 +94,9 @@ export class Descent {
     this.samples.length = 0
     this.samples.push(point)
     this.ticks = 0
-    this.count++
-    this.checkpoint = undefined
+    if (!last) this.checkpoint = undefined
     return capture(point.flight, point.pilot, point.aided)
   }
-  get attempt() { return this.count }
   get prior() { return this.previous.at(-1)?.flight }
 }
 

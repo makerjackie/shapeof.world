@@ -13,7 +13,7 @@ export default {
   posterSource: 'NASA 飞行记录 · 月球轨道器的真实地形 · 当年的录音',
   posterPosition: '62% 50%',
   question: '将近三千吨的火箭飞去月球，最后回来的有多少？',
-  hook: '在发射塔上看土星五号从身边升起。听着当年的通话落向静海，随时接管最后几百米，找块没有石头的平地。返航时，留意登月舱把哪一半留在了月球。最后看看指令舱怎样穿过大气层，挂在三顶橙白相间的降落伞下落进太平洋。',
+  hook: '逐帧看土星五号点火、分级。听着当年的通话落向静海，接管最后几百米。要是横着撞上月面，就倒回几秒，对着上一次的轨迹再落一回。返航时，留意登月舱把哪一半留在了月球。最后看看指令舱怎样穿过大气层，挂在三顶橙白相间的降落伞下落进太平洋。',
   payoff: '起飞前接近三千吨，九成多是燃料和氧化剂。每抛掉一级，后面的发动机就能少推一套空箱子。最终落进太平洋的指令舱只有约 4.93 吨，不到起飞质量的千分之二。',
   topicLabel: '载人航天',
   translations: {
@@ -23,7 +23,7 @@ export default {
       posterHook: 'Watch five engines light from the tower, land Eagle yourself, then ride Columbia down to the Pacific.',
       posterSource: 'NASA flight records · Real lunar terrain · The original voices',
       question: 'A rocket of almost 3,000 tonnes left for the Moon. How much came back?',
-      hook: 'Stand on the tower as Saturn V rises past you. Listen to the original radio calls on the way down to Tranquility Base. Take the controls in the last few hundred metres and steer clear of the boulders. Watch which half of Eagle stays on the Moon, then ride Columbia through the atmosphere and down to the Pacific under three orange and white parachutes.',
+      hook: 'Step through ignition and staging frame by frame. Listen to the original radio calls on the way down to Tranquility Base and take the controls for the last few hundred metres. Drifting sideways at touchdown? Rewind a few seconds and try again alongside your previous track. Watch which half of Eagle stays on the Moon, then ride Columbia through the atmosphere and down to the Pacific under three orange and white parachutes.',
       payoff: 'Fuel and oxidizer made up over nine tenths of the nearly 3,000 tonnes on the pad. Shedding each set of spent tanks lightened the load for the next engine. The command module that reached the Pacific weighed about 4.93 tonnes, less than two thousandths of the mass at launch.',
       topicLabel: 'human spaceflight',
     },

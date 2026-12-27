@@ -16,7 +16,7 @@ import { chapterFor, CUES, DAYS, DISTANCES, follow, massCue, orbitCue, TITLES, W
 import { explanation, heavyWords, MILKY, notes } from './words'
 import { TideSound } from './sound'
 import { Passage, type Chart } from './Passage'
-import { CLOSE_PASS, compare, LIMIT, PASS_SUNS, readPass } from './pass'
+import { CLOSE_PASS, compare, LIMIT, PASS_SUNS, readPass, sharePass, type Pass } from './pass'
 import './styles/tidal-disruption.css'
 
 const LAST = 170
@@ -140,7 +140,11 @@ export function TidalDisruption({ controls }: { controls: ExperienceControls }) 
     setPaused(true)
     tell(old => ({ ...old, curve: day }))
   }
-  const share: ShareState = cue === 'pass' ? { step: 'pass', rp: pass.radius, ...(pass.side ? { side: pass.side } : {}) }
+  function selectPass(next: Pass) {
+    setSheet(-1)
+    setPass(next)
+  }
+  const share: ShareState = cue === 'pass' ? sharePass(pass)
     : heavy ? { view: 'heavy', suns: Math.log10(suns) }
     : cue === 'intro' ? {}
     : cue === 'stretch' && news.phase === 'tear' ? { at: 'flood', r: news.away, m: news.mass }
@@ -242,7 +246,7 @@ export function TidalDisruption({ controls }: { controls: ExperienceControls }) 
   const longest = Math.max(horizon, disruption)
   const stages: Step<Chapter>[] = CUES.map(id => ({
     id, chapter: chapterFor(id), title: tx(TITLES[id]), enter: () => visit(id),
-    show: id === 'pass' ? () => setPass(p => compare(p, CLOSE_PASS)) : undefined,
+    show: id === 'pass' ? () => selectPass(compare(pass, CLOSE_PASS)) : undefined,
     seconds: id === 'stretch' || id === 'ring' ? 13 : id === 'peak' ? 14 : 8,
   }))
   const canPause = cue === 'stretch' || cue === 'ring'
@@ -259,7 +263,7 @@ export function TidalDisruption({ controls }: { controls: ExperienceControls }) 
         data-diagram={cue !== 'pass' && diagram || undefined} data-ready={ready || cue === 'pass' || undefined} data-opening={cue === 'intro' || undefined} data-paused={paused || undefined} />
       {broken && <p className="td-broken" role="status">{tx('当前设备未能启动三维画面。请开启硬件加速后重新打开。')}</p>}
       {cue === 'intro' && ready && <span ref={hand} className="td-hand" data-experience-overlay="true" aria-hidden="true"><i><HandGrabbing weight="fill" /></i></span>}
-      {cue === 'pass' ? <Passage value={pass} change={setPass} chart={chart} length={length} credit={credit} />
+      {cue === 'pass' ? <Passage value={pass} change={selectPass} chart={chart} length={length} credit={credit} />
         : <WorldTitle key={cue} opening={cue === 'intro'}
         kicker={tx(diagram ? '轨道示意 · 二维视图' : heavy ? '同一颗太阳，不同的黑洞' : curve ? '观测实例 · AT2019qiz' : cue === 'ring' ? '吸积盘 · 时间已加快' : '潮汐撕裂')}
         title={tx(describe.title).replace('怎么', '怎么\u200b')} text={tx(describe.text)}

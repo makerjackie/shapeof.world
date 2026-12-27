@@ -91,7 +91,15 @@ export class VoyageSound {
   }
 
   private fade(track: Track, seconds = 0.055) {
-    const now = this.bus!.ctx.currentTime
+    const { ctx } = this.bus!
+    // The site's audio controller can suspend the clock on visibilitychange.
+    // Do not leave a fade scheduled to play on top of the next attempt.
+    if (document.hidden || ctx.state !== 'running') {
+      track.level.gain.value = 0
+      track.source.stop()
+      return
+    }
+    const now = ctx.currentTime
     track.level.gain.setTargetAtTime(0, now, seconds / 5)
     track.source.stop(now + seconds)
   }

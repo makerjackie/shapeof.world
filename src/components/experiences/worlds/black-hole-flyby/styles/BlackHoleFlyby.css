@@ -151,6 +151,7 @@
 .bh-ray, .bh-pins { position: absolute; inset: 0; pointer-events: none; }
 .bh-pins .wk-pin { pointer-events: auto; }
 .bh-pins .wk-pin span { white-space: nowrap; }
+.bh-pins .wk-pin[data-always] span { pointer-events: auto; }
 .bh-ray { --ray: #ffd77d; }
 .bh-ray[data-face='lower'] { --ray: #8ec9ff; }
 .bh-marker { position: absolute; inset: 0; color: var(--ray); filter: drop-shadow(0 1px 2px #000); }
@@ -163,7 +164,7 @@
 .bh-ray .wk-card-body { gap: 7px; }
 .bh-ray .wk-card-body p { margin: 0; }
 .bh-ray .bh-diagram { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.bh-ray .bh-diagram p { line-height: 1.4; color: var(--wk-soft); font-size: 12px; }
+.bh-ray .bh-diagram p { line-height: 1.4; color: var(--wk-soft); font-size: 12px; white-space: nowrap; }
 .bh-ray .bh-diagram b { display: block; font-size: 22px; color: var(--ray); font-weight: 550; font-variant-numeric: tabular-nums; }
 .bh-section { min-width: 0; width: 66%; color: var(--ray); }
 .bh-ray .wk-card .wk-action { font-size: 13px; padding: 0 14px; }
@@ -182,8 +183,16 @@
     max-height: calc(100cqh - var(--wk-top) - 110px); padding: 6px 10px;
     left: max(var(--wk-start), env(safe-area-inset-left, 0px) + 8px);
   }
-  .wk .bh-pins .wk-pin[data-always] span { left: 36px; bottom: 6px; }
+  .wk .bh-pins .wk-pin[data-always] span { left: 36px; bottom: 6px; transform: none; }
   .bh-ray .bh-section { height: 46px; }
   .bh-ray .bh-diagram b { font-size: 17px; }
   .bh-ray .wk-card .wk-card-head { min-height: 21px; }
+}
+@container (max-height: 355px) and (orientation: landscape) {
+  /* Keep the close target full size without making it a full row. */
+  .bh-ray .wk-card .wk-card-head { min-height: 18px; padding-right: 31px; }
+  .bh-ray .wk-card-head .wk-round { position: absolute; top: 2px; right: 4px; }
+  .bh-ray .wk-card h3 { font-size: 15px; line-height: 1.35; }
+  .bh-ray .wk-card .wk-card-body { line-height: 1.4; }
+  .bh-ray .bh-section { height: 40px; }
 }

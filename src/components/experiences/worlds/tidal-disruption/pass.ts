@@ -1,4 +1,4 @@
-import { readNumber, readOption } from '~/lib/share-state'
+import { readBoolean, readNumber, readOption, type ShareState } from '~/lib/share-state'
 import { tearRadius } from './orbit'
 
 /**
@@ -14,9 +14,18 @@ export type Pass = { radius: number; side?: Side; compared: boolean }
 
 export function readPass(input: Record<string, string>): Pass {
   const radius = Math.round(readNumber(input, 'rp', FIRST_PASS, RANGE))
-  const compared = radius !== FIRST_PASS
+  const compared = radius !== FIRST_PASS || readBoolean(input, 'tried', false)
   const side = compared || SIDES.some(s => s === input.side) ? readOption(input, 'side', SIDES, 'near') : undefined
   return { radius, side, compared }
+}
+
+export function sharePass(pass: Pass): ShareState {
+  const state: ShareState = { step: 'pass', rp: pass.radius }
+  if (pass.side) state.side = pass.side
+  // A user who deliberately restored the original distance has already
+  // tried the experiment. Do not force the example on them after reload.
+  if (pass.compared && pass.radius === FIRST_PASS) state.tried = true
+  return state
 }
 
 export function compare(pass: Pass, radius: number): Pass {
