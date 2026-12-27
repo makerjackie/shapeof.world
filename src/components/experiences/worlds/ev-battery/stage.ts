@@ -34,7 +34,15 @@ void main() { gl_FragColor = vec4(at(vec2(0.)) * .25 + (at(vec2(1., 0.)) + at(ve
   private finish: Fill
 
   constructor(canvas: HTMLCanvasElement, samples: number) {
-    this.gl = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false, depth: false })
+    // The light and bloom targets are RGBA16F. A browser may expose WebGL2
+    // without allowing those targets, or only allow them without MSAA.
+    const context = canvas.getContext('webgl2', { alpha:true, antialias:false, powerPreference:'high-performance', stencil:false, depth:false })
+    if (!context || !(context.getExtension('EXT_color_buffer_float') || context.getExtension('EXT_color_buffer_half_float'))) {
+      throw new Error('Half-float rendering unavailable')
+    }
+    const supported: Int32Array | null = context.getInternalformatParameter(context.RENDERBUFFER,context.RGBA16F,context.SAMPLES)
+    samples = supported?.find(n=>n<=samples) ?? 0
+    this.gl = new T.WebGLRenderer({ canvas, context, antialias:false, stencil:false, depth:false })
     this.gl.autoClear = false; this.gl.outputColorSpace = T.LinearSRGBColorSpace; this.gl.toneMapping = T.NoToneMapping
     this.light = target({ depthBuffer: true, samples })
     this.finish = new Fill(/* glsl */`uniform sampler2D uLight, uGlow; uniform float uSeed, uFade; uniform vec2 uShape; varying vec2 vUv;

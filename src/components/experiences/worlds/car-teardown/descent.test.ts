@@ -1,0 +1,104 @@
+import { describe, expect, it } from 'vitest'
+import { balanceWh, driveLink, HILL, HZ, readInputs } from '~/lib/drive-compare'
+import { decodeShareState, encodeShareState, SHARE_STATE_PARAM } from '~/lib/share-state'
+import { press } from '../../world-kit/steps'
+import { Descent, descentPose } from './descent'
+import { journey, restoreSetup, sequence } from './journey'
+import { finalDriveRatio } from './model'
+import { VEHICLE_SPEC as S } from './vehicle-spec'
+
+describe('same-hill gasoline playback', () => {
+	it('drives the cutaway from road travel, including release, reapplication and clutch opening', () => {
+		const { run } = new Descent({ p: '0x15-38x8-0x6-56' })
+		let coupled = 0, coasting = 0, low = 0
+		for (const [i, frame] of run.frames.entries()) {
+			const { drive, steering, brake } = descentPose(frame)
+			expect(Math.abs(balanceWh(frame).combustionError)).toBeLessThan(1e-6)
+			expect(drive.speedKmh).toBeCloseTo(frame.speedKmh, 9)
+			expect(drive.gear).toBe(4)
+			expect(drive.outputAngle).toBeCloseTo(frame.metres / S.wheels.radius * finalDriveRatio(), 9)
+			expect(steering.carrierAngle).toBeCloseTo(frame.metres / S.wheels.radius, 9)
+			expect(steering.planetSpinAngle).toBe(0)
+			expect(steering.planetSpinRpm).toBe(0)
+			expect(steering.carrierRpm).toBeCloseTo(drive.wheelRpm, 9)
+			expect(steering.drivePinionRpm).toBeCloseTo(drive.outputRpm, 9)
+			expect(brake.wheelAngle).toBe(steering.wheelAngles.frontRight)
+			expect(brake.request).toBe(frame.pedal)
+			expect(brake.totalTorqueNm / S.wheels.radius).toBeCloseTo(frame.ice.frictionN, 6)
+			expect(brake.discC).toBe(frame.ice.brakeC)
+			expect(frame.ice.engineN + frame.ice.frictionN).toBeCloseTo(frame.brakeN, 8)
+			if (frame.ice.engaged) {
+				expect(frame.ice.rpm).toBeCloseTo(drive.inputRpm, 9)
+				expect(drive.clutchEngagement).toBe(1)
+				coupled++
+			} else {
+				expect(frame.ice.rpm).toBe(0)
+				expect(drive.clutchEngagement).toBe(0)
+				if (frame.ice.frictionN > 0) low++
+				else coasting++
+			}
+			if (i === 0) continue
+			const prior = run.frames[i - 1]
+			const rotation = (frame.metres - prior.metres) * finalDriveRatio() / S.wheels.radius
+			expect(frame.ice.crankAngle - prior.ice.crankAngle).toBeCloseTo(prior.ice.engaged ? rotation : 0, 9)
+		}
+		expect(Math.min(coupled, coasting, low)).toBeGreaterThan(0)
+	})
+
+	it('moves smoothly inside one solver tick and rewinds heat, pressure and unwrapped phase together', () => {
+		const replay = new Descent({})
+		const peak = replay.run.peak
+		replay.seek(peak.time)
+		const a = replay.pose
+		replay.seek(peak.time + 1e-6)
+		expect(replay.pose.angle).toBeGreaterThan(a.angle)
+		replay.seek(peak.time + .5 / HZ)
+		const middle = replay.pose
+		replay.seek(peak.time + 1 / HZ)
+		expect(middle.angle).toBeGreaterThan(a.angle)
+		expect(middle.angle).toBeLessThan(replay.pose.angle)
+		expect(middle.drive.inputAngle - a.drive.inputAngle).toBeCloseTo((middle.angle - a.angle) * Math.PI / 180, 10)
+		expect(middle.brake.discC!).toBeGreaterThan(a.brake.discC!)
+		replay.seek(replay.end)
+		const finish = replay.pose
+		expect(finish.drive.wheelRpm).toBe(0)
+		expect(finish.brake.discC!).toBeGreaterThan(23)
+		replay.seek(0)
+		expect(replay.pose.brake.discC).toBe(23)
+		expect(replay.pose.brake.pressureBar).toBe(0)
+		replay.seek(peak.time)
+		expect(replay.pose).toEqual(a)
+		replay.seek(replay.end)
+		expect(replay.pose).toEqual(finish)
+	})
+
+	it('reopens at the selected instant using only bounded input, without trusting forged output', () => {
+		for (const p of ['0', '100', '0x27-42', '0x42-94', '0x3-20x18-0x5-62']) {
+			const replay = new Descent({ p })
+			const link = driveLink('car-teardown', 'zh', replay.input)
+			const url = new URL(link, 'http://localhost')
+			const incoming = decodeShareState(url.searchParams.get(SHARE_STATE_PARAM))
+			expect(incoming.step).toBe('descent')
+			expect(readInputs(incoming)).toEqual(replay.input)
+			for (const at of [0, replay.run.peak.time, replay.end]) {
+				replay.seek(at)
+				const packed = encodeShareState(replay.share(true, 10, 'disc'))
+				expect(packed.length).toBeGreaterThan(0)
+				expect(packed.length).toBeLessThan(240)
+				const args = { ...decodeShareState(packed), gear: 'R', wh: '1e6', measured: '9000', rotor: 'NaN' }
+				const restored = new Descent(args)
+				expect(restoreSetup(new URLSearchParams(), args)).toMatchObject({ place: 'descent', gear: 4, paused: true, shown: true, slow: 10 })
+				expect(restored.frame.metres).toBeCloseTo(replay.frame.metres, 8)
+				expect(restored.frame.ice).toEqual(replay.frame.ice)
+				expect(restored.ended).toBe(replay.ended)
+				expect(restored.frame.metres).toBeLessThanOrEqual(HILL.end + 1e-6)
+			}
+		}
+	})
+
+	it('uses one show and then goes to the suspension, whether tried by hand or watched', () => {
+		const steps = sequence.map(id => ({ id, chapter: journey[id].chapter, show: journey[id].after ? () => {} : undefined }))
+		expect(press(steps, 'descent', false)).toBe('show')
+		expect(press(steps, 'descent', true)).toBe(sequence.indexOf('spring'))
+	})
+})

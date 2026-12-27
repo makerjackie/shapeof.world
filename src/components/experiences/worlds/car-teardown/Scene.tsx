@@ -4,6 +4,7 @@ import { useContinuity } from './continuity'
 import type { PartHit } from './part-hit'
 import { JourneyCamera } from './JourneyCamera'
 import type { Place, Setup } from './journey'
+import type { Descent, DescentView } from './descent'
 import { useMotorAudio } from './motor-audio'
 import * as T from 'three'
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js'
@@ -30,6 +31,10 @@ const MechanismsScene = lazy(() => import('./MechanismScene'))
 export type ProjectedAnchor = { x: number; y: number; visible: boolean; world?: T.Vector3; span?: number }
 export type AnchorMap = Partial<Record<SystemId, ProjectedAnchor>>
 export type SceneProps = {
+	descent?: Descent
+	descentView?: DescentView
+	descentPins: RefObject<HTMLDivElement | null>
+	onDescentEnd: () => void
 	place: Place
 	previous: Place
 	departure: Setup
@@ -123,12 +128,15 @@ function Contents(current: SceneProps) {
 		p.transmissionView,
 		p.gear,
 		p.alternate,
+		p.descentView,
+		p.selected === 'body' ? p.selectedPart : '',
 		!!car,
 		!!engine,
 	].join('/')
 	const revisionRef = useRef(revision)
 	revisionRef.current = revision
 	const firstFrames = useRef(0)
+	const shadowTime = useRef(-1)
 	const onLoad = useRef(p.onLoad)
 	onLoad.current = p.onLoad
 	useEffect(() => {
@@ -182,54 +190,69 @@ function Contents(current: SceneProps) {
 		const dt = Math.min(delta, 0.06),
 			m = p.mechanisms,
 			paused = p.pausedRef.current || isWorldPaused() || document.hidden
-		// Give the selector four times as long under the inspection lens.
-		// Scaling both arguments preserves crank and gear speeds.
-		const selectionRate = p.place === 'gear' && p.alternate ? 0.25 : 1
-		p.transmissionRef.current = advanceTransmission(p.transmissionRef.current, {
-			dt: dt * selectionRate,
-			rpm: p.rpm,
-			slowdown: p.slowdown * selectionRate,
-			requestedGear: p.gear,
-			paused,
-		})
+		if (p.descent) {
+			const replay = p.descent
+			if (!paused && engine && car && !replay.ended) {
+				replay.seek(replay.time + dt / p.slowdown)
+				if (replay.ended) p.onDescentEnd()
+			}
+			const { drive, phase, angle, steering, brake } = replay.pose
+			p.transmissionRef.current = drive
+			p.unwrappedAngleRef.current = angle
+			p.angleRef.current = phase
+			m.steeringRef.current = steering
+			m.brakeRef.current = brake
+		} else {
+			// Give the selector four times as long under the inspection lens.
+			// Scaling both arguments preserves crank and gear speeds.
+			const selectionRate = p.place === 'gear' && p.alternate ? 0.25 : 1
+			p.transmissionRef.current = advanceTransmission(p.transmissionRef.current, {
+				dt: dt * selectionRate,
+				rpm: p.rpm,
+				slowdown: p.slowdown * selectionRate,
+				requestedGear: p.gear,
+				paused,
+			})
+			const drive = p.transmissionRef.current
+			p.unwrappedAngleRef.current = (drive.inputAngle * 180) / Math.PI
+			if (!paused) p.angleRef.current = crankPhase(drive)
+			if (p.shot !== incomingWheel.current.shot) incomingWheel.current = { shot: p.shot, angle: m.steeringRef.current.wheelAngle }
+			const straightening = current.place === 'tyre' && p.place === 'turn'
+			m.steeringRef.current =
+				p.selected === 'drivetrain'
+					? straightAxle(m.steeringRef.current, drive)
+					: advanceSteering(m.steeringRef.current, {
+							dt,
+							slowdown: p.slowdown,
+							paused: paused || p.selected !== 'steering',
+							wheelAngle: straightening
+								? incomingWheel.current.angle * (1 - T.MathUtils.smoothstep(phase.current, 0.07, 0.72))
+								: m.wheelAngle,
+							speedKmh: m.steeringSpeed,
+						})
+			m.brakeRef.current = advanceBrake(m.brakeRef.current, {
+				dt,
+				slowdown: p.slowdown,
+				paused: paused || p.selected !== 'brakes',
+				pedalForceN: m.pedalForce,
+				speedKmh: m.brakeSpeed,
+				restartToken: m.brakeRestart,
+			})
+			advanceSuspension(m.suspensionRef.current, {
+				dt,
+				slowdown: p.slowdown,
+				paused: paused || p.selected !== 'chassis',
+				speedKmh: m.suspensionSpeed,
+				bumpHeight: m.bumpHeight,
+				damping: m.damping,
+				restartToken: m.suspensionRestart,
+			})
+		}
 		const drive = p.transmissionRef.current
-		p.unwrappedAngleRef.current = (drive.inputAngle * 180) / Math.PI
-		if (!paused) p.angleRef.current = crankPhase(drive)
-		if (p.shot !== incomingWheel.current.shot) incomingWheel.current = { shot: p.shot, angle: m.steeringRef.current.wheelAngle }
-		const straightening = current.place === 'tyre' && p.place === 'turn'
-		m.steeringRef.current =
-			p.selected === 'drivetrain'
-				? straightAxle(m.steeringRef.current, drive)
-				: advanceSteering(m.steeringRef.current, {
-						dt,
-						slowdown: p.slowdown,
-						paused: paused || p.selected !== 'steering',
-						wheelAngle: straightening
-							? incomingWheel.current.angle * (1 - T.MathUtils.smoothstep(phase.current, 0.07, 0.72))
-							: m.wheelAngle,
-						speedKmh: m.steeringSpeed,
-					})
-		m.brakeRef.current = advanceBrake(m.brakeRef.current, {
-			dt,
-			slowdown: p.slowdown,
-			paused: paused || p.selected !== 'brakes',
-			pedalForceN: m.pedalForce,
-			speedKmh: m.brakeSpeed,
-			restartToken: m.brakeRestart,
-		})
-		advanceSuspension(m.suspensionRef.current, {
-			dt,
-			slowdown: p.slowdown,
-			paused: paused || p.selected !== 'chassis',
-			speedKmh: m.suspensionSpeed,
-			bumpHeight: m.bumpHeight,
-			damping: m.damping,
-			restartToken: m.suspensionRestart,
-		})
 		rearSpin.current = drive.wheelAngle
-		motor.frame(p, dt, p.distanceRef.current)
+		motor.frame(p.descent && (!engine || !car) ? { ...p, captureMode: true } : p, dt, p.distanceRef.current)
 		// The poster is this exact frame; report it once the car and the studio caches have been drawn.
-		const awaitingCad = !engine && (p.selected === 'powertrain' || p.place === 'layers' || p.place === 'shaft')
+		const awaitingCad = !engine && (p.selected === 'powertrain' || p.place === 'layers' || p.place === 'shaft' || !!p.descent)
 		if (car && !awaitingCad && firstFrames.current >= 0 && ++firstFrames.current > 8) {
 			firstFrames.current = -1
 			p.onFirstFrame()
@@ -263,11 +286,14 @@ function Contents(current: SceneProps) {
 				p.selected === 'chassis' ||
 				(p.selected === null && p.explode > 0))
 		const posed = s.pose !== studioPose.current
+		const scrubbed = p.descent && paused && shadowTime.current !== p.descent.time
 		const due =
+			scrubbed ||
 			revisionRef.current !== s.revision ||
 			(running && clock.elapsedTime - s.last > (onFloor ? 0.18 : 1 / 24)) ||
 			(posed && clock.elapsedTime - s.last > 1 / 12)
 		if (due) {
+			shadowTime.current = p.descent?.time ?? -1
 			gl.shadowMap.needsUpdate = true
 			s.revision = revisionRef.current
 			s.last = clock.elapsedTime
@@ -296,7 +322,8 @@ function Contents(current: SceneProps) {
 				angle: p.angleRef.current,
 				input: drive.inputAngle,
 				output: drive.outputAngle,
-				rpm: drive.inputRpm,
+				rpm: p.descent?.frame.ice.rpm ?? drive.inputRpm,
+				descent: p.descent?.frame,
 				slow: p.slowdown,
 				place: p.place,
 				steering: m.steeringRef.current,
@@ -329,7 +356,7 @@ function Contents(current: SceneProps) {
 	const bankMounted = useRef(false)
 	const parked = bankMounted.current && ['gear', 'diff', 'tyre', 'turn', 'brake', 'spring'].includes(p.place)
 	useEffect(() => {
-		bankMounted.current = !!engine && (parked || p.place === 'bank' || p.place === 'shaft')
+		bankMounted.current = !!engine && (parked || p.place === 'bank' || p.place === 'shaft' || !!p.descent)
 	}, [engine, parked, p.place])
 	const bay = p.selected === 'powertrain' && p.engineView === 'bay'
 	const showBody = !p.selected || bay || p.selected === 'body' || (!engine && p.selected === 'powertrain')
@@ -439,7 +466,7 @@ function Contents(current: SceneProps) {
 						)}
 					<group name="mechanisms" visible={mechanismsShown} onUpdate={guardHiddenGroup}>
 						<AnimationScope.Provider value={mechanismsShown}>
-							{engine && mechanismsShown && (!p.selected || p.selected === 'powertrain' || p.place === 'shaft' || parked) && (
+							{engine && mechanismsShown && (!p.selected || p.selected === 'powertrain' || p.place === 'shaft' || p.descent || parked) && (
 								<group name="system-powertrain" position={base} visible={!parked} onUpdate={guardHiddenGroup}>
 									<AnimationScope.Provider value={!parked}>
 										<Suspense fallback={null}>
@@ -448,7 +475,8 @@ function Contents(current: SceneProps) {
 												flash={flash}
 												angleRef={p.angleRef}
 												rpm={p.rpm}
-												mode={p.place === 'shaft' ? 'section' : p.selected ? p.engineView : 'assembly'}
+												fuelCut={!!p.descent}
+												mode={p.place === 'shaft' || p.descent ? 'section' : p.selected ? p.engineView : 'assembly'}
 												cutaway={parked ? 'bank' : p.cutaway}
 												unwrappedAngleRef={p.unwrappedAngleRef}
 												pausedRef={p.pausedRef}

@@ -1,5 +1,5 @@
 import {
-  ArrowCounterClockwise, ArrowUpRight, BatteryCharging, CarProfile, Footprints, Gauge,
+  ArrowCounterClockwise, ArrowUpRight, BatteryCharging, FlagCheckered, CarProfile, Footprints, Gauge,
   Lightning, Thermometer, MapPin, Package, Pause, Play, Plugs, Seat, Stack, SteeringWheel, Intersect, Disc, MagnifyingGlassPlus, MagnifyingGlassMinus,
 } from '@phosphor-icons/react'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -9,9 +9,12 @@ import { useIncomingShareState, useShareableState, useShareCapture } from '~/com
 import { Action, Card, Hint, Pin, Slider, StepBar, Tool, Tools, Transport, WorldStage, WorldTitle, type Step } from '~/components/experiences/world-kit'
 import { Readout } from '~/components/experiences/world-ui'
 import { useExperienceI18n } from '~/i18n/experience'
+import { cancelWorldFrame, requestWorldFrame } from '~/lib/world-playback'
+import { compareHill, demoHill, hillShare, resetHill, restoreHill } from './hill'
+import { HillView, hillSummary } from './HillView'
 import { useWorldReducedMotion, worldPrefersReducedMotion } from '~/lib/world-motion'
 import { description, NOTES } from './copy'
-import { BAG_KG, bearing, chargeComplete, commands, experiment, hasShow, isMotor, loadedBags, matchedCruise, ONE_TURN, onRoad, pedal, publish, restore, ROUTE, start, type Chapter, type Part, type Stop, type Visit } from './tour'
+import { advance, BAG_KG, bearing, chargeComplete, commands, experiment, hasShow, isMotor, loadedBags, matchedCruise, ONE_TURN, onRoad, pedal, publish, restore, ROUTE, start, type Chapter, type Part, type Stop, type Visit } from './tour'
 import { CAR, chargeEnvelopeKW, chargePercent, kineticWh, stepCar } from './model'
 import { electricalPhase, phaseCurrent, PHASE_COLORS } from './edrive-kinematics'
 import { Showroom } from './scene'
@@ -191,7 +194,11 @@ function Scope({s}:{s:Visit}) {
 export function ElectricCar({controls}:{controls:ExperienceControls}) {
   const tx=useExperienceI18n(),incoming=useIncomingShareState(),sound=useCarSound()
   const reduced=useWorldReducedMotion()
-  const [initial]=useState(()=>restore(incoming,worldPrefersReducedMotion()))
+  const [initial]=useState(()=>!Object.keys(incoming).length||incoming.step==='descent'||incoming.step==='compare'
+    ? restoreHill(start('brake'),incoming)
+    : restore(incoming,worldPrefersReducedMotion()))
+  const savedHill=useRef<Visit|null>(null)
+  const [ledger,setLedger]=useState(false)
   const live=useRef(initial)
   const [ui,draw]=useState(()=>({...initial,car:{...initial.car}}))
   const [selected,pick]=useState<Part|null>(null)
@@ -201,14 +208,15 @@ export function ElectricCar({controls}:{controls:ExperienceControls}) {
   const theatre=useRef<Showroom|null>(null)
   const read=useCallback(()=>{
     const s=live.current
-    draw({...s,car:{...s.car},view:{...s.view}})
+    draw({...s,car:{...s.car},view:{...s.view},hill:s.hill?{...s.hill}:undefined})
   },[])
   const sync=()=>{
-    stepCar(live.current.car,commands(live.current),0)
+    if(!live.current.hill)stepCar(live.current.car,commands(live.current),0)
     theatre.current?.invalidate()
     read()
   }
-  const {id}=ui
+  const {id,hill}=ui
+  const here=hill?(hill.second?'compare':'descent'):id
   const row=ROUTE.find(item=>item[0]===id)!
   const title=tx(id==='motor'&&ui.detail?'隔空传递扭矩':id==='motor'&&ui.generator?'磁场落在后面':row[2])
   const rows=lines(ui,tx)
@@ -218,10 +226,13 @@ export function ElectricCar({controls}:{controls:ExperienceControls}) {
   const stopped=ui.car.speedKmh<.1
   const resting=ui.id==='plug'&&chargeComplete(ui)
   const text=tx(description(ui))
-  useShareableState({state:publish(ui),summary:[title,...rows.slice(0,2).map(r=>r.join(' '))].join(' · ')})
+  useShareableState(hill?{
+    state:hillShare(ui),summary:hillSummary(hill,tx),question:tx('同一段下坡，能多收回多少电？'),
+  }:{state:publish(ui),summary:[title,...rows.slice(0,2).map(r=>r.join(' '))].join(' · ')})
   useShareCapture(useCallback(()=>theatre.current?.snapshot()??null,[]))
 
   useEffect(()=>{
+    if(broken)return
     let mounted=true
     const lost=(e:unknown)=>{
       if(!mounted)return
@@ -232,7 +243,12 @@ export function ElectricCar({controls}:{controls:ExperienceControls}) {
     try { stage=new Showroom(canvas.current!,host.current!,pins.current!,()=>live.current,sound,worldPrefersReducedMotion()) }
     catch(e){lost(e);return}
     theatre.current=stage
-    stage.onInspect=part=>{pick(part);if(part)sound.hit('panel')}
+    stage.onInspect=part=>{
+      if(part&&live.current.hill){live.current.paused=true;read()}
+      setLedger(false)
+      pick(part)
+      if(part)sound.hit('panel')
+    }
     // A new integer on the 3D pedestal must reach the dashboard before
     // the same paint. Keep normal telemetry on React's batched path.
     stage.onReading=sameFrame=>{ if(sameFrame)flushSync(read);else read() }
@@ -245,20 +261,48 @@ export function ElectricCar({controls}:{controls:ExperienceControls}) {
       screen.removeEventListener('webglcontextlost',context)
       stage.dispose();theatre.current=null
     }
-  },[read,sound,attempt])
+  },[read,sound,attempt,broken])
   useEffect(()=>{
     if(theatre.current)theatre.current.calm=reduced
-  },[reduced])
+    if(reduced&&live.current.hill&&!live.current.paused){live.current.paused=true;read()}
+  },[reduced,read])
   useEffect(()=>{
-    if(!selected)return
-    const close=(e:KeyboardEvent)=>{if(e.key==='Escape'&&!e.defaultPrevented){e.preventDefault();pick(null)}}
-    window.addEventListener('keydown',close)
-    return ()=>window.removeEventListener('keydown',close)
-  },[selected])
+    if(!selected&&!ledger)return
+    const close=(e:KeyboardEvent)=>{
+      if(e.key!=='Escape'||e.defaultPrevented||document.querySelector('dialog[open]')||
+        host.current?.closest('[inert], [data-panel-open="true"], [data-overlays-hidden="true"]'))return
+      e.preventDefault();pick(null);setLedger(false)
+    }
+    document.addEventListener('keydown',close)
+    return ()=>document.removeEventListener('keydown',close)
+  },[selected,ledger])
+
+  // A missing GPU can still run the experiment. Do not start a second clock
+  // alongside a working WebGL renderer, and never count a background tab.
+  useEffect(()=>{
+    if(!broken||ui.paused)return
+    let last=0, raf=0
+    const tick=(now:number)=>{
+      const s=live.current
+      if(last&&!document.hidden)advance(s,Math.min(.1,(now-last)/1000))
+      last=document.hidden?0:now
+      read()
+      if(!s.paused)raf=requestWorldFrame(tick)
+    }
+    const hidden=()=>{last=0}
+    document.addEventListener('visibilitychange',hidden)
+    raf=requestWorldFrame(tick)
+    return ()=>{cancelWorldFrame(raf);document.removeEventListener('visibilitychange',hidden)}
+  },[broken,ui.paused,read])
 
   const enter=(stop:Stop,reset=false)=>{
     const previous=live.current
-    const s=start(stop,reset?undefined:previous)
+    if(previous.hill) {
+      previous.paused=true
+      savedHill.current=previous
+    }
+    setLedger(false)
+    const s=start(stop,reset||previous.hill?undefined:previous)
     if(reduced)s.paused=true
     live.current=s
     if(theatre.current)theatre.current.revision++
@@ -285,18 +329,56 @@ export function ElectricCar({controls}:{controls:ExperienceControls}) {
     if(s.id==='gears'&&s.detail&&s.angle>=ONE_TURN) change({angle:0,paused:false})
     else change({paused:!s.paused},false)
   }
+  const editHill=(edit:(s:Visit)=>void)=>{
+    const s=live.current
+    if(!s.hill)return
+    pick(null);setLedger(false)
+    edit(s)
+    sync()
+  }
+  const enterHill=(where:'descent'|'compare'|'reset')=>{
+    const previous=live.current.hill?live.current:savedHill.current
+    const h=previous?.hill
+    let s:Visit
+    if(where==='reset'||!previous||!h) {
+      s=resetHill(start('brake'),h?.first?.last??h?.previous,h?.slow)
+    } else if(where==='descent'&&h.second) {
+      s=restoreHill(start('brake'),{step:'descent'})
+      s.hill={...h,second:undefined,near:false,time:h.first!.last.time,frame:h.first!.last}
+      s.car=s.hill.frame.car
+      s.travel=s.car.distance
+      s.angle=s.car.wheelAngle
+      s.pedal=-s.hill.frame.pedal
+      s.tried=true
+    } else {
+      s=previous
+      s.paused=true
+    }
+    if(where==='compare')compareHill(s,reduced)
+    savedHill.current=null
+    live.current=s
+    pick(null);setLedger(false)
+    if(theatre.current)theatre.current.revision++
+    sync()
+  }
   const chapters=[
+    {id:'hill',label:tx('下坡'),icon:FlagCheckered},
     {id:'strip',label:tx('拆车'),icon:Stack},
-    {id:'drive',label:tx('电驱'),icon:Lightning},
     {id:'road',label:tx('试驾'),icon:SteeringWheel},
     {id:'energy',label:tx('补能'),icon:BatteryCharging},
     {id:'space',label:tx('空间'),icon:Seat},
   ] as const
-  const steps:Step<Chapter>[]=ROUTE.map(([stop,chapter,heading])=>({
-    id:stop,chapter,title:tx(heading),enter:()=>enter(stop),
-    show:hasShow(stop)?perform:undefined,
-    seconds:stop==='plug'||stop==='lift'?11:stop==='gears'?9:7,
-  }))
+  type Group=Exclude<Chapter,'drive'>|'hill'
+  const steps:Step<Group>[]=[
+    {id:'descent',chapter:'hill',title:tx('下坡到站'),enter:()=>enterHill('descent'),
+      show:()=>editHill(s=>demoHill(s,reduced)),seconds:ui.tried?14:7},
+    {id:'compare',chapter:'hill',title:tx('近满电，重放这次制动'),enter:()=>enterHill('compare'),seconds:15},
+    ...ROUTE.map(([stop,chapter,heading]):Step<Group>=>({
+      id:stop,chapter:chapter==='drive'?'strip':chapter,title:tx(heading),enter:()=>enter(stop),
+      show:hasShow(stop)?perform:undefined,
+      seconds:stop==='plug'||stop==='lift'?11:stop==='gears'?9:7,
+    })),
+  ]
   const play={playing:!ui.paused,onPlay:pause,playLabel:tx(ui.paused?'继续':'暂停')}
   const backToSpeed=()=>{
     const s=live.current
@@ -338,10 +420,10 @@ export function ElectricCar({controls}:{controls:ExperienceControls}) {
     const labels=id==='layers'?['合上','拆开']:id==='rotor'?['装入','抽出']:id==='pack'||id==='inverter'?['合盖','开盖']:['闭合','剖开']
     return <Transport {...play} label={tx('拆开程度')} value={ui.open} start={tx(labels[0])} end={tx(labels[1])} readout={pct(ui.open)} onChange={open=>change({open,detail:false,...(ui.detail?{view:bearing()}:{})},id==='rotor'||!hasShow(id))}/>
   }
-  const control=adjust(),primary=action()
+  const control=hill?null:adjust(),primary=hill?null:action()
   const opening=id==='car'
   return <WorldStage id="electric-car" label={tx('拆开一辆新能源汽车')} controls={controls} shade="none">
-    <div ref={host} className="ec-room" data-place={id} data-road={onRoad(id)||undefined} data-caption={!!primary||undefined}
+    <div ref={host} className="ec-room" data-place={here} data-descent={!!hill||undefined} data-road={onRoad(id)||undefined} data-caption={!!primary||undefined}
       data-cabin={id==='rear'||id==='front'||undefined} data-pause={ui.paused||undefined}>
       <canvas key={attempt} ref={canvas} aria-label={tx('可旋转、缩放和点选的纯电汽车模型')} />
     </div>
@@ -351,6 +433,11 @@ export function ElectricCar({controls}:{controls:ExperienceControls}) {
         <Pin label={tx(NOTES[part][0])} onClick={()=>pick(part)}/>
       </div>)}
     </div>
+    {hill?<HillView s={ui} edit={editHill} calm={reduced} compare={()=>enterHill('compare')} restart={()=>enterHill('reset')}
+      ledger={ledger} simple={broken} onLedger={yes=>{
+        pick(null);setLedger(yes)
+        if(yes) {live.current.paused=true;sync()}
+      }}/> : <>
     <WorldTitle key={id} opening={opening} className="ec-title" kicker={eyebrow(ui,tx)}
       title={opening?<>{tx('拆开一辆')}<br/>{tx('新能源汽车')}</>:title}
       text={text} more={id==='inverter'&&ui.open>.4?<Scope s={ui}/>:
@@ -366,7 +453,6 @@ export function ElectricCar({controls}:{controls:ExperienceControls}) {
       <output>{ui.grade}%</output>
     </div>}
     {control}
-    <StepBar world="electric-car" label={tx('选择章节')} chapters={chapters} steps={steps} now={id} shown={ui.tried}/>
     {opening&&<Hint>{tx('拖动旋转 · 滚轮或双指缩放')}</Hint>}
     <Tools>
       {!control&&<Tool icon={ui.paused?Play:Pause} label={play.playLabel} onClick={pause}/>}
@@ -376,11 +462,13 @@ export function ElectricCar({controls}:{controls:ExperienceControls}) {
       <Tool icon={MapPin} label={tx('部件标记')} pressed={ui.pins} onClick={()=>change({pins:!ui.pins},false)}/>
       <Tool icon={ArrowCounterClockwise} label={tx('复位')} onClick={()=>enter(id,true)}/>
     </Tools>
+    </>}
+    <StepBar world="electric-car" label={tx('选择章节')} chapters={chapters} steps={steps} now={here} shown={ui.tried}/>
     {selected&&!broken&&<Card kicker={tx('部件详解')} title={tx(NOTES[selected][0])} onClose={()=>pick(null)} closeLabel={tx('关闭')}>
       <p>{tx(NOTES[selected][1])}</p>
       {NOTES[selected][2]!==id&&<Action outline icon={ArrowUpRight} onClick={()=>enter(NOTES[selected][2])}>{tx('近看这里')}</Action>}
     </Card>}
-    {broken&&<Card title={tx('三维画面暂时不可用')}>
+    {broken&&!hill&&<Card title={tx('三维画面暂时不可用')}>
       <p>{tx('请在支持 WebGL 2 的浏览器中打开。')}</p>
       <Action outline onClick={()=>{fail(false);retry(x=>x+1)}}>{tx('重试')}</Action>
     </Card>}

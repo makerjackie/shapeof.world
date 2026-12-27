@@ -29,6 +29,10 @@ export function brakeForces(pedalForceN: number) {
 }
 
 export interface BrakeState extends ReturnType<typeof brakeForces> {
+	/** False-colour temperature is only available on the matched descent. */
+	discC?: number
+	/** Total demand before blending. Hydraulic pressure uses only the remainder. */
+	request?: number
 	speedKmh: number
 	speedMps: number
 	wheelAngle: number

@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { alloy, Bench, clamp, fade, light, side, surface, tau, type Point } from './fabrication'
-import type { CarState } from './model'
+import { chargePercent, type CarState } from './model'
 
 /** Each row describes the centre, depth and width of a horizontal upholstery
  * section. A rounded rectangle with extra foam at the edges makes the wings. */
@@ -237,6 +237,8 @@ function display(width:number,height:number) {
   return {g,material,texture}
 }
 
+const displayPercent=(s:CarState)=>s.charging?chargePercent(s.soc):Math.round(s.soc*100)
+
 function dashboard(f:ReturnType<typeof alloy>) {
   const desk=new Bench()
   const linen=surface(0x735b48,.07,.56), seam=surface(0x534e47,.07,.66)
@@ -267,8 +269,6 @@ function dashboard(f:ReturnType<typeof alloy>) {
     desk.drum(f.rubber,[-.461,.62,.052*s],.042,.007)
     desk.ring(f.steel,[-.461,.625,s*.052],.043,.003,[Math.PI/2,0,0])
     desk.box(seam,[-.152,.676,s*.064],[.246,.001,.001])
-    desk.box(f.steel,[-.898,.462,.41+s*.082],[.019,.101,s>0?.101:.055],.008,[0,0,-.246])
-    for(let i=-2;i<=2;i++) desk.box(f.rubber,[-.883+.004*i,.462+.017*i,.41+s*.082],[.014,.007,s>0?.097:.051],.002)
   }
   // Rear console. Two separately louvred vents, a brushed thumb wheel and
   // two recessed charging sockets all face the passengers.
@@ -317,6 +317,26 @@ function dashboard(f:ReturnType<typeof alloy>) {
   const cluster=display(768,256), centre=display(720,450)
   const root=desk.finish('dashboard')
   root.add(helm)
+  // Independent suspended pedals. The wider foot plate follows the total
+  // requested braking, including the part the generator can handle alone.
+  function pedal(sign:number) {
+    const width=sign>0?.101:.055
+    const lever=new Bench()
+    lever.drum(f.steel,[0,0,0],.014,.059,[Math.PI/2,0,0],12)
+    lever.bar(f.steel,[0,0,0],[.042,-.176,0],.008,8)
+    lever.box(f.steel,[.042,-.183,0],[.019,.101,width],.008,[0,0,-.246])
+    for(let i=-2;i<=2;i++)lever.box(f.rubber,[.057+.004*i,-.183+.017*i,0],[.014,.007,width-.004],.002)
+    const arm=lever.finish(sign>0?'Brake pedal':'Accelerator pedal')
+    arm.position.set(-.94,.645,.41+sign*.082)
+    root.add(arm)
+    return arm
+  }
+  const brake=pedal(1), accelerator=pedal(-1)
+  function feet(command:number,visible:boolean) {
+    brake.visible=accelerator.visible=visible
+    brake.rotation.z=-.185*clamp(-command)
+    accelerator.rotation.z=-.147*clamp(command)
+  }
   function monitor(d:ReturnType<typeof display>,width:number,height:number,at:Point,tilt:number) {
     const body=new Bench().box(f.structure,[0,0,0],[.024,height+.013,width+.013],.012,undefined,2)
       .box(f.black,[.008,0,0],[.014,height+.01,width+.01],.007).finish('monitor')
@@ -334,7 +354,7 @@ function dashboard(f:ReturnType<typeof alloy>) {
     c.fillText(String(Math.round(s.speedKmh)),384,164)
     c.fillStyle='#9fb9cb';c.font='500 28px system-ui';c.fillText('km/h',384,212)
     c.fillStyle='#73e8db';c.font='600 46px system-ui';c.fillText(s.speed>0?'D':'P',103,127)
-    c.font='500 33px system-ui';c.fillText(Math.round(s.soc*100)+'%',657,134)
+    c.font='500 33px system-ui';c.fillText(displayPercent(s)+'%',657,134)
     for(let j=0;j<2;j++) for(let i=0;i<24;i++) {
       c.fillStyle=i<(j?s.soc:s.speedKmh/190)*24?'#82fbec':'#2d475d'
       c.fillRect(166+j*414,211-i*7.6,20,4)
@@ -346,7 +366,9 @@ function dashboard(f:ReturnType<typeof alloy>) {
     g.fillStyle=sky;g.fillRect(0,0,720,450)
     g.fillStyle='#9ad6ee'; g.font='600 24px system-ui'
     g.fillText('DC',40,52);g.fillText(Math.round(s.voltage)+' V',595,52)
-    g.fillStyle='#fff';g.font='500 78px system-ui';g.fillText((Math.round(s.power*10)/10).toFixed(1),38,199)
+    g.fillStyle=s.current<-.1?'#82fbdb':'#fff'
+    g.font='500 78px system-ui'
+    g.fillText((Math.round(s.power*10)/10).toFixed(1),38,199)
     g.fillStyle='#90b3c9';g.font='500 28px system-ui';g.fillText('kW',46,249)
     for(let i=0;i<35;i++) {
       g.fillStyle=i/35<s.soc?'#75e9d1':'#445465'
@@ -362,10 +384,16 @@ function dashboard(f:ReturnType<typeof alloy>) {
     }
     g.fillStyle='#142535';g.fillRect(0,366,720,84)
     g.fillStyle='#cbe6f3';g.font='500 28px system-ui'
-    g.fillText('22.0°',48,417);g.fillText('AUTO',319,417);g.fillText('22.0°',596,417)
+    g.fillText(Math.round(s.rpm)+' rpm',42,417)
+    g.fillText(Math.round(s.current)+' A',293,417)
+    g.strokeStyle='#90b3c9';g.lineWidth=4
+    g.beginPath();g.arc(504,406,16,0,tau);g.moveTo(510,406);g.arc(504,406,6,0,tau);g.stroke()
+    g.strokeStyle='#ec9a61';g.lineWidth=8
+    g.beginPath();g.arc(504,406,17,-.7,.7);g.stroke()
+    g.fillText(s.brakeC.toFixed(1)+' °C',539,417)
     centre.texture.needsUpdate=true
   }
-  return {root,update}
+  return {root,update,feet}
 }
 
 // The demonstration uses three identical 55 × 36 × 23 cm cases. Their
@@ -411,9 +439,16 @@ export function createCabin() {
   const shadows=cases.map(()=>seats.shadow(.765,.54,.82))
   root.add(dash.root,...cases,...shadows)
   let stamp=''
-  function update(car:CarState,slide:number,loaded:number,inside:boolean) {
-    const next=[car.speed>0,Math.round(car.speedKmh),Math.round(car.soc*100),Math.round(car.voltage),Math.round(car.power*10)].join()
-    if(inside && next!==stamp || stamp==='') { dash.update(car); stamp=next }
+  function update(car:CarState,slide:number,loaded:number,inside:boolean,pedal=0,exposed=false) {
+    dash.feet(pedal,inside||exposed)
+    // Outside, avoid uploading two dashboard textures every frame. A cut,
+    // a manual close-up, a stopped car or a seek must still show this run.
+    if(inside||exposed||!stamp) {
+      const next=inside?[car.speed>0,Math.round(car.speedKmh),displayPercent(car),Math.round(car.voltage),
+        Math.round(car.power*10),Math.round(car.rpm),Math.round(car.current),Math.round(car.brakeC*10)].join():
+        [Math.floor(car.elapsed*8),car.speed>0,Math.round(car.speedKmh),displayPercent(car),Math.sign(car.current)].join()
+      if(next!==stamp){ dash.update(car); stamp=next }
+    }
     seats.sliders.position.x=slide
     // Each case clears the sill before dropping the last few centimetres.
     for(let i=0;i<3;i++) {

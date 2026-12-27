@@ -68,15 +68,15 @@ export function Clutch({ stateRef, ownFlywheel }: { stateRef: RefObject<Transmis
 	const g = usePieces(),
 		last = useRef(NaN)
 	useFrame(() => {
-		const { inputAngle, clutchEngagement } = stateRef.current,
+		const { inputAngle, engineAngle = inputAngle, clutchEngagement } = stateRef.current,
 			p = clutchPose(clutchEngagement)
-		if (flywheel.current) flywheel.current.rotation.x = inputAngle
+		if (flywheel.current) flywheel.current.rotation.x = engineAngle
 		if (disc.current) {
 			disc.current.rotation.x = inputAngle
 			disc.current.position.x = p.disc
 		}
 		if (plate.current) {
-			plate.current.rotation.x = inputAngle
+			plate.current.rotation.x = engineAngle
 			plate.current.position.x = p.plate
 		}
 		if (bearing.current) bearing.current.position.x = p.bearing

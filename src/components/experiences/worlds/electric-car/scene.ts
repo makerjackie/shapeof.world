@@ -1,7 +1,9 @@
 import * as T from 'three'
 import { motion, projectedPull, pullPart, releaseCase, releasePlug, spinGear, type Linkage } from './drag'
 import { Fine } from '~/lib/fine-screen'
+import { cancelWorldFrame, requestWorldFrame, subscribeWorldPlayback } from '~/lib/world-playback'
 import { chargePercent } from './model'
+import { recoveryLevel } from './edrive-kinematics'
 import { createCabin } from './cabin'
 import { Director,wrap } from './camera'
 import { clamp,fade,lerp,v,type Point } from './fabrication'
@@ -34,7 +36,7 @@ function parts(s:Visit) {
     hatch:id==='cargo'?1:0,
     spread:id==='layers'?open:id==='brake'&&s.skin!==0?1:0,
     station:id==='plug'?1:0,
-    outside:['car','front','rear','whole'].includes(id)?1:moving? .48:0,
+    outside:s.downhill||['car','front','rear','whole'].includes(id)?1:moving? .48:0,
     inside:within(id)?1:0,
     heat:id==='heat'?1:0,
     temperatureMap:id==='heat'?open:0,
@@ -69,6 +71,7 @@ export class Showroom {
   private raf=0
   private observer:ResizeObserver
   private closeHands:()=>void
+  private closePlayback:()=>void
   private last=0
   private untilRead=0
   private plugReading=-1
@@ -76,6 +79,7 @@ export class Showroom {
   private waitingRead=false
   private time=0
   private gone=false
+  private failed=false
   private small:boolean
   private w=0
   private h=0
@@ -92,7 +96,15 @@ export class Showroom {
   private warm=0
   private previousCases=0
   calm=false
-  revision=0
+  private epoch=0
+  get revision() {return this.epoch}
+  set revision(next:number) {
+    if(next===this.epoch)return
+    this.epoch=next
+    this.last=this.untilRead=0
+    this.waitingRead=false
+    this.sound.silence()
+  }
   onReading:(sameFrame?:boolean)=>void=()=>{}
   onInspect:(part:Part|null)=>void=()=>{}
   onFailure:(e:unknown)=>void=()=>{}
@@ -125,8 +137,13 @@ export class Showroom {
     this.observer=new ResizeObserver(this.size)
     this.observer.observe(host)
     document.addEventListener('visibilitychange',this.visibility)
+    canvas.addEventListener('webglcontextlost',this.lost)
+    // World playback parks the pending frame for menus and sharing. Only
+    // reset the clock here. Re-arming on resume would duplicate the frame.
+    const resetClock=()=>{this.last=0}
+    this.closePlayback=subscribeWorldPlayback({onPause:resetClock,onResume:resetClock})
     this.size()
-    this.raf=requestAnimationFrame(this.tick)
+    this.visibility()
   }
 
   private size=()=>{
@@ -141,42 +158,56 @@ export class Showroom {
   }
   private visibility=()=>{
     this.last=0
-    cancelAnimationFrame(this.raf)
-    if(!document.hidden&&!this.gone) this.raf=requestAnimationFrame(this.tick)
+    cancelWorldFrame(this.raf)
+    if(!document.hidden&&!this.gone&&!this.failed)this.raf=requestWorldFrame(this.tick)
+  }
+  private lost=()=>{
+    this.failed=true
+    cancelWorldFrame(this.raf)
+    this.sound.silence()
+  }
+  private fail=(error:unknown)=>{
+    if(this.gone||this.failed)return
+    this.lost()
+    this.onFailure(error)
   }
 
   /** Construction of the 108 cells, coils and gear teeth waits until the outer
    * panels are opened. The charging equipment is built only on its own stop. */
   private reveal(s:Visit) {
+    if(s.downhill&&s.skin===0&&!s.detail)return
     if(!this.platform&&!this.pending && !['car','whole','cargo','front','rear'].includes(s.id)) {
       this.pending=true
       Promise.all([import('./platform'),import('./edrive')]).then(([body,motor])=>{
-        if(this.gone)return
+        if(this.gone||this.failed)return
         this.platform=body.createPlatform()
         this.drive=motor.createDrive()
         this.rig.add(this.platform.root,this.drive.root)
         this.dirty=true
-      }).catch(err=>this.onFailure(err))
+      }).catch(this.fail)
     }
     if(!this.charger&&!this.auxiliary&&s.id==='plug') {
       this.auxiliary=true
       import('./charger').then(module=>{
-        if(this.gone)return
+        if(this.gone||this.failed)return
         this.charger=module.createCharger()
         this.rig.add(this.charger.root)
         this.dirty=true
-      }).catch(err=>this.onFailure(err))
+      }).catch(this.fail)
     }
   }
 
   private flex(s:Visit,dt:number) {
     const goal=parts(s),p=this.pose
+    // Keep the intact exterior until the first lazy cutaway is actually
+    // available. Otherwise a cold import briefly leaves an empty shell.
+    if(s.downhill&&!this.platform)goal.slice=goal.spread=goal.disc=p.slice=p.spread=p.disc=0
     let speed=0
     for(const k of Object.keys(goal) as (keyof Pose)[]) {
       const a=p[k],b=goal[k]
       if(a===b)continue
       const rate=this.userDrag?23:(speeds[k]??5.15)
-      const u=this.calm||Math.abs(a-b)<.001?b:T.MathUtils.damp(a,b,rate,dt)
+      const u=this.calm||s.downhill&&k==='incline'||Math.abs(a-b)<.001?b:T.MathUtils.damp(a,b,rate,dt)
       if(k!=='outside'&&k!=='energy'&&k!=='incline') speed=Math.max(speed,Math.abs(u-a)/(dt||1))
       p[k]=u
       this.dirty=true
@@ -185,11 +216,14 @@ export class Showroom {
   }
   private place(s:Visit,dt:number) {
     const p=this.pose,c=s.car
+    const side=s.downhill?-1:1
+    const recovery=s.downhill?recoveryLevel(c.regenKW):undefined
     const lift=p.layers,hidden=p.off>.966||p.slice>.96
     const shell=this.shell.root,room=this.cabin.root,rims=this.wheels.root
     shell.visible=room.visible=!hidden
     // The first cut runs down the centre tunnel and preserves a whole
     // outboard seat. A second cut removes the remaining half of the body.
+    this.vehiclePlane.normal.z=-side
     this.vehiclePlane.constant=clipOffset(p.slice)
     shell.position.y=LAYER_LIFT.body*lift+4.73*p.off
     room.position.y=LAYER_LIFT.cabin*lift+3.68*p.off
@@ -197,12 +231,19 @@ export class Showroom {
     this.shell.glass.traverse(o=>{ if(o instanceof T.Mesh) o.material.opacity=lerp(this.opacity,.139,p.inside) })
     const beams=shell.getObjectByName('projectors')
     if(beams) beams.visible=p.slice<.03&&lift<.05
-    if(!hidden) this.cabin.update(c,s.slide,s.loading,p.inside>.05)
+    if(!hidden) {
+      const exposed=p.slice>.02||lift>.03
+      const close=p.inside>.05||s.view.manual&&s.view.zoom<.7||exposed&&s.paused
+      this.cabin.update(c,s.slide,s.loading,close,s.downhill?-c.brake:s.pedal,exposed)
+    }
     const down=fade(p.extract,.04,1)
     this.rig.rotation.z=-Math.atan(p.incline)
     rims.visible=down<.987&&p.inside<.975
     rims.position.y=-down*1.24
-    if(rims.visible) this.wheels.update(s.angle,c.friction,p.spread,p.disc,c.brakeC)
+    if(rims.visible) {
+      const thermal=s.downhill?Math.max(p.disc,fade(p.slice,.03,SECTION)):p.disc
+      this.wheels.update(s.angle,c.friction,p.spread,p.disc,c.brakeC,side,thermal)
+    }
     if(this.charger) {
       this.charger.root.visible=p.station>.005
       this.charger.root.position.x=(1-p.station)*2.22
@@ -213,27 +254,30 @@ export class Showroom {
       const base=this.platform
       base.root.position.y=-down*1.24
       base.root.visible=instruments&&down<.987
+      base.section.root.scale.z=side
       base.section.root.visible=Math.abs(p.slice-SECTION)<.003&&p.off<.005&&p.layers<.005&&p.hatch<.005
       base.section.bag.visible=s.loading>=2
-      if(base.root.visible) base.update(c,s.paused?0:dt,this.time,p.pack,p.energy,p.heat,p.pack>.02,p.module,p.temperatureMap)
+      if(base.root.visible) base.update(c,s.paused?0:dt,s.downhill?c.elapsed:this.time,p.pack,p.energy,p.heat,p.pack>.02,p.module,p.temperatureMap,recovery)
     }
     if(this.drive) {
       this.drive.root.visible=instruments
       if(instruments) this.drive.update({
         wheelAngle:s.angle,motorAngle:s.angle*9,torque:c.torque,power:c.dcKW,heat:clamp((c.motorC-35)/65),
         split:p.split,open:p.inverter,cut:p.cut,field:p.field,
-        motorC:c.motorC,temperatureMap:p.temperatureMap,measureGap:s.id==='motor'&&s.detail,
+        motorC:c.motorC,temperatureMap:p.temperatureMap,recovery,measureGap:s.id==='motor'&&s.detail,
       })
     }
-    this.director.update(s,dt,this.w,this.h,lift,this.calm,this.clean,this.revision,p.split)
+    const lens=s.downhill&&s.skin!==0&&!this.platform?{...s,skin:0,detail:false}:s
+    this.director.update(lens,dt,this.w,this.h,lift,this.calm,this.clean,this.revision,p.split)
   }
 
   private tick=(stamp:number)=>{
-    if(this.gone||document.hidden)return
+    if(this.gone||this.failed||document.hidden)return
     try {
-      const dt=this.last?clamp((stamp-this.last)/1000,.001,.09):1/60
+      const interval=this.last?clamp((stamp-this.last)/1000,.001,.25):0
+      const dt=Math.min(.09,interval||1/60)
       this.last=stamp;this.refresh=dt
-      const s=this.visit(),key=s.id+this.revision
+      const s=this.visit(),key=s.id+this.revision+(s.downhill?'-pass':'')
       if(key!==this.sceneKey) {
         this.sceneKey=key
         this.previousCases=Math.floor(s.loading)
@@ -242,12 +286,15 @@ export class Showroom {
         this.cost=this.frames=0
         this.warm=.64;this.dirty=true
       }
+      if(s.downhill&&s.skin!==0&&!this.platform&&!this.pending)this.reveal(s)
       const clean=this.page?.getAttribute('data-overlays-hidden')==='true' && this.page?.getAttribute('data-guide-autoplay')!=='true'
       if(clean!==this.clean) {this.clean=clean;this.dirty=true}
       const servo=this.flex(s,dt)
+      let completed=false
       if(!s.paused) {
         const turns=Math.floor(s.angle*9/ONE_TURN)
-        advance(s,dt,this.heldLoad)
+        advance(s,s.downhill?interval:dt,this.heldLoad)
+        completed=!!s.downhill&&s.paused
         if(s.id==='gears'&&s.detail&&Math.floor(s.angle*9/ONE_TURN)>turns)this.sound.hit('tick')
         this.time+=dt
         this.dirty=this.waitingRead=true
@@ -269,28 +316,32 @@ export class Showroom {
           }
         }
       }
-      this.sound.update(s.car,{inside:this.pose.inside,focus:this.pose.extract,servo,paused:s.paused})
+      this.sound.update(s.car,{inside:this.pose.inside,focus:this.pose.extract,servo,paused:s.paused,
+        downhill:s.downhill,disc:this.pose.disc})
       const display=s.id==='plug'?chargePercent(s.car.soc)*1000+Math.round(s.car.chargeKW):-1
       const meterChanged=display!==this.plugReading
-      if(((this.untilRead-=dt)<=0||meterChanged)&&this.waitingRead) {
+      if(((this.untilRead-=dt)<=0||meterChanged||completed)&&this.waitingRead) {
         this.plugReading=display
-        this.onReading(meterChanged&&display>=0)
-        this.untilRead=.105;this.waitingRead=false
+        this.onReading(completed||meterChanged&&display>=0)
+        this.untilRead=s.downhill?.045:.105;this.waitingRead=false
       }
-      this.raf=requestAnimationFrame(this.tick)
-    } catch(e) { this.onFailure(e) }
+      if(!this.gone&&!this.failed)this.raf=requestWorldFrame(this.tick)
+    } catch(e) { this.fail(e) }
   }
 
   private draw(force=false) {
     const p=this.pose,s=this.visit()
     this.studio.render(this.director.eye,this.rig.rotation.z,force?0:this.refresh,p.outside,s.travel,p.spread,
-      (1-p.off)*(1-p.layers),s.car.brake,p.station,p.extract<.43&&p.inside<.67&&s.id!=='pack',force)
+      (1-p.off)*(1-p.layers)*(1-p.slice),s.car.brake,p.station,p.extract<.43&&p.inside<.67&&s.id!=='pack',force,s.downhill)
     this.fine.show(this.renderer)
   }
 
   invalidate(){this.dirty=true}
   snapshot() {
-    if(this.gone)return null
+    if(this.gone||this.failed)return null
+    // Sharing can park the frame immediately after an input event. Apply
+    // pending wheel angles, colours and current direction without stepping.
+    if(this.dirty)this.place(this.visit(),0)
     this.draw(true)
     return this.canvas.toDataURL('image/jpeg',.94)
   }
@@ -304,6 +355,12 @@ export class Showroom {
       motor:s.detail&&s.id==='motor'?[1.725,.399,.095]:[1.725,.36,.135+p.split*.27],gear:[1.55,.385,-.288],cooling:[-1.91,.562,.2],
       wheel:[-1.45,.36,.891+p.spread*.45*(1-p.disc)],charge:[1.82,.85,1.034],front:[-.78,.945,0],
       rear:[.59,.879,.007],cargo:[1.926,.699,.137],
+    }
+    if(s.downhill) {
+      anchors.shell[2]*=-1
+      anchors.cabin[2]*=-1
+      anchors.pack[2]=-.21
+      anchors.wheel[2]=-(.891+p.spread*.45*(1-p.disc))
     }
     const taken:{x:number;y:number}[]=[]
     for(const node of Array.from(this.pins.children) as HTMLElement[]) {
@@ -482,8 +539,11 @@ export class Showroom {
   dispose() {
     this.gone=true
     document.removeEventListener('visibilitychange',this.visibility)
+    this.canvas.removeEventListener('webglcontextlost',this.lost)
     this.observer.disconnect()
-    cancelAnimationFrame(this.raf)
+    this.closePlayback()
+    this.sound.silence()
+    cancelWorldFrame(this.raf)
     this.closeHands()
     const seen=new Set<T.Material>()
     this.scene.traverse(o=>{

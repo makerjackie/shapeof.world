@@ -199,6 +199,7 @@ export function CadEngine({
 	angleRef,
 	unwrappedAngleRef,
 	pausedRef,
+	fuelCut = false,
 	cutaway = 'single',
 	rpm,
 	mode,
@@ -210,6 +211,7 @@ export function CadEngine({
 	angleRef: RefObject<number>
 	unwrappedAngleRef?: RefObject<number>
 	pausedRef?: RefObject<boolean>
+	fuelCut?: boolean
 	cutaway?: 'single' | 'bank'
 	rpm: number
 	mode: Mode
@@ -349,7 +351,7 @@ export function CadEngine({
 						rotation-y={oneBore ? Math.PI / 2 : 0}
 					>
 						<CombustionCasting single={oneBore} />
-						{cylinders
+						{!fuelCut && cylinders
 							.filter((c) => !oneBore || c === 1)
 							.map((c) => (
 								<group key={c} position-x={oneBore ? 0 : cylinderX(c) - ENGINE_CENTER_X}>

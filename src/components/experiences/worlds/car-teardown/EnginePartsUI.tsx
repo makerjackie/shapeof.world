@@ -4,6 +4,7 @@ import { Card } from '~/components/experiences/world-kit'
 import { useExperienceI18n } from '~/i18n/experience'
 import { benchParts, hasOverview, ASSEMBLIES, type Assembly } from './subassemblies'
 import { partNote, SOURCE_TEXT } from './part-notes'
+import { bodySubject } from './cabin-view'
 import type { AnchorMap, ProjectedAnchor } from './Scene'
 import { usePartText } from './localized-parts'
 import { systemNames, systems } from './journey'
@@ -188,7 +189,9 @@ export function PartInspector({
 					onClose={close}
 					closeLabel={tx('关闭零件卡')}
 				>
-					{s.parts < 0.5 && (
+					{bodySubject(part.id)?.cut ? (
+						<small>{t('已移开遮挡的外板与内饰，关闭卡片即可复原。', 'Panels and trim are cut away. Close the card to restore them.')}</small>
+					) : s.parts < 0.5 && (
 						<button type="button" className="ct-reveal" onClick={drive.separate}>
 							{t('拆开查看', 'Reveal part')}
 						</button>

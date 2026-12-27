@@ -2,21 +2,24 @@
 import * as T from 'three'
 import { film } from '~/components/experiences/world-kit/film'
 import { Fine } from '~/lib/fine-screen'
+import { CAR as DESCENT_CAR } from '~/lib/drive-compare/vehicle'
 import { Car, cellAt, GRID, wheel } from './car'
 import { shared } from './light'
 import { still, type Live, type ModeId } from './lab'
+import type { Spot } from './labels'
 import { HEAT_MARKS, Thermal } from './thermal'
 import { WARM, COLD, parked, NIGHT, heating } from './model'
 import { Miles } from './miles'
 import { GAP_MARKS, Micro } from './micro'
 import { charging, CRUISE_KW, FULL_KW, powerAt, push, THIEVES, trip, type Push } from './model'
 import { Night } from './night'
+import { incomingAmps, type Recovery } from './recovery'
 import { FACE, Layers, Roll, STACK } from './roll'
 import { Stage } from './stage'
 import { rig, type Rig } from './view'
 
 /** A separate set of labels is projected by each camera. */
-export type MarkSet = 'road' | 'layers' | 'gap' | 'fill' | 'thermal' | 'temperatures' | 'cut' | ''
+export type MarkSet = 'road' | 'layers' | 'gap' | 'fill' | 'regen' | 'thermal' | 'temperatures' | 'cut' | ''
 export { still }
 export type { Live, ModeId }
 const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v)), mix = (a: number, b: number, t: number) => a + (b - a) * t, ease = (a: number, b: number, v: number) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t) }
@@ -83,7 +86,7 @@ export class Theatre {
   packTemp = COLD
   onTick: (delta: number) => void = () => {}
   /** Where the names go, in pixels, and whether each is to be seen. */
-  onPlace: (set: MarkSet, spots: Array<[x: number, y: number, seen: boolean]>) => void = () => {}
+  onPlace: (set: MarkSet, spots: Spot[]) => void = () => {}
   opening = false
   /** A card is open on the right; the road makes room for it. */
   carded = false
@@ -103,11 +106,15 @@ export class Theatre {
   private aim: Rig | null = null
   private spin = still()
   private was: ModeId | '' = ''
+  private specimen = ''
+  private selected?: Recovery['selected']
+  private wheelEpoch = 0
   /** How far the change from the last view to this one has come. */
   private turn = 1
   private scan = 0
   readonly camera = new T.PerspectiveCamera(30, 1, 0.05, 900)
   private watch: ResizeObserver
+  private overlays?: MutationObserver
   private stopHands: () => void
 
   constructor(private canvas: HTMLCanvasElement, private host: HTMLElement, readonly live: Live) {
@@ -119,18 +126,43 @@ export class Theatre {
     this.scan = Number(live.mode === 'night' && live.scan)
     this.spin = { ...live.hand }
     this.depth = live.deep
-    this.watch = new ResizeObserver(() => this.fit())
+    this.watch = new ResizeObserver(() => { this.fit(); this.invalidate() })
     this.watch.observe(host)
+    const page = host.closest('.experience-page')
+    if (page) {
+      const resizePicture = () => {
+        // The guide keeps its title even with the other controls hidden.
+        this.bare = page.getAttribute('data-overlays-hidden') === 'true' && page.getAttribute('data-guide-autoplay') !== 'true'
+        this.invalidate()
+      }
+      this.overlays = new MutationObserver(resizePicture)
+      this.overlays.observe(page, { attributes:true, attributeFilter:['data-overlays-hidden','data-guide-autoplay'] })
+      resizePicture()
+    }
     this.stopHands = this.hands()
     this.fit()
     this.warmTimer = window.setTimeout(() => void this.warm(), 1400)
-    this.last = performance.now()
-    const loop = (now: number) => {
-      this.raf = requestAnimationFrame(loop)
-      if (document.hidden) { this.last = now; return }
-      this.step(now)
-    }
-    this.raf = requestAnimationFrame(loop)
+    document.addEventListener('visibilitychange', this.visibility)
+    this.invalidate()
+  }
+  /** A still view needs one frame for a new input, a resize, or a changed
+   * label. A user-started timeline can still play in reduced motion. */
+  invalidate() {
+    if (!this.raf && !this.closed && !document.hidden) this.raf = requestAnimationFrame(this.frame)
+  }
+  private visibility = () => {
+    this.last = 0
+    if (document.hidden) {
+      cancelAnimationFrame(this.raf)
+      this.raf = 0
+    } else this.invalidate()
+  }
+  private frame = (now:number) => {
+    this.raf = 0
+    if (this.closed || document.hidden) return
+    this.step(now)
+    if (!this.live.still || this.live.playing || '__film' in globalThis) this.invalidate()
+    else this.last = 0
   }
   /** Warm one related shader set at a time once the current picture is visible. */
   private async warm() {
@@ -150,11 +182,15 @@ export class Theatre {
     const budget = (this.light ? 1.5e6 : 3.1e6) * this.quality; this.stage.resize(box.width, box.height, this.fine.ratio(box.width, box.height, Math.min(clamp(window.devicePixelRatio || 1, 1, 2), Math.sqrt(budget / (box.width * box.height)))))
   }
   private step(now: number) {
-    const delta = Math.min(0.1, (now - this.last) / 1000); this.last = now; if (delta <= 0) return
-    if (this.fine.tick(delta)) { this.counted = 0; this.slow = 0; this.fit() }
-    // A machine that cannot keep up gets a softer picture instead of a jerky one.
-    this.slow = mix(this.slow || delta, delta, 0.05); if (this.counted++ % 20 === 0) this.bare = this.host.closest('.experience-page')?.getAttribute('data-overlays-hidden') === 'true'
-    if (this.counted > 90 && this.slow > 0.0235 && this.quality > 0.3) { this.quality *= 0.72; this.counted = 0; this.slow = 0; this.fit() }
+    const delta = this.last ? Math.min(.1,(now-this.last)/1000) : 1/60
+    if (delta <= 0) return
+    // Idle time between two deliberate inputs says nothing about frame rate.
+    if (this.last) {
+      if (this.fine.tick(delta)) { this.counted = 0; this.slow = 0; this.fit() }
+      this.slow = mix(this.slow || delta, delta, 0.05)
+      if (++this.counted > 90 && this.slow > 0.0235 && this.quality > 0.3) { this.quality *= 0.72; this.counted = 0; this.slow = 0; this.fit() }
+    }
+    this.last = now
     this.onTick(delta)
     this.paint(delta)
     this.fine.show(this.stage.gl)
@@ -200,6 +236,8 @@ export class Theatre {
       this.spin = { ...l.hand }
     }
     this.was = l.mode
+    if (l.mode !== 'charge') this.specimen = ''
+    if (!l.recovery) this.selected = undefined
     this.turn = quick ? 1 : Math.min(1,this.turn+delta/.53)
     // Only one stored frame is needed. A cell crossfade takes priority over a chapter transition.
     if (inside && ((this.depth > .73 && this.depth < .79) || (this.depth > .88 && this.depth < .94))) this.turn = 1
@@ -250,14 +288,28 @@ export class Theatre {
       this.onPlace('layers',([['copper',40],['graphite',26],['separator',48],['cathode',0],['aluminium',16]] as const)
         .map(([k,top]) => this.at((STACK[k][0]+STACK[k][1])/2,top+6,0)))
     } else if (l.mode === 'inside' && this.depth > .95) this.onPlace('gap', GAP_MARKS.map(([x,y,z])=>this.at(x,y,z)))
-    else if (l.mode === 'charge') this.onPlace('fill',GAP_MARKS.map(([x,y,z],k)=>
+    else if (l.recovery) {
+      const hub = this.at(0,43,-1), rim = this.at(0,53,-1)
+      this.onPlace('regen', [
+        ...GAP_MARKS.slice(0,3).map(([x,y,z])=>this.at(x,y+2,z)),
+        [...hub, Math.hypot(rim[0]-hub[0],rim[1]-hub[1])],
+      ])
+    } else if (l.mode === 'charge') this.onPlace('fill',GAP_MARKS.map(([x,y,z],k)=>
       this.at(k===4 ? -12 : x,k===4 ? 16 : y+(k===1 ? 5 : 2),z,k!==3 && (k!==4 || this.micro.metal>.14))))
     else this.onPlace('',[])
   }
   /** The picture without the page, for a shared card. */
   snapshot() {
-    const { aim, bare, stage } = this, fade = stage.fade; this.bare = true; this.aim = null; stage.fade = 1; this.paint(1e-4); const picture = this.canvas.toDataURL('image/jpeg', 0.92)
-    this.aim = aim; this.bare = bare; stage.fade = fade; this.paint(1e-4); return picture
+    const { aim, bare, stage } = this, fade = stage.fade
+    try {
+      this.bare = true; this.aim = null; stage.fade = 1
+      this.paint(0)
+      return this.canvas.toDataURL('image/jpeg', 0.92)
+    } finally {
+      this.aim = aim; this.bare = bare; stage.fade = fade
+      this.paint(0)
+      this.fine.show(stage.gl)
+    }
   }
   /** Points the camera at a place, with that place shifted on the screen to where there is room. */
   look(a: Rig, yaw: number, pitch: number, zoom: number) {
@@ -327,13 +379,39 @@ export class Theatre {
     m.tick(l.still ? 0 : Math.min(delta,.05),0)
   }
   private gap(into: T.WebGLRenderTarget, way: 1 | -1, near: number) {
-    const gl = this.stage.gl, s = this.spin, v = rig(way > 0 ? 'inside' : 'charge', this.narrow, this.wide / this.tall, this.opening, this.bare, this.tall < 480), m = this.micro; m.wheel.visible = way > 0; m.supply.visible = way < 0; const away = v.away * (1 + 1.4 * (1 - near) ** 2)
+    const gl = this.stage.gl, s = this.spin, v = rig(way > 0 ? 'inside' : 'charge', this.narrow, this.wide / this.tall, this.opening, this.bare, this.tall < 480), m = this.micro
+    m.wheel.visible = way > 0 || !!this.live.recovery
+    m.supply.visible = !m.wheel.visible
+    const away = v.away * (1 + 1.4 * (1 - near) ** 2)
     this.look({ ...v, away }, Math.PI / 2 + v.yaw + clamp(s.yaw, -0.8, 0.8) + (this.live.still ? 0 : 0.03 * Math.sin(this.seconds * 0.17)), clamp(v.pitch + s.pitch * 0.7, -0.5, 1.2), s.zoom); m.u.uMilk.value = away / s.zoom - 18; m.u.uSize.value.set(into.width, into.height); m.u.uShift.value.set(v.x, v.y)
     gl.setRenderTarget(into); gl.clear(); gl.render(m.scene, this.camera)
   }
   private filling(delta:number) {
     const l = this.live, m = this.micro
-    if (m.way > 0) m.restart(-1)
+    const sample = l.recovery ? 'regen' : l.warmed ? 'warm' : l.limit ? 'protect' : 'metal'
+    const changed = this.specimen !== sample || m.way > 0
+    this.specimen = sample
+    if (l.recovery) {
+      const { peak } = l.recovery.selected
+      if (changed) this.wheelEpoch = this.seconds
+      if (this.selected !== l.recovery.selected) {
+        this.selected = l.recovery.selected
+        m.captureRecovery(peak.soc,incomingAmps(peak))
+      }
+      this.packTemp = m.celsius = peak.packC
+      shared.uCold.value = clamp((WARM-this.packTemp)/(WARM-COLD))
+      m.stuck = m.metal = 0
+      m.brakeShare.value = peak.brakeKW > 0 ? clamp(peak.frictionKW/peak.brakeKW) : 0
+      const dt = l.still ? 0 : delta
+      const omega = peak.speedKmh/3.6/DESCENT_CAR.radius
+      // Show this instant's speed at 1/20. A temperature change cannot
+      // introduce a jump in wheel phase.
+      m.wheel.rotation.z = -peak.car.wheelAngle - omega*(this.seconds-this.wheelEpoch)/20
+      m.tick(Math.min(dt,.05),0)
+      this.gap(this.stage.light,-1,1)
+      return
+    }
+    if (changed) m.restart(-1)
     const target = l.warmed ? 35 : -10
     const gap = target - l.chargingTemp
     if (!l.chargeHeld) l.chargingTemp += l.still ? gap : clamp(gap,-delta*31,delta*14)
@@ -342,7 +420,7 @@ export class Theatre {
     shared.uCold.value = clamp((WARM-this.packTemp)/(WARM-COLD))
     m.celsius = this.packTemp
     m.stuck = c.stuck
-    m.amps = mix(m.amps,c.rate*5,l.still ? 1 : 1-Math.exp(-delta*9))
+    m.amps = mix(m.amps,c.rate*5,l.still || changed ? 1 : 1-Math.exp(-delta*9))
     const deposit = clamp(c.stuck * 1.1 * Math.min(1,.25 + c.rate/1.6))
     // Each comparison is a separate virtual specimen. Warming is not a cure for plated lithium.
     const retained = l.chargeHeld ? l.metal : Math.max(l.metal,deposit)
@@ -389,21 +467,26 @@ export class Theatre {
       const was = held.get(e.pointerId); if (!was) return; const dx = e.clientX - was.x, dy = e.clientY - was.y
       if (held.size === 1) { l.hand.yaw = clamp(l.hand.yaw + (dx / this.tall) * 2.2, -3.2, 3.2); l.hand.pitch = clamp(l.hand.pitch + (dy / this.tall) * 1.6, -0.6, 1) }
       held.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (held.size === 2) { const [p, q] = [...held.values()], d = Math.hypot(p.x - q.x, p.y - q.y); if (gap) l.hand.zoom = clamp((l.hand.zoom * d) / gap, 0.6, 3.5); gap = d }
+      this.invalidate()
     }
-    const up = (e: PointerEvent) => { held.delete(e.pointerId); gap = 0; this.onHand() }
+    const up = (e: PointerEvent) => { if (held.delete(e.pointerId)) { gap = 0; this.onHand() } }
     const wheel = (e: WheelEvent) => {
       e.preventDefault()
       l.hand.zoom = clamp(l.hand.zoom * Math.exp(-e.deltaY*.0014),.6,3.5)
+      this.invalidate()
       this.onHand()
     }
     c.addEventListener('pointerdown', down); c.addEventListener('pointermove', move); c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up); c.addEventListener('wheel', wheel, { passive: false })
-    return () => { c.removeEventListener('pointerdown', down); c.removeEventListener('pointermove', move); c.removeEventListener('pointerup', up); c.removeEventListener('pointercancel', up); c.removeEventListener('wheel', wheel) }
+    c.addEventListener('lostpointercapture',up)
+    return () => { c.removeEventListener('pointerdown', down); c.removeEventListener('pointermove', move); c.removeEventListener('pointerup', up); c.removeEventListener('pointercancel', up); c.removeEventListener('lostpointercapture',up); c.removeEventListener('wheel', wheel) }
   }
   dispose() {
     this.closed = true
     cancelAnimationFrame(this.raf)
+    document.removeEventListener('visibilitychange', this.visibility)
     clearTimeout(this.warmTimer)
     this.watch.disconnect()
+    this.overlays?.disconnect()
     this.stopHands()
     this._thermal?.group.removeFromParent()
     this._car?.group.removeFromParent()

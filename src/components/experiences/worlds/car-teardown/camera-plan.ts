@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { POSTER_FRAME, posterFraming } from './poster-framing'
 import type { Place } from './journey'
+import type { DescentView } from './descent'
 import type { SystemId } from './parts'
 import { VEHICLE_SPEC as S, TRANSMISSION_GEOMETRY as G, type Gear } from './vehicle-spec'
 
@@ -8,6 +9,7 @@ type V = [number, number, number]
 export type Lens = { target: T.Vector3; offset: T.Vector3; cx: number; cy: number; crop?: number }
 export interface CameraRequest {
 	place: Place
+	descentView?: DescentView
 	width: number
 	height: number
 	selected: SystemId | null
@@ -68,6 +70,12 @@ export function planCamera(req: CameraRequest): Lens {
 				return set([G.sleeves[sleeve].x, 0.295, -0.002], [0.49, 0.41, 1], 0.23, 0.152, 0.244)
 			}
 			return set([0.897, 0.28, 0], [-0.22, 0.57, 1], 0.927, 0.37, 0.93)
+		case 'descent':
+			if (req.descentView === 'engine') return set([1.55, 0.45, 0], [0.29, 0.14, 1], 0.74, 0.54, 1.06)
+			if (req.descentView === 'axle') return set([rear, Y, 0], [1.13, 0.61, -1], 0.286, 0.217, 0.39)
+			if (req.descentView === 'disc')
+				return set([front - 0.054, Y, S.wheels.frontTrack / 2], [-1.03, 0.68, 1.18], 0.51, 0.425, 0.83)
+			return set([-0.025, 0.39, 0], tall ? [1.15, 1.37, 0.68] : [0.38, 0.8, 1.19], tall ? 3.58 : 4.19, tall ? 3.88 : 2.06, 4.33)
 		case 'shaft':
 			return set([-0.04, 0.38, 0], tall ? [1.2, 1.25, 0.51] : [0.68, 0.79, 1.12], tall ? 3.07 : 4.28, tall ? 4.05 : 2.33, 4.4)
 		case 'diff':

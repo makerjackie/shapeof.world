@@ -1,4 +1,5 @@
 import { partHit, type PartHit } from './part-hit'
+import { bodySubject } from './cabin-view'
 import { useEffect, useMemo, useRef, type RefObject } from 'react'
 import { useThree, type ThreeEvent } from '@react-three/fiber'
 import * as T from 'three'
@@ -50,7 +51,7 @@ export function highlightMaterial(original: T.Material) {
 /** A unit is the tagged node (a CAD part, a CarConcept node, a procedural group). Paired and repeated
  * parts (two doors, sixteen valves) are separate units; the label goes to the nearest large one, not to
  * the empty space between them. */
-type Unit = { meshes: T.Mesh[]; corners: T.Vector3[][] }
+type Unit = { name?: string; meshes: T.Mesh[]; corners: T.Vector3[][] }
 type Entry = { meshes: T.Mesh[]; units: Unit[] }
 function taggedNode(object: T.Object3D, root: T.Object3D) {
 	for (let o: T.Object3D | null = object; o; o = o.parent) {
@@ -75,7 +76,7 @@ export function indexParts(root: T.Object3D | null) {
 		const node = taggedNode(o, root)
 		let unit = units.get(node)
 		if (!unit) {
-			unit = { meshes: [], corners: [] }
+			unit = { name: node.name, meshes: [], corners: [] }
 			units.set(node, unit)
 			entry.units.push(unit)
 		}
@@ -178,8 +179,14 @@ export function useMeshPartInspection(root: T.Object3D | null, inspection: PartI
 				anchor.visible = false
 				continue
 			}
+			const representative = bodySubject(id)?.node
 			let best = Infinity
-			entry.units.forEach((_, i) => {
+			entry.units.forEach((unit, i) => {
+				if (representative && unit.name === representative && sizes.current[i] > 0) {
+					sum.copy(centers.current[i])
+					best = -1
+					return
+				}
 				if (sizes.current[i] < largest * 0.5) return
 				const distance = centers.current[i].distanceTo(camera.position)
 				if (distance < best) {

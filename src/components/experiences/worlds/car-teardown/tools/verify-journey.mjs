@@ -1,14 +1,11 @@
 // Run against a local build or dev server. Uses a fresh context per viewport.
 // CAR_BASE_URL=http://127.0.0.1:3221 node .../tools/verify-journey.mjs 1440x900-zh 390x844-en
-import { chromium } from 'playwright'
+import { evidence as output, launchBrowser, localPage, origin } from './car-browser.mjs'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import assert from 'node:assert/strict'
 
-const origin = new URL(process.env.CAR_BASE_URL || 'http://127.0.0.1:3221').origin
-const output = process.env.CAR_EVIDENCE_DIR || '.local/car-evidence'
-const chromiumPath = process.env.CAR_CHROMIUM
-const browser = await chromium.launch(chromiumPath ? { executablePath: chromiumPath } : { channel: 'chrome' })
+const browser = await launchBrowser()
 const devices = process.argv.slice(2)
 if (!devices.length) devices.push('1440x900-zh', '390x844-en', '844x390-zh', '1366x820-en')
 const steps = [
@@ -27,6 +24,8 @@ const steps = [
 	'turn',
 	'brake',
 	'brake-show',
+	'descent',
+	'descent-show',
 	'spring',
 	'layers',
 	'workshop',
@@ -81,6 +80,7 @@ function layoutIssues() {
 		'.wk-card-head button',
 		'.wk-card-foot button',
 		'.ct-segments button',
+		'.ct-destinations :is(button,a)',
 	]
 	for (const el of document.querySelectorAll(controls.join(','))) {
 		const r = el.getBoundingClientRect()
@@ -117,7 +117,7 @@ async function visit(device) {
 	const touch = Math.min(width, height) < 740
 	const dir = join(output, device)
 	mkdirSync(dir, { recursive: true })
-	const page = await browser.newPage({
+	const page = await localPage(browser, {
 		viewport: { width, height },
 		isMobile: touch,
 		hasTouch: touch,
@@ -133,11 +133,6 @@ async function visit(device) {
 			report.errors.push(response.status() + ' ' + response.url())
 		}
 	})
-	await page.route('**/*', (route) => {
-		const target = route.request().url()
-		if (target.startsWith(origin + '/') || /^(blob|data):/.test(target)) return route.continue()
-		return route.abort()
-	})
 	const tap = (el) => (touch ? el.tap() : el.click())
 	const shot = async (name) => {
 		const issues = await page.evaluate(layoutIssues)
@@ -152,7 +147,7 @@ async function visit(device) {
 	const stage = page.locator('.ct-world')
 	const next = stage.locator('.wk-steps .wk-next')
 	try {
-		await page.goto(origin + (language === 'zh' ? '/zh/' : '/') + 'car-teardown', {
+		await page.goto(origin + (language === 'zh' ? '/zh/' : '/') + 'car-teardown?qa=1', {
 			waitUntil: 'domcontentloaded',
 			timeout: 60000,
 		})

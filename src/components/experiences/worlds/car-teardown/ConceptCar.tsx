@@ -3,6 +3,7 @@ import { retain } from './resource-lifetime'
 import { primeMaterials } from './prime-materials'
 import { useMeshPartInspection, type PartInspection } from './mesh-parts'
 import { conceptBodyGroupOf } from './concept-body'
+import { visibleInSection } from './cabin-view'
 import { ROAD_TEARDOWN_SPEC } from './road-teardown-spec'
 import { useTeardown } from './TeardownPart'
 import { wheelRepresentative } from './part-hit'
@@ -21,7 +22,7 @@ const smooth = (x: number) => {
 export const layerProgress = (amount: number, start: number) => smooth((amount - start) / (1 - start))
 
 /** Clone materials only: geometry and KTX2 textures stay shared across views. */
-export function cloneAsset(scene: T.Group, splitMaterials = false) {
+export function cloneAsset<Node extends T.Object3D>(scene: Node, splitMaterials = false) {
 	const result = scene.clone(true)
 	const materials = new Map<T.Material, T.Material>()
 	result.traverse((o) => {
@@ -50,12 +51,26 @@ const STAGE_PAINT = { color: '#dd5024', metalness: 0.71, roughness: 0.235 }
 function stagePaint(model: T.Object3D) {
 	model.traverse((o) => {
 		if (!(o instanceof T.Mesh)) return
-		for (const m of Array.isArray(o.material) ? o.material : [o.material])
-			if (m instanceof T.MeshStandardMaterial && m.name.startsWith('Paint 1')) {
+		for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+			if (!(m instanceof T.MeshStandardMaterial)) continue
+			if (m.name.startsWith('Paint 1')) {
 				m.color.set(STAGE_PAINT.color)
 				m.metalness = STAGE_PAINT.metalness
 				m.roughness = STAGE_PAINT.roughness
+				if (m instanceof T.MeshPhysicalMaterial) {
+					m.clearcoat = .78
+					m.clearcoatRoughness = .155
+				}
+			} else if (m.name.startsWith('Interior ')) {
+				// Leave the baked upholstery textures in place. A broad satin
+				// reflection distinguishes them from the lacquered door skin.
+				m.metalness = .025
+				m.roughness = m.name.startsWith('Interior 3') ? .58 : .71
+			} else if (m.name === 'Floormat') {
+				m.metalness = 0
+				m.roughness = .84
 			}
+		}
 	})
 }
 /** CarConcept glazing is one double-sided `transmission = 1` material. In Three r183 any transmissive
@@ -149,6 +164,7 @@ export function ConceptBody({
 		for (const node of model.children) {
 			const { kind, bindOrigin = [0, 0, 0] } = node.userData
 			node.visible = kind !== 'wheel' && (!bodyOnly || kind === 'body' || kind === 'door' || kind === 'hood' || kind === 'hatch')
+			if (inspection?.active && !visibleInSection(inspection.selected, node.userData.teardownId, node.name, kind)) node.visible = false
 			// Remove the canopy glazing only in the inspection view; it overhangs the engine.
 			if (hood && /BodyWindshield/.test(node.name)) node.visible = false
 			node.position.fromArray(bindOrigin)
@@ -162,6 +178,27 @@ export function ConceptBody({
 	return <primitive object={model} {...handlers} />
 }
 
+/** The close views look into the wheel from its unlit side. Keep the
+ * imported grooves, replace the over-dark sidewall response and retain
+ * separate broad rubber and narrow machined highlights. */
+function wheelFinish(wheel: T.Object3D) {
+	wheel.traverse((part) => {
+		if (!(part instanceof T.Mesh)) return
+		for (const m of Array.isArray(part.material) ? part.material : [part.material]) {
+			if (!(m instanceof T.MeshStandardMaterial)) continue
+			if (m.name === 'Tireside' || m.name === 'Tiretread') {
+				if (m.name === 'Tireside') m.color.set('#292e32')
+				m.metalness = .015
+				m.roughness = m.name === 'Tireside' ? .62 : .77
+			} else if (m.name === 'Rim1' || m.name === 'Rim2') {
+				m.metalness = .81
+				m.roughness = m.name === 'Rim1' ? .32 : .25
+				m.envMapIntensity = 1.24
+			}
+		}
+	})
+}
+
 export function ConceptWheel({
 	asset,
 	axle,
@@ -170,6 +207,7 @@ export function ConceptWheel({
 	poseRef,
 	spinRef,
 	rearSpinRef,
+	inspectFinish = false,
 }: {
 	asset: GLTF
 	axle: 'front' | 'rear'
@@ -178,6 +216,7 @@ export function ConceptWheel({
 	poseRef?: RefObject<WheelPose>
 	spinRef?: RefObject<number>
 	rearSpinRef?: RefObject<number>
+	inspectFinish?: boolean
 }) {
 	const pose = useRef<T.Group>(null),
 		spin = useRef<T.Group>(null)
@@ -186,13 +225,15 @@ export function ConceptWheel({
 		const group = new T.Group()
 		for (const node of asset.scene.children)
 			if (node.userData.key === key) {
-				const wheel = node.clone(true)
+				const wheel = inspectFinish ? cloneAsset(node) : node.clone(true)
+				if (inspectFinish) wheelFinish(wheel)
 				wheel.userData.teardownId = /-tire$/.test(node.name) ? 'susp-tyres' : 'susp-rims'
 				wheel.userData.baseZ = wheel.position.z
 				group.add(wheel)
 			}
 		return group
-	}, [asset, key])
+	}, [asset, key, inspectFinish])
+	useLayoutEffect(() => inspectFinish ? retain(model, disposeAssetMaterials) : undefined, [model, inspectFinish])
 	// Wheels inside a chassis teardown are inspectable like its procedural parts.
 	const teardown = useTeardown()
 	const inspecting = teardown.system === 'chassis' && teardown.parts.some((part) => part.id === 'susp-tyres')

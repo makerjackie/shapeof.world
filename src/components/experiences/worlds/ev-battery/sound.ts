@@ -114,12 +114,13 @@ export class Sound {
     const t = c.currentTime
     const night = l.mode === 'night', road = l.mode === 'miles', heat = l.mode === 'heat'
     const charge = l.mode === 'charge', inside = l.mode === 'inside'
+    const probe = l.recovery?.selected.peak
     const cell = inside && l.deep >= .87
     const cold = Math.max(0, Math.min(1,(25-l.temp)/45))
     const gust = .56+.24*Math.sin(t*.46)+.14*Math.sin(t*1.12)
-    const moving = road && (l.playing || Math.abs(this.distance-l.road) > .0002)
+    const moving = road && (l.playing || !l.still && Math.abs(this.distance-l.road) > .0002)
     this.distance = l.road
-    this.lastSpeed = moving ? (l.way === 'fast' ? 1 : .29+.1*Math.sin(t*2.63)) : Math.max(0,this.lastSpeed-delta*1.8)
+    this.lastSpeed = moving ? (l.way === 'fast' ? 1 : .29+.1*Math.sin(t*2.63)) : l.still ? 0 : Math.max(0,this.lastSpeed-delta*1.8)
     const speed = road ? this.lastSpeed : 0
     const warmth = heat ? heating(l.temp,l.help) : null
     const blower = warmth ? Math.min(1,warmth.heat/3) : 0
@@ -130,13 +131,14 @@ export class Sound {
     p.wind.gain.setTargetAtTime(wind,t,.19)
     p.band.frequency.setTargetAtTime(236 + 358*gust*cold + 110*speed,t,.18)
     p.fan.gain.setTargetAtTime(blower*.31 + (charge && l.warmed && !l.chargeHeld && l.chargingTemp<35 ? .16 : 0),t,.18)
-    p.road.gain.setTargetAtTime(speed*(.18+.06*cold)+.021*outside,t,.11)
+    const friction = probe && probe.brakeKW>0 ? probe.frictionKW/probe.brakeKW : 0
+    p.road.gain.setTargetAtTime(speed*(.18+.06*cold)+.021*outside+.135*friction,t,.11)
     // Retain some midrange on small speakers when the motor drops below 100 Hz.
-    const work = charge || cell ? .021+.05*flow : inside ? .014+.014*l.deep : .03*compressor+.036*speed
+    const work = probe ? .092*flow : charge || cell ? .021+.05*flow : inside ? .014+.014*l.deep : .03*compressor+.036*speed
     p.hum.gain.setTargetAtTime(work,t,.071)
     const hz = charge ? 99+17*flow : cell ? 61+81*flow : inside ? 59+21*l.deep : heat ? 76+44*compressor : 52+104*speed
     for (const { oscillator,ratio } of p.harmonics) oscillator.frequency.setTargetAtTime(hz*ratio,t,.074)
-    const cut = charge ? charging(powerAt(l.power),l.chargingTemp,l.limit).capped : cell && limited
+    const cut = probe ? probe.limited : charge ? charging(powerAt(l.power),l.chargingTemp,l.limit).capped : cell && limited
     if (this.previous && this.previous !== step) this.tap(heat ? 578 : 851,.29,.122)
     if (cut !== this.limited || this.pedal !== l.pedal) this.tap(cut ? 393 : 760,.53,.145,-.15)
     if (t-this.lastEvent>.12) {

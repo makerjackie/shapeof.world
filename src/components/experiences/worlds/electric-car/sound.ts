@@ -2,11 +2,20 @@ import { useEffect, useState } from 'react'
 import { getSiteBgmController } from '~/lib/site-bgm'
 import { isWorldAudioMuted, isWorldPaused, subscribeWorldPlayback } from '~/lib/world-playback'
 import { CAR, type CarState } from './model'
-import { FIRST, FINAL } from './edrive-kinematics'
+import { FIRST, FINAL, recoveryLevel } from './edrive-kinematics'
 
 type Impact = 'latch' | 'plug' | 'bag' | 'panel' | 'release' | 'tick'
-type Perspective = {inside?: number; focus?: number; servo?: number; paused?: boolean}
+type Perspective = {inside?: number; focus?: number; servo?: number; paused?: boolean; downhill?: boolean; disc?: number}
 const unit = (x: number) => Math.max(0, Math.min(1, x))
+
+/** The two sounds correspond to two separate paths. A pedal request is not
+ * enough to make a friction sound if the generator can handle all of it. */
+export function brakeLayers(s:Pick<CarState,'regenKW'|'frictionKW'>) {
+	return {
+		pads:Math.sqrt(unit(s.frictionKW / 135)),
+		generator:recoveryLevel(s.regenKW),
+	}
+}
 
 // One bed of uncorrelated, looped stereo noise, filtered independently for
 // tyres, bodywork, wind, refrigerant fan, pad contact and movement of panels.
@@ -18,9 +27,12 @@ function graph(c: AudioContext) {
 		b.Q.value = q
 		return b
 	}
-	function gain() {
+	const continuous:AudioParam[] = []
+	const contacts=new Set<AudioBufferSourceNode>()
+	function gain(loop=true) {
 		const g = c.createGain()
 		g.gain.value = 0
+		if(loop) continuous.push(g.gain)
 		return g
 	}
 
@@ -63,7 +75,7 @@ function graph(c: AudioContext) {
 	// A short, damped contact transient. Each second impact has its own
 	// resonant path, as when a latch first hits metal and seats in rubber.
 	function tap(hz: number, strength: number, duration: number, delay: number, q: number) {
-		const src = c.createBufferSource(), f = filter('bandpass', hz, q), env = gain()
+		const src = c.createBufferSource(), f = filter('bandpass', hz, q), env = gain(false)
 		src.buffer = buffer
 		const t = c.currentTime + delay
 		f.frequency.setValueAtTime(hz, t)
@@ -72,13 +84,25 @@ function graph(c: AudioContext) {
 		env.gain.linearRampToValueAtTime(strength, t + .003)
 		env.gain.exponentialRampToValueAtTime(.0001, t + duration)
 		src.connect(f).connect(env).connect(cabin)
-		src.onended = () => { src.disconnect(); f.disconnect(); env.disconnect() }
+		contacts.add(src)
+		src.onended = () => { contacts.delete(src); src.disconnect(); f.disconnect(); env.disconnect() }
 		src.start(t, Math.random() * 2.4)
 		src.stop(t + duration + .01)
 	}
 
 	return {
 		master, cabin, tap,
+		silence() {
+			// An audio suspension freezes the context clock, including future
+			// impacts. Clear them here so they cannot ring after a seek or mute.
+			const now=c.currentTime
+			for(const gain of continuous) {
+				gain.cancelScheduledValues(now)
+				gain.setValueAtTime(0,now)
+			}
+			for(const contact of contacts)contact.stop(now)
+			contacts.clear()
+		},
 		road: band(.56), tyre: band(1.2), wind: band(.53, .17), fan: band(.62, .27), pad: band(1.3),
 		servo: band(2.8, .055), actuator: tone(.055), pump: tone(.18),
 		rotor: tone(), stator: tone(), second: tone(), mesh1: tone(), mesh2: tone(),
@@ -97,16 +121,27 @@ class CarSound {
 	private lastHit = -1
 	private previousBrake = 0
 	private previousCurrent = 0
+	private previousTime = 0
+	private previousSpeed = 0
+	private descent = false
+	private restarting = true
+
+	silence() {
+		this.bus?.silence()
+		this.lastUpdate = this.lastHit = -1
+		this.restarting = true
+	}
 
 	/** No work on mount besides listeners. Only a real gesture can create a context. */
 	connect() {
 		const sync = () => {
 			const c = this.context
 			if (!c) return
-			if (blocked()) {
-				if (this.bus) this.bus.master.gain.value = 0
-				void c.suspend().catch(() => {})
-			} else if (c.state !== 'running') void c.resume().catch(() => {})
+			if (blocked()) this.silence()
+			// The shell owns its own pause/mute lock. Preserve the listener's
+			// request to play if the site and shell are unmuted in either order.
+			if (document.hidden || getSiteBgmController().isMuted()) void c.suspend().catch(() => {})
+			else if (!isWorldPaused()) void c.resume().catch(() => {})
 		}
 		const unlock = (e: Event) => {
 			if (!e.isTrusted || blocked() || !window.AudioContext || this.context?.state === 'running') return
@@ -140,6 +175,7 @@ class CarSound {
 	}
 
 	private close() {
+		this.silence()
 		this.bus?.master.disconnect()
 		void this.context?.close().catch(() => {})
 		this.bus = this.context = undefined
@@ -178,31 +214,40 @@ class CarSound {
 		}
 	}
 
-	update(s: CarState, {inside = 0, focus = 0, servo = 0, paused = false}: Perspective = {}) {
-		const c = this.context, b = this.bus
-		if (!b || !c || c.state !== 'running' || blocked()) return
-		const t = c.currentTime
-		if (paused !== this.paused) {
-			this.paused = paused
-			this.lastUpdate = -1
-			if (paused) b.master.gain.setTargetAtTime(0, t, .012)
+	update(s: CarState, {inside = 0, focus = 0, servo = 0, paused = false, downhill = false, disc = 0}: Perspective = {}) {
+		if (downhill !== this.descent || downhill && !paused && s.elapsed < this.previousTime || paused && !this.paused) {
+			this.silence()
 		}
-		if (paused || t - this.lastUpdate < .018) return
+		this.previousTime = s.elapsed
+		this.paused = paused
+		this.descent = downhill
+		const c = this.context, b = this.bus
+		if (!b || !c || paused || blocked() || c.state !== 'running') return
+		const t = c.currentTime
+		if (t - this.lastUpdate < .018) return
 		this.lastUpdate = t
+		if (this.restarting) {
+			this.previousSpeed = s.speed
+			this.previousBrake = s.friction
+			this.previousCurrent = s.chargeKW
+			this.restarting = false
+		}
 		const cabin = unit(inside), close = unit(focus), moving = unit(servo)
 		const rolling = unit(s.speed / 28), airflow = unit(s.speed / 45)
 		const work = Math.sqrt(unit(Math.abs(s.torque) / CAR.peakNm))
 		const generating = s.torque < 0
 		const charging = unit(s.chargeKW / CAR.dcMaxKW)
-		const outside = (1 - .55 * cabin) * (1 - .72 * close)
-		const gust = .92 + .06 * Math.sin(.88 * t) + .04 * Math.sin(2.9 * t)
+		const layers=brakeLayers(s)
+		const outside = (1 - .55 * cabin) * (1 - .72 * close) * (1 - .57 * disc)
+		const time=downhill?s.elapsed:t
+		const gust = .92 + .06 * Math.sin(.88 * time) + .04 * Math.sin(2.9 * time)
 		const ripple = 1 + .04 * Math.sin(s.wheelAngle)
 		b.master.gain.setTargetAtTime(.57, t, .055)
 		b.cabin.frequency.setTargetAtTime(7400 - 6060 * cabin, t, .13)
 		b.road(122 + rolling * 95, .49 * rolling * outside * ripple, t)
 		b.tyre(710 + rolling * 368, .16 * rolling * outside, t)
 		b.wind((415 + airflow * 680) * gust, .19 * airflow ** 1.55 * outside * gust, t)
-		b.pad(1430 + rolling * 488, .22 * Math.sqrt(unit(s.frictionKW / 200)), t)
+		b.pad(1320 + rolling * 585, (downhill ? .35 : .18) * (1 + .56 * disc) * layers.pads * ripple, t)
 
 		// Mechanical and electrical orders follow the true shaft rpm even
 		// when the cutaway slows the displayed rotation to avoid aliasing.
@@ -210,7 +255,8 @@ class CarSound {
 		const level = work * (1 + 1.05 * close) * (1 - .3 * cabin)
 		b.rotor(shaft, (.047 + .028 * close) * work, t)
 		b.stator(s.frequency, (generating ? .049 : .038) * level, t)
-		b.second(s.frequency * 2, (generating ? .011 : .017) * level, t)
+		const returning = downhill ? layers.generator * .054 * (1 - .58 * disc) : 0
+		b.second(s.frequency * 2, (generating ? .011 : .017) * level + returning, t)
 		b.mesh1(shaft * FIRST.small, .005 * level, t)
 		b.mesh2(shaft * FIRST.small / FIRST.large * FINAL.small, .009 * level, t)
 
@@ -220,8 +266,13 @@ class CarSound {
 		b.servo(475 + 910 * moving, .24 * Math.sqrt(moving), t)
 		b.actuator(146 + 263 * moving, .022 * Math.sqrt(moving), t)
 
-		if (s.friction > .12 && this.previousBrake <= .12 && s.speed > 1) this.hit('panel')
+		// The final low-speed contact is a friction transient. It only
+		// fires on a forward crossing, never on a paused inspection frame.
+		if (downhill && this.previousSpeed > .96 && s.speed <= .96 && s.frictionKW > 0) {
+			b.tap(235, .49 * Math.sqrt(unit(s.friction)), .092, 0, 2.1)
+		} else if (s.friction > .12 && this.previousBrake <= .12 && s.speed > 1) this.hit('panel')
 		else if (s.charging !== (this.previousCurrent > 0)) this.hit(s.charging ? 'plug' : 'release')
+		this.previousSpeed = s.speed
 		this.previousBrake = s.friction
 		this.previousCurrent = s.chargeKW
 	}

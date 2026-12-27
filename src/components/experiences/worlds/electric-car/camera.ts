@@ -36,6 +36,7 @@ const keys=['x','y','z','yaw','pitch','span','radius','centreX','centreY'] as co
 export const wrap=(a:number)=>T.MathUtils.euclideanModulo(a+Math.PI,tau)-Math.PI
 const flat = new T.Vector3()
 const facing = new T.Vector3()
+const axle = new T.Vector3(0,0,1)
 
 /** Frame the full projected vehicle within the space left by World Kit. A lens
  * shift keeps the body parallel to the film plane even with a left-hand title. */
@@ -163,9 +164,34 @@ function compose(s:Visit,w:number,h:number,lift:number,auto:number,clean:boolean
       distance*=1+.04*Math.sin(auto*.37)
     }
   }
+  if(s.downhill) {
+    // Keep the car moving left to right, like the overview. The near-side
+    // cut, brake inspection and exterior all keep the same screen direction.
+    if(!clean) {
+      centreX=tall?.49:short?.622:.616
+      centreY=tall?.455:short?.392:.448
+      roomX=tall?.866:short?.519:.568
+      roomY=tall?.318:short?.434:.474
+    }
+    if(disc) {
+      // Aim at the outboard swept face, in the pitched car's coordinates.
+      origin.set(-1.45,.36,-.931).applyAxisAngle(axle,-Math.atan(s.grade/100))
+      from.set(-.46,.28,-1)
+      width=.548;height=.474;distance=.82
+      if(tall&&!clean)roomX=.726
+    } else {
+      const half=s.skin===1, tray=s.skin===2
+      origin.set(-.05,tray?.365:half?.614:.774,0)
+      from.set(tray?-.32:half?-.41:-.535,tray?.756:half?.483:.197,-1)
+      width=tray?5.35:half?5.21:4.96
+      height=tray?3.14:half?3.04:2.40
+      distance=8.64
+      if(clean) { roomX=.79;roomY=.717 }
+    }
+  }
   from.normalize()
   const homeYaw=Math.atan2(from.x,from.z),homePitch=Math.asin(from.y)
-  const yaw=homeYaw+view.yaw, pitch=clamp(homePitch+view.pitch,interior?-.41:gap?-.506:.025,interior?1.048:1.525)
+  const yaw=homeYaw+view.yaw, pitch=clamp(homePitch+view.pitch,interior?-.41:gap?-.506:s.downhill?.095:.025,interior?1.048:1.525)
   let span=Math.max(width/(roomX*w/h),height/roomY)
   if(interior) {
     // In-cabin controls pan around one fixed eye. They never orbit through the roof.
@@ -202,11 +228,11 @@ export class Director {
   get settled(){return this.phase>=1}
 
   update(s:Visit,dt:number,w:number,h:number,lift:number,calm:boolean,clean:boolean,epoch:number,split=s.open) {
-    const revision=s.id+'-'+epoch+'-'+Number(s.detail)+'-'+(s.id==='plug'?s.skin:0)
+    const revision=s.id+'-'+epoch+'-'+Number(s.detail)+'-'+(s.id==='plug'||s.downhill?s.skin:0)+'-'+Number(!!s.downhill)
     const changed=revision!==this.shot
     if(changed) {
       this.previous=this.pose?{...this.pose}:undefined
-      this.seconds=within(s.id)||isMotor(s.id)?1.43:1.21
+      this.seconds=s.downhill?.65:within(s.id)||isMotor(s.id)?1.43:1.21
       this.shot=revision
       this.phase=this.previous&&!calm?0:1
     }

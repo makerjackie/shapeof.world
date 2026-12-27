@@ -1,12 +1,20 @@
 # Inside a gasoline car
 
-The existing `car-teardown` entry stays in `making`. Open `/car-teardown` or `/zh/car-teardown`. Both routes use the same scene, numbers and timing. [Chinese guide](SOURCE.md) · [Parameters, equations, limits and asset credits](SOURCES.md) · [Versioned asset digests](assets.sha256).
+Open `/car-teardown` or `/zh/car-teardown`. Both routes use the same scene, numbers and timing. [Chinese guide](SOURCE.md) · [Parameters, equations, limits and asset credits](SOURCES.md) · [Versioned asset digests](assets.sha256).
 
 ## Tour and controls
 
-Five chapters cover fifteen camera positions. Next runs the throttle, gear change, cornering and braking demonstrations if the visitor has yet to try them. A manual adjustment marks that demonstration complete. The step bar also handles keyboard travel and direct chapter jumps. A drag or pinch takes over the camera. Recenter returns it to the current shot.
+Five chapters cover sixteen steps. Next runs the throttle, gear change, cornering, braking and downhill demonstrations if the visitor has yet to try them. A manual adjustment marks that demonstration complete. The step bar also handles keyboard travel and direct chapter jumps. A drag or pinch takes over the camera. Recenter returns it to the current shot.
 
 In a cylinder view, scrubbing the crank stops at the chosen angle. The four stroke buttons select useful inspection angles. In the gearbox, inspect a sleeve while changing gear. The selector moves four times more slowly in close-up. In the exploded car, tap a visible system or select it from the rail. At the parts bench, choose the assembly and pick a part in 3D or from its list. Previous, next and related-part buttons follow the catalogued relationships. Select an enclosed part and press Reveal part to separate the assembly. The split distances are illustrative. Tapping a repeated component pins the point touched on that instance. A menu selection or link uses a representative instance for the same part number.
+
+At the body bench the seats, cockpit controls and pedals have separate cutaways. Close the card to restore the exterior. Door and mirror shots use the side actually touched. The steering wheel, central display and brake pedal each use a named mesh from the model for their menu and share targets.
+
+## Matched descent
+
+Open `/car-teardown?qa=1&s=step:descent,p:0x27-42,at:3,done:1` at brake onset. The trace is a three-second coast followed by a 42% request. Choose the engine, differential or disc in the picture or in the readings. A close-up pauses the motion. Press Escape to return to the same measurement. With the time slider focused, End shows the result and Home rewinds all readings and mechanical angles. The initial view also has a link to replay these controls in the EV.
+
+Change only `p` to `100` for immediate maximum demand, or `0` to coast all the way. The gasoline cutaway accepts the same bounded pedal trace as the EV, recomputes all results and opens still. The optional `look` field accepts `engine`, `axle`, `disc` and `energy`. The time `at` is in simulated seconds. The `done` flag records stepper progress and carries no claim about who drove the car.
 
 ## Source map
 
@@ -14,7 +22,8 @@ In a cylinder view, scrubbing the crank stops at the chosen angle. The four stro
 | --- | --- |
 | Shell, controls, navigation | `CarTeardown.tsx`, `DriveDeck.tsx`, `EnginePartsUI.tsx`, `journey.ts`, `use-drive.ts`, `use-chapter-pan.ts` |
 | Frame scheduling, travel, framing | `Scene.tsx`, `JourneyCamera.tsx`, `camera-plan.ts`, `continuity.ts`, `poster-framing.ts` |
-| Body and adjacent systems | `ConceptCar.tsx`, `MechanismScene.tsx`, `Systems.tsx`, `Electrical.tsx` |
+| Body and adjacent systems | `ConceptCar.tsx`, `cabin-view.ts`, `MechanismScene.tsx`, `Systems.tsx`, `Electrical.tsx` |
+| Matched descent | `DescentPanel.tsx`, `descent.ts`, `descent-stand.ts`, [shared solver](../../../../lib/drive-compare/descent.ts) |
 | Crank and four strokes | `CadEngine.tsx`, `Combustion*.tsx`, `combustion-*.ts`, `model.ts` |
 | Gearbox and final drive | `driveline.ts`, `transmission-model.ts`, `transmission-geometry.ts`, `Transmission.tsx`, `Clutch.tsx` |
 | Motion on the road | `steering-model.ts`, `brake-model.ts`, `suspension-model.ts`, `rolling-model.ts`, `AckermannPlan.tsx`, `BrakeSection.tsx`, `RoadLab.tsx`, `SpringTrace.tsx` |
@@ -49,7 +58,15 @@ Running links restore the experiment and its settings. Paused links additionally
 
 Run `pnpm world:check --id car-teardown` from the repository root. The focused tests include section clearances, mesh raycasts, non-intersection of working gears, force balance, contact loss, sound timing, card coverage, link round trips and camera framing.
 
-For browser verification, run a local development or preview server, mirror the versioned files, then run the script below. It uses Chrome by default. `CAR_CHROMIUM` accepts a Playwright-compatible browser executable and `CAR_EVIDENCE_DIR` selects an output folder. The optional `-reduce` suffix tests reduced motion. The script checks the order of all 19 states, checks visible controls, flips the part card in both directions and saves viewport evidence. It visits all five chapter tabs after the tour and pans the chapter strip on touch screens when the tabs overflow.
+For browser verification, use a local development or preview server and mirror the versioned files. The scripts use isolated, muted browser contexts with `qa=1` and block external traffic, site music and tracking routes. Chrome is preferred, with a fallback to Playwright Chromium. `CAR_CHROMIUM` accepts a browser executable and `CAR_EVIDENCE_DIR` selects an output folder. The optional `-reduce` suffix tests reduced motion.
+
+The focused replay checks direct links, four inspection cards, Escape and focus restoration, keyboard seeks, returning through the stepper and reloading with a forged output field. It writes a JSON report and viewport images.
+
+```sh
+CAR_BASE_URL=http://127.0.0.1:3221 node src/components/experiences/worlds/car-teardown/tools/verify-descent.mjs 1440x900-zh 390x844-en 844x390-zh 320x568-en-reduce
+```
+
+The tour script checks the order of all 21 states, checks visible controls, flips the part card in both directions and saves viewport evidence. It visits all five chapter tabs after the tour and pans the chapter strip on touch screens when the tabs overflow.
 
 ```sh
 CAR_BASE_URL=http://127.0.0.1:3221 node src/components/experiences/worlds/car-teardown/tools/verify-journey.mjs 1440x900-zh 390x844-en 844x390-zh 320x568-en-reduce

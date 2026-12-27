@@ -144,6 +144,14 @@ export const journey = {
 			'The piston presses the inner pad. The caliper slides to pull the outer one in. Friction turns motion into heat.',
 		),
 	),
+	descent: shot(
+		'road',
+		'drivetrain',
+		b('谁在推活塞？', 'What moves the pistons?'),
+		b('拖动时间轴，看看同一次下坡制动里，刹车盘和发动机各分到多少能量。', 'Drag through the descent. How much energy goes to the brakes and how much to the engine?'),
+		1,
+		b('制动时，后轮能带动活塞泵气。刹车片分担剩下的制动力。', 'Under braking the wheels can drive the pistons. The pads take the rest of the braking load.'),
+	),
 	spring: shot(
 		'road',
 		'chassis',
@@ -215,7 +223,7 @@ export function setup(place: Place, bench: SystemId = 'powertrain'): Setup {
 		alternate: false,
 		rpm: place === 'whole' || place === 'bay' || place === 'restore' || drive ? 800 : 1200,
 		slow: journey[place].slow,
-		gear: drive || place === 'layers' || place === 'workshop' ? 1 : 'N',
+		gear: place === 'descent' ? 4 : drive || place === 'layers' || place === 'workshop' ? 1 : 'N',
 		wheel: place === 'turn' ? 540 : 0,
 		sspd: 15,
 		pedal: 0,
@@ -226,7 +234,7 @@ export function setup(place: Place, bench: SystemId = 'powertrain'): Setup {
 		explode: place === 'layers' ? 1 : 0,
 		parts: place === 'workshop' ? 1 : 0,
 		crank: place === 'spark' ? 545 : place === 'piston' ? 400 : 20,
-		paused: false,
+		paused: place === 'descent',
 		shown: false,
 		part: '',
 	}
@@ -267,7 +275,7 @@ export function restoreSetup(query: URLSearchParams, incoming: Record<string, st
 		(!part || benchParts(selected).some((entry) => entry.id === part))
 	const assembly = full ? undefined : (chosen ?? (part ? allowed.find((a) => a.ids.includes(part)) : undefined))
 	const gear = readOption(src, 'gear', gears.map(String), String(s.gear))
-	const paused = readBoolean(src, 'paused', false) || query.get('capture') === '1'
+	const paused = place === 'descent' || readBoolean(src, 'paused', false) || query.get('capture') === '1'
 	const slow = number('slow', 1, 400)
 	return {
 		...s,
@@ -275,7 +283,7 @@ export function restoreSetup(query: URLSearchParams, incoming: Record<string, st
 		part: assembly && !assembly.ids.includes(part) ? '' : part,
 		alternate: readBoolean(src, 'alt', src.view === 'overview' || src.view === 'perspective'),
 		rpm: number('rpm', S.engine.idleRpm, S.engine.redlineRpm),
-		gear: gear === 'N' || gear === 'R' ? gear : (Number(gear) as Gear),
+		gear: place === 'descent' ? 4 : gear === 'N' || gear === 'R' ? gear : (Number(gear) as Gear),
 		slow: speeds.find((n) => n === slow) ?? s.slow,
 		wheel: number('wheel', -540, 540),
 		sspd: number('sspd', 0, place === 'turn' || place === 'diff' ? 15 : 60),

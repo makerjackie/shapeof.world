@@ -1,0 +1,170 @@
+import { describe, expect, it } from 'vitest'
+import { balanceWh, DEMO_INPUT, frameAt, HILL, HZ, runDescent } from '~/lib/drive-compare'
+import { decodeShareState, encodeShareState } from '~/lib/share-state'
+import {
+  brake, compareHill, demoHill, forecast, hillShare, resetHill,
+  restoreHill, seekHill, swapPack, toggleHill,
+} from './hill'
+import { advance, publish, restore, start, type Visit } from './tour'
+
+const fresh = () => resetHill(start('brake'))
+const load = (v: Visit) => restoreHill(start('brake'), decodeShareState(encodeShareState(hillShare(v))))
+const elapsed = (v: Visit, seconds: number, fps: number) => {
+  for (let i = 0; i < fps * seconds; i++) advance(v, 1 / fps)
+}
+
+describe('downhill controls', () => {
+  it('waits at the top and keeps show and shown distinct from a real attempt', () => {
+    const v = fresh(), h = v.hill!
+    elapsed(v, 30, 30)
+    expect(h.source).toBe('ready')
+    expect(v.tried).toBe(false)
+    expect(v.travel).toBe(0)
+    demoHill(v, false)
+    expect(h.source).toBe('demo')
+    expect(v.tried).toBe(true)
+    advance(v, 4)
+    demoHill(v, false)
+    expect(h.frame.time).toBe(4)
+    advance(v, 30)
+    expect(h.frame).toEqual(runDescent().last)
+    expect(v.paused).toBe(true)
+    compareHill(v, false)
+    expect(h.first!.last.metres).toBe(h.second!.last.metres)
+    expect(h.frame.time).toBe(0)
+    expect(h.near).toBe(true)
+    brake(v, .88)
+    expect(h.source).toBe('demo')
+    expect(h.inputs).toEqual(DEMO_INPUT)
+  })
+
+  it('keeps the same samples and stop at 15, 60 and 120 fps, half speed and through a pause', () => {
+    for (const fps of [15, 60, 120]) {
+      const v = fresh(), h = v.hill!
+      toggleHill(v, false)
+      elapsed(v, 2, fps)
+      toggleHill(v, false)
+      const x = v.travel
+      elapsed(v, 5, fps)
+      expect(v.travel).toBe(x)
+      h.slow = true
+      toggleHill(v, false)
+      elapsed(v, 2, fps)
+      brake(v, .42)
+      expect(h.frame.pedal).toBe(.42)
+      expect(h.source).toBe('hand')
+      expect(v.tried).toBe(true)
+      demoHill(v, false)
+      expect(h.live).toBeDefined()
+      elapsed(v, 20, fps)
+      expect(v.paused).toBe(true)
+      expect(h.frame).toEqual(runDescent().last)
+      expect(hillShare(v).p).toBe('0x27-42')
+      const last = h.frame
+      advance(v, 200)
+      brake(v, 0)
+      expect(h.frame).toBe(last)
+      expect(load(v).hill!.frame).toEqual(last)
+    }
+  })
+
+  it('checks a static choice on request and permits both misses and several successful choices', () => {
+    for (const [input, result] of [[0,'past'],[.24,'late'],[.26,'parked'],[.28,'early'],[1,'early']] as const) {
+      const v = fresh(), h = v.hill!
+      brake(v, input, true)
+      const x = forecast(h.frame, input)
+      advance(v, 15)
+      expect(v.travel).toBe(0)
+      toggleHill(v, true)
+      expect(h.frame.result).toBe(result)
+      if (input) expect(Math.abs(h.frame.metres - x!)).toBeLessThan(.12)
+      else expect(x).toBeUndefined()
+      expect(v.paused).toBe(true)
+      const end = h.frame
+      toggleHill(v, true)
+      expect(h.frame.time).toBe(0)
+      toggleHill(v, true)
+      expect(h.frame).toEqual(end)
+      compareHill(v, true)
+      expect(h.frame.metres).toBe(end.metres)
+      expect(h.frame.result).toBe(result)
+      expect(h.frame.recoveredWh).toBeLessThanOrEqual(end.recoveredWh)
+      expect(v.paused).toBe(true)
+      resetHill(v, end)
+      expect(v.hill!.previous).toBe(end)
+      expect(v.car.recoveredWh).toBe(0)
+      expect(v.tried).toBe(false)
+    }
+  })
+
+  it('supports a hand-off to a held control and an exact mid-run restart on a fresh link', () => {
+    const v = fresh(), h = v.hill!
+    brake(v, .26)
+    advance(v, 1.5)
+    brake(v, .32)
+    advance(v, .51)
+    const mid = load(v)
+    expect(mid.hill!.source).toBe('link')
+    expect(mid.hill!.frame).toEqual(h.frame)
+    expect(mid.paused).toBe(true)
+    compareHill(v, false)
+    expect(h.source).toBe('held')
+    expect(h.first!.last).toEqual(mid.hill!.first!.last)
+    const a = h.first!, b = h.second!
+    expect(h.near).toBe(true)
+    for (const t of [1, 5, 0, 3, 2, 40, 4, 4, 3, 2, 1, 5, 40]) {
+      seekHill(v, t)
+      const chosen = h.frame
+      expect(chosen).toBe(frameAt(b, t))
+      swapPack(v)
+      expect(h.frame).toBe(frameAt(a, t))
+      expect(h.frame.metres).toBe(chosen.metres)
+      expect(h.frame.car.wheelAngle).toBe(chosen.car.wheelAngle)
+      expect(h.frame.pedal).toBe(chosen.pedal)
+      expect(Math.abs(balanceWh(chosen).electricError)).toBeLessThan(1e-8)
+      swapPack(v)
+      expect(h.frame).toBe(chosen)
+    }
+    seekHill(v, 2 + 1 / HZ)
+    v.detail = h.slow = true
+    swapPack(v)
+    v.view = { manual:true, yaw:-1, pitch:.3, zoom:1.4 }
+    const restored = load(v)
+    expect(restored.hill!.frame).toEqual(h.frame)
+    expect(hillShare(restored)).toEqual(hillShare(v))
+    expect(restored.tried).toBe(true)
+  })
+
+  it('does not reward pause-spam, unsampled changes, negative time or forged totals', () => {
+    const v = fresh(), h = v.hill!
+    brake(v, .26)
+    advance(v, .04)
+    for (let j=0;j<40;j++) {
+      brake(v, j%2)
+      toggleHill(v, false)
+      advance(v, -5)
+      advance(v, NaN)
+      advance(v, 3)
+      toggleHill(v, false)
+    }
+    expect(h.inputs).toEqual([.26])
+    expect(h.frame.time).toBe(3/HZ)
+    brake(v, .26)
+    advance(v, 20)
+    expect(h.frame).toEqual(runDescent([.26]).last)
+    const hacked = restoreHill(start('brake'), {
+      step:'compare', p:'100', speed:'0', travelled:'144', recoveredWh:'2000', soc:'1', mass:'0', grade:'0',
+    })
+    expect(hacked.hill!.frame).toEqual(runDescent([1],{soc:HILL.near}).last)
+    expect(hacked.hill!.frame.result).toBe('early')
+  })
+
+  it('keeps the original level-road, full-charge brake experiment separate', () => {
+    const old = restore({step:'brake', full:'1', speed:'100', soc:'1', done:'1', hold:'1'}, false)
+    expect(old.hill).toBeUndefined()
+    expect(publish(old).step).toBe('brake')
+    expect(old.full).toBe(true)
+    expect(old.car.soc).toBe(1)
+    expect(old.grade).toBe(0)
+  })
+})
