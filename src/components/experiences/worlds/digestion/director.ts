@@ -1,26 +1,27 @@
 import * as T from 'three'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import { Fine } from '~/lib/fine-screen'
+import { isWorldPaused } from '~/lib/world-playback'
 import { film } from '~/components/experiences/world-kit/film'
 import { freeRoom } from '~/components/experiences/world-kit/FitView'
 import type { Beat, Frame, Lens, Shot } from './lens'
 import { beats, clamp, ease, neutral, pinPoints, ramp, sample, transport, type View, type Visit } from './model'
 import { backdrop, optics } from './optics'
-import { isReturning, type Trace } from './trace'
+import { isReturning, shotAt, type Trace } from './trace'
 import { glow, mix, v3 } from './tissue'
 
-const make = {
-  meal: () => import('./meal').then(m => m.makeMeal()),
-  mouth: () => import('./mouth').then(m => m.makeMouth()),
-  tract: () => import('./tract').then(m => m.makeTract()),
-  villus: () => import('./villus').then(m => m.makeVillus()),
-  blood: () => import('./blood').then(m => m.makeBlood()),
-  fates: () => import('./fates').then(m => m.makeFates()),
-  uptake: () => import('./uptake').then(m => m.makeUptake()),
-  cell: () => import('./cell').then(m => m.makeCell()),
-  breath: () => import('./breath').then(m => m.makeBreath()),
+const load = {
+  meal: () => import('./meal').then(m => m.makeMeal),
+  mouth: () => import('./mouth').then(m => m.makeMouth),
+  tract: () => import('./tract').then(m => m.makeTract),
+  villus: () => import('./villus').then(m => m.makeVillus),
+  blood: () => import('./blood').then(m => m.makeBlood),
+  fates: () => import('./fates').then(m => m.makeFates),
+  uptake: () => import('./uptake').then(m => m.makeUptake),
+  cell: () => import('./cell').then(m => m.makeCell),
+  breath: () => import('./breath').then(m => m.makeBreath),
 }
-type SetName = keyof typeof make
+type SetName = keyof typeof load
 type Reel = { lens: Lens; beat: Beat; shot: Shot; frame: Frame; view: View }
 type Passage = { from: Reel; time: number; duration: number; reverse: boolean; same: boolean }
 export type Live = Visit & { focus: string | null; reduced: boolean; reset: number; trace?: Trace }
@@ -183,6 +184,8 @@ export class Director {
   private needs = true
   private stationary = 0
   private loading = 0
+  private anticipated = -1
+  private idle?: number
   private point = v3()
   private projected = v3()
   private tangent = v3()
@@ -212,7 +215,59 @@ export class Director {
 
   private discard(lens: Lens) { lens.dispose?.(); free(lens.root) }
 
+  private remember(id: SetName, lens: Lens) {
+    this.cache.delete(id)
+    this.cache.set(id,lens)
+    // The incoming lens must share the normal three-set budget.
+    if (this.cache.size > 3) {
+      const [name, old] = this.cache.entries().next().value!
+      this.discard(old)
+      this.cache.delete(name)
+    }
+  }
+
+  // Only uninterrupted playback can predict the very next cut. Do not
+  // allocate a lens for an abandoned time, a paused tab or a data saver.
+  private prepare(live: Live) {
+    const { trace, beat, reset } = live
+    if (!trace || trace.preview || live.reduced || !window.requestIdleCallback ||
+        this.loading === this.anticipated || this.detail < 1 || this.pressure > 4) return
+    const id = setFor(shotAt(trace.time + .54*trace.pace).beat)
+    if (this.cache.has(id)) return
+    const ticket = this.anticipated = this.loading
+    const hints = navigator as Navigator & { deviceMemory?: number; connection?: {saveData?: boolean} }
+    if (hints.connection?.saveData || (hints.deviceMemory ?? 8) <= 4 || hints.hardwareConcurrency <= 4) return
+    const wanted = () => {
+      // A seek, pause or pace change advances reset. The public clock
+      // rounds to tenths, so it can lag the actual frame at a cut.
+      const now = this.readLive?.()
+      return !this.disposed && ticket === this.loading && now?.beat === beat && now.reset === reset &&
+        now.playing && !now.reduced && !!now.trace && !now.trace.preview &&
+        !document.hidden && !isWorldPaused() && !this.cache.has(id)
+    }
+    void load[id]().then(build => {
+      if (!wanted()) return
+      this.idle = window.requestIdleCallback(() => {
+        this.idle = undefined
+        if (!wanted()) return
+        let lens: Lens | undefined
+        try {
+          lens = build()
+          // Geometry only. Compile materials on the first visible draw so
+          // discarded and hidden variants never allocate unused shaders.
+          lens.root.visible = false
+          this.scene.add(lens.root)
+          this.remember(id,lens)
+        } catch {
+          // A real visit still uses switchTo and its normal fallback.
+          if (lens) this.discard(lens)
+        }
+      })
+    }).catch(() => { /* A failed speculative import must not interrupt the current chapter. */ })
+  }
+
   private async switchTo(live: Live) {
+    if (this.idle !== undefined) { window.cancelIdleCallback(this.idle); this.idle = undefined }
     const beat = live.beat, id = setFor(beat), ticket = ++this.loading
     this.request = beat
     this.lastView = { ...live.view }
@@ -220,11 +275,12 @@ export class Director {
     if (!lens) {
       const timer = window.setTimeout(() => { if (!this.disposed && this.loading === ticket) this.onLoad(true) }, 240)
       try {
-        lens = await make[id]()
-        if (this.disposed || ticket !== this.loading) { this.discard(lens); return }
+        const build = await load[id]()
+        if (this.disposed || ticket !== this.loading) return
         // Keep gestures, pause and section changes made while fetching this set.
         live = this.readLive?.() ?? live
-        if (live.beat !== beat) { this.request = undefined; this.discard(lens); return }
+        if (live.beat !== beat) { this.request = undefined; return }
+        lens = build()
         lens.root.visible = false
         this.scene.add(lens.root)
       } catch (err) {
@@ -233,14 +289,7 @@ export class Director {
       } finally { window.clearTimeout(timer) }
     }
     this.onLoad(false)
-    this.cache.delete(id)
-    this.cache.set(id,lens)
-    // Keep two neighbouring scales warm and bound the GPU memory of long visits.
-    while (this.cache.size > 3) {
-      const [name, old] = this.cache.entries().next().value!
-      this.discard(old)
-      this.cache.delete(name)
-    }
+    this.remember(id,lens)
     const from = this.r
     const same = !!from && from.lens === lens
     const owned = live.view.anchor !== undefined || live.view.yaw || live.view.pitch || live.view.zoom !== 1
@@ -262,7 +311,9 @@ export class Director {
     this.resetId = live.reset
     this.lastView = { ...live.view }
     this.needs = true
-    this.fine.rest()
+    // A continuous trace is a single run. Its short shots can end before
+    // Fine has accumulated enough samples to react to sustained stalls.
+    if (!live.trace || !live.playing) this.fine.rest()
   }
 
   private resize() {
@@ -571,7 +622,8 @@ export class Director {
       this.firstReady = true
       this.canvas.dataset.beat = f.beat
     }
-    if (this.travel || !drift || seconds > .18) return
+    if (this.travel || !drift || (!live.trace && seconds > .18)) return
+    if (live.trace && seconds < .035) this.prepare(live)
     this.fine.tick(seconds)
     // Downshift on a sustained GPU stall, never on a single lazy import.
     if (!this.fine.on && this.detail > .63) {
@@ -637,6 +689,7 @@ export class Director {
   dispose() {
     if (this.disposed) return
     this.disposed = true
+    if (this.idle !== undefined) window.cancelIdleCallback(this.idle)
     for (const l of this.cache.values()) this.discard(l)
     this.cache.clear()
     this.finish.dispose()
