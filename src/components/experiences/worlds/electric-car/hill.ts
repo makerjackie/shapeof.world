@@ -1,7 +1,7 @@
 /** The downhill experiment runs on the showroom clock. Pointer and keyboard
  * events only change a request. The solver samples it at fixed instants. */
 import {
-  DEMO_INPUT, Descent, HILL, HZ, INPUT_HZ, effort, frameAt, readInputs, runDescent,
+  DEMO_INPUT, Descent, HILL, HZ, INPUT_HZ, SAMPLES, effort, frameAt, readInputs, runDescent,
   shareInputs, slotAt, type DriveFrame, type DriveRun,
 } from '~/lib/drive-compare'
 import { readBoolean, readNumber, type ShareState } from '~/lib/share-state'
@@ -84,6 +84,15 @@ export function seekHill(s: Visit, seconds: number) {
   display(s, f)
 }
 
+/** A paused edit between two samples becomes effective on the next
+ * boundary. Use it if the visitor hands the rest of the run to the guide. */
+function decisions(h: Trial) {
+  if (h.live && h.inputs.length && h.inputs.length < SAMPLES && h.request !== h.inputs.at(-1)) {
+    return [...h.inputs, h.request]
+  }
+  return h.inputs
+}
+
 function review(h: Trial, input: readonly number[], compare: boolean) {
   h.inputs = input.slice()
   h.first ??= runDescent(h.inputs)
@@ -109,7 +118,7 @@ export function compareHill(s: Visit, calm: boolean) {
   const h = s.hill!
   if (h.source === 'ready') h.source = 'demo'
   else if (h.live) h.source = 'held'
-  review(h, h.inputs.length ? h.inputs : DEMO_INPUT, true)
+  review(h, h.inputs.length ? decisions(h) : DEMO_INPUT, true)
   s.tried = true
   s.detail = false
   s.skin = 1
@@ -119,11 +128,28 @@ export function compareHill(s: Visit, calm: boolean) {
   s.paused = calm
 }
 
+/** A back-step reviews the original stop. Re-entering from another
+ * chapter resumes the exact saved time and selected battery, paused. */
+export function returnToFirst(s: Visit) {
+  const h = s.hill!
+  if (!h.second || !h.first) return
+  h.second = undefined
+  h.near = false
+  s.skin = 0
+  s.detail = false
+  s.view = { manual:false, yaw:0, pitch:0, zoom:1 }
+  seekHill(s, h.first.last.time)
+}
+
+function playbackFrame(run: DriveRun, time:number) {
+  return time >= run.last.time ? run.last : run.frames[Math.floor(time * HZ + 1e-8)]
+}
+
 export function swapPack(s: Visit) {
   const h = s.hill!
   if (!h.second) return
   h.near = !h.near
-  display(s, frameAt(runOf(h)!, h.time))
+  display(s, frameAt(runOf(h)!, h.frame.time))
 }
 
 export function toggleHill(s: Visit, calm: boolean) {
@@ -133,7 +159,7 @@ export function toggleHill(s: Visit, calm: boolean) {
     if (!calm) return
   }
   if (calm && h.live) {
-    review(h, h.inputs, false)
+    review(h, decisions(h), false)
     seekHill(s, HILL.seconds)
   } else if (calm) {
     seekHill(s, h.frame.result === 'rolling' ? HILL.seconds : 0)
@@ -163,7 +189,7 @@ export function advanceHill(s: Visit, seconds: number) {
   }
   const run = runOf(h)!
   h.time = Math.min(run.last.time, h.time)
-  display(s, frameAt(run, h.time))
+  display(s, playbackFrame(run, h.time))
 }
 
 /** Small hollow marker: stopping position if the driver keeps this force.
@@ -185,7 +211,7 @@ export function hillShare(s: Visit): ShareState {
   const h = s.hill!, { view } = s
   return {
     step: h.second ? 'compare' : 'descent',
-    ...(h.inputs.length > 0 && { ...shareInputs(h.inputs), at: h.frame.time }),
+    ...(h.inputs.length > 0 && { ...shareInputs(decisions(h)), at: h.frame.time }),
     ...(h.second && !h.near && { near: false }),
     ...(h.slow && { slow: true }),
     ...(s.detail && { detail: true }),

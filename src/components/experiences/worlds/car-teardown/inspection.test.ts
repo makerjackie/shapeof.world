@@ -119,6 +119,15 @@ describe('part inspection', () => {
 			}
 		}
 		expect(visibleInSection('body-pedals', 'body-dashboard', 'InteriorDashMid', 'interior')).toBe(false)
+		expect(visibleInSection('body-pedals', 'body-steering-wheel', 'InteriorSteeringBase', 'interior')).toBe(true)
+		for (const card of ['body-pedals', 'body-steering-wheel', 'body-dashboard']) {
+			for (const name of ['InteriorFloor', 'InteriorFloormats']) {
+				expect(visibleInSection(card, 'body-cabin', name, 'interior')).toBe(true)
+			}
+		}
+		const seats = CONCEPT_BODY_GROUPS.find(({id}) => id === 'body-seats')!
+		expect(seats.count).toBe(4)
+		expect(seats.partIds).toHaveLength(seats.count)
 		expect(visibleInSection('body-dashboard', 'body-steering-wheel', 'InteriorSteeringWheel02', 'interior')).toBe(true)
 		expect(visibleInSection('body-seats', 'body-roof', 'BodyRoofPanel', 'body')).toBe(false)
 		expect(visibleInSection('body-glazing', 'body-roof', 'BodyRoofPanel', 'body')).toBe(true)

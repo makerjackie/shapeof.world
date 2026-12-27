@@ -3,7 +3,7 @@ import { Action, Slider, Transport, WorldTitle } from '~/components/experiences/
 import { useI18n } from '~/i18n'
 import { useExperienceI18n } from '~/i18n/experience'
 import { driveLink, HILL } from '~/lib/drive-compare'
-import { adjustRecovery, HIGH_C, incomingAmps, LOW_C, otherWheelKW, type Recovery } from './recovery'
+import { adjustRecovery, HIGH_C, incomingAmps, limitingCondition, LOW_C, otherWheelKW, type Recovery } from './recovery'
 
 const percent = (soc:number) => Math.round(100*soc)+'%'
 const degrees = (t:number) => t+'°C'
@@ -29,11 +29,12 @@ export function RecoveryView({ value, onChange, swap }:{
 }) {
   const tx = useExperienceI18n()
   const { selected:a, reference:b, axis } = value
-  const { peak, startSoc, startC, limits } = a
+  const { peak, startSoc, startC } = a
+  const cause = limitingCondition(a)
   const status = !peak.brakeKW ? tx('未制动')
-    : !peak.limited ? tx(incomingAmps(peak) ? '制动峰值' : '未充入电池')
-    : limits.charge < 1 && limits.temperature < 1 ? tx('电量和温度限流')
-    : tx(limits.charge < 1 ? '近满电限流' : '温度限流')
+    : !cause ? tx(incomingAmps(peak) ? '制动峰值' : '未充入电池')
+    : cause==='both' ? tx('电量和温度限流')
+    : tx(cause==='soc' ? '近满电限流' : '温度限流')
   const diff = a.recoveredWh-b.recoveredWh
   const delta = Math.abs(diff)<1e-7 ? tx('回收相同')
     : Math.abs(diff)<.05 ? tx('相差不到 0.1 Wh')

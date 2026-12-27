@@ -168,10 +168,26 @@ function compose(s:Visit,w:number,h:number,lift:number,auto:number,clean:boolean
     // Keep the car moving left to right, like the overview. The near-side
     // cut, brake inspection and exterior all keep the same screen direction.
     if(!clean) {
-      centreX=tall?.49:short?.622:.616
-      centreY=tall?.455:short?.392:.448
-      roomX=tall?.866:short?.519:.568
-      roomY=tall?.318:short?.434:.474
+      centreX=tall?.46:short?.622:.616
+      centreY=tall?.486:short?.38:.444
+      roomX=tall?.848:short?.512:.568
+      roomY=tall?.31:short?.395:.474
+      if (tall && h < 768) {
+        // A short phone still needs room for both rows above the vehicle
+        // and a separate line of tools below it.
+        const room=fade(h,568,744)
+        centreX=lerp(.482,.46,room)
+        centreY=disc?.482:lerp(.502,.486,room)
+        roomX=lerp(.78,.848,room)
+        roomY=lerp(.19,.31,room)
+      } else if(short && h < 385) {
+        const room=fade(h,320,385)
+        roomY=lerp(.30,.395,room)
+      } else if (!tall && !short && h < 720) {
+        const room=fade(h,510,720)
+        centreY=lerp(.38,.444,room)
+        roomY=lerp(.36,.474,room)
+      }
     }
     if(disc) {
       // Aim at the outboard swept face, in the pitched car's coordinates.
@@ -182,7 +198,7 @@ function compose(s:Visit,w:number,h:number,lift:number,auto:number,clean:boolean
     } else {
       const half=s.skin===1, tray=s.skin===2
       origin.set(-.05,tray?.365:half?.614:.774,0)
-      from.set(tray?-.32:half?-.41:-.535,tray?.756:half?.483:.197,-1)
+      from.set(tray?-.32:half?-.41:-.535,tray?.756:half?.483:.167,-1)
       width=tray?5.35:half?5.21:4.96
       height=tray?3.14:half?3.04:2.40
       distance=8.64
@@ -256,6 +272,7 @@ export class Director {
     cam.lookAt(flat)
     cam.fov=T.MathUtils.radToDeg(2*Math.atan(goal.span/(2*goal.radius)))
     cam.near=clamp(goal.radius*.012,.00072,.084)
+    cam.far=s.downhill?356:185
     cam.setViewOffset(w,h,(.5-goal.centreX)*w,(.5-goal.centreY)*h,w,h)
     cam.updateMatrixWorld()
   }

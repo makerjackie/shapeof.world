@@ -12,9 +12,25 @@ At the body bench the seats, cockpit controls and pedals have separate cutaways.
 
 ## Matched descent
 
-Open `/car-teardown?qa=1&s=step:descent,p:0x27-42,at:3,done:1` at brake onset. The trace is a three-second coast followed by a 42% request. Choose the engine, differential or disc in the picture or in the readings. A close-up pauses the motion. Press Escape to return to the same measurement. With the time slider focused, End shows the result and Home rewinds all readings and mechanical angles. The initial view also has a link to replay these controls in the EV.
+Open `/car-teardown?qa=1&s=step:descent,p:0x27-42,at:3,done:1` at brake onset. The trace is a three-second coast followed by a 42% request. Choose the engine, differential or disc in the picture or in the readings. A close-up pauses the motion. Use the arrows on the card to compare parts at the same instant. Press Escape to return to the same measurement. With the time slider focused, End shows the result and Home rewinds all readings and mechanical angles. The initial view also has a link to replay these controls in the EV.
 
 Change only `p` to `100` for immediate maximum demand, or `0` to coast all the way. The gasoline cutaway accepts the same bounded pedal trace as the EV, recomputes all results and opens still. The optional `look` field accepts `engine`, `axle`, `disc` and `energy`. The time `at` is in simulated seconds. The `done` flag records stepper progress and carries no claim about who drove the car.
+
+At the finish the description compares total disc heat in Wh. Open the disc to compare cumulative heat and mean temperature, or the energy card to compare the work diverted from the brakes. Both use the same EV reference at 62% charge and 26 °C. The difference in brake heat equals the work entering the EV's regeneration path minus engine braking. Conversion losses and auxiliary loads affect how much the battery actually stores.
+
+On a roomy screen, open Engine braking and choose **Before clutch opens**, then **After clutch opens**. The two stills are one 90 Hz step apart. Watch the crank stop while the shaft still turns and hydraulic pressure rises under the same demand. The shortcut appears only for an uninterrupted crossing of 800 rpm with an unchanged request. The time slider works on every screen.
+
+### Reproduce the measurements
+
+Use `p:0x27-42` and change the `at` and `look` fields. The table gives rounded readings from this model. The tiny mismatch when adding the displayed Wh values comes from rounding each item independently.
+
+| Time | View | What to check |
+| --- | --- | --- |
+| 3.00 s | Overview | At 61.8 m the wheels are doing work on the engine at 4.9 kW and the discs at 123.3 kW. Both accumulated readings are still 0.0 Wh at onset. |
+| 6.78 s | `look:disc` | The gasoline car's discs have generated 99.8 Wh and average 46.7 °C. The reference EV's discs have generated 38.5 Wh and average 32.1 °C. |
+| 11.30 s | `look:energy` | The centre has stopped at 149.2 m. Initial motion supplied 111.8 Wh and gravity supplied 47.4 Wh. Air and rolling resistance took 12.4 Wh, the engine 4.3 Wh and the discs 142.6 Wh. |
+
+Close the final card to compare **87.5 Wh more brake heat** in the gasoline car with **82.0 Wh recovered** in the EV. Follow the EV link to repeat this input at both charge levels. A shared replay does not count as manual driving.
 
 ## Source map
 
@@ -40,8 +56,8 @@ Change only `p` to `100` for immediate maximum demand, or `0` to coast all the w
 - As a control or shot takes over, the turntable settles to rest (exponential damping alone never reaches zero and kept both caches refreshing forever).
 - With the body closed, the engine and chassis are not drawn, shadowed, picked or animated (`mechanisms` group with `guardHiddenGroup` and `AnimationScope`).
 - The 13 gearbox gears share one set of meshes between the close-up and the long view of the shaft. `gear-set.ts` builds one geometry per idle callback during the piston and cylinder bank views. A direct link builds missing pieces on demand. `road-programs.ts` prepares the road, tyre, gear and caliper shaders before the camera reaches the axle.
-- The cylinder bank sleeps off camera until the exploded view. Closing the car frees the working assembly. Each wiring loom, brake line, spring and anti-roll bar owns its tube geometry and releases it on unmount.
-- Panels over the canvas use no `backdrop-filter`. Canvas DPR is capped at 1.3 (capture mode uses the device ratio).
+- The cylinder bank can sleep between the shaft, descent and exploded views. The descent waits for both lazy assemblies before advancing the clock or synthesizing sound. Its isolated disc view hides the engine and transmission. Closing the car frees the working assembly.
+- Canvas DPR is capped at 1.3 in live views. Capture mode uses up to 3. Short landscape replays disable the title's background blur to keep the rear rotor visible.
 - Picking goes through `pointer-events.ts`: no raycasts while orbiting, 4 mm line tolerance, nearest hit per object, hidden objects skipped. Three's default one-metre line tolerance once produced tens of thousands of hits per move; do not restore it.
 - `animation.tsx` / `visibility.ts`: hidden alternatives keep geometry but skip frame callbacks, world-matrix updates and picking. `RigidBatch` only wraps fixed local transforms.
 - `brake-material.ts`: local guard for r183's anisotropic BRDF denominator (non-finite HDR pixels at grazing angles). Recheck after a Three upgrade.
@@ -60,10 +76,10 @@ Run `pnpm world:check --id car-teardown` from the repository root. The focused t
 
 For browser verification, use a local development or preview server and mirror the versioned files. The scripts use isolated, muted browser contexts with `qa=1` and block external traffic, site music and tracking routes. Chrome is preferred, with a fallback to Playwright Chromium. `CAR_CHROMIUM` accepts a browser executable and `CAR_EVIDENCE_DIR` selects an output folder. The optional `-reduce` suffix tests reduced motion.
 
-The focused replay checks direct links, four inspection cards, Escape and focus restoration, keyboard seeks, returning through the stepper and reloading with a forged output field. It writes a JSON report and viewport images.
+The focused replay checks direct links, four inspection cards, the displayed heat difference, Escape and focus restoration, keyboard seeks, returning through the stepper and reloading with a forged output field. It verifies both sides of the clutch cutoff where there is room for the shortcut, and its absence on compact viewports. It writes a JSON report and viewport images.
 
 ```sh
-CAR_BASE_URL=http://127.0.0.1:3221 node src/components/experiences/worlds/car-teardown/tools/verify-descent.mjs 1440x900-zh 390x844-en 844x390-zh 320x568-en-reduce
+CAR_BASE_URL=http://127.0.0.1:3221 node src/components/experiences/worlds/car-teardown/tools/verify-descent.mjs 1440x900-zh 390x844-en 844x390-zh 320x568-en-reduce 568x320-en-reduce
 ```
 
 The tour script checks the order of all 21 states, checks visible controls, flips the part card in both directions and saves viewport evidence. It visits all five chapter tabs after the tour and pans the chapter strip on touch screens when the tabs overflow.
@@ -77,3 +93,18 @@ To check repeated playback, use the development server with the same local asset
 ```sh
 CAR_BASE_URL=http://127.0.0.1:3221 node src/components/experiences/worlds/car-teardown/tools/verify-replay.mjs
 ```
+
+The shorter development check below clicks five gear buttons in succession, checks reverse and paused selection, cycles full pressure and release three times, then starts again. It seeks to the same moment twice and checks the rotations of the visible wheels, four discs, two half-shafts, final drive and crank directly in the rendered scene. It saves these readings in `controls.json`.
+
+```sh
+CAR_BASE_URL=http://127.0.0.1:3221 node src/components/experiences/worlds/car-teardown/tools/verify-controls.mjs
+```
+
+For a comparison across revisions, run the current script against each local development server on the same machine, with the same Chrome binary and verified v2 assets. Use separate evidence folders. The default sample is at 1440 × 900 with device pixel ratio 1. Add `--mobile` on both runs to measure Chrome emulation at 390 × 844. Add `--descent` only on the new build. That last row has no counterpart on the release.
+
+```sh
+CAR_BASE_URL=http://127.0.0.1:3221 CAR_EVIDENCE_DIR=.local/profile-release node src/components/experiences/worlds/car-teardown/tools/profile-journey.mjs
+CAR_BASE_URL=http://127.0.0.1:3222 CAR_EVIDENCE_DIR=.local/profile-new node src/components/experiences/worlds/car-teardown/tools/profile-journey.mjs --descent
+```
+
+Each shot gets a separate context, two seconds to settle and four seconds of main render submissions. Compare only matching backend, buffer and input rows. The report gives frame intervals and wall time spent inside the main render call, with draw counts including auxiliary passes. The heap values are V8 bytes before and after collection. Three.js reports numbers of resources. These measurements do not give GPU time or VRAM usage. The readiness time includes development server and cold-cache costs. Repeat runs for noisy comparisons.

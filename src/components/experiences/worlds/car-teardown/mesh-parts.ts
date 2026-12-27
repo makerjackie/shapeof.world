@@ -35,7 +35,7 @@ function shownBelow(object: T.Object3D, root: T.Object3D) {
 }
 /** Same lift as TeardownPart, so procedural and imported parts highlight alike. Clipping planes stay
  * shared with the original, because the cylinder section moves them every frame. */
-export function highlightMaterial(original: T.Material) {
+export function highlightMaterial(original: T.Material, lift = .16) {
 	// Materials that hand per-frame uniforms to their own onBeforeCompile (the deforming valve springs)
 	// cannot be cloned without stealing those uniforms; they stay as they are.
 	if (!(original instanceof T.MeshStandardMaterial) || original.userData.noHighlight) return original
@@ -43,7 +43,7 @@ export function highlightMaterial(original: T.Material) {
 	copy.onBeforeCompile = original.onBeforeCompile
 	copy.customProgramCacheKey = original.customProgramCacheKey.bind(original)
 	copy.clippingPlanes = original.clippingPlanes
-	copy.emissive.add(new T.Color('#9fb4c8').multiplyScalar(0.16))
+	copy.emissive.add(new T.Color('#9fb4c8').multiplyScalar(lift))
 	copy.emissiveIntensity = Math.max(copy.emissiveIntensity, 0.55)
 	copy.roughness = Math.max(0.2, copy.roughness * 0.85)
 	return copy
@@ -145,7 +145,9 @@ export function useMeshPartInspection(root: T.Object3D | null, inspection: PartI
 			if (!id) continue
 			for (const mesh of index.get(id)?.meshes ?? []) {
 				const old = mesh.material
-				const copies = (Array.isArray(old) ? old : [old]).map(highlightMaterial)
+				// Preserve the weave and the dark red trim in cabin close-ups.
+				const lift = id === 'body-seats' || id === 'body-steering-wheel' ? .048 : .16
+				const copies = (Array.isArray(old) ? old : [old]).map((m) => highlightMaterial(m, lift))
 				mesh.material = Array.isArray(old) ? copies : copies[0]
 				restores.push(() => {
 					mesh.material = old

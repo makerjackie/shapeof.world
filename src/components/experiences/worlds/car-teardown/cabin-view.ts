@@ -12,7 +12,7 @@ type Subject = {
 
 const subjects: Partial<Record<string, Subject>> = {
 	'body-cabin': { node: 'InteriorMid', span: [3.2, 1.82], direction: [.55, 1.08, 1], cut: 'seats' },
-	'body-seats': { node: 'InteriorSeatsColor1', span: [2.82, 1.7], direction: [.85, .93, 1.12], cut: 'seats' },
+	'body-seats': { node: 'InteriorSeatsColor1', span: [3.08, 2.12], direction: [.42, 1.62, 1.02], cut: 'seats' },
 	'body-steering-wheel': { node: 'InteriorSteeringWheel02', span: [.79, .51], direction: [-1, .38, .51], cut: 'controls' },
 	'body-dashboard': { node: 'InteriorSteeringDash', span: [1.88, 1.04], direction: [-1, .42, .28], cut: 'controls' },
 	'body-pedals': { node: 'InteriorPedalBrake', span: [.57, .5], direction: [-1, .34, .39], cut: 'footwell' },
@@ -29,8 +29,11 @@ export function visibleInSection(selected: string | null | undefined, id: string
 	const cut = bodySubject(selected)?.cut
 	if (!cut || id === selected) return true
 	if (kind !== 'interior') return false
-	if (cut === 'footwell') return name === 'InteriorFloormats'
-	if (cut === 'controls') return id === 'body-steering-wheel' || id === 'body-dashboard' || id === 'body-pedals' || name === 'InteriorFloormats'
+	// The mats are three separate patches of rubber. Keep the original
+	// continuous floor beneath them and the mounting trim above the pedals.
+	if (name === 'InteriorFloor' || name === 'InteriorFloormats') return true
+	if (cut === 'footwell') return name === 'InteriorSteeringBase'
+	if (cut === 'controls') return id === 'body-steering-wheel' || id === 'body-dashboard' || id === 'body-pedals'
 	return !['InteriorCage', 'InteriorPillar'].includes(name)
 }
 

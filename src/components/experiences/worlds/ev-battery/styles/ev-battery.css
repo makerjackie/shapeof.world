@@ -165,6 +165,7 @@
   .ev-row { gap: 5px; }
 }
 @container ((max-height: 690px) and (orientation: portrait)) or (max-width: 356px) {
+  .wk:has(> .ev-stage) .ev-probe::after { --b: 8px; }
   .wk:has(> .ev-stage) :is(.wk-title,.wk-title.is-opening) { top: calc(var(--wk-top) + 5px); left: 4.7cqw; }
   .wk:has(> .ev-stage) .wk-title.is-opening h1,
   .wk:has(> .ev-stage) .wk-title.is-opening h1:lang(en) { margin: 0 0 5px; font-size: 24px; }
@@ -263,6 +264,7 @@
 }
 @container (max-width: 370px) and (orientation: portrait) {
   .wk:has(> .ev-stage) .wk-card-body { font-size: 13px; line-height: 1.55; }
+  .wk:has(> .ev-stage[data-focus='regen']):has(.wk-card) .wk-card { max-height: min(52cqh,350px); }
 }
 @container (max-height: 510px) and (orientation: landscape) {
   .wk:has(> .ev-stage):has(.wk-card) .wk-card {
@@ -283,7 +285,8 @@
   .ev-probe .ev-temperature > span { font-size: 12px; }
 }
 @container (max-height: 390px) or (max-width: 368px) {
-  .ev-limits { font-size: 12px; }
+  .ev-limits, .ev-braking-ledger { font-size: 12px; line-height: 1.35; }
+  .ev-limits :is(th,td) { padding-block: 0; }
   .ev-probe .ev-facts { gap: 11px; }
   .ev-probe .ev-facts dd { font-size: 15px; }
   .ev-probe .ev-facts small { font-size: 11px; margin-left: 2px; }

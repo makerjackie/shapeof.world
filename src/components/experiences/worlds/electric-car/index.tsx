@@ -9,8 +9,8 @@ import { useIncomingShareState, useShareableState, useShareCapture } from '~/com
 import { Action, Card, Hint, Pin, Slider, StepBar, Tool, Tools, Transport, WorldStage, WorldTitle, type Step } from '~/components/experiences/world-kit'
 import { Readout } from '~/components/experiences/world-ui'
 import { useExperienceI18n } from '~/i18n/experience'
-import { cancelWorldFrame, requestWorldFrame } from '~/lib/world-playback'
-import { compareHill, demoHill, hillShare, resetHill, restoreHill } from './hill'
+import { cancelWorldFrame, requestWorldFrame, subscribeWorldPlayback } from '~/lib/world-playback'
+import { compareHill, demoHill, hillShare, resetHill, restoreHill, returnToFirst } from './hill'
 import { HillView, hillSummary } from './HillView'
 import { useWorldReducedMotion, worldPrefersReducedMotion } from '~/lib/world-motion'
 import { description, NOTES } from './copy'
@@ -236,7 +236,7 @@ export function ElectricCar({controls}:{controls:ExperienceControls}) {
     let mounted=true
     const lost=(e:unknown)=>{
       if(!mounted)return
-      console.error('Electric car renderer',e)
+      console.warn('Electric car is switching to the simplified view', e)
       fail(true)
     }
     let stage:Showroom
@@ -254,7 +254,13 @@ export function ElectricCar({controls}:{controls:ExperienceControls}) {
     stage.onReading=sameFrame=>{ if(sameFrame)flushSync(read);else read() }
     stage.onFailure=lost
     const screen=canvas.current!
-    const context=(e:Event)=>{e.preventDefault();fail(true)}
+    const context=(e:Event)=>{
+      e.preventDefault()
+      live.current.paused=true
+      pick(null)
+      read()
+      fail(true)
+    }
     screen.addEventListener('webglcontextlost',context)
     return ()=>{
       mounted=false
@@ -290,9 +296,10 @@ export function ElectricCar({controls}:{controls:ExperienceControls}) {
       if(!s.paused)raf=requestWorldFrame(tick)
     }
     const hidden=()=>{last=0}
+    const resume=subscribeWorldPlayback({onPause:hidden,onResume:hidden})
     document.addEventListener('visibilitychange',hidden)
     raf=requestWorldFrame(tick)
-    return ()=>{cancelWorldFrame(raf);document.removeEventListener('visibilitychange',hidden)}
+    return ()=>{resume();cancelWorldFrame(raf);document.removeEventListener('visibilitychange',hidden)}
   },[broken,ui.paused,read])
 
   const enter=(stop:Stop,reset=false)=>{
@@ -342,19 +349,12 @@ export function ElectricCar({controls}:{controls:ExperienceControls}) {
     let s:Visit
     if(where==='reset'||!previous||!h) {
       s=resetHill(start('brake'),h?.first?.last??h?.previous,h?.slow)
-    } else if(where==='descent'&&h.second) {
-      s=restoreHill(start('brake'),{step:'descent'})
-      s.hill={...h,second:undefined,near:false,time:h.first!.last.time,frame:h.first!.last}
-      s.car=s.hill.frame.car
-      s.travel=s.car.distance
-      s.angle=s.car.wheelAngle
-      s.pedal=-s.hill.frame.pedal
-      s.tried=true
     } else {
       s=previous
       s.paused=true
+      if(where==='descent')returnToFirst(s)
     }
-    if(where==='compare')compareHill(s,reduced)
+    if(where==='compare'&&!s.hill?.second)compareHill(s,reduced)
     savedHill.current=null
     live.current=s
     pick(null);setLedger(false)

@@ -121,6 +121,7 @@ export function EvBattery({ controls }:{ controls:ExperienceControls }) {
     }
     const failed = (event?:Event) => {
       event?.preventDefault()
+      delete target.dataset.ready
       sound.current?.setOn(false)
       setNames('')
       setBroken(true)
@@ -169,7 +170,7 @@ export function EvBattery({ controls }:{ controls:ExperienceControls }) {
     if (!theatre.current) return
     theatre.current.opening = opening
     theatre.current.carded = !!sheet
-    theatre.current.invalidate()
+    theatre.current.layout()
   },[opening,sheet,ui,names,tx,muted,broken])
 
   useEffect(()=>{
@@ -186,8 +187,11 @@ export function EvBattery({ controls }:{ controls:ExperienceControls }) {
       return
     }
     const card = root?.querySelector('.wk-card')
-    const body = card?.querySelector('.wk-card-body')
-    if (body) body.scrollTop = 0
+    const body = card?.querySelector<HTMLElement>('.wk-card-body')
+    if (body) {
+      body.scrollTop = 0
+      body.tabIndex = body.scrollHeight>body.clientHeight ? 0 : -1
+    }
     if (opener.current && !card?.contains(document.activeElement)) {
       card?.querySelector<HTMLElement>('.wk-card-head button')?.focus({ preventScroll:true })
     }
@@ -523,9 +527,9 @@ export function EvBattery({ controls }:{ controls:ExperienceControls }) {
     const kicker = s.route ? Math.max(0,Math.round(computed().lost[THIEVES[s.at]]))+' '+km : (s.at+1)+' / '+s.pages.length
     return <Card kicker={kicker} title={tx(page.title)} onClose={()=>setSheet(null)} closeLabel={tx('关闭')}
       onPrevious={()=>turn(-1)} onNext={()=>turn(1)} previousLabel={tx('上一个')} nextLabel={tx('下一个')}>
-      <p>{tx(page.text)}</p>
       {s.pages === recoveryPages && !s.at && ui.recovery && <BrakeReading value={ui.recovery}/>}
       {s.pages === recoveryPages && s.at === 1 && ui.recovery && <LimitReading value={ui.recovery}/>}
+      <p>{tx(page.text)}</p>
       {page.url && <a href={page.url} target="_blank" rel="noreferrer">{tx(page.source!)}</a>}
     </Card>
   }

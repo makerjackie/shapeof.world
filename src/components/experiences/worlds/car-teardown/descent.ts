@@ -6,11 +6,34 @@ import { wrapDegrees } from './model'
 import { createSteeringState } from './steering-model'
 import { VEHICLE_SPEC as S } from './vehicle-spec'
 
-export const views = ['engine', 'disc', 'axle', 'energy'] as const
+export const views = ['axle', 'engine', 'disc', 'energy'] as const
 export type DescentView = (typeof views)[number]
 const degrees = 180 / Math.PI
 const radius = S.wheels.radius
 const pedalGain = brakeForces(1).totalTorqueNm / radius
+
+/** Wheel work entering the EV's regeneration path includes conversion
+ * losses and auxiliaries. Propulsion is zero throughout the shared run.
+ * Keep the disc difference independent of that calculation. */
+export function compareBrakes(f: DriveFrame) {
+	return {
+		heatGapWh: f.ice.frictionWh - f.frictionWh,
+		electricWorkWh: Math.max(0, f.recoveredWh - f.consumedWh + f.conversionWh + f.auxWh),
+	}
+}
+
+/** Find a genuine speed cutoff under one held demand. A simultaneous
+ * pedal change, a coast or a final stop is not a controlled comparison.
+ * Use the solver's engagement decision instead of a rounded display rpm. */
+export function clutchCutoff(frames: readonly DriveFrame[]) {
+	for (let i = 1; i < frames.length; i++) {
+		const before = frames[i - 1], after = frames[i]
+		if (before.ice.engaged && !after.ice.engaged && after.pedal === before.pedal &&
+			after.result === 'rolling' && after.speedKmh > 0 && after.ice.frictionN > 0) {
+			return { before, after }
+		}
+	}
+}
 
 /** The matched descent uses the same loaded mass and road load as the EV.
  * The coupe's bare 1,550 kg brake bench is a separate experiment. Use its
@@ -66,6 +89,7 @@ export function descentPose(frame: DriveFrame, next?: DriveFrame, seconds = fram
 export class Descent {
 	readonly input: number[]
 	readonly run: ReturnType<typeof runDescent>
+	readonly cutoff: ReturnType<typeof clutchCutoff>
 	time = 0
 	frame: DriveFrame
 	pose: ReturnType<typeof descentPose>
@@ -73,6 +97,7 @@ export class Descent {
 	constructor(incoming: Record<string, string>, restoreTime = true) {
 		this.input = readInputs(incoming)
 		this.run = runDescent(this.input)
+		this.cutoff = clutchCutoff(this.run.frames)
 		this.frame = this.run.frames[0]
 		this.pose = descentPose(this.frame)
 		if (restoreTime) {

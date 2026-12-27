@@ -75,6 +75,8 @@ export function planCamera(req: CameraRequest): Lens {
 			if (req.descentView === 'axle') return set([rear, Y, 0], [1.13, 0.61, -1], 0.286, 0.217, 0.39)
 			if (req.descentView === 'disc')
 				return set([front - 0.054, Y, S.wheels.frontTrack / 2], [-1.03, 0.68, 1.18], 0.51, 0.425, 0.83)
+			if (side && height <= 360 && !clean)
+				return set([-0.025, 0.39, 0], [0.38, 0.8, 1.19], 4.37, 2.2, 4.33, .67, .407)
 			return set([-0.025, 0.39, 0], tall ? [1.15, 1.37, 0.68] : [0.38, 0.8, 1.19], tall ? 3.58 : 4.19, tall ? 3.88 : 2.06, 4.33)
 		case 'shaft':
 			return set([-0.04, 0.38, 0], tall ? [1.2, 1.25, 0.51] : [0.68, 0.79, 1.12], tall ? 3.07 : 4.28, tall ? 4.05 : 2.33, 4.4)

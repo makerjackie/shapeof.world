@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState, type RefObject } from 'react'
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import { useContinuity } from './continuity'
 import type { PartHit } from './part-hit'
@@ -28,6 +28,17 @@ import { guardHiddenGroup } from './visibility'
 import { inspectionEvents } from './pointer-events'
 const CadEngine = lazy(() => import('./CadEngine').then((m) => ({ default: m.CadEngine })))
 const MechanismsScene = lazy(() => import('./MechanismScene'))
+
+// A decoded GLB can be ready before the code drawing it. The two lazily
+// loaded assemblies must both be mounted before the downhill clock runs.
+function Mounted({ flag }: { flag: RefObject<boolean> }) {
+	useLayoutEffect(() => {
+		flag.current = true
+		return () => { flag.current = false }
+	}, [flag])
+	return null
+}
+
 export type ProjectedAnchor = { x: number; y: number; visible: boolean; world?: T.Vector3; span?: number }
 export type AnchorMap = Partial<Record<SystemId, ProjectedAnchor>>
 export type SceneProps = {
@@ -92,6 +103,7 @@ function Contents(current: SceneProps) {
 	const [car, setCar] = useState<GLTF | null>(null),
 		[engine, setEngine] = useState<GLTF | null>(null)
 	const [detailRequested, setDetailRequested] = useState(false)
+	const bankReady = useRef(false), chassisReady = useRef(false)
 	useEffect(() => {
 		const canvas = gl.domElement
 		const lost = () => p.onLost(true)
@@ -190,9 +202,10 @@ function Contents(current: SceneProps) {
 		const dt = Math.min(delta, 0.06),
 			m = p.mechanisms,
 			paused = p.pausedRef.current || isWorldPaused() || document.hidden
+		const waitingForRig = !!p.descent && (!engine || !car || !bankReady.current || !chassisReady.current)
 		if (p.descent) {
 			const replay = p.descent
-			if (!paused && engine && car && !replay.ended) {
+			if (!paused && !waitingForRig && !replay.ended) {
 				replay.seek(replay.time + dt / p.slowdown)
 				if (replay.ended) p.onDescentEnd()
 			}
@@ -250,9 +263,9 @@ function Contents(current: SceneProps) {
 		}
 		const drive = p.transmissionRef.current
 		rearSpin.current = drive.wheelAngle
-		motor.frame(p.descent && (!engine || !car) ? { ...p, captureMode: true } : p, dt, p.distanceRef.current)
+		motor.frame(waitingForRig ? { ...p, captureMode: true } : p, dt, p.distanceRef.current)
 		// The poster is this exact frame; report it once the car and the studio caches have been drawn.
-		const awaitingCad = !engine && (p.selected === 'powertrain' || p.place === 'layers' || p.place === 'shaft' || !!p.descent)
+		const awaitingCad = waitingForRig || (!engine && (p.selected === 'powertrain' || p.place === 'layers' || p.place === 'shaft'))
 		if (car && !awaitingCad && firstFrames.current >= 0 && ++firstFrames.current > 8) {
 			firstFrames.current = -1
 			p.onFirstFrame()
@@ -355,6 +368,9 @@ function Contents(current: SceneProps) {
 	// the engine, and closing the car still releases every prepared part.
 	const bankMounted = useRef(false)
 	const parked = bankMounted.current && ['gear', 'diff', 'tyre', 'turn', 'brake', 'spring'].includes(p.place)
+	// Keep the CAD in memory while inspecting the final drive or calliper.
+	// A cropped bank floating beside a single rotor suggests a false link.
+	const bankVisible = !parked && p.descentView !== 'disc' && p.descentView !== 'axle'
 	useEffect(() => {
 		bankMounted.current = !!engine && (parked || p.place === 'bank' || p.place === 'shaft' || !!p.descent)
 	}, [engine, parked, p.place])
@@ -467,9 +483,10 @@ function Contents(current: SceneProps) {
 					<group name="mechanisms" visible={mechanismsShown} onUpdate={guardHiddenGroup}>
 						<AnimationScope.Provider value={mechanismsShown}>
 							{engine && mechanismsShown && (!p.selected || p.selected === 'powertrain' || p.place === 'shaft' || p.descent || parked) && (
-								<group name="system-powertrain" position={base} visible={!parked} onUpdate={guardHiddenGroup}>
-									<AnimationScope.Provider value={!parked}>
+								<group name="system-powertrain" position={base} visible={bankVisible} onUpdate={guardHiddenGroup}>
+									<AnimationScope.Provider value={bankVisible}>
 										<Suspense fallback={null}>
+											<Mounted flag={bankReady} />
 											<CadEngine
 												asset={engine}
 												flash={flash}
@@ -496,6 +513,7 @@ function Contents(current: SceneProps) {
 							)}
 							{detailRequested && mechanismsShown && (
 								<Suspense fallback={null}>
+									<Mounted flag={chassisReady} />
 									<MechanismsScene {...p} />
 								</Suspense>
 							)}

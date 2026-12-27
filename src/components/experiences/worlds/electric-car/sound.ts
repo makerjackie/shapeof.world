@@ -222,7 +222,13 @@ class CarSound {
 		this.paused = paused
 		this.descent = downhill
 		const c = this.context, b = this.bus
-		if (!b || !c || paused || blocked() || c.state !== 'running') return
+		if (!b || !c) return
+		if (paused || blocked() || c.state !== 'running') {
+			// Per-world mute suspends the guarded context without a pause
+			// event. Clear queued contacts while its clock is stopped too.
+			if (!this.restarting || this.lastHit >= 0) this.silence()
+			return
+		}
 		const t = c.currentTime
 		if (t - this.lastUpdate < .018) return
 		this.lastUpdate = t
@@ -270,8 +276,12 @@ class CarSound {
 		// fires on a forward crossing, never on a paused inspection frame.
 		if (downhill && this.previousSpeed > .96 && s.speed <= .96 && s.frictionKW > 0) {
 			b.tap(235, .49 * Math.sqrt(unit(s.friction)), .092, 0, 2.1)
-		} else if (s.friction > .12 && this.previousBrake <= .12 && s.speed > 1) this.hit('panel')
-		else if (s.charging !== (this.previousCurrent > 0)) this.hit(s.charging ? 'plug' : 'release')
+		} else if (s.friction > .12 && this.previousBrake <= .12 && s.speed > 1) {
+			// Pad take-up is shorter and softer than opening a body panel.
+			// Current accepted by the pack contributes no friction sound.
+			if (downhill) b.tap(740 + 380 * rolling, .27 * layers.pads, .067, 0, .86)
+			else this.hit('panel')
+		} else if (s.charging !== (this.previousCurrent > 0)) this.hit(s.charging ? 'plug' : 'release')
 		this.previousSpeed = s.speed
 		this.previousBrake = s.friction
 		this.previousCurrent = s.chargeKW

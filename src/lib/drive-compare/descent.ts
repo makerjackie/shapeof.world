@@ -186,7 +186,9 @@ export function summarizeDescent(input: readonly number[] = DEMO_INPUT, pack?: P
 
 export function frameAt(run: DriveRun, seconds: number): DriveFrame {
   const time = bounded(seconds, 0, run.last.time, 0)
-  return time >= run.last.time ? run.last : run.frames[Math.round(time * HZ)]
+  // The final road crossing can land between clock ticks. Preserve it
+  // through the share protocol's five-decimal rounding.
+  return time >= run.last.time - 5.1e-6 ? run.last : run.frames[Math.round(time * HZ)]
 }
 
 /** No residual 'loss' term. These independent totals should agree to roundoff. */

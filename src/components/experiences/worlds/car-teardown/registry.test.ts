@@ -40,7 +40,7 @@ describe('rendered-part registry', () => {
 		let physicalReferences = 0
 		let groupReferences = 0
 		// JSX-aware inspection excludes unrelated DOM IDs and distinguishes a
-		// selectable group (e.g. body-seats) from its three physical seat IDs.
+		// selectable group (e.g. body-seats) from its four physical seat IDs.
 		const literals = (node: ts.Node): string[] => {
 			if (ts.isStringLiteral(node)) return [node.text]
 			if (ts.isJsxExpression(node) && node.expression) return literals(node.expression)

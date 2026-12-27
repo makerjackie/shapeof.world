@@ -142,13 +142,17 @@ part(
 	'玻璃',
 	'Glass',
 )
+// The four upholstered shells are batched by finish in CarConcept.
+// Retain the two legacy seat-front-* IDs for the side positions.
+part('body', 'seat-driver', '驾驶座椅', 'Driver’s seat', '正对中置方向盘。', 'Faces the central steering wheel.', '织物与泡棉', 'Fabric and foam')
+part('body', 'seat-rear', '后座椅', 'Rear seat', '承托后方乘员。', 'Supports the rear passenger.', '织物与泡棉', 'Fabric and foam')
 for (const side of ['left', 'right']) {
 	const zh = side === 'left' ? '左' : '右'
 	part(
 		'body',
 		`seat-front-${side}`,
-		`${zh}前座椅`,
-		`${side === 'left' ? 'Left' : 'Right'} front seat`,
+		`${zh}侧座椅`,
+		`${side === 'left' ? 'Left' : 'Right'} side seat`,
 		'承托乘员。',
 		'Supports an occupant.',
 		'织物与泡棉',

@@ -2,12 +2,57 @@ import { describe, expect, it } from 'vitest'
 import { balanceWh, driveLink, HILL, HZ, readInputs } from '~/lib/drive-compare'
 import { decodeShareState, encodeShareState, SHARE_STATE_PARAM } from '~/lib/share-state'
 import { press } from '../../world-kit/steps'
-import { Descent, descentPose } from './descent'
+import { clutchCutoff, compareBrakes, Descent, descentPose } from './descent'
 import { journey, restoreSetup, sequence } from './journey'
 import { finalDriveRatio } from './model'
 import { VEHICLE_SPEC as S } from './vehicle-spec'
 
 describe('same-hill gasoline playback', () => {
+	it('offers a clutch comparison only on adjacent moving ticks at the same positive demand', () => {
+		for (const p of ['0', '2', '100x4-0', '0x100-100']) {
+			expect(new Descent({ p }).cutoff, p).toBeUndefined()
+		}
+		for (const p of ['100', '0x27-42', '0x15-38x8-0x6-56']) {
+			const replay = new Descent({ p })
+			const { before, after } = replay.cutoff!
+			expect(after.time - before.time).toBeCloseTo(1 / HZ, 10)
+			expect(after.pedal).toBe(before.pedal)
+			expect(after.brakeN).toBe(before.brakeN)
+			expect(before.ice.rpm).toBeGreaterThanOrEqual(800)
+			expect(after.ice.rpm).toBe(0)
+			const a = descentPose(before), b = descentPose(after)
+			expect(b.drive.outputRpm).toBeGreaterThan(0)
+			expect(b.drive.outputRpm).toBeLessThan(800)
+			expect(b.brake.pressureBar).toBeGreaterThan(a.brake.pressureBar)
+			expect(after.ice.frictionN).toBe(after.brakeN)
+			expect(clutchCutoff([before, { ...after, pedal: after.pedal - .02 }])).toBeUndefined()
+			for (const f of [before, after, before]) {
+				replay.seek(f.time)
+				expect(replay.frame).toBe(f)
+				const packed = encodeShareState(replay.share(true, 1, 'engine'))
+				const restored = new Descent(decodeShareState(packed))
+				expect(restored.frame.time).toBe(f.time)
+				expect(restored.pose).toEqual(replay.pose)
+			}
+		}
+	})
+
+	it('separates the disc heat difference from energy stored in the EV', () => {
+		for (const p of ['0', '100', '0x27-42', '0x19-70x4-0x5-56']) {
+			const { frames, last } = new Descent({ p }).run
+			for (const frame of frames.filter((_, i) => i % HZ === 0).concat(last)) {
+				const { heatGapWh, electricWorkWh } = compareBrakes(frame)
+				expect(heatGapWh).toBeCloseTo(electricWorkWh - frame.ice.engineWh, 6)
+				expect(heatGapWh).toBeCloseTo(frame.ice.frictionWh - frame.frictionWh, 8)
+			}
+			if (p === '0') expect(compareBrakes(last).heatGapWh).toBe(0)
+			if (p === '0x27-42') {
+				expect(compareBrakes(last).heatGapWh).toBeGreaterThan(0)
+				expect(Math.abs(compareBrakes(last).heatGapWh - last.recoveredWh)).toBeGreaterThan(1)
+			}
+		}
+	})
+
 	it('drives the cutaway from road travel, including release, reapplication and clutch opening', () => {
 		const { run } = new Descent({ p: '0x15-38x8-0x6-56' })
 		let coupled = 0, coasting = 0, low = 0

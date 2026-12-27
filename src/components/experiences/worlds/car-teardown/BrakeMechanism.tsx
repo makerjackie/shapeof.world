@@ -332,7 +332,9 @@ function HydraulicHardware({stateRef, compact = false}: {stateRef: StateRef; com
 		pivot = B.pedalPivot
 	useFrame(() => {
 		const request = stateRef.current.request ?? stateRef.current.pedalForceN / B.maxPedalForceN
-		if (pedal.current) pedal.current.rotation.z = -request * B.pedalMaxAngle
+		// The hanging arm points down (−Y). Positive rotation about +Z
+		// moves the footplate toward the booster at the front of the car.
+		if (pedal.current) pedal.current.rotation.z = request * B.pedalMaxAngle
 	})
 	return (
 		<>

@@ -16,7 +16,7 @@ import { Night } from './night'
 import { incomingAmps, type Recovery } from './recovery'
 import { FACE, Layers, Roll, STACK } from './roll'
 import { Stage } from './stage'
-import { rig, type Rig } from './view'
+import { fitProbe, rig, type ProbeRoom, type Rig } from './view'
 
 /** A separate set of labels is projected by each camera. */
 export type MarkSet = 'road' | 'layers' | 'gap' | 'fill' | 'regen' | 'thermal' | 'temperatures' | 'cut' | ''
@@ -108,6 +108,7 @@ export class Theatre {
   private was: ModeId | '' = ''
   private specimen = ''
   private selected?: Recovery['selected']
+  private probeRoom?: ProbeRoom
   private wheelEpoch = 0
   /** How far the change from the last view to this one has come. */
   private turn = 1
@@ -176,9 +177,26 @@ export class Theatre {
     }
   }
   get narrow() { return this.wide / this.tall < .99 }
+  /** Measure the two overlays on layout changes only. The one projection
+   * works for both states and never moves during a camera drag. */
+  layout() {
+    this.invalidate()
+    if (!this.live.recovery || this.carded || this.bare) return
+    const root = this.host.parentElement
+    const words = root?.querySelector<HTMLElement>('.ev-probe')
+    const rail = root?.querySelector<HTMLElement>('.wk-transport')
+    if (words?.offsetWidth && rail?.offsetWidth) {
+      this.probeRoom = {
+        right:words.offsetLeft+words.offsetWidth,top:words.offsetTop,
+        bottom:words.offsetTop+words.offsetHeight,
+        rail:rail.offsetTop,
+      }
+    }
+  }
   private fit() {
     const box = this.host.getBoundingClientRect(); if (box.width < 2 || box.height < 2) return
     this.wide = box.width; this.tall = box.height
+    this.layout()
     const budget = (this.light ? 1.5e6 : 3.1e6) * this.quality; this.stage.resize(box.width, box.height, this.fine.ratio(box.width, box.height, Math.min(clamp(window.devicePixelRatio || 1, 1, 2), Math.sqrt(budget / (box.width * box.height)))))
   }
   private step(now: number) {
@@ -379,7 +397,11 @@ export class Theatre {
     m.tick(l.still ? 0 : Math.min(delta,.05),0)
   }
   private gap(into: T.WebGLRenderTarget, way: 1 | -1, near: number) {
-    const gl = this.stage.gl, s = this.spin, v = rig(way > 0 ? 'inside' : 'charge', this.narrow, this.wide / this.tall, this.opening, this.bare, this.tall < 480), m = this.micro
+    const gl = this.stage.gl, s = this.spin, m = this.micro
+    const probe = this.live.recovery && !this.bare
+    const base = rig(way > 0 ? 'inside' : 'charge', probe ? this.wide<=this.tall : this.narrow,
+      this.wide/this.tall,this.opening,this.bare,this.tall<480)
+    const v = probe && this.probeRoom ? fitProbe(base,this.wide,this.tall,this.probeRoom) : base
     m.wheel.visible = way > 0 || !!this.live.recovery
     m.supply.visible = !m.wheel.visible
     const away = v.away * (1 + 1.4 * (1 - near) ** 2)

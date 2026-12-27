@@ -3,7 +3,7 @@ import { balanceWh, DEMO_INPUT, frameAt, HILL, HZ, runDescent } from '~/lib/driv
 import { decodeShareState, encodeShareState } from '~/lib/share-state'
 import {
   brake, compareHill, demoHill, forecast, hillShare, resetHill,
-  restoreHill, seekHill, swapPack, toggleHill,
+  restoreHill, returnToFirst, seekHill, swapPack, toggleHill,
 } from './hill'
 import { advance, publish, restore, start, type Visit } from './tour'
 
@@ -157,6 +157,42 @@ describe('downhill controls', () => {
     })
     expect(hacked.hill!.frame).toEqual(runDescent([1],{soc:HILL.near}).last)
     expect(hacked.hill!.frame.result).toBe('early')
+  })
+
+  it('hands a new paused setting to the next sample of a guided finish', () => {
+    const v = fresh(), h = v.hill!
+    brake(v, .1)
+    advance(v, 3/HZ)
+    toggleHill(v, false)
+    brake(v, .26)
+    expect(h.frame.pedal).toBe(.1)
+    const snapshot = load(v)
+    expect(snapshot.hill!.frame).toEqual(h.frame)
+    expect(hillShare(snapshot).p).toBe('10-26')
+    compareHill(v, true)
+    expect(h.first!.last).toEqual(runDescent([.1,.26]).last)
+    returnToFirst(v)
+    expect(v.paused).toBe(true)
+    expect(h.second).toBeUndefined()
+    expect(h.frame).toBe(h.first!.last)
+    expect(v.car).toBe(h.frame.car)
+    expect(v.travel).toBe(h.frame.metres)
+  })
+
+  it('displays exactly the same physics tick on a hand run and its review', () => {
+    const hand = fresh(), review = restoreHill(start('brake'), { step:'compare', p:'26', near:'0', at:'0' })
+    brake(hand, .26)
+    toggleHill(review,false)
+    for (let i=0; i<350; i++) {
+      const dt = [.016, .024, .033, .015, .008, .026][i%6]
+      advance(hand, dt)
+      advance(review, dt)
+      expect(hand.hill!.frame.time).toBe(review.hill!.frame.time)
+      expect(hand.hill!.frame.recoveredWh).toBe(review.hill!.frame.recoveredWh)
+      swapPack(review)
+      expect(hand.hill!.frame.metres).toBe(review.hill!.frame.metres)
+      swapPack(review)
+    }
   })
 
   it('keeps the original level-road, full-charge brake experiment separate', () => {

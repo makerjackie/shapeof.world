@@ -13,9 +13,12 @@ import './styles/hill.css'
 
 type Translate = (zh: string) => string
 type Edit = (action: (s: Visit) => void) => void
-const wh = (n: number) => n.toFixed(1) + ' Wh'
+const reading = (n:number) => n>1e-7 && n<.05 ? '<0.1' : n.toFixed(1)
+const wh = (n: number) => reading(n) + ' Wh'
 const celsius = (n: number) => n.toFixed(1) + ' °C'
-const metres = (n: number) => n.toFixed(1) + ' m'
+// Avoid rounding a short miss into the bay.
+const metres = (n: number) => (n < HILL.from && n >= HILL.from-.05 ? '<'+HILL.from :
+  n > HILL.to && n < HILL.to+.05 ? '>'+HILL.to : reading(n)) + ' m'
 const speed = (n: number) => (n > 0 && n < 1 ? '<1' : Math.round(n)) + ' km/h'
 const percent = (n: number) => Math.round(n * 100) + '%'
 const inBay = (x:number) => x >= HILL.from && x <= HILL.to
@@ -45,30 +48,33 @@ export function hillSummary(h: Trial, tx: Translate) {
   return [where, '62% ' + wh(a.recoveredWh), '98% ' + wh(b.recoveredWh)].join(' · ')
 }
 
-function explanation(h: Trial, tx: Translate, calm: boolean) {
+function explanation(h: Trial, tx: Translate, calm: boolean, paused:boolean) {
   const f = h.frame
   if (h.source === 'ready') return tx(calm
     ? '拖动制动条，再看车心能否停进绿区。'
-    : '拖动制动条，让车心停进绿区，看看能收回多少电。')
+    : '拖动制动条，让车心停进绿区，能收回多少电？')
   if (h.second) {
-    if (f.result === 'rolling') return tx(h.source === 'held' ? '沿用刚才的制动，最后的力度保持不变。' :
-      f.limited ? '电池限制回充，制动盘接手了更多制动力。' : '重复相同的制动，只改变起始电量。')
+    if (f.result === 'rolling') return tx(h.source === 'held' ? '保持最后的制动力重放。' :
+      f.limited ? '回充受限，制动盘分担更多。' : '同一制动，只改起始电量。')
     const delta = h.first!.last.recoveredWh - h.second.last.recoveredWh
-    if (Math.abs(delta) < 1e-7) return tx('两车回收量相同，拖动时间轴查看制动请求。')
-    return tx('同样的制动，{soc} 的车{delta}。')
+    if (Math.abs(delta) < 1e-7) return tx('回收相同，可倒拖看制动。')
+    return tx('同样制动，{soc} 起步{delta}。')
       .replace('{soc}', charge(delta >= 0)).replace('{delta}', less(Math.abs(delta), tx))
   }
   switch (f.result) {
     case 'early': return tx('离绿区还差 {n}，试着减小制动力。').replace('{n}', metres(HILL.from - f.metres))
     case 'late': return tx('超出绿区 {n}，试试更早制动。').replace('{n}', metres(f.metres - HILL.to))
-    case 'past': return tx('到路段尽头时还有 {v}，剩余动能也要算。').replace('{v}', speed(f.speedKmh))
+    case 'past': return tx('终点仍有 {v}，动能还在。').replace('{v}', speed(f.speedKmh))
     case 'timeout': return tx('20 秒到了，车还没有停稳。')
-    case 'parked': return tx('停在 {n}。同样的制动，近满电会怎样？').replace('{n}', metres(f.metres))
+    case 'parked': return tx('停在 {n}。近满电会怎样？').replace('{n}', metres(f.metres))
     default:
-      if (h.source === 'demo') return tx('示范先滑行 3 秒，再保持 42% 制动。')
-      if (!h.live) return tx('拖回任意一刻，检查回充和摩擦。')
-      if (!h.request) return tx('正在滑行。向右拖动制动条减速。')
-      return tx('松手后保持力度。空心标记是预计停车点。')
+      if (h.source === 'demo') return tx('示范先滑行 3 秒，再制动 42%。')
+      if (!h.live) return tx('倒拖看回充和摩擦。')
+      if (calm) return tx('调好力度，再看结果。')
+      if (paused && !f.time) return tx('选好力度，按播放或空格。')
+      if (!h.request) return tx('正在滑行。右拖制动。')
+      if (forecast(f,h.request) == null) return tx('按当前力度，本段内停不下。')
+      return tx('松手保持力度。圆圈是预计停车点。')
   }
 }
 
@@ -81,15 +87,16 @@ function RoadScale({ h, tx }: { h: Trial; tx: Translate }) {
   const previous = h.second ? h.first?.last : h.previous
   return <div className="ec-hill-profile" data-experience-overlay="true">
     <div className="ec-hill-distance">
-      <strong>{metres(f.metres)}</strong>
-      <span>{f.time.toFixed(1)} s</span>
+      <strong className={h.source==='ready' && previous ? 'ec-hill-zero':undefined}>{metres(f.metres)}</strong>
+      <span>{h.source==='ready' ? speed(f.speedKmh) : f.time.toFixed(1)+' s'}</span>
+      {h.source==='ready' && previous && <span className="ec-hill-previous">{tx('上一次')} {metres(previous.metres)}</span>}
       {prediction != null && <span className="ec-hill-predict">{tx('预计')} {metres(prediction)}</span>}
       <span className="ec-hill-target"><FlagCheckered aria-hidden="true"/>{zone}</span>
     </div>
     <div className="ec-hill-road" aria-hidden="true">
       <div className="ec-hill-lane">
         <i className="ec-hill-covered" style={{ width:x(f.metres) }}/>
-        <i className="ec-hill-zone" style={{ left:x(HILL.from), width:x(HILL.to-HILL.from) }}/>
+        <i className="ec-hill-zone" style={{ left:x(HILL.from), width:x(HILL.to-HILL.from) }}><FlagCheckered/></i>
         {previous && previous.result !== 'past' && previous.result !== 'timeout' &&
           <i className="ec-hill-old" style={{ left:x(previous.metres) }}/>}
         {prediction != null && <i className="ec-hill-ghost" data-inside={inBay(prediction)}
@@ -127,7 +134,8 @@ function Gauge({ h, tx, open }: { h: Trial; tx:Translate; open:()=>void }) {
   const row = (sample:DriveFrame, near:boolean) => <span className="ec-hill-row" data-active={near===h.near}>
     {h.second && <b>{charge(near)}</b>}
     <strong>{wh(sample.recoveredWh)}</strong>
-    <span>{celsius(sample.brakeC)}</span>
+    <span className="ec-hill-heat">{wh(sample.frictionWh)}</span>
+    <span className="ec-hill-temp">{celsius(sample.brakeC)}</span>
     <span className="ec-hill-stack" aria-hidden="true">
       <i style={{ width:100 * sample.recoveredWh / full + '%' }}/>
       <i style={{ width:100 * sample.frictionWh / full + '%' }}/>
@@ -138,14 +146,17 @@ function Gauge({ h, tx, open }: { h: Trial; tx:Translate; open:()=>void }) {
     data-double={!!h.second} data-recovered={f.recoveredWh} data-friction={f.frictionWh} data-temperature={f.brakeC}>
     <span className="ec-hill-head">
       {h.second && <span>{tx('起始')}</span>}
-      <span>{tx('已回收')}</span><span>{tx('制动盘')}</span>
+      <span>{tx('已回收')}</span><span className="ec-hill-heat">{tx('摩擦热')}</span>
+      <span className="ec-hill-temp">{tx('盘温')}</span>
     </span>
     {row(a,false)}
     {h.second && row(frameAt(h.second, f.time),true)}
     <span className="ec-hill-ledger-link">
       <span>{tx('能量账本')}<CaretRight aria-hidden="true"/></span>
-      {f.result==='rolling' && <span>{f.limited ? tx('回收受限') : f.regenKW>.01 ? tx('后轮 → 电池') : tx('回充')} {f.regenKW.toFixed(1)} kW</span>}
-      {h.previous && !h.second && f.result!=='rolling' && <span>{tx('上一次')} {wh(h.previous.recoveredWh)}</span>}
+      {f.result==='rolling' && <span>
+        <span className="ec-hill-flow">{f.limited ? tx('回收受限') : f.regenKW>.01 ? tx('后轮 → 电池') : tx('回充')} </span>
+        <span className="ec-hill-short-flow">{tx('回充')} </span>{reading(f.regenKW)} kW</span>}
+      {h.previous && !h.second && f.result!=='rolling' && <span className="ec-hill-last-wh">{tx('上一次')} {wh(h.previous.recoveredWh)}</span>}
     </span>
   </button>
 }
@@ -158,7 +169,7 @@ function Ledger({ h, tx, close }: { h: Trial; tx: Translate; close:()=>void }) {
   const matched = h.first && h.first.peak
   return <Card title={tx('能量账本')} closeLabel={tx('关闭')} onClose={close}
     kicker={charge(h.near)+' · '+f.time.toFixed(1)+' s · '+metres(f.metres)}>
-    <p>{tx('两辆示意车都重 1,945 kg，从 72 km/h 出发。重力势能随下坡转出。')}</p>
+    <p>{tx('两车各重 1,945 kg，初速 72 km/h，下坡还会释放势能。')}</p>
     <dl className="ec-hill-ledger">
       {row(tx('初始动能'),initialWh)}
       {row(tx('释放的势能'),f.gravityWh)}
@@ -171,9 +182,12 @@ function Ledger({ h, tx, close }: { h: Trial; tx: Translate; close:()=>void }) {
       {row(tx('机电与电池损耗'),f.conversionWh)}
       {row(tx('车载用电'),f.auxWh)}
     </dl>
-    <p>{tx(f.limited || h.near && h.second?.peak.limited
-      ? '接近满电时，电池限制回充。制动盘补足制动力，所以停车点相同。'
-      : '电机把车轮的转动转成电，经过逆变器存回电池。低速时主要靠制动盘。')}</p>
+    <p>{tx(matched?.brakeKW===0
+      ? '全程滑行，两车都没有回收。'
+      : f.limited || h.near && h.second?.peak.limited
+      ? '近满电时电池限制回充。制动盘补足制动力，停车点不变。'
+      : '车轮带动电机发电，经逆变器回充。低速时主要靠制动盘。')}</p>
+    <p className="ec-hill-rounding">{tx('读数取一位小数，差值按原数算。')}</p>
     {matched && <div className="ec-hill-related">
       <a href={driveLink('ev-battery',locale,input,{soc:h.near ? HILL.near:HILL.soc})}>
         {tx('查看电池限流')} <ArrowUpRight aria-hidden="true"/>
@@ -193,6 +207,7 @@ export function HillView({ s, edit, calm, restart, compare, ledger, onLedger, si
   const h = s.hill!, f = h.frame, ready = h.source === 'ready'
   const complete = f.result !== 'rolling', replay = Boolean(h.first)
   const root = useRef<HTMLDivElement>(null)
+  const keyboard = useRef(false)
   const play = () => edit(v => toggleHill(v, calm))
   const resetView = (v: Visit) => { v.view = {manual:false, yaw:0, pitch:0, zoom:1} }
   const plate = () => edit(v=>{ v.detail=!v.detail; if(v.detail)v.skin=1; resetView(v) })
@@ -202,9 +217,9 @@ export function HillView({ s, edit, calm, restart, compare, ledger, onLedger, si
   const source = tx(ready ? '教学模型' : h.source==='demo' ? '示范' : h.source==='link' ? '分享重放' :
     h.source==='held' ? '保持末次力度' : h.second ? '同一制动' : '亲手制动')
   const kicker = <><span className="ec-hill-battery" aria-hidden="true">
-    <i style={{width:charge(h.near)}}/></span>{charge(h.near)} · {grade} {tx('下坡')} · {source}</>
+    <i style={{width:charge(h.near)}}/></span><span>{charge(h.near)}<span className="ec-hill-grade"> · {grade} {tx('下坡')}</span> · {source}</span></>
   let action: ReactNode
-  if (ready && calm) action = <Action outline icon={Play} onClick={play}>{tx(calm?'查看停车结果':'滑行出发')}</Action>
+  if (ready && calm) action = <Action outline icon={Play} onClick={play}>{tx('查看停车结果')}</Action>
   else if (h.second) action = <Action outline icon={Repeat} onClick={()=>edit(swapPack)}>
     {tx(h.near ? '切回 62%' : '切换到 98%')}</Action>
   else if (complete && f.result==='parked') action = <Action outline icon={BatteryCharging} onClick={compare}>{tx('换 98% 重跑')}</Action>
@@ -224,20 +239,29 @@ export function HillView({ s, edit, calm, restart, compare, ledger, onLedger, si
     data-pair={!!h.second} data-position={f.metres} data-time={f.time} data-near={h.near}
     data-playing={!s.paused} data-ledger={ledger || undefined} data-simple={simple || undefined}>
     <WorldTitle key={h.second?'compare':'descent'} kicker={kicker} opening={ready} className="ec-hill-title"
-      title={ready?tx('下坡到站'):outcome(f,tx)} text={explanation(h,tx,calm)}
+      title={ready?tx('下坡到站'):outcome(f,tx)} text={explanation(h,tx,calm,s.paused)}
       more={<Gauge h={h} tx={tx} open={()=>onLedger(true)}/>}>{action}</WorldTitle>
     {h.second && !ledger && <div className="ec-hill-compare-links" data-experience-overlay="true">
       <CompareLinks h={h} />
     </div>}
-    <div className="ec-hill-controls" data-experience-overlay="true">
+    <div className="ec-hill-controls" data-experience-overlay="true"
+      onPointerDownCapture={()=>{ keyboard.current=false }}
+      onKeyDownCapture={e=>{
+        if (!(e.target instanceof HTMLInputElement) || e.nativeEvent.isComposing || e.altKey || e.metaKey || e.ctrlKey) return
+        keyboard.current=true
+        if (e.key===' ' || e.key==='Enter') {
+          e.preventDefault()
+          if (!e.repeat) play()
+        }
+      }}>
       <RoadScale h={h} tx={tx}/>
       {replay && <Trace h={h} tx={tx}/>}
       {replay ?
-        <Transport label={tx('重放时间')} min={0} max={h.first!.last.time} step={.01} value={f.time}
+        <Transport key="review" label={tx('重放时间')} min={0} max={h.first!.last.time} step={.01} value={f.time}
           onChange={t=>edit(v=>seekHill(v,t))} start={tx('重放')} readout={f.time.toFixed(2)+' s'}
           playing={!s.paused} onPlay={play} playLabel={playLabel}/> :
-        <Transport label={tx('制动力度')} min={0} max={100} step={2} value={Math.round(h.request*100)}
-          onChange={value=>edit(v=>brake(v,value/100,calm))} start={tx('制动')} readout={percent(h.request)}
+        <Transport key="brake" label={tx('制动力度')} min={0} max={100} step={2} value={Math.round(h.request*100)}
+          onChange={value=>edit(v=>brake(v,value/100,calm || keyboard.current))} start={tx('制动')} readout={percent(h.request)}
           playing={!s.paused} onPlay={calm ? undefined:play} playLabel={playLabel}/>}
     </div>
     <Tools>
@@ -248,8 +272,8 @@ export function HillView({ s, edit, calm, restart, compare, ledger, onLedger, si
       {!simple && <Tool icon={Disc} label={tx(s.detail?'看整车制动':'近看制动盘')} pressed={s.detail} onClick={plate}/>}
       <Tool icon={ArrowCounterClockwise} label={tx('从坡顶再来')} onClick={restart}/>
     </Tools>
-    {(h.slow || s.detail || simple) && <p className="ec-hill-note" data-experience-overlay="true">
-      {h.slow && '0.5×  '}{s.detail && tx('制动盘伪彩色 · 23–73 °C')}{simple && tx('简化画面')}</p>}
+    {((h.slow && !calm) || s.detail || simple) && <p className="ec-hill-note" data-experience-overlay="true">
+      {h.slow && !calm && '0.5×  '}{s.detail && !simple && <><b>{celsius(f.brakeC)}</b>{' '}<span>{tx('制动盘伪彩色 · 23–73 °C')}</span></>}{simple && tx('简化画面')}</p>}
     <span className="ec-hill-sr" aria-live="polite" aria-atomic="true">{complete ? hillSummary(h,tx) : ''}</span>
     {ledger && <Ledger h={h} tx={tx} close={()=>onLedger(false)}/>}
   </div>

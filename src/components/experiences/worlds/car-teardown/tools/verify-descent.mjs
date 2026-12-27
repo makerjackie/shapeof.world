@@ -71,6 +71,13 @@ async function check(device) {
 		const baseline = await stop('finish')
 		assert(baseline.metres >= 136 && baseline.metres <= 152)
 		assert(baseline.discWh > baseline.engineWh && baseline.engineWh > 0)
+		const gap = await panel.evaluate(el => ({
+			evDiscWh: Number(el.dataset.evDiscWh), deltaWh: Number(el.dataset.heatGapWh),
+		}))
+		assert(gap.evDiscWh > 0 && gap.deltaWh > 0)
+		assert.equal(baseline.discWh - gap.evDiscWh, gap.deltaWh)
+		assert((await panel.locator('.wk-title').innerText()).includes(gap.deltaWh.toFixed(1) + ' Wh'))
+		report.heat = { gasolineWh: baseline.discWh, ...gap }
 		await shot('finish', 200)
 		const ev = new URL(await panel.locator('.ct-matched-ev').getAttribute('href'), origin)
 		assert.equal(ev.origin, origin)
@@ -90,7 +97,22 @@ async function check(device) {
 			await close.waitFor()
 			assert(await close.evaluate(el => el === document.activeElement), part + ' did not receive focus')
 			await shot(part, reduced ? 300 : 1750)
-			if (part === 'disc') await slider.focus()
+			if (part === 'engine') {
+				const name = await panel.locator('h3').innerText()
+				await tap(panel.locator('.wk-card-foot button').last())
+				assert.notEqual(await panel.locator('h3').innerText(), name)
+				assert.deepEqual(await read('same-instant'), work)
+				await tap(panel.locator('.wk-card-foot button').first())
+				assert.equal(await panel.locator('h3').innerText(), name)
+			}
+			if (part === 'disc') {
+				const rows = panel.locator('.ct-heat tbody tr')
+				assert.equal(await rows.count(), 2)
+				assert((await rows.first().innerText()).includes(work.discWh.toFixed(1) + ' Wh'))
+				assert((await rows.last().innerText()).includes('62%'))
+				for (const row of [rows.first(), rows.last()]) assert((await row.innerText()).includes('°C'))
+				await slider.focus()
+			}
 			if (part === 'energy') await tap(close)
 			else await page.keyboard.press('Escape')
 			await close.waitFor({ state: 'hidden' })
@@ -121,6 +143,29 @@ async function check(device) {
 		await close.waitFor()
 		assert.deepEqual(await read('reopened'), baseline)
 		await shot('share', 360)
+		// Inspect the same run from the energy card. The optional comparison
+		// does not add another control to a compact landscape or short phone.
+		for (let i = 0; i < 2; i++) await tap(panel.locator('.wk-card-foot button').last())
+		const jump = panel.locator('.ct-cutoff button')
+		const shaft = panel.locator('.ct-shaft')
+		await shaft.waitFor()
+		if (width >= 360 && height >= 650) {
+			const edge = async (engaged, name) => {
+				await tap(jump)
+				await panel.locator('.ct-clutch[data-engaged=' + engaged + ']').waitFor()
+				await shot(name, reduced ? 220 : 950)
+				const [shaftRpm, crankRpm, pressureBar] = await shaft.locator('dd').evaluateAll(cells => cells.map(c => parseFloat(c.innerText)))
+				return { ...await read(name), shaftRpm, crankRpm, pressureBar }
+			}
+			const before = await edge(true, 'clutch-before')
+			const after = await edge(false, 'clutch-after')
+			assert(before.shaftRpm >= 800 && before.crankRpm === before.shaftRpm)
+			assert(after.shaftRpm > 0 && after.shaftRpm <= 800 && after.crankRpm === 0)
+			assert(after.pressureBar > before.pressureBar && after.metres > before.metres)
+			report.cutoff = { before, after }
+			await tap(jump)
+			assert.deepEqual(await read('clutch-return'), report.readings['clutch-before'])
+		} else assert(!(await jump.isVisible()))
 	} catch (error) {
 		report.errors.push(String(error))
 		await shot('error').catch(() => {})

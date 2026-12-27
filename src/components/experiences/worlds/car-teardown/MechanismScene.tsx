@@ -28,6 +28,7 @@ import {systemOffset} from './parts'
 export default function MechanismScene(p: SceneProps) {
 	useRoadPrograms(p.place)
 	const selected = p.selected
+	const trainVisible = p.descentView !== 'disc'
 	const train = useGearSet(p.place,selected === 'drivetrain')
 	const parts = useMemo(() => p.place === 'workshop' ? benchParts(selected,p.assembly) : [],[p.place,p.assembly,selected])
 	const rearSpin = useRef(0)
@@ -46,16 +47,18 @@ export default function MechanismScene(p: SceneProps) {
 		>
 			{selected === 'powertrain' && p.engineView === 'bay' && <EngineBayHardware />}
 			{(!selected || selected === 'drivetrain') && (
-				<group name="system-drivetrain" position={selected ? [0, 0, 0] : systemOffset('drivetrain', p.explode)}>
-					<Transmission
-						train={train}
-						view={p.place === 'gear' || p.place === 'shaft' || p.descent ? p.transmissionView : 'assembly'}
-						ownFlywheel={selected === 'drivetrain' && p.place !== 'shaft' && !p.descent}
-						stateRef={p.transmissionRef}
-						xray={selected === 'drivetrain'}
-						assembly={p.assembly?.id}
-						steeringRef={p.mechanisms.steeringRef}
-					/>
+				<group name="system-drivetrain" visible={trainVisible} onUpdate={guardHiddenGroup} position={selected ? [0, 0, 0] : systemOffset('drivetrain', p.explode)}>
+					<AnimationScope.Provider value={trainVisible}>
+						<Transmission
+							train={train}
+							view={p.place === 'gear' || p.place === 'shaft' || p.descent ? p.transmissionView : 'assembly'}
+							ownFlywheel={selected === 'drivetrain' && p.place !== 'shaft' && !p.descent}
+							stateRef={p.transmissionRef}
+							xray={selected === 'drivetrain'}
+							assembly={p.assembly?.id}
+							steeringRef={p.mechanisms.steeringRef}
+						/>
+					</AnimationScope.Provider>
 				</group>
 			)}
 			{(!selected || selected === 'chassis') && (

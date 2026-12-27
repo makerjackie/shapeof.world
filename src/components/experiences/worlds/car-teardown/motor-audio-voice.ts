@@ -48,8 +48,10 @@ export class CrankEvents {
 	private overrunDegrees?: number
 
 	between(f: MotorFrame, dt: number): Pulse[] {
-		const span = f.overrunDegrees !== undefined && this.overrunDegrees !== undefined
-			? f.overrunDegrees - this.overrunDegrees
+		// On a resumed or freshly opened downhill replay there is no
+		// previous angle. Never synthesize valve events from before the seek.
+		const span = f.overrunDegrees !== undefined
+			? f.overrunDegrees - (this.overrunDegrees ?? f.overrunDegrees)
 			: (6 * f.rpm * dt) / f.slowdown
 		this.overrunDegrees = f.overrunDegrees
 		if (!Number.isFinite(span) || span <= 0 || span > E.redlineRpm * 0.6 || !Number.isFinite(f.angle)) return []

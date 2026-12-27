@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { DEMO_INPUT, driveLink, HILL, runDescent, SAMPLES } from '~/lib/drive-compare'
 import { decodeShareState, encodeShareState, SHARE_STATE_PARAM } from '~/lib/share-state'
 import { experiment, focus, restore, setup, share } from './lab'
-import { adjustRecovery, compareRecovery, incomingAmps, otherWheelKW } from './recovery'
+import { adjustRecovery, compareRecovery, incomingAmps, limitingCondition, otherWheelKW } from './recovery'
 
 describe('One braking input, two packs', () => {
   it('probes the same instant for the same wheel load and changes only starting charge', () => {
@@ -16,6 +16,8 @@ describe('One braking input, two packs', () => {
     expect(a.peak.brakeKW).toBe(b.peak.brakeKW)
     expect(a.peak.limited).toBe(false)
     expect(b.peak.limited).toBe(true)
+    expect(limitingCondition(a)).toBeNull()
+    expect(limitingCondition(b)).toBe('soc')
     expect(a.peak.regenKW).toBeGreaterThan(b.peak.regenKW)
     expect(incomingAmps(a.peak)).toBeGreaterThan(incomingAmps(b.peak))
     expect(a.peak.frictionKW).toBeLessThan(b.peak.frictionKW)
@@ -34,6 +36,8 @@ describe('One braking input, two packs', () => {
       expect(mild.selected.recoveredWh).toBeGreaterThan(cold.selected.recoveredWh)
       expect(mild.selected.recoveredWh).toBeLessThan(warm.selected.recoveredWh)
       expect(cold.selected.recoveredWh).toBe(0)
+      expect(limitingCondition(cold.selected)).toBe('temp')
+      expect(limitingCondition(mild.selected)).toBe(soc===HILL.near ? 'both' : 'temp')
       expect(incomingAmps(cold.selected.peak)).toBe(0)
       expect(cold.selected.peak.frictionKW).toBeCloseTo(cold.selected.peak.brakeKW,9)
     }
@@ -76,6 +80,7 @@ describe('One braking input, two packs', () => {
     expect(light.peak.brakeKW).toBeLessThan(light.limits.ceilingKW)
     expect(light.peak.frictionKW).toBeCloseTo(0,8)
     expect(light.peak.limited).toBe(false)
+    expect(limitingCondition(light)).toBeNull()
   })
 
   it('keeps repeated braking aligned when current and heat change', () => {

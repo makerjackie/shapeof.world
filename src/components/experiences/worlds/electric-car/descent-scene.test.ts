@@ -40,11 +40,35 @@ describe('Electric car • downhill stage',()=>{
         }
       })
       expect(batches).toBeLessThanOrEqual(6)
+
+      // Repeat a jump to the middle of the hill and back. GPU instance
+      // compaction must restore both the transforms and per-tree colours.
+      const director=new Director(), s=start('brake')
+      s.grade=HILL.grade
+      s.downhill=true
+      director.update(s,0,small?390:1440,small?844:900,0,true,false,0)
+      const trees=pass.root.getObjectByName('Fir stands') as T.InstancedMesh
+      const total=trees.count
+      function visible(travel:number) {
+        pass.place(travel,pitch,director.eye)
+        return {
+          count:trees.count,
+          pose:trees.instanceMatrix.array.slice(0,trees.count*16),
+          color:trees.instanceColor!.array.slice(0,trees.count*3),
+        }
+      }
+      const top=visible(0)
+      expect(top.count).toBeGreaterThan(0)
+      expect(top.count).toBeLessThan(total*.5)
+      expect(visible(HILL.from)).not.toEqual(top)
+      expect(visible(0)).toEqual(top)
+      pass.place(0,pitch)
+      expect(trees.count).toBe(total)
     }
   })
 
   it('keeps the nose downhill, the near tyre clear of controls and the swept face under the inspection lens',()=>{
-    for(const [w,h] of [[320,568],[390,844],[768,1024],[640,360],[844,390],[1440,900]]) {
+    for(const [w,h] of [[320,568],[390,844],[430,932],[768,1024],[640,360],[844,390],[926,428],[1024,768],[1440,900]]) {
       const s=start('brake'), camera=new Director()
       s.downhill=true
       s.grade=HILL.grade
@@ -59,14 +83,15 @@ describe('Electric car • downhill stage',()=>{
         const front=project(-1.45,0,wheelZ), back=project(1.45,0,wheelZ)
         expect(front.x).toBeGreaterThan(back.x)
         expect(front.y).toBeGreaterThan(back.y)
-        expect(front.y).toBeLessThan(.71)
+        expect(front.y).toBeLessThan(h<=510?.617:.71)
+        if(w<h&&skin===0)expect(project(-2.25,.48,.68).x).toBeLessThan(.916)
         expect(front.x).toBeLessThan(.986)
         expect(back.x).toBeGreaterThan(.016)
       }
       s.detail=true
       camera.update(s,0,w,h,0,true,false,0)
       const center=project(-1.45,.36,-.931)
-      expect(center.x).toBeCloseTo(w<h?.49:.62,1)
+      expect(center.x).toBeCloseTo(w<h?.46:.62,1)
       expect(center.y).toBeGreaterThan(.36)
       expect(center.y).toBeLessThan(.49)
       expect(project(-1.45,.36-.185,-.931).y).toBeLessThan(.72)

@@ -30,6 +30,16 @@ function recoveryLimits({ soc, packC, car }:DriveFrame) {
   return { charge, temperature, motorKW, ceilingKW:motorKW*charge*temperature }
 }
 
+/** If one factor is already zero then raising the other cannot restore any
+ * current. A reduced ceiling alone is not a cut to an actual brake request. */
+export function limitingCondition({ peak, limits:{charge,temperature} }:Sample) {
+  if (!peak.limited) return null
+  if (temperature===0 && charge>0) return 'temp'
+  if (charge===0 && temperature>0) return 'soc'
+  if (charge<1 && temperature<1) return 'both'
+  return charge<1 ? 'soc' : 'temp'
+}
+
 /** Re-run only the changed sample during a drag. The comparison never
  * changes both conditions. Snap to the slider grid, including on arrival. */
 export function compareRecovery(input: readonly number[], soc: number = HILL.soc,

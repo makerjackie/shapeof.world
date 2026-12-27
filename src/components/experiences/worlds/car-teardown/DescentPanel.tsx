@@ -1,14 +1,15 @@
 import { ArrowUpRight, CaretRight } from '@phosphor-icons/react'
 import { useLayoutEffect, useRef, type RefObject } from 'react'
-import { Card, Pin, WorldTitle } from '~/components/experiences/world-kit'
+import { Action, Card, Pin, WorldTitle } from '~/components/experiences/world-kit'
 import { useI18n } from '~/i18n'
 import { driveLink, HILL } from '~/lib/drive-compare'
 import { useDial } from './DriveDeck'
-import type { DescentView } from './descent'
+import { compareBrakes, views, type DescentView } from './descent'
 import type { Drive } from './use-drive'
 
 const wh = (value: number) => value.toFixed(1) + ' Wh'
 const metres = (value: number) => value.toFixed(1) + ' m'
+const temperature = (value: number) => value.toFixed(1) + ' °C'
 const kw = (force: number, kmh: number) => (force * kmh / 3600).toFixed(1) + ' kW'
 
 /** Contact points, the two cumulative meters and the time slider all refer
@@ -30,6 +31,15 @@ export function DescentPanel({ drive, title, text, pins }: {
 	const { ice } = f
 	const { drive: train, steering, brake } = replay.pose
 	const { speedKmh } = brake
+	const cutoff = replay.cutoff
+	const beforeCut = f === cutoff?.before
+	const clutch = ice.engaged
+		? t('离合器接合，后轮带动曲轴。', 'Clutch engaged. The wheels drive the crank.')
+		: !speedKmh
+		? t('已停稳，离合器分离。', 'Stopped. The clutch is open.')
+		: ice.frictionN > 0
+		? t('车还在走。离合器分离，刹车片接管制动。', 'Clutch open. The car is still moving. The pads take over.')
+		: t('松开制动，离合器分离，曲轴停转。', 'Brakes released. The clutch is open and the crank is still.')
 	const initial = replay.run.frames[0].kineticWh
 	const road = f.rollingWh + f.dragWh
 	const available = initial + f.gravityWh
@@ -47,14 +57,28 @@ export function DescentPanel({ drive, title, text, pins }: {
 		axle: t('差速器', 'Differential'),
 		energy: t('能量去向', 'Energy balance'),
 	}
+	const adjacent = (step: number) => views[(views.indexOf(view ?? 'engine') + step + views.length) % views.length]
 	const source = t('同坡重放', 'Matched replay')
 	const conditions = HILL.massKg + ' kg · ' + HILL.speedKmh + ' km/h · ' + HILL.grade + '%'
 	const speed = metres(brake.distanceM) + ' · ' + status
 	const evStart = Math.round(HILL.soc * 100) + '%'
 	const pedal = t('制动请求 ', 'Request ') + Math.round(f.pedal * 100) + '%'
 	const noBrake = !replay.run.peak.brakeN
+	const { heatGapWh, electricWorkWh } = compareBrakes(f)
+	const gap = wh(Math.abs(heatGapWh))
+	const shortGap = t('相比电车 ', 'vs EV ') + (heatGapWh === 0 ? gap : Math.abs(heatGapWh) < .05 ? '< 0.1 Wh' : (heatGapWh > 0 ? '+' : '−') + gap)
+	const comparison = heatGapWh === 0
+		? t('两车的四个制动盘产生了同样多的热。', 'Both cars produced the same amount of brake heat.')
+		: Math.abs(heatGapWh) < .05
+		? t('两车的制动盘生热相差不到 0.1 Wh。', 'The difference in brake heat is below 0.1 Wh.')
+		: t(
+			'同样制动，燃油车的四个刹车盘比电车' + (heatGapWh > 0 ? '多' : '少') + '产生 ' + gap + ' 的热量。',
+			'With the same braking input, the gasoline car’s discs produced ' + gap + (heatGapWh > 0 ? ' more' : ' less') + ' heat than the EV’s.',
+		)
 	const explanation = noBrake
 		? t('全程松开制动，发动机分离，刹车片也没有夹紧。到终点还剩多少动能？', 'No braking was requested. The clutch stays open and the pads stay clear. How much motion is left?')
+		: replay.ended
+		? comparison
 		: ice.engaged
 		? t('后轮经蓝色传动轴带动曲轴，活塞泵气。刹车片分担剩下的制动力。', 'The rear wheels drive the crank through the blue shaft. The engine pumps air and the pads share the load.')
 		: s.shown && !replay.ended && !f.pedal
@@ -81,7 +105,11 @@ export function DescentPanel({ drive, title, text, pins }: {
 		}
 		// A newly opened card owns Escape before the shell's window-level
 		// shortcuts. Leave the shell in charge if its own dialog has focus.
-		if (restore.current) root.current?.querySelector<HTMLButtonElement>('.wk-card-head button')?.focus({ preventScroll: true })
+		const contents = root.current?.querySelector<HTMLElement>('.wk-card-body')
+		if (contents) contents.scrollTop = 0
+		if (restore.current && !root.current?.contains(document.activeElement)) {
+			root.current?.querySelector<HTMLButtonElement>('.wk-card-head button')?.focus({ preventScroll: true })
+		}
 		restore.current = view
 		const close = (event: KeyboardEvent) => {
 			if (event.key !== 'Escape' || event.defaultPrevented) return
@@ -112,6 +140,7 @@ export function DescentPanel({ drive, title, text, pins }: {
 	)
 	return (
 		<div ref={root} className="ct-descent" data-metres={f.metres} data-disc-wh={ice.frictionWh} data-engine-wh={ice.engineWh}
+			data-ev-disc-wh={f.frictionWh} data-heat-gap-wh={heatGapWh}
 			onKeyDown={(event) => {
 				if (!view || event.key !== 'Escape' || event.defaultPrevented) return
 				if (event.currentTarget.closest('[inert], [data-panel-open="true"]') || document.querySelector('dialog[open]')) return
@@ -120,14 +149,30 @@ export function DescentPanel({ drive, title, text, pins }: {
 				inspect(undefined)
 			}}>
 			{view ? (
-				<Card title={labels[view]} kicker={speed} onClose={() => inspect(undefined)} closeLabel={t('返回传动全景', 'See the whole drivetrain')}>
+				<Card
+					title={labels[view]} kicker={speed}
+					onClose={() => inspect(undefined)} closeLabel={t('返回传动全景', 'See the whole drivetrain')}
+					onPrevious={() => open(adjacent(-1))} previousLabel={t('同一时刻看', 'Same time · ') + labels[adjacent(-1)]}
+					onNext={() => open(adjacent(1))} nextLabel={t('同一时刻看', 'Same time · ') + labels[adjacent(1)]}
+				>
 					{view === 'engine' ? <>
-						<p>{t('四挡直连。制动时，后轮倒拖断油的发动机，泵气和摩擦消耗能量。低于 800 rpm 或松开制动时，模型断开离合，发动机停转。', 'In direct fourth the wheels turn the unfuelled engine against pumping and friction. Below 800 rpm or on release this model opens the clutch and stops the engine.')}</p>
+						<p className="ct-clutch" role="status" data-engaged={ice.engaged}>{clutch}</p>
+						<dl className="ct-shaft">
+							<div><dt>{t('传动轴', 'Prop shaft')}</dt><dd>{train.outputRpm.toFixed(1)} rpm</dd></div>
+							<div><dt>{t('曲轴', 'Crank')}</dt><dd>{(ice.engaged ? train.inputRpm : 0).toFixed(1)} rpm</dd></div>
+							<div><dt>{t('油压', 'Pressure')}</dt><dd>{brake.pressureBar.toFixed(1)} bar</dd></div>
+						</dl>
+						{cutoff && <div className="ct-cutoff">
+							<small>{beforeCut || f === cutoff.after
+								? t('制动请求 ', 'Demand ') + Math.round(f.pedal * 100) + '%'
+								: '800 rpm'}</small>
+							<Action outline onClick={() => drive.seekDescent((beforeCut ? cutoff.after : cutoff.before).time)}>
+								{beforeCut ? t('看离合分离后', 'After clutch opens') : t('看离合分离前', 'Before clutch opens')}
+							</Action>
+						</div>}
+						<p>{t('四挡直连。制动时断油，泵气和摩擦吸收能量。传动轴低于 800 rpm 或松开制动时，模型断开离合，发动机停转。', 'In direct fourth the unfuelled engine absorbs work through pumping and friction. Below 800 rpm or on release this model opens the clutch and stops the engine.')}</p>
 						{readings([
-							[t('离合器', 'Clutch'), ice.engaged ? t('接合', 'Engaged') : t('分离', 'Open')],
 							[t('后轮', 'Rear wheels'), Math.round(train.wheelRpm) + ' rpm'],
-							[t('曲轴', 'Crank'), Math.round(ice.engaged ? train.inputRpm : 0) + ' rpm'],
-							[t('传动轴', 'Prop shaft'), Math.round(train.outputRpm) + ' rpm'],
 							[t('吸收功率', 'Absorbed power'), kw(ice.engineN, speedKmh)],
 							[t('累计消耗', 'Work absorbed'), wh(ice.engineWh)],
 						])}
@@ -140,13 +185,24 @@ export function DescentPanel({ drive, title, text, pins }: {
 							[t('传动轴', 'Prop shaft'), Math.round(train.outputRpm) + ' rpm'],
 						])}
 					</> : view === 'disc' ? <>
-						<p>{t('两块刹车片夹住盘面。橙色示意四盘平均温度，从 23 到 60 °C，盘片并未烧红。间隙放大 20 倍。', 'Two pads squeeze the disc. The orange scale shows a mean of 23–60 °C across four discs. The metal is not glowing. Clearance is enlarged 20×.')}</p>
+						<table className="ct-heat" aria-label={t('同一时刻的四个制动盘', 'All four discs at the same instant')}>
+							<thead><tr>
+								<th scope="col">{t('四盘', 'Four discs')}</th>
+								<th scope="col">{t('累计生热', 'Heat')}</th>
+								<th scope="col">{t('平均温度', 'Mean temp.')}</th>
+							</tr></thead>
+							<tbody>
+								<tr><th scope="row">{t('燃油车', 'Gasoline')}</th>
+									<td>{wh(ice.frictionWh)}</td><td>{temperature(ice.brakeC)}</td></tr>
+								<tr><th scope="row">{t('电车 ', 'EV ')}{evStart}</th>
+									<td>{wh(f.frictionWh)}</td><td>{temperature(f.brakeC)}</td></tr>
+							</tbody>
+						</table>
 						{readings([
-							[t('四盘平均温度', 'Mean disc temperature'), (brake.discC ?? ice.brakeC).toFixed(1) + ' °C'],
-							[t('油压', 'Pressure'), brake.pressureBar.toFixed(1) + ' bar'],
-							[t('四轮摩擦功率', 'All four brakes'), kw(ice.frictionN, speedKmh)],
-							[t('累计摩擦生热', 'Frictional heat'), wh(ice.frictionWh)],
+							[t('燃油车油压', 'Hydraulic pressure'), brake.pressureBar.toFixed(1) + ' bar'],
+							[t('燃油车四轮摩擦功率', 'Friction power'), kw(ice.frictionN, speedKmh)],
 						])}
+						<p>{t('两块刹车片夹住盘面。间隙放大 20 倍。橙色表示四盘平均温度，色标范围 23–60 °C。', 'Two pads grip the disc. The gap is enlarged 20×. Orange maps mean disc temperature on a 23–60 °C scale.')}</p>
 					</> : <>
 						<p>{t('两车采用相同总质量、惯量、路阻和制动请求。燃油车没有牵引电池，回收为零。', 'Both cars share mass, inertia, road load and braking demand. This car has no traction battery and recovers 0 Wh.')}</p>
 						<small>{conditions} · {t('目标', 'Bay')} {HILL.from}–{HILL.to} m</small>
@@ -159,14 +215,19 @@ export function DescentPanel({ drive, title, text, pins }: {
 							[t('风阻和滚阻', 'Drag and rolling'), wh(road)],
 						])}
 						<small>{t('对照电车起始 ', 'EV start ')}{evStart} · {HILL.packC} °C<br />
-							{t('同一时刻电车回收 ', 'EV recovery at this time ')}{wh(f.recoveredWh)}
+							{!replay.ended && t('同一时刻电车回收 ', 'EV recovery at this time ') + wh(f.recoveredWh)}
 						</small>
 						{link}
+						{electricWorkWh > .05 && <p>{t(
+							'同样的制动功里，电车回收系统从车轮分走 ' + wh(electricWorkWh) + '，燃油车发动机分走 ' + wh(ice.engineWh) + '。相减就是盘热差。电驱损耗和车载用电还会影响回收量。',
+							'The EV’s regeneration system took ' + wh(electricWorkWh) + ' at the wheels. The engine absorbed ' + wh(ice.engineWh) + '. Their difference accounts for the gap in brake heat. Conversion losses and auxiliary loads also affect storage.',
+						)}</p>}
 					</>}
 				</Card>
 			) : <>
-				<WorldTitle kicker={source + ' · ' + conditions} title={title} text={explanation} more={
+				<WorldTitle kicker={source + ' · ' + conditions} title={replay.ended ? t('四盘累计生热', 'Brake heat') : title} text={explanation} more={
 					<div className="ct-destinations">
+						{replay.ended && <small className="ct-short-gap">{shortGap}</small>}
 						<div className="ct-speed">
 							<span role={replay.ended ? 'status' : undefined}>{speed}</span>
 							<button type="button" data-look="axle" onClick={() => open('axle')}>{labels.axle}<CaretRight aria-hidden="true" /></button>
