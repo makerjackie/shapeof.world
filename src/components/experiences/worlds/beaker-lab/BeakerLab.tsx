@@ -15,7 +15,7 @@ import { Runner } from './runner'
 import { route } from './tour'
 import { publish } from './share'
 import { openSample, useAddress } from './useAddress'
-import { acidity, describe, ionName, messageText, quantity } from './words'
+import { describe, formulas, ionName, messageText, quantity } from './words'
 import { Panels } from './Panels'
 import { Indicator, UnderGlass, Weigh, YieldCurve, type Controls } from './Readings'
 import { Scene } from './Scene'
@@ -24,8 +24,9 @@ import './styles/beaker-lab.css'
 function TryIt({ lab, ui }: Controls) {
   const tx = useExperienceI18n(), { stop, shown, lens } = ui
   if (lens.open) return <Action outline icon={ArrowLeft} onClick={() => {
-    if (stop === 'ions' && !ui.focus && ui.reading.solid > 0) lab.enter('limit')
-    else if (stop === 'carbon' && !ui.focus && ui.reading.generated > 0) lab.enter('balance')
+    if (lab.frozen) lab.zoom(false)
+    else if (stop === 'ions' && !ui.focus && ui.reading.solid > 0) lab.enter('limit')
+    else if (stop === 'carbon' && !ui.focus && ui.reading.generated > 0) lab.enter('balance', true)
     else lab.zoom(false)
   }}>{tx('回到烧杯')}</Action>
   if (lab.frozen) return <Action outline icon={ArrowLeft} onClick={() => lab.select('A')}>{tx('切回 A 杯')}</Action>
@@ -38,6 +39,8 @@ function TryIt({ lab, ui }: Controls) {
   if (stop === 'supply' && shown) return <Action outline icon={Scales} onClick={() => lab.toggle('compare')}>{tx('改变起始用量')}</Action>
   if (stop === 'ph' && shown) return <Action outline icon={Drop} onClick={() => lab.drop('base')}>{tx('再加一滴碱')}</Action>
   if (stop === 'dilute' && shown) return <Action outline icon={Info} onClick={() => lab.toggle('facts')}>{tx('看懂读数')}</Action>
+  if (stop === 'snow' && (ui.reagent !== 'carbonate' || ui.amount !== 1))
+    return <Action outline icon={Drop} onClick={() => lab.drop()}>{tx('滴一滴')} · {formulas[ui.reagent]}</Action>
   const label = stop === 'limit' ? '连续滴加' : stop === 'supply' ? '补一点钙' : stop === 'dilute' || stop === 'blank' ? '加清水'
     : stop === 'ph' ? '逐滴加碱' : stop === 'gas' ? '滴加醋酸' : '滴一滴'
   return <Action outline icon={Drop} onClick={() => lab.show()}>{tx(label)}</Action>
@@ -106,11 +109,12 @@ export function BeakerLab({ controls }: { controls: ExperienceControls }) {
   const pin = ui.bench.mode === 'snow' ? '追踪白云里的离子' : ui.bench.mode === 'gas' ? '追踪气泡里的碳' : '观察盐离子'
   return <WorldStage id="beaker-lab" label={tx('烧杯里下雪了')} controls={controls} shade="none">
     <div className="bl-lab" data-state={ui.stop} data-open={opening || undefined} data-panel={ui.panel ?? undefined}
-      data-micro={onLens || undefined} data-paired={ui.bench.B ? frame.cups.length : undefined} data-paused={ui.paused || undefined}
+      data-micro={onLens || undefined} data-busy={ui.busy || undefined} data-cup={ui.cup} data-paired={ui.bench.B ? frame.cups.length : undefined} data-paused={ui.paused || undefined}
       data-slow={ui.slow || undefined} data-dye={ui.indicator} data-lang={locale}>
       <Scene lab={lab} locale={locale} label={tx(onLens ? '微观粒子，点选或拖动回放' : '实验台，轻点或拖动滴管，划动杯中液体来轻搅')}
         onUpdate={update} onSize={setSize} />
       <WorldTitle key={ui.stop + String(onLens) + String(opening)} opening={opening} title={tx(title)} text={tx(text)}
+        kicker={onLens ? tx('粒子数量、尺度和速度为示意') : undefined}
         more={!ui.panel && !onLens && !lab.frozen ? <>
           {(ui.stop === 'supply' || ui.stop === 'limit') && <YieldCurve ui={ui} />}
           {ui.stop === 'balance' && <Weigh ui={ui} lab={lab} />}
@@ -125,7 +129,7 @@ export function BeakerLab({ controls }: { controls: ExperienceControls }) {
         {opening && <Hint>{tx('拖动滴管选落点 · 长按连续滴加')}</Hint>}
         {!opening && !ui.panel && <div className="bl-state" data-experience-overlay="true" aria-live="polite">
           {ui.paused && <span><Pause weight="fill" aria-hidden="true"/>{tx('已暂停')}</span>}{ui.slow && <span>0.25×</span>}
-          {a.ph != null && <span>{tx(acidity(a.ph))}</span>}
+          {a.ph == null && !lab.frozen && <span>{tx('滴管')} · {formulas[ui.reagent]} · {ui.amount} mL</span>}
         </div>}
       </>}
       <Panels ui={ui} lab={lab} />

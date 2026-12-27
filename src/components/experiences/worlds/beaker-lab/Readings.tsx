@@ -58,8 +58,9 @@ export function Weigh({ ui, lab }: Controls) {
 
 export function Indicator({ ui, lab }: Controls) {
   const tx = useExperienceI18n(), a = ui.reading, ph = a.ph!
+  const tone = ph <= 4.4 ? '红色' : ph >= 6 ? '黄色' : '过渡色'
   return <div className="bl-indicator">
-    <div><strong>pH {ph.toFixed(2)}</strong><span>{tx(acidity(ph))}</span></div>
+    <div><strong>pH {ph.toFixed(2)}</strong><span>{tx(acidity(ph))}{ui.indicator && <> · {tx(tone)}</>}</span></div>
     <div className="bl-range" data-dye={ui.indicator}><i style={{ left: Math.min(100, Math.max(0, ph / 14 * 100)) + '%' }} /></div>
     <div><span>0</span><span>7</span><span>14</span></div>
     <Tabs label={tx('甲基红显示')} value={ui.indicator ? 'on' : 'off'} onChange={v => lab.setIndicator(v === 'on')}
@@ -77,13 +78,13 @@ export function UnderGlass({ ui, lab, frame }: Controls & { frame: LabFrame }) {
   const label = (id: 'A' | 'B') => {
     const a = data(id)
     const prefix = pair ? (id === 'B' && isRef ? tx('对照快照') : id) + '  ·  ' : ''
-    return prefix + quantity(ui, a)
+    return prefix + (b.mode === 'gas' ? tx('杯内') + ' ' : '') + quantity(ui, a)
   }
   if (narrow) return <div className="bl-swap" style={{ top: frame.active.bottom + 5 }} data-experience-overlay="true">
     <Tabs label={tx('切换烧杯')} value={ui.cup} onChange={id => lab.select(id as 'A' | 'B')}
       tabs={(['A','B'] as const).map(id => {
         const a = data(id), amount = b.mode === 'ph' ? 'pH ' + a.ph!.toFixed(2) :
-          b.mode === 'snow' ? mg(a.solidMg) : b.mode === 'gas' ? a.gas.toFixed(3) + ' mmol' : format(a.volume) + ' mL'
+          b.mode === 'snow' ? mg(a.solidMg) : b.mode === 'gas' ? a.gas.toFixed(3) + ' mmol' : (1000 * a.salt / a.volume).toFixed(2) + ' mmol/L'
         return { id, label: (id === 'B' && isRef ? tx('对照快照') : id) + ' · ' + amount }
       })} />
   </div>

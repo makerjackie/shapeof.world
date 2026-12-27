@@ -43,7 +43,8 @@ export function useAddress(lab: Runner, ui: View, packed: string) {
     const changed = before.mode !== state.bench.mode || before.lens !== state.lens.open
     if (!changed && before.journal === state.bench.log && before.packed === packed) return
     const now = performance.now()
-    if (!changed && !state.paused && before.journal === state.bench.log && now - before.savedAt < 800) return
+    const autoFrame = state.lens.open ? state.lens.playing : !state.paused && !state.slow
+    if (!changed && autoFrame && before.journal === state.bench.log && now - before.savedAt < 800) return
     const clean = packed === 'step:snow'
     const url = withShareState(location.href, clean ? '' : packed)
     const live = state.bench

@@ -57,7 +57,7 @@ export function describe(ui: View, frame: LabFrame): [string, string] {
       if (a.carbonate > a.calcium + .005) return ['白色几乎不再增加', '钙离子所剩很少。再加碳酸钠，能多结出的固体也很少。']
       return ['再加，还会变白吗？', '先留一份对照，再连续滴加碳酸钠。看每次新增的固体有多少。']
     case 'supply':
-      return ui.shown ? ['白云又长出来了', '补上缺少的钙离子，杯里剩下的碳酸根又能参与形成固体。'] :
+      return a.added.calcium > 0 && ui.bench[ui.cup]!.changes.some(e => e.reagent === 'calcium' && e.solid > 1e-7) ? ['白云又长出来了', '补上缺少的钙离子，杯里剩下的碳酸根又能参与形成固体。'] :
         ['缺的究竟是哪一种？', '换成氯化钙溶液，给杯中补一些钙离子。']
     case 'gas':
       return a.generated > 0 ? ['气泡去了哪里？', '醋酸和碳酸氢根反应生成二氧化碳。点进杯中，跟住其中一个碳。'] :
@@ -67,14 +67,18 @@ export function describe(ui: View, frame: LabFrame): [string, string] {
         ['天平为什么变轻了？', '这只烧杯是敞口的。只称杯中物质，逸出的二氧化碳就不在秤上了。']
     case 'ph':
       if (!ui.indicator) return ['颜色消失，酸碱性还在', '关掉甲基红显示，溶液的 pH 不变。']
-      if (ui.busy || a.added.base > 0) return ['同一种黄，多个 pH', '甲基红在 pH 4.4 到 6.0 之间由红转黄。黄色可以出现在微酸性和碱性溶液里。']
+      if (a.ph! >= 6) return ['同一种黄，多个 pH', '甲基红在 pH 4.4 到 6.0 之间由红转黄。黄色可以出现在微酸性和碱性溶液里。']
+      if (a.ph! >= 4.4) return ['从红到黄，经过橙色', '现在正处在甲基红的变色范围。再加一点碱，看 pH 怎样变化。']
+      if (a.added.base > 0) return ['还是红色，pH 变了', '甲基红要到 pH 4.4 左右才开始明显变色。']
       return ['颜色能告诉你多少？', '甲基红让醋酸溶液显出红色。逐滴加碱，留意颜色和 pH。']
     case 'dilute':
-      return ui.shown ? ['颜色可以几乎不变', '加水改变了浓度和 pH。指示剂只能提示范围，读不出精确数值。'] :
+      if (!ui.indicator) return ['隐藏颜色，看 pH', '比较加水前后的读数。开关甲基红不会改变 pH。']
+      return a.added.water > 0 ? ['颜色可以几乎不变', '加水改变了浓度和 pH。指示剂只能提示范围，读不出精确数值。'] :
         ['只加水，颜色会变吗？', '留一份原样，给另一杯加水。比较两杯的 pH。']
     case 'blank':
-      return ui.shown ? ['盐还在，浓度变小了', '加水后没有生成沉淀或气体。点进杯中，看散在水里的离子。'] :
-        ['透明，也可以什么都没发生', '给已经溶解的盐水加清水。液面升高，会出现白云吗？']
+      if (a.added.salt > 0) return ['盐都留在水里', '杯里的钠离子和氯离子仍然分散。观察浓度怎样随盐水和清水的加入而改变。']
+      return a.added.water > 0 ? ['盐还在，浓度变小了', '加水后没有生成沉淀或气体。点进杯中，看散在水里的离子。'] :
+        ['这次也会下雪吗？', '给已经溶解的盐水加清水。液面升高，会出现白云吗？']
     default: return ['烧杯里下雪了', '两杯透明的液体，白色的东西从哪儿来？']
   }
 }

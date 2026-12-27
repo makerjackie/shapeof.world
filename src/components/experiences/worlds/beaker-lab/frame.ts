@@ -46,6 +46,7 @@ export interface CupFrame {
   impacts: readonly Impact[] // recent events in chronological order
   stir: number // amplitude 0..1
   stirAge: number // seconds since stirring, Infinity when never stirred
+  stirAges?: readonly number[] // recent starts, newest first, including the latest
 }
 export interface LabFrame {
   width: number

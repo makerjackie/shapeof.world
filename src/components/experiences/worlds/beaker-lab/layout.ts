@@ -1,4 +1,4 @@
-import { clamp, current, recent, vesselTime, type CupId } from './bench'
+import { clamp, current, recent, recentStirs, vesselTime, type CupId } from './bench'
 import { cloudFocus } from './glass'
 import { CAPACITY_ML } from './model'
 import type { CupFrame, LabFrame, Point, Quality } from './frame'
@@ -13,6 +13,7 @@ export interface Viewport {
   clean: boolean
   cardTop?: number
   titleBottom?: number
+  toolbarLeft?: number
   lowerEdge?: number
 }
 export function upright(w: number, h: number) {
@@ -29,12 +30,12 @@ function placement(view: Viewport, pair: boolean, id: CupId) {
   // In portrait the tube enters from the right, just below the copy. Keep
   // the full vessel above an open sheet, including at 320 CSS px.
   const top = clean ? h * .125 : sheet ? Math.min(105, table * .32) :
-    tall ? Math.max(Math.min(248, h * .35), (view.titleBottom ?? 0) - 18) :
+    tall ? Math.max(Math.min(248, h * .35), (view.titleBottom ?? 0) + 16) :
       small ? 65 : Math.max(94, h * .128)
-  const width = Math.min(w * (pair ? clean ? .37 : .269 : tall ? .79 : .44), Math.max(74, (table - top) / 1.45))
+  const width = Math.min(w * (pair ? clean ? .37 : .262 : tall ? .79 : .44), Math.max(74, (table - top) / 1.45))
   const height = width * 1.16
-  const middle = clean || tall ? w / 2 : w * (pair ? .605 : .649)
-  const cx = pair ? middle + (id === 'A' ? -1 : 1) * Math.min(w * .165, width * .645) : middle
+  const middle = clean || tall ? w / 2 : w * (pair ? .617 : .649)
+  const cx = pair ? middle + (id === 'A' ? -1 : 1) * Math.min(w * .161, width * .645) : middle
   return { cx, width, height, bottom: table }
 }
 
@@ -50,8 +51,13 @@ function frameOf(r: Runner, view: Viewport, id: CupId, pair: boolean): CupFrame 
   const surface = bottom - .07 * width - (height - .16 * width) * (a.volume / CAPACITY_ML)
   const tip = { x: cx + x * width, y: bottom - height - width * .29 }
   const tall = upright(view.width, view.height)
-  const tilt = view.clean ? .291 : tall ? view.cardTop ? .65 :
-    clamp(Math.atan2(view.width - tip.x + 22, Math.max(52, tip.y - 169)), .82, 1.28) : view.height <= 510 ? -.34 : .291
+  // Keep the upper tube clear of the shell's source and sound controls.
+  const safeLeft = (view.toolbarLeft ?? view.width) - Math.max(18, width * .105)
+  const toHeader = Math.atan2(safeLeft - tip.x, Math.max(27, tip.y - 32))
+  const tilt = view.clean ? .291 : tall ? view.cardTop ?
+    clamp(Math.atan2(view.width * .34 - tip.x, Math.max(35, tip.y - 30)), -.88, .28) :
+    clamp(Math.atan2(view.width - tip.x + 22, Math.max(52, tip.y - 169)), .82, 1.28) :
+      clamp(toHeader, -1.24, view.height <= 510 ? -.95 : .291)
   const impacts = recent(v, time)
   const source = impacts.slice().reverse().find(e => b.mode === 'snow' ? e.solid > 1e-7 : b.mode === 'gas' ? e.gas > 0 : true)
   const age = source?.age ?? 24, stirAge = time - v.stirred
@@ -65,7 +71,7 @@ function frameOf(r: Runner, view: Viewport, id: CupId, pair: boolean): CupFrame 
     experiment: b.mode, reagent: flight?.dose.reagent ?? reagent, seed: b.seed,
     time, capacity: CAPACITY_ML, volume: a.volume, solid: a.solid, gas: a.gas, escaped: a.escaped, ph: a.ph,
     ions: a.ions, acetic: a.species.HAc, acetate: a.species.Ac,
-    color: indicator ? a.color : null, impacts, stirAge, stir: Math.exp(-stirAge / 1.7),
+    color: indicator ? a.color : null, impacts, stirAge, stirAges: recentStirs(b, id), stir: Math.exp(-stirAge / 1.7),
   }
   if (b.mode === 'snow' && a.solid > 0) frame.focus = cloudFocus(frame)
   return frame

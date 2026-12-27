@@ -11,18 +11,31 @@ const tracks = ['Ca', 'CO3', 'C', 'Na', 'Cl', 'H', 'OH'] as const
 const strength = (n: number): Strength => n === .5 || n === 2 ? n : 1
 type Params = Record<string, string>
 
-/** A public link describes a small recipe. No free text, interaction trace or client IDs.
- * Merge doses by reagent, preserving the last reagent. Times of gas releases are
- * represented by the equivalent age of a single batch at the same total extent. */
-function recipe(log: readonly Entry[], cup: CupId) {
-  const amounts = new Map<Reagent, number>()
+/** A public link contains totals by reagent, never coordinates over time,
+ * client identifiers or arbitrary text. Equal doses keep a count, so the
+ * default plateau retains its measured slope and change on the last drop. */
+function recipe(log: readonly Entry[], cup: CupId): string {
+  const amounts = new Map<Reagent, number[]>()
   for (const e of log) {
     if (e.type !== 'add' || e.cup !== cup) continue
-    const sum = (amounts.get(e.reagent) ?? 0) + e.ml
+    const items = amounts.get(e.reagent) ?? []
+    items.push(e.ml)
     amounts.delete(e.reagent)
-    amounts.set(e.reagent, sum)
+    amounts.set(e.reagent, items)
   }
-  return [...amounts].map(([k, ml]) => code[k] + String(ml)).join('~')
+  const parts: string[] = []
+  for (const [k, items] of amounts) {
+    const unit = items[0]
+    const token = (ml: number) => code[k] + Number(ml.toFixed(2))
+    if (items.length === 1) parts.push(token(unit))
+    else if (items.length <= 32 && items.every(ml => ml === unit)) parts.push(token(unit) + 'x' + items.length)
+    else {
+      // A mixed series is represented by its total and final dose.
+      const last = items.at(-1)!
+      parts.push(token(items.reduce((a, b) => a + b, 0) - last), token(last))
+    }
+  }
+  return parts.join('~')
 }
 
 function age(b: Bench, cup: CupId) {
@@ -55,24 +68,59 @@ export function publish(s: Setup): ShareState {
   if (s.inclusive) data.all = true
   if (!s.indicator) data.dye = false
   if (s.lens.open) {
+    if (s.focus && s.focus !== step) data.from = s.focus
     data.track = s.lens.track
     data.p = s.lens.progress
     if (s.lens.playing) data.play = true
   }
   return data
 }
-function addRecipe(bench: Bench, data: Params, key: string, cup: CupId, x: number): Bench {
+type Addition = { type: 'add'; cup: CupId; reagent: Reagent; ml: number; x: number }
+function additions(data: Params, key: string, cup: CupId, x: number): Addition[] {
   const raw = readPattern(data, key, /^[a-z0-9.~]{1,64}$/, '')
-  let b = bench
-  for (const item of raw.split('~').slice(0, 4)) {
-    const match = /^([cnabows])(\d{1,3}(?:\.\d{1,2})?)$/.exec(item)
+  const list: Addition[] = []
+  for (const item of raw.split('~').slice(0, 8)) {
+    const match = /^([cnabows])(\d{1,3}(?:\.\d{1,2})?)(?:x(\d{1,2}))?$/.exec(item)
     if (!match) continue
     const reagent = reagents.find(k => code[k] === match[1])
-    const ml = Number(match[2])
-    if (!reagent || ml <= 0 || ml > 100) continue
-    b = commit(b, { type: 'add', cup, x, reagent, ml })
+    const ml = Number(match[2]), count = Number(match[3] ?? 1)
+    if (!reagent || ml <= 0 || ml * count > 100 || count > 32 || count < 1) continue
+    for (let i = 0; i < count; i++) list.push({ type: 'add', cup, x, reagent, ml })
   }
-  return b
+  return list
+}
+
+/** A shared sample uses regular timing. The exact local journal is separate. */
+function sample(step: (typeof stops)[number], stock: Strength, data: Params, aim: number): Bench {
+  const mode = chapter(step)
+  const pair = readOption(data, 'pair', ['snapshot', 'split', ''] as const, '')
+  if (!data.a && !pair) return example(step, stock)
+  const original = pair === 'snapshot' ? strength(readNumber(data, 'original', stock)) : stock
+  const ageA = readNumber(data, 'age', 1.32, { min: 0, max: 120 })
+  const ageB = readNumber(data, 'ref', ageA, { min: 0, max: 120 })
+  let b = prepare(mode, original)
+  const gap = mode === 'gas' ? 0 : .48
+  if (pair) {
+    for (const e of additions(data, 'start', 'A', aim)) b = commit(elapse(b, gap), e)
+    if (pair === 'snapshot' && mode !== 'gas') b = elapse(b, ageB)
+    b = commit(b, { type: pair })
+    if (original !== stock) b = commit(b, { type: 'strength', value: stock })
+  }
+  const A = additions(data, 'a', 'A', aim)
+  const B = pair === 'split' ? additions(data, 'b', 'B', aim) : []
+  if (mode === 'gas') {
+    for (const e of [...A, ...B]) b = commit(b, e)
+    if (!pair) return elapse(b, ageA)
+    return commit(elapse(b, Math.max(ageA, ageB)), { type: 'residence', a: ageA, b: ageB })
+  }
+  const duration = Math.max(pair === 'snapshot' && !A.length ? ageA - ageB : ageA + A.length * gap,
+    pair === 'split' ? ageB + B.length * gap : 0)
+  const end = b.time + duration
+  const schedule = (doses: Addition[], age: number) =>
+    doses.map((dose, i) => ({ dose, at: end - age - (doses.length - 1 - i) * gap }))
+  for (const { dose, at } of [...schedule(A, ageA), ...schedule(B, ageB)].sort((u, v) => u.at - v.at))
+    b = commit(elapse(b, at - b.time), dose)
+  return elapse(b, end - b.time)
 }
 
 export function restore(data: Params): Setup {
@@ -80,41 +128,25 @@ export function restore(data: Params): Setup {
   const mode = chapter(step)
   const aim = readNumber(data, 'x', .12, { min: -.32, max: .32 })
   const stock = strength(readNumber(data, 'stock', 1))
-  const pair = readOption(data, 'pair', ['snapshot', 'split', ''] as const, '')
-  let b = !data.a && !pair ? example(step, stock) : prepare(mode, stock)
-  if (pair) {
-    const original = pair === 'snapshot' ? strength(readNumber(data, 'original', stock)) : stock
-    b = addRecipe(prepare(mode, original), data, 'start', 'A', aim)
-    b = commit(b, { type: pair })
-    if (original !== stock) b = commit(b, { type: 'strength', value: stock })
-    if (pair === 'split') b = addRecipe(b, data, 'b', 'B', aim)
-  }
-  if (data.a) b = addRecipe(b, data, 'a', 'A', aim)
-  if (data.a || pair) {
-    const ageA = readNumber(data, 'age', 1.32, { min: 0, max: 120 })
-    const ageB = readNumber(data, 'ref', ageA, { min: 0, max: 120 })
-    const time = pair ? Math.max(ageA, ageB) : ageA
-    // A split has one clock. Place each aggregate addition at the time that
-    // reproduces the corresponding vessel's CO₂ residence or last cloud.
-    const place = (id: CupId, age: number) => {
-      const v = b[id]!
-      const offset = time - age
-      return { ...v, at: offset, changes: v.changes.map(c => ({ ...c, at: offset })) }
-    }
-    b = elapse({ ...b, A: place('A', ageA), B: b.B && place('B', ageB), recordedAt: b.B ? time : undefined }, time)
-  }
+  const b = sample(step, stock, data, aim)
+  const cup = b.B && data.cup === 'B' ? 'B' : 'A'
   const lens = freshLens(mode)
   if (step === 'ions' || step === 'carbon' || tracks.includes(data.track as typeof tracks[number])) {
     lens.open = true
     lens.zoom = 1
-    lens.track = readOption(data, 'track', tracks, lens.track)
+    const a = current(b, cup).reading
+    if (mode === 'ph' && a.ph! > 7) lens.track = 'OH'
+    const track = readOption(data, 'track', tracks, lens.track)
+    if (track === 'C' ? mode === 'gas' : track === 'H' || track === 'OH' ? mode === 'ph' :
+      a.ions[track] > 0 || ((track === 'Ca' || track === 'CO3') && a.solid > 0)) lens.track = track
     lens.progress = readNumber(data, 'p', .5, { min: 0, max: 1 })
     lens.time = lens.progress * filmSeconds
     lens.playing = readBoolean(data, 'play', false) && lens.progress < 1
   }
+  const from = readOption(data, 'from', stops, step)
+  const focus = focusOf(lens.open && chapter(from) === mode ? from : step)
   return {
-    ...initial(), bench: b, lens, focus: focusOf(step), aim,
-    cup: b.B && data.cup === 'B' ? 'B' : 'A',
+    ...initial(), bench: b, lens, focus, aim, cup,
     reagent: readOption(data, 'feed', reagents, featured(step)),
     amount: readNumber(data, 'ml', 1, { min: .25, max: 5 }),
     indicator: readBoolean(data, 'dye', true), inclusive: readBoolean(data, 'all', false),

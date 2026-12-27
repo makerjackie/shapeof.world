@@ -161,7 +161,7 @@ export class Runner {
     this.flight = { dose: { ...dose }, start: this.bench.time, duration: this.reduced ? .07 : .31 }
     return true
   }
-  private land() {
+  private land(audible: boolean) {
     const { dose, start } = this.flight!
     const s = this.state, v = s.bench[s.cup]!
     const b = commit(s.bench, { type: 'add', cup: s.cup, ...dose, releasedAt: start })
@@ -169,12 +169,16 @@ export class Runner {
     if (s.bench === b) { this.cancel(); this.signal('full'); return }
     s.bench = b
     const after = b[s.cup]!.reading
-    this.play('drop', .32 + .32 * Math.sqrt(dose.ml))
+    if (audible) this.play('drop', .32 + .32 * Math.sqrt(dose.ml))
     if (after.generated > v.reading.generated) this.nextBubble = b.time + .1
-    if (this.demo && this.stop === 'snow' && !this.stream) this.freezeAt = b.time + 1.32
+    // A single, first visible cloud waits for inspection. Holding the tube or
+    // tapping repeatedly takes control of the clock and bypasses the stop.
+    if (this.stop === 'snow' && !this.stream && !this.extra.length && v.reading.solid === 0 && after.solid > 0)
+      this.freezeAt = b.time + 1.32
     if (!this.stream && !this.extra.length) this.demo = false
-    const noVisibleChange = s.bench.mode === 'blank' || (s.bench.mode === 'snow' && after.solid < 1e-10)
-    this.signal(noVisibleChange && !this.busy ? 'clear' : null)
+    const noVisibleChange = s.bench.mode === 'blank' ||
+      (s.bench.mode === 'snow' && after.solid < 1e-10 && v.reading.solid < 1e-10)
+    if (audible) this.signal(noVisibleChange && !this.busy ? 'clear' : null)
   }
   /** A continued press and repeated taps use the very same flight and impact code. */
   drop(reagent = this.state.reagent, ml = this.state.amount) {
@@ -237,10 +241,16 @@ export class Runner {
     this.edit({ type: 'strength', value })
   }
   undo() {
-    const inAir = !!this.flight
+    const released = this.flight?.start
     this.cancel()
-    if (!inAir) this.state.bench = undo(this.bench)
+    this.state.bench = released === undefined ? undo(this.bench) : { ...this.bench, time: released }
     if (!this.bench.B || this.bench.comparison === 'snapshot') this.state.cup = 'A'
+    const a = this.bench[this.state.cup]!.reading
+    if ((this.bench.mode === 'snow' && !a.solid) || (this.bench.mode === 'gas' && !a.generated) ||
+      (this.bench.mode === 'ph' && !a.added.base)) {
+      this.state.focus = null
+      this.state.inclusive = false
+    }
     this.state.lens = freshLens(this.bench.mode)
     this.state.paused = true
     this.panel = null
@@ -288,7 +298,7 @@ export class Runner {
     for (let i = 0; this.busy && i < 60; i++) this.advance(.5, false)
     this.cancel()
   }
-  enter(stop: Stop) {
+  enter(stop: Stop, keepPaused = false) {
     const mode = chapter(stop)
     const same = this.bench.mode === mode
     if (same && stop !== this.stop && this.demo) this.finishDemo()
@@ -311,7 +321,7 @@ export class Runner {
     } else {
       if (s.lens.open) this.zoom(false)
       if (this.frozen && !['carbon', 'ions'].includes(stop)) s.cup = 'A'
-      s.paused = mode === 'snow' || (fromMicro && stop === mode)
+      s.paused = keepPaused || mode === 'snow' || (fromMicro && stop === mode)
       s.slow = false
     }
     this.state.focus = focusOf(stop)
@@ -352,7 +362,10 @@ export class Runner {
       if (lens.playing && lens.zoom === 1) {
         lens.progress = clamp(lens.progress + dt / filmSeconds)
         lens.time = lens.progress * filmSeconds
-        if (lens.progress >= 1) lens.playing = false
+        if (lens.progress >= 1) {
+          lens.playing = false
+          this.signal()
+        }
       }
     } else if (!s.paused) this.advance(dt * (s.slow ? .25 : 1), true)
     this.uiTime += dt
@@ -370,7 +383,7 @@ export class Runner {
       this.state.bench = elapse(this.bench, now - this.bench.time)
       if (now < next) break
       if (this.flight) {
-        this.land()
+        this.land(audible)
         const extra = this.extra.shift()
         if (extra) this.release(extra)
       } else if (this.stream) {
@@ -383,7 +396,7 @@ export class Runner {
     if (this.bench.time >= this.freezeAt) {
       this.freezeAt = Infinity
       this.state.paused = true
-      this.signal()
+      if (audible) this.signal()
     }
     if (audible && this.bench.mode === 'gas' && !this.frozen && this.bench.time >= this.nextBubble) {
       const gas = current(this.bench, this.state.cup).reading.gas

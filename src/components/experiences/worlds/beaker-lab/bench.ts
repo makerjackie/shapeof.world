@@ -15,6 +15,8 @@ export type Event =
   | { type: 'stir'; cup: CupId }
   | { type: 'snapshot' | 'split' | 'release' }
   | { type: 'strength'; value: Strength }
+  /** Equivalent gas ages of a pair reconstructed from a public recipe. */
+  | { type: 'residence'; a: number; b: number }
 export type Entry = Event & { at: number }
 export type Change = Omit<Impact, 'age'> & { at: number }
 export interface Vessel {
@@ -59,7 +61,11 @@ export function vesselTime(b: Bench, id: CupId) {
 export function current(b: Bench, id: CupId): Vessel {
   const v = b[id] ?? b.A
   const time = vesselTime(b, id)
-  return time <= v.at ? v : vessel(advance(v.sample, time - v.at), time, v.changes, v.stirred)
+  if (time <= v.at) return v
+  const sample = advance(v.sample, time - v.at)
+  return sample.composition === v.sample.composition
+    ? { ...v, at: time, sample, reading: { ...v.reading, time: sample.time } }
+    : vessel(sample, time, v.changes, v.stirred)
 }
 
 export type Refusal = 'unmodeled' | 'full' | 'frozen' | 'invalid'
@@ -91,8 +97,20 @@ export function commit(b: Bench, e: Event): Bench {
   const { time } = b
   const log = [...b.log, { ...e, at: time }]
   switch (e.type) {
+    case 'residence': {
+      // Imported gas doses are aggregates. Each side of a split (or a frozen
+      // aliquot) can have a different residence time. Record this one clock
+      // adjustment so reload, replay and later undo all retain both readings.
+      if (b.mode !== 'gas' || !b.B || b.log.some(event => event.at !== 0 || event.type === 'residence') ||
+        ![e.a, e.b].every(n => Number.isFinite(n) && n >= 0 && n <= Math.min(120, time))) return b
+      const position = (v: Vessel, age: number) => {
+        const at = time - age
+        return vessel({ ...v.sample, time: at }, at, v.changes.map(c => ({ ...c, at })), v.stirred)
+      }
+      return { ...b, A: position(b.A, e.a), B: position(b.B, e.b), recordedAt: time, log }
+    }
     case 'snapshot':
-      if (b.B) return b
+      if (b.comparison === 'split') return b
       return { ...b, comparison: 'snapshot', B: current(b, 'A'), recordedAt: time, log }
     case 'release':
       if (b.comparison !== 'snapshot') return b
@@ -103,7 +121,7 @@ export function commit(b: Bench, e: Event): Bench {
       return { ...b, comparison: 'split', A, B, recordedAt: time, log }
     }
     case 'strength': {
-      if (b.comparison === 'split' || e.value === b.strength) return b
+      if (b.comparison === 'split' || e.value === b.strength || ![.5, 1, 2].includes(e.value)) return b
       // Counterfactual. Repeat the same additions at the same instants, keeping the reference intact.
       let v = vessel(createSample(b.mode, e.value))
       for (const dose of b.A.changes) {
@@ -134,10 +152,26 @@ export function replay(mode: Experiment, initial: Strength, log: readonly Entry[
 export function undo(b: Bench): Bench {
   if (!b.log.length) return b
   let i = b.log.length - 1
-  while (i > 0 && b.log[i].type === 'stir') i--
+  while (i > 0 && (b.log[i].type === 'stir' || b.log[i].type === 'residence')) i--
   const e = b.log[i]
   const before = e.type === 'add' ? e.releasedAt ?? e.at : e.at
   return replay(b.mode, b.initial, b.log.slice(0, i), Math.max(b.log[i - 1]?.at ?? 0, before), b.seed)
+}
+
+/** A snapshot inherits the earlier stirring of A and never any later
+ * motion. An actual split inherits it up to division, then acts independently. */
+export function recentStirs(b: Bench, id: CupId): number[] | undefined {
+  const time = vesselTime(b, id)
+  if (time - b[id]!.stirred > 10) return undefined
+  let source = id
+  const ages: number[] = []
+  for (let i = b.log.length - 1; i >= 0; i--) {
+    const e = b.log[i]
+    if (time - e.at > 10) break
+    if (source === 'B' && (e.type === 'split' || e.type === 'snapshot')) source = 'A'
+    if (e.type === 'stir' && e.cup === source && e.at <= time) ages.push(time - e.at)
+  }
+  return ages
 }
 
 export function recent(v: Vessel, t: number): Impact[] {

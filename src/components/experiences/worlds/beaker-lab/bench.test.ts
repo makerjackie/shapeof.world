@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { CAPACITY_ML } from './model'
-import { current, prepare, commit, elapse, replay, undo, type Bench } from './bench'
+import { current, prepare, commit, elapse, recentStirs, replay, undo, type Bench } from './bench'
 import { Runner } from './runner'
 import { route } from './tour'
 import { frameFor, aimAt, hitCup, localPoint } from './layout'
@@ -58,6 +58,23 @@ describe('event ledger', () => {
     expect(r.message).toBe('frozen')
     r.edit({ type: 'stir', cup: 'B' })
     expect(current(r.bench, 'B')).toEqual(saved)
+  })
+  it('keeps only the stir impulses that actually reached each vessel', () => {
+    const stirred = commit(elapse(drop(prepare()), 14), { type: 'stir', cup: 'A' })
+    const initial = commit(elapse(stirred, 1), { type: 'stir', cup: 'A' })
+    const frozen = commit(elapse(initial, 2), { type: 'snapshot' })
+    const now = commit(frozen, { type: 'stir', cup: 'A' })
+    expect(recentStirs(now, 'A')).toEqual([0, 2, 3])
+    expect(recentStirs(elapse(now, 40), 'B')).toEqual([2, 3])
+    expect(recentStirs(elapse(now, 40), 'A')).toBeUndefined()
+    let pair = commit(elapse(initial, 2), { type: 'split' })
+    pair = commit(pair, { type: 'stir', cup: 'A' })
+    pair = commit(elapse(pair, 1), { type: 'stir', cup: 'B' })
+    expect(recentStirs(pair, 'A')).toEqual([1, 3, 4])
+    expect(recentStirs(pair, 'B')).toEqual([0, 3, 4])
+    const again = replay('snow', 1, pair.log, pair.time)
+    expect(recentStirs(again, 'B')).toEqual([0, 3, 4])
+    expect(current(again, 'B').reading.solid * 2).toBeCloseTo(current(stirred, 'A').reading.solid, 12)
   })
   it('recomputes the same history when changing initial stock, leaving a frozen original', () => {
     const r = new Runner()
@@ -215,5 +232,127 @@ describe('camera and public samples', () => {
     expect(r.state.aim).toBe(.32)
     expect(r.state.amount).toBe(.25)
     expect(r.state.reagent).toBe('carbonate')
+  })
+})
+
+describe('interaction and share regressions', () => {
+  const copy = (r: Runner) => new Runner(restore(decodeShareState(encodeShareState(publish(r.state)))))
+
+  it('freezes an aimed first drop and reports the final frame exactly once stopped', () => {
+    const r = new Runner()
+    r.aim(-.22)
+    r.drop()
+    go(r, 3)
+    expect(r.state.paused).toBe(true)
+    expect(frameFor(r, port).active.impacts.at(-1)!.age).toBeCloseTo(1.32)
+    r.zoom(true)
+    let end = r.view()
+    r.notify = () => { end = r.view() }
+    go(r, 6.9, .033)
+    expect(end.lens.progress).toBe(1)
+    expect(end.lens.playing).toBe(false)
+    r.enter('limit')
+    r.edit({ type:'stir', cup:'A' })
+    r.undo()
+    expect(r.stop).toBe('snow')
+    expect(r.bench.log).toHaveLength(0)
+  })
+
+  it('never turns a skipped demonstration into a burst of sound', () => {
+    const r = new Runner()
+    r.enter('limit')
+    r.show()
+    let impacts = 0
+    r.sound = e => { if (e.kind === 'drop') impacts++ }
+    r.enter('supply')
+    expect(impacts).toBe(0)
+    expect(r.bench.A.reading.solidMg).toBeCloseTo(23.934, 2)
+  })
+
+  it('cancels an in-flight dose back at its actual release, before any gas loss since then', () => {
+    const r = new Runner()
+    r.enter('gas')
+    r.drop()
+    go(r, 2)
+    const before = current(r.bench, 'A')
+    r.drop()
+    go(r, .2)
+    r.undo()
+    expect(current(r.bench, 'A')).toEqual(before)
+    r.zoom(true)
+    go(r, 2)
+    r.enter('balance', true)
+    go(r, 2)
+    expect(current(r.bench, 'A')).toEqual(before)
+  })
+
+  it('keeps the last increment and graph of a shared plateau, including a return from the lens', () => {
+    const r = new Runner()
+    r.enter('limit')
+    r.show()
+    go(r, 6)
+    r.zoom(true)
+    r.follow('Cl')
+    r.seek(.73)
+    const fresh = copy(r)
+    expect(fresh.state.lens.track).toBe('Cl')
+    expect(fresh.state.lens.progress).toBeCloseTo(.73)
+    fresh.zoom(false)
+    expect(fresh.stop).toBe('limit')
+    expect(fresh.bench.A.changes).toHaveLength(12)
+    expect(fresh.bench.A.changes.map(e => e.solid)).toEqual(r.bench.A.changes.map(e => e.solid))
+    expect(fresh.bench.B?.reading.solid).toEqual(r.bench.B?.reading.solid)
+    expect(replay('snow',1,fresh.bench.log,fresh.bench.time)).toEqual(fresh.bench)
+  })
+
+  it('updates a reference explicitly and permits undo without disrupting an actual split', () => {
+    const r = new Runner()
+    r.enter('supply')
+    const first = r.bench.B
+    r.edit({ type:'snapshot' })
+    expect(r.bench.B!.reading.solid).toBe(r.bench.A.reading.solid)
+    r.undo()
+    expect(r.bench.B).toEqual(first)
+    r.edit({ type:'release' })
+    r.edit({ type:'split' })
+    const pair = r.bench
+    r.edit({ type:'snapshot' })
+    expect(r.bench).toBe(pair)
+  })
+
+  for (const type of ['snapshot','split'] as const) {
+    it('restores different gas residence times through share → reload → add → undo for ' + type, () => {
+      const r = new Runner()
+      r.enter('gas')
+      r.show()
+      go(r, 3)
+      r.edit({ type })
+      r.drop()
+      go(r, 1)
+      if (type === 'split') { r.select('B'); r.drop('acid', 2) }
+      go(r, 2)
+      r.pause()
+      const fresh = copy(r)
+      const b = replay('gas',fresh.bench.initial,fresh.bench.log,fresh.bench.time)
+      expect(b).toEqual(fresh.bench)
+      for (const id of ['A','B'] as const) {
+        const actual = current(b, id).reading
+        expect(actual.gas).toBeCloseTo(current(r.bench,id).reading.gas, 6)
+        expect(actual.escapedMg + actual.massInCupMg).toBeCloseTo(actual.massTotalMg, 9)
+      }
+      fresh.drop('water', 1)
+      go(fresh, 3)
+      fresh.undo()
+      expect(current(fresh.bench,fresh.state.cup)).toEqual(current(b, fresh.state.cup))
+    })
+  }
+
+  it('never lets a malformed recipe select a nonexistent species or expand large runs', () => {
+    const s = restore({ step:'ions', track:'Na', a:'n1x999~a1x25', from:'balance' })
+    expect(s.lens.track).toBe('Ca')
+    expect(s.bench.A.changes).toHaveLength(0)
+    expect(s.focus).toBe(null)
+    expect(restore({ step:'carbon', track:'CO3' }).lens.track).toBe('C')
+    expect(restore({ step:'ph', track:'C' }).lens.track).toBe('H')
   })
 })

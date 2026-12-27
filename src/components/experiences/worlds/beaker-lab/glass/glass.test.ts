@@ -47,6 +47,34 @@ describe('optical state', () => {
     expect(distribution({ ...cup, stirAge: 15 }, 569)).toEqual(settled)
     expect(distribution(sample(), 569)).toEqual(distribution(sample({ frozen: true }), 569))
   })
+  it('preserves the suspended fraction, settling front and focus through consecutive stirs', () => {
+    const cup = sample({ impacts: [], solid: .24 })
+    for (const prior of [.13, 1, 5.4, 9]) {
+      const before = { ...cup, stirAge: prior }
+      const again = (t: number) => ({ ...cup, stirAge: t, stirAges: [t, prior + t] })
+      expect(distribution(again(0), 569)).toEqual(distribution(before, 569))
+      expect(cloudFocus(again(0))).toEqual(cloudFocus(before))
+      let last = cloudFocus(before)
+      for (let step = 1; step <= 50; step++) {
+        const frame = again(step / 100)
+        const focus = cloudFocus(frame)
+        expect(Math.abs(focus.y - last.y)).toBeLessThan(5)
+        last = focus
+      }
+      expect(distribution(again(.5), 569).haze).toBeCloseTo(cup.solid * .86)
+      expect(distribution(again(10), 569)).toEqual(distribution(cup, 569))
+    }
+  })
+  it('does not count the bed twice when repeated stirs overlap a fresh plume', () => {
+    for (const t of [0, .16, .43, .94, 3, 7, 11]) {
+      const cup = sample({ solid: .24, stirAge: t, stirAges: [t, t + .12, t + .46, t + 4] })
+      const { bed, haze, plumes, front } = distribution(cup, 569)
+      expect(bed).toBeGreaterThanOrEqual((cup.solid - .0283) * .14 - 1e-12)
+      expect(front).toBeGreaterThanOrEqual(0)
+      expect(front).toBeLessThanOrEqual(1)
+      expect(haze + bed + plumes.reduce((sum, p) => sum + p.power * .0283, 0)).toBeCloseTo(cup.solid, 9)
+    }
+  })
   it('follows the cloud, ignoring a fresh but practically non-producing drop across the cup', () => {
     const first = impact({ x: -.32 })
     const extra = impact({ id: 2, x: .32, solid: .000009, age: .2 })

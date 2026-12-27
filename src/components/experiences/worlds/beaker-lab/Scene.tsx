@@ -37,7 +37,7 @@ export function Scene({ lab, locale, label, onSize, onUpdate }: Props) {
     let alive = true, unlocked = false
     let size: Viewport, frame: LabFrame
     let job = 0, last = 0, lastPaint = 0, quality = initialQuality()
-    let nextPaint = true, drawing = false
+    let nextPaint = true, drawing = false, wasMoving = false
     const costs: number[] = []
     const shell = target.closest('.experience-page')
     const silent = () => latest.current.muted || document.hidden || isWorldPaused()
@@ -78,7 +78,10 @@ export function Scene({ lab, locale, label, onSize, onUpdate }: Props) {
         const rect = target.parentElement?.querySelector<HTMLElement>(selector)?.getBoundingClientRect()
         return rect?.height ? rect[side] - box.top : undefined
       }
+      const sourceButton = Array.from(shell?.querySelectorAll<HTMLElement>('.experience-sources-button') ?? [])
+        .map(el => el.getBoundingClientRect()).find(rect => rect.width > 0)
       size = { width, height, dpr, quality, locale: latest.current.locale, clean,
+        toolbarLeft: sourceButton ? sourceButton.left - box.left : undefined,
         cardTop: anchor('.wk-card', 'top'), titleBottom: anchor('.wk-title','bottom'),
         lowerEdge: anchor('.wk-tools','top') }
       target.dataset.quality = quality
@@ -114,11 +117,12 @@ export function Scene({ lab, locale, label, onSize, onUpdate }: Props) {
       const idle = !lab.busy && !lab.bench.log.length
       const moving = lensMotion || (!s.paused && !(lab.reduced && idle))
       const interval = quality === 'low' || (idle && !lensMotion) ? 30 : 14
-      if (nextPaint || !moving || now - lastPaint >= interval) {
+      if (nextPaint || (!moving && wasMoving) || (moving && now - lastPaint >= interval)) {
         lastPaint = now
         nextPaint = false
         paint()
       }
+      wasMoving = moving
       if (moving || lab.message) wake()
       else last = 0
     }

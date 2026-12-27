@@ -4,7 +4,7 @@ import {
 import { useEffect, useRef } from 'react'
 import { Action, Card, Slider, Tabs } from '~/components/experiences/world-kit'
 import { useExperienceI18n } from '~/i18n/experience'
-import { reagents } from './bench'
+import { current, reagents } from './bench'
 import { canAdd, FEED_MOLAR, START_MOLAR, type Reagent } from './model'
 import { format, formulas, ionName, names, quantity } from './words'
 import { Indicator, mmol, Weigh, YieldCurve, type Controls } from './Readings'
@@ -21,7 +21,7 @@ function Reagents({ ui, lab }: Controls) {
     <label className="bl-field">
       <span>{tx('滴管')}</span>
       <select value={ui.reagent} aria-label={tx('选择试剂')} onChange={e => lab.choose(e.target.value as Reagent)}>
-        {ordered.map(k => <option key={k} value={k}>{tx(names[k])} · {formulas[k]}{!supported(k) ? ' · ' + tx('未模拟') : ''}</option>)}
+        {ordered.map(k => <option key={k} value={k}>{tx(names[k])}{!supported(k) ? ' · ' + tx('未模拟') : ''}</option>)}
       </select>
     </label>
     <div className="bl-field"><span>{tx('每滴代表')}</span><b>{format(ui.amount)} mL</b></div>
@@ -45,6 +45,7 @@ function Reagents({ ui, lab }: Controls) {
 
 function Compare({ ui, lab }: Controls) {
   const tx = useExperienceI18n(), b = ui.bench, stock = starters[b.mode]
+  const differentAdditions = b.B && b.A.changes.length !== b.B.changes.length
   return <>
     {b.comparison === 'split' ? <>
       <p>{tx('两杯都可以继续加料。初始溶液、已加物料和此前逸出的记录各算一半。')}</p>
@@ -54,8 +55,12 @@ function Compare({ ui, lab }: Controls) {
     </> : <>
       {b.comparison === 'snapshot' ? <>
         <p>{tx('B 留在取样时刻，不参加总量统计。改变 A 杯用量来对比。')}</p>
-        <div className="bl-field"><span>A</span><b>{quantity(ui, b.A.reading)}</b></div>
+        <div className="bl-field"><span>A</span><b>{quantity(ui, current(b, 'A').reading)}</b></div>
         <div className="bl-field"><span>{tx('对照快照')}</span><b>{quantity(ui, b.B!.reading)}</b></div>
+        {differentAdditions && <div className="bl-choice">
+          <small>{tx('两杯的加料记录不同。想只比较起始浓度，可先更新快照。')}</small>
+          <Action outline icon={Eye} onClick={() => lab.edit({ type: 'snapshot' })}>{tx('用当前 A 杯更新快照')}</Action>
+        </div>}
         <Action icon={Eye} onClick={() => lab.edit({ type: 'release' })}>{tx('收起快照')}</Action>
       </> : <>
         <div className="bl-choice"><Action outline icon={Eye} onClick={() => lab.edit({ type:'snapshot' })}>{tx('保留对照快照')}</Action>

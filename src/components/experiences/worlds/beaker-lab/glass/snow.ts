@@ -45,8 +45,21 @@ export function distribution(cup: CupFrame, depth: number) {
       })
     }
   }
-  const resuspended = bed * .86 * smooth(0, .46, cup.stirAge) * (1 - smooth(1.52, 10, cup.stirAge))
-  clear += resuspended * smooth(2.1, 10, cup.stirAge)
+  // Successive stirs lift the same bed. Track the strongest lift and the
+  // portion still high in the water separately so that neither the mass nor
+  // the settling front jumps when a newer pulse overtakes the previous one.
+  let resuspended = 0
+  let upper = 0
+  if (bed > 0) {
+    const ages = cup.stirAges?.length ? cup.stirAges : [cup.stirAge]
+    for (const age of ages) {
+      if (age >= 10) break
+      const lifted = bed * .86 * smooth(0, .46, age) * (1 - smooth(1.52, 10, age))
+      resuspended = Math.max(resuspended, lifted)
+      upper = Math.max(upper, lifted * (1 - smooth(2.1, 10, age)))
+    }
+  }
+  clear += resuspended - upper
   haze += resuspended
   return { plumes, bed: bed - resuspended, haze, front: haze ? clear / haze : 0, drift: haze ? drift / haze : 0 }
 }

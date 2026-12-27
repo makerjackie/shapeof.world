@@ -1,3 +1,4 @@
+import { setGuideAutoplay } from '~/components/experiences/GuideTour'
 import { hitMicro } from './micro'
 import { aimAt, hitCup, hitDropper, localPoint } from './layout'
 import type { LabFrame, Point } from './frame'
@@ -19,14 +20,22 @@ export function attachInput(canvas: HTMLCanvasElement, r: Runner, get: () => Lab
     if (h && canvas.hasPointerCapture(h.id)) canvas.releasePointerCapture(h.id)
     canvas.removeAttribute('data-hold')
   }
+  const takeOver = () => {
+    if (canvas.closest('[data-guide-autoplay="true"]')) setGuideAutoplay('beaker-lab', false)
+  }
   const down = (e: PointerEvent) => {
     if (!e.isPrimary || e.button !== 0 || hand) return
+    // A finger often starts a stir on the Pin over the liquid. Capture from
+    // either target, retaining the native button for keyboard activation.
+    const onPin = e.target instanceof Element && !!e.target.closest('.wk-pin')
+    if (e.target !== canvas && !onPin) return
+    takeOver()
     const p = local(e)
     const f = get(), c = f.active
     const other = f.cups.find(cup => cup.id !== c.id && hitCup(cup, p))
     if (!r.state.lens.open && other) { r.select(other.id); return }
     if (r.panel && !r.state.lens.open && !hitCup(c, p) && !hitDropper(c, p)) { r.toggle(null); return }
-    const kind = r.state.lens.open ? 'lens' : hitDropper(c, p) && !c.frozen ? 'drop' : hitCup(c, p) ? 'cup' : null
+    const kind = r.state.lens.open ? 'lens' : onPin ? 'cup' : hitDropper(c, p) && !c.frozen ? 'drop' : hitCup(c, p) ? 'cup' : null
     if (!kind) return
     e.preventDefault()
     canvas.setPointerCapture(e.pointerId)
@@ -85,10 +94,13 @@ export function attachInput(canvas: HTMLCanvasElement, r: Runner, get: () => Lab
   const key = (e: KeyboardEvent) => {
     if (e.defaultPrevented || e.repeat || e.isComposing || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return
     const target = e.target instanceof Element ? e.target : null
-    if (target?.closest('input,select,textarea,[contenteditable="true"]') || document.querySelector('dialog[open]')) return
+    if (document.querySelector('dialog[open]')) return
+    if (target?.closest('input,select,textarea,[contenteditable="true"]') &&
+      !(e.key === 'Escape' && target.matches('input[type="range"]'))) return
     const stage = canvas.closest('.experience-stage')
     if (stage?.closest('[inert], [data-panel-open="true"]') || (target && !stage?.contains(target) && target !== document.body)) return
     const ch = e.key.toLowerCase()
+    if (ch === 'escape' && stage?.closest('[data-overlays-hidden="true"]')) return
     if (ch === 'escape' && r.panel) r.toggle(null)
     else if ((ch === 'escape' || ch === 'm') && r.state.lens.open) r.zoom(false)
     else if (ch === 'p') r.pause()
@@ -97,17 +109,21 @@ export function attachInput(canvas: HTMLCanvasElement, r: Runner, get: () => Lab
     else if (ch === 'd' && !r.state.lens.open) r.drop()
     else if (ch === 's' && !r.state.lens.open) r.edit({ type: 'stir', cup: r.state.cup })
     else return
+    takeOver()
     e.preventDefault()
   }
   const context = (e: Event) => e.preventDefault()
   const abort = new AbortController(), opts = { signal: abort.signal }
-  canvas.addEventListener('pointerdown', down, opts)
+  const surface = canvas.parentElement ?? canvas
+  surface.addEventListener('pointerdown', down, opts)
   canvas.addEventListener('pointermove', move, opts)
   canvas.addEventListener('pointerup', up, opts)
   canvas.addEventListener('lostpointercapture', clear, opts)
   canvas.addEventListener('pointercancel', clear, opts)
   canvas.addEventListener('contextmenu', context, opts)
-  window.addEventListener('keydown', key, opts)
+  // The shell handles unclaimed Escape on window. Claim it here only for
+  // an open local card or microscope, without trapping browser navigation.
+  document.addEventListener('keydown', key, opts)
   window.addEventListener('blur', clear, opts)
   document.addEventListener('visibilitychange', clear, opts)
   return () => { abort.abort(); clear() }
