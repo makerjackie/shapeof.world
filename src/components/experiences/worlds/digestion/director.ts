@@ -243,24 +243,31 @@ export class Director {
       const now = this.readLive?.()
       return !this.disposed && ticket === this.loading && now?.beat === beat && now.reset === reset &&
         now.playing && !now.reduced && !!now.trace && !now.trace.preview &&
-        !document.hidden && !isWorldPaused() && !this.cache.has(id)
+        !document.hidden && !isWorldPaused()
     }
     void load[id]().then(build => {
-      if (!wanted()) return
+      if (!wanted() || this.cache.has(id)) return
       this.idle = window.requestIdleCallback(() => {
         this.idle = undefined
-        if (!wanted()) return
+        if (!wanted() || this.cache.has(id)) return
         let lens: Lens | undefined
         try {
           lens = build()
-          // Geometry only. Compile materials on the first visible draw so
-          // discarded and hidden variants never allocate unused shaders.
+          const advance = this.finish.prepare(this.scene,lens,this.fog)
           lens.root.visible = false
           this.scene.add(lens.root)
           this.remember(id,lens)
+          const warm = (deadline: IdleDeadline) => {
+            this.idle = undefined
+            if (!wanted() || this.pressure > 4 || this.cache.get(id) !== lens) return
+            try {
+              if (advance(deadline)) this.idle = window.requestIdleCallback(warm)
+            } catch { /* The visible pass still initializes any remaining materials. */ }
+          }
+          this.idle = window.requestIdleCallback(warm)
         } catch {
           // A real visit still uses switchTo and its normal fallback.
-          if (lens) this.discard(lens)
+          if (lens && this.cache.get(id) !== lens) this.discard(lens)
         }
       })
     }).catch(() => { /* A failed speculative import must not interrupt the current chapter. */ })
