@@ -360,6 +360,12 @@
     "poster": "/assets/posters/thumb/brain-writing.webp"
   },
   {
+    "id": "car-teardown",
+    "title": "拆开一辆燃油汽车",
+    "titleEn": "Inside a gasoline car",
+    "poster": "/assets/posters/thumb/car-teardown.webp"
+  },
+  {
     "id": "cell-division",
     "title": "细胞怎么把自己分成两个？",
     "titleEn": "How does a cell split itself in two?",
@@ -412,6 +418,54 @@
     "title": "山，为什么会炸？",
     "titleEn": "Why does a mountain explode?",
     "poster": "/assets/posters/thumb/volcano.webp"
+  },
+  {
+    "id": "airport",
+    "title": "一座国际机场是如何运作的？",
+    "titleEn": "How does an international airport work?",
+    "poster": "/assets/posters/thumb/airport.webp"
+  },
+  {
+    "id": "city-cutaway",
+    "title": "拆开一座城市",
+    "titleEn": "Inside a City",
+    "poster": "/assets/posters/thumb/city-cutaway.webp"
+  },
+  {
+    "id": "digestion",
+    "title": "吃下去的一顿饭，最后去了哪里？",
+    "titleEn": "Where does a meal go?",
+    "poster": "/assets/posters/thumb/digestion.webp"
+  },
+  {
+    "id": "electric-car",
+    "title": "拆开一辆新能源汽车",
+    "titleEn": "Inside an electric car",
+    "poster": "/assets/posters/thumb/electric-car.webp"
+  },
+  {
+    "id": "hospital",
+    "title": "把一座医院变透明",
+    "titleEn": "Inside a hospital",
+    "poster": "/assets/posters/thumb/hospital.webp"
+  },
+  {
+    "id": "inside-a-neighborhood",
+    "title": "拆开一座小区",
+    "titleEn": "Inside a Residential Community",
+    "poster": "/assets/posters/thumb/inside-a-neighborhood.webp"
+  },
+  {
+    "id": "supermarket",
+    "title": "一座大型超市是如何运作的？",
+    "titleEn": "How does a supermarket work?",
+    "poster": "/assets/posters/thumb/supermarket.webp"
+  },
+  {
+    "id": "teeth",
+    "title": "拆开一口牙",
+    "titleEn": "Inside a Tooth",
+    "poster": "/assets/posters/thumb/teeth.webp"
   },
   {
     "id": "agent-cutaway",

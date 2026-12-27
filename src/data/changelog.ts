@@ -24,6 +24,49 @@ export type ChangelogRelease = {
 
 export const changelogReleases: readonly ChangelogRelease[] = [
   {
+    id: '2026-12-27-behind-the-street',
+    date: '2026-12-27',
+    title: '掀开一条街，看城市怎样运转',
+    titleEn: 'What keeps a city running?',
+    body: '从十二楼的浴缸放掉一缸水，跟到小区地下。再掀起斑马线，看暴雨遇上涨潮时，雨水怎样排进河里。去超市，试着让货架上的鲜奶不断货。到机场，让一只黄色行李箱晚到十分钟，看它还能不能赶上下一班飞机。',
+    bodyEn: 'Pull the plug on a bath twelve floors up and follow the water underground. Lift a crosswalk to see how a street drains at high tide. Keep fresh milk on the shelves at a supermarket, then give a yellow suitcase a ten-minute delay and see if it makes its connecting flight.',
+    worldIds: ['inside-a-neighborhood', 'city-cutaway', 'supermarket', 'airport'],
+  },
+  {
+    id: '2026-12-27-two-cars',
+    date: '2026-12-27',
+    title: '两辆车，拆开来比一比',
+    titleEn: 'Take two cars apart',
+    body: '一辆烧汽油，一辆用电。掀起车壳，跟着曲轴和齿轮，或沿着橙色高压线，看车轮怎样转起来。再踩一脚刹车，看看有多少能量变成热，又有多少能回到电池里。',
+    bodyEn: 'Lift the body off a gasoline car and an electric car. Trace the crankshaft and gears in one, then follow the orange cables in the other. Hit the brakes to see how much energy turns into heat and how much can go back into the battery.',
+    worldIds: ['car-teardown', 'electric-car'],
+  },
+  {
+    id: '2026-12-27-from-the-first-bite',
+    date: '2026-12-27',
+    title: '一口牛肉面，后来去了哪里？',
+    titleEn: 'Where does a mouthful of noodles go?',
+    body: '先看 28 颗牙怎样咬合，再跟着一口面穿过胃和小肠，钻进绒毛里的血管。还有一座透明的医院。抽完血，你去候诊，那管标着 A17 的血样去了哪里？',
+    bodyEn: 'Watch 28 teeth meet, then follow a bite of noodles through the stomach and small intestine to the blood vessels inside a villus. In a hospital with see-through walls, follow the patient back to the waiting room and find out where blood sample A17 goes.',
+    worldIds: ['teeth', 'digestion', 'hospital'],
+  },
+  {
+    id: '2026-12-27-look-closer',
+    date: '2026-12-27',
+    title: '接手登月的最后几百米，飞进台风眼',
+    titleEn: 'Land on the Moon and fly into the eye of a typhoon',
+    body: '在发射塔旁看五台发动机点火，接手登月，再跟着指令舱落进太平洋。穿过旋转的云墙，抬头看台风眼上空的蓝天。十二个世界更新了画面和操作，还可以跟着红细胞走一圈、拆一块机械表，或把阳光送进一颗雨滴。',
+    bodyEn: 'Watch five engines ignite beside the launch tower, take over the lunar landing and return to the Pacific. Fly through a spinning eyewall and look up at blue sky. Twelve worlds have new views and controls. Try a trip with a red blood cell, take a watch apart or send a ray of sunlight through a raindrop.',
+    worldIds: [
+      'moon-voyage', 'typhoon-eye', 'heartbeat', 'watch-movement', 'phone-elements', 'ev-battery',
+      'global-flight-network', 'campfire', 'rainbow', 'solar-system', 'black-hole-flyby', 'tidal-disruption',
+    ],
+    majorUpdateWorldIds: [
+      'moon-voyage', 'typhoon-eye', 'heartbeat', 'watch-movement', 'phone-elements', 'ev-battery',
+      'global-flight-network', 'campfire', 'rainbow', 'solar-system', 'black-hole-flyby', 'tidal-disruption',
+    ],
+  },
+  {
     id: '2026-12-25-finer-pictures',
     date: '2026-12-25',
     title: '普通屏幕上，画面也干净了',

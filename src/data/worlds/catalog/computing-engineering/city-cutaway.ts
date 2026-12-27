@@ -2,7 +2,7 @@ import type { WorldExperience } from '../../types'
 
 export default {
   id: 'city-cutaway',
-  publication: 'making',
+  publication: 'public',
   title: '拆开一座城市',
   poster: '/assets/posters/city-cutaway.webp',
   posterMobile: '/assets/posters/mobile/city-cutaway.webp',

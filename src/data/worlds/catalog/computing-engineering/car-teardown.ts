@@ -2,7 +2,7 @@ import type {WorldExperience} from '../../types'
 
 export default {
 	id: 'car-teardown',
-	publication: 'making',
+	publication: 'public',
 	audioPolicy: 'world-owned-with-site-mute',
 	title: '拆开一辆燃油汽车',
 	poster: '/assets/posters/car-teardown.webp',

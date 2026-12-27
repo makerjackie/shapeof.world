@@ -1092,6 +1092,183 @@
         "origin": "ai-prototype"
       }
     },
+    "airport": {
+      "question": {
+        "zh": "同样晚十分钟，为什么有时能追回来，有时会拖累下一班？",
+        "en": "Why can one ten-minute delay disappear while another affects the next flight?"
+      },
+      "hook": {
+        "zh": "跟着一架客机落地，再沿两条路径追踪阿遥和她的黄色行李箱。剖开廊桥、客舱和航站楼，亲手改变行李、清洁或加油的进度。",
+        "en": "Follow a jet to its stand, then trace Yao and her yellow suitcase along separate routes. Open the bridge, cabin and terminal. Change the timing of bags, cleaning or fuel."
+      },
+      "payoff": {
+        "zh": "并行工作由最后完成的那一项决定何时能走。等待可以重叠，余量用完才会把延误传到下一班。湾港是一座虚构机场，时刻和放行条件是教学假设。",
+        "en": "The last job to finish sets readiness. Waits can overlap and spare time can absorb delays before they affect the next flight. Bayport, the timetable and the release conditions are illustrative."
+      },
+      "topicLabel": {
+        "zh": "机场运行",
+        "en": "Airport operations"
+      },
+      "evidence": "modeled",
+      "fieldNotes": [
+        {
+          "label": {
+            "zh": "三条路线，一次过站",
+            "en": "Three paths, one turnaround"
+          },
+          "body": {
+            "zh": "湾港机场、湾港航空和两班航班均为虚构。BY 217 的客机接着执飞 BY 218。乘客和直挂行李从 A11 的另一班飞机转来。假设同一行程满足国际中转条件，略去证件和安检流程。",
+            "en": "Bayport, Bay Air and the services are fictional. The jet arriving as BY 217 leaves as BY 218. A passenger and her through-checked bag connect from a different jet at A11. We assume an eligible international connection and omit document and security checks."
+          }
+        },
+        {
+          "label": {
+            "zh": "过站如何计时",
+            "en": "Timing the turnaround"
+          },
+          "body": {
+            "zh": "参考空客 A320 单廊桥、150 人、44 分钟过站示例。基准 17:00 停稳，17:26 加油完成，17:28 登机，17:44 客舱就绪。本例另设货舱 17:38 就绪、17:46 计划推出、8 分钟至离地、下一站 4 分钟余量。只计算所选约束。",
+            "en": "The Airbus A320 example uses one bridge, 150 passengers and 44 minutes. Our baseline is on stand at 17:00, fuel complete at 17:26, boarding at 17:28, cabin ready at 17:44. The scenario adds a hold ready at 17:38, scheduled pushback at 17:46, eight minutes to lift-off and four minutes of slack at the next stop. Only selected constraints are modelled."
+          }
+        },
+        {
+          "label": {
+            "zh": "镜头与真实时间",
+            "en": "Screen time and real time"
+          },
+          "body": {
+            "zh": "开场约放慢 8 倍，其他镜头按步骤缩放和回放并行作业。时钟显示故事时刻。近处机身按米建模，路线、通道、人员、灯光、动作与音效为原创示意。未模拟真实机场流量、尾流间隔或航班放行。",
+            "en": "The opening runs about eight times slower. Other shots compress time or revisit simultaneous jobs. The clock shows scenario time. The jet is modelled in metres. Routes, spaces, people, lights, movements and sounds are original illustrations. Actual traffic, wake separation and dispatch clearance are outside the model."
+          }
+        }
+      ],
+      "sources": [
+        {
+          "label": {
+            "zh": "空客 · A320 机场规划资料",
+            "en": "Airbus · A320 airport planning"
+          },
+          "url": "https://mediaassets.airbus.com/pm_38_916_916266-iujedqawwy.pdf?fileName=aca32001-jul-2026-2.pdf#page=232",
+          "note": {
+            "zh": "机体和地面服务尺寸，§5-2-0 单廊桥过站图。",
+            "en": "Airframe and servicing geometry, single-bridge turnaround chart in §5-2-0."
+          }
+        },
+        {
+          "label": {
+            "zh": "樟宜机场 · 中转指南",
+            "en": "Changi Airport · Transit guide"
+          },
+          "url": "https://www.changiairport.com/en/fly/transit-guide.html",
+          "note": {
+            "zh": "联程票、直挂行李和中转条件。",
+            "en": "Connecting itineraries, through-checked bags and transfer conditions."
+          }
+        },
+        {
+          "label": {
+            "zh": "国际航协 · 行李追踪",
+            "en": "IATA · Baggage tracking"
+          },
+          "url": "https://www.iata.org/en/programs/ops-infra/baggage/baggage-tracking/",
+          "note": {
+            "zh": "第 753 号决议的行李交接追踪节点。",
+            "en": "Baggage tracking points under Resolution 753."
+          }
+        },
+        {
+          "label": {
+            "zh": "史基浦机场 · 幕后流程",
+            "en": "Schiphol · Behind the journey"
+          },
+          "url": "https://www.schiphol.nl/en/you-and-schiphol/the-journey-behind-your-journey-processes-baggage-passengers-cargo/",
+          "note": {
+            "zh": "行李与旅客在机场内的分流和交接。",
+            "en": "How passengers and bags travel through the airport."
+          }
+        },
+        {
+          "label": {
+            "zh": "欧洲航管组织 · 机场协同决策",
+            "en": "EUROCONTROL · Airport CDM"
+          },
+          "url": "https://www.eurocontrol.int/concept/airport-collaborative-decision-making",
+          "note": {
+            "zh": "过站协作、离场准备与关键时刻共享。",
+            "en": "Turnaround coordination, departure preparation and sharing milestones."
+          }
+        },
+        {
+          "label": {
+            "zh": "欧洲航管组织 · 延误传播",
+            "en": "EUROCONTROL · Delay propagation"
+          },
+          "url": "https://www.eurocontrol.int/publication/eurocontrol-data-snapshot-20-recovering-flights-and-increasing-delays",
+          "note": {
+            "zh": "前序航班造成后续延误的机制。",
+            "en": "How late incoming services affect subsequent flights."
+          }
+        },
+        {
+          "label": {
+            "zh": "美国联邦航空局 · 飞机飞行手册",
+            "en": "FAA · Airplane Flying Handbook"
+          },
+          "url": "https://www.faa.gov/sites/faa.gov/files/regulations_policies/handbooks_manuals/aviation/airplane_handbook/17_afh_ch16.pdf#page=9",
+          "note": {
+            "zh": "第 16 章，接地后扰流板对升力的影响。",
+            "en": "Chapter 16, ground spoilers and lift after touchdown."
+          }
+        },
+        {
+          "label": {
+            "zh": "TLD · 皮带装载机",
+            "en": "TLD · NBL belt loader"
+          },
+          "url": "https://www.tld-group.com/products/belt-loaders/nbl/",
+          "note": {
+            "zh": "装载机结构、带宽和臂长选择。",
+            "en": "Belt loader layout, widths and boom options."
+          }
+        },
+        {
+          "label": {
+            "zh": "COBUS · 机场摆渡车",
+            "en": "COBUS · Vega apron bus"
+          },
+          "url": "https://www.cobus-industries.com/vega/",
+          "note": {
+            "zh": "机场摆渡车尺度和车身比例参考。",
+            "en": "Airport bus scale and proportions."
+          }
+        },
+        {
+          "label": {
+            "zh": "美国联邦航空局 · 机场标记",
+            "en": "FAA · Airport markings"
+          },
+          "url": "https://www.faa.gov/air_traffic/publications/atpubs/aim_html/chap2_section_3.html",
+          "note": {
+            "zh": "跑道入口、接地带、滑行道和跑道等待位置。",
+            "en": "Threshold, touchdown zone, taxiway and holding position markings."
+          }
+        },
+        {
+          "label": {
+            "zh": "美国联邦航空局 · 机场灯光",
+            "en": "FAA · Airport lighting"
+          },
+          "url": "https://www.faa.gov/air_traffic/publications/atpubs/aim_html/chap2_section_1.html",
+          "note": {
+            "zh": "跑道和滑行道灯光的颜色与用途。",
+            "en": "Colours and purposes of runway and taxiway lights."
+          }
+        }
+      ],
+      "provenance": {
+        "origin": "ai-prototype"
+      }
+    },
     "boids-flocking": {
       "question": {
         "zh": "没有领袖，鸟群如何飞出统一的形状？",
@@ -1136,6 +1313,580 @@
       ],
       "provenance": {
         "origin": "multi-model"
+      }
+    },
+    "car-teardown": {
+      "question": {
+        "zh": "一粒火花，怎么让后轮转起来？",
+        "en": "How does a spark turn the rear wheels?"
+      },
+      "hook": {
+        "zh": "把一辆后驱双门概念车拆成七个系统，再拆到零件。看四个缸轮流做功、齿轮换挡、车轮转向、卡钳夹紧和悬架过坎。",
+        "en": "Split a rear-wheel-drive concept coupe into seven systems, then into parts. Watch cylinders fire, gears shift, wheels steer, brakes clamp and suspension cross a bump."
+      },
+      "payoff": {
+        "zh": "燃气推动活塞，连杆让曲轴转动。同样的发动机转速下，从一挡升到三挡，后轮转得更快，扭矩放大得更少。转弯时，差速器让外侧车轮多走一段路。",
+        "en": "Expanding gases push a piston, and a connecting rod turns the crank. At the same engine speed, third gear gives faster wheels and less torque multiplication than first. In a turn the differential lets the outer wheel travel farther."
+      },
+      "topicLabel": {
+        "zh": "汽车机构",
+        "en": "Automotive mechanisms"
+      },
+      "evidence": "modeled",
+      "fieldNotes": [
+        {
+          "label": {
+            "zh": "从火花到车轮",
+            "en": "From a spark to the wheels"
+          },
+          "body": {
+            "zh": "这是一辆虚构的前置后驱双门车。按模型测得的 89 毫米缸径、100 毫米冲程计算，四个气缸的排量合计约 2.49 升。四冲程循环占曲轴两圈。四缸按 1、3、4、2 的顺序，每隔半圈开始一次做功。转速表显示实际转速，慢放只改变观察节奏。",
+            "en": "This fictional coupe has a front engine and rear-wheel drive. The measured 89 mm bore and 100 mm stroke give about 2.49 litres across four cylinders. One four-stroke cycle takes two crank turns. A power stroke starts every half turn in the order 1, 3, 4, 2. The rpm readout stays in physical units during slow motion."
+          }
+        },
+        {
+          "label": {
+            "zh": "三个对照实验",
+            "en": "Three comparisons"
+          },
+          "body": {
+            "zh": "1. 保持 800 转/分，从一挡换到三挡。后轮由 56.8 升至 137.0 转/分。找出两组齿数 15→39 和 26→28，算算转速为什么变为 2.41 倍。理想扭矩倍数有什么变化？\n2. 向左转方向盘 540°。内侧前轮转 36.0°，外侧转 25.7°。看看两条轨迹，再去差速器比较左右后轮转速。\n3. 保持 50 毫米坎高，把阻尼从软调到硬。观察轮心和车身的运动，哪个先达到最高点？减振器怎样改变余振？",
+            "en": "1. At 800 rpm, shift from first to third. The rear wheels go from 56.8 to 137.0 rpm. How do the tooth counts 15→39 and 26→28 give a factor of 2.41? What happens to ideal torque gain?\n2. Turn the steering wheel 540° left. The inner front wheel turns 36.0° and the outer 25.7°. Trace their paths, then compare rear wheel speeds at the differential.\n3. Keep the bump at 50 mm. Change the damper from soft to firm. Which peaks first, the wheel or the body? How does damping change the rebound?"
+          }
+        },
+        {
+          "label": {
+            "zh": "声音怎样跟上动作",
+            "en": "Sound and timing"
+          },
+          "body": {
+            "zh": "首次操作后，浏览器按曲轴相位、点火提前角和齿轮转角实时合成机械声。慢放会拉开单次冲击之间的间隔。制动、过坎和拆装声跟随动作。音色和听音位置用于示意，未使用实车录音。顶部声音开关可静音。",
+            "en": "After the first interaction, the browser synthesizes sound from crank phase, spark advance and gear angle. Slow motion spaces out individual impacts. Braking, bumps and assembly sounds follow the corresponding movements. Tone and listening position are illustrative. No vehicle recordings are used. The sound control at the top mutes the scene."
+          }
+        },
+        {
+          "label": {
+            "zh": "哪些地方做了简化",
+            "en": "What the model simplifies"
+          },
+          "body": {
+            "zh": "给油直接设定转速。火焰展示传播顺序，未计算缸压、温度或发动机扭矩。结合套按设定时序滑动，四挡直连。转弯采用低速无侧滑的理想阿克曼几何。各实验可单独设定车速。\n制动间隙放大 20 倍，油路亮线表示传压顺序。制动距离从踩踏板开始算，减速度上限为 1 g，未模拟 ABS 控制。悬架采用允许车轮离地的两自由度四分之一车模型。拆开后仍让零件同步运动以便观察，分离距离和顺序仅用于展示。请勿用作维修或驾驶依据。",
+            "en": "The throttle sets rpm directly. Flames show propagation without solving pressure, temperature or engine torque. Sleeve timing is prescribed. Fourth gear is direct. Turns assume low speed and ideal Ackermann steering without side slip. Each experiment can set its own speed.\nPad gaps are enlarged 20×. The line highlight shows the pressure sequence. Distance starts at pedal application, with a 1 g deceleration cap and no ABS controller. A two-degree-of-freedom quarter-car model allows wheel lift. Separated parts keep moving in sync for study. The sequence and spacing are illustrative. Do not use this model for servicing or driving decisions."
+          }
+        }
+      ],
+      "sources": [
+        {
+          "label": {
+            "zh": "CarConcept · 车身与内饰",
+            "en": "CarConcept · Body and cabin"
+          },
+          "url": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept",
+          "note": {
+            "zh": "Eric Chadwick / DGG，基于 Unity Fan。CC BY 4.0。已去除标志，改装发动机舱并重新设置车轮轴心。",
+            "en": "Eric Chadwick / DGG, based on Unity Fan. CC BY 4.0. Logos removed, engine bay adapted and wheel pivots reset."
+          }
+        },
+        {
+          "label": {
+            "zh": "Innerscene · 直四 CAD",
+            "en": "Innerscene · Inline-four CAD"
+          },
+          "url": "https://www.innerscene.com/tools/library/3d-parts/four-cylinder-inline-piston-engine-assembled-bc359a0b",
+          "note": {
+            "zh": "CC0 分件。重设枢轴，重建剖壳，按计算出的曲轴角驱动。",
+            "en": "CC0 parts with new pivots, cutaway housings and calculated motion."
+          }
+        },
+        {
+          "label": {
+            "zh": "Poly Haven · 摄影棚照明",
+            "en": "Poly Haven · Studio lighting"
+          },
+          "url": "https://polyhaven.com/a/wooden_studio_15",
+          "note": {
+            "zh": "Alexander Scholten 的 Wooden Studio 15 环境光贴图，CC0。",
+            "en": "Wooden Studio 15 by Alexander Scholten, CC0."
+          }
+        },
+        {
+          "label": {
+            "zh": "美国能源部 · 内燃机入门",
+            "en": "US Department of Energy · Internal combustion engines"
+          },
+          "url": "https://www.energy.gov/cmei/vehicles/articles/internal-combustion-engine-basics",
+          "note": {
+            "zh": "四冲程汽油机如何把燃烧产生的压力转成曲轴运动。",
+            "en": "How a four-stroke engine turns combustion pressure into crankshaft motion."
+          }
+        },
+        {
+          "label": {
+            "zh": "电装 · 火花塞技术手册",
+            "en": "DENSO · Spark plug technical manual"
+          },
+          "url": "https://www.denso.com/global/en/products-and-services/automotive-service-parts-and-accessories/plug/pdf/t-manual.pdf#page=40",
+          "note": {
+            "zh": "火花出现之后，火焰传播和气缸压力上升都需要时间。",
+            "en": "Why flame travel and the rise of cylinder pressure take time after a spark."
+          }
+        },
+        {
+          "label": {
+            "zh": "MathWorks · 开式差速器",
+            "en": "MathWorks · Open differential"
+          },
+          "url": "https://www.mathworks.com/help/sdl/ref/differential.html",
+          "note": {
+            "zh": "行星齿轮、半轴齿轮和差速器壳的转速关系。",
+            "en": "The speed relationship between spider pinions, side gears and the carrier."
+          }
+        },
+        {
+          "label": {
+            "zh": "曙光制动 · 浮动式盘式制动器",
+            "en": "Akebono · Floating disc brake"
+          },
+          "url": "https://www.akebono-brake.com/english/product_technology/product/automotive/disc/floating.html",
+          "note": {
+            "zh": "单侧活塞和滑动卡钳怎样从两边夹住制动盘。",
+            "en": "How a piston on one side and a sliding caliper clamp both faces of a disc."
+          }
+        },
+        {
+          "label": {
+            "zh": "MIT · 无滑动滚动",
+            "en": "MIT · Rolling without slipping"
+          },
+          "url": "https://ocw.mit.edu/courses/8-01sc-classical-mechanics-fall-2016/mit8_01scs22_chapter20.pdf#page=6",
+          "note": {
+            "zh": "轮速、车速和接地点速度之间的关系。",
+            "en": "The relationship between spin, road speed and contact-point velocity."
+          }
+        },
+        {
+          "label": {
+            "zh": "Heywood · 内燃机原理",
+            "en": "Heywood · Internal Combustion Engine Fundamentals"
+          },
+          "url": "https://www.mheducation.com/highered/mhp/product/internal-combustion-engine-fundamentals-2e.html",
+          "note": {
+            "zh": "四冲程原理。缸径和冲程取自网格，点火与气门正时取示例值。",
+            "en": "Four-stroke principles. Bore and stroke come from the mesh. Ignition and valve timings are illustrative."
+          }
+        },
+        {
+          "label": {
+            "zh": "Naunheimer 等 · 汽车变速器",
+            "en": "Naunheimer et al. · Automotive Transmissions"
+          },
+          "url": "https://link.springer.com/book/10.1007/978-3-642-16214-5",
+          "note": {
+            "zh": "三轴变速器与换挡原理。齿数组合为本作品设计值。",
+            "en": "Three-shaft gearboxes and shifting. Tooth counts are specific to this model."
+          }
+        },
+        {
+          "label": {
+            "zh": "KHK · 齿轮尺寸计算",
+            "en": "KHK · Calculation of Gear Dimensions"
+          },
+          "url": "https://khkgears.net/new/gear_knowledge/gear_technical_reference/calculation_gear_dimensions.html",
+          "note": {
+            "zh": "渐开线与斜齿轮法向、端面参数关系。",
+            "en": "Involute geometry and the relation between normal and transverse helical-gear parameters."
+          }
+        },
+        {
+          "label": {
+            "zh": "Gillespie · 汽车动力学基础",
+            "en": "Gillespie · Fundamentals of Vehicle Dynamics"
+          },
+          "url": "https://saemobilus.sae.org/books/fundamentals-vehicle-dynamics-r-114",
+          "note": {
+            "zh": "转向与悬架原理。采用理想阿克曼几何和允许轮胎离地的四分之一车模型。",
+            "en": "Steering and suspension. This world uses ideal Ackermann geometry and a quarter-car model that allows wheel lift."
+          }
+        },
+        {
+          "label": {
+            "zh": "Limpert · 制动设计与安全",
+            "en": "Limpert · Brake Design and Safety"
+          },
+          "url": "https://saemobilus.sae.org/books/brake-design-safety-third-edition-r-398",
+          "note": {
+            "zh": "液压制动与制动力矩。踏板力、主缸直径和摩擦系数为代表值。",
+            "en": "Background reading on hydraulic brakes and brake torque. Pedal force, bore sizes and friction are representative choices."
+          }
+        }
+      ],
+      "provenance": {
+        "origin": "human-led"
+      }
+    },
+    "city-cutaway": {
+      "question": {
+        "zh": "为什么雨水口通了，路上还会积水？",
+        "en": "Why can the street flood even when the drain is clear?"
+      },
+      "hook": {
+        "zh": "一辆车驶过湿漉漉的斑马线。掀起街道，沿雨水管找到河堤，再从水龙头和路灯追到水库与发电机。试着清走落叶，看泵站、车流和地铁入口怎样回应。",
+        "en": "A car splashes across a wet crossing. Lift the street to follow the water to the river, a tap to its reservoir and a lamp to a generator. Clear the leaves and see what happens to the pump, the traffic and the metro entrance."
+      },
+      "payoff": {
+        "zh": "雨水要先流进入口，再通过管网排到下游。外河涨潮时，泵站还得用电把水抬出去。潮湾是一座取材于深圳的虚构城市，距离、设备和暴雨数值均为教学示意。",
+        "en": "Runoff must enter a drain and find a way out downstream. High tide can make that last step depend on electricity. Tidewater Bay is a fictional city inspired by Shenzhen. Its geometry, machinery and storm scenarios are illustrative."
+      },
+      "topicLabel": {
+        "zh": "城市基础设施",
+        "en": "Urban infrastructure"
+      },
+      "evidence": "modeled",
+      "fieldNotes": [
+        {
+          "label": {
+            "zh": "一条虚构的滨海街道",
+            "en": "A fictional coastal street"
+          },
+          "body": {
+            "zh": "潮湾借鉴深圳的湿热气候、潮汐河道与区域供冷。街面可升高 9.6 米，两侧厂站移近，管径放大。流动的光点只标方向。开场车辆以约三分之一速度通过斑马线。",
+            "en": "The warm climate, tidal river and district cooling draw on Shenzhen. The street lifts 9.6 m. Plants are brought closer and pipes enlarged. Moving lights show direction. The car crosses at about a third of the later speed."
+          }
+        },
+        {
+          "label": {
+            "zh": "暴雨中的两处蓄水空间",
+            "en": "Two places to store stormwater"
+          },
+          "body": {
+            "zh": "汇水面积 4,320 平方米，径流系数 0.84。积水转入集水池，再靠重力和泵排出。超过路缘的水计入外溢。时间加速 30 倍。所有容量、水深和联动条件都是教学假设，不能用于预报、工程设计或判断通行安全。",
+            "en": "Runoff from 4,320 m² with a runoff coefficient of 0.84 moves from a surface pool into a sump and out by gravity and pumping. Spill is tracked separately. The clock runs at 30×. These illustrative assumptions cannot predict floods, guide engineering or determine safe travel."
+          }
+        },
+        {
+          "label": {
+            "zh": "一盏灯与一座电厂",
+            "en": "A lamp and a power station"
+          },
+          "body": {
+            "zh": "电网把许多电源和用户连接起来。沿路灯找到的是其中一种发电方式。汽轮机和发电机按慢速展示。制冷功率按定流量、定温差估算，蓄冰也需要电。",
+            "en": "Many generators and loads share the grid. The lamp leads to one example of generation. The turbine and shaft are slowed for visibility. Cooling demand assumes fixed flow and temperature difference. Making ice also consumes electricity."
+          }
+        }
+      ],
+      "sources": [
+        {
+          "label": {
+            "zh": "深圳市水务局 · 雨污分流",
+            "en": "Shenzhen Water Authority · Separate drains"
+          },
+          "url": "https://swj.sz.gov.cn/gzhd/ywzsk/ps/content/post_12543766.html",
+          "note": {
+            "zh": "潮湾采用分流制，雨水口和生活排水接入各自的管道。",
+            "en": "Storm drains and sanitary drains use separate pipes in this district."
+          }
+        },
+        {
+          "label": {
+            "zh": "深圳市政府 · 宝安沙井排涝工程",
+            "en": "Shenzhen · Flood drainage in Shajing"
+          },
+          "url": "https://www.sz.gov.cn/cn/xxgk/zfxxgj/gqdt/content/post_13020801.html",
+          "note": {
+            "zh": "低洼处遇到外河顶托，重力排水受限，闸泵可以帮助排水。",
+            "en": "The low-lying district and the tidal backwater problem inspired the pumping station."
+          }
+        },
+        {
+          "label": {
+            "zh": "美国环保署 · SWMM 5.2 用户手册",
+            "en": "US EPA · SWMM 5.2 User’s Manual"
+          },
+          "url": "https://www.epa.gov/system/files/documents/2022-04/swmm-users-manual-version-5.2.pdf#page=86",
+          "note": {
+            "zh": "参考雨水口堵塞、蓄水和泵的启停概念。此处独立编写了两个蓄水空间的简化模型。",
+            "en": "Reference for blockage, storage and pump controls. The two-store teaching model has its own solver."
+          }
+        },
+        {
+          "label": {
+            "zh": "深圳市水务局 · 供水水源与调蓄",
+            "en": "Shenzhen Water Authority · Supply and storage"
+          },
+          "url": "https://swj.sz.gov.cn/xxgk/zfxxgkml/gzdt/content/post_13112538.html",
+          "note": {
+            "zh": "原水可经调水工程和水库调蓄后送往水厂。",
+            "en": "The role of regional water transfers and reservoirs before treatment."
+          }
+        },
+        {
+          "label": {
+            "zh": "美国疾控中心 · 饮用水处理",
+            "en": "US CDC · Drinking water treatment"
+          },
+          "url": "https://www.cdc.gov/drinking-water/about/how-water-treatment-works.html",
+          "note": {
+            "zh": "参考混凝、絮凝、沉淀、过滤和消毒等常规工序。",
+            "en": "Reference for coagulation, flocculation, settling, filtration and disinfection."
+          }
+        },
+        {
+          "label": {
+            "zh": "美国环保署 · 城镇污水处理入门",
+            "en": "US EPA · Municipal wastewater treatment"
+          },
+          "url": "https://www.epa.gov/sites/production/files/2015-09/documents/primer.pdf#page=13",
+          "note": {
+            "zh": "曝气池里的微生物利用氧分解有机物，随后分离污泥。",
+            "en": "Biological treatment in an aerated tank and the subsequent separation of sludge."
+          }
+        },
+        {
+          "label": {
+            "zh": "深圳市住建局 · 城市道路照明工程技术规程",
+            "en": "Shenzhen · Road lighting standard SJG 22-2023"
+          },
+          "url": "https://zjj.sz.gov.cn/attachment/1/1470/1470319/10552862.pdf#page=24",
+          "note": {
+            "zh": "街边配电装置、道路照明支路与灯具的关系。",
+            "en": "Reference for the connection between distribution equipment and street lights."
+          }
+        },
+        {
+          "label": {
+            "zh": "美国能源信息署 · 发电机与汽轮机",
+            "en": "US EIA · Turbines and generators"
+          },
+          "url": "https://www.eia.gov/energyexplained/electricity/how-electricity-is-generated.php",
+          "note": {
+            "zh": "热能经蒸汽和汽轮机驱动转轴，发电机把机械能转成电能。",
+            "en": "Steam drives a turbine shaft. The generator converts mechanical energy to electricity."
+          }
+        },
+        {
+          "label": {
+            "zh": "美国能源信息署 · 输电和配电",
+            "en": "US EIA · Delivering electricity"
+          },
+          "url": "https://www.eia.gov/energyexplained/electricity/delivery-to-consumers.php",
+          "note": {
+            "zh": "多种电源接在电网上。线路、变压器和配电支路共同送电。",
+            "en": "Generators share a grid. Conductors, substations and feeders deliver power to users."
+          }
+        },
+        {
+          "label": {
+            "zh": "前海管理局 · 区域集中供冷",
+            "en": "Qianhai Authority · District cooling"
+          },
+          "url": "https://qh.sz.gov.cn/sygnan/qhzx/dtzx/content/post_10821311.html",
+          "note": {
+            "zh": "楼群共用冷站和供回水管。蓄冰使部分制冷用电移到夜间。",
+            "en": "A shared plant circulates chilled water. Ice storage can shift some power use to the night."
+          }
+        },
+        {
+          "label": {
+            "zh": "深圳市住建局 · 燃气工程技术标准",
+            "en": "Shenzhen · Gas engineering standard SJG 20-2024"
+          },
+          "url": "https://zjj.sz.gov.cn/attachment/1/1476/1476126/11488885.pdf#page=14",
+          "note": {
+            "zh": "参考调压设施和计量装置的不同职能。",
+            "en": "Pressure regulation and metering perform distinct jobs."
+          }
+        },
+        {
+          "label": {
+            "zh": "GSMA · 移动通信回传",
+            "en": "GSMA · Backhaul networks"
+          },
+          "url": "https://www.gsma.com/connectivity-for-good/spectrum/wp-content/uploads/2021/02/wireless-backhaul-spectrum.pdf#page=4",
+          "note": {
+            "zh": "从基站继续到网络的连接可使用光纤，也可采用无线方式。",
+            "en": "Fibre is one of several ways to connect cell sites to the rest of the network."
+          }
+        },
+        {
+          "label": {
+            "zh": "深圳市住建局 · 地下空间防涝技术导则",
+            "en": "Shenzhen · Flood protection for underground spaces"
+          },
+          "url": "https://zjj.sz.gov.cn/attachment/1/1470/1470343/11222718.pdf#page=20",
+          "note": {
+            "zh": "入口挡水与地下空间内部排水设备各有分工。",
+            "en": "Entrance barriers and drainage equipment inside the station address different water paths."
+          }
+        },
+        {
+          "label": {
+            "zh": "深圳市城管局 · 垃圾的去向",
+            "en": "Shenzhen Urban Management · Waste destinations"
+          },
+          "url": "https://cgj.sz.gov.cn/xsmh/ljfl/pgyjh/flxc/content/post_11918427.html",
+          "note": {
+            "zh": "不同类别各有处理路径，画面只跟随其他垃圾。",
+            "en": "Separate streams have different destinations. This route follows residual waste."
+          }
+        },
+        {
+          "label": {
+            "zh": "深圳市城管局 · 生活垃圾焚烧厂监管工作指引",
+            "en": "Shenzhen · Waste incineration oversight"
+          },
+          "url": "https://cgj.sz.gov.cn/attachment/1/1515/1515790/11836681.pdf#page=8",
+          "note": {
+            "zh": "储坑、焚烧、余热利用、烟气处理和灰渣管理的工序关系。",
+            "en": "Reference for storage, combustion, heat recovery, flue gas treatment and ash management."
+          }
+        }
+      ],
+      "provenance": {
+        "origin": "ai-prototype"
+      }
+    },
+    "electric-car": {
+      "question": {
+        "zh": "从踩下电门到松开电门，车轮和电池之间发生了什么？",
+        "en": "What happens between the battery and the wheels when you press the pedal and lift off?"
+      },
+      "hook": {
+        "zh": "抬起车壳和座舱，拆开底盘下的电池，从逆变器走进旋转的电机。上坡、松电门、踩刹车，再接上快充。",
+        "en": "Lift the body and cabin. Open the pack and follow the inverter into the spinning motor. Drive uphill, lift off, brake and connect a fast charger."
+      },
+      "payoff": {
+        "zh": "动力电池、逆变器、电机和减速器把能量送到后轮。制动时，电机也能发电。回不去的能量，有一部分变成了热。",
+        "en": "The battery, inverter, motor and reduction gears deliver energy to the wheels. On braking the motor can generate electricity, but some energy escapes as heat."
+      },
+      "topicLabel": {
+        "zh": "纯电汽车",
+        "en": "Electric cars"
+      },
+      "evidence": "modeled",
+      "fieldNotes": [
+        {
+          "label": {
+            "zh": "一辆示意车",
+            "en": "The model car"
+          },
+          "body": {
+            "zh": "这是一辆虚构的单电机后驱家用车，长 4.8 米，轴距 2.9 米。整备质量 1,870 千克，另计驾驶员 75 千克，每只箱子 18 千克。电池标称 75.1 千瓦时，电机峰值 180 千瓦。所有造型、结构、声音与灯光均为原创。数值用于比较条件变化，不代表特定车型。",
+            "en": "A fictional single-motor, rear-wheel-drive car, 4.8 m long with a 2.9 m wheelbase. Its 1,870 kg kerb mass excludes a 75 kg driver and 18 kg per case. The pack is rated at 75.1 kWh and peak motor power is 180 kW. The design and sounds are original. Results illustrate comparisons for this model only."
+          }
+        },
+        {
+          "label": {
+            "zh": "亲手试一试",
+            "en": "Try it yourself"
+          },
+          "body": {
+            "zh": "在平路保持 60 km/h，再调到 8% 坡度。转速和功率，哪个变了？用 62% 和满电分别做同样的制动。比较回收的瓦时和制动盘温度，再试试带着三只箱子上坡。",
+            "en": "Hold 60 km/h, then switch from level ground to an 8% grade. Which changes, motor speed or battery power? Try the same stop with 62% and 100% charge. Compare recovered watt-hours and brake temperature. Take three bags uphill."
+          }
+        },
+        {
+          "label": {
+            "zh": "怎样读画面",
+            "en": "Reading the scene"
+          },
+          "body": {
+            "zh": "金色表示驱动能量，绿色表示回充。流光只示意方向。电驱特写放慢 120 倍，气隙放大 4 倍。温度实验快进 30 倍，直流充电快进 120 倍。每一步有独立起始工况。热模型取部件平均温度，传动按无侧滑直线行驶计算。拆解顺序仅为展示，不能用于维修。",
+            "en": "Gold traces propulsion and green traces return power. Pulses indicate direction. Drive close-ups show motion at 1/120 speed with the air gap enlarged 4×. Thermal time runs at 30× and DC charging at 120×. Each step has its own starting conditions. Temperatures are lumped averages. The model assumes straight driving without slip. Exploded views are illustrative and cannot guide repairs."
+          }
+        }
+      ],
+      "sources": [
+        {
+          "label": {
+            "zh": "美国能源部 · 纯电动汽车的部件",
+            "en": "US DOE · All-electric car components"
+          },
+          "url": "https://afdc.energy.gov/vehicles/how-do-all-electric-cars-work",
+          "note": {
+            "zh": "动力电池、电控、车载充电机、热管理和驱动系统的分工。",
+            "en": "Roles of the pack, controller, onboard charger, thermal system and drivetrain."
+          }
+        },
+        {
+          "label": {
+            "zh": "现代汽车集团 · 电动车专用平台",
+            "en": "Hyundai Motor Group · Dedicated EV platforms"
+          },
+          "url": "https://www.hyundaimotorgroup.com/en/story/CONT0000000000089104",
+          "note": {
+            "zh": "电池平铺在轴间、动力系统紧凑化与座舱布局的关系。车身和参数为独立设计。",
+            "en": "Flat battery placement, compact power units and passenger space. This car is an original design."
+          }
+        },
+        {
+          "label": {
+            "zh": "MathWorks · 纵向动力学",
+            "en": "MathWorks · Longitudinal vehicle dynamics"
+          },
+          "url": "https://www.mathworks.com/help/vdynblks/ref/vehiclebody1doflongitudinal.html",
+          "note": {
+            "zh": "轮端牵引力、空气阻力和坡度。",
+            "en": "Tractive force, aerodynamic drag and road grade."
+          }
+        },
+        {
+          "label": {
+            "zh": "MathWorks · 电池等效电路",
+            "en": "MathWorks · Battery equivalent circuit"
+          },
+          "url": "https://www.mathworks.com/help/simscape-battery/ref/batteryequivalentcircuit.html",
+          "note": {
+            "zh": "以开路电压、串联内阻和集中热容近似电池。",
+            "en": "Open-circuit voltage, resistance and a lumped thermal mass."
+          }
+        },
+        {
+          "label": {
+            "zh": "橡树岭国家实验室 · 电机拆解",
+            "en": "Oak Ridge National Laboratory · Motor teardown"
+          },
+          "url": "https://info.ornl.gov/sites/publications/files/Pub31483.pdf#page=98",
+          "note": {
+            "zh": "参考 8 极、48 槽永磁同步电机结构。",
+            "en": "Reference for an eight-pole, 48-slot permanent-magnet motor."
+          }
+        },
+        {
+          "label": {
+            "zh": "KHK · 斜齿轮",
+            "en": "KHK · Helical gears"
+          },
+          "url": "https://khkgears.net/pdf/helical-tech.pdf#page=2",
+          "note": {
+            "zh": "法向模数、螺旋角与齿轮分度圆。",
+            "en": "Normal module, helix angle and pitch diameter."
+          }
+        },
+        {
+          "label": {
+            "zh": "Tesla · 制动与停车",
+            "en": "Tesla · Braking and stopping"
+          },
+          "url": "https://www.tesla.com/ownersmanual/model3/en_us/GUID-3DFFB071-C0F6-474D-8A45-17BE1A006365.html",
+          "note": {
+            "zh": "高电量或低温时回收受限、摩擦制动补足的一种实例。",
+            "en": "One example of friction blending when a full or cold battery limits regeneration."
+          }
+        },
+        {
+          "label": {
+            "zh": "美国能源部 · 充电曲线",
+            "en": "US DOE · EV charging curve"
+          },
+          "url": "https://betterbuildingssolutioncenter.energy.gov/sites/default/files/slides/Selecting%20and%20Connecting%20EV%20Chargers%20-%20Slides.pdf#page=30",
+          "note": {
+            "zh": "直流充电的功率限制与接近满电时的降功率。",
+            "en": "Power limits and charge taper near full capacity."
+          }
+        }
+      ],
+      "provenance": {
+        "origin": "ai-prototype"
       }
     },
     "euv-lithography": {
@@ -1335,6 +2086,98 @@
       ],
       "provenance": {
         "origin": "human-led"
+      }
+    },
+    "inside-a-neighborhood": {
+      "question": {
+        "zh": "家的边界，到底在哪里？",
+        "en": "Where does a home really end?"
+      },
+      "hook": {
+        "zh": "从十二楼的一块木地板出发，跟一滴水上楼，看一段视频怎样回到手机，再把花园抬起来，开进下面的车库。",
+        "en": "Start under the oak floor of a 12th-floor flat. Follow a drop to the shower, trace a video back to a phone, then lift the garden and drive into the car park below."
+      },
+      "payoff": {
+        "zh": "一缸水的重量会传到桩和土里，拔掉塞子，水却沿着另一条路出小区。试着停电、下暴雨，看看哪些系统还能运转。住宅、管网与地层均为虚构教学原型。",
+        "en": "The weight of a bath passes to the piles and soil. Pull the plug and its water takes a different path. Try a blackout or a storm and see what keeps working. The homes, networks and ground layers are illustrative."
+      },
+      "topicLabel": {
+        "zh": "住宅建筑",
+        "en": "Residential buildings"
+      },
+      "evidence": "modeled",
+      "fieldNotes": [
+        {
+          "label": {
+            "zh": "怎样读这座小区",
+            "en": "Reading the model"
+          },
+          "body": {
+            "zh": "这是虚构的五栋楼。尺寸以米计，剖开的墙、抬起的楼板、管径和光点按可读性放大或移位。水压、储水、用电、信号与荷载用于比较条件，不能用于施工、带电操作或安全判断。",
+            "en": "The five towers are fictional. Dimensions are in metres. Separated layers, pipes and moving markers are offset or enlarged for clarity. Pressure, storage, electricity, radio and load models illustrate comparisons only. Do not use them for construction, electrical work or safety decisions."
+          }
+        }
+      ],
+      "sources": [
+        {
+          "label": {
+            "zh": "住房城乡建设部 · 住宅项目规范 GB 55038",
+            "en": "MOHURD · Residential building projects, GB 55038"
+          },
+          "url": "https://www.mohurd.gov.cn/gongkai/zc/wjk/art/2025/art_66adac27fa2144bb86f98fe4c297efd6.html"
+        },
+        {
+          "label": {
+            "zh": "建筑给水排水与节水通用规范 GB 55020",
+            "en": "Building water supply and drainage, GB 55020"
+          },
+          "url": "https://www.mohurd.gov.cn/gongkai/zc/wjk/art/2021/art_17339_762458.html"
+        },
+        {
+          "label": {
+            "zh": "建筑电气与智能化通用规范 GB 55024",
+            "en": "Electrical and building automation systems, GB 55024"
+          },
+          "url": "https://www.mohurd.gov.cn/gongkai/zc/wjk/art/2024/art_17339_765632.html"
+        },
+        {
+          "label": {
+            "zh": "住宅光纤到户通信设施",
+            "en": "Fibre-to-the-home facilities"
+          },
+          "url": "https://gxca.miit.gov.cn/cms_files/filemanager/189509880/attach/202111/241855f0c41840ca861adc1dd7f72aa0.pdf"
+        },
+        {
+          "label": {
+            "zh": "国际电联 · 室内无线传播",
+            "en": "ITU-R P.1238 · Indoor radio propagation"
+          },
+          "url": "https://www.itu.int/dms_pubrec/itu-r/rec/p/R-REC-P.1238-12-202308-S%21%21PDF-E.pdf"
+        },
+        {
+          "label": {
+            "zh": "建筑与市政地基基础通用规范 GB 55003",
+            "en": "Foundations and ground, GB 55003"
+          },
+          "url": "https://www.mohurd.gov.cn/gongkai/zc/wjk/art/2024/art_17339_761185.html"
+        },
+        {
+          "label": {
+            "zh": "建筑防火通用规范 GB 55037",
+            "en": "Fire protection in buildings, GB 55037"
+          },
+          "url": "https://www.mohurd.gov.cn/gongkai/zc/wjk/art/2024/art_17339_770016.html"
+        },
+        {
+          "label": {
+            "zh": "深圳市水务局 · 雨水利用工程技术规范",
+            "en": "Shenzhen Water Authority · Rainwater capture"
+          },
+          "url": "https://swj.sz.gov.cn/attachment/0/355/355403/5664647.pdf"
+        }
+      ],
+      "provenance": {
+        "origin": "ai-prototype"
       }
     },
     "watch-movement": {
@@ -5216,6 +6059,107 @@
         "origin": "ai-prototype"
       }
     },
+    "supermarket": {
+      "question": {
+        "zh": "冷库里还有牛奶，为什么货架却空了？",
+        "en": "How can the shelf be empty when there’s still milk in the cold room?"
+      },
+      "hook": {
+        "zh": "倒着追一盒鲜奶，穿过卖场、冷库和卸货口。再给同一批顾客开两次店，试试怎样少排队、少缺货。",
+        "en": "Trace a carton back to the loading dock. Then open the store twice for the same shoppers and see how to shorten lines and prevent stockouts."
+      },
+      "payoff": {
+        "zh": "从冷库到货架也要花时间。把货送得更勤、收银台开得更多，都有成本。客流和账目来自教学模拟。",
+        "en": "Milk takes time to get from storage to the shelf. More trips and more open lanes both cost money. Demand and accounts are simulated."
+      },
+      "topicLabel": {
+        "zh": "超市与物流",
+        "en": "Retail logistics"
+      },
+      "evidence": "modeled",
+      "fieldNotes": [
+        {
+          "label": {
+            "zh": "同一批顾客",
+            "en": "The same shoppers"
+          },
+          "body": {
+            "zh": "840 人的到店时刻与购物单预先固定。调整方案会从开店重算，留在相同的时刻观察。货架、冷库、在途、购物篮、售出和报损逐笔核对。",
+            "en": "Arrival times and lists are fixed for 840 shoppers. Each change replays the day up to the same time. Transfers among cold storage, carts, the shelf, baskets, sales and losses are accounted for individually."
+          }
+        },
+        {
+          "label": {
+            "zh": "原创缩景与经营假设",
+            "en": "Original miniature and teaching assumptions"
+          },
+          "body": {
+            "zh": "店铺、包装、人物、场景声音均为原创。倒放时纸盒放大 4 倍。只对一种鲜奶逐件计库存。金额是简化经营结余，未计房租、税费等。",
+            "en": "The store, packaging, figures and Foley are original. The carton is enlarged 4× on rewind. Only one milk product has unit-level inventory. The simplified balance excludes rent, taxes and other overhead."
+          }
+        }
+      ],
+      "sources": [
+        {
+          "label": {
+            "zh": "GB 31605—2020《食品冷链物流卫生规范》",
+            "en": "GB 31605-2020 · Chinese cold-chain food logistics standard"
+          },
+          "url": "https://www.baiyinqu.gov.cn/upfiles/file/20210524/1621848741328870.pdf",
+          "note": {
+            "zh": "第 3.5、4 和 6 节，参照标签要求、交接查验、温度记录与分批贮存原则。",
+            "en": "Sections 3.5, 4 and 6 cover label conditions, handoff checks, temperature records and separate lots."
+          }
+        },
+        {
+          "label": {
+            "zh": "福建省农业农村厅 · 乳品冷藏",
+            "en": "Fujian Department of Agriculture and Rural Affairs · Refrigeration of milk"
+          },
+          "url": "https://nynct.fj.gov.cn/ztzl/kpxj/ggwssjl/202603/t20260327_7116217.htm",
+          "note": {
+            "zh": "本例巴氏奶按 2–6 °C 的标签建模。示例测温 4 °C，不适用于所有乳品。",
+            "en": "The example pasteurized milk label specifies 2–6 °C. The reading of 4 °C is illustrative and product-specific."
+          }
+        },
+        {
+          "label": {
+            "zh": "Reiner 等 · 超市乳品的店内物流",
+            "en": "Reiner, Teller & Kotzab · In-store logistics for dairy products"
+          },
+          "url": "https://onlinelibrary.wiley.com/doi/10.1111/poms.12003",
+          "note": {
+            "zh": "参考从收货到上架的流程，以及布局、周转和可售库存之间的关系。未使用企业原始数据。",
+            "en": "Informs the path from dock to shelf and the links between layout and availability. No retailer data are imported."
+          }
+        },
+        {
+          "label": {
+            "zh": "Antczak 等 · 超市收银排队仿真",
+            "en": "Antczak, Weron & Zabawa · Supermarket checkout simulation"
+          },
+          "url": "https://worms.pwr.edu.pl/RePEc/ahh/wpaper/WORMS_20_16.pdf",
+          "note": {
+            "zh": "参照分时客流、购物量和结账服务的建模方法，本文的系数与队长上限为自设。",
+            "en": "Reference for time-varying demand, baskets and service. The coefficients and line capacity here are teaching assumptions."
+          }
+        },
+        {
+          "label": {
+            "zh": "苏州市市场监督管理局 · 商超临期食品试行指引",
+            "en": "Suzhou market regulator · Pilot guidance for food near expiry"
+          },
+          "url": "https://www.suzhou.gov.cn/szsrmzf/bmwj/202304/1617500edc474e47a92def492656fc5b.shtml",
+          "note": {
+            "zh": "附件二用作清点、轮转和闭店撤货的地方操作示例。",
+            "en": "Annex 2 provides a local example of stock checks, rotation and closing withdrawals."
+          }
+        }
+      ],
+      "provenance": {
+        "origin": "ai-prototype"
+      }
+    },
     "tshirt-world": {
       "question": {
         "zh": "一件 T 恤背后，谁在劳动、谁先垫钱，谁最后留下多少？",
@@ -6016,6 +6960,216 @@
         "origin": "multi-model"
       }
     },
+    "digestion": {
+      "question": {
+        "zh": "一口面里的碳，怎么会从肺里出来？",
+        "en": "How can carbon from a noodle leave through your lungs?"
+      },
+      "hook": {
+        "zh": "夹一口面，剖开胃和小肠，钻进绒毛和血流。把餐后的一天快进，再让肌肉动起来。",
+        "en": "Take a bite, open up the gut and dive into a villus and the bloodstream. Fast-forward a day and put your muscles to work."
+      },
+      "payoff": {
+        "zh": "食物的原子有的成为身体的一部分，有的暂存起来。细胞氧化养分时，一部分碳会变成二氧化碳，随着呼气离开。",
+        "en": "Some atoms from food become part of you. Others go into storage. As cells oxidize nutrients, some carbon leaves in the carbon dioxide you exhale."
+      },
+      "topicLabel": {
+        "zh": "消化与代谢",
+        "en": "Digestion and metabolism"
+      },
+      "evidence": "modeled",
+      "fieldNotes": [
+        {
+          "label": {
+            "zh": "选择的是一种成分",
+            "en": "One component at a time"
+          },
+          "body": {
+            "zh": "同一种食物含有多种成分。四条路线各取一种，分别追踪面条的淀粉、牛肉的蛋白质、汤中长链脂肪和青菜的膳食纤维。结尾选择面条淀粉中的一个碳，展示它可能经历的一条氧化路径。",
+            "en": "Each food contains many nutrients. Follow starch from noodles, protein from beef, long-chain fat from broth or fiber from greens. The ending follows one possible oxidative path of a carbon from noodle starch."
+          }
+        },
+        {
+          "label": {
+            "zh": "两种时钟",
+            "en": "Two clocks"
+          },
+          "body": {
+            "zh": "局部动作会重放。食管用约 6 秒推进，胃的约 20 秒混合波按 4 倍速演示。时间轴每秒走 2 小时，时点是叙事示意。真实过程相互重叠，运动、食物与个体都会影响结果。",
+            "en": "Local actions replay. A swallow takes about 6 s here. A 20 s gastric wave plays at 4×. The illustrative timeline advances 2 hours per second. Real processes overlap and vary with the meal, activity and individual."
+          }
+        },
+        {
+          "label": {
+            "zh": "大小与颜色",
+            "en": "Scale and color"
+          },
+          "body": {
+            "zh": "器官、组织和分子分镜取景，比例随镜头切换。绒毛长约 0.5–1 毫米，红细胞直径约 7–8 微米。部分管道缩短，分子符号单独放大。颜色、亮点数量、流速和拟音便于辨认，不代表剂量、浓度或实录。",
+            "en": "Scales change from organs to tissues to molecules. Villi are about 0.5–1 mm long and red cells 7–8 µm across. Some tubes are shortened and molecular symbols enlarged separately. Colors, counts, flow and synthesized sounds are illustrative."
+          }
+        }
+      ],
+      "sources": [
+        {
+          "label": {
+            "zh": "美国国立糖尿病、消化与肾病研究所 · 消化系统",
+            "en": "NIDDK · Your Digestive System & How It Works"
+          },
+          "url": "https://www.niddk.nih.gov/health-information/digestive-diseases/digestive-system-how-it-works",
+          "note": {
+            "zh": "蠕动、消化液、营养吸收和残渣排出。",
+            "en": "Peristalsis, digestive juices, absorption and waste."
+          }
+        },
+        {
+          "label": {
+            "zh": "OpenStax《解剖学与生理学》第 2 版 §23.3–5",
+            "en": "OpenStax Anatomy and Physiology 2e · §§23.3–5"
+          },
+          "url": "https://openstax.org/books/anatomy-and-physiology-2e/pages/23-5-the-small-and-large-intestines",
+          "note": {
+            "zh": "吞咽与混合波的时间参照，绒毛的尺度和两条吸收通路。",
+            "en": "Transit, gastric mixing, dimensions of villi and the two absorption routes."
+          }
+        },
+        {
+          "label": {
+            "zh": "OpenStax §23.7 · 化学消化和吸收",
+            "en": "OpenStax §23.7 · Chemical digestion and absorption"
+          },
+          "url": "https://openstax.org/books/anatomy-and-physiology-2e/pages/23-7-chemical-digestion-and-absorption-a-closer-look",
+          "note": {
+            "zh": "淀粉、蛋白质和脂肪的分解产物。",
+            "en": "Breakdown products of starch, proteins and fats."
+          }
+        },
+        {
+          "label": {
+            "zh": "OpenStax §§24.2–4 · 营养物质代谢",
+            "en": "OpenStax §§24.2–4 · Nutrient metabolism"
+          },
+          "url": "https://openstax.org/books/anatomy-and-physiology-2e/pages/24-2-carbohydrate-metabolism",
+          "note": {
+            "zh": "糖酵解、丙酮酸的去向、储存与氧化。",
+            "en": "Glycolysis, pyruvate, storage and oxidation."
+          }
+        },
+        {
+          "label": {
+            "zh": "OpenStax §22.5 · 气体运输",
+            "en": "OpenStax §22.5 · Gas transport"
+          },
+          "url": "https://openstax.org/books/anatomy-and-physiology-2e/pages/22-5-transport-of-gases",
+          "note": {
+            "zh": "血液运送二氧化碳的主要形式及肺内逆反应。",
+            "en": "Bicarbonate transport and its reversal in the lungs."
+          }
+        },
+        {
+          "label": {
+            "zh": "Normand 等，1992 · 食物里的碳进了呼气",
+            "en": "Normand et al. (1992) · Tracing dietary carbon in breath"
+          },
+          "url": "https://doi.org/10.1093/ajcn/55.2.430",
+          "note": {
+            "zh": "8 名受试者吃下含天然碳同位素标记的淀粉食物，研究人员在血糖和呼气中检测标记。实验食物包括意面。",
+            "en": "Researchers followed carbon from naturally enriched starchy foods, including pasta, into blood glucose and exhaled CO₂ in eight participants."
+          }
+        },
+        {
+          "label": {
+            "zh": "Burelle 等，1999 · 休息与持续运动",
+            "en": "Burelle et al. (1999) · Rest and prolonged exercise"
+          },
+          "url": "https://doi.org/10.1152/jappl.1999.86.1.52",
+          "note": {
+            "zh": "用口服标记葡萄糖比较氧化情况。这里只示意需求方向，不外推个人消耗量。",
+            "en": "Oral glucose tracer experiment. The comparison illustrates a change in demand without estimating individual expenditure."
+          }
+        },
+        {
+          "label": {
+            "zh": "Yuan 等，2022 · 人体 GLUT4 结构",
+            "en": "Yuan et al. (2022) · Human GLUT4 structure"
+          },
+          "url": "https://doi.org/10.1038/s41467-022-30235-5",
+          "note": {
+            "zh": "冷冻电镜观察到结合抑制剂、开口朝内的构象。开合动画只示意转运原理。",
+            "en": "Cryo-EM showed an inward-facing state with an inhibitor bound. The motion is schematic."
+          }
+        },
+        {
+          "label": {
+            "zh": "Deng 与 Yan，2016 · 葡萄糖转运机制",
+            "en": "Deng & Yan (2016) · Glucose transport mechanisms"
+          },
+          "url": "https://doi.org/10.1002/pro.2858",
+          "note": {
+            "zh": "结合位点交替朝向膜两侧。",
+            "en": "The binding site faces alternate sides of the membrane."
+          }
+        },
+        {
+          "label": {
+            "zh": "Richter 与 Hargreaves，2013 · 运动时的肌肉摄糖",
+            "en": "Richter & Hargreaves (2013) · Muscle glucose uptake during exercise"
+          },
+          "url": "https://pubmed.ncbi.nlm.nih.gov/23899560/",
+          "note": {
+            "zh": "骨骼肌收缩可促使更多 GLUT4 来到细胞膜。画面中的数量只表示趋势。",
+            "en": "Muscle contraction can bring more GLUT4 to the membrane. The number shown is illustrative."
+          }
+        },
+        {
+          "label": {
+            "zh": "Bradley 等，2015 · 人体骨骼肌中的 GLUT4",
+            "en": "Bradley et al. (2015) · GLUT4 in human skeletal muscle"
+          },
+          "url": "https://doi.org/10.14814/phy2.12375",
+          "note": {
+            "zh": "研究者比较了口服葡萄糖和骑车运动前后 GLUT4 的分布变化。",
+            "en": "Researchers examined GLUT4 distribution before and after glucose ingestion or cycling."
+          }
+        },
+        {
+          "label": {
+            "zh": "Boets 等，2017 · 结肠短链脂肪酸",
+            "en": "Boets et al. (2017) · Short-chain fatty acids from the colon"
+          },
+          "url": "https://doi.org/10.1113/JP272613",
+          "note": {
+            "zh": "人体稳定同位素研究支持发酵产物可被吸收和利用。",
+            "en": "Human stable-isotope evidence for uptake and use of fermentation products."
+          }
+        },
+        {
+          "label": {
+            "zh": "葡萄糖中的碳怎样进入二氧化碳",
+            "en": "Tracing individual glucose carbons into CO₂"
+          },
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC8083995/",
+          "note": {
+            "zh": "示例选择葡萄糖的 3 号碳，可在丙酮酸氧化脱羧时以二氧化碳形式释放。",
+            "en": "The example follows carbon 3 of glucose, which can be released as CO₂ when pyruvate is oxidatively decarboxylated."
+          }
+        },
+        {
+          "label": {
+            "zh": "Evans 与 Fung，1972 · 红细胞的几何形态",
+            "en": "Evans & Fung (1972) · Erythrocyte geometry"
+          },
+          "url": "https://doi.org/10.1016/0026-2862(72)90069-6",
+          "note": {
+            "zh": "用双凹曲面近似成熟红细胞。",
+            "en": "A biconcave surface approximates a mature red cell."
+          }
+        }
+      ],
+      "provenance": {
+        "origin": "ai-prototype"
+      }
+    },
     "dna-to-protein": {
       "question": {
         "zh": "DNA 里错一个字母，身体会怎样？",
@@ -6761,6 +7915,205 @@
         "origin": "ai-prototype"
       }
     },
+    "hospital": {
+      "question": {
+        "zh": "一管血离开采血台后，怎样变成医生屏幕上的一份报告？",
+        "en": "How does a tube of blood turn into a report on a doctor’s screen?"
+      },
+      "hook": {
+        "zh": "跟着橙衣患者和 A17 样本分头走。剖开 CT，拼出一副胸廓，再把每小时来院人数翻一倍。",
+        "en": "Follow the patient in orange and sample A17 along separate routes. Open a CT scanner, assemble a chest in 3D, then double the number of arrivals."
+      },
+      "payoff": {
+        "zh": "试管留在检验科，回到诊室的是核验过的结果。人的路线、物品的路线和信息的路线在这里交汇。最耽误时间的环节，也会随着来院人数和设备占用而变化。",
+        "en": "The tube stays in the lab. The verified result returns to the clinic. The paths of people, supplies and information meet here. As demand and scanner availability change, so does the longest wait."
+      },
+      "topicLabel": {
+        "zh": "医院运作",
+        "en": "Hospital operations"
+      },
+      "evidence": "modeled",
+      "fieldNotes": [
+        {
+          "label": {
+            "zh": "这是一家虚构医院",
+            "en": "A fictional hospital"
+          },
+          "body": {
+            "zh": "A17 是故事代号，实际工作需要完整的身份和申请核对。路线、移载夹具、显示屏、声音和运行速度都是示意。检验管放大 3 倍，发光的路线帮助追踪。不同医院的流程可能不同，验血、CT 与取药是三段独立案例。",
+            "en": "A17 is a story identifier. Real staff verify patient identity and the order. Routes, the transfer gripper, displays, sounds and timing are illustrative. The tube is enlarged threefold. Lab work, CT and dispensing are separate examples and vary by hospital."
+          }
+        },
+        {
+          "label": {
+            "zh": "从投影到 96 层胸腔",
+            "en": "From projections to a 96-slice chest"
+          },
+          "body": {
+            "zh": "先看扇束 CT，再用二维平行束模型解释重建。程序从同一合成胸腔求出 128 × 128 灰度截面，计算 1 到 180 个方向的投影，做斜坡滤波和反投影。96 层来自原创几何，伪彩组织与灰度图都没有用到患者数据，不能用于诊断。",
+            "en": "After the fan-beam scanner, a parallel-beam demonstration reconstructs a 128 × 128 cross section from 1 to 180 directions using a ramp filter and backprojection. All 96 layers and coloured tissues come from the same original geometry. No patient data or diagnostic images are used."
+          }
+        },
+        {
+          "label": {
+            "zh": "模拟一小时的来院者",
+            "en": "An hour of arrivals"
+          },
+          "body": {
+            "zh": "每次调整都从空队列重算到最后一项服务结束。每 6 人中，3 人有一份检验申请、1 人做 CT，另 2 人直接问诊。半数人另需取药。假设检验每小时接收 36 份，CT 满负荷每小时 15 人。其他预约按占用比例减少可用能力。按先到先服务分别计算每站平均排队时间，未模拟急诊优先。人数、比例和能力都是教学假设。",
+            "en": "Each run starts empty and follows one hour of arrivals through the last service. Of six arrivals, three have lab orders, one has a CT and two go straight to consultation. Half receive prescriptions. Assumed capacity is 36 samples or 15 scans per hour. Other bookings reduce scanner capacity proportionally. Mean waits are calculated per queue in arrival order, without emergency priority. All rates are illustrative."
+          }
+        }
+      ],
+      "sources": [
+        {
+          "label": {
+            "zh": "英国北米德兰兹大学医院 · 样本接收",
+            "en": "University Hospitals of North Midlands · Specimen reception"
+          },
+          "url": "https://www.uhnm.nhs.uk/hospitals-and-services/pathology/departments/biochemistry/specimen-reception/",
+          "note": {
+            "zh": "医院可由专人或气动传送筒送检。检验科核对申请、登记、追踪条码并分配分析仪。",
+            "en": "Hospital example of delivery by porter or pneumatic pod, request checks, barcode tracking and routing to analysers."
+          }
+        },
+        {
+          "label": {
+            "zh": "国家卫生健康委 · WS/T 804—2022 第 10 节",
+            "en": "National Health Commission of China · WS/T 804–2022, section 10"
+          },
+          "url": "https://www.nhc.gov.cn/fzs/c100048/202211/e4256c200b2c4c9b99d2763ac971bc1f/files/1733125087879_52534.pdf#page=10",
+          "note": {
+            "zh": "临床化学检验报告的核验与记录。采集、接收、报告是不同的时间点。",
+            "en": "Verification and documentation of clinical chemistry reports. Collection, receipt and reporting are separate events."
+          }
+        },
+        {
+          "label": {
+            "zh": "美国食品药品监督管理局 · CT 的工作原理",
+            "en": "US FDA · How a CT system works"
+          },
+          "url": "https://www.fda.gov/radiation-emitting-products/medical-x-ray-imaging/computed-tomography-ct",
+          "note": {
+            "zh": "球管和对侧探测器转动，检查床平移。多角度测量用于重建一层或多层图像。",
+            "en": "The X-ray tube and opposing detectors rotate as the table moves. Multiple projections yield one or more cross sections."
+          }
+        },
+        {
+          "label": {
+            "zh": "西门子医疗 · SOMATOM go. 系列",
+            "en": "Siemens Healthineers · SOMATOM go. platform"
+          },
+          "url": "https://www.siemens-healthineers.com/en-us/computed-tomography/somatom/somatom-go-platform",
+          "note": {
+            "zh": "用孔径 70 厘米、每圈 0.5 秒的机型作比例参照。动画每圈 4 秒，慢放 8 倍。",
+            "en": "Reference bore of 70 cm and rotation time of 0.5 s. The animated rotor takes 4 s, eight times slower."
+          }
+        },
+        {
+          "label": {
+            "zh": "Kak 与 Slaney · 计算机断层成像原理，第 3 章",
+            "en": "Kak and Slaney · Principles of Computerized Tomographic Imaging, chapter 3"
+          },
+          "url": "https://www.slaney.org/pct/pct-toc.html",
+          "note": {
+            "zh": "二维平行束投影与滤波反投影。实时演算使用原创合成胸部模型。",
+            "en": "Parallel-beam projections and filtered backprojection in two dimensions, computed here from an original synthetic chest."
+          }
+        },
+        {
+          "label": {
+            "zh": "DICOM PS3.3 · 图像平面",
+            "en": "DICOM PS3.3 · Image Plane Module"
+          },
+          "url": "https://dicom.nema.org/medical/dicom/2023a/output/chtml/part03/sect_C.7.6.2.html",
+          "note": {
+            "zh": "图像位置、方向、层厚和层间距。滑杆改变显示的层数和位置。",
+            "en": "Image position, orientation, thickness and spacing. The controls change which layers are displayed."
+          }
+        },
+        {
+          "label": {
+            "zh": "福建省卫健委 · 长乐区智慧药房",
+            "en": "Fujian Health Commission · Changle automated pharmacy"
+          },
+          "url": "https://wjw.fujian.gov.cn/xxgk/gzdt/bmdt/202407/t20240710_6481430.htm",
+          "note": {
+            "zh": "自动拣选和输送配合药师核对。药盒、机械臂与窗口布局为原创示意。",
+            "en": "Automated picking and transport paired with pharmacist checks. The packages and mechanical layout are illustrative."
+          }
+        },
+        {
+          "label": {
+            "zh": "新加坡中央医院 · 怎样给全院补货",
+            "en": "Singapore General Hospital · Making sure hospital is well supplied"
+          },
+          "url": "https://www.singhealth.com.sg/news/singapore-health/making-sure-hospital-is-well-supplied",
+          "note": {
+            "zh": "病区提出需求，库房配货核对，再用自动引导车或人工推车配送。",
+            "en": "Ward requests, inventory checks and delivery by automated guided vehicle or trolley."
+          }
+        },
+        {
+          "label": {
+            "zh": "英国中央柴郡医院 · 床边设备",
+            "en": "Mid Cheshire Hospitals · Technology and equipment"
+          },
+          "url": "https://www.mcht.nhs.uk/our-services/critical-care/technology-and-equipment",
+          "note": {
+            "zh": "床旁监护仪显示心率、心律和血氧等信息。画面信号为合成示意。",
+            "en": "Bedside displays include heart rate, rhythm and oxygen levels. All waveforms here are synthetic."
+          }
+        },
+        {
+          "label": {
+            "zh": "美国食品药品监督管理局 · 脉搏血氧仪",
+            "en": "US FDA · Pulse oximeter basics"
+          },
+          "url": "https://www.fda.gov/consumers/consumer-updates/pulse-oximeter-basics",
+          "note": {
+            "zh": "指夹式传感器用光估算血氧饱和度和脉率。这里的读数、波形与提示音均为合成示意。",
+            "en": "Finger sensors use light to estimate oxygen saturation and pulse rate. Readings, traces and sounds are synthetic."
+          }
+        },
+        {
+          "label": {
+            "zh": "美国食品药品监督管理局 · 输液泵",
+            "en": "US FDA · What is an infusion pump?"
+          },
+          "url": "https://www.fda.gov/medical-devices/infusion-pumps/what-infusion-pump",
+          "note": {
+            "zh": "输液泵控制液体输送量。作品不提供医学参数或使用指导。",
+            "en": "Infusion pumps control fluid delivery. No clinical settings or operating instructions are provided."
+          }
+        },
+        {
+          "label": {
+            "zh": "德尔格 · 手术灯与阴影补偿",
+            "en": "Dräger · Surgical lighting and shadow compensation"
+          },
+          "url": "https://www.draeger.com/Content/Documents/Products/polaris-pi-dmc-109569-en-us.pdf#page=3",
+          "note": {
+            "zh": "多光源灯头可在部分光路被挡时减轻阴影。只演示几何光路。",
+            "en": "Multiple emitters can reduce shadows under partial obstruction. The scene illustrates the geometry only."
+          }
+        },
+        {
+          "label": {
+            "zh": "麻省理工学院 · 排队时间的定义",
+            "en": "MIT · Urban Operations Research, section 4.3"
+          },
+          "url": "https://web.mit.edu/urban_or_book/www/book/chapter4/4.3.html",
+          "note": {
+            "zh": "到达、开始办理、办理完毕三个事件。平均等待只计开始办理前的时间。",
+            "en": "Arrival, start and completion are distinct events. Mean queueing time excludes service time."
+          }
+        }
+      ],
+      "provenance": {
+        "origin": "ai-prototype"
+      }
+    },
     "human-atlas": {
       "question": {
         "zh": "身体里的器官、骨骼和血管，究竟怎样叠在一起？女性和男性，差别在哪里？",
@@ -7376,6 +8729,153 @@
       ],
       "provenance": {
         "origin": "human-led"
+      }
+    },
+    "teeth": {
+      "question": {
+        "zh": "表面只有一个小洞，牙齿里面发生了什么？",
+        "en": "What can a tiny hole hide inside a tooth?"
+      },
+      "hook": {
+        "zh": "沿一颗磨牙的窝沟剖开牙釉质、牙本质和牙髓。拖动龋坏进程，拆看填料、修复冠和种植体，再把整口牙慢慢合上。",
+        "en": "Cut through a molar to see enamel, dentin and pulp. Scrub through decay, lift a filling, a crown and an implant apart, then close a full bite."
+      },
+      "payoff": {
+        "zh": "牙冠上的小洞下面，病变可能已经在牙本质里铺开。补牙、根管治疗、牙冠和种植修复涉及的结构不同。模型简化了形态、过程和相对运动，诊疗要由牙医评估。",
+        "en": "Decay can spread into dentin beneath a tiny opening. Fillings, root canal treatment, crowns and implants involve different structures. Anatomy, time and jaw motion are simplified. A dentist must assess treatment needs."
+      },
+      "topicLabel": {
+        "zh": "牙齿与咬合",
+        "en": "Teeth and bite"
+      },
+      "evidence": "modeled",
+      "fieldNotes": [
+        {
+          "label": {
+            "zh": "这颗牙的尺寸",
+            "en": "A reference molar"
+          },
+          "body": {
+            "zh": "下颌第一恒磨牙模型的牙冠近远中宽约 11 毫米，冠高 7.5 毫米，根长约 14 毫米。剖面略弯以追踪根管，神经、血管和牙周膜适当加粗。牙根及根管形态存在个体差异。",
+            "en": "The crown is about 11 mm wide and 7.5 mm tall. The longest root measures about 14 mm. A curved cut follows the canals. Nerves, vessels and the ligament are thickened. Root and canal anatomy varies."
+          }
+        },
+        {
+          "label": {
+            "zh": "进程与修复",
+            "en": "Decay and restoration"
+          },
+          "body": {
+            "zh": "回拖是重看示意进程。四种治疗分别举例，临床上有时会组合使用。种植示例从缺牙开始，省略手术和愈合过程。诊断和治疗选择需由牙医检查评估。",
+            "en": "Sliding back replays an illustrative sequence. The four examples may be combined in practice. The implant example starts with a missing tooth and omits surgery and healing. Diagnosis and treatment require a dental examination."
+          }
+        },
+        {
+          "label": {
+            "zh": "咬合与声音",
+            "en": "Bite and sound"
+          },
+          "body": {
+            "zh": "演示不含智齿的 28 颗恒牙，以下颌为固定参照展示相对运动。交互声为原创合成拟音。",
+            "en": "This 28-tooth dentition omits wisdom teeth. The lower jaw stays fixed to show relative motion. Interaction sounds are original synthetic effects."
+          }
+        }
+      ],
+      "sources": [
+        {
+          "label": {
+            "zh": "美国牙医协会 · 牙齿解剖",
+            "en": "ADA · Tooth anatomy"
+          },
+          "url": "https://www.mouthhealthy.org/all-topics-a-z/tooth"
+        },
+        {
+          "label": {
+            "zh": "下颌第一磨牙 · 教学尺寸图表",
+            "en": "Wheeler measurements · Mandibular first molar"
+          },
+          "url": "https://mhcc.pressbooks.pub/app/uploads/sites/33/2021/09/4.15-Drawing-mandibular-1st-molar.pdf#page=4"
+        },
+        {
+          "label": {
+            "zh": "磨牙髓室与根分叉测量",
+            "en": "Azim et al. · Pulp chamber measurements"
+          },
+          "url": "https://pubmed.ncbi.nlm.nih.gov/25146010/"
+        },
+        {
+          "label": {
+            "zh": "恒磨牙根和根管变异",
+            "en": "Zhang et al. · Molar root and canal variation"
+          },
+          "url": "https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0134919"
+        },
+        {
+          "label": {
+            "zh": "牙釉质厚度测量",
+            "en": "Enamel thickness measurements"
+          },
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC12794409/"
+        },
+        {
+          "label": {
+            "zh": "牙周膜与咀嚼力",
+            "en": "Periodontal ligament and chewing forces"
+          },
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC3791550/"
+        },
+        {
+          "label": {
+            "zh": "美国国立牙科和颅颌面研究所 · 龋坏过程",
+            "en": "NIDCR · The tooth decay process"
+          },
+          "url": "https://www.nidcr.nih.gov/health-info/tooth-decay/more-info/tooth-decay-process"
+        },
+        {
+          "label": {
+            "zh": "窝沟龋的表面和内部",
+            "en": "Optical imaging of occlusal lesions"
+          },
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC5367963/"
+        },
+        {
+          "label": {
+            "zh": "美国国立牙科和颅颌面研究所 · 充填",
+            "en": "NIDCR · Dental fillings"
+          },
+          "url": "https://www.nidcr.nih.gov/health-info/dental-fillings"
+        },
+        {
+          "label": {
+            "zh": "美国牙髓病学会 · 根管治疗",
+            "en": "AAE · Root canal treatment"
+          },
+          "url": "https://www.aae.org/patients/root-canal-treatment/what-is-a-root-canal/"
+        },
+        {
+          "label": {
+            "zh": "美国牙医协会 · 牙冠",
+            "en": "ADA · Crowns"
+          },
+          "url": "https://www.mouthhealthy.org/all-topics-a-z/crowns"
+        },
+        {
+          "label": {
+            "zh": "美国食品药品监督管理局 · 种植体",
+            "en": "FDA · Dental implants"
+          },
+          "url": "https://www.fda.gov/medical-devices/dental-devices/dental-implants-what-you-should-know"
+        },
+        {
+          "label": {
+            "zh": "咬合关系与牙位",
+            "en": "NCBI Bookshelf · Occlusion"
+          },
+          "url": "https://www.ncbi.nlm.nih.gov/books/NBK570625/"
+        }
+      ],
+      "provenance": {
+        "origin": "ai-prototype"
       }
     },
     "fourier": {

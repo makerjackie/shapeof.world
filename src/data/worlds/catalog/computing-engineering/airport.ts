@@ -2,7 +2,7 @@ import type { WorldExperience } from '../../types'
 
 export default {
   id: 'airport',
-  publication: 'making',
+  publication: 'public',
   title: '一座国际机场是如何运作的？',
   poster: '/assets/posters/airport.webp',
   posterMobile: '/assets/posters/mobile/airport.webp',

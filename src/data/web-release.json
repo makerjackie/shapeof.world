@@ -1,7 +1,10 @@
 {
-  "version": "2026.12.25.14",
-  "date": "2026-12-25",
+  "version": "2026.12.27.1",
+  "date": "2026-12-27",
   "changelogIds": [
-    "2026-12-25-finer-pictures"
+    "2026-12-27-behind-the-street",
+    "2026-12-27-two-cars",
+    "2026-12-27-from-the-first-bite",
+    "2026-12-27-look-closer"
   ]
 }

@@ -2,7 +2,7 @@ import type { WorldExperience } from '../../types'
 
 export default {
   id: 'hospital',
-  publication: 'making',
+  publication: 'public',
   title: '把一座医院变透明',
   poster: '/assets/posters/hospital.webp',
   posterMobile: '/assets/posters/mobile/hospital.webp',

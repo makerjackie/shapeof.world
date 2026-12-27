@@ -3,7 +3,7 @@
   "pageSize": 48,
   "tailAbsorb": 12,
   "bucketCount": 256,
-  "total": 69,
+  "total": 78,
   "pageCount": 2,
   "categories": [
     {
@@ -43,7 +43,7 @@
     },
     {
       "id": "computing-engineering",
-      "count": 4,
+      "count": 9,
       "pageCount": 1
     },
     {
@@ -68,7 +68,7 @@
     },
     {
       "id": "economy-society",
-      "count": 3,
+      "count": 4,
       "pageCount": 1
     },
     {
@@ -98,7 +98,7 @@
     },
     {
       "id": "life-body",
-      "count": 12,
+      "count": 15,
       "pageCount": 1
     },
     {
@@ -108,7 +108,7 @@
     },
     {
       "id": "machines-mechanisms",
-      "count": 2,
+      "count": 4,
       "pageCount": 1
     },
     {

@@ -2,7 +2,7 @@ import type { WorldExperience } from '../../types'
 
 export default {
   id: 'electric-car',
-  publication: 'making',
+  publication: 'public',
   title: '拆开一辆新能源汽车',
   poster: '/assets/posters/electric-car.webp',
   posterMobile: '/assets/posters/mobile/electric-car.webp',

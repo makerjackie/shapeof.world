@@ -2,7 +2,7 @@ import type { WorldExperience } from '../../types'
 
 export default {
   id: 'inside-a-neighborhood',
-  publication: 'making',
+  publication: 'public',
   title: '拆开一座小区',
   poster: '/assets/posters/inside-a-neighborhood.webp',
   posterMobile: '/assets/posters/mobile/inside-a-neighborhood.webp',

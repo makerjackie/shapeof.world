@@ -2,7 +2,7 @@ import type { WorldExperience } from '../../types'
 
 export default {
   id: 'digestion',
-  publication: 'making',
+  publication: 'public',
   title: '吃下去的一顿饭，最后去了哪里？',
   poster: '/assets/posters/digestion.webp',
   posterMobile: '/assets/posters/mobile/digestion.webp',

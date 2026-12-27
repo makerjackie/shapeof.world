@@ -1755,8 +1755,37 @@
     "posterPosition": "62% 50%"
   },
   {
-    "id": "cell-division",
+    "id": "car-teardown",
     "index": "61",
+    "poster": "/assets/posters/car-teardown.webp",
+    "posterMobile": "/assets/posters/mobile/car-teardown.webp",
+    "posterDesktop": "/assets/posters/desktop/car-teardown.webp",
+    "title": "拆开一辆燃油汽车",
+    "posterTitle": "拆开一辆燃油汽车",
+    "posterHook": "钻进点火的气缸，跟着曲轴一路看到后轮。换挡、过弯，再把整辆车拆开。",
+    "question": "一粒火花，怎么让后轮转起来？",
+    "topicLabel": "汽车机构",
+    "translations": {
+      "en": {
+        "title": "Inside a gasoline car",
+        "posterTitle": "Inside a gasoline car",
+        "posterHook": "Dive into a firing cylinder. Follow the crank to the rear wheels, shift, turn and take the car apart.",
+        "question": "How does a spark turn the rear wheels?",
+        "topicLabel": "Automotive mechanisms"
+      }
+    },
+    "primaryCategoryId": "machines-mechanisms",
+    "renderer": "car-teardown",
+    "runtime": "scene-3d",
+    "difficulty": "advanced",
+    "duration": 120,
+    "evidence": "modeled",
+    "accent": "#e16b3b",
+    "posterPosition": "50% 50%"
+  },
+  {
+    "id": "cell-division",
+    "index": "62",
     "poster": "/assets/posters/cell-division.webp",
     "posterMobile": "/assets/posters/mobile/cell-division.webp",
     "posterDesktop": "/assets/posters/desktop/cell-division.webp",
@@ -1785,7 +1814,7 @@
   },
   {
     "id": "deep-time",
-    "index": "62",
+    "index": "63",
     "poster": "/assets/posters/deep-time.webp",
     "posterMobile": "/assets/posters/mobile/deep-time.webp",
     "posterDesktop": "/assets/posters/desktop/deep-time.webp",
@@ -1814,7 +1843,7 @@
   },
   {
     "id": "dna-to-protein",
-    "index": "63",
+    "index": "64",
     "poster": "/assets/posters/dna-to-protein.webp",
     "posterMobile": "/assets/posters/mobile/dna-to-protein.webp",
     "posterDesktop": "/assets/posters/desktop/dna-to-protein.webp",
@@ -1843,7 +1872,7 @@
   },
   {
     "id": "earthquake",
-    "index": "64",
+    "index": "65",
     "poster": "/assets/posters/earthquake.webp",
     "posterMobile": "/assets/posters/mobile/earthquake.webp",
     "posterDesktop": "/assets/posters/desktop/earthquake.webp",
@@ -1872,7 +1901,7 @@
   },
   {
     "id": "ev-battery",
-    "index": "65",
+    "index": "66",
     "poster": "/assets/posters/ev-battery.webp",
     "posterMobile": "/assets/posters/mobile/ev-battery.webp",
     "posterDesktop": "/assets/posters/desktop/ev-battery.webp",
@@ -1901,7 +1930,7 @@
   },
   {
     "id": "flight",
-    "index": "66",
+    "index": "67",
     "poster": "/assets/posters/flight.webp",
     "posterMobile": "/assets/posters/mobile/flight.webp",
     "posterDesktop": "/assets/posters/desktop/flight.webp",
@@ -1930,7 +1959,7 @@
   },
   {
     "id": "scale-of-everything",
-    "index": "67",
+    "index": "68",
     "poster": "/assets/posters/scale-of-everything.webp",
     "posterMobile": "/assets/posters/mobile/scale-of-everything.webp",
     "posterDesktop": "/assets/posters/desktop/scale-of-everything.webp",
@@ -1963,7 +1992,7 @@
   },
   {
     "id": "tidal-disruption",
-    "index": "68",
+    "index": "69",
     "poster": "/assets/posters/tidal-disruption.webp",
     "posterMobile": "/assets/posters/mobile/tidal-disruption.webp",
     "posterDesktop": "/assets/posters/desktop/tidal-disruption.webp",
@@ -1995,7 +2024,7 @@
   },
   {
     "id": "volcano",
-    "index": "69",
+    "index": "70",
     "poster": "/assets/posters/volcano.webp",
     "posterMobile": "/assets/posters/mobile/volcano.webp",
     "posterDesktop": "/assets/posters/desktop/volcano.webp",
@@ -2021,5 +2050,237 @@
     "evidence": "modeled",
     "accent": "#ff7a33",
     "posterPosition": "50% 50%"
+  },
+  {
+    "id": "airport",
+    "index": "71",
+    "poster": "/assets/posters/airport.webp",
+    "posterMobile": "/assets/posters/mobile/airport.webp",
+    "posterDesktop": "/assets/posters/desktop/airport.webp",
+    "title": "一座国际机场是如何运作的？",
+    "posterTitle": "一座国际机场是如何运作的？",
+    "posterHook": "让一只中转箱晚到十分钟，看看下一班还赶不赶得上。",
+    "question": "同样晚十分钟，为什么有时能追回来，有时会拖累下一班？",
+    "topicLabel": "机场运行",
+    "translations": {
+      "en": {
+        "title": "How does an international airport work?",
+        "posterTitle": "How does an international airport work?",
+        "posterHook": "Delay a connecting bag by ten minutes. Will the next flight still leave on time?",
+        "question": "Why can one ten-minute delay disappear while another affects the next flight?",
+        "topicLabel": "Airport operations"
+      }
+    },
+    "primaryCategoryId": "computing-engineering",
+    "renderer": "airport",
+    "runtime": "scene-3d",
+    "difficulty": "intro",
+    "duration": 260,
+    "evidence": "modeled",
+    "accent": "#ffcb63",
+    "posterPosition": "50% 50%"
+  },
+  {
+    "id": "city-cutaway",
+    "index": "72",
+    "poster": "/assets/posters/city-cutaway.webp",
+    "posterMobile": "/assets/posters/mobile/city-cutaway.webp",
+    "posterDesktop": "/assets/posters/desktop/city-cutaway.webp",
+    "title": "拆开一座城市",
+    "posterTitle": "拆开一座城市",
+    "posterHook": "掀起斑马线，跟着雨水走到河边。涨潮时，谁替整条街排水？",
+    "question": "为什么雨水口通了，路上还会积水？",
+    "topicLabel": "城市基础设施",
+    "translations": {
+      "en": {
+        "title": "Inside a City",
+        "posterTitle": "Inside a City",
+        "posterHook": "Lift the crossing. Follow rain to the river. What drains the street at high tide?",
+        "question": "Why can the street flood even when the drain is clear?",
+        "topicLabel": "Urban infrastructure"
+      }
+    },
+    "primaryCategoryId": "computing-engineering",
+    "renderer": "city-cutaway",
+    "runtime": "scene-3d",
+    "difficulty": "intro",
+    "duration": 240,
+    "evidence": "modeled",
+    "accent": "#ffb468",
+    "posterPosition": "58% 50%"
+  },
+  {
+    "id": "digestion",
+    "index": "73",
+    "poster": "/assets/posters/digestion.webp",
+    "posterMobile": "/assets/posters/mobile/digestion.webp",
+    "posterDesktop": "/assets/posters/desktop/digestion.webp",
+    "title": "吃下去的一顿饭，最后去了哪里？",
+    "posterTitle": "吃下去的一顿饭，最后去了哪里？",
+    "posterHook": "从一碗牛肉面，追到呼出的一口气。",
+    "question": "一口面里的碳，怎么会从肺里出来？",
+    "topicLabel": "消化与代谢",
+    "translations": {
+      "en": {
+        "title": "Where does a meal go?",
+        "posterTitle": "Where does a meal go?",
+        "posterHook": "From a bowl of beef noodles to the air you breathe out.",
+        "question": "How can carbon from a noodle leave through your lungs?",
+        "topicLabel": "Digestion and metabolism"
+      }
+    },
+    "primaryCategoryId": "life-body",
+    "renderer": "digestion",
+    "runtime": "scene-3d",
+    "difficulty": "intro",
+    "duration": 150,
+    "evidence": "modeled",
+    "accent": "#ffd185",
+    "posterPosition": "50% 50%"
+  },
+  {
+    "id": "electric-car",
+    "index": "74",
+    "poster": "/assets/posters/electric-car.webp",
+    "posterMobile": "/assets/posters/mobile/electric-car.webp",
+    "posterDesktop": "/assets/posters/desktop/electric-car.webp",
+    "title": "拆开一辆新能源汽车",
+    "posterTitle": "拆开一辆新能源汽车",
+    "posterHook": "掀开车身，沿着橙色高压线，走进旋转的电机。",
+    "question": "从踩下电门到松开电门，车轮和电池之间发生了什么？",
+    "topicLabel": "纯电汽车",
+    "translations": {
+      "en": {
+        "title": "Inside an electric car",
+        "posterTitle": "Inside an electric car",
+        "posterHook": "Lift the body and follow the orange cables into a spinning motor.",
+        "question": "What happens between the battery and the wheels when you press the pedal and lift off?",
+        "topicLabel": "Electric cars"
+      }
+    },
+    "primaryCategoryId": "machines-mechanisms",
+    "renderer": "electric-car",
+    "runtime": "scene-3d",
+    "difficulty": "intro",
+    "duration": 240,
+    "evidence": "modeled",
+    "accent": "#83ecdc",
+    "posterPosition": "50% 50%"
+  },
+  {
+    "id": "hospital",
+    "index": "75",
+    "poster": "/assets/posters/hospital.webp",
+    "posterMobile": "/assets/posters/mobile/hospital.webp",
+    "posterDesktop": "/assets/posters/desktop/hospital.webp",
+    "title": "把一座医院变透明",
+    "posterTitle": "把一座医院变透明",
+    "posterHook": "你在等报告。刚抽走的那管血，去了哪里？",
+    "question": "一管血离开采血台后，怎样变成医生屏幕上的一份报告？",
+    "topicLabel": "医院运作",
+    "translations": {
+      "en": {
+        "title": "Inside a hospital",
+        "posterTitle": "Inside a hospital",
+        "posterHook": "While you wait for a report, where does your blood sample go?",
+        "question": "How does a tube of blood turn into a report on a doctor’s screen?",
+        "topicLabel": "Hospital operations"
+      }
+    },
+    "primaryCategoryId": "life-body",
+    "renderer": "hospital",
+    "runtime": "scene-3d",
+    "difficulty": "standard",
+    "duration": 210,
+    "evidence": "modeled",
+    "accent": "#77e7d5",
+    "posterPosition": "50% 50%"
+  },
+  {
+    "id": "inside-a-neighborhood",
+    "index": "76",
+    "poster": "/assets/posters/inside-a-neighborhood.webp",
+    "posterMobile": "/assets/posters/mobile/inside-a-neighborhood.webp",
+    "posterDesktop": "/assets/posters/desktop/inside-a-neighborhood.webp",
+    "title": "拆开一座小区",
+    "posterTitle": "拆开一座小区",
+    "posterHook": "掀开客厅的地板，一直追到地下车库。",
+    "question": "家的边界，到底在哪里？",
+    "topicLabel": "住宅建筑",
+    "translations": {
+      "en": {
+        "title": "Inside a Residential Community",
+        "posterTitle": "Inside a Residential Community",
+        "posterHook": "Lift a floorboard and follow the wires to the garage.",
+        "question": "Where does a home really end?",
+        "topicLabel": "Residential buildings"
+      }
+    },
+    "primaryCategoryId": "computing-engineering",
+    "renderer": "inside-a-neighborhood",
+    "runtime": "scene-3d",
+    "difficulty": "intro",
+    "duration": 540,
+    "evidence": "modeled",
+    "accent": "#ffc783",
+    "posterPosition": "50% 50%"
+  },
+  {
+    "id": "supermarket",
+    "index": "77",
+    "poster": "/assets/posters/supermarket.webp",
+    "posterMobile": "/assets/posters/mobile/supermarket.webp",
+    "posterDesktop": "/assets/posters/desktop/supermarket.webp",
+    "title": "一座大型超市是如何运作的？",
+    "posterTitle": "一座大型超市是如何运作的？",
+    "posterHook": "跟着一盒鲜奶走一趟，再接手这家超市。",
+    "question": "冷库里还有牛奶，为什么货架却空了？",
+    "topicLabel": "超市与物流",
+    "translations": {
+      "en": {
+        "title": "How does a supermarket work?",
+        "posterTitle": "How does a supermarket work?",
+        "posterHook": "Follow one milk carton, then run the store.",
+        "question": "How can the shelf be empty when there’s still milk in the cold room?",
+        "topicLabel": "Retail logistics"
+      }
+    },
+    "primaryCategoryId": "economy-society",
+    "renderer": "supermarket",
+    "runtime": "scene-3d",
+    "difficulty": "intro",
+    "duration": 270,
+    "evidence": "modeled",
+    "accent": "#ffce69",
+    "posterPosition": "50% 50%"
+  },
+  {
+    "id": "teeth",
+    "index": "78",
+    "poster": "/assets/posters/teeth.webp",
+    "posterMobile": "/assets/posters/mobile/teeth.webp",
+    "posterDesktop": "/assets/posters/desktop/teeth.webp",
+    "title": "拆开一口牙",
+    "posterTitle": "拆开一口牙",
+    "posterHook": "从一条窝沟钻进牙髓，拉远看 28 颗牙怎样一起咬合。",
+    "question": "表面只有一个小洞，牙齿里面发生了什么？",
+    "topicLabel": "牙齿与咬合",
+    "translations": {
+      "en": {
+        "title": "Inside a Tooth",
+        "posterTitle": "Inside a Tooth",
+        "posterHook": "Follow a groove into the pulp, then pull back to see how 28 teeth fit together.",
+        "question": "What can a tiny hole hide inside a tooth?",
+        "topicLabel": "Teeth and bite"
+      }
+    },
+    "primaryCategoryId": "life-body",
+    "renderer": "teeth",
+    "runtime": "scene-3d",
+    "difficulty": "intro",
+    "duration": 210,
+    "evidence": "modeled",
+    "accent": "#f6c581",
+    "posterPosition": "50% 49%"
   }
 ]

@@ -2,7 +2,7 @@ import type { WorldExperience } from '../../types'
 
 export default {
   id: 'supermarket',
-  publication: 'making',
+  publication: 'public',
   title: '一座大型超市是如何运作的？',
   poster: '/assets/posters/supermarket.webp',
   posterMobile: '/assets/posters/mobile/supermarket.webp',

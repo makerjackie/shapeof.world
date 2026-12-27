@@ -2,7 +2,7 @@ import type { WorldExperience } from '../../types'
 
 export default {
   id: 'teeth',
-  publication: 'making',
+  publication: 'public',
   audioPolicy: 'world-owned-with-site-mute',
   title: '拆开一口牙',
   poster: '/assets/posters/teeth.webp',
