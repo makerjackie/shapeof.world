@@ -80,3 +80,43 @@ export function placeOf(stage: Stage, part: string, open: number, loose: boolean
   if (gone) { const far = opened(part, 1); return { x: far.x * .5, y: 0, z: far.z * .42 + (loose && part === 'fork' ? 9 : 0), fade: 1, dim: 0, glow: 0 } }
   return { x: 0, y: 0, z: cast.lift?.[part] ?? 0, fade: 0, dim: cast.dim?.[part] ?? 0, glow: cast.glow?.includes(part) ? 1 : 0 }
 }
+
+/** Opening the back on the bench is different from the exploded view.
+ * Keep the pivots and every mesh in place. Each layer clears the one below
+ * before it starts to lift. The case and dial are cut away in situ. */
+const LIFTS: Record<string, [start: number, end: number, distance: number]> = {
+  caseBack: [0, .3, 14],
+  screws: [.17, .47, 10], screwsTrain: [.17, .47, 10],
+  ratchet: [.31, .61, 9], crownWheel: [.31, .61, 9], click: [.31, .61, 9],
+  regulator: [.31, .61, 9], balanceCock: [.39, .69, 8],
+  barrelBridge: [.47, .77, 7], trainBridge: [.47, .77, 7],
+  escapeCock: [.47, .77, 7], palletCock: [.47, .77, 7],
+  barrelLid: [.7, 1, 5],
+}
+export function repairPlace(part: string, open: number): Place {
+  const lift = LIFTS[part], cast = CASTS.train
+  if (lift) {
+    const [start, end, distance] = lift
+    const t = ease((open - start) / (end - start))
+    return { x: 0, y: 0, z: distance * t, fade: ease((t - .18) / .82), dim: 0, glow: 0 }
+  }
+  // Leave the stud, spring and collet connected to the balance as we cut
+  // away its support. The restoring spring stays visible through restart.
+  const retained = cast.parts.includes(part) || part === 'hairspring' || part === 'collet'
+  return {
+    x: 0, y: 0, z: 0, fade: retained ? 0 : ease(open / .31),
+    dim: retained ? (cast.dim?.[part] ?? 0) * ease(open) : 0, glow: 0,
+  }
+}
+
+/** Dial-side proof after repair. Follow the hand's arbor to the escape wheel,
+ * the ruby in the fork and the oscillator without changing any pivot or lift. */
+export function proofPlace(part: string): Place {
+  if (part === 'balance' || part === 'collet' || part === 'hairspring') {
+    return { x: 0, y: 0, z: 0, fade: 0, dim: 0, glow: 0 }
+  }
+  // Dissolve the plate where it stands. Sliding it towards the dial during
+  // the turn would pass it through the small hand.
+  const to = placeOf('seconds', part, 0, false)
+  return to.fade ? { x: 0, y: 0, z: 0, fade: 1, dim: 0, glow: 0 } : to
+}

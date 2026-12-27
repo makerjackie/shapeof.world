@@ -88,6 +88,22 @@ export function overlaps(a: readonly P2[], b: readonly P2[]): boolean {
 export function stonesAt(fork: number) {
   return { entry: ENTRY_STONE.map(p => turn(p, fork, PALLET)), exit: EXIT_STONE.map(p => turn(p, fork, PALLET)) }
 }
+/** Closest toe to the selected locking face. Return the spots in each part's
+ * own coordinates so the accent stays on the real bevel when the view turns.
+ * The distance is a true in-plane gap in mm, including during the drop. */
+export function lockingContact(wheel: number, fork: number, side: Side) {
+  const stone = side === 'entry' ? ENTRY_STONE : EXIT_STONE
+  const a = turn(stone[0], fork, PALLET), b = turn(stone[3], fork, PALLET)
+  const k = Math.round((Math.atan2(a[1], a[0]) / RAD - wheel) / PITCH)
+  const tooth = ((k % TEETH) + TEETH) % TEETH, toe = polar(TOE_R, wheel + k * PITCH)
+  const dx = b[0] - a[0], dy = b[1] - a[1], x = toe[0] - a[0], y = toe[1] - a[1]
+  const t = Math.max(0, Math.min(1, (x * dx + y * dy) / (dx * dx + dy * dy)))
+  const face: P2 = [
+    stone[0][0] - PALLET[0] + t * (stone[3][0] - stone[0][0]),
+    stone[0][1] - PALLET[1] + t * (stone[3][1] - stone[0][1]),
+  ]
+  return { tooth, tip: polar(TOE_R, tooth * PITCH), face, gap: Math.hypot(x - dx * t, y - dy * t) }
+}
 export function touching(wheel: number, fork: number): 'entry' | 'exit' | null {
   const { entry, exit } = stonesAt(fork)
   for (let i = 0; i < TEETH; i++) {

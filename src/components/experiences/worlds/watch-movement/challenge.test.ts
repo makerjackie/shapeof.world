@@ -1,0 +1,89 @@
+import { describe, expect, it } from 'vitest'
+import { press } from '~/components/experiences/world-kit/steps'
+import { decodeShareState, encodeShareState } from '~/lib/share-state'
+import { elapsedOnDial, freshTrial, inspect, INSPECT, lockFocus, publishTrial, readTrial, retryTrial, trialShown, trialStep } from './challenge'
+import { advance, crossing, DEFAULT_SETTINGS as ref, smallSeconds, wheel, wheelAngle, wind } from './model'
+import { jammed, referenceTooth, release, stepLock } from './repair'
+import { publish, restore } from './share'
+
+const steps = ['stalled', 'trace', 'contact', 'worn'].map((id, i) => ({ id, chapter: i < 3 ? 'repair' : 'whole', show: () => {} }))
+
+describe('the stopped watch', () => {
+  it('never treats winding, choosing an arbor or a first touch on the stop as a repair', () => {
+    const stopped = jammed()
+    const trial = freshTrial()
+    const entry = retryTrial(trial)
+    for (const part of [...INSPECT, 'stop'] as const) {
+      for (const closed of [trial, { ...entry.trial, open: .79 }]) {
+        expect(inspect(closed, stopped, part).trial).toBe(closed)
+      }
+      const choice = inspect(entry.trial, stopped, part)
+      expect(choice.trial.outcome).toBeNull()
+      expect(choice.state).toBe(stopped)
+      for (const wheel of INSPECT) {
+        const next = inspect(choice.trial, choice.state, wheel)
+        expect(next.state).toBe(stopped)
+        expect(trialShown(next.trial)).toBe(false)
+      }
+    }
+    const full = wind(stopped, 200)
+    expect(full.reserve).toBe(1)
+    expect(advance(full, 3600, ref)).toBe(full)
+    expect(elapsedOnDial(full)).toBe(0)
+  })
+
+  it('changes one condition at the same charge and repeats the exact comparison', () => {
+    const { state, trial } = retryTrial({ ...freshTrial(), charge: .94 }, true)
+    const still = inspect(trial, state, 'third')
+    const free = inspect(trial, state, 'stop')
+    expect(free.trial.outcome).toBe('hand')
+    expect(free.state).toEqual({ ...still.state, jammed: false })
+    expect(inspect(free.trial, free.state, 'stop').state).toBe(free.state)
+    expect(press(steps, trialStep(still.trial), trialShown(still.trial))).toBe('show')
+    expect(press(steps, trialStep(free.trial), trialShown(free.trial))).toBe(2)
+    for (const outcome of ['hand', 'demo', 'shared'] as const) {
+      expect(retryTrial({ ...free.trial, outcome }, true)).toMatchObject({ trial, state })
+    }
+    const a = advance(still.state, 1, ref), b = advance(free.state, 1, ref)
+    expect(b.beats - a.beats).toBe(8)
+    expect(smallSeconds(b) - smallSeconds(a)).toBeCloseTo(1, 8)
+    expect(wheelAngle(wheel('escape'), b) - wheelAngle(wheel('escape'), a)).toBeCloseTo(-96 * Math.PI / 180, 8)
+  })
+
+  it('restores a stopped scene without trusting elapsed time or success flags from another view', () => {
+    expect(readTrial({})?.trial).toEqual(freshTrial())
+    for (const mode of ['whole', 'apart', 'how', 'bad']) expect(readTrial({ mode })).toBeNull()
+    const a = readTrial({ mode: 'repair', view: 'train', wheel: 'fourth', beat: '7.27', charge: '0', open: '.52', turn: 'NaN', shown: '1' })!
+    expect(a.trial).toMatchObject({ view: 'train', open: .52, selected: null, outcome: null })
+    expect(a.state).toEqual(jammed())
+    expect(a.bearing).toBeNull()
+    const b = readTrial({ mode: 'repair', view: 'contact', beat: '1e900', tooth: '9000', turn: '-19', range: '-19', charge: '2' })!
+    expect(b.trial).toMatchObject({ charge: 1, tooth: 14, outcome: 'shared', playing: false })
+    expect(b.bearing).toMatchObject({ turn: -Math.PI, range: .02 })
+    expect(crossing(b.state, ref).stage).toBe('lock')
+  })
+
+  it('recovers both contact sides and the same physical tooth even after link rounding', () => {
+    const bearing = { turn: -.91, tilt: .45, range: 1.2 }
+    const trial = readTrial({ mode: 'repair', view: 'contact', shown: '1' })!.trial
+    const tooth = referenceTooth(release(jammed()))
+    for (let beat = 0; beat < 32; beat++) {
+      const lock = stepLock(advance(release(jammed()), beat / 8, ref), 0)
+      const packed = encodeShareState(publishTrial({ ...trial, tooth }, lock, bearing))
+      expect(packed.length).toBeLessThan(150)
+      const found = readTrial(decodeShareState(packed))!
+      expect(found.bearing).toEqual(bearing)
+      expect(found.trial).toMatchObject({ tooth, stepped: true, locked: true, outcome: 'shared' })
+      expect(crossing(found.state, ref)).toMatchObject({ beat, stage: 'lock' })
+      expect(found.state.phase).toBeCloseTo(lock.phase, 9)
+      expect(press(steps, trialStep(found.trial), trialShown(found.trial))).toBe(3)
+      const tour = restore({ mode: 'how', step: 'kick' })
+      const shared = publish({ ...tour, state: lock, running: false, focus: lockFocus(lock), hold: null })
+      const back = restore(decodeShareState(encodeShareState(shared)))
+      expect(back.step).toBe('kick')
+      expect(back.running).toBe(false)
+      expect(back.focus).toEqual(lockFocus(lock))
+      expect(crossing(back.state, ref)).toMatchObject({ beat, stage: 'lock' })
+    }
+  })
+})

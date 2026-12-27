@@ -38,7 +38,7 @@ export function useLabels() {
 
 export function Labels({ board, stage, marks, measure, picked, hover, names, onPick, onAdjust }: {
   board: Sheet; stage: Stage; marks: Mark[]; measure: (size: Size, space: Margins) => void
-  picked: PieceId | null; hover: PieceId | null; names: (mark: Mark) => string; onPick: (piece: PieceId) => void; onAdjust: Adjust
+  picked: PieceId | null; hover: PieceId | null; names: (mark: Mark) => string; onPick: (piece: PieceId, mark: Mark) => void; onAdjust: Adjust
 }) {
   const host = useRef<HTMLDivElement>(null), drag = useDrag(stage)
   useLayoutEffect(() => {
@@ -62,18 +62,18 @@ export function Labels({ board, stage, marks, measure, picked, hover, names, onP
         const rect = { left: Math.floor(b.left - page.left), top: Math.floor(b.top - page.top), right: Math.ceil(b.right - page.left), bottom: Math.ceil(b.bottom - page.top) }
         // The shared title rises by eight pixels. Reserve its complete path,
         // including both narrow side gutters on an upright screen.
-        if (element instanceof HTMLElement && element.matches('.wk-title:not(.is-opening)')) {
+        if (element instanceof HTMLElement && element.matches('.wk-title:not(.is-opening), .wm-clue')) {
           rect.top = element.offsetTop
           rect.bottom = rect.top + element.offsetHeight + 8
           if (upright(page)) { rect.left = 0; rect.right = page.width }
           else rect.right += 8
         }
         taken.push(rect)
-        if (element === header || (element.classList.contains('wk-title') && upright(page))) top = Math.max(top, rect.bottom)
+        if (element === header || (element.matches('.wk-title, .wm-clue') && upright(page))) top = Math.max(top, rect.bottom)
         if (element.matches('.wk-transport, .wk-steps, .wk-hint')) bottom = Math.min(bottom, rect.top)
       }
       if (header) add(header)
-      root.querySelectorAll('.wk-title, .wk-tools, .wk-steps, .wk-transport, .wk-transport > p, .wk-hint').forEach(add)
+      root.querySelectorAll('.wk-title, .wm-clue, .wk-tools, .wk-steps, .wk-transport, .wk-transport > p, .wk-hint').forEach(add)
       for (const t of tags) t.size = { width: t.title.offsetWidth, height: t.title.offsetHeight }
       board.current = { tags, taken, size: page, pivot: board.current.pivot }
       // During a rotation the DOM can resize a frame ahead of the WebGL
@@ -86,7 +86,7 @@ export function Labels({ board, stage, marks, measure, picked, hover, names, onP
       resize.disconnect()
       resize.observe(root)
       if (header) resize.observe(header)
-      root.querySelectorAll('.wk-title, .wk-tools, .wk-steps, .wk-transport, .wk-hint').forEach(el => resize.observe(el))
+      root.querySelectorAll('.wk-title, .wm-clue, .wk-tools, .wk-steps, .wk-transport, .wk-hint').forEach(el => resize.observe(el))
       for (const t of tags) resize.observe(t.title)
       bounds()
     }
@@ -100,19 +100,20 @@ export function Labels({ board, stage, marks, measure, picked, hover, names, onP
     }
   }, [board, marks, measure])
 
+  const adjustment = (m: Mark) => gripFor(stage === 'held' && m.part === 'crown' ? 'spring' : stage, m.part)
   return <div ref={host} className="wm-labels" data-experience-overlay="true">
     <div aria-hidden="true">{marks.map(m => <i key={m.part + m.piece} />)}</div>
     <div>{marks.map(m => <div key={stage + m.part + m.piece} className="wm-mark" data-part={m.part}
-      data-adjust={gripFor(stage, m.part)}
+      data-adjust={adjustment(m)}
       onPointerDown={e => {
-        const grip = gripFor(stage, m.part)
+        const grip = adjustment(m)
         if (grip && e.isPrimary && e.button === 0) drag.adjust(e.nativeEvent, grip, onAdjust)
       }}
       onClickCapture={e => {
-        if (e.detail && gripFor(stage, m.part) && drag.moved.current) e.stopPropagation()
+        if (e.detail && adjustment(m) && drag.moved.current) e.stopPropagation()
       }}
       data-hand={m.piece === 'hands' && (stage === 'hours' || stage === 'hands') || undefined}>
-      <Pin label={names(m)} always={picked ? picked === m.piece : m.always || hover === m.piece} onClick={() => onPick(m.piece)} />
+      <Pin label={names(m)} always={picked ? picked === m.piece : m.always || hover === m.piece} onClick={() => onPick(m.piece, m)} />
     </div>)}</div>
   </div>
 }

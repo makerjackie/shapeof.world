@@ -64,6 +64,8 @@ export const DEFAULT_SETTINGS: Settings = { length: 1, inertia: 1, friction: 1 }
 /** `beats` counts crossings of the centre; `phase` runs 0–1 from one crossing to the next. */
 export type WatchState = {
   elapsed: number; beats: number; phase: number; reserve: number; indicated: number
+  /** The teaching stop bears on the fourth wheel. The whole train is still in mesh. */
+  jammed?: boolean
   /** Seconds of train motion that did not pass through the escapement: the train running free. */
   slip: number
   /** Seconds the hands were moved by setting the watch. */
@@ -82,7 +84,7 @@ export function frequency(s: Settings): number {
 export function dailyRate(s: Settings): number { return (frequency(s) / REFERENCE_HZ - 1) * 86400 }
 /** Reserve is a deliberately simple energy store. Wear/friction changes the load, not the ideal natural frequency. */
 export function advance(state: WatchState, dt: number, settings: Settings): WatchState {
-  if (!Number.isFinite(dt) || dt <= 0 || state.reserve <= 0) return state
+  if (state.jammed || !Number.isFinite(dt) || dt <= 0 || state.reserve <= 0) return state
   const load = Math.max(.25, settings.friction)
   const running = Math.min(dt, state.reserve * RESERVE_HOURS * 3600 / load)
   const totalPhase = state.phase + running * frequency(settings) * 2
@@ -93,6 +95,15 @@ export function advance(state: WatchState, dt: number, settings: Settings): Watc
     indicated: beats / (REFERENCE_HZ * 2),
   }
 }
+/** Scrub the repaired watch at its reference rate. Move the stored energy,
+ * indicated seconds and elapsed time together with the escapement. */
+export function replayAt(state: WatchState, beats: number, phase: number): WatchState {
+  if (state.jammed || state.reserve <= 0 || beats < 0 || !Number.isSafeInteger(beats) || !(phase >= 0 && phase < 1)) return state
+  const seconds = (beats - state.beats + phase - state.phase) / (REFERENCE_HZ * 2)
+  const reserve = Math.min(1, state.reserve - seconds / (RESERVE_HOURS * 3600))
+  if (reserve <= 0) return state
+  return { ...state, beats, phase, indicated: beats / (REFERENCE_HZ * 2), elapsed: Math.max(0, state.elapsed + seconds), reserve }
+}
 /** Turns of the ratchet wheel from slack to tight; the crown turns four times as often. */
 export const SPRING_TURNS = 5
 export const CROWN_TURNS = SPRING_TURNS * 80 / 20
@@ -101,18 +112,20 @@ export function wind(state: WatchState, crownTurns = 1): WatchState {
 }
 /** Lets the train run without the escapement until this much is left. */
 export function runFree(state: WatchState, reserve: number): WatchState {
+  if (state.jammed) return state
   const spent = Math.max(0, state.reserve - Math.max(0, reserve))
   return { ...state, reserve: state.reserve - spent, slip: state.slip + spent * RESERVE_HOURS * 3600 }
 }
 /** The fork can only come back between two teeth, a quarter of a second apart on the dial. */
-export function settle(state: WatchState): WatchState { return { ...state, slip: Math.round(state.slip * REFERENCE_HZ) / REFERENCE_HZ } }
+export function settle(state: WatchState): WatchState { return state.jammed ? state : { ...state, slip: Math.round(state.slip * REFERENCE_HZ) / REFERENCE_HZ } }
 /** Half-swing in radians. */
 export function amplitude(state: WatchState, s: Settings): number {
   if (state.reserve <= 0) return 0
   return Math.min(300, 165 + 130 * Math.sqrt(state.reserve) / Math.sqrt(s.friction)) * RAD
 }
 export function balanceAngle(state: WatchState, s: Settings): number {
-  return Math.sin((state.beats + state.phase) * Math.PI) * amplitude(state, s)
+  // Keep the fraction intact even when a saved view is millions of beats in.
+  return (state.beats % 2 ? -1 : 1) * Math.sin(state.phase * Math.PI) * amplitude(state, s)
 }
 /** Which crossing the balance is nearest to, and how far it is from the centre in its direction of travel. */
 export function crossing(state: WatchState, s: Settings): { beat: number; side: Side; swing: number; stage: Stage } {
@@ -139,7 +152,7 @@ export function handSeconds(state: WatchState, s: Settings = DEFAULT_SETTINGS): 
 /** Sets the hands without touching the movement. */
 export function setHands(state: WatchState, seconds: number, s: Settings = DEFAULT_SETTINGS): WatchState { return { ...state, set: state.set + seconds - handSeconds(state, s), pulled: 0 } }
 /** Runs the whole train forward without touching the spring. */
-export function carry(state: WatchState, seconds: number): WatchState { return { ...state, slip: state.slip + seconds } }
+export function carry(state: WatchState, seconds: number): WatchState { return state.jammed ? state : { ...state, slip: state.slip + seconds } }
 /** Turns the minute and hour hands by hand: they slip on the centre wheel's arbor, so the train does not notice. */
 export function pull(state: WatchState, seconds: number): WatchState { return { ...state, set: state.set + seconds, pulled: state.pulled + seconds } }
 /** The small seconds, which sits straight on the fourth wheel. */

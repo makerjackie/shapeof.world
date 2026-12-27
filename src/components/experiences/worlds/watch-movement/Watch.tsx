@@ -4,21 +4,27 @@ import * as T from 'three'
 import type { PieceId } from './content'
 import { upright } from './layout'
 import { gripFor, useDrag, type Adjust, type Turn } from './drag'
+import { lockingContact } from './escapement'
 import { makeFinish, makeStudio, toneOf } from './finish'
 import { Hairspring, indexPins } from './hairspring'
 import { PackedLoader } from './load'
 import { Mainspring } from './mainspring'
-import { arborAngle, BALANCE, balanceAngle, ESCAPEMENT_TURN, forkAngle, handSeconds, smallSeconds, TAU, wheel, wheelAngle, WHEELS, type Settings, type WatchState } from './model'
-import { pieceOf, placeOf, TALL_REACH, type Stage } from './stages'
+import { arborAngle, BALANCE, balanceAngle, crossing, ESCAPEMENT_TURN, forkAngle, handSeconds, smallSeconds, TAU, wheel, wheelAngle, WHEELS, type Settings, type WatchState } from './model'
+import { probeFor, ProbeTap, sourceOf, TOOTH_MARKS, type Probe } from './repair'
+import { pieceOf, placeOf, proofPlace, repairPlace, TALL_REACH, type Stage } from './stages'
+import { makeStop } from './stop'
 import { Strap } from './strap'
 
 export const MODEL_URL = '/assets/watch-movement/v1/movement.bin'
 /** What the scene is showing. The UI writes it, every frame reads it. */
 export type View = { stage: Stage; traveling: boolean; open: number; loose: boolean; settings: Settings; picked: PieceId | null; hover: PieceId | null
+  reduced?: boolean
+  repair?: { selected: Probe | null; pick: (part: Probe) => void; open: number; reduced: boolean; tooth?: number }
   /** The hands are being run forward: too fast for the small seconds to be read. */
   rush: boolean }
 type Part = { name: string; body: T.Object3D; home: T.Vector3; away: T.Vector3; fade: number; dim: number; glow: number; skins: T.Material[] }
 export type Parts = Map<string, Part>
+const snap: typeof T.MathUtils.damp = (_, to) => to
 
 /** Overall light for each picture. */
 const POWER: Record<Stage, number> = { worn: 1.3, held: 1.45, apart: 1.15, spring: 1.45, train: 1.4, escape: 1.05, balance: 1.22, seconds: 1.05, minutes: 1.1, hours: 1.35, hands: 1.4, part: 1.35 }
@@ -29,8 +35,12 @@ function collect(root: T.Object3D): Parts {
     const skins: T.Material[] = []
     body.traverse(o => {
       if (!(o instanceof T.Mesh)) return
-      const name = (o.material as T.Material).name, material = makeFinish(name)
+      const name = (o.material as T.Material).name, material = makeFinish(name, body.name)
       o.material = material; skins.push(material)
+      // Raycaster also visits hidden meshes. Skip the expensive triangles of
+      // the case and straps when working under the back.
+      const cast = o.raycast
+      o.raycast = (ray, hits) => { if (body.visible && o.visible) cast.call(o, ray, hits) }
       o.castShadow = name !== 'glass' && name !== 'print'; o.receiveShadow = name !== 'glass'
       if (name === 'glass') o.renderOrder = 2
     })
@@ -51,6 +61,28 @@ export function Watch({ state, view, parts: shared, watch, arm, onPick, onHover,
   const gltf = useLoader(PackedLoader, MODEL_URL)
   const { gl, scene, size } = useThree(), get = useThree(s => s.get)
   const dawn = useRef(0), worn = useRef(view.current.stage === 'worn' ? 0 : 1), power = useRef(POWER[view.current.stage]), pointer = useRef(0)
+  const previousSwing = useRef(0), overProbe = useRef<Probe | null>(null)
+  const tap = useMemo(() => new ProbeTap(), [])
+  const probing = view.current.stage === 'train' && !!view.current.repair
+  useEffect(() => {
+    if (!probing) return
+    const cancel = () => tap.cancel(), move = (e: PointerEvent) => tap.move(e)
+    window.addEventListener('pointerdown', cancel, true)
+    window.addEventListener('pointermove', move, true)
+    window.addEventListener('pointercancel', cancel, true)
+    window.addEventListener('pointerup', cancel)
+    window.addEventListener('blur', cancel)
+    document.addEventListener('visibilitychange', cancel)
+    return () => {
+      window.removeEventListener('pointerdown', cancel, true)
+      window.removeEventListener('pointermove', move, true)
+      window.removeEventListener('pointercancel', cancel, true)
+      window.removeEventListener('pointerup', cancel)
+      window.removeEventListener('blur', cancel)
+      document.removeEventListener('visibilitychange', cancel)
+      overProbe.current = null; cancel()
+    }
+  }, [tap, probing])
 
   const kit = useMemo(() => {
     const root = gltf.scene.clone(true), parts = collect(root)
@@ -84,7 +116,13 @@ export function Watch({ state, view, parts: shared, watch, arm, onPick, onHover,
     const stud = makeFinish('brassPolish')
     spring.skins.push(stud)
     const pins = indexPins(regulator.body, regulator.skins[0], spring.body, stud)
-    return { root, parts, hair, main, straps, wrist, drive, pins, grips }
+    const accents = (part: string, kind: 'witness' | 'contact') => parts.get(part)!.skins.flatMap(m => {
+      const spot = toneOf(m)[kind]
+      return spot ? [spot.value] : []
+    })
+    const tip = accents('escape', 'contact'), stone = accents('fork', 'contact'), witness = accents('escape', 'witness'), stop = makeStop()
+    root.add(stop.root)
+    return { root, parts, hair, main, straps, wrist, drive, pins, grips, tip, stone, witness, stop }
   }, [gltf])
 
   useEffect(() => { shared.current = kit.parts }, [kit, shared])
@@ -98,21 +136,38 @@ export function Watch({ state, view, parts: shared, watch, arm, onPick, onHover,
     return () => { scene.environment = null; target.dispose() }
   }, [gl, scene])
   useEffect(() => () => {
+    kit.stop.dispose()
     for (const grip of kit.grips) { grip.geometry.dispose(); grip.material.dispose() }
     kit.pins.dispose(); kit.drive.geometry.dispose(); kit.hair.dispose(); kit.main.dispose(); kit.straps.forEach(s => s.dispose())
     for (const p of [...kit.parts.values(), ...kit.wrist]) p.skins.forEach(m => m.dispose())
   }, [kit])
 
   useFrame((_, delta) => {
-    const dt = Math.min(delta, .05), { stage, open, loose, settings, picked, hover, rush } = view.current, s = state.current
-    const damp = T.MathUtils.damp
+    const dt = Math.min(delta, .05), { stage, open, loose, settings, picked, hover, rush, repair } = view.current, s = state.current
+    const reduced = view.current.reduced || !!repair?.reduced
+    const damp = reduced ? snap : T.MathUtils.damp
     // The lamps come up once the parts are there.
     dawn.current = damp(dawn.current, 1, 1.7, dt); power.current = damp(power.current, POWER[stage], 2.5, dt)
     scene.environmentIntensity = power.current * dawn.current
     const turn = (name: string, angle: number) => { const p = kit.parts.get(name); if (p) p.body.rotation.z = angle }
     for (const w of WHEELS) turn(w.id, wheelAngle(w, s, settings))
-    turn('fork', ESCAPEMENT_TURN + forkAngle(s, settings))
-    const swing = balanceAngle(s, settings); turn('balance', swing); turn('collet', swing); kit.hair.set(swing)
+    const fork = forkAngle(s, settings)
+    turn('fork', ESCAPEMENT_TURN + fork)
+    const mark = stage === 'escape' && repair?.tooth !== undefined ? TOOTH_MARKS[repair.tooth] : undefined
+    for (const v of kit.witness) { if (mark) v.set(...mark, 1); else v.z = 0 }
+    if (stage === 'escape') {
+      const { side, swing } = crossing(s, settings)
+      const locked = swing < 0 ? side : side === 'entry' ? 'exit' : 'entry'
+      const angle = kit.parts.get('escape')!.body.rotation.z - ESCAPEMENT_TURN
+      const spot = lockingContact(angle * 360 / TAU, fork * 360 / TAU, locked)
+      const strength = 1 - T.MathUtils.smoothstep(spot.gap, .001, .012)
+      for (const v of kit.tip) v.set(...spot.tip, strength)
+      for (const v of kit.stone) v.set(...spot.face, strength)
+    } else {
+      for (const v of kit.tip) v.z = 0
+      for (const v of kit.stone) v.z = 0
+    }
+    const swing = balanceAngle(s, settings); turn('balance', swing); turn('collet', swing)
     // Moving the pins away from the fixed stud shortens the working coil.
     pointer.current = damp(pointer.current, (settings.length - 1) * 1.15, 8, dt); turn('regulator', pointer.current)
     const arbor = arborAngle(s, settings), barrel = wheelAngle(wheel('barrel'), s, settings)
@@ -122,12 +177,29 @@ export function Watch({ state, view, parts: shared, watch, arm, onPick, onHover,
     turn('cannon', minutes); turn('minuteHand', minutes); turn('minuteWheel', -minutes / 3); turn('hourWheel', minutes / 12); turn('hourHand', minutes / 12); turn('secondHand', smallSeconds(s, settings) / 60 * TAU)
 
     const quick = stage === 'apart' ? 11 : stage === 'part' ? 6 : 3.6, family = stage === 'apart' ? hover : null
+    const bench = stage === 'train' ? repair : undefined
+    const selected = bench?.selected, source = selected && sourceOf(selected)
+    kit.stop.update(!!bench || (!!repair && stage === 'held'), !!s.jammed, reduced, selected === 'fourth', dt)
     for (const p of kit.parts.values()) {
-      const to = placeOf(stage, p.name, open, loose, upright(size) ? TALL_REACH : 1, picked), mine = pieceOf(p.name) === family
+      if (bench) {
+        // A scrub is reversible immediately, including when the finger changes
+        // direction between two frames. The train itself never leaves its pivots.
+        const to = repairPlace(p.name, bench.open), id = probeFor(p.name, null)
+        p.away.set(to.x, to.y, to.z); p.body.position.copy(p.home).add(p.away); p.fade = to.fade
+        const lit = id && (id === selected || id === overProbe.current)
+        const upstream = id && id === source
+        p.dim = lit || upstream ? 0 : Math.max(to.dim, selected ? .29 : 0)
+        p.glow = lit ? .94 : upstream ? .47 : 0
+        show(p)
+        continue
+      }
+      const to = repair && stage === 'seconds' ? proofPlace(p.name) : placeOf(stage, p.name, open, loose, upright(size) ? TALL_REACH : 1, picked)
+      const mine = pieceOf(p.name) === family
       p.away.set(damp(p.away.x, to.x, quick, dt), damp(p.away.y, to.y, quick, dt), damp(p.away.z, to.z, quick, dt)); p.body.position.copy(p.home).add(p.away)
       const fade = rush && p.name === 'secondHand' ? .7 : to.fade; p.fade = damp(p.fade, fade, fade > p.fade ? 5.5 : 4, dt); p.dim = damp(p.dim, family && !mine ? .3 : to.dim, 5, dt); p.glow = damp(p.glow, family && mine ? .55 : to.glow * .5, 5, dt)
       show(p)
     }
+    if (swing !== previousSwing.current && kit.parts.get('hairspring')!.body.visible) { kit.hair.set(swing); previousSwing.current = swing }
     kit.pins.lift(stage === 'balance' ? T.MathUtils.clamp(kit.parts.get('regulator')!.away.z, 0, 1.2) : 0)
     const lift = kit.parts.get('ratchet')!.away.z - kit.parts.get('arbor')!.away.z
     kit.drive.visible = stage === 'spring' && lift > .01
@@ -148,15 +220,31 @@ export function Watch({ state, view, parts: shared, watch, arm, onPick, onHover,
     for (const strap of kit.straps) strap.bend(worn.current < .003 ? 0 : worn.current > .997 ? 1 : worn.current)
     for (const p of kit.wrist) { p.fade = damp(p.fade, stage === 'worn' ? 0 : 1, stage === 'worn' ? 2.2 : 4.5, dt); p.body.position.z = p.home.z + worn.current * 46; show(p) }
   })
-  /** The first part under the pointer that is really there. */
-  const under = (e: ThreeEvent<PointerEvent | MouseEvent>): PieceId | undefined => {
+  /** The first part under the pointer that is really there. Invisible meshes
+   * can still be raycast, including a retracted blade and fading bridges. */
+  const partAt = (e: ThreeEvent<PointerEvent | MouseEvent>): string | undefined => {
     for (const hit of e.intersections) {
       let o: T.Object3D | null = hit.object
       if (o.userData.grip) continue
-      while (o && !kit.parts.has(o.name)) o = o.parent
-      if (o && kit.parts.get(o.name)!.fade < .5) return pieceOf(o.name)
+      while (o && o.visible) {
+        if (o === kit.stop.pin && state.current.jammed && kit.stop.root.visible) return 'stop'
+        const part = kit.parts.get(o.name)
+        if (part && part.body === o && part.fade < .5) return part.name
+        o = o.parent
+      }
     }
   }
+  const under = (e: ThreeEvent<PointerEvent | MouseEvent>) => pieceOf(partAt(e) ?? '')
+  const probe = (e: ThreeEvent<PointerEvent>) => {
+    const { repair, stage } = view.current
+    if (repair && stage === 'train' && repair.open >= .8) return probeFor(partAt(e) ?? '', repair.selected)
+  }
+  const releaseTap = (e: ThreeEvent<PointerEvent>) => {
+    const part = probe(e)
+    if (tap.finish(e.nativeEvent, part) && part) { e.stopPropagation(); overProbe.current = null; view.current.repair?.pick(part) }
+  }
+  const gripAt = (stage: Stage, part: PieceId | undefined) =>
+    gripFor(view.current.repair && stage === 'held' ? 'spring' : stage, part)
   const pick = (e: ThreeEvent<MouseEvent>) => {
     if (view.current.stage !== 'apart' || e.delta > 6) return
     const piece = under(e); if (piece) { e.stopPropagation(); onPick(piece) }
@@ -165,16 +253,26 @@ export function Watch({ state, view, parts: shared, watch, arm, onPick, onHover,
   const point = (piece: PieceId | null) => { if (hovering.current !== piece) { hovering.current = piece; onHover(piece) } }
   const move = (e: ThreeEvent<PointerEvent>) => {
     const { stage } = view.current, grip = (stage === 'hours' || stage === 'hands') && e.intersections.some(h => h.object.userData.grip)
-    gl.domElement.style.cursor = grip || gripFor(stage, under(e)) ? 'grab' : ''
+    if (stage === 'train' && view.current.repair) {
+      overProbe.current = !e.buttons && e.pointerType === 'mouse' ? probe(e) ?? null : null
+      gl.domElement.style.cursor = overProbe.current ? 'pointer' : ''
+      return
+    }
+    gl.domElement.style.cursor = grip || gripAt(stage, under(e)) ? 'grab' : ''
     if (stage !== 'apart' || e.pointerType !== 'mouse' || e.buttons) return point(null)
     const piece = under(e) ?? null; if (piece) gl.domElement.style.cursor = 'pointer'
     point(piece)
   }
-  const leave = () => { gl.domElement.style.cursor = ''; point(null) }
+  const leave = () => { gl.domElement.style.cursor = ''; overProbe.current = null; point(null) }
   const grab = (e: ThreeEvent<PointerEvent>) => {
     const { stage } = view.current, grip = e.intersections.find(h => h.object.userData.grip)?.object
     if (!e.nativeEvent.isPrimary || e.button !== 0) return
-    const which = gripFor(stage, under(e))
+    if (stage === 'train' && view.current.repair) {
+      const part = probe(e)
+      if (part) tap.start(e.nativeEvent, part)
+      return
+    }
+    const which = gripAt(stage, under(e))
     if (!which && ((stage !== 'hours' && stage !== 'hands') || !grip)) return
     if (!watch.current) return
     const orbit = get().controls as unknown as { enabled: boolean } | null
@@ -204,7 +302,7 @@ export function Watch({ state, view, parts: shared, watch, arm, onPick, onHover,
       if (drag.moved.current && view.current.stage === stage) onTurn(0)
     })
   }
-  return <group ref={watch}><primitive object={kit.root} onClick={pick} onPointerMove={move} onPointerOut={leave} onPointerDown={grab} />{children}</group>
+  return <group ref={watch}><primitive object={kit.root} onClick={pick} onPointerMove={move} onPointerOut={leave} onPointerDown={grab} onPointerUp={releaseTap} />{children}</group>
 }
 function show(p: Part) {
   p.body.visible = p.fade < .985
