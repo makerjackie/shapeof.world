@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { balanceWh, DEMO_INPUT, frameAt, HILL, HZ, runDescent } from '~/lib/drive-compare'
 import { decodeShareState, encodeShareState } from '~/lib/share-state'
 import {
-  brake, compareHill, demoHill, forecast, hillShare, resetHill,
+  brake, compareHill, demoHill, forecast, hillShare, lateFrames, resetHill,
   restoreHill, returnToFirst, seekHill, swapPack, toggleHill,
 } from './hill'
 import { advance, publish, restore, start, type Visit } from './tour'
@@ -14,6 +14,15 @@ const elapsed = (v: Visit, seconds: number, fps: number) => {
 }
 
 describe('downhill controls', () => {
+  it('only downgrades on consecutive slow frames and clears on a suspended clock', () => {
+    const count = (intervals:number[]) => intervals.reduce(lateFrames,0)
+    expect(count([.25,.016,.13,.25])).toBe(2)
+    expect(count([.25,.18,0,.25])).toBe(1)
+    expect(count([.25,.2,NaN])).toBe(0)
+    expect(count([.125,.2,.25])).toBe(3)
+    expect(count(Array(80).fill(1/12))).toBe(0)
+  })
+
   it('waits at the top and keeps show and shown distinct from a real attempt', () => {
     const v = fresh(), h = v.hill!
     elapsed(v, 30, 30)

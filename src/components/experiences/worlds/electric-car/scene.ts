@@ -3,6 +3,7 @@ import { motion, projectedPull, pullPart, releaseCase, releasePlug, spinGear, ty
 import { Fine } from '~/lib/fine-screen'
 import { cancelWorldFrame, requestWorldFrame, subscribeWorldPlayback } from '~/lib/world-playback'
 import { chargePercent } from './model'
+import { lateFrames } from './hill'
 import { recoveryLevel } from './edrive-kinematics'
 import { createCabin } from './cabin'
 import { Director,wrap } from './camera'
@@ -92,6 +93,9 @@ export class Showroom {
   private dirty=true
   private page:Element|null
   private clean=false
+  private delayed=0
+  private compact=false
+  private forceDetail=false
   private userDrag=false
   private heldLoad=false
   private warm=0
@@ -108,6 +112,7 @@ export class Showroom {
   }
   onReading:(sameFrame?:boolean)=>void=()=>{}
   onInspect:(part:Part|null)=>void=()=>{}
+  onSimplify:()=>void=()=>{}
   onFailure:(e:unknown)=>void=()=>{}
   constructor(private canvas:HTMLCanvasElement,private host:HTMLDivElement,
     private pins:HTMLDivElement,private visit:()=>Visit,private sound:ReturnType<typeof useCarSound>,calm:boolean) {
@@ -163,7 +168,7 @@ export class Showroom {
     this.dirty=true
   }
   private visibility=()=>{
-    this.last=0
+    this.last=this.delayed=0
     cancelWorldFrame(this.raf)
     if(document.hidden||this.page?.getAttribute('data-panel-open')==='true') {
       this.sound.silence()
@@ -288,15 +293,25 @@ export class Showroom {
       const dt=Math.min(.09,interval||1/60)
       this.last=stamp;this.refresh=dt
       const s=this.visit(),key=s.id+this.revision+(s.downhill?'-pass':'')
+      // Drop only the expensive picture. Input sampling, clocks, the pack
+      // model and mechanical audio keep running on this same frame loop.
+      if(!this.compact&&!this.forceDetail) {
+        this.delayed=s.downhill&&!s.paused&&key===this.sceneKey ? lateFrames(this.delayed,interval) : 0
+        if(this.delayed>=3) {
+          this.compact=true
+          this.onSimplify()
+        }
+      }
+      const sketch=!!s.downhill&&this.compact
       if(key!==this.sceneKey) {
         this.sceneKey=key
         this.previousCases=Math.floor(s.loading)
         this.fine.rest()
-        this.reveal(s)
+        if(!sketch)this.reveal(s)
         this.cost=this.frames=0
         this.warm=.64;this.dirty=true
       }
-      if(s.downhill&&s.skin!==0&&!this.platform&&!this.pending)this.reveal(s)
+      if(!sketch&&s.downhill&&s.skin!==0&&!this.platform&&!this.pending)this.reveal(s)
       const clean=this.page?.getAttribute('data-overlays-hidden')==='true' && this.page?.getAttribute('data-guide-autoplay')!=='true'
       if(clean!==this.clean) {this.clean=clean;this.dirty=true}
       const servo=this.flex(s,dt)
@@ -311,7 +326,7 @@ export class Showroom {
         if(this.previousCases<Math.floor(s.loading)) this.sound.hit('bag')
         this.previousCases=Math.floor(s.loading)
       }
-      if(this.dirty||!this.director.settled) {
+      if(!sketch&&(this.dirty||!this.director.settled)) {
         this.place(s,dt)
         this.draw()
         this.marks(s)
@@ -346,6 +361,12 @@ export class Showroom {
     this.fine.show(this.renderer)
   }
 
+  resumeDetail() {
+    this.forceDetail=true
+    this.compact=false
+    this.last=0
+    this.dirty=true
+  }
   invalidate(){this.dirty=true}
   snapshot(compose?:(canvas:HTMLCanvasElement,x:number,y:number)=>string|undefined) {
     if(this.gone||this.failed)return null
@@ -360,7 +381,7 @@ export class Showroom {
   }
 
   private marks(s:Visit) {
-    if(!s.pins||!this.pins.childElementCount)return
+    if(!this.pins.childElementCount)return
     const p=this.pose
     const anchors:Record<Part,Point>={
       shell:[-.72,1.23+this.shell.root.position.y,.455],cabin:[-.172,.96+this.cabin.root.position.y,.33],
@@ -372,7 +393,9 @@ export class Showroom {
     if(s.downhill) {
       anchors.shell[2]*=-1
       anchors.cabin[2]*=-1
-      anchors.pack[2]=-.21
+      // Aim at a visible rear module, clear of the front hub's touch
+      // target even in a 320 px high viewport.
+      anchors.pack=[.56,.295,-.39]
       anchors.wheel[2]=-(.891+p.spread*.45*(1-p.disc))
     }
     const taken:{x:number;y:number}[]=[]
@@ -383,7 +406,7 @@ export class Showroom {
       point.project(this.director.eye)
       const x=this.w*(point.x*.5+.5),y=this.h*(.5-point.y*.5)
       const off=point.z>1||point.z<0||x<23||y<72||x>this.w-23||y>this.h-90||!this.director.settled||
-        taken.some(a=>Math.abs(a.x-x)<70&&Math.abs(a.y-y)<47)
+        taken.some(a=>Math.abs(a.x-x)<(s.downhill?44:70)&&Math.abs(a.y-y)<47)
       node.style.visibility=off?'hidden':'visible'
       if(!off) {
         node.style.transform='translate3d('+x.toFixed(1)+'px,'+y.toFixed(1)+'px,0)'

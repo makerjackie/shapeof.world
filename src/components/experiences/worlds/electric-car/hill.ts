@@ -8,6 +8,12 @@ import { readBoolean, readNumber, type ShareState } from '~/lib/share-state'
 import { CAR, G, kineticWh, MAX_BRAKE } from './model'
 import type { Visit } from './tour'
 
+/** Classify intervals only while rolling. A single long initial compile,
+ * a modal dialog or a tab switch must never choose the simplified view. */
+export function lateFrames(streak:number, seconds:number) {
+  return Number.isFinite(seconds) && seconds >= .125 ? Math.min(3,streak+1) : 0
+}
+
 type Previous = Pick<DriveFrame, 'metres' | 'recoveredWh' | 'result'>
 export type Trial = {
   source: 'ready' | 'hand' | 'demo' | 'link' | 'held'

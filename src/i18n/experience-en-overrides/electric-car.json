@@ -304,5 +304,9 @@
   "全程滑行，两车都没有回收。": "Both cars coasted and recovered nothing.",
   "读数取一位小数，差值按原数算。": "Differences use unrounded values.",
   "两车各重 1,945 kg，初速 72 km/h，下坡还会释放势能。": "Both start at 72 km/h and weigh 1,945 kg. Losing height releases energy.",
-  "按当前力度，本段内停不下。": "Not enough road or time to stop."
+  "按当前力度，本段内停不下。": "Not enough road or time to stop.",
+  "制动峰值": "Peak demand",
+  "回充电流": "Charging current",
+  "跳到这一刻": "Go to this instant",
+  "恢复三维": "Restore 3D"
 }

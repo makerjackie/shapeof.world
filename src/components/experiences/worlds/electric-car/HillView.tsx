@@ -205,9 +205,52 @@ function Ledger({ h, tx, close }: { h: Trial; tx: Translate; close:()=>void }) {
   </Card>
 }
 
-export function HillView({ s, edit, calm, restart, compare, ledger, onLedger, simple, restoreScene }: {
+type SelectedPoint = 'wheel' | 'pack'
+/** A pair of component probes, only after the counterfactual exists. The
+ * wheel follows the cursor. The pack compares the first maximum of required
+ * wheel power, so even at rest its two currents refer to one stated event. */
+function HillPart({ h, part, close, inspect, detail, tx }: {
+  h:Trial; part:SelectedPoint; close:()=>void; inspect:()=>void; detail:boolean; tx:Translate
+}) {
+  const { locale } = useI18n()
+  const wheel = part === 'wheel'
+  const peak = h.first!.peak
+  const time = wheel ? h.frame.time : peak.time
+  const a = frameAt(h.first!,time), b = frameAt(h.second!,time)
+  const focus = wheel ? charge(h.near)+' · '+time.toFixed(2)+' s · '+metres(a.metres) :
+    !peak.brakeKW ? tx('下坡') : tx('制动峰值')+' · '+time.toFixed(2)+' s · '+reading(peak.brakeKW)+' kW'
+  const row = (sample:DriveFrame,near:boolean) => <tr data-selected={near===h.near}>
+    <th scope="row">{charge(near)}</th>
+    <td>{wheel ? wh(sample.frictionWh) : reading(sample.regenKW)+' kW'}</td>
+    <td>{wheel ? celsius(sample.brakeC) : reading(Math.max(0,-sample.currentA))+' A'}</td>
+  </tr>
+  const note = wheel ? tx('红色卡钳不随车轮转。刹车片夹住旋转的盘，把一部分动能变成热。')
+    : !peak.brakeKW ? tx('全程滑行，两车都没有回收。')
+    : b.limited ? tx('近满电时电池限制回充。制动盘补足制动力，停车点不变。')
+    : tx('车轮带动电机发电，经逆变器回充。低速时主要靠制动盘。')
+  return <Card title={tx(wheel ? '车轮与制动盘' : '动力电池')} closeLabel={tx('关闭')} onClose={close} kicker={focus}>
+    <table className="ec-hill-samples" data-part={part}>
+      <thead><tr><th scope="col">{tx('起始')}</th><th scope="col">{tx(wheel?'摩擦热':'回充')}</th>
+        <th scope="col">{tx(wheel?'盘温':'回充电流')}</th></tr></thead>
+      <tbody>{row(a,false)}{row(b,true)}</tbody>
+    </table>
+    <p>{note}</p>
+    <div className="ec-hill-related">
+      {wheel ? <Action outline icon={Disc} onClick={inspect}>{tx(detail?'看整车制动':'近看制动盘')}</Action>
+        : <>
+          {peak.brakeKW>0 && <Action outline icon={Timer} onClick={inspect}>{tx('跳到这一刻')}</Action>}
+          <a href={driveLink('ev-battery',locale,h.inputs,{soc:h.near ? HILL.near:HILL.soc})}>
+            {tx('查看电池限流')} <ArrowUpRight aria-hidden="true"/>
+          </a>
+        </>}
+    </div>
+  </Card>
+}
+
+export function HillView({ s, edit, calm, restart, compare, ledger, onLedger, simple, restoreScene, point, closePoint }: {
   s: Visit; edit: Edit; calm: boolean; restart:()=>void; compare:()=>void
   ledger:boolean; onLedger:(shown:boolean)=>void; simple:boolean; restoreScene:()=>void
+  point:SelectedPoint|null; closePoint:()=>void
 }) {
   const tx = useExperienceI18n()
   const h = s.hill!, f = h.frame, ready = h.source === 'ready'
@@ -232,14 +275,14 @@ export function HillView({ s, edit, calm, restart, compare, ledger, onLedger, si
   else if (complete) action = <Action outline icon={ArrowCounterClockwise} onClick={restart}>{tx('从坡顶再来')}</Action>
   else if (calm && h.live) action = <Action outline icon={FlagCheckered} onClick={play}>{tx('查看停车结果')}</Action>
   useLayoutEffect(()=>{
-    if (!ledger) return
+    if (!ledger && !point) return
     const panel = root.current!
     const previous = document.activeElement
     panel.querySelector<HTMLButtonElement>('.wk-card-head button')?.focus({preventScroll:true})
     return () => {
       if (previous instanceof HTMLElement && previous.isConnected) previous.focus({preventScroll:true})
     }
-  },[ledger])
+  },[ledger,point])
 
   return <div className="ec-hill" ref={root} data-source={h.source} data-result={f.result}
     data-pair={!!h.second} data-position={f.metres} data-time={f.time} data-near={h.near}
@@ -274,7 +317,7 @@ export function HillView({ s, edit, calm, restart, compare, ledger, onLedger, si
     <Tools>
       {!calm && <Tool icon={h.slow?Speedometer:Timer} label={tx(h.slow?'恢复原速':'半速慢放')} pressed={h.slow}
         onClick={()=>edit(v=>{ v.hill!.slow=!v.hill!.slow })}/>}
-      {simple && <Tool icon={Cube} label={tx('重试')} onClick={restoreScene}/>}
+      {simple && <Tool icon={Cube} label={tx('恢复三维')} onClick={restoreScene}/>}
       {!simple && <Tool icon={s.skin?CarProfile:Intersect} label={tx(s.skin===2?'装上车身':s.skin===1?'移走车身':'剖开车身')}
         pressed={s.skin!==0} onClick={body}/>}
       {!simple && <Tool icon={Disc} label={tx(s.detail?'看整车制动':'近看制动盘')} pressed={s.detail} onClick={plate}/>}
@@ -283,6 +326,8 @@ export function HillView({ s, edit, calm, restart, compare, ledger, onLedger, si
     {((h.slow && !calm) || s.detail && !simple) && <p className="ec-hill-note" data-experience-overlay="true">
       {h.slow && !calm && '0.5×  '}{s.detail && !simple && <><b>{celsius(f.brakeC)}</b>{' '}<span>{tx('制动盘伪彩色 · 23–73 °C')}</span></>}</p>}
     <span className="ec-hill-sr" aria-live="polite" aria-atomic="true">{complete ? hillSummary(h,tx) : ''}</span>
+    {point && <HillPart h={h} tx={tx} part={point} close={closePoint} detail={s.detail}
+      inspect={point==='wheel' ? plate : ()=>edit(v=>seekHill(v,h.first!.peak.time))}/>}
     {ledger && <Ledger h={h} tx={tx} close={()=>onLedger(false)}/>}
   </div>
 }

@@ -59,6 +59,7 @@ const lines=(s:Visit,tx:Translate):Rows=>{
 }
 
 function probes(s:Visit):Part[] {
+  if (s.hill) return s.hill.second && s.skin && !s.detail && s.paused ? ['wheel','pack'] : []
   if(!s.pins)return []
   switch(s.id) {
     case 'car':case 'whole':return ['shell','wheel']
@@ -204,6 +205,7 @@ export function ElectricCar({controls}:{controls:ExperienceControls}) {
   const [ui,draw]=useState(()=>({...initial,car:{...initial.car}}))
   const [selected,pick]=useState<Part|null>(null)
   const [broken,fail]=useState(false)
+  const [compact,simplify]=useState(false)
   const [attempt,retry]=useState(0)
   const host=useRef<HTMLDivElement>(null),canvas=useRef<HTMLCanvasElement>(null),pins=useRef<HTMLDivElement>(null)
   const theatre=useRef<Showroom|null>(null)
@@ -217,6 +219,12 @@ export function ElectricCar({controls}:{controls:ExperienceControls}) {
     read()
   }
   const {id,hill}=ui
+  const simple=broken||!!hill&&compact
+  const point=hill?.second&&!simple&&(selected==='wheel'||selected==='pack')?selected:null
+  const markers=simple?[]:probes(ui)
+  const marked=markers.length>0
+  // A final braking tick can go to sleep before React mounts its two pins.
+  useEffect(()=>{if(marked)theatre.current?.invalidate()},[marked])
   const here=hill?(hill.second?'compare':'descent'):id
   const row=ROUTE.find(item=>item[0]===id)!
   const title=tx(id==='motor'&&ui.detail?'隔空传递扭矩':id==='motor'&&ui.generator?'磁场落在后面':row[2])
@@ -242,7 +250,7 @@ export function ElectricCar({controls}:{controls:ExperienceControls}) {
   useEffect(()=>{
     if(broken) {
       const screen=canvas.current!
-      const restored=()=>fail(false)
+      const restored=()=>{simplify(false);fail(false)}
       screen.addEventListener('webglcontextrestored',restored)
       return ()=>screen.removeEventListener('webglcontextrestored',restored)
     }
@@ -269,6 +277,7 @@ export function ElectricCar({controls}:{controls:ExperienceControls}) {
     // the same paint. Keep normal telemetry on React's batched path.
     stage.onReading=sameFrame=>{ if(sameFrame)flushSync(read);else read() }
     stage.onFailure=lost
+    stage.onSimplify=()=>{pick(null);simplify(true)}
     const screen=canvas.current!
     const context=(e:Event)=>{
       e.preventDefault()
@@ -322,7 +331,11 @@ export function ElectricCar({controls}:{controls:ExperienceControls}) {
     return ()=>{resume();cancelWorldFrame(raf);document.removeEventListener('visibilitychange',hidden)}
   },[broken,ui.paused,read])
 
-  const restoreScene=()=>{fail(false);retry(x=>x+1)}
+  const restoreScene=()=>{
+    simplify(false)
+    if(theatre.current)theatre.current.resumeDetail()
+    else {fail(false);retry(x=>x+1)}
+  }
   const enter=(stop:Stop,reset=false)=>{
     const previous=live.current
     if(previous.hill) {
@@ -446,16 +459,16 @@ export function ElectricCar({controls}:{controls:ExperienceControls}) {
   return <WorldStage id="electric-car" label={tx('拆开一辆新能源汽车')} controls={controls} shade="none">
     <div ref={host} className="ec-room" data-place={here} data-descent={!!hill||undefined} data-road={onRoad(id)||undefined} data-caption={!!primary||undefined}
       data-cabin={id==='rear'||id==='front'||undefined} data-pause={ui.paused||undefined}>
-      <canvas key={attempt} hidden={broken} ref={canvas} aria-label={tx('可旋转、缩放和点选的纯电汽车模型')} />
+      <canvas key={attempt} hidden={simple} ref={canvas} aria-label={tx('可旋转、缩放和点选的纯电汽车模型')} />
     </div>
     <div className="ec-shade" data-experience-overlay="true"/>
     <div className="ec-dots" ref={pins} data-experience-overlay="true">
-      {probes(ui).map(part=><div key={part} data-point={part}>
-        <Pin label={tx(NOTES[part][0])} onClick={()=>pick(part)}/>
+      {markers.map(part=><div key={part} data-point={part}>
+        <Pin label={tx(NOTES[part][0])} onClick={()=>{setLedger(false);pick(part)}}/>
       </div>)}
     </div>
     {hill?<HillView s={ui} edit={editHill} calm={reduced} compare={()=>enterHill('compare')} restart={()=>enterHill('reset')}
-      ledger={ledger} simple={broken} restoreScene={restoreScene} onLedger={yes=>{
+      point={point} closePoint={()=>pick(null)} ledger={ledger} simple={simple} restoreScene={restoreScene} onLedger={yes=>{
         pick(null);setLedger(yes)
         if(yes) {live.current.paused=true;sync()}
       }}/> : <>
@@ -485,7 +498,7 @@ export function ElectricCar({controls}:{controls:ExperienceControls}) {
     </Tools>
     </>}
     <StepBar world="electric-car" label={tx('选择章节')} chapters={chapters} steps={steps} now={here} shown={ui.tried}/>
-    {selected&&!broken&&<Card kicker={tx('部件详解')} title={tx(NOTES[selected][0])} onClose={()=>pick(null)} closeLabel={tx('关闭')}>
+    {selected&&!point&&!broken&&<Card kicker={tx('部件详解')} title={tx(NOTES[selected][0])} onClose={()=>pick(null)} closeLabel={tx('关闭')}>
       <p>{tx(NOTES[selected][1])}</p>
       {NOTES[selected][2]!==id&&<Action outline icon={ArrowUpRight} onClick={()=>enter(NOTES[selected][2])}>{tx('近看这里')}</Action>}
     </Card>}
