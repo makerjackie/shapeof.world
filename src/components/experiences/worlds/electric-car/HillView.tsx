@@ -6,7 +6,7 @@ import { useLayoutEffect, useRef, type ReactNode } from 'react'
 import { Action, Card, Tool, Tools, Transport, WorldTitle } from '~/components/experiences/world-kit'
 import { useI18n } from '~/i18n'
 import { useExperienceI18n } from '~/i18n/experience'
-import { balanceWh, driveLink, frameAt, HILL, initialWh, INPUT_HZ, type DriveFrame } from '~/lib/drive-compare'
+import { balanceWh, driveLink, frameAt, HILL, HZ, initialWh, INPUT_HZ, type DriveFrame } from '~/lib/drive-compare'
 import { brake, forecast, seekHill, swapPack, toggleHill, type Trial } from './hill'
 import type { Visit } from './tour'
 import { HillSketch } from './HillSketch'
@@ -29,7 +29,7 @@ const charge = (near:boolean) => percent(near ? HILL.near : HILL.soc)
 const less = (v:number,tx:Translate) => v < 1e-7 ? tx('回收量相同') :
   tx('少收回 {n}').replace('{n}', v < .05 ? '<0.1 Wh' : wh(v))
 
-function outcome(f: DriveFrame, tx: Translate) {
+function outcome(f: Pick<DriveFrame, 'result' | 'speedKmh'>, tx: Translate) {
   switch (f.result) {
     case 'parked': return tx('区内停稳')
     case 'early': return tx('停早了')
@@ -69,7 +69,7 @@ function explanation(h: Trial, tx: Translate, calm: boolean, paused:boolean) {
   }
   switch (f.result) {
     case 'early': return tx('离绿区还差 {n}，试着减小制动力。').replace('{n}', metres(HILL.from - f.metres))
-    case 'late': return tx('超出绿区 {n}，试试更早制动。').replace('{n}', metres(f.metres - HILL.to))
+    case 'late': return tx('超出绿区 {n}，试着增大制动力。').replace('{n}', metres(f.metres - HILL.to))
     case 'past': return tx('终点仍有 {v}，动能还在。').replace('{v}', speed(f.speedKmh))
     case 'timeout': return tx('20 秒到了，车还没有停稳。')
     case 'parked': return tx('停在 {n}。近满电会怎样？').replace('{n}', metres(f.metres))
@@ -134,9 +134,26 @@ function Trace({ h, tx }: { h:Trial; tx:Translate }) {
   </div>
 }
 
+/** Distances explain misses. Only compare yields from two valid stops. */
+function previousNote(h: Trial, tx: Translate) {
+  const last = h.previous
+  if (!last || h.second) return
+  if (h.source === 'ready') {
+    return tx('上一次') + ' · ' + (last.steady == null ? outcome(last, tx) : tx('制动') + ' ' + percent(last.steady))
+  }
+  if (h.source !== 'hand' || h.frame.result === 'rolling') return
+  if (last.result !== 'parked') return tx('上一次') + ' · ' + outcome(last, tx)
+  if (h.frame.result !== 'parked') return tx('上一次') + ' · ' + metres(last.metres)
+  const gap = h.frame.recoveredWh - last.recoveredWh
+  if (Math.abs(gap) < 1e-7) return tx('回收量相同')
+  if (Math.abs(gap) < .05) return tx('相差不到 0.1 Wh')
+  return tx('比上一次') + (gap > 0 ? ' +' : ' −') + wh(Math.abs(gap))
+}
+
 function Gauge({ h, tx, open }: { h: Trial; tx:Translate; open:()=>void }) {
   const f = h.frame
   const full = initialWh + f.gravityWh
+  const note = previousNote(h, tx)
   const row = (sample:DriveFrame, near:boolean) => <span className="ec-hill-row" data-active={near===h.near}>
     {h.second && <b>{charge(near)}</b>}
     <strong>{wh(sample.recoveredWh)}</strong>
@@ -159,10 +176,9 @@ function Gauge({ h, tx, open }: { h: Trial; tx:Translate; open:()=>void }) {
     {h.second && row(frameAt(h.second, f.time),true)}
     <span className="ec-hill-ledger-link">
       <span>{tx('能量账本')}<CaretRight aria-hidden="true"/></span>
-      {f.result==='rolling' && <span>
+      {note ? <span className="ec-hill-last-wh">{note}</span> : f.result==='rolling' && <span>
         <span className="ec-hill-flow">{f.limited ? tx('回收受限') : f.regenKW>.01 ? tx('后轮 → 电池') : tx('回充')} </span>
         <span className="ec-hill-short-flow">{tx('回充')} </span>{reading(f.regenKW)} kW</span>}
-      {h.previous && !h.second && f.result!=='rolling' && <span className="ec-hill-last-wh">{tx('上一次')} {wh(h.previous.recoveredWh)}</span>}
     </span>
   </button>
 }
@@ -254,7 +270,11 @@ export function HillView({ s, edit, calm, restart, compare, ledger, onLedger, si
 }) {
   const tx = useExperienceI18n()
   const h = s.hill!, f = h.frame, ready = h.source === 'ready'
-  const complete = f.result !== 'rolling', replay = Boolean(h.first)
+  const complete = f.result !== 'rolling', replay = h.first
+  // Range inputs round down when the maximum isn't a multiple of the step.
+  // Index actual samples, including a possible fractional last road crossing.
+  // The visible and accessible value stays in seconds.
+  const end = replay ? replay.frames.length - 1 : 0
   const root = useRef<HTMLDivElement>(null)
   const keyboard = useRef(false)
   const play = () => edit(v => toggleHill(v, calm))
@@ -307,8 +327,8 @@ export function HillView({ s, edit, calm, restart, compare, ledger, onLedger, si
       <RoadScale h={h} tx={tx}/>
       {replay && <Trace h={h} tx={tx}/>}
       {replay ?
-        <Transport key="review" label={tx('重放时间')} min={0} max={h.first!.last.time} step={.01} value={f.time}
-          onChange={t=>edit(v=>seekHill(v,t))} start={tx('重放')} readout={f.time.toFixed(2)+' s'}
+        <Transport key="review" label={tx('重放时间')} min={0} max={end} step={1} value={complete ? end : Math.round(f.time * HZ)}
+          onChange={index=>edit(v=>seekHill(v,index / HZ))} start={tx('重放')} readout={f.time.toFixed(2)+' s'}
           playing={!s.paused} onPlay={play} playLabel={playLabel}/> :
         <Transport key="brake" label={tx('制动力度')} min={0} max={100} step={2} value={Math.round(h.request*100)}
           onChange={value=>edit(v=>brake(v,value/100,calm || keyboard.current))} start={tx('制动')} readout={percent(h.request)}

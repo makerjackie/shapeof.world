@@ -10,9 +10,10 @@ import { Action, Card, Hint, Pin, Slider, StepBar, Tool, Tools, Transport, World
 import { Readout } from '~/components/experiences/world-ui'
 import { useExperienceI18n } from '~/i18n/experience'
 import { cancelWorldFrame, requestWorldFrame, subscribeWorldPlayback } from '~/lib/world-playback'
-import { compareHill, demoHill, hillShare, resetHill, restoreHill, returnToFirst } from './hill'
+import { compareHill, demoHill, hillShare, lastAttempt, resetHill, restoreHill, returnToFirst } from './hill'
 import { HillView, hillSummary } from './HillView'
 import { hillCard } from './hill-card'
+import { sectionPhoto } from './HillSketch'
 import { useWorldReducedMotion, worldPrefersReducedMotion } from '~/lib/world-motion'
 import { description, NOTES } from './copy'
 import { advance, BAG_KG, bearing, chargeComplete, commands, experiment, hasShow, isMotor, loadedBags, matchedCruise, ONE_TURN, onRoad, pedal, publish, restore, ROUTE, start, type Chapter, type Part, type Stop, type Visit } from './tour'
@@ -240,10 +241,14 @@ export function ElectricCar({controls}:{controls:ExperienceControls}) {
   }:{state:publish(ui),summary:[title,...rows.slice(0,2).map(r=>r.join(' '))].join(' · ')})
   // The URL and the card must describe the same published UI tick, even
   // when the renderer was a frame ahead at the instant the dialog opened.
-  const published=useRef({hill,tx})
-  published.current={hill,tx}
+  const published=useRef({hill,tx,simple})
+  published.current={hill,tx,simple}
   useShareCapture(useCallback(()=>{
-    const {hill:h,tx}=published.current
+    const {hill:h,tx,simple}=published.current
+    if(h&&simple) {
+      const photo=sectionPhoto(h.frame)
+      return photo ? hillCard(photo,.5,.5,h,tx)??photo.toDataURL('image/jpeg',.94) : null
+    }
     return theatre.current?.snapshot(h?.second ? (canvas,x,y)=>hillCard(canvas,x,y,h,tx) : undefined)??null
   },[]))
 
@@ -382,7 +387,7 @@ export function ElectricCar({controls}:{controls:ExperienceControls}) {
     const h=previous?.hill
     let s:Visit
     if(where==='reset'||!previous||!h) {
-      s=resetHill(start('brake'),h?.first?.last??h?.previous,h?.slow)
+      s=resetHill(start('brake'),lastAttempt(h),h?.slow)
     } else {
       s=previous
       s.paused=true

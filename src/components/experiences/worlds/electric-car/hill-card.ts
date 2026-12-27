@@ -48,7 +48,7 @@ export function hillCard(
   const source = tx(h.source==='demo' ? '示范' : h.source==='link' ? '分享重放' :
     h.source==='held' ? '保持末次力度' : '亲手制动')
   text(tx('6% 下坡')+'  ·  '+source,margin,62,30,ink)
-  text(tx('制动')+' '+Math.round(f.pedal*100)+'%  ·  '+f.time.toFixed(1)+' s',width-margin,62,30,ink,true)
+  text(tx('制动')+' '+Math.round(f.pedal*100)+'%  ·  '+f.time.toFixed(1)+' s',width-margin-84,62,30,ink,true)
 
   // Reuse the trace's step function and time cursor. Only inputs, never
   // calculated energy, will go into the corresponding QR payload.

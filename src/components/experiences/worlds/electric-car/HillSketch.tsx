@@ -1,51 +1,135 @@
-import { useId } from 'react'
+import { useLayoutEffect, useRef } from 'react'
 import { HILL, type DriveFrame } from '~/lib/drive-compare'
 import { temperatureColor } from './thermal'
 
-/** Context-loss view. All positions are read from the same descent sample.
- * The cabin is diagrammatic. The axle spacing and road use 110 px/metre. */
-export function HillSketch({ f }: { f:DriveFrame }) {
-  const id = useId()
-  const rotation = f.car.wheelAngle * 180 / Math.PI
+const width = 660, height = 274
+const paths = new Map<string,Path2D>()
+function shape(d:string) {
+  let path = paths.get(d)
+  if (!path) { path = new Path2D(d); paths.set(d,path) }
+  return path
+}
+
+/** A live, lightweight section, also used for the share card if WebGL is
+ * unavailable. One metre is 110 drawing units. No independent animation
+ * clock, image request or off-screen 3D scene is needed. */
+function drawSection(g:CanvasRenderingContext2D, f:DriveFrame) {
   const force = Math.min(1,f.frictionKW/95)
   const charge = Math.min(1,f.regenKW/68)
   const heat = temperatureColor(f.brakeC).getStyle()
   const inZone = f.metres >= HILL.from && f.metres <= HILL.to
-  const wheel = (x:number) => <g transform={'translate('+x+' 175)'}>
-    <circle r="40" fill="#0b131e" stroke="#65768a" strokeWidth="2"/>
-    <circle r="30" fill="#182738" stroke="#bbd1de" strokeWidth="3"/>
-    <circle r="21" fill={heat} />
-    <circle r="15" fill="none" stroke="#131e2d" strokeWidth="2" strokeDasharray="1.6 3.1"/>
-    <g transform={'rotate('+rotation+')'} stroke="#d3dee4" strokeWidth="4" fill="none">
-      {[0,72,144,216,288].map(a=><path key={a} transform={'rotate('+a+')'} d="M0 -6L-8 -27M0 -8L3 -28" />)}
-      <circle r="7" fill="#142330"/>
-    </g>
-    <path d="M-16 -15Q-27 -6 -22 10L-13 8L-10 -9Z" fill="#f69a65" opacity={.4+force*.6}/>
-  </g>
-  return <svg className="ec-hill-sketch" aria-hidden="true" viewBox="0 0 660 274">
-    <defs>
-      <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
-        <stop stopColor="#84a8c4"/><stop offset=".5" stopColor="#405f7e"/><stop offset="1" stopColor="#12283c"/>
-      </linearGradient>
-    </defs>
-    <g transform={'rotate('+Math.atan(-HILL.grade/100)*180/Math.PI+' 330 176)'}>
-      <path d="M0 222H660" stroke="#425265" strokeWidth="10"/>
-      <path d="M0 217H660" stroke={inZone?'#85eac8':'#93afbe'} strokeWidth="3"/>
-      <path d="M0 240H660" stroke="#648295" strokeWidth="2" strokeDasharray="72 38" strokeDashoffset={110*(f.metres%1)}/>
-      <path d="M68 178L60 161L70 109L110 95Q216 33 329 50Q379 53 466 100L547 114Q588 118 596 157L590 181H537A47 47 0 0 0 443 181H217A47 47 0 0 0 123 181Z"
-        fill={'url(#'+id+')'} stroke="#b7d6e9" strokeWidth="3"/>
-      <path d="M157 99Q192 65 256 61L283 60L296 103ZM300 60Q345 53 443 104L313 103Z" fill="#081b2f" stroke="#90adbf" strokeWidth="2"/>
-      <path d="M180 109H450M210 120H237M318 120H345" stroke="#cbdfef" strokeWidth="3"/>
-      <path d="M302 109V169M92 139H130M535 146H576" stroke="#233949" strokeWidth="2"/>
-      <path d="M67 117L146 119L134 127L66 126Z" fill={f.pedal>0?'#ff845e':'#733c42'}/>
-      <path d="M518 116L570 126L581 135L536 130Z" fill="#e7fbff"/>
-      <rect x="220" y="158" rx="5" width="219" height="30" fill="#112937" stroke="#a7c8d4" strokeWidth="2"/>
-      <rect x="225" y="163" rx="2" width={209*f.soc} height="20" fill="#78ddca"/>
-      <path d="M241 161V185M258 161V185M276 161V185M294 161V185M312 161V185M330 161V185M348 161V185M366 161V185M384 161V185M402 161V185M420 161V185" stroke="#0c2538" strokeWidth="3"/>
-      <path d="M189 146H345" fill="none" stroke="#a1fdec" strokeWidth={3+charge*4}
-        strokeDasharray="12 8" strokeDashoffset={-f.time*48} opacity={charge ? .6+charge*.4 : 0}/>
-      {charge>0 && <path d="M344 138L360 146L344 154Z" fill="#a1fdec"/>}
-      {wheel(170)}{wheel(489)}
-    </g>
-  </svg>
+  function line(d:string, color:string, size:number) {
+    g.strokeStyle = color
+    g.lineWidth = size
+    g.stroke(shape(d))
+  }
+  function paint(d:string, color:string|CanvasGradient) {
+    g.fillStyle = color
+    g.fill(shape(d))
+  }
+  function ring(r:number, color:string, edge?:string, size=2) {
+    g.beginPath()
+    g.arc(0,0,r,0,Math.PI*2)
+    g.fillStyle = color
+    g.fill()
+    if (edge) { g.lineWidth = size; g.strokeStyle = edge; g.stroke() }
+  }
+  const wheel = (x:number) => {
+    g.save()
+    g.translate(x,175)
+    ring(40,'#0b131e','#65768a')
+    ring(30,'#182738','#bbd1de',3)
+    ring(21,heat)
+    g.save()
+    g.rotate(f.car.wheelAngle)
+    g.setLineDash([1.6,3.1])
+    ring(15,'transparent','#131e2d')
+    g.setLineDash([])
+    for (let i=0;i<5;i++) {
+      line('M0 -6L-8 -27M0 -8L3 -28','#d3dee4',4)
+      g.rotate(2*Math.PI/5)
+    }
+    ring(7,'#142330','#d3dee4',3)
+    g.restore()
+    g.globalAlpha = .4+force*.6
+    paint('M-16 -15Q-27 -6 -22 10L-13 8L-10 -9Z','#f69a65')
+    g.restore()
+  }
+  g.save()
+  g.translate(330,176)
+  g.rotate(Math.atan(-HILL.grade/100))
+  g.translate(-330,-176)
+  line('M0 222H660','#425265',10)
+  line('M0 217H660',inZone?'#85eac8':'#93afbe',3)
+  g.save()
+  g.setLineDash([72,38])
+  g.lineDashOffset = 110*(f.metres%1)
+  line('M0 240H660','#648295',2)
+  g.restore()
+
+  const shell = 'M68 178L60 161L70 109L110 95Q216 33 329 50Q379 53 466 100L547 114Q588 118 596 157L590 181H537A47 47 0 0 0 443 181H217A47 47 0 0 0 123 181Z'
+  const glass = 'M157 99Q192 65 256 61L283 60L296 103ZM300 60Q345 53 443 104L313 103Z'
+  const coat = g.createLinearGradient(0,48,0,185)
+  coat.addColorStop(0,'#84a8c4')
+  coat.addColorStop(.5,'#405f7e')
+  coat.addColorStop(1,'#12283c')
+  paint(shell,coat)
+  line(shell,'#b7d6e9',3)
+  paint(glass,'#081b2f')
+  line(glass,'#90adbf',2)
+  line('M180 109H450M210 120H237M318 120H345','#cbdfef',3)
+  line('M302 109V169M92 139H130M535 146H576','#233949',2)
+  paint('M67 117L146 119L134 127L66 126Z',f.pedal>0?'#ff845e':'#733c42')
+  paint('M518 116L570 126L581 135L536 130Z','#e7fbff')
+  const pack = 'M225 158H434Q439 158 439 163V183Q439 188 434 188H225Q220 188 220 183V163Q220 158 225 158Z'
+  paint(pack,'#112937')
+  line(pack,'#a7c8d4',2)
+  g.fillStyle = '#78ddca'
+  g.fillRect(225,163,209*f.soc,20)
+  line('M241 161V185M258 161V185M276 161V185M294 161V185M312 161V185M330 161V185M348 161V185M366 161V185M384 161V185M402 161V185M420 161V185','#0c2538',3)
+  if (charge > 0) {
+    g.save()
+    g.globalAlpha = .6+charge*.4
+    g.setLineDash([12,8])
+    g.lineDashOffset = -f.time*48
+    line('M189 146H345','#a1fdec',3+charge*4)
+    paint('M344 138L360 146L344 154Z','#a1fdec')
+    g.restore()
+  }
+  wheel(170)
+  wheel(489)
+  g.restore()
+}
+
+export function HillSketch({ f }: { f:DriveFrame }) {
+  const canvas = useRef<HTMLCanvasElement>(null)
+  useLayoutEffect(()=>{
+    const surface = canvas.current!
+    const g = surface.getContext('2d')
+    if (!g) return
+    g.setTransform(1.5,0,0,1.5,0,0)
+    g.clearRect(0,0,width,height)
+    drawSection(g,f)
+  },[f])
+  return <canvas ref={canvas} className="ec-hill-sketch" aria-hidden="true" width={width*1.5} height={height*1.5}/>
+}
+
+/** The publisher asks for a synchronous photograph, even during a context
+ * loss. Draw the exact published sample, never the last working GL frame. */
+export function sectionPhoto(frame:DriveFrame) {
+  const photo = document.createElement('canvas')
+  photo.width = 1080
+  photo.height = 1000
+  const g = photo.getContext('2d')
+  if (!g) return null
+  const sky = g.createRadialGradient(570,450,0,570,450,625)
+  sky.addColorStop(0,'#273f56')
+  sky.addColorStop(1,'#040b14')
+  g.fillStyle = sky
+  g.fillRect(0,0,photo.width,photo.height)
+  g.translate(540,480)
+  g.scale(1.45,1.45)
+  g.translate(-width/2,-height/2)
+  drawSection(g,frame)
+  return photo
 }

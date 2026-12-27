@@ -272,7 +272,6 @@
   "简化画面": "Simplified view",
   "能量账本": "Energy balance",
   "起始": "Start",
-  "超出绿区 {n}，试试更早制动。": "{n} past the bay. Try braking earlier.",
   "车载用电": "Auxiliaries",
   "近满电，重放这次制动": "Replay with a nearly full battery",
   "释放的势能": "Potential energy released",
@@ -308,5 +307,8 @@
   "制动峰值": "Peak demand",
   "回充电流": "Charging current",
   "跳到这一刻": "Go to this instant",
-  "恢复三维": "Restore 3D"
+  "恢复三维": "Restore 3D",
+  "超出绿区 {n}，试着增大制动力。": "{n} past the bay. Try a stronger brake request.",
+  "比上一次": "vs last run",
+  "相差不到 0.1 Wh": "Under 0.1 Wh apart"
 }

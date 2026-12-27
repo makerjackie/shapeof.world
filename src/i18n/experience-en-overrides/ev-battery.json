@@ -255,6 +255,7 @@
   "温度系数": "Temp. factor",
   "发电制动上限": "Regen limit",
   "转换损耗与辅助用电": "Losses and auxiliaries",
+  "在两辆车上看这一刻（26 °C，62% 和 98%）": "See both cars at this instant (26 °C, 62% and 98%)",
   "用这次制动重放 26°C 的两辆车（62% 和 98%）": "Replay this braking at 26°C with 62% and 98% charge",
   "车轮制动": "Wheel braking",
   "车轮的功率去了哪里？": "Where does the power go?",

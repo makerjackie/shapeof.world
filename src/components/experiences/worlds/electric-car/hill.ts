@@ -14,7 +14,7 @@ export function lateFrames(streak:number, seconds:number) {
   return Number.isFinite(seconds) && seconds >= .125 ? Math.min(3,streak+1) : 0
 }
 
-type Previous = Pick<DriveFrame, 'metres' | 'recoveredWh' | 'result'>
+type Previous = Pick<DriveFrame, 'metres' | 'recoveredWh' | 'result' | 'speedKmh'> & { steady?: number }
 export type Trial = {
   source: 'ready' | 'hand' | 'demo' | 'link' | 'held'
   frame: DriveFrame
@@ -37,6 +37,15 @@ function display(s: Visit, frame: DriveFrame) {
   s.pedal = -frame.pedal
   s.hill!.frame = frame
   if (frame.result !== 'rolling') s.paused = true
+}
+
+/** Carry one manual attempt, never promote the guide, a held prediction,
+ * a shared trajectory or the 98% counterfactual to the visitor's result. */
+export function lastAttempt(h?: Trial): Previous | undefined {
+  if (!h?.first || h.source !== 'hand') return h?.previous
+  const { metres, recoveredWh, result, speedKmh } = h.first.last
+  const steady = h.inputs.every(v => v === h.inputs[0]) ? h.inputs[0] : undefined
+  return { metres, recoveredWh, result, speedKmh, steady }
 }
 
 const runOf = (h: Trial) => (h.near && h.second) || h.first

@@ -4,6 +4,13 @@
   background:linear-gradient(90deg,#030c18ed,#061321a6 25%,transparent 49%),
     linear-gradient(180deg,#030b16b5,transparent 24%,transparent 57%,#020a14bf 79%,#020610ea);
 }
+/* The guide restores its title over an otherwise clean picture. Retain
+   the local contrast layer while the title is present, including over
+   the green parking markings. A clean still gets no overlays. */
+.experience-page[data-overlays-hidden="true"][data-guide-autoplay="true"] .ec-room + .ec-shade {
+  display:block !important;
+}
+.experience-page[data-overlays-hidden="true"] .ec-hill-ledger-link > span:first-child { visibility:hidden; }
 .ec-hill {
   position:absolute; inset:0; pointer-events:none; z-index:2; font-variant-numeric:tabular-nums;
   --warm:#ffb789; --soft:#c6d2dc; --track-width:min(40cqw,594px);

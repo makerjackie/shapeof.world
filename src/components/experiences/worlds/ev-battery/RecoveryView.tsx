@@ -142,8 +142,13 @@ export function BrakeReading({ value }:{ value:Recovery }) {
       <div><dt>{tx('盘上发热')}</dt><dd>{kw(peak.frictionKW)}</dd></div>
       <div><dt>{tx('转换损耗与辅助用电')}</dt><dd>{kw(otherWheelKW(peak))}</dd></div>
     </dl>
-    <a href={driveLink('electric-car',locale,value.input,{near:value.selected.startSoc!==HILL.soc})}>
-      {tx('用这次制动重放 26°C 的两辆车（62% 和 98%）')}
+    <a href={driveLink('electric-car', locale, value.input, {
+      near: value.selected.startSoc !== HILL.soc,
+      ...(peak.brakeKW > 0 && { at: peak.time }),
+    })}>
+      {tx(peak.brakeKW > 0
+        ? '在两辆车上看这一刻（26 °C，62% 和 98%）'
+        : '用这次制动重放 26°C 的两辆车（62% 和 98%）')}
     </a>
   </>
 }

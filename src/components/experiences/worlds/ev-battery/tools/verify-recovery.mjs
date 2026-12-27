@@ -149,6 +149,7 @@ async function check(device) {
     assert.equal(link.pathname,prefix+'electric-car')
     assert.equal(link.searchParams.get('qa'),'1')
     assert(link.searchParams.get('s').split(',').includes('p:0x27-42'))
+    assert(link.searchParams.get('s').split(',').includes('at:3'))
     report.destination = link.pathname+link.search
     await tap(card.locator('.wk-card-foot button').last())
     const limits = card.locator('.ev-limits')

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { balanceWh, DEMO_INPUT, frameAt, HILL, HZ, runDescent } from '~/lib/drive-compare'
 import { decodeShareState, encodeShareState } from '~/lib/share-state'
 import {
-  brake, compareHill, demoHill, forecast, hillShare, lateFrames, resetHill,
+  brake, compareHill, demoHill, forecast, hillShare, lastAttempt, lateFrames, resetHill,
   restoreHill, returnToFirst, seekHill, swapPack, toggleHill,
 } from './hill'
 import { advance, publish, restore, start, type Visit } from './tour'
@@ -104,6 +104,35 @@ describe('downhill controls', () => {
       expect(v.car.recoveredWh).toBe(0)
       expect(v.tried).toBe(false)
     }
+  })
+
+  it('keeps the driver’s first car on retry and excludes a projected or pre-recorded result', () => {
+    const v = fresh()
+    demoHill(v, true)
+    expect(lastAttempt(v.hill)).toBeUndefined()
+    resetHill(v)
+    brake(v, .24, true)
+    compareHill(v, true)
+    expect(lastAttempt(v.hill)).toBeUndefined()
+    resetHill(v)
+    brake(v, .26, true)
+    toggleHill(v, true)
+    const previous = lastAttempt(v.hill)!
+    expect(previous.steady).toBe(.26)
+    expect(previous.result).toBe('parked')
+    expect(previous.recoveredWh).toBeCloseTo(129.33, 2)
+    compareHill(v, true)
+    expect(lastAttempt(v.hill)).toEqual(previous)
+    expect(lastAttempt(load(v).hill)).toBeUndefined()
+    resetHill(v, previous)
+    toggleHill(v, false)
+    advance(v, 2)
+    brake(v, .34)
+    advance(v, 18)
+    const repeat = lastAttempt(v.hill)!
+    expect(repeat.steady).toBeUndefined()
+    expect(repeat.result).toBe('parked')
+    expect(repeat.recoveredWh - previous.recoveredWh).toBeCloseTo(-27.48, 2)
   })
 
   it('supports a hand-off to a held control and an exact mid-run restart on a fresh link', () => {
