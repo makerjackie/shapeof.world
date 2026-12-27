@@ -281,8 +281,7 @@ export function makeBreath():Lens {
   }
   nuclei.update()
   const tracer=group(centre,'carbon')
-  const seed=part(tracer,new T.SphereGeometry(.077,24,16),soft('#ffe8a7',{emissive:'#ff9d23',emissiveIntensity:.81}),'carbon')
-  const molecule=dioxide(tracer,.094)
+  const molecule=dioxide(tracer,.094,true)
   const aura=glow(tracer,'#ffd977',1.16,.57)
   const dust=specks(root,6.2,1136,'#d8fff6',.47,.077)
   const air=field(centre,new T.SphereGeometry(1,9,6),new T.MeshBasicMaterial({
@@ -321,8 +320,7 @@ export function makeBreath():Lens {
       tracer.position.x+=.021*sin(7.4*t)
       tracer.rotation.set(t*.36,.37*cos(t*2),1.12*sin(.85*t)-.35)
       tracer.scale.setScalar(ramp(.01,.39,t)*(1-ramp(5,5.56,t)))
-      seed.scale.setScalar(1-release)
-      molecule.scale.setScalar(release)
+      molecule.bicarbonate(1-release)
       aura.material.opacity=.53+.14*sin(t*3.45)
       alive=t>.12&&t<5.31
       marker.copy(tracer.position).multiply(centre.scale).add(centre.position).add(acinus.position)

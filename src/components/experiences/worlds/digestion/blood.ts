@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { pigment, type Lens } from './lens'
-import { field, glow, group, loop, part, random, relief, sheet, soft, specks, turn, v3, erythrocyte } from './tissue'
+import { dioxide, field, glow, group, loop, part, random, relief, sheet, soft, specks, turn, v3, erythrocyte } from './tissue'
 import { pulseAt, ramp } from './model'
 
 const { cos, sin, pow } = Math
@@ -56,6 +56,7 @@ export function makeBlood(): Lens {
   const others = field(root,new T.IcosahedronGeometry(1,1),mat,56,'cargo')
   const aura = glow(cargo,'#ffbf54',1.36,.72)
   const tracer = v3()
+  const gas = dioxide(cargo,.125,true)
   return {
     root, mist: {color:'#692130',near:6.9,far:26},
     shot: () => ({ eye:[.2,.43,6.25], look:[.02,.16,-.39], dive:[.24,.45,-.96] }),
@@ -83,12 +84,14 @@ export function makeBlood(): Lens {
       plates.update()
       dust.rotation.z = time*.065
       dust.position.z = sin(time*.65)*1.2
-      const fat = nutrient === 'fat', rings = nutrient === 'starch'
+      const fat = nutrient === 'fat', rings = nutrient === 'starch' && !f.returning
+      gas.root.visible = !!f.returning
+      if (f.returning) gas.bicarbonate(ramp(1,2,age))
       mat.color.set(pigment[nutrient])
       mat.emissive.copy(mat.color)
       aura.material.color.copy(mat.color)
       droplet.visible = coat.cloud.visible = fat
-      beads.cloud.visible = !fat
+      beads.cloud.visible = !fat && !f.returning
       beads.cloud.count = rings ? 6 : nutrient === 'fibre' ? 2 : 3
       for (let i = 0; i < beads.cloud.count; i++) {
         const a = i*turn/beads.cloud.count, r = rings ? .136 : .083

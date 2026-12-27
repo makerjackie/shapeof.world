@@ -6,6 +6,7 @@ import { freeRoom } from '~/components/experiences/world-kit/FitView'
 import type { Beat, Frame, Lens, Shot } from './lens'
 import { beats, clamp, ease, neutral, pinPoints, ramp, sample, transport, type View, type Visit } from './model'
 import { backdrop, optics } from './optics'
+import { isReturning, type Trace } from './trace'
 import { glow, mix, v3 } from './tissue'
 
 const make = {
@@ -22,7 +23,7 @@ const make = {
 type SetName = keyof typeof make
 type Reel = { lens: Lens; beat: Beat; shot: Shot; frame: Frame; view: View }
 type Passage = { from: Reel; time: number; duration: number; reverse: boolean; same: boolean }
-export type Live = Visit & { focus: string | null; reduced: boolean; reset: number }
+export type Live = Visit & { focus: string | null; reduced: boolean; reset: number; trace?: Trace }
 function setFor(b: Beat): SetName {
   return b === 'swallow' || b === 'stomach' || b === 'intestine' || b === 'colon' ? 'tract' : b
 }
@@ -80,6 +81,23 @@ function framing(w: number, h: number, beat: Beat, clean: boolean, stage: HTMLEl
   // controls and wrapped text. Frame within the actual remaining band.
   // The day view has pins above and below the organs. On a tall phone
   // the status bar and home indicator also consume part of that band.
+  const panel = !clean && stage?.querySelector<HTMLElement>('.digestion-record')
+  if (panel && stage) {
+    const lower = stage.querySelector<HTMLElement>('.digestion-rail')
+    const bottom = lower?.offsetTop || h*.75
+    if (upright) {
+      const top = panel.offsetTop + panel.offsetHeight
+      const gap = Math.max(88, bottom - top)
+      const size = Math.min(fit, (gap-5)/h * (meal ? 1.08 : 1.02))
+      return { x: h < 690 ? .46 : x, y: (top + .49*gap)/h, fit: size }
+    }
+    const compact = sideways || h < 656
+    if (compact) {
+      const top = sideways ? 38 : 54
+      return { x: .704, y: (top + bottom)*.5/h, fit: Math.min(fit, (bottom-top)*1.1/h) }
+    }
+    return { x: .656, y: .438, fit: Math.min(fit, bottom*.9/h) }
+  }
   if (stage && upright && !clean && (h < 820 || time)) {
     const title = stage.querySelector<HTMLElement>('.digestion-title')
     const lower = stage.querySelector<HTMLElement>(time ? '.wk-transport' : '.wk-tools')
@@ -156,8 +174,11 @@ export class Director {
   private stationary = 0
   private loading = 0
   private point = v3()
+  private projected = v3()
+  private traceMode = false
   private firstReady = false
   onPin: (index: number, x: number, y: number, shown: boolean) => void = () => {}
+  onMarker: (x: number, y: number, shown: boolean) => void = () => {}
   onLoad: (busy: boolean) => void = () => {}
   onFailure: (err: unknown) => void = () => {}
   onView: (v: View) => void = () => {}
@@ -212,7 +233,7 @@ export class Director {
     const from = this.r
     const same = !!from && from.lens === lens
     const owned = live.view.anchor !== undefined || live.view.yaw || live.view.pitch || live.view.zoom !== 1
-    this.travel = from && !owned && !live.reduced && from.beat !== beat ? {
+    this.travel = from && !owned && !live.reduced && !live.trace && !this.traceMode && from.beat !== beat ? {
       from, same, reverse: beats.indexOf(beat) < beats.indexOf(from.beat), time: 0,
       duration: same ? 1.22 : beat === 'blood' || beat === 'villus' || beat === 'uptake' || beat === 'cell' ? 1.65 : 1.39,
     } : undefined
@@ -223,7 +244,8 @@ export class Director {
       frame: {
         beat, dt: 0, time: this.playingTime, age: live.at, work: live.work, hours: live.hours,
         focus: live.focus, reduced: live.reduced, nutrient: sample(beat, live.pick),
-        effort: Number(live.exercise), cut: same && from ? from.frame.cut : open,
+        effort: Number(live.exercise), cut: same && from && !live.trace ? from.frame.cut : open,
+        returning: live.trace ? isReturning(live.trace.time) : false,
       },
     }
     this.resetId = live.reset
@@ -381,13 +403,18 @@ export class Director {
         this.onPin(j,px,py,amount>.8 && px>33 && px<w-33 && py>62 && py<h-62)
       }
     }
+    if (!old) {
+      const ndc = this.projected.copy(this.point).project(eye)
+      const px = (.5+.5*ndc.x)*w, py = (.5-.5*ndc.y)*h
+      this.onMarker(px,py,traced && amount>.74 && ndc.z<1 && px>=18 && px<=w-18 && py>=44 && py<=h-60)
+    }
     if (traced) {
       const radius = Math.max(.001, this.point.distanceTo(eye.position) * .65 / eye.zoom)
       const px = clamp(.063*h, 33, 72)
       this.tracer.position.copy(this.point)
       this.tracer.scale.setScalar(radius * px / h * (1 + .082*Math.cos(frame.time*3.8)))
       this.halo.material.opacity = beat === 'meal' ? .94 : .96
-      this.tag.visible = beat==='meal'
+      this.tag.visible = beat==='meal' || this.traceMode
       this.tag.scale.setScalar(clamp(.041*Math.min(w,h),26,46)/px)
     }
     this.sky.set(beat,x,y,w/h,frame.time)
@@ -395,6 +422,8 @@ export class Director {
     this.finish.draw(this.scene,eye,old)
     return sphere.radius
   }
+
+  readyFor(beat: Beat) { return this.r?.beat === beat && this.request === beat }
 
   tick(live: Live, seconds: number, redraw = false) {
     if (this.disposed) return
@@ -405,18 +434,27 @@ export class Director {
     const dt = clamp(seconds,0,.08)
     const f = reel.frame
     const ready = reel.beat === live.beat
-    const drift = dt * (live.playing ? 1 : 0)
+    const drift = dt * (live.playing && ready ? 1 : 0)
     this.playingTime += drift
+    if (!ready && (this.traceMode || live.trace)) {
+      this.onMarker(0,0,false)
+      return
+    }
     if (ready) {
       if (live.reset !== this.resetId) {
         this.resetId = live.reset
         this.travel = undefined
-        this.lastView = neutral()
-        reel.view.anchor = undefined
+        this.lastView = { ...live.view }
+        reel.view = { ...live.view }
         this.needs = true
         f.age = live.at
         f.work = live.work
         this.playingTime = live.clock
+      }
+      if (this.traceMode !== !!live.trace) {
+        this.traceMode = !!live.trace
+        this.travel = undefined
+        this.needs = true
       }
       if (f.reduced !== live.reduced || f.focus !== live.focus || f.hours !== live.hours || f.nutrient !== sample(f.beat, live.pick)) this.needs = true
       f.focus = live.focus
@@ -440,8 +478,22 @@ export class Director {
     // glucose and bicarbonate in view before either reaction starts.
     const entrance = this.travel ? ramp(.35,.86,this.travel.time/this.travel.duration) : 1
     f.dt = drift*(.1+.9*entrance)
-    f.age += f.dt
-    f.work += f.dt*f.effort
+    if (live.trace) {
+      // Frame selection is reversible. Do not also advance the local loop
+      // or a resumed scrub would show two different molecules at one time.
+      const returning = isReturning(live.trace.time)
+      if (f.age !== live.at || f.returning !== returning) this.needs = true
+      f.returning = returning
+      f.age = live.at
+      f.work = live.work
+      f.time = this.playingTime = live.clock
+      this.travel = undefined
+    } else {
+      if (f.returning) this.needs = true
+      f.returning = false
+      f.age += f.dt
+      f.work += f.dt*f.effort
+    }
     if (live.reduced) this.travel = undefined
     if (this.travel) {
       this.travel.time += dt
@@ -454,7 +506,7 @@ export class Director {
     for (const k of ['x','y','fit'] as const) {
       if (room[k] === this.screen[k]) continue
       this.needs = true
-      this.screen[k] = !this.framingReady || live.reduced || Math.abs(room[k]-this.screen[k]) < .0002 ?
+      this.screen[k] = !this.framingReady || live.reduced || !!live.trace || Math.abs(room[k]-this.screen[k]) < .0002 ?
         room[k] : T.MathUtils.damp(this.screen[k],room[k],6,dt)
     }
     this.framingReady = true

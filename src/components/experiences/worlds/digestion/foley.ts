@@ -1,7 +1,7 @@
 import type { Beat, Frame } from './lens'
 import { bindAt, carrierPeriod, cycleSeconds, phaseIndex, pulseAt, releaseAt } from './model'
 
-type Cue = 'pick' | 'cut' | 'focus' | 'jump' | 'effort' | 'seek'
+type Cue = 'pick' | 'cut' | 'focus' | 'jump' | 'effort' | 'seek' | 'mark' | 'found'
 type Sound = 'rim' | 'drip' | 'crush' | 'pump' | 'wash' | 'brush' | 'grain'
 
 const TAU = Math.PI * 2
@@ -129,6 +129,7 @@ function createMix(c: AudioContext) {
     const t = f.age, effort = f.effort
     const moved = f.beat !== beat || t < age
     if (moved) {
+      if (running) quiet()
       pulse = 0
       send.gain.setTargetAtTime(f.beat === 'breath' ? .205 : 0, c.currentTime, .08)
     }
@@ -226,6 +227,8 @@ function createMix(c: AudioContext) {
     if (c.currentTime - lastCue < (name === 'seek' ? .095 : .035)) return
     lastCue = c.currentTime
     switch (name) {
+      case 'mark': hit('grain', .19, .8); break
+      case 'found': hit('drip', .23, 1.55); break
       case 'pick':
         if (current === 'meal') hit('rim', .26)
         else hit('drip', .19, 1.6)
@@ -290,7 +293,9 @@ export function makeFoley() {
       current = f.beat
       if (enabled && !hidden && mix?.c.state === 'running') mix.frame(f)
     },
+    stop() { mix?.quiet() },
     cue(name: Cue) {
+      if (name === 'jump' || name === 'mark' || name === 'found') mix?.quiet()
       if (enabled && !hidden) mix?.cue(name, current)
     },
     dispose() {

@@ -185,7 +185,9 @@ function chemistry(main:T.Group) {
   const marked = soft('#ffc452',{emissive:'#ffae28',emissiveIntensity:1.6,roughness:.24})
   const carbon = soft('#90e1d5',{emissive:'#258478',emissiveIntensity:.46,roughness:.32})
   const units = Array.from({length:6},(_,i)=>part(atoms,ball,i===0 ? marked:carbon))
-  const molecule = dioxide(main,.118)
+  const { root:molecule, core, left, right } = dioxide(main,.118)
+  // Keep the same gold atom. Only bring the oxygen symbols into view.
+  core.visible = false
   const shine=glow(atoms,'#ffbe49',.86,1.36)
   const trace = v3(), a = v3()
   const shineLight = new T.PointLight('#ffb74e',1.23,1.89,1.02)
@@ -214,16 +216,19 @@ function chemistry(main:T.Group) {
           link.y += .34*(1-split)
         }
         unit.position.lerp(link,split)
-        unit.scale.setScalar(visible * (near ? (i===0 ? 1-release : 1-ramp(6.4,7.6,t)) : 1-ramp(3.4,4.44,t)))
+        unit.scale.setScalar(visible * (near ? (i===0 ? 1+.42*exit : 1-ramp(6.4,7.6,t)) : 1-ramp(3.4,4.44,t)))
         unit.visible = unit.scale.x>.005
       }
       const target=units[0].position
       molecule.position.copy(target).add(v3(.47*release + exit*1.03,.23*release+exit*1.41,
         .42*release+.56*sin(exit*PI)+.33*exit))
       molecule.rotation.set(.006,.21*cos(t),-.37+exit*.79)
-      molecule.scale.setScalar(visible*release*(1+.42*exit))
-      molecule.visible=molecule.scale.x>.004
-      trace.copy(target).lerp(molecule.position,release)
+      molecule.scale.setScalar(visible*(1+.42*exit))
+      left.scale.setScalar(release)
+      right.scale.setScalar(release)
+      molecule.visible=visible*release>.004
+      target.copy(molecule.position)
+      trace.copy(target)
       shine.position.copy(trace)
       shineLight.position.copy(trace)
       shineLight.position.z+=.155

@@ -168,23 +168,45 @@ export function specks(parent: T.Object3D, radius: number, count: number, tint: 
 }
 
 /** A linear O=C=O molecule. Only its carbon carries the gold tracer. */
-export function dioxide(parent: T.Object3D, radius: number) {
+export function dioxide(parent: T.Object3D, radius: number, hydrate = false) {
   const g = group(parent, 'co2')
   const c = soft('#ffd178', { emissive: '#dd7c21', emissiveIntensity: .68, roughness: .28 })
   const oxygen = soft('#eb5a4c', { roughness: .32 })
   const bond = soft('#ffe5b5', { roughness: .44 })
   const ball = new T.SphereGeometry(1, 26, 18)
-  part(g, ball, c).scale.setScalar(radius)
-  for (const side of [-1, 1]) {
-    const o = part(g, ball, oxygen)
+  const core = part(g, ball, c)
+  core.scale.setScalar(radius)
+  function oxygenArm(side: number) {
+    const arm = group(g)
+    const o = part(arm, ball, oxygen)
     o.position.x = 2.3 * radius * side
     o.scale.setScalar(radius * .88)
-    const b = part(g, new T.CylinderGeometry(.17*radius, .17*radius, 1.1*radius, 10), bond)
+    const b = part(arm, new T.CylinderGeometry(.17*radius, .17*radius, 1.1*radius, 10), bond)
     b.rotation.z = Math.PI * .5
     b.position.x = side * 1.16 * radius
+    return arm
+  }
+  const left = oxygenArm(-1), right = oxygenArm(1)
+  // A bicarbonate symbol has a third oxygen and a small white H. Preserve
+  // the centre throughout. Bond order, water and ion partners are omitted.
+  const hydroxyl = hydrate ? oxygenArm(1) : null
+  if (hydroxyl) {
+    hydroxyl.rotation.z = -Math.PI / 2
+    const h = part(hydroxyl, ball, soft('#f4fbff', {roughness:.26}))
+    h.position.set(3.12 * radius, .82 * radius, 0)
+    h.scale.setScalar(.56*radius)
   }
   glow(g, '#ffac36', radius * 7, .56)
-  return g
+  return {
+    root:g, core, left, right,
+    bicarbonate(amount: number) {
+      if (!hydroxyl) return
+      hydroxyl.visible = amount > .001
+      hydroxyl.scale.setScalar(amount)
+      left.rotation.z = -amount * Math.PI / 6
+      right.rotation.z = amount * Math.PI / 6
+    },
+  }
 }
 
 /** A smooth biconcave surface of revolution, not a torus. One unit is a radius. */
