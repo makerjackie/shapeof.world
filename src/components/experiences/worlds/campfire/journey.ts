@@ -1,4 +1,5 @@
 import { readBoolean, readNumber, readOption, type ShareState } from '~/lib/share-state'
+import { START_NM, wavelength, type Observation } from './thermal'
 import { ANATOMY, type AnatomyId } from './anatomy'
 import { CANDLE_REGIONS, type CandleRegion } from './candle/model'
 import { FIELDS, INITIAL_SLICE, type Slice, type Vec3 } from './fields'
@@ -6,12 +7,13 @@ import { FIELDS, INITIAL_SLICE, type Slice, type Vec3 } from './fields'
 export type Chapter = 'camp' | 'anatomy' | 'slice' | 'lab' | 'candle'
 export type Lab = 'supply' | 'wind' | 'gravity' | 'meters'
 export type CandleStep = CandleRegion | 'micro'
-export type FlameStep = 'watch' | 'pins' | AnatomyId | 'section' | 'compare' | Lab
+export type FlameStep = 'watch' | 'spectrum' | 'pins' | AnatomyId | 'section' | 'compare' | Lab
 export type Stop = FlameStep | CandleStep
 export type Pose = { yaw: number; pitch: number; dist: number; ty: number }
 
 export const STOPS: { id: Stop; chapter: Chapter; title: string }[] = [
   { id: 'watch', chapter: 'camp', title: '最亮的地方一定最热吗？' },
+  { id: 'spectrum', chapter: 'camp', title: '拖动白线，比较两颗火星' },
   { id: 'pins', chapter: 'anatomy', title: '点开火中的八个位置' },
   ...ANATOMY.map(({ id, title }) => ({ id, title, chapter: 'anatomy' as const })),
   { id: 'section', chapter: 'slice', title: '切开看温度' },
@@ -35,7 +37,7 @@ export function labAt(stop: Stop) {
 
 export type Setup = {
   at: Stop; paused: boolean; speed: number; fuel: number; gravity: number; blue: boolean
-  slice: Slice; pose?: Pose; probe?: Vec3
+  slice: Slice; pose?: Pose; probe?: Vec3; observation?: Observation
 }
 export function readSetup(source: Record<string, string>, legacyCandle: boolean, calm: boolean): Setup {
   const at = readOption(source,'at',STOPS.map(s => s.id),legacyCandle ? 'whole' : 'watch')
@@ -53,6 +55,10 @@ export function readSetup(source: Record<string, string>, legacyCandle: boolean,
   return {
     at, slice, speed: value('rate',1,.1,1), paused: calm || readBoolean(source,'hold',false),
     blue: readBoolean(source,'blue',false), fuel: value('fuel',1,0,2), gravity: value('g',at === 'gravity' ? .2 : 1,0,1),
+    observation: at === 'spectrum' ? {
+      nm: wavelength(readNumber(source,'nm',START_NM)),
+      via: readBoolean(source,'seen',false) ? 'link' : 'ready',
+    } : undefined,
     pose: valid('yaw','p','d','y') ? {
       yaw: value('yaw',0,-Math.PI,Math.PI), pitch: value('p',.18,-.02,1.25),
       dist: value('d',2,.72,7), ty: value('y',.4,0,1.8),
@@ -71,6 +77,9 @@ export function publishSetup(s: Setup): ShareState {
   const { slice, pose } = s
   return {
     at: s.at, hold: s.paused, rate: s.speed, fuel: s.fuel, g: s.gravity, blue: s.blue,
+    ...(s.at === 'spectrum' && s.observation ? {
+      nm: s.observation.nm, seen: s.observation.via !== 'ready',
+    } : {}),
     ...(slice.enabled ? { slice: true, h: slice.horizontal, offset: slice.offset, field: slice.field,
       alpha: slice.opacity, cut: slice.cut } : {}),
     ...(slice.enabled && s.probe ? { px: s.probe[0], py: s.probe[1], pz: s.probe[2] } : {}),

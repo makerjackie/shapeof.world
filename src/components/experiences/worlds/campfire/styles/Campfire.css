@@ -318,3 +318,49 @@
   .wk .cf-fire .cf-anatomy-card .cf-panel-heading { margin-bottom:8px; }
   .cf-candle .cf-candle-stage { inset:0 36% 40px 0; }
 }
+
+/* Match the luminous curves to the same slider bounds, including endpoints. */
+.cf-fire[data-step=spectrum] .wk-card { width:min(376px,42cqw); }
+.cf-fire[data-step=spectrum] .wk-card-body { gap:9px; font-size:14px; line-height:1.55; }
+.cf-fire[data-step=spectrum] .wk-card-body p { margin:0; min-height:2lh; }
+.cf-fire[data-step=spectrum] .wk-card-head button { min-height:34px; padding:0; }
+.cf-spectrum { padding-inline:5px; font-size:12px; }
+.cf-spark-reading { border-top:1px solid var(--wk-rule); margin-top:5px; padding-top:4px; }
+.cf-radiance, .cf-spark-reading, .cf-observe-links { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.cf-radiance span { display:flex; gap:5px; align-items:center; }
+.cf-radiance span::before { content:''; width:16px; border-top:2px solid #ffc586; }
+.cf-radiance span + span::before { border-top:2px dashed #b5dce4; }
+.cf-radiance b { color:var(--wk-ink); }
+.cf-graph { position:relative; height:clamp(70px,12cqh,114px); margin:8px 0 4px; }
+.cf-graph svg { display:block; width:100%; height:100%; overflow:visible; }
+.cf-graph .wk-slider { position:absolute; top:0; left:-7px; width:calc(100% + 14px); height:100%; opacity:0; cursor:ew-resize; }
+.cf-graph:focus-within { outline:2px solid var(--wk-accent); outline-offset:3px; border-radius:2px; }
+.cf-spectrum .cf-scale { align-items:center; }
+.cf-spectrum output { color:var(--wk-ink); font-size:15px; font-weight:580; }
+.cf-observe-links { font-size:13px; }
+.cf-observe-links a { margin-left:auto; padding:8px 0; }
+.cf-world .cf-observe-links button { padding:6px 10px; min-height:36px; }
+@media(max-width:720px) {
+  .cf-fire[data-step=spectrum] { --cf-sheet:clamp(270px,39dvh,340px); }
+  .cf-fire[data-step=spectrum] .wk-card { width:auto; left:12px; right:12px; padding:11px 15px;
+    bottom:calc(var(--wk-rail) + 68px); top:auto; transform:none; max-height:var(--cf-sheet); }
+  .cf-fire[data-step=spectrum] .wk-card h3 { margin:-2px 0 6px; font-size:16px; }
+  .cf-fire[data-step=spectrum] .wk-card-body { gap:5px; font-size:13px; }
+  .cf-graph { height:clamp(48px,7.7cqh,78px); }
+  .cf-spectrum .cf-scale { margin-top:3px; }
+  .cf-fire[data-step=spectrum] .wk-card-head { font-size:12px; }
+  .cf-radiance span::before { width:12px; }
+}
+@media(max-width:720px) and (max-height:730px), (max-height:470px) and (orientation:landscape) {
+  .cf-fire[data-step=spectrum] .wk-card { padding:6px 12px; }
+  .cf-fire[data-step=spectrum] .wk-card h3 { margin:-2px 0 2px; font-size:15px; }
+  .cf-fire[data-step=spectrum] .wk-card-body { gap:3px; font-size:12px; line-height:1.45; }
+  .cf-fire[data-step=spectrum] .wk-card-head { font-size:12px; }
+  .cf-graph { height:46px; margin:6px 0 3px; }
+  .cf-spectrum .cf-scale { margin-top:3px; }
+  .cf-spark-reading { margin-top:2px; padding-top:2px; }
+}
+@media(max-height:470px) and (orientation:landscape) {
+  .cf-fire[data-step=spectrum] .wk-card { width:min(352px,45%); left:auto; right:12px;
+    top:var(--wk-top); bottom:calc(var(--wk-rail) + 55px); transform:none; max-height:none; }
+}

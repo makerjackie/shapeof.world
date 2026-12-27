@@ -122,12 +122,18 @@ export class FireSound {
     if (!ctx || this.disposed || ctx.state === 'closed') return
     const active = this.wanted && !this.blocked
     this.voice?.setVolume(active ? .65 : 0)
-    if (active) void ctx.resume().catch(() => {})
+    if (active) {
+      // Muting does not freeze the simulation. Resume on the current wind and
+      // power without replaying a derivative spike from the previous view.
+      if (ctx.state === 'suspended') this.voice?.update({ ...this.latest, dhrr:0 })
+      void ctx.resume().catch(() => {})
+    }
     else void ctx.suspend().catch(() => {})
   }
 
   async setSound(on: boolean) {
     if (this.disposed) return false
+    if (on && this.audible) return true
     this.wanted = on
     if (!on) { this.sync(); return false }
     if (!this.context) {

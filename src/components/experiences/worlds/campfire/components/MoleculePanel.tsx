@@ -1,16 +1,19 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { X, Play, Pause } from '@phosphor-icons/react'
+import { useWorldReducedMotion } from '~/lib/world-motion'
 import { useExperienceI18n } from '~/i18n/experience'
 import { MOLECULAR_STATIONS, moleculeScene, atomCounts, type MolecularStation } from '../molecules'
 import type { Reading } from '../fields'
 const Stage=lazy(()=>import('./MoleculeStage'))
 export function MoleculePanel({ initial, reading, onClose }: { initial:MolecularStation; reading:Reading; onClose():void }) {
-  const tx=useExperienceI18n(),[station,setStation]=useState(initial),[progress,setProgress]=useState(0),[playing,setPlaying]=useState(true),dialog=useRef<HTMLDivElement>(null)
+  const calm=useWorldReducedMotion()
+  const tx=useExperienceI18n(),[station,setStation]=useState(initial),[progress,setProgress]=useState(0),[playing,setPlaying]=useState(!calm),dialog=useRef<HTMLDivElement>(null)
+  useEffect(()=>{if(calm)setPlaying(false)},[calm])
   const data=MOLECULAR_STATIONS.find(s=>s.id===station)!,counts=useMemo(()=>atomCounts(moleculeScene(station)),[station])
   useEffect(()=>{const previous=document.activeElement as HTMLElement|null;dialog.current?.focus();return()=>previous?.focus()},[])
   useEffect(()=>{if(!playing)return;let raf=0,last=performance.now();const frame=(now:number)=>{const dt=Math.max(0,Math.min(.05,(now-last)/1000));last=now;setProgress(p=>Math.min(1,p+dt/5));raf=requestAnimationFrame(frame)};raf=requestAnimationFrame(frame);return()=>cancelAnimationFrame(raf)},[playing,station])
   useEffect(()=>{if(progress>=1)setPlaying(false)},[progress])
-  const choose=(id:MolecularStation)=>{setStation(id);setProgress(0);setPlaying(true)}
+  const choose=(id:MolecularStation)=>{setStation(id);setProgress(0);setPlaying(!calm)}
   return <div ref={dialog} className="cf-molecules" role="dialog" aria-modal="true" aria-label={tx('放大看分子')} tabIndex={-1} onKeyDown={e=>{if(e.key==='Escape')onClose();if(e.key==='Tab'){const nodes=[...dialog.current!.querySelectorAll<HTMLElement>('button:not(:disabled),input,a[href]')],first=nodes[0],last=nodes.at(-1);if(e.shiftKey&&(document.activeElement===first||document.activeElement===dialog.current)){e.preventDefault();last?.focus()}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}}}}>
     <header className="cf-molecular-heading"><div><p>{tx('从这一点，走进分子')}</p><h2>{tx('原子怎样重新组合')}</h2></div><button aria-label={tx('返回这团火')} onClick={onClose}><X size={22}/></button></header>
     <nav className="cf-molecular-tabs" aria-label={tx('分子五站')}>{MOLECULAR_STATIONS.map((s,i)=><button key={s.id} aria-pressed={station===s.id} onClick={()=>choose(s.id)}><span>0{i+1}</span>{tx(s.title)}</button>)}</nav>

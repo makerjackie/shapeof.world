@@ -109,6 +109,8 @@
   "供给已改变。看看功率和火焰怎样跟着变。": "Supply changed. Watch the power and flame respond.",
   "分子五站": "Five molecular stops",
   "切开看空气（含氧）": "Slice to see air (oxygen carrier)",
+  "停风": "Stop wind",
+  "设定风速": "Wind setting",
   "刮一阵风": "A gust of wind",
   "功率怎么量的": "How power is measured",
   "加柴": "Add fuel",
@@ -248,5 +250,16 @@
   "回到火焰": "Back to the flame",
   "烛火光学示意": "Optical illustration of a candle flame",
   "叠加": "Overlay",
-  "气流声为音效": "Air sounds added"
+  "气流声为音效": "Air sounds added",
+  "看火星的光谱": "Inspect spark light",
+  "拖动白线，比较两颗火星": "Drag the line to compare two sparks",
+  "黑体示意 · 各以 700 nm 为 100%": "Blackbody model · 700 nm = 100% each",
+  "火星光谱观察窗": "Spark spectrum window",
+  "从短波扫到长波，能找到没有光的间隙吗？": "Sweep across the spectrum. Can you find a gap?",
+  "火星和热烟炱发出连续的热辐射。火焰里的分子还能发出特定波段的光。": "Hot sparks and soot emit a continuum. Molecules can add distinct bands.",
+  "场景火星 · 模拟": "Simulated spark",
+  "暂无读数": "No sample",
+  "各自以这里为基准，所以都是 100%。实际辐射仍是高温的更强。": "Both use 700 nm as 100%. The hotter spark still emits more here.",
+  "重新观察": "Try again",
+  "回元素展柜": "Back to the elements"
 }

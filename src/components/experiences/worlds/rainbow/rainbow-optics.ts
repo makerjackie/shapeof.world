@@ -23,9 +23,8 @@ export const SHORTEST_VISIBLE_NM = 400
 export const LONGEST_VISIBLE_NM = 700
 
 /**
- * Cauchy-type dispersion fit for pure water near 20 °C, wavelength in nm.
- * Reproduces n = 1.3325 at the sodium D line, 1.3437 at 400 nm and 1.3297 at
- * 700 nm, which is what fixes the primary bow at 40.6°…42.4°.
+ * Fresh water at 25 °C. Huibers (1997), Eq. (3), reducing the Quan & Fry
+ * fit to a wavelength in nm. See SOURCE.md. We take air as the unit index.
  */
 export function waterRefractiveIndex(wavelengthNm: number): number {
   const l = wavelengthNm

@@ -9,10 +9,10 @@ export default {
     posterDesktop: '/assets/posters/desktop/rainbow.webp',
     posterTitle: '彩虹为什么会有两道？',
     posterHook: '外面那道更淡，颜色也反过来。跟着阳光走进一颗雨滴，看看多一次反射带来了什么。',
-    posterSource: '浏览器内实时几何光学 · 斯涅尔定律与菲涅尔透过率 · 水的色散取自 Hale & Querry · 从侧面到第一视角的连续镜头',
+    posterSource: '浏览器内实时几何光学 · 斯涅尔定律与菲涅尔透过率 · 水的色散按 Huibers 经验式计算 · 从侧面到第一视角的连续镜头',
     posterPosition: '50% 45%',
     question: '外面那道彩虹从哪里来，为什么更淡、颜色相反，两圈之间还更暗？',
-    hook: '先看天空里的双彩虹，再走进水滴，比较一次和两次反射。改变太阳高度与水滴大小，看彩虹下沉，或淡成白色的雾虹。',
+    hook: '把两道虹先后拖过同一条窗线，比较两种波长的光谁在上面。再走进水滴，追踪阳光反射一次和两次的路径。',
     payoff: '主虹来自水滴内的一次反射，副虹来自两次反射。多一次反射让外圈更淡、颜色反转；两圈之间缺少这两类光路送来的光，形成较暗的亚历山大暗带。',
     topicLabel: '几何光学',
     translations: {
@@ -20,9 +20,9 @@ export default {
         title: 'Why are there two rainbows?',
         posterTitle: 'Why are there two rainbows?',
         posterHook: 'The outer bow is fainter, and its colours run backwards. Follow sunlight into a drop to see what one extra reflection changes.',
-        posterSource: 'Real-time in-browser geometric optics · Snell\'s law with Fresnel throughput · water dispersion after Hale & Querry · one continuous camera from side view to first person',
+        posterSource: 'Real-time in-browser geometric optics · Snell\'s law with Fresnel throughput · water dispersion after Huibers · one continuous camera from side view to first person',
         question: 'Where does the outer rainbow come from, and why is it fainter and reversed, with darker sky between the two arcs?',
-        hook: 'Start with a double rainbow, then enter a drop to compare one reflection with two. Change the Sun’s height and the drop size to lower the bows or blend their colours into a pale fogbow.',
+        hook: 'Bring each bow to the same sightline. Which wavelength is higher? Step inside a drop to follow sunlight through one reflection or two.',
         payoff: 'One internal reflection makes the primary bow; two make the secondary. The extra reflection makes the outer bow fainter and reverses its colours. Less light from these two paths reaches the gap, forming Alexander’s dark band.',
         topicLabel: 'Geometric optics',
       },
@@ -53,11 +53,18 @@ export default {
       },
 
       {
-        label: 'Hale & Querry 1973 · 水在 200nm–200µm 的光学常数（Applied Optics）',
-        labelEn: 'Hale & Querry 1973 · Optical constants of water, 200 nm to 200 µm (Applied Optics)',
-        url: 'https://doi.org/10.1364/AO.12.000555',
-        note: '水的折射率随波长的变化取自这里；它决定红边 42.4°、紫边 40.7°。',
-        noteEn: 'Water\'s refractive index against wavelength comes from here; it fixes the red edge at 42.4° and the violet edge at 40.7°.',
+        label: 'Huibers 1997 · 水的折射率与波长（Applied Optics）',
+        labelEn: 'Huibers 1997 · Models for the wavelength dependence of the index of refraction of water',
+        url: 'https://doi.org/10.1364/AO.36.003785',
+        note: '采用式（3），以纳米为单位，按 25 °C 淡水估算 400–700 nm 的折射率。',
+        noteEn: 'Equation (3) estimates the refractive index of fresh water at 25 °C. Wavelengths in the model run from 400 to 700 nm.',
+      },
+      {
+        label: 'Quan 与 Fry 1995 · 折射率经验式（Applied Optics）',
+        labelEn: 'Quan & Fry 1995 · Empirical equation for the index of refraction of seawater',
+        url: 'https://doi.org/10.1364/AO.34.003477',
+        note: 'Huibers 采用的原始模型，折射率随波长、温度和盐度而变。这里把盐度设为零。',
+        noteEn: 'The underlying relation used by Huibers includes wavelength, temperature and salinity. Salinity is zero here.',
       },
       {
         label: 'Nussenzveig 1977 · 彩虹的理论（《科学美国人》）',
@@ -103,6 +110,12 @@ export default {
       },
     ],
     fieldNotes: [
+      {
+        label: '观察窗里的两个标记',
+        labelEn: 'Two marks in the viewing window',
+        body: '窗线固定在地平线上方 20°。方块（430 nm）和圆点（660 nm）标出两种波长在弧顶的几何亮边，卡片显示离窗线较近的那道虹。升高太阳，两点一起下降。窗线落在两点之间时，圆环变实心。标记只是从连续色带中选出的样本。灯管放电能发出特定波长的亮线，水滴则把已有的阳光分散到不同方向。',
+        bodyEn: 'The sightline stays 20° above the horizon. The square (430 nm) and circle (660 nm) mark two geometric edges at the crest of the nearer bow. Raising the Sun lowers both marks. The ring fills when the sightline falls between them. These are two samples of a continuous band. Gas discharge can emit bright lines at particular wavelengths. Drops send existing sunlight in different directions.',
+      },
       {
         label: '外圈：副虹，也叫霓',
         labelEn: 'The outer arc: the secondary rainbow',

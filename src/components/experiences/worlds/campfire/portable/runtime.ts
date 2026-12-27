@@ -3,6 +3,7 @@ import type { Vec3 } from '../fields'
 import { createView, type Positions } from '../interaction'
 import { MeasurementHistory, type Instruments } from '../measurements'
 import type { CampfireOptions, CampfireRuntime } from '../runtime.js'
+import { GUST_SECONDS, gustEnvelope } from '../wind'
 import { FireSound } from '../sound'
 import { clamp, Grid } from './grid'
 import { probe } from './measurement'
@@ -80,7 +81,7 @@ export async function createPortable(canvas: HTMLCanvasElement, options: Campfir
     spare = frame?.field.buffer
     const elapsed = next.time - (frame?.time ?? 0)
     frame = next
-    const wind = Math.sin(Math.PI*clamp((state.gustUntil-next.time)/8))
+    const wind = gustEnvelope(state.gustUntil-next.time)
     drift[0] -= elapsed * wind * 1.18
     drift[1] += elapsed * (.14+.86*Math.sqrt(state.gravity))
     drift[2] += elapsed * wind * .45
@@ -226,10 +227,10 @@ export async function createPortable(canvas: HTMLCanvasElement, options: Campfir
       history.resetFrequency()
     },
     gust() {
-      if (disposed) return
-      state.gustUntil = (frame?.time ?? 0)+8
-      sound.cue('gust',.81)
+      if (disposed) return 0
+      state.gustUntil = (frame?.time ?? 0) + GUST_SECONDS
       history.resetFrequency()
+      return state.gustUntil
     },
     setBlue(on: boolean) { blue = on; redraw() },
     dispose,

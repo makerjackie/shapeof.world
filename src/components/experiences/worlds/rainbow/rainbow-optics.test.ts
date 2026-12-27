@@ -30,8 +30,7 @@ function degrees(radians: number) {
 
 describe('water dispersion', () => {
   it('matches published indices across the visible band', () => {
-    // Hale & Querry give 1.3330 at the sodium D line, ~1.3428 at 405 nm and
-    // ~1.3311 at 656 nm for water near room temperature.
+    // The Huibers reduction of Quan & Fry at 25 °C, wavelengths in nm.
     expect(waterRefractiveIndex(589.3)).toBeCloseTo(1.3325, 3)
     expect(waterRefractiveIndex(H_LINE_NM)).toBeCloseTo(1.3423, 3)
     expect(waterRefractiveIndex(C_LINE_NM)).toBeCloseTo(1.3307, 3)

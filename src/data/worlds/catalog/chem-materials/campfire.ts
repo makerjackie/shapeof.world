@@ -24,6 +24,8 @@ export default {
   duration: 420, evidence: 'modeled', accent: '#9ad9df', related: [], audioPolicy: 'world-owned-with-site-mute',
   experiencePolicy: { entryMode: 'autoplay', shellMode: 'minimal', canvasFallback: true },
   sources: [
+    {label:'NIST · 普朗克定律与辐射温度', labelEn:'NIST · Planck’s law and radiance temperature',url:'https://nvlpubs.nist.gov/nistpubs/Legacy/SP/nistspecialpublication250-43.pdf#page=16'},
+    {label:'烟炱的连续辐射与 CH* 化学发光',labelEn:'Soot continuum and CH* chemiluminescence',url:'https://doi.org/10.1016/j.combustflame.2013.05.002'},
     {label:'NIST · 蜡烛火焰测量',labelEn:'NIST · Characterization of candle flames',url:'https://tsapps.nist.gov/publication/get_pdf.cfm?pub_id=101159'},
     {label:'NASA · 地球与微重力烛火',labelEn:'NASA · Candle flames in Earth gravity and microgravity',url:'https://www.nasa.gov/image-article/candle-flame-1g-vs-microgravity/'},
     {label:'Leon Lin · 程序化篝火',labelEn:'Leon Lin · Procedural Fire',url:'https://github.com/Leonxlnx/procedural-fire/tree/95ab0a9003e20f1b0a5556ac14b401dfa0a37596',note:'保留 MIT 许可的 WebGPU 引擎和声音合成器，增加轻量三维燃烧模型、剖面和点测。',noteEn:'Includes the MIT-licensed WebGPU engine and audio synthesizer, plus a reduced 3D solver, cross sections and probes.'},

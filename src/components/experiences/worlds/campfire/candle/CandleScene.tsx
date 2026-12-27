@@ -6,6 +6,7 @@ import { useCandleSound } from './useCandleSound'
 import { CandleStage } from './CandleStage'
 import { WorldTitle } from '~/components/experiences/world-ui'
 import type { CandleStep } from '../journey'
+import { useWorldReducedMotion } from '~/lib/world-motion'
 import { useShareableState } from '~/components/experiences/useShareableState'
 
 export default function CandleScene({ step, select, startPaused, onPause }: {
@@ -14,7 +15,9 @@ export default function CandleScene({ step, select, startPaused, onPause }: {
   const tx = useExperienceI18n()
   const micro = step === 'micro'
   const region: CandleRegion = micro ? 'whole' : step
-  const [paused,setPaused] = useState(startPaused)
+  const calm = useWorldReducedMotion()
+  const [paused,setPaused] = useState(startPaused || calm)
+  useEffect(() => { if (calm) setPaused(true) },[calm])
   const [ready,setReady] = useState(false)
   const [failed,setFailed] = useState(false)
   useCandleSound(step,paused || !ready)

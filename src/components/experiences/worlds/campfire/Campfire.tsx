@@ -5,6 +5,7 @@ import { useIncomingShareState } from '~/components/experiences/useShareableStat
 import { useWorldReducedMotion } from '~/lib/world-motion'
 import { WorldStage } from '~/components/experiences/world-kit'
 import { useExperienceI18n } from '~/i18n/experience'
+import { START_NM, type Observation } from './thermal'
 import { FireSteps } from './FireSteps'
 import { FireScene } from './FireScene'
 import { isCandle, readSetup, type FlameStep, type Setup, type Stop } from './journey'
@@ -18,6 +19,8 @@ export function Campfire({ controls }: { controls: ExperienceControls }) {
   const calm = useWorldReducedMotion()
   const [entry] = useState(() => readSetup(incoming,legacyCandle(),calm))
   const [now,setNow] = useState<Stop>(entry.at)
+  const initialNm = entry.observation?.nm ?? START_NM
+  const [observation,setObservation] = useState<Observation>(entry.observation ?? { nm:initialNm, via:'ready' })
   const [covered,setCovered] = useState(false)
   const last = useRef<Setup>(entry)
   const enter = useRef<((step: FlameStep) => void) | null>(null)
@@ -46,8 +49,11 @@ export function Campfire({ controls }: { controls: ExperienceControls }) {
     {isCandle(now) ? <Suspense fallback={<div className="cf-world"/>}>
       <CandleScene step={now} select={go} startPaused={last.current.paused}
         onPause={paused => { last.current = { ...last.current, paused } }}/>
-    </Suspense> : <FireScene controls={controls} step={now} home={last} navigate={enter} onStep={setNow} onCover={setCovered}/>}
-    {!covered && <FireSteps now={now} go={go}/>}
+    </Suspense> : <FireScene observation={observation}
+      onRead={nm => setObservation({ nm, via:'manual' })}
+      onReset={() => setObservation({ nm:initialNm, via:'ready' })} controls={controls} step={now} home={last} navigate={enter} onStep={setNow} onCover={setCovered}/>}
+    {!covered && <FireSteps now={now} go={go} observed={observation.via !== 'ready'}
+      show={() => setObservation({ nm:initialNm === 620 ? 550 : 620, via:'demo' })}/>}
   </div>
   </WorldStage>
 }
