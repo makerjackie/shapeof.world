@@ -26,6 +26,12 @@ describe('world search', () => {
     ['引力', 'black-hole-flyby'], ['化学', 'periodic-table'], ['手表', 'watch-movement'], ['人工智能', 'neural-playground'], ['初中物理', 'rainbow'],
     ['moon', 'moon-voyage'], ['heart', 'heartbeat'], ['black hole', 'black-hole-flyby'], ['earthquake', 'last-day'], ['bones', 'human-atlas'],
     ['hurricane', 'typhoon-eye'], ['chemistry', 'periodic-table'], ['iss', 'tiangong'],
+    ['房屋结构', 'inside-a-neighborhood'], ['地下管网', 'city-cutaway'], ['行李分拣', 'airport'],
+    ['冷链', 'supermarket'], ['发动机', 'car-teardown'], ['再生制动', 'electric-car'],
+    ['抽血', 'hospital'], ['蛀牙', 'teeth'], ['消化系统', 'digestion'],
+    ['plumbing', 'inside-a-neighborhood'], ['stormwater', 'city-cutaway'], ['luggage', 'airport'],
+    ['grocery store', 'supermarket'], ['gearbox', 'car-teardown'], ['regenerative braking', 'electric-car'],
+    ['blood sample', 'hospital'], ['cavities', 'teeth'], ['intestine', 'digestion'],
   ])('finds %s', (query, id) => expect(find(query)).toContain(id))
 
   it('puts the world named after the query first', () => {
