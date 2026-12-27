@@ -1755,37 +1755,8 @@
     "posterPosition": "62% 50%"
   },
   {
-    "id": "car-teardown",
-    "index": "61",
-    "poster": "/assets/posters/car-teardown.webp",
-    "posterMobile": "/assets/posters/mobile/car-teardown.webp",
-    "posterDesktop": "/assets/posters/desktop/car-teardown.webp",
-    "title": "拆开一辆燃油汽车",
-    "posterTitle": "拆开一辆燃油汽车",
-    "posterHook": "钻进点火的气缸，跟着曲轴一路看到后轮。换挡、过弯，再把整辆车拆开。",
-    "question": "一粒火花，怎么让后轮转起来？",
-    "topicLabel": "汽车机构",
-    "translations": {
-      "en": {
-        "title": "Inside a gasoline car",
-        "posterTitle": "Inside a gasoline car",
-        "posterHook": "Dive into a firing cylinder. Follow the crank to the rear wheels, shift, turn and take the car apart.",
-        "question": "How does a spark turn the rear wheels?",
-        "topicLabel": "Automotive mechanisms"
-      }
-    },
-    "primaryCategoryId": "machines-mechanisms",
-    "renderer": "car-teardown",
-    "runtime": "scene-3d",
-    "difficulty": "advanced",
-    "duration": 120,
-    "evidence": "modeled",
-    "accent": "#e16b3b",
-    "posterPosition": "50% 50%"
-  },
-  {
     "id": "cell-division",
-    "index": "62",
+    "index": "61",
     "poster": "/assets/posters/cell-division.webp",
     "posterMobile": "/assets/posters/mobile/cell-division.webp",
     "posterDesktop": "/assets/posters/desktop/cell-division.webp",
@@ -1814,7 +1785,7 @@
   },
   {
     "id": "deep-time",
-    "index": "63",
+    "index": "62",
     "poster": "/assets/posters/deep-time.webp",
     "posterMobile": "/assets/posters/mobile/deep-time.webp",
     "posterDesktop": "/assets/posters/desktop/deep-time.webp",
@@ -1843,7 +1814,7 @@
   },
   {
     "id": "dna-to-protein",
-    "index": "64",
+    "index": "63",
     "poster": "/assets/posters/dna-to-protein.webp",
     "posterMobile": "/assets/posters/mobile/dna-to-protein.webp",
     "posterDesktop": "/assets/posters/desktop/dna-to-protein.webp",
@@ -1872,7 +1843,7 @@
   },
   {
     "id": "earthquake",
-    "index": "65",
+    "index": "64",
     "poster": "/assets/posters/earthquake.webp",
     "posterMobile": "/assets/posters/mobile/earthquake.webp",
     "posterDesktop": "/assets/posters/desktop/earthquake.webp",
@@ -1901,7 +1872,7 @@
   },
   {
     "id": "ev-battery",
-    "index": "66",
+    "index": "65",
     "poster": "/assets/posters/ev-battery.webp",
     "posterMobile": "/assets/posters/mobile/ev-battery.webp",
     "posterDesktop": "/assets/posters/desktop/ev-battery.webp",
@@ -1930,7 +1901,7 @@
   },
   {
     "id": "flight",
-    "index": "67",
+    "index": "66",
     "poster": "/assets/posters/flight.webp",
     "posterMobile": "/assets/posters/mobile/flight.webp",
     "posterDesktop": "/assets/posters/desktop/flight.webp",
@@ -1959,7 +1930,7 @@
   },
   {
     "id": "scale-of-everything",
-    "index": "68",
+    "index": "67",
     "poster": "/assets/posters/scale-of-everything.webp",
     "posterMobile": "/assets/posters/mobile/scale-of-everything.webp",
     "posterDesktop": "/assets/posters/desktop/scale-of-everything.webp",
@@ -1992,7 +1963,7 @@
   },
   {
     "id": "tidal-disruption",
-    "index": "69",
+    "index": "68",
     "poster": "/assets/posters/tidal-disruption.webp",
     "posterMobile": "/assets/posters/mobile/tidal-disruption.webp",
     "posterDesktop": "/assets/posters/desktop/tidal-disruption.webp",
@@ -2024,7 +1995,7 @@
   },
   {
     "id": "volcano",
-    "index": "70",
+    "index": "69",
     "poster": "/assets/posters/volcano.webp",
     "posterMobile": "/assets/posters/mobile/volcano.webp",
     "posterDesktop": "/assets/posters/desktop/volcano.webp",
@@ -2053,7 +2024,7 @@
   },
   {
     "id": "airport",
-    "index": "71",
+    "index": "70",
     "poster": "/assets/posters/airport.webp",
     "posterMobile": "/assets/posters/mobile/airport.webp",
     "posterDesktop": "/assets/posters/desktop/airport.webp",
@@ -2078,6 +2049,35 @@
     "duration": 260,
     "evidence": "modeled",
     "accent": "#ffcb63",
+    "posterPosition": "50% 50%"
+  },
+  {
+    "id": "car-teardown",
+    "index": "71",
+    "poster": "/assets/posters/car-teardown.webp",
+    "posterMobile": "/assets/posters/mobile/car-teardown.webp",
+    "posterDesktop": "/assets/posters/desktop/car-teardown.webp",
+    "title": "拆开一辆燃油汽车",
+    "posterTitle": "拆开一辆燃油汽车",
+    "posterHook": "钻进点火的气缸，跟着曲轴一路看到后轮。换挡、过弯，再把整辆车拆开。",
+    "question": "一粒火花，怎么让后轮转起来？",
+    "topicLabel": "汽车机构",
+    "translations": {
+      "en": {
+        "title": "Inside a gasoline car",
+        "posterTitle": "Inside a gasoline car",
+        "posterHook": "Dive into a firing cylinder. Follow the crank to the rear wheels, shift, turn and take the car apart.",
+        "question": "How does a spark turn the rear wheels?",
+        "topicLabel": "Automotive mechanisms"
+      }
+    },
+    "primaryCategoryId": "machines-mechanisms",
+    "renderer": "car-teardown",
+    "runtime": "scene-3d",
+    "difficulty": "advanced",
+    "duration": 120,
+    "evidence": "modeled",
+    "accent": "#e16b3b",
     "posterPosition": "50% 50%"
   },
   {
