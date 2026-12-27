@@ -50,4 +50,8 @@
 - 点击「下一步」按顺序进入 14 个视角。需要动手时，第一次点击先演示。也可以直接拖滑杆，或点部位打开说明卡。点最后的「重看这条沟」能回到最初的窝沟。
 - 运行 `node src/components/experiences/worlds/teeth/verify-browser.mjs <本地预览地址> <截图目录>`，用 Playwright 检查中英文桌面和手机横竖屏。可指定第三个参数筛选场景，例如 `desktop-zh,portrait-en,compact-en`。环境变量 `REDUCED=1` 测减少动态效果，`RECORD=1` 完整播放并保存更多过程帧，`BROWSER=webkit` 选择本地已安装的 Playwright WebKit。脚本使用独立浏览器环境，不发送分享。
 
-运行 `pnpm world:check --id teeth` 可检查类型、自动测试、目录、双语和封面。封面取自实时剖面，运行 `pnpm posters teeth --query 's=shot:slice,v:1' --wait 3500` 可重新生成。
+运行 `pnpm world:check --id teeth` 可检查类型、自动测试、目录、双语和封面。封面取自实时剖面，运行 `pnpm posters teeth --query 's=shot:slice,v:1' --wait 3500` 可重新生成。重新生成后，用仓库的封面压缩脚本检查三份大图，并把文件和自动更新的登记表一起提交。
+
+```sh
+pnpm assets:shrink public/assets/posters/teeth.webp public/assets/posters/desktop/teeth.webp public/assets/posters/mobile/teeth.webp
+```
