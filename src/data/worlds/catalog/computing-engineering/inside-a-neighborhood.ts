@@ -45,11 +45,17 @@ export default {
     { label: '建筑与市政地基基础通用规范 GB 55003', labelEn: 'Foundations and ground, GB 55003', url: 'https://www.mohurd.gov.cn/gongkai/zc/wjk/art/2024/art_17339_761185.html' },
     { label: '建筑防火通用规范 GB 55037', labelEn: 'Fire protection in buildings, GB 55037', url: 'https://www.mohurd.gov.cn/gongkai/zc/wjk/art/2024/art_17339_770016.html' },
     { label: '深圳市水务局 · 雨水利用工程技术规范', labelEn: 'Shenzhen Water Authority · Rainwater capture', url: 'https://swj.sz.gov.cn/attachment/0/355/355403/5664647.pdf' },
+    { label: '密歇根大学 · SewerTycoon 雨洪交互实验', labelEn: 'University of Michigan · SewerTycoon', url: 'https://www.digitalwaterlab.org/sewertycoon' },
+    { label: '美国环保署 · 雨水径流与滞蓄', labelEn: 'US EPA · Runoff and retention', url: 'https://www.epa.gov/water-research/storm-water-management-model-swmm' },
   ],
   fieldNotes: [{
     label: '怎样读这座小区', labelEn: 'Reading the model',
     body: '这是虚构的五栋楼。尺寸以米计，剖开的墙、抬起的楼板、管径和光点按可读性放大或移位。水压、储水、用电、信号与荷载用于比较条件，不能用于施工、带电操作或安全判断。',
     bodyEn: 'The five towers are fictional. Dimensions are in metres. Separated layers, pipes and moving markers are offset or enlarged for clarity. Pressure, storage, electricity, radio and load models illustrate comparisons only. Do not use them for construction, electrical work or safety decisions.',
+  }, {
+    label: '同一场雨，两个汇水区', labelEn: 'One storm, two catchments',
+    body: '街区与小区各自汇水，只共用 15 分钟教学雨。小区对照里的 9% 和 81% 是园地留住自身降雨的假设比例。泵排量和水深只供比较，不能用于内涝预报。',
+    bodyEn: 'The street and the site drain independently under one 15-minute model storm. The garden holds 9% or 81% of the rain that falls on it. These assumed values, pump rates and depths are for comparison only. They cannot predict flooding.',
   }],
   provenance: { origin: 'ai-prototype', initialModel: 'gpt-6' },
   presentation: 'full-bleed',

@@ -53,9 +53,15 @@ export default {
     },
     {
       label: '美国环保署 · SWMM 5.2 用户手册', labelEn: 'US EPA · SWMM 5.2 User’s Manual',
-      url: 'https://www.epa.gov/system/files/documents/2022-04/swmm-users-manual-version-5.2.pdf#page=86',
+      url: 'https://www.epa.gov/system/files/documents/2022-04/swmm-users-manual-version-5.2.pdf#page=283',
       note: '参考雨水口堵塞、蓄水和泵的启停概念。此处独立编写了两个蓄水空间的简化模型。',
       noteEn: 'Reference for blockage, storage and pump controls. The two-store teaching model has its own solver.',
+    },
+    {
+      label: '密歇根大学数字水实验室 · SewerTycoon', labelEn: 'University of Michigan Digital Water Lab · SewerTycoon',
+      url: 'https://www.digitalwaterlab.org/sewertycoon',
+      note: '借鉴改变排水措施后用降雨比较效果的交互思路。潮湾采用独立编写的教学模型和虚构参数。',
+      noteEn: 'Inspired the idea of testing a change against rainfall and comparing outcomes. Tidewater Bay uses its own teaching model and fictional inputs.',
     },
     {
       label: '深圳市水务局 · 供水水源与调蓄', labelEn: 'Shenzhen Water Authority · Supply and storage',
@@ -138,8 +144,8 @@ export default {
     },
     {
       label: '暴雨中的两处蓄水空间', labelEn: 'Two places to store stormwater',
-      body: '汇水面积 4,320 平方米，径流系数 0.84。积水转入集水池，再靠重力和泵排出。超过路缘的水计入外溢。时间加速 30 倍。所有容量、水深和联动条件都是教学假设，不能用于预报、工程设计或判断通行安全。',
-      bodyEn: 'Runoff from 4,320 m² with a runoff coefficient of 0.84 moves from a surface pool into a sump and out by gravity and pumping. Spill is tracked separately. The clock runs at 30×. These illustrative assumptions cannot predict floods, guide engineering or determine safe travel.',
+      body: '汇水面积 4,320 平方米，径流系数 0.84。两组从路面 44 毫米、池内 2.1 立方米开始，共用 15 分钟、28.2 毫米的教学降雨。先只改入口，再只改潮位。超过路缘的水计入外溢。时间加速 30 倍。所有容量、水深和联动条件都是教学假设，不能用于预报、工程设计或判断通行安全。',
+      bodyEn: 'Both runs start at 44 mm on the street and 2.1 m³ in the sump. The same 28.2 mm falls over 15 minutes on 4,320 m² with a runoff coefficient of 0.84. Compare inlet blockage, then tide level. Spill is tracked separately. The clock runs at 30×. These illustrative assumptions cannot predict floods, guide engineering or determine safe travel.',
     },
     {
       label: '一盏灯与一座电厂', labelEn: 'A lamp and a power station',

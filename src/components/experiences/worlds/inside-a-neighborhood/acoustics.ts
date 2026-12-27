@@ -82,7 +82,7 @@ class Acoustics{
   resume(){
     if(this.ctx.state==='closed')return
     void this.ctx.resume().catch(idles)
-    this.approach(this.output.gain,.78,.034)
+    this.approach(this.output.gain,this.j.paused?.00001:.78,.034)
   }
   silence(){
     if(this.ctx.state==='closed')return
@@ -309,8 +309,9 @@ class Acoustics{
     this.stream('fans',135,garage&&v.fan?.046:0,-.18)
     this.stream('fan blade',132+Math.sin(clock*.87)*3,garage&&v.fan?.0046:0,-.1,'sine')
     const sump=this.distance(v,p.sump,6)
-    this.stream('sump',92,v.pumping?.067*sump.level:0,sump.pan,'triangle')
-    this.stream('pump water',451,v.pumping?.105*sump.level:0,sump.pan)
+    const pumping=v.pumpLps===undefined?Number(v.pumping):Math.sqrt(v.pumpLps/10)
+    this.stream('sump',92,.067*pumping*sump.level,sump.pan,'triangle')
+    this.stream('pump water',451,.105*pumping*sump.level,sump.pan)
     const pump=this.distance(v,p.pump,5)
     const booster=j.boosterRunning?pump.level:0
     this.stream('booster',88.9,.029*booster,pump.pan,'triangle')
@@ -332,7 +333,8 @@ class Acoustics{
     const splash=1940+Math.sin(clock*.78)*280
     this.stream('rain',splash,.081*outside*gust,-.15)
     this.stream('drops',4770,.02*outside*gust,.4)
-    this.stream('street',424,.126*outside*gust,.2)
+    const surge=Math.sqrt(bound((v.rampLps??0)/65))*(v.focus==='ramp'?.12:v.focus==='sumpWide'?.073:.016)
+    this.stream('street',424,.126*outside*gust+surge,.2)
     this.stream('window rain',1130,.085*atGlass*gust,pane.pan,'noise',1.66)
     if(rain>.002&&clock>this.drip){
       this.drip=clock+(.026+this.random()*.064)/Math.max(.18,outside+atGlass)

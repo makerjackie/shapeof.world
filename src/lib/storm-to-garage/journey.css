@@ -1,0 +1,28 @@
+.storm-journey {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  pointer-events: auto;
+  max-width: 100%;
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+.storm-journey a {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 36px;
+  color: var(--wk-ink);
+  font: 570 14px/1.3 var(--wk-font);
+  text-decoration: none;
+  text-shadow: 0 1px 5px #040a16;
+  white-space: nowrap;
+  touch-action: manipulation;
+}
+.storm-journey a svg { color: var(--wk-accent); flex: none; width: 16px; height: 16px; }
+.storm-journey a:hover, .storm-journey a:focus-visible { color: var(--wk-accent); }
+.storm-journey a:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; border-radius: 4px; }
+@container (max-width: 720px) or (max-height: 510px) {
+  .storm-journey { column-gap: 10px; }
+  .storm-journey a { font-size: 13px; min-height: 34px; }
+}

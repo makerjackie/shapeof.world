@@ -1,10 +1,12 @@
 import {useEffect, useReducer, useState} from 'react'
 import { ArrowCounterClockwise, ArrowUUpLeft, Compass, Crosshair, Buildings, CarProfile, Circuitry, HouseLine, Pause, Play, SlidersHorizontal, Sparkle, SpeakerHigh, SpeakerSlash, Stack } from '@phosphor-icons/react'
 import type { ExperienceControls } from '~/components/ExperienceShell'
-import { useIncomingShareState, useShareableState } from '~/components/experiences/useShareableState'
+import { useShareableState } from '~/components/experiences/useShareableState'
 import { Action, Card, Hint, StepBar, Tool, Tools, Transport, WorldStage, WorldTitle, type Step } from '~/components/experiences/world-kit'
+import { useStormEntry, useStormJourney } from '~/lib/storm-to-garage/journey'
 import { readOption } from '~/lib/share-state'
 import { useI18n } from '~/i18n'
+import { GardenReplay, trialSummary } from './ui/GardenReplay'
 import { PanelView } from './ui/Panel'
 import { words, Metrics } from './ui/common'
 import { readings, headline, position } from './ui/readings'
@@ -30,7 +32,7 @@ const id='inside-a-neighborhood'
 export function InsideANeighborhood({controls}:{controls:ExperienceControls}){
   const tx=useExperienceI18n()
   const l=words(useI18n().locale==='en'),{t}=l
-  const incoming=useIncomingShareState()
+  const incoming=useStormEntry('garage')
   const [j]=useState(()=>restore(incoming,readOption(incoming,'step',order,'home')))
   const [,refresh]=useReducer(n=>n+1,0)
   j.touch=()=>{j.inputRevision++;refresh()}
@@ -64,7 +66,9 @@ export function InsideANeighborhood({controls}:{controls:ExperienceControls}){
   const linkState=metrics[2]?.[1]
   const summary=!j.selected&&j.activeFocus==='wifi'&&typeof linkState==='string'?
     'Wi-Fi '+metric[1]+' · '+linkState:reading?title+' · '+reading:title
-  useShareableState({state:save(j),summary})
+  const snapshot=save(j)
+  const trail=useStormJourney('garage',j.trial?snapshot:null)
+  useShareableState({state:trail.state??snapshot,summary:j.trial?trialSummary(ui):summary})
   const label=tx('拆开一座小区')
   const timed=j.timed && (j.shown||!!j.saved) && !j.choosing && !(j.step==='measure'&&!j.saved&&j.measure!=='height'&&j.measure!=='wall')
   const manualNow=j.isManual&&!j.shown&&!j.saved
@@ -73,9 +77,11 @@ export function InsideANeighborhood({controls}:{controls:ExperienceControls}){
   const lab=()=>j.togglePanel(j.activePlace==='sample'?'section':j.step==='free'&&!j.saved?'systems':'lab')
   return <WorldStage id={id} label={label} controls={controls} shade="side">
     <Scene journey={j}/>
-    {!j.panel&&<WorldTitle key={j.step} opening={opening} title={copy.title} text={copy.text} kicker={copy.kicker}
+    {j.trial&&<GardenReplay {...ui} links={trail.links} toggleSound={toggleSound}/>}
+    {!j.trial&&!j.panel&&<WorldTitle key={j.step} opening={opening} title={copy.title} text={copy.text} kicker={copy.kicker}
       more={!opening&&!j.choosing&&<Metrics rows={metrics}/>}>
       {manualNow && <Action outline icon={Play} onClick={()=>j.perform()}>{tx(act[j.step]!)}</Action>}
+      {j.step==='storm'&&!j.saved&&<Action onClick={()=>j.setTrial()}>{t('同一场雨，换种地面','Compare garden soils')}</Action>}
       {walking&&<Action outline icon={Stack} onClick={()=>j.stroll()}>
         {j.activePlace==='site'?t('看脚下的车库','Look below'):t('回到小路','Back to path')}
       </Action>}
@@ -97,13 +103,13 @@ export function InsideANeighborhood({controls}:{controls:ExperienceControls}){
     {timed&&<Transport value={j.progress} label={tx('进度')} playing={j.playing&&!j.paused} onPlay={()=>j.play()}
       playLabel={tx(j.playing&&!j.paused?'暂停':'播放')} onChange={v=>j.seek(v)} readout={position(ui)} />}
     <Hint>{tx('拖动旋转 · 双指或滚轮缩放')}</Hint>
-    <Tools>
+    {!j.trial&&<Tools>
       <Tool icon={Compass} label={t('自由探索','Explore')} pressed={j.panel==='explore'} onClick={()=>j.togglePanel('explore')}/>
       <Tool icon={Stack} pressed={j.panel==='systems'} label={tx('自由透视')} onClick={()=>j.togglePanel('systems')}/>
       <Tool icon={j.sound?SpeakerHigh:SpeakerSlash} pressed={j.sound} label={tx('环境声')} onClick={toggleSound}/>
       <Tool icon={j.paused?Play:Pause} label={tx(j.paused?'继续':'暂停')} pressed={j.paused} onClick={()=>{j.paused=!j.paused;j.touch()}}/>
       <Tool icon={ArrowCounterClockwise} label={tx('一键复原')} onClick={()=>j.enter('home')}/>
-    </Tools>
+    </Tools>}
     <StepBar world={id} label={tx('选择看哪里')} chapters={chapters.map(c=>({...c,label:tx(c.label)}))} steps={steps} now={j.step} shown={j.shown}/>
   </WorldStage>
 }

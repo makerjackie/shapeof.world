@@ -18,7 +18,7 @@ import { smooth } from './model'
 export type Frame = {
   time:number; train:number; distance:number; cut:number; stage:StepId; visit:number
   action:number; elapsed:number; rise:number; pump:number; gravity:number; flow:number; fill:number
-  tide:number; rain:number; pond:number; slow:number; blocked:number
+  tide:number; rain:number; pond:number; slow:number; blocked:number; inletPhase:number; replay:boolean
 }
 
 export function district(canvas:HTMLCanvasElement, mobile:boolean) {
@@ -85,7 +85,7 @@ export function district(canvas:HTMLCanvasElement, mobile:boolean) {
     },
     paint(view:View,f:Frame,moving:boolean) {
       const {stage,action,cut,time:t,elapsed}=f
-      const r=aim(camera,view,w,h)
+      const r=aim(camera,view,w,h,f.replay)
       // Start linking the visible set together. During the first splash
       // queue the underground programs ahead of the rise, leaving the
       // platform and street lights in the same shader variant throughout.
@@ -125,7 +125,7 @@ export function district(canvas:HTMLCanvasElement, mobile:boolean) {
       const tap=stage==='tap'?action:0
       const lit=stage==='lamp'?1-action:1
       sky.update(t,cut,f.rain,smooth(.1,.82,cut),r)
-      street.update(t,f.distance,cut,f.rain,f.pond,f.blocked,lit,tap,f.slow,dpr,view[0],view[2])
+      street.update(t,f.distance,cut,f.rain,f.pond,f.blocked,lit,tap,f.slow,dpr,view[0],view[2],f.flow,f.inletPhase)
       cutaway.update(cut)
       const trainX=metro.update(f.train,f.rise)
       if(cut>.009){

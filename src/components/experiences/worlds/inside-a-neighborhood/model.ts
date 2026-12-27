@@ -2,6 +2,7 @@
  * Reduced household and site balances. Time here is physical seconds; only the
  * presenter accelerates the demonstration. All design choices are in SOURCE.md.
  */
+import { STORM_SECONDS } from '~/lib/storm-to-garage/rain'
 import { inside, partitions, wallFootprints } from './footprint'
 import { floorY, plan, port, type Appliance, type P, type Router, type Tap } from './plan'
 
@@ -196,10 +197,11 @@ export function flushToilet(d:Dynamic) {
 
 /** The 140 × 132 m site. Areas in m², mm/h × m² / 3600 gives L/s. */
 export const catchment={roof:1836,road:6124,garden:10300,ramp:220}
-export const SUMP_L=3600, ROAD_M2=450, LOW_BAY_M2=110, STORM_SECONDS=900
+export { STORM_SECONDS }
+export const SUMP_L=3600, ROAD_M2=450, LOW_BAY_M2=110, CREST_MM=42
 // Storage expands beyond the two shallow depressions. Above 120 mm on the
 // road, runoff leaves the modelled perimeter through a surface overflow.
-const SHOULDER_M2=5420, FLAT_BAY_M2=3360, CREST_MM=42, SILL_MM=50
+const SHOULDER_M2=5420, FLAT_BAY_M2=3360, SILL_MM=50
 const ROAD_LIMIT=ROAD_M2*CREST_MM+SHOULDER_M2*(120-CREST_MM)
 const depth=(l:number,area:number,sill:number,wider:number)=>
   Math.min(l/area,sill)+Math.max(0,l-area*sill)/wider
@@ -244,6 +246,7 @@ export function stormStep(s:Storm,o:Options,power:boolean,dt:number){
     s.sump-=pumped; s.lifted+=pumped
   }
   if(!s.first && s.bay>LOW_BAY_M2*2) s.first='bay'
+  return over // Litres transferred from the road to the ramp in this step.
 }
 export function stormBalance(s:Storm){
   return s.fall-s.soil-s.pipe-s.lifted-s.outer-s.street-s.sump-s.bay

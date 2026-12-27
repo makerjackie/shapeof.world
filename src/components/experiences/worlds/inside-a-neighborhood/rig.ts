@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { worldPrefersReducedMotion } from '~/lib/world-motion'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { bound, lerp } from './model'
 import { jointMove } from './tower/joint'
@@ -10,7 +11,7 @@ import { has } from './tour'
 export interface ScreenRoom{x:number;y:number;width:number;height:number}
 const vector=(p:P)=>new T.Vector3(...p)
 const ideal=(a:number,k:number,dt:number)=>1-Math.exp(-k*dt*a)
-const reduced=()=>typeof matchMedia!=='undefined'&&matchMedia('(prefers-reduced-motion: reduce)').matches
+const reduced=worldPrefersReducedMotion
 
 /** Measure the remaining part of the stage after a translation, toolbar or phone rotation. */
 export function measureRoom(root:HTMLElement) {

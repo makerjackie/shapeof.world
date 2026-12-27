@@ -1,3 +1,5 @@
+import { rainAt, STORM_SECONDS } from '~/lib/storm-to-garage/rain'
+import { compareStorm, measurement, secondOf, type Replay, type StormStep } from './replay'
 import type { Frame } from './district'
 import { heroX } from './car-motion'
 import { advance, catchment, clamp, initialDrainage, mix, responses, smooth, type Drainage } from './model'
@@ -6,13 +8,66 @@ import type { StepId } from './story'
 
 export type Guide = ViewState & {
   visit:number; trial:number; spread:number; running:boolean; rain:number; away:boolean; gate?:boolean
-  initial?:Drainage; hold?:View
+  initial?:Drainage; hold?:View; replay?:Replay
 }
-export const experiment = (s:StepId)=>s==='storm' || s==='tide'
+export const experiment = (s:StepId):s is StormStep=>s==='storm' || s==='tide'
 export function start(step:StepId,visit=0):Guide {
   return {step,visit,acted:false,trial:0,detail:false,spread:1,running:true,rain:step==='tide'?134:84,away:false}
 }
 export const waterAtStart = (step:StepId)=>step==='tide'?initialDrainage(70,15):initialDrainage(44,2.1)
+/** start() remains the adjustable-rain simulator for old links. New storm
+ * entries use the common timed experiment, including direct chapter jumps. */
+export function timed(p: Guide, t = 0, clearAt?: number, lowAt?: number): Guide {
+  if (!experiment(p.step)) return p
+  const replay = compareStorm(p.step, t, clearAt, lowAt)
+  return {
+    ...p, replay, rain: rainAt(replay.second), running: p.running && replay.second < STORM_SECONDS,
+    trial: replay.changed ? 1 : 0, acted: !!replay.changed && p.acted,
+  }
+}
+
+export function visitStep(step: StepId, previous: Guide) {
+  const p = start(step, previous.visit + 1)
+  if (!experiment(step)) return p
+  const last = previous.replay
+  if (!last || previous.step === step) return timed(p)
+  // The baseline on the second screen is the clear-grate run from the first.
+  return timed({ ...p, running: previous.running, acted: true }, last.second, last.clearAt, last.lowAt)
+}
+
+export function seekStorm(p: Guide, t: number, play = false): Guide {
+  if (!p.replay) return p
+  const second = secondOf(t)
+  return {
+    ...p, replay: { ...p.replay, second }, rain: rainAt(second), running: play && second < STORM_SECONDS,
+  }
+}
+
+/** Record the first intervention once. After that, switch which run fills
+ * the scene at the same instant. A first intervention after the rain ends
+ * explicitly starts a new replay from 00:00. */
+export function compareAtCursor(p: Guide): Guide {
+  const r = p.replay
+  if (!r) return p
+  const next = { ...p, acted: !p.acted, detail: false, hold: p.detail ? undefined : p.hold }
+  if (r.changed) return { ...next, trial: p.trial + 1 }
+  const ended = r.second === STORM_SECONDS
+  const at = ended ? 0 : r.second
+  return timed({ ...next, running: ended || p.running }, at,
+    p.step === 'storm' ? at : r.clearAt, p.step === 'tide' ? at : r.lowAt)
+}
+
+/** Selection is persistent, while the machinery follows the recorded time. */
+export function actionReached(p: Guide) {
+  if (!p.replay) return p.acted
+  const { second, clearAt, lowAt } = p.replay
+  return p.acted && second >= ((p.step === 'storm' ? clearAt : lowAt) ?? Infinity)
+}
+function grateBlocked(p: Guide) {
+  if (p.step === 'storm') return !actionReached(p)
+  return p.step === 'tide' && !!p.replay && p.replay.second < (p.replay.clearAt ?? 0)
+}
+
 const follow = (a:number,b:number,dt:number,ease:number)=>mix(a,b,1-Math.exp(-dt*ease))
 /** All three views inspect the very same water balance and latch. */
 export type Watchpoint = 'storm'|'tide'|'metro'
@@ -29,7 +84,7 @@ function target(p:Guide,cut:number,aspect:number):View {
   const step=watchpoint(p)
   if(step==='metro'&&experiment(p.step))return viewFor({...p,step,acted:true},cut)
   if(step!==p.step)return viewFor({...p,step,acted:false},cut)
-  return viewFor(p,cut,aspect)
+  return viewFor(p.replay ? { ...p, acted: actionReached(p) } : p,cut,aspect)
 }
 function lift(p:Guide,t:number,still:boolean) {
   if(p.step==='street')return still?0:smooth(3.72,7.35,t)
@@ -38,7 +93,7 @@ function lift(p:Guide,t:number,still:boolean) {
 }
 
 /** A single clock drives the wheels, water, train, camera, pump and sound.
- * A new visit starts a fresh experiment. Trying an action never rewinds it. */
+ * Timed storm visits share a recording, adjustable rain integrates live. */
 export class Director {
   private p: Guide
   private time=0
@@ -64,14 +119,14 @@ export class Director {
 
   constructor(p:Guide,still:boolean) {
     this.p=p; this.still=still
-    this.water=p.initial??waterAtStart(p.step)
+    this.water=p.replay?measurement(p.replay,p.acted):p.initial??waterAtStart(p.step)
     this.cut=lift(p,0,still)
     this.distance=p.step==='street'?(still?3.4:.68):4.7
     this.action=p.acted?1:0
     this.elapsed=p.acted?3.95:0
-    this.tide=experiment(p.step)?(p.step==='tide' && p.acted?0:1):p.step==='outfall'?this.action:0
-    this.blocked=p.step==='storm' && !p.acted?1:0
-    this.rain=p.step==='return'?0:experiment(p.step)?Math.min(1,p.rain/110):.41
+    this.tide=experiment(p.step)?(p.step==='tide' && actionReached(p)?0:1):p.step==='outfall'?this.action:0
+    this.blocked=grateBlocked(p)?1:0
+    this.rain=p.step==='return'?0:experiment(p.step)?Math.min(1,p.rain/(p.replay?160:110)):.41
     this.barrier=p.step==='metro'?this.action:experiment(p.step)?responses(this.water).barrier:0
     if(p.step==='metro')this.train=26.9
     if(p.hold&&p.step==='street')this.cut=p.spread
@@ -130,7 +185,8 @@ export class Director {
     } else this.cut=reduced?wanted:follow(this.cut,wanted,dt,16)
     if(Math.abs(wanted-this.cut)<.0006 && !this.orbit)this.cut=wanted
     this.action=follow(this.action,p.acted?1:0,dt,id==='outfall'?1.31:id==='cooling'?1.06:4.34)
-    if(weather && motion>0) {
+    if (p.replay) this.water=measurement(p.replay,p.acted)
+    else if(weather && motion>0) {
       this.water=advance(this.water,{rain:p.rain,clear:id==='tide'||p.acted,tide:id==='storm'||!p.acted?1:0},motion*catchment.secondsPerSecond)
     }
     const response=responses(this.water)
@@ -138,9 +194,12 @@ export class Director {
     const pace=id==='street'&&!reduced?mix(3.12,9.1,smooth(2.44,4.12,this.age)):9.1
     this.distance+=motion*pace*(1-.84*slow)
     this.train+=motion
-    this.rain=follow(this.rain,id==='return'?0:weather?Math.min(1,p.rain/110):.41,dt,3.3)
-    this.blocked=follow(this.blocked,id==='storm'&&!p.acted?1:0,dt,6.36)
-    this.tide=follow(this.tide,id==='outfall'?this.action:id==='storm'||(id==='tide'&&!p.acted)?1:0,dt,2.41)
+    this.rain=p.replay?p.rain/160:follow(this.rain,id==='return'?0:weather?Math.min(1,p.rain/110):.41,dt,3.3)
+    const blocked=grateBlocked(p)?1:0
+    const tide=id==='outfall'?this.action:id==='storm'||(id==='tide'&&!actionReached(p))?1:0
+    const stillFrame=p.replay && (!p.running || reduced)
+    this.blocked=stillFrame?blocked:follow(this.blocked,blocked,dt,6.36)
+    this.tide=stillFrame?tide:follow(this.tide,tide,dt,2.41)
     // Depth already eases the barrier over a 12 mm interval. A second
     // delay here could let the gate drift after a visitor froze the water.
     const manualGate=id==='metro'&&p.acted?smooth(.81,1.91,this.elapsed):0
@@ -152,10 +211,13 @@ export class Director {
     const shot=id==='street'?opening(this.age,heroX(this.distance),this.cut,reduced):target(p,this.cut,this.aspect)
     this.view=this.orbit??(transitioning && this.leg?travelling(this.from,shot,this.leg,this.travel):shot)
     const f:Frame={
-      stage:id,visit:p.visit,time:this.time,distance:this.distance,cut:this.cut,train:this.train,action:this.action,
+      stage:id,visit:p.visit,replay:!!p.replay,time:this.time,distance:this.distance,cut:this.cut,train:this.train,action:this.action,
       elapsed:this.elapsed,rain:this.rain,pump,gravity,slow,tide:this.tide,fill,blocked:this.blocked,rise:this.barrier,
       pond:weather?response.depthMm/1000:id==='return'?.003:.011,
       flow:weather?this.water.inletRate/catchment.inlet:id==='return'?.182:.572,
+      // Cumulative volume advances the ripples without phase jumps as
+      // discharge changes. Rewinding restores their phase too.
+      inletPhase:weather?this.water.inletTotal/(catchment.inlet*catchment.secondsPerSecond):this.time,
     }
     return {f, moving:!!transitioning||(!this.orbit&&id==='street'&&this.age<16.26&&!reduced),manual:!!this.orbit}
   }

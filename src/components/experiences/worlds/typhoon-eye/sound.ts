@@ -1,3 +1,5 @@
+import { megi, smooth, windAt } from './model'
+
 /** Wind, rain, sea and thunder. Every layer follows where the visitor is and how hard it blows. */
 
 const base = '/assets/typhoon-eye/v1/sound/'
@@ -10,7 +12,19 @@ export type ShotName = (typeof shots)[number]
 /** Seconds two copies of a layer overlap, so the join cannot be heard. */
 const overlap = 3
 
-type Layer = { gain: GainNode; pan: StereoPannerNode; filter: BiquadFilterNode; next: number; asked: boolean; playing: AudioBufferSourceNode[] }
+/** A stable gain curve lets a listener sweep back and forth to locate
+ * the strongest ring. Random gusts belong in the flight, not the gauge. */
+export function probeSound(radius: number) {
+  const flow = windAt(radius) / megi.wind
+  const heart = 1 - smooth(3, 13, radius)
+  const levels: Levels = {
+    high: 0.08, band: 0.5 * flow, wall: 0.9 * flow ** 3, rain: 0.54 * flow ** 2,
+    sea: 0.1 + 0.27 * flow, eye: 0.24 * heart,
+  }
+  return { levels, muffle: 0.7 * heart }
+}
+
+type Layer = { gain: GainNode; pan: StereoPannerNode; filter: BiquadFilterNode; next: number; playing: AudioBufferSourceNode[] }
 
 export class StormSound {
   private context: AudioContext | null = null
@@ -41,7 +55,7 @@ export class StormSound {
         const gain = context.createGain(), pan = context.createStereoPanner(), filter = context.createBiquadFilter()
         gain.gain.value = 0; filter.type = 'lowpass'; filter.frequency.value = 18000
         filter.connect(gain).connect(pan).connect(this.master)
-        this.layers.set(name, { gain, pan, filter, next: 0, asked: false, playing: [] })
+        this.layers.set(name, { gain, pan, filter, next: 0, playing: [] })
       }
     }
     if (this.context.state !== 'running') void this.context.resume().catch(() => {})
@@ -49,9 +63,19 @@ export class StormSound {
   }
 
   setOn(on: boolean) {
-    if (this.on === on) return
+    if (this.closed || this.on === on) return
     this.on = on
-    if (!on) this.cancelShots()
+    if (!on) {
+      this.cancelShots()
+      // The master dies away first. Reserve the same short gap on resume
+      // so a quick mute / unmute cannot leave two old loops under a new one.
+      const end = (this.context?.currentTime ?? 0) + 0.09
+      for (const layer of this.layers.values()) {
+        for (const source of layer.playing) source.stop(end)
+        layer.playing = []
+        layer.next = end
+      }
+    }
     if (this.context && this.master) this.master.gain.setTargetAtTime(on ? 0.76 : 0, this.context.currentTime, on ? 0.18 : 0.03)
   }
 
@@ -78,7 +102,7 @@ export class StormSound {
   }
 
   /** Fetch the one-off sounds before they are needed. */
-  prepare() { if (this.on) for (const name of [...layerNames, ...shots]) this.load(name) }
+  prepare(needShots = true) { if (this.on) for (const name of needShots ? [...layerNames, ...shots] : layerNames) this.load(name) }
 
   /**
    * Called every frame. levels are 0..1. muffle 0..1 puts the storm behind a wall of cloud;
@@ -98,7 +122,7 @@ export class StormSound {
       const buffer = this.buffers.get(name)
       if (!buffer || level <= 0.01 || now < layer.next - 0.6) continue
       const begin = Math.max(now + 0.05, layer.next), source = context.createBufferSource(), fade = context.createGain()
-      const first = layer.next < now
+      const first = layer.next < now || layer.playing.length === 0
       source.buffer = buffer
       fade.gain.setValueAtTime(0, begin)
       fade.gain.setValueCurveAtTime(ramp(true), begin, first ? 0.8 : overlap)
@@ -132,6 +156,7 @@ export class StormSound {
 
   dispose() {
     this.closed = true
+    this.on = false
     this.abort.abort()
     this.cancelShots()
     if (this.context) void this.context.close().catch(() => {})

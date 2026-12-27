@@ -2,13 +2,14 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useShareCapture } from '~/components/experiences/useShareableState'
 import { Action, Pin } from '~/components/experiences/world-kit'
 import { useExperienceI18n } from '~/i18n/experience'
+import { STORM_SECONDS } from '~/lib/storm-to-garage/rain'
 import { Fine } from '~/lib/fine-screen'
 import { useWorldReducedMotion } from '~/lib/world-motion'
 import { cancelWorldFrame, requestWorldFrame, subscribeWorldPlayback } from '~/lib/world-playback'
-import { Director, experiment, watchpoint, type Guide } from './director'
+import { actionReached, Director, experiment, watchpoint, type Guide } from './director'
 import { district } from './district'
 import { gestures } from './gestures'
-import type { Drainage } from './model'
+import { catchment, type Drainage } from './model'
 import { markers, pointsFor } from './points'
 import type { CitySound } from './sound'
 import type { StepId } from './story'
@@ -17,6 +18,7 @@ import type { View } from './view'
 type SceneProps={
   guide:Guide; audio:CitySound
   sample:(water:Drainage)=>void
+  advanceStorm:(visit:number,seconds:number)=>void
   pick:(id:StepId)=>void
   hold:(view:View,spread:number)=>void
 }
@@ -58,7 +60,7 @@ export function Scene(props:SceneProps) {
       const labels=markers(root)
       let w=0,h=0,dpr=0,at=0,ready=false
       let throttled=1,count=0,late=0,fast=0
-      let sampleAt=-1,spread=0,wait=0
+      let sampleAt=-1,spread=0,wait=0,elapsed=0
       let previous=latest.current.guide
       const resize=()=>{
         w=Math.max(1,canvas.clientWidth)
@@ -76,7 +78,7 @@ export function Scene(props:SceneProps) {
         const hit=city.pick(x,y)
         if(hit)latest.current.pick(hit)
       },v=>latest.current.hold(v,spread))
-      const rest=()=>{at=0;fine.rest();count=late=0}
+      const rest=()=>{at=elapsed=0;fine.rest();count=late=0}
       const unsubscribe=subscribeWorldPlayback({onResume:rest,onPause:rest})
       const visible=()=>{
         cancelWorldFrame(handle)
@@ -118,9 +120,12 @@ export function Scene(props:SceneProps) {
           const settings=live.guide
           const seconds=at?Math.max(0,(now-at)/1000):0
           at=now
+          const restarted=previous.visit!==settings.visit || previous.running!==settings.running ||
+            (previous.replay?.second??0)>(settings.replay?.second??0)
           if(settings!==previous){
-            labels.update()
-            if(previous.visit!==settings.visit || previous.detail!==settings.detail || watchpoint(settings)!==watchpoint(previous))wait=.285
+            const refocus=previous.visit!==settings.visit || previous.detail!==settings.detail || watchpoint(settings)!==watchpoint(previous)
+            if(refocus)wait=.285
+            if(refocus || !settings.replay || previous.trial!==settings.trial || actionReached(settings)!==actionReached(previous))labels.update()
             previous=settings
           }
           const delta=Math.min(seconds,.068)
@@ -135,14 +140,28 @@ export function Scene(props:SceneProps) {
           }
           wait-=delta
           labels.draw(city.camera,live.targets,w,h,wait>0 || (moving && !manual))
-          if(experiment(f.stage) && (sampleAt<0 || now-sampleAt>143)){
+          // The camera caps large deltas for smooth movement. The recorded
+          // storm uses visible wall time and integer lookups, even at low fps.
+          // Batch UI updates without losing the fractional remainder.
+          if(settings.replay){
+            if(!settings.running || restarted)elapsed=0
+            else {
+              elapsed+=seconds*catchment.secondsPerSecond
+              if(elapsed>=3 || settings.replay.second+elapsed>=STORM_SECONDS){
+                const whole=Math.floor(elapsed)
+                elapsed-=whole
+                live.advanceStorm(settings.visit,whole)
+              }
+            }
+          } else if(experiment(f.stage) && (sampleAt<0 || now-sampleAt>143)){
             sampleAt=now
             live.sample(d.water)
           }
           live.audio.update({
             scene:settings.gate?'entrance':watchpoint(settings),barrier:f.rise,depth:f.pond,
             cut:f.cut,distance:f.distance,rain:f.rain,pump:f.pump,slow:f.slow,
-            waterFlow:Math.max(f.flow,f.gravity),paused:experiment(f.stage)&&!settings.running,
+            waterFlow:watchpoint(settings)==='tide'?d.water.outletRate/(catchment.gravity+catchment.pump):f.flow,
+            paused:experiment(f.stage)&&!settings.running,
             train:trainX-d.view[0],proximity:Math.min(1,16/Math.max(1,r)),
             action:f.action,elapsed:f.elapsed,
           })

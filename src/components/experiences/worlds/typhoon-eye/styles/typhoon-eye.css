@@ -99,3 +99,32 @@
 @container (max-width: 830px) and (max-height: 510px) and (orientation: landscape) {
   .wk:has(.typhoon-canvas) .wk-steps { left: auto; right: 130px; width: min(570px, 100cqw - 148px); transform: none; }
 }
+
+/* The peak ring is solid only at the measured maximum. Keep the flight
+   shortcut and the optional return link together on compact screens. */
+.typhoon-probe[data-peak] .range { stroke: #ffc476; stroke-width: 2; stroke-dasharray: none; }
+.typhoon-probe[data-peak] .pin { fill: #ffbc65; stroke: white; }
+.typhoon-probe[data-peak] .dot { fill: #362010; }
+.typhoon-probe[data-peak] span { color: #261a0c; background: #ffdba5; }
+.wk:has(.typhoon-canvas) .wk-title:has(.typhoon-facts) .wk-actions { column-gap: 15px; }
+.wk .typhoon-gauge .wk-kicker { letter-spacing: .035em; line-height: 1.4; }
+.wk .typhoon-gauge .typhoon-facts { flex-basis: 100%; }
+.wk:has(.typhoon-canvas) .wk-title:has(.typhoon-facts) .wk-action.is-outline { gap: 7px; padding: 0 15px; font-size: 14px; }
+@container (max-width: 1000px) or (max-height: 660px) {
+  .wk:has(.typhoon-canvas) .wk-title:has(.typhoon-facts) .wk-actions { gap: 7px 12px; }
+  .wk:has(.typhoon-canvas) .wk-title:has(.typhoon-facts) .wk-action.is-outline { padding: 0 12px; min-height: 36px; font-size: 13px; }
+  .wk:has(.typhoon-canvas) .wk-title:has(.typhoon-facts) .wk-action svg { width: 16px; height: 16px; }
+}
+@container (max-height: 660px) and (orientation: landscape) {
+  .wk .typhoon-gauge .wk-kicker { display: none; }
+  .wk .typhoon-gauge .typhoon-profile { display: none; }
+}
+@container (max-height: 620px) and (orientation: portrait) {
+  .wk .typhoon-gauge .wk-kicker { display: none; }
+}
+@container (max-width: 775px) and (max-height: 510px) and (orientation: landscape) {
+  .wk:has(.typhoon-canvas) .wk-title:has(.typhoon-facts) .wk-actions { gap: 3px 8px; }
+  .wk:has(.typhoon-canvas) .wk-title:has(.typhoon-facts) .wk-action.is-outline { padding: 0 8px; min-height: 33px; }
+  .wk:has(.typhoon-canvas) .wk-title:has(.typhoon-facts) .wk-action svg { display: none; }
+  .wk:has(.typhoon-canvas) .wk-title:has(.typhoon-facts) .storm-journey a { font-size: 12px; }
+}

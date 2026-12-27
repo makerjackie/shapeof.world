@@ -28,11 +28,15 @@ export type Drainage = {
   rainTotal: number
   outTotal: number
   spillTotal: number
+  inletTotal: number
   inletRate: number
   pumpRate: number
   outletRate: number
 }
-export const rainRate = (rain: number) => Math.max(0, rain) * catchment.area * catchment.runoff / 3_600_000
+// This teaching solver accepts a generous stress-test range. The free
+// slider is 0–160 mm/h. Reject corrupt values before they reach the stores.
+export const rainRate = (rain: number) => (Number.isFinite(rain) ? clamp(rain, 0, 10_000) : 0)
+  * catchment.area * catchment.runoff / 3_600_000
 /** Widening pool. Area grows linearly with depth until the low point spills. */
 export const poolVolume = (d: number) => d * (catchment.bottomArea + d * catchment.spread / 2)
 export function depth(s: Pick<Drainage, 'street'>) {
@@ -40,9 +44,11 @@ export function depth(s: Pick<Drainage, 'street'>) {
   return (Math.sqrt(a * a + 2 * b * Math.max(0, s.street)) - a) / b
 }
 export function initialDrainage(mm = 6, well: number = 2.4): Drainage {
+  const d = Number.isFinite(mm) ? clamp(mm / 1000, 0, catchment.kerb) : 0
+  const stored = Number.isFinite(well) ? clamp(well, 0, catchment.wetWell) : 0
   return {
-    street: poolVolume(clamp(mm / 1000, 0, catchment.kerb)), well: clamp(well, 0, catchment.wetWell),
-    pumping: well >= catchment.pumpOn, time: 0, rainTotal: 0, outTotal: 0, spillTotal: 0,
+    street: poolVolume(d), well: stored, pumping: stored >= catchment.pumpOn,
+    time: 0, rainTotal: 0, outTotal: 0, spillTotal: 0, inletTotal: 0,
     inletRate: 0, pumpRate: 0, outletRate: 0,
   }
 }
@@ -53,10 +59,12 @@ export function initialDrainage(mm = 6, well: number = 2.4): Drainage {
  * The gutter with a covered grate still intercepts a little runoff.
  */
 export function advance(s: Drainage, weather: Weather, seconds: number): Drainage {
-  if (!(seconds > 0) || !Number.isFinite(seconds)) return s
+  // A single call never spans a day. Avoid an unbounded loop on corrupt input.
+  if (!(seconds > 0) || seconds > 86_400) return s
   const c = catchment
   const rain = rainRate(weather.rain)
-  const gate = mix(c.gravity, c.highTailwater, smooth(0, 1, weather.tide))
+  const tide = Number.isFinite(weather.tide) ? weather.tide : 1
+  const gate = mix(c.gravity, c.highTailwater, smooth(0, 1, tide))
   const capacity = weather.clear ? c.inlet : c.obstructed
   const bound = poolVolume(c.kerb)
   const steps = Math.ceil(seconds / .5)
@@ -81,7 +89,8 @@ export function advance(s: Drainage, weather: Weather, seconds: number): Drainag
   }
   return {
     street, well, pumping, time: s.time + seconds, rainTotal: s.rainTotal + rain * seconds,
-    outTotal: s.outTotal + out, spillTotal: s.spillTotal + spill, inletRate: inlet / seconds,
+    outTotal: s.outTotal + out, spillTotal: s.spillTotal + spill,
+    inletTotal: s.inletTotal + inlet, inletRate: inlet / seconds,
     pumpRate: pump / seconds, outletRate: out / seconds,
   }
 }

@@ -3,19 +3,19 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { MathUtils, Matrix4, PerspectiveCamera, TextureLoader, Vector2, Vector3, Vector4 } from 'three'
 import { useFine } from '~/components/experiences/world-kit/fine'
 import { freeRoom } from '~/components/experiences/world-kit/FitView'
-import { worldPrefersReducedMotion } from '~/lib/world-motion'
+import { useWorldReducedMotion } from '~/lib/world-motion'
 import { Airflow } from './Airflow'
-import { between, clamp, cloudVeil, cutView, eyeOpening, eyeStart, eyeStops, eyeSun, flight, gust, heatLoop, mapHeight, megi, nextWind, parcelTurn, plates, senses, smooth, windAt, windMap, windRadiusFor, type PlateId, type Probe } from './model'
+import { between, clamp, cloudVeil, cutView, eyeOpening, eyePitch, eyeStart, eyeStops, eyeSun, flight, gust, heatLoop, mapHeight, megi, nextWind, parcelTurn, plates, senses, smooth, windAt, windMap, windRadiusFor, type PlateId, type Probe } from './model'
 import { Plates } from './plates'
 import { Rain, type Shower } from './Rain'
-import type { ShotName, StormSound } from './sound'
+import { probeSound, type ShotName, type StormSound } from './sound'
 import { Stage, type Showing } from './stage'
 import { StormRenderer, type StormLook } from './storm'
 import { WindTrails } from './WindMap'
 
 export type ModeId = 'look' | 'fly' | 'wind' | 'cut' | 'tune'
 /** Values that change every frame. The controls write targets, the scene moves toward them. `wait` holds the flight while the next picture loads. */
-export type Live = { mode: ModeId; ambient: boolean; close: boolean; flight: number; loop: number; sea: number; wind: number; hours: number; probe: Probe; playing: boolean; seek: number; wait: boolean }
+export type Live = { mode: ModeId; ambient: boolean; close: boolean; sky: boolean; flight: number; loop: number; sea: number; wind: number; hours: number; probe: Probe; playing: boolean; seek: number; wait: boolean }
 
 const files = ['storm', 'relief', 'land', 'near', 'wide'].map(name => `/assets/typhoon-eye/v1/${name}.webp`)
 
@@ -74,7 +74,7 @@ function Storm({ mode, live, view, sound, onTick, onSlow }: { mode: ModeId; live
     }).catch(() => { setTimeout(() => { made.asked = false }, 3000) })
   }
 
-  const calm = useMemo(() => worldPrefersReducedMotion(), [])
+  const calm = useWorldReducedMotion()
   const drag = useRef({ yaw: 0, pitch: 0, zoom: 1, vyaw: 0, vpitch: 0, held: false, touched: false })
   const move = useRef({ ready: false, seek: 0, mode, still: 0, clock: 0, wallTime: 0, version: 0, volume: false, sink: false, width: 0, height: 0 })
   const look = useRef<StormLook>({ wind: megi.wind, wall: 9.5, eye: 1, tall: 1, cut: 1e5, tint: 0, cirrus: 1, glow: 0, sea: megi.sea, seaShow: 0, map: 0, air: 1, haze: 1, sun: new Vector3(...eyeSun), sunPower: 3, exposure: 0.8, glass: 0, mist: 0, spray: 0, near: 0, gale: 50, blow: new Vector2(1, 0), mixed: 0, swell: 1, going: new Vector3(0, 0, 1), flash: new Vector4(0, 0, 0, 0), speed: 1 })
@@ -178,7 +178,7 @@ function Storm({ mode, live, view, sound, onTick, onSlow }: { mode: ModeId; live
       dragged.zoom = clamp(dragged.zoom, 0.55, 1.16)
       lens = MathUtils.lerp(MathUtils.lerp(near, wide, smooth(0, 0.2, s)), sky, inside) * dragged.zoom
       // Space is a full globe, so a look out of the side window cannot leave the view.
-      const base = MathUtils.degToRad(path.pitch)
+      const base = MathUtils.degToRad(eyePitch(s, path.pitch, values.sky))
       dragged.pitch = clamp(dragged.pitch, -1.50 - base, 1.50 - base)
       const heading = path.heading - dragged.yaw, pitch = base + dragged.pitch
       // Bumps grow toward the eyewall and stop at its inner edge.
@@ -316,9 +316,8 @@ function Storm({ mode, live, view, sound, onTick, onSlow }: { mode: ModeId; live
         eye: eye * 0.72,
       }, 0.72 * eye, toWall)
     } else if (mode === 'wind') {
-      const amount = windAt(values.probe.radius) / megi.wind
-      const heart = 1 - smooth(3, 13, values.probe.radius)
-      player?.update({ high: 0.14, band: amount * 0.57, wall: amount ** 2 * howl * 0.82, rain: amount ** 2 * 0.56, sea: 0.15 + 0.25 * amount, eye: heart * 0.78 }, heart * 0.7, -Math.cos(values.probe.angle))
+      const { levels, muffle } = probeSound(values.probe.radius)
+      player?.update(levels, muffle, -Math.cos(values.probe.angle))
     } else if (mode === 'cut') {
       // Listen from the moving parcel. Spray gives way to rain in the wall,
       // then the distant gale falls behind as the air reaches the top.

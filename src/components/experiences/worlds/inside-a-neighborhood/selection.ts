@@ -16,6 +16,13 @@ export const aliases:Record<string,string>={sofa:'living',chair:'living',table:'
   riser:'water',spray:'shower',desk:'study',bathroom:'bath',pile:'foundation',soil:'foundation',raft:'foundation',facade:'tower',
   window:'wall',flooring:'corner',entrance:'door',roadway:'road',neighbour:'site',evse:'ev'}
 export function select(j:Journey,key:string,point?:P){
+  if(j.trial){
+    if(has(key,'sump','sumpPower','trench'))j.setTrial({spot:'sump'})
+    else if(has(key,'ramp','gate','grate'))j.setTrial({spot:'ramp'})
+    else if(has(key,'garden','rainGarden'))j.setTrial({soil:j.trial.soil?0:1})
+    else if(has(key,'road','roadway','gully','site'))j.setTrial({spot:'site'})
+    return
+  }
   if(j.placingPhone&&point){j.setProbe(point[0],point[2]);return}
   if(j.choosing && point) {
     const place=j.activePlace

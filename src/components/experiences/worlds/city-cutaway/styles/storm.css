@@ -1,0 +1,115 @@
+/* The plot and its readout describe one shared time cursor. Future values
+   stay faint, and the dashed reference can be read without colour. */
+.wk:has(.city-scene) .city-comparison {
+  display: grid;
+  width: clamp(236px, 22cqw, 290px);
+  min-width: 0;
+  gap: 9px;
+}
+.wk .city-comparison::before { inset: -11px -18px; background: #031122b8; }
+.city-comparison .city-base { color: #ffbd75; }
+.city-comparison .city-test { color: #71efeb; }
+.city-comparison table {
+  width: 100%;
+  border-collapse: collapse;
+  white-space: nowrap;
+  font-size: 13px;
+  line-height: 1.55;
+  text-align: right;
+}
+.city-comparison :is(td, th) { padding: 0; }
+.city-comparison th { font-weight: 520; }
+.city-comparison th:first-child { color: #e3eaf5; text-align: left; }
+.city-comparison th[aria-current] { text-decoration: underline; text-underline-offset: 3px; }
+.city-comparison td { font-weight: 650; }
+.city-lines { margin: 0; width: 100%; }
+.city-lines svg {
+  display: block;
+  width: 100%;
+  height: 61px;
+  touch-action: none;
+  pointer-events: auto;
+  cursor: ew-resize;
+}
+.city-lines polyline { fill: none; stroke: currentColor; stroke-width: 2px; vector-effect: non-scaling-stroke; }
+.city-lines circle { fill: currentColor; stroke: #071121; stroke-width: 1px; }
+.city-lines figcaption {
+  display: flex;
+  justify-content: space-between;
+  color: #e5edf8;
+  font-size: 12px;
+  line-height: 1.35;
+}
+.wk:has(.city-comparison) .wk-actions { gap: 5px 14px; }
+.wk:has(.city-comparison) .wk-title .wk-kicker { letter-spacing: .07em; }
+
+@container (min-width: 721px) and (max-width: 1280px) and (min-height: 511px) {
+  .wk:has(.city-comparison) .wk-tools { flex-direction: column; }
+}
+@container (min-width: 721px) and (max-width: 1100px) and (min-height: 701px) {
+  .wk:has(.city-scene) .city-comparison { bottom: calc(var(--wk-rail) + 144px); }
+}
+@container (min-width: 721px) and (max-height: 700px) and (min-height: 511px) and (min-aspect-ratio: 9/10) {
+  .wk:has(.city-scene) .city-comparison {
+    left: auto;
+    right: var(--wk-edge);
+    bottom: auto;
+    top: calc(var(--wk-top) + 18px);
+    gap: 6px;
+  }
+  .wk:has(.city-comparison) .wk-title { max-width: min(38cqw, 360px); }
+  .wk:has(.city-comparison) .wk-tools { flex-direction: row; bottom: calc(var(--wk-rail) + 73px); }
+  .wk .city-lines svg { height: 47px; }
+}
+@container ((max-width: 720px) or (max-aspect-ratio: 9/10)) and (min-height: 511px) {
+  .wk:has(.city-scene) .city-comparison {
+    bottom: calc(var(--wk-rail) + 129px);
+    gap: 5px;
+    width: min(100cqw - 5cqw - 65px, 320px);
+  }
+  .wk .city-comparison table { line-height: 1.38; }
+  .wk .city-lines svg { height: 50px; }
+  .wk:has(.city-comparison) .wk-transport output { font-size: 12px; }
+  .wk:has(.city-scene):has(.wk-transport) .wk-card { max-height: 32cqh; }
+}
+@container (max-width: 380px) or ((min-width: 721px) and (max-width: 840px)) {
+  .wk:has(.city-scene) .wk-transport span { display: none; }
+}
+@container (max-height: 735px) and (min-height: 511px) and (max-width: 720px) {
+  .wk:has(.city-comparison) .wk-title { top: var(--wk-top); }
+  .wk:has(.city-comparison) .wk-title h2 { margin: 5px 0 3px; font-size: 20px; }
+  .wk:has(.city-comparison) .wk-title > p:not(.wk-kicker) { font-size: 13px; line-height: 1.38; }
+  .wk:has(.city-comparison) .wk-actions { margin-top: 6px; gap: 4px 10px; }
+  .wk:has(.city-comparison) .wk-action.is-outline { padding-inline: 12px; font-size: 13px; min-height: 36px; }
+  .wk:has(.city-scene) .city-comparison { gap: 3px; }
+  .wk .city-comparison table { font-size: 12px; line-height: 1.24; }
+  .wk .city-comparison .wk-tabs button { height: 30px; }
+  .wk .city-lines svg { height: 33px; }
+}
+@container (max-height: 510px) and (orientation: landscape) {
+  .wk:has(.city-scene) .city-comparison {
+    width: min(245px, 32cqw);
+    min-width: 202px;
+    gap: 4px;
+    top: var(--wk-top);
+  }
+  .wk:has(.city-comparison) .wk-title { max-width: min(38cqw, 300px); }
+  .wk:has(.city-comparison) .wk-actions { gap: 3px 9px; }
+  .wk:has(.city-comparison) .wk-action.is-outline { padding-inline: 10px; gap: 6px; }
+  .wk:has(.city-comparison) .wk-title .wk-kicker { letter-spacing: .035em; }
+  .wk:has(.city-comparison) .wk-tools { flex-direction: row; }
+  .wk:has(.city-comparison) .wk-steps {
+    left: calc(50% - 68px);
+    width: min(570px, 100cqw - 156px - 2 * var(--city-side));
+  }
+  .wk .city-comparison table { font-size: 12px; line-height: 1.28; }
+  .wk .city-lines svg { height: 36px; }
+}
+@container (max-height: 360px) and (orientation: landscape) {
+  .wk:has(.city-scene) .city-comparison { gap: 2px; top: calc(var(--wk-top) - 5px); }
+  .wk:has(.city-comparison) .wk-title .wk-kicker::before { width: 10px; }
+  .wk:has(.city-comparison) .wk-title { max-width: 42cqw; }
+  .wk:has(.city-comparison) .wk-transport span { display: none; }
+  .wk .city-comparison table { line-height: 1.2; }
+  .wk .city-lines svg { height: 27px; }
+}
