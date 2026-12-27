@@ -620,6 +620,7 @@ export class Director {
     return this.canvas.toDataURL('image/jpeg',.92)
   }
   dispose() {
+    if (this.disposed) return
     this.disposed = true
     for (const l of this.cache.values()) this.discard(l)
     this.cache.clear()

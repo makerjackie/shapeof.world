@@ -13,7 +13,7 @@ import { useWorldReducedMotion } from '~/lib/world-motion'
 import { choices, notes, story, timeline, ui } from './copy'
 import { CarbonTrace } from './CarbonTrace'
 import { traceCopy as c, traceTranslator } from './trace-copy'
-import { enterTrace, frameAt, lastSecond, readTrace, reaction, stepAlong, tenth, verdict, writeTrace, type Pace, type Trace } from './trace'
+import { enterTrace, frameAt, lastSecond, readTrace, reaction, tenth, verdict, writeTrace, type Pace, type Trace } from './trace'
 import type { Live } from './director'
 import type { Beat, Nutrient } from './lens'
 import { beats, ceiling, chapter, cuttable, endpoints, enter, nutrients, readVisit, roundHour, route, sample, stillVisit, writeVisit, type Chapter } from './model'
@@ -108,10 +108,13 @@ export function Digestion({ controls }: { controls: ExperienceControls }) {
   const go = (destination: Beat, reset = false) => {
     api.current?.sound.cue('jump')
     setPhase(0)
+    // The carbon example always uses starch. Returning to the guide must
+    // restore the visitor's food and activity rather than the example's.
+    const previous = trace && source.current ? source.current : live
     const next = stillVisit({
-      ...enter(live,destination),
-      exercise:reset || destination==='meal' ? false : live.exercise,
-      pick:destination==='meal' && reset ? 'starch' : live.pick,
+      ...enter(previous,destination),
+      exercise:reset || destination==='meal' ? false : previous.exercise,
+      pick:destination==='meal' && reset ? 'starch' : previous.pick,
     },live.reduced)
     source.current = null
     update({...next, trace:undefined, focus:null, reset:live.reset+1})
@@ -135,7 +138,7 @@ export function Digestion({ controls }: { controls: ExperienceControls }) {
   function change(next: Trace, play = false, reset = false) {
     const time = tenth(next.time)
     const frame = frameAt(live,time,reset)
-    update({ ...frame, trace:{...next,time}, playing:play && !failed && !!api.current && time<lastSecond,
+    update({ ...frame, trace:{...next,time}, playing:play && (failed || !!api.current) && time<lastSecond,
       reset:live.reset+1, focus:null })
   }
   function currentSecond() {
@@ -150,7 +153,6 @@ export function Digestion({ controls }: { controls: ExperienceControls }) {
   function playTrace() {
     if (!trace) return
     const time = currentSecond()
-    if (failed) return scrub(time===lastSecond ? 0 : stepAlong(time,1))
     if (playing) api.current?.sound.stop()
     change({...trace, time:time===lastSecond && !playing ? 0 : time, preview:false, dismissed:false},!playing)
   }
@@ -171,7 +173,7 @@ export function Digestion({ controls }: { controls: ExperienceControls }) {
   }
   function followTrace() {
     if (!trace) return
-    const animate = !failed && !live.reduced && !!api.current
+    const animate = !live.reduced && (failed || !!api.current)
     change({ ...trace, preview:false, time:animate ? reaction.end : 33.6 },animate,true)
   }
   function dismissTrace() {
@@ -238,7 +240,8 @@ export function Digestion({ controls }: { controls: ExperienceControls }) {
     id:'trace', chapter:'carbon', title:tx(c.ask), seconds:8,
     enter:()=>beginTrace(24), show:demonstrateTrace,
   })
-  const words = opening ? (pick==='starch' ? c.goal : bite.pick) : day ? timeline[route(pick,hours,exercise)] :
+  const goal = failed ? c.textGoal : c.goal
+  const words = opening ? (pick==='starch' ? goal : bite.pick) : day ? timeline[route(pick,hours,exercise)] :
     beat==='mouth' || beat==='stomach' || beat==='intestine' || beat==='villus' || beat==='blood' ? bite[beat] :
     beat==='uptake' && exercise ? ui.uptakeRun :
     beat==='cell' && phase===2 ? ui.cellMore : story[beat].line
@@ -253,12 +256,12 @@ export function Digestion({ controls }: { controls: ExperienceControls }) {
         className="digestion-target" data-kind={trace?'trace':'start'}>
       <Pin label={tx(trace ? c.mark : c.tag)} always={!trace} onClick={trace ? leaveMark : ()=>beginTrace()}/>
     </div>}
-    {trace ? <CarbonTrace trace={trace} playing={playing} open={open} canCut={cuttable(beat)} info={!!focus}
+    {trace ? <CarbonTrace textOnly={failed} trace={trace} playing={playing} open={open} canCut={!failed && cuttable(beat)} info={!!focus}
       toggleInfo={traceInfo} cut={section} mark={leaveMark} seek={scrub} play={playTrace} speed={paceTrace}
       retry={()=>change({time:trace.mark ?? currentSecond(),pace:trace.pace,tried:true})}
       dismiss={dismissTrace}
       exit={exitTrace} follow={followTrace}/> : <>
-    {day && <div ref={pins} className="digestion-pins">
+    {!failed && day && <div ref={pins} className="digestion-pins">
       {endpoints[pick].map(id=><div className="digestion-pin" key={id}>
         <Pin label={tx(notes[id].title)} always onClick={()=>inspect(id)} />
       </div>)}
@@ -267,8 +270,8 @@ export function Digestion({ controls }: { controls: ExperienceControls }) {
       <WorldTitle key={beat} className="digestion-title" opening={opening}
         kicker={tx(stage.place)} title={opening ? <>{tx(ui.part1)}<br/>{tx(ui.part2)}</> : label}
         text={tx(words)}
-        more={carbon && <p className="digestion-trace"><i/>{tx(progress)}</p>}>
-        {failed && opening && <Action outline icon={Atom} onClick={()=>beginTrace()}>{tx(c.tag)}</Action>}
+        more={!failed && carbon && <p className="digestion-trace"><i/>{tx(progress)}</p>}>
+        {failed && opening && pick==='starch' && <Action outline icon={Atom} onClick={()=>beginTrace()}>{tx(c.tag)}</Action>}
         {canChoose && <div className="digestion-food">
           <Tabs label={tx(ui.label)} tabs={nutrients.map(id=>({id,label:tx(choices[id].food)}))}
             value={pick} onChange={choose}/>
@@ -282,7 +285,7 @@ export function Digestion({ controls }: { controls: ExperienceControls }) {
               <Action outline icon={Rewind} onClick={()=>beginTrace(lastSecond)}>{tx(c.fromEnd)}</Action>
               <a className="digestion-related" href={connection('heartbeat')}>{tx(c.toHeart)} →</a>
             </>
-          : cuttable(beat) && <Action outline icon={open?Cube:CubeTransparent} onClick={section}>{tx(open?ui.close:ui.open)}</Action>}
+          : !failed && cuttable(beat) && <Action outline icon={open?Cube:CubeTransparent} onClick={section}>{tx(open?ui.close:ui.open)}</Action>}
       </WorldTitle>
       {activeNote && <Card kicker={tx(ui.inspect)} title={tx(notes[activeNote].title)}
         closeLabel={tx(ui.dismiss)} onClose={()=>inspect(null)}
@@ -296,10 +299,10 @@ export function Digestion({ controls }: { controls: ExperienceControls }) {
     {day && <Transport label={tx(ui.time)} min={0} max={ceiling} step={.5} value={hours} onChange={seek}
       playing={playing&&running} onPlay={time} playLabel={tx(playing&&running?ui.stop:ui.fast)}
       readout={reading} start={tx(ui.start)} note={tx(ui.note)}/>}
-    <Hint><span className="digestion-hint">{tx(ui.hint)}</span><span className="digestion-touch">{tx(ui.touch)}</span></Hint>
+    {!failed && <Hint><span className="digestion-hint">{tx(ui.hint)}</span><span className="digestion-touch">{tx(ui.touch)}</span></Hint>}
     <Tools>
-      {beat==='breath' && <Tool icon={open?Cube:CubeTransparent} label={tx(open?ui.close:ui.open)} onClick={section}/>}
-      <Tool icon={playing?Pause:Play} label={tx(playing?ui.pause:ui.resume)} onClick={stop}/>
+      {!failed && beat==='breath' && <Tool icon={open?Cube:CubeTransparent} label={tx(open?ui.close:ui.open)} onClick={section}/>}
+      {!failed && <Tool icon={playing?Pause:Play} label={tx(playing?ui.pause:ui.resume)} onClick={stop}/>}
       <Tool icon={ArrowCounterClockwise} label={tx(ui.reset)} onClick={()=>go(beat,true)}/>
       <Tool icon={Info} label={tx(ui.how)} pressed={focus==='scale'} onClick={()=>inspect(focus==='scale'?null:'scale')}/>
     </Tools>

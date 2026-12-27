@@ -8,6 +8,8 @@ export const traceTranslator = (locale: 'zh' | 'en', translate: (key: string) =>
 
 export const traceCopy = {
   goal: label('点面条上的金点，标出这颗碳第一次变成二氧化碳的时刻。', 'Tap the gold dot on a noodle. Mark when that carbon first becomes CO₂.'),
+  textGoal: label('跟住面条中的一颗碳，标出它第一次变成 CO₂ 的时刻。', 'Follow one carbon in the noodles. Mark when it first becomes CO₂.'),
+  textGuide: label('逐段读线索 · 标出第一次形成 CO₂ 的时刻', 'Read the clues and mark the first CO₂'),
   tag: label('追这颗碳', 'Track this carbon'),
   ask: label('它在哪儿变成 CO₂？', 'Where does it become CO₂?'),
   task: label('标出第一次形成 CO₂ · 时间已压缩', 'Mark the first CO₂ · Time compressed'),
@@ -86,5 +88,6 @@ export const results = {
   intact: [label('三颗碳还在一起', 'The trio is still together'), label('跟住这一组往线粒体里走。等金点离开另两颗碳，再标一次。', 'Follow them into the mitochondrion. Mark when gold separates from the other two.')],
   formed: [label('这里第一次形成 CO₂', 'CO₂ first forms here'), label('在肌细胞的线粒体里，丙酮酸放出带金点的 CO₂，另两颗碳留在乙酰基里。', 'In a muscle mitochondrion, pyruvate releases the gold carbon as CO₂. Two carbons stay in an acetyl group.')],
   carried: [label('它已经离开了三碳分子', 'The split has happened'), label('金点早已成为 CO₂ 的一部分。回看它离开另外两颗碳的片段。', 'It has already been part of CO₂. Rewind to when it left the other two.')],
+  bicarbonate: [label('碳还在血里', 'Still in the blood'), label('这颗碳先在细胞里变成 CO₂，随后变成血里的碳酸氢根。往回找第一次分开。', 'The carbon was in CO₂ before it became bicarbonate. Look back for the first split.')],
   again: [label('肺里又变回 CO₂', 'CO₂ again in the lungs'), label('血里的碳酸氢根在肺里变回 CO₂。回看金点第一次离开另外两颗碳的位置。', 'Bicarbonate turns back into CO₂. Rewind to the first split.')],
 } as const

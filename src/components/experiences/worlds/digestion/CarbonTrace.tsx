@@ -53,7 +53,9 @@ const before: Record<Form,Form> = {
 }
 function Change({ time, compare }: { time:number; compare?:(time:number)=>void }) {
   const tx = useTraceText()
-  const now = moleculeAt(time)
+  // Show the reaction pair throughout the accepted transition, even
+  // during the first second when the bonds are just starting to break.
+  const now = verdict(time)==='formed' ? 'gas' : moleculeAt(time)
   // Inspect the two sides in the real cell with the mark kept on the rail.
   if (compare) return <div className="digestion-change digestion-compare" role="group" aria-label={tx(c.compare)}>
     <button type="button" title={tx(c.cBefore)} onClick={()=>compare(24)}>
@@ -76,6 +78,7 @@ type Props = {
   playing: boolean
   open: boolean
   canCut: boolean
+  textOnly: boolean
   info: boolean
   toggleInfo: () => void
   cut: () => void
@@ -179,6 +182,6 @@ export function CarbonTrace(p: Props) {
       <Tool icon={Info} label={tx(c.how)} pressed={info} onClick={toggleInfo}/>
       <Tool icon={X} label={tx(c.back)} onClick={exit}/>
     </Tools>
-    <Hint>{tx(c.guide)}</Hint>
+    <Hint>{tx(p.textOnly ? c.textGuide : c.guide)}</Hint>
   </>
 }

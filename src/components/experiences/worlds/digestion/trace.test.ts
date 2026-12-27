@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { decodeShareState, encodeShareState } from '~/lib/share-state'
 import { defaultCut, neutral, oxidation, readVisit, writeVisit } from './model'
 import {
-  changes, clueAt, enterTrace, frameAt, isReturning, journey, lastChange, lastSecond,
+  advanceTrace, changes, clueAt, enterTrace, frameAt, isReturning, journey, lastChange, lastSecond,
   moleculeAt, offset, reaction, readTrace, shotAt, stepAlong, tenth, traceTimes, verdict, writeTrace,
 } from './trace'
 import { clues, results, traceCopy, traceTranslator } from './trace-copy'
@@ -71,8 +71,13 @@ describe('one tagged carbon • compressed playback', () => {
     ])
     expect(samples.filter(isReturning)).toEqual([31.5,33.6])
     expect(samples.map(verdict)).toEqual([
-      'early','early','early','early','early','early','early','intact','formed','carried','carried','again','again','again',
+      'early','early','early','early','early','early','early','intact','formed','carried','bicarbonate','bicarbonate','again','again',
     ])
+    for (let i=310; i<=420; i++) {
+      const t = i/10
+      expect(verdict(t)==='bicarbonate').toBe(moleculeAt(t)==='bicarbonate')
+      expect(verdict(t)==='again').toBe(t >= 36.5)
+    }
     expect(samples.map(clueAt)).toEqual([
       'meal','intestine','intestine','villus','blood','uptake','sugar','trio','release','vein','return','capillary','exchange','air',
     ])
@@ -101,6 +106,21 @@ describe('carbon sharing and old links', () => {
     const trace = enterTrace(v,{time:28,pace:.5})
     expect(trace).toMatchObject({beat:'cell',pick:'starch',exercise:false,playing:false,running:false,hours:0,focus:null})
     expect(writeVisit(v)).toEqual(snapshot)
+  })
+  it('keeps the illustrated and text-only clocks bounded at slow speed, interruptions and the end', () => {
+    const v = readVisit({step:'cell'})
+    const t = {time:24, pace:.5 as const}
+    expect(advanceTrace(v,t,24,.1).trace.time).toBeCloseTo(24.05)
+    expect(advanceTrace(v,t,24,20).trace.time).toBeCloseTo(24.06)
+    expect(advanceTrace(v,t,24,-.1).trace.time).toBe(24)
+    const preview = { ...t, preview:true, mark:28, demo:true }
+    expect(advanceTrace(v,preview,27.97,.1)).toMatchObject({
+      playing:false, beat:'cell', trace:{time:28,mark:28,demo:true,preview:false},
+    })
+    const toLung = advanceTrace(v,{...t,pace:2},34.9,.1)
+    expect(toLung.beat).toBe('breath')
+    expect(toLung.trace.mark).toBeUndefined()
+    expect(advanceTrace(v,t,41.99,.1)).toMatchObject({ playing:false, beat:'breath', trace:{ time:42 } })
   })
   it('preserves the section on a retry and resets a moved camera on a new lens', () => {
     const visit = readVisit({step:'cell',cut:'0',zoom:'2.1',pitch:'0.81',yaw:'1.7'})

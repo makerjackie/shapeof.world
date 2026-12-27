@@ -8,7 +8,7 @@ import { Director, type Live } from './director'
 import { ui, story } from './copy'
 import { makeFoley } from './foley'
 import { ceiling, cycleSeconds, hoursPerSecond, roundHour, transport } from './model'
-import { boundedTime, frameAt, lastSecond, reaction } from './trace'
+import { advanceTrace } from './trace'
 
 export type Controls = {
   eye: Director
@@ -109,6 +109,47 @@ export function Scene(props: Props) {
 
   useShareCapture(useCallback(() => api.current?.eye.capture(current.current.live) ?? null,[api]))
 
+  // The challenge and the original 24 h comparison can still run if the
+  // graphics context never started or did not recover after a loss.
+  const textPlayback = failed && live.playing && (!!live.trace || live.beat === 'fates' && live.running)
+  useEffect(() => {
+    if (!textPlayback) return
+    const epoch = live.reset
+    let cursor = current.current.live.trace?.time ?? 0
+    let previous = 0, elapsed = 0, frame = 0
+    const resetClock = () => { previous = 0 }
+    const tick = (now: number) => {
+      const s = current.current.live
+      if (!s.playing || epoch !== s.reset) return
+      const dt = previous ? Math.max(0, Math.min(.12, (now-previous)/1000)) : 0
+      previous = now
+      if (document.hidden) resetClock()
+      else if (s.trace) {
+        const next = advanceTrace(s, s.trace, cursor, dt)
+        cursor = next.trace.time
+        if (next.beat !== s.beat || !next.playing || cursor-s.trace.time >= .095) current.current.update(next)
+        if (!next.playing) return
+      } else if (s.beat === 'fates' && s.running) {
+        elapsed += dt * hoursPerSecond
+        if (elapsed >= .5) {
+          elapsed -= .5
+          const hours = roundHour(s.hours+.5)
+          current.current.update({hours, running:hours < ceiling})
+          if (hours >= ceiling) return
+        }
+      } else return
+      frame = requestWorldFrame(tick)
+    }
+    const unsubscribe = subscribeWorldPlayback({ onResume: resetClock })
+    document.addEventListener('visibilitychange',resetClock)
+    frame = requestWorldFrame(tick)
+    return () => {
+      cancelWorldFrame(frame)
+      document.removeEventListener('visibilitychange',resetClock)
+      unsubscribe()
+    }
+  },[textPlayback,live.reset])
+
   useEffect(() => {
     const surface = canvas.current!
     let frame = 0, previous = 0, phase = -1, elapsed = 0
@@ -120,6 +161,7 @@ export function Scene(props: Props) {
       current.current.update({ playing:false })
       stopped = true
       api.current?.sound.hide(true)
+      api.current = null
       setFailed(true)
       setLoading(false)
     }
@@ -186,13 +228,10 @@ export function Scene(props: Props) {
         } else if (eye.readyFor(s.beat)) {
           // Freeze on a lazy lens change and in the background. Publish
           // tenths to React, while drawing the actual sample every frame.
-          const limit = trace.preview ? reaction.example : lastSecond
-          cursor = Math.min(limit,boundedTime(cursor + Math.min(.12,dt) * trace.pace))
-          const frame = frameAt(s, cursor)
-          const moved = frame.beat !== s.beat
-          const running = cursor < limit
-          const changes = { ...frame, trace:{...trace, time:cursor, preview:running && trace.preview}, playing:running }
-          if (moved || !running || cursor-trace.time >= .095) current.current.update(changes)
+          const changes = advanceTrace(s, trace, cursor, dt)
+          cursor = changes.trace.time
+          const moved = changes.beat !== s.beat
+          if (moved || !changes.playing || cursor-trace.time >= .095) current.current.update(changes)
           if (!moved) picture = { ...s, ...changes }
         }
       } else cursorEpoch = -1
@@ -221,7 +260,12 @@ export function Scene(props: Props) {
     const lost = (e: Event) => {
       e.preventDefault()
       stopped = true
+      api.current = null
       sync()
+      // The browser will allocate a fresh set of WebGL objects on restore.
+      // Release this renderer while its original context is still lost.
+      detach()
+      eye.dispose()
       setLoading(true)
       current.current.update({playing:false})
       if (marker.current) marker.current.style.visibility = 'hidden'
@@ -230,6 +274,7 @@ export function Scene(props: Props) {
     }
     const restored = () => {
       window.clearTimeout(recovery)
+      current.current.update({playing:false})
       setFailed(false)
       setLoading(false)
       retry(n => n+1)
@@ -260,15 +305,19 @@ export function Scene(props: Props) {
   },[api,pins,marker,generation])
 
   return <>
-    <canvas className="digestion-scene" role="img" aria-label={tx(story[live.beat].title)}
+    <canvas className="digestion-scene" role="img" aria-hidden={failed || undefined} aria-label={tx(story[live.beat].title)}
       ref={canvas} key={generation} data-scene={live.beat} data-food={live.pick} data-cut={live.open}
       data-active={live.exercise} data-playing={live.playing} data-hours={live.hours}
       data-tracking={live.trace ? 'carbon' : undefined}
       data-view={`${live.view.yaw.toFixed(2)},${live.view.pitch.toFixed(2)},${live.view.zoom.toFixed(2)}`} />
     {loading && <div className="digestion-load" role="status">{tx(ui.loading)}</div>}
     {failed && <div className="digestion-failed" role="alert" data-still={!!live.trace}>
-      <img src={assetUrl('/assets/posters/digestion.webp')} alt="" />
-      <p>{tx(ui.fallback)} <button type="button" onClick={()=>{setFailed(false);retry(n=>n+1)}}>{tx(ui.retry)}</button></p>
+      {!live.trace && live.beat === 'meal' && <img src={assetUrl('/assets/posters/digestion.webp')} alt="" />}
+      <p>{tx(ui.fallback)} <button type="button" onClick={()=>{
+        current.current.update({playing:false})
+        setFailed(false)
+        retry(n=>n+1)
+      }}>{tx(ui.retry)}</button></p>
     </div>}
   </>
 }

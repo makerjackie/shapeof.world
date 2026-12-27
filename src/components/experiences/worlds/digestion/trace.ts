@@ -100,6 +100,7 @@ export type Clue = ReturnType<typeof clueAt>
 export function verdict(t: number) {
   if (t < reaction.start) return t < 22 ? 'early' : 'intact'
   if (t <= reaction.end) return 'formed'
+  if (moleculeAt(t)==='bicarbonate') return 'bicarbonate'
   return t < returnEnd ? 'carried' : 'again'
 }
 export type Verdict = ReturnType<typeof verdict>
@@ -118,6 +119,15 @@ export function frameAt(v: Visit, time: number, reset = false) {
     view: fresh ? neutral() : v.view,
   }
 }
+/** The illustrated and text-only players share a clock. Never catch up
+ * on seconds spent off screen, or run a demonstration past the example. */
+export function advanceTrace(v: Visit, trace: Trace, cursor: number, dt: number) {
+  const limit = trace.preview ? reaction.example : lastSecond
+  const time = Math.min(limit, boundedTime(cursor + clamp(dt, 0, .12) * trace.pace))
+  const playing = time < limit
+  return { ...frameAt(v,time), trace: { ...trace, time, preview: playing && trace.preview }, playing }
+}
+
 export function enterTrace(v: Visit, trace: Trace) {
   return {
     ...v, ...frameAt(v, trace.time, true), trace,

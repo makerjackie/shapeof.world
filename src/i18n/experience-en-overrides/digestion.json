@@ -129,8 +129,6 @@
   "拖动旋转 · 滚轮缩放 · 点选观察": "Drag to orbit · Scroll to zoom · Tap to explore",
   "拖动旋转 · 双指缩放": "Drag to orbit · Pinch to zoom",
   "正在调整镜头": "Focusing",
-  "三维画面暂时无法显示。": "The 3D view is unavailable.",
-  "重新载入": "Reload",
   "面条中的淀粉": "Starch in noodles",
   "牛肉中的蛋白质": "Protein in beef",
   "汤里的长链脂肪": "Fat in the broth",
@@ -214,5 +212,7 @@
   "隔着薄壁能看到外侧的毛细血管。CO₂ 顺分压差从血液扩散进肺泡，蓝紫和红色表示不同的含氧状态。": "The capillaries lie beyond the thin lining. CO₂ diffuses into the air sac down its partial pressure gradient. Purple and red indicate different oxygen levels.",
   "比生成阶段早 {n} 演示秒": "{n} s early on this timeline",
   "比生成阶段晚 {n} 演示秒": "{n} s late on this timeline",
-  "一部分留在身体里，一部分随尿液或粪便排出。这颗碳在肺里变回 CO₂，在吃完很久后随呼气离开。": "Some of the meal stays with you. Some leaves in urine or stool. This carbon becomes CO₂ again in the lungs and leaves on a later breath."
+  "一部分留在身体里，一部分随尿液或粪便排出。这颗碳在肺里变回 CO₂，在吃完很久后随呼气离开。": "Some of the meal stays with you. Some leaves in urine or stool. This carbon becomes CO₂ again in the lungs and leaves on a later breath.",
+  "文字模式": "Text mode",
+  "重试三维": "Retry 3D"
 }

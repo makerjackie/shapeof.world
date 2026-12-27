@@ -112,8 +112,6 @@
   font-variant-numeric: tabular-nums;
 }
 .digestion-track output small { display: block; color: #d9dfeb; font-weight: 450; font-size: 11px; }
-.digestion-failed[data-still="true"] img { display: none; }
-.digestion-failed[data-still="true"] p { max-width: 60cqw; transform: translate(16cqw,-5cqh); }
 .wk:has(.digestion-rail) .digestion-load { bottom: calc(var(--wk-rail) + 195px); }
 
 @container (min-width: 721px) and (min-height: 511px) and (min-aspect-ratio: 9/10) {
@@ -157,7 +155,6 @@
   .wk .digestion-track .wk-round { width: 38px; height: 38px; }
   .wk .digestion-target .wk-pin span { font-size: 12px; bottom: 44px; }
   .wk:has(.digestion-scene[data-scene="breath"]) .wk-hint { max-width: calc(100cqw - 197px); }
-  .digestion-failed[data-still="true"] p { transform: none; max-width: 82cqw; }
 }
 @container (max-height: 690px) and (orientation: portrait) {
   .wk .digestion-record { top: calc(var(--wk-top) + 1px); }
@@ -311,8 +308,11 @@
 
 /* Keep the link inside the back-tooth card, above the chapter controls. */
 @container (max-height: 510px) and (orientation: landscape) {
-  .wk:has(.digestion-scene) .wk-card:has(.digestion-related) {
-    width: min(47cqw,320px);
+  .wk:has(.digestion-scene[data-scene="mouth"]) .digestion-column:has(.wk-card) .digestion-title { display: none; }
+  .wk:has(.digestion-scene[data-scene="mouth"]) .wk-card {
+    left: max(var(--wk-edge),var(--digestion-inset) + 10px);
+    right: auto;
+    width: min(42cqw,320px);
     padding: 5px 11px;
     top: calc(var(--wk-top) - 9px);
     max-height: calc(100cqh - var(--wk-top) - 49px);
