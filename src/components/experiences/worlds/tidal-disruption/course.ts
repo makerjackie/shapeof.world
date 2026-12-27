@@ -2,9 +2,9 @@ import { BEFORE, tearRadius } from './orbit'
 import { MILKY, M87, SPILL } from './words'
 import type { Phase } from './theatre'
 
-export const CUES = ['intro', 'safe', 'spill', 'edge', 'stretch', 'ring', 'peak', 'fade', 'small', 'milky', 'even', 'm87'] as const
+export const CUES = ['intro', 'safe', 'spill', 'edge', 'stretch', 'ring', 'peak', 'fade', 'pass', 'small', 'milky', 'even', 'm87'] as const
 export type Cue = (typeof CUES)[number]
-export type Chapter = 'tide' | 'light' | 'mass'
+export type Chapter = 'tide' | 'light' | 'pass' | 'mass'
 
 export const RIM = tearRadius(MILKY)
 export const DISTANCES = { safe: 431, spill: 238, edge: 166 }
@@ -19,6 +19,7 @@ export const TITLES: Record<Cue, string> = {
   ring: '碎片绕成一圈',
   peak: '气体亮起来了',
   fade: '退去的亮光',
+  pass: '这团气体能逃走吗？',
   small: '一万个太阳重',
   milky: '银河系中心',
   even: '两道边界相遇',
@@ -26,6 +27,7 @@ export const TITLES: Record<Cue, string> = {
 }
 
 export function chapterFor(cue: Cue): Chapter {
+  if (cue === 'pass') return 'pass'
   if (cue in WEIGHTS) return 'mass'
   return cue === 'ring' || cue in DAYS ? 'light' : 'tide'
 }

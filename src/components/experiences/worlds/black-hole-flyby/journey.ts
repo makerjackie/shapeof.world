@@ -1,5 +1,6 @@
 /** The guide, camera picker and deep links all use the same flight state. */
 import { readBoolean, readNumber, readOption, type ShareState } from '~/lib/share-state'
+import type { Source } from './trace'
 import { even, unit, type Turn, type V3 } from './turns'
 
 const modes = ['photo', 'ring', 'sky', 'ship'] as const
@@ -11,6 +12,7 @@ export type Wish = {
   mode: (typeof modes)[number]
   spot: (typeof spots)[number]
   tint: boolean
+  source?: Source
   leg: (typeof legs)[number]
   hover: number
   playing: boolean
@@ -111,6 +113,10 @@ export function readJourney(source: Record<string, string>, calm: boolean) {
       wish.spot = readOption(source, 'spot', spots, 'near')
       wish.tint = readBoolean(source, 'tint', false)
       dials.bend = number('bend', 1, 0, 1)
+      const r = readNumber(source, 'srcR', NaN), phi = readNumber(source, 'srcA', NaN)
+      if (r > 3 && r < 13 && Math.abs(phi) <= Math.PI + .00001) {
+        wish.source = { r, phi, upper: !readBoolean(source, 'under', false) }
+      }
     } else {
       // Early links hid the ship with ship:0 before the free camera had a name.
       wish.look = readBoolean(source, 'ship', true) ? readOption(source, 'look', looks, 'front') : 'free'
@@ -152,7 +158,11 @@ export function shareJourney(wish: Wish, dials: Dials, pos: Position): ShareStat
   if (pos.zoom !== 1) view.zoom = pos.zoom
   if (wish.opening) return view
   if (mode === 'photo') return { ...view, mode, at: dials.at }
-  if (mode === 'ring') return { ...view, mode, spot: wish.spot, bend: dials.bend, tint: wish.tint }
+  if (mode === 'ring') {
+    const selected = wish.source
+    return { ...view, mode, spot: wish.spot, bend: dials.bend, tint: wish.tint,
+      ...(selected ? { srcR: selected.r, srcA: selected.phi, under: !selected.upper } : {}) }
+  }
   return {
     ...view, mode, leg, look, shift: wish.colourShift, warmth: wish.warmth,
     ...(look === 'round' ? { round: pos.round % (2 * Math.PI / .11) } : {}),

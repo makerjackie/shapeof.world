@@ -104,6 +104,8 @@ export class Theatre {
   get demonstrating() { return this.show >= 0 }
   onNews: (news: News) => void = () => {}
   onDrag: (radius: number) => void = () => {}
+  /** A separate parabolic orbit chart holds the GL simulation and shares this clock. */
+  onPass?: (delta: number) => boolean
 
   constructor(private host: HTMLElement, readonly live: Live) {
     this.small = window.matchMedia('(pointer: coarse)').matches || Math.min(window.innerWidth, window.innerHeight) < 600
@@ -147,6 +149,7 @@ export class Theatre {
 
   /** Goes to the page that `live` names. */
   enter() {
+    this.releaseHands?.()
     this.turn = [0, 0]; this.closer = 1; this.guided = true
     this.paused = false; this.composed = false; this.show = -1; this.held = false; this.moved = false
     this.scene.fade = Math.min(this.scene.fade, 0.2)
@@ -273,6 +276,7 @@ export class Theatre {
 
   private frame(now: number) {
     const delta = Math.min(.12, (now - this.last) / 1000); this.last = now; if (delta <= 0 || this.closed) return
+    if (this.onPass?.(delta)) return
     if (!this.ready) {
       const scene = this.scene
       if (this.begun || (scene instanceof Scene && !scene.programs.every(p => isBuilt(scene.gl, p)))) return
@@ -336,6 +340,7 @@ export class Theatre {
   /** Where the hole is on the picture, −1 to 1. */
   private get holeAt(): [number, number] { return placeOf(viewOf(this.eye, [this.star.a, 0, 0], this.wide / this.tall), [0, 0, 0]) ?? [0.7, 0.5] }
 
+  private releaseHands?: () => void
   private hands() {
     const el = this.canvas, fingers = new Map<number, [number, number]>(); let gap = 0, off: [number, number] = [0, 0], from = START, start: [number, number] = [0, 0], way: [number, number] = [1, 0], long = 1
     const at = (e: PointerEvent): [number, number] => { const box = el.getBoundingClientRect(); return [((e.clientX - box.left) / box.width) * 2 - 1, 1 - ((e.clientY - box.top) / box.height) * 2] }
@@ -364,8 +369,12 @@ export class Theatre {
       if (!fingers.size && this.show < 0) { this.held = false; el.style.cursor = over(e) ? 'grab' : 'default' }
     }
     const zoom = (k: number) => { this.refresh(); this.closer = clamp(this.closer * k, 0.62, 2.6) }, wheel = (e: WheelEvent) => { e.preventDefault(); zoom(Math.exp(e.deltaY * 0.0011)) }
+    this.releaseHands = () => {
+      for (const id of fingers.keys()) if (el.hasPointerCapture(id)) el.releasePointerCapture(id)
+      fingers.clear(); gap = 0; this.held = false; el.style.cursor = 'default'
+    }
     el.addEventListener('pointerdown', down); el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('lostpointercapture', up); el.addEventListener('wheel', wheel, { passive: false })
-    return () => { el.removeEventListener('pointerdown', down); el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up); el.removeEventListener('lostpointercapture', up); el.removeEventListener('wheel', wheel) }
+    return () => { this.releaseHands?.(); el.removeEventListener('pointerdown', down); el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up); el.removeEventListener('lostpointercapture', up); el.removeEventListener('wheel', wheel) }
   }
   /** Fills the noise and waits for the pictures: the star first, the sky as soon as it is there. */
   private async begin() {

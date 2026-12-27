@@ -25,6 +25,8 @@ import { Director, GAS_RATE, passNearest, type News } from './director'
 import { HOVER, nextLook, readJourney, scene, shareJourney, stopFor, stops, type Chapter, type Dials, type Stop, type Wish } from './journey'
 import { hoverClock, weightAt } from './orbit'
 import { extraPerHour, daysPerSecond, hoverAt, hoverShare, tidy } from './readout'
+import { LightPath, RayPins } from './LightPath'
+import { sampleSource, type Pick } from './ray'
 import type { Spots } from './trace'
 import './styles/BlackHoleFlyby.css'
 
@@ -51,7 +53,8 @@ export function BlackHoleFlyby({ controls }: { controls: ExperienceControls }) {
   // Resetting a dial does not undo trying the experiment. Restore this
   // separately from the camera so Next will not replay a completed demo.
   const [tried, setTried] = useState(() => readBoolean(incoming, 'tried',
-    wish.gone || dials.bend < .98 || dials.at > 0 || (wish.look === 'free' && !!(start.position.az || start.position.el))))
+    !!wish.source || wish.gone || dials.bend < .98 || dials.at > 0 || (wish.look === 'free' && !!(start.position.az || start.position.el))))
+  const [miss, setMiss] = useState<Extract<Pick, string> | null>(null)
   const [heading, setHeading] = useState<0 | 1 | null>(null)
   const [panel, setPanel] = useState(false)
   const [sky, setSky] = useState<Sky>('waiting')
@@ -90,9 +93,16 @@ export function BlackHoleFlyby({ controls }: { controls: ExperienceControls }) {
       made = new Director(canvas.current!, wish, dials, FOLDER, small, position, worldPrefersReducedMotion())
     } catch (error) { console.warn('black hole', error); setLost(true); return }
     director.current = made
+    made.onPick = picked => {
+      setHeading(null)
+      setPanel(false)
+      setMiss(typeof picked === 'string' ? picked : null)
+      if (typeof picked !== 'string') setTried(true)
+      ask({ source: typeof picked === 'string' ? undefined : picked })
+    }
     made.onNews = next => {
       setNews(next)
-      sound.current?.hear(next)
+      sound.current?.hear({ ...next, offset: next.ring?.source && next.ring.path?.offset })
       setDials(was => was.at === next.at && was.bend === next.bend && was.along === next.along ? was : { at: next.at, bend: next.bend, along: next.along })
       if (next.ended) setWish(was => was.playing && was === made.wish ? { ...was, playing: false } : was)
     }
@@ -141,6 +151,7 @@ export function BlackHoleFlyby({ controls }: { controls: ExperienceControls }) {
     if (failed) { setNews(null); setMissing(null) }
     setPanel(false)
     setTried(false)
+    setMiss(null)
     setHeading(null)
     setDials(next.dials)
     setWish(next.wish)
@@ -153,6 +164,7 @@ export function BlackHoleFlyby({ controls }: { controls: ExperienceControls }) {
     ask({ playing: !wish.playing })
   }
   const bend = (goal: 0 | 1) => {
+    setMiss(null)
     setTried(true)
     if (calm) dial({ bend: goal })
     else { setHeading(goal); director.current?.bendTo(goal) }
@@ -173,13 +185,20 @@ export function BlackHoleFlyby({ controls }: { controls: ExperienceControls }) {
     event.preventDefault()
   }
 
+  const ring = mode === 'ring' && !failed && !panel && news?.ring?.spot === spot && news.ring.source === wish.source ? news.ring : null
+  const demonstrate = () => {
+    // Even a second press during the camera flight should demonstrate the ray.
+    ask({ source: ring?.sample ?? sampleSource(11 * Math.PI / 180) })
+    setPanel(false)
+    bend(0)
+  }
   const moves: Record<Stop, Omit<Step<Chapter>, 'id' | 'enter'>> = {
     see: { chapter: 'ship', title: tx('看清一个黑洞') },
     near: { chapter: 'ship', title: tx('靠近黑洞') },
     cabin: { chapter: 'ship', title: tx('进舱'), seconds: 8 },
     drift: { chapter: 'ship', title: tx('熄火'), seconds: 13 },
     pass: { chapter: 'ship', title: tx('飞越'), seconds: 30 },
-    arch: { chapter: 'ring', title: tx('光环从哪来'), show: () => bend(0) },
+    arch: { chapter: 'ring', title: tx('光环从哪来'), show: demonstrate },
     faces: { chapter: 'ring', title: tx('看见盘的两面') },
     sky: { chapter: 'sky', title: tx('没有气体的黑洞'), show: reveal, seconds: 9 },
     photo: { chapter: 'photo', title: tx('第一张黑洞照片'), show: () => {
@@ -189,6 +208,9 @@ export function BlackHoleFlyby({ controls }: { controls: ExperienceControls }) {
   }
   const steps = stops.map(id => ({ ...moves[id], id, enter: () => enter(id) }))
   const story = tell({ tx, en, wish, dials, news, sky, reveal, bend, heading, retry: () => director.current?.fetchSky(), paint: () => ask({ tint: !wish.tint }) })
+  const notice = miss === 'sky' ? tx('这条视线没有碰到薄盘。试试看亮弧。')
+    : miss === 'shadow' ? tx('这里是影子。换到上方的亮弧试试。')
+    : miss === 'multiple' ? tx('这里有多重像。请点旁边较宽的亮弧。') : null
   const playWord = wish.playing ? tx('暂停') : tx('播放')
   const days = tidy(daysPerSecond(news?.rate ?? GAS_RATE))
   const pace = `${tx('画面里 1 秒约等于')} ${days} ${en && days === '1' ? 'day' : tx('天')}`
@@ -203,24 +225,31 @@ export function BlackHoleFlyby({ controls }: { controls: ExperienceControls }) {
 
   return (
     <WorldStage id="black-hole-flyby" label={tx('看清一个黑洞')} controls={controls} shade={wish.opening ? 'side' : 'ends'}>
-      <div ref={box} className="bh-stage" data-step={now} data-photo={(mode === 'photo' && dials.at < .3) || undefined} onKeyDown={keys}
+      <div ref={box} className="bh-stage" data-step={now} data-ray={!!ring?.source || undefined} data-photo={(mode === 'photo' && dials.at < .3) || undefined} onKeyDown={keys}
         onPointerMove={event => { if (!tried && now === 'free' && event.buttons) setTried(true) }}
         onWheel={() => { if (now === 'free') setTried(true) }}>
         {failed ? <img src={still} alt={tx('黑洞和它周围发光的盘')} /> : (
-          <canvas ref={canvas} tabIndex={0} role="img" aria-label={mode === 'sky' ? tx('一个黑洞挡在银河前面，星光绕着它弯成一圈。拖动可以移动黑洞。') : tx('黑洞和它周围发光的盘。拖动可以换个角度看。')} />
+          <canvas ref={canvas} tabIndex={0} role="img" aria-label={mode === 'ring'
+            ? tx('点亮弧追光。拖动或按 W、A、S、D 转动视角。')
+            : mode === 'sky' ? tx('一个黑洞挡在银河前面，星光绕着它弯成一圈。拖动可以移动黑洞。') : tx('黑洞和它周围发光的盘。拖动可以换个角度看。')} />
         )}
       </div>
-      {mode === 'ring' && spot === 'far' && !failed && news?.spots && !panel && <Labels spots={news.spots} size={size} bend={dials.bend} tint={wish.tint} tx={tx} />}
+      {ring?.spots && <Labels spots={ring.spots} size={size} bend={dials.bend} tint={wish.tint} tx={tx} />}
+      {ring && (ring.source
+        ? <LightPath tx={tx} size={size} source={ring.source} path={ring.path} bend={dials.bend}
+            flat={heading === null ? dials.bend < .5 : heading === 0} change={bend} close={() => ask({ source: undefined })} />
+        : <RayPins tx={tx} size={size} ring={ring} choose={at => director.current?.choose(at)} />)}
 
-      <WorldTitle key={now} opening={wish.opening} title={story.title} text={failed ? tx('暂时只能显示静态画面。') : story.text} more={failed ? null : story.facts}>
-        {failed ? <Action outline icon={ArrowCounterClockwise} onClick={retry}>{tx('重新加载')}</Action> : story.action}
+      <WorldTitle key={now} opening={wish.opening} title={story.title} text={failed ? tx('暂时只能显示静态画面。') : notice ?? story.text} more={failed ? null : story.facts}>
+        {failed ? <Action outline icon={ArrowCounterClockwise} onClick={retry}>{tx('重新加载')}</Action> : wish.opening
+          ? <Action outline icon={Planet} onClick={() => enter('arch')}>{tx('追一道弧光')}</Action> : story.action}
       </WorldTitle>
 
       {!failed && mode === 'photo' && (
         <Transport label={tx('从模糊到清楚')} value={dials.at} onChange={at => { setTried(true); ask({ playing: false }); dial({ at }) }} playing={wish.playing} onPlay={play} playLabel={playWord} start={tx('模糊')} end={tx('看清')} />
       )}
       {!failed && mode === 'ring' && (
-        <Transport label={tx('光弯多少')} value={dials.bend} onChange={bend => { setTried(true); dial({ bend }) }} start={tx('光走直线')} end={tx('光会弯')} />
+        <Transport label={tx('光弯多少')} value={dials.bend} onChange={bend => { setTried(true); setMiss(null); dial({ bend }) }} start={tx('光走直线')} end={tx('光会弯')} />
       )}
       {!failed && mode === 'ship' && !wish.opening && (
         leg === 'hover' ? (
@@ -313,7 +342,7 @@ function tell({ tx, en, wish, dials, news, sky, heading, bend, reveal, retry, pa
   const { mode, spot, leg } = wish
   if (wish.opening) return {
     title: tx('看清一个黑洞'),
-    text: tx('跟着这艘 90 米长的飞船，靠近一个直径约 384 亿公里的黑洞。'),
+    text: tx('跟着飞船靠近黑洞，找出头顶的弧光来自盘的哪一面。'),
   }
   if (mode === 'photo') {
     if (dials.at < .03 && !wish.playing) return { title: tx('第一张黑洞照片'), text: tx('把模拟画面模糊到 2019 年望远镜的分辨率，光环就只剩下这一圈橙色。') }
@@ -329,13 +358,13 @@ function tell({ tx, en, wish, dials, news, sky, heading, bend, reveal, retry, pa
     }
     if (spot === 'far') return {
       title: tx('一眼看见盘的两面'),
-      text: wish.tint ? tx('金色标出朝上的一面。蓝光从盘底绕过黑洞，让你看见了背向你的那一面。') : tx('上方的弧光来自盘面，下方的弧光来自盘底。试着把它们涂成两种颜色。'),
+      text: wish.tint ? tx('金色是盘面，蓝色是盘底。分别点上下两道弧，看看光走了哪条路。') : tx('上方的弧光来自盘面，下方的弧光来自盘底。试着把它们涂成两种颜色。'),
       action: <Action outline icon={PaintBrush} onClick={paint}>{wish.tint ? tx('恢复原色') : tx('标出两面')}</Action>,
     }
     const flat = heading === null ? dials.bend < .5 : heading === 0
     return {
       title: flat ? tx('原来是一张平盘') : tx('头顶的光从哪来？'),
-      text: flat ? tx('只把引力调小，光就渐渐走直，悬在头顶的弧线落回了盘的远端。') : tx('吸积盘背后的光绕过黑洞，从上方进入你的眼睛。'),
+      text: flat ? tx('只把引力调小，光就渐渐走直，悬在头顶的弧线落回了盘的远端。') : tx('点亮弧上的任意一处，再把光拉直。它落在盘的哪一边？'),
       action: <Action outline icon={flat ? ArrowUp : ArrowDown} onClick={() => bend(flat ? 1 : 0)}>{flat ? tx('让光弯回来') : tx('让光走直线')}</Action>,
     }
   }

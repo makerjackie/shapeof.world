@@ -12,7 +12,7 @@ export default {
     posterSource: 'NASA、USGS 与哈勃影像',
     posterPosition: '50% 50%',
     question: '太阳系究竟有多大？',
-    hook: '按真实大小排一张合影，飞近木星看卫星的影子。把行星推回远方，给光速旅程计时，再跟两艘旅行者号飞到星际空间。',
+    hook: '按真实大小排一张合影，飞近木星看卫星的影子。切换地月比例，猜光飞到月球要多久，再跟两艘旅行者号飞到星际空间。',
     payoff: '金星能靠地球最近。把每天的距离加起来求平均，水星往往胜出。换一颗行星作为观察点，再比较最小距离、平均距离和最近次数，看看三个答案能不能相同。',
     topicLabel: '太阳系',
     translations: {
@@ -22,7 +22,7 @@ export default {
         posterHook: 'Over eight years, which planet stays closest to Earth?',
         posterSource: 'NASA, USGS and Hubble imagery',
         question: 'How big is the Solar System?',
-        hook: 'Compare real sizes, then follow a moon’s shadow across Jupiter. Restore the distances and time a trip at light speed. Follow both Voyagers into interstellar space.',
+        hook: 'Compare real sizes, then follow a moon’s shadow across Jupiter. Switch scales and time light to the Moon. Follow both Voyagers into interstellar space.',
         payoff: 'Venus makes the closest pass. Mercury usually has the smallest average distance. Try another vantage point and compare the closest approach, mean distance and share of time spent nearest.',
         topicLabel: 'solar system',
       },
@@ -69,6 +69,8 @@ export default {
       },
       { label: 'JPL 的卫星平均轨道根数', labelEn: 'JPL mean satellite elements', url: 'https://ssd.jpl.nasa.gov/sats/elem/' },
       { label: 'NASA 对木卫三与轨道共振的介绍', labelEn: 'NASA on Ganymede and orbital resonance', url: 'https://science.nasa.gov/jupiter/jupiter-moons/ganymede/facts/' },
+      { label: 'NASA：平均地月距离', labelEn: 'NASA: Mean lunar distance', url: 'https://science.nasa.gov/moon/facts/' },
+      { label: 'NIST：米的定义和真空光速', labelEn: 'NIST: The metre and the speed of light', url: 'https://www.nist.gov/si-redefinition/meter' },
       { label: 'NASA 的月球近地点与远地点距离', labelEn: 'NASA on lunar perigee and apogee', url: 'https://science.nasa.gov/moon/supermoons/' },
       { label: '卡西尼号拍摄的土卫二喷流', labelEn: 'Cassini observes the plumes of Enceladus', url: 'https://science.nasa.gov/resource/spray-above-enceladus-iii/' },
       { label: '卡西尼号逆光拍摄的土卫六雾层', labelEn: 'Cassini’s backlit view of Titan’s haze', url: 'https://science.nasa.gov/photojournal/ring-of-twilight/' },
@@ -88,8 +90,8 @@ export default {
       {
         label: '合影与卫星轨道',
         labelEn: 'From a group portrait to moving moons',
-        body: '合影只比较大小，位置经过编排。卫星实验按平均半径与恒星周期画圆轨道，起始相位为演示选取，放大的卫星会标出倍数。木卫一投影演示约加速 400 倍。地月光点用屏幕上的 1.28 秒走完平均月距。',
-        bodyEn: 'The portrait compares sizes at posed locations. The moon experiments use circular orbits, mean distances, sidereal periods and staged starting phases. Enlargements are labelled. Io’s shadow runs about 400 times faster. The light pulse covers the mean lunar distance in 1.28 seconds of screen time.',
+        body: '合影只比较大小，位置经过编排。卫星实验按平均半径与恒星周期画圆轨道，起始相位为演示选取，放大的卫星会标出倍数。木卫一投影演示约加速 400 倍。地月测量固定中心距 384,400 公里。金环标记预估时间内光能走到的位置。星球放大 10 倍只为看清轮廓，单程光时按中心距除以真空光速估算。',
+        bodyEn: 'The portrait compares sizes at posed locations. The moon experiments use circular orbits, mean distances, sidereal periods and staged starting phases. Enlargements are labelled. Io’s shadow runs about 400 times faster. The light experiment fixes the centres 384,400 km apart. Gold marks how far light travels in the guessed time. Enlarging both bodies tenfold leaves one-way time unchanged, calculated as centre distance divided by light speed in vacuum.',
       },
       {
         label: '地月之间能装下七颗行星吗',

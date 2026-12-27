@@ -130,7 +130,7 @@ describe('the star', () => {
 describe('journey and shared experiments', () => {
   it('returns to the same step when a preset is selected by hand', () => {
     expect(new Set(CUES).size).toBe(CUES.length)
-    expect([...new Set(CUES.map(chapterFor))]).toEqual(['tide', 'light', 'mass'])
+    expect([...new Set(CUES.map(chapterFor))]).toEqual(['tide', 'light', 'pass', 'mass'])
     for (const [cue, radius] of Object.entries(DISTANCES)) expect(orbitCue(radius)).toBe(cue)
     for (const [cue, mass] of Object.entries(WEIGHTS)) expect(massCue(mass)).toBe(cue)
     for (const [cue, day] of Object.entries(DAYS)) expect(follow('glow', day)).toBe(cue)

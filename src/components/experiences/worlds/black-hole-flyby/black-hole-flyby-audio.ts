@@ -11,6 +11,8 @@ export type Heard = {
   rush: number; engine: number; inside: number
   /** Where the engine sits in the picture, and whether the lens brings the sky into a ring. */
   pan?: number; lens?: number
+  /** Optional teaching cue: separation from the straight sightline in degrees. */
+  offset?: number
 }
 export type FlybyAudio = { readonly running: boolean; toggle: () => boolean; hear: (now: Heard) => void; dispose: () => void }
 
@@ -156,7 +158,9 @@ export function buildSound(context: BaseAudioContext, target: AudioNode) {
     const lens = clamp(now.lens ?? 1)
     to(hull.gain, (.075 + .071 * close) * (.57 + .43 * lens))
     to(ribs.frequency, 245 + 48 * lens + 14 * close)
-    to(hissBody.frequency, 286 + 160 * lens + 115 * close)
+    // Let the same filtered air brighten as the two sky marks separate.
+    const shift = clamp((now.offset ?? 0) / 18)
+    to(hissBody.frequency, 286 + 160 * lens + 115 * close + 630 * shift, .16)
     to(travel.pan, .68 * Math.max(-1, Math.min(1, now.pan ?? 0)), .16)
     to(turbine.frequency, 231 + 15 * now.engine + 27 * close)
     const past = clamp((now.speed - .12) / .4) * clamp(1.25 - now.away / 34)

@@ -6,9 +6,18 @@ import { edgeOfShadow } from './lens'
 import { drift, fall, hoverClock, inSpace, letGo, onTrack, pass, trackPass, weightAt, type Fall } from './orbit'
 import { enginePan, exposureAt, firstShot, fly, photoLook, photoPose, ringPose, stand, throughWindow, type Shot } from './shots'
 import { SkyWalk } from './sky-walk'
-import { findSpots, type Spots } from './trace'
+import { findSpots, type Source, type Spot, type Spots } from './trace'
+import { locate, pick, sampleSource, type ImagePath, type Pick } from './ray'
 import { apply, cross, dot, flip, sum, unit, type V3 } from './turns'
 import { film } from '~/components/experiences/world-kit/film'
+
+export type Ring = {
+  spot: Wish['spot']
+  source?: Source
+  sample: Source
+  path: ImagePath | null
+  spots?: Spots
+}
 
 export type News = Dials & {
   position: Position
@@ -20,7 +29,7 @@ export type News = Dials & {
   rate: number
   /** For the sound: how far the eye is from the centre, how fast the camera is swinging over to another view, how far the engine is open, and how much the walls of the ship are round the ear. */
   away: number; rush: number; engine: number; inside: number; pan: number; lens: number
-  spots: Spots | null
+  ring: Ring | null
 }
 
 /** The gas goes round at about one day per second for a black hole like the one in M87. */
@@ -41,6 +50,7 @@ export class Director {
   readonly walk = new SkyWalk()
   wish: Wish
   onNews: (news: News) => void = () => {}
+  onPick: (selection: Pick) => void = () => {}
   onSky: (state: 'waiting' | 'shown' | 'failed') => void = () => {}
   onMissing: (asset: 'ship' | 'cabin') => void = () => {}
   /** No motion of its own: the picture changes only when the visitor changes something. */
@@ -58,7 +68,7 @@ export class Director {
   private motion = 0
   private round = 0
   private last: Shot
-  private spotsAt = 0
+  private ringKey = ''
   private newsAt = 0
   private news: News
   private width = 1; private height = 1
@@ -78,7 +88,7 @@ export class Director {
     if (position.age > 0) this.flight = fall(this.flight, position.age)
     this.gas = new GasRenderer(canvas, small)
     this.dials = { ...dials }
-    this.news = { ...dials, position, ended: false, r: 34, speed: 0, weight: 0, clock: 1, rate: GAS_RATE, away: 34, rush: 0, engine: 0, inside: 0, pan: 0, lens: 1, spots: null }
+    this.news = { ...dials, position, ended: false, r: 34, speed: 0, weight: 0, clock: 1, rate: GAS_RATE, away: 34, rush: 0, engine: 0, inside: 0, pan: 0, lens: 1, ring: null }
     this.walk.calm = calm
     this.walk.restart()
     if (position.sky) this.walk.restore(position.sky)
@@ -129,6 +139,8 @@ export class Director {
   /** Enter a guide stop from the actual picture, even in mid-flight. */
   cue(next: Wish, dials: Dials) {
     this.walk.drop()
+    this.held.clear()
+    this.news.ring = null
     this.flight = letGo(drift.r, drift.speed, drift.off)
     this.dial(dials)
     this.tell(next, true)
@@ -382,7 +394,7 @@ export class Director {
   private run(delta: number) {
     const { dials, wish, news } = this
     if (wish.mode === 'photo' && wish.playing && !this.from) { dials.at = Math.min(1, dials.at + delta / 9); if (dials.at >= 1) news.ended = true }
-    if (this.bendGoal !== null) {
+    if (!this.from && this.bendGoal !== null) {
       const step = delta / 3.6, gap = this.bendGoal - dials.bend
       if (Math.abs(gap) <= step) { dials.bend = this.bendGoal; this.bendGoal = null } else dials.bend += Math.sign(gap) * step
     }
@@ -392,13 +404,36 @@ export class Director {
     this.newsAt += ms
     if (this.newsAt < 60) return
     this.newsAt = 1
-    const n = this.news, quiet = !this.from && this.wish.mode === 'ring' && this.wish.spot === 'far'
-    if (quiet) { if (++this.spotsAt % 3 === 0 || !n.spots) n.spots = findSpots(view, this.aspect) } else n.spots = null
+    const n = this.news
+    n.ring = !this.from && this.wish.mode === 'ring' ? this.inspect(view) : null
     const { az, el, zoom, yaw, pitch } = this.off, { hole, eye, r } = this.walk
     const sky = this.wish.mode === 'sky' ? { hole, eye, r } : undefined
     const position = { az, el, zoom, yaw, pitch, age: this.flight.time, round: this.round, sky }
     this.onNews({ ...n, ...this.dials, position })
     n.ended = false
+  }
+
+  /** Geometry stays put while the gas swirls. Recompute only when the lens,
+   * source or camera changes, including changes of aspect on a phone. */
+  private inspect(view: GasView): Ring {
+    const { spot, source } = this.wish
+    const key = [this.aspect, ...view.p, ...view.f, ...view.shift, view.tanY, view.mass].join(',')
+    const last = this.news.ring
+    if (last && last.spot === spot && last.source === source && key === this.ringKey) return last
+    this.ringKey = key
+    const sample = sampleSource(Math.atan2(view.p[1], view.p[0]))
+    const spots = spot === 'far' && !source ? findSpots(view, this.aspect) : undefined
+    const path = spots ? null : locate(view, this.aspect, source ?? sample)
+    return { spot, source, sample, path, spots }
+  }
+
+  /** A tap uses the displayed frame, even while the slider is moving. */
+  choose(at: Spot) {
+    if (this.wish.mode !== 'ring' || this.from || !this.lit) return
+    this.off.vaz = this.off.vel = 0
+    this.bendGoal = null
+    this.onPick(pick(this.last.view, this.aspect, at))
+    this.wake()
   }
 
   private inertia(delta: number) {
@@ -442,15 +477,18 @@ export class Director {
       return [(x - box.left) / box.width * 2 - 1 - shift[0], 1 - (y - box.top) / box.height * 2 - shift[1]]
     }
     const apart = () => { const [a, b] = [...this.held.values()]; return Math.hypot(a[0] - b[0], a[1] - b[1]) }
-    let moved = 0
+    let moved = 0, tap: [number, number] | null = null
     canvas.addEventListener('pointerdown', event => {
       canvas.setPointerCapture(event.pointerId); this.held.set(event.pointerId, spot(event)); this.off.vaz = this.off.vel = 0; this.spread = this.held.size === 2 ? apart() : 0; moved = event.timeStamp
+      tap = this.wish.mode === 'ring' && !this.from && this.held.size === 1 && event.button === 0 ? spot(event) : null
       if (this.wish.mode === 'sky') { if (this.held.size === 1) this.walk.grab(...part(spot(event)), this.gas.backdrop.ring); else this.walk.drop() }
     }, { signal })
     canvas.addEventListener('pointermove', event => {
       const was = this.held.get(event.pointerId)
       if (!was) return
       const now = spot(event)
+      if (tap && Math.hypot(tap[0] - now[0], tap[1] - now[1]) <= 6) return
+      tap = null
       this.held.set(event.pointerId, now)
       if (this.held.size > 1) {
         const d = apart()
@@ -466,17 +504,30 @@ export class Director {
     }, { signal })
     const drop = (event: PointerEvent) => {
       if (!this.held.delete(event.pointerId)) return
+      if (event.type === 'pointerup' && tap && Math.hypot(tap[0] - event.clientX, tap[1] - event.clientY) <= 6) {
+        const box = canvas.getBoundingClientRect()
+        this.choose({ x: (event.clientX - box.left) / box.width * 2 - 1, y: 1 - (event.clientY - box.top) / box.height * 2 })
+      }
+      tap = null
       this.spread = this.held.size === 2 ? apart() : 0
       if (!this.held.size) this.walk.drop()
       // A pinch can turn into a one-finger drag without a fresh pointerdown.
       else if (this.held.size === 1 && this.wish.mode === 'sky') {
         this.walk.grab(...part([...this.held.values()][0]), this.gas.backdrop.ring)
       }
-      if (event.timeStamp - moved > 80) this.off.vaz = this.off.vel = 0
+      if (event.type !== 'pointerup' || event.timeStamp - moved > 80) this.off.vaz = this.off.vel = 0
       this.wake()
     }
     canvas.addEventListener('pointerup', drop, { signal }); canvas.addEventListener('pointercancel', drop, { signal }); canvas.addEventListener('lostpointercapture', drop, { signal })
-    canvas.addEventListener('wheel', event => { event.preventDefault(); this.zoom(Math.exp(-event.deltaY * .0012)) }, { passive: false, signal })
+    const cancel = () => {
+      tap = null
+      this.held.clear()
+      this.walk.drop()
+      this.off.vaz = this.off.vel = 0
+    }
+    window.addEventListener('blur', cancel, { signal })
+    document.addEventListener('visibilitychange', cancel, { signal })
+    canvas.addEventListener('wheel', event => { tap = null; event.preventDefault(); this.zoom(Math.exp(-event.deltaY * .0012)) }, { passive: false, signal })
   }
 
   /** Draws the current frame again so that it can be read back for a share card. */
@@ -486,5 +537,5 @@ export class Director {
     return this.gas.canvas.toDataURL('image/jpeg', .9)
   }
 
-  dispose() { this.stop.abort(); this.onNews = () => {}; this.onSky = () => {}; this.onMissing = () => {}; this.gas.dispose() }
+  dispose() { this.stop.abort(); this.onPick = () => {}; this.onNews = () => {}; this.onSky = () => {}; this.onMissing = () => {}; this.gas.dispose() }
 }

@@ -111,8 +111,8 @@
   .wk:has(.bh-stage) .wk-tools .wk-round { width: 42px; height: 42px; }
   .wk .bh-camera { padding: 0 11px; font-size: 12px; }
   .wk .bh-camera svg { display: none; }
-  .wk:has(.bh-stage):has(.wk-card) .wk-tools { display: none; }
-  .wk:has(.bh-stage):has(.wk-card) .wk-transport { right: var(--bh-side); }
+  .wk:has(.bh-stage):has(> .wk-card) .wk-tools { display: none; }
+  .wk:has(.bh-stage):has(> .wk-card) .wk-transport { right: var(--bh-side); }
   .wk:has(.bh-stage):has(.wk-transport) .wk-card { bottom: calc(var(--wk-rail) + 124px); }
   .wk .bh-credit { left: 4cqw; right: 4cqw; bottom: calc(6px + env(safe-area-inset-bottom, 0px)); font-size: 10px; line-height: 1.35; text-align: center; text-wrap: balance; }
 }
@@ -133,7 +133,7 @@
   .bh-facts dt { white-space: nowrap; }
   .wk:has(.bh-stage) .wk-hint { display: none; }
   .wk:has(.bh-stage) .wk-tools, .wk:has(.bh-stage):has(.wk-transport) .wk-tools { display: flex; bottom: calc(var(--wk-rail) + 55px); right: max(10px, env(safe-area-inset-right, 0px) + 8px); }
-  .wk:has(.bh-stage):has(.wk-card) .wk-tools { display: none; }
+  .wk:has(.bh-stage):has(> .wk-card) .wk-tools { display: none; }
   .wk:has(.bh-stage) .wk-tools .wk-round, .wk .bh-camera { width: 36px; height: 36px; }
   .wk:has(.bh-stage) .wk-steps { width: min(78cqw, 565px); }
   .wk:has(.bh-stage) .wk-transport { left: 50%; width: min(48cqw, 470px); right: auto; bottom: calc(var(--wk-rail) + 52px); transform: translateX(-50%); }
@@ -144,3 +144,45 @@
   .wk .bh-credit { left: 14px; right: 14px; bottom: calc(3px + env(safe-area-inset-bottom, 0px)); font-size: 10px; line-height: 1.3; text-align: center; }
 }
 @media (prefers-reduced-motion: reduce) { .bh-labels { animation: none; } }
+
+/* The selected ray occupies the title's corner. Keep the disc clear and the
+   original title available to the picture-only automatic guide. */
+.wk .bh-stage[data-ray] ~ .wk-title { display: none; }
+.bh-ray, .bh-pins { position: absolute; inset: 0; pointer-events: none; }
+.bh-pins .wk-pin { pointer-events: auto; }
+.bh-pins .wk-pin span { white-space: nowrap; }
+.bh-ray { --ray: #ffd77d; }
+.bh-ray[data-face='lower'] { --ray: #8ec9ff; }
+.bh-marker { position: absolute; inset: 0; color: var(--ray); filter: drop-shadow(0 1px 2px #000); }
+.wk:has(.bh-stage[data-ray]) .bh-ray .wk-card {
+  pointer-events: auto; left: var(--wk-start, var(--wk-edge)); right: auto; top: calc(var(--wk-top) + 22px); bottom: auto;
+  transform: none; width: min(36cqw, 324px); max-height: calc(100cqh - var(--wk-top) - 212px);
+  padding: 15px 17px; background: linear-gradient(130deg, #151a22ed, #090c13dc);
+}
+.bh-ray .wk-card-head { color: var(--ray); }
+.bh-ray .wk-card-body { gap: 7px; }
+.bh-ray .wk-card-body p { margin: 0; }
+.bh-ray .bh-diagram { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.bh-ray .bh-diagram p { line-height: 1.4; color: var(--wk-soft); font-size: 12px; }
+.bh-ray .bh-diagram b { display: block; font-size: 22px; color: var(--ray); font-weight: 550; font-variant-numeric: tabular-nums; }
+.bh-section { min-width: 0; width: 66%; color: var(--ray); }
+.bh-ray .wk-card .wk-action { font-size: 13px; padding: 0 14px; }
+@container (max-width: 960px) or (max-height: 670px) or (max-aspect-ratio: 9/10) {
+  .wk:has(.bh-stage[data-ray]) .bh-ray .wk-card {
+    top: calc(var(--wk-top) + 6px); width: min(91cqw, 292px); padding: 9px 13px;
+  }
+  .bh-ray .wk-card .wk-card-head { min-height: 26px; font-size: 12px; }
+  .bh-ray .wk-card h3 { font-size: 16px; margin: 0; }
+  .bh-ray .wk-card .wk-card-body { font-size: 13px; gap: 4px; }
+  .bh-ray .wk-card .wk-action { min-height: 36px; }
+}
+@container (max-height: 510px) and (orientation: landscape) {
+  .wk:has(.bh-stage[data-ray]) .bh-ray .wk-card {
+    top: calc(var(--wk-top) - 9px); width: min(42cqw, 274px);
+    max-height: calc(100cqh - var(--wk-top) - 110px); padding: 6px 10px;
+    left: max(var(--wk-start), env(safe-area-inset-left, 0px) + 8px);
+  }
+  .bh-ray .bh-section { height: 46px; }
+  .bh-ray .bh-diagram b { font-size: 17px; }
+  .bh-ray .wk-card .wk-card-head { min-height: 21px; }
+}

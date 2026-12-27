@@ -33,6 +33,7 @@ export type Live = {
   /** The visitor has taken the controls. */
   flying: boolean
   demo: boolean
+  aided: boolean
 }
 type Scene = 'open' | ChapterId | 'fly' | 'apart'
 
@@ -78,7 +79,7 @@ export class Theatre {
   get ready() { const s = this.now(); return this.act(s).ready }
   get site() { return this.act('fly') as SiteAct }
   /** What the visitor's hands do in the cabin: stick to the right, stick forward, engine. Follows the way the eye looks. */
-  steer(right: number, ahead: number, burn: boolean) { const a = this.live.hand.yaw * RAD - viewTurn(this.narrow), p = this.site.pilot, x = -ahead, z = -right; p.x = x * Math.cos(a) + z * Math.sin(a); p.z = z * Math.cos(a) - x * Math.sin(a); p.burn = burn }
+  steer(right: number, ahead: number, burn: boolean) { const a = this.live.hand.yaw * RAD - viewTurn(this.narrow), p = this.site.input, x = -ahead, z = -right; p.x = x * Math.cos(a) + z * Math.sin(a); p.z = z * Math.cos(a) - x * Math.sin(a); p.burn = burn }
 
   private now(): Scene { const l = this.live; return l.mode === 'ride' ? (l.open ? 'open' : chapterAt(l.ride).chapter.id) : l.mode }
   /** Scenes are built the first time they are needed. */
@@ -175,7 +176,7 @@ export class Theatre {
     }
     if (this.waiting >= 0.55) this.onBuffer('ready')
     this.waiting = 0; stage.fade = Math.min(1, stage.fade + delta / 0.6)
-    const site = s === 'fly' || s === 'land' || s === 'lift' ? this.site : null; if (site) { if (s === 'fly' && !l.flight) l.flight = handover(); const f = s === 'fly' ? l.flight : null; if (site.flight !== f) site.restart(f); if (f && l.flying) site.step(delta, l.demo) }
+    const site = s === 'fly' || s === 'land' || s === 'lift' ? this.site : null; if (site) { if (s === 'fly' && !l.flight) l.flight = handover(); const f = s === 'fly' ? l.flight : null; if (site.flight !== f) site.restart(f, l.aided); if (f && l.flying) site.step(delta, l.demo, l.aided) }
     if (act instanceof PartsAct) act.stop = stopAt(l.strip)
     const at = s === 'open' || l.mode !== 'ride' ? 0 : chapterAt(l.ride).seconds, get = s === 'open' ? -12 : l.mode === 'ride' ? clockAt(l.ride) : LANDED
     // Seen from the Moon the lights of the cities are far too faint.
@@ -197,6 +198,7 @@ export class Theatre {
   }
 
   onViewChange = () => {}
+  releaseView = () => {}
   private hands() {
     const { canvas } = this, down = new Map<number, { x: number; y: number }>(); let gap = 0
     const scale = (k: number) => { const h = this.live.hand; h.zoom = clamp(h.zoom * k, 0.6, 2.4) }
@@ -207,9 +209,16 @@ export class Theatre {
       if (down.size === 2) { const [a, b] = [...down.values()], d = Math.hypot(a.x - b.x, a.y - b.y); if (gap) scale(d / gap); gap = d; return }
       const h = this.live.hand; h.yaw = ((((h.yaw - (e.clientX - before.x) * 0.3) + 540) % 360) + 360) % 360 - 180; h.pitch = clamp(h.pitch + (e.clientY - before.y) * 0.25, -80, 80)
     }
-    const lift = (e: PointerEvent) => { down.delete(e.pointerId); gap = 0; if (!down.size) this.onViewChange() }, wheel = (e: WheelEvent) => { e.preventDefault(); scale(Math.exp(-e.deltaY * 0.0012)); this.onViewChange() }
+    const lift = (e: PointerEvent) => { if (!down.delete(e.pointerId)) return; gap = 0; if (!down.size) this.onViewChange() }, wheel = (e: WheelEvent) => { e.preventDefault(); scale(Math.exp(-e.deltaY * 0.0012)); this.onViewChange() }
+    this.releaseView = () => {
+      for (const id of down.keys()) if (canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id)
+      down.clear()
+      gap = 0
+    }
+    canvas.addEventListener('lostpointercapture', lift)
+    window.addEventListener('blur', this.releaseView)
     canvas.addEventListener('pointerdown', press); canvas.addEventListener('pointermove', move); canvas.addEventListener('pointerup', lift); canvas.addEventListener('pointercancel', lift); canvas.addEventListener('wheel', wheel, { passive: false })
-    return () => { canvas.removeEventListener('pointerdown', press); canvas.removeEventListener('pointermove', move); canvas.removeEventListener('pointerup', lift); canvas.removeEventListener('pointercancel', lift); canvas.removeEventListener('wheel', wheel) }
+    return () => { window.removeEventListener('blur', this.releaseView); canvas.removeEventListener('lostpointercapture', lift); canvas.removeEventListener('pointerdown', press); canvas.removeEventListener('pointermove', move); canvas.removeEventListener('pointerup', lift); canvas.removeEventListener('pointercancel', lift); canvas.removeEventListener('wheel', wheel) }
   }
   /** Which picture is being shown, for checks. */
   get report() { return { scene: this.scene, quality: this.crisp ? 1 : this.quality, ready: this.ready, size: `${this.canvas.width}x${this.canvas.height}` } }

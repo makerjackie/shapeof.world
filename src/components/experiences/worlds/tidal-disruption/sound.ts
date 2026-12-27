@@ -69,7 +69,7 @@ export class TideSound {
     else if (this.heard) this.wake()
   }
 
-  update(n: News, suns: number, paused: boolean) {
+  update(n: Parameters<typeof tideLevels>[0], suns: number, paused: boolean) {
     const c = this.context
     if (!c || !this.field || !this.volume || c.state !== 'running' || this.quiet) return
     const t = c.currentTime

@@ -199,3 +199,24 @@
   .mv-facts dd { font-size: 14px; }
   .mv-stick, .wk .mv-burn { width: 76px; height: 76px; }
 }
+
+/* The comparison shares the original title column. Neither trace intercepts a gesture. */
+.mv-compare { width: 100%; font-size: 14px; line-height: 1.65; font-variant-numeric: tabular-nums; }
+.mv-compare b, .mv-compare em { font-style: normal; font-weight: 560; }
+.mv-compare b { color: #8defff; }
+.mv-compare em { margin-left: 18px; color: #ffc272; }
+.mv-compare span { display: block; }
+.mv-retry { display: flex; flex-wrap: wrap; gap: 8px; }
+.wk:has(.mv-stage) .mv-retry .wk-action { padding-inline: 14px; font-size: 14px; }
+@container (max-width: 720px) or (max-height: 600px) {
+  .mv-compare { font-size: 12px; line-height: 1.45; }
+  .wk:has(.mv-stage) .mv-retry .wk-action { padding-inline: 10px; font-size: 12px; }
+  .wk:has(.mv-stage) .mv-retry .wk-action svg { display: none; }
+  .mv-retry { gap: 5px; }
+}
+@container (max-height: 510px) and (orientation: landscape) {
+  .wk:has(.mv-stage) .mv-result { max-width: 46cqw; }
+  .wk:has(.mv-stage) .mv-result .wk-kicker { display: none; }
+  .wk:has(.mv-stage) .mv-result ~ .mv-said { left: 56%; max-width: 30cqw; }
+  .wk:has(.mv-stage[data-mode='fly']) .wk-title:not(.mv-result) { max-width: 45cqw; }
+}

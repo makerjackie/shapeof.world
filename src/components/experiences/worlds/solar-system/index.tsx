@@ -16,6 +16,7 @@ import { METRICS, ranking, UNIT_KM, watch, type Metric } from './model'
 import { Compare, DestinationList, kilometres, Real, Visit } from './panels'
 import { ORBIT_SECONDS } from './satellites'
 import { Scene } from './Scene'
+import { advancePulse, freshSignal, guessSeconds } from './signal'
 import { useSolarAudio, useSoundTool } from './sound'
 import { retryPictures, usePictureState } from './textures'
 import { CENTRES_LIST, freshPose, GUESSES, publish, readTour, SCALES, SEGMENTS, startIndex, stepId, visit, visitChapter, visits, voyageId, type Chapter, type Page } from './tour'
@@ -47,6 +48,7 @@ export function SolarSystem({ controls }: { controls: ExperienceControls }) {
   useRegisterExperienceCapabilities('solar-system-sound', { hasWorldAudio: true })
   const { mode } = page, now = stepId(page, segment), l = live.current, f = flight.current
   const shown = page.mode === 'voyager' ? now === tried : seen
+  const signal = page.mode === 'real' && page.step === 'signal'
   const fly = page.mode === 'real' && page.step === 'fly'
   const watchFor = page.mode === 'time' ? page.centre : null
   const counted = useMemo(() => watchFor ? watch(watchFor, l.today) : null, [watchFor, l.today])
@@ -82,6 +84,7 @@ export function SolarSystem({ controls }: { controls: ExperienceControls }) {
     running.current = false; review.current = rowTime.current = 0; changed.current = true
     f.demo = null; f.throttle = f.speed = 0
     l.at = l.orbit = l.spread = l.elapsed = 0; l.row = .5; l.pose = freshPose(); l.restore = null
+    l.signal = freshSignal()
     setList(false); setSeen(false); setTried(''); setRequest(null); setMetric('mean'); setGuess(null)
     if (next.mode === 'voyager') setSegment(startIndex(next))
     if (next.mode === 'real' && next.step === 'fly') startAtEarth(f, l.eye, tall())
@@ -95,7 +98,10 @@ export function SolarSystem({ controls }: { controls: ExperienceControls }) {
     if (page.mode === 'voyager') return
     if (!still && !list) l.elapsed += dt
     if (running.current && !list) {
-      if (page.mode === 'time') {
+      if (signal) {
+        l.signal.progress = advancePulse(l.signal.progress, dt)
+        if (l.signal.progress >= 1) running.current = false
+      } else if (page.mode === 'time') {
         l.at = Math.min(1, l.at + dt / COUNT_SECONDS)
         if (l.at >= 1) running.current = false
       } else if (page.mode === 'real' && page.step === 'apart') {
@@ -117,14 +123,17 @@ export function SolarSystem({ controls }: { controls: ExperienceControls }) {
       if (metric !== nextMetric) setMetric(nextMetric)
     }
     const nearest = counted && seen ? counted.current(reviewAt ?? l.at).id : null
-    sound.current?.update({ scene: page, progress: l.orbit + l.at + l.spread, speed: fly ? f.speed : 0, nearest, moving: running.current })
+    sound.current?.update({ scene: page, progress: signal ? l.signal.progress : l.orbit + l.at + l.spread, speed: fly ? f.speed : 0, nearest, moving: running.current })
     if ((report.current += dt) >= .095) {
       report.current = 0
       if (changed.current || fly || page.mode === 'visit' && page.body === 'jupiter') { changed.current = false; refresh() }
     }
   }
   const toggle = () => {
-    if (page.mode === 'visit') {
+    if (signal) {
+      l.signal.large = !l.signal.large
+      refresh()
+    } else if (page.mode === 'visit') {
       if (page.body === 'jupiter') l.elapsed = 6
       setPage({ ...page, more: !page.more }); setSeen(true)
     } else if (fly) {
@@ -133,6 +142,13 @@ export function SolarSystem({ controls }: { controls: ExperienceControls }) {
     }
   }
   const play = () => {
+    if (signal) {
+      if (l.signal.progress >= 1) l.signal.progress = 0
+      running.current = !still && !running.current
+      if (still) l.signal.progress = 1
+      setSeen(true); refresh()
+      return
+    }
     if (fly) {
       if (f.arrived) { startAtEarth(f, l.eye, tall()); setReset(n => n + 1) }
       seek(f.throttle ? 0 : LIGHT_MARK)
@@ -145,7 +161,13 @@ export function SolarSystem({ controls }: { controls: ExperienceControls }) {
     setSeen(true); refresh()
   }
   function seek(value: number) {
-    suspendTour(); setSeen(true); running.current = false
+    suspendTour(); running.current = false
+    if (signal) {
+      l.signal.estimate = guessSeconds(value); l.signal.progress = 0
+      refresh()
+      return
+    }
+    setSeen(true)
     if (page.mode === 'time') { l.at = value; review.current = 0 }
     if (page.mode === 'visit') l.orbit = value
     if (page.mode === 'real') {
@@ -164,7 +186,10 @@ export function SolarSystem({ controls }: { controls: ExperienceControls }) {
   const playback = { playing: running.current, play: playByHand, seek }
   const show = () => {
     setSeen(true)
-    if (page.mode === 'visit' && !page.orbit) toggle()
+    if (signal) {
+      l.signal.large = false
+      play()
+    } else if (page.mode === 'visit' && !page.orbit) toggle()
     else if (fly) {
       if (!f.target) startAtEarth(f, l.eye, tall())
       if (still) arrive(f, l.eye, tall() ? 1.85 : 1.14)
@@ -184,6 +209,7 @@ export function SolarSystem({ controls }: { controls: ExperienceControls }) {
   }
   const pick = (id: BodyId) => {
     suspendTour(); setList(false)
+    if (signal && id === 'moon' && !list) { play(); return }
     if (fly && destination(id)) { aim(f, id); refresh(); return }
     if (page.mode === 'time' && !seen && page.centre === 'earth') {
       const guessed = GUESSES.find(candidate => candidate === id)
@@ -193,10 +219,14 @@ export function SolarSystem({ controls }: { controls: ExperienceControls }) {
     if (page.mode === 'time') return
     enter(visit(id))
   }
-  const pickable = (id: BodyId) => page.mode === 'time' ? !seen && page.centre === 'earth' && GUESSES.some(g => g === id)
+  const pickable = (id: BodyId) => signal ? id === 'moon' : page.mode === 'time' ? !seen && page.centre === 'earth' && GUESSES.some(g => g === id)
     : !(page.mode === 'visit' && page.body === id) && !(fly && f.target === id)
   const resetCamera = () => {
     suspendTour()
+    if (signal) {
+      running.current = false; l.signal = freshSignal()
+      setSeen(false)
+    }
     if (fly) startAtEarth(f, l.eye, tall())
     if (page.mode === 'visit' && page.more) setPage({ ...page, more: false })
     l.pose = freshPose(); setReset(n => n + 1)
@@ -215,7 +245,7 @@ export function SolarSystem({ controls }: { controls: ExperienceControls }) {
       enter: () => enter(v), show: v.orbit || STORIES[v.body].more ? show : undefined, seconds: v.orbit && seen ? ORBIT_SECONDS + 1 : 6,
     })),
     ...SCALES.map(step => ({
-      id: step, chapter: 'real' as const, title: tx({ apart: '还原距离', row: '地月之间', fly: '光速飞行' }[step]),
+      id: step, chapter: 'real' as const, title: tx({ apart: '还原距离', signal: '地月光程', row: '地月之间', fly: '光速飞行' }[step]),
       enter: () => enter({ mode: 'real', step }), show, seconds: !seen ? 5 : step === 'fly' ? 16 : 9,
     })),
     ...CENTRES_LIST.map(centre => ({
@@ -243,7 +273,7 @@ export function SolarSystem({ controls }: { controls: ExperienceControls }) {
     <WorldStage id="solar-system" label={tx('太阳系全家福')} controls={controls} shade="side">
       <div className="ss-scene" data-mode={mode} data-step={now}>
         {page.mode !== 'voyager' && <Scene view={page} live={live} flight={flight} names={names} reset={reset} still={still} blocked={list}
-          watch={seen ? counted : null} reviewAt={reviewAt} onTick={tick} onPick={pick} onDistance={note} pickable={pickable} onInteract={suspendTour} />}
+          watch={seen ? counted : null} reviewAt={reviewAt} onTick={tick} onPick={pick} onEstimate={signal ? seek : undefined} onDistance={note} pickable={pickable} onInteract={suspendTour} />}
       </div>
       {page.mode === 'voyager' && <Suspense fallback={<WorldTitle title={tx('正在准备航程')} />}>
         <VoyagerJourney key={page.mission} trip={page} still={still} automatic={automatic} sound={sound} onSegment={setSegment}
@@ -256,8 +286,8 @@ export function SolarSystem({ controls }: { controls: ExperienceControls }) {
       </div>}
 
       {page.mode === 'family' && <WorldTitle key={now} opening kicker={tx('大小按真实比例')} title={tx('太阳系全家福')}
-        text={tx('太阳和八颗行星按真实大小排在一起。点一颗飞近看看，或试试谁离地球最近。')}>
-        <Action outline icon={Binoculars} onClick={() => { suspendTour(); enter({ mode: 'time', centre: 'earth' }) }}>{tx('谁离地球最近')}</Action>
+        text={tx('点一颗行星飞近看看，或找出月球，猜一道光飞过去要多久。')}>
+        <Action outline icon={Binoculars} onClick={() => { suspendTour(); enter({ mode: 'real', step: 'signal' }) }}>{tx('找月球，猜光程')}</Action>
       </WorldTitle>}
       {page.mode === 'visit' && <>
         <Visit key={now} page={page} live={l} toggle={() => { suspendTour(); toggle() }} playback={playback} />
@@ -273,7 +303,7 @@ export function SolarSystem({ controls }: { controls: ExperienceControls }) {
         { id: 'voyager', label: tx('旅行者'), icon: Broadcast },
       ]} />
       {page.mode !== 'voyager' && <>
-        <Hint>{tx(fly ? '拖动转向 · 点名字锁定' : '拖动旋转 · 滚轮或双指缩放')}</Hint>
+        <Hint>{tx(signal ? '拖动金点 · 点月球发光' : fly ? '拖动转向 · 点名字锁定' : '拖动旋转 · 滚轮或双指缩放')}</Hint>
         <Tools>
           {mode !== 'time' && <Tool icon={ListMagnifyingGlass} label={tx(fly ? '选择目的地' : '选择星球')} onClick={() => { suspendTour(); setList(true) }} />}
           <Tool icon={ArrowCounterClockwise} label={tx(fly ? '回到地球' : '复位')} onClick={resetCamera} />

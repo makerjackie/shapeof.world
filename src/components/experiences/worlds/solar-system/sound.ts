@@ -6,7 +6,7 @@ import { useSiteBgm } from '~/lib/site-bgm'
 import { isWorldAudioMuted, isWorldPaused, subscribeWorldPlayback } from '~/lib/world-playback'
 import { BODIES, PLANET_IDS, type PlanetId } from './bodies'
 import { keyOf, type View } from './layout'
-import { EARTH_MOON_KM } from './model'
+import { SIGNAL_TIME } from './signal'
 import { ORBIT_SECONDS } from './satellites'
 import { VoyagerScore } from './voyager/score'
 
@@ -84,8 +84,12 @@ function bus(context: AudioContext) {
         pulse(base * 3.13, .095, 1.8)
         if (scene) score.stop()
       }
-      if (scene?.mode === 'visit' && scene.orbit && scene.body === 'earth') {
-        const n = Math.floor(progress * ORBIT_SECONDS * 299792.458 / EARTH_MOON_KM)
+      if (scene?.mode === 'real' && scene.step === 'signal') {
+        if (moving && progress > 0 && (flash === 0 || progress < flash)) pulse(299, .051, .23)
+        if (progress === 1 && flash < 1) pulse(536, .061, .42)
+        flash = progress
+      } else if (scene?.mode === 'visit' && scene.orbit && scene.body === 'earth') {
+        const n = Math.floor(progress * ORBIT_SECONDS / SIGNAL_TIME)
         if (moving && n > flash) pulse(536, .061, .42)
         flash = n
       } else flash = 0

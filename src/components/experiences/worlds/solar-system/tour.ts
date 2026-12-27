@@ -4,6 +4,7 @@ import { BODIES, BODY_IDS, moonsOf, STOPS, type BodyId, type PlanetId } from './
 import { DESTINATIONS, insideObstacle, makeFlight, startAtEarth, type Flight } from './flight'
 import { keyOf, type Live, type View } from './layout'
 import { CENTRES, daysSince2000, METRICS, type Centre, type Metric } from './model'
+import { freshSignal, guessSeconds } from './signal'
 import { hasMoons } from './satellites'
 import { segmentsFor } from './voyager/journey'
 import type { CameraMode, OrbitPose } from './voyager/framing'
@@ -14,7 +15,7 @@ export type Page = View | Trip
 export const CENTRES_LIST = Object.keys(CENTRES) as Centre[]
 export const GUESSES = ['venus', 'mars', 'mercury'] as const
 const MODES = ['family', 'visit', 'real', 'time', 'voyager'] as const
-export const SCALES = ['apart', 'row', 'fly'] as const
+export const SCALES = ['apart', 'signal', 'row', 'fly'] as const
 export const SEGMENTS = { 1: segmentsFor(1), 2: segmentsFor(2) }
 export const visit = (body: BodyId, orbit = false): Extract<View, { mode: 'visit' }> => ({ mode: 'visit', body, orbit: orbit && hasMoons(body), more: false })
 export const visits = STOPS.flatMap(id => [visit(id), ...(hasMoons(id) ? [visit(id, true)] : []), ...moonsOf(id).map(moon => visit(moon))])
@@ -30,6 +31,7 @@ export function readTour(raw: Record<string, string>, tall: boolean, still: bool
   const flight = makeFlight(today)
   const pose = { yaw: bounded(raw, 'yaw', 0, -100, 100), pitch: bounded(raw, 'pitch', 0, -3.15, 3.15), zoom: bounded(raw, 'zoom', 1, .14, 3.2) }
   const live: Live = {
+    signal: freshSignal(),
     spread: bounded(raw, 'spread'), row: bounded(raw, 'row', .5), at: bounded(raw, 'at', readBoolean(raw, 'told', false) ? 1 : 0),
     orbit: bounded(raw, 'orbitAt'), elapsed: bounded(raw, 't', 0, 0, 86400), today,
     eye: new Vector3(), pose, restore: { ...pose },
@@ -53,6 +55,13 @@ export function readTour(raw: Record<string, string>, tall: boolean, still: bool
   } else if (mode === 'real') {
     const step = readOption(raw, 'step', SCALES, 'apart')
     page = { mode, step }
+    if (step === 'signal') {
+      live.signal.estimate = guessSeconds(readNumber(raw, 'estimate', 1))
+      live.signal.progress = bounded(raw, 'pulse')
+      live.signal.large = readBoolean(raw, 'large', true)
+      // The measuring camera is fixed. A stray zoom must never lose the Moon.
+      live.pose = freshPose(); live.restore = null
+    }
     if (step === 'fly') {
       startAtEarth(flight, live.eye, tall)
       if (['x', 'y', 'z'].every(key => Number.isFinite(readNumber(raw, key, NaN)))) {
@@ -70,7 +79,7 @@ export function readTour(raw: Record<string, string>, tall: boolean, still: bool
   else page = { mode }
   const guess: PlanetId | null = readOption(raw, 'guess', [...GUESSES, ''] as const, '') || null
   const metric = readOption(raw, 'metric', METRICS, 'mean')
-  return { page, live, flight, metric, guess, shown: readBoolean(raw, 'seen', false) || live.at > 0 || live.spread > 0 || live.row !== .5 || live.orbit > 0 || (page.mode === 'visit' && page.more) }
+  return { page, live, flight, metric, guess, shown: readBoolean(raw, 'seen', false) || live.signal.progress > 0 || live.at > 0 || live.spread > 0 || live.row !== .5 || live.orbit > 0 || (page.mode === 'visit' && page.more) }
 }
 
 export function publish(view: Page, live: Live, f: Flight, seen: boolean, metric: Metric, guess: PlanetId | null): ShareState {
@@ -81,6 +90,10 @@ export function publish(view: Page, live: Live, f: Flight, seen: boolean, metric
   if (view.mode === 'family') return base
   if (view.mode === 'visit') return { ...base, body: view.body, more: view.more, orbit: view.orbit, orbitAt: live.orbit, t: live.elapsed }
   if (view.mode === 'time') return { ...base, day: live.today, centre: view.centre, at: live.at, told: live.at >= 1, metric, ...(guess ? { guess } : {}) }
+  if (view.step === 'signal') {
+    const { estimate, large, progress } = live.signal
+    return { mode, step: view.step, estimate, large, pulse: progress, seen }
+  }
   const scale = { ...base, day: live.today, step: view.step }
   if (view.step === 'apart') return { ...scale, spread: live.spread }
   if (view.step === 'row') return { ...scale, row: live.row }
