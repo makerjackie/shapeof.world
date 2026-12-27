@@ -55,7 +55,7 @@ For browser verification, run a local development or preview server, mirror the 
 CAR_BASE_URL=http://127.0.0.1:3221 node src/components/experiences/worlds/car-teardown/tools/verify-journey.mjs 1440x900-zh 390x844-en 844x390-zh 320x568-en-reduce
 ```
 
-To check repeated playback, use the development server with the same local assets. The following test follows the camera three times at different speeds. It checks that the gears keep their identities across shots, the hidden engine stays still and GPU resource counts return to the first completed tour's baseline. The test writes `replay.json` in the evidence folder. Production builds omit the inspection hooks.
+To check repeated playback, use the development server with the same local assets. The following test follows the camera three times at different speeds. It checks that the gears keep their identities across shots, the hidden engine stays still and GPU resource counts return to the first completed tour's baseline. It also starts the bank at 500° and 800 rpm, crosses an ignition angle while the gearbox is in view and checks the first frame back for a glowing charge without a second spark. The test writes `replay.json` in the evidence folder. Production builds omit the inspection hooks.
 
 ```sh
 CAR_BASE_URL=http://127.0.0.1:3221 node src/components/experiences/worlds/car-teardown/tools/verify-replay.mjs

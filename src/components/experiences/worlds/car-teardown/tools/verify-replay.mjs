@@ -51,7 +51,64 @@ function inspect() {
 	})
 }
 
+// At 800 rpm the four plugs fire at 170, 350, 530 and 710 degrees.
+// Wait until the gearbox hides the bank, allow one spark to pass, then
+// press Next. At the first exposure there is heat, but no electrical arc.
+async function checkWake() {
+	await page.goto(base + '/car-teardown?step=bank&paused=1&crank=500&rpm=800', { waitUntil: 'domcontentloaded' })
+	await page.waitForFunction(() => window.__carScene?.getObjectByName('combustion-1')?.userData.phase === 500, null, {
+		timeout: 45000,
+	})
+	await page.evaluate(() => {
+		const scene = window.__carScene
+		const original = scene.onBeforeRender
+		const next = () => document.querySelector('.ct-world .wk-next').click()
+		let hidden, target, requested = false
+		scene.onBeforeRender = function (...args) {
+			original.apply(this, args)
+			if (args[0].getRenderTarget() || args[2] !== window.__carCamera) return
+			const view = this.userData.carInspection
+			const bank = this.getObjectByName('system-powertrain')
+			if (!view || !bank) return
+			const angle = view.input * 180 / Math.PI
+			if (!bank.visible && view.place === 'gear') {
+				if (hidden == null) {
+					hidden = angle
+					// Aim about 30° after the ignition angle. Do not depend on a
+					// particular frame rate or on how long the dolly actually took.
+					let ahead = 180 - ((angle + 10) % 180)
+					if (ahead < 7) ahead += 180
+					target = hidden + ahead + 26
+					queueMicrotask(next)
+				} else if (!requested && angle >= target && document.querySelector('.ct-world').dataset.shown === 'true') {
+					requested = true
+					queueMicrotask(next)
+				}
+			} else if (requested && bank.visible && view.place === 'shaft') {
+				const chambers = [1, 3, 4, 2].map((cylinder) => {
+					const { phase, heat, flash } = this.getObjectByName('combustion-' + cylinder).userData
+					return { cylinder, phase, heat, flash }
+				})
+				window.wakeSample = { angle, hidden, rpm: view.rpm, chambers }
+				this.onBeforeRender = original
+			}
+		}
+		next()
+	})
+	await page.waitForFunction(() => window.wakeSample, null, { timeout: 12000 })
+	return page.evaluate(() => window.wakeSample)
+}
+
+function assertWake({ angle, hidden, rpm, chambers }) {
+	assert.equal(rpm, 800)
+	assert.ok(angle - hidden > 20 && angle - hidden <= 240)
+	const fired = chambers.find(({ phase }) => phase >= 10 && phase < 110)
+	assert.ok(fired && fired.heat > 0.5)
+	assert.ok(chambers.every(({ flash }) => flash === 0), 'A plug fired again when the hidden bank woke up')
+}
+
 const rounds = []
+let wake
 try {
 	await page.goto(base + '/car-teardown', { waitUntil: 'domcontentloaded' })
 	await page.waitForSelector('.ct-world[data-frame=true]', { timeout: 45000 })
@@ -86,9 +143,12 @@ try {
 		for (const [key, count] of Object.entries(row.whole.resident)) assert.ok(count <= start[key] + 2, key + ' grew after replay')
 		console.log('Tour', i + 1, row.whole.resident)
 	}
+	wake = await checkWake()
+	console.log('Reactivated bank', wake)
+	assertWake(wake)
 	assert.deepEqual(errors, [])
 } finally {
 	await browser.close()
 	mkdirSync(out, { recursive: true })
-	writeFileSync(join(out, 'replay.json'), JSON.stringify({ rounds, errors }, null, 2) + '\n')
+	writeFileSync(join(out, 'replay.json'), JSON.stringify({ rounds, wake, errors }, null, 2) + '\n')
 }

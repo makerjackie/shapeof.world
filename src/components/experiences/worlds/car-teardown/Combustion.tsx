@@ -1,7 +1,7 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from 'react'
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from 'react'
 import * as T from 'three'
 import { isWorldPaused } from '~/lib/world-playback'
-import { useFrame } from './animation'
+import { AnimationScope, useFrame } from './animation'
 import { GAS_ROOF, chamberFrame } from './combustion-model'
 import { plugCeramic, plugMetal } from './combustion-ignition'
 import { mergeOwned } from './repeated-geometry'
@@ -271,6 +271,7 @@ type ChamberProps = {
 /** Local +Z faces out of the half bore. The casting and the gas rotate
  * together between the single-cylinder and four-cylinder inspection cuts. */
 export function Combustion({ angleRef, unwrappedAngleRef, pausedRef, rpm, cylinder, single, flash }: ChamberProps) {
+	const active = useContext(AnimationScope)
 	const map = useMemo(turbulence, [])
 	const uniforms = useMemo(
 		() => ({
@@ -286,10 +287,11 @@ export function Combustion({ angleRef, unwrappedAngleRef, pausedRef, rpm, cylind
 	const previous = useRef<number | undefined>(undefined)
 	const frame = useRef(chamberFrame(angleRef.current, cylinder, rpm))
 	useEffect(() => () => map.dispose(), [map])
-	// Waking a previously hidden bore must not replay the spark it missed.
+	// A parked bank can wake up with the same cut and light. Only bridge
+	// sparks missed between consecutive visible frames of a running bore.
 	useLayoutEffect(() => {
 		previous.current = undefined
-	}, [flash, single])
+	}, [active, flash, single])
 	useFrame(() => {
 		const angle = angleRef.current
 		const time = unwrappedAngleRef?.current ?? angle
