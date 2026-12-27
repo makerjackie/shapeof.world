@@ -40,6 +40,21 @@ function FireVisit({ entry, controls }: { entry: Setup; controls: ExperienceCont
   const initialNm = entry.observation?.nm ?? START_NM
   const [observation,setObservation] = useState<Observation>(entry.observation ?? { nm:initialNm, via:'ready' })
   const [covered,setCovered] = useState(false)
+  // Browser activation can predate this visit. Remember only input here,
+  // including a tap while the simulation is loading or the header is muted.
+  const audioGesture = useRef(false)
+  useEffect(() => {
+    const events = new AbortController()
+    const remember = (event: Event) => {
+      if (!event.isTrusted || document.hidden) return
+      audioGesture.current = true
+      events.abort()
+    }
+    for (const type of ['pointerdown', 'keydown', 'click']) {
+      window.addEventListener(type, remember, { capture:true, passive:true, signal:events.signal })
+    }
+    return () => events.abort()
+  }, [])
   const last = useRef<Setup>(entry)
   const enter = useRef<((step: FlameStep) => void) | null>(null)
   const candle = isCandle(now)
@@ -59,9 +74,9 @@ function FireVisit({ entry, controls }: { entry: Setup; controls: ExperienceCont
   }
   return <div className="cf-experience" data-candle={candle}>
     {isCandle(now) ? <Suspense fallback={<div className="cf-world"/>}>
-      <CandleScene step={now} select={go} startPaused={last.current.paused}
+      <CandleScene step={now} select={go} startPaused={last.current.paused} audioGesture={audioGesture}
         onPause={paused => { last.current = { ...last.current, paused } }}/>
-    </Suspense> : <FireScene observation={observation}
+    </Suspense> : <FireScene observation={observation} audioGesture={audioGesture}
       onRead={nm => setObservation({ nm, via:'manual' })}
       onReset={() => setObservation({ nm:initialNm, via:'ready' })} controls={controls} step={now} home={last} navigate={enter} onStep={setNow} onCover={setCovered}/>}
     {!covered && <FireSteps now={now} go={go} observed={observation.via !== 'ready'}

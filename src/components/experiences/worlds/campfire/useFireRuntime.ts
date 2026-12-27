@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import { useShareCapture } from '~/components/experiences/useShareableState'
 import { useSiteBgm } from '~/lib/site-bgm'
 import type { Reading } from './fields'
@@ -19,6 +19,7 @@ function requestedQuality(): Quality {
 }
 
 type Input = {
+  audioGesture: RefObject<boolean>
   setup: Setup
   covered: boolean
   onInteract(): void
@@ -102,16 +103,15 @@ export function useFireRuntime(input: Input) {
     const engine = runtime.current
     if (stage !== 3 || !engine) return
     if (muted) { void engine.setSound(false); setAudioError(false); return }
-    const unlock = () => {
+    const unlock = (event?: Event) => {
+      if ((event && !event.isTrusted) || document.hidden) return
       void engine.setSound(true).then(() => {
         if (runtime.current === engine) setAudioError(false)
       }).catch(() => {
         if (runtime.current === engine) setAudioError(true)
       })
     }
-    // A header unmute also reaches this effect inside its trusted click.
-    // Never start an unsolicited AudioContext on a cold, untouched page.
-    if (navigator.userActivation?.hasBeenActive) unlock()
+    if (latest.current.audioGesture.current) unlock()
     window.addEventListener('pointerdown',unlock,{ capture:true, passive:true })
     window.addEventListener('keydown',unlock,true)
     return () => {

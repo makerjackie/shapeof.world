@@ -21,6 +21,7 @@ import type { CampfireRuntime } from './runtime.js'
 import { useFireRuntime, type Quality } from './useFireRuntime'
 
 type Props = {
+  audioGesture: RefObject<boolean>
   step: FlameStep
   observation: Observation
   onRead(nm: number): void
@@ -32,7 +33,7 @@ type Props = {
   onCover(open: boolean): void
 }
 
-export function FireScene({ step, home, navigate, onStep, controls, onCover, observation, onRead, onReset }: Props) {
+export function FireScene({ step, home, navigate, onStep, controls, onCover, observation, onRead, onReset, audioGesture }: Props) {
   const tx = useExperienceI18n()
   const [entry] = useState(() => home.current)
   const heldBeforeComparison = useRef(entry.paused)
@@ -68,7 +69,7 @@ export function FireScene({ step, home, navigate, onStep, controls, onCover, obs
     at:step, paused, speed, blue:enhance, slice, fuel:experiment.fuel, gravity:experiment.gravity,
     probe:reading?.position, observation:spectrum ? observation : undefined,
   }
-  const fire = useFireRuntime({ setup, covered, onInteract:interact, onReading:setReading, onReady(engine) {
+  const fire = useFireRuntime({ setup, covered, audioGesture, onInteract:interact, onReading:setReading, onReady(engine) {
     // Never compare two readings from different simulation instances.
     revision.current++
     setPair(null)
@@ -268,7 +269,7 @@ export function FireScene({ step, home, navigate, onStep, controls, onCover, obs
       onBlue={() => setBlue(!enhance)}
       pair={step === 'compare' ? pair : null} onCompare={position} onModel={() => setNotes(true)} onMolecules={() => { interact(); if (reading) setMolecule({ ...reading }) }}/>}
     {station && <AnatomyCard id={station} reading={reading} data={meters} onClose={() => move('pins')} onSection={section}/>}
-    {lab && <ExperimentPanel key={step} step={step} airVisible={slice.enabled} value={experiment} data={meters} reading={reading}
+    {lab && stage === 3 && !failure && <ExperimentPanel key={step} step={step} airVisible={slice.enabled} value={experiment} data={meters} reading={reading}
       onFuel={fuel} onGust={gust} onStill={stopWind} onGravity={gravity} onAir={() => {
         update({ ...INITIAL_SLICE, enabled:!slice.enabled, field:'air', horizontal:true, offset:.3 })
         setExperiment(e => ({ ...e,event:'wind' }))
