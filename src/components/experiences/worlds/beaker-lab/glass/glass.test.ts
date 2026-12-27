@@ -1,0 +1,177 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { CupFrame, Impact } from '../frame'
+import { createSound } from './sound'
+import { cloudFocus, distribution } from './snow'
+import { dye } from './liquid'
+import type { Pen, View } from './draw'
+import { Volume } from './volume'
+
+function impact(values: Partial<Impact> = {}): Impact {
+  return {
+    id: 1, reagent: 'carbonate', age: 1.32, x: .05, ml: 1,
+    solid: .0283, gas: 0, before: null, after: null, ...values,
+  }
+}
+function sample(values: Partial<CupFrame> = {}): CupFrame {
+  return {
+    id: 'A', active: true, frozen: false, cx: 325, bottom: 610, width: 360, height: 417.6,
+    surface: 365.2, tip: { x: 343, y: 88 }, focus: { x: 325, y: 437 }, aim: .05,
+    fall: null, experiment: 'snow', reagent: 'carbonate', seed: 11027, time: 1.8,
+    volume: 61, capacity: 100, solid: .0283, gas: 0, escaped: 0, ph: null, color: null,
+    ions: { Ca: .211, CO3: .00014, Na: .06, Cl: .48, C: 0, H: 0, OH: 0 },
+    acetic: 0, acetate: 0, impacts: [impact()], stir: 0, stirAge: Infinity, ...values,
+  }
+}
+
+describe('optical state', () => {
+  it('allocates only the solid in this snapshot, even after dilution, split or resuspension', () => {
+    for (const solid of [0, .002, .01415, .0283, .241]) {
+      for (const age of [0, 1.1, 4, 11.5, 17.2, 25]) {
+        for (const stirAge of [.27, 1, 12, Infinity]) {
+          const cup = sample({ solid, impacts: [impact({ age }), impact({ solid: -.004, age: 0 })], stirAge })
+          const { bed, haze, plumes } = distribution(cup, 569)
+          const visible = bed + haze + plumes.reduce((sum, p) => sum + p.power * .0283, 0)
+          expect(visible).toBeCloseTo(solid, 7)
+          expect(Math.min(bed, haze)).toBeGreaterThanOrEqual(0)
+          if (!solid) expect(plumes).toHaveLength(0)
+        }
+      }
+    }
+  })
+  it('resuspends an old bed temporarily and reproduces the same paused sample exactly', () => {
+    const cup = sample({ impacts: [] })
+    const settled = distribution(cup, 569)
+    const moving = distribution({ ...cup, stirAge: 1 }, 569)
+    expect(moving.haze).toBeGreaterThan(settled.haze)
+    expect(moving.bed).toBeLessThan(settled.bed)
+    expect(distribution({ ...cup, stirAge: 15 }, 569)).toEqual(settled)
+    expect(distribution(sample(), 569)).toEqual(distribution(sample({ frozen: true }), 569))
+  })
+  it('follows the cloud, ignoring a fresh but practically non-producing drop across the cup', () => {
+    const first = impact({ x: -.32 })
+    const extra = impact({ id: 2, x: .32, solid: .000009, age: .2 })
+    const cup = sample({ impacts: [first, extra], solid: first.solid + extra.solid })
+    const point = cloudFocus(cup)
+    expect(point.x).toBeLessThan(cup.cx - .18 * cup.width)
+    expect(point.y).toBeGreaterThan(cup.surface)
+    expect(point.y).toBeLessThan(cup.bottom)
+    expect(cloudFocus({ ...cup, impacts: [] }).y).toBeGreaterThan(cup.bottom - cup.width * .15)
+    const doubled = cloudFocus({ ...cup, width: cup.width * 2, bottom: cup.bottom * 2, cx: cup.cx * 2, surface: cup.surface * 2 })
+    expect(doubled.x).toBeCloseTo(point.x * 2)
+    expect(doubled.y).toBeCloseTo(point.y * 2)
+  })
+  it('starts colour at the impact and converges to the model without mutating pH or recolouring clear liquid', () => {
+    const before = '#f33e57', after = '#ffe052'
+    const at = (age: number) => sample({ ph: 8.125, color: after, impacts: [impact({ x: .22, before, after, age })] })
+    expect(dye(at(0)).tone).toBe(before)
+    expect(dye(at(.55)).patches[0]).toMatchObject({ x: 220, color: after })
+    expect(dye(at(2.4))).toEqual({ tone: after, patches: [] })
+    const off = { ...at(.2), color: null }
+    expect(dye(off)).toEqual({ tone: null, patches: [] })
+    expect(off.ph).toBe(8.125)
+  })
+})
+
+afterEach(() => { vi.unstubAllGlobals() })
+
+it('renders identical optical samples after a seek, reuses a frozen image and clears the former bounds', () => {
+  const samples: { pixels: number; centroid: number; weight: number }[] = []
+  const clearRect = vi.fn()
+  const canvas = {
+    width: 0, height: 0,
+    getContext: () => ({
+      createImageData: (w: number, h: number) => ({ data: new Uint8ClampedArray(4 * w * h) }),
+      clearRect,
+      putImageData(image: ImageData, _x: number, _y: number, left: number, top: number, w: number, h: number) {
+        let weight = 0, sum = 0
+        for (let y = top; y < top + h; y++) for (let x = left; x < left + w; x++) {
+          const alpha = image.data[4 * (y * canvas.width + x) + 3]
+          weight += alpha
+          sum += x * alpha
+        }
+        samples.push({ pixels: canvas.width * canvas.height, centroid: sum / weight / canvas.width - .5, weight })
+      },
+    }),
+  }
+  vi.stubGlobal('document', { createElement: () => canvas })
+  const noop = () => undefined
+  const p = { drawImage: noop, save: noop, restore: noop, beginPath: noop, ellipse: noop, fill: noop } as unknown as Pen
+  const volume = new Volume()
+  function render(x: number, low = false) {
+    const cup = sample({ impacts: [impact({ x })] })
+    const v: View = { cup, h: 1160, y: -680, t: cup.time, low, quiet: false }
+    volume.draw(p, v, distribution(cup, 569).plumes)
+  }
+  render(.30)
+  render(.30)
+  expect(samples).toHaveLength(1)
+  expect(samples[0].centroid).toBeGreaterThan(.18)
+  render(-.27)
+  expect(samples[1].centroid).toBeLessThan(-.18)
+  render(.30)
+  expect(samples[2]).toEqual(samples[0])
+  render(.30, true)
+  expect(samples[3].pixels).toBeLessThan(samples[0].pixels * .4)
+  expect(Math.abs(samples[3].centroid - samples[0].centroid)).toBeLessThan(.06)
+  expect(clearRect).toHaveBeenCalledTimes(4)
+  volume.dispose()
+  expect(canvas.width * canvas.height).toBe(1)
+})
+
+describe('gesture-gated synthesis', () => {
+  it('never opens an audio session on load or after disposal', () => {
+    const constructor = vi.fn()
+    vi.stubGlobal('AudioContext', constructor)
+    const player = createSound()
+    player.play({ kind: 'drop', pan: 0, intensity: 1 })
+    player.mute(true)
+    player.unlock()
+    player.dispose()
+    player.unlock()
+    expect(constructor).not.toHaveBeenCalled()
+  })
+  it('schedules finite event voices, bounds overlap and disconnects resources on mute and unmount', () => {
+    const close = vi.fn().mockResolvedValue(undefined)
+    const starts = vi.fn(), stops = vi.fn(), releases = vi.fn()
+    const parameter = () => ({ value: 0, setValueAtTime: vi.fn(), linearRampToValueAtTime: vi.fn(), exponentialRampToValueAtTime: vi.fn() })
+    const node = () => ({
+      connect: vi.fn().mockImplementation(x => x), disconnect: releases,
+      gain: parameter(), frequency: parameter(), Q: parameter(), pan: parameter(),
+      start: starts, stop: stops, onended: null,
+    })
+    vi.stubGlobal('AudioContext', class {
+      state = 'running'
+      currentTime = 41
+      sampleRate = 8000
+      createGain = node
+      createStereoPanner = node
+      createBufferSource = node
+      createBuffer = () => ({ getChannelData: () => new Float32Array(6080) })
+      createBiquadFilter = node
+      createOscillator = node
+      close = close
+    })
+    const player = createSound()
+    player.unlock()
+    const cue = (strength: number) => player.play({ kind: 'bubble', intensity: strength, pan: .2 })
+    cue(0)
+    expect(starts).not.toHaveBeenCalled()
+    cue(.1)
+    const quiet = starts.mock.calls.length
+    cue(1)
+    expect(starts.mock.calls.length).toBeGreaterThan(quiet * 2)
+    for (const kind of ['drop', 'stir', 'glass', 'zoom'] as const) player.play({ kind, intensity: .5, pan: -.2 })
+    expect(stops.mock.calls.every(([t]) => t > 41 && t < 42)).toBe(true)
+    for (let i = 0; i < 17; i++) cue(.8)
+    const before = starts.mock.calls.length
+    expect(stops.mock.calls.filter(([t]) => t === undefined)).toHaveLength(before - 32)
+    player.mute(true)
+    expect(stops.mock.calls.filter(([t]) => t === undefined)).toHaveLength(before)
+    expect(releases.mock.calls.length).toBeGreaterThan(before)
+    cue(1)
+    expect(starts).toHaveBeenCalledTimes(before)
+    player.dispose()
+    player.dispose()
+    expect(close).toHaveBeenCalledTimes(1)
+  })
+})

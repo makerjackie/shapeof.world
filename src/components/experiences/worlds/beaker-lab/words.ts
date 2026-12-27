@@ -1,0 +1,90 @@
+import type { LabFrame, Reagent, Track } from './frame'
+import type { Message, View } from './runner'
+import { microPhase } from './micro'
+import type { Analysis } from './model'
+
+export const names: Record<Reagent, string> = {
+  calcium: '氯化钙', carbonate: '碳酸钠', bicarbonate: '碳酸氢钠', acid: '醋酸',
+  base: '氢氧化钠', salt: '氯化钠', water: '清水',
+}
+export const formulas: Record<Reagent, string> = {
+  calcium: 'CaCl₂', carbonate: 'Na₂CO₃', bicarbonate: 'NaHCO₃', acid: 'CH₃COOH',
+  base: 'NaOH', salt: 'NaCl', water: 'H₂O',
+}
+export const ionName: Record<Track, string> = {
+  Ca: 'Ca²⁺', CO3: 'CO₃²⁻', C: 'C', Na: 'Na⁺', Cl: 'Cl⁻', H: 'H₃O⁺', OH: 'OH⁻',
+}
+export const messageText: Record<Message, string> = {
+  unmodeled: '未模拟这种组合，杯中没有变化。',
+  full: '余量不够，这次没有加。可分杯或撤销。',
+  frozen: '对照快照已冻结。切回 A 杯继续。',
+  invalid: '这次没有加料。',
+  undone: '已回到上次操作前',
+  reset: '已换回初始溶液',
+  stirred: '轻搅只改变混合速度',
+  clear: '液面升高，没有明显反应',
+  paused: '时间已暂停',
+  saved: '已留下对照快照',
+  divided: '已把物料均分给两杯',
+  changed: '按原来的加料顺序重新计算了 A 杯',
+}
+
+export function describe(ui: View, frame: LabFrame): [string, string] {
+  const a = ui.reading, b = ui.bench
+  if (ui.lens.open) {
+    const track = ui.lens.track
+    const phase = microPhase(frame.active, ui.lens.progress)
+    if (b.mode === 'blank') return ['散在水里的盐', '盐已经溶解。水分子围着分散的钠离子和氯离子，稀释后它们相隔更远。']
+    if (track === 'Na' || track === 'Cl') return [track === 'Cl' ? '跟住氯离子' : '跟住钠离子', '它一直留在水中。拖动进度条，看它与反应物走向不同的地方。']
+    if (b.mode === 'ph') return ['水里的两种离子', '两种离子都在。看读数比较水合氢离子和氢氧根的多少，画面只各取一个样本。']
+    if (b.mode === 'gas') {
+      if (phase === 'bicarbonate') return ['跟住一个碳原子', '金环标出碳酸氢根里的碳。醋酸带来的两个碳走另一条路。']
+      if (phase === 'co2') return ['它成了二氧化碳', '原来的碳和两个氧排成一条直线。生成的二氧化碳还会在杯里停留。']
+      return ['碳越过了液面', '碳原子随二氧化碳离开敞口烧杯。醋酸中的碳仍留在水中。']
+    }
+    if (phase === 'solid') return ['它成了晶体的一部分', '钙离子被固定在碳酸钙晶格里。点一下旁边的钠离子，看它去了哪里。']
+    if (phase === 'approach') return ['相遇，排成晶格', '钙离子靠近碳酸根。足够多的离子聚在一起，就能看见白色颗粒。']
+    return [track === 'CO3' ? '跟住一个碳酸根' : '跟住一个钙离子', a.solid > 0 ? '金环追踪来自溶液的离子。拖动进度条，回看白云形成的过程。' : '现在它还散在水里，杯中没有形成固体。']
+  }
+  if (ui.cup === 'B' && b.comparison === 'snapshot') return ['对照快照', '这一杯停在留样时刻，只用于比较。切回 A 杯就能继续实验。']
+  switch (ui.stop) {
+    case 'snow':
+      if (a.solid > 0) return ['白云从落点散开', '白色颗粒是碳酸钙。点进白云，看看它是怎么来的。']
+      if (a.volume > 60 || b.log.length) return ['杯中依然清澈', '试试让氯化钙和碳酸钠溶液相遇。']
+      if (ui.busy) return ['第一滴正在落下', '留意液面下方，白色会先在哪里出现？']
+      return ['烧杯里下雪了', '两杯透明的液体，白色的东西从哪儿来？']
+    case 'limit':
+      if (a.carbonate > a.calcium + .005) return ['白色几乎不再增加', '钙离子所剩很少。再加碳酸钠，能多结出的固体也很少。']
+      return ['再加，还会变白吗？', '先留一份对照，再连续滴加碳酸钠。看每次新增的固体有多少。']
+    case 'supply':
+      return ui.shown ? ['白云又长出来了', '补上缺少的钙离子，杯里剩下的碳酸根又能参与形成固体。'] :
+        ['缺的究竟是哪一种？', '换成氯化钙溶液，给杯中补一些钙离子。']
+    case 'gas':
+      return a.generated > 0 ? ['气泡去了哪里？', '醋酸和碳酸氢根反应生成二氧化碳。点进杯中，跟住其中一个碳。'] :
+        ['这一次，冒出了什么？', '滴管里是醋酸，杯里是碳酸氢钠溶液。看看液面上下有什么变化。']
+    case 'balance':
+      return ui.inclusive ? ['把杯外也算进来', '杯中物质加上已逸出的二氧化碳，正好等于初始溶液和全部加料的质量。'] :
+        ['天平为什么变轻了？', '这只烧杯是敞口的。只称杯中物质，逸出的二氧化碳就不在秤上了。']
+    case 'ph':
+      if (!ui.indicator) return ['颜色消失，酸碱性还在', '关掉甲基红显示，溶液的 pH 不变。']
+      if (ui.busy || a.added.base > 0) return ['同一种黄，多个 pH', '甲基红在 pH 4.4 到 6.0 之间由红转黄。黄色可以出现在微酸性和碱性溶液里。']
+      return ['颜色能告诉你多少？', '甲基红让醋酸溶液显出红色。逐滴加碱，留意颜色和 pH。']
+    case 'dilute':
+      return ui.shown ? ['颜色可以几乎不变', '加水改变了浓度和 pH。指示剂只能提示范围，读不出精确数值。'] :
+        ['只加水，颜色会变吗？', '留一份原样，给另一杯加水。比较两杯的 pH。']
+    case 'blank':
+      return ui.shown ? ['盐还在，浓度变小了', '加水后没有生成沉淀或气体。点进杯中，看散在水里的离子。'] :
+        ['透明，也可以什么都没发生', '给已经溶解的盐水加清水。液面升高，会出现白云吗？']
+    default: return ['烧杯里下雪了', '两杯透明的液体，白色的东西从哪儿来？']
+  }
+}
+export function acidity(ph: number) { return Math.abs(ph - 7) < .005 ? '近中性' : ph < 7 ? '酸性' : '碱性' }
+export const format = (n: number, d = 2) => Number(n.toFixed(d)).toString()
+export function quantity(ui: View, a: Analysis) {
+  switch (ui.bench.mode) {
+    case 'snow': return 'CaCO₃  ' + a.solidMg.toFixed(2) + ' mg'
+    case 'gas': return 'CO₂  ' + a.gas.toFixed(3) + ' mmol'
+    case 'ph': return 'pH  ' + a.ph!.toFixed(2)
+    case 'blank': return 'NaCl  ' + (1000 * a.salt / a.volume).toFixed(2) + ' mmol/L'
+  }
+}
