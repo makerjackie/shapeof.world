@@ -66,8 +66,10 @@ function HeroPicture({ world, first }: { world: WorldSummary; first: boolean }) 
   if (!poster) return null
   return (
     <div className="home-hero-art" aria-hidden="true">
+      {/* Give the small cover the same priority as the full preload. Otherwise
+          a slow connection can spend the first paint waiting behind scripts. */}
       <img ref={inspectPoster} className="home-hero-preview" src={thumbnail} alt="" width={384} height={256}
-        decoding="async" onError={syncPoster} onLoad={syncPoster} />
+        fetchPriority={first ? 'high' : 'auto'} decoding="async" onError={syncPoster} onLoad={syncPoster} />
       {poster !== thumbnail && (first || settled) && (
         <picture className="home-hero-picture" data-active="true">
           {!wideOnly && <source media={HERO_TALL_MEDIA} srcSet={heroPoster(world.id, true)} width={1170} height={2532} />}

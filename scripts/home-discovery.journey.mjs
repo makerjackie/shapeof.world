@@ -102,6 +102,8 @@ async function readHome(page) {
       primary: target(document.querySelector(primary)), release: target(document.querySelector(releaseLink)),
       picks: picks.map(pick => pick.id), visiblePicks: picks.filter(pick => pick.usable).map(pick => pick.id), shelves,
       cover: cover?.naturalWidth ? new URL(cover.currentSrc).pathname : null,
+      previewPriority: document.querySelector('.home-hero-preview')?.fetchPriority,
+      fullPictures: document.querySelectorAll('.home-hero-picture img').length,
       canvasCount: document.querySelectorAll('.home-hero canvas').length,
     }
   }, { primary, releaseLink })
@@ -207,6 +209,8 @@ async function discover(page, prefix, row) {
     [additions.length, expected.length - additions.length].filter(Boolean), 'Incorrect release counts')
   assert.ok(home.canvasCount <= 1)
   if (currentEdition) {
+    assert.equal(home.previewPriority, 'high', 'The small real cover must not wait behind scripts')
+    assert.equal(home.fullPictures, 1, 'Only the current pick needs its large poster')
     const picksAndShelves = [...home.picks, ...home.shelves.flatMap(shelf => shelf.ids)]
     assert.equal(picksAndShelves.length, 41)
     assert.equal(new Set(picksAndShelves).size, 41)
@@ -284,6 +288,8 @@ async function checkLinks(page, prefix, row) {
       }
       await page.goBack()
       await releaseCards(page, prefix)
+      // Let the directory consume its saved position before inspecting the hit target.
+      await page.waitForFunction(() => !sessionStorage.getItem('oneworld.worlds.return.v1'))
       // Check the actual return position before Playwright can scroll the next link into view.
       await page.waitForFunction(([selector, i]) => {
         const el = document.querySelectorAll(selector)[i]
