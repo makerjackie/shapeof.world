@@ -3,13 +3,14 @@
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { clamp, mix } from './model'
+import { clamp, focusAt, mix, type Live, type OpticPart } from './model'
 
 export type V3 = [number, number, number]
 export type Diagram = {
   group: T.Group
   min: V3; max: V3
-  update: (drive: number, time: number, dt: number, still: boolean) => void
+  update: (drive: number, time: number, dt: number, still: boolean, optics?: Pick<Live, 'af' | 'probe'>) => void
+  anchors?: Record<OpticPart, T.Vector3>
 }
 const v = new T.Vector3(), matrix = new T.Matrix4(), colour = new T.Color()
 const tau = Math.PI * 2
@@ -165,10 +166,7 @@ export function joints(): Diagram {
 
 /** Shift the lens carrier away from the sensor for nearer objects.
  * The absolute travel is exaggerated. The ends follow the thin lens formula. */
-export const lensTravel = (near: number) => {
-  const object = mix(15, 2.6, clamp(near)), image = object / (object - 1)
-  return .25 + .59 * (image - 15 / 14) / (2.6 / 1.6 - 15 / 14)
-}
+export const lensTravel = (near: number, absent = false) => focusAt(near, absent).offset
 
 /** Interference colour appears mainly on oblique reflections. The aperture
  * and the baffles behind the first convex surface stay almost black. */
@@ -217,13 +215,15 @@ function coatedGlass() {
 
 export function cameraOptics(): Diagram {
   const group = new T.Group(), carrier = new T.Group()
+  const anchors = { lens: new T.Vector3(), coil: new T.Vector3(), magnet: new T.Vector3() }
   group.add(carrier)
   const copper: T.BufferGeometry[] = [], black: T.BufferGeometry[] = []
   const rings: T.BufferGeometry[] = [], rims: T.BufferGeometry[] = []
   const optical = coatedGlass()
   const sensor = new T.ShaderMaterial({
+    uniforms: { blur: { value: 0 } },
     vertexShader: 'varying vec2 st;void main(){st=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader: /* glsl */`varying vec2 st;
+    fragmentShader: /* glsl */`varying vec2 st;uniform float blur;
       void main(){
         vec2 p=st-.5, k=abs(fract(st*19.)-.5);
         float grid=max(k.x,k.y), q=max(abs(p.x),abs(p.y));
@@ -231,6 +231,8 @@ export function cameraOptics(): Diagram {
         vec3 c=mix(vec3(.005,.026,.059),vec3(.07,.15,.31),smoothstep(.15,1.36,st.x+st.y));
         c+=vec3(.27,.015,.33)*exp(-16.*abs(p.x-p.y-.25))*.57;
         c*=1.-max(smoothstep(.46,.485,q),fine*smoothstep(.3,.54,grid)*.58);
+        float spot = 1.-smoothstep(.02+.24*blur,.05+.32*blur,length(p));
+        c+=mix(vec3(.16,1.46,2.), vec3(1.5,.43,.09), blur)*spot/(1.+1.5*blur);
         gl_FragColor=vec4(c,1.);
       }`,
   })
@@ -242,6 +244,26 @@ export function cameraOptics(): Diagram {
   beams.frustumCulled = false
   group.add(beams)
   const sockets = metal('#364347', .79, .2)
+  // Cutaway of the two opposed sides of a voice-coil actuator. Leave the
+  // camera-facing side open so that the copper and rays remain visible.
+  const magnets: { pair: T.Group; sign: number }[] = [], rails: T.BufferGeometry[] = []
+  const alloy = metal('#82aabd', .73, .23), edge = metal('#bbd9e9', .69, .16)
+  for (const sign of [-1, 1]) {
+    const pair = new T.Group()
+    const blocks = [], seams = []
+    for (const x of [-1.42, 1.42]) {
+      blocks.push(box(.702, .134, .90, .024).translate(x, 0, -1.246))
+      seams.push(box(.631, .087, .016, .007).translate(x, 0, -1.699))
+      for (const side of [-1, 1]) {
+        rails.push(box(.055, .068, 1.195, .012).translate(x + side * .405, 5.95 + sign * .563, -1.002))
+      }
+    }
+    merge(pair, blocks, alloy).name = 'magnet'
+    merge(pair, seams, edge).name = 'magnet'
+    magnets.push({ pair, sign })
+    group.add(pair)
+  }
+  merge(group, rails, metal('#657482', .87, .3))
   for (const x of [-1.42, 1.42]) {
     const y = 5.95
     mount(group, box(.70, .70, .04, .019), sockets, x, y, -.42)
@@ -255,21 +277,40 @@ export function cameraOptics(): Diagram {
     rims.push(new T.TorusGeometry(.376, .012, 8, 80).translate(x, y, -.812))
     rims.push(new T.TorusGeometry(.431, .009, 8, 80).translate(x, y, -.752))
     const disc = mount(carrier, new T.SphereGeometry(1, 64, 28), optical, x, y, -.807)
-    disc.scale.set(.371, .371, .123)
-    for (let i = 0; i < 9; i++) copper.push(new T.TorusGeometry(.441, .012, 8, 64).translate(x, y, -.731 + .023 * i))
+    disc.scale.set(.371, .371, .123); disc.name = 'lens'
+    for (let i = 0; i < 9; i++) copper.push(new T.TorusGeometry(.465, .013, 8, 64).translate(x, y, -.742 + .027 * i))
   }
-  merge(carrier, black, metal('#181a22', .67, .26))
-  merge(carrier, copper, metal('#d58148', .8, .18))
-  merge(carrier, rims, metal('#748497', .94, .2))
+  const winding = metal('#eb9350', .75, .21), rim = metal('#748497', .94, .2)
+  merge(carrier, black, metal('#181a22', .67, .26)).name = 'lens'
+  merge(carrier, copper, winding).name = 'coil'
+  merge(carrier, rims, rim).name = 'lens'
   merge(group, rings, metal('#cec5ae'))
   return {
-    group, min: [-2.39, 4.42, -1.84], max: [2.39, 6.82, .25],
-    update(drive) {
-      carrier.position.z = -.05 - lensTravel(drive)
+    group, anchors, min: [-2.39, 4.42, -1.85], max: [2.39, 7.07, .25],
+    update(drive, _time, _dt, _still, optics) {
+      const absent = optics?.af === 'out', selected = optics?.probe
+      const { offset, blur } = focusAt(drive, absent)
+      carrier.position.z = -.05 - offset
+      const radius = absent ? 1.035 : .563
+      for (const { pair, sign } of magnets) pair.position.y = 5.95 + sign * radius
+      alloy.color.set(absent ? '#de8350' : '#82aabd')
+      alloy.emissive.set(selected === 'magnet' ? '#a54a17' : '#000000')
+      winding.emissive.set(selected === 'coil' ? '#cb5a15' : '#311405')
+      rim.emissive.set(selected === 'lens' ? '#b15e1a' : '#000000')
+      anchors.lens.set(1.42, 5.95, carrier.position.z - .93)
+      anchors.coil.set(-1.42 - .46, 5.95, carrier.position.z - .634)
+      anchors.magnet.set(-1.42, 5.95 + radius, -1.70)
+      // Geometric blur is 1/15 of the aperture radius at 6 cm. Expand the
+      // spot on this tiny sensor for readability; all four rays share it.
+      const spread = blur * 15
+      sensor.uniforms.blur.value = spread
+      beams.material.color.set(blur > 0 ? '#ffad61' : '#7ddaef')
+      beams.material.opacity = .79
       for (let i = 0; i < 8; i++) {
         const x = i < 4 ? -1.42 : 1.42
-        rays.setXYZ(i * 2, x + .267 * (i % 2 === 0 ? 1 : -1), 5.95 + .267 * (i % 4 > 1 ? 1 : -1), carrier.position.z - .501)
-        rays.setXYZ(i * 2 + 1, x, 5.95, -.454)
+        const dx = i % 2 === 0 ? 1 : -1, dy = i % 4 > 1 ? 1 : -1
+        rays.setXYZ(i * 2, x + .267 * dx, 5.95 + .267 * dy, carrier.position.z - .501)
+        rays.setXYZ(i * 2 + 1, x + .133 * spread * dx, 5.95 + .133 * spread * dy, -.454)
       }
       rays.needsUpdate = true
     },

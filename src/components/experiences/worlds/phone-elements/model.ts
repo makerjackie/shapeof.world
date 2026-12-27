@@ -7,6 +7,9 @@ export type ModeId = (typeof modes)[number]
 export type Chapter = ModeId | 'inside'
 export type Hand = { yaw: number; pitch: number; zoom: number }
 export const still = (): Hand => ({ yaw: 0, pitch: 0, zoom: 1 })
+export const opticParts = ['lens', 'coil', 'magnet'] as const
+export type OpticPart = (typeof opticParts)[number]
+export type FocusTest = 'out' | 'in'
 
 export type Live = {
   mode: ModeId
@@ -15,6 +18,9 @@ export type Live = {
   apart: number
   part: PartId | null
   drive: number
+  /** Only in the optional close-up. A normal camera link keeps its old tour. */
+  af: FocusTest | null
+  probe: OpticPart | null
   pull: PullId
   gone: boolean
   walk: number
@@ -33,6 +39,26 @@ export const mix = (a: number, b: number, k: number) => a + (b - a) * k
 export function ramp(q: number) { const x = clamp(q); return x * x * (3 - 2 * x) }
 export const ease = (a: number, b: number, x: number) => ramp((x - a) / (b - a))
 
+/** Teaching camera. f = 4 mm; the slider is linear in vergence, from infinity
+ * to 60 mm. The sensor is fixed, the unpowered carrier rests at infinity.
+ * Thin-lens equation: 1/v = 1/f - 1/u (OpenStax University Physics III §2.4).
+ * A disabled NdFeB magnet means no voice-coil force, even with current.
+ * The original drawing has 5.9 mm of travel, about 21× the optical travel. */
+const FOCAL_MM = 4, NEAR_MM = 60
+const extension = (drive: number) => 1 / (1 / FOCAL_MM - drive / NEAR_MM) - FOCAL_MM
+export function focusAt(drive: number, absent: boolean) {
+  const aim = Number.isFinite(drive) ? clamp(drive) : 0
+  const needed = extension(aim), travel = absent ? 0 : needed
+  return {
+    distance: aim ? NEAR_MM / aim : Infinity, needed, travel,
+    mismatch: needed - travel,
+    /** The radius on the sensor relative to an aperture ray's initial radius. */
+    blur: (needed - travel) / (FOCAL_MM + needed),
+    /** Offset in the drawing, in centimetres. */
+    offset: .25 + .59 * travel / extension(1),
+  }
+}
+
 export const heapAt = (walk: number) => Math.round(clamp(walk) * HEAPS.length)
 export const walkTo = (i: number) => clamp(i / HEAPS.length)
 export const phoneCount = (n: number) => Math.round(clamp(n, 1, GRAM.phones))
@@ -48,6 +74,8 @@ const numberWithin = (raw: Record<string, string>, key: string, fallback: number
 export function readPhone(raw: Record<string, string>, quiet: boolean): Live {
   const mode = readOption(raw, 'mode', modes, 'open')
   const part = mode === 'open' ? readOption(raw, 'part', [...partIds, ''] as const, '') || null : null
+  const af = part === 'camera' ? readOption(raw, 'af', ['out', 'in', ''] as const, '') || null : null
+  const probe = af === 'out' ? readOption(raw, 'probe', [...opticParts, ''] as const, '') || null : null
   const closing = mode === 'open' && !part && readBoolean(raw, 'close', false)
   const opening = mode === 'open' && !part && !closing && readBoolean(raw, 'intro', !('apart' in raw))
   const rock = readOption(raw, 'rock', rockIds, 'one')
@@ -58,11 +86,11 @@ export function readPhone(raw: Record<string, string>, quiet: boolean): Live {
   }
   return {
     mode, opening, closing, apart: numberWithin(raw, 'apart', opening && !quiet ? .34 : 1), part,
-    drive: numberWithin(raw, 'drive', 0), pull: readOption(raw, 'pull', pullIds, 'nd'),
+    drive: numberWithin(raw, 'drive', af ? 1 : 0), af, probe, pull: readOption(raw, 'pull', pullIds, 'nd'),
     gone: readBoolean(raw, 'out', false), walk: numberWithin(raw, 'walk', 0), playing: false, held: false,
     rock, ore: Math.round(numberWithin(raw, 'ore', 0, 0, ORE.length + 1)),
     phones: phoneCount(numberWithin(raw, 'phones', GRAM.phones, 1, GRAM.phones)),
-    hand, tried: readBoolean(raw, 'tried', readBoolean(raw, 'out', false)), still: quiet,
+    hand, tried: af ? af === 'in' : readBoolean(raw, 'tried', readBoolean(raw, 'out', false)), still: quiet,
   }
 }
 
@@ -74,7 +102,8 @@ export function publish(l: Live): ShareState {
   if (mode === 'pull') return { ...base, pull: l.pull, out: l.gone }
   if (mode === 'weigh') return { ...base, walk: precision(l.walk) }
   if (mode === 'rock') return { ...base, rock: l.rock, ore: l.ore, phones: l.phones }
-  return { ...base, intro: l.opening, close: l.closing, apart: precision(l.apart), ...(l.part ? { part: l.part, drive: precision(l.drive) } : {}) }
+  const af = l.part === 'camera' && l.af ? { af: l.af, ...(l.af === 'out' && l.probe ? { probe: l.probe } : {}) } : {}
+  return { ...base, intro: l.opening, close: l.closing, apart: precision(l.apart), ...(l.part ? { part: l.part, drive: precision(l.drive) } : {}), ...af }
 }
 
 export type Stop =
@@ -130,6 +159,24 @@ export function jump(stop: Stop, quiet: boolean): Live {
       break
   }
   return l
+}
+
+/** A side trip within the original camera step. Removing the magnet again
+ * does not change the subject, angle, zoom or focus command. */
+export function testFocus(l: Live): Live {
+  const camera = jump({ kind: 'detail', id: 'camera' }, l.still)
+  camera.af = 'out'
+  camera.drive = l.part === 'camera' ? l.drive : 1
+  if (l.part === 'camera') camera.hand = { ...l.hand }
+  return camera
+}
+
+/** Inspecting parts cannot repair a camera. The guided demonstration is
+ * separate from a visitor explicitly refitting the selected magnet. */
+export function refit(l: Live, demo = false) {
+  if (l.part !== 'camera' || l.af !== 'out' || (!demo && l.probe !== 'magnet')) return false
+  l.af = 'in'; l.probe = null; l.tried = true
+  return true
 }
 
 /** Time for an automatic demonstration. A visitor can interrupt it at any point. */

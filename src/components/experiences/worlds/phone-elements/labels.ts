@@ -3,7 +3,7 @@ import { SLAB } from './bench'
 import { inBox, type Rect, type Room } from './frame'
 import type { Faults } from './faults'
 import type { Mining } from './mining'
-import { clamp, ease, heapAt, type Live } from './model'
+import { clamp, ease, heapAt, opticParts, type Live, type OpticPart } from './model'
 import type { PartName, Phone } from './phone'
 import type { PartId } from './words'
 
@@ -125,13 +125,32 @@ export class Labels {
       if (b.valid) this.put('old-phones', b.x, b.y - 28, 50, 23, 1)
     }
   }
-  draw(l: Live, room: Room, width: number, height: number, visible: boolean, apart: number, phone: Phone, faults: Faults, mine?: Mining) {
+  /** The pins stay in reach as the lens turns. Leaders end on the actual
+   * surfaces and disappear when zooming takes a part out of the frame. */
+  private cameraPins(l: Live, room: Room, phone: Phone, anchors: Record<OpticPart, T.Vector3>) {
+    const y = room.y - room.height / 2 + 22
+    const span = Math.min(218, room.width / 3)
+    const parts = opticParts.map(id => ({ id, ...this.project(phone.group.localToWorld(this.w.copy(anchors[id]))) }))
+    parts.sort((a, b) => a.x - b.x)
+    for (const [i, p] of parts.entries()) {
+      if (!p.valid) continue
+      const point = inBox({ x: 0, y: 0, width: this.width, height: this.height }, p.x, p.y) ? p : undefined
+      if (l.af === 'out') this.put('af-' + p.id, room.x + (i - 1) * span, y, Math.min(span / 2 - 2, 42), 21, 1, point)
+      else if (p.id === 'magnet') this.put('af-weight', room.x, y, 78, 21, 1, point)
+    }
+  }
+  draw(l: Live, room: Room, width: number, height: number, visible: boolean, apart: number, phone: Phone, faults: Faults, mine?: Mining, anchors?: Record<OpticPart, T.Vector3>) {
     this.active.clear()
     this.width = width; this.height = height
     this.occupied = [...room.blocked]
     if (visible && !room.full && !room.guide) {
       if (l.mode === 'open' && !l.part && !l.closing && apart > .6)
         this.parts(phone, room, ease(.61, .91, apart))
+      if (l.af && anchors) this.cameraPins(l, room, phone, anchors)
+      if (l.mode === 'pull' && l.pull === 'nd' && l.gone) {
+        const anchor = this.project(phone.parts.camera.mesh.localToWorld(this.w.set(1.42, 5.95, .14)))
+        if (anchor.valid) this.put('af-camera', room.x + room.width / 2 - 64, room.y - room.height / 2 + 24, 63, 22, 1, anchor)
+      }
       if (l.mode === 'pull' && faults.out > .67) {
         const p = this.project(phone.group.localToWorld(this.w.copy(faults.lumpAt)))
         if (p.valid && (!room.tall || room.height > 370)) this.put('lump', p.x, p.y - 36, 71, 23, ease(.67, 1, faults.out))

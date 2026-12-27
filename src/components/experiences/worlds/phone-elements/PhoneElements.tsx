@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { ArrowCounterClockwise, ArrowUUpLeft, Circuitry, HandGrabbing, Info, ListMagnifyingGlass, Mountains, Scales, Stack } from '@phosphor-icons/react'
+import { ArrowCounterClockwise, ArrowUUpLeft, Camera, Circuitry, HandGrabbing, Info, ListMagnifyingGlass, Mountains, Scales, Stack } from '@phosphor-icons/react'
 import type { ExperienceControls } from '~/components/ExperienceShell'
 import { useRegisterExperienceCapabilities } from '~/components/experiences/ExperienceCapabilities'
 import { useShareableState, useShareCapture } from '~/components/experiences/useShareableState'
-import { Action, Hint, StepBar, Tool, Tools, Transport, WorldStage, WorldTitle, type Mode, type Step } from '~/components/experiences/world-kit'
+import { Action, Card, Hint, Pin, StepBar, Tool, Tools, Transport, WorldStage, WorldTitle, type Mode, type Step } from '~/components/experiences/world-kit'
 import { Explain } from '~/components/experiences/world-ui'
 import { useExperienceI18n } from '~/i18n/experience'
 import one from './art/ground-one.webp'
@@ -15,8 +15,8 @@ import skin from './art/rock.webp'
 import rocks from './art/rocks.bin?url'
 import table from './art/rocks.json'
 import { ties } from './labels'
-import { chapterOf, duration, heapAt, publish, reclaim, sequence, stepKey, where, type Chapter, type Stop } from './model'
-import { GRAM, HEAPS, ORE, oreKg, rockAll } from './numbers'
+import { chapterOf, duration, focusAt, heapAt, opticParts, publish, reclaim, sequence, stepKey, where, type Chapter, type OpticPart, type Stop } from './model'
+import { GRAM, HEAPS, MEASURED, ORE, oreKg, rockAll } from './numbers'
 import { usePhoneSound } from './sound'
 import { Theatre, type Loading } from './theatre'
 import { useDemo } from './useDemo'
@@ -32,11 +32,18 @@ const mass = (g: number) => g < 1 ? Number((g * 1000).toFixed(1)) + ' mg' : Numb
 const kg = (n: number) => Number(n.toFixed(1)) + ' kg'
 const percent = (p: number) => Math.round(p * 100) + '%'
 const units = (n: number) => Number(n.toFixed(2)).toString()
+const opticNames: Record<OpticPart, string> = { lens: '镜片', coil: '线圈', magnet: '磁铁' }
+const clues: Record<OpticPart, string> = {
+  lens: '镜片停在远焦位。谁能推它？',
+  coil: '铜线圈要在磁场中通电，才能推动镜片。',
+  magnet: '含钕磁铁移开了，线圈失去了磁场。',
+}
+const rare = HEAPS.findIndex(h => h.id === 'rare') + 1
 type Panel = 'index' | 'data'
 
 export function PhoneElements({ controls }: { controls: ExperienceControls }) {
   const tx = useExperienceI18n()
-  const { live, ui, enter, visit, toggle, show, patch, reset, tick, refresh, interrupt } = useDemo()
+  const { live, ui, enter, visit, toggle, show, patch, reset, tick, refresh, interrupt, diagnose, probe, fit, back, repair } = useDemo()
   const canvas = useRef<HTMLCanvasElement>(null), host = useRef<HTMLDivElement>(null)
   const theatre = useRef<Theatre | null>(null), marks = useRef(new Map<string, HTMLElement>())
   const [panel, setPanel] = useState<Panel | null>(null), [load, setLoad] = useState<Loading>('loading'), [retry, setRetry] = useState(0)
@@ -60,13 +67,11 @@ export function PhoneElements({ controls }: { controls: ExperienceControls }) {
       t.name(faceRef.current)
       t.onState = setLoad; t.onRefresh = restart
       t.onVisit = visit; t.onDemo = toggle; t.onStop = interrupt; t.onChange = refresh
-      t.onTick = delta => {
-        tick(delta)
-        if (t.faults) audio.current?.follow(t.faults.heard, live)
-      }
+      t.onDiagnose = diagnose; t.onProbe = probe; t.onTick = tick
+      t.onSound = () => { if (t.faults) audio.current?.follow(t.faults.heard, live) }
     })
     return () => { closed = true; theatre.current?.dispose(); theatre.current = null }
-  }, [audio, live, retry, restart, tick, visit, toggle, interrupt, refresh])
+  }, [audio, live, retry, restart, tick, visit, toggle, interrupt, refresh, diagnose, probe])
   useEffect(() => { theatre.current?.name(face) }, [face, retry])
   useShareCapture(useCallback(() => theatre.current?.snapshot() ?? null, []))
 
@@ -99,7 +104,10 @@ export function PhoneElements({ controls }: { controls: ExperienceControls }) {
   const oreName = (i: number) => i < 0 ? tx('全部') : i < ORE.length ? tx(stuff[ORE[i]].name) : tx('其他金属')
   const value = reclaim(ui.phones)
   const drive = ui.part && drives[ui.part], pull = pulls[ui.pull]
-  const summary = ui.mode === 'pull' ? tx((ui.gone ? pull.gone : pull.works).title)
+  const optics = focusAt(ui.drive, ui.af === 'out')
+  const outcome = !optics.needed ? tx('远处仍清晰') : optics.mismatch ? tx('近处拍不清') : tx('对上焦了')
+  const travel = Math.round(optics.travel * 1000) + ' / ' + Math.round(optics.needed * 1000) + ' μm'
+  const summary = ui.af ? outcome + ' · ' + travel : ui.mode === 'pull' ? tx((ui.gone ? pull.gone : pull.works).title)
     : ui.mode === 'weigh' && heap ? title(current) + ' · ' + mass(heap.grams)
       : ui.mode === 'rock' && ui.rock === 'old' ? '×' + ui.phones + ' · Au ' + mass(value.gold)
         : ui.mode === 'rock' && ui.rock === 'sort' && ui.ore ? oreName(ore) + ' · ' + kg(oreKg[ore])
@@ -113,18 +121,37 @@ export function PhoneElements({ controls }: { controls: ExperienceControls }) {
       else marks.current.delete(id)
     }}>{children}</div>
   )
+  const label = (id: string, name: string, click: () => void, selected = false) => mark(id,
+    <><i /><span className="pe-probe" data-selected={selected || undefined}><Pin label={name} always onClick={click} /></span></>)
   const header = (s: Stop) => {
     switch (s.kind) {
       case 'intro':
         return <WorldTitle opening kicker={tx('一部手机 · 40 公斤石头')} title={title(s)}
-          text={tx('点一块零件，看看它靠什么工作。再抽走一种元素，试试会坏在哪里。')} />
+          text={tx('拆开手机试一试，抽走钕还能拍清近处吗？')}>
+          <Action outline icon={Camera} onClick={diagnose}>{tx('找出失焦原因')}</Action>
+        </WorldTitle>
       case 'layers': case 'seal':
         return <WorldTitle kicker={'169 g · ' + percent(ui.apart)} title={title(s)}
           text={s.kind === 'seal' ? tx('把零件推回去，看看摄像头怎样对准后盖。接下来，试着抽走一种元素。') : tx('拖动滑杆分开各层。点零件或元素符号进入近景，双指缩放，单指旋转。')} />
       case 'detail': {
         const p = parts[s.id], take = p.pull, index = HEAPS.findIndex(h => h.id === p.material) + 1
-        return <WorldTitle kicker={tx(pins[s.id]) + '　·　' + p.symbol + ' ' + tx(p.name)} title={title(s)} className="pe-detail" text={tx(p.text)}>
-          {take ? <Action outline icon={HandGrabbing} onClick={() => { visit({ kind: 'remove', id: take }); show() }}>{tx(pulls[take].take)}</Action> :
+        if (ui.af) {
+          const fixed = ui.af === 'in'
+          const words = !optics.needed ? '镜片不动也能拍清远处。把目标拉近试试。'
+            : fixed ? '线圈在磁场中推动镜片，光线会聚在感光芯片上。' : '点零件，找出镜片不动的原因。'
+          return <WorldTitle className="pe-focus" kicker={<>
+            <button type="button" className="wk-round" onClick={back} aria-label={tx('返回')} title={tx('返回')}><ArrowUUpLeft /></button>
+            <span className="pe-target" aria-hidden="true"><span style={{ filter: 'blur(' + optics.blur * 45 + 'px)' }} /></span>
+            <span>{tx('实移 / 所需')}<strong>{travel}</strong></span>
+          </>} title={<span aria-live="polite" data-repair={repair}>{outcome}{repair === 'demo' && <small> · {tx('示范')}</small>}</span>}
+            text={!ui.probe && tx(words)} more={ui.probe &&
+              <div aria-live="polite"><Card title={tx(opticNames[ui.probe])}>{tx(clues[ui.probe])}</Card></div>}>
+            {fixed ? <Action outline icon={HandGrabbing} onClick={diagnose}>{tx('再抽走钕')}</Action>
+              : ui.probe === 'magnet' && <Action outline icon={ArrowUUpLeft} onClick={fit}>{tx('装回磁铁')}</Action>}
+          </WorldTitle>
+        }
+        return <WorldTitle kicker={tx(pins[s.id]) + '　·　' + p.symbol + ' ' + tx(p.name)} title={title(s)} className={s.id === 'camera' ? 'pe-camera' : 'pe-detail'} text={tx(p.text)}>
+          {take ? <Action outline icon={HandGrabbing} onClick={s.id === 'camera' ? diagnose : () => { visit({ kind: 'remove', id: take }); show() }}>{tx(pulls[take].take)}</Action> :
             <Action outline icon={Scales} onClick={() => visit({ kind: 'weight', index })}>{tx('称一称')} · {tx(stuff[p.material].name)}</Action>}
         </WorldTitle>
       }
@@ -136,8 +163,9 @@ export function PhoneElements({ controls }: { controls: ExperienceControls }) {
       }
       case 'weight': {
         const position = heap ? ORE.findIndex(id => id === heap.id) : -1
-        return <WorldTitle className="pe-detail" kicker={heap ? (s.index + ' / ' + HEAPS.length + '　·　' + mass(heap.grams)) : tx('22 堆材料')}
+        return <WorldTitle className={heap?.id === 'rare' ? 'pe-rare' : 'pe-detail'} kicker={heap ? (s.index + ' / ' + HEAPS.length + '　·　' + mass(heap.grams)) : tx('22 堆材料')}
           title={title(s)} text={tx(heap ? stuff[heap.id].text : weighWords.all.text)}>
+          {heap?.id === 'rare' && <Action outline icon={Mountains} onClick={() => visit({ kind: 'quarry', id: 'one' })}>{tx('看石头')}</Action>}
           {position >= 0 && <Action outline icon={Mountains} onClick={() => {
             visit({ kind: 'quarry', id: 'sort' })
             patch({ ore: position + 1, tried: true })
@@ -164,6 +192,9 @@ export function PhoneElements({ controls }: { controls: ExperienceControls }) {
         return <Transport label={tx('拆开多少')} value={ui.apart} start={tx('合上')} end={tx('拆开')}
           onChange={apart => patch({ apart, tried: true })} />
       case 'detail':
+        if (ui.af) return <Transport label={tx('物距')} value={ui.drive} start="∞" end="6 cm" step={.01}
+          onChange={drive => patch({ drive })} readout={ui.drive ? units(optics.distance / 10) + ' cm' : '∞'}
+          note={tx('焦距 4 mm · 行程放大约 21 倍 · 光斑示意')} />
         return drive && <Transport label={tx(drive.label)} value={ui.drive} start={tx(drive.start)} end={tx(drive.end)}
           onChange={drive => patch({ drive, tried: true })} note={tx(drive.note)} />
       case 'weight':
@@ -193,6 +224,9 @@ export function PhoneElements({ controls }: { controls: ExperienceControls }) {
         </>}
       </div>}
       {header(current)}
+      {ready && ui.af === 'out' && opticParts.map(id => label('af-' + id, tx(opticNames[id]), () => probe(id), ui.probe === id))}
+      {ready && ui.af === 'in' && label('af-weight', tx('稀土') + ' · ' + mass(MEASURED.rare), () => visit({ kind: 'weight', index: rare }))}
+      {ready && ui.mode === 'pull' && ui.pull === 'nd' && ui.gone && label('af-camera', tx('检查相机'), diagnose)}
       {ready && ui.mode === 'open' && !ui.part && !ui.closing && ties.map(({ id }) =>
         mark('tile-' + id, <><i /><button className="pe-tile" type="button" aria-label={tx(pins[id]) + ' · ' + tx(parts[id].name)}
           onPointerEnter={() => focus(id)} onPointerLeave={() => focus(null)} onClick={() => visit({ kind: 'detail', id })}>

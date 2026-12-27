@@ -1,0 +1,102 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { jump, refit, testFocus } from './model'
+import { Knocks } from './sound'
+
+// A silent recording of the Web Audio graph. Pending future notes remain
+// live until the player explicitly disconnects them, as on a suspended clock.
+class NodeTrace {
+  connect<T>(next: T) { return next }
+  disconnect = vi.fn()
+  start = vi.fn()
+  stop = vi.fn()
+  onended: (() => void) | null = null
+  gain = {
+    value: 0, setTargetAtTime: vi.fn(), cancelScheduledValues: vi.fn(),
+    setValueAtTime: vi.fn(), linearRampToValueAtTime: vi.fn(), exponentialRampToValueAtTime: vi.fn(),
+  }
+  frequency = { value: 0, setTargetAtTime: vi.fn() }
+  Q = { value: 0 }
+}
+class AudioTrace {
+  state = 'running'
+  currentTime = 1
+  sampleRate = 32
+  destination = {}
+  sources: NodeTrace[] = []
+  constructor() { contexts.push(this) }
+  createGain() { return new NodeTrace() }
+  createBiquadFilter() { return new NodeTrace() }
+  createBuffer() { return { getChannelData: () => new Float32Array(this.sampleRate) } }
+  createBufferSource() { const node = new NodeTrace(); this.sources.push(node); return node }
+  createOscillator() { return this.createBufferSource() }
+  async resume() { this.state = 'running' }
+  async suspend() { this.state = 'suspended' }
+  async close() { this.state = 'closed' }
+  get voices() { return this.sources.slice(2).filter(n => n.onended !== null) }
+}
+const contexts: AudioTrace[] = []
+afterEach(() => { vi.unstubAllGlobals(); contexts.length = 0 })
+const silent = { ring: false, tap: 0, pull: 0, fall: 0, crack: 0 }
+
+describe('phone sound lifetime', () => {
+  it('cancels the old ring, crack and falling parts on jumps, mute, resume and disposal', () => {
+    vi.stubGlobal('window', { AudioContext: AudioTrace })
+    const player = new Knocks()
+    const call = jump({ kind: 'remove', id: 'nd' }, false)
+    player.follow({ ...silent, ring: true }, call)
+    expect(contexts).toHaveLength(0)
+    player.start()
+    const c = contexts[0]
+    player.follow({ ...silent, ring: true }, call)
+    const ring = c.voices
+    expect(ring.length).toBeGreaterThan(2)
+    call.gone = true
+    player.follow({ ...silent, ring: true }, call)
+    expect(c.voices).toHaveLength(0)
+    expect(ring.every(node => node.disconnect.mock.calls.length === 1)).toBe(true)
+    const glass = jump({ kind: 'remove', id: 'k' }, false)
+    player.follow({ ...silent, crack: 1 }, glass)
+    const crack = c.voices
+    expect(crack.length).toBeGreaterThan(10)
+    const solder = jump({ kind: 'remove', id: 'sn' }, false)
+    player.follow({ ...silent, fall: 1 }, solder)
+    expect(crack.every(node => node.onended === null)).toBe(true)
+    const fall = c.voices
+    expect(fall.length).toBeGreaterThan(8)
+    player.setOn(false)
+    expect(c.voices).toHaveLength(0)
+    expect(fall.every(node => node.stop.mock.calls.length > 0)).toBe(true)
+    player.start()
+    player.follow({ ...silent, fall: 1 }, solder)
+    expect(contexts).toHaveLength(1)
+    expect(c.voices).toHaveLength(0)
+    player.dispose(); player.dispose(); player.start()
+    expect(contexts).toHaveLength(1)
+    expect(c.state).toBe('closed')
+    expect(c.sources.slice(0, 2).every(n => n.stop.mock.calls.length === 1)).toBe(true)
+  })
+
+  it('clicks on lens travel, never on an unfulfilled focus command', () => {
+    vi.stubGlobal('window', { AudioContext: AudioTrace })
+    const player = new Knocks()
+    const l = testFocus(jump({ kind: 'intro' }, false))
+    player.start()
+    const c = contexts[0]
+    player.follow(silent, l)
+    c.voices.forEach(n => n.onended?.())
+    for (const drive of [.1, .4, .75, 1]) {
+      l.drive = drive
+      c.currentTime += .1
+      player.follow(silent, l)
+      expect(c.voices).toHaveLength(0)
+    }
+    l.probe = 'magnet'
+    refit(l)
+    player.follow(silent, l)
+    expect(c.voices).toHaveLength(2)
+    for (let i = 0; i < 4; i++) player.follow(silent, l)
+    expect(c.voices).toHaveLength(2)
+    player.dispose()
+    expect(c.voices).toHaveLength(0)
+  })
+})

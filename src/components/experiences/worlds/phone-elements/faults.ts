@@ -77,7 +77,12 @@ void main() { float t = clamp(uOut * 1.55 - seed.x * .55, 0., 1.), k = t * t * (
   /** Moves everything on. `front` and `rear` are where the two halves of the opened phone stand. */
   step(delta: number, id: PullId, gone: boolean, lumpTo: T.Vector3, front: T.Vector3, rear: T.Vector3, pixels: number, still: boolean) {
     if (id !== this.id) this.begin(id)
-    this.since += delta; const goal = gone ? 1 : 0; this.was = this.out; this.out = still ? goal : clamp(this.out + Math.sign(goal - this.out) * delta / (gone ? 1.7 : .9)); if (Math.abs(this.out - goal) < 1e-4) this.out = goal; if (this.was === 0 && this.out > 0 && gone) this.heard.pull++
+    if (!still) this.since += delta
+    const goal = gone ? 1 : 0
+    this.was = this.out
+    this.out = still ? goal : clamp(this.out + Math.sign(goal - this.out) * delta / (gone ? 1.7 : .9))
+    if (Math.abs(this.out - goal) < 1e-4) this.out = goal
+    if (this.was === 0 && this.out > 0 && gone) this.heard.pull++
     const u = this.screen.material.uniforms, t = this.since, side = FROM[id].side === 'front' ? front : rear, b = smooth(.35, .7, this.out), here = 1 - b, P = this.phone, coats = P.coats, d = this.dust.uniforms; this.lumpAt.copy(lumpTo)
     this.atoms.position.copy(side); d.uTo.value.copy(lumpTo).sub(side); d.uOut.value = this.out; d.uTime.value = t; d.uSize.value = pixels * .30; this.atoms.visible = this.out > 0
     const size = this.body.userData.size as number, grown = smooth(.72, 1, this.out); this.body.visible = size > 0 && grown > 0; this.body.position.copy(lumpTo); this.body.scale.setScalar(Math.max(1e-4, size * grown)); this.body.rotation.y = t * .5
@@ -96,9 +101,13 @@ void main() { float t = clamp(uOut * 1.55 - seed.x * .55, 0., 1.), k = t * t * (
     else if (id === 'co') { if (here > .5) this.charge = Math.min(100, 61 + t * 1.6); const pct = b > .5 ? 0 : Math.round(this.charge * (1 - b)); u.uFlat.value = .982; this.paper(`co${pct}${Math.floor(t * 1.4) % 2}`, (g, W, H) => this.cell(g, W, H, pct, Math.floor(t * 1.4) % 2 === 0 || b < .5)); lit(['battery'], .35 * here * (1 + Math.sin(t * 3))); coats.get('battery')!.marks.uTint.value.setScalar(1 - .5 * b) }
     else if (id === 'ga') { wave(0, 6.6, -.9, 34, 8, '#8fdcff', here * .5, 0); u.uFlat.value = .982; const bars = b > .5 ? 0 : 2 + Math.floor(t * 1.3) % 3; this.paper(`ga${bars}`, (g, W, H) => this.bars(g, W, H, bars)); lit(['chips'], .12 * here) }
     else if (id === 'sn') {
-      P.parts.shield.mesh.visible = false; const f = coats.get('chips')!.marks.uFall, fall = gone && b > .15; f.value = still ? goal : clamp(f.value + (fall ? delta / 2.3 : gone ? 0 : -delta / .8)); coats.get('bits')!.marks.uFall.value = coats.get('board')!.marks.uFall.value = f.value; if (fall && f.value < .1) this.heard.fall++
+      P.parts.shield.mesh.visible = false
+      const f = coats.get('chips')!.marks.uFall, before = f.value, fall = gone && b > .15
+      f.value = still ? goal : clamp(f.value + (fall ? delta / 2.3 : gone ? 0 : -delta / .8))
+      coats.get('bits')!.marks.uFall.value = coats.get('board')!.marks.uFall.value = f.value
+      if (before === 0 && f.value > 0) this.heard.fall++
       u.uOn.value = 1 - smooth(.1, .3, f.value); this.paper('', () => {})
-    } else if (id === 'k') this.stone(t, delta, front, b, gone, still)
+    } else if (id === 'k') this.stone(t, still ? 0 : delta, front, b, gone, still)
   }
   /** A pebble flies at the glass every few seconds. With potassium it bounces off. */
   private stone(t: number, delta: number, front: T.Vector3, b: number, gone: boolean, still: boolean) {
