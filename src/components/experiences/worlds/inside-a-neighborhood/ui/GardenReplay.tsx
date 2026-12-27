@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { ArrowCounterClockwise, ArrowUUpLeft, Crosshair, SpeakerHigh, SpeakerSlash } from '@phosphor-icons/react'
 import { Action, Tool, Tools, Transport, WorldTitle } from '~/components/experiences/world-kit'
-import { gardenAt, gardenRetention, spots, trialSpeed, type Spot, type Surface } from '../garden-replay'
+import { gardenEventSecond, gardenAt, gardenRetention, peakSample, spots, trialSpeed, type Spot, type Surface } from '../garden-replay'
 import { bayDepth, CREST_MM, STORM_SECONDS, streetDepth, SUMP_L } from '../model'
 import { Choice, Group, pct, seconds, type UI, type Words } from './common'
 
@@ -81,13 +81,25 @@ function Comparison({j,l}: UI) {
 
 export function GardenReplay({j, l, links, toggleSound}: UI & { links:ReactNode; toggleSound:()=>void }) {
   const {t} = l
-  const {title,text} = labels(j.trial!.spot,l)
+  const {spot} = j.trial!
+  const {title,text} = labels(spot,l)
   const elapsed = j.d.rain.duration
+  const event = gardenEventSecond(spot)
+  const jump = j.paused && elapsed===peakSample && event!==undefined && event!==peakSample
+  const button = !jump ? t('看雨峰','Peak rain')
+    : spot==='sump' ? t('看双泵','Pump 2') : t('看漫流','First spill')
+  const note = elapsed===STORM_SECONDS ? afterRain({j,l})
+    : !j.paused || elapsed!==event ? text
+    : spot==='sump'
+      ? t('低渗组的集水坑在 0.25 秒内超过 75%，第二台泵启动。',
+        'With dense soil, the sump tops 75% in 0.25 s. Pump 2 starts.')
+      : t('低渗组在接下来的 0.25 秒内漫过 '+CREST_MM+' mm 坡顶。',
+        'With dense soil, water tops '+CREST_MM+' mm in the next 0.25 s.')
   return <>
     <WorldTitle className="nh-rain-title"
       kicker={t('教学模型 · 街区 4,320 m² / 小区 18,480 m²','Model · Street 4,320 m² / Site 18,480 m²')}
-      title={title} text={elapsed===STORM_SECONDS ? afterRain({j,l}) : text} more={<Comparison j={j} l={l}/>}>
-      <Action outline onClick={()=>j.setTrial({t:480})}>{t('看雨峰','Peak rain')}</Action>
+      title={title} text={note} more={<Comparison j={j} l={l}/>}>
+      <Action outline onClick={()=>j.setTrial({t:jump ? event : peakSample})}>{button}</Action>
       {links}
     </WorldTitle>
     <Transport label={t('同一场雨，15 分钟','Same storm, 15 minutes')} min={0} max={STORM_SECONDS} step={1}

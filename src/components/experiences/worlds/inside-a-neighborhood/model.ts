@@ -198,7 +198,7 @@ export function flushToilet(d:Dynamic) {
 /** The 140 × 132 m site. Areas in m², mm/h × m² / 3600 gives L/s. */
 export const catchment={roof:1836,road:6124,garden:10300,ramp:220}
 export { STORM_SECONDS }
-export const SUMP_L=3600, ROAD_M2=450, LOW_BAY_M2=110, CREST_MM=42
+export const SUMP_L=3600, PUMP_LPS=10, ROAD_M2=450, LOW_BAY_M2=110, CREST_MM=42
 // Storage expands beyond the two shallow depressions. Above 120 mm on the
 // road, runoff leaves the modelled perimeter through a surface overflow.
 const SHOULDER_M2=5420, FLAT_BAY_M2=3360, SILL_MM=50
@@ -242,7 +242,7 @@ export function stormStep(s:Storm,o:Options,power:boolean,dt:number){
   if(s.sump<=SUMP_L*.14) s.pumpOn=false
   if(s.pumpOn && power && o.pumps>0) {
     const n=o.pumps>1 && s.sump>SUMP_L*.75 ? 2:1
-    const pumped=Math.min(s.sump,dt*10*n)
+    const pumped=Math.min(s.sump,dt*PUMP_LPS*n)
     s.sump-=pumped; s.lifted+=pumped
   }
   if(!s.first && s.bay>LOW_BAY_M2*2) s.first='bay'

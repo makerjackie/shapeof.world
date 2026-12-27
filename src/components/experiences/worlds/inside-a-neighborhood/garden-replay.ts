@@ -1,11 +1,12 @@
 import { rainAt, STORM_SECONDS } from '~/lib/storm-to-garage/rain'
-import { bound, catchment, options, stormStart, stormStep, type Storm } from './model'
+import { bound, catchment, options, PUMP_LPS, stormStart, stormStep, type Storm } from './model'
 
 export type Surface = 0 | 1
 export const spots = ['site', 'ramp', 'sump'] as const
 export type Spot = typeof spots[number]
 export type GarageTrial = { soil: Surface; spot: Spot }
 export const trialSpeed = 30
+export const peakSample = 480
 
 // A setting of 1 in the local model retains 90% of rain on the garden alone.
 // These are dimensionless scenarios, not measured infiltration rates.
@@ -46,6 +47,22 @@ function run(soil: Surface): Reading[] {
 // Nothing is built on the default tour. A scrub or a surface change costs
 // one lookup and cannot depend on frame rate, previous seeks or elapsed time.
 const cache: Partial<Record<Surface, Reading[]>> = {}
+const framesFor = (soil: Surface) => cache[soil] ??= run(soil)
+
 export function gardenAt(soil: Surface, t: number): Reading {
-  return (cache[soil] ??= run(soil))[trialSecond(t)]
+  return framesFor(soil)[trialSecond(t)]
+}
+
+// Both columns stay on one clock. Find the first reading with flow in the
+// dense-soil run, even if the player is looking at the porous surface.
+// Do not infer a threshold crossing from the rounded, pre-step water level.
+let events: Record<Spot, number> | undefined
+export function gardenEventSecond(spot: Spot): number | undefined {
+  if (!events) {
+    const dense = framesFor(0)
+    const over = dense.findIndex(frame => frame.overLps > 0)
+    const second = dense.findIndex(frame => frame.pumpLps > PUMP_LPS + 1e-6)
+    events = { site: over, ramp: over, sump: second }
+  }
+  return events[spot] < 0 ? undefined : events[spot]
 }

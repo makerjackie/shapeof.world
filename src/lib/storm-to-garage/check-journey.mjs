@@ -166,11 +166,33 @@ try {
   assert.equal(await slider.inputValue(), '540')
   await snap('05-ramp')
   await seek(480)
+  // At peak rain, the same button can return to the first overtopping or
+  // the second pump starting. Neither jump may change the selected soil.
+  const view = page.locator('.nh-rain-table .nh-pills button')
+  const event = async (label, seconds, soil) => {
+    await action()
+    assert.equal(await slider.inputValue(), String(seconds))
+    const saved = await snap(label)
+    assert.equal(saved.soil || '0', soil)
+    const note = await page.locator('.nh-rain-title').innerText()
+    assert.match(note, /0\.25/)
+    await action()
+    assert.equal(await slider.inputValue(), '480')
+    return note
+  }
+  await event('05a-ramp-spill', 169, '0')
+  await press(view.first())
+  const spill = await event('05b-site-spill', 169, '0')
+  assert.match(spill, /41\.9 mm/)
+  assert.match(spill, /15\.2 L\/s/)
+  await press(view.nth(1))
   await press(page.locator('.nh-rain-table [role=group] > button').last())
   await snap('06-porous')
   await press(page.locator('.nh-rain-table .nh-pills button').last())
   const sump = await snap('07-sump')
   assert.deepEqual([sump.t, sump.soil, sump.spot], ['480', '1', 'sump'])
+  const pump = await event('07a-second-pump', 263, '1')
+  assert.match(pump, /20\.0 L\/s/)
   const garageShare = await copy(garage)
   const garageState = decodeShareState(garageShare)
   assert.deepEqual([garageState.t, garageState.soil, garageState.spot, garageState.road],

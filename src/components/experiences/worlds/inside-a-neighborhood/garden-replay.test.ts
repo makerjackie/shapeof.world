@@ -4,7 +4,7 @@ import { decodeShareState, encodeShareState } from '~/lib/share-state'
 import { rainAt } from '~/lib/storm-to-garage/rain'
 import { crestSheet } from './campus/crest-sheet'
 import { ramps, rampY } from './campus/drive'
-import { gardenAt, gardenRetention, trialSpeed } from './garden-replay'
+import { gardenEventSecond, gardenAt, gardenRetention, peakSample, trialSpeed } from './garden-replay'
 import { Journey } from './journey'
 import {
   bayDepth, catchment, CREST_MM, options, ROAD_M2, STORM_SECONDS, stormBalance,
@@ -58,6 +58,32 @@ describe('the shared storm in the neighborhood catchment', () => {
     s.street+=1000
     expect(stormStep(s,o,true,.25)).toBe(13.75)
     expect(s.bay).toBe(14.75)
+  })
+
+  it('locates the first spilling and double-pump steps before rounding either level', () => {
+    const over=gardenEventSecond('site')!, pumps=gardenEventSecond('sump')!
+    expect(gardenEventSecond('ramp')).toBe(over)
+    expect([over,pumps]).toEqual([169,263])
+    expect(gardenAt(0,peakSample).rate).toBe(156)
+    const a=gardenAt(0,over), b=gardenAt(0,pumps)
+    expect(streetDepth(a.rain)).toBeLessThan(CREST_MM)
+    expect(gardenAt(0,over-1).overLps).toBe(0)
+    expect(a.overLps).toBeCloseTo(15.17347,4)
+    expect(gardenAt(1,over).overLps).toBe(0)
+    expect(b.rain.sump/SUMP_L).toBeLessThan(.75)
+    expect(gardenAt(0,pumps-1).pumpLps).toBe(10)
+    expect(b.pumpLps).toBe(20)
+    expect(gardenAt(1,pumps).pumpLps).toBe(0)
+    for (const sample of [a,b]) {
+      const s={...sample.rain}, o=options()
+      o.porous=.1
+      o.rain=sample.rate
+      const spill=stormStep(s,o,true,.25)
+      expect(spill*4).toBeCloseTo(sample.overLps,8)
+      if (sample===a) expect(streetDepth(s)).toBe(CREST_MM)
+      else expect((s.sump+s.lifted-b.rain.lifted)/SUMP_L).toBeGreaterThan(.75)
+      expect(stormBalance(s)).toBeCloseTo(0,5)
+    }
   })
 
   it('checks hysteresis, the second pump threshold and lost power', () => {
